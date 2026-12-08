@@ -441,6 +441,21 @@ Object.assign(window,{SYS_TEMPLATES,ELV_SUBS,ELV_INTEG,sysTemplate,elvSub,chkGro
 let _wiCache = null;   // single-entry memo for buildWorkItems (see below)
 const CLOSED_STATUS_RE = /(closed|resolved|done|complete|finished|cancel)/i;
 function isClosedStatus(s){ return CLOSED_STATUS_RE.test(String(s||"")); }
+// A work item moved on the Board (v277) without a visit carries the move on
+// its LAST entry as `wiMoves` — no invented hours, no fake visit. The entry's
+// own status is untouched; the item's status is the latest move, until the
+// next real visit, which is newer and therefore wins. Each move remembers the
+// entry status it was made over (`base`): if the entry itself is later edited
+// to another status, that edit is the newer word and the old moves lapse.
+function wiMovesOf(r){
+  if(!r || !Array.isArray(r.wiMoves)) return [];
+  const base = String(r.taskStatus || "");
+  return r.wiMoves.filter(m => m && m.to && (m.base == null || String(m.base) === base));
+}
+function wiEffStatus(r){
+  const mv = wiMovesOf(r);
+  return mv.length ? String(mv[mv.length-1].to) : ((r && r.taskStatus) || "");
+}
 
 function wiSignature(r){
   return [r.project,r.area,r.site,r.deviceSerial,r.taskCategory,r.taskSubcategory]
@@ -462,7 +477,7 @@ function buildWorkItems(rows){
   const _src = rows || [];
   const _key = _src.length ? (_src.length+"|"+(_src[0]&&_src[0].id)+"|"+
                (_src[_src.length-1]&&_src[_src.length-1].id)+"|"+
-               (_src[0]&&_src[0].taskStatus)+"|"+(_src[_src.length-1]&&_src[_src.length-1].taskStatus)) : "0";
+               (_src[0]&&_src[0].taskStatus)+"|"+(_src[_src.length-1]&&_src[_src.length-1].taskStatus)+"|"+(window._wiRev||0)) : "0";
   if(_wiCache && _wiCache.arr === _src && _wiCache.key === _key) return _wiCache.out;
   const sorted=(rows||[]).slice().sort((a,b)=>_wiOrd(a).localeCompare(_wiOrd(b)));
   const items=[]; const openBySig={}; const byThread={};
@@ -477,7 +492,7 @@ function buildWorkItems(rows){
       if(!it){ it=_wiNew(r,"sig:"+sig+":"+items.length); openBySig[sig]=it; items.push(it); }
     }
     _wiPush(it,r);
-    if(!r.threadId && isClosedStatus(r.taskStatus)) delete openBySig[wiSignature(r)];  // thread ends here
+    if(!r.threadId && isClosedStatus(wiEffStatus(r))) delete openBySig[wiSignature(r)];  // thread ends here
   }
   const out = items.map(_wiFinish).sort((a,b)=>String(b.lastDate).localeCompare(String(a.lastDate)));
   _wiCache = {arr:_src, key:_key, out};
@@ -491,13 +506,14 @@ function _wiPush(it,r){ it.entries.push(r); }
 function _wiFinish(it){
   const es=it.entries;
   const last=es[es.length-1]||{};
-  it.status      = last.taskStatus || "(none)";
+  it.status      = wiEffStatus(last) || "(none)";
   it.closed      = isClosedStatus(it.status);
+  it.moved       = wiMovesOf(last).length > 0;
   // An entry carrying NO status at all says nothing about whether the job is
   // still running — most legacy rows predate the technical-classification
   // fields. Treating them as "open" would flag hundreds of phantom jobs, so
   // they are marked unclassified and excluded from open/stalled counts.
-  it.unclassified = !String(last.taskStatus||"").trim();
+  it.unclassified = !String(wiEffStatus(last)||"").trim();
   it.firstDate   = (es[0]||{}).date || "";
   it.lastDate    = last.date || "";
   it.visits      = es.length;
@@ -511,6 +527,10 @@ function _wiFinish(it){
   for(const r of es){
     const s=r.taskStatus||"(none)";
     if(s!==prev){ tl.push({date:r.date,status:s,by:r.employee||"",entryNo:r.entryNo||null}); prev=s; }
+    for(const m of wiMovesOf(r)){                       // board moves sit after the visit they follow
+      const ms=String(m.to);
+      if(ms!==prev){ tl.push({date:String(m.at||"").slice(0,10)||r.date,status:ms,by:m.by||"",entryNo:null,manual:true}); prev=ms; }
+    }
   }
   it.timeline=tl;
   return it;
@@ -530,7 +550,7 @@ function statusCountsByWorkItem(rows){
   const out={}; buildWorkItems(rows).forEach(w=>{ out[w.status]=(out[w.status]||0)+1; });
   return out;
 }
-Object.assign(window,{isClosedStatus,wiSignature,buildWorkItems,openWorkItemsFor,statusCountsByWorkItem});
+Object.assign(window,{isClosedStatus,wiSignature,buildWorkItems,openWorkItemsFor,statusCountsByWorkItem,wiMovesOf,wiEffStatus});
 
 function getTaskCategories(){
   // Returns { categoryName: [subcategories...] }
@@ -3365,7 +3385,7 @@ function renderApp(){
 // ═══════════════════════════════════════════════════════════════════════
 const TAB_GROUPS = [
   { id:"Dashboard", label:"Dashboard", icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='currentColor' style='vertical-align:-2px'><path d='M4 20h3v-8H4v8zm6.5 0h3V4h-3v16zm6.5 0h3v-5h-3v5z'/></svg>", children:["Dashboard"] },
-  { id:"Logs",      label:"Logs",      icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/></svg>", children:["Filters","Daily Log","Approvals","Overtime","Travel","Leaves","My Tasks"] },
+  { id:"Logs",      label:"Logs",      icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/></svg>", children:["Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","My Tasks"] },
   { id:"Reports",   label:"Reports",   icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><polyline points='3 17 9 11 13 15 21 7'/><polyline points='15 7 21 7 21 13'/></svg>", children:["HR Report","Daily Log Report","Reports","Technical Report","Finance Report","Analytics","Executive"] },
   { id:"Database",  label:"Database",  icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><ellipse cx='12' cy='5' rx='8' ry='3'/><path d='M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5'/><path d='M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'/></svg>", children:["Branches","Departments","Locations","Projects","Assets","Maintenance","Finance","Dispatch","Incidents","Risks","Vehicles"] },
   { id:"Clients",   label:"Clients",   icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/></svg>", children:["Clients","Requests"] },
@@ -3404,7 +3424,7 @@ function getTabs(){
   }
   // Employee: own-data tabs only
   if(role === "employee"){
-    const base = ["Dashboard","Filters","Daily Log","Overtime","Travel","Leaves","My Tasks","Work Instructions","Profile","This Device"];
+    const base = ["Dashboard","Filters","Daily Log","Board","Overtime","Travel","Leaves","My Tasks","Work Instructions","Profile","This Device"];
     if(state.profile && state.profile.canViewReports){
       base.splice(base.indexOf("Work Instructions"), 0, "HR Report","Daily Log Report","Reports","Technical Report");
     }
@@ -3413,20 +3433,20 @@ function getTabs(){
   }
   // HR: full ops but no Users/Share/Clients
   if(role === "hr"){
-    const base = ["Dashboard","Filters","Daily Log","Approvals","Overtime","Travel","Leaves","My Tasks","Work Instructions",
+    const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","My Tasks","Work Instructions",
                   "HR Report","Daily Log Report","Technical Report","Reports","Analytics","Requests","Projects","Locations","Departments","Profile","This Device"];
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
   // Support: full access except Users and Share
   if(role === "support"){
-    const base = ["Dashboard","Filters","Daily Log","Approvals","Overtime","Travel","Leaves","My Tasks","Work Instructions",
+    const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","My Tasks","Work Instructions",
                   "HR Report","Daily Log Report","Technical Report","Reports","Requests","Projects","Locations","Departments","Profile","This Device"];
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
   // Admin / Owner: everything
-  const base = ["Dashboard","Filters","Daily Log","Approvals","Overtime","Travel","Leaves","Work Instructions",
+  const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","Work Instructions",
                 "HR Report","Daily Log Report","Technical Report","Reports","Finance Report","Analytics","Executive","Requests","Clients","Projects","Assets","Maintenance","Finance","Dispatch","Incidents","Risks","Vehicles","Locations","Departments","Branches","Users","WhatsApp","Email","Share","Profile","This Device","Technical Classifications","Date & Time","Entry Manage","Recycle Bin","My Tasks"];
   if(!base.includes(state.tab)) state.tab = base[0];
   return base;
@@ -3775,6 +3795,11 @@ function _uiSnapshot(){
       if(an){ const r = an.getBoundingClientRect(); if(r.width || r.height){ snap.aTop = r.top; snap.aIdx = idx; snap.aCard = card; } }
     }
   }catch(_){}
+  // A sideways scroller that names itself with data-keepx (the Board's
+  // columns, v277) keeps its horizontal position across a data repaint.
+  try{
+    if(c) snap.xs = Array.prototype.map.call(c.querySelectorAll("[data-keepx]"), el => [el.getAttribute("data-keepx"), el.scrollLeft]);
+  }catch(_){}
   return snap;
 }
 function _uiRestore(snap){
@@ -3791,6 +3816,9 @@ function _uiRestore(snap){
     }
   }
   if(snap.rte && typeof rteKeepRestore==="function"){ try{ rteKeepRestore(snap.rte); }catch(_){} }
+  if(snap.xs && c){
+    snap.xs.forEach(([k, x]) => { try{ const el = c.querySelector('[data-keepx="' + k + '"]'); if(el) el.scrollLeft = x; }catch(_){} });
+  }
   // The cards above the anchor are laid out for real for this one frame, so
   // the offset below is measured against true heights rather than 200px
   // placeholders; they go back to content-visibility two frames later, by
@@ -3857,7 +3885,7 @@ function renderTab(){
     "Projects":renderProjects,"Assets":renderAssets,"Maintenance":renderMaintenance,"Dispatch":renderDispatch,"Finance":renderFinance,"Locations":renderLocations,"Users":renderUsers,
     "Departments":renderDepartments,"Branches":renderBranches,"Work Instructions":renderWorkInstructions,
     "Share":renderShare,"Profile":renderProfile,"Date & Time":renderDateTime,"Incidents":renderIncidents, "Risks": renderRisks,"Vehicles":renderVehicles,"Recycle Bin":renderRecycleBin,"Executive":renderExecutive,"Permissions":renderPermissions,
-    "Clients":renderClients,"Requests":renderRequests,"My Tasks":renderMyTasks,"Daily Log Report":renderDailyLogReport,"My Project":renderClientPortal,
+    "Clients":renderClients,"Requests":renderRequests,"My Tasks":renderMyTasks,"Board":(typeof renderBoard==="function"?renderBoard:renderDashboard),"Daily Log Report":renderDailyLogReport,"My Project":renderClientPortal,
     "WhatsApp":renderWhatsApp,
     "Email":renderEmailTab,
     "This Device":renderThisDevice,
@@ -4859,13 +4887,16 @@ function slaEval(req){
   const st = String(req.status || init);
   const final = REQ_FINAL_RE.test(st), voided = REQ_VOID_RE.test(st);
 
-  // Response: status change, or an engineer assigned through a task.
+  // Response: status change, an engineer assigned through a task, or (v277)
+  // the first linked visit's arrival on site — a visit logged after the fact
+  // still counts from the time the engineer actually arrived.
   const rAt = _slaTs(req.respondedAt), tAt = _slaFirstTaskAt(req.id);
-  const marks = [rAt, tAt].filter(x => x !== null);
+  const aRaw = _slaTs(req.arrivedAt), aAt = (aRaw !== null && aRaw >= created) ? aRaw : null;
+  const marks = [rAt, tAt, aAt].filter(x => x !== null);
   let response;
   if(marks.length){
     const at = Math.min(...marks);
-    response = {done:true, at:new Date(at).toISOString(), hrs:_slaHrs(at - created), by:(at === rAt ? "status" : "assigned")};
+    response = {done:true, at:new Date(at).toISOString(), hrs:_slaHrs(at - created), by:(at === rAt ? "status" : at === aAt ? "arrived" : "assigned")};
   }else if(st !== init){
     response = {done:true, at:null, hrs:null, by:"status"};      // moved on before times were recorded
   }else{

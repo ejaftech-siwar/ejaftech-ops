@@ -33,7 +33,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "05-assets.js","06-database.js","07-instructions.js","08-clients.js","09-tasks-requests.js",
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
- "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js"];
+ "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -512,6 +512,12 @@ head("11. FEATURE PRESERVATION");
     ["recommendation follow-up","function renderRecRegister"], ["recommendations to quotation","window.recQuote"],
     ["quotation links back to recommendations","recLinkQuote(q._fromRecs"], ["accept as variation","async function _quoAcceptAsVariation"],
     ["choice dialog","function uiChoose"], ["P&L in base currency","inBase"], ["per diem carried to contract currency","costUnconverted"],
+    ["Kanban board","function renderBoard"], ["board moves without fake hours","wiMoves:list"], ["board move lapses on edit","m.base == null"],
+    ["task lifecycle","const TASK_FLOW"], ["a visit moves its request and task","async function dailyLinkSync"],
+    ["arrival counts as SLA response","at === aAt ? \"arrived\""], ["overlapping hours stopped","async function _dlOverlapGate"],
+    ["arrival / leaving stamps","window.dlStampNow"], ["same as last entry","window.dlRepeatLast"], ["detect site from GPS","window.dlDetectSite"],
+    ["visit linked to request or task","function _dlLinkBlock"], ["folded details on a phone","function _dlMoreBlock"],
+    ["equal start and end refused","function _dlSameTime"], ["sideways scroll kept on repaint","data-keepx"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

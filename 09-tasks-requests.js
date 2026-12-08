@@ -96,7 +96,11 @@ window.openNotif=async function(id){
     }catch(e){ console.error(e); }
     updateNotifBell();
   }
-  const tab = n.type==="task_assigned" ? "My Tasks"
+  // Task events reach the person who assigned the task: they land on the
+  // tasks they assigned, not on the inbox of tasks given to them.
+  if(n.type==="task_done") window._myTasksView = "assigned";
+  if(n.type==="task_reopened") window._myTasksView = "inbox";
+  const tab = (n.type==="task_assigned"||n.type==="task_done"||n.type==="task_reopened") ? "My Tasks"
             : (n.type==="new_request"||n.type==="task_confirmed") ? "Requests"
             : null;
   if(tab){ closeNotifPanel(); switchTab(tab); }
@@ -256,10 +260,12 @@ window.confirmTask=async function(id){
   if(!t) return;
   const uid=state.profile&&state.profile.uid;
   if(t.assignedToUid!==uid) return toast("Only the assigned employee can confirm");
-  if(t.status==="confirmed") return;
+  if(taskStatusOf(t)!=="pending") return;
   try{
     const{db,doc,updateDoc}=window.__fb;
-    await updateDoc(doc(db,"tasks",id),{status:"confirmed",confirmedAt:new Date().toISOString()});
+    // Acknowledged like every other write: offline, the confirmation waits in
+    // the local queue instead of holding the screen until a signal returns.
+    await _ackWrite(updateDoc(doc(db,"tasks",id),{status:"confirmed",confirmedAt:new Date().toISOString()}));
   }catch(e){ return toast("Confirm failed: "+e.message); }
   const myName=(state.profile&&(state.profile.name||state.profile.employeeName))||"";
   await pushNotification(t.assignedByUid,"task_confirmed","✅ Task Confirmed",
@@ -300,10 +306,91 @@ function miniAvatar(uid, nameFallback){
   return `<span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--navy);color:var(--gold);font-size:9px;font-weight:700;align-items:center;justify-content:center;vertical-align:-4px;margin-right:3px">${escapeHtml(nm.charAt(0).toUpperCase())}</span>`;
 }
 
+// ═══ TASK LIFECYCLE (v277) ═══════════════════════════════════════════════
+// A task used to stop at "confirmed": nobody could tell whether the work had
+// started or was finished. It now runs Pending → Confirmed → In progress →
+// Done. The assignee moves it on; the assigner or an admin may too, and may
+// reopen it. A visit logged against the task in the Daily Log moves it by
+// itself (dailyLinkSync, below).
+const TASK_FLOW = [
+  {v:"pending",     lb:"Awaiting confirm", ic:"\u23F3",       fg:"#B26A00", bg:"#FFF8E1", bar:"#C9A84C"},
+  {v:"confirmed",   lb:"Confirmed",        ic:"\u2705",       fg:"#2E7D32", bg:"#E8F5E9", bar:"#2E7D32"},
+  {v:"in_progress", lb:"In progress",      ic:"\u2699\uFE0F", fg:"#E65100", bg:"#FFF3E0", bar:"#E65100"},
+  {v:"done",        lb:"Done",             ic:"\u{1F3C1}",    fg:"#1565C0", bg:"#E3F2FD", bar:"#1565C0"},
+];
+function taskStatusOf(t){
+  const s = String((t && t.status) || "pending");
+  return TASK_FLOW.some(x=>x.v===s) ? s : "pending";
+}
+function taskFlowOf(t){ const s = taskStatusOf(t); return TASK_FLOW.find(x=>x.v===s); }
 function taskStatusChip(t){
-  return t.status==="confirmed"
-    ? `<span style="background:#E8F5E9;color:#2E7D32;padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap">✅ CONFIRMED</span>`
-    : `<span style="background:#FFF8E1;color:#B26A00;padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap">⏳ AWAITING CONFIRM</span>`;
+  const f = taskFlowOf(t);
+  return `<span style="background:${f.bg};color:${f.fg};padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap">${f.ic} ${f.lb.toUpperCase()}</span>`;
+}
+// Who may move a task where. Only the person given the task accepts it;
+// starting, finishing and reopening are open to them, to whoever assigned it
+// and to an admin; only the assigner or an admin sends it back to the start.
+function taskCanMove(t, to){
+  const uid = state.profile && state.profile.uid;
+  const cur = taskStatusOf(t);
+  if(!t || to===cur || !TASK_FLOW.some(x=>x.v===to)) return false;
+  const assignee = !!uid && t.assignedToUid===uid;
+  const boss = isAdmin() || (!!uid && t.assignedByUid===uid);
+  if(to==="confirmed") return (assignee && cur==="pending") || (boss && cur!=="pending" && !!t.confirmedAt);
+  if(to==="pending")   return boss;
+  return assignee || boss;
+}
+async function taskSetStatus(id, to, opts){
+  const o = opts || {};
+  const t = (state.tasks||[]).find(x=>x.id===id);
+  if(!t) return false;
+  const cur = taskStatusOf(t);
+  if(to===cur) return true;
+  if(!o.auto && !taskCanMove(t, to)){ toast("\u26A0 You can't move this task there"); return false; }
+  // Accepting a task keeps its own flow: the assigner is told and e-mailed.
+  if(to==="confirmed" && cur==="pending" && !o.auto){ await confirmTask(id); return true; }
+  const now = new Date().toISOString();
+  const patch = {status:to, statusUpdatedAt:now, statusUpdatedBy:(state.profile&&state.profile.uid)||""};
+  if(to==="in_progress"){
+    if(!t.startedAt) patch.startedAt = o.at || now;
+    if(!t.confirmedAt) patch.confirmedAt = o.at || now;     // starting the work accepts it
+    if(t.doneAt) patch.doneAt = "";                          // reopened
+  }
+  if(to==="done"){
+    patch.doneAt = o.at || now;
+    if(!t.startedAt)   patch.startedAt   = o.startAt || o.at || now;
+    if(!t.confirmedAt) patch.confirmedAt = o.startAt || o.at || now;
+  }
+  if(to==="confirmed"){ patch.startedAt = ""; patch.doneAt = ""; if(!t.confirmedAt) patch.confirmedAt = now; }
+  if(to==="pending"){ patch.confirmedAt = ""; patch.startedAt = ""; patch.doneAt = ""; }
+  try{
+    const {db,doc,updateDoc} = window.__fb;
+    await _ackWrite(updateDoc(doc(db,"tasks",id), patch));
+  }catch(e){ toast("Task update failed: " + ((e&&e.message)||e)); return false; }
+  Object.assign(t, patch);                                   // the snapshot confirms it
+  const uid = state.profile && state.profile.uid;
+  const myName = (state.profile&&(state.profile.name||state.profile.employeeName))||"";
+  try{
+    if(to==="done" && t.assignedByUid && t.assignedByUid!==uid){
+      await pushNotification(t.assignedByUid,"task_done","\u{1F3C1} Task Done",
+        `${o.byName||myName} finished the task: "${t.title}"`, id);
+    } else if(to==="in_progress" && cur==="done" && t.assignedToUid && t.assignedToUid!==uid){
+      await pushNotification(t.assignedToUid,"task_reopened","\u21A9 Task Reopened",
+        `${myName} reopened the task: "${t.title}"`, id);
+    }
+  }catch(e){ console.error("task notification:", e); }
+  const f = TASK_FLOW.find(x=>x.v===to);
+  if(!o.quiet) toast(`${f.ic} ${t.title||"Task"} \u2192 ${f.lb}`);
+  if(!o.noRender) render();
+  return true;
+}
+window.taskMove   = (id,to)=>taskSetStatus(id,to);
+window.startTask  = (id)=>taskSetStatus(id,"in_progress");
+window.finishTask = (id)=>taskSetStatus(id,"done");
+window.reopenTask = (id)=>taskSetStatus(id,"in_progress");
+// Visits logged against a task, for the card: how much work it has had.
+function taskVisits(t){
+  return (state.daily||[]).filter(e=>e.taskId===t.id || (t.requestId && e.requestId===t.requestId && e.employee===t.assignedTo));
 }
 function taskAssignBlockHTML(r){
   const t=(state.tasks||[]).find(x=>x.requestId===r.id);
@@ -355,7 +442,18 @@ window.toggleOpsAlerts=async function(userId){
 
 // ── My Tasks tab ──
 function _taskCard(t, mineView){
-  return `<div class="card" style="border-left:4px solid ${t.status==="confirmed"?"#2E7D32":"#C9A84C"};padding:12px 14px">
+  const _st = taskStatusOf(t), _fl = taskFlowOf(t);
+  const _vs = taskVisits(t), _vh = _vs.reduce((a,e)=>a+Number(e.duration||0),0);
+  const _uid = state.profile && state.profile.uid;
+  const _boss = isAdmin() || t.assignedByUid===_uid;
+  const _b = (fn,lb,bg,fg,bd)=>`<button onclick="${fn}('${t.id}')" style="background:${bg};color:${fg};border:${bd||"none"};padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">${lb}</button>`;
+  const _life = [
+    (_st==="confirmed" && taskCanMove(t,"in_progress")) ? _b("startTask","\u25B6 Start","#E65100","#fff") : "",
+    ((_st==="in_progress" || (_st==="confirmed" && _boss && !mineView)) && taskCanMove(t,"done")) ? _b("finishTask","\u{1F3C1} Done","#1565C0","#fff") : "",
+    (_st==="done" && taskCanMove(t,"in_progress")) ? _b("reopenTask","\u21A9 Reopen","var(--card)","#1565C0","1px solid #90CAF9") : "",
+    (_st!=="done" && (mineView || isHR()) && typeof dailyStartFrom==="function") ? `<button onclick="dailyStartFrom({taskId:'${t.id}'})" title="Open the Daily Log with this task linked" style="background:#FFF8E1;color:#7F6000;border:1px solid #C9A84C;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">\u{1F527} Log visit</button>` : "",
+  ].join("");
+  return `<div class="card" style="border-left:4px solid ${_fl.bar};padding:12px 14px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
       <strong style="font-size:13px;color:#03308B">${escapeHtml(t.title||"")}</strong>
       ${taskStatusChip(t)}
@@ -367,9 +465,10 @@ function _taskCard(t, mineView){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px">
       <span style="font-size:10px;color:#666">${mineView
         ? `${miniAvatar(t.assignedByUid,t.assignedBy)} By: <strong>${escapeHtml(t.assignedBy||"")}</strong>`
-        : `${miniAvatar(t.assignedToUid,t.assignedTo)} To: <strong>${escapeHtml(t.assignedTo||"")}</strong>`} · 📅 ${escapeHtml(fmtDate((t.createdAt||"").slice(0,10)))}${(t.status==="confirmed"&&t.confirmedAt)?` · ✅ ${escapeHtml(fmtLastSeen(t.confirmedAt)||"")}`:""}</span>
-      <div style="display:flex;gap:6px;align-items:center">
+        : `${miniAvatar(t.assignedToUid,t.assignedTo)} To: <strong>${escapeHtml(t.assignedTo||"")}</strong>`} · 📅 ${escapeHtml(fmtDate((t.createdAt||"").slice(0,10)))}${(_st!=="pending"&&t.confirmedAt)?` · ✅ ${escapeHtml(fmtLastSeen(t.confirmedAt)||"")}`:""}${(_st!=="pending"&&_st!=="confirmed"&&t.startedAt)?` · \u25B6 ${escapeHtml(fmtDate(String(t.startedAt).slice(0,10)))}`:""}${(_st==="done"&&t.doneAt)?` · \u{1F3C1} ${escapeHtml(fmtDate(String(t.doneAt).slice(0,10)))}`:""}${_vs.length?` · \u{1F527} ${_vs.length} visit${_vs.length>1?"s":""} \u00B7 ${escapeHtml(fmtHM(_vh))}`:""}</span>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
         ${(mineView&&t.status==="pending")?`<button onclick="confirmTask('${t.id}')" style="background:#2E7D32;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">✅ Confirm</button>`:""}
+        ${_life}
         ${(isAdmin()||t.assignedByUid===(state.profile&&state.profile.uid))?`<button onclick="deleteTask('${t.id}')" title="Delete task" style="background:#FFEBEE;color:#C62828;border:1px solid #EF9A9A;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">${ICN.del}</button>`:""}
       </div>
     </div>
@@ -378,10 +477,12 @@ function _taskCard(t, mineView){
 function renderMyTasks(){
   const uid=state.profile&&state.profile.uid;
   const byDate=(a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"");
-  const mine=(state.tasks||[]).filter(t=>t.assignedToUid===uid).sort(byDate);
+  const _openFirst=(a,b)=>((taskStatusOf(a)==="done")-(taskStatusOf(b)==="done")) || byDate(a,b);
+  const mine=(state.tasks||[]).filter(t=>t.assignedToUid===uid).sort(_openFirst);
   const pend=mine.filter(t=>t.status==="pending").length;
   const canAsg=canAssignTasks();
-  const byMe=canAsg?(state.tasks||[]).filter(t=>t.assignedByUid===uid).sort(byDate):[];
+  const byMe=canAsg?(state.tasks||[]).filter(t=>t.assignedByUid===uid).sort(_openFirst):[];
+  const runMine=mine.filter(t=>taskStatusOf(t)==="in_progress").length;
   const pendBy=byMe.filter(t=>t.status==="pending").length;
   const mv=canAsg?(window._myTasksView||"inbox"):"inbox";
   let h=`<div class="card" style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:14px 16px">
@@ -389,7 +490,7 @@ function renderMyTasks(){
       <div><strong style="font-size:14px">📋 My Tasks</strong>
         <div style="font-size:11px;opacity:0.85;margin-top:2px">${mv==="assigned"
           ? `${byMe.length} assigned by you${pendBy?` · ${pendBy} awaiting confirmation`:""}`
-          : `${mine.length} task(s)${pend?` · ${pend} awaiting your confirmation`:""}`}</div></div>
+          : `${mine.length} task(s)${pend?` · ${pend} awaiting your confirmation`:""}${runMine?` · ${runMine} in progress`:""}`}</div></div>
       ${canAsg?`<button onclick="openAssignTask('')" style="background:#C9A84C;color:#03308B;border:none;padding:9px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">➕ New Task</button>`:""}
     </div></div>`;
   if(canAsg) h += _pills('_myTasksView',[{id:"inbox",ic:"📥",lb:`Inbox${pend?` (${pend})`:""}`},{id:"assigned",ic:"📤",lb:`Assigned by Me${pendBy?` (${pendBy})`:""}`}]);
@@ -484,6 +585,7 @@ function renderRequests(){
               <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(r.project||"")} · ${fmtDate((r.createdAt||"").slice(0,10))}</div>
               ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:#03308B;margin-top:3px">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
               <div style="font-size:12px;color:#555;margin-top:6px;line-height:1.5">${escapeHtml(r.description||"")}</div>
+              ${reqVisitLine(r, false)}
             </div>
             ${reqStatusBadge(r.status)} ${slaChip(r)}
           </div>
@@ -536,7 +638,7 @@ function renderRequests(){
     `<div style="display:flex;flex-direction:column;gap:10px">
       ${reqs.map(r=>{
         const client = (state.clients||[]).find(c=>c.id===r.clientId);
-        return `<div style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(r.status)};border-radius:12px;padding:14px">
+        return `<div id="rq_${escapeHtml(r.id)}" style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(r.status)};border-radius:12px;padding:14px">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
             <div style="flex:1;min-width:200px">
               <div style="font-weight:700;font-size:14px;color:#1A202C">${escapeHtml(r.title)}</div>
@@ -546,6 +648,7 @@ function renderRequests(){
               ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:#03308B;margin-top:3px;font-weight:600">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
               <div style="font-size:13px;color:#444;margin-top:8px;line-height:1.6">${escapeHtml(r.description||"")}</div>
               ${taskAssignBlockHTML(r)}
+              ${reqVisitLine(r, true)}
             </div>
             <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
               ${reqStatusBadge(r.status)} ${slaChip(r)}
@@ -562,6 +665,29 @@ function renderRequests(){
   </div>`;
 }
 
+// The work done on a request (v277): visits logged against it, and when an
+// engineer first arrived. A client sees the arrival only; staff see the work.
+let _reqVisMemo = null;
+function _reqVisitIdx(){
+  const src = state.daily || [];
+  if(_reqVisMemo && _reqVisMemo.src === src) return _reqVisMemo.idx;
+  const idx = Object.create(null);
+  src.forEach(e => { if(e && e.requestId) (idx[e.requestId] = idx[e.requestId] || []).push(e); });
+  _reqVisMemo = {src, idx};
+  return idx;
+}
+function reqVisitLine(r, staff){
+  if(!r) return "";
+  const arr = r.arrivedAt ? new Date(r.arrivedAt) : null;
+  const okArr = arr && !isNaN(arr.getTime());
+  const at = okArr ? `${fmtDate(r.arrivedAt.slice(0,10))} ${String(arr.getHours()).padStart(2,"0")}:${String(arr.getMinutes()).padStart(2,"0")}` : "";
+  if(!staff) return okArr ? `<div style="margin-top:6px;font-size:11px;color:var(--ok);font-weight:700">\u{1F697} Engineer on site ${escapeHtml(at)}</div>` : "";
+  const vs = _reqVisitIdx()[r.id] || [];
+  if(!vs.length && !okArr) return "";
+  const h = vs.reduce((a,e)=>a+Number(e.duration||0),0);
+  const who = [...new Set(vs.map(e=>e.employee).filter(Boolean))];
+  return `<div style="margin-top:6px;font-size:11px;color:var(--muted)">\u{1F527} ${vs.length} visit${vs.length===1?"":"s"}${h?` \u00B7 ${escapeHtml(fmtHM(h))}`:""}${who.length?` \u00B7 ${escapeHtml(who.join(", "))}`:""}${okArr?` \u00B7 first on site ${escapeHtml(at)}`:""}</div>`;
+}
 function reqStatusColor(s){
   if(s==="completed") return "#2E7D32";
   if(s==="in_progress") return "#E65100";
@@ -699,6 +825,140 @@ async function delRequest(id){
   toast("Request deleted");
 }
 Object.assign(window,{submitClientRequest,updateRequestStatus,delRequest});
+
+// ═══ A VISIT MOVES ITS REQUEST AND ITS TASK ON (v277) ════════════════════
+// A Daily Log entry may name the client request or the task it served. When
+// it is saved:
+//   • the request records when the engineer ARRIVED (the visit's start, or
+//     the moment "Start" was tapped) — the SLA response counts from there;
+//   • a request still in its first status moves to the working status;
+//   • a visit that closes the job (Resolved / Closed / Done) completes the
+//     request, timed at the visit's end;
+//   • the task moves to In progress, or to Done on a closing visit.
+// Moves only go forward. A closed or cancelled request, or a finished task,
+// is never reopened by a visit, and cancelling one's own work never cancels
+// the client's request. Status lists are the company's own (Technical
+// Classifications); the built-in New / In Progress / Completed otherwise.
+function _visitAt(date, hm, nextDay){
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hm||""));
+  if(!date || !m) return null;
+  const d = new Date(`${date}T${m[1].padStart(2,"0")}:${m[2]}:00`);
+  if(isNaN(d.getTime())) return null;
+  if(nextDay) d.setDate(d.getDate()+1);
+  return d;
+}
+function _ymdLocal(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+// When the engineer arrived / left. A tapped stamp wins while it still
+// belongs to the entry's own day; otherwise the typed start / end time.
+function visitArrival(rec){
+  if(!rec) return null;
+  if(rec.arrivedAt){ const d = new Date(rec.arrivedAt); if(!isNaN(d.getTime()) && _ymdLocal(d)===rec.date) return d; }
+  return _visitAt(rec.date, rec.start, false);
+}
+function visitFinish(rec){
+  if(!rec) return null;
+  if(rec.finishedAt){
+    const d = new Date(rec.finishedAt);
+    if(!isNaN(d.getTime()) && (_ymdLocal(d)===rec.date || _ymdLocal(d)===_dateAdd(rec.date,1))) return d;
+  }
+  return _visitAt(rec.date, rec.end, isOvernight(rec));
+}
+function _reqWorkingStatus(){
+  const init = reqInitialStatus();
+  const mid = getReqStatusList().map(x=>x.value).filter(v=>v!==init && !REQ_FINAL_RE.test(v));
+  return mid.find(v=>/progress|work|start|ongoing|on.?site/i.test(v)) || mid[0] || null;
+}
+function _reqDoneStatus(){
+  return getReqStatusList().map(x=>x.value).find(v=>REQ_FINAL_RE.test(v) && !REQ_VOID_RE.test(v)) || null;
+}
+function _visitCloses(rec){
+  const s = String((rec && rec.taskStatus) || "");
+  return isClosedStatus(s) && !/cancel/i.test(s);
+}
+async function reqSyncFromVisits(reqId, first, last){
+  const r = (state.clientRequests||[]).find(x=>x.id===reqId);
+  if(!r) return null;
+  const init = reqInitialStatus();
+  const cur = String(r.status || init);
+  if(REQ_FINAL_RE.test(cur)) return null;                // closed or void: left alone
+  const created = Date.parse(r.createdAt || "");
+  const now = Date.now();
+  const patch = {};
+  const arr = visitArrival(first);
+  if(!r.arrivedAt && arr && (isNaN(created) || arr.getTime() >= created) && arr.getTime() <= now + 5*60000)
+    patch.arrivedAt = arr.toISOString();
+  const to = _visitCloses(last) ? _reqDoneStatus() : (cur===init ? _reqWorkingStatus() : null);
+  if(to && to !== cur){
+    const stamp = new Date().toISOString();
+    patch.status = to; patch.statusUpdatedAt = stamp; patch.statusVia = "visit";
+    patch.statusUpdatedBy = (state.profile && state.profile.uid) || "";
+    if(!r.respondedAt && cur === init) patch.respondedAt = stamp;
+    if(REQ_FINAL_RE.test(to) && !r.completedAt){
+      const fin = visitFinish(last);
+      let at = fin ? fin.getTime() : now;
+      if(at > now) at = now;
+      if(!isNaN(created) && at < created) at = now;
+      patch.completedAt = new Date(at).toISOString();
+    }
+  }
+  if(!Object.keys(patch).length) return null;
+  try{
+    const {db,doc,updateDoc} = window.__fb;
+    await _ackWrite(updateDoc(doc(db,"clientRequests",reqId), patch));
+  }catch(e){ console.error("request sync:", e); return null; }
+  Object.assign(r, patch);                               // the snapshot confirms it
+  return patch.status || (patch.arrivedAt ? "arrived" : null);
+}
+async function taskSyncFromVisits(taskId, first, last){
+  const t = (state.tasks||[]).find(x=>x.id===taskId);
+  if(!t) return null;
+  const cur = taskStatusOf(t);
+  if(cur === "done") return null;
+  const now = Date.now();
+  const iso = d => d ? new Date(Math.min(d.getTime(), now)).toISOString() : undefined;
+  const by = (first && first.employee) || "";
+  if(_visitCloses(last)){
+    const ok = await taskSetStatus(taskId, "done", {auto:true, quiet:true, noRender:true,
+      at:iso(visitFinish(last)), startAt:iso(visitArrival(first)), byName:by});
+    return ok ? "done" : null;
+  }
+  if(cur === "pending" || cur === "confirmed"){
+    const ok = await taskSetStatus(taskId, "in_progress", {auto:true, quiet:true, noRender:true,
+      at:iso(visitArrival(first)), byName:by});
+    return ok ? "in_progress" : null;
+  }
+  return null;
+}
+// Called after any Daily Log save with the records just written (one, or the
+// pieces of a split entry). Never throws: the entry is already safe.
+async function dailyLinkSync(records){
+  const recs = (records||[]).filter(r => r && (r.requestId || r.taskId));
+  if(!recs.length) return;
+  const ord = r => `${r.date||""} ${r.start||""}`;
+  const groupBy = key => { const m = {}; recs.forEach(r=>{ const k = r[key]; if(k) (m[k] = m[k] || []).push(r); }); return m; };
+  const said = [];
+  try{
+    const byReq = groupBy("requestId");
+    for(const id of Object.keys(byReq)){
+      const l = byReq[id].slice().sort((a,b)=>ord(a).localeCompare(ord(b)));
+      const res = await reqSyncFromVisits(id, l[0], l[l.length-1]);
+      if(res && res !== "arrived") said.push("request \u2192 " + prettyStatus(res));
+    }
+    const byTask = groupBy("taskId");
+    for(const id of Object.keys(byTask)){
+      const l = byTask[id].slice().sort((a,b)=>ord(a).localeCompare(ord(b)));
+      const res = await taskSyncFromVisits(id, l[0], l[l.length-1]);
+      if(res) said.push("task \u2192 " + ((TASK_FLOW.find(x=>x.v===res)||{}).lb || res));
+    }
+  }catch(e){ console.error("dailyLinkSync:", e); }
+  if(said.length){
+    setTimeout(()=>toast("\u{1F517} " + said.join(" \u00B7 ")), 1900);
+    try{ render(); }catch(e){}
+  }
+}
+Object.assign(window,{TASK_FLOW, taskStatusOf, taskFlowOf, taskCanMove, taskSetStatus, taskVisits,
+  visitArrival, visitFinish, reqSyncFromVisits, taskSyncFromVisits, dailyLinkSync,
+  _reqWorkingStatus, _reqDoneStatus});
 Object.defineProperty(window,'requestForm',{get:()=>requestForm,set:v=>requestForm=v,configurable:true});
 
 // ═══════════════════════════════════════════════════════════════════════

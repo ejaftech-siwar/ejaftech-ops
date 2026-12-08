@@ -999,127 +999,392 @@ window.dailyLinkThread=async function(key){
 };
 window.dailyUnlinkThread=function(){ dailyForm.threadId=""; toast("Starting a NEW work item"); render(); };
 
-function renderDailyLog(){
-  // A forgotten MANUAL date/time override silently shifts every date in the
-  // app — never let it hide. Shown wherever dates actually matter.
-  const _mo=(typeof _dtDoc==="function")&&_dtDoc().mode==="manual"
-    ? `<div class="card" style="background:#FFF3E0;border:1.5px solid #E65100;padding:11px 13px">
-        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
-          <span style="font-size:12px;font-weight:700;color:#BF360C">🕐 MANUAL DATE &amp; TIME IS ON</span>
-          <span style="flex:1;min-width:150px;font-size:11px;color:#7A4A10">The app is using <strong>${today()}</strong>, not the real clock.</span>
-          <button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>
-        </div>
-      </div>` : "";
-  if(!dailyForm){
-    const _draft=loadDailyDraft();
-    if(_draft && !dailyEditId){
-      dailyForm=_draft;
-      if(!window._draftToastShown){ window._draftToastShown=true;
-        setTimeout(()=>toast(_draft._imagesDropped?"Draft restored (photos need re-attaching) ✓":"Draft restored — continue where you left off ✓"),400); }
-    }
-  }
-  if(!dailyForm){
-    dailyForm={
-      date:today(), dateAuto:true,   // cleared the moment the user picks a date
-      employee:isEmployee()?state.profile.employeeName:"",
-      project:"",projectCode:"",pmFinal:false,start:"",end:"",location:"",
-      site:"",equipment:"",area:"",  // area + site (from project's areas)
-      deviceSerial:"",  // optional device reference (Asset Management)
-      workType:"",taskStatus:"",taskCategory:"",taskSubcategory:"",  // technical classification
-      threadId:"",  // link to an existing work item (empty = new work item)
-      resolutionText:"",  // mandatory text explanation
-      resolutionImages:[], // array of base64 compressed images
-      notes:""
-    };
-  }
-  // ── Date roll, AFTER the form exists (a draft restored above may carry
-  //    yesterday's date). Drafts written before v128 have no `dateAuto` key
-  //    at all — back then the date was ALWAYS auto-filled, so treat a missing
-  //    flag as auto. Any roll on a restored draft is announced, never silent.
-  if(!dailyEditId){
-    if(dailyForm.dateAuto===undefined) dailyForm.dateAuto = true;   // legacy draft
-    const _was=dailyForm.date;
-    if(rollAutoDate(dailyForm) && _was){
-      setTimeout(()=>saveToast(`📅 Draft was from ${fmtDate(_was)} — date updated to today`),700);
-    }
-  }
-  // Ensure fields exist (backward compat for edit)
-  if(!dailyForm.resolutionImages) dailyForm.resolutionImages = [];
-  if(typeof dailyForm.resolutionText === 'undefined') dailyForm.resolutionText = "";
-  if(typeof dailyForm.site === 'undefined') dailyForm.site = "";
-  if(typeof dailyForm.equipment === 'undefined') dailyForm.equipment = "";
-  if(typeof dailyForm.area === 'undefined') dailyForm.area = "";
-  if(typeof dailyForm.deviceSerial === 'undefined') dailyForm.deviceSerial = "";
-  if(typeof dailyForm.workType === 'undefined') dailyForm.workType = "";
-  if(typeof dailyForm.taskStatus === 'undefined') dailyForm.taskStatus = "";
-  if(typeof dailyForm.taskCategory === 'undefined') dailyForm.taskCategory = "";
-  if(typeof dailyForm.taskSubcategory === 'undefined') dailyForm.taskSubcategory = "";
-  const dur=timeToHrs(dailyForm.start,dailyForm.end);
-  // Say plainly that the shift runs into the next day, and how the hours land.
-  // A person entering 23:00 \u2192 05:00 should not have to work out whether the
-  // app understood them.
-  const _ovn = (typeof isOvernight==="function") && isOvernight(dailyForm);
-  const _seg = _ovn && typeof daySegments==="function"
-    ? daySegments({...dailyForm, duration:dur}) : null;
-  const dept=projDeptsText(dailyForm);
-  // Use the UNIFIED global filters (employees/branch/staff-dept/task-dept/projects/locations)
-  // plus the local "# Entry" filter which only makes sense here in the Daily Log.
-  const _jumped = !!(window._logEmpFilter || window._logProjFilter || window._logWiIds || dailyEntryNo);
-  // When the user has deliberately jumped to specific records (a stalled work
-  // item, a person, a project, an entry number), the period filter is bypassed
-  // — those records are usually OLDER than the active period by definition.
-  const _base = _jumped ? visibleRows(state.daily) : apprFilter(applyReportFilters(visibleRows(state.daily)));
-  const rows=_base.filter(r=>{
-    if(dailyEntryNo && Number(r.entryNo||0) !== Number(dailyEntryNo)) return false;
-    if(window._logEmpFilter && (r.employee||"") !== window._logEmpFilter) return false;   // jump-from-alert filter
-    if(window._logProjFilter && (r.project||"").trim() !== window._logProjFilter) return false;  // jump-from-dashboard project filter
-    if(window._logWiIds && !window._logWiIds.includes(r.id)) return false;                       // jump-to-one-work-item filter
-    return true;
-  }).sort((a,b)=>{
-    // Ascending by entry number (001 at top → latest at bottom)
-    // Entries without numbers go last, sorted by date
-    const an = Number(a.entryNo||0), bn = Number(b.entryNo||0);
-    if(an && bn) return an - bn;
-    if(an && !bn) return -1;
-    if(!an && bn) return 1;
-    return (a.date||"").localeCompare(b.date||"");
-  });
-  // Active jump-filter banner (set by Smart Alerts)
-  const _jumpWhat = window._logEmpFilter || window._logProjFilter || (window._logWiIds ? (window._logWiLabel||"work item") : "") || "";
-  const _jumpBanner = _jumpWhat ? `<div class="card" style="border-left:4px solid #E65100;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span style="font-size:13px;font-weight:700;color:var(--text)">🔎 Showing entries for: <span style="color:#E65100">${escapeHtml(_jumpWhat)}</span> <span style="font-size:11px;color:var(--muted)">(${rows.length} entr${rows.length===1?'y':'ies'}${getPeriodFrom()||getPeriodTo()?" · period filter bypassed":""})</span></span>
-      <button class="btn btn-sm" style="background:#C62828;color:white;border:none;font-weight:700" onclick="window._logEmpFilter='';window._logProjFilter='';window._logWiIds=null;window._logWiLabel='';render()">${ICN.x} Clear filter</button>
-    </div>` : "";
-  // Project options for filter
-  const projOptions = [...new Set(state.daily.map(r=>r.project).filter(Boolean))].sort();
-  const empOptions=allEmployees();
-  // Location stats (hours by location) — respect active period
-  const locStats = state.locations.map(l=>{
-    const items = filterByPeriod(visibleRows(state.daily)).filter(r=>hasPlace(r,"location",l.name));
-    const hours = items.reduce((s,r)=>s+Number(r.duration||0),0);
-    return {name:l.name, count:items.length, hours};
-  }).filter(l=>l.count>0);
+// ═══ DAILY LOG — FASTER, TRUER ENTRY (v277) ═════════════════════════════
+// Six things a field engineer does every day, made one tap each:
+//   ▶ Now / ■ Now  — the real arrival and leaving time, with the phone's fix;
+//   ↺ Same as last — project, place, device and classification of the last entry;
+//   📍 Detect site — the registered site the phone is standing in;
+//   🔗 For a request or task — fills the place and moves the request / task on;
+//   overlapping hours are stopped before they are counted twice;
+//   optional blocks fold away on a phone.
+function _dlIsCompact(){ return (window.innerWidth || 1024) < 761; }
+// Equal start and end (08:00 → 08:00): the form shows no duration, but the
+// overnight rule would have saved it as a 24-hour shift. Never saved as is.
+// Did this save change what a linked request / task should know? Always yes
+// for a new entry; for an edit, only when the status or the link changed.
+function _dlLinkChanged(prev, rec){
+  if(!prev) return true;
+  return String(prev.taskStatus||"") !== String(rec.taskStatus||"") ||
+         String(prev.requestId||"") !== String(rec.requestId||"") ||
+         String(prev.taskId||"") !== String(rec.taskId||"");
+}
+// "Request: NVR offline" — what a linked entry was for, in the Daily Log list.
+function _dlLinkLabel(r){
+  const req = r.requestId ? (state.clientRequests||[]).find(x=>x.id===r.requestId) : null;
+  if(req) return "Request: " + (req.title || "client request");
+  const t = r.taskId ? (state.tasks||[]).find(x=>x.id===r.taskId) : null;
+  if(t) return "Task: " + (t.title || "task");
+  return r.requestId ? "Client request" : "Task";
+}
+function _dlSameTime(f){
+  const a = _hm2min(f && f.start), b = _hm2min(f && f.end);
+  return a != null && b != null && a === b;
+}
+function _dlHM(d){ return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
 
-  return `${_mo}${_jumpBanner}<div class="card">
-    <div class="sec-hdr">${dailyEditId?"Edit":"Add"} Work Entry</div>
-    <div class="form-grid">
-      <div class="field"><label>Date <span class="req">*</span></label>
-        <input type="date" value="${dailyForm.date}" onchange="window.dailyForm.date=this.value;window.dailyForm.dateAuto=false;render()"></div>
-      <div class="field"><label>Employee <span class="req">*</span></label>
-        ${isEmployee() && !isSupervisor()
-          ?(state.profile.employeeName
-            ?`<select onchange="window.dailyForm.employee=this.value;render()">
-                <option value="${escapeHtml(state.profile.employeeName)}" selected>${escapeHtml(state.profile.employeeName)}</option>
-              </select>`
-            :`<div style="padding:10px 12px;background:#FFEBEE;border:1px solid #EF9A9A;border-radius:8px;font-size:12px;color:#C62828;font-weight:600">
-                ⚠ Your account has no employee profile linked.<br>
-                <span style="font-weight:400">Ask your administrator to set your "Employee Name" in the Users tab.</span>
-              </div>`)
-          :`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${(isSupervisor()&&!isHR()?myTeamEmployees():empOptions).map(e=>`<option ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>
-          ${isSupervisor()&&!isHR()?`<p style="font-size:11px;color:#6A1B9A;margin-top:4px">👔 You can log for your team members.</p>`:''}`}
-      </div>
-      ${projectPicker("dailyForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),timeToHrs(dailyForm.start,dailyForm.end)||Number(dailyForm.duration)||0,"hours","Project *")}
-      ${(()=>{
+// One-tap arrival / leaving stamp. The time is set at once; the GPS fix
+// follows in the background and is kept only if nothing changed meanwhile.
+window.dlStampNow = async function(which){
+  const f = dailyForm; if(!f) return;
+  const d = appNow(), iso = d.toISOString(), hm = _dlHM(d);
+  const stampKey = which === "start" ? "arrivedAt" : "finishedAt";
+  const gpsKey   = which === "start" ? "arrivalGps" : "finishGps";
+  if(which === "start"){
+    f.start = hm;
+    if(f.dateAuto !== false) f.date = today();       // a visit is logged on the day it starts
+  } else {
+    f.end = hm;
+    if(_dlSameTime(f)) toast("\u26A0 That is the same minute as the start \u2014 adjust the start or end before saving");
+  }
+  f[stampKey] = iso; delete f[gpsKey];
+  window._dlLocating = window._dlLocating || {};
+  window._dlLocating[which] = true;
+  saveDailyDraft(); render();
+  let g = null;
+  try{ g = await captureGPS(); }catch(e){ g = {denied:true, reason:"Location unavailable"}; }
+  window._dlLocating[which] = false;
+  if(dailyForm !== f || f[stampKey] !== iso){ render(); return; }   // saved, discarded or re-stamped
+  f[gpsKey] = g.denied ? {denied: g.reason || "Location unavailable"}
+                       : {lat:g.lat, lng:g.lng, acc:g.accuracy||0};
+  saveDailyDraft(); render();
+};
+function _dlStampLine(which){
+  const f = dailyForm || {};
+  const at = which === "start" ? f.arrivedAt : f.finishedAt;
+  if(!at) return "";
+  const d = new Date(at); if(isNaN(d.getTime())) return "";
+  const g = which === "start" ? f.arrivalGps : f.finishGps;
+  const loc = (window._dlLocating && window._dlLocating[which]) ? "\u{1F4E1} locating…"
+            : !g ? "" : g.denied ? "no GPS fix" : `\u{1F4CD} ±${Math.round(g.acc||0)} m`;
+  return `<div class="dl-stamp">${which === "start" ? "Arrived" : "Left"} ${escapeHtml(_dlHM(d))}${loc ? " · " + loc : ""}</div>`;
+}
+
+// The person's most recent entry — what "Same as last" copies from.
+let _dlLastMemo = null;
+function _dlLastEntryOf(emp){
+  emp = String(emp || "").trim();
+  if(!emp) return null;
+  const src = state.daily || [];
+  if(_dlLastMemo && _dlLastMemo.src === src && _dlLastMemo.emp === emp) return _dlLastMemo.r;
+  let best = null, bk = "";
+  for(const r of src){
+    if(!r || (r.employee || "") !== emp) continue;
+    const k = `${r.date||""}|${String(r.start||"").padStart(5,"0")}|${String(r.entryNo||0).padStart(7,"0")}`;
+    if(k > bk){ bk = k; best = r; }
+  }
+  _dlLastMemo = {src, emp, r:best};
+  return best;
+}
+window.dlRepeatLast = function(){
+  const f = dailyForm; if(!f) return;
+  const last = _dlLastEntryOf(f.employee);
+  if(!last) return toast("No earlier entry for " + (f.employee || "this person"));
+  const known = new Set((state.projects||[]).map(p=>(p.name||"").trim()));
+  const plist = projectList(last).filter(p => known.has(p));
+  if(plist.length){
+    setProjects(f, plist);
+    if(typeof resSyncProjects === "function") resSyncProjects(f);
+  }
+  f.projectCode = plist.length === 1 ? (last.projectCode || "") : "";
+  f.pmFinal = false;
+  setPlaces(f, "location", placeList(last, "location"));
+  setPlaces(f, "area", placeList(last, "area"));
+  setPlaces(f, "site", placeList(last, "site"));
+  if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+  _dlSetDevice(f, last.deviceSerial);
+  f.workType = last.workType || "";
+  f.taskCategory = last.taskCategory || "";
+  f.taskSubcategory = last.taskSubcategory || "";
+  saveDailyDraft(); render();
+  saveToast(`↺ Copied from ${last.entryNo ? formatEntryNo(last.entryNo) : fmtDate(last.date)} — now the times, description and photos`);
+};
+
+// Sites with coordinates, across every project: what "Detect site" searches.
+let _dlFenceMemo = null;
+function _dlFences(){
+  const src = state.projects || [];
+  if(_dlFenceMemo && _dlFenceMemo.src === src) return _dlFenceMemo.out;
+  const out = [];
+  src.forEach(p => {
+    const pn = (p.name || "").trim(); if(!pn) return;
+    (typeof getProjectAreas === "function" ? getProjectAreas(p) : (p.areas||[])).filter(a => a && a.active !== false).forEach(a => {
+      (a.sites || []).filter(x => x && x.active !== false).forEach(x => {
+        if(x.lat == null || x.lng == null || x.lat === "" || x.lng === "") return;
+        const lat = Number(x.lat), lng = Number(x.lng);
+        if(!isFinite(lat) || !isFinite(lng)) return;
+        out.push({project:pn, area:a.name, site:(x.name||"").trim(), lat, lng,
+                  radius:Number(x.radius) || (typeof GEO_DEFAULT_RADIUS === "number" ? GEO_DEFAULT_RADIUS : 150)});
+      });
+    });
+  });
+  _dlFenceMemo = {src, out};
+  return out;
+}
+// Set the device only when the form can show it: a device of this project at
+// the chosen site, for someone allowed to track devices. A reference nobody can
+// see or clear would ride along silently into the entry and the device record.
+function _dlSetDevice(f, serial){
+  serial = String(serial || "").trim();
+  const site = placeList(f, "site")[0] || "";
+  const perms = getEmpPermissions(f.employee || (state.profile && state.profile.employeeName) || "");
+  const ok = !!serial && !!site && (isAdmin() || perms.deviceTracking) &&
+    (state.devices||[]).some(d => (d.project||"") === (f.project||"") && (d.site||"") === site && d.serialNumber === serial);
+  f.deviceSerial = ok ? serial : "";
+  if(ok && typeof window._loadDeviceEdit === "function") window._loadDeviceEdit(serial);
+  else window._devEdit = null;
+  return ok;
+}
+function _dlDist(m){ return m >= 1000 ? (m/1000).toFixed(1) + " km" : Math.round(m) + " m"; }
+window.dlDetectSite = async function(){
+  const f = dailyForm; if(!f) return;
+  const fences = _dlFences();
+  if(!fences.length) return toast("No site has coordinates yet — add them under Projects → Sites");
+  toast("\u{1F4E1} Finding your location…");
+  const g = await captureGPS();
+  if(g.denied) return toast("⚠ " + (g.reason || "Location unavailable"));
+  if(dailyForm !== f) return;
+  let best = null;
+  fences.forEach(x => {
+    const m = geoDistanceM(g.lat, g.lng, x.lat, x.lng);
+    // inside a fence beats outside; among those, the nearer edge wins
+    const score = m <= x.radius ? m / Math.max(1, x.radius) : 1 + m;
+    if(!best || score < best.score) best = {...x, m, score};
+  });
+  if(!best) return;
+  if(best.m > best.radius) return toast(`\u{1F4CD} No registered site here — nearest is ${best.site} (${_dlDist(best.m)} away)`);
+  _dlSetSingleProject(f, best.project);
+  setPlaces(f, "area", [best.area]);
+  setPlaces(f, "site", [best.site]);
+  saveDailyDraft(); render();
+  saveToast(`\u{1F4CD} ${best.project} › ${best.area} › ${best.site} (${best.m} m)`);
+};
+// One project, chosen programmatically, with what hung off the old choice
+// dropped — the same cleanup the project picker does by hand.
+function _dlSetSingleProject(f, name){
+  const cur = projectList(f);
+  if(cur.length === 1 && cur[0] === name) return false;
+  setProjects(f, [name]);
+  f.projectCode = ""; f.pmFinal = false;
+  if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+  if(typeof resSyncProjects === "function") resSyncProjects(f);
+  f.deviceSerial = ""; window._devEdit = null;
+  return true;
+}
+function _dlToolsBlock(){
+  const f = dailyForm;
+  if(dailyEditId || !f) return "";
+  const last = _dlLastEntryOf(f.employee);
+  const fences = _dlFences().length > 0;
+  if(!last && !fences) return "";
+  const lastLb = last ? [projectList(last)[0], placeList(last,"site")[0]].filter(Boolean).join(" › ") : "";
+  return `<div class="dl-tools">
+    ${last ? `<button type="button" class="dl-tool" onclick="dlRepeatLast()" title="Copy project, place, device and classification from the last entry">↺ Same as last${lastLb ? `<span>${escapeHtml(lastLb)}</span>` : ""}</button>` : ""}
+    ${fences ? `<button type="button" class="dl-tool" onclick="dlDetectSite()" title="Use this phone's location to choose the site">\u{1F4CD} Detect site</button>` : ""}
+  </div>`;
+}
+
+// ── Link a visit to a request or a task ──
+function dlLinkOptions(f){
+  // Tasks belong to the person on the entry; open requests are offered to a
+  // manager whoever the entry is for.
+  const emp = String((f && f.employee) || "").trim();
+  const me = state.profile || {};
+  const uids = new Set(emp ? ((typeof _empDirectory === "function") ? _empDirectory() : []).filter(e => e.name === emp).map(e => e.uid) : []);
+  if(emp && emp === (me.employeeName || "") && me.uid) uids.add(me.uid);
+  const byNew = (a,b) => String(b.createdAt||"").localeCompare(String(a.createdAt||""));
+  const tasks = !emp ? [] : (state.tasks||[]).filter(t => (uids.has(t.assignedToUid) || (t.assignedTo||"") === emp) && taskStatusOf(t) !== "done").sort(byNew);
+  let reqs = [];
+  if(isHR()){
+    const plist = projectList(f);
+    const here = r => plist.includes(String(r.project||"").trim()) ? 1 : 0;
+    reqs = (state.clientRequests||[]).filter(r => !REQ_FINAL_RE.test(String(r.status||"")))
+      .sort((a,b) => (here(b) - here(a)) || byNew(a,b)).slice(0, 40);
+  }
+  return {tasks, reqs};
+}
+function _dlThreadFor(field, id){
+  let best = null, bk = "";
+  for(const e of (state.daily||[])){
+    if(!e || e[field] !== id || !e.threadId) continue;
+    const k = `${e.date||""}|${String(e.start||"").padStart(5,"0")}`;
+    if(k >= bk){ bk = k; best = e.threadId; }
+  }
+  return best;
+}
+function _dlLinkRequest(f, reqId){
+  const r = (state.clientRequests||[]).find(x => x.id === reqId);
+  if(!r) return false;
+  f.requestId = r.id;
+  const pn = String(r.project || "").trim();
+  if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+  if(pn && projectList(f).length === 1 && projectList(f)[0] === pn){
+    const proj = (state.projects||[]).find(p => (p.name||"").trim() === pn);
+    if(r.projectCode && proj && Array.isArray(proj.codes) && proj.codes.includes(r.projectCode)) f.projectCode = r.projectCode;
+    if(r.area) setPlaces(f, "area", [r.area]);
+    if(r.site) setPlaces(f, "site", [r.site]);
+    if(r.deviceSerial && !/^id:/.test(r.deviceSerial)) _dlSetDevice(f, r.deviceSerial);
+  }
+  f.threadId = _dlThreadFor("requestId", r.id) || f.threadId || ("rq_" + r.id);
+  return true;
+}
+function dlLinkApply(f, kind, id){
+  if(!f || !id) return false;
+  if(kind === "t"){
+    const t = (state.tasks||[]).find(x => x.id === id);
+    if(!t) return false;
+    f.taskId = t.id;
+    if(t.requestId && (state.clientRequests||[]).some(r => r.id === t.requestId)) return _dlLinkRequest(f, t.requestId);
+    delete f.requestId;
+    f.threadId = _dlThreadFor("taskId", t.id) || f.threadId || ("tk_" + t.id);
+    return true;
+  }
+  if(kind === "r"){
+    if(!_dlLinkRequest(f, id)) return false;
+    const emp = String(f.employee || "").trim();
+    const t = (state.tasks||[]).find(x => x.requestId === id && taskStatusOf(x) !== "done" && (x.assignedTo||"") === emp);
+    if(t) f.taskId = t.id; else delete f.taskId;
+    return true;
+  }
+  return false;
+}
+// Unlinking also drops the work-item thread the link brought with it.
+function _dlClearLink(f){
+  if(!f) return;
+  const tid = f.threadId || "";
+  const derived = /^(rq|tk)_/.test(tid) || (!!tid && (state.daily||[]).some(e => e && e.threadId === tid &&
+                  ((f.requestId && e.requestId === f.requestId) || (f.taskId && e.taskId === f.taskId))));
+  if(derived) f.threadId = "";
+  delete f.requestId; delete f.taskId;
+}
+window.dlLinkPick = function(v){
+  const f = dailyForm; if(!f) return;
+  _dlClearLink(f);
+  if(v && !dlLinkApply(f, v.slice(0,1), v.slice(2))) toast("That item no longer exists");
+  saveDailyDraft(); render();
+};
+window.dlUnlink = function(){ _dlClearLink(dailyForm); saveDailyDraft(); render(); };
+function _dlLinkBlock(){
+  const f = dailyForm;
+  if(!f) return "";
+  if(f.requestId || f.taskId){
+    const req = f.requestId ? (state.clientRequests||[]).find(r => r.id === f.requestId) : null;
+    const tsk = f.taskId ? (state.tasks||[]).find(t => t.id === f.taskId) : null;
+    const rows = [];
+    if(req) rows.push(`<div class="dl-link-l">\u{1F4E8} <b>${escapeHtml(req.title||"Request")}</b> <span class="dl-link-m">${escapeHtml([req.clientName, req.project].filter(Boolean).join(" · "))}</span> ${reqStatusBadge(req.status)} ${slaChip(req)}</div>`);
+    else if(f.requestId) rows.push(`<div class="dl-link-l">\u{1F4E8} <b>A request that no longer exists</b></div>`);
+    if(tsk) rows.push(`<div class="dl-link-l">\u{1F4CB} <b>${escapeHtml(tsk.title||"Task")}</b> ${taskStatusChip(tsk)}</div>`);
+    else if(f.taskId) rows.push(`<div class="dl-link-l">\u{1F4CB} <b>A task that no longer exists</b></div>`);
+    const what = [req && "the request", tsk && "the task"].filter(Boolean).join(" and ");
+    return `<div class="field full"><div class="dl-link on">
+      <div class="dl-link-h"><span>\u{1F517} THIS VISIT IS FOR</span><button type="button" class="dl-link-x" onclick="dlUnlink()">✕ Unlink</button></div>
+      ${rows.join("")}
+      ${what ? `<div class="dl-link-n">Saving moves ${what} on — in progress now, done when this visit closes the job.</div>` : ""}
+    </div></div>`;
+  }
+  const {tasks, reqs} = dlLinkOptions(f);
+  if(!tasks.length && !reqs.length) return "";
+  const who = f.employee ? escapeHtml(f.employee) : "this person";
+  return `<div class="field full"><label>\u{1F517} For a request or task <span style="font-size:10px;color:var(--muted)">(optional — fills the place, moves it on when saved)</span></label>
+    <select onchange="dlLinkPick(this.value)">
+      <option value="">— Not linked —</option>
+      ${tasks.length ? `<optgroup label="Tasks for ${who}">${tasks.map(t => `<option value="t:${escapeHtml(t.id)}">\u{1F4CB} ${escapeHtml(t.title||"Task")}${t.clientName ? " · " + escapeHtml(t.clientName) : ""} — ${escapeHtml(taskFlowOf(t).lb)}</option>`).join("")}</optgroup>` : ""}
+      ${reqs.length ? `<optgroup label="Open client requests">${reqs.map(r => `<option value="r:${escapeHtml(r.id)}">\u{1F4E8} ${escapeHtml(r.title||"Request")}${r.clientName ? " · " + escapeHtml(r.clientName) : ""}${r.project ? " · " + escapeHtml(r.project) : ""}</option>`).join("")}</optgroup>` : ""}
+    </select></div>`;
+}
+
+// ── Prefill from the Board or a task card ──
+function _dlApplyPrefill(f, pre){
+  if(!f || !pre) return;
+  // A visit for a task is the assignee's visit unless someone else is named.
+  if(pre.taskId && !pre.employee){
+    const t = (state.tasks||[]).find(x => x.id === pre.taskId);
+    if(t && t.assignedTo) pre = {...pre, employee:t.assignedTo};
+  }
+  if(pre.employee && !isEmployee()) f.employee = pre.employee;
+  if(pre.taskId && dlLinkApply(f, "t", pre.taskId)) return;
+  if(pre.requestId && dlLinkApply(f, "r", pre.requestId)) return;
+  const src = pre.entryId ? (state.daily||[]).find(e => e.id === pre.entryId) : null;
+  if(src){
+    const pn = projectList(src)[0];
+    if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+    setPlaces(f, "location", placeList(src, "location"));
+    setPlaces(f, "area", placeList(src, "area"));
+    setPlaces(f, "site", placeList(src, "site"));
+    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    _dlSetDevice(f, src.deviceSerial);
+    f.taskCategory = src.taskCategory || ""; f.taskSubcategory = src.taskSubcategory || "";
+    f.workType = src.workType || "";
+    if(pre.threadId) f.threadId = pre.threadId;
+  }
+}
+// Open the Daily Log on a fresh entry prefilled for this job / request / task.
+// Never throws away an entry someone was writing without asking.
+window.dailyStartFrom = async function(pre){
+  if(dailyEditId){
+    if(!(await uiConfirm("Leave the entry you are editing?\n\nIts changes have not been saved.", {okText:"Leave it", danger:false}))) return;
+    dailyEditId = null; dailyForm = null;
+  }
+  const cur = dailyForm || loadDailyDraft();
+  const busy = cur && (String(cur.resolutionText||"").trim() || (cur.resolutionImages||[]).length || cur.start || cur.end);
+  if(busy && !(await uiConfirm("Start a new entry for this?\n\nThe entry you were writing will be set aside for it.", {okText:"Start new entry", danger:false}))) return;
+  dailyForm = null;
+  clearDailyDraft();
+  window._draftToastShown = true;
+  window._dailyPrefill = pre || null;
+  if(typeof window.dashClearJumps === "function") window.dashClearJumps();
+  switchTab("Daily Log");
+  window.scrollTo(0,0);
+};
+
+// ── Overlapping hours ──
+function _dlSpan(r, baseDate){
+  const s = _hm2min(r && r.start), e0 = _hm2min(r && r.end);
+  if(s == null || e0 == null || !r.date) return null;
+  const e = e0 > s ? e0 : e0 + 1440;
+  const m1 = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(baseDate||"")), m2 = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(r.date||""));
+  if(!m1 || !m2) return null;
+  const off = Math.round((Date.UTC(+m2[1],+m2[2]-1,+m2[3]) - Date.UTC(+m1[1],+m1[2]-1,+m1[3])) / 864e5) * 1440;
+  return [off + s, off + e];
+}
+// Entries of the same person whose clock time crosses this one's. Touching
+// ends (08:00–12:00 then 12:00–16:00) are not an overlap.
+function dailyOverlaps(f, editId){
+  const emp = String((f && f.employee) || "").trim();
+  if(!emp || !f.date) return [];
+  const mine = _dlSpan(f, f.date);
+  if(!mine) return [];
+  const near = new Set([_dateAdd(f.date,-1), f.date, _dateAdd(f.date,1)]);
+  const out = [];
+  for(const r of (state.daily||[])){
+    if(!r || (editId && r.id === editId) || (r.employee||"") !== emp || !near.has(r.date)) continue;
+    const sp = _dlSpan(r, f.date);
+    if(sp && sp[0] < mine[1] && mine[0] < sp[1]) out.push({r, at:sp[0]});
+  }
+  return out.sort((a,b) => a.at - b.at).map(x => x.r);
+}
+async function _dlOverlapGate(f, editId){
+  const hit = dailyOverlaps(f, editId);
+  if(!hit.length) return true;
+  const lines = hit.slice(0,4).map(r => `• ${r.entryNo ? formatEntryNo(r.entryNo) + " · " : ""}${fmtDate(r.date)} ${r.start}–${r.end} · ${r.project || "—"}${isRejectedAppr(r) ? " (returned — correct that one instead)" : ""}`).join("\n");
+  const msg = `${f.employee} already has work logged inside ${f.start}–${f.end} on ${fmtDate(f.date)}:\n${lines}${hit.length > 4 ? `\n…and ${hit.length - 4} more` : ""}\n\nThe same hours cannot be counted twice — change the start or end time.`;
+  if(isAdmin()) return !!(await uiConfirm("Hours overlap\n\n" + msg + "\n\nSave anyway?", {okText:"Save anyway", danger:false}));
+  await uiChoose(msg, [{v:"ok", label:"Change the times", primary:true}], {title:"Hours overlap"});
+  return false;
+}
+Object.assign(window,{dailyOverlaps, dlLinkOptions, dlLinkApply, _dlLastEntryOf, _dlFences, _dlApplyPrefill});
+
+// ── The optional blocks, as named pieces so a phone can fold them away ──
+function _dlCodeBlock(){
         // A project code names a contract of ONE project. With several projects
         // on the entry it cannot mean anything, so it is not offered.
         if(projectList(dailyForm).length !== 1) return "";
@@ -1137,22 +1402,8 @@ function renderDailyLog(){
           🏁 Final log of this maintenance round — closes it & sets the next due date from THIS entry's date
         </label>`:_isPM?`<p style="font-size:10px;color:var(--muted);margin-top:5px">🛠 This entry counts as a maintenance session.</p>`:""}
         </div>`;
-      })()}
-      ${(()=>{
-        const activeAreas = areasForForm(dailyForm);             // across every chosen project
-        if(activeAreas.length===0) return "";
-        const siteReq = !isAdmin() && getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").equipmentRequired;
-        const sites = sitesForForm(dailyForm);
-        const chosenAreas = placeList(dailyForm,"area");
-        return `
-      ${placePicker("dailyForm","area", activeAreas.map(a=>a.name), "\u{1F5FA}\uFE0F Area" + (siteReq?" *":" (optional)"))}
-      ${chosenAreas.length && sites.length
-        ? placePicker("dailyForm","site", sites, "\u{1F4CD} Site" + (siteReq?" *":" (optional)"))
-        : (chosenAreas.length
-            ? `<div class="field full"><div style="font-size:11px;color:#888;padding:6px 10px;background:#F7F7F7;border-radius:8px">No sites registered under the chosen area${chosenAreas.length>1?"s":""}.</div></div>`
-            : "")}`;
-      })()}
-      ${(()=>{
+}
+function _dlDeviceBlock(){
         // ── Device Tracking: only for employees granted the permission (admin always sees it) ──
         const emp = dailyForm.employee || state.profile.employeeName || "";
         const perms = getEmpPermissions(emp);
@@ -1206,11 +1457,171 @@ function renderDailyLog(){
         </div>
         <div style="font-size:10px;color:#64748B;margin-top:6px">Saving this entry will update the device in the central registry.</div>
       </div>` : ''}`;
+}
+function _dlNotesBlock(){
+  return `<div class="field full"><label>Notes</label>
+        <input value="${escapeHtml(dailyForm.notes||"")}" oninput="window.dailyForm.notes=this.value" placeholder="Optional"></div>`;
+}
+function _dlMoreBlock(){
+  const code = _dlCodeBlock(), dev = _dlDeviceBlock(), notes = _dlNotesBlock();
+  const f = dailyForm || {};
+  const has = !!(f.projectCode || f.deviceSerial || String(f.notes||"").trim());
+  const what = [code && "code", dev && "device", "notes"].filter(Boolean).join(", ");
+  return `<details class="field full dl-more" ${(has || window._dlMoreOpen) ? "open" : ""} ontoggle="window._dlMoreOpen=this.open">
+    <summary>More details <span>${what}</span>${has ? `<b class="dl-more-dot" title="Filled in"></b>` : ""}</summary>
+    <div class="form-grid dl-more-g">${code}${dev}${notes}</div>
+  </details>`;
+}
+
+function renderDailyLog(){
+  // A forgotten MANUAL date/time override silently shifts every date in the
+  // app — never let it hide. Shown wherever dates actually matter.
+  const _mo=(typeof _dtDoc==="function")&&_dtDoc().mode==="manual"
+    ? `<div class="card" style="background:#FFF3E0;border:1.5px solid #E65100;padding:11px 13px">
+        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+          <span style="font-size:12px;font-weight:700;color:#BF360C">🕐 MANUAL DATE &amp; TIME IS ON</span>
+          <span style="flex:1;min-width:150px;font-size:11px;color:#7A4A10">The app is using <strong>${today()}</strong>, not the real clock.</span>
+          <button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>
+        </div>
+      </div>` : "";
+  if(!dailyForm){
+    const _draft=loadDailyDraft();
+    if(_draft && !dailyEditId){
+      dailyForm=_draft;
+      if(!window._draftToastShown){ window._draftToastShown=true;
+        setTimeout(()=>toast(_draft._imagesDropped?"Draft restored (photos need re-attaching) ✓":"Draft restored — continue where you left off ✓"),400); }
+    }
+  }
+  if(!dailyForm){
+    dailyForm={
+      date:today(), dateAuto:true,   // cleared the moment the user picks a date
+      employee:isEmployee()?state.profile.employeeName:"",
+      project:"",projectCode:"",pmFinal:false,start:"",end:"",location:"",
+      site:"",equipment:"",area:"",  // area + site (from project's areas)
+      deviceSerial:"",  // optional device reference (Asset Management)
+      workType:"",taskStatus:"",taskCategory:"",taskSubcategory:"",  // technical classification
+      threadId:"",  // link to an existing work item (empty = new work item)
+      resolutionText:"",  // mandatory text explanation
+      resolutionImages:[], // array of base64 compressed images
+      notes:""
+    };
+  }
+  if(window._dailyPrefill && !dailyEditId){
+    const _pre = window._dailyPrefill; window._dailyPrefill = null;
+    _dlApplyPrefill(dailyForm, _pre);
+  }
+  // ── Date roll, AFTER the form exists (a draft restored above may carry
+  //    yesterday's date). Drafts written before v128 have no `dateAuto` key
+  //    at all — back then the date was ALWAYS auto-filled, so treat a missing
+  //    flag as auto. Any roll on a restored draft is announced, never silent.
+  if(!dailyEditId){
+    if(dailyForm.dateAuto===undefined) dailyForm.dateAuto = true;   // legacy draft
+    const _was=dailyForm.date;
+    if(rollAutoDate(dailyForm) && _was){
+      setTimeout(()=>saveToast(`📅 Draft was from ${fmtDate(_was)} — date updated to today`),700);
+    }
+  }
+  // Ensure fields exist (backward compat for edit)
+  if(!dailyForm.resolutionImages) dailyForm.resolutionImages = [];
+  if(typeof dailyForm.resolutionText === 'undefined') dailyForm.resolutionText = "";
+  if(typeof dailyForm.site === 'undefined') dailyForm.site = "";
+  if(typeof dailyForm.equipment === 'undefined') dailyForm.equipment = "";
+  if(typeof dailyForm.area === 'undefined') dailyForm.area = "";
+  if(typeof dailyForm.deviceSerial === 'undefined') dailyForm.deviceSerial = "";
+  if(typeof dailyForm.workType === 'undefined') dailyForm.workType = "";
+  if(typeof dailyForm.taskStatus === 'undefined') dailyForm.taskStatus = "";
+  if(typeof dailyForm.taskCategory === 'undefined') dailyForm.taskCategory = "";
+  if(typeof dailyForm.taskSubcategory === 'undefined') dailyForm.taskSubcategory = "";
+  const dur=timeToHrs(dailyForm.start,dailyForm.end);
+  // Say plainly that the shift runs into the next day, and how the hours land.
+  // A person entering 23:00 \u2192 05:00 should not have to work out whether the
+  // app understood them.
+  const _ovn = (typeof isOvernight==="function") && isOvernight(dailyForm);
+  const _seg = _ovn && typeof daySegments==="function"
+    ? daySegments({...dailyForm, duration:dur}) : null;
+  const dept=projDeptsText(dailyForm);
+  const _dlCompact = _dlIsCompact();       // optional blocks fold on a phone (v277)
+  // Use the UNIFIED global filters (employees/branch/staff-dept/task-dept/projects/locations)
+  // plus the local "# Entry" filter which only makes sense here in the Daily Log.
+  const _jumped = !!(window._logEmpFilter || window._logProjFilter || window._logWiIds || dailyEntryNo);
+  // When the user has deliberately jumped to specific records (a stalled work
+  // item, a person, a project, an entry number), the period filter is bypassed
+  // — those records are usually OLDER than the active period by definition.
+  const _base = _jumped ? visibleRows(state.daily) : apprFilter(applyReportFilters(visibleRows(state.daily)));
+  const rows=_base.filter(r=>{
+    if(dailyEntryNo && Number(r.entryNo||0) !== Number(dailyEntryNo)) return false;
+    if(window._logEmpFilter && (r.employee||"") !== window._logEmpFilter) return false;   // jump-from-alert filter
+    if(window._logProjFilter && (r.project||"").trim() !== window._logProjFilter) return false;  // jump-from-dashboard project filter
+    if(window._logWiIds && !window._logWiIds.includes(r.id)) return false;                       // jump-to-one-work-item filter
+    return true;
+  }).sort((a,b)=>{
+    // Ascending by entry number (001 at top → latest at bottom)
+    // Entries without numbers go last, sorted by date
+    const an = Number(a.entryNo||0), bn = Number(b.entryNo||0);
+    if(an && bn) return an - bn;
+    if(an && !bn) return -1;
+    if(!an && bn) return 1;
+    return (a.date||"").localeCompare(b.date||"");
+  });
+  // Active jump-filter banner (set by Smart Alerts)
+  const _jumpWhat = window._logEmpFilter || window._logProjFilter || (window._logWiIds ? (window._logWiLabel||"work item") : "") || "";
+  const _jumpBanner = _jumpWhat ? `<div class="card" style="border-left:4px solid #E65100;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font-size:13px;font-weight:700;color:var(--text)">🔎 Showing entries for: <span style="color:#E65100">${escapeHtml(_jumpWhat)}</span> <span style="font-size:11px;color:var(--muted)">(${rows.length} entr${rows.length===1?'y':'ies'}${getPeriodFrom()||getPeriodTo()?" · period filter bypassed":""})</span></span>
+      <button class="btn btn-sm" style="background:#C62828;color:white;border:none;font-weight:700" onclick="window._logEmpFilter='';window._logProjFilter='';window._logWiIds=null;window._logWiLabel='';render()">${ICN.x} Clear filter</button>
+    </div>` : "";
+  // Project options for filter
+  const projOptions = [...new Set(state.daily.map(r=>r.project).filter(Boolean))].sort();
+  const empOptions=allEmployees();
+  // Location stats (hours by location) — respect active period
+  const locStats = state.locations.map(l=>{
+    const items = filterByPeriod(visibleRows(state.daily)).filter(r=>hasPlace(r,"location",l.name));
+    const hours = items.reduce((s,r)=>s+Number(r.duration||0),0);
+    return {name:l.name, count:items.length, hours};
+  }).filter(l=>l.count>0);
+
+  return `${_mo}${_jumpBanner}<div class="card">
+    <div class="sec-hdr">${dailyEditId?"Edit":"Add"} Work Entry</div>
+    ${_dlToolsBlock()}
+    <div class="form-grid">
+      <div class="field"><label>Date <span class="req">*</span></label>
+        <input type="date" value="${dailyForm.date}" onchange="window.dailyForm.date=this.value;window.dailyForm.dateAuto=false;render()"></div>
+      <div class="field"><label>Employee <span class="req">*</span></label>
+        ${isEmployee() && !isSupervisor()
+          ?(state.profile.employeeName
+            ?`<select onchange="window.dailyForm.employee=this.value;render()">
+                <option value="${escapeHtml(state.profile.employeeName)}" selected>${escapeHtml(state.profile.employeeName)}</option>
+              </select>`
+            :`<div style="padding:10px 12px;background:#FFEBEE;border:1px solid #EF9A9A;border-radius:8px;font-size:12px;color:#C62828;font-weight:600">
+                ⚠ Your account has no employee profile linked.<br>
+                <span style="font-weight:400">Ask your administrator to set your "Employee Name" in the Users tab.</span>
+              </div>`)
+          :`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${(isSupervisor()&&!isHR()?myTeamEmployees():empOptions).map(e=>`<option ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>
+          ${isSupervisor()&&!isHR()?`<p style="font-size:11px;color:#6A1B9A;margin-top:4px">👔 You can log for your team members.</p>`:''}`}
+      </div>
+      ${_dlLinkBlock()}
+      ${projectPicker("dailyForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),timeToHrs(dailyForm.start,dailyForm.end)||Number(dailyForm.duration)||0,"hours","Project *")}
+      ${_dlCompact ? "" : _dlCodeBlock()}
+      ${(()=>{
+        const activeAreas = areasForForm(dailyForm);             // across every chosen project
+        if(activeAreas.length===0) return "";
+        const siteReq = !isAdmin() && getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").equipmentRequired;
+        const sites = sitesForForm(dailyForm);
+        const chosenAreas = placeList(dailyForm,"area");
+        return `
+      ${placePicker("dailyForm","area", activeAreas.map(a=>a.name), "\u{1F5FA}\uFE0F Area" + (siteReq?" *":" (optional)"))}
+      ${chosenAreas.length && sites.length
+        ? placePicker("dailyForm","site", sites, "\u{1F4CD} Site" + (siteReq?" *":" (optional)"))
+        : (chosenAreas.length
+            ? `<div class="field full"><div style="font-size:11px;color:#888;padding:6px 10px;background:#F7F7F7;border-radius:8px">No sites registered under the chosen area${chosenAreas.length>1?"s":""}.</div></div>`
+            : "")}`;
       })()}
-      <div class="field"><label>Start</label>
-        <input type="time" value="${dailyForm.start}" onchange="window.dailyForm.start=this.value;render()"></div>
-      <div class="field"><label>End</label>
-        <input type="time" value="${dailyForm.end}" onchange="window.dailyForm.end=this.value;render()"></div>
+      ${_dlCompact ? _dlMoreBlock() : _dlDeviceBlock()}
+      <div class="field${_dlCompact?" full":""}"><label>Start</label>
+        <div class="dl-time"><input type="time" value="${dailyForm.start}" onchange="window.dailyForm.start=this.value;delete window.dailyForm.arrivedAt;delete window.dailyForm.arrivalGps;render()">${dailyEditId?"":`<button type="button" class="dl-now" onclick="dlStampNow('start')" title="Arrived now \u2014 records the time and this phone's location">\u25B6 Now</button>`}</div>
+        ${_dlStampLine("start")}</div>
+      <div class="field${_dlCompact?" full":""}"><label>End</label>
+        <div class="dl-time"><input type="time" value="${dailyForm.end}" onchange="window.dailyForm.end=this.value;delete window.dailyForm.finishedAt;delete window.dailyForm.finishGps;render()">${dailyEditId?"":`<button type="button" class="dl-now" onclick="dlStampNow('end')" title="Finished now \u2014 records the time and this phone's location">\u25A0 Now</button>`}</div>
+        ${_dlStampLine("end")}</div>
       ${placePicker("dailyForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location *")}
       ${!isAdmin() && !dailyEditId && getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").gpsRequired ? `
       <div class="field full">
@@ -1224,7 +1635,7 @@ function renderDailyLog(){
       </div>` : ''}
       <div class="field"><label>Duration</label>
         <div class="auto green ${dur>0?"":"empty"}">${dur>0?fmtHM(dur):"—"}</div></div>
-        ${_ovn && _seg ? `<div class="field full" style="margin-top:-4px">
+        ${_ovn && _seg && _seg.length > 1 ? `<div class="field full" style="margin-top:-4px">
           <div style="background:rgba(21,101,192,.10);border:1px solid #1565C0;color:#1565C0;border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.6">
             \u{1F319} <b>Overnight shift</b> \u2014 ends ${escapeHtml(fmtDate(shiftEndDate(dailyForm)))}.
             It is saved as one entry for each day, so every day shows exactly the hours worked on it:
@@ -1233,8 +1644,7 @@ function renderDailyLog(){
           </div></div>` : ""}
       <div class="field"><label>Dept (auto)</label>
         <div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
-      <div class="field full"><label>Notes</label>
-        <input value="${escapeHtml(dailyForm.notes||"")}" oninput="window.dailyForm.notes=this.value" placeholder="Optional"></div>
+      ${_dlCompact ? "" : _dlNotesBlock()}
 
       <!-- ═══ RESOLUTION SECTION (MANDATORY) ═══ -->
       <div class="field full" style="margin-top:6px">
@@ -1249,6 +1659,12 @@ function renderDailyLog(){
           ${(()=>{
             const open=(typeof openWorkItemsFor==="function")?openWorkItemsFor(dailyForm).filter(w=>!dailyEditId||!w.entries.some(e=>e.id===dailyEditId)):[];
             const linked=dailyForm.threadId?open.find(w=>w.key===dailyForm.threadId||w.entries.some(e=>e.threadId===dailyForm.threadId)):null;
+            if((dailyForm.requestId || dailyForm.taskId) && dailyForm.threadId){
+              // Linked to a request or task: the job IS that request's job.
+              const _n=(state.daily||[]).filter(e=>e.threadId===dailyForm.threadId && e.id!==dailyEditId).length;
+              return `<div style="background:#EEF4FF;border:1.5px solid #2E5FA3;border-radius:8px;padding:10px;margin-bottom:12px">
+                <div style="font-size:11px;font-weight:700;color:#1B3A6B">\u{1F9F5} WORK ITEM \u2014 the ${dailyForm.requestId?"request":"task"}'s job \u00B7 ${_n?`visit #${_n+1}`:"first visit"}</div></div>`;
+            }
             if(!open.length && !dailyForm.threadId) return "";
             return `<div style="background:#EEF4FF;border:1.5px solid #2E5FA3;border-radius:8px;padding:10px;margin-bottom:12px">
               <div style="font-size:11px;font-weight:700;color:#1B3A6B;margin-bottom:7px">🧵 WORK ITEM ${linked?`— continuing`:`— ${open.length} open here`}</div>
@@ -1398,7 +1814,7 @@ function renderDailyLog(){
               ? `<div style="font-size:var(--f-2xs);color:var(--danger);margin-top:3px;line-height:1.45;max-width:150px;white-space:normal">↩ ${escapeHtml(r.approvalNote)}</div>` : "";
             return `<div style="margin-top:4px">${b}${note}</div>`; })()}</td>
           ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
-          <td>${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}</td>
+          <td>${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}${(r.requestId||r.taskId)?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${r.requestId?"a client request":"a task"}">\u{1F517} ${escapeHtml(_dlLinkLabel(r))}</div>`:''}</td>
           <td>${deptBadge(r.dept)}</td>
           <td>${r.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">📍 ${escapeHtml(r.location)}</span>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'} ${gpsBadgeHTML(r)}</td>
           <td><strong style="color:#2E7D32">${fmtHM(r.duration)}</strong>${
@@ -1446,6 +1862,11 @@ async function _writeDailyPieces(f, gpsData, editId){
     : [];
   const prevRow = editId ? (state.daily||[]).find(x=>x.id===editId) : null;
   const selfRev = (isAdmin()||isHR()) && !canApprove({employee: f.employee});
+  // The project a work-item thread and a request / task link belong to: the
+  // request's own project when it is on the entry, else the first project.
+  const _lreq = f.requestId ? (state.clientRequests||[]).find(r=>r.id===f.requestId) : null;
+  const _lrp = _lreq ? String(_lreq.project||"").trim() : "";
+  const linkProj = (_lrp && list.includes(_lrp)) ? _lrp : (list[0] || "");
   // Entry numbers are taken once and counted forward. Asking again after each
   // save could return the same number twice before the first write arrives.
   let nextNo = getNextDailyEntryNo();
@@ -1485,13 +1906,16 @@ async function _writeDailyPieces(f, gpsData, editId){
     }
     if(pieces.length > 1){ rec.splitGroup = group; rec.splitIndex = i + 1; rec.splitOf = pieces.length; }
     else { delete rec.splitGroup; delete rec.splitIndex; delete rec.splitOf; }
+    // A thread and a link name ONE job on ONE project. Another project's
+    // piece drops them; the same project's next-day piece (a night shift) is
+    // the same visit and keeps them, so the job closes where it really did.
+    if(!single && p !== linkProj){ delete rec.threadId; delete rec.requestId; delete rec.taskId; }
 
     const isEditRow = (i === 0 && !!editId);        // the entry being edited keeps its id
     if(!isEditRow){
       rec.entryNo = nextNo; nextNo++;
-      // A new piece must not inherit the edited entry's link to an earlier
-      // job, its approval history or its creation stamp.
-      if(i > 0) delete rec.threadId;
+      // A new piece must not inherit the edited entry's approval history or
+      // its creation stamp. (Its job thread is decided per project above.)
       delete rec.approval; delete rec.approvalNote;
       delete rec.createdAt; delete rec.approvedBy; delete rec.approvedAt;
     }
@@ -1520,6 +1944,7 @@ function _piecesSummary(saved){
 async function saveDailyMulti(gpsData){
   const f = dailyForm;
   const wasNew = !dailyEditId;
+  const prevRow = dailyEditId ? (state.daily||[]).find(x=>x.id===dailyEditId) : null;
   const saved = await _writeDailyPieces(f, gpsData, dailyEditId);
   if(!saved) return;
   // PM sync runs ONCE, on the piece that carries the final status.
@@ -1535,6 +1960,7 @@ async function saveDailyMulti(gpsData){
   const projects = new Set(saved.map(r=>r.project)).size;
   saveToast(saved.length === 1 ? "Saved \u2713"
     : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`);
+  if(typeof dailyLinkSync === "function" && _dlLinkChanged(prevRow, f)) dailyLinkSync(saved);
   if(wasNew && (emailGetSettings().triggers||[]).includes("daily")){
     saved.forEach(r => _emailBuffer.push(r));
     if(_emailBufferTimer){ clearTimeout(_emailBufferTimer); _emailBufferTimer = null; }
@@ -1623,6 +2049,7 @@ async function saveDaily(){
     if(_e) return toast("⚠ " + _e);
   }
   if(!dailyForm.location) return toast("⚠ Please select a Location");
+  if(_dlSameTime(dailyForm)) return toast("⚠ Start and end are the same time \u2014 a visit needs an end after its start");
 
   // ── Per-employee permission checks ──
   // Admin: resolution photos optional always. Employee: depends on their permission record.
@@ -1689,10 +2116,18 @@ async function saveDaily(){
     }
   }
 
+  // ── The same person cannot be in two places at once (v277) ──
+  if(!(await _dlOverlapGate(dailyForm, dailyEditId))) return;
+
   // ── GPS capture (new entries only) ──
   // Admin: GPS never forced. Employee: captured based on permission (but save allowed even if denied)
   let gpsData = {};
-  if(!dailyEditId && !isAdmin() && perms.gpsRequired){
+  const _ag = dailyForm.arrivalGps;
+  if(!dailyEditId && !isAdmin() && perms.gpsRequired && _ag && _ag.lat != null && _ag.lng != null){
+    // The fix taken when "Start" was tapped on arrival (v277) is truer proof
+    // of presence than one taken later, wherever the entry is saved from.
+    gpsData = { gpsLat:_ag.lat, gpsLng:_ag.lng, gpsAccuracy:_ag.acc||0, gpsAt:dailyForm.arrivedAt||"", gpsSource:"arrival" };
+  } else if(!dailyEditId && !isAdmin() && perms.gpsRequired){
     toast("📡 Capturing GPS location...");
     const gps = await captureGPS();
     if(gps.denied){
@@ -1771,10 +2206,16 @@ async function saveDaily(){
       autoSendTaskEmail(savedRecord);          // single-entry email
     }
   }
+  // A visit for a request or task moves it on (v277). The entry is already
+  // saved; this never blocks or undoes it. Re-saving an old entry to fix a
+  // typo must not re-close a request someone has since reopened, so an edit
+  // moves things only when its status or its link actually changed.
+  if(typeof dailyLinkSync === "function" && _dlLinkChanged(_prevRow, savedRecord)) dailyLinkSync([savedRecord]);
 }
 async function saveDailyAndNext(){
   if(!dailyForm.employee||!dailyForm.project||!dailyForm.date)return toast("Required: Employee, Date, Project");
   if(!dailyForm.location)return toast("Location is required");
+  if(_dlSameTime(dailyForm)) return toast("⚠ Start and end are the same time \u2014 a visit needs an end after its start");
   // Resolution validation (photos optional for Admin)
   const txt = (dailyForm.resolutionText||"").trim();
   if(txt.length < 10) return toast("Resolution description required (min 10 chars)");
@@ -1793,11 +2234,13 @@ async function saveDailyAndNext(){
     const _e = projectAllocError(dailyForm, _tot, "hours");
     if(_e) return toast("⚠ " + _e);
   }
+  if(!(await _dlOverlapGate(dailyForm, null))) return;
   // A night shift is saved one day at a time here too, so a crew entered with
   // Save & Next is counted exactly like a person entered with Save.
   if(isOvernight(dailyForm)){
     const saved = await _writeDailyPieces(dailyForm, {}, null);
     if(!saved) return;
+    if(typeof dailyLinkSync === "function") dailyLinkSync(saved);
     if((emailGetSettings().triggers||[]).includes("daily")) saved.forEach(r => bufferTaskEmail(r));
     const savedEmp = dailyForm.employee;
     window._devEdit = null;
@@ -1822,6 +2265,7 @@ async function saveDailyAndNext(){
     approval: ((isAdmin()||isHR()) && !canApprove({employee: recordForEmail.employee})) ? APPR.APPROVED : APPR.SUBMITTED,
     createdBy:state.profile.uid,
   });
+  if(typeof dailyLinkSync === "function") dailyLinkSync([recordForEmail]);
   // Accumulate this entry for a SINGLE combined email (all employees on the task).
   // A debounce timer fires the email a few seconds after the last "Save & Add".
   if((emailGetSettings().triggers||[]).includes("daily")){
