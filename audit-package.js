@@ -519,6 +519,8 @@ head("11. FEATURE PRESERVATION");
     ["visit linked to request or task","function _dlLinkBlock"], ["folded details on a phone","function _dlMoreBlock"],
     ["equal start and end refused","function _dlSameTime"], ["sideways scroll kept on repaint","data-keepx"],
     ["follow-up card offers only Board jobs","!w.closed && !w.unclassified"], ["form shows the Board column","function _dlBoardLine"],
+    ["Daily Log opens empty, old draft offered","function _dlParkDraft"], ["unsaved entry restore / discard","window.dlDraftRestore"],
+    ["clear a new entry","window.dlClearForm"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

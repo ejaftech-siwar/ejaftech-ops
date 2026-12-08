@@ -959,17 +959,131 @@ function saveDailyDraft(){
   try{
     if(window._draftSuspend) return;
     if(state.tab!=="Daily Log" || !dailyForm || dailyEditId) return;
-    localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(dailyForm));
+    _dlParkDraft();                       // an older draft is set aside before this one is written
+    const meta = {_draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""};
+    localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify({...dailyForm, ...meta}));
+    window._dlDraftMine = true;
   }catch(e){
     // Quota (photos too large): keep the text fields at least
     try{ const {resolutionImages, ...rest}=dailyForm; rest._imagesDropped=true;
-         localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(rest)); }catch(_){}
+         rest._draftAt=Date.now(); rest._draftUid=(state.profile&&state.profile.uid)||"";
+         localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(rest)); window._dlDraftMine = true; }catch(_){}
   }
 }
 function scheduleDailyDraft(){ clearTimeout(_draftTimer); _draftTimer=setTimeout(saveDailyDraft, 700); }
 function loadDailyDraft(){
   try{ const s=localStorage.getItem(DAILY_DRAFT_KEY); return s?JSON.parse(s):null; }catch(e){ return null; }
 }
+// ── v278: the app opens on an EMPTY form ──
+// A draft left from an earlier visit (a half-written entry, or the task carried
+// by "Save & Add for Another Employee") used to fill the form by itself the
+// next time the app opened. It is now set aside when the app opens, and the
+// form offers it — Restore or Discard — instead of filling it in. Within the
+// same session nothing changes: the form keeps what is being typed.
+const DAILY_DRAFT_PENDING_KEY='girek-draft-daily-pending-v1';
+function _dlDraftMeta(d){ if(d){ delete d._draftAt; delete d._draftUid; } return d; }
+function _dlPendingDraft(){
+  try{
+    const s=localStorage.getItem(DAILY_DRAFT_PENDING_KEY); if(!s) return null;
+    const d=JSON.parse(s);
+    const me=(state.profile&&state.profile.uid)||"";
+    if(d && d._draftUid && me && d._draftUid!==me) return null;   // another person's, on a shared device
+    return d;
+  }catch(e){ return null; }
+}
+function _dlDropPending(){ try{ localStorage.removeItem(DAILY_DRAFT_PENDING_KEY); }catch(e){} }
+function _dlStorePending(d){
+  const s=JSON.stringify(d);
+  try{ localStorage.setItem(DAILY_DRAFT_PENDING_KEY, s); return true; }
+  catch(e){
+    try{ const {resolutionImages, ...rest}=d; rest._imagesDropped=true; localStorage.setItem(DAILY_DRAFT_PENDING_KEY, JSON.stringify(rest)); return true; }
+    catch(_){ return false; }
+  }
+}
+// Once per app session: a draft not written in this session is parked.
+function _dlParkDraft(){
+  if(window._dlParked) return;
+  window._dlParked = true;
+  try{
+    const d=loadDailyDraft();
+    if(!d) return;
+    if(_dlFormHasContent(d)){
+      try{ localStorage.removeItem(DAILY_DRAFT_KEY); }catch(_){}
+      if(!_dlStorePending(d)) localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(d));   // never lose it
+    } else {
+      localStorage.removeItem(DAILY_DRAFT_KEY);    // an empty form is not worth offering
+    }
+  }catch(e){}
+}
+// Set the form on screen aside (kept, and offered back) — used when another
+// screen opens a fresh entry for a job.
+function _dlSetAside(f){
+  if(!f || !_dlFormHasContent(f)) return false;
+  return _dlStorePending({...f, _draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""});
+}
+// Anything worth keeping on the form? The date and (for an employee) their own
+// name are filled by the app itself, so they do not count.
+function _dlFormHasContent(f){
+  if(!f) return false;
+  const t = v => String(v||"").trim();
+  return projectList(f).length > 0 || placeList(f,"location").length > 0 || placeList(f,"area").length > 0 ||
+    placeList(f,"site").length > 0 || !!t(f.start) || !!t(f.end) || !!t(f.resolutionText) ||
+    (f.resolutionImages||[]).length > 0 || !!t(f.workType) || !!t(f.taskStatus) || !!t(f.taskCategory) ||
+    !!t(f.notes) || !!t(f.projectCode) || !!t(f.deviceSerial) || !!f.requestId || !!f.taskId || !!t(f.threadId) ||
+    (Array.isArray(f.partsUsed) && f.partsUsed.some(l => l && (t(l.name) || t(l.code))));
+}
+function _dlDraftBanner(){
+  if(dailyEditId) return "";
+  const d=_dlPendingDraft();
+  if(!d) return "";
+  const at=d._draftAt ? new Date(d._draftAt) : null;
+  const when=(at && !isNaN(at.getTime()))
+    ? `${fmtDate(`${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`)} ${String(at.getHours()).padStart(2,"0")}:${String(at.getMinutes()).padStart(2,"0")}`
+    : (d.date ? fmtDate(d.date) : "");
+  const txt=String(d.resolutionText||"").trim();
+  const what=[projectList(d).join(", "), placeList(d,"site")[0] || placeList(d,"area")[0], d.employee,
+              txt ? (txt.length > 40 ? txt.slice(0,40) + "\u2026" : txt) : ""].filter(Boolean).join(" \u00B7 ");
+  return `<div class="dl-draft">
+    <div class="dl-draft-t">\u{1F4DD} Unsaved entry${when ? ` \u00B7 <b>${escapeHtml(when)}</b>` : ""}</div>
+    ${what ? `<div class="dl-draft-s">${escapeHtml(what)}</div>` : ""}
+    <div class="dl-draft-a">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="dlDraftRestore()">\u21A9 Restore</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="dlDraftDiscard()">Discard</button>
+    </div>
+  </div>`;
+}
+window.dlDraftRestore = async function(){
+  const d=_dlPendingDraft();
+  if(!d){ render(); return; }
+  if(dailyEditId) return toast("Finish or cancel the entry you are editing first");
+  if(dailyForm && _dlFormHasContent(dailyForm) &&
+     !(await uiConfirm("Restore the unsaved entry?\n\nIt replaces what is on the form now.", {okText:"Restore", danger:false}))) return;
+  const dropped=!!d._imagesDropped; delete d._imagesDropped;
+  dailyForm=_dlDraftMeta(d);
+  _dlDropPending();
+  window._draftToastShown=true;
+  saveDailyDraft();
+  render();
+  toast(dropped ? "Draft restored (photos need re-attaching) \u2713" : "Draft restored \u2713");
+};
+window.dlDraftDiscard = async function(){
+  const d=_dlPendingDraft();
+  const heavy=d && (String(d.resolutionText||"").trim().length >= 10 || (d.resolutionImages||[]).length > 0);
+  if(heavy && !(await uiConfirm("Discard the unsaved entry?\n\nIts description and photos are lost.", {okText:"Discard", danger:true}))) return;
+  _dlDropPending();
+  render();
+  toast("Discarded");
+};
+// Empty the form being written (a new entry only).
+window.dlClearForm = async function(){
+  const f=dailyForm; if(!f || dailyEditId) return;
+  const heavy=String(f.resolutionText||"").trim().length >= 10 || (f.resolutionImages||[]).length > 0;
+  if(heavy && !(await uiConfirm("Clear this entry?\n\nIts description and photos are lost.", {okText:"Clear", danger:true}))) return;
+  clearDailyDraft();
+  dailyForm=null; window._devEdit=null;
+  render();
+  window.scrollTo({top:0, behavior:'smooth'});
+};
 function clearDailyDraft(){
   clearTimeout(_draftTimer); _draftTimer=null;   // cancel any pending write (race fix)
   window._draftSuspend=true;                     // ignore input/change events fired by the re-render
@@ -1344,13 +1458,13 @@ function _dlApplyPrefill(f, pre){
 // Open the Daily Log on a fresh entry prefilled for this job / request / task.
 // Never throws away an entry someone was writing without asking.
 window.dailyStartFrom = async function(pre){
+  _dlParkDraft();
   if(dailyEditId){
     if(!(await uiConfirm("Leave the entry you are editing?\n\nIts changes have not been saved.", {okText:"Leave it", danger:false}))) return;
     dailyEditId = null; dailyForm = null;
   }
-  const cur = dailyForm || loadDailyDraft();
-  const busy = cur && (String(cur.resolutionText||"").trim() || (cur.resolutionImages||[]).length || cur.start || cur.end);
-  if(busy && !(await uiConfirm("Start a new entry for this?\n\nThe entry you were writing will be set aside for it.", {okText:"Start new entry", danger:false}))) return;
+  // The entry being written is set aside, not lost: the form offers it back.
+  if(dailyForm && _dlSetAside(dailyForm)) setTimeout(()=>toast("\u{1F4DD} Your unsaved entry is kept \u2014 Restore it from the top of the form"), 900);
   dailyForm = null;
   clearDailyDraft();
   window._draftToastShown = true;
@@ -1498,12 +1612,16 @@ function renderDailyLog(){
           <button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>
         </div>
       </div>` : "";
+  _dlParkDraft();
   if(!dailyForm){
-    const _draft=loadDailyDraft();
+    // Only a draft written in THIS session refills the form (after cancelling
+    // an edit, for instance). One from an earlier session is offered instead.
+    const _draft=window._dlDraftMine ? loadDailyDraft() : null;
     if(_draft && !dailyEditId){
-      dailyForm=_draft;
+      const _dropped=!!_draft._imagesDropped; delete _draft._imagesDropped;
+      dailyForm=_dlDraftMeta(_draft);
       if(!window._draftToastShown){ window._draftToastShown=true;
-        setTimeout(()=>toast(_draft._imagesDropped?"Draft restored (photos need re-attaching) ✓":"Draft restored — continue where you left off ✓"),400); }
+        setTimeout(()=>toast(_dropped?"Draft restored (photos need re-attaching) ✓":"Draft restored — continue where you left off ✓"),400); }
     }
   }
   if(!dailyForm){
@@ -1595,6 +1713,7 @@ function renderDailyLog(){
 
   return `${_mo}${_jumpBanner}<div class="card">
     <div class="sec-hdr">${dailyEditId?"Edit":"Add"} Work Entry</div>
+    ${_dlDraftBanner()}
     ${_dlToolsBlock()}
     <div class="form-grid">
       <div class="field"><label>Date <span class="req">*</span></label>
@@ -1785,6 +1904,7 @@ function renderDailyLog(){
     </div>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="saveDaily()">${dailyEditId?"Update":"Add Entry"}</button>
+      ${(!dailyEditId && _dlFormHasContent(dailyForm))?`<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form">\u2715 Clear</button>`:""}
       ${dailyEditId?`<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 Save & Add for Another Employee</button>`:""}
     </div>
   </div>
@@ -1904,6 +2024,7 @@ async function _writeDailyPieces(f, gpsData, editId){
     // inherited id would make every piece overwrite the same document.
     delete rec.id;
     delete rec.projRes; delete rec.resProj; delete rec._allocTyped;   // form state, not data
+    delete rec._draftAt; delete rec._draftUid; delete rec._imagesDropped;
     // Each project gets exactly its own resolution; a project whose tab was
     // never filled saves an EMPTY one, never a copy of another project's.
     if(!single) resApply(rec, resFor(f, p));
