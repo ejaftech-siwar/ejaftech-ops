@@ -12,6 +12,7 @@ const REF_PREFIX = {
   ASSET_REPORT:"AST", CLIENT_REPORT:"CLR", DASHBOARD:"DSH", GENERAL:"RPT",
   PROJECT_REPORT:"PRJ", PROGRESS_REPORT:"PPR", VEHICLE_REPORT:"VEH", TECH_REFERENCE:"TRG",
   MAINTENANCE_REPORT:"MNT",
+  EMPLOYEE_REPORT:"EMP", LOCATION_REPORT:"LOC",
 };
 const REF_TYPE_LABEL = {
   HR:"HR Report", DL:"Daily Log Report", TR:"Technical Report", RPT:"Flexible Report",
@@ -23,6 +24,7 @@ const REF_TYPE_LABEL = {
   AST:"Asset Report", CLR:"Client Report", DSH:"Dashboard Export",
   PRJ:"Project Report", PPR:"Project Progress Report", VEH:"Vehicle Maintenance Report", TRG:"Technical Reference Guide",
   MNT:"Maintenance Report",
+  EMP:"Employee Report", LOC:"Location Report",
 };
 window.REF_PREFIX=REF_PREFIX; window.REF_TYPE_LABEL=REF_TYPE_LABEL;
 
@@ -896,6 +898,62 @@ async function exportDailyExcel(){
 }
 window.exportDailyExcel = exportDailyExcel;
 
+// ═══ CHARGED TO — PROJECT › CODE (v281) ═════════════════════════════════
+// The table HR costs from: overtime, travel days and per diem (IQD only) for
+// each project › code, with the people that make up each line when
+// opts.byEmp. "No code" lines are shown, never hidden, so a missing code is
+// seen before the money is worked out. Returns "" when there is nothing.
+function chargeTableHTML(ot, tr, opts){
+  const o = opts || {};
+  if(!codeColWanted([...(ot||[]), ...(tr||[])])) return "";
+  const top = chargeRows(ot, tr, {project:o.project});
+  if(!top.length) return "";
+  const kids = o.byEmp ? chargeRows(ot, tr, {project:o.project, byEmp:true}) : [];
+  const hm = h => h > 0 ? fmtHM(h) : "\u2014";
+  const dd = d => d > 0 ? fmtDays(daysNum(d)) : "\u2014";
+  const iq = v => v > 0 ? fmtMoney(v) + " IQD" : "\u2014";
+  const code = c => c ? `<strong style="color:#E65100">${escapeHtml(c)}</strong>`
+                      : `<span style="color:#C62828;font-style:italic">No code</span>`;
+  const R = "text-align:right;white-space:nowrap";
+  const G = "background:#FFF7EC;font-weight:700";
+  const E = "background:#fff;color:#555;font-size:8.5pt";
+  const body = top.map(g => {
+    const mine = kids.filter(k => k.project === g.project && k.code === g.code);
+    // A line stays on the same page as the first person under it.
+    return `<tr${mine.length ? ' style="break-after:avoid;page-break-after:avoid"' : ""}><td style="${G}">${escapeHtml(g.project || "\u2014")} \u203a ${code(g.code)}</td>
+      <td style="${G};${R};color:#E65100">${hm(g.otHours)}</td>
+      <td style="${G};${R};color:#2e7d32">${dd(g.trDays)}</td>
+      <td style="${G};${R};color:#6A1B9A">${iq(g.perDiem)}</td></tr>`
+      + mine.map(k => `<tr><td style="${E};padding-left:24px">${escapeHtml(k.employee || "\u2014")}</td>
+      <td style="${E};${R}">${hm(k.otHours)}</td><td style="${E};${R}">${dd(k.trDays)}</td>
+      <td style="${E};${R}">${iq(k.perDiem)}</td></tr>`).join("");
+  }).join("");
+  const t = top.reduce((a, g) => (a.h += g.otHours, a.d += g.trDays, a.p += g.perDiem, a), {h:0, d:0, p:0});
+  const noCode = top.filter(g => !g.code).length;
+  // The note keeps to the table (and the heading to the note), so a page never
+  // ends on the heading alone. The total is the table's last row rather than a
+  // <tfoot>, which print repeats at the foot of every page the table crosses.
+  const F = "background:#0a1628;color:#C9A84C;font-weight:700;border-top:2px solid #C9A84C;-webkit-print-color-adjust:exact;print-color-adjust:exact";
+  return `<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px;break-after:avoid;page-break-after:avoid">Overtime, travel days and per diem charged to each project code.
+      A trip shared between projects is divided by its allocation.${noCode ? ` <strong style="color:#C62828">${noCode} line${noCode===1?"":"s"} without a code.</strong>` : ""}</div>
+    <table><thead><tr><th>Project \u203a Code</th><th style="text-align:right">Overtime</th><th style="text-align:right">Travel days</th><th style="text-align:right">Per diem</th></tr></thead>
+    <tbody>${body}
+    <tr><td style="${F}">TOTAL</td><td style="${F};${R}">${hm(t.h)}</td><td style="${F};${R}">${dd(t.d)}</td><td style="${F};${R}">${iq(t.p)}</td></tr></tbody></table>`;
+}
+// The same lines for a CSV: one row per project \u203a code \u203a employee.
+function chargeCsvLines(ot, tr, opts){
+  if(!codeColWanted([...(ot||[]), ...(tr||[])])) return [];
+  const rows = chargeRows(ot, tr, {project:(opts||{}).project, byEmp:true});
+  if(!rows.length) return [];
+  const out = ["CHARGED TO \u2014 PROJECT \u203a CODE",
+    ["Project","Project Code","Employee","Overtime","OT Hours (decimal)","Travel Days","Per Diem IQD"].map(csvEscape).join(",")];
+  rows.forEach(r => out.push([r.project || "", r.code || "(no code)", r.employee || "",
+    fmtHM(r.otHours), r.otHours ? r.otHours.toFixed(2) : 0, daysNum(r.trDays), Math.round(r.perDiem)].map(csvEscape).join(",")));
+  return out;
+}
+window.chargeTableHTML = chargeTableHTML;
+window.chargeCsvLines = chargeCsvLines;
+
 function exportCSV(){
   const period=getPeriod().replace(/[^a-z0-9]+/gi,"_");
   const today=new Date().toISOString().split("T")[0];
@@ -918,28 +976,32 @@ function exportCSV(){
   // Daily Log
   const dailyRows=applyReportFilters(isHR()?state.daily:state.daily.filter(r=>r.employee===state.profile.employeeName));
   lines.push("DAILY WORK LOG");
-  lines.push(["Date","Employee","Project","Area","Site","Work Type","Status","Category","Subcategory","Department","Start","End","Duration","Notes"].map(csvEscape).join(","));
+  lines.push(["Date","Employee","Project","Project Code","Area","Site","Work Type","Status","Category","Subcategory","Department","Start","End","Duration","Notes"].map(csvEscape).join(","));
   dailyRows.forEach(r=>{
-    lines.push([r.date,r.employee,r.project,r.area||"",r.site||"",r.workType||"",r.taskStatus||"",r.taskCategory||"",r.taskSubcategory||"",r.dept,r.start,r.end,fmtHM(r.duration),r.notes||""].map(csvEscape).join(","));
+    lines.push([r.date,r.employee,r.project,r.projectCode||"",r.area||"",r.site||"",r.workType||"",r.taskStatus||"",r.taskCategory||"",r.taskSubcategory||"",r.dept,r.start,r.end,fmtHM(r.duration),r.notes||""].map(csvEscape).join(","));
   });
   lines.push("");
 
   // Overtime
   const otRows=applyReportFilters(isHR()?state.overtime:state.overtime.filter(r=>r.employee===state.profile.employeeName));
   lines.push("OVERTIME LOG");
-  lines.push(["Date","Day","Employee","Start","End","Hours","Project","Department","Location","Notes"].map(csvEscape).join(","));
+  lines.push(["Date","Day","Employee","Start","End","Hours","Project","Project Code","Department","Location","Notes"].map(csvEscape).join(","));
   otRows.forEach(r=>{
-    lines.push([r.date,r.day||"",r.employee,r.start||"",r.end||"",fmtHM(r.hours),r.project||"",r.dept||"",r.location||"",r.notes||""].map(csvEscape).join(","));
+    lines.push([r.date,r.day||"",r.employee,r.start||"",r.end||"",fmtHM(r.hours),r.project||"",recCodeText(r),r.dept||"",r.location||"",r.notes||""].map(csvEscape).join(","));
   });
   lines.push("");
 
   // Travel
   const trRows=applyReportFilters(isHR()?state.travel:state.travel.filter(r=>r.employee===state.profile.employeeName));
   lines.push("TRAVEL LOG");
-  lines.push(["Date","Employee","Days","Project","Department","Location","Per Diem IQD","Per Diem Status","Notes"].map(csvEscape).join(","));
+  lines.push(["Date","Employee","Days","Project","Project Code","Department","Location","Per Diem IQD","Per Diem Status","Notes"].map(csvEscape).join(","));
   trRows.forEach(r=>{
-    lines.push([r.date,r.employee,r.days,r.project||"",r.dept||"",r.location||"",r.perDiem||0,(r.perDiemStatus||"received")==="received"?"Received":"Not Received",r.notes||""].map(csvEscape).join(","));
+    lines.push([r.date,r.employee,r.days,r.project||"",recCodeText(r),r.dept||"",r.location||"",r.perDiem||0,(r.perDiemStatus||"received")==="received"?"Received":"Not Received",r.notes||""].map(csvEscape).join(","));
   });
+
+  // v281: what each project code carries, for costing
+  const _chg = chargeCsvLines(otRows, trRows, {project:state.globalProjectFilter||""});
+  if(_chg.length){ lines.push(""); _chg.forEach(l=>lines.push(l)); }
 
   // UTF-8 BOM so Excel recognizes Arabic and special chars
   const content="\uFEFF"+lines.join("\n");
@@ -1009,6 +1071,9 @@ async function exportPDF(){
     </div>`;
   }).join('');
 
+  // v281: one decision for every block, so all employees' tables match
+  const _otCodeCol = codeColWanted(applyReportFilters(state.overtime));
+  const _trCodeCol = codeColWanted(applyReportFilters(state.travel));
   // OT blocks
   const otBlocks=emps.map(emp=>{
     const my=applyReportFilters(state.overtime).filter(r=>r.employee===emp);
@@ -1016,8 +1081,8 @@ async function exportPDF(){
     const sub=my.reduce((a,r)=>a+Number(r.hours||0),0);
     return `<div class="emp-block ot">
       <div class="emp-head"><span>▶ ${employeeBadge(emp)}</span><span class="emp-head-tag">${my.length} entries</span></div>
-      ${!my.length?`<div class="empty">No overtime</div>`:`<table><thead><tr><th>Date</th><th>Time</th><th>Day</th><th>Hours</th><th>Project</th><th>Location</th><th>Notes</th></tr></thead>
-      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td style="font-size:10px;color:#555;white-space:nowrap">${r.start&&r.end?`${r.start}–${r.end}`:'—'}</td><td>${r.day||''}</td><td style="color:#E65100;font-weight:700">${fmtHM(r.hours)}</td><td>${escapeHtml(r.project||'—')}</td><td>${escapeHtml(r.location||'—')}</td><td style="font-size:10px;color:#555">${escapeHtml(r.notes||'—')}</td></tr>`).join('')}</tbody></table>`}
+      ${!my.length?`<div class="empty">No overtime</div>`:`<table><thead><tr><th>Date</th><th>Time</th><th>Day</th><th>Hours</th><th>Project</th>${_otCodeCol?'<th>Project Code</th>':''}<th>Location</th><th>Notes</th></tr></thead>
+      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td style="font-size:10px;color:#555;white-space:nowrap">${r.start&&r.end?`${r.start}–${r.end}`:'—'}</td><td>${r.day||''}</td><td style="color:#E65100;font-weight:700">${fmtHM(r.hours)}</td><td>${escapeHtml(r.project||'—')}</td>${_otCodeCol?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(r)||'—')}</td>`:''}<td>${escapeHtml(r.location||'—')}</td><td style="font-size:10px;color:#555">${escapeHtml(r.notes||'—')}</td></tr>`).join('')}</tbody></table>`}
       <div class="emp-sub"><span>Subtotal</span><span>${fmtHM(sub)}</span></div>
     </div>`;
   }).filter(Boolean).join('');
@@ -1031,8 +1096,8 @@ async function exportPDF(){
     const pb=perDiemBreakdown(my);
     return `<div class="emp-block tr">
       <div class="emp-head"><span>▶ ${employeeBadge(emp)}</span><span class="emp-head-tag">${my.length} trips</span></div>
-      ${!my.length?`<div class="empty">No travel</div>`:`<table><thead><tr><th>From</th><th>To</th><th>Days</th><th>Project</th><th>Location</th><th>Per Diem</th><th>Status</th></tr></thead>
-      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:#9AA7B8">—</span>';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||'—')}</td><td>${escapeHtml(r.location||'—')}</td><td style="color:#6A1B9A;font-weight:700">${fmtMoney(r.perDiem)}</td><td style="font-weight:700;color:${(r.perDiemStatus||'received')==='received'?'#2E7D32':'#C62828'}">${(r.perDiemStatus||'received')==='received'?'✅ Received':'❌ Not Received'}</td></tr>`).join('')}</tbody></table>`}
+      ${!my.length?`<div class="empty">No travel</div>`:`<table><thead><tr><th>From</th><th>To</th><th>Days</th><th>Project</th>${_trCodeCol?'<th>Project Code</th>':''}<th>Location</th><th>Per Diem</th><th>Status</th></tr></thead>
+      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:#9AA7B8">—</span>';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||'—')}</td>${_trCodeCol?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(r)||'—')}</td>`:''}<td>${escapeHtml(r.location||'—')}</td><td style="color:#6A1B9A;font-weight:700">${fmtMoney(r.perDiem)}</td><td style="font-weight:700;color:${(r.perDiemStatus||'received')==='received'?'#2E7D32':'#C62828'}">${(r.perDiemStatus||'received')==='received'?'✅ Received':'❌ Not Received'}</td></tr>`).join('')}</tbody></table>`}
       <div class="emp-sub"><span>Subtotal</span><span>${sd} days · ${fmtMoney(sp)} IQD</span></div>
       ${pb.total>0?`<div class="emp-sub" style="background:#F1F8F1;color:#1B5E20"><span>\u2713 Received</span><span>${fmtMoney(pb.received)} IQD \u00b7 ${pb.receivedTrips} trip${pb.receivedTrips===1?"":"s"}</span></div>
       <div class="emp-sub" style="background:${pb.pending>0?"#FDECEA":"#F5F5F5"};color:${pb.pending>0?"#B71C1C":"#777"}"><span>\u23F3 Not received</span><span>${fmtMoney(pb.pending)} IQD \u00b7 ${pb.pendingTrips} trip${pb.pendingTrips===1?"":"s"}</span></div>`:""}
@@ -1049,6 +1114,11 @@ async function exportPDF(){
     </div>` : "";
 
   const sn=state.leaves.length>0;
+  // v281: the same rows the blocks above list, charged to project \u203a code
+  const _chargeHTML = chargeTableHTML(
+    emps.flatMap(emp=>applyReportFilters(state.overtime).filter(r=>r.employee===emp)),
+    emps.flatMap(emp=>applyReportFilters(state.travel).filter(r=>r.employee===emp)),
+    {byEmp:true, project:state.globalProjectFilter||""});
   const bodyHTML=`
     <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
       📄 In the print dialog, choose <strong>"Save as PDF"</strong>
@@ -1068,6 +1138,8 @@ async function exportPDF(){
     <div class="ksec"><span class="kbad">${sn?'05':'04'}</span><h3>Travel by Employee</h3></div>
     ${trBlocks||'<div class="empty">No travel entries</div>'}
     ${trGrand}
+    ${_chargeHTML?`<div class="ksec"><span class="kbad">${sn?'06':'05'}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
+    ${_chargeHTML}`:''}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
   await openReportPDF("HR_REPORT", period, bodyHTML);

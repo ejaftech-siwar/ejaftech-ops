@@ -1466,6 +1466,77 @@ function projectAllocError(obj, total, unit){
   }
   return null;
 }
+// ═══ PROJECT CODE ON OVERTIME & TRAVEL (v281) ═════════════════════════════
+// HR prices overtime and per diem against the contract (project code) the
+// work was for, not only the project. A record on ONE project keeps its code
+// in projectCode, exactly as a Daily Log does. A trip shared between projects
+// stays one record, so it keeps one code per project in projectCodes.
+// Overtime on several projects is saved as one record per project, so each
+// piece carries a plain projectCode.
+function recCodeOf(r, name){
+  if(!r) return "";
+  const list = projectList(r);
+  const want = String(name == null ? (list[0] || "") : name).trim();
+  const m = (r.projectCodes && typeof r.projectCodes === "object") ? r.projectCodes : null;
+  if(m && want && m[want]) return String(m[want]).trim();
+  return list.length <= 1 ? String(r.projectCode || "").trim() : "";
+}
+// Every code on a record, readable: "Code" for one project,
+// "Project A: Code · Project B: Code" for several. Empty when none was given.
+function recCodeText(r){
+  const list = projectList(r);
+  if(list.length <= 1) return recCodeOf(r);
+  return list.map(p => { const c = recCodeOf(r, p); return c ? p + ": " + c : ""; })
+             .filter(Boolean).join(" \u00b7 ");
+}
+// The same small orange tag the Daily Log list shows beside its project.
+function recCodeTag(r){
+  const t = recCodeText(r);
+  return t ? `<span class="pc-tag" style="display:inline-block;font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700;margin-top:2px">\ud83d\udd16 ${escapeHtml(t)}</span>` : "";
+}
+// Overtime hours, travel days and per diem charged to each project › code —
+// the figures HR costs later. A shared trip is divided by its allocation, as
+// every project report divides it. Per diem is IQD only. opts.byEmp adds the
+// employee to the key; opts.project keeps only that project's share (the
+// report's project filter lets a shared trip through whole).
+function chargeRows(ot, tr, opts){
+  const o = opts || {}, only = String(o.project || "").trim();
+  const g = {};
+  const slot = (r, p, c) => {
+    const e = o.byEmp ? String(r.employee || "") : "";
+    const k = e + "\u0001" + p + "\u0001" + c;
+    return g[k] || (g[k] = {employee:e, project:p, code:c, otHours:0, otN:0, trDays:0, trN:0, perDiem:0});
+  };
+  const each = (r, fn) => {
+    const list = projectList(r);
+    if(!list.length){ if(!only) fn("", recCodeOf(r, ""), 1); return; }
+    list.forEach(p => { if(!only || p === only) fn(p, recCodeOf(r, p), projectRatio(r, p)); });
+  };
+  (ot || []).forEach(r => each(r, (p, c, k) => {
+    const x = slot(r, p, c); x.otHours += (Number(r.hours) || 0) * k; x.otN++;
+  }));
+  (tr || []).forEach(r => each(r, (p, c, k) => {
+    const x = slot(r, p, c); x.trDays += (Number(r.days) || 0) * k; x.perDiem += (Number(r.perDiem) || 0) * k; x.trN++;
+  }));
+  const last = v => v || "\uffff";
+  return Object.values(g).sort((a, b) =>
+    last(a.project).localeCompare(last(b.project)) ||
+    last(a.code).localeCompare(last(b.code)) ||
+    a.employee.localeCompare(b.employee));
+}
+// The codes a project offers (Projects \u203a codes), trimmed.
+function projCodeList(name){
+  const want = String(name || "").trim();
+  const p = (state.projects || []).find(x => (x.name || "").trim() === want);
+  return (p && Array.isArray(p.codes)) ? p.codes.map(c => String(c || "").trim()).filter(Boolean) : [];
+}
+// A code column is printed only where it can say something: a row carries a
+// code, or a row's project has codes to choose from (then "\u2014" means one
+// was not given). Where no project uses codes, nothing about codes prints.
+function codeColWanted(rows){
+  return (rows || []).some(r => !!recCodeText(r) || projectList(r).some(p => projCodeList(p).length > 0));
+}
+Object.assign(window, {recCodeOf, recCodeText, recCodeTag, chargeRows, projCodeList, codeColWanted});
 // Departments of every project on an entry, for display. A single project
 // returns exactly what projDept always did.
 function projDeptsText(obj){
@@ -3928,6 +3999,9 @@ function renderTab(){
       if(window._profile && typeof renderProfilePanel==="function"){
         c.insertAdjacentHTML("beforeend", renderProfilePanel());
       }
+      if(window._loc360 && typeof renderLocReportPanel==="function"){
+        c.insertAdjacentHTML("beforeend", renderLocReportPanel());
+      }
       if(window._gsOpen && typeof renderGlobalSearch==="function"){
         c.insertAdjacentHTML("beforeend", renderGlobalSearch());
         setTimeout(()=>{ const e=document.getElementById("gsInput"); if(e && document.activeElement!==e) e.focus(); }, 40);
@@ -5264,7 +5338,9 @@ const _pfDate = (d)=> d ? (typeof fmtDate==="function"?fmtDate(d):d) : "\u2014";
 // hundred entries needs the shape of the data, not all of it.
 function _pfBlock(title, icon, rows, renderRow, opts){
   opts = opts || {};
-  const max = opts.max || 8;
+  // "+ N more" used to point at a full screen that did not exist. It now opens
+  // the whole list in place (v280); the reports print it complete as well.
+  const max = (window._pfAll && window._pfAll[title]) ? rows.length : (opts.max || 8);
   const shown = rows.slice(0, max);
   return `<div class="pf-block">
     <div class="pf-bh">${icon} ${escapeHtml(title)}
@@ -5273,10 +5349,11 @@ function _pfBlock(title, icon, rows, renderRow, opts){
     </div>
     ${rows.length
       ? shown.map(renderRow).join("") +
-        (rows.length>max?`<div class="pf-more">+ ${rows.length-max} more \u2014 open the full screen to see them all</div>`:"")
+        (rows.length>max?`<button type="button" class="pf-more pf-more-b" onclick="pfShowAll(${jsArg(title)})">+ ${rows.length-max} more \u2014 show all</button>`:"")
       : `<div class="pf-none">Nothing recorded.</div>`}
   </div>`;
 }
+window.pfShowAll = function(t){ window._pfAll = window._pfAll || {}; window._pfAll[t] = true; render(); };
 function _pfRow(main, meta, right){
   return `<div class="pf-row">
     <div class="pf-main"><div class="pf-t">${main}</div>${meta?`<div class="pf-m">${meta}</div>`:""}</div>
@@ -5288,62 +5365,57 @@ function _pfStat(label, value, colour){
 }
 
 // ── Employee profile: the whole working picture in one place ──────────────
+// v280: it follows the date range chosen above it (All time unless changed)
+// and is built from the same data as the Employee Report, so the PDF and the
+// workbook print exactly this — complete.
 function profileEmployee(name){
   const n=String(name||"").trim();
-  const eq=(v)=>String(v||"").trim()===n;
-  const daily=(state.daily||[]).filter(r=>eq(r.employee)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-  const ot=(state.overtime||[]).filter(r=>eq(r.employee));
-  const tr=(state.travel||[]).filter(r=>eq(r.employee));
-  const lv=(state.leaves||[]).filter(r=>eq(r.employee));
-  const adv=(state.advances||[]).filter(r=>eq(r.employee));
-  const claims=(state.expenseReports||[]).filter(r=>eq(r.employee));
-  const tasks=(state.tasks||[]).filter(r=>eq(r.assignee) && String(r.status||"").toLowerCase()!=="done");
-  const hours=_pfSum(daily,r=>r.duration);
-  const otH=_pfSum(ot,r=>r.hours);
-  const projects={};
-  daily.forEach(r=>{ const p=(r.project||"\u2014").trim(); projects[p]=(projects[p]||0)+Number(r.duration||0); });
-  const byProj=Object.entries(projects).sort((a,b)=>b[1]-a[1]);
-  const pending=daily.filter(r=>typeof isPendingAppr==="function" && isPendingAppr(r)).length;
-  const openAdv=adv.filter(a=>typeof advSettledFully==="function" ? !advSettledFully(a) : true);
-
+  if(typeof empReportData!=="function") return `<div class="pf-none">Could not assemble this profile.</div>`;
+  const rg=(typeof r360Resolve==="function")?r360Resolve(window._p360):{from:"",to:"",label:"All time"};
+  const D=empReportData(n, rg);
+  const newest=(list)=>list.slice().reverse();
+  const openAdv=D.advRows.filter(x=>x.oUsd>0.005||x.oIqd>0);
+  const any=D.daily.length||D.ot.length||D.travel.length||D.leave.length||D.advRows.length||D.claimRows.length||D.tasks.length;
   return `
   <div class="pf-stats">
-    ${_pfStat("Hours logged", fmtHM(hours))}
-    ${_pfStat("Overtime", otH?fmtHM(otH):"\u2014", otH?"#E65100":"")}
-    ${_pfStat("Entries", String(daily.length))}
-    ${_pfStat("Projects", String(byProj.length))}
-    ${pending?_pfStat("Awaiting approval", String(pending), "#8F6E22"):""}
+    ${_pfStat("Hours logged", fmtHM(D.hours))}
+    ${_pfStat("Overtime", D.otHours?fmtHM(D.otHours):"—", D.otHours?"#E65100":"")}
+    ${_pfStat("Entries", String(D.entries))}
+    ${_pfStat("Projects", String(D.byProject.length))}
+    ${D.pending?_pfStat("Awaiting approval", String(D.pending), "#8F6E22"):""}
     ${openAdv.length?_pfStat("Open advances", String(openAdv.length), "#E65100"):""}
   </div>
-  ${byProj.length?`<div class="pf-block">
-    <div class="pf-bh">\u{1F3D7}\uFE0F Where the time went <span class="pf-count">${byProj.length}</span></div>
-    ${byProj.slice(0,8).map(([p,h])=>_pfRow(escapeHtml(p),
-        `${hours?Math.round(h/hours*100):0}% of total`, fmtHM(h))).join("")}
+  ${(!any && (rg.from||rg.to))?`<div class="pf-none">Nothing recorded in ${escapeHtml(rg.label)}.</div>`:""}
+  ${D.byProject.length?`<div class="pf-block">
+    <div class="pf-bh">\u{1F3D7}️ Where the time went <span class="pf-count">${D.byProject.length}</span></div>
+    ${D.byProject.slice(0,8).map(([p,v])=>_pfRow(escapeHtml(p),
+        `${D.hours?Math.round(v.hours/D.hours*100):0}% of total`, fmtHM(v.hours))).join("")}
   </div>`:""}
-  ${_pfBlock("Recent work","\u23F1\uFE0F",daily,r=>_pfRow(
-      escapeHtml(r.project||"\u2014"),
-      `${_pfDate(r.date)}${r.taskCategory?" \u00b7 "+escapeHtml(r.taskCategory):""}${r.site?" \u00b7 "+escapeHtml(r.site):""}`,
+  ${_pfBlock("Recent work","⏱️",newest(D.daily),r=>_pfRow(
+      escapeHtml(r.project||"—"),
+      `${_pfDate(r.date)}${r.taskCategory?" · "+escapeHtml(r.taskCategory):""}${r.site?" · "+escapeHtml(r.site):""}`,
       fmtHM(Number(r.duration||0))))}
-  ${tasks.length?_pfBlock("Open tasks","\u2705",tasks,t=>_pfRow(
-      escapeHtml(t.title||"\u2014"),
-      `${t.project?escapeHtml(t.project)+" \u00b7 ":""}${escapeHtml(t.status||"")}`,
-      t.due?_pfDate(t.due):"")):""}
-  ${openAdv.length?_pfBlock("Advances not yet settled","\u{1F4B3}",openAdv,a=>{
-      const o=(typeof advOutstanding==="function")?advOutstanding(a):{usd:a.usd,iqd:a.iqd};
-      return _pfRow(escapeHtml(a.purpose||"Advance"),
-        `${_pfDate(a.date)}${a.ref?" \u00b7 "+escapeHtml(a.ref):""}`,
-        `${o.usd?"$"+o.usd.toLocaleString():""}${o.usd&&o.iqd?" + ":""}${o.iqd?o.iqd.toLocaleString()+" IQD":""}`);
-    }):""}
-  ${claims.length?_pfBlock("Expense reports","\u{1F9FE}",claims,r=>_pfRow(
-      escapeHtml(r.ref||"Claim"), _pfDate(r.date),
-      escapeHtml((typeof EXR_STATUS!=="undefined" && EXR_STATUS[r.status||"draft"]||{lb:""}).lb||""))):""}
-  ${tr.length?_pfBlock("Travel","\u2708\uFE0F",tr,r=>_pfRow(
-      escapeHtml(r.destination||r.project||"\u2014"),
-      `${_pfDate(r.from||r.date)}${r.to?" \u2192 "+_pfDate(r.to):""}`,
+  ${D.ot.length?_pfBlock("Overtime","\u{1F319}",newest(D.ot),r=>_pfRow(
+      escapeHtml(r.project||"—")+(recCodeText(r)?` <span style="color:#E65100;font-weight:700">\u203a ${escapeHtml(recCodeText(r))}</span>`:""),
+      `${_pfDate(r.date)}${(r.start&&r.end)?" · "+escapeHtml(r.start+"–"+r.end):""}`,
+      fmtHM(Number(r.hours||0)))):""}
+  ${D.tasks.length?_pfBlock("Tasks","✅",newest(D.tasks),t=>_pfRow(
+      escapeHtml(t.title||"—"),
+      `${_pfDate(String(t.createdAt||"").slice(0,10))}${t.clientName?" · "+escapeHtml(t.clientName):""}`,
+      escapeHtml((typeof taskFlowOf==="function")?taskFlowOf(t).lb:String(t.status||"")))):""}
+  ${D.advRows.length?_pfBlock("Advances","\u{1F4B3}",newest(D.advRows),x=>_pfRow(
+      escapeHtml(x.a.purpose||"Advance"),
+      `${_pfDate(x.a.date)}${x.a.ref?" · "+escapeHtml(x.a.ref):""} · ${escapeHtml(x.status)}${(x.oUsd>0.005||x.oIqd>0)?` · <span style="color:#E65100">unsettled ${_r360Money(x.oUsd,x.oIqd," / ")}</span>`:""}`,
+      _r360Money(x.usd,x.iqd))):""}
+  ${D.claimRows.length?_pfBlock("Expense reports","\u{1F9FE}",newest(D.claimRows),x=>_pfRow(
+      escapeHtml(x.r.ref||"Claim"), `${_pfDate(x.r.date)} · ${escapeHtml(x.status)}`, _r360Money(x.usd,x.iqd))):""}
+  ${D.travel.length?_pfBlock("Travel","✈️",newest(D.travel),r=>_pfRow(
+      escapeHtml(r.destination||r.project||"—"),
+      `${_pfDate(r.date)}${(r.dateTo&&r.dateTo!==r.date)?" → "+_pfDate(r.dateTo):""}${(r.destination&&r.project)?" · "+escapeHtml(r.project):""}${recCodeText(r)?` · <span style="color:#E65100;font-weight:700">\u{1F516} ${escapeHtml(recCodeText(r))}</span>`:""}`,
       r.perDiem?fmtMoney(r.perDiem):"")):""}
-  ${lv.length?_pfBlock("Leave","\u{1F334}",lv,r=>_pfRow(
+  ${D.leave.length?_pfBlock("Leave","\u{1F334}",newest(D.leave),r=>_pfRow(
       escapeHtml(r.type||"Leave"),
-      `${_pfDate(r.from)} \u2192 ${_pfDate(r.to)}`,
+      `${_pfDate(r.from)} → ${_pfDate(r.to)}`,
       // fmtDays() exists precisely so a two-hour leave never prints as
       // "0.2222222222222222d". This row was the one place still bypassing it.
       r.days?fmtDays(r.days):"")):""}`;
@@ -5520,6 +5592,11 @@ window.profileEdit = function(){
 function renderProfilePanel(){
   const P=window._profile; if(!P) return "";
   const K=PROFILE_KINDS[P.kind]; if(!K) return "";
+  // A new profile opens on All time with every list folded again (v280).
+  const _pk=P.kind+"|"+P.id;
+  if(!window._p360 || window._p360.for!==_pk){ window._p360={preset:"all", for:_pk}; window._pfAll={}; }
+  const _emp=P.kind==="employee" && typeof r360Bar==="function";
+  const _rg=_emp?r360Resolve(window._p360):null;
   let body="";
   try{ body=K.body(P.id); }catch(e){ body=`<div class="pf-none">Could not assemble this profile.</div>`; }
   return `<div class="pf-ov" onclick="if(event.target===this)closeProfile()">
@@ -5527,10 +5604,11 @@ function renderProfilePanel(){
       <div class="pf-hd">
         <span class="pf-hic">${K.ic}</span>
         <span class="pf-htxt"><span class="pf-hn">${escapeHtml(String(P.id))}</span>
-          <span class="pf-hk">${escapeHtml(K.lb)}</span></span>
+          <span class="pf-hk">${escapeHtml(K.lb)}${_rg?" \u00b7 "+escapeHtml(_rg.label):""}</span></span>
         ${K.edit?`<button class="btn btn-sm btn-secondary" onclick="profileEdit()">\u270e Edit</button>`:""}
         <button class="btn btn-sm btn-secondary" onclick="closeProfile()">Close</button>
       </div>
+      ${_emp?r360Bar("_p360","empReportPDF","empReportExcel", typeof _r360CanPerson==="function" && _r360CanPerson(P.id)):""}
       <div class="pf-body">${body}</div>
     </div>
   </div>`;

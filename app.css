@@ -1063,6 +1063,10 @@ html[dir="ltr"] .gs-row{ text-align:left }
 .pf-none{ padding:14px 12px; font-size:var(--f-sm); color:var(--muted); text-align:center }
 .pf-more{ padding:8px 12px; font-size:var(--f-xs); color:var(--muted);
   text-align:center; background:var(--bg) }
+/* v280: "+ N more" opens the rest in place */
+.pf-more-b{ display:block; width:100%; border:none; border-top:1px solid var(--line); cursor:pointer;
+  font:inherit; font-size:var(--f-xs); font-weight:700; color:var(--ink-brand); min-height:38px }
+.pf-more-b:hover{ background:var(--surface-2) }
 
 /* ═══ BUSINESS HEALTH (v199) ════════════════════════════════════════════ */
 .hl-card{ border-left:4px solid var(--gold) }
@@ -1621,7 +1625,8 @@ body.has-bnav .rec-bulk{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 .bd-chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .bd-clear{color:var(--danger)}
 .bd-sel{width:auto;max-width:180px;padding:6px 8px;font-size:12px;border-radius:8px;min-height:32px}
-.bd-q{flex:1;min-width:120px;max-width:240px;padding:6px 10px;font-size:12px;border-radius:8px;min-height:32px;border:1px solid var(--line);background:var(--card);color:var(--text);-webkit-appearance:none;appearance:none}
+.bd-q{flex:1;min-width:120px;max-width:240px;padding:6px 10px;font-size:12px;border-radius:8px;min-height:32px;border:1.5px solid var(--line);background:var(--card);color:var(--text);-webkit-appearance:none;appearance:none;font-family:inherit}
+.bd-q:focus{outline:none;border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(46,95,163,0.12)}
 .bd-note{margin-top:8px;font-size:11px;color:var(--muted)}
 .bd-jump{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;margin-bottom:2px;scrollbar-width:none}
 .bd-jump::-webkit-scrollbar{display:none}
@@ -1673,3 +1678,38 @@ body.has-bnav .rec-bulk{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:reduce){.bd-flash{animation:none}.bd-card,.bd-card:active{transition:none;transform:none}}
 [data-theme="dark"] .bd-flag.stall{background:#3C3020;color:#F0B95E}
 [data-theme="dark"] .bd-seg button.on,[data-theme="dark"] .bd-chip.on{background:#35507E;border-color:#35507E}
+
+/* ═══ v280 — REPORTS FROM THE SCREEN: range bar, location sheet ══════════ */
+.r360-bar{padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:8px}
+.r360-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+.r360-chips::-webkit-scrollbar{display:none}
+.r360-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;min-height:32px;white-space:nowrap}
+.r360-chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.r360-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.r360-d{display:flex;flex-direction:column;gap:3px;flex:1 1 120px;min-width:0;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.r360-d input{width:100%;min-width:0;padding:6px 8px;font-size:13px;min-height:36px;font-family:inherit;text-transform:none;letter-spacing:0;font-weight:500;
+  border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--card);color:var(--text)}
+.r360-d input:focus{outline:none;border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(46,95,163,0.12)}
+.r360-ex{display:flex;gap:6px;flex:1 1 170px}
+.r360-b{flex:1;border:none;border-radius:8px;padding:0 12px;min-height:38px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.r360-b.pdf{background:var(--navy);color:var(--gold)}
+.r360-b.xl{background:#1E7A45;color:#fff}
+.r360-b:active{transform:scale(.97)}
+.r360-note{font-size:11px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:var(--r-md);padding:7px 10px;margin-bottom:10px;line-height:1.5}
+.r360-tap{cursor:pointer}
+.r360-tap:hover{background:var(--surface-2)}
+.loc-card{cursor:pointer;transition:box-shadow .12s, transform .08s}
+.loc-card:hover{box-shadow:var(--shadow)}
+.loc-card:active{transform:scale(.98)}
+.loc-card:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.loc-card-go{font-size:10px;font-weight:700;color:var(--ink-brand);margin-top:6px}
+[data-theme="dark"] .r360-b.xl{background:#2E7D4F}
+[data-theme="dark"] .r360-chip.on{background:#35507E;border-color:#35507E}
+@media (prefers-reduced-motion:reduce){.loc-card,.loc-card:active,.r360-b:active{transition:none;transform:none}}
+
+/* ═══ v281 — PROJECT CODE ON OVERTIME & TRAVEL ═══════════════════════════ */
+.hr-code-row{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.hr-code-row:last-child{margin-bottom:0}
+.hr-code-row select{flex:1 1 0;min-width:0}
+.hr-code-p{flex:0 0 min(40%,230px);max-width:min(40%,230px);font-size:12px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-theme="dark"] .pc-tag{background:#3A2A14 !important;color:#FFB74D !important;border-color:#6B4A1E !important}

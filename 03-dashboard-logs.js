@@ -247,6 +247,7 @@ Object.assign(window,{placePicker, sitesForForm, pruneSitesToAreas});
 // total against the whole so the person can see the gap close as they type.
 window.projToggle = function(formName, name){
   const form = window[formName]; if(!form) return;
+  const _before = projectList(form);
   const cur = projectList(form);
   const i = cur.indexOf(name);
   if(i >= 0) cur.splice(i,1); else cur.push(name);
@@ -260,6 +261,7 @@ window.projToggle = function(formName, name){
     if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(form);
     resSyncProjects(form);
   }
+  if(formName === "otForm" || formName === "trForm") hrCodesSync(form, _before);
   render();
 };
 window.projAlloc = function(formName, name, v){
@@ -356,6 +358,62 @@ function projectPicker(formName, options, total, unit, label){
   </div>`;
 }
 Object.assign(window,{projectPicker, projAllocSummary, areasForForm, pruneAreasToProjects, _allocShow, _allocHint});
+
+// ═══ PROJECT CODE ON OVERTIME & TRAVEL FORMS (v281) ═════════════════════
+// One select per chosen project that has codes. With one project it is the
+// record's projectCode, as in the Daily Log; with several (a shared trip, or
+// overtime that is saved one piece per project) each project keeps its own,
+// so HR knows exactly which contract every hour and every per diem goes to.
+// Optional like the Daily Log's: reports show "No code" for any left out.
+function _hrCodeList(name){ return projCodeList(name); }
+function hrCodeBlock(formName){
+  const f = window[formName]; if(!f) return "";
+  const list = projectList(f);
+  const rows = list.map(p => ({p, codes:_hrCodeList(p), cur:recCodeOf(f, p)}))
+                   .filter(x => x.codes.length || x.cur);
+  if(!rows.length) return "";
+  return `<div class="field full hr-code" id="hrcode_${escapeHtml(formName)}">
+    <label>\ud83d\udd16 Project Code <span style="font-size:10px;color:var(--muted)">(for HR costing)</span></label>
+    ${rows.map(x => `<div class="hr-code-row">
+      ${list.length > 1 ? `<span class="hr-code-p" title="${escapeHtml(x.p)}">${escapeHtml(x.p)}</span>` : ""}
+      <select onchange="hrCodeSet(${jsArg(formName)},${jsArg(x.p)},this.value)">
+        <option value="">\u2014 None \u2014</option>
+        ${x.codes.map(c => `<option value="${escapeHtml(c)}" ${x.cur===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+        ${x.cur && !x.codes.includes(x.cur) ? `<option value="${escapeHtml(x.cur)}" selected>${escapeHtml(x.cur)} (no longer on the project)</option>` : ""}
+      </select></div>`).join("")}
+  </div>`;
+}
+window.hrCodeSet = function(formName, p, v){
+  const f = window[formName]; if(!f) return;
+  const m = Object.assign({}, f.projectCodes || {});
+  v = String(v || "").trim();
+  if(v) m[p] = v; else delete m[p];
+  f.projectCodes = m;
+  const list = projectList(f);
+  f.projectCode = list.length === 1 ? (m[list[0]] || "") : "";
+  render();
+};
+// Keep the codes in step with the project list: a code stays with the project
+// it was chosen for and never outlives it.
+function hrCodesSync(f, before){
+  if(!f) return;
+  const m = Object.assign({}, f.projectCodes || {});
+  if((before||[]).length === 1 && f.projectCode && !m[before[0]]) m[before[0]] = f.projectCode;
+  const list = projectList(f);
+  Object.keys(m).forEach(k => { if(!list.includes(k)) delete m[k]; });
+  f.projectCodes = m;
+  f.projectCode = list.length === 1 ? (m[list[0]] || "") : "";
+}
+// What a save writes: one project \u2192 projectCode; several \u2192 projectCodes.
+// Always both, so an edit never leaves the other shape behind.
+function hrCodesOut(f){
+  const list = projectList(f);
+  const m = {};
+  list.forEach(p => { const c = recCodeOf(f, p); if(c) m[p] = c; });
+  return list.length > 1 ? {projectCode:"", projectCodes:m}
+                         : {projectCode:(list.length ? (m[list[0]] || "") : ""), projectCodes:{}};
+}
+Object.assign(window,{hrCodeBlock, hrCodesSync, hrCodesOut, _hrCodeList});
 
 // ═══ ONE RESOLUTION PER PROJECT (v269) ═══════════════════════════════════
 // Work on two projects is two pieces of work: a different description, a
@@ -1913,10 +1971,13 @@ function renderDailyLog(){
     <div class="card-title">📍 Location Statistics</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
       ${locStats.map(l=>`
-        <div style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:10px 12px;background:var(--card)">
+        <div class="loc-card" role="button" tabindex="0" title="Open every activity at ${escapeHtml(l.name)} \u2014 filter by date, export PDF or Excel"
+             onclick="openLocReport(${jsArg(l.name)})" onkeydown="if(event.key==='Enter'){event.preventDefault();openLocReport(${jsArg(l.name)})}"
+             style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:10px 12px;background:var(--card)">
           <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:0.5px">📍 ${escapeHtml(l.name)}</div>
           <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E5FA3;margin-top:2px">${fmtHM(l.hours)}</div>
           <div style="font-size:10px;color:var(--muted)">${l.count} ${l.count===1?'entry':'entries'}</div>
+          <div class="loc-card-go">Activities &amp; report \u203A</div>
         </div>
       `).join("")}
     </div>
@@ -2122,6 +2183,7 @@ async function _otSaveSplit(isEdit){
     delete rec.id;                                    // see saveDailyMulti: an inherited id overwrote the other piece
     delete rec._allocTyped;
     setProjects(rec, [sl.project]);
+    rec.projectCode = recCodeOf(otForm, sl.project); rec.projectCodes = {};   // v281: the piece keeps its project's code
     rec.start = sl.start; rec.end = sl.end;
     if(sl.dayOffset) rec.date = _dateAdd(otForm.date, sl.dayOffset);   // after midnight = next day
     rec.hours = +timeToHrs(sl.start, sl.end).toFixed(4);
@@ -2695,7 +2757,7 @@ Object.defineProperty(window,'dailyEntryNo',{get:()=>dailyEntryNo,set:v=>dailyEn
 function renderOvertime(){
   rollAutoDate(window.otForm);
   if(!otForm){
-    otForm={date:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",hours:"",start:"",end:"",project:"",location:"",notes:""};
+    otForm={date:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",hours:"",start:"",end:"",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
   }
   const dept=projDept(otForm.project),day=dayName(otForm.date);
   const rows=applyReportFilters(visibleRows(state.overtime));
@@ -2714,6 +2776,7 @@ function renderOvertime(){
       <div class="field"><label>OT Duration (auto)</label><div class="auto orange ${otForm.hours&&Number(otForm.hours)>0?"":"empty"}" style="font-weight:700;font-size:16px;color:#E65100">${otForm.hours&&Number(otForm.hours)>0?fmtHM(Number(otForm.hours)):"—"}</div></div>
       <div class="field"><label>Day (auto)</label><div class="auto green ${day?"":"empty"}">${day||"—"}</div></div>
       ${projectPicker("otForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),Number(otForm.hours)||timeToHrs(otForm.start,otForm.end)||0,"hours","Project")}
+      ${hrCodeBlock("otForm")}
       <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
       ${placePicker("otForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
       <div class="field full"><label>Notes</label><input value="${escapeHtml(otForm.notes||"")}" oninput="window.otForm.notes=this.value" placeholder="Optional"></div>
@@ -2736,7 +2799,7 @@ function renderOvertime(){
           ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
           <td>${fmtDate(r.date)}${r.start&&r.end?`<br><span style="font-size:10px;color:#888">${r.start}–${r.end}</span>`:""}</td><td style="color:#2E7D32;font-weight:700">${r.day||""}</td>
           <td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td>
-          <td>${escapeHtml(r.project||"—")}</td><td>${escapeHtml(r.location||"—")}</td>
+          <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
           <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editOT('${r.id}')">${ICN.edit}</button>
               <button class="btn btn-sm btn-danger" onclick="delOT('${r.id}')">${ICN.del}</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
@@ -2761,6 +2824,7 @@ async function saveOT(){
   await fbSave("overtime",{
     id:otEditId||undefined,
     ..._withoutId(otForm),hours:+otForm.hours,
+    ...hrCodesOut(otForm),
     dept:projDept(otForm.project),day:dayName(otForm.date),
     createdBy:state.profile.uid,
   });
@@ -2784,6 +2848,7 @@ async function saveOTAndNext(){
   await fbSave("overtime",{
     id:undefined,
     ..._withoutId(otForm),hours:+otForm.hours,
+    ...hrCodesOut(otForm),
     dept:projDept(otForm.project),day:dayName(otForm.date),
     createdBy:state.profile.uid,
   });
@@ -2830,7 +2895,7 @@ Object.assign(window,{trDaysBetween,trSyncDays});
 function renderTravel(){
   rollAutoDate(window.trForm);
   if(!trForm){
-    trForm={date:today(),dateTo:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",days:"1",project:"",location:"",notes:""};
+    trForm={date:today(),dateTo:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",days:"1",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
   }
   const dept=projDept(trForm.project),pd=trForm.days?Number(trForm.days)*PER_DIEM_RATE:0;
   const rows=applyReportFilters(visibleRows(state.travel));
@@ -2846,6 +2911,7 @@ function renderTravel(){
       <div class="field"><label>Days (auto)</label><div class="auto green ${Number(trForm.days)>0?"":"empty"}">${Number(trForm.days)>0?trForm.days+(Number(trForm.days)===1?" day":" days"):"—"}</div></div>
       <div class="field"><label>Per Diem (auto)</label><div class="auto yellow ${pd>0?"":"empty"}">${pd>0?fmtMoney(pd)+" IQD":"—"}</div></div>
       ${projectPicker("trForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),Number(trForm.days)||0,"days","Project")}
+      ${hrCodeBlock("trForm")}
       <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
       ${placePicker("trForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
       <div class="field"><label>Per Diem Status</label><select onchange="window.trForm.perDiemStatus=this.value;render()">
@@ -2873,7 +2939,7 @@ function renderTravel(){
         return `<tr>
           ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
           <td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:#9AA7B8">—</span>';})()}</td><td>${fmtDays(r.days)}</td>
-          <td>${escapeHtml(r.project||"—")}</td><td>${escapeHtml(r.location||"—")}</td>
+          <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
           <td><strong style="color:#7F6000">${fmtMoney(r.perDiem)}</strong></td>
           <td><span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;background:${pdRec?'#E8F5E9':'#FFEBEE'};color:${pdRec?'#2E7D32':'#C62828'}">${pdRec?'✅ Received':'❌ Not Received'}</span></td>
           <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editTr('${r.id}')">${ICN.edit}</button>
@@ -2896,6 +2962,7 @@ async function saveTr(){
   await fbSave("travel",{
     id:trEditId||undefined,
     ..._withoutId(trForm),days:+trForm.days,
+    ...hrCodesOut(trForm),
     dateTo: trForm.dateTo||trForm.date,
     dept:projDeptsText(trForm),
     perDiem:+trForm.days*PER_DIEM_RATE,
@@ -2917,6 +2984,7 @@ async function saveTrAndNext(){
   await fbSave("travel",{
     id:undefined,
     ..._withoutId(trForm),days:+trForm.days,
+    ...hrCodesOut(trForm),
     dateTo: trForm.dateTo||trForm.date,
     dept:projDeptsText(trForm),
     perDiem:+trForm.days*PER_DIEM_RATE,

@@ -33,7 +33,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "05-assets.js","06-database.js","07-instructions.js","08-clients.js","09-tasks-requests.js",
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
- "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js"];
+ "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -521,6 +521,12 @@ head("11. FEATURE PRESERVATION");
     ["follow-up card offers only Board jobs","!w.closed && !w.unclassified"], ["form shows the Board column","function _dlBoardLine"],
     ["Daily Log opens empty, old draft offered","function _dlParkDraft"], ["unsaved entry restore / discard","window.dlDraftRestore"],
     ["clear a new entry","window.dlClearForm"],
+    ["employee report PDF + Excel","window.empReportPDF"], ["employee report Excel workbook","window.empReportExcel"],
+    ["location activities sheet","function renderLocReportPanel"], ["location report PDF + Excel","window.locReportExcel"],
+    ["report date range presets","function r360Resolve"], ["profile lists open in full","window.pfShowAll"],
+    ["project code on overtime & travel","function hrCodeBlock"], ["code kept per project of a shared trip","function hrCodesOut"],
+    ["charged to project \u203a code","function chargeRows"], ["costing table in HR reports","function chargeTableHTML"],
+    ["costing card on screen","function chargeCardHTML"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

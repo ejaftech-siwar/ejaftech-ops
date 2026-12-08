@@ -679,6 +679,17 @@ function buildScheduledSummary(group){
     lines.push(`   Travel trips: ${travel.length} (${totTravelDays} days)`);
     lines.push(`   Per diem total: ${fmtMoney(totPerDiem)} IQD`);
     lines.push(`   Leave records: ${leaves.length}`);
+    // v281: where the overtime and per diem are charged \u2014 only when codes are in use
+    if(typeof chargeRows === "function"){
+      const chg = chargeRows(ot, travel);
+      if(chg.some(c => c.code)){
+        lines.push("   Charged to (project \u203a code):");
+        chg.slice(0, 8).forEach(c => lines.push(`   \u2022 ${c.project || "\u2014"} \u203a ${c.code || "no code"}: ` +
+          [c.otHours > 0 && `${fmtHM(c.otHours)} OT`, c.trDays > 0 && `${fmtDays(daysNum(c.trDays))} travel days`,
+           c.perDiem > 0 && `${fmtMoney(c.perDiem)} IQD`].filter(Boolean).join(" \u00b7 ")));
+        if(chg.length > 8) lines.push(`   \u2026 and ${chg.length - 8} more`);
+      }
+    }
     lines.push("");
   }
   if(reports.includes("technical")){

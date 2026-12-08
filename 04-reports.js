@@ -235,6 +235,44 @@ function renderDailyLogReport(){
   </div>`;
 }
 
+// v281: what each project code carries, on screen \u2014 the same figures the
+// HR PDF prices from. kind "overtime": hours; "travel": days and per diem;
+// "both": all three. Returns "" when nothing is charged.
+function chargeCardHTML(ot, tr, opts){
+  const o = opts || {}, kind = o.kind || "both";
+  const _ot = kind === "travel" ? [] : (ot || []), _tr = kind === "overtime" ? [] : (tr || []);
+  if(!codeColWanted([..._ot, ..._tr])) return "";
+  const rows = chargeRows(_ot, _tr, {project:o.project || ""});
+  if(!rows.length) return "";
+  // Phone first: the code sits under its project, so the figures keep their
+  // columns on a 390-px screen instead of scrolling out of sight.
+  const R = "text-align:right;white-space:nowrap";
+  const code = c => c ? `<span style="font-size:11px;color:#E65100;font-weight:700">\ud83d\udd16 ${escapeHtml(c)}</span>`
+                      : `<span style="font-size:11px;color:#C62828;font-style:italic">No code</span>`;
+  const showOT = kind !== "travel", showTR = kind !== "overtime";
+  const tot = rows.reduce((a, g) => (a.h += g.otHours, a.n += g.otN, a.d += g.trDays, a.p += g.perDiem, a), {h:0, n:0, d:0, p:0});
+  const title = o.title || (kind === "overtime" ? "Overtime" : kind === "travel" ? "Travel" : "Overtime & travel");
+  const otCells = (h, n) => showOT ? `<td style="${R};color:#E65100;font-weight:700">${h > 0 ? fmtHM(h) : "\u2014"}</td>${kind === "overtime" ? `<td style="${R}">${n}</td>` : ""}` : "";
+  const trCells = (d, pd) => showTR ? `<td style="${R};font-weight:700">${d > 0 ? fmtDays(daysNum(d)) : "\u2014"}</td><td style="${R};color:#6A1B9A;font-weight:700">${pd > 0 ? fmtMoney(pd) + " IQD" : "\u2014"}</td>` : "";
+  return `<div class="card">
+    <div class="sec-hdr">\ud83d\udd16 ${escapeHtml(title)} charged to \u2014 Project \u203a Code</div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Project \u203a code</th>${showOT ? `<th style="${R}">${kind === "overtime" ? "Hours" : "OT"}</th>${kind === "overtime" ? `<th style="${R}">Entries</th>` : ""}` : ""}${showTR ? `<th style="${R}">Days</th><th style="${R}">Per diem</th>` : ""}</tr></thead>
+      <tbody>${rows.map(g => `<tr><td><strong>${escapeHtml(g.project || "\u2014")}</strong><br>${code(g.code)}</td>${otCells(g.otHours, g.otN)}${trCells(g.trDays, g.perDiem)}</tr>`).join("")}</tbody>
+      <tfoot><tr style="font-weight:800"><td>Total</td>${otCells(tot.h, tot.n)}${trCells(tot.d, tot.p)}</tr></tfoot>
+    </table></div>
+    ${rows.some(g => !g.code) ? `<p style="font-size:10px;color:var(--muted);margin-top:6px">Lines marked <em>No code</em> were saved without a project code \u2014 edit the entry to add one.</p>` : ""}
+  </div>`;
+}
+// The HR report's Overtime and Travel views: the same people the view lists.
+function _hrChargeCard(emps, kind){
+  const set = new Set(emps || []);
+  const pick = rows => applyReportFilters(rows || []).filter(r => set.has(r.employee));
+  return chargeCardHTML(kind === "overtime" ? pick(state.overtime) : [], kind === "travel" ? pick(state.travel) : [],
+                        {kind, project:state.globalProjectFilter || ""});
+}
+Object.assign(window, {chargeCardHTML, _hrChargeCard});
+
 function renderHRReport(){
   const s=summary();
   const tot=k=>s.reduce((a,b)=>a+b[k],0);
@@ -385,11 +423,12 @@ function renderHRReport(){
       </div>
       ${my.length===0?`<div class="empty">No overtime</div>`:`<div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>Date</th><th>Day</th><th>Hrs</th><th>Project</th><th>Location</th></tr></thead>
-        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${r.day||""}</td><td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td><td>${escapeHtml(r.project||"—")}</td><td>${escapeHtml(r.location||"—")}</td></tr>`).join("")}</tbody></table></div>`}
+        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${r.day||""}</td><td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td></tr>`).join("")}</tbody></table></div>`}
       <div style="background:linear-gradient(135deg,#E65100,#BF360C);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between"><span>Subtotal</span><span>${fmtHM(sub)}</span></div>
     </div>`;
   });
   h+=`</div>`;
+  h+=_hrChargeCard(emps,"overtime");
 
   }
   // ═══════ TRAVEL (Section 5) ═══════
@@ -408,7 +447,7 @@ function renderHRReport(){
       </div>
       ${my.length===0?`<div class="empty">No travel</div>`:`<div class="tbl-wrap"><table class="tbl">
         <thead><tr><th>From</th><th>To</th><th>Days</th><th>Project</th><th>Location</th><th>Per Diem</th><th>Status</th></tr></thead>
-        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'—';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||"—")}</td><td>${escapeHtml(r.location||"—")}</td><td><strong style="color:#6A1B9A">${fmtMoney(r.perDiem)}</strong></td><td>${Number(r.perDiem||0)>0
+        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'—';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td><td><strong style="color:#6A1B9A">${fmtMoney(r.perDiem)}</strong></td><td>${Number(r.perDiem||0)>0
             ? (pdIsReceived(r)
                 ? `<span style="color:#2E7D32;font-weight:700">\u2713 Received</span>`
                 : `<span style="color:#C62828;font-weight:700">\u23F3 Not received</span>`)
@@ -433,6 +472,7 @@ function renderHRReport(){
     </div>`;
   });
   h+=`</div>`;
+  h+=_hrChargeCard(emps,"travel");
 
   // Footer
   }

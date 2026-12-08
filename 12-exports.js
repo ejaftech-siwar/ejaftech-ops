@@ -280,6 +280,8 @@ function renderFlexReports(){
       </div>`;
     }
   }
+  // v281: overtime and per diem charged to project \u203a code
+  if(typeof chargeCardHTML === "function") h += chargeCardHTML(otFiltered, trFiltered, {kind:"both", project:projF});
 
   // ═══════ EXPORT BUTTONS (admin/HR, or granted canExport) ═══════
   if(isAdmin()||isHR()||hasCap("canExport")) h+=`<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C">
@@ -509,19 +511,19 @@ async function exportFilteredExcel(){
       return ws;
     };
 
-    const dailyData = dr.map(r=>[employeePlainBadge(r.employee||''),r.date||'',r.project||'',r.dept||'',r.location||'',fmtHM(r.duration),r.notes||'']);
-    const wsD = buildDetail('Daily Log', ['Employee','Date','Project','Department','Location','Hours','Notes'], dailyData, COLORS.navyLight);
-    wsD['!cols']=[{wch:26},{wch:12},{wch:26},{wch:16},{wch:14},{wch:10},{wch:30}];
+    const dailyData = dr.map(r=>[employeePlainBadge(r.employee||''),r.date||'',r.project||'',r.projectCode||'',r.dept||'',r.location||'',fmtHM(r.duration),r.notes||'']);
+    const wsD = buildDetail('Daily Log', ['Employee','Date','Project','Project Code','Department','Location','Hours','Notes'], dailyData, COLORS.navyLight);
+    wsD['!cols']=[{wch:26},{wch:12},{wch:26},{wch:20},{wch:16},{wch:14},{wch:10},{wch:30}];
     XLSX.utils.book_append_sheet(wb, wsD, 'Daily');
 
-    const otData = or.map(r=>[employeePlainBadge(r.employee||''),r.date||'',r.start||'',r.end||'',fmtHM(r.hours),r.project||'',r.dept||'',r.location||'',r.notes||'']);
-    const wsO = buildDetail('Overtime Log', ['Employee','Date','Start','End','OT Hours','Project','Department','Location','Notes'], otData, COLORS.orange);
-    wsO['!cols']=[{wch:26},{wch:12},{wch:8},{wch:8},{wch:12},{wch:26},{wch:16},{wch:16},{wch:30}];
+    const otData = or.map(r=>[employeePlainBadge(r.employee||''),r.date||'',r.start||'',r.end||'',fmtHM(r.hours),r.project||'',recCodeText(r),r.dept||'',r.location||'',r.notes||'']);
+    const wsO = buildDetail('Overtime Log', ['Employee','Date','Start','End','OT Hours','Project','Project Code','Department','Location','Notes'], otData, COLORS.orange);
+    wsO['!cols']=[{wch:26},{wch:12},{wch:8},{wch:8},{wch:12},{wch:26},{wch:20},{wch:16},{wch:16},{wch:30}];
     XLSX.utils.book_append_sheet(wb, wsO, 'Overtime');
 
-    const trData = tr.map(r=>[employeePlainBadge(r.employee||''),r.date||'',trEnd(r),r.days||0,r.project||'',r.location||'',r.perDiem||0,(r.perDiemStatus||'received')==='received'?'Received':'Not Received',r.notes||'']);
-    const wsT = buildDetail('Travel Log', ['Employee','From','To','Days','Project','Location','Per Diem','Per Diem Status','Notes'], trData, COLORS.green);
-    wsT['!cols']=[{wch:26},{wch:12},{wch:12},{wch:8},{wch:26},{wch:16},{wch:14},{wch:16},{wch:30}];
+    const trData = tr.map(r=>[employeePlainBadge(r.employee||''),r.date||'',trEnd(r),r.days||0,r.project||'',recCodeText(r),r.location||'',r.perDiem||0,(r.perDiemStatus||'received')==='received'?'Received':'Not Received',r.notes||'']);
+    const wsT = buildDetail('Travel Log', ['Employee','From','To','Days','Project','Project Code','Location','Per Diem','Per Diem Status','Notes'], trData, COLORS.green);
+    wsT['!cols']=[{wch:26},{wch:12},{wch:12},{wch:8},{wch:26},{wch:20},{wch:16},{wch:14},{wch:16},{wch:30}];
     XLSX.utils.book_append_sheet(wb, wsT, 'Travel');
 
     const lvData = lv.map(r=>{
@@ -573,6 +575,23 @@ async function exportFilteredExcel(){
       ['Code','Projects','Sessions','Hours','Share'], codeData, COLORS.orange);
     wsC['!cols']=[{wch:24},{wch:34},{wch:11},{wch:12},{wch:10}];
     XLSX.utils.book_append_sheet(wb, wsC, 'By Code');
+
+    // v281: overtime and per diem charged to project \u203a code \u203a employee
+    const _chg = codeColWanted([...or, ...tr]) ? chargeRows(or, tr, {byEmp:true, project:projF}) : [];
+    if(_chg.length){
+      const chgData = _chg.map(g=>[g.project||'\u2014', g.code||'(no code)', employeePlainBadge(g.employee||''), fmtHM(g.otHours),
+        Math.round(g.otHours*100)/100, daysNum(g.trDays), Math.round(g.perDiem)]);
+      const sH=_chg.reduce((a,g)=>a+g.otHours,0), sD=_chg.reduce((a,g)=>a+g.trDays,0), sP=_chg.reduce((a,g)=>a+g.perDiem,0);
+      const wsG = buildDetail('Charged to \u2014 Project \u203a Code',
+        ['Project','Project Code','Employee','Overtime','OT Hours (decimal)','Travel Days','Per Diem (IQD)'], chgData, COLORS.orange);
+      const tr0 = 3 + chgData.length;
+      ['TOTAL','','',fmtHM(sH),Math.round(sH*100)/100,daysNum(sD),Math.round(sP)].forEach((v,i)=>
+        setCell(wsG, `${String.fromCharCode(65+i)}${tr0}`, v, totalRowStyle));
+      for(let r=3;r<=tr0;r++){ ['E','G'].forEach(c=>{ const a=c+r; if(wsG[a] && typeof wsG[a].v==='number') wsG[a].z = c==='G' ? '#,##0' : '0.00'; }); }
+      wsG['!ref'] = `A1:G${tr0}`;
+      wsG['!cols']=[{wch:26},{wch:22},{wch:26},{wch:11},{wch:12},{wch:11},{wch:16}];
+      XLSX.utils.book_append_sheet(wb, wsG, 'Charged to');
+    }
 
     XLSX.writeFile(wb, `Period_Report_${periodStr}.xlsx`);
     toast('Filtered Excel exported ✓');
@@ -752,6 +771,8 @@ async function exportFilteredPDF(){
     </div>`;
     // Counted section numbers: adding a section never means renumbering by hand.
     const KS=(()=>{let n=0;return()=>String(++n).padStart(2,"0");})();
+    // v281: overtime and per diem by project \u203a code (per person when several)
+    const _chargeF = chargeTableHTML(or, tr, {byEmp:allowedEmps.length>1, project:projF});
     const bodyHTMLF=`
       <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
         📄 Choose <strong>"Save as PDF"</strong> in the print dialog
@@ -784,6 +805,8 @@ async function exportFilteredPDF(){
       <tbody>${codeRows}</tbody>
       <tfoot><tr><td>TOTAL</td><td></td><td style="text-align:right">${dr.length}</td>
         <td style="text-align:right">${fmtHM(codeTotal)}</td><td style="text-align:right">100%</td></tr></tfoot></table>`:''}
+      ${_chargeF?`<div class="ksec"><span class="kbad">${KS()}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
+      ${_chargeF}`:''}
       <script>setTimeout(()=>window.print(),500)<\/script>`;
     await openReportPDF("PERIOD_REPORT", rangeLabel, bodyHTMLF);
     toast('PDF export ready!');
@@ -1013,24 +1036,43 @@ async function exportExcel(){
 
     // Daily
     const dRows = applyReportFilters(isHR() ? state.daily : state.daily.filter(r=>r.employee===state.profile.employeeName));
-    const dailyData = dRows.map(r=>[r.date||'', r.employee||'', r.project||'', r.dept||'', r.location||'', r.start||'', r.end||'', fmtHM(r.duration), r.notes||'']);
-    const ws2 = buildDetailSheet('Daily Work Log', ['Date','Employee','Project','Department','Location','Start','End','Duration','Notes'], dailyData, '#'+COLORS.navy);
-    ws2['!cols']=[{wch:12},{wch:22},{wch:26},{wch:14},{wch:8},{wch:8},{wch:11},{wch:30}];
+    const dailyData = dRows.map(r=>[r.date||'', r.employee||'', r.project||'', r.projectCode||'', r.dept||'', r.location||'', r.start||'', r.end||'', fmtHM(r.duration), r.notes||'']);
+    const ws2 = buildDetailSheet('Daily Work Log', ['Date','Employee','Project','Project Code','Department','Location','Start','End','Duration','Notes'], dailyData, '#'+COLORS.navy);
+    ws2['!cols']=[{wch:12},{wch:22},{wch:26},{wch:20},{wch:14},{wch:16},{wch:8},{wch:8},{wch:11},{wch:30}];
     XLSX.utils.book_append_sheet(wb, ws2, 'Daily Work');
 
     // Overtime
     const oRows = applyReportFilters(isHR() ? state.overtime : state.overtime.filter(r=>r.employee===state.profile.employeeName));
-    const otData = oRows.map(r=>[r.employee||'', r.date||'', r.day||'', r.start||'', r.end||'', fmtHM(r.hours), r.project||'', r.dept||'', r.location||'', r.notes||'']);
-    const ws3 = buildDetailSheet('Overtime Log', ['Employee','Date','Day','Start','End','OT Hours','Project','Department','Location','Notes'], otData, '#'+COLORS.orange);
-    ws3['!cols']=[{wch:22},{wch:12},{wch:8},{wch:8},{wch:8},{wch:11},{wch:26},{wch:14},{wch:14},{wch:30}];
+    const otData = oRows.map(r=>[r.employee||'', r.date||'', r.day||'', r.start||'', r.end||'', fmtHM(r.hours), r.project||'', recCodeText(r), r.dept||'', r.location||'', r.notes||'']);
+    const ws3 = buildDetailSheet('Overtime Log', ['Employee','Date','Day','Start','End','OT Hours','Project','Project Code','Department','Location','Notes'], otData, '#'+COLORS.orange);
+    ws3['!cols']=[{wch:22},{wch:12},{wch:8},{wch:8},{wch:8},{wch:11},{wch:26},{wch:20},{wch:14},{wch:14},{wch:30}];
     XLSX.utils.book_append_sheet(wb, ws3, 'Overtime');
 
     // Travel
     const tRows = applyReportFilters(isHR() ? state.travel : state.travel.filter(r=>r.employee===state.profile.employeeName));
-    const trData = tRows.map(r=>[r.employee||'', r.date||'', trEnd(r), r.days||0, r.project||'', r.dept||'', r.location||'', r.perDiem||0, (r.perDiemStatus||'received')==='received'?'Received':'Not Received', r.notes||'']);
-    const ws4 = buildDetailSheet('Travel Log', ['Employee','From','To','Days','Project','Department','Location','Per Diem (IQD)','Per Diem Status','Notes'], trData, '#'+COLORS.green);
-    ws4['!cols']=[{wch:22},{wch:12},{wch:12},{wch:8},{wch:26},{wch:14},{wch:14},{wch:16},{wch:16},{wch:30}];
+    const trData = tRows.map(r=>[r.employee||'', r.date||'', trEnd(r), r.days||0, r.project||'', recCodeText(r), r.dept||'', r.location||'', r.perDiem||0, (r.perDiemStatus||'received')==='received'?'Received':'Not Received', r.notes||'']);
+    const ws4 = buildDetailSheet('Travel Log', ['Employee','From','To','Days','Project','Project Code','Department','Location','Per Diem (IQD)','Per Diem Status','Notes'], trData, '#'+COLORS.green);
+    ws4['!cols']=[{wch:22},{wch:12},{wch:12},{wch:8},{wch:26},{wch:20},{wch:14},{wch:14},{wch:16},{wch:16},{wch:30}];
     XLSX.utils.book_append_sheet(wb, ws4, 'Travel');
+
+    // v281: Charged to \u2014 overtime and per diem by project \u203a code \u203a employee,
+    // as numbers HR can price. A shared trip is divided by its allocation.
+    const chg = codeColWanted([...oRows, ...tRows]) ? chargeRows(oRows, tRows, {byEmp:true, project:state.globalProjectFilter||''}) : [];
+    if(chg.length){
+      const chgData = chg.map(g=>[g.project||'\u2014', g.code||'(no code)', g.employee||'', fmtHM(g.otHours),
+        Math.round(g.otHours*100)/100, daysNum(g.trDays), Math.round(g.perDiem)]);
+      const wsC = buildDetailSheet('Charged to \u2014 Project \u203a Code', ['Project','Project Code','Employee','Overtime','OT Hours (decimal)','Travel Days','Per Diem (IQD)'], chgData, '#'+COLORS.orange);
+      const tr0 = 3 + chgData.length;
+      const sumH = chg.reduce((a,g)=>a+g.otHours,0), sumD = chg.reduce((a,g)=>a+g.trDays,0), sumP = chg.reduce((a,g)=>a+g.perDiem,0);
+      ['TOTAL','','',fmtHM(sumH),Math.round(sumH*100)/100,daysNum(sumD),Math.round(sumP)].forEach((v,i)=>
+        setCell(wsC, `${XLSX.utils.encode_col(i)}${tr0}`, v, i>=3?{...totalRowStyle,alignment:{horizontal:"right",vertical:"center"}}:totalRowStyle));
+      chgData.forEach((row,idx)=>{ [4,6].forEach(c=>{ const a=`${XLSX.utils.encode_col(c)}${3+idx}`; if(wsC[a]) wsC[a].z = c===6 ? '#,##0' : '0.00'; }); });
+      [4].forEach(c=>{ const a=`${XLSX.utils.encode_col(c)}${tr0}`; if(wsC[a]) wsC[a].z='0.00'; });
+      { const a=`G${tr0}`; if(wsC[a]) wsC[a].z='#,##0'; }
+      wsC['!ref'] = `A1:G${tr0}`;
+      wsC['!cols']=[{wch:26},{wch:22},{wch:22},{wch:11},{wch:12},{wch:11},{wch:16}];
+      XLSX.utils.book_append_sheet(wb, wsC, 'Charged to');
+    }
 
     // Leaves sheet
     const lRows = applyReportFilters(isHR() ? state.leaves : state.leaves.filter(r=>r.employee===state.profile.employeeName), "from");
@@ -1442,7 +1484,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v279';"
+      var swCode = "const CACHE='ejaftech-v281';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -5170,6 +5212,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v279";
+const APP_BUILD = "v281";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
