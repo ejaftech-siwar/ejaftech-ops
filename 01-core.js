@@ -543,7 +543,12 @@ function openWorkItemsFor(form){
     (!form.area || (r.area||"")===form.area) &&
     (!form.site || (r.site||"")===form.site));
   if(!scope.length) return [];
-  return buildWorkItems(scope).filter(w=>!w.closed);
+  // v278: the same jobs the Board shows. Old entries that carry no Task Status
+  // are not a job — signature grouping glues every one of them at a place into
+  // one endless "item" (89 visits, status "(none)") that the Board, the
+  // dashboard and the stalled list already leave out. Offering it here let one
+  // tap stamp a thread on all of them.
+  return buildWorkItems(scope).filter(w=>!w.closed && !w.unclassified);
 }
 // Status counts by WORK ITEM (the correct denominator for KPIs/reports)
 function statusCountsByWorkItem(rows){

@@ -1026,6 +1026,20 @@ function _dlLinkLabel(r){
   if(t) return "Task: " + (t.title || "task");
   return r.requestId ? "Client request" : "Task";
 }
+// The job this entry continues (its thread), built from the very entries the
+// Board reads — the column shown in the form is the Board's column.
+function _dlCurrentJob(){
+  const f = dailyForm;
+  if(!f || !f.threadId) return null;
+  const scope = (state.daily||[]).filter(e => e && e.threadId === f.threadId && e.id !== dailyEditId);
+  if(!scope.length) return null;
+  return buildWorkItems(scope).find(w => w.key === f.threadId) || null;
+}
+function _dlBoardLine(w){
+  if(!w) return "";
+  if(w.unclassified) return "\u{1F5C2}\uFE0F Not on the Board yet \u2014 its visits carry no Task Status. The status you pick below puts it there.";
+  return `\u{1F5C2}\uFE0F On the Board now: <b>${escapeHtml(w.status)}</b>${w.moved ? " (moved there on the Board)" : ""} \u2014 the Task Status of this visit becomes its new column.`;
+}
 function _dlSameTime(f){
   const a = _hm2min(f && f.start), b = _hm2min(f && f.end);
   return a != null && b != null && a === b;
@@ -1658,23 +1672,27 @@ function renderDailyLog(){
           <!-- ═══ WORK ITEM LINK — continue an open job instead of starting a new one ═══ -->
           ${(()=>{
             const open=(typeof openWorkItemsFor==="function")?openWorkItemsFor(dailyForm).filter(w=>!dailyEditId||!w.entries.some(e=>e.id===dailyEditId)):[];
-            const linked=dailyForm.threadId?open.find(w=>w.key===dailyForm.threadId||w.entries.some(e=>e.threadId===dailyForm.threadId)):null;
+            // The job this entry continues, read from the same entries the Board
+            // reads — so its column here is the Board's column (v278).
+            const job=_dlCurrentJob();
             if((dailyForm.requestId || dailyForm.taskId) && dailyForm.threadId){
               // Linked to a request or task: the job IS that request's job.
-              const _n=(state.daily||[]).filter(e=>e.threadId===dailyForm.threadId && e.id!==dailyEditId).length;
+              const _n=job?job.visits:0;
               return `<div style="background:#EEF4FF;border:1.5px solid #2E5FA3;border-radius:8px;padding:10px;margin-bottom:12px">
-                <div style="font-size:11px;font-weight:700;color:#1B3A6B">\u{1F9F5} WORK ITEM \u2014 the ${dailyForm.requestId?"request":"task"}'s job \u00B7 ${_n?`visit #${_n+1}`:"first visit"}</div></div>`;
+                <div style="font-size:11px;font-weight:700;color:#1B3A6B">\u{1F9F5} WORK ITEM \u2014 the ${dailyForm.requestId?"request":"task"}'s job \u00B7 ${_n?`visit #${_n+1}`:"first visit"}</div>
+                ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}</div>`;
             }
             if(!open.length && !dailyForm.threadId) return "";
             return `<div style="background:#EEF4FF;border:1.5px solid #2E5FA3;border-radius:8px;padding:10px;margin-bottom:12px">
-              <div style="font-size:11px;font-weight:700;color:#1B3A6B;margin-bottom:7px">🧵 WORK ITEM ${linked?`— continuing`:`— ${open.length} open here`}</div>
-              ${linked?`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <span style="flex:1;font-size:12px;color:#03308B;font-weight:700">${escapeHtml(linked.title)} · visit #${linked.visits+1} · since ${fmtDate(linked.firstDate)}</span>
+              <div style="font-size:11px;font-weight:700;color:#1B3A6B;margin-bottom:7px">🧵 WORK ITEM ${dailyForm.threadId?`— continuing`:`— ${open.length} open here`}</div>
+              ${dailyForm.threadId?`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span style="flex:1;font-size:12px;color:#03308B;font-weight:700">${job?`${escapeHtml(job.title)} · visit #${job.visits+1} · since ${fmtDate(job.firstDate)}`:"An earlier job"}</span>
                   <button type="button" class="btn btn-sm btn-secondary" onclick="dailyUnlinkThread()">✕ New instead</button>
-                </div>`
+                </div>
+                ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}`
               :`<div style="font-size:11px;color:#456;margin-bottom:7px">Is this a follow-up visit? Link it so the job keeps ONE status history instead of counting twice.</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  ${open.slice(0,4).map(w=>`<button type="button" class="btn btn-sm btn-secondary" style="font-size:11px;text-align:left" onclick="dailyLinkThread('${w.key}')">↳ ${escapeHtml(w.title)} <span style="opacity:.7">· ${escapeHtml(w.status)} · ${w.visits} visit${w.visits>1?"s":""}</span></button>`).join("")}
+                  ${open.slice(0,4).map(w=>`<button type="button" class="btn btn-sm btn-secondary" style="font-size:11px;text-align:left" onclick="dailyLinkThread('${w.key}')">↳ ${escapeHtml(w.title)} <span style="opacity:.7">· ${escapeHtml(w.status)}${w.moved?" (Board)":""} · ${w.visits} visit${w.visits>1?"s":""}</span></button>`).join("")}
                 </div>`}
             </div>`;})()}
 
@@ -1688,7 +1706,7 @@ function renderDailyLog(){
               </select>
             </div>
             <div>
-              <label style="display:block;font-size:11px;font-weight:700;color:#5C4A12;margin-bottom:3px">📊 Task Status</label>
+              <label style="display:block;font-size:11px;font-weight:700;color:#5C4A12;margin-bottom:3px">📊 Task Status${(()=>{ const j=_dlCurrentJob(); return (j && !j.unclassified) ? ` <span style="font-weight:600;color:#7F6000">\u00B7 Board: ${escapeHtml(j.status)}</span>` : ""; })()}</label>
               <select onchange="window.dailyForm.taskStatus=this.value" style="width:100%;padding:7px 8px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;background:var(--card)">
                 <option value="">— Select —</option>
                 ${getTaskStatuses().map(s=>`<option value="${escapeHtml(s)}" ${s===(dailyForm.taskStatus||"")?"selected":""}>${escapeHtml(s)}</option>`).join("")}

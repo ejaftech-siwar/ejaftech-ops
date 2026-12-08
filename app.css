@@ -1597,6 +1597,8 @@ body.has-bnav .rec-bulk{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 .dl-more > summary span{font-weight:500;color:var(--muted);font-size:11px}
 .dl-more-dot{width:7px;height:7px;border-radius:50%;background:var(--gold);display:inline-block}
 .dl-more-g{padding:0 12px 12px}
+.dl-board-line{font-size:11px;color:#456;margin-top:7px;line-height:1.5}
+[data-theme="dark"] .dl-board-line{color:var(--muted)}
 [data-theme="dark"] .dl-link.on{border-color:#BE87D6;background:rgba(190,135,214,.08)}
 [data-theme="dark"] .dl-link-h{color:#BE87D6}
 [data-theme="dark"] .dl-now{background:#35507E;border-color:#35507E}

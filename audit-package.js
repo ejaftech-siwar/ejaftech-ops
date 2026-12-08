@@ -518,6 +518,7 @@ head("11. FEATURE PRESERVATION");
     ["arrival / leaving stamps","window.dlStampNow"], ["same as last entry","window.dlRepeatLast"], ["detect site from GPS","window.dlDetectSite"],
     ["visit linked to request or task","function _dlLinkBlock"], ["folded details on a phone","function _dlMoreBlock"],
     ["equal start and end refused","function _dlSameTime"], ["sideways scroll kept on repaint","data-keepx"],
+    ["follow-up card offers only Board jobs","!w.closed && !w.unclassified"], ["form shows the Board column","function _dlBoardLine"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,
