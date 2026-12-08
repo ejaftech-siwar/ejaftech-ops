@@ -942,7 +942,7 @@ function renderTechRefGuide(){
       <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">02</span>
       <b>Purpose &amp; scope</b>
     </div>
-    <textarea rows="3" oninput="window._trg.scope=this.value;srMarkDirty()" placeholder="What this guide covers and who it is for">${escapeHtml(P.scope)}</textarea>
+    ${typeof narrField==="function"?narrField("_trg.scope",{ph:"What this guide covers and who it is for",label:"Purpose & scope",dirty:true}):""}
   </div>
 
   <div class="card">

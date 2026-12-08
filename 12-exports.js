@@ -1442,7 +1442,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v274';"
+      var swCode = "const CACHE='ejaftech-v275';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -1493,6 +1493,7 @@ function _pmSysOf(s){
   return "";
 }
 window.generatePMReport=async function(){
+  if((window._pmRptMode||"records")==="multi" && typeof generatePmxReport==="function") return generatePmxReport();
   if((window._pmRptMode||"records")==="manual") return _generatePMManual();
   const proj=window._pmRptProj||"";
   const sys =window._pmRptSys||"";
@@ -1541,7 +1542,7 @@ window.generatePMReport=async function(){
     <div class="ksec"><span class="kbad">03</span><h3>Completed Rounds${(from||to)?` — ${from||"start"} → ${to||"today"}`:""}</h3></div>
     <table><thead><tr><th>Date</th><th>Schedule</th><th>Target</th><th>Completed by</th><th>Sessions</th></tr></thead>
     <tbody>${roundRows||'<tr><td colspan="5" style="text-align:center;color:#888">No completed rounds in this period</td></tr>'}</tbody></table>
-    ${(window._pmRptDesc||"").trim()?`<div class="ksec"><span class="kbad">04</span><h3>Work Performed — Description</h3></div>
+    ${rptFilled(window._pmRptDesc)?`<div class="ksec"><span class="kbad">04</span><h3>Work Performed — Description</h3></div>
     <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(window._pmRptDesc,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(window._pmRptDesc.trim())}</div>`}</div>`:""}
     ${_rptPhotoGrid(window._pmRptPhotos,"Maintenance Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}
@@ -1612,6 +1613,14 @@ function _rptHero(icon,title,sub,grad){
   </div>`;
 }
 
+// The PM tab has a third way in (v275): one report covering every system on a
+// site, each with its own description, issues and recommendations.
+function _pmModeSeg(mode){
+  const B=(id,lb)=>`<button class="btn ${mode===id?"btn-primary":"btn-secondary"}" style="flex:1;min-width:96px;padding-left:8px;padding-right:8px" onclick="window._pmRptMode='${id}';render()">${lb}</button>`;
+  return `<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px;flex-wrap:wrap">
+    ${B("records","\u{1F4CA} From records")}${B("manual","\u270D\uFE0F Manual")}${B("multi","\u{1F9F0} Multi-system")}
+  </div></div>`;
+}
 function _rptModeSeg(varName,mode){
   return `<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px">
     <button class="btn ${mode!=="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window.${varName}='records';render()">📊 From records</button>
@@ -1776,9 +1785,7 @@ function pprSectionCard(s, i){
   const val  = (window._ppr.sections && window._ppr.sections[s.k]) || "";
   const has  = rptFilled(val);
   return foldCard("ppr_"+s.k, String(i+1).padStart(2,"0"), s.n, s.h, `
-    ${typeof tableToolbar==="function"?tableToolbar(path):""}
-    ${typeof tablePreviewHTML==="function"?tablePreviewHTML(val, "ppr_"+s.k):""}
-    <textarea rows="4" oninput="_ppr.sections.${s.k}=this.value;srMarkDirty()" placeholder="${escapeHtml(s.h)}">${escapeHtml(val)}</textarea>`, has);
+    ${narrField(path, {ph:s.h, label:s.n, dirty:true})}`, has);
 }
 
 // Same test the printer uses, so the list and the document cannot disagree.
@@ -2230,9 +2237,7 @@ function prjSectionCard(s, i){
   const val  = (window._prj.sections && window._prj.sections[s.k]) || "";
   const has  = rptFilled(val);
   return foldCard("prj_"+s.k, String(i+1).padStart(2,"0"), s.n, s.h, `
-    ${typeof tableToolbar==="function"?tableToolbar(path):""}
-    ${typeof tablePreviewHTML==="function"?tablePreviewHTML(val, "prj_"+s.k):""}
-    <textarea rows="4" oninput="_prj.sections.${s.k}=this.value;srMarkDirty()" placeholder="${escapeHtml(s.h)}">${escapeHtml(val)}</textarea>`, has);
+    ${narrField(path, {ph:s.h, label:s.n, dirty:true})}`, has);
 }
 
 // ═══ WHAT WILL ACTUALLY PRINT ═════════════════════════════════════════
@@ -2242,6 +2247,7 @@ function prjSectionCard(s, i){
 // test the printer uses, so the list can never disagree with the document.
 function _prjFilled(v){
   if(v == null) return false;
+  if(typeof rteIsRich==="function" && rteIsRich(v)) return rteHasContent(v);
   const s = String(v).trim();
   return s !== "" && s !== "\u2014" && s !== "-";
 }
@@ -2879,6 +2885,7 @@ const SR_KINDS = {
   project:{label:"Project Report", state:["_prj","_prjMilestones","_prjRisks"], photos:"_prjPhotos", plans:"_prjPlans"},
   ppr:   {label:"Project Progress Report", state:["_ppr","_pprSystems","_pprDelays"], photos:"_pprPhotos", plans:"_pprPlans"},
   trg:   {label:"Technical Reference Guide", state:["_trg"], photos:"_trgNoPhotos", plans:"_trgNoPlans"},
+  pmx:   {label:"Multi-System Maintenance Report", state:["_pmx","_pmxSystems"], photos:"_pmxPhotos", plans:"_pmxPlans"},
 };
 
 // Re-encode a stored photo small enough that a whole report fits in one
@@ -2916,7 +2923,12 @@ async function _srPackPhotos(list, budget){
     if(!small){ dropped++; continue; }
     if(used + small.length > budget){ dropped++; continue; }
     used += small.length;
-    out.push({data:small, note:(p.note||"")});
+    // A photo can belong to one system of a multi-system report and carry a
+    // caption; both travel with it, or it would reopen under the wrong heading.
+    const keep = {data:small, note:(p.note||"")};
+    if(p.sys) keep.sys = String(p.sys).slice(0,40);
+    if(p.caption) keep.caption = String(p.caption).slice(0,300);
+    out.push(keep);
   }
   return {photos:out, dropped, used};
 }
@@ -2969,9 +2981,14 @@ window.srSaveReport = async function(kind, withPhotos){
                 fullW:pl.w||0, fullH:pl.h||0});
   }
   let photos = [], dropped = 0;
+  // The written part of a report counts against the same 1 MB document. With
+  // formatted descriptions and imported tables it is no longer negligible, so
+  // the photo allowance is what is left after the text, not a fixed share.
+  const stateBytes = (()=>{ try{ return JSON.stringify(state0).length; }catch(e){ return 0; } })();
+  if(stateBytes > 900*1024){ toast("\u26a0 This report's text is too large to save \u2014 shorten the longest descriptions or imported tables"); return; }
   if(withPhotos !== false){
     const planBytes = plans.reduce((s,p)=>s+(p.data?p.data.length:0), 0);
-    const packed = await _srPackPhotos(window[k.photos], Math.max(80*1024, SR_DOC_BUDGET - planBytes));
+    const packed = await _srPackPhotos(window[k.photos], Math.max(0, Math.min(Math.max(80*1024, SR_DOC_BUDGET - planBytes), 940*1024 - planBytes - stateBytes)));
     photos = packed.photos; dropped = packed.dropped;
   }else{
     dropped = (window[k.photos]||[]).length;
@@ -3033,7 +3050,12 @@ window.srOpenReport = function(id){
     const v = r.state && r.state[name];
     if(v !== undefined && v !== null){ try{ window[name] = JSON.parse(JSON.stringify(v)); }catch(e){} }
   });
-  window[k.photos] = (r.photos||[]).map(p=>({data:p.data, note:p.note||""}));
+  window[k.photos] = (r.photos||[]).map(p=>{
+    const o = {data:p.data, note:p.note||""};
+    if(p.sys) o.sys = p.sys;
+    if(p.caption) o.caption = p.caption;
+    return o;
+  });
   srClearDirty();          // freshly opened: what is on screen is what is stored
   // The stored drawings are reference copies. They reopen so the report is
   // complete and recognisable, flagged so nobody mistakes them for the
@@ -3108,7 +3130,8 @@ Object.assign(window,{SR_KINDS, srSavedList, srSaveBar, _srPackPhotos, _srSnapsh
 function renderPMReportTab(){
   if(!(isAdmin()||isHR()||hasCap("canExport"))) return `<div class="card"><div class="empty">No access.</div></div>`;
   const _mode=window._pmRptMode||"records";
-  if(_mode==="manual") return _rptHero("🛠️","Preventive Maintenance Report","Manual report — type everything yourself, no records needed","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")+_rptModeSeg("_pmRptMode",_mode)+_pmManualLayout();
+  if(_mode==="multi" && typeof renderPmxForm==="function") return _rptHero("\u{1F9F0}","Multi-System Maintenance Report","One report for every system on site \u2014 description, issues & recommendations per system","linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 55%,#E65100 140%)")+_pmModeSeg(_mode)+renderPmxForm();
+  if(_mode==="manual") return _rptHero("🛠️","Preventive Maintenance Report","Manual report — type everything yourself, no records needed","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")+_pmModeSeg(_mode)+_pmManualLayout();
   const pmProjs=[...new Set((state.pmSchedules||[]).map(s=>(s.project||"").trim()).filter(Boolean))].sort();
   const systems=(state.systemTypes||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   // live scope preview
@@ -3127,7 +3150,7 @@ function renderPMReportTab(){
 
   return `
   ${_rptHero("🛠️","Preventive Maintenance Report","Branded PDF — scope, completed rounds, work description & photos","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")}
-  ${_rptModeSeg("_pmRptMode",_mode)}
+  ${_pmModeSeg(_mode)}
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Scope</div>
@@ -3154,8 +3177,7 @@ function renderPMReportTab(){
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Work Description</div>
-    ${typeof tableToolbar==="function"?tableToolbar("_pmRptDesc"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._pmRptDesc):""}
-    <textarea rows="4" oninput="window._pmRptDesc=this.value" placeholder="What was performed in this maintenance round — cleaning, tests, replaced parts, findings… (appears in the PDF)" style="width:100%;margin-top:8px">${escapeHtml(window._pmRptDesc)}</textarea>
+    ${narrField("_pmRptDesc", {ph:"What was performed in this maintenance round — cleaning, tests, replaced parts, findings… (appears in the PDF)", label:"Work description"})}
   </div>
 
   <div class="card">
@@ -3299,7 +3321,7 @@ function _pmManualLayout(){
   </div>
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Description</div>
-    <textarea rows="4" oninput="window._pmMan.desc=this.value" placeholder="Overall summary — findings, recommendations… (appears in the PDF)" style="width:100%;margin-top:8px">${escapeHtml(m.desc||"")}</textarea>${typeof tableToolbar==="function"?tableToolbar("_pmMan.desc"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._pmMan.desc):""}
+    ${narrField("_pmMan.desc", {ph:"Overall summary — findings, recommendations… (appears in the PDF)", label:"Description", dirty:true})}
   </div>
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>
@@ -3335,7 +3357,7 @@ async function _generatePMManual(){
     ${items.length?`<div class="ksec"><span class="kbad">02</span><h3>Maintenance Works</h3></div>
     <table><thead><tr><th>Date</th><th>Work performed</th><th>By</th></tr></thead>
     <tbody>${items.map(it=>`<tr><td style="white-space:nowrap">${it.date?fmtDate(it.date):"—"}</td><td>${escapeHtml(it.text)}</td><td>${escapeHtml(it.by||"—")}</td></tr>`).join("")}</tbody></table>`:""}
-    ${(m.desc||"").trim()?`<div class="ksec"><span class="kbad">03</span><h3>Description</h3></div>
+    ${rptFilled(m.desc)?`<div class="ksec"><span class="kbad">03</span><h3>Description</h3></div>
     <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.desc,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.desc.trim())}</div>`}</div>`:""}
     ${_rptPhotoGrid(window._pmRptPhotos,"Maintenance Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}
@@ -3386,9 +3408,9 @@ function _incManualLayout(){
       ${_mfield("⏹ Work finished","window._incMan.endDate",m.endDate,"","date")}
       ${_mfield("👤 Reported by","window._incMan.reportedBy",m.reportedBy,"optional")}
       <div class="field" style="grid-column:1/-1"><label>📝 Description</label>
-        <textarea rows="3" oninput="window._incMan.description=this.value" placeholder="What happened…">${escapeHtml(m.description||"")}</textarea>${typeof tableToolbar==="function"?tableToolbar("_incMan.description"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(_incMan.description,"mprev_description"):""}</div>
+        ${narrField("_incMan.description", {ph:"What happened…", label:"Description"})}</div>
       <div class="field" style="grid-column:1/-1"><label>🛠️ Action taken</label>
-        <textarea rows="3" oninput="window._incMan.actionTaken=this.value" placeholder="Diagnosis, fix…">${escapeHtml(m.actionTaken||"")}</textarea>${typeof tableToolbar==="function"?tableToolbar("_incMan.actionTaken"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(_incMan.actionTaken,"mprev_actionTaken"):""}</div>
+        ${narrField("_incMan.actionTaken", {ph:"Diagnosis, fix…", label:"Action taken"})}</div>
       <div class="field" style="grid-column:1/-1"><label>📷 Photos <span style="font-size:10px;color:var(--muted)">(max 6)</span></label>
         <input type="file" accept="image/*" multiple onchange="incManAddPhotos(this)">
         ${photos.length?`<div id="strip__incManPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -3590,8 +3612,7 @@ function renderFM200Section(){
   </div>
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> Result of Test</div>
-    ${typeof tableToolbar==="function"?tableToolbar("_fm.resultText"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._fm.resultText):""}
-    <textarea rows="4" oninput="window._fm.resultText=this.value" placeholder="e.g. System health for the FM200 infrastructure is verified as optimal. No trouble states, discharge events, or system degradation have been logged…" style="width:100%;margin-top:8px">${escapeHtml(m.resultText||"")}</textarea>
+    ${narrField("_fm.resultText", {ph:"e.g. System health for the FM200 infrastructure is verified as optimal. No trouble states, discharge events, or system degradation have been logged…", label:"Result of test", dirty:true})}
   </div>
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">06</span> Report Approval</div>
@@ -3606,8 +3627,7 @@ function renderFM200Section(){
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${fv==="test"?"07":"03"}</span> Notes / Recommendations</div>
-    ${typeof tableToolbar==="function"?tableToolbar("_fm.notes"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._fm.notes):""}
-    <textarea rows="3" oninput="window._fm.notes=this.value" placeholder="Observations, recommendations… (appears in the PDF)" style="width:100%;margin-top:8px">${escapeHtml(m.notes||"")}</textarea>
+    ${narrField("_fm.notes", {ph:"Observations, recommendations… (appears in the PDF)", label:"Notes / recommendations", dirty:true})}
   </div>
 
   <div class="card">
@@ -3658,7 +3678,7 @@ window.generateFM200Refill=async function(){
     ${_fmInfoGrid(m)} ${_fmStdBanner}
     <div class="ksec"><span class="kbad">02</span><h3>Cylinder Refilling Data (${cyls.length})</h3></div>
     ${_fmCylsTable()||'<div style="color:#888;font-size:12px">No cylinder data entered.</div>'}
-    ${(m.notes||"").trim()?`<div class="ksec"><span class="kbad">03</span><h3>Notes / Recommendations</h3></div>
+    ${rptFilled(m.notes)?`<div class="ksec"><span class="kbad">03</span><h3>Notes / Recommendations</h3></div>
     <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.notes,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.notes.trim())}</div>`}</div>`:""}
     ${_rptPhotoGrid(window._fmPhotos,"Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._fmPlans,"Site Plans"):""}
@@ -3718,7 +3738,9 @@ window.generateFM200Test=async function(){
     <tbody>${chkRows}</tbody></table>
     <div style="margin-top:6px;font-size:11px;font-weight:700;color:${fails?'#C62828':'#2E7D32'}">${fails?fails+" item(s) FAILED — corrective action required":"All 12 items PASSED \u2713"}</div>
     <div class="ksec"><span class="kbad">04</span><h3>Result of Test</h3></div>
-    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:64px">${(m.resultText||"").trim() ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:64px">${rptFilled(m.resultText) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
+    ${rptFilled(m.notes)?`<div class="ksec"><span class="kbad">＋</span><h3>Notes &amp; Recommendations</h3></div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8">${textWithTablesHTML(m.notes,{dash:false})}</div>`:""}
     ${cylsBlock()}
     ${_rptPhotoGrid(window._fmPhotos,"Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._fmPlans,"Site Plans"):""}
@@ -4053,8 +4075,7 @@ function renderSystemReports(){
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> Result of Test</div>
-    ${typeof tableToolbar==="function"?tableToolbar("_sr.resultText"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._sr.resultText):""}
-    <textarea rows="4" oninput="window._sr.resultText=this.value" placeholder="Overall condition, findings and recommendations…" style="width:100%;margin-top:8px">${escapeHtml(m.resultText||"")}</textarea>
+    ${narrField("_sr.resultText", {ph:"Overall condition, findings and recommendations…", label:"Result of test", dirty:true})}
   </div>
 
   <div class="card">
@@ -4184,7 +4205,7 @@ window.generateSystemReport=async function(){
       ${infoRow("Interfaces failed",`<span style="font-weight:700;color:${intFail?"#C62828":"#2E7D32"}">${intFail}</span>`)}
     </table>`:""}
     <div class="ksec"><span class="kbad">${K()}</span><h3>Result of Test</h3></div>
-    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:60px">${(m.resultText||"").trim() ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:60px">${rptFilled(m.resultText) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
     ${_rptPhotoGrid(window._srPhotos,"Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._srPlans,"Site Plans"):""}
     ${sigAny(["sr_eng","sr_rep"])?`<div class="ksec"><span class="kbad">${K()}</span><h3>Report Approval</h3></div>
@@ -4397,7 +4418,7 @@ function buildHandoverBody(){
       ${_hdRow("Work entries",     String(D.entries.length))}
       ${_hdRow("Devices on register", String(D.devices.length))}
     </table>
-    ${m.notes?`<div style="margin-top:10px;padding:10px 12px;border-left:3px solid #C9A84C;background:#FFFDF5;font-size:11px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.notes,{dash:false}):_hdEsc(m.notes)}</div>`:""}`;
+    ${rptFilled(m.notes)?`<div style="margin-top:10px;padding:10px 12px;border-left:3px solid #C9A84C;background:#FFFDF5;font-size:11px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.notes,{dash:false}):_hdEsc(m.notes)}</div>`:""}`;
   }
 
   // ── 2. Conformity — the centrepiece ──
@@ -4676,7 +4697,7 @@ function renderHandoverDossier(){
       <div class="field" style="grid-column:1/-1"><label>Contract / PO reference</label>
         <input value="${escapeHtml(m.contractRef||"")}" oninput="hdSet('contractRef',this.value)" placeholder="e.g. PO-2026-1187"></div>
       <div class="field" style="grid-column:1/-1"><label>Closing note <span style="font-weight:500;color:var(--muted);font-size:10px">\u2014 optional, printed under Particulars</span></label>
-        <textarea rows="2" oninput="hdSet('notes',this.value)" placeholder="Anything the committee should read first\u2026">${escapeHtml(m.notes||"")}</textarea>${typeof tableToolbar==="function"?tableToolbar("_hd.notes"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML((window._hd||{}).notes):""}</div>
+        ${narrField("_hd.notes", {ph:"Anything the committee should read first\u2026", label:"Closing note"})}</div>
     </div>
     ${!m.project?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">Pick a project to see exactly what the dossier will contain.</div>`:""}
   </div>
@@ -4883,8 +4904,7 @@ function renderProgressReport(kind){
   <div class="card" style="border-left:4px solid ${accent}">
     ${S(N(),"Scope of Work")}
     <p style="font-size:11px;color:var(--muted);margin:6px 0 0">Opens the report — the engineer's overview of what this project covers.</p>
-    <textarea rows="5" oninput="window._pr.scope=this.value" placeholder="Describe the project scope: systems covered, contracted works, sites, objectives…" style="width:100%;margin-top:8px">${escapeHtml(m.scope||"")}</textarea>
-    ${typeof tableToolbar==="function"?tableToolbar("_pr.scope"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._pr.scope):""}
+    ${narrField("_pr.scope", {ph:"Describe the project scope: systems covered, contracted works, sites, objectives…", label:"Scope of work", dirty:true})}
   </div>
 
   ${daily?"":`<div class="card">
@@ -4902,8 +4922,7 @@ function renderProgressReport(kind){
   <div class="card">
     ${S(N(),"Executive Summary")}
     <p style="font-size:11px;color:var(--muted);margin:6px 0 0">${daily?"The day in a few lines — what a manager reads if they read nothing else.":"The week in a few lines — what a manager reads if they read nothing else."}</p>
-    <textarea rows="3" oninput="window._pr.summary=this.value" placeholder="${daily?"Overall position of the project today…":"Overall position of the project this week…"}" style="width:100%;margin-top:8px">${escapeHtml(m.summary||"")}</textarea>
-    ${typeof tableToolbar==="function"?tableToolbar("_pr.summary"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._pr.summary):""}
+    ${narrField("_pr.summary", {ph:daily?"Overall position of the project today…":"Overall position of the project this week…", label:"Executive summary", dirty:true})}
   </div>
 
   <div class="card">
@@ -4946,20 +4965,17 @@ function renderProgressReport(kind){
 
   <div class="card">
     ${S(N(),"Issues, Delays & Risks")}
-    <textarea rows="3" oninput="window._pr.issues=this.value" placeholder="${daily?"Obstructions, delays, missing materials, access problems…":"Open risks, delays and mitigation actions…"}" style="width:100%;margin-top:8px">${escapeHtml(m.issues||"")}</textarea>
-    ${typeof tableToolbar==="function"?tableToolbar("_pr.issues"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._pr.issues):""}
+    ${narrField("_pr.issues", {ph:daily?"Obstructions, delays, missing materials, access problems…":"Open risks, delays and mitigation actions…", label:"Issues, delays & risks", dirty:true})}
   </div>
 
   <div class="card">
     ${S(N(), daily?"Plan for Tomorrow":"Plan for Next Week")}
-    <textarea rows="3" oninput="window._pr.nextPlan=this.value" placeholder="Look-ahead activities…" style="width:100%;margin-top:8px">${escapeHtml(m.nextPlan||"")}</textarea>
-    ${typeof tableToolbar==="function"?tableToolbar("_pr.nextPlan"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._pr.nextPlan):""}
+    ${narrField("_pr.nextPlan", {ph:"Look-ahead activities…", label:"Plan", dirty:true})}
   </div>
 
   <div class="card">
     ${S(N(),"HSE / Safety Notes")}
-    <textarea rows="2" oninput="window._pr.hse=this.value" placeholder="Safety observations, incidents, toolbox talks…" style="width:100%;margin-top:8px">${escapeHtml(m.hse||"")}</textarea>
-    ${typeof tableToolbar==="function"?tableToolbar("_pr.hse"):""}${typeof tablePreviewHTML==="function"?tablePreviewHTML(window._pr.hse):""}
+    ${narrField("_pr.hse", {ph:"Safety observations, incidents, toolbox talks…", label:"HSE / safety notes", dirty:true})}
   </div>
 
   <div class="card">
@@ -5004,7 +5020,7 @@ window.generateProgressReport = async function(kind){
   // Self-hiding: a label with nothing beside it used to print an empty ruled
   // strip, which reads to a client as a question the engineer failed to answer.
   const infoRow=(l,v)=> rptFilled(v) ? `<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${l}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${v}</td></tr>` : "";
-  const block=(t)=>`<div style="border:1px solid #ccc;border-radius:8px;padding:11px;font-size:12px;line-height:1.8;min-height:44px">${(t||"").trim() ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(t,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(String(t).trim())}</div>`) : "&nbsp;"}</div>`;
+  const block=(t)=>`<div style="border:1px solid #ccc;border-radius:8px;padding:11px;font-size:12px;line-height:1.8;min-height:44px">${rptFilled(t) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(t,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(String(t).trim())}</div>`) : "&nbsp;"}</div>`;
   let n=0; const K=()=>String(++n).padStart(2,"0");
 
   const bodyHTML=`${_fmPrintBar}
@@ -5050,7 +5066,7 @@ window.generateProgressReport = async function(kind){
         <div style="font-size:10px;font-weight:700;color:${(Number(m.actualPct)-Number(m.plannedPct))>=0?"#2E7D32":"#C62828"}">Variance: ${(Number(m.actualPct)-Number(m.plannedPct))>=0?"+":""}${(Number(m.actualPct)||0)-(Number(m.plannedPct)||0)}%</div>
       </div>`:""}
     </div>`:""}
-    ${(m.summary||"").trim()?`<div class="ksec"><span class="kbad">${K()}</span><h3>Executive Summary</h3></div>
+    ${rptFilled(m.summary)?`<div class="ksec"><span class="kbad">${K()}</span><h3>Executive Summary</h3></div>
     ${block(m.summary)}`:""}
 
     <div class="ksec"><span class="kbad">${K()}</span><h3>${daily?"Work Performed":"Work Completed"} (${tasks.length})</h3></div>
@@ -5078,7 +5094,7 @@ window.generateProgressReport = async function(kind){
     <div class="ksec"><span class="kbad">${K()}</span><h3>${daily?"Plan for Tomorrow":"Plan for Next Week"}</h3></div>
     ${block(m.nextPlan)}
 
-    ${(m.hse||"").trim()?`<div class="ksec"><span class="kbad">${K()}</span><h3>HSE / Safety</h3></div>${block(m.hse)}`:""}
+    ${rptFilled(m.hse)?`<div class="ksec"><span class="kbad">${K()}</span><h3>HSE / Safety</h3></div>${block(m.hse)}`:""}
     ${_rptPhotoGrid(window._prPhotos,"Site Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._prPlans,"Site Plans"):""}
 
@@ -5133,6 +5149,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v274";
+const APP_BUILD = "v275";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

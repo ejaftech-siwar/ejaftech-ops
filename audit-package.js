@@ -33,7 +33,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "05-assets.js","06-database.js","07-instructions.js","08-clients.js","09-tasks-requests.js",
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
- "20-refguide.js"];
+ "20-refguide.js","21-rte.js","22-pmx.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -187,6 +187,30 @@ head("6. INLINE HANDLERS");
   check(!unresolved.length, `all ${called.size} inline handler functions exist`,
         `${unresolved.length} handler(s) call a function that does not exist — the button will do nothing`,
         unresolved.join(", "));
+
+  // Private helpers (_name) are called from inside render code, not from a
+  // button, so the check above never sees them — and a missing one does not
+  // fail at load time either: the screen throws the first time that branch is
+  // drawn (v275: one missing helper took the whole form down as soon as an
+  // issue was added). Every _helper called anywhere must be defined somewhere.
+  const known = new Set(declared);
+  files.forEach(f => {
+    const s = read(f);
+    [...s.matchAll(/function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/g)].forEach(m => known.add(m[1]));
+    [...s.matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/g)].forEach(m => known.add(m[1]));
+    const params = list => list.split(",").forEach(p => { const n = p.replace(/=[\s\S]*/, "").replace(/[{}\[\].\s]/g, ""); if(n) known.add(n); });
+    [...s.matchAll(/function\s*[\w$]*\s*\(([^)]*)\)/g)].forEach(m => params(m[1]));
+    [...s.matchAll(/\(([^()]*)\)\s*=>/g)].forEach(m => params(m[1]));
+    [...s.matchAll(/([A-Za-z_$][\w$]*)\s*=>/g)].forEach(m => known.add(m[1]));
+  });
+  const orphans = [];
+  MODULES.filter(exists).forEach(f => {
+    new Set([...read(f).matchAll(/(?<![\w$.])(_[A-Za-z][\w$]*)\s*\(/g)].map(m => m[1]))
+      .forEach(n => { if(!known.has(n)) orphans.push(`${n}  (${f})`); });
+  });
+  check(!orphans.length, "every private _helper that is called is defined",
+        `${orphans.length} helper(s) called but never defined — that screen throws when drawn`,
+        orphans.join("\n      "));
 }
 
 /* ── 7. THE APP ACTUALLY RUNS ───────────────────────────────────────────── */
@@ -477,6 +501,13 @@ head("11. FEATURE PRESERVATION");
     ["PM schedules","pmSchedules"], ["incidents","renderIncidents"],
     ["ELV report templates","SYS_TEMPLATES"], ["ELV sub-systems","ELV_SUBS"],
     ["interface matrix","ELV_INTEG"],
+    ["rich text editor","function rteField"], ["rich markup sanitiser","function rteSanitize"],
+    ["rich print renderer","function rteDocHTML"], ["rich Word import","function rteDocxHtml"],
+    ["editor survives repaint","function rteKeepRestore"], ["narrative field helper","function narrField"],
+    ["multi-system maintenance report","generatePmxReport"], ["multi-system form","function renderPmxForm"],
+    ["maintenance action register","Action Register"], ["maintenance doc series","MAINTENANCE_REPORT"],
+    ["equipment totals check","function _pmxEqTotHTML"], ["Excel tables under their headings","function _xlRowsOf"],
+    ["Word keeps picture sizes","Word ignores CSS sizes on pictures"], ["scroll anchor on repaint","snap.aCard"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

@@ -765,7 +765,7 @@ function renderVehicleReport(){
       ${_syncSel("\u270D\uFE0F Prepared by", everyone, "window._vr.preparedBy", "window._vr.preparedByOther", f.preparedBy, f.preparedByOther, "Name and title")}
       ${_syncSel("\u2705 Approved by",  everyone, "window._vr.approvedBy", "window._vr.approvedByOther", f.approvedBy, f.approvedByOther, "Name and title")}
       <div class="field full"><label>Notes for this report</label>
-        <textarea rows="2" oninput="window._vr.notes=this.value" placeholder="Optional \u2014 left out of the document when blank">${escapeHtml(f.notes)}</textarea></div>
+        ${typeof narrField==="function"?narrField("_vr.notes",{ph:"Optional \u2014 left out of the document when blank",label:"Notes for this report"}):""}</div>
     </div>
   </div>
 

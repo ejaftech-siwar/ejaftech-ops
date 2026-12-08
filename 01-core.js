@@ -3713,6 +3713,28 @@ function _uiSnapshot(){
     snap.sig = a.getAttribute("oninput") || a.getAttribute("onchange") || a.getAttribute("id") || "";
     try{ snap.s = a.selectionStart; snap.e = a.selectionEnd; }catch(_){}
   }
+  // A rich text field is carried across the rebuild whole (v275): its caret,
+  // selection and — on a phone — its keyboard survive a data refresh.
+  if(c && a && c.contains(a) && a.classList && a.classList.contains("rte-area") && typeof rteKeepSnap==="function"){
+    try{ snap.rte = rteKeepSnap(a); }catch(_){}
+  }
+  // ANCHOR (v275). Cards are content-visibility:auto, so right after a rebuild
+  // every card above the viewport is laid out as a 200px placeholder, and the
+  // old scroll offset lands on different content — a field being typed in was
+  // thrown up to a screen and a half away. The restore is therefore anchored:
+  // the focused field if there is one, else the first card in view, is put
+  // back at the same height on screen.
+  try{
+    if(c){
+      const cards = c.querySelectorAll(".card");
+      let an = (a && c.contains(a) && a !== c) ? a : null, idx = -2, card = -1;
+      if(an){ const host = an.closest(".card"); card = host ? Array.prototype.indexOf.call(cards, host) : -1; }
+      else{
+        for(let i = 0; i < cards.length; i++){ if(cards[i].getBoundingClientRect().bottom > 0){ an = cards[i]; idx = card = i; break; } }
+      }
+      if(an){ const r = an.getBoundingClientRect(); if(r.width || r.height){ snap.aTop = r.top; snap.aIdx = idx; snap.aCard = card; } }
+    }
+  }catch(_){}
   return snap;
 }
 function _uiRestore(snap){
@@ -3728,8 +3750,35 @@ function _uiRestore(snap){
       if(snap.s!=null){ try{ el.setSelectionRange(snap.s, snap.e); }catch(_){} }
     }
   }
+  if(snap.rte && typeof rteKeepRestore==="function"){ try{ rteKeepRestore(snap.rte); }catch(_){} }
+  // The cards above the anchor are laid out for real for this one frame, so
+  // the offset below is measured against true heights rather than 200px
+  // placeholders; they go back to content-visibility two frames later, by
+  // which time their real size has been remembered.
+  let lifted = [];
+  try{
+    if(c && snap.aCard != null && snap.aCard >= 0){
+      const cards = c.querySelectorAll(".card");
+      for(let i = 0; i <= snap.aCard && i < cards.length; i++){ cards[i].style.contentVisibility = "visible"; lifted.push(cards[i]); }
+    }
+  }catch(_){}
   // Scroll last: focus() must not be allowed to move the viewport afterwards.
   if(se) se.scrollTop = snap.y;
+  // Then the anchor goes back to exactly where it was on screen.
+  try{
+    if(se && c && snap.aTop != null){
+      let an = null;
+      if(snap.aIdx === -2){ const f = document.activeElement; if(f && c.contains(f)) an = f; }
+      else an = c.querySelectorAll(".card")[snap.aIdx] || null;
+      if(an){
+        const r = an.getBoundingClientRect();
+        if(r.width || r.height){ const d = r.top - snap.aTop; if(Math.abs(d) > 1) se.scrollTop += d; }
+      }
+    }
+  }catch(_){}
+  if(lifted.length && typeof requestAnimationFrame === "function"){
+    requestAnimationFrame(() => requestAnimationFrame(() => lifted.forEach(el => { try{ el.style.contentVisibility = ""; }catch(_){} })));
+  }
 }
 Object.assign(window,{STAT_COL,statPills,_uiSnapshot,_uiRestore});
 
@@ -4202,8 +4251,15 @@ function toggleTheme(){
 }
 window.toggleTheme = toggleTheme;
 
-// Header shrinks subtly on scroll (glass effect pairs with CSS)
-window.addEventListener('scroll',()=>{try{document.body.classList.toggle('hdr-compact',(window.scrollY||0)>40)}catch(e){}} ,{passive:true});
+// Header shrinks subtly on scroll (glass effect pairs with CSS).
+// Two thresholds, not one (v275): shrinking the header moves the page by a few
+// pixels, and with a single 40px line that movement crossed it straight back —
+// near the top of a page the header pulsed in and out and the page shook.
+window.addEventListener('scroll',()=>{try{
+  const y=window.scrollY||0, on=document.body.classList.contains('hdr-compact');
+  if(!on && y>72) document.body.classList.add('hdr-compact');
+  else if(on && y<16) document.body.classList.remove('hdr-compact');
+}catch(e){}} ,{passive:true});
 
 // ── Connection awareness: badge + toasts, so field staff always know ──
 window.addEventListener('offline',()=>{try{if(window._shareMode)return;paintSyncPill();const d=document.getElementById('netDot');if(d)d.style.display='inline-flex';toast('⚠ Offline — your changes are saved locally and will sync automatically');}catch(e){}});
@@ -5186,7 +5242,7 @@ function profileDevice(id){
   const sn=String(d.serialNumber||"").trim().toLowerCase();
   const nm=String(d.deviceName||"").trim().toLowerCase();
   const inc=(state.incidents||[]).filter(i=>{
-    const blob=[i.title,i.description,i.deviceName,i.serialNumber,i.deviceId].map(x=>String(x||"").toLowerCase()).join(" ");
+    const blob=[i.title,(typeof rteText==="function"?rteText(i.description):i.description),i.deviceName,i.serialNumber,i.deviceId].map(x=>String(x||"").toLowerCase()).join(" ");
     return (sn&&blob.includes(sn)) || String(i.deviceId||"")===String(d.id) || (nm&&blob.includes(nm));
   });
   const pms=(state.pmSchedules||[]).filter(s=>String(s.project||"").trim()===String(d.project||"").trim());

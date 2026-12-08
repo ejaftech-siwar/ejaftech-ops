@@ -11,6 +11,7 @@ const REF_PREFIX = {
   DAILY_PROGRESS:"DPR", WEEKLY_PROGRESS:"WPR",
   ASSET_REPORT:"AST", CLIENT_REPORT:"CLR", DASHBOARD:"DSH", GENERAL:"RPT",
   PROJECT_REPORT:"PRJ", PROGRESS_REPORT:"PPR", VEHICLE_REPORT:"VEH", TECH_REFERENCE:"TRG",
+  MAINTENANCE_REPORT:"MNT",
 };
 const REF_TYPE_LABEL = {
   HR:"HR Report", DL:"Daily Log Report", TR:"Technical Report", RPT:"Flexible Report",
@@ -21,6 +22,7 @@ const REF_TYPE_LABEL = {
   DPR:"Daily Progress Report", WPR:"Weekly Progress Report",
   AST:"Asset Report", CLR:"Client Report", DSH:"Dashboard Export",
   PRJ:"Project Report", PPR:"Project Progress Report", VEH:"Vehicle Maintenance Report", TRG:"Technical Reference Guide",
+  MNT:"Maintenance Report",
 };
 window.REF_PREFIX=REF_PREFIX; window.REF_TYPE_LABEL=REF_TYPE_LABEL;
 
@@ -176,7 +178,7 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
     .rb{padding:18px 26px}
 
     /* SECTION HEADERS */
-    .ksec{display:flex;align-items:center;gap:10px;margin:18px 0 10px;page-break-inside:avoid}
+    .ksec{display:flex;align-items:center;gap:10px;margin:18px 0 10px;page-break-inside:avoid;page-break-after:avoid;break-after:avoid}
     .kbad{background:#03308B;color:#C9A84C;font-size:9pt;font-weight:700;padding:4px 9px;
           border-radius:4px;letter-spacing:1px;
           -webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -251,6 +253,17 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
     .wm img{width:70%;height:auto}
     .rh,.rd,.rb,.rf{position:relative;z-index:1}
     @media print{.no-print{display:none}body{background:#fff}}
+
+    /* RICH NARRATIVE (v275) \u2014 description fields written in the editor.
+       Each paragraph finds its own direction, so Arabic notes sit right and
+       English equipment names sit left in the same field. */
+    .rte-out{font-size:10.5pt;line-height:1.7}
+    .rte-out p,.rte-out div,.rte-out li,.rte-out td,.rte-out th,.rte-out h2,.rte-out h3,.rte-out h4,.rte-out blockquote{unicode-bidi:plaintext}
+    .rte-out p,.rte-out li,.rte-out h2,.rte-out h3,.rte-out h4{text-align:start}
+    .rte-out table.rte-t{page-break-inside:auto}
+    .rte-out table.rte-t tr{page-break-inside:avoid}
+    .rte-out thead{display:table-header-group}
+    .rte-out table.rte-call tbody tr td{background-clip:padding-box}
   `;
   // The page watermark. This was the second copy of the hand-drawn mark, so it
   // carried the same wrong letterforms as the header did. It now uses the real
@@ -414,14 +427,11 @@ function _xlText(html){
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'").replace(/\s+/g, " ").trim();
+    .replace(/&#39;/gi, "'").replace(/&#8209;|\u2011/g, "-").replace(/\s+/g, " ").trim();
 }
 
 // Pull every <table> out of a report body, as arrays of rows of plain text.
-function _xlTablesFrom(html){
-  const out=[];
-  const tables=String(html||"").match(/<table[\s\S]*?<\/table>/gi)||[];
-  tables.forEach(tb=>{
+function _xlRowsOf(tb){
     const rows=[];
     (tb.match(/<tr[\s\S]*?<\/tr>/gi)||[]).forEach(tr=>{
       const cells=[];
@@ -435,6 +445,12 @@ function _xlTablesFrom(html){
       // A header row is one whose cells are <th>.
       if(cells.some(x=>x!=="")) rows.push({cells, head:/<th[\s>]/i.test(tr)});
     });
+    return rows;
+}
+function _xlTablesFrom(html){
+  const out=[];
+  (String(html||"").match(/<table[\s\S]*?<\/table>/gi)||[]).forEach(tb=>{
+    const rows=_xlRowsOf(tb);
     if(rows.length) out.push(rows);
   });
   return out;
@@ -452,21 +468,35 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
     A.push([]);
 
     // Section headings carry the same numbered badges as the printed document,
-    // so a reader can match a sheet row to a page.
-    const secs=[...String(bodyHTML||"").matchAll(/<div class="ksec"[\s\S]*?<h3>([\s\S]*?)<\/h3>/gi)]
-      .map(m=>_xlText(m[1]));   // matchAll yields arrays, not match objects
-    const tables=_xlTablesFrom(bodyHTML);
-
-    tables.forEach((rows,ti)=>{
-      if(secs[ti]){ rowMap[A.length]="section"; A.push([secs[ti]]); }
+    // so a reader can match a sheet row to a page. Each table is filed under
+    // the heading (and sub-heading) that comes BEFORE it in the document:
+    // pairing the n-th heading with the n-th table shifted every label after
+    // a section that had no table, or had more than one.
+    const src=String(bodyHTML||"");
+    const marks=[];
+    for(const m of src.matchAll(/<div class="ksec"[\s\S]*?<h3>([\s\S]*?)<\/h3>/gi)) marks.push({at:m.index, kind:"section", text:_xlText(m[1])});
+    for(const m of src.matchAll(/<div class="ksub"[^>]*>([\s\S]*?)<\/div>/gi)) marks.push({at:m.index, kind:"subsection", text:_xlText(m[1])});
+    marks.sort((a,b)=>a.at-b.at);
+    let mi=0, nTables=0;
+    for(const tm of src.matchAll(/<table[\s\S]*?<\/table>/gi)){
+      const rows=_xlRowsOf(tm[0]);
+      if(!rows.length) continue;
+      let sec=null, sub=null;
+      while(mi<marks.length && marks[mi].at<tm.index){
+        const mk=marks[mi++];
+        if(mk.kind==="section"){ sec=mk; sub=null; } else sub=mk;
+      }
+      if(sec && sec.text){ rowMap[A.length]="section"; A.push([sec.text]); }
+      if(sub && sub.text){ rowMap[A.length]="subsection"; A.push([sub.text]); }
       rows.forEach(r=>{
         if(r.head) rowMap[A.length]="header";
         A.push(r.cells);
       });
       A.push([]);
-    });
+      nTables++;
+    }
 
-    if(!tables.length){
+    if(!nTables){
       A.push(["This report has no tabular section \u2014 the PDF carries its full layout."]);
       rowMap[A.length-1]="note";
     }
@@ -485,7 +515,7 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
     toast("Excel exported \u2713");
   }catch(e){ console.error(e); toast("Excel export failed: "+e.message); }
 }
-Object.assign(window,{downloadReportExcel, _xlTablesFrom, _xlText});
+Object.assign(window,{downloadReportExcel, _xlTablesFrom, _xlRowsOf, _xlText});
 
 // ═══════════════════════════════════════════════════════════════════════
 //  WORD EXPORT — a document built FOR Word, not a print page shoved into it.
@@ -550,8 +580,15 @@ function _wordifyBody(html){
     });
   });
 
-  root.querySelectorAll("img").forEach(im=>im.setAttribute("style",
-    "max-width:225px;border:1px solid "+W_LINE+";margin:4pt 6pt 4pt 0"));
+  root.querySelectorAll("img").forEach(im=>{
+    // Word ignores CSS sizes on pictures and drops them in at their natural
+    // size (a phone photo fills the page). A picture the report sized in
+    // pixels keeps that width as an attribute, which Word does honour; the
+    // height follows the picture's own proportions.
+    const m=/(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)px/i.exec(im.getAttribute("style")||"");
+    if(m && !im.getAttribute("width")) im.setAttribute("width", String(Math.min(Math.round(+m[1]), 640)));
+    im.setAttribute("style","max-width:225px;border:1px solid "+W_LINE+";margin:4pt 6pt 4pt 0");
+  });
   // neutralise anything Word cannot lay out
   root.querySelectorAll("[style*='display:flex'],[style*='display: flex']").forEach(n=>{
     n.setAttribute("style",(n.getAttribute("style")||"").replace(/display:\s*flex/gi,"display:block"));
@@ -1181,6 +1218,8 @@ function _rtStitch(rows){ return rows; }   // kept as the seam for a future fix
 // Render for a REPORT: bordered, printable, matching the document style.
 function textWithTablesHTML(txt, opts){
   opts=opts||{};
+  // A field written in the rich editor carries its own structure (v275).
+  if(typeof rteIsRich==="function" && rteIsRich(txt)) return rteDocHTML(txt, opts);
   const src=String(txt==null?"":txt);
   if(!src.trim()) return opts.dash===false ? "" : "\u2014";
   const lines=_rtRows(src);
@@ -1304,6 +1343,21 @@ function tableToolbar(setterPath){
 }
 Object.assign(window,{tablePreviewHTML, tableToolbar});
 
+// ═══ NARRATIVE FIELDS (v275) ═══════════════════════════════════════════
+// Every description-type field in every report goes through here. It is the
+// rich editor (21-rte.js); should that module ever fail to load, the plain
+// box it replaced is drawn instead, so a report can always still be written.
+function narrField(path, opts){
+  if(typeof rteField === "function") return rteField(path, opts);
+  opts = opts || {};
+  const f = _resolveField(path);
+  const v = f ? (f.obj[f.key] || "") : "";
+  const bind = "window" + String(path).split(".").filter(x => /^[A-Za-z_$][\w$]*$|^\d+$/.test(x))
+    .map(x => /^\d+$/.test(x) ? "[" + x + "]" : "." + x).join("");
+  return `<textarea rows="4" oninput="${bind}=this.value${opts.dirty ? ";srMarkDirty()" : ""}" placeholder="${escapeHtml(opts.ph || "")}" style="width:100%;margin-top:8px">${escapeHtml(typeof rteText === "function" ? rteText(v) : v)}</textarea>`;
+}
+Object.assign(window,{narrField});
+
 // ═══ IMPORT A SHEET DIRECTLY (v204) ═════════════════════════════════════
 // Pasting is guesswork: the clipboard flattens a spreadsheet into text and a
 // wrapped cell becomes indistinguishable from a new row. Reading the .xlsx
@@ -1340,9 +1394,19 @@ function _resolveField(targetPath){
   return (obj && key) ? {obj, key} : null;
 }
 
-function _importInto(targetPath, text){
+function _importInto(targetPath, text, html){
   const f = _resolveField(targetPath);
   if(!f) return false;
+  // A rich field (v275) takes the import as formatted HTML in its own block,
+  // replacing the previous import's block; plain fields keep the rule below.
+  if(typeof rteIsRichTarget==="function" && rteIsRichTarget(targetPath, f.obj[f.key])){
+    const was   = String(f.obj[f.key] || "");
+    const block = (html != null) ? String(html) : rteFromPlain(text);
+    _importUndo[targetPath] = was;
+    _lastImport[targetPath] = block;
+    f.obj[f.key] = rteMergeImport(was, block);
+    return true;
+  }
   const cur  = String(f.obj[f.key] || "");
   const prev = _lastImport[targetPath];
   let next;
@@ -1369,6 +1433,7 @@ window.importUndo = function(targetPath){
   delete _importUndo[key];
   delete _lastImport[key];
   render();
+  if(typeof rteAfterImport==="function") rteAfterImport(key);
   toast("Import undone \u2713");
 };
 Object.assign(window,{_resolveField, _importInto});
@@ -1391,6 +1456,8 @@ const RPT_DASH = "\u2014";
 // as empty, because that is what a person types when they mean "not applicable".
 function rptFilled(v){
   if(v == null) return false;
+  // A rich field can be markup with no words in it; that is still empty.
+  if(typeof rteIsRich==="function" && rteIsRich(v)) return rteHasContent(v);
   const s = String(v).trim();
   return s !== "" && s !== RPT_DASH && s !== "-" && s !== "--";
 }
@@ -1424,10 +1491,17 @@ function rptGrid(headers, rows, headBg){
   const keep = headers.map((_,c) => rows.some(r => rptFilled(r[c])));
   if(!keep.some(Boolean)) return "";
   const bg = headBg || "#1B3A6B";
+  // A header may be {t, w} to give its column a share of the width ("9%"):
+  // Word sizes columns from that attribute, not from the cell contents.
   const th = headers.filter((_,c)=>keep[c])
-    .map(h=>`<th style="border:1px solid #ccc;padding:5px 8px;background:${bg};color:#fff;text-align:start">${escapeHtml(String(h))}</th>`).join("");
+    .map(h=>{
+      const o = (h && typeof h === "object") ? h : {t:h};
+      return `<th${o.w ? ` width="${escapeHtml(String(o.w))}"` : ""} style="border:1px solid #ccc;padding:5px 8px;background:${bg};color:#fff;text-align:start">${escapeHtml(String(o.t == null ? "" : o.t))}</th>`;
+    }).join("");
+  // A cell object may ask not to wrap ({html, nowrap:true}) — short codes such
+  // as "S1-I2" must not split over two lines; Word honours only the attribute.
   const tb = rows.map(r=>`<tr>${r.filter((_,c)=>keep[c])
-    .map(c=>`<td style="border:1px solid #ccc;padding:5px 8px">${
+    .map(c=>`<td${c && c.nowrap ? " nowrap" : ""} style="border:1px solid #ccc;padding:5px 8px${c && c.nowrap ? ";white-space:nowrap" : ""}">${
       c && c.html ? c.html : (rptFilled(c) ? escapeHtml(String(c)) : "")}</td>`).join("")}</tr>`).join("");
   return `<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
 }
@@ -1723,6 +1797,24 @@ window.xlImportOpen = async function(input, targetPath){
       input.value=""; return;
     }
     toast("Reading the document\u2026");
+    if(typeof rteIsRichTarget==="function" && rteIsRichTarget(targetPath)){
+      try{
+        const res=await rteDocxFile(f);
+        if(!res){ input.value=""; return; }
+        if(!res.html || !rteHasContent(rteWrap(res.html))){ toast("That document appears to be empty"); input.value=""; return; }
+        if(!_importInto(targetPath, "", res.html)){ toast("Could not reach that field"); input.value=""; return; }
+        input.value="";
+        render();
+        if(typeof rteAfterImport==="function") rteAfterImport(targetPath);
+        toast(res.pics ? `Document imported \u2713 \u2014 ${res.pics} picture${res.pics>1?"s":""} left out: add them under Photos`
+                       : "Document imported \u2713 \u2014 it replaced the previous import");
+      }catch(e){
+        console.error(e);
+        toast("Could not read that Word file \u2014 try saving it as .xlsx or .csv");
+        input.value="";
+      }
+      return;
+    }
     try{
       const text=await _docxToText(f);
       if(!text){ toast("That document appears to be empty"); input.value=""; return; }
@@ -1815,11 +1907,14 @@ window.xlApply  = function(){
   const data=P.rows.slice(from-1, to).filter((_,i)=>(from+i)!==hr);
   if(!data.length){ toast("That range is empty"); return; }
   const slice=[P.rows[hr-1]||[], ...data];
-  const text=_xlToText(slice);
+  const rich=(typeof rteIsRichTarget==="function") && rteIsRichTarget(P.target);
+  const text=rich ? "" : _xlToText(slice);
   try{
-    if(!_importInto(P.target, text)){ toast("Could not reach that field"); return; }
+    const ok = rich ? _importInto(P.target, "", rteTableFromRows(slice)) : _importInto(P.target, text);
+    if(!ok){ toast("Could not reach that field"); return; }
     window._xlPick=null;
     render();
+    if(rich && typeof rteAfterImport==="function") rteAfterImport(P.target);
     toast(`Imported ${slice.length} row${slice.length>1?"s":""} \u00d7 ${slice[0].length} column${slice[0].length>1?"s":""}`);
   }catch(e){ toast("Could not insert the table"); }
 };
@@ -1917,6 +2012,10 @@ function xlStyle(name, alt, accent){
     case "subtitle": return {
       font:{italic:true, sz:10, color:{rgb:XLC.muted}},
       alignment:{horizontal:"center", vertical:"center"}};
+    case "subsection": return {
+      font:{bold:true, sz:10, color:{rgb:XLC.navy}},
+      alignment:{horizontal:"left", vertical:"center"},
+      border:{bottom:{style:"thin",color:{rgb:XLC.gold}}}};
     case "section": return {
       font:{bold:true, sz:11, color:{rgb:XLC.white}},
       fill:{fgColor:{rgb:A}}, alignment:{horizontal:"left", vertical:"center"},
