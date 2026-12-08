@@ -6,6 +6,11 @@ window.goProjStatusEditor = function(){
   if(typeof switchTab==="function") switchTab("Entry Manage"); else render();
 };
 
+// The currency a project's money fields are in: its contract's, else the base.
+function _projCur(){
+  const c = window.projForm && window.projForm.contractCurrency;
+  return (typeof CUR_CODES!=="undefined" && CUR_CODES.includes(c)) ? c : (typeof curBase==="function" ? curBase() : "IQD");
+}
 function renderProjects(){
   const allDepts = deptNames();
   if(!projForm) projForm={name:"", dept: allDepts[0] || ""};
@@ -46,20 +51,24 @@ function renderProjects(){
         <input type="number" min="0" step="0.5" value="${projForm.slaResponseHrs||""}" oninput="window.projForm.slaResponseHrs=this.value" placeholder="e.g. 4"></div>
       <div class="field"><label>SLA resolve (hours)</label>
         <input type="number" min="0" step="1" value="${projForm.slaResolveHrs||""}" oninput="window.projForm.slaResolveHrs=this.value" placeholder="e.g. 24"></div>
-      <div class="field"><label>Contract value (IQD)</label>
+      <div class="field"><label>Contract value (${_projCur()})</label>
         <input type="number" min="0" step="1000" value="${projForm.contractValue||""}" oninput="window.projForm.contractValue=this.value" placeholder="e.g. 12000000"></div>
-      <div class="field"><label>Cost per hour (IQD)</label>
+      <div class="field"><label>Cost per hour (${_projCur()})</label>
         <input type="number" min="0" step="500" value="${projForm.hourlyCost||""}" oninput="window.projForm.hourlyCost=this.value" placeholder="e.g. 15000"></div>
-      ${(()=>{ const e = (typeof projectEconomics==="function") ? projectEconomics(projForm.name) : null;
-        if(!e) return "";
-        const col = e.level==="loss"?"var(--danger)":e.level==="tight"?"var(--warn)":"var(--ok)";
+      ${(()=>{ // The full Finance P&L (v276) — it used to show hours and per diem only.
+        const f = (typeof projectFinance==="function" && projForm.name) ? projectFinance(projForm.name) : null;
+        if(!f || !(f.cost>0 || f.revenue>0)) return "";
+        const col = f.level==="loss"?"var(--danger)":f.level==="tight"?"var(--warn)":"var(--ok)";
+        const m = v => curFmt(v, f.currency);
+        const parts = [`labour ${m(f.labour)}`, f.otCost?`overtime ${m(f.otCost)}`:"", f.perDiem?`per diem ${m(f.perDiem)}`:"",
+                       f.material?`material ${m(f.material)}`:"", f.expenses?`expenses ${m(f.expenses)}`:""].filter(Boolean).join(" + ");
         return `<div class="field" style="grid-column:1/-1">
           <div style="border:1px solid var(--line);border-left:4px solid ${col};border-radius:var(--r-md);padding:var(--s-3)">
-            <div style="font-size:var(--f-sm);color:var(--muted);font-weight:700">LOGGED SO FAR</div>
+            <div style="font-size:var(--f-sm);color:var(--muted);font-weight:700">COST SO FAR — SAME AS THE FINANCE P&amp;L</div>
             <div style="font-size:var(--f-lg);margin-top:4px;line-height:1.7">
-              ${fmtHM(e.hours)} × ${e.rate.toLocaleString()} + ${e.perDiem.toLocaleString()} per diem
-              = <strong>${e.cost.toLocaleString()} IQD</strong>${e.value?` of ${e.value.toLocaleString()}`:""}
-              ${e.margin!==null?`<br><strong style="color:${col}">Margin: ${e.margin.toLocaleString()} IQD (${e.marginPct}%)</strong>`:""}
+              ${parts} = <strong>${m(f.cost)}</strong>${f.revenue>0?` of ${m(f.revenue)}`:""}
+              ${f.margin!==null?`<br><strong style="color:${col}">Margin: ${m(f.margin)} (${f.marginPct}%)</strong>`:""}
+              ${(f.costUnconverted||[]).length?`<br><span style="font-size:var(--f-sm);color:var(--danger)">⚠ ${escapeHtml(f.costUnconverted.join(" and "))} left out — no exchange rate</span>`:""}
             </div></div></div>`; })()}
       <div class="field"><label>Department</label><select onchange="window.projForm.dept=this.value;render()">
         ${allDepts.map(d=>`<option ${projForm.dept===d?"selected":""}>${escapeHtml(d)}</option>`).join("")}

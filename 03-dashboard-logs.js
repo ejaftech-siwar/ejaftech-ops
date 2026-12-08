@@ -817,10 +817,7 @@ function renderDashboard(){
   const _acts=[];
   try{ if(isAdmin()&&typeof pmStatusCounts==="function"){ const pc=pmStatusCounts();
     if(pc.overdue+pc.soon>0) _acts.push({ic:"🛠️",t:`${pc.overdue+pc.soon} maintenance task${pc.overdue+pc.soon>1?"s":""} due`,m:pc.overdue?`${pc.overdue} overdue`:"within 7 days",go:"Maintenance",c:pc.overdue?"#C62828":"#E65100"}); } }catch(e){}
-  try{ if(!isEmployee()&&typeof getSLA==="function"){ const sla=getSLA(); let risk=0;
-    (state.clientRequests||[]).forEach(r=>{ if(!r.createdAt||REQ_FINAL_RE.test(r.status||""))return;
-      const isN=!r.respondedAt; const lim=(isN?sla.responseHrs:sla.completeHrs)*36e5;
-      if(new Date(r.createdAt).getTime()+lim-Date.now()<lim*0.25) risk++; });
+  try{ if(!isEmployee()&&typeof slaOpenRisk==="function"){ const _sr=slaOpenRisk(); const risk=_sr.breached+_sr.atRisk;
     if(risk>0) _acts.push({ic:"⏱",t:`${risk} request${risk>1?"s":""} need attention`,m:"SLA at risk or breached",go:"Requests",c:"#C62828"}); } }catch(e){}
   try{ const me=state.profile&&state.profile.uid;
     const myT=(state.tasks||[]).filter(t=>t.assignedToUid===me&&t.status==="pending").length;
@@ -3108,7 +3105,7 @@ function dashForecast(){
         const s=slaCompliance(p.name);
         if(s && s.total>=3 && s.pct!=null && s.pct<85)
           out.push({ic:"\u{1F4E8}", t:`${p.name}: SLA compliance ${s.pct}%`,
-            m:`${s.breached} of ${s.total} requests breached the agreed response`, go:"Requests", c:"#C62828"});
+            m:`${s.breached} of ${s.total} decided requests breached the agreed service level`, go:"Requests", c:"#C62828"});
       });
     }
   }catch(e){}
@@ -3135,8 +3132,9 @@ function dashHealth(){
     if(typeof projectFinance==="function"){
       [...new Set((state.projects||[]).map(p=>String(p.name||"").trim()).filter(Boolean))].forEach(n=>{
         const f=projectFinance(n); if(!f || f.revenue<=0) return;
-        rev+=f.revenue; cost+=f.cost; live++;
         if(f.margin<0) losing++;
+        if(!f.inBase) return;                    // other currency, no rate: never add raw
+        rev+=f.inBase.revenue; cost+=f.inBase.cost; live++;
       });
     }
   }catch(e){}
@@ -3209,12 +3207,16 @@ function renderHealth(){
     (state.projects||[]).forEach(p=>{
       const f=projectFinance(p.name);
       if(!f || f.revenue<=0) return;
-      rev+=f.revenue; cost+=f.cost;
+      if(f.inBase){ rev+=f.inBase.revenue; cost+=f.inBase.cost; }   // base currency, each at its own rate
       if(f.level==="loss") loss.push({n:p.name, f});
       else if(f.level==="tight") tight.push({n:p.name, f});
       try{
         const b=invBillingPosition(p.name);
-        if(b && b.unbilled>0) unbilled+=b.unbilled;
+        if(b && b.unbilled>0){
+          // in the project's currency — brought to base at the contract's rate (v276)
+          const u=(typeof curConvert==="function") ? curConvert(b.unbilled, b.currency, cur, f.rate) : (b.currency===cur?b.unbilled:null);
+          if(u!==null) unbilled+=u;
+        }
       }catch(e){}
     });
   }catch(e){}
@@ -3293,7 +3295,7 @@ function renderHealthCard(){
     (state.projects||[]).forEach(p=>{
       const f=(typeof projectFinance==="function")?projectFinance(p.name):null;
       if(!f || f.revenue<=0) return;
-      rev+=f.revenue; cost+=f.cost;
+      if(f.inBase){ rev+=f.inBase.revenue; cost+=f.inBase.cost; }   // base currency, each at its own rate
       if(f.level==="loss") loss.push({n:p.name, m:f.margin, c:f.currency});
       else if(f.level==="tight") tight.push(p.name);
     });

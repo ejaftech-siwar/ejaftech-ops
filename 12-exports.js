@@ -1442,7 +1442,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v275';"
+      var swCode = "const CACHE='ejaftech-v276';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -1618,8 +1618,16 @@ function _rptHero(icon,title,sub,grad){
 function _pmModeSeg(mode){
   const B=(id,lb)=>`<button class="btn ${mode===id?"btn-primary":"btn-secondary"}" style="flex:1;min-width:96px;padding-left:8px;padding-right:8px" onclick="window._pmRptMode='${id}';render()">${lb}</button>`;
   return `<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px;flex-wrap:wrap">
-    ${B("records","\u{1F4CA} From records")}${B("manual","\u270D\uFE0F Manual")}${B("multi","\u{1F9F0} Multi-system")}
+    ${B("records","\u{1F4CA} From records")}${B("manual","\u270D\uFE0F Manual")}${B("multi","\u{1F9F0} Multi-system")}${B("recs","\u{1F4CC} Follow-up"+_recBadge())}
   </div></div>`;
+}
+// How many recommendations are still waiting for a price — shown on the Follow-up button.
+function _recBadge(){
+  try{
+    if(typeof recCounts!=="function") return "";
+    const c=recCounts(), n=(c.open||0)+(c.expired||0);
+    return n ? ` <span style="background:#E65100;color:#fff;border-radius:999px;padding:0 6px;font-size:10px;font-weight:700">${n}</span>` : "";
+  }catch(e){ return ""; }
 }
 function _rptModeSeg(varName,mode){
   return `<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px">
@@ -3130,6 +3138,8 @@ Object.assign(window,{SR_KINDS, srSavedList, srSaveBar, _srPackPhotos, _srSnapsh
 function renderPMReportTab(){
   if(!(isAdmin()||isHR()||hasCap("canExport"))) return `<div class="card"><div class="empty">No access.</div></div>`;
   const _mode=window._pmRptMode||"records";
+  // v276: every recommendation from saved multi-system reports, priced and followed up.
+  if(_mode==="recs" && typeof renderRecRegister==="function") return _rptHero("\u{1F4CC}","Recommendation Follow-up","What each maintenance report advised the client \u2014 quoted, approved and done","linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 60%,#C9A84C 160%)")+_pmModeSeg(_mode)+renderRecRegister();
   if(_mode==="multi" && typeof renderPmxForm==="function") return _rptHero("\u{1F9F0}","Multi-System Maintenance Report","One report for every system on site \u2014 description, issues & recommendations per system","linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 55%,#E65100 140%)")+_pmModeSeg(_mode)+renderPmxForm();
   if(_mode==="manual") return _rptHero("🛠️","Preventive Maintenance Report","Manual report — type everything yourself, no records needed","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")+_pmModeSeg(_mode)+_pmManualLayout();
   const pmProjs=[...new Set((state.pmSchedules||[]).map(s=>(s.project||"").trim()).filter(Boolean))].sort();
@@ -4355,6 +4365,15 @@ window.hdSections = hdSections;
 // ── Document body ───────────────────────────────────────────────────────
 const _hdEsc = (v)=>escapeHtml(v==null?"":String(v));
 const _hdDash = (v)=>{ const s=String(v==null?"":v).trim(); return s?escapeHtml(s):"—"; };
+// One request's verdict from the shared SLA engine (v276), for the dossier.
+function _hdSlaCell(r){
+  const e=(typeof slaEval==="function")?slaEval(r):null;
+  if(!e || e.level==="unknown") return "";
+  if(e.voided) return `<span style="color:#546E7A">closed \u2014 not scored</span>`;
+  if(e.open) return e.level==="breached" ? `<strong style="color:#C62828">\u2716 breached \u2014 open</strong>` : `<span style="color:#1565C0">open \u2014 within time</span>`;
+  const ok=e.level!=="breached";
+  return `<strong style="color:${ok?"#2E7D32":"#C62828"}">${ok?"\u2714 met":"\u2716 breached"}</strong>${e.completion.hrs!=null?` \u00b7 ${e.completion.hrs} h`:""}`;
+}
 function _hdRow(l,v){
   return `<tr><td style="padding:6px 10px;border:1px solid #D6E4F0;background:#F5F8FC;font-weight:700;width:36%">${l}</td>
               <td style="padding:6px 10px;border:1px solid #D6E4F0">${v}</td></tr>`;
@@ -4561,21 +4580,23 @@ function buildHandoverBody(){
     if(!D.requests.length){ body += _hdEmpty("client requests"); }
     else {
       body += `${D.sla?`<table style="border-collapse:collapse;width:100%;margin-bottom:10px">
-        ${_hdRow("Requests measured", String(D.sla.total))}
+        ${_hdRow("Requests with a final outcome", String(D.sla.total))}
         ${_hdRow("Within service level", `<strong style="color:#2E7D32">${D.sla.met}</strong>`)}
         ${_hdRow("Breached", `<strong style="color:${D.sla.breached?"#C62828":"#2E7D32"}">${D.sla.breached}</strong>`)}
-        ${_hdRow("Compliance", `<strong style="color:${D.sla.pct>=95?"#2E7D32":D.sla.pct>=85?"#8F6E22":"#C62828"}">${D.sla.pct}%</strong>`)}
+        ${D.sla.pct!=null?_hdRow("Compliance", `<strong style="color:${D.sla.pct>=95?"#2E7D32":D.sla.pct>=85?"#8F6E22":"#C62828"}">${D.sla.pct}%</strong>`):""}
+        ${D.sla.avgResponseHrs!=null?_hdRow("Average response", `${D.sla.avgResponseHrs} h`):""}
+        ${D.sla.avgCompletionHrs!=null?_hdRow("Average completion", `${D.sla.avgCompletionHrs} h`):""}
         ${_hdRow("Still open", String(D.sla.open))}
       </table>`:""}
       <table style="border-collapse:collapse;width:100%">
         <thead><tr>
-          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Raised</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Request</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Raised</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Request</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>${D.requests.some(r=>_hdSlaCell(r))?`<th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Service level</th>`:""}
         </tr></thead>
         <tbody>${D.requests.map((r,i)=>`<tr>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${r.createdAt?escapeHtml(fmtDate(String(r.createdAt).slice(0,10))):"\u2014"}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(r.title)}</td>
-          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(r.status)}</td></tr>`).join("")}</tbody></table>`;
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(r.status)}</td>${D.requests.some(x=>_hdSlaCell(x))?`<td style="padding:6px 9px;border:1px solid #D6E4F0;white-space:nowrap">${_hdSlaCell(r)||"\u2014"}</td>`:""}</tr>`).join("")}</tbody></table>`;
     }
   }
 
@@ -5149,6 +5170,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v275";
+const APP_BUILD = "v276";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

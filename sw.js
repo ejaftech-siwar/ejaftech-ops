@@ -3,7 +3,7 @@
 // This file MUST sit next to index.html on the server (same folder),
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, app.js
 
-const CACHE = 'ejaftech-v275';
+const CACHE = 'ejaftech-v276';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch
@@ -15,7 +15,7 @@ const SHELL = [
   './09-tasks-requests.js','./10-integrations.js','./11-settings.js','./12-exports.js','./13-fieldops.js','./14-finance.js','./15-invoicing.js','./16-advances.js','./17-risks.js','./18-performance.js',
   './19-vehicles.js',
   './20-refguide.js',
-  './21-rte.js','./22-pmx.js',
+  './21-rte.js','./22-pmx.js','./23-recs.js',
   // If these exist in the repo they are precached and offline launch is
   // guaranteed; if not, the .catch() below simply skips them.
   './sdk/firebase-app.js','./sdk/firebase-auth.js','./sdk/firebase-firestore.js',

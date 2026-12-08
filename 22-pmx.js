@@ -66,7 +66,8 @@ const PMX_PRI = [
 const PMX_ROWS = {
   equip:  () => ({item:"", qty:"", ok:"", faulty:"", remark:""}),
   issues: () => ({d:"", loc:"", sev:"Minor", st:"Open", act:""}),
-  recs:   () => ({d:"", pri:"Medium", resp:"Client", due:""}),
+  // Every recommendation carries an id so 📌 Follow-up can track it (v276).
+  recs:   () => ({id:"r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d:"", pri:"Medium", resp:"Client", due:""}),
   checks: () => ({d:"", s:"Pass", r:""}),
   extra:  () => ({title:"", body:""}),
 };
@@ -122,6 +123,8 @@ function _pmxNorm(){
     ["equip", "checks", "issues", "recs", "extra"].forEach(k => { if(!Array.isArray(s[k])) s[k] = []; });
     if(!s.id) s.id = "s" + Math.random().toString(36).slice(2, 9);
     if(!s.status) s.status = "Operational";
+    // Older recommendations get the same id 📌 Follow-up already knows them by.
+    s.recs.forEach((r, j) => { if(r && !r.id) r.id = s.id + "_" + j; });
   });
 }
 function _pmxDirty(){ if(typeof srMarkDirty === "function") srMarkDirty(); }
@@ -219,7 +222,7 @@ window.pmxDelRow = function(i, list, j){
   const s = window._pmxSystems[i];
   if(!s || !Array.isArray(s[list])) return;
   const r = s[list][j];
-  const used = r && Object.keys(r).some(k => !["sev","st","pri","resp","s"].includes(k) && rptFilled(r[k]));
+  const used = r && Object.keys(r).some(k => !["id","sev","st","pri","resp","s"].includes(k) && rptFilled(r[k]));
   if(used && list === "extra" && !confirm("Remove this section and its text?")) return;
   s[list].splice(j, 1);
   _pmxDirty();
@@ -411,7 +414,8 @@ function _pmxRecsHTML(s, i){
       <textarea class="pmx-ta" rows="2" placeholder="Recommendation — what should be done, and why" oninput="pmxRow(${i},'recs',${j},'d',this.value)">${escapeHtml(r.d || "")}</textarea>
       <label class="pmx-mini">Target date<input type="date" value="${escapeHtml(r.due || "")}" onchange="pmxRow(${i},'recs',${j},'due',this.value)"></label>
     </div>`;
-  }).join("") + `<button type="button" class="btn btn-sm btn-secondary" onclick="pmxAddRow(${i},'recs')">+ Add recommendation</button>`;
+  }).join("") + `<button type="button" class="btn btn-sm btn-secondary" onclick="pmxAddRow(${i},'recs')">+ Add recommendation</button>`
+    + (s.recs.length ? `<div style="font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.5">\u{1F4CC} Once the report is saved, its recommendations appear in <b>Follow-up</b>, ready to be priced into a quotation.</div>` : "");
 }
 function _pmxNum(v){ const x = Number(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isFinite(x) ? x : 0; }
 // Totals line under the equipment rows: only the counts that were entered,

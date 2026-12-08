@@ -401,24 +401,11 @@ function renderMyTasks(){
   return h;
 }
 // ── SLA chip: live countdown / breach / met-badge for a request ──
+// The countdown / verdict chip comes from the one SLA engine in 01-core.js
+// (v276), so this card, the bell, the Executive view and the Handover dossier
+// always agree — and a project's own contract terms are honoured here too.
 function slaChip(r){
-  try{
-    const sla=getSLA(); if(!r.createdAt) return "";
-    const created=new Date(r.createdAt).getTime(); const hrs=v=>Math.round(v/36e5*10)/10;
-    if(REQ_FINAL_RE.test(r.status||"")){
-      const end=r.completedAt?new Date(r.completedAt).getTime():(r.statusUpdatedAt?new Date(r.statusUpdatedAt).getTime():null);
-      if(!end) return "";
-      const took=hrs(end-created), ok=took<=sla.completeHrs;
-      return `<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;background:${ok?'#E8F5E9':'#FFEBEE'};color:${ok?'#2E7D32':'#C62828'}">${ok?'✔ SLA met':'✖ SLA breached'} · ${took}h</span>`;
-    }
-    const init=(typeof reqInitialStatus==="function")?reqInitialStatus():"new";
-    const isNewR=((r.status||init)===init) && !r.respondedAt;
-    const limit=(isNewR?sla.responseHrs:sla.completeHrs)*36e5;
-    const left=created+limit-Date.now(), lab=isNewR?"response":"completion", lh=hrs(Math.abs(left));
-    if(left<0) return `<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;background:#C62828;color:#fff">⚠ ${lab} SLA · ${lh}h over</span>`;
-    const warn=left<limit*0.25;
-    return `<span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;background:${warn?'#FFF3E0':'#E3F2FD'};color:${warn?'#E65100':'#1565C0'}">⏱ ${lab}: ${lh}h left</span>`;
-  }catch(e){ return ""; }
+  try{ return (typeof slaChipHTML==="function") ? slaChipHTML(r) : ""; }catch(e){ return ""; }
 }
 function renderRequests(){
   // CLIENT VIEW: submit + track own requests
@@ -519,7 +506,7 @@ function renderRequests(){
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px">
       <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px">
         <div style="font-weight:700;font-size:12px;color:#1565C0">🫱 First Response</div>
-        <div style="font-size:10px;color:var(--muted);margin:3px 0 8px;line-height:1.45">Max time to REACT to a new request (its status leaves "New"). Answers the client's "did they even see it?"</div>
+        <div style="font-size:10px;color:var(--muted);margin:3px 0 8px;line-height:1.45">Max time to REACT to a new request: its status leaves "New", or an engineer is assigned to it. Answers the client's "did they even see it?"</div>
         <div style="display:flex;align-items:center;gap:8px">
           <input type="number" min="1" value="${_sla.responseHrs}" style="width:76px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-weight:700;font-size:14px" onchange="saveSLA('responseHrs',this.value)">
           <span style="font-size:12px;font-weight:700">hours</span>
@@ -537,7 +524,7 @@ function renderRequests(){
       </div>
     </div>
     <div style="margin-top:10px;padding:8px 12px;background:var(--line);border-radius:8px;font-size:10px;color:var(--muted);line-height:1.5">
-      ⚙️ Both timers start when a request is created. Every request card shows a live countdown chip: 🔵 on time → 🟠 &lt;25% left → 🔴 breached — and freezes on ✔/✖ when closed. Breaches also ring the 🔔 bell, and monthly compliance % appears in Analytics.
+      ⚙️ Both timers start when a request is created. A project's own contract terms (Database → Projects) replace these two numbers for that project's requests. Every request card shows a live countdown chip: 🔵 on time → 🟠 &lt;25% left → 🔴 breached — and freezes on ✔/✖ when closed. Breaches also ring the 🔔 bell, and monthly compliance % appears in Analytics.
     </div>
   </div>`:''}<div class="card">
     <div class="filter-row">

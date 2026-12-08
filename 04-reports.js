@@ -626,12 +626,10 @@ function renderAnalytics(){
   const done=reqs.filter(r=>(r.completedAt||r.status==="completed")&&(r.completedAt||r.updatedAt)&&r.createdAt);
   const avgDays=done.length?(done.reduce((s,r)=>s+(new Date(r.completedAt||r.updatedAt)-new Date(r.createdAt))/864e5,0)/done.length).toFixed(1):null;
   // SLA metrics
-  const _slaC=(typeof getSLA==="function")?getSLA():{responseHrs:24,completeHrs:72};
-  const _fin=reqs.filter(r=>r.completedAt&&r.createdAt);
-  const _ok=_fin.filter(r=>(new Date(r.completedAt)-new Date(r.createdAt))<=_slaC.completeHrs*36e5).length;
-  const slaPct=_fin.length?Math.round(_ok/_fin.length*100):null;
-  const _resp=reqs.filter(r=>r.respondedAt&&r.createdAt);
-  const avgResp=_resp.length?(_resp.reduce((s,r)=>s+(new Date(r.respondedAt)-new Date(r.createdAt))/36e5,0)/_resp.length).toFixed(1):null;
+  // From the one SLA engine (v276): each project's own targets, same verdicts as every screen.
+  const _sc=(typeof slaCompliance==="function")?slaCompliance(null):null;
+  const slaPct=(_sc&&_sc.completionPct!=null)?_sc.completionPct:null;
+  const avgResp=(_sc&&_sc.avgResponseHrs!=null)?_sc.avgResponseHrs.toFixed(1):null;
   const pretty=(s)=>String(s||"").replace(/_/g," ").replace(/\b\w/g,ch=>ch.toUpperCase());
 
   return `
@@ -707,10 +705,14 @@ function renderAnalytics(){
 // answerable for — and the two nothing in the app could show before.
 function execSLAPanel(){
   try{
+    // One SLA engine and one P&L engine (v276): these are the same verdicts
+    // the Requests list shows and the same money the Finance tab shows.
     const overall = (typeof slaCompliance==="function") ? slaCompliance(null) : null;
     const projects = (state.projects||[]).map(p=>{
       const nm=(p.name||"").trim(); if(!nm) return null;
-      const c = slaCompliance(nm), e = projectEconomics(nm);
+      const c = slaCompliance(nm);
+      const f = (typeof projectFinance==="function") ? projectFinance(nm) : null;
+      const e = (f && (f.revenue>0 || f.cost>0)) ? f : null;
       if(!c && !e) return null;
       return {nm, c, e};
     }).filter(Boolean)
@@ -720,30 +722,35 @@ function execSLAPanel(){
       });
     if(!overall && !projects.length) return "";
     const COL = {healthy:"var(--ok)", tight:"var(--warn)", loss:"var(--danger)", unknown:"var(--muted)"};
+    const pc = v => v==null ? "var(--muted)" : v>=95 ? "var(--ok)" : v>=85 ? "var(--warn)" : "var(--danger)";
     return `<div class="card">
       <div class="dsh-head"><span class="dsh-h1">⏱ SLA &amp; contract health</span></div>
-      <div class="dsh-h2">Response performance against each contract, and what the work has cost against what it pays</div>
+      <div class="dsh-h2">Service levels against each contract, and what the work has cost against what it pays — the same figures as the Requests list and the Finance P&amp;L</div>
       ${overall?`<div class="sla-strip">
-        <div class="sla-cell"><div class="sla-num" style="color:${overall.pct>=95?'var(--ok)':overall.pct>=85?'var(--warn)':'var(--danger)'}">${overall.pct}%</div><div class="sla-lab">compliance</div></div>
-        <div class="sla-cell"><div class="sla-num" style="color:var(--text)">${overall.total}</div><div class="sla-lab">requests</div></div>
+        <div class="sla-cell"><div class="sla-num" style="color:${pc(overall.pct)}">${overall.pct==null?"—":overall.pct+"%"}</div><div class="sla-lab">compliance</div></div>
+        <div class="sla-cell"><div class="sla-num" style="color:var(--text)">${overall.total}</div><div class="sla-lab">decided</div></div>
         <div class="sla-cell"><div class="sla-num" style="color:${overall.breached?'var(--danger)':'var(--ok)'}">${overall.breached}</div><div class="sla-lab">breached</div></div>
         <div class="sla-cell"><div class="sla-num" style="color:${overall.open?'var(--warn)':'var(--ok)'}">${overall.open}</div><div class="sla-lab">still open</div></div>
-      </div>`:`<div class="dsh-h2" style="margin-top:8px">No client requests with timestamps yet — SLA starts measuring from the first one.</div>`}
+      </div>
+      ${(overall.avgResponseHrs!=null||overall.avgCompletionHrs!=null)?`<div class="dsh-h2" style="margin-top:6px">Average response ${overall.avgResponseHrs!=null?overall.avgResponseHrs+"h":"—"} · average completion ${overall.avgCompletionHrs!=null?overall.avgCompletionHrs+"h":"—"}</div>`:""}`
+      :`<div class="dsh-h2" style="margin-top:8px">No client requests with timestamps yet — SLA starts measuring from the first one.</div>`}
       ${projects.length?`<div class="tbl-wrap" style="margin-top:12px"><table class="tbl">
-        <thead><tr><th>Project</th><th>SLA</th><th>Response</th><th>Logged cost</th><th>Contract</th><th>Margin</th></tr></thead>
+        <thead><tr><th>Project</th><th>Targets</th><th>Compliance</th><th>Cost</th><th>Revenue</th><th>Margin</th></tr></thead>
         <tbody>${projects.slice(0,14).map(x=>{
-          const e=x.e, c=x.c;
+          const e=x.e, c=x.c, T=projectSLA(x.nm);
           const col = e ? COL[e.level] : "var(--muted)";
+          const money = v => (typeof curFmt==="function") ? curFmt(v, e.currency) : Number(v).toLocaleString();
           return `<tr>
             <td style="font-weight:700">${escapeHtml(x.nm)}</td>
-            <td style="font-size:var(--f-sm)">${projectSLA(x.nm).responseHrs}h${projectSLA(x.nm).perProject?"":" <span style='color:var(--muted)'>(global)</span>"}</td>
-            <td>${c?`<span style="font-weight:700;color:${c.pct>=95?'var(--ok)':c.pct>=85?'var(--warn)':'var(--danger)'}">${c.pct}%</span>
-                  <span style="font-size:var(--f-2xs);color:var(--muted)"> ${c.met}/${c.total}</span>`:"—"}</td>
-            <td>${e?e.cost.toLocaleString():"—"}</td>
-            <td>${e&&e.value?e.value.toLocaleString():"—"}</td>
-            <td style="font-weight:700;color:${col}">${e&&e.margin!==null?`${e.margin.toLocaleString()} (${e.marginPct}%)`:"—"}</td>
+            <td style="font-size:var(--f-sm);white-space:nowrap">${T.responseHrs}h / ${T.resolveHrs}h${T.perProject?"":" <span style='color:var(--muted)'>(global)</span>"}</td>
+            <td>${c&&c.pct!=null?`<span style="font-weight:700;color:${pc(c.pct)}">${c.pct}%</span>
+                  <span style="font-size:var(--f-2xs);color:var(--muted)"> ${c.met}/${c.total}</span>`
+                 :(c&&c.open?`<span style="font-size:var(--f-2xs);color:var(--muted)">${c.open} open</span>`:"—")}</td>
+            <td>${e?money(e.cost):"—"}</td>
+            <td>${e&&e.revenue>0?money(e.revenue):"—"}</td>
+            <td style="font-weight:700;color:${col}">${e&&e.margin!==null?`${money(e.margin)} (${e.marginPct}%)`:"—"}</td>
           </tr>`;}).join("")}</tbody></table></div>
-      <p style="font-size:var(--f-2xs);color:var(--muted);margin:9px 0 0;line-height:1.6">Set each contract's response target, value and hourly cost in <strong>Database → Projects</strong>. Blank targets fall back to the global SLA in Settings.</p>`:""}
+      <p style="font-size:var(--f-2xs);color:var(--muted);margin:9px 0 0;line-height:1.6">Targets are response / completion hours. Set each contract's targets, value and hourly cost in <strong>Database → Projects</strong>; blank targets fall back to the global ones in Requests. Cost is the full Finance P&amp;L: labour, overtime, per diem, material and expenses, in each contract's own currency.</p>`:""}
     </div>`;
   }catch(e){ console.error("execSLAPanel",e); return ""; }
 }
@@ -768,10 +775,8 @@ function renderExecutive(){
   const reqs=state.clientRequests||[];
   const init=(typeof reqInitialStatus==="function")?reqInitialStatus():"new";
   const openReq=reqs.filter(r=>!REQ_FINAL_RE.test(r.status||"")).length;
-  const fin=reqs.filter(r=>r.completedAt&&r.createdAt);
-  const sla=(typeof getSLA==="function")?getSLA():{completeHrs:72};
-  const slaOK=fin.filter(r=>(new Date(r.completedAt)-new Date(r.createdAt))<=sla.completeHrs*36e5).length;
-  const slaPct=fin.length?Math.round(slaOK/fin.length*100):null;
+  const _sc=(typeof slaCompliance==="function")?slaCompliance(null):null;
+  const slaPct=(_sc&&_sc.completionPct!=null)?_sc.completionPct:null;
   const pc=(typeof pmStatusCounts==="function")?pmStatusCounts():{overdue:0,soon:0};
   const alerts=(typeof computeAlerts==="function")?computeAlerts().slice(0,6):[];
   // portfolio: active projects with monthly hours + budget pct

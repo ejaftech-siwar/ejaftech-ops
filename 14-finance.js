@@ -299,7 +299,9 @@ window.quoSave = async function(){
   if(bad>=0) return toast(`\u26a0 Line ${bad+1} has no description`);
   const t=quoteTotals(q);
   const payload={
-    id: window._quoId||undefined,
+    // A quotation drafted from maintenance recommendations carries its id from
+    // the start, so the recommendations can point at it once it is saved.
+    id: window._quoId||q._newId||undefined,
     ref: q.ref || "",
     client:String(q.client).trim(),
     clientOther: !!q.clientOther,      // typed by hand, not a registered client
@@ -332,9 +334,14 @@ window.quoSave = async function(){
     try{ payload.ref = await generateRefNo("QUOTATION", {project:payload.project, client:payload.client}); }
     catch(e){ payload.ref = ""; }
   }
-  await fbSave("quotes", payload);
+  const wasEdit=!!window._quoId;
+  const how=await fbSave("quotes", payload);
+  if(!how) return;                     // fbSave has said why; the form stays as typed
+  if(Array.isArray(q._fromRecs) && q._fromRecs.length && payload.id && typeof recLinkQuote==="function"){
+    try{ await recLinkQuote(q._fromRecs, payload.id, payload.ref); }catch(e){ console.error(e); }
+  }
   window._quoView="list"; window._quoId=null;
-  saveToast(window._quoId?"Quotation updated \u2713":"Quotation saved \u2713");
+  saveToast(wasEdit?"Quotation updated \u2713":"Quotation saved \u2713");
   render();
 };
 window.quoDel = async function(id){
@@ -366,6 +373,31 @@ window.quoAccept = async function(id){
     return quoStatus(id,"accepted");
   }
   const prev=Number(proj.contractValue||0);
+  // v276: a project that already has a contract value is usually being sold
+  // ADDITIONAL work (a maintenance recommendation, an extension) \u2014 replacing
+  // its contract value with this smaller sum would wreck its P&L. Ask what
+  // this quotation is instead of assuming.
+  if(prev && typeof uiChoose==="function"){
+    const pCur=CUR_CODES.includes(proj.contractCurrency)?proj.contractCurrency:curBase();
+    const qCur=CUR_CODES.includes(q.currency)?q.currency:curBase();
+    const same=(pCur===qCur);
+    const pick=await uiChoose(`Project "${proj.name}" already carries a contract value of ${curDualPlain(prev, pCur, proj.contractRate)}.\n\nWhat is "${q.title}" (${curDualPlain(t.total, qCur, q.rate)})?`, [
+      {v:"var", label:"\u2795 Additional work \u2014 add it to the contract as an approved variation", primary:true,
+        disabled:!same, note:same?"":`The quotation is in ${qCur} and the contract in ${pCur} \u2014 re-issue it in ${pCur} to add it.`},
+      {v:"only", label:"Accept it \u2014 leave the contract value as it is"},
+      {v:"replace", label:`Replace the contract value with ${curFmt(t.total, qCur)}`, danger:true},
+    ], {title:"Accept quotation"});
+    if(!pick) return;
+    if(pick==="only") return quoStatus(id,"accepted");
+    if(pick==="var") return _quoAcceptAsVariation(q, proj, t);
+    // "replace": already chosen deliberately, nothing more to confirm.
+    await fbSave("quotes", {...q, status:"accepted", statusAt:new Date().toISOString(),
+      statusBy:(state.profile&&(state.profile.name||state.profile.email))||""});
+    await fbSave("projects", {...proj, contractValue: t.total, contractCurrency: q.currency,
+      contractRate: Number(q.rate||0), contractQuoteRef: q.ref||"",
+      ...(t.hours && !Number(proj.estimatedHours) ? {estimatedHours:t.hours} : {})});
+    return saveToast(`Accepted \u2014 contract value of ${proj.name} replaced \u2713`);
+  }
   const msg = prev
     ? `Accept "${q.title}"?\n\nProject "${proj.name}" already carries a contract value of ${curDualPlain(prev, q.currency, q.rate)}.\nIt will be REPLACED by ${curDualPlain(t.total, q.currency, q.rate)}.\n\nUse a variation instead if this is additional work.`
     : `Accept "${q.title}"?\n\nContract value ${curDualPlain(t.total, q.currency, q.rate)} will be written to project "${proj.name}"${t.hours?`, and ${fmtHM(t.hours)} of quoted labour recorded`:""}.`;
@@ -381,6 +413,34 @@ window.quoAccept = async function(id){
   });
   saveToast(`Accepted \u2014 contract value written to ${proj.name} \u2713`);
 };
+
+// Accepting a quotation as additional work: it becomes an approved variation
+// on the project, so the revised contract value grows by exactly its total.
+// Quotation-level discount and tax become lines of their own — a variation has
+// neither — so the two totals agree to the last dinar. (v276)
+async function _quoAcceptAsVariation(q, proj, t){
+  const now=new Date().toISOString();
+  const by=(state.profile&&(state.profile.name||state.profile.email))||"";
+  const lines=(q.lines||[]).map(l=>({kind:l.kind||"other", code:String(l.code||""), desc:String(l.desc||""),
+    unit:String(l.unit||""), qty:Number(l.qty||0), unitPrice:Number(l.unitPrice||0), discountPct:Number(l.discountPct||0)}));
+  if(t.disc) lines.push({kind:"other", code:"", desc:`Quotation discount ${t.discPct}%`, unit:"", qty:1, unitPrice:-t.disc, discountPct:0});
+  if(t.tax)  lines.push({kind:"other", code:"", desc:`Tax ${t.taxPct}%`, unit:"", qty:1, unitPrice:t.tax, discountPct:0});
+  const vt=varTotals({lines});
+  let ref="";
+  try{ ref=await generateRefNo("VARIATION", {project:String(proj.name||"").trim()}); }catch(e){ ref=""; }
+  const how=await fbSave("variations", {
+    ref, project:String(proj.name||"").trim(), title:String(q.title||"Additional work").trim(),
+    reason:`Client accepted quotation ${q.ref||q.title||""}`.trim(), date:(typeof todayStr==="function"?todayStr():today()),
+    currency:CUR_CODES.includes(q.currency)?q.currency:curBase(), rate:Number(q.rate||0),
+    status:"approved", statusAt:now, statusBy:by,
+    notes:`Created on acceptance of quotation ${q.ref||""}.`.replace(" .","."),
+    lines, total:vt.total, hours:vt.hours, updatedAt:now, createdAt:now, createdBy:by,
+  });
+  if(!how) return;
+  await fbSave("quotes", {...q, status:"accepted", statusAt:now, statusBy:by});
+  saveToast(`Accepted \u2014 added to ${proj.name} as variation${ref?" "+ref:""} \u2713`);
+}
+window._quoAcceptAsVariation=_quoAcceptAsVariation;
 
 // ╔═════════════════════════════════════════════════════════════════════════╗
 // ║  C.  VARIATIONS (change orders)                                        ║
@@ -637,10 +697,24 @@ function projectFinance(name){
                            .reduce((s,r)=>s+projectShare(r,n,"duration"),0);
   const hourly  = Number(p.hourlyCost||0);
   const labour  = econ ? (hours*hourly) : hours*hourly;
-  const perDiem = econ ? Number(econ.perDiem||0)
+  const perDiemIQD = econ ? Number(econ.perDiem||0)
                        : (state.travel||[]).filter(t=>hasProject(t,n))
                            .reduce((s,t)=>s+projectShare(t,n,"perDiem"),0);
-  const material= (typeof partsConsumption==="function") ? Number(partsConsumption(n).totalCost||0) : 0;
+  const materialBase = (typeof partsConsumption==="function") ? Number(partsConsumption(n).totalCost||0) : 0;
+  // Per diem is paid in IQD (PER_DIEM_RATE) and parts are priced in the base
+  // currency. On a contract in the other currency they used to be added in
+  // as if they were already that currency (v276 fix): they are now carried
+  // over at the contract's own rate, and left out — flagged — when no
+  // rate exists, exactly as unconverted expenses are.
+  const costUnconverted=[];
+  const _toCur=(amt, from, label)=>{
+    if(!amt) return 0;
+    const v=curConvert(amt, from, cur, rate);
+    if(v===null){ costUnconverted.push(label); return 0; }
+    return v;
+  };
+  const perDiem = _toCur(perDiemIQD, "IQD", "per diem");
+  const material= _toCur(materialBase, curBase(), "material");
   // Overtime is real money and was previously counted nowhere.
   const otHours = (state.overtime||[]).filter(o=>hasProject(o,n))
                     .reduce((s,o)=>s+num(o.hours)*projectRatio(o,n),0);
@@ -652,7 +726,13 @@ function projectFinance(name){
 
   const quotes = (state.quotes||[]).filter(q=>String(q.project||"").trim()===n);
   const margin = revenue>0 ? revenue-cost : null;
+  // The same figures in the base currency, at this contract's own rate, so a
+  // portfolio can add projects up without mixing dollars and dinars.
+  const _b=curBase(), _rb=curConvert(revenue, cur, _b, rate), _cb=curConvert(cost, cur, _b, rate);
+  const inBase = (_rb===null || _cb===null) ? null
+    : {currency:_b, revenue:Math.round(_rb), cost:Math.round(_cb), margin:Math.round(_rb-_cb)};
   return {
+    inBase, costUnconverted,
     project:p, currency:cur, rate,
     base, variations:varVal, variationCount:variationsFor(n,true).length,
     pendingVariations:(state.variations||[]).filter(v=>String(v.project||"").trim()===n && v.status==="submitted").length,
@@ -755,6 +835,7 @@ function projectFinanceCard(name){
       ${financeRow("Margin", f.margin===null?'<span style="color:var(--muted)">\u2014</span>'
         :`<span style="color:${L.fg}">${curDual(f.margin,f.currency,f.rate)}</span>`, true)}
     </table>
+    ${(f.costUnconverted||[]).length?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 This contract is in ${escapeHtml(f.currency)} and there is no exchange rate, so its ${escapeHtml(f.costUnconverted.join(" and "))} (recorded in ${escapeHtml(f.costUnconverted.includes("per diem")?"IQD":curBase())}) is left out of the cost above. Set the rate in <strong>Finance \u2192 Currency</strong>.</div>`:""}
     ${!f.hourly?`<div style="font-size:10px;color:#E65100;margin-top:8px;line-height:1.6">\u26a0 No hourly cost set for this project, so labour counts as zero. Set it in <strong>Projects \u2192 edit</strong>.</div>`:""}
     ${f.expensesUnpaid?`<div style="font-size:10px;color:#E65100;margin-top:8px;line-height:1.6">\u{1F4B8} ${curFmt(f.expensesUnpaid,f.currency)} of these expenses is still unpaid \u2014 committed, not yet out the door.</div>`:""}
     ${f.expensesUnconverted?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 ${f.expensesUnconverted} expense(s) are in another currency with no rate recorded, so they are NOT in the total above. Fix them in the ledger.</div>`:""}
@@ -879,10 +960,15 @@ function renderQuotes(){
   }
 
   const rows=(state.quotes||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-  const sum=(st)=>rows.filter(q=>quoteEffectiveStatus(q)===st).reduce((s,q)=>s+Number(q.total||0),0);
+  // Each quotation at its own rate (v276) \u2014 a dollar quotation used to be added to dinar ones as-is.
+  const sum=(st)=>rows.filter(q=>quoteEffectiveStatus(q)===st).reduce((s,q)=>{
+    const v=curConvert(Number(q.total||0), CUR_CODES.includes(q.currency)?q.currency:curBase(), curBase(), q.rate);
+    return v===null ? s : s+v; },0);
+  const _rc=(typeof recCounts==="function")?recCounts():null, _rcOpen=_rc?(_rc.open||0)+(_rc.expired||0):0;
   return `<div class="card">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="quoNew()">+ New quotation</button>
+      ${_rcOpen?`<button class="btn btn-secondary" onclick="window._techRptView='pm';window._pmRptMode='recs';switchTab('Technical Report')">\u{1F4CC} ${_rcOpen} recommendation${_rcOpen>1?"s":""} to price</button>`:""}
       <span style="font-size:11px;color:var(--muted);margin-left:auto">${rows.length} quotation(s)</span>
     </div>
     <div style="margin-top:10px">
@@ -1023,8 +1109,12 @@ function renderFinance(){
   const names=(state.projects||[]).map(p=>p.name).filter(Boolean).sort();
   const all=names.map(n=>projectFinance(n)).filter(Boolean);
   const withValue=all.filter(f=>f.revenue>0);
-  const rev=withValue.reduce((s,f)=>s+f.revenue,0);
-  const cost=withValue.reduce((s,f)=>s+f.cost,0);
+  // Each project in the base currency at its own rate (v276): adding a USD
+  // contract to an IQD one as raw numbers made every total meaningless.
+  const _conv=withValue.filter(f=>f.inBase);
+  const _skipped=withValue.length-_conv.length;
+  const rev=_conv.reduce((s,f)=>s+f.inBase.revenue,0);
+  const cost=_conv.reduce((s,f)=>s+f.inBase.cost,0);
   const marg=rev-cost;
   return h + `<div class="card">
     <div class="sec-hdr">Portfolio</div>
@@ -1037,6 +1127,7 @@ function renderFinance(){
           <div style="font-size:14px;font-weight:700;color:${c}">${val}</div>
           <div style="font-size:10px;color:var(--muted)">${l}</div></div>`).join("")}
     </div>
+    ${_skipped?`<div style="font-size:10px;color:#C62828;margin-top:9px;line-height:1.6">\u26a0 ${_skipped} project${_skipped>1?"s are":" is"} in another currency with no exchange rate and ${_skipped>1?"are":"is"} left out of these totals \u2014 set the rate under Currency.</div>`:""}
     ${curRate()?`<div style="font-size:10px;color:var(--muted);margin-top:9px">Totals shown in ${escapeHtml(curBase())} at each document's own rate. 1 ${escapeHtml(curSecondary())} = ${escapeHtml(String(curRate()))} ${escapeHtml(curBase())}.</div>`:`<div style="font-size:10px;color:#E65100;margin-top:9px">No exchange rate set \u2014 amounts in a second currency cannot be converted. Set it under <strong>Currency</strong>.</div>`}`}
   </div>
   ${(()=>{const cm=companyMonthly(); if(!cm.length) return "";

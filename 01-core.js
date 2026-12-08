@@ -702,7 +702,47 @@ function uiPrompt(message, defaultValue, opts){
     input:true, value: defaultValue||"", placeholder:o.placeholder||"",
     okText: o.okText||"OK", cancelText:"Cancel" });
 }
-Object.assign(window,{uiConfirm,uiPrompt});
+// A decision that is not yes/no (v276): a short list of named choices, one
+// tap each. Resolves to the chosen value, or null when dismissed. A choice may
+// be disabled with a note saying why, so the reason sits where the button is.
+function uiChoose(message, choices, opts){
+  const o = opts || {};
+  const list = (choices || []).filter(Boolean);
+  return new Promise(resolve=>{
+    const prev = document.activeElement;
+    const txt = String(message||"");
+    const wrap = document.createElement("div");
+    wrap.className = "ui-dlg-wrap";
+    wrap.innerHTML = `
+      <div class="ui-dlg-bd"></div>
+      <div class="ui-dlg" role="dialog" aria-modal="true" aria-label="${escapeHtml(o.title||"Choose")}">
+        <div class="ui-dlg-ic">?</div>
+        <div class="ui-dlg-t">${escapeHtml(o.title||"Choose")}</div>
+        ${txt?`<div class="ui-dlg-m">${escapeHtml(txt).replace(/\n/g,"<br>")}</div>`:""}
+        <div class="ui-dlg-btns col">
+          ${list.map((c,i)=>`<button class="ui-dlg-b${c.primary?" ok":""}${c.danger?" dgo":""}" data-i="${i}"${c.disabled?" disabled":""}>${escapeHtml(c.label||"")}${c.note?`<span class="ui-dlg-note">${escapeHtml(c.note)}</span>`:""}</button>`).join("")}
+          <button class="ui-dlg-b cancel">Cancel</button>
+        </div>
+      </div>`;
+    document.body.appendChild(wrap);
+    requestAnimationFrame(()=>wrap.classList.add("in"));
+    const close = (val)=>{
+      wrap.classList.remove("in");
+      document.removeEventListener("keydown", onKey);
+      setTimeout(()=>{ wrap.remove(); try{ prev && prev.focus(); }catch(e){} }, 170);
+      resolve(val);
+    };
+    function onKey(e){ if(e.key==="Escape"){ e.preventDefault(); close(null); } }
+    document.addEventListener("keydown", onKey);
+    wrap.querySelectorAll("button[data-i]").forEach(b=>{
+      b.onclick = ()=>{ const c = list[+b.dataset.i]; if(c && !c.disabled) close(c.v); };
+    });
+    wrap.querySelector(".cancel").onclick = ()=>close(null);
+    wrap.querySelector(".ui-dlg-bd").onclick = ()=>close(null);
+    setTimeout(()=>{ const f = wrap.querySelector("button[data-i]:not([disabled])") || wrap.querySelector(".cancel"); if(f) f.focus(); }, 60);
+  });
+}
+Object.assign(window,{uiConfirm,uiPrompt,uiChoose});
 
 // ═══════════════════════════════════════════════════════════════════════
 //  OFFLINE SYNC STATUS (v143)
@@ -4358,16 +4398,8 @@ function computeAlerts(){
 
   // 4b) SLA breaches / at-risk on open client requests
   try{
-    const sla=getSLA(), nowT=Date.now();
-    const init=(typeof reqInitialStatus==="function")?reqInitialStatus():"new";
-    let br=0, wr=0;
-    reqs.forEach(r=>{
-      if(!r.createdAt || REQ_FINAL_RE.test(r.status||"")) return;
-      const isNewR=((r.status||init)===init) && !r.respondedAt;
-      const limit=(isNewR?sla.responseHrs:sla.completeHrs)*36e5;
-      const left=new Date(r.createdAt).getTime()+limit-nowT;
-      if(left<0) br++; else if(left<limit*0.25) wr++;
-    });
+    // Same engine as every other screen (v276): contract terms first, then global.
+    const _r=slaOpenRisk(), br=_r.breached, wr=_r.atRisk;
     if(br>0) out.push({sev:"high",icon:"⏱",title:`${br} request${br>1?'s':''} breached SLA`,meta:"Respond now",go:()=>switchTab("Requests")});
     if(wr>0) out.push({sev:"med", icon:"⏱",title:`${wr} request${wr>1?'s':''} nearing SLA limit`,meta:"At risk",go:()=>switchTab("Requests")});
   }catch(e){}
@@ -4764,50 +4796,119 @@ function sigRow(blocks){
 Object.assign(window,{signaturePad,sigBlockHTML,sigAny,sigRow});
 
 // ═══════════════════════════════════════════════════════════════════════
-//  SLA CLOCK & CONTRACT PROFITABILITY (v161)
-//  A global 24h target says nothing about a specific contract. Asiacell may
-//  owe 4-hour response while a small site owes 48 — and nobody could see
-//  whether either was met, or whether a project was earning or losing money,
-//  until long after the fact.
+//  SLA — ONE ENGINE FOR EVERY SCREEN (v276; first built v161)
+//  Until v276 the same request could pass on one screen and fail on another:
+//  the Requests list timed the status change against the GLOBAL targets,
+//  while the Executive view, the dashboard forecast and the Handover dossier
+//  timed the first work entry logged anywhere on the project (unrelated work
+//  counted, and a missing start time became 09:00) against the project's own
+//  target. Every screen now asks slaEval(), and gets the same answer.
 //
-//  Response time is measured from the moment a client request is raised to the
-//  first work entry logged against that project afterwards: the first time
-//  someone actually turned up. Profitability is real logged hours × cost,
-//  plus per diem, against the contract value.
+//  A request runs two clocks from the moment it is raised:
+//    Response   — the first recorded action ON THIS REQUEST: its status
+//                 leaves the initial status, or an engineer is assigned to it.
+//    Completion — its status reaches Completed / Closed / Done.
+//  Targets are the project's contract terms (Database → Projects), falling
+//  back to the global targets (Requests → SLA). A rejected or cancelled
+//  request delivered nothing: only its response is scored.
 // ═══════════════════════════════════════════════════════════════════════
+const REQ_VOID_RE=/reject|cancel/i;
 function projectSLA(project){
   const p = (state.projects||[]).find(x=>(x.name||"").trim()===(project||"").trim());
   const g = getSLA();
   return {
     responseHrs: Number(p&&p.slaResponseHrs) || g.responseHrs,
     resolveHrs:  Number(p&&p.slaResolveHrs)  || g.completeHrs,
-    perProject:  !!(p && (p.slaResponseHrs || p.slaResolveHrs)),
+    perProject:  !!(p && (Number(p.slaResponseHrs) || Number(p.slaResolveHrs))),
   };
 }
-// Hours between a request being raised and the first attendance after it.
-function slaResponseFor(req){
+function _slaTs(v){ const t = v ? Date.parse(v) : NaN; return isNaN(t) ? null : t; }
+// Earliest task assigned for each request, built once per tasks snapshot: the
+// Executive view evaluates every request once per project, and a scan of all
+// tasks inside that loop grows with the square of the data.
+let _slaTaskSrc = null, _slaTaskIdx = null;
+function _slaFirstTaskAt(reqId){
+  const src = state.tasks || [];
+  if(src !== _slaTaskSrc || !_slaTaskIdx){
+    _slaTaskSrc = src; _slaTaskIdx = Object.create(null);
+    src.forEach(t => {
+      if(!t || !t.requestId) return;
+      const at = _slaTs(t.createdAt);
+      if(at === null) return;
+      const cur = _slaTaskIdx[t.requestId];
+      if(cur === undefined || at < cur) _slaTaskIdx[t.requestId] = at;
+    });
+  }
+  const v = reqId ? _slaTaskIdx[reqId] : undefined;
+  return v === undefined ? null : v;
+}
+function _slaHrs(ms){ return Math.round(Math.max(0, ms) / 36e5 * 10) / 10; }
+function _slaLevel(hrs, target, done){
+  if(!(target > 0)) return "met";
+  if(hrs > target) return "breached";
+  if(!done && hrs > target * 0.75) return "atRisk";     // under a quarter of the time left
+  return "met";
+}
+function slaEval(req){
   if(!req || !req.createdAt) return null;
-  const raised = new Date(req.createdAt);
-  if(isNaN(raised)) return null;
-  const proj = (req.project||"").trim();
-  // Firestore keeps entry dates as YYYY-MM-DD, so same-day attendance counts as
-  // the start of that day at the earliest — we compare on dates, not clock time.
-  const rows = (state.daily||[])
-    .filter(r=>(r.project||"").trim()===proj && r.date && new Date(r.date+"T23:59:59") >= raised)
-    .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-  const first = rows[0];
-  const answered = first ? new Date(first.date+"T"+((first.start||"09:00")+":00")) : null;
-  const end = answered || appNow();
-  const hrs = Math.max(0, (end - raised) / 3600000);
-  return { hrs:+hrs.toFixed(1), answered:!!answered, at:first?first.date:null, entryNo:first?first.entryNo:null };
+  const created = _slaTs(req.createdAt);
+  if(created === null) return null;
+  const now = (typeof appNow === "function" ? appNow() : new Date()).getTime();
+  const T = projectSLA(req.project);
+  const init = (typeof reqInitialStatus === "function") ? reqInitialStatus() : "new";
+  const st = String(req.status || init);
+  const final = REQ_FINAL_RE.test(st), voided = REQ_VOID_RE.test(st);
+
+  // Response: status change, or an engineer assigned through a task.
+  const rAt = _slaTs(req.respondedAt), tAt = _slaFirstTaskAt(req.id);
+  const marks = [rAt, tAt].filter(x => x !== null);
+  let response;
+  if(marks.length){
+    const at = Math.min(...marks);
+    response = {done:true, at:new Date(at).toISOString(), hrs:_slaHrs(at - created), by:(at === rAt ? "status" : "assigned")};
+  }else if(st !== init){
+    response = {done:true, at:null, hrs:null, by:"status"};      // moved on before times were recorded
+  }else{
+    response = {done:false, at:null, hrs:_slaHrs(now - created), by:""};
+  }
+  response.target = T.responseHrs;
+  response.level = response.hrs === null ? "unknown" : _slaLevel(response.hrs, T.responseHrs, response.done);
+
+  // Completion
+  let completion;
+  if(final){
+    const end = _slaTs(req.completedAt) !== null ? _slaTs(req.completedAt) : _slaTs(req.statusUpdatedAt);
+    const hrs = end === null ? null : _slaHrs(end - created);
+    completion = {done:true, at:end === null ? null : new Date(end).toISOString(), hrs,
+      level: voided ? "void" : (hrs === null ? "unknown" : _slaLevel(hrs, T.resolveHrs, true))};
+  }else{
+    const hrs = _slaHrs(now - created);
+    completion = {done:false, at:null, hrs, level:_slaLevel(hrs, T.resolveHrs, false)};
+  }
+  completion.target = T.resolveHrs;
+
+  const lv = [response.level, completion.level];
+  const level = lv.includes("breached") ? "breached" : lv.includes("atRisk") ? "atRisk"
+              : lv.every(x => x === "unknown" || x === "void") ? "unknown" : "met";
+  return {
+    id:req.id, project:String(req.project||"").trim(), created:new Date(created).toISOString(),
+    final, voided, open:!final, response, completion, level, perProject:T.perProject,
+    // An outcome is decided once it can no longer change: closed, or already breached.
+    decided: level !== "unknown" && (final || level === "breached"),
+    active: final ? null : (response.done ? "completion" : "response"),
+  };
+}
+// Older callers — kept so nothing that asks for these breaks.
+function slaResponseFor(req){
+  const e = slaEval(req);
+  return e ? {hrs:e.response.hrs, answered:e.response.done, at:e.response.at ? e.response.at.slice(0,10) : null} : null;
 }
 function slaStateOf(req){
-  const r = slaResponseFor(req);
-  if(!r) return null;
-  const target = projectSLA(req.project).responseHrs;
-  const pct = target>0 ? r.hrs/target : 0;
-  const level = pct>1 ? "breached" : pct>0.75 ? "atRisk" : "met";
-  return {...r, target, pct:Math.round(pct*100), level, open:!r.answered};
+  const e = slaEval(req);
+  if(!e || e.level === "unknown") return null;
+  const clk = (e.active === "completion" || (e.final && !e.voided)) ? e.completion : e.response;
+  const pct = clk.target > 0 && clk.hrs !== null ? Math.round(clk.hrs / clk.target * 100) : 0;
+  return {hrs:clk.hrs, answered:e.response.done, target:clk.target, pct, level:e.level, open:e.open};
 }
 const SLA_STYLE = {
   met:     {lb:"Within SLA", bg:"var(--ok-bg)",     fg:"var(--ok)"},
@@ -4817,23 +4918,73 @@ const SLA_STYLE = {
 function slaBadge(req){
   const s = slaStateOf(req);
   if(!s) return "";
-  const st = SLA_STYLE[s.level];
+  const st = SLA_STYLE[s.level] || SLA_STYLE.met;
   const detail = s.answered
-    ? `answered in ${fmtHM(s.hrs)} of ${s.target}h`
+    ? `${fmtHM(s.hrs)} of ${s.target}h`
     : `${fmtHM(s.hrs)} elapsed, target ${s.target}h — still open`;
   return `<span class="sla-badge" style="background:${st.bg};color:${st.fg}" title="${escapeHtml(detail)}">
     ⏱ ${st.lb} · ${s.pct}%</span>`;
 }
-// Portfolio compliance — the number that goes in front of a client.
+// The chip on a request card: a live countdown while open, the verdict once closed.
+function slaChipHTML(req){
+  const e = slaEval(req);
+  if(!e) return "";
+  const S = "font-size:10px;font-weight:700;padding:2px 8px;border-radius:8px;white-space:nowrap";
+  const tip = escapeHtml(`Response ${e.response.target}h · completion ${e.completion.target}h — ${e.perProject ? "this project's contract terms" : "global targets"}`);
+  const h = v => (Math.round(Math.abs(v) * 10) / 10) + "h";
+  if(e.final){
+    if(e.voided) return `<span title="${tip}" style="${S};background:#ECEFF1;color:#546E7A">⏹ closed · no SLA</span>`;
+    if(e.level === "unknown") return "";
+    const ok = e.level !== "breached";
+    const why = ok ? "SLA met" : (e.response.level === "breached" && e.completion.level !== "breached" ? "response late" : "SLA breached");
+    return `<span title="${tip}" style="${S};background:${ok ? "#E8F5E9" : "#FFEBEE"};color:${ok ? "#2E7D32" : "#C62828"}">${ok ? "✔" : "✖"} ${why}${e.completion.hrs !== null ? " · " + h(e.completion.hrs) : ""}</span>`;
+  }
+  const clk = e.active === "response" ? e.response : e.completion;
+  const left = clk.target - clk.hrs;
+  if(left < 0) return `<span title="${tip}" style="${S};background:#C62828;color:#fff">⚠ ${e.active} SLA · ${h(left)} over</span>`;
+  if(e.active === "completion" && e.response.level === "breached")
+    return `<span title="${tip}" style="${S};background:#FFF3E0;color:#C62828">⚠ response late · ${h(left)} to complete</span>`;
+  const warn = clk.level === "atRisk";
+  return `<span title="${tip}" style="${S};background:${warn ? "#FFF3E0" : "#E3F2FD"};color:${warn ? "#E65100" : "#1565C0"}">⏱ ${e.active}: ${h(left)} left</span>`;
+}
+// Open requests that need someone now — judged on the clock that is running:
+// a late response that has since been given is history, not an action.
+function slaOpenRisk(){
+  let breached = 0, atRisk = 0;
+  (state.clientRequests||[]).forEach(r => {
+    const e = slaEval(r);
+    if(!e || !e.open) return;
+    const clk = e.active === "response" ? e.response : e.completion;
+    if(clk.level === "breached") breached++; else if(clk.level === "atRisk") atRisk++;
+  });
+  return {breached, atRisk};
+}
+// Portfolio compliance — the number that goes in front of a client. Only
+// decided outcomes count: an open request still inside its time is neither a
+// success nor a failure yet.
 function slaCompliance(project){
-  const reqs = (state.clientRequests||[]).filter(r=>
-    r.createdAt && (!project || (r.project||"").trim()===String(project).trim()));
-  const scored = reqs.map(slaStateOf).filter(Boolean);
-  if(!scored.length) return null;
-  const met = scored.filter(s=>s.level!=="breached").length;
-  return { total:scored.length, met, breached:scored.length-met,
-           pct:Math.round(met/scored.length*100),
-           open:scored.filter(s=>s.open).length };
+  const pn = project == null ? null : String(project).trim();
+  const ev = (state.clientRequests||[])
+    .filter(r => r && r.createdAt && (pn === null || String(r.project||"").trim() === pn))
+    .map(slaEval).filter(Boolean);
+  if(!ev.length) return null;
+  const dec = ev.filter(e => e.decided);
+  const breached = dec.filter(e => e.level === "breached").length;
+  const rs = ev.filter(e => e.response.done && e.response.hrs !== null);
+  const cs = ev.filter(e => e.completion.done && e.completion.level !== "void" && e.completion.level !== "unknown");
+  const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length * 10) / 10 : null;
+  return {
+    total: dec.length, met: dec.length - breached, breached,
+    pct: dec.length ? Math.round((dec.length - breached) / dec.length * 100) : null,
+    open: ev.filter(e => e.open).length,
+    atRisk: ev.filter(e => e.open && e.level === "atRisk").length,
+    openBreached: ev.filter(e => e.open && e.level === "breached").length,
+    responsePct: rs.length ? Math.round(rs.filter(e => e.response.level !== "breached").length / rs.length * 100) : null,
+    completionPct: cs.length ? Math.round(cs.filter(e => e.completion.level === "met").length / cs.length * 100) : null,
+    avgResponseHrs: avg(rs.map(e => e.response.hrs)),
+    avgCompletionHrs: avg(cs.map(e => e.completion.hrs)),
+    measured: ev.length,
+  };
 }
 // Money. Cost of the work actually logged against the contract value.
 function projectEconomics(name){
@@ -4857,7 +5008,8 @@ function projectEconomics(name){
            marginPct: (value>0) ? Math.round((value-cost)/value*100) : null,
            level: value<=0 ? "unknown" : cost>value ? "loss" : cost>value*0.85 ? "tight" : "healthy" };
 }
-Object.assign(window,{projectSLA,slaResponseFor,slaStateOf,slaBadge,slaCompliance,projectEconomics});
+Object.assign(window,{projectSLA,slaResponseFor,slaStateOf,slaBadge,slaCompliance,projectEconomics,
+  REQ_VOID_RE,slaEval,slaChipHTML,slaOpenRisk});
 
 // ═══ UNIVERSAL SEARCH (v196) ════════════════════════════════════════════
 // With 37 screens across 7 groups, finding a known thing meant remembering
