@@ -45,6 +45,91 @@ window.clearManualDT=async function(){
   toast("🕐 Back to automatic time ✓");
 };
 // ── Dedicated Date & Time tab (Settings) ──────────────────────────────
+// ═══ v285 · Weekends & holidays (admin) ═══════════════════════════════════
+// The work calendar behind overtime: which weekdays are the weekly rest days,
+// New Year's Day, and dated holidays (each Eid — its dates change every year —
+// and any day the management declares). Stored in settings/workCalendar.
+function _wcDoc(){ return (state.settingsDocs||[]).find(x=>x.id==="workCalendar") || null; }
+async function _wcSave(patch){
+  if(!isAdmin()) return toast("Admin only");
+  const docs = state.settingsDocs || (state.settingsDocs = []);
+  const cur = _wcDoc(), c = workCal();
+  const next = {id:"workCalendar", weekend:c.weekend.slice(), newYear:c.newYear, holidays:c.holidays.map(h=>({...h})),
+    ...patch, updatedAt:new Date().toISOString(), updatedBy:(state.profile&&state.profile.uid)||""};
+  // A new object, so every cached reading of the calendar is refreshed.
+  if(cur) docs.splice(docs.indexOf(cur), 1, next); else docs.push(next);
+  _wcCache = {src:null, cal:null};
+  render();
+  try{ await fbSave("settings", next); saveToast("Work calendar saved \u2713"); }
+  catch(e){ toast("\u26a0 Could not save the work calendar"); }
+}
+window.wcToggleWeekend = function(dow){
+  const w = workCal().weekend.slice(), i = w.indexOf(dow);
+  if(i>=0) w.splice(i,1); else w.push(dow);
+  _wcSave({weekend:w.sort((a,b)=>a-b)});
+};
+window.wcToggleNewYear = function(){ _wcSave({newYear:!workCal().newYear}); };
+window.wcAddHoliday = function(){
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const name = v("wcName"), from = v("wcFrom"), to = v("wcTo") || from;
+  if(!name) return toast("Name the holiday \u2014 e.g. Eid al-Fitr");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)) return toast("Choose the first day");
+  if(to < from) return toast("The last day is before the first day");
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  const hol = workCal().holidays.map(h=>({...h})).concat([{id, name, from, to}]).sort((a,b)=>a.from.localeCompare(b.from));
+  _wcSave({holidays:hol});
+};
+window.wcDelHoliday = async function(id){
+  const h = workCal().holidays.find(x=>x.id===id); if(!h) return;
+  if(!(await uiConfirm(`Remove "${h.name}" (${fmtDate(h.from)}${h.to!==h.from?" \u2013 "+fmtDate(h.to):""})?\n\nOvertime on those days goes back to being weekend or working-day overtime.`, {okText:"Remove", danger:true}))) return;
+  _wcSave({holidays:workCal().holidays.filter(x=>x.id!==id)});
+};
+function workCalendarCard(){
+  const c = workCal();
+  const days = [6,0,1,2,3,4,5];   // Saturday first, as the Iraqi week runs
+  const span = h => h.to!==h.from ? `${fmtDate(h.from)} \u2013 ${fmtDate(h.to)}` : fmtDate(h.from);
+  const nDays = h => Math.round((new Date(h.to+"T00:00:00") - new Date(h.from+"T00:00:00"))/864e5) + 1;
+  const byYear = {};
+  c.holidays.forEach(h=>{ (byYear[h.from.slice(0,4)] = byYear[h.from.slice(0,4)] || []).push(h); });
+  const years = Object.keys(byYear).sort().reverse();
+  return `<div class="card">
+    <div class="card-title">\u{1F5D3}\uFE0F Weekends &amp; holidays</div>
+    <p style="font-size:12px;color:var(--muted);line-height:1.6;margin:6px 0 12px">Overtime on these days is shown and paid as weekend or holiday overtime, at the rates set in Finance. Who is paid overtime on which days is set per employee in Entry Manage \u203a Employees.</p>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Weekly rest days</div>
+    <div role="group" aria-label="Weekly rest days" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+      ${days.map(d=>{ const on=c.weekend.includes(d);
+        return `<button type="button" class="btn btn-sm ${on?"btn-primary":"btn-ghost"}" aria-pressed="${on}" onclick="wcToggleWeekend(${d})">${on?"\u2713 ":""}${WEEKDAY_NAMES[d]}</button>`; }).join("")}
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:14px">
+      <input type="checkbox" ${c.newYear?"checked":""} onchange="wcToggleNewYear()" style="width:18px;height:18px">
+      New Year's Day (1 January) is a holiday every year
+    </label>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Holidays</div>
+    ${years.length ? years.map(y=>`<div style="margin-bottom:10px">
+        <div style="font-size:12px;font-weight:800;color:var(--ink-brand);margin:4px 0">${y}</div>
+        ${byYear[y].map(h=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
+          <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">\u{1F389} ${escapeHtml(h.name)}</div>
+            <div style="font-size:11px;color:var(--muted)">${span(h)} \u00b7 ${nDays(h)} day${nDays(h)===1?"":"s"}</div></div>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="wcDelHoliday(${jsArg(h.id)})" aria-label="Remove ${escapeHtml(h.name)}">Remove</button>
+        </div>`).join("")}
+      </div>`).join("")
+    : `<div class="empty" style="padding:10px">No dated holidays yet. Add each Eid when its dates are announced, and any day the management declares a holiday.</div>`}
+    <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:12px">
+      <div style="font-size:12px;font-weight:700;margin-bottom:8px">Add a holiday</div>
+      <div class="form-grid">
+        <div class="field full"><label>Name</label>
+          <input id="wcName" list="wcNames" placeholder="Eid al-Fitr, Eid al-Adha, management decision…">
+          <datalist id="wcNames"><option value="Eid al-Fitr"><option value="Eid al-Adha"><option value="Management decision"></datalist></div>
+        <div class="field"><label>First day</label><input type="date" id="wcFrom"></div>
+        <div class="field"><label>Last day</label><input type="date" id="wcTo"></div>
+      </div>
+      <div class="btn-row"><button type="button" class="btn btn-primary" onclick="wcAddHoliday()">+ Add holiday</button></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6">Leave the last day empty for a one-day holiday. A holiday that falls on a weekend counts as a holiday.</div>
+    </div>
+  </div>`;
+}
+Object.assign(window,{workCalendarCard});
+
 function renderDateTime(){
   if(!isAdmin()) return `<div class="card"><div class="empty">Admin only.</div></div>`;
   const tz=getAppTZ();
@@ -67,6 +152,8 @@ function renderDateTime(){
       <button class="btn btn-primary" onclick="applyManualDT()">Apply</button>
     </div>
   </div>
+
+  ${workCalendarCard()}
 
   <div class="card">
     <div class="card-title">🌍 Timezone</div>
@@ -321,7 +408,8 @@ function renderEntryManage(){
       <strong>Resolution Required:</strong> description text + at least 1 photo mandatory.<br>
       <strong>Area/Site Required:</strong> employee must pick an Area + Site (only for projects that have areas).<br>
       <strong>Device Tracking:</strong> shows a Device picker in Daily Log; employee can update device Status + Install Date (syncs centrally).<br>
-      <strong>Full Device Edit:</strong> employee can edit ALL device fields from Daily Log (IP, model, vendor…). Requires Device Tracking.
+      <strong>Full Device Edit:</strong> employee can edit ALL device fields from Daily Log (IP, model, vendor…). Requires Device Tracking.<br>
+      <strong>Overtime:</strong> the kinds of day this employee is paid overtime on — working days, weekends, holidays (v285). Overtime cannot be logged for the others, and Data health flags any already logged. Weekends and holidays are set in Date &amp; Time.
     </p>
     <div style="display:flex;flex-direction:column;gap:6px">
       ${allEmployees().map(emp => {
@@ -349,6 +437,12 @@ function renderEntryManage(){
               <input type="checkbox" ${p.fullDeviceEdit?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','fullDeviceEdit')" style="width:16px;height:16px;cursor:pointer">
               <span style="color:${p.fullDeviceEdit?'#E65100':'#999'};font-weight:600">🔧 Full Device Edit</span>
             </label>
+          </div>
+          <div style="flex-basis:100%;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">
+            <span style="font-size:12px;font-weight:700;color:var(--c-ot)">\u23F1 Overtime on</span>
+            ${[["otWork","Working days"],["otWeekend","Weekends"],["otHoliday","Holidays"]].map(([k,lb])=>`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p[k]?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','${k}')" style="width:16px;height:16px;cursor:pointer">
+              <span style="font-weight:600">${lb}</span></label>`).join("")}
           </div>
         </div>`;
       }).join("")}

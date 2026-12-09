@@ -1083,10 +1083,20 @@ async function exportExcel(){
 
     // Overtime
     const oRows = applyReportFilters(isHR() ? state.overtime : state.overtime.filter(r=>r.employee===state.profile.employeeName));
-    const otData = oRows.map(r=>[r.employee||'', r.date||'', r.day||'', r.start||'', r.end||'', fmtHM(r.hours), r.project||'', recCodeText(r), r.dept||'', r.location||'', r.notes||'']);
+    const otData = oRows.map(r=>[r.employee||'', r.date||'', otDayText(r)||r.day||'', r.start||'', r.end||'', fmtHM(r.hours), r.project||'', recCodeText(r), r.dept||'', r.location||'', r.notes||'']);
     const ws3 = buildDetailSheet('Overtime Log', ['Employee','Date','Day','Start','End','OT Hours','Project','Project Code','Department','Location','Notes'], otData, '#'+COLORS.orange);
-    ws3['!cols']=[{wch:22},{wch:12},{wch:8},{wch:8},{wch:8},{wch:11},{wch:26},{wch:20},{wch:14},{wch:14},{wch:30}];
+    ws3['!cols']=[{wch:22},{wch:12},{wch:26},{wch:8},{wch:8},{wch:11},{wch:26},{wch:20},{wch:14},{wch:14},{wch:30}];
     XLSX.utils.book_append_sheet(wb, ws3, 'Overtime');
+    // v285: overtime by kind of day — what each hour is paid at depends on it.
+    { const _bd = otByDayRows([...new Set(oRows.map(r=>r.employee).filter(Boolean))].sort(), rowsByEmployee(oRows));
+      if(_bd.rows.length){
+        const _paid = otRatesDiffer() || otMultFor("work")!==1;
+        const _h = ['Employee','Working days','Weekends','Holidays','Total'].concat(_paid?['Paid hours']:[]);
+        const _row = x => [x.employee||'TOTAL', fmtHM(x.work), fmtHM(x.weekend), fmtHM(x.holiday), fmtHM(x.total)].concat(_paid?[fmtHM(x.paid)]:[]);
+        const wsD = buildDetailSheet('Overtime by kind of day', _h, _bd.rows.map(_row).concat(_bd.rows.length>1?[_row({..._bd.tot, employee:'TOTAL'})]:[]), '#'+COLORS.orange);
+        wsD['!cols']=[{wch:24},{wch:14},{wch:12},{wch:12},{wch:10},{wch:12}];
+        XLSX.utils.book_append_sheet(wb, wsD, 'OT by day');
+      } }
 
     // Travel
     const tRows = applyReportFilters(isHR() ? state.travel : state.travel.filter(r=>r.employee===state.profile.employeeName));
@@ -1525,7 +1535,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v284';"
+      var swCode = "const CACHE='ejaftech-v285';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -5253,6 +5263,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v284";
+const APP_BUILD = "v285";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

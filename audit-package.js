@@ -597,6 +597,9 @@ head("11. FEATURE PRESERVATION");
     ["delete with Undo","async function deleteWithUndo"], ["data colours defined once","const DATA_COLORS"],
     ["Light / Dark / Auto theme","function applyThemePref"], ["drafts for Overtime and Travel","const FORM_DRAFTS"],
     ["Data health on the dashboard","window.openDataHealth"], ["role-aware data loading","function syncSkipFor"],
+    ["work calendar: weekends and holidays","function dayTypeOf"], ["overtime entitlement per employee","function otEntitlementError"],
+    ["overtime rate per kind of day","function otMultFor"], ["overtime by kind of day in HR reports","function otByDayTableHTML"],
+    ["weekends & holidays settings card","function workCalendarCard"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

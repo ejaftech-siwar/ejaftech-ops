@@ -586,6 +586,20 @@ function otMultiplier(){
   const m=Number(d.otMultiplier);
   return (isFinite(m) && m>0) ? m : 1;
 }
+// v285: overtime rate for weekends and for holidays (working days: setOtMultiplier).
+window.setOtMultFor = async function(type, v){
+  if(!isAdmin()) return toast("Admin only");
+  if(type!=="weekend" && type!=="holiday") return;
+  const m=num(v);
+  if(m<=0 || m>5) return toast("\u26a0 Enter a multiplier between 0 and 5 (2 = double)");
+  const docs=state.settingsDocs||(state.settingsDocs=[]);
+  const cur=docs.find(x=>x.id==="finance");
+  const next={...(cur||{}), id:"finance", [type==="weekend"?"otMultWeekend":"otMultHoliday"]:m};
+  if(cur) Object.assign(cur,next); else docs.push(next);
+  render();
+  try{ await fbSave("settings", next); saveToast(`Overtime rate for ${type==="weekend"?"weekends":"holidays"} saved \u2713`); }
+  catch(e){ toast("\u26a0 Could not save"); }
+};
 window.setOtMultiplier = async function(v){
   if(!isAdmin()) return toast("Admin only");
   const m=num(v);
@@ -624,6 +638,7 @@ function projectMonthly(name){
     if((o.project||"").trim()!==n) return;
     const b=touch(_ym(o.date)); if(!b) return;
     b.otHours += num(o.hours);
+    b.otPaid = (b.otPaid||0) + num(o.hours)*otMultOf(o);   // v285: at the day's own rate
   });
   (state.travel||[]).forEach(t=>{
     if((t.project||"").trim()!==n) return;
@@ -642,7 +657,7 @@ function projectMonthly(name){
   const rows=Object.values(M).sort((a,b)=>a.month.localeCompare(b.month));
   rows.forEach(b=>{
     b.labour = b.hours*rate;
-    b.otCost = b.otHours*rate*otx;
+    b.otCost = (b.otPaid||0)*rate;   // v285: was otHours × one multiplier
     b.cost   = Math.round(b.labour + b.otCost + b.perDiem + b.material + b.expenses);
     b.expenses = Math.round(b.expenses);
     b.labour = Math.round(b.labour); b.otCost = Math.round(b.otCost);
@@ -716,9 +731,10 @@ function projectFinance(name){
   const perDiem = _toCur(perDiemIQD, "IQD", "per diem");
   const material= _toCur(materialBase, curBase(), "material");
   // Overtime is real money and was previously counted nowhere.
-  const otHours = (state.overtime||[]).filter(o=>hasProject(o,n))
-                    .reduce((s,o)=>s+num(o.hours)*projectRatio(o,n),0);
-  const otCost  = otHours * hourly * otMultiplier();
+  const _otN = (state.overtime||[]).filter(o=>hasProject(o,n));
+  const otHours = _otN.reduce((s,o)=>s+num(o.hours)*projectRatio(o,n),0);
+  // v285: each hour at its day's rate — working day, weekend or holiday.
+  const otCost  = _otN.reduce((s,o)=>s+num(o.hours)*projectRatio(o,n)*otMultOf(o),0) * hourly;
   // Ledger expenses: subcontractors, fuel, purchases and the rest. They never
   // overlap the derived streams above, so nothing is counted twice.
   const exp     = expenseTotals(n, cur);
@@ -826,7 +842,7 @@ function projectFinanceCard(name){
       ${f.variationCount?financeRow(`Approved variations (${f.variationCount})`, (f.variations>=0?"+ ":"- ")+curFmt(Math.abs(f.variations),f.currency)):""}
       ${financeRow("Revenue", curDual(f.revenue,f.currency,f.rate), true)}
       ${financeRow(`Labour \u00b7 ${fmtHM(f.hours)} @ ${curFmt(f.hourly,f.currency)}/h`, curFmt(f.labour,f.currency))}
-      ${f.otHours?financeRow(`Overtime \u00b7 ${fmtHM(f.otHours)}${f.otx!==1?` @ \u00d7${f.otx}`:""}`, curFmt(f.otCost,f.currency)):""}
+      ${f.otHours?financeRow(`Overtime \u00b7 ${fmtHM(f.otHours)}${otRatesDiffer()?" @ day rates":(f.otx!==1?` @ \u00d7${f.otx}`:"")}`, curFmt(f.otCost,f.currency)):""}
       ${f.perDiem?financeRow("Travel per-diem", curFmt(f.perDiem,f.currency)):""}
       ${f.material?financeRow("Material consumed", curFmt(f.material,f.currency)):""}
       ${Object.entries(f.expensesByCat||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>
@@ -1135,14 +1151,21 @@ function renderFinance(){
     return `<div class="card">
       <div class="sec-hdr">\u{1F4C6} Company cost, month by month</div>
       <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:9px">
-        Every project combined. Labour is logged hours \u00d7 the project's hourly cost; overtime is charged at \u00d7${otMultiplier()}${otMultiplier()===1?" (no premium set)":""}.
+        Every project combined. Labour is logged hours \u00d7 the project's hourly cost; overtime is charged at ${otRatesDiffer()
+          ? `\u00d7${otMultFor("work")} on working days, \u00d7${otMultFor("weekend")} on weekends and \u00d7${otMultFor("holiday")} on holidays`
+          : `\u00d7${otMultiplier()}${otMultiplier()===1?" (no premium set)":""}`}.
       </p>
       ${monthlyTable(cm, curBase())}
       ${worst?`<div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6">Heaviest month so far: <strong>${escapeHtml(monthLabel(worst.month))}</strong> at ${curFmt(worst.cost,curBase())}.</div>`:""}
-      <div class="field" style="margin-top:12px"><label>Overtime multiplier</label>
-        <input value="${escapeHtml(String(otMultiplier()))}" inputmode="decimal" onchange="setOtMultiplier(this.value)" style="max-width:120px">
-        <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">1 = paid at the normal rate \u00b7 1.5 = time and a half. Applies to every overtime hour in the figures above.</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+        <div class="field" style="flex:1;min-width:110px"><label>Overtime \u00d7 working days</label>
+          <input value="${escapeHtml(String(otMultiplier()))}" inputmode="decimal" onchange="setOtMultiplier(this.value)" style="max-width:120px"></div>
+        <div class="field" style="flex:1;min-width:110px"><label>Overtime \u00d7 weekends</label>
+          <input value="${escapeHtml(String(otMultFor("weekend")))}" inputmode="decimal" onchange="setOtMultFor('weekend',this.value)" style="max-width:120px"></div>
+        <div class="field" style="flex:1;min-width:110px"><label>Overtime \u00d7 holidays</label>
+          <input value="${escapeHtml(String(otMultFor("holiday")))}" inputmode="decimal" onchange="setOtMultFor('holiday',this.value)" style="max-width:120px"></div>
       </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">1 = paid at the normal rate \u00b7 1.5 = time and a half \u00b7 2 = double. Weekend and holiday rates follow the working-day rate until you set them. Weekends and holidays are set in Settings \u203a Date &amp; Time.</div>
     </div>`;})()}
   ${all.map(f=>projectFinanceCard(f.project.name)+(typeof projectBillingCard==="function"?projectBillingCard(f.project.name):"")).join("")}`;
 }

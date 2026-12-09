@@ -1522,7 +1522,9 @@ function chargeRows(ot, tr, opts){
     list.forEach(p => { if(!only || p === only) fn(p, recCodeOf(r, p), projectRatio(r, p)); });
   };
   (ot || []).forEach(r => each(r, (p, c, k) => {
-    const x = slot(r, p, c); x.otHours += (Number(r.hours) || 0) * k; x.otN++;
+    const x = slot(r, p, c), h = (Number(r.hours) || 0) * k;
+    x.otHours += h; x.otN++;
+    x.otPaid = (x.otPaid || 0) + h * ((typeof otMultOf === "function") ? otMultOf(r) : 1);   // v285: each hour at its day's rate
   }));
   (tr || []).forEach(r => each(r, (p, c, k) => {
     const x = slot(r, p, c); x.trDays += (Number(r.days) || 0) * k; x.perDiem += (Number(r.perDiem) || 0) * k; x.trN++;
@@ -1530,8 +1532,8 @@ function chargeRows(ot, tr, opts){
   // v282: what the overtime on a line costs \u2014 Finance's own rule: hours \u00d7 the
   // project's hourly cost \u00d7 the overtime multiplier, in the project's contract
   // currency. Zero where no rate is set. Lines are never added across currencies.
-  const otx = (typeof otMultiplier === "function") ? otMultiplier() : 1;
-  Object.values(g).forEach(x => { const rc = chargeRateOf(x.project); x.cur = rc.cur; x.otCost = x.otHours * rc.rate * otx; });
+  // v285: the multiplier is the day's own — working day, weekend or holiday.
+  Object.values(g).forEach(x => { const rc = chargeRateOf(x.project); x.cur = rc.cur; x.otCost = (x.otPaid || 0) * rc.rate; });
   const last = v => v || "\uffff";
   return Object.values(g).sort((a, b) =>
     last(a.project).localeCompare(last(b.project)) ||
@@ -1677,6 +1679,121 @@ Object.assign(window,{allocNum, projectList, hasProject, projectRatio, projectSh
   projDeptsText, projectTimeSlices, _min2hm});
 
 const dayName=(d)=>d?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(d).getDay()]:"";
+
+// ═══ v285 · WORK CALENDAR — weekends, holidays and overtime by day ════════
+// Overtime is paid differently on a working day, on the weekly rest days and
+// on official holidays, and not every employee is paid overtime on every kind
+// of day. The calendar lives in settings/workCalendar (admin, Settings › Date &
+// Time): the weekend days (Friday and Saturday unless changed), New Year's Day
+// every 1 January, and dated holidays — Eid al-Fitr and Eid al-Adha, which
+// follow the moon and are entered each year, and any day the management
+// declares. A holiday wins over a weekend. The kind of day is worked out from
+// the date whenever a report is made, so a holiday declared afterwards also
+// applies to overtime already logged for it.
+const WEEKDAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+let _wcCache = {src:null, cal:null};
+function workCal(){
+  const d = (state.settingsDocs||[]).find(x=>x.id==="workCalendar") || null;
+  if(_wcCache.cal && _wcCache.src === d) return _wcCache.cal;
+  const wk = (d && Array.isArray(d.weekend)) ? d.weekend.map(Number).filter(n=>Number.isInteger(n) && n>=0 && n<=6) : [5,6];
+  const hol = (d && Array.isArray(d.holidays) ? d.holidays : [])
+    .filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.from||"")))
+    .map(x=>({id:x.id||"", name:String(x.name||"").trim()||"Holiday", from:x.from, to:(/^\d{4}-\d{2}-\d{2}$/.test(String(x.to||"")) && x.to>=x.from) ? x.to : x.from}))
+    .sort((a,b)=>a.from.localeCompare(b.from));
+  _wcCache = {src:d, cal:{weekend:wk, newYear:!d || d.newYear!==false, holidays:hol}};
+  return _wcCache.cal;
+}
+// The holiday on a date (name), or "".
+function holidayOn(date){
+  const s = String(date||"").slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
+  const c = workCal();
+  const h = c.holidays.find(x=>s>=x.from && s<=x.to);
+  if(h) return h.name;
+  return (c.newYear && s.slice(5)==="01-01") ? "New Year's Day" : "";
+}
+// {type:"work"|"weekend"|"holiday", name} for a YYYY-MM-DD date.
+function dayTypeOf(date){
+  const s = String(date||"").slice(0,10);
+  const hn = holidayOn(s);
+  if(hn) return {type:"holiday", name:hn};
+  const dt = new Date(s+"T00:00:00");
+  if(isNaN(dt.getTime())) return {type:"work", name:""};
+  return workCal().weekend.includes(dt.getDay()) ? {type:"weekend", name:WEEKDAY_NAMES[dt.getDay()]} : {type:"work", name:""};
+}
+// Is this person paid overtime on this kind of day? (Settings › Entry Manage › Employees)
+function otEntitled(emp, type){
+  const p = getEmpPermissions(emp||"");
+  return type==="holiday" ? p.otHoliday : type==="weekend" ? p.otWeekend : p.otWork;
+}
+// The overtime rate for a kind of day. Weekend and holiday rates fall back to
+// the working-day rate until an admin sets their own (Finance).
+function otMultFor(type){
+  const base = (typeof otMultiplier==="function") ? otMultiplier() : 1;
+  if(type!=="weekend" && type!=="holiday") return base;
+  const d = (state.settingsDocs||[]).find(x=>x.id==="finance") || {};
+  const m = Number(type==="weekend" ? d.otMultWeekend : d.otMultHoliday);
+  return (isFinite(m) && m>0) ? m : base;
+}
+function otMultOf(r){ return otMultFor(dayTypeOf(r && r.date).type); }
+function otRatesDiffer(){ return otMultFor("weekend")!==otMultFor("work") || otMultFor("holiday")!==otMultFor("work"); }
+// Hours by kind of day, and the hours as paid (each hour × its day's rate).
+function otSplit(rows){
+  const s = {work:0, weekend:0, holiday:0, total:0, paid:0};
+  (rows||[]).forEach(r=>{ const h = Number(r.hours)||0, t = dayTypeOf(r.date).type; s[t] += h; s.total += h; s.paid += h*otMultFor(t); });
+  return s;
+}
+// "Friday · Weekend", "Sunday · Holiday — Eid al-Fitr", or just "Monday".
+function otDayText(r){
+  const date = r && r.date, wd = date ? (WEEKDAY_NAMES[new Date(String(date).slice(0,10)+"T00:00:00").getDay()]||"") : "";
+  const t = dayTypeOf(date);
+  return t.type==="holiday" ? `${wd} \u00b7 Holiday \u2014 ${t.name}` : t.type==="weekend" ? `${wd} \u00b7 Weekend` : wd;
+}
+// A small tag for screens: nothing on a working day.
+function otDayTag(date){
+  const t = dayTypeOf(date);
+  if(t.type==="work") return "";
+  return `<span class="dt-tag dt-${t.type}" title="${escapeHtml(t.type==="holiday"?t.name:"Weekly rest day")}">${t.type==="holiday"?"\u{1F389} "+escapeHtml(t.name):"\u{1F4C5} Weekend"}</span>`;
+}
+// The reason this overtime cannot be saved, or "" (entitlement, per day).
+function otEntitlementError(f){
+  if(!f || !f.employee || !f.date) return "";
+  const days = [f.date];
+  try{ if(isOvernight(f)){ const n=new Date(f.date+"T00:00:00"); n.setDate(n.getDate()+1);
+    days.push(`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`); } }catch(e){}
+  for(const d of days){
+    const t = dayTypeOf(d);
+    if(!otEntitled(f.employee, t.type)){
+      const what = t.type==="holiday" ? `on holidays (${t.name})` : t.type==="weekend" ? "on weekends" : "on working days";
+      return `${f.employee} is not paid overtime ${what}. An admin can change this in Settings \u203a Entry Manage \u203a Employees.`;
+    }
+  }
+  return "";
+}
+Object.assign(window,{workCal, holidayOn, dayTypeOf, otEntitled, otMultFor, otMultOf, otRatesDiffer, otSplit, otDayText, otDayTag, otEntitlementError});
+// Overtime by kind of day, one line per person, for HR: what each hour is paid
+// at depends on the day. "Paid hours" (each hour × its day's rate) appears
+// only when some rate is not 1. Empty kinds print "—", so the PDF drops them.
+function otByDayRows(emps, byEmp){
+  const rows = (emps||[]).map(e=>({employee:e, ...otSplit(byEmp[e]||[])})).filter(x=>x.total>0);
+  const tot = rows.reduce((a,x)=>({work:a.work+x.work, weekend:a.weekend+x.weekend, holiday:a.holiday+x.holiday, total:a.total+x.total, paid:a.paid+x.paid}),
+    {work:0, weekend:0, holiday:0, total:0, paid:0});
+  return {rows, tot};
+}
+function otByDayTableHTML(d, screen){
+  if(!d || !d.rows.length) return "";
+  const showPaid = otRatesDiffer() || otMultFor("work")!==1;
+  const v = h => h>0 ? fmtHM(h) : "\u2014";
+  const R = screen ? "" : ' style="text-align:right"';
+  const rate = t => otMultFor(t)!==1 ? ` \u00d7${otMultFor(t)}` : "";
+  const head = `<tr><th>Employee</th><th${R}>Working days${rate("work")}</th><th${R}>Weekends${rate("weekend")}</th><th${R}>Holidays${rate("holiday")}</th><th${R}>Total</th>${showPaid?`<th${R}>Paid hours</th>`:""}</tr>`;
+  const line = (x, tf) => `<tr>${tf?`<td><strong>TOTAL</strong></td>`:`<td>${screen?employeeBadge(x.employee):escapeHtml(x.employee)}</td>`}<td${R}>${v(x.work)}</td><td${R}>${v(x.weekend)}</td><td${R}>${v(x.holiday)}</td><td${R}><strong>${fmtHM(x.total)}</strong></td>${showPaid?`<td${R}><strong>${fmtHM(x.paid)}</strong></td>`:""}</tr>`;
+  const body = d.rows.map(x=>line(x)).join("") + (d.rows.length>1 ? line(d.tot, true) : "");
+  return screen
+    ? `<div class="tbl-wrap"><table class="tbl m-cards"><thead>${head}</thead><tbody>${body}</tbody></table></div>`
+    : `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+Object.assign(window,{otByDayRows, otByDayTableHTML});
 
 // Format a day count cleanly: 4.2222… → "4.2", 5 → "5", 4.0 → "4"
 // Two hours of leave is 2/9ths of a working day, and printing "0.2222222222"
@@ -4444,6 +4561,11 @@ function getEmpPermissions(employeeName){
     equipmentRequired:  p ? (p.equipmentRequired  === true)  : false,  // OFF by default
     deviceTracking:     p ? (p.deviceTracking     === true)  : false,  // OFF: show Device picker in Daily Log
     fullDeviceEdit:     p ? (p.fullDeviceEdit      === true)  : false,  // OFF: edit ALL device fields (else Status+InstallDate only)
+    // v285: on which kinds of day this person is paid overtime. ON unless an
+    // admin turns it off, so overtime logged before v285 keeps counting.
+    otWork:             p ? (p.otWork    !== false) : true,
+    otWeekend:          p ? (p.otWeekend !== false) : true,
+    otHoliday:          p ? (p.otHoliday !== false) : true,
   };
 }
 async function saveEmpPermissions(employeeName, perms){
@@ -4456,6 +4578,9 @@ async function saveEmpPermissions(employeeName, perms){
     equipmentRequired:  !!perms.equipmentRequired,
     deviceTracking:     !!perms.deviceTracking,
     fullDeviceEdit:     !!perms.fullDeviceEdit,
+    otWork:             perms.otWork    !== false,
+    otWeekend:          perms.otWeekend !== false,
+    otHoliday:          perms.otHoliday !== false,
     updatedBy: state.profile.uid,
     updatedAt: new Date().toISOString(),
   });

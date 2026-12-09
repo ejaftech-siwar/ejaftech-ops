@@ -1348,7 +1348,7 @@ function chargeTableHTML(ot, tr, opts){
     <table><thead><tr><th>Project \u203a Code</th><th style="text-align:right">Overtime</th>${costOn ? `<th style="text-align:right">OT cost</th>` : ""}<th style="text-align:right">Travel days</th><th style="text-align:right">Per diem</th></tr></thead>
     <tbody>${body}
     <tr><td style="${F}">TOTAL</td><td style="${F};${R}">${hm(t.h)}</td>${costOn ? `<td style="${F};${R}">${chargeMoneyText(chargeMoneyByCur(top), "<br>")}</td>` : ""}<td style="${F};${R}">${dd(t.d)}</td><td style="${F};${R}">${iq(t.p)}</td></tr></tbody></table>
-    ${costOn ? `<div style="font-size:7.5pt;color:#8A97A8;margin-top:2px">OT cost = hours \u00d7 the project\u2019s hourly cost \u00d7 the overtime multiplier (\u00d7${(typeof otMultiplier === "function") ? otMultiplier() : 1}), in each project\u2019s contract currency \u2014 never added across currencies.</div>` : ""}`;
+    ${costOn ? `<div style="font-size:7.5pt;color:#8A97A8;margin-top:2px">OT cost = hours \u00d7 the project\u2019s hourly cost \u00d7 ${(typeof otRatesDiffer === "function" && otRatesDiffer()) ? `the day\u2019s overtime rate (\u00d7${otMultFor("work")} working days \u00b7 \u00d7${otMultFor("weekend")} weekends \u00b7 \u00d7${otMultFor("holiday")} holidays)` : `the overtime multiplier (\u00d7${(typeof otMultiplier === "function") ? otMultiplier() : 1})`}, in each project\u2019s contract currency \u2014 never added across currencies.</div>` : ""}`;
 }
 // The same lines for a CSV: one row per project \u203a code \u203a employee.
 function chargeCsvLines(ot, tr, opts){
@@ -1399,7 +1399,7 @@ function exportCSV(){
   lines.push("OVERTIME LOG");
   lines.push(["Date","Day","Employee","Start","End","Hours","Project","Project Code","Department","Location","Notes"].map(csvEscape).join(","));
   otRows.forEach(r=>{
-    lines.push([r.date,r.day||"",r.employee,r.start||"",r.end||"",fmtHM(r.hours),r.project||"",recCodeText(r),r.dept||"",r.location||"",r.notes||""].map(csvEscape).join(","));
+    lines.push([r.date,otDayText(r)||r.day||"",r.employee,r.start||"",r.end||"",fmtHM(r.hours),r.project||"",recCodeText(r),r.dept||"",r.location||"",r.notes||""].map(csvEscape).join(","));
   });
   lines.push("");
 
@@ -1498,7 +1498,7 @@ async function exportPDF(){
     return `<div class="emp-block ot">
       <div class="emp-head"><span>▶ ${employeeBadge(emp)}</span><span class="emp-head-tag">${my.length} entries</span></div>
       ${!my.length?`<div class="empty">No overtime</div>`:`<table><thead><tr><th>Date</th><th>Time</th><th>Day</th><th>Hours</th><th>Project</th>${_otCodeCol?'<th>Project Code</th>':''}<th>Location</th><th>Notes</th></tr></thead>
-      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td style="font-size:10px;color:#555;white-space:nowrap">${r.start&&r.end?`${r.start}–${r.end}`:'—'}</td><td>${r.day||''}</td><td style="color:#E65100;font-weight:700">${fmtHM(r.hours)}</td><td>${escapeHtml(r.project||'—')}</td>${_otCodeCol?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(r)||'—')}</td>`:''}<td>${escapeHtml(r.location||'—')}</td><td style="font-size:10px;color:#555">${escapeHtml(r.notes||'—')}</td></tr>`).join('')}</tbody></table>`}
+      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td style="font-size:10px;color:#555;white-space:nowrap">${r.start&&r.end?`${r.start}–${r.end}`:'—'}</td><td>${escapeHtml(otDayText(r)||r.day||'')}</td><td style="color:#E65100;font-weight:700">${fmtHM(r.hours)}</td><td>${escapeHtml(r.project||'—')}</td>${_otCodeCol?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(r)||'—')}</td>`:''}<td>${escapeHtml(r.location||'—')}</td><td style="font-size:10px;color:#555">${escapeHtml(r.notes||'—')}</td></tr>`).join('')}</tbody></table>`}
       <div class="emp-sub"><span>Subtotal</span><span>${fmtHM(sub)}</span></div>
     </div>`;
   }).filter(Boolean).join('');
@@ -1558,6 +1558,8 @@ async function exportPDF(){
     ${leaveTypeSummary?`<div class="kr" style="flex-wrap:wrap">${leaveTypeSummary}</div>`:''}
     ${lvBlocks}`:''}
     <div class="ksec"><span class="kbad">${sn?'04':'03'}</span><h3>Overtime by Employee</h3></div>
+    ${(()=>{ const _bd=otByDayRows(emps, _gO); return _bd.rows.length&&(_bd.tot.weekend||_bd.tot.holiday||otMultFor("work")!==1)
+      ? `<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px">By kind of day${(otRatesDiffer()||otMultFor("work")!==1)?" \u2014 paid hours = each hour \u00d7 its day\u2019s rate":""}.</div>${otByDayTableHTML(_bd,false)}` : ""; })()}
     ${otBlocks||'<div class="empty">No overtime entries</div>'}
     <div class="ksec"><span class="kbad">${sn?'05':'04'}</span><h3>Travel by Employee</h3></div>
     ${trBlocks||'<div class="empty">No travel entries</div>'}

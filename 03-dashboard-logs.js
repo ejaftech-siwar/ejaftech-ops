@@ -556,7 +556,8 @@ function dashAlerts(){
   }catch(e){}
   try{   // did I log my own work today?
     const me=(state.profile&&(state.profile.employeeName||state.profile.name))||"";
-    if(me && (isEmployee()||isAdmin())){
+    // v285: not on a weekend or holiday — nobody is expected to log a day off.
+    if(me && (isEmployee()||isAdmin()) && dayTypeOf(today()).type==="work"){
       const mine=(state.daily||[]).some(r=>r.employee===me && r.date===today());
       if(!mine) out.push({ic:"📝",t:"No work entry logged today",m:"Record today's work before you finish",go:"Daily Log",c:"#2E5FA3"});
     }
@@ -580,11 +581,13 @@ function dashFieldToday(){
   });
   const list=Object.values(active).map(a=>({...a,places:[...a.places],projects:[...a.projects]}))
     .sort((a,b)=>b.hrs-a.hrs);
-  const silent=roster.filter(e=>!active[e]);
+  // v285: on a weekend or holiday nobody is "not logged yet" — the day is off.
+  const _dt=dayTypeOf(t), _off=_dt.type!=="work";
+  const silent=_off?[]:roster.filter(e=>!active[e]);
   if(!list.length && !silent.length) return "";
   return `<div class="card">
     <div class="dsh-head"><span class="dsh-h1">📍 Today in the field</span></div>
-    <div class="dsh-h2">${list.length} active${silent.length?` · ${silent.length} not logged yet`:""}</div>
+    <div class="dsh-h2">${list.length} active${_off?` · ${_dt.type==="holiday"?"\u{1F389} "+escapeHtml(_dt.name):"\u{1F4C5} Weekend"}`:silent.length?` · ${silent.length} not logged yet`:""}</div>
     ${list.length?`<div style="display:grid;gap:7px;margin-top:8px">
       ${list.map(a=>`<button class="dsh-row" onclick="dashOpenEmployee(${jsArg(a.emp)})">
         <span class="dsh-dot" style="background:#2E7D32"></span>
@@ -2893,7 +2896,9 @@ function renderOvertime(){
       <div class="field"><label>End Time <span class="req">*</span></label>
         <input type="time" value="${otForm.end||''}" onchange="window.otForm.end=this.value;window.updateOTDuration();render()"></div>
       <div class="field"><label>OT Duration (auto)</label><div class="auto orange ${otForm.hours&&Number(otForm.hours)>0?"":"empty"}" style="font-weight:700;font-size:16px;color:#E65100">${otForm.hours&&Number(otForm.hours)>0?fmtHM(Number(otForm.hours)):"—"}</div></div>
-      <div class="field"><label>Day (auto)</label><div class="auto green ${day?"":"empty"}">${day||"—"}</div></div>
+      <div class="field"><label>Day (auto)</label><div class="auto green ${day?"":"empty"}">${day||"—"}${otForm.date?(()=>{ const _t=dayTypeOf(otForm.date);
+        return _t.type==="work" ? "" : ` ${otDayTag(otForm.date)}${otMultFor(_t.type)!==1?` <span style="font-size:11px;color:var(--muted)">\u00d7${otMultFor(_t.type)}</span>`:""}`; })():""}</div></div>
+      ${(()=>{ const _oe=otEntitlementError(otForm); return _oe ? `<div class="field full"><div class="ot-noent" role="alert">\u26d4 ${escapeHtml(_oe)}</div></div>` : ""; })()}
       ${projectPicker("otForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),Number(otForm.hours)||timeToHrs(otForm.start,otForm.end)||0,"hours","Project")}
       ${hrCodeBlock("otForm")}
       <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
@@ -2916,7 +2921,7 @@ function renderOvertime(){
         const canEdit=isHR()||r.employee===state.profile.employeeName;
         return `<tr>
           ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
-          <td>${fmtDate(r.date)}${r.start&&r.end?`<br><span style="font-size:10px;color:#888">${r.start}–${r.end}</span>`:""}</td><td style="color:#2E7D32;font-weight:700">${r.day||""}</td>
+          <td>${fmtDate(r.date)}${r.start&&r.end?`<br><span style="font-size:10px;color:#888">${r.start}–${r.end}</span>`:""}</td><td style="color:#2E7D32;font-weight:700">${r.day||""}${otDayTag(r.date)?`<br>${otDayTag(r.date)}`:""}</td>
           <td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td>
           <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
           <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editOT('${r.id}')">${ICN.edit}</button>
@@ -2934,6 +2939,7 @@ async function saveOT(){
   otForm.hours = computed.toFixed(4);
   { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
   { const _cm = codeMissingFor(otForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  { const _oe = otEntitlementError(isEmployee() ? {...otForm, employee:state.profile.employeeName||otForm.employee} : otForm); if(_oe) return toast("\u26d4 " + _oe); }   // v285
   // Strict employee guard: force own name on save
   if(isEmployee()){
     if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
@@ -2965,6 +2971,7 @@ async function saveOTAndNext(){
   otForm.hours = computed.toFixed(4);
   { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
   { const _cm = codeMissingFor(otForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  { const _oe = otEntitlementError(otForm); if(_oe) return toast("\u26d4 " + _oe); }   // v285
   if(projectList(otForm).length > 1 || isOvernight(otForm)){
     if(!(await _otSaveSplit(false))) return toast("\u26a0 Enter a start and end time to divide the overtime");
   } else {

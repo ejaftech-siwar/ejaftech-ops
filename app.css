@@ -1817,3 +1817,10 @@ body.has-bnav #undoBar{bottom:calc(var(--bnav-h,64px) + 12px)}
   button:is([style*="width:16px"],[style*="width:18px"],[style*="width:20px"],[style*="width:22px"])::after{content:"";position:absolute;inset:-8px}
 }
 .sb-short{display:none}
+
+/* ═══ v285 · Weekend / holiday tags and the overtime entitlement notice ═══ */
+.dt-tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:10px;white-space:nowrap;vertical-align:middle;line-height:1.6}
+.dt-weekend{background:var(--c-hours-bg);color:var(--c-hours)}
+.dt-holiday{background:var(--c-ot-bg);color:var(--c-ot)}
+.ot-noent{background:#FDECEA;color:#B71C1C;border:1px solid #F5C6CB;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;line-height:1.6}
+[data-theme="dark"] .ot-noent{background:#3B1C1F;color:#FFB4B4;border-color:#6B2B30}

@@ -311,6 +311,12 @@ function dataHealthIssues(){
   O.forEach(r => codeIssue("overtime", r));
   T.forEach(r => codeIssue("travel", r));
   O.forEach(r => { if(!(String(r.start || "").trim() && String(r.end || "").trim())) push("overtime", r, "Hours only — no start and end time", "warn"); });
+  // v285: overtime on a kind of day this person is not paid overtime for.
+  O.forEach(r => {
+    const t = dayTypeOf(r.date);
+    if(!otEntitled(r.employee, t.type))
+      push("overtime", r, t.type === "holiday" ? `Not paid overtime on holidays (${t.name})` : t.type === "weekend" ? "Not paid overtime on weekends" : "Not paid overtime on working days", "bad");
+  });
   // Overlaps: one person, one day, Daily Log and Overtime together. A shift
   // past midnight ends on the next day's clock, so its end counts as +24h.
   const by = {};
@@ -326,6 +332,13 @@ function dataHealthIssues(){
       for(let j = i + 1; j < list.length && list[j].s < list[i].e; j++){
         const a = list[i], b = list[j];
         if(a.r.id === b.r.id) continue;
+        // v285: on a weekend or holiday the whole day is overtime — the Daily
+        // Log records the work, the Overtime entry pays it — so the two are
+        // meant to cover the same hours (for someone paid overtime that day).
+        if(a.kind !== b.kind){
+          const t = dayTypeOf(a.r.date);
+          if(t.type !== "work" && otEntitled(a.r.employee, t.type)) continue;
+        }
         push(a.kind, a.r, `${a.r.start}–${a.r.end} ${DH_REC[a.kind]} overlaps ${b.r.start}–${b.r.end} ${DH_REC[b.kind]}`, "bad",
           {other:{kind:b.kind, id:b.r.id}});
       }
@@ -516,6 +529,12 @@ function renderHRReport(){
   }
   // ═══════ OVERTIME (Section 4) ═══════
   if(hv==="overtime"){
+  // v285: hours by kind of day first — what each hour is paid at depends on it.
+  { const _gOx = grp("O", state.overtime), _bd = otByDayRows(emps, _gOx);
+    if(_bd.rows.length) h+=`<div class="card">
+      <div class="sec-hdr">\u{1F5D3}\uFE0F Overtime by kind of day</div>
+      <p style="font-size:11px;color:var(--muted);margin:4px 0 10px;line-height:1.6">Weekends and holidays come from Settings \u203a Date &amp; Time; their rates from Finance.${(otRatesDiffer()||otMultFor("work")!==1)?" Paid hours = each hour \u00d7 its day\u2019s rate.":""}</p>
+      ${otByDayTableHTML(_bd, true)}</div>`; }
   h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Overtime by Employee</div>`;
   emps.forEach(emp=>{
@@ -528,7 +547,7 @@ function renderHRReport(){
       </div>
       ${my.length===0?`<div class="empty">No overtime</div>`:`<div class="tbl-wrap"><table class="tbl m-cards">
         <thead><tr><th>Date</th><th>Day</th><th>Hrs</th><th>Project</th><th>Location</th></tr></thead>
-        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${r.day||""}</td><td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td></tr>`).join("")}</tbody></table></div>`}
+        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${r.day||""}${otDayTag(r.date)?" "+otDayTag(r.date):""}</td><td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td></tr>`).join("")}</tbody></table></div>`}
       <div style="background:linear-gradient(135deg,#E65100,#BF360C);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between"><span>Subtotal</span><span>${fmtHM(sub)}</span></div>
     </div>`;
   });
