@@ -516,7 +516,7 @@ function _sparkline(vals,color){
   const mx=Math.max(...vals,0.0001), n=vals.length;
   const pts=vals.map((v,i)=>`${(i/(n-1)*100).toFixed(1)},${(26-(v/mx)*22).toFixed(1)}`).join(" ");
   return `<svg class="dsh-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
-    <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <polyline points="${pts}" fill="none" style="stroke:${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
   </svg>`;
 }
 // daily totals across the current range — feeds the sparklines
@@ -894,6 +894,14 @@ function renderDashboard(){
     if(pv) _acts.push({ic:"✅",t:`${pv} entr${pv===1?"y":"ies"} awaiting your approval`,
       m:"Review them before they reach payroll reports",go:"Approvals",c:"#2E7D32"});
   } }catch(e){}
+  // v284: Data health on the dashboard — the same check, period and people as
+  // the HR Report's Data health view, one tap away from it.
+  try{ if(isHR() && typeof dataHealthIssues==="function"){
+    const _dhx=dataHealthIssues(), _bad=_dhx.filter(x=>x.sev==="bad").length;
+    if(_dhx.length) _acts.push({ic:"\u{1FA7A}", t:`${_dhx.length} record${_dhx.length>1?"s":""} to check in Data health`,
+      m:_bad?`${_bad} must be fixed before the HR report is final`:"Missing project codes or times",
+      fn:"openDataHealth()", c:_bad?"var(--danger)":"var(--warn)"});
+  } }catch(e){}
   const hero=`<div class="card day-hero">
     <div class="dh-top">
       <div><div class="dh-greet">${_greet}${_fname?`, ${escapeHtml(_fname)}`:""} ${_gIcon}</div>
@@ -934,10 +942,10 @@ const _sum=(rows,f,rg)=>{
       ${_sparkline(series,accent)}
     </div>`;
   let h = (typeof partialDataNotice==="function"?partialDataNotice():"") + hero + exportBar + (isEmployee()&&typeof dashMyDay==="function"?dashMyDay():"") + `<div class="kpi-grid">
-    ${_kpi("#2E5FA3","Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(state.daily),"duration",_R),'daily')}
-    ${_kpi("#E65100","Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(state.overtime),"hours",_R),'overtime')}
-    ${_kpi("#2E7D32","Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(state.travel),"days",_R),'travel')}
-    ${_kpi("#6A1B9A","Per Diem",tPD,"money","IQD total",_pPD,tPD,_dailySeries(_mine(state.travel),"perDiem",_R),'perdiem')}
+    ${_kpi(dataColor("hours"),"Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(state.daily),"duration",_R),'daily')}
+    ${_kpi(dataColor("ot"),"Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(state.overtime),"hours",_R),'overtime')}
+    ${_kpi(dataColor("travel"),"Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(state.travel),"days",_R),'travel')}
+    ${_kpi(dataColor("perdiem"),"Per Diem",tPD,"money","IQD total",_pPD,tPD,_dailySeries(_mine(state.travel),"perDiem",_R),'perdiem')}
   </div>`;
   // ── the operational picture, above the historical charts ──
   if(!isEmployee()){
@@ -1678,7 +1686,7 @@ function renderDailyLog(){
         <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
           <span style="font-size:12px;font-weight:700;color:#BF360C">🕐 MANUAL DATE &amp; TIME IS ON</span>
           <span style="flex:1;min-width:150px;font-size:11px;color:#7A4A10">The app is using <strong>${today()}</strong>, not the real clock.</span>
-          <button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>
+          ${isAdmin()?`<button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>`:`<span style="font-size:11px;font-weight:700;color:#BF360C">Ask an admin to switch it back</span>`}
         </div>
       </div>` : "";
   _dlParkDraft();
@@ -1971,10 +1979,10 @@ function renderDailyLog(){
         </div>
       </div>
     </div>
-    <div class="btn-row">
+    <div class="btn-row form-savebar">
       <button class="btn btn-primary" onclick="saveDaily()">${dailyEditId?"Update":"Add Entry"}</button>
       ${(!dailyEditId && _dlFormHasContent(dailyForm))?`<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form">\u2715 Clear</button>`:""}
-      ${dailyEditId?`<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 Save & Add for Another Employee</button>`:""}
+      ${dailyEditId?`<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
     </div>
   </div>
 
@@ -2751,7 +2759,7 @@ function editDaily(id){
     window.scrollTo(0,0);
   }
 }
-async function delDaily(id){if(await uiConfirm("Delete this entry?")){await fbDelete("daily",id);toast("Deleted");}}
+async function delDaily(id){ await deleteWithUndo("daily", id, "Entry deleted"); }
 function cancelDaily(){dailyForm=null;dailyEditId=null;render();}
 Object.assign(window,{
   saveDaily,saveDailyAndNext,editDaily,delDaily,cancelDaily,
@@ -2763,6 +2771,103 @@ Object.defineProperty(window,'dailyLocFilter',{get:()=>dailyLocFilter,set:v=>dai
 Object.defineProperty(window,'dailyFilter',{get:()=>dailyFilter,set:v=>dailyFilter=v});
 Object.defineProperty(window,'dailyProjFilter',{get:()=>dailyProjFilter,set:v=>dailyProjFilter=v});
 Object.defineProperty(window,'dailyEntryNo',{get:()=>dailyEntryNo,set:v=>dailyEntryNo=v});
+
+// ═══ v284 · Drafts for Overtime and Travel ════════════════════════════════
+// The Daily Log has kept a half-written entry since v278; Overtime and Travel
+// lost theirs to a reload, a phone call or a crash. They now work the same
+// way: while a NEW entry is typed it is kept on this device; the next time
+// the app opens the form still starts empty and offers the unsaved entry —
+// Restore or Discard — but only to the person who wrote it. Saving clears it.
+const FORM_DRAFTS = {
+  ot:{key:"girek-draft-ot-v1", pend:"girek-draft-ot-pending-v1", tab:"Overtime", what:"overtime entry",
+      get:()=>otForm, editing:()=>!!otEditId, set:(v)=>{ otForm=v; }},
+  tr:{key:"girek-draft-tr-v1", pend:"girek-draft-tr-pending-v1", tab:"Travel", what:"travel entry",
+      get:()=>trForm, editing:()=>!!trEditId, set:(v)=>{ trForm=v; }},
+};
+const _fdTimers = {};
+function _fdHasContent(kind, f){
+  if(!f) return false;
+  const t = v => String(v||"").trim();
+  const common = projectList(f).length > 0 || !!t(f.location) || !!t(f.notes) || !!t(f.projectCode);
+  return kind==="ot" ? (common || !!t(f.start) || !!t(f.end))
+                     : (common || (!!t(f.days) && t(f.days)!=="1"));
+}
+function _fdMine(d){ const me=(state.profile&&state.profile.uid)||""; return !!d && (!d._draftUid || !me || d._draftUid===me); }
+function _fdRead(k){ try{ const s=localStorage.getItem(k); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+// Once per app session: an entry kept by an earlier session is set aside and offered.
+function _fdPark(kind){
+  const D=FORM_DRAFTS[kind], flag="_fdParked_"+kind;
+  if(window[flag]) return; window[flag]=true;
+  try{
+    const d=_fdRead(D.key);
+    localStorage.removeItem(D.key);
+    if(d && _fdHasContent(kind, d)) localStorage.setItem(D.pend, JSON.stringify(d));
+  }catch(e){}
+}
+function _fdSave(kind){
+  const D=FORM_DRAFTS[kind], f=D.get();
+  if(state.tab!==D.tab || !f || D.editing() || window._draftSuspend) return;
+  _fdPark(kind);
+  try{
+    if(!_fdHasContent(kind, f)){ localStorage.removeItem(D.key); return; }
+    localStorage.setItem(D.key, JSON.stringify({..._withoutId(f), _draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""}));
+  }catch(e){}
+}
+function _fdClear(kind){
+  const D=FORM_DRAFTS[kind];
+  clearTimeout(_fdTimers[kind]);
+  try{ localStorage.removeItem(D.key); }catch(e){}
+}
+function _fdOnEdit(){
+  const kind = state.tab==="Overtime" ? "ot" : state.tab==="Travel" ? "tr" : null;
+  if(!kind || window._draftSuspend) return;
+  clearTimeout(_fdTimers[kind]);
+  _fdTimers[kind] = setTimeout(()=>_fdSave(kind), 700);
+}
+document.addEventListener("input",  _fdOnEdit);
+document.addEventListener("change", _fdOnEdit);
+function _fdBanner(kind){
+  const D=FORM_DRAFTS[kind];
+  _fdPark(kind);
+  if(D.editing()) return "";
+  const d=_fdRead(D.pend);
+  if(!d || !_fdMine(d)) return "";
+  const at=d._draftAt ? new Date(d._draftAt) : null;
+  const when=(at && !isNaN(at.getTime()))
+    ? `${fmtDate(`${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`)} ${String(at.getHours()).padStart(2,"0")}:${String(at.getMinutes()).padStart(2,"0")}`
+    : (d.date ? fmtDate(d.date) : "");
+  const span = kind==="ot" ? [d.start, d.end].filter(Boolean).join("\u2013") : (d.days ? `${d.days} day${String(d.days)==="1"?"":"s"}` : "");
+  const what=[d.employee, projectList(d).join(", "), span].filter(Boolean).join(" \u00B7 ");
+  return `<div class="dl-draft">
+    <div class="dl-draft-t">\u{1F4DD} Unsaved ${escapeHtml(D.what)}${when ? ` \u00B7 <b>${escapeHtml(when)}</b>` : ""}</div>
+    ${what ? `<div class="dl-draft-s">${escapeHtml(what)}</div>` : ""}
+    <div class="dl-draft-a">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="fdRestore('${kind}')">\u21A9 Restore</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="fdDiscard('${kind}')">Discard</button>
+    </div>
+  </div>`;
+}
+window.fdRestore = async function(kind){
+  const D=FORM_DRAFTS[kind]; if(!D) return;
+  const d=_fdRead(D.pend);
+  if(!d || !_fdMine(d)){ render(); return; }
+  if(D.editing()) return toast("Finish or cancel the entry you are editing first");
+  const cur=D.get();
+  if(cur && _fdHasContent(kind, cur) &&
+     !(await uiConfirm(`Restore the unsaved ${D.what}?\n\nIt replaces what is on the form now.`, {okText:"Restore", danger:false}))) return;
+  const {_draftAt, _draftUid, ...form} = d;
+  D.set({...form, dateAuto:false});
+  try{ localStorage.removeItem(D.pend); }catch(e){}
+  _fdSave(kind);
+  render();
+  toast("Draft restored \u2713");
+};
+window.fdDiscard = function(kind){
+  const D=FORM_DRAFTS[kind]; if(!D) return;
+  try{ localStorage.removeItem(D.pend); }catch(e){}
+  render();
+  toast("Discarded");
+};
 
 // ═══════════════════════════════════════════════════════════════════════
 //  OVERTIME
@@ -2778,6 +2883,7 @@ function renderOvertime(){
 
   return `<div class="card">
     <div class="sec-hdr">${otEditId?"Edit":"Add"} Overtime</div>
+    ${_fdBanner("ot")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
         ${isEmployee()?`<select onchange="window.otForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.otForm.employee=this.value;render()"><option value="">— Select —</option>${empOptions.map(e=>`<option ${e===otForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
@@ -2794,9 +2900,9 @@ function renderOvertime(){
       ${placePicker("otForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
       <div class="field full"><label>Notes</label><input value="${escapeHtml(otForm.notes||"")}" oninput="window.otForm.notes=this.value" placeholder="Optional"></div>
     </div>
-    <div class="btn-row">
+    <div class="btn-row form-savebar">
       <button class="btn btn-primary" onclick="saveOT()">${otEditId?"Update":"Add"}</button>
-      ${otEditId?`<button class="btn btn-ghost" onclick="cancelOT()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveOTAndNext()" title="Save and keep date/hours/project to add same OT for another employee">💾 Save & Add for Another Employee</button>`:""}
+      ${otEditId?`<button class="btn btn-ghost" onclick="cancelOT()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveOTAndNext()" title="Save and keep date/hours/project to add same OT for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
     </div>
   </div>
 
@@ -2845,6 +2951,7 @@ async function saveOT(){
   });
   }
   const _wasEditOT=!!otEditId;
+  if(!_wasEditOT) _fdClear("ot");        // v284: the kept draft is now saved
   otForm=null;otEditId=null;
   render(); window.scrollTo({top:0,behavior:'smooth'});   // fresh blank form (missing render() left dead inputs)
   toast(_wasEditOT?"Updated ✓":"Saved ✓");
@@ -2870,12 +2977,13 @@ async function saveOTAndNext(){
   });
   }
   const savedEmp = otForm.employee;
+  _fdClear("ot");
   otForm = {...otForm, employee:""};
   render();
   saveToast(`Saved for ${savedEmp} ✓ — Select next employee`);
 }
 function editOT(id){const r=state.overtime.find(x=>x.id===id);if(r){otForm={...r,hours:String(r.hours||""),start:r.start||"",end:r.end||""};otEditId=id;render();window.scrollTo(0,0);}}
-async function delOT(id){if(await uiConfirm("Delete?")){await fbDelete("overtime",id);toast("Deleted");}}
+async function delOT(id){ await deleteWithUndo("overtime", id, "Overtime deleted"); }
 function cancelOT(){otForm=null;otEditId=null;render();}
 Object.assign(window,{saveOT,saveOTAndNext,editOT,delOT,cancelOT});
 window.updateOTDuration = function(){
@@ -2919,6 +3027,7 @@ function renderTravel(){
 
   return `<div class="card">
     <div class="sec-hdr">${trEditId?"Edit":"Add"} Travel</div>
+    ${_fdBanner("tr")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
         ${isEmployee()?`<select onchange="window.trForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.trForm.employee=this.value;render()"><option value="">— Select —</option>${empOptions.map(e=>`<option ${e===trForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
@@ -2936,10 +3045,10 @@ function renderTravel(){
       </select></div>
       <div class="field full"><label>Notes</label><input value="${escapeHtml(trForm.notes||"")}" oninput="window.trForm.notes=this.value" placeholder="Optional"></div>
     </div>
-    <div class="btn-row">
+    <div class="btn-row form-savebar">
       <button class="btn btn-primary" onclick="saveTr()">${trEditId?"Update":"Add"}</button>
-      ${trEditId?`<button class="btn btn-ghost" onclick="cancelTr()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveTrAndNext()" title="Save and keep date/days/project to add same travel for another employee">💾 Save & Add for Another Employee</button>`:""}
-      <span style="font-size:11px;color:var(--muted);align-self:center;margin-left:auto">Rate: 40,000 IQD/day</span>
+      ${trEditId?`<button class="btn btn-ghost" onclick="cancelTr()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveTrAndNext()" title="Save and keep date/days/project to add same travel for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
+      <span class="sb-note" style="font-size:11px;color:var(--muted);align-self:center;margin-left:auto">Rate: 40,000 IQD/day</span>
     </div>
   </div>
 
@@ -2988,6 +3097,7 @@ async function saveTr(){
     createdBy:state.profile.uid,
   });
   const _wasEditTr=!!trEditId;
+  if(!_wasEditTr) _fdClear("tr");        // v284: the kept draft is now saved
   trForm=null;trEditId=null;
   render(); window.scrollTo({top:0,behavior:'smooth'});
   toast(_wasEditTr?"Updated ✓":"Saved ✓");
@@ -3011,6 +3121,7 @@ async function saveTrAndNext(){
     createdBy:state.profile.uid,
   });
   const savedEmp = trForm.employee;
+  _fdClear("tr");
   trForm = {...trForm, employee:""};
   render();
   saveToast(`Saved for ${savedEmp} ✓ — Select next employee`);
@@ -3029,7 +3140,7 @@ function editTr(id){
   trForm={...r,days:String(r.days),dateTo:to||r.date,dateAuto:false};
   trEditId=id; render(); window.scrollTo(0,0);
 }
-async function delTr(id){if(await uiConfirm("Delete?")){await fbDelete("travel",id);toast("Deleted");}}
+async function delTr(id){ await deleteWithUndo("travel", id, "Travel deleted"); }
 function cancelTr(){trForm=null;trEditId=null;render();}
 Object.assign(window,{saveTr,saveTrAndNext,editTr,delTr,cancelTr});
 Object.defineProperty(window,'trForm',{get:()=>trForm,set:v=>trForm=v});
@@ -3210,7 +3321,7 @@ function renderLeaves(){
     </div>
     <div class="btn-row">
       <button class="btn btn-primary" onclick="saveLeave()">${leaveEditId?"Update":"Add Leave"}</button>
-      ${leaveEditId?`<button class="btn btn-ghost" onclick="cancelLeave()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveLeaveAndNext()" title="Save and keep dates/type to add same leave for another employee">💾 Save & Add for Another Employee</button>`:""}
+      ${leaveEditId?`<button class="btn btn-ghost" onclick="cancelLeave()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveLeaveAndNext()" title="Save and keep dates/type to add same leave for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
     </div>
   </div>
 
@@ -3348,9 +3459,7 @@ function editLeave(id){
     window.scrollTo(0,0);
   }
 }
-async function delLeave(id){
-  if(await uiConfirm("Delete this leave entry?")){ await fbDelete("leaves", id); toast("Deleted"); }
-}
+async function delLeave(id){ await deleteWithUndo("leaves", id, "Leave deleted"); }
 function cancelLeave(){ leaveForm = null; leaveEditId = null; render(); }
 Object.assign(window, {saveLeave, saveLeaveAndNext, editLeave, delLeave, cancelLeave});
 Object.defineProperty(window, 'leaveForm', {get:()=>leaveForm, set:v=>leaveForm=v, configurable:true});

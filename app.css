@@ -1761,3 +1761,59 @@ body:has(#moreSheet.open) #fab,body:has(#moreSheet.open) #fabSheet{display:none 
 [data-theme="dark"] .dh-bad{background:#3A2226;color:#FF8F8F}
 [data-theme="dark"] .dh-warn{background:#3A2C1C;color:#FFA366}
 [data-theme="dark"] .dh-info{background:#1B2740;color:#7FB3F0}
+
+/* ═══ v284 · Sticky Save bar on phones (Daily Log, Overtime, Travel) ═══
+   The Save button sat at the very end of a long form, below the fold. On a
+   phone it now rides along the bottom of the form card, just above the bottom
+   navigation, until the end of the form scrolls into view. It goes back into
+   the page while the keyboard is up, and the quick-add button steps aside. */
+@media (max-width:860px){
+  body.has-bnav .btn-row.form-savebar{--sbp:16px;position:sticky;bottom:var(--bnav-h,64px);z-index:30;flex-wrap:nowrap;gap:8px;
+    background:var(--card);margin:12px calc(-1 * var(--sbp)) calc(-1 * var(--sbp));padding:10px var(--sbp);
+    border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);box-shadow:0 -8px 18px -10px rgba(11,24,48,.35)}
+  body.has-bnav.kb-open .btn-row.form-savebar{position:static;box-shadow:none}
+  body.has-bnav .btn-row.form-savebar .btn{padding:10px 14px;white-space:nowrap;min-height:42px}
+  body.has-bnav .btn-row.form-savebar .sb-long,body.has-bnav .btn-row.form-savebar .sb-note{display:none}
+  body.has-bnav .btn-row.form-savebar .sb-short{display:inline}
+  body.has-savebar #fab,body.has-savebar #fabSheet{display:none!important}
+}
+[data-theme="dark"] body.has-bnav .btn-row.form-savebar{box-shadow:0 -8px 18px -10px rgba(0,0,0,.7)}
+/* the bar spans the card edge to edge, so it follows the card padding */
+@media (min-width:768px) and (max-width:860px){ body.has-bnav .btn-row.form-savebar{--sbp:20px} }
+@media (orientation:landscape) and (max-height:560px){ body.has-bnav .btn-row.form-savebar{--sbp:12px} }
+
+/* ═══ v284 · Undo after delete ═══ */
+#undoBar{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translate(-50%,14px);z-index:210;
+  display:flex;align-items:center;gap:14px;background:var(--navy);color:#fff;padding:7px 7px 7px 18px;border-radius:26px;
+  border:1px solid rgba(201,168,76,.55);box-shadow:0 10px 28px rgba(11,24,48,.35);font-size:13px;font-weight:700;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw;overflow:hidden}
+#undoBar.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#undoBar .ub-msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#undoBar .ub-btn{background:var(--gold);color:#13284A;border:none;border-radius:20px;padding:0 18px;min-height:40px;font:inherit;font-weight:800;cursor:pointer;flex:none}
+#undoBar .ub-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#undoBar::after{content:"";position:absolute;left:18px;right:18px;bottom:3px;height:2px;border-radius:2px;background:rgba(255,255,255,.4);transform-origin:left center;transform:scaleX(0)}
+#undoBar.run::after{animation:ubTick 5s linear forwards}
+@keyframes ubTick{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+body.has-bnav #undoBar{bottom:calc(var(--bnav-h,64px) + 12px)}
+@media (prefers-reduced-motion:reduce){#undoBar{transition:none}#undoBar.run::after{animation:none}}
+
+/* ═══ v284 · Readability ═══════════════════════════════════════════════════
+   1. Text set inline at 8–9.5px (76 places) reads at 11px on screen. Reports
+      are unaffected: they print from their own page with their own styles.
+      Chart labels inside SVG keep their size, so nothing collides.
+   2. The class-based captions and badges that were 9–9.5px follow.
+   3. Faint greys (#999, #aaa, #bbb, #9AA7B8) used for text darken to the
+      muted ink in light mode (2.9:1 → 5.2:1); dark mode already lifts them.
+   4. Round × and ✎ buttons drawn at 16–22px keep their look but answer to a
+      finger-sized area on touch screens. */
+@media screen{
+  :is([style*="font-size:8px"],[style*="font-size:8.5px"],[style*="font-size:9px"],[style*="font-size:9.5px"],[style*="font-size: 8px"],[style*="font-size: 9px"],[style*="font-size: 9.5px"]):not(text):not(tspan){font-size:11px!important}
+  .user-chip .role-badge,.an-kl,.dtl-fut,.ring-st,.ex-code,.ex-st,.hl-s,.hc-s{font-size:11px}
+  table.rsp td[data-l]::before{font-size:11px}
+  html:not([data-theme="dark"]) :is([style^="color:#999"],[style*=";color:#999"],[style*="; color:#999"],[style^="color:#aaa"],[style*=";color:#aaa"],[style*="; color:#aaa"],[style^="color:#bbb"],[style*=";color:#bbb"],[style*="; color:#bbb"],[style^="color:#9AA7B8"],[style*=";color:#9AA7B8"],[style*="; color:#9AA7B8"]){color:var(--muted)!important}
+}
+@media (pointer:coarse){
+  button:is([style*="width:16px"],[style*="width:18px"],[style*="width:20px"],[style*="width:22px"]):not([style*="position:absolute"]){position:relative}
+  button:is([style*="width:16px"],[style*="width:18px"],[style*="width:20px"],[style*="width:22px"])::after{content:"";position:absolute;inset:-8px}
+}
+.sb-short{display:none}

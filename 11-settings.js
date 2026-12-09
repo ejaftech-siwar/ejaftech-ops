@@ -40,6 +40,7 @@ window.applyManualDT=async function(){
   toast("🕐 Manual date & time applied ✓");
 };
 window.clearManualDT=async function(){
+  if(!isAdmin()) return toast("Only an admin can change the app clock");
   await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"auto",offsetMs:0});
   toast("🕐 Back to automatic time ✓");
 };

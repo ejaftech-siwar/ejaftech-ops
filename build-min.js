@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+/* ═══════════════════════════════════════════════════════════
+   GIRÊK MINIFIED BUILD  (v284)
+   Run from inside the package folder:   node build-min.js
+   Needs terser once:                    npm i --no-save terser@5
+
+   The 25 modules are written to be read: long comments explain why each
+   decision was made. That text is for the people who maintain the app, not
+   for the phones that run it, so index.html loads min/NN-name.js — the same
+   code with comments and spacing removed and local names shortened.
+
+   THE READABLE FILES STAY THE SOURCE OF TRUTH. Edit 01-core.js, never
+   min/01-core.js; then run this script. Each min file starts with a hash of
+   the source it came from, and audit-package.js refuses a package whose min
+   files no longer match their sources, so a forgotten rebuild cannot ship.
+
+   What is NOT changed: every global name (functions, top-level let/const) is
+   kept exactly, because onclick="..." strings and the other modules call them
+   by name; function names are kept for readable error reports; firebase-init.js
+   stays as it is (an ES module whose imports are relative to its own folder).
+   ═══════════════════════════════════════════════════════════ */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+let terser;
+try { terser = require("terser"); }
+catch (e) { console.error("terser is not installed — run:  npm i --no-save terser@5"); process.exit(1); }
+
+const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-reports.js",
+ "05-assets.js","06-database.js","07-instructions.js","08-clients.js","09-tasks-requests.js",
+ "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
+ "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
+ "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js"];
+
+const srcHash = (src) => crypto.createHash("sha256").update(src, "utf8").digest("hex").slice(0, 16);
+const VERSION = (/const APP_BUILD = "(v\d+)"/.exec(fs.readFileSync("12-exports.js", "utf8")) || [])[1] || "v?";
+
+(async () => {
+  fs.mkdirSync("min", { recursive: true });
+  // Nothing stale may linger: a module that was renamed or removed must not
+  // keep a minified twin that some old index.html could still load.
+  fs.readdirSync("min").filter(f => f.endsWith(".js") && !MODULES.includes(f))
+    .forEach(f => { fs.unlinkSync(path.join("min", f)); console.log(`  removed stale min/${f}`); });
+
+  let inBytes = 0, outBytes = 0;
+  for (const f of MODULES) {
+    const src = fs.readFileSync(f, "utf8");
+    const r = await terser.minify({ [f]: src }, {
+      ecma: 2020,
+      module: false,
+      toplevel: false,                  // globals keep their names
+      compress: { passes: 1, keep_fnames: true, keep_fargs: true },
+      mangle: { keep_fnames: true },
+      format: {
+        comments: false,
+        preamble: `/*! Girêk ${VERSION} · ${f} · src sha256:${srcHash(src)} · built by build-min.js from ../${f} — edit that file, then rebuild */`,
+      },
+    });
+    if (!r || typeof r.code !== "string" || !r.code.length) throw new Error(`terser returned nothing for ${f}`);
+    const out = r.code + "\n";
+    fs.writeFileSync(path.join("min", f), out, "utf8");
+    inBytes += Buffer.byteLength(src, "utf8"); outBytes += Buffer.byteLength(out, "utf8");
+    console.log(`  ${f.padEnd(24)} ${(Buffer.byteLength(src) / 1024).toFixed(0).padStart(5)} KB → ${(Buffer.byteLength(out) / 1024).toFixed(0).padStart(5)} KB`);
+  }
+  console.log(`\n  ${MODULES.length} modules: ${(inBytes / 1024).toFixed(0)} KB → ${(outBytes / 1024).toFixed(0)} KB (${Math.round(100 - outBytes * 100 / inBytes)}% smaller)`);
+})().catch(e => { console.error("BUILD FAILED:", e && e.message || e); process.exit(1); });

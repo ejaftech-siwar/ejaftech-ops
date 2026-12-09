@@ -1,21 +1,32 @@
 // Girêk — Service Worker
 // EJAF Technology — Operations Department
 // This file MUST sit next to index.html on the server (same folder),
-// alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, app.js
+// alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
+// minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v283';
+const CACHE = 'ejaftech-v284';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch
 // possible at all; without them the module imports fail and nothing boots.
 const SHELL = [
   './', './index.html', './manifest.json', './theme.css', './app.css', './firebase-init.js', './pwa-manifest.js',
-  './01-core.js','./02-report-engine.js','./03-dashboard-logs.js','./04-reports.js',
-  './05-assets.js','./06-database.js','./07-instructions.js','./08-clients.js',
-  './09-tasks-requests.js','./10-integrations.js','./11-settings.js','./12-exports.js','./13-fieldops.js','./14-finance.js','./15-invoicing.js','./16-advances.js','./17-risks.js','./18-performance.js',
-  './19-vehicles.js',
-  './20-refguide.js',
-  './21-rte.js','./22-pmx.js','./23-recs.js','./24-board.js','./25-screen-reports.js',
+  // v284: index.html loads the MINIFIED modules from min/ (build-min.js makes
+  // them from the readable NN-name.js files beside this worker), so those are
+  // what an offline launch needs.
+  './min/01-core.js','./min/02-report-engine.js','./min/03-dashboard-logs.js','./min/04-reports.js',
+  './min/05-assets.js','./min/06-database.js','./min/07-instructions.js','./min/08-clients.js',
+  './min/09-tasks-requests.js','./min/10-integrations.js','./min/11-settings.js','./min/12-exports.js',
+  './min/13-fieldops.js','./min/14-finance.js','./min/15-invoicing.js','./min/16-advances.js',
+  './min/17-risks.js','./min/18-performance.js','./min/19-vehicles.js','./min/20-refguide.js',
+  './min/21-rte.js','./min/22-pmx.js','./min/23-recs.js','./min/24-board.js',
+  './min/25-screen-reports.js',
+  // v284: the three typefaces ship with the app — precached so text looks the
+  // same on a first launch with no signal (fonts.css picks the files it needs).
+  './fonts/fonts.css','./fonts/inter-latin-wght-normal.woff2','./fonts/inter-latin-ext-wght-normal.woff2',
+  './fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2','./fonts/ibm-plex-sans-arabic-arabic-500-normal.woff2',
+  './fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2','./fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2',
+  './fonts/dm-serif-display-latin-400-normal.woff2','./fonts/dm-serif-display-latin-ext-400-normal.woff2',
   // If these exist in the repo they are precached and offline launch is
   // guaranteed; if not, the .catch() below simply skips them.
   './sdk/firebase-app.js','./sdk/firebase-auth.js','./sdk/firebase-firestore.js',

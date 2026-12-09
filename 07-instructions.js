@@ -168,9 +168,11 @@ function renderTechClassifications(){
   const workTypes = (state.techWorkTypes||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   const statuses  = (state.techStatuses||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   const cats2     = (state.techCategories||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+  // v284: Document Branding moved to its own Settings tab, Company & Reports.
+  if(window._techView==="brand") window._techView="types";
   const tv = window._techView || "types";
   const systems = (state.systemTypes||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
-  let h = _pills('_techView',[{id:"types",ic:"🔧",lb:"Work Types"},{id:"statuses",ic:"📊",lb:"Statuses"},{id:"categories",ic:"📁",lb:"Categories"},{id:"systems",ic:"🧩",lb:"Systems"},{id:"checks",ic:"📋",lb:"Check Lists"},{id:"device",ic:"📱",lb:"This Device"},{id:"brand",ic:"🏷️",lb:"Document Branding"},{id:"green",ic:"🌱",lb:"Sustainability"}]);
+  let h = _pills('_techView',[{id:"types",ic:"🔧",lb:"Work Types"},{id:"statuses",ic:"📊",lb:"Statuses"},{id:"categories",ic:"📁",lb:"Categories"},{id:"systems",ic:"🧩",lb:"Systems"},{id:"checks",ic:"📋",lb:"Check Lists"},{id:"device",ic:"📱",lb:"This Device"},{id:"green",ic:"🌱",lb:"Sustainability"}]);
   // ── This Device (v189) ──────────────────────────────────────────────
   // Appearance, notification permission and offline readiness were three
   // separate cards buried in the Profile screen. They share one trait that
@@ -179,92 +181,6 @@ function renderTechClassifications(){
   // so, and explains why changing them affects nobody else.
   if(tv==="device") return h + thisDeviceBody();
 
-  // ── Document Branding (v206) ────────────────────────────────────────
-  // What every exported document says about itself. Kept beside the other
-  // company-wide classifications rather than in personal settings, because a
-  // report footer is a company decision, not a preference.
-  if(tv==="brand"){
-    if(!isAdmin()) return h + `<div class="card"><div class="empty">Admin only.</div></div>`;
-    const b=brandDraft();
-    const F=(k,label,ph,note)=>`<div class="field" style="grid-column:1/-1">
-      <label>${escapeHtml(label)}</label>
-      <input value="${escapeHtml(String(b[k]==null?"":b[k]))}" oninput="brandSet(${jsArg(k)},this.value)" placeholder="${escapeHtml(ph||"")}">
-      ${note?`<div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">${note}</div>`:""}
-    </div>`;
-    const SW=(k,label,note)=>`<div class="field" style="grid-column:1/-1">
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600">
-        <input type="checkbox" ${b[k]?"checked":""} onchange="brandSet(${jsArg(k)},this.checked)">
-        ${escapeHtml(label)}
-      </label>
-      ${note?`<div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">${note}</div>`:""}
-    </div>`;
-    return h + `
-    <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">
-      <div style="font-size:12px;color:var(--muted);line-height:1.7">
-        These lines appear on <strong>every</strong> exported document \u2014 PDF and Word alike. A report you send to a client is your company's document, so nothing here is fixed: clear a field to remove that line entirely.
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="sec-hdr">\u{1F4C4} Header</div>
-      ${SW("showSubtitle","Show a subtitle under the report title","Turn this off for a header that carries only the report name and your logo.")}
-      ${b.showSubtitle?F("subtitle","Subtitle","e.g. EJAF Technology \u00b7 Operations",
-        "Printed in small type beneath the report title."):""}
-    </div>
-
-    <div class="card">
-      <div class="sec-hdr">\u{1F4CB} Footer</div>
-      ${F("footerLeft","Left footer","e.g. EJAF Technology","The first line at the bottom left of every page.")}
-      ${SW("showFooterNote","Show a generation note","")}
-      ${b.showFooterNote?F("footerNote","Generation note","e.g. Automatically generated",""):""}
-      ${SW("showFooterRight","Show a line at the bottom right","The document reference number always prints here, with or without this text.")}
-      ${b.showFooterRight?F("footerRight","Right footer","e.g. Powered by Siwar",""):""}
-    </div>
-
-    <div class="card">
-      <div class="sec-hdr">\u{1F512} Confidentiality</div>
-      ${SW("confidential","Mark documents confidential",
-        "Off by default and deliberately so. A mark that appears on every routine maintenance sheet is ignored within a week \u2014 and then it carries no weight on the document where it genuinely matters. Switch it on when the content warrants it.")}
-      ${b.confidential?F("confidentialText","Wording","Confidential",
-        "e.g. \u201cConfidential\u201d, \u201cCommercial in Confidence\u201d, \u201c\u0633\u0631\u064a\u201d."):""}
-    </div>
-
-    <div class="card">
-      <div class="sec-hdr">\u270D\uFE0F Sign-off on HR reports</div>
-      ${SW("showSignoff","Print a sign-off at the end of HR reports",
-        "HR, Employee, Location and custom-period reports. \u201cPrepared by\u201d is whoever exports the report \u2014 their Display Name and Job Title come from Settings \u2192 Users.")}
-      ${b.showSignoff?F("approverName","Approved by \u2014 name","e.g. Waseem Shweiky","Clear it to print the \u201cPrepared by\u201d box alone."):""}
-      ${b.showSignoff?F("approverTitle","Approved by \u2014 title","e.g. Manager","Printed under the name, before the company."):""}
-    </div>
-
-    <div class="card">
-      <div class="sec-hdr">\u{1F441}\uFE0F Preview</div>
-      <div style="border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden">
-        <div style="padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface-2)">
-          <div style="font-size:13px;font-weight:700;color:var(--ink-brand)">INCIDENT REPORT</div>
-          <div id="bpSub" style="font-size:10px;color:var(--muted);margin-top:2px">${(b.showSubtitle && String(b.subtitle||"").trim())?escapeHtml(String(b.subtitle).trim()):""}</div>
-        </div>
-        <div style="padding:18px 12px;text-align:center;font-size:11px;color:var(--muted)">\u2026 report body \u2026</div>
-        <div style="display:flex;gap:10px;padding:9px 12px;border-top:1px solid var(--line);font-size:9.5px;color:var(--muted);flex-wrap:wrap">
-          <div id="bpLeft" style="flex:1;min-width:140px;line-height:1.6">${brandFooterLeft()||"<em>(empty)</em>"}</div>
-          <div id="bpRight" style="text-align:right">${(b.showFooterRight && String(b.footerRight||"").trim())?escapeHtml(String(b.footerRight).trim())+" \u00b7 ":""}INC-2026-0001</div>
-        </div>
-      </div>
-      <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="brandReset()">Reset to the defaults</button>
-    </div>
-
-    <div class="card brand-save${brandDirty()?" dirty":""}">
-      ${brandDirty()
-        ? `<div style="font-size:12px;color:#8F6E22;line-height:1.7;margin-bottom:10px">
-             \u270e You have unsaved changes. Nothing on any report changes until you save \u2014 and when you do, it changes for everyone.
-           </div>
-           <div style="display:flex;gap:8px;flex-wrap:wrap">
-             <button class="btn btn-primary" onclick="brandSave()">Save changes</button>
-             <button class="btn btn-secondary" onclick="brandDiscard()">Discard</button>
-           </div>`
-        : `<div style="font-size:12px;color:var(--muted);line-height:1.7">\u2713 Saved. Every report will use the wording shown above.</div>`}
-    </div>`;
-  }
 
   // ── Sustainability factors (v216) ───────────────────────────────────
   // Published as editable defaults on purpose. A carbon figure derived from a
@@ -782,6 +698,97 @@ window.brandReset = async function(){
   catch(e){ toast("Could not save: "+(e&&e.message||e)); }
 };
 
+// ── Settings \u2192 Company & Reports (v284) ────────────────────────────
+// Document Branding used to be the seventh pill inside Technical Classifications,
+// where nobody looking for "the name on the report" would think to look. What
+// every exported document says about the company now has its own tab.
+function brandViewHTML(){
+  const b=brandDraft();
+  const F=(k,label,ph,note)=>`<div class="field" style="grid-column:1/-1">
+    <label>${escapeHtml(label)}</label>
+    <input value="${escapeHtml(String(b[k]==null?"":b[k]))}" oninput="brandSet(${jsArg(k)},this.value)" placeholder="${escapeHtml(ph||"")}">
+    ${note?`<div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">${note}</div>`:""}
+  </div>`;
+  const SW=(k,label,note)=>`<div class="field" style="grid-column:1/-1">
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600">
+      <input type="checkbox" ${b[k]?"checked":""} onchange="brandSet(${jsArg(k)},this.checked)">
+      ${escapeHtml(label)}
+    </label>
+    ${note?`<div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">${note}</div>`:""}
+  </div>`;
+  return `
+  <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">
+    <div style="font-size:12px;color:var(--muted);line-height:1.7">
+      These lines appear on <strong>every</strong> exported document \u2014 PDF and Word alike. A report you send to a client is your company's document, so nothing here is fixed: clear a field to remove that line entirely.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr">\u{1F4C4} Header</div>
+    ${SW("showSubtitle","Show a subtitle under the report title","Turn this off for a header that carries only the report name and your logo.")}
+    ${b.showSubtitle?F("subtitle","Subtitle","e.g. EJAF Technology \u00b7 Operations",
+      "Printed in small type beneath the report title."):""}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr">\u{1F4CB} Footer</div>
+    ${F("footerLeft","Left footer","e.g. EJAF Technology","The first line at the bottom left of every page.")}
+    ${SW("showFooterNote","Show a generation note","")}
+    ${b.showFooterNote?F("footerNote","Generation note","e.g. Automatically generated",""):""}
+    ${SW("showFooterRight","Show a line at the bottom right","The document reference number always prints here, with or without this text.")}
+    ${b.showFooterRight?F("footerRight","Right footer","e.g. Powered by Siwar",""):""}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr">\u{1F512} Confidentiality</div>
+    ${SW("confidential","Mark documents confidential",
+      "Off by default and deliberately so. A mark that appears on every routine maintenance sheet is ignored within a week \u2014 and then it carries no weight on the document where it genuinely matters. Switch it on when the content warrants it.")}
+    ${b.confidential?F("confidentialText","Wording","Confidential",
+      "e.g. \u201cConfidential\u201d, \u201cCommercial in Confidence\u201d, \u201c\u0633\u0631\u064a\u201d."):""}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr">\u270D\uFE0F Sign-off on HR reports</div>
+    ${SW("showSignoff","Print a sign-off at the end of HR reports",
+      "HR, Employee, Location and custom-period reports. \u201cPrepared by\u201d is whoever exports the report \u2014 their Display Name and Job Title come from Settings \u2192 Users.")}
+    ${b.showSignoff?F("approverName","Approved by \u2014 name","e.g. Waseem Shweiky","Clear it to print the \u201cPrepared by\u201d box alone."):""}
+    ${b.showSignoff?F("approverTitle","Approved by \u2014 title","e.g. Manager","Printed under the name, before the company."):""}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr">\u{1F441}\uFE0F Preview</div>
+    <div style="border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden">
+      <div style="padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface-2)">
+        <div style="font-size:13px;font-weight:700;color:var(--ink-brand)">INCIDENT REPORT</div>
+        <div id="bpSub" style="font-size:10px;color:var(--muted);margin-top:2px">${(b.showSubtitle && String(b.subtitle||"").trim())?escapeHtml(String(b.subtitle).trim()):""}</div>
+      </div>
+      <div style="padding:18px 12px;text-align:center;font-size:11px;color:var(--muted)">\u2026 report body \u2026</div>
+      <div style="display:flex;gap:10px;padding:9px 12px;border-top:1px solid var(--line);font-size:9.5px;color:var(--muted);flex-wrap:wrap">
+        <div id="bpLeft" style="flex:1;min-width:140px;line-height:1.6">${brandFooterLeft()||"<em>(empty)</em>"}</div>
+        <div id="bpRight" style="text-align:right">${(b.showFooterRight && String(b.footerRight||"").trim())?escapeHtml(String(b.footerRight).trim())+" \u00b7 ":""}INC-2026-0001</div>
+      </div>
+    </div>
+    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="brandReset()">Reset to the defaults</button>
+  </div>
+
+  <div class="card brand-save${brandDirty()?" dirty":""}">
+    ${brandDirty()
+      ? `<div style="font-size:12px;color:#8F6E22;line-height:1.7;margin-bottom:10px">
+           \u270e You have unsaved changes. Nothing on any report changes until you save \u2014 and when you do, it changes for everyone.
+         </div>
+         <div style="display:flex;gap:8px;flex-wrap:wrap">
+           <button class="btn btn-primary" onclick="brandSave()">Save changes</button>
+           <button class="btn btn-secondary" onclick="brandDiscard()">Discard</button>
+         </div>`
+      : `<div style="font-size:12px;color:var(--muted);line-height:1.7">\u2713 Saved. Every report will use the wording shown above.</div>`}
+  </div>`;
+}
+function renderCompanyReports(){
+  if(!isAdmin()) return `<div class="card"><div class="empty">Admin only.</div></div>`;
+  return `<div class="card" style="padding:12px 14px"><div class="card-title" style="margin:0">\u{1F3E2} Company &amp; Reports</div></div>` + brandViewHTML();
+}
+Object.assign(window,{renderCompanyReports, brandViewHTML});
+
 // ── Settings \u2192 This Device : a tab in its own right, reachable by everyone ──
 // The ordinary employee could never open Technical Classifications, so the
 // device controls they DO need \u2014 update the app, choose a palette, dark mode,
@@ -834,9 +841,11 @@ function thisDeviceBody(){
         </button>`;}).join("")}
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap">
-      <span style="font-size:11px;color:var(--muted)">Night shift?</span>
-      <button class="btn btn-sm btn-secondary" onclick="toggleTheme();render()">\u{1F319} Toggle dark mode</button>
-      <span style="font-size:10px;color:var(--muted)">Dark overrides the palette while it is on.</span>
+      <span style="font-size:11px;color:var(--muted)">Light or dark</span>
+      ${(()=>{ const tp=(typeof themePref==="function")?themePref():"auto";
+        const B=(id,ic,lb)=>`<button type="button" class="btn btn-sm ${tp===id?"btn-primary":"btn-ghost"}" aria-pressed="${tp===id}" onclick="setThemePref('${id}');render()">${tp===id?"\u2713 ":""}${ic} ${lb}</button>`;
+        return `<span role="group" aria-label="Light or dark" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B("light","\u2600\uFE0F","Light")}${B("dark","\u{1F319}","Dark")}${B("auto","\u{1F4F1}","Auto")}</span>`; })()}
+      <span style="font-size:10px;color:var(--muted)">Auto follows your phone's setting. Dark overrides the palette while it is on.</span>
     </div>
   </div>
   ${isAdmin()?(()=>{ const src=(window.__fb&&window.__fb.sdkSource)||"unknown";

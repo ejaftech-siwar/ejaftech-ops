@@ -164,8 +164,8 @@ function reportBrandName(){
 // HR documents are signed on paper: the person who prepared the report and the
 // manager who approves it. The approver is named here, once. Drawn as a table
 // with its own styles so the Word and Excel versions carry it too.
-// v283: both are now set in Settings \u2192 Technical Classifications \u2192 Document
-// Branding \u2192 Sign-off; these are only the defaults.
+// v283/v284: both are set in Settings \u2192 Company & Reports \u2192 Sign-off;
+// these are only the defaults.
 const REPORT_APPROVER = {name:"Waseem Shweiky", title:"Manager"};
 function reportSignoffHTML(opts){
   const o = opts || {};
@@ -401,7 +401,7 @@ function rptProjectHoursBox(rows, field, title, color){
   }
   const total = items.reduce((a, x) => a + x.value, 0);
   return rptChartBox(title || "Hours by project", `${fmtHM(total)} across ${nProj} projects`,
-    rptBarsSVG(items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || "#2E5FA3", aria:title || "Hours by project"}));
+    rptBarsSVG(items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || DATA_COLORS.hours, aria:title || "Hours by project"}));
 }
 // A figure over time as columns (day, week or month by the span).
 function rptOverTimeBox(rows, field, what, color, from, to){
@@ -412,7 +412,7 @@ function rptOverTimeBox(rows, field, what, color, from, to){
   const pk = nz.reduce((m, x) => x.value > m.value ? x : m, nz[0]);
   const total = nz.reduce((a, x) => a + x.value, 0);
   return rptChartBox(`${what} by ${b.unit}`, `${fmtHM(total)} in total · highest ${fmtHM(pk.value)}, ${b.unit === "week" ? "week of " : ""}${pk.label}`,
-    rptColsSVG(b.items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || "#E65100", tick:v => `${+v.toFixed(1)}h`, aria:`${what} by ${b.unit}`}));
+    rptColsSVG(b.items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || DATA_COLORS.ot, tick:v => `${+v.toFixed(1)}h`, aria:`${what} by ${b.unit}`}));
 }
 Object.assign(window, {rptBarsSVG, rptColsSVG, rptBuckets, rptChartBox, rptChartRow, rptProjectHoursBox, rptOverTimeBox});
 
@@ -478,10 +478,12 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
     .kv{font-size:19pt;font-weight:700;margin-top:3px;line-height:1.1}
     .ks{font-size:8.5pt;color:#6B7B8F;margin-top:2px}
     .kb{border-color:#03308B}.kb .kv{color:#03308B}
-    .ko{border-color:#E65100}.ko .kv{color:#E65100}
-    .kg{border-color:#2e7d32}.kg .kv{color:#2e7d32}
-    .kp{border-color:#6A1B9A}.kp .kv{color:#6A1B9A}
-    .krd{border-color:#C62828}.krd .kv{color:#C62828}
+    /* v284: the data colours, defined once in DATA_COLORS (01-core.js) */
+    .kh{border-color:${DATA_COLORS.hours}}.kh .kv{color:${DATA_COLORS.hours}}
+    .ko{border-color:${DATA_COLORS.ot}}.ko .kv{color:${DATA_COLORS.ot}}
+    .kg{border-color:${DATA_COLORS.travel}}.kg .kv{color:${DATA_COLORS.travel}}
+    .kp{border-color:${DATA_COLORS.perdiem}}.kp .kv{color:${DATA_COLORS.perdiem}}
+    .krd{border-color:${DATA_COLORS.leave}}.krd .kv{color:${DATA_COLORS.leave}}
 
     /* TABLES */
     table{width:100%;border-collapse:collapse;margin:10px 0;font-size:9.5pt;border-radius:8px;overflow:hidden}
@@ -630,9 +632,8 @@ function brandLink(){
   </div>`;
 }
 window.gotoBranding = function(){
-  window._techView="brand";
-  if(typeof switchTab==="function") switchTab("Technical Classifications");
-  else { state.tab="Technical Classifications"; render(); }
+  if(typeof switchTab==="function") switchTab("Company & Reports");
+  else { state.tab="Company & Reports"; render(); }
 };
 // The company name for a spreadsheet banner. Taken from the branding settings
 // rather than hard-coded, so it follows whatever the company calls itself.
@@ -1434,7 +1435,7 @@ async function exportPDF(){
 
   // KPI Cards
   const kpiCards=`<div class="kr">
-    <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tot("total"))}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>
+    <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tot("total"))}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>
     <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(tot("ot"))}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>
     <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(tot("tDays"))}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>
     <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(tot("pd"))}</div><div class="ks">IQD total</div></div>
@@ -1534,7 +1535,7 @@ async function exportPDF(){
   const _empSet = new Set(emps);
   const _hrCharts = rptChartRow([
     rptProjectHoursBox(apprFilter(applyReportFilters(state.daily)).filter(r=>_empSet.has(r.employee)), "duration", "Hours by project"),   // same rows as Total Hours
-    rptOverTimeBox(applyReportFilters(state.overtime).filter(r=>_empSet.has(r.employee)), "hours", "Overtime", "#E65100", getPeriodFrom(), getPeriodTo())
+    rptOverTimeBox(applyReportFilters(state.overtime).filter(r=>_empSet.has(r.employee)), "hours", "Overtime", DATA_COLORS.ot, getPeriodFrom(), getPeriodTo())
   ]);
   // v281: the same rows the blocks above list, charged to project \u203a code
   const _chargeHTML = chargeTableHTML(

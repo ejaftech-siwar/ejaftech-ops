@@ -1,5 +1,5 @@
 /* Girêk — design tokens: colors, fonts, radius, shadows */
-:root{--navy:#1B3A6B;--navy-2:#2E5FA3;--gold:#C9A84C;--gold-2:#B58E2E;--bg:#F5F8FC;--card:#FFFFFF;--line:#D6E4F0;--text:#1A1A2E;--muted:#6B7B8F;--green:#2E7D32;--green-bg:#E8F2E8;--orange:#E65100;--orange-bg:#FCEAE0;--purple:#6A1B9A;--purple-bg:#F0E8F7;--yellow:#FFF2CC;--yellow-text:#7F6000;--red:#C0392B;--shadow:0 2px 12px rgba(27,58,107,0.08);--shadow-lg:0 8px 28px rgba(27,58,107,0.15);--radius:14px;--radius-sm:8px;--shadow-sm:0 1px 4px rgba(27,58,107,0.06);
+:root{--navy:#1B3A6B;--navy-2:#2E5FA3;--gold:#C9A84C;--gold-2:#B58E2E;--bg:#F5F8FC;--card:#FFFFFF;--line:#D6E4F0;--text:#1A1A2E;--muted:#5F6E82;--green:#2E7D32;--green-bg:#E8F2E8;--orange:#E65100;--orange-bg:#FCEAE0;--purple:#6A1B9A;--purple-bg:#F0E8F7;--yellow:#FFF2CC;--yellow-text:#7F6000;--red:#C0392B;--shadow:0 2px 12px rgba(27,58,107,0.08);--shadow-lg:0 8px 28px rgba(27,58,107,0.15);--radius:14px;--radius-sm:8px;--shadow-sm:0 1px 4px rgba(27,58,107,0.06);
 
   /* ═══ SCALES (v141) ═══════════════════════════════════════════════════
      Measured from the codebase, not invented: 145 distinct font sizes and
@@ -7,7 +7,7 @@
      used, so nothing shifts by more than 2px while everything lines up. */
   --r-xs:4px;  --r-sm:8px;  --r-md:12px; --r-lg:16px; --r-pill:999px;
   --s-1:4px;   --s-2:8px;   --s-3:12px;  --s-4:16px;  --s-5:24px;  --s-6:32px;
-  --f-2xs:9px; --f-xs:10px; --f-sm:11px; --f-md:12px; --f-lg:13px;
+  --f-2xs:11px; --f-xs:10px;   /* v284: 2xs raised from 9px — nothing on screen below 10px */ --f-sm:11px; --f-md:12px; --f-lg:13px;
   --f-xl:14px; --f-2xl:16px; --f-3xl:18px; --f-4xl:22px; --f-5xl:28px;
 
   /* ═══ SEMANTIC COLOURS ════════════════════════════════════════════════
@@ -107,3 +107,27 @@
   --surface-2:#182135;
 }
 html{transition:background-color .25s ease}
+
+
+/* ═══ DATA COLOURS (v284) ═════════════════════════════════════════════════
+   One colour per kind of record, defined here once and used by the screens,
+   the charts and the reports: hours blue, overtime orange, travel green,
+   per diem purple, leave red. Dark mode gets its own steps of the same hues,
+   chosen for 6:1 or better on the dark card. A colour never carries the
+   meaning alone — every tile and chart names what it shows — because orange
+   and green sit close together for red-green colour blindness. Reports print
+   on white and take the light values from DATA_COLORS in 01-core.js. */
+:root{
+  --c-hours:#2E5FA3;   --c-hours-bg:#EEF4FF;
+  --c-ot:#E65100;      --c-ot-bg:#FFF3E0;
+  --c-travel:#2E7D32;  --c-travel-bg:#E8F5E9;
+  --c-perdiem:#6A1B9A; --c-perdiem-bg:#F3E8FF;
+  --c-leave:#C62828;   --c-leave-bg:#FDECEA;
+}
+[data-theme="dark"]{
+  --c-hours:#8FB4E8;   --c-hours-bg:#1C2D47;
+  --c-ot:#FFA366;      --c-ot-bg:#3A2614;
+  --c-travel:#7CDA8C;  --c-travel-bg:#18331F;
+  --c-perdiem:#CE93E8; --c-perdiem-bg:#2F1E3D;
+  --c-leave:#FF8F8F;   --c-leave-bg:#3B1C1F;
+}

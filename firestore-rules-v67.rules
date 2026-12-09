@@ -1,0 +1,547 @@
+rules_version = '2';
+
+// ═══════════════════════════════════════════════════════════════════════
+//  Girêk — Firestore Security Rules
+//  EJAF Technology · Operations Department
+//
+//  v67 (app v284) — ROLE-AWARE WRITES. Until v66 most collections accepted a
+//  write from anyone signed in, so a client account, or an employee calling
+//  Firestore directly, could change settings, projects, permissions or their
+//  own role. v67 lets each role write exactly what the app lets it write:
+//
+//    · users            Only an admin creates, deletes or edits a profile.
+//                       A user may change only their own session fields and
+//                       photo, so nobody can raise their own role or rights.
+//                       HR may set the branch field (branch bulk-assign).
+//    · settings         Admin only. Exception: scheduledReports, which the
+//                       managers the admin named may edit (not the list of
+//                       managers itself).
+//    · employeePermissions, workCategories, tech lists, clients,
+//      WhatsApp/email contacts, counters        Admin only.
+//    · workTasks        Admin, plus the IT role may ADD a task (as the app).
+//    · projects, departments, branches, locations, nametagEmployees
+//                       Admin, HR, Manager and Support.
+//    · daily, overtime, travel, leaves, devices, incidents, vehicles,
+//      vehicleJobs, savedReports, reportAssets, expenseReports
+//                       Staff only — a client account can no longer write
+//                       them. Only a reviewer (Admin/HR/Support) may mark a
+//                       daily entry approved or returned; only an admin may
+//                       approve, return or settle an expense claim.
+//    · overtime, travel, leaves, expense claims, advances, expenses,
+//      invoices, quotes, variations, risks, parts, vehicles, permissions,
+//      name tags        No longer readable by client accounts (the app
+//                       stopped loading them for clients in v284).
+//    · pmSchedules      Staff may now close a maintenance round from the
+//                       daily log (lastDone / history / roundDone only).
+//    · trash            Unchanged, except that whoever deleted a record may
+//                       remove its bin copy once the record is back — this
+//                       is what the 5-second "Undo" does.
+//    · reportCounters, reportLog   Anyone signed in still writes them (every
+//                       export numbers and logs itself); only an admin deletes.
+//
+//  Roles are read case-insensitively and match the app: owner = admin,
+//  manager = hr. A signed-in account with no profile document is treated as
+//  nobody — the app already refuses to open for it.
+//
+//  ROLLBACK: v66 is unchanged and can be republished at any time.
+//
+//  v66 — added: reportAssets (Technical Reference Guide pages, app v272)
+//  v65 — added: vehicles, vehicleJobs (fleet register, app v261)
+//  v64 — added: savedReports (saved report generators, app v251)
+//  v63 — added: risks (risk register, app v211)
+//  v62 — added: advances, expenseReports (work advances + claims, app v187)
+//  v61 — added: invoices (billing, receipts, retention, app v184)
+//  v60 — added: expenses (project expense ledger, app v182)
+//  v59 — added: quotes, variations (commercial documents, app v179)
+//  v58 — added: parts (spare-parts catalogue, app v174)
+//  v57 — added: systemChecks (editable inspection check lists, app v126)
+//  v56 — added: publicShares (no-login live client share links, app v116)
+//  v55 — added: incidents · systemTypes (Incident register + Systems, app v113)
+//  v54 — added: trash (Recycle Bin, app v97)
+//  v53 — added: pmSchedules (Preventive Maintenance, app v85)
+//  v52: users may UPDATE THEIR OWN doc (profile photo, live session fields)
+//  v51: task delete opened to assigners (app enforces assigner-or-admin)
+//  v50 added: tasks · notifications
+//  (v49 added: clientPermissions · deviceEditSuggestions · requestStatuses · projectStatuses)
+// ═══════════════════════════════════════════════════════════════════════
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helper functions ──
+    function isAuth() {
+      return request.auth != null;
+    }
+    function hasProfile() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    // Same reading as getUserRole() in the app: trimmed, lower-case.
+    function myRole() {
+      return string(myProfile().get('role', '')).lower().trim();
+    }
+    function isAdmin() {
+      return hasProfile() && myRole() in ['admin', 'owner'];
+    }
+    // The app's isHR(): admin, hr (or manager) and support.
+    function isHRStaff() {
+      return hasProfile() && myRole() in ['admin', 'owner', 'hr', 'manager', 'support'];
+    }
+    // Everyone who works for the company: every role except client.
+    function isStaff() {
+      return hasProfile() && myRole() != 'client';
+    }
+    function isIT() {
+      return hasProfile() && myRole() == 'it';
+    }
+    // Fields an update actually changes (only valid on updates).
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Daily entries: only a reviewer may approve or return one. Anyone else
+    // may submit it, or carry its current state forward unchanged (editing
+    // an entry keeps its state, exactly as the app does).
+    function dailyApprovalOK() {
+      return isHRStaff()
+        || request.resource.data.get('approval', '') in ['', 'submitted']
+        || (resource != null
+            && request.resource.data.get('approval', '') == resource.data.get('approval', ''));
+    }
+
+    // Expense claims: only an admin approves, returns or settles. Staff may
+    // keep a draft, submit it, or save it again without changing its status.
+    function claimStatusOK() {
+      return request.resource.data.get('status', 'draft') in ['draft', 'submitted']
+        || (resource != null
+            && request.resource.data.get('status', 'draft') == resource.data.get('status', 'draft'));
+    }
+
+    // Scheduled reports: the managers the admin named may change the
+    // schedule, but not the list of managers.
+    function isSchedManager() {
+      return isStaff()
+        && resource != null
+        && request.resource != null
+        && resource.data.get('managers', []).hasAny([request.auth.uid, myProfile().get('employeeName', '')])
+        && !changedKeys().hasAny(['managers']);
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  USERS
+    //  Read by everyone signed in (names, photos, presence). Only an admin
+    //  creates, edits or deletes a profile — saveUser signs back in as the
+    //  admin before writing a new user's profile for exactly this reason.
+    //  A user may update their own session fields and photo, nothing else.
+    //  HR may set the branch field (Branches → assign everyone to a branch).
+    // ═══════════════════════════════════════════════════════════════════
+    match /users/{id} {
+      allow read: if isAuth();
+      allow create: if isAdmin();
+      allow update: if isAdmin()
+        || (request.auth != null && request.auth.uid == id
+            && changedKeys().hasOnly(['activeSession', 'activeSessionLabel', 'activeSessionAt', 'photoData']))
+        || (isHRStaff() && changedKeys().hasOnly(['branch']));
+      allow delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  DAILY WORK LOG + HR RECORDS
+    //  Written by staff (not clients). The daily log stays readable by a
+    //  client because the client portal shows work on their project; the
+    //  HR records are staff-only.
+    //
+    //  Ownership is not enforced per record on purpose: crew entries are
+    //  logged by a foreman for several people, and createdBy holds the LAST
+    //  person who saved the entry, so an owner rule would lock people out
+    //  of corrections the app allows.
+    // ═══════════════════════════════════════════════════════════════════
+    match /daily/{id} {
+      allow read: if isAuth();
+      allow create, update: if isStaff() && dailyApprovalOK();
+      allow delete: if isStaff();
+    }
+    match /overtime/{id} {
+      allow read, write: if isStaff();
+    }
+    match /travel/{id} {
+      allow read, write: if isStaff();
+    }
+    match /leaves/{id} {
+      allow read, write: if isStaff();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  PROJECTS · DEVICES (ASSETS)
+    //  Projects are edited by Admin/HR/Support (Projects screen, asset and
+    //  project imports, department renames). Devices are also updated from
+    //  the daily log by the engineer who serviced them, so any staff member
+    //  may write a device; clients propose changes through
+    //  deviceEditSuggestions instead.
+    // ═══════════════════════════════════════════════════════════════════
+    match /projects/{id} {
+      allow read: if isAuth();
+      allow write: if isHRStaff();
+    }
+    match /devices/{id} {
+      allow read: if isAuth();
+      allow write: if isStaff();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  SPARE PARTS CATALOGUE (v58 · app v174)
+    //  The priced list of materials engineers draw on. Read by staff (the
+    //  work-entry form offers it as a dropdown); not by clients, because it
+    //  carries prices. Only admins create, re-price or remove an entry —
+    //  matching partSave / partDel / the CSV import.
+    //
+    //  CONSUMPTION is not stored here. Each work entry carries its own
+    //  partsUsed[] with the price copied onto the line, so a later catalogue
+    //  change never rewrites a historical job cost.
+    // ═══════════════════════════════════════════════════════════════════
+    match /parts/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  COMMERCIAL DOCUMENTS (v59 · app v179)
+    //  Quotations and variation orders carry the money side of a project.
+    //  Read by staff; clients no longer read them (the client portal never
+    //  showed them, and pricing is the most damaging thing to leak between
+    //  clients). Pricing, issuing, accepting and approving are admin-only,
+    //  exactly what quoSave / quoAccept / varSave / varStatus enforce.
+    // ═══════════════════════════════════════════════════════════════════
+    match /quotes/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /variations/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // Expense ledger (v60 · app v182). Admin-only writes, matching
+    // expSave / expDel / expTogglePaid.
+    match /expenses/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // Invoices (v61 · app v184). Admin-only writes, matching invSave /
+    // invIssue / payAdd / invReleaseRetention. Receipts live on the invoice.
+    match /invoices/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // Work advances (v62 · app v187): cash handed to an employee before a
+    // trip. Only an admin records or deletes one.
+    match /advances/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // Reimbursement claims. A claim is WRITTEN BY THE EMPLOYEE who made the
+    // trip, so staff may create and edit one. Approval, return and
+    // settlement are admin-only (exrStatus), and so is deleting (exrDel).
+    match /expenseReports/{id} {
+      allow read: if isStaff();
+      allow create, update: if isAdmin() || (isStaff() && claimStatusOK());
+      allow delete: if isAdmin();
+    }
+
+    // Risk register (v63 · app v211). Read by staff — the field team can
+    // help with a risk they can see. Writes are admin-only (riskSave).
+    match /risks/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // ── OPTIONAL HARDENING (not enabled) ─────────────────────────────
+    //  The daily log, projects and devices are still readable by any
+    //  signed-in account, client accounts included, because the client
+    //  portal loads them whole and filters them in the browser. Scoping
+    //  those reads to the client's own projects needs the app to query by
+    //  project for clients first; until then a rule change alone would
+    //  empty the client portal. Each get() inside a rule is also a billed
+    //  read, which is why high-traffic reads are left on isAuth().
+    // ─────────────────────────────────────────────────────────────────
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  PREVENTIVE MAINTENANCE (v53 · app v85)
+    //  Everyone signed-in may read (due lists / device timelines); only
+    //  admins create, edit, pause or delete schedules. v67: saving a final
+    //  PM-coded daily entry closes the round (lastDone, history, roundDone)
+    //  from the engineer's own device, so staff may change those three
+    //  fields and nothing else. Under v66 that write was refused for
+    //  everyone but admins.
+    // ═══════════════════════════════════════════════════════════════════
+    match /pmSchedules/{id} {
+      allow read: if isAuth();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isStaff() && changedKeys().hasOnly(['lastDone', 'history', 'roundDone']));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  INCIDENTS (v55 · app v113)
+    //  Staff log and manage incidents; deletes go through the Recycle Bin.
+    // ═══════════════════════════════════════════════════════════════════
+    match /incidents/{id} {
+      allow read: if isAuth();
+      allow write: if isStaff();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  VEHICLES & VEHICLE MAINTENANCE (v65 · app v261)
+    //  The company fleet and every job carried out on it. Staff read and
+    //  write (a driver logs their own vehicle's jobs); clients do not.
+    // ═══════════════════════════════════════════════════════════════════
+    match /vehicles/{id} {
+      allow read, write: if isStaff();
+    }
+    match /vehicleJobs/{id} {
+      allow read, write: if isStaff();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  SAVED REPORTS (v64 · app v251) · REPORT ASSETS (v66 · app v272)
+    //  Reports saved out of the generators, and the pages of a Technical
+    //  Reference Guide. Read by anyone signed in (a report issued to a
+    //  client is a record of what was sent); written by staff — a
+    //  technician correcting their own inspection must not need an admin.
+    // ═══════════════════════════════════════════════════════════════════
+    match /reportAssets/{id} {
+      allow read: if isAuth();
+      allow write: if isStaff();
+    }
+    match /savedReports/{id} {
+      allow read: if isAuth();
+      allow write: if isStaff();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  RECYCLE BIN (v54 · app v97)
+    //  Every delete deposits a copy here first (30-day recovery window).
+    //  Anyone signed-in may deposit (their own deletes); only admins see,
+    //  restore or purge the bin. v67: the person who deleted a record may
+    //  remove its bin copy once the record exists again — the "Undo" in the
+    //  delete message. It cannot remove the copy of a record that is still
+    //  deleted, so the bin still protects against a bad delete.
+    // ═══════════════════════════════════════════════════════════════════
+    match /trash/{id} {
+      allow read: if isAdmin();
+      allow create: if isAuth();
+      allow update: if isAdmin();
+      allow delete: if isAdmin()
+        || (isAuth()
+            && resource.data.get('deletedBy', '') == request.auth.uid
+            && exists(/databases/$(database)/documents/$(resource.data.origCol)/$(resource.data.origId)));
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  ORGANIZATION LISTS
+    //  Departments, branches and locations are kept by Admin/HR/Support
+    //  (their screens, and the rename cascades). Name tags are staff data:
+    //  edited by the admin, re-branched by HR, not readable by clients.
+    // ═══════════════════════════════════════════════════════════════════
+    match /departments/{id} {
+      allow read: if isAuth();
+      allow write: if isHRStaff();
+    }
+    match /branches/{id} {
+      allow read: if isAuth();
+      allow write: if isHRStaff();
+    }
+    match /locations/{id} {
+      allow read: if isAuth();
+      allow write: if isHRStaff();
+    }
+    match /nametagEmployees/{id} {
+      allow read: if isStaff();
+      allow write: if isHRStaff();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  WORK INSTRUCTIONS
+    //  Categories are admin-only. Tasks: the IT role may add a new task,
+    //  only an admin edits or deletes one (canAdd/canEditWorkInstructions).
+    // ═══════════════════════════════════════════════════════════════════
+    match /workCategories/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /workTasks/{id} {
+      allow read: if isAuth();
+      allow create: if isAdmin() || isIT();
+      allow update, delete: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  TECHNICAL CLASSIFICATIONS (Resolution dropdowns) — admin-managed
+    // ═══════════════════════════════════════════════════════════════════
+    match /techWorkTypes/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /techStatuses/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /techCategories/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  SYSTEMS (v55 · app v113) — admin-managed; everyone reads.
+    // ═══════════════════════════════════════════════════════════════════
+    match /systemTypes/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  SYSTEM CHECK LISTS (v57 · app v126) — admin-edited inspection items.
+    //  An empty collection is a valid state (built-in defaults apply).
+    // ═══════════════════════════════════════════════════════════════════
+    match /systemChecks/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  EMPLOYEE PERMISSIONS — what each employee may do. Admin-only writes
+    //  (saveEmpPermissions); read by staff, not clients.
+    // ═══════════════════════════════════════════════════════════════════
+    match /employeePermissions/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  CLIENTS + CLIENT REQUESTS
+    //  Client records are admin-managed (Clients screen). Requests stay
+    //  open: clients raise, comment on and withdraw their own requests.
+    // ═══════════════════════════════════════════════════════════════════
+    match /clients/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /clientRequests/{id} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update, delete: if isAuth();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  CLIENT PORTAL COLLECTIONS (v49)
+    // ═══════════════════════════════════════════════════════════════════
+
+    // Per-client portal permissions (admin sets; everyone signed-in may read
+    // so a client can see their own capabilities).
+    match /clientPermissions/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // Device edit suggestions (clients propose; admin approves/rejects).
+    match /deviceEditSuggestions/{id} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update, delete: if isAdmin();
+    }
+
+    // Custom status lists (admin-managed).
+    match /requestStatuses/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /projectStatuses/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  PUBLIC LIVE SHARE LINKS (v56 · app v116)
+    //  Curated read-only snapshots for clients (no login). Public read is
+    //  intentional and safe: each doc holds ONLY the sanitized summary the
+    //  app writes for that link, and its id is an unguessable 48-hex token.
+    //  Only admins create, refresh, or revoke links.
+    // ═══════════════════════════════════════════════════════════════════
+    match /publicShares/{token} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  TASKS + NOTIFICATIONS (v50) — unchanged
+    // ═══════════════════════════════════════════════════════════════════
+
+    // Assigners create; the assigned employee updates (confirm).
+    match /tasks/{id} {
+      allow read: if isAuth();
+      allow create, update: if isAuth();
+      // Assigners may delete their own tasks; the app verifies assigner-or-admin.
+      allow delete: if isAuth();
+    }
+
+    // In-app notifications (header bell). Users create for others (assign/confirm
+    // events) and update their own read flag. Visibility filtered in the app.
+    match /notifications/{id} {
+      allow read: if isAuth();
+      allow create, update: if isAuth();
+      allow delete: if isAuth();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  NOTIFICATION CONTACTS — admin-managed (WhatsApp / Email screens).
+    //  Still readable by everyone signed in: a new client request notifies
+    //  these contacts from the client's own device.
+    // ═══════════════════════════════════════════════════════════════════
+    match /waContacts/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    match /emailContacts/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  SETTINGS · COUNTERS · REPORT LOG
+    // ═══════════════════════════════════════════════════════════════════
+    // One document per feature: approval, dateTime, sla, dispatch, branding,
+    // currency, finance, whatsapp, email, backup, techReport, sustainability,
+    // scheduledReports. All are changed from admin-only screens, except the
+    // scheduled-report settings, which named managers may also change.
+    match /settings/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin() || (id == 'scheduledReports' && isSchedManager());
+    }
+    // Not written by the current app; kept readable.
+    match /counters/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+    // Every export takes its reference number here and logs itself below,
+    // whoever exports it (clients included). Only an admin deletes.
+    match /reportCounters/{id} {
+      allow read: if isAuth();
+      allow create, update: if isAuth();
+      allow delete: if isAdmin();
+    }
+    // reportLog is READ as well as written: the Handover Dossier queries it
+    // by project to list every document issued against that project.
+    match /reportLog/{id} {
+      allow read: if isAuth();
+      allow create, update: if isAuth();
+      allow delete: if isAdmin();
+    }
+
+  }
+}

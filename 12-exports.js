@@ -801,7 +801,7 @@ async function exportFilteredPDF(){
 
     const rangeLabel=`${f.from||'Start'} → ${f.to||'Today'}${f.project?' · Project: '+f.project:''}`;
     const kpiCardsU=`<div class="kr">
-      <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(totH)}</div><div class="ks">${dr.length} sessions</div></div>
+      <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(totH)}</div><div class="ks">${dr.length} sessions</div></div>
       <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(totOT)}</div><div class="ks">${or.length} entries</div></div>
       <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(totTr)}</div><div class="ks">${tr.length} trips</div></div>
       <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(totPD)}</div><div class="ks">\u2713 ${fmtMoney(totPDR)} received \u00b7 \u23F3 ${fmtMoney(totPDP)} not received</div></div>
@@ -1310,29 +1310,29 @@ async function exportDashboardPDF(){
 
     // KPI cards (5 columns now including leaves)
     const kpis = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:16px">
-      <div style="background:#FFFFFF;border-left:4px solid #2E5FA3;border-radius:8px;padding:10px 11px">
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.hours};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Total Hours</div>
-        <div style="font-family:Georgia,serif;font-size:16px;color:#2E5FA3;font-weight:700">${fmtHM(tHrs)}</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.hours};font-weight:700">${fmtHM(tHrs)}</div>
         <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.daily).length} sessions</div>
       </div>
-      <div style="background:#FFFFFF;border-left:4px solid #E65100;border-radius:8px;padding:10px 11px">
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.ot};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Overtime</div>
-        <div style="font-family:Georgia,serif;font-size:16px;color:#E65100;font-weight:700">${fmtHM(tOT)}</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.ot};font-weight:700">${fmtHM(tOT)}</div>
         <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.overtime).length} entries</div>
       </div>
-      <div style="background:#FFFFFF;border-left:4px solid #2E7D32;border-radius:8px;padding:10px 11px">
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.travel};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Travel</div>
-        <div style="font-family:Georgia,serif;font-size:16px;color:#2E7D32;font-weight:700">${tTr}</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.travel};font-weight:700">${tTr}</div>
         <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.travel).length} trips</div>
       </div>
-      <div style="background:#FFFFFF;border-left:4px solid #6A1B9A;border-radius:8px;padding:10px 11px">
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.perdiem};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Per Diem</div>
-        <div style="font-family:Georgia,serif;font-size:16px;color:#6A1B9A;font-weight:700">${fmtMoney(tPD)}</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.perdiem};font-weight:700">${fmtMoney(tPD)}</div>
         <div style="font-size:9px;color:#6B7B8F">IQD total</div>
       </div>
-      <div style="background:#FFFFFF;border-left:4px solid #C62828;border-radius:8px;padding:10px 11px">
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.leave};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Leave Days</div>
-        <div style="font-family:Georgia,serif;font-size:16px;color:#C62828;font-weight:700">${tLeave}</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.leave};font-weight:700">${tLeave}</div>
         <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.leaves,"from").length} entries</div>
       </div>
     </div>`;
@@ -1525,7 +1525,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v283';"
+      var swCode = "const CACHE='ejaftech-v284';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -5253,6 +5253,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v283";
+const APP_BUILD = "v284";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

@@ -337,7 +337,7 @@ function _empReportBody(d){
     const top = bp.length > 8 ? bp.slice(0, 7).concat([{label:`Other (${bp.length - 7})`, value:bp.slice(7).reduce((a, x) => a + x.value, 0)}]) : bp;
     const charts = rptChartRow([
       bp.length > 1 ? rptChartBox("Hours by project", `${fmtHM(d.hours)} across ${bp.length} projects`,
-        rptBarsSVG(top.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:"#2E5FA3", aria:"Hours by project"})) : "",
+        rptBarsSVG(top.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:DATA_COLORS.hours, aria:"Hours by project"})) : "",
       rptOverTimeBox(d.daily, "duration", "Work hours", "#2E5FA3", d.rg.from, d.rg.to)
     ]);
     h += S("Time by Project") + charts + _r360Table(["Project", "Entries", "Hours", "Share"],
@@ -362,7 +362,7 @@ function _empReportBody(d){
   }
   if(d.ot.length){
     const oc = codeColWanted(d.ot), on = d.ot.some(r => String(r.notes || "").trim());
-    h += S("Overtime") + rptChartRow([rptOverTimeBox(d.ot, "hours", "Overtime", "#E65100", d.rg.from, d.rg.to)]) + _r360Table(["Date", "Time", "Project", ...(oc ? ["Project code"] : []), "Location", "Hours", ...(on ? ["Notes"] : [])],
+    h += S("Overtime") + rptChartRow([rptOverTimeBox(d.ot, "hours", "Overtime", DATA_COLORS.ot, d.rg.from, d.rg.to)]) + _r360Table(["Date", "Time", "Project", ...(oc ? ["Project code"] : []), "Location", "Hours", ...(on ? ["Notes"] : [])],
       d.ot.map(r => [_r360Nw(escapeHtml(fmtDate(r.date))), _r360Nw(escapeHtml(_r360Time(r))), escapeHtml(r.project || ""),
                      ...(oc ? [_r360Code(r)] : []),
                      escapeHtml(placeList(r, "location").join(", ") || r.location || ""), fmtHM(Number(r.hours || 0)), ...(on ? [escapeHtml(r.notes || "")] : [])]),

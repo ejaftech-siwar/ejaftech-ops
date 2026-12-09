@@ -35,7 +35,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
- "app.css","theme.css","manifest.json","README.md"];
+ "app.css","theme.css","manifest.json","README.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
 
 const read = f => fs.readFileSync(f, "utf8");
@@ -102,8 +102,14 @@ let VERSION = null;
 head("4. WIRING");
 {
   const html = read("index.html"), sw = read("sw.js");
-  const inIndex = [...html.matchAll(/src="(\d\d-[a-z-]+\.js)"/g)].map(m => m[1]);
-  const inSw = [...sw.matchAll(/'\.\/(\d\d-[a-z-]+\.js)'/g)].map(m => m[1]);
+  // v284: index.html loads the minified twins from min/; either form counts here,
+  // and section 4b checks that the twins are complete and current.
+  const inIndex = [...html.matchAll(/src="(?:min\/)?(\d\d-[a-z-]+\.js)"/g)].map(m => m[1]);
+  const inSw = [...sw.matchAll(/'\.\/(?:min\/)?(\d\d-[a-z-]+\.js)'/g)].map(m => m[1]);
+  const idxMin = (html.match(/src="min\/\d\d-/g) || []).length, swMin = (sw.match(/'\.\/min\/\d\d-/g) || []).length;
+  check(idxMin === swMin, `index.html and sw.js agree on ${idxMin ? "min/" : "source"} modules`,
+        "index.html and sw.js disagree about min/ — offline launch would miss the files the page asks for",
+        `index loads ${idxMin} from min/, sw precaches ${swMin} from min/`);
 
   check(inIndex.length === MODULES.length, `index.html loads all ${MODULES.length} modules`,
         `index.html loads ${inIndex.length} of ${MODULES.length} modules`,
@@ -133,6 +139,59 @@ head("4. WIRING");
   const missingAssets = localAssets.filter(a => !exists(a.split("?")[0]));
   check(!missingAssets.length, "every local asset referenced by index.html exists",
         "index.html references a file that is not in the package", missingAssets.join(", "));
+}
+
+/* ── 4b. MINIFIED BUILD (v284) ──────────────────────────────────────────── */
+head("4b. MINIFIED BUILD");
+{
+  // The page runs min/NN-name.js. Each one must exist, parse, and still be the
+  // minified form of TODAY's readable file — its banner carries the source
+  // hash. A module edited without "node build-min.js" fails here, so a change
+  // that only lives in the readable file can never ship looking finished.
+  const crypto = require("crypto");
+  const h = src => crypto.createHash("sha256").update(src, "utf8").digest("hex").slice(0, 16);
+  const html = read("index.html");
+  if(!/src="min\//.test(html)){
+    warn("index.html loads the readable modules, not min/ — fine for testing, heavier for phones");
+  } else {
+    const missing = MODULES.filter(f => !exists(path.join("min", f)));
+    check(!missing.length, `min/ holds all ${MODULES.length} minified modules`,
+          `${missing.length} minified module(s) MISSING — the app will not start`, missing.join(", "));
+    const stale = [], broken = [], wrongVer = [];
+    MODULES.filter(f => exists(path.join("min", f))).forEach(f => {
+      const m = read(path.join("min", f));
+      const b = /^\/\*! Gir\u00eak (v\d+|v\?) \u00b7 (\S+) \u00b7 src sha256:([0-9a-f]{16}) /.exec(m);
+      if(!b || b[2] !== f || b[3] !== h(read(f))) stale.push(f);
+      if(b && VERSION && b[1] !== VERSION) wrongVer.push(`${f} (${b[1]})`);
+      try { execFileSync(process.execPath, ["--check", path.join("min", f)], { stdio: "pipe" }); }
+      catch(e){ broken.push(f); }
+    });
+    check(!stale.length, "every min/ file was built from the current readable module",
+          `${stale.length} min/ file(s) are STALE — run "node build-min.js"`, stale.join(", "));
+    check(!wrongVer.length, `min/ banners say ${VERSION}`, "min/ was built under another version — rebuild", wrongVer.join(", "));
+    check(!broken.length, "every min/ file parses", `${broken.length} min/ file(s) have SYNTAX ERRORS`, broken.join(", "));
+    const extra = exists("min") ? fs.readdirSync("min").filter(f => !MODULES.includes(f)) : [];
+    check(!extra.length, "min/ holds nothing else", "min/ holds files no page loads", extra.join(", "));
+  }
+}
+
+/* ── 4c. FONTS (v284) ───────────────────────────────────────────────────── */
+head("4c. FONTS");
+{
+  const html = read("index.html"), sw = read("sw.js");
+  check(!/fonts\.googleapis\.com/.test(html), "no Google Fonts request on launch", "index.html still loads Google Fonts");
+  if(exists("fonts/fonts.css")){
+    const files = [...read("fonts/fonts.css").matchAll(/url\(([^)]+\.woff2)\)/g)].map(m => m[1]);
+    const uniq = [...new Set(files)];
+    const missing = uniq.filter(f => !exists(path.join("fonts", f)));
+    check(uniq.length > 0 && !missing.length, `all ${uniq.length} font files named in fonts.css are present`,
+          "fonts.css names a font file that is not in the package", missing.join(", "));
+    const notCached = uniq.filter(f => !sw.includes(`'./fonts/${f}'`));
+    check(!notCached.length, "every font file is precached for offline use",
+          `${notCached.length} font file(s) are NOT precached — text falls back offline`, notCached.join(", "));
+    const lic = ["LICENSE-inter.txt","LICENSE-ibm-plex-sans-arabic.txt","LICENSE-dm-serif-display.txt"].filter(f => !exists(path.join("fonts", f)));
+    check(!lic.length, "the three font licences ship with the fonts", "a font licence file is missing", lic.join(", "));
+  }
 }
 
 /* ── 5. NAME COLLISIONS ─────────────────────────────────────────────────── */
@@ -534,6 +593,10 @@ head("11. FEATURE PRESERVATION");
     ["project saves keep every field","function projSaveMerged"], ["reports group by person once","function rowsByEmployee"],
     ["long lists show 50 then more","function listCapped"],
     ["sign-off approver set in Document Branding",'approverName: "Waseem Shweiky"'],
+    ["Company & Reports settings tab","function renderCompanyReports"], ["sticky Save bar on phones","form-savebar"],
+    ["delete with Undo","async function deleteWithUndo"], ["data colours defined once","const DATA_COLORS"],
+    ["Light / Dark / Auto theme","function applyThemePref"], ["drafts for Overtime and Travel","const FORM_DRAFTS"],
+    ["Data health on the dashboard","window.openDataHealth"], ["role-aware data loading","function syncSkipFor"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

@@ -285,6 +285,11 @@ Object.assign(window, {chargeCardHTML, _hrChargeCard});
 // Each line opens the record in its own form.
 const DH_REC = {daily:"Daily Log", overtime:"Overtime", travel:"Travel"};
 function _dhMin(t){ const m = /^(\d{1,2}):(\d{2})/.exec(String(t || "")); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+// v284: the dashboard's Data health line opens the HR Report straight on it.
+window.openDataHealth = function(){
+  window._hrView = "health";
+  if(typeof switchTab==="function") switchTab("HR Report"); else { state.tab="HR Report"; render(); }
+};
 function dataHealthIssues(){
   const emps = new Set(visibleEmployees());
   const mine = rows => applyReportFilters(rows || []).filter(r => emps.has(r.employee));
@@ -410,24 +415,24 @@ function renderHRReport(){
   if(hv==="summary") h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Executive Summary</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px">
-      <div style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:12px;background:var(--card)">
+      <div style="border:1px solid var(--line);border-left:4px solid var(--c-hours);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Total Hours</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#2E5FA3;margin-top:2px">${fmtHM(tot("total"))}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-hours);margin-top:2px">${fmtHM(tot("total"))}</div>
         <div style="font-size:10px;color:var(--muted)">${applyReportFilters(state.daily).length} sessions</div>
       </div>
-      <div style="border:1px solid var(--line);border-left:4px solid #E65100;border-radius:8px;padding:12px;background:var(--card)">
+      <div style="border:1px solid var(--line);border-left:4px solid var(--c-ot);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Overtime</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#E65100;margin-top:2px">${fmtHM(tot("ot"))}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-ot);margin-top:2px">${fmtHM(tot("ot"))}</div>
         <div style="font-size:10px;color:var(--muted)">${applyReportFilters(state.overtime).length} entries</div>
       </div>
-      <div style="border:1px solid var(--line);border-left:4px solid #2E7D32;border-radius:8px;padding:12px;background:var(--card)">
+      <div style="border:1px solid var(--line);border-left:4px solid var(--c-travel);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Travel Days</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#2E7D32;margin-top:2px">${tot("tDays")}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-travel);margin-top:2px">${tot("tDays")}</div>
         <div style="font-size:10px;color:var(--muted)">${applyReportFilters(state.travel).length} trips</div>
       </div>
-      <div style="border:1px solid var(--line);border-left:4px solid #6A1B9A;border-radius:8px;padding:12px;background:var(--card)">
+      <div style="border:1px solid var(--line);border-left:4px solid var(--c-perdiem);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Per Diem</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#6A1B9A;margin-top:2px">${fmtMoney(tot("pd"))}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-perdiem);margin-top:2px">${fmtMoney(tot("pd"))}</div>
         <div style="font-size:10px;color:var(--muted)">IQD total</div>
         ${(()=>{ const b=perDiemBreakdown(applyReportFilters(state.travel));
           return b.total>0 ? `<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;line-height:1.6">
@@ -435,9 +440,9 @@ function renderHRReport(){
             <div style="color:${b.pending>0?"#C62828":"var(--muted)"}">\u23F3 Not received <strong>${fmtMoney(b.pending)}</strong></div>
           </div>` : ""; })()}
       </div>
-      <div style="border:1px solid var(--line);border-left:4px solid #C62828;border-radius:8px;padding:12px;background:var(--card)">
+      <div style="border:1px solid var(--line);border-left:4px solid var(--c-leave);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Leave Days</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#C62828;margin-top:2px">${totalLeaveDays.toFixed(2)}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-leave);margin-top:2px">${totalLeaveDays.toFixed(2)}</div>
         <div style="font-size:10px;color:var(--muted)">${applyReportFilters(state.leaves,"from").length} entries</div>
       </div>
     </div>

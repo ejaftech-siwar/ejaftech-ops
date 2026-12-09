@@ -1035,6 +1035,7 @@ const WA_FIELDS = [
 
 
 window.saveSLA=async function(k,v){
+  if(!isAdmin()) return toast("Admin only");
   const cur=getSLA();
   await fbSave("settings",{id:"sla",..._withoutId(cur),[k]:Math.max(1,Number(v)||cur[k])});
   saveToast("⏱ SLA target saved ✓");

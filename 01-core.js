@@ -847,6 +847,14 @@ window.saveToast = saveToast;
 //  the team is ready — silently changing payroll totals on upgrade day would
 //  be a liability, not an improvement.
 // ═══════════════════════════════════════════════════════════════════════
+// ═══ DATA COLOURS (v284) ═══════════════════════════════════════════════
+// One colour per kind of record. Screens use the theme tokens through
+// dataColor(), so dark mode gets its own tuned step; reports and print
+// charts, which are always on white, use these hex values. Change a colour
+// here and in theme.css together.
+const DATA_COLORS = Object.freeze({hours:"#2E5FA3", ot:"#E65100", travel:"#2E7D32", perdiem:"#6A1B9A", leave:"#C62828"});
+function dataColor(kind){ return `var(--c-${kind}, ${DATA_COLORS[kind]||"currentColor"})`; }
+Object.assign(window,{DATA_COLORS, dataColor});
 const APPR = { SUBMITTED:"submitted", APPROVED:"approved", REJECTED:"rejected" };
 function apprOf(r){
   const v = r && r.approval;
@@ -992,6 +1000,7 @@ window.approveAllFor = async function(emp){
 };
 
 window.toggleApprEnforce = async function(on){
+  if(!isAdmin()) return toast("Admin only");
   const d=(state.settingsDocs||[]).find(x=>x.id==="approval")||{};
   await fbSave("settings",{...d, id:"approval", enforce:!!on});
   toast(on ? "🔒 Reports now count approved entries only" : "🔓 Reports count all entries again");
@@ -1957,6 +1966,9 @@ function renderBottomNav(){
     if(!el){ el=document.createElement('div'); el.id='bottomNav'; document.body.appendChild(el); }
     el.style.display='';
     document.body.classList.add('has-bnav');
+    // v284: the sticky Save bar sits just above this bar, whatever its height
+    // (it is shorter in landscape and on small phones).
+    requestAnimationFrame(()=>{ try{ document.body.style.setProperty("--bnav-h", (el.offsetHeight||0)+"px"); }catch(e){} });
     const cur=groupOfTab(state.tab);
     const main=all.slice(0,4), rest=all.slice(4);
     const moreOn = rest.some(g=>g.id===cur);
@@ -2001,6 +2013,15 @@ if(!window._fabWired){
 // labelled with its column's name. The names are copied from the header once
 // per paint; CSS does the rest, at 600px and below only. A row that spans the
 // table (an empty state, a group line) keeps no labels.
+// v284 — while the on-screen keyboard is up the sticky Save bar goes back into
+// the page flow, so it can never sit on top of the field being typed in (some
+// Android home-screen installs shrink the page for the keyboard).
+if(!window._kbWired){
+  window._kbWired = true;
+  const _isTyping = (el)=> el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]), textarea, select, [contenteditable="true"]');
+  document.addEventListener("focusin", (e)=>{ if(_isTyping(e.target)) document.body.classList.add("kb-open"); });
+  document.addEventListener("focusout", ()=>{ setTimeout(()=>{ if(!_isTyping(document.activeElement)) document.body.classList.remove("kb-open"); }, 60); });
+}
 function mCardsLabel(root){
   try{
     (root || document).querySelectorAll("table.m-cards").forEach(t => {
@@ -3109,6 +3130,17 @@ const SYNC_SUBS = [
     ["trash","trash"],
   ];;
 const SYNC_COLLECTIONS = SYNC_SUBS.map(s=>s[0]);
+// v284 — load only what this account may read. A client account never uses
+// the HR, pricing or fleet collections, and rules v67 refuse them to it; the
+// Recycle Bin is readable by admins only. Opening a listener the rules will
+// refuse costs a round trip and printed a "blocked by Firestore rules" toast
+// on every launch, so these are skipped and start as empty lists instead.
+const SYNC_CLIENT_SKIP = ["overtime","travel","leaves","expenseReports","advances","expenses","invoices",
+  "quotes","variations","risks","parts","employeePermissions","nametagEmployees","vehicles","vehicleJobs"];
+function syncSkipFor(role){
+  const skip = role==="admin" ? [] : ["trash"];
+  return role==="client" ? skip.concat(SYNC_CLIENT_SKIP) : skip;
+}
 Object.assign(window,{SYNC_SUBS, SYNC_COLLECTIONS});
 
 async function subscribeData(){
@@ -3153,7 +3185,13 @@ async function subscribeData(){
     }
   }, 8000);
 
+  const _skipSync = new Set(syncSkipFor(getUserRole()));
   subs.forEach(([col,key])=>{
+    if(_skipSync.has(col)){
+      state[key] = [];
+      firstSeen.add(col); firstCount = firstSeen.size;
+      return;
+    }
     const unsub=onSnapshot(collection(db,col),{includeMetadataChanges:true},async(snap)=>{
       const items=[];
       snap.forEach(d=>items.push({id:d.id,...d.data()}));
@@ -3376,6 +3414,70 @@ async function fbSave(col,item){
   }catch(e){console.error(e);toast("Save failed: "+e.message);}
 }
 
+// ═══ v284 · Delete with Undo ═══════════════════════════════════════════
+// Every delete already leaves a copy in the Recycle Bin for 30 days, so the
+// "Delete?" question only added a tap to every delete without catching a
+// wrong one any better. The record now goes at once and an "Undo" stays on
+// screen for five seconds: it puts the record back exactly as it was and
+// removes its bin copy (rules v67 let whoever deleted it do that, and only
+// once the record exists again). Only the latest delete can be undone; any
+// earlier one is still in the Recycle Bin.
+const UNDO_MS = 5000;
+let _undoBuf = null, _undoTimer = null;
+function _undoBarEl(){
+  let bar = document.getElementById("undoBar");
+  if(!bar){
+    bar = document.createElement("div");
+    bar.id = "undoBar"; bar.setAttribute("role","status"); bar.setAttribute("aria-live","polite");
+    document.body.appendChild(bar);
+  }
+  return bar;
+}
+function hideUndoBar(){
+  clearTimeout(_undoTimer); _undoTimer = null; _undoBuf = null;
+  const bar = document.getElementById("undoBar");
+  if(bar) bar.classList.remove("show","run");
+}
+function showUndoBar(msg){
+  const bar = _undoBarEl();
+  bar.innerHTML = `<span class="ub-msg">${escapeHtml(msg)}</span><button type="button" class="ub-btn" onclick="undoLastDelete()">Undo</button>`;
+  bar.classList.remove("show","run"); void bar.offsetWidth; bar.classList.add("show","run");
+  const t = document.getElementById("toast"); if(t) t.classList.remove("show");
+  clearTimeout(_undoTimer);
+  _undoTimer = setTimeout(hideUndoBar, UNDO_MS);
+}
+async function deleteWithUndo(col, id, msg){
+  const rec = (state[col]||[]).find(x=>x.id===id);
+  window._lastTrashId = null;
+  const how = await fbDelete(col, id);
+  if(!how) return false;                       // fbDelete has already said why
+  if(!rec){ toast((msg||"Deleted")+" \u2713"); return true; }
+  const tid = window._lastTrashId;
+  _undoBuf = {col, id, data:_withoutId({...rec}), trashId:(tid && tid.indexOf(col+"_"+id+"_")===0) ? tid : null};
+  showUndoBar(msg||"Deleted");
+  return true;
+}
+window.undoLastDelete = async function(){
+  const u = _undoBuf; hideUndoBar();
+  if(!u) return toast("Nothing to undo");
+  let data = u.data, note = "";
+  // Only a reviewer may put back an entry that was already approved (rules
+  // v67); anyone else's undo returns it to the review queue, and says so.
+  if(u.col==="daily" && !isHR() && String(data.approval||"")==="approved"){
+    data = {...data, approval:"submitted", approvalNote:""}; note = " \u2014 sent for review again";
+  }
+  try{
+    const {db, doc, setDoc, deleteDoc} = window.__fb;
+    const how = await _ackWrite(setDoc(doc(db,u.col,u.id), data));
+    window._lastWriteLocalOnly = (how === "local");
+    if(u.trashId){ try{ await _ackWrite(deleteDoc(doc(db,"trash",u.trashId))); }catch(e){ /* the bin copy stays — harmless */ } }
+    saveToast("\u21BA Restored"+note+" \u2713");
+  }catch(e){
+    toast("\u26a0 Could not undo: "+((e&&e.message)||e)+" \u2014 an admin can restore it from the Recycle Bin");
+  }
+};
+Object.assign(window,{deleteWithUndo, hideUndoBar});
+
 async function fbDelete(col,id){
   try{
     const{db,doc,deleteDoc,getDoc,setDoc}=window.__fb;
@@ -3384,12 +3486,14 @@ async function fbDelete(col,id){
       try{
         const snap=await getDoc(doc(db,col,id));
         if(snap.exists()){
-          await _ackWrite(setDoc(doc(db,"trash", `${col}_${id}_${Date.now()}`),{
+          const _tid = `${col}_${id}_${Date.now()}`;
+          await _ackWrite(setDoc(doc(db,"trash", _tid),{
             origCol:col, origId:id, data:snap.data(),
             deletedAt:new Date().toISOString(),
             deletedBy:(state.profile&&state.profile.uid)||"",
             deletedByName:(state.profile&&(state.profile.name||state.profile.email))||"",
           }));
+          window._lastTrashId = _tid;            // v284: lets "Undo" remove this bin copy
         }
       }catch(e){ console.warn("trash copy failed",e); }
     }
@@ -3568,7 +3672,7 @@ const TAB_GROUPS = [
   { id:"Reports",   label:"Reports",   icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><polyline points='3 17 9 11 13 15 21 7'/><polyline points='15 7 21 7 21 13'/></svg>", children:["HR Report","Daily Log Report","Reports","Technical Report","Finance Report","Analytics","Executive"] },
   { id:"Database",  label:"Database",  icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><ellipse cx='12' cy='5' rx='8' ry='3'/><path d='M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5'/><path d='M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'/></svg>", children:["Branches","Departments","Locations","Projects","Assets","Maintenance","Finance","Dispatch","Incidents","Risks","Vehicles"] },
   { id:"Clients",   label:"Clients",   icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/></svg>", children:["Clients","Requests"] },
-  { id:"Settings",  label:"Settings",  icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><circle cx='12' cy='12' r='3'/><path d='M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/></svg>", children:["Profile","This Device","Date & Time","Technical Classifications","Users","Email","WhatsApp","Share","Entry Manage","Recycle Bin"] },
+  { id:"Settings",  label:"Settings",  icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><circle cx='12' cy='12' r='3'/><path d='M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/></svg>", children:["Profile","This Device","Date & Time","Company & Reports","Technical Classifications","Users","Email","WhatsApp","Share","Entry Manage","Recycle Bin"] },
   { id:"Help",      label:"Help",      icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><circle cx='12' cy='12' r='10'/><path d='M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4'/><path d='M12 17h.01'/></svg>", children:["Work Instructions"] },
 ];
 function getVisibleGroups(){
@@ -3626,7 +3730,7 @@ function getTabs(){
   }
   // Admin / Owner: everything
   const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","Work Instructions",
-                "HR Report","Daily Log Report","Technical Report","Reports","Finance Report","Analytics","Executive","Requests","Clients","Projects","Assets","Maintenance","Finance","Dispatch","Incidents","Risks","Vehicles","Locations","Departments","Branches","Users","WhatsApp","Email","Share","Profile","This Device","Technical Classifications","Date & Time","Entry Manage","Recycle Bin","My Tasks"];
+                "HR Report","Daily Log Report","Technical Report","Reports","Finance Report","Analytics","Executive","Requests","Clients","Projects","Assets","Maintenance","Finance","Dispatch","Incidents","Risks","Vehicles","Locations","Departments","Branches","Users","WhatsApp","Email","Share","Profile","This Device","Technical Classifications","Date & Time","Company & Reports","Entry Manage","Recycle Bin","My Tasks"];
   if(!base.includes(state.tab)) state.tab = base[0];
   return base;
 }
@@ -4068,7 +4172,7 @@ function renderTab(){
     "WhatsApp":renderWhatsApp,
     "Email":renderEmailTab,
     "This Device":renderThisDevice,
-    "Technical Classifications":renderTechClassifications,
+    "Technical Classifications":renderTechClassifications,"Company & Reports":(typeof renderCompanyReports==="function"?renderCompanyReports:renderTechClassifications),
     "Entry Manage":renderEntryManage,
   }[state.tab]||(isClient()?renderClientPortal:renderDashboard);
   try{
@@ -4114,6 +4218,9 @@ function renderTab(){
         if(typeof annoPaint==="function") setTimeout(annoPaint, 40);
       }
       mCardsLabel(c);   // v282: wide tables read as cards on a phone
+      // v284: a form with a sticky Save bar owns the bottom of the screen, so
+      // the quick-add button steps aside while one is showing.
+      document.body.classList.toggle("has-savebar", !!c.querySelector(".form-savebar"));
     }catch(e){}
     // Synchronous — runs before the browser paints, so there is no visible jump
     try{ _uiRestore(_snap); }catch(e){}
@@ -4492,15 +4599,43 @@ window.setPalette = function(id){
 };
 Object.assign(window,{PALETTES, currentPalette, applyPalette});
 
-// ── Light / Dark theme toggle (persisted per device) ──
-function toggleTheme(){
-  const r=document.documentElement;
-  const dark=r.getAttribute('data-theme')==='dark';
-  if(dark) r.removeAttribute('data-theme'); else r.setAttribute('data-theme','dark');
-  try{ localStorage.setItem('girek-theme', dark?'light':'dark'); }catch(e){}
-  const b=document.getElementById('themeBtn'); if(b) b.innerHTML=dark?ICON_MOON:ICON_SUN;
+// ── Light / Dark / Auto theme (persisted per device) ──
+// v284: "Auto" follows the phone's own light/dark setting, live, and is what
+// anyone who never chose gets. Choosing Light or Dark (here, or with the
+// header button) is kept until they pick Auto again. index.html applies the
+// same rule before the first paint so the app never flashes the wrong theme.
+const _mqDark = (typeof window.matchMedia==="function") ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function themePref(){
+  try{ const t=localStorage.getItem('girek-theme'); return (t==="dark"||t==="light") ? t : "auto"; }catch(e){ return "auto"; }
 }
-window.toggleTheme = toggleTheme;
+function applyThemePref(){
+  const pref = themePref();
+  const dark = pref==="dark" || (pref==="auto" && !!(_mqDark && _mqDark.matches));
+  const r = document.documentElement;
+  if(dark) r.setAttribute('data-theme','dark'); else r.removeAttribute('data-theme');
+  const b = document.getElementById('themeBtn'); if(b) b.innerHTML = dark ? ICON_SUN : ICON_MOON;
+  return dark;
+}
+function setThemePref(p){
+  try{ if(p==="dark"||p==="light") localStorage.setItem('girek-theme', p); else localStorage.removeItem('girek-theme'); }catch(e){}
+  applyThemePref();
+}
+// The header button flips what is on screen now, and that becomes a choice.
+function toggleTheme(){
+  const dark = document.documentElement.getAttribute('data-theme')==='dark';
+  setThemePref(dark ? 'light' : 'dark');
+}
+if(_mqDark && !window._mqDarkWired){
+  window._mqDarkWired = true;
+  const _onSysTheme = ()=>{
+    if(themePref()!=="auto") return;
+    applyThemePref();
+    try{ if(typeof scheduleRender==="function") scheduleRender(); }catch(e){}
+  };
+  try{ _mqDark.addEventListener("change", _onSysTheme); }
+  catch(e){ try{ _mqDark.addListener(_onSysTheme); }catch(_){} }
+}
+Object.assign(window,{toggleTheme, setThemePref, themePref, applyThemePref});
 
 // Header shrinks subtly on scroll (glass effect pairs with CSS).
 // Two thresholds, not one (v275): shrinking the header moves the page by a few
