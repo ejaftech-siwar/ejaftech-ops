@@ -147,15 +147,279 @@ function brandFooterLeft(){
 }
 Object.assign(window,{BRAND_DEFAULTS, brandCfg, brandFooterLeft});
 
+// The company name for running text ("EJAF Technology"), from the branding
+// footer \u2014 the same source as xlBrandName, in its own case.
+function reportBrandName(){
+  let b=null;
+  try{ b=(typeof brandCfg==="function")?brandCfg():null; }catch(e){}
+  const left=b?String(b.footerLeft||"").trim():"";
+  return left.split("\u00b7")[0].trim() || "EJAF Technology";
+}
+
+// ═══ SIGN-OFF (v282) ═════════════════════════════════════════════════
+// HR documents are signed on paper: the person who prepared the report and the
+// manager who approves it. The approver is named here, once. Drawn as a table
+// with its own styles so the Word and Excel versions carry it too.
+const REPORT_APPROVER = {name:"Waseem Shweiky", title:"Manager"};
+function reportSignoffHTML(opts){
+  const o = opts || {};
+  const me = String((state.profile && (state.profile.employeeName || state.profile.name)) || (state.user && state.user.email) || "").trim();
+  const nt = (state.nametagEmployees || []).find(n => (n.name || "").trim() === me);
+  const roleName = {admin:"Administrator", hr:"Human Resources", support:"Support", employee:""}[(state.profile && state.profile.role) || ""] || "";
+  const prepTitle = o.preparedTitle || (nt && nt.title) || roleName;
+  const org = reportBrandName();
+  const cell = (label, name, title) => `<td style="width:50%;vertical-align:top;background:#fff;border:1px solid #D6E4F0;border-top:3px solid #03308B;padding:10px 14px 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact">
+      <div style="font-size:7.5pt;text-transform:uppercase;letter-spacing:1px;color:#6B7B8F;font-weight:700">${label}</div>
+      <div style="font-size:11pt;font-weight:700;color:#03308B;margin-top:3px">${escapeHtml(name || "\u2014")}</div>
+      <div style="font-size:8.5pt;color:#6B7B8F">${escapeHtml([title, org].filter(Boolean).join(" \u00b7 "))}</div>
+      <div style="margin-top:30px;border-top:1px solid #9AA7B8;padding-top:3px;font-size:7.5pt;color:#8A97A8">Signature &nbsp;\u00b7&nbsp; Date</div></td>`;
+  return `<table class="sgn-t" data-keep-cols style="width:100%;border-collapse:separate;border-spacing:12px 0;margin:26px 0 6px;border-radius:0;overflow:visible;page-break-inside:avoid;break-inside:avoid">
+    <tbody><tr>${cell("Prepared by", me, prepTitle)}${cell("Approved by", REPORT_APPROVER.name, REPORT_APPROVER.title)}</tr></tbody></table>`;
+}
+
+// ═══ NOTHING EMPTY PRINTS — EMPTY COLUMNS (v282) ════════════════════════
+// A column with nothing in it — every cell blank or a placeholder dash, footer
+// included — is taken out of the printed table, header and all. Only plain
+// data tables are touched: one header row in a <thead>, no row spans. A cell
+// spanning several columns (a group row, "No entries") is narrowed instead of
+// removed, and never makes a column count as filled. data-keep-cols opts out.
+// The body is re-written only when a column was actually removed.
+const _RP_DASH = /^[\s\-\u2010-\u2015\u00b7]*$/;
+function _rpCellEmpty(c){
+  if(c.querySelector("img,svg,canvas,input,select,textarea")) return false;
+  return _RP_DASH.test(c.textContent || "");
+}
+function reportPruneCols(html){
+  const src = String(html || "");
+  if(!/<thead/i.test(src) || typeof DOMParser === "undefined") return src;
+  let root;
+  try{
+    const doc = new DOMParser().parseFromString(`<!DOCTYPE html><html><body><div id="__rp">${src}</div></body></html>`, "text/html");
+    root = doc.getElementById("__rp");
+  }catch(e){ return src; }
+  if(!root) return src;
+  let changed = false;
+  root.querySelectorAll("table").forEach(t => {
+    try{
+      if(t.hasAttribute("data-keep-cols")) return;
+      const th = t.tHead;
+      if(!th || th.rows.length !== 1) return;
+      if([...t.querySelectorAll("td,th")].some(c => (c.rowSpan || 1) > 1)) return;
+      const head = th.rows[0];
+      const width = [...head.cells].reduce((n, c) => n + (c.colSpan || 1), 0);
+      const body = [...t.tBodies].flatMap(b => [...b.rows]);
+      const foot = t.tFoot ? [...t.tFoot.rows] : [];
+      const rows = body.concat(foot);
+      if(width < 2 || !body.length) return;
+      // Which column does each cell start at?
+      const at = r => { let x = 0; return [...r.cells].map(c => { const o = {c, x, w:(c.colSpan || 1)}; x += o.w; return o; }); };
+      // The rows decide: a column is empty when no row puts anything in it.
+      const filled = new Array(width).fill(false);
+      body.forEach(r => at(r).forEach(o => { if(o.w === 1 && o.x < width && !_rpCellEmpty(o.c)) filled[o.x] = true; }));
+      const drop = filled.map((f, i) => f ? -1 : i).filter(i => i >= 0);
+      if(!drop.length || drop.length >= width) return;
+      // A footer label parked in a column that goes ("Total", "15 entries")
+      // moves to the nearest empty footer cell that stays, keeping its order;
+      // a bare number there totals nothing and goes with its column.
+      const dropSet = new Set(drop);
+      foot.forEach(r => {
+        const cells = at(r);
+        const keep = cells.filter(k => k.w === 1 && !dropSet.has(k.x));
+        cells.slice().reverse().forEach(o => {
+          if(o.w !== 1 || !dropSet.has(o.x) || _rpCellEmpty(o.c)) return;
+          if(/^[\s\d:.,%$+\-\u2212]*(IQD|USD|h|d)?$/i.test((o.c.textContent || "").trim())) return;
+          const dest = keep.filter(k => k.x < o.x && _rpCellEmpty(k.c)).pop() || keep.find(k => k.x > o.x && _rpCellEmpty(k.c));
+          if(dest) dest.c.innerHTML = o.c.innerHTML;
+          else { const near = keep.filter(k => k.x < o.x).pop() || keep[0]; if(near) near.c.innerHTML += " \u00b7 " + o.c.innerHTML; }
+        });
+      });
+      // Right to left, so the positions still to visit do not move.
+      drop.reverse().forEach(col => {
+        [head].concat(rows).forEach(r => {
+          const o = at(r).find(o => col >= o.x && col < o.x + o.w);
+          if(!o) return;
+          if(o.w > 1) o.c.colSpan = o.w - 1; else o.c.remove();
+        });
+      });
+      changed = true;
+    }catch(e){}
+  });
+  return changed ? root.innerHTML : src;
+}
+Object.assign(window, {reportBrandName, reportSignoffHTML, reportPruneCols, REPORT_APPROVER});
+
+// ═══ PRINT CHARTS (v282) ═══════════════════════════════════════════════
+// Small, quiet SVG charts for the printed reports. One series per chart in the
+// colour the app already gives that figure (hours #2E5FA3, overtime #E65100 —
+// a pair that passes the colour-vision checks), thin bars with a 4px rounded
+// data end and a square baseline, a 2px gap between columns, hairline axes,
+// values in text ink. A chart never carries a figure alone: the tables beside
+// it keep every number. SVG prints exactly; the Word copy leaves charts out.
+const RC_INK = "#1A1A2E", RC_MUTE = "#6B7B8F", RC_GRID = "#E3E9F2", RC_AXIS = "#C9D3E0";
+const RC_FONT = "'Segoe UI',Tahoma,'Noto Sans Arabic',Arial,sans-serif";
+function _rcEsc(s){ return escapeHtml(String(s == null ? "" : s)); }
+function _rcFit(s, max){ s = String(s || ""); return s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s; }
+function _rcNice(max, n){
+  const raw = (max || 1) / (n || 4), p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+}
+// Ranked horizontal bars: items [{label, value, text}], largest first.
+function rptBarsSVG(items, o){
+  o = o || {};
+  const rows = (items || []).filter(x => x.value > 0);
+  if(!rows.length) return "";
+  const W = o.width || 360, color = o.color || "#2E5FA3";
+  const rowH = 21, barH = 10, top = 3, H = top + rows.length * rowH + 3;
+  const longest = Math.max(...rows.map(r => Math.min(String(r.label).length, 28)));
+  const labW = Math.min(Math.round(W * 0.42), Math.round(10 + 4.9 * longest));
+  const valW = 44, plotW = W - labW - valW - 6;
+  const max = Math.max(...rows.map(r => r.value));
+  const maxChars = Math.max(4, Math.floor((labW - 10) / 4.9));
+  const marks = rows.map((r, i) => {
+    const cy = top + i * rowH + rowH / 2;
+    const w = Math.max(3, plotW * r.value / max), rr = Math.min(4, w / 2, barH / 2);
+    const y0 = cy - barH / 2;
+    const d = `M${labW},${y0.toFixed(1)}h${(w - rr).toFixed(1)}a${rr},${rr} 0 0 1 ${rr},${rr}v${(barH - 2 * rr).toFixed(1)}a${rr},${rr} 0 0 1 -${rr},${rr}h-${(w - rr).toFixed(1)}z`;
+    return `<g><title>${_rcEsc(r.label)}: ${_rcEsc(r.text)}</title>`
+      + `<text x="${labW - 7}" y="${(cy + 2.8).toFixed(1)}" text-anchor="end" font-size="8" fill="${RC_INK}">${_rcEsc(_rcFit(r.label, maxChars))}</text>`
+      + `<path d="${d}" fill="${color}"/>`
+      + `<text x="${(labW + w + 5).toFixed(1)}" y="${(cy + 2.8).toFixed(1)}" font-size="8" font-weight="700" fill="${RC_INK}">${_rcEsc(r.text)}</text></g>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_rcEsc(o.aria || "")}" style="display:block;font-family:${RC_FONT}">`
+    + `<line x1="${labW}" y1="1" x2="${labW}" y2="${H - 1}" stroke="${RC_AXIS}" stroke-width="1"/>${marks}</svg>`;
+}
+// Columns in time order: items [{label, value, text}]. Only the highest column
+// carries its value; the y-axis carries the rest; three dates mark the x-axis.
+function rptColsSVG(items, o){
+  o = o || {};
+  const rows = items || [];
+  if(!rows.length || !rows.some(r => r.value > 0)) return "";
+  const W = o.width || 360, H = o.height || 138, color = o.color || "#E65100";
+  const padL = 28, padR = 6, padT = 13, padB = 17, plotW = W - padL - padR, plotH = H - padT - padB;
+  const max = Math.max(...rows.map(r => r.value));
+  const step = _rcNice(max, 4), topV = Math.ceil(max / step) * step || step;
+  const slot = plotW / rows.length, bw = Math.max(1.5, Math.min(24, slot - 2));
+  const base = padT + plotH;
+  let grid = "";
+  for(let v = 0; v <= topV + 1e-9; v += step){
+    const y = base - plotH * v / topV;
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${v ? RC_GRID : RC_AXIS}" stroke-width="1"/>`
+         + `<text x="${padL - 4}" y="${(y + 2.6).toFixed(1)}" text-anchor="end" font-size="7" fill="${RC_MUTE}">${_rcEsc(o.tick ? o.tick(v) : String(+v.toFixed(2)))}</text>`;
+  }
+  const iMax = rows.reduce((bi, r, i) => r.value > rows[bi].value ? i : bi, 0);
+  const cols = rows.map((r, i) => {
+    if(!(r.value > 0)) return "";
+    const h = Math.max(1.5, plotH * r.value / topV), x = padL + i * slot + (slot - bw) / 2, rr = Math.min(4, bw / 2, h);
+    const d = `M${x.toFixed(1)},${base.toFixed(1)}v-${(h - rr).toFixed(1)}a${rr},${rr} 0 0 1 ${rr},-${rr}h${(bw - 2 * rr).toFixed(1)}a${rr},${rr} 0 0 1 ${rr},${rr}v${(h - rr).toFixed(1)}z`;
+    const lab = i === iMax ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(base - h - 3).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${RC_INK}">${_rcEsc(r.text)}</text>` : "";
+    return `<g><title>${_rcEsc(r.label)}: ${_rcEsc(r.text)}</title><path d="${d}" fill="${color}"/>${lab}</g>`;
+  }).join("");
+  const n = rows.length, marks = [...new Set([0, Math.floor((n - 1) / 2), n - 1])];
+  const xl = marks.map(i => {
+    const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+    const x = i === 0 ? padL + (slot - bw) / 2 : i === n - 1 ? padL + i * slot + (slot + bw) / 2 : padL + i * slot + slot / 2;
+    return `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="${anchor}" font-size="7" fill="${RC_MUTE}">${_rcEsc(rows[i].label)}</text>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_rcEsc(o.aria || "")}" style="display:block;font-family:${RC_FONT}">${grid}${cols}${xl}</svg>`;
+}
+// Sum rows into calendar buckets across [from, to] — days up to a month,
+// Monday weeks up to six months, months beyond — empty buckets kept, so the
+// spacing on the axis is true time. Dates past today are left off.
+function rptBuckets(rows, dateOf, valueOf, from, to){
+  const ds = (rows || []).map(dateOf).filter(Boolean).sort();
+  if(!ds.length) return null;
+  const t = (typeof today === "function") ? today() : ds[ds.length - 1];
+  let a = from || ds[0], b = to || ds[ds.length - 1];
+  if(b > t && ds[ds.length - 1] <= t) b = t;
+  if(a > b) return null;
+  const A = new Date(a + "T00:00:00"), B = new Date(b + "T00:00:00");
+  const span = Math.round((B - A) / 864e5) + 1;
+  const unit = span <= 31 ? "day" : span <= 182 ? "week" : "month";
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const keyOf = s => {
+    if(unit === "day") return s;
+    if(unit === "month") return s.slice(0, 7);
+    const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d);
+  };
+  const keys = [], cur = new Date(A);
+  if(unit === "week") cur.setDate(cur.getDate() - ((cur.getDay() + 6) % 7));
+  if(unit === "month") cur.setDate(1);
+  while(cur <= B && keys.length < 400){
+    keys.push(unit === "month" ? ymd(cur).slice(0, 7) : ymd(cur));
+    if(unit === "day") cur.setDate(cur.getDate() + 1);
+    else if(unit === "week") cur.setDate(cur.getDate() + 7);
+    else cur.setMonth(cur.getMonth() + 1);
+  }
+  const sum = {};
+  (rows || []).forEach(r => { const d = dateOf(r); if(!d) return; const k = keyOf(d); sum[k] = (sum[k] || 0) + (Number(valueOf(r)) || 0); });
+  const M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const lab = k => unit === "month" ? `${M[+k.slice(5, 7) - 1]} ${k.slice(2, 4)}` : `${k.slice(8, 10)} ${M[+k.slice(5, 7) - 1]}`;
+  return {unit, items: keys.map(k => ({key:k, label:lab(k), value:sum[k] || 0}))};
+}
+function rptChartBox(title, sub, svg){
+  if(!svg) return "";
+  return `<div class="rc-box"><div class="rc-t">${_rcEsc(title)}</div>${sub ? `<div class="rc-s">${_rcEsc(sub)}</div>` : ""}${svg}</div>`;
+}
+function rptChartRow(boxes){
+  const b = (boxes || []).filter(Boolean);
+  return b.length ? `<div class="rc-row">${b.join("")}</div>` : "";
+}
+// Hours by project as ranked bars. A shared entry is divided by its allocation.
+// One project only is no chart: the KPI above already says it.
+function rptProjectHoursBox(rows, field, title, color){
+  const by = {};
+  (rows || []).forEach(r => {
+    const v = Number(r[field]) || 0; if(!v) return;
+    const list = projectList(r);
+    if(!list.length){ by["No project"] = (by["No project"] || 0) + v; return; }
+    list.forEach(p => { by[p] = (by[p] || 0) + v * projectRatio(r, p); });
+  });
+  let items = Object.entries(by).map(([label, value]) => ({label, value})).filter(x => x.value > 0.0001).sort((a, b) => b.value - a.value);
+  if(items.length < 2) return "";
+  const nProj = items.length;
+  if(items.length > 8){
+    const rest = items.slice(7);
+    items = items.slice(0, 7).concat([{label:`Other (${rest.length})`, value:rest.reduce((a, x) => a + x.value, 0)}]);
+  }
+  const total = items.reduce((a, x) => a + x.value, 0);
+  return rptChartBox(title || "Hours by project", `${fmtHM(total)} across ${nProj} projects`,
+    rptBarsSVG(items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || "#2E5FA3", aria:title || "Hours by project"}));
+}
+// A figure over time as columns (day, week or month by the span).
+function rptOverTimeBox(rows, field, what, color, from, to){
+  const b = rptBuckets(rows, r => r.date, r => r[field], from, to);
+  if(!b) return "";
+  const nz = b.items.filter(x => x.value > 0);
+  if(b.items.length < 3 || nz.length < 2) return "";
+  const pk = nz.reduce((m, x) => x.value > m.value ? x : m, nz[0]);
+  const total = nz.reduce((a, x) => a + x.value, 0);
+  return rptChartBox(`${what} by ${b.unit}`, `${fmtHM(total)} in total · highest ${fmtHM(pk.value)}, ${b.unit === "week" ? "week of " : ""}${pk.label}`,
+    rptColsSVG(b.items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || "#E65100", tick:v => `${+v.toFixed(1)}h`, aria:`${what} by ${b.unit}`}));
+}
+Object.assign(window, {rptBarsSVG, rptColsSVG, rptBuckets, rptChartBox, rptChartRow, rptProjectHoursBox, rptOverTimeBox});
+
 function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
   const now=new Date();
   const dt=now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
   const tm=now.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
   const user=state.profile?.name||state.profile?.employeeName||state.user?.email||"System";
+  // v282 — PAGE NUMBERS. Page 1 keeps no margin, so its banner stays flush and,
+  // as Chrome documents, the browser's own header and footer then stay off for
+  // the whole document (no clash with ours). Every later page gets a top and a
+  // bottom margin, and the bottom one carries "Brand · Ref · Page N of M".
+  // Chrome/Edge 131+ draw it; other browsers just leave the margin blank.
+  const _cssTxt = v => String(v==null?"":v).replace(/[\\"\r\n]/g," ").trim();
+  const _pgFoot = `${_cssTxt(reportBrandName())} \u00b7 ${_cssTxt(refNo)} \u00b7 Page `;
   const css=`
-    @page{margin:0;size:A4}
+    @page{size:A4;margin:11mm 0 13mm 0;
+      @bottom-center{content:"${_pgFoot}" counter(page) " of " counter(pages);
+        font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:7.5pt;color:#8A97A8;letter-spacing:.3px}}
+    @page :first{margin:0}
     *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:'Segoe UI',Arial,sans-serif;color:#1A1A2E;font-size:10.5pt;line-height:1.55;background:#FFFFFF}
+    /* Arabic- and Kurdish-capable faces come next in line, so a name or a note
+       written in Arabic script never falls back to a mismatched font. */
+    body{font-family:'Segoe UI',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic','Geeza Pro',Arial,sans-serif;color:#1A1A2E;font-size:10.5pt;line-height:1.55;background:#FFFFFF}
     p{line-height:1.7}
 
     /* HEADER */
@@ -178,6 +442,9 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
 
     /* BODY */
     .rb{padding:18px 26px}
+    /* v282: later pages now keep a top and bottom margin, so a full-width
+       drawing or photo is held to what one page can show \u2014 never sliced. */
+    .rb img{max-height:236mm}
 
     /* SECTION HEADERS */
     .ksec{display:flex;align-items:center;gap:10px;margin:18px 0 10px;page-break-inside:avoid;page-break-after:avoid;break-after:avoid}
@@ -206,8 +473,14 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
     tbody tr:nth-child(even) td{background:#f0f4ff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     /* Rows breathe, and long descriptions wrap instead of being squeezed. */
     tbody td{padding:8px 10px;border-bottom:1px solid #e0e8ff;line-height:1.5;vertical-align:top}
+    /* v282: each cell finds its own direction \u2014 an Arabic note reads right to
+       left and sits right, English beside it is unchanged. */
+    tbody td{unicode-bidi:plaintext}
     tfoot tr{background:#0a1628;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     tfoot td{color:#C9A84C;padding:10px;font-weight:700;font-size:10pt;border-top:2px solid #C9A84C}
+    /* v282: a total prints once, after the last row. As a footer group the
+       browser repeated it at the foot of every page the table crossed. */
+    tfoot{display:table-row-group}
     tr.grand td{background:linear-gradient(135deg,#C9A84C,#B58E2E)!important;color:#03308B;font-weight:700!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 
     /* BREAKDOWN CARDS \u2014 department, project and project-code blocks */
@@ -228,6 +501,12 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
     /* Two-column grid so breakdown cards do not run one-per-line down a page */
     .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
     @media print{ .grid2{grid-template-columns:1fr 1fr} }
+
+    /* PRINT CHARTS (v282) \u2014 two to a row, each half the page */
+    .rc-row{display:flex;gap:12px;margin:12px 0 4px;page-break-inside:avoid;break-inside:avoid}
+    .rc-box{flex:0 0 calc(50% - 6px);min-width:0;border:1px solid #E3E9F2;border-radius:8px;padding:9px 12px 7px;background:#fff}
+    .rc-t{font-size:9pt;font-weight:700;color:#03308B}
+    .rc-s{font-size:7.5pt;color:#6B7B8F;margin:1px 0 6px}
 
     /* EMPLOYEE BLOCKS */
     .emp-block{margin-bottom:10px;border:1px solid #D6E4F0;border-radius:8px;overflow:hidden;page-break-inside:avoid;border-left:4px solid #03308B}
@@ -400,6 +679,8 @@ async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
   }else{
     refNo = await generateRefNo(reportType, meta);
   }
+  // v282: nothing empty prints — empty columns leave every format (PDF, Word, Excel).
+  bodyHTML = reportPruneCols(bodyHTML);
   const html=buildReportHTML(refNo,reportType,periodLabel,bodyHTML);
   if(window._rptFormat==="word")  return downloadReportWord(refNo,reportType,html,periodLabel);
   if(window._rptFormat==="excel") return downloadReportExcel(refNo,reportType,bodyHTML,periodLabel);
@@ -458,6 +739,113 @@ function _xlTablesFrom(html){
   return out;
 }
 
+// ═══ EXCEL FINISH (v282) ═══════════════════════════════════════════════
+// Every workbook the app hands out is saved through xlSave. A sheet that says
+// where its header row is (ws["!girek"] = {head, last}, 0-based) — or whose
+// one header row can be recognised (three or more filled, coloured text
+// cells) — gets: the header frozen while scrolling, a filter on it, the header
+// repeated on every printed page, and number formats read from the column
+// names (IQD and per diem #,##0 · USD #,##0.00 · decimal hours 0.00), never
+// over a format a cell already has. Every sheet prints one page wide,
+// landscape past six columns. The library cannot write frozen panes or page
+// setup, so those are added to the sheet XML after it writes; if anything at
+// all goes wrong, the plain save runs instead — a spreadsheet always arrives.
+const _XL_NUMFMT = [
+  [/\(decimal\)/i, "0.00"],
+  [/\bIQD\b|per\s*diem/i, "#,##0"],
+  [/\bUSD\b|\(\$\)|US\$/i, "#,##0.00"],
+];
+function _xlHeadRows(ws, R){
+  const E = XLSX.utils, out = [];
+  for(let r = R.s.r; r <= Math.min(R.e.r, R.s.r + 400); r++){
+    let n = 0, ok = true;
+    for(let c = R.s.c; c <= R.e.c; c++){
+      const cell = ws[E.encode_cell({r, c})];
+      if(!cell || cell.v == null || cell.v === "") continue;
+      n++;
+      const fill = cell.s && cell.s.fill, fg = fill && fill.fgColor && fill.fgColor.rgb;
+      if(cell.t !== "s" || !fg){ ok = false; break; }
+    }
+    if(ok && n >= 3) out.push(r);
+  }
+  return out;
+}
+function _xlFinish(wb){
+  if(!wb || !wb.SheetNames || typeof XLSX === "undefined" || !XLSX.CFB || !XLSX.utils) return null;
+  if(typeof TextEncoder === "undefined" || typeof TextDecoder === "undefined") return null;
+  const E = XLSX.utils, plan = [];
+  const names = ((wb.Workbook && wb.Workbook.Names) || []).filter(n => !/^_xlnm\.Print_Titles$/i.test(String(n.Name || "")));
+  wb.SheetNames.forEach((sn, i) => {
+    const ws = wb.Sheets[sn], p = {freeze:0, landscape:false};
+    plan[i] = p;
+    if(!ws || !ws["!ref"]) return;
+    const R = E.decode_range(ws["!ref"]);
+    p.landscape = (R.e.c - R.s.c + 1) > 6;
+    if(!ws["!margins"]) ws["!margins"] = {left:0.35, right:0.35, top:0.5, bottom:0.5, header:0.25, footer:0.25};
+    let meta = ws["!girek"];
+    if(!meta){ const hs = _xlHeadRows(ws, R); if(hs.length === 1) meta = {head:hs[0]}; }
+    if(!meta || meta.head == null) return;
+    const head = meta.head;
+    let last = meta.last != null ? meta.last : R.e.r;
+    if(meta.last == null){
+      const c0 = ws[E.encode_cell({r:last, c:R.s.c})];
+      if(c0 && /^(grand\s+)?total\b/i.test(String(c0.v || ""))) last--;
+    }
+    if(last <= head) return;
+    for(let c = R.s.c; c <= R.e.c; c++){
+      const h = ws[E.encode_cell({r:head, c})];
+      const hit = _XL_NUMFMT.find(([re]) => re.test(h ? String(h.v == null ? "" : h.v) : ""));
+      if(!hit) continue;
+      for(let r = head + 1; r <= R.e.r; r++){
+        const cell = ws[E.encode_cell({r, c})];
+        if(cell && cell.t === "n" && !cell.z && !(cell.s && cell.s.numFmt)) cell.z = hit[1];
+      }
+    }
+    if(!ws["!autofilter"]) ws["!autofilter"] = {ref:E.encode_range({s:{r:head, c:R.s.c}, e:{r:last, c:R.e.c}})};
+    // Freeze only a short top: a banner of a few lines and the header. A
+    // header far down the sheet would pin half the screen.
+    if(head <= 6){
+      p.freeze = head + 1;
+      names.push({Name:"_xlnm.Print_Titles", Ref:`'${String(sn).replace(/'/g, "''")}'!$${head + 1}:$${head + 1}`, Sheet:i});
+    }
+  });
+  wb.Workbook = wb.Workbook || {};
+  wb.Workbook.Names = names;
+  const raw = XLSX.write(wb, {bookType:"xlsx", type:"array"});
+  const z = XLSX.CFB.read(new Uint8Array(raw), {type:"array"});
+  const dec = new TextDecoder("utf-8"), enc = new TextEncoder();
+  plan.forEach((p, i) => {
+    const k = z.FullPaths.findIndex(fp => fp.endsWith(`/xl/worksheets/sheet${i + 1}.xml`));
+    if(k < 0) return;
+    const e = z.FileIndex[k];
+    let x = dec.decode(e.content);
+    if(/<sheetPr\b[^>]*\/>/.test(x)) x = x.replace(/<sheetPr\b([^>]*)\/>/, '<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>');
+    else if(/<sheetPr\b/.test(x)) x = x.replace(/<\/sheetPr>/, '<pageSetUpPr fitToPage="1"/></sheetPr>');
+    else x = x.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+    if(p.freeze > 0) x = x.replace(/<sheetView\b([^>]*)\/>/, `<sheetView$1><pane ySplit="${p.freeze}" topLeftCell="A${p.freeze + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${p.freeze + 1}" sqref="A${p.freeze + 1}"/></sheetView>`);
+    x = x.replace(/(<pageMargins\b[^>]*\/>)/, `$1<pageSetup paperSize="9" orientation="${p.landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/>`);
+    const b = enc.encode(x);
+    e.content = b; e.size = b.length;
+  });
+  const zz = XLSX.CFB.write(z, {fileType:"zip", type:"array", compression:true});
+  return zz instanceof Uint8Array ? zz : new Uint8Array(zz);
+}
+function _xlDownload(bytes, filename){
+  const blob = new Blob([bytes], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.rel = "noopener"; a.style.display = "none";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} }, 4000);
+}
+function xlSave(wb, filename){
+  let bytes = null;
+  try{ bytes = _xlFinish(wb); }catch(e){ bytes = null; try{ console.warn("Excel finishing skipped:", e && e.message); }catch(_){} }
+  if(bytes){ try{ _xlDownload(bytes, filename); return; }catch(e){} }
+  XLSX.writeFile(wb, filename);
+}
+Object.assign(window, {xlSave});
+
 async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
   if(!await needLib("XLSX","Excel export")) return;
   if(typeof XLSX==="undefined") return toast("Spreadsheet engine not loaded \u2014 reconnect and try again");
@@ -513,7 +901,7 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Report");
     const safe=(s)=>String(s||"").replace(/[^A-Za-z0-9._-]+/g,"_").slice(0,40);
-    XLSX.writeFile(wb, `${safe(refNo||reportType)}.xlsx`);
+    xlSave(wb, `${safe(refNo||reportType)}.xlsx`);
     toast("Excel exported \u2713");
   }catch(e){ console.error(e); toast("Excel export failed: "+e.message); }
 }
@@ -890,7 +1278,7 @@ async function exportDailyExcel(){
     ws2['!cols']=[{wch:22},{wch:12},{wch:10}];
     XLSX.utils.book_append_sheet(wb,ws2,'By Department');
 
-    XLSX.writeFile(wb,`EJAF_Daily_Log_${refNo}.xlsx`);
+    xlSave(wb,`EJAF_Daily_Log_${refNo}.xlsx`);
     toast("Daily Log Excel exported ✓");
   } catch(e){
     console.error(e); toast("Excel export failed: "+e.message);
@@ -917,15 +1305,18 @@ function chargeTableHTML(ot, tr, opts){
   const R = "text-align:right;white-space:nowrap";
   const G = "background:#FFF7EC;font-weight:700";
   const E = "background:#fff;color:#555;font-size:8.5pt";
+  // v282: overtime money, for people who can open Finance, where a rate is set
+  const costOn = chargeCostOn(top);
+  const cm = x => !costOn ? "" : (x.otCost > 0 ? chargeMoneyText({[x.cur]:x.otCost}) : "\u2014");
   const body = top.map(g => {
     const mine = kids.filter(k => k.project === g.project && k.code === g.code);
     // A line stays on the same page as the first person under it.
     return `<tr${mine.length ? ' style="break-after:avoid;page-break-after:avoid"' : ""}><td style="${G}">${escapeHtml(g.project || "\u2014")} \u203a ${code(g.code)}</td>
-      <td style="${G};${R};color:#E65100">${hm(g.otHours)}</td>
+      <td style="${G};${R};color:#E65100">${hm(g.otHours)}</td>${costOn ? `<td style="${G};${R};color:#BF360C">${cm(g)}</td>` : ""}
       <td style="${G};${R};color:#2e7d32">${dd(g.trDays)}</td>
       <td style="${G};${R};color:#6A1B9A">${iq(g.perDiem)}</td></tr>`
       + mine.map(k => `<tr><td style="${E};padding-left:24px">${escapeHtml(k.employee || "\u2014")}</td>
-      <td style="${E};${R}">${hm(k.otHours)}</td><td style="${E};${R}">${dd(k.trDays)}</td>
+      <td style="${E};${R}">${hm(k.otHours)}</td>${costOn ? `<td style="${E};${R}">${cm(k)}</td>` : ""}<td style="${E};${R}">${dd(k.trDays)}</td>
       <td style="${E};${R}">${iq(k.perDiem)}</td></tr>`).join("");
   }).join("");
   const t = top.reduce((a, g) => (a.h += g.otHours, a.d += g.trDays, a.p += g.perDiem, a), {h:0, d:0, p:0});
@@ -936,19 +1327,22 @@ function chargeTableHTML(ot, tr, opts){
   const F = "background:#0a1628;color:#C9A84C;font-weight:700;border-top:2px solid #C9A84C;-webkit-print-color-adjust:exact;print-color-adjust:exact";
   return `<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px;break-after:avoid;page-break-after:avoid">Overtime, travel days and per diem charged to each project code.
       A trip shared between projects is divided by its allocation.${noCode ? ` <strong style="color:#C62828">${noCode} line${noCode===1?"":"s"} without a code.</strong>` : ""}</div>
-    <table><thead><tr><th>Project \u203a Code</th><th style="text-align:right">Overtime</th><th style="text-align:right">Travel days</th><th style="text-align:right">Per diem</th></tr></thead>
+    <table><thead><tr><th>Project \u203a Code</th><th style="text-align:right">Overtime</th>${costOn ? `<th style="text-align:right">OT cost</th>` : ""}<th style="text-align:right">Travel days</th><th style="text-align:right">Per diem</th></tr></thead>
     <tbody>${body}
-    <tr><td style="${F}">TOTAL</td><td style="${F};${R}">${hm(t.h)}</td><td style="${F};${R}">${dd(t.d)}</td><td style="${F};${R}">${iq(t.p)}</td></tr></tbody></table>`;
+    <tr><td style="${F}">TOTAL</td><td style="${F};${R}">${hm(t.h)}</td>${costOn ? `<td style="${F};${R}">${chargeMoneyText(chargeMoneyByCur(top), "<br>")}</td>` : ""}<td style="${F};${R}">${dd(t.d)}</td><td style="${F};${R}">${iq(t.p)}</td></tr></tbody></table>
+    ${costOn ? `<div style="font-size:7.5pt;color:#8A97A8;margin-top:2px">OT cost = hours \u00d7 the project\u2019s hourly cost \u00d7 the overtime multiplier (\u00d7${(typeof otMultiplier === "function") ? otMultiplier() : 1}), in each project\u2019s contract currency \u2014 never added across currencies.</div>` : ""}`;
 }
 // The same lines for a CSV: one row per project \u203a code \u203a employee.
 function chargeCsvLines(ot, tr, opts){
   if(!codeColWanted([...(ot||[]), ...(tr||[])])) return [];
   const rows = chargeRows(ot, tr, {project:(opts||{}).project, byEmp:true});
   if(!rows.length) return [];
+  const costOn = chargeCostOn(rows);   // v282
   const out = ["CHARGED TO \u2014 PROJECT \u203a CODE",
-    ["Project","Project Code","Employee","Overtime","OT Hours (decimal)","Travel Days","Per Diem IQD"].map(csvEscape).join(",")];
+    ["Project","Project Code","Employee","Overtime","OT Hours (decimal)"].concat(costOn ? ["OT Cost","OT Cost Currency"] : [], ["Travel Days","Per Diem IQD"]).map(csvEscape).join(",")];
   rows.forEach(r => out.push([r.project || "", r.code || "(no code)", r.employee || "",
-    fmtHM(r.otHours), r.otHours ? r.otHours.toFixed(2) : 0, daysNum(r.trDays), Math.round(r.perDiem)].map(csvEscape).join(",")));
+    fmtHM(r.otHours), r.otHours ? r.otHours.toFixed(2) : 0].concat(costOn ? [r.otCost > 0 ? Math.round(r.otCost * 100) / 100 : 0, r.otCost > 0 ? r.cur : ""] : [],
+    [daysNum(r.trDays), Math.round(r.perDiem)]).map(csvEscape).join(",")));
   return out;
 }
 window.chargeTableHTML = chargeTableHTML;
@@ -1014,6 +1408,10 @@ async function exportPDF(){
   const s=summary();
   const tot=k=>s.reduce((a,b)=>a+b[k],0);
   const emps = visibleEmployees();
+  // v282: each table filtered once, grouped by person (was: once per person, per section)
+  const _gO = rowsByEmployee(applyReportFilters(state.overtime));
+  const _gT = rowsByEmployee(applyReportFilters(state.travel));
+  const _gL = rowsByEmployee(applyReportFilters(state.leaves,"from"));
   const totalLeaveDays=s.reduce((a,b)=>a+(b.leaveDays||0),0);
   const depts=state.departments;
 
@@ -1054,7 +1452,7 @@ async function exportPDF(){
 
   // Leave blocks
   const lvBlocks=emps.map(emp=>{
-    const my=applyReportFilters(state.leaves,"from").filter(r=>r.employee===emp);
+    const my=(_gL[emp]||[]);
     if(!my.length)return '';
     const sub=my.reduce((a,r)=>a+Number(r.days||0),0);
     return `<div class="emp-block lv">
@@ -1076,7 +1474,7 @@ async function exportPDF(){
   const _trCodeCol = codeColWanted(applyReportFilters(state.travel));
   // OT blocks
   const otBlocks=emps.map(emp=>{
-    const my=applyReportFilters(state.overtime).filter(r=>r.employee===emp);
+    const my=(_gO[emp]||[]);
     if(!my.length&&!isEmployee())return '';
     const sub=my.reduce((a,r)=>a+Number(r.hours||0),0);
     return `<div class="emp-block ot">
@@ -1089,7 +1487,7 @@ async function exportPDF(){
 
   // Travel blocks
   const trBlocks=emps.map(emp=>{
-    const my=applyReportFilters(state.travel).filter(r=>r.employee===emp);
+    const my=(_gT[emp]||[]);
     if(!my.length&&!isEmployee())return '';
     const sd=my.reduce((a,r)=>a+Number(r.days||0),0);
     const sp=my.reduce((a,r)=>a+Number(r.perDiem||0),0);
@@ -1105,7 +1503,7 @@ async function exportPDF(){
   }).filter(Boolean).join('');
   // The figure a manager actually settles: what the company owes across the
   // whole team, set apart from what it has already paid.
-  const _pdTeam = perDiemBreakdown(emps.flatMap(emp=>applyReportFilters(state.travel).filter(r=>r.employee===emp)));
+  const _pdTeam = perDiemBreakdown(emps.flatMap(emp=>(_gT[emp]||[])));
   const trGrand = (_pdTeam.total>0 && emps.length>1) ? `<div class="emp-block tr" style="border-color:#1B3A6B">
       <div class="emp-head" style="background:#1B3A6B"><span>GRAND TOTAL \u2014 all employees</span><span class="emp-head-tag">per diem</span></div>
       <div class="emp-sub"><span>Per diem total</span><span>${fmtMoney(_pdTeam.total)} IQD</span></div>
@@ -1114,10 +1512,17 @@ async function exportPDF(){
     </div>` : "";
 
   const sn=state.leaves.length>0;
+  // v282: two small charts under the KPIs \u2014 where the hours went, and how
+  // overtime moved across the period. The tables below keep every number.
+  const _empSet = new Set(emps);
+  const _hrCharts = rptChartRow([
+    rptProjectHoursBox(apprFilter(applyReportFilters(state.daily)).filter(r=>_empSet.has(r.employee)), "duration", "Hours by project"),   // same rows as Total Hours
+    rptOverTimeBox(applyReportFilters(state.overtime).filter(r=>_empSet.has(r.employee)), "hours", "Overtime", "#E65100", getPeriodFrom(), getPeriodTo())
+  ]);
   // v281: the same rows the blocks above list, charged to project \u203a code
   const _chargeHTML = chargeTableHTML(
-    emps.flatMap(emp=>applyReportFilters(state.overtime).filter(r=>r.employee===emp)),
-    emps.flatMap(emp=>applyReportFilters(state.travel).filter(r=>r.employee===emp)),
+    emps.flatMap(emp=>(_gO[emp]||[])),
+    emps.flatMap(emp=>(_gT[emp]||[])),
     {byEmp:true, project:state.globalProjectFilter||""});
   const bodyHTML=`
     <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
@@ -1127,6 +1532,7 @@ async function exportPDF(){
     </div>
     <div class="ksec"><span class="kbad">01</span><h3>Executive Summary</h3></div>
     ${kpiCards}
+    ${_hrCharts}
     <div class="ksec"><span class="kbad">02</span><h3>Staff Work Summary</h3></div>
     <table><thead><tr><th>Employee</th>${deptHeaders}<th>Total</th><th>OT</th><th>Travel</th><th>Per Diem</th><th>Leave</th></tr></thead>
     <tbody>${summaryRows}</tbody><tfoot>${grandRow}</tfoot></table>
@@ -1140,6 +1546,7 @@ async function exportPDF(){
     ${trGrand}
     ${_chargeHTML?`<div class="ksec"><span class="kbad">${sn?'06':'05'}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
     ${_chargeHTML}`:''}
+    ${reportSignoffHTML()}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
   await openReportPDF("HR_REPORT", period, bodyHTML);

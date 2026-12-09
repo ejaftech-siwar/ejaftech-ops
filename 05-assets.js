@@ -257,6 +257,9 @@ function renderSitesModal(){
             <input value="${escapeHtml(newCodeName||'')}" oninput="window._setNewCode(this.value)" placeholder="Add project code (e.g. AC-001)" style="flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px">
             <button class="btn btn-sm" style="background:#F57F17;color:white;border:none;font-weight:700" onclick="addProjectCode()">+ Code</button>
           </div>
+          ${(proj.codes||[]).length ? `<label style="display:flex;align-items:flex-start;gap:8px;margin-top:10px;font-size:12px;line-height:1.5;color:var(--text);cursor:pointer">
+            <input type="checkbox" ${proj.codeRequired ? "checked" : ""} onchange="setProjCodeRequired(this.checked)" style="width:16px;height:16px;margin-top:2px;accent-color:#F57F17">
+            <span><strong>Code required</strong> \u2014 Overtime, Travel and one-project Daily Log entries on this project cannot be saved without a code.</span></label>` : ""}
         </div>
 
         <!-- Add new area -->
@@ -317,7 +320,7 @@ window.addProjectCode = async function(){
   const codes = [...(proj.codes||[])];
   if(codes.some(c=>c.toLowerCase()===code.toLowerCase())) return toast("Code already exists");
   codes.push(code);
-  await fbSave("projects",{id:proj.id, name:proj.name, dept:proj.dept, status:proj.status||"", estimatedHours:Number(proj.estimatedHours||0), areas:getProjectAreas(proj), codes});
+  await projSaveMerged(proj, {areas:getProjectAreas(proj), codes});
   newCodeName = "";
   showSitesModal();
   saveToast("Code added ✓");
@@ -328,18 +331,33 @@ window.delProjectCode = async function(ci){
   if(!proj) return;
   const codes = [...(proj.codes||[])];
   codes.splice(ci,1);
-  await fbSave("projects",{id:proj.id, name:proj.name, dept:proj.dept, status:proj.status||"", estimatedHours:Number(proj.estimatedHours||0), areas:getProjectAreas(proj), codes});
+  await projSaveMerged(proj, {areas:getProjectAreas(proj), codes});
   showSitesModal();
   toast("Code removed");
 };
 
 async function saveAreasToProject(proj, areas){
-  await fbSave("projects", {
-    id: proj.id, name: proj.name, dept: proj.dept,
-    estimatedHours: Number(proj.estimatedHours||0),
-    areas, codes: proj.codes || [],
-  });
+  await projSaveMerged(proj, {areas, codes: proj.codes || []});
 }
+// v282: a project document holds more than any one screen edits \u2014 contract
+// value and currency, hourly cost, SLA targets, the code rule, the baseline.
+// These saves used to write only the fields they show, which silently wiped
+// the rest (adding a code cleared the hourly cost). Every save now keeps
+// what it does not change, as Finance and Performance already did.
+function projSaveMerged(proj, changes){
+  const live = (state.projects || []).find(p => p.id === proj.id) || proj;
+  return fbSave("projects", Object.assign({}, live, changes, {id:live.id || proj.id}));
+}
+window.projSaveMerged = projSaveMerged;
+window.setProjCodeRequired = async function(on){
+  if(!isAdmin()) return toast("Admin only");
+  const proj = state.projects.find(p => p.id === sitesModalProjId);
+  if(!proj) return;
+  proj.codeRequired = !!on;
+  render();
+  await projSaveMerged(proj, {codeRequired:!!on});
+  toast(on ? "Project code is now required \u2713" : "Project code is optional again \u2713");
+};
 
 window.addArea = async function(){
   if(!isAdmin()) return toast("Admin only");
@@ -825,7 +843,7 @@ window.exportAssetExcel = async function(){
     ws['!rows']=[{hpt:26}];
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,"Assets");
-    XLSX.writeFile(wb,`EJAF_Asset_Report_${new Date().toISOString().slice(0,10)}.xlsx`);
+    xlSave(wb,`EJAF_Asset_Report_${new Date().toISOString().slice(0,10)}.xlsx`);
     toast("Asset report exported ✓");
   }catch(e){ toast("Export failed: "+(e.message||"error")); }
 };
@@ -2081,7 +2099,7 @@ async function savePM(){
   if(item.project){
     const pr=(state.projects||[]).find(p=>(p.name||"").trim()===item.project);
     if(pr && !((pr.codes||[]).some(c=>String(c).toLowerCase()==="preventive maintenance"))){
-      await fbSave("projects",{id:pr.id, name:pr.name, dept:pr.dept, status:pr.status||"", estimatedHours:Number(pr.estimatedHours||0), areas:getProjectAreas(pr), codes:[...(pr.codes||[]),"Preventive Maintenance"]});
+      await projSaveMerged(pr, {areas:getProjectAreas(pr), codes:[...(pr.codes||[]),"Preventive Maintenance"]});
       toast(`🔖 "Preventive Maintenance" code added to ${pr.name}`);
     }
   }

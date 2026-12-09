@@ -30,11 +30,16 @@ function visibleEmployees(){
 function summary(){
   const emps = visibleEmployees();
   const depts = deptNames();
+  // v282: each table filtered once and grouped by person (was: once per person)
+  const gD = rowsByEmployee(apprFilter(applyReportFilters(state.daily)));
+  const gO = rowsByEmployee(applyReportFilters(state.overtime));
+  const gT = rowsByEmployee(applyReportFilters(state.travel));
+  const gL = rowsByEmployee(applyReportFilters(state.leaves,"from"));
   return emps.filter(Boolean).map(emp=>{
-    const d=apprFilter(applyReportFilters(state.daily)).filter(r=>r.employee===emp);
-    const o=applyReportFilters(state.overtime).filter(r=>r.employee===emp);
-    const t=applyReportFilters(state.travel).filter(r=>r.employee===emp);
-    const lv=applyReportFilters(state.leaves,"from").filter(r=>r.employee===emp);
+    const d=gD[emp]||[];
+    const o=gO[emp]||[];
+    const t=gT[emp]||[];
+    const lv=gL[emp]||[];
     // Build per-department hours object dynamically
     const byDept = {};
     let total = 0;
@@ -373,9 +378,9 @@ function hrCodeBlock(formName){
                    .filter(x => x.codes.length || x.cur);
   if(!rows.length) return "";
   return `<div class="field full hr-code" id="hrcode_${escapeHtml(formName)}">
-    <label>\ud83d\udd16 Project Code <span style="font-size:10px;color:var(--muted)">(for HR costing)</span></label>
+    <label>\ud83d\udd16 Project Code ${rows.some(x => projCodeRequired(x.p)) ? '<span class="req">*</span>' : ""} <span style="font-size:10px;color:var(--muted)">(for HR costing)</span></label>
     ${rows.map(x => `<div class="hr-code-row">
-      ${list.length > 1 ? `<span class="hr-code-p" title="${escapeHtml(x.p)}">${escapeHtml(x.p)}</span>` : ""}
+      ${list.length > 1 ? `<span class="hr-code-p" title="${escapeHtml(x.p)}">${escapeHtml(x.p)}${projCodeRequired(x.p) ? ' <span class="req">*</span>' : ""}</span>` : ""}
       <select onchange="hrCodeSet(${jsArg(formName)},${jsArg(x.p)},this.value)">
         <option value="">\u2014 None \u2014</option>
         ${x.codes.map(c => `<option value="${escapeHtml(c)}" ${x.cur===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
@@ -1573,12 +1578,16 @@ Object.assign(window,{dailyOverlaps, dlLinkOptions, dlLinkApply, _dlLastEntryOf,
 function _dlCodeBlock(){
         // A project code names a contract of ONE project. With several projects
         // on the entry it cannot mean anything, so it is not offered.
-        if(projectList(dailyForm).length !== 1) return "";
+        if(projectList(dailyForm).length !== 1){
+          // v282: say so when a project on the entry requires its code
+          const _need = projectList(dailyForm).filter(p => projCodeRequired(p));
+          return _need.length ? `<div class="field full"><div style="font-size:11px;line-height:1.6;padding:8px 11px;border-radius:8px;background:#FFF3E0;color:#7F6000;border:1px solid #EAD3AE">\u26a0 ${_need.map(escapeHtml).join(", ")} require${_need.length === 1 ? "s" : ""} a project code. A code belongs to one project: each project is saved as its own part, so open that part after saving and choose its code.</div></div>` : "";
+        }
         const _pc = state.projects.find(p=>(p.name||"").trim()===projectList(dailyForm)[0]);
         const _codes = (_pc && Array.isArray(_pc.codes)) ? _pc.codes : [];
         if(!_codes.length) return "";
         const _isPM = String(dailyForm.projectCode||"").trim().toLowerCase()==="preventive maintenance";
-        return `<div class="field full"><label>🔖 Project Code <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span></label>
+        return `<div class="field full"><label>🔖 Project Code ${projCodeRequired(projectList(dailyForm)[0]) ? '<span class="req">*</span>' : ""} <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span></label>
         <select onchange="window.dailyForm.projectCode=this.value;window.dailyForm.pmFinal=false;render()">
           <option value="">— None —</option>
           ${_codes.map(c=>`<option ${dailyForm.projectCode===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
@@ -1652,9 +1661,11 @@ function _dlMoreBlock(){
   const code = _dlCodeBlock(), dev = _dlDeviceBlock(), notes = _dlNotesBlock();
   const f = dailyForm || {};
   const has = !!(f.projectCode || f.deviceSerial || String(f.notes||"").trim());
+  // v282: a code the project requires is never tucked away in a closed panel
+  const need = !f.projectCode && projectList(f).some(p => projCodeRequired(p));
   const what = [code && "code", dev && "device", "notes"].filter(Boolean).join(", ");
-  return `<details class="field full dl-more" ${(has || window._dlMoreOpen) ? "open" : ""} ontoggle="window._dlMoreOpen=this.open">
-    <summary>More details <span>${what}</span>${has ? `<b class="dl-more-dot" title="Filled in"></b>` : ""}</summary>
+  return `<details class="field full dl-more" ${(has || need || window._dlMoreOpen) ? "open" : ""} ontoggle="window._dlMoreOpen=this.open">
+    <summary>More details <span>${what}</span>${need ? ` <span class="req">*</span>` : ""}${has ? `<b class="dl-more-dot" title="Filled in"></b>` : ""}</summary>
     <div class="form-grid dl-more-g">${code}${dev}${notes}</div>
   </details>`;
 }
@@ -2002,7 +2013,7 @@ function renderDailyLog(){
     <div id="dailyListTop"></div>
     <div class="tbl-wrap"><table class="tbl">
       <thead><tr><th style="width:48px;text-align:center">#</th><th>Date</th>${!isEmployee()?"<th>Employee</th>":""}<th>Project</th><th>Dept</th><th>Location</th><th>Hrs</th><th>Resolution</th><th></th></tr></thead>
-      <tbody>${rows.length===0?`<tr><td colspan="8" class="empty empty2"><span class="e-ic">🔧</span><div class="e-t">No work entries in this period</div><div class="e-m">Widen the date range — or add your first entry above</div></td></tr>`:(window._dailyShowAll?rows:rows.slice(0,50)).map(r=>{
+      <tbody>${rows.length===0?`<tr><td colspan="8" class="empty empty2"><span class="e-ic">🔧</span><div class="e-t">No work entries in this period</div><div class="e-m">Widen the date range — or add your first entry above</div></td></tr>`:(window._dailyShowAll?rows:rows.slice(-50)).map(r=>{
         const canEdit=isHR()||r.employee===state.profile.employeeName;
         const imgs = (r.resolutionImages||[]);
         const hasRes = imgs.length > 0 || (r.resolutionText||"").length > 0;
@@ -2028,8 +2039,8 @@ function renderDailyLog(){
               <button class="btn btn-sm btn-danger" onclick="delDaily('${r.id}')">${ICN.del}</button>`:""}${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700;margin-left:4px" onclick="openWaShareById('${r.id}')" title="Share to WhatsApp">📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#03308B;color:white;border:none;font-weight:700;margin-left:4px" onclick="openEmailShareById('${r.id}')" title="Send Email">📧</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
     </table></div>
-    ${rows.length>50 && !window._dailyShowAll?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#E3F2FD;border:1px solid #90CAF9;color:#1565C0;font-weight:700" onclick="window._dailyShowAll=true;render()">▼ Show all ${rows.length} entries (showing 50)</button></div>`:''}
-    ${window._dailyShowAll && rows.length>50?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#F5F5F5;border:1px solid #ccc;color:#666;font-weight:600" onclick="window._dailyShowAll=false;render()">▲ Show less (recent 50)</button></div>`:''}
+    ${rows.length>50 && !window._dailyShowAll?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#E3F2FD;border:1px solid #90CAF9;color:#1565C0;font-weight:700" onclick="window._dailyShowAll=true;render()">▲ Show all ${rows.length} entries (showing the latest 50)</button></div>`:''}
+    ${window._dailyShowAll && rows.length>50?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#F5F5F5;border:1px solid #ccc;color:#666;font-weight:600" onclick="window._dailyShowAll=false;render()">▼ Show less (latest 50)</button></div>`:''}
   </div>`;
 }
 
@@ -2249,6 +2260,7 @@ async function saveDaily(){
     const _e = projectAllocError(dailyForm, _tot, "hours");
     if(_e) return toast("⚠ " + _e);
   }
+  { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(!dailyForm.location) return toast("⚠ Please select a Location");
   if(_dlSameTime(dailyForm)) return toast("⚠ Start and end are the same time \u2014 a visit needs an end after its start");
 
@@ -2435,6 +2447,7 @@ async function saveDailyAndNext(){
     const _e = projectAllocError(dailyForm, _tot, "hours");
     if(_e) return toast("⚠ " + _e);
   }
+  { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(!(await _dlOverlapGate(dailyForm, null))) return;
   // A night shift is saved one day at a time here too, so a crew entered with
   // Save & Next is counted exactly like a person entered with Save.
@@ -2791,9 +2804,9 @@ function renderOvertime(){
 
   <div class="card">
     <div id="otListTop"></div><div class="filter-row"><span class="card-title" style="margin:0">Overtime Log</span><span class="count-pill">${rows.length}</span></div>
-    <div class="tbl-wrap"><table class="tbl">
+    <div class="tbl-wrap"><table class="tbl m-cards">
       <thead><tr>${!isEmployee()?"<th>Employee</th>":""}<th>Date</th><th>Day</th><th>Hrs</th><th>Project</th><th>Location</th><th></th></tr></thead>
-      <tbody>${rows.length===0?`<tr><td colspan="7" class="empty empty2"><span class="e-ic">⏰</span><div class="e-t">No overtime recorded</div><div class="e-m">Overtime you log will appear here</div></td></tr>`:rows.map(r=>{
+      <tbody>${rows.length===0?`<tr><td colspan="7" class="empty empty2"><span class="e-ic">⏰</span><div class="e-t">No overtime recorded</div><div class="e-m">Overtime you log will appear here</div></td></tr>`:listCapped("ot", rows).map(r=>{
         const canEdit=isHR()||r.employee===state.profile.employeeName;
         return `<tr>
           ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
@@ -2804,6 +2817,7 @@ function renderOvertime(){
               <button class="btn btn-sm btn-danger" onclick="delOT('${r.id}')">${ICN.del}</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
     </table></div>
+    ${listMoreBtn("ot", rows.length)}
   </div>`;
 }
 async function saveOT(){
@@ -2813,6 +2827,7 @@ async function saveOT(){
   if(computed <= 0) return toast("End time must be after start time");
   otForm.hours = computed.toFixed(4);
   { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(otForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   // Strict employee guard: force own name on save
   if(isEmployee()){
     if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
@@ -2842,6 +2857,7 @@ async function saveOTAndNext(){
   if(computed <= 0) return toast("End time must be after start time");
   otForm.hours = computed.toFixed(4);
   { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(otForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(projectList(otForm).length > 1 || isOvernight(otForm)){
     if(!(await _otSaveSplit(false))) return toast("\u26a0 Enter a start and end time to divide the overtime");
   } else {
@@ -2931,9 +2947,9 @@ function renderTravel(){
 
   <div class="card">
     <div id="trListTop"></div><div class="filter-row"><span class="card-title" style="margin:0">Travel Log</span><span class="count-pill">${rows.length}</span></div>
-    <div class="tbl-wrap"><table class="tbl">
+    <div class="tbl-wrap"><table class="tbl m-cards">
       <thead><tr>${!isEmployee()?"<th>Employee</th>":""}<th>From</th><th>To</th><th>Days</th><th>Project</th><th>Location</th><th>Per Diem</th><th>Status</th><th></th></tr></thead>
-      <tbody>${rows.length===0?`<tr><td colspan="9" class="empty empty2"><span class="e-ic">✈️</span><div class="e-t">No trips recorded</div><div class="e-m">Travel entries with per-diem will appear here</div></td></tr>`:rows.map(r=>{
+      <tbody>${rows.length===0?`<tr><td colspan="9" class="empty empty2"><span class="e-ic">✈️</span><div class="e-t">No trips recorded</div><div class="e-m">Travel entries with per-diem will appear here</div></td></tr>`:listCapped("tr", rows).map(r=>{
         const canEdit=isHR()||r.employee===state.profile.employeeName;
         const pdRec=(r.perDiemStatus||"received")==="received";
         return `<tr>
@@ -2946,6 +2962,7 @@ function renderTravel(){
               <button class="btn btn-sm btn-danger" onclick="delTr('${r.id}')">${ICN.del}</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
     </table></div>
+    ${listMoreBtn("tr", rows.length)}
   </div>`;
 }
 async function saveTr(){
@@ -2954,6 +2971,7 @@ async function saveTr(){
   trSyncDays();
   if(!Number(trForm.days)) return toast("⚠ Invalid travel range");
   { const _e = projectAllocError(trForm, Number(trForm.days), "days"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(trForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   // Strict employee guard: force own name on save
   if(isEmployee()){
     if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
@@ -2980,6 +2998,7 @@ async function saveTrAndNext(){
   trSyncDays();
   if(!Number(trForm.days)) return toast("⚠ Invalid travel range");
   { const _e = projectAllocError(trForm, Number(trForm.days), "days"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(trForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(isEmployee()) return toast("Use Save for single entry");
   await fbSave("travel",{
     id:undefined,
@@ -3469,7 +3488,7 @@ window.exportTechExcel = async function(){
       XLSX.utils.book_append_sheet(wb,ws3,"Work Items");
     }
 
-    XLSX.writeFile(wb,`EJAF_Technical_Report_${todayStr()}.xlsx`);
+    xlSave(wb,`EJAF_Technical_Report_${todayStr()}.xlsx`);
     toast("Excel exported ✓");
   }catch(e){ toast("Export failed: "+(e.message||"error")); }
 };

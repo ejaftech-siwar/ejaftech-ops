@@ -93,7 +93,7 @@ function renderTechReport(){
   const _wiOpen = _wis.filter(w=>!w.closed).length;
   let h = hub + (typeof apprNotice==="function"?apprNotice():"") + (_wis.length?`<div class="card" style="border-left:4px solid #2E5FA3">
     <div class="card-title">🧵 Work Items <span style="font-size:11px;font-weight:500;color:var(--muted)">— ${_wis.length} job${_wis.length>1?"s":""} across ${rows.length} entr${rows.length>1?"ies":"y"} · ${_wiOpen} still open</span></div>
-    <div class="tbl-wrap"><table class="tbl">
+    <div class="tbl-wrap"><table class="tbl m-cards">
       <thead><tr><th>Work item</th><th>Scope</th><th>Journey</th><th>Status</th><th>Visits</th><th>Hours</th></tr></thead>
       <tbody>${_wis.slice(0,80).map(w=>`<tr>
         <td style="font-weight:700">${escapeHtml(w.title)}<br><span style="font-size:10px;color:var(--muted)">${fmtDate(w.firstDate)}${w.visits>1?` → ${fmtDate(w.lastDate)}`:""}</span></td>
@@ -250,16 +250,17 @@ function chargeCardHTML(ot, tr, opts){
   const code = c => c ? `<span style="font-size:11px;color:#E65100;font-weight:700">\ud83d\udd16 ${escapeHtml(c)}</span>`
                       : `<span style="font-size:11px;color:#C62828;font-style:italic">No code</span>`;
   const showOT = kind !== "travel", showTR = kind !== "overtime";
+  const costOn = showOT && chargeCostOn(rows);   // v282: overtime money for Finance users
   const tot = rows.reduce((a, g) => (a.h += g.otHours, a.n += g.otN, a.d += g.trDays, a.p += g.perDiem, a), {h:0, n:0, d:0, p:0});
   const title = o.title || (kind === "overtime" ? "Overtime" : kind === "travel" ? "Travel" : "Overtime & travel");
-  const otCells = (h, n) => showOT ? `<td style="${R};color:#E65100;font-weight:700">${h > 0 ? fmtHM(h) : "\u2014"}</td>${kind === "overtime" ? `<td style="${R}">${n}</td>` : ""}` : "";
+  const otCells = (h, n, money) => showOT ? `<td style="${R};color:#E65100;font-weight:700">${h > 0 ? fmtHM(h) : "\u2014"}</td>${kind === "overtime" ? `<td style="${R}">${n}</td>` : ""}${costOn ? `<td style="${R};font-weight:700">${money || "\u2014"}</td>` : ""}` : "";
   const trCells = (d, pd) => showTR ? `<td style="${R};font-weight:700">${d > 0 ? fmtDays(daysNum(d)) : "\u2014"}</td><td style="${R};color:#6A1B9A;font-weight:700">${pd > 0 ? fmtMoney(pd) + " IQD" : "\u2014"}</td>` : "";
   return `<div class="card">
     <div class="sec-hdr">\ud83d\udd16 ${escapeHtml(title)} charged to \u2014 Project \u203a Code</div>
     <div class="tbl-wrap"><table class="tbl">
-      <thead><tr><th>Project \u203a code</th>${showOT ? `<th style="${R}">${kind === "overtime" ? "Hours" : "OT"}</th>${kind === "overtime" ? `<th style="${R}">Entries</th>` : ""}` : ""}${showTR ? `<th style="${R}">Days</th><th style="${R}">Per diem</th>` : ""}</tr></thead>
-      <tbody>${rows.map(g => `<tr><td><strong>${escapeHtml(g.project || "\u2014")}</strong><br>${code(g.code)}</td>${otCells(g.otHours, g.otN)}${trCells(g.trDays, g.perDiem)}</tr>`).join("")}</tbody>
-      <tfoot><tr style="font-weight:800"><td>Total</td>${otCells(tot.h, tot.n)}${trCells(tot.d, tot.p)}</tr></tfoot>
+      <thead><tr><th>Project \u203a code</th>${showOT ? `<th style="${R}">${kind === "overtime" ? "Hours" : "OT"}</th>${kind === "overtime" ? `<th style="${R}">Entries</th>` : ""}${costOn ? `<th style="${R}">OT cost</th>` : ""}` : ""}${showTR ? `<th style="${R}">Days</th><th style="${R}">Per diem</th>` : ""}</tr></thead>
+      <tbody>${rows.map(g => `<tr><td><strong>${escapeHtml(g.project || "\u2014")}</strong><br>${code(g.code)}</td>${otCells(g.otHours, g.otN, g.otCost > 0 ? chargeMoneyText({[g.cur]:g.otCost}) : "")}${trCells(g.trDays, g.perDiem)}</tr>`).join("")}</tbody>
+      <tfoot><tr style="font-weight:800"><td>Total</td>${otCells(tot.h, tot.n, chargeMoneyText(chargeMoneyByCur(rows), "<br>"))}${trCells(tot.d, tot.p)}</tr></tfoot>
     </table></div>
     ${rows.some(g => !g.code) ? `<p style="font-size:10px;color:var(--muted);margin-top:6px">Lines marked <em>No code</em> were saved without a project code \u2014 edit the entry to add one.</p>` : ""}
   </div>`;
@@ -273,7 +274,103 @@ function _hrChargeCard(emps, kind){
 }
 Object.assign(window, {chargeCardHTML, _hrChargeCard});
 
+// ═══ DATA HEALTH (v282) ═══════════════════════════════════════════════
+// What HR should put right before the period is priced, for the same people
+// and filters as the rest of the report. Four checks:
+//   · a record without the code its project uses (red when the project
+//     requires one; a Daily Log entry only when it is for one project)
+//   · overtime saved with hours but no start and end time
+//   · times that overlap for one person on one day (Daily Log and Overtime)
+//   · per diem with no received / not-received status
+// Each line opens the record in its own form.
+const DH_REC = {daily:"Daily Log", overtime:"Overtime", travel:"Travel"};
+function _dhMin(t){ const m = /^(\d{1,2}):(\d{2})/.exec(String(t || "")); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+function dataHealthIssues(){
+  const emps = new Set(visibleEmployees());
+  const mine = rows => applyReportFilters(rows || []).filter(r => emps.has(r.employee));
+  const D = mine(state.daily), O = mine(state.overtime), T = mine(state.travel);
+  const out = [];
+  const push = (kind, r, issue, sev, extra) => out.push(Object.assign({kind, id:r.id, employee:r.employee || "", date:r.date || "",
+    project:projectList(r).join(", "), issue, sev, rec:DH_REC[kind]}, extra || {}));
+  const gap = (r, daily) => {
+    const list = projectList(r);
+    if(daily && list.length !== 1) return null;
+    const miss = list.filter(p => projCodeList(p).length && !recCodeOf(r, p));
+    return miss.length ? miss : null;
+  };
+  const codeIssue = (kind, r, daily) => {
+    const m = gap(r, daily); if(!m) return;
+    push(kind, r, projectList(r).length > 1 ? `No project code for ${m.join(", ")}` : "No project code", m.some(p => projCodeRequired(p)) ? "bad" : "warn");
+  };
+  D.forEach(r => codeIssue("daily", r, true));
+  O.forEach(r => codeIssue("overtime", r));
+  T.forEach(r => codeIssue("travel", r));
+  O.forEach(r => { if(!(String(r.start || "").trim() && String(r.end || "").trim())) push("overtime", r, "Hours only — no start and end time", "warn"); });
+  // Overlaps: one person, one day, Daily Log and Overtime together. A shift
+  // past midnight ends on the next day's clock, so its end counts as +24h.
+  const by = {};
+  [["daily", D], ["overtime", O]].forEach(([kind, rows]) => rows.forEach(r => {
+    const s = _dhMin(r.start), e0 = _dhMin(r.end);
+    if(s == null || e0 == null || s === e0) return;
+    const k = (r.employee || "") + "|" + (r.date || "");
+    (by[k] = by[k] || []).push({kind, r, s, e:e0 > s ? e0 : e0 + 1440});
+  }));
+  Object.values(by).forEach(list => {
+    list.sort((a, b) => a.s - b.s);
+    for(let i = 0; i < list.length; i++){
+      for(let j = i + 1; j < list.length && list[j].s < list[i].e; j++){
+        const a = list[i], b = list[j];
+        if(a.r.id === b.r.id) continue;
+        push(a.kind, a.r, `${a.r.start}–${a.r.end} ${DH_REC[a.kind]} overlaps ${b.r.start}–${b.r.end} ${DH_REC[b.kind]}`, "bad",
+          {other:{kind:b.kind, id:b.r.id}});
+      }
+    }
+  });
+  T.forEach(r => { if(Number(r.perDiem) > 0 && !r.perDiemStatus) push("travel", r, "Per diem has no received / not-received status", "info"); });
+  const rank = {bad:0, warn:1, info:2};
+  return out.sort((a, b) => rank[a.sev] - rank[b.sev] || String(b.date).localeCompare(String(a.date)) || a.employee.localeCompare(b.employee));
+}
+function _dhView(iss){
+  const me = state.profile && state.profile.employeeName;
+  const can = x => isHR() || x.employee === me;
+  const btn = (kind, id) => `<button class="btn btn-sm btn-secondary" onclick="dhEdit(${jsArg(kind)},${jsArg(id)})">✎ ${DH_REC[kind]}</button>`;
+  const n = {bad:0, warn:0, info:0}; iss.forEach(x => n[x.sev]++);
+  return `<div class="card">
+    <div class="sec-hdr">🩺 Data health — put right before costing</div>
+    <p style="font-size:11px;color:var(--muted);margin:4px 0 10px;line-height:1.6">${iss.length
+      ? `${iss.length} thing${iss.length === 1 ? "" : "s"} to look at for the people and period shown${n.bad ? ` — <strong style="color:#C62828">${n.bad} must be fixed</strong>` : ""}. Each opens the record in its own form.`
+      : "Nothing to fix for the people and period shown."}</p>
+    ${!iss.length ? `<div class="empty">✓ Every code, time and per-diem status is in place.</div>`
+    : `<div class="tbl-wrap"><table class="tbl m-cards">
+      <thead><tr><th>Employee</th><th>Date</th><th>Record</th><th>Project</th><th>Issue</th><th></th></tr></thead>
+      <tbody>${iss.map(x => `<tr>
+        <td>${escapeHtml(x.employee || "—")}</td><td>${escapeHtml(fmtDate(x.date))}</td><td>${x.rec}</td>
+        <td style="white-space:normal">${escapeHtml(x.project || "—")}</td>
+        <td style="white-space:normal"><span class="dh-sev dh-${x.sev}">${escapeHtml(x.issue)}</span></td>
+        <td style="white-space:nowrap">${can(x) ? btn(x.kind, x.id) + (x.other ? " " + btn(x.other.kind, x.other.id) : "") : ""}</td></tr>`).join("")}</tbody>
+    </table></div>`}
+  </div>`;
+}
+// Open a record in its own form. A new Daily Log entry being written is set
+// aside first (offered back at the top of the form), never lost.
+window.dhEdit = function(kind, id){
+  const tab = {daily:"Daily Log", overtime:"Overtime", travel:"Travel"}[kind];
+  if(!tab || !id) return;
+  try{
+    if(kind === "daily" && typeof dailyForm !== "undefined" && dailyForm && !(typeof dailyEditId !== "undefined" && dailyEditId)
+       && typeof _dlSetAside === "function" && _dlSetAside(dailyForm))
+      setTimeout(() => toast("📝 Your unsaved entry is kept — Restore it from the top of the form"), 900);
+  }catch(e){}
+  if(state.tab !== tab && typeof switchTab === "function") switchTab(tab);
+  setTimeout(() => {
+    if(kind === "daily") editDaily(id); else if(kind === "overtime") editOT(id); else editTr(id);
+  }, 30);
+};
+Object.assign(window, {dataHealthIssues});
+
 function renderHRReport(){
+  // v282: a table is filtered once and grouped by person, when a view needs it
+  const _g = {}, grp = (k, rows, f) => _g[k] || (_g[k] = rowsByEmployee(applyReportFilters(rows, f)));
   const s=summary();
   const tot=k=>s.reduce((a,b)=>a+b[k],0);
   const td=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
@@ -306,7 +403,10 @@ function renderHRReport(){
 
   // ═══════ EXECUTIVE KPI SUMMARY ═══════
   const hv = window._hrView || "summary";
-  h += _pills('_hrView',[{id:"summary",ic:"📊",lb:"Summary"},{id:"daily",ic:"👥",lb:"Daily"},{id:"leaves",ic:"🏖️",lb:"Leaves"},{id:"overtime",ic:"⏱️",lb:"Overtime"},{id:"travel",ic:"✈️",lb:"Travel"}]);
+  // v282: Data health \u2014 the count rides on its button
+  const _dh = dataHealthIssues();
+  h += _pills('_hrView',[{id:"summary",ic:"📊",lb:"Summary"},{id:"daily",ic:"👥",lb:"Daily"},{id:"leaves",ic:"🏖️",lb:"Leaves"},{id:"overtime",ic:"⏱️",lb:"Overtime"},{id:"travel",ic:"✈️",lb:"Travel"},{id:"health",ic:"🩺",lb:_dh.length ? `Data health (${_dh.length})` : "Data health"}]);
+  if(hv==="health") h += _dhView(_dh);
   if(hv==="summary") h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Executive Summary</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px">
@@ -346,7 +446,7 @@ function renderHRReport(){
   // ═══════ STAFF WORK SUMMARY (Section 2) ═══════
   if(hv==="daily") h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Staff Work Summary</div>
-    <div class="tbl-wrap"><table class="tbl">
+    <div class="tbl-wrap"><table class="tbl m-cards">
       <thead><tr style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white"><th style="color:white">Employee</th>${state.departments.map(d=>`<th style="color:white;border-bottom:3px solid ${d.color}">${escapeHtml(d.name.slice(0,8))}</th>`).join("")}<th style="color:white">Total</th><th style="color:white">OT</th><th style="color:white">Travel</th><th style="color:white">Per Diem</th><th style="color:white">Leave</th></tr></thead>
       <tbody>${s.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}">
         <td><strong style="color:#1B3A6B">${escapeHtml(r.emp)}</strong></td>
@@ -387,7 +487,7 @@ function renderHRReport(){
   </div>`;
 
   emps.forEach(emp=>{
-    const my=applyReportFilters(state.leaves,"from").filter(r=>r.employee===emp);
+    const my=(grp("L", state.leaves, "from")[emp]||[]);
     if(my.length===0) return;
     const sub=my.reduce((a,r)=>a+Number(r.days||0),0);
     h+=`<div class="card" style="border-left:4px solid #C62828">
@@ -395,7 +495,7 @@ function renderHRReport(){
         <strong style="color:#1B3A6B">📅 ${employeeBadge(emp)}</strong>
         <span style="background:#C62828;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${fmtDays(sub)} days</span>
       </div>
-      <div class="tbl-wrap"><table class="tbl">
+      <div class="tbl-wrap"><table class="tbl m-cards">
         <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Notes</th></tr></thead>
         <tbody>${my.slice().sort((a,b)=>(b.from||"").localeCompare(a.from||"")).map(r=>`<tr>
           <td>${leaveTypeBadge(r.type)}</td>
@@ -414,14 +514,14 @@ function renderHRReport(){
   h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Overtime by Employee</div>`;
   emps.forEach(emp=>{
-    const my=applyReportFilters(state.overtime).filter(r=>r.employee===emp);
+    const my=(grp("O", state.overtime)[emp]||[]);
     const sub=my.reduce((a,r)=>a+Number(r.hours||0),0);
     h+=`<div style="border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden;border-left:4px solid #E65100">
       <div style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;align-items:center">
         <span>▶ ${employeeBadge(emp)}</span>
         <span style="background:#C9A84C;color:#1B3A6B;padding:2px 10px;border-radius:12px;font-size:11px">${my.length} entries</span>
       </div>
-      ${my.length===0?`<div class="empty">No overtime</div>`:`<div class="tbl-wrap"><table class="tbl">
+      ${my.length===0?`<div class="empty">No overtime</div>`:`<div class="tbl-wrap"><table class="tbl m-cards">
         <thead><tr><th>Date</th><th>Day</th><th>Hrs</th><th>Project</th><th>Location</th></tr></thead>
         <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${r.day||""}</td><td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td></tr>`).join("")}</tbody></table></div>`}
       <div style="background:linear-gradient(135deg,#E65100,#BF360C);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between"><span>Subtotal</span><span>${fmtHM(sub)}</span></div>
@@ -436,7 +536,7 @@ function renderHRReport(){
   h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> Travel by Employee</div>`;
   emps.forEach(emp=>{
-    const my=applyReportFilters(state.travel).filter(r=>r.employee===emp);
+    const my=(grp("T", state.travel)[emp]||[]);
     const sd=my.reduce((a,r)=>a+Number(r.days||0),0);
     const sp=my.reduce((a,r)=>a+Number(r.perDiem||0),0);
     const pdb=perDiemBreakdown(my);   // total / received / outstanding
@@ -445,7 +545,7 @@ function renderHRReport(){
         <span>▶ ${employeeBadge(emp)}</span>
         <span style="background:#C9A84C;color:#1B3A6B;padding:2px 10px;border-radius:12px;font-size:11px">${my.length} trips</span>
       </div>
-      ${my.length===0?`<div class="empty">No travel</div>`:`<div class="tbl-wrap"><table class="tbl">
+      ${my.length===0?`<div class="empty">No travel</div>`:`<div class="tbl-wrap"><table class="tbl m-cards">
         <thead><tr><th>From</th><th>To</th><th>Days</th><th>Project</th><th>Location</th><th>Per Diem</th><th>Status</th></tr></thead>
         <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'—';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td><td><strong style="color:#6A1B9A">${fmtMoney(r.perDiem)}</strong></td><td>${Number(r.perDiem||0)>0
             ? (pdIsReceived(r)
@@ -774,7 +874,7 @@ function execSLAPanel(){
       </div>
       ${(overall.avgResponseHrs!=null||overall.avgCompletionHrs!=null)?`<div class="dsh-h2" style="margin-top:6px">Average response ${overall.avgResponseHrs!=null?overall.avgResponseHrs+"h":"—"} · average completion ${overall.avgCompletionHrs!=null?overall.avgCompletionHrs+"h":"—"}</div>`:""}`
       :`<div class="dsh-h2" style="margin-top:8px">No client requests with timestamps yet — SLA starts measuring from the first one.</div>`}
-      ${projects.length?`<div class="tbl-wrap" style="margin-top:12px"><table class="tbl">
+      ${projects.length?`<div class="tbl-wrap" style="margin-top:12px"><table class="tbl m-cards">
         <thead><tr><th>Project</th><th>Targets</th><th>Compliance</th><th>Cost</th><th>Revenue</th><th>Margin</th></tr></thead>
         <tbody>${projects.slice(0,14).map(x=>{
           const e=x.e, c=x.c, T=projectSLA(x.nm);

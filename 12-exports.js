@@ -314,6 +314,42 @@ window.applyPreset = (i)=>{
   render();
 };
 
+// v282: overtime money on a "Charged to" sheet \u2014 two columns after the last
+// (OT Cost, Currency), for people who can open Finance and only where a rate
+// is set. One total when every line is in one currency; otherwise a total
+// line per currency below it. USD and IQD are never added together.
+function _chargeCostCols(ws, chg, o){
+  if(!chargeCostOn(chg)) return;
+  const E = XLSX.utils, c0 = o.col, cc = E.encode_col(c0), cu = E.encode_col(c0 + 1);
+  const fmt = c => c === "USD" ? "#,##0.00" : "#,##0";
+  const put = (addr, v, st, z) => { o.setCell(ws, addr, v, st); if(z && ws[addr] && typeof ws[addr].v === "number") ws[addr].z = z; };
+  put(`${cc}2`, "OT Cost", o.headerStyle); put(`${cu}2`, "Currency", o.headerStyle);
+  chg.forEach((g, i) => {
+    const r = 3 + i, alt = i % 2 === 1, has = g.otCost > 0;
+    put(`${cc}${r}`, has ? Math.round(g.otCost * 100) / 100 : 0, o.numStyle(alt), fmt(g.cur));
+    put(`${cu}${r}`, has ? g.cur : "", o.cellStyle(alt));
+  });
+  const byCur = chargeMoneyByCur(chg), curs = Object.keys(byCur).sort();
+  const tr0 = 3 + chg.length;
+  let last = tr0;
+  if(curs.length === 1){
+    put(`${cc}${tr0}`, Math.round(byCur[curs[0]] * 100) / 100, o.totalRowStyle, fmt(curs[0]));
+    put(`${cu}${tr0}`, curs[0], o.totalRowStyle);
+  }else{
+    put(`${cc}${tr0}`, "", o.totalRowStyle); put(`${cu}${tr0}`, "", o.totalRowStyle);
+    curs.forEach(c => {
+      last++;
+      put(`A${last}`, `OT cost total (${c})`, o.totalRowStyle);
+      put(`${cc}${last}`, Math.round(byCur[c] * 100) / 100, o.totalRowStyle, fmt(c));
+      put(`${cu}${last}`, c, o.totalRowStyle);
+    });
+  }
+  ws["!ref"] = `A1:${cu}${last}`;
+  (ws["!merges"] || []).forEach(m => { if(m.s.r === 0 && m.e.r === 0) m.e.c = c0 + 1; });
+  ws["!cols"] = (ws["!cols"] || []).concat([{wch:14}, {wch:10}]);
+}
+window._chargeCostCols = _chargeCostCols;
+
 async function exportFilteredExcel(){
   if(!await needLib("XLSX","Excel export")) return;
   if(typeof XLSX === 'undefined') return toast('Excel library not loaded');
@@ -508,6 +544,7 @@ async function exportFilteredExcel(){
       });
       ws['!ref'] = `A1:${String.fromCharCode(64+headers.length)}${2+data.length}`;
       ws['!rows'] = [{hpt:26},{hpt:20}];
+      ws['!girek'] = {head:1, last:1+data.length};   // v282: header row 2 frozen + filtered
       return ws;
     };
 
@@ -590,10 +627,11 @@ async function exportFilteredExcel(){
       for(let r=3;r<=tr0;r++){ ['E','G'].forEach(c=>{ const a=c+r; if(wsG[a] && typeof wsG[a].v==='number') wsG[a].z = c==='G' ? '#,##0' : '0.00'; }); }
       wsG['!ref'] = `A1:G${tr0}`;
       wsG['!cols']=[{wch:26},{wch:22},{wch:26},{wch:11},{wch:12},{wch:11},{wch:16}];
+      _chargeCostCols(wsG, _chg, {col:7, setCell, headerStyle, numStyle, cellStyle, totalRowStyle});
       XLSX.utils.book_append_sheet(wb, wsG, 'Charged to');
     }
 
-    XLSX.writeFile(wb, `Period_Report_${periodStr}.xlsx`);
+    xlSave(wb, `Period_Report_${periodStr}.xlsx`);
     toast('Filtered Excel exported ✓');
   }catch(e){
     console.error(e);
@@ -807,6 +845,7 @@ async function exportFilteredPDF(){
         <td style="text-align:right">${fmtHM(codeTotal)}</td><td style="text-align:right">100%</td></tr></tfoot></table>`:''}
       ${_chargeF?`<div class="ksec"><span class="kbad">${KS()}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
       ${_chargeF}`:''}
+      ${reportSignoffHTML()}
       <script>setTimeout(()=>window.print(),500)<\/script>`;
     await openReportPDF("PERIOD_REPORT", rangeLabel, bodyHTMLF);
     toast('PDF export ready!');
@@ -1031,6 +1070,7 @@ async function exportExcel(){
 
       ws['!ref'] = `A1:${lastCol}${Math.max(2, 2 + rows.length)}`;
       ws['!rows'] = [{hpt:24},{hpt:20}];
+      ws['!girek'] = {head:1, last:1+rows.length};   // v282: header row 2 frozen + filtered
       return ws;
     };
 
@@ -1071,6 +1111,7 @@ async function exportExcel(){
       { const a=`G${tr0}`; if(wsC[a]) wsC[a].z='#,##0'; }
       wsC['!ref'] = `A1:G${tr0}`;
       wsC['!cols']=[{wch:26},{wch:22},{wch:22},{wch:11},{wch:12},{wch:11},{wch:16}];
+      _chargeCostCols(wsC, chg, {col:7, setCell, headerStyle, numStyle, cellStyle, totalRowStyle});
       XLSX.utils.book_append_sheet(wb, wsC, 'Charged to');
     }
 
@@ -1130,7 +1171,7 @@ async function exportExcel(){
       XLSX.utils.book_append_sheet(wb, ws6, 'Projects');
     }
 
-    XLSX.writeFile(wb, `OpsDeptTrack_${periodSafe}_${todayStr}.xlsx`);
+    xlSave(wb, `OpsDeptTrack_${periodSafe}_${todayStr}.xlsx`);
     toast('Excel exported with full formatting ✓');
   }catch(e){
     console.error(e);
@@ -1484,7 +1525,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v281';"
+      var swCode = "const CACHE='ejaftech-v282';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -5212,6 +5253,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v281";
+const APP_BUILD = "v282";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

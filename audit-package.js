@@ -527,6 +527,12 @@ head("11. FEATURE PRESERVATION");
     ["project code on overtime & travel","function hrCodeBlock"], ["code kept per project of a shared trip","function hrCodesOut"],
     ["charged to project \u203a code","function chargeRows"], ["costing table in HR reports","function chargeTableHTML"],
     ["costing card on screen","function chargeCardHTML"],
+    ["page numbers and sign-off on reports","function reportSignoffHTML"], ["empty columns never print","function reportPruneCols"],
+    ["charts in printed reports","function rptBarsSVG"], ["Excel finish: frozen header, filter, print setup","function xlSave"],
+    ["phone cards for wide tables","function mCardsLabel"], ["overtime cost on the costing","function chargeRateOf"],
+    ["HR data health","function dataHealthIssues"], ["project code can be required","function codeMissingFor"],
+    ["project saves keep every field","function projSaveMerged"], ["reports group by person once","function rowsByEmployee"],
+    ["long lists show 50 then more","function listCapped"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

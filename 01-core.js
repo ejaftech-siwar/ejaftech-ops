@@ -1518,6 +1518,11 @@ function chargeRows(ot, tr, opts){
   (tr || []).forEach(r => each(r, (p, c, k) => {
     const x = slot(r, p, c); x.trDays += (Number(r.days) || 0) * k; x.perDiem += (Number(r.perDiem) || 0) * k; x.trN++;
   }));
+  // v282: what the overtime on a line costs \u2014 Finance's own rule: hours \u00d7 the
+  // project's hourly cost \u00d7 the overtime multiplier, in the project's contract
+  // currency. Zero where no rate is set. Lines are never added across currencies.
+  const otx = (typeof otMultiplier === "function") ? otMultiplier() : 1;
+  Object.values(g).forEach(x => { const rc = chargeRateOf(x.project); x.cur = rc.cur; x.otCost = x.otHours * rc.rate * otx; });
   const last = v => v || "\uffff";
   return Object.values(g).sort((a, b) =>
     last(a.project).localeCompare(last(b.project)) ||
@@ -1536,7 +1541,48 @@ function projCodeList(name){
 function codeColWanted(rows){
   return (rows || []).some(r => !!recCodeText(r) || projectList(r).some(p => projCodeList(p).length > 0));
 }
-Object.assign(window, {recCodeOf, recCodeText, recCodeTag, chargeRows, projCodeList, codeColWanted});
+// A project's hourly cost and the currency it is in (Projects \u203a hourly cost,
+// contract currency), as Finance reads them.
+function chargeRateOf(project){
+  const p = (state.projects || []).find(x => (x.name || "").trim() === String(project || "").trim());
+  const codes = (typeof CUR_CODES !== "undefined") ? CUR_CODES : ["IQD", "USD"];
+  const cur = (p && codes.includes(p.contractCurrency)) ? p.contractCurrency : ((typeof curBase === "function") ? curBase() : "IQD");
+  return {rate:Number(p && p.hourlyCost) || 0, cur};
+}
+// Overtime money is shown to people who can open Finance, and only where a
+// rate makes it mean something.
+function chargeCostOn(rows){
+  const tabs = (typeof getTabs === "function") ? (getTabs() || []) : [];
+  return tabs.includes("Finance") && (rows || []).some(r => r.otCost > 0);
+}
+// One figure per currency, never one sum across them.
+function chargeMoneyByCur(rows){
+  const m = {};
+  (rows || []).forEach(r => { if(r.otCost > 0) m[r.cur] = (m[r.cur] || 0) + r.otCost; });
+  return m;
+}
+function chargeMoneyText(byCur, sep){
+  const f = (v, c) => (typeof curFmt === "function") ? curFmt(v, c) : (fmtMoney(v) + " " + c);
+  return Object.keys(byCur).sort().map(c => f(byCur[c], c)).join(sep == null ? " \u00b7 " : sep);
+}
+// v282: a project can require its code. Returns the first project on the form
+// that needs one and has none ("" when all is well). The Daily Log carries a
+// code only for a one-project entry, so only that case is asked of it.
+function codeMissingFor(f, dailyForm){
+  const list = projectList(f || {});
+  if(dailyForm && list.length !== 1) return "";
+  for(const p of list){
+    const pr = (state.projects || []).find(x => (x.name || "").trim() === p);
+    if(pr && pr.codeRequired && projCodeList(p).length && !recCodeOf(f, p)) return p;
+  }
+  return "";
+}
+function projCodeRequired(name){
+  const pr = (state.projects || []).find(x => (x.name || "").trim() === String(name || "").trim());
+  return !!(pr && pr.codeRequired && projCodeList(name).length);
+}
+Object.assign(window, {recCodeOf, recCodeText, recCodeTag, chargeRows, projCodeList, codeColWanted,
+  chargeRateOf, chargeCostOn, chargeMoneyByCur, chargeMoneyText, codeMissingFor, projCodeRequired});
 // Departments of every project on an entry, for display. A single project
 // returns exactly what projDept always did.
 function projDeptsText(obj){
@@ -1923,7 +1969,9 @@ function renderBottomNav(){
     if(!moreOnKeepOpen()) sh.classList.remove('open');
 
     // ── Floating Action Button: the day's most common actions, one thumb away ──
-    const tabsFlat=(typeof visibleTabs==="function"?visibleTabs():[])||[];
+    // v282: this read visibleTabs(), which does not exist \u2014 so the list was
+    // always empty and the button never appeared. getTabs() is the role's list.
+    const tabsFlat=(typeof getTabs==="function"?getTabs():[])||[];
     const acts=[["Daily Log","🔧","Work Entry"],["Overtime","⏰","Overtime"],["Travel","✈️","Travel"],["Leaves","🌴","Leave"]]
       .filter(a=>tabsFlat.includes(a[0]));
     let fab=document.getElementById('fab'), fsh=document.getElementById('fabSheet');
@@ -1938,6 +1986,61 @@ function renderBottomNav(){
     }
   }catch(e){}
 }
+// v282: the quick-add sheet closes on a tap anywhere else, or Escape.
+if(!window._fabWired){
+  window._fabWired = true;
+  document.addEventListener("pointerdown", e => {
+    if(!document.body.classList.contains("fab-open")) return;
+    const t = e.target;
+    if(t && t.closest && (t.closest("#fab") || t.closest("#fabSheet"))) return;
+    document.body.classList.remove("fab-open");
+  }, true);
+  document.addEventListener("keydown", e => { if(e.key === "Escape") document.body.classList.remove("fab-open"); });
+}
+// v282: on a phone a wide table reads as cards \u2014 each row a card, each cell
+// labelled with its column's name. The names are copied from the header once
+// per paint; CSS does the rest, at 600px and below only. A row that spans the
+// table (an empty state, a group line) keeps no labels.
+function mCardsLabel(root){
+  try{
+    (root || document).querySelectorAll("table.m-cards").forEach(t => {
+      const hr = t.tHead && t.tHead.rows[0];
+      if(!hr) return;
+      const heads = [...hr.cells].map(th => (th.textContent || "").replace(/\s+/g, " ").trim());
+      [...t.tBodies].forEach(tb => [...tb.rows].forEach(tr => {
+        const cells = [...tr.cells];
+        if(cells.length !== heads.length) return;
+        cells.forEach((td, i) => td.setAttribute("data-label", heads[i]));
+      }));
+    });
+  }catch(e){}
+}
+window.mCardsLabel = mCardsLabel;
+// v282: rows grouped by employee in one pass, order kept. Reports used to run
+// the full filter once per person and per section.
+function rowsByEmployee(rows){
+  const m = Object.create(null);
+  (rows || []).forEach(r => { const k = r.employee || ""; (m[k] || (m[k] = [])).push(r); });
+  return m;
+}
+// v282: a long list paints 50 rows, then "Show 50 more". Totals, filters and
+// exports still use every row; only the drawing is shortened.
+window._listCap = window._listCap || {};
+function listCapped(key, rows, step){
+  const n = Math.max(step || 50, window._listCap[key] || 0);
+  return (rows || []).length > n ? rows.slice(0, n) : (rows || []);
+}
+function listMoreBtn(key, total, step){
+  const s = step || 50, shown = Math.min(total, Math.max(s, window._listCap[key] || 0));
+  if(total <= shown) return "";
+  return `<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#E3F2FD;border:1px solid #90CAF9;color:#1565C0;font-weight:700" onclick="listMore(${jsArg(key)},${s})">\u25BC Show ${Math.min(s, total - shown)} more <span style="font-weight:500;opacity:.75">(${shown} of ${total})</span></button></div>`;
+}
+window.listMore = function(key, step){
+  const s = step || 50;
+  window._listCap[key] = Math.max(s, window._listCap[key] || 0) + s;
+  render();
+};
+Object.assign(window, {rowsByEmployee, listCapped, listMoreBtn});
 window._fabGo=function(tab){
   document.body.classList.remove('fab-open');
   switchTab(tab);
@@ -4010,6 +4113,7 @@ function renderTab(){
         c.insertAdjacentHTML("beforeend", renderAnnoEditor());
         if(typeof annoPaint==="function") setTimeout(annoPaint, 40);
       }
+      mCardsLabel(c);   // v282: wide tables read as cards on a phone
     }catch(e){}
     // Synchronous — runs before the browser paints, so there is no visible jump
     try{ _uiRestore(_snap); }catch(e){}

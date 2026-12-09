@@ -191,8 +191,10 @@ function _r360Ws(spec){
     p.forEach((v, c) => { if(c > 0) cells[r + "," + c] = _r360PreStyle(p[0], v); });
   });
   if((spec.pre || []).length) A.push([]);
+  const heads = [];   // v282: where each table's header row is
   (spec.blocks || []).forEach(b => {
     if(b.section){ rowsMap[A.length] = "section"; A.push([b.section]); }
+    heads.push({head:A.length, last:A.length + b.rows.length});
     rowsMap[A.length] = "header"; A.push(b.head);
     b.rows.forEach(r => {
       const ri = A.length; A.push(r);
@@ -213,6 +215,8 @@ function _r360Ws(spec){
     const cell = ws[XLSX.utils.encode_cell({r, c})];
     if(cell && cell.t === "n" && cell.s) cell.s = Object.assign({}, cell.s, {numFmt:xlStyle(st).numFmt});
   });
+  // One table on the sheet: its header freezes and filters (see xlSave).
+  if(heads.length === 1 && !(spec.pre || []).length) ws["!girek"] = heads[0];
   return ws;
 }
 // A summary line's number takes its meaning from its label: dollars,
@@ -235,7 +239,7 @@ function _r360Wb(sheets, file){
     used[n] = 1;
     XLSX.utils.book_append_sheet(wb, s.ws, n);
   });
-  XLSX.writeFile(wb, file);
+  xlSave(wb, file);
 }
 
 // ═══ EMPLOYEE REPORT ═══════════════════════════════════════════════════
@@ -328,7 +332,15 @@ function _empReportBody(d){
     ])}
     ${d.pending ? _r360Note(`${d.pending} of these entries are still awaiting approval.`) : ""}`;
   if(d.byProject.length){
-    h += S("Time by Project") + _r360Table(["Project", "Entries", "Hours", "Share"],
+    // v282: the same split as a chart, and the hours across the period
+    const bp = d.byProject.map(([p, v]) => ({label:p, value:v.hours}));
+    const top = bp.length > 8 ? bp.slice(0, 7).concat([{label:`Other (${bp.length - 7})`, value:bp.slice(7).reduce((a, x) => a + x.value, 0)}]) : bp;
+    const charts = rptChartRow([
+      bp.length > 1 ? rptChartBox("Hours by project", `${fmtHM(d.hours)} across ${bp.length} projects`,
+        rptBarsSVG(top.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:"#2E5FA3", aria:"Hours by project"})) : "",
+      rptOverTimeBox(d.daily, "duration", "Work hours", "#2E5FA3", d.rg.from, d.rg.to)
+    ]);
+    h += S("Time by Project") + charts + _r360Table(["Project", "Entries", "Hours", "Share"],
       d.byProject.map(([p, v]) => [escapeHtml(p), String(v.entries), fmtHM(v.hours), d.hours ? Math.round(v.hours / d.hours * 100) + "%" : "—"]),
       ["l", "r", "r", "r"], ["Total", String(d.entries), fmtHM(d.hours), "100%"]);
   }
@@ -350,7 +362,7 @@ function _empReportBody(d){
   }
   if(d.ot.length){
     const oc = codeColWanted(d.ot), on = d.ot.some(r => String(r.notes || "").trim());
-    h += S("Overtime") + _r360Table(["Date", "Time", "Project", ...(oc ? ["Project code"] : []), "Location", "Hours", ...(on ? ["Notes"] : [])],
+    h += S("Overtime") + rptChartRow([rptOverTimeBox(d.ot, "hours", "Overtime", "#E65100", d.rg.from, d.rg.to)]) + _r360Table(["Date", "Time", "Project", ...(oc ? ["Project code"] : []), "Location", "Hours", ...(on ? ["Notes"] : [])],
       d.ot.map(r => [_r360Nw(escapeHtml(fmtDate(r.date))), _r360Nw(escapeHtml(_r360Time(r))), escapeHtml(r.project || ""),
                      ...(oc ? [_r360Code(r)] : []),
                      escapeHtml(placeList(r, "location").join(", ") || r.location || ""), fmtHM(Number(r.hours || 0)), ...(on ? [escapeHtml(r.notes || "")] : [])]),
@@ -393,7 +405,7 @@ function _empReportBody(d){
                         escapeHtml((typeof taskFlowOf === "function") ? taskFlowOf(t).lb : String(t.status || ""))]),
       ["l", "l", "l", "l"]);
   }
-  return h + `<script>setTimeout(()=>window.print(),500)<\/script>`;
+  return h + reportSignoffHTML() + `<script>setTimeout(()=>window.print(),500)<\/script>`;   // v282: signed on paper
 }
 window.empReportPDF = async function(){
   const P = window._profile;
@@ -444,12 +456,17 @@ window.empReportExcel = async function(){
     const chg = codeColWanted([...d.ot, ...d.travel]) ? chargeRows(d.ot, d.travel) : [];
     if(chg.length){
       const cs = k => chg.reduce((a, g) => a + g[k], 0);
-      blocks.push({section:"Charged to — project › code", head:["Project", "Project code", "Overtime hours", "Travel days", "Per diem (IQD)"],
-        rows:chg.map(g => [g.project || "—", g.code || "(no code)", _r360H2(g.otHours), daysNum(g.trDays), Math.round(g.perDiem)]),
-        styles:["label", null, "num", "num", "iqd"],
-        total:["Total", "", _r360H2(cs("otHours")), daysNum(cs("trDays")), Math.round(cs("perDiem"))]});
+      // v282: overtime money for Finance users, one currency per figure
+      const money = chargeCostOn(chg), byCur = chargeMoneyByCur(chg), curs = Object.keys(byCur);
+      blocks.push({section:"Charged to — project › code",
+        head:["Project", "Project code", "Overtime hours", "Travel days", "Per diem (IQD)"].concat(money ? ["OT cost", "Currency"] : []),
+        rows:chg.map(g => [g.project || "—", g.code || "(no code)", _r360H2(g.otHours), daysNum(g.trDays), Math.round(g.perDiem)]
+          .concat(money ? [g.otCost > 0 ? Math.round(g.otCost * 100) / 100 : 0, g.otCost > 0 ? g.cur : ""] : [])),
+        styles:["label", null, "num", "num", "iqd"].concat(money ? ["num", null] : []),
+        total:["Total", "", _r360H2(cs("otHours")), daysNum(cs("trDays")), Math.round(cs("perDiem"))]
+          .concat(money ? (curs.length === 1 ? [Math.round(byCur[curs[0]] * 100) / 100, curs[0]] : ["", ""]) : [])});
     }
-    sheets.push({name:"Summary", ws:_r360Ws({title:T, sub, pre, blocks, cols:[30, 18, 14, 12, 16]})});
+    sheets.push({name:"Summary", ws:_r360Ws({title:T, sub, pre, blocks, cols:[30, 18, 14, 12, 16, 14, 10]})});
     if(d.daily.length) sheets.push({name:"Work log", ws:_r360Ws({title:T + " — Work log", sub, cols:[8, 12, 13, 24, 30, 24, 14, 9, 60],
       blocks:[{head:["#", "Date", "Time", "Project", "Place", "Category", "Status", "Hours", "Work performed"],
         rows:d.daily.map(r => [r.entryNo ? Number(r.entryNo) : "", r.date || "", _r360Time(r), r.project || "", _r360Place(r), _r360Cat(r), r.taskStatus || "", _r360H2(r.duration), String(r.resolutionText || "")]),
@@ -617,7 +634,7 @@ function _locReportBody(d){
               `<span style="font-size:8.5pt">${escapeHtml(t.length > 200 ? t.slice(0, 200) + "…" : t)}</span>`];
     }), ["c", "l", "c", "l", "l", "l", "r", "l"],
     ["", "", "", "", "", "Total", fmtHM(d.hours), `${d.entries} entries`]);
-  return h + `<script>setTimeout(()=>window.print(),500)<\/script>`;
+  return h + reportSignoffHTML() + `<script>setTimeout(()=>window.print(),500)<\/script>`;   // v282: signed on paper
 }
 window.locReportPDF = async function(){
   const st = window._loc360;

@@ -1177,7 +1177,7 @@ window.advRegisterExcel = async function(){
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws,  "Advances");
   XLSX.utils.book_append_sheet(wb, ws2, "By Employee");
-  XLSX.writeFile(wb, `Advances-register-${(typeof todayStr==="function"?todayStr():"export")}.xlsx`);
+  xlSave(wb, `Advances-register-${(typeof todayStr==="function"?todayStr():"export")}.xlsx`);
   toast("\u2713 Excel exported");
   }catch(e){ console.error(e); toast("Excel export failed: "+e.message); }
 };
@@ -1784,7 +1784,7 @@ window.expenseClaimExcel = async function(id){
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Expense Report");
     const safe=(s)=>String(s||"").replace(/[^A-Za-z0-9._-]+/g,"_").slice(0,40);
-    XLSX.writeFile(wb, `Expense_Report_${safe(r.ref||r.employee)}_${r.date||""}.xlsx`);
+    xlSave(wb, `Expense_Report_${safe(r.ref||r.employee)}_${r.date||""}.xlsx`);
     toast("Excel exported \u2713");
   }catch(e){
     console.error(e);

@@ -1713,3 +1713,51 @@ body.has-bnav .rec-bulk{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 .hr-code-row select{flex:1 1 0;min-width:0}
 .hr-code-p{flex:0 0 min(40%,230px);max-width:min(40%,230px);font-size:12px;font-weight:700;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-theme="dark"] .pc-tag{background:#3A2A14 !important;color:#FFB74D !important;border-color:#6B4A1E !important}
+
+/* ═══ v282 — WIDE TABLES AS CARDS ON A PHONE ═════════════════════════════
+   Read-only lists (HR report, overtime, travel) stop scrolling sideways at
+   600px and below: every row becomes a card, every cell carries its column
+   name (data-label, copied from the header by mCardsLabel). */
+@media (max-width:600px){
+  .tbl-wrap:has(> table.m-cards){overflow:visible;margin:0 0 4px}
+  table.m-cards{min-width:0 !important;border-collapse:separate}
+  table.m-cards thead{display:none}
+  table.m-cards tbody,table.m-cards tr,table.m-cards td{display:block}
+  table.m-cards tr{background:var(--card) !important;border:1px solid var(--line);border-radius:12px;margin:0 2px 8px;padding:2px 12px;box-shadow:0 1px 2px rgba(15,35,71,.05)}
+  table.m-cards tr td{background:transparent !important;border:0 !important;padding:7px 0 !important;white-space:normal !important;text-align:right;overflow-wrap:anywhere;min-height:30px}
+  table.m-cards tr td + td{border-top:1px solid var(--line) !important}
+  table.m-cards td[data-label]::before{content:attr(data-label);float:left;margin-right:14px;font-size:10.5px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted);line-height:20px;text-align:left}
+  table.m-cards td[data-label=""]::before{content:none}
+  table.m-cards td:not([data-label]){text-align:center}
+  table.m-cards td[data-label] .btn-row,table.m-cards td[data-label=""]{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+}
+
+/* ═══ v282 — DARK MODE: the inline colours not yet covered ═══════════════ */
+[data-theme="dark"] [style*="background:#FDECEA"],[data-theme="dark"] [style*="background:#fdecea"],
+[data-theme="dark"] [style*="background:#FEE;"],[data-theme="dark"] [style$="background:#FEE"]{background:#3A2226!important}
+[data-theme="dark"] [style*="background:#E8EDF5"],[data-theme="dark"] [style*="background:#EEF4FF"],
+[data-theme="dark"] [style*="background:#F7F9FF"]{background:#1B2740!important}
+[data-theme="dark"] [style*="background:#EFEBE9"]{background:#2E2620!important}
+[data-theme="dark"] [style*="background:#F0E2B8"]{background:#332C18!important}
+[data-theme="dark"] [style*="background:#F0FAF4"]{background:#1D3326!important}
+[data-theme="dark"] [style*="background:#F2F2F2"]{background:#202B3E!important}
+[data-theme="dark"] .hl-flag.bad{background:#3A2226;color:#FF8F8F}
+[data-theme="dark"] [style*="color:#1B2A44"],[data-theme="dark"] [style*="color:#1A1A2E"],[data-theme="dark"] [style*="color:#1a1a1a"],
+[data-theme="dark"] [style*="color:#1E293B"],[data-theme="dark"] [style*="color:#37474F"],[data-theme="dark"] [style*="color:#4A5568"],
+[data-theme="dark"] [style*="color:#456;"],[data-theme="dark"] [style$="color:#456"]{color:var(--text)!important}
+[data-theme="dark"] [style*="color:#6D4C41"]{color:#D7B9A8!important}
+[data-theme="dark"] [style*="color:#1B5E20"]{color:#7CDA8C!important}
+[data-theme="dark"] [style*="color:#1A237E"]{color:#A9B4FF!important}
+[data-theme="dark"] [style*="color:#B71C1C"],[data-theme="dark"] [style*="color:#7F1D1D"]{color:#FF8F8F!important}
+[data-theme="dark"] [style*="color:#4A148C"]{color:#CE93E8!important}
+[data-theme="dark"] [style*="color:#7A4A00"],[data-theme="dark"] [style*="color:#7A4A10"]{color:#E5CE8F!important}
+/* v282: the quick-add button steps aside while the More sheet is open */
+body:has(#moreSheet.open) #fab,body:has(#moreSheet.open) #fabSheet{display:none !important}
+/* ═══ v282 — DATA HEALTH ═══ */
+.dh-sev{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700;line-height:1.5}
+.dh-bad{background:#FDECEA;color:#C62828}
+.dh-warn{background:#FFF3E0;color:#E65100}
+.dh-info{background:#E3F2FD;color:#1565C0}
+[data-theme="dark"] .dh-bad{background:#3A2226;color:#FF8F8F}
+[data-theme="dark"] .dh-warn{background:#3A2C1C;color:#FFA366}
+[data-theme="dark"] .dh-info{background:#1B2740;color:#7FB3F0}

@@ -137,7 +137,10 @@ async function saveProj(){
   const existing = projEditId ? state.projects.find(p=>p.id===projEditId) : null;
   const areas = existing ? getProjectAreas(existing) : [];
   const codes = existing ? (existing.codes||[]) : [];
+  // v282: keep every field this form does not edit (contract currency and
+  // rate, the code rule, the baseline \u2026) \u2014 a plain write used to drop them.
   await fbSave("projects",{
+    ...(existing || {}),
     id: projEditId||undefined,
     name: cleanName,
     dept: projForm.dept||"",

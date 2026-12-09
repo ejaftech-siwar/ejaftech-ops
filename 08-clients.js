@@ -538,7 +538,7 @@ window.exportClientExcel = async function(){
     XLSX.utils.book_append_sheet(wb,ws,"Requests");
   }
   if(wb.SheetNames.length===0) return toast("Nothing enabled for your report — ask the admin");
-  XLSX.writeFile(wb,`Client_Report_${c.name.replace(/[^a-z0-9]/gi,"_")}_${new Date().toISOString().slice(0,10)}.xlsx`);
+  xlSave(wb,`Client_Report_${c.name.replace(/[^a-z0-9]/gi,"_")}_${new Date().toISOString().slice(0,10)}.xlsx`);
   toast("Excel report downloaded ✓");
 };
 
