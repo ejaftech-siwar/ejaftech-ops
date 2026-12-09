@@ -533,6 +533,7 @@ head("11. FEATURE PRESERVATION");
     ["HR data health","function dataHealthIssues"], ["project code can be required","function codeMissingFor"],
     ["project saves keep every field","function projSaveMerged"], ["reports group by person once","function rowsByEmployee"],
     ["long lists show 50 then more","function listCapped"],
+    ["sign-off approver set in Document Branding",'approverName: "Waseem Shweiky"'],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

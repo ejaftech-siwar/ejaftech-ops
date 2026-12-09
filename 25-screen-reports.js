@@ -248,7 +248,7 @@ function _r360Person(name){
   const u = (state.users || []).find(x => String(x.employeeName || x.name || "").trim() === n) || {};
   const t = (state.nametagEmployees || []).find(x => String(x.name || "").trim() === n) || {};
   const role = u.role ? (String(u.role).charAt(0).toUpperCase() + String(u.role).slice(1)) : "";
-  return {name:n, role, title:t.title || u.title || "", branch:u.branch || t.branch || "",
+  return {name:n, role, title:t.title || u.jobTitle || u.title || "", branch:u.branch || t.branch || "",   // v283: a user's Job Title counts
           dept:u.department || t.department || "", email:u.email || "",
           type:t.type === "external" ? "External / outsource" : ""};
 }

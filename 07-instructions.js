@@ -230,6 +230,14 @@ function renderTechClassifications(){
     </div>
 
     <div class="card">
+      <div class="sec-hdr">\u270D\uFE0F Sign-off on HR reports</div>
+      ${SW("showSignoff","Print a sign-off at the end of HR reports",
+        "HR, Employee, Location and custom-period reports. \u201cPrepared by\u201d is whoever exports the report \u2014 their Display Name and Job Title come from Settings \u2192 Users.")}
+      ${b.showSignoff?F("approverName","Approved by \u2014 name","e.g. Waseem Shweiky","Clear it to print the \u201cPrepared by\u201d box alone."):""}
+      ${b.showSignoff?F("approverTitle","Approved by \u2014 title","e.g. Manager","Printed under the name, before the company."):""}
+    </div>
+
+    <div class="card">
       <div class="sec-hdr">\u{1F441}\uFE0F Preview</div>
       <div style="border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden">
         <div style="padding:10px 12px;border-bottom:1px solid var(--line);background:var(--surface-2)">
@@ -766,7 +774,7 @@ function brandRepaintPreview(){
 Object.assign(window,{brandRepaintPreview});
 window.brandReset = async function(){
   if(!isAdmin()) return toast("Admin only");
-  if(!await uiConfirm("Restore the default wording on every document?\n\nThe subtitle, both footer lines and the confidentiality setting all return to how they started.")) return;
+  if(!await uiConfirm("Restore the default wording on every document?\n\nThe subtitle, both footer lines, the confidentiality setting and the sign-off all return to how they started.")) return;
   const doc={id:"branding", ...BRAND_DEFAULTS};
   state.settingsDocs=[...(state.settingsDocs||[]).filter(x=>x.id!=="branding"), doc];
   render();
