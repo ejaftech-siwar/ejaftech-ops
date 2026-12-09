@@ -54,7 +54,9 @@ async function _wcSave(patch){
   if(!isAdmin()) return toast("Admin only");
   const docs = state.settingsDocs || (state.settingsDocs = []);
   const cur = _wcDoc(), c = workCal();
-  const next = {id:"workCalendar", weekend:c.weekend.slice(), newYear:c.newYear, holidays:c.holidays.map(h=>({...h})),
+  // v286: keep every stored field (working hours, periods) — a patch changes only its own.
+  const next = {...(cur||{}), id:"workCalendar", weekend:c.weekend.slice(), newYear:c.newYear, holidays:c.holidays.map(h=>({...h})),
+    workStart:c.workStart, workEnd:c.workEnd, periods:c.periods.map(x=>({...x})),
     ...patch, updatedAt:new Date().toISOString(), updatedBy:(state.profile&&state.profile.uid)||""};
   // A new object, so every cached reading of the calendar is refreshed.
   if(cur) docs.splice(docs.indexOf(cur), 1, next); else docs.push(next);
@@ -69,6 +71,30 @@ window.wcToggleWeekend = function(dow){
   _wcSave({weekend:w.sort((a,b)=>a-b)});
 };
 window.wcToggleNewYear = function(){ _wcSave({newYear:!workCal().newYear}); };
+// v286: the company's working hours — what is regular time on a working day.
+window.wcSetHours = function(){
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const st = v("wcStart"), en = v("wcEnd");
+  if(!st && !en) return _wcSave({workStart:"", workEnd:""});
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(st) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(en) || st===en) return toast("Enter a start and an end time");
+  _wcSave({workStart:st, workEnd:en});
+};
+// v286: hours that apply for a stretch of dates (Ramadan, summer…), to everyone.
+window.wcAddPeriod = function(){
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const name = v("wpName"), from = v("wpFrom"), to = v("wpTo") || from, st = v("wpStart"), en = v("wpEnd");
+  if(!name) return toast("Name the period \u2014 e.g. Ramadan 2027");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)) return toast("Choose the first day");
+  if(to < from) return toast("The last day is before the first day");
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(st) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(en) || st===en) return toast("Enter the working hours for the period");
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  _wcSave({periods:workCal().periods.map(x=>({...x})).concat([{id, name, from, to, start:st, end:en}]).sort((a,b)=>a.from.localeCompare(b.from))});
+};
+window.wcDelPeriod = async function(id){
+  const x = workCal().periods.find(p=>p.id===id); if(!x) return;
+  if(!(await uiConfirm(`Remove "${x.name}" (${x.start}\u2013${x.end})?`, {okText:"Remove", danger:true}))) return;
+  _wcSave({periods:workCal().periods.filter(p=>p.id!==id)});
+};
 window.wcAddHoliday = function(){
   const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
   const name = v("wcName"), from = v("wcFrom"), to = v("wcTo") || from;
@@ -93,8 +119,8 @@ function workCalendarCard(){
   c.holidays.forEach(h=>{ (byYear[h.from.slice(0,4)] = byYear[h.from.slice(0,4)] || []).push(h); });
   const years = Object.keys(byYear).sort().reverse();
   return `<div class="card">
-    <div class="card-title">\u{1F5D3}\uFE0F Weekends &amp; holidays</div>
-    <p style="font-size:12px;color:var(--muted);line-height:1.6;margin:6px 0 12px">Overtime on these days is shown and paid as weekend or holiday overtime, at the rates set in Finance. Who is paid overtime on which days is set per employee in Entry Manage \u203a Employees.</p>
+    <div class="card-title">\u{1F5D3}\uFE0F Working hours, weekends &amp; holidays</div>
+    <p style="font-size:12px;color:var(--muted);line-height:1.6;margin:6px 0 12px">The company calendar. It tells the app what is regular time and what is overtime: time outside the working hours, the weekly rest days and the holidays. Rates are set in Finance. Each employee can have their own hours and rest days, and who is paid overtime on which days, in Entry Manage \u203a Employees.</p>
     <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Weekly rest days</div>
     <div role="group" aria-label="Weekly rest days" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
       ${days.map(d=>{ const on=c.weekend.includes(d);
@@ -104,6 +130,32 @@ function workCalendarCard(){
       <input type="checkbox" ${c.newYear?"checked":""} onchange="wcToggleNewYear()" style="width:18px;height:18px">
       New Year's Day (1 January) is a holiday every year
     </label>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Working hours</div>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:6px">
+      <div class="field" style="margin:0"><label>From</label><input type="time" id="wcStart" value="${escapeHtml(c.workStart)}"></div>
+      <div class="field" style="margin:0"><label>To</label><input type="time" id="wcEnd" value="${escapeHtml(c.workEnd)}"></div>
+      <button type="button" class="btn btn-sm btn-primary" onclick="wcSetHours()">Save hours</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:12px">${c.workStart
+      ? `On a working day, time outside ${escapeHtml(c.workStart)}\u2013${escapeHtml(c.workEnd)} is overtime; overtime logged inside it is flagged in Data health.`
+      : `Not set: the app cannot yet tell regular time from overtime on a working day.`} A night shift can end after midnight. People with other hours get their own in Entry Manage \u203a Employees.</div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Hours for a period</div>
+    ${c.periods.length ? c.periods.map(x=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
+        <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">\u{1F552} ${escapeHtml(x.name)} \u00b7 ${escapeHtml(x.start)}\u2013${escapeHtml(x.end)}</div>
+          <div style="font-size:11px;color:var(--muted)">${span(x)}</div></div>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="wcDelPeriod(${jsArg(x.id)})" aria-label="Remove ${escapeHtml(x.name)}">Remove</button>
+      </div>`).join("") : `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">None. Add one for Ramadan or any stretch of dates with different hours.</div>`}
+    <details style="margin:4px 0 14px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink-brand)">+ Add hours for a period</summary>
+      <div class="form-grid" style="margin-top:8px">
+        <div class="field full"><label>Name</label><input id="wpName" list="wpNames" placeholder="Ramadan 2027, summer hours…">
+          <datalist id="wpNames"><option value="Ramadan"><option value="Summer hours"><option value="Winter hours"></datalist></div>
+        <div class="field"><label>First day</label><input type="date" id="wpFrom"></div>
+        <div class="field"><label>Last day</label><input type="date" id="wpTo"></div>
+        <div class="field"><label>From</label><input type="time" id="wpStart"></div>
+        <div class="field"><label>To</label><input type="time" id="wpEnd"></div>
+      </div>
+      <div class="btn-row"><button type="button" class="btn btn-primary" onclick="wcAddPeriod()">+ Add period</button></div>
+    </details>
     <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Holidays</div>
     ${years.length ? years.map(y=>`<div style="margin-bottom:10px">
         <div style="font-size:12px;font-weight:800;color:var(--ink-brand);margin:4px 0">${y}</div>
@@ -320,6 +372,96 @@ function renderProfile(){
   </div>`;
 }
 
+// ═══ v286 · Each employee's own working schedule ══════════════════════════
+// Working hours, weekly rest days and date-ranged hours for one person, when
+// they differ from the company calendar (Settings › Date & Time). Edited in
+// place in Entry Manage › Employees; saved with that person's permissions.
+const _DOW_ORDER = [6,0,1,2,3,4,5];   // Saturday first, as the Iraqi week runs
+function _schedSummary(emp){
+  const e = empSched(emp), c = workCal();
+  const rd = restDaysFor(emp).slice().sort((a,b)=>_DOW_ORDER.indexOf(a)-_DOW_ORDER.indexOf(b)).map(d=>WEEKDAY_NAMES[d].slice(0,3)).join(", ") || "none";
+  const hrs = e && e.start ? `${e.start}\u2013${e.end}` : c.workStart ? `${c.workStart}\u2013${c.workEnd}` : "hours not set";
+  const per = e && e.periods.length ? ` \u00b7 ${e.periods.length} own period${e.periods.length>1?"s":""}` : "";
+  return `${e ? "Own" : "Company"} \u00b7 ${hrs} \u00b7 rest ${rd}${per}`;
+}
+function schedRowHTML(emp){
+  const open = window._schedEdit === emp;
+  const head = `<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">
+    <span style="font-size:12px;font-weight:700;color:var(--c-hours)">\u{1F552} Schedule</span>
+    <span style="font-size:12px;flex:1;min-width:160px">${escapeHtml(_schedSummary(emp))}</span>
+    <button type="button" class="btn btn-sm ${open?"btn-ghost":"btn-secondary"}" onclick="schedEditOpen(${jsArg(emp)})">${open?"Close":"Edit"}</button></div>`;
+  if(!open) return head;
+  const d = window._schedDraft || {};
+  const c = workCal();
+  const per = (d.periods||[]);
+  return head + `<div class="sched-ed" style="flex-basis:100%">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;margin:4px 0 10px">
+      <input type="checkbox" ${d.own?"checked":""} onchange="schedDraftSet('own',this.checked)" style="width:18px;height:18px">
+      ${escapeHtml(emp)} has their own schedule
+    </label>
+    ${!d.own ? `<div style="font-size:12px;color:var(--muted);line-height:1.6">Follows the company calendar: ${escapeHtml(c.workStart?c.workStart+"\u2013"+c.workEnd:"hours not set")}, rest days ${escapeHtml(c.weekend.map(x=>WEEKDAY_NAMES[x].slice(0,3)).join(", ")||"none")}, and its periods.</div>` : `
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">
+      <div class="field" style="margin:0"><label>Working from</label><input type="time" value="${escapeHtml(d.start||"")}" onchange="schedDraftSet('start',this.value)"></div>
+      <div class="field" style="margin:0"><label>To</label><input type="time" value="${escapeHtml(d.end||"")}" onchange="schedDraftSet('end',this.value)"></div>
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 0">Weekly rest days</div>
+    <div role="group" aria-label="Rest days for ${escapeHtml(emp)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      ${_DOW_ORDER.map(x=>{ const on=(d.restDays||[]).includes(x);
+        return `<button type="button" class="btn btn-sm ${on?"btn-primary":"btn-ghost"}" aria-pressed="${on}" onclick="schedDraftRest(${x})">${on?"\u2713 ":""}${WEEKDAY_NAMES[x].slice(0,3)}</button>`; }).join("")}
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 0">Own hours for a period</div>
+    ${per.length ? per.map((x,i)=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:12px">
+        <span style="flex:1;min-width:0">\u{1F552} <b>${escapeHtml(x.name)}</b> \u00b7 ${escapeHtml(x.start)}\u2013${escapeHtml(x.end)} \u00b7 ${fmtDate(x.from)}${x.to!==x.from?" \u2013 "+fmtDate(x.to):""}</span>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="schedDraftDelPeriod(${i})">Remove</button></div>`).join("") : `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">None \u2014 company periods (e.g. Ramadan) still apply.</div>`}
+    <div class="form-grid">
+      <div class="field full"><label>Period name</label><input id="spName" placeholder="Night shift, project hours…"></div>
+      <div class="field"><label>First day</label><input type="date" id="spFrom"></div>
+      <div class="field"><label>Last day</label><input type="date" id="spTo"></div>
+      <div class="field"><label>From</label><input type="time" id="spStart"></div>
+      <div class="field"><label>To</label><input type="time" id="spEnd"></div>
+    </div>
+    <div class="btn-row"><button type="button" class="btn btn-sm btn-secondary" onclick="schedDraftAddPeriod()">+ Add period</button></div>`}
+    <div class="btn-row" style="margin-top:10px">
+      <button type="button" class="btn btn-primary" onclick="schedSave(${jsArg(emp)})">Save schedule</button>
+      <button type="button" class="btn btn-ghost" onclick="schedEditOpen(null)">Cancel</button>
+    </div>
+  </div>`;
+}
+window.schedEditOpen = function(emp){
+  if(!emp || window._schedEdit === emp){ window._schedEdit = null; window._schedDraft = null; render(); return; }
+  const e = empSched(emp), c = workCal();
+  // Start from what applies today, so ticking "own schedule" begins from the company's.
+  window._schedDraft = e
+    ? {own:true, start:e.start, end:e.end, restDays:(e.restDays||c.weekend).slice(), periods:e.periods.map(x=>({...x}))}
+    : {own:false, start:c.workStart, end:c.workEnd, restDays:c.weekend.slice(), periods:[]};
+  window._schedEdit = emp;
+  render();
+};
+window.schedDraftSet = function(k, v){ if(!window._schedDraft) return; window._schedDraft[k] = v; if(k==="own") render(); };
+window.schedDraftRest = function(x){
+  const d = window._schedDraft; if(!d) return;
+  const r = (d.restDays||[]).slice(), i = r.indexOf(x);
+  if(i>=0) r.splice(i,1); else r.push(x);
+  d.restDays = r; render();
+};
+window.schedDraftAddPeriod = function(){
+  const d = window._schedDraft; if(!d) return;
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const name = v("spName"), from = v("spFrom"), to = v("spTo") || from, st = v("spStart"), en = v("spEnd");
+  if(!name) return toast("Name the period");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)) return toast("Choose the first day");
+  if(to < from) return toast("The last day is before the first day");
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(st) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(en) || st===en) return toast("Enter the working hours for the period");
+  d.periods = (d.periods||[]).concat([{id:Date.now().toString(36)+Math.random().toString(36).slice(2,5), name, from, to, start:st, end:en}])
+    .sort((a,b)=>a.from.localeCompare(b.from));
+  render();
+};
+window.schedDraftDelPeriod = function(i){ const d = window._schedDraft; if(!d) return; d.periods.splice(i,1); render(); };
+window.schedSave = async function(emp){
+  const d = window._schedDraft; if(!d) return;
+  if(await saveEmpSchedule(emp, d)){ window._schedEdit = null; window._schedDraft = null; render(); }
+};
+
 function renderEntryManage(){
   if(!isAdmin()) return `<div class="card"><p style="text-align:center;color:var(--muted);padding:20px">Admin only.</p></div>`;
   const projects = [...new Set(state.daily.map(r=>r.project).filter(Boolean))].sort();
@@ -409,7 +551,8 @@ function renderEntryManage(){
       <strong>Area/Site Required:</strong> employee must pick an Area + Site (only for projects that have areas).<br>
       <strong>Device Tracking:</strong> shows a Device picker in Daily Log; employee can update device Status + Install Date (syncs centrally).<br>
       <strong>Full Device Edit:</strong> employee can edit ALL device fields from Daily Log (IP, model, vendor…). Requires Device Tracking.<br>
-      <strong>Overtime:</strong> the kinds of day this employee is paid overtime on — working days, weekends, holidays (v285). Overtime cannot be logged for the others, and Data health flags any already logged. Weekends and holidays are set in Date &amp; Time.
+      <strong>Overtime:</strong> the kinds of day this employee is paid overtime on — working days, weekends, holidays. Overtime cannot be logged for the others, and Data health flags any already logged.<br>
+      <strong>Schedule:</strong> the employee's working hours and weekly rest days, and hours for a period of dates. Time outside the hours is overtime. Without their own schedule they follow the company calendar in Date &amp; Time.
     </p>
     <div style="display:flex;flex-direction:column;gap:6px">
       ${allEmployees().map(emp => {
@@ -444,6 +587,7 @@ function renderEntryManage(){
               <input type="checkbox" ${p[k]?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','${k}')" style="width:16px;height:16px;cursor:pointer">
               <span style="font-weight:600">${lb}</span></label>`).join("")}
           </div>
+          ${schedRowHTML(emp)}
         </div>`;
       }).join("")}
     </div>

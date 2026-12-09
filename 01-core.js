@@ -1692,34 +1692,96 @@ const dayName=(d)=>d?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(d).get
 // applies to overtime already logged for it.
 const WEEKDAY_NAMES = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 let _wcCache = {src:null, cal:null};
+const _HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const _YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Date-ranged working hours (Ramadan, summer hours, a night-shift month…).
+function _periodsOf(list){
+  return (Array.isArray(list) ? list : [])
+    .filter(x=>x && _YMD_RE.test(String(x.from||"")) && _HM_RE.test(String(x.start||"")) && _HM_RE.test(String(x.end||"")))
+    .map(x=>({id:x.id||"", name:String(x.name||"").trim()||"Working hours", from:x.from,
+      to:(_YMD_RE.test(String(x.to||"")) && x.to>=x.from) ? x.to : x.from, start:x.start, end:x.end}))
+    .sort((a,b)=>a.from.localeCompare(b.from));
+}
 function workCal(){
   const d = (state.settingsDocs||[]).find(x=>x.id==="workCalendar") || null;
   if(_wcCache.cal && _wcCache.src === d) return _wcCache.cal;
   const wk = (d && Array.isArray(d.weekend)) ? d.weekend.map(Number).filter(n=>Number.isInteger(n) && n>=0 && n<=6) : [5,6];
   const hol = (d && Array.isArray(d.holidays) ? d.holidays : [])
-    .filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.from||"")))
-    .map(x=>({id:x.id||"", name:String(x.name||"").trim()||"Holiday", from:x.from, to:(/^\d{4}-\d{2}-\d{2}$/.test(String(x.to||"")) && x.to>=x.from) ? x.to : x.from}))
+    .filter(x=>x && _YMD_RE.test(String(x.from||"")))
+    .map(x=>({id:x.id||"", name:String(x.name||"").trim()||"Holiday", from:x.from, to:(_YMD_RE.test(String(x.to||"")) && x.to>=x.from) ? x.to : x.from}))
     .sort((a,b)=>a.from.localeCompare(b.from));
-  _wcCache = {src:d, cal:{weekend:wk, newYear:!d || d.newYear!==false, holidays:hol}};
+  // v286: the company's working hours, and date-ranged hours that replace them.
+  const hasHours = d && _HM_RE.test(String(d.workStart||"")) && _HM_RE.test(String(d.workEnd||"")) && d.workStart!==d.workEnd;
+  _wcCache = {src:d, cal:{weekend:wk, newYear:!d || d.newYear!==false, holidays:hol,
+    workStart:hasHours ? d.workStart : "", workEnd:hasHours ? d.workEnd : "", periods:_periodsOf(d && d.periods)}};
   return _wcCache.cal;
 }
-// The holiday on a date (name), or "".
+// v286 — one person's own schedule, kept with their permissions (admin, Entry
+// Manage › Employees). null when they follow the company's.
+function empSched(emp){
+  const p = (state.employeePermissions||[]).find(x=>x.id===emp || x.employee===emp);
+  if(!p || p.schedOwn!==true) return null;
+  const hours = _HM_RE.test(String(p.workStart||"")) && _HM_RE.test(String(p.workEnd||"")) && p.workStart!==p.workEnd;
+  return {start:hours ? p.workStart : "", end:hours ? p.workEnd : "",
+    restDays:Array.isArray(p.restDays) ? p.restDays.map(Number).filter(n=>Number.isInteger(n) && n>=0 && n<=6) : null,
+    periods:_periodsOf(p.schedPeriods)};
+}
+// The weekly rest days that apply to a person (their own, else the company's).
+function restDaysFor(emp){
+  const e = emp ? empSched(emp) : null;
+  return (e && e.restDays) ? e.restDays : workCal().weekend;
+}
+// The working hours of a person on a date, or null when none are set.
+// Most specific first: their own period › a company period (Ramadan…) ›
+// their own hours › the company's hours.
+function workHoursFor(emp, date){
+  const s = String(date||"").slice(0,10), c = workCal(), e = emp ? empSched(emp) : null;
+  const inP = list => (list||[]).find(p=>s>=p.from && s<=p.to);
+  let p = e && inP(e.periods);
+  if(p) return {start:p.start, end:p.end, src:p.name};
+  p = inP(c.periods);
+  if(p) return {start:p.start, end:p.end, src:p.name};
+  if(e && e.start) return {start:e.start, end:e.end, src:"own hours"};
+  if(c.workStart) return {start:c.workStart, end:c.workEnd, src:"company hours"};
+  return null;
+}
+// The holiday on a date (name), or "". Holidays are company-wide.
 function holidayOn(date){
   const s = String(date||"").slice(0,10);
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
+  if(!_YMD_RE.test(s)) return "";
   const c = workCal();
   const h = c.holidays.find(x=>s>=x.from && s<=x.to);
   if(h) return h.name;
   return (c.newYear && s.slice(5)==="01-01") ? "New Year's Day" : "";
 }
-// {type:"work"|"weekend"|"holiday", name} for a YYYY-MM-DD date.
-function dayTypeOf(date){
+// {type:"work"|"weekend"|"holiday", name} for a YYYY-MM-DD date — for a
+// person when one is given (their own rest days), else for the company.
+function dayTypeOf(date, emp){
   const s = String(date||"").slice(0,10);
   const hn = holidayOn(s);
   if(hn) return {type:"holiday", name:hn};
   const dt = new Date(s+"T00:00:00");
   if(isNaN(dt.getTime())) return {type:"work", name:""};
-  return workCal().weekend.includes(dt.getDay()) ? {type:"weekend", name:WEEKDAY_NAMES[dt.getDay()]} : {type:"work", name:""};
+  return restDaysFor(emp).includes(dt.getDay()) ? {type:"weekend", name:WEEKDAY_NAMES[dt.getDay()]} : {type:"work", name:""};
+}
+// Minutes two clock spans share (either may run past midnight).
+function _spanOverlapMin(aS, aE, bS, bE){
+  const a1=_hm2min(aS), a2=_hm2min(aE), b1=_hm2min(bS), b2=_hm2min(bE);
+  if(a1==null || a2==null || b1==null || b2==null || a1===a2 || b1===b2) return 0;
+  const A=[a1, a2>a1 ? a2 : a2+1440], B=[b1, b2>b1 ? b2 : b2+1440];
+  let m = 0;
+  [-1440, 0, 1440].forEach(k=>{ m += Math.max(0, Math.min(A[1], B[1]+k) - Math.max(A[0], B[0]+k)); });
+  return m;
+}
+// v286: overtime logged inside the person's working hours on a working day
+// is not overtime. Returns those hours ({start,end,src,min}) or null.
+function otInsideHours(r){
+  if(!r || !r.date || !r.start || !r.end) return null;
+  if(dayTypeOf(r.date, r.employee).type!=="work") return null;
+  const w = workHoursFor(r.employee, r.date);
+  if(!w) return null;
+  const min = _spanOverlapMin(r.start, r.end, w.start, w.end);
+  return min > 0 ? {...w, min} : null;
 }
 // Is this person paid overtime on this kind of day? (Settings › Entry Manage › Employees)
 function otEntitled(emp, type){
@@ -1735,23 +1797,23 @@ function otMultFor(type){
   const m = Number(type==="weekend" ? d.otMultWeekend : d.otMultHoliday);
   return (isFinite(m) && m>0) ? m : base;
 }
-function otMultOf(r){ return otMultFor(dayTypeOf(r && r.date).type); }
+function otMultOf(r){ return otMultFor(dayTypeOf(r && r.date, r && r.employee).type); }
 function otRatesDiffer(){ return otMultFor("weekend")!==otMultFor("work") || otMultFor("holiday")!==otMultFor("work"); }
 // Hours by kind of day, and the hours as paid (each hour × its day's rate).
 function otSplit(rows){
   const s = {work:0, weekend:0, holiday:0, total:0, paid:0};
-  (rows||[]).forEach(r=>{ const h = Number(r.hours)||0, t = dayTypeOf(r.date).type; s[t] += h; s.total += h; s.paid += h*otMultFor(t); });
+  (rows||[]).forEach(r=>{ const h = Number(r.hours)||0, t = dayTypeOf(r.date, r.employee).type; s[t] += h; s.total += h; s.paid += h*otMultFor(t); });
   return s;
 }
 // "Friday · Weekend", "Sunday · Holiday — Eid al-Fitr", or just "Monday".
 function otDayText(r){
   const date = r && r.date, wd = date ? (WEEKDAY_NAMES[new Date(String(date).slice(0,10)+"T00:00:00").getDay()]||"") : "";
-  const t = dayTypeOf(date);
-  return t.type==="holiday" ? `${wd} \u00b7 Holiday \u2014 ${t.name}` : t.type==="weekend" ? `${wd} \u00b7 Weekend` : wd;
+  const t = dayTypeOf(date, r && r.employee);
+  return t.type==="holiday" ? `${wd} · Holiday — ${t.name}` : t.type==="weekend" ? `${wd} · Weekend` : wd;
 }
 // A small tag for screens: nothing on a working day.
-function otDayTag(date){
-  const t = dayTypeOf(date);
+function otDayTag(date, emp){
+  const t = dayTypeOf(date, emp);
   if(t.type==="work") return "";
   return `<span class="dt-tag dt-${t.type}" title="${escapeHtml(t.type==="holiday"?t.name:"Weekly rest day")}">${t.type==="holiday"?"\u{1F389} "+escapeHtml(t.name):"\u{1F4C5} Weekend"}</span>`;
 }
@@ -1759,18 +1821,17 @@ function otDayTag(date){
 function otEntitlementError(f){
   if(!f || !f.employee || !f.date) return "";
   const days = [f.date];
-  try{ if(isOvernight(f)){ const n=new Date(f.date+"T00:00:00"); n.setDate(n.getDate()+1);
-    days.push(`${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}`); } }catch(e){}
+  try{ if(isOvernight(f)) days.push(_dateAdd(f.date, 1)); }catch(e){}
   for(const d of days){
-    const t = dayTypeOf(d);
+    const t = dayTypeOf(d, f.employee);
     if(!otEntitled(f.employee, t.type)){
       const what = t.type==="holiday" ? `on holidays (${t.name})` : t.type==="weekend" ? "on weekends" : "on working days";
-      return `${f.employee} is not paid overtime ${what}. An admin can change this in Settings \u203a Entry Manage \u203a Employees.`;
+      return `${f.employee} is not paid overtime ${what}. An admin can change this in Settings › Entry Manage › Employees.`;
     }
   }
   return "";
 }
-Object.assign(window,{workCal, holidayOn, dayTypeOf, otEntitled, otMultFor, otMultOf, otRatesDiffer, otSplit, otDayText, otDayTag, otEntitlementError});
+Object.assign(window,{workCal, empSched, restDaysFor, workHoursFor, holidayOn, dayTypeOf, otInsideHours, otEntitled, otMultFor, otMultOf, otRatesDiffer, otSplit, otDayText, otDayTag, otEntitlementError});
 // Overtime by kind of day, one line per person, for HR: what each hour is paid
 // at depends on the day. "Paid hours" (each hour × its day's rate) appears
 // only when some rate is not 1. Empty kinds print "—", so the PDF drops them.
@@ -4571,7 +4632,12 @@ function getEmpPermissions(employeeName){
 async function saveEmpPermissions(employeeName, perms){
   if(!isAdmin()) return toast("Admin only");
   const {db, doc, setDoc} = window.__fb;
+  // v286: start from the stored document so fields kept beside the
+  // permissions (the person's own schedule) are never wiped by a toggle.
+  const _raw = (state.employeePermissions||[]).find(x=>x.id===employeeName || x.employee===employeeName) || {};
+  const {id:_rid, ..._keep} = _raw;
   await setDoc(doc(db, "employeePermissions", employeeName), {
+    ..._keep,
     employee: employeeName,
     gpsRequired:        !!perms.gpsRequired,
     resolutionRequired: !!perms.resolutionRequired,
@@ -4586,6 +4652,32 @@ async function saveEmpPermissions(employeeName, perms){
   });
   saveToast(`Permissions updated for ${employeeName} ✓`);
 }
+// v286 — a person's own working schedule (admin). sched: {own, start, end,
+// restDays:[0-6], periods:[{id,name,from,to,start,end}]}. own:false returns
+// them to the company schedule; their own values are kept for next time.
+async function saveEmpSchedule(employeeName, sched){
+  if(!isAdmin()) { toast("Admin only"); return false; }
+  const own = !!(sched && sched.own);
+  const st = String(sched && sched.start || ""), en = String(sched && sched.end || "");
+  if(own && (st || en) && !(_HM_RE.test(st) && _HM_RE.test(en) && st!==en)){ toast("\u26a0 Enter a start and an end time for the working hours"); return false; }
+  const rd = (sched && Array.isArray(sched.restDays)) ? sched.restDays.map(Number).filter(n=>Number.isInteger(n) && n>=0 && n<=6) : null;
+  const _raw = (state.employeePermissions||[]).find(x=>x.id===employeeName || x.employee===employeeName) || {};
+  const {id:_rid, ..._keep} = _raw;
+  const next = {..._keep, employee:employeeName, schedOwn:own, workStart:st, workEnd:en,
+    restDays:rd, schedPeriods:_periodsOf(sched && sched.periods),
+    updatedBy:(state.profile&&state.profile.uid)||"", updatedAt:new Date().toISOString()};
+  try{
+    const {db, doc, setDoc} = window.__fb;
+    await _ackWrite(setDoc(doc(db, "employeePermissions", employeeName), next));
+    // Show it at once; the live listener confirms it.
+    const list = state.employeePermissions || (state.employeePermissions = []);
+    const k = list.findIndex(x=>x.id===employeeName || x.employee===employeeName);
+    if(k>=0) list.splice(k, 1, {...next, id:employeeName}); else list.push({...next, id:employeeName});
+    saveToast(`Schedule saved for ${employeeName} \u2713`);
+    return true;
+  }catch(e){ toast("\u26a0 Could not save: "+((e&&e.message)||e)); return false; }
+}
+window.saveEmpSchedule = saveEmpSchedule;
 window.toggleEmpPerm = async function(employeeName, field){
   const cur = getEmpPermissions(employeeName);
   cur[field] = !cur[field];

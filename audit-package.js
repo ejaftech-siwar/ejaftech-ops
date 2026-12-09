@@ -600,6 +600,8 @@ head("11. FEATURE PRESERVATION");
     ["work calendar: weekends and holidays","function dayTypeOf"], ["overtime entitlement per employee","function otEntitlementError"],
     ["overtime rate per kind of day","function otMultFor"], ["overtime by kind of day in HR reports","function otByDayTableHTML"],
     ["weekends & holidays settings card","function workCalendarCard"],
+    ["working hours per employee and per period","function workHoursFor"], ["overtime inside working hours","function otInsideHours"],
+    ["own schedule editor per employee","function schedRowHTML"], ["schedule kept when permissions change","async function saveEmpSchedule"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

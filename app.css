@@ -1824,3 +1824,14 @@ body.has-bnav #undoBar{bottom:calc(var(--bnav-h,64px) + 12px)}
 .dt-holiday{background:var(--c-ot-bg);color:var(--c-ot)}
 .ot-noent{background:#FDECEA;color:#B71C1C;border:1px solid #F5C6CB;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;line-height:1.6}
 [data-theme="dark"] .ot-noent{background:#3B1C1F;color:#FFB4B4;border-color:#6B2B30}
+
+/* ═══ v286 · Working-hours hint on the overtime form, schedule editor ═══ */
+.ot-hours{background:var(--c-hours-bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12px;line-height:1.6}
+.ot-hours-bad{background:#FFF3E0;border-color:#FFCC80;color:#8A3B00}
+[data-theme="dark"] .ot-hours-bad{background:#3A2614;border-color:#6B4A1E;color:#FFD3A8}
+.sched-ed{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:4px}
+.sched-ed{min-width:0;max-width:100%;box-sizing:border-box}
+.sched-ed .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sched-ed .form-grid>*,.sched-ed .field{min-width:0}
+.sched-ed input{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+.sched-ed .field.full{grid-column:1/-1}
