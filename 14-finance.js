@@ -586,12 +586,20 @@ function otMultiplier(){
   const m=Number(d.otMultiplier);
   return (isFinite(m) && m>0) ? m : 1;
 }
+// v287: a rate below 1 pays an overtime hour as less than an hour worked —
+// usually "50% extra" typed as 0.5 — so it is confirmed before it is saved.
+async function _otRateOK(m){
+  if(!(m < 1)) return true;
+  const pct = Math.round(m*100), mins = Math.round(m*60), meant = +(1+m).toFixed(2);
+  return await uiConfirm(`\u00d7${m} pays each overtime hour as ${mins} minutes \u2014 less than the hour worked.\n\nIf you meant ${pct}% extra, enter ${meant} instead.\n\nSave \u00d7${m} anyway?`);
+}
 // v285: overtime rate for weekends and for holidays (working days: setOtMultiplier).
 window.setOtMultFor = async function(type, v){
   if(!isAdmin()) return toast("Admin only");
   if(type!=="weekend" && type!=="holiday") return;
   const m=num(v);
   if(m<=0 || m>5) return toast("\u26a0 Enter a multiplier between 0 and 5 (2 = double)");
+  if(!await _otRateOK(m)){ render(); return; }
   const docs=state.settingsDocs||(state.settingsDocs=[]);
   const cur=docs.find(x=>x.id==="finance");
   const next={...(cur||{}), id:"finance", [type==="weekend"?"otMultWeekend":"otMultHoliday"]:m};
@@ -604,6 +612,7 @@ window.setOtMultiplier = async function(v){
   if(!isAdmin()) return toast("Admin only");
   const m=num(v);
   if(m<=0 || m>5) return toast("\u26a0 Enter a multiplier between 0 and 5 (1.5 = time and a half)");
+  if(!await _otRateOK(m)){ render(); return; }
   const d=(state.settingsDocs||[]).find(x=>x.id==="finance")||{};
   const docs=state.settingsDocs||(state.settingsDocs=[]);
   const cur=docs.find(x=>x.id==="finance");

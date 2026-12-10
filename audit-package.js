@@ -33,7 +33,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "05-assets.js","06-database.js","07-instructions.js","08-clients.js","09-tasks-requests.js",
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
- "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js"];
+ "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -602,6 +602,13 @@ head("11. FEATURE PRESERVATION");
     ["weekends & holidays settings card","function workCalendarCard"],
     ["working hours per employee and per period","function workHoursFor"], ["overtime inside working hours","function otInsideHours"],
     ["own schedule editor per employee","function schedRowHTML"], ["schedule kept when permissions change","async function saveEmpSchedule"],
+    ["last working day per employee","function empLeftOn"], ["dated outsource / internal type","function empTypeOn"],
+    ["reports keep everyone with entries","function withRecordHolders"], ["employment changes in HR reports","function empChangeHTML"],
+    ["access ends after the last working day","async function endAccess"], ["overtime rate below 1 confirmed","async function _otRateOK"],
+    ["performance evaluation score","function evScore"], ["evaluation KPIs from Girêk","function evKpis"],
+    ["evaluation panel","function renderEvalPanel"], ["evaluations in the HR Report","function evHRView"],
+    ["evaluation signed by the employee","window.evSign"], ["evaluations read per role","function subscribeEvaluations"],
+    ["evaluation template editor","function evTemplateCard"], ["signed evaluation PDF","window.evPDF"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

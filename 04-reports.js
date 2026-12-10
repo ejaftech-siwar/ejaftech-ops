@@ -290,10 +290,24 @@ window.openDataHealth = function(){
   window._hrView = "health";
   if(typeof switchTab==="function") switchTab("HR Report"); else { state.tab="HR Report"; render(); }
 };
-function dataHealthIssues(){
-  const emps = new Set(visibleEmployees());
-  const mine = rows => applyReportFilters(rows || []).filter(r => emps.has(r.employee));
-  const D = mine(state.daily), O = mine(state.overtime), T = mine(state.travel);
+function dataHealthIssues(opt){
+  // v287: the roster plus everyone with entries in the period — someone who
+  // left or is no longer tracked still has their entries checked.
+  // v288: a performance evaluation asks for one person over its own dates.
+  let fD, fO, fT;
+  if(opt && (opt.from || opt.to || opt.employee)){
+    const inR = r => { const d = String(r.date || "").slice(0, 10); return !!d && (!opt.from || d >= opt.from) && (!opt.to || d <= opt.to); };
+    const who = r => !opt.employee || r.employee === opt.employee;
+    fD = (state.daily || []).filter(r => inR(r) && who(r)); fO = (state.overtime || []).filter(r => inR(r) && who(r)); fT = (state.travel || []).filter(r => inR(r) && who(r));
+  } else {
+    fD = applyReportFilters(state.daily || []); fO = applyReportFilters(state.overtime || []); fT = applyReportFilters(state.travel || []);
+  }
+  // v288: an evaluation's own range is about that person alone — the screen's
+  // filters and the viewer's roster do not apply to it.
+  const emps = (opt && (opt.from || opt.to || opt.employee)) ? new Set(namesWithRecords([fD, fO, fT]))
+                                                             : new Set(visibleEmployees(namesWithRecords([fD, fO, fT])));
+  const mine = rows => rows.filter(r => emps.has(r.employee));
+  const D = mine(fD), O = mine(fO), T = mine(fT);
   const out = [];
   const push = (kind, r, issue, sev, extra) => out.push(Object.assign({kind, id:r.id, employee:r.employee || "", date:r.date || "",
     project:projectList(r).join(", "), issue, sev, rec:DH_REC[kind]}, extra || {}));
@@ -403,7 +417,7 @@ function renderHRReport(){
   const s=summary();
   const tot=k=>s.reduce((a,b)=>a+b[k],0);
   const td=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
-  const emps = visibleEmployees();
+  const emps = s.map(x=>x.emp);   // v287: the summary's people — the roster plus everyone with entries
   const totalLeaveDays = s.reduce((a,b)=>a+(b.leaveDays||0),0);
 
   // ═══════ HEADER (Unified Brand Style) ═══════
@@ -431,10 +445,15 @@ function renderHRReport(){
   h += renderEmployeeFilterUI("Filter Report by Employees");
 
   // ═══════ EXECUTIVE KPI SUMMARY ═══════
+  // v288: the Evaluations view is for HR and supervisors; anyone else lands on the summary
+  const _evOK = typeof evCanUseHR==="function" && evCanUseHR();
+  if(window._hrView==="eval" && !_evOK) window._hrView = "summary";
   const hv = window._hrView || "summary";
   // v282: Data health \u2014 the count rides on its button
   const _dh = dataHealthIssues();
-  h += _pills('_hrView',[{id:"summary",ic:"📊",lb:"Summary"},{id:"daily",ic:"👥",lb:"Daily"},{id:"leaves",ic:"🏖️",lb:"Leaves"},{id:"overtime",ic:"⏱️",lb:"Overtime"},{id:"travel",ic:"✈️",lb:"Travel"},{id:"health",ic:"🩺",lb:_dh.length ? `Data health (${_dh.length})` : "Data health"}]);
+  h += _pills('_hrView',[{id:"summary",ic:"📊",lb:"Summary"},{id:"daily",ic:"👥",lb:"Daily"},{id:"leaves",ic:"🏖️",lb:"Leaves"},{id:"overtime",ic:"⏱️",lb:"Overtime"},{id:"travel",ic:"✈️",lb:"Travel"},{id:"health",ic:"🩺",lb:_dh.length ? `Data health (${_dh.length})` : "Data health"}]
+    .concat(_evOK ? [{id:"eval",ic:"⭐",lb:evPillLabel()}] : []));
+  if(hv==="eval") h += evHRView();
   if(hv==="health") h += _dhView(_dh);
   if(hv==="summary") h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Executive Summary</div>
@@ -496,6 +515,12 @@ function renderHRReport(){
         <td><strong>${totalLeaveDays.toFixed(2)}</strong></td></tr>`:""}
       </tbody></table></div>
   </div>`;
+  // v287: who changed type (Outsource ↔ Internal) or left during the period
+  if(hv==="daily"){ const _ec = empChangeHTML(empChangeRows(emps), true);
+    if(_ec) h+=`<div class="card emp-chg">
+      <div class="sec-hdr">\u{1F5C2}\uFE0F Employment changes in this period</div>
+      <div style="font-size:11px;color:var(--muted);margin:-4px 0 8px">Each part counts only the entries dated inside it.</div>
+      ${_ec}</div>`; }
 
   // ═══════ LEAVES SECTION (Section 3) — NEW ═══════
   if(hv==="leaves"){

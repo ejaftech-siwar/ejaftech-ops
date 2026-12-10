@@ -290,6 +290,8 @@ function renderProfile(){
     </div>
   </div>
 
+  ${typeof evProfileCard==="function" ? evProfileCard() : ""}
+
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Account Information</div>
     <div style="display:grid;gap:10px;margin-top:10px">
@@ -558,7 +560,7 @@ function renderEntryManage(){
       ${allEmployees().map(emp => {
         const p = getEmpPermissions(emp);
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#F7FAFC;border:1px solid #E2E8F0;border-radius:8px;gap:10px;flex-wrap:wrap">
-          <div style="font-weight:700;color:#1A202C;font-size:13px;min-width:140px">${employeeBadge(emp)}</div>
+          <div style="font-weight:700;color:#1A202C;font-size:13px;min-width:140px">${employeeBadge(emp)}${empStatusLine(emp)?`<div class="emp-left-tag">${escapeHtml(empStatusLine(emp))}</div>`:""}</div>
           <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
               <input type="checkbox" ${p.gpsRequired?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','gpsRequired')" style="width:16px;height:16px;cursor:pointer">

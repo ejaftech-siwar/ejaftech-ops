@@ -4,13 +4,14 @@ EjafTech Operation Department Track
 Girêk — the EJAF Technology field-operations app (installable web app).
 
 ## What is in this folder
-- `01-core.js` … `25-screen-reports.js` — the readable source of every screen and report.
-- `min/` — the same 25 modules minified. **This is what `index.html` loads** (since v284).
+- `01-core.js` … `26-evaluations.js` — the readable source of every screen and report.
+- `min/` — the same 26 modules minified. **This is what `index.html` loads** (since v284).
 - `fonts/` — the app's three typefaces (Inter, IBM Plex Sans Arabic, DM Serif Display;
   SIL Open Font License 1.1), precached by `sw.js` so the app looks right offline.
 - `sw.js` — the service worker (offline launch, updates).
-- `firestore-rules-v67.rules` — the security rules this version expects
-  (paste into Firebase console › Firestore › Rules; v66 stays valid as a rollback).
+- `firestore-rules-v68.rules` — the security rules this version expects
+  (paste into Firebase console › Firestore › Rules; v67 stays valid as a rollback,
+  except that performance evaluations then cannot be read or saved).
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)

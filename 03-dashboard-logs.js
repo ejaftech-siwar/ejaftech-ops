@@ -1,6 +1,13 @@
-function visibleEmployees(){
+// v287: `extra` adds names to the roster before the filters below — a report
+// passes everyone with entries in its period, so nobody's results vanish.
+function visibleEmployees(extra){
   let emps = isEmployee() ? [state.profile.employeeName] : allEmployees();
   if(isEmployee()) return emps.filter(Boolean);
+  // v287: someone whose last working day is before the period starts is not on
+  // its roster; entries they have in it still bring them in through `extra`.
+  const _pf = getPeriodFrom();
+  if(_pf) emps = emps.filter(e => { const l = empLeftOn(e); return !l || l >= _pf; });
+  if(extra && extra.length) emps = withRecordHolders(emps, [extra.map(e => ({employee:e}))]);
 
   // Branch filter: keep only employees whose profile branch matches
   const bf = state.globalBranchFilter || "";
@@ -28,13 +35,13 @@ function visibleEmployees(){
 }
 
 function summary(){
-  const emps = visibleEmployees();
   const depts = deptNames();
   // v282: each table filtered once and grouped by person (was: once per person)
-  const gD = rowsByEmployee(apprFilter(applyReportFilters(state.daily)));
-  const gO = rowsByEmployee(applyReportFilters(state.overtime));
-  const gT = rowsByEmployee(applyReportFilters(state.travel));
-  const gL = rowsByEmployee(applyReportFilters(state.leaves,"from"));
+  const rD = apprFilter(applyReportFilters(state.daily)), rO = applyReportFilters(state.overtime),
+        rT = applyReportFilters(state.travel), rL = applyReportFilters(state.leaves,"from");
+  const gD = rowsByEmployee(rD), gO = rowsByEmployee(rO), gT = rowsByEmployee(rT), gL = rowsByEmployee(rL);
+  // v287: the roster plus everyone with entries in the period
+  const emps = visibleEmployees(namesWithRecords([rD, rO, rT, rL]));
   return emps.filter(Boolean).map(emp=>{
     const d=gD[emp]||[];
     const o=gO[emp]||[];
@@ -569,7 +576,8 @@ function dashAlerts(){
 function dashFieldToday(){
   const t=today();
   const rows=(state.daily||[]).filter(r=>r.date===t);
-  const roster=(typeof visibleEmployees==="function")?visibleEmployees().filter(Boolean):[];
+  // v287: nobody is "not logged yet" after their last working day
+  const roster=(typeof visibleEmployees==="function")?visibleEmployees().filter(e=>e && empOnRoll(e,t)):[];
   const active={};
   rows.forEach(r=>{
     const e=r.employee||"—";
@@ -907,6 +915,8 @@ function renderDashboard(){
       m:_bad?`${_bad} must be fixed before the HR report is final`:"Missing project codes or times",
       fn:"openDataHealth()", c:_bad?"var(--danger)":"var(--warn)"});
   } }catch(e){}
+  // v288: evaluations to approve, to finish, to fill in or to sign
+  try{ if(typeof evDashActs==="function") evDashActs().forEach(a=>_acts.push(a)); }catch(e){}
   const hero=`<div class="card day-hero">
     <div class="dh-top">
       <div><div class="dh-greet">${_greet}${_fname?`, ${escapeHtml(_fname)}`:""} ${_gIcon}</div>
@@ -920,8 +930,10 @@ function renderDashboard(){
 
   // ── period-over-period comparison for every headline figure ──
   const _R=_dashRange(), _P=_prevRange();
-  const _emps=(typeof visibleEmployees==="function")?visibleEmployees().filter(Boolean):[];
-  const _mine=(rows)=>_emps.length?(rows||[]).filter(x=>_emps.includes(x.employee)):(rows||[]);
+  // v287: the roster plus everyone with entries, the same people the totals count
+  const _emps=(typeof visibleEmployees==="function")?visibleEmployees(namesWithRecords([state.daily,state.overtime,state.travel,state.leaves])).filter(Boolean):[];
+  const _empSet=new Set(_emps);
+  const _mine=(rows)=>_emps.length?(rows||[]).filter(x=>_empSet.has(x.employee)):(rows||[]);
   // Hours are summed through daySegments so a night shift contributes only the
 // part that actually fell inside the period. Every OTHER field keeps the plain
 // sum \u2014 a travel day or a per-diem is not divisible by a clock.
@@ -1810,7 +1822,7 @@ function renderDailyLog(){
                 ⚠ Your account has no employee profile linked.<br>
                 <span style="font-weight:400">Ask your administrator to set your "Employee Name" in the Users tab.</span>
               </div>`)
-          :`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${(isSupervisor()&&!isHR()?myTeamEmployees():empOptions).map(e=>`<option ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>
+          :`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(isSupervisor()&&!isHR()?myTeamEmployees():empOptions, dailyForm.employee, dailyForm.date).map(e=>`<option ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>
           ${isSupervisor()&&!isHR()?`<p style="font-size:11px;color:#6A1B9A;margin-top:4px">👔 You can log for your team members.</p>`:''}`}
       </div>
       ${_dlLinkBlock()}
@@ -2036,7 +2048,7 @@ function renderDailyLog(){
             const note = isRejectedAppr(r)&&r.approvalNote
               ? `<div style="font-size:var(--f-2xs);color:var(--danger);margin-top:3px;line-height:1.45;max-width:150px;white-space:normal">↩ ${escapeHtml(r.approvalNote)}</div>` : "";
             return `<div style="margin-top:4px">${b}${note}</div>`; })()}</td>
-          ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
+          ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
           <td>${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}${(r.requestId||r.taskId)?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${r.requestId?"a client request":"a task"}">\u{1F517} ${escapeHtml(_dlLinkLabel(r))}</div>`:''}</td>
           <td>${deptBadge(r.dept)}</td>
           <td>${r.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">📍 ${escapeHtml(r.location)}</span>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'} ${gpsBadgeHTML(r)}</td>
@@ -2891,7 +2903,7 @@ function renderOvertime(){
     ${_fdBanner("ot")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
-        ${isEmployee()?`<select onchange="window.otForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.otForm.employee=this.value;render()"><option value="">— Select —</option>${empOptions.map(e=>`<option ${e===otForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
+        ${isEmployee()?`<select onchange="window.otForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.otForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, otForm.employee, otForm.date).map(e=>`<option ${e===otForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
       <div class="field"><label>Date <span class="req">*</span></label><input type="date" value="${otForm.date}" onchange="window.otForm.date=this.value;window.otForm.dateAuto=false;render()"></div>
       <div class="field"><label>Start Time <span class="req">*</span></label>
         <input type="time" value="${otForm.start||''}" onchange="window.otForm.start=this.value;window.updateOTDuration();render()"></div>
@@ -2929,7 +2941,7 @@ function renderOvertime(){
       <tbody>${rows.length===0?`<tr><td colspan="7" class="empty empty2"><span class="e-ic">⏰</span><div class="e-t">No overtime recorded</div><div class="e-m">Overtime you log will appear here</div></td></tr>`:listCapped("ot", rows).map(r=>{
         const canEdit=isHR()||r.employee===state.profile.employeeName;
         return `<tr>
-          ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
+          ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
           <td>${fmtDate(r.date)}${r.start&&r.end?`<br><span style="font-size:10px;color:#888">${r.start}–${r.end}</span>`:""}</td><td style="color:#2E7D32;font-weight:700">${r.day||""}${otDayTag(r.date, r.employee)?`<br>${otDayTag(r.date, r.employee)}`:""}</td>
           <td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td>
           <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
@@ -3046,7 +3058,7 @@ function renderTravel(){
     ${_fdBanner("tr")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
-        ${isEmployee()?`<select onchange="window.trForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.trForm.employee=this.value;render()"><option value="">— Select —</option>${empOptions.map(e=>`<option ${e===trForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
+        ${isEmployee()?`<select onchange="window.trForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.trForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, trForm.employee, trForm.date).map(e=>`<option ${e===trForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
       <div class="field"><label>From <span class="req">*</span></label><input type="date" value="${trForm.date}" onchange="window.trForm.date=this.value;window.trForm.dateAuto=false;if(!window.trForm.dateTo||window.trForm.dateTo<this.value)window.trForm.dateTo=this.value;trSyncDays()"></div>
       <div class="field"><label>To <span class="req">*</span></label><input type="date" min="${trForm.date||""}" value="${trForm.dateTo||""}" onchange="window.trForm.dateTo=this.value;window.trForm.dateAuto=false;trSyncDays()"></div>
       <div class="field"><label>Days (auto)</label><div class="auto green ${Number(trForm.days)>0?"":"empty"}">${Number(trForm.days)>0?trForm.days+(Number(trForm.days)===1?" day":" days"):"—"}</div></div>
@@ -3078,7 +3090,7 @@ function renderTravel(){
         const canEdit=isHR()||r.employee===state.profile.employeeName;
         const pdRec=(r.perDiemStatus||"received")==="received";
         return `<tr>
-          ${!isEmployee()?`<td>${employeeBadge(r.employee)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
+          ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
           <td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:#9AA7B8">—</span>';})()}</td><td>${fmtDays(r.days)}</td>
           <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
           <td><strong style="color:#7F6000">${fmtMoney(r.perDiem)}</strong></td>
@@ -3273,7 +3285,7 @@ function renderLeaves(){
           ? `<select onchange="window.leaveForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`
           : `<select onchange="window.leaveForm.employee=this.value;render()">
               <option value="">— Select —</option>
-              ${emps.map(e=>`<option value="${escapeHtml(e)}" ${e===leaveForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}
+              ${empPickList(emps, leaveForm.employee, leaveForm.from).map(e=>`<option value="${escapeHtml(e)}" ${e===leaveForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}
             </select>`}
       </div>
       <div class="field"><label>Leave Type <span class="req">*</span></label>

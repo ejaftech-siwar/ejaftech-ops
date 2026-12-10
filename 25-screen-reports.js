@@ -248,9 +248,13 @@ function _r360Person(name){
   const u = (state.users || []).find(x => String(x.employeeName || x.name || "").trim() === n) || {};
   const t = (state.nametagEmployees || []).find(x => String(x.name || "").trim() === n) || {};
   const role = u.role ? (String(u.role).charAt(0).toUpperCase() + String(u.role).slice(1)) : "";
+  // v287: departments are saved as userDept (accounts) and dept (nametags);
+  // the type follows its dated history, and the last working day is shown.
+  const hist = (typeof empTypeText === "function") ? empTypeText(n) : "";
   return {name:n, role, title:t.title || u.jobTitle || u.title || "", branch:u.branch || t.branch || "",   // v283: a user's Job Title counts
-          dept:u.department || t.department || "", email:u.email || "",
-          type:t.type === "external" ? "External / outsource" : ""};
+          dept:u.userDept || u.department || t.dept || t.department || "", email:u.email || "",
+          type:hist || (t.type === "external" ? "External / outsource" : ""),
+          left:(typeof empLeftOn === "function") ? empLeftOn(n) : ""};
 }
 function empReportData(name, rg){
   const n = String(name || "").trim();
@@ -266,6 +270,7 @@ function empReportData(name, rg){
                  .sort((a, b) => String(a.from || "").localeCompare(String(b.from || "")));
   const advs   = (state.advances || []).filter(a => eq(a.employee) && _r360In(a.date, rg)).sort(byDate);
   const claims = (state.expenseReports || []).filter(r => eq(r.employee) && _r360In(r.date, rg)).sort(byDate);
+  const evals  = (typeof evForEmployee === "function") ? evForEmployee(n, rg) : [];   // v288
   const tasks  = (state.tasks || []).filter(t => (eq(t.assignedTo) || eq(t.assignee)) && _r360In(String(t.createdAt || "").slice(0,10), rg))
                  .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
 
@@ -291,7 +296,7 @@ function empReportData(name, rg){
             status:((typeof EXR_STATUS !== "undefined" && EXR_STATUS[r.status || "draft"]) || {}).lb || (r.status || "")};
   });
   return {
-    person:_r360Person(n), rg, daily, ot, travel, leave, advRows, claimRows, tasks,
+    person:_r360Person(n), rg, daily, ot, travel, leave, advRows, claimRows, tasks, evals,
     hours, entries:daily.length, days:new Set(daily.map(r => r.date)).size,
     pending:daily.filter(r => typeof isPendingAppr === "function" && isPendingAppr(r)).length,
     byProject:Object.entries(proj).sort((a, b) => b[1].hours - a[1].hours),
@@ -313,7 +318,8 @@ function _empReportBody(d){
   const S = t => _r360Sec(++n, t);
   const idRows = [["Employee", escapeHtml(P.name)], P.title && ["Position", escapeHtml(P.title)], P.role && ["Role", escapeHtml(P.role)],
                   P.dept && ["Department", escapeHtml(P.dept)], P.branch && ["Branch", escapeHtml(P.branch)],
-                  P.type && ["Engagement", escapeHtml(P.type)], ["Period", escapeHtml(d.rg.label)]].filter(Boolean);
+                  P.type && ["Engagement", escapeHtml(P.type)], P.left && ["Last working day", escapeHtml(fmtDate(P.left))],
+                  ["Period", escapeHtml(d.rg.label)]].filter(Boolean);
   let h = `
     <div class="actions no-print">\u{1F4C4} In the print dialog choose <strong>Save as PDF</strong><br><br>
       <button onclick="window.print()">\u{1F5A8}️ Print / Save as PDF</button><button onclick="window.close()" style="background:#888">Close</button></div>
@@ -405,6 +411,18 @@ function _empReportBody(d){
                         escapeHtml((typeof taskFlowOf === "function") ? taskFlowOf(t).lb : String(t.status || ""))]),
       ["l", "l", "l", "l"]);
   }
+  // v288: approved and signed performance evaluations in the range
+  if(d.evals && d.evals.length){
+    h += S("Performance Evaluations") + _r360Table(["Review", "Period", "Evaluator", "Score", "Rating", "Signature"],
+      d.evals.map(e => { const t = evTotalOf(e);
+        return [escapeHtml(EV_KINDS[e.kind] || "Review"), _r360Nw(escapeHtml(`${fmtDate(e.from)} \u2013 ${fmtDate(e.to)}`)), escapeHtml(e.evaluator || ""),
+                typeof t === "number" ? t.toFixed(2) : "", typeof t === "number" ? escapeHtml(evBandOf(t).lb) : "",
+                escapeHtml(e.ack ? (e.ack.agree ? "Agrees" : "Disagrees") : "Not yet signed")]; }),
+      ["l", "l", "l", "r", "l", "l"]);
+    const L = d.evals[d.evals.length - 1], rated = (L.comps || []).filter(c => ((L.comp || {})[c.id] || {}).s);
+    if(rated.length) h += _r360Note(`Competencies in the latest review (${L.label || ""}):`) + _r360Table(["Competency", "Rating", "Level"],
+      rated.map(c => { const s = L.comp[c.id].s; return [escapeHtml(c.name), s === "na" ? "N/A" : String(s), s === "na" ? "" : escapeHtml(EV_LEVELS[s])]; }), ["l", "c", "l"]);
+  }
   return h + reportSignoffHTML() + `<script>setTimeout(()=>window.print(),500)<\/script>`;   // v282: signed on paper
 }
 window.empReportPDF = async function(){
@@ -432,6 +450,8 @@ window.empReportExcel = async function(){
     if(P2.role) pre.push(["Role", P2.role]);
     if(P2.dept) pre.push(["Department", P2.dept]);
     if(P2.branch) pre.push(["Branch", P2.branch]);
+    if(P2.type) pre.push(["Engagement", P2.type]);          // v287
+    if(P2.left) pre.push(["Last working day", P2.left]);
     pre.push(["Period", d.rg.label]);
     pre.push(["Hours logged", _r360H2(d.hours), fmtHM(d.hours)]);
     pre.push(["Entries", d.entries]);
@@ -501,6 +521,8 @@ window.empReportExcel = async function(){
       blocks:[{head:["Given", "Task", "Client", "Status"],
         rows:d.tasks.map(t => [String(t.createdAt || "").slice(0,10), t.title || "", t.clientName || "", (typeof taskFlowOf === "function") ? taskFlowOf(t).lb : String(t.status || "")]),
         styles:["date", null, null, null]}]})});
+    if(d.evals && d.evals.length) sheets.push({name:"Evaluations", ws:_r360Ws({title:T + " \u2014 Performance evaluations", sub, cols:[24, 30, 12, 12, 20, 22, 9, 13, 11, 9, 22, 12],
+      blocks:[{head:EV_SHEET_HEAD, rows:evSheetRows(d.evals), styles:[null, null, "date", "date", null, null, "num", "num", "num", "num", null, null]}]})});   // v288
     _r360Wb(sheets, `EJAF_Employee_${_r360Safe(P2.name)}_${_r360Safe(ref)}.xlsx`);
     toast("Excel exported ✓");
   }catch(e){ console.error(e); toast("Excel export failed: " + ((e && e.message) || e)); }

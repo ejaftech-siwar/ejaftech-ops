@@ -98,6 +98,8 @@ window.openNotif=async function(id){
   }
   // Task events reach the person who assigned the task: they land on the
   // tasks they assigned, not on the inbox of tasks given to them.
+  // v288: an evaluation notice opens the evaluation or the self-assessment
+  if(n.type==="evaluation" && typeof evFromNotif==="function"){ closeNotifPanel(); evFromNotif(n.refId); return; }
   if(n.type==="task_done") window._myTasksView = "assigned";
   if(n.type==="task_reopened") window._myTasksView = "inbox";
   const tab = (n.type==="task_assigned"||n.type==="task_done"||n.type==="task_reopened") ? "My Tasks"

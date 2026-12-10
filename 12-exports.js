@@ -3,6 +3,12 @@ window._pmRptPlans=window._pmRptPlans||[];
 // ── Shared identity/row filters so Reports matches the rest of the app ──
 // (parity with applyReportFilters: staff-dept + branch act on WHO the employee
 //  is; task-dept + location act on the record itself, guarded by field presence)
+// v287: a date-range report's people — today's roster without anyone whose
+// last working day is before the range, plus everyone with entries in it.
+function _rosterFor(from, lists){
+  const base = allEmployees().filter(e => { const l = empLeftOn(e); return !from || !l || l >= from; });
+  return withRecordHolders(base, lists);
+}
 function _identityAllowed(list){
   const bf = state.globalBranchFilter || "";
   if(bf){
@@ -62,17 +68,24 @@ function renderFlexReports(){
     return true;
   };
 
-  const allowedEmpsBase = isEmployee() ? [state.profile.employeeName] : allEmployees();
+  const projF = f.project || ""; // project filter
+  // v287: rows in range first, so the people the report covers are the roster
+  // plus everyone with entries in it — someone who left keeps their results.
+  const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+  const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+  const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+  const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
+  const allowedEmpsBase = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
   // Apply global employee filter (multi-select)
   let allowedEmps = (sel.length > 0 && !isEmployee())
     ? allowedEmpsBase.filter(e => sel.includes(e))
     : allowedEmpsBase;
   allowedEmps = _identityAllowed(allowedEmps);   // staff-dept + branch (was ignored — the reported bug)
-  const projF = f.project || ""; // project filter
-  const dailyFiltered = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-  const otFiltered = rowsInRange(state.overtime, f.from, f.to).filter(r=>allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-  const trFiltered = state.travel.filter(r=>inRange(r) && allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-  const lvFiltered = state.leaves.filter(r=>leaveInRange(r) && allowedEmps.includes(r.employee) && _reportRowOK(r));
+  const _aS = new Set(allowedEmps);
+  const dailyFiltered = _dR.filter(r=>_aS.has(r.employee));
+  const otFiltered = _oR.filter(r=>_aS.has(r.employee));
+  const trFiltered = _tR.filter(r=>_aS.has(r.employee));
+  const lvFiltered = _lR.filter(r=>_aS.has(r.employee));
 
   // Stats per department
   const deptStats = state.departments.map(d=>{
@@ -358,15 +371,21 @@ async function exportFilteredExcel(){
     const f = state.reportFilter;
     const inRange = (r) => !r.date ? false : (!(f.from && r.date < f.from) && !(f.to && r.date > f.to));
     const leaveInRange = (l) => !l.from ? false : (!(f.from && l.from < f.from) && !(f.to && l.from > f.to));
-    let allowedEmps = isEmployee() ? [state.profile.employeeName] : allEmployees();
+    const projF = f.project || "";
+    // v287: the roster plus everyone with entries in the range
+    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
+    let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
     const _selX = state.globalEmployeeFilter || [];
     if(_selX.length>0 && !isEmployee()) allowedEmps = allowedEmps.filter(x=>_selX.includes(x));
     allowedEmps = _identityAllowed(allowedEmps);
-    const projF = f.project || "";
-    const dr = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const or = rowsInRange(state.overtime, f.from, f.to).filter(r=>allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const tr = state.travel.filter(r=>inRange(r) && allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const lv = state.leaves.filter(r=>leaveInRange(r) && allowedEmps.includes(r.employee) && _reportRowOK(r));
+    const _aS = new Set(allowedEmps);
+    const dr = _dR.filter(r=>_aS.has(r.employee));
+    const or = _oR.filter(r=>_aS.has(r.employee));
+    const tr = _tR.filter(r=>_aS.has(r.employee));
+    const lv = _lR.filter(r=>_aS.has(r.employee));
 
     const wb = XLSX.utils.book_new();
     const periodStr = `${f.from || 'start'}_to_${f.to || 'end'}`;
@@ -548,24 +567,24 @@ async function exportFilteredExcel(){
       return ws;
     };
 
-    const dailyData = dr.map(r=>[employeePlainBadge(r.employee||''),r.date||'',r.project||'',r.projectCode||'',r.dept||'',r.location||'',fmtHM(r.duration),r.notes||'']);
+    const dailyData = dr.map(r=>[employeePlainBadge(r.employee||'', r.date),r.date||'',r.project||'',r.projectCode||'',r.dept||'',r.location||'',fmtHM(r.duration),r.notes||'']);
     const wsD = buildDetail('Daily Log', ['Employee','Date','Project','Project Code','Department','Location','Hours','Notes'], dailyData, COLORS.navyLight);
     wsD['!cols']=[{wch:26},{wch:12},{wch:26},{wch:20},{wch:16},{wch:14},{wch:10},{wch:30}];
     XLSX.utils.book_append_sheet(wb, wsD, 'Daily');
 
-    const otData = or.map(r=>[employeePlainBadge(r.employee||''),r.date||'',r.start||'',r.end||'',fmtHM(r.hours),r.project||'',recCodeText(r),r.dept||'',r.location||'',r.notes||'']);
+    const otData = or.map(r=>[employeePlainBadge(r.employee||'', r.date),r.date||'',r.start||'',r.end||'',fmtHM(r.hours),r.project||'',recCodeText(r),r.dept||'',r.location||'',r.notes||'']);
     const wsO = buildDetail('Overtime Log', ['Employee','Date','Start','End','OT Hours','Project','Project Code','Department','Location','Notes'], otData, COLORS.orange);
     wsO['!cols']=[{wch:26},{wch:12},{wch:8},{wch:8},{wch:12},{wch:26},{wch:20},{wch:16},{wch:16},{wch:30}];
     XLSX.utils.book_append_sheet(wb, wsO, 'Overtime');
 
-    const trData = tr.map(r=>[employeePlainBadge(r.employee||''),r.date||'',trEnd(r),r.days||0,r.project||'',recCodeText(r),r.location||'',r.perDiem||0,(r.perDiemStatus||'received')==='received'?'Received':'Not Received',r.notes||'']);
+    const trData = tr.map(r=>[employeePlainBadge(r.employee||'', r.date),r.date||'',trEnd(r),r.days||0,r.project||'',recCodeText(r),r.location||'',r.perDiem||0,(r.perDiemStatus||'received')==='received'?'Received':'Not Received',r.notes||'']);
     const wsT = buildDetail('Travel Log', ['Employee','From','To','Days','Project','Project Code','Location','Per Diem','Per Diem Status','Notes'], trData, COLORS.green);
     wsT['!cols']=[{wch:26},{wch:12},{wch:12},{wch:8},{wch:26},{wch:20},{wch:16},{wch:14},{wch:16},{wch:30}];
     XLSX.utils.book_append_sheet(wb, wsT, 'Travel');
 
     const lvData = lv.map(r=>{
       const lt = (typeof leaveTypeInfo==='function') ? leaveTypeInfo(r.type) : {label:r.type||''};
-      return [employeePlainBadge(r.employee||''), lt.label||r.type||'', r.from||'', r.to||'', (typeof computeLeaveAmount==='function' ? daysNum(computeLeaveAmount(r).days) : (r.days||0)), r.notes||''];
+      return [employeePlainBadge(r.employee||'', r.from), lt.label||r.type||'', r.from||'', r.to||'', (typeof computeLeaveAmount==='function' ? daysNum(computeLeaveAmount(r).days) : (r.days||0)), r.notes||''];
     });
     const wsL = buildDetail('Leaves Log', ['Employee','Type','From','To','Days','Notes'], lvData, COLORS.red);
     wsL['!cols']=[{wch:26},{wch:18},{wch:12},{wch:12},{wch:8},{wch:30}];
@@ -648,15 +667,21 @@ async function exportFilteredPDF(){
     const f = state.reportFilter;
     const inRange = (r) => !r.date ? false : (!(f.from && r.date < f.from) && !(f.to && r.date > f.to));
     const leaveInRange = (l) => !l.from ? false : (!(f.from && l.from < f.from) && !(f.to && l.from > f.to));
-    let allowedEmps = isEmployee() ? [state.profile.employeeName] : allEmployees();
+    const projF = f.project || "";
+    // v287: the roster plus everyone with entries in the range
+    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
+    let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
     const _selX = state.globalEmployeeFilter || [];
     if(_selX.length>0 && !isEmployee()) allowedEmps = allowedEmps.filter(x=>_selX.includes(x));
     allowedEmps = _identityAllowed(allowedEmps);
-    const projF = f.project || "";
-    const dr = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const or = rowsInRange(state.overtime, f.from, f.to).filter(r=>allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const tr = state.travel.filter(r=>inRange(r) && allowedEmps.includes(r.employee) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const lv = state.leaves.filter(r=>leaveInRange(r) && allowedEmps.includes(r.employee) && _reportRowOK(r));
+    const _aS = new Set(allowedEmps);
+    const dr = _dR.filter(r=>_aS.has(r.employee));
+    const or = _oR.filter(r=>_aS.has(r.employee));
+    const tr = _tR.filter(r=>_aS.has(r.employee));
+    const lv = _lR.filter(r=>_aS.has(r.employee));
 
     const totH = dr.reduce((s,r)=>s+Number(r.duration||0),0);
     const totOT = or.reduce((s,r)=>s+Number(r.hours||0),0);
@@ -1097,6 +1122,25 @@ async function exportExcel(){
         wsD['!cols']=[{wch:24},{wch:14},{wch:12},{wch:12},{wch:10},{wch:12}];
         XLSX.utils.book_append_sheet(wb, wsD, 'OT by day');
       } }
+    // v287: employment changes in the period — each Outsource / Internal part
+    // with its own figures, and every last working day inside it.
+    { const _ec = empChangeRows(s.map(x=>x.emp));
+      if(_ec.parts.length || _ec.left.length){
+        const _cols = empChangeCols(_ec);
+        const _h = ['Employee','Type','From','To'].concat(_cols.map(c=>c.k==='pd'?'Per diem (IQD)':c.lb));
+        const _data = _ec.parts.map(x=>[x.employee, EMP_TYPE_LB[x.type], x.from||'', x.to||''].concat(_cols.map(c=>x[c.k]>0?c.f(x[c.k]):'')))
+          .concat(_ec.left.map(x=>[x.employee, 'Last working day', x.date, ''].concat(_cols.map(()=>''))));
+        const wsE = buildDetailSheet('Employment changes', _h, _data, '#'+COLORS.navy);
+        wsE['!cols']=[{wch:24},{wch:18},{wch:12},{wch:12}].concat(_cols.map(()=>({wch:13})));
+        XLSX.utils.book_append_sheet(wb, wsE, 'Employment');
+      } }
+    // v288: approved and signed performance evaluations in the period
+    if(typeof evPeriodDone==="function"){ const _evL = evPeriodDone(s.map(x=>x.emp));
+      if(_evL.length){
+        const wsV = buildDetailSheet('Performance evaluations', EV_SHEET_HEAD, evSheetRows(_evL), '#'+COLORS.gold);
+        wsV['!cols']=[{wch:24},{wch:30},{wch:12},{wch:12},{wch:20},{wch:22},{wch:9},{wch:13},{wch:11},{wch:9},{wch:22},{wch:12}];
+        XLSX.utils.book_append_sheet(wb, wsV, 'Evaluations');
+      } }
 
     // Travel
     const tRows = applyReportFilters(isHR() ? state.travel : state.travel.filter(r=>r.employee===state.profile.employeeName));
@@ -1535,7 +1579,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v286';"
+      var swCode = "const CACHE='ejaftech-v288';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -5263,6 +5307,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v286";
+const APP_BUILD = "v288";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

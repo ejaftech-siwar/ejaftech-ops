@@ -603,6 +603,7 @@ const state = {
   techReportCols: null,  // admin's column selection for Technical Report (from settings/techReport)
   workCategories: [], workTasks: [],  // Work Instructions module
   nametagEmployees: [],  // Admin-managed nametag-only employees (no auth account)
+  evaluations: [], evalSelf: [],   // v288: performance evaluations (26-evaluations.js)
   employeePermissions: [],  // Per-employee entry permissions (GPS / Resolution requirements)
   clientPermissions: [],    // Per-client portal permissions (project details, filters, reports, edit-suggest)
   deviceEditSuggestions: [], // Client-proposed device edits awaiting admin approval
@@ -1856,6 +1857,72 @@ function otByDayTableHTML(d, screen){
 }
 Object.assign(window,{otByDayRows, otByDayTableHTML});
 
+// ── v287: employment changes inside the report period ─────────────────────
+// Each type period (Outsource / Internal) of a person whose type changed in
+// the period, with the figures of the entries dated inside that part, and
+// everyone whose last working day falls in it. Nothing when there is none.
+function _leaveDaysOf(r){
+  if(r.days !== undefined && r.days !== null && !isNaN(Number(r.days))) return Number(r.days);
+  if(r.hours !== undefined && r.hours !== null && !isNaN(Number(r.hours))) return Number(r.hours) / WORK_HOURS_PER_DAY;
+  return (typeof computeLeaveAmount === "function") ? (Number(computeLeaveAmount(r).days) || 0) : 0;
+}
+function empChangeRows(emps){
+  const pf = getPeriodFrom(), pt = getPeriodTo();
+  const inP = d => !!d && (!pf || d >= pf) && (!pt || d <= pt);
+  const out = {parts:[], left:[]};
+  let G = null;
+  const grp = () => G || (G = {
+    D:rowsByEmployee(apprFilter(applyReportFilters(state.daily))), O:rowsByEmployee(applyReportFilters(state.overtime)),
+    T:rowsByEmployee(applyReportFilters(state.travel)), L:rowsByEmployee(applyReportFilters(state.leaves, "from"))});
+  const depts = new Set((typeof deptNames === "function") ? deptNames() : []);
+  (emps || []).forEach(e => {
+    const segs = empTypeSegments(e);
+    if(segs.some((x, i) => i > 0 && inP(x.from))){
+      const g = grp(), D = g.D[e] || [], O = g.O[e] || [], T = g.T[e] || [], L = g.L[e] || [];
+      segs.forEach(x => {
+        if((pt && x.from && x.from > pt) || (pf && x.to && x.to < pf)) return;      // wholly outside the period
+        const inSeg = d => { const v = String(d || "").slice(0, 10); return !!v && (!x.from || v >= x.from) && (!x.to || v <= x.to); };
+        const sum = (rows, f) => rows.filter(r => inSeg(r.date)).reduce((a, r) => a + (Number(r[f]) || 0), 0);
+        out.parts.push({employee:e, type:x.type,
+          from:(x.from && (!pf || x.from > pf)) ? x.from : pf, to:(x.to && (!pt || x.to < pt)) ? x.to : pt,
+          // hours as the Staff Work Summary counts them: entries in a department
+          hours:D.filter(r => depts.has(r.dept) && inSeg(r.date)).reduce((a, r) => a + (Number(r.duration) || 0), 0),
+          ot:sum(O, "hours"), tDays:sum(T, "days"), pd:sum(T, "perDiem"),
+          lvDays:L.filter(r => inSeg(r.from)).reduce((a, r) => a + _leaveDaysOf(r), 0)});
+      });
+    }
+    const l = empLeftOn(e);
+    if(l && inP(l)) out.left.push({employee:e, date:l});
+  });
+  return out;
+}
+// The columns worth printing: Hours always, the others only where a part has one.
+const EMP_CHG_COLS = [
+  {k:"hours",  lb:"Hours",       f:v => fmtHM(v),    keep:true},
+  {k:"ot",     lb:"Overtime",    f:v => fmtHM(v)},
+  {k:"tDays",  lb:"Travel days", f:v => fmtDays(v)},
+  {k:"pd",     lb:"Per diem",    f:v => fmtMoney(v)},
+  {k:"lvDays", lb:"Leave days",  f:v => fmtDays(v)}];
+function empChangeCols(d){ return EMP_CHG_COLS.filter(c => c.keep || (d.parts || []).some(x => x[c.k] > 0)); }
+function empChangeSpan(x){
+  return x.from && x.to ? `${fmtDate(x.from)} \u2013 ${fmtDate(x.to)}` : x.from ? `from ${fmtDate(x.from)}` : x.to ? `until ${fmtDate(x.to)}` : "";
+}
+function empChangeHTML(d, screen){
+  if(!d || (!d.parts.length && !d.left.length)) return "";
+  const R = screen ? "" : ' style="text-align:right"', cols = empChangeCols(d);
+  let h = "";
+  if(d.parts.length){
+    const head = `<tr><th>Employee</th><th>Type</th><th>Dates</th>${cols.map(c => `<th${R}>${c.lb}</th>`).join("")}</tr>`;
+    const body = d.parts.map(x => `<tr><td>${escapeHtml(x.employee)}</td><td>${EMP_TYPE_LB[x.type]}</td><td>${empChangeSpan(x)}</td>${cols.map(c => `<td${R}>${x[c.k] > 0 ? c.f(x[c.k]) : "\u2014"}</td>`).join("")}</tr>`).join("");
+    h += screen ? `<div class="tbl-wrap"><table class="tbl m-cards"><thead>${head}</thead><tbody>${body}</tbody></table></div>`
+                : `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  }
+  if(d.left.length) h += `<div style="margin-top:${d.parts.length ? "8px" : "0"};line-height:1.7">${d.left.map(x =>
+    `\u{1F6AA} <strong>${escapeHtml(x.employee)}</strong> \u2014 last working day ${fmtDate(x.date)}`).join("<br>")}</div>`;
+  return h;
+}
+Object.assign(window, {empChangeRows, empChangeHTML, empChangeCols, empChangeSpan});
+
 // Format a day count cleanly: 4.2222… → "4.2", 5 → "5", 4.0 → "4"
 // Two hours of leave is 2/9ths of a working day, and printing "0.2222222222"
 // — or even "0.22" — tells nobody anything. A part-day is best expressed in the
@@ -2443,6 +2510,17 @@ function allEmployees(){
   return merged;
 }
 
+// v287: the people a form offers for an entry dated `date` — everyone still
+// employed on that day, plus whoever the entry already names, so an older
+// entry of someone who has left stays editable.
+function empPickList(list, current, date){
+  const d = String(date || today()).slice(0, 10);
+  const out = (list || []).filter(e => e === current || empOnRoll(e, d));
+  if(current && !out.includes(current)) out.push(current);
+  return out;
+}
+window.empPickList = empPickList;
+
 // ─────────────────────────────────────────────────────────────────────
 // SUPERVISOR HELPERS — a supervisor can log data for their team members
 // ─────────────────────────────────────────────────────────────────────
@@ -2470,26 +2548,102 @@ function enterableEmployees(){
   if(isEmployee()) return state.profile.employeeName ? [state.profile.employeeName] : [];
   return [];
 }
-function isExternalEmployee(name){
+// ── v287 · Employment dates ────────────────────────────────────────────────
+// A person's LAST WORKING DAY (Users › Add User for an account, Users ›
+// Nametags for a nametag) and the dates their TYPE changed (Outsource ↔
+// Internal, kept on the nametag). Neither ever drops a result: a report covers
+// its roster plus everyone with entries in its period (withRecordHolders).
+const EMP_TYPE_LB = {external:"Outsource", internal:"Internal"};
+let _leftCache = null, _leftCacheU = null, _leftCacheN = null;
+function _leftMap(){
+  if(_leftCache && _leftCacheU === state.users && _leftCacheN === state.nametagEmployees) return _leftCache;
+  const m = Object.create(null), ok = v => _YMD_RE.test(String(v || ""));
+  (state.nametagEmployees || []).forEach(n => { const k = String(n.name || "").trim(); if(k && ok(n.leftOn)) m[k] = n.leftOn; });
+  (state.users || []).forEach(u => { const k = String(u.employeeName || "").trim(); if(k && ok(u.leftOn)) m[k] = u.leftOn; });   // an account wins
+  _leftCache = m; _leftCacheU = state.users; _leftCacheN = state.nametagEmployees;
+  return m;
+}
+// "YYYY-MM-DD", or "" while they work here.
+function empLeftOn(name){ return _leftMap()[String(name || "").trim()] || ""; }
+// Still employed on this date (true on the last working day itself).
+function empOnRoll(name, date){ const l = empLeftOn(name); return !l || String(date || today()).slice(0, 10) <= l; }
+function _ntOf(name){
+  const n = String(name || "").trim();
+  return n ? (state.nametagEmployees || []).find(e => String(e.name || "").trim() === n) || null : null;
+}
+// A nametag's dated type changes, checked and in date order: [{from, type}],
+// the first one from "" (since the start).
+function _typeHist(t){
+  const h = Array.isArray(t && t.typeHistory) ? t.typeHistory : [];
+  return h.filter(x => x && (x.type === "external" || x.type === "internal") && (!x.from || _YMD_RE.test(String(x.from))))
+          .map(x => ({from:String(x.from || ""), type:x.type}))
+          .sort((a, b) => a.from.localeCompare(b.from));
+}
+// "external" or "internal" on a date (today when none is given).
+function empTypeOn(name, date){
+  const t = _ntOf(name);
+  if(!t) return "internal";
+  const h = _typeHist(t);
+  if(!h.length) return t.type === "external" ? "external" : "internal";
+  const d = String(date || today()).slice(0, 10);
+  let cur = h[0].type;
+  h.forEach(x => { if(!x.from || x.from <= d) cur = x.type; });
+  return cur;
+}
+// The person's type periods [{from, to, type}] ("" = open), only when it changed.
+function empTypeSegments(name){
+  const h = _typeHist(_ntOf(name));
+  if(h.length < 2) return [];
+  return h.map((x, i) => ({from:x.from, to:h[i + 1] ? _dateAdd(h[i + 1].from, -1) : "", type:x.type}));
+}
+// "Outsource until 14 Dec 2026 · Internal from 15 Dec 2026", or "".
+function empTypeText(name){
+  return empTypeSegments(name).map((x, i) => i === 0
+    ? `${EMP_TYPE_LB[x.type]} until ${fmtDate(x.to)}`
+    : `${EMP_TYPE_LB[x.type]} from ${fmtDate(x.from)}`).join(" \u00b7 ");
+}
+// One line for lists: the type history and the last working day, or "".
+function empStatusLine(name){
+  const l = empLeftOn(name);
+  return [empTypeText(name), l ? `Last working day ${fmtDate(l)}` : ""].filter(Boolean).join(" \u00b7 ");
+}
+// The names a report covers: the roster it was given, then everyone with
+// entries among the rows (sorted), so a person who left, is no longer tracked
+// or was removed keeps their results in every period they worked.
+function namesWithRecords(lists){
+  const seen = new Set(), out = [];
+  (lists || []).forEach(rows => (rows || []).forEach(r => {
+    const e = r && r.employee;
+    if(e && String(e).trim() && !seen.has(e)){ seen.add(e); out.push(e); }
+  }));
+  return out.sort((a, b) => String(a).localeCompare(String(b)));
+}
+function withRecordHolders(base, lists){
+  const out = (base || []).filter(Boolean), seen = new Set(out);
+  namesWithRecords(lists).forEach(e => { if(!seen.has(e)){ seen.add(e); out.push(e); } });
+  return out;
+}
+Object.assign(window, {empLeftOn, empOnRoll, empTypeOn, empTypeSegments, empTypeText, empStatusLine, namesWithRecords, withRecordHolders});
+
+// Outsource on that date (today when none is given) — v287: by the type history.
+function isExternalEmployee(name, date){
   if(!name) return false;
-  const n = String(name).trim();
-  const tag = (state.nametagEmployees || []).find(e => (e.name||"").trim() === n);
-  return tag && tag.type === "external";
+  return empTypeOn(name, date) === "external";
 }
 
-function employeeBadge(name){
+function employeeBadge(name, date){
   if(!name) return "—";
   const safe = escapeHtml(name);
-  if(isExternalEmployee(name)){
+  if(isExternalEmployee(name, date)){
     return `<span style="display:inline-flex;align-items:center;gap:5px;color:#7F4A00;font-weight:700">${safe}<span style="background:linear-gradient(135deg,#FF9800 0%,#FFB74D 100%);color:#fff;padding:1px 7px;border-radius:8px;font-size:9px;font-weight:700;letter-spacing:0.5px;box-shadow:0 1px 3px rgba(0,0,0,0.15)">EXT</span></span>`;
   }
   return safe;
 }
 
-function employeePlainBadge(name){
+function employeePlainBadge(name, date){
   // For places where HTML is not appropriate (e.g. Excel export)
   if(!name) return "";
-  if(isExternalEmployee(name)) return `[EXT] ${name}`;
+  if(isExternalEmployee(name, date)) return `[EXT] ${name}`;
   return name;
 }
 
@@ -3085,6 +3239,44 @@ function watchSessionLock(){
   }catch(e){}
 }
 
+// ── v287: after their last working day a person cannot use the app ─────────
+// The date comes from their account (Users › Add User) or their nametag. The
+// check runs at sign-in, whenever their profile changes, and on every screen
+// (so an app left open past midnight closes too). To stop the account on the
+// server as well, disable it in Firebase Console › Authentication.
+let _accessEndedInfo = null;
+function _myLeftOn(){
+  const p = state.profile || {};
+  if(_YMD_RE.test(String(p.leftOn || ""))) return p.leftOn;
+  return p.employeeName ? empLeftOn(p.employeeName) : "";
+}
+function accessEnded(){ const l = _myLeftOn(); return !!l && today() > l; }
+function renderAccessEnded(){
+  const d = _accessEndedInfo && _accessEndedInfo.date;
+  // The bottom bar, the + button and its sheet, the More sheet, the alerts
+  // panel, the Undo bar and any toast live outside #root: take them away too.
+  try{ const bn = document.getElementById("bottomNav"); if(bn) bn.style.display = "none"; document.body.classList.remove("has-bnav", "fab-open"); }catch(e){}
+  try{ ["fab", "fabSheet", "moreSheet", "alertsPanel"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
+  try{ if(typeof hideUndoBar === "function") hideUndoBar(); const t = document.getElementById("toast"); if(t) t.classList.remove("show"); }catch(e){}
+  renderRoot(`<div class="login-bg"><div class="login-card" style="text-align:center">
+    <div style="font-size:34px">\u{1F6AA}</div>
+    <h2 style="margin-top:10px">Access ended</h2>
+    <div class="acc-end-msg">${d ? `Your last working day was ${escapeHtml(fmtDate(d))}. ` : ""}This account can no longer use Gir\u00eak.<br>If this is a mistake, contact your administrator.</div>
+    <button class="login-btn" onclick="window._accessEndedBack()" style="margin-top:18px">Back to sign in</button>
+  </div></div>`);
+}
+window._accessEndedBack = function(){ _accessEndedInfo = null; renderLogin(); };
+async function endAccess(){
+  if(_accessEndedInfo){ renderAccessEnded(); return; }
+  _accessEndedInfo = {date:_myLeftOn()};
+  try{ clearLocalSession(); }catch(e){}
+  try{ if(state._sessionUnsub){ state._sessionUnsub(); state._sessionUnsub = null; } }catch(e){}
+  try{ cleanupSubs(); }catch(e){}
+  renderAccessEnded();
+  try{ const f = window.__fb || {}; if(f.auth && f.signOut) await f.signOut(f.auth); }catch(e){}
+}
+Object.assign(window, {accessEnded, endAccess});
+
 async function forceLogoutElsewhere(label){
   try{
     const {auth, signOut} = window.__fb;
@@ -3193,6 +3385,7 @@ function watchAuth(){
         }
       }
       if(state.profile){
+        if(accessEnded()){ await endAccess(); return; }     // v287: past their last working day
         // ── Single-device session lock ──
         // The single-device lock needs the server to be meaningful. Offline it
         // cannot be evaluated, so we let the user in rather than lock them out
@@ -3235,7 +3428,7 @@ function watchAuth(){
     } else {
       state.user=null; state.profile=null;
       cleanupSubs();
-      renderLogin();
+      if(_accessEndedInfo) renderAccessEnded(); else renderLogin();
     }
   });
 }
@@ -3307,7 +3500,9 @@ const SYNC_SUBS = [
     ["publicShares","publicSharesMeta"],
     ["trash","trash"],
   ];;
-const SYNC_COLLECTIONS = SYNC_SUBS.map(s=>s[0]);
+// v288: evaluations are read through narrowed queries of their own
+// (subscribeEvaluations), but they are backed up and restored like the rest.
+const SYNC_COLLECTIONS = SYNC_SUBS.map(s=>s[0]).concat(["evaluations","evalSelf"]);
 // v284 — load only what this account may read. A client account never uses
 // the HR, pricing or fleet collections, and rules v67 refuse them to it; the
 // Recycle Bin is readable by admins only. Opening a listener the rules will
@@ -3386,7 +3581,7 @@ async function subscribeData(){
       }
       state[key]=items;
       if(col==="notifications") updateNotifBell();
-      if(col==="users" && state.user){ const me=items.find(x=>x.id===state.user.uid); if(me) state.profile={uid:state.user.uid,...me}; }
+      if(col==="users" && state.user){ const me=items.find(x=>x.id===state.user.uid); if(me) state.profile={uid:state.user.uid,...me}; if(state.profile && accessEnded()){ endAccess(); return; } }
 
       // Seed defaults on first run (admin only, if projects empty)
       if(col==="projects" && items.length===0 && isAdmin() && !state._seeded){
@@ -3428,6 +3623,8 @@ async function subscribeData(){
     });
     state.unsubs.push(unsub);
   });
+  // v288: performance evaluations — each person reads only what rules v68 allow
+  try{ if(typeof subscribeEvaluations==="function") subscribeEvaluations(); }catch(e){ console.warn(e); }
 
   // The four single-doc settings listeners below repainted IMMEDIATELY and
   // independently. Saving one settings screen can touch several of them, so a
@@ -3624,14 +3821,17 @@ function showUndoBar(msg){
   clearTimeout(_undoTimer);
   _undoTimer = setTimeout(hideUndoBar, UNDO_MS);
 }
-async function deleteWithUndo(col, id, msg){
+// onUndo (v288, optional): runs after the record is back — for a record that
+// takes a companion with it (an evaluation and its self-assessment).
+async function deleteWithUndo(col, id, msg, onUndo){
   const rec = (state[col]||[]).find(x=>x.id===id);
   window._lastTrashId = null;
   const how = await fbDelete(col, id);
   if(!how) return false;                       // fbDelete has already said why
   if(!rec){ toast((msg||"Deleted")+" \u2713"); return true; }
   const tid = window._lastTrashId;
-  _undoBuf = {col, id, data:_withoutId({...rec}), trashId:(tid && tid.indexOf(col+"_"+id+"_")===0) ? tid : null};
+  _undoBuf = {col, id, data:_withoutId({...rec}), trashId:(tid && tid.indexOf(col+"_"+id+"_")===0) ? tid : null,
+              onUndo:(typeof onUndo==="function") ? onUndo : null};
   showUndoBar(msg||"Deleted");
   return true;
 }
@@ -3649,6 +3849,7 @@ window.undoLastDelete = async function(){
     const how = await _ackWrite(setDoc(doc(db,u.col,u.id), data));
     window._lastWriteLocalOnly = (how === "local");
     if(u.trashId){ try{ await _ackWrite(deleteDoc(doc(db,"trash",u.trashId))); }catch(e){ /* the bin copy stays — harmless */ } }
+    if(u.onUndo){ try{ await u.onUndo(); }catch(e){ console.warn("undo follow-up:", e); } }
     saveToast("\u21BA Restored"+note+" \u2713");
   }catch(e){
     toast("\u26a0 Could not undo: "+((e&&e.message)||e)+" \u2014 an admin can restore it from the Recycle Bin");
@@ -3784,6 +3985,7 @@ window.handleLogin=async function(e){
 };
 
 function renderApp(){
+  if(state.profile && accessEnded()){ endAccess(); return; }   // v287
   const role=state.profile.role||"employee";
   const roleBadge=role.toUpperCase();
   const tabs=getTabs();
@@ -4312,6 +4514,7 @@ function _uiRestore(snap){
 Object.assign(window,{STAT_COL,statPills,_uiSnapshot,_uiRestore});
 
 function renderTab(){
+  if(state.profile && accessEnded()){ endAccess(); return; }   // v287
   const c=$("content");
   if(!c)return;
   if(!state.initialized && state.user){ c.innerHTML = skeletonHTML(); return; }
@@ -4383,6 +4586,11 @@ function renderTab(){
       }
       if(window._profile && typeof renderProfilePanel==="function"){
         c.insertAdjacentHTML("beforeend", renderProfilePanel());
+      }
+      // v288: an evaluation being started, written, approved, signed or self-assessed
+      if((window._evOpen || window._evNew || window._evSelfOpen) && typeof renderEvalPanel==="function"){
+        c.insertAdjacentHTML("beforeend", renderEvalPanel());
+        try{ _evRestoreScroll(); }catch(e){}
       }
       if(window._loc360 && typeof renderLocReportPanel==="function"){
         c.insertAdjacentHTML("beforeend", renderLocReportPanel());
@@ -5634,12 +5842,12 @@ const GS_SOURCES = [
   // Two records describe them \u2014 a login account and a nametag-only entry \u2014 so
   // both are searched, and the result says which it is.
   {key:"users",      ic:"\u{1F464}", lb:"User",     tab:"Users",
-   fields:["name","employeeName","email","role","branch","department"],
+   fields:["name","employeeName","email","role","branch","userDept","department"],
    title:r=>r.employeeName||r.name, sub:r=>[r.role,r.email].filter(Boolean).join(" \u00b7 "),
    open:"editUser",
    profile:r=>["employee", (r.employeeName||r.name)]},
   {key:"nametagEmployees", ic:"\u{1F465}", lb:"Employee", tab:"Users",
-   fields:["name","type","branch","department","title"],
+   fields:["name","type","branch","dept","department","title"],
    title:r=>r.name, sub:r=>[r.title,r.type==="external"?"External / Outsource":"Internal"].filter(Boolean).join(" \u00b7 "),
    open:"editNametagEmp",
    profile:r=>["employee", r.name]},

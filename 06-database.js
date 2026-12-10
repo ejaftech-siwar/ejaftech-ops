@@ -290,7 +290,10 @@ function renderUsers(){
           👔 This user is a Supervisor
         </label>
         <p style="font-size:11px;color:#4A148C;margin:6px 0 0;line-height:1.5">Supervisors can add Daily Log / Overtime / Travel / Leave entries for the employees who report to them.</p>
-      </div>`:''}
+      </div>
+      <div class="field full emp-leave-f"><label>\u{1F6AA} Last working day</label>
+        <input type="date" value="${escapeHtml(userForm.leftOn||"")}" onchange="window.userForm.leftOn=this.value" style="max-width:200px">
+        <p style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5">Leave empty while they work here. After this day they cannot sign in and are not offered for new entries; their results stay in every report. To stop the account on the server too, disable it in Firebase Console \u203a Authentication.</p></div>`:''}
       ${userForm.role==="employee"?`<div class="field"><label>Tracked Name <span class="req">*</span></label>
         <input value="${escapeHtml(userForm.employeeName)}" oninput="window.userForm.employeeName=this.value" placeholder="Name in Daily Log lists">
         <p style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4">This name appears in Daily/Overtime/Travel employee dropdowns</p></div>`:`
@@ -326,6 +329,7 @@ function renderUsers(){
           <div class="email">${escapeHtml(u.email||"")} ${u.employeeName?`· ${escapeHtml(u.employeeName)}`:""}</div>
           ${hasActiveSession?`<div style="font-size:10px;color:#2E7D32;margin-top:3px">🟢 Active on: ${escapeHtml(u.activeSessionLabel||"a device")}</div>`:`<div style="font-size:10px;color:#999;margin-top:3px">⚪ Not signed in</div>`}
           ${(u.showLastSeen!==false && u.activeSessionAt)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">🕐 Last seen: ${escapeHtml(fmtLastSeen(u.activeSessionAt))}</div>`:''}
+          ${_YMD_RE.test(String(u.leftOn||""))?`<div class="emp-left-tag">\u{1F6AA} Last working day ${escapeHtml(fmtDate(u.leftOn))}${today()>u.leftOn?" \u00b7 access ended":""}</div>`:''}
         </div>
         ${u.id!==state.profile.uid?`<button class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">${ICN.edit}</button>
         <button class="btn btn-sm btn-danger" onclick="delUser('${u.id}')">${ICN.del}</button>`:`<button class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">${ICN.edit}</button><span style="font-size:10px;color:var(--muted);margin-left:4px">YOU</span>`}
@@ -378,14 +382,15 @@ function renderUsers(){
         <div class="field"><label>Employee Name <span class="req">*</span></label>
           <input value="${escapeHtml((nametagForm||{}).name||"")}" oninput="window.nametagForm.name=this.value" placeholder="e.g., Ahmad Khalil, Outsource-1"></div>
         <div class="field"><label>Type <span class="req">*</span></label>
-          <select onchange="window.nametagForm.type=this.value;render()">
+          <select onchange="ntSetType(this.value)">
             <option value="internal" ${(nametagForm||{}).type==="internal"?"selected":""}>🏢 Internal</option>
             <option value="external" ${(nametagForm||{}).type==="external"?"selected":""}>🔶 External / Outsource</option>
           </select>
         </div>
+        ${_ntTypeFields()}
         <div class="field" style="grid-column:1/-1">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600">
-            <input type="checkbox" ${_ntTracked(nametagForm)?'checked':''} onchange="window.nametagForm.isTrackedEmployee=this.checked;render()">
+            <input type="checkbox" ${_ntTracked(nametagForm)?'checked':''} onchange="window.nametagForm.isTrackedEmployee=this.checked;window.nametagForm._trackTouched=true;render()">
             Track as an employee
           </label>
           <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">
@@ -406,6 +411,9 @@ function renderUsers(){
             <option value="">— Select Department —</option>
             ${state.departments.map(d=>{const n=(d.name||"").trim();return `<option value="${escapeHtml(n)}" ${n===((nametagForm||{}).dept||"").trim()?"selected":""}>${escapeHtml(n)}</option>`}).join("")}
           </select></div>
+        <div class="field full emp-leave-f"><label>\u{1F6AA} Last working day</label>
+          <input type="date" value="${escapeHtml((nametagForm||{}).leftOn||"")}" onchange="window.nametagForm.leftOn=this.value" style="max-width:200px">
+          <p style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5">Leave empty while they work here. After this day they are not offered for new entries; their results stay in every report.</p></div>
       </div>
       <div style="font-size:11px;color:#7F6000;margin-bottom:10px">
         ${(nametagForm||{}).type==="external" ? '🔶 This employee will appear with <strong>[EXT]</strong> orange badge across all reports.' : '🏢 This employee will appear as a regular internal team member.'}
@@ -432,6 +440,7 @@ function renderUsers(){
                     ${isExt ? `<span style="display:inline-block;margin-left:6px;padding:1px 7px;background:linear-gradient(135deg,#FF9800,#FFB74D);color:#7F4A00;border-radius:12px;font-size:10px;font-weight:700">EXT</span>` : `<span style="display:inline-block;margin-left:6px;padding:1px 7px;background:#E8F5E9;color:#2F855A;border-radius:12px;font-size:10px;font-weight:700">INTERNAL</span>`}
                   </div>
                   <div style="font-size:11px;color:var(--muted)">${isExt ? "External / Outsource" : "Internal employee"} · Nametag only</div>
+                  ${empStatusLine(e.name)?`<div class="emp-left-tag">${escapeHtml(empStatusLine(e.name))}</div>`:""}
                   <div style="font-size:10px;margin-top:3px;font-weight:700;color:${_ntTracked(e)?"#2E7D32":"#8F6E22"}">
                     ${_ntTracked(e)?"\u2713 Tracked as an employee":"\u25CB Not tracked \u2014 hidden from employee pickers"}</div>
                 </div>
@@ -462,6 +471,11 @@ async function saveUser(){
     }
   }
 
+  // v287: last working day — a date or nothing, and never on your own account
+  const leftOn = String(userForm.leftOn||"").trim();
+  if(leftOn && !_YMD_RE.test(leftOn)) return toast("Last working day: pick a date");
+  if(leftOn && userEditId && userEditId===state.profile.uid) return toast("You cannot set a last working day on your own account");
+
   // Build user data with proper isTrackedEmployee handling
   const role = userForm.role;
   const isEmp = role === "employee";
@@ -478,6 +492,7 @@ async function saveUser(){
     jobTitle: userForm.jobTitle || "",
     supervisorName: userForm.supervisorName || "",
     isSupervisor: !!userForm.isSupervisor,
+    leftOn: role === "client" ? "" : leftOn,
   };
 
   if(userEditId){
@@ -524,7 +539,7 @@ async function saveUser(){
 function editUser(id){
   window._usersView="add"; window.scrollTo(0,0);
   const u=state.users.find(x=>x.id===id);
-  if(u){userForm={name:u.name||"",email:u.email||"",password:"",role:u.role||"employee",employeeName:u.employeeName||"",branch:u.branch||"",userDept:u.userDept||"",jobTitle:u.jobTitle||"",supervisorName:u.supervisorName||"",isSupervisor:!!u.isSupervisor,isTrackedEmployee:!!u.isTrackedEmployee};userEditId=id;render();window.scrollTo(0,0);}
+  if(u){userForm={name:u.name||"",email:u.email||"",password:"",role:u.role||"employee",employeeName:u.employeeName||"",branch:u.branch||"",userDept:u.userDept||"",jobTitle:u.jobTitle||"",supervisorName:u.supervisorName||"",isSupervisor:!!u.isSupervisor,isTrackedEmployee:!!u.isTrackedEmployee,leftOn:u.leftOn||""};userEditId=id;render();window.scrollTo(0,0);}
 }
 
 async function delUser(id){
@@ -648,6 +663,56 @@ function _ntTracked(e){
 }
 window._ntTracked=_ntTracked;
 
+// ── v287: dated type changes ─────────────────────────────────────────────
+// Editing a person's type asks from which date: their entries before it keep
+// the old type in every report. Switching an existing person to Internal
+// tracks them (internal staff are tracked); switching to External keeps the
+// tracking they had — unless the admin ticked the box themselves.
+window.ntSetType = function(v){
+  const f = nametagForm || (nametagForm = {name:"", type:"internal", branch:"", dept:""});
+  const nt = v === "external" ? "external" : "internal";
+  if(nametagEditId && !f._trackTouched) f.isTrackedEmployee = nt === "internal" ? true : _ntTracked(f);
+  f.type = nt;
+  render();
+};
+function _ntBaseType(f){
+  if(f && f._baseType) return f._baseType;
+  const e = (state.nametagEmployees||[]).find(x=>x.id===nametagEditId) || {};
+  const h = _typeHist({typeHistory:(f||{}).typeHistory});
+  return h.length ? h[h.length-1].type : (e.type === "external" ? "external" : "internal");
+}
+function _ntTypeFields(){
+  if(!nametagEditId) return "";
+  const f = nametagForm || {};
+  const hist = _typeHist({typeHistory:f.typeHistory});
+  const cur = _ntBaseType(f), nt = f.type === "external" ? "external" : "internal";
+  let h = "";
+  if(hist.length > 1){
+    const line = hist.map((x,i)=>i===0 ? `${EMP_TYPE_LB[x.type]} until ${fmtDate(_dateAdd(hist[1].from,-1))}` : `${EMP_TYPE_LB[x.type]} from ${fmtDate(x.from)}`).join(" \u00b7 ");
+    h += `<div class="field full nt-hist"><label>Type history</label>
+      <div class="nt-hist-line"><span>${escapeHtml(line)}</span>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="ntUndoTypeChange()">Undo last change</button></div></div>`;
+  }
+  if(nt !== cur){
+    h += `<div class="field full nt-from"><label>\u{1F4C5} ${EMP_TYPE_LB[nt]} from <span class="req">*</span></label>
+      <input type="date" value="${escapeHtml(f.typeFrom||"")}" onchange="window.nametagForm.typeFrom=this.value" style="max-width:200px">
+      <p style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.5">The first day as ${EMP_TYPE_LB[nt]}. Their entries before it stay ${EMP_TYPE_LB[cur]} in every report.</p></div>`;
+  }
+  return h;
+}
+window.ntUndoTypeChange = function(){
+  const f = nametagForm; if(!f) return;
+  const hist = _typeHist({typeHistory:f.typeHistory});
+  if(hist.length < 2) return;
+  hist.pop();
+  f._baseType = hist[hist.length-1].type;
+  f.type = f._baseType;
+  f.typeHistory = hist.length > 1 ? hist : [];
+  f.typeFrom = "";
+  render();
+  toast("Last change taken back \u2014 press Update to save");
+};
+
 window.toggleNametagTracked = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const e=(state.nametagEmployees||[]).find(x=>x.id===id);
@@ -658,7 +723,7 @@ window.toggleNametagTracked = async function(id){
     // existing entries become impossible to edit.
     const used=(state.daily||[]).filter(r=>(r.employee||"").trim()===(e.name||"").trim()).length;
     if(used && !await uiConfirm(
-      `${e.name} has ${used} work entr${used===1?"y":"ies"} recorded.\n\nStop tracking them?\n\nThey stay on those entries and remain selectable while editing them, but will not be offered for new work.`)) return;
+      `${e.name} has ${used} work entr${used===1?"y":"ies"} recorded.\n\nStop tracking them?\n\nTheir entries stay, and so do their results in every report. They remain selectable while editing those entries, but are not offered for new work.\n\nIf they left the company, set their Last working day instead.`)) return;
   }
   await fbSave("nametagEmployees", {...e, isTrackedEmployee:now});
   saveToast(now?`${e.name} is tracked as an employee \u2713`:`${e.name} is no longer tracked`);
@@ -676,6 +741,23 @@ async function saveNametagEmp(){
     ...(state.nametagEmployees||[]).filter(e=>e.id!==nametagEditId).map(e=>(e.name||"").toLowerCase()),
   ];
   if(allNames.includes(name.toLowerCase())) return toast(`"${name}" already exists`);
+
+  // v287: a type change on an existing person is dated; the last working day is
+  // a date or nothing; every other stored field is kept.
+  const existingRec = nametagEditId ? (state.nametagEmployees||[]).find(e=>e.id===nametagEditId) : null;
+  const newType = nametagForm.type === "external" ? "external" : "internal";
+  let typeHist = existingRec ? _typeHist({typeHistory:nametagForm.typeHistory}) : [];
+  const baseType = existingRec ? _ntBaseType(nametagForm) : newType;
+  if(existingRec && newType !== baseType){
+    const from = String(nametagForm.typeFrom||"").trim();
+    if(!_YMD_RE.test(from)) return toast(`Enter the date ${name} becomes ${EMP_TYPE_LB[newType]}`);
+    const last = typeHist.filter(x=>x.from).slice(-1)[0];
+    if(last && from <= last.from) return toast(`The new type must start after ${fmtDate(last.from)}, the last change`);
+    if(!typeHist.length) typeHist = [{from:"", type:baseType}];
+    typeHist.push({from, type:newType});
+  }
+  const leftOn = String(nametagForm.leftOn||"").trim();
+  if(leftOn && !_YMD_RE.test(leftOn)) return toast("Last working day: pick a date");
 
   // ── CASCADE RENAME: if editing and name changed, sync across all collections ──
   let oldName = null;
@@ -702,18 +784,25 @@ async function saveNametagEmp(){
       }
     }
 
-    // Save the nametag record first
-    await fbSave("nametagEmployees", {
+    // Save the nametag record first — v287: on an edit every other stored field
+    // stays (the date it was added, its title…); before, an edit wiped them.
+    const _keep = existingRec ? (({id:_x, ...rest}) => rest)(existingRec) : {};
+    const rec = Object.assign({}, _keep, {
       id: nametagEditId || undefined,
       name,
-      type: nametagForm.type || "internal",
+      type: newType,
       branch: nametagForm.branch || "",
       dept: nametagForm.dept || "",
-      addedBy: state.profile.uid,
-      addedAt: new Date().toISOString(),
+      addedBy: (existingRec && existingRec.addedBy) || state.profile.uid,
+      addedAt: (existingRec && existingRec.addedAt) || new Date().toISOString(),
           // Always written explicitly, so the value never rests on a default.
       isTrackedEmployee: _ntTracked(nametagForm),
-});
+      leftOn,
+    });
+    if(existingRec){ rec.updatedBy = state.profile.uid; rec.updatedAt = new Date().toISOString(); }
+    if(typeHist.length > 1) rec.typeHistory = typeHist;
+    else if(existingRec && existingRec.typeHistory) rec.typeHistory = [];
+    await fbSave("nametagEmployees", rec);
 
     // Cascade the rename across all data collections
     if(oldName){
@@ -747,7 +836,12 @@ function editNametagEmp(id){
   window._usersView="tags"; window.scrollTo(0,0);
   if(!isAdmin()) return toast("Admin only");
   const e = (state.nametagEmployees||[]).find(x=>x.id===id);
-  if(e){ nametagForm = {name: e.name, type: e.type||"internal", branch: e.branch||"", dept: e.dept||""}; nametagEditId=id; render(); window.scrollTo(0,0); }
+  // v287: the stored "Track as an employee" choice comes back with the rest —
+  // before, editing a tracked outsource employee silently untracked them.
+  if(e){ nametagForm = {name: e.name, type: e.type||"internal", branch: e.branch||"", dept: e.dept||"", leftOn: e.leftOn||"",
+                        typeHistory: _typeHist(e), typeFrom: ""};
+         if(typeof e.isTrackedEmployee === "boolean") nametagForm.isTrackedEmployee = e.isTrackedEmployee;
+         nametagEditId=id; render(); window.scrollTo(0,0); }
 }
 
 // Migrate hardcoded default employees into editable nametag records
@@ -784,14 +878,11 @@ async function delNametagEmp(id){
   const hasRecords = [...state.daily,...state.overtime,...state.travel,...state.leaves]
     .some(r=>r.employee===e.name);
   const msg = hasRecords
-    ? `Delete "${e.name}"?\n\n⚠ This employee has existing records. The records will remain but the name will no longer appear in dropdowns.`
+    ? `Delete "${e.name}"?\n\n⚠ This employee has existing records. They stay, and stay in every report, but the name will no longer appear in dropdowns.\n\nIf they left the company, set their Last working day instead.`
     : `Delete "${e.name}" from the tracking list?`;
   if(!await uiConfirm(msg)) return;
-  const{db,doc,deleteDoc}=window.__fb;
-  try {
-    await deleteDoc(doc(db,"nametagEmployees",id));
-    toast(`Deleted: ${e.name}`);
-  } catch(e){ console.error(e); toast("Error: "+e.message); }
+  // v287: through the Recycle Bin (30 days) with Undo, like every other delete
+  await deleteWithUndo("nametagEmployees", id, `Deleted: ${e.name}`);
 }
 
 function cancelNametagEmp(){ nametagForm={name:"",type:"internal",branch:"",dept:""}; nametagEditId=null; render(); }

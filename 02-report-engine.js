@@ -13,6 +13,7 @@ const REF_PREFIX = {
   PROJECT_REPORT:"PRJ", PROGRESS_REPORT:"PPR", VEHICLE_REPORT:"VEH", TECH_REFERENCE:"TRG",
   MAINTENANCE_REPORT:"MNT",
   EMPLOYEE_REPORT:"EMP", LOCATION_REPORT:"LOC",
+  PERFORMANCE_EVALUATION:"PEV", EVAL_SUMMARY:"EVS",
 };
 const REF_TYPE_LABEL = {
   HR:"HR Report", DL:"Daily Log Report", TR:"Technical Report", RPT:"Flexible Report",
@@ -25,6 +26,7 @@ const REF_TYPE_LABEL = {
   PRJ:"Project Report", PPR:"Project Progress Report", VEH:"Vehicle Maintenance Report", TRG:"Technical Reference Guide",
   MNT:"Maintenance Report",
   EMP:"Employee Report", LOC:"Location Report",
+  PEV:"Performance Evaluation", EVS:"Evaluation Summary",
 };
 window.REF_PREFIX=REF_PREFIX; window.REF_TYPE_LABEL=REF_TYPE_LABEL;
 
@@ -1425,7 +1427,7 @@ async function exportPDF(){
   const period=getPeriod();
   const s=summary();
   const tot=k=>s.reduce((a,b)=>a+b[k],0);
-  const emps = visibleEmployees();
+  const emps = s.map(x=>x.emp);   // v287: the summary's people — the roster plus everyone with entries
   // v282: each table filtered once, grouped by person (was: once per person, per section)
   const _gO = rowsByEmployee(applyReportFilters(state.overtime));
   const _gT = rowsByEmployee(applyReportFilters(state.travel));
@@ -1554,6 +1556,9 @@ async function exportPDF(){
     <div class="ksec"><span class="kbad">02</span><h3>Staff Work Summary</h3></div>
     <table><thead><tr><th>Employee</th>${deptHeaders}<th>Total</th><th>OT</th><th>Travel</th><th>Per Diem</th><th>Leave</th></tr></thead>
     <tbody>${summaryRows}</tbody><tfoot>${grandRow}</tfoot></table>
+    ${(()=>{ const _ec = empChangeHTML(empChangeRows(emps), false);   // v287
+      return _ec ? `<div style="font-size:10pt;font-weight:700;color:#03308B;margin:12px 0 2px">Employment changes in this period</div>
+      <div style="font-size:8.5pt;color:#6B7B8F;margin:0 0 4px">Each part counts only the entries dated inside it.</div>${_ec}` : ""; })()}
     ${sn?`<div class="ksec"><span class="kbad">03</span><h3>Employee Leaves</h3></div>
     ${leaveTypeSummary?`<div class="kr" style="flex-wrap:wrap">${leaveTypeSummary}</div>`:''}
     ${lvBlocks}`:''}
@@ -1566,6 +1571,7 @@ async function exportPDF(){
     ${trGrand}
     ${_chargeHTML?`<div class="ksec"><span class="kbad">${sn?'06':'05'}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
     ${_chargeHTML}`:''}
+    ${typeof evPdfBlock==="function" ? evPdfBlock(emps) : ""}
     ${reportSignoffHTML()}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
