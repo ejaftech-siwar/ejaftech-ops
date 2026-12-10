@@ -1016,6 +1016,180 @@ window.cascadeRenameProject=cascadeRenameProject;
 window.cascadeRenameDepartment=cascadeRenameDepartment;
 window.cascadeRenameLocation=cascadeRenameLocation;
 
+// ═══ RENAME A PERSON (v290) ══════════════════════════════════════════════════════════
+// Girêk links a person to their records by name. Renaming them used to carry
+// only the Daily Log, Overtime, Travel and Leaves across; their advances,
+// expense reports, tasks, vehicle, evaluations, team (as a supervisor), entry
+// permissions and schedule, and their place on the dispatch board stayed with
+// the old name. Every place that holds the name is listed here once, so the
+// question shows exactly what will move and the rename moves all of it.
+const EMP_NAME_FIELDS = [
+  {col:"daily",          field:"employee",       lb:"Daily Log"},
+  {col:"overtime",       field:"employee",       lb:"Overtime"},
+  {col:"travel",         field:"employee",       lb:"Travel"},
+  {col:"leaves",         field:"employee",       lb:"Leaves"},
+  {col:"advances",       field:"employee",       lb:"Advances"},
+  {col:"expenseReports", field:"employee",       lb:"Expense reports"},
+  {col:"expenseReports", field:"manager",        lb:"Expense reports (as manager)"},
+  {col:"tasks",          field:"assignedTo",     lb:"Tasks"},
+  {col:"vehicles",       field:"driver",         lb:"Vehicles (as driver)"},
+  {col:"evaluations",    field:"employee",       lb:"Evaluations"},
+  {col:"evaluations",    field:"evaluator",      lb:"Evaluations (as evaluator)"},
+  {col:"evalSelf",       field:"employee",       lb:"Self-assessments"},
+  {col:"evalSelf",       field:"evaluator",      lb:"Self-assessments (as evaluator)"},
+  {col:"users",          field:"supervisorName", lb:"Team members (as supervisor)"}];
+const _empNm = v => String(v == null ? "" : v).trim();
+// What a rename of `oldName` would change: [{lb, n}] plus the two settings it
+// moves. Nothing is written.
+function employeeRenameImpact(oldName){
+  const o = _empNm(oldName);
+  const rows = [];
+  if(!o) return {rows, total:0, perms:false, dispatch:false};
+  EMP_NAME_FIELDS.forEach(f => {
+    const n = (state[f.col] || []).filter(r => r && r.id && _empNm(r[f.field]) === o).length;
+    if(n) rows.push({lb:f.lb, n});
+  });
+  const perms = (state.employeePermissions || []).some(x => x && (x.id === o || _empNm(x.employee) === o));
+  const d = (state.settingsDocs || []).find(x => x.id === "dispatch") || {};
+  const dispatch = Array.isArray(d.people) && d.people.some(x => _empNm(x) === o);
+  return {rows, total:rows.reduce((a, r) => a + r.n, 0) + (perms ? 1 : 0) + (dispatch ? 1 : 0), perms, dispatch};
+}
+// The question asked before a rename (it never says Delete: see uiConfirm).
+// mode "move" (v291): records left under a name nobody has, moved to a person.
+function employeeRenameMessage(oldName, newName, imp, mode){
+  const lines = imp.rows.map(r => `\u00b7 ${r.lb}: ${r.n}`);
+  if(imp.perms) lines.push("\u00b7 Entry permissions and own schedule");
+  if(imp.dispatch) lines.push("\u00b7 Place on the dispatch board");
+  const mine = employeeRenameImpact(newName);
+  const merge = mine.total ? `\n\n"${newName}" already has records of its own; these will join them.` : "";
+  if(mode === "move")
+    return `Move everything under "${oldName}" to "${newName}"?\n\nNothing is deleted \u2014 these will carry "${newName}":\n${lines.join("\n")}${merge}\n\nThere is no Undo.`;
+  return `Rename "${oldName}" \u2192 "${newName}"?\n\nEverything that carries the name moves to the new one \u2014 nothing is deleted:\n${lines.join("\n")}${merge}\n\nThere is no Undo; to go back, rename again.`;
+}
+// Moves every record and setting from oldName to newName. Returns how many
+// records were updated. Writes run a few at a time; a failure is reported and
+// the rest carry on, so a retry finishes the job (it only touches what still
+// carries the old name).
+async function cascadeRenameEmployee(oldName, newName){
+  const o = _empNm(oldName), nn = _empNm(newName);
+  if(!o || !nn || o === nn) return 0;
+  const {db, doc, updateDoc, setDoc, deleteDoc} = window.__fb;
+  const jobs = [];
+  EMP_NAME_FIELDS.forEach(f => (state[f.col] || []).forEach(r => {
+    if(r && r.id && _empNm(r[f.field]) === o) jobs.push({col:f.col, id:r.id, patch:{[f.field]:nn}, rec:r, field:f.field});
+  }));
+  let done = 0, failed = 0;
+  for(let i = 0; i < jobs.length; i += 15){
+    await Promise.all(jobs.slice(i, i + 15).map(async j => {
+      try{ await _ackWrite(updateDoc(doc(db, j.col, j.id), j.patch)); j.rec[j.field] = nn; done++; }
+      catch(e){ failed++; console.warn("rename", j.col, j.id, e); }
+    }));
+  }
+  // Entry permissions and the person's own schedule live in a document named
+  // after them: it moves to the new name (one already there is kept).
+  const pOld = (state.employeePermissions || []).find(x => x && (x.id === o || _empNm(x.employee) === o));
+  if(pOld){
+    const pNew = (state.employeePermissions || []).find(x => x && (x.id === nn || _empNm(x.employee) === nn));
+    try{
+      if(!pNew){
+        const {id:_pid, ...data} = pOld;
+        await _ackWrite(setDoc(doc(db, "employeePermissions", nn), {...data, employee:nn,
+          updatedBy:(state.profile && state.profile.uid) || "", updatedAt:new Date().toISOString()}));
+        state.employeePermissions.push({...data, id:nn, employee:nn});
+      }
+      await _ackWrite(deleteDoc(doc(db, "employeePermissions", pOld.id)));
+      state.employeePermissions = state.employeePermissions.filter(x => x !== pOld);
+      done++;
+    }catch(e){ failed++; console.warn("rename permissions", e); }
+  }
+  // The people the dispatch board tracks.
+  const d = (state.settingsDocs || []).find(x => x.id === "dispatch");
+  if(d && Array.isArray(d.people) && d.people.some(x => _empNm(x) === o)){
+    const people = [...new Set(d.people.map(x => _empNm(x) === o ? nn : x))];
+    try{ await _ackWrite(updateDoc(doc(db, "settings", "dispatch"), {people})); d.people = people; done++; }
+    catch(e){ failed++; console.warn("rename dispatch", e); }
+  }
+  try{ if(typeof _empCache !== "undefined") _empCache = null; }catch(e){}
+  if(failed) toast(`\u26a0 ${failed} record(s) kept the old name \u2014 rename again to finish`);
+  return done;
+}
+// v291: a renamed person keeps the names they were known by, so a starter
+// name (EMPLOYEES_DEFAULT) they were renamed from never comes back as a
+// second person (see defaultNamesInUse in 01-core.js).
+function _withFormer(list, name){
+  const out = (Array.isArray(list) ? list : []).filter(Boolean);
+  const k = _nmKey(name);
+  if(k && !out.some(x => _nmKey(x) === k)) out.push(_empNm(name));
+  return out.slice(-10);
+}
+async function _rememberFormerName(person, former){
+  const p = _empNm(person), f = _empNm(former);
+  if(!p || !f || _nmKey(p) === _nmKey(f)) return;
+  const {db, doc, updateDoc} = window.__fb;
+  const tag = (state.nametagEmployees || []).find(e => _empNm(e.name) === p);
+  const acc = tag ? null : (state.users || []).find(u => _empNm(u.employeeName) === p);
+  const rec = tag || acc; if(!rec) return;
+  const formerNames = _withFormer(rec.formerNames, f);
+  try{ await _ackWrite(updateDoc(doc(db, tag ? "nametagEmployees" : "users", rec.id), {formerNames})); rec.formerNames = formerNames; }
+  catch(e){ console.warn("formerNames", e); }
+}
+// v291: names that entries carry but no account or nametag has — left
+// behind by a rename made before v290, or never set up as a person. Counted
+// on the person's own records (not where they appear as a manager, an
+// evaluator, a driver or an assignee).
+const _ORPHAN_FIELDS = [["daily","employee"],["overtime","employee"],["travel","employee"],["leaves","employee"],
+  ["advances","employee"],["expenseReports","employee"],["evaluations","employee"]];
+function orphanEmployeeNames(){
+  const known = new Set();
+  (state.nametagEmployees || []).forEach(e => { const k = _nmKey(e.name); if(k) known.add(k); });
+  (state.users || []).forEach(u => [u.employeeName, u.name].forEach(n => { const k = _nmKey(n); if(k) known.add(k); }));
+  const seen = new Set();
+  _ORPHAN_FIELDS.forEach(([c, f]) => (state[c] || []).forEach(r => { const n = _empNm(r && r[f]); if(n && !known.has(_nmKey(n))) seen.add(n); }));
+  (state.employeePermissions || []).forEach(x => { const n = _empNm(x && (x.employee || x.id)); if(n && !known.has(_nmKey(n))) seen.add(n); });
+  return [...seen].sort((a, b) => a.localeCompare(b)).map(name => ({name, imp:employeeRenameImpact(name)}));
+}
+// Everyone a left-behind name can be given to.
+function _orphanTargets(){
+  const set = new Set(allEmployees());
+  (state.nametagEmployees || []).forEach(e => { const n = _empNm(e.name); if(n) set.add(n); });
+  (state.users || []).forEach(u => { const n = _empNm(u.employeeName); if(n) set.add(n); });
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+function orphanNamesCard(){
+  if(!isAdmin()) return "";
+  const list = orphanEmployeeNames();
+  if(!list.length) return "";
+  const targets = _orphanTargets().filter(n => !list.some(o => o.name === n));
+  return `<div class="card orph-card">
+    <div class="card-title" style="margin-bottom:2px">\u{1F9E9} Names without a person \u00b7 ${list.length}</div>
+    <p class="orph-note">Entries carry these names, but no account or nametag has them \u2014 usually left behind by a rename.
+      Move each one to the person it belongs to; nothing is deleted.</p>
+    ${list.map((o, i) => `<div class="orph-row">
+      <div class="orph-who"><strong>${escapeHtml(o.name)}</strong>
+        <span>${escapeHtml(o.imp.rows.map(r => `${r.lb} ${r.n}`).concat(o.imp.perms ? ["Entry permissions"] : []).join(" \u00b7 "))}</span></div>
+      <div class="orph-act">
+        <select id="orphTo_${i}" aria-label="Move ${escapeHtml(o.name)} to"><option value="">\u2014 Move to\u2026 \u2014</option>
+          ${targets.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("")}</select>
+        <button type="button" class="btn btn-sm btn-primary" onclick="orphanMove(${jsArg(o.name)},${i})">Move</button>
+      </div>
+    </div>`).join("")}
+  </div>`;
+}
+window.orphanMove = async function(name, i){
+  if(!isAdmin()) return toast("Admin only");
+  const o = orphanEmployeeNames().find(x => x.name === name);
+  if(!o) return toast("Already moved");
+  const sel = document.getElementById("orphTo_" + i), to = _empNm(sel && sel.value);
+  if(!to) return toast("Choose who these records belong to");
+  if(!await uiConfirm(employeeRenameMessage(o.name, to, o.imp, "move"), {okText:"Move", danger:false})) return;
+  const n = await cascadeRenameEmployee(o.name, to);
+  await _rememberFormerName(to, o.name);
+  toast(`\u2713 Moved ${n} record(s): ${o.name} \u2192 ${to}`);
+  render();
+};
+Object.assign(window, {EMP_NAME_FIELDS, employeeRenameImpact, employeeRenameMessage, cascadeRenameEmployee,
+  orphanEmployeeNames, orphanNamesCard, _withFormer, _rememberFormerName});
+
 
 // ═══════════════════════════════════════════════════════════════════════
 //  WHATSAPP MODULE — contacts, settings, and share button

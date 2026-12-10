@@ -610,6 +610,8 @@ head("11. FEATURE PRESERVATION");
     ["evaluation signed by the employee","window.evSign"], ["evaluations read per role","function subscribeEvaluations"],
     ["evaluation template editor","function evTemplateCard"], ["signed evaluation PDF","window.evPDF"],
     ["resolution card with live progress","function resolutionSectionHTML"], ["resolution description counter while typing","window.rsText"],
+    ["rename moves every record that carries a name","async function cascadeRenameEmployee"], ["confirm buttons named after the action","function _uiVerbOf"],
+    ["starter names stay out once renamed","function defaultNamesInUse"], ["left-behind names can be moved to a person","function orphanNamesCard"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

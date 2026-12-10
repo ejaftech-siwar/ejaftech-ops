@@ -711,16 +711,37 @@ function _uiSheet({title, message, okText, cancelText, danger, input, placeholde
 }
 // Drop-in async replacements. `danger` is inferred from the wording so the
 // destructive variant appears without touching every call site.
+// v290: the button says what the question asks. A message that only SOUNDED
+// destructive ("Rename … This cannot be undone", "Send password reset link")
+// used to get a red "Delete" button. The first action word of the message now
+// names the button, and a rename, copy or send is never shown as a deletion.
+// An explicit okText / danger from the caller always wins.
+const _UI_VERBS = {rename:"Rename", copy:"Copy", send:"Send", import:"Import", restore:"Restore", replace:"Replace",
+  overwrite:"Overwrite", reset:"Reset", revoke:"Revoke", remove:"Remove", purge:"Purge", empty:"Empty", clear:"Clear",
+  discard:"Discard", delete:"Delete", move:"Move"};
+const _UI_SAFE = new Set(["rename", "copy", "send"]);
+function _uiVerbOf(txt){
+  // Quoted names are skipped, so an item called "Clear Water" is not read as a verb.
+  const words = String(txt||"").replace(/"[^"]*"|\u201C[^\u201D]*\u201D|`[^`]*`/g, " ").toLowerCase().match(/[a-z]+/g) || [];
+  for(const w of words.slice(0, 3)) if(_UI_VERBS[w]) return w;
+  return "";
+}
 function uiConfirm(message, opts){
   const o = opts || {};
   const txt = String(message||"");
+  const verb = _uiVerbOf(txt);
   const danger = o.danger !== undefined ? o.danger
-    : /delete|remove|purge|empty|revoke|reset|clear|permanent|cannot be undone|recycle bin|discard|overwrite|replace all/i.test(txt);
+    : (/delete|remove|purge|empty|revoke|reset|clear|permanent|cannot be undone|recycle bin|discard|overwrite|replace all/i.test(txt) && !_UI_SAFE.has(verb));
   const parts = txt.split(/\n\n+/);
-  const title = o.title || (parts.length>1 ? parts[0] : (danger ? "Confirm deletion" : "Please confirm"));
+  const isDel = verb === "delete" || (!verb && /\bdelete/i.test(txt));
+  const title = o.title || (parts.length>1 ? parts[0] : (danger && isDel ? "Confirm deletion" : "Please confirm"));
   const body  = (parts.length>1 ? parts.slice(1).join("<br><br>") : txt).replace(/\n/g,"<br>");
+  const okAuto = danger
+    ? (verb === "move" && /recycle bin/i.test(txt) ? "Move to bin" : verb ? _UI_VERBS[verb]
+       : (/delete|remove|purge|discard|recycle bin/i.test(txt) ? "Delete" : "Continue"))
+    : (_UI_SAFE.has(verb) ? _UI_VERBS[verb] : "Confirm");
   return _uiSheet({ title, message: escapeHtml(body).replace(/&lt;br&gt;/g,"<br>"),
-    okText: o.okText || (danger ? "Delete" : "Confirm"), cancelText:"Cancel", danger });
+    okText: o.okText || okAuto, cancelText:"Cancel", danger });
 }
 function uiPrompt(message, defaultValue, opts){
   const o = opts || {};
@@ -2471,9 +2492,35 @@ function visibleRows(rows){
 // merge over every user and nametag. The inputs only ever change when a
 // Firestore snapshot assigns a new array, so identity is a complete and
 // self-maintaining invalidation test.
-let _empCache = null, _empCacheU = null, _empCacheN = null;
+let _empCache = null, _empCacheU = null, _empCacheN = null, _empCacheR = null;
+// v291: the built-in starter names (EMPLOYEES_DEFAULT) are a fresh install's
+// first list, and they were added to every list for ever. Renaming the
+// nametag "Elias" to "Elias Habel" therefore brought "Elias" back as a second
+// person. A starter name that no account or nametag has is now listed only on
+// a fresh install, or while entries still carry it and nobody was renamed
+// away from it (formerNames, kept on the person since v291).
+const _nmKey = v => String(v == null ? "" : v).trim().toLowerCase();
+function _formerNameSet(){
+  const s = new Set();
+  [...(state.nametagEmployees||[]), ...(state.users||[])].forEach(x =>
+    (Array.isArray(x && x.formerNames) ? x.formerNames : []).forEach(n => { const k = _nmKey(n); if(k) s.add(k); }));
+  return s;
+}
+function defaultNamesInUse(){
+  const claimed = new Set([...(state.nametagEmployees||[]).map(e => _nmKey(e.name)),
+                           ...(state.users||[]).map(u => _nmKey(u.employeeName))].filter(Boolean));
+  const unclaimed = EMPLOYEES_DEFAULT.filter(n => !claimed.has(_nmKey(n)));
+  if(!unclaimed.length) return [];
+  const managed = (state.nametagEmployees||[]).length > 0 || (state.users||[]).some(u => _nmKey(u.employeeName));
+  if(!managed) return unclaimed;
+  const former = _formerNameSet();
+  const carried = n => ["daily","overtime","travel","leaves"].some(c => (state[c]||[]).some(r => r && r.employee === n));
+  return unclaimed.filter(n => !former.has(_nmKey(n)) && carried(n));
+}
 function allEmployees(){
-  if(_empCache && _empCacheU === state.users && _empCacheN === state.nametagEmployees){
+  const _r = [state.daily, state.overtime, state.travel, state.leaves];
+  if(_empCache && _empCacheU === state.users && _empCacheN === state.nametagEmployees
+     && _empCacheR && _r.every((x, i) => x === _empCacheR[i])){
     return _empCache;
   }
   const _u = state.users, _n = state.nametagEmployees;
@@ -2504,9 +2551,15 @@ function allEmployees(){
       return String(n.type||"").toLowerCase() !== "external";
     })
     .map(n => (n.name || "").trim()).filter(Boolean);
-  let merged = Array.from(new Set([...EMPLOYEES_DEFAULT, ...fromUsers, ...fromNametags]));
+  // v291: starter names that an account or nametag has keep their place at
+  // the top, as before; the others only while still in use (see above).
+  const _claimed = new Set([...(state.nametagEmployees||[]).map(e => _nmKey(e.name)),
+                            ...(state.users||[]).map(u => _nmKey(u.employeeName))].filter(Boolean));
+  const _inUse = new Set(defaultNamesInUse());
+  const _defaults = EMPLOYEES_DEFAULT.filter(n => _claimed.has(_nmKey(n)) || _inUse.has(n));
+  let merged = Array.from(new Set([..._defaults, ...fromUsers, ...fromNametags]));
 
-  _empCache = merged; _empCacheU = _u; _empCacheN = _n;
+  _empCache = merged; _empCacheU = _u; _empCacheN = _n; _empCacheR = _r;
   return merged;
 }
 

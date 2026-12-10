@@ -201,7 +201,7 @@ async function saveLoc(){
     const affected = state.daily.filter(r=>hasPlace(r,"location",oldName)).length
       + state.overtime.filter(r=>hasPlace(r,"location",oldName)).length
       + state.travel.filter(r=>hasPlace(r,"location",oldName)).length;
-    if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s).\n\nThis cannot be undone.`)) return;
+    if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s).\n\nThis cannot be undone.`, {okText:"Rename", danger:false})) return;
   }
 
   await fbSave("locations",{id,name});
@@ -367,7 +367,7 @@ function renderUsers(){
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
       <div>
         <div class="card-title" style="margin-bottom:2px">👤 Nametag Employees · ${(state.nametagEmployees||[]).length}</div>
-        ${EMPLOYEES_DEFAULT.some(n=>!(state.nametagEmployees||[]).map(e=>(e.name||"").toLowerCase()).includes(n.toLowerCase()) && !state.users.map(u=>(u.employeeName||"").toLowerCase()).includes(n.toLowerCase()))?`
+        ${defaultNamesInUse().length?`
           <button class="btn btn-sm" onclick="migrateDefaultEmployees()" style="background:#E3F2FD;border:1px solid #1565C0;color:#1565C0;font-size:11px;margin-top:4px">⬆ Make Default Employees Editable</button>`:""}
         <div style="font-size:12px;color:var(--muted)">Registered in tracking lists only — no login account required</div>
       </div>
@@ -454,7 +454,8 @@ function renderUsers(){
           }).join("")}
         </div>`
     }
-  </div>`;
+  </div>
+  ${typeof orphanNamesCard === "function" ? orphanNamesCard() : ""}`;
   return h;
 }
 
@@ -496,11 +497,30 @@ async function saveUser(){
   };
 
   if(userEditId){
+    // v290: changing the name a person is tracked under moves their records
+    // with it — before, all their history stayed under the old name.
+    const _old = (state.users||[]).find(u=>u.id===userEditId) || {};
+    const oldTracked = String(_old.employeeName||"").trim(), newTracked = String(trackedName||"").trim();
+    let renameFrom = "";
+    if(oldTracked && newTracked && oldTracked !== newTracked && typeof employeeRenameImpact === "function"){
+      const imp = employeeRenameImpact(oldTracked);
+      if(imp.total > 0){
+        if(!await uiConfirm(employeeRenameMessage(oldTracked, newTracked, imp), {okText:"Rename", danger:false})) return;
+        renameFrom = oldTracked;
+      }
+    }
+    if(oldTracked && newTracked && oldTracked !== newTracked && typeof _withFormer === "function")
+      userData.formerNames = _withFormer(_old.formerNames, oldTracked);     // v291
     // Update existing user profile (not auth account)
     try{
       const{db,doc,setDoc}=window.__fb;
       await setDoc(doc(db,"users",userEditId), userData, {merge:true});
-      userForm=null;userEditId=null;saveToast("Updated ✓");
+      if(renameFrom){
+        const n = await cascadeRenameEmployee(renameFrom, newTracked);
+        toast(`✓ Renamed & synced ${n} record(s): ${renameFrom} → ${newTracked}`);
+      }
+      userForm=null;userEditId=null;
+      if(!renameFrom) saveToast("Updated ✓");
     }catch(e){console.error(e);toast("Update failed");}
     return;
   }
@@ -767,21 +787,11 @@ async function saveNametagEmp(){
   }
 
   try {
-    // If name changed, count affected records and confirm
+    // If the name changed, say what carries it and confirm (v290: everything
+    // that carries the name, and a Rename button — it used to read "Delete").
     if(oldName){
-      const affected = {
-        daily:    state.daily.filter(r=>r.employee===oldName).length,
-        overtime: state.overtime.filter(r=>r.employee===oldName).length,
-        travel:   state.travel.filter(r=>r.employee===oldName).length,
-        leaves:   state.leaves.filter(r=>r.employee===oldName).length,
-      };
-      const total = affected.daily + affected.overtime + affected.travel + affected.leaves;
-      if(total > 0){
-        const msg = `Rename "${oldName}" → "${name}"?\n\nThis will update ${total} record(s):\n` +
-          `· Daily Log: ${affected.daily}\n· Overtime: ${affected.overtime}\n` +
-          `· Travel: ${affected.travel}\n· Leaves: ${affected.leaves}\n\nThis cannot be undone.`;
-        if(!await uiConfirm(msg)) return;
-      }
+      const imp = employeeRenameImpact(oldName);
+      if(imp.total > 0 && !await uiConfirm(employeeRenameMessage(oldName, name, imp), {okText:"Rename", danger:false})) return;
     }
 
     // Save the nametag record first — v287: on an edit every other stored field
@@ -800,28 +810,14 @@ async function saveNametagEmp(){
       leftOn,
     });
     if(existingRec){ rec.updatedBy = state.profile.uid; rec.updatedAt = new Date().toISOString(); }
+    if(oldName) rec.formerNames = _withFormer(existingRec && existingRec.formerNames, oldName);   // v291
     if(typeHist.length > 1) rec.typeHistory = typeHist;
     else if(existingRec && existingRec.typeHistory) rec.typeHistory = [];
     await fbSave("nametagEmployees", rec);
 
-    // Cascade the rename across all data collections
+    // Cascade the rename to every record and setting that carries the name
     if(oldName){
-      const {db, doc, updateDoc} = window.__fb;
-      let synced = 0;
-      const collections = [
-        ["daily",    state.daily],
-        ["overtime", state.overtime],
-        ["travel",   state.travel],
-        ["leaves",   state.leaves],
-      ];
-      for(const [colName, rows] of collections){
-        for(const r of rows){
-          if(r.employee === oldName){
-            await updateDoc(doc(db, colName, r.id), { employee: name });
-            synced++;
-          }
-        }
-      }
+      const synced = await cascadeRenameEmployee(oldName, name);
       toast(`✓ Renamed & synced ${synced} record(s): ${oldName} → ${name}`);
     } else {
       toast(nametagEditId ? `Updated: ${name} ✓` : `Added: ${name} ✓`);
@@ -847,11 +843,8 @@ function editNametagEmp(id){
 // Migrate hardcoded default employees into editable nametag records
 async function migrateDefaultEmployees(){
   if(!isAdmin()) return toast("Admin only");
-  const existing = (state.nametagEmployees||[]).map(e=>(e.name||"").trim().toLowerCase());
-  const userNames = state.users.map(u=>(u.employeeName||"").trim().toLowerCase()).filter(Boolean);
-  const toMigrate = EMPLOYEES_DEFAULT.filter(n => 
-    !existing.includes(n.toLowerCase()) && !userNames.includes(n.toLowerCase())
-  );
+  // v291: only starter names still in use — never one somebody was renamed from
+  const toMigrate = defaultNamesInUse();
   if(toMigrate.length === 0){
     return toast("All default employees are already editable ✓");
   }
@@ -1068,7 +1061,7 @@ window.renameTechItem = async function(col, id, use){
     return toast("Already exists");
   const users = use ? (state[use.col]||[]).filter(r=>(r[use.field]||"")===oldName) : [];
   if(users.length && !await uiConfirm(
-      `Rename "${oldName}" to "${name}"?\n\n${users.length} ${use.label}${users.length>1?"s":""} ${users.length>1?"currently use":"currently uses"} it and will be updated to match.`)) return;
+      `Rename "${oldName}" to "${name}"?\n\n${users.length} ${use.label}${users.length>1?"s":""} ${users.length>1?"currently use":"currently uses"} it and will be updated to match.`, {okText:"Rename", danger:false})) return;
   const {db, doc, updateDoc} = window.__fb;
   await updateDoc(doc(db, col, id), {name});
   for(const r of users) await updateDoc(doc(db, use.col, r.id), {[use.field]: name});
@@ -1261,7 +1254,7 @@ async function saveDept(){
       + state.overtime.filter(r=>r.dept===oldName).length
       + state.travel.filter(r=>r.dept===oldName).length
       + state.projects.filter(p=>p.dept===oldName).length;
-    if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s) including projects assigned to this department.\n\nThis cannot be undone.`)) return;
+    if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s) including projects assigned to this department.\n\nThis cannot be undone.`, {okText:"Rename", danger:false})) return;
   }
 
   await fbSave("departments",{id, name, color:deptForm.color});
