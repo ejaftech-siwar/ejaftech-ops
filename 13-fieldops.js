@@ -488,27 +488,29 @@ window.puSet = function(i,k,v){
   if(el) el.textContent = fmtMoney(partsEntryCost(window.dailyForm));
 };
 
+// v289: drawn as part 3 of the Resolution card. Same handlers and the same
+// live total (#puTotal); each line is a small card that stacks on a phone.
 function renderPartsLines(){
   const lines=(window.dailyForm && window.dailyForm.partsUsed) || [];
   const cat=partsList();
-  return `<div class="card" style="border-left:4px solid #6D4C41">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">\u{1F527} Spare parts used
-      <span style="font-size:10px;color:var(--muted);font-weight:500">(${lines.length})</span>
-      <span style="margin-left:auto;font-size:12px;font-weight:700;color:#6D4C41">Material: <span id="puTotal">${fmtMoney(partsEntryCost(window.dailyForm||{}))}</span></span>
-    </div>
-    ${!cat.length?`<div style="font-size:11px;color:var(--muted);line-height:1.6;padding:6px 0">No parts catalogue yet \u2014 add parts in <strong>Assets \u2192 Spare Parts</strong> first, or type a description directly on a line.</div>`:""}
-    ${lines.map((L,i)=>`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:8px;padding-bottom:8px;border-bottom:1px solid var(--line)">
-      <span style="font-size:10px;font-weight:700;color:var(--muted);min-width:20px">${String(i+1).padStart(2,"0")}</span>
-      <select onchange="puPick(${i},this.value)" style="flex:1;min-width:130px">
+  return `<div class="rs-sec k-parts">
+    <div class="rs-sl"><span class="rs-ic" aria-hidden="true">\u{1F527}</span><span>Spare parts used</span><span class="rs-cntb">${lines.length}</span></div>
+    ${!cat.length?`<div class="rs-note">No parts catalogue yet \u2014 add parts in <strong>Assets \u2192 Spare Parts</strong> first, or type a description directly on a line.</div>`:""}
+    ${lines.map((L,i)=>`<div class="pu-line">
+      <span class="pu-n">${String(i+1).padStart(2,"0")}</span>
+      <select class="pu-sel" onchange="puPick(${i},this.value)" aria-label="Part from the catalogue">
         <option value="">\u2014 free text \u2014</option>
         ${cat.map(p=>`<option value="${escapeHtml(p.code||"")}" ${String(L.code||"")===String(p.code||"")?"selected":""}>${escapeHtml(p.code||"")} \u00b7 ${escapeHtml(p.name||"")}</option>`).join("")}
       </select>
-      <input value="${escapeHtml(L.name||"")}" oninput="puSet(${i},'name',this.value)" placeholder="Description" style="flex:1;min-width:120px">
-      <input value="${escapeHtml(String(L.qty==null?"":L.qty))}" oninput="puSet(${i},'qty',this.value)" placeholder="Qty" inputmode="decimal" style="width:62px">
-      <input value="${escapeHtml(String(L.unitCost==null?"":L.unitCost))}" oninput="puSet(${i},'unitCost',this.value)" placeholder="Unit cost" inputmode="decimal" style="width:86px">
-      <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="puDel(${i})">\u00d7</button>
+      <input class="pu-name" value="${escapeHtml(L.name||"")}" oninput="puSet(${i},'name',this.value)" placeholder="Description" aria-label="Description">
+      <div class="pu-q">
+        <input value="${escapeHtml(String(L.qty==null?"":L.qty))}" oninput="puSet(${i},'qty',this.value)" placeholder="Qty" inputmode="decimal" aria-label="Quantity">
+        <input value="${escapeHtml(String(L.unitCost==null?"":L.unitCost))}" oninput="puSet(${i},'unitCost',this.value)" placeholder="Unit cost" inputmode="decimal" aria-label="Unit cost">
+        <button type="button" class="pu-del" onclick="puDel(${i})" aria-label="Remove part ${i+1}">\u00d7</button>
+      </div>
     </div>`).join("")}
-    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="puAdd()">+ Add part</button>
+    <div class="rs-pfoot"><button type="button" class="btn btn-sm btn-secondary" onclick="puAdd()">+ Add part</button>
+      <span class="rs-mat">Material: <b id="puTotal">${fmtMoney(partsEntryCost(window.dailyForm||{}))}</b></span></div>
   </div>`;
 }
 

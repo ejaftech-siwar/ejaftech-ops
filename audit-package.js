@@ -609,6 +609,7 @@ head("11. FEATURE PRESERVATION");
     ["evaluation panel","function renderEvalPanel"], ["evaluations in the HR Report","function evHRView"],
     ["evaluation signed by the employee","window.evSign"], ["evaluations read per role","function subscribeEvaluations"],
     ["evaluation template editor","function evTemplateCard"], ["signed evaluation PDF","window.evPDF"],
+    ["resolution card with live progress","function resolutionSectionHTML"], ["resolution description counter while typing","window.rsText"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

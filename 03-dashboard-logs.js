@@ -488,26 +488,183 @@ function resTabsHTML(form){
   const list = projectList(form);
   if(list.length < 2) return "";
   const slices = projectTimeSlices(form.start, form.end, list, form.projectAlloc) || [];
-  return `<div style="margin-bottom:10px">
-    <div style="font-size:11px;color:#7F6000;font-weight:700;margin-bottom:6px">
-      Each project is its own piece of work \u2014 fill in the resolution for each one.</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
+  return `<div class="rs-ptabs">
+    <div class="rs-note">Each project is its own piece of work \u2014 fill in the resolution for each one.</div>
+    <div class="rs-ptab-row">
       ${list.map(p => {
         const on = p === form.resProj;
         const r = resFor(form, p);
         const done = String(r.resolutionText||"").trim().length >= 10;
         const sl = slices.find(x=>x.project===p);
-        return `<button type="button" onclick="resTab(${jsArg(p)})" style="flex:1;min-width:120px;text-align:start;cursor:pointer;
-          padding:7px 10px;border-radius:10px;border:2px solid ${on?"#1B3A6B":"#C9A84C"};
-          background:${on?"#1B3A6B":"#fff"};color:${on?"#fff":"#1B3A6B"}">
-          <div style="font-weight:800;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${done?"\u2713 ":""}${escapeHtml(p)}</div>
-          <div style="font-size:10.5px;opacity:.8">${sl?escapeHtml(sl.start+"\u2013"+sl.end+" \u00b7 "+fmtHM(sl.hours)):""}${projDept(p)?" \u00b7 "+escapeHtml(projDept(p)):""}</div>
+        return `<button type="button" class="rs-ptab${on?" on":""}${done?" done":""}" onclick="resTab(${jsArg(p)})" aria-pressed="${on}">
+          <span class="rs-ptab-t">${done?"\u2713 ":""}${escapeHtml(p)}</span>
+          <span class="rs-ptab-s">${sl?escapeHtml(sl.start+"\u2013"+sl.end+" \u00b7 "+fmtHM(sl.hours)):""}${projDept(p)?" \u00b7 "+escapeHtml(projDept(p)):""}</span>
         </button>`;
       }).join("")}
     </div>
   </div>`;
 }
 Object.assign(window,{RES_FIELDS, resStash, resLoad, resSyncProjects, resFor, resTabsHTML});
+
+// ═══ RESOLUTION SECTION (v289) ═══════════════════════════════════════════════════════
+// One card in four parts — classification, description, spare parts, photos —
+// under a header whose progress pills fill in as each required part is done.
+// Each part has its own accent colour; Task Status takes the Board's colour
+// for the status picked, so the form and the Board speak the same colours.
+// The fields, their handlers' effect on dailyForm and Save's rules are the
+// same as before; only the look and the live feedback are new.
+function _rsTone(st){ return (st && typeof _bdTone === "function") ? _bdTone(st) : "#5B6C86"; }
+// What Save insists on for the person this entry is for (see saveDaily).
+function _rsReq(){
+  if(isAdmin()) return false;
+  try{ return !!getEmpPermissions((window.dailyForm || {}).employee).resolutionRequired; }catch(e){ return true; }
+}
+function _rsDone(f){
+  f = f || {};
+  return {cls:!!(f.workType && f.taskStatus && f.taskCategory && f.taskSubcategory),
+          desc:String(f.resolutionText || "").trim().length >= 10,
+          photos:(f.resolutionImages || []).length > 0};
+}
+function _rsCountText(n){ return n >= 10 ? `\u2713 ${n} characters` : `${n} characters \u00b7 minimum 10 required`; }
+// Live feedback without a repaint: the progress pills, the field ticks.
+function rsSync(){
+  const d = _rsDone(window.dailyForm);
+  document.querySelectorAll(".rs-step[data-rs]").forEach(el => el.classList.toggle("ok", !!d[el.getAttribute("data-rs")]));
+}
+window.rsPick = function(el, key){
+  const f = window.dailyForm; if(!f || !el) return;
+  f[key] = el.value;
+  if(key === "taskCategory"){ f.taskSubcategory = ""; render(); return; }   // its list of subcategories changes
+  const box = el.closest(".rs-f");
+  if(box){
+    box.classList.toggle("on", !!el.value);
+    if(key === "taskStatus") box.style.setProperty("--a", _rsTone(el.value));
+  }
+  rsSync();
+};
+window.rsText = function(el){
+  const f = window.dailyForm; if(!f || !el) return;
+  f.resolutionText = el.value;
+  const n = el.value.trim().length;
+  const bar = document.getElementById("rsBar"), cnt = document.getElementById("rsCnt");
+  if(bar){ bar.style.width = Math.min(100, n * 10) + "%"; bar.parentNode.classList.toggle("ok", n >= 10); }
+  if(cnt) cnt.textContent = _rsCountText(n);
+  rsSync();
+};
+function resolutionSectionHTML(){
+  const f = window.dailyForm || {};
+  const req = _rsReq(), d = _rsDone(f);
+  const star = req ? ` <span class="req">*</span>` : "";
+  const job0 = _dlCurrentJob();
+  const step = (k, lb) => `<span class="rs-step${d[k] ? " ok" : ""}" data-rs="${k}"><i></i>${lb}</span>`;
+  const sel = (key, lb, ic, opts, extra) => {
+    const v = f[key] || "";
+    const tone = key === "taskStatus" ? `style="--a:${_rsTone(v)}"` : "";
+    return `<label class="rs-f${v ? " on" : ""}" ${tone}>
+      <span class="rs-fl"><span class="rs-fi" aria-hidden="true">${ic}</span><span class="rs-fn">${lb}${star}</span><span class="rs-ck" aria-hidden="true">\u2713</span></span>
+      ${opts}${extra || ""}</label>`;
+  };
+  const cats = getTaskCategories();
+  const n = String(f.resolutionText || "").trim().length;
+  const imgs = f.resolutionImages || [];
+  const full = imgs.length >= 3;
+
+  // the job this visit belongs to — continue an open one instead of starting a new one
+  const jobHTML = (()=>{
+    const open=(typeof openWorkItemsFor==="function")?openWorkItemsFor(dailyForm).filter(w=>!dailyEditId||!w.entries.some(e=>e.id===dailyEditId)):[];
+    // The job this entry continues, read from the same entries the Board
+    // reads — so its column here is the Board's column (v278).
+    const job=job0;
+    if((dailyForm.requestId || dailyForm.taskId) && dailyForm.threadId){
+      // Linked to a request or task: the job IS that request's job.
+      const _n=job?job.visits:0;
+      return `<div class="rs-job">
+        <div class="rs-job-t">\u{1F9F5} WORK ITEM \u2014 the ${dailyForm.requestId?"request":"task"}'s job \u00B7 ${_n?`visit #${_n+1}`:"first visit"}</div>
+        ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}</div>`;
+    }
+    if(!open.length && !dailyForm.threadId) return "";
+    return `<div class="rs-job">
+      <div class="rs-job-t">\u{1F9F5} WORK ITEM ${dailyForm.threadId?`\u2014 continuing`:`\u2014 ${open.length} open here`}</div>
+      ${dailyForm.threadId?`<div class="rs-job-row">
+          <span class="rs-job-n">${job?`${escapeHtml(job.title)} \u00B7 visit #${job.visits+1} \u00B7 since ${fmtDate(job.firstDate)}`:"An earlier job"}</span>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="dailyUnlinkThread()">\u2715 New instead</button>
+        </div>
+        ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}`
+      :`<div class="rs-job-h">Is this a follow-up visit? Link it so the job keeps ONE status history instead of counting twice.</div>
+        <div class="rs-job-row">
+          ${open.slice(0,4).map(w=>`<button type="button" class="btn btn-sm btn-secondary rs-job-b" onclick="dailyLinkThread('${w.key}')">\u21B3 ${escapeHtml(w.title)} <span>\u00B7 ${escapeHtml(w.status)}${w.moved?" (Board)":""} \u00B7 ${w.visits} visit${w.visits>1?"s":""}</span></button>`).join("")}
+        </div>`}
+    </div>`;
+  })();
+
+  return `<div class="field full rs-wrap">
+    <section class="rs" aria-label="Resolution">
+      <header class="rs-hd">
+        <div class="rs-top">
+          <span class="rs-hic" aria-hidden="true">\u{1F6E0}\uFE0F</span>
+          <div class="rs-ht"><div class="rs-title">Resolution</div><div class="rs-sub">Document the work performed</div></div>
+          <span class="rs-req${req ? "" : " opt"}">${req ? "Required" : "Optional"}</span>
+        </div>
+        <div class="rs-steps">${step("cls", "Classify")}${step("desc", "Describe")}${step("photos", "Photos")}</div>
+      </header>
+      <div class="rs-body">
+        ${resTabsHTML(dailyForm)}
+        ${jobHTML}
+
+        <div class="rs-sec k-cls">
+          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">\u{1F3F7}\uFE0F</span>Classification</div>
+          <div class="rs-grid">
+            ${sel("workType", "Work Type", "\u{1F9ED}", `<select onchange="rsPick(this,'workType')">
+                <option value="">\u2014 Select \u2014</option>
+                ${getWorkTypes().map(w=>`<option value="${escapeHtml(w)}" ${w===(f.workType||"")?"selected":""}>${escapeHtml(w)}</option>`).join("")}
+              </select>`)}
+            ${sel("taskStatus", "Task Status", "\u{1F4CA}", `<select onchange="rsPick(this,'taskStatus')">
+                <option value="">\u2014 Select \u2014</option>
+                ${getTaskStatuses().map(st=>`<option value="${escapeHtml(st)}" ${st===(f.taskStatus||"")?"selected":""}>${escapeHtml(st)}</option>`).join("")}
+              </select>`, (job0 && !job0.unclassified) ? `<span class="rs-board" style="--b:${_rsTone(job0.status)}">Board: ${escapeHtml(job0.status)}</span>` : "")}
+            ${sel("taskCategory", "Category", "\u{1F5C2}\uFE0F", `<select onchange="rsPick(this,'taskCategory')">
+                <option value="">\u2014 Select \u2014</option>
+                ${Object.keys(cats).map(c=>`<option value="${escapeHtml(c)}" ${c===(f.taskCategory||"")?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+              </select>`)}
+            ${sel("taskSubcategory", "Subcategory", "\u{1F4C1}", `<select onchange="rsPick(this,'taskSubcategory')" ${!f.taskCategory?"disabled":""}>
+                <option value="">${f.taskCategory?"\u2014 Select \u2014":"Pick category first"}</option>
+                ${(cats[f.taskCategory]||[]).map(sc=>`<option value="${escapeHtml(sc)}" ${sc===(f.taskSubcategory||"")?"selected":""}>${escapeHtml(sc)}</option>`).join("")}
+              </select>`)}
+          </div>
+        </div>
+
+        <div class="rs-sec k-desc">
+          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">\u{1F4DD}</span><span class="rs-slt">Work / Troubleshooting <span class="rs-nw">Description${req ? ` <span class="req">*</span>` : ""}</span></span></div>
+          <textarea class="rs-ta" rows="4" placeholder="Briefly describe what was done, troubleshooting steps, issues resolved..." oninput="rsText(this)">${escapeHtml(f.resolutionText||"")}</textarea>
+          <div class="rs-meter"><span class="rs-track${n >= 10 ? " ok" : ""}"><span id="rsBar" style="width:${Math.min(100, n * 10)}%"></span></span>
+            <span class="rs-cnt" id="rsCnt">${_rsCountText(n)}</span></div>
+        </div>
+
+        ${typeof renderPartsLines==="function"?renderPartsLines():""}
+
+        <div class="rs-sec k-photos">
+          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">\u{1F4F7}</span><span>Photos${req ? ` <span class="req">*</span>` : ""}</span>
+            <span class="rs-pc${imgs.length ? " ok" : ""}">${imgs.length}/3</span></div>
+          <div class="rs-note">1\u20133 images, auto-compressed.</div>
+          <label class="rs-drop${full ? " off" : ""}">
+            <input type="file" accept="image/*" multiple id="resImageInput" class="rs-file" onchange="handleResolutionImages(this.files)" ${full ? "disabled" : ""}>
+            <span class="rs-drop-ic" aria-hidden="true">${full ? "\u2714" : "\u{1F4F8}"}</span>
+            <span class="rs-drop-tx"><b>${full ? "Maximum reached" : imgs.length ? "Add another photo" : "Add photos"}</b>
+              <small>${full ? "Remove one to add another." : "Camera or gallery \u00B7 up to " + (3 - imgs.length) + " more"}</small></span>
+          </label>
+          ${imgs.length ? `<div class="rs-thumbs">
+            ${imgs.map((img,idx)=>`<div class="rs-th">
+                <img src="${img.data}" alt="Resolution ${idx+1}">
+                <span class="rs-th-kb">${img.sizeKB || base64SizeKB(img.data)} KB</span>
+                ${isAdmin() ? `<button type="button" class="rs-th-x" onclick="removeResolutionImage(${idx})" title="Remove (Admin only)" aria-label="Remove photo ${idx+1}">\u00D7</button>` : ""}
+              </div>`).join("")}
+          </div>` : ""}
+        </div>
+      </div>
+    </section>
+  </div>`;
+}
+Object.assign(window, {resolutionSectionHTML, rsSync});
 
 // ── 2 · trend chip + sparkline ────────────────────────────────────────
 function _trendChip(cur,prev){
@@ -1873,132 +2030,12 @@ function renderDailyLog(){
         <div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
       ${_dlCompact ? "" : _dlNotesBlock()}
 
-      <!-- ═══ RESOLUTION SECTION (MANDATORY) ═══ -->
-      <div class="field full" style="margin-top:6px">
-        <div style="background:linear-gradient(135deg,#FFF8E1 0%,#FFFEF7 100%);border:2px solid #C9A84C;border-radius:12px;padding:14px">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px dashed #C9A84C">
-            <span style="background:#C9A84C;color:#1B3A6B;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:700;letter-spacing:0.5px">RESOLUTION</span>
-            <span style="font-size:12px;color:#7F6000;font-weight:600">📋 Required — Document work performed</span>
-          </div>
-          ${resTabsHTML(dailyForm)}
-
-          <!-- ═══ WORK ITEM LINK — continue an open job instead of starting a new one ═══ -->
-          ${(()=>{
-            const open=(typeof openWorkItemsFor==="function")?openWorkItemsFor(dailyForm).filter(w=>!dailyEditId||!w.entries.some(e=>e.id===dailyEditId)):[];
-            // The job this entry continues, read from the same entries the Board
-            // reads — so its column here is the Board's column (v278).
-            const job=_dlCurrentJob();
-            if((dailyForm.requestId || dailyForm.taskId) && dailyForm.threadId){
-              // Linked to a request or task: the job IS that request's job.
-              const _n=job?job.visits:0;
-              return `<div style="background:#EEF4FF;border:1.5px solid #2E5FA3;border-radius:8px;padding:10px;margin-bottom:12px">
-                <div style="font-size:11px;font-weight:700;color:#1B3A6B">\u{1F9F5} WORK ITEM \u2014 the ${dailyForm.requestId?"request":"task"}'s job \u00B7 ${_n?`visit #${_n+1}`:"first visit"}</div>
-                ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}</div>`;
-            }
-            if(!open.length && !dailyForm.threadId) return "";
-            return `<div style="background:#EEF4FF;border:1.5px solid #2E5FA3;border-radius:8px;padding:10px;margin-bottom:12px">
-              <div style="font-size:11px;font-weight:700;color:#1B3A6B;margin-bottom:7px">🧵 WORK ITEM ${dailyForm.threadId?`— continuing`:`— ${open.length} open here`}</div>
-              ${dailyForm.threadId?`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <span style="flex:1;font-size:12px;color:#03308B;font-weight:700">${job?`${escapeHtml(job.title)} · visit #${job.visits+1} · since ${fmtDate(job.firstDate)}`:"An earlier job"}</span>
-                  <button type="button" class="btn btn-sm btn-secondary" onclick="dailyUnlinkThread()">✕ New instead</button>
-                </div>
-                ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}`
-              :`<div style="font-size:11px;color:#456;margin-bottom:7px">Is this a follow-up visit? Link it so the job keeps ONE status history instead of counting twice.</div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap">
-                  ${open.slice(0,4).map(w=>`<button type="button" class="btn btn-sm btn-secondary" style="font-size:11px;text-align:left" onclick="dailyLinkThread('${w.key}')">↳ ${escapeHtml(w.title)} <span style="opacity:.7">· ${escapeHtml(w.status)}${w.moved?" (Board)":""} · ${w.visits} visit${w.visits>1?"s":""}</span></button>`).join("")}
-                </div>`}
-            </div>`;})()}
-
-          <!-- Technical Classification: Work Type, Status, Category, Subcategory -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-            <div>
-              <label style="display:block;font-size:11px;font-weight:700;color:#5C4A12;margin-bottom:3px">🧭 Work Type</label>
-              <select onchange="window.dailyForm.workType=this.value" style="width:100%;padding:7px 8px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;background:var(--card)">
-                <option value="">— Select —</option>
-                ${getWorkTypes().map(w=>`<option value="${escapeHtml(w)}" ${w===(dailyForm.workType||"")?"selected":""}>${escapeHtml(w)}</option>`).join("")}
-              </select>
-            </div>
-            <div>
-              <label style="display:block;font-size:11px;font-weight:700;color:#5C4A12;margin-bottom:3px">📊 Task Status${(()=>{ const j=_dlCurrentJob(); return (j && !j.unclassified) ? ` <span style="font-weight:600;color:#7F6000">\u00B7 Board: ${escapeHtml(j.status)}</span>` : ""; })()}</label>
-              <select onchange="window.dailyForm.taskStatus=this.value" style="width:100%;padding:7px 8px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;background:var(--card)">
-                <option value="">— Select —</option>
-                ${getTaskStatuses().map(s=>`<option value="${escapeHtml(s)}" ${s===(dailyForm.taskStatus||"")?"selected":""}>${escapeHtml(s)}</option>`).join("")}
-              </select>
-            </div>
-            <div>
-              <label style="display:block;font-size:11px;font-weight:700;color:#5C4A12;margin-bottom:3px">🗂️ Category</label>
-              <select onchange="window.dailyForm.taskCategory=this.value;window.dailyForm.taskSubcategory='';render()" style="width:100%;padding:7px 8px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;background:var(--card)">
-                <option value="">— Select —</option>
-                ${Object.keys(getTaskCategories()).map(c=>`<option value="${escapeHtml(c)}" ${c===(dailyForm.taskCategory||"")?"selected":""}>${escapeHtml(c)}</option>`).join("")}
-              </select>
-            </div>
-            <div>
-              <label style="display:block;font-size:11px;font-weight:700;color:#5C4A12;margin-bottom:3px">📁 Subcategory</label>
-              <select onchange="window.dailyForm.taskSubcategory=this.value" style="width:100%;padding:7px 8px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;background:var(--card)" ${!dailyForm.taskCategory?'disabled':''}>
-                <option value="">${dailyForm.taskCategory?'— Select —':'Pick category first'}</option>
-                ${(getTaskCategories()[dailyForm.taskCategory]||[]).map(sc=>`<option value="${escapeHtml(sc)}" ${sc===(dailyForm.taskSubcategory||"")?"selected":""}>${escapeHtml(sc)}</option>`).join("")}
-              </select>
-            </div>
-          </div>
-
-          <!-- Resolution Text -->
-          <div style="margin-bottom:12px">
-            <label style="display:block;font-size:12px;font-weight:700;color:#5C4A12;margin-bottom:4px">
-              Work / Troubleshooting Description <span style="color:#C53030">*</span>
-            </label>
-            <textarea
-              rows="3"
-              placeholder="Briefly describe what was done, troubleshooting steps, issues resolved..."
-              oninput="window.dailyForm.resolutionText=this.value"
-              style="width:100%;padding:8px 10px;border:1px solid #C9A84C;border-radius:8px;font-family:inherit;font-size:13px;resize:vertical;background:var(--card)">${escapeHtml(dailyForm.resolutionText||"")}</textarea>
-            <div style="font-size:10px;color:#7F6000;margin-top:3px">
-              ${(dailyForm.resolutionText||"").length} characters · minimum 10 required
-            </div>
-          </div>
-
-          <!-- Spare parts consumed (13-fieldops.js) -->
-          ${typeof renderPartsLines==="function"?renderPartsLines():""}
-
-          <!-- Image Upload -->
-          <div>
-            <label style="display:block;font-size:12px;font-weight:700;color:#5C4A12;margin-bottom:4px">
-              Photos <span style="color:#C53030">*</span>
-              <span style="font-weight:500;color:#7F6000;font-size:11px">(1-3 images, auto-compressed)</span>
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              id="resImageInput"
-              onchange="handleResolutionImages(this.files)"
-              ${(dailyForm.resolutionImages||[]).length >= 3 ? 'disabled' : ''}
-              style="width:100%;padding:8px;border:1px dashed #C9A84C;border-radius:8px;background:var(--card);font-size:12px;cursor:pointer">
-            <div style="font-size:10px;color:#7F6000;margin-top:3px">
-              ${(dailyForm.resolutionImages||[]).length}/3 images uploaded
-              ${(dailyForm.resolutionImages||[]).length >= 3 ? ' · Maximum reached. Remove one to add another.' : ''}
-            </div>
-
-            <!-- Image Previews -->
-            ${(dailyForm.resolutionImages||[]).length > 0 ? `
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px">
-                ${(dailyForm.resolutionImages||[]).map((img,idx)=>`
-                  <div style="position:relative;border:2px solid #C9A84C;border-radius:8px;overflow:hidden;background:var(--card);aspect-ratio:1">
-                    <img src="${img.data}" style="width:100%;height:100%;object-fit:cover;display:block" alt="Resolution ${idx+1}">
-                    <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(27,58,107,0.85);color:white;padding:3px 5px;font-size:9px;font-weight:600;text-align:center">
-                      ${img.sizeKB || base64SizeKB(img.data)} KB
-                    </div>
-                    ${isAdmin() ? `<button type="button" onclick="removeResolutionImage(${idx})" style="position:absolute;top:3px;right:3px;background:#C53030;color:white;border:none;width:24px;height:24px;border-radius:50%;cursor:pointer;font-weight:700;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,0.3)" title="Remove (Admin only)">×</button>` : ''}
-                  </div>
-                `).join("")}
-              </div>
-            ` : ''}
-          </div>
-        </div>
-      </div>
+      <!-- ═══ RESOLUTION SECTION (MANDATORY) — v289: resolutionSectionHTML() ═══ -->
+      ${resolutionSectionHTML()}
     </div>
     <div class="btn-row form-savebar">
       <button class="btn btn-primary" onclick="saveDaily()">${dailyEditId?"Update":"Add Entry"}</button>
-      ${(!dailyEditId && _dlFormHasContent(dailyForm))?`<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form">\u2715 Clear</button>`:""}
+      ${(!dailyEditId && _dlFormHasContent(dailyForm))?`<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form" aria-label="Clear the form">\u2715<span class="sb-clr"> Clear</span></button>`:""}
       ${dailyEditId?`<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
     </div>
   </div>
