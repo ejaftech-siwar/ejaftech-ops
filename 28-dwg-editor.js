@@ -94,7 +94,7 @@ window.dwOpen = async function(id, opt){
 async function dwEdLoadBg(){
   const E = _dwE; if(!E) return;
   const d = E.d;
-  if(!d.bg || !d.bg.fid){ E.bg = null; dwEdRenderBg(); return; }
+  if(!d.bg || !d.bg.fid){ E.bg = null; if(E.tb === "cad") _dwEdLeaveCad(); dwEdRenderBg(); return; }
   E.bgErr = ""; dwEdHint("Loading the background…");
   try{
     const bg = await dwBgLoad(d);
@@ -102,6 +102,7 @@ async function dwEdLoadBg(){
     E.bg = bg;
     dwEdRenderBg();
     dwEdHint("");
+    if(E.tb === "cad"){ if(bg && bg.cad) dwEdModeHint(); else _dwEdLeaveCad(); }   // v299
   }catch(e){
     if(_dwE !== E) return;
     E.bgErr = (e && e.message) || "the background could not be loaded";
@@ -110,6 +111,12 @@ async function dwEdLoadBg(){
   }
 }
 
+// v299: the CAD bar needs an editable AutoCAD background; without one the ELV bar comes back.
+function _dwEdLeaveCad(){
+  const E = _dwE; if(!E || E.tb !== "cad") return;
+  E.tb = E.view.tb = "elv"; E.cs = []; E.ct = null; E.cbox = false; E.mode = "select";
+  if(E.els){ dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint(); dwEdPanel(); }
+}
 // ── Building the screen ──────────────────────────────────────────────────────
 function dwEdBuild(){
   const E = _dwE, d = E.d;
@@ -297,6 +304,7 @@ function dwEdRenderBg(){
     g.innerHTML = `<image href="${bg.url}" x="0" y="0" width="${bg.w}" height="${bg.h}" transform="scale(1 -1)" preserveAspectRatio="none"${d.bgMode === "gray" ? ` class="dw-bgimg"` : ""}/>`;
     return;
   }
+  if(bg.cad && typeof dwCadRenderBg === "function") return dwCadRenderBg(g, bg, d, o);   // v299: editable AutoCAD objects
   // DXF: one path per layer; coordinates are already relative to the origin
   const parts = [], hs = [];
   const gray = d.bgMode !== "color";
@@ -345,6 +353,7 @@ function _dwSysOn(sys){ const v = _dwE.view.sys[sys]; return v !== false; }
 function dwEdRenderContent(){
   const E = _dwE; if(!E || !E.els) return;
   const d = E.d, o = dwOrigin(d), V = E.view;
+  if(typeof dwCadSync === "function") dwCadSync();      // v299: the AutoCAD background follows its edits (and undo)
   if(typeof dwArchSync === "function") dwArchSync(d);   // door sets on drawn doors follow them
   const K = 2.6;   // paper mm → screen px for stroke widths
   E.els.zones.innerHTML = V.zones ? d.zones.map(z => dwZonePrims(z, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
@@ -384,8 +393,8 @@ function dwEdHandles(){
   if(E.sel.t === "item"){
     const K = dwKind(obj.k);
     // the handle turns the item about its pivot: a pole-mounted camera about the pole
-    const R = _dwRb(), pv = K && K.rack ? [obj.x, obj.y] : dwItemCenter(obj, E.d), a = (Number(obj.a) || 0) * Math.PI / 180;
-    const ext = K && K.rack ? Math.max((Number((obj.p || {}).d) || 1000), (Number((obj.p || {}).w) || 600)) / 1000 * (dwUpm(E.d) || R / 0.3) * 0.75
+    const R = _dwRb(), F = dwFoot(obj, E.d), pv = F ? [F.x, F.y] : dwItemCenter(obj, E.d), a = (Number(obj.a) || 0) * Math.PI / 180;
+    const ext = F ? Math.max(F.hd, F.hw) * 2 * 0.75
               : obj.p && obj.p.pole ? R * 3 : K && K.door ? R * 2.6 : R * 2.2;
     out.push({k:"rot", x:pv[0] + ext * Math.cos(a), y:pv[1] + ext * Math.sin(a), cx:pv[0], cy:pv[1]});
   } else if(E.sel.t === "cable" || E.sel.t === "zone" || E.sel.t === "tray"){
@@ -402,13 +411,14 @@ function dwEdHandles(){
 function dwEdRenderSel(){
   const E = _dwE; if(!E || !E.els) return;
   const g = E.els.sel, obj = _dwSelObj(), o = dwOrigin(E.d), px = 1 / E.s;
+  if(E.tb === "cad" && typeof dwCadSelSVG === "function"){ g.innerHTML = dwCadSelSVG(); return; }
   if(!obj){ g.innerHTML = ""; return; }
   const parts = [];
   if(typeof dwArchIsSel === "function" && dwArchIsSel(E.sel.t)) parts.push(dwArchSelSVG(obj));
   else if(E.sel.t === "item"){
     const K = dwKind(obj.k), R = _dwRb();
-    const pos = K && K.rack ? [obj.x, obj.y] : dwEdItemPos(obj);
-    const rr = K && K.rack ? Math.max((Number((obj.p || {}).d) || 1000), (Number((obj.p || {}).w) || 600)) / 1000 * (dwUpm(E.d) || R / 0.3) * 0.62 : K && K.door ? R * 2.2 : R * 1.45;
+    const F = dwFoot(obj, E.d), pos = F ? [F.x, F.y] : dwEdItemPos(obj);
+    const rr = F ? Math.max(F.hd, F.hw) * 2 * 0.62 : K && K.door ? R * 2.2 : R * 1.45;
     parts.push(`<circle cx="${_dwN(pos[0] - o[0])}" cy="${_dwN(pos[1] - o[1])}" r="${_dwN(Math.max(rr, 12 * px))}" fill="rgba(201,168,76,.12)" stroke="#C9A84C" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
   } else if(E.sel.t === "cable" || E.sel.t === "zone" || E.sel.t === "tray"){
     const p = obj.pts || [];
@@ -434,6 +444,7 @@ function dwEdRenderTmp(){
   const E = _dwE; if(!E || !E.els) return;
   const g = E.els.tmp, T = E.tmp, o = dwOrigin(E.d), px = 1 / E.s;
   if(typeof dwArchOwnsTmp === "function" && dwArchOwnsTmp()){ g.innerHTML = dwArchTmpSVG(); return; }
+  if(E.tb === "cad" && typeof dwCadTmpSVG === "function"){ g.innerHTML = dwCadTmpSVG(); return; }
   if(!T || !T.pts.length){ g.innerHTML = ""; return; }
   const pts = T.pts.slice();
   if(E.hover && !(T.kind === "cal" && pts.length >= 4) && !(T.kind === "zone" && E.zoneShape === "rect" && pts.length >= 4)){
@@ -462,7 +473,7 @@ function dwEdFocus(iid){
   const E = _dwE; if(!E) return;
   const it = E.d.items.find(x => x.id === iid);
   if(!it) return toast("That device is not on this drawing any more");
-  if(E.tb === "arch"){ E.tb = E.view.tb = "elv"; dwEdKeepView(); dwEdTools(); }
+  if(E.tb === "arch" || E.tb === "cad"){ E.tb = E.view.tb = "elv"; E.cs = []; E.ct = null; dwEdKeepView(); dwEdTools(); }
   E.sel = {t:"item", id:iid};
   if(E.mode !== "select"){ E.mode = "select"; dwEdTools(); }
   dwEdPanel();                                   // the stage shrinks first …
@@ -518,6 +529,8 @@ window.dwSave = async function(silent){
     const ok = await uiConfirm(`${cur.updatedBy || "Someone"} saved this drawing at ${new Date(cur.updatedAt).toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit"})}, after you opened it.\n\nReplace their version with yours?`, {okText:"Replace with mine", title:"Saved by someone else", danger:true});
     if(!ok) return false;
   }
+  // v299: many CAD edits are folded into the background file before they outgrow the drawing
+  if(typeof dwCadBeforeSave === "function") await dwCadBeforeSave(E);
   const rec = dwClone(E.d);
   rec.id = E.id; rec.updatedAt = dwNow(); rec.updatedBy = dwMe();
   const size = JSON.stringify(rec).length;
@@ -536,6 +549,7 @@ window.dwSave = async function(silent){
   E.dirty = false;
   clearTimeout(E._dt);
   try{ localStorage.removeItem(_dwDraftKey(E.id)); }catch(e){}
+  if(typeof dwCadAfterSave === "function") dwCadAfterSave(E);
   dwEdSaveState();
   if(!silent) saveToast(how === "local" ? "Saved on this device — it syncs when you are online ✓" : "Drawing saved ✓");
   return true;
@@ -574,7 +588,8 @@ window.addEventListener("popstate", () => {
   if(document.getElementById("dw3d")){ if(typeof dw3dClose === "function") dw3dClose(true); return; }
   if(document.getElementById("dwSheet")){ dwSheetClose(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   if(E.tmp){ dwEdCancelTmp(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
-  if(E.sel || E.mode !== "select"){ E.sel = null; dwSetMode("select"); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
+  if(E.tb === "cad" && ((E.cs || []).length || E.ct)){ dwCadClear(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
+  if(E.sel || E.mode !== (E.tb === "cad" ? "cselect" : "select")){ E.sel = null; dwSetMode("select"); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   dwClose(true);
 });
 // Data arriving while the editor is open.
@@ -607,6 +622,8 @@ function dwEdApplyBg(did, bg, x){
   const old = E.d.bg;
   dwEdBegin();
   E.d.bg = bg; E.d.org = x.org || [0, 0]; E.d.units = x.units || "";
+  delete E.d.cad;                                     // v299: edits belonged to the old background
+  if(E.tb === "cad"){ E.cs = []; E.ct = null; }
   if(x.upm > 0 || !E.d.cal) E.d.upm = x.upm || 0;
   if(x.upm > 0) delete E.d.cal;
   E.bg = null;
@@ -641,9 +658,10 @@ function _dwHit(w, tolPx){
     if(!_dwSysOn(dwSysOf(it))) continue;
     const K = dwKind(it.k); if(!K) continue;
     let dist;
-    if(K.rack){
-      const p = it.p || {}, u = dwUpm(d) || R / 0.3, hw = (Number(p.w) || 600) / 2000 * u, hd = (Number(p.d) || 1000) / 2000 * u;
-      const a = -(Number(it.a) || 0) * Math.PI / 180, dx = w[0] - it.x, dy = w[1] - it.y;
+    const F = dwFoot(it, d);
+    if(F){
+      const hw = F.hw, hd = F.hd;
+      const a = -(Number(it.a) || 0) * Math.PI / 180, dx = w[0] - F.x, dy = w[1] - F.y;
       const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
       dist = (Math.abs(lx) <= hd + tol && Math.abs(ly) <= hw + tol) ? Math.hypot(lx, ly) * 0.25 : Infinity;
     } else {
@@ -729,6 +747,7 @@ function _dwDown(ev){
       else if(hit && typeof dwArchIsSel === "function" && dwArchIsSel(hit.t) && E.tb === "arch" && (isSel || g.mouse)){ g.k = "adrag"; g.hit = hit; }
     }
   }
+  else if(E.tb === "cad" && E.canEdit && typeof dwCadDown === "function") dwCadDown(g, p, w);   // v299
   E.g = g;
 }
 function _dwMove(ev){
@@ -737,6 +756,7 @@ function _dwMove(ev){
   if(E.ptr.has(ev.pointerId)) E.ptr.set(ev.pointerId, p);
   const g = E.g;
   if(!g){
+    if(ev.pointerType === "mouse" && typeof dwCadWantsHover === "function" && dwCadWantsHover()){ dwCadHover(dwS2W(p[0], p[1])); return; }
     if((E.tmp || (typeof dwArchWantsHover === "function" && dwArchWantsHover())) && ev.pointerType === "mouse"){ E.hover = dwS2W(p[0], p[1]); dwEdRenderTmp(); }
     return;
   }
@@ -756,8 +776,10 @@ function _dwMove(ev){
   if(!g.moved){
     g.moved = true;
     if(g.k === "tap") g.k = "pan";
+    else if(g.k === "cbox"){}                       // v299: an area pick changes nothing
     else {
       dwEdBegin(); g.began = true;
+      if(g.k === "cdrag") dwCadDragStart(g);
       if(g.k === "drag"){ E.sel = {t:g.hit.t, id:g.hit.id}; g.off = _dwDragOffset(g.hit, g.w); }
       if(g.k === "adrag"){ E.sel = {t:g.hit.t, id:g.hit.id}; dwArchDragStart(g); }
       if(g.k === "ahdl") dwArchHandleStart(g);
@@ -770,6 +792,8 @@ function _dwMove(ev){
   else if(g.k === "drag") _dwDragTo(g, w);
   else if(g.k === "rot") _dwRotateTo(g, w, ev.shiftKey);
   else if(g.k === "vtx") _dwVertexTo(g, w);
+  else if(g.k === "cbox") dwCadBoxTo(g, w);
+  else if(g.k === "cdrag") dwCadDragTo(g, w);
   if(E.tmp){ E.hover = w; dwEdRenderTmp(); }
 }
 function _dwUp(ev){
@@ -784,14 +808,16 @@ function _dwUp(ev){
   }
   if(E.ptr.size > 0) return;
   E.g = null;
-  if(ev.type === "pointercancel"){ if(g.began){ dwEdChanged(); } return; }
+  if(ev.type === "pointercancel"){ if(g.k === "cbox" || g.k === "cdrag"){ E.ct = null; dwEdRenderTmp(); } if(g.began){ dwEdChanged(); } return; }
   if(!g.moved){
     if(g.k === "ahdl") return;
     if(g.k === "vtx" && g.h && g.h.k === "vtx") return _dwRemoveVertex(g.h);
     if(g.k === "vtx" && g.h && g.h.k === "mid"){ dwEdBegin(); _dwInsertVertex(g.h); dwEdChanged(); dwEdPanel(); return; }
     return _dwTap(g);
   }
+  if(g.k === "cbox"){ dwCadBoxEnd(g); return; }
   if(g.began){
+    if(g.k === "cdrag") dwCadDragEnd(g);
     if(g.k === "vtx") _dwVertexDone(g);
     if(g.k === "adrag" || g.k === "ahdl") dwArchDragEnd(g);
     dwEdChanged();
@@ -880,6 +906,7 @@ function _dwTap(g){
   const E = _dwE, w = g.w, now = Date.now();
   const dbl = E.lastTap && now - E.lastTap.t < 330 && Math.hypot(g.sx - E.lastTap.x, g.sy - E.lastTap.y) < 26;
   E.lastTap = {t:now, x:g.sx, y:g.sy};
+  if(E.tb === "cad" && typeof DW_CMODES !== "undefined" && DW_CMODES.has(E.mode) && dwCadTap(g, dbl)) return;   // v299
   switch(E.mode){
     case "select": {
       const hit = _dwHit(w);
@@ -1055,8 +1082,9 @@ const DW_TOOLS = [
   {m:"layers",  ic:"▤", lb:"Layers", edit:false}];
 function dwEdTools(){
   const E = _dwE; if(!E) return;
+  if(E.tb === "cad" && typeof dwCadToolsHTML === "function"){ E.els.tools.innerHTML = dwCadToolsHTML(); dwTbFit(); return; }
   if(E.tb === "arch" && typeof dwArchToolsHTML === "function"){ E.els.tools.innerHTML = dwArchToolsHTML(); dwTbFit(); return; }
-  E.els.tools.innerHTML = (E.canEdit && typeof dwArchSwitchHTML === "function" ? dwArchSwitchHTML() : "") + DW_TOOLS.filter(t => !t.edit || E.canEdit).map(t =>
+  E.els.tools.innerHTML = (E.canEdit && typeof dwArchSwitchHTML === "function" ? dwArchSwitchHTML() : "") + (typeof dwCadSwitchHTML === "function" ? dwCadSwitchHTML() : "") + DW_TOOLS.filter(t => !t.edit || E.canEdit).map(t =>
     `<button type="button" class="dw-tb${E.mode === t.m ? " on" : ""}" onclick="dwSetMode('${t.m}')"><span>${t.ic}</span><b>${t.lb}</b></button>`).join("")
     + (E.canEdit ? "" : `<button type="button" class="dw-tb${E.view.status ? " on" : ""}" onclick="dwToggleView('status')"><span>◉</span><b>Status</b></button>`);
   dwTbFit();
@@ -1086,12 +1114,14 @@ window.dwSetMode = function(m){
   const E = _dwE; if(!E) return;
   if(m === "layers"){ dwLayersOpen(); return; }
   if(m === "more"){ if(typeof dwArchMore === "function") dwArchMore(); return; }
+  if(m === "select" && E.tb === "cad") m = "cselect";   // v299: the CAD bar's own pick
   if(!E.canEdit && !["select", "measure"].includes(m)) return;
   // a tool of the other bar brings its bar with it
   if(E.canEdit && typeof DW_AMODES !== "undefined"){
-    const want = DW_AMODES.has(m) ? "arch" : ["place", "cable", "zone", "tray", "text"].includes(m) ? "elv" : null;
-    if(want && E.tb !== want){ E.tb = E.view.tb = want; E.sel = null; dwEdKeepView(); }
+    const want = DW_AMODES.has(m) ? "arch" : typeof DW_CMODES !== "undefined" && DW_CMODES.has(m) ? "cad" : ["place", "cable", "zone", "tray", "text"].includes(m) ? "elv" : null;
+    if(want && E.tb !== want){ if(E.tb === "cad"){ E.cs = []; E.ct = null; } E.tb = E.view.tb = want; E.sel = null; dwEdKeepView(); }
   }
+  if(typeof dwCadOnMode === "function") dwCadOnMode(m);
   const own = {wall:["wall", "wrect"], dim:["dim"], grid:["grid"]}[m] || [m];
   if(E.tmp && (!own.includes(E.tmp.kind) || m === "select")) E.tmp = null;
   E.mode = m; E.snap = null; E.hover = null;
@@ -1101,6 +1131,7 @@ window.dwSetMode = function(m){
 };
 function dwEdModeHint(){
   const E = _dwE; if(!E) return;
+  if(E.tb === "cad" && typeof dwCadModeHint === "function"){ dwCadModeHint(); return; }
   if(typeof dwArchModeHint === "function" && dwArchModeHint()) return;
   const T = E.tmp, u = dwUpm(E.d);
   const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
@@ -1160,6 +1191,7 @@ document.addEventListener("keydown", ev => {
   if(typing) return;
   if(mod && ev.key.toLowerCase() === "z"){ ev.preventDefault(); if(E.canEdit){ if(ev.shiftKey) dwRedo(); else dwUndo(); } return; }
   if(mod && ev.key.toLowerCase() === "y"){ ev.preventDefault(); if(E.canEdit) dwRedo(); return; }
+  if(E.canEdit && typeof dwCadKey === "function" && dwCadKey(ev, mod)) return;   // v299
   if(ev.key === "Escape"){ if(document.getElementById("dwSheet")) return dwSheetClose(); if(E.tmp) return dwEdCancelTmp(); if(E.sel){ E.sel = null; dwEdRenderSel(); dwEdPanel(); return; } if(E.mode !== "select") return dwSetMode("select"); return; }
   if(ev.key === "Enter" && E.tmp){ ev.preventDefault(); return dwFinishTmp(); }
   if((ev.key === "Delete" || ev.key === "Backspace") && E.sel && E.canEdit){ ev.preventDefault(); return dwDeleteSel(); }
@@ -1196,7 +1228,8 @@ function dwSymIconSVG(k, px){
 function dwEdPanel(){
   const E = _dwE; if(!E || !E.els) return;
   let html = "";
-  if(E.mode === "place") html = dwPaletteHTML();
+  if(E.tb === "cad" && typeof dwCadPanelHTML === "function") html = dwCadPanelHTML();
+  else if(E.mode === "place") html = dwPaletteHTML();
   else if(E.tb === "arch" && typeof DW_AMODES !== "undefined" && DW_AMODES.has(E.mode)) html = dwArchPanelHTML();
   else if(E.mode === "select" && E.sel && _dwSelObj()) html = dwPropsHTML();
   const el = E.els.panel;
@@ -1313,6 +1346,7 @@ function dwPropsItemHTML(it){
       <div class="dw-note">${cams.length ? cams.length + " camera" + (cams.length === 1 ? "" : "s") + ": " + cams.map(c => _dwEsc(c.tag)).join(", ") : "No camera on this pole yet — add a camera and drop it on the pole."}</div>
       <button type="button" class="btn btn-sm btn-secondary" onclick="dwPoleOpen(${jsArg(it.id)})">↕ Pole detail</button></div>`);
   }
+  if(typeof dwMdHTML === "function") parts.push(dwMdHTML(it));        // v297: real size
   const dev = [];
   if(!K.door && !K.pole && !K.rack) dev.push(_dwFld("Model", _dwInp("p.m", p.m, "text", `placeholder="e.g. DS-2CD2143G2"`)));
   if(!DW_NO_IP.has(it.k) && !K.rack) dev.push(_dwFld("IP address", _dwInp("p.ip", p.ip, "text", `inputmode="decimal" placeholder="10.0.0.21"`)));
@@ -1456,7 +1490,7 @@ window.dwAssetCreate = async function(ids){
       area:d.area || "", site:d.site || "", ipAddress:p.ip || "", vendor:"", model:p.m || "", system:dwAssetSystemName(K.sys, d.project),
       installDate:"", warrantyExp:"", stack:"", status:dwStatusOf(E.id, it.id) === "commissioned" ? "Active" : "Inactive",
       drawing:E.id, updatedAt:dwNow()};
-    if(await fbSave("devices", rec)){ (state.devices = state.devices || []).push(rec); it.dev = id; n++; }
+    if(await fbSave("devices", rec)){ dwStatePut("devices", rec); it.dev = id; n++; }
     else break;
   }
   dwEdChanged(); dwEdPanel();
@@ -1559,6 +1593,7 @@ window.dwMenu = async function(){
     {v:"sched", label:"☰ Device schedule"},
     bld ? {v:"asched", label:"☰ Rooms, doors and windows"} : null,
     ed ? {v:"build", label:E.tb === "arch" ? "⚡ Back to the ELV design" : "🏗 Draw the building — walls, doors, rooms"} : null,
+    ed && d.bg && d.bg.kind === "dxf" && typeof dwCadSwitch === "function" ? {v:"cad", label:E.tb === "cad" ? "⚡ Back to the ELV design" : "✎ Edit the AutoCAD background — move, copy, layers"} : null,
     ed ? {v:"set", label:"⚙ Drawing settings"} : null,
     {v:"layers", label:"▤ Layers & view"},
     {v:"revs", label:"✎ Revisions"},
@@ -1574,6 +1609,7 @@ window.dwMenu = async function(){
   else if(v === "3d"){ if(typeof dw3dOpen === "function") dw3dOpen(); }
   else if(v === "asched") dwArchSchedOpen();
   else if(v === "build") dwTbSwitch();
+  else if(v === "cad") dwCadSwitch();
   else if(v === "sched") dwScheduleOpen();
   else if(v === "set") dwSettingsOpen();
   else if(v === "layers") dwLayersOpen();
@@ -1668,6 +1704,7 @@ window.dwLayersOpen = function(){
       ${tg(V.bg, "dwToggleView('bg')", "Background")}</div>
     ${V.status ? `<div class="dw-legend">${DW_MARK_ORDER.map(s => `<span><i class="dw-dot" style="background:${DW_MARK[s].c}"></i>${DW_MARK[s].lb}</span>`).join("")}</div>` : ""}
     ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}
+    ${bgl.length && E.bg.cad && E.canEdit && typeof dwCadLayersOpen === "function" ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayersOpen()">▤ AutoCAD layers — colour, lock, rename, new</button></div>` : ""}
     ${bgl.length ? `<div class="dw-sh">Background layers (${bgl.length})</div><div class="dw-tgs col">${bgl.map(L => tg(V.lay[L.n] !== false, `dwToggleLay(${jsArg(L.n)})`, `<i class="dw-dot" style="background:${dwAci(L.c)}"></i>${_dwEsc(L.n)}`, L.polys.length ? String(L.polys.length) : "")).join("")}</div>` : ""}
   </div>`, {wide:true});
 };

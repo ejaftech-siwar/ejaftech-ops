@@ -247,6 +247,8 @@ function _dw3Devices(root, X, Y, mat){
   (d.items || []).forEach(it => {
     const K = dwKind(it.k); if(!K) return;
     const col = DW_SYS[K.sys].c, p = it.p || {}, x = Number(it.x) || 0, y = Number(it.y) || 0;
+    // v297: real-size models (34-dwg-models.js) for racks, equipment and wall devices
+    if(!K.cam && !K.door && !K.pole && typeof dw3MdItem === "function" && dw3MdItem(root, it, X, Y, mat)) return;
     if(K.rack){
       const h = (Number(p.u) || 42) * 0.0445 + 0.2, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000;
       const g = new T.Mesh(new T.BoxGeometry(dp, w, h), mat("#2F3A47")); g.position.set(X(x), Y(y), h / 2); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180; g.castShadow = true; root.add(g);
@@ -260,13 +262,18 @@ function _dw3Devices(root, X, Y, mat){
     if(K.door){
       // the set's parts beside the door, at their heights
       const a = (Number(it.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
-      dwDoorParts(it).forEach(q => { const px = x + R * (q.x * ca - q.y * sa), py = y + R * (q.x * sa + q.y * ca); dot(px, py, DW3_WALL[q.k] || 1.2, col, 0.06); });
+      dwDoorParts(it).forEach(q => { const px = x + R * (q.x * ca - q.y * sa), py = y + R * (q.x * sa + q.y * ca), z = DW3_WALL[q.k] || (q.k === "acs_lock" ? 2.1 : 1.2);
+        const sm = typeof dw3MdSmall === "function" ? dw3MdSmall(q.k, col, mat) : null;
+        if(sm){ sm.position.set(X(px), Y(py), z); sm.rotation.z = a + (q.x < 0 ? Math.PI : 0); root.add(sm); } else dot(px, py, z, col, 0.06); });
       return;
     }
     if(K.cam){
       const c = dwItemCenter(it, d), h = Number(p.h) > 0 ? Number(p.h) : 3, a = (Number(it.a) || 0) * Math.PI / 180;
+      if(typeof dw3MdCam === "function"){ const cg = dw3MdCam(it, K, col, mat); cg.position.set(X(c[0]) + Math.cos(a) * 0.12, Y(c[1]) + Math.sin(a) * 0.12, h - 0.06); cg.rotation.z = a; root.add(cg); }
+      else {
       const body = new T.Mesh(K.cam === "fixed" ? new T.BoxGeometry(0.26, 0.1, 0.1) : new T.SphereGeometry(0.11, 18, 12), mOf(col));
       body.position.set(X(c[0]) + Math.cos(a) * 0.12, Y(c[1]) + Math.sin(a) * 0.12, h - 0.06); body.rotation.z = a; root.add(body);
+      }
       if(S.opt.cov) _dw3Cone(root, it, c, h, X, Y);
       return;
     }

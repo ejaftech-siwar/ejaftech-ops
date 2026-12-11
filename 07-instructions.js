@@ -170,16 +170,12 @@ function renderTechClassifications(){
   const cats2     = (state.techCategories||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
   // v284: Document Branding moved to its own Settings tab, Company & Reports.
   if(window._techView==="brand") window._techView="types";
+  // v298: This Device lives only in its own Settings tab now; the copy inside
+  // Technical Classifications was a duplicate of the same panel.
+  if(window._techView==="device") window._techView="types";
   const tv = window._techView || "types";
   const systems = (state.systemTypes||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
-  let h = _pills('_techView',[{id:"types",ic:"🔧",lb:"Work Types"},{id:"statuses",ic:"📊",lb:"Statuses"},{id:"categories",ic:"📁",lb:"Categories"},{id:"systems",ic:"🧩",lb:"Systems"},{id:"checks",ic:"📋",lb:"Check Lists"},{id:"device",ic:"📱",lb:"This Device"},{id:"green",ic:"🌱",lb:"Sustainability"}]);
-  // ── This Device (v189) ──────────────────────────────────────────────
-  // Appearance, notification permission and offline readiness were three
-  // separate cards buried in the Profile screen. They share one trait that
-  // nothing else in Settings shares: every one of them is a property of THE
-  // PHONE IN YOUR HAND, not of the account or the company. Grouping them says
-  // so, and explains why changing them affects nobody else.
-  if(tv==="device") return h + thisDeviceBody();
+  let h = _pills('_techView',[{id:"types",ic:"🔧",lb:"Work Types"},{id:"statuses",ic:"📊",lb:"Statuses"},{id:"categories",ic:"📁",lb:"Categories"},{id:"systems",ic:"🧩",lb:"Systems"},{id:"checks",ic:"📋",lb:"Check Lists"},{id:"green",ic:"🌱",lb:"Sustainability"}]);
 
 
   // ── Sustainability factors (v216) ───────────────────────────────────
@@ -799,7 +795,9 @@ function renderThisDevice(){
 }
 Object.assign(window,{renderThisDevice});
 
-// ── This Device body, shared by the Settings tab and the Tech-Classifications tile ──
+// ── This Device body (v189), shown by the Settings → This Device tab ──
+// Appearance, notifications and offline readiness: properties of the phone
+// in your hand, not of the account, so changing them affects nobody else.
 function thisDeviceBody(){
     const _sn = (typeof sysNotifsOn==="function") ? sysNotifsOn()
               : (typeof Notification!=="undefined" && Notification.permission==="granted");

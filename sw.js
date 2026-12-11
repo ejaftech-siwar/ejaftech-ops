@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v295';
+const CACHE = 'ejaftech-v299';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch
@@ -27,6 +27,8 @@ const SHELL = [
   './min/30-dwg-arch.js','./min/31-dwg-build.js','./min/32-dwg-threed.js',
   // v294: MEP — power and lighting, containment, data centre, single-line and riser
   './min/33-dwg-mep.js',
+  './min/34-dwg-models.js',
+  './min/35-dwg-cad.js',
   // v284: the three typefaces ship with the app — precached so text looks the
   // same on a first launch with no signal (fonts.css picks the files it needs).
   './fonts/fonts.css','./fonts/inter-latin-wght-normal.woff2','./fonts/inter-latin-ext-wght-normal.woff2',

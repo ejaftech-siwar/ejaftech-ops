@@ -304,7 +304,7 @@ function dwNearestAci(hex){
 }
 function dwDxfName(s){ return String(s || "0").toUpperCase().replace(/[^A-Z0-9_\-$]+/g, "_").slice(0, 31) || "0"; }
 class DwDxf {
-  constructor(){ this.layers = new Map([["0", {aci:7, lt:"CONTINUOUS"}]]); this.lts = new Map(); this.blocks = new Map(); this.ents = []; this.ext = [Infinity, Infinity, -Infinity, -Infinity]; this.kind = "dxf"; this.st = {}; }
+  constructor(){ this.layers = new Map([["0", {aci:7, lt:"CONTINUOUS"}]]); this.lts = new Map(); this.blocks = new Map(); this.ents = []; this.ext = [Infinity, Infinity, -Infinity, -Infinity]; this.kind = "dxf"; this.st = {}; this.styles = new Map(); this.bbase = new Map(); this.bflag = new Map(); }
   layer(n, aci, lt){ n = dwDxfName(n); if(!this.layers.has(n)) this.layers.set(n, {aci:aci || 7, lt:lt || "CONTINUOUS"}); return n; }
   ltype(n, pat){ n = dwDxfName(n); if(!this.lts.has(n)) this.lts.set(n, pat); return n; }
   grow(x, y){ if(isFinite(x) && isFinite(y)){ if(x < this.ext[0]) this.ext[0] = x; if(y < this.ext[1]) this.ext[1] = y; if(x > this.ext[2]) this.ext[2] = x; if(y > this.ext[3]) this.ext[3] = y; } }
@@ -380,14 +380,15 @@ class DwDxf {
     });
     g(a, 0, "ENDTAB");
     g(a, 0, "TABLE"); g(a, 2, "LAYER"); g(a, 70, this.layers.size);
-    this.layers.forEach((L, n) => { g(a, 0, "LAYER"); g(a, 2, n); g(a, 70, 0); g(a, 62, L.aci || 7); g(a, 6, L.lt || "CONTINUOUS"); });
+    this.layers.forEach((L, n) => { g(a, 0, "LAYER"); g(a, 2, n); g(a, 70, L.fl || 0); g(a, 62, L.aci || 7); g(a, 6, L.lt || "CONTINUOUS"); });
     g(a, 0, "ENDTAB");
-    g(a, 0, "TABLE"); g(a, 2, "STYLE"); g(a, 70, 1);
+    g(a, 0, "TABLE"); g(a, 2, "STYLE"); g(a, 70, this.styles.size + 1);
     g(a, 0, "STYLE"); g(a, 2, "STANDARD"); g(a, 70, 0); g(a, 40, "0.0"); g(a, 41, "1.0"); g(a, 50, "0.0"); g(a, 71, 0); g(a, 42, "2.5"); g(a, 3, "arial.ttf"); g(a, 4, "");
+    this.styles.forEach((S, n) => { g(a, 0, "STYLE"); g(a, 2, n); g(a, 70, 0); g(a, 40, "0.0"); g(a, 41, N(S.w || 1)); g(a, 50, "0.0"); g(a, 71, 0); g(a, 42, "2.5"); g(a, 3, DwDxf.txt(S.f || "arial.ttf")); g(a, 4, ""); });
     g(a, 0, "ENDTAB");
     g(a, 0, "ENDSEC");
     g(a, 0, "SECTION"); g(a, 2, "BLOCKS");
-    this.blocks.forEach((body, n) => { g(a, 0, "BLOCK"); g(a, 8, "0"); g(a, 2, n); g(a, 70, 0); g(a, 10, "0.0"); g(a, 20, "0.0"); g(a, 30, "0.0"); g(a, 3, n); a.push(...body); g(a, 0, "ENDBLK"); g(a, 8, "0"); });
+    this.blocks.forEach((body, n) => { const bp = this.bbase.get(n) || [0, 0]; g(a, 0, "BLOCK"); g(a, 8, "0"); g(a, 2, n); g(a, 70, this.bflag.get(n) || 0); g(a, 10, N(bp[0])); g(a, 20, N(bp[1])); g(a, 30, "0.0"); g(a, 3, n); a.push(...body); g(a, 0, "ENDBLK"); g(a, 8, "0"); });
     g(a, 0, "ENDSEC");
     g(a, 0, "SECTION"); g(a, 2, "ENTITIES");
     this.ents.forEach(f => f(a));
@@ -896,15 +897,23 @@ function _dwPrimDxf(W, P, L, lt){
 function dwDxfModel(d, bg, opt){
   const o = opt || {}, W = new DwDxf(), R = dwSymR(d), th = dwTxtH(d), wpm = dwWpm(d);
   // AIA / NCS layer names when asked (the building already uses them)
-  if(o.ncs && typeof dwMepNcs === "function"){ const ly = W.layer.bind(W); W.layer = (n, c, lt) => ly(/^BG-/.test(n) ? n : dwMepNcs(n), c, lt); }
+  // v297: the background keeps its own layer names, so the file reads as the original plus what was added
+  const bgNames = new Set();
+  if(o.ncs && typeof dwMepNcs === "function"){ const ly = W.layer.bind(W); W.layer = (n, c, lt) => ly(/^BG-/.test(n) || bgNames.has(n) ? n : dwMepNcs(n), c, lt); }
+  const clrLt = () => W.ltype("GRK_CLEARANCE", [2, -1.2].map(v => v * wpm));
   const ltOf = t => { const T = DW_CABLES[t] || DW_CABLES.cat6; return T.dash ? W.ltype("GRK_" + t.toUpperCase(), T.dash.map((v, i) => (i % 2 ? -v : v) * wpm)) : "CONTINUOUS"; };
   // background first (optional): its own layers, its own colours
   if(o.bg && bg && bg.kind === "dxf"){
     const ox = bg.o ? bg.o[0] : 0, oy = bg.o ? bg.o[1] : 0;
-    bg.layers.forEach(Lr => {
-      const L = W.layer("BG-" + Lr.n, Lr.c || 7);
+    const hid = (o.view && o.view.lay) || {};
+    // v299: an editable background goes back object by object, blocks as blocks
+    if(bg.cad && typeof dwCadDxfInto === "function") o.cadLeft = dwCadDxfInto(W, bg, hid, bgNames);
+    else bg.layers.forEach(Lr => {
+      if(hid[Lr.n] === false) return;                              // hidden in the editor: left out
+      bgNames.add(Lr.n);
+      const L = W.layer(Lr.n, Lr.c || 7);
       Lr.polys.forEach(g => { const p = new Array(g.p.length); for(let i = 0; i < g.p.length; i += 2){ p[i] = g.p[i] + ox; p[i + 1] = g.p[i + 1] + oy; } W.poly(p, !!g.z, L); });
-      Lr.texts.forEach(t => W.text(t.s, t.x + ox, t.y + oy, t.h * 0.72, t.r || 0, t.al, t.va, L));
+      Lr.texts.forEach(t => W.text(t.s, t.x + ox, t.y + oy, t.h, t.r || 0, t.al, t.va, L));   // v299: the drawing's own text height (it was shrunk)
     });
   }
   // the building, on National CAD Standard layers (A-WALL, A-DOOR, S-GRID …)
@@ -925,6 +934,12 @@ function dwDxfModel(d, bg, opt){
     const K = dwKind(it.k); if(!K) return;
     const S = DW_SYS[K.sys], ly = K.lay || S.layer, L = W.layer(ly, S.aci), LT = W.layer(ly + "-TAG", S.aci);
     if(K.rack){ dwItemPrims(it, d, {label:false}).forEach(P => _dwPrimDxf(W, P, L)); return; }
+    // v297: sized equipment at its real footprint; the clearance on its own layer
+    if(typeof dwMdFoot === "function" && dwMdFoot(it, d)){
+      const LC = W.layer(ly + "-CLR", 8);
+      dwItemPrims(it, d, {label:o.lbl !== false}).forEach(P => _dwPrimDxf(W, P, P.ly === "clr" ? LC : P.t === "x" ? LT : L, P.ly === "clr" ? clrLt() : null));
+      return;
+    }
     let name;
     if(K.door){
       const op = dwDoorOpts(it), sig = ["rOut", "rIn", "bio", "lock", "rex", "dc", "bg"].map(k => op[k] ? 1 : 0).join("");
@@ -953,11 +968,14 @@ class DwDxfPages extends DwDxfSheet {
 // ════════════════════════════════════════════════════════════════════════════
 function dwBoqRows(d){
   const out = [], kinds = {};
-  const add = (key, row) => { if(kinds[key]) kinds[key][5] += row[5]; else { kinds[key] = row; out.push(row); } };
+  const add0 = (key, row) => { if(kinds[key]) kinds[key][5] += row[5]; else { kinds[key] = row; out.push(row); } }, add = add0;
   let doors = 0;
   (d.items || []).forEach(it => {
     const K = dwKind(it.k); if(!K) return;
     const p = it.p || {};
+    // v297: the size and weight of sized equipment ride on its row
+    const szn = typeof dwMdBoqNote === "function" ? dwMdBoqNote(it) : "";
+    const add = szn ? (key, row) => { row[1] += szn; add0(key + "|" + szn, row); } : add0;
     if(K.door){
       doors++;
       const b = dwDoorBom(it);
@@ -1002,12 +1020,12 @@ async function dwExcel(d, fname){
   const items = (d.items || []).slice().sort((a, b) => DW_SYS_ORDER.indexOf(dwSysOf(a)) - DW_SYS_ORDER.indexOf(dwSysOf(b)) || String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
   const devOf = it => it.dev ? (state.devices || []).find(x => x.id === it.dev) : null;
   const roomOf = it => { if(typeof dwRoomOfPt !== "function") return ""; const c = dwItemCenter(it, d), r = dwRoomOfPt(d, c[0], c[1]); return r ? dwRoomLabel(r) : ""; };
-  sheet("Devices", "Device schedule", ["Tag", "System", "Type", "Model", "IP address", "Switch", "Port", "VLAN", "Zone", "Loop / address", "Board / circuit", "Load (W)", "Mount height (m)", "Room", "Location", "Asset serial", "Status on site", "Notes"],
+  sheet("Devices", "Device schedule", ["Tag", "System", "Type", "Model", "IP address", "Switch", "Port", "VLAN", "Zone", "Loop / address", "Board / circuit", "Load (W)", "Mount height (m)", "Size (mm)", "Weight (kg)", "Room", "Location", "Asset serial", "Status on site", "Notes"],
     items.map(it => { const p = it.p || {}, K = dwKind(it.k), dv = devOf(it);
       return [it.tag || "", DW_SYS[K.sys].lb, K.lb + (K.door ? ` (${Object.entries(dwDoorBom(it)).map(([k, v]) => DW_KINDS[k].lb + (v > 1 ? " ×" + v : "")).join(", ")})` : ""),
         p.m || "", p.ip || "", p.sw || "", p.port || "", p.vlan || "", p.z || p.zone || "", [p.loop, p.addr].filter(Boolean).join(" / "),
         typeof dwMepCctOf === "function" ? dwMepCctOf(it, d) : "", p.db && typeof dwMepLoadW === "function" ? dwMepLoadW(it) : "",
-        K.cam && p.h != null ? Number(p.h) : "", roomOf(it), [d.area, d.site].filter(Boolean).join(" · "), dv ? (dv.serialNumber || "") : "",
+        K.cam && p.h != null ? Number(p.h) : "", ...(S3 => [S3 ? dwMdDims(S3) : "", S3 && S3.kg ? Math.round(S3.kg) : ""])(typeof dwMdSize === "function" ? dwMdSize(it) : null), roomOf(it), [d.area, d.site].filter(Boolean).join(" · "), dv ? (dv.serialNumber || "") : "",
         DW_MARK[dwStatusOf(d.id, it.id)].lb, p.note || (p.dname ? "Door: " + p.dname : "")]; }));
   sheet("BOQ", "Bill of quantities", ["Item", "Description", "Model", "System", "Unit", "Qty"], dwBoqRows(d));
   if(dwUpm(d)) sheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Slack %", "To order (m)"],
@@ -1061,7 +1079,7 @@ function dwDownload(data, name, mime){
   document.body.appendChild(a); a.click();
   setTimeout(() => { try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} }, 5000);
 }
-window._dwEx = window._dwEx || {f:"pdf", paper:"", scale:null, dpi:200, bg:true, cov:true, cab:true, lbl:true, status:false, sched:true, racks:true, poles:true, dxf:"model", dxfBg:false, arch:true, rooms:true, opens:true};
+window._dwEx = window._dwEx || {f:"pdf", paper:"", scale:null, dpi:200, bg:true, cov:true, cab:true, lbl:true, status:false, sched:true, racks:true, poles:true, dxf:"model", dxfBg:true, arch:true, rooms:true, opens:true};
 window.dwExportOpen = function(){
   const E = _dwE; if(!E) return;
   if(!(E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting drawings needs the Export or Edit drawings permission");
@@ -1093,8 +1111,11 @@ function dwExportOpts(){
       <label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "model" ? "checked" : ""} onchange="window._dwEx.dxf='model';dwExportOpen()"><span>The plan, in the drawing's own coordinates<em>blocks on ELV layers</em></span></label>
       ${poles ? `<label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "poles" ? "checked" : ""} onchange="window._dwEx.dxf='poles';dwExportOpen()"><span>Pole details<em>mm</em></span></label>` : ""}
       ${racks ? `<label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "racks" ? "checked" : ""} onchange="window._dwEx.dxf='racks';dwExportOpen()"><span>Rack elevations<em>mm</em></span></label>` : ""}</div>
-    ${X.dxf === "model" ? `<div class="dw-tgs">${arch ? ck("arch", "Building", "NCS layers") : ""}${ck("cov", "Camera coverage")}${ck("lbl", "Tags & labels")}${E.bg && E.bg.kind === "dxf" ? ck("dxfBg", "Include the background layers") : ""}${ck("ncs", "AIA / NCS layer names", "E-POWR, T-SECU …")}</div>
-    <div class="dw-note">${arch ? "Walls, doors, windows, rooms, dimensions, grid, columns, stairs and fixtures go on the US National CAD Standard layers (A-WALL, A-DOOR, A-GLAZ, A-AREA, S-GRID …). " : ""}${d.bg && d.bg.kind === "dxf" ? "Same coordinates as your DXF: paste it into the original drawing with <b>Paste to original coordinates</b>, or attach it as an Xref at 0,0." : "Coordinates are " + (d.bg ? "the picture's pixels" : "metres") + "."} DXF R12 — opens in every AutoCAD version, BricsCAD and LibreCAD.</div>` : ""}`;
+    ${X.dxf === "model" ? `<div class="dw-tgs">${arch ? ck("arch", "Building", "NCS layers") : ""}${ck("cov", "Camera coverage")}${ck("lbl", "Tags & labels")}${ck("ncs", "AIA / NCS layer names", "E-POWR, T-SECU …")}</div>
+    ${d.bg && d.bg.kind === "dxf" ? `<div class="dw-tgs col">
+      <label class="dw-tg"><input type="radio" name="dwDxfBg" ${X.dxfBg !== false ? "checked" : ""} onchange="window._dwEx.dxfBg=true;dwExportOpen()"><span>The whole drawing<em>your DXF, on its own layers, with what you added</em></span></label>
+      <label class="dw-tg"><input type="radio" name="dwDxfBg" ${X.dxfBg === false ? "checked" : ""} onchange="window._dwEx.dxfBg=false;dwExportOpen()"><span>Only what you added<em>to paste into the original</em></span></label></div>` : ""}
+    <div class="dw-note">${arch ? "Walls, doors, windows, rooms, dimensions, grid, columns, stairs and fixtures go on the US National CAD Standard layers (A-WALL, A-DOOR, A-GLAZ, A-AREA, S-GRID …). " : ""}${d.bg && d.bg.kind === "dxf" ? (X.dxfBg !== false ? "Same coordinates and layer names as your DXF; background layers you hid are left out. Blocks and dimensions of the original come back as plain lines and texts; hatches are not carried. " : "Same coordinates as your DXF: paste it into the original drawing with <b>Paste to original coordinates</b>, or attach it as an Xref at 0,0. ") : "Coordinates are " + (d.bg ? "the picture's pixels" : "metres") + ". "}DXF R12 — opens in every AutoCAD version, BricsCAD and LibreCAD. For a DWG, open it in AutoCAD and use <b>Save As → DWG</b>.</div>` : ""}`;
   return `<div class="dw-note">One workbook: device schedule, bill of quantities, cable schedule, IP plan, camera coverage, racks and their contents, patch-panel labels, intrusion zones${arch ? ", rooms, doors, windows, wall quantities and building items" : ""} and revisions. Empty sheets and columns are left out.</div>`;
 }
 window.dwExportPx = function(){

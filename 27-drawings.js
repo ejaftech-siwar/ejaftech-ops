@@ -520,6 +520,16 @@ function dwSymPrims(k, x, y, R, a, col, out, opt){
   });
   return out;
 }
+// v297: the footprint an item is drawn at (a rack, or sized equipment on a
+// scaled plan), in drawing units, or null when it is drawn as a symbol.
+function dwFoot(it, d){
+  const K = it && dwKind(it.k); if(!K) return null;
+  if(K.rack){
+    const p = it.p || {}, u = dwUpm(d) || dwSymR(d) / 0.3;
+    return {x:Number(it.x) || 0, y:Number(it.y) || 0, a:Number(it.a) || 0, hd:(Number(p.d) || 1000) / 2000 * u, hw:(Number(p.w) || 600) / 2000 * u};
+  }
+  return typeof dwMdFoot === "function" ? dwMdFoot(it, d) : null;
+}
 // Label beside a symbol: below-right unless the item says otherwise.
 const DW_LABEL_POS = {br:[1.15,-1.15,"l","t"], bl:[-1.15,-1.15,"r","t"], tr:[1.15,1.15,"l","b"], tl:[-1.15,1.15,"r","b"],
                       r:[1.3,0,"l","m"], l:[-1.3,0,"r","m"], t:[0,1.35,"c","b"], b:[0,-1.35,"c","t"]};
@@ -560,6 +570,8 @@ function dwItemPrims(it, d, opt){
     out.push({t:"p", pts:[X(dp / 2, -w / 2), Y(dp / 2, -w / 2), X(dp / 2, w / 2), Y(dp / 2, w / 2)], z:false, st:col, lw:0.7});
     out.push({t:"x", s:it.tag || "", x, y, h:Math.min(w * 0.28, dwTxtH(d) * 1.1), r:0, al:"c", va:"m", co:col, b:true});
     return out;
+  } else if(typeof dwMdPrims === "function" && dwMdPrims(it, d, o, col, out)){
+    return out;                                                    // v297: drawn at its real size
   } else {
     dwSymPrims(it.k, x, y, R, a, col, out, o);
   }
@@ -1303,16 +1315,19 @@ const _dwBgCache = new Map();
 async function dwBgLoad(d){
   const b = d && d.bg;
   if(!b || !b.fid) return null;
-  if(_dwBgCache.has(b.fid)) return _dwBgCache.get(b.fid);
+  // v299: an editable background is kept as its objects; the view follows the drawing's edits
+  const cadView = x => x && x.kind === "cadbase" ? (typeof dwCadViewOf === "function" ? dwCadViewOf(x.base, d) : null) : x;
+  if(_dwBgCache.has(b.fid)) return cadView(_dwBgCache.get(b.fid));
   const raw = await dwFileGet(b.fid, b.parts);
   let out;
   if(b.kind === "dxf"){
     const json = b.enc === "gz" ? await dwGunzip(raw) : raw;
-    out = dwBgDecode(JSON.parse(json));
+    const j = JSON.parse(json);
+    out = j && j.v === 2 && typeof dwCadDecode === "function" ? {kind:"cadbase", base:dwCadDecode(j)} : dwBgDecode(j);
   } else out = {kind:"img", url:raw, w:Number(b.w) || 0, h:Number(b.h) || 0};
   _dwBgCache.set(b.fid, out);
   while(_dwBgCache.size > 3) _dwBgCache.delete(_dwBgCache.keys().next().value);
-  return out;
+  return cadView(out);
 }
 
 // ── Panels ───────────────────────────────────────────────────────────────────
@@ -1348,7 +1363,9 @@ function dwImportFile(did, file){
   const ext = String(file.name || "").split(".").pop().toLowerCase();
   if(ext === "dwg"){
     dwSheet(`${dwSheetHead("DWG cannot be read directly")}<div class="dw-body"><p class="dw-p">DWG is AutoCAD's closed format.
-      In AutoCAD choose <b>Save As → DXF</b> (any version), then import the DXF. Your layers, blocks and coordinates come across as they are.</p></div>
+      In AutoCAD choose <b>Save As → DXF</b> (any version), then import the DXF. Your layers, coordinates and texts come across; blocks come in as lines; hatches are left out.</p>
+      <p class="dw-p">No AutoCAD? The free <b>ODA File Converter</b> (Windows, Mac, Linux) turns DWG files into DXF on a computer.</p>
+      <p class="dw-p">When you are done, export a DXF with <b>The whole drawing</b>: it keeps your layers and coordinates, and AutoCAD saves it back as DWG.</p></div>
       <div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);
     return;
   }
@@ -1379,7 +1396,7 @@ async function dwImportDxf(did, file){
   const R = dwRobustExt(res, onIdx.size ? onIdx : null) || dwRobustExt(res, null);
   const span = R ? Math.max(R.ext.maxX - R.ext.minX, R.ext.maxY - R.ext.minY) : 0;
   const unit = DW_INSUNITS[res.hdr.ins] || (span >= 5000 ? "mm" : span >= 400 ? "cm" : "m");
-  window._dwImp = {did, name:file.name, res, unit, ext:R && R.ext};
+  window._dwImp = {did, name:file.name, res, unit, ext:R && R.ext, file};
   dwImpDxfPanel();
 }
 function dwImpDxfPanel(){
@@ -1416,6 +1433,7 @@ function dwImpDxfPanel(){
         <span class="dw-lc">${l.verts ? l.verts.toLocaleString("en-GB") + " pts" : ""}${tCount[l.i] ? ` · ${tCount[l.i]} txt` : ""}${l.on ? "" : " · off"}</span></label>`).join("")}
     </div>
     <label class="dw-chk"><input type="checkbox" id="dwImpTxt" checked> Keep texts (room names, labels)</label>
+    ${typeof dwCadImportGo === "function" ? `<label class="dw-chk"><input type="checkbox" id="dwImpCad" checked> Editable in CAD (each line, text and block stays an object)</label>` : ""}
     <label class="dw-chk"><input type="checkbox" id="dwImpFine"> Finer detail (bigger file)</label>
   </div>
   <div class="dw-ft"><button class="btn btn-secondary" onclick="dwImpCancel()">Cancel</button>
@@ -1447,6 +1465,11 @@ window.dwImpDxfGo = async function(){
   document.querySelectorAll("#dwImpLayers input[type=checkbox]").forEach(c => { if(c.checked) keep.add(c.getAttribute("data-n")); });
   if(!keep.size) return toast("Keep at least one layer");
   const texts = _dwChk("dwImpTxt"), fine = _dwChk("dwImpFine");
+  // v299: editable objects first; a drawing too big for that falls back to outlines
+  if(I.file && _dwChk("dwImpCad") && typeof dwCadImportGo === "function"){
+    if(await dwCadImportGo(I, keep, {texts})) return;
+    toast("This drawing is too big to keep every object — importing it as outlines instead");
+  }
   dwBusy("Importing " + I.name, "Preparing the background…");
   await new Promise(r => setTimeout(r, 30));
   try{
@@ -1574,6 +1597,7 @@ async function dwApplyBg(did, bg, extra){
   const old = cur.bg;
   const rec = dwClone(cur);
   rec.bg = bg; rec.org = x.org || [0, 0]; rec.units = x.units || "";
+  delete rec.cad;                                    // v299: edits belonged to the old background
   if(x.upm > 0 || !rec.cal) rec.upm = x.upm || 0;
   rec.updatedAt = dwNow(); rec.updatedBy = dwMe();
   const how = await fbSave("drawings", rec);
@@ -1684,13 +1708,23 @@ window.dwDuplicate = async function(id){
   c.createdAt = c.updatedAt = dwNow(); c.createdBy = c.updatedBy = dwMe();
   c.sheetNo = await dwAutoNumber(c);
   if(!await fbSave("drawings", c)) return;
-  (state.drawings = state.drawings || []).push(c);
+  dwStatePut("drawings", c);
   saveToast("Copy created ✓ — the background is shared, nothing was uploaded");
   render();
 };
 async function dwAutoNumber(d){
   try{ if(typeof generateRefNo === "function") return await generateRefNo("DRAWING", {project:d.project || ""}); }catch(e){}
   return "DWG-" + new Date().getFullYear() + "-T" + Date.now().toString().slice(-5);
+}
+
+// v296: put a record just saved into the local list by its id. The live listener
+// usually has it there already — Firestore shows a write to this device before
+// fbSave() returns — so pushing it again showed every new drawing twice.
+function dwStatePut(col, rec){
+  const L = state[col] = state[col] || [];
+  const i = L.findIndex(x => x && x.id === rec.id);
+  if(i >= 0) L[i] = rec; else L.push(rec);
+  return rec;
 }
 
 // ── New drawing ──
@@ -1720,7 +1754,7 @@ window.dwNewOpen = function(){
     <div class="dw-note">DXF keeps AutoCAD's layers, units and coordinates — what you export back to DXF lands exactly on your drawing. Leave empty for a blank sheet in metres.</div>
   </div>
   <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button>
-    <button class="btn btn-primary" onclick="dwNewCreate()">Create</button></div>`, {sticky:true});
+    <button class="btn btn-primary" id="dwNGo" onclick="dwNewCreate()">Create</button></div>`, {sticky:true});
   setTimeout(() => { const e = document.getElementById("dwNTitle"); if(e) e.focus(); }, 60);
 };
 window.dwNewFile = function(input){
@@ -1741,6 +1775,14 @@ window.dwNewSites = function(){
   sel.innerHTML = `<option value="">—</option>` + ((a && a.sites) || []).map(s => `<option>${escapeHtml(s.name || "")}</option>`).join("");
 };
 window.dwNewCreate = async function(){
+  // v296: a second tap while the first is still saving makes no second drawing
+  if(window._dwCreating) return;
+  window._dwCreating = true;
+  const go = document.getElementById("dwNGo"); if(go) go.disabled = true;
+  try{ await _dwNewCreate(); }
+  finally{ window._dwCreating = false; const g = document.getElementById("dwNGo"); if(g) g.disabled = false; }
+};
+async function _dwNewCreate(){
   const title = _dwVal("dwNTitle");
   if(!title){ toast("Give the drawing a title"); const e = document.getElementById("dwNTitle"); if(e) e.focus(); return; }
   const file = window._dwNewFile;
@@ -1757,13 +1799,13 @@ window.dwNewCreate = async function(){
   if(!d.sheetNo) d.sheetNo = await dwAutoNumber(d);
   const how = await fbSave("drawings", d);
   if(!how){ dwSheetClose(); return; }
-  (state.drawings = state.drawings || []).push(d);
+  dwStatePut("drawings", d);
   dwSheetClose();
   window._dwNewFile = null;
   if(file){ await dwImportFile(d.id, file); }
   if(typeof dwOpen === "function") dwOpen(d.id);
   render();
-};
+}
 
 // ════════════════════════════════════════════════════════════════════════════
 //  FIELD MARKS — a technician on site

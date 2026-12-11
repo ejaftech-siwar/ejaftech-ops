@@ -2408,3 +2408,19 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-tools.fit-scroll{justify-content:flex-start;-webkit-overflow-scrolling:touch}
 .dw-tools.fit-scroll .dw-tb{flex:0 0 auto;min-width:44px;padding:5px 5px}
 .dw-tools.fit-scroll .dw-tb b{overflow:visible;text-overflow:clip}
+
+/* ═══ v299: EDITABLE AUTOCAD BACKGROUND (CAD bar, AutoCAD layers) ═══════════ */
+.dw-tb:disabled{opacity:.4;cursor:default}
+.dw-clays{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.dw-clay{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--border,#E1E6EE);border-radius:10px;background:#FFF}
+.dw-clay input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;margin:0}
+.dw-clk{flex:0 0 auto;width:34px;height:32px;border:1px solid #D5DCE6;border-radius:8px;background:#F6F8FB;font-size:15px;line-height:1;cursor:pointer;padding:0}
+.dw-clk.on{background:#FFF4DB;border-color:#E0B85A}
+.dw-clk:disabled{cursor:default;opacity:.6}
+.dw-ccol{flex:0 0 auto;max-width:120px;height:32px;border:1px solid #D5DCE6;border-radius:8px;font-size:13px;padding:0 6px}
+.dw-cnm{flex:1 1 140px;min-width:0;height:32px;border:1px solid #D5DCE6;border-radius:8px;font-size:14px;padding:0 8px}
+.dw-cnm:disabled{background:#F6F8FB;color:var(--muted)}
+.dw-clt{flex:0 1 130px;min-width:0;height:32px;border:1px solid #D5DCE6;border-radius:8px;font-size:13px;padding:0 6px}
+.dw-clay .dw-lc{flex:0 0 auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.dw-clay .btn{flex:0 0 auto}
+@media (max-width:420px){.dw-cnm{flex-basis:100%;order:5}.dw-clt{order:6}}

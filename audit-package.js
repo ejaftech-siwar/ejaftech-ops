@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -552,6 +552,146 @@ head("10c. DRAWINGS: TOOL NAMES AND EMPTY SHEETS");
   }
 }
 
+/* ── 10d. ONE SAVE, ONE RECORD (v296) ─────────────────────────────────── */
+// Firestore shows a write to this device before fbSave() returns, so the live
+// listener already holds a new record; pushing it into the list again showed
+// every new drawing twice (v292–v295). A record just saved goes in by its id.
+head("10d. ONE SAVE, ONE RECORD");
+{
+  const core = exists("01-core.js") ? read("01-core.js") : "";
+  const subs = (core.match(/const SYNC_SUBS = \[([\s\S]*?)\];/) || ["", ""])[1];
+  const synced = new Set([...subs.matchAll(/\[\s*"(\w+)"\s*,/g)].map(m => m[1]).concat(["evaluations", "evalSelf", "drawings", "drawingMarks"]));
+  const pushes = [];
+  MODULES.filter(exists).forEach(f => read(f).split("\n").forEach((l, i) => {
+    if(l.trim().startsWith("//")) return;
+    const re = /\(?state\.(\w+)(?:\s*=\s*state\.\1\s*\|\|\s*\[\]\))?\.push\(/g;
+    let m; while((m = re.exec(l))) if(synced.has(m[1])) pushes.push(`${f}:${i + 1} state.${m[1]}`);
+  }));
+  check(synced.size > 10 && !pushes.length, `no saved record is pushed into a live-synced list (${synced.size} lists)`,
+        `${pushes.length} place(s) push a saved record into a live list — it shows twice`, pushes.join("\n      "));
+  // Create a drawing as a phone does it: the Create button tapped twice while
+  // the first save is still out, and the listener already holding the record.
+  if(ctx && vm.runInContext("typeof dwNewCreate", ctx) === "function"){
+    try {
+      const r = vm.runInContext(`(function(){
+        const keep = {fbSave, dwSheetClose, dwBusy}; let saves = 0;
+        state.drawings = [];
+        // the save never finishes here, so nothing after it runs during the audit
+        fbSave = function(){ saves++; return new Promise(() => {}); };
+        dwSheetClose = function(){}; dwBusy = function(){};
+        document.getElementById("dwNTitle").value = "AUDIT-ONE"; document.getElementById("dwNNo").value = "AUD-1";
+        window._dwNewFile = null; window._dwCreating = false;
+        dwNewCreate(); dwNewCreate();
+        const out = {saves};
+        const rec = {id:"aud-dwg", title:"AUDIT-ONE"};
+        state.drawings = [Object.assign({}, rec)];
+        dwStatePut("drawings", rec); out.shown = state.drawings.length;
+        fbSave = keep.fbSave; dwSheetClose = keep.dwSheetClose; dwBusy = keep.dwBusy;
+        window._dwCreating = false; state.drawings = [];
+        document.getElementById("dwNTitle").value = ""; document.getElementById("dwNNo").value = "";
+        return out;
+      })()`, ctx);
+      check(r.saves === 1, "Create tapped twice saves one drawing", "Create tapped twice saves two drawings", `saves ${r.saves}`);
+      check(r.shown === 1, "a drawing the listener already shows is not added again", "a saved drawing is listed twice", `listed ${r.shown} times`);
+    } catch(e){ bad("the new-drawing check could not run", e.message); }
+  }
+}
+
+/* ── 10e. REAL-SIZE EQUIPMENT (v297) ───────────────────────────────────── */
+// On a scaled plan, big equipment is drawn at its true footprint with its
+// maintenance clearance; its size reaches the BOQ and the DXF; the 3D view
+// builds a model for it. Icons and the legend keep the symbol.
+head("10e. REAL-SIZE EQUIPMENT");
+if(ctx && vm.runInContext("typeof dwMdSize", ctx) === "function"){
+  try {
+    const r = vm.runInContext(`(function(){
+      const d = {id:"aud-md", upm:1, scale:100, sym:6, txt:2.2, paper:"A1", items:[], cables:[], zones:[], notes:[]};
+      const g = {id:"g1", k:"pw_gen", x:0, y:0, a:0, tag:"GEN-01", p:{kva:180}}, db = {id:"b1", k:"pw_db", x:9, y:0, a:0, tag:"DB-01", p:{}};
+      d.items.push(g, db);
+      const F = dwFoot(g, d), P = dwItemPrims(g, d, {}), c = P.find(q => q.ly === "clr");
+      const xs = c ? c.pts.filter((v, i) => i % 2 === 0) : [0];
+      const boq = dwBoqRows(d).map(r => r[1]).join("|"), dxf = dwDxfModel(d, null, {});
+      const legend = dwItemPrims({k:"pw_gen", x:0, y:0, a:0, p:{}}, d, {label:false}).some(q => q.ly === "clr");
+      return {fp:F ? [F.hd * 2, F.hw * 2] : null, clrW:Math.max(...xs) - Math.min(...xs), db:dwFoot(db, d), sym:dwFoot(g, Object.assign({}, d, {upm:0})),
+        boq:/Generator.*L 3,800 × W 1,300 × H 2,000 mm/.test(boq), clrLayer:/E-POWR-EQPM-CLR/.test(dxf), block:/GRK-PW-GEN/.test(dxf), legend,
+        threed:typeof dw3MdItem === "function" && typeof dw3MdCam === "function" && typeof dw3MdSmall === "function"};
+    })()`, ctx);
+    check(r.fp && Math.abs(r.fp[0] - 3.8) < 1e-9 && Math.abs(r.fp[1] - 1.3) < 1e-9, "a 180 kVA generator is drawn at the 200 kVA size, 3.8 × 1.3 m",
+          "the generator is not drawn at its real size", JSON.stringify(r.fp));
+    check(Math.abs(r.clrW - 6.3) < 1e-9, "its maintenance clearance is drawn (1.5 m front, 1 m back)", "the clearance is missing or wrong", `width ${r.clrW}`);
+    check(!r.db && !r.sym, "wall boards and unscaled drawings keep the symbol", "a wall board or an unscaled drawing lost its symbol");
+    check(!r.legend, "legends and icons keep the symbol", "the legend draws a real-size footprint");
+    check(r.boq, "the BOQ carries the size and weight", "the BOQ has no size for the generator");
+    check(r.clrLayer && !r.block, "the DXF draws the footprint, clearance on its own layer", "the DXF still writes a symbol block or has no clearance layer");
+    check(r.threed, "the 3D view has models for equipment, cameras and readers", "the 3D models are missing");
+  } catch(e){ bad("the real-size check could not run", e.message); }
+} else bad("real-size equipment is missing", "dwMdSize is not defined");
+
+/* ── 10f. ONE "THIS DEVICE" (v298) ─────────────────────────────────────── */
+// This Device is a Settings tab of its own for every role. Technical
+// Classifications used to show the same panel again as a pill; v298 drops
+// that copy, so the pill must not come back and the tab must stay.
+head("10f. ONE THIS DEVICE");
+{
+  const ins = read("07-instructions.js"), core = read("01-core.js");
+  const pills = (ins.match(/_pills\('_techView',\[[^\]]*\]/) || [""])[0];
+  check(pills && !/id:"device"/.test(pills), "Technical Classifications has no This Device pill", "This Device is back inside Technical Classifications");
+  check(!/tv==="device"/.test(ins) && /_techView==="device"\) window\._techView="types"/.test(ins),
+        "an old This Device choice opens Work Types", "an old This Device choice inside Technical Classifications is not handled");
+  check(/"This Device":renderThisDevice/.test(core) && /function renderThisDevice\(\)\{\s*return thisDeviceBody\(\)/.test(ins),
+        "the This Device Settings tab still shows the panel", "the This Device Settings tab lost its panel");
+  const lists = [...core.matchAll(/const base = \[([^\]]*)\]/g)].map(m => m[1]).filter(l => /"Profile"/.test(l) && !/"My Project"/.test(l));
+  check(lists.length >= 5 && lists.every(l => /"This Device"/.test(l)), "every staff role has the This Device tab", "a staff role has no This Device tab", `${lists.length} role lists`);
+}
+
+/* ── 10g. EDITABLE AUTOCAD BACKGROUND (v299) ───────────────────────────── */
+// An imported DXF keeps each object; edits are stored in the drawing; the DXF
+// export writes the objects back with their layers and blocks. A tiny drawing
+// goes round the whole way and is read back by the app's own reader.
+head("10g. EDITABLE AUTOCAD BACKGROUND");
+if(ctx && vm.runInContext("typeof _dwCadCore", ctx) === "function"){
+  try {
+    const r = vm.runInContext(`(function(){
+      const D = [], g = (c, v) => D.push(String(c), String(v));
+      g(0,"SECTION");g(2,"TABLES");g(0,"TABLE");g(2,"LAYER");
+      g(0,"LAYER");g(2,"WALL");g(70,4);g(62,1);g(6,"CONTINUOUS");g(0,"ENDTAB");g(0,"ENDSEC");
+      g(0,"SECTION");g(2,"BLOCKS");g(0,"BLOCK");g(8,"0");g(2,"DOOR");g(70,0);g(10,5);g(20,5);g(30,0);
+      g(0,"LINE");g(8,"0");g(10,5);g(20,5);g(30,0);g(11,9);g(21,5);g(31,0);g(0,"ENDBLK");g(8,"0");g(0,"ENDSEC");
+      g(0,"SECTION");g(2,"ENTITIES");
+      g(0,"LINE");g(5,"1");g(8,"WALL");g(10,0);g(20,0);g(30,0);g(11,100);g(21,0);g(31,0);
+      g(0,"INSERT");g(5,"2");g(8,"WALL");g(2,"DOOR");g(10,50);g(20,0);g(30,0);
+      g(0,"TEXT");g(5,"3");g(8,"WALL");g(10,10);g(20,10);g(30,0);g(40,2.5);g(1,"ROOM");
+      g(0,"ENDSEC");g(0,"EOF");
+      const m = _dwCadCore(D.join("\\n"), {});
+      const enc = dwCadEncode(m, null, [0, 0], {minX:0, minY:0, maxX:100, maxY:10});
+      const base = dwCadDecode(JSON.parse(JSON.stringify(enc)));
+      const d = {id:"aud-cad", upm:1000, scale:100, sym:6, txt:2.2, paper:"A1", items:[], cables:[], zones:[], notes:[], org:[0, 0],
+        bg:{kind:"dxf", cad:2}, cad:{v:1, k:"t1", del:["1"], mod:{}, add:[], lay:{WALL:{nm:"A-WALL"}}, nl:[], cur:"0"}};
+      const V = dwCadViewOf(base, d);
+      const out = dwDxfModel(d, V, {bg:true, view:{lay:{}}});
+      const back = _dwCadCore(out, {});
+      const L = back.layers.find(l => l.n === "A-WALL");
+      return {kinds:m.ents.map(e => e.t).join(""), blk:!!(m.blocks.DOOR && m.blocks.DOOR.bx === 5), ok:back.ok,
+        noLine:!back.ents.some(e => e.t === "L"), ins:back.ents.some(e => e.t === "I" && e.n === "DOOR" && e.l === "A-WALL"),
+        txt:back.ents.some(e => e.t === "T" && e.s === "ROOM" && Math.abs(e.h - 2.5) < 1e-9),
+        bbase:!!(back.blocks.DOOR && back.blocks.DOOR.bx === 5), lock:!!(L && L.lock)};
+    })()`, ctx);
+    check(r.kinds === "LIT" && r.blk, "an imported DXF keeps each line, block and text as itself", "the DXF reader flattened the objects", r.kinds);
+    check(r.ok && r.noLine && r.ins && r.txt, "edits reach the DXF: the erased line is gone, the block and the text go back as themselves",
+          "the exported DXF lost or kept the wrong objects", JSON.stringify(r));
+    check(r.bbase && r.lock, "the block keeps its base point and the renamed layer keeps its lock", "block base point or layer lock lost in the DXF", JSON.stringify(r));
+  } catch(e){ bad("the editable AutoCAD check could not run", e.message); }
+} else bad("the editable AutoCAD background is missing", "_dwCadCore is not defined");
+{
+  const ed = read("28-dwg-editor.js"), dr = read("27-drawings.js"), ex = read("29-dwg-export.js");
+  check(/dwCadRenderBg\(g, bg, d, o\)/.test(ed) && /dwCadTap\(g, dbl\)/.test(ed) && /dwCadBeforeSave\(E\)/.test(ed) && /dwCadAfterSave\(E\)/.test(ed),
+        "the editor draws, picks and saves the AutoCAD objects", "a CAD hook is missing from the editor");
+  check(/dwImpCad/.test(dr) && /dwCadImportGo\(I, keep/.test(dr) && /kind:"cadbase"/.test(dr), "the DXF import offers editable objects and loads them",
+        "the DXF import does not reach the CAD reader");
+  check(/dwCadDxfInto\(W, bg, hid, bgNames\)/.test(ex) && !/t\.h \* 0\.72, t\.r \|\| 0, t\.al, t\.va, L\)\);\s*\n\s*\}\);\s*\n\s*\}/.test(ex),
+        "the DXF export writes the objects back and keeps the text height", "the DXF export does not use the CAD objects");
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
@@ -689,7 +829,7 @@ head("11. FEATURE PRESERVATION");
     ["data centre power and cooling","function dwMepDc"], ["raised floor tiles","function dwMepFloor"],
     ["single-line diagram","function dwMepPaintSld"], ["riser diagram","function dwMepPaintRiser"],
     ["AIA / NCS layer names","function dwMepNcs"], ["load schedule sheet","window.dwMepDbOpen"],
-    ["tool names fit the bar, never cut","function dwTbFit"], ["MEP sheets only when they hold something","function dwMepRiserCols"],
+    ["one save, one record in the list","function dwStatePut"], ["tool names fit the bar, never cut","function dwTbFit"], ["MEP sheets only when they hold something","function dwMepRiserCols"], ["real-size equipment and 3D models","function dwMdSize"], ["DXF export with the whole drawing","bgNames.add"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

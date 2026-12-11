@@ -1106,7 +1106,9 @@ async function cascadeRenameEmployee(oldName, newName){
         const {id:_pid, ...data} = pOld;
         await _ackWrite(setDoc(doc(db, "employeePermissions", nn), {...data, employee:nn,
           updatedBy:(state.profile && state.profile.uid) || "", updatedAt:new Date().toISOString()}));
-        state.employeePermissions.push({...data, id:nn, employee:nn});
+        // v296: by id — the live listener may already hold the new record
+        const _pn = {...data, id:nn, employee:nn}, _pl = state.employeePermissions = state.employeePermissions || [];
+        const _pi = _pl.findIndex(x => x && x.id === nn); if(_pi >= 0) _pl[_pi] = _pn; else _pl.push(_pn);
       }
       await _ackWrite(deleteDoc(doc(db, "employeePermissions", pOld.id)));
       state.employeePermissions = state.employeePermissions.filter(x => x !== pOld);

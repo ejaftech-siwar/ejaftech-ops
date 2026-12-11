@@ -51,11 +51,12 @@ function dwBuildInit(E){
   // a new, empty sheet with no plan behind it starts with the building
   if(!E.view.tb) E.view.tb = !d.bg && !(d.items || []).length && !(d.walls || []).length ? "arch" : "elv";
   E.tb = E.canEdit ? E.view.tb : "elv";
+  if(E.tb === "cad"){ E.mode = "cselect"; E.cs = []; E.ct = null; }   // v299: reopens on the CAD bar's pick
 }
 window.dwTbSwitch = function(){
   const E = _dwE; if(!E || !E.canEdit) return;
   E.tb = E.view.tb = E.tb === "arch" ? "elv" : "arch";
-  E.tmp = null; E.sel = null; E.mode = "select";
+  E.tmp = null; E.sel = null; E.mode = "select"; E.cs = []; E.ct = null; E.cbox = false;
   dwEdKeepView();
   dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint(); dwEdPanel();
   if(E.tb === "arch" && !dwUpm(E.d)) dwEdHint(`<span>Drawing the building needs a scale — calibrate it first.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 6000);
@@ -63,7 +64,7 @@ window.dwTbSwitch = function(){
 // The Build tool bar.
 function dwArchToolsHTML(){
   const E = _dwE, T = [["select", "Select"], ["wall", "Wall"], ["door", "Door"], ["win", "Window"], ["room", "Room"], ["dim", "Dims"], ["obj", "Object"], ["more", "More"]];
-  return `<button type="button" class="dw-tb sw" onclick="dwTbSwitch()" title="Back to the ELV design"><span>${dwAIcon("elv")}</span><b>ELV</b></button>` +
+  return `<button type="button" class="dw-tb sw" onclick="dwTbSwitch()" title="Back to the ELV design"><span>${dwAIcon("elv")}</span><b>ELV</b></button>` + (typeof dwCadSwitchHTML === "function" ? dwCadSwitchHTML() : "") +
     T.map(([m, lb]) => `<button type="button" class="dw-tb${E.mode === m || (m === "more" && E.mode === "grid") ? " on" : ""}" onclick="dwSetMode('${m}')"><span>${dwAIcon(m === "obj" ? "obj" : m)}</span><b>${lb}</b></button>`).join("");
 }
 function dwArchSwitchHTML(){ return `<button type="button" class="dw-tb sw" onclick="dwTbSwitch()" title="Draw the building: walls, doors, windows, rooms"><span>${dwAIcon("build")}</span><b>Build</b></button>`; }
