@@ -2072,6 +2072,9 @@ const LAZY_LIBS = {
   // whatever resolution we ask for \u2014 the legacy build is used because it
   // runs without a module loader, exactly like every other library here.
   pdfjsLib:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js",
+  // v293: the drawings' 3D view (32-dwg-threed.js). r149 is the last three.js
+  // that still ships a plain script build like every library above.
+  THREE:   "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js",
 };
 const _libLoading = {};
 function loadLib(name){

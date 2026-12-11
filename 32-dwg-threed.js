@@ -1,0 +1,425 @@
+// Girêk — ELV Drawings (v293) · 3D view
+// ═══════════════════════════════════════════════════════════════════════════
+//  THE 3D VIEW
+//  The building stands up from the plan: walls at their height with the doors
+//  and windows cut through them, floors coloured by room, columns, stairs,
+//  lifts, fixtures and furniture — and the ELV design in place: cameras at
+//  their mounting height with what they see drawn as a cone (stopped by the
+//  walls, as on the plan), detectors and speakers on the ceiling, readers and
+//  buttons beside their doors, racks and poles at full size.
+//
+//  One finger turns the model, two fingers zoom and pan; a mouse turns with
+//  the left button, pans with the right one, zooms with the wheel. A frame is
+//  drawn only when something changed, so an idle 3D view costs no battery.
+//  three.js loads on demand (LAZY_LIBS) and is kept on the device for offline.
+// ═══════════════════════════════════════════════════════════════════════════
+let _dw3 = null;
+// Mounting heights (m) for devices that have none of their own.
+const DW3_CEIL = new Set(["fa_smoke", "fa_heat", "pa_ceil", "net_ap", "ids_pir", "ids_dual", "ids_glass", "cam_fish"]);
+const DW3_WALL = {acs_reader:1.2, acs_bio:1.3, acs_rex:1.1, acs_bg:1.2, acs_icom:1.4, ids_kp:1.4, fa_mcp:1.4, pa_wall:2.4, net_tel:0.9, net_dp:0.3,
+  ids_mag:2.05, acs_dc:2.05, acs_lock:2.1, ids_siren:2.6, fa_snd:2.5, ids_beam:0.6, ids_panic:0.9, mon:2.0, pa_mic:1.1};
+const DW3_FLOOR = {dc_crac:2.0, dc_fm200:1.5, acs_turn:1.0, acs_barrier:1.0};
+
+window.dw3dOpen = async function(){
+  const E = _dwE; if(!E) return;
+  const d = E.d;
+  if(!dwUpm(d)) return toast("The 3D view needs a scale — calibrate the drawing first");
+  if(!(d.walls || []).some(w => w.ty !== "sep") && !(d.items || []).length) return toast("Draw the walls first — the 3D view builds them up from the plan");
+  if(document.getElementById("dw3d")) return;
+  if(!await needLib("THREE", "the 3D view")) return;
+  if(!_dwE || document.getElementById("dw3d")) return;
+  const canEx = E.canEdit || (typeof hasCap === "function" && hasCap("canExport"));
+  const ov = document.createElement("div");
+  ov.id = "dw3d"; ov.className = "dw3";
+  ov.innerHTML = `
+  <div class="dw-top">
+    <button type="button" class="dw-ib" aria-label="Back" onclick="dw3dClose()">←</button>
+    <div class="dw-tt"><div class="dw-t1">3D view</div><div class="dw-t2">${_dwEsc(dwTitleOf(d))}</div></div>
+    ${canEx ? `<button type="button" class="dw-save" onclick="dw3dPng()">⬇ PNG</button>` : ""}
+  </div>
+  <div class="dw3-stage" id="dw3st"><canvas id="dw3cv"></canvas><div class="dw3-msg" id="dw3msg"></div>
+    <div class="dw-zm"><button type="button" aria-label="Zoom in" onclick="dw3dZoom(1/1.35)">+</button><button type="button" aria-label="Zoom out" onclick="dw3dZoom(1.35)">−</button><button type="button" aria-label="Fit" onclick="dw3dView('fit')">⤢</button></div>
+  </div>
+  <div class="dw3-bar" id="dw3bar"></div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector("#dw3cv"), T = THREE;
+  let R;
+  try{ R = new T.WebGLRenderer({canvas:cv, antialias:true}); }
+  catch(e){ document.getElementById("dw3msg").textContent = "3D needs WebGL, which this device's browser does not offer."; _dw3 = {ov, d, fail:true}; try{ history.pushState({dw3d:1}, ""); _dw3.pushed = true; }catch(_){} return; }
+  R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene();
+  scene.background = new T.Color("#E9EEF3");
+  const cam = new T.PerspectiveCamera(40, 1, 0.05, 5000);
+  cam.up.set(0, 0, 1);
+  _dw3 = {E, d, ov, cv, R, scene, cam, tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), need:false,
+    opt:{dev:true, cov:true, lbl:true, cut:false}};
+  const S = _dw3;
+  S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); scene.add(S.hemi);
+  S.sun = new T.DirectionalLight(0xffffff, 0.34); S.sun.castShadow = true;
+  const big = Math.min(window.innerWidth, window.innerHeight) >= 700;
+  S.sun.shadow.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024); S.sun.shadow.bias = -0.0004;
+  scene.add(S.sun); scene.add(S.sun.target);
+  _dw3Bar();
+  _dw3Build();
+  _dw3Size();
+  dw3dView("iso");
+  cv.addEventListener("pointerdown", _dw3Down); cv.addEventListener("pointermove", _dw3Move);
+  cv.addEventListener("pointerup", _dw3Up); cv.addEventListener("pointercancel", _dw3Up);
+  cv.addEventListener("wheel", _dw3Wheel, {passive:false});
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  S.onResize = () => _dw3Size(); window.addEventListener("resize", S.onResize);
+  try{ history.pushState({dw3d:1}, ""); S.pushed = true; }catch(e){}
+};
+window.dw3dClose = function(fromBack){
+  const S = _dw3; if(!S) return;
+  _dw3 = null;
+  try{ window.removeEventListener("resize", S.onResize); }catch(e){}
+  try{ if(S.root) _dw3Dispose(S.root); }catch(e){}
+  try{ if(S.R){ S.R.dispose(); S.R.forceContextLoss(); } }catch(e){}
+  try{ S.ov.remove(); }catch(e){}
+  if(S.pushed && !fromBack){ try{ if(history.state && history.state.dw3d){ window._dwSkipPop = true; setTimeout(() => { window._dwSkipPop = false; }, 800); history.back(); } }catch(e){} }
+};
+function _dw3Bar(){
+  const S = _dw3; if(!S) return;
+  const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
+  const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
+  document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${b("cut", "Cut 1.2 m")}`;
+}
+window.dw3dOpt = function(k){ const S = _dw3; if(!S) return; S.opt[k] = !S.opt[k]; _dw3Bar(); _dw3Build(); _dw3Need(); };
+
+// ── The model ────────────────────────────────────────────────────────────────
+function _dw3Dispose(o){
+  o.traverse(x => {
+    if(x.geometry) x.geometry.dispose();
+    const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : [];
+    ms.forEach(mt => { if(mt.map) mt.map.dispose(); mt.dispose(); });
+  });
+}
+function _dw3Build(){
+  const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, m = dwArchModel(d);
+  if(S.root){ S.scene.remove(S.root); _dw3Dispose(S.root); }
+  const root = new T.Group(); S.root = root; S.scene.add(root);
+  // the middle of what is built (not the grid or the dimension lines), so
+  // coordinates stay small and the view frames the building itself
+  const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity};
+  const add = (x, y) => { if(isFinite(x) && isFinite(y)){ b.x0 = Math.min(b.x0, x); b.y0 = Math.min(b.y0, y); b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y); } };
+  const addP = p => { for(let i = 0; i + 1 < (p || []).length; i += 2) add(p[i], p[i + 1]); };
+  m.pieces.forEach(p => addP(p.poly));
+  (d.cols || []).forEach(c => { const r = (Math.max(Number(c.w) || 0.4, Number(c.dp) || 0) / 2) * u; add(Number(c.x) - r, Number(c.y) - r); add(Number(c.x) + r, Number(c.y) + r); });
+  (d.fx || []).forEach(f => { const r = Math.hypot(Number(f.w) || 1, Number(f.dp) || 1) / 2 * u; add(Number(f.x) - r, Number(f.y) - r); add(Number(f.x) + r, Number(f.y) + r); });
+  (d.items || []).forEach(it => add(Number(it.x), Number(it.y)));
+  if(!isFinite(b.x0)) dwArchPts(d, add);
+  if(!isFinite(b.x0)){ b.x0 = b.y0 = 0; b.x1 = b.y1 = 10 * u; }
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  S.cx = cx; S.cy = cy; S.size = Math.max(4, (b.x1 - b.x0) / u, (b.y1 - b.y0) / u);
+  S.bb = {x0:(b.x0 - cx) / u, x1:(b.x1 - cx) / u, y0:(b.y0 - cy) / u, y1:(b.y1 - cy) / u,
+    z1:Math.min(S.opt.cut ? 1.2 : Infinity, Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)))};
+  const X = x => (x - cx) / u, Y = y => (y - cy) / u;
+  const mat = (c, o) => new T.MeshLambertMaterial(Object.assign({color:new T.Color(c)}, o || {}));
+  const shape = p => { const sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath(); return sh; };
+  const ext = (p, z0, z1, mats, opt) => {
+    if(!(z1 - z0 > 0.002) || !p || p.length < 6) return null;
+    const mesh = new T.Mesh(new T.ExtrudeGeometry(shape(p), {depth:z1 - z0, bevelEnabled:false}), mats);
+    mesh.position.z = z0; mesh.castShadow = !(opt && opt.noShadow); mesh.receiveShadow = true;
+    root.add(mesh); return mesh;
+  };
+  const cut = S.opt.cut ? 1.2 : Infinity;
+  // ground and floors
+  const G = new T.Mesh(new T.PlaneGeometry(S.size * 40, S.size * 40), mat("#C9D1D9"));
+  S.scene.fog = new T.Fog(0xE9EEF3, S.size * 3, S.size * 14);
+  G.receiveShadow = true; G.position.z = -0.002; root.add(G);
+  dwRoomInfo(d).forEach(info => {
+    if(!info.poly || info.dup) return;
+    const sh = shape(info.poly);
+    info.holes.forEach(h => { const pa = new T.Path(); pa.moveTo(X(h[0]), Y(h[1])); for(let i = 2; i < h.length; i += 2) pa.lineTo(X(h[i]), Y(h[i + 1])); pa.closePath(); sh.holes.push(pa); });
+    const f = new T.Mesh(new T.ShapeGeometry(sh), mat(info.r.c || "#F4F0E8"));
+    f.position.z = 0.004; f.receiveShadow = true; root.add(f);
+  });
+  // walls: light sides, dark tops where the model is cut
+  const top = mat("#4A5565"), glass = new T.MeshLambertMaterial({color:new T.Color("#9CCBEB"), transparent:true, opacity:0.32, depthWrite:false, side:T.DoubleSide});
+  const sides = {};
+  const sideOf = ty => sides[ty] || (sides[ty] = mat((DW_WALL[ty] || DW_WALL.int).c3 || "#F4F1EB"));
+  const hOf = r => Math.min(cut, Number(r.w.h) > 0 ? Number(r.w.h) : 3);
+  m.pieces.forEach(p => {
+    if(p.r.ty === "glass") ext(p.poly, 0, hOf(p.r), glass, {noShadow:true});
+    else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r.ty)]);
+  });
+  // above doors, below and above windows; glass in the windows; door leaves
+  const leafMat = mat("#B98A57");
+  m.O.forEach(oi => {
+    const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r.ty)];
+    const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0;
+    oi.slice.forEach(p => {
+      if(win){ ext(p, 0, Math.min(sill, H), mats); ext(p, Math.min(sill + ht, H), H, mats); if(sill < H) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
+      else ext(p, Math.min(ht, H), H, mats);
+    });
+    if(win) return;
+    const st = o.st || "single", sw = Number(o.sw) === -1 ? -1 : 1, vf = sw > 0 ? r.L : -r.R, lh = Math.min(ht, H);
+    const leaf = (th, k, len) => {
+      const H0 = _dwaPt(r, th + k * 0.02 * u, vf), dir = [r.nrm[0] * sw, r.nrm[1] * sw];
+      const g = new T.Mesh(new T.BoxGeometry(len / u, 0.04, lh - 0.01), leafMat);
+      g.position.set(X(H0[0]) + dir[0] * len / u / 2, Y(H0[1]) + dir[1] * len / u / 2, lh / 2);
+      g.rotation.z = Math.atan2(dir[1], dir[0]); g.castShadow = true; root.add(g);
+    };
+    const W = oi.s1 - oi.s0;
+    if(st === "single"){ const hb = o.hg === "b"; leaf(hb ? oi.s1 : oi.s0, hb ? -1 : 1, W); }
+    else if(st === "double"){ leaf(oi.s0, 1, W / 2); leaf(oi.s1, -1, W / 2); }
+    else if(st === "slide"){
+      const c = (r.L - r.R) / 2;
+      [[oi.s0, oi.s0 + W * 0.55, c + 0.03 * u], [oi.s1 - W * 0.55, oi.s1, c - 0.03 * u]].forEach(([a, bb, v]) => {
+        const P = _dwaPt(r, (a + bb) / 2, v), g = new T.Mesh(new T.BoxGeometry((bb - a) / u, 0.04, lh - 0.01), glass);
+        g.position.set(X(P[0]), Y(P[1]), lh / 2); g.rotation.z = Math.atan2(r.dir[1], r.dir[0]); root.add(g);
+      });
+    }
+  });
+  // columns
+  const colMat = mat("#C9CDD2"), colH = Math.min(cut, Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)));
+  (d.cols || []).forEach(c => {
+    const w = Number(c.w) || 0.4, dp = Number(c.dp) || w;
+    const g = c.sh === "c" ? new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, colH, 28), colMat) : new T.Mesh(new T.BoxGeometry(w, dp, colH), colMat);
+    if(c.sh === "c") g.rotation.x = Math.PI / 2; else g.rotation.z = (Number(c.a) || 0) * Math.PI / 180;
+    g.position.set(X(Number(c.x)), Y(Number(c.y)), colH / 2); g.castShadow = g.receiveShadow = true; root.add(g);
+  });
+  (d.fx || []).forEach(f => _dw3Fx(f, root, X, Y, mat, cut));
+  if(S.opt.dev) _dw3Devices(root, X, Y, mat);
+  if(S.opt.lbl) _dw3Labels(root, X, Y);
+  // the sun over the model, its shadow box around it
+  const sz = S.size;
+  S.sun.position.set(-0.45 * sz, -0.75 * sz, 1.4 * sz); S.sun.target.position.set(0, 0, 0);
+  const sc = S.sun.shadow.camera; sc.left = -sz; sc.right = sz; sc.top = sz; sc.bottom = -sz; sc.near = 0.1; sc.far = sz * 4; sc.updateProjectionMatrix();
+  _dw3Need();
+}
+// Stairs, lifts, ramps, fixtures and furniture as simple solids.
+function _dw3Fx(f, root, X, Y, mat, cut){
+  const T = THREE, K = DW_FX[f.k]; if(!K) return;
+  const u = dwUpm(_dw3.d) || 1, w = Number(f.w) > 0 ? Number(f.w) : K.w, dp = Number(f.dp) > 0 ? Number(f.dp) : K.dp, p = f.p || {};
+  const grp = new T.Group();
+  grp.position.set(X(Number(f.x)), Y(Number(f.y)), 0); grp.rotation.z = (Number(f.a) || 0) * Math.PI / 180;
+  if(f.fl) grp.scale.x = -1;
+  const box = (x, y, z, bw, bd, bh, c) => { if(!(bh > 0.001)) return; const g = new T.Mesh(new T.BoxGeometry(bw, bd, bh), typeof c === "string" ? mat(c) : c); g.position.set(x, y, z + bh / 2); g.castShadow = g.receiveShadow = true; grp.add(g); };
+  const wood = "#C49A6C", white = "#F7F7F5", fabric = "#8E99A8";
+  const rise = Math.min(cut, 3), hw = w / 2, hd = dp / 2;
+  switch(f.k){
+    case "stair": { const n = Math.max(3, Math.round(Number(p.n) > 0 ? Number(p.n) : dp / 0.28)); for(let i = 0; i < n; i++){ const h = rise * (i + 1) / n; if(h > cut + 1e-6) break; box(0, -hd + dp * (i + 0.5) / n, 0, w, dp / n, h, "#D8D4CC"); } break; }
+    case "stairU": {
+      const fw = Math.max(0.6, (w - 0.1) / 2), ld = Math.min(fw, dp * 0.45), run = dp - ld, n = Math.max(3, Math.round(Number(p.n) > 0 ? Number(p.n) / 2 : run / 0.28)), mid = rise / 2;
+      for(let i = 0; i < n; i++){ const h = mid * (i + 1) / n; box(-hw + fw / 2, -hd + run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
+      box(0, hd - ld / 2, 0, w, ld, mid, "#D2CEC5");
+      for(let i = 0; i < n; i++){ const h = mid + mid * (i + 1) / n; if(h > cut + 1e-6) break; box(hw - fw / 2, hd - ld - run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
+      break;
+    }
+    case "lift": box(0, 0, 0, w, dp, Math.min(cut, 3), mat("#7D8896", {transparent:true, opacity:0.82})); box(0, -hd + 0.01, 0, Math.min(0.9, w * 0.5), 0.03, Math.min(cut, 2.1), "#AEB6C0"); break;
+    case "ramp": {
+      const r2 = Math.min(Number(p.rise) > 0 ? Number(p.rise) : 0.5, cut), g = new T.BufferGeometry();
+      const A = [-hw, -hd, 0], B = [hw, -hd, 0], C = [hw, hd, 0], D = [-hw, hd, 0], E2 = [-hw, hd, r2], F = [hw, hd, r2];
+      const tri = [A, C, B, A, D, C, A, B, F, A, F, E2, D, E2, F, D, F, C, A, E2, D, B, C, F];
+      g.setAttribute("position", new T.Float32BufferAttribute(tri.flat(), 3)); g.computeVertexNormals();
+      const ms = new T.Mesh(g, mat("#D2CEC5", {side:T.DoubleSide})); ms.castShadow = ms.receiveShadow = true; grp.add(ms);
+      break;
+    }
+    case "chair": box(0, -hd * 0.15, 0, w * 0.9, dp * 0.75, 0.45, fabric); box(0, hd - 0.04, 0, w * 0.9, 0.08, 0.9, fabric); break;
+    case "sofa": box(0, -0.05, 0, w, dp - 0.1, 0.42, fabric); box(0, hd - 0.1, 0, w, 0.2, 0.8, fabric); box(-hw + 0.1, 0, 0, 0.2, dp, 0.6, fabric); box(hw - 0.1, 0, 0, 0.2, dp, 0.6, fabric); break;
+    case "bed": box(0, 0, 0, w, dp, 0.5, "#E9E3D8"); box(0, hd - 0.05, 0, w, 0.1, 1.0, wood); break;
+    case "rtable": { const g = new T.Mesh(new T.CylinderGeometry(hw, hw, 0.04, 32), mat(wood)); g.rotation.x = Math.PI / 2; g.position.z = 0.73; g.castShadow = true; grp.add(g); box(0, 0, 0, 0.1, 0.1, 0.72, "#6B7785"); break; }
+    case "meet": {
+      box(0, 0, 0.7, w, dp, 0.05, wood); box(0, 0, 0, w * 0.6, 0.12, 0.7, "#6B7785");
+      [-hw * 2 / 3, 0, hw * 2 / 3].forEach(x => { box(x, hd + 0.3, 0, 0.45, 0.45, 0.45, fabric); box(x, -hd - 0.3, 0, 0.45, 0.45, 0.45, fabric); });
+      box(hw + 0.3, 0, 0, 0.45, 0.45, 0.45, fabric); box(-hw - 0.3, 0, 0, 0.45, 0.45, 0.45, fabric);
+      break;
+    }
+    case "desk": case "table": box(0, 0, 0.71, w, dp, 0.04, wood); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => box(a * (hw - 0.04), b * (hd - 0.04), 0, 0.05, 0.05, 0.71, "#6B7785")); break;
+    case "cab": box(0, 0, 0, w, dp, Math.min(cut, K.h3), wood); break;
+    case "counter": box(0, 0, 0, w, dp, 1.05, wood); break;
+    case "shower": box(0, 0, 0, w, dp, 0.05, white); break;
+    default: box(0, 0, 0, w, dp, Math.min(cut, K.h3), white);
+  }
+  root.add(grp);
+}
+// The ELV design: devices, racks, poles, and what each camera sees.
+function _dw3Devices(root, X, Y, mat){
+  const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, R = dwSymR(d);
+  const ceilOf = (x, y) => { const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null; if(r && Number(r.h) > 0) return Number(r.h); const w = dwWallAt(d, x, y, 1e9); return w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : 3; };
+  const mats = {};
+  const mOf = c => mats[c] || (mats[c] = mat(c, {emissive:new T.Color(c), emissiveIntensity:0.25}));
+  const dot = (x, y, z, c, s) => { const g = new T.Mesh(new T.SphereGeometry(s || 0.09, 16, 12), mOf(c)); g.position.set(X(x), Y(y), z); root.add(g); };
+  (d.items || []).forEach(it => {
+    const K = dwKind(it.k); if(!K) return;
+    const col = DW_SYS[K.sys].c, p = it.p || {}, x = Number(it.x) || 0, y = Number(it.y) || 0;
+    if(K.rack){
+      const h = (Number(p.u) || 42) * 0.0445 + 0.2, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000;
+      const g = new T.Mesh(new T.BoxGeometry(dp, w, h), mat("#2F3A47")); g.position.set(X(x), Y(y), h / 2); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180; g.castShadow = true; root.add(g);
+      return;
+    }
+    if(K.pole){
+      const h = Number(p.ph) > 0 ? Number(p.ph) : 3.3, sec = (Number(p.sec) || 100) / 1000;
+      const g = new T.Mesh(new T.BoxGeometry(sec, sec, h), mat("#F2F2F0")); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g);
+      return;
+    }
+    if(K.door){
+      // the set's parts beside the door, at their heights
+      const a = (Number(it.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      dwDoorParts(it).forEach(q => { const px = x + R * (q.x * ca - q.y * sa), py = y + R * (q.x * sa + q.y * ca); dot(px, py, DW3_WALL[q.k] || 1.2, col, 0.06); });
+      return;
+    }
+    if(K.cam){
+      const c = dwItemCenter(it, d), h = Number(p.h) > 0 ? Number(p.h) : 3, a = (Number(it.a) || 0) * Math.PI / 180;
+      const body = new T.Mesh(K.cam === "fixed" ? new T.BoxGeometry(0.26, 0.1, 0.1) : new T.SphereGeometry(0.11, 18, 12), mOf(col));
+      body.position.set(X(c[0]) + Math.cos(a) * 0.12, Y(c[1]) + Math.sin(a) * 0.12, h - 0.06); body.rotation.z = a; root.add(body);
+      if(S.opt.cov) _dw3Cone(root, it, c, h, X, Y);
+      return;
+    }
+    const z = DW3_CEIL.has(it.k) ? ceilOf(x, y) - 0.04 : DW3_WALL[it.k] != null ? DW3_WALL[it.k] : DW3_FLOOR[it.k] != null ? DW3_FLOOR[it.k] / 2 : 1.5;
+    if(DW3_FLOOR[it.k] != null){ const h = DW3_FLOOR[it.k], g = new T.Mesh(new T.BoxGeometry(0.6, 0.6, h), mOf(col)); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g); return; }
+    dot(x, y, z, col, DW3_CEIL.has(it.k) ? 0.1 : 0.08);
+  });
+}
+// A camera's view: the coverage bands on the floor, and a light tent from the
+// lens down to the edge of what it sees.
+function _dw3Cone(root, it, c, h, X, Y){
+  const T = THREE, d = _dw3.d, B = dwCoverage(it, d);
+  if(!B.length) return;
+  B.forEach((b, i) => {
+    const subs = b.poly; if(!subs || !subs.length) return;
+    const sh = new T.Shape(), o = subs[0];
+    sh.moveTo(X(o[0]), Y(o[1])); for(let k = 2; k < o.length; k += 2) sh.lineTo(X(o[k]), Y(o[k + 1])); sh.closePath();
+    subs.slice(1).forEach(hh => { const pa = new T.Path(); pa.moveTo(X(hh[0]), Y(hh[1])); for(let k = 2; k < hh.length; k += 2) pa.lineTo(X(hh[k]), Y(hh[k + 1])); pa.closePath(); sh.holes.push(pa); });
+    const g = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({color:new T.Color(b.lvl.c), transparent:true, opacity:0.42, depthWrite:false, side:T.DoubleSide}));
+    g.position.z = 0.012 + i * 0.002; g.renderOrder = 2; root.add(g);
+  });
+  // the tent over the outermost band
+  const o = B[0].poly[0], pos = [], ax = X(c[0]), ay = Y(c[1]);
+  for(let k = 0; k < o.length; k += 2){
+    const j = (k + 2) % o.length;
+    pos.push(ax, ay, h, X(o[k]), Y(o[k + 1]), 0.02, X(o[j]), Y(o[j + 1]), 0.02);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  const mesh = new T.Mesh(g, new T.MeshBasicMaterial({color:new T.Color(DW_SYS.cctv.c), transparent:true, opacity:0.09, depthWrite:false, side:T.DoubleSide}));
+  mesh.renderOrder = 3; root.add(mesh);
+}
+// Room names on the floor, always facing the viewer.
+function _dw3Labels(root, X, Y){
+  const T = THREE, d = _dw3.d, sc = Math.max(1.2, Math.min(3.2, _dw3.size / 14));
+  dwRoomInfo(d).forEach(info => {
+    const r = info.r, cv = document.createElement("canvas"), cx = cv.getContext("2d");
+    cv.width = 512; cv.height = 160;
+    cx.font = "700 54px Inter, Arial, sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+    cx.lineWidth = 10; cx.strokeStyle = "rgba(255,255,255,.92)"; cx.fillStyle = "#1A1A2E";
+    const nm = String(r.nm || "Room").slice(0, 22);
+    cx.strokeText(nm, 256, 58); cx.fillText(nm, 256, 58);
+    const sub = [r.no, info.face && !info.dup ? dwFmtM(info.area) + " m²" : ""].filter(Boolean).join(" · ");
+    if(sub){ cx.font = "500 40px Inter, Arial, sans-serif"; cx.fillStyle = "#4A5565"; cx.strokeText(sub, 256, 120); cx.fillText(sub, 256, 120); }
+    const tx = new T.CanvasTexture(cv);
+    const sp = new T.Sprite(new T.SpriteMaterial({map:tx, depthTest:false, transparent:true, fog:false}));
+    sp.scale.set(sc * 3.2, sc, 1); sp.position.set(X(Number(r.x)), Y(Number(r.y)), 0.5); sp.renderOrder = 5;
+    root.add(sp);
+  });
+}
+
+// ── Camera, input, drawing ───────────────────────────────────────────────────
+function _dw3Need(){
+  const S = _dw3; if(!S || S.need || !S.R) return;
+  S.need = true;
+  requestAnimationFrame(() => { if(_dw3 !== S) return; S.need = false; S.R.render(S.scene, S.cam); });
+}
+function _dw3Apply(){
+  const S = _dw3; if(!S || !S.cam) return;
+  S.ph = Math.max(0.012, Math.min(1.5, S.ph)); S.rad = Math.max(0.5, Math.min(S.size * 12 + 20, S.rad));
+  const sp = Math.sin(S.ph);
+  S.cam.position.set(S.tgt.x + S.rad * sp * Math.cos(S.th), S.tgt.y + S.rad * sp * Math.sin(S.th), S.tgt.z + S.rad * Math.cos(S.ph));
+  S.cam.near = Math.max(0.02, S.rad / 400); S.cam.far = S.rad + S.size * 30; S.cam.updateProjectionMatrix();
+  S.cam.lookAt(S.tgt);
+  _dw3Need();
+}
+function _dw3Size(){
+  const S = _dw3; if(!S || !S.R) return;
+  const st = document.getElementById("dw3st"); if(!st) return;
+  const r = st.getBoundingClientRect(), w = Math.max(50, r.width), h = Math.max(50, r.height);
+  S.R.setSize(w, h, false); S.cam.aspect = w / h; S.cam.updateProjectionMatrix();
+  _dw3Apply();
+}
+window.dw3dView = function(k){
+  const S = _dw3; if(!S || !S.cam) return;
+  if(k === "top"){ S.ph = 0.012; S.th = -Math.PI / 2; }
+  else if(k === "iso"){ S.ph = 0.95; S.th = -Math.PI * 0.62; }
+  _dw3Fit();
+  _dw3Apply();
+};
+// Frame the building from the current direction: the nearest camera at which
+// all eight corners of its box are inside the picture (8 % margin), aimed so
+// the picture is centred — on an upright phone and a wide screen alike.
+function _dw3Fit(){
+  const S = _dw3, T = THREE, B = S.bb || {x0:-5, x1:5, y0:-5, y1:5, z1:3};
+  const sp = Math.sin(S.ph), f = new T.Vector3(-sp * Math.cos(S.th), -sp * Math.sin(S.th), -Math.cos(S.ph));
+  const r = new T.Vector3().crossVectors(f, new T.Vector3(0, 0, 1)).normalize(), up = new T.Vector3().crossVectors(r, f).normalize();
+  const c0 = new T.Vector3((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, B.z1 / 2);
+  const P = [];
+  for(const x of [B.x0, B.x1]) for(const y of [B.y0, B.y1]) for(const z of [0, B.z1]){ const v = new T.Vector3(x, y, z).sub(c0); P.push([v.dot(r), v.dot(up), v.dot(f)]); }
+  const tv = Math.tan(S.cam.fov * Math.PI / 360), th = tv * (S.cam.aspect || 1), mg = 0.92;
+  const span = (D, i, tn) => { let lo = -Infinity, hi = Infinity; P.forEach(p => { const w = mg * (p[2] + D) * tn; lo = Math.max(lo, p[i] - w); hi = Math.min(hi, p[i] + w); }); return [lo, hi]; };
+  const ok = D => { const a = span(D, 0, th), b = span(D, 1, tv); return a[0] <= a[1] && b[0] <= b[1]; };
+  const zmin = Math.min(...P.map(p => p[2]));
+  let lo = Math.max(0.5, -zmin + 0.3), hi = lo + 10;
+  while(!ok(hi) && hi < 1e6) hi *= 2;
+  for(let i = 0; i < 48; i++){ const mid = (lo + hi) / 2; if(ok(mid)) hi = mid; else lo = mid; }
+  const a = span(hi, 0, th), b = span(hi, 1, tv), ax = (a[0] + a[1]) / 2, by = (b[0] + b[1]) / 2;
+  S.tgt.copy(c0).addScaledVector(r, ax).addScaledVector(up, by);
+  S.rad = hi;
+}
+window.dw3dZoom = function(k){ const S = _dw3; if(!S) return; S.rad *= k; _dw3Apply(); };
+function _dw3Pan(dx, dy){
+  const S = _dw3, k = S.rad * Math.tan(S.cam.fov * Math.PI / 360) * 2 / Math.max(200, S.cv.clientHeight);
+  const rx = -Math.sin(S.th), ry = Math.cos(S.th), fx = -Math.cos(S.th), fy = -Math.sin(S.th);
+  S.tgt.x += (-dx * rx + dy * fx) * k; S.tgt.y += (-dx * ry + dy * fy) * k;
+  _dw3Apply();
+}
+function _dw3Down(ev){
+  const S = _dw3; if(!S) return;
+  ev.preventDefault();
+  try{ S.cv.setPointerCapture(ev.pointerId); }catch(e){}
+  S.ptr.set(ev.pointerId, [ev.clientX, ev.clientY]);
+  S.g = {pan:ev.pointerType === "mouse" && (ev.button === 2 || ev.button === 1 || ev.shiftKey)};
+  if(S.ptr.size === 2){ const [a, b] = [...S.ptr.values()]; S.g = {pinch:true, d0:Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m0:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r0:S.rad}; }
+}
+function _dw3Move(ev){
+  const S = _dw3; if(!S || !S.ptr.has(ev.pointerId)) return;
+  const prev = S.ptr.get(ev.pointerId), cur = [ev.clientX, ev.clientY];
+  S.ptr.set(ev.pointerId, cur);
+  const g = S.g || {};
+  if(g.pinch && S.ptr.size >= 2){
+    const [a, b] = [...S.ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mm = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    S.rad = g.r0 * g.d0 / dd;
+    _dw3Pan(mm[0] - g.m0[0], mm[1] - g.m0[1]); g.m0 = mm;
+    return;
+  }
+  const dx = cur[0] - prev[0], dy = cur[1] - prev[1];
+  if(g.pan) _dw3Pan(dx, dy);
+  else { S.th -= dx * 0.0085; S.ph -= dy * 0.0085; _dw3Apply(); }
+}
+function _dw3Up(ev){
+  const S = _dw3; if(!S) return;
+  S.ptr.delete(ev.pointerId);
+  if(S.ptr.size === 1){ S.g = {}; } else if(!S.ptr.size) S.g = null;
+}
+function _dw3Wheel(ev){ const S = _dw3; if(!S) return; ev.preventDefault(); S.rad *= Math.exp(ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0012)); _dw3Apply(); }
+// A sharp picture of the view as it is now.
+window.dw3dPng = async function(){
+  const S = _dw3; if(!S || !S.R) return;
+  const E = S.E;
+  if(!(E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting needs the Export or Edit drawings permission");
+  const w0 = S.cv.clientWidth, h0 = S.cv.clientHeight, pr = S.R.getPixelRatio();
+  const k = Math.min(3, 2400 / Math.max(w0, h0, 1));
+  let url = "";
+  try{
+    S.R.setPixelRatio(1); S.R.setSize(Math.round(w0 * k), Math.round(h0 * k), false);
+    S.R.render(S.scene, S.cam);
+    url = S.R.domElement.toDataURL("image/png");
+  } finally { S.R.setPixelRatio(pr); S.R.setSize(w0, h0, false); S.R.render(S.scene, S.cam); }
+  const bytes = _dwUnB64(url.split(",")[1] || "");
+  dwDownload(new Blob([bytes], {type:"image/png"}), dwFileBase(S.d) + " 3D.png", "image/png");
+  saveToast("3D picture exported ✓");
+};
+
+Object.assign(window, {dw3dOpen, dw3dClose});

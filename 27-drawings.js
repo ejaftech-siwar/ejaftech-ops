@@ -1,4 +1,4 @@
-// Girêk — ELV Drawings (v292) · core
+// Girêk — ELV Drawings (v292, building v293) · core
 // ═══════════════════════════════════════════════════════════════════════════
 //  ELV DRAWINGS
 //  AutoCAD stays the tool for the building. This module is where the ELV
@@ -7,11 +7,15 @@
 //  to the real devices in Assets, followed through installation by the
 //  technicians, and exported as drawings, schedules and CAD files.
 //
-//  Three modules:
+//  Six modules:
 //    27-drawings.js   this file — catalogue, storage, DXF/PDF/image import,
 //                     the Drawings screen, field marks and links to Assets.
 //    28-dwg-editor.js the full-screen editor.
 //    29-dwg-export.js PDF, SVG, PNG/JPG, DXF and Excel output.
+//    30-dwg-arch.js   v293: the building — walls, doors, windows, rooms,
+//                     dimensions, grid, columns, stairs, fixtures.
+//    31-dwg-build.js  v293: the Build tools in the editor.
+//    32-dwg-threed.js v293: the 3D view.
 //
 //  Coordinates are the drawing's own: a DXF keeps its AutoCAD coordinates
 //  and units, so what is exported back to DXF lands exactly on the original
@@ -299,6 +303,8 @@ function dwStripW(pw){ return pw >= 800 ? 180 : pw >= 580 ? 150 : pw >= 410 ? 11
 function dwRefExt(d){
   const b = d && d.bg, e = b && b.ext;
   if(e && isFinite(e.minX) && e.maxX > e.minX && e.maxY > e.minY) return e;
+  // v293: a building drawn on a blank sheet sets the sheet around itself
+  if(d && !(d.frame && d.frame.maxX > d.frame.minX) && typeof dwHasArch === "function" && dwHasArch(d)){ const c = dwContentExt(d); if(c) return c; }
   const f0 = d && d.frame, u = dwUpm(d) || 1;
   const f = (f0 && f0.maxX > f0.minX && f0.maxY > f0.minY) ? {...f0} : {minX:0, minY:0, maxX:60 * u, maxY:40 * u};
   // a blank sheet grows to hold what was drawn on it, in whole 10 m steps so
@@ -307,6 +313,7 @@ function dwRefExt(d){
     const add = (x, y) => { if(!isFinite(x) || !isFinite(y)) return; f.minX = Math.min(f.minX, x); f.maxX = Math.max(f.maxX, x); f.minY = Math.min(f.minY, y); f.maxY = Math.max(f.maxY, y); };
     (d.items || []).forEach(it => add(Number(it.x), Number(it.y)));
     (d.cables || []).concat(d.zones || []).forEach(c => { const p = c.pts || []; for(let i = 0; i < p.length; i += 2) add(p[i], p[i + 1]); });
+    if(typeof dwArchPts === "function") dwArchPts(d, add);
     const st = 10 * u, sn = v => Math.floor(v / st) * st, sx = v => Math.ceil(v / st) * st;
     f.minX = sn(f.minX - 2 * u); f.minY = sn(f.minY - 2 * u); f.maxX = sx(f.maxX + 2 * u); f.maxY = sx(f.maxY + 2 * u);
   }
@@ -372,8 +379,11 @@ function dwCoverage(it, d){
     const outer = dwCovDist(it, L[i].ppm, d).plan * u;
     const inner = i + 1 < L.length ? dwCovDist(it, L[i + 1].ppm, d).plan * u : 0;
     if(outer <= 0 || outer <= inner) continue;
-    out.push({lvl:L[i], outer, inner, poly:dwBand(c[0], c[1], inner, outer, a0, sweep, full)});
+    out.push({lvl:L[i], outer, inner, poly:null});
   }
+  // v293: walls stop the view (doors, windows and glass do not)
+  const sight = out.length && (d.walls || []).length && typeof dwSightBands === "function" ? dwSightBands(d, c, a0, sweep, full, out.map(b => [b.outer, b.inner])) : null;
+  out.forEach((b, i) => { b.poly = sight ? sight[i] : dwBand(c[0], c[1], b.inner, b.outer, a0, sweep, full); });
   return out;
 }
 function dwArcPts(cx, cy, r, a0, sweep, n){
@@ -529,12 +539,15 @@ function dwItemPrims(it, d, opt){
     const ca = Math.cos(a * Math.PI / 180), sa = Math.sin(a * Math.PI / 180);
     const X = (px, py) => x + R * (px * ca - py * sa), Y = (px, py) => y + R * (px * sa + py * ca);
     const frame = (x1, y1, x2, y2) => out.push({t:"p", pts:[X(x1, y1), Y(x1, y1), X(x2, y2), Y(x2, y2)], z:false, st:col, lw:0.5});
-    frame(0, -0.95, 0, 0.95);
-    // the leaf, open inwards, and its swing
-    const sw = dwArcPts(0, -0.95, 1.9, 90, 90, 18), pts = [];
-    for(let i = 0; i < sw.length; i += 2) pts.push(X(sw[i], sw[i + 1]), Y(sw[i], sw[i + 1]));
-    out.push({t:"p", pts, z:false, st:col, lw:0.18, dash:[1, 0.8]});
-    out.push({t:"p", pts:[X(0, -0.95), Y(0, -0.95), X(-1.9, -0.95), Y(-1.9, -0.95)], z:false, st:col, lw:0.25});
+    // v293: a door set on a drawn door uses that door's leaf and swing
+    if(!(it.p && it.p.host)){
+      frame(0, -0.95, 0, 0.95);
+      // the leaf, open inwards, and its swing
+      const sw = dwArcPts(0, -0.95, 1.9, 90, 90, 18), pts = [];
+      for(let i = 0; i < sw.length; i += 2) pts.push(X(sw[i], sw[i + 1]), Y(sw[i], sw[i + 1]));
+      out.push({t:"p", pts, z:false, st:col, lw:0.18, dash:[1, 0.8]});
+      out.push({t:"p", pts:[X(0, -0.95), Y(0, -0.95), X(-1.9, -0.95), Y(-1.9, -0.95)], z:false, st:col, lw:0.25});
+    }
     dwDoorParts(it).forEach(p => dwSymPrims(p.k, X(p.x, p.y), Y(p.x, p.y), R * p.s, a + (p.a || 0), col, out, {lw:0.2}));
   } else if(K.rack){
     const p = it.p || {}, u = dwUpm(d) || (R / 0.3);
@@ -1626,13 +1639,15 @@ function dwCardHTML(d){
   const sys = DW_SYS_ORDER.filter(s => sc[s]).map(s => `<span class="dw-chip" style="--c:${DW_SYS[s].c}"><i></i>${DW_SYS[s].lb} ${sc[s]}</span>`).join("");
   const where = [d.area, d.site].filter(Boolean).join(" · ");
   const bgLb = d.bg && d.bg.kind ? ({dxf:"DXF", pdf:"PDF", img:"Picture"}[d.bg.kind] || "") : "";
+  const nw = (d.walls || []).filter(w => w.ty !== "sep").length, nr = (d.rooms || []).length;
+  const bld = nw || nr ? `<span class="dw-chip" style="--c:#5F6E82"><i></i>Building${nr ? ` · ${nr} room${nr === 1 ? "" : "s"}` : ` · ${nw} wall${nw === 1 ? "" : "s"}`}</span>` : "";
   return `<div class="dw-card" role="button" tabindex="0" onclick="dwOpen(${jsArg(d.id)})" onkeydown="if(event.key==='Enter')dwOpen(${jsArg(d.id)})">
     <div class="dw-card-top"><span class="dw-no">${escapeHtml(d.sheetNo || "—")}</span>${d.rev ? `<span class="dw-rev">Rev ${escapeHtml(d.rev)}</span>` : ""}
       <span class="dw-stp" style="--c:${st.c}">${st.lb}</span>
       <button type="button" class="dw-more" aria-label="More" onclick="event.stopPropagation();dwCardMenu(${jsArg(d.id)})">⋯</button></div>
     <div class="dw-card-t">${escapeHtml(dwTitleOf(d))}</div>
     ${where || d.lvl ? `<div class="dw-card-m">${escapeHtml([where, d.lvl ? "Level " + d.lvl : ""].filter(Boolean).join(" · "))}</div>` : ""}
-    ${sys ? `<div class="dw-chips">${sys}</div>` : `<div class="dw-card-m" style="font-style:italic">No devices yet</div>`}
+    ${sys || bld ? `<div class="dw-chips">${bld}${sys}</div>` : `<div class="dw-card-m" style="font-style:italic">No devices yet</div>`}
     ${pr.n ? `<div class="dw-prog" title="${pr.by.commissioned} of ${pr.n} commissioned"><div style="width:${pr.pct}%"></div></div>
       <div class="dw-card-f"><span>${pr.pct}% installed · ${pr.by.commissioned}/${pr.n} commissioned</span></div>` : ""}
     <div class="dw-card-f"><span>${bgLb ? bgLb + " · " : ""}${d.updatedAt ? "Updated " + fmtDate(String(d.updatedAt).slice(0, 10)) : ""}${d.updatedBy ? " · " + escapeHtml(d.updatedBy) : ""}</span></div>

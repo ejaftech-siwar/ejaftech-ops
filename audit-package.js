@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -620,6 +620,14 @@ head("11. FEATURE PRESERVATION");
     ["vector PDF writer","class DwPdf"], ["DXF R12 writer with blocks","class DwDxf"], ["drawing sheet with title block","function dwComposeSheet"],
     ["drawing schedules to Excel","async function dwExcel"], ["rack elevation","function dwPaintRack"], ["pole detail","function dwPaintPole"],
     ["requests show the device on its drawing","function dwDeviceChip"],
+    ["walls with mitred L/T/X joins","function _dwaBuild"], ["doors and windows cut their wall","function _dwaOpenPrims"],
+    ["rooms found from the walls","function dwArchFaces"], ["room areas follow the walls","function dwRoomInfo"],
+    ["dimensions (ISO 129) and wall chains","function dwDimPrims"], ["structural grid with bubbles","function _dwaGridPrims"],
+    ["stairs, lifts, sanitary, furniture","function _dwaFxPrims"], ["camera views stop at walls","function dwSightBands"],
+    ["building on NCS CAD layers","function dwArchDxf"], ["room, door and window schedules","function dwArchSheets"],
+    ["Build tool bar","function dwArchToolsHTML"], ["walls typed to length and angle","window.dwAWallBy"],
+    ["snapping to ends, faces, grid, background","function dwASnap"], ["door set on a drawn door","window.dwAAcsMake"],
+    ["structural grid generator","window.dwGridGenGo"], ["3D view","window.dw3dOpen"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

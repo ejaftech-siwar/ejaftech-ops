@@ -1,6 +1,6 @@
 const DW_HELV = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584,0,556,0,222,556,333,1000,556,556,333,1000,667,333,1000,0,611,0,0,222,222,333,333,350,556,1000,333,1000,500,333,944,0,500,667,278,333,556,556,556,556,260,556,333,737,370,556,584,333,737,333,400,584,333,333,333,556,537,278,333,333,365,556,834,834,834,611,667,667,667,667,667,667,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,500,556,556,556,556,278,278,278,278,556,556,556,556,556,556,556,584,611,556,556,556,556,500,556,500];
 const DW_HELVB = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584,0,556,0,278,556,500,1000,556,556,333,1000,667,333,1000,0,611,0,0,278,278,500,500,350,556,1000,333,1000,556,333,944,0,500,667,278,333,556,556,556,556,280,556,333,737,370,556,584,333,737,333,400,584,333,333,333,611,556,278,333,333,365,556,834,834,834,611,722,722,722,722,722,722,1000,722,667,667,667,667,278,278,278,278,722,722,778,778,778,778,778,584,778,722,722,722,722,667,667,611,556,556,556,556,556,556,889,556,556,556,556,556,278,278,278,278,611,611,611,611,611,611,611,584,611,611,611,611,611,556,611,556];
-// Girêk — ELV Drawings (v292) · export
+// Girêk — ELV Drawings (v293) · export
 // ═══════════════════════════════════════════════════════════════════════════
 //  EXPORT: PDF · SVG · PNG / JPG · DXF · Excel
 //  One drawing routine (dwComposeSheet) paints the sheet onto a "painter";
@@ -329,6 +329,7 @@ class DwDxf {
     if(vaa) g(a, 73, vaa);
   }
   poly(pts, closed, L, opt){ if(!pts || pts.length < 4) return; for(let i = 0; i < pts.length; i += 2) this.grow(pts[i], pts[i + 1]); this.ents.push(a => this.polyEnt(a, pts, closed, L, opt && opt.color, opt && opt.lt)); }
+  line(x1, y1, x2, y2, L, opt){ if(![x1, y1, x2, y2].every(isFinite)) return; this.grow(x1, y1); this.grow(x2, y2); this.ents.push(a => { const g = DwDxf.g, N = DwDxf.num; g(a, 0, "LINE"); g(a, 8, L); if(opt && opt.lt) g(a, 6, opt.lt); if(opt && opt.color != null) g(a, 62, opt.color); g(a, 10, N(x1)); g(a, 20, N(y1)); g(a, 30, "0.0"); g(a, 11, N(x2)); g(a, 21, N(y2)); g(a, 31, "0.0"); }); }
   circ(x, y, r, L, opt){ this.grow(x - r, y - r); this.grow(x + r, y + r); this.ents.push(a => { const g = DwDxf.g, N = DwDxf.num; g(a, 0, "CIRCLE"); g(a, 8, L); if(opt && opt.color != null) g(a, 62, opt.color); g(a, 10, N(x)); g(a, 20, N(y)); g(a, 30, "0.0"); g(a, 40, N(r)); }); }
   solid(pts, L, opt){ // 3 or 4 points, as AutoCAD orders them (1,2,4,3)
     if(pts.length < 6) return;
@@ -437,6 +438,12 @@ function dwPaintPrims(P, prims, xf){
   for(const p of prims){
     if(p.t === "p"){ P.style({stroke:p.st || null, fill:p.fi || null, lw:p.lw || 0.25, dash:p.dash || null, op:p.op == null ? 1 : p.op}); P.path([mp(p.pts)], !!p.z); }
     else if(p.t === "m"){ P.style({stroke:p.st || null, fill:p.fi || null, lw:p.lw || 0.1, op:p.op == null ? 1 : p.op, eo:true}); P.path(p.sub.map(mp), true); }
+    else if(p.t === "l"){
+      if(!p.segs || p.segs.length < 4) continue;
+      const subs = [];
+      for(let i = 0; i + 3 < p.segs.length; i += 4) subs.push([xf.X(p.segs[i]), xf.Y(p.segs[i + 1]), xf.X(p.segs[i + 2]), xf.Y(p.segs[i + 3])]);
+      P.style({stroke:p.st || DW_INK, lw:p.lw || 0.25, dash:p.dash || null}); P.path(subs, false);
+    }
     else if(p.t === "c"){ P.style({stroke:p.st || null, fill:p.fi || null, lw:p.lw || 0.25}); P.circle(xf.X(p.x), xf.Y(p.y), p.r * xf.k); }
     else if(p.t === "x"){ const sz = p.h * xf.k; if(sz >= 0.45) P.text(p.s, xf.X(p.x), xf.Y(p.y), {size:sz, bold:!!p.b, al:p.al, va:p.va, rot:p.r || 0, color:p.co || DW_INK, halo:!!p.halo}); }
   }
@@ -485,6 +492,7 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   const sysOn = s => !V.sys || V.sys[s] !== false;
   P.clip(A.x, A.y, A.w, A.h);
   if(o.bg !== false) dwPaintBg(P, d, bg, xf, A, {hide:V.lay});
+  if(o.arch !== false && typeof dwArchPrims === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwPaintPrims(P, dwArchPrims(d, {view:V, hatch:true}), xf); }
   if(V.zones !== false) (d.zones || []).forEach(z => dwPaintPrims(P, dwZonePrims(z, d), xf));
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && K.cam && sysOn("cctv") && !(it.p && it.p.nocov)) dwPaintPrims(P, dwCovPrims(it, d), xf); });
   if(o.cab !== false) (d.cables || []).forEach(c => dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf));
@@ -711,11 +719,13 @@ function dwComposeExtra(P, d, kind, chunk, opt){
   const dd = Object.assign({}, d, {paper});
   const G = dwSheetGeom(dd, paper), f = G.f;
   P.page(G.W, G.H);
-  const title = kind === "sched" ? "Device schedule" : kind === "rack" ? "Rack elevations" : "Pole details";
-  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:kind === "sched" ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
+  const title = {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule"}[kind] || "Schedule";
+  const table = kind === "sched" || kind === "rooms" || kind === "opens";
+  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:table ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
   const A = G.area;
   P.text(title.toUpperCase(), A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY});
   if(kind === "sched") dwPaintScheduleRows(P, d, chunk, A, f);
+  else if(kind === "rooms" || kind === "opens") dwPaintTable(P, DW_ASCHED_COLS[kind], chunk, A, f);
   else if(kind === "rack"){
     const n = chunk.length, cw = (A.w - 8) / Math.max(n, 2);
     chunk.forEach((it, i) => dwPaintRack(P, it, d, A.x + 4 + cw * i, A.y + 4, cw - 6, A.h - 18));
@@ -739,8 +749,9 @@ function dwPaintScheduleRows(P, d, rows, A, f){
   y -= rh;
   rows.forEach((it, i) => {
     const p = it.p || {}, K = dwKind(it.k), st = dwStatusOf(d.id, it.id);
+    const c0 = dwItemCenter(it, d), room = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, c0[0], c0[1]) : null;
     const cells = [it.tag, DW_SYS[K.sys].lb, K.lb, p.m, p.ip || (p.addr ? [p.loop, p.addr].filter(Boolean).join("/") : ""),
-      p.z || p.zone || [d.area, d.site].filter(Boolean).join(" · "), DW_MARK[st].lb];
+      p.z || p.zone || (room ? dwRoomLabel(room) : "") || [d.area, d.site].filter(Boolean).join(" · "), DW_MARK[st].lb];
     if(i % 2){ P.style({fill:"#F7F9FC", stroke:null}); P.path([[x0, y - rh, x0 + w, y - rh, x0 + w, y, x0, y]], true); }
     let xx = x0;
     cells.forEach((v, k) => { P.text(dwFitText(v || "", cols[k][1] * w - 3, sz, k === 0), xx + 1.5, y - rh + 1.6 * f, {size:sz, bold:k === 0, color:k === 6 ? DW_MARK[st].c : DW_INK}); xx += cols[k][1] * w; });
@@ -871,6 +882,7 @@ function dwPoleSVG(it, d, opt){
 const _dwUnitD = {upm:1, scale:1000, sym:2, txt:1, items:[]};
 function _dwPrimDxf(W, P, L, lt){
   if(P.t === "p") W.poly(P.pts, !!P.z, L, {lt});
+  else if(P.t === "l"){ for(let i = 0; i + 3 < P.segs.length; i += 4) W.line(P.segs[i], P.segs[i + 1], P.segs[i + 2], P.segs[i + 3], L, {lt}); }
   else if(P.t === "m") P.sub.forEach(s => W.poly(s, true, L));
   else if(P.t === "c") W.circ(P.x, P.y, P.r, L);
   else if(P.t === "x") W.text(P.s, P.x, P.y, P.h * 0.72, P.r || 0, P.al, P.va, L);
@@ -887,6 +899,8 @@ function dwDxfModel(d, bg, opt){
       Lr.texts.forEach(t => W.text(t.s, t.x + ox, t.y + oy, t.h * 0.72, t.r || 0, t.al, t.va, L));
     });
   }
+  // the building, on National CAD Standard layers (A-WALL, A-DOOR, S-GRID …)
+  if(o.arch !== false && typeof dwArchDxf === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwArchDxf(W, d, {view:o.view}); }
   // zones and coverage under the devices
   (d.zones || []).forEach(z => { const Z = (z.t || "zone").toUpperCase(); const L = W.layer("ELV-AREA-" + Z, dwNearestAci((DW_ZONE_KIND[z.t] || DW_ZONE_KIND.zone).c)); dwZonePrims(z, d).forEach(P => _dwPrimDxf(W, P, L)); });
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => {
@@ -976,11 +990,12 @@ async function dwExcel(d, fname){
   };
   const items = (d.items || []).slice().sort((a, b) => DW_SYS_ORDER.indexOf(dwSysOf(a)) - DW_SYS_ORDER.indexOf(dwSysOf(b)) || String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
   const devOf = it => it.dev ? (state.devices || []).find(x => x.id === it.dev) : null;
-  sheet("Devices", "Device schedule", ["Tag", "System", "Type", "Model", "IP address", "Switch", "Port", "VLAN", "Zone", "Loop / address", "Mount height (m)", "Location", "Asset serial", "Status on site", "Notes"],
+  const roomOf = it => { if(typeof dwRoomOfPt !== "function") return ""; const c = dwItemCenter(it, d), r = dwRoomOfPt(d, c[0], c[1]); return r ? dwRoomLabel(r) : ""; };
+  sheet("Devices", "Device schedule", ["Tag", "System", "Type", "Model", "IP address", "Switch", "Port", "VLAN", "Zone", "Loop / address", "Mount height (m)", "Room", "Location", "Asset serial", "Status on site", "Notes"],
     items.map(it => { const p = it.p || {}, K = dwKind(it.k), dv = devOf(it);
       return [it.tag || "", DW_SYS[K.sys].lb, K.lb + (K.door ? ` (${Object.entries(dwDoorBom(it)).map(([k, v]) => DW_KINDS[k].lb + (v > 1 ? " ×" + v : "")).join(", ")})` : ""),
         p.m || "", p.ip || "", p.sw || "", p.port || "", p.vlan || "", p.z || p.zone || "", [p.loop, p.addr].filter(Boolean).join(" / "),
-        K.cam && p.h != null ? Number(p.h) : "", [d.area, d.site].filter(Boolean).join(" · "), dv ? (dv.serialNumber || "") : "",
+        K.cam && p.h != null ? Number(p.h) : "", roomOf(it), [d.area, d.site].filter(Boolean).join(" · "), dv ? (dv.serialNumber || "") : "",
         DW_MARK[dwStatusOf(d.id, it.id)].lb, p.note || (p.dname ? "Door: " + p.dname : "")]; }));
   sheet("BOQ", "Bill of quantities", ["Item", "Description", "Model", "System", "Unit", "Qty"], dwBoqRows(d));
   if(dwUpm(d)) sheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Slack %", "To order (m)"],
@@ -1012,6 +1027,7 @@ async function dwExcel(d, fname){
   items.filter(it => dwSysOf(it) === "ids").forEach(it => { const z = (it.p || {}).z || "—"; (zones[z] = zones[z] || []).push(it.tag || ""); });
   const zrows = Object.keys(zones).sort().map(z => [z, ((d.zones || []).find(x => x.t === "zone" && String(x.lb || "").split(/\s+/)[0] === z) || {}).lb || "", zones[z].length, zones[z].join(", ")]);
   sheet("Zones", "Intrusion zones", ["Zone", "Area on the drawing", "Devices", "Tags"], zrows);
+  if(typeof dwArchSheets === "function") dwArchSheets(d, sheet);
   sheet("Revisions", "Revisions", ["Rev", "Date", "Description", "By", "Checked", "Approved"], (d.revs || []).map(r => [r.r, r.d, r.desc, r.by || "", r.chk || "", r.app || ""]));
   if(!n){ toast("Nothing to put in a spreadsheet yet"); return false; }
   xlSave(wb, fname);
@@ -1032,7 +1048,7 @@ function dwDownload(data, name, mime){
   document.body.appendChild(a); a.click();
   setTimeout(() => { try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} }, 5000);
 }
-window._dwEx = window._dwEx || {f:"pdf", paper:"", scale:null, dpi:200, bg:true, cov:true, cab:true, lbl:true, status:false, sched:true, racks:true, poles:true, dxf:"model", dxfBg:false};
+window._dwEx = window._dwEx || {f:"pdf", paper:"", scale:null, dpi:200, bg:true, cov:true, cab:true, lbl:true, status:false, sched:true, racks:true, poles:true, dxf:"model", dxfBg:false, arch:true, rooms:true, opens:true};
 window.dwExportOpen = function(){
   const E = _dwE; if(!E) return;
   if(!(E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting drawings needs the Export or Edit drawings permission");
@@ -1049,11 +1065,14 @@ function dwExportOpts(){
   const E = _dwE, d = E.d, X = window._dwEx;
   const ck = (k, lb, note) => `<label class="dw-tg"><input type="checkbox" ${X[k] ? "checked" : ""} onchange="window._dwEx.${k}=this.checked"><span>${lb}${note ? `<em>${note}</em>` : ""}</span></label>`;
   const racks = d.items.filter(x => dwKind(x.k) && dwKind(x.k).rack).length, poles = d.items.filter(x => dwKind(x.k) && dwKind(x.k).pole).length;
+  const arch = typeof dwHasArch === "function" && dwHasArch(d), nRooms = (d.rooms || []).length, nOpens = (d.opens || []).length;
+  if(X.arch == null) X.arch = true;
   const sheetOpts = `<div class="dw-2"><div><label class="dw-lbl">Sheet</label><select onchange="window._dwEx.paper=this.value;dwExportPx()">${Object.keys(DW_PAPER).map(p => `<option ${p === X.paper ? "selected" : ""}>${p}</option>`).join("")}</select></div>
     <div><label class="dw-lbl">Scale</label><select onchange="window._dwEx.scale=Number(this.value)">${DW_SCALES.map(n => `<option value="${n}" ${n === Number(X.scale) ? "selected" : ""}>${n ? "1 : " + n : "Fit to sheet"}</option>`).join("")}</select></div></div>
     ${X.scale && !dwUpm(d) ? `<div class="dw-warn">The drawing is not calibrated — it will be fitted to the sheet.</div>` : ""}
-    <div class="dw-tgs">${ck("bg", "Background")}${ck("cov", "Camera coverage")}${ck("cab", "Cable routes")}${ck("lbl", "Tags & labels")}${ck("status", "Colour by progress")}</div>`;
-  if(X.f === "pdf") return sheetOpts + `<div class="dw-sh">Extra sheets</div><div class="dw-tgs">${ck("sched", "Device schedule", String(d.items.length))}${racks ? ck("racks", "Rack elevations", String(racks)) : ""}${poles ? ck("poles", "Pole details", String(poles)) : ""}</div>
+    <div class="dw-tgs">${ck("bg", "Background")}${arch ? ck("arch", "Building") : ""}${ck("cov", "Camera coverage")}${ck("cab", "Cable routes")}${ck("lbl", "Tags & labels")}${ck("status", "Colour by progress")}</div>`;
+  const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "");
+  if(X.f === "pdf") return sheetOpts + `${extra ? `<div class="dw-sh">Extra sheets</div><div class="dw-tgs">${extra}</div>` : ""}
     <div class="dw-note">Vector PDF at the exact sheet size, with title block, legend, revisions, north arrow and scale bar.</div>`;
   if(X.f === "png" || X.f === "jpg") return sheetOpts + `<label class="dw-lbl">Resolution</label><select onchange="window._dwEx.dpi=Number(this.value);dwExportPx()">${[100, 150, 200, 300].map(v => `<option value="${v}" ${v === X.dpi ? "selected" : ""}>${v} dpi</option>`).join("")}</select><div class="dw-note" id="dwExPx"></div>`;
   if(X.f === "svg") return sheetOpts + `<div class="dw-note">Vector picture of the sheet — opens in a browser, Illustrator or Inkscape.</div>`;
@@ -1061,9 +1080,9 @@ function dwExportOpts(){
       <label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "model" ? "checked" : ""} onchange="window._dwEx.dxf='model';dwExportOpen()"><span>The plan, in the drawing's own coordinates<em>blocks on ELV layers</em></span></label>
       ${poles ? `<label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "poles" ? "checked" : ""} onchange="window._dwEx.dxf='poles';dwExportOpen()"><span>Pole details<em>mm</em></span></label>` : ""}
       ${racks ? `<label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "racks" ? "checked" : ""} onchange="window._dwEx.dxf='racks';dwExportOpen()"><span>Rack elevations<em>mm</em></span></label>` : ""}</div>
-    ${X.dxf === "model" ? `<div class="dw-tgs">${ck("cov", "Camera coverage")}${ck("lbl", "Tags & labels")}${E.bg && E.bg.kind === "dxf" ? ck("dxfBg", "Include the background layers") : ""}</div>
-    <div class="dw-note">${d.bg && d.bg.kind === "dxf" ? "Same coordinates as your DXF: paste it into the original drawing with <b>Paste to original coordinates</b>, or attach it as an Xref at 0,0." : "Coordinates are " + (d.bg ? "the picture's pixels" : "metres") + "."} DXF R12 — opens in every AutoCAD version, BricsCAD and LibreCAD.</div>` : ""}`;
-  return `<div class="dw-note">One workbook: device schedule, bill of quantities, cable schedule, IP plan, camera coverage, racks and their contents, patch-panel labels, intrusion zones and revisions. Empty sheets and columns are left out.</div>`;
+    ${X.dxf === "model" ? `<div class="dw-tgs">${arch ? ck("arch", "Building", "NCS layers") : ""}${ck("cov", "Camera coverage")}${ck("lbl", "Tags & labels")}${E.bg && E.bg.kind === "dxf" ? ck("dxfBg", "Include the background layers") : ""}</div>
+    <div class="dw-note">${arch ? "Walls, doors, windows, rooms, dimensions, grid, columns, stairs and fixtures go on the US National CAD Standard layers (A-WALL, A-DOOR, A-GLAZ, A-AREA, S-GRID …). " : ""}${d.bg && d.bg.kind === "dxf" ? "Same coordinates as your DXF: paste it into the original drawing with <b>Paste to original coordinates</b>, or attach it as an Xref at 0,0." : "Coordinates are " + (d.bg ? "the picture's pixels" : "metres") + "."} DXF R12 — opens in every AutoCAD version, BricsCAD and LibreCAD.</div>` : ""}`;
+  return `<div class="dw-note">One workbook: device schedule, bill of quantities, cable schedule, IP plan, camera coverage, racks and their contents, patch-panel labels, intrusion zones${arch ? ", rooms, doors, windows, wall quantities and building items" : ""} and revisions. Empty sheets and columns are left out.</div>`;
 }
 window.dwExportPx = function(){
   const X = window._dwEx, el = document.getElementById("dwExPx"); if(!el) return;
@@ -1094,6 +1113,13 @@ function dwPdfPlan(d, X){
   const G = dwSheetGeom(d, X.paper), per = Math.max(5, Math.floor((G.area.h - 22) / (5.2 * G.f)) - 1);
   const rows = dwScheduleRowsOf(d, {view:X.view});
   if(X.sched && rows.length) for(let i = 0; i < rows.length; i += per) pages.push({k:"sched", c:rows.slice(i, i + per)});
+  if(X.arch !== false && typeof dwArchSchedRows === "function"){
+    ["rooms", "opens"].forEach(k => {
+      if(X[k] === false || !(d[k] || []).length) return;
+      const R = dwArchSchedRows(d, k);
+      for(let i = 0; i < R.length; i += per) pages.push({k, c:R.slice(i, i + per)});
+    });
+  }
   const racks = d.items.filter(x => dwKind(x.k) && dwKind(x.k).rack), poles = d.items.filter(x => dwKind(x.k) && dwKind(x.k).pole);
   if(X.racks) for(let i = 0; i < racks.length; i += 4) pages.push({k:"rack", c:racks.slice(i, i + 4)});
   if(X.poles) for(let i = 0; i < poles.length; i += 3) pages.push({k:"pole", c:poles.slice(i, i + 3)});
@@ -1103,7 +1129,7 @@ function dwPdfPlan(d, X){
 async function dwBuildExport(d, bg, X){
   const base = dwFileBase(d);
   const opt = {paper:X.paper || d.paper || "A1", scale:Number(X.scale) || 0, bg:X.bg !== false, cov:X.cov !== false, cab:X.cab !== false,
-    lbl:X.lbl !== false, status:!!X.status, view:X.view || {}};
+    lbl:X.lbl !== false, status:!!X.status, view:X.view || {}, arch:X.arch !== false};
   if(X.f === "pdf"){
     const P = new DwPdf(), pages = dwPdfPlan(d, X);
     pages.forEach((pg, i) => {
@@ -1129,7 +1155,7 @@ async function dwBuildExport(d, bg, X){
       for(let i = 0; i < list.length; i += per) dwComposeExtra(P, d, X.dxf === "poles" ? "pole" : "rack", list.slice(i, i + per), {paper:opt.paper, sheet:`${i / per + 1} / ${n}`});
       return {data:P.end(), name:base + (X.dxf === "poles" ? " poles" : " racks") + ".dxf", mime:"application/dxf"};
     }
-    return {data:dwDxfModel(d, bg, {cov:opt.cov, lbl:opt.lbl, bg:!!X.dxfBg}), name:base + ".dxf", mime:"application/dxf"};
+    return {data:dwDxfModel(d, bg, {cov:opt.cov, lbl:opt.lbl, bg:!!X.dxfBg, arch:opt.arch, view:opt.view}), name:base + ".dxf", mime:"application/dxf"};
   }
   return null;
 }

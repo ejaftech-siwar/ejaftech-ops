@@ -2197,10 +2197,13 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
   .dw-ed.has-panel .dw-panel{position:absolute;right:12px;top:calc(62px + env(safe-area-inset-top,0px));bottom:74px;width:370px;max-height:none;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-lg);z-index:3}
   .dw-ed.has-panel .dw-zm{right:394px}
 }
-.dw-tools{flex:0 0 auto;display:flex;gap:2px;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);overflow-x:auto}
-.dw-tb{flex:1 0 54px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;border:none;background:transparent;color:var(--muted);border-radius:10px;cursor:pointer;font:inherit}
-.dw-tb span{font-size:18px;line-height:22px}
-.dw-tb b{font-size:10.5px;font-weight:600}
+.dw-tools{flex:0 0 auto;display:flex;gap:1px;padding:4px 2px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);overflow-x:auto}
+.dw-tb{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 1px;border:none;background:transparent;color:var(--muted);border-radius:10px;cursor:pointer;font:inherit}
+.dw-tb span{font-size:18px;line-height:22px;height:22px;display:flex;align-items:center;justify-content:center}
+.dw-tb span svg{display:block}
+.dw-tb b{font-size:9.5px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dw-tb.sw{flex:0 0 auto;min-width:42px;padding:5px 3px;background:#EEF3FB;color:#1B3A6B;margin-right:2px}
+[data-theme="dark"] .dw-tb.sw{background:#1B2740;color:#BFD3FF}
 .dw-tb.on{background:var(--info-bg);color:var(--info-ink)}
 .dw-tb.on b{font-weight:800}
 /* panel content */
@@ -2349,3 +2352,35 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-card-f{font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
 .dw-onchip{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:11px;font-weight:700;color:#03308B;background:#EEF4FF;border:1px solid #C9DAF5;border-radius:999px;padding:2px 9px;margin-top:4px;cursor:pointer}
 [data-theme="dark"] .dw-onchip{color:#BFD3FF;background:#1B2740;border-color:#2E3F60}
+
+/* ═══ v293: BUILD TOOLS AND THE 3D VIEW ═════════════════════════════════════ */
+/* typed lengths in the hint bar */
+.dw-hint .dw-num{display:flex;align-items:center;gap:5px;flex:0 1 auto;min-width:0;font-weight:700}
+.dw-hint input{font:inherit;font-size:13px;width:64px;min-height:32px;padding:4px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.45);background:#fff;color:#1A1A2E;box-sizing:border-box}
+/* choice chips in the Build panels */
+.dw-chx{display:flex;gap:5px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.dw-chx::-webkit-scrollbar{display:none}
+.dw-chx button{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:700;padding:7px 11px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;min-height:34px;white-space:nowrap}
+.dw-chx button.on{border-color:#2E5FA3;background:var(--info-bg);color:var(--info-ink)}
+.dw-chx button i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.18)}
+.dw-chx button:disabled{opacity:.6;cursor:default}
+/* the swatch at the head of a wall, door or room panel */
+.dw-wsw{flex:0 0 auto;width:28px;height:14px;border-radius:3px;border:1.5px solid #1A1A2E;background:repeating-linear-gradient(45deg,#fff 0 3px,#5F6E82 3px 4px)}
+.dw-wsw.part{background:#D8DDE3}
+.dw-wsw.conc{background:repeating-linear-gradient(45deg,transparent 0 3px,#5F6E82 3px 4px),repeating-linear-gradient(-45deg,#fff 0 3px,#5F6E82 3px 4px)}
+.dw-wsw.glass{background:#DDEFFA;border-color:#2B6CB0}
+.dw-wsw.sep{background:#fff;border-style:dashed;border-color:#5F6E82}
+.dw-wsw.door{background:#fff;border-radius:0 12px 0 0}
+.dw-wsw.room{background:var(--c);border-color:#5F6E82}
+/* the 3D button on the zoom stack */
+.dw-zm .dw-3d{font-size:13px;font-weight:800;background:#1B3A6B;color:#fff;border-color:#1B3A6B}
+/* the 3D view: above the editor (195), below its panels (197) and the toasts */
+.dw3{position:fixed;inset:0;z-index:196;display:flex;flex-direction:column;background:#E9EEF3;padding-top:env(safe-area-inset-top,0px);-webkit-user-select:none;user-select:none}
+.dw3-stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+.dw3-stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.dw3-msg{position:absolute;left:12px;right:12px;top:12px;font-size:13px;color:#1A1A2E;background:rgba(255,255,255,.9);border-radius:10px;padding:10px 12px}
+.dw3-msg:empty{display:none}
+.dw3-bar{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+.dw3-bar button{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;min-height:34px;white-space:nowrap}
+.dw3-bar button.on{border-color:#2E5FA3;background:var(--info-bg);color:var(--info-ink)}
+.dw3-sep{flex:0 0 1px;background:var(--line);margin:4px 2px}

@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v292';
+const CACHE = 'ejaftech-v293';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch
@@ -23,6 +23,8 @@ const SHELL = [
   './min/25-screen-reports.js','./min/26-evaluations.js',
   // v292: ELV drawings — core, editor, export
   './min/27-drawings.js','./min/28-dwg-editor.js','./min/29-dwg-export.js',
+  // v293: the building (walls, doors, rooms…), the Build tools, the 3D view
+  './min/30-dwg-arch.js','./min/31-dwg-build.js','./min/32-dwg-threed.js',
   // v284: the three typefaces ship with the app — precached so text looks the
   // same on a first launch with no signal (fonts.css picks the files it needs).
   './fonts/fonts.css','./fonts/inter-latin-wght-normal.woff2','./fonts/inter-latin-ext-wght-normal.woff2',
@@ -47,6 +49,7 @@ const SHELL = [
   'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js',
   'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js',
+  'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js',
 ];
 self.addEventListener('install', (e) => {
   // NOTE (v90): no blanket skipWaiting — the new version waits for "Update now"
