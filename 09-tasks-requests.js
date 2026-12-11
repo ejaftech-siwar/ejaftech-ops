@@ -443,6 +443,15 @@ window.toggleOpsAlerts=async function(userId){
 };
 
 // ── My Tasks tab ──
+// v292: a task raised from a client request points at the request's device on its drawing
+function _taskDwChip(t){
+  try{
+    if(typeof dwDeviceChip!=="function") return "";
+    const rq = t.requestId ? (state.clientRequests||[]).find(r=>r.id===t.requestId) : null;
+    const ref = t.deviceSerial || (rq && rq.deviceSerial) || "";
+    return ref ? dwDeviceChip(ref) : "";
+  }catch(e){ return ""; }
+}
 function _taskCard(t, mineView){
   const _st = taskStatusOf(t), _fl = taskFlowOf(t);
   const _vs = taskVisits(t), _vh = _vs.reduce((a,e)=>a+Number(e.duration||0),0);
@@ -464,6 +473,7 @@ function _taskCard(t, mineView){
       ? `<div style="font-size:11px;color:#6A1B9A;font-weight:700;margin-top:3px">🤝 ${escapeHtml(t.clientName)}${t.source==="request"?" · from client request":""}</div>`
       : (t.source==="manual" ? `<div style="font-size:10px;color:#888;margin-top:3px">✍️ Manual task</div>` : "")}
     <div style="font-size:12px;color:#333;margin-top:6px;line-height:1.6;background:#F8FAFF;border:1px solid #E3ECF7;border-radius:8px;padding:8px 10px">${escapeHtml(t.description||"")}</div>
+    ${_taskDwChip(t)}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px">
       <span style="font-size:10px;color:#666">${mineView
         ? `${miniAvatar(t.assignedByUid,t.assignedBy)} By: <strong>${escapeHtml(t.assignedBy||"")}</strong>`
@@ -648,6 +658,7 @@ function renderRequests(){
                 🏢 ${escapeHtml(client?.name||"Unknown client")} · 📁 ${escapeHtml(r.project||"—")} · ${fmtDate((r.createdAt||"").slice(0,10))}
               </div>
               ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:#03308B;margin-top:3px;font-weight:600">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
+              ${r.deviceSerial&&typeof dwDeviceChip==="function"?dwDeviceChip(r.deviceSerial):""}
               <div style="font-size:13px;color:#444;margin-top:8px;line-height:1.6">${escapeHtml(r.description||"")}</div>
               ${taskAssignBlockHTML(r)}
               ${reqVisitLine(r, true)}

@@ -33,7 +33,8 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "05-assets.js","06-database.js","07-instructions.js","08-clients.js","09-tasks-requests.js",
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
- "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js"];
+ "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -612,6 +613,13 @@ head("11. FEATURE PRESERVATION");
     ["resolution card with live progress","function resolutionSectionHTML"], ["resolution description counter while typing","window.rsText"],
     ["rename moves every record that carries a name","async function cascadeRenameEmployee"], ["confirm buttons named after the action","function _uiVerbOf"],
     ["starter names stay out once renamed","function defaultNamesInUse"], ["left-behind names can be moved to a person","function orphanNamesCard"],
+    ["ELV drawings screen","function renderDrawings"], ["DXF reader (blocks, layers, units)","function _dwDxfCore"],
+    ["drawing background chunks + device cache","async function dwFilePut"], ["drawing editor","window.dwOpen"],
+    ["camera coverage IEC 62676-4","function dwCoverage"], ["door sets","function dwDoorParts"],
+    ["cable lengths with slack","function dwCableLen"], ["field progress marks","async function dwSetMark"],
+    ["vector PDF writer","class DwPdf"], ["DXF R12 writer with blocks","class DwDxf"], ["drawing sheet with title block","function dwComposeSheet"],
+    ["drawing schedules to Excel","async function dwExcel"], ["rack elevation","function dwPaintRack"], ["pole detail","function dwPaintPole"],
+    ["requests show the device on its drawing","function dwDeviceChip"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

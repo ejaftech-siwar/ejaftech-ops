@@ -1000,9 +1000,10 @@ Object.assign(window, {copyAppLink, shareAppLink, downloadQR});
 //  RECYCLE BIN — 30-day recoverable deletes + AUTO-BACKUP center
 // ═══════════════════════════════════════════════════════════════════════
 const TRASH_DAYS=30;
-const _trIcons={daily:"🔧",overtime:"⏰",travel:"✈️",leaves:"🌴",projects:"🏗️",devices:"📟",clients:"🤝",clientRequests:"📨",tasks:"✅",pmSchedules:"🛠️",nametagEmployees:"👤",locations:"📍",branches:"🏢",departments:"🗂️"};
+const _trIcons={drawings:"📐",drawingMarks:"📐",daily:"🔧",overtime:"⏰",travel:"✈️",leaves:"🌴",projects:"🏗️",devices:"📟",clients:"🤝",clientRequests:"📨",tasks:"✅",pmSchedules:"🛠️",nametagEmployees:"👤",locations:"📍",branches:"🏢",departments:"🗂️"};
 function _trTitle(t){
   const d=t.data||{};
+  if(t.origCol==="drawings") return [d.sheetNo,d.title].filter(Boolean).join(" · ")||t.origId;   // v292
   return d.name||d.title||d.deviceName||d.clientName||[d.employee,d.date].filter(Boolean).join(" · ")||d.serialNumber||t.origId;
 }
 function _backupCfg(){
@@ -1070,12 +1071,16 @@ window.restoreTrash=async function(id){
 };
 window.purgeTrashItem=async function(id){
   if(!await uiConfirm("Delete FOREVER? This cannot be undone."))return;
-  await fbDelete("trash", id); toast("Purged"); render();
+  const t=(state.trash||[]).find(x=>x.id===id);
+  await fbDelete("trash", id);
+  // v292: a drawing purged for good takes its background and photos with it
+  if(t && typeof dwAfterPurge==="function") dwAfterPurge(t);
+  toast("Purged"); render();
 };
 window.emptyTrash=async function(){
   const n=(state.trash||[]).length;
   if(!await uiConfirm(`Empty the bin? ${n} item(s) will be deleted FOREVER.`))return;
-  for(const t of (state.trash||[]).slice()) await fbDelete("trash", t.id);
+  for(const t of (state.trash||[]).slice()){ await fbDelete("trash", t.id); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); }
   toast("🧹 Bin emptied"); render();
 };
 // auto-purge >30d (admins, once per session)
@@ -1084,7 +1089,7 @@ window.emptyTrash=async function(){
     if(done||!isAdmin())return; done=true;
     const cutoff=Date.now()-TRASH_DAYS*864e5;
     const old=(state.trash||[]).filter(t=>new Date(t.deletedAt||0).getTime()<cutoff);
-    for(const t of old){ try{ await fbDelete("trash",t.id); }catch(e){} }
+    for(const t of old){ try{ await fbDelete("trash",t.id); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); }catch(e){} }
     if(old.length) console.log("trash auto-purged:",old.length);
   };
 })();
@@ -1095,7 +1100,7 @@ window.saveBackupInterval=async function(v){
 };
 window.runFullBackup=async function(){
   try{
-    const cols=["daily","overtime","travel","leaves","projects","devices","clients","clientRequests","tasks","pmSchedules","nametagEmployees","locations","branches","departments","workCategories","workTasks","techWorkTypes","techStatuses","techCategories","requestStatuses","projectStatuses","clientPermissions","deviceEditSuggestions","incidents","systemTypes","systemChecks","publicShares","waContacts","emailContacts","settingsDocs","notifications","users"];
+    const cols=["daily","overtime","travel","leaves","projects","devices","clients","clientRequests","tasks","pmSchedules","nametagEmployees","locations","branches","departments","workCategories","workTasks","techWorkTypes","techStatuses","techCategories","requestStatuses","projectStatuses","clientPermissions","deviceEditSuggestions","incidents","systemTypes","systemChecks","publicShares","waContacts","emailContacts","settingsDocs","notifications","users","drawings","drawingMarks"];
     const payload={app:"Girêk — EJAF Technology",exportedAt:new Date().toISOString(),by:(state.profile&&(state.profile.name||state.profile.email))||"",collections:{}};
     let total=0;
     cols.forEach(k=>{ const v=state[k]; if(Array.isArray(v)){ payload.collections[k]=v; total+=v.length; } });
