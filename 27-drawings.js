@@ -312,7 +312,7 @@ function dwRefExt(d){
   if(d){
     const add = (x, y) => { if(!isFinite(x) || !isFinite(y)) return; f.minX = Math.min(f.minX, x); f.maxX = Math.max(f.maxX, x); f.minY = Math.min(f.minY, y); f.maxY = Math.max(f.maxY, y); };
     (d.items || []).forEach(it => add(Number(it.x), Number(it.y)));
-    (d.cables || []).concat(d.zones || []).forEach(c => { const p = c.pts || []; for(let i = 0; i < p.length; i += 2) add(p[i], p[i + 1]); });
+    (d.cables || []).concat(d.zones || [], d.trays || []).forEach(c => { const p = c.pts || []; for(let i = 0; i < p.length; i += 2) add(p[i], p[i + 1]); });
     if(typeof dwArchPts === "function") dwArchPts(d, add);
     const st = 10 * u, sn = v => Math.floor(v / st) * st, sx = v => Math.ceil(v / st) * st;
     f.minX = sn(f.minX - 2 * u); f.minY = sn(f.minY - 2 * u); f.maxX = sx(f.maxX + 2 * u); f.maxY = sx(f.maxY + 2 * u);
@@ -596,11 +596,12 @@ function dwZonePrims(z, d){
   const Z = DW_ZONE_KIND[z.t] || DW_ZONE_KIND.zone, out = [];
   const pts = z.pts || [];
   if(pts.length < 6) return out;
-  out.push({t:"p", pts, z:true, st:Z.c, fi:dwHexMix(Z.c, Z.fill), op:0.55, lw:0.3, dash:[2.5, 1.2]});
+  out.push({t:"p", pts, z:true, st:Z.c, fi:dwHexMix(Z.c, Z.fill), op:0.55, lw:z.cont ? 0.6 : 0.3, dash:z.cont ? null : [2.5, 1.2]});
+  if(typeof dwMepZoneExtra === "function") dwMepZoneExtra(z, d, out);
   let cx = 0, cy = 0;
   for(let i = 0; i < pts.length; i += 2){ cx += pts[i]; cy += pts[i + 1]; }
   cx /= pts.length / 2; cy /= pts.length / 2;
-  const lb = z.lb || (z.t === "hot" ? "HOT AISLE" : z.t === "cold" ? "COLD AISLE" : "");
+  const lb = z.lb || (z.t === "hot" ? (z.cont ? "HOT AISLE (CONTAINED)" : "HOT AISLE") : z.t === "cold" ? (z.cont ? "COLD AISLE (CONTAINED)" : "COLD AISLE") : z.t === "rf" ? "RAISED FLOOR" : "");
   if(lb) out.push({t:"x", s:lb, x:cx, y:cy, h:dwTxtH(d) * 1.1, r:Number(z.r) || 0, al:"c", va:"m", co:Z.c, b:true});
   return out;
 }

@@ -2384,3 +2384,20 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw3-bar button{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;padding:6px 11px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer;min-height:34px;white-space:nowrap}
 .dw3-bar button.on{border-color:#2E5FA3;background:var(--info-bg);color:var(--info-ink)}
 .dw3-sep{flex:0 0 1px;background:var(--line);margin:4px 2px}
+/* ═══ v294: MEP — POWER, CONTAINMENT, DATA CENTRE ═══════════════════════════ */
+.dw-mep-feed{display:flex;align-items:center;gap:8px;padding:2px 10px 4px;font-size:12px;color:var(--muted);font-weight:700}
+.dw-mep-feed select{flex:1 1 auto;min-width:0;font:inherit;font-size:12.5px;padding:5px 8px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.dw-fill{position:relative;height:20px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:4px 0 6px}
+.dw-fill i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;opacity:.85}
+.dw-fill span{position:relative;display:block;text-align:center;font-size:11px;font-weight:700;line-height:20px;color:var(--text)}
+.dw-chip button{border:0;background:transparent;color:inherit;font:inherit;font-size:11px;padding:0 0 0 2px;cursor:pointer;line-height:1}
+.dw-tblw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0}
+.dw-ls{min-width:560px}
+.dw-ls td{vertical-align:middle}
+.dw-ls td.n{text-align:right;white-space:nowrap}
+.dw-ls input,.dw-ls select{width:100%;min-width:56px;font:inherit;font-size:12px;padding:4px 6px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+.dw-ls input.sm{min-width:48px;max-width:70px;text-align:right}
+.dw-ls tr.fd td{background:var(--surface-2)}
+.dw-ls tr.un td{color:var(--warn-ink)}
+.dw-mep-prev{background:#fff;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.dw-mep-prev svg{display:block;width:100%;height:auto}

@@ -274,6 +274,7 @@ function _dw3Devices(root, X, Y, mat){
     if(DW3_FLOOR[it.k] != null){ const h = DW3_FLOOR[it.k], g = new T.Mesh(new T.BoxGeometry(0.6, 0.6, h), mOf(col)); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g); return; }
     dot(x, y, z, col, DW3_CEIL.has(it.k) ? 0.1 : 0.08);
   });
+  if(typeof dw3MepTrays === "function") dw3MepTrays(root, X, Y, mat);
 }
 // A camera's view: the coverage bands on the floor, and a light tent from the
 // lens down to the edge of what it sees.

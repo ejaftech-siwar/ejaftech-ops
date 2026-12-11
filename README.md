@@ -4,11 +4,13 @@ EjafTech Operation Department Track
 Girêk — the EJAF Technology field-operations app (installable web app).
 
 ## What is in this folder
-- `01-core.js` … `32-dwg-threed.js` — the readable source of every screen and report
+- `01-core.js` … `33-dwg-mep.js` — the readable source of every screen and report
   (27–29: ELV drawings — core and import, the editor, and the exports;
   30–32: the building — walls, doors, windows, rooms, dimensions and grid
-  (30 geometry, 31 the Build tools), and the 3D view (32), since v293).
-- `min/` — the same 32 modules minified. **This is what `index.html` loads** (since v284).
+  (30 geometry, 31 the Build tools), and the 3D view (32), since v293;
+  33: MEP — power and lighting boards with load schedules, cable containment,
+  data centre power and cooling, single-line and riser diagrams, since v294).
+- `min/` — the same 33 modules minified. **This is what `index.html` loads** (since v284).
   The 3D view loads three.js (r149) from jsDelivr only when it is first opened.
 - `fonts/` — the app's three typefaces (Inter, IBM Plex Sans Arabic, DM Serif Display;
   SIL Open Font License 1.1), precached by `sw.js` so the app looks right offline.
