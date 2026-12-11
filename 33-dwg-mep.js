@@ -656,8 +656,14 @@ function dwMepDc(d){
   const warn = [];
   if(it_kw > 0 && coolKw > 0 && coolKw < it_kw) warn.push(`Cooling ${_dwmFmt(coolKw, 1)} kW is below the IT load ${_dwmFmt(it_kw, 1)} kW`);
   if(it_kw > 0 && cool.length > 1 && coolKw - biggest < it_kw) warn.push("No N+1: losing the biggest cooling unit leaves less than the IT load");
-  if(it_kw > 0 && !cool.length) warn.push("No cooling units on the drawing (CRAC or in-row)");
-  return {racks, it_kw, cool, coolKw, n1:cool.length > 1 && coolKw - biggest >= it_kw, ups, floors, warn, contained:zones.filter(z => (z.t === "hot" || z.t === "cold") && z.cont).length};
+  // v295: a data-centre design is on the drawing only when it has cooling, a UPS,
+  // a raised floor, hot/cold aisles or a rack given design kW or PDUs. A plain
+  // ELV rack (an NVR rack, say) is not one, so it gets no DC checks or sheet.
+  const dcUps = ups.some(B => B.it.k === "dc_ups");
+  const dcRack = racks.some(r => { const p = r.it.p || {}; return _dwmNum(p.kw) != null || _dwmNum(p.pdua) != null || _dwmNum(p.pdub) != null; });
+  const dc = !!(cool.length || dcUps || floors.length || dcRack || zones.some(z => z.t === "hot" || z.t === "cold"));
+  if(dc && it_kw > 0 && !cool.length) warn.push("No cooling units on the drawing (CRAC or in-row)");
+  return {racks, it_kw, cool, coolKw, n1:cool.length > 1 && coolKw - biggest >= it_kw, ups, floors, warn, dc, has:dc || ups.length > 0, contained:zones.filter(z => (z.t === "hot" || z.t === "cold") && z.cont).length};
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -694,7 +700,8 @@ function dwMepTrayRows(d){
 }
 function dwMepDcRows(d){
   const D = dwMepDc(d), rows = [];
-  if(D.racks.length){
+  if(!D.has) return {w:[0.1, 0.2, 0.08, 0.08, 0.07, 0.07, 0.11, 0.08, 0.21], rows};
+  if(D.dc && D.racks.length){
     rows.push({sec:"Racks"});
     rows.push({hd:["RACK", "AISLE", "DESIGN KW", "EQUIPMENT W", "PDU A KW", "PDU B KW", "FEED A", "FEED B", "CHECK"]});
     D.racks.forEach(r => rows.push([r.tag, r.aisle || "", r.kw ? _dwmFmt(r.kw, 1) : "", r.eqW ? _dwmFmt(r.eqW) : "", r.A != null ? r.A : "", r.B != null ? r.B : "",
@@ -705,7 +712,7 @@ function dwMepDcRows(d){
     rows.push({hd:["UNIT", "TYPE", "COOLING KW", "", "", "", "FED FROM", "", ""]});
     D.cool.forEach(c => { const p = c.it.p || {}, M = dwMepModel(d); rows.push([c.tag, (dwKind(c.it.k) || {}).lb || "", c.kw ? _dwmFmt(c.kw, 1) : "", "", "", "", p.db && M.by[p.db] ? M.by[p.db].tag : "", "", ""]); });
   }
-  if(D.it_kw || D.coolKw){
+  if(D.dc && (D.it_kw || D.coolKw)){
     rows.push({sec:"Summary"});
     rows.push({hd:["ITEM", "VALUE", "", "", "", "", "", "", "CHECK"]});
     rows.push(["IT load", `${_dwmFmt(D.it_kw, 1)} kW over ${D.racks.length} rack${D.racks.length === 1 ? "" : "s"}${D.racks.length ? " · " + _dwmFmt(D.it_kw / D.racks.length, 1) + " kW a rack" : ""}`, "", "", "", "", "", "", ""]);
@@ -897,17 +904,23 @@ function dwMepFloors(d){
   return list.map(x => ({d:x, key:dwMepLevelKey(x.lvl), lb:x.lvl || x.sheetNo || dwTitleOf(x)}))
     .sort((a, b) => b.key - a.key || String(a.lb).localeCompare(String(b.lb)));
 }
-function dwMepRiserHas(d){ return dwMepFloors(d).some(F => (F.d.items || []).some(it => dwMepIsPanel(it) || (dwKind(it.k) || {}).rack)); }
+// v295: a single-floor ELV drawing with only a rack has no riser to draw.
+function dwMepRiserCols(d){
+  const F = dwMepFloors(d), any = fn => F.some(x => (x.d.items || []).some(fn));
+  return {p:any(it => dwMepIsPanel(it)), r:any(it => (dwKind(it.k) || {}).rack), n:F.length};
+}
+function dwMepRiserHas(d){ const C = dwMepRiserCols(d); return C.p || (C.r && C.n > 1); }
 function dwMepPaintRiser(P, d, chunk, A, f){
   const floors = dwMepFloors(d);
   if(!floors.length) return;
   const x0 = A.x + 4, W = A.w - 8, top = A.y + A.h - 16, bot = A.y + 10;
-  const lw = W * 0.12, pw = W * 0.44, iw = W * 0.24, sw = W - lw - pw - iw;
+  const C = dwMepRiserCols(d);
+  const lw = W * 0.12, pw = C.p ? W * 0.44 : 0, iw = C.r ? W * (C.p ? 0.24 : 0.44) : 0, sw = W - lw - pw - iw;
   const xl = x0, xp = x0 + lw, xi = xp + pw, xs = xi + iw;
   const bh = Math.min(42, (top - bot) / floors.length), sz = Math.max(1.4, Math.min(2.2, bh / 7)) * Math.min(1, f + 0.2);
   P.text("FLOOR", xl + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
-  P.text("POWER - boards and feeders", xp + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
-  P.text("IT / ELV - racks and backbone", xi + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
+  if(C.p) P.text("POWER - boards and feeders", xp + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
+  if(C.r) P.text("IT / ELV - racks and backbone", xi + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
   P.text("DEVICES ON THE FLOOR", xs + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
   const box = {}, tags = {};
   const put = (key, x, y, w, h, col, t1, t2) => {
@@ -920,7 +933,7 @@ function dwMepPaintRiser(P, d, chunk, A, f){
     const yb = top - (i + 1) * bh, yt = yb + bh, fd = F.d;
     P.style({stroke:"#9AA7B8", lw:0.2}); P.path([[x0, yb, x0 + W, yb]], false);
     if(!i){ P.path([[x0, yt, x0 + W, yt]], false); }
-    [xp, xi, xs].forEach(x => { P.style({stroke:"#D5DCE4", lw:0.15}); P.path([[x, yb, x, yt]], false); });
+    [C.p ? xp : null, C.r ? xi : null, xs].filter(x => x != null).forEach(x => { P.style({stroke:"#D5DCE4", lw:0.15}); P.path([[x, yb, x, yt]], false); });
     P.text(dwFitText(String(F.lb), lw - 3, sz * 1.15, true), xl + 2, yb + bh / 2 + sz * 0.5, {size:sz * 1.15, bold:true, va:"m", color:DW_INK});
     if(fd.id === d.id) P.text("this drawing", xl + 2, yb + bh / 2 - sz * 0.9, {size:sz * 0.75, va:"m", color:DW_MUTE});
     const M = dwMepModel(fd), boards = M.list, racks = (fd.items || []).filter(it => (dwKind(it.k) || {}).rack);
@@ -1072,8 +1085,8 @@ function dwMepSheets(d, sheet){
   sheet("Cables in containment", "Which cables run in which containment", ["Run", "Cable", "Type", "Diameter (mm)"], ct);
   const D = dwMepDc(d);
   sheet("Data centre", "Data centre: racks", ["Rack", "Aisle", "Design kW", "Equipment W", "PDU A kW", "PDU B kW", "Feed A", "Feed B", "Check"],
-    D.racks.map(r => [r.tag, r.aisle || "", r.kw ? dwRound(r.kw, 2) : "", r.eqW || "", r.A != null ? r.A : "", r.B != null ? r.B : "", r.feedA, r.feedB, r.warn.join("; ")])
-      .concat(D.it_kw ? [["IT load", "", dwRound(D.it_kw, 2), "", "", "", "", "", ""], ["Cooling", "", dwRound(D.coolKw, 2), "", "", "", "", "", D.cool.length ? (D.n1 ? "N+1" : D.coolKw >= D.it_kw ? "N" : "Short of the IT load") : "No cooling units"]] : []));
+    (D.dc ? D.racks : []).map(r => [r.tag, r.aisle || "", r.kw ? dwRound(r.kw, 2) : "", r.eqW || "", r.A != null ? r.A : "", r.B != null ? r.B : "", r.feedA, r.feedB, r.warn.join("; ")])
+      .concat(D.dc && D.it_kw ? [["IT load", "", dwRound(D.it_kw, 2), "", "", "", "", "", ""], ["Cooling", "", dwRound(D.coolKw, 2), "", "", "", "", "", D.cool.length ? (D.n1 ? "N+1" : D.coolKw >= D.it_kw ? "N" : "Short of the IT load") : "No cooling units"]] : []));
   sheet("Raised floor", "Raised floor", ["Area", "Area (m²)", "Tile (mm)", "Full tiles", "Cut tiles", "Pedestals", "Perforated tiles", "Floor height (mm)"],
     D.floors.filter(x => !x.F.big).map(x => [x.z.lb || "Raised floor", dwRound(x.F.area, 1), Number(x.z.ts) || 600, x.F.full, x.F.cut, x.F.ped, x.F.perf, x.F.fh]));
 }
@@ -1468,7 +1481,7 @@ function dwMepMenuItems(d, ed){
   if(M.list.length) out.push({v:"mep_loads", label:`⚡ Load schedules (${M.list.length} board${M.list.length === 1 ? "" : "s"})`}, {v:"mep_sld", label:"⚡ Single-line diagram"});
   if(dwMepRiserHas(d)) out.push({v:"mep_riser", label:"↕ Riser diagram"});
   if(tr) out.push({v:"mep_ctm", label:`⊟ Containment schedule (${tr})`});
-  if(D.racks.length || D.floors.length || D.ups.length) out.push({v:"mep_dcs", label:"▦ Data centre — power and cooling"});
+  if(D.has) out.push({v:"mep_dcs", label:"▦ Data centre — power and cooling"});
   if(ed && tr && (d.cables || []).length) out.push({v:"mep_auto", label:"⊟ Put cables in the containment they follow"});
   return out;
 }

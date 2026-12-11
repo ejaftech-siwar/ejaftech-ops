@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v294';
+const CACHE = 'ejaftech-v295';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch

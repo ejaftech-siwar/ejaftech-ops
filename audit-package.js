@@ -36,7 +36,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
  "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
- "app.css","theme.css","manifest.json","README.md","build-min.js","fonts/fonts.css"];
+ "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
 
 const read = f => fs.readFileSync(f, "utf8");
@@ -97,6 +97,10 @@ let VERSION = null;
   check(uniq.length === 1, `version is consistently ${uniq[0]} in all three places`,
         "VERSION MISMATCH — the service worker will not update",
         `sw=${seen[0]} selfExport=${seen[1]} APP_BUILD=${seen[2]}`);
+  // v295: release notes keep several Claude chats (and people) in step.
+  const log = exists("CHANGELOG.md") ? read("CHANGELOG.md") : "";
+  check(!!VERSION && new RegExp("^## " + VERSION + "\\b", "m").test(log), `CHANGELOG.md has an entry for ${VERSION}`,
+        `CHANGELOG.md has no "## ${VERSION}" entry — write what this version changed`);
 }
 
 /* ── 4. WIRING: index.html ↔ sw.js ──────────────────────────────────────── */
@@ -496,6 +500,58 @@ head("10b. WRITE SAFETY");
         `${unsafe.length} save(s) can OVERWRITE the wrong record`, unsafe.join("\n      "));
 }
 
+/* ── 10c. DRAWINGS ON A PHONE AND ON PAPER (v295) ──────────────────────── */
+// Two v294 slips that the earlier checks could not see: a tool name cut to
+// "Meas…" on a 360 px phone with large text, and two empty MEP sheets
+// (riser, data centre schedule) printed for a camera drawing with one NVR rack.
+head("10c. DRAWINGS: TOOL NAMES AND EMPTY SHEETS");
+{
+  const ed = exists("28-dwg-editor.js") ? read("28-dwg-editor.js") : "";
+  const bd = exists("31-dwg-build.js") ? read("31-dwg-build.js") : "";
+  const css = exists("app.css") ? read("app.css") : "";
+  // The names in both tool bars.
+  const elv = [...((ed.match(/const DW_TOOLS = \[([\s\S]*?)\];/) || ["", ""])[1]).matchAll(/lb:"([^"]+)"/g)].map(m => m[1]);
+  const arch = [...((bd.match(/function dwArchToolsHTML\(\)\{[\s\S]*?T = \[(.*?)\];/) || ["", ""])[1]).matchAll(/\["[^"]+", "([^"]+)"\]/g)].map(m => m[1]);
+  check(elv.length >= 6 && arch.length >= 6, `read both tool bars (ELV ${elv.length} tools, Build ${arch.length})`, "could not read the tool bar names");
+  // A width estimate (Inter semibold, in em): a static guess, not a browser.
+  const em = c => /[ijl.,:;'!|]/.test(c) ? 0.28 : /[ftr]/.test(c) ? 0.37 : /[mw]/.test(c) ? 0.86 : /[MW]/.test(c) ? 0.92 : c === "I" ? 0.3 : /[A-Z]/.test(c) ? 0.7 : 0.57;
+  const wpx = (t, px) => [...t].reduce((a, c) => a + em(c), 0) * px;
+  const base = parseFloat((css.match(/\.dw-tb b\{font-size:([\d.]+)px/) || [])[1]) || 9.5;
+  const room = n => (360 - 4 - 44 - n) / n - 2;     // switch button 44 px, 1 px gaps, 1 px padding a side
+  const notes = [], failBefore = FAIL;
+  [["ELV", elv], ["Build", arch]].forEach(([bar, L]) => [[1, "normal text"], [1.3, "large text"]].forEach(([sc, lb]) => {
+    const r = room(L.length), over = L.filter(t => wpx(t, base * sc) > r);
+    if(over.length) notes.push(`${bar} bar, ${lb}: ${over.join(", ")} too wide at full size → ${L.some(t => wpx(t, base * sc * 0.78) > r) ? "the bar scrolls" : "the names shrink"}`);
+  }));
+  const body = (ed.match(/function dwEdTools\(\)\{[\s\S]*?\n\}/) || [""])[0];
+  const fills = (body.match(/els\.tools\.innerHTML\s*=/g) || []).length, fits = (body.match(/dwTbFit\(\)/g) || []).length;
+  check(/function dwTbFit\(/.test(ed) && fills > 0 && fits >= fills, "every fill of the tool bar refits its names",
+        "a tool bar fill does not refit its names — a name can be cut (\"Meas…\")", notes.join("\n      "));
+  const elsewhere = MODULES.filter(exists).filter(f => f !== "28-dwg-editor.js" && /els\.tools\.innerHTML\s*=/.test(read(f)));
+  check(!elsewhere.length, "the tool bar is filled in one place only", "the tool bar is filled outside dwEdTools()", elsewhere.join(", "));
+  check(/_resize = \(\) => \{[^}]*dwTbFit\(\)/.test(ed), "tool names are refitted when the phone turns or the window resizes", "tool names are not refitted on resize");
+  check(/\.dw-tools\.fit-scroll \.dw-tb b\{[^}]*overflow:visible[^}]*text-overflow:clip/.test(css),
+        "a name that cannot shrink enough makes the bar scroll instead of being cut", "no scroll fallback: a long tool name would still be cut");
+  if(FAIL === failBefore && notes.length) console.log(`      ${notes.join("\n      ")}`);
+
+  // Nothing empty prints: an ELV drawing with one NVR rack gets no MEP sheets.
+  if(ctx){
+    try {
+      const run = js => vm.runInContext(js, ctx);
+      run("state.drawings = state.drawings || []");
+      const pages = (d, k) => run(`dwMepSheetPages(${JSON.stringify(d)}, ${JSON.stringify(k)}, 30).length`);
+      const it = (id, k, x, p) => ({id, k, x, y:100, tag:"", p:p || {}});
+      const nvr = {id:"aud1", items:[it("r1", "dc_rack", 100, {eq:[{lb:"NVR", w:300}, {lb:"Switch", w:120}]}), it("c1", "cam_dome", 200)], cables:[], zones:[], trays:[]};
+      const empty = ["loads", "sld", "riser", "ctm", "dcs"].filter(k => pages(nvr, k) > 0);
+      check(!empty.length, "an ELV drawing with only an NVR rack prints no MEP sheets", "an ELV drawing with only a rack prints MEP sheets", empty.join(", "));
+      const dc = {id:"aud2", items:[it("r1", "dc_rack", 100, {kw:6}), it("k1", "dc_crac", 200, {kw:10})], cables:[], zones:[], trays:[]};
+      const pw = {id:"aud3", items:[it("b1", "pw_db", 100), it("s1", "pw_s1", 200, {db:"b1"})], cables:[], zones:[], trays:[]};
+      check(pages(dc, "dcs") > 0 && pages(pw, "riser") > 0, "the riser and data centre sheets still print when the drawing has their items",
+            "the riser or data centre sheet no longer prints for a drawing that has its items");
+    } catch(e){ bad("the MEP sheet check could not run", e.message); }
+  }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
@@ -633,6 +689,7 @@ head("11. FEATURE PRESERVATION");
     ["data centre power and cooling","function dwMepDc"], ["raised floor tiles","function dwMepFloor"],
     ["single-line diagram","function dwMepPaintSld"], ["riser diagram","function dwMepPaintRiser"],
     ["AIA / NCS layer names","function dwMepNcs"], ["load schedule sheet","window.dwMepDbOpen"],
+    ["tool names fit the bar, never cut","function dwTbFit"], ["MEP sheets only when they hold something","function dwMepRiserCols"],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

@@ -2401,3 +2401,10 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-ls tr.un td{color:var(--warn-ink)}
 .dw-mep-prev{background:#fff;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
 .dw-mep-prev svg{display:block;width:100%;height:auto}
+
+/* ═══ v295: TOOL BAR NAMES ARE NEVER CUT ═══
+   dwTbFit() first shrinks every name a little; when a name still does not fit
+   it adds .fit-scroll: buttons take their names' width and the bar scrolls. */
+.dw-tools.fit-scroll{justify-content:flex-start;-webkit-overflow-scrolling:touch}
+.dw-tools.fit-scroll .dw-tb{flex:0 0 auto;min-width:44px;padding:5px 5px}
+.dw-tools.fit-scroll .dw-tb b{overflow:visible;text-overflow:clip}

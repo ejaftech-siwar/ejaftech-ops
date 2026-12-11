@@ -156,7 +156,7 @@ function dwEdBuild(){
   svg.addEventListener("pointercancel", _dwUp);
   svg.addEventListener("wheel", _dwWheel, {passive:false});
   svg.addEventListener("contextmenu", e => e.preventDefault());
-  E._resize = () => dwEdApplyView();
+  E._resize = () => { dwEdApplyView(); dwTbFit(); };
   window.addEventListener("resize", E._resize);
   dwEdTitle();
   dwEdTools();
@@ -1055,10 +1055,32 @@ const DW_TOOLS = [
   {m:"layers",  ic:"▤", lb:"Layers", edit:false}];
 function dwEdTools(){
   const E = _dwE; if(!E) return;
-  if(E.tb === "arch" && typeof dwArchToolsHTML === "function"){ E.els.tools.innerHTML = dwArchToolsHTML(); return; }
+  if(E.tb === "arch" && typeof dwArchToolsHTML === "function"){ E.els.tools.innerHTML = dwArchToolsHTML(); dwTbFit(); return; }
   E.els.tools.innerHTML = (E.canEdit && typeof dwArchSwitchHTML === "function" ? dwArchSwitchHTML() : "") + DW_TOOLS.filter(t => !t.edit || E.canEdit).map(t =>
     `<button type="button" class="dw-tb${E.mode === t.m ? " on" : ""}" onclick="dwSetMode('${t.m}')"><span>${t.ic}</span><b>${t.lb}</b></button>`).join("")
     + (E.canEdit ? "" : `<button type="button" class="dw-tb${E.view.status ? " on" : ""}" onclick="dwToggleView('status')"><span>◉</span><b>Status</b></button>`);
+  dwTbFit();
+}
+// v295: a tool name is never cut ("Meas…", "Wind…"). On a narrow phone, or with
+// the phone's text made larger, every name in the bar steps down together
+// (to 78% at most); if a name still does not fit, the buttons take the width
+// their names need and the bar scrolls sideways instead.
+function dwTbFit(){
+  const E = _dwE, bar = E && E.els && E.els.tools; if(!bar) return;
+  const bs = Array.from(bar.querySelectorAll(".dw-tb b"));
+  bar.classList.remove("fit-scroll"); bs.forEach(b => { b.style.fontSize = ""; });
+  if(!bs.length || !bar.clientWidth) return;
+  const cut = () => bs.some(b => b.scrollWidth > b.clientWidth + 0.5);
+  if(!cut()) return;
+  const base = parseFloat(getComputedStyle(bs[0]).fontSize) || 9.5;
+  for(let s = base - 0.5; s >= base * 0.78; s -= 0.5){
+    bs.forEach(b => { b.style.fontSize = s + "px"; });
+    if(!cut()) return;
+  }
+  bs.forEach(b => { b.style.fontSize = ""; });
+  bar.classList.add("fit-scroll");
+  const on = bar.querySelector(".dw-tb.on");
+  if(on && on.scrollIntoView) try{ on.scrollIntoView({block:"nearest", inline:"nearest"}); }catch(e){}
 }
 window.dwSetMode = function(m){
   const E = _dwE; if(!E) return;
