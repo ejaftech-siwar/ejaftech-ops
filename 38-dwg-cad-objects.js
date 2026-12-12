@@ -428,14 +428,14 @@ function _dwODefaults(){
 }
 function dwCadOOnMode(m){
   const E = _dwE; if(!E) return;
-  if(!DW_OMODES.has(m)){ E.ot = null; return; }
+  if(!DW_OMODES.has(m)){ E.cot = null; return; }
   E.ct = null; E.kt = null;
-  E.ot = {k:m, pts:[]};
+  E.cot = {k:m, pts:[]};
   if(m === "cins" && !E.oblk) setTimeout(dwCadInsPick, 0);
 }
-function dwCadOWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && E.ot && DW_OMODES.has(E.mode)); }
+function dwCadOWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && E.cot && DW_OMODES.has(E.mode)); }
 function dwCadOHover(w){
-  const E = _dwE, ot = E.ot; if(!ot) return;
+  const E = _dwE, ot = E.cot; if(!ot) return;
   if(ot.k === "chat" || (ot.k === "crad" && !ot.c)){ ot.hover = w; ot.snap = null; }
   else { const s = _dwKPoint(w, ot.pts[ot.pts.length - 1]); ot.hover = s.p; ot.snap = s.k; }
   dwEdRenderTmp();
@@ -493,7 +493,7 @@ function _dwONewHatch(w){
   return {t:"H", lp, pn, sf:pn === "SOLID" ? 1 : 0, ps, pa:0, fm:dwHatchFamilies(pn, ps, 0)};
 }
 function dwCadOTap(g, dbl){
-  const E = _dwE, ot = E.ot;
+  const E = _dwE, ot = E.cot;
   if(!ot || !DW_OMODES.has(E.mode)) return false;
   const S = _dwOS(); if(!S) return true;
   const w = g.w;
@@ -557,7 +557,7 @@ function dwCadOTap(g, dbl){
   return false;
 }
 function dwCadOHint(){
-  const E = _dwE, ot = E.ot;
+  const E = _dwE, ot = E.cot;
   if(!ot || !DW_OMODES.has(E.mode)) return false;
   const U = _dwKUnit();
   const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
@@ -585,10 +585,10 @@ function dwCadOHint(){
   }
   return false;
 }
-window.dwCadOBack = function(){ const E = _dwE; if(!E || !E.ot) return; E.ot.pts.pop(); dwEdRenderTmp(); dwEdModeHint(); };
-window.dwCadORadDia = function(){ const E = _dwE; if(!E || !E.ot) return; E.ot.dia = !E.ot.dia; dwEdRenderTmp(); dwEdModeHint(); };
+window.dwCadOBack = function(){ const E = _dwE; if(!E || !E.cot) return; E.cot.pts.pop(); dwEdRenderTmp(); dwEdModeHint(); };
+window.dwCadORadDia = function(){ const E = _dwE; if(!E || !E.cot) return; E.cot.dia = !E.cot.dia; dwEdRenderTmp(); dwEdModeHint(); };
 function dwCadOTmpSVG(){
-  const E = _dwE, ot = E.ot;
+  const E = _dwE, ot = E.cot;
   if(!ot || !DW_OMODES.has(E.mode)) return "";
   const S = _dwOS(); if(!S) return "";
   const o = dwOrigin(E.d), px = 1 / E.s, N = _dwN, parts = [], h = ot.hover;
@@ -603,7 +603,7 @@ function dwCadOTmpSVG(){
   return parts.join("");
 }
 function dwCadOKey(ev){
-  const E = _dwE, ot = E.ot;
+  const E = _dwE, ot = E.cot;
   if(!ot || !DW_OMODES.has(E.mode)) return false;
   if(ev.key === "Escape"){
     if(document.getElementById("dwSheet")) return false;
@@ -635,7 +635,7 @@ window.dwCadMakeBlock = async function(){
   if(!nm || /^[*_]/.test(nm)) return toast("Give the block a name that starts with a letter or number");
   if(E.bg.cad.base.blocks[nm]) return toast("A block called " + nm + " is already in this drawing — choose another name");
   dwSetMode("cblk");
-  E.ot.name = nm;
+  E.cot.name = nm;
   dwEdModeHint();
 };
 function _dwOMakeBlock(nm, p){

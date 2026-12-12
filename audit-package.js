@@ -922,6 +922,15 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     check(/function dwPoGeo\(/.test(po) && /function dwPoMounts\(/.test(po) && /function dwPoLoads\(/.test(po) && po.includes("_dwEsc(") && po.includes("jsArg(") && en10.includes("!(dwKind(obj.k) || {}).rack) return"),
           "pole geometry, mounted items and load estimates are in place, text is escaped, and picking a camera's pole no longer clears it (v310)", "a v310 part is missing");
   }
+  {
+    // v311: the CAD dimension/hatch/block tools (v301) kept their state in E.ot,
+    // the same name as the Door and Window settings, and cleared it on every
+    // tool change, so a tap on a wall with Door or Window did nothing.
+    const dwFiles = ["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js"];
+    const ob11 = read("38-dwg-cad-objects.js"), bd11 = read("31-dwg-build.js");
+    check(dwFiles.every(f => !/\bE\.ot\b|_dwE\.ot\b/.test(read(f))) && /E\.cot = \{k:m, pts:\[\]\}/.test(ob11) && /E\.ot = \{door:/.test(bd11),
+          "the Door and Window settings belong to the building tools alone, so a tap on a wall adds the door or window again (v311)", "another tool still uses the Door and Window settings");
+  }
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");
 }

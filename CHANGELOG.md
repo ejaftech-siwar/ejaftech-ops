@@ -19,6 +19,31 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v311 — 2026-12-12
+Doors and windows go into walls again. Includes v299 to v310.
+
+**Why:** William reported that with the Door or Window tool, tapping a wall
+added nothing and the Wall sheet stayed open.
+
+**Cause:** the CAD Dimension, Radius, Hatch, Insert block and Make block tools
+(added in v301) kept their working state under the same name (`E.ot`) as the
+Door and Window settings, and cleared it on every change of tool. After that,
+choosing Door or Window failed part-way (the sheet stayed on Wall), and a tap
+on a wall stopped with an error. Broken since v301.
+
+**Fix:** the CAD tools now keep their state under their own name (`E.cot`).
+Nothing else changed: no data, no Firestore rules (still v69), no new library.
+
+**Files:** 38-dwg-cad-objects.js, sw.js and 12-exports.js (v311),
+audit-package.js (a check that no other drawing tool uses the Door and Window
+settings), min/ rebuilt.
+
+**Checked here (not on a phone):** a room, a door and two windows on it; a
+door after using a CAD dimension; door width change; the CAD dimension tools
+still work; v297 to v310 regression tests.
+
+---
+
 ## v310 — 2026-12-12
 Poles and towers for CCTV, network and fibre, with cameras and outdoor boxes
 on them, each drawn on its own client sheet, and drawings that hold only
