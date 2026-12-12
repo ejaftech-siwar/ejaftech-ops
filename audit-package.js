@@ -881,6 +881,9 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
         "the reader is loaded only when a DWG is opened, never at start-up", "the DWG reader is loaded at start-up");
   check(/const DWG_CACHE = 'girek-libredwg-/.test(sw) && /k !== DWG_CACHE/.test(sw) && /\/vendor\/libredwg\//.test(sw) && /status:504/.test(sw),
         "after the first download the reader is kept on the device, also across app updates", "the service worker does not keep the DWG reader");
+  check(mod.includes('const DW_DWG_DIRS = ["vendor/libredwg/", "vendor/", "Vendor/libredwg/", "Vendor/"]') && mod.includes("function dwDwgFindDir()") && mod.includes("await dwDwgFindDir()") &&
+        mod.includes("files are missing from this copy of Gir") && mod.includes("ran out of memory") && sw.includes("/\\/(?:vendor|Vendor)\\/(?:libredwg\\/)?libredwg-web") && sw.includes("e.request.method === 'GET'"),
+        "the reader is found in vendor/libredwg/, vendor/ or Vendor/, and missing files or a phone out of memory are named plainly (v305)", "the v305 reader search or its messages are missing");
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");
 }

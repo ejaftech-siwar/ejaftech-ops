@@ -19,6 +19,41 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v305 — 2026-12-12
+The DWG reader is found where a hand upload put it. Includes v299 to v304.
+
+**What happened:** on `main` the reader's files were uploaded into a folder
+`Vendor/` (capital V, no `libredwg` inside). The app looked only in
+`vendor/libredwg/`, and GitHub Pages treats `Vendor` and `vendor` as different
+folders, so every DWG, small or large, failed with "The DWG reader could not
+start in this browser". The files themselves were the right v304 files.
+
+**Fixed:**
+- The app now looks for the reader in `vendor/libredwg/`, then `vendor/`, then
+  `Vendor/libredwg/`, then `Vendor/`, and keeps the first that holds the worker
+  for the session. The copy on `main` works as it is, with nothing moved.
+- When none of those holds the reader, the message says the files are missing
+  and names the folder and the four files, instead of blaming the browser.
+- A phone that runs out of memory while reading gets its own message (close
+  other apps, or open the file on a computer), and the reading is not tried a
+  second time on the page.
+- A reader that loads without its 8 MB `libredwg-web.wasm` says so by name.
+- Other start-up failures add the browser's own error text to the message, so
+  a screenshot shows the cause.
+- The service worker keeps the reader in its own cache from any of the four
+  folders, and never tries to store a HEAD request.
+
+**Files:** 40-dwg-dwgread.js, sw.js (cache `ejaftech-v305`), 12-exports.js
+(build v305), audit-package.js (one new check in 10k), min/, CHANGELOG.md.
+
+**Known limits:** the package still puts the reader in `vendor/libredwg/`,
+which stays the tidy place for it. A large plan like the GCC one (12.7 MB)
+needs more than 1 GB of memory to read, so it may still stop on a phone; the
+SLD (125 KB) is the quick test that the reader starts. Not yet tried on a real
+phone.
+
+---
+
 ## v304 — 2026-12-12
 Fixes from the first real DWG files. Includes v299 to v303.
 

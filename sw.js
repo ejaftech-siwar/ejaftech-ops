@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v304';
+const CACHE = 'ejaftech-v305';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
@@ -185,14 +185,15 @@ self.addEventListener('fetch', (e) => {
   // from its own cache for good (it changes only with its version).
   // v304: only LibreDWG's own two files live there; Girêk's worker and tidy
   // code beside them are in the app shell and update with the app.
-  if (sameOrigin && /\/vendor\/libredwg\/libredwg-web\.(js|wasm)(\?|$)/.test(url)) {
+  // v305: also when a copy uploaded by hand keeps them in vendor/ or Vendor/.
+  if (sameOrigin && /\/(?:vendor|Vendor)\/(?:libredwg\/)?libredwg-web\.(js|wasm)(\?|$)/.test(url)) {
     e.respondWith((async () => {
       const c = await caches.open(DWG_CACHE);
       const hit = await c.match(e.request, {ignoreSearch:true});
       if (hit) return hit;
       try {
         const r = await fetch(e.request);
-        if (r && r.ok) await c.put(e.request, r.clone());
+        if (r && r.ok && e.request.method === 'GET') await c.put(e.request, r.clone());
         return r;
       } catch (err) {
         return new Response('', {status:504, statusText:'DWG reader not on this device yet'});
