@@ -2276,6 +2276,7 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-lbl{display:block;font-size:11px;font-weight:700;color:var(--muted);margin:10px 0 4px}
 .dw-lbl i{color:var(--danger);font-style:normal}
 .dw-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dw-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .dw-inl{display:flex;align-items:center;gap:8px}
 .dw-inl input{max-width:160px}
 .dw-note{font-size:11.5px;color:var(--muted);line-height:1.5;margin-top:5px}

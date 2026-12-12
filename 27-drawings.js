@@ -307,7 +307,7 @@ function dwRefExt(d){
   if(d && !(d.frame && d.frame.maxX > d.frame.minX) && typeof dwHasArch === "function" && dwHasArch(d)){ const c = dwContentExt(d); if(c) return c; }
   const f0 = d && d.frame, u = dwUpm(d) || 1;
   // v309: a "racks and boxes only" drawing starts on a 12 × 8 m sheet
-  const rk = !!(d && d.rk), f = (f0 && f0.maxX > f0.minX && f0.maxY > f0.minY) ? {...f0} : {minX:0, minY:0, maxX:(rk ? 12 : 60) * u, maxY:(rk ? 8 : 40) * u};
+  const rk = !!(d && (d.rk || d.po)), f = (f0 && f0.maxX > f0.minX && f0.maxY > f0.minY) ? {...f0} : {minX:0, minY:0, maxX:(rk ? 12 : 60) * u, maxY:(rk ? 8 : 40) * u};
   // a blank sheet grows to hold what was drawn on it, in whole 10 m steps so
   // symbol sizes do not creep with every device placed
   if(d){
@@ -1752,7 +1752,7 @@ window.dwNewOpen = function(){
   dwSheet(`${dwSheetHead("New drawing", "One sheet: a floor, an area or an outdoor site")}
   <div class="dw-body">
     <label class="dw-lbl">Kind of drawing</label>
-    <select id="dwNKind" onchange="dwNewKind(this.value)"><option value="">Plan — a floor, an area or an outdoor site</option><option value="rk">Racks & boxes only — detail sheets, no plan</option></select>
+    <select id="dwNKind" onchange="dwNewKind(this.value)"><option value="">Plan — a floor, an area or an outdoor site</option><option value="rk">Racks & boxes only — detail sheets, no plan</option><option value="po">Poles only — pole detail sheets, no plan</option></select>
     <label class="dw-lbl">Title <i>*</i></label>
     <input id="dwNTitle" placeholder="e.g. Ground floor — CCTV layout" maxlength="120">
     <div class="dw-2">
@@ -1778,10 +1778,10 @@ window.dwNewOpen = function(){
 };
 // v309: racks and boxes only — A3 by default, no background, the PDF skips the plan
 window.dwNewKind = function(v){
-  const rk = v === "rk", pp = document.getElementById("dwNPaper"), bg = document.getElementById("dwNBgW"), t = document.getElementById("dwNTitle");
+  const rk = v === "rk" || v === "po", pp = document.getElementById("dwNPaper"), bg = document.getElementById("dwNBgW"), t = document.getElementById("dwNTitle");
   if(pp && rk && pp.value === "A1") pp.value = "A3";
   if(bg) bg.style.display = rk ? "none" : "";
-  if(t) t.placeholder = rk ? "e.g. Outdoor boxes — CCTV poles" : "e.g. Ground floor — CCTV layout";
+  if(t) t.placeholder = v === "po" ? "e.g. CCTV poles — perimeter" : rk ? "e.g. Outdoor boxes — CCTV poles" : "e.g. Ground floor — CCTV layout";
   if(rk){ window._dwNewFile = null; const fi = document.getElementById("dwNFile"); if(fi) fi.value = ""; }
 };
 window.dwNewFile = function(input){
@@ -1812,7 +1812,7 @@ window.dwNewCreate = async function(){
 async function _dwNewCreate(){
   const title = _dwVal("dwNTitle");
   if(!title){ toast("Give the drawing a title"); const e = document.getElementById("dwNTitle"); if(e) e.focus(); return; }
-  const rkOnly = _dwVal("dwNKind") === "rk", file = rkOnly ? null : window._dwNewFile;
+  const kind = _dwVal("dwNKind"), rkOnly = kind === "rk", poOnly = kind === "po", file = rkOnly || poOnly ? null : window._dwNewFile;
   const proj = _dwVal("dwNProj"), p = (state.projects || []).find(x => x.name === proj);
   const d = {
     id:dwId("dwg"), v:1, title, sheetNo:_dwVal("dwNNo"), rev:"0", status:"draft",
@@ -1823,6 +1823,7 @@ async function _dwNewCreate(){
     items:[], cables:[], zones:[], notes:[], revs:[],
     createdAt:dwNow(), createdBy:dwMe(), updatedAt:dwNow(), updatedBy:dwMe()};
   if(rkOnly) d.rk = 1;
+  if(poOnly) d.po = 1;      // v310: poles only
   dwBusy("New drawing", "Creating…");
   if(!d.sheetNo) d.sheetNo = await dwAutoNumber(d);
   const how = await fbSave("drawings", d);

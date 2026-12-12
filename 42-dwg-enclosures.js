@@ -624,6 +624,7 @@ function dwEnRackSecHTML(it){
       ${_dwFld("Inside max (°C)", _dwEnNum("p.tmax", p.tmax, rt === "box" ? "60" : "45"))}</div>
     <div class="dw-tgs">${_dwChkF("p.roof", p.roof, "Rain canopy")}${_dwChkF("p.thermo", p.thermo, "Thermostat")}${_dwChkF("p.filter", p.filter, "Filter louvre")}${_dwChkF("p.heater", p.heater, "Heater")}${_dwChkF("p.sun", p.sun !== false, "In the sun")}</div>`);
   }
+  if(G.out && G.mount === "pole" && typeof dwPoBoxFld === "function") parts.push(dwPoBoxFld(it));      // v310: on a drawn pole
   const R = dwEnHeat(it);
   const heat = R ? `<div class="dw-note"${R.res === "ok" ? "" : ` style="color:var(--danger)"`}>Heat: ${_dwEsc(R.msg)}</div>` : "";
   const warn = G.warn.length ? `<div class="dw-note" style="color:var(--danger)">⚠ ${_dwEsc(G.warn.join("; "))}</div>` : "";
@@ -635,7 +636,7 @@ function dwEnRackSecHTML(it){
 }
 // Called by dwSetP after a field changes, for what depends on it.
 function dwEnOnSet(f, obj, val){
-  const p = obj && obj.p; if(!p) return;
+  const p = obj && obj.p; if(!p || !(dwKind(obj.k) || {}).rack) return;      // v310: racks only (a camera's p.pole is a pole id)
   if(f === "p.rt"){
     const T = DW_EN_TYPES[val]; if(!T){ delete p.rt; return; }
     delete p.hmm;
@@ -735,14 +736,14 @@ window.dwEnBoxDel = function(i){
 // ════════════════════════════════════════════════════════════════════════════
 function _dw3EnBox(K, it){
   const g = new THREE.Group(), G = dwEnGeo(it), W = G.W / 1000, H = G.H / 1000, D = G.D / 1000;
-  const zb = G.mount === "ground" ? 0.6 : 1.2, body = "#C9CED4";
+  const onp = !!(it.p && it.p.onpole), zb = onp ? Math.max(0.2, _dwEnN(it.p.bh, 1.2) - H / 2) : G.mount === "ground" ? 0.6 : 1.2, body = "#C9CED4";     // v310: on a drawn pole
   K.box(g, 0, 0, zb, D, W, H, body);
   K.box(g, D / 2 + 0.002, 0, zb + 0.02, 0.004, W - 0.04, H - 0.04, "#BCC2C9");     // door
   K.box(g, D / 2 + 0.008, W / 2 - 0.04, zb + H / 2 - 0.02, 0.012, 0.02, 0.04, "#2E3338");   // lock
   if(G.roof) K.box(g, 0.0, 0, zb + H, D + 0.04, W + 0.04, 0.05, "#B4BAC2");
   if(G.mount === "pole" || G.mount === "fence"){
     const r = G.poleD / 2000, px = -D / 2 - 0.06 - r;
-    if(G.mount === "pole") K.cyl(g, px, 0, 0, r, zb + H + 0.5, "#9AA3AD", "z"); else K.box(g, px, 0, 0, r * 2, r * 2, zb + H + 0.5, "#9AA3AD");
+    if(G.mount === "pole"){ if(!onp) K.cyl(g, px, 0, 0, r, zb + H + 0.5, "#9AA3AD", "z"); } else K.box(g, px, 0, 0, r * 2, r * 2, zb + H + 0.5, "#9AA3AD");
     [0.2, 0.8].forEach(t => K.box(g, -D / 2 - 0.03, 0, zb + H * t - 0.02, 0.06, 0.08, 0.04, "#7A8590"));
   } else if(G.mount === "ground"){
     [-1, 1].forEach(sx => [-1, 1].forEach(sy => K.box(g, sx * (D / 2 - 0.03), sy * (W / 2 - 0.03), 0, 0.04, 0.04, zb, "#5F6770")));

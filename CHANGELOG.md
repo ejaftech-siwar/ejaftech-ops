@@ -19,6 +19,59 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v310 — 2026-12-12
+Poles and towers for CCTV, network and fibre, with cameras and outdoor boxes
+on them, each drawn on its own client sheet, and drawings that hold only
+poles. Includes v299 to v309.
+
+**Why:** William details poles for camera, network and fibre systems in
+fields and plants, to the client's requirements and to international
+standards, and wanted a pole-only export like the rack one.
+
+**New module 43-dwg-poles.js** (must be uploaded, with min/43-dwg-poles.js):
+- Pole types: octagonal tapered (EN 40), round conical, round tubular,
+  hinged (tilt-down), 3-leg and 4-leg lattice towers (TIA-222-G), and a wall
+  bracket. Height, top and base diameter or tower widths, wall thickness,
+  steel grade (S275JR / S355JR), hot-dip galvanising (ISO 1461) or paint.
+  Typical sizes fill in by height and can be changed.
+- Mounted items: cameras linked to the pole sit at their own height on an
+  arm (length and thermal / bi-spectrum option per camera); outdoor boxes from
+  v309 can be put on a pole at a centre height; lightning air terminal,
+  service door, climbing steps or ladder, cable entry.
+- Base: plate size and thickness, 4 to 8 J-bolts M16 to M36 with length,
+  grout, RCC foundation with size and concrete class, or a slab / wall mount.
+  Earthing to IEC 62305: rods, length, target resistance (default 4 ohm),
+  conductor, plus the conduit entry.
+- Pole sheet (export option "Pole details", 1 or 2 per page): A elevation
+  with levels from ±0.000 N.G.L. and callouts, B top view with arm bearings,
+  C base plate, D foundation section with earthing, specification, wind load
+  estimate and bill of materials, ISO 5455 scale. Two per page puts the
+  elevations side by side at one scale.
+- Wind and weight figures are an estimate for information only (EN 1991-1-4
+  style q = 0.613 v²); the structural design stays with a qualified engineer.
+  Warnings when a camera is above the pole top, the base is not wider than
+  the top, the plate is too small for the bolts, or the bolts are longer than
+  the foundation allows.
+- "Poles only" in New drawing (+ button): no plan page, A3.
+- BOQ lines per pole (shaft, plate, bolts, foundation concrete, earthing) and
+  an Excel "Poles" sheet. 3D shows the pole shape, arms and cameras at the arm end.
+
+**Fixes:**
+- v309 cleared a camera's "On pole" choice with a size warning (the box size
+  check ran on every item). It now runs on racks and boxes only.
+- The "Rack & box details" export option now opens ticked as intended.
+
+**Unchanged:** old square poles (no type picked) keep their fields, BOQ line
+and drawings exactly; "Square steel pole (as before)" is the first choice.
+All new fields are optional. No new library. Firestore rules unchanged (v69).
+
+**Not checked:** not tested on a phone; wind figures are not a structural check.
+
+**Files:** 43-dwg-poles.js (new), 27-drawings.js, 28-dwg-editor.js,
+29-dwg-export.js, 32-dwg-threed.js, 42-dwg-enclosures.js, app.css, index.html,
+sw.js (cache `ejaftech-v310`), 12-exports.js (build v310), build-min.js,
+audit-package.js (three checks), min/, CHANGELOG.md.
+
 ## v309 — 2026-12-12
 Racks and outdoor boxes of every kind, each drawn on its own page to ISO
 drawing standards, and drawings that hold only racks and boxes. Includes v299 to v308.

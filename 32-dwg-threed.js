@@ -254,6 +254,9 @@ function _dw3Devices(root, X, Y, mat){
       const g = new T.Mesh(new T.BoxGeometry(dp, w, h), mat("#2F3A47")); g.position.set(X(x), Y(y), h / 2); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180; g.castShadow = true; root.add(g);
       return;
     }
+    if(K.pole && typeof dw3PoMesh === "function" && dwPoIs(it)){      // v310: pole types and towers
+      const g = dw3PoMesh(it, d, mat); if(g){ g.position.set(X(x), Y(y), 0); root.add(g); return; }
+    }
     if(K.pole){
       const h = Number(p.ph) > 0 ? Number(p.ph) : 3.3, sec = (Number(p.sec) || 100) / 1000;
       const g = new T.Mesh(new T.BoxGeometry(sec, sec, h), mat("#F2F2F0")); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g);
@@ -268,11 +271,11 @@ function _dw3Devices(root, X, Y, mat){
       return;
     }
     if(K.cam){
-      const c = dwItemCenter(it, d), h = Number(p.h) > 0 ? Number(p.h) : 3, a = (Number(it.a) || 0) * Math.PI / 180;
-      if(typeof dw3MdCam === "function"){ const cg = dw3MdCam(it, K, col, mat); cg.position.set(X(c[0]) + Math.cos(a) * 0.12, Y(c[1]) + Math.sin(a) * 0.12, h - 0.06); cg.rotation.z = a; root.add(cg); }
+      const c = dwItemCenter(it, d), h = Number(p.h) > 0 ? Number(p.h) : 3, a = (Number(it.a) || 0) * Math.PI / 180, off = typeof dwPoCamOff === "function" ? dwPoCamOff(it, d) : 0.12;     // v310: at the end of its arm
+      if(typeof dw3MdCam === "function"){ const cg = dw3MdCam(it, K, col, mat); cg.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); cg.rotation.z = a; root.add(cg); }
       else {
       const body = new T.Mesh(K.cam === "fixed" ? new T.BoxGeometry(0.26, 0.1, 0.1) : new T.SphereGeometry(0.11, 18, 12), mOf(col));
-      body.position.set(X(c[0]) + Math.cos(a) * 0.12, Y(c[1]) + Math.sin(a) * 0.12, h - 0.06); body.rotation.z = a; root.add(body);
+      body.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); body.rotation.z = a; root.add(body);
       }
       if(S.opt.cov) _dw3Cone(root, it, c, h, X, Y);
       return;

@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -912,6 +912,15 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
           "rack and box detail pages, the racks-and-boxes-only drawing and the new rack fields are wired into the exports, the editor and New drawing (v309)", "a v309 hook is missing");
     check(/function dwEnHeat\(/.test(en) && /function dwEnGeo\(/.test(en) && /function dwEnPlate\(/.test(en) && en.includes("_dwEsc(") && en.includes("jsArg(") && /DW_EN_SCALES\s*=\s*\[1, 2, 5, 10, 20, 50, 100, 200\]/.test(en),
           "box sizes, mounting plate, heat check and ISO 5455 scales are in place, and text is escaped (v309)", "a v309 part is missing");
+  }
+  {
+    const po = read("43-dwg-poles.js"), ex10 = read("29-dwg-export.js"), dr10 = read("27-drawings.js"), ed10 = read("28-dwg-editor.js"), td10 = read("32-dwg-threed.js"), en10 = read("42-dwg-enclosures.js"), idx10 = read("index.html"), sw10 = read("sw.js");
+    check(idx10.includes('min/43-dwg-poles.js') && sw10.includes("'./min/43-dwg-poles.js'"),
+          "the poles module is loaded by the page and kept offline by the service worker (v310)", "43-dwg-poles.js is not registered");
+    check(ex10.includes('kind === "pod"') && ex10.includes("dwPoPlan(") && ex10.includes("dwPoBoq") && ex10.includes("dwPoXlsx") && ed10.includes("dwPoOnSet(") && ed10.includes("dwPoSecHTML(it)") && /d\.po\s*=\s*1/.test(dr10) && td10.includes("dw3PoMesh"),
+          "pole detail pages, the poles-only drawing, pole BOQ, Excel and 3D are wired in (v310)", "a v310 hook is missing");
+    check(/function dwPoGeo\(/.test(po) && /function dwPoMounts\(/.test(po) && /function dwPoLoads\(/.test(po) && po.includes("_dwEsc(") && po.includes("jsArg(") && en10.includes("!(dwKind(obj.k) || {}).rack) return"),
+          "pole geometry, mounted items and load estimates are in place, text is escaped, and picking a camera's pole no longer clears it (v310)", "a v310 part is missing");
   }
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");

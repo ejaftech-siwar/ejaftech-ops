@@ -1305,6 +1305,7 @@ window.dwSetP = function(f, v, kind, rerender){
   if(f === "p.size"){ const m = /^(\d+)x(\d+)$/.exec(String(val || "")); delete obj.p.size; if(m){ obj.p.w = Number(m[1]); obj.p.d = Number(m[2]); } }
   if((f === "p.u" || f === "sz") && val != null){ const n = Number(val); if(isFinite(n)) o[key] = n; }
   if(typeof dwEnOnSet === "function" && obj.p && /^p\./.test(String(f))) dwEnOnSet(String(f), obj, val);     // v309: rack and box types
+  if(typeof dwPoOnSet === "function" && obj.p && /^p\./.test(String(f))) dwPoOnSet(String(f), obj, val);     // v310: pole types, boxes on poles
   if(f === "tag" && val && E.d.items.some(x => x !== obj && x.tag === val)) toast("⚠ Another device already has this tag");
   dwEdChanged();
   if(rerender || f === "tag") dwEdPanel();
@@ -1343,7 +1344,9 @@ function dwPropsItemHTML(it){
       <div class="dw-note">${used} of ${p.u || 42} U used · ${w ? w.toLocaleString("en-GB") + " W" : "no power entered"}</div>
       <button type="button" class="btn btn-sm btn-secondary" onclick="dwRackOpen(${jsArg(it.id)})">▤ Rack elevation</button></div>`);
   }
-  if(K.pole){
+  const poSec = K.pole && typeof dwPoSecHTML === "function" ? dwPoSecHTML(it) : "";      // v310: pole types
+  if(poSec) parts.push(poSec);
+  else if(K.pole){
     const cams = d.items.filter(x => x.p && x.p.pole === it.id);
     parts.push(`<div class="dw-sec"><div class="dw-sh">Pole</div>
       <div class="dw-grid2">${_dwFld("Height (m)", _dwInp("p.ph", p.ph, "number"))}${_dwFld("Section (mm, square)", _dwInp("p.sec", p.sec, "number"))}</div>
@@ -1388,7 +1391,8 @@ function dwCamHTML(it){
     ${K.cam === "fish" ? "" : _dwFld("Horizontal FOV (°)", _dwInp("p.fov", p.fov, "number"))}
     ${_dwFld("Mount height (m)", _dwInp("p.h", p.h, "number"))}
     ${_dwFld("Max. distance (m)", _dwInp("p.rng", p.rng, "number", `placeholder="IR / scene limit"`))}
-    ${poles.length ? _dwFld("On pole", _dwSel("p.pole", p.pole || "", [["", "— not on a pole"]].concat(poles.map(x => [x.id, x.tag])), true)) : ""}</div>
+    ${poles.length ? _dwFld("On pole", _dwSel("p.pole", p.pole || "", [["", "— not on a pole"]].concat(poles.map(x => [x.id, x.tag])), true)) : ""}
+    ${p.pole && typeof dwPoCamFld === "function" ? dwPoCamFld(it) : ""}</div>
     <div class="dw-tgs">${_dwChkF("p.nocov", !!p.nocov, "Hide coverage")}</div>
     ${u ? `<table class="dw-cov"><tbody>${rows}</tbody></table><div class="dw-note">${_dwEsc(L.std.lb)} · target height ${dwRound(Number(d.covTh) >= 0 ? d.covTh : 1.6, 2)} m · ${C.type === "fish" ? "fisheye, image circle " + C.circ + " px" : C.hpx + " px over " + C.hfov + "°"}</div>`
        : `<div class="dw-note">Coverage needs a scale — <a href="#" onclick="event.preventDefault();dwSetMode('cal')">calibrate the drawing</a>.</div>`}</div>`;
@@ -1552,7 +1556,7 @@ window.dwDeleteSel = function(){
   if(E.sel.t === "item"){
     d.items = d.items.filter(x => x.id !== id);
     d.cables.forEach(c => { if(c.from === id) c.from = ""; if(c.to === id) c.to = ""; });
-    d.items.forEach(x => { if(x.p && x.p.pole === id) delete x.p.pole; });
+    d.items.forEach(x => { if(x.p && x.p.pole === id) delete x.p.pole; if(x.p && x.p.onpole === id) delete x.p.onpole; });
     if(typeof dwMepOnItemDelete === "function") dwMepOnItemDelete(d, id);
     if(typeof dwRkOnItemDelete === "function") dwRkOnItemDelete(d, id);
   } else if(E.sel.t === "cable") d.cables = d.cables.filter(x => x.id !== id);
@@ -1570,7 +1574,7 @@ window.dwDupSel = function(){
   dwEdBegin();
   const R = _dwRb(), c = dwClone(it);
   c.id = dwId("i"); c.x = it.x + R * 2.5; c.y = it.y; c.tag = dwNextTag(it.k, E.d);
-  delete c.dev; if(c.p) delete c.p.pole;
+  delete c.dev; if(c.p && !(dwKind(c.k) || {}).rack) delete c.p.pole; if(c.p) delete c.p.onpole;
   E.d.items.push(c);
   E.sel = {t:"item", id:c.id};
   dwEdChanged(); dwEdPanel();
@@ -1903,6 +1907,7 @@ window.dwRackTag = function(){
 // ── Pole detail ──────────────────────────────────────────────────────────────
 window.dwPoleOpen = function(id){
   const E = _dwE, it = E && E.d.items.find(x => x.id === id); if(!it) return;
+  if(typeof dwPoOpen === "function" && dwPoIs(it)) return dwPoOpen(id);      // v310
   E.poleId = id;
   const d = E.d, poles = d.items.filter(x => dwKind(x.k) && dwKind(x.k).pole), p = it.p || {}, ed = E.canEdit;
   const f = (lb, k, v, st) => `<div><label class="dw-lbl">${lb}</label><input type="number" step="${st || "any"}" value="${_dwEsc(v)}" ${ed ? `onchange="dwPoleSet('${k}',this.value)"` : "disabled"}></div>`;
