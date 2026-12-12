@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -109,8 +109,8 @@ head("4. WIRING");
   const html = read("index.html"), sw = read("sw.js");
   // v284: index.html loads the minified twins from min/; either form counts here,
   // and section 4b checks that the twins are complete and current.
-  const inIndex = [...html.matchAll(/src="(?:min\/)?(\d\d-[a-z-]+\.js)"/g)].map(m => m[1]);
-  const inSw = [...sw.matchAll(/'\.\/(?:min\/)?(\d\d-[a-z-]+\.js)'/g)].map(m => m[1]);
+  const inIndex = [...html.matchAll(/src="(?:min\/)?(\d\d-[a-z0-9-]+\.js)"/g)].map(m => m[1]);
+  const inSw = [...sw.matchAll(/'\.\/(?:min\/)?(\d\d-[a-z0-9-]+\.js)'/g)].map(m => m[1]);
   const idxMin = (html.match(/src="min\/\d\d-/g) || []).length, swMin = (sw.match(/'\.\/min\/\d\d-/g) || []).length;
   check(idxMin === swMin, `index.html and sw.js agree on ${idxMin ? "min/" : "source"} modules`,
         "index.html and sw.js disagree about min/ — offline launch would miss the files the page asks for",
@@ -295,7 +295,7 @@ let ctx = null;
   const node = (id) => NODES[id] || (NODES[id] = el());
 
   ctx = { console:{log(){},warn(){},error(){},info(){}}, setTimeout, clearTimeout, setInterval,
-    clearInterval, Promise, Date, Math, JSON, Intl, isNaN, isFinite, parseInt, parseFloat,
+    clearInterval, Promise, Date, Math, JSON, Intl, isNaN, isFinite, parseInt, parseFloat, TextEncoder, TextDecoder,
     encodeURIComponent, decodeURIComponent, escape, unescape,
     requestAnimationFrame:f=>setTimeout(f,0), cancelAnimationFrame(){},
     localStorage:{_d:{},getItem(k){return k in this._d?this._d[k]:null},setItem(k,v){this._d[k]=String(v)},removeItem(k){delete this._d[k]},clear(){this._d={}}},
@@ -690,6 +690,199 @@ if(ctx && vm.runInContext("typeof _dwCadCore", ctx) === "function"){
         "the DXF import does not reach the CAD reader");
   check(/dwCadDxfInto\(W, bg, hid, bgNames\)/.test(ex) && !/t\.h \* 0\.72, t\.r \|\| 0, t\.al, t\.va, L\)\);\s*\n\s*\}\);\s*\n\s*\}/.test(ex),
         "the DXF export writes the objects back and keeps the text height", "the DXF export does not use the CAD objects");
+}
+
+
+/* ── 10h. AUTOCAD TOOLS (v300) ──────────────────────────────────────────── */
+// Trim, extend, offset and fillet change the drawing's own objects, the way
+// AutoCAD does, and what they make goes back to AutoCAD in the DXF.
+head("10h. AUTOCAD TOOLS");
+if(ctx && vm.runInContext("typeof dwCadKTap", ctx) === "function"){
+  try {
+    const r = vm.runInContext(`(function(){
+      const keep = {}, stub = ["dwEdBegin","dwEdChanged","dwEdPanel","dwEdHint","dwEdRenderSel","dwEdRenderTmp","dwEdTools","dwEdModeHint","dwEdKeepView","toast"];
+      stub.forEach(f => { keep[f] = window[f]; window[f] = () => {}; });
+      const E0 = typeof _dwE === "undefined" ? undefined : _dwE;
+      try {
+        const D = [], g = (c, v) => D.push(String(c), String(v));
+        const L = (a, b, c, d) => { g(0,"LINE");g(8,"0");g(10,a);g(20,b);g(30,0);g(11,c);g(21,d);g(31,0); };
+        g(0,"SECTION");g(2,"ENTITIES");
+        L(0,0,100,0); L(30,-50,30,50); L(70,-50,70,50);          // trim
+        L(0,200,40,200); L(80,150,80,250);                       // extend
+        L(0,400,100,400); L(100,350,100,450);                    // fillet
+        g(0,"ENDSEC");g(0,"EOF");
+        const m = _dwCadCore(D.join("\\n"), {});
+        const base = dwCadDecode(JSON.parse(JSON.stringify(dwCadEncode(m, null, [0, -50], {minX:0, minY:-50, maxX:100, maxY:450}))));
+        const d = {id:"aud-k", upm:1000, units:"mm", scale:100, sym:6, txt:2.2, paper:"A1", items:[], cables:[], zones:[], notes:[], org:[0, -50], bg:{kind:"dxf", cad:2}};
+        _dwE = {id:d.id, d, bg:dwCadViewOf(base, d), canEdit:true, view:{lay:{}, tb:"cad"}, tb:"cad", mode:"cselect", cs:[], undo:[], redo:[], s:1};
+        const tap = (k, x, y) => { _dwE.mode = k; if(!_dwE.kt || _dwE.kt.k !== k) dwCadKOnMode(k); dwCadKTap({w:[x, y], mouse:true}, false); dwCadSync(); };
+        const at = (e, i, x, y) => Math.abs(e.p[i]-x) < 1e-6 && Math.abs(e.p[i+1]-y) < 1e-6;
+        const has = (x0, y0, x1, y1) => _dwE.bg.cad.ents.some(e => e.t === "L" && ((at(e, 0, x0, y0) && at(e, 2, x1, y1)) || (at(e, 0, x1, y1) && at(e, 2, x0, y0))));
+        tap("ctrim", 50, 0);
+        const trim = has(0,0,30,0) && has(70,0,100,0) && !has(0,0,100,0);
+        tap("cext", 35, 200);
+        const ext = has(0,200,80,200);
+        _dwE.kfr = 10; tap("cfil", 50, 400); tap("cfil", 100, 430);
+        const fil = has(0,400,90,400) && has(100,410,100,450) && _dwE.bg.cad.ents.some(e => e.t === "A" && Math.abs(e.x-90) < 1e-6 && Math.abs(e.y-410) < 1e-6 && Math.abs(e.r-10) < 1e-6);
+        const back = _dwCadCore(dwDxfModel(d, _dwE.bg, {bg:true, view:{lay:{}}}), {});
+        return {trim, ext, fil, out:back.ok && back.ents.filter(e => e.t === "L").length === 8 && back.ents.some(e => e.t === "A")};
+      } finally { stub.forEach(f => { window[f] = keep[f]; }); _dwE = E0; }
+    })()`, ctx);
+    check(r.trim, "Trim cuts a line between the two lines that cross it", "Trim did not cut the line", JSON.stringify(r));
+    check(r.ext && r.fil, "Extend reaches the next object and Fillet rounds a corner with an arc", "Extend or Fillet gave the wrong shape", JSON.stringify(r));
+    check(r.out, "what the tools made goes back to AutoCAD as lines and an arc", "the DXF lost what the tools made", JSON.stringify(r));
+  } catch(e){ bad("the AutoCAD tools check could not run", e.message); }
+} else bad("the AutoCAD tools are missing", "dwCadKTap is not defined");
+{
+  const cad = read("35-dwg-cad.js");
+  check(/dwCadKTap\(g, dbl\)/.test(cad) && /dwCadKHint\(\)/.test(cad) && /dwCadKTmpSVG\(\)/.test(cad) && /dwCadSnapP\(w, 14/.test(cad) && /dwCadMore\(\)/.test(cad),
+        "the CAD bar reaches the new tools, their hints, ghosts and snaps", "a v300 hook is missing from the CAD bar");
+}
+
+/* ── 10i. 3D FILES, QUICK ADD, DIMENSIONS, HATCHES, BLOCKS (v301) ─────────── */
+// A 3D model goes out as files other programs open; the + button starts a new
+// drawing; dimensions and hatches are objects of their own and go back to
+// AutoCAD as a DIMENSION and as AutoCAD R12 writes a hatch.
+head("10i. 3D FILES · QUICK ADD · DIMENSIONS · HATCHES · BLOCKS");
+if(ctx && vm.runInContext("typeof dw3xGlb === 'function' && typeof dwCadObjXform === 'function'", ctx)){
+  try {
+    const r = vm.runInContext(`(function(){
+      // 3D files from one red triangle
+      const M = {groups:[{hex:"ff0000", c:[1, 0, 0], a:1, pos:[0, 0, 0, 1, 0, 0, 0, 1, 0], nrm:[0, 0, 1, 0, 0, 1, 0, 0, 1]}], verts:3, cut:false};
+      const glb = dw3xGlb(M, "t"), dv = new DataView(glb.buffer, glb.byteOffset, glb.byteLength);
+      const glbOk = dv.getUint32(0, true) === 0x46546C67 && dv.getUint32(4, true) === 2 && dv.getUint32(8, true) === glb.byteLength && glb.byteLength % 4 === 0;
+      const F = dw3xObj(M, "t"), objOk = F.obj.indexOf("v ") >= 0 && F.obj.indexOf("f 1//1 2//2 3//3") >= 0 && F.mtl.indexOf("newmtl") >= 0;
+      const z = dw3xZip([{name:"t.obj", data:F.obj}]), zipOk = z[0] === 0x50 && z[1] === 0x4B && z[2] === 3 && z[3] === 4;
+      // a dimension and a hatch, read, moved, exported, read again
+      const D = [], g = (c, v) => D.push(String(c), String(v));
+      g(0,"SECTION");g(2,"ENTITIES");
+      g(0,"DIMENSION");g(8,"0");g(10,0);g(20,-50);g(30,0);g(11,50);g(21,-40);g(31,0);g(70,1);g(13,0);g(23,0);g(33,0);g(14,100);g(24,0);g(34,0);
+      g(0,"HATCH");g(8,"0");g(10,0);g(20,0);g(30,0);g(2,"ANSI31");g(70,0);g(71,0);g(91,1);g(92,2);g(72,0);g(73,1);g(93,4);
+      g(10,0);g(20,0);g(10,100);g(20,0);g(10,100);g(20,100);g(10,0);g(20,100);g(97,0);g(75,0);g(76,1);g(52,0);g(41,1);g(78,1);
+      g(53,45);g(43,0);g(44,0);g(45,-2.2450640303);g(46,2.2450640303);g(79,0);g(98,0);
+      g(0,"ENDSEC");g(0,"EOF");
+      const m = _dwCadCore(D.join(String.fromCharCode(10)), {});
+      const kinds = m.ents.map(e => e.t).join(",");
+      const dm = m.ents.find(e => e.t === "DM"), h = m.ents.find(e => e.t === "H");
+      const moved = dwCadXform(dm, [1, 0, 0, 1, 10, 20]), hm = dwCadXform(h, [0, 1, -1, 0, 0, 0]);
+      const lines = dwHatchLines(h), inside = lines && lines.length > 20 && lines.every((v, i) => v > -1e-6 && v < 100 + 1e-6);
+      const base = dwCadDecode(JSON.parse(JSON.stringify(dwCadEncode(m, null, [0, 0], {minX:0, minY:-50, maxX:100, maxY:100}))));
+      const d = {id:"aud-o", upm:1000, units:"mm", scale:100, sym:6, txt:2.2, paper:"A1", items:[], cables:[], zones:[], notes:[], org:[0, 0], bg:{kind:"dxf", cad:2}};
+      const E0 = typeof _dwE === "undefined" ? undefined : _dwE;
+      let out = "";
+      try { _dwE = {id:d.id, d, bg:dwCadViewOf(base, d), view:{lay:{}}, cs:[], s:1}; out = dwDxfModel(d, _dwE.bg, {bg:true, view:{lay:{}}}); }
+      finally { _dwE = E0; }
+      const back = _dwCadCore(out, {});
+      const bdm = back.ents.find(e => e.t === "DM"), bh = back.ents.find(e => e.t === "I" && e.n.indexOf("*X") === 0);
+      return {glbOk, objOk, zipOk, kinds,
+        read:!!(dm && h && dm.k === 1 && h.fm && h.fm.length === 1),
+        xf:!!(moved && moved.p13[0] === 10 && moved.p13[1] === 20 && hm && Math.abs(hm.lp[0][2]) < 1e-9 && Math.abs(hm.lp[0][3] - 100) < 1e-9),
+        inside, dimst:out.indexOf("DIMSTYLE") > 0,
+        back:!!(bdm && bdm.bn && back.blocks[bdm.bn] && bh && back.blocks[bh.n].e.every(e => e.t === "L"))};
+    })()`, ctx);
+    check(r.glbOk && r.objOk && r.zipOk, "3D export writes a valid GLB, an OBJ with its colours, and a zip", "a 3D export file is malformed", JSON.stringify(r));
+    check(r.read && r.xf && r.inside, "a dimension and a hatch are read as objects, move and turn, and the hatch's lines stay inside it", "dimension or hatch reading or moving is wrong", JSON.stringify(r));
+    check(r.back && r.dimst, "they go back to AutoCAD as a DIMENSION (with a DIMSTYLE table) and a block of hatch lines", "the DXF lost the dimension or the hatch", JSON.stringify(r));
+  } catch(e){ bad("the v301 check could not run", e.message); }
+} else bad("the v301 3D export or CAD objects are missing", "dw3xGlb or dwCadObjXform is not defined");
+{
+  const cad = read("35-dwg-cad.js"), core = read("01-core.js"), ex = read("29-dwg-export.js"), th = read("32-dwg-threed.js");
+  check(/dwCadOTap\(g, dbl\)/.test(cad) && /dwCadOHint\(\)/.test(cad) && /dwCadOTmpSVG\(\)/.test(cad) && /dwCadObjPanel\(one\)/.test(cad) && /dwCadObjDxf\(a, e,/.test(cad),
+        "the CAD bar reaches the dimension, hatch and block tools, their panels and the DXF writer", "a v301 hook is missing from the CAD bar");
+  check(/"New drawing","new"/.test(core) && /act==="new" && tab==="Drawings"/.test(core) && /dwNewOpen\(\)/.test(core),
+        "the + quick-add button starts a new drawing", "the + button has no New drawing");
+  check(/\["3d", ?"3D"\]/.test(ex) && /dw3xRun\(\)/.test(ex) && /kind === "v3d"/.test(ex) && /dw3dExport\(\)/.test(th),
+        "the export sheet and the 3D view offer the 3D files and the PDF's 3D page", "the 3D export is not reachable");
+}
+
+/* ── 10j. SPEED ON LARGE DRAWINGS (v302) ──────────────────────────────────── */
+// The imported drawing is drawn in tiles; tiles off screen are hidden; after
+// an edit only the changed objects are worked out and drawn again, and the
+// result must be the same as drawing it all again.
+head("10j. SPEED ON LARGE DRAWINGS");
+if(ctx && vm.runInContext("typeof dwCadViewPatch === 'function' && typeof dwSpRender === 'function'", ctx)){
+  try {
+    const r = vm.runInContext(`(function(){
+      const p = [100000.123, 5.5, 100010.5, -3.25, 99990.75, 7], s = _dwSpPath(p, false, 0.1);
+      const nums = s.replace(/[Ml]/g, " ").replace(/-/g, " -").trim().split(/\\s+/).map(Number);
+      let x = nums[0], y = nums[1], worst = Math.max(Math.abs(x - p[0]), Math.abs(y - p[1]));
+      for(let i = 2; i < nums.length; i += 2){ x += nums[i]; y += nums[i + 1]; worst = Math.max(worst, Math.abs(x - p[i]), Math.abs(y - p[i + 1])); }
+      const D = [], g = (c, v) => D.push(String(c), String(v));
+      g(0,"SECTION");g(2,"ENTITIES");
+      for(let i = 0; i < 60; i++){ g(0,"LINE");g(5,"A" + i);g(8,"L" + (i % 3));g(10,i * 100);g(20,0);g(30,0);g(11,i * 100 + 50);g(21,80);g(31,0); }
+      g(0,"TEXT");g(5,"T1");g(8,"L1");g(10,10);g(20,10);g(30,0);g(40,20);g(1,"HELLO");
+      g(0,"ENDSEC");g(0,"EOF");
+      const m = _dwCadCore(D.join(String.fromCharCode(10)), {});
+      const base = dwCadDecode(JSON.parse(JSON.stringify(dwCadEncode(m, null, [0, 0], {minX:0, minY:0, maxX:6000, maxY:100}))));
+      const c = {v:2, k:"a", del:[], mod:{}, add:[], lay:{}, nl:[]};
+      const old = dwCadView(base, c);
+      const e = old.cad.byId.get("A5");
+      c.mod.A5 = dwCadXform(e, [1, 0, 0, 1, 0, 500]); c.del.push("A7"); c.add.push({id:"n1", t:"L", l:"L2", p:[0, 0, 10, 10]}); c.k = "b";
+      const r = dwCadViewPatch(old, base, c), full = dwCadView(base, c);
+      const same = !!r && r.v.layers.length === full.layers.length && r.v.layers.every(L => {
+        const F = full.layers.find(x => x.k === L.k);
+        const key = a => a.map(q => q.id + ":" + q.p.join(",")).sort().join("|");
+        return F && F.ents === L.ents && key(F.polys) === key(L.polys) && F.texts.length === L.texts.length;
+      });
+      c.lay = {L1:{c:5}}; c.k = "c";
+      const layerFull = dwCadViewPatch(r.v, base, c) === null;
+      return {worst, same, changed:r ? r.ch.size : 0, layerFull};
+    })()`, ctx);
+    check(r.worst <= 0.05 + 1e-9, "screen paths are written in short relative steps that read back to every point", "a relative path drifts from its points", JSON.stringify(r));
+    check(r.same && r.changed === 3, "after an edit only the changed objects are worked out again, and the result equals a full redraw", "the patched drawing differs from a full redraw", JSON.stringify(r));
+    check(r.layerFull, "a layer change still draws everything again", "a layer change was patched", JSON.stringify(r));
+  } catch(e){ bad("the v302 check could not run", e.message); }
+} else bad("the v302 speed module is missing", "dwCadViewPatch or dwSpRender is not defined");
+{
+  const cad = read("35-dwg-cad.js"), ed = read("28-dwg-editor.js"), css = read("app.css");
+  check(/dwSpRender\(g, bg, d, o\)/.test(cad) && /dwCadViewPatch\(old, base, E\.d\.cad\)/.test(cad) && /dwSpPatch\(old, E\.bg, r\)/.test(cad) && /bks:JSON\.stringify/.test(cad),
+        "the AutoCAD background is drawn in tiles and edits are patched", "a v302 hook is missing from the AutoCAD background");
+  check(/dwSpCull\(\)/.test(ed) && /\.dw-nofine \.dw-fine\{display:none\}/.test(css),
+        "tiles off screen and detail too small to see are hidden as the view moves", "the off-screen hiding is not wired in");
+}
+
+/* ── 10k. OPENING DWG FILES (v303) ───────────────────────────────────────── */
+// A DWG is turned into DXF by GNU LibreDWG (vendor/libredwg/, GPL-3.0) in a
+// worker, only when a DWG is opened, then imported as a DXF. The reader is
+// never part of the start-up download, and its licence and source notice ship
+// with it.
+head("10k. OPENING DWG FILES");
+if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImportDwg === 'function'", ctx)){
+  try {
+    const r = vm.runInContext(`(function(){
+      const b = s => { const u = new Uint8Array(64); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+      const a = dwDwgVersion(b("AC1015")), n = dwDwgVersion(b("AC1035")), x = dwDwgVersion(b("0\\nSECTION"));
+      return {a:a && a.name, n:n && n.newer, x};
+    })()`, ctx);
+    check(r.a === "2000" && r.n === true && r.x === null, "the AutoCAD version of a DWG is read from its first bytes", "the DWG version check is wrong", JSON.stringify(r));
+  } catch(e){ bad("the v303 check could not run", e.message); }
+} else bad("the v303 DWG module is missing", "dwDwgVersion or dwImportDwg is not defined");
+{
+  const crypto = require("crypto");
+  const V = "vendor/libredwg/", sha = f => crypto.createHash("sha256").update(fs.readFileSync(V + f)).digest("hex");
+  const have = ["libredwg-web.js", "libredwg-web.wasm", "dwg-worker.js", "dwg-tidy.js", "COPYING", "SOURCE.md"].every(f => exists(V + f));
+  check(have, "the DWG reader, its worker, its licence and its source notice are all in vendor/libredwg/", "a file is missing from vendor/libredwg/");
+  if(have){
+    const src = read(V + "SOURCE.md"), lic = read(V + "COPYING");
+    check(sha("libredwg-web.js") === "d8149b65fd46a9d453323efe4c8df31423f0cbfe0aa34c80518d369213396545" &&
+          sha("libredwg-web.wasm") === "87d8d3d09f749bb1b3a21836206167b493209cdc431603b933f9f1b3a2b937f8",
+          "the reader files are the published 0.9.11 files, unchanged", "a reader file differs from the published one (update SOURCE.md and the cache name if replaced on purpose)");
+    check(/GNU GENERAL PUBLIC LICENSE/.test(lic) && /Version 3/.test(lic) && /0\.9\.11/.test(src) && /libredwg/i.test(src) && /https:\/\/www\.gnu\.org\/software\/libredwg/.test(src),
+          "the GPL-3.0 licence text and the source notice ship with the reader", "the licence or the source notice is incomplete");
+    const w = read(V + "dwg-worker.js"), td = exists(V + "dwg-tidy.js") ? read(V + "dwg-tidy.js") : "";
+    check(/import\("\.\/dwg-tidy\.js"\)/.test(w) && /export function tidyDxf/.test(td) && /"HEADER", "TABLES", "BLOCKS", "ENTITIES"/.test(td) && /fatal:true/.test(td),
+          "the DXF from a DWG is made smaller and CJK names are mended before import (v304)", "the v304 DXF tidy step is missing");
+    check(/dwg_write_dxf/.test(w) && /code >= 128/.test(w) && /unlink/.test(w) && !/dwg_write_file|dxf_read_file/.test(w),
+          "the worker only reads DWG into DXF, refuses failures, and cleans up after each file", "the DWG worker does more or less than read");
+  }
+  const sw = read("sw.js"), mod = read("40-dwg-dwgread.js"), dr = read("27-drawings.js"), idx = read("index.html");
+  const shell = (sw.match(/const SHELL = \[[\s\S]*?\];/) || [""])[0];
+  check(!/libredwg-web/.test(shell) && /vendor\/libredwg\/dwg-worker\.js/.test(shell) && /vendor\/libredwg\/dwg-tidy\.js/.test(shell) && !/libredwg/i.test(idx) && /new Worker\(DW_DWG_DIR \+ "dwg-worker\.js", \{type:"module"\}\)/.test(mod),
+        "the reader is loaded only when a DWG is opened, never at start-up", "the DWG reader is loaded at start-up");
+  check(/const DWG_CACHE = 'girek-libredwg-/.test(sw) && /k !== DWG_CACHE/.test(sw) && /\/vendor\/libredwg\//.test(sw) && /status:504/.test(sw),
+        "after the first download the reader is kept on the device, also across app updates", "the service worker does not keep the DWG reader");
+  check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
+        "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");
 }
 
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */

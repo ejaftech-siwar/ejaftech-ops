@@ -195,6 +195,143 @@ function _dwCadCore(input, opt){
     var g71 = gn(r, 71, 0) | 0; if(g71 && !isAttr) o.gf = g71;      // backwards / upside down
     return o;
   }
+  // HATCH: its boundary loops (edges joined into closed outlines) and its
+  // pattern lines, which AutoCAD stores already scaled and turned.
+  function hatchOf(r){
+    var x = r.a, b = r.b, lp = [], fm = [], spl = false, MAXP = 20000, tot = 0;
+    var o = common(r, "H");
+    var pn = "", solid = 0, pa = 0, ps = 1, grad = false;
+    function arcPts(cx, cy, rad, a0, a1, ccw, out){
+      var s = a0, e = a1;
+      if(!ccw){ s = -a0; e = -a1; if(e > s) e -= 360; }
+      else if(e < s) e += 360;
+      var sw = e - s, n = Math.max(2, Math.min(180, Math.ceil(Math.abs(sw) / 6)));
+      for(var i = 0; i <= n; i++){ var a = (s + sw * i / n) * Math.PI / 180; out.push(cx + rad * Math.cos(a), cy + rad * Math.sin(a)); }
+      return out;
+    }
+    function ellPts(cx, cy, mx, my, ra, a0, a1, ccw, out){
+      var s = a0, e = a1;
+      if(!ccw){ s = -a0; e = -a1; if(e > s) e -= 360; }
+      else if(e < s) e += 360;
+      var sw = e - s, n = Math.max(4, Math.min(180, Math.ceil(Math.abs(sw) / 6)));
+      for(var i = 0; i <= n; i++){ var a = (s + sw * i / n) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); out.push(cx + mx * c - my * ra * sn, cy + my * c + mx * ra * sn); }
+      return out;
+    }
+    // walk the groups in order: the same codes mean different things in turn
+    while(x < b && C[x] !== 91){
+      if(C[x] === 2) pn = vt(x); else if(C[x] === 70) solid = it(x) & 1; else if(C[x] === 450 && it(x)) grad = true;
+      x++;
+    }
+    if(x >= b) return null;
+    var nl = it(x); x++;
+    for(var L = 0; L < nl && x < b; L++){
+      while(x < b && C[x] !== 92) x++;
+      if(x >= b) break;
+      var pf = it(x); x++;
+      var pts = [];
+      if(pf & 2){
+        var hb = 0, nv = 0;
+        while(x < b && C[x] !== 93){ if(C[x] === 72) hb = it(x); x++; }
+        nv = it(x); x++;
+        var vx = [], vb = [];
+        for(var k = 0; k < nv && x < b; k++){
+          while(x < b && C[x] !== 10) x++;
+          var px = fl(x); x++;
+          var py = C[x] === 20 ? fl(x) : 0; x++;
+          var bu = 0; if(hb && C[x] === 42){ bu = fl(x); x++; }
+          vx.push(px, py); vb.push(bu);
+        }
+        for(var k2 = 0; k2 < vb.length; k2++){
+          var ax = vx[2 * k2], ay = vx[2 * k2 + 1], j2 = (k2 + 1) % vb.length, bx = vx[2 * j2], by = vx[2 * j2 + 1], bg = vb[k2];
+          pts.push(ax, ay);
+          if(bg){
+            // a bulge: the arc's angle is 4 atan(bulge)
+            var th = 4 * Math.atan(bg), ch = Math.hypot(bx - ax, by - ay);
+            if(ch > 1e-12){
+              var rad = ch / (2 * Math.sin(Math.abs(th) / 2)), mx2 = (ax + bx) / 2, my2 = (ay + by) / 2, dd = rad * Math.cos(th / 2);
+              var ux = (bx - ax) / ch, uy = (by - ay) / ch, sg = bg > 0 ? 1 : -1;
+              var ccx = mx2 - uy * dd * sg, ccy = my2 + ux * dd * sg;
+              var aa0 = Math.atan2(ay - ccy, ax - ccx), n2 = Math.max(2, Math.min(90, Math.ceil(Math.abs(th) * 180 / Math.PI / 6)));
+              for(var q = 1; q < n2; q++){ var aq = aa0 + th * q / n2; pts.push(ccx + Math.abs(rad) * Math.cos(aq), ccy + Math.abs(rad) * Math.sin(aq)); }
+            }
+          }
+        }
+      } else {
+        while(x < b && C[x] !== 93) x++;
+        var ne = it(x); x++;
+        for(var E2 = 0; E2 < ne && x < b; E2++){
+          while(x < b && C[x] !== 72) x++;
+          var et = it(x); x++;
+          var seg = [];
+          if(et === 1){
+            var l = {}; while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){ l[C[x]] = fl(x); x++; if(C[x - 1] === 21) break; }
+            seg = [l[10] || 0, l[20] || 0, l[11] || 0, l[21] || 0];
+          } else if(et === 2){
+            var a = {}; while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){ a[C[x]] = fl(x); x++; if(C[x - 1] === 73) break; }
+            arcPts(a[10] || 0, a[20] || 0, a[40] || 0, a[50] || 0, a[51] == null ? 360 : a[51], a[73] == null ? 1 : a[73], seg);
+          } else if(et === 3){
+            var el = {}; while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){ el[C[x]] = fl(x); x++; if(C[x - 1] === 73) break; }
+            ellPts(el[10] || 0, el[20] || 0, el[11] || 1, el[21] || 0, el[40] || 1, el[50] || 0, el[51] == null ? 360 : el[51], el[73] == null ? 1 : el[73], seg);
+          } else if(et === 4){
+            spl = true;
+            var cpx = [], fpx = [], lx = 0, fxx = 0;
+            while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){
+              var cc = C[x];
+              if(cc === 10) lx = fl(x); else if(cc === 20) cpx.push(lx, fl(x));
+              else if(cc === 11) fxx = fl(x); else if(cc === 21) fpx.push(fxx, fl(x));
+              x++;
+              if(cc === 23) break;
+            }
+            seg = fpx.length >= 4 ? fpx : cpx;
+          } else break;
+          if(seg.length < 4) continue;
+          if(pts.length){
+            var ex = pts[pts.length - 2], ey = pts[pts.length - 1];
+            var d0 = Math.hypot(seg[0] - ex, seg[1] - ey), d1 = Math.hypot(seg[seg.length - 2] - ex, seg[seg.length - 1] - ey);
+            if(d1 < d0){ var rv = []; for(var z2 = seg.length - 2; z2 >= 0; z2 -= 2) rv.push(seg[z2], seg[z2 + 1]); seg = rv; }
+            if(Math.hypot(seg[0] - ex, seg[1] - ey) < 1e-9) seg = seg.slice(2);
+          }
+          for(var z3 = 0; z3 < seg.length; z3++) pts.push(seg[z3]);
+        }
+        if(pts.length >= 4 && Math.hypot(pts[0] - pts[pts.length - 2], pts[1] - pts[pts.length - 1]) < 1e-9) pts.length -= 2;
+      }
+      if(pts.length >= 6 && tot + pts.length <= MAXP * 2){ lp.push(pts); tot += pts.length; }
+    }
+    // the pattern
+    while(x < b){
+      var c4 = C[x];
+      if(c4 === 52) pa = fl(x);
+      else if(c4 === 41) ps = fl(x) || 1;
+      else if(c4 === 450 && it(x)) grad = true;
+      else if(c4 === 78){
+        var nf = it(x); x++;
+        for(var f2 = 0; f2 < nf && x < b; f2++){
+          while(x < b && C[x] !== 53) x++;
+          if(x >= b) break;
+          var F = {a:fl(x), x:0, y:0, ox:0, oy:0, d:[]}; x++;
+          while(x < b && C[x] !== 53 && C[x] !== 47 && C[x] !== 98 && C[x] !== 450){
+            var c5 = C[x];
+            if(c5 === 43) F.x = fl(x); else if(c5 === 44) F.y = fl(x); else if(c5 === 45) F.ox = fl(x); else if(c5 === 46) F.oy = fl(x); else if(c5 === 49) F.d.push(fl(x));
+            x++;
+          }
+          fm.push(F);
+        }
+        continue;
+      }
+      x++;
+    }
+    if(!lp.length) return null;
+    if(neg(r)){
+      lp.forEach(function(p){ for(var i = 0; i < p.length; i += 2) p[i] = -p[i]; });
+      fm.forEach(function(F){ F.a = 180 - F.a; F.x = -F.x; F.ox = -F.ox; });
+      pa = 180 - pa;
+    }
+    o.lp = lp; o.pn = pn; o.sf = solid || grad || /^SOLID$/i.test(pn) ? 1 : 0; o.ps = ps; o.pa = pa;
+    if(fm.length && !o.sf) o.fm = fm;
+    if(grad) o.gr = 1;
+    if(spl) o.sa = 1;
+    return o;
+  }
   function ent(r){
     var t = r.t, o;
     switch(t){
@@ -330,10 +467,37 @@ function _dwCadCore(input, opt){
         o.v = lp; if((gn(r, 71, 1) | 0) === 1) o.ar = 1;
         break;
       }
-      case "DIMENSION": case "ACAD_TABLE": case "HATCH": case "MULTILEADER": case "MLINE": case "WIPEOUT": case "REGION": case "IMAGE": {
+      case "DIMENSION": {
+        // linear, aligned, radius and diameter become dimensions of their own;
+        // angular and ordinate ones are kept as read (below)
+        var dk = (gn(r, 70, 0) | 0) & 7;
+        if((dk === 0 || dk === 1 || dk === 3 || dk === 4) && !neg(r)){
+          o = common(r, "DM"); o.k = dk;
+          var dbn = gs(r, 2, "").trim(); if(dbn) o.bn = dbn;
+          o.p10 = [gn(r, 10, 0), gn(r, 20, 0)]; o.p11 = [gn(r, 11, 0), gn(r, 21, 0)];
+          if(dk <= 1){ o.p13 = [gn(r, 13, 0), gn(r, 23, 0)]; o.p14 = [gn(r, 14, 0), gn(r, 24, 0)]; if(dk === 0) o.ra = gn(r, 50, 0); }
+          else o.p15 = [gn(r, 15, 0), gn(r, 25, 0)];
+          var dsv = gv(r, 1); if(dsv !== null && dsv !== "") o.s = dsv;
+          var dm = gv(r, 42); if(dm !== null && parseFloat(dm) > 0) o.m = parseFloat(dm);
+          var dds = gv(r, 3); if(dds !== null && String(dds).trim()) o.ds = String(dds).trim();
+          break;
+        }
+        o = common(r, "X"); o.et = t;
+        var bn0 = gs(r, 2, "").trim(); if(bn0) o.bn = bn0;
+        var R1 = raw(r); o.g = R1.g; o.v = R1.v;
+        break;
+      }
+      case "HATCH": {
+        o = hatchOf(r);
+        if(o) break;
+        o = common(r, "X"); o.et = t;
+        var R2 = raw(r); o.g = R2.g; o.v = R2.v;
+        break;
+      }
+      case "ACAD_TABLE": case "MULTILEADER": case "MLINE": case "WIPEOUT": case "REGION": case "IMAGE": {
         // kept whole; dimensions and tables draw from the block AutoCAD made for them
         o = common(r, "X"); o.et = t;
-        var bn = t === "DIMENSION" || t === "ACAD_TABLE" ? gs(r, 2, "").trim() : "";
+        var bn = t === "ACAD_TABLE" ? gs(r, 2, "").trim() : "";
         if(bn) o.bn = bn;
         var R0 = raw(r); o.g = R0.g; o.v = R0.v;
         break;
@@ -477,7 +641,14 @@ function dwCadOf(d){
 }
 // The entities as they are now: the file, less what was deleted, with what was
 // changed, then what was added.
+// Blocks made in the app live in the edits until Save folds them into the file.
+function _dwCBlocks(base, c){
+  const bk = (c && c.bk) || {}, B = base.blocks || (base.blocks = {});
+  Object.keys(B).forEach(n => { if(B[n]._u && !bk[n]) delete B[n]; });
+  Object.keys(bk).forEach(n => { if(!B[n] || B[n]._u) B[n] = Object.assign({}, bk[n], {_u:1}); });
+}
 function dwCadEnts(base, cad){
+  _dwCBlocks(base, cad);
   const c = cad || {}, del = new Set(c.del || []), mod = c.mod || {}, out = [], src = new Map();
   for(const e of base.ents){
     if(del.has(e.id)) continue;
@@ -568,7 +739,7 @@ function _dwCPct(s){
 }
 function dwCadMtextPlain(s){
   s = String(s || "").replace(/\\\\/g, "\u0001").replace(/\\\{/g, "\u0002").replace(/\\\}/g, "\u0003");
-  s = s.replace(/\\P/g, "\n").replace(/\\~/g, " ");
+  s = s.replace(/\\P/g, "\n").replace(/\\~/g, " ").replace(/\t/g, " ");   // v304: a tab stop shows as a space
   s = s.replace(/\\S([^;]*?)[\^\/#]([^;]*);/g, "$1/$2");
   s = s.replace(/\\[ACcFfHhQTWp][^;]*;/g, "").replace(/\\[LlOoKkNnX]/g, "");
   s = s.replace(/[{}]/g, "").replace(/\u0001/g, "\\").replace(/\u0002/g, "{").replace(/\u0003/g, "}");
@@ -640,7 +811,7 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
   // the layer and colour this part shows in
   const lay = pl != null && e.l === "0" ? pl : (pl != null ? e.l : null);
   const col = e.c === 0 ? pc : e.c != null ? e.c : (pl != null && e.l === "0" ? pc : null);
-  const push = (pts, z) => { if(pts && pts.length >= 4) P.push({p:M === null ? pts : _dwCApplyP(M, pts), z:z ? 1 : 0, l:lay, c:col}); };
+  const push = (pts, z, f) => { if(pts && pts.length >= 4){ const g = {p:M === null ? pts : _dwCApplyP(M, pts), z:z ? 1 : 0, l:lay, c:col}; if(f) g.f = f; P.push(g); } };
   const pushT = t => { if(t && t.s && t.h > 0) X.push(Object.assign(_dwCApplyT(M, t), {l:lay, c:col})); };
   switch(e.t){
     case "L": push(e.p, 0); break;
@@ -672,6 +843,8 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
       });
       break;
     }
+    case "DM": if(typeof _dwDmTess === "function") _dwDmTess(e, base, push, pushT, P, X, M, stack, lay, col); break;
+    case "H": if(typeof _dwHTess === "function") _dwHTess(e, push); break;
     case "X": {
       const B = e.bn && base && base.blocks[e.bn];
       if(B && stack.indexOf(e.bn) < 0){
@@ -702,11 +875,12 @@ function dwCadView(base, cad){
     for(const g of T.P){
       const L = getL(g.l || e.l), p = g.p, q = new Array(p.length);
       for(let i = 0; i < p.length; i += 2){ q[i] = p[i] - o[0]; q[i + 1] = p[i + 1] - o[1]; }
-      L.polys.push({z:g.z, p:q, c:g.c, id:e.id});
+      const pg = {z:g.z, p:q, c:g.c, id:e.id}; if(g.f) pg.f = g.f;
+      L.polys.push(pg);
     }
     for(const t of T.X){ const L = getL(t.l || e.l); L.texts.push({x:t.x - o[0], y:t.y - o[1], h:t.h, r:t.r, al:t.al, va:t.va, s:t.s, c:t.c, id:e.id}); }
   }
-  return {kind:"dxf", o, ext:base.ext, layers, cad:{base, ents:V.ents, src:V.src, byId, lays}};
+  return {kind:"dxf", o, ext:base.ext, layers, cad:{base, ents:V.ents, src:V.src, byId, lays, bks:JSON.stringify((cad && cad.bk) || null)}};
 }
 
 // One view per base file and edit state, shared by the editor, printing and export.
@@ -723,8 +897,16 @@ function dwCadSync(){
   const E = _dwE; if(!E || !E.bg || !E.bg.cad) return;
   const k = (E.d.cad && E.d.cad.k) || "";
   if(E.bg.cad.k === k) return;
-  E.bg = dwCadViewOf(E.bg.cad.base, E.d);
+  // v302: after an edit only the changed objects are worked out and drawn again
+  const old = E.bg, base = old.cad.base;
+  let r = null;
+  if(typeof dwCadViewPatch === "function" && !(base._v && base._vk === k)){
+    try{ r = dwCadViewPatch(old, base, E.d.cad); }catch(e){ r = null; }
+    if(r){ r.v.cad.k = k; base._v = r.v; base._vk = k; }
+  }
+  E.bg = r ? r.v : dwCadViewOf(base, E.d);
   if(E.cs) E.cs = E.cs.filter(id => E.bg.cad.byId.has(id));
+  if(r && typeof dwSpPatch === "function"){ try{ if(dwSpPatch(old, E.bg, r)) return; }catch(e){} }
   dwEdRenderBg();
 }
 function dwCadTouch(c){ c.k = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -735,13 +917,16 @@ const DW_CAD_MAXFILE = 20 * 1048576; // larger than this compressed, the import 
 // ── Drawing it on screen ─────────────────────────────────────────────────────
 // One path per layer and colour; texts as AutoCAD places them.
 function dwCadRenderBg(g, bg, d, o){
+  if(typeof dwSpRender === "function") return dwSpRender(g, bg, d, o);   // v302: drawn in tiles
   const E = _dwE, gray = d.bgMode !== "color", parts = [], hs = [], hid = E.view.lay || {};
   for(const L of bg.layers){
     if(hid[L.n] === false) continue;
-    const lc = gray ? "#8D99A6" : dwAci(L.c), by = new Map();
+    const lc = gray ? "#8D99A6" : dwAci(L.c), by = new Map(), fill = new Map();
     for(const g2 of L.polys){
+      if(g2.f === 2) continue;            // a hatch's boundary: picked, not drawn
       const col = gray || g2.c == null ? lc : dwAci(g2.c === 0 ? 7 : g2.c);
-      let a = by.get(col); if(!a){ a = []; by.set(col, a); }
+      const tgt = g2.f === 1 ? fill : by;
+      let a = tgt.get(col); if(!a){ a = []; tgt.set(col, a); }
       const p = g2.p;
       let s = "M" + _dwN(p[0]) + " " + _dwN(p[1]);
       for(let j = 2; j < p.length; j += 2) s += "L" + _dwN(p[j]) + " " + _dwN(p[j + 1]);
@@ -749,6 +934,7 @@ function dwCadRenderBg(g, bg, d, o){
       a.push(s);
     }
     const dim = L.lock ? ` opacity=".5"` : "";
+    fill.forEach((a, col) => parts.push(`<path d="${a.join("")}" fill="${col}" fill-opacity=".55" fill-rule="evenodd" stroke="${col}" stroke-width="0.5" vector-effect="non-scaling-stroke"${dim}/>`));
     by.forEach((a, col) => parts.push(`<path d="${a.join("")}" fill="none" stroke="${col}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"${dim}/>`));
     if(L.texts.length){
       const tl = [];
@@ -836,7 +1022,8 @@ function dwCadHit(w, tolPx){
     if(!e || !ok(e.l)) continue;
     const T = dwCadTess(e, C.base), bb = T.bb;
     if(!bb || w[0] < bb[0] - tol || w[0] > bb[2] + tol || w[1] < bb[1] - tol || w[1] > bb[3] + tol) continue;
-    const dd = _dwCDist(T, w[0], w[1]);
+    let dd = _dwCDist(T, w[0], w[1]);
+    if(e.t === "H" && dd > tol * 0.95 && typeof dwHatchInside === "function" && dwHatchInside(e, w[0], w[1])) dd = tol * 0.95;
     if(dd <= tol && dd <= bd){ bd = dd; best = id; }
   }
   return best;
@@ -890,6 +1077,7 @@ function _dwCAng(a){ a = a % 360; return a < 0 ? a + 360 : a; }
 function dwCadXform(e, M){
   if(e.t === "X") return null;
   const n = JSON.parse(JSON.stringify(e));
+  if(e.t === "DM" || e.t === "H") return typeof dwCadObjXform === "function" ? dwCadObjXform(n, M) : null;
   const s = Math.hypot(M[0], M[1]), rot = Math.atan2(M[1], M[0]) * 180 / Math.PI;
   const P = (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
   const pts = a => { for(let i = 0; i + 1 < a.length; i += 2){ const q = P(a[i], a[i + 1]); a[i] = q[0]; a[i + 1] = q[1]; } };
@@ -970,7 +1158,7 @@ function dwCadEach(ids, fn){
 // ════════════════════════════════════════════════════════════════════════════
 const DW_CMODES = new Set(["cselect", "cmove", "ccopy", "crot", "cscale"]);
 const _DWC_KIND = {L:"Line", P:"Polyline", C:"Circle", A:"Arc", E:"Ellipse", S:"Spline", T:"Text", M:"Multiline text", I:"Block",
-  AD:"Attribute definition", O:"Point", D:"Solid", R:"Leader"};
+  AD:"Attribute definition", O:"Point", D:"Solid", R:"Leader", DM:"Dimension", H:"Hatch"};
 function _dwCKind(e){
   if(e.t === "X") return e.et === "ACAD_TABLE" ? "Table" : e.et.charAt(0) + e.et.slice(1).toLowerCase();
   if(e.t === "D") return e.k === "3DFACE" ? "3D face" : e.k === "TRACE" ? "Trace" : "Solid";
@@ -984,10 +1172,15 @@ function dwCadSwitchHTML(){
 }
 function dwCadToolsHTML(){
   const E = _dwE, n = (E.cs || []).length;
-  const T = [["cselect", "Select", "⬚"], ["cmove", "Move", "✥"], ["ccopy", "Copy", "⧉"], ["crot", "Rotate", "↻"], ["cscale", "Scale", "⤢"]];
+  // v300: the drawing and shape tools join the bar; the rest wait under More
+  const tools = typeof dwCadMore === "function";
+  const T = tools ? [["cselect", "Select", "⬚"], ["cline", "Line", "╱"], ["cmove", "Move", "✥"], ["ccopy", "Copy", "⧉"], ["ctrim", "Trim", "✂"], ["coff", "Offset", "⫽"]]
+    : [["cselect", "Select", "⬚"], ["cmove", "Move", "✥"], ["ccopy", "Copy", "⧉"], ["crot", "Rotate", "↻"], ["cscale", "Scale", "⤢"]];
+  const inMore = tools && ["crot", "cscale", "cmir", "carr", "cext", "cfil", "ccirc"].includes(E.mode);
   return `<button type="button" class="dw-tb sw" onclick="dwCadSwitch()" title="Back to the ELV design"><span>⚡</span><b>ELV</b></button>` +
     T.map(([m, lb, ic]) => `<button type="button" class="dw-tb${E.mode === m ? " on" : ""}" onclick="dwSetMode('${m}')"><span>${ic}</span><b>${lb}</b></button>`).join("") +
-    `<button type="button" class="dw-tb" onclick="dwCadEraseSel()"${n ? "" : " disabled"}><span>🗑</span><b>Erase</b></button>` +
+    (tools ? `<button type="button" class="dw-tb${inMore ? " on" : ""}" onclick="dwCadMore()"><span>⋯</span><b>${inMore ? _dwEsc({crot:"Rotate", cscale:"Scale", cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccirc:"Circle"}[E.mode]) : "More"}</b></button>`
+      : `<button type="button" class="dw-tb" onclick="dwCadEraseSel()"${n ? "" : " disabled"}><span>🗑</span><b>Erase</b></button>`) +
     `<button type="button" class="dw-tb" onclick="dwCadLayersOpen()"><span>▤</span><b>Layers</b></button>`;
 }
 window.dwCadSwitch = async function(){
@@ -1009,11 +1202,15 @@ window.dwCadSwitch = async function(){
 // A new mode starts its command afresh; a command with nothing picked asks for a pick first.
 function dwCadOnMode(m){
   const E = _dwE; if(!E) return;
+  if(typeof dwCadKOnMode === "function") dwCadKOnMode(m);   // v300 tools keep their own state
+  if(typeof dwCadOOnMode === "function") dwCadOOnMode(m);   // v301 dimension, hatch and block tools
+  if((typeof DW_KMODES !== "undefined" && DW_KMODES.has(m)) || (typeof DW_OMODES !== "undefined" && DW_OMODES.has(m))){ E.ct = null; E.cbox = false; return; }
   if(!DW_CMODES.has(m)){ E.ct = null; E.cbox = false; return; }
   E.ct = m === "cselect" ? null : {k:m, stage:(E.cs || []).length ? "base" : "pick"};
   if(m !== "cselect") E.cbox = false;
 }
 function _dwCSnap(w){
+  if(typeof dwCadSnapP === "function"){ try{ const s = dwCadSnapP(w, 14, _dwE && _dwE.ct && _dwE.ct.base); if(s && s.k !== "Nea") return {p:s.p, k:s.k}; }catch(e){} }
   if(typeof dwASnap === "function"){ try{ const s = dwASnap(w, {px:14}); if(s) return {p:s.p, k:s.k}; }catch(e){} }
   return {p:w, k:""};
 }
@@ -1069,15 +1266,17 @@ function dwCadBoxEnd(g){
   }
   dwEdRenderTmp(); dwEdRenderSel(); dwEdPanel(); dwEdModeHint(); dwEdTools();
 }
-function dwCadWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && E.ct && E.ct.base); }
-function dwCadHover(w){ const E = _dwE; if(!E.ct) return; const s = _dwCSnap(w); E.ct.hover = s.p; E.ct.snapK = s.k; E.ct.M = _dwCPreview(E.ct, s.p); dwEdRenderTmp(); }
+function dwCadWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && ((E.ct && E.ct.base) || (typeof dwCadKWantsHover === "function" && dwCadKWantsHover()) || (typeof dwCadOWantsHover === "function" && dwCadOWantsHover()))); }
+function dwCadHover(w){ const E = _dwE; if(typeof dwCadKWantsHover === "function" && dwCadKWantsHover()) return dwCadKHover(w); if(typeof dwCadOWantsHover === "function" && dwCadOWantsHover()) return dwCadOHover(w); if(!E.ct) return; const s = _dwCSnap(w); E.ct.hover = s.p; E.ct.snapK = s.k; E.ct.M = _dwCPreview(E.ct, s.p); dwEdRenderTmp(); }
 function _dwCKeptHint(kept){
-  if(kept) dwEdHint(`<span>${kept} dimension, hatch or table object${kept === 1 ? "" : "s"} stayed where ${kept === 1 ? "it was" : "they were"} — moving those comes in the next update</span>`, 4500);
+  if(kept) dwEdHint(`<span>${kept} table or similar object${kept === 1 ? "" : "s"} kept as AutoCAD wrote ${kept === 1 ? "it stayed where it was" : "them stayed where they were"} — explode ${kept === 1 ? "it" : "them"} first to move ${kept === 1 ? "it" : "them"}</span>`, 4500);
 }
 // A tap: pick objects, or the next point of the command.
 function dwCadTap(g, dbl){
   const E = _dwE;
   if(!dwCadReady()) return true;
+  if(typeof dwCadKTap === "function" && dwCadKTap(g, dbl)) return true;   // v300
+  if(typeof dwCadOTap === "function" && dwCadOTap(g, dbl)) return true;   // v301
   const ct = E.ct, w = g.w;
   const pick = () => {
     const id = dwCadHit(w, g.mouse ? 10 : 14);
@@ -1160,6 +1359,8 @@ window.dwCadEraseSel = function(){
 function dwCadKey(ev, mod){
   const E = _dwE;
   if(E.tb !== "cad") return false;
+  if(typeof dwCadKKey === "function" && dwCadKKey(ev)) { ev.preventDefault(); return true; }   // v300
+  if(typeof dwCadOKey === "function" && dwCadOKey(ev)) { ev.preventDefault(); return true; }   // v301
   if(mod && ev.key.toLowerCase() === "a"){ ev.preventDefault(); dwCadSelectAll(); return true; }
   if((ev.key === "Delete" || ev.key === "Backspace") && (E.cs || []).length){ ev.preventDefault(); dwCadEraseSel(); return true; }
   if(ev.key === "Escape"){
@@ -1177,6 +1378,8 @@ function dwCadModeHint(){
   const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
   const inp = (id, ph, lb) => `<label class="dw-num">${lb}<input id="${id}" type="text" inputmode="decimal" placeholder="${ph}" onkeydown="if(event.key==='Enter')dwCadTyped()"></label>`;
   if(!dwCadReady()){ dwEdHint(E.bgErr ? `<span>⚠ The background did not load: ${_dwEsc(E.bgErr)}</span>` : `<span>Loading the AutoCAD drawing…</span>`); return; }
+  if(typeof dwCadKHint === "function" && dwCadKHint()) return;   // v300
+  if(typeof dwCadOHint === "function" && dwCadOHint()) return;   // v301
   const picked = n ? `<span><b>${n}</b> picked</span>` : "";
   if(E.mode === "cselect"){
     dwEdHint(`${picked || `<span>${E.cbox ? "Drag across an area: left to right takes what is inside, right to left what it touches" : "Tap objects to pick them · double-tap a text to change it"}</span>`}
@@ -1237,12 +1440,13 @@ function dwCadSelSVG(){
 // point, the snap, the area being dragged.
 function dwCadTmpSVG(){
   const E = _dwE, ct = E.ct;
-  if(!ct || !dwCadReady()) return "";
+  const kt = (dwCadReady() && typeof dwCadKTmpSVG === "function" ? dwCadKTmpSVG() : "") + (dwCadReady() && typeof dwCadOTmpSVG === "function" ? dwCadOTmpSVG() : "");   // v300, v301
+  if(!ct || !dwCadReady()) return kt;
   const o = dwOrigin(E.d), px = 1 / E.s, parts = [];
   if(ct.k === "box"){
     const cr = ct.b[0] < ct.a[0], x = Math.min(ct.a[0], ct.b[0]) - o[0], y = Math.min(ct.a[1], ct.b[1]) - o[1];
     parts.push(`<rect x="${_dwN(x)}" y="${_dwN(y)}" width="${_dwN(Math.abs(ct.b[0] - ct.a[0]))}" height="${_dwN(Math.abs(ct.b[1] - ct.a[1]))}" fill="${cr ? "rgba(46,125,50,.10)" : "rgba(21,101,192,.10)"}" stroke="${cr ? "#2E7D32" : "#1565C0"}" stroke-width="1.5"${cr ? ` stroke-dasharray="7 4"` : ""} vector-effect="non-scaling-stroke"/>`);
-    return parts.join("");
+    return parts.join("") + kt;
   }
   if(ct.M){
     const C = E.bg.cad;
@@ -1257,9 +1461,11 @@ function dwCadTmpSVG(){
   }
   if(ct.hover && ct.snapK && ct.k !== "drag"){
     const h = ct.hover, r = 7 * px;
-    parts.push(`<rect x="${_dwN(h[0] - o[0] - r)}" y="${_dwN(h[1] - o[1] - r)}" width="${_dwN(2 * r)}" height="${_dwN(2 * r)}" fill="none" stroke="#2E7D32" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+    const mk = typeof _dwKMarkSVG === "function" ? _dwKMarkSVG(h, ct.snapK, o) : "";
+    if(mk) parts.push(mk);
+    else parts.push(`<rect x="${_dwN(h[0] - o[0] - r)}" y="${_dwN(h[1] - o[1] - r)}" width="${_dwN(2 * r)}" height="${_dwN(2 * r)}" fill="none" stroke="#2E7D32" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
   }
-  return parts.join("");
+  return parts.join("") + kt;
 }
 
 // ── The panel for what is picked ──
@@ -1302,12 +1508,18 @@ function dwCadPanelHTML(){
       ${(one.at || []).length ? (one.at || []).map((a, i) => _dwFld(_dwEsc(a.tg || "Attribute " + (i + 1)), `<input type="text" data-i="${i}" class="dwCAtt" value="${_dwEsc(_dwCPct(a.s))}">`)).join("") +
         `<div class="dw-acts"><button type="button" class="btn btn-sm btn-primary" onclick="dwCadAttApply()">Apply</button></div>` : ""}</div>`;
   }
-  if(kept) body += `<div class="dw-sec"><div class="dw-note">${kept === sel.length ? "This is kept exactly as AutoCAD wrote it" : kept + " of these are kept exactly as AutoCAD wrote them"} (dimensions, hatches, tables). They can be erased, put on another layer or re-coloured; moving and editing them comes in the next update.</div></div>`;
+  if(one && (one.t === "DM" || one.t === "H") && typeof dwCadObjPanel === "function") body += dwCadObjPanel(one);
+  if(kept) body += `<div class="dw-sec"><div class="dw-note">${kept === sel.length ? "This is kept exactly as AutoCAD wrote it" : kept + " of these are kept exactly as AutoCAD wrote them"} (tables, multileaders, angular and ordinate dimensions and the like). They can be erased, put on another layer, re-coloured, or exploded into lines and texts; they cannot be moved as they are.</div></div>`;
+  const canX = typeof dwCadExplode === "function" && sel.some(e => e.t === "I" || e.t === "DM" || e.t === "X" || (e.t === "H" && !e.sf));
   body += `<div class="dw-acts">
     <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cmove')">Move</button>
     <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('ccopy')">Copy</button>
     <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('crot')">Rotate</button>
     <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cscale')">Scale</button>
+    ${typeof dwCadArrayOpen === "function" ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cmir')">Mirror</button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('carr')">Array</button>` : ""}
+    ${typeof dwCadMakeBlock === "function" ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadMakeBlock()">Make block</button>` : ""}
+    ${canX ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadExplode()">Explode</button>` : ""}
     <button type="button" class="btn btn-sm btn-danger" onclick="dwCadEraseSel()">Erase</button></div>`;
   return `<div class="dw-ph"><div class="dw-pht"><b>${_dwEsc(title)}</b>${sub ? `<span>${_dwEsc(sub)}</span>` : ""}</div><button type="button" class="dw-x sm" aria-label="Close" onclick="dwCadClear()">✕</button></div>
     <div class="dw-pb">${body}</div>`;
@@ -1701,6 +1913,10 @@ function dwCadDxfInto(W, V, hid, names){
       }
       case "O": head(a, "POINT", e); g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0"); return true;
       case "D": head(a, e.k === "TRACE" || e.k === "3DFACE" ? e.k : "SOLID", e); for(let k = 0; k < 4; k++){ g(a, 10 + k, N(e.p[2 * k])); g(a, 20 + k, N(e.p[2 * k + 1])); g(a, 30 + k, "0.0"); } return true;
+      case "DM": case "H":
+        if(typeof dwCadObjDxf === "function" && dwCadObjDxf(a, e, {W, g, N, T, head, one, base})) return true;
+        left[_dwCKind(e)] = (left[_dwCKind(e)] || 0) + 1;
+        return false;
       case "X":
         if(e.bn && base.blocks[e.bn]){ head(a, "INSERT", e); g(a, 2, bname(e.bn)); g(a, 10, "0.0"); g(a, 20, "0.0"); g(a, 30, "0.0"); return true; }
         left[_dwCKind(e)] = (left[_dwCKind(e)] || 0) + 1;

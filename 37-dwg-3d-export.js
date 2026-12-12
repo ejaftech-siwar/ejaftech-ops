@@ -1,0 +1,347 @@
+// Girêk — ELV Drawings (v301) · 3D export
+// ═══════════════════════════════════════════════════════════════════════════
+//  3D EXPORT
+//  The 3D view (32-dwg-threed.js) builds the model on the phone; this writes
+//  it out, with nothing sent anywhere:
+//    Picture   a PNG of the model, from above at an angle (iso) or from the top
+//    PDF       a "3D views" sheet (iso and top) after the plan
+//    GLB       the model as one glTF binary file: opens in Windows 3D Viewer,
+//              Blender, and the 3D / AR viewers on Android and the web
+//    OBJ       the model and its colours (.obj + .mtl in one .zip): Blender,
+//              3ds Max, Rhino and most 3D programs
+//    DXF 3D    the model as 3D faces in the drawing's own coordinates, so it
+//              sits on top of the plan's DXF in AutoCAD (3D views, Orbit)
+//  Sizes are in metres in GLB and OBJ, and in drawing units in the DXF.
+//  Labels and the see-through camera cones stay out of the model files.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Build the 3D scene for a drawing without opening the 3D view.
+async function _dw3xBuild(d, opt){
+  if(!dwUpm(d)) { toast("The 3D export needs a scale — calibrate the drawing first"); return null; }
+  if(!(d.walls || []).some(w => w.ty !== "sep") && !(d.items || []).length){ toast("Draw the walls first — the 3D export builds them up from the plan"); return null; }
+  if(!await needLib("THREE", "the 3D export")) return null;
+  const T = THREE;
+  const S = {E:_dwE, d, scene:new T.Scene(), opt:Object.assign({dev:true, cov:false, lbl:false, cut:false}, opt || {}),
+    tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), headless:true};
+  S.scene.background = new T.Color("#FFFFFF");
+  S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); S.scene.add(S.hemi);
+  S.sun = new T.DirectionalLight(0xffffff, 0.34); S.scene.add(S.sun); S.scene.add(S.sun.target);
+  const prev = _dw3;
+  _dw3 = S;
+  try{ _dw3Build(); } finally { _dw3 = prev; }
+  S.scene.fog = null;
+  S.root.updateMatrixWorld(true);
+  return S;
+}
+function _dw3xFree(S){ try{ if(S && S.root) _dw3Dispose(S.root); }catch(e){} }
+// Aim a camera at the model the way the 3D view's Iso and Top buttons do.
+function _dw3xAim(S, view, aspect){
+  const T = THREE;
+  S.cam = new T.PerspectiveCamera(40, aspect || 1, 0.05, 5000); S.cam.up.set(0, 0, 1);
+  if(view === "top"){ S.ph = 0.012; S.th = -Math.PI / 2; } else { S.ph = 0.95; S.th = -Math.PI * 0.62; }
+  const prev = _dw3;
+  _dw3 = S;
+  try{ _dw3Fit(); } finally { _dw3 = prev; }
+  const sp = Math.sin(S.ph);
+  S.cam.position.set(S.tgt.x + S.rad * sp * Math.cos(S.th), S.tgt.y + S.rad * sp * Math.sin(S.th), S.tgt.z + S.rad * Math.cos(S.ph));
+  S.cam.near = Math.max(0.02, S.rad / 400); S.cam.far = S.rad + S.size * 30; S.cam.updateProjectionMatrix();
+  S.cam.lookAt(S.tgt);
+}
+// A picture of the model: a PNG data URL, or "" when the phone has no WebGL.
+function _dw3xShot(S, view, w, h){
+  const T = THREE, cv = document.createElement("canvas");
+  cv.width = w; cv.height = h;
+  let R;
+  try{ R = new T.WebGLRenderer({canvas:cv, antialias:true, preserveDrawingBuffer:true}); }catch(e){ return ""; }
+  try{
+    R.setPixelRatio(1); R.setSize(w, h, false);
+    R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+    S.sun.castShadow = true; S.sun.shadow.mapSize.set(2048, 2048); S.sun.shadow.bias = -0.0004;
+    _dw3xAim(S, view, w / h);
+    R.render(S.scene, S.cam);
+    return cv.toDataURL("image/png");
+  } catch(e){ return ""; }
+  finally { try{ R.dispose(); R.forceContextLoss(); }catch(e){} }
+}
+
+// ── The model's triangles, grouped by colour ─────────────────────────────────
+// Each group: {hex, c:[r,g,b] 0…1, a (opacity), pos:[x,y,z,…], nrm:[…]} in
+// metres, Z up, centred on the building as the 3D view is.
+const DW3X_MAXV = 3000000;
+function _dw3xTris(S){
+  const T = THREE, groups = new Map(), v = new T.Vector3(), n = new T.Vector3(), nm = new T.Matrix3();
+  const a0 = new T.Vector3(), a1 = new T.Vector3(), a2 = new T.Vector3();
+  let total = 0, cut = false;
+  S.root.updateMatrixWorld(true);
+  S.root.traverse(o => {
+    if(cut || !o.isMesh || !o.visible || !o.geometry) return;
+    const g = o.geometry, P = g.attributes && g.attributes.position, N = g.attributes && g.attributes.normal;
+    if(!P || g.type === "PlaneGeometry") return;          // the ground under the building stays out
+    const mats = Array.isArray(o.material) ? o.material : [o.material], idx = g.index, cnt = idx ? idx.count : P.count;
+    const parts = g.groups && g.groups.length ? g.groups : [{start:0, count:cnt, materialIndex:0}];
+    const M = o.matrixWorld, flip = M.determinant() < 0;
+    nm.getNormalMatrix(M);
+    for(const gr of parts){
+      const mt = mats[gr.materialIndex || 0] || mats[0];
+      if(!mt || mt.visible === false) continue;
+      const al = mt.transparent ? (mt.opacity == null ? 1 : mt.opacity) : 1;
+      if(al < 0.15) continue;                              // camera cones and other veils
+      const col = mt.color || new T.Color(0xcccccc), key = col.getHexString() + "|" + al.toFixed(2);
+      let G = groups.get(key);
+      if(!G){ G = {hex:col.getHexString(), c:[col.r, col.g, col.b], a:al, pos:[], nrm:[]}; groups.set(key, G); }
+      const end = Math.min(cnt, gr.start + gr.count), ord = flip ? [0, 2, 1] : [0, 1, 2];
+      for(let i = gr.start; i + 2 < end; i += 3){
+        if(total >= DW3X_MAXV){ cut = true; break; }
+        const k = [i, i + 1, i + 2].map(j => idx ? idx.getX(j) : j);
+        a0.fromBufferAttribute(P, k[0]).applyMatrix4(M); a1.fromBufferAttribute(P, k[1]).applyMatrix4(M); a2.fromBufferAttribute(P, k[2]).applyMatrix4(M);
+        const fx = (a1.y - a0.y) * (a2.z - a0.z) - (a1.z - a0.z) * (a2.y - a0.y), fy = (a1.z - a0.z) * (a2.x - a0.x) - (a1.x - a0.x) * (a2.z - a0.z), fz = (a1.x - a0.x) * (a2.y - a0.y) - (a1.y - a0.y) * (a2.x - a0.x);
+        const fl = Math.hypot(fx, fy, fz);
+        if(fl < 1e-12) continue;                           // a flat sliver
+        for(const j of ord){
+          v.fromBufferAttribute(P, k[j]).applyMatrix4(M); G.pos.push(v.x, v.y, v.z);
+          if(N){ n.fromBufferAttribute(N, k[j]).applyMatrix3(nm).normalize(); if(flip) n.negate(); G.nrm.push(n.x, n.y, n.z); }
+          else G.nrm.push(fx / fl, fy / fl, fz / fl);
+          total++;
+        }
+      }
+    }
+  });
+  return {groups:[...groups.values()].filter(G => G.pos.length), verts:total, cut};
+}
+const _dw3xLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+
+// glTF 2.0 binary (.glb): Y up, metres, one material per colour.
+function dw3xGlb(M, name){
+  const views = [], acc = [], mats = [], prims = [], bins = [];
+  let off = 0;
+  const addView = (arr) => {
+    const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+    views.push({buffer:0, byteOffset:off, byteLength:b.length, target:34962});
+    bins.push(b); off += b.length;
+    const pad = (4 - off % 4) % 4; if(pad){ bins.push(new Uint8Array(pad)); off += pad; }
+    return views.length - 1;
+  };
+  M.groups.forEach((G, gi) => {
+    const nv = G.pos.length / 3, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3);
+    const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for(let i = 0; i < nv; i++){
+      const x = G.pos[3 * i], y = G.pos[3 * i + 1], z = G.pos[3 * i + 2];
+      const q = [x, z, -y];                                // Z up → Y up
+      for(let k = 0; k < 3; k++){ P[3 * i + k] = q[k]; if(q[k] < mn[k]) mn[k] = q[k]; if(q[k] > mx[k]) mx[k] = q[k]; }
+      N[3 * i] = G.nrm[3 * i]; N[3 * i + 1] = G.nrm[3 * i + 2]; N[3 * i + 2] = -G.nrm[3 * i + 1];
+    }
+    const vp = addView(P), vn = addView(N);
+    acc.push({bufferView:vp, componentType:5126, count:nv, type:"VEC3", min:mn.map(Math.fround), max:mx.map(Math.fround)});
+    acc.push({bufferView:vn, componentType:5126, count:nv, type:"VEC3"});
+    mats.push({name:"#" + G.hex.toUpperCase(), doubleSided:true, alphaMode:G.a < 1 ? "BLEND" : "OPAQUE",
+      pbrMetallicRoughness:{baseColorFactor:[_dw3xLin(G.c[0]), _dw3xLin(G.c[1]), _dw3xLin(G.c[2]), G.a], metallicFactor:0, roughnessFactor:0.85}});
+    prims.push({attributes:{POSITION:acc.length - 2, NORMAL:acc.length - 1}, material:gi, mode:4});
+  });
+  const json = {asset:{version:"2.0", generator:"Girêk Drawings"}, scene:0, scenes:[{nodes:[0]}],
+    nodes:[{mesh:0, name:String(name || "Building")}], meshes:[{name:String(name || "Building"), primitives:prims}],
+    materials:mats, accessors:acc, bufferViews:views, buffers:[{byteLength:off}]};
+  let js = new TextEncoder().encode(JSON.stringify(json));
+  const jpad = (4 - js.length % 4) % 4;
+  if(jpad){ const t = new Uint8Array(js.length + jpad); t.set(js); t.fill(0x20, js.length); js = t; }
+  const total = 12 + 8 + js.length + 8 + off, out = new Uint8Array(total), dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546C67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, js.length, true); dv.setUint32(16, 0x4E4F534A, true); out.set(js, 20);
+  let p = 20 + js.length;
+  dv.setUint32(p, off, true); dv.setUint32(p + 4, 0x004E4942, true); p += 8;
+  bins.forEach(b => { out.set(b, p); p += b.length; });
+  return out;
+}
+// Wavefront OBJ + MTL: Y up, metres; faces wound so outward is the front.
+function dw3xObj(M, base){
+  const mtl = ["# Girêk Drawings — colours of " + base + ".obj"], obj = ["# Girêk Drawings — 3D model, metres, Y up", "mtllib " + base + ".mtl"];
+  const f6 = x => (Math.round(x * 1e6) / 1e6).toString();
+  let vi = 1;
+  M.groups.forEach((G, gi) => {
+    const nm = "M" + String(gi + 1).padStart(2, "0") + "_" + G.hex.toUpperCase();
+    mtl.push("", "newmtl " + nm, `Kd ${G.c.map(x => f6(x)).join(" ")}`, `Ka ${G.c.map(x => f6(x * 0.3)).join(" ")}`, "Ks 0 0 0", "illum 1", `d ${f6(G.a)}`);
+    obj.push("", "g " + nm, "usemtl " + nm);
+    const nv = G.pos.length / 3, vs = new Array(nv), ns = new Array(nv), fs = new Array(nv / 3);
+    for(let i = 0; i < nv; i++){
+      vs[i] = `v ${f6(G.pos[3 * i])} ${f6(G.pos[3 * i + 2])} ${f6(-G.pos[3 * i + 1])}`;
+      ns[i] = `vn ${f6(G.nrm[3 * i])} ${f6(G.nrm[3 * i + 2])} ${f6(-G.nrm[3 * i + 1])}`;
+    }
+    for(let t = 0; t < nv / 3; t++){ const a = vi + 3 * t; fs[t] = `f ${a}//${a} ${a + 1}//${a + 1} ${a + 2}//${a + 2}`; }
+    obj.push(vs.join("\n"), ns.join("\n"), fs.join("\n"));
+    vi += nv;
+  });
+  return {obj:obj.join("\n") + "\n", mtl:mtl.join("\n") + "\n"};
+}
+// AutoCAD R12 DXF of 3DFACEs, in the drawing's own coordinates and units, so
+// it lands exactly on the plan's DXF. One layer per colour.
+function dw3xDxf(M, S){
+  const u = dwUpm(S.d) || 1, cx = S.cx || 0, cy = S.cy || 0, out = [];
+  const g = (c, v) => { out.push(String(c)); out.push(String(v)); };
+  const nf = x => { const r = Math.round(x * 1e4) / 1e4; return Object.is(r, -0) ? "0" : String(r); };
+  const lays = M.groups.map((G, i) => ({n:"3D-" + String(i + 1).padStart(2, "0") + "-" + G.hex.toUpperCase(), c:dwNearestAci("#" + G.hex)}));
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  const ents = [];
+  M.groups.forEach((G, gi) => {
+    const L = lays[gi].n, p = G.pos;
+    for(let i = 0; i + 8 < p.length; i += 9){
+      const q = [];
+      for(let k = 0; k < 3; k++){
+        const x = p[i + 3 * k] * u + cx, y = p[i + 3 * k + 1] * u + cy, z = p[i + 3 * k + 2] * u;
+        q.push(x, y, z);
+        if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; if(z < z0) z0 = z; if(z > z1) z1 = z;
+      }
+      ents.push(L, q);
+    }
+  });
+  if(!isFinite(x0)){ x0 = y0 = z0 = x1 = y1 = z1 = 0; }
+  g(0, "SECTION"); g(2, "HEADER");
+  g(9, "$ACADVER"); g(1, "AC1009");
+  g(9, "$EXTMIN"); g(10, nf(x0)); g(20, nf(y0)); g(30, nf(z0));
+  g(9, "$EXTMAX"); g(10, nf(x1)); g(20, nf(y1)); g(30, nf(z1));
+  g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "TABLES");
+  g(0, "TABLE"); g(2, "LTYPE"); g(70, 1); g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, 0); g(0, "ENDTAB");
+  g(0, "TABLE"); g(2, "LAYER"); g(70, lays.length + 1);
+  g(0, "LAYER"); g(2, "0"); g(70, 0); g(62, 7); g(6, "CONTINUOUS");
+  lays.forEach(L => { g(0, "LAYER"); g(2, L.n); g(70, 0); g(62, L.c); g(6, "CONTINUOUS"); });
+  g(0, "ENDTAB"); g(0, "ENDSEC");
+  g(0, "SECTION"); g(2, "ENTITIES");
+  for(let i = 0; i < ents.length; i += 2){
+    const L = ents[i], q = ents[i + 1];
+    g(0, "3DFACE"); g(8, L);
+    g(10, nf(q[0])); g(20, nf(q[1])); g(30, nf(q[2]));
+    g(11, nf(q[3])); g(21, nf(q[4])); g(31, nf(q[5]));
+    g(12, nf(q[6])); g(22, nf(q[7])); g(32, nf(q[8]));
+    g(13, nf(q[6])); g(23, nf(q[7])); g(33, nf(q[8]));
+  }
+  g(0, "ENDSEC"); g(0, "EOF");
+  return out.join("\r\n") + "\r\n";
+}
+// A plain .zip (stored, no compression): enough to keep an .obj with its .mtl.
+const _DW3X_CRC = (() => { const t = new Uint32Array(256); for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function _dw3xCrc(b){ let c = 0xFFFFFFFF; for(let i = 0; i < b.length; i++) c = _DW3X_CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function dw3xZip(files){
+  const enc = new TextEncoder(), parts = [], dir = [];
+  let off = 0;
+  files.forEach(f => {
+    const nm = enc.encode(f.name), data = typeof f.data === "string" ? enc.encode(f.data) : f.data, crc = _dw3xCrc(data);
+    const h = new Uint8Array(30 + nm.length), dv = new DataView(h.buffer);
+    dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true); dv.setUint16(8, 0, true);
+    dv.setUint16(10, 0, true); dv.setUint16(12, 0x21, true); dv.setUint32(14, crc, true); dv.setUint32(18, data.length, true); dv.setUint32(22, data.length, true);
+    dv.setUint16(26, nm.length, true); dv.setUint16(28, 0, true); h.set(nm, 30);
+    const c = new Uint8Array(46 + nm.length), cv = new DataView(c.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true); cv.setUint16(14, 0x21, true); cv.setUint32(16, crc, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nm.length, true); cv.setUint32(42, off, true); c.set(nm, 46);
+    parts.push(h, data); dir.push(c); off += h.length + data.length;
+  });
+  const dsz = dir.reduce((s, c) => s + c.length, 0), e = new Uint8Array(22), ev = new DataView(e.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, dsz, true); ev.setUint32(16, off, true);
+  const out = new Uint8Array(off + dsz + 22);
+  let p = 0;
+  parts.concat(dir, [e]).forEach(b => { out.set(b, p); p += b.length; });
+  return out;
+}
+
+// ── Export ───────────────────────────────────────────────────────────────────
+// kind: "png" | "glb" | "obj" | "dxf". Returns {data, name, mime} or null.
+async function dw3xMake(d, kind, X){
+  const o = X || {};
+  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false, cut:!!o.cut});
+  if(!S) return null;
+  const base = dwFileBase(d) + " 3D";
+  try{
+    if(kind === "png"){
+      const big = o.px || 2400, asp = o.view === "top" ? 1 : 4 / 3, w = Math.round(asp >= 1 ? big : big * asp), h = Math.round(asp >= 1 ? big / asp : big);
+      const url = _dw3xShot(S, o.view || "iso", w, h);
+      if(!url) throw new Error("This device's browser does not offer WebGL, which the 3D picture needs");
+      return {data:new Blob([_dwUnB64(url.split(",")[1] || "")], {type:"image/png"}), name:base + (o.view === "top" ? " top" : "") + ".png", mime:"image/png"};
+    }
+    const M = _dw3xTris(S);
+    if(!M.groups.length) throw new Error("The 3D model is empty — draw walls or place devices first");
+    if(M.cut) toast("The model is very large — the file holds the first 1,000,000 triangles");
+    if(kind === "glb") return {data:new Blob([dw3xGlb(M, dwTitleOf(d))], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary", tris:M.verts / 3};
+    if(kind === "obj"){
+      const nm = dwFileBase(d).replace(/[^\w\- ]+/g, "_").trim() || "model", F = dw3xObj(M, nm);
+      return {data:new Blob([dw3xZip([{name:nm + ".obj", data:F.obj}, {name:nm + ".mtl", data:F.mtl}])], {type:"application/zip"}), name:base + " OBJ.zip", mime:"application/zip", tris:M.verts / 3};
+    }
+    if(kind === "dxf") return {data:dw3xDxf(M, S), name:base + ".dxf", mime:"application/dxf", tris:M.verts / 3};
+    return null;
+  } finally { _dw3xFree(S); }
+}
+// The PDF's "3D views" sheet: two pictures, made before the pages are drawn.
+async function dw3xImages(d, X){
+  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:true, cut:false});
+  if(!S) return [];
+  try{
+    const out = [];
+    for(const [view, lb] of [["iso", "Iso view"], ["top", "Top view"]]){
+      const url = _dw3xShot(S, view, 1800, 1350);
+      if(url) out.push({url, w:1800, h:1350, lb});
+    }
+    return out;
+  } finally { _dw3xFree(S); }
+}
+function dw3xPaint(P, ims, A, f){
+  const n = ims.length; if(!n) return;
+  const gap = 6 * f, y0 = A.y + 4, y1 = A.y + A.h - 14 - 6 * f, cw = (A.w - 8 - gap * (n - 1)) / n, chH = y1 - y0;
+  ims.forEach((im, i) => {
+    const k = Math.min(cw / im.w, chH / im.h), w = im.w * k, h = im.h * k;
+    const cx = A.x + 4 + i * (cw + gap) + cw / 2, x = cx - w / 2, y = y0 + (chH - h) / 2;
+    P.image({url:im.url}, x, y, w, h);
+    P.style({stroke:"#C5CED8", fill:null, lw:0.15}); P.path([[x, y, x + w, y, x + w, y + h, x, y + h]], true);
+    P.text(im.lb.toUpperCase(), cx, y + h + 2.2 * f, {size:2.6 * f, bold:true, color:DW_NAVY, al:"c"});
+  });
+}
+// The export sheet's 3D tab.
+function dw3xOpts(X){
+  if(!X.k3) X.k3 = "png";
+  const r = (v, lb, note) => `<label class="dw-tg"><input type="radio" name="dwK3" ${X.k3 === v ? "checked" : ""} onchange="window._dwEx.k3='${v}';dwExportOpen()"><span>${lb}<em>${note}</em></span></label>`;
+  const ck = (k, lb) => `<label class="dw-tg"><input type="checkbox" ${X[k] !== false ? "checked" : ""} onchange="window._dwEx.${k}=this.checked"><span>${lb}</span></label>`;
+  return `<div class="dw-tgs col">
+      ${r("png", "Picture of the model", "PNG")}
+      ${r("glb", "3D model", "GLB — Windows 3D Viewer, Blender, Android and web viewers")}
+      ${r("obj", "3D model with colours", "OBJ + MTL in a ZIP — Blender, 3ds Max, Rhino")}
+      ${r("dxf", "3D for AutoCAD", "DXF 3D faces, same coordinates as the plan")}</div>
+    ${X.k3 === "png" ? `<div class="dw-tgs"><label class="dw-tg"><input type="radio" name="dwK3v" ${X.v3 !== "top" ? "checked" : ""} onchange="window._dwEx.v3='iso'"><span>Iso</span></label>
+      <label class="dw-tg"><input type="radio" name="dwK3v" ${X.v3 === "top" ? "checked" : ""} onchange="window._dwEx.v3='top'"><span>Top</span></label>${ck("dev3", "Devices")}</div>`
+    : `<div class="dw-tgs">${ck("dev3", "Devices")}</div>`}
+    <div class="dw-note">${X.k3 === "png" ? "A sharp picture of the building in 3D, as the 3D view shows it."
+      : X.k3 === "dxf" ? "Walls, doors, windows, floors, columns, fixtures and devices as 3D faces, one layer per colour, in the drawing's units. Insert it at 0,0 over the plan's DXF and use AutoCAD's 3D views or Orbit."
+      : "Walls, doors, windows, floors, columns, fixtures and devices, in metres. Room names and camera cones stay out of the model."} Made on this device, nothing is uploaded.</div>`;
+}
+window.dw3xRun = async function(){
+  const E = _dwE; if(!E) return;
+  if(!(E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting needs the Export or Edit drawings permission");
+  const X = window._dwEx || {};
+  dwBusy("3D export", "Building the model…");
+  let out = null;
+  try{
+    await new Promise(r => setTimeout(r, 30));
+    out = await dw3xMake(E.d, X.k3 || "png", {view:X.v3, dev:X.dev3 !== false});
+  } catch(e){
+    console.error(e);
+    dwSheet(`${dwSheetHead("3D export failed")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || String(e))}</p></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);
+    return;
+  }
+  dwSheetClose();
+  if(!out) return;
+  dwDownload(out.data, out.name, out.mime);
+  saveToast(`3D ${out.name.split(".").pop().toUpperCase()} exported ✓`);
+};
+function dw3xCan(d){ return !!(dwUpm(d) && ((d.walls || []).some(w => w.ty !== "sep") || (d.items || []).length)); }
+// From the 3D view's own Export button.
+window.dw3dExport = async function(){
+  const S = _dw3; if(!S) return;
+  const v = await uiChoose("Export the 3D model", [
+    {v:"view", label:"🖼 Picture of this view (PNG)"},
+    {v:"glb", label:"◈ 3D model (GLB)", note:"Windows 3D Viewer, Blender, Android and web viewers"},
+    {v:"obj", label:"◈ 3D model with colours (OBJ in a ZIP)", note:"Blender, 3ds Max, Rhino"},
+    {v:"dxf", label:"◈ 3D for AutoCAD (DXF)", note:"3D faces at the plan's coordinates"}], {title:"3D export"});
+  if(!v) return;
+  if(v === "view") return dw3dPng();
+  window._dwEx = window._dwEx || {};
+  window._dwEx.k3 = v;
+  dw3xRun();
+};
+
+Object.assign(window, {dw3xMake, dw3xImages, dw3xPaint, dw3xOpts, dw3xCan, dw3xGlb, dw3xObj, dw3xDxf, dw3xZip});

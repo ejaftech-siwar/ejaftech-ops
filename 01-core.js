@@ -2256,6 +2256,8 @@ function renderBottomNav(){
     const tabsFlat=(typeof getTabs==="function"?getTabs():[])||[];
     const acts=[["Daily Log","🔧","Work Entry"],["Overtime","⏰","Overtime"],["Travel","✈️","Travel"],["Leaves","🌴","Leave"]]
       .filter(a=>tabsFlat.includes(a[0]));
+    // v301: a new drawing, one tap from anywhere, for whoever may draw
+    if(tabsFlat.includes("Drawings") && typeof dwCanEdit==="function" && dwCanEdit()) acts.push(["Drawings","📐","New drawing","new"]);
     let fab=document.getElementById('fab'), fsh=document.getElementById('fabSheet');
     if(!acts.length){ if(fab)fab.remove(); if(fsh)fsh.remove(); }
     else{
@@ -2264,7 +2266,7 @@ function renderBottomNav(){
       fab.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" fill="#1B3A6B"><path d="M11 5h2v14h-2z"/><path d="M5 11h14v2H5z"/></svg>';
       fab.onclick=()=>document.body.classList.toggle('fab-open');
       fsh.innerHTML='<div class="fsh-t">Quick add</div>'+acts.map(a=>
-        `<button class="fsh-it" onclick="_fabGo('${a[0]}')"><span class="fsh-ic">${a[1]}</span><span>${a[2]}</span></button>`).join('');
+        `<button class="fsh-it" onclick="_fabGo('${a[0]}'${a[3]?`,'${a[3]}'`:''})"><span class="fsh-ic">${a[1]}</span><span>${a[2]}</span></button>`).join('');
     }
   }catch(e){}
 }
@@ -2332,10 +2334,11 @@ window.listMore = function(key, step){
   render();
 };
 Object.assign(window, {rowsByEmployee, listCapped, listMoreBtn});
-window._fabGo=function(tab){
+window._fabGo=function(tab, act){
   document.body.classList.remove('fab-open');
   switchTab(tab);
   window.scrollTo({top:0,behavior:'smooth'});
+  if(act==="new" && tab==="Drawings") setTimeout(()=>{ if(typeof dwNewOpen==="function") dwNewOpen(); }, 60);
 };
 function moreOnKeepOpen(){ return false; }
 window.toggleMoreSheet=function(force){

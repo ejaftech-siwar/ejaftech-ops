@@ -226,6 +226,7 @@ function dwEdApplyView(){
   if(E.bgTxtH) E.els.bg.classList.toggle("dw-notxt", E.s * E.bgTxtH < 3);
   E.els.items.classList.toggle("dw-nolbl", E.s * dwTxtH(E.d) * (E.boost || 1) < 6);
   if(typeof dwArchRender === "function") dwArchRender();
+  if(typeof dwSpCull === "function") dwSpCull();       // v302: tiles off screen are hidden
   dwEdScaleBar();
   dwEdRenderSel();
   dwEdRenderTmp();

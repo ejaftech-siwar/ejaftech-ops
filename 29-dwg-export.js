@@ -386,9 +386,10 @@ class DwDxf {
     g(a, 0, "STYLE"); g(a, 2, "STANDARD"); g(a, 70, 0); g(a, 40, "0.0"); g(a, 41, "1.0"); g(a, 50, "0.0"); g(a, 71, 0); g(a, 42, "2.5"); g(a, 3, "arial.ttf"); g(a, 4, "");
     this.styles.forEach((S, n) => { g(a, 0, "STYLE"); g(a, 2, n); g(a, 70, 0); g(a, 40, "0.0"); g(a, 41, N(S.w || 1)); g(a, 50, "0.0"); g(a, 71, 0); g(a, 42, "2.5"); g(a, 3, DwDxf.txt(S.f || "arial.ttf")); g(a, 4, ""); });
     g(a, 0, "ENDTAB");
+    if(this.dimst && typeof dwDxfDimStyle === "function") dwDxfDimStyle(this, g, N, a);
     g(a, 0, "ENDSEC");
     g(a, 0, "SECTION"); g(a, 2, "BLOCKS");
-    this.blocks.forEach((body, n) => { const bp = this.bbase.get(n) || [0, 0]; g(a, 0, "BLOCK"); g(a, 8, "0"); g(a, 2, n); g(a, 70, this.bflag.get(n) || 0); g(a, 10, N(bp[0])); g(a, 20, N(bp[1])); g(a, 30, "0.0"); g(a, 3, n); a.push(...body); g(a, 0, "ENDBLK"); g(a, 8, "0"); });
+    this.blocks.forEach((body, n) => { const bp = this.bbase.get(n) || [0, 0]; g(a, 0, "BLOCK"); g(a, 8, "0"); g(a, 2, n); g(a, 70, this.bflag.get(n) || 0); g(a, 10, N(bp[0])); g(a, 20, N(bp[1])); g(a, 30, "0.0"); g(a, 3, n); for(let i = 0; i < body.length; i++) a.push(body[i]); g(a, 0, "ENDBLK"); g(a, 8, "0"); });
     g(a, 0, "ENDSEC");
     g(a, 0, "SECTION"); g(a, 2, "ENTITIES");
     this.ents.forEach(f => f(a));
@@ -462,8 +463,9 @@ function dwPaintBg(P, d, bg, xf, A, opt){
   const X0 = A.x - 2, X1 = A.x + A.w + 2, Y0 = A.y - 2, Y1 = A.y + A.h + 2;
   bg.layers.forEach(L => {
     if(o.hide && o.hide[L.n] === false) return;
-    const subs = [], cl = [];
+    const subs = [], cl = [], fsub = [];
     for(const g of L.polys){
+      if(g.f === 2) continue;                 // a hatch's boundary is not drawn
       const p = g.p, m = new Array(p.length);
       let a = Infinity, b = Infinity, c = -Infinity, e = -Infinity;
       for(let i = 0; i < p.length; i += 2){
@@ -472,8 +474,9 @@ function dwPaintBg(P, d, bg, xf, A, opt){
         if(x < a) a = x; if(x > c) c = x; if(y < b) b = y; if(y > e) e = y;
       }
       if(c < X0 || a > X1 || e < Y0 || b > Y1) continue;
-      subs.push(m); cl.push(!!g.z);
+      if(g.f === 1) fsub.push(m); else { subs.push(m); cl.push(!!g.z); }
     }
+    if(fsub.length){ P.style({fill:gray ? "#9AA5B1" : dwAci(L.c), op:0.55, eo:true}); P.path(fsub, true); }
     if(subs.length){ P.style({stroke:gray ? "#9AA5B1" : dwAci(L.c), lw:0.13}); P.path(subs, cl); }
     const tc = gray ? "#6B7785" : dwAci(L.c);
     for(const t of L.texts){
@@ -725,14 +728,15 @@ function dwComposeExtra(P, d, kind, chunk, opt){
   const G = dwSheetGeom(dd, paper), f = G.f;
   P.page(G.W, G.H);
   const mep = typeof DW_MEP_SHEETS !== "undefined" && DW_MEP_SHEETS[kind];
-  const title = {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule"}[kind] || (mep && mep.lb) || "Schedule";
-  const table = kind === "sched" || kind === "rooms" || kind === "opens" || !!(mep && mep.table);
+  const title = {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule", v3d:"3D views"}[kind] || (mep && mep.lb) || "Schedule";
+  const table = kind === "v3d" ? false : kind === "sched" || kind === "rooms" || kind === "opens" || !!(mep && mep.table);
   const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:table ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
   const A = G.area;
   P.text(title.toUpperCase(), A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY});
   if(kind === "sched") dwPaintScheduleRows(P, d, chunk, A, f);
   else if(kind === "rooms" || kind === "opens") dwPaintTable(P, DW_ASCHED_COLS[kind], chunk, A, f);
   else if(mep) dwMepPaint(P, d, kind, chunk, A, f);
+  else if(kind === "v3d"){ if(typeof dw3xPaint === "function") dw3xPaint(P, chunk, A, f); }
   else if(kind === "rack"){
     const n = chunk.length, cw = (A.w - 8) / Math.max(n, 2);
     chunk.forEach((it, i) => dwPaintRack(P, it, d, A.x + 4 + cw * i, A.y + 4, cw - 6, A.h - 18));
@@ -1087,6 +1091,8 @@ window.dwExportOpen = function(){
   if(!X.paper) X.paper = d.paper || "A1";
   if(X.scale == null || X._id !== E.id){ X.scale = Number(d.scale) || 0; X.paper = d.paper || "A1"; X._id = E.id; X.status = !!E.view.status; }
   const fm = [["pdf", "PDF"], ["png", "PNG"], ["jpg", "JPG"], ["svg", "SVG"], ["dxf", "DXF"], ["xlsx", "Excel"]];
+  if(typeof dw3xCan === "function" && dw3xCan(d)) fm.push(["3d", "3D"]);
+  if(!fm.some(f => f[0] === X.f)) X.f = "pdf";
   dwSheet(`${dwSheetHead("Export", d.sheetNo ? d.sheetNo + " · Rev " + (d.rev || "0") : dwTitleOf(d))}
   <div class="dw-body"><div class="dw-fmts">${fm.map(f => `<button type="button" class="${X.f === f[0] ? "on" : ""}" onclick="window._dwEx.f='${f[0]}';dwExportOpen()">${f[1]}</button>`).join("")}</div>
   <div id="dwExO">${dwExportOpts()}</div></div>
@@ -1102,7 +1108,8 @@ function dwExportOpts(){
     <div><label class="dw-lbl">Scale</label><select onchange="window._dwEx.scale=Number(this.value)">${DW_SCALES.map(n => `<option value="${n}" ${n === Number(X.scale) ? "selected" : ""}>${n ? "1 : " + n : "Fit to sheet"}</option>`).join("")}</select></div></div>
     ${X.scale && !dwUpm(d) ? `<div class="dw-warn">The drawing is not calibrated — it will be fitted to the sheet.</div>` : ""}
     <div class="dw-tgs">${ck("bg", "Background")}${arch ? ck("arch", "Building") : ""}${ck("cov", "Camera coverage")}${ck("cab", "Cable routes")}${ck("lbl", "Tags & labels")}${ck("status", "Colour by progress")}</div>`;
-  const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "") + (typeof dwMepExportOpts === "function" ? dwMepExportOpts(d, ck) : "");
+  const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "") + (typeof dwMepExportOpts === "function" ? dwMepExportOpts(d, ck) : "") + (typeof dw3xCan === "function" && dw3xCan(d) ? ck("v3d", "3D views", "iso and top") : "");
+  if(X.f === "3d" && typeof dw3xOpts === "function") return dw3xOpts(X);
   if(X.f === "pdf") return sheetOpts + `${extra ? `<div class="dw-sh">Extra sheets</div><div class="dw-tgs">${extra}</div>` : ""}
     <div class="dw-note">Vector PDF at the exact sheet size, with title block, legend, revisions, north arrow and scale bar.</div>`;
   if(X.f === "png" || X.f === "jpg") return sheetOpts + `<label class="dw-lbl">Resolution</label><select onchange="window._dwEx.dpi=Number(this.value);dwExportPx()">${[100, 150, 200, 300].map(v => `<option value="${v}" ${v === X.dpi ? "selected" : ""}>${v} dpi</option>`).join("")}</select><div class="dw-note" id="dwExPx"></div>`;
@@ -1167,6 +1174,7 @@ async function dwBuildExport(d, bg, X){
     lbl:X.lbl !== false, status:!!X.status, view:X.view || {}, arch:X.arch !== false};
   if(X.f === "pdf"){
     const P = new DwPdf(), pages = dwPdfPlan(d, X);
+    if(X.v3d && typeof dw3xImages === "function" && dw3xCan(d)){ const ims = await dw3xImages(d, {dev:true}); if(ims.length) pages.push({k:"v3d", c:ims}); }
     pages.forEach((pg, i) => {
       const sheet = `${i + 1} / ${pages.length}`;
       if(pg.k === "plan") dwComposeSheet(P, d, bg, {...opt, sheet});
@@ -1199,6 +1207,7 @@ window.dwExportRun = async function(){
   const X = window._dwEx, d = E.d;
   X.view = E.view;
   if(X.f === "xlsx"){ dwSheetClose(); if(await dwExcel(d, dwFileBase(d) + ".xlsx")) saveToast("Excel exported ✓"); return; }
+  if(X.f === "3d" && typeof dw3xRun === "function") return dw3xRun();
   dwBusy("Export", "Preparing…");
   try{
     let bg = E.bg;

@@ -19,6 +19,300 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v304 — 2026-12-12
+Fixes from the first real DWG files. Includes v299 to v303.
+
+**Tested on two real DWG files** (both AutoCAD 2018 format):
+- **FA-EAF-SLD-R00.dwg** (fire alarm single line diagram, 125 KB): read in
+  under a second; 1,341 objects on 13 layers, 9 blocks, 73 block references
+  (67 with attributes), 25 hatches, 473 texts. Chinese layer and block names
+  and the attribute texts read correctly. Drawn by the app it matches the
+  sheet: panels, circuits, legend, notes and title block.
+- **GCC 平面图.dwg** (site plan, 12.7 MB): the reader took about 5 seconds and
+  the import about 6 more on the build machine; 5,959
+  objects (5,345 block references) on 212 layers, 115 blocks, about 520,000
+  shapes once the blocks are drawn. Drawn by the app it matches the plan
+  (areas, hatches, survey table, legend, title block).
+
+**What changed**
+- **The DXF made from a DWG is tidied before import** (new
+  `vendor/libredwg/dwg-tidy.js`, Girêk's own code): only HEADER, TABLES,
+  BLOCKS and ENTITIES are kept, and group codes lose their padding. The GCC
+  plan went from 96 MB to 82 MB of DXF, which brought it under the 90 MB
+  import limit; v303 refused it. No kept value is changed or rounded.
+- **Chinese, Japanese and Korean names mended.** In a drawing saved with such a
+  code page, some names reach Girêk as Latin-1 look-alikes (the GCC plan had
+  "ÏÖ³¡ÁÙ½¨" for 现场临建). These are decoded again with the drawing's code
+  page. Only runs of two or more such characters that decode cleanly are
+  changed; in the GCC plan exactly three names changed, all correctly, and
+  German names such as "Stütze" were left alone.
+- **Tabs in multi-line text** show as a space (the SLD's control notes had a
+  tab after each number, which could show as a box).
+- **Girêk's worker code updates with the app.** In v303 `dwg-worker.js` sat in
+  the reader's long-lived cache, so a phone would have kept the v303 copy
+  after updates. Now only LibreDWG's own two files live there; `dwg-worker.js`
+  and `dwg-tidy.js` are in the app shell.
+
+**Files touched:** `vendor/libredwg/dwg-tidy.js` (new), `vendor/libredwg/dwg-worker.js`,
+`vendor/libredwg/SOURCE.md`, `40-dwg-dwgread.js`, `27-drawings.js` and
+`35-dwg-cad.js` (tab in text), `sw.js`, `audit-package.js` (section 10k),
+`README.md`, `12-exports.js` (version).
+
+**Known limits (plainly)**
+- **Memory.** A DWG the size of the GCC plan needs a lot of memory: on the build
+  machine the reader used about 0.9 GB and the import afterwards about 1.2 to
+  1.6 GB. That may be too much for many phones, where the page can reload or
+  the import fail. A computer or tablet browser is the safer place for such
+  files; small DWGs like the SLD are light.
+- **Long lines in the GCC plan.** It has very long lines that run kilometres
+  out from the site, so the whole drawing in view shows the site small in the
+  middle; zoom in, or untick those layers at import. The lines are in the file
+  itself.
+- The aerial photo (IMAGE) and 2 OLE objects in the GCC plan are left out, as
+  for any DXF; 12,367 objects on paper-space layouts are left out too (model
+  space only).
+- Both files were AutoCAD 2018 format; older DWG formats and the look on a
+  real phone are still untested.
+
+## v303 — 2026-12-12
+Opening DWG files directly. Last of the five AutoCAD stages. Includes v299,
+v300, v301 and v302. Reading only: export stays DXF, which AutoCAD saves back
+as DWG.
+
+**What changed**
+- **New module `40-dwg-dwgread.js`** (loaded after `39-dwg-cad-speed.js`).
+- **The reader.** A DWG chosen in a drawing's import is turned into DXF by GNU
+  LibreDWG, then imported exactly like a DXF: the same import sheet (titled
+  "Import DWG"), layers, units, editable objects and limits as v299–v302.
+  The reader is the WebAssembly build published on npm as
+  `@mlightcad/libredwg-web` 0.9.11, copied unchanged into `vendor/libredwg/`
+  (`libredwg-web.js` 110 KB, `libredwg-web.wasm` 7.9 MB, about 2 MB
+  compressed in transfer). It reads AutoCAD formats R12 to 2018 (the 2018 format
+  is also what later AutoCAD releases save by default).
+- **Loaded only when needed.** Nothing in the app loads the reader until a DWG
+  is opened. It then runs in a worker, away from the screen, and the worker is
+  closed after each file, which frees its memory. The service worker keeps the
+  reader in its own cache (`girek-libredwg-0.9.11`), which app updates do not
+  delete, so after the first DWG every later one opens offline. It is not in
+  the start-up download.
+- **Licence.** LibreDWG is GPL-3.0-or-later. `vendor/libredwg/COPYING` holds the
+  licence text and `vendor/libredwg/SOURCE.md` says where the files came from,
+  their SHA-256 hashes, and where the source code is. The rest of Girêk is not
+  changed by this; only the reader files carry the GPL.
+- **When it cannot open a file** it says why and offers the DXF way (AutoCAD
+  Save As DXF, or the free ODA File Converter): not a DWG; over 80 MB; a format
+  newer than 2018; the reader not downloaded yet and no internet; a browser
+  that cannot start it; or a file the reader cannot read (with its code). When
+  the reader reports small problems in a file it still opens, the import sheet
+  says so with the code.
+- If the reader module is missing, the old "Save As DXF" advice still shows.
+
+**Files touched:** `40-dwg-dwgread.js` (new), `vendor/libredwg/` (new:
+`libredwg-web.js`, `libredwg-web.wasm`, `dwg-worker.js`, `COPYING`,
+`SOURCE.md`), `27-drawings.js` (send .dwg to the reader; sheet title and
+warning line), `sw.js` (reader cache), `index.html`, `build-min.js`,
+`audit-package.js` (section 10k), `README.md`, `12-exports.js` (version).
+
+**Known limits (plainly)**
+- **Not yet tried on a real DWG file.** No DWG sample could be reached from the
+  build machine, and the reader has no way to write one. What was tested: the
+  reader starts in Node and refuses broken files cleanly; the worker, the
+  hand-over into the DXF import, every failure message, the offline cache and
+  app-update behaviour were tested with stand-ins. The next step is real DWGs
+  from different AutoCAD versions.
+- Not tried on a phone. The first DWG downloads about 8 MB (about 2 MB over the
+  wire); a large DWG needs memory for the file, the reader and the DXF it makes.
+- LibreDWG is still marked beta by its authors: some newer objects (for example
+  some tables, proxy objects, 3D solids) may be left out or read partly. What it
+  reads still meets the DXF import's own limits (blocks, hatches and
+  dimensions as in v301).
+- A format newer than 2018 is not read; such a file gets a clear message.
+- DWG writing is not included. Export DXF and save it as DWG in AutoCAD, or
+  convert it with ODA File Converter.
+
+## v302 — 2026-12-11
+Speed on large AutoCAD drawings, mostly on the phone. Fourth of the five
+AutoCAD stages. Includes v299, v300 and v301. Nothing about how a drawing looks,
+prints or exports changes.
+
+**What changed**
+- **New module `39-dwg-cad-speed.js`** (loaded after `38-dwg-cad-objects.js`).
+- **Tiles.** An imported AutoCAD drawing is drawn on screen in tiles (one for a
+  small drawing, up to 12 × 12 for a large one). A tile well outside the screen
+  is hidden while you pan and zoom, so the phone paints only what is in view
+  (with half a screen to spare on each side).
+- **Fine detail.** Shapes smaller than 1/1500 of the drawing are hidden while
+  they would be under about one pixel (zoomed right out), and shown again as
+  you zoom in. Hatch fills are never hidden this way.
+- **Edits.** After a move, copy, erase, text change, undo or redo, only the
+  objects that changed are worked out again, and only their tiles are drawn
+  again. A layer change, a new block, or more than 3,000 changed objects at
+  once still draw everything again, as before.
+- **Shorter screen text.** Paths on screen are written in relative steps with a
+  step of a millionth of the drawing (never finer than 0.001). Each step is
+  taken between rounded points, so nothing drifts.
+- **Measured** on a test drawing of 100,000 objects (60,000 lines, 20,000
+  polylines, 10,000 texts, 5,000 circles, 5,000 block references) in the build
+  machine: one edit went from about 2 seconds (the view worked out again and
+  21 MB of screen text written) to about 0.12 seconds; the screen text went
+  from 21 MB to 12 MB. A phone is slower than the build machine, so these are
+  ratios to expect, not phone times.
+
+**Files touched:** `39-dwg-cad-speed.js` (new), `35-dwg-cad.js` (render and
+sync hooks, block signature in the view), `28-dwg-editor.js` (hide off-screen
+tiles as the view moves), `app.css` (`.dw-nofine`), `index.html`, `sw.js`,
+`build-min.js`, `audit-package.js` (section 10j), `README.md`, `12-exports.js`
+(version).
+
+**Known limits (plainly)**
+- Opening a large drawing is not faster yet: reading it (in the background) and
+  working out every shape once still take the same time; only what follows is
+  faster.
+- With the whole drawing in view, everything is still drawn except the fine
+  detail; the gain there is the shorter screen text.
+- Printing and DXF export of a large drawing are unchanged.
+- The old kind of background (imported before v299 and not made editable) is
+  not tiled.
+- Checked in the build machine (24 new checks that compare the tiled, patched
+  drawing with a full redraw, plus the audit); not yet on a phone or your real
+  drawings.
+
+---
+
+## v301 — 2026-12-11
+3D files from the 3D view, a quick way to start a drawing, and AutoCAD
+dimensions, hatches and blocks as real objects. Third of the five AutoCAD
+stages. Includes v299 and v300.
+
+**What changed**
+- **3D export (new module `37-dwg-3d-export.js`), offline, on the phone.** In the
+  export sheet a new **3D** tab (shown when the drawing has a scale and walls or
+  devices), and **⬇ Export** in the 3D view:
+  - **GLB** (glTF 2.0, one file, with colours): opens in Windows 3D Viewer,
+    Blender, SketchUp (with its glTF importer), Android and web glTF viewers.
+  - **OBJ + MTL** in one zip: Blender, 3ds Max, Rhino, SketchUp, Revit (import).
+  - **3D DXF** (3DFACE, AutoCAD R12): opens in AutoCAD at the plan's own
+    coordinates, one layer per colour.
+  - **PNG picture** of the 3D view (as before) and, in the PDF, a new
+    **"3D views"** sheet with a corner view and a top view.
+  - Uses the three.js the 3D view already loads; nothing new is downloaded.
+- **+ quick-add button:** "📐 New drawing" (for those who may edit drawings)
+  opens the Drawings tab and the new-drawing sheet straight away.
+- **Dimensions (new module `38-dwg-cad-objects.js`).** Linear, aligned, radius
+  and diameter dimensions read from AutoCAD are objects of their own: they move,
+  copy, rotate, scale and mirror. Moved or turned they keep AutoCAD's look;
+  scaled, mirrored or edited they are drawn here and measure themselves again.
+  The panel changes the text (empty = measured value, `<>` = value inside your
+  words), the text height and the decimals. New tools on **⋯ More**:
+  **Dimension** (three taps; "Linear" button for straight across or up) and
+  **Radius / diameter** (tap a circle or arc, then the text spot). They go back
+  to AutoCAD as DIMENSION objects, with a DIMSTYLE table.
+- **Hatches.** AutoCAD hatches are read with their boundaries (lines, arcs,
+  ellipses, bulged polylines, islands) and pattern lines, drawn on screen and on
+  paper (solid fills as fills), picked by tapping inside them, and they move,
+  turn, scale and mirror. The panel changes the pattern (Solid, ANSI31, ANSI37,
+  ANSI32, NET, DOTS, DASH), its scale and angle. New **Hatch** tool: tap inside
+  a closed outline; outlines inside it are left clear. They go back to AutoCAD
+  the way AutoCAD R12 itself saves a hatch: a block of its lines, or of solid
+  strips for a fill.
+- **Blocks.** **Make block** from what is picked (name, then base point),
+  **Insert block** (any named block of the drawing, with scale and angle),
+  **Explode** a block, a dimension, a hatch pattern, or a table kept as read
+  into lines, arcs, texts and solids. A block made here is kept in the edits
+  and folded into the file on Save.
+- Texts kept as read (tables, multileaders, angular and ordinate dimensions)
+  can now be exploded; they still cannot be moved as they are.
+
+**Files touched:** `37-dwg-3d-export.js` (new), `38-dwg-cad-objects.js` (new),
+`35-dwg-cad.js` (reader for DIMENSION and HATCH, fills, hooks, panel),
+`36-dwg-cad-tools.js` (More list, snaps, mirror, trim edges),
+`29-dwg-export.js` (3D tab, 3D views sheet, fills on paper, DIMSTYLE),
+`32-dwg-threed.js` (Export button), `01-core.js` (+ button), `index.html`,
+`sw.js`, `build-min.js`, `audit-package.js` (section 10i), `README.md`,
+`12-exports.js` (version).
+
+**Known limits (plainly)**
+- 3D: no USDZ, so an iPhone cannot open the model in its own viewer (Quick
+  Look); GLB opens in apps on the iPhone. The 3D picture and the PDF's 3D sheet
+  need WebGL in the browser; without it they say so. Very large models are cut
+  at about one million triangles, and the sheet says when.
+- The 3D files were checked on a test model in the build machine (file
+  structure, colours, coordinates), not yet opened in Blender or AutoCAD here.
+- Angular, arc-length and ordinate dimensions stay as read (erase, re-layer,
+  explode only).
+- Hatches go back to AutoCAD R12 as a block of lines or solid strips, not as an
+  editable HATCH (R12 has none); AutoCAD shows them the same. A spline edge of a
+  hatch is followed through its points, not as an exact curve. A very dense
+  pattern is shown as its outline.
+- A dimension's own style settings (arrows other than a filled arrow, tolerances,
+  alternate units) are not read; a dimension drawn here uses a filled arrow and
+  the drawing's text size.
+- Explode refuses a block stretched unevenly (different X and Y scale), an
+  array of more than 400 copies, and a solid fill.
+- Tested on test drawings in the build machine (64 new checks, plus the audit);
+  not yet on your real drawings or a phone.
+
+---
+
+## v300 — 2026-12-11
+The AutoCAD tools that change an object's shape, on the CAD bar of an imported
+drawing. Second of the five AutoCAD stages. Includes v299.
+
+**What changed**
+- **New module `36-dwg-cad-tools.js`** (loaded after `35-dwg-cad.js`).
+- **CAD bar:** ELV · Select · Line · Move · Copy · Trim · Offset · ⋯ More · Layers.
+  More holds Rotate, Scale, Mirror, Array, Extend, Fillet, Circle, Erase and the
+  layers sheet. The panel for picked objects gains Mirror and Array.
+- **Line:** each tap adds a line from the last point, as AutoCAD's LINE does.
+  The first point can be typed (X, Y in metres, the drawing's own coordinates);
+  after that, a typed length and angle (0° = east, anticlockwise). Ortho button,
+  ↶ to take back the last point, Close (3+ points), End. A layer picker in the
+  hint bar sets the layer for new objects.
+- **Circle:** a centre (tap or typed), then the edge or a typed radius.
+- **Trim (quick trim):** tap the part to cut away; it stops where any visible
+  object crosses it. Lines, arcs, circles (need two crossings) and polylines,
+  including arcs inside a polyline (the arc that stays keeps its exact bulge).
+  An object that nothing crosses is erased, and the hint says so.
+- **Extend:** tap near an end of a line, an open polyline (straight end) or an
+  arc; it grows to the first object in its way.
+- **Offset:** type the distance once, tap the object, then the side. Lines,
+  circles, arcs, and polylines (arcs inside keep their bulge; corners meet).
+- **Mirror:** pick, tap two points of the mirror line (or type its angle).
+  Originals kept by default ("Erase originals" switch). Texts stay readable
+  (AutoCAD's MIRRTEXT 0). Arcs, ellipses and blocks mirror correctly.
+- **Array:** rows and columns (counts and spacings) or round a centre
+  (count and angle to fill, then tap the centre). At most 5,000 new objects
+  at once.
+- **Fillet:** two lines, a typed radius; 0 makes a sharp corner. Tap each line
+  on the part to keep.
+- **Precise snaps** for every CAD tool, also Move/Copy/Rotate: end, middle,
+  centre, quadrant, crossing, perpendicular, insertion point and nearest, each
+  with AutoCAD's mark and a word beside it.
+- Everything goes into the same edit list as v299 (`d.cad`), so Undo, Save, the
+  fold into the file and the DXF export work unchanged: new lines, arcs,
+  circles and polylines go back to AutoCAD as themselves.
+
+**Files touched:** `36-dwg-cad-tools.js` (new), `35-dwg-cad.js` (hooks, new bar,
+snaps), `app.css` (v300 section), `index.html`, `sw.js`, `build-min.js`,
+`audit-package.js` (section 10h), `README.md`, `12-exports.js` (version).
+
+**Known limits (plainly)**
+- Fillet joins two lines only (not polylines or arcs yet). Extend does not
+  lengthen a polyline whose end segment is an arc, or a circle.
+- Offset of a polyline with very tight arcs can refuse ("distance too large");
+  it does not clean up self-crossings the way AutoCAD does.
+- Trim and Extend use every visible object as a cutting edge (AutoCAD's quick
+  mode); there is no "pick the cutting edges first" mode. Texts, dimensions and
+  hatches do not act as edges.
+- Snap marks follow the pointer only with a mouse. On a phone the snap is
+  applied where the finger lifts, so zoom in for small details.
+- Dimensions, hatches and blocks as editable objects are v301; speed on very
+  large files is v302; DWG reading is v303 (waits for your yes on the package).
+- Tested on a test drawing in the build machine (44 checks) and the audit; not
+  yet on your real drawings or a phone.
+
+---
+
 ## v299 — 2026-12-11
 An imported AutoCAD drawing (DXF) can now be edited object by object, and goes
 back to AutoCAD with its own layers and blocks. First of the five AutoCAD stages.

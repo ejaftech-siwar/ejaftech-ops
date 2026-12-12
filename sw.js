@@ -4,7 +4,10 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v299';
+const CACHE = 'ejaftech-v304';
+// v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
+// are replaced by a new version of the reader.
+const DWG_CACHE = 'girek-libredwg-0.9.11';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch
@@ -29,6 +32,13 @@ const SHELL = [
   './min/33-dwg-mep.js',
   './min/34-dwg-models.js',
   './min/35-dwg-cad.js',
+  './min/36-dwg-cad-tools.js',
+  './min/37-dwg-3d-export.js',
+  './min/38-dwg-cad-objects.js',
+  './min/39-dwg-cad-speed.js',
+  './min/40-dwg-dwgread.js',
+  // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
+  './vendor/libredwg/dwg-worker.js','./vendor/libredwg/dwg-tidy.js',
   // v284: the three typefaces ship with the app — precached so text looks the
   // same on a first launch with no signal (fonts.css picks the files it needs).
   './fonts/fonts.css','./fonts/inter-latin-wght-normal.woff2','./fonts/inter-latin-ext-wght-normal.woff2',
@@ -94,7 +104,9 @@ self.addEventListener('activate', (e) => {
     caches.keys().then(keys =>
       // Keep the SDK mirror: it is version-pinned, costly to rebuild, and wiping
       // it on every upgrade would silently break offline launch all over again.
-      Promise.all(keys.filter(k => k !== CACHE && k !== 'ejaftech-sdk-mirror')
+      // v303: the DWG reader (8 MB) is kept too, under its own version, so an
+      // app update does not make the next DWG download it again.
+      Promise.all(keys.filter(k => k !== CACHE && k !== 'ejaftech-sdk-mirror' && k !== DWG_CACHE)
                       .map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
@@ -169,6 +181,25 @@ self.addEventListener('fetch', (e) => {
   }
   // Our own split JS/CSS (same-origin) — treat like the app shell
   const sameOrigin = url.startsWith(self.location.origin);
+  // v303: the DWG reader is fetched only when a DWG is opened, then served
+  // from its own cache for good (it changes only with its version).
+  // v304: only LibreDWG's own two files live there; Girêk's worker and tidy
+  // code beside them are in the app shell and update with the app.
+  if (sameOrigin && /\/vendor\/libredwg\/libredwg-web\.(js|wasm)(\?|$)/.test(url)) {
+    e.respondWith((async () => {
+      const c = await caches.open(DWG_CACHE);
+      const hit = await c.match(e.request, {ignoreSearch:true});
+      if (hit) return hit;
+      try {
+        const r = await fetch(e.request);
+        if (r && r.ok) await c.put(e.request, r.clone());
+        return r;
+      } catch (err) {
+        return new Response('', {status:504, statusText:'DWG reader not on this device yet'});
+      }
+    })());
+    return;
+  }
   // ./sdk/ holds the Firebase engine: it must be CACHE-FIRST, never
   // network-first. Version-pinned and unchanging, and treating it like ordinary
   // app code meant an offline launch waited on a network request that could

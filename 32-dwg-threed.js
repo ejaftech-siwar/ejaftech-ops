@@ -35,7 +35,7 @@ window.dw3dOpen = async function(){
   <div class="dw-top">
     <button type="button" class="dw-ib" aria-label="Back" onclick="dw3dClose()">←</button>
     <div class="dw-tt"><div class="dw-t1">3D view</div><div class="dw-t2">${_dwEsc(dwTitleOf(d))}</div></div>
-    ${canEx ? `<button type="button" class="dw-save" onclick="dw3dPng()">⬇ PNG</button>` : ""}
+    ${canEx ? `<button type="button" class="dw-save" onclick="typeof dw3dExport === 'function' ? dw3dExport() : dw3dPng()">⬇ Export</button>` : ""}
   </div>
   <div class="dw3-stage" id="dw3st"><canvas id="dw3cv"></canvas><div class="dw3-msg" id="dw3msg"></div>
     <div class="dw-zm"><button type="button" aria-label="Zoom in" onclick="dw3dZoom(1/1.35)">+</button><button type="button" aria-label="Zoom out" onclick="dw3dZoom(1.35)">−</button><button type="button" aria-label="Fit" onclick="dw3dView('fit')">⤢</button></div>

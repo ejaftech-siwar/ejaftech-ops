@@ -975,7 +975,7 @@ function _dwDxfCore(input, opt){
   }
   function cleanM(s){
     s = s.replace(/\\\\/g, "\u0001").replace(/\\\{/g, "\u0002").replace(/\\\}/g, "\u0003");
-    s = s.replace(/\\P/g, "\n").replace(/\\~/g, " ");
+    s = s.replace(/\\P/g, "\n").replace(/\\~/g, " ").replace(/\t/g, " ");   // v304: a tab stop shows as a space
     s = s.replace(/\\S([^;]*?)[\^\/#]([^;]*);/g, "$1/$2");
     s = s.replace(/\\[ACcFfHhQTWp][^;]*;/g, "").replace(/\\[LlOoKkNnX]/g, "");
     s = s.replace(/[{}]/g, "").replace(/\u0001/g, "\\").replace(/\u0002/g, "{").replace(/\u0003/g, "}");
@@ -1361,6 +1361,7 @@ const _dwChk = id => { const e = document.getElementById(id); return !!(e && e.c
 function dwImportFile(did, file){
   if(!file) return;
   const ext = String(file.name || "").split(".").pop().toLowerCase();
+  if(ext === "dwg" && typeof dwImportDwg === "function") return dwImportDwg(did, file);   // v303: read with LibreDWG
   if(ext === "dwg"){
     dwSheet(`${dwSheetHead("DWG cannot be read directly")}<div class="dw-body"><p class="dw-p">DWG is AutoCAD's closed format.
       In AutoCAD choose <b>Save As → DXF</b> (any version), then import the DXF. Your layers, coordinates and texts come across; blocks come in as lines; hatches are left out.</p>
@@ -1407,7 +1408,7 @@ function dwImpDxfPanel(){
   const defOn = l => l.on && !/^(defpoints|viewport|vports?)$/i.test(l.n);
   const tCount = {}; res.T.forEach(t => { tCount[t.l] = (tCount[t.l] || 0) + 1; });
   const e = I.ext || res.ext, w = e.maxX - e.minX, h = e.maxY - e.minY;
-  dwSheet(`${dwSheetHead("Import DXF", I.name)}
+  dwSheet(`${dwSheetHead(I.file && I.file.fromDwg ? "Import DWG" : "Import DXF", I.name)}
   <div class="dw-body">
     <div class="dw-kv">
       <div><span>Entities</span><b>${res.nEnt.toLocaleString("en-GB")}</b></div>
@@ -1415,6 +1416,7 @@ function dwImpDxfPanel(){
       <div><span>Texts</span><b>${res.T.length.toLocaleString("en-GB")}</b></div>
       <div><span>Version</span><b>${escapeHtml(res.hdr.ver || "—")}</b></div>
     </div>
+    ${I.file && I.file.warn ? `<div class="dw-note">The DWG reader noted small problems in this file (code ${I.file.warn}); check the drawing after importing it.</div>` : ""}
     ${res.cut ? `<div class="dw-warn">⚠ Very large drawing — only the first ${res.nv.toLocaleString("en-GB")} points were read. Untick layers you do not need, or export just this floor from AutoCAD.</div>` : ""}
     ${skipT.length ? `<div class="dw-note">Left out: ${skipT.map(k => `${escapeHtml(k)} ×${res.skipped[k]}`).join(" · ")}</div>` : ""}
     <label class="dw-lbl">Drawing units</label>
