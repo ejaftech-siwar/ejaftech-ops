@@ -1304,6 +1304,7 @@ window.dwSetP = function(f, v, kind, rerender){
   if(f === "p.res"){ const r = DW_RES.find(x => x[0] === val); if(r) obj.p.hpx = r[1]; }
   if(f === "p.size"){ const m = /^(\d+)x(\d+)$/.exec(String(val || "")); delete obj.p.size; if(m){ obj.p.w = Number(m[1]); obj.p.d = Number(m[2]); } }
   if((f === "p.u" || f === "sz") && val != null){ const n = Number(val); if(isFinite(n)) o[key] = n; }
+  if(typeof dwEnOnSet === "function" && obj.p && /^p\./.test(String(f))) dwEnOnSet(String(f), obj, val);     // v309: rack and box types
   if(f === "tag" && val && E.d.items.some(x => x !== obj && x.tag === val)) toast("⚠ Another device already has this tag");
   dwEdChanged();
   if(rerender || f === "tag") dwEdPanel();
@@ -1333,7 +1334,8 @@ function dwPropsItemHTML(it){
       <div class="dw-tgs">${_dwChkF("p.rOut", o.rOut, "Entry reader")}${_dwChkF("p.rIn", o.rIn, "Exit reader")}${_dwChkF("p.bio", o.bio, "Biometric")}
       ${_dwChkF("p.lock", o.lock, "Lock")}${_dwChkF("p.rex", o.rex, "Exit button")}${_dwChkF("p.dc", o.dc, "Door contact")}${_dwChkF("p.bg", o.bg, "Break glass")}</div></div>`);
   }
-  if(K.rack){
+  if(K.rack && typeof dwEnRackSecHTML === "function") parts.push(dwEnRackSecHTML(it));      // v309
+  else if(K.rack){
     const used = (p.eq || []).reduce((a, q) => a + (Number(q.h) || 0), 0), w = (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0);
     parts.push(`<div class="dw-sec"><div class="dw-sh">Rack</div>
       <div class="dw-grid2">${_dwFld("Height", _dwSel("p.u", p.u || 42, DW_RACK_U.map(u => [u, u + " U"]), true))}
@@ -1824,8 +1826,9 @@ window.dwSchedCable = function(id){
 window.dwRackOpen = function(id){
   const E = _dwE, it = E && E.d.items.find(x => x.id === id); if(!it) return;
   E.rackId = id;
-  const d = E.d, racks = d.items.filter(x => dwKind(x.k) && dwKind(x.k).rack), p = it.p || {}, ed = E.canEdit;
-  dwSheet(`${dwSheetHead("Rack elevation", `${it.tag} · ${p.u || 42} U · ${p.w || 600} × ${p.d || 1000} mm`)}
+  if(typeof dwEnIsBox === "function" && dwEnIsBox(it)) return dwEnBoxOpen(id);     // v309: a box has a mounting plate, not U
+  const d = E.d, racks = d.items.filter(x => dwKind(x.k) && dwKind(x.k).rack && !(typeof dwEnIsBox === "function" && dwEnIsBox(x))), p = it.p || {}, ed = E.canEdit;
+  dwSheet(`${dwSheetHead("Rack elevation", `${it.tag} · ${typeof dwEnSizeText === "function" ? dwEnSizeText(it) : `${p.u || 42} U · ${p.w || 600} × ${p.d || 1000} mm`}`)}
   <div class="dw-body dw-rack">
     ${racks.length > 1 ? `<select onchange="dwRackOpen(this.value)">${racks.map(r => `<option value="${_dwEsc(r.id)}" ${r.id === id ? "selected" : ""}>${_dwEsc(r.tag)}</option>`).join("")}</select>` : ""}
     <div class="dw-rack-w"><div class="dw-rack-v" id="dwRackV"></div>

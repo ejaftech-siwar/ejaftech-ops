@@ -19,6 +19,51 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v309 — 2026-12-12
+Racks and outdoor boxes of every kind, each drawn on its own page to ISO
+drawing standards, and drawings that hold only racks and boxes. Includes v299 to v308.
+
+**Why:** William asked whether racks can be indoor or outdoor and of any size,
+why one rack exported as a tiny picture on the sheet, and for outdoor wall and
+pole boxes like the Bargash drawing, plus drawings with only racks or boxes.
+
+**New module 42-dwg-enclosures.js** (must be uploaded):
+- Six kinds: floor cabinet, wall cabinet, 2-post and 4-post open frame,
+  outdoor 19" cabinet, outdoor box with a mounting plate. Any size in mm
+  (20 to 5000), presets for common sizes, U 1 to 60 (19" per EIA-310-E /
+  IEC 60297).
+- Outdoor details: IP rating (IEC 60529, field `p.ipr` because `p.ip` is the
+  IP address), IK rating (IEC 62262), material and thickness, rain canopy, fans
+  with thermostat and filter, gland plate with PG/M glands, lock, and pole,
+  wall, fence or ground plinth mounting.
+- Box layout sheet: devices on DIN rails (TS35, IEC 60715) on the mounting
+  plate, with a ready kit.
+- Heat check after IEC TR 60890 (walls, sun load, fans through the filter);
+  says when fans cannot cool and an air conditioner is needed.
+- Detail page per rack or box (export option "Rack & box details", 1 or 4 per
+  page): front, side and bottom or top views with mm dimensions (ISO 129-1),
+  ISO 5455 scale chosen to fill the page, labelled views (ISO 128-30),
+  specification, heat check and bill of materials. When space is left under
+  the views, detail D shows the front or mounting plate at a larger scale.
+- "Racks & boxes only" in New drawing (+ button): no plan page, A3.
+- BOQ and Excel gain the box lines, "Box plates" and "Heat check" sheets.
+- 3D shows a box as a box (canopy, pole or wall).
+
+**Unchanged:** old racks keep their BOQ lines and drawings exactly; all new
+fields are optional. TIA-606 / TIA-942 labels stay. No new library. Firestore
+rules unchanged (v69).
+
+**Files:** 42-dwg-enclosures.js (new), 27-drawings.js, 28-dwg-editor.js,
+29-dwg-export.js, 34-dwg-models.js, index.html, sw.js (cache `ejaftech-v309`),
+12-exports.js (build v309), build-min.js, audit-package.js (three checks),
+min/, CHANGELOG.md.
+
+**Known limits:** not tested on a phone. A 42 U rack prints at 1 : 20 on A3
+(choose A2 for 1 : 10). The heat check is an estimate for choosing fans, not
+a thermal design.
+
+---
+
 ## v308 — 2026-12-12
 Long yellow and grey lines across imported AutoCAD plans are gone. Includes v299 to v307.
 

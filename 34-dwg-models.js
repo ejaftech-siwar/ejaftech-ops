@@ -498,7 +498,7 @@ function dw3MdItem(root, it, X, Y, mat){
   const Kd = dwKind(it.k); if(!Kd) return false;
   const K = _dw3MdKit(mat), x = Number(it.x) || 0, y = Number(it.y) || 0, a = (Number(it.a) || 0) * Math.PI / 180;
   let g = null, z0 = 0;
-  if(Kd.rack){ g = _dw3MdRack(K, it).g; }
+  if(Kd.rack){ g = typeof _dw3EnBox === "function" && typeof dwEnIsBox === "function" && dwEnIsBox(it) ? _dw3EnBox(K, it) : _dw3MdRack(K, it).g; }
   else {
     const S = dwMdSize(it);
     if(S){

@@ -306,7 +306,8 @@ function dwRefExt(d){
   // v293: a building drawn on a blank sheet sets the sheet around itself
   if(d && !(d.frame && d.frame.maxX > d.frame.minX) && typeof dwHasArch === "function" && dwHasArch(d)){ const c = dwContentExt(d); if(c) return c; }
   const f0 = d && d.frame, u = dwUpm(d) || 1;
-  const f = (f0 && f0.maxX > f0.minX && f0.maxY > f0.minY) ? {...f0} : {minX:0, minY:0, maxX:60 * u, maxY:40 * u};
+  // v309: a "racks and boxes only" drawing starts on a 12 × 8 m sheet
+  const rk = !!(d && d.rk), f = (f0 && f0.maxX > f0.minX && f0.maxY > f0.minY) ? {...f0} : {minX:0, minY:0, maxX:(rk ? 12 : 60) * u, maxY:(rk ? 8 : 40) * u};
   // a blank sheet grows to hold what was drawn on it, in whole 10 m steps so
   // symbol sizes do not creep with every device placed
   if(d){
@@ -314,7 +315,7 @@ function dwRefExt(d){
     (d.items || []).forEach(it => add(Number(it.x), Number(it.y)));
     (d.cables || []).concat(d.zones || [], d.trays || []).forEach(c => { const p = c.pts || []; for(let i = 0; i < p.length; i += 2) add(p[i], p[i + 1]); });
     if(typeof dwArchPts === "function") dwArchPts(d, add);
-    const st = 10 * u, sn = v => Math.floor(v / st) * st, sx = v => Math.ceil(v / st) * st;
+    const st = (rk ? 2 : 10) * u, sn = v => Math.floor(v / st) * st, sx = v => Math.ceil(v / st) * st;
     f.minX = sn(f.minX - 2 * u); f.minY = sn(f.minY - 2 * u); f.maxX = sx(f.maxX + 2 * u); f.maxY = sx(f.maxY + 2 * u);
   }
   return f;
@@ -1750,6 +1751,8 @@ window.dwNewOpen = function(){
   window._dwNewFile = null;
   dwSheet(`${dwSheetHead("New drawing", "One sheet: a floor, an area or an outdoor site")}
   <div class="dw-body">
+    <label class="dw-lbl">Kind of drawing</label>
+    <select id="dwNKind" onchange="dwNewKind(this.value)"><option value="">Plan — a floor, an area or an outdoor site</option><option value="rk">Racks & boxes only — detail sheets, no plan</option></select>
     <label class="dw-lbl">Title <i>*</i></label>
     <input id="dwNTitle" placeholder="e.g. Ground floor — CCTV layout" maxlength="120">
     <div class="dw-2">
@@ -1764,14 +1767,22 @@ window.dwNewOpen = function(){
     </div>
     <label class="dw-lbl">Sheet size</label>
     <select id="dwNPaper">${Object.keys(DW_PAPER).map(p => `<option ${p === "A1" ? "selected" : ""}>${p}</option>`).join("")}</select>
-    <label class="dw-lbl">Background</label>
+    <div id="dwNBgW"><label class="dw-lbl">Background</label>
     <label class="dw-file"><input type="file" id="dwNFile" accept=".dxf,.pdf,.dwg,image/*" onchange="dwNewFile(this)">
       <span id="dwNFileLb">Choose a DXF, PDF or picture…</span></label>
-    <div class="dw-note">DXF keeps AutoCAD's layers, units and coordinates — what you export back to DXF lands exactly on your drawing. Leave empty for a blank sheet in metres.</div>
+    <div class="dw-note">DXF keeps AutoCAD's layers, units and coordinates — what you export back to DXF lands exactly on your drawing. Leave empty for a blank sheet in metres.</div></div>
   </div>
   <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button>
     <button class="btn btn-primary" id="dwNGo" onclick="dwNewCreate()">Create</button></div>`, {sticky:true});
   setTimeout(() => { const e = document.getElementById("dwNTitle"); if(e) e.focus(); }, 60);
+};
+// v309: racks and boxes only — A3 by default, no background, the PDF skips the plan
+window.dwNewKind = function(v){
+  const rk = v === "rk", pp = document.getElementById("dwNPaper"), bg = document.getElementById("dwNBgW"), t = document.getElementById("dwNTitle");
+  if(pp && rk && pp.value === "A1") pp.value = "A3";
+  if(bg) bg.style.display = rk ? "none" : "";
+  if(t) t.placeholder = rk ? "e.g. Outdoor boxes — CCTV poles" : "e.g. Ground floor — CCTV layout";
+  if(rk){ window._dwNewFile = null; const fi = document.getElementById("dwNFile"); if(fi) fi.value = ""; }
 };
 window.dwNewFile = function(input){
   const f = input && input.files && input.files[0];
@@ -1801,7 +1812,7 @@ window.dwNewCreate = async function(){
 async function _dwNewCreate(){
   const title = _dwVal("dwNTitle");
   if(!title){ toast("Give the drawing a title"); const e = document.getElementById("dwNTitle"); if(e) e.focus(); return; }
-  const file = window._dwNewFile;
+  const rkOnly = _dwVal("dwNKind") === "rk", file = rkOnly ? null : window._dwNewFile;
   const proj = _dwVal("dwNProj"), p = (state.projects || []).find(x => x.name === proj);
   const d = {
     id:dwId("dwg"), v:1, title, sheetNo:_dwVal("dwNNo"), rev:"0", status:"draft",
@@ -1811,6 +1822,7 @@ async function _dwNewCreate(){
     covStd:"iec2025", covShow:DW_COV_STD.iec2025.def.slice(), covTh:1.6, slack:10, bgMode:"gray",
     items:[], cables:[], zones:[], notes:[], revs:[],
     createdAt:dwNow(), createdBy:dwMe(), updatedAt:dwNow(), updatedBy:dwMe()};
+  if(rkOnly) d.rk = 1;
   dwBusy("New drawing", "Creating…");
   if(!d.sheetNo) d.sheetNo = await dwAutoNumber(d);
   const how = await fbSave("drawings", d);

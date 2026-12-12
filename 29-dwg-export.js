@@ -728,17 +728,19 @@ function dwComposeExtra(P, d, kind, chunk, opt){
   const G = dwSheetGeom(dd, paper), f = G.f;
   P.page(G.W, G.H);
   const mep = typeof DW_MEP_SHEETS !== "undefined" && DW_MEP_SHEETS[kind];
-  const title = {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule", v3d:"3D views"}[kind] || (mep && mep.lb) || "Schedule";
+  const rk = kind === "rkd" && typeof dwEnPlan === "function" ? dwEnPlan(d, chunk, G) : null;     // v309: rack and box details to scale
+  const title = rk ? rk.title : {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule", v3d:"3D views"}[kind] || (mep && mep.lb) || "Schedule";
   const table = kind === "v3d" ? false : kind === "sched" || kind === "rooms" || kind === "opens" || !!(mep && mep.table);
-  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:table ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
+  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:rk ? rk.scaleText : table ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
   const A = G.area;
   P.text(title.toUpperCase(), A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY});
   if(kind === "sched") dwPaintScheduleRows(P, d, chunk, A, f);
   else if(kind === "rooms" || kind === "opens") dwPaintTable(P, DW_ASCHED_COLS[kind], chunk, A, f);
   else if(mep) dwMepPaint(P, d, kind, chunk, A, f);
   else if(kind === "v3d"){ if(typeof dw3xPaint === "function") dw3xPaint(P, chunk, A, f); }
+  else if(rk) rk.paint(P);
   else if(kind === "rack"){
-    const n = chunk.length, cw = (A.w - 8) / Math.max(n, 2);
+    const n = chunk.length, cw = (A.w - 8) / Math.max(n, 1);
     chunk.forEach((it, i) => dwPaintRack(P, it, d, A.x + 4 + cw * i, A.y + 4, cw - 6, A.h - 18));
   } else {
     const n = chunk.length, cw = (A.w - 8) / Math.max(n, 2);
@@ -991,6 +993,8 @@ function dwBoqRows(d){
       doors++;
       const b = dwDoorBom(it);
       Object.keys(b).forEach(k => add(k + "|" + (k === "acs_lock" ? (dwDoorOpts(it).lockType || "") : ""), ["", DW_KINDS[k].lb + (k === "acs_lock" ? " — " + (dwDoorOpts(it).lockType || "") : ""), "", DW_SYS.acs.lb, "No.", b[k]]));
+    } else if(K.rack && typeof dwEnBoq === "function"){
+      dwEnBoq(it, add);                                       // v309: rack and box types, outdoor parts
     } else if(K.rack){
       add("rack|" + (p.u || 42) + "|" + (p.w || 600) + "x" + (p.d || 1000), ["", `Rack ${p.u || 42} U, ${p.w || 600} × ${p.d || 1000} mm`, "", DW_SYS.dc.lb, "No.", 1]);
       (p.eq || []).forEach(q => add("eq|" + q.t + "|" + (q.m || "") + "|" + (q.ports || ""), ["", (DW_EQ[q.t] || DW_EQ.other).lb + (q.ports ? ` ${q.ports}-port` : "") + (Number(q.h) > 1 ? ` (${q.h} U)` : ""), q.m || "", DW_SYS.dc.lb, "No.", 1]));
@@ -1052,10 +1056,14 @@ async function dwExcel(d, fname){
         .concat(L.map(l => dwRound(dwCovDist(it, l.ppm, d).plan, 1))); }));
   }
   const racks = items.filter(it => dwKind(it.k).rack);
-  sheet("Racks", "Racks", ["Rack", "Height (U)", "Size (mm)", "U used", "U free", "Power (W)"],
-    racks.map(it => { const p = it.p || {}, used = (p.eq || []).reduce((a, q) => a + Math.max(1, Number(q.h) || 1), 0); return [it.tag || "", p.u || 42, `${p.w || 600} × ${p.d || 1000}`, used, (p.u || 42) - used, (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0)]; }));
+  sheet("Racks", "Racks", ["Rack", "Height (U)", "Size (mm)", "U used", "U free", "Power (W)"].concat(typeof dwEnGeo === "function" ? ["Type", "External W × H × D (mm)", "Protection", "Impact", "Mounting"] : []),
+    racks.map(it => { const p = it.p || {}, box = typeof dwEnIsBox === "function" && dwEnIsBox(it), used = (p.eq || []).reduce((a, q) => a + Math.max(1, Number(q.h) || 1), 0);
+      const row = box ? [it.tag || "", "", `${p.w || ""} × ${p.d || ""}`, "", "", ""] : [it.tag || "", p.u || 42, `${p.w || 600} × ${p.d || 1000}`, used, (p.u || 42) - used, (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0)];
+      if(typeof dwEnGeo === "function"){ const G = dwEnGeo(it); row.push(p.rt ? G.T.lb : "", p.rt ? `${G.W} × ${Math.round(G.H)} × ${G.D}` : "", p.ipr || "", p.ik || "", p.rt && (G.out || p.mount) ? DW_EN_MOUNT[G.mount] || "" : ""); }
+      return row; }));
   sheet("Rack contents", "Rack contents (front view, U from the bottom)", ["Rack", "U", "Height (U)", "Equipment", "Type", "Model", "Power (W)"],
     [].concat(...racks.map(it => ((it.p || {}).eq || []).slice().sort((a, b) => (Number(b.u) || 0) - (Number(a.u) || 0)).map(q => [it.tag || "", Number(q.u) || 1, Number(q.h) || 1, q.n || "", (DW_EQ[q.t] || DW_EQ.other).lb, q.m || "", Number(q.w) || ""]))));
+  if(typeof dwEnXlsx === "function") dwEnXlsx(racks, sheet);
   // TIA-606 style port labels: Rack-Panel:Port (v307: with what each is patched to)
   const lab = typeof dwRkLabelRows === "function" ? dwRkLabelRows(d) : [];
   if(typeof dwRkLabelRows !== "function") racks.forEach(it => ((it.p || {}).eq || []).forEach((q, i) => {
@@ -1116,16 +1124,21 @@ function dwExportOpts(){
     <div><label class="dw-lbl">Scale</label><select onchange="window._dwEx.scale=Number(this.value)">${DW_SCALES.map(n => `<option value="${n}" ${n === Number(X.scale) ? "selected" : ""}>${n ? "1 : " + n : "Fit to sheet"}</option>`).join("")}</select></div></div>
     ${X.scale && !dwUpm(d) ? `<div class="dw-warn">The drawing is not calibrated — it will be fitted to the sheet.</div>` : ""}
     <div class="dw-tgs">${ck("bg", "Background")}${arch ? ck("arch", "Building") : ""}${ck("cov", "Camera coverage")}${ck("cab", "Cable routes")}${ck("lbl", "Tags & labels")}${ck("status", "Colour by progress")}</div>`;
-  const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "") + (typeof dwMepExportOpts === "function" ? dwMepExportOpts(d, ck) : "") + (typeof dw3xCan === "function" && dw3xCan(d) ? ck("v3d", "3D views", "iso and top") : "");
+  const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", typeof dwEnPlan === "function" ? "Rack & box details" : "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "") + (typeof dwMepExportOpts === "function" ? dwMepExportOpts(d, ck) : "") + (typeof dw3xCan === "function" && dw3xCan(d) ? ck("v3d", "3D views", "iso and top") : "");
   if(X.f === "3d" && typeof dw3xOpts === "function") return dw3xOpts(X);
-  if(X.f === "pdf") return sheetOpts + `${extra ? `<div class="dw-sh">Extra sheets</div><div class="dw-tgs">${extra}</div>` : ""}
+  // v309: one rack or box per page (to scale) or four; a racks-only drawing has no plan page unless asked
+  if(d.rk && X.racks == null) X.racks = true;
+  const rkPer = racks && typeof dwEnPlan === "function" ? `<label class="dw-lbl">Rack & box details</label><select onchange="window._dwEx.rkPer=Number(this.value)"><option value="1" ${Number(X.rkPer) !== 4 ? "selected" : ""}>One per page — views to scale, specification, heat check, materials</option><option value="4" ${Number(X.rkPer) === 4 ? "selected" : ""}>Four per page — front and side views</option></select>` : "";
+  const planCk = d.rk ? `<div class="dw-tgs">${ck("plan", "Overall plan page", "off for a racks-only drawing")}</div>` : "";
+  if(X.f === "pdf") return sheetOpts + planCk + `${extra ? `<div class="dw-sh">Extra sheets</div><div class="dw-tgs">${extra}</div>` : ""}${rkPer}
     <div class="dw-note">Vector PDF at the exact sheet size, with title block, legend, revisions, north arrow and scale bar.</div>`;
   if(X.f === "png" || X.f === "jpg") return sheetOpts + `<label class="dw-lbl">Resolution</label><select onchange="window._dwEx.dpi=Number(this.value);dwExportPx()">${[100, 150, 200, 300].map(v => `<option value="${v}" ${v === X.dpi ? "selected" : ""}>${v} dpi</option>`).join("")}</select><div class="dw-note" id="dwExPx"></div>`;
   if(X.f === "svg") return sheetOpts + `<div class="dw-note">Vector picture of the sheet — opens in a browser, Illustrator or Inkscape.</div>`;
   if(X.f === "dxf") return `<div class="dw-tgs col">
       <label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "model" ? "checked" : ""} onchange="window._dwEx.dxf='model';dwExportOpen()"><span>The plan, in the drawing's own coordinates<em>blocks on ELV layers</em></span></label>
       ${poles ? `<label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "poles" ? "checked" : ""} onchange="window._dwEx.dxf='poles';dwExportOpen()"><span>Pole details<em>mm</em></span></label>` : ""}
-      ${racks ? `<label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "racks" ? "checked" : ""} onchange="window._dwEx.dxf='racks';dwExportOpen()"><span>Rack elevations<em>mm</em></span></label>` : ""}</div>
+      ${racks ? `<label class="dw-tg"><input type="radio" name="dwDxfM" ${X.dxf === "racks" ? "checked" : ""} onchange="window._dwEx.dxf='racks';dwExportOpen()"><span>${typeof dwEnPlan === "function" ? "Rack & box details" : "Rack elevations"}<em>${typeof dwEnPlan === "function" ? "the sheets, to scale" : "mm"}</em></span></label>` : ""}</div>
+    ${X.dxf === "racks" ? rkPer : ""}
     ${X.dxf === "model" ? `<div class="dw-tgs">${arch ? ck("arch", "Building", "NCS layers") : ""}${ck("cov", "Camera coverage")}${ck("lbl", "Tags & labels")}${ck("ncs", "AIA / NCS layer names", "E-POWR, T-SECU …")}</div>
     ${d.bg && d.bg.kind === "dxf" ? `<div class="dw-tgs col">
       <label class="dw-tg"><input type="radio" name="dwDxfBg" ${X.dxfBg !== false ? "checked" : ""} onchange="window._dwEx.dxfBg=true;dwExportOpen()"><span>The whole drawing<em>your DXF, on its own layers, with what you added</em></span></label>
@@ -1158,7 +1171,10 @@ async function dwRaster(svg, wmm, hmm, dpi, type){
 }
 // The pages of a PDF: the plan, then schedule, rack and pole sheets.
 function dwPdfPlan(d, X){
-  const pages = [{k:"plan"}];
+  const racks = d.items.filter(x => dwKind(x.k) && dwKind(x.k).rack), poles = d.items.filter(x => dwKind(x.k) && dwKind(x.k).pole);
+  // v309: a "racks and boxes only" drawing leaves the plan page out unless asked for
+  const rkOn = X.racks != null ? !!X.racks : !!d.rk, rkOnly = !!d.rk && X.plan !== true && rkOn && racks.length > 0;
+  const pages = rkOnly ? [] : [{k:"plan"}];
   const G = dwSheetGeom(d, X.paper), per = Math.max(5, Math.floor((G.area.h - 22) / (5.2 * G.f)) - 1);
   const rows = dwScheduleRowsOf(d, {view:X.view});
   if(X.sched && rows.length) for(let i = 0; i < rows.length; i += per) pages.push({k:"sched", c:rows.slice(i, i + per)});
@@ -1169,8 +1185,8 @@ function dwPdfPlan(d, X){
       for(let i = 0; i < R.length; i += per) pages.push({k, c:R.slice(i, i + per)});
     });
   }
-  const racks = d.items.filter(x => dwKind(x.k) && dwKind(x.k).rack), poles = d.items.filter(x => dwKind(x.k) && dwKind(x.k).pole);
-  if(X.racks) for(let i = 0; i < racks.length; i += 4) pages.push({k:"rack", c:racks.slice(i, i + 4)});
+  if(rkOn && typeof dwEnPlan === "function"){ const per = Number(X.rkPer) === 4 ? 4 : 1; for(let i = 0; i < racks.length; i += per) pages.push({k:"rkd", c:racks.slice(i, i + per)}); }
+  else if(rkOn) for(let i = 0; i < racks.length; i += 4) pages.push({k:"rack", c:racks.slice(i, i + 4)});
   if(X.poles) for(let i = 0; i < poles.length; i += 3) pages.push({k:"pole", c:poles.slice(i, i + 3)});
   if(typeof dwMepPages === "function") dwMepPages(d, X, pages);
   return pages;
@@ -1193,7 +1209,8 @@ async function dwBuildExport(d, bg, X){
   }
   if(X.f === "svg" || X.f === "png" || X.f === "jpg"){
     const P = new DwSvg();
-    const G = dwComposeSheet(P, d, bg, {...opt, sheet:"1 / 1"});
+    const rkp = d.rk && X.plan !== true ? dwPdfPlan(d, X).find(pg => pg.k === "rkd") : null;     // v309: racks-only drawing → its first detail sheet
+    const G = rkp ? dwComposeExtra(P, d, "rkd", rkp.c, {paper:opt.paper, sheet:"1 / 1"}) : dwComposeSheet(P, d, bg, {...opt, sheet:"1 / 1"});
     const svg = P.end();
     if(X.f === "svg") return {data:svg, name:base + ".svg", mime:"image/svg+xml"};
     const blob = await dwRaster(svg, G.W, G.H, Number(X.dpi) || 200, X.f);
@@ -1201,9 +1218,10 @@ async function dwBuildExport(d, bg, X){
   }
   if(X.f === "dxf"){
     if(X.dxf === "poles" || X.dxf === "racks"){
-      const P = new DwDxfPages(), list = d.items.filter(x => dwKind(x.k) && (X.dxf === "poles" ? dwKind(x.k).pole : dwKind(x.k).rack)), per = X.dxf === "poles" ? 3 : 4;
+      const en = X.dxf === "racks" && typeof dwEnPlan === "function";
+      const P = new DwDxfPages(), list = d.items.filter(x => dwKind(x.k) && (X.dxf === "poles" ? dwKind(x.k).pole : dwKind(x.k).rack)), per = X.dxf === "poles" ? 3 : en ? (Number(X.rkPer) === 4 ? 4 : 1) : 4;
       const n = Math.ceil(list.length / per);
-      for(let i = 0; i < list.length; i += per) dwComposeExtra(P, d, X.dxf === "poles" ? "pole" : "rack", list.slice(i, i + per), {paper:opt.paper, sheet:`${i / per + 1} / ${n}`});
+      for(let i = 0; i < list.length; i += per) dwComposeExtra(P, d, X.dxf === "poles" ? "pole" : en ? "rkd" : "rack", list.slice(i, i + per), {paper:opt.paper, sheet:`${i / per + 1} / ${n}`});
       return {data:P.end(), name:base + (X.dxf === "poles" ? " poles" : " racks") + ".dxf", mime:"application/dxf"};
     }
     return {data:dwDxfModel(d, bg, {cov:opt.cov, lbl:opt.lbl, bg:!!X.dxfBg, arch:opt.arch, view:opt.view, ncs:!!X.ncs}), name:base + ".dxf", mime:"application/dxf"};
