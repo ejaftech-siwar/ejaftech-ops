@@ -2205,8 +2205,10 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-tb b{font-size:9.5px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dw-tb.sw{flex:0 0 auto;min-width:42px;padding:5px 3px;background:#EEF3FB;color:#1B3A6B;margin-right:2px}
 [data-theme="dark"] .dw-tb.sw{background:#1B2740;color:#BFD3FF}
-.dw-tb.on{background:var(--info-bg);color:var(--info-ink)}
+.dw-tb.on{background:var(--info-bg);color:var(--info-ink);box-shadow:inset 0 0 0 1.5px var(--info-ink);position:relative}
 .dw-tb.on b{font-weight:800}
+.dw-tb.on::after{content:"";position:absolute;left:22%;right:22%;bottom:1px;height:3px;border-radius:2px;background:var(--info-ink)}   /* v312: the tool in use is plain to see */
+.dw-tb.sw.on::after{display:none}
 /* panel content */
 .dw-ph{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:9px;padding:9px 10px;background:var(--card);border-bottom:1px solid var(--line)}
 .dw-ph > b{flex:1;font-size:14px}

@@ -19,6 +19,65 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v312 — 2026-12-12
+The app starts with less to download, Drawings loads when it is first opened,
+a drawing tool that hits a problem says so, and the tool in use is easier to
+see. Includes v299 to v311.
+
+**Why:** William asked for ways to make Drawings and the whole app faster to
+start and clearer to use, and picked items 1, 2, 3 and 5 of the list
+(item 4, opening from saved data before the sign-in checks, was not built).
+
+**1. Drawings loads when it is first opened.** The 16 drawing modules
+(28 to 43, about 680 KB) are no longer loaded at startup. Opening the Drawings
+tab, a drawing, or New drawing shows "Preparing Drawings…" and loads them
+once. About 2.5 seconds after startup the app also fetches them quietly in the
+background (only for users who can see Drawings), so they are usually ready
+before anyone opens the tab, and they stay offline on a new phone.
+
+**2. The report and export makers load when first used.** The code that builds
+Excel files, PDF reports, PM/incident manuals, FM-200 forms and the handover
+dossier moved from 12-exports.js to a new file, 44-exports-gen.js (about
+119 KB). The report screens themselves stay in 12-exports.js and still open
+at once. The first export tap loads the new file; it is also fetched in the
+background after startup, for every role.
+
+Startup code: 43 files, 2,713 KB → 27 files, 1,919 KB (about 29% less;
+compressed about 33% less). If a file cannot be downloaded (no connection),
+the app says "Drawings could not be loaded — check the connection and try
+again"; trying again downloads only the missing file.
+
+**3. A drawing tool that hits a problem says so.** Choosing a tool and tapping
+the plan are guarded: instead of silently doing nothing, the app shows
+"⚠ Door hit a problem — your drawing is safe. Try again, or tap Select and
+back", redraws the tool bar, hint and panel, and writes the details to the
+browser console. Several failures in a row show one message.
+
+**5. Tool sheet and active tool.** Choosing a tool closes any sheet still open
+over the drawing. The tool in use has an outline and an underline in the bar.
+
+**Files:** 01-core.js (APP_PARTS, loadPart, needPart, prefetchParts, stubs),
+27-drawings.js (waits for Drawings), 28-dwg-editor.js (tool guard, sheet
+close), 12-exports.js (generators moved out), **new 44-exports-gen.js** (and
+min/44-exports-gen.js), index.html (startup list), sw.js (v312, keeps
+44 offline), app.css (active tool), build-min.js, audit-package.js, min/.
+
+No data, no Firestore rules (still v69), no sign-in or permission change, no
+new library.
+
+**Checked here (not on a phone):** all 240 screens for 7 roles with only the
+startup files loaded; Drawings opens and loads its 16 files in order; the first
+export loads only 44; a failed download can be retried without errors;
+background loading for admin and client; all 32 tools of the ELV, building
+and CAD bars open, take taps and close with no error; v297 to v311 regression
+tests.
+
+**Known limits:** the very first Drawings open on a slow connection, before the
+background download finishes, waits for the download. Old min/28 to min/43
+files are unchanged and still needed on GitHub.
+
+---
+
 ## v311 — 2026-12-12
 Doors and windows go into walls again. Includes v299 to v310.
 

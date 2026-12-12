@@ -34,13 +34,17 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","44-exports-gen.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
 
 const read = f => fs.readFileSync(f, "utf8");
 const exists = f => fs.existsSync(f);
+// v312: modules the page loads on first use (APP_PARTS in 01-core.js), not at startup.
+const LAZY = (() => { try{ const b = (read("01-core.js").match(/const APP_PARTS = \{[\s\S]*?\n\};/) || [""])[0];
+  return [...b.matchAll(/"(\d\d-[a-z0-9-]+\.js)"/g)].map(m => m[1]); }catch(e){ return []; } })();
+const STARTUP = MODULES.filter(m => !LAZY.includes(m));
 
 /* ── 1. COMPLETENESS ────────────────────────────────────────────────────── */
 head("1. PACKAGE COMPLETENESS");
@@ -112,19 +116,22 @@ head("4. WIRING");
   const inIndex = [...html.matchAll(/src="(?:min\/)?(\d\d-[a-z0-9-]+\.js)"/g)].map(m => m[1]);
   const inSw = [...sw.matchAll(/'\.\/(?:min\/)?(\d\d-[a-z0-9-]+\.js)'/g)].map(m => m[1]);
   const idxMin = (html.match(/src="min\/\d\d-/g) || []).length, swMin = (sw.match(/'\.\/min\/\d\d-/g) || []).length;
-  check(idxMin === swMin, `index.html and sw.js agree on ${idxMin ? "min/" : "source"} modules`,
+  check(idxMin ? (swMin === MODULES.length && idxMin === STARTUP.length) : swMin === 0, `index.html and sw.js agree on ${idxMin ? "min/" : "source"} modules`,
         "index.html and sw.js disagree about min/ — offline launch would miss the files the page asks for",
         `index loads ${idxMin} from min/, sw precaches ${swMin} from min/`);
 
-  check(inIndex.length === MODULES.length, `index.html loads all ${MODULES.length} modules`,
-        `index.html loads ${inIndex.length} of ${MODULES.length} modules`,
-        MODULES.filter(m => !inIndex.includes(m)).join(", "));
+  check(inIndex.length === STARTUP.length && STARTUP.every(m => inIndex.includes(m)),
+        `index.html loads the ${STARTUP.length} startup modules; ${LAZY.length} load on first use`,
+        `index.html loads ${inIndex.length} modules, expected the ${STARTUP.length} startup ones`,
+        STARTUP.filter(m => !inIndex.includes(m)).concat(inIndex.filter(m => LAZY.includes(m)).map(m => m + " (should load on first use)")).join(", "));
+  check(LAZY.every(m => MODULES.includes(m)) && LAZY.join(",") === MODULES.filter(m => LAZY.includes(m)).join(","),
+        "every first-use part names real modules, in dependency order (v312)", "APP_PARTS in 01-core.js names a module that is not in the package, or out of order", LAZY.join(", "));
 
-  const order = inIndex.join(",") === MODULES.join(",");
+  const order = inIndex.join(",") === STARTUP.join(",");
   check(order, "modules load in dependency order (01 first)",
         "module load ORDER is wrong — later modules may not find their helpers", inIndex.join(", "));
 
-  const notCached = inIndex.filter(m => !inSw.includes(m));
+  const notCached = MODULES.filter(m => !inSw.includes(m));
   check(!notCached.length, "every module is precached for offline use",
         `${notCached.length} module(s) are NOT precached — the app will break offline`, notCached.join(", "));
 
@@ -280,7 +287,7 @@ head("6. INLINE HANDLERS");
 /* ── 7. THE APP ACTUALLY RUNS ───────────────────────────────────────────── */
 head("7. RUNTIME — every tab, every role");
 let ctx = null;
-{
+function runtimeSuite(FILES, TAG){
   const el = () => ({ style:{}, classList:{add(){},remove(){},toggle(){},contains:()=>false},
     setAttribute(){}, getAttribute:()=>null, appendChild(){}, removeChild(){}, remove(){},
     querySelector:()=>null, querySelectorAll:()=>[], insertAdjacentHTML(){}, addEventListener(){},
@@ -328,13 +335,13 @@ let ctx = null;
   vm.createContext(ctx);
 
   let loaded = 0;
-  for(const f of MODULES){
+  for(const f of FILES){
     if(!exists(f)) continue;
     try { vm.runInContext(read(f), ctx, { filename:f }); loaded++; }
     catch(e){ bad(`${f} throws while loading`, e.message); }
   }
-  check(loaded === MODULES.length, `all ${MODULES.length} modules load without throwing`,
-        `only ${loaded} of ${MODULES.length} modules loaded`);
+  check(loaded === FILES.length, `all ${FILES.length} modules load without throwing${TAG}`,
+        `only ${loaded} of ${FILES.length} modules loaded${TAG}`);
 
   const S = (() => { try { return vm.runInContext("state", ctx); } catch(e){ return null; } })();
   if(!S){ bad("state object is unreachable — cannot exercise the interface"); }
@@ -400,15 +407,20 @@ let ctx = null;
     });
     runAll("populated");
 
-    check(!crashes.length, `${renders} tab renders across ${ROLES.length} roles, empty and populated`,
+    check(!crashes.length, `${renders} tab renders across ${ROLES.length} roles, empty and populated${TAG}`,
           `${crashes.length} TAB(S) CRASH`, crashes.slice(0,8).join("\n      "));
-    check(!empty.length, "every tab produced markup — none rendered blank",
+    check(!empty.length, "every tab produced markup — none rendered blank" + TAG,
           `${empty.length} tab(s) rendered NOTHING`, empty.slice(0,8).join(", "));
     if(dirty.length) warn(`${dirty.length} tab(s) show undefined / NaN / [object Object]`,
           dirty.slice(0,6).join(", "));
-    else ok("no undefined, NaN or [object Object] leaked into any screen");
+    else ok("no undefined, NaN or [object Object] leaked into any screen" + TAG);
   }
+  return ctx;
 }
+ctx = runtimeSuite(MODULES, "");
+// v312: the same screens with only the startup modules, before Drawings and the
+// export generators have loaded — nothing may depend on them to draw.
+{ const all = ctx; runtimeSuite(STARTUP, " (startup modules only)"); ctx = all; }
 
 /* ── 8. INJECTION SAFETY ────────────────────────────────────────────────── */
 head("8. INJECTION SAFETY");
@@ -893,7 +905,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
   }
   {
     const rk = read("41-dwg-racks-elv.js"), ed = read("28-dwg-editor.js"), ex = read("29-dwg-export.js"), mp = read("33-dwg-mep.js"), idx = read("index.html"), sw = read("sw.js");
-    check(idx.includes('min/41-dwg-racks-elv.js') && sw.includes("'./min/41-dwg-racks-elv.js'"),
+    check((idx.includes('min/41-dwg-racks-elv.js') || LAZY.includes('41-dwg-racks-elv.js')) && sw.includes("'./min/41-dwg-racks-elv.js'"),
           "the racks and ELV module is loaded by the page and kept offline by the service worker (v307)", "41-dwg-racks-elv.js is not registered");
     check(["rkb","ptch","ipt","elv"].every(k => new RegExp("DW_MEP_SHEETS\\." + k + "\\s*=\\s*\\{[^}]*off:true").test(rk)) && mp.includes("DW_MEP_SHEETS[k].off") && mp.includes("dwRkPaint"),
           "the four new rack and ELV sheets are opt-in in the PDF, so existing exports keep their pages (v307)", "the v307 sheets are not opt-in");
@@ -906,7 +918,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
         "a point inside a scaled block is a small cross, not one scaled with the block (v308)", "points in scaled blocks are drawn kilometres long again");
   {
     const en = read("42-dwg-enclosures.js"), ex9 = read("29-dwg-export.js"), dr9 = read("27-drawings.js"), ed9 = read("28-dwg-editor.js"), idx9 = read("index.html"), sw9 = read("sw.js");
-    check(idx9.includes('min/42-dwg-enclosures.js') && sw9.includes("'./min/42-dwg-enclosures.js'"),
+    check((idx9.includes('min/42-dwg-enclosures.js') || LAZY.includes('42-dwg-enclosures.js')) && sw9.includes("'./min/42-dwg-enclosures.js'"),
           "the racks and boxes module is loaded by the page and kept offline by the service worker (v309)", "42-dwg-enclosures.js is not registered");
     check(ex9.includes('kind === "rkd"') && ex9.includes("dwEnPlan(") && ex9.includes("dwEnBoq") && ex9.includes("dwEnXlsx") && ed9.includes("dwEnOnSet(") && ed9.includes("dwEnRackSecHTML(it)") && dr9.includes("dwNKind") && /d\.rk\s*=\s*1/.test(dr9),
           "rack and box detail pages, the racks-and-boxes-only drawing and the new rack fields are wired into the exports, the editor and New drawing (v309)", "a v309 hook is missing");
@@ -915,7 +927,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
   }
   {
     const po = read("43-dwg-poles.js"), ex10 = read("29-dwg-export.js"), dr10 = read("27-drawings.js"), ed10 = read("28-dwg-editor.js"), td10 = read("32-dwg-threed.js"), en10 = read("42-dwg-enclosures.js"), idx10 = read("index.html"), sw10 = read("sw.js");
-    check(idx10.includes('min/43-dwg-poles.js') && sw10.includes("'./min/43-dwg-poles.js'"),
+    check((idx10.includes('min/43-dwg-poles.js') || LAZY.includes('43-dwg-poles.js')) && sw10.includes("'./min/43-dwg-poles.js'"),
           "the poles module is loaded by the page and kept offline by the service worker (v310)", "43-dwg-poles.js is not registered");
     check(ex10.includes('kind === "pod"') && ex10.includes("dwPoPlan(") && ex10.includes("dwPoBoq") && ex10.includes("dwPoXlsx") && ed10.includes("dwPoOnSet(") && ed10.includes("dwPoSecHTML(it)") && /d\.po\s*=\s*1/.test(dr10) && td10.includes("dw3PoMesh"),
           "pole detail pages, the poles-only drawing, pole BOQ, Excel and 3D are wired in (v310)", "a v310 hook is missing");
@@ -930,6 +942,18 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     const ob11 = read("38-dwg-cad-objects.js"), bd11 = read("31-dwg-build.js");
     check(dwFiles.every(f => !/\bE\.ot\b|_dwE\.ot\b/.test(read(f))) && /E\.cot = \{k:m, pts:\[\]\}/.test(ob11) && /E\.ot = \{door:/.test(bd11),
           "the Door and Window settings belong to the building tools alone, so a tap on a wall adds the door or window again (v311)", "another tool still uses the Door and Window settings");
+  }
+  {
+    // v312: Drawings and the export generators load when first used (and in the
+    // background after startup); a failing drawing tool says so; picking a
+    // tool closes any sheet left open; the tool in use is marked clearly.
+    const core12 = read("01-core.js"), ed12 = read("28-dwg-editor.js"), dr12 = read("27-drawings.js"), css12 = read("app.css"), idx12 = read("index.html");
+    check(/function loadPart\(/.test(core12) && /_partFileFailed\[f\] = true/.test(core12) && /function prefetchParts\(/.test(core12) && /!_partsPrefetched\) prefetchParts\(\)/.test(core12) && /needPart\("drawings"\)/.test(dr12)
+          && LAZY.every(f => !idx12.includes("min/" + f)),
+          "Drawings and the export generators load when first used and in the background, and a dropped connection can be retried (v312)", "the lazy loading is not wired in");
+    check(/function _dwGuard\(/.test(ed12) && /function _dwTap\(g\)\{ return _dwGuard\(/.test(ed12) && /_dwGuard\(\(\) => _dwSetModeRun\(m\), m\)/.test(ed12) && /hit a problem — your drawing is safe/.test(ed12)
+          && /_dwSetModeRun\(m\)\{[\s\S]{0,400}dwSheetClose\(\)/.test(ed12) && /\.dw-tb\.on::after\{/.test(css12),
+          "a drawing tool that hits a problem says so, picking a tool closes an open sheet, and the tool in use is marked (v312)", "a v312 tool change is missing");
   }
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");

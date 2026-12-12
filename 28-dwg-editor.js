@@ -904,7 +904,8 @@ function _dwRemoveVertex(h){
 }
 
 // ── Taps, by mode ──
-function _dwTap(g){
+function _dwTap(g){ return _dwGuard(() => _dwTapRun(g)); }   // v312
+function _dwTapRun(g){
   const E = _dwE, w = g.w, now = Date.now();
   const dbl = E.lastTap && now - E.lastTap.t < 330 && Math.hypot(g.sx - E.lastTap.x, g.sy - E.lastTap.y) < 26;
   E.lastTap = {t:now, x:g.sx, y:g.sy};
@@ -1113,9 +1114,16 @@ function dwTbFit(){
   if(on && on.scrollIntoView) try{ on.scrollIntoView({block:"nearest", inline:"nearest"}); }catch(e){}
 }
 window.dwSetMode = function(m){
+  if(!_dwE) return;
+  _dwGuard(() => _dwSetModeRun(m), m);
+};
+function _dwSetModeRun(m){
   const E = _dwE; if(!E) return;
   if(m === "layers"){ dwLayersOpen(); return; }
   if(m === "more"){ if(typeof dwArchMore === "function") dwArchMore(); return; }
+  // v312: picking a tool closes any sheet still open over the drawing, so the
+  // next tap reaches the plan (a tool that needs a sheet opens its own below)
+  if(typeof dwSheetClose === "function") dwSheetClose();
   if(m === "select" && E.tb === "cad") m = "cselect";   // v299: the CAD bar's own pick
   if(!E.canEdit && !["select", "measure"].includes(m)) return;
   // a tool of the other bar brings its bar with it
@@ -1130,7 +1138,37 @@ window.dwSetMode = function(m){
   if(m === "place" && !E.place) E.place = null;
   if(m !== "select" && m !== "place") E.sel = null;
   dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint(); dwEdPanel();
-};
+}
+// v312: a drawing tool that hits a problem says so in plain words instead of
+// silently doing nothing. The drawing is untouched (nothing is saved by a
+// failed step), and the tool bar, hint and panel are drawn again so the
+// screen never stays half-changed.
+let _dwErrAt = 0;
+const _DW_TOOL_LB = {cselect:"Select", cline:"Line", cmove:"Move", ccopy:"Copy", ctrim:"Trim", coff:"Offset", crot:"Rotate", cscale:"Scale",
+  cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccirc:"Circle", win:"Window", obj:"Object", dim:"Dims", cal:"Calibrate", wrect:"Wall"};
+function _dwToolName(m){
+  const E = _dwE; m = m || (E && E.mode) || "";
+  const t = DW_TOOLS.find(x => x.m === m);
+  if(t) return t.lb;
+  if(_DW_TOOL_LB[m]) return _DW_TOOL_LB[m];
+  return m ? m.charAt(0).toUpperCase() + m.slice(1) : "That tool";
+}
+function _dwToolError(e, m){
+  try{ console.error("Drawings tool problem (" + (m || (_dwE && _dwE.mode)) + ")", e); }catch(_){}
+  const now = Date.now();
+  if(now - _dwErrAt > 2500){
+    _dwErrAt = now;
+    try{ toast("⚠ " + _dwToolName(m) + " hit a problem — your drawing is safe. Try again, or tap Select and back"); }catch(_){}
+  }
+  [dwEdTools, dwEdModeHint, dwEdPanel].forEach(f => { try{ f(); }catch(_){} });
+}
+function _dwGuard(fn, m){
+  try{ return fn(); }catch(e){ _dwToolError(e, m); }
+}
+// Anything else inside an open drawing (a button in the hint or the panel)
+// reports the same way.
+window.addEventListener("error", ev => { if(_dwE && _dwE.els && document.getElementById("dwEd")) _dwToolError(ev.error || ev.message); });
+window.addEventListener("unhandledrejection", ev => { if(_dwE && _dwE.els && document.getElementById("dwEd")) _dwToolError(ev.reason); });
 function dwEdModeHint(){
   const E = _dwE; if(!E) return;
   if(E.tb === "cad" && typeof dwCadModeHint === "function"){ dwCadModeHint(); return; }

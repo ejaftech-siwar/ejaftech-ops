@@ -1631,6 +1631,12 @@ function dwSystemsOf(d){
 function dwTitleOf(d){ return String(d.title || "Untitled drawing"); }
 function renderDrawings(){
   if(!dwCanView()) return `<div class="card"><div class="empty">Drawings are open to the admin and to people given access in Users › Permissions.</div></div>`;
+  // v312: the drawing tools load on first use; the list waits for them so
+  // every sheet preview is drawn with the walls, models and racks it holds.
+  if(typeof partReady === "function" && !partReady("drawings")){
+    needPart("drawings").then(ok => { if(ok && state.tab === "Drawings") renderTab(); });
+    return `<div class="card"><div class="empty"><div class="loader-spin" style="margin:0 auto 10px"></div>Preparing Drawings…</div></div>`;
+  }
   const F = window._dwF, edit = dwCanEdit();
   const denied = window._syncDenied && window._syncDenied.drawings;
   const all = (state.drawings || []).slice();
@@ -1747,6 +1753,7 @@ function dwStatePut(col, rec){
 // ── New drawing ──
 window.dwNewOpen = function(){
   if(!dwCanEdit()) return toast("Creating drawings needs edit rights — ask the admin");
+  if(typeof partReady === "function" && !partReady("drawings")){ needPart("drawings").then(ok => { if(ok) dwNewOpen(); }); return; }   // v312
   const projects = (state.projects || []).map(p => p.name).filter(Boolean).sort();
   window._dwNewFile = null;
   dwSheet(`${dwSheetHead("New drawing", "One sheet: a floor, an area or an outdoor site")}

@@ -2117,6 +2117,115 @@ async function needLib(name, what){
 }
 Object.assign(window,{LAZY_LIBS, loadLib, needLib});
 
+// ═════════════════════════════════════════════════════════════════
+//  v312: PARTS OF GIRÊK THAT LOAD ON FIRST USE
+//  Drawings (28–43) and the export/print generators (44) are not needed to
+//  draw the first screen, so the page no longer loads them at startup.
+//  They load the first time they are opened, and once the app is up they
+//  are fetched quietly in the background, so they are normally ready before
+//  anyone taps. The service worker precaches them like every other file, so
+//  a phone that has opened the app once online has them offline too.
+//  An entry point listed in `entry` gets a stand-in until its part has
+//  loaded; the part's own definition replaces the stand-in when it runs.
+// ═════════════════════════════════════════════════════════════════
+const APP_PARTS = {
+  drawings:{lb:"Drawings", last:"dwPoGeo", entry:["dwOpen"],
+    files:["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js",
+      "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
+      "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js"]},
+  exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
+    entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
+      "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
+      "generateIncidentReport","generateFM200Test","generateFM200Refill","_generatePMManual","_generateIncManual",
+      "buildHandoverBody","generateHandoverDossier"]},
+};
+const _partLoading = {}, _partFileDone = {}, _partFileFailed = {};
+// Ready = its last file ran AND none of its files is missing after a dropped
+// connection (a later file can still run when an earlier one failed).
+function partReady(name){ const P = APP_PARTS[name]; return !!P && typeof window[P.last] === "function" && !P.files.some(f => _partFileFailed[f]); }
+// The page runs min/NN.js (or the readable twins while testing); a part
+// loads from the same folder as 01-core.js.
+function _partDir(){
+  try{
+    const sc = document.querySelector('script[src*="01-core.js"]'), src = sc && sc.getAttribute("src");
+    if(src) return src.slice(0, src.indexOf("01-core.js"));
+  }catch(e){}
+  return "min/";
+}
+function loadPart(name){
+  if(partReady(name)) return Promise.resolve(true);
+  if(_partLoading[name]) return _partLoading[name];          // one load, however many callers
+  const P = APP_PARTS[name];
+  if(!P) return Promise.reject(new Error("Unknown part: " + name));
+  const dir = _partDir();
+  _partLoading[name] = new Promise((resolve, reject) => {
+    // A file that already ran is never run twice: its top-level names would
+    // clash. A retry after a dropped connection loads only what is missing.
+    const todo = P.files.filter(f => !_partFileDone[f]);
+    // Wait until EVERY file has either run or failed before reporting, so a
+    // retry never starts while a later file of this attempt is still running.
+    let left = todo.length, failed = false;
+    const fail = msg => { delete _partLoading[name]; reject(new Error(msg)); };
+    const settle = () => {
+      if(--left) return;
+      if(failed) return fail(P.lb + " could not be loaded");
+      if(partReady(name)) resolve(true); else fail(P.lb + " loaded but did not start");
+    };
+    if(!left) return partReady(name) ? resolve(true) : fail(P.lb + " loaded but did not start");
+    todo.forEach(f => {
+      const s = document.createElement("script");
+      s.src = dir + f;
+      s.async = false;                                         // run in the listed order
+      s.onload = () => { _partFileDone[f] = true; delete _partFileFailed[f]; settle(); };
+      s.onerror = () => { failed = true; _partFileFailed[f] = true; settle(); };
+      document.head.appendChild(s);
+    });
+  });
+  return _partLoading[name];
+}
+// Guard for an entry point: TRUE when the part is ready. Never throws.
+async function needPart(name){
+  if(partReady(name)) return true;
+  const P = APP_PARTS[name] || {lb:name};
+  let slow = null;
+  try{
+    slow = setTimeout(() => { try{ toast("Preparing " + P.lb + "…"); }catch(e){} }, 250);
+    await loadPart(name);
+    clearTimeout(slow);
+    return true;
+  }catch(e){
+    clearTimeout(slow);
+    try{ toast("⚠ " + P.lb + " could not be loaded — check the connection and try again"); }catch(_){}
+    return false;
+  }
+}
+function _partStub(part, n){
+  const stub = async function(...a){
+    if(!await needPart(part)) return;
+    const real = window[n];
+    if(typeof real !== "function" || real === stub){ try{ toast("⚠ " + APP_PARTS[part].lb + " did not start — reload the app"); }catch(e){} return; }
+    return real.apply(this, a);
+  };
+  stub._partStub = part;
+  return stub;
+}
+Object.keys(APP_PARTS).forEach(part => APP_PARTS[part].entry.forEach(n => { if(typeof window[n] !== "function") window[n] = _partStub(part, n); }));
+// Once the app is on screen and the phone is idle, the parts this person can
+// use are fetched and started in the background.
+let _partsPrefetched = false;
+function prefetchParts(){
+  if(_partsPrefetched) return;
+  _partsPrefetched = true;
+  const go = () => {
+    const want = [];
+    try{ if(typeof dwCanView === "function" && dwCanView()) want.push("drawings"); }catch(e){}
+    want.push("exports");
+    want.reduce((p, n) => p.then(() => loadPart(n).catch(() => { _partsPrefetched = false; })), Promise.resolve());
+  };
+  setTimeout(() => { if(window.requestIdleCallback) requestIdleCallback(go, {timeout:4000}); else go(); }, 2500);
+}
+Object.assign(window,{APP_PARTS, partReady, loadPart, needPart, prefetchParts});
+
 // ═══════════════════════════════════════════════════════════════════════
 //  IMAGE COMPRESSION HELPER
 //  Compresses an image File to a base64 string for Firestore storage.
@@ -4587,6 +4696,7 @@ function renderTab(){
   const c=$("content");
   if(!c)return;
   if(!state.initialized && state.user){ c.innerHTML = skeletonHTML(); return; }
+  if(state.initialized && state.profile && !_partsPrefetched) prefetchParts();   // v312
 
   // Security guard: enforce per-role tab access
   const role = getUserRole();
