@@ -822,7 +822,14 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
     case "S": push(_dwCSpline(e), (e.f & 1) === 1); break;
     case "T": pushT(_dwCText(e)); break;
     case "M": _dwCMtext(e).forEach(pushT); break;
-    case "O": { const s = Math.max(1e-6, (base && base._ptSz) || 0); if(s){ push([e.x - s, e.y, e.x + s, e.y], 0); push([e.x, e.y - s, e.x, e.y + s], 0); } break; }
+    case "O": {
+      // v308: a point is a small cross of one fixed size on the sheet. Only its
+      // centre follows the block it sits in; before, the cross was scaled with the
+      // block too, so a camera symbol placed at 1000x drew crosses kilometres long.
+      const s = Math.max(1e-6, (base && base._ptSz) || 0), q = M === null ? [e.x, e.y] : _dwCApplyP(M, [e.x, e.y]);
+      if(s){ P.push({p:[q[0] - s, q[1], q[0] + s, q[1]], z:0, l:lay, c:col}); P.push({p:[q[0], q[1] - s, q[0], q[1] + s], z:0, l:lay, c:col}); }
+      break;
+    }
     case "D": { const p = e.p; push(e.k === "3DFACE" ? p : [p[0], p[1], p[2], p[3], p[6], p[7], p[4], p[5]], 1); break; }
     case "R": push(e.v, 0); break;
     case "I": {

@@ -902,6 +902,8 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     check(/function dwRkLink\(/.test(rk) && /function _dwrkCap\(/.test(rk) && /function dwRkChecks\(/.test(rk) && /function dwRkNet\(/.test(rk) && /function dwElvTrees\(/.test(rk) && rk.includes("_dwEsc(") && rk.includes("jsArg("),
           "a port is never given more links than it can take, and duplicate IPs, PoE overload and NVR channels are checked (v307)", "a v307 check is missing");
   }
+  check(read("35-dwg-cad.js").includes('q = M === null ? [e.x, e.y] : _dwCApplyP(M, [e.x, e.y])') && !read("35-dwg-cad.js").includes('push([e.x - s, e.y, e.x + s, e.y], 0)'),
+        "a point inside a scaled block is a small cross, not one scaled with the block (v308)", "points in scaled blocks are drawn kilometres long again");
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");
 }

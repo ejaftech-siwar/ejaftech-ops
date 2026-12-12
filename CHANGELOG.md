@@ -19,6 +19,33 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v308 — 2026-12-12
+Long yellow and grey lines across imported AutoCAD plans are gone. Includes v299 to v307.
+
+**Why:** William's imported GCC plan showed pairs of long yellow lines and long
+thin grey lines crossing the whole drawing, kilometres past the plan.
+
+**Cause (ours, not the file):** the file has no XLINE or RAY. Some symbols, such
+as the speed dome camera block (快球), hold POINT objects. Girêk draws a point as
+a small cross, but the cross was scaled together with the block. These camera
+blocks are placed at 1000× scale, so each point became a cross about 20 km
+long. The grey diagonals were the same thing in the rotated base map block.
+
+**Changed:** a point's cross now has one fixed size on the sheet wherever it
+sits; only its position follows the block's scale and rotation. Plans already
+imported are fixed too, as soon as v308 is open (the drawing keeps the CAD
+objects, and the cross is drawn when the plan is shown).
+
+**Files:** 35-dwg-cad.js, sw.js (cache `ejaftech-v308`), 12-exports.js (build
+v308), audit-package.js (one check), min/, CHANGELOG.md.
+
+**Known limits:** two real long lines on the AERIAL PHOTO layer of the GCC file
+(about 4.4 km and 1.1 km) are in the file itself and still show; that layer
+can be hidden in Layers & view. Checked on the GCC file in the test setup, not
+on a phone.
+
+---
+
 ## v307 — 2026-12-12
 Racks and ELV systems: rack faces, power and space budget, port patching, IP/VLAN/PoE
 tables and automatic ELV single-line diagrams. Includes v299 to v306.
