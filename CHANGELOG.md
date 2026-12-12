@@ -19,6 +19,94 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v307 — 2026-12-12
+Racks and ELV systems: rack faces, power and space budget, port patching, IP/VLAN/PoE
+tables and automatic ELV single-line diagrams. Includes v299 to v306.
+
+**Why:** William asked for the best rack and ELV tools in one final package.
+
+**Changed:**
+- **Rack front panels.** Rack elevations (screen, PDF, DXF) draw each unit's real
+  face: patch panels, fibre panels, switches and routers with their ports
+  (patched ports filled), servers, NVR, UPS, PDU, shelves and blanking panels.
+  The 3D rack shows the real port counts too.
+- **Rack budget.** Per rack: used and free U (free ranges top to bottom), power
+  in W per feed A/B with failover against each PDU's kW, heat in BTU/h, weight
+  against the rack's max kg, unit depth against the rack. "Fill free U with
+  blanking panels" in one tap.
+- **Patching (TIA-606 style labels).** Units get codes per type, top down
+  (PP1, SW1, FP1 …; a short unit name wins). Labels read `Rack-Code:NN`.
+  A Ports button on each patchable unit opens its port map: patch a device to
+  a panel port, a panel port to a switch port, unpatch. A device's panel has
+  Patch/Unpatch too. Auto actions: patch every device to the nearest free
+  panel port (the rack its drawn cable goes to first), patch-cord panels to
+  switches, write the switch name into each device. A panel port takes one
+  device and one cord; a switch port one link. The Labels sheet gains a
+  "Patched to" column.
+- **Network.** IP and VLAN per device and per rack unit, "Fill IPs" by system
+  from a first address (skips used ones), checks for duplicate or invalid IPs,
+  PoE load per switch against its budget (class 15.4/30/60 W estimates when no
+  PoE is typed), NVR channels (auto-number, duplicates, over capacity).
+- **ELV single-lines**, drawn from the drawing: CCTV (NVR → switch → cameras),
+  access control (controller → doors, with door capacity), fire alarm and
+  intrusion (panel → loops/zones, duplicate addresses, loop capacity), PA
+  (amplifier → zones, tap load against amplifier W), network (racks by uplink).
+- **Four new sheets** in the PDF and as previews from the menu: Rack budget and
+  space, Patching and cable schedule, IP/VLAN/PoE and NVR channels, ELV
+  single-line diagrams. They are **unticked by default**, so existing exports
+  keep the same pages. The Excel export adds Rack budget, Patching, Port map,
+  Network, PoE budget, NVR channels and ELV single-line sheets.
+
+**Data:** all new fields are optional and saved inside the drawing as before
+(Firestore rules unchanged, still v69): device `p.nvr, p.ch, p.ctrl, p.pnl,
+p.amp, p.poe, p.chn, p.drs, p.lpn, p.apw, p.ports, p.poeb` (IP and VLAN were already there); rack
+`p.maxkg, p.kw`; unit `ports, sfp, poe, chn, ip, kg, dep, pf`; drawing
+`plinks` (patch links). Old drawings open unchanged. No new library.
+
+**Files:** 41-dwg-racks-elv.js (new), 28-dwg-editor.js, 29-dwg-export.js,
+33-dwg-mep.js, 34-dwg-models.js, app.css, index.html, sw.js (cache
+`ejaftech-v307`), 12-exports.js (build v307), build-min.js, audit-package.js
+(four checks), min/, CHANGELOG.md.
+
+**Known limits / not checked:** tested with automated checks only, not on a real
+phone. The PDF text drawing step does not run in the tests (page contents are
+checked instead). Port faces are drawn for units at least about 1.2 U tall on the
+sheet scale; smaller ones show the name only. PoE figures without a typed value
+are class estimates, marked "est".
+
+---
+
+## v306 — 2026-12-12
+Plan colours, and adding a plan to a drawing that already exists. Includes v299 to v305.
+
+**Why:** after v305 the DWG opened, but the plan showed in grey. That was the
+drawing's colour setting ("Grey — devices stand out"), which every drawing
+started with. Choosing a plan for a drawing that already existed was also hard
+to find: it was only under Drawing settings, as "Replace the background".
+
+**Changed:**
+- The DWG/DXF import sheet has a **Colours** choice. It starts on "AutoCAD
+  colours, as in the file"; "Grey, so devices stand out" is still there.
+- Layers & view has a one-tap switch, "Plan in its own colours", for any
+  drawing with a plan, including ones imported before v306.
+- **Add a plan** (or **Replace the plan** when there is one) is in the ⋯ menu
+  of a drawing card on the Drawings list and in the drawing's own menu, as well
+  as in Drawing settings. It takes DWG, DXF, PDF or a picture.
+- In Drawing settings the colour choice reads "Original colours (AutoCAD
+  colours)".
+
+**Files:** 27-drawings.js, 28-dwg-editor.js, 35-dwg-cad.js, sw.js (cache
+`ejaftech-v306`), 12-exports.js (build v306), audit-package.js (two checks),
+min/, CHANGELOG.md.
+
+**Known limits:** a drawing made before v306 stays grey until you switch it
+(Layers & view, or Drawing settings). Light AutoCAD colours such as yellow (2)
+and cyan (4) are shown as they are, so they are pale on the white sheet. PDF
+and picture plans keep their grey/colour setting as before. Not yet tried on a
+real phone.
+
+---
+
 ## v305 — 2026-12-12
 The DWG reader is found where a hand upload put it. Includes v299 to v304.
 

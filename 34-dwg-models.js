@@ -431,7 +431,8 @@ function _dw3MdRack(K, it){
     K.box(g, ex, 0, zb + 0.001, eqD, w - 0.12, uh * 0.0445 - 0.002, Q.c);
     if(q.t !== "blank" && q.t !== "cm" && q.t !== "shelf"){
       K.box(g, dp / 2 - 0.075, w / 2 - 0.1, zb + uh * 0.0445 * 0.4, 0.004, 0.01, 0.01, "#66BB6A", {glow:1});
-      if(q.t === "switch" || q.t === "patch"){ const np = Math.min(12, Number(q.ports) / 2 || 12); for(let i = 0; i < np; i++) K.box(g, dp / 2 - 0.077, -w / 2 + 0.1 + (w - 0.26) * (i + 0.5) / np, zb + 0.012, 0.003, 0.012, 0.01, "#101418"); }
+      // v307: the real port count (up to 24 shown), fibre panels and routers too
+      if(q.t === "switch" || q.t === "patch" || q.t === "odf" || q.t === "router"){ const np = Math.max(1, Math.min(24, typeof dwRkPortsOf === "function" ? dwRkPortsOf(q) : Number(q.ports) / 2 || 12)); for(let i = 0; i < np; i++) K.box(g, dp / 2 - 0.077, -w / 2 + 0.1 + (w - 0.26) * (i + 0.5) / np, zb + 0.012, 0.003, Math.min(0.012, (w - 0.26) / np * 0.7), 0.01, q.t === "odf" ? "#0B6B73" : "#101418"); }
     }
   });
   // PDU strips at the back corners: A red, B blue

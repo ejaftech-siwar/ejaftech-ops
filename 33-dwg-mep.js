@@ -1000,6 +1000,7 @@ function dwMepPaint(P, d, kind, chunk, A, f){
   else if(kind === "dcs") dwMepTable(P, dwMepDcRows(d).w, chunk, A, f);
   else if(kind === "sld") dwMepPaintSld(P, d, chunk, A, f);
   else if(kind === "riser") dwMepPaintRiser(P, d, chunk, A, f);
+  else if(typeof dwRkPaint === "function") dwRkPaint(P, d, kind, chunk, A, f);   // v307: racks and ELV
 }
 // What each MEP sheet would hold on this drawing ([] when nothing).
 function dwMepSheetPages(d, kind, per){
@@ -1017,6 +1018,7 @@ function dwMepSheetPages(d, kind, per){
     return pages;
   }
   if(kind === "riser") return dwMepRiserHas(d) ? [["riser"]] : [];
+  if(typeof dwRkSheetPages === "function") return dwRkSheetPages(d, kind, per);
   return [];
 }
 function dwMepPer(d, paper){ const G = dwSheetGeom(d, paper || d.paper || "A1"); return Math.max(6, Math.floor((G.area.h - 26) / (5.2 * G.f)) - 1); }
@@ -1024,7 +1026,7 @@ function dwMepPer(d, paper){ const G = dwSheetGeom(d, paper || d.paper || "A1");
 function dwMepPages(d, X, pages){
   const per = dwMepPer(d, X.paper);
   Object.keys(DW_MEP_SHEETS).forEach(k => {
-    if(X["mep_" + k] === false) return;
+    if(X["mep_" + k] === false || (X["mep_" + k] == null && DW_MEP_SHEETS[k].off)) return;
     dwMepSheetPages(d, k, per).forEach(c => pages.push({k, c}));
   });
 }
@@ -1034,7 +1036,7 @@ function dwMepExportOpts(d, ck){
   return Object.keys(DW_MEP_SHEETS).map(k => {
     const n = dwMepSheetPages(d, k, per).length;
     if(!n) return "";
-    if(window._dwEx["mep_" + k] == null) window._dwEx["mep_" + k] = true;
+    if(window._dwEx["mep_" + k] == null) window._dwEx["mep_" + k] = !DW_MEP_SHEETS[k].off;
     return ck("mep_" + k, DW_MEP_SHEETS[k].ck, n > 1 ? n + " sheets" : "");
   }).join("");
 }
@@ -1065,7 +1067,7 @@ function dwMepEmptyNote(kind){
     sld:"No board feeds anything yet. Add boards and feed one from another, or feed devices from them.",
     riser:"No board or rack on this project's floors yet.",
     ctm:"No containment drawn yet. Use Tray in the tool bar.",
-    dcs:"No racks, cooling units, UPS or raised floor on this drawing yet."}[kind] || "Nothing yet.";
+    dcs:"No racks, cooling units, UPS or raised floor on this drawing yet."}[kind] || (typeof dwRkEmptyNote === "function" && dwRkEmptyNote(kind)) || "Nothing yet.";
 }
 
 // ── Excel ────────────────────────────────────────────────────────────────────

@@ -623,6 +623,7 @@ function dwEdApplyBg(did, bg, x){
   const old = E.d.bg;
   dwEdBegin();
   E.d.bg = bg; E.d.org = x.org || [0, 0]; E.d.units = x.units || "";
+  if(x.bgMode === "color" || x.bgMode === "gray") E.d.bgMode = x.bgMode;   // v306
   delete E.d.cad;                                     // v299: edits belonged to the old background
   if(E.tb === "cad"){ E.cs = []; E.ct = null; }
   if(x.upm > 0 || !E.d.cal) E.d.upm = x.upm || 0;
@@ -1360,6 +1361,7 @@ function dwPropsItemHTML(it){
   if(sys === "pa"){ dev.push(_dwFld("PA zone", _dwInp("p.zone", p.zone, "text"))); if(/^pa_(ceil|horn|wall)$/.test(it.k)) dev.push(_dwFld("Tap (W)", _dwInp("p.tap", p.tap, "number"))); }
   if(dev.length) parts.push(`<div class="dw-sec"><div class="dw-sh">Device</div><div class="dw-grid2">${dev.join("")}</div></div>`);
   if(typeof dwMepItemHTML === "function") parts.push(dwMepItemHTML(it));
+  if(typeof dwRkItemHTML === "function") parts.push(dwRkItemHTML(it));      // v307: patching, recorder, panel, PoE
   parts.push(`<div class="dw-sec"><div class="dw-sh">On the drawing</div><div class="dw-grid2">
     ${_dwFld("Rotation (°)", _dwInp("a", Number(it.a) || 0, "number"))}
     ${K.rack ? "" : _dwFld("Label", _dwSel("lp", it.lp || "br", [["br", "Below right"], ["bl", "Below left"], ["tr", "Above right"], ["tl", "Above left"], ["r", "Right"], ["l", "Left"], ["t", "Above"], ["b", "Below"]]))}</div>
@@ -1550,6 +1552,7 @@ window.dwDeleteSel = function(){
     d.cables.forEach(c => { if(c.from === id) c.from = ""; if(c.to === id) c.to = ""; });
     d.items.forEach(x => { if(x.p && x.p.pole === id) delete x.p.pole; });
     if(typeof dwMepOnItemDelete === "function") dwMepOnItemDelete(d, id);
+    if(typeof dwRkOnItemDelete === "function") dwRkOnItemDelete(d, id);
   } else if(E.sel.t === "cable") d.cables = d.cables.filter(x => x.id !== id);
   else if(E.sel.t === "tray"){ d.trays = (d.trays || []).filter(x => x.id !== id); if(typeof dwMepOnTrayDelete === "function") dwMepOnTrayDelete(d, id); }
   else if(E.sel.t === "zone") d.zones = d.zones.filter(x => x.id !== id);
@@ -1595,17 +1598,20 @@ window.dwMenu = async function(){
     bld ? {v:"asched", label:"☰ Rooms, doors and windows"} : null,
     ed ? {v:"build", label:E.tb === "arch" ? "⚡ Back to the ELV design" : "🏗 Draw the building — walls, doors, rooms"} : null,
     ed && d.bg && d.bg.kind === "dxf" && typeof dwCadSwitch === "function" ? {v:"cad", label:E.tb === "cad" ? "⚡ Back to the ELV design" : "✎ Edit the AutoCAD background — move, copy, layers"} : null,
+    ed ? {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, PDF or picture" : "📐 Add a plan — DWG, DXF, PDF or picture"} : null,
     ed ? {v:"set", label:"⚙ Drawing settings"} : null,
     {v:"layers", label:"▤ Layers & view"},
     {v:"revs", label:"✎ Revisions"},
     racks ? {v:"racks", label:`▤ Rack elevations (${racks})`} : null,
     poles ? {v:"poles", label:`↕ Pole details (${poles})`} : null,
     ...(typeof dwMepMenuItems === "function" ? dwMepMenuItems(d, ed) : []),
+    ...(typeof dwRkMenuItems === "function" ? dwRkMenuItems(d, ed) : []),
     ed ? {v:"cal", label:"↦ Calibrate the scale"} : null,
     ed ? {v:"renum", label:"# Renumber tags"} : null,
     ed && unl ? {v:"assets", label:`+ Create ${unl} device${unl === 1 ? "" : "s"} in Assets`} : null,
     {v:"close", label:"Close the drawing"}].filter(Boolean), {title:d.sheetNo || "Drawing"});
   if(typeof dwMepMenuDo === "function" && dwMepMenuDo(v)) return;
+  if(typeof dwRkMenuDo === "function" && dwRkMenuDo(v)) return;
   if(v === "export" && canEx){ if(typeof dwExportOpen === "function") dwExportOpen(); }
   else if(v === "3d"){ if(typeof dw3dOpen === "function") dw3dOpen(); }
   else if(v === "asched") dwArchSchedOpen();
@@ -1613,6 +1619,7 @@ window.dwMenu = async function(){
   else if(v === "cad") dwCadSwitch();
   else if(v === "sched") dwScheduleOpen();
   else if(v === "set") dwSettingsOpen();
+  else if(v === "plan") dwPickPlan(dwPlanChosen);
   else if(v === "layers") dwLayersOpen();
   else if(v === "revs") dwRevsOpen();
   else if(v === "racks"){ const r = d.items.find(x => dwKind(x.k) && dwKind(x.k).rack); if(r) dwRackOpen(r.id); }
@@ -1649,8 +1656,8 @@ window.dwSettingsOpen = function(){
       <div><label class="dw-lbl">Cable slack (%)</label><input id="dwSSlack" type="number" step="1" value="${Number(d.slack) >= 0 ? d.slack : 10}"></div></div>
     <div class="dw-sh" style="margin-top:12px">Background</div>
     <div class="dw-note">${d.bg && d.bg.name ? _dwEsc(d.bg.name) + " · " : ""}${u ? `1 m = ${dwRound(u, 4)} units${d.units ? " (" + _dwEsc(d.units) + ")" : ""}` : "not calibrated"}</div>
-    <select id="dwSBgm">${opt("gray", d.bgMode, "Grey — devices stand out")}${opt("color", d.bgMode, "AutoCAD colours")}</select>
-    <label class="dw-file"><input type="file" accept=".dxf,.pdf,.dwg,image/*" onchange="dwReplaceBg(this)"><span>Replace the background…</span></label>
+    <select id="dwSBgm">${opt("gray", d.bgMode, "Grey — devices stand out")}${opt("color", d.bgMode, "Original colours (AutoCAD colours)")}</select>
+    <label class="dw-file"><input type="file" accept=".dxf,.pdf,.dwg,image/*" onchange="dwReplaceBg(this)"><span>${d.bg && d.bg.fid ? "Replace the plan…" : "Add a plan — DWG, DXF, PDF or picture…"}</span></label>
     ${typeof dwArchSettingsHTML === "function" ? dwArchSettingsHTML(d) : ""}
     <label class="dw-lbl">General notes (printed on the sheet)</label><textarea id="dwSNotes" rows="3">${_dwEsc(d.gnotes || "")}</textarea>
   </div>
@@ -1682,8 +1689,13 @@ window.dwSettingsApply = function(){
   dwEdChanged(); dwEdTitle(); dwEdRenderAll();
 };
 window.dwReplaceBg = function(input){
-  const E = _dwE, f = input && input.files && input.files[0];
+  const f = input && input.files && input.files[0];
   if(input) input.value = "";
+  if(f) dwPlanChosen(f);
+};
+// v306: one way in for a plan chosen in the editor, its menu or the list
+window.dwPlanChosen = function(f){
+  const E = _dwE;
   if(!E || !f) return;
   dwSheetClose();
   if(E.d.items.length || E.d.cables.length) toast("Devices keep their coordinates — use the same drawing (same origin) so they stay in place");
@@ -1702,12 +1714,21 @@ window.dwLayersOpen = function(){
       ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}
-      ${tg(V.bg, "dwToggleView('bg')", "Background")}</div>
+      ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}</div>
     ${V.status ? `<div class="dw-legend">${DW_MARK_ORDER.map(s => `<span><i class="dw-dot" style="background:${DW_MARK[s].c}"></i>${DW_MARK[s].lb}</span>`).join("")}</div>` : ""}
     ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}
     ${bgl.length && E.bg.cad && E.canEdit && typeof dwCadLayersOpen === "function" ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayersOpen()">▤ AutoCAD layers — colour, lock, rename, new</button></div>` : ""}
     ${bgl.length ? `<div class="dw-sh">Background layers (${bgl.length})</div><div class="dw-tgs col">${bgl.map(L => tg(V.lay[L.n] !== false, `dwToggleLay(${jsArg(L.n)})`, `<i class="dw-dot" style="background:${dwAci(L.c)}"></i>${_dwEsc(L.n)}`, L.polys.length ? String(L.polys.length) : "")).join("")}</div>` : ""}
   </div>`, {wide:true});
+};
+// v306: grey plan or its own colours, one tap from Layers & view
+window.dwToggleBgColour = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  dwEdBegin();
+  E.d.bgMode = E.d.bgMode === "color" ? "gray" : "color";
+  dwEdChanged({noRender:true});
+  dwEdRenderBg();
+  if(document.getElementById("dwLayersBox")) dwLayersOpen();
 };
 window.dwToggleSys = function(s){ const E = _dwE; if(!E) return; E.view.sys[s] = E.view.sys[s] === false; dwEdKeepView(); dwEdRenderContent(); };
 window.dwToggleLay = function(n){ const E = _dwE; if(!E) return; E.view.lay[n] = E.view.lay[n] === false; dwEdKeepView(); dwEdRenderBg(); };
@@ -1810,7 +1831,9 @@ window.dwRackOpen = function(id){
     <div class="dw-rack-w"><div class="dw-rack-v" id="dwRackV"></div>
     <div class="dw-rack-l"><div id="dwRackSum" class="dw-note"></div>
       <div id="dwRackRows"></div>
-      ${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRackAdd()">+ Add equipment</button>
+      ${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRackAdd()">+ Add equipment</button>` : ""}
+      <div id="dwRkTools"></div>
+      ${ed ? `
       <div class="dw-sh" style="margin-top:12px">TIA-606 rack ID</div>
       <div class="dw-2"><div><label class="dw-lbl">Room</label><input id="dwRkRoom" placeholder="DC1" maxlength="8"></div><div><label class="dw-lbl">Row + position</label><input id="dwRkPos" placeholder="A01" maxlength="6"></div></div>
       <button type="button" class="btn btn-sm btn-secondary" onclick="dwRackTag()">Set tag to Room.RowPos</button>` : ""}
@@ -1829,17 +1852,19 @@ function dwRackPaint(){
     for(let k = u0; k < u0 + h; k++){ if(k >= 1 && k <= U){ if(occ[k]) { bad.add(i); bad.add(occ[k] - 1); } occ[k] = i + 1; } } });
   const used = eq.reduce((a, q) => a + Math.max(1, Number(q.h) || 1), 0), pw = eq.reduce((a, q) => a + (Number(q.w) || 0), 0);
   const sum = document.getElementById("dwRackSum");
-  if(sum) sum.innerHTML = `<b>${used}</b> of ${U} U used (${Math.round(used * 100 / U)}%) · <b>${pw.toLocaleString("en-GB")} W</b>${bad.size ? ` · <b style="color:var(--danger)">⚠ ${bad.size} item${bad.size === 1 ? "" : "s"} overlap or fall outside the rack</b>` : ""}`;
+  if(sum) sum.innerHTML = (typeof dwRkSumHTML === "function" ? dwRkSumHTML(it) : "") + `<b>${used}</b> of ${U} U used (${Math.round(used * 100 / U)}%) · <b>${pw.toLocaleString("en-GB")} W</b>${bad.size ? ` · <b style="color:var(--danger)">⚠ ${bad.size} item${bad.size === 1 ? "" : "s"} overlap or fall outside the rack</b>` : ""}`;
+  const tools = document.getElementById("dwRkTools");
+  if(tools) tools.innerHTML = typeof dwRkRackToolsHTML === "function" ? dwRkRackToolsHTML(it, ed) : "";
   const rows = document.getElementById("dwRackRows");
   if(rows) rows.innerHTML = eq.map((q, i) => `<div class="dw-eq${bad.has(i) ? " bad" : ""}">
     <div class="dw-eq-a"><label>U<input type="number" min="1" max="${U}" value="${_dwEsc(q.u)}" ${ed ? `onchange="dwRackSet(${i},'u',this.value,1)"` : "disabled"}></label>
       <label>Height<input type="number" min="1" max="${U}" value="${_dwEsc(q.h || 1)}" ${ed ? `onchange="dwRackSet(${i},'h',this.value,1)"` : "disabled"}></label>
       <label>Watts<input type="number" min="0" value="${_dwEsc(q.w == null ? "" : q.w)}" ${ed ? `onchange="dwRackSet(${i},'w',this.value,1)"` : "disabled"}></label>
-      ${q.t === "patch" || q.t === "odf" ? `<label>Ports<input type="number" min="1" max="144" value="${_dwEsc(q.ports || 24)}" ${ed ? `onchange="dwRackSet(${i},'ports',this.value,1)"` : "disabled"}></label>` : ""}</div>
+      ${q.t === "patch" || q.t === "odf" || (typeof DW_RK_PDEF !== "undefined" && q.t in DW_RK_PDEF) ? `<label>Ports<input type="number" min="1" max="144" value="${_dwEsc(q.ports || (typeof dwRkPortsOf === "function" ? dwRkPortsOf(q) : 24))}" ${ed ? `onchange="dwRackSet(${i},'ports',this.value,1)"` : "disabled"}></label>` : ""}</div>
     <div class="dw-eq-b"><input placeholder="Name" value="${_dwEsc(q.n || "")}" ${ed ? `onchange="dwRackSet(${i},'n',this.value)"` : "disabled"}>
       <select ${ed ? `onchange="dwRackSet(${i},'t',this.value,0,1)"` : "disabled"}>${Object.keys(DW_EQ).map(k => `<option value="${k}" ${k === q.t ? "selected" : ""}>${DW_EQ[k].lb}</option>`).join("")}</select>
       <input placeholder="Model" value="${_dwEsc(q.m || "")}" ${ed ? `onchange="dwRackSet(${i},'m',this.value)"` : "disabled"}>
-      ${ed ? `<button type="button" class="dw-x sm" aria-label="Remove" onclick="dwRackDel(${i})">✕</button>` : ""}</div></div>`).join("") || `<div class="dw-note">No equipment yet.</div>`;
+      ${ed ? `<button type="button" class="dw-x sm" aria-label="Remove" onclick="dwRackDel(${i})">✕</button>` : ""}</div>${typeof dwRkEqMoreHTML === "function" ? dwRkEqMoreHTML(it, q, i, ed) : ""}</div>`).join("") || `<div class="dw-note">No equipment yet.</div>`;
 }
 window.dwRackAdd = function(){
   const E = _dwE, it = E && E.d.items.find(x => x.id === E.rackId); if(!it) return;
@@ -1855,12 +1880,15 @@ window.dwRackSet = function(i, k, v, num, rerender){
   const E = _dwE, it = E && E.d.items.find(x => x.id === E.rackId); if(!it || !it.p || !it.p.eq || !it.p.eq[i]) return;
   dwEdBegin();
   it.p.eq[i][k] = num ? (parseFloat(v) || 0) : String(v || "").trim();
-  if(k === "t" && it.p.eq[i].t !== "patch" && it.p.eq[i].t !== "odf") delete it.p.eq[i].ports;
+  // v307: switches, routers and PDUs keep a port count too (their front panel)
+  if(k === "t" && it.p.eq[i].t !== "patch" && it.p.eq[i].t !== "odf" && !(typeof DW_RK_PDEF !== "undefined" && it.p.eq[i].t in DW_RK_PDEF)) delete it.p.eq[i].ports;
   dwEdChanged({noRender:true}); dwRackPaint();
 };
 window.dwRackDel = function(i){
   const E = _dwE, it = E && E.d.items.find(x => x.id === E.rackId); if(!it || !it.p || !it.p.eq) return;
-  dwEdBegin(); it.p.eq.splice(i, 1); dwEdChanged({noRender:true}); dwRackPaint();
+  dwEdBegin(); const gone = it.p.eq.splice(i, 1)[0];
+  if(typeof dwRkOnEqDelete === "function") dwRkOnEqDelete(E.d, it.id, gone);
+  dwEdChanged({noRender:true}); dwRackPaint();
 };
 window.dwRackTag = function(){
   const E = _dwE, it = E && E.d.items.find(x => x.id === E.rackId); if(!it) return;

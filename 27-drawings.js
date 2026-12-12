@@ -1437,6 +1437,8 @@ function dwImpDxfPanel(){
     <label class="dw-chk"><input type="checkbox" id="dwImpTxt" checked> Keep texts (room names, labels)</label>
     ${typeof dwCadImportGo === "function" ? `<label class="dw-chk"><input type="checkbox" id="dwImpCad" checked> Editable in CAD (each line, text and block stays an object)</label>` : ""}
     <label class="dw-chk"><input type="checkbox" id="dwImpFine"> Finer detail (bigger file)</label>
+    <label class="dw-lbl">Colours</label>
+    <select id="dwImpCol"><option value="color" selected>AutoCAD colours, as in the file</option><option value="gray">Grey, so devices stand out</option></select>
   </div>
   <div class="dw-ft"><button class="btn btn-secondary" onclick="dwImpCancel()">Cancel</button>
     <button class="btn btn-primary" onclick="dwImpDxfGo()">Import</button></div>`, {sticky:true, wide:true});
@@ -1467,6 +1469,7 @@ window.dwImpDxfGo = async function(){
   document.querySelectorAll("#dwImpLayers input[type=checkbox]").forEach(c => { if(c.checked) keep.add(c.getAttribute("data-n")); });
   if(!keep.size) return toast("Keep at least one layer");
   const texts = _dwChk("dwImpTxt"), fine = _dwChk("dwImpFine");
+  I.col = _dwVal("dwImpCol") === "gray" ? "gray" : "color";   // v306: the plan keeps its own colours unless grey is chosen
   // v299: editable objects first; a drawing too big for that falls back to outlines
   if(I.file && _dwChk("dwImpCad") && typeof dwCadImportGo === "function"){
     if(await dwCadImportGo(I, keep, {texts})) return;
@@ -1486,7 +1489,7 @@ window.dwImpDxfGo = async function(){
     _dwBgCache.set(f.fid, dwBgDecode(enc));
     const bg = {kind:"dxf", fid:f.fid, parts:f.parts, enc:f.enc, bytes:f.bytes, name:I.name, ext:enc.ext,
       layers:enc.L.map(l => ({n:l[0], c:l[1]})), units:I.unit, ver:I.res.hdr.ver || "", at:dwNow(), by:dwMe()};
-    await dwApplyBg(I.did, bg, {org:enc.o, upm:DW_UNITS[I.unit].upm, units:I.unit});
+    await dwApplyBg(I.did, bg, {org:enc.o, upm:DW_UNITS[I.unit].upm, units:I.unit, bgMode:I.col});
     window._dwImp = null;
     dwSheetClose();
     saveToast(`Background imported ✓ — ${keep.size} layer${keep.size === 1 ? "" : "s"}${enc.outliers ? " (far-away objects ignored for the view)" : ""}`);
@@ -1599,6 +1602,7 @@ async function dwApplyBg(did, bg, extra){
   const old = cur.bg;
   const rec = dwClone(cur);
   rec.bg = bg; rec.org = x.org || [0, 0]; rec.units = x.units || "";
+  if(x.bgMode === "color" || x.bgMode === "gray") rec.bgMode = x.bgMode;   // v306
   delete rec.cad;                                    // v299: edits belonged to the old background
   if(x.upm > 0 || !rec.cal) rec.upm = x.upm || 0;
   rec.updatedAt = dwNow(); rec.updatedBy = dwMe();
@@ -1685,11 +1689,21 @@ window.dwCardMenu = async function(id){
   const edit = dwCanEdit();
   const v = await uiChoose(dwTitleOf(d), [
     {v:"open", label:"Open", primary:true},
+    {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, PDF or picture" : "📐 Add a plan — DWG, DXF, PDF or picture", disabled:!edit, note:edit ? "" : "Needs edit rights"},
     {v:"dup", label:"Duplicate", disabled:!edit, note:edit ? "" : "Needs edit rights"},
     {v:"del", label:"Delete", danger:true, disabled:!edit, note:edit ? "" : "Needs edit rights"}], {title:d.sheetNo || "Drawing"});
   if(v === "open") dwOpen(id);
+  else if(v === "plan") dwPickPlan(async f => { await dwOpen(id); if(_dwE && _dwE.id === id) dwPlanChosen(f); });
   else if(v === "dup") dwDuplicate(id);
   else if(v === "del") dwDelete(id);
+};
+// v306: add or replace a drawing's plan after it was made. The file picker is
+// opened straight from the tap, as phones require.
+window.dwPickPlan = function(then){
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = ".dxf,.pdf,.dwg,image/*";
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if(f) then(f); };
+  inp.click();
 };
 window.dwDelete = async function(id){
   if(!dwCanEdit()) return toast("Needs edit rights");

@@ -1707,7 +1707,7 @@ async function dwCadImportGo(I, keep, opt){
     const f = put.f;
     const bg = {kind:"dxf", cad:2, fid:f.fid, parts:f.parts, enc:f.enc, bytes:f.bytes, name:I.name, ext:enc.ext,
       layers:enc.L.map(l => ({n:l[0], c:l[1]})), units:I.unit, ver:(m.hdr && m.hdr.ver) || "", n:enc.E.length, at:dwNow(), by:dwMe()};
-    await dwApplyBg(I.did, bg, {org, upm:DW_UNITS[I.unit].upm, units:I.unit});
+    await dwApplyBg(I.did, bg, {org, upm:DW_UNITS[I.unit].upm, units:I.unit, bgMode:I.col});
     window._dwImp = null;
     dwSheetClose();
     saveToast(`Background imported ✓ — ${enc.E.length.toLocaleString("en-GB")} objects you can edit (CAD in the tool bar)`);

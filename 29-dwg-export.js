@@ -787,6 +787,9 @@ function dwPaintRack(P, it, d, x, y, w, h){
     P.style({stroke:"#C5CED8", lw:0.08}); P.path([[lx, yy, lx + rail, yy]], false);
     if(u % step === 0 || u === 1) P.text(String(u), lx - 1.2, yy + uh / 2, {size:Math.min(2, uh * 0.7), al:"r", va:"m", color:DW_MUTE});
   }
+  // v307: each unit with its real front (ports, bays, display), patched ports filled
+  const RM = typeof dwRkModel === "function" ? dwRkModel(d) : null;
+  let faces = 0;
   eq.forEach(q => {
     const u0 = Math.max(1, Number(q.u) || 1), hh = Math.max(1, Number(q.h) || 1), Q = DW_EQ[q.t] || DW_EQ.other;
     if(u0 > U) return;
@@ -794,13 +797,17 @@ function dwPaintRack(P, it, d, x, y, w, h){
     P.style({stroke:Q.c, fill:dwHexMix(Q.c, 0.78), lw:0.25}); P.path([[lx + 0.3, y0 + 0.15, lx + rail - 0.3, y0 + 0.15, lx + rail - 0.3, y1 - 0.15, lx + 0.3, y1 - 0.15]], true);
     const sz = Math.min(2.2, (y1 - y0) * 0.55, uh * 0.75);
     const lb = [q.n || Q.lb, hh >= 2 && q.m ? q.m : ""].filter(Boolean);
-    P.text(dwFitText(lb[0], rail - 3, sz, true), lx + 1.5, (y0 + y1) / 2 + (lb.length > 1 ? sz * 0.55 : 0), {size:sz, bold:true, va:"m", color:DW_INK});
-    if(lb.length > 1) P.text(dwFitText(lb[1], rail - 3, sz * 0.85, false), lx + 1.5, (y0 + y1) / 2 - sz * 0.6, {size:sz * 0.85, va:"m", color:DW_MUTE});
-    if(q.w) P.text(q.w + " W", lx + rail - 1.2, (y0 + y1) / 2, {size:Math.min(1.8, sz), al:"r", va:"m", color:DW_MUTE});
+    let RE = null;
+    if(RM){ const i = (p.eq || []).indexOf(q); RE = RM.eqs[it.id + ":" + (q.id || "#" + i)]; }
+    const lw = RE && typeof dwRkFace === "function" && dwRkFace(P, q, lx + rail * 0.34, y0 + 0.35, lx + rail - 0.6, y1 - 0.35, dwRkUsedPorts(RM, RE), uh) ? rail * 0.34 - 1.6 : rail - 3;
+    if(lw < rail - 3) faces++;
+    P.text(dwFitText(lb[0], lw, sz, true), lx + 1.5, (y0 + y1) / 2 + (lb.length > 1 ? sz * 0.55 : 0), {size:sz, bold:true, va:"m", color:DW_INK});
+    if(lb.length > 1) P.text(dwFitText(lb[1], lw, sz * 0.85, false), lx + 1.5, (y0 + y1) / 2 - sz * 0.6, {size:sz * 0.85, va:"m", color:DW_MUTE});
+    if(q.w && lw === rail - 3) P.text(q.w + " W", lx + rail - 1.2, (y0 + y1) / 2, {size:Math.min(1.8, sz), al:"r", va:"m", color:DW_MUTE});
   });
   const used = eq.reduce((a, q) => a + Math.max(1, Number(q.h) || 1), 0), pw = eq.reduce((a, q) => a + (Number(q.w) || 0), 0);
   P.text(`${used} / ${U} U used (${Math.round(used * 100 / U)}%)${pw ? " · " + pw.toLocaleString("en-GB") + " W" : ""}`, x + w / 2, bot - 5, {size:2.1, al:"c", color:DW_INK, bold:true});
-  P.text("Front view · TIA-942 / TIA-606 labelling", x + w / 2, bot - 9, {size:1.7, al:"c", color:DW_MUTE});
+  P.text("Front view · TIA-942 / TIA-606 labelling" + (faces ? " · ■ patched □ free" : ""), x + w / 2, bot - 9, {size:1.7, al:"c", color:DW_MUTE});
 }
 function dwRackSVG(it, d, opt){
   const P = new DwSvg(), W = 100, H = Math.max(120, 60 + (Number((it.p || {}).u) || 42) * 2.6);
@@ -1049,19 +1056,20 @@ async function dwExcel(d, fname){
     racks.map(it => { const p = it.p || {}, used = (p.eq || []).reduce((a, q) => a + Math.max(1, Number(q.h) || 1), 0); return [it.tag || "", p.u || 42, `${p.w || 600} × ${p.d || 1000}`, used, (p.u || 42) - used, (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0)]; }));
   sheet("Rack contents", "Rack contents (front view, U from the bottom)", ["Rack", "U", "Height (U)", "Equipment", "Type", "Model", "Power (W)"],
     [].concat(...racks.map(it => ((it.p || {}).eq || []).slice().sort((a, b) => (Number(b.u) || 0) - (Number(a.u) || 0)).map(q => [it.tag || "", Number(q.u) || 1, Number(q.h) || 1, q.n || "", (DW_EQ[q.t] || DW_EQ.other).lb, q.m || "", Number(q.w) || ""]))));
-  // TIA-606 style port labels: Rack-Panel:Port
-  const lab = [];
-  racks.forEach(it => ((it.p || {}).eq || []).forEach((q, i) => {
+  // TIA-606 style port labels: Rack-Panel:Port (v307: with what each is patched to)
+  const lab = typeof dwRkLabelRows === "function" ? dwRkLabelRows(d) : [];
+  if(typeof dwRkLabelRows !== "function") racks.forEach(it => ((it.p || {}).eq || []).forEach((q, i) => {
     if(!(q.t === "patch" || q.t === "odf")) return;
     const pn = q.n || ((q.t === "odf" ? "FP" : "PP") + (i + 1));
     for(let k = 1; k <= Math.min(144, Number(q.ports) || 24); k++) lab.push([it.tag || "", pn, k, `${it.tag || ""}-${pn}:${String(k).padStart(2, "0")}`]);
   }));
-  sheet("Labels", "Patch panel port labels (TIA-606 style)", ["Rack", "Panel", "Port", "Label"], lab);
+  sheet("Labels", "Patch panel port labels (TIA-606 style)", ["Rack", "Panel", "Port", "Label", "Patched to"], lab);
   const zones = {};
   items.filter(it => dwSysOf(it) === "ids").forEach(it => { const z = (it.p || {}).z || "—"; (zones[z] = zones[z] || []).push(it.tag || ""); });
   const zrows = Object.keys(zones).sort().map(z => [z, ((d.zones || []).find(x => x.t === "zone" && String(x.lb || "").split(/\s+/)[0] === z) || {}).lb || "", zones[z].length, zones[z].join(", ")]);
   sheet("Zones", "Intrusion zones", ["Zone", "Area on the drawing", "Devices", "Tags"], zrows);
   if(typeof dwMepSheets === "function") dwMepSheets(d, sheet);
+  if(typeof dwRkSheets === "function") dwRkSheets(d, sheet);
   if(typeof dwArchSheets === "function") dwArchSheets(d, sheet);
   sheet("Revisions", "Revisions", ["Rev", "Date", "Description", "By", "Checked", "Approved"], (d.revs || []).map(r => [r.r, r.d, r.desc, r.by || "", r.chk || "", r.app || ""]));
   if(!n){ toast("Nothing to put in a spreadsheet yet"); return false; }

@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -884,6 +884,24 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
   check(mod.includes('const DW_DWG_DIRS = ["vendor/libredwg/", "vendor/", "Vendor/libredwg/", "Vendor/"]') && mod.includes("function dwDwgFindDir()") && mod.includes("await dwDwgFindDir()") &&
         mod.includes("files are missing from this copy of Gir") && mod.includes("ran out of memory") && sw.includes("/\\/(?:vendor|Vendor)\\/(?:libredwg\\/)?libredwg-web") && sw.includes("e.request.method === 'GET'"),
         "the reader is found in vendor/libredwg/, vendor/ or Vendor/, and missing files or a phone out of memory are named plainly (v305)", "the v305 reader search or its messages are missing");
+  {
+    const ed = read("28-dwg-editor.js"), cad = read("35-dwg-cad.js");
+    check(dr.includes('id="dwImpCol"') && dr.includes("bgMode:I.col") && cad.includes("bgMode:I.col") && dr.includes("rec.bgMode = x.bgMode") && ed.includes("E.d.bgMode = x.bgMode") && ed.includes("window.dwToggleBgColour"),
+          "an imported plan keeps its AutoCAD colours unless grey is chosen, and Layers & view switches it in one tap (v306)", "the v306 plan colour choice is missing");
+    check(dr.includes("window.dwPickPlan") && dr.includes('v:"plan"') && ed.includes('v:"plan"') && ed.includes("window.dwPlanChosen") && /Add a plan/.test(ed),
+          "a plan can be added to a drawing after it was made, from the list's ⋯ menu, the editor's menu and Drawing settings (v306)", "adding a plan later is not reachable");
+  }
+  {
+    const rk = read("41-dwg-racks-elv.js"), ed = read("28-dwg-editor.js"), ex = read("29-dwg-export.js"), mp = read("33-dwg-mep.js"), idx = read("index.html"), sw = read("sw.js");
+    check(idx.includes('min/41-dwg-racks-elv.js') && sw.includes("'./min/41-dwg-racks-elv.js'"),
+          "the racks and ELV module is loaded by the page and kept offline by the service worker (v307)", "41-dwg-racks-elv.js is not registered");
+    check(["rkb","ptch","ipt","elv"].every(k => new RegExp("DW_MEP_SHEETS\\." + k + "\\s*=\\s*\\{[^}]*off:true").test(rk)) && mp.includes("DW_MEP_SHEETS[k].off") && mp.includes("dwRkPaint"),
+          "the four new rack and ELV sheets are opt-in in the PDF, so existing exports keep their pages (v307)", "the v307 sheets are not opt-in");
+    check(ed.includes("dwRkOnItemDelete(d, id)") && ed.includes("dwRkOnEqDelete(E.d, it.id, gone)") && ed.includes("dwRkItemHTML(it)") && ed.includes('id="dwRkTools"') && ex.includes("dwRkModel(d)") && ex.includes("dwRkLabelRows(d)") && ex.includes("dwRkSheets(d, sheet)"),
+          "rack faces, patching, ports and network checks are wired into the editor and the exports, and deleting a device or a unit clears its patch links (v307)", "a v307 hook is missing");
+    check(/function dwRkLink\(/.test(rk) && /function _dwrkCap\(/.test(rk) && /function dwRkChecks\(/.test(rk) && /function dwRkNet\(/.test(rk) && /function dwElvTrees\(/.test(rk) && rk.includes("_dwEsc(") && rk.includes("jsArg("),
+          "a port is never given more links than it can take, and duplicate IPs, PoE overload and NVR channels are checked (v307)", "a v307 check is missing");
+  }
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");
 }
