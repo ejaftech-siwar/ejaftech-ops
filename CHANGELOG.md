@@ -19,6 +19,71 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v321 — 2026-12-13
+Several project codes on one Daily Log entry, the work item button, and clearer
+task statuses. Built on v320: needs Firestore rules v70 (from v315); v321
+changes no rules, adds no library and changes no saved data.
+
+**Why:** William often works on the same project under more than one Project
+code and wants to see, per code, what was done and how many hours. He said the
+work item button under Resolution ("↳ … · In Progress · 3 visits") did not
+respond when tapped, asked whether the Board figures are real, and asked which
+status to choose for a job he logged and finished.
+
+**What changed**
+- Daily Log, More details (`03-dashboard-logs.js`): after a Project code is
+  chosen, "➕ Add another code…" adds a second (third…) code of the same
+  project. Each code gets an hours box; typing the hours of all but one code
+  fills the last one with what remains. Save checks the hours add up to the
+  entry's start–end time and says why when they don't. × removes a code; one
+  code left goes back to the normal single box. Choosing a second project
+  drops the code split (codes belong to one project).
+- Saving a split entry writes one record per code, one after the other in
+  time (e.g. 08:00–12:00 SLA, 12:00–14:00 PM), on the same project, sharing a
+  `splitGroup` as night shifts and several projects already do. The
+  description goes on every part; photos, parts and the final status go on
+  the last part only, so the job closes once. "Save & next" asks to use Save
+  for a split-by-code entry. Nothing new is stored: each record has the same
+  fields as before (`projectCode`, `duration`, `splitGroup`).
+- Reports: the Project Code Breakdown (Filters/Reports, `12-exports.js`), the
+  Excel "By Code" sheet and the PDF code breakdown (`44-exports-gen.js`) add
+  "Work done" per code (category › subcategory or work type, with counts),
+  beside the hours that were already there.
+- Work items (`01-core.js`): the parts of one visit (night shift or code
+  split) count as one visit, not two.
+- Work item button (`03-dashboard-logs.js`): the tap now answers at once
+  (card turns to "continuing", toast "Linked — visit #n") and the earlier
+  entries are stamped together in the background. Before, each earlier entry
+  was written one after another before anything changed on screen, which on a
+  slow connection looked like no response; the key was also put in the button
+  without safe quoting. If a stamp fails it says so and Save tries again.
+- Task Status help (`03-dashboard-logs.js`, `app.css`): a line under the
+  classification says what the chosen status means. Finished on this visit →
+  Closed; worked and will come back → In Progress; New and Assigned are for a
+  job not started yet (a warning shows when one is picked on a work entry).
+- Version v321 in `12-exports.js` and `sw.js`.
+
+**Board figures:** the Board keeps no numbers of its own. Work cards are built
+live from Daily Log entries (hours = sum of durations, visits = number of
+visits, column = latest visit's status or a Board move), request cards from
+Client Requests and task cards from Tasks. Entries with no task status are left
+off, and the Board says how many.
+
+**Files:** 01-core.js, 03-dashboard-logs.js, 12-exports.js, 44-exports-gen.js,
+app.css, sw.js, min/*, CHANGELOG.md. Delivered beside the package:
+Girek-User-Manual-v321-AR.pdf (38 pages) and Girek-User-Manual-v321-EN.pdf (37 pages).
+
+**Checks:** 50 new checks for code split, save, button, statuses, Board and
+breakdown (s321); package audit; whole-app health check; full regression.
+
+**Known limits:** not tested on a phone. The work item fault could not be
+reproduced here (the button linked in every test case), so the fix is the
+faster response plus parallel writes and an error message; please try it on the
+phone. A code split needs the start and end time. Records saved before v321
+keep one code each.
+
+---
+
 ## v320 — 2026-12-13
 Doors open and close in 3D, plus a full accuracy review of Drawings and a
 health check of the whole app before the two user manuals. Built on v319:

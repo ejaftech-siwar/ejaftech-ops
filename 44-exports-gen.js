@@ -299,20 +299,23 @@ async function exportFilteredExcel(){
     // ── Project-code breakdown sheet ───────────────────────────────────
     const _cm={};
     dr.forEach(r=>{ const k=String(r.projectCode||'').trim()||'— No code';
-      if(!_cm[k]) _cm[k]={h:0,n:0,projects:new Set()};
+      if(!_cm[k]) _cm[k]={h:0,n:0,projects:new Set(),w:{}};
       _cm[k].h+=Number(r.duration||0); _cm[k].n++;
-      if(r.project) _cm[k].projects.add(r.project); });
+      if(r.project) _cm[k].projects.add(r.project);
+      const _wk=[r.taskCategory,r.taskSubcategory].filter(Boolean).join(' \u203a ')||r.workType||'';   // v321: what was done
+      if(_wk) _cm[k].w[_wk]=(_cm[k].w[_wk]||0)+1; });
     const _ck=Object.keys(_cm).sort((a,b)=>{
       if(a.startsWith('—')) return 1; if(b.startsWith('—')) return -1;
       return _cm[b].h-_cm[a].h; });
     const _cTot=_ck.reduce((s,k)=>s+_cm[k].h,0);
     const codeData=_ck.map(k=>[k, Array.from(_cm[k].projects).sort().join(' · ')||'—',
       _cm[k].n, fmtHM(_cm[k].h),
-      (_cTot>0?(_cm[k].h/_cTot*100).toFixed(1):'0.0')+'%']);
-    codeData.push(['TOTAL','', dr.length, fmtHM(_cTot), '100%']);
+      (_cTot>0?(_cm[k].h/_cTot*100).toFixed(1):'0.0')+'%',
+      Object.entries(_cm[k].w).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([t,n])=>t+(n>1?' \u00d7'+n:'')).join('; ')||'—']);
+    codeData.push(['TOTAL','', dr.length, fmtHM(_cTot), '100%', '']);
     const wsC = buildDetail('Project Code Breakdown',
-      ['Code','Projects','Sessions','Hours','Share'], codeData, COLORS.orange);
-    wsC['!cols']=[{wch:24},{wch:34},{wch:11},{wch:12},{wch:10}];
+      ['Code','Projects','Sessions','Hours','Share','Work done'], codeData, COLORS.orange);
+    wsC['!cols']=[{wch:24},{wch:34},{wch:11},{wch:12},{wch:10},{wch:46}];
     XLSX.utils.book_append_sheet(wb, wsC, 'By Code');
 
     // v281: overtime and per diem charged to project \u203a code \u203a employee
@@ -430,14 +433,17 @@ async function exportFilteredPDF(){
     // Maintenance), which is what finance codes the work against.
     const codeMap={};
     dr.forEach(r=>{ const k=String(r.projectCode||"").trim()||"\u2014 No code";
-      if(!codeMap[k]) codeMap[k]={hours:0,count:0,projects:new Set()};
+      if(!codeMap[k]) codeMap[k]={hours:0,count:0,projects:new Set(),w:{}};
       codeMap[k].hours+=Number(r.duration||0); codeMap[k].count++;
-      if(r.project) codeMap[k].projects.add(r.project); });
+      if(r.project) codeMap[k].projects.add(r.project);
+      const _wk=[r.taskCategory,r.taskSubcategory].filter(Boolean).join(" \u203a ")||r.workType||"";   // v321: what was done
+      if(_wk) codeMap[k].w[_wk]=(codeMap[k].w[_wk]||0)+1; });
     const codeStats=Object.keys(codeMap).sort((a,b)=>{
       if(a.startsWith("\u2014")) return 1; if(b.startsWith("\u2014")) return -1;
       return codeMap[b].hours-codeMap[a].hours;
     }).map(k=>({code:k, hours:codeMap[k].hours, count:codeMap[k].count,
-                projects:Array.from(codeMap[k].projects).sort()}));
+                projects:Array.from(codeMap[k].projects).sort(),
+                work:Object.entries(codeMap[k].w).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([t,n])=>t+(n>1?" \u00d7"+n:""))}));
     const codeTotal=codeStats.reduce((s,x)=>s+x.hours,0);
 
     const PC=["#03308B","#C9A84C","#2E7D32","#E65100","#6A1B9A","#00897B","#3949AB","#D81B60","#5D4037"];
@@ -501,7 +507,7 @@ async function exportFilteredPDF(){
 
     const codeRows = codeStats.map(x=>`<tr>
       <td><strong style="color:#1B3A6B">${escapeHtml(x.code)}</strong></td>
-      <td style="font-size:9px;color:#6B7B8F">${x.projects.length?x.projects.map(p=>escapeHtml(p)).join(' · '):'—'}</td>
+      <td style="font-size:9px;color:#6B7B8F">${x.projects.length?x.projects.map(p=>escapeHtml(p)).join(' · '):'—'}${x.work.length?`<div style="color:#1B3A6B;margin-top:2px">Work: ${x.work.map(t=>escapeHtml(t)).join(' · ')}</div>`:''}</td>
       <td style="text-align:right">${x.count}</td>
       <td style="text-align:right;font-weight:700">${fmtHM(x.hours)}</td>
       <td style="text-align:right;color:#6B7B8F">${codeTotal>0?(x.hours/codeTotal*100).toFixed(1):'0.0'}%</td>

@@ -279,15 +279,18 @@ function renderFlexReports(){
     const codedRows = dailyFiltered.filter(r=>r.projectCode);
     if(codedRows.length){
       const grpC={};
-      codedRows.forEach(r=>{const k=(r.project||"—")+"|||"+r.projectCode;(grpC[k]=grpC[k]||{n:0,m:0}).n++;grpC[k].m+=Number(r.duration||0);});
+      // v321: what was done under each code, not only how long — the kinds of work
+      // (category › subcategory, else work type) with how many entries each.
+      codedRows.forEach(r=>{const k=(r.project||"—")+"|||"+r.projectCode;const g=(grpC[k]=grpC[k]||{n:0,m:0,w:{}});g.n++;g.m+=Number(r.duration||0);
+        const wk=[r.taskCategory,r.taskSubcategory].filter(Boolean).join(" \u203a ")||r.workType||"";if(wk)g.w[wk]=(g.w[wk]||0)+1;});
       const rowsC=Object.entries(grpC).sort((x,y)=>y[1].m-x[1].m);
       const isPMc=c=>String(c||"").trim().toLowerCase()==="preventive maintenance";
       h+=`<div class="card">
       <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🔖</span> Project Code Breakdown</div>
       <div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Project</th><th>Code</th><th>Sessions</th><th>Hours</th></tr></thead><tbody>
+        <thead><tr><th>Project</th><th>Code</th><th>Sessions</th><th>Hours</th><th>Work done</th></tr></thead><tbody>
         ${rowsC.map(([k,v])=>{const i3=k.indexOf("|||");const p=k.slice(0,i3),c=k.slice(i3+3);
-          return `<tr><td>${escapeHtml(p)}</td><td><span style="font-size:10px;background:${isPMc(c)?'#FFF3E0':'#F0F4FF'};color:${isPMc(c)?'#E65100':'#03308B'};padding:2px 8px;border-radius:8px;font-weight:700">${escapeHtml(c)}</span></td><td style="font-weight:700">${v.n}</td><td style="font-weight:700;color:#1B3A6B">${fmtHM(v.m)}</td></tr>`;}).join("")}
+          return `<tr><td>${escapeHtml(p)}</td><td><span style="font-size:10px;background:${isPMc(c)?'#FFF3E0':'#F0F4FF'};color:${isPMc(c)?'#E65100':'#03308B'};padding:2px 8px;border-radius:8px;font-weight:700">${escapeHtml(c)}</span></td><td style="font-weight:700">${v.n}</td><td style="font-weight:700;color:#1B3A6B">${fmtHM(v.m)}</td><td style="font-size:11px">${Object.entries(v.w).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([t,n])=>`${escapeHtml(t)}${n>1?` <span style="color:var(--muted)">\u00d7${n}</span>`:""}`).join("<br>")||'<span style="color:#bbb">\u2014</span>'}</td></tr>`;}).join("")}
         </tbody></table></div>
       <p style="font-size:10px;color:var(--muted);margin-top:6px">Sessions = number of work-log entries tagged with the code — e.g. how many visits a maintenance round took.</p>
       </div>`;
@@ -479,7 +482,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v320';"
+      var swCode = "const CACHE='ejaftech-v321';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -3160,6 +3163,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v320";
+const APP_BUILD = "v321";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

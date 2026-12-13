@@ -269,7 +269,7 @@ window.projToggle = function(formName, name){
   // drop what hung off it, or the entry names a site on a project it no
   // longer belongs to.
   if(formName === "dailyForm"){
-    if(projectList(form).length !== 1) form.projectCode = "";
+    if(projectList(form).length !== 1){ form.projectCode = ""; delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
     if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(form);
     resSyncProjects(form);
   }
@@ -540,6 +540,7 @@ window.rsPick = function(el, key){
     box.classList.toggle("on", !!el.value);
     if(key === "taskStatus") box.style.setProperty("--a", _rsTone(el.value));
   }
+  if(key === "taskStatus"){ const h = document.getElementById("rsStHelp"); if(h) h.innerHTML = _rsStatusHelp(el.value); }
   rsSync();
 };
 window.rsText = function(el){
@@ -551,6 +552,16 @@ window.rsText = function(el){
   if(cnt) cnt.textContent = _rsCountText(n);
   rsSync();
 };
+// v321: which Task Status to pick, said beside the box. The status of the
+// LATEST visit is the job's status everywhere (Board, dashboard, reports).
+function _rsStatusHelp(st){
+  const s = String(st || "").trim();
+  if(!s) return "\u2139\uFE0F Finished the job on this visit \u2192 <b>Closed</b>. Worked on it and will come back \u2192 <b>In Progress</b>. <b>New</b> and <b>Assigned</b> are for a job not started yet.";
+  if(isClosedStatus(s)) return `\u2705 <b>${escapeHtml(s)}</b>: the job is finished. It leaves the open list and goes to the done column on the Board.`;
+  if(/^\s*(new|open|assign)/i.test(s)) return `\u26A0\uFE0F <b>${escapeHtml(s)}</b> means no work has started yet. If you worked on it on this visit, pick <b>In Progress</b>; if you finished it, pick <b>Closed</b>.`;
+  return `\u{1F504} <b>${escapeHtml(s)}</b>: the job stays open on the Board. Link the next visit to it so it keeps one history.`;
+}
+window._rsStatusHelp = _rsStatusHelp;
 function resolutionSectionHTML(){
   const f = window.dailyForm || {};
   const req = _rsReq(), d = _rsDone(f);
@@ -592,7 +603,7 @@ function resolutionSectionHTML(){
         ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}`
       :`<div class="rs-job-h">Is this a follow-up visit? Link it so the job keeps ONE status history instead of counting twice.</div>
         <div class="rs-job-row">
-          ${open.slice(0,4).map(w=>`<button type="button" class="btn btn-sm btn-secondary rs-job-b" onclick="dailyLinkThread('${w.key}')">\u21B3 ${escapeHtml(w.title)} <span>\u00B7 ${escapeHtml(w.status)}${w.moved?" (Board)":""} \u00B7 ${w.visits} visit${w.visits>1?"s":""}</span></button>`).join("")}
+          ${open.slice(0,4).map(w=>`<button type="button" class="btn btn-sm btn-secondary rs-job-b" onclick="dailyLinkThread(${jsArg(w.key)})">\u21B3 ${escapeHtml(w.title)} <span>\u00B7 ${escapeHtml(w.status)}${w.moved?" (Board)":""} \u00B7 ${w.visits} visit${w.visits>1?"s":""}</span></button>`).join("")}
         </div>`}
     </div>`;
   })();
@@ -631,6 +642,7 @@ function resolutionSectionHTML(){
                 ${(cats[f.taskCategory]||[]).map(sc=>`<option value="${escapeHtml(sc)}" ${sc===(f.taskSubcategory||"")?"selected":""}>${escapeHtml(sc)}</option>`).join("")}
               </select>`)}
           </div>
+          <div class="rs-sthelp" id="rsStHelp">${_rsStatusHelp(f.taskStatus)}</div>
         </div>
 
         <div class="rs-sec k-desc">
@@ -983,10 +995,10 @@ window.closeWorkItem = async function(key){
   const configured=(state.techStatuses||[]).map(s=>s.name).filter(Boolean);
   const closer=configured.find(s=>isClosedStatus(s)) || "Closed";
   if(!await uiConfirm(
-      `Close this work item?\n\n${w.title}\n${w.scopeLabel||""}\n\nAll ${w.visits} entr${w.visits===1?"y":"ies"} in this job are covered — its latest entry (#${last.entryNo||"—"}, ${fmtDate(last.date)}) will be set to "${closer}".`,
+      `Close this work item?\n\n${w.title}\n${w.scopeLabel||""}\n\nAll ${w.entries.length} entr${w.entries.length===1?"y":"ies"} in this job are covered — its latest entry (#${last.entryNo||"—"}, ${fmtDate(last.date)}) will be set to "${closer}".`,
       {danger:false, okText:"Close job", title:"Close work item"})) return;
   await fbSave("daily",{...last, taskStatus:closer});
-  saveToast(`Work item closed — ${w.visits} entr${w.visits===1?"y":"ies"} ✓`);
+  saveToast(`Work item closed — ${w.entries.length} entr${w.entries.length===1?"y":"ies"} ✓`);
   render();
 };
 
@@ -1007,7 +1019,7 @@ function dashStalledPanel(){
         <span style="flex:1;min-width:0;cursor:pointer" onclick="dashOpenWorkItem(${jsArg(w.key)})">
           <span style="font-weight:700;font-size:var(--f-lg);color:var(--text)">${escapeHtml(w.title)}</span>
           <span style="display:block;font-size:var(--f-sm);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(w.scopeLabel||"—")} · ${escapeHtml(w.status)}</span>
-          <span style="display:block;font-size:var(--f-2xs);color:var(--muted);margin-top:2px">${w.visits} entr${w.visits===1?"y":"ies"} · idle ${days(w.lastDate)}d · last ${fmtDate(w.lastDate)}</span>
+          <span style="display:block;font-size:var(--f-2xs);color:var(--muted);margin-top:2px">${w.entries.length} entr${w.entries.length===1?"y":"ies"} · idle ${days(w.lastDate)}d · last ${fmtDate(w.lastDate)}</span>
         </span>
         <button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700;white-space:nowrap;flex:0 0 auto" onclick="closeWorkItem(${jsArg(w.key)})">✓ Close job</button>
       </div>`).join("")}
@@ -1342,21 +1354,41 @@ window.addEventListener('beforeunload', saveDailyDraft);
 // Link this entry to an existing open work item. If that item is only held
 // together by its signature (legacy), we mint a real threadId and stamp it on
 // every entry of the item — so the chain survives any later reclassification.
+// v321: the tap answers at once. The card switches to "continuing" and says so
+// before anything is written; the older entries are stamped afterwards, all
+// together, so a slow connection no longer leaves the button looking dead
+// while three or four writes run one after another. A write that fails says
+// so plainly, and Save stamps what is still missing.
 window.dailyLinkThread=async function(key){
+  if(!dailyForm) return;
   const open=openWorkItemsFor(dailyForm);
-  const w=open.find(x=>x.key===key); if(!w) return;
+  const w=open.find(x=>x.key===key);
+  if(!w){ toast("\u26a0 That work item has changed \u2014 the list is refreshed, tap it again"); render(); return; }
   let tid=w.entries.map(e=>e.threadId).find(Boolean);
-  if(!tid){
-    tid="wi_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    for(const e of w.entries){ if(!e.threadId) await fbSave("daily",{...e,threadId:tid}); }
-  }
+  const todo=w.entries.filter(e=>!e.threadId);
+  if(!tid) tid="wi_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   dailyForm.threadId=tid;
   if(!dailyForm.taskCategory)    dailyForm.taskCategory=w.taskCategory||"";
   if(!dailyForm.taskSubcategory) dailyForm.taskSubcategory=w.taskSubcategory||"";
-  toast(`🧵 Linked — visit #${w.visits+1} of this work item`);
+  dailyForm._wiStamp=todo.map(e=>e.id).filter(Boolean);
+  toast(`\u{1F9F5} Linked \u2014 visit #${w.visits+1} of this work item`);
   render();
+  if(todo.length) await _dlStampThread(tid, dailyForm._wiStamp);
 };
-window.dailyUnlinkThread=function(){ dailyForm.threadId=""; toast("Starting a NEW work item"); render(); };
+// Put the thread id on the entries that are still missing it. Returns true
+// when every one is done; leaves the rest on the form for the next try.
+async function _dlStampThread(tid, ids){
+  ids=(ids||[]).filter(Boolean);
+  if(!tid || !ids.length) return true;
+  const rows=ids.map(id=>(state.daily||[]).find(r=>r.id===id)).filter(r=>r && r.threadId!==tid);
+  const res=await Promise.all(rows.map(r=>fbSave("daily",{...r,threadId:tid}).then(h=>!!h,()=>false)));
+  const left=rows.filter((r,i)=>!res[i]).map(r=>r.id);
+  if(dailyForm && dailyForm.threadId===tid) dailyForm._wiStamp=left;
+  if(left.length) toast(`\u26a0 ${left.length} earlier entr${left.length===1?"y":"ies"} of this work item could not be linked yet \u2014 Save tries again`);
+  return !left.length;
+}
+window._dlStampThread=_dlStampThread;
+window.dailyUnlinkThread=function(){ dailyForm.threadId=""; dailyForm._wiStamp=[]; toast("Starting a NEW work item"); render(); };
 
 // ═══ DAILY LOG — FASTER, TRUER ENTRY (v277) ═════════════════════════════
 // Six things a field engineer does every day, made one tap each:
@@ -1763,23 +1795,153 @@ function _dlCodeBlock(){
         if(projectList(dailyForm).length !== 1){
           // v282: say so when a project on the entry requires its code
           const _need = projectList(dailyForm).filter(p => projCodeRequired(p));
-          return _need.length ? `<div class="field full"><div style="font-size:11px;line-height:1.6;padding:8px 11px;border-radius:8px;background:#FFF3E0;color:#7F6000;border:1px solid #EAD3AE">\u26a0 ${_need.map(escapeHtml).join(", ")} require${_need.length === 1 ? "s" : ""} a project code. A code belongs to one project: each project is saved as its own part, so open that part after saving and choose its code.</div></div>` : "";
+          return _need.length ? `<div class="field full"><div style="font-size:11px;line-height:1.6;padding:8px 11px;border-radius:8px;background:#FFF3E0;color:#7F6000;border:1px solid #EAD3AE">⚠ ${_need.map(escapeHtml).join(", ")} require${_need.length === 1 ? "s" : ""} a project code. A code belongs to one project: each project is saved as its own part, so open that part after saving and choose its code.</div></div>` : "";
         }
-        const _pc = state.projects.find(p=>(p.name||"").trim()===projectList(dailyForm)[0]);
-        const _codes = (_pc && Array.isArray(_pc.codes)) ? _pc.codes : [];
-        if(!_codes.length) return "";
-        const _isPM = String(dailyForm.projectCode||"").trim().toLowerCase()==="preventive maintenance";
-        return `<div class="field full"><label>🔖 Project Code ${projCodeRequired(projectList(dailyForm)[0]) ? '<span class="req">*</span>' : ""} <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span></label>
-        <select onchange="window.dailyForm.projectCode=this.value;window.dailyForm.pmFinal=false;render()">
-          <option value="">— None —</option>
-          ${_codes.map(c=>`<option ${dailyForm.projectCode===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
-        </select>
-        ${_isPM&&isAdmin()?`<label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;background:#FFF3E0;border:1px solid #EAD3AE;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;color:#7A4A00">
+        const _pn = projectList(dailyForm)[0];
+        const _codes = projCodeList(_pn);
+        if(!_codes.length && !dailyForm.projectCode) return "";
+        const _list = dlCodeList(dailyForm);
+        const _split = _list.length > 1;
+        const _isPM = _list.some(c => String(c||"").trim().toLowerCase()==="preventive maintenance");
+        const _left = _codes.filter(c => !_list.includes(c));
+        const _req = projCodeRequired(_pn) ? ' <span class="req">*</span>' : "";
+        const _add = (_list.length && _left.length) ? `<select class="dl-code-add" onchange="if(this.value){dlCodeAdd(this.value);}this.value='';">
+            <option value="">➕ Add another code…</option>
+            ${_left.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
+          </select>` : "";
+        const _head = `<label>🔖 Project Code${_req} <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span>${_split ? ` <span style="color:#1565C0;font-weight:700">· ${_list.length} codes</span>` : ""}</label>`;
+        const _pmBox = _isPM&&isAdmin()?`<label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;background:#FFF3E0;border:1px solid #EAD3AE;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;color:#7A4A00">
           <input type="checkbox" ${dailyForm.pmFinal?"checked":""} onchange="window.dailyForm.pmFinal=this.checked" style="width:16px;height:16px;accent-color:#E65100">
           🏁 Final log of this maintenance round — closes it & sets the next due date from THIS entry's date
-        </label>`:_isPM?`<p style="font-size:10px;color:var(--muted);margin-top:5px">🛠 This entry counts as a maintenance session.</p>`:""}
+        </label>`:_isPM?`<p style="font-size:10px;color:var(--muted);margin-top:5px">🛠 This entry counts as a maintenance session.</p>`:"";
+        if(!_split){
+          return `<div class="field full" id="dlCodeBox">${_head}
+          <select onchange="dlCodePick(this.value)">
+            <option value="">— None —</option>
+            ${_codes.map(c=>`<option ${dailyForm.projectCode===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+            ${dailyForm.projectCode && !_codes.includes(dailyForm.projectCode) ? `<option selected>${escapeHtml(dailyForm.projectCode)}</option>` : ""}
+          </select>
+          ${_add ? `<div style="margin-top:7px">${_add}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:5px">Worked under more than one code? Add the other code and split the hours — each code then shows its own hours in the reports.</div>` : ""}
+          ${_pmBox}
+          </div>`;
+        }
+        const tot = dlCodeTotal(dailyForm);
+        const al = dailyForm.codeAlloc || {};
+        return `<div class="field full" id="dlCodeBox">${_head}
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px">
+          ${_list.map((c,i)=>`<div style="display:flex;align-items:center;gap:8px;background:rgba(201,168,76,.10);border:1px solid #EAD3AE;border-radius:10px;padding:5px 6px 5px 11px">
+            <span style="flex:1;min-width:0;overflow:hidden">
+              <span style="display:block;font-weight:700;font-size:13px;color:#7A4A00;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔖 ${escapeHtml(c)}</span>
+              <span id="dlc_hint_${i}" style="display:block;font-size:11px;color:#2E7D32;font-weight:700">${escapeHtml(_allocHint(al[c], "hours"))}</span>
+            </span>
+            <input id="dlc_in_${i}" class="input" inputmode="decimal" style="width:84px;text-align:center;padding:5px 6px"
+              placeholder="e.g. 4" value="${escapeHtml(_allocShow(al[c], "hours"))}" oninput="dlCodeHours(${jsArg(c)},this.value)">
+            <button type="button" aria-label="Remove ${escapeHtml(c)}" onclick="dlCodeDel(${jsArg(c)})"
+              style="background:#FDECEA;color:#C62828;border:none;border-radius:50%;width:24px;height:24px;line-height:1;padding:0;cursor:pointer;flex:0 0 auto">×</button>
+          </div>`).join("")}
+          </div>
+          ${_add}
+          <div style="font-size:11px;color:var(--muted);margin:5px 0 4px">Type the hours for one code and the last one fills itself. 3.5 or 3:30 both mean three and a half hours.</div>
+          ${dlCodeSummary()}
+          <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.55">Each code is saved as its own part of this entry, with its own hours, so the reports show what was done and how long under each code. The description goes on every part; photos, parts used and the final status go on the last part only, so nothing is counted twice.</div>
+          ${_pmBox}
         </div>`;
 }
+// ═══ SEVERAL PROJECT CODES ON ONE ENTRY (v321) ═════════════════════════════
+// One visit on one project can serve more than one code (an SLA call and a
+// maintenance round in the same morning). The codes are listed with the hours
+// each took; on save the entry is cut into one ordinary record per code, the
+// same way an entry on several projects is cut per project, so every report
+// that already groups by project code shows the right hours without knowing
+// a split happened. The form keeps the list in codeList (first = projectCode)
+// and the hours in codeAlloc; neither is stored on the saved records.
+function dlCodeList(f){
+  if(!f) return [];
+  const first = String(f.projectCode || "").trim();
+  if(!first) return [];
+  if(projectList(f).length !== 1) return [first];
+  if(!Array.isArray(f.codeList) || String(f.codeList[0] || "").trim() !== first) return [first];
+  const avail = projCodeList(projectList(f)[0]);
+  const out = [];
+  f.codeList.forEach((c, i) => {
+    c = String(c || "").trim();
+    if(c && !out.includes(c) && (i === 0 || avail.includes(c))) out.push(c);
+  });
+  return out;
+}
+function dlCodeSplitOn(f){ return projectList(f || {}).length === 1 && dlCodeList(f).length > 1; }
+function dlCodeTotal(f){ return (f && (timeToHrs(f.start, f.end) || 0)) || 0; }
+function dlCodeAllocError(f){
+  if(!dlCodeSplitOn(f)) return null;
+  const tot = dlCodeTotal(f);
+  if(!(tot > 0)) return "Enter the start and end time so the hours can be split between the codes";
+  return projectAllocError({projects:dlCodeList(f), projectAlloc:f.codeAlloc || {}}, tot, "hours");
+}
+function dlCodeSummary(){
+  const f = window.dailyForm || {};
+  const tot = dlCodeTotal(f), err = dlCodeAllocError(f);
+  let sum = 0; dlCodeList(f).forEach(c => { sum += allocNum((f.codeAlloc||{})[c]) || 0; });
+  const ok = !err;
+  return `<div id="dlc_sum" style="margin-top:6px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;
+    background:${ok?"rgba(46,125,50,.10)":"rgba(230,81,0,.10)"};border:1px solid ${ok?"#2E7D32":"#E65100"};color:${ok?"#2E7D32":"#E65100"}">
+    ${ok ? `✓ Split ${escapeHtml(fmtHM(sum))} of ${escapeHtml(fmtHM(tot))} hours between ${dlCodeList(f).length} codes` : `⚠ ${escapeHtml(err)}`}
+  </div>`;
+}
+window.dlCodePick = function(v){
+  const f = window.dailyForm; if(!f) return;
+  f.projectCode = String(v || "").trim();
+  delete f.codeList; delete f.codeAlloc; delete f._codeTyped;
+  f.pmFinal = false;
+  render();
+};
+window.dlCodeAdd = function(c){
+  const f = window.dailyForm; if(!f) return;
+  c = String(c || "").trim(); if(!c) return;
+  const list = dlCodeList(f);
+  if(list.includes(c)) return;
+  if(!list.length){ f.projectCode = c; render(); return; }
+  list.push(c);
+  f.codeList = list; f.projectCode = list[0];
+  f.codeAlloc = f.codeAlloc || {}; f._codeTyped = f._codeTyped || {};
+  f.pmFinal = false;
+  render();
+};
+window.dlCodeDel = function(c){
+  const f = window.dailyForm; if(!f) return;
+  const list = dlCodeList(f).filter(x => x !== c);
+  if(f.codeAlloc) delete f.codeAlloc[c];
+  if(f._codeTyped) delete f._codeTyped[c];
+  if(list.length <= 1){ delete f.codeList; delete f.codeAlloc; delete f._codeTyped; }
+  else f.codeList = list;
+  f.projectCode = list[0] || "";
+  f.pmFinal = false;
+  render();
+};
+// The hours box of one code. As with projects, when exactly one code is still
+// untyped it takes whatever is left, so the parts always add up.
+window.dlCodeHours = function(c, v){
+  const f = window.dailyForm; if(!f) return;
+  f.codeAlloc = f.codeAlloc || {}; f._codeTyped = f._codeTyped || {};
+  f.codeAlloc[c] = v;
+  f._codeTyped[c] = String(v).trim() !== "";
+  const list = dlCodeList(f), tot = dlCodeTotal(f);
+  const untyped = list.filter(x => !f._codeTyped[x]);
+  if(untyped.length === 1 && tot > 0){
+    let used = 0;
+    list.forEach(x => { if(x !== untyped[0]) used += Math.max(0, allocNum(f.codeAlloc[x]) || 0); });
+    const rest = tot - used;
+    if(rest > 0.0001){
+      f.codeAlloc[untyped[0]] = +rest.toFixed(6);
+      const box = document.getElementById("dlc_in_" + list.indexOf(untyped[0]));
+      if(box) box.value = _allocShow(f.codeAlloc[untyped[0]], "hours");
+    }
+  }
+  list.forEach((x,i) => { const h = document.getElementById("dlc_hint_" + i); if(h) h.textContent = _allocHint(f.codeAlloc[x], "hours"); });
+  const el = document.getElementById("dlc_sum");
+  if(el) el.outerHTML = dlCodeSummary();
+};
+Object.assign(window,{dlCodeList, dlCodeSplitOn, dlCodeAllocError, dlCodeSummary, dlCodeTotal});
 function _dlDeviceBlock(){
         // ── Device Tracking: only for employees granted the permission (admin always sees it) ──
         const emp = dailyForm.employee || state.profile.employeeName || "";
@@ -2122,7 +2284,14 @@ async function _writeDailyPieces(f, gpsData, editId){
   resStash(f);
   const list = projectList(f);
   const single = list.length <= 1;
-  const pieces = dailyPieces(f.start, f.end, list, f.projectAlloc);
+  // v321: one project whose hours are split between several codes is cut per
+  // code; the photos, parts and final status go on the very last piece only.
+  const codeSplit = single && dlCodeSplitOn(f);
+  let pieces;
+  if(codeSplit){
+    pieces = dailyPieces(f.start, f.end, dlCodeList(f), f.codeAlloc || {});
+    if(pieces) pieces = pieces.map((pc, i, a) => ({...pc, code:pc.project, project:list[0], last:i === a.length - 1}));
+  } else pieces = dailyPieces(f.start, f.end, list, f.projectAlloc);
   if(!pieces){ toast("⚠ Enter a start and end time so the hours can be placed on the right day"); return null; }
   const chosenAreas = placeList(f,"area"), chosenSites = placeList(f,"site");
   const group = "sg_" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
@@ -2158,6 +2327,7 @@ async function _writeDailyPieces(f, gpsData, editId){
     // inherited id would make every piece overwrite the same document.
     delete rec.id;
     delete rec.projRes; delete rec.resProj; delete rec._allocTyped;   // form state, not data
+    delete rec.codeList; delete rec.codeAlloc; delete rec._codeTyped; delete rec._wiStamp;
     delete rec._draftAt; delete rec._draftUid; delete rec._imagesDropped;
     // Each project gets exactly its own resolution; a project whose tab was
     // never filled saves an EMPTY one, never a copy of another project's.
@@ -2165,7 +2335,7 @@ async function _writeDailyPieces(f, gpsData, editId){
     setProjects(rec, [p]);
     setPlaces(rec, "area", myAreas);
     setPlaces(rec, "site", mySites);
-    rec.projectCode = single ? (f.projectCode || "") : "";
+    rec.projectCode = codeSplit ? pc.code : single ? (f.projectCode || "") : "";
     rec.start = pc.start; rec.end = pc.end;
     rec.date = pc.dayOffset ? _dateAdd(f.date, pc.dayOffset) : f.date;
     rec.duration = +timeToHrs(pc.start, pc.end).toFixed(4);
@@ -2231,8 +2401,9 @@ async function saveDailyMulti(gpsData){
   window.scrollTo({top:0, behavior:'smooth'});
   const days = new Set(saved.map(r=>r.date)).size;
   const projects = new Set(saved.map(r=>r.project)).size;
+  const codes = new Set(saved.map(r=>String(r.projectCode||"").trim()).filter(Boolean)).size;
   saveToast(saved.length === 1 ? "Saved \u2713"
-    : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`);
+    : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${projects===1&&codes>1?codes+" codes, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`);
   if(typeof dailyLinkSync === "function" && _dlLinkChanged(prevRow, f)) dailyLinkSync(saved);
   if(wasNew && (emailGetSettings().triggers||[]).includes("daily")){
     saved.forEach(r => _emailBuffer.push(r));
@@ -2321,6 +2492,8 @@ async function saveDaily(){
     const _tot = timeToHrs(dailyForm.start, dailyForm.end) || Number(dailyForm.duration) || 0;
     const _e = projectAllocError(dailyForm, _tot, "hours");
     if(_e) return toast("⚠ " + _e);
+    const _ce = dlCodeAllocError(dailyForm);                     // v321: hours split between codes
+    if(_ce){ window._dlMoreOpen = true; render(); return toast("⚠ " + _ce); }
   }
   { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(!dailyForm.location) return toast("⚠ Please select a Location");
@@ -2413,9 +2586,11 @@ async function saveDaily(){
     }
   }
 
+  // v321: earlier entries of a linked work item that are not stamped yet
+  if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
   // Several projects: each becomes its own entry. Handled apart so the single
   // path below is left exactly as it has always been.
-  if(projectList(dailyForm).length > 1 || isOvernight(dailyForm)) return await saveDailyMulti(gpsData);
+  if(projectList(dailyForm).length > 1 || isOvernight(dailyForm) || dlCodeSplitOn(dailyForm)) return await saveDailyMulti(gpsData);
 
   // Auto-assign entry number for new entries only
   const entryNoToSave = dailyEditId ? undefined : getNextDailyEntryNo();
@@ -2435,6 +2610,7 @@ async function saveDaily(){
                       unitCost: (l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}))
       : [],
   };
+  ["_wiStamp","codeList","codeAlloc","_codeTyped"].forEach(k => delete savedRecord[k]);   // v321: form state, not data
   const isNewDailyEntry = !dailyEditId;
   // New work enters the review queue. A reviewer's OWN entry is auto-approved
   // (nobody reviews themselves), and re-saving a RETURNED entry resubmits it —
@@ -2502,6 +2678,8 @@ async function saveDailyAndNext(){
   // Save's job; Save & Next would write it as one record with no department.
   if(projectList(dailyForm).length > 1)
     return toast("⚠ An entry split between projects is saved with Save \u2014 then add the next person");
+  if(dlCodeSplitOn(dailyForm))
+    return toast("⚠ An entry split between project codes is saved with Save \u2014 then add the next person");
   // The save-and-next path must enforce the same split rule as plain Save, or
   // it becomes the way an unbalanced entry reaches the ledger.
   {
@@ -2528,6 +2706,7 @@ async function saveDailyAndNext(){
     return;
   }
   // Save first
+  if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
   const entryNoNext = getNextDailyEntryNo();
   const recordForEmail = {
     ...dailyForm,
@@ -2535,6 +2714,7 @@ async function saveDailyAndNext(){
     dept:projDept(dailyForm.project),
     entryNo: entryNoNext,
   };
+  ["_wiStamp","codeList","codeAlloc","_codeTyped"].forEach(k => delete recordForEmail[k]);   // v321
   await fbSave("daily",{
     id:undefined,
     ..._withoutId(recordForEmail),

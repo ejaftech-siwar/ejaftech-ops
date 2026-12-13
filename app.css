@@ -2451,3 +2451,7 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 /* ═══ v300: AUTOCAD TOOLS (line, trim, extend, offset, mirror, array, fillet) ═══ */
 .dw-hint select{max-width:130px;text-overflow:ellipsis}
 @media (max-width:420px){.dw-hint input{width:54px}.dw-hint select{max-width:96px}}
+/* v321: Task Status help under the classification */
+.rs-sthelp{ font-size:11.5px; line-height:1.55; color:var(--muted); margin-top:8px; padding:7px 10px; border-radius:8px; background:rgba(27,58,107,.05) }
+.rs-sthelp b{ color:var(--ink-brand,#1B3A6B) }
+[data-theme="dark"] .rs-sthelp{ background:rgba(255,255,255,.05) }

@@ -516,7 +516,9 @@ function _wiFinish(it){
   it.unclassified = !String(wiEffStatus(last)||"").trim();
   it.firstDate   = (es[0]||{}).date || "";
   it.lastDate    = last.date || "";
-  it.visits      = es.length;
+  // v321: the parts of ONE visit saved as several records (a night shift cut
+  // at midnight, or one visit split between project codes) are one visit.
+  it.visits      = new Set(es.map(r => r.splitGroup || r.id || Math.random())).size;
   it.hours       = +es.reduce((s,r)=>s+Number(r.duration||0),0).toFixed(2);
   it.employees   = [...new Set(es.map(r=>r.employee).filter(Boolean))];
   it.title       = [it.taskCategory,it.taskSubcategory].filter(Boolean).join(" › ")
