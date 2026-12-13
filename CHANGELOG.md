@@ -19,6 +19,128 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v320 — 2026-12-13
+Doors open and close in 3D, plus a full accuracy review of Drawings and a
+health check of the whole app before the two user manuals. Built on v319:
+needs Firestore rules v70 (from v315); v320 changes no rules, adds no library
+and changes no saved data.
+
+**Why:** William asked whether doors open and close in 3D (they stood open at
+a fixed 90°), said yes to adding it in v320, and asked to make sure Drawings,
+every other tab and QHSE are sound before writing an Arabic and an English
+manual for the whole app.
+
+**What changed**
+- Door leaves turn on their hinge (`32-dwg-threed.js`): a single, double or
+  hinged leaf is drawn at its opening angle, from 0° (closed, in the wall line)
+  to 90° (fully open on its swing side). Hinge side (`hg`) and swing side are
+  followed. Sliding doors and plain openings are unchanged.
+- 3D bar (`51-dwg-3dplus.js`): "🚪 Doors open N°" / "🚪 Doors closed" button and
+  a 0–90° slider in 5° steps. It shows only when the drawing has a door with a
+  leaf. For an editor the angle is kept with the drawing (`d.dop`, deleted at
+  90° so drawings stay as before) and goes into the 3D pictures and PDF sheets,
+  with undo. For a viewer it changes the view only and is not saved.
+- Per door (`51-dwg-3dplus.js`): "Open in 3D" in the door panel: As the drawing,
+  Closed, 15°, 30°, 45°, 60°, 75° or Fully open, kept as `o.op` on that door and
+  carried into exports. A door's own choice wins over the drawing's.
+- Review of Drawings, no new defect found: static scan of all 51 modules
+  (no duplicate top-level names, every handler defined, undeclared calls all
+  guarded); every door, window, device kind and cable type placed on one sheet
+  with every panel, BOQ, SVG, DXF (model, racks, poles) and every PDF sheet
+  checked for empty, NaN or undefined values (259 checks); cable lengths
+  checked against route + rise + 10%; a tool-by-tool flow (walls with the angle
+  lock, doors, windows, rooms, cameras, NVR, cable, tray, measure, zone,
+  select, duplicate, delete, 15 undo steps and redo, JSON round trip).
+- Health check of the whole app: 121 screens for 7 roles rendered, 691 buttons
+  and fields each call a function that exists; QHSE screens included.
+- Version v320 in `12-exports.js` and `sw.js`.
+
+**Files:** 12-exports.js, 32-dwg-threed.js, 51-dwg-3dplus.js, sw.js, min/*,
+CHANGELOG.md.
+
+**Checks:** 51 new door checks, 259 Drawings review checks, 27 flow checks.
+Audit and the v297–v319 regression run as for every version.
+
+**Known limits**
+- Not tested on a phone.
+- The plan always shows the full door swing; the angle is for 3D and its
+  exports only.
+- Sliding doors are not animated.
+- Still open from earlier versions: Fillet refuses a middle segment of a
+  polyline, equipment clearance overlaps are not flagged, door set parts
+  cannot be moved one by one, and AutoCAD DWG cannot be written for free.
+
+---
+
+## v319 — 2026-12-13
+Five points from William's phone test of v318: access control parts sit on
+the real door in 3D, the Break glass tick on a door set works again, walls can
+take colours, the length and angle show by the finger while drawing, and an
+angle lock stops lines and walls from tilting by mistake. Built on v318: needs
+Firestore rules v70 (from v315); v319 changes no rules, adds no library and
+changes no saved data.
+
+**Why:** William wrote that readers and access control land in unrealistic
+places, that Break glass does not tick, asked for wall colours, for the line
+length by the cursor while drawing walls, pipes and cables, and for a way to
+avoid unintended slant. He said "ابنِ v319".
+
+**What changed**
+- Break glass (`46-dwg-fm200.js`): the v313 Mantrap code cleared the Break
+  glass, Light and Fire alarm ticks of every door set when they were turned on.
+  `dwGsOnSet` now clears them only on a Mantrap, where they are on by default.
+- Door sets on the door (`51-dwg-3dplus.js`, `32-dwg-threed.js`,
+  `28-dwg-editor.js`): `dwDoorSetFit` places each part from the door it is
+  linked to (or the nearest door within 1 m): entry reader outside on the lock
+  side 0.15 m past the jamb at 1.1 m, exit reader / REX / break glass inside in
+  0.15 m steps (break glass at 1.2 m), maglock inside at the head of the door,
+  door contact at the head. Lock side follows the hinge (`hg`) and swing side
+  follows the door. A door set with no door nearby keeps a standard 0.9 m door
+  at its own point. The item panel says which door it is fitted on, or offers a
+  "Put on <door>" button for the nearest door. Placing a door set within 1 m of a door links it.
+- Wall colours (`51-dwg-3dplus.js`, `31-dwg-build.js`, `32-dwg-threed.js`):
+  a colour list in the wall panel (RAL 9010, 9016, 7035, 1015, 1013, 7016,
+  concrete, brick, block, or any colour), and "Use for all <type>s" /
+  "Standard for all <type>s". Colours show in 3D and its exports only; the plan keeps
+  its hatches. Glass and separators are never coloured. Kept as `w.col` on the
+  wall and `d.wcol` on the drawing; drawings without them look as before.
+- Live length (`28-dwg-editor.js`, `31-dwg-build.js`): while drawing a wall,
+  cable, tray, measure, zone or CAD line, the label by the point shows the
+  segment length, its angle and the running total. On a phone a one-finger drag
+  now moves an aim mark 70 px above the finger with the live length, and the
+  point is placed where the finger lifts (a plain tap still places at once).
+  A "☝ Drag / 👆 Tap" switch turns this off; the choice is kept on the device.
+- Typed length (`28-dwg-editor.js`, `33-dwg-mep.js`): cables and trays get a
+  Length and ∠ box with → ↑ ← ↓ ✓ buttons, as walls already had.
+- Angle lock (`28-dwg-editor.js`, `31-dwg-build.js`, `36-dwg-cad-tools.js`):
+  📐 0° / 90° (default), every 45°, every 15°, or Free, in the hint bar of
+  walls, cables, trays and CAD lines. It replaces the old "Square routes"
+  button and the soft 7–8° snaps. A snap to a wall face or the imported plan is
+  projected onto the locked direction, so a snap no longer tilts the line;
+  ends, intersections and centres still win. The choice is kept on the device.
+- Version v319 in `12-exports.js` and `sw.js`.
+
+**Files:** 12-exports.js, 28-dwg-editor.js, 31-dwg-build.js, 32-dwg-threed.js,
+33-dwg-mep.js, 36-dwg-cad-tools.js, 46-dwg-fm200.js, 51-dwg-3dplus.js, sw.js,
+min/*, CHANGELOG.md.
+
+**Checks:** 101 new checks (break glass, door fit and links, 3D positions,
+wall colours, angle lock and snap projection, typed lengths, live labels,
+drag-to-place pointer simulation). Audit and the v297–v318 regression run as
+for every version.
+
+**Known limits**
+- Not tested on a phone. Drag-to-place is new behaviour: if it feels wrong,
+  the switch turns it off.
+- The angle lock is now a hard lock and is on by default (0° / 90°). Diagonal
+  walls or cables need 45°, 15° or Free first.
+- The colour for a wall type is set from a wall's panel ("Use for all"), not
+  from drawing settings.
+- Door set parts follow the standard heights above; they cannot be moved one
+  by one yet.
+
+---
+
 ## v318 — 2026-12-13
 Three gaps found in the v317 review of Drawings are closed: the PDF can print
 front, back and side elevations of the 3D model; the raised floor has one

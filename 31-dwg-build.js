@@ -184,15 +184,33 @@ function dwAPick(w, opt){
   const E = _dwE, o = opt || {};
   const s = dwASnap(w, {px:o.px, from:o.from, pts:o.pts, skip:o.skip});
   E.snap = s ? {p:s.p, k:s.k} : null;
+  // v319: with the angle lock on, a snap only sets how far the wall runs; the
+  // direction stays locked, so a plan line or a wall face cannot tilt it.
+  // Ends and grid crossings are kept as they are: they are exact points.
+  const step = typeof dwAngStep === "function" ? dwAngStep() : 0;
+  if(s && o.from && step > 0 && s.k !== "end" && s.k !== "int" && s.k !== "cen"){
+    const dx = s.p[0] - o.from[0], dy = s.p[1] - o.from[1], L0 = Math.hypot(dx, dy);
+    if(L0 > 0){
+      const a0 = Math.atan2(dy, dx) * 180 / Math.PI, q = Math.round(a0 / step) * step;
+      if(Math.abs(a0 - q) > 1e-6){
+        const qa = q * Math.PI / 180, c = Math.abs(Math.cos(qa)) < 1e-12 ? 0 : Math.cos(qa), sn = Math.abs(Math.sin(qa)) < 1e-12 ? 0 : Math.sin(qa);
+        const L = dx * c + dy * sn, p = [o.from[0] + c * L, o.from[1] + sn * L];
+        E.snap = {p:p.slice(), k:s.k};
+        return p;
+      }
+    }
+  }
   if(s) return s.p.slice();
   const st = dwAStep();
   if(o.from){
     let dx = w[0] - o.from[0], dy = w[1] - o.from[1], L = Math.hypot(dx, dy);
     if(!(L > 0)) return o.from.slice();
     let a = Math.atan2(dy, dx) * 180 / Math.PI;
-    if(E.ortho){ const q = Math.round(a / 45) * 45; if(Math.abs(a - q) <= 7) a = q; }
+    if(step > 0) a = Math.round(a / step) * step;                       // v319: locked, not just nudged
+    else if(E.ortho && typeof dwAngStep !== "function"){ const q = Math.round(a / 45) * 45; if(Math.abs(a - q) <= 7) a = q; }
     L = Math.max(st, Math.round(L / st) * st);
-    const p = [o.from[0] + Math.cos(a * Math.PI / 180) * L, o.from[1] + Math.sin(a * Math.PI / 180) * L];
+    const ar = a * Math.PI / 180, ca = Math.abs(Math.cos(ar)) < 1e-12 ? 0 : Math.cos(ar), sa = Math.abs(Math.sin(ar)) < 1e-12 ? 0 : Math.sin(ar);
+    const p = [o.from[0] + ca * L, o.from[1] + sa * L];
     // line up with an existing corner straight across (tracking)
     if(E.ortho && Math.abs(a % 90) < 1e-9){
       const tol = (o.px || 14) / E.s;
@@ -258,7 +276,8 @@ function dwArchTmpSVG(){
       const b = dwAPick(hov, {from:a, px:10});
       poly(_dwAWallPoly(a, b, E.wt, u));
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]) / u, ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
-      label(`${dwFmtM(L)} m · ${dwRound((ang + 360) % 360, 1)}°`, b[0], b[1]);
+      const tot = dwPolyLen(T.pts) / u + L, an = dwRound((ang + 360) % 360, 1);     // v319: and the run so far
+      label(`${dwFmtM(L)} m · ${an === 360 ? 0 : an}°${T.pts.length >= 4 ? ` · total ${dwFmtM(tot)} m` : ""}`, b[0], b[1]);
     }
   } else if(T && T.kind === "wrect" && T.pts.length){
     const a = [T.pts[0], T.pts[1]];
@@ -301,7 +320,7 @@ function dwArchTmpSVG(){
 function dwArchModeHint(){
   const E = _dwE; if(!E || E.tb !== "arch") return false;
   const T = E.tmp, btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
-  const sq = btn(E.ortho ? "⊞ Square" : "∕ Free", "_dwE.ortho=!_dwE.ortho;dwEdModeHint()");
+  const sq = typeof dwAngSel === "function" ? dwAngSel() : btn(E.ortho ? "⊞ Square" : "∕ Free", "_dwE.ortho=!_dwE.ortho;dwEdModeHint()");   // v319: the angle lock
   switch(E.mode){
     case "select":
       if(!dwHasArch(E.d) && E.canEdit) dwEdHint(`<span>Start with the walls: choose <b>Wall</b> and tap the corners — or type the lengths.</span>${btn("Walls", "dwSetMode('wall')", "pri")}${btn("Rectangle room", "dwAWallShape('rect',1)")}`);
@@ -946,6 +965,7 @@ function dwArchPropsHTML(obj){
       ${sep ? "" : _dwFld("Height (m)", _dwAInp("h", Number(obj.h) > 0 ? obj.h : 3, "number"))}</div>
       ${sep ? "" : `<div class="dw-sh" style="margin-top:10px">Drawn line</div>${_dwAChips("j", obj.j || "c", [["c", "Centre"], ["r", "Right face"], ["l", "Left face"]])}
       <div class="dw-sh" style="margin-top:10px">Dimension chain</div>${_dwAChips("dm", String(Number(obj.dm) || 0), [["0", "None"], ["1", "Left side"], ["-1", "Right side"]])}`}</div>
+      ${sep || obj.ty === "glass" || typeof dwWallColHTML !== "function" ? "" : dwWallColHTML(obj)}
       ${ops.length ? `<div class="dw-sec"><div class="dw-sh">In this wall</div><div class="dw-list">${ops.map(o => `<button type="button" class="dw-li" onclick="dwASelect('open',${jsArg(o.id)})"><b>${_dwEsc(o.tag || "")}</b><span>${_dwEsc(o.k === "win" ? "Window" : "Door")} · ${dwFmtM(Number(o.wd) || 0)} m</span></button>`).join("")}</div></div>` : ""}
       ${ed ? `<div class="dw-acts">${sep ? "" : `<button type="button" class="btn btn-sm btn-secondary" onclick="dwAOpenAdd('door')">+ Door</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwAOpenAdd('win')">+ Window</button>`}
         <button type="button" class="btn btn-sm btn-secondary" onclick="dwAWallSplit()">✂ Split</button>${del}</div>` : ""}</div>`;

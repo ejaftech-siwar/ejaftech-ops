@@ -95,7 +95,7 @@ function _dw3pHook(){
     dwArchPropsHTML = function(obj){
       const h = _dw3pArchProps(obj), E = _dwE;
       if(!E || !E.sel || E.sel.t !== "open" || !obj || obj.k === "win") return h;
-      const mark = `<div class="dw-sec"><div class="dw-sh">Position</div>`, add = dw3pDoorHTML(obj);
+      const mark = `<div class="dw-sec"><div class="dw-sh">Position</div>`, add = dw3pDoorHTML(obj) + (typeof dw3pDoorOpHTML === "function" ? dw3pDoorOpHTML(obj) : "");
       return add && h.includes(mark) ? h.replace(mark, add + mark) : h;
     };
   }
@@ -703,6 +703,221 @@ window.dw3pAddRf = function(zid){
   if(typeof saveToast === "function") saveToast("Raised floor added ✓");
 };
 
+// ── v319: a door set fitted to its door ─────────────────────────────────────
+// The 3D view puts each part of a door set where an installer would fit it on
+// the real door: the entry reader on the outside face beside the lock side of
+// the frame, the exit reader or exit button inside, the break glass beside it,
+// the maglock and the door contact at the head of the frame. Heights are to
+// the centre of each device. Outside is the side the leaf does not swing to.
+const DW_DOOR_FIT = {rdr:1.1, rex:1.1, bg:1.2, jamb:0.15, step:0.15};
+const _DW3P_DH = {acs_reader:0.12, acs_bio:0.17, acs_rex:0.086, acs_bg:0.086, acs_lock:0.03, acs_dc:0.08};
+const _DW3P_DD = {acs_reader:0.02, acs_bio:0.04, acs_rex:0.02, acs_bg:0.03, acs_lock:0.04, acs_dc:0.012};
+// The door a set belongs to: the one it is linked to, else the nearest free
+// door within 1 m of it.
+function dwDoorSetHost(it, d){
+  if(!it || !d || typeof dwArchModel !== "function" || !dwUpm(d) || !(d.opens || []).length) return null;
+  const m = dwArchModel(d), u = dwUpm(d), p = it.p || {};
+  if(p.host){ const oi = m.O.get(p.host); if(oi && oi.o.k !== "win") return oi; }
+  let best = null, bd = 1.0 * u;
+  for(const oi of m.O.values()){
+    if(oi.o.k === "win" || (oi.o.acs && oi.o.acs !== it.id)) continue;
+    const c = _dwaPt(oi.r, (oi.s0 + oi.s1) / 2, (oi.r.L - oi.r.R) / 2), dd = Math.hypot(c[0] - it.x, c[1] - it.y);
+    if(dd <= bd){ bd = dd; best = oi; }
+  }
+  return best;
+}
+// Every part of a set in world terms: {k, x, y (drawing units), z (m, the
+// model's top), rot (radians, the way its face looks)}.
+function dwDoorSetFit(it, d){
+  const u = dwUpm(d); if(!u || !it) return null;
+  const o = dwDoorOpts(it), oi = dwDoorSetHost(it, d);
+  let r, s0, s1, sw, hg, st, ht;
+  if(oi){ r = oi.r; s0 = oi.s0; s1 = oi.s1; sw = Number(oi.o.sw) === -1 ? -1 : 1; hg = oi.o.hg; st = oi.o.st || "single"; ht = Number(oi.o.ht) > 0 ? Number(oi.o.ht) : 2.1; }
+  else {
+    // no door drawn: a 0.9 m door in a 0.2 m wall, centred on the set
+    const a = (Number(it.a) || 0) * Math.PI / 180, out = [Math.cos(a), Math.sin(a)], nrm = [-out[0], -out[1]], dir = [nrm[1], -nrm[0]];
+    const W = 0.9 * u, h = 0.1 * u;
+    r = {w:{a:[it.x - dir[0] * W / 2, it.y - dir[1] * W / 2]}, dir, nrm, L:h, R:h};
+    s0 = 0; s1 = W; sw = 1; hg = ""; st = "single"; ht = 2.1;
+  }
+  // the lock side: opposite the hinges of a single leaf
+  const latchHi = st === "single" ? hg !== "b" : true, jt = latchHi ? s1 : s0, away = latchHi ? 1 : -1;
+  const vOut = sw > 0 ? -r.R : r.L, vIn = sw > 0 ? r.L : -r.R, nOut = sw > 0 ? -1 : 1;   // along r.nrm
+  const ang = k => Math.atan2(r.nrm[1] * k, r.nrm[0] * k);
+  const rdr = o.bio ? "acs_bio" : "acs_reader", parts = [];
+  const put = (k, t, side, zc) => {
+    const n = side === "out" ? nOut : -nOut, v = (side === "out" ? vOut : vIn) + n * (_DW3P_DD[k] || 0.02) / 2 * u, P = _dwaPt(r, t, v);
+    parts.push({k, x:P[0], y:P[1], z:zc + (_DW3P_DH[k] || 0.1) / 2, rot:ang(n), side});
+  };
+  const along = m => jt + away * m * u;
+  if(o.rOut) put(rdr, along(DW_DOOR_FIT.jamb), "out", DW_DOOR_FIT.rdr);
+  let slot = DW_DOOR_FIT.jamb;
+  if(o.rIn){ put(rdr, along(slot), "in", DW_DOOR_FIT.rdr); slot += DW_DOOR_FIT.step; }
+  if(o.rex){ put("acs_rex", along(slot), "in", DW_DOOR_FIT.rex); slot += DW_DOOR_FIT.step; }
+  if(o.bg) put("acs_bg", along(slot), "in", DW_DOOR_FIT.bg);
+  // the maglock on the inside face at the head, its armature on the leaf's lock side
+  if(o.lock){
+    const k = "acs_lock", n = -nOut, v = vIn + n * (_DW3P_DD[k] / 2) * u, P = _dwaPt(r, jt - away * 0.15 * u, v);
+    parts.push({k, x:P[0], y:P[1], z:ht - 0.02, rot:ang(n), side:"in", along:Math.atan2(r.dir[1], r.dir[0])});
+  }
+  // the door contact in the head of the frame, near the lock side
+  if(o.dc){
+    const k = "acs_dc", P = _dwaPt(r, jt - away * 0.08 * u, (vIn + vOut) / 2 + (vIn - vOut) * 0.3);
+    parts.push({k, x:P[0], y:P[1], z:ht, rot:ang(-nOut), side:"head"});
+  }
+  return {parts, host:oi ? oi.o.id : "", ht};
+}
+// A door set placed by hand near a door joins it (within 1 m).
+function dwDoorSetLinkNear(it, d){
+  if(!it || !d || it.p && it.p.host) return null;
+  const oi = dwDoorSetHost(it, d);
+  if(!oi || oi.o.acs) return null;
+  it.p = it.p || {}; it.p.host = oi.o.id; oi.o.acs = it.id;
+  if(typeof dwArchSync === "function") dwArchSync(d);
+  return oi.o;
+}
+window.dwDoorSetToNearest = function(){
+  const E = _dwE; if(!E || !E.canEdit || !E.sel || E.sel.t !== "item") return;
+  const it = E.d.items.find(x => x.id === E.sel.id); if(!it) return;
+  const oi = dwDoorSetHost(it, E.d);
+  if(!oi || oi.o.acs){ toast("No free door within 1 m — move the set next to a door first"); return; }
+  dwEdBegin();
+  const o = dwDoorSetLinkNear(it, E.d);
+  dwEdChanged(); dwEdPanel();
+  if(o) saveToast(`On ${o.tag || "the door"} ✓`);
+};
+// In a door set's panel: where it sits.
+function dw3pDoorSetHTML(it){
+  const E = _dwE, K = it && dwKind(it.k);
+  if(!E || !K || !K.door || !dwUpm(E.d)) return "";
+  const p = it.p || {}, host = p.host && (E.d.opens || []).find(o => o.id === p.host);
+  if(host) return `<div class="dw-sec"><div class="dw-sh">Door</div><div class="dw-note">Fitted on <b>${_dwEsc(host.tag || "the door")}</b>: entry reader outside on the lock side at 1.1 m, exit devices inside, maglock and contact at the head. It follows the door if the door moves.</div></div>`;
+  const near = dwDoorSetHost(it, E.d);
+  return `<div class="dw-sec"><div class="dw-sh">Door</div><div class="dw-note">${near && !near.o.acs ? `Shown on ${_dwEsc(near.o.tag || "the nearest door")} in 3D.` : "No door drawn here: 3D shows a 0.9 m door around the set."}</div>
+    ${E.canEdit && near && !near.o.acs ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDoorSetToNearest()">Put on ${_dwEsc(near.o.tag || "the nearest door")}</button></div>` : ""}</div>`;
+}
+
+// ── v319: wall colours ──────────────────────────────────────────────────────
+// A colour for each wall, or one for every wall of a type in this drawing.
+// Seen in 3D and in the 3D export; the 2D plan keeps the standard hatch.
+const DW_WALL_COL = {
+  "9010":["RAL 9010 pure white", "#F1ECE1"],
+  "9016":["RAL 9016 traffic white", "#F1F0EA"],
+  "7035":["RAL 7035 light grey", "#CBD0CC"],
+  "1015":["RAL 1015 light ivory (beige)", "#E6D2B5"],
+  "1013":["RAL 1013 oyster white", "#E3D9C6"],
+  "conc":["Fair-faced concrete grey", "#A8A9A4"],
+  "brick":["Red brick", "#A9573F"],
+  "block":["Block, unpainted", "#BDB8AE"],
+  "7016":["RAL 7016 anthracite grey", "#383E42"]};
+function _dwWallColHex(v){
+  if(DW_WALL_COL[v]) return DW_WALL_COL[v][1];
+  return _dw3pHex(v);
+}
+// The colour a wall shows in 3D: its own, else its type's in this drawing,
+// else the standard one.
+function dwWallCol(w, d){
+  const ty = w && (w.ty || "int"), base = (DW_WALL[ty] || DW_WALL.int).c3 || "#F4F1EB";
+  if(!w || ty === "glass" || ty === "sep") return base;
+  return _dwWallColHex(w.col) || _dwWallColHex(d && d.wcol && d.wcol[ty]) || base;
+}
+function _dwWallColName(v){ return DW_WALL_COL[v] ? DW_WALL_COL[v][0] : _dw3pHex(v) ? "colour " + _dw3pHex(v).toUpperCase() : ""; }
+function dwWallColHTML(w){
+  const E = _dwE; if(!E || !w) return "";
+  const d = E.d, ty = w.ty || "int", ed = E.canEdit, own = w.col ? (DW_WALL_COL[w.col] ? w.col : "custom") : "";
+  const tdef = d.wcol && d.wcol[ty], tlb = (DW_WALL[ty] || DW_WALL.int).lb.toLowerCase();
+  const stdName = tdef ? _dwWallColName(tdef) + ` (all ${tlb}s)` : "standard";
+  const opts = [["", `As the others (${stdName})`]].concat(Object.keys(DW_WALL_COL).map(k => [k, DW_WALL_COL[k][0]]), [["custom", "Other colour…"]]);
+  const sel = `<select aria-label="Wall colour" ${ed ? `onchange="dwWallColSet(this.value)"` : "disabled"}>${opts.map(x => `<option value="${x[0]}" ${x[0] === own ? "selected" : ""}>${_dwEsc(x[1])}</option>`).join("")}</select>`;
+  const pick = own === "custom" ? `<input type="color" aria-label="Wall colour" value="${_dwEsc(_dw3pHex(w.col) || "#E6D2B5")}" ${ed ? `onchange="dwWallColSet(this.value)"` : "disabled"}>` : "";
+  const sw = `<span style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #9AA1A8;vertical-align:-2px;background:${dwWallCol(w, d)}"></span>`;
+  return `<div class="dw-sec"><div class="dw-sh">Colour ${sw}</div><div class="dw-grid2">${_dwFld("This wall", sel)}${pick ? _dwFld("Pick", pick) : ""}</div>
+    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwWallColAll()">Use for all ${_dwEsc(tlb)}s</button>${tdef ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwWallColAll(1)">Standard for all ${_dwEsc(tlb)}s</button>` : ""}</div>` : ""}
+    <div class="dw-note">Seen in 3D and the 3D export. The plan keeps the standard wall hatch.</div></div>`;
+}
+window.dwWallColSet = function(v){
+  const E = _dwE, w = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !w || !E.sel || E.sel.t !== "wall") return;
+  const s = String(v || "");
+  if(s !== "" && s !== "custom" && !DW_WALL_COL[s] && !_dw3pHex(s)) return;
+  dwEdBegin();
+  if(s === "") delete w.col;
+  else if(s === "custom") w.col = _dwWallColHex(w.col) || "#E6D2B5";      // the picker starts on the colour it had
+  else w.col = s;
+  dwEdChanged(); dwEdPanel();
+};
+// The selected wall's colour for every wall of its type (or back to standard).
+window.dwWallColAll = function(clear){
+  const E = _dwE, w = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !w || !E.sel || E.sel.t !== "wall") return;
+  const d = E.d, ty = w.ty || "int";
+  if(ty === "glass" || ty === "sep") return;
+  dwEdBegin();
+  d.wcol = d.wcol || {};
+  if(clear){ delete d.wcol[ty]; }
+  else { const c = w.col || (d.wcol[ty]) || ""; if(c) d.wcol[ty] = c; else delete d.wcol[ty]; }
+  (d.walls || []).forEach(x => { if((x.ty || "int") === ty) delete x.col; });
+  if(!Object.keys(d.wcol).length) delete d.wcol;
+  dwEdChanged(); dwEdPanel();
+  if(typeof saveToast === "function") saveToast(clear ? "Standard colour for all of them ✓" : "Same colour for all of them ✓");
+};
+
 // The last function of this file: APP_PARTS waits for it.
+
+// ── v320: doors open or closed in 3D ────────────────────────────────────────
+// o.op: this door's angle (0 closed … 90 fully open); d.dop: the drawing's
+// angle for every door that has none of its own. Neither set = 90°, as before.
+// Someone who may not edit the drawing can still turn the doors in the 3D
+// view (S.opt.dop); that stays in the view and is not saved.
+function _dwDoorAngN(v){ if(v === "" || v == null) return null; const n = Number(v); return isFinite(n) ? Math.max(0, Math.min(90, Math.round(n))) : null; }
+function dwDoorAngAll(d){
+  const S = typeof _dw3 !== "undefined" ? _dw3 : null;
+  if(S && S.d === d && S.opt && _dwDoorAngN(S.opt.dop) != null) return _dwDoorAngN(S.opt.dop);
+  const v = _dwDoorAngN(d && d.dop); return v != null ? v : 90;
+}
+function dwDoorOpenAng(o, d){ const v = _dwDoorAngN(o && o.op); return v != null ? v : dwDoorAngAll(d); }
+function _dw3pHasLeaves(d){ return (d.opens || []).some(o => o.k !== "win" && (o.st || "single") !== "open" && o.st !== "slide"); }
+function dw3pDoorBarHTML(S){
+  if(!S || !S.d || !_dw3pHasLeaves(S.d)) return "";
+  const a = dwDoorAngAll(S.d);
+  return `<button type="button" class="${a > 0 ? "on" : ""}" onclick="dw3dDoorToggle()" aria-label="Open or close the doors">🚪 ${a > 0 ? "Doors open " + a + "°" : "Doors closed"}</button><input type="range" class="dw3-cut" min="0" max="90" step="5" value="${a}" aria-label="Door opening angle" onchange="dw3dDoorAng(this.value)">`;
+}
+window.dw3dDoorAng = function(v){
+  const S = typeof _dw3 !== "undefined" ? _dw3 : null; if(!S || !S.d) return;
+  const n = _dwDoorAngN(v); if(n == null) return;
+  const E = S.E;
+  if(E && E.canEdit && E.d === S.d){
+    dwEdBegin();
+    if(n === 90) delete S.d.dop; else S.d.dop = n;
+    if(S.opt) delete S.opt.dop;
+    dwEdChanged();
+  } else S.opt.dop = n;
+  if(n > 0) S.lastDop = n;
+  _dw3Bar(); _dw3Build(); _dw3Need();
+};
+window.dw3dDoorToggle = function(){
+  const S = typeof _dw3 !== "undefined" ? _dw3 : null; if(!S || !S.d) return;
+  const a = dwDoorAngAll(S.d);
+  if(a > 0){ S.lastDop = a; window.dw3dDoorAng(0); }
+  else window.dw3dDoorAng(S.lastDop > 0 ? S.lastDop : 90);
+};
+const DW_DOOR_OP = [["", "As the drawing"], ["0", "Closed"], ["15", "15°"], ["30", "30°"], ["45", "45°"], ["60", "60°"], ["75", "75°"], ["90", "Fully open (90°)"]];
+function dw3pDoorOpHTML(o){
+  const E = _dwE; if(!E || !o || o.k === "win" || (o.st || "single") === "open" || o.st === "slide") return "";
+  const own = _dwDoorAngN(o.op), ed = E.canEdit, all = dwDoorAngAll(E.d);
+  const opts = DW_DOOR_OP.slice(); if(own != null && !opts.some(x => x[0] === String(own))) opts.push([String(own), own + "°"]);
+  const sel = `<select aria-label="Door open in 3D" ${ed ? `onchange="dw3pDoorOp(this.value)"` : "disabled"}>${opts.map(x => `<option value="${x[0]}" ${x[0] === (own == null ? "" : String(own)) ? "selected" : ""}>${_dwEsc(x[0] === "" ? x[1] + " (" + (all > 0 ? all + "°" : "closed") + ")" : x[1])}</option>`).join("")}</select>`;
+  return `<div class="dw-sec"><div class="dw-sh">Open in 3D</div>${_dwFld("Leaf", sel)}<div class="dw-note">How far the leaf stands open in the 3D view and its pictures and PDF sheets. The plan always shows the full swing.</div></div>`;
+}
+window.dw3pDoorOp = function(v){
+  const E = _dwE, o = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !o || !E.sel || E.sel.t !== "open" || o.k === "win") return;
+  const n = _dwDoorAngN(v);
+  if(v !== "" && n == null) return;
+  dwEdBegin();
+  if(n == null) delete o.op; else o.op = n;
+  dwEdChanged(); dwEdPanel();
+};
+
 function _dw3pReady(){ return true; }
-Object.assign(window, {dw3pDoorCol:window.dw3pDoorCol, dw3pTool:window.dw3pTool, dw3pAddRf:window.dw3pAddRf});
+Object.assign(window, {dw3pDoorCol:window.dw3pDoorCol, dw3pTool:window.dw3pTool, dw3pAddRf:window.dw3pAddRf, dwWallColSet:window.dwWallColSet, dwWallColAll:window.dwWallColAll, dwDoorSetToNearest:window.dwDoorSetToNearest, dw3dDoorAng:window.dw3dDoorAng, dw3dDoorToggle:window.dw3dDoorToggle, dw3pDoorOp:window.dw3pDoorOp});

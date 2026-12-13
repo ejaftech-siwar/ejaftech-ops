@@ -71,8 +71,9 @@ window.dwOpen = async function(id, opt){
   try{ view = JSON.parse(localStorage.getItem(_dwViewKey(id)) || "{}"); }catch(e){}
   _dwE = {id, d, baseAt:src.updatedAt || "", dirty:false, mode:"select", place:null, sel:null, tmp:null, hover:null,
     undo:[], redo:[], s:1, tx:0, ty:0, ptr:new Map(), g:null, bg:null, bgErr:"", lastTap:null,
-    canEdit:dwCanEdit(), ortho:true, zoneShape:"poly", zoneType:"zone", cableType:"",
+    canEdit:dwCanEdit(), ortho:true, zoneShape:"poly", zoneType:"zone", cableType:"", angLock:"90", dragPlace:true,
     view:Object.assign({cov:true, cab:true, tray:true, lbl:true, status:false, bg:true, zones:true, notes:true, sys:{}, lay:{}, arch:{}}, view)};
+  dwPrefsLoad(_dwE);                             // v319: angle lock and drag-to-place, kept on this device
   if(typeof dwBuildInit === "function") dwBuildInit(_dwE);
   document.body.classList.add("dw-lock");
   dwEdBuild();
@@ -444,6 +445,18 @@ function dwEdRenderSel(){
 // Work in progress: the cable or zone being drawn, a measurement.
 function dwEdRenderTmp(){
   const E = _dwE; if(!E || !E.els) return;
+  _dwEdRenderTmpRun();
+  const m = _dwDragMarkSVG();                     // v319: the aim mark while a finger drags a point
+  if(m) E.els.tmp.innerHTML += m;
+}
+// v319: the length of the segment being drawn, its angle, and the run so far.
+function dwLiveLenTxt(a, b, total, u){
+  const seg = Math.hypot(b[0] - a[0], b[1] - a[1]), ang = dwRound(((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI) + 360) % 360, 1);
+  const f = v => u ? dwFmtLen(v / u) + " m" : _dwN(v) + " units";
+  return `${f(seg)} · ${ang === 360 ? 0 : ang}°` + (total > seg * 1.0001 ? ` · total ${f(total)}` : "");
+}
+function _dwEdRenderTmpRun(){
+  const E = _dwE; if(!E || !E.els) return;
   const g = E.els.tmp, T = E.tmp, o = dwOrigin(E.d), px = 1 / E.s;
   if(typeof dwArchOwnsTmp === "function" && dwArchOwnsTmp()){ g.innerHTML = dwArchTmpSVG(); return; }
   if(E.tb === "cad" && typeof dwCadTmpSVG === "function"){ g.innerHTML = dwCadTmpSVG(); return; }
@@ -465,8 +478,9 @@ function dwEdRenderTmp(){
   const parts = [`<path d="${dd}" fill="${T.kind === "zone" ? "rgba(198,40,40,.08)" : "none"}" stroke="${col}" stroke-width="2.5" stroke-dasharray="8 5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`];
   for(let i = 0; i < T.pts.length; i += 2) parts.push(`<circle cx="${_dwN(T.pts[i] - o[0])}" cy="${_dwN(T.pts[i + 1] - o[1])}" r="${_dwN(5 * px)}" fill="${col}" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`);
   if(T.kind === "measure" || T.kind === "cable" || T.kind === "tray" || T.kind === "cal"){
-    const L = dwPolyLen(pts), u = dwUpm(E.d);
-    const txt = T.kind === "cal" ? "" : u ? dwFmtLen(L / u) + " m" : _dwN(L) + " units";
+    const L = dwPolyLen(pts), u = dwUpm(E.d), n = pts.length;
+    const live = E.hover && n > T.pts.length && n >= 4;
+    const txt = T.kind === "cal" ? "" : live ? dwLiveLenTxt([pts[n - 4], pts[n - 3]], [pts[n - 2], pts[n - 1]], L, u) : u ? dwFmtLen(L / u) + " m" : _dwN(L) + " units";
     if(txt && pts.length >= 4) parts.push(_dwTextSVG(txt, pts[pts.length - 2] - o[0] + 10 * px, pts[pts.length - 1] - o[1] + 10 * px, 14 * px, 0, "l", "b", col, true, true));
   }
   g.innerHTML = parts.join("");
@@ -715,14 +729,86 @@ function _dwSnapItem(w){
   });
   return best;
 }
-// Square routes: within 8° of horizontal or vertical, the segment straightens.
+// v319: the angle lock. A new segment keeps to 0°/90° (the default), to every
+// 45° or every 15°, or goes free. Walls, cables, gas pipes, trays, conduits,
+// zones and the CAD Line tool all follow it.
+const DW_ANG_LOCK = [["90", "0° / 90°"], ["45", "Every 45°"], ["15", "Every 15°"], ["free", "Free"]];
+const _DW_PREF_KEY = "girek.dw.prefs";
+function dwPrefsLoad(E){
+  let p = {};
+  try{ p = JSON.parse(localStorage.getItem(_DW_PREF_KEY) || "{}") || {}; }catch(e){}
+  if(DW_ANG_LOCK.some(x => x[0] === p.ang)) E.angLock = p.ang;
+  if(p.drag === false) E.dragPlace = false;
+  E.ortho = E.angLock !== "free";
+}
+function _dwPrefsKeep(){
+  const E = _dwE; if(!E) return;
+  try{ localStorage.setItem(_DW_PREF_KEY, JSON.stringify({ang:E.angLock, drag:E.dragPlace !== false})); }catch(e){}
+}
+function dwAngStep(){
+  const E = _dwE; if(!E) return 0;
+  const v = E.angLock == null ? (E.ortho === false ? "free" : "90") : E.angLock;
+  if(E.ortho === false || v === "free") return 0;
+  return Number(v) > 0 ? Number(v) : 90;
+}
+// The point on the nearest locked direction from `from`, at the same distance.
+function dwAngSnap(from, p, step){
+  const st = step == null ? dwAngStep() : step;
+  if(!(st > 0) || !from) return p;
+  const dx = p[0] - from[0], dy = p[1] - from[1], L = Math.hypot(dx, dy);
+  if(!(L > 0)) return p;
+  const a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI / st) * st * Math.PI / 180;
+  const c = Math.abs(Math.cos(a)) < 1e-12 ? 0 : Math.cos(a), s = Math.abs(Math.sin(a)) < 1e-12 ? 0 : Math.sin(a);
+  return [from[0] + c * L, from[1] + s * L];
+}
+window.dwSetAngLock = function(v){
+  const E = _dwE; if(!E || !DW_ANG_LOCK.some(x => x[0] === v)) return;
+  E.angLock = v; E.ortho = v !== "free";
+  _dwPrefsKeep();
+  dwEdRenderTmp(); dwEdModeHint();
+};
+window.dwSetDragPlace = function(on){
+  const E = _dwE; if(!E) return;
+  E.dragPlace = !!on; _dwPrefsKeep(); dwEdModeHint();
+  if(typeof toast === "function") toast(E.dragPlace ? "Drag with one finger to place the next point" : "Tap to place each point (one finger pans)");
+};
+// The angle lock and the drag switch for every hint bar that draws lines.
+function dwAngSel(){
+  const E = _dwE; if(!E) return "";
+  const v = E.angLock == null ? (E.ortho === false ? "free" : "90") : (E.ortho === false ? "free" : E.angLock);
+  const sel = `<select aria-label="Angle lock" title="Angle lock" onchange="dwSetAngLock(this.value)">${DW_ANG_LOCK.map(x => `<option value="${x[0]}" ${x[0] === v ? "selected" : ""}>📐 ${x[1]}</option>`).join("")}</select>`;
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const drag = touch ? `<button type="button" title="Drag to place, or tap only" onclick="dwSetDragPlace(${E.dragPlace === false ? "true" : "false"})">${E.dragPlace === false ? "👆 Tap" : "☝ Drag"}</button>` : "";
+  return sel + drag;
+}
+// Cables, pipes, trays and zones keep to the angle lock.
 function _dwOrtho(pts, p){
-  const E = _dwE;
-  if(!E.ortho || pts.length < 2) return p;
-  const lx = pts[pts.length - 2], ly = pts[pts.length - 1], dx = p[0] - lx, dy = p[1] - ly, t = Math.tan(8 * Math.PI / 180);
-  if(Math.abs(dy) <= Math.abs(dx) * t) return [p[0], ly];
-  if(Math.abs(dx) <= Math.abs(dy) * t) return [lx, p[1]];
-  return p;
+  if(pts.length < 2) return p;
+  return dwAngSnap([pts[pts.length - 2], pts[pts.length - 1]], p);
+}
+// v319: drawing with one finger. While a line is being drawn on a phone, one
+// finger drags the next point (shown a little above the finger so it stays in
+// sight) and lifting places it. Two fingers still pan and zoom.
+const DW_DRAG_LIFT = 70;
+function _dwDragDrawing(){
+  const E = _dwE; if(!E || !E.canEdit || E.dragPlace === false) return false;
+  const T = E.tmp, n = T && T.pts ? T.pts.length : 0;
+  if(E.tb === "cad") return !!(E.kt && E.kt.k === "cline" && E.kt.pts && E.kt.pts.length && typeof DW_KMODES !== "undefined" && DW_KMODES.has(E.mode));
+  if(E.tb === "arch") return !!(T && n && ((E.mode === "wall" && (T.kind === "wall" || T.kind === "wrect")) || (E.mode === "dim" && T.kind === "dim" && n < 4) || (E.mode === "grid" && T.kind === "grid")));
+  return !!(T && n && ((E.mode === "cable" && T.kind === "cable") || (E.mode === "tray" && T.kind === "tray") || (E.mode === "measure" && T.kind === "measure") || (E.mode === "zone" && T.kind === "zone")));
+}
+function _dwDragHover(g, p){
+  const E = _dwE, w = dwS2W(p[0], p[1] - DW_DRAG_LIFT);
+  g.lw = w; g.lp = [p[0], p[1] - DW_DRAG_LIFT];
+  if(E.tb === "cad" && typeof dwCadHover === "function") dwCadHover(w);
+  else { E.hover = w; dwEdRenderTmp(); }
+}
+// The aim mark above the finger.
+function _dwDragMarkSVG(){
+  const E = _dwE, g = E && E.g;
+  if(!g || g.k !== "dplace" || !g.lw) return "";
+  const o = dwOrigin(E.d), px = 1 / E.s, x = g.lw[0] - o[0], y = g.lw[1] - o[1], r = 12 * px, N = _dwN;
+  return `<g class="dw-aim"><circle cx="${N(x)}" cy="${N(y)}" r="${N(r)}" fill="none" stroke="#1565C0" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="M${N(x - r * 1.6)} ${N(y)}H${N(x - r * 0.4)}M${N(x + r * 0.4)} ${N(y)}H${N(x + r * 1.6)}M${N(x)} ${N(y - r * 1.6)}V${N(y - r * 0.4)}M${N(x)} ${N(y + r * 0.4)}V${N(y + r * 1.6)}" stroke="#1565C0" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`;
 }
 function _dwDown(ev){
   const E = _dwE; if(!E) return;
@@ -740,6 +826,7 @@ function _dwDown(ev){
   const w = dwS2W(p[0], p[1]);
   const g = {k:"tap", sx:p[0], sy:p[1], w, moved:false, tx0:E.tx, ty0:E.ty, mouse:ev.pointerType === "mouse", mid:ev.button === 1};
   if(g.mid){ g.k = "pan"; g.moved = true; }
+  else if(!g.mouse && _dwDragDrawing()){ g.k = "dplace"; }       // v319
   else if(E.mode === "select" && E.canEdit){
     const h = _dwHitHandle(p);
     if(h){ g.k = /^a/.test(h.k) ? "ahdl" : h.k === "rot" ? "rot" : "vtx"; g.h = h; }
@@ -775,6 +862,7 @@ function _dwMove(ev){
   }
   const dx = p[0] - g.sx, dy = p[1] - g.sy;
   if(!g.moved && Math.hypot(dx, dy) < (g.mouse ? 4 : 8)) return;
+  if(g.k === "dplace"){ g.moved = true; _dwDragHover(g, p); return; }     // v319
   const w = dwS2W(p[0], p[1]);
   if(!g.moved){
     g.moved = true;
@@ -811,7 +899,7 @@ function _dwUp(ev){
   }
   if(E.ptr.size > 0) return;
   E.g = null;
-  if(ev.type === "pointercancel"){ if(g.k === "cbox" || g.k === "cdrag"){ E.ct = null; dwEdRenderTmp(); } if(g.began){ dwEdChanged(); } return; }
+  if(ev.type === "pointercancel"){ if(g.k === "cbox" || g.k === "cdrag"){ E.ct = null; dwEdRenderTmp(); } if(g.k === "dplace"){ E.hover = null; dwEdRenderTmp(); } if(g.began){ dwEdChanged(); } return; }
   if(!g.moved){
     if(g.k === "ahdl") return;
     if(g.k === "vtx" && g.h && g.h.k === "vtx") return _dwRemoveVertex(g.h);
@@ -819,6 +907,13 @@ function _dwUp(ev){
     return _dwTap(g);
   }
   if(g.k === "cbox"){ dwCadBoxEnd(g); return; }
+  if(g.k === "dplace"){                            // v319: lifting the finger places the point it aimed at
+    if(!g.lw) return;
+    E.lastTap = null;
+    _dwTap({k:"tap", sx:g.lp[0], sy:g.lp[1], w:g.lw, moved:false, mouse:false, drag:true});
+    E.lastTap = null;
+    return;
+  }
   if(g.began){
     if(g.k === "cdrag") dwCadDragEnd(g);
     if(g.k === "vtx") _dwVertexDone(g);
@@ -958,6 +1053,30 @@ function dwAddTmpPoint(kind, w, raw){
   E.hover = null;
   dwEdRenderTmp(); dwEdModeHint();
 }
+// v319: a typed length for a cable, gas pipe, tray or conduit, as walls have.
+function dwTmpLenHTML(T){
+  const E = _dwE;
+  if(!E || !E.canEdit || !T || !T.pts || !T.pts.length || !dwUpm(E.d) || !["cable", "tray"].includes(T.kind)) return "";
+  const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
+  const key = `onkeydown="if(event.key==='Enter'){event.preventDefault();dwTmpBy(null)}"`;
+  return `<span class="dw-num">Length <input id="dwTLen" inputmode="decimal" autocomplete="off" placeholder="m" ${key}> ∠ <input id="dwTAng" inputmode="decimal" autocomplete="off" placeholder="${dwRound(T.lastAng || 0, 1)}°" ${key}></span>
+    ${btn("→", "dwTmpBy(0)")}${btn("↑", "dwTmpBy(90)")}${btn("←", "dwTmpBy(180)")}${btn("↓", "dwTmpBy(270)")}${btn("✓", "dwTmpBy(null)")}`;
+}
+window.dwTmpBy = function(ang){
+  const E = _dwE, T = E && E.tmp;
+  if(!T || !["cable", "tray"].includes(T.kind) || !T.pts.length) return;
+  const u = dwUpm(E.d); if(!u) return toast("The drawing needs a scale first");
+  const el = document.getElementById("dwTLen"), L = parseFloat(String(el ? el.value : "").replace(",", "."));
+  if(!(L > 0)){ toast("Type the length in metres"); if(el) el.focus(); return; }
+  let a = ang;
+  if(a == null){ const e2 = document.getElementById("dwTAng"), v = parseFloat(String(e2 ? e2.value : "").replace(",", ".")); a = isFinite(v) ? v : (T.lastAng || 0); }
+  const r = a * Math.PI / 180, last = [T.pts[T.pts.length - 2], T.pts[T.pts.length - 1]];
+  const c = Math.abs(Math.cos(r)) < 1e-12 ? 0 : Math.cos(r), sn = Math.abs(Math.sin(r)) < 1e-12 ? 0 : Math.sin(r);
+  dwAddTmpPoint(T.kind, [last[0] + c * L * u, last[1] + sn * L * u], true);
+  if(E.tmp) E.tmp.lastAng = a;
+  dwEdModeHint();
+  setTimeout(() => { const e = document.getElementById("dwTLen"); if(e) e.focus(); }, 30);
+};
 window.dwUndoPoint = function(){
   const E = _dwE; if(!E || !E.tmp) return;
   if(typeof DW_ATMP !== "undefined" && DW_ATMP.has(E.tmp.kind)) return dwArchUndoPoint();
@@ -1042,6 +1161,7 @@ function dwPlaceAt(w){
   d.items.push(it);
   // linked only once it is in the list: the sync drops links to missing items
   if(onDoor){ it.p.host = onDoor.id; onDoor.acs = it.id; dwArchSync(d); }
+  else if(K.door && typeof dwDoorSetLinkNear === "function") onDoor = dwDoorSetLinkNear(it, d);   // v319: the nearest free door within 1 m
   E.sel = {t:"item", id:it.id};
   dwEdChanged();
   dwEdHint(`<b>${_dwEsc(it.tag)}</b> placed${it.p.pole ? " on the pole" : onDoor ? " on " + _dwEsc(onDoor.tag || "the door") : ""} — tap again for another, turn it with the round handle, or <button type="button" onclick="dwSetMode('select');dwEdPanel()">Done</button>`);
@@ -1187,8 +1307,8 @@ function dwEdModeHint(){
     case "cable": {
       const L = T && T.pts.length >= 4 ? dwPolyLen(T.pts) : 0;
       dwEdHint(`${typeof dwCbHintSel === "function" ? dwCbHintSel() : `<select onchange="_dwE.cableType=this.value;dwEdRenderTmp()">${Object.keys(DW_CABLES).map(k => `<option value="${k}" ${k === E.cableType ? "selected" : ""}>${DW_CABLES[k].lb}</option>`).join("")}</select>`}
-        ${T && T.pts.length ? `<span>${T.pts.length / 2} pt${L && u ? " · " + dwFmtLen(L / u) + " m" : ""}</span>` : `<span>Tap a device or the plan to start</span>`}
-        ${btn(E.ortho ? "⊞ Square" : "∕ Free", "_dwE.ortho=!_dwE.ortho;dwEdModeHint()")}
+        ${T && T.pts.length ? `<span>${T.pts.length / 2} pt${L && u ? " · " + dwFmtLen(L / u) + " m" : ""}</span>${dwTmpLenHTML(T)}` : `<span>Tap a device or the plan to start</span>`}
+        ${dwAngSel()}
         ${T && T.pts.length ? btn("↶ Point", "dwUndoPoint()") : ""}
         ${T && T.pts.length >= 4 ? btn("Finish", "dwFinishTmp()", "pri") : ""}
         ${btn(T ? "Cancel" : "Done", T ? "dwEdCancelTmp()" : "dwSetMode('select')")}`);
@@ -1370,12 +1490,13 @@ function dwPropsItemHTML(it){
   if(K.cam) parts.push(dwCamHTML(it));
   if(K.door){
     const o = dwDoorOpts(it), host = p.host && (d.opens || []).find(x => x.id === p.host);
-    if(host) parts.push(`<div class="dw-note">On the drawn door <b>${_dwEsc(host.tag || "")}</b> — it moves and turns with it.</div>`);
+    if(typeof dw3pDoorSetHTML !== "function" && host) parts.push(`<div class="dw-note">On the drawn door <b>${_dwEsc(host.tag || "")}</b> — it moves and turns with it.</div>`);
     parts.push(`<div class="dw-sec"><div class="dw-sh">Door</div>
       <div class="dw-grid2">${_dwFld("Door name", _dwInp("p.dname", p.dname, "text", `placeholder="e.g. Server room"`))}
       ${_dwFld("Lock", _dwSel("p.lockType", o.lockType, [["Maglock", "Maglock"], ["Electric strike", "Electric strike"], ["Drop bolt", "Drop bolt"], ["Motor lock", "Motor lock"]]))}</div>
       <div class="dw-tgs">${_dwChkF("p.rOut", o.rOut, "Entry reader")}${_dwChkF("p.rIn", o.rIn, "Exit reader")}${_dwChkF("p.bio", o.bio, "Biometric")}
       ${_dwChkF("p.lock", o.lock, "Lock")}${_dwChkF("p.rex", o.rex, "Exit button")}${_dwChkF("p.dc", o.dc, "Door contact")}${_dwChkF("p.bg", o.bg, "Break glass")}</div></div>`);
+    if(typeof dw3pDoorSetHTML === "function") parts.push(dw3pDoorSetHTML(it));      // v319: which door it is fitted on
   }
   if(K.rack && typeof dwEnRackSecHTML === "function") parts.push(dwEnRackSecHTML(it));      // v309
   else if(K.rack){

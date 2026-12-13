@@ -85,7 +85,7 @@ function _dw3Bar(){
   const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
   const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
   document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
-    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
     <span class="dw3-sep"></span><button type="button" onclick="dw3dView('front')">Front</button><button type="button" onclick="dw3dView('back')">Back</button><button type="button" onclick="dw3dView('side')">Side</button>`;
 }
 // v317: the height the model is cut at (1.2 m unless set with the slider)
@@ -144,18 +144,19 @@ function _dw3Build(){
   // walls: light sides, dark tops where the model is cut
   const top = mat("#4A5565"), glass = new T.MeshLambertMaterial({color:new T.Color("#9CCBEB"), transparent:true, opacity:0.32, depthWrite:false, side:T.DoubleSide});
   const sides = {};
-  const sideOf = ty => sides[ty] || (sides[ty] = mat((DW_WALL[ty] || DW_WALL.int).c3 || "#F4F1EB"));
+  // v319: each wall in its own colour, or its type's colour in this drawing (51-dwg-3dplus.js)
+  const sideOf = r => { const c = typeof dwWallCol === "function" ? dwWallCol(r.w, d) : ((DW_WALL[r.ty] || DW_WALL.int).c3 || "#F4F1EB"); return sides[c] || (sides[c] = mat(c)); };
   const hOf = r => Math.min(cut, Number(r.w.h) > 0 ? Number(r.w.h) : 3);
   m.pieces.forEach(p => {
     if(p.r.ty === "glass") ext(p.poly, 0, hOf(p.r), glass, {noShadow:true});
-    else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r.ty)]);
+    else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r)]);
   });
   // above doors, below and above windows; glass in the windows; door leaves
   const leafMats = {};
   const leafMat0 = c => leafMats[c] || (leafMats[c] = mat(c));
   let leafMat = leafMat0("#B98A57");
   m.O.forEach(oi => {
-    const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r.ty)];
+    const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r)];
     const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0;
     oi.slice.forEach(p => {
       if(win){ ext(p, 0, Math.min(sill, H), mats); ext(p, Math.min(sill + ht, H), H, mats); if(sill < H) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
@@ -164,15 +165,18 @@ function _dw3Build(){
     if(win) return;
     leafMat = leafMat0(typeof dwDoorCol === "function" ? dwDoorCol(o) : "#B98A57");   // v317: the door's own finish
     const st = o.st || "single", sw = Number(o.sw) === -1 ? -1 : 1, vf = sw > 0 ? r.L : -r.R, lh = Math.min(ht, H);
+    // v320: the leaf turns on its hinge from closed (in the wall, 0°) to fully open (90°)
+    const ang = (typeof dwDoorOpenAng === "function" ? dwDoorOpenAng(o, d) : 90) * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
     const leaf = (th, k, len) => {
-      const H0 = _dwaPt(r, th + k * 0.02 * u, vf), dir = [r.nrm[0] * sw, r.nrm[1] * sw];
+      const H0 = _dwaPt(r, th + k * 0.02 * u, vf - sw * 0.02 * u);
+      const dir = [k * r.dir[0] * ca + r.nrm[0] * sw * sa, k * r.dir[1] * ca + r.nrm[1] * sw * sa];
       const g = new T.Mesh(new T.BoxGeometry(len / u, 0.04, lh - 0.01), leafMat);
       g.position.set(X(H0[0]) + dir[0] * len / u / 2, Y(H0[1]) + dir[1] * len / u / 2, lh / 2);
       g.rotation.z = Math.atan2(dir[1], dir[0]); g.castShadow = true; root.add(g);
     };
     const W = oi.s1 - oi.s0;
-    if(st === "single"){ const hb = o.hg === "b"; leaf(hb ? oi.s1 : oi.s0, hb ? -1 : 1, W); }
-    else if(st === "double"){ leaf(oi.s0, 1, W / 2); leaf(oi.s1, -1, W / 2); }
+    if(st === "single"){ const hb = o.hg === "b"; leaf(hb ? oi.s1 : oi.s0, hb ? -1 : 1, Math.max(0.1 * u, W - 0.04 * u)); }
+    else if(st === "double"){ const hl = Math.max(0.05 * u, W / 2 - 0.03 * u); leaf(oi.s0, 1, hl); leaf(oi.s1, -1, hl); }
     else if(st === "slide"){
       const c = (r.L - r.R) / 2;
       [[oi.s0, oi.s0 + W * 0.55, c + 0.03 * u], [oi.s1 - W * 0.55, oi.s1, c - 0.03 * u]].forEach(([a, bb, v]) => {
@@ -270,6 +274,16 @@ function _dw3Devices(root, X, Y, mat){
       return;
     }
     if(K.door){
+      // v319: fitted on the real door (51-dwg-3dplus.js), at installers' heights
+      const fit = typeof dwDoorSetFit === "function" ? dwDoorSetFit(it, d) : null;
+      if(fit && fit.parts.length){
+        fit.parts.forEach(q => {
+          const sm = typeof dw3MdSmall === "function" ? dw3MdSmall(q.k, col, mat) : null;
+          if(sm){ sm.position.set(X(q.x), Y(q.y), q.z); sm.rotation.z = q.rot; root.add(sm); }
+          else dot(q.x, q.y, q.z - 0.05, col, 0.05);
+        });
+        return;
+      }
       // the set's parts beside the door, at their heights
       const a = (Number(it.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
       dwDoorParts(it).forEach(q => { const px = x + R * (q.x * ca - q.y * sa), py = y + R * (q.x * sa + q.y * ca), z = DW3_WALL[q.k] || (q.k === "acs_lock" ? 2.1 : 1.2);

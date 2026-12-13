@@ -312,7 +312,8 @@ function dwGsItemHTML(it){
 }
 function dwGsOnSet(f, obj, val){
   // a stored "true" for a box that is on by default is dropped
-  if(obj && obj.p && /^p\.(lt|bg|fa)$/.test(f) && val === true) delete obj.p[f.slice(2)];
+  // v319: only a mantrap has these boxes on by default; a door set keeps its tick
+  if(obj && obj.p && obj.k === "acs_mantrap" && /^p\.(lt|bg|fa)$/.test(f) && val === true) delete obj.p[f.slice(2)];
   if(obj && obj.pts && obj.t === "gas" && f === "occ" && val === true) delete obj.occ;
   if(obj && obj.pts && f === "t" && obj.t !== "gas") ["ag", "dc", "rh", "rf", "cv", "ar", "tmin", "tmax", "alt", "cyl", "fd", "nca", "occ"].forEach(k => delete obj[k]);
 }

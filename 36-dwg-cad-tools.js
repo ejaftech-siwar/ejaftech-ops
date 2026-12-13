@@ -324,10 +324,12 @@ function _dwKOrtho(base, p){
   return Math.abs(dx) >= Math.abs(dy) ? [p[0], base[1]] : [base[0], p[1]];
 }
 // The point a tap means in a tool: snapped, then held square if Ortho is on.
-function _dwKPoint(w, from){
+function _dwKPoint(w, from, lock){
   const E = _dwE;
   const s = dwCadSnapP(w, 14, from) || (typeof dwASnap === "function" ? (() => { try{ const r = dwASnap(w, {px:14}); return r ? {p:r.p, k:r.k ? "End" : ""} : null; }catch(e){ return null; } })() : null);
   if(s && s.k && s.k !== "Nea") return {p:s.p, k:s.k};
+  // v319: the Line tool follows the drawing's angle lock (0°/90° by default)
+  if(from && lock && typeof dwAngStep === "function" && dwAngStep() > 0) return {p:dwAngSnap(from, w), k:""};
   if(from && E.kortho) return {p:_dwKOrtho(from, w), k:""};
   return s || {p:w, k:""};
 }
@@ -365,7 +367,7 @@ function dwCadKHover(w){
   const from = kt.k === "cline" && kt.pts.length ? kt.pts[kt.pts.length - 1] : kt.k === "ccirc" && kt.c ? kt.c : kt.k === "cmir" && kt.a ? kt.a : null;
   const pickish = kt.k === "ctrim" || kt.k === "cext" || (kt.k === "coff" && kt.stage === "obj") || kt.k === "cfil" || kt.stage === "pick";
   if(pickish){ kt.hover = w; kt.snap = null; kt.hid = dwCadHit(w, 12); }
-  else { const s = _dwKPoint(w, from); kt.hover = s.p; kt.snap = s.k; }
+  else { const s = _dwKPoint(w, from, kt.k === "cline"); kt.hover = s.p; kt.snap = s.k; }
   dwEdRenderTmp();
 }
 function _dwKPickTap(g){
@@ -382,7 +384,7 @@ function dwCadKTap(g, dbl){
   switch(kt.k){
     case "cline": {
       const from = kt.pts.length ? kt.pts[kt.pts.length - 1] : null;
-      const p = _dwKPoint(w, from).p;
+      const p = _dwKPoint(w, from, true).p;
       if(dbl && kt.pts.length){ _dwKLineEnd(); return true; }
       _dwKLineTo(p);
       return true;
@@ -1067,7 +1069,7 @@ function dwCadKHint(){
   switch(kt.k){
     case "cline":
       if(!kt.pts.length) dwEdHint(`<span><b>Line:</b> tap the first point, or type it</span>${inp("dwKx", "0", "X")}${inp("dwKy", "0", "Y")}${u}${btn("Start", "dwCadKFirst()")}${laySel}${done}`);
-      else dwEdHint(`<span><b>Line:</b> tap the next point</span>${inp("dwKlen", "1", "Length")}${u}${inp("dwKang", "0", "°")}${btn("Add", "dwCadKTyped()", "pri")}${ortho}
+      else dwEdHint(`<span><b>Line:</b> tap the next point</span>${inp("dwKlen", "1", "Length")}${u}${inp("dwKang", "0", "°")}${btn("Add", "dwCadKTyped()", "pri")}${typeof dwAngSel === "function" ? dwAngSel() : ortho}
         ${btn("↶", "dwCadKUndoPt()")}${kt.pts.length >= 3 ? btn("Close", "dwCadKClose()") : ""}${btn("End", "dwCadKEnd()")}${laySel}${done}`);
       return true;
     case "ccirc":
