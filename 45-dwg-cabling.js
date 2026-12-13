@@ -484,7 +484,7 @@ function dwCbSchedRows(d){
 function dwCbCheckRows(d){
   const all = dwCbAllChecks(d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag || "" : ""; };
   const rows = all.length ? [{hd:["CABLE", "TYPE", "FROM → TO", "WARNING", "STANDARD"]}] : [];
-  all.forEach(x => rows.push([x.c ? x.c.tag || "" : "PON", x.c ? dwCbLabel(x.c) : "", x.c ? `${tg(x.c.from)} → ${tg(x.c.to)}` : "", x.w.t, x.w.std || ""]));
+  all.forEach(x => rows.push([x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? `${tg(x.c.from)} → ${tg(x.c.to)}` : "", x.w.t, x.w.std || ""]));
   return {w:[0.08, 0.2, 0.12, 0.44, 0.16], rows};
 }
 function dwCbPonRows(d){
@@ -564,7 +564,7 @@ function dwCbSheets(d, sheet){
   sheet("PON budget", "PON loss budget, OLT to ONT", ["OLT", "ONT", "Path", "Cables", "km", "Fibre dB", "Connector pairs", "Splices", "Split", "Splitter dB", "Total dB", "Margin dB", "Class", "Min dB", "Max dB", "Check"],
     P.rows.map(r => [r.olt, r.ont, r.path, r.cabs, dwRound(r.km, 3), dwRound(r.fdb, 2), r.pairs, r.spl, "1:" + r.split, dwRound(r.sdb, 1), dwRound(r.tot, 2), r.mg, r.cls, r.min, r.max, r.warn.join("; ") || "OK"]));
   const W = dwCbAllChecks(d);
-  sheet("Cable checks", "Cable checks (warnings only)", ["Cable", "Type", "From", "To", "Warning", "Standard"], W.map(x => [x.c ? x.c.tag || "" : "PON", x.c ? dwCbLabel(x.c) : "", x.c ? tg(x.c.from) : "", x.c ? tg(x.c.to) : "", x.w.t, x.w.std || ""]));
+  sheet("Cable checks", "Cable checks (warnings only)", ["Cable", "Type", "From", "To", "Warning", "Standard"], W.map(x => [x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? tg(x.c.from) : "", x.c ? tg(x.c.to) : "", x.w.t, x.w.std || ""]));
   if(typeof dwGsSheets === "function") dwGsSheets(d, sheet);
 }
 

@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -938,7 +938,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v311: the CAD dimension/hatch/block tools (v301) kept their state in E.ot,
     // the same name as the Door and Window settings, and cleared it on every
     // tool change, so a tap on a wall with Door or Window did nothing.
-    const dwFiles = ["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js"];
+    const dwFiles = ["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js"];
     const ob11 = read("38-dwg-cad-objects.js"), bd11 = read("31-dwg-build.js");
     check(dwFiles.every(f => !/\bE\.ot\b|_dwE\.ot\b/.test(read(f))) && /E\.cot = \{k:m, pts:\[\]\}/.test(ob11) && /E\.ot = \{door:/.test(bd11),
           "the Door and Window settings belong to the building tools alone, so a tap on a wall adds the door or window again (v311)", "another tool still uses the Door and Window settings");
@@ -961,7 +961,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // length / loss / voltage drop / cable type, FTTH with the PON budget, the
     // fibre core schedule, FM-200 / Novec 1230 rooms and the mantrap.
     const cb13 = read("45-dwg-cabling.js"), gs13 = read("46-dwg-fm200.js"), ed13 = read("28-dwg-editor.js"), ex13 = read("29-dwg-export.js"), rk13 = read("41-dwg-racks-elv.js"), core13 = read("01-core.js"), sw13 = read("sw.js"), idx13 = read("index.html");
-    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
+    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
           && sw13.includes("'./min/45-dwg-cabling.js'") && sw13.includes("'./min/46-dwg-fm200.js'") && !idx13.includes("min/45-") && !idx13.includes("min/46-"),
           "the cabling and gas files load with Drawings and are kept offline (v313)", "45 / 46 are not registered with Drawings");
     check(/function dwCbTypesFor\(/.test(cb13) && /function dwCbHintSel\(/.test(cb13) && /dwCbOnStart\(s && E\.d\.items/.test(ed13) && /dwCbTypeSel\(c\)/.test(ed13) && /dwCbCableHTML\(c\)/.test(ed13) && /dwCbOnSet\(String\(f\), obj, val\)/.test(ed13),
@@ -983,7 +983,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v314: red discharge pipes, one gas cylinder, cable types on labels,
     // ELV conduits by material, manholes, 3D models, a colour per system.
     const rt14 = read("47-dwg-routes.js"), th14 = read("32-dwg-threed.js"), cb14 = read("45-dwg-cabling.js"), gs14 = read("46-dwg-fm200.js"), mep14 = read("33-dwg-mep.js"), dw14 = read("27-drawings.js"), core14 = read("01-core.js"), sw14 = read("sw.js"), idx14 = read("index.html");
-    check(LAZY.includes("47-dwg-routes.js") && /last:"_dwRtReady"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
+    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
           "the routes file loads with Drawings and is kept offline (v314)", "47 is not registered with Drawings");
     check(/\[100, 114\.3\]/.test(gs14) && /"#D32F2F"/.test(gs14) && /Discharge pipe \(red\)/.test(rt14) && /function dwRtPipe\(/.test(rt14) && /DW_KINDS\.dc_fm200\.hide = ?1/.test(rt14) && /!DW_KINDS\[k\]\.hide/.test(read("28-dwg-editor.js")),
           "red discharge pipes are drawn from the cylinder and there is one gas cylinder in the palette (v314)", "the discharge pipe or the single cylinder is missing");
@@ -995,6 +995,27 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
           "gas devices, cables, pipes and conduits have 3D models, not dots (v314)", "the 3D view does not call the new models");
     check(rt14.includes("_dwEsc(") && rt14.includes("jsArg(") && !/firebase|fbSave\(/.test(rt14) && cb14.length > 0,
           "the routes file escapes what it shows and saves only inside the drawing (no database rules change, v314)", "47 writes outside the drawing or shows text unescaped");
+  }
+  {
+    // v316: gas pipe fittings, connection accessories, nozzles joined to the pipe.
+    const gp16 = read("50-dwg-gaspipe.js"), rt16 = read("47-dwg-routes.js"), core16 = read("01-core.js"), sw16 = read("sw.js"), idx16 = read("index.html");
+    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dwGpReady"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
+          LAZY.indexOf("50-dwg-gaspipe.js") > LAZY.indexOf("47-dwg-routes.js"),
+          "the gas pipe file loads with Drawings, after the routes file, and is kept offline (v316)", "50 is not registered with Drawings");
+    check(/function dwGpNet\(/.test(gp16) && /dwGsAcc = function/.test(gp16) && /gprt\|/.test(gp16) && /gprd\|/.test(gp16) && /gpcap\|/.test(gp16) && /case "gpfl"/.test(gp16) && /case "gp45"/.test(gp16) && /case "gptn"/.test(gp16) && /case "gpun"/.test(gp16) && /ASME B16\.11/.test(gp16),
+          "elbows, tees, reducing tees, reducers, couplings, caps, unions and flanges come from the pipe route (v316)", "a pipe fitting is not counted");
+    check(/dwGsBoq = function/.test(gp16) && /Flexible discharge hose/.test(gp16) && /Check valve/.test(gp16) && /manifold/.test(gp16) && /Selector valve/.test(gp16) && /window\.dwGpSetX = function/.test(gp16),
+          "hoses, check valves, the manifold and selector valves are counted and can be changed (v316)", "the cylinder connection accessories are missing");
+    check(/const DW_GP_OR = \{pd:/.test(gp16) && /function dw3GpNoz\(/.test(gp16) && /dw3RtItem = function/.test(gp16) && /it\.k === "sup_noz" && typeof dw3GpFit === "function"/.test(rt16) && /dw3GpFit\(root, X, Y, mat, ceilOf\)/.test(rt16),
+          "nozzles sit on their pipe, pendent, upright or sidewall, with the drop nipple, in 3D (v316)", "the nozzle drop or its direction is not drawn");
+    check(/window\.dwGpJoinAll = function/.test(gp16) && /_dwSnapItem = function/.test(gp16) && /dwCbOnNew = function/.test(gp16) && !/forEach\([^)]*\)\s*=>\s*_dwGpJoin/.test(gp16) && /dwCbChecks = function/.test(gp16),
+          "loose pipe ends snap, can be joined with one tap, and anything left open is a warning; nothing is changed by itself (v316)", "pipe joining changes drawings without a tap");
+    check(gp16.includes("_dwEsc(") && gp16.includes("jsArg(") && !/firebase|fbSave\(/.test(gp16),
+          "the gas pipe file escapes what it shows and saves only inside the drawing (no database rules change, v316)", "50 writes outside the drawing or shows text unescaped");
+    check(/function dwFdBom\(/.test(gp16) && /function dwFdBoq\(/.test(gp16) && /EN 1154/.test(gp16) && /EN 1125/.test(gp16) && /EN 1634-1/.test(gp16) && /UL 10C/.test(gp16) && /dwOpenRows = function/.test(gp16) && /DW_FIRE\.push\(\["180"/.test(gp16),
+          "a door with a fire rating is a fire door set: rating, closers, seals, exit device and signs in the BOQ (v316)", "fire-rated doors are not counted");
+    check(/dwArchPropsHTML = function/.test(gp16) && /function _dwFdHook\(/.test(gp16) && /window\.dwFdSet = function/.test(gp16) && /v: "cb_fds"|v:"cb_fds"/.test(gp16) && /"Fire doors"/.test(gp16) && /is not fire-rated/.test(gp16),
+          "fire door options on the door panel, a fire door schedule, and a warning for an unrated door into a gas room (v316)", "the fire door panel, schedule or warning is missing");
   }
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");

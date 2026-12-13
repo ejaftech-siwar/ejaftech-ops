@@ -19,6 +19,86 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v316 — 2026-12-13
+FM-200 / Novec discharge pipe work is now a joined-up system: fittings at
+every corner, branch and size change, the accessories that connect the
+cylinders, and nozzles that sit on their pipe with a drop and a direction.
+Fire-rated door sets for data centre and gas rooms.
+Includes v315 (QHSE / ISO). Needs Firestore rules v70, as v315 does; v316
+itself changes no rules and adds no library.
+
+**Why:** William tested the v314 red pipes in 3D: corners had no fittings,
+some pipe ends stopped short of the nozzles, nozzles hung at the ceiling
+above the pipe, one pipe ended open, and nothing connected the cylinder.
+
+**What changed**
+- New `50-dwg-gaspipe.js`, loaded with Drawings after 47 (APP_PARTS last
+  `_dwGpReady`, precached in sw.js).
+- Fittings worked out from the route of each discharge pipe, on the pipe's
+  Accessories list (any count can be changed there): 90° and 45° elbows,
+  equal and reducing tees where a pipe ends on another, a concentric reducer
+  or coupling where two pipes meet end to end, couplings every 6 m of stock
+  pipe, caps on open ends, a union (DN50 and below) or a flange pair
+  (ASME B16.5 Class 300, above DN50) and riser elbow at the cylinder, a tee
+  and drop nipple for each nozzle, hangers by size plus one next to each
+  nozzle. Threaded 3000 lb forged steel (ASME B16.11) up to DN50, butt-weld
+  ASTM A234 WPB (ASME B16.9) above; galvanised pipe gets galvanised fittings.
+  The old "Elbow 90°" and "Discharge hose and check valve" rows per pipe are
+  replaced by these.
+- Connection accessories for the whole drawing, typed over on the cylinder
+  panel: a flexible discharge hose per cylinder; with two or more, a check
+  valve each and one manifold; a selector valve per room when one bank
+  serves several gas rooms.
+- Nozzles: Pendent (down, default), Upright (up) or Sidewall, a drop nipple
+  length (150 mm default), shown on the panel with what the nozzle is joined
+  to. BOQ rows name the direction. In 3D the nozzle sits on its pipe: a short
+  run to it, then the nipple down, up or sideways, with the head at the end.
+  Pipes no longer rise to the ceiling at a nozzle.
+- Joining: a pipe end within the nozzle's or cylinder's symbol counts as
+  joined (shown with a short stub in the plan); a pipe ending on another
+  pipe makes a tee (dot in the plan); a nozzle lying on a pipe run is fed by
+  a tee. The pipe tool catches nozzles and cylinders from further away and
+  snaps onto other pipes; a new pipe ending near a nozzle is joined to it.
+  "Join loose pipe ends" on the pipe and nozzle panels moves loose ends onto
+  their nozzle or pipe, only when tapped. Open ends, pipes not reaching a
+  cylinder and nozzles not joined are listed in the cable checks and the
+  room's gas check.
+- 3D: tees, caps, the dark flexible hose and union above each cylinder.
+- New PDF sheet "Gas pipe fittings" (menu and export list) and Excel sheet
+  "Pipe fittings".
+- 47: nozzle ends draw no drop of their own; calls `dw3GpFit` after the
+  cables. 45: the checks sheet names a nozzle warning by its tag.
+- Fire-rated doors (William: data centres usually get fire-rated doors):
+  a door or window with a fire rating (EI 30 to EI 180, now with EI 180)
+  becomes a fire door set. The door panel adds the standard (EN 1634-1 or
+  UL 10C / NFPA 80, shown as 1½ h etc.), steel, timber or glazed leaf, lever
+  (EN 179) or panic bar (EN 1125, default on double doors), drop seal
+  (default when the door opens into a gas-protected room), vision panel and
+  hold-open on alarm. The BOQ lists the door set with frame, hinges (3 per
+  leaf, 4 when taller than 2.1 m), closers (EN 1154), a coordinator on double
+  doors, intumescent and smoke seals, drop seals, signs, and a release on
+  alarm for sliding doors. New PDF sheet "Fire door schedule" and Excel sheet
+  "Fire doors"; the door schedule shows the UL rating where chosen. The gas
+  room check warns when a door into it is not fire-rated or has no drop
+  seal. Only changed values are stored on the door; doors with no rating
+  are unchanged. The 3D door look is unchanged.
+- The fire door hooks on the Building door panel and door schedule are put
+  in place only once those files are loaded, so Drawings still opens when a
+  Building file has to be downloaded again after a dropped connection.
+- Audit: v316 block (8 checks); v313/v314 checks accept the new last function.
+
+**Known limits**
+- Not tested on a phone.
+- Fittings and hangers are estimates from the drawn route. Pipe sizes,
+  nozzle orifices, the final fittings list and hanger spacing come from the
+  maker's certified hydraulic calculation and design manual.
+- Branch sizes at nozzle tees are not worked out (the tee is listed at the
+  run size).
+- Fire door hardware is a typical set; the final set comes from the door
+  maker's fire test certificate, which must cover every item fitted.
+
+---
+
 ## v315 — 2026-12-13
 A QHSE / ISO section: the records an ISO 9001 / 45001 / 14001 auditor asks
 for, kept in Girêk, with a readiness dashboard, an open-actions list and an

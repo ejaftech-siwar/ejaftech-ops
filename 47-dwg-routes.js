@@ -518,11 +518,13 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
     const n = p.length;
     [[c.from, p[0], p[1]], [c.to, p[n - 2], p[n - 1]]].forEach(e => {
       const it = items[e[0]]; if(!it) return;
+      if(it.k === "sup_noz" && typeof dw3GpFit === "function") return;           // v316: the nozzle draws its own drop
       const ez = _dw3RtEndZ(it, ceilOf); if(ez == null) return;
       const dz = Math.min(ez, cut) - z; if(Math.abs(dz) < 0.05) return;
       K.rod(root, [X(e[1]), Y(e[2]), z], [0, 0, dz > 0 ? 1 : -1], Math.abs(dz), r, col);
     });
   });
+  if(typeof dw3GpFit === "function") dw3GpFit(root, X, Y, mat, ceilOf);          // v316: tees, caps, hoses
 }
 // Conduits are round: at their height (buried ones at the ground), with the drop.
 function dw3RtConduit(root, X, Y, mat, ceilOf){
