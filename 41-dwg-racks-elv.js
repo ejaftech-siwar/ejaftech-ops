@@ -648,19 +648,20 @@ function dwRkSheetPages(d, kind, per){
   if(kind === "ptch") return dwMepChunks(dwRkPatchRows(d).rows, per);
   if(kind === "ipt") return dwMepChunks(dwRkNetRows(d).rows, per);
   if(kind === "elv") return dwElvPages(d, per);
-  return [];
+  return typeof dwCbSheetPages === "function" ? dwCbSheetPages(d, kind, per) : [];      // v313
 }
 function dwRkPaint(P, d, kind, chunk, A, f){
   if(kind === "rkb") dwMepTable(P, dwRkBudgetRows(d).w, chunk, A, f);
   else if(kind === "ptch") dwMepTable(P, dwRkPatchRows(d).w, chunk, A, f);
   else if(kind === "ipt") dwMepTable(P, dwRkNetRows(d).w, chunk, A, f);
   else if(kind === "elv") dwElvPaint(P, d, chunk, A, f);
+  else if(typeof dwCbPaint === "function") dwCbPaint(P, d, kind, chunk, A, f);           // v313
 }
 function dwRkEmptyNote(kind){
   return {rkb:"No rack has equipment yet. Open a rack's elevation and add what goes in it.",
     ptch:"Nothing is patched yet. Open a rack, tap ⇄ Ports on a patch panel or switch, or use the actions below.",
     ipt:"No device has an IP address, a switch or a recorder yet.",
-    elv:"No CCTV, access, fire alarm, PA, intrusion or racks on this drawing yet."}[kind] || "";
+    elv:"No CCTV, access, fire alarm, PA, intrusion or racks on this drawing yet."}[kind] || (typeof dwCbEmptyNote === "function" ? dwCbEmptyNote(kind) : "");
 }
 // Preview with the actions for that sheet.
 window.dwRkSheetOpen = function(kind){

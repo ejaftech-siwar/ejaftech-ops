@@ -940,7 +940,7 @@ function dwDxfModel(d, bg, opt){
   });
   if(o.cab !== false && typeof dwMepDxf === "function") dwMepDxf(W, d, o, n => n);
   (d.cables || []).forEach(c => {
-    const L = W.layer("ELV-CABLE-" + (c.t || "cat6").toUpperCase(), dwNearestAci((DW_CABLES[c.t] || DW_CABLES.cat6).c));
+    const L = W.layer((DW_CABLES[c.t] || {}).lay || "ELV-CABLE-" + (c.t || "cat6").toUpperCase(), dwNearestAci((DW_CABLES[c.t] || DW_CABLES.cat6).c));
     const lt = ltOf(c.t);
     dwCablePrims(c, d, {label:o.lbl !== false}).forEach(P => _dwPrimDxf(W, P, L, P.t === "p" ? lt : null));
   });
@@ -981,6 +981,7 @@ class DwDxfPages extends DwDxfSheet {
 //  EXCEL — schedules, BOQ, IP plan, cables, racks, labels
 // ════════════════════════════════════════════════════════════════════════════
 function dwBoqRows(d){
+  if(typeof dwCbReg === "function") dwCbReg(d);              // v313: the drawing's own cable types
   const out = [], kinds = {};
   const add0 = (key, row) => { if(kinds[key]) kinds[key][5] += row[5]; else { kinds[key] = row; out.push(row); } }, add = add0;
   let doors = 0;
@@ -1004,13 +1005,21 @@ function dwBoqRows(d){
     } else if(K.pole){
       add("pole|" + (p.ph || 3.3) + "|" + (p.sec || 100) + "|" + (p.mount || "slab"), ["", `Camera pole ${Number(p.ph || 3.3).toFixed(2)} m, square ${p.sec || 100} mm${p.mount === "fdn" ? ", with foundation" : ", base plate"}`, "", DW_SYS.pole.lb, "No.", 1]);
     } else if(K.panel && typeof dwMepPanelBoq === "function") dwMepPanelBoq(it, add);
+    else if(typeof dwCbItemBoq === "function" && dwCbItemBoq(it, d, add)){ /* v313: splitters, FTTH boxes, brackets, gas, mantrap */ }
     else add(it.k + "|" + (p.m || ""), ["", K.lb, p.m || "", DW_SYS[K.sys].lb, "No.", 1]);
   });
   if(doors) out.unshift(["", "Access-controlled door (set)", "", DW_SYS.acs.lb, "Set", doors]);
-  const ct = {};
-  (d.cables || []).forEach(c => { ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total; });
-  if(dwUpm(d)) Object.keys(ct).forEach(t => out.push(["", (DW_CABLES[t] || DW_CABLES.cat6).lb, "", "Cabling", "m", Math.ceil(ct[t])]));
+  const ct = {}, clb = {}, cm = {};
+  (d.cables || []).forEach(c => {
+    // v313: fibre by its core count, with the model kept in the drawing
+    const k = typeof dwCbBoqKey === "function" ? dwCbBoqKey(c) : c.t;
+    ct[k] = (ct[k] || 0) + dwCableLen(c, d).total;
+    clb[k] = typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb;
+    if(c.m && !cm[k]) cm[k] = c.m;
+  });
+  if(dwUpm(d)) Object.keys(ct).forEach(k => out.push(["", clb[k], cm[k] || ((d.cat || {})[k] || {}).m || "", "Cabling", "m", Math.ceil(ct[k])]));
   if(typeof dwMepBoq === "function") dwMepBoq(d, add);
+  if(typeof dwCbBoq === "function") dwCbBoq(d, add);         // v313: accessories counted per link
   out.forEach((r, i) => { r[0] = i + 1; });
   return out;
 }
@@ -1048,7 +1057,7 @@ async function dwExcel(d, fname){
   sheet("BOQ", "Bill of quantities", ["Item", "Description", "Model", "System", "Unit", "Qty"], dwBoqRows(d));
   if(dwUpm(d)) sheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Slack %", "To order (m)"],
     (d.cables || []).map(c => { const L = dwCableLen(c, d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag : ""; };
-      return [c.tag || "", (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), dwRound(L.slack, 1), Math.ceil(L.total)]; }));
+      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), dwRound(L.slack, 1), Math.ceil(L.total)]; }));
   sheet("IP plan", "IP address plan", ["Tag", "Type", "IP address", "VLAN", "Switch", "Port", "Model"],
     items.filter(it => (it.p || {}).ip).map(it => { const p = it.p || {}; return [it.tag || "", dwKind(it.k).lb, p.ip, p.vlan || "", p.sw || "", p.port || "", p.m || ""]; })
       .sort((a, b) => String(a[2]).split(".").map(x => x.padStart(3, "0")).join(".").localeCompare(String(b[2]).split(".").map(x => x.padStart(3, "0")).join("."))));
@@ -1082,6 +1091,7 @@ async function dwExcel(d, fname){
   sheet("Zones", "Intrusion zones", ["Zone", "Area on the drawing", "Devices", "Tags"], zrows);
   if(typeof dwMepSheets === "function") dwMepSheets(d, sheet);
   if(typeof dwRkSheets === "function") dwRkSheets(d, sheet);
+  if(typeof dwCbSheets === "function") dwCbSheets(d, sheet);   // v313: accessories, fibre, voltage drop, PON, gas, mantrap
   if(typeof dwArchSheets === "function") dwArchSheets(d, sheet);
   sheet("Revisions", "Revisions", ["Rev", "Date", "Description", "By", "Checked", "Approved"], (d.revs || []).map(r => [r.r, r.d, r.desc, r.by || "", r.chk || "", r.app || ""]));
   if(!n){ toast("Nothing to put in a spreadsheet yet"); return false; }
@@ -1203,6 +1213,7 @@ function dwPdfPlan(d, X){
 }
 // Build any format; returns {data, name, mime}. Used by the panel and the tests.
 async function dwBuildExport(d, bg, X){
+  if(typeof dwCbReg === "function") dwCbReg(d);
   const base = dwFileBase(d);
   const opt = {paper:X.paper || d.paper || "A1", scale:Number(X.scale) || 0, bg:X.bg !== false, cov:X.cov !== false, cab:X.cab !== false,
     lbl:X.lbl !== false, status:!!X.status, view:X.view || {}, arch:X.arch !== false};

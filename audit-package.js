@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","44-exports-gen.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","44-exports-gen.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -938,7 +938,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v311: the CAD dimension/hatch/block tools (v301) kept their state in E.ot,
     // the same name as the Door and Window settings, and cleared it on every
     // tool change, so a tap on a wall with Door or Window did nothing.
-    const dwFiles = ["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js"];
+    const dwFiles = ["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js"];
     const ob11 = read("38-dwg-cad-objects.js"), bd11 = read("31-dwg-build.js");
     check(dwFiles.every(f => !/\bE\.ot\b|_dwE\.ot\b/.test(read(f))) && /E\.cot = \{k:m, pts:\[\]\}/.test(ob11) && /E\.ot = \{door:/.test(bd11),
           "the Door and Window settings belong to the building tools alone, so a tap on a wall adds the door or window again (v311)", "another tool still uses the Door and Window settings");
@@ -954,6 +954,30 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     check(/function _dwGuard\(/.test(ed12) && /function _dwTap\(g\)\{ return _dwGuard\(/.test(ed12) && /_dwGuard\(\(\) => _dwSetModeRun\(m\), m\)/.test(ed12) && /hit a problem — your drawing is safe/.test(ed12)
           && /_dwSetModeRun\(m\)\{[\s\S]{0,400}dwSheetClose\(\)/.test(ed12) && /\.dw-tb\.on::after\{/.test(css12),
           "a drawing tool that hits a problem says so, picking a tool closes an open sheet, and the tool in use is marked (v312)", "a v312 tool change is missing");
+  }
+  {
+    // v313: each system's own cables, fibre cores and connectors, accessories
+    // counted per link with a models list kept in each drawing, warnings for
+    // length / loss / voltage drop / cable type, FTTH with the PON budget, the
+    // fibre core schedule, FM-200 / Novec 1230 rooms and the mantrap.
+    const cb13 = read("45-dwg-cabling.js"), gs13 = read("46-dwg-fm200.js"), ed13 = read("28-dwg-editor.js"), ex13 = read("29-dwg-export.js"), rk13 = read("41-dwg-racks-elv.js"), core13 = read("01-core.js"), sw13 = read("sw.js"), idx13 = read("index.html");
+    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dwGsReady"/.test(core13) && /function _dwGsReady\(/.test(gs13)
+          && sw13.includes("'./min/45-dwg-cabling.js'") && sw13.includes("'./min/46-dwg-fm200.js'") && !idx13.includes("min/45-") && !idx13.includes("min/46-"),
+          "the cabling and gas files load with Drawings and are kept offline (v313)", "45 / 46 are not registered with Drawings");
+    check(/function dwCbTypesFor\(/.test(cb13) && /function dwCbHintSel\(/.test(cb13) && /dwCbOnStart\(s && E\.d\.items/.test(ed13) && /dwCbTypeSel\(c\)/.test(ed13) && /dwCbCableHTML\(c\)/.test(ed13) && /dwCbOnSet\(String\(f\), obj, val\)/.test(ed13),
+          "the cable tool and the cable panel offer each system's own cables, all of them a tap away (v313)", "the cable tool is not wired to the cabling file");
+    check(/function dwCbAcc\(/.test(cb13) && /function dwCbAccAll\(/.test(cb13) && /c\.acc \|\| \{\}/.test(cb13) && /d\.cat/.test(cb13) && /function dwCbCatOpen|window\.dwCbCatOpen = function/.test(cb13) && /dwCbBoq\(d, add\)/.test(ex13) && /dwCbSheets\(d, sheet\)/.test(ex13),
+          "accessories are counted per link, can be changed by hand, keep their models in the drawing and reach the BOQ and Excel (v313)", "accessories do not reach the BOQ / Excel");
+    check(/90 m/.test(cb13) && /TIA-568\.2-D/.test(cb13) && /IEC 60364-5-52/.test(cb13) && /function dwCbLoss\(/.test(cb13) && /fire-resistant cable/.test(cb13) && !/return false;\s*\/\/\s*block/.test(cb13),
+          "copper length, fibre loss, voltage drop and cable type are checked as warnings, never a block (v313)", "a cable check is missing");
+    check(/function dwCbPon\(/.test(cb13) && /"B\+":\{/.test(cb13) && /"C\+":\{/.test(cb13) && /G\.9807/.test(cb13) && /DW_CB_COL = \["Blue", "Orange"/.test(cb13) && /function dwCbCoreRows\(/.test(cb13),
+          "FTTH has its PON loss budget (G.984 / G.9807) and fibre cores follow the TIA-598 colours (v313)", "the PON budget or the core schedule is missing");
+    check(/W = V \/ S × C \/ \(100 − C\)/.test(gs13) && /k1:0\.1269, k2:0\.000513/.test(gs13) && /noael:9\.0/.test(gs13) && /hydraulic calculation/.test(gs13) && /lay:"F-PROT-PIPE"/.test(gs13) && /\.lay \|\| "ELV-CABLE-"/.test(ex13),
+          "gas rooms work out agent, cylinders and nozzles per NFPA 2001 / ISO 14520, leave pipe sizes to the hydraulic calculation, and pipes have their own DXF layer (v313)", "the gas suppression module is incomplete");
+    check(/acs_mantrap:\{/.test(gs13) && /function dwMtRows\(/.test(gs13) && /Fire alarm/.test(gs13) && /dwCbSheetPages\(d, kind, per\)/.test(rk13) && /dwCbPaint\(P, d, kind, chunk, A, f\)/.test(rk13),
+          "the mantrap has its interlock schedule, and the new sheets join the PDF and the sheet viewer (v313)", "the mantrap or the new sheets are not wired in");
+    check([cb13, gs13].every(t => t.includes("_dwEsc(") && !/firebase|fbSave\(/.test(t)) && cb13.includes("jsArg("),
+          "the new files escape what they show and save only inside the drawing (no database rules change, v313)", "a v313 file writes outside the drawing or shows text unescaped");
   }
   check(/if\(ext === "dwg" && typeof dwImportDwg === "function"\) return dwImportDwg\(did, file\)/.test(dr) && /return dwImportDxf\(did, asDxf\)/.test(mod) && /DWG cannot be read directly/.test(dr),
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");

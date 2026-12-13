@@ -754,7 +754,7 @@ function dwMepTable(P, w0, rows, A, f){
       y -= rh; z = 0;
       return;
     }
-    const warnRow = r[0] === "CHECK";
+    const warnRow = r[0] === "CHECK", noteRow = r[0] === "NOTE";     // v313: a note runs across the row too
     if(warnRow){ P.style({fill:"#FFF4E5", stroke:null}); P.path([[x0, y - rh, x0 + W, y - rh, x0 + W, y, x0, y]], true); }
     else if(z++ % 2){ P.style({fill:"#F7F9FC", stroke:null}); P.path([[x0, y - rh, x0 + W, y - rh, x0 + W, y, x0, y]], true); }
     let xx = x0;
@@ -762,8 +762,8 @@ function dwMepTable(P, w0, rows, A, f){
     r.forEach((v, k) => {
       if(!(cw[k] > 0)) return;
       // a check line runs across the row
-      const width = warnRow && k === 1 ? W - cw[0] - 2 : cw[k] - 2;
-      if(warnRow && k > 1) return;
+      const width = (warnRow || noteRow) && k === 1 ? W - cw[0] - 2 : cw[k] - 2;
+      if((warnRow || noteRow) && k > 1) return;
       P.text(dwFitText(v == null ? "" : String(v), width, sz, k === 0 || strong), xx + 1.2, y - rh + 1.6 * f, {size:sz, bold:k === 0 || strong, color:warnRow ? "#B45309" : DW_INK});
       xx += cw[k];
     });
@@ -1154,13 +1154,13 @@ function dwMepLegendSym(P, r, x, cy, f){
 const DW_MEP_NCS = {"ELV-CCTV":"T-SECU-CCTV", "ELV-ACS":"T-SECU-ACCS", "ELV-IDS":"T-SECU-INTR", "ELV-FA":"E-FIRE", "ELV-PA":"T-AUDO",
   "ELV-NET":"T-DATA", "ELV-DC":"T-EQPM", "ELV-POLE":"E-SITE-POLE", "ELV-MATV":"T-TELV", "ELV-NC":"T-NURS", "ELV-BMS":"E-AUXL-BMSC",
   "ELV-LEAK":"E-AUXL-LEAK", "ELV-TEXT":"G-ANNO-TEXT", "ELV-AREA-ZONE":"T-SECU-ZONE", "ELV-AREA-AREA":"G-AREA", "ELV-AREA-HOT":"T-EQPM-AISL-HOT",
-  "ELV-AREA-COLD":"T-EQPM-AISL-COLD", "ELV-AREA-RF":"A-FLOR-RAIS"};
+  "ELV-AREA-COLD":"T-EQPM-AISL-COLD", "ELV-AREA-RF":"A-FLOR-RAIS", "ELV-FTTH":"T-DATA-FTTH"};
 function dwMepNcs(n){
   const s = String(n || "");
   if(DW_MEP_NCS[s]) return DW_MEP_NCS[s];
   if(/-TAG$/.test(s)) return dwMepNcs(s.slice(0, -4)) + "-IDEN";
   let m = /^ELV-CABLE-(.+)$/.exec(s);
-  if(m){ const C = DW_CABLES[m[1].toLowerCase()] || {}; return (C.pw ? "E-POWR-WIRE-" : C.er ? "E-GRND-COND-" : m[1] === "FIRE" ? "E-FIRE-WIRE-" : "T-CABL-") + m[1]; }
+  if(m){ const C = DW_CABLES[m[1].toLowerCase()] || {}; return (C.pw || C.pwr ? "E-POWR-WIRE-" : C.er ? "E-GRND-COND-" : m[1] === "FIRE" || C.fr ? "E-FIRE-WIRE-" : C.fib ? "T-CABL-FIBR-" : "T-CABL-") + m[1]; }
   m = /^ELV-CCTV-COV-(.+)$/.exec(s);
   if(m) return "T-SECU-CCTV-COVR-" + m[1];
   m = /^ELV-AREA-(.+)$/.exec(s);

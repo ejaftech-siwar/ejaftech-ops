@@ -19,6 +19,77 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v313 — 2026-12-12
+Each system draws its own cables; fibre has cores, connectors and polish;
+accessories are counted for every link; length, loss and voltage-drop
+warnings; FTTH with its loss budget; FM-200 / Novec 1230 rooms; the mantrap.
+Includes v299 to v312.
+
+**Why:** William asked for cables by system (power sizes, Cat5e/6/6A/7, fire,
+intrusion, fibre simplex/duplex, UPC/APC, SC/LC/FC, pigtails, adapters,
+patch panels, RJ45 with boots, FTTH splitters), editable models, pole-to-DC
+fibre, FM-200 piping and panel, and the mantrap — all in one version, with
+the models list kept inside each drawing (no database rules change).
+
+**What changed**
+- New `45-dwg-cabling.js` (and `min/`): the cable tool shows the system, then
+  that system's cables (All cables… shows every type). New types: Cat5e
+  U/UTP and F/UTP, Cat6 F/UTP, Cat6A U/UTP and outdoor, Cat7 (ISO/IEC 11801
+  Class F), OM3, OM5, OS2 loose tube / armoured / ADSS / figure-8, FTTH drop
+  G.657, MPO trunk, PH30 / PH120 fire cables, 8-core alarm, RS-485, reader,
+  lock and OSDP cables. Fibre: 1 (simplex) to 144 cores, cores in use,
+  connector SC/LC/FC/ST/MPO and polish UPC/APC at each end, joints, the
+  application (10GBASE-SR/LR, 1000BASE-SX/LX, PON or your own budget).
+- Accessories counted per link from what is at each end: RJ45 with boot
+  (shielded for F/UTP, 6A, 7), keystone, faceplate, patch panels (summed per
+  rack, not counted again when the rack elevation lists them), cords,
+  pigtails, adapters, splice sleeves and trays, termination boxes, fast
+  connectors, MPO cassettes, closures, surge protector and junction box for
+  outdoor camera links, glands and lugs (10 mm² and up), fire-rated clips.
+  Every count can be changed or an item added on the link; "Cables,
+  accessories and models" (menu) keeps models, names, your own items and your
+  own cable types in the drawing, and the values the checks use.
+- Warnings (never a block): copper link over 90 m (TIA-568.2-D / ISO/IEC
+  11801), fibre loss over the application's budget or reach (IEEE 802.3),
+  voltage drop over 5 % (3 % lighting, IEC 60364-5-52), fire alarm without
+  fire-resistant cable, a cable not usual for the device.
+- FTTH / PON tab: OLT (class B+, C+, N1, N2, E1), ODF, PLC splitter 1:2–1:64,
+  FDB, FAT, closure, ATB, ONT; PON loss budget per ONT (fibre, connectors,
+  splices, splitters, 3 dB margin, 20 km, split).
+- Sheets (PDF, sheet viewer, Excel): cable schedule and accessories, cable
+  checks, fibre cores / splicing / patching (TIA-598 colours, port numbers at
+  each end), PON loss budget; Excel adds Accessories, Fibre links, Fibre
+  cores, Voltage drop, PON budget, Cable checks.
+- New `46-dwg-fm200.js`: Gas suppression tab (cylinder, nozzle 180/360°,
+  release panel, detectors zone A/B, abort, manual release, sounder, sign,
+  pressure relief vent, pressure switch) and agent pipe DN15–DN80 drawn like
+  a cable on layer F-PROT-PIPE, with hangers, elbows and discharge hose
+  counted. Area kind "Gas-protected room": volume with raised-floor and
+  ceiling voids, agent by W = V/S × C/(100−C) with the altitude factor
+  (NFPA 2001, ISO 14520), cylinders, nozzles, NOAEL check, what is missing;
+  sheet "Gas suppression" and an Excel sheet.
+- Mantrap (Access control tab) linked to two door sets: interlock, readers,
+  anti-tailgating sensor (also in Intrusion), status lights, intercom, break
+  glass, fire-alarm release, fail-safe/secure; "Mantrap interlock schedule"
+  sheet and Excel sheet; no double count with the door sets.
+- `28-dwg-editor.js`, `29-dwg-export.js`, `41-dwg-racks-elv.js`, `33-dwg-mep.js`
+  (a NOTE row in a table runs across the row; fibre and fire cable NCS
+  layers), `01-core.js` (Drawings part now ends with 46), `sw.js`, `app.css`,
+  `build-min.js`, `audit-package.js`.
+
+**Checks:** 152 new checks (s313), audit, 240 screens × 7 roles (and with the
+startup modules only), v297–v312 regression and the tool-bar re-run.
+
+**Known limits**
+- Not tested on a phone.
+- Agent quantity is a design estimate: pipe sizes, nozzle orifices, the relief
+  vent and the final quantity come from the maker's certified hydraulic
+  calculation; a door-fan integrity test proves the room.
+- Splitter and fibre losses are typical maximum values; measure every link
+  (OTDR and power meter) at handover. Voltage drop leaves out reactance.
+- A drawing made before v313 shows new accessory lines in its BOQ (counted from
+  its cables); nothing in the drawing itself changes.
+
 ## v312 — 2026-12-12
 The app starts with less to download, Drawings loads when it is first opened,
 a drawing tool that hits a problem says so, and the tool in use is easier to

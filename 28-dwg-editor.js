@@ -38,6 +38,7 @@ function _dwDefaults(d){
   if(d.slack == null) d.slack = 10;
   if(!d.bgMode) d.bgMode = "gray";
   if(!Array.isArray(d.org)) d.org = [0, 0];
+  if(typeof dwCbReg === "function") dwCbReg(d);                     // v313: the drawing's own cable types
   return d;
 }
 // On a phone a whole floor fits the screen and a 6 mm symbol shrinks to a
@@ -947,7 +948,8 @@ function dwAddTmpPoint(kind, w, raw){
     const s = _dwSnapItem(w);
     if(s){ p = s.pos; if(!E.tmp.pts.length) E.tmp.from = s.id; else E.tmp.to = s.id; }
     else if(E.tmp.pts.length) E.tmp.to = "";
-    if(!E.tmp.pts.length && !E.cableType){
+    if(!E.tmp.pts.length && typeof dwCbOnStart === "function") dwCbOnStart(s && E.d.items.find(x => x.id === s.id));   // v313: that system's cables
+    else if(!E.tmp.pts.length && !E.cableType){
       const it = s && E.d.items.find(x => x.id === s.id);
       E.cableType = DW_CABLE_BY_SYS[it ? dwSysOf(it) : "net"] || "cat6";
     }
@@ -978,10 +980,11 @@ window.dwFinishTmp = function(){
     if(pts.length < 4) return toast("A cable needs at least two points");
     dwEdBegin();
     const c = {id:dwId("c"), t:E.cableType || "cat6", pts, from:T.from || "", to:T.to || "", tag:dwNextCableTag(d), vert:3};
+    const warn = typeof dwCbOnNew === "function" ? dwCbOnNew(c, d) : "";                       // v313: system, and a warning (never a block)
     d.cables.push(c);
     E.tmp = null; dwEdChanged();
     const L = dwCableLen(c, d);
-    dwEdHint(`${_dwEsc(c.tag)} added${L.ok ? ` — ${dwFmtLen(L.total)} m to order` : ""}. Tap to start the next cable.`, 3500);
+    dwEdHint(`${_dwEsc(c.tag)} added${L.ok ? ` — ${dwFmtLen(L.total)} m to order` : ""}.${_dwEsc(warn)} Tap to start the next cable.`, warn ? 6000 : 3500);
   } else if(T.kind === "tray"){
     if(typeof dwMepNewTray === "function") dwMepNewTray(pts);
   } else if(T.kind === "zone"){
@@ -1183,7 +1186,7 @@ function dwEdModeHint(){
     }
     case "cable": {
       const L = T && T.pts.length >= 4 ? dwPolyLen(T.pts) : 0;
-      dwEdHint(`<select onchange="_dwE.cableType=this.value;dwEdRenderTmp()">${Object.keys(DW_CABLES).map(k => `<option value="${k}" ${k === E.cableType ? "selected" : ""}>${DW_CABLES[k].lb}</option>`).join("")}</select>
+      dwEdHint(`${typeof dwCbHintSel === "function" ? dwCbHintSel() : `<select onchange="_dwE.cableType=this.value;dwEdRenderTmp()">${Object.keys(DW_CABLES).map(k => `<option value="${k}" ${k === E.cableType ? "selected" : ""}>${DW_CABLES[k].lb}</option>`).join("")}</select>`}
         ${T && T.pts.length ? `<span>${T.pts.length / 2} pt${L && u ? " · " + dwFmtLen(L / u) + " m" : ""}</span>` : `<span>Tap a device or the plan to start</span>`}
         ${btn(E.ortho ? "⊞ Square" : "∕ Free", "_dwE.ortho=!_dwE.ortho;dwEdModeHint()")}
         ${T && T.pts.length ? btn("↶ Point", "dwUndoPoint()") : ""}
@@ -1344,6 +1347,7 @@ window.dwSetP = function(f, v, kind, rerender){
   if((f === "p.u" || f === "sz") && val != null){ const n = Number(val); if(isFinite(n)) o[key] = n; }
   if(typeof dwEnOnSet === "function" && obj.p && /^p\./.test(String(f))) dwEnOnSet(String(f), obj, val);     // v309: rack and box types
   if(typeof dwPoOnSet === "function" && obj.p && /^p\./.test(String(f))) dwPoOnSet(String(f), obj, val);     // v310: pole types, boxes on poles
+  if(typeof dwCbOnSet === "function") dwCbOnSet(String(f), obj, val);                                             // v313: cables, fibre, gas, mantrap
   if(f === "tag" && val && E.d.items.some(x => x !== obj && x.tag === val)) toast("⚠ Another device already has this tag");
   dwEdChanged();
   if(rerender || f === "tag") dwEdPanel();
@@ -1405,6 +1409,7 @@ function dwPropsItemHTML(it){
   if(dev.length) parts.push(`<div class="dw-sec"><div class="dw-sh">Device</div><div class="dw-grid2">${dev.join("")}</div></div>`);
   if(typeof dwMepItemHTML === "function") parts.push(dwMepItemHTML(it));
   if(typeof dwRkItemHTML === "function") parts.push(dwRkItemHTML(it));      // v307: patching, recorder, panel, PoE
+  if(typeof dwCbItemHTML === "function") parts.push(dwCbItemHTML(it));      // v313: FTTH, camera mounting, gas, mantrap
   parts.push(`<div class="dw-sec"><div class="dw-sh">On the drawing</div><div class="dw-grid2">
     ${_dwFld("Rotation (°)", _dwInp("a", Number(it.a) || 0, "number"))}
     ${K.rack ? "" : _dwFld("Label", _dwSel("lp", it.lp || "br", [["br", "Below right"], ["bl", "Below left"], ["tr", "Above right"], ["tl", "Above left"], ["r", "Right"], ["l", "Left"], ["t", "Above"], ["b", "Below"]]))}</div>
@@ -1550,13 +1555,14 @@ function dwPropsCableHTML(c){
   return `<div class="dw-ph"><span class="dw-cabsw" style="--c:${(DW_CABLES[c.t] || DW_CABLES.cat6).c}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(c.tag || "")}" ${ed ? `onchange="dwSetP('tag',this.value)"` : "disabled"} aria-label="Cable tag"><span>Cable · ${_dwEsc(tagOf(c.from))} → ${_dwEsc(tagOf(c.to))}</span></div>
     <button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button></div>
   <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">
-    ${_dwFld("Type", _dwSel("t", c.t, Object.keys(DW_CABLES).map(k => [k, DW_CABLES[k].lb]), true))}
+    ${_dwFld("Type", typeof dwCbTypeSel === "function" ? dwCbTypeSel(c) : _dwSel("t", c.t, Object.keys(DW_CABLES).map(k => [k, DW_CABLES[k].lb]), true))}
     ${_dwFld("Vertical runs (m)", _dwInp("vert", c.vert, "number"))}
     ${_dwFld("Slack (%)", _dwInp("slack", c.slack, "number", `placeholder="${dwRound(Number(d.slack) >= 0 ? d.slack : 10, 1)} (drawing)"`))}</div>
     ${L.ok ? `<div class="dw-kv"><div><span>Route</span><b>${dwFmtLen(L.plan)} m</b></div><div><span>Vertical</span><b>${dwFmtLen(L.vert)} m</b></div><div><span>Slack</span><b>${dwRound(L.slack, 1)}%</b></div><div><span>To order</span><b>${dwFmtLen(L.total)} m</b></div></div>`
            : `<div class="dw-note">Lengths need a scale — calibrate the drawing.</div>`}
     <div class="dw-note">Drag a point to move it, the small + to add a bend, tap a point to remove it.</div></div>
   ${typeof dwMepCableHTML === "function" ? dwMepCableHTML(c) : ""}
+  ${typeof dwCbCableHTML === "function" ? dwCbCableHTML(c) : ""}
   ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCableReverse()">⇄ Reverse</button><button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button></div>` : ""}</div>`;
 }
 window.dwCableReverse = function(){
@@ -1576,6 +1582,7 @@ function dwPropsZoneHTML(z){
     ${_dwFld("Label", _dwInp("lb", z.lb, "text", `placeholder="${z.t === "zone" ? "Z01 Lobby" : ""}"`))}
     ${_dwFld("Label angle (°)", _dwInp("r", z.r, "number"))}</div></div>
   ${typeof dwMepZoneHTML === "function" ? dwMepZoneHTML(z) : ""}
+  ${typeof dwCbZoneHTML === "function" ? dwCbZoneHTML(z) : ""}
   ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button></div>` : ""}</div>`;
 }
 function dwPropsNoteHTML(n){
@@ -1597,6 +1604,7 @@ window.dwDeleteSel = function(){
     d.items.forEach(x => { if(x.p && x.p.pole === id) delete x.p.pole; if(x.p && x.p.onpole === id) delete x.p.onpole; });
     if(typeof dwMepOnItemDelete === "function") dwMepOnItemDelete(d, id);
     if(typeof dwRkOnItemDelete === "function") dwRkOnItemDelete(d, id);
+    if(typeof dwCbOnItemDelete === "function") dwCbOnItemDelete(d, id);
   } else if(E.sel.t === "cable") d.cables = d.cables.filter(x => x.id !== id);
   else if(E.sel.t === "tray"){ d.trays = (d.trays || []).filter(x => x.id !== id); if(typeof dwMepOnTrayDelete === "function") dwMepOnTrayDelete(d, id); }
   else if(E.sel.t === "zone") d.zones = d.zones.filter(x => x.id !== id);
@@ -1619,7 +1627,7 @@ window.dwDupSel = function(){
 };
 window.dwCableFrom = function(id){
   const E = _dwE, it = E && E.d.items.find(x => x.id === id); if(!it) return;
-  E.cableType = DW_CABLE_BY_SYS[dwSysOf(it)] || "cat6";
+  if(typeof dwCbOnStart === "function") dwCbOnStart(it); else E.cableType = DW_CABLE_BY_SYS[dwSysOf(it)] || "cat6";
   dwSetMode("cable");
   const pos = dwKind(it.k).rack ? [it.x, it.y] : dwEdItemPos(it);
   E.tmp = {kind:"cable", pts:[pos[0], pos[1]], from:id, to:""};
@@ -1650,12 +1658,14 @@ window.dwMenu = async function(){
     poles ? {v:"poles", label:`↕ Pole details (${poles})`} : null,
     ...(typeof dwMepMenuItems === "function" ? dwMepMenuItems(d, ed) : []),
     ...(typeof dwRkMenuItems === "function" ? dwRkMenuItems(d, ed) : []),
+    ...(typeof dwCbMenuItems === "function" ? dwCbMenuItems(d, ed) : []),
     ed ? {v:"cal", label:"↦ Calibrate the scale"} : null,
     ed ? {v:"renum", label:"# Renumber tags"} : null,
     ed && unl ? {v:"assets", label:`+ Create ${unl} device${unl === 1 ? "" : "s"} in Assets`} : null,
     {v:"close", label:"Close the drawing"}].filter(Boolean), {title:d.sheetNo || "Drawing"});
   if(typeof dwMepMenuDo === "function" && dwMepMenuDo(v)) return;
   if(typeof dwRkMenuDo === "function" && dwRkMenuDo(v)) return;
+  if(typeof dwCbMenuDo === "function" && dwCbMenuDo(v)) return;
   if(v === "export" && canEx){ if(typeof dwExportOpen === "function") dwExportOpen(); }
   else if(v === "3d"){ if(typeof dw3dOpen === "function") dw3dOpen(); }
   else if(v === "asched") dwArchSchedOpen();
