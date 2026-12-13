@@ -19,6 +19,59 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v318 — 2026-12-13
+Three gaps found in the v317 review of Drawings are closed: the PDF can print
+front, back and side elevations of the 3D model; the raised floor has one
+pedestal count, the same in the BOQ and in 3D; and Fillet and Extend now work
+on polylines and arcs, not only straight lines. Built on v317: needs Firestore
+rules v70 (from v315); v318 changes no rules, adds no library and changes no
+saved data.
+
+**Why:** William asked for a review of Drawings and picked all three gaps:
+"أصلح الثلاثة ثم الدليل".
+
+**What changed**
+- 3D export (`37-dwg-3d-export.js`): six views (Iso, Top, Front, Back, Right
+  side, Left side). The picture (PNG) export offers all six; the file name says
+  which view. `dw3xImages` takes a list of views. Three or four pictures print
+  as two rows of two.
+- PDF export (`29-dwg-export.js`): a new "3D elevations" sheet beside "3D
+  views", with front, right, back and left elevations, labelled.
+- Raised floor (`33-dwg-mep.js`, `51-dwg-3dplus.js`): one list of pedestal
+  points, `dwMepPedNodes`: every tile corner inside the room or on its wall,
+  every point where a tile line meets a wall, and the room's corners. The BOQ,
+  the data-centre tables and the 3D view all count from it. A 6 × 4 m room with
+  600 mm tiles now shows 88 pedestals everywhere (v317: 70 in the BOQ, 77 in
+  3D). The BOQ count goes up on drawings that already have a raised floor:
+  that is the correction, the drawing itself is unchanged.
+- CAD tools (`36-dwg-cad-tools.js`):
+  - Fillet joins a line or a polyline's end segment to an arc or a circle,
+    two arcs or circles, a line to a polyline's end segment, and rounds a
+    polyline's own corner (tap the two segments that meet). Radius 0 trims
+    both to where they meet. Circles stay whole, as in AutoCAD. Two straight
+    lines still use the v300 code, unchanged.
+  - Extend lengthens a polyline whose end (or start) is an arc, round its own
+    circle, to the next object it meets. The old "comes later" message is gone.
+- Version v318 in `12-exports.js` and `sw.js`.
+
+**Files:** 12-exports.js, 29-dwg-export.js, 33-dwg-mep.js,
+36-dwg-cad-tools.js, 37-dwg-3d-export.js, 51-dwg-3dplus.js, sw.js, min/*,
+CHANGELOG.md.
+
+**Checks:** 26 new checks for views and pedestals, 24 for Fillet and Extend
+(including DXF export and read-back), all pass. Audit and the v297–v317
+regression run as for every version.
+
+**Known limits**
+- Not tested on a phone. The elevation pictures need WebGL on the phone, as
+  the other 3D pictures do.
+- Fillet on a polyline needs its first or last segment (or two segments that
+  share a corner); a middle segment of a long polyline is refused with a
+  message. Fillet between a polyline's arc end and something else is refused.
+- Writing DWG is still not possible for free (ODA is paid); export stays DXF.
+
+---
+
 ## v317 — 2026-12-13
 Drawings in 3D now show real equipment instead of plain blocks, a real
 raised floor, and pipes and cables at their true level (ceiling or floor

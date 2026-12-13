@@ -4,7 +4,8 @@
 //  The 3D view (32-dwg-threed.js) builds the model on the phone; this writes
 //  it out, with nothing sent anywhere:
 //    Picture   a PNG of the model, from above at an angle (iso) or from the top
-//    PDF       a "3D views" sheet (iso and top) after the plan
+//    PDF       a "3D views" sheet (iso and top) after the plan, and (v318) a
+//              "3D elevations" sheet: front, back and both sides
 //    GLB       the model as one glTF binary file: opens in Windows 3D Viewer,
 //              Blender, and the 3D / AR viewers on Android and the web
 //    OBJ       the model and its colours (.obj + .mtl in one .zip): Blender,
@@ -34,11 +35,22 @@ async function _dw3xBuild(d, opt){
   return S;
 }
 function _dw3xFree(S){ try{ if(S && S.root) _dw3Dispose(S.root); }catch(e){} }
+// v318: the views of the 3D view's buttons (Iso, Top, Front, Back, Side) for pictures and the PDF.
+const DW3X_VIEWS = {
+  iso:{ph:0.95, th:-Math.PI * 0.62, lb:"Iso view", f:""},
+  top:{ph:0.012, th:-Math.PI / 2, lb:"Top view", f:" top"},
+  front:{ph:1.5, th:-Math.PI / 2, lb:"Front elevation", f:" front"},
+  back:{ph:1.5, th:Math.PI / 2, lb:"Back elevation", f:" back"},
+  right:{ph:1.5, th:0, lb:"Right side elevation", f:" right side"},
+  left:{ph:1.5, th:Math.PI, lb:"Left side elevation", f:" left side"}
+};
+const DW3X_ELEV = ["front", "right", "back", "left"];
 // Aim a camera at the model the way the 3D view's Iso and Top buttons do.
 function _dw3xAim(S, view, aspect){
   const T = THREE;
   S.cam = new T.PerspectiveCamera(40, aspect || 1, 0.05, 5000); S.cam.up.set(0, 0, 1);
-  if(view === "top"){ S.ph = 0.012; S.th = -Math.PI / 2; } else { S.ph = 0.95; S.th = -Math.PI * 0.62; }
+  const V = DW3X_VIEWS[view] || DW3X_VIEWS.iso;
+  S.ph = V.ph; S.th = V.th;
   const prev = _dw3;
   _dw3 = S;
   try{ _dw3Fit(); } finally { _dw3 = prev; }
@@ -251,10 +263,11 @@ async function dw3xMake(d, kind, X){
   const base = dwFileBase(d) + " 3D";
   try{
     if(kind === "png"){
-      const big = o.px || 2400, asp = o.view === "top" ? 1 : 4 / 3, w = Math.round(asp >= 1 ? big : big * asp), h = Math.round(asp >= 1 ? big / asp : big);
-      const url = _dw3xShot(S, o.view || "iso", w, h);
+      const vw = DW3X_VIEWS[o.view] ? o.view : "iso";
+      const big = o.px || 2400, asp = vw === "top" ? 1 : 4 / 3, w = Math.round(asp >= 1 ? big : big * asp), h = Math.round(asp >= 1 ? big / asp : big);
+      const url = _dw3xShot(S, vw, w, h);
       if(!url) throw new Error("This device's browser does not offer WebGL, which the 3D picture needs");
-      return {data:new Blob([_dwUnB64(url.split(",")[1] || "")], {type:"image/png"}), name:base + (o.view === "top" ? " top" : "") + ".png", mime:"image/png"};
+      return {data:new Blob([_dwUnB64(url.split(",")[1] || "")], {type:"image/png"}), name:base + DW3X_VIEWS[vw].f + ".png", mime:"image/png"};
     }
     const M = _dw3xTris(S);
     if(!M.groups.length) throw new Error("The 3D model is empty — draw walls or place devices first");
@@ -269,24 +282,29 @@ async function dw3xMake(d, kind, X){
   } finally { _dw3xFree(S); }
 }
 // The PDF's "3D views" sheet: two pictures, made before the pages are drawn.
+// X.views (v318) picks other views, such as the four elevations.
 async function dw3xImages(d, X){
   const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:true, cut:false});
   if(!S) return [];
   try{
     const out = [];
-    for(const [view, lb] of [["iso", "Iso view"], ["top", "Top view"]]){
+    const views = Array.isArray(X.views) && X.views.length ? X.views.filter(v => DW3X_VIEWS[v]) : ["iso", "top"];
+    for(const view of views){
       const url = _dw3xShot(S, view, 1800, 1350);
-      if(url) out.push({url, w:1800, h:1350, lb});
+      if(url) out.push({url, w:1800, h:1350, lb:DW3X_VIEWS[view].lb});
     }
     return out;
   } finally { _dw3xFree(S); }
 }
 function dw3xPaint(P, ims, A, f){
   const n = ims.length; if(!n) return;
-  const gap = 6 * f, y0 = A.y + 4, y1 = A.y + A.h - 14 - 6 * f, cw = (A.w - 8 - gap * (n - 1)) / n, chH = y1 - y0;
+  // up to two in a row; three or four (the elevations) as two rows of two
+  const cols = n > 2 ? 2 : n, rows = Math.ceil(n / cols);
+  const gap = 6 * f, lbH = 6 * f, y0 = A.y + 4, y1 = A.y + A.h - 8 - 6 * f, cw = (A.w - 8 - gap * (cols - 1)) / cols, chH = (y1 - y0 - (rows - 1) * (gap + lbH)) / rows;
   ims.forEach((im, i) => {
+    const c = i % cols, r = Math.floor(i / cols);
     const k = Math.min(cw / im.w, chH / im.h), w = im.w * k, h = im.h * k;
-    const cx = A.x + 4 + i * (cw + gap) + cw / 2, x = cx - w / 2, y = y0 + (chH - h) / 2;
+    const cx = A.x + 4 + c * (cw + gap) + cw / 2, x = cx - w / 2, y = y0 + r * (chH + gap + lbH) + (chH - h) / 2;
     P.image({url:im.url}, x, y, w, h);
     P.style({stroke:"#C5CED8", fill:null, lw:0.15}); P.path([[x, y, x + w, y, x + w, y + h, x, y + h]], true);
     P.text(im.lb.toUpperCase(), cx, y + h + 2.2 * f, {size:2.6 * f, bold:true, color:DW_NAVY, al:"c"});
@@ -302,8 +320,8 @@ function dw3xOpts(X){
       ${r("glb", "3D model", "GLB — Windows 3D Viewer, Blender, Android and web viewers")}
       ${r("obj", "3D model with colours", "OBJ + MTL in a ZIP — Blender, 3ds Max, Rhino")}
       ${r("dxf", "3D for AutoCAD", "DXF 3D faces, same coordinates as the plan")}</div>
-    ${X.k3 === "png" ? `<div class="dw-tgs"><label class="dw-tg"><input type="radio" name="dwK3v" ${X.v3 !== "top" ? "checked" : ""} onchange="window._dwEx.v3='iso'"><span>Iso</span></label>
-      <label class="dw-tg"><input type="radio" name="dwK3v" ${X.v3 === "top" ? "checked" : ""} onchange="window._dwEx.v3='top'"><span>Top</span></label>${ck("dev3", "Devices")}</div>`
+    ${X.k3 === "png" ? `<div class="dw-tgs">${[["iso", "Iso"], ["top", "Top"], ["front", "Front"], ["back", "Back"], ["right", "Right side"], ["left", "Left side"]].map(([v, lb]) =>
+      `<label class="dw-tg"><input type="radio" name="dwK3v" ${(DW3X_VIEWS[X.v3] ? X.v3 : "iso") === v ? "checked" : ""} onchange="window._dwEx.v3='${v}'"><span>${lb}</span></label>`).join("")}${ck("dev3", "Devices")}</div>`
     : `<div class="dw-tgs">${ck("dev3", "Devices")}</div>`}
     <div class="dw-note">${X.k3 === "png" ? "A sharp picture of the building in 3D, as the 3D view shows it."
       : X.k3 === "dxf" ? "Walls, doors, windows, floors, columns, fixtures and devices as 3D faces, one layer per colour, in the drawing's units. Insert it at 0,0 over the plan's DXF and use AutoCAD's 3D views or Orbit."

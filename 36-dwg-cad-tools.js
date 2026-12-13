@@ -9,11 +9,13 @@
 //    Trim     tap the part of a line, arc, circle or polyline to cut away:
 //             it stops at whatever crosses it (AutoCAD's quick trim)
 //    Extend   tap near the end of a line, arc or polyline: it grows to the
-//             next object it meets
+//             next object it meets (v318: also a polyline that ends in an arc)
 //    Offset   a parallel copy at a typed distance, on the side you tap
 //    Mirror   a mirrored copy about a line you tap (or type the angle)
 //    Array    copies in rows and columns, or around a centre
 //    Fillet   two lines meet at a corner, or with an arc of a typed radius
+//             (v318: also a polyline's end segment, an arc or a circle, and
+//             a polyline's own corner — tap its two segments)
 //  and precise snaps: end, middle, centre, quadrant, intersection,
 //  perpendicular, insertion point and nearest, shown with AutoCAD's marks.
 //  The edits go into the same short list in the drawing as v299's (d.cad),
@@ -424,10 +426,13 @@ function dwCadKTap(g, dbl){
       const id = dwCadHit(w, g.mouse ? 10 : 16);
       if(!id) return toast("Tap a line"), true;
       const e = S.C.byId.get(id);
-      if(e.t !== "L") return toast("Fillet joins two lines (polylines come later)"), true;
+      if(!/^(L|P|A|C)$/.test(e.t)) return toast("Fillet works on lines, polylines, arcs and circles"), true;     // v318
       if(kt.stage === "one"){ kt.a = {id, w}; kt.stage = "two"; E.cs = [id]; dwEdRenderSel(); dwEdModeHint(); return true; }
-      if(id === kt.a.id) return toast("Tap the other line"), true;
-      _dwKFillet(kt.a, {id, w}, E.kfr || 0);
+      if(id === kt.a.id){
+        if(e.t !== "P") return toast("Tap the other object"), true;
+        _dwKFilCorner(id, kt.a.w, w, E.kfr || 0);                     // two segments of one polyline: round that corner
+      } else if(e.t === "L" && S.C.byId.get(kt.a.id).t === "L") _dwKFillet(kt.a, {id, w}, E.kfr || 0);
+      else _dwKFilletAny(kt.a, {id, w}, E.kfr || 0);
       kt.stage = "one"; kt.a = null; E.cs = []; dwEdRenderSel(); dwEdModeHint();
       return true;
     }
@@ -538,7 +543,7 @@ function _dwKExtend(id, w){
     } else {
       const v = e.v, n = v.length / 2, atEnd = _dwKPProj(e, w)[0] > _dwKPN(e) / 2;
       const i = atEnd ? n - 2 : 0, s = _dwKPSeg(e, i);
-      if(s.b) return toast("That end is an arc: extending arcs inside a polyline comes later");
+      if(s.b) return _dwKExtendPArc(S, e, id, atEnd);     // v318
       ax = atEnd ? s.x0 : s.x1; ay = atEnd ? s.y0 : s.y1; bx = atEnd ? s.x1 : s.x0; by = atEnd ? s.y1 : s.y0;
       setEnd = (x, y) => { const m = _dwKClone(e); if(atEnd){ m.v[2 * n - 2] = x; m.v[2 * n - 1] = y; } else { m.v[0] = x; m.v[1] = y; } return m; };
     }
@@ -794,6 +799,202 @@ function _dwKFillet(A, B, r){
   _dwKAdd(_dwKCopyProps(e1, {t:"A", id:dwCadNewId(), x:Cx, y:Cy, r, a0, a1}));
   _dwKCommit();
 }
+// ── v318: Fillet with polylines, arcs and circles; Extend of a polyline's arc end ──
+// An object as one side of a fillet: a straight edge (a line, or the first or
+// last straight segment of an open polyline) or a circle (an arc or a circle).
+function _dwKFilEdge(e, w){
+  if(e.t === "L") return {k:"L", a:[e.p[0], e.p[1]], b:[e.p[2], e.p[3]], e,
+    put:(T, far) => { const n = _dwKClone(e); n.p = [T[0], T[1], far[0], far[1]]; return n; }};
+  if(e.t === "P" && !e.z){
+    const n = e.v.length / 2, ns = n - 1;
+    if(ns < 1) return {err:"That polyline has no length"};
+    const i = _dwKPProj(e, w)[2];
+    if(ns > 1 && i !== 0 && i !== ns - 1) return {err:"Tap the first or the last segment of the polyline"};
+    let atEnd = i === ns - 1;
+    if(ns === 1) atEnd = Math.hypot(w[0] - e.v[2], w[1] - e.v[3]) < Math.hypot(w[0] - e.v[0], w[1] - e.v[1]);
+    const s = _dwKPSeg(e, atEnd ? ns - 1 : 0);
+    if(s.b) return {err:"That end of the polyline is an arc: fillet it to a line"};
+    const inner = atEnd ? [s.x0, s.y0] : [s.x1, s.y1], end = atEnd ? [s.x1, s.y1] : [s.x0, s.y0];
+    return {k:"L", a:inner, b:end, e, far:inner,
+      put:T => { const m = _dwKClone(e); if(atEnd){ m.v[2 * n - 2] = T[0]; m.v[2 * n - 1] = T[1]; } else { m.v[0] = T[0]; m.v[1] = T[1]; } return m; }};
+  }
+  if(e.t === "P") return {err:"A closed polyline: tap two of its segments that meet to round that corner"};
+  if(e.t === "A" || e.t === "C") return {k:"A", O:[e.x, e.y], R:e.r, e};
+  return {err:"Fillet works on lines, polylines, arcs and circles"};
+}
+// Points on the line a→b at distance D from O.
+function _dwKLineCirc(a, b, O, D){
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if(L < 1e-12) return [];
+  const ux = dx / L, uy = dy / L, t = (O[0] - a[0]) * ux + (O[1] - a[1]) * uy;
+  const px = a[0] + ux * t, py = a[1] + uy * t, h2 = D * D - ((O[0] - px) ** 2 + (O[1] - py) ** 2);
+  if(h2 < -1e-9 * D * D) return [];
+  const h = Math.sqrt(Math.max(0, h2));
+  return h < 1e-12 ? [[px, py]] : [[px - ux * h, py - uy * h], [px + ux * h, py + uy * h]];
+}
+// Where two circles meet.
+function _dwKCircCirc(O1, D1, O2, D2){
+  const dx = O2[0] - O1[0], dy = O2[1] - O1[1], d = Math.hypot(dx, dy);
+  if(d < 1e-12 || d > D1 + D2 + 1e-9 || d < Math.abs(D1 - D2) - 1e-9) return [];
+  const a = (D1 * D1 - D2 * D2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, D1 * D1 - a * a));
+  const mx = O1[0] + dx * a / d, my = O1[1] + dy * a / d;
+  return h < 1e-12 ? [[mx, my]] : [[mx - dy * h / d, my + dx * h / d], [mx + dy * h / d, my - dx * h / d]];
+}
+// The point on a side nearest to P (a straight side as an endless line).
+function _dwKFilFoot(E, P){
+  if(E.k === "L"){
+    const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L2 = dx * dx + dy * dy, t = ((P[0] - E.a[0]) * dx + (P[1] - E.a[1]) * dy) / L2;
+    return [E.a[0] + dx * t, E.a[1] + dy * t];
+  }
+  const dx = P[0] - E.O[0], dy = P[1] - E.O[1], L = Math.hypot(dx, dy) || 1;
+  return [E.O[0] + dx / L * E.R, E.O[1] + dy / L * E.R];
+}
+// One side cut back (or carried on) to the point T, keeping the part that was tapped.
+function _dwKFilCut(E, T, w){
+  if(E.k === "L"){
+    if(E.far) return E.put(T);
+    const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L2 = dx * dx + dy * dy;
+    const tT = ((T[0] - E.a[0]) * dx + (T[1] - E.a[1]) * dy) / L2, tw = ((w[0] - E.a[0]) * dx + (w[1] - E.a[1]) * dy) / L2;
+    return E.put(T, tw >= tT ? E.b : E.a);
+  }
+  if(E.e.t === "C") return null;                          // a circle stays whole, as in AutoCAD
+  const e = E.e, aT = _dwKDeg(T[0] - e.x, T[1] - e.y), aw = _dwKDeg(w[0] - e.x, w[1] - e.y);
+  const inArc = (a, a0, a1) => _dwKNorm(a - a0) <= _dwKNorm(a1 - a0) + 1e-9;
+  const keepEnd = inArc(aw, aT, e.a1) && _dwKNorm(e.a1 - aT) > 1e-7, keepStart = inArc(aw, e.a0, aT) && _dwKNorm(aT - e.a0) > 1e-7;
+  const n = _dwKClone(e);
+  if(keepEnd && !keepStart){ n.a0 = aT; return n; }
+  if(keepStart && !keepEnd){ n.a1 = aT; return n; }
+  // the tap is on both or neither: keep the end on the tap's side of T
+  if(_dwKNorm(aw - aT) < 180) n.a0 = aT; else n.a1 = aT;
+  return n;
+}
+function _dwKFilScore(T1, T2, w1, w2){ return Math.hypot(T1[0] - w1[0], T1[1] - w1[1]) + Math.hypot(T2[0] - w2[0], T2[1] - w2[1]); }
+// Fillet any two sides: straight–straight (a polyline end), straight–arc, arc–arc.
+function _dwKFilletAny(A, B, r){
+  const S = _dwKS(), e1 = _dwCCur(S.c, S.C, A.id), e2 = _dwCCur(S.c, S.C, B.id);
+  const E1 = _dwKFilEdge(e1, A.w), E2 = _dwKFilEdge(e2, B.w);
+  if(E1.err) return toast(E1.err);
+  if(E2.err) return toast(E2.err);
+  if(E1.k === "L" && E2.k === "L") return _dwKFilLL(E1, E2, A, B, r);
+  // centres of fillet arcs: a straight side moved by r, an arc's circle grown or shrunk by r
+  const offs = E => E.k === "L" ? [1, -1].map(sg => { const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L = Math.hypot(dx, dy), nx = -dy / L * r * sg, ny = dx / L * r * sg;
+      return {k:"L", a:[E.a[0] + nx, E.a[1] + ny], b:[E.b[0] + nx, E.b[1] + ny]}; })
+    : (r > 0 ? [E.R + r, Math.abs(E.R - r)] : [E.R]).map(D => ({k:"A", O:E.O, D}));
+  const cands = [];
+  offs(E1).forEach(o1 => offs(E2).forEach(o2 => {
+    const pts = o1.k === "L" && o2.k === "A" ? _dwKLineCirc(o1.a, o1.b, o2.O, o2.D)
+      : o1.k === "A" && o2.k === "L" ? _dwKLineCirc(o2.a, o2.b, o1.O, o1.D)
+      : o1.k === "A" && o2.k === "A" ? _dwKCircCirc(o1.O, o1.D, o2.O, o2.D) : [];
+    pts.forEach(C => cands.push(C));
+  }));
+  let best = null;
+  cands.forEach(C => {
+    const T1 = r > 0 ? _dwKFilFoot(E1, C) : C, T2 = r > 0 ? _dwKFilFoot(E2, C) : C;
+    if(r > 0 && (Math.abs(Math.hypot(T1[0] - C[0], T1[1] - C[1]) - r) > r * 1e-6 || Math.abs(Math.hypot(T2[0] - C[0], T2[1] - C[1]) - r) > r * 1e-6)) return;
+    const sc = _dwKFilScore(T1, T2, A.w, B.w);
+    if(!best || sc < best.sc) best = {C, T1, T2, sc};
+  });
+  if(!best) return toast(r > 0 ? "No arc of that radius touches both: try a smaller radius" : "These two do not meet");
+  const n1 = _dwKFilCut(E1, best.T1, A.w), n2 = _dwKFilCut(E2, best.T2, B.w);
+  dwEdBegin();
+  if(n1) _dwKPut(n1);
+  if(n2) _dwKPut(n2);
+  if(r > 0){
+    let a0 = _dwKDeg(best.T1[0] - best.C[0], best.T1[1] - best.C[1]), a1 = _dwKDeg(best.T2[0] - best.C[0], best.T2[1] - best.C[1]);
+    if(_dwKNorm(a1 - a0) > 180){ const t = a0; a0 = a1; a1 = t; }
+    _dwKAdd(_dwKCopyProps(e1, {t:"A", id:dwCadNewId(), x:best.C[0], y:best.C[1], r, a0, a1}));
+  }
+  _dwKCommit();
+}
+// Two straight sides, either of which may be a polyline's end segment.
+function _dwKFilLL(E1, E2, A, B, r){
+  const X = _dwKSegX(E1.a[0], E1.a[1], E1.b[0], E1.b[1], E2.a[0], E2.a[1], E2.b[0], E2.b[1]);
+  if(!X) return toast("The two lines are parallel");
+  const P = [E1.a[0] + (E1.b[0] - E1.a[0]) * X[0], E1.a[1] + (E1.b[1] - E1.a[1]) * X[0]];
+  const keep = (E, w) => {
+    let far = E.far;
+    if(!far){ const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L2 = dx * dx + dy * dy;
+      far = ((w[0] - E.a[0]) * dx + (w[1] - E.a[1]) * dy) / L2 >= ((P[0] - E.a[0]) * dx + (P[1] - E.a[1]) * dy) / L2 ? E.b : E.a; }
+    const len = Math.hypot(far[0] - P[0], far[1] - P[1]);
+    return {far, len, u:len > 1e-12 ? [(far[0] - P[0]) / len, (far[1] - P[1]) / len] : null};
+  };
+  const k1 = keep(E1, A.w), k2 = keep(E2, B.w);
+  if(!k1.u || !k2.u) return toast("Tap each one on the part to keep, away from the corner");
+  if(!(r > 0)){
+    dwEdBegin(); _dwKPut(E1.put(P, k1.far)); _dwKPut(E2.put(P, k2.far)); _dwKCommit(); return;
+  }
+  const cosA = Math.max(-1, Math.min(1, k1.u[0] * k2.u[0] + k1.u[1] * k2.u[1])), half = Math.acos(cosA) / 2;
+  if(half < 1e-6 || Math.PI / 2 - half < 1e-9) return toast("These lines are in line with each other");
+  const tl = r / Math.tan(half);
+  if(tl > k1.len + 1e-9 || tl > k2.len + 1e-9) return toast("The radius is too large for these lines");
+  const T1 = [P[0] + k1.u[0] * tl, P[1] + k1.u[1] * tl], T2 = [P[0] + k2.u[0] * tl, P[1] + k2.u[1] * tl];
+  const bx = k1.u[0] + k2.u[0], by = k1.u[1] + k2.u[1], bl = Math.hypot(bx, by), dC = r / Math.sin(half);
+  const Cx = P[0] + bx / bl * dC, Cy = P[1] + by / bl * dC;
+  let a0 = _dwKDeg(T1[0] - Cx, T1[1] - Cy), a1 = _dwKDeg(T2[0] - Cx, T2[1] - Cy);
+  if(_dwKNorm(a1 - a0) > 180){ const t = a0; a0 = a1; a1 = t; }
+  dwEdBegin();
+  _dwKPut(E1.put(T1, k1.far)); _dwKPut(E2.put(T2, k2.far));
+  _dwKAdd(_dwKCopyProps(E1.e, {t:"A", id:dwCadNewId(), x:Cx, y:Cy, r, a0, a1}));
+  _dwKCommit();
+}
+// Round one corner of a polyline: two of its straight segments that meet.
+function _dwKFilCorner(id, w1, w2, r){
+  const S = _dwKS(), e = _dwCCur(S.c, S.C, id), ns = _dwKPN(e), n = e.v.length / 2;
+  let i = _dwKPProj(e, w1)[2], j = _dwKPProj(e, w2)[2];
+  if(i === j) return toast("Tap the two segments on either side of the corner");
+  if(!((j === i + 1) || (i === j + 1) || (e.z && ((i === ns - 1 && j === 0) || (j === ns - 1 && i === 0))))) return toast("Those segments do not meet: tap two that share a corner");
+  if((j === i + 1) || (e.z && i === ns - 1 && j === 0)){ /* i comes first */ } else { const t = i; i = j; j = t; }
+  const s1 = _dwKPSeg(e, i), s2 = _dwKPSeg(e, j);
+  if(s1.b || s2.b) return toast("Only a corner between two straight segments can be rounded");
+  if(!(r > 0)) return toast("Type a radius above 0 to round the corner");
+  const k = (i + 1) % n, V = [e.v[2 * k], e.v[2 * k + 1]];
+  const L1 = Math.hypot(s1.x1 - s1.x0, s1.y1 - s1.y0), L2 = Math.hypot(s2.x1 - s2.x0, s2.y1 - s2.y0);
+  const u1 = [(s1.x0 - V[0]) / L1, (s1.y0 - V[1]) / L1], u2 = [(s2.x1 - V[0]) / L2, (s2.y1 - V[1]) / L2];
+  const half = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]))) / 2;
+  if(half < 1e-6 || Math.PI / 2 - half < 1e-9) return toast("Those segments are in line: there is no corner");
+  const tl = r / Math.tan(half);
+  if(tl > L1 + 1e-9 || tl > L2 + 1e-9) return toast("The radius is too large for these segments");
+  const T1 = [V[0] + u1[0] * tl, V[1] + u1[1] * tl], T2 = [V[0] + u2[0] * tl, V[1] + u2[1] * tl];
+  const din = [-u1[0], -u1[1]], cross = din[0] * u2[1] - din[1] * u2[0];
+  const bulge = Math.sign(cross) * Math.tan((Math.PI - 2 * half) / 4);
+  const m = _dwKClone(e), b = (e.b ? e.b.slice() : new Array(n).fill(0));
+  while(b.length < n) b.push(0);
+  m.v = e.v.slice(0, 2 * k).concat([T1[0], T1[1], T2[0], T2[1]], e.v.slice(2 * k + 2));
+  b.splice(k, 1, bulge, b[k] || 0);
+  m.b = b;
+  dwEdBegin(); _dwKPut(m); _dwKCommit();
+}
+// Extend: an open polyline whose tapped end is an arc grows along its circle.
+function _dwKExtendPArc(S, e, id, atEnd){
+  const base = S.C.base, vis = _dwKVisible(S.V), n = e.v.length / 2, i = atEnd ? n - 2 : 0, s = _dwKPSeg(e, i);
+  const dir = Math.sign(s.th);                                    // +1 counter-clockwise
+  const aEnd = atEnd ? s.a0 + s.th : s.a0;                       // angle of the free end
+  const ids = _dwKIdsNear(S.V, s.cx - s.r, s.cy - s.r, s.cx + s.r, s.cy + s.r);
+  const room = 2 * Math.PI - Math.abs(s.th);
+  let best = Infinity;
+  for(const oid of ids){
+    if(oid === id) continue;
+    const o = S.C.byId.get(oid);
+    if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
+    const sg = _dwKSegs(o, base, []);
+    for(let k = 0; k + 3 < sg.length; k += 4){
+      for(const u of _dwKCircSeg(s.cx, s.cy, s.r, sg[k], sg[k + 1], sg[k + 2], sg[k + 3])){
+        if(u < -1e-9 || u > 1 + 1e-9) continue;
+        const a = Math.atan2(sg[k + 1] + (sg[k + 3] - sg[k + 1]) * u - s.cy, sg[k] + (sg[k + 2] - sg[k]) * u - s.cx);
+        // how far past the free end, going on in the arc's own direction (backwards at the start)
+        let g = (a - aEnd) * (atEnd ? dir : -dir);
+        g = ((g % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        if(g > 1e-9 && g < room - 1e-9 && g < best) best = g;
+      }
+    }
+  }
+  if(!isFinite(best)) return toast("Nothing in that direction to extend to");
+  const th = s.th + dir * best, m = _dwKClone(e), b = (e.b ? e.b.slice() : new Array(n).fill(0));
+  while(b.length < n) b.push(0);
+  if(atEnd){ const a = s.a0 + th; m.v[2 * n - 2] = s.cx + s.r * Math.cos(a); m.v[2 * n - 1] = s.cy + s.r * Math.sin(a); b[n - 2] = Math.tan(th / 4); }
+  else { const a = s.a0 - dir * best; m.v[0] = s.cx + s.r * Math.cos(a); m.v[1] = s.cy + s.r * Math.sin(a); b[0] = Math.tan(th / 4); }
+  m.b = b;
+  dwEdBegin(); _dwKPut(m); _dwKCommit();
+}
 function _dwKUndoPop(){ const E = _dwE; if(E && E.undo.length) E.undo.pop(); }
 
 // ── Typed values ─────────────────────────────────────────────────────────────
@@ -890,7 +1091,7 @@ function dwCadKHint(){
       else dwEdHint(`<span><b>Array</b></span>${btn("Settings", "dwCadArrayOpen()", "pri")}${done}`);
       return true;
     case "cfil":
-      dwEdHint(`<span><b>Fillet:</b> ${kt.stage === "two" ? "tap the second line" : "tap the first line, on the part to keep"}</span>${inp("dwKfr", "0", "R", E.kfr ? dwRound(E.kfr / U.k, 4) : 0)}${u}${btn("Set", "dwCadKTyped()")}${done}`);
+      dwEdHint(`<span><b>Fillet:</b> ${kt.stage === "two" ? "tap the second line or arc (or the same polyline's next segment)" : "tap the first line, polyline end or arc, on the part to keep"}</span>${inp("dwKfr", "0", "R", E.kfr ? dwRound(E.kfr / U.k, 4) : 0)}${u}${btn("Set", "dwCadKTyped()")}${done}`);
       return true;
   }
   return false;

@@ -730,15 +730,15 @@ function dwComposeExtra(P, d, kind, chunk, opt){
   P.page(G.W, G.H);
   const mep = typeof DW_MEP_SHEETS !== "undefined" && DW_MEP_SHEETS[kind];
   const rk = kind === "rkd" && typeof dwEnPlan === "function" ? dwEnPlan(d, chunk, G) : kind === "pod" && typeof dwPoPlan === "function" ? dwPoPlan(d, chunk, G) : null;     // v309: rack and box details to scale; v310: pole details
-  const title = rk ? rk.title : {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule", v3d:"3D views"}[kind] || (mep && mep.lb) || "Schedule";
-  const table = kind === "v3d" ? false : kind === "sched" || kind === "rooms" || kind === "opens" || !!(mep && mep.table);
+  const title = rk ? rk.title : {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule", v3d:"3D views", v3e:"3D elevations"}[kind] || (mep && mep.lb) || "Schedule";
+  const table = kind === "v3d" || kind === "v3e" ? false : kind === "sched" || kind === "rooms" || kind === "opens" || !!(mep && mep.table);
   const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:rk ? rk.scaleText : table ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
   const A = G.area;
   P.text(title.toUpperCase(), A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY});
   if(kind === "sched") dwPaintScheduleRows(P, d, chunk, A, f);
   else if(kind === "rooms" || kind === "opens") dwPaintTable(P, DW_ASCHED_COLS[kind], chunk, A, f);
   else if(mep) dwMepPaint(P, d, kind, chunk, A, f);
-  else if(kind === "v3d"){ if(typeof dw3xPaint === "function") dw3xPaint(P, chunk, A, f); }
+  else if(kind === "v3d" || kind === "v3e"){ if(typeof dw3xPaint === "function") dw3xPaint(P, chunk, A, f); }
   else if(rk) rk.paint(P);
   else if(kind === "rack"){
     const n = chunk.length, cw = (A.w - 8) / Math.max(n, 1);
@@ -1142,7 +1142,7 @@ function dwExportOpts(){
     <div><label class="dw-lbl">Scale</label><select onchange="window._dwEx.scale=Number(this.value)">${DW_SCALES.map(n => `<option value="${n}" ${n === Number(X.scale) ? "selected" : ""}>${n ? "1 : " + n : "Fit to sheet"}</option>`).join("")}</select></div></div>
     ${X.scale && !dwUpm(d) ? `<div class="dw-warn">The drawing is not calibrated — it will be fitted to the sheet.</div>` : ""}
     <div class="dw-tgs">${ck("bg", "Background")}${arch ? ck("arch", "Building") : ""}${ck("cov", "Camera coverage")}${ck("cab", "Cable routes")}${ck("lbl", "Tags & labels")}${ck("status", "Colour by progress")}</div>`;
-  const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", typeof dwEnPlan === "function" ? "Rack & box details" : "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "") + (typeof dwMepExportOpts === "function" ? dwMepExportOpts(d, ck) : "") + (typeof dw3xCan === "function" && dw3xCan(d) ? ck("v3d", "3D views", "iso and top") : "");
+  const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", typeof dwEnPlan === "function" ? "Rack & box details" : "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "") + (typeof dwMepExportOpts === "function" ? dwMepExportOpts(d, ck) : "") + (typeof dw3xCan === "function" && dw3xCan(d) ? ck("v3d", "3D views", "iso and top") + ck("v3e", "3D elevations", "front, back and both sides") : "");
   if(X.f === "3d" && typeof dw3xOpts === "function") return dw3xOpts(X);
   // v309: one rack or box per page (to scale) or four; a racks-only drawing has no plan page unless asked
   const rkPer = racks && typeof dwEnPlan === "function" ? `<label class="dw-lbl">Rack & box details</label><select onchange="window._dwEx.rkPer=Number(this.value)"><option value="1" ${Number(X.rkPer) !== 4 ? "selected" : ""}>One per page — views to scale, specification, heat check, materials</option><option value="4" ${Number(X.rkPer) === 4 ? "selected" : ""}>Four per page — front and side views</option></select>` : "";
@@ -1222,6 +1222,7 @@ async function dwBuildExport(d, bg, X){
   if(X.f === "pdf"){
     const P = new DwPdf(), pages = dwPdfPlan(d, X);
     if(X.v3d && typeof dw3xImages === "function" && dw3xCan(d)){ const ims = await dw3xImages(d, {dev:true}); if(ims.length) pages.push({k:"v3d", c:ims}); }
+    if(X.v3e && typeof dw3xImages === "function" && dw3xCan(d) && typeof DW3X_ELEV !== "undefined"){ const ims = await dw3xImages(d, {dev:true, views:DW3X_ELEV}); if(ims.length) pages.push({k:"v3e", c:ims}); }   // v318
     pages.forEach((pg, i) => {
       const sheet = `${i + 1} / ${pages.length}`;
       if(pg.k === "plan") dwComposeSheet(P, d, bg, {...opt, sheet});

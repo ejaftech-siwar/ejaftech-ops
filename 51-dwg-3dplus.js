@@ -497,10 +497,8 @@ function dw3pRaisedFloor(root, z, X, Y, mat, cut){
       root.add(new T.LineSegments(bg, new T.LineBasicMaterial({color:new T.Color("#6E7F8A")})));
     }
   }
-  // pedestals at the tile corners (every second one on a very large floor)
-  const nodes = [];
-  const i0 = Math.floor((F.b.x0 - F.ox) / F.ts), i1 = Math.ceil((F.b.x1 - F.ox) / F.ts), j0 = Math.floor((F.b.y0 - F.oy) / F.ts), j1 = Math.ceil((F.b.y1 - F.oy) / F.ts);
-  for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++){ const x = F.ox + i * F.ts, y = F.oy + j * F.ts; if(_dw3pIn(x, y, p) || [[1, 1], [-1, 1], [1, -1], [-1, -1]].some(([a, b]) => _dw3pIn(x + a * 1e-4, y + b * 1e-4, p))) nodes.push([x, y]); }   // the edge row too
+  // pedestals where the BOQ counts them (v318: one list, walls included); every second one on a very large floor
+  const nodes = F && Array.isArray(F.nodes) ? F.nodes : [];
   const step = Math.max(1, Math.ceil(nodes.length / DW3P_PED_MAX)), ph = Math.min(fh, cut) - 0.045;
   if(ph > 0.02) for(let n = 0; n < nodes.length; n += step){
     const x = X(nodes[n][0]), y = Y(nodes[n][1]);

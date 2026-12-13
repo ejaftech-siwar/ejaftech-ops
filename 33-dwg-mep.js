@@ -604,10 +604,25 @@ function dwMepFloor(z, d){
     const c = [_dwmIn(x, y, p), _dwmIn(x + ts, y, p), _dwmIn(x + ts, y + ts, p), _dwmIn(x, y + ts, p)], k = c.filter(Boolean).length;
     if(k === 4) full++; else if(k || _dwmIn(x + ts / 2, y + ts / 2, p)) cut++;
   }
-  for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++) if(_dwmIn(ox + i * ts, oy + j * ts, p)) ped++;
+  const nodes = dwMepPedNodes(p, ox, oy, ts, i0, i1, j0, j1); ped = nodes.length;     // v318: the wall row too
   let area = 0; for(let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) area += (p[j] + p[i]) * (p[j + 1] - p[i + 1]);
   const perf = (d.items || []).filter(it => it.k === "dc_tile" && _dwmIn(Number(it.x), Number(it.y), p)).length;
-  return {ts, ox, oy, b, full, cut, ped, perf, area:Math.abs(area / 2) / (u * u), fh:Number(z.fh) || 600};
+  return {ts, ox, oy, b, full, cut, ped, nodes, perf, area:Math.abs(area / 2) / (u * u), fh:Number(z.fh) || 600};
+}
+// v318: where the pedestals stand. Every tile corner inside the area or on its
+// edge, and along the walls where a grid line meets them (the cut tiles there sit
+// on a pedestal at the wall too), and the area's corners. The BOQ and the 3D view
+// both count from this list, so they always agree.
+function dwMepPedNodes(p, ox, oy, ts, i0, i1, j0, j1){
+  const out = [], seen = new Set(), q = ts / 50;
+  const put = (x, y) => { const k = Math.round(x / q) + "," + Math.round(y / q); if(!seen.has(k)){ seen.add(k); out.push([x, y]); } };
+  const near = (x, y) => _dwmIn(x, y, p) || [[1, 1], [-1, 1], [1, -1], [-1, -1]].some(([a, b]) => _dwmIn(x + a * q * 0.01, y + b * q * 0.01, p));
+  for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++){ const x = ox + i * ts, y = oy + j * ts; if(near(x, y)) put(x, y); }
+  const lo = -Infinity, hi = Infinity;
+  for(let i = i0; i <= i1; i++){ const x = ox + i * ts; _dwmClip(p, true, x, lo, hi).forEach(s => { put(x, s[0]); put(x, s[1]); }); }
+  for(let j = j0; j <= j1; j++){ const y = oy + j * ts; _dwmClip(p, false, y, lo, hi).forEach(s => { put(s[0], y); put(s[1], y); }); }
+  for(let i = 0; i < p.length; i += 2) put(p[i], p[i + 1]);
+  return out;
 }
 // Extra drawing for an area (called by dwZonePrims): the tile grid of a
 // raised floor, and "CONTAINED" on a contained aisle.
