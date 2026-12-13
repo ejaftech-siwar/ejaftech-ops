@@ -85,8 +85,12 @@ function _dw3Bar(){
   const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
   const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
   document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
-    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${b("cut", "Cut 1.2 m")}`;
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
+    <span class="dw3-sep"></span><button type="button" onclick="dw3dView('front')">Front</button><button type="button" onclick="dw3dView('back')">Back</button><button type="button" onclick="dw3dView('side')">Side</button>`;
 }
+// v317: the height the model is cut at (1.2 m unless set with the slider)
+function dw3CutH(){ const S = _dw3; if(!S || !S.opt || !S.opt.cut) return Infinity; const h = Number(S.opt.cutH); return h > 0 ? Math.max(0.3, Math.min(4, h)) : 1.2; }
+window.dw3dCutH = function(v){ const S = _dw3; if(!S) return; const h = Number(v); if(!(h > 0)) return; S.opt.cutH = Math.round(Math.max(0.3, Math.min(4, h)) * 10) / 10; _dw3Bar(); _dw3Build(); _dw3Need(); };
 window.dw3dOpt = function(k){ const S = _dw3; if(!S) return; S.opt[k] = !S.opt[k]; _dw3Bar(); _dw3Build(); _dw3Need(); };
 
 // ── The model ────────────────────────────────────────────────────────────────
@@ -115,7 +119,7 @@ function _dw3Build(){
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
   S.cx = cx; S.cy = cy; S.size = Math.max(4, (b.x1 - b.x0) / u, (b.y1 - b.y0) / u);
   S.bb = {x0:(b.x0 - cx) / u, x1:(b.x1 - cx) / u, y0:(b.y0 - cy) / u, y1:(b.y1 - cy) / u,
-    z1:Math.min(S.opt.cut ? 1.2 : Infinity, Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)))};
+    z1:Math.min(dw3CutH(), Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)))};
   const X = x => (x - cx) / u, Y = y => (y - cy) / u;
   const mat = (c, o) => new T.MeshLambertMaterial(Object.assign({color:new T.Color(c)}, o || {}));
   const shape = p => { const sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath(); return sh; };
@@ -125,7 +129,7 @@ function _dw3Build(){
     mesh.position.z = z0; mesh.castShadow = !(opt && opt.noShadow); mesh.receiveShadow = true;
     root.add(mesh); return mesh;
   };
-  const cut = S.opt.cut ? 1.2 : Infinity;
+  const cut = dw3CutH();
   // ground and floors
   const G = new T.Mesh(new T.PlaneGeometry(S.size * 40, S.size * 40), mat("#C9D1D9"));
   S.scene.fog = new T.Fog(0xE9EEF3, S.size * 3, S.size * 14);
@@ -147,7 +151,9 @@ function _dw3Build(){
     else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r.ty)]);
   });
   // above doors, below and above windows; glass in the windows; door leaves
-  const leafMat = mat("#B98A57");
+  const leafMats = {};
+  const leafMat0 = c => leafMats[c] || (leafMats[c] = mat(c));
+  let leafMat = leafMat0("#B98A57");
   m.O.forEach(oi => {
     const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r.ty)];
     const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0;
@@ -156,6 +162,7 @@ function _dw3Build(){
       else ext(p, Math.min(ht, H), H, mats);
     });
     if(win) return;
+    leafMat = leafMat0(typeof dwDoorCol === "function" ? dwDoorCol(o) : "#B98A57");   // v317: the door's own finish
     const st = o.st || "single", sw = Number(o.sw) === -1 ? -1 : 1, vf = sw > 0 ? r.L : -r.R, lh = Math.min(ht, H);
     const leaf = (th, k, len) => {
       const H0 = _dwaPt(r, th + k * 0.02 * u, vf), dir = [r.nrm[0] * sw, r.nrm[1] * sw];
@@ -358,6 +365,9 @@ window.dw3dView = function(k){
   const S = _dw3; if(!S || !S.cam) return;
   if(k === "top"){ S.ph = 0.012; S.th = -Math.PI / 2; }
   else if(k === "iso"){ S.ph = 0.95; S.th = -Math.PI * 0.62; }
+  else if(k === "front"){ S.ph = 1.5; S.th = -Math.PI / 2; }                 // v317: elevations
+  else if(k === "back"){ S.ph = 1.5; S.th = Math.PI / 2; }
+  else if(k === "side"){ S.ph = 1.5; S.th = S.side ? Math.PI : 0; S.side = !S.side; }
   _dw3Fit();
   _dw3Apply();
 };

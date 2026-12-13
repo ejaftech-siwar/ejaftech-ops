@@ -1179,7 +1179,7 @@ function dwMepLayerOf(K){ return K.lay || DW_SYS[K.sys].layer; }
 // ── 3D ───────────────────────────────────────────────────────────────────────
 // Containment at its level, its real width and depth, with its drops.
 function dw3MepTrays(root, X, Y, mat){
-  const S = _dw3, T3 = THREE, d = S.d, u = dwUpm(d) || 1, cut = S.opt && S.opt.cut ? 1.2 : Infinity;
+  const S = _dw3, T3 = THREE, d = S.d, u = dwUpm(d) || 1, cut = (typeof dw3CutH === "function" ? dw3CutH() : (S.opt && S.opt.cut ? 1.2 : Infinity));
   const mats = {};
   (d.trays || []).forEach(t => {
     const T = DW_TRAY[t.t] || DW_TRAY.tray, p = t.pts || [];
@@ -1204,6 +1204,7 @@ function dw3MepTrays(root, X, Y, mat){
   });
   // a raised floor shows as its deck
   (d.zones || []).filter(z => z.t === "rf" && (z.pts || []).length >= 6).forEach(z => {
+    if(typeof dw3pRaisedFloor === "function" && dw3pRaisedFloor(root, z, X, Y, mat, cut)) return;   // v317: tiles, pedestals
     const fh = (Number(z.fh) || 600) / 1000, sh = new T3.Shape(), p = z.pts;
     sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath();
     const g = new T3.Mesh(new T3.ExtrudeGeometry(sh, {depth:0.04, bevelEnabled:false}), mat("#B0BEC5", {transparent:true, opacity:0.55}));

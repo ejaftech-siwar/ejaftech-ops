@@ -453,7 +453,7 @@ function dw3GpNoz(root, it, col, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function" || typeof _dw3 === "undefined" || !_dw3 || !_dw3.d) return false;
   const d = _dw3.d, Z = dwGpNet(d).noz[it.id]; if(!Z) return false;
   const K = _dw3MdKit(mat), O = dwGpNozOpts(it), zc = _dw3GpZ(Z.c, d, ceilOf), r = _dw3GpR(Z.c), red = DW_CABLES[Z.c.t].c;
-  if(_dw3.opt && _dw3.opt.cut && zc > 1.2) return true;
+  if(_dw3.opt && _dw3.opt.cut && zc > (typeof dw3CutH === "function" ? dw3CutH() : 1.2)) return true;
   const nx = X(Number(it.x) || 0), ny = Y(Number(it.y) || 0), jx = X(Z.pt[0]), jy = Y(Z.pt[1]), gap = Math.hypot(nx - jx, ny - jy), dr = O.drop / 1000;
   if(gap > 0.01) K.rod(root, [jx, jy, zc], [(nx - jx) / gap, (ny - jy) / gap, 0], gap, r, red);
   if(Z.run) K.sph(root, jx, jy, zc, r * 1.35, red);                       // the tee
@@ -485,7 +485,7 @@ dw3RtItem = function(root, it, col, X, Y, mat, z, ceilOf){
 // Called from 47 after the cables: tees, caps and the hose at the cylinder.
 function dw3GpFit(root, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function") return;
-  const d = _dw3.d, N = dwGpNet(d), K = _dw3MdKit(mat), cut = _dw3.opt && _dw3.opt.cut ? 1.2 : Infinity;
+  const d = _dw3.d, N = dwGpNet(d), K = _dw3MdKit(mat), cut = (typeof dw3CutH === "function" ? dw3CutH() : (_dw3.opt && _dw3.opt.cut ? 1.2 : Infinity));
   N.pipes.forEach(c => {
     const zc = _dw3GpZ(c, d, ceilOf); if(zc > cut) return;
     const r = _dw3GpR(c), red = DW_CABLES[c.t].c;
@@ -563,7 +563,8 @@ function dwFdBom(o, d, oi){
 }
 function dwFdSetLb(o, O){
   const st = (DW_DOOR_ST[o.st] || DW_DOOR_ST.single).lb.toLowerCase(), wd = Math.round((Number(o.wd) || 0.9) * 1000), ht = Math.round(O.ht * 1000);
-  return `Fire-rated ${DW_FD_MAT[O.mat].toLowerCase()} door set, ${st}, ${dwFdRating(o)}${O.std === "en" ? " (EN 1634-1)" : ""}, ${wd} × ${ht} mm, with frame`;
+  const fin = typeof dwDoorColName === "function" ? `, finish ${dwDoorColName(o)}` : "";                 // v317: the door's colour
+  return `Fire-rated ${DW_FD_MAT[O.mat].toLowerCase()} door set, ${st}, ${dwFdRating(o)}${O.std === "en" ? " (EN 1634-1)" : ""}, ${wd} × ${ht} mm, with frame${fin}`;
 }
 function dwFdList(d){
   if(!(d.opens || []).length || typeof dwArchModel !== "function") return [];
@@ -574,7 +575,7 @@ function dwFdBoq(d, add){
   _dwFdHook();
   dwFdList(d).forEach(({o, oi}) => {
     const O = dwFdOpts(o, d, oi);
-    add(`fd|set|${o.st || "single"}|${o.fr}|${O.std}|${O.mat}|${o.wd || 0.9}|${O.ht}`, ["", dwFdSetLb(o, O), "", DW_FD_SYS, "Set", 1]);
+    add(`fd|set|${o.st || "single"}|${o.fr}|${O.std}|${O.mat}|${o.wd || 0.9}|${O.ht}|${o.col || ""}`, ["", dwFdSetLb(o, O), "", DW_FD_SYS, "Set", 1]);
     dwFdBom(o, d, oi).forEach(r => add(r[0], ["", r[1], "", DW_FD_SYS, "No.", r[2]]));
   });
 }

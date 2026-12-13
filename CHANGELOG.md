@@ -19,6 +19,70 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v317 — 2026-12-13
+Drawings in 3D now show real equipment instead of plain blocks, a real
+raised floor, and pipes and cables at their true level (ceiling or floor
+void). Fire door finish can be chosen. Front, back and side views and a
+cut-height slider. Built on v316 (and so on v315): needs Firestore rules
+v70; v317 itself changes no rules, adds no library and changes no saved data.
+
+**Why:** William's review: most systems showed plain boxes in 3D, the raised
+floor did not show, cables were hard to see, FM-200 pipes run at the ceiling
+and branch down into the raised-floor void with no way to draw that, fire
+doors come in grey or light beige, and the Data centre tab repeated the gas
+pipe and cylinder from Gas suppression.
+
+**What changed**
+- New `51-dwg-3dplus.js`, loaded with Drawings after 50 (APP_PARTS last
+  `_dw3pReady`, precached in sw.js, build-min and audit lists).
+- 3D models for the 95 devices that were blocks (intrusion, fire alarm, PA,
+  network, power, lighting, TV, nurse call, BMS, leak, earthing, lightning,
+  FTTH, gas detector), each at its usual mounting height: ceiling devices at
+  the ceiling, wall devices at their height, floor equipment on the floor,
+  air terminals on the roof. Representative shapes, not one maker's product.
+- Rack-mount equipment (NVR, switch, ODF, amplifier, UPS, OLT, FTTH ODF)
+  goes into the nearest floor rack within 2.5 m, in the highest free U below
+  the top U and below the rack's own equipment; with no rack near it sits on
+  a wall shelf.
+- Raised floor in 3D: a see-through deck, tile joints and pedestals at every
+  tile corner. Racks, CRAC, UPS and other floor equipment inside it stand on
+  the deck; gas cylinders, spot leak detectors and pits stay on the slab.
+- Gas room panel: "Add raised floor" draws a raised-floor zone over the room
+  only when tapped (height from the room's void, 600 mm otherwise), once.
+- Level of a pipe or cable: "At the ceiling" (as before) or "Under the raised
+  floor". On the plan the floor run is dashed. Where a floor pipe meets a
+  ceiling pipe the plan shows a riser mark, 3D shows the vertical drop with
+  an elbow, the drop length is added to the pipe and an elbow is counted.
+  Nozzles on a floor pipe face up unless set otherwise. A typed vertical
+  length still wins.
+- Gas suppression tab: "Drop pipe into the floor void" tool. Data centre tab:
+  "Cable under the raised floor"; its Discharge pipe and Gas cylinder
+  shortcuts are removed (they stay in Gas suppression).
+- Cables and pipes in 3D are thicker (at least 18 / 20 mm) in their colour.
+- Door finish on every door: fire doors default to RAL 7035 light grey;
+  RAL 1015 light ivory, RAL 9016 white, wood or any colour can be chosen.
+  It shows in 3D and in the fire door set's BOQ line.
+- 3D: Front, Back and Side views; the cut button now has a height slider
+  (0.3 m to 4 m, 1.2 m as before by default).
+
+**Files touched:** 51-dwg-3dplus.js (new), 01-core.js, 12-exports.js,
+32-dwg-threed.js, 33-dwg-mep.js, 47-dwg-routes.js, 50-dwg-gaspipe.js,
+app.css, sw.js, build-min.js, audit-package.js, min/*, CHANGELOG.md.
+
+**Checks:** 79 new checks (s317), earlier version checks and the package
+audit re-run; see the release notes for the numbers.
+
+**Known limits**
+- Not tested on a phone. Large drawings with many devices in 3D may be
+  slower on older phones.
+- Device models are representative, not a specific maker's product.
+- Pedestal count in 3D includes the wall row; the BOQ count is unchanged
+  from v313.
+- Drop length uses the ceiling and void heights of the room or raised floor;
+  type a vertical length on the pipe if site levels differ.
+
+---
+
 ## v316 — 2026-12-13
 FM-200 / Novec discharge pipe work is now a joined-up system: fittings at
 every corner, branch and size change, the accessories that connect the

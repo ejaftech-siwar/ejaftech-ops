@@ -258,8 +258,7 @@ function dwRtPaletteHTML(sys){
   const out = [];
   if(hasCab) out.push(b("〰 Cable", `dwRtTool('cable',${jsArg(sys)})`));
   out.push(b(sys === "ugr" ? "◯ HDPE duct" : "◯ Conduit", `dwRtTool(${sys === "ugr" ? "'hdpe'" : "'conduit'"},${jsArg(sys)})`));
-  if(sys === "sup" || sys === "dc") out.push(b("━ Discharge pipe (red)", "dwRtTool('pipe','sup')", "red"));
-  if(sys === "dc") out.push(b("▮ Gas cylinder", "dwPick('sup_cyl')"));
+  if(sys === "sup") out.push(b("━ Discharge pipe (red)", "dwRtTool('pipe','sup')", "red"));   // v317: in Gas suppression only
   return `<div class="dw-rt-row">${out.join("")}</div>`;
 }
 const _dwRtMepPal = dwMepPaletteHTML;
@@ -496,7 +495,7 @@ function _dw3RtEndZ(it, ceilOf){
 // Cables and discharge pipes as tubes, with their drops.
 function dw3RtCables(root, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function") return;
-  const S = _dw3, d = S.d, K = _dw3MdKit(mat), cut = S.opt && S.opt.cut ? 1.2 : Infinity;
+  const S = _dw3, d = S.d, K = _dw3MdKit(mat), cut = (typeof dw3CutH === "function" ? dw3CutH() : (S.opt && S.opt.cut ? 1.2 : Infinity));
   const trays = {}, items = {}, idx = {};
   (d.trays || []).forEach(t => { trays[t.id] = t; });
   (d.items || []).forEach(it => { items[it.id] = it; });
@@ -507,7 +506,7 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
     const z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf);
     if(z > cut) return;
     const od = Number(c.od) > 0 ? Number(c.od) : T.od || 6;
-    const r = Math.max(od / 2000, T.pipe ? 0.015 : 0.012), col = T.c;
+    const r = Math.max(od / 2000, T.pipe ? 0.02 : 0.018), col = T.c;                 // v317: thicker, easier to see
     for(let i = 2; i < p.length; i += 2){
       const ax = X(p[i - 2]), ay = Y(p[i - 1]), bx = X(p[i]), by = Y(p[i + 1]), L = Math.hypot(bx - ax, by - ay);
       if(L < 0.005) continue;
@@ -529,7 +528,7 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
 // Conduits are round: at their height (buried ones at the ground), with the drop.
 function dw3RtConduit(root, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function") return;
-  const S = _dw3, d = S.d, K = _dw3MdKit(mat), cut = S.opt && S.opt.cut ? 1.2 : Infinity;
+  const S = _dw3, d = S.d, K = _dw3MdKit(mat), cut = (typeof dw3CutH === "function" ? dw3CutH() : (S.opt && S.opt.cut ? 1.2 : Infinity));
   (d.trays || []).forEach(t => {
     if(t.t !== "conduit" || (t.pts || []).length < 4) return;
     const p = t.pts, r = (Number(t.w) || DW_TRAY.conduit.dw) / 2000, col = dwRtCondCol(t);
