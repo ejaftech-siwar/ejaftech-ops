@@ -2139,6 +2139,8 @@ const APP_PARTS = {
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
       "generateIncidentReport","generateFM200Test","generateFM200Refill","_generatePMManual","_generateIncManual",
       "buildHandoverBody","generateHandoverDossier"]},
+  // v315: QHSE / ISO records, the evidence dashboard and the audit pack.
+  qhse:{lb:"QHSE / ISO", last:"_qhReady", entry:[], files:["48-qhse.js","49-qhse-pack.js"]},
 };
 const _partLoading = {}, _partFileDone = {}, _partFileFailed = {};
 // Ready = its last file ran AND none of its files is missing after a dropped
@@ -2221,6 +2223,7 @@ function prefetchParts(){
     const want = [];
     try{ if(typeof dwCanView === "function" && dwCanView()) want.push("drawings"); }catch(e){}
     want.push("exports");
+    try{ if(qhseTabOK()) want.push("qhse"); }catch(e){}   // v315
     want.reduce((p, n) => p.then(() => loadPart(n).catch(() => { _partsPrefetched = false; })), Promise.resolve());
   };
   setTimeout(() => { if(window.requestIdleCallback) requestIdleCallback(go, {timeout:4000}); else go(); }, 2500);
@@ -3674,7 +3677,9 @@ const SYNC_SUBS = [
 // (subscribeEvaluations), but they are backed up and restored like the rest.
 // v292: drawings and their field marks likewise (subscribeDrawings, rules v69).
 // Background files (drawingFiles) are large and stay out of backups.
-const SYNC_COLLECTIONS = SYNC_SUBS.map(s=>s[0]).concat(["evaluations","evalSelf","drawings","drawingMarks"]);
+// v315: QHSE / ISO records likewise (subscribeQhse, rules v70); their
+// attachments (qhseFiles) stay out of backups like drawing files.
+const SYNC_COLLECTIONS = SYNC_SUBS.map(s=>s[0]).concat(["evaluations","evalSelf","drawings","drawingMarks","qhse"]);
 // v284 — load only what this account may read. A client account never uses
 // the HR, pricing or fleet collections, and rules v67 refuse them to it; the
 // Recycle Bin is readable by admins only. Opening a listener the rules will
@@ -3799,6 +3804,7 @@ async function subscribeData(){
   try{ if(typeof subscribeEvaluations==="function") subscribeEvaluations(); }catch(e){ console.warn(e); }
   // v292: ELV drawings — only for the people allowed to see them (rules v69)
   try{ if(typeof subscribeDrawings==="function") subscribeDrawings(); }catch(e){ console.warn(e); }
+  try{ if(typeof subscribeQhse==="function") subscribeQhse(); }catch(e){ console.warn(e); }   // v315 (once its part is in)
 
   // The four single-doc settings listeners below repainted IMMEDIATELY and
   // independently. Saving one settings screen can touch several of them, so a
@@ -4224,7 +4230,7 @@ const TAB_GROUPS = [
   { id:"Dashboard", label:"Dashboard", icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='currentColor' style='vertical-align:-2px'><path d='M4 20h3v-8H4v8zm6.5 0h3V4h-3v16zm6.5 0h3v-5h-3v5z'/></svg>", children:["Dashboard"] },
   { id:"Logs",      label:"Logs",      icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/></svg>", children:["Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","My Tasks"] },
   { id:"Reports",   label:"Reports",   icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><polyline points='3 17 9 11 13 15 21 7'/><polyline points='15 7 21 7 21 13'/></svg>", children:["HR Report","Daily Log Report","Reports","Technical Report","Finance Report","Analytics","Executive"] },
-  { id:"Database",  label:"Database",  icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><ellipse cx='12' cy='5' rx='8' ry='3'/><path d='M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5'/><path d='M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'/></svg>", children:["Branches","Departments","Locations","Projects","Assets","Drawings","Maintenance","Finance","Dispatch","Incidents","Risks","Vehicles"] },
+  { id:"Database",  label:"Database",  icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><ellipse cx='12' cy='5' rx='8' ry='3'/><path d='M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5'/><path d='M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6'/></svg>", children:["Branches","Departments","Locations","Projects","Assets","Drawings","Maintenance","Finance","Dispatch","Incidents","Risks","QHSE","Vehicles"] },
   { id:"Clients",   label:"Clients",   icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><path d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M22 21v-2a4 4 0 0 0-3-3.87'/><path d='M16 3.13a4 4 0 0 1 0 7.75'/></svg>", children:["Clients","Requests"] },
   { id:"Settings",  label:"Settings",  icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><circle cx='12' cy='12' r='3'/><path d='M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/></svg>", children:["Profile","This Device","Date & Time","Company & Reports","Technical Classifications","Users","Email","WhatsApp","Share","Entry Manage","Recycle Bin"] },
   { id:"Help",      label:"Help",      icon:"<svg viewBox='0 0 24 24' width='15' height='15' fill='none' stroke='currentColor' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round' style='vertical-align:-2px'><circle cx='12' cy='12' r='10'/><path d='M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4'/><path d='M12 17h.01'/></svg>", children:["Work Instructions"] },
@@ -4266,6 +4272,7 @@ function getTabs(){
       base.splice(base.indexOf("Work Instructions"), 0, "HR Report","Daily Log Report","Reports","Technical Report");
     }
     if(_dwTabOK()) base.splice(base.indexOf("Work Instructions"), 0, "Drawings");   // v292
+    if(qhseTabOK()) base.splice(base.indexOf("Work Instructions"), 0, "QHSE");     // v315
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
@@ -4274,6 +4281,7 @@ function getTabs(){
     const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","My Tasks","Work Instructions",
                   "HR Report","Daily Log Report","Technical Report","Reports","Analytics","Requests","Projects","Locations","Departments","Profile","This Device"];
     if(_dwTabOK()) base.splice(base.indexOf("Locations"), 0, "Drawings");   // v292
+    if(qhseTabOK()) base.splice(base.indexOf("Locations"), 0, "QHSE");     // v315
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
@@ -4282,17 +4290,34 @@ function getTabs(){
     const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","My Tasks","Work Instructions",
                   "HR Report","Daily Log Report","Technical Report","Reports","Requests","Projects","Locations","Departments","Profile","This Device"];
     if(_dwTabOK()) base.splice(base.indexOf("Locations"), 0, "Drawings");   // v292
+    if(qhseTabOK()) base.splice(base.indexOf("Locations"), 0, "QHSE");     // v315
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
   // Admin / Owner: everything
   const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","Work Instructions",
-                "HR Report","Daily Log Report","Technical Report","Reports","Finance Report","Analytics","Executive","Requests","Clients","Projects","Assets","Drawings","Maintenance","Finance","Dispatch","Incidents","Risks","Vehicles","Locations","Departments","Branches","Users","WhatsApp","Email","Share","Profile","This Device","Technical Classifications","Date & Time","Company & Reports","Entry Manage","Recycle Bin","My Tasks"];
+                "HR Report","Daily Log Report","Technical Report","Reports","Finance Report","Analytics","Executive","Requests","Clients","Projects","Assets","Drawings","Maintenance","Finance","Dispatch","Incidents","Risks","QHSE","Vehicles","Locations","Departments","Branches","Users","WhatsApp","Email","Share","Profile","This Device","Technical Classifications","Date & Time","Company & Reports","Entry Manage","Recycle Bin","My Tasks"];
   if(!base.includes(state.tab)) state.tab = base[0];
   return base;
 }
 // v292: the Drawings tab — admin always; anyone else given access in Users › Permissions.
 function _dwTabOK(){ return typeof dwCanView === "function" && dwCanView(); }
+// v315: the QHSE / ISO tab — admin always; staff given "QHSE / ISO" or "QHSE
+// approve" in Users › Permissions; never a client (rules v70 say the same).
+function qhseTabOK(){
+  const role = getUserRole();
+  if(role === "admin") return true;
+  if(role === "client") return false;
+  const p = state.profile || {};
+  return !!(p.canQhse || p.canQhseApprove);
+}
+// The tab's own screen lives in a part that loads on first use (48, 49).
+function renderQhseTab(){
+  if(typeof renderQhse === "function") return renderQhse();
+  needPart("qhse").then(ok => { if(ok && state.tab === "QHSE") render(); });
+  return `<div class="card"><div class="empty">Preparing QHSE / ISO records\u2026</div></div>`;
+}
+window.qhseTabOK = qhseTabOK;
 
 // Pending request count for notification badge
 function pendingRequestCount(){
@@ -4728,7 +4753,7 @@ function renderTab(){
     "Travel":renderTravel,"Leaves":renderLeaves,"Filters":renderFiltersTab,"Approvals":renderApprovals,"HR Report":renderHRReport,"Technical Report":renderTechReport,"Reports":renderFlexReports,"Finance Report":renderFinanceReport,"Analytics":renderAnalytics,
     "Projects":renderProjects,"Assets":renderAssets,"Maintenance":renderMaintenance,"Dispatch":renderDispatch,"Finance":renderFinance,"Locations":renderLocations,"Users":renderUsers,
     "Departments":renderDepartments,"Branches":renderBranches,"Work Instructions":renderWorkInstructions,
-    "Share":renderShare,"Profile":renderProfile,"Date & Time":renderDateTime,"Incidents":renderIncidents, "Risks": renderRisks,"Vehicles":renderVehicles,"Drawings":(typeof renderDrawings==="function"?renderDrawings:renderDashboard),"Recycle Bin":renderRecycleBin,"Executive":renderExecutive,"Permissions":renderPermissions,
+    "Share":renderShare,"Profile":renderProfile,"Date & Time":renderDateTime,"Incidents":renderIncidents, "Risks": renderRisks,"QHSE":renderQhseTab,"Vehicles":renderVehicles,"Drawings":(typeof renderDrawings==="function"?renderDrawings:renderDashboard),"Recycle Bin":renderRecycleBin,"Executive":renderExecutive,"Permissions":renderPermissions,
     "Clients":renderClients,"Requests":renderRequests,"My Tasks":renderMyTasks,"Board":(typeof renderBoard==="function"?renderBoard:renderDashboard),"Daily Log Report":renderDailyLogReport,"My Project":renderClientPortal,
     "WhatsApp":renderWhatsApp,
     "Email":renderEmailTab,

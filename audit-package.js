@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","44-exports-gen.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -1000,6 +1000,160 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
         "a DWG goes through the reader into the normal DXF import, and the old advice stays as the fallback", "the DWG route into the DXF import is broken");
 }
 
+/* ── 10l. QHSE / ISO RECORDS (v315) ─────────────────────────────────────── */
+head("10l. QHSE / ISO RECORDS (v315)");
+if(ctx && vm.runInContext("typeof renderQhse === 'function' && typeof renderQhseDash === 'function' && typeof qhDocxBuild === 'function'", ctx)){
+  try {
+    const r = vm.runInContext(`(function(){
+      const EVIL = "<img src=x onerror=alert(1)>\\"'";
+      const out = {kinds:0, crashes:[], dirty:[], live:[], blocks:0};
+      const kinds = Object.keys(QH_KINDS);
+      out.kinds = kinds.length;
+      state.profile = {uid:"u1", employeeName:"Audit User", email:"a@e.iq", role:"admin"};
+      state.projects = [{id:"p1", name:"P1", client:"C1", status:"Active"}];
+      const sample = (F) => F.t === "date" ? "2026-12-10" : F.t === "dt" ? "2026-12-10T08:00" : F.t === "time" ? "08:00" :
+        F.t === "num" ? "12" : F.t === "sel" ? ((F.o || []).find(o => o[0] !== "") || [""])[0] : F.t === "cal" ? "q_cal" : EVIL;
+      const recs = [];
+      kinds.forEach((k, i) => {
+        const K = QH_KINDS[k], rec = qhBlank(k);
+        rec.id = "q_" + k; rec.ref = K.pre + "-2026-00" + (i + 1); rec.project = K.co && i % 2 ? "" : "P1";
+        rec.title = EVIL + " " + k; rec.status = ["draft", "submitted", "approved"][i % 3];
+        (K.f || []).forEach(F => { rec.f[F.k] = sample(F); });
+        if(k === "cal"){ rec.f.cdate = "2026-01-01"; rec.f.due = "2026-12-20"; }
+        (K.tb || []).forEach(T => {
+          const row = {}; (T.cols || []).forEach(C => { row[C.k] = C.t === "calc" ? "" : (C.o ? "" : EVIL); });
+          rec.rows[T.k] = (rec.rows[T.k] || []).concat([row]);
+        });
+        rec.photos = [{data:"data:image/png;base64,iVBORw0KGgo=", cap:EVIL, sizeKB:1}];
+        rec.files = [{fid:"fid_x", parts:1, name:EVIL + ".pdf", type:"application/pdf", size:1000}];
+        (K.sg || []).forEach(([slot]) => { rec.sigs[slot] = {name:EVIL, img:"", at:""}; });
+        recs.push(rec);
+      });
+      state.qhse = recs;
+      const html = [];
+      const grab = (label, fn) => {
+        try { const h = String(fn() || ""); html.push(h);
+          if(!h.length) out.crashes.push(label + ": blank");
+          if(/>undefined</.test(h) || /\\[object Object\\]/.test(h) || />NaN</.test(h)) out.dirty.push(label);
+          if(h.includes("<img src=x onerror")) out.live.push(label);
+        } catch(e){ out.crashes.push(label + ": " + e.message); }
+      };
+      const Q = window._qh;
+      Q.view = "home"; grab("home", renderQhse);
+      Q.view = "list"; grab("list", renderQhse);
+      Q.view = "dash"; grab("dash", renderQhse);
+      Q.view = "actions"; grab("actions", renderQhse);
+      Q.view = "pack"; grab("pack", renderQhse);
+      kinds.forEach(k => {
+        Q.view = "view"; Q.id = "q_" + k; Q.rec = null; grab("view/" + k, renderQhse);
+        Q.view = "edit"; Q.rec = JSON.parse(JSON.stringify(recs.find(x => x.kind === k))); Q.rec._id = "q_" + k; grab("edit/" + k, renderQhse);
+        Q.view = "edit"; Q.rec = qhBlank(k); Q.rec._id = "new"; grab("new/" + k, renderQhse);
+        try { const b = qhRecordBlocks(recs.find(x => x.kind === k), {photos:true}); out.blocks += b.length;
+          const bh = qhBlocksHTML(b); if(bh.includes("<img src=x onerror")) out.live.push("doc/" + k); } catch(e){ out.crashes.push("doc/" + k + ": " + e.message); }
+      });
+      try { const pb = qhPackBlocks(qhScope("", "", "", true), {project:"", from:"", to:"", drafts:true, photos:true});
+        out.packBlocks = pb.length; if(qhBlocksHTML(pb).includes("<img src=x onerror")) out.live.push("pack"); } catch(e){ out.crashes.push("pack blocks: " + e.message); }
+      Q.view = "home"; Q.id = null; Q.rec = null;
+      return out;
+    })()`, ctx);
+    check(r.kinds >= 22, `${r.kinds} QHSE record types are defined (22 expected)`, "QHSE record types are missing", String(r.kinds));
+    check(!r.crashes.length, `home, list, dashboard, actions, pack, and every record type viewed, edited and new: no crash, nothing blank (${r.kinds * 3 + 5} screens)`,
+          `${r.crashes.length} QHSE screen(s) crash or are blank`, r.crashes.slice(0, 6).join("\n      "));
+    check(!r.dirty.length, "no undefined, NaN or [object Object] in any QHSE screen", `${r.dirty.length} QHSE screen(s) show undefined / NaN`, r.dirty.slice(0, 6).join(", "));
+    check(!r.live.length, "hostile text in every QHSE field, table, photo caption, file name and signature stays text (screens, documents, audit pack)",
+          `hostile text runs in ${r.live.length} QHSE place(s)`, r.live.slice(0, 6).join(", "));
+    check(r.blocks > r.kinds * 3 && r.packBlocks > r.kinds, "every record and the audit pack build a full document (headings, tables, photos, signatures)",
+          "a QHSE document comes out empty", JSON.stringify({blocks:r.blocks, pack:r.packBlocks}));
+  } catch(e){ bad("the QHSE screen checks could not run", e.message); }
+
+  try {
+    const r = vm.runInContext(`(function(){
+      const out = {};
+      const base = (k) => { const x = qhBlank(k); x.title = "T"; x.project = "P1"; x.date = "2026-12-10"; return x; };
+      // Permit to work: approval needs close-out and no precaution marked "no"
+      let p = base("ptw"); QH_KINDS.ptw.f.forEach(F => { if(F.req && !p.f[F.k]) p.f[F.k] = F.t === "dt" ? "2026-12-10T08:00" : (F.o ? ((F.o.find(o => o[0] !== "") || [""])[0]) : "x"); });
+      p.f.start = "2026-12-10T08:00"; p.f.end = "2026-12-10T17:00";
+      out.ptwSubmit = qhCheck(p, "submitted"); out.ptwApprove = qhCheck(p, "approved");
+      p.f.end = "2026-12-10T07:00"; out.ptwBackwards = qhCheck(p, "submitted");
+      // A test with a failed line cannot be approved
+      let s = base("sat"); QH_KINDS.sat.f.forEach(F => { if(F.req && !s.f[F.k]) s.f[F.k] = F.t === "date" ? "2026-12-10" : (F.o ? ((F.o.find(o => o[0] !== "") || [""])[0]) : "x"); });
+      s.rows.tests = [{item:"Camera 1", res:"fail"}];
+      out.satFail = qhCheck(s, "approved");
+      // An expired instrument blocks a test
+      state.qhse = [{id:"cal1", kind:"cal", title:"Meter", status:"approved", date:"2025-01-01", f:{cdate:"2025-01-01", due:"2025-12-01"}, rows:{}}];
+      const calF = Object.keys(QH_KINDS).map(k => [k, (QH_KINDS[k].f || []).find(F => F.t === "cal")]).find(x => x[1]);
+      if(calF){ const t = base(calF[0]); QH_KINDS[calF[0]].f.forEach(F => { if(F.req && !t.f[F.k]) t.f[F.k] = F.t === "date" ? "2026-12-10" : (F.o ? ((F.o.find(o => o[0] !== "") || [""])[0]) : "x"); });
+        t.f[calF[1].k] = "cal1"; out.calExpired = qhCheck(t, "submitted"); }
+      out.noTitle = qhCheck(qhBlank("ncr"), "draft");
+      const st = qhCalStatus({f:{due:"2026-12-20"}}, "2026-12-13"); out.calDue = st && st.k;
+      state.qhse = [];
+      // Who sees the tab
+      const tabs = () => (typeof getTabs === "function" ? getTabs() : []).map(t => typeof t === "string" ? t : (t && (t.id || t.name)));
+      state.profile = {uid:"u2", employeeName:"E", role:"employee"}; out.empNo = tabs().includes("QHSE");
+      state.profile = {uid:"u2", employeeName:"E", role:"employee", canQhse:true}; out.empYes = tabs().includes("QHSE");
+      state.profile = {uid:"u3", employeeName:"C", role:"client", canQhse:true, canQhseApprove:true}; out.clientNo = tabs().includes("QHSE");
+      state.profile = {uid:"u1", employeeName:"A", role:"admin"}; out.adminYes = tabs().includes("QHSE");
+      state.profile = {uid:"u2", employeeName:"E", role:"employee", canQhse:true}; out.empApprove = qhCanApprove();
+      state.profile = {uid:"u1", employeeName:"Audit User", role:"admin"};
+      return out;
+    })()`, ctx);
+    check(r.ptwSubmit === "" && /closed the permit out/.test(r.ptwApprove) && /end after it starts/.test(r.ptwBackwards),
+          "a permit to work submits, cannot close without close-out, and cannot end before it starts", "the permit-to-work checks are wrong", JSON.stringify(r));
+    check(/failed/.test(r.satFail || ""), "a test with a failed line cannot be approved (an NCR and retest come first)", "a failed test can be approved", r.satFail);
+    check(/expired/.test(r.calExpired || ""), "a test with an instrument out of calibration is refused", "an expired instrument is accepted", String(r.calExpired));
+    check(/title/.test(r.noTitle) && r.calDue === "due", "a record needs a title, and calibration due within 30 days shows as due", "title or calibration-due check is wrong", JSON.stringify({t:r.noTitle, d:r.calDue}));
+    check(!r.empNo && r.empYes && !r.clientNo && r.adminYes && !r.empApprove,
+          "QHSE tab: admins and staff given the permission only, never clients; entering does not give approving",
+          "QHSE access is wrong", JSON.stringify(r));
+  } catch(e){ bad("the QHSE rule checks could not run", e.message); }
+
+  try {
+    const prevBlob = ctx.Blob;
+    ctx.Blob = class { constructor(parts, o){ this.parts = parts; this.type = (o && o.type) || ""; } };
+    const r = vm.runInContext(`(function(){
+      const blob = qhDocxBuild({refNo:"QAP-2026-001", title:"ISO audit pack", period:"2026", project:"P1",
+        blocks:[{t:"h", text:"Readiness"}, {t:"p", text:"نص عربي <b>&"}, {t:"kv", rows:[["Project","P1"]]},
+                {t:"tbl", head:["A","B"], rows:[["1","2"]]}, {t:"img", items:[{data:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", cap:"c"}]},
+                {t:"sig", items:[{label:"Approved", name:"N", img:"", at:""}]}, {t:"pb"}]});
+      return blob;
+    })()`, ctx);
+    ctx.Blob = prevBlob;
+    const parts = (r && r.parts) || [];
+    const buf = Buffer.concat(parts.map(p => Buffer.from(p.buffer ? new Uint8Array(p.buffer, p.byteOffset || 0, p.byteLength) : p)));
+    const names = [], crcOk = [];
+    const zlib = require("zlib");
+    let o = 0;
+    const crcT = []; for(let n = 0; n < 256; n++){ let c = n; for(let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = u => { let c = 0xFFFFFFFF; for(const b of u) c = crcT[(c ^ b) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    let docXml = "";
+    while(o + 30 <= buf.length && buf.readUInt32LE(o) === 0x04034b50){
+      const csz = buf.readUInt32LE(o + 18), nl = buf.readUInt16LE(o + 26), xl = buf.readUInt16LE(o + 28);
+      const name = buf.slice(o + 30, o + 30 + nl).toString("utf8"), data = buf.slice(o + 30 + nl + xl, o + 30 + nl + xl + csz);
+      names.push(name); crcOk.push(crc(data) === buf.readUInt32LE(o + 14));
+      if(name === "word/document.xml") docXml = data.toString("utf8");
+      o += 30 + nl + xl + csz;
+    }
+    const need = ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels", "word/footer1.xml"];
+    check(r && r.type && /wordprocessingml/.test(r.type) && need.every(n => names.includes(n)) && crcOk.every(Boolean) && names.some(n => /^word\/media\//.test(n)),
+          `the Word export is a real .docx (${names.length} parts, every checksum right, picture inside)`, "the Word (.docx) file is not valid", names.join(", "));
+    check(/<w:bidi\/>|<w:rtl\/>/.test(docXml) && docXml.includes("&lt;b&gt;&amp;") && /PAGE/.test(buf.toString("latin1")),
+          "Word: Arabic runs right to left, text is escaped, pages are numbered", "the .docx misses RTL, escaping or page numbers");
+  } catch(e){ bad("the Word export check could not run", e.message); }
+} else bad("the v315 QHSE modules are missing", "renderQhse, renderQhseDash or qhDocxBuild is not defined");
+{
+  const rules = exists("firestore-rules-v70.rules") ? read("firestore-rules-v70.rules") : "";
+  check(/match \/qhse\/\{id\}/.test(rules) && /match \/qhseFiles\/\{id\}/.test(rules) && /function canQhseApprove\(\)/.test(rules) && /function canQhse\(\)/.test(rules) &&
+        /allow delete: if canQhseApprove\(\)/.test(rules) && exists("firestore-rules-v69.rules"),
+        "rules v70 add qhse and qhseFiles with their two permissions; v69 is kept as the rollback", "rules v70 are missing a QHSE part");
+  const u = (rules.match(/match \/users\/\{[^}]+\}\s*\{[\s\S]*?\n    \}/) || [""])[0];
+  check(!/canQhse/.test(u), "users still cannot give themselves the QHSE permissions (self-update limited as in v69)", "the users rule lets someone grant themselves QHSE");
+  const core = read("01-core.js"), sw = read("sw.js");
+  check(/qhse:\{lb:"QHSE \/ ISO", last:"_qhReady"/.test(core) && sw.includes("./min/48-qhse.js") && sw.includes("./min/49-qhse-pack.js") && !read("index.html").includes("48-qhse"),
+        "QHSE loads on demand (part qhse), is precached for offline, and is not in the startup files", "QHSE is not wired as a lazy part");
+  check(/"canQhse"/.test(read("04-reports.js")) && /"canQhseApprove"/.test(read("04-reports.js")) && /QHSE_AUDIT_PACK:"QAP"/.test(read("02-report-engine.js")),
+        "the two permissions are in Users › Permissions and the reference prefixes QHS, QHR, QAP exist", "a QHSE permission or prefix is missing");
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
@@ -1138,6 +1292,7 @@ head("11. FEATURE PRESERVATION");
     ["single-line diagram","function dwMepPaintSld"], ["riser diagram","function dwMepPaintRiser"],
     ["AIA / NCS layer names","function dwMepNcs"], ["load schedule sheet","window.dwMepDbOpen"],
     ["one save, one record in the list","function dwStatePut"], ["tool names fit the bar, never cut","function dwTbFit"], ["MEP sheets only when they hold something","function dwMepRiserCols"], ["real-size equipment and 3D models","function dwMdSize"], ["DXF export with the whole drawing","bgNames.add"],
+    ["QHSE / ISO records","function renderQhse("], ["QHSE readiness dashboard","function qhItemState("], ["ISO audit pack","function qhPackBlocks("], ["Word (.docx) writer","function qhDocxBuild("],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
   check(!lost.length, `all ${MARKERS.length} flagship features still present`,

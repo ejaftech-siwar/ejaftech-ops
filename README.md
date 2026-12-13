@@ -22,9 +22,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `dwg-worker.js` and `dwg-tidy.js` there are Girêk's own code (they run the reader and
   tidy its DXF); they are part of the app shell and update with the app.
 - `sw.js` — the service worker (offline launch, updates).
-- `firestore-rules-v69.rules` — the security rules this version expects
-  (paste into Firebase console › Firestore › Rules; v68 stays valid as a rollback,
-  except that drawings then cannot be read or saved).
+- `firestore-rules-v70.rules` — the security rules this version expects (since v315)
+  (paste into Firebase console › Firestore › Rules). `firestore-rules-v69.rules` stays
+  as the rollback: with v69 only the QHSE / ISO tab stops working.
+- `48-qhse.js`, `49-qhse-pack.js` — QHSE / ISO records, dashboard and audit pack
+  (since v315), loaded when the QHSE tab is first opened.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)

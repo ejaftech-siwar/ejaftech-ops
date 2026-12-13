@@ -15,6 +15,7 @@ const REF_PREFIX = {
   EMPLOYEE_REPORT:"EMP", LOCATION_REPORT:"LOC",
   PERFORMANCE_EVALUATION:"PEV", EVAL_SUMMARY:"EVS",
   DRAWING:"DWG",   // v292: ELV drawings
+  QHSE_RECORD:"QHS", QHSE_REGISTER:"QHR", QHSE_AUDIT_PACK:"QAP",   // v315: QHSE / ISO
 };
 const REF_TYPE_LABEL = {
   HR:"HR Report", DL:"Daily Log Report", TR:"Technical Report", RPT:"Flexible Report",
@@ -29,6 +30,7 @@ const REF_TYPE_LABEL = {
   EMP:"Employee Report", LOC:"Location Report",
   PEV:"Performance Evaluation", EVS:"Evaluation Summary",
   DWG:"ELV Drawing",
+  QHS:"QHSE Record", QHR:"QHSE Register", QAP:"ISO Audit Pack",
 };
 window.REF_PREFIX=REF_PREFIX; window.REF_TYPE_LABEL=REF_TYPE_LABEL;
 

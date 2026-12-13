@@ -1044,6 +1044,8 @@ const CAPS=[
   ["canExport","⬇ Export","PDF / Excel buttons"],
   ["canDrawings","📐 Drawings","See drawings, mark devices installed"],   // v292
   ["canDrawEdit","✏️ Edit drawings","Draw, import and export drawings"],   // v292
+  ["canQhse","🦺 QHSE / ISO","Enter QHSE / ISO records (permits, tests, inspections…)"],   // v315
+  ["canQhseApprove","✅ QHSE approve","Approve, close, reopen and delete QHSE / ISO records"],   // v315
 ];
 function renderPermissions(){
   if(!isAdmin()) return `<div class="card"><div class="empty">Admin only.</div></div>`;

@@ -19,6 +19,67 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v315 — 2026-12-13
+A QHSE / ISO section: the records an ISO 9001 / 45001 / 14001 auditor asks
+for, kept in Girêk, with a readiness dashboard, an open-actions list and an
+audit pack you can export as PDF, Word (.docx) or Excel.
+Includes v299 to v314. Needs Firestore rules v70.
+
+**Why:** William received an auditor's evidence list (Operations & QC:
+requirements and approvals, equipment receipt and installation, testing and
+commissioning, changes and defects, handover; HSE: work permits and safe-work
+controls, emergency plans, drills, inspections, environmental and
+occupational monitoring, incidents and near misses, installation waste) and
+asked for reports, records and narratives for it, exported as PDF, Word and
+Excel, with all three phases in one version.
+
+**What changed**
+- New `48-qhse.js` and `49-qhse-pack.js` (and `min/`), loaded on demand as
+  the part "qhse" (`APP_PARTS`, prefetched for users who have the tab).
+- New tab "QHSE" (Database group) for admins and for staff given one of the
+  two new permissions in Users › Permissions: "🦺 QHSE / ISO" (enter records)
+  and "✅ QHSE approve" (approve, close, reopen, delete). Clients never see it.
+- 22 record types under the auditor's 12 items: requirement / approval,
+  material receipt (MIR), installation inspection, ITP, site acceptance test,
+  cable test, calibration register, change request, NCR, punch list,
+  handover certificate, permit to work (6 types), risk assessment, method
+  statement, toolbox talk, emergency response plan, drill report, inspection
+  checklists (8 types), monitoring (noise, dust, lux, heat…, with limits),
+  incident / near miss, waste log, and a "not applicable" statement.
+  Each has its own reference (REQ-2026-001…), fields, tables with presets,
+  up to 6 photos, up to 10 attached files (8 MB each), signatures, and a
+  draft → submitted → approved flow with checks (for example a permit
+  cannot be approved before close-out, a test with a failed line cannot be
+  approved, an expired instrument blocks a test).
+- Dashboard: each auditor item red / amber / green with the reason; open
+  actions list (open NCRs, expired calibration, permits not closed, overdue
+  actions…).
+- Exports: each record and each register as PDF, Word or Excel; the ISO
+  audit pack (cover, readiness table, open points, index, then every record)
+  as PDF, a real Word .docx (headings, tables, photos, signatures, page
+  numbers, Arabic right-to-left) or Excel (one sheet per record type).
+  New reference prefixes QHS, QHR, QAP.
+- `firestore-rules-v70.rules`: new collections `qhse` and `qhseFiles`;
+  everything else as v69.
+- Files: `48-qhse.js`, `49-qhse-pack.js` (new), `01-core.js`,
+  `02-report-engine.js`, `04-reports.js`, `12-exports.js`, `sw.js`,
+  `build-min.js`, `audit-package.js`, `firestore-rules-v70.rules`, README.
+
+**Publish order:** 1) rules v70 in Firebase console › Firestore › Rules
+(v69 stays as the rollback; with v69 the QHSE tab shows a "rules not
+published" notice and the rest of the app works); 2) upload the code;
+3) grant the two permissions in Users › Permissions.
+
+**Checks:** new QHSE checks (s315) in the audit, full audit, runtime render
+of every tab for 7 roles, hostile-text test.
+
+**Known limits**
+- Not tested on a phone.
+- Deleting a record keeps its attached-file chunks so the Recycle Bin can
+  restore it; `qhseFiles` is not included in backups (size).
+- The audit pack shows what is recorded in Girêk; it does not replace the
+  auditor's own sampling or certified test reports from makers.
+
 ## v314 — 2026-12-13
 Red gas discharge pipes you can draw from the cylinder; one gas cylinder;
 each cable says its type on the plan and its standard in the BOQ; ELV
