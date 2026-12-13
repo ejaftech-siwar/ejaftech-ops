@@ -21,7 +21,7 @@
 
 // ── FTTH system and symbols ─────────────────────────────────────────────────
 Object.assign(DW_SYS, {
-  ftth:{lb:"FTTH / PON", c:"#00796B", aci:122, layer:"ELV-FTTH", asset:"Network", match:["ftth", "gpon", "xgs-pon", "fttx"]}
+  ftth:{lb:"FTTH / PON", c:"#CC7733", aci:32, layer:"ELV-FTTH", asset:"Network", match:["ftth", "gpon", "xgs-pon", "fttx"]}
 });
 DW_SYS_ORDER.push("ftth");
 Object.assign(DW_KINDS, {

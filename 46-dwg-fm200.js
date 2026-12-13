@@ -25,7 +25,7 @@ Object.assign(DW_SYS, {
 });
 DW_SYS_ORDER.push("sup");
 Object.assign(DW_KINDS, {
-  sup_cyl:{sys:"sup", lb:"Agent cylinder", pre:"CYL", na:1,
+  sup_cyl:{sys:"sup", lb:"Gas cylinder (FM-200 / Novec 1230)", pre:"CYL", na:1,
     g:[_dwR(-0.5, -0.95, 0.5, 0.95, 2), ["c", 0, -0.95, 0.32, 1], ["t", "G", 0, 0.15, 0.5, "w"]]},
   sup_noz:{sys:"sup", lb:"Discharge nozzle", pre:"NZ", na:1,
     g:[["c", 0, 0, 0.32, 2], ["l", -0.8, 0, -0.45, 0], ["l", 0.45, 0, 0.8, 0], ["l", 0, -0.8, 0, -0.45], ["l", 0, 0.45, 0, 0.8],
@@ -55,9 +55,9 @@ Object.assign(DW_KINDS, {
 DW_ZONE_KIND.gas = {lb:"Gas-protected room (FM-200 / Novec 1230)", c:"#C2185B", fill:0.94};
 
 // Agent pipe: schedule 40 seamless steel (ASTM A106 B), threaded up to DN50.
-const DW_GS_PIPE = [[15, 21.3], [20, 26.7], [25, 33.4], [32, 42.2], [40, 48.3], [50, 60.3], [65, 73.0], [80, 88.9]];
+const DW_GS_PIPE = [[15, 21.3], [20, 26.7], [25, 33.4], [32, 42.2], [40, 48.3], [50, 60.3], [65, 73.0], [80, 88.9], [100, 114.3]];
 DW_GS_PIPE.forEach(([dn, od]) => {
-  DW_CABLES["gp" + dn] = {lb:`Agent pipe DN${dn} Sch 40 seamless`, c:"#C2185B", dash:null, od, pipe:1, dn, lay:"F-PROT-PIPE"};
+  DW_CABLES["gp" + dn] = {lb:`Agent pipe DN${dn} Sch 40 seamless`, c:"#D32F2F", dash:null, od, pipe:1, dn, lay:"F-PROT-PIPE"};
 });
 DW_CB_BYSYS.sup = DW_GS_PIPE.map(p => "gp" + p[0]).concat(["fph30", "fph120", "f4c", "fire", "pwr15"]);
 DW_CABLE_BY_SYS.sup = "gp25";

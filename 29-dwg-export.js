@@ -553,7 +553,8 @@ function dwLegendRows(d, opt){
   if(o.cab !== false){
     const ct = {};
     (d.cables || []).forEach(c => { ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total; });
-    Object.keys(ct).forEach(t => rows.push({t:"cab", c:t, lb:(DW_CABLES[t] || DW_CABLES.cat6).lb, n:dwUpm(d) ? Math.ceil(ct[t]) + " m" : ""}));
+    if(typeof dwRtLegendCab === "function") dwRtLegendCab(d, ct, rows);       // v314: by system, with the standard
+    else Object.keys(ct).forEach(t => rows.push({t:"cab", c:t, lb:(DW_CABLES[t] || DW_CABLES.cat6).lb, n:dwUpm(d) ? Math.ceil(ct[t]) + " m" : ""}));
   }
   if(typeof dwMepLegend === "function" && V.tray !== false) dwMepLegend(d, rows, o);
   const zk = {};
@@ -581,7 +582,7 @@ function dwPaintLegendRow(P, d, r, x, y, w, rh, f){
     dwPaintPrims(P, prims, {k:1, X:v => v, Y:v => v});
   } else if(r.t === "cab"){
     const T = DW_CABLES[r.c] || DW_CABLES.cat6;
-    P.style({stroke:T.c, lw:0.35, dash:T.dash}); P.path([[x, cy, x + 9 * f, cy]], false);
+    P.style({stroke:T.c, lw:T.pipe ? 0.6 : 0.35, dash:T.dash}); P.path([[x, cy, x + 9 * f, cy]], false);
   } else if(r.t === "tray"){
     if(typeof dwMepLegendSym === "function") dwMepLegendSym(P, r, x, cy, f);
   } else if(r.t === "zone"){
@@ -1012,12 +1013,13 @@ function dwBoqRows(d){
   const ct = {}, clb = {}, cm = {};
   (d.cables || []).forEach(c => {
     // v313: fibre by its core count, with the model kept in the drawing
-    const k = typeof dwCbBoqKey === "function" ? dwCbBoqKey(c) : c.t;
-    ct[k] = (ct[k] || 0) + dwCableLen(c, d).total;
-    clb[k] = typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb;
+    const k = typeof dwCbBoqKey === "function" ? dwCbBoqKey(c) : c.t, L = dwCableLen(c, d);
+    if(!L.ok) return;                                          // v314: no scale and no length typed in: not counted
+    ct[k] = (ct[k] || 0) + L.total;
+    clb[k] = typeof dwRtCabBoqLb === "function" ? dwRtCabBoqLb(c, d) : typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb;   // v314: with its standard
     if(c.m && !cm[k]) cm[k] = c.m;
   });
-  if(dwUpm(d)) Object.keys(ct).forEach(k => out.push(["", clb[k], cm[k] || ((d.cat || {})[k] || {}).m || "", "Cabling", "m", Math.ceil(ct[k])]));
+  Object.keys(ct).forEach(k => out.push(["", clb[k], cm[k] || ((d.cat || {})[k] || {}).m || "", "Cabling", "m", Math.ceil(ct[k])]));
   if(typeof dwMepBoq === "function") dwMepBoq(d, add);
   if(typeof dwCbBoq === "function") dwCbBoq(d, add);         // v313: accessories counted per link
   out.forEach((r, i) => { r[0] = i + 1; });

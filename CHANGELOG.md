@@ -19,6 +19,69 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v314 — 2026-12-13
+Red gas discharge pipes you can draw from the cylinder; one gas cylinder;
+each cable says its type on the plan and its standard in the BOQ; ELV
+conduits in steel or PVC; manholes and handholes; real 3D models for every
+gas device, cables and pipes as tubes; a colour for each system.
+Includes v299 to v313.
+
+**Why:** William found that gas suppression devices showed as dots in 3D,
+that no discharge pipe could be drawn from the cylinder, that the cylinder
+was in both Data centre and Gas suppression, and asked for cable types on
+every cable, ELV conduits (20, 25 mm and more, steel or PVC), manholes with
+standard sizes, and distinct colours.
+
+**What changed**
+- New `47-dwg-routes.js` (and `min/`), loaded with Drawings (`APP_PARTS`
+  now ends with `_dwRtReady`). It wraps functions of 33, 45 and 46; the
+  other files get small hooks.
+- Discharge pipe: "━ Discharge pipe (red)" in the Gas suppression and Data
+  centre tabs draws red pipe from the cylinder (DN15 to DN100, new DN100).
+  Panel: size, schedule 40 or 80, seamless (A106) or galvanised (A53), outside
+  diameter, wall, bore and kg/m (ASME B36.10M), a typed length that also
+  counts without a scale, and the height in 3D. Tag GP-nnn, 5 % off-cuts.
+- One gas cylinder: the Data centre cylinder is hidden from the palette and
+  shares its models with "Gas cylinder (FM-200 / Novec 1230)". Old
+  cylinders stay, still count, and their panel has a button to change them
+  to the gas cylinder (size, tag and links kept). Nothing changes by itself.
+- Cables: the plan label shows the type (Cat6 U/UTP, OS2 12C, DN32 Sch 80…),
+  with a switch in Layers to hide it. BOQ rows name the standard (ISO/IEC
+  11801, TIA-568, IEC 60794, IEC 60331, BS 7629, ASME…). The legend lists
+  each type by system.
+- Conduits: 7 materials (rigid PVC, flexible PVC, GI, EMT, IMC, flexible
+  steel, HDPE duct), Ø16 to Ø110, chosen in the tool and the panel, each with
+  its colour and standard. With a material set, the BOQ adds couplers, pull
+  boxes (every 30 m or two bends), draw wire, and for HDPE the warning tape
+  and end seals. HDPE is buried 0.6 m. A conduit from before v314 has no
+  material and keeps its old BOQ.
+- Manholes & ducts tab: manhole (4 sizes, 900×900×1200 to 2000×1500×2000)
+  and handhole (4 sizes, 300×300×300 to 900×600×900), editable models, cover
+  ductile iron / concrete / composite, class A15 to E600 (EN 124), marker
+  post. Schedule sheet (PDF, sheet viewer), Excel sheets Manholes, Conduits
+  and Gas pipes. Layer ELV-UGR / C-COMM-MHOL.
+- 3D: nozzles, detectors, panel, abort, manual release, sounder, sign, relief
+  vent, pressure switch, mantrap and any other device without a model get a
+  model (no more dots). Cables and gas pipes are tubes with their drops,
+  conduits are round, manholes show chamber, collar and cover. "Cables"
+  switch in the 3D bar.
+- Colours: every system has its own colour (fire alarm red, intrusion
+  violet, power orange, FTTH copper, manholes blue…).
+- Files: `47-dwg-routes.js` (new), `27-drawings.js`, `28-dwg-editor.js`,
+  `29-dwg-export.js`, `32-dwg-threed.js`, `33-dwg-mep.js`, `34-dwg-models.js`,
+  `45-dwg-cabling.js`, `46-dwg-fm200.js`, `01-core.js`, `sw.js`,
+  `12-exports.js`, `app.css`, `build-min.js`, `audit-package.js`.
+
+**Checks:** 66 new checks (s314), audit, v297–v313 regression.
+
+**Known limits**
+- Not tested on a phone.
+- Pipe sizes and the final agent quantity still come from the maker's
+  certified hydraulic calculation.
+- Manhole and handhole sizes are typical precast sizes; check them against
+  the operator's or municipality's standard and the road's load class.
+- Pull boxes and couplers are estimates.
+
 ## v313 — 2026-12-12
 Each system draws its own cables; fibre has cores, connectors and polish;
 accessories are counted for every link; length, loss and voltage-drop

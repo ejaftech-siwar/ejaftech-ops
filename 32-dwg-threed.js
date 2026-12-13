@@ -53,7 +53,7 @@ window.dw3dOpen = async function(){
   const cam = new T.PerspectiveCamera(40, 1, 0.05, 5000);
   cam.up.set(0, 0, 1);
   _dw3 = {E, d, ov, cv, R, scene, cam, tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), need:false,
-    opt:{dev:true, cov:true, lbl:true, cut:false}};
+    opt:{dev:true, cov:true, lbl:true, cut:false, cab:true}};
   const S = _dw3;
   S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); scene.add(S.hemi);
   S.sun = new T.DirectionalLight(0xffffff, 0.34); S.sun.castShadow = true;
@@ -85,7 +85,7 @@ function _dw3Bar(){
   const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
   const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
   document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
-    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${b("cut", "Cut 1.2 m")}`;
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${b("cut", "Cut 1.2 m")}`;
 }
 window.dw3dOpt = function(k){ const S = _dw3; if(!S) return; S.opt[k] = !S.opt[k]; _dw3Bar(); _dw3Build(); _dw3Need(); };
 
@@ -282,9 +282,12 @@ function _dw3Devices(root, X, Y, mat){
     }
     const z = DW3_CEIL.has(it.k) ? ceilOf(x, y) - 0.04 : DW3_WALL[it.k] != null ? DW3_WALL[it.k] : DW3_FLOOR[it.k] != null ? DW3_FLOOR[it.k] / 2 : 1.5;
     if(DW3_FLOOR[it.k] != null){ const h = DW3_FLOOR[it.k], g = new T.Mesh(new T.BoxGeometry(0.6, 0.6, h), mOf(col)); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g); return; }
+    if(typeof dw3RtItem === "function" && dw3RtItem(root, it, col, X, Y, mat, z, ceilOf)) return;   // v314: a model for every symbol
     dot(x, y, z, col, DW3_CEIL.has(it.k) ? 0.1 : 0.08);
   });
   if(typeof dw3MepTrays === "function") dw3MepTrays(root, X, Y, mat);
+  if(typeof dw3RtConduit === "function") dw3RtConduit(root, X, Y, mat, ceilOf);                     // v314: round conduits
+  if(S.opt.cab !== false && typeof dw3RtCables === "function") dw3RtCables(root, X, Y, mat, ceilOf);  // v314: cables and gas pipes
 }
 // A camera's view: the coverage bands on the floor, and a light tent from the
 // lens down to the edge of what it sees.

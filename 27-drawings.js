@@ -39,9 +39,9 @@ const DW_SYS = {
         match:["cctv","camera","video","surveillance"]},
   acs: {lb:"Access Control",     c:"#2E7D32", aci:3,  layer:"ELV-ACS",  asset:"Access Control",
         match:["access","acs"]},
-  ids: {lb:"Intrusion",          c:"#C62828", aci:1,  layer:"ELV-IDS",  asset:"Intrusion",
+  ids: {lb:"Intrusion",          c:"#BB00FF", aci:200, layer:"ELV-IDS",  asset:"Intrusion",
         match:["intrusion","intruder","burglar","hold-up","ids"]},
-  fa:  {lb:"Fire Alarm",         c:"#D84315", aci:30, layer:"ELV-FA",   asset:"Fire Alarm",
+  fa:  {lb:"Fire Alarm",         c:"#FF0000", aci:10, layer:"ELV-FA",   asset:"Fire Alarm",
         match:["fire"]},
   pa:  {lb:"Public Address",     c:"#6A1B9A", aci:6,  layer:"ELV-PA",   asset:"Public Address",
         match:["public address","voice alarm","pava","pa/va","pa system","sound"]},
@@ -437,10 +437,11 @@ function dwPolyLen(pts){ let s = 0; for(let i = 2; i < pts.length; i += 2) s += 
 // Length to order: plan route + vertical runs, plus the slack allowance.
 function dwCableLen(c, d){
   const u = dwUpm(d);
-  const plan = u ? dwPolyLen(c.pts || []) / u : 0;
+  const lm = Number(c.lm) > 0 ? Number(c.lm) : 0;                     // v314: a length typed in wins over the drawn route
+  const plan = lm || (u ? dwPolyLen(c.pts || []) / u : 0);
   const vert = Math.max(0, Number(c.vert) || 0);
   const slack = Number(c.slack) >= 0 && c.slack !== "" && c.slack != null ? Number(c.slack) : (Number(d && d.slack) >= 0 ? Number(d.slack) : 10);
-  return {plan, vert, slack, total:(plan + vert) * (1 + slack / 100), ok:!!u};
+  return {plan, vert, slack, total:(plan + vert) * (1 + slack / 100), ok:!!u || lm > 0, byHand:lm > 0};
 }
 
 // ── Field status ─────────────────────────────────────────────────────────────
@@ -586,7 +587,7 @@ function dwCablePrims(c, d, opt){
   const T = DW_CABLES[c.t] || DW_CABLES.cat6, out = [];
   const pts = (c.pts || []).slice();
   if(pts.length < 4) return out;
-  out.push({t:"p", pts, z:false, st:(opt && opt.color) || T.c, lw:0.35, dash:T.dash});
+  out.push({t:"p", pts, z:false, st:(opt && opt.color) || T.c, lw:T.pipe ? 0.6 : 0.35, dash:T.dash});   // v314: pipes heavier
   if(!(opt && opt.label === false) && (c.tag || (d && d.cabLbl !== false))){
     // label on the longest segment, along it, kept readable
     let best = 2, bl = -1;
@@ -595,7 +596,8 @@ function dwCablePrims(c, d, opt){
     let ang = Math.atan2(pts[best + 1] - pts[best - 1], pts[best] - pts[best - 2]) * 180 / Math.PI;
     if(ang > 90) ang -= 180; if(ang < -90) ang += 180;
     const L = dwCableLen(c, d);
-    const s = [c.tag, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
+    const ty = d && d.cabTy !== false && typeof dwRtCabShort === "function" ? dwRtCabShort(c, d) : "";   // v314: the cable's type on its label
+    const s = [c.tag, ty, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
     if(s) out.push({t:"x", s, x:mx, y:my, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true});
   }
   return out;

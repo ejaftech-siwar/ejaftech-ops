@@ -144,7 +144,10 @@ function dwMdPrims(it, d, o, col, out){
     line(0, -hw + pw, 0, -pw * 0.15, 0.25); line(0, hw - pw, 0, pw * 0.15, 0.25);
   } else {
     out.push({t:"p", pts:rect(-hd, -hw, hd, hw), z:true, st:col, fi:fill, lw:0.3});
-    if(v !== "fh") line(hd, -hw, hd, hw, 0.6);                        // the front, heavier
+    if(S.M.st === "mh"){                                                // v314: chamber wall, its cover with the cross
+      const k = 0.72; out.push({t:"p", pts:rect(-hd * k, -hw * k, hd * k, hw * k), z:true, st:col, fi:null, lw:0.2});
+      line(-hd * k, -hw * k, hd * k, hw * k, 0.12); line(-hd * k, hw * k, hd * k, -hw * k, 0.12);
+    } else if(v !== "fh") line(hd, -hw, hd, hw, 0.6);                   // the front, heavier
   }
   if(v === "tri") line(0, hw, 0, hw + 0.5 * u, 0.3);                  // the arm across the lane
   if(v === "fh"){ const r = Math.min(hd, hw) * 0.8; out.push({t:"c", x, y, r, st:col, fi:null, lw:0.2}); line(-r, 0, r, 0, 0.2); line(0, -r, 0, r, 0.2); }
@@ -200,7 +203,7 @@ function dwMdHTML(it){
       : `<div><span>Width</span><b>${f(S.W)} mm</b></div><div><span>Depth</span><b>${f(S.D)} mm</b></div>`}
       <div><span>Height</span><b>${f(S.H)} mm</b></div><div><span>Weight</span><b>${S.kg ? "≈ " + f(S.kg) + " kg" : "—"}</b></div></div>
     ${cl && !S.wall && !S.sym ? `<label class="dw-tg"><input type="checkbox" ${p.noclr ? "" : "checked"} ${ro || `onchange="dwSetP('p.noclr',!this.checked,2,1)"`}><span>Show the maintenance clearance (${_dwEsc(cl)})</span></label>` : ""}
-    <div class="dw-note">${S.sym ? "Shown as a symbol." : S.wall ? "Wall-mounted: a symbol on the plan, its real size in 3D." : dwUpm(E.d) ? "Drawn at its real size; the heavy edge is its front." : "Set the drawing's scale to see it at its real size."}
+    <div class="dw-note">${S.sym ? "Shown as a symbol." : S.wall ? "Wall-mounted: a symbol on the plan, its real size in 3D." : dwUpm(E.d) ? (S.M.st === "mh" ? "Drawn at its real size, inside dimensions." : "Drawn at its real size; the heavy edge is its front.") : "Set the drawing's scale to see it at its real size."}
     Typical sizes for planning: check the maker's data sheet before you build.</div></div>`;
 }
 
@@ -504,6 +507,7 @@ function dw3MdItem(root, it, X, Y, mat){
     if(S){
       const D = S.D / 1000, W = S.W / 1000, H = S.H / 1000, st = S.M.st;
       g = st === "gen" ? _dw3MdGen(K, D, W, H) : st === "tx" ? _dw3MdTx(K, D, W, H) : st === "crac" ? _dw3MdCrac(K, D, W, H, !!S.o.row)
+        : st === "mh" && typeof dw3RtMh === "function" ? dw3RtMh(K, D, W, H, it)
         : st === "cyl" ? _dw3MdCyl(K, D, W, H) : st === "turn" ? _dw3MdTurn(K, D, W, H, S.o.v) : st === "bar" ? _dw3MdBar(K, D, W, H, S.o.boom)
         : S.wall || st === "db" && S.o.wall ? _dw3MdDb(K, D, W, H) : _dw3MdCab(K, D, W, H, {dark:S.M.dark, ups:st === "ups", sw:st === "ups" ? 0.6 : 0.8});
       if(S.wall){ const c = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.6; z0 = Math.max(0.3, c - H / 2); }

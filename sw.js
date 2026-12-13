@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v313';
+const CACHE = 'ejaftech-v314';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
@@ -43,6 +43,7 @@ const SHELL = [
   './min/44-exports-gen.js',
   './min/45-dwg-cabling.js',
   './min/46-dwg-fm200.js',
+  './min/47-dwg-routes.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
   './vendor/libredwg/dwg-worker.js','./vendor/libredwg/dwg-tidy.js',
   // v284: the three typefaces ship with the app — precached so text looks the

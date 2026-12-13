@@ -1295,7 +1295,7 @@ function dwPaletteHTML(){
   const E = _dwE;
   const sys = E.palSys || (E.place && dwKind(E.place.k) && dwKind(E.place.k).sys) || "cctv";
   E.palSys = sys;
-  const kinds = Object.keys(DW_KINDS).filter(k => DW_KINDS[k].sys === sys);
+  const kinds = Object.keys(DW_KINDS).filter(k => DW_KINDS[k].sys === sys && !DW_KINDS[k].hide);   // v314: a hidden kind stays for old drawings only
   return `<div class="dw-ph"><b>Add a device</b><button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button></div>
   <div class="dw-pal-tabs">${DW_SYS_ORDER.map(s => `<button type="button" class="${s === sys ? "on" : ""}" style="--c:${DW_SYS[s].c}" onclick="_dwE.palSys='${s}';dwEdPanel()">${DW_SYS[s].lb}</button>`).join("")}</div>
   ${typeof dwMepPaletteHTML === "function" ? dwMepPaletteHTML(sys) : ""}
@@ -1768,7 +1768,8 @@ window.dwLayersOpen = function(){
       ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}
-      ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}</div>
+      ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}
+      ${E.canEdit && d.cables.length ? tg(d.cabTy !== false, "dwRtToggleCabTy()", "Cable type on cable labels") : ""}</div>
     ${V.status ? `<div class="dw-legend">${DW_MARK_ORDER.map(s => `<span><i class="dw-dot" style="background:${DW_MARK[s].c}"></i>${DW_MARK[s].lb}</span>`).join("")}</div>` : ""}
     ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}
     ${bgl.length && E.bg.cad && E.canEdit && typeof dwCadLayersOpen === "function" ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayersOpen()">▤ AutoCAD layers — colour, lock, rename, new</button></div>` : ""}
