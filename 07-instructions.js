@@ -846,6 +846,15 @@ function thisDeviceBody(){
       <span style="font-size:10px;color:var(--muted)">Auto follows your phone's setting. Dark overrides the palette while it is on.</span>
     </div>
   </div>
+  <div class="card">
+    <div class="sec-hdr">\u{1F4CC} Save buttons on forms</div>
+    <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
+      On a phone, the Add / Save &amp; next person buttons of Daily Log, Overtime and Travel can stay pinned at the bottom of the screen while you scroll the form, or sit at the end of the form. The \u{1F4CC} on the bar itself does the same.
+    </p>
+    ${(()=>{ const on=(typeof savebarPinned==="function")?savebarPinned():true;
+      const B=(v,lb)=>`<button type="button" class="btn btn-sm ${on===v?"btn-primary":"btn-ghost"}" aria-pressed="${on===v}" onclick="setSavebarPinned(${v})">${on===v?"\u2713 ":""}${lb}</button>`;
+      return `<span role="group" aria-label="Save buttons on forms" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B(true,"\u{1F4CC} Pinned at the bottom")}${B(false,"At the end of the form")}</span>`; })()}
+  </div>
   ${isAdmin()?(()=>{ const src=(window.__fb&&window.__fb.sdkSource)||"unknown";
     const ok = src==="bundled" || src==="mirror";
     return `<div class="card" style="border-left:4px solid ${ok?'var(--ok)':'var(--warn)'}">

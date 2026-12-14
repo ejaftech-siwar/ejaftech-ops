@@ -22,9 +22,9 @@
 //  so Undo, Save, the fold into the file and the DXF export all just work.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const DW_KMODES = new Set(["cline", "ccirc", "ctrim", "cext", "coff", "cmir", "carr", "cfil"]);
+const DW_KMODES = new Set(["cline", "ccirc", "ctrim", "cext", "coff", "cmir", "carr", "cfil", "ccha"]);
 DW_KMODES.forEach(m => DW_CMODES.add(m));
-const _DWK_NAME = {cline:"Line", ccirc:"Circle", ctrim:"Trim", cext:"Extend", coff:"Offset", cmir:"Mirror", carr:"Array", cfil:"Fillet"};
+const _DWK_NAME = {cline:"Line", ccirc:"Circle", ctrim:"Trim", cext:"Extend", coff:"Offset", cmir:"Mirror", carr:"Array", cfil:"Fillet", ccha:"Chamfer"};
 const _DWK_EPS = 1e-9;
 
 function _dwKS(){
@@ -358,14 +358,14 @@ function dwCadKOnMode(m){
   const E = _dwE; if(!E) return;
   if(!DW_KMODES.has(m)){ E.kt = null; return; }
   E.ct = null;
-  E.kt = {k:m, stage:{cline:"p", ccirc:"c", ctrim:"obj", cext:"obj", coff:"obj", cmir:(E.cs || []).length ? "a" : "pick", carr:(E.cs || []).length ? "kind" : "pick", cfil:"one"}[m], pts:[]};
+  E.kt = {k:m, stage:{cline:"p", ccirc:"c", ctrim:"obj", cext:"obj", coff:"obj", cmir:(E.cs || []).length ? "a" : "pick", carr:(E.cs || []).length ? "kind" : "pick", cfil:"one", ccha:"one"}[m], pts:[]};
   if(m === "carr" && (E.cs || []).length) setTimeout(dwCadArrayOpen, 0);
 }
 function dwCadKWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && E.kt && DW_KMODES.has(E.mode)); }
 function dwCadKHover(w){
   const E = _dwE, kt = E.kt; if(!kt) return;
   const from = kt.k === "cline" && kt.pts.length ? kt.pts[kt.pts.length - 1] : kt.k === "ccirc" && kt.c ? kt.c : kt.k === "cmir" && kt.a ? kt.a : null;
-  const pickish = kt.k === "ctrim" || kt.k === "cext" || (kt.k === "coff" && kt.stage === "obj") || kt.k === "cfil" || kt.stage === "pick";
+  const pickish = kt.k === "ctrim" || kt.k === "cext" || (kt.k === "coff" && kt.stage === "obj") || kt.k === "cfil" || kt.k === "ccha" || kt.stage === "pick";
   if(pickish){ kt.hover = w; kt.snap = null; kt.hid = dwCadHit(w, 12); }
   else { const s = _dwKPoint(w, from, kt.k === "cline"); kt.hover = s.p; kt.snap = s.k; }
   dwEdRenderTmp();
@@ -435,6 +435,20 @@ function dwCadKTap(g, dbl){
         _dwKFilCorner(id, kt.a.w, w, E.kfr || 0);                     // two segments of one polyline: round that corner
       } else if(e.t === "L" && S.C.byId.get(kt.a.id).t === "L") _dwKFillet(kt.a, {id, w}, E.kfr || 0);
       else _dwKFilletAny(kt.a, {id, w}, E.kfr || 0);
+      kt.stage = "one"; kt.a = null; E.cs = []; dwEdRenderSel(); dwEdModeHint();
+      return true;
+    }
+    case "ccha": {      // v323: Chamfer, two lines, or two segments of one polyline
+      const id = dwCadHit(w, g.mouse ? 10 : 16);
+      if(!id) return toast("Tap a line"), true;
+      const e = S.C.byId.get(id);
+      if(!/^(L|P)$/.test(e.t)) return toast("Chamfer works on lines and polyline corners"), true;
+      if(kt.stage === "one"){ kt.a = {id, w}; kt.stage = "two"; E.cs = [id]; dwEdRenderSel(); dwEdModeHint(); return true; }
+      if(id === kt.a.id){
+        if(e.t !== "P") return toast("Tap the other line"), true;
+        _dwKChaCorner(id, kt.a.w, w, E.kch1 || 0, E.kch2);
+      } else if(e.t === "L" && S.C.byId.get(kt.a.id).t === "L") _dwKChamfer(kt.a, {id, w}, E.kch1 || 0, E.kch2);
+      else toast("Chamfer joins two lines, or two segments of the same polyline");
       kt.stage = "one"; kt.a = null; E.cs = []; dwEdRenderSel(); dwEdModeHint();
       return true;
     }
@@ -965,6 +979,58 @@ function _dwKFilCorner(id, w1, w2, r){
   m.b = b;
   dwEdBegin(); _dwKPut(m); _dwKCommit();
 }
+// v323 · Chamfer: cut a corner with a straight line, d1 along the first line
+// and d2 along the second (d2 left empty = d1). 0 brings the two lines to a
+// sharp corner, as Fillet does with radius 0.
+function _dwKChamfer(A, B, d1, d2){
+  const S = _dwKS(), e1 = _dwCCur(S.c, S.C, A.id), e2 = _dwCCur(S.c, S.C, B.id);
+  const p = e1.p, q = e2.p;
+  const X = _dwKSegX(p[0], p[1], p[2], p[3], q[0], q[1], q[2], q[3]);
+  if(!X) return toast("The two lines are parallel");
+  const P = [p[0] + (p[2] - p[0]) * X[0], p[1] + (p[3] - p[1]) * X[0]];
+  const keep = (e, w) => {
+    const a = [e.p[0], e.p[1]], b = [e.p[2], e.p[3]], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    const tP = ((P[0] - a[0]) * dx + (P[1] - a[1]) * dy) / L2, tw = ((w[0] - a[0]) * dx + (w[1] - a[1]) * dy) / L2;
+    const far = tw >= tP ? b : a, len = Math.hypot(far[0] - P[0], far[1] - P[1]);
+    return {far, len, u:len > 1e-12 ? [(far[0] - P[0]) / len, (far[1] - P[1]) / len] : null};
+  };
+  const k1 = keep(e1, A.w), k2 = keep(e2, B.w);
+  if(!k1.u || !k2.u) return toast("Tap each line on the part to keep, away from the corner");
+  const a = Math.max(0, Number(d1) || 0), b = d2 == null || d2 === "" ? a : Math.max(0, Number(d2) || 0);
+  if(a > k1.len + 1e-9 || b > k2.len + 1e-9) return toast("The chamfer is longer than the lines");
+  dwEdBegin();
+  const n1 = _dwKClone(e1), n2 = _dwKClone(e2);
+  const T1 = [P[0] + k1.u[0] * a, P[1] + k1.u[1] * a], T2 = [P[0] + k2.u[0] * b, P[1] + k2.u[1] * b];
+  n1.p = [T1[0], T1[1], k1.far[0], k1.far[1]]; n2.p = [T2[0], T2[1], k2.far[0], k2.far[1]];
+  _dwKPut(n1); _dwKPut(n2);
+  if(a > 0 || b > 0) _dwKAdd(_dwKCopyProps(e1, {t:"L", id:dwCadNewId(), p:[T1[0], T1[1], T2[0], T2[1]]}));
+  _dwKCommit();
+}
+function _dwKChaCorner(id, w1, w2, d1, d2){
+  const S = _dwKS(), e = _dwCCur(S.c, S.C, id), ns = _dwKPN(e), n = e.v.length / 2;
+  let i = _dwKPProj(e, w1)[2], j = _dwKPProj(e, w2)[2];
+  if(i === j) return toast("Tap the two segments on either side of the corner");
+  if(!((j === i + 1) || (i === j + 1) || (e.z && ((i === ns - 1 && j === 0) || (j === ns - 1 && i === 0))))) return toast("Those segments do not meet: tap two that share a corner");
+  const first = (j === i + 1) || (e.z && i === ns - 1 && j === 0);
+  if(!first){ const t = i; i = j; j = t; }
+  const s1 = _dwKPSeg(e, i), s2 = _dwKPSeg(e, j);
+  if(s1.b || s2.b) return toast("Only a corner between two straight segments can be chamfered");
+  // the tapped order sets which distance goes on which side
+  let a = Math.max(0, Number(d1) || 0), b = d2 == null || d2 === "" ? a : Math.max(0, Number(d2) || 0);
+  if(!first){ const t = a; a = b; b = t; }
+  if(!(a > 0 || b > 0)) return toast("Type a distance above 0 to chamfer the corner");
+  const k = (i + 1) % n, V = [e.v[2 * k], e.v[2 * k + 1]];
+  const L1 = Math.hypot(s1.x1 - s1.x0, s1.y1 - s1.y0), L2 = Math.hypot(s2.x1 - s2.x0, s2.y1 - s2.y0);
+  if(a > L1 + 1e-9 || b > L2 + 1e-9) return toast("The chamfer is longer than these segments");
+  const u1 = [(s1.x0 - V[0]) / L1, (s1.y0 - V[1]) / L1], u2 = [(s2.x1 - V[0]) / L2, (s2.y1 - V[1]) / L2];
+  const T1 = [V[0] + u1[0] * a, V[1] + u1[1] * a], T2 = [V[0] + u2[0] * b, V[1] + u2[1] * b];
+  const m = _dwKClone(e), bl = (e.b ? e.b.slice() : new Array(n).fill(0));
+  while(bl.length < n) bl.push(0);
+  m.v = e.v.slice(0, 2 * k).concat([T1[0], T1[1], T2[0], T2[1]], e.v.slice(2 * k + 2));
+  bl.splice(k, 1, 0, bl[k] || 0);
+  m.b = bl;
+  dwEdBegin(); _dwKPut(m); _dwKCommit();
+}
 // Extend: an open polyline whose tapped end is an arc grows along its circle.
 function _dwKExtendPArc(S, e, id, atEnd){
   const base = S.C.base, vis = _dwKVisible(S.V), n = e.v.length / 2, i = atEnd ? n - 2 : 0, s = _dwKPSeg(e, i);
@@ -1028,6 +1094,12 @@ window.dwCadKTyped = function(){
     const d = num("dwKdist"); if(!(d > 0)) return toast("Type a distance above 0");
     E.koff = d * U.k; dwEdModeHint(); dwEdHint(`<span>Offset ${dwRound(d, 4)} ${_dwEsc(U.lb)} — tap the object</span>`, 1800);
     setTimeout(dwEdModeHint, 1850);
+    return;
+  }
+  if(kt.k === "ccha"){
+    const a = num("dwKch1"); if(a === null || a < 0) return toast("Type the first distance (0 for a sharp corner)");
+    const b = num("dwKch2");
+    E.kch1 = a * U.k; E.kch2 = b === null ? null : Math.max(0, b) * U.k; dwEdModeHint();
     return;
   }
   if(kt.k === "cfil"){
@@ -1095,6 +1167,9 @@ function dwCadKHint(){
     case "cfil":
       dwEdHint(`<span><b>Fillet:</b> ${kt.stage === "two" ? "tap the second line or arc (or the same polyline's next segment)" : "tap the first line, polyline end or arc, on the part to keep"}</span>${inp("dwKfr", "0", "R", E.kfr ? dwRound(E.kfr / U.k, 4) : 0)}${u}${btn("Set", "dwCadKTyped()")}${done}`);
       return true;
+    case "ccha":
+      dwEdHint(`<span><b>Chamfer:</b> ${kt.stage === "two" ? "tap the second line (or the same polyline's next segment)" : "tap the first line, on the part to keep"}</span>${inp("dwKch1", "0", "D1", E.kch1 ? dwRound(E.kch1 / U.k, 4) : 0)}${inp("dwKch2", "= D1", "D2", E.kch2 != null ? dwRound(E.kch2 / U.k, 4) : "")}${u}${btn("Set", "dwCadKTyped()")}${done}`);
+      return true;
   }
   return false;
 }
@@ -1139,7 +1214,7 @@ function dwCadKTmpSVG(){
   }
   if(kt.k === "carr" && kt.stage === "centre" && h) parts.push(dot(h));
   // what a tap would act on, under the pointer
-  if((kt.k === "ctrim" || kt.k === "cext" || kt.k === "cfil" || (kt.k === "coff" && kt.stage === "obj")) && kt.hid){
+  if((kt.k === "ctrim" || kt.k === "cext" || kt.k === "cfil" || kt.k === "ccha" || (kt.k === "coff" && kt.stage === "obj")) && kt.hid){
     const e = S.C.byId.get(kt.hid);
     if(e) parts.push(`<path d="${_dwCPathOf(dwCadTess(e, S.C.base), null, o)}" fill="none" stroke="${kt.k === "ctrim" ? "#C62828" : "#1565C0"}" stroke-width="4" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>`);
   }
@@ -1167,7 +1242,7 @@ window.dwCadMore = async function(){
   const n = (E.cs || []).length;
   const v = await uiChoose("More AutoCAD tools", [
     {v:"crot", label:"↻ Rotate"}, {v:"cscale", label:"⤢ Scale"}, {v:"cmir", label:"⇋ Mirror"}, {v:"carr", label:"▦ Array — rows, columns or round a centre"},
-    {v:"cext", label:"⇥ Extend"}, {v:"cfil", label:"◜ Fillet — corner or round"}, {v:"ccirc", label:"◯ Circle"},
+    {v:"cext", label:"⇥ Extend"}, {v:"cfil", label:"◜ Fillet — corner or round"}, {v:"ccha", label:"◸ Chamfer — cut a corner"}, {v:"ccirc", label:"◯ Circle"},
     typeof DW_OMODES !== "undefined" ? {v:"cdim", label:"↔ Dimension — linear or aligned"} : null,
     typeof DW_OMODES !== "undefined" ? {v:"crad", label:"⌀ Radius or diameter"} : null,
     typeof DW_OMODES !== "undefined" ? {v:"chat", label:"▨ Hatch — tap inside an outline"} : null,

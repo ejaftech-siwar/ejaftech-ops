@@ -39,11 +39,12 @@ function _reportRowOK(r){
 function renderFlexReports(){
   const f = state.reportFilter;
   // Default: current month if empty
+  // v322: from the business day (Daily Log dates use it), not UTC. In Iraq
+  // (UTC+3) the UTC form gave "this month" from the last day of the month before.
   if(!f.from && !f.to){
-    const today = new Date();
-    const first = new Date(today.getFullYear(), today.getMonth(), 1);
-    f.from = first.toISOString().split("T")[0];
-    f.to = today.toISOString().split("T")[0];
+    const t = _repToday();
+    f.from = t.slice(0, 8) + "01";
+    f.to = t;
   }
 
   // Filter rows by date range
@@ -316,17 +317,23 @@ function renderFlexReports(){
 window.setReportFrom = (v)=>{state.reportFilter.from=v; render();};
 window.setReportTo = (v)=>{state.reportFilter.to=v; render();};
 window.setReportProject = (v)=>{state.reportFilter.project=v; render();};
+// v322: dates for the report periods, counted on the business calendar.
+// toISOString() turned a local midnight into the day before on a phone east of
+// UTC, so "Last Month" ran from the 31st of the month before to the 29th.
+function _repToday(){ return (typeof today === "function") ? today() : new Date().toISOString().slice(0, 10); }
+function _repYmd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function _repNow(){ const [Y, M, D] = _repToday().split("-").map(Number); return new Date(Y, M - 1, D); }
 window.applyPreset = (i)=>{
   const presets = [
-    ()=>{const d=new Date();return [new Date(d.getFullYear(),d.getMonth(),1), d];},
-    ()=>{const d=new Date();const e=new Date(d.getFullYear(),d.getMonth(),0);const s=new Date(e.getFullYear(),e.getMonth(),1);return [s,e];},
-    ()=>{const d=new Date();return [new Date(d.getFullYear(),d.getMonth()-3,1), d];},
-    ()=>{const d=new Date();return [new Date(d.getFullYear(),d.getMonth()-6,1), d];},
-    ()=>{const d=new Date();return [new Date(d.getFullYear(),0,1), d];},
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),d.getMonth(),1), d];},
+    ()=>{const d=_repNow();const e=new Date(d.getFullYear(),d.getMonth(),0);const s=new Date(e.getFullYear(),e.getMonth(),1);return [s,e];},
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),d.getMonth()-3,1), d];},
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),d.getMonth()-6,1), d];},
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),0,1), d];},
   ];
   const [from,to] = presets[i]();
-  state.reportFilter.from = from.toISOString().split("T")[0];
-  state.reportFilter.to = to.toISOString().split("T")[0];
+  state.reportFilter.from = _repYmd(from);
+  state.reportFilter.to = _repYmd(to);
   render();
 };
 
@@ -482,7 +489,7 @@ if('serviceWorker' in navigator){
       });
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v321';"
+      var swCode = "const CACHE='ejaftech-v323';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -3163,6 +3170,6 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v321";
+const APP_BUILD = "v323";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };

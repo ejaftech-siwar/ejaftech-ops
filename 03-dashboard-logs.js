@@ -793,7 +793,7 @@ function dashProjectHealth(){
   const rowsAll=state.daily||[];
   const cards=projects.map(p=>{
     const nm=(p.name||"").trim();
-    const mine=rowsAll.filter(x=>hasProject(x,nm));
+    const mine=projectRows(rowsAll,nm);
     const hrs=hoursInRange(mine, r.from, r.to);
     const totalHrs=mine.reduce((s,x)=>s+Number(x.duration||0),0);
     const est=Number(p.estimatedHours||0);
@@ -2195,7 +2195,7 @@ function renderDailyLog(){
       <!-- ═══ RESOLUTION SECTION (MANDATORY) — v289: resolutionSectionHTML() ═══ -->
       ${resolutionSectionHTML()}
     </div>
-    <div class="btn-row form-savebar">
+    <div class="btn-row form-savebar">${sbPinBtn()}
       <button class="btn btn-primary" onclick="saveDaily()">${dailyEditId?"Update":"Add Entry"}</button>
       ${(!dailyEditId && _dlFormHasContent(dailyForm))?`<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form" aria-label="Clear the form">\u2715<span class="sb-clr"> Clear</span></button>`:""}
       ${dailyEditId?`<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
@@ -2959,12 +2959,9 @@ async function purgeResolutionImagesCustom(){
     proj ? `Project: ${proj}` : ""
   ].filter(Boolean).join("\n");
   if(!await uiConfirm(`Purge images from ${candidates.length} record(s)?\n${desc}\n\nText descriptions will be kept.\nThis cannot be undone.`)) return;
-  let cleaned = 0;
-  for(const rec of candidates){
-    await fbSave("daily", { ...rec, id: rec.id, resolutionImages: [] });
-    cleaned++;
-  }
-  toast(`✓ Cleaned ${cleaned} record(s) — space freed`);
+  const r = await runBulk("purge-images", candidates, rec => fbSave("daily", { ...rec, id: rec.id, resolutionImages: [] }), "Cleaning");
+  if(!r) return;
+  toast(`✓ Cleaned ${r.done} record(s) — space freed` + (r.failed ? ` · ${r.failed} failed, try again` : ""));
 }
 window.purgeResolutionImagesCustom = purgeResolutionImagesCustom;
 function editDaily(id){
@@ -3143,7 +3140,7 @@ function renderOvertime(){
       ${placePicker("otForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
       <div class="field full"><label>Notes</label><input value="${escapeHtml(otForm.notes||"")}" oninput="window.otForm.notes=this.value" placeholder="Optional"></div>
     </div>
-    <div class="btn-row form-savebar">
+    <div class="btn-row form-savebar">${sbPinBtn()}
       <button class="btn btn-primary" onclick="saveOT()">${otEditId?"Update":"Add"}</button>
       ${otEditId?`<button class="btn btn-ghost" onclick="cancelOT()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveOTAndNext()" title="Save and keep date/hours/project to add same OT for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
     </div>
@@ -3290,7 +3287,7 @@ function renderTravel(){
       </select></div>
       <div class="field full"><label>Notes</label><input value="${escapeHtml(trForm.notes||"")}" oninput="window.trForm.notes=this.value" placeholder="Optional"></div>
     </div>
-    <div class="btn-row form-savebar">
+    <div class="btn-row form-savebar">${sbPinBtn()}
       <button class="btn btn-primary" onclick="saveTr()">${trEditId?"Update":"Add"}</button>
       ${trEditId?`<button class="btn btn-ghost" onclick="cancelTr()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveTrAndNext()" title="Save and keep date/days/project to add same travel for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
       <span class="sb-note" style="font-size:11px;color:var(--muted);align-self:center;margin-left:auto">Rate: 40,000 IQD/day</span>

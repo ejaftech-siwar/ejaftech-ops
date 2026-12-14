@@ -717,12 +717,12 @@ function projectFinance(name){
   // can never disagree; materials are added from recorded consumption.
   const econ = (typeof projectEconomics==="function") ? projectEconomics(n) : null;
   const hours   = econ ? Number(econ.hours||0)
-                       : (state.daily||[]).filter(r=>hasProject(r,n))
+                       : projectRows(state.daily||[], n)
                            .reduce((s,r)=>s+projectShare(r,n,"duration"),0);
   const hourly  = Number(p.hourlyCost||0);
   const labour  = econ ? (hours*hourly) : hours*hourly;
   const perDiemIQD = econ ? Number(econ.perDiem||0)
-                       : (state.travel||[]).filter(t=>hasProject(t,n))
+                       : projectRows(state.travel||[], n)
                            .reduce((s,t)=>s+projectShare(t,n,"perDiem"),0);
   const materialBase = (typeof partsConsumption==="function") ? Number(partsConsumption(n).totalCost||0) : 0;
   // Per diem is paid in IQD (PER_DIEM_RATE) and parts are priced in the base
@@ -740,7 +740,7 @@ function projectFinance(name){
   const perDiem = _toCur(perDiemIQD, "IQD", "per diem");
   const material= _toCur(materialBase, curBase(), "material");
   // Overtime is real money and was previously counted nowhere.
-  const _otN = (state.overtime||[]).filter(o=>hasProject(o,n));
+  const _otN = projectRows(state.overtime||[], n);
   const otHours = _otN.reduce((s,o)=>s+num(o.hours)*projectRatio(o,n),0);
   // v285: each hour at its day's rate — working day, weekend or holiday.
   const otCost  = _otN.reduce((s,o)=>s+num(o.hours)*projectRatio(o,n)*otMultOf(o),0) * hourly;
@@ -1327,8 +1327,8 @@ function expInBase(e, targetCur){
 }
 function expensesFor(projectName, from, to){
   const n=String(projectName||"").trim();
-  return (state.expenses||[]).filter(e=>{
-    if(n && String(e.project||"").trim()!==n) return false;
+  const _src = n ? _rowsBy(state.expenses||[], "project1", e=>[String(e.project||"").trim()], n) : (state.expenses||[]);
+  return _src.filter(e=>{
     if(from && String(e.date||"")<from) return false;
     if(to   && String(e.date||"")>to)   return false;
     return true;

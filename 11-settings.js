@@ -1079,9 +1079,11 @@ window.purgeTrashItem=async function(id){
 };
 window.emptyTrash=async function(){
   const n=(state.trash||[]).length;
+  if(bulkBusy("trash-empty")) return toast("Already working on it, please wait");
   if(!await uiConfirm(`Empty the bin? ${n} item(s) will be deleted FOREVER.`))return;
-  for(const t of (state.trash||[]).slice()){ await fbDelete("trash", t.id); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); }
-  toast("🧹 Bin emptied"); render();
+  const r=await runBulk("trash-empty", state.trash||[], async t=>{ await fbDelete("trash", t.id); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); }, "Emptying the bin");
+  if(!r) return;
+  toast(r.failed ? `🧹 ${r.done} deleted · ${r.failed} failed, try again` : "🧹 Bin emptied"); render();
 };
 // auto-purge >30d (admins, once per session)
 (function(){ let done=false;
@@ -1089,7 +1091,7 @@ window.emptyTrash=async function(){
     if(done||!isAdmin())return; done=true;
     const cutoff=Date.now()-TRASH_DAYS*864e5;
     const old=(state.trash||[]).filter(t=>new Date(t.deletedAt||0).getTime()<cutoff);
-    for(const t of old){ try{ await fbDelete("trash",t.id); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); }catch(e){} }
+    await runBulk("trash-auto", old, async t=>{ await fbDelete("trash",t.id); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); });
     if(old.length) console.log("trash auto-purged:",old.length);
   };
 })();

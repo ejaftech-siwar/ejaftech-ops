@@ -402,8 +402,9 @@ function partsEntryCost(entry){
 }
 // Consumption across a project / period, aggregated per part.
 function partsConsumption(projectName, from, to){
-  const rows=(state.daily||[]).filter(r=>{
-    if(projectName && (r.project||"").trim()!==String(projectName).trim()) return false;
+  const _pn=String(projectName||"").trim();
+  const _src=_pn ? _rowsBy(state.daily||[], "project1", r=>[String(r.project||"").trim()], _pn) : (state.daily||[]);
+  const rows=_src.filter(r=>{
     if(from && (r.date||"")<from) return false;
     if(to   && (r.date||"")>to)   return false;
     return Array.isArray(r.partsUsed) && r.partsUsed.length;

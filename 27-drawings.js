@@ -259,6 +259,20 @@ function dwToday(){ try{ return today(); }catch(e){ return new Date().toISOStrin
 function dwClone(o){ return JSON.parse(JSON.stringify(o === undefined ? null : o)); }
 function dwRound(v, d){ const k = Math.pow(10, d == null ? 3 : d); return Math.round(v * k) / k; }
 function dwKind(k){ return DW_KINDS[k] || null; }
+// v323: a cable is shown only while its system is shown (on screen and on the
+// sheet), so "CCTV only" no longer leaves the fire and access cables behind.
+function dwCabOn(c, d, V){
+  if(!V || !V.sys) return true;
+  const s = typeof dwCbSysOf === "function" ? dwCbSysOf(c, d) : null;
+  return !s || V.sys[s] !== false;
+}
+// Systems that have something on this drawing, in the usual order.
+function dwSysUsed(d){
+  const u = new Set();
+  (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && !K.rack && !K.pole) u.add(K.sys); else if(K) u.add(dwSysOf(it)); });
+  (d.cables || []).forEach(c => { const s = typeof dwCbSysOf === "function" ? dwCbSysOf(c, d) : null; if(s) u.add(s); });
+  return DW_SYS_ORDER.filter(s => u.has(s) && DW_SYS[s]);
+}
 function dwSysOf(it){ const K = dwKind(it && it.k); return (K && K.sys) || "cctv"; }
 function dwFmtLen(m){ return (Math.round(m * 10) / 10).toLocaleString("en-GB", {minimumFractionDigits:1, maximumFractionDigits:1}); }
 // The system a device in Assets belongs to, by the same keywords as the
@@ -1658,6 +1672,7 @@ function renderDrawings(){
         <div class="card-title" style="margin:0">\u{1F4D0} ELV Drawings <span class="count-pill">${all.length}</span></div>
         <div class="dw-sub">Cameras, doors, detectors, speakers, network, racks and poles on the building plan — linked to Assets, followed on site, exported to PDF, DXF, pictures and Excel.${tot ? ` ${tot.toLocaleString("en-GB")} devices placed.` : ""}</div>
       </div>
+      ${all.length ? `<button class="btn btn-secondary" onclick="dwRegOpen()">☰ Register &amp; transmittal</button>` : ""}
       ${edit ? `<button class="btn btn-primary" onclick="dwNewOpen()">+ New drawing</button>` : ""}
     </div>
     ${denied ? `<div class="dw-warn" style="margin-top:10px">⚠ Drawings are blocked by the Firestore rules. Publish <b>firestore-rules-v69</b> in the Firebase console.</div>` : ""}

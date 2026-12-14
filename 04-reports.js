@@ -1,4 +1,6 @@
-function todayStr(){ return new Date().toISOString().slice(0,10); }
+// v322: the business day (as Daily Log dates), not the UTC day, which is still
+// yesterday in Iraq until 03:00.
+function todayStr(){ return (typeof today === "function") ? today() : new Date().toISOString().slice(0,10); }
 
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -177,7 +179,7 @@ function renderTechReport(){
       <table class="data-table" style="min-width:${colDefs.length*110}px">
         <thead><tr>${colDefs.map(c=>`<th>${escapeHtml(c.label)}</th>`).join("")}</tr></thead>
         <tbody>
-          ${rows.length===0?`<tr><td colspan="${colDefs.length}" style="text-align:center;color:#999;padding:20px">No tasks match the filters</td></tr>`:rows.map(r=>`<tr>
+          ${rows.length===0?`<tr><td colspan="${colDefs.length}" style="text-align:center;color:#999;padding:20px">No tasks match the filters</td></tr>`:listSlice("tech",rows).map(r=>`<tr>
             ${colDefs.map(c=>{
               let v = r[c.key];
               if(c.key==="hours") v = fmtHM(r.duration);
@@ -192,6 +194,7 @@ function renderTechReport(){
         </tbody>
       </table>
     </div>
+    ${listMoreBar("tech",rows.length)}
   </div>`;
 
   return h;
@@ -693,8 +696,9 @@ window.downloadImportTemplate = async function(){
 //  full history) · works offline (reads only from state).
 // ═══════════════════════════════════════════════════════════════════════
 function _anMonths(n){
-  const out=[],d=new Date();d.setDate(1);
-  for(let i=n-1;i>=0;i--){const x=new Date(d.getFullYear(),d.getMonth()-i,1);
+  // v323: months counted from the business day, not the phone's clock or UTC
+  const out=[],t=todayStr(),Y=+t.slice(0,4),M=+t.slice(5,7)-1;
+  for(let i=n-1;i>=0;i--){const x=new Date(Y,M-i,1);
     out.push(`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`);}
   return out;
 }
@@ -724,7 +728,7 @@ function _anDelta(cur,prev){
 function renderAnalytics(){
   if(!(isAdmin()||isHR()||hasCap("canAnalytics"))) return `<div class="card"><div class="empty">Admin / HR only.</div></div>`;
   const daily=state.daily||[], devices=state.devices||[], projects=state.projects||[], reqs=state.clientRequests||[];
-  const now=new Date(), todayK=now.toISOString().slice(0,7);
+  const now=new Date(), todayK=todayStr().slice(0,7);
   const months=_anMonths(12), prevK=months[months.length-2];
 
   // 1) Monthly hours

@@ -363,7 +363,7 @@ function dwEdRenderContent(){
   E.els.cov.innerHTML = V.cov && dwUpm(d) ? d.items.filter(it => dwKind(it.k) && dwKind(it.k).cam && _dwSysOn("cctv") && !(it.p && it.p.nocov))
     .map(it => dwCovPrims(it, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
   if(E.els.tray) E.els.tray.innerHTML = V.tray !== false && typeof dwMepTrayPrims === "function" ? (d.trays || []).map(t => `<g data-t="${_dwEsc(t.id)}">${dwMepTrayPrims(t, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
-  E.els.cab.innerHTML = V.cab ? d.cables.map(c => `<g data-c="${_dwEsc(c.id)}">${dwCablePrims(c, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
+  E.els.cab.innerHTML = V.cab ? d.cables.filter(c => dwCabOn(c, d, V)).map(c => `<g data-c="${_dwEsc(c.id)}">${dwCablePrims(c, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
   const Db = _dwDb();
   E.els.items.innerHTML = d.items.filter(it => _dwSysOn(dwSysOf(it))).map(it => {
     const st = V.status ? DW_MARK[dwStatusOf(d.id, it.id)].c : null;
@@ -690,6 +690,7 @@ function _dwHit(w, tolPx){
   }
   if(best) return best;
   if(E.view.cab) for(const c of d.cables){
+    if(!dwCabOn(c, d, E.view)) continue;
     const p = c.pts || [];
     for(let i = 2; i < p.length; i += 2){
       const dd = _dwSegDist(w[0], w[1], p[i - 2], p[i - 1], p[i], p[i + 1]);
@@ -1268,7 +1269,7 @@ function _dwSetModeRun(m){
 // screen never stays half-changed.
 let _dwErrAt = 0;
 const _DW_TOOL_LB = {cselect:"Select", cline:"Line", cmove:"Move", ccopy:"Copy", ctrim:"Trim", coff:"Offset", crot:"Rotate", cscale:"Scale",
-  cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccirc:"Circle", win:"Window", obj:"Object", dim:"Dims", cal:"Calibrate", wrect:"Wall"};
+  cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccha:"Chamfer", ccirc:"Circle", win:"Window", obj:"Object", dim:"Dims", cal:"Calibrate", wrect:"Wall"};
 function _dwToolName(m){
   const E = _dwE; m = m || (E && E.mode) || "";
   const t = DW_TOOLS.find(x => x.m === m);
@@ -1541,6 +1542,7 @@ function dwPropsItemHTML(it){
   <div class="dw-pb">${parts.join("")}
   ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>
     <button type="button" class="btn btn-sm btn-secondary" onclick="dwCableFrom(${jsArg(it.id)})">〰 Cable from here</button>
+    ${typeof dwMatchBtn === "function" ? dwMatchBtn(it) : ""}
     <button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button></div>` : ""}</div>`;
 }
 function dwCamHTML(it){
@@ -1780,6 +1782,7 @@ window.dwMenu = async function(){
     ...(typeof dwMepMenuItems === "function" ? dwMepMenuItems(d, ed) : []),
     ...(typeof dwRkMenuItems === "function" ? dwRkMenuItems(d, ed) : []),
     ...(typeof dwCbMenuItems === "function" ? dwCbMenuItems(d, ed) : []),
+    typeof dwCalcOpen === "function" ? {v:"calc", label:"🧮 ELV calculators — NVR storage, fire alarm battery, UPS time"} : null,
     ed ? {v:"cal", label:"↦ Calibrate the scale"} : null,
     ed ? {v:"renum", label:"# Renumber tags"} : null,
     ed && unl ? {v:"assets", label:`+ Create ${unl} device${unl === 1 ? "" : "s"} in Assets`} : null,
@@ -1797,6 +1800,7 @@ window.dwMenu = async function(){
   else if(v === "plan") dwPickPlan(dwPlanChosen);
   else if(v === "layers") dwLayersOpen();
   else if(v === "revs") dwRevsOpen();
+  else if(v === "calc"){ if(typeof dwCalcOpen === "function") dwCalcOpen(); }
   else if(v === "racks"){ const r = d.items.find(x => dwKind(x.k) && dwKind(x.k).rack); if(r) dwRackOpen(r.id); }
   else if(v === "poles"){ const p = d.items.find(x => dwKind(x.k) && dwKind(x.k).pole); if(p) dwPoleOpen(p.id); }
   else if(v === "cal") dwSetMode("cal");
@@ -1882,9 +1886,12 @@ window.dwLayersOpen = function(){
   const d = E.d, V = E.view, cnt = {};
   d.items.forEach(it => { const s = dwSysOf(it); cnt[s] = (cnt[s] || 0) + 1; });
   const tg = (on, fn, lb, extra) => `<label class="dw-tg"><input type="checkbox" ${on ? "checked" : ""} onchange="${fn}"><span>${lb}${extra ? `<em>${extra}</em>` : ""}</span></label>`;
+  const used = dwSysUsed(d), hidden = DW_SYS_ORDER.filter(s => V.sys[s] === false).length;
   const bgl = E.bg && E.bg.kind === "dxf" ? E.bg.layers : [];
   dwSheet(`${dwSheetHead("Layers & view")}<div class="dw-body" id="dwLayersBox">
-    <div class="dw-sh">Systems</div><div class="dw-tgs col">${DW_SYS_ORDER.map(s => tg(V.sys[s] !== false, `dwToggleSys('${s}')`, `<i class="dw-dot" style="background:${DW_SYS[s].c}"></i>${DW_SYS[s].lb}`, cnt[s] ? String(cnt[s]) : "")).join("")}</div>
+    <div class="dw-sh">Systems${hidden ? ` <button type="button" class="dw-only" onclick="dwSysAll()">Show all</button>` : ""}</div>
+    <div class="dw-note">Hidden systems are left off the screen, the PDF and the pictures, cables included. "Only" shows one system by itself.</div>
+    <div class="dw-tgs col">${DW_SYS_ORDER.map(s => `<div class="dw-sysrow">${tg(V.sys[s] !== false, `dwToggleSys('${s}')`, `<i class="dw-dot" style="background:${DW_SYS[s].c}"></i>${DW_SYS[s].lb}`, cnt[s] ? String(cnt[s]) : "")}${used.indexOf(s) >= 0 ? `<button type="button" class="dw-only" onclick="dwSysOnly('${s}')">Only</button>` : ""}</div>`).join("")}</div>
     <div class="dw-sh">Show</div><div class="dw-tgs col">
       ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
@@ -1906,7 +1913,21 @@ window.dwToggleBgColour = function(){
   dwEdRenderBg();
   if(document.getElementById("dwLayersBox")) dwLayersOpen();
 };
-window.dwToggleSys = function(s){ const E = _dwE; if(!E) return; E.view.sys[s] = E.view.sys[s] === false; dwEdKeepView(); dwEdRenderContent(); };
+window.dwToggleSys = function(s){ const E = _dwE; if(!E) return; E.view.sys[s] = E.view.sys[s] === false; dwEdKeepView(); dwEdRenderContent(); if(document.getElementById("dwLayersBox")) dwLayersOpen(); };
+// v323: one system by itself, and everything back
+window.dwSysOnly = function(s){
+  const E = _dwE; if(!E || !DW_SYS[s]) return;
+  DW_SYS_ORDER.forEach(k => { E.view.sys[k] = k === s; });
+  dwEdKeepView(); dwEdRenderContent();
+  if(document.getElementById("dwLayersBox")) dwLayersOpen();
+  toast(`Showing ${DW_SYS[s].lb} only`);
+};
+window.dwSysAll = function(){
+  const E = _dwE; if(!E) return;
+  DW_SYS_ORDER.forEach(k => { E.view.sys[k] = true; });
+  dwEdKeepView(); dwEdRenderContent();
+  if(document.getElementById("dwLayersBox")) dwLayersOpen();
+};
 window.dwToggleLay = function(n){ const E = _dwE; if(!E) return; E.view.lay[n] = E.view.lay[n] === false; dwEdKeepView(); dwEdRenderBg(); };
 // ── Revisions ──
 function dwNextRev(r){

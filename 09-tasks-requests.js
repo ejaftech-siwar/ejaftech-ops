@@ -130,7 +130,7 @@ window.clearAllNotifs=async function(){
   if(!await uiConfirm(`Delete all ${mine.length} notification(s)?`)) return;
   const ids=mine.map(n=>n.id);
   state.notifications=(state.notifications||[]).filter(x=>!ids.includes(x.id));  // optimistic
-  try{ for(const id of ids){ await fbDelete("notifications", id); } }catch(e){ console.error(e); }
+  await runBulk("notifs-clear", ids, id => fbDelete("notifications", id), "Deleting");
   updateNotifBell(); openNotifPanel();
 };
 
@@ -648,7 +648,7 @@ function renderRequests(){
     </div>
     ${reqs.length===0?`<div class="empty">No client requests yet</div>`:
     `<div style="display:flex;flex-direction:column;gap:10px">
-      ${reqs.map(r=>{
+      ${listSlice("requests",reqs).map(r=>{
         const client = (state.clients||[]).find(c=>c.id===r.clientId);
         return `<div id="rq_${escapeHtml(r.id)}" style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(r.status)};border-radius:12px;padding:14px">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
@@ -674,7 +674,7 @@ function renderRequests(){
           </div>
         </div>`;
       }).join("")}
-    </div>`}
+    </div>${listMoreBar("requests",reqs.length)}`}
   </div>`;
 }
 

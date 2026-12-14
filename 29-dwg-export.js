@@ -500,7 +500,7 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(V.zones !== false) (d.zones || []).forEach(z => dwPaintPrims(P, dwZonePrims(z, d), xf));
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && K.cam && sysOn("cctv") && !(it.p && it.p.nocov)) dwPaintPrims(P, dwCovPrims(it, d), xf); });
   if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf));
-  if(o.cab !== false) (d.cables || []).forEach(c => dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf));
+  if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf); });
   (d.items || []).forEach(it => {
     if(!sysOn(dwSysOf(it))) return;
     const st = o.status ? DW_MARK[dwStatusOf(d.id, it.id)].c : null;
@@ -552,7 +552,7 @@ function dwLegendRows(d, opt){
   DW_SYS_ORDER.forEach(s => Object.keys(DW_KINDS).filter(k => DW_KINDS[k].sys === s && cnt[k]).forEach(k => rows.push({t:"sym", k, lb:DW_KINDS[k].lb, n:cnt[k]})));
   if(o.cab !== false){
     const ct = {};
-    (d.cables || []).forEach(c => { ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total; });
+    (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total; });
     if(typeof dwRtLegendCab === "function") dwRtLegendCab(d, ct, rows);       // v314: by system, with the standard
     else Object.keys(ct).forEach(t => rows.push({t:"cab", c:t, lb:(DW_CABLES[t] || DW_CABLES.cat6).lb, n:dwUpm(d) ? Math.ceil(ct[t]) + " m" : ""}));
   }
@@ -697,7 +697,7 @@ function dwComposeSheet(P, d, bg, opt){
   P.page(G.W, G.H);
   const xf = dwPlanXf(dd, G.area);
   dwPaintPlan(P, dd, bg, xf, G.area, o);
-  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:dwScaleText(dd, xf, paper)});
+  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:dwScaleText(dd, xf, paper), title:o.title});
   // north arrow and scale bar sit on the plan, in its corners
   dwNorthArrow(P, G.area.x + G.area.w - 12 * f, G.area.y + G.area.h - 14 * f, 7 * f, d.north);
   dwScaleBar(P, dd, xf, G.area.x + 6, G.area.y + 6, Math.min(70, G.area.w * 0.3));
@@ -1150,7 +1150,9 @@ function dwExportOpts(){
   const nPo = typeof dwPoIs === "function" ? d.items.filter(x => dwKind(x.k) && dwKind(x.k).pole && dwPoIs(x)).length : 0;
   const poPer = nPo ? `<label class="dw-lbl">Pole details</label><select onchange="window._dwEx.poPer=Number(this.value)"><option value="1" ${Number(X.poPer) !== 2 ? "selected" : ""}>One per page — elevation with levels, top view, base plate, foundation, specification, loads, materials</option><option value="2" ${Number(X.poPer) === 2 ? "selected" : ""}>Two per page — elevations side by side</option></select>` : "";
   const planCk = d.rk || d.po ? `<div class="dw-tgs">${ck("plan", "Overall plan page", d.po ? "off for a poles-only drawing" : "off for a racks-only drawing")}</div>` : "";
-  if(X.f === "pdf") return sheetOpts + planCk + `${extra ? `<div class="dw-sh">Extra sheets</div><div class="dw-tgs">${extra}</div>` : ""}${rkPer}${poPer}
+  const nSys = dwSysUsed(d).length;
+  const perSys = nSys > 1 ? `<div class="dw-tgs">${ck("perSys", "One plan sheet per system", nSys + " systems, after the overall plan")}</div>` : "";
+  if(X.f === "pdf") return sheetOpts + planCk + perSys + `${extra ? `<div class="dw-sh">Extra sheets</div><div class="dw-tgs">${extra}</div>` : ""}${rkPer}${poPer}
     <div class="dw-note">Vector PDF at the exact sheet size, with title block, legend, revisions, north arrow and scale bar.</div>`;
   if(X.f === "png" || X.f === "jpg") return sheetOpts + `<label class="dw-lbl">Resolution</label><select onchange="window._dwEx.dpi=Number(this.value);dwExportPx()">${[100, 150, 200, 300].map(v => `<option value="${v}" ${v === X.dpi ? "selected" : ""}>${v} dpi</option>`).join("")}</select><div class="dw-note" id="dwExPx"></div>`;
   if(X.f === "svg") return sheetOpts + `<div class="dw-note">Vector picture of the sheet — opens in a browser, Illustrator or Inkscape.</div>`;
@@ -1196,6 +1198,11 @@ function dwPdfPlan(d, X){
   const rkOn = X.racks != null ? !!X.racks : !!d.rk, rkOnly = !!d.rk && X.plan !== true && rkOn && racks.length > 0;
   const poOn = X.poles != null ? !!X.poles : !!d.po, poOnly = !!d.po && X.plan !== true && poOn && poles.length > 0;     // v310
   const pages = rkOnly || poOnly ? [] : [{k:"plan"}];
+  // v323: after the overall plan, one plan sheet for each system shown
+  if(X.perSys && pages.length){
+    const V = X.view || {};
+    dwSysUsed(d).filter(s => !(V.sys && V.sys[s] === false)).forEach(s => pages.push({k:"plan", sys:s}));
+  }
   const G = dwSheetGeom(d, X.paper), per = Math.max(5, Math.floor((G.area.h - 22) / (5.2 * G.f)) - 1);
   const rows = dwScheduleRowsOf(d, {view:X.view});
   if(X.sched && rows.length) for(let i = 0; i < rows.length; i += per) pages.push({k:"sched", c:rows.slice(i, i + per)});
@@ -1225,7 +1232,11 @@ async function dwBuildExport(d, bg, X){
     if(X.v3e && typeof dw3xImages === "function" && dw3xCan(d) && typeof DW3X_ELEV !== "undefined"){ const ims = await dw3xImages(d, {dev:true, views:DW3X_ELEV}); if(ims.length) pages.push({k:"v3e", c:ims}); }   // v318
     pages.forEach((pg, i) => {
       const sheet = `${i + 1} / ${pages.length}`;
-      if(pg.k === "plan") dwComposeSheet(P, d, bg, {...opt, sheet});
+      if(pg.k === "plan" && pg.sys){
+        const sv = {}; DW_SYS_ORDER.forEach(k => { sv[k] = k === pg.sys; });
+        dwComposeSheet(P, d, bg, {...opt, sheet, view:{...opt.view, sys:sv}, title:dwTitleOf(d) + " — " + DW_SYS[pg.sys].lb});
+      }
+      else if(pg.k === "plan") dwComposeSheet(P, d, bg, {...opt, sheet});
       else dwComposeExtra(P, d, pg.k, pg.c, {paper:opt.paper, sheet});
     });
     const data = await P.end({title:[d.sheetNo, dwTitleOf(d)].filter(Boolean).join(" — "), author:dwMe(), subject:[d.project, "Rev " + (d.rev || "0")].filter(Boolean).join(" · ")});

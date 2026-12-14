@@ -1057,7 +1057,7 @@ function renderAssets(){
           <th>Serial</th><th>Name</th><th>Project</th><th>Site</th><th>IP</th><th>Model</th><th>Status</th><th></th>
         </tr></thead>
         <tbody>
-          ${shown.map(d=>`<tr style="${selectedDevices.has(d.id)?'background:#FFF8E1':''}">
+          ${listSlice("assets",shown).map(d=>`<tr style="${selectedDevices.has(d.id)?'background:#FFF8E1':''}">
             <td class="rsp-check" style="text-align:center"><input type="checkbox" ${selectedDevices.has(d.id)?'checked':''} onchange="toggleDeviceSelect('${d.id}')" style="cursor:pointer;width:16px;height:16px"></td>
             <td data-l="Serial" style="font-weight:700;color:#03308B;font-size:12px">${escapeHtml(d.serialNumber||"—")}</td>
             <td data-l="Name" style="font-size:12px">${escapeHtml(d.deviceName||"—")}</td>
@@ -1074,7 +1074,8 @@ function renderAssets(){
           </tr>`).join("")}
         </tbody>
       </table>
-    </div>`}
+    </div>
+    ${listMoreBar("assets",shown.length)}`}
   </div>`;
   return h;
 }
@@ -1181,18 +1182,16 @@ window.clearDeviceSelection = function(){ selectedDevices.clear(); render(); };
 async function _bulkDeleteDevices(ids, label){
   if(!isHR()) return toast("HR/Admin only");
   if(ids.length===0) return toast("Nothing selected");
+  if(bulkBusy("devices-delete")) return toast("Already working on it, please wait");
   // Strong confirmation: must type the exact count to proceed
   const typed = await uiPrompt(`⚠ You are about to permanently delete ${ids.length} device(s) — ${label}.\n\nThis cannot be undone.\n\nType the number ${ids.length} to confirm:`);
   if(typed === null) return;                       // cancelled
   if(String(typed).trim() !== String(ids.length)){ return toast("Confirmation did not match — nothing deleted"); }
   toast(`Deleting ${ids.length} device(s)...`);
-  let done = 0;
-  for(const id of ids){
-    try{ await fbDelete("devices", id); done++; }
-    catch(e){ /* keep going */ }
-  }
+  const r = await runBulk("devices-delete", ids, id => fbDelete("devices", id), "Deleting");
+  if(!r) return;
   selectedDevices.clear();
-  toast(`✓ Deleted ${done} device(s)`);
+  toast(`✓ Deleted ${r.done} device(s)` + (r.failed ? ` · ${r.failed} failed, try again` : ""));
 }
 window.deleteSelectedDevices = function(){
   const shown = _shownDevices().map(d=>d.id);

@@ -391,6 +391,7 @@ function _bdOpenRecord(c){
     return;
   }
   if(c.src === "req"){
+    if(typeof listShowAll === "function") listShowAll("requests");
     switchTab("Requests");
     setTimeout(() => {
       const el = document.getElementById("rq_" + c.id);

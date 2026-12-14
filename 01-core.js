@@ -1442,6 +1442,80 @@ function projectList(r){
   const one = String(r.project || "").trim();
   return one ? [one] : [];
 }
+// v323: rows of one project without re-reading the whole list for every
+// project. The index lives only for the current piece of work (it is
+// dropped at the next microtask), so a screen built in one go reads each
+// list once, and nothing can go stale after a save or a live update.
+let _rowIdx = null;
+function _rowsBy(list, tag, keyFn, key){
+  if(!Array.isArray(list)) return [];
+  if(!_rowIdx){
+    _rowIdx = new Map();
+    const clear = () => { _rowIdx = null; };
+    if(typeof queueMicrotask === "function") queueMicrotask(clear); else Promise.resolve().then(clear);
+  }
+  let byTag = _rowIdx.get(list);
+  if(!byTag){ byTag = new Map(); _rowIdx.set(list, byTag); }
+  let m = byTag.get(tag);
+  if(!m){
+    m = new Map();
+    for(const r of list){
+      const ks = keyFn(r) || [];
+      for(const k of ks){
+        let a = m.get(k);
+        if(!a){ a = []; m.set(k, a); }
+        if(a[a.length - 1] !== r) a.push(r);
+      }
+    }
+    byTag.set(tag, m);
+  }
+  return (m.get(key) || []).slice();
+}
+// Every record that names this project (same rule as hasProject).
+function projectRows(list, name){
+  const want = String(name || "").trim();
+  if(!want) return Array.isArray(list) ? list.slice() : [];
+  return _rowsBy(list, "projects", projectList, want);
+}
+// v323: long lists draw their first rows only, with "Show more" and
+// "Show all" under them, so a phone does not build thousands of rows at once.
+// The choice is kept per list until the app is reloaded.
+const LIST_STEP = 100;
+function _listMore(){ return window._listMoreN || (window._listMoreN = {}); }
+function listCap(key){ return _listMore()[key] || LIST_STEP; }
+function listSlice(key, arr){ const n = listCap(key); return (arr && arr.length > n) ? arr.slice(0, n) : (arr || []); }
+function listMoreBar(key, total){
+  const n = listCap(key);
+  if(!(total > n)) return "";
+  return `<div class="list-more"><span>Showing ${n.toLocaleString()} of ${total.toLocaleString()}</span>`
+    + `<button type="button" class="btn btn-sm btn-secondary" onclick="listShowMore(${jsArg(key)})">Show ${Math.min(LIST_STEP, total - n)} more</button>`
+    + `<button type="button" class="btn btn-sm btn-secondary" onclick="listShowMore(${jsArg(key)},true)">Show all</button></div>`;
+}
+function listShowAll(key){ _listMore()[key] = Infinity; }
+window.listShowMore = function(key, all){
+  _listMore()[key] = all ? Infinity : listCap(key) + LIST_STEP;
+  if(typeof render === "function") render();
+};
+// v323: run one save or delete per item, ten at a time, with a running
+// count, and refuse a second start while the first is still going.
+// Resolves to {done, failed}. A failure of one item never stops the rest.
+const _bulkBusy = new Set();
+async function runBulk(key, items, fn, label){
+  if(_bulkBusy.has(key)){ if(typeof toast === "function") toast("Already working on it, please wait"); return null; }
+  _bulkBusy.add(key);
+  let done = 0, failed = 0;
+  const list = (items || []).slice(), total = list.length, STEP = 10;
+  try{
+    for(let i = 0; i < total; i += STEP){
+      const part = list.slice(i, i + STEP);
+      const res = await Promise.all(part.map(it => Promise.resolve().then(() => fn(it)).then(() => true, e => { console.error(e); return false; })));
+      res.forEach(ok => ok ? done++ : failed++);
+      if(label && total > STEP && typeof toast === "function") toast(`${label} ${Math.min(i + STEP, total)} of ${total}…`);
+    }
+  } finally { _bulkBusy.delete(key); }
+  return {done, failed};
+}
+function bulkBusy(key){ return _bulkBusy.has(key); }
 function hasProject(r, name){
   const want = String(name||"").trim();
   if(!want) return true;
@@ -2131,11 +2205,11 @@ Object.assign(window,{LAZY_LIBS, loadLib, needLib});
 //  loaded; the part's own definition replaces the stand-in when it runs.
 // ═════════════════════════════════════════════════════════════════
 const APP_PARTS = {
-  drawings:{lb:"Drawings", last:"_dw3pReady", entry:["dwOpen"],
+  drawings:{lb:"Drawings", last:"_dwCalcReady", entry:["dwOpen","dwRegOpen"],
     files:["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js",
       "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
       "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js",
-      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js"]},
+      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -4813,7 +4887,9 @@ function renderTab(){
       mCardsLabel(c);   // v282: wide tables read as cards on a phone
       // v284: a form with a sticky Save bar owns the bottom of the screen, so
       // the quick-add button steps aside while one is showing.
-      document.body.classList.toggle("has-savebar", !!c.querySelector(".form-savebar"));
+      // v322: only while the bar is pinned; unpinned it sits at the end of the form.
+      document.body.classList.toggle("has-savebar", savebarPinned() && !!c.querySelector(".form-savebar"));
+      _sbApply();
     }catch(e){}
     // Synchronous — runs before the browser paints, so there is no visible jump
     try{ _uiRestore(_snap); }catch(e){}
@@ -5330,6 +5406,24 @@ window.enableSysNotifs=async function(){
   }catch(e){ toast("⚠ "+e.message); }
   render();
 };
+// v322: pin the Save bar (Add Entry / Save & next person) above the bottom
+// navigation, as since v284, or leave it at the end of the form. Kept on this
+// device only, like the theme; pinned is the default.
+function savebarPinned(){ try{ return localStorage.getItem("girek-savebar") !== "off"; }catch(e){ return true; } }
+function _sbApply(){ try{ document.body.classList.toggle("savebar-free", !savebarPinned()); }catch(e){} }
+function sbPinBtn(){
+  const on = savebarPinned();
+  const tip = on ? "Pinned: the save buttons stay at the bottom of the screen. Tap to put them at the end of the form instead."
+                 : "Not pinned: the save buttons are at the end of the form. Tap to keep them at the bottom of the screen.";
+  return `<button type="button" class="sb-pin" aria-pressed="${on}" onclick="setSavebarPinned(${on ? "false" : "true"})" title="${tip}" aria-label="${on ? "Unpin the save buttons" : "Pin the save buttons"}">\u{1F4CC}</button>`;
+}
+window.setSavebarPinned = function(on){
+  try{ localStorage.setItem("girek-savebar", on ? "on" : "off"); }catch(e){}
+  _sbApply();
+  toast(on ? "\u{1F4CC} Save buttons pinned to the bottom of the screen" : "Save buttons moved to the end of the form");
+  render();
+};
+Object.assign(window, { savebarPinned, sbPinBtn });
 window.disableSysNotifs=function(){ try{localStorage.setItem('girek-sysnotif','off');}catch(e){} toast("Device notifications OFF"); render(); };
 
 // ── SLA config (settings/sla doc, admin-editable in Requests) ──
@@ -5976,10 +6070,9 @@ function projectEconomics(name){
   // Each entry contributes only ITS SHARE to this project. An entry split
   // across two projects is not billed twice.
   const nm    = (name||"").trim();
-  const rows  = (state.daily||[]).filter(r=>hasProject(r, nm));
+  const rows  = projectRows(state.daily||[], nm);
   const hours = rows.reduce((s,r)=>s+projectShare(r, nm, "duration"),0);
-  const perDiem = (state.travel||[])
-    .filter(t=>hasProject(t, nm))
+  const perDiem = projectRows(state.travel||[], nm)
     .reduce((s,t)=>s+projectShare(t, nm, "perDiem"),0);
   const cost = hours*rate + perDiem;
   if(!value && !rate) return null;         // nothing to compare against yet

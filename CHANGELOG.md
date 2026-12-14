@@ -19,6 +19,128 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v323 — 2026-12-14
+Faster screens on large data, and more professional Drawings tools. Built on
+v322: needs Firestore rules v70 (from v315); v323 changes no rules, adds no
+library and changes no saved data (a drawing gains a `calc` field only when
+someone keeps a calculation on it).
+
+**Why:** William asked for a review of Drawings against AutoCAD and Revit and
+of the whole app for errors, gaps and slowness, and approved the plan: four
+speed fixes and four Drawings additions.
+
+**What changed — speed**
+- Dashboard, Executive and Finance read the daily entries once per screen
+  instead of once per project (`01-core.js`: `projectRows`, `_rowsBy`; used
+  in `projectEconomics`, `projectFinance`, `expensesFor`,
+  `dashProjectHealth`, `partsConsumption`). On a test set of 6,000 entries,
+  30 projects: Dashboard 632 → about 105 ms, Executive 719 → about 86 ms,
+  Finance 714 → about 60 ms. The 75 screens checked give exactly the same
+  output as v322.
+- Technical Report, Assets and Requests show the first 100 rows with "Show
+  100 more" and "Show all" (`listSlice`, `listMoreBar`, `listShowMore`).
+  Filters and searches still cover everything. A Board card that opens a
+  request shows the whole list first, so the card is found.
+- Delete selected devices, Empty the bin (and the 30-day purge), Clear
+  notifications and Purge images run 10 at a time, show "Deleting 20 of
+  150…" and refuse a second tap while working (`runBulk`). Failures are
+  counted and reported.
+- Analytics months ("this month") are counted from the business day, as v322
+  did for reports (`04-reports.js` `_anMonths`).
+
+**What changed — Drawings**
+- Systems on and off: this already existed in Layers & view and in the
+  PDF/pictures (the review wrongly listed it as missing). Added: cables now
+  hide with their system on screen, in the PDF and in the legend lengths
+  (`dwCabOn`); an "Only" button beside each used system and "Show all"; and
+  a PDF option "One plan sheet per system" after the overall plan
+  (`29-dwg-export.js`). DXF keeps every system, on its own layers.
+- New module `52-dwg-calc.js`, loaded with Drawings:
+  - Drawing register & transmittal (Drawings › ☰ Register & transmittal):
+    the project's drawings with number, title, revision, revision date and
+    status as an A4 PDF, and a transmittal of the ticked drawings (to,
+    attention, purpose, format, copies, remarks, signature lines). Nothing
+    is stored or sent.
+  - ELV calculators (drawing menu › 🧮): NVR storage (cameras × bitrate ×
+    hours × days, RAID, spare), fire alarm standby battery by the BS 5839-1
+    method C = 1.25 × (T1·I1 + 1.75 × T2·I2) with the EN 54-4 charger
+    minimum, and UPS backup time for the racks' load. Filled from the
+    drawing; "Keep on the drawing" stores the inputs and prints an "ELV
+    calculations" sheet in the PDF.
+  - Revision cloud: a new kind of area, red scallops with the revision in a
+    triangle.
+  - Match properties: a device's settings copied to other devices of the
+    same kind, never their tag, address, circuit, port, recorder channel,
+    host or position. One undo step.
+- Chamfer in the CAD tools (More › ◸ Chamfer): two lines, or a polyline
+  corner, with one or two distances; 0 makes a sharp corner
+  (`36-dwg-cad-tools.js`).
+- Fixed during the checks: the Show more memory shared its name with its
+  own function.
+- Version v323 in `12-exports.js` and `sw.js`.
+
+**Files:** 01-core.js, 03-dashboard-logs.js, 04-reports.js, 05-assets.js,
+09-tasks-requests.js, 11-settings.js, 12-exports.js, 13-fieldops.js,
+14-finance.js, 24-board.js, 27-drawings.js, 28-dwg-editor.js,
+29-dwg-export.js, 35-dwg-cad.js, 36-dwg-cad-tools.js, 52-dwg-calc.js (new),
+app.css, sw.js, build-min.js, audit-package.js, min/*, CHANGELOG.md.
+
+**Checks:** 76 new checks (s323) and 14 chamfer checks (s323cad); same
+output as v322 on 75 screens before Show more; package audit; whole-app
+health check; full regression.
+
+**Known limits:** not tested on a phone. Calculator figures are estimates
+for design: the camera and recorder makers' calculators, the fire alarm
+devices' data sheets and the UPS maker's runtime chart govern. Smoke
+detector coverage circles, tray and conduit fill, and route clash flags
+are left for v324.
+
+---
+
+## v322 — 2026-12-13
+Pin or unpin the save buttons on phone forms. Built on v321: needs Firestore
+rules v70 (from v315); v322 changes no rules, adds no library and changes no
+saved data.
+
+**Why:** William asked about the Add Entry / Save & next person bar that stays
+above the bottom navigation while he scrolls the Daily Log form, and chose to
+have an option to pin or unpin it.
+
+**What changed**
+- A 📌 button on the top edge of the save bar of Daily Log, Overtime and
+  Travel (`03-dashboard-logs.js`, `app.css`). Pinned (gold, the default and
+  the behaviour since v284): the bar stays at the bottom of the screen above
+  the bottom navigation. Unpinned (grey): the bar sits at the end of the
+  form like any other row, and the quick-add button stays visible. The pin
+  shows only on phones and tablets up to 860 px, where the bar is pinned.
+- Settings › This Device › "Save buttons on forms": Pinned at the bottom / At
+  the end of the form (`07-instructions.js`). Same setting as the 📌.
+- The choice is kept on this device only (`localStorage` key `girek-savebar`,
+  `01-core.js`: `savebarPinned`, `setSavebarPinned`, `sbPinBtn`), like the
+  theme. If storage is blocked the bar stays pinned.
+- Fixed, found during the checks: report periods were counted in UTC. On a
+  phone in Iraq (UTC+3) "This Month" started on the last day of the month
+  before, and "Last Month" ran from the 31st of the month before to the 29th,
+  missing the month's last day. Reports' default period and the This Month,
+  Last Month, 3 months, 6 months and This Year buttons (`12-exports.js`) and
+  `todayStr()` (`04-reports.js`) now use the business day, the same day Daily
+  Log dates use, so between midnight and 03:00 today's entries are included.
+- Version v322 in `12-exports.js` and `sw.js`.
+
+**Files:** 01-core.js, 03-dashboard-logs.js, 04-reports.js, 07-instructions.js,
+12-exports.js, app.css, sw.js, min/*, CHANGELOG.md. Delivered beside the package:
+Girek-User-Manual-v322-AR.pdf (38 pages) and Girek-User-Manual-v322-EN.pdf (37 pages).
+
+**Checks:** 20 new checks (s322) and 5 period checks in three time zones
+(s322b); package audit; whole-app health check;
+v321 checks and a regression sample.
+
+**Known limits:** not tested on a phone; the pin's place on the bar's top
+edge was checked in code only, not on a real screen. Leaves has no pinned
+save bar, so it has no pin.
+
+---
+
 ## v321 — 2026-12-13
 Several project codes on one Daily Log entry, the work item button, and clearer
 task statuses. Built on v320: needs Firestore rules v70 (from v315); v321
