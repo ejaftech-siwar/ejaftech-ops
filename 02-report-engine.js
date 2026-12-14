@@ -1374,7 +1374,7 @@ window.chargeCsvLines = chargeCsvLines;
 
 function exportCSV(){
   const period=getPeriod().replace(/[^a-z0-9]+/gi,"_");
-  const today=new Date().toISOString().split("T")[0];
+  const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().split("T")[0];   // v325: business day, not UTC
   const lines=[];
 
   // BOM for Excel UTF-8 support

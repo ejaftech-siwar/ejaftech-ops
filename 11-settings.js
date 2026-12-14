@@ -36,12 +36,12 @@ window.applyManualDT=async function(){
   if(!el||!el.value) return toast("⚠ Pick a date & time first");
   const chosen=new Date(el.value);
   if(isNaN(chosen)) return toast("⚠ Invalid date/time");
-  await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"manual",offsetMs:chosen.getTime()-Date.now()});
+  if(!(await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"manual",offsetMs:chosen.getTime()-Date.now()}))) return;
   toast("🕐 Manual date & time applied ✓");
 };
 window.clearManualDT=async function(){
   if(!isAdmin()) return toast("Only an admin can change the app clock");
-  await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"auto",offsetMs:0});
+  if(!(await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"auto",offsetMs:0}))) return;
   toast("🕐 Back to automatic time ✓");
 };
 // ── Dedicated Date & Time tab (Settings) ──────────────────────────────

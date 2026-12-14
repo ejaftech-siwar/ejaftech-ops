@@ -430,6 +430,10 @@ function dw3RtItem(root, it, col, X, Y, mat, z, ceilOf){
     for(let i = 0; i < 5; i++) K.box(g, 0.062, 0, -0.12 + i * 0.055, 0.006, 0.36, 0.018, "#5A5F66");
   } else if(k === "sup_ps"){
     K.cyl(g, 0, 0, -0.06, 0.03, 0.08, "#9AA1A8");
+    // v325: brass pipe fitting below, red switch housing with its cover screws and cable gland
+    K.cyl(g, 0, 0, -0.1, 0.012, 0.04, "#B8963E"); K.box(g, 0, 0, 0.02, 0.07, 0.07, 0.06, "#C62828");
+    [[-1, -1], [1, 1]].forEach(([a, b]) => K.cyl(g, a * 0.025, b * 0.025, 0.08, 0.004, 0.002, "#DADDE0"));
+    K.cyl(g, 0, 0.042, 0.05, 0.008, 0.016, "#2B2F36", "y");
   } else if(k === "ugr_mk"){
     z0 = 0;
     K.box(g, 0, 0, 0, 0.09, 0.09, 0.9, "#FF6F00");

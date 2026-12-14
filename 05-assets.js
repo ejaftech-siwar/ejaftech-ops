@@ -843,7 +843,7 @@ window.exportAssetExcel = async function(){
     ws['!rows']=[{hpt:26}];
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb,ws,"Assets");
-    xlSave(wb,`EJAF_Asset_Report_${new Date().toISOString().slice(0,10)}.xlsx`);
+    xlSave(wb,`EJAF_Asset_Report_${todayStr()}.xlsx`);
     toast("Asset report exported ✓");
   }catch(e){ toast("Export failed: "+(e.message||"error")); }
 };
@@ -884,6 +884,7 @@ function renderAssets(){
     );
   }
 
+  window._assetShown = shown.map(d=>d.id);   // v325: QR labels print what the filters show
   const allProjects = state.projects.map(p=>p.name).filter(Boolean).sort();
   // Project codes/areas/sites for the selected project in the form
   const selProj = state.projects.find(p=>p.name===deviceForm.project);
@@ -1047,7 +1048,10 @@ function renderAssets(){
         </div>
       </div>`;
     })()}
-    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+    <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <button class="btn btn-sm btn-secondary" style="font-weight:700;font-size:11px" onclick="scanDeviceLabel()" title="Scan a device's QR label to open it">\u{1F4F7} Scan label</button>
+      ${(()=>{ const nSel=shown.filter(d=>selectedDevices.has(d.id)).length;
+        return `<button class="btn btn-sm" style="background:#0F2347;color:#C9A84C;border:none;font-weight:700;font-size:11px" onclick="printDeviceLabels('${nSel?"selected":"shown"}')" title="Print QR stickers (A4, 21 per sheet) for the selected devices, or for all the devices shown">\u{1F3F7}️ QR labels (${nSel||shown.length})</button>`; })()}
       <button class="btn btn-sm" style="background:#FFEBEE;border:1px solid #EF9A9A;color:#C62828;font-weight:700;font-size:11px" onclick="deleteAllShownDevices()" title="Delete all devices currently shown by the filters">${ICN.del} Delete All Shown (${shown.length})</button>
     </div>
     <div style="overflow-x:auto">
@@ -1119,7 +1123,7 @@ async function saveDevice(){
   };
 
   const wasEdit = !!deviceEditId;
-  await fbSave("devices", {id: deviceEditId||undefined, ..._withoutId(data)});
+  if(!(await fbSave("devices", {id: deviceEditId||undefined, ..._withoutId(data)}))) return;
   toast(wasEdit?"Device updated ✓":"Device added ✓");
   if(wasEdit) window._assetView = "devices";   // finished editing — back to the list
   deviceForm = blankDevice();
@@ -1734,17 +1738,26 @@ function applyScan(txt, how, fmt){
   if(!t) return;
   _zxStopFrameLoop();
   try{ if(navigator.vibrate) navigator.vibrate(60); }catch(e){}
-  if(window._scanTarget) window._scanTarget(t);
+  // v325: a Girêk device label carries a link (?dev=<id>), not the serial.
+  const _lid=(typeof devIdFromText==="function")?devIdFromText(t):"";
+  const linkDev=_lid?(state.devices||[]).find(d=>String(d.id)===String(_lid)):null;
+  const target=window._scanTarget;
+  if(target) target(linkDev ? String(linkDev.serialNumber||linkDev.deviceCode||t) : t);
   // Tell the user immediately whether this code is already on the register.
   // Scanning a known label and being dropped into a blank "new device" form is
   // how duplicate asset records get created in the field.
-  const hit=(state.devices||[]).find(d=>{
+  const hit=linkDev||(state.devices||[]).find(d=>{
     const s=String(d.serialNumber||"").trim().toLowerCase();
     const c2=String(d.deviceCode||"").trim().toLowerCase();
     const k=t.toLowerCase();
     return (s&&s===k) || (c2&&c2===k);
   });
   closeScanner();
+  // Scanned with no field waiting for it ("Scan label"): open the device.
+  if(!target){
+    if(hit && !isClient()){ window._scanMatchId=hit.id; openProfile("device", hit.id); return; }
+    if(_lid){ window._scanMatchId=null; toast("This label's device is not on the register (it may have been deleted)"); return; }
+  }
   if(hit){
     toast(`\u2713 Matched: ${hit.deviceName||hit.serialNumber||t}`);
     window._scanMatchId = hit.id;
@@ -2260,7 +2273,7 @@ window.saveIncident=async function(){
     reportedBy: incEditId ? (((state.incidents||[]).find(x=>x.id===incEditId)||{}).reportedBy||by) : by,
     createdAt: incEditId ? (((state.incidents||[]).find(x=>x.id===incEditId)||{}).createdAt||new Date().toISOString()) : new Date().toISOString(),
     updatedAt:new Date().toISOString() };
-  await fbSave("incidents",item);
+  if(!(await fbSave("incidents",item))) return;
   toast(incEditId?"🚨 Incident updated ✓":"🚨 Incident logged ✓");
   window.incForm=null; window.incEditId=null; render(); window.scrollTo(0,0);
 };
@@ -2406,3 +2419,108 @@ function renderIncidents(){
 oneSaveWrap(["saveDevice"]);
 oneSaveWrap(["savePM"]);
 oneSaveWrap(["saveIncident"]);
+
+// ═══ v325 · Device QR labels ═════════════════════════════════════════════
+// A sticker on the device carries a QR code of a Girêk link (?dev=<id>). A
+// phone camera, or the app's own scanner, opens that device's page: serial,
+// model, warranty, incident history and a button that starts a Daily Log
+// entry already filled with the device's project, site and serial. The link
+// holds only the record's id; whoever opens it must sign in, and the rules
+// already decide what they can see.
+function devLabelLink(id){
+  return location.origin + location.pathname + "?dev=" + encodeURIComponent(String(id));
+}
+// The id inside a scanned text, if it is one of our device links (or a bare
+// "dev=<id>" typed by hand). Anything else returns "".
+function devIdFromText(t){
+  const s=String(t||"").trim();
+  const m=s.match(/[?&]dev=([^&#\s]+)/);
+  if(!m) return "";
+  try{ return decodeURIComponent(m[1]); }catch(e){ return m[1]; }
+}
+function _lblEsc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+async function _qrDataURL(text){
+  if(typeof QRCode==="undefined"){ try{ await loadLib("QRCode"); }catch(e){} }
+  if(typeof QRCode==="undefined") return "";
+  const box=document.createElement("div");
+  box.style.cssText="position:fixed;left:-9999px;top:0";
+  document.body.appendChild(box);
+  try{
+    new QRCode(box,{text, width:240, height:240, colorDark:"#000000", colorLight:"#ffffff",
+                    correctLevel:QRCode.CorrectLevel.M});
+    const cv=box.querySelector("canvas");
+    if(cv) return cv.toDataURL("image/png");
+    const im=box.querySelector("img");
+    return im ? im.src : "";
+  }catch(e){ return ""; }
+  finally{ box.remove(); }
+}
+// Prints one A4 sheet per 21 devices (3 × 7, the common 63.5 × 38.1 mm label
+// sheet). The window opens first, inside the tap, so pop-up blockers allow it.
+window.printDeviceLabels = async function(which){
+  const all=state.devices||[];
+  let list;
+  if(which==="selected") list=all.filter(d=>selectedDevices.has(d.id));
+  else if(Array.isArray(which)) list=all.filter(d=>which.includes(d.id));
+  else list=(window._assetShown||[]).map(id=>all.find(d=>d.id===id)).filter(Boolean);
+  if(!list.length){ toast("No devices to print — adjust the filters or select devices first"); return; }
+  if(list.length>500 && !await uiConfirm(`Print ${list.length} labels (${Math.ceil(list.length/21)} sheets)?`)) return;
+  const win=window.open("","_blank");
+  if(!win){ alert("Please allow pop-ups to print labels"); return; }
+  win.document.write(`<p style="font:14px sans-serif;padding:20px">Preparing ${list.length} label(s)…</p>`);
+  const cells=[];
+  let qrFail=0;
+  for(const d of list){
+    const img=await _qrDataURL(devLabelLink(d.id));
+    if(!img) qrFail++;
+    const name=d.deviceName||d.model||"Device";
+    const line2=[d.brand,d.model].filter(Boolean).join(" ");
+    const place=[d.site,d.project].filter(Boolean).join(" · ");
+    cells.push(`<div class="lb">
+      ${img?`<img src="${img}" alt="">`:`<div class="noqr">QR</div>`}
+      <div class="tx">
+        <div class="nm">${_lblEsc(name)}</div>
+        ${d.serialNumber?`<div class="sn">S/N ${_lblEsc(d.serialNumber)}</div>`:""}
+        ${d.deviceCode?`<div class="sm">${_lblEsc(d.deviceCode)}</div>`:""}
+        ${line2&&line2!==name?`<div class="sm">${_lblEsc(line2)}</div>`:""}
+        ${place?`<div class="sm">${_lblEsc(place)}</div>`:""}
+        <div class="ft">Scan to open in Girêk</div>
+      </div></div>`);
+  }
+  const pages=[];
+  for(let i=0;i<cells.length;i+=21) pages.push(`<div class="pg">${cells.slice(i,i+21).join("")}</div>`);
+  win.document.open();
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Device labels (${list.length})</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000}
+.pg{width:210mm;height:297mm;padding:15.1mm 7.2mm;display:grid;grid-template-columns:repeat(3,63.5mm);
+  grid-auto-rows:38.1mm;column-gap:2.5mm;page-break-after:always;break-after:page}
+.pg:last-child{page-break-after:auto;break-after:auto}
+.lb{display:flex;align-items:center;gap:2mm;padding:2mm 2.5mm;overflow:hidden;border:0.2mm dashed #bbb}
+.lb img,.noqr{width:30mm;height:30mm;flex:none;image-rendering:pixelated}
+.noqr{border:1px solid #000;display:flex;align-items:center;justify-content:center;font-size:9pt}
+.tx{min-width:0;line-height:1.15}
+.nm{font-weight:700;font-size:9pt;max-height:2.4em;overflow:hidden}
+.sn{font-family:monospace;font-size:8pt;font-weight:700;margin-top:1mm;word-break:break-all}
+.sm{font-size:7pt;margin-top:.6mm;max-height:2.3em;overflow:hidden}
+.ft{font-size:6pt;margin-top:1mm;color:#444}
+@media print{.lb{border-color:transparent}}
+</style></head><body>${pages.join("")}</body></html>`);
+  win.document.close();
+  setTimeout(()=>{ try{ win.focus(); win.print(); }catch(e){} }, 400);
+  if(qrFail) toast(`⚠ ${qrFail} QR code(s) could not be drawn — the QR library needs the internet the first time`);
+};
+// "Log work on this device" from its page or a scanned label. Goes through
+// dailyStartFrom, so an entry being edited or written is never lost.
+window.logWorkOnDevice = function(id){
+  const d=(state.devices||[]).find(x=>String(x.id)===String(id)); if(!d) return;
+  window._profile=null;
+  if(typeof dailyStartFrom==="function") dailyStartFrom({deviceId:d.id});
+};
+// Scan a device label from anywhere: the scanner opens the device's page.
+window.scanDeviceLabel = function(){
+  openScanner(null);
+};
+Object.assign(window,{devLabelLink, devIdFromText});

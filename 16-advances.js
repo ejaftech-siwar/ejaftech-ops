@@ -196,9 +196,9 @@ window.advCloseManual = async function(id){
   const reason=String(why||"").trim();
   if(!reason) return toast("\u26a0 A reason is required to close an advance");
   try{
-    await fbSave("advances", {...a, closedManually:true, closedReason:reason,
+    if(!(await fbSave("advances", {...a, closedManually:true, closedReason:reason,
       closedBy:(state.profile&&(state.profile.name||state.profile.employeeName))||"Admin",
-      closedAt:new Date().toISOString()});
+      closedAt:new Date().toISOString()}))) return;
     toast("\u2713 Advance closed \u2014 removed from outstanding");
   }catch(e){ toast("Failed: "+e.message); }
 };

@@ -471,7 +471,8 @@ function _dwmOffset(p, off){
 function dwMepTrayPrims(t, d, opt){
   const T = DW_TRAY[t.t] || DW_TRAY.tray, pts = t.pts || [], out = [], o = opt || {};
   if(pts.length < 4) return out;
-  const col = o.color || (t.t === "conduit" && typeof dwRtCondCol === "function" ? dwRtCondCol(t) : T.c), h = _dwmHalf(t, d), wpm = dwWpm(d);   // v314: conduit by material
+  const F = dwMepTrayFill(t, d);   // v325: fill on the plan, red when over its limit
+  const col = o.color || (F.over ? "#D50000" : t.t === "conduit" && typeof dwRtCondCol === "function" ? dwRtCondCol(t) : T.c), h = _dwmHalf(t, d), wpm = dwWpm(d);   // v314: conduit by material
   if(t.t === "conduit"){
     out.push({t:"p", pts:pts.slice(), z:false, st:col, lw:0.5, dash:[4, 1.2]});
   } else {
@@ -503,7 +504,7 @@ function dwMepTrayPrims(t, d, opt){
     let ang = Math.atan2(pts[best + 1] - pts[best - 1], pts[best] - pts[best - 2]) * 180 / Math.PI;
     if(ang > 90) ang -= 180; if(ang < -90) ang += 180;
     const a = ang * Math.PI / 180, off = h + dwTxtH(d) * 0.35;
-    const s = [t.tag, dwMepTraySize(t), Number(t.z) > 0 ? "@ " + dwRound(Number(t.z), 2) + " m" : ""].filter(Boolean).join(" · ");
+    const s = [(F.over ? "⚠ " : "") + (t.tag || ""), dwMepTraySize(t), Number(t.z) > 0 ? "@ " + dwRound(Number(t.z), 2) + " m" : "", F.n ? Math.round(F.pct) + "% fill" : ""].filter(Boolean).join(" · ");
     out.push({t:"x", s, x:mx - Math.sin(a) * off, y:my + Math.cos(a) * off, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:col, b:true, halo:true});
   }
   return out;

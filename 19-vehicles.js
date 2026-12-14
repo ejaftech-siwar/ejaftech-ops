@@ -184,7 +184,7 @@ window.vehSave = async function(){
   const rec = Object.assign({}, v);
   if(window._vehId) rec.id = window._vehId;
   try{
-    await fbSave("vehicles", rec);
+    if(!(await fbSave("vehicles", rec))) return;
     window._vehView = "list"; window._vehId = null; window._veh = vehBlank();
     render(); toast("Vehicle saved \u2713");
   }catch(e){ toast("Could not save the vehicle"); }
@@ -226,7 +226,7 @@ window.vehJobSave = async function(){
   const rec = Object.assign({}, j, {parts:(j.parts || []).filter(p => String(p.name || "").trim())});
   if(window._vehJobId) rec.id = window._vehJobId;
   try{
-    await fbSave("vehicleJobs", rec);
+    if(!(await fbSave("vehicleJobs", rec))) return;
     // Recording an oil change moves the vehicle's oil baseline forward. Doing
     // it here rather than asking again is the whole point of recording it: the
     // next reminder is computed from what was actually done.

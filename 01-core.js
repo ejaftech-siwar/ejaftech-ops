@@ -3312,8 +3312,39 @@ window.addEventListener('fb-ready',()=>{
   //    snapshot document — never the internal collections.
   const _tok=new URLSearchParams(location.search).get("share");
   if(_tok){ enterShareView(_tok); return; }
+  // v325: ?dev=<id> comes from a device's QR label. It is kept until the
+  // person is signed in and the device list has arrived, then opens the
+  // device. The address is cleaned so a refresh does not open it again.
+  try{
+    const _dev=new URLSearchParams(location.search).get("dev");
+    if(_dev){
+      window._pendingDev={id:_dev, at:Date.now()};
+      const u=new URL(location.href); u.searchParams.delete("dev");
+      history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
+    }
+  }catch(e){}
   watchAuth();
 });
+
+// v325: open the device a QR label pointed at, once there is someone signed in
+// and the device list has arrived. A client account is not sent to it.
+function _openPendingDev(){
+  const P=window._pendingDev; if(!P) return;
+  if(!state.user || !state.profile) return;              // still on the sign-in page
+  if(isClient()){ window._pendingDev=null; return; }
+  const d=(state.devices||[]).find(x=>String(x.id)===String(P.id));
+  if(d){
+    window._pendingDev=null;
+    setTimeout(()=>{ if(typeof openProfile==="function") openProfile("device", d.id); }, 0);
+    return;
+  }
+  if(!P.since) P.since=Date.now();
+  if(Date.now()-P.since > 60000 && (state.devices||[]).length){
+    window._pendingDev=null;
+    setTimeout(()=>toast("The device on that label is not on the register (it may have been deleted)"), 0);
+  }
+}
+window._openPendingDev=_openPendingDev;
 
 function enterShareView(token){
   window._shareMode=true;   // public page: suppress staff-only toasts/timers
@@ -3796,6 +3827,127 @@ function syncSkipFor(role){
   const skip = role==="admin" ? [] : ["trash"];
   return role==="client" ? skip.concat(SYNC_CLIENT_SKIP) : skip;
 }
+// ═══ v325 · Windowed sync of the big work logs ═══════════════════════════
+// Until v324 every phone kept a live listener on the WHOLE daily, overtime
+// and travel collections. After a break of more than 30 minutes Firestore
+// re-sends (and bills) the full result again, so every launch re-downloaded
+// the whole history, photos inside daily entries included.
+// Now:
+//   • the last WIN_DAYS days stay live (a listener, as before);
+//   • the full history is read from the phone's own Firestore copy at launch
+//     (no network, no billed reads) and from the server at most once a day
+//     per phone, in the background, after the app is on screen — or at once
+//     when this phone has no copy yet (a first sign-in);
+//   • every write this phone makes to these collections re-reads the phone's
+//     copy, so an edit or delete of an old record shows immediately.
+// Nothing is hidden: screens, reports and backups still see every record.
+// A record changed on ANOTHER phone shows here live if it is recent, and
+// within a day (or on "Reload older records now") if it is older.
+const WIN_COLS = ["daily","overtime","travel"];
+const WIN_DAYS = 120;
+const WIN_FULL_EVERY_MS = 24 * 3600 * 1000;
+const _win = {};                       // col -> state of its windowed sync
+function _winOK(){
+  const F = window.__fb || {};
+  return !!(F.query && F.where && F.getDocsFromCache && F.getDocsFromServer && F.getDoc);
+}
+function winSyncFor(col){
+  try{ if(localStorage.getItem("girek-winsync-off")==="1") return false; }catch(e){}
+  return WIN_COLS.includes(col) && _winOK();
+}
+function winCutoff(){ return _dateAdd(today(), -WIN_DAYS); }
+function _winFullKey(col){
+  const uid = (state.user && state.user.uid) || (state.profile && state.profile.uid) || "";
+  return "girek-winfull-" + uid + "-" + col;
+}
+function winLastFull(col){ try{ return Number(localStorage.getItem(_winFullKey(col))) || 0; }catch(e){ return 0; } }
+// TRUE once every windowed collection holds its full history on this phone.
+function winAllLoaded(){ return WIN_COLS.every(c => !_win[c] || _win[c].baseReady); }
+function _winSubscribe(col, handle, onErr){
+  const F = window.__fb, {db, collection, onSnapshot, query, where, getDocsFromCache, getDocsFromServer, doc, getDoc} = F;
+  // Every write path (fbSave, fbDelete, cascades that call updateDoc…) goes
+  // through window.__fb, so one wrapper there tells the windowed sync.
+  if(!F._winWrapped){
+    F._winWrapped = true;
+    ["setDoc","updateDoc","deleteDoc"].forEach(k => {
+      const o = F[k]; if(typeof o !== "function") return;
+      F[k] = function(ref, ...a){
+        const r = o.call(this, ref, ...a);
+        try{ const c = ref && ref.parent && ref.parent.id; if(c && _win[c]) winTouched(c); }catch(e){}
+        return r;
+      };
+    });
+  }
+  const W = _win[col] = { base:new Map(), recent:new Map(), baseReady:false, recentReady:false,
+                          pending:false, cutoff:winCutoff(), busy:null, timer:null, stopped:false };
+  // The app waits for the full history before the first paint of these
+  // lists, so totals never jump from "last 120 days" to "all time"; if the
+  // phone's copy is slow to answer, the live window shows after 4 seconds.
+  const publish = () => {
+    if(W.stopped || !(W.baseReady || W.forced)) return;
+    const m = new Map(W.base);
+    W.recent.forEach((v, id) => m.set(id, v));
+    const items = [...m.values()];
+    items.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    handle(items, W.pending);
+  };
+  const fill = snap => { const m = new Map(); snap.forEach(d => m.set(d.id, {id:d.id, ...d.data()})); return m; };
+  // The whole collection from the server; marks the day so it runs once a day.
+  W.fromServer = () => {
+    if(W.busy) return W.busy;
+    W.busy = getDocsFromServer(collection(db, col)).then(snap => {
+      W.base = fill(snap); W.baseReady = true;
+      try{ localStorage.setItem(_winFullKey(col), String(Date.now())); }catch(e){}
+      publish(); return true;
+    }).catch(e => { console.warn("Girêk: full read of " + col + " failed", e); return false; })
+      .finally(() => { W.busy = null; });
+    return W.busy;
+  };
+  // The whole collection from this phone's copy: free and offline.
+  W.fromCache = () => getDocsFromCache(collection(db, col)).then(snap => {
+    W.base = fill(snap); W.baseReady = true; publish(); return snap.size;
+  });
+  W.fromCache().then(n => {
+    const stale = Date.now() - winLastFull(col) > WIN_FULL_EVERY_MS;
+    if(!n) return W.fromServer().then(ok => { if(!ok){ W.baseReady = true; publish(); } });
+    if(stale) setTimeout(() => { if(!W.stopped && navigator.onLine !== false) W.fromServer(); }, 9000 + Math.random()*6000);
+  }).catch(() => W.fromServer().then(ok => { if(!ok){ W.baseReady = true; publish(); } }));
+  const unsub = onSnapshot(query(collection(db, col), where("date", ">=", W.cutoff)), {includeMetadataChanges:true}, snap => {
+    W.recent = fill(snap);
+    if(!W.recentReady){ W.recentReady = true; setTimeout(() => { if(!W.baseReady){ W.forced = true; publish(); } }, 4000); }
+    W.pending = !!(snap.metadata && snap.metadata.hasPendingWrites);
+    // A record that leaves the live window was deleted, or its date moved
+    // earlier. One read of that record says which.
+    snap.docChanges().forEach(ch => {
+      if(ch.type !== "removed") return;
+      const id = ch.doc.id;
+      getDoc(doc(db, col, id)).then(d => {
+        if(d.exists()) W.base.set(id, {id, ...d.data()}); else W.base.delete(id);
+        publish();
+      }).catch(() => {});
+    });
+    publish();
+  }, onErr);
+  return () => { W.stopped = true; clearTimeout(W.timer); try{ unsub(); }catch(e){} };
+}
+// After this phone writes to a windowed collection, re-read its own copy
+// (no network): an edit or delete of a record older than the window has no
+// live listener to report it.
+function winTouched(col){
+  const W = _win[col]; if(!W || W.stopped) return;
+  clearTimeout(W.timer);
+  W.timer = setTimeout(() => { W.fromCache().catch(()=>{}); }, 700);
+}
+// Settings › This Device: read the full history from the server now.
+async function winReloadAll(){
+  if(!WIN_COLS.some(c => _win[c])) return toast("All records are already live on this device");
+  if(navigator.onLine === false) return toast("⚠ Offline — connect to reload older records");
+  toast("Reloading older records…");
+  const r = await Promise.all(WIN_COLS.filter(c => _win[c]).map(c => _win[c].fromServer()));
+  toast(r.every(Boolean) ? "✓ Older records reloaded" : "⚠ Some records could not be reloaded — try again");
+  try{ render(); }catch(e){}
+}
+Object.assign(window, {WIN_COLS, WIN_DAYS, winSyncFor, winCutoff, winLastFull, winAllLoaded, winTouched, winReloadAll, _winSubscribe});
 Object.assign(window,{SYNC_SUBS, SYNC_COLLECTIONS});
 
 async function subscribeData(){
@@ -3847,9 +3999,9 @@ async function subscribeData(){
       firstSeen.add(col); firstCount = firstSeen.size;
       return;
     }
-    const unsub=onSnapshot(collection(db,col),{includeMetadataChanges:true},async(snap)=>{
-      const items=[];
-      snap.forEach(d=>items.push({id:d.id,...d.data()}));
+    // v325: one handler for both ways a collection arrives (the plain
+    // listener, or the windowed sync of the big work logs below).
+    const _handle=async(items,_pending)=>{
       if(col==="notifications"){ try{ _sysNotifyNew(items); }catch(e){} }
       if(col==="trash"){ try{ setTimeout(()=>{ if(typeof window._trashAutoPurge==="function") window._trashAutoPurge(); },1200); }catch(e){} }
       if(["daily","overtime","travel"].includes(col)){
@@ -3873,7 +4025,7 @@ async function subscribeData(){
 
       firstSeen.add(col); firstCount=firstSeen.size;
       window._loadedCols = firstSeen;
-      try{ noteSyncState(key, snap.metadata && snap.metadata.hasPendingWrites); }catch(e){}
+      try{ noteSyncState(key, _pending); }catch(e){}
       if(firstCount>=subs.length && !state.initialized){
         clearTimeout(window._gateTimer);
         state.initialized=true;
@@ -3886,7 +4038,8 @@ async function subscribeData(){
       window._bootSettled=false;
       clearTimeout(window._settleTimer);
       window._settleTimer=setTimeout(()=>{ window._bootSettled=true; }, 1200);
-    },(err)=>{
+    };
+    const _onErr=(err)=>{
       console.error(`${col} sync error:`,err);
       // A permission error almost always means this collection has no rule yet.
       // Say so plainly, and remember it so the affected screen can explain too.
@@ -3902,7 +4055,13 @@ async function subscribeData(){
         state.initialized=true;
         renderApp();
       }
-    });
+    };
+    if(winSyncFor(col)){ state.unsubs.push(_winSubscribe(col, _handle, _onErr)); return; }
+    const unsub=onSnapshot(collection(db,col),{includeMetadataChanges:true},(snap)=>{
+      const items=[];
+      snap.forEach(d=>items.push({id:d.id,...d.data()}));
+      return _handle(items, snap.metadata && snap.metadata.hasPendingWrites);
+    },_onErr);
     state.unsubs.push(unsub);
   });
   // v288: performance evaluations — each person reads only what rules v68 allow
@@ -4881,6 +5040,8 @@ function renderTab(){
   }[state.tab]||(isClient()?renderClientPortal:renderDashboard);
   try{
     c.innerHTML=fn();
+    try{ c.classList.toggle("tz-off", !!c.querySelector("canvas")); }catch(e){}   // v325: text size skips drawing surfaces
+    if(window._pendingDev) _openPendingDev();
     // ── polish hooks: animated count-ups + soft view transition ──
     // Animate ONLY on a real tab change — during the initial data sync every
     // arriving collection re-renders, and restarting the animation each time
@@ -5390,6 +5551,36 @@ if(_mqDark && !window._mqDarkWired){
   catch(e){ try{ _mqDark.addListener(_onSysTheme); }catch(_){} }
 }
 Object.assign(window,{toggleTheme, setThemePref, themePref, applyThemePref});
+
+// ═══ v325 · Outdoor (sun) mode and text size — per device ═══════════════
+// Outdoor: white page, black text, darker greys and firm card edges, for a
+// phone read in direct sun. It applies in Light; Dark keeps its own look.
+// Text size enlarges the page under the header (CSS zoom, so the hundreds of
+// sizes written inside the screens grow too). A screen that holds a drawing
+// surface (signature, photo marking) stays at normal size, because finger
+// positions on a canvas are measured in unzoomed pixels.
+const TEXT_SIZES = [{id:"n", lb:"Normal", z:1}, {id:"l", lb:"Large", z:1.12}, {id:"xl", lb:"Larger", z:1.25}];
+function sunMode(){ try{ return localStorage.getItem("girek-sun") === "1"; }catch(e){ return false; } }
+function textSize(){ try{ const v = localStorage.getItem("girek-textsize"); return TEXT_SIZES.some(t => t.id === v) ? v : "n"; }catch(e){ return "n"; } }
+function applyDisplayPrefs(){
+  try{
+    const r = document.documentElement;
+    if(sunMode()) r.setAttribute("data-sun", "1"); else r.removeAttribute("data-sun");
+    const t = textSize();
+    if(t === "n") r.removeAttribute("data-ts"); else r.setAttribute("data-ts", t);
+  }catch(e){}
+}
+function setSunMode(on){
+  try{ if(on) localStorage.setItem("girek-sun", "1"); else localStorage.removeItem("girek-sun"); }catch(e){}
+  applyDisplayPrefs(); try{ render(); }catch(e){}
+}
+function setTextSize(id){
+  if(!TEXT_SIZES.some(t => t.id === id)) return;
+  try{ if(id === "n") localStorage.removeItem("girek-textsize"); else localStorage.setItem("girek-textsize", id); }catch(e){}
+  applyDisplayPrefs(); try{ render(); }catch(e){}
+}
+applyDisplayPrefs();
+Object.assign(window, {TEXT_SIZES, sunMode, textSize, applyDisplayPrefs, setSunMode, setTextSize});
 
 // Header shrinks subtly on scroll (glass effect pairs with CSS).
 // Two thresholds, not one (v275): shrinking the header moves the page by a few
@@ -6534,6 +6725,10 @@ function profileDevice(id){
     ${_pfRow("System","",escapeHtml(d.system||"\u2014"))}
     ${_pfRow("Location", escapeHtml(d.area||""), escapeHtml(d.site||d.project||"\u2014"))}
   </div>
+  ${d.id && !isClient() ? `<div class="pf-block" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn btn-sm" style="background:#03308B;color:#fff;border:none;font-weight:700" onclick="logWorkOnDevice(${jsArg(String(d.id))})">✎ Log work on this device</button>
+    ${(isHR()||hasCap("canAssets"))?`<button class="btn btn-sm btn-secondary" onclick="printDeviceLabels([${jsArg(String(d.id))}])">\u{1F3F7}️ Print its QR label</button>`:""}
+  </div>`:""}
   ${typeof dwDeviceBlockHTML==="function"?dwDeviceBlockHTML(d.id):""}
   ${_pfBlock("Incident history","\u{1F6A8}",inc,i=>_pfRow(
       escapeHtml(i.title||"\u2014"),
@@ -6600,6 +6795,14 @@ window.profileEdit = function(){
   if(typeof switchTab==="function") switchTab(tab); else { state.tab=tab; render(); }
   setTimeout(()=>{ try{ if(typeof window[fn]==="function") window[fn](id); }catch(e){} }, 260);
 };
+// A device is kept under a record id; its page is headed by its name (v325).
+function _pfTitle(P){
+  if(P.kind==="device"){
+    const d=(state.devices||[]).find(x=>String(x.id)===String(P.id));
+    if(d) return d.deviceName||d.serialNumber||d.deviceCode||P.id;
+  }
+  return P.id;
+}
 function renderProfilePanel(){
   const P=window._profile; if(!P) return "";
   const K=PROFILE_KINDS[P.kind]; if(!K) return "";
@@ -6614,7 +6817,7 @@ function renderProfilePanel(){
     <div class="pf-box">
       <div class="pf-hd">
         <span class="pf-hic">${K.ic}</span>
-        <span class="pf-htxt"><span class="pf-hn">${escapeHtml(String(P.id))}</span>
+        <span class="pf-htxt"><span class="pf-hn">${escapeHtml(String(_pfTitle(P)))}</span>
           <span class="pf-hk">${escapeHtml(K.lb)}${_rg?" \u00b7 "+escapeHtml(_rg.label):""}</span></span>
         ${K.edit?`<button class="btn btn-sm btn-secondary" onclick="profileEdit()">\u270e Edit</button>`:""}
         <button class="btn btn-sm btn-secondary" onclick="closeProfile()">Close</button>

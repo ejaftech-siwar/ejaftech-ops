@@ -126,11 +126,11 @@ async function saveWaContact(){
   } else {
     if(!value.includes("chat.whatsapp.com")) return toast("Invalid group invite link");
   }
-  await fbSave("waContacts",{
+  if(!(await fbSave("waContacts",{
     id: waContactEditId||undefined,
     name, type: waContactForm.type, value: waContactForm.value,
     createdBy: state.profile.uid,
-  });
+  }))) return;
   toast(waContactEditId?"Contact updated ✓":"Contact added ✓");
   waContactForm=null; waContactEditId=null;
 }
@@ -959,10 +959,10 @@ async function saveEmailContact(){
   const email=(emailContactForm.email||"").trim();
   if(!name) return toast("Name is required");
   if(!email || !email.includes("@") || !email.includes(".")) return toast("Valid email required");
-  await fbSave("emailContacts",{
+  if(!(await fbSave("emailContacts",{
     id: emailContactEditId||undefined,
     name, email, createdBy: state.profile.uid,
-  });
+  }))) return;
   toast(emailContactEditId?"Recipient updated ✓":"Recipient added ✓");
   emailContactForm=null; emailContactEditId=null;
 }

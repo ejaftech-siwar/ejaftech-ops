@@ -72,7 +72,7 @@ window.dwOpen = async function(id, opt){
   _dwE = {id, d, baseAt:src.updatedAt || "", dirty:false, mode:"select", place:null, sel:null, tmp:null, hover:null,
     undo:[], redo:[], s:1, tx:0, ty:0, ptr:new Map(), g:null, bg:null, bgErr:"", lastTap:null,
     canEdit:dwCanEdit(), ortho:true, zoneShape:"poly", zoneType:"zone", cableType:"", angLock:"90", dragPlace:true,
-    view:Object.assign({cov:true, cab:true, tray:true, lbl:true, status:false, bg:true, zones:true, notes:true, sys:{}, lay:{}, arch:{}}, view)};
+    view:Object.assign({cov:true, cab:true, tray:true, lbl:true, status:false, bg:true, zones:true, notes:true, det:false, clash:false, sys:{}, lay:{}, arch:{}}, view)};
   dwPrefsLoad(_dwE);                             // v319: angle lock and drag-to-place, kept on this device
   if(typeof dwBuildInit === "function") dwBuildInit(_dwE);
   document.body.classList.add("dw-lock");
@@ -247,7 +247,7 @@ function dwEdKeepView(){
   const E = _dwE; if(!E) return;
   clearTimeout(E._vt);
   E._vt = setTimeout(() => { try{ localStorage.setItem(_dwViewKey(E.id), JSON.stringify({cov:E.view.cov, cab:E.view.cab, lbl:E.view.lbl,
-    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb})); }catch(e){} }, 400);
+    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb})); }catch(e){} }, 400);
 }
 function dwEdScaleBar(){
   const E = _dwE; if(!E) return;
@@ -370,6 +370,7 @@ function dwEdRenderContent(){
     return `<g data-i="${_dwEsc(it.id)}">${dwItemPrims(it, Db, {color:st || undefined, label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`;
   }).join("");
   E.els.notes.innerHTML = V.notes ? d.notes.map(n => dwNotePrims(n, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
+  if((V.det || V.clash) && typeof dwCkRender === "function"){ try{ dwCkRender(); }catch(e){ console.warn("checks", e); } }   // v325
   if(typeof dwArchRender === "function") dwArchRender();
   dwEdRenderSel();
 }
@@ -1532,6 +1533,7 @@ function dwPropsItemHTML(it){
   if(typeof dwMepItemHTML === "function") parts.push(dwMepItemHTML(it));
   if(typeof dwRkItemHTML === "function") parts.push(dwRkItemHTML(it));      // v307: patching, recorder, panel, PoE
   if(typeof dwCbItemHTML === "function") parts.push(dwCbItemHTML(it));      // v313: FTTH, camera mounting, gas, mantrap
+  if(typeof dwCkItemHTML === "function") parts.push(dwCkItemHTML(it));      // v325: detector coverage
   parts.push(`<div class="dw-sec"><div class="dw-sh">On the drawing</div><div class="dw-grid2">
     ${_dwFld("Rotation (°)", _dwInp("a", Number(it.a) || 0, "number"))}
     ${K.rack ? "" : _dwFld("Label", _dwSel("lp", it.lp || "br", [["br", "Below right"], ["bl", "Below left"], ["tr", "Above right"], ["tl", "Above left"], ["r", "Right"], ["l", "Left"], ["t", "Above"], ["b", "Below"]]))}</div>
@@ -1783,6 +1785,7 @@ window.dwMenu = async function(){
     ...(typeof dwRkMenuItems === "function" ? dwRkMenuItems(d, ed) : []),
     ...(typeof dwCbMenuItems === "function" ? dwCbMenuItems(d, ed) : []),
     typeof dwCalcOpen === "function" ? {v:"calc", label:"🧮 ELV calculators — NVR storage, fire alarm battery, UPS time"} : null,
+    typeof dwCheckOpen === "function" ? {v:"chk", label:"⚠ Design checks — detector coverage, clashes"} : null,
     ed ? {v:"cal", label:"↦ Calibrate the scale"} : null,
     ed ? {v:"renum", label:"# Renumber tags"} : null,
     ed && unl ? {v:"assets", label:`+ Create ${unl} device${unl === 1 ? "" : "s"} in Assets`} : null,
@@ -1801,6 +1804,7 @@ window.dwMenu = async function(){
   else if(v === "layers") dwLayersOpen();
   else if(v === "revs") dwRevsOpen();
   else if(v === "calc"){ if(typeof dwCalcOpen === "function") dwCalcOpen(); }
+  else if(v === "chk"){ if(typeof dwCheckOpen === "function") dwCheckOpen(); }
   else if(v === "racks"){ const r = d.items.find(x => dwKind(x.k) && dwKind(x.k).rack); if(r) dwRackOpen(r.id); }
   else if(v === "poles"){ const p = d.items.find(x => dwKind(x.k) && dwKind(x.k).pole); if(p) dwPoleOpen(p.id); }
   else if(v === "cal") dwSetMode("cal");
@@ -1893,7 +1897,7 @@ window.dwLayersOpen = function(){
     <div class="dw-note">Hidden systems are left off the screen, the PDF and the pictures, cables included. "Only" shows one system by itself.</div>
     <div class="dw-tgs col">${DW_SYS_ORDER.map(s => `<div class="dw-sysrow">${tg(V.sys[s] !== false, `dwToggleSys('${s}')`, `<i class="dw-dot" style="background:${DW_SYS[s].c}"></i>${DW_SYS[s].lb}`, cnt[s] ? String(cnt[s]) : "")}${used.indexOf(s) >= 0 ? `<button type="button" class="dw-only" onclick="dwSysOnly('${s}')">Only</button>` : ""}</div>`).join("")}</div>
     <div class="dw-sh">Show</div><div class="dw-tgs col">
-      ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
+      ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${typeof dwCkRender === "function" ? tg(V.det, "dwToggleView('det')", "Detector coverage") + tg(V.clash, "dwToggleView('clash')", "Clash check flags") : ""}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}
       ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}

@@ -499,6 +499,7 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(o.arch !== false && typeof dwArchPrims === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwPaintPrims(P, dwArchPrims(d, {view:V, hatch:true}), xf); }
   if(V.zones !== false) (d.zones || []).forEach(z => dwPaintPrims(P, dwZonePrims(z, d), xf));
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && K.cam && sysOn("cctv") && !(it.p && it.p.nocov)) dwPaintPrims(P, dwCovPrims(it, d), xf); });
+  if(V.det && dwUpm(d) && sysOn("fa") && typeof dwDetCovPrims === "function") (d.items || []).forEach(it => dwPaintPrims(P, dwDetCovPrims(it, d), xf));   // v325
   if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf));
   if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf); });
   (d.items || []).forEach(it => {

@@ -496,6 +496,9 @@ function backupCollections(){
 }
 
 function exportBackup(){
+  // v325: the work logs' older records load in the background on a first
+  // sign-in; a backup taken before they arrive would miss them.
+  if(typeof winAllLoaded === "function" && !winAllLoaded()) return toast("\u26a0 Older records are still loading \u2014 try the backup again in a moment");
   try{
     const cols = backupCollections();
     const data = {}, counts = {};
@@ -518,7 +521,7 @@ function exportBackup(){
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement("a");
     a.href = url;
-    a.download = `girek-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `girek-backup-${todayStr()}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url), 4000);
     toast(`\u2713 Backup: ${total} record(s) across ${cols.length} collection(s)`);
@@ -846,6 +849,31 @@ function thisDeviceBody(){
       <span style="font-size:10px;color:var(--muted)">Auto follows your phone's setting. Dark overrides the palette while it is on.</span>
     </div>
   </div>
+  <div class="card">
+    <div class="sec-hdr">\u2600\uFE0F Outdoor mode and text size</div>
+    <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
+      For reading the phone in direct sun: a white page, black text, darker greys and firm edges. It works with Light (Dark keeps its own look). Text size enlarges every screen under the header; a screen with a signature or photo marking stays at normal size so your finger lands where it draws. Both are kept on this device only.
+    </p>
+    ${(()=>{ const on=(typeof sunMode==="function")&&sunMode();
+      const B=(v,lb)=>`<button type="button" class="btn btn-sm ${on===v?"btn-primary":"btn-ghost"}" aria-pressed="${on===v}" onclick="setSunMode(${v})">${on===v?"\u2713 ":""}${lb}</button>`;
+      return `<span role="group" aria-label="Outdoor mode" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B(false,"Normal")}${B(true,"\u2600\uFE0F Outdoor")}</span>`; })()}
+    <div style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap">
+      <span style="font-size:11px;color:var(--muted)">Text size</span>
+      ${(()=>{ const cur=(typeof textSize==="function")?textSize():"n";
+        return `<span role="group" aria-label="Text size" style="display:inline-flex;gap:6px;flex-wrap:wrap">${(window.TEXT_SIZES||[]).map(t=>`<button type="button" class="btn btn-sm ${cur===t.id?"btn-primary":"btn-ghost"}" aria-pressed="${cur===t.id}" onclick="setTextSize('${t.id}')" style="font-size:${Math.round(12*t.z)}px">${cur===t.id?"\u2713 ":""}A ${t.lb}</button>`).join("")}</span>`; })()}
+    </div>
+  </div>
+  ${(typeof winSyncFor==="function" && (window.WIN_COLS||[]).some(c=>winSyncFor(c)))?(()=>{
+    const last=Math.min(...window.WIN_COLS.map(c=>winLastFull(c)||0));
+    const when=last?new Date(last).toLocaleString():"not yet";
+    return `<div class="card">
+    <div class="sec-hdr">\u{1F5C2}\uFE0F Older work records</div>
+    <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
+      Daily Log, Overtime and Travel entries of the last ${window.WIN_DAYS} days stay live. Older entries are kept on this phone and read again from the server once a day, so opening the app does not download the whole history each time. Nothing is hidden: reports and backups include every record. A change another person makes to an entry older than ${window.WIN_DAYS} days shows here within a day, or at once with the button.
+    </p>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Last full read on this phone: <strong>${escapeHtml(when)}</strong></div>
+    <button type="button" class="btn btn-sm btn-ghost" onclick="winReloadAll()">\u21BB Reload older records now</button>
+  </div>`; })():""}
   <div class="card">
     <div class="sec-hdr">\u{1F4CC} Save buttons on forms</div>
     <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">

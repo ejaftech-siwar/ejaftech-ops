@@ -579,7 +579,7 @@ async function exportExcel(){
   try{
     const period = (typeof getPeriod==='function' ? getPeriod() : 'Report');
     const periodSafe = period.replace(/[^a-z0-9]+/gi,'_');
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = (typeof window.todayStr === 'function') ? window.todayStr() : new Date().toISOString().split('T')[0];   // v325: business day
     const refNo = await generateRefNo('EXCEL_HR');
     const wb = XLSX.utils.book_new();
     const s = summary();

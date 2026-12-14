@@ -435,3 +435,283 @@ window.dwRegPdf = async function(kind){
 
 function _dwCalcReady(){ return true; }
 Object.assign(window, {dwMatchBtn, dwCalcRows, dwCalcNvr, dwCalcFa, dwCalcUps, dwCalcDefaults, dwRcPrims, dwRegBuild, dwRegList});
+
+// ════════════════════════════════════════════════════════════════════════════
+//  v325 · DESIGN CHECKS ON THE PLAN
+//  • Detector coverage (Layers & view › Detector coverage): a circle of the
+//    radius each smoke or heat detector covers under a flat ceiling, after
+//    BS 5839-1 (7.5 m smoke, 5.3 m heat; a detector's own radius can be typed
+//    for a sloping or obstructed ceiling). With rooms drawn, the spots of a
+//    room no detector of that room reaches are marked, the share covered is
+//    listed per room, and a ceiling above the limit for the detector type
+//    (10.5 m smoke, 7.5 m heat) is a warning. Off until switched on.
+//  • Fill on the plan: a containment run's label carries its fill, and a run
+//    over its fill limit is drawn in red with ⚠ (the figures were already in
+//    its panel and the containment schedule).
+//  • Clash check (Layers & view › Clash check, and ⚠ Clash check in the
+//    drawing menu):
+//      – containment runs and pipes that cross or overlap on the plan at
+//        heights that overlap (a typed height, or the 2.7 m / under-ceiling
+//        default, which is reported as "check" rather than a clash);
+//      – copper data cables running beside power cables closer than the
+//        separation guideline (200 mm both unscreened, 100 mm one screened or
+//        armoured, 50 mm both) for a metre or more, away from their ends;
+//      – power and data sharing a run with no divider.
+//    These are design-review flags: nothing on the drawing is changed, and the
+//    project's own specification decides.
+//  Nothing is stored except a detector's typed radius (p.dr) and the two view
+//  switches on this phone. Old drawings open and print as before.
+// ════════════════════════════════════════════════════════════════════════════
+const DW_DET = {fa_smoke:{r:7.5, hmax:10.5, lb:"Smoke"}, fa_heat:{r:5.3, hmax:7.5, lb:"Heat"}};
+function dwDetR(it){
+  const D = DW_DET[it && it.k]; if(!D) return 0;
+  const o = Number(it.p && it.p.dr);
+  return o > 0 ? Math.min(o, 20) : D.r;
+}
+function _dwkCircle(x, y, r, n){
+  const pts = []; n = n || 64;
+  for(let i = 0; i < n; i++){ const a = i * 2 * Math.PI / n; pts.push(x + r * Math.cos(a), y + r * Math.sin(a)); }
+  return pts;
+}
+function dwDetCovPrims(it, d){
+  const u = dwUpm(d); if(!u || !DW_DET[it.k] || (it.p && it.p.nocov)) return [];
+  const r = dwDetR(it) * u, x = Number(it.x) || 0, y = Number(it.y) || 0;
+  return [{t:"p", pts:_dwkCircle(x, y, r), z:true, st:"#C62828", fi:"#EF5350", op:0.07, lw:0.15, dash:[1.4, 0.9]}];
+}
+function _dwkIn(x, y, poly){
+  let c = false;
+  for(let i = 0, j = poly.length / 2 - 1; i < poly.length / 2; j = i++){
+    const xi = poly[2 * i], yi = poly[2 * i + 1], xj = poly[2 * j], yj = poly[2 * j + 1];
+    if(((yi > y) !== (yj > y)) && x < (xj - xi) * (y - yi) / ((yj - yi) || 1e-12) + xi) c = !c;
+  }
+  return c;
+}
+function _dwkPolyOf(P){ return Array.isArray(P) && Array.isArray(P[0]) ? [].concat(...P) : P; }
+// Per room: the share of its floor the room's own detectors reach.
+function dwDetRooms(d){
+  const u = dwUpm(d), dets = (d.items || []).filter(it => DW_DET[it.k]);
+  if(!u || !dets.length || !(d.rooms || []).length || typeof dwRoomInfo !== "function") return null;
+  const out = [];
+  let info; try{ info = dwRoomInfo(d); }catch(e){ return null; }
+  for(const [, R] of info){
+    if(!R.poly || R.dup) continue;
+    const poly = _dwkPolyOf(R.poly), holes = (R.holes || []).map(_dwkPolyOf);
+    const mine = dets.filter(it => _dwkIn(Number(it.x) || 0, Number(it.y) || 0, poly) && !holes.some(h => _dwkIn(Number(it.x) || 0, Number(it.y) || 0, h)));
+    const row = {r:R.r, name:(typeof dwRoomLabel === "function" ? dwRoomLabel(R.r) : "") || "Room", area:R.area, n:mine.length, pct:null, gaps:[], warn:[]};
+    const h = Number(R.r && R.r.h);
+    mine.forEach(it => { const D = DW_DET[it.k]; if(h > D.hmax && row.warn.indexOf(D.lb) < 0) row.warn.push(D.lb); });
+    if(mine.length){
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for(let i = 0; i < poly.length; i += 2){ x0 = Math.min(x0, poly[i]); x1 = Math.max(x1, poly[i]); y0 = Math.min(y0, poly[i + 1]); y1 = Math.max(y1, poly[i + 1]); }
+      let step = 0.5 * u;
+      while(((x1 - x0) / step) * ((y1 - y0) / step) > 6000) step *= 1.5;
+      let tot = 0, cov = 0;
+      for(let x = x0 + step / 2; x < x1; x += step) for(let y = y0 + step / 2; y < y1; y += step){
+        if(!_dwkIn(x, y, poly) || holes.some(q => _dwkIn(x, y, q))) continue;
+        tot++;
+        const ok = mine.some(it => { const r = dwDetR(it) * u; return Math.hypot(x - (Number(it.x) || 0), y - (Number(it.y) || 0)) <= r; });
+        if(ok) cov++; else if(row.gaps.length < 400) row.gaps.push(x, y, step);
+      }
+      row.pct = tot ? cov * 100 / tot : 100;
+    }
+    out.push(row);
+  }
+  return out;
+}
+function dwDetGapPrims(d){
+  const R = dwDetRooms(d); if(!R) return [];
+  const out = [];
+  R.forEach(r => { for(let i = 0; i < r.gaps.length; i += 3){ const x = r.gaps[i], y = r.gaps[i + 1], s = r.gaps[i + 2] * 0.22;
+    out.push({t:"l", segs:[x - s, y - s, x + s, y + s, x - s, y + s, x + s, y - s], st:"#D50000", lw:0.25}); } });
+  return out;
+}
+
+// ── Clash check ─────────────────────────────────────────────────────────────
+function _dwkPS(px, py, ax, ay, bx, by){
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const k = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+  const x = ax + k * dx, y = ay + k * dy;
+  return {d:Math.hypot(px - x, py - y), x, y};
+}
+// Closest approach of two segments: distance and the point between them.
+function _dwkSS(a, b, c, e){
+  const [ax, ay] = a, [bx, by] = b, [cx, cy] = c, [ex, ey] = e;
+  const d1 = (ex - cx) * (ay - cy) - (ey - cy) * (ax - cx), d2 = (ex - cx) * (by - cy) - (ey - cy) * (bx - cx);
+  const d3 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), d4 = (bx - ax) * (ey - ay) - (by - ay) * (ex - ax);
+  if(((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))){
+    const t = d1 / (d1 - d2);
+    return {d:0, x:ax + t * (bx - ax), y:ay + t * (by - ay)};
+  }
+  const c1 = _dwkPS(ax, ay, cx, cy, ex, ey), c2 = _dwkPS(bx, by, cx, cy, ex, ey);
+  const c3 = _dwkPS(cx, cy, ax, ay, bx, by), c4 = _dwkPS(ex, ey, ax, ay, bx, by);
+  const m = [[c1, ax, ay], [c2, bx, by], [c3, cx, cy], [c4, ex, ey]].sort((p, q) => p[0].d - q[0].d)[0];
+  return {d:m[0].d, x:(m[0].x + m[1]) / 2, y:(m[0].y + m[2]) / 2};
+}
+function _dwkTyped(v){ const z = Number(v); return v != null && v !== "" && isFinite(z) && z !== 0 ? (z < 0 ? 0.03 : z) : null; }
+// A run on the plan with its half width (world) and its height band (m).
+function _dwkRuns(d){
+  const u = dwUpm(d) || 1, out = [];
+  (d.trays || []).forEach(t => {
+    if((t.pts || []).length < 4) return;
+    const T = DW_TRAY[t.t] || DW_TRAY.tray, z = _dwkTyped(t.z), zz = z == null ? 2.7 : z;
+    const hh = (t.t === "conduit" ? (Number(t.w) || T.dw) : (Number(t.h) || T.dh)) / 1000;
+    out.push({k:"tray", o:t, id:t.id, tag:t.tag || T.lb, lb:T.lb, pts:t.pts, half:Math.max((Number(t.w) || T.dw) / 2000 * u, dwWpm(d) * 0.2), z0:zz, z1:zz + hh, typed:z != null});
+  });
+  (d.cables || []).forEach(c => {
+    const C = DW_CABLES[c.t] || {}; if(!C.pipe || (c.pts || []).length < 4) return;
+    const z = _dwkTyped(c.z), od = (Number(C.od) || 33) / 1000;
+    const zz = z == null ? 3 : z;
+    out.push({k:"pipe", o:c, id:c.id, tag:c.tag || C.lb, lb:C.lb, pts:c.pts, half:Math.max(od / 2 * u, dwWpm(d) * 0.15), z0:zz - od / 2, z1:zz + od / 2, typed:z != null, uf:c.lv === "uf"});
+  });
+  return out;
+}
+function _dwkNearEnd(R, x, y, tol){
+  const p = R.pts, n = p.length;
+  return Math.hypot(x - p[0], y - p[1]) <= tol || Math.hypot(x - p[n - 2], y - p[n - 1]) <= tol;
+}
+function _dwkIsPwr(c){ const C = DW_CABLES[c.t] || {}; return !!C.pw || /^pwr?\d/.test(String(c.t || "")); }
+function _dwkIsCu(c){
+  const C = DW_CABLES[c.t] || {}, k = String(c.t || "");
+  if(C.pw || C.er || C.pipe) return false;
+  return !!C.cu || ["cat6", "cat6a", "cat6o", "coax", "rg6", "rg11"].indexOf(k) >= 0;
+}
+function _dwkScreened(c){ const C = DW_CABLES[c.t] || {}; return !!C.sh || /F\/|S\/F|SWA|screened|armour/i.test(C.lb || ""); }
+function _dwkCabZ(c, d){
+  const z = _dwkTyped(c.z); if(z != null) return z;
+  if(c.lv === "uf") return 0.05;
+  const tr = (c.tr || []).map(id => (d.trays || []).find(t => t.id === id)).find(Boolean);
+  if(tr){ const tz = _dwkTyped(tr.z); return tz == null ? 2.7 : tz; }
+  return null;
+}
+function dwClashes(d){
+  const u = dwUpm(d); if(!u) return [];
+  const out = [], runs = _dwkRuns(d), endTol = Math.max(dwSymR(d) * 1.2, 0.4 * u);
+  // 1. containment and pipes that cross at the same height
+  for(let i = 0; i < runs.length; i++) for(let j = i + 1; j < runs.length; j++){
+    const A = runs[i], B = runs[j];
+    if(A.k === "pipe" && B.k === "pipe") continue;            // a pipe network meets itself on purpose
+    if(!!A.uf !== !!B.uf) continue;
+    const gap = Math.max(A.z0, B.z0) - Math.min(A.z1, B.z1);
+    if(gap >= 0.05) continue;                                 // one passes over the other
+    let best = null;
+    for(let a = 2; a < A.pts.length; a += 2) for(let b = 2; b < B.pts.length; b += 2){
+      const r = _dwkSS([A.pts[a - 2], A.pts[a - 1]], [A.pts[a], A.pts[a + 1]], [B.pts[b - 2], B.pts[b - 1]], [B.pts[b], B.pts[b + 1]]);
+      if(r.d < A.half + B.half && (!best || r.d < best.d)) best = r;
+    }
+    if(!best || _dwkNearEnd(A, best.x, best.y, endTol) || _dwkNearEnd(B, best.x, best.y, endTol)) continue;
+    const sure = A.typed && B.typed;
+    out.push({k:sure ? "clash" : "check", x:best.x, y:best.y, ids:[A.id, B.id],
+      t:`${A.tag} and ${B.tag} cross at the same height`,
+      m:sure ? `${dwRound(A.z0, 2)}–${dwRound(A.z1, 2)} m and ${dwRound(B.z0, 2)}–${dwRound(B.z1, 2)} m overlap: raise one, or reroute.`
+             : `Their heights are not both typed (taken as ${dwRound(A.z0, 2)} m and ${dwRound(B.z0, 2)} m). Type the real heights, or change one.`});
+  }
+  // 2. copper data beside power
+  const cabs = (d.cables || []).filter(c => (c.pts || []).length >= 4);
+  const pw = cabs.filter(_dwkIsPwr), cu = cabs.filter(_dwkIsCu);
+  const step = 0.25 * u;
+  cu.forEach(D => pw.forEach(Pw => {
+    const shared = (D.tr || []).filter(id => (Pw.tr || []).includes(id));
+    if(shared.length){
+      const t = (d.trays || []).find(x => x.id === shared[0]);
+      if(t && !t.div) out.push({k:"clash", x:(D.pts[0] + D.pts[2]) / 2, y:(D.pts[1] + D.pts[3]) / 2, ids:[D.id, Pw.id],
+        t:`${D.tag || "Data cable"} and ${Pw.tag || "power cable"} share ${t.tag || "a run"} with no divider`,
+        m:"Add a divider to the run, or put the power cable in its own run."});
+      return;
+    }
+    const zD = _dwkCabZ(D, d), zP = _dwkCabZ(Pw, d);
+    if(zD != null && zP != null && Math.abs(zD - zP) > 0.3) return;
+    const ns = (_dwkScreened(D) ? 1 : 0) + (_dwkScreened(Pw) ? 1 : 0), sep = (ns === 2 ? 0.05 : ns === 1 ? 0.1 : 0.2);
+    const lim = sep * u, p = D.pts, q = Pw.pts, endF = 1.5 * u;
+    const e = [p[0], p[1], p[p.length - 2], p[p.length - 1], q[0], q[1], q[q.length - 2], q[q.length - 1]];
+    let near = 0, sx = 0, sy = 0, cnt = 0;
+    for(let i = 2; i < p.length; i += 2){
+      const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], L = Math.hypot(bx - ax, by - ay);
+      for(let s = step / 2; s < L; s += step){
+        const x = ax + (bx - ax) * s / L, y = ay + (by - ay) * s / L;
+        let fe = false; for(let k = 0; k < 8; k += 2) if(Math.hypot(x - e[k], y - e[k + 1]) < endF){ fe = true; break; }
+        if(fe) continue;
+        let m = Infinity; for(let j = 2; j < q.length; j += 2) m = Math.min(m, _dwkPS(x, y, q[j - 2], q[j - 1], q[j], q[j + 1]).d);
+        if(m < lim){ near += step; sx += x; sy += y; cnt++; }
+      }
+    }
+    if(near >= u) out.push({k:"clash", x:sx / cnt, y:sy / cnt, ids:[D.id, Pw.id],
+      t:`${D.tag || "Data cable"} runs ${dwRound(near / u, 1)} m beside ${Pw.tag || "a power cable"}`,
+      m:`Closer than ${Math.round(sep * 1000)} mm (separation guideline, EN 50174-2 / TIA-569 practice). Move it apart, use a divided run, or a screened cable.`});
+  }));
+  // tags for the plan
+  out.forEach((c, i) => { c.n = i + 1; try{ const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, c.x, c.y) : null; c.room = r ? dwRoomLabel(r) : ""; }catch(e){ c.room = ""; } });
+  return out;
+}
+function dwClashPrims(d, list){
+  const L = list || dwClashes(d), R = dwSymR(d) * 1.3, th = dwTxtH(d);
+  const out = [];
+  L.forEach(c => {
+    const col = c.k === "clash" ? "#D50000" : "#EF6C00";
+    out.push({t:"p", pts:_dwkCircle(c.x, c.y, R, 32), z:true, st:col, fi:col, op:0.12, lw:0.45});
+    out.push({t:"x", s:"⚠" + c.n, x:c.x + R * 0.9, y:c.y + R * 0.9, h:th * 0.9, al:"l", va:"b", co:col, b:true, halo:true});
+  });
+  return out;
+}
+function dwCkRender(){
+  const E = _dwE; if(!E || !E.els) return;
+  const d = E.d, V = E.view, o = dwOrigin(d), K = 2.6;
+  let extra = "";
+  if(V.det && dwUpm(d) && _dwSysOn("fa")){
+    extra += d.items.filter(it => DW_DET[it.k]).map(it => dwDetCovPrims(it, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("");
+    extra += dwDetGapPrims(d).map(P => _dwPrimSVG(P, o, K)).join("");
+  }
+  if(extra) E.els.cov.insertAdjacentHTML("beforeend", extra);
+  if(V.clash && E.els.notes){
+    E._clash = dwClashes(d);
+    E.els.notes.insertAdjacentHTML("beforeend", dwClashPrims(d, E._clash).map(P => _dwPrimSVG(P, o, K)).join(""));
+  }
+}
+// Device panel: a detector's coverage.
+function dwCkItemHTML(it){
+  const D = DW_DET[it && it.k]; if(!D) return "";
+  const E = _dwE, d = E.d, p = it.p || {}, r = dwDetR(it);
+  let room = null; try{ room = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, Number(it.x) || 0, Number(it.y) || 0) : null; }catch(e){}
+  const h = Number(room && room.h);
+  return `<div class="dw-sec"><div class="dw-sh">Detector coverage</div><div class="dw-grid2">
+    ${_dwFld("Radius covered (m)", _dwInp("p.dr", p.dr, "number", `placeholder="${D.r} (BS 5839-1, flat ceiling)"`))}</div>
+    <div class="dw-tgs">${_dwChkF("p.nocov", !!p.nocov, "Hide coverage")}</div>
+    <div class="dw-note">${D.lb} detector: ${dwRound(r, 2)} m radius${Number(p.dr) > 0 ? " (typed)" : ""}, ceiling up to ${D.hmax} m. Lower the radius for a pitched or obstructed ceiling or a corridor rule of your specification.</div>
+    ${h > D.hmax ? `<div class="dw-warn">The room's ceiling is ${dwRound(h, 2)} m, above the ${D.hmax} m limit for ${D.lb.toLowerCase()} detectors: consider beam or aspirating detection.</div>` : ""}
+    ${E.view.det ? "" : `<button type="button" class="btn btn-sm btn-secondary" onclick="dwToggleView('det')">Show detector coverage</button>`}</div>`;
+}
+// The checks sheet: detector coverage by room and the clash list.
+window.dwCheckOpen = function(){
+  const E = _dwE; if(!E) return;
+  const d = E.d, u = dwUpm(d);
+  if(!u){ dwSheet(`${dwSheetHead("⚠ Design checks", dwTitleOf(d))}<div class="dw-body"><div class="dw-note">The checks measure distances, so the drawing needs a scale first.</div>
+    ${E.canEdit ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwSheetClose&&dwSheetClose();dwSetMode('cal')">↦ Calibrate the scale</button>` : ""}</div>`); return; }
+  const C = dwClashes(d); E._clash = C;
+  const dets = d.items.filter(it => DW_DET[it.k]), R = dwDetRooms(d);
+  const nC = C.filter(c => c.k === "clash").length, nK = C.length - nC;
+  const row = c => `<button type="button" class="dw-ckrow" onclick="dwCheckGo(${c.n})"><b style="color:${c.k === "clash" ? "#D50000" : "#EF6C00"}">⚠${c.n}</b>
+    <span><b>${_dwEsc(c.t)}</b>${c.room ? ` · ${_dwEsc(c.room)}` : ""}<br><span class="dw-note" style="margin:0">${_dwEsc(c.m)}</span></span></button>`;
+  const detHTML = !dets.length ? `<div class="dw-note">No smoke or heat detectors on this drawing.</div>`
+    : !R ? `<div class="dw-note">${dets.length} detector(s). Draw the rooms (🏗 Draw the building) to check coverage room by room; the circles show on the plan meanwhile.</div>`
+    : `<table class="dw-cov"><tbody><tr><th>Room</th><th>Detectors</th><th>Covered</th></tr>${R.map(r => `<tr><td>${_dwEsc(r.name)}</td><td>${r.n || "—"}</td>
+        <td style="color:${r.pct == null ? "inherit" : r.pct >= 99.5 ? "#2E7D32" : "#C62828"};font-weight:700">${r.pct == null ? "no detector" : Math.round(r.pct) + "%"}${r.warn.length ? ` · ceiling too high for ${r.warn.join(", ").toLowerCase()}` : ""}</td></tr>`).join("")}</tbody></table>
+      <div class="dw-note">Rooms with no detector are listed for review only: a room may be left out on purpose. A share below 100% is marked with red crosses on the plan.</div>`;
+  dwSheet(`${dwSheetHead("⚠ Design checks", dwTitleOf(d))}<div class="dw-body">
+    <div class="dw-sh">Detector coverage</div>${detHTML}
+    <div class="dw-tgs">${`<label class="dw-tg"><input type="checkbox" ${E.view.det ? "checked" : ""} onchange="dwToggleView('det')"><span>Show detector coverage on the plan</span></label>`}</div>
+    <div class="dw-sh">Clash check${C.length ? ` <em>${nC} clash${nC === 1 ? "" : "es"}${nK ? `, ${nK} to check` : ""}</em>` : ""}</div>
+    ${C.length ? `<div class="dw-cklist">${C.map(row).join("")}</div>` : `<div class="dw-note">No clashes found between containment, pipes and cables.</div>`}
+    <div class="dw-tgs"><label class="dw-tg"><input type="checkbox" ${E.view.clash ? "checked" : ""} onchange="dwToggleView('clash')"><span>Show clash flags on the plan</span></label></div>
+    <div class="dw-note">Design-review flags only: nothing on the drawing is changed. Heights come from the Height boxes of runs, pipes and cables; where none is typed, 2.7 m for containment and under the ceiling for pipes are assumed and the item is listed "to check". Separation of power and data follows the common guideline (EN 50174-2 / TIA-569 practice); your project's specification decides.</div>
+  </div>`);
+};
+window.dwCheckGo = function(n){
+  const E = _dwE; if(!E) return;
+  const c = (E._clash || []).find(x => x.n === n); if(!c) return;
+  if(!E.view.clash){ E.view.clash = true; dwEdKeepView(); }
+  if(typeof dwSheetClose === "function") dwSheetClose();
+  const [W, H] = dwEdSize(), u = dwUpm(E.d), o = dwOrigin(E.d);
+  if(u) E.s = Math.max(E.s, Math.min(W, H) / (10 * u));
+  E.tx = W / 2 - E.s * (c.x - o[0]); E.ty = H / 2 + E.s * (c.y - o[1]);
+  dwEdApplyView(); dwEdKeepView(); dwEdRenderContent();
+};
+Object.assign(window, {DW_DET, dwDetR, dwDetCovPrims, dwDetRooms, dwDetGapPrims, dwClashes, dwClashPrims, dwCkRender, dwCkItemHTML});

@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v324';
+const CACHE = 'ejaftech-v325';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
@@ -229,39 +229,39 @@ self.addEventListener('fetch', (e) => {
   }
   const isAppAsset = sameOrigin && !url.includes('/sdk-mirror/') &&
                      (url.includes('.js') || url.includes('.css'));
-  // NETWORK-FIRST for HTML navigation AND our own JS/CSS (always get the latest)
+  // v325 · CACHE-FIRST for HTML navigation AND our own JS/CSS.
+  // Until v324 every launch with a connection fetched all ~30 app files again
+  // (no-store) before showing anything, and fell back to the phone's copy only
+  // once the network failed — slow on a weak signal, slowest on a signal that
+  // half works. The files are fixed for a given build: this worker installs
+  // them into its own versioned cache (SHELL, fetched with cache:'reload'), and
+  // a new build arrives as a new sw.js, which the page shows as "New version
+  // available". So the phone's copy is served at once.
+  // Only THIS worker's cache is read (not caches.match across all caches):
+  // while a newer build is installing, its files must not leak into the page
+  // the older worker is still serving — that would mix two versions.
+  // A file missing from the cache (a failed precache) is fetched, stored and
+  // served; offline with nothing stored, navigation falls back to index.html.
   if (e.request.mode === 'navigate' ||
       e.request.destination === 'document' ||
       url.endsWith('/') ||
       url.includes('index.html') ||
       isAppAsset) {
     e.respondWith((async () => {
-      // THE BUG THAT BROKE OFFLINE LAUNCH (introduced in v107, found in v153):
-      //   fetch(e.request, {cache:'no-store'})
-      // A navigation request has mode 'navigate', and the spec FORBIDS building
-      // a Request from one with any init options — so this threw a TypeError
-      // SYNCHRONOUSLY. respondWith() then never received a promise, the worker
-      // dropped out of the request entirely, and the browser fell back to the
-      // network. Online that silently succeeded, which is why everything looked
-      // fine; offline there was nothing to fall back to and the app would not
-      // start — no matter how perfectly the cache was populated.
-      //
-      // no-store is still applied to sub-resources (where it is legal and does
-      // keep GitHub Pages from serving stale JS), just never to navigations.
       const isNav = e.request.mode === 'navigate' || e.request.destination === 'document';
+      let c = null;
+      try { c = await caches.open(CACHE); } catch (_) {}
+      const hit = c && (await c.match(e.request, {ignoreSearch:true})
+                     || (isNav ? (await c.match('./index.html', {ignoreSearch:true})) || (await c.match('./', {ignoreSearch:true})) : null));
+      if (hit) return hit;
       try {
+        // A navigation Request may not be rebuilt with init options (v153).
         const resp = isNav ? await fetch(e.request) : await fetch(e.request, {cache:'no-store'});
-        if (resp && resp.ok) {
-          const copy = resp.clone();
-          caches.open(CACHE).then(ca => ca.put(e.request, copy)).catch(()=>{});
-        }
+        if (resp && resp.ok && c) { const copy = resp.clone(); c.put(e.request, copy).catch(()=>{}); }
         return resp;
       } catch (err) {
-        // Offline (or any failure): serve the cached copy. ignoreSearch matters
-        // because an installed PWA launches with its own query string appended.
         return (await caches.match(e.request, {ignoreSearch:true}))
             || (isNav ? await caches.match('./index.html', {ignoreSearch:true}) : null)
-            || (isNav ? await caches.match('./', {ignoreSearch:true}) : null)
             || Response.error();
       }
     })());

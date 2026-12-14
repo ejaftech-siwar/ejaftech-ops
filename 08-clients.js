@@ -538,7 +538,7 @@ window.exportClientExcel = async function(){
     XLSX.utils.book_append_sheet(wb,ws,"Requests");
   }
   if(wb.SheetNames.length===0) return toast("Nothing enabled for your report — ask the admin");
-  xlSave(wb,`Client_Report_${c.name.replace(/[^a-z0-9]/gi,"_")}_${new Date().toISOString().slice(0,10)}.xlsx`);
+  xlSave(wb,`Client_Report_${c.name.replace(/[^a-z0-9]/gi,"_")}_${todayStr()}.xlsx`);
   toast("Excel report downloaded ✓");
 };
 
@@ -625,7 +625,7 @@ window.createShareLink=async function(clientId){
   const client=(state.clients||[]).find(c=>c.id===clientId); if(!client) return;
   const token=_shareToken();
   const payload=_buildSharePayload(client);
-  await fbSave("publicShares",{id:token,..._withoutId(payload),revoked:false,createdAt:new Date().toISOString()});
+  if(!(await fbSave("publicShares",{id:token,..._withoutId(payload),revoked:false,createdAt:new Date().toISOString()}))) return;
   try{ await navigator.clipboard.writeText(_shareUrl(token)); toast("🔗 Link created & copied ✓"); }
   catch(e){ toast("🔗 Link created ✓"); }
   render();
@@ -649,15 +649,16 @@ async function _refreshAllShares(manual){
   if(_shareRefreshBusy) return; _shareRefreshBusy=true;
   try{
     const links=(state.publicSharesMeta||[]).filter(s=>!s.revoked);
+    let failed=0;   // v325: a refused write is counted, never reported as refreshed
     for(const sl of links){
       const client=(state.clients||[]).find(c=>c.id===sl.clientId);
       if(!client) continue;
       const payload=_buildSharePayload(client);
       // skip write when nothing visible changed — keeps Firestore writes minimal
       if(!manual && JSON.stringify(sl.projects||[])===JSON.stringify(payload.projects)) continue;
-      await fbSave("publicShares",{id:sl.id,..._withoutId(sl),...payload});
+      if(!(await fbSave("publicShares",{id:sl.id,..._withoutId(sl),...payload}))) failed++;
     }
-    if(manual) toast("↻ Live view refreshed ✓");
+    if(manual) toast(failed ? `\u26a0 ${failed} live view(s) could not be refreshed` : "↻ Live view refreshed ✓");
   }catch(e){ console.error(e); }
   _shareRefreshBusy=false;
 }

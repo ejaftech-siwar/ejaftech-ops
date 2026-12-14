@@ -493,6 +493,13 @@ function dw3MdSmall(k, col, mat){
   if(k === "acs_icom") K.cyl(g, fx, 0, s[2] * 0.15, 0.01, 0.006, "#0E1013", "x");
   if(k === "acs_rex") K.cyl(g, fx, 0, 0, 0.026, 0.01, "#43A047", "x", {glow:1});
   if(k === "acs_bg" || k === "fa_mcp") K.box(g, fx, 0, -0.025, 0.004, s[1] * 0.62, s[2] * 0.56, "#F5F5F0");
+  if(k === "acs_lock"){   // v325: maglock body with its mounting bracket, armature plate, cable gland and status LED
+    K.box(g, -s[0] / 2 - 0.006, 0, 0.012, 0.012, s[1] + 0.02, 0.012, "#8C9298"); K.box(g, fx + 0.006, 0, -s[2] / 2, 0.012, s[1] * 0.88, s[2] * 0.9, "#9EA4AA");
+    K.cyl(g, 0, s[1] / 2 + 0.008, -s[2] / 2, 0.006, 0.016, "#2B2F36", "y"); K.box(g, fx, -s[1] * 0.42, -0.006, 0.004, 0.008, 0.008, "#E53935", {glow:1});
+  }
+  if(k === "acs_dc"){   // v325: two-part door contact: the switch on the frame and the magnet on the door, with its lead
+    K.box(g, fx + 0.006, 0, -s[2] / 2, 0.01, s[1] * 0.9, s[2] * 0.85, "#E5E5E0"); K.cyl(g, -s[0] / 2, 0, 0.004, 0.0025, 0.03, "#ECEDEA", "z");
+  }
   if(k === "ids_kp") for(let i = 0; i < 12; i++) K.box(g, fx, -0.03 + (i % 3) * 0.03, -0.04 + Math.floor(i / 3) * 0.022, 0.004, 0.018, 0.014, "#9AA1A8");
   return g;
 }

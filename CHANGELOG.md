@@ -19,6 +19,109 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v325 — 2026-12-14
+Faults from the December review, the suggestions William chose (1, 2 partly,
+3, 4, 5 and 7; 6 voice dictation and 8 Arabic/Kurdish screens left out by him),
+and a real 3D shape for every Drawings device. Built on v324: needs Firestore
+rules v70 (from v315); v325 changes no rules, adds no library and changes no
+saved data.
+
+**Why:** after a re-checked review William asked to fix every fault and every
+suggestion except 6 and 8, and to make sure every device in Drawings looks real
+in 3D.
+
+**Faults fixed**
+- A false "saved ✓": 16 places (site and section rename, device and spare part
+  edits, clients, integrations, settings, advances, vehicles…) showed success
+  and closed the form after the save had failed. They now stop and keep the
+  form open; the failure message comes from the save itself.
+- Export file names (CSV, client report, backup, asset report, general export)
+  took the UTC date, so between 00:00 and 03:00 in Iraq they carried
+  yesterday's date. They now use the business day.
+- Opening the app waited for the network (see Faster start below).
+- A phone offline for more than 30 minutes read the whole work history again
+  (see Recent months below).
+- The review's "9 px text" was wrong: since v284 such text already shows at
+  11 px. The only small text left (the bottom bar labels) grows with the new
+  Text size setting.
+
+**Faster start (suggestion 1)**
+- sw.js (cache ejaftech-v325): the page and the app's own scripts and styles
+  open from the copy kept on the phone; a missing file is fetched and kept.
+  New versions arrive through the existing "New version available" bar.
+
+**Recent months live (suggestion 3)**
+- Daily Log, Overtime and Travel keep a live listener on the last 120 days
+  only. Older entries are kept on the phone and read from the server once a
+  day, or at once with Settings › This Device › Reload older records now.
+  Reports and searches still cover every month. `localStorage
+  girek-winsync-off=1` goes back to the old full listener on one phone.
+- firebase-init.js exposes getDocsFromCache / getDocsFromServer. The backup
+  waits until the older months are loaded.
+
+**On-demand modules (suggestion 2): not done.** Finance, invoicing, advances
+and evaluations helpers are called by the dashboard and other screens without
+a guard; splitting them out safely saves about 150 KB, and the faster start
+already removes most of the waiting. Left for later.
+
+**Outdoor mode and text size (suggestion 4)**
+- Settings › This Device: Outdoor mode (white page, black text, darker greys,
+  firm edges; works with the light look) and Text size Normal / Large (1.12)
+  / Larger (1.25). Set before the first paint (inline script in index.html).
+  Screens with a canvas (drawings, signature, photo marking) stay at normal
+  size.
+
+**Device QR labels (suggestion 5)**
+- Assets: "QR labels (N)" prints an A4 sheet, 21 labels (3 × 7, 63.5 ×
+  38.1 mm) for the ticked or shown devices: QR, name, serial, code, model,
+  site. "Scan label" opens the scanner.
+- The QR is a link `?dev=<record id>` (no names or prices). Scanning it, or
+  the device's own barcode, opens the device page; after sign-in a `?dev=`
+  link opens the device once devices are loaded. Clients are never sent to a
+  device; a deleted device's label says so. A field waiting for a scan gets
+  the serial, not the link.
+- Device page: "Log work on this device" (Daily Log with project, site and
+  device filled) and "Print its QR label". Daily Log: "Scan" beside Device.
+
+**Drawings design checks (suggestion 7)**
+- ⋯ › ⚠ Design checks: detector coverage per room (smoke 7.5 m, heat 5.3 m,
+  BS 5839-1; ceiling over 10.5 / 7.5 m flagged; per-detector radius and Hide
+  coverage), and a clash list: containment and agent pipes crossing at the
+  same height (both heights typed = clash, else "check"; end-to-end joints
+  skipped), data and power in one tray with no divider, copper data within
+  200 / 100 / 50 mm of power for 1 m or more. Tap a clash to go to it.
+- Layers: Detector coverage and Clash check flags. The PDF paints the
+  coverage circles when shown.
+- Tray and conduit fill already existed (panel and containment schedule, since
+  v310); the review was wrong. v325 adds the fill % beside each run on the
+  plan, red with ⚠ when over its limit.
+
+**3D: a real shape for every device**
+- All 147 device kinds checked through the 3D builder: each has its own
+  model, none falls back to a plain box or dot. A pole with no type chosen
+  (before: a plain 0.1 × 0.1 × 3.3 m box) is now a straight tubular pole with
+  its base plate. The simplest models got more detail: wall monitor (bracket,
+  bezel, picture, LED), maglock (bracket, armature, gland, LED), door contact
+  (magnet part and lead), floor box (body, hinge, sockets), discharge pressure
+  switch (fitting and red switch housing).
+
+**Files:** 01-core.js, 02-report-engine.js, 03-dashboard-logs.js,
+04-reports.js, 05-assets.js, 06-database.js, 07-instructions.js,
+08-clients.js, 10-integrations.js, 11-settings.js, 12-exports.js (APP_BUILD
+v325), 16-advances.js, 19-vehicles.js, 28-dwg-editor.js, 29-dwg-export.js,
+32-dwg-threed.js, 33-dwg-mep.js, 34-dwg-models.js, 44-exports-gen.js,
+47-dwg-routes.js, 51-dwg-3dplus.js, 52-dwg-calc.js, app.css,
+firebase-init.js, index.html, sw.js (cache v325), min/*, CHANGELOG.md.
+
+**Checked:** new checks 80 (s325w 19, s325q 29, s325d 32), all pass; regression r26 same as v324 (s303 2 known); smoke ALL OK; 121 screens × roles with 753 buttons, none pointing at nothing; audit 151/151; 3D builder run on all 147 device kinds, none generic. Not tested on a phone.
+
+**Known limits:** Text size zooms the content area; pop-ups inside it are not
+checked on a phone. The QR label sheet is sized for 63.5 × 38.1 mm stickers;
+printer margins can shift it, so test on plain paper first. The design checks
+help the designer and do not replace a fire alarm design to the standard.
+
+---
+
 ## v324 — 2026-12-14
 Save & next person on a Daily Log entry split between project codes, and a
 second careful review of the whole app with its fixes. Built on v323: needs

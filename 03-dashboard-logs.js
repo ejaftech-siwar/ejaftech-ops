@@ -1718,6 +1718,17 @@ function _dlApplyPrefill(f, pre){
   if(pre.employee && !isEmployee()) f.employee = pre.employee;
   if(pre.taskId && dlLinkApply(f, "t", pre.taskId)) return;
   if(pre.requestId && dlLinkApply(f, "r", pre.requestId)) return;
+  // v325: from a device's page or its QR label — its project, area, site and serial.
+  const dev = pre.deviceId ? (state.devices||[]).find(d => String(d.id) === String(pre.deviceId)) : null;
+  if(dev){
+    const pn = String(dev.project||"").trim();
+    if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+    if(dev.area) setPlaces(f, "area", [dev.area]);
+    if(dev.site) setPlaces(f, "site", [dev.site]);
+    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    _dlSetDevice(f, dev.serialNumber || "");
+    return;
+  }
   const src = pre.entryId ? (state.daily||[]).find(e => e.id === pre.entryId) : null;
   if(src){
     const pn = projectList(src)[0];
@@ -1732,6 +1743,25 @@ function _dlApplyPrefill(f, pre){
     if(pre.threadId) f.threadId = pre.threadId;
   }
 }
+// v325: pick the device by scanning its QR label (or its own barcode). A
+// device at another site of the same entry's project moves the entry there.
+window.dlScanDevice = function(){
+  const f0 = dailyForm;
+  openScanner(code => {
+    const f = dailyForm; if(!f || f !== f0) return;
+    const k = String(code||"").trim().toLowerCase();
+    const d = (state.devices||[]).find(x =>
+      String(x.serialNumber||"").trim().toLowerCase() === k || String(x.deviceCode||"").trim().toLowerCase() === k);
+    if(!d) return;
+    const pn = String(d.project||"").trim();
+    if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+    if(d.area) setPlaces(f, "area", [d.area]);
+    if(d.site) setPlaces(f, "site", [d.site]);
+    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    if(!_dlSetDevice(f, d.serialNumber)) setTimeout(()=>toast("⚠ This device cannot be linked here (check the project, site or your device permission)"), 300);
+    saveDailyDraft(); render();
+  });
+};
 // Open the Daily Log on a fresh entry prefilled for this job / request / task.
 // Never throws away an entry someone was writing without asking.
 window.dailyStartFrom = async function(pre){
@@ -1960,7 +1990,8 @@ function _dlDeviceBlock(){
         const canFull = isAdmin() || perms.fullDeviceEdit;
         const selDev = siteDevices.find(d=>d.serialNumber===dailyForm.deviceSerial);
         return `
-      <div class="field full"><label>📟 Device <span style="font-size:10px;color:var(--muted)">(optional — tracked centrally)</span></label>
+      <div class="field full"><label style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">📟 Device <span style="font-size:10px;color:var(--muted)">(optional — tracked centrally)</span>
+          <button type="button" class="btn btn-sm btn-secondary" style="margin-left:auto;font-size:11px;padding:3px 9px" onclick="dlScanDevice()" title="Scan the device's QR label or barcode">\u{1F4F7} Scan</button></label>
         <select onchange="window.dailyForm.deviceSerial=this.value;window._loadDeviceEdit(this.value);render()">
           <option value="">— Select Device —</option>
           ${siteDevices.map(d=>`<option value="${escapeHtml(d.serialNumber)}" ${d.serialNumber===(dailyForm.deviceSerial||"")?"selected":""}>${escapeHtml(d.deviceName||d.serialNumber)}${d.ipAddress?' · '+escapeHtml(d.ipAddress):''}</option>`).join("")}

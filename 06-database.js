@@ -204,7 +204,7 @@ async function saveLoc(){
     if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s).\n\nThis cannot be undone.`, {okText:"Rename", danger:false})) return;
   }
 
-  await fbSave("locations",{id,name});
+  if(!(await fbSave("locations",{id,name}))) return;
 
   if(oldName){
     const synced = await cascadeRenameLocation(oldName, name);
@@ -813,7 +813,7 @@ async function saveNametagEmp(){
     if(oldName) rec.formerNames = _withFormer(existingRec && existingRec.formerNames, oldName);   // v291
     if(typeHist.length > 1) rec.typeHistory = typeHist;
     else if(existingRec && existingRec.typeHistory) rec.typeHistory = [];
-    await fbSave("nametagEmployees", rec);
+    if(!(await fbSave("nametagEmployees", rec))) return;
 
     // Cascade the rename to every record and setting that carries the name
     if(oldName){
@@ -1148,7 +1148,7 @@ async function saveBranch(){
   // Prevent duplicates
   const exists=(state.branches||[]).some(b=>(b.name||"").toLowerCase()===name.toLowerCase() && b.id!==branchEditId);
   if(exists) return toast("Branch already exists");
-  await fbSave("branches",{id:branchEditId||undefined, name});
+  if(!(await fbSave("branches",{id:branchEditId||undefined, name}))) return;
   toast(branchEditId?"Branch updated ✓":"Branch added ✓");
   branchForm=null; branchEditId=null;
 }
@@ -1257,7 +1257,7 @@ async function saveDept(){
     if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s) including projects assigned to this department.\n\nThis cannot be undone.`, {okText:"Rename", danger:false})) return;
   }
 
-  await fbSave("departments",{id, name, color:deptForm.color});
+  if(!(await fbSave("departments",{id, name, color:deptForm.color}))) return;
 
   if(oldName){
     const synced = await cascadeRenameDepartment(oldName, name);

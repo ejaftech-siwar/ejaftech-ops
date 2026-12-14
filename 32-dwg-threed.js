@@ -268,6 +268,13 @@ function _dw3Devices(root, X, Y, mat){
     if(K.pole && typeof dw3PoMesh === "function" && dwPoIs(it)){      // v310: pole types and towers
       const g = dw3PoMesh(it, d, mat); if(g){ g.position.set(X(x), Y(y), 0); root.add(g); return; }
     }
+    if(K.pole && typeof dw3PoMesh === "function" && typeof DW_PO_TYPES !== "undefined"){
+      // v325: a pole with no type chosen is drawn as a real straight tubular
+      // pole of its height and section (base plate, bolts, cap), not a bar
+      const q = {...it, p:{...p, pt:"tub", ph:Number(p.ph) > 0 ? Number(p.ph) : 3.3, dt:Number(p.sec) > 0 ? Number(p.sec) : 114}};
+      let g = null; try{ g = dw3PoMesh(q, d, mat); }catch(e){ g = null; }
+      if(g){ g.position.set(X(x), Y(y), 0); root.add(g); return; }
+    }
     if(K.pole){
       const h = Number(p.ph) > 0 ? Number(p.ph) : 3.3, sec = (Number(p.sec) || 100) / 1000;
       const g = new T.Mesh(new T.BoxGeometry(sec, sec, h), mat("#F2F2F0")); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g);

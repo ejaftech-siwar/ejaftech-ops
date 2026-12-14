@@ -1057,7 +1057,7 @@ function renderPermissions(){
 }
 window.setCap=async function(uid,cap,val){
   const u=(state.users||[]).find(x=>x.id===uid); if(!u)return;
-  await fbSave("users",{...u, id:uid, [cap]:!!val});
+  if(!(await fbSave("users",{...u, id:uid, [cap]:!!val}))) return;
   toast(`🔐 ${val?"Granted":"Revoked"} ✓`);
 };
 

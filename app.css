@@ -2476,3 +2476,27 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-sysrow>.dw-tg{flex:1;min-width:0}
 .dw-only{border:1px solid var(--line);background:var(--card);color:var(--text,#333);border-radius:14px;padding:3px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
 .dw-sh .dw-only{margin-left:8px}
+
+/* ═══ v325 · Outdoor (sun) mode and text size — per device ═══════════════
+   Outdoor: for reading in direct sunlight. Applies in Light only; Dark has its
+   own contrast. Text size: CSS zoom on the page under the header, so sizes
+   written inside the screens grow too; a screen holding a canvas (signature,
+   photo marking) is marked .tz-off and stays at normal size. */
+html[data-sun="1"]:not([data-theme="dark"]){
+  --bg:#FFFFFF; --card:#FFFFFF; --surface-2:#F2F4F7; --line:#59677A;
+  --text:#000000; --muted:#1F2A37; --ink-brand:#0B2550;
+  --shadow:none; --shadow-sm:none; --shadow-lg:0 0 0 1.5px #59677A;
+}
+html[data-sun="1"]:not([data-theme="dark"]) body{color:#000;font-weight:500}
+html[data-sun="1"]:not([data-theme="dark"]) .card{border:1.5px solid #59677A;box-shadow:none}
+html[data-sun="1"]:not([data-theme="dark"]) :is(input,select,textarea){border:1.5px solid #3D4A5C!important;background:#fff;color:#000}
+html[data-sun="1"]:not([data-theme="dark"]) .btn-ghost{border:1.5px solid #3D4A5C;color:#000}
+html[data-sun="1"]:not([data-theme="dark"]) :is([style*="color:#888"],[style*="color:#777"],[style*="color:#666"],[style*="color:#999"],[style*="color:#aaa"],[style*="color:#6B7B8F"],[style*="color:#5F6E82"],[style*="color:#546E7A"],[style*="color:#8899AA"],[style*="color:var(--muted)"]):not(svg *){color:#1F2A37!important}
+html[data-sun="1"]:not([data-theme="dark"]) :is([style*="opacity:.6"],[style*="opacity:0.6"],[style*="opacity:.7"],[style*="opacity:0.7"],[style*="opacity:.75"],[style*="opacity:.8"],[style*="opacity:0.8"],[style*="opacity:.85"]):not(svg *){opacity:1!important}
+html[data-sun="1"]:not([data-theme="dark"]) .tab{font-weight:700}
+@media screen{
+  html[data-ts="l"]  #content:not(.tz-off){zoom:1.12}
+  html[data-ts="xl"] #content:not(.tz-off){zoom:1.25}
+  html[data-ts="l"]  #bottomNav .bnav-it{font-size:11px}
+  html[data-ts="xl"] #bottomNav .bnav-it{font-size:12px}
+}
