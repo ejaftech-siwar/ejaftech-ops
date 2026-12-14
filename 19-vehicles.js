@@ -890,3 +890,6 @@ window.generateVehicleReport = async function(){
   toast("Vehicle maintenance report ready!");
 };
 Object.assign(window, {renderVehicleReport, generateVehicleReport, vrJobs});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["vehSave"]);
+oneSaveWrap(["vehJobSave"]);

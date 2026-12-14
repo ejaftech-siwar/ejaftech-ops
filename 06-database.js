@@ -1292,4 +1292,10 @@ Object.defineProperty(window,'deptForm',{get:()=>deptForm,set:v=>deptForm=v,conf
 /* wiCat state hoisted to top (TDZ fix) */
 /* wiTask state hoisted to top (TDZ fix) */
 let wiActiveCategory = "";  // filter UI state
-
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveUser"]);
+oneSaveWrap(["saveProj"]);
+oneSaveWrap(["saveNametagEmp"]);
+oneSaveWrap(["saveLoc"]);
+oneSaveWrap(["saveDept"]);
+oneSaveWrap(["saveBranch"]);

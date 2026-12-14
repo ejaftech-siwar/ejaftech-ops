@@ -1177,3 +1177,6 @@ function renderDispatch(){
     </div>`;})():""}`;
 }
 Object.assign(window,{renderDispatch, dspMonday, dspAddDays, dspWeek, dspWeekBegin, dspWeekStartsOn, dspPeople, dspCandidates, dspTracked, dspLoad, _dspLocalToday});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["partSave"]);
+oneSaveWrap(["annoSave"]);

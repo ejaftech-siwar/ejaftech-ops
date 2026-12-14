@@ -872,3 +872,7 @@ function thisDeviceBody(){
   </div>`;
 }
 Object.assign(window,{thisDeviceBody});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveWITask"]);
+oneSaveWrap(["saveWICategory"]);
+oneSaveWrap(["brandSave"]);

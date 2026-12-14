@@ -1516,6 +1516,11 @@ async function runBulk(key, items, fn, label){
   return {done, failed};
 }
 function bulkBusy(key){ return _bulkBusy.has(key); }
+// v324: fbSave / fbDelete report a failure by returning nothing (they toast it
+// themselves). Inside runBulk that must count as failed, or a bulk delete says
+// "Deleted 40" when some were not, and the bin removes a drawing's files while
+// its bin copy is still there.
+function bulkMust(p){ return Promise.resolve(p).then(h => { if(!h) throw new Error("write failed"); return h; }); }
 function hasProject(r, name){
   const want = String(name||"").trim();
   if(!want) return true;
@@ -2305,6 +2310,30 @@ function prefetchParts(){
   setTimeout(() => { if(window.requestIdleCallback) requestIdleCallback(go, {timeout:4000}); else go(); }, 2500);
 }
 Object.assign(window,{APP_PARTS, partReady, loadPart, needPart, prefetchParts});
+
+// v324: one save at a time per form. On a slow site connection a second tap on
+// Save, while the first is still writing, wrote the same record twice. Each
+// form's save buttons share one key; a second tap does nothing until the
+// first save finishes (or after 60 s, so a stuck save never locks the form).
+const _saveLocks = {};
+function oneSaveWrap(names, key){
+  (names || []).forEach(n => {
+    const f = window[n];
+    if(typeof f !== "function" || f._oneSave) return;
+    const k = key || n;
+    const w = function(...a){
+      const t = _saveLocks[k];
+      if(t && Date.now() - t < 60000) return Promise.resolve();
+      _saveLocks[k] = Date.now();
+      let r;
+      try { r = f.apply(this, a); } catch(e){ delete _saveLocks[k]; throw e; }
+      return Promise.resolve(r).finally(() => { delete _saveLocks[k]; });
+    };
+    w._oneSave = true; w._orig = f;
+    window[n] = w;
+  });
+}
+window.oneSaveWrap = oneSaveWrap; window.bulkMust = bulkMust;
 
 // ═══════════════════════════════════════════════════════════════════════
 //  IMAGE COMPRESSION HELPER
@@ -4034,11 +4063,24 @@ function _withoutId(o){
 }
 window._withoutId = _withoutId;
 
+// v324: Firestore refuses a whole record when any field is undefined ("Save
+// failed: Unsupported field value: undefined"). A field left undefined by a form
+// is simply not written; undefined inside a list is written as null. Only
+// plain objects and lists are looked into, never Firestore's own values.
+function _fsClean(v){
+  if(Array.isArray(v)) return v.map(x => x === undefined ? null : _fsClean(x));
+  if(v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype){
+    const o = {};
+    for(const k in v){ if(v[k] !== undefined) o[k] = _fsClean(v[k]); }
+    return o;
+  }
+  return v;
+}
 async function fbSave(col,item){
   try{
     const{db,doc,setDoc}=window.__fb;
     const id=item.id||(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-    const data={...item};delete data.id;
+    const data=_fsClean({...item});delete data.id;
     const how = await _ackWrite(setDoc(doc(db,col,id),data));
     window._lastWriteLocalOnly = (how === "local");
     return how;
@@ -5027,7 +5069,11 @@ function openPeriodDialog(){
   document.body.insertAdjacentHTML("beforeend", html);
 }
 window.applyPeriodPreset=function(which){
-  const now=new Date();
+  // v324: the business day, read as a local date. toISOString() turned local
+  // midnight into the day before on a phone east of Greenwich (Iraq, UTC+3),
+  // so "This Month" started on the last day of the previous month.
+  const _td=String(today()).split("-").map(Number);
+  const now=(_td.length===3 && _td.every(n=>n>0)) ? new Date(_td[0],_td[1]-1,_td[2]) : new Date();
   let from, to;
   if(which==="thisMonth"){
     from=new Date(now.getFullYear(),now.getMonth(),1);
@@ -5039,7 +5085,7 @@ window.applyPeriodPreset=function(which){
     from=new Date(now.getFullYear(),0,1);
     to=new Date(now.getFullYear(),11,31);
   }
-  const iso=(d)=>d.toISOString().slice(0,10);
+  const iso=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   const fEl=document.getElementById("pdFrom"), tEl=document.getElementById("pdTo");
   if(fEl) fEl.value=iso(from);
   if(tEl) tEl.value=iso(to);
@@ -5437,7 +5483,7 @@ function computeAlerts(){
   if(!(isAdmin()||isHR())) return [];
   const out=[], now=new Date();
   const daily=state.daily||[], devices=state.devices||[], projects=state.projects||[], reqs=state.clientRequests||[];
-  const dstr=(n)=>new Date(now-n*864e5).toISOString().slice(0,10);
+  const dstr=(n)=>_dateAdd(today(), -n);   // v324: from the business day, not UTC
 
   // 1) Warranty: expired + expiring within 30 days
   let expired=0, soon=0;

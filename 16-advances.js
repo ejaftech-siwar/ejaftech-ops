@@ -1798,3 +1798,6 @@ window.expenseClaimOut = function(id){
   return expenseClaimDoc(id);
 };
 Object.assign(window,{expenseClaimExcel, expenseClaimOut});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["exrSave"]);
+oneSaveWrap(["advSave"]);

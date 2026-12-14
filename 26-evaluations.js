@@ -1210,3 +1210,8 @@ window.evExcel = async function(){
 Object.assign(window, {EV_KPIS, EV_BANDS, EV_STATUS, EV_KINDS, evTemplate, evKpis, evKpisFor, evScore, evBandOf, evTotalOf, evPeople, evCanUseHR, evPillLabel,
   evPeriodData, evHRView, evProfileCard, evDashActs, evForEmployee, evPeriodDone, evPdfBlock, evSheetRows, EV_SHEET_HEAD,
   renderEvalPanel, subscribeEvaluations, evDefaultRange, evLabel, evCanEdit, evCanView, evDone, evCanDelete});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["evSelfSave"]);
+oneSaveWrap(["evTplSave"]);
+oneSaveWrap(["evSubmit"]);
+oneSaveWrap(["evCreate"]);

@@ -755,7 +755,7 @@ function renderAnalytics(){
   const soonest=parsed.filter(x=>x.w>=now).sort((a,b)=>a.w-b.w).slice(0,8);
 
   // 4) Team (last 90d)
-  const D=(n)=>new Date(now-n*864e5).toISOString().slice(0,10);
+  const D=(n)=>_dateAdd(todayStr(), -n);   // v324: days back from the business day, not from UTC
   const d90=D(90),d28=D(28),d56=D(56);
   const emp={},empA={},empB={},empType={};
   daily.forEach(r=>{const e=r.employee||"—",dt=r.date||"",m=Number(r.duration||0);

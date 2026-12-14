@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v323';
+const CACHE = 'ejaftech-v324';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';

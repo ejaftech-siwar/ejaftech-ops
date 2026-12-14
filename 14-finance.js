@@ -1772,3 +1772,7 @@ window.costReportDoc = async function(){
   toast("Cost report ready!");
 };
 Object.assign(window,{renderCostReport, costReportDoc});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["varSave"]);
+oneSaveWrap(["quoSave"]);
+oneSaveWrap(["expSave"]);

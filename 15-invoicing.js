@@ -690,3 +690,5 @@ function projectBillingCard(name){
   </div>`;
 }
 Object.assign(window,{invoiceDoc, projectBillingCard});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["invSave"]);

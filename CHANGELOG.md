@@ -19,6 +19,68 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v324 — 2026-12-14
+Save & next person on a Daily Log entry split between project codes, and a
+second careful review of the whole app with its fixes. Built on v323: needs
+Firestore rules v70 (from v315); v324 changes no rules, adds no library and
+changes no saved data.
+
+**Why:** William reported that "Save & next person" did nothing useful on an
+entry split between several project codes (since v321 it stopped with a
+message), asked for it to be fixed in v324, and for the whole app to be
+reviewed again carefully for faults.
+
+**Daily Log — Save & next person with several project codes**
+- An entry whose hours are split between codes is now saved by Save & next
+  person exactly as Save saves it: one record per code, hours and times in
+  order, photos, parts and the final status on the last part.
+- The codes, the hours of each code and the whole task stay on the form; only
+  the person is cleared. The last person is saved with Add Entry as before.
+- The hours must add up first, as with Save; if not, the form opens the codes
+  and says why.
+- An entry split between two projects still goes through Save (each project
+  has its own resolution), as before.
+- The combined e-mail names each person once and shows the whole visit
+  (first start to last end, total hours), not the first code's part.
+
+**Fixes from the review**
+- One save at a time: a second tap on a save button while the first save was
+  still writing (slow site connection) could write the record twice. Daily
+  Log, Overtime, Travel, Leave, devices, PM, incidents, projects, users,
+  places, clients, requests, finance, invoices, advances, risks, vehicles,
+  evaluations and QHSE records now ignore the second tap until the first save
+  ends (60 s at most, so a stuck save never locks a form).
+- Bulk actions (purge images, delete devices, clear notifications, empty the
+  bin) counted a failed write as done; they now report "N failed, try again",
+  and emptying the bin no longer removes a drawing's files when its bin record
+  could not be deleted.
+- The date dialog's This Month / Last Month / This Year buttons filled the
+  dates one day early on a phone east of Greenwich (Iraq): This Month started
+  on the last day of the previous month. They now use the business day.
+- QHSE: "Due" for a certificate due in exactly 30 days showed "Valid" on an
+  Iraq phone (same UTC cause).
+- Alerts and the Analytics team window counted their "last N days" from the UTC
+  day; they now count from the business day.
+- A record with a field left undefined by a form was refused whole by Firestore
+  ("Save failed: Unsupported field value: undefined"). Such a field is now
+  simply not written.
+
+**Files:** 01-core.js, 03-dashboard-logs.js, 04-reports.js, 05-assets.js,
+06-database.js, 07-instructions.js, 08-clients.js, 09-tasks-requests.js,
+10-integrations.js, 11-settings.js, 12-exports.js (APP_BUILD v324),
+13-fieldops.js, 14-finance.js, 15-invoicing.js, 16-advances.js, 17-risks.js,
+19-vehicles.js, 26-evaluations.js, 48-qhse.js, sw.js (cache v324), min/*,
+CHANGELOG.md.
+
+**Checked:** see the release notes. Not tested on a phone.
+
+**Known limits:** the double-tap guard ignores the second tap silently on most
+forms (Daily Log says "Saving… please wait"). Drawings items deferred from v323
+(detector coverage circles, tray and conduit fill, route clash flags) are not
+in this version.
+
+---
+
 ## v323 — 2026-12-14
 Faster screens on large data, and more professional Drawings tools. Built on
 v322: needs Firestore rules v70 (from v315); v323 changes no rules, adds no

@@ -1188,7 +1188,7 @@ async function _bulkDeleteDevices(ids, label){
   if(typed === null) return;                       // cancelled
   if(String(typed).trim() !== String(ids.length)){ return toast("Confirmation did not match — nothing deleted"); }
   toast(`Deleting ${ids.length} device(s)...`);
-  const r = await runBulk("devices-delete", ids, id => fbDelete("devices", id), "Deleting");
+  const r = await runBulk("devices-delete", ids, id => bulkMust(fbDelete("devices", id)), "Deleting");
   if(!r) return;
   selectedDevices.clear();
   toast(`✓ Deleted ${r.done} device(s)` + (r.failed ? ` · ${r.failed} failed, try again` : ""));
@@ -2402,3 +2402,7 @@ function renderIncidents(){
     </table></div>`}
   </div>`;
 }
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveDevice"]);
+oneSaveWrap(["savePM"]);
+oneSaveWrap(["saveIncident"]);

@@ -393,3 +393,5 @@ function renderRisks(){
     </div>`;}).join("")}`;
 }
 Object.assign(window,{renderRisks});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["riskSave"]);

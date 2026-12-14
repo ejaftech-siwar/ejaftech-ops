@@ -1213,5 +1213,6 @@ async function autoSendTaskEmail(record){
   }
 }
 window.autoSendTaskEmail = autoSendTaskEmail;
-
-
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveWaContact"]);
+oneSaveWrap(["saveEmailContact"]);

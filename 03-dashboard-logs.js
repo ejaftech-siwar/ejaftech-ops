@@ -2477,7 +2477,17 @@ async function _dailyDeviceSync(){
   window._devEdit = null;
 }
 
-async function saveDaily(){
+// v324: one save at a time. A second tap while the first is still writing
+// (a slow network on site) used to write the same entry twice.
+let _dlSaveBusy = false;
+async function _dlOneSave(fn){
+  if(_dlSaveBusy){ toast("Saving\u2026 please wait"); return; }
+  _dlSaveBusy = true;
+  try{ return await fn(); } finally { _dlSaveBusy = false; }
+}
+function saveDaily(){ return _dlOneSave(_saveDailyRun); }
+function saveDailyAndNext(){ return _dlOneSave(_saveDailyAndNextRun); }
+async function _saveDailyRun(){
   // Specific validation messages — tell the user exactly what's missing
   if(isEmployee() && !state.profile.employeeName){
     return toast("⚠ Your account has no employee profile — contact your admin");
@@ -2663,7 +2673,7 @@ async function saveDaily(){
   // moves things only when its status or its link actually changed.
   if(typeof dailyLinkSync === "function" && _dlLinkChanged(_prevRow, savedRecord)) dailyLinkSync([savedRecord]);
 }
-async function saveDailyAndNext(){
+async function _saveDailyAndNextRun(){
   if(!dailyForm.employee||!dailyForm.project||!dailyForm.date)return toast("Required: Employee, Date, Project");
   if(!dailyForm.location)return toast("Location is required");
   if(_dlSameTime(dailyForm)) return toast("⚠ Start and end are the same time \u2014 a visit needs an end after its start");
@@ -2678,8 +2688,13 @@ async function saveDailyAndNext(){
   // Save's job; Save & Next would write it as one record with no department.
   if(projectList(dailyForm).length > 1)
     return toast("⚠ An entry split between projects is saved with Save \u2014 then add the next person");
-  if(dlCodeSplitOn(dailyForm))
-    return toast("⚠ An entry split between project codes is saved with Save \u2014 then add the next person");
+  // v324: an entry split between project codes is saved one record per code,
+  // exactly as Save does it, and the codes and hours stay on the form for the
+  // next person. Its hours must add up first, as with Save.
+  {
+    const _ce = dlCodeAllocError(dailyForm);
+    if(_ce){ window._dlMoreOpen = true; render(); return toast("⚠ " + _ce); }
+  }
   // The save-and-next path must enforce the same split rule as plain Save, or
   // it becomes the way an unbalanced entry reaches the ledger.
   {
@@ -2690,8 +2705,10 @@ async function saveDailyAndNext(){
   { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(!(await _dlOverlapGate(dailyForm, null))) return;
   // A night shift is saved one day at a time here too, so a crew entered with
-  // Save & Next is counted exactly like a person entered with Save.
-  if(isOvernight(dailyForm)){
+  // Save & Next is counted exactly like a person entered with Save. An entry
+  // split between project codes takes the same path (v324).
+  if(isOvernight(dailyForm) || dlCodeSplitOn(dailyForm)){
+    if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
     const saved = await _writeDailyPieces(dailyForm, {}, null);
     if(!saved) return;
     if(typeof dailyLinkSync === "function") dailyLinkSync(saved);
@@ -2702,7 +2719,8 @@ async function saveDailyAndNext(){
     saveDailyDraft();
     render();
     window.scrollTo({top:0, behavior:'smooth'});
-    saveToast(`Saved for ${savedEmp} \u2713 \u2014 ${_piecesSummary(saved)} \u2014 same task ready for next employee`);
+    const _nc = new Set(saved.map(r => String(r.projectCode||"").trim()).filter(Boolean)).size;
+    saveToast(`Saved for ${savedEmp} \u2713 \u2014 ${_nc > 1 ? _nc + " codes, " : ""}${_piecesSummary(saved)} \u2014 same task ready for next employee`);
     return;
   }
   // Save first
@@ -2751,7 +2769,9 @@ function bufferTaskEmail(record){
   // Fallback: if the user never clicks the final "Add Work Entry", send the
   // combined email automatically 60s after the last "Save & Add".
   _emailBufferTimer = setTimeout(flushTaskEmailBuffer, 60000);
-  toast(`📧 ${_emailBuffer.length} employee(s) queued — click "Add Work Entry" for the last one to send the combined email`);
+  // v324: a split entry is several records of one person; count people
+  const _ppl = new Set(_emailBuffer.map(e => e.employee).filter(Boolean)).size;
+  toast(`📧 ${_ppl} employee(s) queued — click "Add Work Entry" for the last one to send the combined email`);
 }
 async function flushTaskEmailBuffer(){
   if(_emailBuffer.length === 0) return;
@@ -2768,8 +2788,15 @@ async function flushTaskEmailBuffer(){
 
   // Build a combined body: shared task details + list of all employees
   const first = entries[0];
-  const names = entries.map(e=>e.employee).filter(Boolean);
+  const names = [...new Set(entries.map(e=>e.employee).filter(Boolean))];   // v324: once each, a split entry is several records
   const combined = { ...first, employee: names.join(", ") };
+  // v324: one person's entry split between codes (or over midnight) is several
+  // records; the e-mail shows the whole visit, not its first part.
+  const mine = entries.filter(e => e.employee === first.employee);
+  if(mine.length > 1){
+    combined.start = mine[0].start; combined.end = mine[mine.length - 1].end;
+    combined.duration = +mine.reduce((s, e) => s + (Number(e.duration) || 0), 0).toFixed(4);
+  }
   const body = buildEmailBodyAuto(combined);
 
   try{
@@ -2959,7 +2986,7 @@ async function purgeResolutionImagesCustom(){
     proj ? `Project: ${proj}` : ""
   ].filter(Boolean).join("\n");
   if(!await uiConfirm(`Purge images from ${candidates.length} record(s)?\n${desc}\n\nText descriptions will be kept.\nThis cannot be undone.`)) return;
-  const r = await runBulk("purge-images", candidates, rec => fbSave("daily", { ...rec, id: rec.id, resolutionImages: [] }), "Cleaning");
+  const r = await runBulk("purge-images", candidates, rec => bulkMust(fbSave("daily", { ...rec, id: rec.id, resolutionImages: [] })), "Cleaning");
   if(!r) return;
   toast(`✓ Cleaned ${r.done} record(s) — space freed` + (r.failed ? ` · ${r.failed} failed, try again` : ""));
 }
@@ -4378,3 +4405,7 @@ function renderHealthCard(){
   </div>`;
 }
 Object.assign(window,{renderHealthCard});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveOT", "saveOTAndNext"], "ot");
+oneSaveWrap(["saveTr", "saveTrAndNext"], "tr");
+oneSaveWrap(["saveLeave", "saveLeaveAndNext"], "leave");

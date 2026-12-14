@@ -353,7 +353,7 @@ function qhCalStatus(c, onDate){
   if(!due) return {k:"unknown", lb:"No due date", bg:"#ECEFF1", fg:"#455A64"};
   const d = String(onDate || qhToday());
   if(due < d) return {k:"expired", lb:"Expired " + qhFmtDate(due), bg:"#FDECEA", fg:"#C62828"};
-  const soon = new Date(d + "T00:00:00"); soon.setDate(soon.getDate() + 30);
+  const soon = new Date(d + "T00:00:00Z"); soon.setUTCDate(soon.getUTCDate() + 30);   // v324: UTC end to end, as _dateAdd
   if(due <= soon.toISOString().slice(0, 10)) return {k:"due", lb:"Due " + qhFmtDate(due), bg:"#FFF3E0", fg:"#E65100"};
   return {k:"valid", lb:"Valid to " + qhFmtDate(due), bg:"#E8F5E9", fg:"#2E7D32"};
 }
@@ -1238,3 +1238,5 @@ Object.assign(window, {QH_ITEMS, QH_KINDS, QH_STATUS, QH_GROUPS, qhKind, qhRecor
 
 // The part may load after sign-in has already set up the listeners.
 try{ if(state && state.initialized && state.profile) subscribeQhse(); }catch(e){}
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["qhSave"]);

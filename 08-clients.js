@@ -664,3 +664,7 @@ async function _refreshAllShares(manual){
 // refresh on staff app load (after data settles) + every 3 minutes while open
 setTimeout(()=>{ if(state.user&&isAdmin&&isAdmin()) _refreshAllShares(false); }, 15000);
 setInterval(()=>{ if(state.user&&isAdmin&&isAdmin()) _refreshAllShares(false); }, 180000);
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveClient"]);
+oneSaveWrap(["submitDeviceSuggestion"]);
+oneSaveWrap(["createShareLink"]);

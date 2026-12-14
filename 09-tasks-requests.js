@@ -130,7 +130,7 @@ window.clearAllNotifs=async function(){
   if(!await uiConfirm(`Delete all ${mine.length} notification(s)?`)) return;
   const ids=mine.map(n=>n.id);
   state.notifications=(state.notifications||[]).filter(x=>!ids.includes(x.id));  // optimistic
-  await runBulk("notifs-clear", ids, id => fbDelete("notifications", id), "Deleting");
+  await runBulk("notifs-clear", ids, id => bulkMust(fbDelete("notifications", id)), "Deleting");
   updateNotifBell(); openNotifPanel();
 };
 
@@ -1229,3 +1229,5 @@ window.saveSLA=async function(k,v){
   await fbSave("settings",{id:"sla",..._withoutId(cur),[k]:Math.max(1,Number(v)||cur[k])});
   saveToast("⏱ SLA target saved ✓");
 };
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["submitClientRequest"]);
