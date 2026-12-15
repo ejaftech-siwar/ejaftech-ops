@@ -85,7 +85,7 @@ function _dw3Bar(){
   const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
   const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
   document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
-    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${typeof dwHasRoof === "function" && dwHasRoof(S.d) ? b("roof", "Roof") : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${typeof dwHasRoof === "function" && dwHasRoof(S.d) ? b("roof", "Roof") : (S.d.walls || []).length && typeof dw3RoofHow === "function" ? `<button type="button" onclick="dw3RoofHow()">+ Roof</button>` : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
     <span class="dw3-sep"></span><button type="button" onclick="dw3dView('front')">Front</button><button type="button" onclick="dw3dView('back')">Back</button><button type="button" onclick="dw3dView('side')">Side</button>`;
 }
 // v317: the height the model is cut at (1.2 m unless set with the slider)
@@ -125,7 +125,10 @@ function _dw3Build(){
   const shape = p => { const sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath(); return sh; };
   const ext = (p, z0, z1, mats, opt) => {
     if(!(z1 - z0 > 0.002) || !p || p.length < 6) return null;
-    const mesh = new T.Mesh(new T.ExtrudeGeometry(shape(p), {depth:z1 - z0, bevelEnabled:false}), mats);
+    // v328: texture co-ordinates in metres, so each wall finish shows at its real size
+    const eo = {depth:z1 - z0, bevelEnabled:false};
+    if(typeof dw3hWallUV === "function") eo.UVGenerator = dw3hWallUV(z0);
+    const mesh = new T.Mesh(new T.ExtrudeGeometry(shape(p), eo), mats);
     mesh.position.z = z0; mesh.castShadow = !(opt && opt.noShadow); mesh.receiveShadow = true;
     root.add(mesh); return mesh;
   };
@@ -146,12 +149,43 @@ function _dw3Build(){
   const sides = {};
   // v319: each wall in its own colour, or its type's colour in this drawing (51-dwg-3dplus.js)
   // v326: steel cladding shows its ribs, sandwich panels their joints (53-dwg-halls.js)
-  const sideOf = r => { const c = typeof dwWallCol === "function" ? dwWallCol(r.w, d) : ((DW_WALL[r.ty] || DW_WALL.int).c3 || "#F4F1EB"), k = (r.ty === "steel" || r.ty === "sand" ? r.ty + ":" : "") + c;
-    return sides[k] || (sides[k] = (typeof dw3hWallMat === "function" && dw3hWallMat(r.ty, c)) || mat(c)); };
+  // v328: every wall type with its own finish — block courses, plaster, stone, gypsum board, concrete
+  const sideOf = r => { const c = typeof dwWallCol === "function" ? dwWallCol(r.w, d) : ((DW_WALL[r.ty] || DW_WALL.int).c3 || "#F4F1EB");
+    const brick = (r.w.col || (d.wcol && d.wcol[r.ty])) === "brick" && r.ty !== "steel" && r.ty !== "sand", k = r.ty + ":" + c + (brick ? ":brick" : "");
+    if(sides[k]) return sides[k];
+    const sm = (typeof dw3hWallMat === "function" && dw3hWallMat(r.ty, c, brick ? "brick" : "")) || mat(c);
+    if(!sm.name) sm.name = "Wall " + ((DW_WALL[r.ty] || DW_WALL.int).lb);
+    return (sides[k] = sm); };
+  top.name = "Wall tops (cut)"; glass.name = "Glass";
+  const frameMat = mat("#8E979F"); frameMat.name = "Aluminium frames";
+  // a bar along a wall: stations s0..s1 (drawing units), centred v across it, z0..z1 high
+  const bar = (r, s0, s1, v, z0, z1, wd, mt) => {
+    const L = (s1 - s0) / u; if(!(L > 0.005) || !(z1 - z0 > 0.005)) return;
+    const P = _dwaPt(r, (s0 + s1) / 2, v), g = new T.Mesh(new T.BoxGeometry(L, wd, z1 - z0), mt);
+    g.position.set(X(P[0]), Y(P[1]), (z0 + z1) / 2); g.rotation.z = Math.atan2(r.dir[1], r.dir[0]); root.add(g);
+  };
   const hOf = r => Math.min(cut, Number(r.w.h) > 0 ? Number(r.w.h) : 3);
   m.pieces.forEach(p => {
     if(p.r.ty === "glass") ext(p.poly, 0, hOf(p.r), glass, {noShadow:true});
     else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r)]);
+  });
+  // v328: a glass wall stands in aluminium frames — mullions at most 1.2 m apart,
+  // a head rail and a sill rail (none across its doors)
+  m.recs.forEach(r => {
+    if(r.ty !== "glass") return;
+    const t0 = Number.isFinite(r.ta) ? r.ta : 0, t1 = Number.isFinite(r.tb) ? r.tb : r.len, span = t1 - t0;
+    if(!(span > 0.05 * u)) return;
+    const H = hOf(r), c = (r.L - r.R) / 2, wd = Math.min(0.1, Math.max(0.04, (r.T || 0.1 * u) / u)), mw = 0.05 * u;
+    const doors = [...m.O.values()].filter(oi => oi.r === r && oi.o.k !== "win").map(oi => [oi.s0, oi.s1]).sort((p, q) => p[0] - q[0]);
+    const inDoor = s => doors.some(([a, b2]) => s > a - mw && s < b2 + mw);
+    const n = Math.max(1, Math.ceil(span / u / 1.2)), st = [];
+    for(let i = 0; i <= n; i++){ const s = t0 + span * i / n; if(!inDoor(s)) st.push(s); }
+    doors.forEach(([a, b2]) => st.push(a, b2));
+    st.forEach(s => { const s0 = Math.max(t0, Math.min(t1 - mw, s - mw / 2)); bar(r, s0, s0 + mw, c, 0, H, wd, frameMat); });
+    bar(r, t0, t1, c, H - 0.05, H, wd, frameMat);
+    let lo = t0;
+    doors.forEach(([a, b2]) => { bar(r, lo, a, c, 0, 0.05, wd, frameMat); lo = Math.max(lo, b2); });
+    bar(r, lo, t1, c, 0, 0.05, wd, frameMat);
   });
   // above doors, below and above windows; glass in the windows; door leaves
   const leafMats = {};
@@ -164,7 +198,14 @@ function _dw3Build(){
       if(win){ ext(p, 0, Math.min(sill, H), mats); ext(p, Math.min(sill + ht, H), H, mats); if(sill < H) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
       else ext(p, Math.min(ht, H), H, mats);
     });
-    if(win) return;
+    if(win){
+      // v328: the window's frame, in the middle of the wall
+      if(sill >= H) return;
+      const c = (r.L - r.R) / 2, wd = Math.min(0.08, Math.max(0.04, (r.T || 0.1 * u) / u)), fw = 0.05 * u, z1 = Math.min(sill + ht, H);
+      bar(r, oi.s0, oi.s0 + fw, c, sill, z1, wd, frameMat); bar(r, oi.s1 - fw, oi.s1, c, sill, z1, wd, frameMat);
+      bar(r, oi.s0, oi.s1, c, sill, sill + 0.05, wd, frameMat); bar(r, oi.s0, oi.s1, c, z1 - 0.05, z1, wd, frameMat);
+      return;
+    }
     leafMat = leafMat0(typeof dwDoorCol === "function" ? dwDoorCol(o) : "#B98A57");   // v317: the door's own finish
     const st = o.st || "single", sw = Number(o.sw) === -1 ? -1 : 1, vf = sw > 0 ? r.L : -r.R, lh = Math.min(ht, H);
     // v320: the leaf turns on its hinge from closed (in the wall, 0°) to fully open (90°)
@@ -259,7 +300,9 @@ function _dw3Devices(root, X, Y, mat){
   const mats = {};
   const mOf = c => mats[c] || (mats[c] = mat(c, {emissive:new T.Color(c), emissiveIntensity:0.25}));
   const dot = (x, y, z, c, s) => { const g = new T.Mesh(new T.SphereGeometry(s || 0.09, 16, 12), mOf(c)); g.position.set(X(x), Y(y), z); root.add(g); };
-  (d.items || []).forEach(it => {
+  // v328: a device on the roof (53-dwg-halls.js) is built as usual, then lifted
+  // by the roof's height under it; a camera lifts its body and keeps its view on the ground
+  const one = (it, rz) => {
     const K = dwKind(it.k); if(!K) return;
     const col = DW_SYS[K.sys].c, p = it.p || {}, x = Number(it.x) || 0, y = Number(it.y) || 0;
     // v297: real-size models (34-dwg-models.js) for racks, equipment and wall devices
@@ -303,19 +346,25 @@ function _dw3Devices(root, X, Y, mat){
       return;
     }
     if(K.cam){
-      const c = dwItemCenter(it, d), h = Number(p.h) > 0 ? Number(p.h) : 3, a = (Number(it.a) || 0) * Math.PI / 180, off = typeof dwPoCamOff === "function" ? dwPoCamOff(it, d) : 0.12;     // v310: at the end of its arm
+      const c = dwItemCenter(it, d), h = (Number(p.h) > 0 ? Number(p.h) : 3) + rz, a = (Number(it.a) || 0) * Math.PI / 180, off = typeof dwPoCamOff === "function" ? dwPoCamOff(it, d) : 0.12;     // v310: at the end of its arm
       if(typeof dw3MdCam === "function"){ const cg = dw3MdCam(it, K, col, mat); cg.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); cg.rotation.z = a; root.add(cg); }
       else {
       const body = new T.Mesh(K.cam === "fixed" ? new T.BoxGeometry(0.26, 0.1, 0.1) : new T.SphereGeometry(0.11, 18, 12), mOf(col));
       body.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); body.rotation.z = a; root.add(body);
       }
       if(S.opt.cov) _dw3Cone(root, it, c, h, X, Y);
-      return;
+      return true;
     }
     const z = DW3_CEIL.has(it.k) ? ceilOf(x, y) - 0.04 : DW3_WALL[it.k] != null ? DW3_WALL[it.k] : DW3_FLOOR[it.k] != null ? DW3_FLOOR[it.k] / 2 : 1.5;
     if(DW3_FLOOR[it.k] != null){ const h = DW3_FLOOR[it.k], g = new T.Mesh(new T.BoxGeometry(0.6, 0.6, h), mOf(col)); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g); return; }
     if(typeof dw3RtItem === "function" && dw3RtItem(root, it, col, X, Y, mat, z, ceilOf)) return;   // v314: a model for every symbol
     dot(x, y, z, col, DW3_CEIL.has(it.k) ? 0.1 : 0.08);
+  };
+  (d.items || []).forEach(it => {
+    let rz = 0; try{ rz = typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) || 0 : 0; }catch(e){ rz = 0; }
+    const n0 = root.children.length;
+    if(one(it, rz) === true || !(rz > 0)) return;
+    for(let i = n0; i < root.children.length; i++) root.children[i].position.z += rz;
   });
   if(typeof dw3MepTrays === "function") dw3MepTrays(root, X, Y, mat);
   if(typeof dw3RtConduit === "function") dw3RtConduit(root, X, Y, mat, ceilOf);                     // v314: round conduits

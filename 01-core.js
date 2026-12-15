@@ -2672,7 +2672,7 @@ window.toggleMoreSheet=function(force){
   sh.classList.toggle('open', open);
 };
 
-function toast(msg){
+function toast(msg, ms){
   const t=$("toast");
   if(!t)return;
   const s=String(msg||"");
@@ -2681,7 +2681,7 @@ function toast(msg){
   if(type==="ok"){ try{ navigator.vibrate && navigator.vibrate(14); }catch(e){} }
   t.textContent=s;t.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>t.classList.remove("show"),2800);
+  toastTimer=setTimeout(()=>t.classList.remove("show"),Number(ms)>0?Math.min(10000,Number(ms)):2800);
 }
 
 // Role helpers — 6-role system v3.0

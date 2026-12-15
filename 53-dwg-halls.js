@@ -213,9 +213,11 @@ if(typeof dwArchPropsHTML === "function"){
       if(!E || !E.sel || !obj) return h;
       let add = "";
       if(E.sel.t === "room") add = dwRoofHTML(obj);
-      else if(E.sel.t === "wall" && (obj.ty === "steel" || obj.ty === "sand")){
+      else if(E.sel.t === "wall" && DW_WALL[obj.ty] && obj.ty !== "sep"){
+        // v328: every wall type says what it is built of, and leads to its room's roof
         const T = DW_WALL[obj.ty], cur = Math.round((Number(obj.t) || 0) * 1000);
-        add = `<div class="dw-sec"><div class="dw-sh">${_dwEsc(T.lb)}</div><div class="dw-note">${_dwEsc(T.note || "")}</div>${T.ts ? `<div class="dw-sh" style="margin-top:8px">Panel thickness (mm)</div><div class="dw-chx">${T.ts.map(v => `<button type="button" class="${v === cur ? "on" : ""}" ${E.canEdit ? `onclick="dwASet('tcm',${v / 10},1)"` : "disabled"}>${v}</button>`).join("")}</div>` : ""}</div>`;
+        add = `<div class="dw-sec"><div class="dw-sh">${_dwEsc(T.lb)}</div><div class="dw-note">${_dwEsc(T.note || "")}</div>${T.ts ? `<div class="dw-sh" style="margin-top:8px">Panel thickness (mm)</div><div class="dw-chx">${T.ts.map(v => `<button type="button" class="${v === cur ? "on" : ""}" ${E.canEdit ? `onclick="dwASet('tcm',${v / 10},1)"` : "disabled"}>${v}</button>`).join("")}</div>` : ""}
+          <div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwhWallRoof(${jsArg(obj.id)})">⌂ Roof &amp; ceiling of this room</button></div></div>`;
       }
       if(!add) return h;
       const k = h.lastIndexOf(`<div class="dw-acts">`);
@@ -248,34 +250,136 @@ if(typeof dwArchSheets === "function"){
 }
 
 // ── 3D ─────────────────────────────────────────────────────────────────────
-// Grey stripes that the wall colour multiplies: ribs of a trapezoidal sheet,
-// or the joints of horizontal sandwich panels.
-function _dwhTex(kind){
-  const T = THREE, cv = document.createElement("canvas"); cv.width = 64; cv.height = 64;
-  const g = cv.getContext("2d");
-  g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, 64, 64);
+// Grey pictures that the wall colour multiplies: ribs of a trapezoidal sheet,
+// the joints of sandwich panels, false-ceiling tiles and metal strips (v326),
+// and from v328 the face of every wall type — block courses, plaster, natural
+// stone, gypsum board joints and board-formed concrete — so each type is
+// recognisable in 3D, in the 3D picture and in the textured 3D files.
+// Each finish is one tile of known real size (DW3H_FIN, metres). The wall's
+// faces carry real metres as texture co-ordinates (32-dwg-threed.js), so the
+// courses come out at their true size and line up over doors and windows.
+const DW3H_FIN = {
+  block: {w:0.8, h:0.4},   // 400 × 200 blocks, running bond: two courses
+  blockp:{w:0.8, h:0.4},
+  stone: {w:1.2, h:0.9},   // courses of 250, 350 and 300 mm
+  gyp:   {w:1.2, h:1.2},   // board joints 1.2 m apart
+  conc:  {w:1.2, h:0.9},   // 150 mm boards, form-tie holes 600 × 450
+  brick: {w:0.45, h:0.15}, // 215 × 65 bricks, 10 mm joints (a wall coloured "Red brick")
+  steel: {w:0.25, h:1},    // one rib every 250 mm
+  sand:  {w:1, h:1},       // panel joints 1 m apart, fine ribs
+  tile:  {w:0.6, h:0.6}, metal:{w:0.1, h:0.1}};
+const _dwhCv = {};
+function _dwhRnd(seed){ let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function _dwhCanvas(kind){
+  if(_dwhCv[kind]) return _dwhCv[kind];
+  const N = kind === "tile" || kind === "metal" ? 64 : 256, cv = document.createElement("canvas"); cv.width = N; cv.height = N;
+  const g = cv.getContext("2d"), R = _dwhRnd(kind.length * 7919 + kind.charCodeAt(0));
+  g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, N, N);
+  const F = DW3H_FIN[kind] || {w:1, h:1}, sx = N / F.w, sy = N / F.h;           // px per metre
+  const Y = z => N - z * sy;                                                    // canvas y of a height (bottom up)
+  const grain = (n, lo, hi, a) => { for(let i = 0; i < n; i++){ const v = Math.round(lo + R() * (hi - lo)); g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(R() * N, R() * N, 1 + R() * 2, 1 + R() * 2); } };
   if(kind === "steel"){
-    g.fillStyle = "#D9D9D9"; g.fillRect(26, 0, 6, 64); g.fillStyle = "#F2F2F2"; g.fillRect(32, 0, 14, 64); g.fillStyle = "#C8C8C8"; g.fillRect(46, 0, 5, 64);
+    // trapezoidal rib: crest, two webs, the pan between ribs
+    const px = m => m * sx;
+    g.fillStyle = "#F4F4F4"; g.fillRect(0, 0, N, N);
+    g.fillStyle = "#C9C9C9"; g.fillRect(px(0.085), 0, px(0.02), N);
+    g.fillStyle = "#FFFFFF"; g.fillRect(px(0.105), 0, px(0.04), N);
+    g.fillStyle = "#B3B3B3"; g.fillRect(px(0.145), 0, px(0.02), N);
+    g.fillStyle = "#E4E4E4"; g.fillRect(px(0.03), 0, px(0.012), N); g.fillRect(px(0.2), 0, px(0.012), N);
   } else if(kind === "sand"){
-    g.fillStyle = "#EFEFEF"; for(let x = 0; x < 64; x += 8) g.fillRect(x, 0, 1, 64);
-    g.fillStyle = "#B5B5B5"; g.fillRect(0, 0, 64, 2); g.fillStyle = "#E0E0E0"; g.fillRect(0, 2, 64, 1);
+    g.fillStyle = "#F7F7F7"; g.fillRect(0, 0, N, N);
+    g.fillStyle = "#E6E6E6"; for(let z = 0.1; z < F.h; z += 0.1) g.fillRect(0, Y(z), N, 1);   // fine ribs of the skin
+    g.fillStyle = "#9E9E9E"; g.fillRect(0, N - 3, N, 3); g.fillStyle = "#D8D8D8"; g.fillRect(0, N - 5, N, 2);   // panel joint
+  } else if(kind === "block" || kind === "blockp"){
+    const soft = kind === "blockp", J = soft ? "#ECECEC" : "#A7A7A7";
+    for(let c = 0; c < 2; c++){
+      for(let b = -1; b < 3; b++){
+        const x0 = (b * 0.4 + (c ? 0.2 : 0)) * sx, y0 = Y((c + 1) * 0.2);
+        const v = soft ? 255 : 226 + Math.round(R() * 26);
+        g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x0, y0, 0.4 * sx, 0.2 * sy);
+      }
+      g.fillStyle = J; g.fillRect(0, Y((c + 1) * 0.2), N, soft ? 1 : 3);
+      for(let b = -1; b < 3; b++){ const x = (b * 0.4 + (c ? 0.2 : 0)) * sx; g.fillRect(x, Y((c + 1) * 0.2), soft ? 1 : 3, 0.2 * sy); }
+    }
+    grain(soft ? 500 : 1400, soft ? 236 : 170, soft ? 255 : 245, soft ? 0.25 : 0.35);
+  } else if(kind === "brick"){
+    g.fillStyle = "#B4B4B4"; g.fillRect(0, 0, N, N);
+    for(let c = 0; c < 2; c++) for(let b = -1; b < 3; b++){
+      const x0 = (b * 0.225 + (c ? 0.1125 : 0)) * sx + 3, y0 = Y((c + 1) * 0.075) + 4, v = 215 + Math.round(R() * 40);
+      g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x0, y0, 0.215 * sx - 3, 0.065 * sy - 3);
+    }
+    grain(1200, 170, 250, 0.3);
+  } else if(kind === "stone"){
+    g.fillStyle = "#8F8F8F"; g.fillRect(0, 0, N, N);                         // the mortar
+    let z = 0;
+    [0.25, 0.35, 0.30].forEach(h => {
+      let x = -R() * 0.3;
+      while(x < F.w){
+        const w = 0.3 + R() * 0.35, x1 = Math.min(F.w, x + w), v = 200 + Math.round(R() * 55);
+        const X0 = Math.max(0, x) * sx + 2, X1 = x1 * sx - 2, T0 = Y(z + h) + 2, B0 = Y(z) - 2;
+        if(X1 > X0){
+          g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.fillRect(X0, T0, X1 - X0, B0 - T0);
+          g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(X0, T0, X1 - X0, 2);          // lit top edge
+          g.fillStyle = "rgba(0,0,0,0.12)"; g.fillRect(X0, B0 - 2, X1 - X0, 2);              // shaded bottom edge
+        }
+        x = x1;
+      }
+      z += h;
+    });
+    grain(2200, 150, 250, 0.3);
+  } else if(kind === "gyp"){
+    g.fillStyle = "#FDFDFD"; g.fillRect(0, 0, N, N);
+    g.fillStyle = "#DCDCDC"; g.fillRect(0, 0, 2, N);                          // board joint, taped
+    g.fillStyle = "#EEEEEE"; for(let z = 0.3; z < F.h; z += 0.3) g.fillRect(F.w * 0.5 * sx, Y(z), 2, 2);   // screw heads
+    grain(300, 238, 255, 0.2);
+  } else if(kind === "conc"){
+    g.fillStyle = "#F2F2F2"; g.fillRect(0, 0, N, N);
+    grain(2600, 185, 255, 0.28);
+    g.fillStyle = "#D2D2D2"; for(let z = 0; z < F.h; z += 0.15) g.fillRect(0, Y(z), N, 1);   // board lines
+    g.fillStyle = "#C2C2C2"; g.fillRect(0, 0, 1, N);                                         // form panel joint
+    [[0.3, 0.225], [0.9, 0.225], [0.3, 0.675], [0.9, 0.675]].forEach(([x, zz]) => {          // tie holes
+      g.fillStyle = "#8A8A8A"; g.beginPath(); g.arc(x * sx, Y(zz), 4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#B9B9B9"; g.beginPath(); g.arc(x * sx + 1, Y(zz) - 1, 2, 0, Math.PI * 2); g.fill();
+    });
   } else if(kind === "tile"){
     g.fillStyle = "#C4C7CA"; g.fillRect(0, 0, 64, 3); g.fillRect(0, 0, 3, 64);
     g.fillStyle = "#F3F3F1"; for(let i = 0; i < 40; i++) g.fillRect((i * 37) % 60 + 3, (i * 23) % 60 + 3, 1, 1);
   } else if(kind === "metal"){
     g.fillStyle = "#CFCFCF"; g.fillRect(0, 0, 64, 6);
   }
-  const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4;
+  return (_dwhCv[kind] = cv);
+}
+function _dwhTex(kind){
+  const T = THREE, t = new T.CanvasTexture(_dwhCanvas(kind)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4;
+  t.name = kind;
   return t;
 }
-// A wall's side material in 3D: steel cladding ribbed, sandwich panels jointed.
-function dw3hWallMat(ty, col){
-  if(ty !== "steel" && ty !== "sand" || typeof THREE === "undefined") return null;
+// A wall's side material in 3D: the type's finish, multiplied by the wall's colour.
+// Its texture repeats once per tile of real size, on faces whose texture
+// co-ordinates are in metres. Named after the wall type, for the 3D files.
+function dw3hWallMat(ty, col, fin0){
+  const W = typeof DW_WALL !== "undefined" && DW_WALL[ty], fin = W && W.fin && (DW3H_FIN[fin0] ? fin0 : W.fin);
+  if(!fin || typeof THREE === "undefined") return null;
   try{
-    const tex = _dwhTex(ty);
-    tex.repeat.set(ty === "steel" ? 4 : 1, 1);          // ribs at 250 mm; panels 1 m high
-    return new THREE.MeshLambertMaterial({color:new THREE.Color(col), map:tex});
+    const tex = _dwhTex(fin), F = DW3H_FIN[fin];
+    tex.repeat.set(1 / F.w, 1 / F.h);
+    const m = new THREE.MeshLambertMaterial({color:new THREE.Color(col), map:tex});
+    m.name = "Wall " + W.lb; return m;
   }catch(e){ return null; }
+}
+// Texture co-ordinates in metres for an extruded wall piece that starts z0
+// above the floor: across a face, the distance along its edge; up a face, the
+// height above the floor. Pieces of one wall then share one set of courses.
+function dw3hWallUV(z0){
+  const T = THREE, h0 = Number(z0) || 0;
+  return {
+    generateTopUV(geo, v, a, b, c){ return [a, b, c].map(i => new T.Vector2(v[i * 3], v[i * 3 + 1])); },
+    generateSideWallUV(geo, v, a, b, c, dd){
+      let ex = v[b * 3] - v[a * 3], ey = v[b * 3 + 1] - v[a * 3 + 1];
+      const L = Math.hypot(ex, ey) || 1; ex /= L; ey /= L;
+      if(ex < -1e-9 || (Math.abs(ex) <= 1e-9 && ey < 0)){ ex = -ex; ey = -ey; }   // one direction for both faces of a wall
+      return [a, b, c, dd].map(i => new T.Vector2(v[i * 3] * ex + v[i * 3 + 1] * ey, v[i * 3 + 2] + h0));
+    }};
 }
 // A profiled sheet as a solid: a flat underside and a ribbed top, across x,
 // drawn in the shape's (x, y) and extruded along its length.
@@ -376,26 +480,26 @@ function _dw3hRoof(T, root, X, Y, mat, d, R, cut, on){
   const gut = t => { const g = new T.Mesh(new T.BoxGeometry(L + 2 * ov, 0.15, 0.12), gutMat); g.position.set(0, t, zr(t) - 0.02); g.castShadow = true; grp.add(g); };
   if(gable){ gut(-a - ov - 0.06); gut(a + ov + 0.06); } else gut(-a - ov - 0.06);
   // gable ends and the high side closed in the walls' cladding
-  const clad = typeof dw3hWallMat === "function" && (R.wallTy === "steel" || R.wallTy === "sand") ? dw3hWallMat(R.wallTy, typeof dwWallCol === "function" ? dwWallCol({ty:R.wallTy}, d) : DW_WALL[R.wallTy].c3) : null;
+  const clad = typeof dw3hWallMat === "function" && R.wallTy && DW_WALL[R.wallTy] && DW_WALL[R.wallTy].fin ? dw3hWallMat(R.wallTy, typeof dwWallCol === "function" ? dwWallCol({ty:R.wallTy}, d) : DW_WALL[R.wallTy].c3) : null;
   const infMat = clad || mat(R.wallTy && DW_WALL[R.wallTy] && DW_WALL[R.wallTy].c3 || "#E4E6E3");
   const wt = Math.max(0.05, Math.min(0.3, R.wallT));
   const gShape = () => { const shp = new T.Shape(); shp.moveTo(-a, eh); shp.lineTo(a, eh); shp.lineTo(a, zr(a)); if(gable) shp.lineTo(0, zr(0)); shp.lineTo(-a, zr(-a)); shp.closePath(); return shp; };
   [-1, 1].forEach(k => {
     const geo = new T.ExtrudeGeometry(gShape(), {depth:wt, bevelEnabled:false});
     _dwhOn(T, geo, [0, 1, 0], [0, 0, 1], [1, 0, 0], [k * (L / 2) - wt / 2, 0, 0]);
-    const m = new T.Mesh(geo, [mat("#4A5565"), infMat]); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+    const m = new T.Mesh(geo, [infMat, mat("#4A5565")]); m.castShadow = true; m.receiveShadow = true; grp.add(m);
   });
   if(!gable){
     // the high side above the wall: from the eave up to the roof
     const hi = new T.Shape(); hi.moveTo(-L / 2, eh); hi.lineTo(L / 2, eh); hi.lineTo(L / 2, zr(a)); hi.lineTo(-L / 2, zr(a)); hi.closePath();
     const geo = new T.ExtrudeGeometry(hi, {depth:wt, bevelEnabled:false});
     _dwhOn(T, geo, [1, 0, 0], [0, 0, 1], [0, -1, 0], [0, a + wt / 2, 0]);
-    const m = new T.Mesh(geo, [mat("#4A5565"), infMat]); m.castShadow = true; grp.add(m);
+    const m = new T.Mesh(geo, [infMat, mat("#4A5565")]); m.castShadow = true; grp.add(m);
     if(zr(-a) - eh > 0.02){
       const lo = new T.Shape(); lo.moveTo(-L / 2, eh); lo.lineTo(L / 2, eh); lo.lineTo(L / 2, zr(-a)); lo.lineTo(-L / 2, zr(-a)); lo.closePath();
       const g2 = new T.ExtrudeGeometry(lo, {depth:wt, bevelEnabled:false});
       _dwhOn(T, g2, [1, 0, 0], [0, 0, 1], [0, -1, 0], [0, -a + wt / 2, 0]);
-      grp.add(new T.Mesh(g2, [mat("#4A5565"), infMat]));
+      grp.add(new T.Mesh(g2, [infMat, mat("#4A5565")]));
     }
   } else if(sheetZ - eh > 0.02){
     // the strip between the wall top and the eave of the sheets, along both sides
@@ -403,7 +507,7 @@ function _dw3hRoof(T, root, X, Y, mat, d, R, cut, on){
       const st = new T.Shape(); st.moveTo(-L / 2, eh); st.lineTo(L / 2, eh); st.lineTo(L / 2, sheetZ); st.lineTo(-L / 2, sheetZ); st.closePath();
       const g2 = new T.ExtrudeGeometry(st, {depth:wt, bevelEnabled:false});
       _dwhOn(T, g2, [1, 0, 0], [0, 0, 1], [0, -1, 0], [0, k * a + wt / 2, 0]);
-      grp.add(new T.Mesh(g2, [mat("#4A5565"), infMat]));
+      grp.add(new T.Mesh(g2, [infMat, mat("#4A5565")]));
     });
   }
   if(!R.frames) return;
@@ -445,6 +549,106 @@ function dwhRoofZ(d, x, y){
     return (R.sh === "gable" ? z0 + (a - Math.abs(tt)) * R.tan : z0 + (tt + a) * R.tan) + R.th + 0.035;
   }catch(e){ return 0; }
 }
+// v328: the way to a room's roof from one of its walls — the room on either
+// side of the wall's middle opens with its Roof & ceiling section.
+function dwhWallRoomOf(d, w){
+  if(!d || !w || !Array.isArray(w.a) || !Array.isArray(w.b) || typeof dwRoomOfPt !== "function") return null;
+  const u = dwUpm(d) || 1, ax = Number(w.a[0]), ay = Number(w.a[1]), bx = Number(w.b[0]), by = Number(w.b[1]), L = Math.hypot(bx - ax, by - ay);
+  if(!(L > 0)) return null;
+  const nx = -(by - ay) / L, ny = (bx - ax) / L, off = ((Number(w.t) || 0.2) / 2 + 0.3) * u;
+  // the middle first; a wall that another wall meets at its middle is tried along its length
+  for(const t of [0.5, 0.3, 0.7, 0.15, 0.85]){
+    const mx = ax + (bx - ax) * t, my = ay + (by - ay) * t;
+    for(const k of [1, -1]){ const r = dwRoomOfPt(d, mx + nx * off * k, my + ny * off * k); if(r) return r; }
+  }
+  return null;
+}
+window.dwhWallRoof = function(id){
+  const E = _dwE; if(!E || !E.d) return;
+  const w = (E.d.walls || []).find(x => x.id === id), r = dwhWallRoomOf(E.d, w);
+  if(r){ dwASelect("room", r.id); toast("Roof & ceiling is in this room's panel", 4000); return; }
+  if(E.canEdit && typeof dwSetMode === "function"){ dwSetMode("room"); toast("No room beside this wall yet: tap inside the closed space to make one, then Roof & ceiling", 6000); }
+  else toast("No room beside this wall yet — a roof belongs to a room", 4000);
+};
+window.dw3RoofHow = function(){
+  toast("To add a roof: close 3D, open Build, tap the room's name (or make one with Room), then Roof & ceiling", 7000);
+};
 function dwHasRoof(d){ return ((d && d.rooms) || []).some(r => r && (r.rf || r.cl)); }
 
-Object.assign(window, {DW_ROOF_TY, DW_ROOF_SH, DW_CEIL_TY, dwhRect, dwhGrow, dwhRoof, dwRoofQty, dwRoofHTML, dw3hWallMat, dw3hRoofs, dwhRoofZ, dwHasRoof});
+// ════════════════════════════════════════════════════════════════════════════
+//  v328 · Devices on the roof
+//  Masts, cameras, antennas, outdoor boxes and cabinets, AC outdoor units,
+//  beacons, weather stations — any device of any system can stand on the roof.
+//  "On the roof" (p.onRoof) lifts it by the roof's height under it: the top of
+//  a slab, or the steel roof at that point of its slope. Where the room has no
+//  roof drawn, the top of its walls is used, and the panel says so. A device
+//  fixed on a pole or mast follows its pole. Its height in 3D, in the 3D files,
+//  in the camera schedule, in camera coverage and at its cable ends is then
+//  "the roof + its own height".
+//  Not for ceiling devices, door sets, solar arrays (they find the roof by
+//  themselves) or lightning air terminals (always on the roof since v326).
+// ════════════════════════════════════════════════════════════════════════════
+function dwOnRoofOk(it){
+  const K = it && typeof dwKind === "function" && dwKind(it.k); if(!K) return false;
+  if(K.door || it.k === "pv_arr" || /^ugr_/.test(it.k)) return false;
+  if(typeof DW3P_ROOF !== "undefined" && DW3P_ROOF.has(it.k)) return false;
+  if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)) return false;
+  return true;
+}
+// The top of the building at a point: the roof, else the room's ceiling or
+// its walls' top. {z, how:"roof"|"walls"|""}
+function dwRoofTopAt(d, x, y){
+  try{
+    const z = typeof dwhRoofZ === "function" ? dwhRoofZ(d, x, y) : 0;
+    if(z > 0) return {z, how:"roof"};
+    const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null;
+    if(r){
+      const h = Number(r.h) > 0 ? Number(r.h) : typeof dw3pCeil === "function" ? dw3pCeil(d, x, y) : 3;
+      return {z:h, how:"walls"};
+    }
+    const u = dwUpm(d) || 1, w = typeof dwWallAt === "function" ? dwWallAt(d, x, y, 0.6 * u) : null;
+    if(w && Number(w.r.w.h) > 0) return {z:Number(w.r.w.h), how:"walls"};
+  }catch(e){}
+  return {z:0, how:""};
+}
+// How far a device is lifted because it (or the pole it is on) is on the roof.
+function dwOnRoofZ(it, d){
+  if(!it || !d) return 0;
+  const p = it.p || {};
+  let host = it;
+  if(!p.onRoof){
+    if(!p.pole) return 0;
+    host = (d.items || []).find(x => x.id === p.pole);
+    if(!host || !(host.p && host.p.onRoof)) return 0;
+  }
+  if(!dwOnRoofOk(host)) return 0;
+  return dwRoofTopAt(d, Number(host.x) || 0, Number(host.y) || 0).z;
+}
+// The device panel's "On the roof" box.
+function dwOnRoofHTML(it){
+  const E = _dwE; if(!E || !it || !dwOnRoofOk(it)) return "";
+  const d = E.d, p = it.p || {};
+  if(p.pole){
+    const host = (d.items || []).find(x => x.id === p.pole);
+    return host && host.p && host.p.onRoof ? `<div class="dw-sec"><div class="dw-note">On ${_dwEsc(host.tag || "its pole")}, which stands on the roof: its heights count from the roof (+${dwRound(dwOnRoofZ(it, d), 2)} m).</div></div>` : "";
+  }
+  const T = dwRoofTopAt(d, Number(it.x) || 0, Number(it.y) || 0);
+  const msg = !p.onRoof ? "Tick it for a device that stands on the roof — a mast, a camera, an antenna, an outdoor box or AC unit, a beacon. Its heights then count from the roof under it."
+    : T.how === "roof" ? `On the roof, ${dwRound(T.z, 2)} m above the ground here: its heights count from there.`
+    : T.how === "walls" ? `This room has no roof drawn, so its height (${dwRound(T.z, 2)} m) is used. Give the room a roof (tap its name, then Roof & ceiling) for the real height.`
+    : "";
+  return `<div class="dw-sec"><div class="dw-sh">Mounting</div><div class="dw-tgs">${_dwChkF("p.onRoof", !!p.onRoof, "On the roof")}</div>
+    ${p.onRoof && !T.how ? `<div class="dw-warn">There is no building under it: move it onto a room with a roof, or untick On the roof.</div>` : msg ? `<div class="dw-note">${msg}</div>` : ""}</div>`;
+}
+// Cable ends: on the roof, a cable reaches the device at the roof + its height.
+if(typeof _dw3RtEndZ === "function"){
+  const _dwhEndZ = _dw3RtEndZ;
+  _dw3RtEndZ = function(it, ceilOf){
+    const r = _dwhEndZ(it, ceilOf);
+    const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null;
+    if(r == null || !d) return r;
+    return r + dwOnRoofZ(it, d);
+  };
+}
+
+Object.assign(window, {DW_ROOF_TY, DW_ROOF_SH, DW_CEIL_TY, dwhRect, dwhGrow, dwhRoof, dwRoofQty, dwRoofHTML, dw3hWallMat, dw3hWallUV, DW3H_FIN, dw3hRoofs, dwhRoofZ, dwHasRoof, dwhWallRoomOf, dwOnRoofOk, dwRoofTopAt, dwOnRoofZ, dwOnRoofHTML});

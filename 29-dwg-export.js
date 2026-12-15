@@ -1027,6 +1027,7 @@ function dwBoqRows(d){
   return out;
 }
 async function dwExcel(d, fname){
+  if(typeof dwPvBind === "function") dwPvBind(d);      // v328: arrays know their drawing (automatic mounting)
   if(!await needLib("XLSX", "Excel export")) return false;
   const wb = XLSX.utils.book_new();
   let brand = "EJAF TECHNOLOGY";
@@ -1067,7 +1068,7 @@ async function dwExcel(d, fname){
   if(dwUpm(d)){
     const L = dwCovLevels(d).levels.slice().sort((a, b) => a.ppm - b.ppm);
     sheet("Coverage", "Camera coverage — " + dwCovLevels(d).std.lb, ["Camera", "Type", "Pixels", "HFOV (°)", "Height (m)"].concat(L.map(l => `${l.lb} ${l.ppm} px/m (m)`)),
-      items.filter(it => dwKind(it.k).cam).map(it => { const C = dwCamParams(it); return [it.tag || "", dwKind(it.k).lb, C.type === "fish" ? C.circ + " (circle)" : C.hpx, C.type === "fish" ? 360 : C.hfov, C.h]
+      items.filter(it => dwKind(it.k).cam).map(it => { const C = dwCamParams(it), rz = typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) : 0; return [it.tag || "", dwKind(it.k).lb, C.type === "fish" ? C.circ + " (circle)" : C.hpx, C.type === "fish" ? 360 : C.hfov, rz > 0 ? dwRound(C.h + rz, 2) : C.h]
         .concat(L.map(l => dwRound(dwCovDist(it, l.ppm, d).plan, 1))); }));
   }
   const racks = items.filter(it => dwKind(it.k).rack);
@@ -1223,6 +1224,7 @@ function dwPdfPlan(d, X){
 }
 // Build any format; returns {data, name, mime}. Used by the panel and the tests.
 async function dwBuildExport(d, bg, X){
+  if(typeof dwPvBind === "function") dwPvBind(d);      // v328: arrays know their drawing (automatic mounting)
   if(typeof dwCbReg === "function") dwCbReg(d);
   const base = dwFileBase(d);
   const opt = {paper:X.paper || d.paper || "A1", scale:Number(X.scale) || 0, bg:X.bg !== false, cov:X.cov !== false, cab:X.cab !== false,

@@ -35,18 +35,24 @@
 
 // ── Catalogue ────────────────────────────────────────────────────────────────
 // t: thickness (m). fill: how the cut is drawn. c3: colour in the 3D view.
+// v328: fin is the wall's finish in 3D (53-dwg-halls.js draws it: block
+// courses, cut stone, gypsum board joints, board-formed concrete, steel ribs,
+// sandwich panel joints), so each type looks like its material and not only
+// like a paler or darker white; note is shown in the wall's panel.
 const DW_WALL = {
-  ext:  {lb:"Exterior wall",  t:0.25, fill:"hatch", c3:"#ECE6DB"},
-  int:  {lb:"Interior wall",  t:0.20, fill:"hatch", c3:"#F4F1EB"},
-  part: {lb:"Partition",      t:0.10, fill:"light", c3:"#F8F7F4"},
-  conc: {lb:"Concrete wall",  t:0.30, fill:"cross", c3:"#D9D8D4"},
+  ext:  {lb:"Exterior wall",  t:0.25, fill:"hatch", c3:"#D9CBB0", fin:"block", note:"Concrete block masonry, 400 × 200 mm blocks in running bond"},
+  int:  {lb:"Interior wall",  t:0.20, fill:"hatch", c3:"#EEE9DF", fin:"blockp", note:"Block masonry, plastered and painted (faint courses show in 3D)"},
+  // v328: natural stone masonry — limestone in courses, as built in the region
+  stone:{lb:"Stone wall",     t:0.40, fill:"stone", c3:"#CDB78F", fin:"stone", note:"Natural stone masonry (limestone), cut stones in courses"},
+  part: {lb:"Partition",      t:0.10, fill:"light", c3:"#F7F7F3", fin:"gyp", note:"Gypsum board on a steel stud frame, boards 1.2 m wide"},
+  conc: {lb:"Concrete wall",  t:0.30, fill:"cross", c3:"#ABACA7", fin:"conc", note:"Cast-in-place concrete, board-formed, with form-tie holes"},
   // v326: halls, warehouses and hangars — single-skin profiled steel sheet on
   // girts, and insulated sandwich panels (PIR / PUR / mineral wool core)
-  steel:{lb:"Steel cladding", t:0.06, fill:"steel", c3:"#C3CAD1", note:"Profiled steel sheet (trapezoidal, ~35 mm) on steel girts"},
-  sand: {lb:"Sandwich panel", t:0.10, fill:"sand",  c3:"#E4E6E3", note:"Insulated sandwich panel, two steel skins and a PIR / mineral wool core", ts:[50, 60, 80, 100, 120, 150, 200]},
-  glass:{lb:"Glass wall",     t:0.10, fill:"glass", c3:"#A9D3F2"},
+  steel:{lb:"Steel cladding", t:0.06, fill:"steel", c3:"#A9B3BD", fin:"steel", note:"Profiled steel sheet (trapezoidal, ~35 mm) on steel girts"},
+  sand: {lb:"Sandwich panel", t:0.10, fill:"sand",  c3:"#D7DDE0", fin:"sand", note:"Insulated sandwich panel, two steel skins and a PIR / mineral wool core, panels 1 m wide", ts:[50, 60, 80, 100, 120, 150, 200]},
+  glass:{lb:"Glass wall",     t:0.10, fill:"glass", c3:"#A9D3F2", note:"Glazing in aluminium frames, mullions 1.2 m apart at most"},
   sep:  {lb:"Room separator", t:0,    fill:"none",  c3:""}};
-const DW_WALL_ORDER = ["ext", "int", "part", "conc", "steel", "sand", "glass", "sep"];
+const DW_WALL_ORDER = ["ext", "int", "stone", "part", "conc", "steel", "sand", "glass", "sep"];
 const DW_DOOR_ST = {
   single:{lb:"Single swing",      w:0.9},
   double:{lb:"Double swing",      w:1.6},
@@ -632,9 +638,9 @@ function dwContentExt(d){
 // Black, or grey when the building is only the background to the ELV design.
 function dwArchInk(d){
   return d && d.archTone === "half"
-    ? {ink:"#8E99A8", hatch:"#BAC3CD", fill:"#E3E7EC", light:"#EEF1F4", glass:"#7FA9C9", gfill:"#EEF6FC", door:"#8E99A8", arc:"#B6BFCA", steel:"#9AA5B1", sand:"#F7EFCF",
+    ? {ink:"#8E99A8", hatch:"#BAC3CD", fill:"#E3E7EC", light:"#EEF1F4", glass:"#7FA9C9", gfill:"#EEF6FC", door:"#8E99A8", arc:"#B6BFCA", steel:"#9AA5B1", sand:"#F7EFCF", stone:"#F3ECDF",
        fix:"#A3ACB8", furn:"#B3BBC6", col:"#B8C1CC", dim:"#8E99A8", grid:"#A3ACB8", txt:"#6E7A8A", sub:"#8E99A8"}
-    : {ink:"#1A1A2E", hatch:"#5F6E82", fill:"#9AA5B1", light:"#D8DDE3", glass:"#2B6CB0", gfill:"#DDEFFA", door:"#1A1A2E", arc:"#5F6E82", steel:"#3E4A59", sand:"#F4E7B0",
+    : {ink:"#1A1A2E", hatch:"#5F6E82", fill:"#9AA5B1", light:"#D8DDE3", glass:"#2B6CB0", gfill:"#DDEFFA", door:"#1A1A2E", arc:"#5F6E82", steel:"#3E4A59", sand:"#F4E7B0", stone:"#E6D8BC",
        fix:"#3E4A59", furn:"#5F6E82", col:"#3E4A59", dim:"#1A1A2E", grid:"#5F6E82", txt:"#1A1A2E", sub:"#5F6E82"};
 }
 // Dimension values: millimetres by default (ISO 129 for building drawings).
@@ -889,11 +895,12 @@ function dwArchPrims(d, opt){
       const T = DW_WALL[ty];
       // v326: steel cladding is drawn solid (a thin steel skin); a sandwich panel
       // shows its insulation core in light yellow
+      // v328: a stone wall shows a light stone colour under its hatch
       const fi = T.fill === "glass" ? C.gfill : T.fill === "light" ? C.light : T.fill === "steel" ? (C.steel || C.hatch) : T.fill === "sand" ? (fm === "none" ? "#FFFFFF" : C.sand || "#F4E7B0")
-        : fm === "solid" ? C.fill : fm === "none" || hatch ? "#FFFFFF" : C.light;
+        : T.fill === "stone" && fm !== "none" && fm !== "solid" ? (C.stone || "#E6D8BC") : fm === "solid" ? C.fill : fm === "none" || hatch ? "#FFFFFF" : C.light;
       out.push({t:"m", sub:by[ty], fi, L:"A-WALL-PATT", fillOnly:true, solid:(fm === "solid" && T.fill !== "glass") || T.fill === "steel"});
-      if(hatch && (T.fill === "hatch" || T.fill === "cross")){
-        const sp = (T.fill === "cross" ? 1.3 : 1.6) * wpm, segs = [];
+      if(hatch && (T.fill === "hatch" || T.fill === "cross" || T.fill === "stone")){
+        const sp = (T.fill === "cross" ? 1.3 : T.fill === "stone" ? 1.0 : 1.6) * wpm, segs = [];
         by[ty].forEach(p => { dwHatchSegs(p, 45, sp, segs); if(T.fill === "cross") dwHatchSegs(p, 135, sp, segs); });
         if(segs.length) out.push({t:"l", segs, st:C.hatch, lw:0.13, L:"A-WALL-PATT"});
       }

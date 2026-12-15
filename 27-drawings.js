@@ -381,7 +381,9 @@ function dwCovDist(it, ppm, d){
   if(C.type === "fish") slant = C.circ / (Math.PI * ppm);
   else slant = C.hpx / (2 * ppm * Math.tan(Math.min(179, C.hfov) * Math.PI / 360));
   const th = Number(d && d.covTh) >= 0 ? Number(d.covTh) : 1.6;
-  const dh = Math.max(0, C.h - th);
+  // v328: a camera on the roof (or on a pole on the roof) is that much higher
+  const rz = d && typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) : 0;
+  const dh = Math.max(0, C.h + rz - th);
   let plan = slant > dh ? Math.sqrt(slant * slant - dh * dh) : 0;
   if(C.rng > 0) plan = Math.min(plan, C.rng);
   return {slant, plan};
@@ -408,7 +410,9 @@ function dwCoverage(it, d){
     out.push({lvl:L[i], outer, inner, poly:null});
   }
   // v293: walls stop the view (doors, windows and glass do not)
-  const sight = out.length && (d.walls || []).length && typeof dwSightBands === "function" ? dwSightBands(d, c, a0, sweep, full, out.map(b => [b.outer, b.inner])) : null;
+  // v328: from the roof it looks over the walls below it
+  const high = typeof dwOnRoofZ === "function" && dwOnRoofZ(it, d) > 0;
+  const sight = out.length && !high && (d.walls || []).length && typeof dwSightBands === "function" ? dwSightBands(d, c, a0, sweep, full, out.map(b => [b.outer, b.inner])) : null;
   out.forEach((b, i) => { b.poly = sight ? sight[i] : dwBand(c[0], c[1], b.inner, b.outer, a0, sweep, full); });
   return out;
 }

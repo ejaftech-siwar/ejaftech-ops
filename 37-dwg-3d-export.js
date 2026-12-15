@@ -98,9 +98,12 @@ function _dw3xTris(S){
       if(!mt || mt.visible === false) continue;
       const al = mt.transparent ? (mt.opacity == null ? 1 : mt.opacity) : 1;
       if(al < 0.15) continue;                              // camera cones and other veils
-      const col = mt.color || new T.Color(0xcccccc), key = col.getHexString() + "|" + al.toFixed(2);
+      // v328: one group per colour and material name, so each wall type keeps its own
+      // name (and its finish picture, where the face has texture co-ordinates)
+      const col = mt.color || new T.Color(0xcccccc), tx = _dw3xTexOf(mt, g), key = col.getHexString() + "|" + al.toFixed(2) + "|" + (mt.name || "") + "|" + (tx ? tx.id : "");
       let G = groups.get(key);
-      if(!G){ G = {hex:col.getHexString(), c:[col.r, col.g, col.b], a:al, pos:[], nrm:[]}; groups.set(key, G); }
+      if(!G){ G = {hex:col.getHexString(), c:[col.r, col.g, col.b], a:al, nm:String(mt.name || ""), pos:[], nrm:[]}; if(tx){ G.tex = tx; G.uv = []; } groups.set(key, G); }
+      const UV = G.uv ? g.attributes.uv : null;
       const end = Math.min(cnt, gr.start + gr.count), ord = flip ? [0, 2, 1] : [0, 1, 2];
       for(let i = gr.start; i + 2 < end; i += 3){
         if(total >= DW3X_MAXV){ cut = true; break; }
@@ -113,6 +116,7 @@ function _dw3xTris(S){
           v.fromBufferAttribute(P, k[j]).applyMatrix4(M); G.pos.push(v.x, v.y, v.z);
           if(N){ n.fromBufferAttribute(N, k[j]).applyMatrix3(nm).normalize(); if(flip) n.negate(); G.nrm.push(n.x, n.y, n.z); }
           else G.nrm.push(fx / fl, fy / fl, fz / fl);
+          if(UV) G.uv.push(UV.getX(k[j]) * G.tex.rx, UV.getY(k[j]) * G.tex.ry);
           total++;
         }
       }
@@ -120,6 +124,16 @@ function _dw3xTris(S){
   });
   return {groups:[...groups.values()].filter(G => G.pos.length), verts:total, cut};
 }
+// A material's finish picture, when it has one and the face has texture
+// co-ordinates: {id, rx, ry, png()} — the repeat goes into the co-ordinates.
+function _dw3xTexOf(mt, g){
+  const t = mt && mt.map, im = t && t.image;
+  if(!im || !g.attributes || !g.attributes.uv || typeof im.toDataURL !== "function") return null;
+  const id = t.name || "tex";
+  return {id, rx:t.repeat ? t.repeat.x : 1, ry:t.repeat ? t.repeat.y : 1, png:() => { try{ const u = im.toDataURL("image/png"); return u && u.indexOf("base64,") > 0 ? _dwUnB64(u.split(",")[1]) : null; }catch(e){ return null; } }};
+}
+// A name for a layer, a material or a file: letters, digits and _ only.
+const _dw3xNm = s => String(s || "").normalize("NFKD").replace(/[^\w]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
 const _dw3xLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 
 // glTF 2.0 binary (.glb): Y up, metres, one material per colour.
@@ -133,6 +147,20 @@ function dw3xGlb(M, name){
     const pad = (4 - off % 4) % 4; if(pad){ bins.push(new Uint8Array(pad)); off += pad; }
     return views.length - 1;
   };
+  const images = [], textures = [], texIx = new Map();
+  const addRaw = (b) => {
+    views.push({buffer:0, byteOffset:off, byteLength:b.length});
+    bins.push(b); off += b.length;
+    const pad = (4 - off % 4) % 4; if(pad){ bins.push(new Uint8Array(pad)); off += pad; }
+    return views.length - 1;
+  };
+  // v328: a wall's finish picture as a texture, once per finish
+  const texOf = tx => {
+    if(texIx.has(tx.id)) return texIx.get(tx.id);
+    const png = tx.png(); let ix = null;
+    if(png && png.length){ images.push({bufferView:addRaw(png), mimeType:"image/png", name:tx.id}); textures.push({sampler:0, source:images.length - 1}); ix = textures.length - 1; }
+    texIx.set(tx.id, ix); return ix;
+  };
   M.groups.forEach((G, gi) => {
     const nv = G.pos.length / 3, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
@@ -145,13 +173,22 @@ function dw3xGlb(M, name){
     const vp = addView(P), vn = addView(N);
     acc.push({bufferView:vp, componentType:5126, count:nv, type:"VEC3", min:mn.map(Math.fround), max:mx.map(Math.fround)});
     acc.push({bufferView:vn, componentType:5126, count:nv, type:"VEC3"});
-    mats.push({name:"#" + G.hex.toUpperCase(), doubleSided:true, alphaMode:G.a < 1 ? "BLEND" : "OPAQUE",
-      pbrMetallicRoughness:{baseColorFactor:[_dw3xLin(G.c[0]), _dw3xLin(G.c[1]), _dw3xLin(G.c[2]), G.a], metallicFactor:0, roughnessFactor:0.85}});
-    prims.push({attributes:{POSITION:acc.length - 2, NORMAL:acc.length - 1}, material:gi, mode:4});
+    const pbr = {baseColorFactor:[_dw3xLin(G.c[0]), _dw3xLin(G.c[1]), _dw3xLin(G.c[2]), G.a], metallicFactor:0, roughnessFactor:0.85};
+    const at = {POSITION:acc.length - 2, NORMAL:acc.length - 1};
+    const ti = G.tex && G.uv && G.uv.length === nv * 2 ? texOf(G.tex) : null;
+    if(ti != null){
+      const U = new Float32Array(nv * 2);
+      for(let i = 0; i < nv; i++){ U[2 * i] = G.uv[2 * i]; U[2 * i + 1] = 1 - G.uv[2 * i + 1]; }    // glTF reads v from the top
+      acc.push({bufferView:addView(U), componentType:5126, count:nv, type:"VEC2"}); at.TEXCOORD_0 = acc.length - 1;
+      pbr.baseColorTexture = {index:ti};
+    }
+    mats.push({name:(G.nm ? G.nm + " " : "") + "#" + G.hex.toUpperCase(), doubleSided:true, alphaMode:G.a < 1 ? "BLEND" : "OPAQUE", pbrMetallicRoughness:pbr});
+    prims.push({attributes:at, material:gi, mode:4});
   });
   const json = {asset:{version:"2.0", generator:"Girêk Drawings"}, scene:0, scenes:[{nodes:[0]}],
     nodes:[{mesh:0, name:String(name || "Building")}], meshes:[{name:String(name || "Building"), primitives:prims}],
     materials:mats, accessors:acc, bufferViews:views, buffers:[{byteLength:off}]};
+  if(images.length){ json.images = images; json.textures = textures; json.samplers = [{magFilter:9729, minFilter:9987, wrapS:10497, wrapT:10497}]; }
   let js = new TextEncoder().encode(JSON.stringify(json));
   const jpad = (4 - js.length % 4) % 4;
   if(jpad){ const t = new Uint8Array(js.length + jpad); t.set(js); t.fill(0x20, js.length); js = t; }
@@ -167,21 +204,35 @@ function dw3xGlb(M, name){
 function dw3xObj(M, base){
   const mtl = ["# Girêk Drawings — colours of " + base + ".obj"], obj = ["# Girêk Drawings — 3D model, metres, Y up", "mtllib " + base + ".mtl"];
   const f6 = x => (Math.round(x * 1e6) / 1e6).toString();
-  let vi = 1;
+  let vi = 1, ti = 1;
+  const tex = [], texNm = new Map();
   M.groups.forEach((G, gi) => {
-    const nm = "M" + String(gi + 1).padStart(2, "0") + "_" + G.hex.toUpperCase();
+    const nm = "M" + String(gi + 1).padStart(2, "0") + "_" + (G.nm ? _dw3xNm(G.nm) + "_" : "") + G.hex.toUpperCase();
     mtl.push("", "newmtl " + nm, `Kd ${G.c.map(x => f6(x)).join(" ")}`, `Ka ${G.c.map(x => f6(x * 0.3)).join(" ")}`, "Ks 0 0 0", "illum 1", `d ${f6(G.a)}`);
+    // v328: the wall's finish picture beside the .obj, where there is one
+    const nv = G.pos.length / 3;
+    let uv = false;
+    if(G.tex && G.uv && G.uv.length === nv * 2){
+      if(!texNm.has(G.tex.id)){ const png = G.tex.png(), f = "finish_" + _dw3xNm(G.tex.id) + ".png"; if(png && png.length){ tex.push({name:f, data:png}); texNm.set(G.tex.id, f); } else texNm.set(G.tex.id, null); }
+      const f = texNm.get(G.tex.id); if(f){ mtl.push("map_Kd " + f); uv = true; }
+    }
     obj.push("", "g " + nm, "usemtl " + nm);
-    const nv = G.pos.length / 3, vs = new Array(nv), ns = new Array(nv), fs = new Array(nv / 3);
+    const vs = new Array(nv), ns = new Array(nv), fs = new Array(nv / 3), ts = uv ? new Array(nv) : null;
     for(let i = 0; i < nv; i++){
       vs[i] = `v ${f6(G.pos[3 * i])} ${f6(G.pos[3 * i + 2])} ${f6(-G.pos[3 * i + 1])}`;
       ns[i] = `vn ${f6(G.nrm[3 * i])} ${f6(G.nrm[3 * i + 2])} ${f6(-G.nrm[3 * i + 1])}`;
+      if(uv) ts[i] = `vt ${f6(G.uv[2 * i])} ${f6(G.uv[2 * i + 1])}`;
     }
-    for(let t = 0; t < nv / 3; t++){ const a = vi + 3 * t; fs[t] = `f ${a}//${a} ${a + 1}//${a + 1} ${a + 2}//${a + 2}`; }
-    obj.push(vs.join("\n"), ns.join("\n"), fs.join("\n"));
+    for(let t = 0; t < nv / 3; t++){
+      const a = vi + 3 * t, b = ti + 3 * t;
+      fs[t] = uv ? `f ${a}/${b}/${a} ${a + 1}/${b + 1}/${a + 1} ${a + 2}/${b + 2}/${a + 2}` : `f ${a}//${a} ${a + 1}//${a + 1} ${a + 2}//${a + 2}`;
+    }
+    obj.push(vs.join("\n"), ns.join("\n"));
+    if(uv){ obj.push(ts.join("\n")); ti += nv; }
+    obj.push(fs.join("\n"));
     vi += nv;
   });
-  return {obj:obj.join("\n") + "\n", mtl:mtl.join("\n") + "\n"};
+  return {obj:obj.join("\n") + "\n", mtl:mtl.join("\n") + "\n", tex};
 }
 // AutoCAD R12 DXF of 3DFACEs, in the drawing's own coordinates and units, so
 // it lands exactly on the plan's DXF. One layer per colour.
@@ -189,7 +240,8 @@ function dw3xDxf(M, S){
   const u = dwUpm(S.d) || 1, cx = S.cx || 0, cy = S.cy || 0, out = [];
   const g = (c, v) => { out.push(String(c)); out.push(String(v)); };
   const nf = x => { const r = Math.round(x * 1e4) / 1e4; return Object.is(r, -0) ? "0" : String(r); };
-  const lays = M.groups.map((G, i) => ({n:"3D-" + String(i + 1).padStart(2, "0") + "-" + G.hex.toUpperCase(), c:dwNearestAci("#" + G.hex)}));
+  // v328: the layer carries the material's name too, as 3D-03-WALL_STONE_WALL-CDB78F
+  const lays = M.groups.map((G, i) => ({n:("3D-" + String(i + 1).padStart(2, "0") + "-" + (G.nm ? _dw3xNm(G.nm).toUpperCase() + "-" : "") + G.hex.toUpperCase()).slice(0, 31), c:dwNearestAci("#" + G.hex)}));
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   const ents = [];
   M.groups.forEach((G, gi) => {
@@ -275,7 +327,7 @@ async function dw3xMake(d, kind, X){
     if(kind === "glb") return {data:new Blob([dw3xGlb(M, dwTitleOf(d))], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary", tris:M.verts / 3};
     if(kind === "obj"){
       const nm = dwFileBase(d).replace(/[^\w\- ]+/g, "_").trim() || "model", F = dw3xObj(M, nm);
-      return {data:new Blob([dw3xZip([{name:nm + ".obj", data:F.obj}, {name:nm + ".mtl", data:F.mtl}])], {type:"application/zip"}), name:base + " OBJ.zip", mime:"application/zip", tris:M.verts / 3};
+      return {data:new Blob([dw3xZip([{name:nm + ".obj", data:F.obj}, {name:nm + ".mtl", data:F.mtl}].concat(F.tex || []))], {type:"application/zip"}), name:base + " OBJ.zip", mime:"application/zip", tris:M.verts / 3};
     }
     if(kind === "dxf") return {data:dw3xDxf(M, S), name:base + ".dxf", mime:"application/dxf", tris:M.verts / 3};
     return null;

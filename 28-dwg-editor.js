@@ -1534,6 +1534,7 @@ function dwPropsItemHTML(it){
   if(typeof dwRkItemHTML === "function") parts.push(dwRkItemHTML(it));      // v307: patching, recorder, panel, PoE
   if(typeof dwCbItemHTML === "function") parts.push(dwCbItemHTML(it));      // v313: FTTH, camera mounting, gas, mantrap
   if(typeof dwCkItemHTML === "function") parts.push(dwCkItemHTML(it));      // v325: detector coverage
+  if(typeof dwOnRoofHTML === "function") parts.push(dwOnRoofHTML(it));      // v328: on the roof
   parts.push(`<div class="dw-sec"><div class="dw-sh">On the drawing</div><div class="dw-grid2">
     ${_dwFld("Rotation (°)", _dwInp("a", Number(it.a) || 0, "number"))}
     ${K.rack ? "" : _dwFld("Label", _dwSel("lp", it.lp || "br", [["br", "Below right"], ["bl", "Below left"], ["tr", "Above right"], ["tl", "Above left"], ["r", "Right"], ["l", "Left"], ["t", "Above"], ["b", "Below"]]))}</div>

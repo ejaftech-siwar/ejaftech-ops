@@ -343,7 +343,7 @@ function dwArchModeHint(){
       dwEdHint(`<span>Tap a wall to place a <b>${_dwEsc((S[o.st] || {}).lb || "")} ${E.mode === "win" ? "window" : "door"}, ${dwFmtM(o.wd)} m</b></span>${btn("Done", "dwSetMode('select')")}`);
       return true;
     }
-    case "room": dwEdHint(`<span>Tap inside a closed space — the room takes the shape of its walls</span>${btn("Done", "dwSetMode('select')")}`); return true;
+    case "room": dwEdHint(`<span>Tap inside a closed space — the room takes the shape of its walls. Its panel then has Roof &amp; ceiling.</span>${btn("Done", "dwSetMode('select')")}`); return true;
     case "dim": {
       const n = T && T.kind === "dim" ? T.pts.length / 2 : 0;
       dwEdHint(`<select onchange="_dwE.dimTy=this.value;dwEdRenderTmp()">${[["al", "Aligned"], ["h", "Horizontal"], ["v", "Vertical"]].map(([k, lb]) => `<option value="${k}" ${k === E.dimTy ? "selected" : ""}>${lb}</option>`).join("")}</select>

@@ -19,6 +19,102 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v328 — 2026-12-15
+Each wall type now looks like its material in 3D and in the 3D exports, a new
+**Stone wall** type is added, solar arrays drawn over a roofed room sit **on
+the roof** by themselves, and any outdoor device can be set **On the roof**.
+Built on v327: needs Firestore rules v70 (from v315); v328 changes no rules,
+adds no library and changes no saved data (drawings gain new optional fields
+only).
+
+**Why:** William saw that stone, glass, steel and sandwich panel walls all
+looked alike in 3D, asked where roofs are added, and sent a 3D view where five
+solar arrays stood at ground level inside a building with a slab roof. He also
+said that many systems have devices fixed on roofs. He asked for a serious
+check of the whole app.
+
+**What v327 lacked**
+- Wall types differed only by a near-white colour; only steel cladding and
+  sandwich panel had a surface pattern.
+- A solar array was a ground mount unless Flat roof or Flush was picked by
+  hand, so an array drawn over a roofed room stood inside the building.
+- Only lightning rods sat on the roof; no other device could.
+- The roof was set only from a room's panel, with no way to it from a wall or
+  from the 3D view.
+
+**Walls**
+- Every type has its own finish, drawn at real size: exterior wall = concrete
+  block 400 × 200 in running bond; interior wall = plastered block with faint
+  courses; **stone wall (new, 400 mm)** = cut limestone in courses; partition =
+  gypsum board with joints every 1.2 m; concrete wall = board-formed concrete
+  with form-tie holes; steel cladding = trapezoidal ribs; sandwich panel =
+  1 m panel joints; glass wall = glazing with aluminium mullions at 1.2 m at
+  most, a head rail and sill rails that stop at doors. Windows get a frame.
+- The base colours are now clearly apart (block beige, stone sand, concrete
+  grey, steel blue-grey, panel light grey, glass blue).
+- A wall coloured "brick" (per wall, or for all walls of a type) shows brick
+  courses; any other colour keeps the type's pattern in that colour.
+- Plan: the stone wall has its own light stone fill under a 45° hatch.
+- Exports: GLB and OBJ carry the finishes as textures (the OBJ zip holds the
+  finish_*.png pictures) and every material is named by its type ("Stone
+  wall #CDB78F"); DXF 3D layers are named by type (3D-01-WALL_STONE_WALL-…).
+
+**Roofs**
+- The wall panel has a "⌂ Roof & ceiling of this room" button that opens the
+  room on that wall; with no room yet it switches to the Room tool.
+- The 3D view shows "+ Roof" when the drawing has walls and no roof yet, and
+  says how to add one. The Room tool hint now says where Roof & ceiling is.
+
+**Solar on roofs**
+- An array's Mounting has a new first choice, "Automatic" (the default for
+  arrays that never had one picked): over a room with a flat or slab roof it
+  uses flat-roof frames on the roof; over a pitched steel roof it lies flush at
+  the roof's height and slope; elsewhere it is a ground mount. A mounting picked
+  by hand is kept as it was.
+- The array's panel and the design checks warn when a ground or carport array
+  crosses a building, when a roof array has no roof under it, or when it hangs
+  past the roof edge.
+- Height, 3D, BOQ and the Solar PV Excel sheet all use the same mounting.
+
+**Devices on roofs**
+- Every placed device (cameras, poles, antennas, outdoor boxes, AC units,
+  beacons, weather station and so on; not doors, arrays, underground items or
+  ceiling items) has "On the roof" under Mounting. Its height is then counted
+  from the roof under it (or the room's wall height when the room has no roof);
+  a device on a pole follows its pole. 3D, the 3D exports, the camera coverage
+  sheet and the coverage on the plan use the raised height.
+
+**Review fixes (faults found in v327)**
+- 3D: the gable ends and the infill strips of pitched roofs showed their large
+  faces in the dark wall-top colour; they now show the wall's own finish.
+
+**Files:** changed 01-core.js (toast can stay longer), 27-drawings.js (camera
+coverage from the roof), 28-dwg-editor.js (Mounting section), 29-dwg-export.js
+(coverage sheet, arrays' mounting in exports), 30-dwg-arch.js (wall finishes,
+stone type and hatch), 31-dwg-build.js (Room hint), 32-dwg-threed.js (finishes,
+mullions, frames, + Roof, devices on roofs), 37-dwg-3d-export.js (textures and
+names in GLB, OBJ, DXF), 53-dwg-halls.js (finish pictures, wall panel, roof
+buttons, On the roof), 54-dwg-solar.js (Automatic mounting, overlap checks),
+app.css (stone swatch), 12-exports.js (build v328), sw.js (v328),
+audit-package.js (section 10o), CHANGELOG.md, min/*.
+
+**Checked:** audit with the new section 10o; every one of the 192 item kinds
+built through its panel, plan symbol and 3D with every wall type and On the
+roof set: no errors, no blank or "NaN" values; GLB, OBJ and DXF built with
+textures and checked; every button in the app calls a function that exists.
+Manuals: three new pages in each (wall types and finishes; roofs and devices
+on the roof; solar arrays on roofs), 53 pages; cover, last page and footers
+now read v328.
+
+**Known limits:** Not tested on a phone or in a browser: the 3D view and the
+finishes were checked with a stand-in for the 3D library and the canvas. The
+finish patterns are drawn by the app (no photos), so they are a fair likeness,
+not a photographic render. A roof array is placed by its centre point: an
+array that crosses two rooms of different heights takes the height of the room
+under its centre (the check warns when part of it hangs off the roof).
+
+---
+
 ## v327 — 2026-12-14
 Drawings gets two new systems: **Drive-thru** and **Environment monitoring**
 (for data and telecom rooms), each with its own symbols, real sizes, a 3D

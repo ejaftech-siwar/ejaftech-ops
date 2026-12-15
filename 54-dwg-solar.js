@@ -175,15 +175,55 @@ DW_CABLE_BY_SYS.pv = "pv4";
 //  The array's layout
 // ════════════════════════════════════════════════════════════════════════════
 function _dwpN(v, def, lo, hi){ let x = Number(v); if(!(isFinite(x)) || v === "" || v == null) x = def; return Math.min(hi, Math.max(lo, x)); }
-// Everything about an array, in metres and degrees.
-function dwPvLay(it){
-  const p = (it && it.p) || {}, mo = DW_PV_MODE[p.mo] ? p.mo : "gnd", MO = DW_PV_MODE[mo];
+// ── v328: an array with no mounting chosen finds it ─────────────────────────
+// Until v327 such an array was a ground mount, so one drawn over a building
+// with a roof stood on the ground inside it, through its walls. Now, with
+// Mounting left on Automatic, an array whose middle is over a room with a roof
+// goes on the roof: on tilted frames on a slab or a flat steel roof, flush on
+// a pitched steel roof (at the roof's slope, facing the way it is turned);
+// elsewhere it stays a ground mount. A chosen mounting is kept as it is.
+const _dwPvDr = new WeakMap(), _dwPvAc = new WeakMap();
+function dwPvBind(d){ if(d && Array.isArray(d.items)) d.items.forEach(it => { if(it && it.k === "pv_arr") _dwPvDr.set(it, d); }); return d; }
+function _dwPvDOf(it, d){
+  if(!it || typeof it !== "object") return null;
+  if(d && Array.isArray(d.items)){ _dwPvDr.set(it, d); return d; }
+  const k = _dwPvDr.get(it); if(k && (k.items || []).indexOf(it) >= 0) return k;
+  const cand = [typeof _dwE !== "undefined" && _dwE ? _dwE.d : null, typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null];
+  for(const c of cand) if(c && Array.isArray(c.items) && c.items.indexOf(it) >= 0){ _dwPvDr.set(it, c); return c; }
+  return null;
+}
+function dwPvAutoMo(it, d){
+  const D = _dwPvDOf(it, d);
+  if(!D || typeof dwRoomOfPt !== "function" || typeof DW_ROOF_TY === "undefined" || !(D.rooms || []).length) return {mo:"gnd"};
+  const x = Number(it.x) || 0, y = Number(it.y) || 0, m = typeof dwArchModel === "function" ? dwArchModel(D) : null;
+  const sig = [x, y, Number(it.a) || 0, dwUpm(D) || 0].join("|") + "|" + D.rooms.map(r => r ? [r.id, r.x, r.y, r.rf, r.rs, r.rp, r.rdir, r.h, r.ov].join(",") : "").join(";");
+  const c = _dwPvAc.get(it);
+  if(c && c.sig === sig && c.m === m) return c.res;
+  let res = {mo:"gnd"};
+  try{
+    const r = dwRoomOfPt(D, x, y);
+    if(r && r.rf && DW_ROOF_TY[r.rf]){
+      const steel = !!DW_ROOF_TY[r.rf].steel, sh = DW_ROOF_SH[r.rs] ? r.rs : "gable";
+      res = {mo:steel && sh !== "flat" ? "flush" : "flat", room:r};
+      if(res.mo === "flush"){
+        const sl = dwPvSlope(D, x, y);
+        if(sl) res.tl = sl.a == null ? 0 : Math.max(0, sl.tilt * Math.cos(((Number(it.a) || 0) - sl.a) * Math.PI / 180));
+      }
+    }
+  }catch(e){ res = {mo:"gnd"}; }
+  _dwPvAc.set(it, {sig, m, res});
+  return res;
+}
+// Everything about an array, in metres and degrees. d (v328) is optional: it
+// is the drawing the array is in, for the automatic mounting.
+function dwPvLay(it, d){
+  const p = (it && it.p) || {}, A = DW_PV_MODE[p.mo] ? null : dwPvAutoMo(it, d), mo = A ? A.mo : p.mo, MO = DW_PV_MODE[mo];
   const M = DW_PV_MOD[p.mt] || DW_PV_MOD.n72, mt = DW_PV_MOD[p.mt] ? p.mt : "n72";
   const or = p.or === "L" ? "L" : "P";
   const nr = Math.round(_dwpN(p.nr, mo === "flush" ? 3 : 2, 1, 6)), nc = Math.round(_dwpN(p.nc, 10, 1, 200));
   const rw = mo === "flush" ? 1 : Math.round(_dwpN(p.rw, 1, 1, 60));
   const gap = _dwpN(p.gp, 20, 0, 200) / 1000;
-  const tl = _dwpN(p.tl, MO.tl, 0, 60), t = tl * Math.PI / 180;
+  const tl = _dwpN(p.tl, A && A.tl != null ? dwRound(A.tl, 1) : MO.tl, 0, 60), t = tl * Math.PI / 180;
   const ch = _dwpN(p.ch, MO.ch, 0, 6);
   const up = (or === "P" ? M.L : M.W) / 1000, ac = (or === "P" ? M.W : M.L) / 1000, th = M.T / 1000;
   const S = nr * up + (nr - 1) * gap, Wt = nc * ac + (nc - 1) * gap;
@@ -203,7 +243,7 @@ function dwPvLay(it){
   const midC = (nc - 1) * 2 * nr, endC = 4 * nr;
   const top = ch + rise + (mo === "flush" ? 0.12 : 0.16);
   const area = n * M.W * M.L / 1e6, kg = n * M.kg;
-  return {p, mo, MO, M, mt, or, nr, nc, rw, gap, tl, t, ch, up, ac, th, S, Wt, Dp, rise, pitch, pitchAuto, Dt, n, kwp, fd, nf, postsPer, rails, feet, midC, endC, top, area, kg,
+  return {p, mo, MO, auto:!!A, autoRoom:A && A.room || null, M, mt, or, nr, nc, rw, gap, tl, t, ch, up, ac, th, S, Wt, Dp, rise, pitch, pitchAuto, Dt, n, kwp, fd, nf, postsPer, rails, feet, midC, endC, top, area, kg,
     posts:nf * postsPer * rw, railLen:rails * Wt * rw};
 }
 
@@ -270,14 +310,15 @@ if(typeof dwMdPrims === "function"){
 
 // ── Properties ──────────────────────────────────────────────────────────────
 function dwPvArrHTML(it){
-  const E = _dwE, L = dwPvLay(it), p = it.p || {}, ed = E.canEdit, f = v => Math.round(v).toLocaleString("en-GB");
+  const E = _dwE, L = dwPvLay(it, E.d), p = it.p || {}, ed = E.canEdit, f = v => Math.round(v).toLocaleString("en-GB");
+  const ov = dwPvOverlap(it, E.d, L);
   const num = (fl, lb, v, ph) => _dwFld(lb, `<input type="number" inputmode="decimal" step="any" value="${_dwEsc(v == null ? "" : v)}" placeholder="${_dwEsc(ph)}" ${ed ? `onchange="dwSetP(${jsArg(fl)},this.value,1,1)"` : "disabled"}>`);
   const fds = Object.keys(DW_PV_FDN).filter(k => DW_PV_FDN[k].m.indexOf(L.mo) >= 0).map(k => [k, DW_PV_FDN[k].lb]);
   const slope = L.mo === "flush" && typeof dwhRoofZ === "function" && ed;
   const load = L.area > 0 ? (L.kg + L.railLen * 1.2) / (L.Wt * L.Dp * L.rw) : 0;
   return `<div class="dw-sec"><div class="dw-sh">Solar array</div>
     <div class="dw-grid2">${_dwFld("Module", _dwSel("p.mt", L.mt, Object.keys(DW_PV_MOD).map(k => [k, DW_PV_MOD[k].lb]), true), "w")}
-    ${_dwFld("Mounting", _dwSel("p.mo", L.mo, Object.keys(DW_PV_MODE).map(k => [k, DW_PV_MODE[k].lb]), true))}
+    ${_dwFld("Mounting", _dwSel("p.mo", DW_PV_MODE[p.mo] ? p.mo : "", [["", "Automatic — " + L.MO.lb.toLowerCase()]].concat(Object.keys(DW_PV_MODE).map(k => [k, DW_PV_MODE[k].lb])), true))}
     ${_dwFld("Foundation / fixing", _dwSel("p.fd", L.fd, fds, true))}
     ${_dwFld("Modules", _dwSel("p.or", L.or, [["P", "Portrait (long side up the slope)"], ["L", "Landscape"]], true))}
     ${num("p.nr", "Modules up the slope", p.nr, L.nr)}${num("p.nc", "Modules along a row", p.nc, L.nc)}
@@ -286,6 +327,8 @@ function dwPvArrHTML(it){
     ${L.rw > 1 ? num("p.rp", "Row pitch, front to front (m)", p.rp, dwRound(L.pitchAuto, 2)) : ""}
     ${num("p.gp", "Gap between modules (mm)", p.gp, 20)}</div>
     ${slope ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwPvOnSlope()">⟋ Lay it on the roof slope</button>` : ""}
+    ${L.auto && L.autoRoom ? `<div class="dw-note">On the roof of ${_dwEsc(dwRoomLabel(L.autoRoom) || "the room")}, found by itself (Mounting: Automatic).</div>` : ""}
+    ${ov ? `<div class="dw-warn">${_dwEsc(ov.t)} ${_dwEsc(ov.m)}</div>` : ""}
     <div class="dw-kv"><div><span>Modules</span><b>${L.n} (${L.rw > 1 ? L.rw + " × " : ""}${L.nr} × ${L.nc})</b></div>
       <div><span>Peak power</span><b>${dwRound(L.kwp, 2)} kWp</b></div>
       <div><span>Table</span><b>${dwRound(L.Wt, 2)} × ${dwRound(L.S, 2)} m, top ${dwRound(L.top, 2)} m</b></div>
@@ -338,7 +381,7 @@ window.dwPvOnSlope = function(){
 
 // ── BOQ: what one array is made of ──────────────────────────────────────────
 function dwPvArrBoq(it, d, add){
-  const L = dwPvLay(it), sys = DW_SYS.pv.lb, M = L.M, p = it.p || {};
+  const L = dwPvLay(it, d), sys = DW_SYS.pv.lb, M = L.M, p = it.p || {};
   add("pvmod|" + L.mt + "|" + (p.m || ""), ["", `PV module ${M.lb}, ${M.L} × ${M.W} × ${M.T} mm`, p.m || "", sys, "No.", L.n]);
   const rail = L.mo === "flush" ? "Aluminium rail for roof mounting" : "Aluminium / galvanised steel rail (purlin)";
   add("pvrail|" + L.mo, ["", rail, "", sys, "m", dwRound(L.railLen, 1)]);
@@ -375,10 +418,10 @@ if(typeof dwArchSheets === "function"){
     try{
       const A = (d.items || []).filter(it => it.k === "pv_arr");
       if(!A.length) return;
-      const rows = A.map(it => { const L = dwPvLay(it);
+      const rows = A.map(it => { const L = dwPvLay(it, d);
         return [it.tag || "", L.M.lb, L.or === "P" ? "Portrait" : "Landscape", `${L.rw > 1 ? L.rw + " × " : ""}${L.nr} × ${L.nc}`, L.n, dwRound(L.kwp, 2), dwRound(L.tl, 1), L.MO.lb, DW_PV_FDN[L.fd].lb,
           dwRound(L.ch, 2), L.rw > 1 ? dwRound(L.pitch, 2) : "", `${dwRound(L.Wt, 2)} × ${dwRound(L.Dt, 2)}`, dwRound(L.area, 1), Math.round(L.kg)]; });
-      const tot = A.reduce((s, it) => { const L = dwPvLay(it); s.n += L.n; s.k += L.kwp; return s; }, {n:0, k:0});
+      const tot = A.reduce((s, it) => { const L = dwPvLay(it, d); s.n += L.n; s.k += L.kwp; return s; }, {n:0, k:0});
       rows.push(["Total", "", "", "", tot.n, dwRound(tot.k, 2), "", "", "", "", "", "", "", ""]);
       sheet("Solar PV", "Solar PV arrays (typical sizes — the data sheets, the structural design and a yield tool decide)", ["Tag", "Module", "Orientation", "Rows × up × along", "Modules", "kWp", "Tilt (°)", "Mounting",
         "Foundation / fixing", "Lowest edge (m)", "Row pitch (m)", "Field (m)", "Module area (m²)", "Module weight (kg)"], rows);
@@ -501,7 +544,7 @@ function _dwpModMesh(K, mt, or, up, ac, th){
 function _dwpBeam(K, g, x, y, z, dx, dy, dz, c){ return K.box(g, x, y, z, dx, dy, dz, c); }
 // The array, in metres; local x = depth with the low edge at +x.
 function _dw3PvArray(K, it, d, X0, Y0){
-  const L = dwPvLay(it), g = new THREE.Group();
+  const L = dwPvLay(it, d), g = new THREE.Group();
   const steel = "#A9B1B8", galv = "#B7BEC4", alu = "#C5CBD0", conc = "#B9B6AE", dark = "#5D6670";
   const hd = L.Dt / 2, hw = L.Wt / 2, tc = Math.cos(L.t), ts = Math.sin(L.t);
   const slab = L.n > 1400;                                 // a very big field: one textured slab per table
@@ -748,9 +791,52 @@ function _dw3PvModel(K, it){
     default: return _dw3PvBox(K, D, W, H, it.k, n);
   }
 }
+// v328: an array that stands across a building it is not on, or hangs past
+// the roof it is on. Samples its corners, edge middles and middle.
+// Answers null, or {t, m, x, y}.
+function dwPvOverlap(it, d, L0){
+  try{
+    if(!it || it.k !== "pv_arr" || !d || !dwUpm(d) || !((d.walls || []).length || (d.rooms || []).length)) return null;
+    const L = L0 || dwPvLay(it, d), F = typeof dwFoot === "function" ? dwFoot(it, d) : null; if(!F) return null;
+    const a = F.a * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), m = typeof dwArchModel === "function" ? dwArchModel(d) : null;
+    const pts = [];
+    [-0.95, 0, 0.95].forEach(i => [-0.95, 0, 0.95].forEach(j => pts.push([F.x + ca * i * F.hd - sa * j * F.hw, F.y + sa * i * F.hd + ca * j * F.hw])));
+    const inWall = (x, y) => !!(m && m.full && m.full.some(q => typeof _dwaInPoly === "function" && _dwaInPoly(x, y, q.poly)));
+    const roofOn = L.mo === "flat" || L.mo === "flush";
+    let bld = 0, noRoof = 0, room = null;
+    pts.forEach(([x, y]) => {
+      const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null, z = typeof dwhRoofZ === "function" ? dwhRoofZ(d, x, y) : 0;
+      if(r || inWall(x, y)){ bld++; if(r && !room) room = r; }
+      if(!(z > 0)) noRoof++;
+    });
+    const nm = room ? dwRoomLabel(room) || "the building" : "the building", tag = it.tag || "This array";
+    if(!roofOn && bld) return {x:F.x, y:F.y, t:`${tag} stands across ${nm} on the ground.`,
+      m:bld === pts.length ? "In 3D it goes through the building. Set Mounting to Automatic, or choose a roof mounting, to put it on the roof." : "Part of it goes through the walls: move it off the building, or move it onto the roof and set Mounting to Automatic."};
+    if(roofOn && noRoof === pts.length) return {x:F.x, y:F.y, t:`${tag} has no roof under it.`,
+      m:"Give the room a roof (tap its name, then Roof & ceiling), or move the array onto a roof."};
+    if(roofOn && noRoof) return {x:F.x, y:F.y, t:`${tag} hangs past the edge of the roof.`,
+      m:"Move it fully onto the roof, or make it smaller."};
+  }catch(e){}
+  return null;
+}
+if(typeof dwClashes === "function"){
+  const _dwpClashes = dwClashes;
+  dwClashes = function(d){
+    const out = _dwpClashes.apply(this, arguments);
+    try{
+      dwPvBind(d);
+      (d.items || []).filter(it => it.k === "pv_arr").forEach(it => {
+        const o = dwPvOverlap(it, d); if(!o) return;
+        const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, o.x, o.y) : null;
+        out.push({k:"check", x:o.x, y:o.y, ids:[it.id], t:o.t, m:o.m, n:out.length + 1, room:r ? dwRoomLabel(r) : ""});
+      });
+    }catch(e){}
+    return out;
+  };
+}
 // The height under an array: the ground, the roof, or the room's ceiling.
 function dwPvBaseZ(it, d){
-  const L = dwPvLay(it), x = Number(it.x) || 0, y = Number(it.y) || 0;
+  const L = dwPvLay(it, d), x = Number(it.x) || 0, y = Number(it.y) || 0;
   if(L.mo === "gnd" || L.mo === "cp") return 0;
   const u = typeof dwUpm === "function" ? dwUpm(d) : 0;
   if(L.mo === "flush" && u){
@@ -790,4 +876,4 @@ if(typeof dw3MdItem === "function"){
 
 // Answers when the whole Drawings part, up to this file, has loaded.
 function _dwSolarReady(){ return true; }
-Object.assign(window, {DW_PV_MOD, DW_PV_MODE, DW_PV_FDN, dwPvLay, dwPvArrHTML, dwPvSlope, dwPvArrBoq, dwPvCalcDefaults, dwPvCalc, dwPvCalcBody, dwPvCalcResult, dwPvCalcRows, dwPvBaseZ, _dwSolarReady});
+Object.assign(window, {DW_PV_MOD, DW_PV_MODE, DW_PV_FDN, dwPvLay, dwPvArrHTML, dwPvSlope, dwPvArrBoq, dwPvCalcDefaults, dwPvCalc, dwPvCalcBody, dwPvCalcResult, dwPvCalcRows, dwPvBaseZ, dwPvAutoMo, dwPvBind, dwPvOverlap, _dwSolarReady});

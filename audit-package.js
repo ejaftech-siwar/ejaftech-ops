@@ -1281,6 +1281,49 @@ head("10n. DRIVE-THRU · ENVIRONMENT MONITORING (v327)");
   } else bad("the v327 drawings modules are missing", "dwDtLane or dwEnvPorts is not defined");
 }
 
+/* ── 10o. WALL FINISHES · ROOFS · ON-ROOF DEVICES (v328) ─────────────── */
+// v328: each wall type looks like its material (a finish drawn at real size,
+// plus a new stone type), solar arrays over a roofed room sit on the roof by
+// themselves, and devices can be set On the roof.
+head("10o. WALL FINISHES · ROOFS · ON-ROOF DEVICES (v328)");
+{
+  const arch = read("30-dwg-arch.js"), halls = read("53-dwg-halls.js"), th = read("32-dwg-threed.js"), x3 = read("37-dwg-3d-export.js"), ed = read("28-dwg-editor.js");
+  check(!/\[mat\("#4A5565"\), infMat\]/.test(halls) && (halls.match(/\[infMat, mat\("#4A5565"\)\]/g) || []).length === 4,
+        "pitched roof gable ends and infill strips show the wall's finish on their faces, not the dark cut colour (v328)", "a gable or infill face still uses the cut colour");
+  check(/UVGenerator = dw3hWallUV\(/.test(th) && /TEXCOORD_0/.test(x3) && /map_Kd/.test(x3) && /finish_/.test(x3) && /dwOnRoofHTML\(it\)/.test(ed),
+        "3D walls carry their finish in metres, the GLB and OBJ exports keep it as a texture, and every item's panel has On the roof (v328)", "a v328 wiring is missing");
+  if(ctx && vm.runInContext("typeof dwOnRoofZ", ctx) === "function" && vm.runInContext("typeof dwPvAutoMo", ctx) === "function"){
+    try {
+      const r = vm.runInContext(`(function(){
+        const T = DW_WALL_ORDER.filter(k => k !== "sep"), c3 = T.map(k => DW_WALL[k].c3);
+        const fin = T.filter(k => k !== "glass").every(k => DW3H_FIN[DW_WALL[k].fin]);
+        const D = {id:"aud-roof", upm:1, scale:50, items:[], walls:[], opens:[], rooms:[], cols:[], fx:[], cables:[], zones:[], notes:[]};
+        const W = (id, a, b, ty) => D.walls.push({id, a, b, ty, t:DW_WALL[ty].t, h:3});
+        W("w1", [0,0], [20,0], "ext"); W("w2", [20,0], [20,10], "stone"); W("w3", [20,10], [0,10], "conc"); W("w4", [0,10], [0,0], "glass"); W("w5", [10,0], [10,10], "part");
+        D.rooms.push({id:"r1", x:5, y:5, nm:"Office", no:"01", h:3, rf:"slab"}, {id:"r2", x:15, y:5, nm:"Hall", no:"02", h:3, rf:"sheet", rs:"gable"});
+        D.items.push({id:"a1", k:"pv_arr", x:5, y:5, a:0, p:{nc:4}}, {id:"a2", k:"pv_arr", x:30, y:5, a:0, p:{nc:4}}, {id:"a3", k:"pv_arr", x:5, y:5, a:0, p:{mo:"gnd", nc:4}},
+          {id:"a4", k:"pv_arr", x:15, y:5, a:-90, p:{nc:4, nr:2}},
+          {id:"c1", k:"cam_bullet", x:4, y:4, a:0, p:{h:3, onRoof:true}}, {id:"p1", k:"pole", x:6, y:6, a:0, p:{onRoof:true, ph:3}},
+          {id:"c2", k:"cam_bullet", x:6, y:6, a:0, p:{h:3, pole:"p1"}}, {id:"c3", k:"cam_bullet", x:30, y:30, a:0, p:{h:3}});
+        const I = id => D.items.find(i => i.id === id);
+        const room = dwhWallRoomOf(D, D.walls[0]);
+        return {n:T.length, stone:!!DW_WALL.stone && DW_WALL.stone.fill === "stone" && T.includes("stone"), uniq:new Set(c3).size === c3.length, fin,
+          mo:[dwPvLay(I("a1"), D).mo, dwPvLay(I("a2"), D).mo, dwPvLay(I("a3"), D).mo, dwPvLay(I("a4"), D).mo],
+          z1:Math.round(dwPvBaseZ(I("a1"), D) * 10) / 10, ov:[!!dwPvOverlap(I("a3"), D), !dwPvOverlap(I("a2"), D)],
+          cz:[dwOnRoofZ(I("c1"), D) > 3, dwOnRoofZ(I("c2"), D) > 3, dwOnRoofZ(I("c3"), D) === 0],
+          ok:[dwOnRoofOk(I("c1")), !dwOnRoofOk(I("a1"))], room:room && room.id,
+          cov:dwCovDist(I("c1"), 62, D).plan < dwCovDist(I("c3"), 62, D).plan};
+      })()`, ctx);
+      check(r.stone && r.n === 8 && r.uniq && r.fin,
+            "8 wall types, each with its own 3D colour and finish, including the new stone wall (v328)", "a wall type has no finish, shares a colour, or stone is missing", JSON.stringify(r));
+      check(r.mo.join() === "flat,gnd,gnd,flush" && r.z1 > 3 && r.ov[0] && r.ov[1],
+            "an array over a slab roof goes on the roof by itself (flush on a pitched steel roof), one in the open stays on the ground, a ground mount picked by hand is kept and flagged for crossing the building (v328)", "a solar array is not placed on the roof or not flagged", JSON.stringify(r));
+      check(r.cz.every(Boolean) && r.ok.every(Boolean) && r.cov && r.room === "r1",
+            "a camera set On the roof, and one on a pole on the roof, are raised by the roof height and see less ground under them; a ground camera is not; a wall finds its room for Roof & ceiling (v328)", "an on-roof device is not raised", JSON.stringify(r));
+    } catch(e){ bad("the v328 drawings check could not run", e.message); }
+  } else bad("the v328 drawings functions are missing", "dwOnRoofZ or dwPvAutoMo is not defined");
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
