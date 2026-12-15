@@ -19,6 +19,113 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v329 — 2026-12-15
+Drawings gain two new systems: **Site & landscape** (lawns, farms, orchards,
+paving, trees, hedges, planters, fountains, pools, fences and gates) and
+**Car park** (parking bays with cars, carports with sheet, membrane or solar
+roofs, and street light poles). Cameras, lights, solar arrays and other
+devices can now be fixed on a carport's roof, under it, or on its columns.
+Built on v328: needs Firestore rules v70 (from v315); v329 changes no rules,
+adds no library and changes no saved data (drawings gain new item kinds and
+optional fields only).
+
+**Why:** William said that his sites often have open spaces, farms, trees and
+fountains, and that some sites are only car parks with carports where cameras,
+solar and other systems are mounted. He asked for it to be realistic and for a
+check for faults.
+
+**What v328 lacked**
+- No ground items at all: no lawn, farm, orchard, paving, asphalt, path, site
+  boundary, tree, hedge, fountain, pool or fence.
+- No parking bays and no carport structure: "Carport" existed only as a solar
+  mounting, with no columns, beams or roof to fix anything to.
+- No street light pole; a device could not sit on a carport roof, under it or
+  on its column.
+- A large area drawn late would cover the cables and devices under it.
+
+**Site & landscape (system "Site & landscape", layer L-SITE)**
+- Area: grass, soil, farm in rows, orchard, sand, gravel, asphalt, interlock
+  paving, concrete, footpath or site boundary, with length × width, kerb and
+  irrigation (spray or drip). The BOQ gives m², kerb m and irrigation; a farm
+  gives its rows, an orchard its trees at the chosen spacing.
+- Trees: date palm, fan palm, olive, eucalyptus, cypress, pine, citrus and
+  shade tree, each with its own height and canopy in 3D. One tree item can be
+  a row of trees ("Trees in a row" and "Spacing"): each tree is drawn, counted
+  and checked at its own place. Shrubs, hedges (4 types), planters.
+- Fountain (tiered, jet, square basin, wall fountain) with pump and lighting
+  notes; pool, pond or reflecting pool.
+- Fence (chain-link, welded mesh, palisade, block wall, wall with railing,
+  razor wire on top) with posts or piers at 2.5–3 m; gates (sliding 6 m and
+  8 m, swing, pedestrian) with motor where sliding.
+- Areas, pools and bays are drawn under everything else on the plan, in the
+  PDF and DXF, and are picked last, so cables and devices on them stay on top
+  and clickable. A site boundary is picked by its line only.
+
+**Car parks & carports (system "Car park", layer C-PARKING)**
+- Parking bays: count, one or two rows with a drive aisle, bay width and
+  depth, accessible bays, EV bays, wheel stops, line marking metres and cars
+  shown (optional, with how many bays are taken).
+- Carport: single cantilever (columns at the back), double cantilever T
+  (columns in the middle) or four-post, roof of
+  steel sheet, tensile membrane or solar PV, over n bays, with clearance, tilt
+  and column spacing. The BOQ gives columns, steel kg (typical), roof m²,
+  purlins, downpipes and, for solar, modules and kWp. Solar modules sit in the
+  middle of the roof slope; on a cantilever carport the downpipes run under the
+  end rafters and down the end columns, so nothing stands in front of the bays.
+- Street light pole: 4, 6, 8, 10 and 12 m, single, double or mast heads, with
+  its load in the electrical load list.
+- 3D: real models for every new item (cars in the bays, the carport frame and
+  roof, PV modules on the solar roof, trees, fountains with water, fences and
+  gates). Big orchards and drawings with many trees use simpler trees so the
+  3D view stays smooth.
+
+**Devices on carports**
+- "On the roof" over a carport puts the device on the carport roof (a camera,
+  antenna or beacon on top; a light under the roof hangs at the underside).
+- A solar array drawn over a carport with a sheet roof lies flush on it, at
+  its height and tilt, when its mounting is Automatic.
+- A device within 1.5 m of a carport column gets "Fix to the column": it moves to
+  the column face at a sensible height (cameras up to 0.3 m under the roof).
+
+**Design checks (new)**
+- Carport crossing a building, clearance under 2.2 m, a column standing inside
+  a bay, a tree growing into a carport roof or standing in front of a camera
+  (within 20 m), a device or array on a membrane roof, a pole or tree in the
+  middle of a bay, and a fountain, pool, bays or pole inside a building.
+
+**Review fixes (faults found in v328/v327)**
+- BOQ: quantities summed over several items could show long decimals
+  (0.30000000000000004); now rounded to 3 places.
+- Drive-thru (v327): the lane was drawn after its loops and speaker post and
+  covered them on the plan and in the PDF; the lane now sits under them.
+- 3D: the view was framed on item centres only, so a large item near the edge
+  could be cut off; it now frames each item's full size.
+- 3D (v328): a camera set On the roof hung in the air at its height above the
+  roof; it now stands on a mast with a base plate on the roof.
+
+**Files:** new 57-dwg-site.js; changed 01-core.js (module list), README.md,
+28-dwg-editor.js (ground layer, picking), 29-dwg-export.js (ground first in
+PDF/DXF, BOQ rounding), 32-dwg-threed.js (carport ceiling, 3D framing, camera mast on a roof),
+12-exports.js (build v329), sw.js (v329, new file), build-min.js,
+audit-package.js (section 10p), CHANGELOG.md, min/*.
+
+**Checked:** audit with the new section 10p (sizes, BOQ, checks, carport
+heights, 3D of all 13 new kinds); every one of the 204 item kinds built
+through its panel, plan symbol, BOQ, Excel sheets, design checks and 3D, on
+the ground and On the roof, next to a carport and a roofed hall: no errors, no
+blank or "NaN" values; 3D built with the real three.js library in Node and
+drawn to pictures to look at (the manual's pictures are these renders).
+Manuals: new pages for site & landscape, car parks & carports, and devices on
+carports; cover, last page and footers now read v329.
+
+**Known limits:** Not tested on a phone or in a browser. Sizes, steel weights
+and tree heights are typical values; the carport structure, its foundations,
+walls and pools must be designed by a structural engineer. Cars in the 3D view
+are simple shapes. An orchard of more than 250 trees shows only some of them
+in 3D (the BOQ still counts every tree).
+
+---
+
 ## v328 — 2026-12-15
 Each wall type now looks like its material in 3D and in the 3D exports, a new
 **Stone wall** type is added, solar arrays drawn over a roofed room sit **on

@@ -25,6 +25,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `firestore-rules-v70.rules` — the security rules this version expects (since v315)
   (paste into Firebase console › Firestore › Rules). `firestore-rules-v69.rules` stays
   as the rollback: with v69 only the QHSE / ISO tab stops working.
+- `57-dwg-site.js` — Drawings: site & landscape and car parks / carports (since v329),
+  loaded with the other drawing modules.
 - `48-qhse.js`, `49-qhse-pack.js` — QHSE / ISO records, dashboard and audit pack
   (since v315), loaded when the QHSE tab is first opened.
 

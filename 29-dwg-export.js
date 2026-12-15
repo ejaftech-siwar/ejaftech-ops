@@ -496,17 +496,21 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   const sysOn = s => !V.sys || V.sys[s] !== false;
   P.clip(A.x, A.y, A.w, A.h);
   if(o.bg !== false) dwPaintBg(P, d, bg, xf, A, {hide:V.lay});
+  // v329: ground areas, pools and parking bays first, under the walls, cables and devices
+  const under = it => { const K = dwKind(it.k); return !!(K && K.under); };
+  const paintItem = it => {
+    if(!sysOn(dwSysOf(it))) return;
+    const st = o.status ? DW_MARK[dwStatusOf(d.id, it.id)].c : null;
+    dwPaintPrims(P, dwItemPrims(it, d, {color:st || undefined, label:o.lbl !== false}), xf);
+  };
+  (d.items || []).filter(under).forEach(paintItem);
   if(o.arch !== false && typeof dwArchPrims === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwPaintPrims(P, dwArchPrims(d, {view:V, hatch:true}), xf); }
   if(V.zones !== false) (d.zones || []).forEach(z => dwPaintPrims(P, dwZonePrims(z, d), xf));
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && K.cam && sysOn("cctv") && !(it.p && it.p.nocov)) dwPaintPrims(P, dwCovPrims(it, d), xf); });
   if(V.det && dwUpm(d) && sysOn("fa") && typeof dwDetCovPrims === "function") (d.items || []).forEach(it => dwPaintPrims(P, dwDetCovPrims(it, d), xf));   // v325
   if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf));
   if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf); });
-  (d.items || []).forEach(it => {
-    if(!sysOn(dwSysOf(it))) return;
-    const st = o.status ? DW_MARK[dwStatusOf(d.id, it.id)].c : null;
-    dwPaintPrims(P, dwItemPrims(it, d, {color:st || undefined, label:o.lbl !== false}), xf);
-  });
+  (d.items || []).filter(it => !under(it)).forEach(paintItem);
   if(V.notes !== false) (d.notes || []).forEach(n => dwPaintPrims(P, dwNotePrims(n, d), xf));
   P.unclip();
 }
@@ -1023,7 +1027,8 @@ function dwBoqRows(d){
   Object.keys(ct).forEach(k => out.push(["", clb[k], cm[k] || ((d.cat || {})[k] || {}).m || "", "Cabling", "m", Math.ceil(ct[k])]));
   if(typeof dwMepBoq === "function") dwMepBoq(d, add);
   if(typeof dwCbBoq === "function") dwCbBoq(d, add);         // v313: accessories counted per link
-  out.forEach((r, i) => { r[0] = i + 1; });
+  // v329: quantities added up from several items keep 3 decimals (no 405.20000000000005)
+  out.forEach((r, i) => { r[0] = i + 1; if(typeof r[5] === "number" && isFinite(r[5])) r[5] = Math.round(r[5] * 1000) / 1000; });
   return out;
 }
 async function dwExcel(d, fname){

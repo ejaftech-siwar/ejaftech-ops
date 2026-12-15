@@ -139,7 +139,7 @@ function dwEdBuild(){
   <div class="dw-stage" id="dwStage">
     <svg id="dwSvg" xmlns="${DW_SVGNS}" class="dw-svg">
       <g id="dwV">
-        <g id="dwBg"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
+        <g id="dwBg"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
       </g>
     </svg>
     <div class="dw-hint" id="dwHint" aria-live="polite"></div>
@@ -155,7 +155,7 @@ function dwEdBuild(){
   <div class="dw-tools" id="dwTools"></div>`;
   document.body.appendChild(el);
   const svg = el.querySelector("#dwSvg");
-  E.els = {root:el, svg, v:el.querySelector("#dwV"), bg:el.querySelector("#dwBg"), arch:el.querySelector("#dwArch"), zones:el.querySelector("#dwZones"),
+  E.els = {root:el, svg, v:el.querySelector("#dwV"), bg:el.querySelector("#dwBg"), arch:el.querySelector("#dwArch"), under:el.querySelector("#dwUnder"), zones:el.querySelector("#dwZones"),
     cov:el.querySelector("#dwCov"), tray:el.querySelector("#dwTray"), cab:el.querySelector("#dwCab"), items:el.querySelector("#dwItems"), notes:el.querySelector("#dwNotes"),
     sel:el.querySelector("#dwSel"), tmp:el.querySelector("#dwTmp"), panel:el.querySelector("#dwPanel"), tools:el.querySelector("#dwTools"),
     hint:el.querySelector("#dwHint"), sbar:el.querySelector("#dwSbar"), stage:el.querySelector("#dwStage")};
@@ -227,6 +227,7 @@ function dwEdApplyView(){
   // of 1-pixel texts cost a phone more than everything else on screen.
   if(E.bgTxtH) E.els.bg.classList.toggle("dw-notxt", E.s * E.bgTxtH < 3);
   E.els.items.classList.toggle("dw-nolbl", E.s * dwTxtH(E.d) * (E.boost || 1) < 6);
+  if(E.els.under) E.els.under.classList.toggle("dw-nolbl", E.s * dwTxtH(E.d) * (E.boost || 1) < 6);
   if(typeof dwArchRender === "function") dwArchRender();
   if(typeof dwSpCull === "function") dwSpCull();       // v302: tiles off screen are hidden
   dwEdScaleBar();
@@ -365,10 +366,15 @@ function dwEdRenderContent(){
   if(E.els.tray) E.els.tray.innerHTML = V.tray !== false && typeof dwMepTrayPrims === "function" ? (d.trays || []).map(t => `<g data-t="${_dwEsc(t.id)}">${dwMepTrayPrims(t, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
   E.els.cab.innerHTML = V.cab ? d.cables.filter(c => dwCabOn(c, d, V)).map(c => `<g data-c="${_dwEsc(c.id)}">${dwCablePrims(c, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
   const Db = _dwDb();
-  E.els.items.innerHTML = d.items.filter(it => _dwSysOn(dwSysOf(it))).map(it => {
+  // v329: ground areas, pools and parking bays lie under the walls, cables and devices
+  const _under = it => { const Kd = dwKind(it.k); return !!(Kd && Kd.under); };
+  const _itemSvg = it => {
     const st = V.status ? DW_MARK[dwStatusOf(d.id, it.id)].c : null;
     return `<g data-i="${_dwEsc(it.id)}">${dwItemPrims(it, Db, {color:st || undefined, label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`;
-  }).join("");
+  };
+  const shown = d.items.filter(it => _dwSysOn(dwSysOf(it)));
+  if(E.els.under) E.els.under.innerHTML = shown.filter(_under).map(_itemSvg).join("");
+  E.els.items.innerHTML = shown.filter(it => !E.els.under || !_under(it)).map(_itemSvg).join("");
   E.els.notes.innerHTML = V.notes ? d.notes.map(n => dwNotePrims(n, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
   if((V.det || V.clash) && typeof dwCkRender === "function"){ try{ dwCkRender(); }catch(e){ console.warn("checks", e); } }   // v325
   if(typeof dwArchRender === "function") dwArchRender();
@@ -672,6 +678,7 @@ function _dwHit(w, tolPx){
   const E = _dwE, d = E.d, R = _dwRb(), tol = (tolPx || 14) / E.s;
   if(typeof dwArchHitTest === "function"){ const ah = dwArchHitTest(w, tolPx); if(ah !== undefined) return ah; }
   let best = null, bd = Infinity;
+  const ground = [];      // v329: ground areas and the inside of a carport are picked last, the smallest first
   for(const it of d.items){
     if(!_dwSysOn(dwSysOf(it))) continue;
     const K = dwKind(it.k); if(!K) continue;
@@ -681,7 +688,20 @@ function _dwHit(w, tolPx){
       const hw = F.hw, hd = F.hd;
       const a = -(Number(it.a) || 0) * Math.PI / 180, dx = w[0] - F.x, dy = w[1] - F.y;
       const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
-      dist = (Math.abs(lx) <= hd + tol && Math.abs(ly) <= hw + tol) ? Math.hypot(lx, ly) * 0.25 : Infinity;
+      const inside = Math.abs(lx) <= hd + tol && Math.abs(ly) <= hw + tol;
+      const bnd = typeof dwHitEdgeOnly === "function" && dwHitEdgeOnly(it);   // a site boundary is only its line
+      if(K.under || K.edge){
+        if(!inside) continue;
+        if(K.edge || bnd){
+          // a carport is picked by its edges and its columns; its inside lets the cables and devices under it be picked
+          const e = Math.max(tol, 0.4 * (dwUpm(d) || 1));
+          const nearCol = typeof dwPkColPts === "function" && dwPkColPts(it, d).some(q => Math.hypot(w[0] - q.x, w[1] - q.y) <= e);
+          if(nearCol || Math.abs(lx) >= hd - e || Math.abs(ly) >= hw - e){ dist = tol * 0.5; if(dist < bd){ bd = dist; best = {t:"item", id:it.id}; } continue; }
+        }
+        if(!bnd) ground.push({id:it.id, area:hd * hw});
+        continue;
+      }
+      dist = inside ? Math.hypot(lx, ly) * 0.25 : Infinity;
     } else {
       const pos = dwEdItemPos(it);
       dist = Math.hypot(w[0] - pos[0], w[1] - pos[1]) - R * (K.door ? 1.7 : K.pole ? 1 : 1.05);
@@ -705,6 +725,7 @@ function _dwHit(w, tolPx){
     const wd = h * 0.6 * Math.max(...lines.map(s => s.length), 1);
     if(w[0] >= n.x - tol && w[0] <= n.x + wd + tol && w[1] <= n.y + h + tol && w[1] >= n.y - h * 1.45 * (lines.length - 1) - tol) return {t:"note", id:n.id};
   }
+  if(ground.length){ ground.sort((A, B) => A.area - B.area); return {t:"item", id:ground[0].id}; }
   if(E.view.zones) for(const z of d.zones.slice().reverse()){
     const p = z.pts || [];
     if(p.length >= 6 && _dwInPoly(w[0], w[1], p)) return {t:"zone", id:z.id};

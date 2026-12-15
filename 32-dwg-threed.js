@@ -113,7 +113,7 @@ function _dw3Build(){
   m.pieces.forEach(p => addP(p.poly));
   (d.cols || []).forEach(c => { const r = (Math.max(Number(c.w) || 0.4, Number(c.dp) || 0) / 2) * u; add(Number(c.x) - r, Number(c.y) - r); add(Number(c.x) + r, Number(c.y) + r); });
   (d.fx || []).forEach(f => { const r = Math.hypot(Number(f.w) || 1, Number(f.dp) || 1) / 2 * u; add(Number(f.x) - r, Number(f.y) - r); add(Number(f.x) + r, Number(f.y) + r); });
-  (d.items || []).forEach(it => add(Number(it.x), Number(it.y)));
+  (d.items || []).forEach(it => { add(Number(it.x), Number(it.y)); if(typeof dwItemReach === "function") dwItemReach(it, u, add); });   // v329: a big site area or carport counts whole
   if(!isFinite(b.x0)) dwArchPts(d, add);
   if(!isFinite(b.x0)){ b.x0 = b.y0 = 0; b.x1 = b.y1 = 10 * u; }
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -296,7 +296,8 @@ function _dw3Fx(f, root, X, Y, mat, cut){
 // The ELV design: devices, racks, poles, and what each camera sees.
 function _dw3Devices(root, X, Y, mat){
   const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, R = dwSymR(d);
-  const ceilOf = (x, y) => { const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null; if(r && Number(r.h) > 0) return Number(r.h); const w = dwWallAt(d, x, y, 1e9); return w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : 3; };
+  // v329: under a carport, the ceiling is its roof (57-dwg-site.js wraps dw3pCeil)
+  const ceilOf = (x, y) => { if(typeof dw3pCeil === "function") return dw3pCeil(d, x, y); const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null; if(r && Number(r.h) > 0) return Number(r.h); const w = dwWallAt(d, x, y, 1e9); return w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : 3; };
   const mats = {};
   const mOf = c => mats[c] || (mats[c] = mat(c, {emissive:new T.Color(c), emissiveIntensity:0.25}));
   const dot = (x, y, z, c, s) => { const g = new T.Mesh(new T.SphereGeometry(s || 0.09, 16, 12), mOf(c)); g.position.set(X(x), Y(y), z); root.add(g); };
@@ -351,6 +352,13 @@ function _dw3Devices(root, X, Y, mat){
       else {
       const body = new T.Mesh(K.cam === "fixed" ? new T.BoxGeometry(0.26, 0.1, 0.1) : new T.SphereGeometry(0.11, 18, 12), mOf(col));
       body.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); body.rotation.z = a; root.add(body);
+      }
+      // v329: a camera On the roof stands on a short mast from the roof, not in the air
+      if(rz > 0 && !p.pole && h - rz > 0.35){
+        const L = h - 0.12 - rz, mc = mOf("#9AA3AA"), ms = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, L, 12), mc);
+        ms.rotation.x = Math.PI / 2; ms.position.set(X(c[0]), Y(c[1]), rz + L / 2); ms.castShadow = true; root.add(ms);
+        const bp = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.02), mc); bp.position.set(X(c[0]), Y(c[1]), rz + 0.01); root.add(bp);
+        if(off > 0.02){ const arm = new T.Mesh(new T.BoxGeometry(off + 0.04, 0.04, 0.04), mc); arm.position.set(X(c[0]) + Math.cos(a) * off / 2, Y(c[1]) + Math.sin(a) * off / 2, h - 0.12); arm.rotation.z = a; root.add(arm); }
       }
       if(S.opt.cov) _dw3Cone(root, it, c, h, X, Y);
       return true;
