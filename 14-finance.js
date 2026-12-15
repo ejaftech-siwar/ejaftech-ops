@@ -41,7 +41,7 @@ function curRate(){
 // Anything that is not a finite number counts as zero.
 function num(v){
   if(v===null || v===undefined || v==="") return 0;
-  const n = Number(String(v).replace(/,/g,"").trim());
+  const n = Number((typeof _digitsAscii==="function" ? _digitsAscii(String(v)) : String(v)).replace(/,/g,"").trim());   // v330: Arabic-Indic digits too
   return isFinite(n) ? n : 0;
 }
 function curRateUpdated(){ return curDoc().rateAt || ""; }

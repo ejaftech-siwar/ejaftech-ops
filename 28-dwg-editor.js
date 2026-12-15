@@ -72,7 +72,7 @@ window.dwOpen = async function(id, opt){
   _dwE = {id, d, baseAt:src.updatedAt || "", dirty:false, mode:"select", place:null, sel:null, tmp:null, hover:null,
     undo:[], redo:[], s:1, tx:0, ty:0, ptr:new Map(), g:null, bg:null, bgErr:"", lastTap:null,
     canEdit:dwCanEdit(), ortho:true, zoneShape:"poly", zoneType:"zone", cableType:"", angLock:"90", dragPlace:true,
-    view:Object.assign({cov:true, cab:true, tray:true, lbl:true, status:false, bg:true, zones:true, notes:true, det:false, clash:false, sys:{}, lay:{}, arch:{}}, view)};
+    view:Object.assign({sheet:true, cov:true, cab:true, tray:true, lbl:true, status:false, bg:true, zones:true, notes:true, det:false, clash:false, sys:{}, lay:{}, arch:{}}, view)};
   dwPrefsLoad(_dwE);                             // v319: angle lock and drag-to-place, kept on this device
   if(typeof dwBuildInit === "function") dwBuildInit(_dwE);
   document.body.classList.add("dw-lock");
@@ -139,7 +139,7 @@ function dwEdBuild(){
   <div class="dw-stage" id="dwStage">
     <svg id="dwSvg" xmlns="${DW_SVGNS}" class="dw-svg">
       <g id="dwV">
-        <g id="dwBg"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
+        <g id="dwPaper"></g><g id="dwBg"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
       </g>
     </svg>
     <div class="dw-hint" id="dwHint" aria-live="polite"></div>
@@ -155,7 +155,7 @@ function dwEdBuild(){
   <div class="dw-tools" id="dwTools"></div>`;
   document.body.appendChild(el);
   const svg = el.querySelector("#dwSvg");
-  E.els = {root:el, svg, v:el.querySelector("#dwV"), bg:el.querySelector("#dwBg"), arch:el.querySelector("#dwArch"), under:el.querySelector("#dwUnder"), zones:el.querySelector("#dwZones"),
+  E.els = {root:el, svg, v:el.querySelector("#dwV"), paper:el.querySelector("#dwPaper"), bg:el.querySelector("#dwBg"), arch:el.querySelector("#dwArch"), under:el.querySelector("#dwUnder"), zones:el.querySelector("#dwZones"),
     cov:el.querySelector("#dwCov"), tray:el.querySelector("#dwTray"), cab:el.querySelector("#dwCab"), items:el.querySelector("#dwItems"), notes:el.querySelector("#dwNotes"),
     sel:el.querySelector("#dwSel"), tmp:el.querySelector("#dwTmp"), panel:el.querySelector("#dwPanel"), tools:el.querySelector("#dwTools"),
     hint:el.querySelector("#dwHint"), sbar:el.querySelector("#dwSbar"), stage:el.querySelector("#dwStage")};
@@ -248,18 +248,30 @@ function dwEdKeepView(){
   const E = _dwE; if(!E) return;
   clearTimeout(E._vt);
   E._vt = setTimeout(() => { try{ localStorage.setItem(_dwViewKey(E.id), JSON.stringify({cov:E.view.cov, cab:E.view.cab, lbl:E.view.lbl,
-    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb})); }catch(e){} }, 400);
+    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb, sheet:E.view.sheet})); }catch(e){} }, 400);
 }
 function dwEdScaleBar(){
   const E = _dwE; if(!E) return;
   const u = dwUpm(E.d), el = E.els.sbar;
   if(!u){ el.innerHTML = `<span class="dw-nocal" onclick="${E.canEdit ? "dwSetMode('cal')" : ""}">Not to scale${E.canEdit ? " — calibrate" : ""}</span>`; return; }
+  // v331: a graphic scale like the one on the printed sheet — four black and
+  // white parts with 0, half and the full length under them — and beside it
+  // the ratio the sheet prints at and the grid spacing. The bar follows the
+  // zoom (about 100 px long); the ratio is the paper's, which zoom does not change.
   const pxPerM = E.s * u;
   let m = 100 / pxPerM;
   const p = Math.pow(10, Math.floor(Math.log10(m))), n = m / p;
   m = (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p;
   const w = Math.round(m * pxPerM);
-  el.innerHTML = `<div class="dw-sb" style="width:${w}px"></div><span>${m >= 1 ? m.toLocaleString("en-GB") + " m" : Math.round(m * 1000) + " mm"}</span>`;
+  const lb = v => v >= 1 ? (Math.round(v * 100) / 100).toLocaleString("en-GB") : (Math.round(v * 10000) / 10).toLocaleString("en-GB");
+  const unit = m >= 1 ? "m" : "mm";
+  const k = m >= 1 ? 1 : 1000;
+  const ratio = dwPlotLabel(E.d), paper = E.d.paper || "A1";
+  const grid = E.gridM ? `Grid ${lb(E.gridM)} m` : "";
+  const info = [ratio ? `${paper} \u00B7 ${ratio}` : "", grid].filter(Boolean);
+  el.innerHTML = `<div class="dw-sbw" style="width:${w}px"><div class="dw-sb2">${[0, 1, 2, 3].map(i => `<i class="${i % 2 ? "w" : "b"}"></i>`).join("")}</div>
+    <div class="dw-sbl"><span style="left:0">0</span><span style="left:50%">${lb(m * k / 2)}</span><span style="left:100%">${lb(m * k)}</span></div></div>
+    <span class="dw-sbu">${unit}</span>${info.length ? `<span class="dw-sbi"${E.canEdit ? ` role="button" title="Sheet size and print scale" onclick="dwSettingsOpen()"` : ""}>${info.join("<br>")}</span>` : ""}`;
 }
 
 // ── Rendering ────────────────────────────────────────────────────────────────
@@ -292,11 +304,11 @@ function _dwTextSVG(s, x, y, h, r, al, va, co, b, halo){
   const bl = va === "m" ? "central" : va === "t" ? "hanging" : "auto";
   return `<text transform="translate(${_dwN(x)} ${_dwN(y)}) scale(1 -1)${r ? ` rotate(${_dwN(-r)})` : ""}" font-size="${_dwN(h)}" text-anchor="${anc}" dominant-baseline="${bl}" fill="${co || "#1A1A2E"}"${b ? ` font-weight="700"` : ""}${halo ? ` class="dw-halo"` : ""}>${_dwEsc(s)}</text>`;
 }
-function dwEdRenderAll(){ dwEdRenderBg(); dwEdRenderContent(); dwEdApplyView(); }
+function dwEdRenderAll(){ dwEdRenderPaper(); dwEdRenderBg(); dwEdRenderContent(); dwEdApplyView(); }
 function dwEdRenderBg(){
   const E = _dwE; if(!E || !E.els) return;
   const d = E.d, g = E.els.bg, bg = E.bg, o = dwOrigin(d);
-  E.bgTxtH = 0;
+  E.bgTxtH = 0; E.gridM = 0;
   if(!E.view.bg || !bg){
     g.innerHTML = "";
     g.removeAttribute("transform");
@@ -348,15 +360,59 @@ function dwEdRenderBg(){
 function dwEdRenderFrame(){
   const E = _dwE, d = E.d, f = dwRefExt(d), o = dwOrigin(d), u = dwUpm(d) || 1;
   const parts = [`<rect x="${_dwN(f.minX - o[0])}" y="${_dwN(f.minY - o[1])}" width="${_dwN(f.maxX - f.minX)}" height="${_dwN(f.maxY - f.minY)}" fill="#FFFFFF" stroke="#C5CED8" stroke-width="1" vector-effect="non-scaling-stroke"/>`];
-  const step = 5 * u;
-  for(let x = f.minX + step; x < f.maxX; x += step) parts.push(`<line x1="${_dwN(x - o[0])}" y1="${_dwN(f.minY - o[1])}" x2="${_dwN(x - o[0])}" y2="${_dwN(f.maxY - o[1])}" stroke="#EEF2F6" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
-  for(let y = f.minY + step; y < f.maxY; y += step) parts.push(`<line x1="${_dwN(f.minX - o[0])}" y1="${_dwN(y - o[1])}" x2="${_dwN(f.maxX - o[0])}" y2="${_dwN(y - o[1])}" stroke="#EEF2F6" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
-  E.els.bg.innerHTML = parts.join("");
+  // v331: the grid spacing suits the working area (1 m for a racks sheet,
+  // 5 m for a building, 10 m and more for a site), every few lines are a
+  // little darker, and the darker lines are numbered in metres on two edges.
+  const span = Math.max(f.maxX - f.minX, f.maxY - f.minY) / u;
+  const stepM = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(v => span / v <= 20) || Math.ceil(span / 20000) * 1000;
+  const majK = {0.5:2, 1:5, 2:5, 5:2, 10:5, 20:5, 25:4, 50:2, 100:5, 200:5, 250:4, 500:2, 1000:5}[stepM] || 5;
+  E.gridM = stepM;
+  const step = stepM * u, th = step * 0.28, lbl = [];      // numbers a little over a quarter of a cell high
+  const isMaj = v => Math.abs(Math.round(v / step) % majK) < 1e-6;
+  const fm = v => (Math.round(v / u * 100) / 100).toLocaleString("en-GB");
+  for(let x = Math.ceil((f.minX + step * 0.01) / step) * step; x < f.maxX - step * 0.01; x += step){
+    const mj = isMaj(x);
+    parts.push(`<line x1="${_dwN(x - o[0])}" y1="${_dwN(f.minY - o[1])}" x2="${_dwN(x - o[0])}" y2="${_dwN(f.maxY - o[1])}" stroke="${mj ? "#D5DDE6" : "#EEF2F6"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+    if(mj) lbl.push(_dwTextSVG(fm(x), x - o[0], f.minY - o[1] - th * 0.6, th, 0, "c", "t", "#8A97A8"));
+  }
+  for(let y = Math.ceil((f.minY + step * 0.01) / step) * step; y < f.maxY - step * 0.01; y += step){
+    const mj = isMaj(y);
+    parts.push(`<line x1="${_dwN(f.minX - o[0])}" y1="${_dwN(y - o[1])}" x2="${_dwN(f.maxX - o[0])}" y2="${_dwN(y - o[1])}" stroke="${mj ? "#D5DDE6" : "#EEF2F6"}" stroke-width="1" vector-effect="non-scaling-stroke"/>`);
+    if(mj) lbl.push(_dwTextSVG(fm(y), f.minX - o[0] - th * 0.6, y - o[1], th, 0, "r", "m", "#8A97A8"));
+  }
+  E.els.bg.innerHTML = parts.join("") + `<g class="dw-gridlbl">${lbl.join("")}</g>`;
+}
+// v331: the printed sheet, laid over the plan at its print scale: the paper,
+// the border (ISO 5457: 20 mm filing margin on the left, 10 mm on the other
+// sides), and the strip that holds the title block, legend and revisions.
+// What is inside the inner frame and left of the strip is what prints.
+function dwEdRenderPaper(){
+  const E = _dwE; if(!E || !E.els || !E.els.paper) return;
+  const g = E.els.paper, stage = E.els.stage;
+  const on = E.view.sheet !== false && typeof dwSheetGeom === "function";
+  if(stage) stage.classList.toggle("dw-onpaper", !!on);
+  if(!on){ g.innerHTML = ""; return; }
+  const d = E.d, o = dwOrigin(d), paper = d.paper || "A1";
+  let G, wpm, e;
+  try{ G = dwSheetGeom(d, paper); wpm = dwWpm(d); e = dwRefExt(d); }catch(err){ g.innerHTML = ""; return; }
+  if(!(wpm > 0) || !isFinite(wpm)) { g.innerHTML = ""; return; }
+  const A = G.area, cx = (e.minX + e.maxX) / 2, cy = (e.minY + e.maxY) / 2;
+  const X = px => cx + (px - (A.x + A.w / 2)) * wpm - o[0], Y = py => cy + (py - (A.y + A.h / 2)) * wpm - o[1];
+  const rect = (x0, y0, x1, y1, fill, stroke, sw, extra) => `<rect x="${_dwN(X(x0))}" y="${_dwN(Y(y0))}" width="${_dwN((x1 - x0) * wpm)}" height="${_dwN((y1 - y0) * wpm)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"${extra || ""}/>`;
+  const th = 6 * wpm * G.f;
+  const ratio = dwPlotLabel(d);
+  g.innerHTML = rect(0, 0, G.W, G.H, "#FFFFFF", "#A9B4C2", 1, ` class="dw-paper"`)
+    + rect(G.fx0, G.fy0, G.fx1, G.fy1, "none", "#5F6E82", 1.4)
+    + rect(G.sx0, G.fy0, G.fx1, G.fy1, "#F2F5F9", "#5F6E82", 1)
+    + _dwTextSVG("TITLE BLOCK", X(G.sx0 + G.strip / 2), Y(G.fy0 + 30 * G.f), th, 0, "c", "m", "#9AA7B8", true)
+    + _dwTextSVG("LEGEND", X(G.sx0 + G.strip / 2), Y(G.fy1 - 60 * G.f), th, 0, "c", "m", "#9AA7B8", true)
+    + _dwTextSVG(`${paper} ${G.W} \u00D7 ${G.H} mm${ratio ? " \u00B7 " + ratio : ""}`, X(0), Y(G.H) + th * 0.7, th, 0, "l", "b", "#5F6E82", true);
 }
 function _dwSysOn(sys){ const v = _dwE.view.sys[sys]; return v !== false; }
 function dwEdRenderContent(){
   const E = _dwE; if(!E || !E.els) return;
   const d = E.d, o = dwOrigin(d), V = E.view;
+  try{ dwEdRenderPaper(); }catch(e){ console.warn("paper", e); }   // v331: the sheet follows the plan as it grows
   if(typeof dwCadSync === "function") dwCadSync();      // v299: the AutoCAD background follows its edits (and undo)
   if(typeof dwArchSync === "function") dwArchSync(d);   // door sets on drawn doors follow them
   const K = 2.6;   // paper mm → screen px for stroke widths
@@ -1360,7 +1416,7 @@ function dwEdModeHint(){
 }
 window.dwToggleView = function(k){
   const E = _dwE; if(!E) return;
-  E.view[k] = !E.view[k];
+  E.view[k] = k === "sheet" ? E.view[k] === false : !E.view[k];
   dwEdKeepView();
   if(k === "bg") dwEdRenderBg();
   dwEdRenderContent(); dwEdTools();
@@ -1850,8 +1906,9 @@ window.dwSettingsOpen = function(){
     <div class="dw-2"><div><label class="dw-lbl">Area</label><input id="dwSArea" value="${_dwEsc(d.area || "")}"></div><div><label class="dw-lbl">Site</label><input id="dwSSite" value="${_dwEsc(d.site || "")}"></div></div>
     <div class="dw-2"><div><label class="dw-lbl">Level code (tags)</label><input id="dwSLvl" value="${_dwEsc(d.lvl || "")}" maxlength="8"></div>
       <div><label class="dw-lbl">Sheet</label><select id="dwSPaper">${Object.keys(DW_PAPER).map(p => opt(p, d.paper)).join("")}</select></div></div>
-    <div class="dw-2"><div><label class="dw-lbl">Scale</label><select id="dwSScale">${DW_SCALES.map(n => opt(n, d.scale || 0, n ? "1 : " + n : "Fit to sheet")).join("")}</select></div>
+    <div class="dw-2"><div><label class="dw-lbl">Scale</label><select id="dwSScale">${dwScaleOptions(d.scale || 0)}</select></div>
       <div><label class="dw-lbl">North (° from up)</label><input id="dwSNorth" type="number" step="any" value="${Number(d.north) || 0}"></div></div>
+    <div class="dw-note">Sheets are ISO A sizes (ISO 5216/5457), landscape, with a 20 mm filing margin on the left. ${u ? `This sheet prints now at <b>${_dwEsc(dwPlotLabel(d))}</b> on ${_dwEsc(d.paper || "A1")}. ` : ""}Automatic picks the nearest standard scale that fits; ISO 5455 prefers 1:20, 1:50, 1:100, 1:200, 1:500.</div>
     <div class="dw-2"><div><label class="dw-lbl">Symbol size (mm on paper)</label><input id="dwSSym" type="number" step="0.5" min="2" max="20" value="${d.sym}"></div>
       <div><label class="dw-lbl">Lettering (mm on paper)</label><input id="dwSTxt" type="number" step="0.1" min="1" max="10" value="${d.txt}"></div></div>
     <div class="dw-sh" style="margin-top:12px">Camera coverage</div>
@@ -1889,7 +1946,7 @@ window.dwSettingsApply = function(){
   d.bgMode = _dwVal("dwSBgm") || "gray";
   d.gnotes = (document.getElementById("dwSNotes") || {}).value || "";
   if(typeof dwArchSettingsApply === "function") dwArchSettingsApply(d);
-  if(d.scale && !dwUpm(d)) toast("⚠ A scale needs a calibrated drawing — printing will fit to the sheet until then");
+  if(d.scale > 0 && !dwUpm(d)) toast("⚠ A scale needs a calibrated drawing — printing will fit to the sheet until then");
   dwSheetClose();
   dwEdChanged(); dwEdTitle(); dwEdRenderAll();
 };
@@ -1919,6 +1976,7 @@ window.dwLayersOpen = function(){
     <div class="dw-note">Hidden systems are left off the screen, the PDF and the pictures, cables included. "Only" shows one system by itself.</div>
     <div class="dw-tgs col">${DW_SYS_ORDER.map(s => `<div class="dw-sysrow">${tg(V.sys[s] !== false, `dwToggleSys('${s}')`, `<i class="dw-dot" style="background:${DW_SYS[s].c}"></i>${DW_SYS[s].lb}`, cnt[s] ? String(cnt[s]) : "")}${used.indexOf(s) >= 0 ? `<button type="button" class="dw-only" onclick="dwSysOnly('${s}')">Only</button>` : ""}</div>`).join("")}</div>
     <div class="dw-sh">Show</div><div class="dw-tgs col">
+      ${tg(V.sheet !== false, "dwToggleView('sheet')", "Paper sheet \u2014 what prints", (d.paper || "A1") + (dwPlotLabel(d) ? " \u00B7 " + dwPlotLabel(d) : ""))}
       ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${typeof dwCkRender === "function" ? tg(V.det, "dwToggleView('det')", "Detector coverage") + tg(V.clash, "dwToggleView('clash')", "Clash check flags") : ""}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}

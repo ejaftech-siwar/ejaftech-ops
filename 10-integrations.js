@@ -527,7 +527,7 @@ function renderSchedManagersBlock(){
       ${emps.map(emp=>{
         const on = managers.includes(emp);
         return `<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:11px;padding:5px 9px;background:${on?'#F3E5F5':'#fff'};border:1px solid ${on?'#CE93D8':'#ddd'};border-radius:12px">
-          <input type="checkbox" ${on?"checked":""} onchange="toggleSchedManager('${escapeHtml(emp)}')" style="width:14px;height:14px;cursor:pointer">
+          <input type="checkbox" ${on?"checked":""} onchange="toggleSchedManager(${jsArg(emp)})" style="width:14px;height:14px;cursor:pointer">
           <span style="font-weight:600;color:${on?'#6A1B9A':'#777'}">${escapeHtml(emp)}</span>
         </label>`;
       }).join("")}

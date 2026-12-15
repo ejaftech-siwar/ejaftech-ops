@@ -563,30 +563,30 @@ function renderEntryManage(){
           <div style="font-weight:700;color:#1A202C;font-size:13px;min-width:140px">${employeeBadge(emp)}${empStatusLine(emp)?`<div class="emp-left-tag">${escapeHtml(empStatusLine(emp))}</div>`:""}</div>
           <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
-              <input type="checkbox" ${p.gpsRequired?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','gpsRequired')" style="width:16px;height:16px;cursor:pointer">
+              <input type="checkbox" ${p.gpsRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'gpsRequired')" style="width:16px;height:16px;cursor:pointer">
               <span style="color:${p.gpsRequired?'#2E7D32':'#999'};font-weight:600">🛰️ GPS Required</span>
             </label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
-              <input type="checkbox" ${p.resolutionRequired?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','resolutionRequired')" style="width:16px;height:16px;cursor:pointer">
+              <input type="checkbox" ${p.resolutionRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'resolutionRequired')" style="width:16px;height:16px;cursor:pointer">
               <span style="color:${p.resolutionRequired?'#03308B':'#999'};font-weight:600">📸 Resolution Required</span>
             </label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
-              <input type="checkbox" ${p.equipmentRequired?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','equipmentRequired')" style="width:16px;height:16px;cursor:pointer">
+              <input type="checkbox" ${p.equipmentRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'equipmentRequired')" style="width:16px;height:16px;cursor:pointer">
               <span style="color:${p.equipmentRequired?'#6A1B9A':'#999'};font-weight:600">🗺️ Area/Site Required</span>
             </label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
-              <input type="checkbox" ${p.deviceTracking?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','deviceTracking')" style="width:16px;height:16px;cursor:pointer">
+              <input type="checkbox" ${p.deviceTracking?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'deviceTracking')" style="width:16px;height:16px;cursor:pointer">
               <span style="color:${p.deviceTracking?'#00897B':'#999'};font-weight:600">📟 Device Tracking</span>
             </label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
-              <input type="checkbox" ${p.fullDeviceEdit?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','fullDeviceEdit')" style="width:16px;height:16px;cursor:pointer">
+              <input type="checkbox" ${p.fullDeviceEdit?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'fullDeviceEdit')" style="width:16px;height:16px;cursor:pointer">
               <span style="color:${p.fullDeviceEdit?'#E65100':'#999'};font-weight:600">🔧 Full Device Edit</span>
             </label>
           </div>
           <div style="flex-basis:100%;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">
             <span style="font-size:12px;font-weight:700;color:var(--c-ot)">\u23F1 Overtime on</span>
             ${[["otWork","Working days"],["otWeekend","Weekends"],["otHoliday","Holidays"]].map(([k,lb])=>`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
-              <input type="checkbox" ${p[k]?"checked":""} onchange="toggleEmpPerm('${escapeHtml(emp)}','${k}')" style="width:16px;height:16px;cursor:pointer">
+              <input type="checkbox" ${p[k]?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'${k}')" style="width:16px;height:16px;cursor:pointer">
               <span style="font-weight:600">${lb}</span></label>`).join("")}
           </div>
           ${schedRowHTML(emp)}

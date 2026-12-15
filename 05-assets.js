@@ -2085,7 +2085,7 @@ function renderMaintenance(){
   </div>`;
 }
 async function savePM(){
-  if(!pmForm.title.trim()) return toast("⚠ Title is required");
+  if(!String(pmForm.title||"").trim()) return toast("⚠ Title is required");   // v330: edit now keeps the System too
   if(!Number(pmForm.freqDays)) return toast("⚠ Repeat interval is required");
   const item={ ...(pmEditId?{id:pmEditId}:{}) , title:pmForm.title.trim(),
     project:pmForm.project||"", areas:(pmForm.areas||[]).slice(), sites:(pmForm.sites||[]).slice(), area:"", site:"", deviceSerial:pmForm.deviceSerial||"", system:pmForm.system||"",
@@ -2156,7 +2156,7 @@ window.pmToggleSite=function(name){
 };
 function editPM(id){ const s=(state.pmSchedules||[]).find(x=>x.id===id); if(!s)return;
   const _mode = s.lastDone ? "done" : "due";
-  pmEditId=id; pmForm={title:s.title,project:s.project||"",areas:_pmAreasOf(s).slice(),sites:_pmSitesOf(s).slice(),deviceSerial:s.deviceSerial||"",freqDays:s.freqDays,freqCustom:![7,14,30,60,90,120,180,365].includes(Number(s.freqDays)),startDate:(_mode==="done"?s.lastDone:(s.startDate||today())),dateMode:_mode,notes:s.notes||""};
+  pmEditId=id; pmForm={title:s.title||"",project:s.project||"",areas:_pmAreasOf(s).slice(),sites:_pmSitesOf(s).slice(),deviceSerial:s.deviceSerial||"",system:s.system||"",freqDays:s.freqDays,freqCustom:![7,14,30,60,90,120,180,365].includes(Number(s.freqDays)),startDate:(_mode==="done"?s.lastDone:(s.startDate||today())),dateMode:_mode,notes:s.notes||""};
   render(); window.scrollTo({top:0,behavior:'smooth'}); }
 async function delPM(id){ if(!await uiConfirm("Delete this maintenance schedule?"))return;
   await fbDelete("pmSchedules", id); toast("Deleted"); render(); }

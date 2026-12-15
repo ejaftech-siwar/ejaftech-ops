@@ -201,7 +201,7 @@ window.riskToIncident = async function(id){
   await fbSave("risks", {...r, status:"occurred", occurredAt:new Date().toISOString()});
   const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().slice(0,10);
   window.incForm={
-    ...(typeof incBlank==="function" ? incBlank() : {}),
+    ...(typeof _blankIncident==="function" ? _blankIncident() : {date:today(), severity:"Medium", status:"Open", photos:[]}),   // v330: was incBlank, which never existed
     title: r.title,
     project: r.project,
     startDate: today,

@@ -67,7 +67,7 @@ function renderWorkInstructions(){
     ${cats.length === 0 ? `<div class="empty">${canEdit ? 'No categories. Add one above to begin.' : 'No instructions available yet. Please check back later.'}</div>` : `
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:${canEdit ? '8px' : '0'}">
         ${cats.map(c => `
-          <div onclick="window.wiActiveCategory='${escapeHtml(c.name)}';render()" style="cursor:pointer;padding:8px 14px;background:${c.name===wiActiveCategory ? c.color : 'white'};color:${c.name===wiActiveCategory ? 'white' : c.color};border:2px solid ${c.color};border-radius:16px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;transition:all 0.2s">
+          <div onclick="window.wiActiveCategory=${jsArg(c.name)};render()" style="cursor:pointer;padding:8px 14px;background:${c.name===wiActiveCategory ? c.color : 'white'};color:${c.name===wiActiveCategory ? 'white' : c.color};border:2px solid ${c.color};border-radius:16px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px;transition:all 0.2s">
             <span>${c.icon||"📁"}</span>
             <span>${escapeHtml(c.name)}</span>
             <span style="font-size:10px;background:${c.name===wiActiveCategory ? 'rgba(255,255,255,0.25)' : c.color+'22'};padding:1px 6px;border-radius:8px">${state.workTasks.filter(t=>t.category===c.name).length}</span>
@@ -513,7 +513,7 @@ function exportBackup(){
       exportedAt: new Date().toISOString(),
       exportedBy: (state.profile && state.profile.email) || "",
       projectId: "ejaftech-hr",
-      appVersion: (typeof APP_VER!=="undefined") ? APP_VER : "",
+      appVersion: (typeof APP_BUILD!=="undefined") ? APP_BUILD : "",   // v330: APP_VER never existed, so backups carried no version
       collections: cols,
       data, counts, total,
     };

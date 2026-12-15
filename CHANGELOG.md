@@ -19,6 +19,137 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v331 — 2026-12-15
+The Daily Log save bar sits in its place, and Drawings show the printed paper
+sheet with standard ISO scales and a graded scale bar.
+Built on v330: needs Firestore rules v70 (from v315); v331 changes no rules,
+adds no library and changes no saved data. Existing drawings keep their scale.
+
+### Why
+William's phone showed the Daily Log bar (Add Entry · Save & next person)
+lifted over "Add photos" with an empty strip under it, pinned and unpinned.
+He also asked what standard the drawing rectangle follows and what the
+"20 m" scale bar means, and asked for both to be developed.
+
+### Save bar
+1. **The bar was drawn above its own place.** Unpinned (savebar-free) and
+   while typing (kb-open), the bar became position:relative but kept the
+   sticky rule's `bottom: var(--bnav-h)`. A relative box with a bottom offset
+   is drawn that far above its place, so it covered Add photos and left an
+   empty strip. Both states are now `position:static` with no offset
+   (app.css). The same bar is used by Daily Log, Per Diem and Overtime.
+2. **The round + button floated over the unpinned bar.** On any page with a
+   form save bar (`has-formbar`, set in render, 01-core.js) the + button now
+   steps aside, pinned or not.
+
+### Drawings: paper sheet, scales, scale bar
+- The rectangle on screen is the working area in metres (60 × 40 m by default,
+  12 × 8 m for racks and poles; it grows in 10 m steps). It is not a sheet.
+  Its grid now picks a round step (0.5 to 1000 m) so there are at most about
+  20 cells, darkens the major lines and numbers them in metres (28-dwg-editor.js).
+- **Paper sheet on screen**: the ISO A sheet chosen in Settings (A4 to A0,
+  landscape) is drawn at the print scale behind the plan, with the ISO 5457
+  border (20 mm filing margin), the title strip and its size and ratio. It can
+  be hidden in Layers & view → "Paper sheet — what prints".
+- **Graded scale bar**: the screen bar now has 4 black and white segments with
+  0, half and full lengths, and a line with paper size, ratio and grid step.
+  Tapping that line opens Settings for editors.
+- **Scales**: the Scale list has "Automatic — nearest standard scale", "Fit to
+  sheet (exact, odd ratio)", the ISO 5455 preferred scales (1:1, 2, 5 × 10ⁿ)
+  and other common scales (1:25, 75, 125, 150, 250, 300, 400…). New drawings
+  use Automatic; existing drawings keep what they had. A scale saved outside
+  the list stays shown as "(this drawing)" (27-drawings.js).
+- **PDF**: the printed scale bar carries the ratio beside it ("1:150", or
+  "≈ 1:133" when fitted); the title block shows "1:N @ A1" (29-dwg-export.js).
+- The "needs a calibrated drawing" warning shows only for a fixed scale, not
+  for Automatic.
+
+### Review
+- Undeclared names and duplicate top-level names across all 57 modules: none
+  unguarded. Inline handlers, date helpers and saved-preference reads checked.
+- Two faults in the new scale code were found and fixed before release (the
+  calibration warning on Automatic; a custom scale missing from the list).
+- Audit: 182/182. New section 10r.
+
+### Known limits
+- Not tested on a phone or in a real browser. The save-bar cause is read from
+  the code and the screenshot.
+- A4 portrait and an ISO 7200 bottom-right title block are not offered; the
+  title block stays as the right-hand strip.
+- Sheet sizes and scales follow ISO drafting conventions; this is not a
+  certification of a drawing.
+
+### Files
+app.css, 01-core.js, 12-exports.js, 27-drawings.js, 28-dwg-editor.js,
+29-dwg-export.js, sw.js, audit-package.js, CHANGELOG.md, min/ (rebuilt).
+
+---
+
+## v330 — 2026-12-15
+A deep review of the whole app on v329, with every finding checked against the
+code before it was called a fault. Seven real faults were found and fixed.
+Built on v329: needs Firestore rules v70 (from v315); v330 changes no rules,
+adds no library and changes no saved data.
+
+### Why
+William asked for one more deep review to make sure the app is free of
+problems. The review covered every tab for six roles (admin, hr, support,
+employee, IT, client) with no data and with sample data, every button on
+every tab, the Drawings exports (DXF, GLB, OBJ, 3D DXF) with the new site and
+carport items, undeclared names in all 57 modules, the offline cache list and
+the date helpers.
+
+### Faults found and fixed
+1. **Names with an apostrophe broke buttons.** A name such as Sa'ad or O'Neil
+   was put inside a quoted JavaScript argument with escapeHtml, which the
+   browser turns back into a bare apostrophe, so the button did nothing or
+   threw an error. Fixed with jsArg in 10 places: employee field permissions
+   (11-settings.js, 6 boxes), scheduled-report managers (10-integrations.js),
+   importing a department's projects and assigning a branch in bulk
+   (06-database.js), and Work Instruction categories (07-instructions.js).
+2. **Risk → Incident gave an incident with no date.** riskToIncident called
+   incBlank, which never existed, so the new incident had no date, severity or
+   status and could not be saved until filled by hand. It now starts from the
+   normal blank incident (17-risks.js).
+3. **Arabic-Indic digits in number boxes.** On phones set to Arabic the keypad
+   can type ١٢٣ or ۱۲۳ and ٫ for the decimal point; those were read as 0 or
+   dropped. Number boxes now turn them into 0-9 as they are typed (01-core.js),
+   and num() reads them too (14-finance.js): ١٬٤٧٠ = 1470, ١٤٧٠٫٥ = 1470.5.
+4. **Backups had no app version.** The backup file wrote APP_VER, which never
+   existed, so appVersion was always empty; it now writes APP_BUILD
+   (07-instructions.js).
+5. **"+ Add the first project" did nothing.** The empty department view
+   called projNew, which never existed. It now opens the project form with
+   that department chosen (06-database.js).
+6. **"+ Add the first client" threw an error.** It called clientNew, which
+   never existed. It now clears the client form and puts the cursor in the
+   name box (08-clients.js).
+7. **Editing a PM schedule dropped its System.** The edit form was filled
+   without the System, so saving an edited schedule cleared it. The System now
+   comes back with the rest (05-assets.js).
+
+### Files
+01-core.js, 05-assets.js, 06-database.js, 07-instructions.js, 08-clients.js,
+10-integrations.js, 11-settings.js, 12-exports.js (APP_BUILD v330 and the
+fallback cache name), 14-finance.js, 17-risks.js, sw.js (cache ejaftech-v330),
+audit-package.js (section 10q), every file in min/ (rebuilt, banner v330),
+CHANGELOG.md.
+
+### Checks
+- `node audit-package.js`: all checks pass (new section 10q checks each fix).
+- Every tab renders for six roles, empty and with sample data, with no
+  "failed to render", NaN or undefined on screen.
+- Every button on every tab was pressed for each role; the only errors left
+  come from the test stand-in for the page (no real screen, no Firebase).
+- Drawings exports with all site, car park and carport kinds give no NaN.
+
+### Known limits
+- Not tested on a phone or in a real browser; the checks ran in Node with a
+  stand-in page. A phone test is still needed.
+- A review cannot prove there are no faults left.
+
+---
+
 ## v329 — 2026-12-15
 Drawings gain two new systems: **Site & landscape** (lawns, farms, orchards,
 paving, trees, hedges, planters, fountains, pools, fences and gates) and

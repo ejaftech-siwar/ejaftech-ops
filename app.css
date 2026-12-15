@@ -1776,11 +1776,15 @@ body:has(#moreSheet.open) #fab,body:has(#moreSheet.open) #fabSheet{display:none 
   body.has-bnav .btn-row.form-savebar{--sbp:16px;position:sticky;bottom:var(--bnav-h,64px);z-index:30;flex-wrap:nowrap;gap:8px;
     background:var(--card);margin:12px calc(-1 * var(--sbp)) calc(-1 * var(--sbp));padding:10px var(--sbp);
     border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);box-shadow:0 -8px 18px -10px rgba(11,24,48,.35)}
-  body.has-bnav.kb-open .btn-row.form-savebar{position:static;box-shadow:none}
+  body.has-bnav.kb-open .btn-row.form-savebar{position:static;bottom:auto;box-shadow:none}
   body.has-bnav .btn-row.form-savebar .btn{padding:10px 14px;white-space:nowrap;min-height:42px}
   body.has-bnav .btn-row.form-savebar .sb-long,body.has-bnav .btn-row.form-savebar .sb-note{display:none}
   body.has-bnav .btn-row.form-savebar .sb-short{display:inline}
   body.has-savebar #fab,body.has-savebar #fabSheet{display:none!important}
+  /* v331: unpinned, the bar sits at the end of the form and the round + button
+     floated over "Save & next person" there. On a page with a form save bar
+     the + button now steps aside whether the bar is pinned or not. */
+  body.has-formbar #fab,body.has-formbar #fabSheet{display:none!important}
 }
 [data-theme="dark"] body.has-bnav .btn-row.form-savebar{box-shadow:0 -8px 18px -10px rgba(0,0,0,.7)}
 /* v322: a 📌 pins the bar (default) or leaves it at the end of the form.
@@ -1794,8 +1798,14 @@ body:has(#moreSheet.open) #fab,body:has(#moreSheet.open) #fabSheet{display:none 
     text-transform:none;letter-spacing:0;cursor:pointer}
   body.has-bnav .sb-hdr .sb-pin[aria-pressed="true"]{border-color:#C9A84C;background:rgba(201,168,76,.28)}
   body.has-bnav .sb-hdr .sb-pin[aria-pressed="false"]{opacity:.8}
-  body.has-bnav.savebar-free .btn-row.form-savebar{position:relative;box-shadow:none}
-  body.has-bnav.kb-open .btn-row.form-savebar{position:relative;box-shadow:none;transform:none}
+  /* v331: William's phone showed the bar lifted over "Add photos" with an
+     empty strip under it, pinned or not. Cause: these two states switched the
+     bar to position:relative but kept the sticky rule's bottom offset (the
+     height of the bottom navigation), and a relative box with a bottom offset
+     is drawn that far ABOVE its own place. In the page the bar now sits
+     exactly in its place, with no offset. */
+  body.has-bnav.savebar-free .btn-row.form-savebar{position:static;top:auto;bottom:auto;box-shadow:none;transform:none}
+  body.has-bnav.kb-open .btn-row.form-savebar{position:static;top:auto;bottom:auto;box-shadow:none;transform:none}
   /* v326: scrolling down a long form slides the pinned bar out of sight, so it
      never sits over a field; scrolling up, or reaching the end of the form,
      brings it back. */
@@ -2220,6 +2230,18 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-zm button{width:40px;height:40px;border-radius:12px;border:1px solid #D6E4F0;background:rgba(255,255,255,.95);color:#1B3A6B;font-size:19px;font-weight:700;cursor:pointer;box-shadow:0 2px 8px rgba(27,58,107,.15)}
 .dw-sbar{position:absolute;left:10px;bottom:12px;display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#1A1A2E;background:rgba(255,255,255,.88);padding:4px 8px;border-radius:8px;z-index:2}
 .dw-sb{height:6px;border:1.5px solid #1A1A2E;border-top:none;box-sizing:border-box}
+/* v331: graphic scale (four black and white parts, 0 · half · full) and the
+   sheet's print ratio and grid spacing beside it */
+.dw-sbar .dw-sbw{position:relative;flex:0 0 auto;padding-bottom:12px}
+.dw-sb2{display:flex;height:6px;border:1px solid #1A1A2E;box-sizing:border-box}
+.dw-sb2 i{flex:1 1 0}
+.dw-sb2 i.b{background:#1A1A2E}
+.dw-sb2 i.w{background:#FFFFFF}
+.dw-sbl{position:absolute;left:0;right:0;top:8px;height:11px}
+.dw-sbl span{position:absolute;top:0;transform:translateX(-50%);font-size:10px;line-height:11px;font-weight:700;white-space:nowrap}
+.dw-sbu{font-size:10px;align-self:flex-end;margin-left:6px}
+.dw-sbi{margin-left:6px;padding-left:8px;border-left:1px solid #C5CED8;font-size:10px;line-height:1.35;font-weight:700;color:#334155;white-space:nowrap;cursor:pointer}
+.dw-stage.dw-onpaper{background:#E3E8EE}
 .dw-nocal{color:#E65100;cursor:pointer}
 .dw-panel{flex:0 0 auto;display:none;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border-top:1px solid var(--line);
   box-shadow:0 -6px 18px rgba(27,58,107,.10);-webkit-user-select:text;user-select:text}

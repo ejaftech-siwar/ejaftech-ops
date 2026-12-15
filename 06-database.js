@@ -112,12 +112,12 @@ function renderProjects(){
     return `<div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <div class="card-title" style="margin:0">${isUncategorized?`<span style="color:#6B7B8F">${d}</span>`:deptBadgeDyn(d)} · ${g[d].length} projects</div>
-        ${!isUncategorized?`<button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700;font-size:11px" onclick="importProjectsForDept('${escapeHtml(d)}')" title="Import projects/sites/equipment from CSV or Excel">📥 Import</button>`:''}
+        ${!isUncategorized?`<button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700;font-size:11px" onclick="importProjectsForDept(${jsArg(d)})" title="Import projects/sites/equipment from CSV or Excel">📥 Import</button>`:''}
       </div>
       ${g[d].length===0?emptyState({icon:"\u{1F3D7}\uFE0F",title:"No projects in this department",
       why:"A project is what every hour, report, cost and invoice attaches to. Nothing else in the app can be recorded until one exists.",
       steps:["Give it a name the client would recognise","Add the areas and sites you will visit","Set the estimated hours and the hourly cost so profitability works"],
-      action:{label:"+ Add the first project", onclick:"projNew&&projNew()"},
+      action:{label:"+ Add the first project", onclick:`projNew(${JSON.stringify(d)})`},   // v330: projNew did not exist, so the button did nothing
       hint:"You can add areas and sites later \u2014 the name alone is enough to start."}):`<div class="proj-chips">${g[d].map(p=>{const areaCount=(p.areas&&p.areas.length)?p.areas.length:((p.sites&&p.sites.length)?1:0);return `<span class="proj-chip" style="border-left:3px solid ${color}"><span style="cursor:pointer" title="Tap to edit" onclick="editProj('${p.id}')">${escapeHtml(p.name)}</span>${areaCount>0?`<span style="font-size:9px;background:#1565C0;color:white;padding:1px 5px;border-radius:8px;margin-left:4px">${areaCount} 🗺️</span>`:''}
         <button class="btn btn-sm" style="padding:2px 6px;background:#1565C0;color:white;border:none" onclick="openSitesModal('${p.id}')" title="Manage areas & sites">${ICN.pin}</button>
         <button class="btn btn-sm btn-secondary" onclick="editProj('${p.id}')" style="padding:2px 6px">${ICN.edit}</button>
@@ -157,6 +157,12 @@ async function saveProj(){
 }
 function editProj(id){const r=state.projects.find(p=>p.id===id);if(r){projForm={...r};projEditId=id;window._projView='add';render();window.scrollTo(0,0);}}
 async function delProj(id){if(await uiConfirm("Delete?")){await fbDelete("projects",id);toast("Deleted");}}
+// v330: "+ Add the first project" in an empty department opens the Add Project
+// form with that department already chosen.
+window.projNew = function(dept){
+  projForm = {name:"", dept: dept || deptNames()[0] || ""}; projEditId = null;
+  window._projView = "add"; render(); window.scrollTo(0, 0);
+};
 function cancelProj(){projForm=null;projEditId=null;window._projView='list';render();}
 Object.assign(window,{saveProj,editProj,delProj,cancelProj});
 Object.defineProperty(window,'projForm',{get:()=>projForm,set:v=>projForm=v});
@@ -998,7 +1004,7 @@ function renderBranches(){
     <div style="border-top:1px solid #90CAF9;padding-top:10px;margin-top:6px">
       <p style="font-size:12px;color:#0D47A1;margin:0 0 8px"><strong>Quick setup:</strong> ${state.users.filter(u=>!u.branch && (u.role||'')!=='client').length + (state.nametagEmployees||[]).filter(n=>!n.branch).length} member(s) have no branch yet. Assign them all to:</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        ${(state.branches||[]).map(b=>`<button class="btn btn-sm" style="background:#1565C0;color:white;border:none" onclick="bulkAssignBranch('${escapeHtml(b.name)}')">→ ${escapeHtml(b.name)}</button>`).join("")}
+        ${(state.branches||[]).map(b=>`<button class="btn btn-sm" style="background:#1565C0;color:white;border:none" onclick="bulkAssignBranch(${jsArg(b.name)})">→ ${escapeHtml(b.name)}</button>`).join("")}
       </div>
     </div>`:''}
   </div>`;

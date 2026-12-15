@@ -215,6 +215,29 @@ const DW_RES = [["2 MP",1920],["4 MP",2560],["5 MP",2592],["6 MP",3072],["8 MP /
 // ── Paper, scales, units ─────────────────────────────────────────────────────
 const DW_PAPER = {A4:[297,210], A3:[420,297], A2:[594,420], A1:[841,594], A0:[1189,841]};
 const DW_SCALES = [0,20,25,50,75,100,125,150,200,250,300,400,500,750,1000,1250,1500,2000,2500,5000];
+// v331: standard drawing scales. ISO 5455 prefers reductions of 1, 2 and 5
+// times a power of ten (1:20, 1:50, 1:100, 1:200, 1:500 …); 1:25, 1:250,
+// 1:75 and the like are common practice too. "Automatic" (scale = −1) prints
+// at the smallest of these that still fits the plan on the sheet, so the
+// sheet always carries a real, readable ratio instead of an odd fitted one.
+const DW_ISO_SCALES = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+const DW_STD_SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 2500, 5000, 10000, 20000];
+function dwIsIsoScale(n){ return DW_ISO_SCALES.indexOf(Number(n)) >= 0; }
+function dwStdScaleUp(n){
+  const v = Number(n) || 0;
+  for(const s of DW_STD_SCALES) if(s >= v * 0.9995) return s;
+  return Math.ceil(v / 10000) * 10000;
+}
+// The choices of the Scale box (settings and export), in one place.
+function dwScaleOptions(cur){
+  const c = Number(cur) || 0, o = (v, lb) => `<option value="${v}" ${v === c ? "selected" : ""}>${lb}</option>`;
+  const fixed = DW_STD_SCALES;
+  // a scale saved by hand or by an import that is not in the list stays shown and selected
+  const own = (c > 0 && fixed.indexOf(c) < 0) ? o(c, "1 : " + c.toLocaleString("en-GB") + " (this drawing)") : "";
+  return o(-1, "Automatic \u2014 nearest standard scale") + o(0, "Fit to sheet (exact, odd ratio)") + own
+    + `<optgroup label="ISO 5455 preferred">${fixed.filter(dwIsIsoScale).map(n => o(n, "1 : " + n.toLocaleString("en-GB"))).join("")}</optgroup>`
+    + `<optgroup label="Other common scales">${fixed.filter(n => !dwIsIsoScale(n)).map(n => o(n, "1 : " + n.toLocaleString("en-GB"))).join("")}</optgroup>`;
+}
 const DW_UNITS = {
   mm:{lb:"Millimetres", upm:1000}, cm:{lb:"Centimetres", upm:100}, m:{lb:"Metres", upm:1},
   in:{lb:"Inches", upm:39.37007874}, ft:{lb:"Feet", upm:3.280839895}};
@@ -351,7 +374,18 @@ function dwWpm(d){
   if(N > 0 && u > 0) return u * N / 1000;
   const e = dwRefExt(d), A = dwSheetArea((d && d.paper) || "A1");
   const w = (e.maxX - e.minX) / Math.max(10, A.w), h = (e.maxY - e.minY) / Math.max(10, A.h);
-  return Math.max(w, h) * 1.04 || 1;
+  const fit = Math.max(w, h) * 1.04 || 1;
+  // v331: automatic — the next standard scale up from the fitted one
+  if(N < 0 && u > 0) return u * dwStdScaleUp(fit * 1000 / u) / 1000;
+  return fit;
+}
+// v331: the ratio the sheet prints at (1 : N), or 0 when there is no scale.
+function dwPlotN(d){ const u = dwUpm(d); return u > 0 ? dwWpm(d) * 1000 / u : 0; }
+function dwPlotLabel(d){
+  const N = dwPlotN(d), sc = Number(d && d.scale) || 0;
+  if(!N) return "";
+  if(sc === 0) return "\u2248 1:" + (N >= 100 ? Math.round(N / 5) * 5 : Math.round(N)).toLocaleString("en-GB") + " (fitted)";
+  return "1:" + Math.round(N).toLocaleString("en-GB");
 }
 function dwSymR(d){ return (Number(d && d.sym) || 6) / 2 * dwWpm(d); }
 function dwTxtH(d){ return (Number(d && d.txt) || 2.2) * dwWpm(d); }
@@ -1856,7 +1890,7 @@ async function _dwNewCreate(){
   const d = {
     id:dwId("dwg"), v:1, title, sheetNo:_dwVal("dwNNo"), rev:"0", status:"draft",
     project:proj, client:(p && p.client) || "", area:_dwVal("dwNArea"), site:_dwVal("dwNSite"),
-    lvl:_dwVal("dwNLvl").toUpperCase(), paper:_dwVal("dwNPaper") || "A1", scale:0, sym:6, txt:2.2, north:0,
+    lvl:_dwVal("dwNLvl").toUpperCase(), paper:_dwVal("dwNPaper") || "A1", scale:-1, sym:6, txt:2.2, north:0,
     upm:file ? 0 : 1, units:file ? "" : "m", org:[0, 0], bg:null,
     covStd:"iec2025", covShow:DW_COV_STD.iec2025.def.slice(), covTh:1.6, slack:10, bgMode:"gray",
     items:[], cables:[], zones:[], notes:[], revs:[],

@@ -540,13 +540,18 @@ function dwScaleBar(P, d, xf, x, y, maxW){
   P.text("0", x, y + h + 1, {size:1.9, al:"c", va:"b", color:DW_INK});
   P.text(lb(L / 2), x + w / 2, y + h + 1, {size:1.9, al:"c", va:"b", color:DW_INK});
   P.text(lb(L) + (L >= 1 ? " m" : ""), x + w, y + h + 1, {size:1.9, al:"c", va:"b", color:DW_INK});
+  // v331: the ratio beside the bar, as on the title block
+  const N = 1000 / mmPerM, sc = Number(d.scale) || 0;
+  const rt = sc ? "1:" + Math.round(N) : "\u2248 1:" + (N >= 100 ? Math.round(N / 5) * 5 : Math.round(N));
+  P.text(rt, x + w + 4, y + h / 2, {size:2.2, bold:true, va:"m", color:DW_INK});
 }
 function dwScaleText(d, xf, paper){
   const u = dwUpm(d);
   if(!u) return "NOT TO SCALE";
   const N = Number(d.scale) || 0;
-  if(N) return `1:${N} @ ${paper}`;
+  if(N > 0) return `1:${N} @ ${paper}`;
   const real = 1000 / (xf.k * u);
+  if(N < 0) return `1:${Math.round(real)} @ ${paper}`;      // v331: automatic standard scale
   return `≈ 1:${real >= 100 ? Math.round(real / 5) * 5 : Math.round(real)} @ ${paper} (fitted)`;
 }
 // What the legend lists: only what is on this sheet (nothing empty prints).
@@ -1146,8 +1151,8 @@ function dwExportOpts(){
   const arch = typeof dwHasArch === "function" && dwHasArch(d), nRooms = (d.rooms || []).length, nOpens = (d.opens || []).length;
   if(X.arch == null) X.arch = true;
   const sheetOpts = `<div class="dw-2"><div><label class="dw-lbl">Sheet</label><select onchange="window._dwEx.paper=this.value;dwExportPx()">${Object.keys(DW_PAPER).map(p => `<option ${p === X.paper ? "selected" : ""}>${p}</option>`).join("")}</select></div>
-    <div><label class="dw-lbl">Scale</label><select onchange="window._dwEx.scale=Number(this.value)">${DW_SCALES.map(n => `<option value="${n}" ${n === Number(X.scale) ? "selected" : ""}>${n ? "1 : " + n : "Fit to sheet"}</option>`).join("")}</select></div></div>
-    ${X.scale && !dwUpm(d) ? `<div class="dw-warn">The drawing is not calibrated — it will be fitted to the sheet.</div>` : ""}
+    <div><label class="dw-lbl">Scale</label><select onchange="window._dwEx.scale=Number(this.value)">${dwScaleOptions(X.scale)}</select></div></div>
+    ${X.scale > 0 && !dwUpm(d) ? `<div class="dw-warn">The drawing is not calibrated — it will be fitted to the sheet.</div>` : ""}
     <div class="dw-tgs">${ck("bg", "Background")}${arch ? ck("arch", "Building") : ""}${ck("cov", "Camera coverage")}${ck("cab", "Cable routes")}${ck("lbl", "Tags & labels")}${ck("status", "Colour by progress")}</div>`;
   const extra = (d.items.length ? ck("sched", "Device schedule", String(d.items.length)) : "") + (nRooms ? ck("rooms", "Room schedule", String(nRooms)) : "") + (nOpens ? ck("opens", "Door & window schedule", String(nOpens)) : "") + (racks ? ck("racks", typeof dwEnPlan === "function" ? "Rack & box details" : "Rack elevations", String(racks)) : "") + (poles ? ck("poles", "Pole details", String(poles)) : "") + (typeof dwMepExportOpts === "function" ? dwMepExportOpts(d, ck) : "") + (typeof dw3xCan === "function" && dw3xCan(d) ? ck("v3d", "3D views", "iso and top") + ck("v3e", "3D elevations", "front, back and both sides") : "");
   if(X.f === "3d" && typeof dw3xOpts === "function") return dw3xOpts(X);

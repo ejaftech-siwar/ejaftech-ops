@@ -1435,6 +1435,34 @@ function allocNum(v){
   if(hm) return (+hm[1]) + (+hm[2]) / 60;
   return Number(s);
 }
+// v330: a phone set to Arabic can type Arabic-Indic digits (٠-٩, ۰-۹) and the
+// Arabic decimal mark (٫) into the app's number boxes (inputmode decimal or
+// numeric). Number() reads those as nothing, so an amount, a quantity or a size
+// typed that way was saved as 0 or ignored without a word. They are turned into
+// 0-9 and "." as they are typed, before the box's own handler reads the value,
+// and the cursor stays where it was. Text boxes (names, notes) are untouched.
+function _digitsAscii(s){
+  return String(s)
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/\u066B/g, ".").replace(/\u066C/g, "");
+}
+(function(){
+  if(typeof document === "undefined" || !document.addEventListener) return;
+  const RX = /[\u0660-\u0669\u06F0-\u06F9\u066B\u066C]/;
+  document.addEventListener("input", e => {
+    const el = e.target;
+    if(!el || el.tagName !== "INPUT" || !el.getAttribute) return;
+    const im = String(el.getAttribute("inputmode") || "").toLowerCase();
+    if(im !== "decimal" && im !== "numeric") return;
+    const v = String(el.value || "");
+    if(!RX.test(v)) return;
+    let pos = null;
+    try{ pos = el.selectionStart; }catch(_){}
+    el.value = _digitsAscii(v);
+    if(pos != null){ const p = _digitsAscii(v.slice(0, pos)).length; try{ el.setSelectionRange(p, p); }catch(_){} }
+  }, true);
+})();
 function projectList(r){
   if(!r) return [];
   if(Array.isArray(r.projects) && r.projects.length)
@@ -5198,7 +5226,9 @@ function renderTab(){
       // v284: a form with a sticky Save bar owns the bottom of the screen, so
       // the quick-add button steps aside while one is showing.
       // v322: only while the bar is pinned; unpinned it sits at the end of the form.
-      document.body.classList.toggle("has-savebar", savebarPinned() && !!c.querySelector(".form-savebar"));
+      const _fb = !!c.querySelector(".form-savebar");
+      document.body.classList.toggle("has-savebar", savebarPinned() && _fb);
+      document.body.classList.toggle("has-formbar", _fb);   // v331: + button steps aside, pinned or not
       _sbApply();
     }catch(e){}
     // Synchronous — runs before the browser paints, so there is no visible jump

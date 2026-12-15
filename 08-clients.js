@@ -46,7 +46,7 @@ function renderClients(){
       ? emptyState({icon:"\u{1F464}",title:"No clients yet",
       why:"A client owns projects, receives quotations and invoices, and can be given a portal login to follow their own work.",
       steps:["Add the client name and contact","Link their projects to them","Optionally create a portal account so they can see progress themselves"],
-      action:{label:"+ Add the first client", onclick:"clientNew&&clientNew()"},
+      action:{label:"+ Add the first client", onclick:"clientNew()"},   // v330: clientNew did not exist, so the button threw an error
       hint:"A client typed on a quotation is not registered here \u2014 add them properly once the work is won."})
       : `<div style="display:flex;flex-direction:column;gap:10px">
         ${(state.clients||[]).map(c=>{
@@ -150,6 +150,11 @@ async function delClient(id){
   await fbDelete("clients",id);
   toast("Client deleted");
 }
+window.clientNew = function(){
+  clientForm={name:"", linkedUserEmail:"", linkedUserUid:"", projects:[], notes:""}; clientEditId=null;
+  render(); window.scrollTo(0,0);
+  setTimeout(()=>{ const i=document.querySelector('input[oninput^="window.clientForm.name"]'); if(i&&i.focus) i.focus(); },50);
+};
 function cancelClient(){clientForm=null;clientEditId=null;render();}
 Object.assign(window,{saveClient,editClient,delClient,cancelClient});
 Object.defineProperty(window,'clientForm',{get:()=>clientForm,set:v=>clientForm=v,configurable:true});

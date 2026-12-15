@@ -1383,6 +1383,63 @@ head("10p. OPEN SITES · CAR PARKS · CARPORTS (v329)");
   } else bad("the v329 drawings modules are missing", "dwPkCp or dwSiteArea is not defined");
 }
 
+/* ── 10q. DEEP REVIEW FIXES (v330) ──────────────────────────────────────── */
+// v330: a whole-app review of v329 found buttons that called functions that
+// never existed, names with an apostrophe that broke buttons, Arabic-Indic
+// digits read as nothing, and a PM edit that dropped the System.
+head("10q. DEEP REVIEW FIXES (v330)");
+{
+  const all = MODULES.filter(exists).map(read).join("\n");
+  const sets = read("11-settings.js"), integ = read("10-integrations.js"), db = read("06-database.js"), wi = read("07-instructions.js"),
+        risk = read("17-risks.js"), cl = read("08-clients.js"), as = read("05-assets.js"), core = read("01-core.js"), fin = read("14-finance.js");
+  check(!/'\$\{escapeHtml\((emp|d|b\.name|c\.name)\)\}'/.test(sets + integ + db + wi) && /toggleEmpPerm\(\$\{jsArg\(emp\)\},'gpsRequired'\)/.test(sets) && /toggleSchedManager\(\$\{jsArg\(emp\)\}\)/.test(integ),
+        "names with an apostrophe (Sa'ad, O'Neil) no longer break employee permissions, report managers, branch assign, project import or Work Instruction categories (v330)", "a button still passes a name with escapeHtml inside quotes");
+  check(/window\.projNew = function/.test(db) && /window\.clientNew = function/.test(cl) && !/clientNew&&clientNew/.test(cl) && !/incBlank\(/.test(risk) && /_blankIncident\(\)/.test(risk) && !/APP_VER\s*[:)?]|typeof APP_VER\b/.test(wi),
+        "'+ Add the first project' and '+ Add the first client' open their forms; a risk turned into an incident gets a date, severity and status; backups carry the app version (v330)", "a v330 fix is missing");
+  check(/function _digitsAscii\(/.test(core) && /addEventListener\("input"/.test(core) && /_digitsAscii\(String\(v\)\)/.test(fin) && /system:s\.system\|\|""/.test(as),
+        "Arabic-Indic digits (١٢٣ / ۱۲۳, ٫) typed in number boxes become 0-9 and are read by num(); editing a PM schedule keeps its System (v330)", "the digit or PM fix is missing");
+  if(ctx){
+    try {
+      const r = vm.runInContext(`(() => ({a:_digitsAscii("١٤٧٠٫٥"), b:num("١٬٤٧٠"), c:num("۲۵"), p:typeof projNew, q:typeof clientNew}))()`, ctx);
+      check(r.a === "1470.5" && r.b === 1470 && r.c === 25 && r.p === "function" && r.q === "function",
+            "١٤٧٠٫٥ reads as 1470.5, ١٬٤٧٠ as 1470 and ۲۵ as 25 (v330)", "Arabic digits are not read", JSON.stringify(r));
+    } catch(e){ bad("the v330 digits check could not run", e.message); }
+  }
+}
+
+/* ── 10r. SAVE BAR IN ITS PLACE · PAPER SHEET AND SCALES (v331) ───────── */
+// v331: unpinned, or while typing, the Daily Log / Per Diem / Overtime save
+// bar kept the sticky bottom offset and was drawn above its place, over
+// "Add photos". Drawings show the printed paper sheet, ISO 5455 scales, an
+// automatic standard scale and a graded scale bar with the ratio.
+head("10r. SAVE BAR · PAPER SHEET · SCALES (v331)");
+{
+  const css = read("app.css"), core = read("01-core.js"), dw = read("27-drawings.js"), ed = read("28-dwg-editor.js"), ex = read("29-dwg-export.js");
+  const free = /body\.has-bnav\.savebar-free \.btn-row\.form-savebar\{([^}]*)\}/.exec(css), kb = /body\.has-bnav\.kb-open \.btn-row\.form-savebar\{position:static;top:auto;bottom:auto[^}]*\}/.test(css);
+  check(!!free && /position:static/.test(free[1]) && /bottom:auto/.test(free[1]) && !/position:relative/.test(free[1]) && kb
+        && !/kb-open \.btn-row\.form-savebar\{position:relative/.test(css),
+        "unpinned, or with the keyboard up, the save bar sits in its own place with no offset, so it no longer covers Add photos (v331)", "the save bar still keeps a bottom offset in the page");
+  check(/classList\.toggle\("has-formbar", _fb\)/.test(core) && /body\.has-formbar #fab/.test(css),
+        "on a page with a form save bar the round + button steps aside, pinned or not (v331)", "the + button can still float over the save bar");
+  check(/function dwScaleOptions\(/.test(dw) && /ISO 5455 preferred/.test(dw) && /scale:-1/.test(dw) && /function dwPlotLabel\(/.test(dw)
+        && /dwScaleOptions\(/.test(ed) && /dwScaleOptions\(/.test(ex) && /function dwEdRenderPaper\(/.test(ed) && /Paper sheet/.test(ed)
+        && /d\.scale > 0 && !dwUpm\(d\)/.test(ed) && /X\.scale > 0 && !dwUpm\(d\)/.test(ex),
+        "Drawings: the printed paper sheet shows on screen, ISO 5455 scales are offered, new drawings print at the nearest standard scale, the PDF bar carries the ratio (v331)", "a v331 drawings change is missing");
+  if(ctx){
+    try {
+      const r = vm.runInContext(`(() => {
+        const D = o => Object.assign({paper:"A1", scale:-1, upm:1, items:[], walls:[], rooms:[]}, o);
+        const a = D({}), f = D({scale:0}), n = D({upm:0}), x = D({scale:333});
+        return {auto:dwPlotN(a), lab:dwPlotLabel(a), fit:dwPlotN(f), fl:dwPlotLabel(f), nl:dwPlotN(n), up:dwStdScaleUp(132.7),
+                own:/1 : 333 \\(this drawing\\)/.test(dwScaleOptions(333)), sel:/value="-1" selected/.test(dwScaleOptions(-1))};
+      })()`, ctx);
+      check(DW_OK(r), "a 60 × 40 m plan on A1 prints at 1:150 (fitted ≈1:133); 'Fit to sheet' is marked fitted; an uncalibrated drawing has no ratio; a scale not in the list stays selectable (v331)",
+            "the standard scale is wrong", JSON.stringify(r));
+      function DW_OK(r){ return r.auto === 150 && r.lab === "1:150" && r.fit > 120 && r.fit < 150 && /fitted/.test(r.fl) && r.nl === 0 && r.up === 150 && r.own && r.sel; }
+    } catch(e){ bad("the v331 drawings check could not run", e.message); }
+  }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
