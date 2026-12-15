@@ -314,6 +314,17 @@ function dwSheetArea(paper){
 }
 function dwStripW(pw){ return pw >= 800 ? 180 : pw >= 580 ? 150 : pw >= 410 ? 118 : 92; }
 // The extent the drawing is laid out on: the background, or a 60 × 40 m frame.
+// v327: a long item (a drive-thru lane, a solar array, a hall's frame) is
+// drawn around its point, so the sheet takes in its whole length, not only
+// its middle. Small devices keep the old rule (their point only).
+function dwItemReach(it, u, add){
+  if(!it || typeof dwMdSize !== "function" || !(typeof DW_MODEL !== "undefined" && DW_MODEL[it.k])) return;
+  let S = null; try{ S = dwMdSize(it); }catch(e){ return; }
+  const W = Number(S && S.W) || 0, D = Number(S && S.D) || 0, r = Math.hypot(W, D) / 2000 * (u || 1);
+  if(!(r > 2 * (u || 1)) || !isFinite(r)) return;
+  const x = Number(it.x), y = Number(it.y);
+  add(x - r, y - r); add(x + r, y + r);
+}
 function dwRefExt(d){
   const b = d && d.bg, e = b && b.ext;
   if(e && isFinite(e.minX) && e.maxX > e.minX && e.maxY > e.minY) return e;
@@ -326,7 +337,7 @@ function dwRefExt(d){
   // symbol sizes do not creep with every device placed
   if(d){
     const add = (x, y) => { if(!isFinite(x) || !isFinite(y)) return; f.minX = Math.min(f.minX, x); f.maxX = Math.max(f.maxX, x); f.minY = Math.min(f.minY, y); f.maxY = Math.max(f.maxY, y); };
-    (d.items || []).forEach(it => add(Number(it.x), Number(it.y)));
+    (d.items || []).forEach(it => { add(Number(it.x), Number(it.y)); dwItemReach(it, u, add); });
     (d.cables || []).concat(d.zones || [], d.trays || []).forEach(c => { const p = c.pts || []; for(let i = 0; i < p.length; i += 2) add(p[i], p[i + 1]); });
     if(typeof dwArchPts === "function") dwArchPts(d, add);
     const st = (rk ? 2 : 10) * u, sn = v => Math.floor(v / st) * st, sx = v => Math.ceil(v / st) * st;

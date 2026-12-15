@@ -180,7 +180,7 @@ function dwMdPrims(it, d, o, col, out){
 function dwMdBoqNote(it){
   const S = dwMdSize(it); if(!S) return "";
   const p = it.p || {}, rate = S.M.by === "kva" && !(Number(p.kva) > 0) && S.o.kva && !S.custom ? `, ${S.o.kva} kVA` : S.M.by ? "" : `, ${S.o.lb}`;
-  return `${S.custom ? "" : rate} — ${dwMdDims(S)} mm${S.kg ? `, about ${Math.round(S.kg).toLocaleString("en-GB")} kg` : ""}`;
+  return `${S.custom ? "" : rate} — ${dwMdDims(S)} mm${S.kg ? `, about ${S.kg >= 1 ? Math.round(S.kg).toLocaleString("en-GB") : Math.max(0.1, Math.round(S.kg * 10) / 10)} kg` : ""}`;
 }
 
 // ── Properties ──────────────────────────────────────────────────────────────

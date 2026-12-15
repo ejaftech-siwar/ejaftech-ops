@@ -19,6 +19,181 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v327 — 2026-12-14
+Drawings gets two new systems: **Drive-thru** and **Environment monitoring**
+(for data and telecom rooms), each with its own symbols, real sizes, a 3D
+model for every item (not boxes), BOQ lines, an Excel sheet and the usual
+exports. Built on v326: needs Firestore rules v70 (from v315); v327 changes no
+rules, adds no library and changes no saved data (drawings gain new optional
+fields only).
+
+**Why:** William asked for a drive-thru system (PAR, as on a project he is
+working on now) and an "environment system" with real 3D models, and for the
+packages and the whole app to be checked again. Environment system was read as
+environmental monitoring of data and telecom rooms (temperature, humidity,
+water leak, smoke, door contacts and the monitoring unit); tell Claude if a
+different system was meant.
+
+**Drive-thru (new system "Drive-thru", layer ELV-DRIVETHRU)**
+- 16 items: lane (straight run, with kerbs, edge lines and direction arrows),
+  digital menu board (1, 2 or 3 × 55-inch), pre-sell board, speaker post /
+  order point (plain, with order screen, under a canopy), order confirmation
+  display, vehicle detection loop (60 × 18 inch 6 turns, 6 × 3 ft 4 turns,
+  2 × 1 m 3 turns), loop detector, headset base station, command console
+  (labelled "e.g. PAR Clear 11.6-inch"), headset / battery charger,
+  speed-of-service timer display, kitchen display (KDS), POS terminal, service
+  window (sliding, bi-parting, pay window), height clearance bar, bollard.
+- Makers' names are labels only; no maker's logos or artwork are used.
+- Lane: length and width in its panel; the plan shows car positions (one car
+  every 6 m) and the BOQ gives surface m², edge line, arrows and kerb.
+- Loop: the panel works out the wire (loop × turns + both lead-ins), the saw
+  cut and the sealant; the BOQ lists each.
+- Headset base station: number of headsets in its panel; the BOQ adds the
+  wireless headsets (DECT, e.g. PAR Clear) and spare batteries.
+- Excel "Drive-thru" sheet: each speaker post is checked against the nearest
+  loop (its rear edge should sit 0.3–0.6 m ahead of the post), and the
+  distance and cars between the order point and the window.
+- Calculator: new "Drive-thru" tab (cars an hour, order, pay and pick-up
+  times, lanes, car spacing) gives cars served an hour, how busy the slowest
+  step is, cars to plan for (95 %), the wait and the lane length needed.
+- New cable types: drive-thru audio cable and loop lead-in cable.
+
+**Environment monitoring (new system "Environment monitoring", layer ELV-ENVMON)**
+- 15 items: monitoring unit (1U, 2U or wall), sensor pod, temperature +
+  humidity sensor, rack temperature strip, wireless sensor and gateway, rack
+  door sensor, smoke sensor (monitoring, not fire alarm), airflow sensor, leak
+  rope module, dry-contact module, alarm beacon + sounder, camera pod, 4G / SMS
+  modem, intelligent rack PDU (0U three-phase, 0U single-phase, 1U).
+- Each sensor keeps its alarm limits (default 18–27 °C and 20–60 %RH, critical
+  32 °C, after ASHRAE guidance); the panel warns when a limit is out of order.
+- The monitoring unit's panel and the Excel "Environment monitoring" sheet
+  count the sensor ports used against the ports on the units and pods, and the
+  wireless sensors against 25 per gateway.
+- In 3D, rack units sit in the nearest rack's free rack units, door and airflow
+  sensors on its doors, the beacon on its roof, a 0U PDU at its rear side;
+  without a rack they go on the wall or the ceiling.
+
+**Review fixes (faults found in v326)**
+- 3D: the water leak sensing cable was drawn up at cable-tray height; it now
+  lies on the floor (and the drive-thru loop cable just under the lane).
+- BOQ: items under 1 kg showed "about 0 kg"; they now show one decimal
+  (for example "about 0.2 kg").
+- Plan sheet: on a blank sheet, an item longer than a few metres (a
+  drive-thru lane, a large solar array) set the sheet from its middle point
+  only, so its ends could run off the sheet edge. The sheet now takes in the
+  whole item; small devices keep the sheet exactly as before.
+
+**Files:** new 55-dwg-drivethru.js, 56-dwg-envmon.js; changed 01-core.js
+(loads them with Drawings, last), 27-drawings.js and 30-dwg-arch.js (sheet
+takes in long items), 12-exports.js (build v327), 34-dwg-models.js
+(small weights), 52-dwg-calc.js (Drive-thru tab), sw.js (v327, offline list),
+build-min.js, audit-package.js (section 10n), CHANGELOG.md, min/*.
+
+**Checked:** audit with the new section 10n (drive-thru lane, loop, BOQ,
+sheet and calculator figures; environment ports, limits and the leak cable
+height; all 31 new items have their own 3D model); plan sheet, per-system
+sheets, schedule and DXF (also NCS layer names) built with every new item and
+cable: no blank or "NaN" values; every button in the app calls a function that
+exists.
+Manuals: three new pages in each, and the last page's
+"This manual describes version v323" now reads v327.
+
+**Known limits:** Not tested on a phone or in a browser: the 3D models were
+checked with a stand-in for the 3D library. Sizes are typical figures for
+planning; PAR does not publish all its dimensions, so check them against the
+maker's data sheets for the project. The calculator is a planning estimate,
+not a traffic study.
+
+---
+
+## v326 — 2026-12-14
+The save bar no longer covers what you are typing, and Drawings gets
+warehouses and halls (steel and sandwich-panel walls, roofs, steel frames,
+false ceilings) and a full solar PV system. Built on v325: needs Firestore
+rules v70 (from v315); v326 changes no rules, adds no library and changes no
+saved data (drawings gain new optional fields only).
+
+**Why:** William's phone test of v325: on Daily Log, Per Diem (Travel) and
+Overtime the pinned "Add" / "Save & next person" bar and its 📌 covered Notes
+and the Resolution "Add photos" box while scrolling, also with the keyboard
+up. He then asked for warehouses, hangars and factory halls with steel or
+sandwich-panel walls and roofs, and a professional solar system drawn as real
+3D objects, not boxes.
+
+**Save bar (Daily Log, Overtime, Travel / Per Diem)**
+- The keyboard is now read from the visual viewport (the part of the screen
+  the keyboard leaves free), not only from which field has focus, and checked
+  again after every repaint. While the keyboard is up the bar sits in its own
+  place at the end of the form and the bottom navigation steps aside.
+- Scrolling down a long form slides the pinned bar out of sight; scrolling up,
+  or reaching the end of the form, brings it back.
+- The field you tap, and the photo box after you add photos, are scrolled
+  just above the bar, the bottom navigation and the keyboard.
+- The 📌 pin moved from the bar's top edge (where it floated over the field
+  above) to a small chip in the form's title strip. Settings › This Device ›
+  Save buttons on forms is unchanged.
+- Date, time and list fields open a picker, not the keyboard, so they no
+  longer unpin the bar.
+
+**Halls and warehouses (new; v317 had only ceiling and under-floor drops)**
+- Wall types: Steel cladding (60 mm) and Sandwich panel (50–200 mm), with
+  their own hatch on the plan and their own look in 3D.
+- Room panel › Roof & ceiling: concrete roof slab, sandwich-panel roof or
+  profiled steel sheet; gable, mono-pitch or flat; pitch, eave overhang,
+  frame and purlin spacing, "Turn the ridge 90°"; steel portal frames and
+  purlins on or off; false ceiling (600 × 600 tiles, gypsum board, metal
+  strip) at the room's ceiling height. The panel shows eave and ridge height,
+  span × length, roof sheeting m², frames, purlins, gutters and ceiling m².
+- 3D: ribbed sheets, portal frames, purlins and ceilings; a "Roof" button in
+  the 3D bar hides the roof to see inside. Roof devices sit under the roof.
+- Excel: a "Roofs" sheet with the quantities per room.
+
+**Solar PV (new system "Solar PV")**
+- PV array: 7 module types (580 W TOPCon, bifacial, 545 W PERC, 610 W 210 mm,
+  430 W rooftop, 370 W, 330 W poly) at their real sizes and weights;
+  ground mount, flat-roof frames, flush on the roof or carport; foundations
+  (concrete pads, driven piles, ground screws, ballast, anchors, roof hooks,
+  rib clamps, carport pads); portrait or landscape, rows, tilt, gaps. Row
+  pitch is worked out so rows don't shade each other at noon on 21 December
+  (Iraq, about 33° N). "Lay it on the roof slope" sets tilt and direction from
+  the roof under it.
+- 13 equipment kinds with real sizes: string, hybrid and central inverters,
+  wall, rack and high-voltage batteries, combiner box, DC isolator, MPPT
+  charge controller, energy meter, PV AC board, ATS, weather station.
+- Cables: solar DC pairs 4/6/10 mm² (H1Z2Z2-K) and battery DC pairs 35–120
+  mm²; a route counts as the + and − pair.
+- 3D: modules with cells and frames, clamps, rails, posts, braces and the
+  chosen foundations; inverters, batteries and boxes as real shapes. Very
+  large fields (over 1,400 modules) are drawn one slab per table to stay fast.
+- BOQ per array: modules, rails, mid and end clamps, frames or feet,
+  foundations, concrete m³, earthing and labels; a "Solar PV" Excel sheet.
+- Calculators › Solar PV: modules, energy a day and a year, modules per
+  string (cold Voc, hot Vmp), strings, inverter AC size, array size for a
+  daily load and battery kWh / Ah for night use.
+
+**Files:** 01-core.js, 03-dashboard-logs.js, 07-instructions.js,
+12-exports.js (APP_BUILD v326), 28-dwg-editor.js (menu label), 30-dwg-arch.js, 32-dwg-threed.js,
+37-dwg-3d-export.js, 51-dwg-3dplus.js, 52-dwg-calc.js, 53-dwg-halls.js (new),
+54-dwg-solar.js (new), app.css, sw.js (cache v326), build-min.js,
+audit-package.js (section 10m), min/*, CHANGELOG.md.
+
+**Checked:** audit with the new section 10m (save bar, halls, roofs, solar);
+every tab for every role, plus 179 sub-screens opened from their buttons as
+admin, employee, HR and client: no crash and no undefined / NaN on screen;
+the 3D builder run on a hall with steel and sandwich walls, roof, frames,
+ceiling, solar arrays (every mounting and foundation, a 2,000-module field)
+and every solar equipment size, with no error. Not tested on a phone, and
+the 3D was checked with a test copy of the 3D library, not in a browser.
+
+**Known limits:** Steel member sizes, module data and all solar figures are
+typical estimates for planning: the structure, foundations and roof strength
+are for the structural engineer, and yield and string limits for the maker's
+tools and data sheets. A pitched roof covers the room's smallest enclosing
+rectangle. The keyboard check depends on the phone reporting its visible area;
+it was written for Chrome on Android and needs his phone test.
+
+---
+
 ## v325 — 2026-12-14
 Faults from the December review, the suggestions William chose (1, 2 partly,
 3, 4, 5 and 7; 6 voice dictation and 8 Arabic/Kurdish screens left out by him),

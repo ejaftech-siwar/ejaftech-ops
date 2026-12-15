@@ -2210,11 +2210,11 @@ Object.assign(window,{LAZY_LIBS, loadLib, needLib});
 //  loaded; the part's own definition replaces the stand-in when it runs.
 // ═════════════════════════════════════════════════════════════════
 const APP_PARTS = {
-  drawings:{lb:"Drawings", last:"_dwCalcReady", entry:["dwOpen","dwRegOpen"],
+  drawings:{lb:"Drawings", last:"_dwEnvReady", entry:["dwOpen","dwRegOpen"],
     files:["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js",
       "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
       "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js",
-      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js"]},
+      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -2506,11 +2506,118 @@ if(!window._fabWired){
 // v284 — while the on-screen keyboard is up the sticky Save bar goes back into
 // the page flow, so it can never sit on top of the field being typed in (some
 // Android home-screen installs shrink the page for the keyboard).
+// v326 — William's phone showed the bar still pinned over Notes with the
+// keyboard up. Focus alone is no longer trusted: the keyboard is also read
+// from the visual viewport (the part of the page the keyboard leaves free), and
+// the state is checked again after every repaint. Three classes on <body>:
+//   kb-open  a text field has focus OR the keyboard is up: the bar sits in the
+//            page, the quick-add button steps aside
+//   kb-up    the keyboard is measured up: the bottom navigation steps aside too
+//   sb-away  the user is scrolling down a long form: the pinned bar slides
+//            out of sight until they scroll back up or reach the end of the form
+// Date, time and select fields open a picker, not the keyboard, so they no
+// longer unpin the bar.
+const _SB_TEXT = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=file]):not([type=range]):not([type=color]):not([type=date]):not([type=time]):not([type=datetime-local]):not([type=month]):not([type=week]):not([type=hidden]), textarea, [contenteditable="true"], [contenteditable=""]';
+function _sbIsText(el){ try{ return !!(el && el.matches && el.matches(_SB_TEXT) && !el.disabled && !el.readOnly); }catch(e){ return false; } }
+let _kbBase = 0, _kbW = 0;
+function _kbMeasure(){
+  const vv = window.visualViewport;
+  const h = vv ? vv.height * (vv.scale || 1) : window.innerHeight;
+  const w = window.innerWidth;
+  // a new width is a rotation or a window resize: start the baseline again
+  if(w !== _kbW){ _kbW = w; _kbBase = 0; }
+  if(!_sbIsText(document.activeElement)) _kbBase = Math.max(_kbBase, h, window.innerHeight);
+  else if(!_kbBase) _kbBase = Math.max(h, window.innerHeight);
+  const lost = _kbBase - Math.min(h, window.innerHeight);
+  return lost > 140;                       // a phone keyboard takes 200-350 px
+}
+function _kbSync(){
+  try{
+    const b = document.body; if(!b) return;
+    const up = _kbMeasure();
+    const typing = _sbIsText(document.activeElement);
+    b.classList.toggle("kb-up", up);
+    b.classList.toggle("kb-open", up || typing);
+    if(up || typing) b.classList.remove("sb-away");
+  }catch(e){}
+}
+// The pinned bar is "stuck" while the end of its form is still below the
+// bottom of the screen; at the end of the form it sits in its own place.
+function _sbBar(){ try{ return document.querySelector("#content .form-savebar"); }catch(e){ return null; } }
+function _sbNavH(){ try{ const n = document.getElementById("bottomNav"); return (n && n.offsetParent !== null) ? n.getBoundingClientRect().height : 0; }catch(e){ return 0; } }
+function _sbStuck(){
+  try{
+    const bar = _sbBar(); if(!bar) return false;
+    const pos = getComputedStyle(bar).position; if(pos !== "sticky") return false;
+    const card = bar.closest(".card") || bar.parentElement; if(!card) return false;
+    return card.getBoundingClientRect().bottom > window.innerHeight - _sbNavH() + 2;
+  }catch(e){ return false; }
+}
+function _sbAway(on){ try{ document.body.classList.toggle("sb-away", !!on); }catch(e){} }
+// Scroll a field (or the photo box) up so the pinned bar, the bottom
+// navigation and the keyboard leave it fully in view.
+function sbReveal(el){
+  try{
+    if(!el || !el.getBoundingClientRect || !document.body.classList.contains("has-bnav")) return;
+    const vv = window.visualViewport;
+    let bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    const bar = _sbBar();
+    if(bar && !document.body.classList.contains("sb-away") && getComputedStyle(bar).position === "sticky"){
+      const card = bar.closest(".card");
+      if(!card || card.contains(el)){
+        const br = bar.getBoundingClientRect();
+        if(br.height && br.top < bottom && !(el === bar || bar.contains(el))) bottom = br.top;
+      }
+    }
+    const nav = document.getElementById("bottomNav");
+    if(nav && nav.offsetParent !== null){ const nr = nav.getBoundingClientRect(); if(nr.height && nr.top < bottom) bottom = nr.top; }
+    const r = el.getBoundingClientRect();
+    const need = r.bottom + 10 - bottom;
+    if(need <= 0) return;
+    const hdr = document.querySelector(".app-header");
+    const top = (hdr ? Math.max(0, hdr.getBoundingClientRect().bottom) : 0) + 8;
+    const dy = Math.min(need, Math.max(0, r.top - top));
+    if(dy > 0){ window._sbQuiet = (performance.now ? performance.now() : Date.now()) + 350; window.scrollBy(0, dy); }
+  }catch(e){}
+}
+function _sbAfterRender(){
+  try{
+    window._sbQuiet = (performance.now ? performance.now() : Date.now()) + 350;
+    _kbSync();
+    if(!_sbStuck()) _sbAway(false);
+    const a = document.activeElement;
+    if(_sbIsText(a)) sbReveal(a);
+  }catch(e){}
+}
 if(!window._kbWired){
   window._kbWired = true;
-  const _isTyping = (el)=> el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]), textarea, select, [contenteditable="true"]');
-  document.addEventListener("focusin", (e)=>{ if(_isTyping(e.target)) document.body.classList.add("kb-open"); });
-  document.addEventListener("focusout", ()=>{ setTimeout(()=>{ if(!_isTyping(document.activeElement)) document.body.classList.remove("kb-open"); }, 60); });
+  const now = () => (performance.now ? performance.now() : Date.now());
+  document.addEventListener("focusin", (e)=>{
+    _kbSync();
+    const t = e.target;
+    if(_sbIsText(t)){
+      // once now, and again when the keyboard has finished opening
+      requestAnimationFrame(()=>sbReveal(t));
+      setTimeout(()=>{ _kbSync(); if(document.activeElement === t) sbReveal(t); }, 350);
+    }
+  });
+  document.addEventListener("focusout", ()=>{ setTimeout(_kbSync, 80); });
+  const vv = window.visualViewport;
+  const onVV = ()=>{ _kbSync(); const a = document.activeElement; if(_sbIsText(a)) sbReveal(a); };
+  if(vv){ vv.addEventListener("resize", onVV); }
+  window.addEventListener("resize", onVV);
+  // Scrolling down a long form slides the pinned bar away, so it never sits
+  // over the field you are reading or filling; scrolling up brings it back.
+  let lastY = window.scrollY || 0, acc = 0;
+  window.addEventListener("scroll", ()=>{
+    const y = window.scrollY || 0, dy = y - lastY; lastY = y;
+    const b = document.body;
+    if(!b || !b.classList.contains("has-savebar") || b.classList.contains("kb-open")){ acc = 0; return; }
+    if(!_sbStuck()){ acc = 0; _sbAway(false); return; }
+    if(now() < (window._sbQuiet || 0)) return;          // the app moved the page, not the user
+    if(dy > 0){ acc = Math.max(0, acc) + dy; if(acc > 24) _sbAway(true); }
+    else if(dy < 0){ acc = Math.min(0, acc) + dy; if(acc < -24) _sbAway(false); }
+  }, {passive:true});
 }
 function mCardsLabel(root){
   try{
@@ -5096,6 +5203,7 @@ function renderTab(){
     }catch(e){}
     // Synchronous — runs before the browser paints, so there is no visible jump
     try{ _uiRestore(_snap); }catch(e){}
+    try{ _sbAfterRender(); }catch(e){}   // v326: keyboard state + keep the focused field clear of the bar
   }
   catch(err){
     console.error("Render failed:", state.tab, err);
@@ -5649,10 +5757,12 @@ window.enableSysNotifs=async function(){
 function savebarPinned(){ try{ return localStorage.getItem("girek-savebar") !== "off"; }catch(e){ return true; } }
 function _sbApply(){ try{ document.body.classList.toggle("savebar-free", !savebarPinned()); }catch(e){} }
 function sbPinBtn(){
+  // v326: a small chip in the form's title strip (phones only), no longer a
+  // round button floating on the bar's top edge over the field above it.
   const on = savebarPinned();
-  const tip = on ? "Pinned: the save buttons stay at the bottom of the screen. Tap to put them at the end of the form instead."
+  const tip = on ? "Pinned: the save buttons stay at the bottom of the screen and slide away while you scroll down. Tap to put them at the end of the form instead."
                  : "Not pinned: the save buttons are at the end of the form. Tap to keep them at the bottom of the screen.";
-  return `<button type="button" class="sb-pin" aria-pressed="${on}" onclick="setSavebarPinned(${on ? "false" : "true"})" title="${tip}" aria-label="${on ? "Unpin the save buttons" : "Pin the save buttons"}">\u{1F4CC}</button>`;
+  return `<button type="button" class="sb-pin" aria-pressed="${on}" onclick="setSavebarPinned(${on ? "false" : "true"})" title="${tip}" aria-label="${on ? "Unpin the save buttons" : "Pin the save buttons"}">\u{1F4CC} ${on ? "Pinned" : "Not pinned"}</button>`;
 }
 window.setSavebarPinned = function(on){
   try{ localStorage.setItem("girek-savebar", on ? "on" : "off"); }catch(e){}
@@ -5660,7 +5770,7 @@ window.setSavebarPinned = function(on){
   toast(on ? "\u{1F4CC} Save buttons pinned to the bottom of the screen" : "Save buttons moved to the end of the form");
   render();
 };
-Object.assign(window, { savebarPinned, sbPinBtn });
+Object.assign(window, { savebarPinned, sbPinBtn, sbReveal, _kbSync });
 window.disableSysNotifs=function(){ try{localStorage.setItem('girek-sysnotif','off');}catch(e){} toast("Device notifications OFF"); render(); };
 
 // ── SLA config (settings/sla doc, admin-editable in Requests) ──

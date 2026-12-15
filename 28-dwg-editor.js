@@ -1784,7 +1784,7 @@ window.dwMenu = async function(){
     ...(typeof dwMepMenuItems === "function" ? dwMepMenuItems(d, ed) : []),
     ...(typeof dwRkMenuItems === "function" ? dwRkMenuItems(d, ed) : []),
     ...(typeof dwCbMenuItems === "function" ? dwCbMenuItems(d, ed) : []),
-    typeof dwCalcOpen === "function" ? {v:"calc", label:"🧮 ELV calculators — NVR storage, fire alarm battery, UPS time"} : null,
+    typeof dwCalcOpen === "function" ? {v:"calc", label:"🧮 ELV calculators — NVR storage, fire alarm battery, UPS time, solar PV"} : null,
     typeof dwCheckOpen === "function" ? {v:"chk", label:"⚠ Design checks — detector coverage, clashes"} : null,
     ed ? {v:"cal", label:"↦ Calibrate the scale"} : null,
     ed ? {v:"renum", label:"# Renumber tags"} : null,

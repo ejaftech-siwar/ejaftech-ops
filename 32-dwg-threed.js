@@ -53,7 +53,7 @@ window.dw3dOpen = async function(){
   const cam = new T.PerspectiveCamera(40, 1, 0.05, 5000);
   cam.up.set(0, 0, 1);
   _dw3 = {E, d, ov, cv, R, scene, cam, tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), need:false,
-    opt:{dev:true, cov:true, lbl:true, cut:false, cab:true}};
+    opt:{dev:true, cov:true, lbl:true, cut:false, cab:true, roof:true}};
   const S = _dw3;
   S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); scene.add(S.hemi);
   S.sun = new T.DirectionalLight(0xffffff, 0.34); S.sun.castShadow = true;
@@ -85,7 +85,7 @@ function _dw3Bar(){
   const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
   const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
   document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
-    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${typeof dwHasRoof === "function" && dwHasRoof(S.d) ? b("roof", "Roof") : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
     <span class="dw3-sep"></span><button type="button" onclick="dw3dView('front')">Front</button><button type="button" onclick="dw3dView('back')">Back</button><button type="button" onclick="dw3dView('side')">Side</button>`;
 }
 // v317: the height the model is cut at (1.2 m unless set with the slider)
@@ -145,7 +145,9 @@ function _dw3Build(){
   const top = mat("#4A5565"), glass = new T.MeshLambertMaterial({color:new T.Color("#9CCBEB"), transparent:true, opacity:0.32, depthWrite:false, side:T.DoubleSide});
   const sides = {};
   // v319: each wall in its own colour, or its type's colour in this drawing (51-dwg-3dplus.js)
-  const sideOf = r => { const c = typeof dwWallCol === "function" ? dwWallCol(r.w, d) : ((DW_WALL[r.ty] || DW_WALL.int).c3 || "#F4F1EB"); return sides[c] || (sides[c] = mat(c)); };
+  // v326: steel cladding shows its ribs, sandwich panels their joints (53-dwg-halls.js)
+  const sideOf = r => { const c = typeof dwWallCol === "function" ? dwWallCol(r.w, d) : ((DW_WALL[r.ty] || DW_WALL.int).c3 || "#F4F1EB"), k = (r.ty === "steel" || r.ty === "sand" ? r.ty + ":" : "") + c;
+    return sides[k] || (sides[k] = (typeof dw3hWallMat === "function" && dw3hWallMat(r.ty, c)) || mat(c)); };
   const hOf = r => Math.min(cut, Number(r.w.h) > 0 ? Number(r.w.h) : 3);
   m.pieces.forEach(p => {
     if(p.r.ty === "glass") ext(p.poly, 0, hOf(p.r), glass, {noShadow:true});
@@ -194,6 +196,8 @@ function _dw3Build(){
     g.position.set(X(Number(c.x)), Y(Number(c.y)), colH / 2); g.castShadow = g.receiveShadow = true; root.add(g);
   });
   (d.fx || []).forEach(f => _dw3Fx(f, root, X, Y, mat, cut));
+  // v326: roofs, steel frames and false ceilings (53-dwg-halls.js)
+  if(typeof dw3hRoofs === "function") dw3hRoofs(root, X, Y, mat, d, cut, S.opt.roof !== false);
   if(S.opt.dev) _dw3Devices(root, X, Y, mat);
   if(S.opt.lbl) _dw3Labels(root, X, Y);
   // the sun over the model, its shadow box around it

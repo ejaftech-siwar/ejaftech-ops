@@ -171,6 +171,8 @@ function dwCalcState(d){
   const D = dwCalcDefaults(d), C = d.calc || {};
   const out = {nvr:Object.assign({}, D.nvr, C.nvr || {}), ups:Object.assign({}, D.ups, C.ups || {}), fa:Object.assign({}, D.fa, C.fa || {})};
   if(!(C.fa && Array.isArray(C.fa.rows))) out.fa.rows = D.fa.rows;
+  if(typeof dwPvCalcDefaults === "function") out.pv = Object.assign({}, dwPvCalcDefaults(d), C.pv || {});        // v326: solar PV
+  if(typeof dwDtCalcDefaults === "function") out.dt = Object.assign({}, dwDtCalcDefaults(d), C.dt || {});        // v327: drive-thru
   return out;
 }
 // The sums, plain numbers in, plain numbers out (also used by the tests).
@@ -238,6 +240,8 @@ function dwCalcRows(d){
     if(Number(U.want) > 0) rows.push([`For ${U.want} min`, `${_dwcFmt(R.ahNeed, 1)} Ah per string`, "Same bank voltage and factors"]);
     rows.push(["UPS size", `at least ${_dwcFmt(R.va / 1000, 2)} kVA, ${_dwcFmt(R.vaRec / 1000, 2)} kVA with 25 % room`, "Power factor 0.9"]);
   }
+  if(C.pv && S.pv && typeof dwPvCalcRows === "function") dwPvCalcRows(S.pv, rows);                                 // v326: solar PV
+  if(C.dt && S.dt && typeof dwDtCalcRows === "function") dwDtCalcRows(S.dt, rows);                                 // v327: drive-thru
   return {w:[34, 60, 66], rows};
 }
 window.dwCalcOpen = function(tab){
@@ -260,6 +264,10 @@ window.dwCalcOpen = function(tab){
       ${F.rows.map((r, i) => `<tr><td>${_dwEsc(r.lb)}</td><td><input type="text" inputmode="decimal" value="${_dwEsc(String(r.q))}" oninput="dwCalcRow(${i},'q',this.value)"></td>
         <td><input type="text" inputmode="decimal" value="${_dwEsc(String(r.sb))}" oninput="dwCalcRow(${i},'sb',this.value)"></td><td><input type="text" inputmode="decimal" value="${_dwEsc(String(r.al))}" oninput="dwCalcRow(${i},'al',this.value)"></td></tr>`).join("")}</tbody></table>
       <div class="dw-note">Counts come from the drawing. The currents are typical values to start from: put in each maker's data sheet figure, and the panel's own standby and alarm current.</div>`;
+  } else if(T === "pv" && S.pv && typeof dwPvCalcBody === "function"){
+    body = dwPvCalcBody(S.pv, inp, sel);                                                                              // v326: solar PV
+  } else if(T === "dt" && S.dt && typeof dwDtCalcBody === "function"){
+    body = dwDtCalcBody(S.dt, inp, sel);                                                                              // v327: drive-thru
   } else {
     const U = S.ups;
     body = `<div class="dw-2">${inp("ups", "w", "Load (W)", U.w)}${inp("ups", "want", "Wanted backup (min)", U.want)}</div>
@@ -269,7 +277,7 @@ window.dwCalcOpen = function(tab){
       <div class="dw-2">${inp("ups", "age", "Ageing % (end of life)", U.age)}<div></div></div>
       <div class="dw-note">The load starts from the racks' equipment on this drawing. Lead-acid batteries give less at a high rate: for under an hour, the UPS maker's runtime chart governs.</div>`;
   }
-  const tabs = [["nvr", "NVR storage"], ["fa", "Fire alarm battery"], ["ups", "UPS time"]];
+  const tabs = [["nvr", "NVR storage"], ["fa", "Fire alarm battery"], ["ups", "UPS time"]].concat(S.pv ? [["pv", "Solar PV"]] : []).concat(S.dt ? [["dt", "Drive-thru"]] : []);
   dwSheet(`${dwSheetHead("🧮 ELV calculators", dwTitleOf(d))}
   <div class="dw-body"><div class="dw-fmts">${tabs.map(t => `<button type="button" class="${T === t[0] ? "on" : ""}" onclick="dwCalcOpen('${t[0]}')">${t[1]}</button>`).join("")}</div>
     ${body}<div class="dw-calc-r" id="dwCalcR">${dwCalcResultHTML(T)}</div></div>
@@ -289,6 +297,8 @@ function dwCalcResultHTML(T){
       + li("Battery to fit", R.batt ? `${R.batt} Ah` : "over 200 Ah") + li("Charger (EN 54-4)", `≥ ${_dwcFmt(R.chg, 2)} A`)
       + (R.noPanel ? `<div class="dw-warn">Put in the panel's own standby and alarm current: it is often the largest load.</div>` : "");
   }
+  if(T === "pv" && S.pv && typeof dwPvCalcResult === "function") return dwPvCalcResult(S.pv, li);                // v326: solar PV
+  if(T === "dt" && S.dt && typeof dwDtCalcResult === "function") return dwDtCalcResult(S.dt, li);                // v327: drive-thru
   const R = dwCalcUps(S.ups);
   return li("Battery energy", `${_dwcFmt(R.wh / 1000, 2)} kWh`) + li("Usable", `${_dwcFmt(R.usable / 1000, 2)} kWh`) + li("Backup time", `${_dwcFmt(R.min, 0)} min`)
     + (Number(S.ups.want) > 0 ? li(`For ${S.ups.want} min`, `${_dwcFmt(R.ahNeed, 1)} Ah per string`) : "") + li("UPS size", `≥ ${_dwcFmt(R.vaRec / 1000, 2)} kVA`);

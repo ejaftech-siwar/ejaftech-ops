@@ -462,7 +462,7 @@ if(typeof dw3MdItem === "function"){
     const g = dw3pModel(K, it.k, DW_SYS[Kd.sys] ? DW_SYS[Kd.sys].c : "#90A4AE"); if(!g) return false;
     let z;
     if(DW3P_FLOOR.has(it.k)) z = it.k === "lk_spot" || it.k === "er_pit" || it.k === "lt_post" || it.k === "lp_down" ? 0 : dw3pLift(it, d);
-    else if(DW3P_ROOF.has(it.k)) z = ce;
+    else if(DW3P_ROOF.has(it.k)) z = (typeof dwhRoofZ === "function" && dwhRoofZ(d, x, y)) || ce;   // v326: on the roof when the room has one
     else if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)) z = ce - 0.04;
     else z = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.5;
     if(it.k === "lp_down"){ const m = g.children[0], h = Math.max(0.5, ce); if(m && m.scale && m.position){ m.scale.z = h / 3; m.position.z = h / 2; } }

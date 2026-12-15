@@ -877,7 +877,7 @@ function thisDeviceBody(){
   <div class="card">
     <div class="sec-hdr">\u{1F4CC} Save buttons on forms</div>
     <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
-      On a phone, the Add / Save &amp; next person buttons of Daily Log, Overtime and Travel can stay pinned at the bottom of the screen while you scroll the form, or sit at the end of the form. The \u{1F4CC} on the bar itself does the same.
+      On a phone, the Add / Save &amp; next person buttons of Daily Log, Overtime and Travel can stay pinned at the bottom of the screen, or sit at the end of the form. When pinned, they slide out of sight while you scroll down the form and come back when you scroll up or reach its end, and they step into the page while the keyboard is up, so they never cover what you are typing. The \u{1F4CC} chip in the form\u2019s title does the same as this switch.
     </p>
     ${(()=>{ const on=(typeof savebarPinned==="function")?savebarPinned():true;
       const B=(v,lb)=>`<button type="button" class="btn btn-sm ${on===v?"btn-primary":"btn-ghost"}" aria-pressed="${on===v}" onclick="setSavebarPinned(${v})">${on===v?"\u2713 ":""}${lb}</button>`;

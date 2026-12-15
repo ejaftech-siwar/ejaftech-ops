@@ -2156,7 +2156,7 @@ function renderDailyLog(){
   }).filter(l=>l.count>0);
 
   return `${_mo}${_jumpBanner}<div class="card">
-    <div class="sec-hdr">${dailyEditId?"Edit":"Add"} Work Entry</div>
+    <div class="sec-hdr sb-hdr"><span>${dailyEditId?"Edit":"Add"} Work Entry</span>${sbPinBtn()}</div>
     ${_dlDraftBanner()}
     ${_dlToolsBlock()}
     <div class="form-grid">
@@ -2226,7 +2226,7 @@ function renderDailyLog(){
       <!-- ═══ RESOLUTION SECTION (MANDATORY) — v289: resolutionSectionHTML() ═══ -->
       ${resolutionSectionHTML()}
     </div>
-    <div class="btn-row form-savebar">${sbPinBtn()}
+    <div class="btn-row form-savebar">
       <button class="btn btn-primary" onclick="saveDaily()">${dailyEditId?"Update":"Add Entry"}</button>
       ${(!dailyEditId && _dlFormHasContent(dailyForm))?`<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form" aria-label="Clear the form">\u2715<span class="sb-clr"> Clear</span></button>`:""}
       ${dailyEditId?`<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
@@ -2878,6 +2878,9 @@ async function handleResolutionImages(fileList){
     const inp = document.getElementById('resImageInput');
     if(inp) inp.value = '';
     render();
+    // v326: the new thumbnails can land under the pinned Save bar; bring the
+    // photo box fully into view above it.
+    try{ setTimeout(()=>{ const ph = document.querySelector("#content .rs-sec.k-photos"); if(ph && typeof sbReveal==="function") sbReveal(ph); }, 60); }catch(_){}
     toast(`✓ ${current.length} image(s) ready`);
   }catch(e){
     console.error(e);
@@ -3171,7 +3174,7 @@ function renderOvertime(){
   const empOptions=allEmployees();
 
   return `<div class="card">
-    <div class="sec-hdr">${otEditId?"Edit":"Add"} Overtime</div>
+    <div class="sec-hdr sb-hdr"><span>${otEditId?"Edit":"Add"} Overtime</span>${sbPinBtn()}</div>
     ${_fdBanner("ot")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
@@ -3198,7 +3201,7 @@ function renderOvertime(){
       ${placePicker("otForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
       <div class="field full"><label>Notes</label><input value="${escapeHtml(otForm.notes||"")}" oninput="window.otForm.notes=this.value" placeholder="Optional"></div>
     </div>
-    <div class="btn-row form-savebar">${sbPinBtn()}
+    <div class="btn-row form-savebar">
       <button class="btn btn-primary" onclick="saveOT()">${otEditId?"Update":"Add"}</button>
       ${otEditId?`<button class="btn btn-ghost" onclick="cancelOT()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveOTAndNext()" title="Save and keep date/hours/project to add same OT for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
     </div>
@@ -3326,7 +3329,7 @@ function renderTravel(){
   const empOptions=allEmployees();
 
   return `<div class="card">
-    <div class="sec-hdr">${trEditId?"Edit":"Add"} Travel</div>
+    <div class="sec-hdr sb-hdr"><span>${trEditId?"Edit":"Add"} Travel</span>${sbPinBtn()}</div>
     ${_fdBanner("tr")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
@@ -3345,7 +3348,7 @@ function renderTravel(){
       </select></div>
       <div class="field full"><label>Notes</label><input value="${escapeHtml(trForm.notes||"")}" oninput="window.trForm.notes=this.value" placeholder="Optional"></div>
     </div>
-    <div class="btn-row form-savebar">${sbPinBtn()}
+    <div class="btn-row form-savebar">
       <button class="btn btn-primary" onclick="saveTr()">${trEditId?"Update":"Add"}</button>
       ${trEditId?`<button class="btn btn-ghost" onclick="cancelTr()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveTrAndNext()" title="Save and keep date/days/project to add same travel for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
       <span class="sb-note" style="font-size:11px;color:var(--muted);align-self:center;margin-left:auto">Rate: 40,000 IQD/day</span>

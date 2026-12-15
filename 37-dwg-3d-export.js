@@ -258,7 +258,7 @@ function dw3xZip(files){
 // kind: "png" | "glb" | "obj" | "dxf". Returns {data, name, mime} or null.
 async function dw3xMake(d, kind, X){
   const o = X || {};
-  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false, cut:!!o.cut});
+  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false, cut:!!o.cut, roof:o.roof !== false});
   if(!S) return null;
   const base = dwFileBase(d) + " 3D";
   try{
@@ -284,7 +284,9 @@ async function dw3xMake(d, kind, X){
 // The PDF's "3D views" sheet: two pictures, made before the pages are drawn.
 // X.views (v318) picks other views, such as the four elevations.
 async function dw3xImages(d, X){
-  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:true, cut:false});
+  // v326: the elevations show the roof; the iso and top views look inside
+  const elev = Array.isArray(X.views) && X.views.length && X.views.every(v => v !== "iso" && v !== "top");
+  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:true, cut:false, roof:!!elev});
   if(!S) return [];
   try{
     const out = [];

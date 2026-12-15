@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -938,7 +938,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v311: the CAD dimension/hatch/block tools (v301) kept their state in E.ot,
     // the same name as the Door and Window settings, and cleared it on every
     // tool change, so a tap on a wall with Door or Window did nothing.
-    const dwFiles = ["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js"];
+    const dwFiles = ["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js"];
     const ob11 = read("38-dwg-cad-objects.js"), bd11 = read("31-dwg-build.js");
     check(dwFiles.every(f => !/\bE\.ot\b|_dwE\.ot\b/.test(read(f))) && /E\.cot = \{k:m, pts:\[\]\}/.test(ob11) && /E\.ot = \{door:/.test(bd11),
           "the Door and Window settings belong to the building tools alone, so a tap on a wall adds the door or window again (v311)", "another tool still uses the Door and Window settings");
@@ -961,7 +961,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // length / loss / voltage drop / cable type, FTTH with the PON budget, the
     // fibre core schedule, FM-200 / Novec 1230 rooms and the mantrap.
     const cb13 = read("45-dwg-cabling.js"), gs13 = read("46-dwg-fm200.js"), ed13 = read("28-dwg-editor.js"), ex13 = read("29-dwg-export.js"), rk13 = read("41-dwg-racks-elv.js"), core13 = read("01-core.js"), sw13 = read("sw.js"), idx13 = read("index.html");
-    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
+    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc|Solar|Env)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
           && sw13.includes("'./min/45-dwg-cabling.js'") && sw13.includes("'./min/46-dwg-fm200.js'") && !idx13.includes("min/45-") && !idx13.includes("min/46-"),
           "the cabling and gas files load with Drawings and are kept offline (v313)", "45 / 46 are not registered with Drawings");
     check(/function dwCbTypesFor\(/.test(cb13) && /function dwCbHintSel\(/.test(cb13) && /dwCbOnStart\(s && E\.d\.items/.test(ed13) && /dwCbTypeSel\(c\)/.test(ed13) && /dwCbCableHTML\(c\)/.test(ed13) && /dwCbOnSet\(String\(f\), obj, val\)/.test(ed13),
@@ -983,7 +983,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v314: red discharge pipes, one gas cylinder, cable types on labels,
     // ELV conduits by material, manholes, 3D models, a colour per system.
     const rt14 = read("47-dwg-routes.js"), th14 = read("32-dwg-threed.js"), cb14 = read("45-dwg-cabling.js"), gs14 = read("46-dwg-fm200.js"), mep14 = read("33-dwg-mep.js"), dw14 = read("27-drawings.js"), core14 = read("01-core.js"), sw14 = read("sw.js"), idx14 = read("index.html");
-    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
+    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
           "the routes file loads with Drawings and is kept offline (v314)", "47 is not registered with Drawings");
     check(/\[100, 114\.3\]/.test(gs14) && /"#D32F2F"/.test(gs14) && /Discharge pipe \(red\)/.test(rt14) && /function dwRtPipe\(/.test(rt14) && /DW_KINDS\.dc_fm200\.hide = ?1/.test(rt14) && /!DW_KINDS\[k\]\.hide/.test(read("28-dwg-editor.js")),
           "red discharge pipes are drawn from the cylinder and there is one gas cylinder in the palette (v314)", "the discharge pipe or the single cylinder is missing");
@@ -999,7 +999,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
   {
     // v316: gas pipe fittings, connection accessories, nozzles joined to the pipe.
     const gp16 = read("50-dwg-gaspipe.js"), rt16 = read("47-dwg-routes.js"), core16 = read("01-core.js"), sw16 = read("sw.js"), idx16 = read("index.html");
-    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
+    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc|Solar|Env)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
           LAZY.indexOf("50-dwg-gaspipe.js") > LAZY.indexOf("47-dwg-routes.js"),
           "the gas pipe file loads with Drawings, after the routes file, and is kept offline (v316)", "50 is not registered with Drawings");
     check(/function dwGpNet\(/.test(gp16) && /dwGsAcc = function/.test(gp16) && /gprt\|/.test(gp16) && /gprd\|/.test(gp16) && /gpcap\|/.test(gp16) && /case "gpfl"/.test(gp16) && /case "gp45"/.test(gp16) && /case "gptn"/.test(gp16) && /case "gpun"/.test(gp16) && /ASME B16\.11/.test(gp16),
@@ -1173,6 +1173,112 @@ if(ctx && vm.runInContext("typeof renderQhse === 'function' && typeof renderQhse
         "QHSE loads on demand (part qhse), is precached for offline, and is not in the startup files", "QHSE is not wired as a lazy part");
   check(/"canQhse"/.test(read("04-reports.js")) && /"canQhseApprove"/.test(read("04-reports.js")) && /QHSE_AUDIT_PACK:"QAP"/.test(read("02-report-engine.js")),
         "the two permissions are in Users › Permissions and the reference prefixes QHS, QHR, QAP exist", "a QHSE permission or prefix is missing");
+}
+
+/* ── 10m. SAVE BAR, HALLS AND ROOFS, SOLAR PV (v326) ───────────────── */
+// v326: the pinned save bar must never cover the field being filled (it moves
+// aside while typing and the focused field is scrolled above it); walls of
+// steel cladding and sandwich panel, roofs, portal frames and false ceilings;
+// a Solar PV system with real sizes, its BOQ and a calculator tab.
+head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
+{
+  const core = read("01-core.js"), css = read("app.css"), logs = read("03-dashboard-logs.js"), sw = read("sw.js");
+  check(/function sbReveal\(/.test(core) && /function _sbAfterRender\(/.test(core) && /_sbAfterRender\(\)/.test(core) && /kb-up #bottomNav/.test(css)
+        && (logs.match(/sbPinBtn\(\)/g) || []).length >= 3 && !/form-savebar[^`]*sbPinBtn/.test(logs),
+        "the save bar keeps the field being filled in view, and its pin sits in the form's header (v326)", "a v326 save-bar part is missing");
+  check(/"53-dwg-halls\.js","54-dwg-solar\.js"[,\]]/.test(core) && /last:"_dw(Solar|Env)Ready"/.test(core) && sw.includes("./min/53-dwg-halls.js") && sw.includes("./min/54-dwg-solar.js"),
+        "the halls and solar modules load with Drawings and are kept offline (v326)", "53 or 54 is not registered");
+  if(ctx && vm.runInContext("typeof dwhRoof", ctx) === "function" && vm.runInContext("typeof dwPvLay", ctx) === "function"){
+    try {
+      const r = vm.runInContext(`(function(){
+        const c = [[0,0],[30,0],[30,20],[0,20]];
+        const d = {id:"aud-hall", upm:1, scale:100, sym:6, txt:2.2, paper:"A1", items:[], cables:[], zones:[], notes:[], opens:[], fx:[],
+          walls:[0,1,2,3].map(i => ({id:"w" + i, a:c[i], b:c[(i + 1) % 4], ty:i % 2 ? "steel" : "sand", t:i % 2 ? 0.06 : 0.1, h:8})),
+          rooms:[{id:"r1", x:15, y:10, rf:"sand", rp:10, cl:"tile", ch:5}]};
+        const R = dwhRoof(d, d.rooms[0]), z = dwhRoofZ(d, 15, 10), ze = dwhRoofZ(d, 15, 1);
+        const a = {id:"a1", k:"pv_arr", x:60, y:0, a:0, tag:"PV-01", p:{nr:2, nc:10, rw:3}}; d.items.push(a);
+        const sh = []; dwArchSheets(d, n => sh.push(n));
+        const L = dwPvLay(a), F = dwFoot(a, d), boq = dwBoqRows(d).map(x => x[1] + "=" + x[5]).join("|");
+        const C = dwPvCalc({kwp:L.kwp, mt:"n72", psh:5.5, loss:20, tmin:-5, tmax:70, vmax:1100, vmin:200, night:10, aut:1, dod:90, bv:51.2, beff:95});
+        const s = dwPvSlope(d, 15, 5);
+        return {wall:!!(DW_WALL.steel && DW_WALL.sand), R:R && [R.sh, Math.round(R.pitch), R.nFr, Math.round(R.roofArea)], up:z > ze && ze > 8, roofSheet:sh.includes("Roofs"), solarSheet:sh.includes("Solar PV"),
+          n:L.n, kwp:L.kwp, foot:F && [Math.round(F.hd * 200) / 100, Math.round(F.hw * 200) / 100], pitch:Math.round(L.pitch * 100) / 100,
+          boq:/PV module .*=60/.test(boq) && /Concrete pad footing.*=30/.test(boq) && /Mid clamp.*=108/.test(boq), C:[C.sMin, C.sMax, C.mods, Math.round(C.year)], slope:s && [Math.round(s.tilt), Math.round(s.a)],
+          cables:["pv4", "pvb35"].every(k => DW_CABLES[k] && DW_CB_BYSYS.pv.includes(k)), kinds:Object.keys(DW_KINDS).filter(k => /^pv_/.test(k)).length};
+      })()`, ctx);
+      check(r.wall && r.R && r.R[0] === "gable" && r.R[1] === 10 && r.R[2] === 7 && r.up && r.roofSheet,
+            "a 30 × 20 m hall of steel and sandwich walls gets a 10° gable roof on 7 portal frames, higher at the ridge, with its Roofs sheet (v326)", "the hall roof is wrong", JSON.stringify(r));
+      check(r.n === 60 && Math.abs(r.kwp - 34.8) < 1e-9 && r.foot && r.foot[1] === 11.52 && r.pitch === 7.16 && r.boq && r.solarSheet,
+            "a 3-row PV field of 2 × 10 modules: 60 × 580 W = 34.8 kWp, 11.52 m long, rows 7.16 m apart, modules, clamps and footings in the BOQ (v326)", "the PV array is wrong", JSON.stringify(r));
+      check(r.C[0] === 6 && r.C[1] === 19 && r.C[2] === 60 && r.C[3] === 55889 && r.slope && r.slope[0] === 10 && r.slope[1] === -90 && r.cables && r.kinds === 14,
+            "the PV calculator gives 6–19 modules a string and ≈ 55.9 MWh a year; an array lies on the roof slope; solar cables and 14 kinds are in place (v326)", "a PV sum or part is wrong", JSON.stringify(r));
+    } catch(e){ bad("the v326 drawings check could not run", e.message); }
+  } else bad("the v326 drawings modules are missing", "dwhRoof or dwPvLay is not defined");
+}
+
+/* ── 10n. DRIVE-THRU AND ENVIRONMENT MONITORING (v327) ─────────────── */
+// v327: two new Drawings systems, each with its symbols, real sizes, a 3D
+// model for every kind (not a box), BOQ lines, an Excel sheet and — for the
+// drive-thru — a calculator tab; the leak sensing cable lies on the floor.
+head("10n. DRIVE-THRU · ENVIRONMENT MONITORING (v327)");
+{
+  const core = read("01-core.js"), sw = read("sw.js"), dt = read("55-dwg-drivethru.js"), env = read("56-dwg-envmon.js"), calc = read("52-dwg-calc.js");
+  check(/"54-dwg-solar\.js","55-dwg-drivethru\.js","56-dwg-envmon\.js"\]/.test(core) && /last:"_dwEnvReady"/.test(core) && sw.includes("./min/55-dwg-drivethru.js") && sw.includes("./min/56-dwg-envmon.js")
+        && /function _dwDtReady\(/.test(dt) && /function _dwEnvReady\(/.test(env),
+        "the drive-thru and environment monitoring files load with Drawings, last, and are kept offline (v327)", "55 or 56 is not registered");
+  check([dt, env].every(t => t.includes("_dwEsc(") && t.includes("jsArg(") && !/firebase|fbSave\(/.test(t)) && /dwDtCalcBody\(S\.dt/.test(calc) && /\["dt", "Drive-thru"\]/.test(calc),
+        "the new files escape what they show, save only inside the drawing (no database rules change), and the drive-thru has its calculator tab (v327)", "a v327 file writes outside the drawing, shows text unescaped or lacks its tab");
+  check(!/<img|logo|\.svg|\.png/i.test(dt.replace(/no logos/g, "")) && /e\.g\. PAR Clear/.test(dt),
+        "makers' names are labels only (\"e.g. PAR Clear\"), never their artwork (v327)", "a maker's artwork is used");
+  if(ctx && vm.runInContext("typeof dwDtLane", ctx) === "function" && vm.runInContext("typeof dwEnvPorts", ctx) === "function"){
+    try {
+      const r = vm.runInContext(`(function(){
+        const d = {id:"aud-dt", upm:1, scale:100, sym:6, txt:2.2, paper:"A1", items:[], cables:[], zones:[], notes:[], opens:[], fx:[], walls:[], rooms:[]};
+        d.items.push({id:"l1", k:"dt_lane", tag:"LANE-1", x:0, y:0, a:0, p:{len:30, wd:3.6}},
+          {id:"s1", k:"dt_spk", tag:"SP-1", x:10, y:2.4, a:0, p:{}}, {id:"v1", k:"dt_loop", tag:"VL-1", x:10.6785, y:2.4, a:0, p:{}},
+          {id:"w1", k:"dt_win", tag:"DW-1", x:22, y:2.4, a:0, p:{}}, {id:"b1", k:"dt_base", x:22, y:4, a:0, p:{hs:5}},
+          {id:"rk", k:"dc_rack", x:40, y:0, a:0, p:{u:42, w:600, d:1000}}, {id:"m1", k:"env_mon", x:40.2, y:0, a:0, p:{}},
+          {id:"t1", k:"env_th", x:40.6, y:0, a:0, p:{th:26}}, {id:"t2", k:"env_t3", x:40.6, y:0.1, a:0, p:{}}, {id:"d1", k:"env_door", x:40.6, y:0, a:0, p:{}},
+          {id:"k1", k:"env_lkm", x:42, y:2, a:0, p:{}}, {id:"pd", k:"env_rpdu", x:40, y:0.2, a:0, p:{}});
+        const L = dwDtLane(d.items[0]), Q = dwDtLoop(d.items[2]), C = dwDtChecks(d), P = dwEnvPorts(d), lim = dwEnvLim(d.items[7]);
+        const boq = dwBoqRows(d).map(x => x[1] + "=" + x[5]).join("|");
+        const sh = []; dwArchSheets(d, n => sh.push(n));
+        const K = dwDtCalc({cph:50, ot:40, pw:0, wt:50, ln:1, sp:6, av:30});
+        // every new kind gets its own 3D model (a stand-in three.js that counts the parts)
+        const V = function(){ this.x = 0; this.y = 0; this.z = 0; this.set = (a, b, c) => { this.x = a; this.y = b; this.z = c; return this; }; this.normalize = () => this; };
+        const O = function(){ this.children = []; this.position = new V(); this.rotation = new V(); this.scale = new V(); this.quaternion = {setFromUnitVectors(){ return this; }}; this.add = c => { this.children.push(c); return this; }; };
+        const G = function(){};
+        const had = typeof THREE !== "undefined" ? THREE : undefined;
+        THREE = {Group:O, Mesh:function(g, m){ O.call(this); this.geometry = g; }, Vector3:V, BoxGeometry:G, CylinderGeometry:G, SphereGeometry:G, Color:function(){}};
+        if(typeof _dw3MdK !== "undefined") _dw3MdK = null;
+        const was3 = _dw3; _dw3 = {d};
+        const cnt = g => (g.children || []).reduce((s, c) => s + (c.geometry ? 1 : 0) + cnt(c), 0);
+        const flat = [];
+        Object.keys(DW_KINDS).filter(k => /^(dt|env)_/.test(k)).forEach((k, i) => {
+          const root = new THREE.Group(), it = {id:"z" + i, k, x:40.3, y:0.1, a:0, p:{}};
+          let ok = false; try{ ok = dw3MdItem(root, it, v => v, v => v, c => ({c})); }catch(e){}
+          if(!ok || cnt(root) < 3) flat.push(k);
+        });
+        _dw3 = was3; THREE = had; if(typeof _dw3MdK !== "undefined") _dw3MdK = null;
+        const zl = _dw3RtCabZ({t:"leak", pts:[0, 0, 5, 0]}, DW_CABLES.leak, {}, {}, {}, () => 3);
+        return {L:[L.cars, L.area, L.kerbLen], Q:[Q.turns, Math.round(Q.wire * 10) / 10], C:C.map(c => [c.ok, Math.round(c.ahead * 100) / 100, c.cars]), P:[P.need, P.have], lim:[lim.lo, lim.hi, lim.cr, lim.ok],
+          boq:/Drive-thru lane surface.*=108/.test(boq) && /Loop wire.*=23.7/.test(boq) && /Wireless headset.*=5/.test(boq) && /Headset base station.*=1/.test(boq), sheets:sh.includes("Drive-thru") && sh.includes("Environment monitoring"),
+          K:[Math.round(K.cap), Math.round(K.rho * 100), K.n95, K.stack], flat, kinds:Object.keys(DW_KINDS).filter(k => /^(dt|env)_/.test(k)).length, zl,
+          sys:DW_SYS_ORDER.includes("dt") && DW_SYS_ORDER.includes("env") && DW_CB_BYSYS.dt.includes("dtaud") && DW_CB_BYSYS.env.includes("leak")};
+      })()`, ctx);
+      check(r.L[0] === 5 && r.L[1] === 108 && r.L[2] === 60 && r.Q[0] === 6 && r.Q[1] === 23.7 && r.C.length === 1 && r.C[0][0] === "OK" && r.C[0][1] === 0.45 && r.C[0][2] === 2 && r.boq && r.sheets,
+            "a 30 m drive-thru lane holds 5 cars; the 60 × 18 inch loop takes 6 turns (23.7 m of wire); the loop 0.45 m ahead of the speaker post passes; BOQ and Excel sheet in place (v327)", "a drive-thru figure is wrong", JSON.stringify(r));
+      check(r.K[0] === 72 && r.K[1] === 69 && r.K[2] === 8 && r.K[3] === 54,
+            "the drive-thru calculator: 50 cars an hour, 50 s at the window → 72 an hour served, 69 % busy, plan for 8 cars, 54 m of lane (v327)", "the drive-thru calculator is wrong", JSON.stringify(r.K));
+      check(r.P[0] === 4 && r.P[1] === 6 && r.lim[0] === 18 && r.lim[1] === 26 && r.lim[2] === 32 && r.lim[3] && r.zl < 0.1 && r.sys,
+            "environment monitoring counts its sensor ports (4 of 6), keeps each sensor's alarm limits, and the leak sensing cable lies on the floor in 3D (v327)", "an environment monitoring figure is wrong", JSON.stringify(r));
+      const ex = vm.runInContext(`(function(){ const it = {id:"x", k:"dt_lane", x:0, y:0, a:0, p:{len:36}}; const e = dwRefExt({id:"e", upm:1, items:[it], cables:[], zones:[], notes:[], walls:[], rooms:[], opens:[]}); const s = dwRefExt({id:"s", upm:1, items:[{id:"c", k:"env_th", x:0, y:0, a:0, p:{}}], cables:[], zones:[], notes:[], walls:[], rooms:[], opens:[]}); return [e.minX, e.maxX, s.minX, s.maxX]; })()`, ctx);
+      check(ex[0] <= -18 && ex[1] >= 18 && ex[2] === -10 && ex[3] === 70,
+            "a long item (a 36 m lane) fits on the sheet end to end; small devices keep the sheet as before (v327)", "a long item runs off the sheet", JSON.stringify(ex));
+      check(r.flat.length === 0 && r.kinds === 31,
+            "all 31 drive-thru and environment monitoring kinds have their own 3D model, not a box (v327)", "a kind has no 3D model", JSON.stringify(r.flat));
+    } catch(e){ bad("the v327 drawings check could not run", e.message); }
+  } else bad("the v327 drawings modules are missing", "dwDtLane or dwEnvPorts is not defined");
 }
 
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
