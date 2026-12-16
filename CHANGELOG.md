@@ -19,6 +19,80 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v333 — 2026-12-16
+The "New version available · Update now" bar now shows every time a new
+version is out, also when the app stays open or comes back from the
+background. Built on v332: needs Firestore rules v70 (from v315); v333 changes
+no rules, adds no library and changes no saved fields.
+
+### Why
+William reported that the Update now button sometimes does not appear when a
+new version exists, and asked for the whole package to be checked.
+
+### What caused it (12-exports.js, sw.js, app.css)
+1. **A worker already on its way was never followed.** When the app opens, the
+   phone checks sw.js by itself, often before the page has finished
+   registering. The new version was then already "installing", its
+   `updatefound` had fired before the page listened, and its move to
+   "installed" was never seen: no bar until the app was closed and opened
+   again.
+2. **Too few checks.** The page asked the server only at start-up and when the
+   app came back to the front. An app left open never looked again, and a
+   waiting version was re-read only at start-up.
+3. **"Later" (✕) hid that version for ever.** The note had no time limit, so
+   one tap, even by mistake, meant no bar for that version on that phone.
+4. **The bar sat under the Drawings editor.** Its layer (140) was below the
+   editor (195), the 3D view (196) and drawing dialogs (197).
+5. **Old files could be installed under the new version's name.** The new
+   worker asked for its files with `cache:'reload'`, which skips only the
+   phone's own cache; the hosting's edge cache could still hand out the
+   previous upload for some minutes after it was replaced.
+
+### What changed
+1. **Every worker is followed** (`follow()`): one found installing at start-up
+   as well as every later `updatefound`.
+2. **More looks, one request each** (`checkNow()`): at start-up, on return to
+   the app, on focus, when the connection returns, when a page comes back from
+   the back-forward cache, and every 15 minutes while on screen. Looks that
+   arrive together cost one server request (30-second throttle). Every look
+   also re-reads a version that is already waiting, so a missed event cannot
+   hide the bar for good. A failed check while offline is silent.
+3. **"Later" lasts 2 hours** for that version only, then the bar comes back;
+   a newer version is never hidden. The old for-ever note is ignored, so
+   phones that were stuck see the bar again. A toast says where to update by
+   hand (Settings → This Device → Update now).
+4. **The bar is above Drawings** (z-index 198, under toasts at 200), and in the
+   editor it sits above the tool bar. The bar names the version it brings.
+5. **Fresh files only.** The worker asks for its own files with `?b=<build>`
+   (stored under their plain names), then checks that `min/12-exports.js`
+   carries its own build. If the server still sends the previous one, it tries
+   once more and otherwise gives up this install, so no mix of two versions is
+   kept; the next look tries again.
+6. **No reload nobody asked for.** Only a tap on Update now (or the very first
+   install) reloads the page. When another window moved to a newer version, or
+   the page is older than its worker, the bar offers "Update now" as a clean
+   reload (online: the app's own cache is cleared first). An older worker never
+   offers a "new" version.
+7. **This Device** shows "A new version is ready (vNNN)" above its Update now
+   button while one waits.
+8. Version check waits 2.5 s instead of 0.9 s for a worker to answer (a
+   waiting worker may first have to be woken on a slow phone).
+
+### Checks
+- `audit-package.js` section 10t: the cases above re-run against fake
+  service-worker objects in a child process, and the worker install against a
+  server that still sends the previous build.
+- A wider simulation (25 cases, page side; 7 cases, worker install) run while
+  building. The same page-side cases run against v332 fail on causes 1 and 2.
+
+### Known limits
+- Not tested on a phone or in a real browser. The phone that runs v332 or
+  older still has the old update code: to get v333 the first time, open
+  Settings → This Device → Update now (or close the app fully and open it
+  again). From v333 on, the bar does the rest.
+- A server that keeps sending the previous sw.js itself (edge cache) still
+  delays the bar until it sends the new one; the 15-minute look then finds it.
+
 ## v332 — 2026-12-16
 Daily Log: an entry whose hours are split between project codes has its own
 resolution for each code, filled in tabs and saved with one press of Save.

@@ -355,53 +355,135 @@ window.applyPreset = (i)=>{
 if('serviceWorker' in navigator){
   // Android requires a REAL same-origin sw.js file (not a Blob) to offer full "Install app".
   // Try the real file first; if it's missing (e.g. local single-file use), fall back to Blob.
+  //
+  // ── "New version available" (v90, rebuilt in v333) ──
+  // 1) A newer sw.js installs in the background and WAITS (no skipWaiting).
+  // 2) We show a bar; the user taps "Update now" whenever convenient.
+  // 3) We message SKIP_WAITING → controllerchange fires → ONE clean reload.
+  //
+  // v333 · Why the bar sometimes never came, and what changed:
+  //  a) A phone opening the app checks sw.js by itself, often before our
+  //     register() promise answers. The new worker was then already
+  //     "installing", its updatefound had fired before we listened, and the
+  //     move to "installed" was never seen: no bar until the app was closed and
+  //     opened again. Now a worker found installing is followed too.
+  //  b) The check ran only at start-up and when the app came back to the
+  //     front. An app left open (a desk computer, a tablet on the wall) never
+  //     looked again. Now it also looks every 15 minutes while on screen, when
+  //     the connection returns, on focus and when a page comes back from the
+  //     back-forward cache — and every look also re-reads a worker that is
+  //     already waiting, so a missed event cannot hide the bar for good.
+  //  c) ✕ ("Later") hid that build FOREVER (localStorage, no expiry). One tap,
+  //     even by mistake, meant no bar for that version on that phone. Now
+  //     "Later" lasts 2 hours, then the bar comes back; the old form of the
+  //     note is ignored, so phones that were stuck see the bar again.
+  //  d) The bar sat under the Drawings editor, its 3D view and its dialogs
+  //     (z-index 195-197 against the bar's 140), so anyone working on a
+  //     drawing never saw it. It now sits above them (app.css).
+  //  e) A worker changing hands without a tap (another window updated, or the
+  //     same build re-installed) reloaded the page unasked and could throw away
+  //     a half-filled form. Now only a tap (or a first install) reloads; when
+  //     another window moved to a newer build, the bar offers the reload.
+  //  f) The page compares its own build with its worker's. If the two differ
+  //     (a copy cached while the server still handed out old files), the bar
+  //     offers a clean reload instead of staying silent.
+  var UPD_SKIP_KEY='girek-upd-skip', UPD_SKIP_MS=2*60*60*1000, UPD_EVERY_MS=15*60*1000;
+  window._girekUpdAsked=false;      // set only by a tap on Update now / forceUpdate
+  window._girekUpdReady='';         // build waiting to be applied, shown on This Device
+  var hadController=!!navigator.serviceWorker.controller;
+  // The page's own build. Read when the page has loaded: APP_BUILD is a const
+  // further down this file, and touching it here (even with typeof) would throw.
+  var myCache='';
+
+  function skippedBuild(){
+    // "build|time" — the build that was put off and when. Anything else (the
+    // pre-v333 form with no time) is treated as expired.
+    try{
+      var s=localStorage.getItem(UPD_SKIP_KEY)||'', i=s.lastIndexOf('|');
+      if(i<1) return '';
+      var t=+s.slice(i+1);
+      if(!(t>0) || Date.now()-t>UPD_SKIP_MS || Date.now()<t) return '';
+      return s.slice(0,i);
+    }catch(e){ return ''; }
+  }
+  // Ask a worker which build it is. Returns null if it cannot answer, so an
+  // older worker without the handler simply falls back to showing the bar.
+  // 2.5 s, not 0.9 s: a waiting worker may first have to be woken on a slow phone.
+  function versionOf(worker){
+    return new Promise(function(resolve){
+      if(!worker) return resolve(null);
+      var done=false;
+      try{
+        var ch=new MessageChannel();
+        ch.port1.onmessage=function(ev){ if(!done){done=true; resolve(ev.data||null);} };
+        worker.postMessage('WHICH_VERSION',[ch.port2]);
+        setTimeout(function(){ if(!done){done=true; resolve(null);} },2500);
+      }catch(err){ resolve(null); }
+    });
+  }
+
   window.addEventListener('load', function(){
+    try{ myCache='ejaftech-'+(window.APP_BUILD||''); }catch(e){}
     navigator.serviceWorker.register('sw.js', {scope: './', updateViaCache: 'none'}).then(function(reg){
-      // ── "New version available" flow (v90) ──
-      // 1) A newer sw.js installs in the background and WAITS (no skipWaiting).
-      // 2) We show a banner; the user taps Update whenever convenient.
-      // 3) We message SKIP_WAITING → controllerchange fires → ONE clean reload.
-      reg.update();
-      function showUpdateBar(){
+     // Everything below is guarded: an error here must never reach the .catch
+     // further down, which would register the Blob fallback worker instead.
+     try{
+      // mode 'update' : a newer worker is waiting → activate it, then reload.
+      // mode 'reload' : nothing waits, the page is simply older than its worker
+      //                 (another window updated) → a clean reload is the update.
+      function showUpdateBar(mode, label){
         try{
-          if(document.getElementById('updBar')) return;
+          var old=document.getElementById('updBar');
+          if(old){ if(old.getAttribute('data-mode')===mode) return; old.remove(); }
           var bar=document.createElement('div');
           bar.id='updBar';
-          bar.innerHTML='<span class="upd-t">🚀 New version available</span>'
+          bar.setAttribute('data-mode', mode);
+          bar.setAttribute('role','status');
+          bar.innerHTML='<span class="upd-t">🚀 New version available'+(label?' <span class="upd-v">'+String(label).replace(/[^\w.\-]/g,'')+'</span>':'')+'</span>'
             +'<button class="upd-go" id="updGo">↻ Update now</button>'
-            +'<button class="upd-x" id="updX" title="Later">\u2715</button>';
+            +'<button class="upd-x" id="updX" title="Later" aria-label="Later">✕</button>';
           document.body.appendChild(bar);
           document.getElementById('updGo').addEventListener('click',function(){
             var btn=this;
+            window._girekUpdAsked=true;
+            try{ localStorage.removeItem(UPD_SKIP_KEY); }catch(e){}
             try{
-              btn.textContent='Updating\u2026'; btn.disabled=true;
+              btn.textContent='Updating…'; btn.disabled=true;
               var fired=false;
               function go(){ if(fired)return; fired=true; window.location.reload(); }
               // An unconditional backstop. Everything below can stall: a
               // controllerchange that fires without the new worker taking over,
               // a cache wipe that never settles, a browser that refuses to
-              // activate. Any of those left the button reading "Updating…" for
-              // ever with the bar still on screen \u2014 the exact symptom
-              // reported. This one is not guarded by `fired`, so it cannot be
-              // disarmed by a half-finished attempt: after 9 seconds the page
-              // reloads regardless, which is the whole point of the button.
+              // activate. After 9 seconds the page reloads regardless, which is
+              // the whole point of the button.
               setTimeout(function(){ try{ window.location.reload(); }catch(e){} }, 9000);
-              // If nothing has happened after 3 seconds, say so rather than
-              // leaving the user staring at a frozen word.
               setTimeout(function(){
                 if(fired) return;
-                try{ btn.textContent='Still working\u2026'; }catch(e){}
+                try{ btn.textContent='Still working…'; }catch(e){}
               }, 3000);
+              // Nothing waits: the worker already holds the newer build. Its
+              // copy may itself be suspect (that is how page and worker drifted
+              // apart), so when online the app's own cache is cleared first and
+              // the reload fetches every file fresh. Offline, a plain reload:
+              // clearing then would leave nothing to start from.
+              if(mode==='reload'){
+                if(navigator.onLine===false || typeof caches==='undefined' || !caches.keys){ go(); return; }
+                caches.keys().then(function(ks){
+                  return Promise.all(ks.filter(function(k){ return /^ejaftech-v\d+$/.test(k); }).map(function(k){ return caches.delete(k); }));
+                }).catch(function(){}).then(go);
+                return;
+              }
               navigator.serviceWorker.addEventListener('controllerchange', go);
               function poke(){ try{
                 var w=reg.waiting||reg.installing;
-                if(!w){ reg.update(); return; }
+                if(!w){ reg.update().catch(function(){}); return; }
                 if(w.state==='installed') w.postMessage('SKIP_WAITING');
                 else w.addEventListener('statechange',function(){ if(w.state==='installed') w.postMessage('SKIP_WAITING'); });
               }catch(err){} }
               poke(); setTimeout(poke,1600);
               // LAST RESORT (~5s): programmatic cache wipe = the manual "clear cache",
-              // done by the button itself. With the cache empty, the reload fetches every file fresh (v325: the worker is cache-first, so the wipe is what forces it).
+              // done by the button itself. With the cache empty, the reload fetches
+              // every file fresh (the worker is cache-first, so the wipe is what forces it).
               setTimeout(function(){
                 if(fired)return;
                 var wipe=(typeof caches!=='undefined'&&caches.keys)?caches.keys().then(function(ks){
@@ -412,84 +494,116 @@ if('serviceWorker' in navigator){
             }catch(err){ window.location.reload(); }
           });
           document.getElementById('updX').addEventListener('click',function(){
-            // Removing the bar is not enough: the waiting worker is still there,
-            // so the next render or visibility change puts the bar straight
-            // back. Remember the dismissal for this session.
-            // Remember WHICH build was dismissed, not that a dismissal happened.
-            // An installed PWA can stay open for days, so a flag with no version
-            // attached would hide every future update as well as this one.
+            // "Later" puts off THIS build for 2 hours only (v333). It used to be
+            // for ever, which is how a single tap could hide an update for good.
+            var stamp=function(v){ try{ localStorage.setItem(UPD_SKIP_KEY, (v||'?')+'|'+Date.now()); }catch(e){} };
             try{
-              versionOf(reg.waiting).then(function(v){
-                try{ localStorage.setItem('girek-upd-skip', v||'1'); }catch(e){}
-              }).catch(function(){});
+              if(mode==='update') versionOf(reg.waiting).then(stamp).catch(function(){ stamp('?'); });
+              else stamp(label||'?');
             }catch(e){}
             bar.remove();
+            try{ if(typeof toast==='function') toast('You can update any time: Settings → This Device → Update now'); }catch(e){}
           });
         }catch(err){}
       }
-      // Ask a worker which build it is. Returns null if it cannot answer, so an
-      // older worker without the handler simply falls back to the old behaviour.
-      function versionOf(worker){
-        return new Promise(function(resolve){
-          if(!worker) return resolve(null);
-          var done=false;
-          try{
-            var ch=new MessageChannel();
-            ch.port1.onmessage=function(ev){ if(!done){done=true; resolve(ev.data||null);} };
-            worker.postMessage('WHICH_VERSION',[ch.port2]);
-            setTimeout(function(){ if(!done){done=true; resolve(null);} },900);
-          }catch(err){ resolve(null); }
-        });
-      }
-      // The banner used to appear whenever a worker sat in "waiting". After an
-      // update that worker can still be present holding the SAME build, so the
-      // banner came straight back and had to be dismissed by hand. Now the two
-      // builds are compared and the banner is shown only when they differ.
+
+      // Re-read the worker that is waiting, if any, and show the bar when it
+      // holds a different build. Safe to call as often as we like.
+      var checking=false;
       function maybeShowUpdateBar(){
-        // Silence only the exact build the user waved away; anything newer is
-        // shown normally.
-        var skipped="";
-        try{ skipped=localStorage.getItem('girek-upd-skip')||""; }catch(e){}
+        if(checking) return;
         var waiting = reg.waiting;
-        if(!waiting || !navigator.serviceWorker.controller) return;
+        if(!navigator.serviceWorker.controller) return;
+        if(!waiting){ return checkStale(); }
+        checking=true;
         Promise.all([versionOf(waiting), versionOf(navigator.serviceWorker.controller)])
           .then(function(v){
+            checking=false;
             var next=v[0], cur=v[1];
-            // Unknown on either side: fall back to showing it, because a missed
-            // update is worse than one extra banner.
+            if(reg.waiting!==waiting) return maybeShowUpdateBar();   // changed while we asked
+            // The same build sitting in "waiting": activate it quietly. Its
+            // taking over does NOT reload the page (see controllerchange below).
             if(next && cur && next===cur){
-              try{ waiting.postMessage('SKIP_WAITING'); }catch(err){}   // clear it quietly
+              try{ waiting.postMessage('SKIP_WAITING'); }catch(err){}
               return;
             }
-            if(next && skipped && next===skipped) return;   // this exact build was dismissed
-            try{ localStorage.removeItem('girek-upd-skip'); }catch(e){} // a newer build: start fresh
-            showUpdateBar();
+            window._girekUpdReady=(next||'').replace('ejaftech-','')||'new';
+            var sk=skippedBuild();
+            if(sk && (sk==='?' || sk===next)) return;   // put off with "Later" less than 2 hours ago
+            showUpdateBar('update', (next||'').replace('ejaftech-',''));
           })
-          .catch(function(){ showUpdateBar(); });
+          .catch(function(){ checking=false; showUpdateBar('update',''); });
       }
-      // already-downloaded update from a previous visit
-      maybeShowUpdateBar();
-      // update found during this session
-      reg.addEventListener('updatefound', function(){
-        var nw=reg.installing;
-        if(!nw) return;
-        nw.addEventListener('statechange', function(){
-          if(nw.state==='installed' && navigator.serviceWorker.controller) maybeShowUpdateBar();
+      // The page and its worker should be the same build. When the worker is
+      // newer (another window updated, or files were cached from a server that
+      // still handed out old copies) a clean reload is the update.
+      function checkStale(){
+        var ctl=navigator.serviceWorker.controller;
+        if(!ctl || !myCache || myCache==='ejaftech-') return;
+        versionOf(ctl).then(function(cur){
+          if(!cur || cur===myCache || reg.waiting) return;
+          var a=+String(cur).replace(/\D/g,''), b=+myCache.replace(/\D/g,'');
+          if(!(a>b)) return;                       // only ever offer a NEWER build
+          var label=String(cur).replace('ejaftech-','');
+          window._girekUpdReady=label;
+          var sk=skippedBuild();
+          if(sk && (sk==='?' || sk===label)) return;
+          showUpdateBar('reload', label);
+        }).catch(function(){});
+      }
+      // Follow one worker until it is installed. Used for a worker found
+      // "installing" at start-up (its updatefound fired before we listened)
+      // as well as for every later updatefound.
+      function follow(w){
+        if(!w || w._girekFollowed) return;
+        w._girekFollowed=true;
+        if(w.state==='installed') return maybeShowUpdateBar();
+        w.addEventListener('statechange', function(){
+          if(w.state==='installed' && navigator.serviceWorker.controller) maybeShowUpdateBar();
         });
-      });
-      // re-check when the app returns to the foreground (mobile PWA resume)
-      document.addEventListener('visibilitychange', function(){
-        if(!document.hidden){ try{ reg.update(); }catch(err){} }
-      });
+      }
+      // One look at the server. Throttled so focus + visibility + pageshow
+      // arriving together cost one request, not three.
+      var lastCheck=0;
+      function checkNow(force){
+        var now=Date.now();
+        if(!force && now-lastCheck<30000){ maybeShowUpdateBar(); return; }
+        lastCheck=now;
+        var p; try{ p=reg.update(); }catch(err){ p=null; }
+        (p && p.then ? p : Promise.resolve()).catch(function(){}).then(function(){
+          follow(reg.installing); maybeShowUpdateBar();
+        });
+      }
+      reg.addEventListener('updatefound', function(){ follow(reg.installing); });
+      follow(reg.installing);           // already on its way before we listened (case a)
+      maybeShowUpdateBar();             // already downloaded on a previous visit
+      checkNow(true);
+      // Come back to the front, regain focus, come back online, return from
+      // the back-forward cache, or simply stay open: look again (case b).
+      document.addEventListener('visibilitychange', function(){ if(!document.hidden) checkNow(false); });
+      window.addEventListener('focus', function(){ checkNow(false); });
+      window.addEventListener('online', function(){ checkNow(true); });
+      window.addEventListener('pageshow', function(ev){ if(ev && ev.persisted) checkNow(true); });
+      setInterval(function(){ if(!document.hidden) checkNow(true); }, UPD_EVERY_MS);
+
       var refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', function(){
         if(refreshing) return;
-        refreshing = true;
-        window.location.reload();   // happens only after the user tapped Update
+        // Reload only when the user asked for it, or on the very first install
+        // (no worker before: nothing is open to lose). Anything else must not
+        // throw away what is on the screen (case e).
+        if(window._girekUpdAsked || !hadController){
+          refreshing = true;
+          window.location.reload();
+          return;
+        }
+        hadController=true;
+        checkStale();
       });
+     }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v332';"
+      var swCode = "const CACHE='ejaftech-v333';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -3143,6 +3257,7 @@ Object.assign(window,{renderProgressReport});
 window.forceUpdate = async function(){
   if(!await uiConfirm("Fetch the latest version now?\n\nThe app will close and reopen. Your data is safe \u2014 only the cached program files are replaced.")) return;
   toast("Updating\u2026");
+  window._girekUpdAsked=true;   // v333: a worker taking over now may reload the page
   try{ localStorage.removeItem('girek-upd-skip'); }catch(e){}
   // A backstop nothing below can disarm.
   setTimeout(function(){ try{ window.location.reload(); }catch(e){} }, 6000);
@@ -3170,7 +3285,7 @@ window.forceUpdate = async function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v332";
+const APP_BUILD = "v333";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
 // v324: one save at a time (see oneSaveWrap in 01-core.js)

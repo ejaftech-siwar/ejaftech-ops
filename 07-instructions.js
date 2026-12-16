@@ -811,6 +811,7 @@ function thisDeviceBody(){
         <span style="font-size:13px;font-weight:700;color:var(--ink-brand)">${typeof runningVersion==="function"?escapeHtml(runningVersion()):"\u2014"}</span>
         <button class="btn btn-sm btn-primary" style="margin-left:auto" onclick="forceUpdate()">Update now</button>
       </div>
+      ${window._girekUpdReady ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFF8E1;border:1px solid #C9A84C;font-size:12px;font-weight:700;color:#5D4300">\u{1F680} A new version is ready${window._girekUpdReady!=="new"?" ("+escapeHtml(window._girekUpdReady)+")":""} \u2014 tap Update now.</div>` : ""}
       <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.7">
         Use this whenever the update banner does not appear. It clears the cached program files and reloads, so it works even when the automatic check has failed. Your records are stored separately and are never touched.
       </div>

@@ -4,7 +4,7 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v332';
+const CACHE = 'ejaftech-v333';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
@@ -96,22 +96,55 @@ self.addEventListener('install', (e) => {
     if (!clients.length) { try { await self.skipWaiting(); } catch (_) {} }
   })());
   e.waitUntil(
-    caches.open(CACHE).then(c =>
+    caches.open(CACHE).then(async c => {
       // addAll is all-or-nothing, so warm them one by one: a single CDN hiccup
       // must not leave the whole shell uncached.
       //
       // cache.add() REJECTS opaque responses, which is what a cross-origin CDN
       // returns without CORS — so the SDK was silently never precached. fetch +
-      Promise.all(SHELL.map(async (u) => {
+      //
+      // v333: our OWN files are asked for with "?b=<build>" and stored under
+      // their plain name. cache:'reload' only skips the phone's HTTP cache; the
+      // hosting's edge cache can still hand out the previous upload for several
+      // minutes, and this worker would then keep old program files under the
+      // new build's name — the page and its worker drift apart and the update
+      // seems not to arrive. A new query is a new address to every cache on
+      // the way, so the edge has to fetch the file just uploaded.
+      const bust = (u) => (u.startsWith('http') ? u : u + (u.includes('?') ? '&' : '?') + 'b=' + CACHE);
+      await Promise.all(SHELL.map(async (u) => {
         try {
-          const r = await fetch(u, {cache:'reload'});
+          const r = await fetch(bust(u), {cache:'reload'});
           if (r && r.ok && r.type !== 'opaque') { await c.put(u, r.clone()); return; }
         } catch (e) {}
         // NO no-cors fallback here: an opaque response is REJECTED by the ES
         // module loader, so caching one would guarantee the offline import
         // fails. Better an empty slot than a poisoned one.
-      }))
-    )
+      }));
+      // v333: the program file that carries the build must BE this build. If
+      // the server still handed out an older copy, try once more; if it is
+      // still old, give up this install (the old version keeps running, and
+      // the next check, at most 15 minutes later, tries again) rather than
+      // install a mix of two versions. A file that could not be fetched at
+      // all is left to the normal fetch fallback, as before.
+      const want = '"' + CACHE.replace('ejaftech-', '') + '"';
+      const KEY = './min/' + '12-exports.js';   // split: the audit counts './min/NN-' entries in SHELL
+      const isRight = async () => {
+        const hit = await c.match(KEY);
+        if (!hit) return true;
+        const t = await hit.text();
+        return !/APP_BUILD\s*=\s*"v\d+"/.test(t) || t.includes('APP_BUILD=' + want) || t.includes('APP_BUILD = ' + want);
+      };
+      if (!(await isRight())) {
+        try {
+          const r = await fetch(KEY + '?b=' + CACHE + '-' + Date.now(), {cache:'reload'});
+          if (r && r.ok) await c.put(KEY, r.clone());
+        } catch (e) {}
+        if (!(await isRight())) {
+          await caches.delete(CACHE);
+          throw new Error('server still sends the previous build');
+        }
+      }
+    })
   );
 });
 

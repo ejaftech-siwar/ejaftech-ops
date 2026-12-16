@@ -1476,6 +1476,104 @@ head("10s. A RESOLUTION PER PROJECT CODE (v332)");
   }
 }
 
+/* ── 10t. UPDATE NOW ALWAYS SHOWS (v333) ──────────────────────────────── */
+// v333: the "New version available · Update now" bar sometimes never came.
+// Causes fixed: a worker already installing before the page listened was never
+// followed; the check ran only at start-up and on return to the app; "Later"
+// hid a build for ever; the bar sat under the Drawings editor; a worker could
+// install old files from the hosting's edge cache. The cases are re-run here
+// against fake service-worker objects, so a later change cannot bring them back.
+head("10t. UPDATE NOW ALWAYS SHOWS (v333)");
+{
+  const ex = read("12-exports.js"), sw = read("sw.js"), css = read("app.css");
+  check(/function follow\(w\)/.test(ex) && /follow\(reg\.installing\);/.test(ex) && /UPD_EVERY_MS=15\*60\*1000/.test(ex) && /UPD_SKIP_MS=2\*60\*60\*1000/.test(ex)
+        && /window\.addEventListener\('online'/.test(ex) && /function checkStale\(\)/.test(ex) && /window\._girekUpdAsked \|\| !hadController/.test(ex),
+        "the page follows a worker already installing, looks again every 15 minutes, on return, focus and reconnect, and Later lasts 2 hours (v333)", "a v333 update-bar change is missing");
+  check(/#updBar\{[^}]*z-index:198/.test(css) && /body\.dw-lock #updBar/.test(css),
+        "the update bar sits above the Drawings editor, its 3D view and dialogs (v333)", "the update bar can be hidden under the Drawings editor");
+  check(/'b=' \+ CACHE/.test(sw) && /throw new Error\('server still sends the previous build'\)/.test(sw) && /await caches\.delete\(CACHE\)/.test(sw),
+        "a new worker fetches its files past the edge cache and refuses to install an older build's files (v333)", "the v333 install check is missing");
+  // Behaviour, with fake service-worker objects. The fakes run on timers, so
+  // they run in a child process and report back (the audit itself stays plain
+  // synchronous CommonJS).
+  try {
+    const out = execFileSync(process.execPath, ["-e", "(" + __v333UpdSim.toString() + ")()"], { stdio: "pipe", timeout: 60000 }).toString();
+    const v = JSON.parse(out.trim().split("\n").pop());
+    if(v.err) throw new Error(v.err);
+    check(v.r.length === 6 && v.r.every(Boolean), "the bar shows for a waiting build, a build installing before the page listened, one found by the 15-minute look, after an old Later; no reload unasked; the same build is applied quietly (v333)",
+          "the update bar still misses a case", JSON.stringify(v.r));
+    check(v.good && !v.old && v.oldKept === false && v.bust,
+          "the new worker installs fresh files of its own build and refuses a server still on the previous build (v333)",
+          "the worker can still install an older build's files", JSON.stringify(v));
+  } catch(e){ bad("the v333 update checks could not run", e.message); }
+}
+// Runs in a child process (see 10t). Self-contained: it reads the two files itself.
+async function __v333UpdSim(){
+  const fs = require("fs"), vm = require("vm");
+  try {
+    const ex = fs.readFileSync("12-exports.js", "utf8"), swSrc = fs.readFileSync("sw.js", "utf8");
+    const V = (/const CACHE = 'ejaftech-(v\d+)'/.exec(swSrc) || [])[1] || "v0";
+    const a = ex.indexOf("if('serviceWorker' in navigator){");
+    const b = ex.indexOf("// ═══", ex.indexOf("navigator.serviceWorker.register(URL.createObjectURL(blob))"));
+    if(a < 0 || b < a) throw new Error("update block not found in 12-exports.js");
+    const block = ex.slice(a, b);
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const L = () => { const m = {}; return { on(k, f){ (m[k] = m[k] || []).push(f); }, fire(k, e){ (m[k] || []).slice().forEach(f => f(e || {})); } }; };
+    const sim = async (o) => {
+      const env = { reloads: 0, timers: [], store: {} };
+      const rl = L(), swl = L();
+      const reg = { addEventListener: rl.on, fire: rl.fire, waiting: null, installing: null, update: () => Promise.resolve() };
+      const sw = { addEventListener: swl.on, controller: null, register: () => Promise.resolve(reg) };
+      const W = (ver, state) => { const l = L(); return { ver, state, msgs: [], addEventListener: l.on, fire: l.fire,
+        postMessage(m, ports){ this.msgs.push(m); const me = this;
+          if(m === "WHICH_VERSION" && ports) setTimeout(() => ports[0].d({ data: ver }), 2);
+          if(m === "SKIP_WAITING") setTimeout(() => { if(reg.waiting === me) reg.waiting = null; sw.controller = me; swl.fire("controllerchange"); }, 2); } }; };
+      if(o.waiting) reg.waiting = W(o.waiting, "installed");
+      if(o.installing) reg.installing = W(o.installing, "installing");
+      if(o.controller) sw.controller = W(o.controller, "activated");
+      const kids = [];
+      const mk = () => { const l = L(), at = {}; const e = { addEventListener: l.on, fire: l.fire, kids: [],
+        setAttribute: (k, v) => { at[k] = v; }, getAttribute: k => at[k], remove(){ const i = kids.indexOf(e); if(i >= 0) kids.splice(i, 1); } };
+        Object.defineProperty(e, "innerHTML", { set(h){ e.html = h; e.kids = [...h.matchAll(/id="(\w+)"/g)].map(m => { const c = L(); return { id: m[1], addEventListener: c.on, fire: c.fire }; }); } });
+        return e; };
+      const wl = L(), dl = L();
+      const win = { addEventListener: wl.on, location: { reload: () => { env.reloads++; } }, APP_BUILD: o.page };
+      const c = { window: win, navigator: { serviceWorker: sw, onLine: true }, console, Promise, Date, String, Math,
+        document: { hidden: false, addEventListener: dl.on, body: { appendChild: (e) => kids.push(e) }, createElement: mk,
+          getElementById: (id) => { for(const k of kids){ if(k.id === id) return k; const f = k.kids.find(x => x.id === id); if(f) return f; } return null; } },
+        setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 40)), setInterval: (f) => { env.timers.push(f); return 1; },
+        MessageChannel: function(){ const p = {}; this.port1 = p; this.port2 = { d: (e) => p.onmessage && p.onmessage(e) }; },
+        localStorage: { getItem: k => (k in env.store ? env.store[k] : null), setItem: (k, v) => { env.store[k] = String(v); }, removeItem: k => { delete env.store[k]; } },
+        caches: { keys: () => Promise.resolve([]), delete: () => Promise.resolve(true) }, Blob: function(){}, URL: { createObjectURL: () => "blob:" }, toast(){} };
+      if(o.skip) env.store["girek-upd-skip"] = o.skip;
+      vm.createContext(c); vm.runInContext(block, c);
+      wl.fire("load"); await sleep(60);
+      env.bar = () => kids.find(k => k.id === "updBar");
+      return { env, reg, sw, swl, W };
+    };
+    const r = [];
+    let t = await sim({ controller: "ejaftech-v1", waiting: "ejaftech-v2", page: "v1" }); r.push(!!t.env.bar());
+    t = await sim({ controller: "ejaftech-v1", installing: "ejaftech-v2", page: "v1" });
+    const w = t.reg.installing; t.reg.installing = null; t.reg.waiting = w; w.state = "installed"; w.fire("statechange"); await sleep(60); r.push(!!t.env.bar());
+    t = await sim({ controller: "ejaftech-v1", page: "v1" }); t.reg.waiting = t.W("ejaftech-v2", "installed"); t.env.timers.forEach(f => f()); await sleep(60); r.push(!!t.env.bar());
+    t = await sim({ controller: "ejaftech-v1", waiting: "ejaftech-v2", page: "v1", skip: "ejaftech-v2" }); r.push(!!t.env.bar());
+    t = await sim({ controller: "ejaftech-v1", page: "v1" }); t.sw.controller = t.W("ejaftech-v2", "activated"); t.swl.fire("controllerchange"); await sleep(60);
+    r.push(t.env.reloads === 0 && !!t.env.bar());
+    t = await sim({ controller: "ejaftech-v2", waiting: "ejaftech-v2", page: "v2" }); await sleep(40); r.push(!t.env.bar() && t.env.reloads === 0);
+    const run = async (txt) => { const st = {}, h = {}, got = [];
+      const c = { self: { addEventListener: (k, f) => { (h[k] = h[k] || []).push(f); }, skipWaiting: async () => {}, clients: { matchAll: async () => [1] }, location: { origin: "https://a" } },
+        caches: { open: async (n) => ({ put: async (k, v) => { (st[n] = st[n] || {})[k] = v; }, match: async (k) => (st[n] || {})[k] }), delete: async (n) => { delete st[n]; return true; } },
+        fetch: async (u) => { got.push(u); return { ok: true, type: "basic", clone(){ return this; }, text: async () => (/12-exports/.test(u) ? txt : "") }; },
+        Response: function(){}, console, Promise, Date };
+      vm.createContext(c); vm.runInContext(swSrc, c); const ws = []; h.install.forEach(f => f({ waitUntil: (p) => ws.push(p) }));
+      const res = await Promise.allSettled(ws); return { ok: res.every(x => x.status === "fulfilled"), st, got }; };
+    const P = "v" + (parseInt(V.slice(1), 10) - 1);
+    const good = await run('const APP_BUILD="' + V + '";'), old = await run('const APP_BUILD="' + P + '";');
+    console.log(JSON.stringify({ r, good: good.ok, old: old.ok, oldKept: !!old.st["ejaftech-" + V],
+      bust: good.got.filter(u => !/^http/.test(u)).every(u => u.includes("b=ejaftech-" + V)) }));
+  } catch(e){ console.log(JSON.stringify({ err: String(e && e.message || e) })); }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
