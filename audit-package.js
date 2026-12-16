@@ -1440,6 +1440,42 @@ head("10r. SAVE BAR · PAPER SHEET · SCALES (v331)");
   }
 }
 
+/* ── 10s. A RESOLUTION PER PROJECT CODE (v332) ─────────────────────────── */
+// v332: one project whose hours are split between codes has a Resolution tab
+// per code; one Save writes a record per code with exactly its own answers.
+head("10s. A RESOLUTION PER PROJECT CODE (v332)");
+{
+  const dl = read("03-dashboard-logs.js");
+  check(/function resUnits\(/.test(dl) && /mode:"code"/.test(dl) && /if\(codeSplit\) resApply\(rec, resFor\(f, pc\.code\)\)/.test(dl)
+        && /function resTabsRefreshTimes\(/.test(dl) && /function _dlDraftNoImages\(/.test(dl),
+        "Daily Log: a Resolution tab per project code, each code saved with its own resolution (v332)", "a v332 code-resolution change is missing");
+  if(ctx){
+    try {
+      const v = vm.runInContext(`(() => {
+        const S = state, keep = {p:S.projects, d:S.daily, pr:S.profile, rn:render, t:S.tab};
+        S.projects = [{id:"pa",name:"PA",codes:["SLA","PM"]}]; S.daily = []; S.tab = "Daily Log";
+        S.profile = {uid:"u1", employeeName:"A", role:"admin"}; render = () => {};
+        const f = {employee:"A", date:"2026-12-16", start:"08:00", end:"14:00", location:"L", projectCode:"", resolutionText:"", resolutionImages:[], partsUsed:[]};
+        setProjects(f, ["PA"]); dailyForm = f;
+        dlCodePick("SLA"); f.resolutionText = "Fixed the gate camera"; f.taskStatus = "Closed"; f.resolutionImages = ["i1"];
+        dlCodeAdd("PM"); dlCodeHours("SLA", "4");
+        const tabs = resTabsHTML(dailyForm), first = dailyForm.resProj;
+        resTab("PM"); const empty = dailyForm.resolutionText === "";
+        dailyForm.resolutionText = "Monthly NVR maintenance"; dailyForm.taskStatus = "In Progress";
+        const out = (_dailyPieceRecords(dailyForm, {}, null) || []).map(x => x.write);
+        Object.assign(S, {projects:keep.p, daily:keep.d, profile:keep.pr, tab:keep.t}); render = keep.rn; dailyForm = null;
+        const a = out.find(x => x.projectCode === "SLA") || {}, b = out.find(x => x.projectCode === "PM") || {};
+        return {n:out.length, tabs:/08:00\u201312:00/.test(tabs) && /12:00\u201314:00/.test(tabs), first, empty,
+                a:[a.resolutionText, a.taskStatus, (a.resolutionImages||[]).length].join("|"),
+                b:[b.resolutionText, b.taskStatus, (b.resolutionImages||[]).length].join("|"), st:"projRes" in a || "resMode" in a};
+      })()`, ctx);
+      check(v.n === 2 && v.tabs && v.first === "SLA" && v.empty && v.a === "Fixed the gate camera|Closed|1" && v.b === "Monthly NVR maintenance|In Progress|0" && !v.st,
+            "two codes: a tab each with its time, the first keeps what was typed, one Save writes each code with its own text, status and photos (v332)",
+            "the per-code resolutions are not saved apart", JSON.stringify(v));
+    } catch(e){ bad("the v332 code-resolution check could not run", e.message); }
+  }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {

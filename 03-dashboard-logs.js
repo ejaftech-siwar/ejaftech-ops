@@ -452,59 +452,106 @@ function resApply(form, o){
   });
 }
 function resLoad(form, p){ resApply(form, (form.projRes||{})[p]); form.resProj = p; }
-// Keep the per-project answers in step with the project list.
+// v332: the tabs are either PROJECTS (an entry on several projects) or the
+// project CODES of one project whose hours are split between codes. Work under
+// two codes is two pieces of work just as work on two projects is: each code
+// gets its own description, status, category, photos and parts.
+function resUnits(form){
+  if(!form) return {mode:"", list:[]};
+  const pl = projectList(form);
+  if(pl.length > 1) return {mode:"proj", list:pl};
+  if(typeof dlCodeSplitOn === "function" && dlCodeSplitOn(form)) return {mode:"code", list:dlCodeList(form)};
+  return {mode:"", list:[]};
+}
+// Keep the per-tab answers in step with the project list and the code list.
+// Safe to call at any time: it changes nothing when nothing has changed.
 function resSyncProjects(form){
   if(!form) return;
-  const list = projectList(form);
+  const u = resUnits(form), list = u.list;
+  const was = form.resMode || (form.resProj ? "proj" : "");
   form.projRes = form.projRes || {};
   if(list.length <= 1){
     if(form.resProj){
       resStash(form);
-      const kept = list[0] ? form.projRes[list[0]] : null;
+      // the one left keeps its own answers: the last project, or the last code
+      const left = was === "code" ? dlCodeList(form)[0] : projectList(form)[0];
+      const kept = left ? form.projRes[left] : null;
       if(kept) resApply(form, kept);
     }
-    form.projRes = {}; form.resProj = "";
+    form.projRes = {}; form.resProj = ""; form.resMode = "";
     return;
   }
-  // Entering several-project mode: whatever is already typed belongs to the
-  // FIRST project, because that is the one the person was writing about.
+  // From codes to projects (or back): the answers on screen go to the first
+  // tab of the new kind; the old tabs belonged to names that no longer apply.
+  if(form.resProj && was !== u.mode){
+    form.projRes = {}; form.resProj = list[0]; form.resMode = u.mode;
+    resStash(form);
+    return;
+  }
+  // Entering several-tab mode: whatever is already typed belongs to the FIRST
+  // project or code, because that is the one the person was writing about.
   if(!form.resProj) form.resProj = list[0];
+  form.resMode = u.mode;
   resStash(form);
   Object.keys(form.projRes).forEach(k => { if(!list.includes(k)) delete form.projRes[k]; });
   if(!list.includes(form.resProj)) resLoad(form, list[0]);
 }
+const resSync = resSyncProjects;
 window.resTab = function(p){
   if(!window.dailyForm) return;
   resStash(window.dailyForm);
   resLoad(window.dailyForm, p);
   render();
 };
-// The resolution a project will actually be saved with.
+// The resolution a project (or code) will actually be saved with.
 function resFor(form, p){
   if(p === form.resProj){ const o = {}; RES_FIELDS.forEach(k => { o[k] = _resClone(form[k]); }); return o; }
   return (form.projRes||{})[p] || {};
 }
+// The time each tab covers, as the save will cut it.
+function _resSlices(form){
+  const u = resUnits(form);
+  if(u.list.length < 2) return [];
+  return (u.mode === "code"
+    ? projectTimeSlices(form.start, form.end, u.list, form.codeAlloc || {})
+    : projectTimeSlices(form.start, form.end, u.list, form.projectAlloc)) || [];
+}
+function _resTabSub(form, p, slices){
+  const sl = (slices || []).find(x => x.project === p);
+  const t = sl ? sl.start + "\u2013" + sl.end + " \u00b7 " + fmtHM(sl.hours) : "";
+  const d = resUnits(form).mode === "proj" && projDept(p) ? projDept(p) : "";
+  return [t, d].filter(Boolean).join(" \u00b7 ");
+}
 function resTabsHTML(form){
-  const list = projectList(form);
+  resSyncProjects(form);
+  const u = resUnits(form), list = u.list;
   if(list.length < 2) return "";
-  const slices = projectTimeSlices(form.start, form.end, list, form.projectAlloc) || [];
+  const slices = _resSlices(form);
+  const isCode = u.mode === "code";
   return `<div class="rs-ptabs">
-    <div class="rs-note">Each project is its own piece of work \u2014 fill in the resolution for each one.</div>
+    <div class="rs-note">${isCode
+      ? "Each project code is its own piece of work \u2014 fill in the resolution for each code. One Save stores them all together."
+      : "Each project is its own piece of work \u2014 fill in the resolution for each one."}</div>
     <div class="rs-ptab-row">
-      ${list.map(p => {
+      ${list.map((p, i) => {
         const on = p === form.resProj;
         const r = resFor(form, p);
         const done = String(r.resolutionText||"").trim().length >= 10;
-        const sl = slices.find(x=>x.project===p);
         return `<button type="button" class="rs-ptab${on?" on":""}${done?" done":""}" onclick="resTab(${jsArg(p)})" aria-pressed="${on}">
-          <span class="rs-ptab-t">${done?"\u2713 ":""}${escapeHtml(p)}</span>
-          <span class="rs-ptab-s">${sl?escapeHtml(sl.start+"\u2013"+sl.end+" \u00b7 "+fmtHM(sl.hours)):""}${projDept(p)?" \u00b7 "+escapeHtml(projDept(p)):""}</span>
+          <span class="rs-ptab-t">${done?"\u2713 ":""}${isCode?"\u{1F516} ":""}${escapeHtml(p)}</span>
+          <span class="rs-ptab-s" id="rs_pt_s_${i}">${escapeHtml(_resTabSub(form, p, slices))}</span>
         </button>`;
       }).join("")}
     </div>
   </div>`;
 }
-Object.assign(window,{RES_FIELDS, resStash, resLoad, resSyncProjects, resFor, resTabsHTML});
+// Hours typed against a code move the times on its tab without a repaint.
+function resTabsRefreshTimes(form){
+  const u = resUnits(form); if(u.list.length < 2) return;
+  const slices = _resSlices(form);
+  u.list.forEach((p, i) => { const el = document.getElementById("rs_pt_s_" + i); if(el) el.textContent = _resTabSub(form, p, slices); });
+}
+Object.assign(window,{RES_FIELDS, resStash, resLoad, resSyncProjects, resSync, resUnits, resFor, resTabsHTML, resTabsRefreshTimes});
 
 // ═══ RESOLUTION SECTION (v289) ═══════════════════════════════════════════════════════
 // One card in four parts — classification, description, spare parts, photos —
@@ -563,6 +610,7 @@ function _rsStatusHelp(st){
 }
 window._rsStatusHelp = _rsStatusHelp;
 function resolutionSectionHTML(){
+  if(window.dailyForm) resSyncProjects(window.dailyForm);   // v332: tabs follow the codes too
   const f = window.dailyForm || {};
   const req = _rsReq(), d = _rsDone(f);
   const star = req ? ` <span class="req">*</span>` : "";
@@ -1212,6 +1260,17 @@ const _sum=(rows,f,rg)=>{
 // the form locally; restored automatically after any reload/crash.
 const DAILY_DRAFT_KEY='girek-draft-daily-v1';
 let _draftTimer=null;
+// v332: when photos make a draft too big, drop them from every project's and
+// code's tab too, or the slimmer copy is still too big and nothing is kept.
+function _dlDraftNoImages(o){
+  const {resolutionImages, ...rest} = o || {};
+  if(rest.projRes && typeof rest.projRes === "object"){
+    const pr = {};
+    Object.keys(rest.projRes).forEach(k => { const {resolutionImages:_x, ...r} = rest.projRes[k] || {}; pr[k] = r; });
+    rest.projRes = pr;
+  }
+  return rest;
+}
 function saveDailyDraft(){
   try{
     if(window._draftSuspend) return;
@@ -1222,7 +1281,7 @@ function saveDailyDraft(){
     window._dlDraftMine = true;
   }catch(e){
     // Quota (photos too large): keep the text fields at least
-    try{ const {resolutionImages, ...rest}=dailyForm; rest._imagesDropped=true;
+    try{ const rest=_dlDraftNoImages(dailyForm); rest._imagesDropped=true;
          rest._draftAt=Date.now(); rest._draftUid=(state.profile&&state.profile.uid)||"";
          localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(rest)); window._dlDraftMine = true; }catch(_){}
   }
@@ -1253,7 +1312,7 @@ function _dlStorePending(d){
   const s=JSON.stringify(d);
   try{ localStorage.setItem(DAILY_DRAFT_PENDING_KEY, s); return true; }
   catch(e){
-    try{ const {resolutionImages, ...rest}=d; rest._imagesDropped=true; localStorage.setItem(DAILY_DRAFT_PENDING_KEY, JSON.stringify(rest)); return true; }
+    try{ const rest=_dlDraftNoImages(d); rest._imagesDropped=true; localStorage.setItem(DAILY_DRAFT_PENDING_KEY, JSON.stringify(rest)); return true; }
     catch(_){ return false; }
   }
 }
@@ -1874,7 +1933,7 @@ function _dlCodeBlock(){
           ${_add}
           <div style="font-size:11px;color:var(--muted);margin:5px 0 4px">Type the hours for one code and the last one fills itself. 3.5 or 3:30 both mean three and a half hours.</div>
           ${dlCodeSummary()}
-          <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.55">Each code is saved as its own part of this entry, with its own hours, so the reports show what was done and how long under each code. The description goes on every part; photos, parts used and the final status go on the last part only, so nothing is counted twice.</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.55">Each code is saved as its own part of this entry, with its own hours and its own resolution, so the reports show what was done and how long under each code. Under Resolution there is a tab for each code: write each code's description, status, photos and parts there. One Save stores every code together.</div>
           ${_pmBox}
         </div>`;
 }
@@ -1923,6 +1982,7 @@ window.dlCodePick = function(v){
   f.projectCode = String(v || "").trim();
   delete f.codeList; delete f.codeAlloc; delete f._codeTyped;
   f.pmFinal = false;
+  resSyncProjects(f);
   render();
 };
 window.dlCodeAdd = function(c){
@@ -1935,6 +1995,7 @@ window.dlCodeAdd = function(c){
   f.codeList = list; f.projectCode = list[0];
   f.codeAlloc = f.codeAlloc || {}; f._codeTyped = f._codeTyped || {};
   f.pmFinal = false;
+  resSyncProjects(f);            // v332: what is typed so far goes to the first code's tab
   render();
 };
 window.dlCodeDel = function(c){
@@ -1946,6 +2007,7 @@ window.dlCodeDel = function(c){
   else f.codeList = list;
   f.projectCode = list[0] || "";
   f.pmFinal = false;
+  resSyncProjects(f);
   render();
 };
 // The hours box of one code. As with projects, when exactly one code is still
@@ -1970,6 +2032,7 @@ window.dlCodeHours = function(c, v){
   list.forEach((x,i) => { const h = document.getElementById("dlc_hint_" + i); if(h) h.textContent = _allocHint(f.codeAlloc[x], "hours"); });
   const el = document.getElementById("dlc_sum");
   if(el) el.outerHTML = dlCodeSummary();
+  if(typeof resTabsRefreshTimes === "function") resTabsRefreshTimes(f);
 };
 Object.assign(window,{dlCodeList, dlCodeSplitOn, dlCodeAllocError, dlCodeSummary, dlCodeTotal});
 function _dlDeviceBlock(){
@@ -2311,7 +2374,19 @@ function renderDailyLog(){
 // shift) carries the description but not the photographs or spare parts, and
 // an open status if the job was closed later: the parts are counted once, the
 // photos stored once, and the job closes once — at the time it really did.
+// v332: the records are built first (_dailyPieceRecords, no writes), then
+// written one by one, so what will be saved can be checked without saving it.
 async function _writeDailyPieces(f, gpsData, editId){
+  const built = _dailyPieceRecords(f, gpsData, editId);
+  if(!built) return null;
+  const saved = [];
+  for(const b of built){
+    await fbSave("daily", b.write);
+    saved.push(b.rec);
+  }
+  return saved;
+}
+function _dailyPieceRecords(f, gpsData, editId){
   resStash(f);
   const list = projectList(f);
   const single = list.length <= 1;
@@ -2321,7 +2396,10 @@ async function _writeDailyPieces(f, gpsData, editId){
   let pieces;
   if(codeSplit){
     pieces = dailyPieces(f.start, f.end, dlCodeList(f), f.codeAlloc || {});
-    if(pieces) pieces = pieces.map((pc, i, a) => ({...pc, code:pc.project, project:list[0], last:i === a.length - 1}));
+    // v332: each code keeps its OWN resolution, so each code's last piece
+    // (a night shift cuts a code into two days) carries that code's photos,
+    // parts and final status.
+    if(pieces) pieces = pieces.map(pc => ({...pc, code:pc.project, project:list[0]}));
   } else pieces = dailyPieces(f.start, f.end, list, f.projectAlloc);
   if(!pieces){ toast("⚠ Enter a start and end time so the hours can be placed on the right day"); return null; }
   const chosenAreas = placeList(f,"area"), chosenSites = placeList(f,"site");
@@ -2357,12 +2435,14 @@ async function _writeDailyPieces(f, gpsData, editId){
     // The form of an existing entry is a copy of that record, id included; an
     // inherited id would make every piece overwrite the same document.
     delete rec.id;
-    delete rec.projRes; delete rec.resProj; delete rec._allocTyped;   // form state, not data
+    delete rec.projRes; delete rec.resProj; delete rec.resMode; delete rec._allocTyped;   // form state, not data
     delete rec.codeList; delete rec.codeAlloc; delete rec._codeTyped; delete rec._wiStamp;
     delete rec._draftAt; delete rec._draftUid; delete rec._imagesDropped;
     // Each project gets exactly its own resolution; a project whose tab was
     // never filled saves an EMPTY one, never a copy of another project's.
     if(!single) resApply(rec, resFor(f, p));
+    // v332: likewise each code gets exactly its own, never a copy of another's.
+    if(codeSplit) resApply(rec, resFor(f, pc.code));
     setProjects(rec, [p]);
     setPlaces(rec, "area", myAreas);
     setPlaces(rec, "site", mySites);
@@ -2372,6 +2452,9 @@ async function _writeDailyPieces(f, gpsData, editId){
     rec.duration = +timeToHrs(pc.start, pc.end).toFixed(4);
     rec.dept = projDept(p);
     rec.partsUsed = cleanParts(rec.partsUsed);
+    // The "final log of this maintenance round" mark belongs to the
+    // Preventive Maintenance code only, not to the other codes' parts.
+    if(codeSplit && String(pc.code||"").trim().toLowerCase() !== "preventive maintenance") rec.pmFinal = false;
     if(!pc.last){
       rec.resolutionImages = [];
       rec.partsUsed = [];
@@ -2397,15 +2480,14 @@ async function _writeDailyPieces(f, gpsData, editId){
     const appr = selfRev ? APPR.APPROVED
                : (isNewRow || !prevRow || isRejectedAppr(prevRow)) ? APPR.SUBMITTED
                : apprOf(prevRow);
-    await fbSave("daily", {
+    saved.push({rec, write:{
       ...rec,
       approval: appr,
       approvalNote: appr===APPR.SUBMITTED ? "" : ((prevRow&&prevRow.approvalNote)||""),
       createdBy: state.profile.uid,
       ...gpsData,
       id: isEditRow ? editId : undefined,           // LAST: nothing above may override it
-    });
-    saved.push(rec);
+    }});
   }
   return saved;
 }
@@ -2444,6 +2526,7 @@ async function saveDailyMulti(gpsData){
 }
 window.saveDailyMulti = saveDailyMulti;
 window._writeDailyPieces = _writeDailyPieces;
+window._dailyPieceRecords = _dailyPieceRecords;
 
 // Overtime split between projects: one record per project, each with its own
 // department and its own share of the clock — the same rule as the Daily Log.
@@ -2562,12 +2645,15 @@ async function _saveDailyRun(){
       }
       return null;
     };
-    const _plist = projectList(dailyForm);
+    // v332: the same holds for each project code of a split entry.
+    resSyncProjects(dailyForm);
+    const _units = resUnits(dailyForm);
+    const _plist = _units.list;
     if(_plist.length > 1){
       resStash(dailyForm);
       for(const _p of _plist){
         const _e = _resErr(resFor(dailyForm, _p));
-        if(_e){ if(_p !== dailyForm.resProj){ resLoad(dailyForm, _p); render(); } return toast(_p + ": " + _e); }
+        if(_e){ if(_p !== dailyForm.resProj){ resLoad(dailyForm, _p); render(); } return toast((_units.mode === "code" ? "\u{1F516} " : "") + _p + ": " + _e); }
       }
     } else {
       const _e = _resErr(dailyForm);
@@ -2708,11 +2794,21 @@ async function _saveDailyAndNextRun(){
   if(!dailyForm.employee||!dailyForm.project||!dailyForm.date)return toast("Required: Employee, Date, Project");
   if(!dailyForm.location)return toast("Location is required");
   if(_dlSameTime(dailyForm)) return toast("⚠ Start and end are the same time \u2014 a visit needs an end after its start");
-  // Resolution validation (photos optional for Admin)
-  const txt = (dailyForm.resolutionText||"").trim();
-  if(txt.length < 10) return toast("Resolution description required (min 10 chars)");
-  if(!isAdmin() && (!dailyForm.resolutionImages || dailyForm.resolutionImages.length < 1)){
-    return toast("At least 1 resolution photo is required");
+  // Resolution validation (photos optional for Admin). v332: an entry split
+  // between project codes has a resolution per code, and each is checked;
+  // the first one missing opens its tab.
+  resSyncProjects(dailyForm);
+  {
+    const _u = resUnits(dailyForm);
+    const _units = _u.mode === "code" ? _u.list : [null];
+    if(_u.mode === "code") resStash(dailyForm);
+    for(const _c of _units){
+      const _r = _c == null ? dailyForm : resFor(dailyForm, _c);
+      const _pre = _c == null ? "" : "\u{1F516} " + _c + ": ";
+      const _open = () => { if(_c != null && _c !== dailyForm.resProj){ resLoad(dailyForm, _c); render(); } };
+      if(String(_r.resolutionText||"").trim().length < 10){ _open(); return toast(_pre + "Resolution description required (min 10 chars)"); }
+      if(!isAdmin() && (!_r.resolutionImages || _r.resolutionImages.length < 1)){ _open(); return toast(_pre + "At least 1 resolution photo is required"); }
+    }
   }
   if(isEmployee()) return toast("Use Save for single entry");
   // A split entry becomes several records with their own resolutions. That is
@@ -2827,6 +2923,16 @@ async function flushTaskEmailBuffer(){
   if(mine.length > 1){
     combined.start = mine[0].start; combined.end = mine[mine.length - 1].end;
     combined.duration = +mine.reduce((s, e) => s + (Number(e.duration) || 0), 0).toFixed(4);
+    // v332: each code has its own description now; the e-mail gives every
+    // code with what was done under it, instead of only the first code's.
+    const _codes = [...new Set(mine.map(e => String(e.projectCode||"").trim()).filter(Boolean))];
+    if(_codes.length > 1){
+      combined.projectCode = _codes.join(", ");
+      const _txt = c => String((mine.find(e => String(e.projectCode||"").trim() === c && String(e.resolutionText||"").trim()) || {}).resolutionText || "").trim();
+      const _all = _codes.map(_txt);
+      if(new Set(_all.filter(Boolean)).size > 1)
+        combined.resolutionText = _codes.map((c, i) => _all[i] ? `[${c}] ${_all[i]}` : "").filter(Boolean).join("\n");
+    }
   }
   const body = buildEmailBodyAuto(combined);
 

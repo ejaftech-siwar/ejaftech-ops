@@ -4352,7 +4352,7 @@ function _withoutId(o){
   // Screen-only state rides along on the form object and must not reach the
   // database either: which allocation boxes were typed, and the per-project
   // resolution tabs.
-  const {id, _allocTyped, projRes, resProj, _draftAt, _draftUid, _imagesDropped, ...rest} = o;
+  const {id, _allocTyped, projRes, resProj, resMode, _draftAt, _draftUid, _imagesDropped, ...rest} = o;
   return rest;
 }
 window._withoutId = _withoutId;

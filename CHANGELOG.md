@@ -19,6 +19,74 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v332 — 2026-12-16
+Daily Log: an entry whose hours are split between project codes has its own
+resolution for each code, filled in tabs and saved with one press of Save.
+Built on v331: needs Firestore rules v70 (from v315); v332 changes no rules,
+adds no library and changes no saved fields. Entries saved before v332 keep
+the description they have.
+
+### Why
+William asked how the Resolution is shared when one project's hours are split
+between two codes (for example Asiacell SLA and Preventive Maintenance), and
+asked for a separate description for each code, all filled and saved together
+with one Save, not one save per code.
+
+### What changed (03-dashboard-logs.js, 01-core.js)
+1. **A Resolution tab per code.** With one project and two or more codes, the
+   Resolution card shows a tab for each code with its time slice
+   (08:00–12:00 · 4:00), the same tabs an entry on several projects already
+   had. Each tab holds that code's Work Type, Task Status, Category,
+   Subcategory, description, photos and spare parts. The times on the tabs
+   follow the hours typed against each code without a repaint.
+   (`resUnits`, `resSyncProjects` now covers codes; `_resSlices`,
+   `_resTabSub`, `resTabsRefreshTimes`.)
+2. **One Save stores every code.** Save (and Save & next person) cuts the
+   entry into one record per code, each with exactly its own resolution. A
+   code whose tab was never filled saves an empty resolution, never a copy of
+   another code's.
+3. **Photos, parts and the final status go with their own code.** Each code's
+   last part carries its photos, parts and status. Only a code that runs past
+   midnight is cut into two days, and its evening part gets In Progress if the
+   code was Closed (as before for night shifts). The "final log of this
+   maintenance round" mark stays on the Preventive Maintenance code only.
+4. **Checks per code.** The minimum 10 characters, required photo and required
+   classification are checked for every code, on Save and on Save & next
+   person. The first code that is missing something opens its tab and the
+   message names the code.
+5. **Adding and removing codes.** What was typed before the second code was
+   added goes to the first code's tab. Removing a code keeps the remaining
+   code's own answers. Choosing a second project (codes then go away) moves
+   the answers on screen to the first project's tab.
+6. **Drafts.** The tabs are kept in the unsaved-entry draft. When photos make
+   the draft too large, photos are now dropped from every tab, not only the
+   open one, so the text is still kept.
+7. **E-mail.** The combined Daily Log e-mail lists every code with its own
+   description instead of only the first code's.
+8. The help under Project Code now says each code has its own resolution
+   tab and one Save stores them all.
+
+### Review
+- Sandbox tests (24): tabs per code with times, first code keeps typed text,
+  empty tab saves empty, remove / re-add code, codes to projects and back,
+  night shift with two codes, Save refuses a code with no description for an
+  employee and opens that tab, Save & next person saves both codes with one
+  press and keeps the tabs for the next person, draft without photos.
+- Audit: new section 10s.
+
+### Known limits
+- Not tested on a phone or in a real browser.
+- When the entry is linked to a request or a task, the request follows the
+  status of the code worked last in the day, as before.
+- Editing a saved part opens that one part (one code), as before.
+
+### Files
+03-dashboard-logs.js, 01-core.js, 12-exports.js, sw.js, audit-package.js,
+CHANGELOG.md, min/ (rebuilt). Manuals AR/EN v332: page 10 (several project
+codes) explains the tab per code and the one Save.
+
+---
+
 ## v331 — 2026-12-15
 The Daily Log save bar sits in its place, and Drawings show the printed paper
 sheet with standard ISO scales and a graded scale bar.
