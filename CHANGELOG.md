@@ -19,6 +19,84 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v334 — 2026-12-17
+Each project on a Daily Log entry now has its own block: its hours, its
+Area(s) and Site(s), its project code (or several codes with hours) and its
+Resolution tab(s), all saved with one Save. Built on v333: needs Firestore
+rules v70 (from v315); v334 changes no rules, adds no library and adds no
+saved field.
+
+### Why
+William logs days that cover two projects of different departments, each with
+its own areas, sites and project codes, and asked for each project to be kept
+apart with its own details ("اعزل كل مشروع بتفاصيله").
+
+### Before (v333)
+- Hours and the Resolution were per project, but Area and Site were ONE shared
+  list for the whole entry ("Sulaymaniyah, Area1"). An area name used by both
+  projects was saved under both.
+- With two projects the Project Code field disappeared: the code had to be
+  added afterwards by opening each saved part.
+
+### What changed (03-dashboard-logs.js, 01-core.js, app.css)
+1. **A block per project.** As soon as a second project is chosen, the shared
+   Area/Site fields and the one-project code field give way to one block per
+   project, numbered, with the project's name, its hours and its department.
+2. **Places from that project only.** Each block offers only that project's
+   active areas, and sites only from the areas chosen in that block. Dropping
+   an area drops its sites. A name that two projects share is chosen per block
+   and saved only where it was chosen.
+3. **Codes per project.** Each block has its own Project Code. A project can be
+   split between several codes with hours, as one project can since v321: the
+   last untyped code fills itself, and the split must add up to that
+   project's own hours.
+4. **Resolution tabs follow the blocks.** One tab per project, or one per code
+   of a project that is split between codes ("Project › 🔖 Code"), each with
+   its own time slice, text, status, category, photos and parts. Splitting a
+   project moves what was already typed to its first code's tab; joining the
+   codes back moves it back.
+5. **One Save, ordinary records.** Save cuts the entry as before; each piece
+   carries only its own project's area(s), site(s), code and department, so
+   reports, dashboards, the Board, exports and HR costing count each piece in
+   its own place without any change. A night shift is still cut at midnight
+   per piece, and each code's last piece keeps that code's photos, parts and
+   final status. "Save & next person" does the same and keeps the blocks for
+   the next person.
+6. **Checks open the right block.** A required project code, a code split that
+   does not add up, and (for people who must give the place) a missing Area or
+   Site now name the project and scroll to its block.
+7. **Moving between one and several projects.** Adding a second project moves
+   the first project's area, site and code(s) into its block; the new project
+   starts empty. Going back to one project puts its block back into the
+   ordinary fields, codes and code tabs included.
+8. **Old drafts.** A draft written by v333 with two projects and a shared
+   place list opens with each project keeping the places that are its own.
+9. The device picker uses the first project in the blocks that has a site.
+   A device is saved only on the piece of the project it belongs to.
+
+### Files
+03-dashboard-logs.js, 01-core.js (`_withoutId` strips the form state),
+app.css (block styles, light and dark), 12-exports.js and sw.js (version),
+audit-package.js (section 10u), CHANGELOG.md, min/ rebuilt.
+
+### Checked
+- `node audit-package.js`: all checks pass, including 10u, which builds a
+  two-project entry with a shared area name and a code split and checks every
+  saved piece.
+- 69 scripted cases in Node against the real code: one project unchanged
+  (with and without a code split), one to two projects and back, per-block
+  places and codes, no leak of a shared name, code split per project, tab
+  moves, required code/area/site per block, an old v333 draft, a night shift
+  with two projects and codes, Save & next person, Same as last.
+- Whole-app button and handler scan over every role.
+
+### Known limits
+- Location stays one list for the whole entry.
+- Editing a saved piece opens that one piece (one project), as before.
+- Scanning a device on a two-project entry switches the entry to the device's
+  project, as before.
+- Not tested on a phone or in a browser.
+
 ## v333 — 2026-12-16
 The "New version available · Update now" bar now shows every time a new
 version is out, also when the app stays open or comes back from the

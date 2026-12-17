@@ -269,8 +269,50 @@ window.projToggle = function(formName, name){
   // drop what hung off it, or the entry names a site on a project it no
   // longer belongs to.
   if(formName === "dailyForm"){
-    if(projectList(form).length !== 1){ form.projectCode = ""; delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
-    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(form);
+    const after = projectList(form);
+    // v334: the second project turns the entry into one block per project.
+    // The first project's area, site and code(s) move into ITS block, and
+    // its code tabs become "project › code" tabs; the new project starts with
+    // an empty block, so nothing chosen for one project lands on the other.
+    if(_before.length === 1 && after.length > 1){
+      const p0 = _before[0];
+      if(form.resMode === "code"){
+        resStash(form);
+        const pr = {};
+        Object.keys(form.projRes || {}).forEach(c => { pr[p0 + DLP_SEP + c] = form.projRes[c]; });
+        form.projRes = pr;
+        form.resProj = form.resProj ? p0 + DLP_SEP + form.resProj : "";
+        form.resMode = "proj";
+      }
+      const codes = dlCodeList(form);
+      form.projBlocks = {[p0]:{areas:placeList(form, "area"), sites:placeList(form, "site"), codes,
+        codeAlloc:codes.length > 1 ? Object.assign({}, form.codeAlloc || {}) : {},
+        codeTyped:codes.length > 1 ? Object.assign({}, form._codeTyped || {}) : {}}};
+    }
+    // Back to one project: its block becomes the ordinary fields again, and
+    // its "project › code" tabs the one-project code tabs.
+    else if(_before.length > 1 && after.length === 1){
+      const p = after[0], b = (form.projBlocks || {})[p];
+      if(b){
+        setPlaces(form, "area", b.areas || []); setPlaces(form, "site", b.sites || []);
+        const codes = (b.codes || []).slice();
+        form.projectCode = codes[0] || "";
+        if(codes.length > 1){
+          form.codeList = codes; form.codeAlloc = Object.assign({}, b.codeAlloc || {}); form._codeTyped = Object.assign({}, b.codeTyped || {});
+          resStash(form);
+          const pr = {};
+          Object.keys(form.projRes || {}).forEach(k => { if(dlpKeyProject(k) === p && dlpKeyCode(k)) pr[dlpKeyCode(k)] = form.projRes[k]; });
+          const was = form.resProj;
+          form.projRes = pr; form.resMode = "code";
+          form.resProj = (dlpKeyProject(was) === p && pr[dlpKeyCode(was)]) ? dlpKeyCode(was) : codes[0];
+          resLoad(form, form.resProj);
+        } else { delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
+      } else { form.projectCode = ""; delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
+      delete form.projBlocks;
+    }
+    if(!after.length){ form.projectCode = ""; delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
+    if(after.length < 2 && typeof pruneAreasToProjects === "function") pruneAreasToProjects(form);
+    dlpSync(form);
     resSyncProjects(form);
   }
   if(formName === "otForm" || formName === "trForm") hrCodesSync(form, _before);
@@ -308,6 +350,9 @@ window.projAlloc = function(formName, name, v){
   });
   const el = document.getElementById("alloc_sum_" + formName);
   if(el) el.outerHTML = projAllocSummary(formName);
+  // v334: each project's block shows its hours, and a project split between
+  // codes re-fills its last untyped code from its new share.
+  if(formName === "dailyForm"){ list.forEach(p => _dlpFill(form, p)); dlpRefresh(form); }
 }
 // How a stored share appears in its box: what the person typed, or a tidy
 // two-decimal number when the app filled it in.
@@ -459,7 +504,9 @@ function resLoad(form, p){ resApply(form, (form.projRes||{})[p]); form.resProj =
 function resUnits(form){
   if(!form) return {mode:"", list:[]};
   const pl = projectList(form);
-  if(pl.length > 1) return {mode:"proj", list:pl};
+  // v334: with several projects a tab is a project, or one code of a project
+  // whose hours are split between codes ("project \u203A code").
+  if(pl.length > 1) return {mode:"proj", list:dlpUnits(form).map(u => u.key)};
   if(typeof dlCodeSplitOn === "function" && dlCodeSplitOn(form)) return {mode:"code", list:dlCodeList(form)};
   return {mode:"", list:[]};
 }
@@ -493,8 +540,31 @@ function resSyncProjects(form){
   if(!form.resProj) form.resProj = list[0];
   form.resMode = u.mode;
   resStash(form);
+  if(u.mode === "proj") _dlpResMigrate(form, list);
   Object.keys(form.projRes).forEach(k => { if(!list.includes(k)) delete form.projRes[k]; });
   if(!list.includes(form.resProj)) resLoad(form, list[0]);
+}
+// v334: a project that is split between codes (or joined back to one code)
+// keeps what was already typed: the project's answers go to its first code's
+// tab, and the remaining code's answers back to the project's tab.
+function _dlpResMigrate(form, list){
+  const pr = form.projRes;
+  list.forEach(k => {
+    if(pr[k]) return;
+    const p = dlpKeyProject(k);
+    if(dlpKeyCode(k)){
+      if(pr[p] && k === list.find(x => dlpKeyProject(x) === p)) pr[k] = pr[p];
+    } else {
+      const b = dlpBlock(form, p);
+      const pref = b.codes[0] ? p + DLP_SEP + b.codes[0] : "";
+      const alt = (pref && pr[pref]) ? pref : Object.keys(pr).find(x => dlpKeyProject(x) === p && dlpKeyCode(x));
+      if(alt) pr[k] = pr[alt];
+    }
+  });
+  if(form.resProj && !list.includes(form.resProj)){
+    const same = list.find(x => dlpKeyProject(x) === dlpKeyProject(form.resProj));
+    if(same){ form.resProj = same; resApply(form, pr[same]); }
+  }
 }
 const resSync = resSyncProjects;
 window.resTab = function(p){
@@ -512,14 +582,15 @@ function resFor(form, p){
 function _resSlices(form){
   const u = resUnits(form);
   if(u.list.length < 2) return [];
-  return (u.mode === "code"
-    ? projectTimeSlices(form.start, form.end, u.list, form.codeAlloc || {})
-    : projectTimeSlices(form.start, form.end, u.list, form.projectAlloc)) || [];
+  if(u.mode === "code") return projectTimeSlices(form.start, form.end, u.list, form.codeAlloc || {}) || [];
+  const units = dlpUnits(form), am = {};
+  units.forEach(x => { am[x.key] = x.alloc; });
+  return projectTimeSlices(form.start, form.end, units.map(x => x.key), am) || [];
 }
 function _resTabSub(form, p, slices){
   const sl = (slices || []).find(x => x.project === p);
   const t = sl ? sl.start + "\u2013" + sl.end + " \u00b7 " + fmtHM(sl.hours) : "";
-  const d = resUnits(form).mode === "proj" && projDept(p) ? projDept(p) : "";
+  const d = resUnits(form).mode === "proj" && projDept(dlpKeyProject(p)) ? projDept(dlpKeyProject(p)) : "";
   return [t, d].filter(Boolean).join(" \u00b7 ");
 }
 function resTabsHTML(form){
@@ -531,14 +602,16 @@ function resTabsHTML(form){
   return `<div class="rs-ptabs">
     <div class="rs-note">${isCode
       ? "Each project code is its own piece of work \u2014 fill in the resolution for each code. One Save stores them all together."
-      : "Each project is its own piece of work \u2014 fill in the resolution for each one."}</div>
+      : (list.some(k => dlpKeyCode(k))
+          ? "Each project, and each code of a project split between codes, is its own piece of work \u2014 fill in the resolution for each tab. One Save stores them all."
+          : "Each project is its own piece of work \u2014 fill in the resolution for each one.")}</div>
     <div class="rs-ptab-row">
       ${list.map((p, i) => {
         const on = p === form.resProj;
         const r = resFor(form, p);
         const done = String(r.resolutionText||"").trim().length >= 10;
         return `<button type="button" class="rs-ptab${on?" on":""}${done?" done":""}" onclick="resTab(${jsArg(p)})" aria-pressed="${on}">
-          <span class="rs-ptab-t">${done?"\u2713 ":""}${isCode?"\u{1F516} ":""}${escapeHtml(p)}</span>
+          <span class="rs-ptab-t">${done?"\u2713 ":""}${isCode?"\u{1F516} ":""}${escapeHtml(isCode ? p : dlpKeyLabel(p))}</span>
           <span class="rs-ptab-s" id="rs_pt_s_${i}">${escapeHtml(_resTabSub(form, p, slices))}</span>
         </button>`;
       }).join("")}
@@ -1346,6 +1419,7 @@ function _dlFormHasContent(f){
     placeList(f,"site").length > 0 || !!t(f.start) || !!t(f.end) || !!t(f.resolutionText) ||
     (f.resolutionImages||[]).length > 0 || !!t(f.workType) || !!t(f.taskStatus) || !!t(f.taskCategory) ||
     !!t(f.notes) || !!t(f.projectCode) || !!t(f.deviceSerial) || !!f.requestId || !!f.taskId || !!t(f.threadId) ||
+    Object.values(f.projBlocks || {}).some(b => b && Array.isArray(b.codes) && b.codes.length > 0) ||
     (Array.isArray(f.partsUsed) && f.partsUsed.some(l => l && (t(l.name) || t(l.code))));
 }
 function _dlDraftBanner(){
@@ -1557,6 +1631,7 @@ window.dlRepeatLast = function(){
   const plist = projectList(last).filter(p => known.has(p));
   if(plist.length){
     setProjects(f, plist);
+    delete f.projBlocks; delete f.codeList; delete f.codeAlloc; delete f._codeTyped;   // v334: built again below
     if(typeof resSyncProjects === "function") resSyncProjects(f);
   }
   f.projectCode = plist.length === 1 ? (last.projectCode || "") : "";
@@ -1564,7 +1639,8 @@ window.dlRepeatLast = function(){
   setPlaces(f, "location", placeList(last, "location"));
   setPlaces(f, "area", placeList(last, "area"));
   setPlaces(f, "site", placeList(last, "site"));
-  if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+  if(projectList(f).length > 1){ dlpSync(f); if(typeof resSyncProjects === "function") resSyncProjects(f); }
+  else if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
   _dlSetDevice(f, last.deviceSerial);
   f.workType = last.workType || "";
   f.taskCategory = last.taskCategory || "";
@@ -1599,10 +1675,10 @@ function _dlFences(){
 // see or clear would ride along silently into the entry and the device record.
 function _dlSetDevice(f, serial){
   serial = String(serial || "").trim();
-  const site = placeList(f, "site")[0] || "";
+  const dp = _dlDevPlace(f), site = dp.site;
   const perms = getEmpPermissions(f.employee || (state.profile && state.profile.employeeName) || "");
   const ok = !!serial && !!site && (isAdmin() || perms.deviceTracking) &&
-    (state.devices||[]).some(d => (d.project||"") === (f.project||"") && (d.site||"") === site && d.serialNumber === serial);
+    (state.devices||[]).some(d => (d.project||"") === dp.project && (d.site||"") === site && d.serialNumber === serial);
   f.deviceSerial = ok ? serial : "";
   if(ok && typeof window._loadDeviceEdit === "function") window._loadDeviceEdit(serial);
   else window._devEdit = null;
@@ -1639,6 +1715,7 @@ function _dlSetSingleProject(f, name){
   if(cur.length === 1 && cur[0] === name) return false;
   setProjects(f, [name]);
   f.projectCode = ""; f.pmFinal = false;
+  delete f.projBlocks; delete f.codeList; delete f.codeAlloc; delete f._codeTyped;   // v334
   if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
   if(typeof resSyncProjects === "function") resSyncProjects(f);
   f.deviceSerial = ""; window._devEdit = null;
@@ -1881,11 +1958,9 @@ Object.assign(window,{dailyOverlaps, dlLinkOptions, dlLinkApply, _dlLastEntryOf,
 function _dlCodeBlock(){
         // A project code names a contract of ONE project. With several projects
         // on the entry it cannot mean anything, so it is not offered.
-        if(projectList(dailyForm).length !== 1){
-          // v282: say so when a project on the entry requires its code
-          const _need = projectList(dailyForm).filter(p => projCodeRequired(p));
-          return _need.length ? `<div class="field full"><div style="font-size:11px;line-height:1.6;padding:8px 11px;border-radius:8px;background:#FFF3E0;color:#7F6000;border:1px solid #EAD3AE">⚠ ${_need.map(escapeHtml).join(", ")} require${_need.length === 1 ? "s" : ""} a project code. A code belongs to one project: each project is saved as its own part, so open that part after saving and choose its code.</div></div>` : "";
-        }
+        // v334: with several projects each project's code is chosen in its own
+        // block (dlpBlocksHTML), so this one-project field is not shown.
+        if(projectList(dailyForm).length !== 1) return "";
         const _pn = projectList(dailyForm)[0];
         const _codes = projCodeList(_pn);
         if(!_codes.length && !dailyForm.projectCode) return "";
@@ -2035,6 +2110,315 @@ window.dlCodeHours = function(c, v){
   if(typeof resTabsRefreshTimes === "function") resTabsRefreshTimes(f);
 };
 Object.assign(window,{dlCodeList, dlCodeSplitOn, dlCodeAllocError, dlCodeSummary, dlCodeTotal});
+
+// ═══ ONE BLOCK PER PROJECT (v334) ═════════════════════════════════════════
+// A day often covers two projects of different departments, each with its own
+// areas, sites and project codes. Until v333 the entry had ONE shared Area and
+// Site list ("Sulaymaniyah, Area1") and no project code at all once a second
+// project was added. Now every project on the entry gets its own block: its
+// hours (from the project picker), its Area(s) and Site(s) chosen only from
+// that project's own list, its project code — or several codes with hours,
+// exactly as one project can have since v321 — and its own Resolution tab
+// (one per code when its hours are split between codes).
+//
+// The blocks are FORM STATE (dailyForm.projBlocks). Save cuts the entry into
+// ordinary records as before, and each record carries only its own project's
+// area, site, code and department, so every report, dashboard, Board column,
+// export and HR costing that groups by those fields counts each piece under
+// its own place and code without knowing a split happened.
+//
+// One project behaves exactly as it always did: no blocks, the usual Area,
+// Site and Project Code fields. The entry's area/site fields keep the union of
+// every block, so the readers of a form that do not know about blocks (the
+// draft banner, "has content", the device picker) still see its places.
+const DLP_SEP = "\u0001";                    // project ⟂ code key of a Resolution tab
+function _dlpProj(name){ const w = String(name || "").trim(); return (state.projects||[]).find(x => (x.name||"").trim() === w) || null; }
+function dlpAreaOpts(p){
+  const pr = _dlpProj(p);
+  return (pr && typeof getProjectAreas === "function") ? getProjectAreas(pr).filter(a => a && a.active !== false && String(a.name||"").trim()) : [];
+}
+function dlpSiteOpts(p, areas){
+  const out = [];
+  dlpAreaOpts(p).filter(a => (areas||[]).includes(String(a.name).trim())).forEach(a => (a.sites||[]).filter(s => s && s.active !== false)
+    .forEach(s => { const n = String(s.name||"").trim(); if(n && !out.includes(n)) out.push(n); }));
+  return out;
+}
+function dlpMulti(f){ return projectList(f || {}).length > 1; }
+function dlpBlock(f, p){
+  const b = f && f.projBlocks && f.projBlocks[p];
+  return b || {areas:[], sites:[], codes:[], codeAlloc:{}, codeTyped:{}};
+}
+function dlpKeyProject(k){ return String(k == null ? "" : k).split(DLP_SEP)[0]; }
+function dlpKeyCode(k){ return String(k == null ? "" : k).split(DLP_SEP)[1] || ""; }
+function dlpKeyLabel(k){ const c = dlpKeyCode(k); return c ? dlpKeyProject(k) + " \u203A \u{1F516} " + c : dlpKeyProject(k); }
+// Keep the blocks in step with the project list and with each project's own
+// areas, sites and codes. Safe to call at any time.
+function dlpSync(f){
+  if(!f) return;
+  const list = projectList(f);
+  if(list.length < 2){ delete f.projBlocks; return; }
+  // A form written before v334 (a restored draft, an old record) has no blocks:
+  // each project then keeps those of the shared places that are its own, which
+  // is what the v333 save did with them.
+  const legacy = !f.projBlocks || typeof f.projBlocks !== "object";
+  const old = legacy ? {} : f.projBlocks;
+  const uA = placeList(f, "area"), uS = placeList(f, "site");
+  const next = {};
+  list.forEach(p => {
+    const b = old[p] || (legacy ? {areas:uA, sites:uS, codes:[]} : {areas:[], sites:[], codes:[]});
+    const aOk = dlpAreaOpts(p).map(a => String(a.name).trim());
+    const areas = [];
+    (Array.isArray(b.areas) ? b.areas : []).forEach(a => { a = String(a||"").trim(); if(a && aOk.includes(a) && !areas.includes(a)) areas.push(a); });
+    const sOk = dlpSiteOpts(p, areas);
+    const sites = [];
+    (Array.isArray(b.sites) ? b.sites : []).forEach(s => { s = String(s||"").trim(); if(s && sOk.includes(s) && !sites.includes(s)) sites.push(s); });
+    // The first code stays even when the project no longer offers it (it is
+    // shown as such, as the one-project field does); added codes must exist.
+    const avail = projCodeList(p), codes = [];
+    (Array.isArray(b.codes) ? b.codes : []).forEach((c, i) => { c = String(c||"").trim(); if(c && !codes.includes(c) && (i === 0 || avail.includes(c))) codes.push(c); });
+    const codeAlloc = {}, codeTyped = {};
+    if(codes.length > 1) codes.forEach(c => {
+      const v = (b.codeAlloc||{})[c];
+      if(v != null && v !== "") codeAlloc[c] = v;
+      if((b.codeTyped||{})[c]) codeTyped[c] = true;
+    });
+    next[p] = {areas, sites, codes, codeAlloc, codeTyped};
+  });
+  f.projBlocks = next;
+  const ua = [], us = [];
+  list.forEach(p => {
+    next[p].areas.forEach(a => { if(!ua.includes(a)) ua.push(a); });
+    next[p].sites.forEach(s => { if(!us.includes(s)) us.push(s); });
+  });
+  setPlaces(f, "area", ua); setPlaces(f, "site", us);
+  // The one-project code fields mean nothing with several projects.
+  f.projectCode = ""; delete f.codeList; delete f.codeAlloc; delete f._codeTyped;
+  if(f.pmFinal && !list.some(p => next[p].codes.some(c => c.toLowerCase() === "preventive maintenance"))) f.pmFinal = false;
+}
+// Every piece of work on a several-project entry, in order: a project, or one
+// code of a project whose hours are split between codes. `alloc` is its share
+// of the entry's hours (a code's share of its project's share).
+function dlpUnits(f){
+  const out = [];
+  projectList(f).forEach(p => {
+    const b = dlpBlock(f, p);
+    if(b.codes.length > 1) b.codes.forEach(c => out.push({key:p + DLP_SEP + c, project:p, code:c, alloc:(b.codeAlloc||{})[c]}));
+    else out.push({key:p, project:p, code:b.codes[0] || "", alloc:(f.projectAlloc||{})[p]});
+  });
+  return out;
+}
+function _dlpShare(f, p){ const n = allocNum((f.projectAlloc||{})[p]); return isFinite(n) && n > 0 ? n : 0; }
+function dlpCodeError(f, p){
+  const b = dlpBlock(f, p);
+  if(b.codes.length < 2) return null;
+  const share = _dlpShare(f, p);
+  if(!(share > 0)) return `Enter the hours for ${p} first, then split them between its codes`;
+  return projectAllocError({projects:b.codes, projectAlloc:b.codeAlloc || {}}, share, "hours");
+}
+// What Save asks of each block: a balanced code split, a required code and,
+// when this person must give the place, an area and a site. The first problem
+// found is returned with its project, so Save can open that very block.
+function dlpCheck(f, needPlace){
+  if(!dlpMulti(f)) return null;
+  dlpSync(f);
+  for(const p of projectList(f)){
+    const b = dlpBlock(f, p);
+    const ce = dlpCodeError(f, p);
+    if(ce) return {p, msg:p + ": " + ce};
+    if(projCodeRequired(p) && !b.codes[0]) return {p, msg:`${p} requires a project code \u2014 choose it in the ${p} block`};
+    if(needPlace && dlpAreaOpts(p).length){
+      if(!b.areas.length) return {p, msg:`${p}: please select an Area (required)`};
+      if(dlpSiteOpts(p, b.areas).length && !b.sites.length) return {p, msg:`${p}: please select a Site (required)`};
+    }
+  }
+  return null;
+}
+// Bring a project's block into view and flash it, so the person sees which
+// project the message is about.
+function dlpShow(p){
+  const i = projectList(window.dailyForm || {}).indexOf(p);
+  render();
+  setTimeout(() => {
+    const el = (typeof document !== "undefined") ? document.getElementById("dlpb_" + i) : null;
+    if(!el) return;
+    try{ el.scrollIntoView({block:"center", behavior:"smooth"}); }catch(e){}
+    el.classList.add("dlpb-flash");
+    setTimeout(() => el.classList.remove("dlpb-flash"), 1800);
+  }, 60);
+}
+function _dlpShareText(f, p){ const n = _dlpShare(f, p); return n > 0 ? fmtHM(n) : "hours \u2014"; }
+function _dlpChips(p, field, opts, chosen, label){
+  const left = opts.filter(o => !chosen.includes(o));
+  return `<div class="dlpb-f"><label>${escapeHtml(label)}${chosen.length > 1 ? ` <span class="dlpb-n">\u00b7 ${chosen.length} selected</span>` : ""}</label>
+    ${chosen.length ? `<div class="dlpb-chips">${chosen.map(c => `<span class="dlpb-chip">${escapeHtml(c)}<button type="button" aria-label="Remove ${escapeHtml(c)}"
+        onclick="dlpPlace(${jsArg(p)},${jsArg(field)},${jsArg(c)})">\u00d7</button></span>`).join("")}</div>` : ""}
+    ${left.length ? `<select onchange="if(this.value){dlpPlace(${jsArg(p)},${jsArg(field)},this.value);}this.value='';">
+      <option value="">${chosen.length ? "\u2795 Add another\u2026" : "\u2014 Select \u2014"}</option>
+      ${left.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("")}
+    </select>` : ""}
+  </div>`;
+}
+function dlpCodeSummary(f, p, i){
+  const b = dlpBlock(f, p), err = dlpCodeError(f, p);
+  let sum = 0; b.codes.forEach(c => { sum += allocNum((b.codeAlloc||{})[c]) || 0; });
+  return `<div id="dlpc_sum_${i}" class="dlpb-sum ${err ? "bad" : "ok"}">${err ? "\u26a0 " + escapeHtml(err)
+    : `\u2713 Split ${escapeHtml(fmtHM(sum))} of ${escapeHtml(fmtHM(_dlpShare(f, p)))} hours between ${b.codes.length} codes`}</div>`;
+}
+function _dlpCodeHTML(f, p, i){
+  const b = dlpBlock(f, p), avail = projCodeList(p);
+  if(!avail.length && !b.codes.length) return "";
+  const req = projCodeRequired(p) ? ' <span class="req">*</span>' : "";
+  const left = avail.filter(c => !b.codes.includes(c));
+  const add = (b.codes.length && left.length) ? `<select class="dl-code-add" onchange="if(this.value){dlpCodeAdd(${jsArg(p)},this.value);}this.value='';">
+      <option value="">\u2795 Add another code\u2026</option>
+      ${left.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
+    </select>` : "";
+  const isPM = b.codes.some(c => c.toLowerCase() === "preventive maintenance");
+  const pm = (isPM && isAdmin()) ? `<label class="dlpb-pm">
+      <input type="checkbox" ${f.pmFinal ? "checked" : ""} onchange="window.dailyForm.pmFinal=this.checked">
+      \u{1F3C1} Final log of this maintenance round \u2014 closes it & sets the next due date from THIS entry's date</label>`
+    : isPM ? `<div class="dlpb-help">\u{1F6E0} The Preventive Maintenance part counts as a maintenance session.</div>` : "";
+  if(b.codes.length < 2){
+    const cur = b.codes[0] || "";
+    return `<div class="dlpb-f"><label>\u{1F516} Project Code${req}</label>
+      <select onchange="dlpCodePick(${jsArg(p)},this.value)">
+        <option value="">\u2014 None \u2014</option>
+        ${avail.map(c => `<option value="${escapeHtml(c)}" ${cur === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+        ${cur && !avail.includes(cur) ? `<option value="${escapeHtml(cur)}" selected>${escapeHtml(cur)} (no longer on the project)</option>` : ""}
+      </select>
+      ${add ? `<div style="margin-top:6px">${add}</div>` : ""}
+      ${pm}</div>`;
+  }
+  const al = b.codeAlloc || {};
+  return `<div class="dlpb-f"><label>\u{1F516} Project Code${req} <span class="dlpb-n">\u00b7 ${b.codes.length} codes</span></label>
+    <div class="dlpb-rows">
+    ${b.codes.map((c, j) => `<div class="dlpb-row">
+      <span class="dlpb-rt"><b>\u{1F516} ${escapeHtml(c)}</b><span id="dlpc_hint_${i}_${j}">${escapeHtml(_allocHint(al[c], "hours"))}</span></span>
+      <input id="dlpc_in_${i}_${j}" class="input" inputmode="decimal" placeholder="e.g. 2" value="${escapeHtml(_allocShow(al[c], "hours"))}"
+        oninput="dlpCodeHours(${jsArg(p)},${jsArg(c)},this.value)">
+      <button type="button" class="dlpb-x" aria-label="Remove ${escapeHtml(c)}" onclick="dlpCodeDel(${jsArg(p)},${jsArg(c)})">\u00d7</button>
+    </div>`).join("")}
+    </div>
+    ${add}
+    <div class="dlpb-help">Split this project's hours between its codes \u2014 type one and the last fills itself. Each code has its own Resolution tab.</div>
+    ${dlpCodeSummary(f, p, i)}
+    ${pm}</div>`;
+}
+function dlpBlocksHTML(){
+  const f = window.dailyForm;
+  if(!dlpMulti(f)) return "";
+  dlpSync(f);
+  const siteReq = !isAdmin() && getEmpPermissions(f.employee || (state.profile && state.profile.employeeName) || "").equipmentRequired;
+  const list = projectList(f);
+  return `<div class="field full dlpb-wrap">
+    <div class="dlpb-intro">Each project keeps its own area, site and project code. One Save stores each project as its own part.</div>
+    ${list.map((p, i) => {
+      const b = dlpBlock(f, p), d = projDept(p);
+      const aOpts = dlpAreaOpts(p).map(a => String(a.name).trim()), sOpts = dlpSiteOpts(p, b.areas);
+      const areaH = aOpts.length ? _dlpChips(p, "area", aOpts, b.areas, "\u{1F5FA}\uFE0F Area" + (siteReq ? " *" : " (optional)")) : "";
+      const siteH = !b.areas.length ? ""
+        : sOpts.length ? _dlpChips(p, "site", sOpts, b.sites, "\u{1F4CD} Site" + (siteReq ? " *" : " (optional)"))
+        : `<div class="dlpb-none">No sites registered under the chosen area${b.areas.length > 1 ? "s" : ""}.</div>`;
+      const code = _dlpCodeHTML(f, p, i);
+      return `<div class="dlpb" id="dlpb_${i}">
+        <div class="dlpb-h"><span class="dlpb-no">${i + 1}</span><span class="dlpb-t">${escapeHtml(p)}</span>
+          <span class="dlpb-m"><b id="dlpb_h_${i}">${escapeHtml(_dlpShareText(f, p))}</b>${d ? " \u00b7 " + escapeHtml(d) : ""}</span></div>
+        ${areaH}${siteH}${code}
+        ${(!areaH && !code) ? `<div class="dlpb-none">This project has no areas or project codes to choose.</div>` : ""}
+      </div>`;
+    }).join("")}
+  </div>`;
+}
+// When exactly one code of a project is still untyped it takes what is left of
+// that project's hours, as the project and the one-project code boxes do.
+function _dlpFill(f, p){
+  const b = f && f.projBlocks && f.projBlocks[p];
+  if(!b || b.codes.length < 2) return;
+  const share = _dlpShare(f, p); if(!(share > 0)) return;
+  b.codeAlloc = b.codeAlloc || {}; b.codeTyped = b.codeTyped || {};
+  const un = b.codes.filter(c => !b.codeTyped[c]);
+  if(un.length !== 1) return;
+  let used = 0;
+  b.codes.forEach(c => { if(c !== un[0]) used += Math.max(0, allocNum(b.codeAlloc[c]) || 0); });
+  const rest = share - used;
+  if(rest > 0.0001){
+    b.codeAlloc[un[0]] = +rest.toFixed(6);
+    const box = (typeof document !== "undefined") ? document.getElementById(`dlpc_in_${projectList(f).indexOf(p)}_${b.codes.indexOf(un[0])}`) : null;
+    if(box) box.value = _allocShow(b.codeAlloc[un[0]], "hours");
+  }
+}
+// Refresh the hours shown in the blocks in place (no repaint: the caret stays).
+function dlpRefresh(f){
+  if(!f || typeof document === "undefined") return;
+  projectList(f).forEach((p, i) => {
+    const h = document.getElementById("dlpb_h_" + i); if(h) h.textContent = _dlpShareText(f, p);
+    const b = dlpBlock(f, p);
+    b.codes.forEach((c, j) => { const e = document.getElementById(`dlpc_hint_${i}_${j}`); if(e) e.textContent = _allocHint((b.codeAlloc||{})[c], "hours"); });
+    const s = document.getElementById("dlpc_sum_" + i);
+    if(s && b.codes.length > 1) s.outerHTML = dlpCodeSummary(f, p, i);
+  });
+  if(typeof resTabsRefreshTimes === "function") resTabsRefreshTimes(f);
+}
+function _dlpGet(p){
+  const f = window.dailyForm;
+  if(!f || !dlpMulti(f)) return null;
+  dlpSync(f);
+  return (f.projBlocks && f.projBlocks[p]) ? {f, b:f.projBlocks[p]} : null;
+}
+window.dlpPlace = function(p, field, name){
+  const g = _dlpGet(p); if(!g) return;
+  const k = field === "site" ? "sites" : "areas";
+  const cur = g.b[k], i = cur.indexOf(name);
+  if(i >= 0) cur.splice(i, 1); else cur.push(name);
+  dlpSync(g.f);                       // a dropped area takes its sites with it
+  if(typeof scheduleDailyDraft === "function") scheduleDailyDraft();   // a chip's × is a click, not a change
+  render();
+};
+window.dlpCodePick = function(p, v){
+  const g = _dlpGet(p); if(!g) return;
+  v = String(v || "").trim();
+  g.b.codes = v ? [v] : []; g.b.codeAlloc = {}; g.b.codeTyped = {};
+  g.f.pmFinal = false;
+  dlpSync(g.f); resSyncProjects(g.f);
+  render();
+};
+window.dlpCodeAdd = function(p, c){
+  const g = _dlpGet(p); if(!g) return;
+  c = String(c || "").trim(); if(!c || g.b.codes.includes(c)) return;
+  g.b.codes.push(c);
+  g.f.pmFinal = false;
+  dlpSync(g.f); resSyncProjects(g.f);   // what is typed for the project goes to its first code's tab
+  render();
+};
+window.dlpCodeDel = function(p, c){
+  const g = _dlpGet(p); if(!g) return;
+  g.b.codes = g.b.codes.filter(x => x !== c);
+  delete g.b.codeAlloc[c]; delete g.b.codeTyped[c];
+  g.f.pmFinal = false;
+  dlpSync(g.f); resSyncProjects(g.f);
+  if(typeof scheduleDailyDraft === "function") scheduleDailyDraft();
+  render();
+};
+window.dlpCodeHours = function(p, c, v){
+  const f = window.dailyForm; if(!f || !f.projBlocks || !f.projBlocks[p]) return;
+  const b = f.projBlocks[p];
+  b.codeAlloc = b.codeAlloc || {}; b.codeTyped = b.codeTyped || {};
+  b.codeAlloc[c] = v;
+  b.codeTyped[c] = String(v).trim() !== "";
+  _dlpFill(f, p);
+  dlpRefresh(f);
+};
+// Where the device picker looks: with several projects, the first project
+// that has a site chosen, at that site.
+function _dlDevPlace(f){
+  if(dlpMulti(f)){
+    for(const p of projectList(f)){ const b = dlpBlock(f, p); if(b.sites[0]) return {project:p, site:b.sites[0]}; }
+    return {project:"", site:""};
+  }
+  return {project:(f && f.project) || "", site:placeList(f, "site")[0] || ""};
+}
+Object.assign(window,{DLP_SEP, dlpSync, dlpUnits, dlpBlock, dlpCheck, dlpCodeError, dlpBlocksHTML, dlpKeyLabel, dlpKeyProject, dlpKeyCode,
+  dlpAreaOpts, dlpSiteOpts, dlpMulti, dlpRefresh, dlpShow, _dlpFill, _dlDevPlace});
 function _dlDeviceBlock(){
         // ── Device Tracking: only for employees granted the permission (admin always sees it) ──
         const emp = dailyForm.employee || state.profile.employeeName || "";
@@ -2043,11 +2427,12 @@ function _dlDeviceBlock(){
         // Device tracking is per site. With several chosen, the first drives
         // the device list — a device belongs to one site, so there is no
         // meaningful union to show.
-        const _devSite = placeList(dailyForm,"site")[0] || "";
+        // v334: with several projects, the first project that has a site chosen.
+        const _dvp = _dlDevPlace(dailyForm), _devSite = _dvp.site;
         if(!_devSite) return "";
         // Devices that belong to the chosen project + site
         const siteDevices = (state.devices||[]).filter(d=>
-          (d.project||"")===(dailyForm.project||"") && (d.site||"")===_devSite
+          (d.project||"")===_dvp.project && (d.site||"")===_devSite
         );
         if(siteDevices.length===0) return `<div class="field full"><div style="font-size:11px;color:#888;padding:6px 10px;background:#F7F7F7;border-radius:8px">📟 No devices registered at this site.</div></div>`;
         const canFull = isAdmin() || perms.fullDeviceEdit;
@@ -2100,7 +2485,7 @@ function _dlMoreBlock(){
   const f = dailyForm || {};
   const has = !!(f.projectCode || f.deviceSerial || String(f.notes||"").trim());
   // v282: a code the project requires is never tucked away in a closed panel
-  const need = !f.projectCode && projectList(f).some(p => projCodeRequired(p));
+  const need = !dlpMulti(f) && !f.projectCode && projectList(f).some(p => projCodeRequired(p));
   const what = [code && "code", dev && "device", "notes"].filter(Boolean).join(", ");
   return `<details class="field full dl-more" ${(has || need || window._dlMoreOpen) ? "open" : ""} ontoggle="window._dlMoreOpen=this.open">
     <summary>More details <span>${what}</span>${need ? ` <span class="req">*</span>` : ""}${has ? `<b class="dl-more-dot" title="Filled in"></b>` : ""}</summary>
@@ -2240,8 +2625,8 @@ function renderDailyLog(){
       </div>
       ${_dlLinkBlock()}
       ${projectPicker("dailyForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),timeToHrs(dailyForm.start,dailyForm.end)||Number(dailyForm.duration)||0,"hours","Project *")}
-      ${_dlCompact ? "" : _dlCodeBlock()}
-      ${(()=>{
+      ${dlpMulti(dailyForm) ? dlpBlocksHTML() : (_dlCompact ? "" : _dlCodeBlock())}
+      ${dlpMulti(dailyForm) ? "" : (()=>{
         const activeAreas = areasForForm(dailyForm);             // across every chosen project
         if(activeAreas.length===0) return "";
         const siteReq = !isAdmin() && getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").equipmentRequired;
@@ -2400,6 +2785,19 @@ function _dailyPieceRecords(f, gpsData, editId){
     // (a night shift cuts a code into two days) carries that code's photos,
     // parts and final status.
     if(pieces) pieces = pieces.map(pc => ({...pc, code:pc.project, project:list[0]}));
+  } else if(!single){
+    // v334: several projects \u2014 each project's block decides its own area,
+    // site and code(s). A project split between codes is cut per code inside
+    // its own share of the hours, so every code's last piece carries that
+    // code's photos, parts and final status, as on a one-project entry.
+    dlpSync(f);
+    const units = dlpUnits(f), am = {};
+    units.forEach(u => { am[u.key] = u.alloc; });
+    pieces = dailyPieces(f.start, f.end, units.map(u => u.key), am);
+    if(pieces) pieces = pieces.map(pc => {
+      const u = units.find(x => x.key === pc.project) || {project:pc.project, code:""};
+      return {...pc, key:pc.project, project:u.project, code:u.code};
+    });
   } else pieces = dailyPieces(f.start, f.end, list, f.projectAlloc);
   if(!pieces){ toast("⚠ Enter a start and end time so the hours can be placed on the right day"); return null; }
   const chosenAreas = placeList(f,"area"), chosenSites = placeList(f,"site");
@@ -2423,13 +2821,11 @@ function _dailyPieceRecords(f, gpsData, editId){
   const saved = [];
   for(let i = 0; i < pieces.length; i++){
     const pc = pieces[i], p = pc.project;
-    const proj = (state.projects||[]).find(x=>(x.name||"").trim()===p);
-    const pAreasObj = proj ? getProjectAreas(proj) : [];
-    const myAreas = single ? chosenAreas : chosenAreas.filter(a => pAreasObj.some(x=>x.name===a));
-    const pSites = [];
-    pAreasObj.filter(a=>myAreas.includes(a.name))
-      .forEach(a => (a.sites||[]).forEach(s => pSites.push((s.name||"").trim())));
-    const mySites = single ? chosenSites : chosenSites.filter(s => pSites.includes(s));
+    // v334: a piece of a several-project entry carries ONLY its own
+    // project's areas and sites (its block), never another project's.
+    const blk = single ? null : dlpBlock(f, p);
+    const myAreas = single ? chosenAreas : blk.areas.slice();
+    const mySites = single ? chosenSites : blk.sites.slice();
 
     const rec = {...f};
     // The form of an existing entry is a copy of that record, id included; an
@@ -2437,16 +2833,17 @@ function _dailyPieceRecords(f, gpsData, editId){
     delete rec.id;
     delete rec.projRes; delete rec.resProj; delete rec.resMode; delete rec._allocTyped;   // form state, not data
     delete rec.codeList; delete rec.codeAlloc; delete rec._codeTyped; delete rec._wiStamp;
+    delete rec.projBlocks;
     delete rec._draftAt; delete rec._draftUid; delete rec._imagesDropped;
     // Each project gets exactly its own resolution; a project whose tab was
     // never filled saves an EMPTY one, never a copy of another project's.
-    if(!single) resApply(rec, resFor(f, p));
+    if(!single) resApply(rec, resFor(f, pc.key));
     // v332: likewise each code gets exactly its own, never a copy of another's.
     if(codeSplit) resApply(rec, resFor(f, pc.code));
     setProjects(rec, [p]);
     setPlaces(rec, "area", myAreas);
     setPlaces(rec, "site", mySites);
-    rec.projectCode = codeSplit ? pc.code : single ? (f.projectCode || "") : "";
+    rec.projectCode = codeSplit ? pc.code : single ? (f.projectCode || "") : (pc.code || "");
     rec.start = pc.start; rec.end = pc.end;
     rec.date = pc.dayOffset ? _dateAdd(f.date, pc.dayOffset) : f.date;
     rec.duration = +timeToHrs(pc.start, pc.end).toFixed(4);
@@ -2454,7 +2851,12 @@ function _dailyPieceRecords(f, gpsData, editId){
     rec.partsUsed = cleanParts(rec.partsUsed);
     // The "final log of this maintenance round" mark belongs to the
     // Preventive Maintenance code only, not to the other codes' parts.
-    if(codeSplit && String(pc.code||"").trim().toLowerCase() !== "preventive maintenance") rec.pmFinal = false;
+    if((codeSplit || !single) && String(pc.code||"").trim().toLowerCase() !== "preventive maintenance") rec.pmFinal = false;
+    // v334: a device belongs to one project; another project's piece does not name it.
+    if(!single && rec.deviceSerial){
+      const _dv = (state.devices||[]).find(d => d.serialNumber === rec.deviceSerial);
+      if(_dv && String(_dv.project||"").trim() !== p) rec.deviceSerial = "";
+    }
     if(!pc.last){
       rec.resolutionImages = [];
       rec.partsUsed = [];
@@ -2516,7 +2918,7 @@ async function saveDailyMulti(gpsData){
   const projects = new Set(saved.map(r=>r.project)).size;
   const codes = new Set(saved.map(r=>String(r.projectCode||"").trim()).filter(Boolean)).size;
   saveToast(saved.length === 1 ? "Saved \u2713"
-    : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${projects===1&&codes>1?codes+" codes, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`);
+    : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${codes>1?codes+" codes, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`);
   if(typeof dailyLinkSync === "function" && _dlLinkChanged(prevRow, f)) dailyLinkSync(saved);
   if(wasNew && (emailGetSettings().triggers||[]).includes("daily")){
     saved.forEach(r => _emailBuffer.push(r));
@@ -2618,6 +3020,9 @@ async function _saveDailyRun(){
     if(_e) return toast("⚠ " + _e);
     const _ce = dlCodeAllocError(dailyForm);                     // v321: hours split between codes
     if(_ce){ window._dlMoreOpen = true; render(); return toast("⚠ " + _ce); }
+    // v334: each project's block — its code split and its required code
+    const _pb = dlpCheck(dailyForm, false);
+    if(_pb){ dlpShow(_pb.p); return toast("⚠ " + _pb.msg); }
   }
   { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(!dailyForm.location) return toast("⚠ Please select a Location");
@@ -2653,7 +3058,7 @@ async function _saveDailyRun(){
       resStash(dailyForm);
       for(const _p of _plist){
         const _e = _resErr(resFor(dailyForm, _p));
-        if(_e){ if(_p !== dailyForm.resProj){ resLoad(dailyForm, _p); render(); } return toast((_units.mode === "code" ? "\u{1F516} " : "") + _p + ": " + _e); }
+        if(_e){ if(_p !== dailyForm.resProj){ resLoad(dailyForm, _p); render(); } return toast((_units.mode === "code" ? "\u{1F516} " + _p : dlpKeyLabel(_p)) + ": " + _e); }
       }
     } else {
       const _e = _resErr(dailyForm);
@@ -2663,7 +3068,11 @@ async function _saveDailyRun(){
 
   // Area/Site requirement: if admin enabled it for this employee AND the project has areas,
   // the employee must pick an area and a site.
-  if(!isAdmin() && perms.equipmentRequired){
+  if(!isAdmin() && perms.equipmentRequired && dlpMulti(dailyForm)){
+    // v334: several projects — each project's own block must name its place
+    const _pa = dlpCheck(dailyForm, true);
+    if(_pa){ dlpShow(_pa.p); return toast("⚠ " + _pa.msg); }
+  } else if(!isAdmin() && perms.equipmentRequired){
     const areas = areasForForm(dailyForm);                 // every chosen project
     if(areas.length > 0){
       // Several areas may be chosen, so the check is on the LIST being empty
@@ -2737,7 +3146,7 @@ async function _saveDailyRun(){
                       unitCost: (l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}))
       : [],
   };
-  ["_wiStamp","codeList","codeAlloc","_codeTyped"].forEach(k => delete savedRecord[k]);   // v321: form state, not data
+  ["_wiStamp","codeList","codeAlloc","_codeTyped","projBlocks"].forEach(k => delete savedRecord[k]);   // v321: form state, not data
   const isNewDailyEntry = !dailyEditId;
   // New work enters the review queue. A reviewer's OWN entry is auto-approved
   // (nobody reviews themselves), and re-saving a RETURNED entry resubmits it —
@@ -2799,22 +3208,24 @@ async function _saveDailyAndNextRun(){
   // the first one missing opens its tab.
   resSyncProjects(dailyForm);
   {
+    // v334: an entry on several projects has a resolution per project (and
+    // per code of a project split between codes): each is checked the same way.
     const _u = resUnits(dailyForm);
-    const _units = _u.mode === "code" ? _u.list : [null];
-    if(_u.mode === "code") resStash(dailyForm);
+    const _tabs = _u.list.length > 1;
+    const _units = _tabs ? _u.list : [null];
+    if(_tabs) resStash(dailyForm);
     for(const _c of _units){
       const _r = _c == null ? dailyForm : resFor(dailyForm, _c);
-      const _pre = _c == null ? "" : "\u{1F516} " + _c + ": ";
+      const _pre = _c == null ? "" : (_u.mode === "code" ? "\u{1F516} " + _c : dlpKeyLabel(_c)) + ": ";
       const _open = () => { if(_c != null && _c !== dailyForm.resProj){ resLoad(dailyForm, _c); render(); } };
       if(String(_r.resolutionText||"").trim().length < 10){ _open(); return toast(_pre + "Resolution description required (min 10 chars)"); }
       if(!isAdmin() && (!_r.resolutionImages || _r.resolutionImages.length < 1)){ _open(); return toast(_pre + "At least 1 resolution photo is required"); }
     }
   }
   if(isEmployee()) return toast("Use Save for single entry");
-  // A split entry becomes several records with their own resolutions. That is
-  // Save's job; Save & Next would write it as one record with no department.
-  if(projectList(dailyForm).length > 1)
-    return toast("⚠ An entry split between projects is saved with Save \u2014 then add the next person");
+  // v334: an entry on several projects is saved one record per project (and
+  // per code), exactly as Save does it, and the projects, their blocks and the
+  // hours stay on the form for the next person.
   // v324: an entry split between project codes is saved one record per code,
   // exactly as Save does it, and the codes and hours stay on the form for the
   // next person. Its hours must add up first, as with Save.
@@ -2830,11 +3241,15 @@ async function _saveDailyAndNextRun(){
     if(_e) return toast("⚠ " + _e);
   }
   { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  {
+    const _pb = dlpCheck(dailyForm, !isAdmin() && getEmpPermissions(dailyForm.employee).equipmentRequired);
+    if(_pb){ dlpShow(_pb.p); return toast("⚠ " + _pb.msg); }
+  }
   if(!(await _dlOverlapGate(dailyForm, null))) return;
   // A night shift is saved one day at a time here too, so a crew entered with
   // Save & Next is counted exactly like a person entered with Save. An entry
   // split between project codes takes the same path (v324).
-  if(isOvernight(dailyForm) || dlCodeSplitOn(dailyForm)){
+  if(isOvernight(dailyForm) || dlCodeSplitOn(dailyForm) || projectList(dailyForm).length > 1){
     if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
     const saved = await _writeDailyPieces(dailyForm, {}, null);
     if(!saved) return;
@@ -2847,7 +3262,8 @@ async function _saveDailyAndNextRun(){
     render();
     window.scrollTo({top:0, behavior:'smooth'});
     const _nc = new Set(saved.map(r => String(r.projectCode||"").trim()).filter(Boolean)).size;
-    saveToast(`Saved for ${savedEmp} \u2713 \u2014 ${_nc > 1 ? _nc + " codes, " : ""}${_piecesSummary(saved)} \u2014 same task ready for next employee`);
+    const _np = new Set(saved.map(r => r.project)).size;
+    saveToast(`Saved for ${savedEmp} \u2713 \u2014 ${_np > 1 ? _np + " projects, " : ""}${_nc > 1 ? _nc + " codes, " : ""}${_piecesSummary(saved)} \u2014 same task ready for next employee`);
     return;
   }
   // Save first

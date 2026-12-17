@@ -1574,6 +1574,60 @@ async function __v333UpdSim(){
   } catch(e){ console.log(JSON.stringify({ err: String(e && e.message || e) })); }
 }
 
+/* ── 10u. ONE BLOCK PER PROJECT IN THE DAILY LOG (v334) ───────────────── */
+// v334: an entry with two or more projects gives each project its own block:
+// its hours, its Area(s) and Site(s) from that project only, its project code
+// (or several codes with hours) and its Resolution tab(s). One Save writes each
+// piece with only its own project's area, site, code and department.
+head("10u. ONE BLOCK PER PROJECT IN THE DAILY LOG (v334)");
+{
+  const dl = read("03-dashboard-logs.js"), css = read("app.css"), core = read("01-core.js");
+  check(/function dlpSync\(/.test(dl) && /function dlpUnits\(/.test(dl) && /function dlpCheck\(/.test(dl) && /function dlpBlocksHTML\(/.test(dl)
+        && /dlpMulti\(dailyForm\) \? dlpBlocksHTML\(\)/.test(dl) && /const blk = single \? null : dlpBlock\(f, p\)/.test(dl)
+        && /resApply\(rec, resFor\(f, pc\.key\)\)/.test(dl) && /\.dlpb\{/.test(css) && /projBlocks, _draftAt/.test(core),
+        "Daily Log: a block per project with its own area, site, code(s) and Resolution tab(s), all saved with one Save (v334)", "a v334 project-block change is missing");
+  if(ctx){
+    try {
+      const v = vm.runInContext(`(() => {
+        const S = state, keep = {p:S.projects, d:S.daily, pr:S.profile, rn:render, t:S.tab, ts:toast};
+        S.projects = [
+          {id:"pa", name:"PA", dept:"ELV", codes:["SLA","PM"], areas:[{name:"North", sites:[{name:"N1"}]}, {name:"Area1", sites:[{name:"AX"}]}]},
+          {id:"pb", name:"PB", dept:"Fire", codes:["F1"], areas:[{name:"Area1", sites:[{name:"BX"}]}]}];
+        S.daily = []; S.tab = "Daily Log"; S.profile = {uid:"u1", employeeName:"A", role:"admin"}; render = () => {};
+        const msgs = []; toast = m => msgs.push(String(m));
+        const f = {employee:"A", date:"2026-12-17", start:"08:00", end:"16:00", location:"L", projectCode:"", resolutionText:"", resolutionImages:[], partsUsed:[]};
+        dailyForm = f; projToggle("dailyForm", "PA");
+        setPlaces(dailyForm, "area", ["North"]); setPlaces(dailyForm, "site", ["N1"]); dailyForm.projectCode = "SLA";
+        projToggle("dailyForm", "PB");
+        const moved = JSON.stringify(dailyForm.projBlocks.PA), emptyB = dailyForm.projBlocks.PB.areas.length === 0;
+        dlpPlace("PB", "area", "Area1"); dlpPlace("PB", "site", "BX"); dlpPlace("PB", "site", "N1");
+        const leak = dailyForm.projBlocks.PA.areas.includes("Area1") || dailyForm.projBlocks.PB.sites.includes("N1");
+        projAlloc("dailyForm", "PA", "6"); projAlloc("dailyForm", "PB", "2");
+        dlpCodeAdd("PA", "PM"); dlpCodeHours("PA", "SLA", "4"); dlpCodePick("PB", "F1");
+        const need = dlpCheck(dailyForm, false);
+        resSyncProjects(dailyForm); resStash(dailyForm);
+        const keys = resUnits(dailyForm).list;
+        keys.forEach(k => { resLoad(dailyForm, k); dailyForm.resolutionText = "Work for " + k; dailyForm.resolutionImages = ["i" + k]; resStash(dailyForm); });
+        const html = dlpBlocksHTML();
+        const out = (_dailyPieceRecords(dailyForm, {}, null) || []).map(x => x.write);
+        dailyForm = null;
+        Object.assign(S, {projects:keep.p, daily:keep.d, profile:keep.pr, tab:keep.t}); render = keep.rn; toast = keep.ts;
+        const g = c => out.find(x => x.projectCode === c) || {};
+        const a = g("SLA"), b = g("PM"), c = g("F1");
+        return {moved, emptyB, leak, need, n:out.length, keys:keys.length, blocks:(html.match(/class="dlpb"/g)||[]).length,
+          a:[a.project, a.area, a.site, a.dept, a.start, a.end, a.resolutionText.slice(0,8)].join("|"),
+          b:[b.project, b.area, b.site, b.start, b.end].join("|"),
+          c:[c.project, c.area, c.site, c.dept, c.start, c.end].join("|"), st:out.some(x => "projBlocks" in x || "projRes" in x)};
+      })()`, ctx);
+      check(v.moved === '{"areas":["North"],"sites":["N1"],"codes":["SLA"],"codeAlloc":{},"codeTyped":{}}' && v.emptyB && !v.leak && v.need === null
+            && v.n === 3 && v.keys === 3 && v.blocks === 2
+            && v.a === "PA|North|N1|ELV|08:00|12:00|Work for" && v.b === "PA|North|N1|12:00|14:00" && v.c === "PB|Area1|BX|Fire|14:00|16:00" && !v.st,
+            "two projects: the first keeps its place and code in its block, the second starts empty, one project's area or site never lands on the other, codes split inside a project, each piece saved with its own area, site, code and department (v334)",
+            "a project block leaks or saves the wrong place or code", JSON.stringify(v));
+    } catch(e){ bad("the v334 project-block check could not run", e.message); }
+  }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
