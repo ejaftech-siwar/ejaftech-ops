@@ -19,6 +19,82 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v337 — 2026-12-18
+Menus that fit the phone, and an update notice that reaches the Android app.
+Built on v336: needs Firestore rules v70 (from v315); v337 changes no rules,
+adds no library, adds no saved field and changes nothing in a saved drawing.
+
+### Why
+William's phone (realme 12, the Girêk APK) showed the Drawings ⋯ menu wider
+than its own box, with a cut button at the top and the rest running off the
+bottom. He also saw no "Update now" bar or notice in the APK when a new
+version was published.
+
+### What changed
+1. **Choice lists fit the screen** (01-core.js `uiChoose`, app.css). The cause:
+   the dialog was centred with no height limit, so a list of 20+ choices was
+   pushed off the top and bottom of the screen; Export, 3D view, Close the
+   drawing and Cancel could not be reached. Now every dialog stays inside the
+   visible screen (dvh). A list of five or more is a bottom sheet on a phone
+   (a card up to 440 px on a wide screen): fixed title, choices that scroll,
+   fixed Cancel, safe area at the bottom, handle bar on top.
+2. **One look for every choice**: the leading symbol sits in an icon box of
+   fixed width, in one plain style (colour emoji such as 🏗 📐 🏷 🧮 🚪 🗑 🖼
+   are shown as plain symbols), the words after " — " go to a smaller second
+   line, and a trailing "(n)" becomes a count on the right. This applies to all
+   45 choice lists (Drawings menu, rack menus, CAD tools, 3D export, board…).
+   The labels in the code are unchanged.
+3. **Other panels measure against the visible screen** where the browser can
+   (dvh): drawing sheets, profile, evaluations, search, Excel import, and the
+   More menu of the bottom bar, which now scrolls when it is taller than the
+   screen. The Reporting Period dialog scrolls instead of being cut on a short
+   screen.
+4. **Update notice in the Android app** (12-exports.js, sw.js, 07-instructions.js).
+   Two ways it was missed: the new worker refuses to install while the server
+   still sends the previous program files (v333 rule; this is what happens when
+   min/ is uploaded late or not at all), and an app that was fully closed takes
+   the new worker silently at the next start. Now:
+   - every look (start, return to the app, focus, reconnect, every 15 minutes)
+     also reads sw.js on the server, never from a cache; when the server holds
+     a newer build and no worker has it ready, the bar "New version available
+     vNNN · Update now" shows anyway. Its Update now downloads and waits up to
+     45 s, then falls back to a clean reload;
+   - after any change of build the app says "Updated to vNNN";
+   - if an update just tried still runs an older build than the server's
+     sw.js, the app says the program files on the server are older: upload all
+     files again, the min/ folder too;
+   - Settings → This Device has **Check for updates**, which reads the version
+     on the server and says plainly whether it is newer, the same or older;
+   - sw.js never answers a request for sw.js from its cache.
+   The v333 behaviour in Chrome is kept (the audit's v333 simulation still
+   passes).
+5. **12-exports.js** build `v337`; **sw.js** cache `ejaftech-v337`.
+6. **audit-package.js**: new section 10x (choice list layout and label
+   parsing; the server check simulated: newer server, same build, offline,
+   still downloading, "Updated to").
+
+### Review of the whole app
+- ESLint (undefined names across all 57 modules with the app's globals, plus
+  correctness rules): no real fault found; the hits were guarded optional
+  functions and intentional patterns.
+- No clash of top-level names between the 57 modules.
+- Every fixed overlay was checked for a height limit or scrolling on a short
+  screen; only the Reporting Period dialog needed it (item 3).
+
+### Files touched
+01-core.js, 07-instructions.js, 12-exports.js, sw.js, app.css,
+audit-package.js, CHANGELOG.md, README.md, min/ (rebuilt with build-min.js).
+manifest.json and icons/ are unchanged from v335, so the APK needs no rebuild.
+
+### Known limits
+- Not tested in a browser or on a phone (no browser in the build
+  environment); checked with the audit, scripted runs of the dialog and of the
+  update code against fake service workers.
+- The server check reads sw.js; a server that blocks sw.js with a query
+  string falls back to the v333 behaviour.
+
+---
+
 ## v336 — 2026-12-18
 Rack planning and checks in Drawings: front and rear rails, PoE counted in the
 power budget, UPS load and rough backup time, balance, airflow, PDU outlets, a

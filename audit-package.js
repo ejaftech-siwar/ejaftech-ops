@@ -1712,6 +1712,89 @@ head("10w. RACK PLANNER (v336)");
   }
 }
 
+/* ── 10x. LISTS FIT THE PHONE, UPDATES SEEN IN THE ANDROID APP (v337) ───── */
+// v337: the Drawings ⋯ menu (20+ choices) grew past the phone screen with its
+// first and last choices out of reach; every list of five or more is now a
+// bottom sheet that scrolls between a fixed title and Cancel. And the Android
+// app (TWA) showed no Update now bar: each look now also reads sw.js on the
+// server, past every cache, and offers the update when the server is newer.
+head("10x. LISTS FIT THE PHONE, UPDATES SEEN IN THE ANDROID APP (v337)");
+{
+  const core = read("01-core.js"), css = read("app.css"), ex = read("12-exports.js"), sw = read("sw.js"), dev = read("07-instructions.js");
+  check(/function _uiChoiceParts\(/.test(core) && /ui-dlg-scroll/.test(core) && /ui-dlg-foot/.test(core) && /const long = list\.length >= 5/.test(core)
+        && /\.ui-dlg-scroll\{[^}]*overflow-y:auto/.test(css) && /\.ui-dlg-wrap\.ui-sheet\{align-items:flex-end/.test(css)
+        && /\.ui-dlg\{display:flex;flex-direction:column;max-height:calc\(100vh - 32px\)/.test(css) && /100dvh/.test(css),
+        "a long choice list is a bottom sheet on a phone: it stays inside the screen and its choices scroll between the title and Cancel (v337)",
+        "a choice list can still grow past the phone screen");
+  try {
+    const a = core.indexOf("const _UI_EMOJI_ICON"), b = core.indexOf("function uiChoose(");
+    const c = {}; vm.createContext(c); vm.runInContext(core.slice(a, b) + ";this.P=_uiChoiceParts;", c);
+    const p1 = c.P("▤ Rack budget — power, heat, weight, U space (1)"), p2 = c.P("🏗 Draw the building — walls, doors, rooms"), p3 = c.P("Close the drawing");
+    check(p1.ic === "▤" && p1.t === "Rack budget" && p1.sub === "power, heat, weight, U space" && p1.n === "1"
+          && p2.ic === "\u2302" && p2.t === "Draw the building" && p3.ic === "" && p3.t === "Close the drawing",
+          "menu labels split into one-style icon, title, second line and count (v337)", "the menu label layout is wrong", JSON.stringify([p1, p2, p3]));
+  } catch(e){ bad("the v337 label check could not run", e.message); }
+  check(/function serverBuild\(\)/.test(ex) && /function checkServer\(manual\)/.test(ex) && /showUpdateBar\('server', srv\)/.test(ex)
+        && /mode==='server'/.test(ex) && /UPD_LAST_KEY='girek-last-build'/.test(ex) && /window\.girekCheckUpdates = async function/.test(ex)
+        && /girekCheckUpdates\(\)/.test(dev) && /\/\\\/sw\\\.js\(\\\?\|\$\)\/\.test\(url\)\) return;/.test(sw),
+        "the app reads the build on the server, offers it when no worker has, says Updated to vNNN, and This Device has Check for updates (v337)",
+        "a v337 update-check part is missing");
+  try {
+    const out = execFileSync(process.execPath, ["-e", "(" + __v337UpdSim.toString() + ")()"], { stdio: "pipe", timeout: 60000 }).toString();
+    const v = JSON.parse(out.trim().split("\n").pop());
+    if(v.err) throw new Error(v.err);
+    check(v.r.length === 5 && v.r.every(Boolean),
+          "the bar shows when the server is newer and nothing has installed; not when the server is the same build, offline or while a worker still downloads; Updated to vNNN is said once (v337)",
+          "the server check misses a case", JSON.stringify(v.r));
+  } catch(e){ bad("the v337 update checks could not run", e.message); }
+}
+// Runs in a child process (see 10x).
+async function __v337UpdSim(){
+  const fs = require("fs"), vm = require("vm");
+  try {
+    const ex = fs.readFileSync("12-exports.js", "utf8");
+    const a = ex.indexOf("if('serviceWorker' in navigator){");
+    const b = ex.indexOf("// ═══", ex.indexOf("navigator.serviceWorker.register(URL.createObjectURL(blob))"));
+    const block = ex.slice(a, b);
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+    const L = () => { const m = {}; return { on(k, f){ (m[k] = m[k] || []).push(f); }, fire(k, e){ (m[k] || []).slice().forEach(f => f(e || {})); } }; };
+    const sim = async (o) => {
+      const env = { toasts: [], store: Object.assign({}, o.store || {}), fetched: 0 };
+      const rl = L(), swl = L();
+      const reg = { addEventListener: rl.on, waiting: null, installing: o.installing ? { state: "installing", addEventListener(){}, postMessage(){} } : null, update: () => Promise.resolve() };
+      const W = (ver) => ({ state: "activated", addEventListener(){}, postMessage(m, ports){ if(m === "WHICH_VERSION" && ports) setTimeout(() => ports[0].d({ data: ver }), 2); } });
+      const sw = { addEventListener: swl.on, controller: W("ejaftech-" + o.page), register: () => Promise.resolve(reg) };
+      const kids = [];
+      const mk = () => { const l = L(), at = {}; const e = { addEventListener: l.on, kids: [], setAttribute: (k, v) => { at[k] = v; }, getAttribute: k => at[k], remove(){ const i = kids.indexOf(e); if(i >= 0) kids.splice(i, 1); } };
+        Object.defineProperty(e, "innerHTML", { set(h){ e.kids = [...h.matchAll(/id="(\w+)"/g)].map(m => ({ id: m[1], addEventListener(){} })); } }); return e; };
+      const wl = L();
+      const c = { window: { addEventListener: wl.on, location: { reload(){} }, APP_BUILD: o.page }, navigator: { serviceWorker: sw, onLine: !o.offline },
+        console, Promise, Date, String, Math,
+        document: { hidden: false, addEventListener(){}, body: { appendChild: (e) => kids.push(e) }, createElement: mk,
+          getElementById: (id) => { for(const k of kids){ if(k.id === id) return k; const f = k.kids.find(x => x.id === id); if(f) return f; } return null; } },
+        setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 30)), setInterval: () => 1,
+        MessageChannel: function(){ const p = {}; this.port1 = p; this.port2 = { d: (e) => p.onmessage && p.onmessage(e) }; },
+        localStorage: { getItem: k => (k in env.store ? env.store[k] : null), setItem: (k, v) => { env.store[k] = String(v); }, removeItem: k => { delete env.store[k]; } },
+        fetch: async (u) => { env.fetched++; return { ok: true, text: async () => "const CACHE = 'ejaftech-" + o.server + "';" }; },
+        caches: { keys: () => Promise.resolve([]), delete: () => Promise.resolve(true) }, Blob: function(){}, URL: { createObjectURL: () => "blob:" },
+        toast: (t) => env.toasts.push(String(t)) };
+      vm.createContext(c); vm.runInContext(block, c);
+      wl.fire("load"); await sleep(120);
+      const bar = kids.find(k => k.id === "updBar");
+      return { env, mode: bar ? bar.getAttribute("data-mode") : "" };
+    };
+    const r = [];
+    let t = await sim({ page: "v10", server: "v11" }); r.push(t.mode === "server" && t.env.fetched > 0);
+    t = await sim({ page: "v10", server: "v10" }); r.push(t.mode === "");
+    t = await sim({ page: "v10", server: "v11", offline: true }); r.push(t.mode === "" && t.env.fetched === 0);
+    t = await sim({ page: "v10", server: "v11", installing: true }); r.push(t.mode === "");
+    t = await sim({ page: "v11", server: "v11", store: { "girek-last-build": "v10" } });
+    const t2 = await sim({ page: "v11", server: "v11", store: { "girek-last-build": "v11" } });
+    r.push(t.env.toasts.some(x => /updated to v11/.test(x)) && !t2.env.toasts.length && t.env.store["girek-last-build"] === "v11");
+    console.log(JSON.stringify({ r }));
+  } catch(e){ console.log(JSON.stringify({ err: String(e && e.message || e) })); }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {

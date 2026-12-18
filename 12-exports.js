@@ -387,7 +387,30 @@ if('serviceWorker' in navigator){
   //  f) The page compares its own build with its worker's. If the two differ
   //     (a copy cached while the server still handed out old files), the bar
   //     offers a clean reload instead of staying silent.
+  //  g) v337 · The Android app (TWA) showed no bar. Two ways it was missed:
+  //     the new worker refused to install while the server still sent the old
+  //     program files (min/ uploaded later or not at all), and an app that
+  //     was fully closed picked the new worker up silently on the next start,
+  //     with no word to the user. Now every look ALSO reads sw.js on the server
+  //     (never from a cache): when the server holds a newer build than the page,
+  //     the bar shows even if no worker has installed yet, and its Update now
+  //     waits for the download (up to 45 s) before falling back to a clean
+  //     reload. After any change of build the app says "Updated to vNNN", and if
+  //     a reload still runs an older build than the server's sw.js, it says the
+  //     program files on the server are older (upload all files, min/ too).
   var UPD_SKIP_KEY='girek-upd-skip', UPD_SKIP_MS=2*60*60*1000, UPD_EVERY_MS=15*60*1000;
+  var UPD_LAST_KEY='girek-last-build', UPD_TRY_KEY='girek-upd-try';
+  var buildNo=function(v){ var m=/v(\d+)/.exec(String(v||'')); return m?+m[1]:0; };
+  // The build named in the server's sw.js, read past every cache. '' when it
+  // cannot be read (offline, no fetch, an old server without the line).
+  function serverBuild(){
+    if(typeof fetch!=='function' || navigator.onLine===false) return Promise.resolve('');
+    try{
+      return fetch('sw.js?srv='+Date.now(), {cache:'no-store'}).then(function(r){ return r && r.ok ? r.text() : ''; })
+        .then(function(t){ var m=/const CACHE = 'ejaftech-(v\d+)'/.exec(t||''); return m?m[1]:''; })
+        .catch(function(){ return ''; });
+    }catch(e){ return Promise.resolve(''); }
+  }
   window._girekUpdAsked=false;      // set only by a tap on Update now / forceUpdate
   window._girekUpdReady='';         // build waiting to be applied, shown on This Device
   var hadController=!!navigator.serviceWorker.controller;
@@ -424,6 +447,22 @@ if('serviceWorker' in navigator){
 
   window.addEventListener('load', function(){
     try{ myCache='ejaftech-'+(window.APP_BUILD||''); }catch(e){}
+    // v337: say so when the build changed since the last start (the Android
+    // app can take an update silently when it was fully closed), and say why
+    // when an update just tried could not bring the server's build.
+    try{
+      var nowB=String(window.APP_BUILD||''), lastB=localStorage.getItem(UPD_LAST_KEY)||'';
+      var tried=localStorage.getItem(UPD_TRY_KEY)||''; localStorage.removeItem(UPD_TRY_KEY);
+      var triedB=tried.split('|')[0], triedT=+(tried.split('|')[1]||0);
+      if(nowB){
+        if(triedB && Date.now()-triedT<10*60*1000 && buildNo(triedB)>buildNo(nowB)){
+          setTimeout(function(){ try{ if(typeof toast==='function') toast('The server has sw.js '+triedB+' but older program files ('+nowB+'). Upload ALL files again, the min/ folder too, then Update now.'); }catch(e){} }, 1500);
+        } else if(lastB && lastB!==nowB && buildNo(nowB)>buildNo(lastB)){
+          setTimeout(function(){ try{ if(typeof toast==='function') toast('\u2705 Girêk updated to '+nowB); }catch(e){} }, 1500);
+        }
+        localStorage.setItem(UPD_LAST_KEY, nowB);
+      }
+    }catch(e){}
     navigator.serviceWorker.register('sw.js', {scope: './', updateViaCache: 'none'}).then(function(reg){
      // Everything below is guarded: an error here must never reach the .catch
      // further down, which would register the Blob fallback worker instead.
@@ -451,6 +490,36 @@ if('serviceWorker' in navigator){
               btn.textContent='Updating…'; btn.disabled=true;
               var fired=false;
               function go(){ if(fired)return; fired=true; window.location.reload(); }
+              // v337 'server': the server holds a newer build but no worker has
+              // finished downloading it. Fetch it and wait for it (a first
+              // download of every file can take a while on a phone), then hand
+              // over. If nothing installs in 45 s, clear the app's own cache and
+              // reload so the files come straight from the server.
+              if(mode==='server'){
+                btn.textContent='Downloading…';
+                try{ localStorage.setItem(UPD_TRY_KEY, (label||'?')+'|'+Date.now()); }catch(e){}
+                navigator.serviceWorker.addEventListener('controllerchange', go);
+                var n=0;
+                (function step(){
+                  if(fired) return;
+                  try{
+                    var w=reg.waiting;
+                    if(w && w.state==='installed'){ w.postMessage('SKIP_WAITING'); setTimeout(function(){ if(!fired) go(); }, 6000); return; }
+                    if(!reg.installing && n%6===0){ var p=reg.update(); if(p && p.catch) p.catch(function(){}); }
+                  }catch(err){}
+                  n++;
+                  if(n===8){ try{ btn.textContent='Still downloading…'; }catch(e){} }
+                  if(n>=45){
+                    if(navigator.onLine===false || typeof caches==='undefined' || !caches.keys){ go(); return; }
+                    caches.keys().then(function(ks){
+                      return Promise.all(ks.filter(function(k){ return /^ejaftech-v\d+$/.test(k); }).map(function(k){ return caches.delete(k); }));
+                    }).catch(function(){}).then(go);
+                    return;
+                  }
+                  setTimeout(step, 1000);
+                })();
+                return;
+              }
               // An unconditional backstop. Everything below can stall: a
               // controllerchange that fires without the new worker taking over,
               // a cache wipe that never settles, a browser that refuses to
@@ -499,6 +568,7 @@ if('serviceWorker' in navigator){
             var stamp=function(v){ try{ localStorage.setItem(UPD_SKIP_KEY, (v||'?')+'|'+Date.now()); }catch(e){} };
             try{
               if(mode==='update') versionOf(reg.waiting).then(stamp).catch(function(){ stamp('?'); });
+              else if(mode==='server') stamp(label||'?');
               else stamp(label||'?');
             }catch(e){}
             bar.remove();
@@ -572,8 +642,29 @@ if('serviceWorker' in navigator){
         var p; try{ p=reg.update(); }catch(err){ p=null; }
         (p && p.then ? p : Promise.resolve()).catch(function(){}).then(function(){
           follow(reg.installing); maybeShowUpdateBar();
+          return checkServer(force===2);
         });
       }
+      // v337 (case g): the server's own sw.js says which build is published.
+      // Newer than this page, with no worker waiting or still downloading it,
+      // means the normal path stalled: offer the update anyway.
+      function checkServer(manual){
+        return serverBuild().then(function(srv){
+          if(!srv || !myCache || myCache==='ejaftech-') return srv;
+          if(!(buildNo(srv)>buildNo(myCache))) return srv;
+          if(reg.waiting) return srv;                                   // the normal bar handles it
+          if(reg.installing && !manual) return srv;                     // still downloading: follow() shows the bar
+          window._girekUpdReady=srv;
+          var sk=skippedBuild();
+          if(!manual && sk && (sk==='?' || sk===srv || sk==='ejaftech-'+srv)) return srv;
+          var bar=document.getElementById('updBar');
+          if(bar && bar.getAttribute('data-mode')==='update') return srv;
+          showUpdateBar('server', srv);
+          return srv;
+        }).catch(function(){ return ''; });
+      }
+      // Settings → This Device → "Check for updates" (v337)
+      window._girekCheckNow=function(){ try{ localStorage.removeItem(UPD_SKIP_KEY); }catch(e){} lastCheck=0; checkNow(2); };
       reg.addEventListener('updatefound', function(){ follow(reg.installing); });
       follow(reg.installing);           // already on its way before we listened (case a)
       maybeShowUpdateBar();             // already downloaded on a previous visit
@@ -603,7 +694,7 @@ if('serviceWorker' in navigator){
      }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v336';"
+      var swCode = "const CACHE='ejaftech-v337';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -3282,10 +3373,31 @@ window.forceUpdate = async function(){
   }catch(e){}
   window.location.reload();
 };
+// v337: "Check for updates" on This Device. Reads sw.js on the server, past
+// every cache, and says plainly which build is published; when it is newer it
+// raises the Update now bar at once (a "Later" given before is set aside).
+window.girekCheckUpdates = async function(){
+  if(navigator.onLine===false){ toast("No connection \u2014 connect and try again"); return; }
+  let srv = "";
+  try{
+    const r = await fetch("sw.js?srv=" + Date.now(), {cache:"no-store"});
+    if(r && r.ok){ const m = /const CACHE = 'ejaftech-(v\d+)'/.exec(await r.text()); srv = m ? m[1] : ""; }
+  }catch(e){}
+  if(!srv){ toast("Could not read the version on the server \u2014 try again"); return; }
+  const n = v => +((/v(\d+)/.exec(String(v || "")) || [0, 0])[1]);
+  if(n(srv) > n(APP_BUILD)){
+    window._girekUpdReady = srv;
+    if(typeof window._girekCheckNow === "function") window._girekCheckNow();
+    toast(srv + " is on the server \u2014 tap Update now");
+  } else if(n(srv) < n(APP_BUILD)){
+    toast("You have " + APP_BUILD + "; the server still shows " + srv + " (its upload may not have finished)");
+  } else toast("\u2705 You have the latest version (" + APP_BUILD + ")");
+  try{ if(typeof render === "function" && state && state.tab === "Settings") render(); }catch(e){}
+};
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v336";
+const APP_BUILD = "v337";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
 // v324: one save at a time (see oneSaveWrap in 01-core.js)

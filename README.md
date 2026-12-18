@@ -21,7 +21,9 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   and where its source code is; `COPYING` is its licence. Keep both with the files.
   `dwg-worker.js` and `dwg-tidy.js` there are Girêk's own code (they run the reader and
   tidy its DXF); they are part of the app shell and update with the app.
-- `sw.js` — the service worker (offline launch, updates).
+- `sw.js` — the service worker (offline launch, updates). Since v337 the page also reads
+  `sw.js` on the server to learn the published build, so **upload every changed file,
+  `min/` included**: a new `sw.js` with old `min/` files cannot install, and the app says so.
 - `icons/` — the app icons as files (since v335; the Android app and the manifest use them).
   `girek-maskable-*.png` keep the logo inside Android's round mask.
 - `firestore-rules-v70.rules` — the security rules this version expects (since v315)

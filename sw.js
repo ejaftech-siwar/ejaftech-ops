@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v336';
+const CACHE = 'ejaftech-v337';
+// v337: phone-sized choice lists, update check reads sw.js on the server (never cached here)
 // v336: rack planner build (no new shell files; only the cache name changed)
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
@@ -167,6 +168,10 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = e.request.url;
+  // v337: the page reads this very file (sw.js?srv=…) to learn which build the
+  // server publishes. It must reach the server every time: served from a cache
+  // it would always name the build already installed, and no update would show.
+  if (url.startsWith(self.location.origin) && /\/sw\.js(\?|$)/.test(url)) return;
   // LIVE data + auth endpoints: always straight to the network, never cached.
   // (Firestore has its own IndexedDB cache and handles offline itself.)
   if (url.includes('firestore.googleapis.com') || url.includes('identitytoolkit') ||
