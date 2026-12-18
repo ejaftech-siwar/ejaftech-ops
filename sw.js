@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v334';
+const CACHE = 'ejaftech-v336';
+// v336: rack planner build (no new shell files; only the cache name changed)
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
@@ -14,6 +15,8 @@ const DWG_CACHE = 'girek-libredwg-0.9.11';
 // possible at all; without them the module imports fail and nothing boots.
 const SHELL = [
   './', './index.html', './manifest.json', './theme.css', './app.css', './firebase-init.js', './pwa-manifest.js',
+  // v335: the app icons are real files (Android app / PWABuilder need them), precached for offline
+  './icons/girek-192.png', './icons/girek-512.png', './icons/girek-maskable-192.png', './icons/girek-maskable-512.png', './icons/girek-180.png',
   // v284: index.html loads the MINIFIED modules from min/ (build-min.js makes
   // them from the readable NN-name.js files beside this worker), so those are
   // what an offline launch needs.

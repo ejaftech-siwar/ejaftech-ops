@@ -1628,6 +1628,90 @@ head("10u. ONE BLOCK PER PROJECT IN THE DAILY LOG (v334)");
   }
 }
 
+/* ── 10v. ANDROID APP READY: REAL ICON FILES (v335) ───────────────────── */
+// v335: an Android app (a Trusted Web Activity built with PWABuilder or
+// Bubblewrap) reads the manifest from the live site. Its icons must be real
+// files, with a 512 px "any" and a 512 px "maskable" one, and the service
+// worker precaches them so the installed app opens offline with its icon.
+head("10v. ANDROID APP READY: REAL ICON FILES (v335)");
+{
+  let man = {}; try { man = JSON.parse(read("manifest.json")); } catch(e){}
+  const icons = Array.isArray(man.icons) ? man.icons : [];
+  const sw = read("sw.js");
+  check(icons.length >= 4 && icons.every(i => typeof i.src === "string" && !i.src.startsWith("data:")),
+        "manifest icons are real files, not data URIs", "a manifest icon is still a data URI (an Android build cannot use it)");
+  const missing = icons.filter(i => !exists(i.src));
+  check(!missing.length, "every manifest icon file is in the package", "a manifest icon file is missing", missing.map(i => i.src).join(", "));
+  check(icons.some(i => i.sizes === "512x512" && /any/.test(i.purpose || "any")) && icons.some(i => i.sizes === "512x512" && /maskable/.test(i.purpose || "")),
+        "a 512 px icon and a 512 px maskable icon", "the Android build needs a 512 px icon and a 512 px maskable icon");
+  check(man.id === "./index.html" && man.start_url === "./index.html" && man.scope === "./" && man.display === "standalone",
+        "manifest id, start_url, scope and display are set for the Android app (id keeps installed copies the same app)",
+        "manifest id / start_url / scope / display changed");
+  const notCached = icons.filter(i => !sw.includes("'./" + i.src + "'"));
+  check(!notCached.length, "sw.js precaches every manifest icon", "sw.js does not precache an icon", notCached.map(i => i.src).join(", "));
+  check(!/apple-touch-icon" href="data:/.test(read("index.html")) && exists("icons/girek-180.png"),
+        "index.html points at icon files", "index.html still carries an inline icon");
+}
+
+/* ── 10w. RACK PLANNER (v336) ──────────────────────────────────────────── */
+// v336: rack checks and planning, ideas from RackArchitect MCP (MIT). Front and
+// rear rails, PoE counted in power, UPS load and rough backup, balance, airflow,
+// PDU outlets, a labels sheet, a catalogue of typical units. A drawing saved
+// before v336 (no sd/af/va/wcap/bwh/cat fields) must read and draw as before.
+head("10w. RACK PLANNER (v336)");
+{
+  const rk = read("41-dwg-racks-elv.js"), ex = read("29-dwg-export.js");
+  check(/function dwRkSpace\(/.test(rk) && /function _dwrkPlan\(/.test(rk) && /function dwRkLabelList\(/.test(rk) && /function dwRkLabelPaint\(/.test(rk)
+        && /window\.dwRkCatAdd/.test(rk) && /function dwRkRackText\(/.test(rk) && /RackArchitect/.test(rk) && /const panel = \(px, side\) =>/.test(ex),
+        "rack planner: front/rear rails, PoE, UPS, balance, airflow, labels sheet and catalogue are in the drawing modules (v336)", "a v336 rack planner part is missing");
+  if(ctx){
+    try {
+      const v = vm.runInContext(`(() => {
+        const mk = () => ({id:"fx", upm:1, scale:100, sym:6, txt:2.2, paper:"A3", items:[
+          {id:"r1", k:"dc_rack", tag:"DC1.A01", x:0, y:0, a:0, p:{u:42, w:600, d:1000, maxkg:800, kw:5, eq:[
+            {id:"q1", u:42, h:1, n:"", t:"patch", m:"PP", w:0, ports:24, kg:1.2},
+            {id:"q3", u:40, h:1, n:"", t:"switch", m:"SW", w:60, ports:24, poe:370, kg:4, dep:300, pf:"A"},
+            {id:"q4", u:30, h:2, n:"NVR1", t:"nvr", w:120, kg:12, dep:500},
+            {id:"q5", u:1, h:2, n:"", t:"ups", w:150, kg:40, dep:650}]}},
+          {id:"r2", k:"dc_rack", tag:"DC1.A02", x:3, y:0, a:0, p:{u:24, w:600, d:800, eq:[
+            {id:"s2", u:10, h:2, n:"", t:"server", w:300, kg:20}, {id:"s3", u:11, h:1, n:"", t:"server", w:200}]}},
+          {id:"c1", k:"cam_ptz", tag:"CAM-01", x:5, y:5, a:0, p:{sw:"DC1.A01-SW1", port:"1"}},
+          {id:"c2", k:"cam_ptz", tag:"CAM-02", x:6, y:5, a:0, p:{sw:"DC1.A01-SW1", port:"2"}}],
+          cables:[], zones:[], notes:[], opens:[], fx:[], walls:[], rooms:[], cols:[],
+          plinks:[{a:"D:c2", b:"E:r1:q1:3"}, {a:"E:r1:q1:3", b:"E:r1:q3:3"}]});
+        const d = mk(), R1 = d.items[0], R2 = d.items[1], r = {};
+        const old = dwRackSVG(R1, d, {w:260});
+        r.oldSvg = !old.includes(">REAR") && old.includes("DC1.A01");
+        const S2 = dwRkSpace(R2); r.overlap = S2.bad.size === 2 && S2.used === 2;
+        r.oldW = Math.round(dwRkBudget(R1).W); r.poeW = Math.round(dwRkBudget(R1, d).W);
+        R1.p.eq[3].va = 3000; R1.p.eq[3].bwh = 860;
+        let Bg = dwRkBudget(R1, d); r.ups = Bg.ups && Math.round(Bg.ups.cap) === 2700 && Bg.ups.min > 10;
+        R1.p.eq.push({id:"q6", u:30, h:1, t:"server", sd:"r", w:300, kg:16, dep:700});
+        let S = dwRkSpace(R1); r.clash = S.clash.size === 2 && S.rearN === 1;
+        R1.p.eq[4].dep = 350; S = dwRkSpace(R1); r.fits = S.clash.size === 0 && S.bad.size === 0;
+        R1.p.eq.push({id:"q7", u:36, h:2, t:"server", w:500, kg:30, af:"bf"}); R1.p.eq[1].af = "fb";
+        Bg = dwRkBudget(R1, d);
+        r.warn = Bg.warn.some(w => /lower third/.test(w)) && Bg.warn.some(w => /Airflow/.test(w));
+        const rows = dwRkBudgetRows(d).rows;
+        r.rows = ["Rear","PoE","UPS","Backup","Balance","Airflow"].every(k => rows.some(x => Array.isArray(x) && x[0] === k));
+        const L = dwRkLabelList(d), per = dwMepPer(d, "A3"), lp = dwMepSheetPages(d, "lbl", per);
+        const P = new DwSvg(); dwComposeExtra(P, d, "lbl", lp[0], {paper:"A3", sheet:"1"});
+        r.labels = L.some(x => x.k === "rack") && L.some(x => x.k === "cab") && lp.length >= 1 && P.end({px:1200}).includes("Device end");
+        r.rear = dwRackSVG(R1, d, {w:260}).includes(">REAR") && dwEnViews(R1, d, false).some(x => /REAR VIEW/.test(x.name));
+        const XL = []; dwRkSheets(d, (n, t, h) => XL.push(n + ":" + h.length));
+        r.xl = XL.some(x => /^Labels to print/.test(x)) && XL.some(x => /^Rack budget/.test(x));
+        r.text = /Rack DC1.A01: 42 U/.test(dwRkRackText(R1, d));
+        r.cat = Array.isArray(DW_RK_CAT) && DW_RK_CAT.length >= 20;
+        r.saved = !("sd" in mk().items[0].p.eq[0]);
+        return r;
+      })()`, ctx);
+      check(v.oldSvg && v.overlap && v.oldW === 330 && v.poeW > v.oldW && v.ups && v.clash && v.fits && v.warn && v.rows && v.labels && v.rear && v.xl && v.text && v.cat && v.saved,
+            "racks: an old drawing draws as before, overlap counted once, PoE floor in power, UPS load and backup, front/rear depth clash, heavy-high and airflow warnings, labels sheet, rear view, Excel sheets, rack text and catalogue (v336)",
+            "a v336 rack planner check failed", JSON.stringify(v));
+    } catch(e){ bad("the v336 rack planner check could not run", e.message); }
+  }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
@@ -1750,7 +1834,7 @@ head("11. FEATURE PRESERVATION");
     ["camera coverage IEC 62676-4","function dwCoverage"], ["door sets","function dwDoorParts"],
     ["cable lengths with slack","function dwCableLen"], ["field progress marks","async function dwSetMark"],
     ["vector PDF writer","class DwPdf"], ["DXF R12 writer with blocks","class DwDxf"], ["drawing sheet with title block","function dwComposeSheet"],
-    ["drawing schedules to Excel","async function dwExcel"], ["rack elevation","function dwPaintRack"], ["pole detail","function dwPaintPole"],
+    ["drawing schedules to Excel","async function dwExcel"], ["rack elevation","function dwPaintRack"], ["pole detail","function dwPaintPole"], ["rack front and rear rails","function dwRkDepOf"], ["rack UPS, balance and airflow checks","function _dwrkPlan"], ["rack labels to print","function dwRkLabelPaint"], ["rack catalogue of typical units","window.dwRkCatAdd"], ["rack as text","function dwRkRackText"],
     ["requests show the device on its drawing","function dwDeviceChip"],
     ["walls with mitred L/T/X joins","function _dwaBuild"], ["doors and windows cut their wall","function _dwaOpenPrims"],
     ["rooms found from the walls","function dwArchFaces"], ["room areas follow the walls","function dwRoomInfo"],

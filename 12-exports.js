@@ -1,2 +1,3292 @@
-/*! Girêk v336 · 12-exports.js · src sha256:63fad446782e0536 · built by build-min.js from ../12-exports.js — edit that file, then rebuild */
-function _rosterFor(e,t){const i=allEmployees().filter(t=>{const i=empLeftOn(t);return!e||!i||i>=e});return withRecordHolders(i,t)}function _identityAllowed(e){const t=state.globalBranchFilter||"";if(t){const i=new Set([...state.users.filter(e=>(e.branch||"")===t).map(e=>e.employeeName||e.name),...(state.nametagEmployees||[]).filter(e=>(e.branch||"")===t).map(e=>e.name)].filter(Boolean));e=e.filter(e=>i.has(e))}const i=state.globalEmpDeptFilter||"";if(i){const t=new Set([...state.users.filter(e=>(e.userDept||"")===i).map(e=>e.employeeName||e.name),...(state.nametagEmployees||[]).filter(e=>(e.dept||"")===i).map(e=>e.name)].filter(Boolean));e=e.filter(e=>t.has(e))}return e}function _reportRowOK(e){const t=state.globalTaskDeptFilter||"";if(t&&"dept"in e&&e.dept!==t)return!1;const i=state.globalLocationFilter||"";return!i||!("location"in e)||e.location===i}function renderFlexReports(){const e=state.reportFilter;if(!e.from&&!e.to){const t=_repToday();e.from=t.slice(0,8)+"01",e.to=t}const t=state.globalEmployeeFilter||[],i=e.project||"",o=apprFilter(rowsInRange(state.daily,e.from,e.to)).filter(e=>_reportRowOK(e)&&(!i||hasProject(e,i))),r=rowsInRange(state.overtime,e.from,e.to).filter(e=>_reportRowOK(e)&&(!i||hasProject(e,i))),a=state.travel.filter(t=>(t=>!(!t.date||e.from&&t.date<e.from||e.to&&t.date>e.to))(t)&&_reportRowOK(t)&&(!i||hasProject(t,i))),s=state.leaves.filter(t=>{return!(!(i=t).from||e.from&&i.from<e.from||e.to&&i.from>e.to)&&_reportRowOK(t);var i}),l=isEmployee()?[state.profile.employeeName]:_rosterFor(e.from,[o,r,a,s]);let d=t.length>0&&!isEmployee()?l.filter(e=>t.includes(e)):l;d=_identityAllowed(d);const p=new Set(d),c=o.filter(e=>p.has(e.employee)),u=r.filter(e=>p.has(e.employee)),m=a.filter(e=>p.has(e.employee)),h=s.filter(e=>p.has(e.employee)),w=state.departments.map(e=>{const t=c.filter(t=>t.dept===e.name).reduce((e,t)=>e+Number(t.duration||0),0),i=c.filter(t=>t.dept===e.name).length,o=u.filter(t=>t.dept===e.name).reduce((e,t)=>e+Number(t.hours||0),0);return{...e,color:deptColor(e.name),hours:t,count:i,otHours:o}}),v=w.reduce((e,t)=>e+t.hours,0),g=d.map(e=>{const t=c.filter(t=>t.employee===e),i=u.filter(t=>t.employee===e),o=m.filter(t=>t.employee===e),r=h.filter(t=>t.employee===e);return{emp:e,hours:t.reduce((e,t)=>e+Number(t.duration||0),0),sessions:t.length,ot:i.reduce((e,t)=>e+Number(t.hours||0),0),travelDays:o.reduce((e,t)=>e+Number(t.days||0),0),perDiem:o.reduce((e,t)=>e+Number(t.perDiem||0),0),pdReceived:perDiemBreakdown(o).received,pdPending:perDiemBreakdown(o).pending,leaveDays:r.reduce((e,t)=>void 0===t.days||null===t.days||isNaN(Number(t.days))?void 0===t.hours||null===t.hours||isNaN(Number(t.hours))?e+computeLeaveAmount(t).days:e+Number(t.hours)/WORK_HOURS_PER_DAY:e+Number(t.days),0)}}),y=(new Date).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}),b=g.reduce((e,t)=>e+t.hours,0),x=g.reduce((e,t)=>e+t.ot,0),_=g.reduce((e,t)=>e+t.travelDays,0),$=g.reduce((e,t)=>e+t.perDiem,0),k=g.reduce((e,t)=>e+(t.pdReceived||0),0),P=g.reduce((e,t)=>e+(t.pdPending||0),0),C=g.reduce((e,t)=>e+t.leaveDays,0);let A=("function"==typeof apprNotice?apprNotice():"")+`<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C;position:relative;overflow:hidden">\n    <div style="position:absolute;top:0;right:0;width:120px;height:120px;background:radial-gradient(circle,#C9A84C22,transparent);border-radius:50%"></div>\n    <div style="display:flex;align-items:center;gap:14px;position:relative">\n      <div style="width:56px;height:56px;border:2px solid #C9A84C;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#1B3A6B">\n        <span style="font-family:'DM Serif Display',serif;font-size:18px;color:#C9A84C;font-weight:700">EJAF</span>\n      </div>\n      <div style="flex:1;min-width:0">\n        <h2 style="font-family:'DM Serif Display',serif;font-size:22px;color:white;margin:0;line-height:1.2">Flexible Period Reports</h2>\n        <div style="font-size:11px;color:#C9A84C;margin-top:4px;text-transform:uppercase;letter-spacing:1px">Girêk</div>\n        <div style="font-size:11px;color:#B8CFE8;margin-top:6px">Range: <strong>${e.from||"start"}</strong> → <strong>${e.to||"today"}</strong> · Issued: ${y}</div>\n        <div style="font-size:10px;color:#8AA8C8;margin-top:2px;font-style:italic">By: ${escapeHtml(state.profile.name||state.profile.email)}</div>\n      </div>\n    </div>\n  </div>`;A+=`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Filter Period</div>\n    <div class="form-grid">\n      <div class="field"><label>From Date</label>\n        <input type="date" value="${e.from}" onchange="window.setReportFrom(this.value)"></div>\n      <div class="field"><label>To Date</label>\n        <input type="date" value="${e.to}" onchange="window.setReportTo(this.value)"></div>\n    </div>\n    <div class="field" style="margin-top:10px">\n      <label>Filter by Project</label>\n      <select onchange="state.reportFilter.project=this.value;render()" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">\n        <option value="">All Projects</option>\n        ${[...new Set([...state.daily,...state.overtime,...state.travel].map(e=>e.project).filter(Boolean))].sort().map(t=>`<option value="${escapeHtml(t)}" ${t===e.project?"selected":""}>${escapeHtml(t)}</option>`).join("")}\n      </select>\n    </div>\n    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">\n      ${[{label:"This Month"},{label:"Last Month"},{label:"Last 3 Months"},{label:"Last 6 Months"},{label:"This Year"}].map((e,t)=>`<button class="btn btn-sm btn-ghost" onclick="window.applyPreset(${t})">${e.label}</button>`).join("")}\n    </div>\n  </div>`,A+=renderEmployeeFilterUI("Filter by Employees"),A+=`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Executive Summary</div>\n    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px">\n      <div style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:12px;background:var(--card)">\n        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Total Hours</div>\n        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#2E5FA3;margin-top:2px">${fmtHM(b)}</div>\n        <div style="font-size:10px;color:var(--muted)">${c.length} sessions</div>\n      </div>\n      <div style="border:1px solid var(--line);border-left:4px solid #E65100;border-radius:8px;padding:12px;background:var(--card)">\n        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Overtime</div>\n        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#E65100;margin-top:2px">${fmtHM(x)}</div>\n        <div style="font-size:10px;color:var(--muted)">${u.length} entries</div>\n      </div>\n      <div style="border:1px solid var(--line);border-left:4px solid #2E7D32;border-radius:8px;padding:12px;background:var(--card)">\n        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Travel Days</div>\n        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#2E7D32;margin-top:2px">${fmtDays(_)}</div>\n        <div style="font-size:10px;color:var(--muted)">${m.length} trips</div>\n      </div>\n      <div style="border:1px solid var(--line);border-left:4px solid #6A1B9A;border-radius:8px;padding:12px;background:var(--card)">\n        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Per Diem</div>\n        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#6A1B9A;margin-top:2px">${fmtMoney($)}</div>\n        <div style="font-size:10px;color:var(--muted)">IQD total</div>\n        ${$>0?`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;line-height:1.7">\n          <div style="color:#2E7D32">✓ Received <strong>${fmtMoney(k)}</strong></div>\n          <div style="color:${P>0?"#C62828":"var(--muted)"}">⏳ Not received <strong>${fmtMoney(P)}</strong></div>\n        </div>`:""}\n      </div>\n      <div style="border:1px solid var(--line);border-left:4px solid #C62828;border-radius:8px;padding:12px;background:var(--card)">\n        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Leave Days</div>\n        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#C62828;margin-top:2px">${fmtDays(C)}</div>\n        <div style="font-size:10px;color:var(--muted)">${h.length} entries</div>\n      </div>\n    </div>\n  </div>`,A+=`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Department Performance</div>\n    ${0===w.length?'<div class="empty">No departments defined yet</div>':`\n    <div style="display:grid;gap:10px;margin-top:10px">\n      ${w.map(e=>{const t=v>0?e.hours/v*100:0;return`<div style="border:1px solid var(--line);border-left:5px solid ${deptColor(e.name)};border-radius:12px;padding:12px 14px;background:var(--card)">\n          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">\n            <strong style="color:${deptColor(e.name)};font-size:14px">${escapeHtml(e.name)}</strong>\n            <span style="font-family:'DM Serif Display',serif;font-size:18px;color:${deptColor(e.name)}">${fmtHM(e.hours)}</span>\n          </div>\n          <div style="font-size:11px;color:var(--muted);margin-bottom:6px">${e.count} entries · ${fmtHM(e.otHours)} OT · ${t.toFixed(1)}% of total</div>\n          <div style="height:6px;background:#F0F0F0;border-radius:4px;overflow:hidden"><div style="height:100%;background:${deptColor(e.name)};width:${t}%;transition:width 0.4s"></div></div>\n        </div>`}).join("")}\n    </div>`}\n  </div>`,isEmployee()||(A+=`<div class="card">\n      <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Employee Breakdown</div>\n      <div class="tbl-wrap"><table class="tbl">\n        <thead><tr style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white">\n          <th style="color:white">Employee</th>\n          <th style="color:white">Hours</th>\n          <th style="color:white">Sessions</th>\n          <th style="color:white">OT</th>\n          <th style="color:white">Travel</th>\n          <th style="color:white">Per Diem</th>\n          <th style="color:white">✓ Received</th>\n          <th style="color:white">⏳ Not received</th>\n          <th style="color:white">Leave</th>\n        </tr></thead>\n        <tbody>${g.map((e,t)=>`<tr style="background:${t%2?"#F5F8FC":"white"}">\n          <td>${employeeBadge(e.emp)}</td>\n          <td><strong style="color:#2E5FA3">${fmtHM(e.hours)}</strong></td>\n          <td style="color:var(--muted)">${e.sessions}</td>\n          <td style="color:#E65100;font-weight:600">${fmtHM(e.ot)}</td>\n          <td style="color:#2E7D32;font-weight:600">${fmtDays(e.travelDays)}d</td>\n          <td style="color:#6A1B9A;font-weight:600">${fmtMoney(e.perDiem)}</td>\n          <td style="color:#2E7D32;font-weight:600">${fmtMoney(e.pdReceived||0)}</td>\n          <td style="color:${(e.pdPending||0)>0?"#C62828":"var(--muted)"};font-weight:600">${fmtMoney(e.pdPending||0)}</td>\n          <td style="color:#C62828;font-weight:600">${(Number(e.leaveDays)||0).toFixed(2)}</td>\n        </tr>`).join("")}</tbody>\n        <tfoot><tr style="background:#1B3A6B;color:#fff;font-weight:800">\n          <td style="color:#fff">TOTAL — all employees</td>\n          <td style="color:#fff">${fmtHM(b)}</td>\n          <td style="color:#fff">${g.reduce((e,t)=>e+t.sessions,0)}</td>\n          <td style="color:#fff">${fmtHM(x)}</td>\n          <td style="color:#fff">${fmtDays(_)}d</td>\n          <td style="color:#fff">${fmtMoney($)}</td>\n          <td style="color:#A5D6A7">${fmtMoney(k)}</td>\n          <td style="color:${P>0?"#FFAB91":"#fff"}">${fmtMoney(P)}</td>\n          <td style="color:#fff">${fmtDays(C)}</td>\n        </tr></tfoot>\n      </table></div>\n    </div>`);{const e=c.filter(e=>e.projectCode);if(e.length){const t={};e.forEach(e=>{const i=(e.project||"—")+"|||"+e.projectCode,o=t[i]=t[i]||{n:0,m:0,w:{}};o.n++,o.m+=Number(e.duration||0);const r=[e.taskCategory,e.taskSubcategory].filter(Boolean).join(" › ")||e.workType||"";r&&(o.w[r]=(o.w[r]||0)+1)});const i=Object.entries(t).sort((e,t)=>t[1].m-e[1].m),isPMc=e=>"preventive maintenance"===String(e||"").trim().toLowerCase();A+=`<div class="card">\n      <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🔖</span> Project Code Breakdown</div>\n      <div class="tbl-wrap"><table class="tbl">\n        <thead><tr><th>Project</th><th>Code</th><th>Sessions</th><th>Hours</th><th>Work done</th></tr></thead><tbody>\n        ${i.map(([e,t])=>{const i=e.indexOf("|||"),o=e.slice(0,i),r=e.slice(i+3);return`<tr><td>${escapeHtml(o)}</td><td><span style="font-size:10px;background:${isPMc(r)?"#FFF3E0":"#F0F4FF"};color:${isPMc(r)?"#E65100":"#03308B"};padding:2px 8px;border-radius:8px;font-weight:700">${escapeHtml(r)}</span></td><td style="font-weight:700">${t.n}</td><td style="font-weight:700;color:#1B3A6B">${fmtHM(t.m)}</td><td style="font-size:11px">${Object.entries(t.w).sort((e,t)=>t[1]-e[1]).slice(0,4).map(([e,t])=>`${escapeHtml(e)}${t>1?` <span style="color:var(--muted)">×${t}</span>`:""}`).join("<br>")||'<span style="color:#bbb">—</span>'}</td></tr>`}).join("")}\n        </tbody></table></div>\n      <p style="font-size:10px;color:var(--muted);margin-top:6px">Sessions = number of work-log entries tagged with the code — e.g. how many visits a maintenance round took.</p>\n      </div>`}}return"function"==typeof chargeCardHTML&&(A+=chargeCardHTML(u,m,{kind:"both",project:i})),(isAdmin()||isHR()||hasCap("canExport"))&&(A+='<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C">\n    <div class="sec-hdr" style="color:#C9A84C;border:none;display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">📤</span> Export Options</div>\n    <p style="font-size:12px;color:#B8CFE8;margin:0 0 12px">Export this filtered period in various formats — all with unified professional styling.</p>\n    <div style="display:flex;gap:8px;flex-wrap:wrap">\n      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="exportFilteredExcel()">📊 Export Excel</button>\n      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="exportFilteredPDF()">📄 Export PDF</button>\n      <button class="btn btn-ghost" style="background:transparent;color:white;border:1px solid #C9A84C" onclick="state.reportFilter={from:\'\',to:\'\',project:\'\'};render()">↺ Reset Filter</button>\n    </div>\n  </div>'),A}function _repToday(){return"function"==typeof today?today():(new Date).toISOString().slice(0,10)}function _repYmd(e){return`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`}function _repNow(){const[e,t,i]=_repToday().split("-").map(Number);return new Date(e,t-1,i)}if(window._prPlans=window._prPlans||[],window._pmRptPlans=window._pmRptPlans||[],window.setReportFrom=e=>{state.reportFilter.from=e,render()},window.setReportTo=e=>{state.reportFilter.to=e,render()},window.setReportProject=e=>{state.reportFilter.project=e,render()},window.applyPreset=e=>{const t=[()=>{const e=_repNow();return[new Date(e.getFullYear(),e.getMonth(),1),e]},()=>{const e=_repNow(),t=new Date(e.getFullYear(),e.getMonth(),0);return[new Date(t.getFullYear(),t.getMonth(),1),t]},()=>{const e=_repNow();return[new Date(e.getFullYear(),e.getMonth()-3,1),e]},()=>{const e=_repNow();return[new Date(e.getFullYear(),e.getMonth()-6,1),e]},()=>{const e=_repNow();return[new Date(e.getFullYear(),0,1),e]}],[i,o]=t[e]();state.reportFilter.from=_repYmd(i),state.reportFilter.to=_repYmd(o),render()},"serviceWorker"in navigator){var UPD_SKIP_KEY="girek-upd-skip",UPD_SKIP_MS=72e5,UPD_EVERY_MS=9e5;window._girekUpdAsked=!1,window._girekUpdReady="";var hadController=!!navigator.serviceWorker.controller,myCache="";function skippedBuild(){try{var e=localStorage.getItem(UPD_SKIP_KEY)||"",t=e.lastIndexOf("|");if(t<1)return"";var i=+e.slice(t+1);return!(i>0)||Date.now()-i>UPD_SKIP_MS||Date.now()<i?"":e.slice(0,t)}catch(e){return""}}function versionOf(e){return new Promise(function(t){if(!e)return t(null);var i=!1;try{var o=new MessageChannel;o.port1.onmessage=function(e){i||(i=!0,t(e.data||null))},e.postMessage("WHICH_VERSION",[o.port2]),setTimeout(function(){i||(i=!0,t(null))},2500)}catch(e){t(null)}})}window.addEventListener("load",function(){try{myCache="ejaftech-"+(window.APP_BUILD||"")}catch(e){}navigator.serviceWorker.register("sw.js",{scope:"./",updateViaCache:"none"}).then(function(e){try{function showUpdateBar(t,i){try{var o=document.getElementById("updBar");if(o){if(o.getAttribute("data-mode")===t)return;o.remove()}var r=document.createElement("div");r.id="updBar",r.setAttribute("data-mode",t),r.setAttribute("role","status"),r.innerHTML='<span class="upd-t">🚀 New version available'+(i?' <span class="upd-v">'+String(i).replace(/[^\w.\-]/g,"")+"</span>":"")+'</span><button class="upd-go" id="updGo">↻ Update now</button><button class="upd-x" id="updX" title="Later" aria-label="Later">✕</button>',document.body.appendChild(r),document.getElementById("updGo").addEventListener("click",function(){var i=this;window._girekUpdAsked=!0;try{localStorage.removeItem(UPD_SKIP_KEY)}catch(r){}try{i.textContent="Updating…",i.disabled=!0;var o=!1;function go(){o||(o=!0,window.location.reload())}if(setTimeout(function(){try{window.location.reload()}catch(e){}},9e3),setTimeout(function(){if(!o)try{i.textContent="Still working…"}catch(e){}},3e3),"reload"===t)return!1!==navigator.onLine&&"undefined"!=typeof caches&&caches.keys?void caches.keys().then(function(e){return Promise.all(e.filter(function(e){return/^ejaftech-v\d+$/.test(e)}).map(function(e){return caches.delete(e)}))}).catch(function(){}).then(go):void go();function poke(){try{var t=e.waiting||e.installing;if(!t)return void e.update().catch(function(){});"installed"===t.state?t.postMessage("SKIP_WAITING"):t.addEventListener("statechange",function(){"installed"===t.state&&t.postMessage("SKIP_WAITING")})}catch(e){}}navigator.serviceWorker.addEventListener("controllerchange",go),poke(),setTimeout(poke,1600),setTimeout(function(){o||("undefined"!=typeof caches&&caches.keys?caches.keys().then(function(e){return Promise.all(e.map(function(e){return caches.delete(e)}))}):Promise.resolve()).catch(function(){}).then(go)},5e3)}catch(a){window.location.reload()}}),document.getElementById("updX").addEventListener("click",function(){var stamp=function(e){try{localStorage.setItem(UPD_SKIP_KEY,(e||"?")+"|"+Date.now())}catch(e){}};try{"update"===t?versionOf(e.waiting).then(stamp).catch(function(){stamp("?")}):stamp(i||"?")}catch(e){}r.remove();try{"function"==typeof toast&&toast("You can update any time: Settings → This Device → Update now")}catch(e){}})}catch(e){}}var t=!1;function maybeShowUpdateBar(){if(!t){var i=e.waiting;if(navigator.serviceWorker.controller){if(!i)return checkStale();t=!0,Promise.all([versionOf(i),versionOf(navigator.serviceWorker.controller)]).then(function(o){t=!1;var r=o[0],a=o[1];if(e.waiting!==i)return maybeShowUpdateBar();if(r&&a&&r===a)try{i.postMessage("SKIP_WAITING")}catch(e){}else{window._girekUpdReady=(r||"").replace("ejaftech-","")||"new";var s=skippedBuild();(!s||"?"!==s&&s!==r)&&showUpdateBar("update",(r||"").replace("ejaftech-",""))}}).catch(function(){t=!1,showUpdateBar("update","")})}}}function checkStale(){var t=navigator.serviceWorker.controller;t&&myCache&&"ejaftech-"!==myCache&&versionOf(t).then(function(t){if(t&&t!==myCache&&!e.waiting&&+String(t).replace(/\D/g,"")>+myCache.replace(/\D/g,"")){var i=String(t).replace("ejaftech-","");window._girekUpdReady=i;var o=skippedBuild();(!o||"?"!==o&&o!==i)&&showUpdateBar("reload",i)}}).catch(function(){})}function follow(e){if(e&&!e._girekFollowed){if(e._girekFollowed=!0,"installed"===e.state)return maybeShowUpdateBar();e.addEventListener("statechange",function(){"installed"===e.state&&navigator.serviceWorker.controller&&maybeShowUpdateBar()})}}var i=0;function checkNow(t){var o=Date.now();if(!t&&o-i<3e4)maybeShowUpdateBar();else{var r;i=o;try{r=e.update()}catch(e){r=null}(r&&r.then?r:Promise.resolve()).catch(function(){}).then(function(){follow(e.installing),maybeShowUpdateBar()})}}e.addEventListener("updatefound",function(){follow(e.installing)}),follow(e.installing),maybeShowUpdateBar(),checkNow(!0),document.addEventListener("visibilitychange",function(){document.hidden||checkNow(!1)}),window.addEventListener("focus",function(){checkNow(!1)}),window.addEventListener("online",function(){checkNow(!0)}),window.addEventListener("pageshow",function(e){e&&e.persisted&&checkNow(!0)}),setInterval(function(){document.hidden||checkNow(!0)},UPD_EVERY_MS);var o=!1;navigator.serviceWorker.addEventListener("controllerchange",function(){if(!o){if(window._girekUpdAsked||!hadController)return o=!0,void window.location.reload();hadController=!0,checkStale()}})}catch(r){}}).catch(function(){var e=new Blob(["const CACHE='ejaftech-v336';self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.url.includes('firebase')||e.request.url.includes('googleapis')||e.request.url.includes('gstatic'))return;if(e.request.mode==='navigate'||e.request.destination==='document'){e.respondWith(fetch(e.request,{cache:'no-store'}).then(resp=>{const c=resp.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return resp;}).catch(()=>caches.match(e.request).then(r=>r||caches.match('./'))));return;}e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(resp=>{if(e.request.url.startsWith(self.location.origin)){const c=resp.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));}return resp;}).catch(()=>caches.match('./'))));});"],{type:"application/javascript"});navigator.serviceWorker.register(URL.createObjectURL(e)).catch(function(){})})})}function _pmSysOf(e){if(e.system)return e.system;if(e.deviceSerial){const t=(state.devices||[]).find(t=>t.serialNumber===e.deviceSerial);if(t&&t.system)return t.system}return""}function _refField(e,t){return`<div class="field" style="grid-column:1/-1">\n    <label>Reference <span style="font-weight:500;color:var(--muted);font-size:10px">— contract / work order traceability</span></label>\n    <input value="${escapeHtml(t||"")}" oninput="${e}=this.value" placeholder="PO-2026-1187 / WO-4412 / Prev: RPT-2026-0031">\n    <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">The report's own Ref No. is issued automatically. Use this field for the <strong>client's</strong> chain: purchase order or contract · work order or service request · previous report being closed · as-built drawing revision.</div>\n  </div>`}function _rptHero(e,t,i,o){return`<div class="card" style="background:${o};color:#fff;padding:18px 16px">\n    <div style="font-family:'DM Serif Display',serif;font-size:22px">${e} ${t}</div>\n    <div style="font-size:11px;opacity:.85">${i}</div>\n  </div>`}function _pmModeSeg(e){const B=(t,i)=>`<button class="btn ${e===t?"btn-primary":"btn-secondary"}" style="flex:1;min-width:96px;padding-left:8px;padding-right:8px" onclick="window._pmRptMode='${t}';render()">${i}</button>`;return`<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px;flex-wrap:wrap">\n    ${B("records","📊 From records")}${B("manual","✍️ Manual")}${B("multi","🧰 Multi-system")}${B("recs","📌 Follow-up"+_recBadge())}\n  </div></div>`}function _recBadge(){try{if("function"!=typeof recCounts)return"";const e=recCounts(),t=(e.open||0)+(e.expired||0);return t?` <span style="background:#E65100;color:#fff;border-radius:999px;padding:0 6px;font-size:10px;font-weight:700">${t}</span>`:""}catch(e){return""}}function _rptModeSeg(e,t){return`<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px">\n    <button class="btn ${"manual"!==t?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window.${e}='records';render()">📊 From records</button>\n    <button class="btn ${"manual"===t?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window.${e}='manual';render()">✍️ Manual entry</button>\n  </div></div>`}window._pmRptPhotos=[],window.pmRptAddPhotos=async function(e){try{const t=Array.from(e.files||[]);e.value="";for(const e of t){if(window._pmRptPhotos.length>=photoMax()){toast(`Up to ${photoMax()} photos per report`);break}const t=await compressImage(e,1024,.6),i=base64SizeKB(t);i>500?toast(`Image too large (${i} KB). Skipped.`):window._pmRptPhotos.push({data:t,sizeKB:i})}render()}catch(e){toast("Photo error: "+(e.message||"failed"))}},window.pmRptDelPhoto=function(e){photoStripDelete("_pmRptPhotos","pmRptDelPhoto",e,88,66)},window._pmRptProj=window._pmRptProj||"",window._pmRptSys=window._pmRptSys||"",window._pmRptFrom=window._pmRptFrom||"",window._pmRptTo=window._pmRptTo||"",window._pmRptDesc=window._pmRptDesc||"",window._incRptSel=window._incRptSel||"",window._incRptProj=window._incRptProj||"",window._incRptSys=window._incRptSys||"";const PPR_SECTIONS=[{k:"scopeOfWork",n:"Scope of Work",h:"What the contract obliges us to deliver on this project. Paste it from the contract or the BOQ — stated, not paraphrased."},{k:"executive",n:"Executive Summary",h:"The month in a paragraph: overall standing, the single most important fact, and what is needed from the client."},{k:"workDone",n:"Work Executed This Period",h:"What was physically installed, terminated, tested or commissioned — by system and by area."},{k:"workNext",n:"Work Planned Next Period",h:"What will be executed before the next report, and what each item depends on."},{k:"materials",n:"Materials & Procurement",h:"Delivered to site, in transit, ordered, and long-lead items with their promised dates."},{k:"manpower",n:"Manpower & Plant",h:"Staff and labour on site, and any plant or access equipment mobilised."},{k:"quality",n:"Quality & Testing",h:"Inspections offered, ITRs signed, snags raised and cleared, standards applied."},{k:"hse",n:"Health, Safety & Environment",h:"Man-hours worked, incidents and near misses, toolbox talks, permits."},{k:"delays",n:"Delays, Causes & Effect",h:"Every event that delayed the works, WHAT caused it, and its effect on the completion date. An unrecorded cause is a claim not made."},{k:"eot",n:"Extension of Time & Claims",h:"Notices served, days claimed, days granted, and anything still outstanding."},{k:"instructions",n:"Client Instructions & Pending Decisions",h:"What has been asked of the client, when, and what is held up while it is awaited."},{k:"remarks",n:"Remarks",h:"Anything the reader should know that has no home above."}];function _pprProgress(){const n=e=>{const t=Number(String(e??"").replace(/[^0-9.\-]/g,""));return isFinite(t)?t:0};let e=0,t=0,i=0,o=[],r=!1;return(window._pprSystems||[]).forEach(a=>{if(!String(a.system||"").trim())return;const s=n(a.scope);s>0&&(r=!0);const l=s>0?s:1;e+=n(a.planned)*l,t+=n(a.actual)*l,i+=l,o.push({p:n(a.planned),a:n(a.actual)})}),i?{planned:e/i,actual:t/i,weighted:r,count:o.length}:{planned:null,actual:null,weighted:!1,count:0}}function secIsOpen(e,t){return Object.prototype.hasOwnProperty.call(window._secOpen,e)?window._secOpen[e]:!t}function foldCard(e,t,i,o,r,a){const s=secIsOpen(e,a);return`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="secToggle(${jsArg(e)})">\n      <span style="background:${a?"#2E7D32":"#C9A84C"};color:${a?"#fff":"#1B3A6B"};font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">${escapeHtml(t)}</span>\n      <b style="flex:1">${escapeHtml(i)}</b>\n      ${a?'<span style="color:#2E7D32;font-size:13px">✓</span>':""}\n      <span id="sech_${escapeHtml(e)}" style="color:var(--muted);font-size:13px">${s?"▾":"▸"}</span>\n    </div>\n    <div id="sec_${escapeHtml(e)}" style="display:${s?"":"none"}">\n      ${o?`<div style="font-size:11px;color:var(--muted);margin:6px 0 8px">${escapeHtml(o)}</div>`:""}\n      ${r}\n    </div>\n  </div>`}function fillBar(e,t,i){const o=t?Math.round(e/t*100):0;return`<div class="card" style="padding:10px 14px">\n    <div style="display:flex;align-items:center;gap:10px">\n      <div style="flex:1">\n        <div style="font-size:12px;font-weight:700">${escapeHtml(i||"Sections completed")}</div>\n        <div style="height:6px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden">\n          <div style="height:100%;width:${o}%;background:${100===o?"#2E7D32":"#C9A84C"};transition:width .25s"></div>\n        </div>\n      </div>\n      <div style="font-size:15px;font-weight:800;color:${100===o?"#2E7D32":"var(--fg)"}">${e}/${t}</div>\n    </div>\n  </div>`}function pprSectionCard(e,t){const i=`_ppr.sections.${e.k}`,o=window._ppr.sections&&window._ppr.sections[e.k]||"",r=rptFilled(o);return foldCard("ppr_"+e.k,String(t+1).padStart(2,"0"),e.n,e.h,`\n    ${narrField(i,{ph:e.h,label:e.n,dirty:!0})}`,r)}function pprWillPrint(){const e=window._ppr,t=_prjFilled,i=_pprProgress(),o=[];return o.push({n:"Contract & Report Details",on:[e.client,e.project,e.site,e.contractNo,e.contractRef,e.reportNo,e.from,e.to,e.preparedBy,e.approvedBy,e.clientRep,e.consultant].some(t),why:"needs at least one contract detail"}),o.push({n:"Key Dates",on:[e.commencement,e.contractCompletion,e.forecastCompletion,e.eotDays].some(t),why:"no dates entered"}),o.push({n:"Overall Physical Progress",on:null!=i.planned||t(e.overallPlanned)||t(e.overallActual),why:"needs a system or an overall percentage"}),o.push({n:"Progress by System",on:(window._pprSystems||[]).some(e=>t(e.system)),why:"needs a named system"}),o.push({n:"Financial Position",on:[e.contractValue,e.invoicedToDate,e.certifiedToDate].some(t),why:"no figures entered"}),o.push({n:"Safety Record",on:[e.manhours,e.ltiFree,e.weatherDays].some(t),why:"no records entered"}),PPR_SECTIONS.forEach(i=>o.push({n:i.n,on:t((e.sections||{})[i.k]),why:"section is empty"})),o.push({n:"Delay Events Register",on:(window._pprDelays||[]).some(e=>t(e.event)),why:"no delay event recorded"}),o.push({n:"Site Plans & Drawings",on:(window._pprPlans||[]).length>0,why:"no drawing imported"}),o.push({n:"Progress Photographs",on:(window._pprPhotos||[]).length>0,why:"no photo added"}),o.push({n:"Signatures",on:"function"==typeof sigAny&&sigAny(["ppr_prep","ppr_appr","ppr_client"]),why:"nobody has signed"}),o}function pprPreviewCard(){const e=pprWillPrint(),t=e.filter(e=>e.on).length;return`<div class="card" style="border:2px solid #C9A84C">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">👁️</span>\n      <b>What the report will contain</b>\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin:6px 0 10px">\n      Anything left blank is left OUT of the finished document, in PDF and Word alike.\n      <b>${t} in, ${e.length-t} left out.</b>\n    </div>\n    <div style="display:flex;flex-direction:column;gap:3px">\n      ${e.map(e=>`<div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 6px;border-radius:6px;background:${e.on?"rgba(46,125,50,.08)":"transparent"}">\n        <span style="width:16px;text-align:center;color:${e.on?"#2E7D32":"var(--muted)"};font-weight:800">${e.on?"✓":"·"}</span>\n        <span style="flex:1;color:${e.on?"var(--fg)":"var(--muted)"};${e.on?"":"text-decoration:line-through;opacity:.65"}">${escapeHtml(e.n)}</span>\n        ${e.on?"":`<span style="font-size:10px;color:var(--muted)">${escapeHtml(e.why)}</span>`}\n      </div>`).join("")}\n    </div>\n  </div>`}function renderProjectProgressReport(){const e=window._ppr,t=_pprProgress(),i=(state.projects||[]).map(e=>e.name).filter(Boolean),o=(state.clients||[]).map(e=>e.name).filter(Boolean),r=(state.locations||[]).map(e=>e.name).filter(Boolean),a=Array.from(new Set((state.users||[]).map(e=>(e.employeeName||e.name||"").trim()).filter(Boolean).concat("function"==typeof allEmployees?allEmployees():[]))).sort(),s=("undefined"!=typeof SYS_TEMPLATES?SYS_TEMPLATES.map(e=>e.name):[]).concat("undefined"!=typeof ELV_SUBS?ELV_SUBS.map(e=>e.name):[]),pct=e=>null==e?"—":e.toFixed(1)+"%";return`${_rptHero("📈","Project Progress Report","Contractor's periodic report — FIDIC Sub-Clause 4.21 & ISO 21502","linear-gradient(135deg,#0B3D2E 0%,#14664B 60%,#1E8E68 100%)")}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">01</span>\n      <b>Contract & Report Details</b>\n    </div>\n    <div class="grid2">\n      ${_syncSel("📁 Project",i,"window._ppr.project","window._ppr.projectOther",e.project,e.projectOther,"Project name")}\n      ${_syncSel("👤 Client",o,"window._ppr.client","window._ppr.clientOther",e.client,e.clientOther,"Client name")}\n      ${_syncSel("📍 Site",r,"window._ppr.site","window._ppr.siteOther",e.site,e.siteOther,"Site or facility")}\n      <div class="field"><label>Contract number</label>\n        <input class="input" value="${escapeHtml(e.contractNo)}" oninput="window._ppr.contractNo=this.value"></div>\n      <div class="field"><label>Contract / BOQ reference</label>\n        <input class="input" value="${escapeHtml(e.contractRef)}" oninput="window._ppr.contractRef=this.value"></div>\n      <div class="field"><label>Report number</label>\n        <input class="input" value="${escapeHtml(e.reportNo)}" oninput="window._ppr.reportNo=this.value" placeholder="e.g. 07"></div>\n      <div class="field"><label>Period from</label>\n        <input class="input" type="date" value="${escapeHtml(e.from)}" oninput="window._ppr.from=this.value"></div>\n      <div class="field"><label>Period to</label>\n        <input class="input" type="date" value="${escapeHtml(e.to)}" oninput="window._ppr.to=this.value"></div>\n      ${_syncSel("✍️ Prepared by",a,"window._ppr.preparedBy","window._ppr.preparedByOther",e.preparedBy,e.preparedByOther,"Name and title")}\n      ${_syncSel("✅ Approved by",a,"window._ppr.approvedBy","window._ppr.approvedByOther",e.approvedBy,e.approvedByOther,"Name and title")}\n      <div class="field"><label>🤝 Client representative</label>\n        <input class="input" value="${escapeHtml(e.clientRep)}" oninput="window._ppr.clientRep=this.value" placeholder="Name and title"></div>\n      <div class="field"><label>🏛️ Consultant / Engineer</label>\n        <input class="input" value="${escapeHtml(e.consultant)}" oninput="window._ppr.consultant=this.value" placeholder="Supervising consultant"></div>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">02</span>\n      <b>Key Dates</b>\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">\n      The forecast date is the one the client reads. If it differs from the contract date, the reason belongs in Delays below.\n    </div>\n    <div class="grid2">\n      <div class="field"><label>Commencement</label>\n        <input class="input" type="date" value="${escapeHtml(e.commencement)}" oninput="window._ppr.commencement=this.value"></div>\n      <div class="field"><label>Contract completion</label>\n        <input class="input" type="date" value="${escapeHtml(e.contractCompletion)}" oninput="window._ppr.contractCompletion=this.value"></div>\n      <div class="field"><label>Forecast completion</label>\n        <input class="input" type="date" value="${escapeHtml(e.forecastCompletion)}" oninput="window._ppr.forecastCompletion=this.value"></div>\n      <div class="field"><label>EOT granted (days)</label>\n        <input class="input" inputmode="numeric" value="${escapeHtml(e.eotDays)}" oninput="window._ppr.eotDays=this.value"></div>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">03</span>\n      <b>Progress by System</b>\n      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="pprAddSystem()">+ Add</button>\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">\n      Claimed per system, because the package is accepted system by system and one blended figure hides whichever is late.\n      Give a scope value to weight the overall figure by money rather than by count.\n    </div>\n    ${window._pprSystems.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:640px">\n      <thead><tr><th>System</th><th>Scope value</th><th>Planned %</th><th>Actual %</th><th>Remark</th><th></th></tr></thead>\n      <tbody>${window._pprSystems.map((e,t)=>`<tr>\n        <td><input class="input" list="ppr_sys_list" value="${escapeHtml(e.system)}" onchange="pprSetSystem(${t},'system',this.value)" placeholder="Type or choose"></td>\n        <td><input class="input" inputmode="decimal" value="${escapeHtml(e.scope)}" onchange="pprSetSystem(${t},'scope',this.value);render()"></td>\n        <td><input class="input" inputmode="decimal" value="${escapeHtml(e.planned)}" onchange="pprSetSystem(${t},'planned',this.value);render()"></td>\n        <td><input class="input" inputmode="decimal" value="${escapeHtml(e.actual)}" onchange="pprSetSystem(${t},'actual',this.value);render()"></td>\n        <td><input class="input" value="${escapeHtml(e.remark)}" onchange="pprSetSystem(${t},'remark',this.value)"></td>\n        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="pprDelSystem(${t})">×</button></td>\n      </tr>`).join("")}</tbody></table></div>\n      <datalist id="ppr_sys_list">${s.map(e=>`<option value="${escapeHtml(e)}">`).join("")}</datalist>\n      <div style="display:flex;gap:10px;margin-top:10px">\n        <div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">\n          <div style="font-size:11px;color:var(--muted)">Planned</div>\n          <div style="font-size:20px;font-weight:800">${pct(t.planned)}</div></div>\n        <div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">\n          <div style="font-size:11px;color:var(--muted)">Actual</div>\n          <div style="font-size:20px;font-weight:800;color:${null!=t.actual&&null!=t.planned&&t.actual<t.planned?"#C62828":"#2E7D32"}">${pct(t.actual)}</div></div>\n      </div>\n      <div style="font-size:10px;color:var(--muted);margin-top:4px">${t.weighted?"Weighted by scope value.":"Unweighted — add scope values to weight by money."}</div>`:'<div style="color:var(--muted);font-size:13px">No systems yet.</div>'}\n    <div class="grid2" style="margin-top:10px">\n      <div class="field"><label>Overall planned % (override)</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(e.overallPlanned)}" oninput="window._ppr.overallPlanned=this.value"></div>\n      <div class="field"><label>Overall actual % (override)</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(e.overallActual)}" oninput="window._ppr.overallActual=this.value"></div>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">04</span>\n      <b>Financial & Safety Position</b>\n    </div>\n    <div class="grid2">\n      <div class="field"><label>Currency</label>\n        <select class="input" onchange="window._ppr.currency=this.value;render()">\n          ${["USD","IQD"].map(t=>`<option ${e.currency===t?"selected":""}>${t}</option>`).join("")}</select></div>\n      <div class="field"><label>Contract value</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(e.contractValue)}" oninput="window._ppr.contractValue=this.value"></div>\n      <div class="field"><label>Invoiced to date</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(e.invoicedToDate)}" oninput="window._ppr.invoicedToDate=this.value"></div>\n      <div class="field"><label>Certified to date</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(e.certifiedToDate)}" oninput="window._ppr.certifiedToDate=this.value"></div>\n      <div class="field"><label>Man-hours this period</label>\n        <input class="input" inputmode="numeric" value="${escapeHtml(e.manhours)}" oninput="window._ppr.manhours=this.value"></div>\n      <div class="field"><label>Days without a lost-time injury</label>\n        <input class="input" inputmode="numeric" value="${escapeHtml(e.ltiFree)}" oninput="window._ppr.ltiFree=this.value"></div>\n      <div class="field"><label>Days lost to weather / access</label>\n        <input class="input" inputmode="numeric" value="${escapeHtml(e.weatherDays)}" oninput="window._ppr.weatherDays=this.value"></div>\n    </div>\n  </div>\n\n  ${fillBar(PPR_SECTIONS.filter(t=>rptFilled((e.sections||{})[t.k])).length,PPR_SECTIONS.length,"Report sections completed")}\n  ${PPR_SECTIONS.map((e,t)=>pprSectionCard(e,t)).join("")}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">⏱️</span>\n      <b>Delay Events Register</b>\n      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="pprAddDelay()">+ Add</button>\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">\n      A delay recorded without its cause and its responsible party is, in practice, a claim not made.\n    </div>\n    ${window._pprDelays.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:760px">\n      <thead><tr><th>Event</th><th>From</th><th>To</th><th>Cause</th><th>Responsibility</th><th>Effect (days)</th><th>Notice ref</th><th></th></tr></thead>\n      <tbody>${window._pprDelays.map((e,t)=>{return`<tr>\n        <td><input class="input" value="${escapeHtml(e.event)}" onchange="pprSetDelay(${t},'event',this.value)"></td>\n        <td><input class="input" type="date" value="${escapeHtml(e.from)}" onchange="pprSetDelay(${t},'from',this.value)"></td>\n        <td><input class="input" type="date" value="${escapeHtml(e.to)}" onchange="pprSetDelay(${t},'to',this.value)"></td>\n        <td><input class="input" value="${escapeHtml(e.cause)}" onchange="pprSetDelay(${t},'cause',this.value)"></td>\n        <td><select class="input" onchange="pprSetDelay(${t},'responsibility',this.value)">\n          ${i=["Client","Consultant","Contractor","Third party","Force majeure"],o=e.responsibility,(i||[]).map(e=>`<option ${o===e?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select></td>\n        <td><input class="input" inputmode="numeric" value="${escapeHtml(e.effectDays)}" onchange="pprSetDelay(${t},'effectDays',this.value)"></td>\n        <td><input class="input" value="${escapeHtml(e.notice)}" onchange="pprSetDelay(${t},'notice',this.value)" placeholder="Letter ref"></td>\n        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="pprDelDelay(${t})">×</button></td>\n      </tr>`;var i,o}).join("")}</tbody></table></div>`:'<div style="color:var(--muted);font-size:13px">No delay events recorded.</div>'}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">📷</span>\n      <b>Photographs & Drawings</b>\n    </div>\n    <input type="file" accept="image/*" multiple onchange="pprAddPhotos(this)" style="margin-top:8px">\n    ${"function"==typeof planBlockHTML?planBlockHTML("_pprPlans"):""}\n    ${photoStripHTML("_pprPhotos","pprDelPhoto",88,66)}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">✍️</span>\n      <b>Signatures</b>\n    </div>\n    ${"function"==typeof signaturePad?signaturePad("ppr_prep","Prepared by","The author signs here"):""}\n    ${"function"==typeof signaturePad?signaturePad("ppr_appr","Approved by","EJAF approval"):""}\n    ${"function"==typeof signaturePad?signaturePad("ppr_client","Client / Consultant","Hand the device over"):""}\n  </div>\n\n  ${pprPreviewCard()}\n\n  <div class="card" style="background:linear-gradient(135deg,#0B3D2E 0%,#14664B 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${"function"==typeof rptFormatToggle?rptFormatToggle(!0):""}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%"\n      onclick="generateProjectProgressReport()">${_fmtIcon()} Generate Progress Report (${_fmtName()})</button>\n  </div>\n  ${"function"==typeof srSaveBar?srSaveBar("ppr"):""}\n  ${"function"==typeof srSavedList?srSavedList("ppr"):""}`}window._ppr=window._ppr||{client:"",clientOther:!1,project:"",projectOther:!1,site:"",siteOther:!1,contractNo:"",contractRef:"",reportNo:"",from:"",to:"",issueDate:"",preparedBy:"",preparedByOther:!1,approvedBy:"",approvedByOther:!1,clientRep:"",consultant:"",commencement:"",contractCompletion:"",forecastCompletion:"",eotDays:"",overallPlanned:"",overallActual:"",currency:"USD",contractValue:"",invoicedToDate:"",certifiedToDate:"",weatherDays:"",manhours:"",ltiFree:"",sections:{}},window._pprSystems=window._pprSystems||[],window._pprDelays=window._pprDelays||[],window._pprPhotos=window._pprPhotos||[],window._pprPlans=window._pprPlans||[],window.pprAddSystem=function(){window._pprSystems.push({system:"",scope:"",planned:"",actual:"",remark:""}),render()},window.pprDelSystem=function(e){window._pprSystems.splice(e,1),render()},window.pprSetSystem=function(e,t,i){window._pprSystems[e]&&(window._pprSystems[e][t]=i)},window.pprAddDelay=function(){window._pprDelays.push({event:"",from:"",to:"",cause:"",responsibility:"Client",effectDays:"",notice:""}),render()},window.pprDelDelay=function(e){window._pprDelays.splice(e,1),render()},window.pprSetDelay=function(e,t,i){window._pprDelays[e]&&(window._pprDelays[e][t]=i)},window.pprAddPhotos=async function(e){const t=Array.from(e&&e.files||[]);for(const e of t){if(window._pprPhotos.length>=photoMax()){toast(`Up to ${photoMax()} photos`);break}try{window._pprPhotos.push({data:await compressImage(e),note:""})}catch(e){}}e.value="",render()},window.pprDelPhoto=function(e){photoStripDelete("_pprPhotos","pprDelPhoto",e,88,66)},Object.assign(window,{PPR_SECTIONS,_pprProgress}),window._secOpen=window._secOpen||{},window.secToggle=function(e){const t=document.getElementById("sec_"+e),i=t?"none"!==t.style.display:!Object.prototype.hasOwnProperty.call(window._secOpen,e)||window._secOpen[e];window._secOpen[e]=!i;const o=document.getElementById("sec_"+e),r=document.getElementById("sech_"+e);if(o){const t=window._secOpen[e];o.style.display=t?"":"none",r&&(r.textContent=t?"▾":"▸")}else render()},Object.assign(window,{secToggle,secIsOpen,foldCard,fillBar}),Object.assign(window,{pprSectionCard,pprWillPrint,pprPreviewCard}),Object.assign(window,{renderProjectProgressReport});const PRJ_SECTIONS=[{k:"summary",n:"Executive Summary",h:"The whole report in a paragraph — status, the one thing that matters most, and what is being asked for."},{k:"scope",n:"Scope & Objectives",h:"What this project is contracted to deliver. State it as agreed, not as remembered."},{k:"progress",n:"Progress This Period",h:"What was completed, by whom, and against which milestone."},{k:"milestones",n:"Milestones & Schedule",h:"Planned versus actual dates. A slipped date is stated, never quietly rebased."},{k:"cost",n:"Cost & Earned Value",h:"Budget, committed, spent. SPI and CPI are calculated for you below."},{k:"quality",n:"Quality & Compliance",h:"Inspections, test results, snags raised and closed, standards applied."},{k:"hse",n:"Health, Safety & Environment",h:"Incidents, near misses, toolbox talks, man-hours worked without a lost-time injury."},{k:"risks",n:"Risks & Issues",h:"A risk may happen; an issue already has. Give each an owner and a response."},{k:"changes",n:"Change & Variations",h:"Variation orders raised, approved, or pending — with their effect on time and cost."},{k:"resources",n:"Resources & Procurement",h:"Manpower, subcontractors, long-lead items and their delivery status."},{k:"nextPlan",n:"Plan for Next Period",h:"What will be done before the next report, and what it depends on."},{k:"decisions",n:"Decisions & Actions Required",h:"What you need FROM the client, by when, and what happens if it does not arrive."}],PRJ_RAG=[{k:"green",n:"On track",c:"#2E7D32",d:"Delivering to plan; no intervention needed."},{k:"amber",n:"At risk",c:"#E65100",d:"Recoverable, but something must change."},{k:"red",n:"Off track",c:"#C62828",d:"Will not meet plan without a decision from the client."},{k:"hold",n:"On hold",c:"#5E5E5E",d:"Suspended — the reason and the restart condition are stated."},{k:"done",n:"Complete",c:"#1565C0",d:"Delivered and accepted."}];function _prjEV(){const n=e=>{const t=Number(String(e??"").replace(/[^0-9.\-]/g,""));return isFinite(t)?t:0},e=n(window._prj.plannedValue),t=n(window._prj.earnedValue),i=n(window._prj.actualCost),o={pv:e,ev:t,ac:i,spi:null,cpi:null,sv:null,cv:null};return e>0&&t>0&&(o.spi=t/e,o.sv=t-e),i>0&&t>0&&(o.cpi=t/i,o.cv=t-i),o}function _prjIndexLabel(e){return null==e?{t:"—",c:"var(--muted)",note:"not enough data"}:e>=1?{t:e.toFixed(2),c:"#2E7D32",note:"ahead of / on plan"}:e>=.95?{t:e.toFixed(2),c:"#E65100",note:"slightly behind"}:{t:e.toFixed(2),c:"#C62828",note:"behind plan"}}function prjSectionCard(e,t){const i=`_prj.sections.${e.k}`,o=window._prj.sections&&window._prj.sections[e.k]||"",r=rptFilled(o);return foldCard("prj_"+e.k,String(t+1).padStart(2,"0"),e.n,e.h,`\n    ${narrField(i,{ph:e.h,label:e.n,dirty:!0})}`,r)}function _prjFilled(e){if(null==e)return!1;if("function"==typeof rteIsRich&&rteIsRich(e))return rteHasContent(e);const t=String(e).trim();return""!==t&&"—"!==t&&"-"!==t}function prjWillPrint(){const e=window._prj,t=_prjEV(),i=[],o=[e.client,e.project,e.site,e.contractRef,e.phase,e.from,e.to,e.reportNo,e.preparedBy,e.approvedBy,e.clientRep];return i.push({n:"Project Identification",on:o.some(_prjFilled),why:"needs at least one project detail"}),i.push({n:"Overall Status",on:!0,why:"always included — a status report states a status"}),i.push({n:"Cost & Schedule Performance",on:!!(t.pv||t.ev||t.ac),why:"needs PV, EV or AC"}),i.push({n:"Milestones & Schedule",on:(window._prjMilestones||[]).some(e=>_prjFilled(e.name)),why:"needs a named milestone"}),i.push({n:"Risk & Issue Register",on:(window._prjRisks||[]).some(e=>_prjFilled(e.title)),why:"needs a titled risk or issue"}),PRJ_SECTIONS.forEach(t=>i.push({n:t.n,on:_prjFilled((e.sections||{})[t.k]),why:"section is empty"})),i.push({n:"Site Plans & Drawings",on:(window._prjPlans||[]).length>0,why:"no drawing imported"}),i.push({n:"Site Photographs",on:(window._prjPhotos||[]).length>0,why:"no photo added"}),i.push({n:"Approval",on:"function"==typeof sigAny&&sigAny(["prj_prep","prj_appr","prj_client"]),why:"nobody has signed"}),i}function prjPreviewCard(){const e=prjWillPrint(),t=e.filter(e=>e.on).length;return`<div class="card" style="border:2px solid #C9A84C">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">👁️</span>\n      <b>What the report will contain</b>\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin:6px 0 10px">\n      Anything left blank is left OUT of the finished document — in PDF, Word and Excel alike —\n      so the client never receives a page of dashes. <b>${t} in, ${e.length-t} left out.</b>\n    </div>\n    <div style="display:flex;flex-direction:column;gap:3px">\n      ${e.map(e=>`<div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 6px;border-radius:6px;background:${e.on?"rgba(46,125,50,.08)":"transparent"}">\n        <span style="width:16px;text-align:center;color:${e.on?"#2E7D32":"var(--muted)"};font-weight:800">${e.on?"✓":"·"}</span>\n        <span style="flex:1;color:${e.on?"var(--fg)":"var(--muted)"};${e.on?"":"text-decoration:line-through;opacity:.65"}">${escapeHtml(e.n)}</span>\n        ${e.on?"":`<span style="font-size:10px;color:var(--muted)">${escapeHtml(e.why)}</span>`}\n      </div>`).join("")}\n    </div>\n  </div>`}function prjEVCard(){const e=_prjEV(),t=_prjIndexLabel(e.spi),i=_prjIndexLabel(e.cpi),o=escapeHtml(window._prj.currency||"USD"),money=e=>null==e?"—":(e<0?"-":"")+o+" "+Math.abs(Math.round(e)).toLocaleString();return`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">EV</span>\n      <b>Earned Value</b>\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">\n      Enter the three standard inputs. SPI and CPI are calculated — and left blank rather than guessed when a figure is missing.\n    </div>\n    <div class="grid2">\n      <div class="field"><label>Planned Value (PV) — budgeted cost of work SCHEDULED</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(window._prj.plannedValue)}" oninput="_prj.plannedValue=this.value" onchange="render()"></div>\n      <div class="field"><label>Earned Value (EV) — budgeted cost of work PERFORMED</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(window._prj.earnedValue)}" oninput="_prj.earnedValue=this.value" onchange="render()"></div>\n      <div class="field"><label>Actual Cost (AC) — what has actually been spent</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(window._prj.actualCost)}" oninput="_prj.actualCost=this.value" onchange="render()"></div>\n      <div class="field"><label>Currency</label>\n        <select class="input" onchange="_prj.currency=this.value;render()">\n          ${["USD","IQD"].map(e=>`<option ${window._prj.currency===e?"selected":""}>${e}</option>`).join("")}\n        </select></div>\n    </div>\n    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">\n      <div style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">\n        <div style="font-size:11px;color:var(--muted)">SPI — schedule</div>\n        <div style="font-size:22px;font-weight:800;color:${t.c}">${t.t}</div>\n        <div style="font-size:10px;color:var(--muted)">${t.note}</div>\n        <div style="font-size:10px;color:var(--muted)">SV ${money(e.sv)}</div>\n      </div>\n      <div style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">\n        <div style="font-size:11px;color:var(--muted)">CPI — cost</div>\n        <div style="font-size:22px;font-weight:800;color:${i.c}">${i.t}</div>\n        <div style="font-size:10px;color:var(--muted)">${i.note}</div>\n        <div style="font-size:10px;color:var(--muted)">CV ${money(e.cv)}</div>\n      </div>\n    </div>\n  </div>`}function renderProjectReport(){const e=window._prj,t=PRJ_RAG.find(t=>t.k===e.rag)||PRJ_RAG[0],opts=(e,t)=>(e||[]).map(e=>`<option ${t===e?"selected":""}>${escapeHtml(e)}</option>`).join(""),i=(state.projects||[]).map(e=>e.name).filter(Boolean),o=(state.clients||[]).map(e=>e.name).filter(Boolean),r=(state.locations||[]).map(e=>e.name).filter(Boolean),a="function"==typeof allEmployees?allEmployees():[],s=Array.from(new Set((state.users||[]).map(e=>(e.employeeName||e.name||"").trim()).filter(Boolean).concat(a))).sort();return`${_rptHero("📋","Project Report","Status report to PMBOK 7 — scope, progress, cost, risk, decisions","linear-gradient(135deg,#0F2347 0%,#1B3A6B 60%,#2E5FA3 100%)")}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">01</span>\n      <b>Project & Period</b>\n    </div>\n    <div class="grid2">\n      ${_syncSel("📁 Project",i,"window._prj.project","window._prj.projectOther",e.project,e.projectOther,"Project name")}\n      ${_syncSel("👤 Client",o,"window._prj.client","window._prj.clientOther",e.client,e.clientOther,"Client name")}\n      ${_syncSel("📍 Site",r,"window._prj.site","window._prj.siteOther",e.site,e.siteOther,"Site or facility")}\n      <div class="field"><label>Contract reference</label>\n        <input class="input" value="${escapeHtml(e.contractRef)}" oninput="_prj.contractRef=this.value"></div>\n      <div class="field"><label>Phase</label>\n        <select class="input" onchange="_prj.phase=this.value">\n          ${opts(["","Initiation","Planning","Execution","Monitoring & Control","Closing"],e.phase)}</select></div>\n      <div class="field"><label>Report number (optional)</label>\n        <input class="input" value="${escapeHtml(e.reportNo)}" oninput="_prj.reportNo=this.value" placeholder="e.g. 04"></div>\n      <div class="field"><label>Period from</label>\n        <input class="input" type="date" value="${escapeHtml(e.from)}" oninput="_prj.from=this.value"></div>\n      <div class="field"><label>Period to</label>\n        <input class="input" type="date" value="${escapeHtml(e.to)}" oninput="_prj.to=this.value"></div>\n      ${_syncSel("✍️ Prepared by",s,"window._prj.preparedBy","window._prj.preparedByOther",e.preparedBy,e.preparedByOther,"Name and title")}\n      ${_syncSel("✅ Approved by",s,"window._prj.approvedBy","window._prj.approvedByOther",e.approvedBy,e.approvedByOther,"Name and title")}\n      <div class="field full"><label>🤝 Client representative</label>\n        <input class="input" value="${escapeHtml(e.clientRep)}" oninput="window._prj.clientRep=this.value"\n               placeholder="Name and title — typed, since the client's people are not on our staff list"></div>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">02</span>\n      <b>Overall Status</b>\n    </div>\n    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">\n      ${PRJ_RAG.map(t=>`<button type="button" class="btn btn-sm" onclick="prjSetRag('${t.k}')"\n        style="background:${e.rag===t.k?t.c:"var(--card)"};color:${e.rag===t.k?"#fff":"var(--fg)"};border:1px solid ${e.rag===t.k?t.c:"var(--line)"};font-weight:700">${escapeHtml(t.n)}</button>`).join("")}\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">${escapeHtml(t.d)}</div>\n    <div class="grid2">\n      <div class="field"><label>Planned complete (%)</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(e.pctPlanned)}" oninput="_prj.pctPlanned=this.value"></div>\n      <div class="field"><label>Actual complete (%)</label>\n        <input class="input" inputmode="decimal" value="${escapeHtml(e.pctActual)}" oninput="_prj.pctActual=this.value"></div>\n      <div class="field full"><label>Why this status</label>\n        <input class="input" value="${escapeHtml(e.ragNote)}" oninput="_prj.ragNote=this.value"\n               placeholder="A status without a reason cannot be acted on"></div>\n    </div>\n  </div>\n\n  ${prjEVCard()}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">MS</span>\n      <b>Milestones</b>\n      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="prjAddMilestone()">+ Add</button>\n    </div>\n    ${window._prjMilestones.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:560px">\n      <thead><tr><th>Milestone</th><th>Planned</th><th>Actual / forecast</th><th>Status</th><th></th></tr></thead>\n      <tbody>${window._prjMilestones.map((e,t)=>`<tr>\n        <td><input class="input" value="${escapeHtml(e.name)}" onchange="prjSetMilestone(${t},'name',this.value)"></td>\n        <td><input class="input" type="date" value="${escapeHtml(e.planned)}" onchange="prjSetMilestone(${t},'planned',this.value)"></td>\n        <td><input class="input" type="date" value="${escapeHtml(e.actual)}" onchange="prjSetMilestone(${t},'actual',this.value)"></td>\n        <td><select class="input" onchange="prjSetMilestone(${t},'status',this.value)">\n          ${opts(["On track","Achieved","Late","At risk","Not started"],e.status)}</select></td>\n        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prjDelMilestone(${t})">×</button></td>\n      </tr>`).join("")}</tbody></table></div>`:'<div style="color:var(--muted);font-size:13px">No milestones yet.</div>'}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">RI</span>\n      <b>Risk & Issue Register</b>\n      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="prjAddRisk()">+ Add</button>\n    </div>\n    ${window._prjRisks.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:640px">\n      <thead><tr><th>Title</th><th>Type</th><th>Impact</th><th>Likelihood</th><th>Owner</th><th>Response</th><th></th></tr></thead>\n      <tbody>${window._prjRisks.map((e,t)=>`<tr>\n        <td><input class="input" value="${escapeHtml(e.title)}" onchange="prjSetRisk(${t},'title',this.value)"></td>\n        <td><select class="input" onchange="prjSetRisk(${t},'type',this.value)">${opts(["Risk","Issue"],e.type)}</select></td>\n        <td><select class="input" onchange="prjSetRisk(${t},'impact',this.value)">${opts(["Low","Medium","High"],e.impact)}</select></td>\n        <td><select class="input" onchange="prjSetRisk(${t},'likelihood',this.value)">${opts(["Low","Medium","High"],e.likelihood)}</select></td>\n        <td><input class="input" value="${escapeHtml(e.owner)}" onchange="prjSetRisk(${t},'owner',this.value)"></td>\n        <td><input class="input" value="${escapeHtml(e.response)}" onchange="prjSetRisk(${t},'response',this.value)"></td>\n        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prjDelRisk(${t})">×</button></td>\n      </tr>`).join("")}</tbody></table></div>`:'<div style="color:var(--muted);font-size:13px">No risks or issues recorded.</div>'}\n  </div>\n\n  ${fillBar(PRJ_SECTIONS.filter(t=>rptFilled((e.sections||{})[t.k])).length,PRJ_SECTIONS.length,"Report sections completed")}\n  ${PRJ_SECTIONS.map((e,t)=>prjSectionCard(e,t)).join("")}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">📷</span>\n      <b>Photos & Drawings</b>\n    </div>\n    <input type="file" accept="image/*" multiple onchange="prjAddPhotos(this)" style="margin-top:8px">\n    ${"function"==typeof planBlockHTML?planBlockHTML("_prjPlans"):""}\n    ${photoStripHTML("_prjPhotos","prjDelPhoto",88,66)}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">✍️</span>\n      <b>Approval</b>\n    </div>\n    ${"function"==typeof signaturePad?signaturePad("prj_prep","Prepared by — signature","The author signs here"):""}\n    ${"function"==typeof signaturePad?signaturePad("prj_appr","Approved by — signature","EJAF approval"):""}\n    ${"function"==typeof signaturePad?signaturePad("prj_client","Client representative — signature","Hand the device to the client"):""}\n  </div>\n\n  ${prjPreviewCard()}\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${"function"==typeof rptFormatToggle?rptFormatToggle(!0):""}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%"\n      onclick="generateProjectReport()">${_fmtIcon()} Generate Project Report (${_fmtName()})</button>\n  </div>\n  ${"function"==typeof srSaveBar?srSaveBar("project"):""}\n  ${"function"==typeof srSavedList?srSavedList("project"):""}`}function photoStripHTML(e,t,i,o){const r=window[e]||[];return r.length?`<div id="strip_${e}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${r.map((e,r)=>`<div style="position:relative">\n      <img src="${escapeHtml(e.data)}" style="width:${i}px;height:${o}px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">\n      <button class="btn btn-sm" style="position:absolute;top:-6px;inset-inline-end:-6px;background:#C62828;color:#fff;border:none;border-radius:50%;width:22px;height:22px;padding:0;line-height:1" onclick="${t}(${r})">×</button>\n    </div>`).join("")}</div>`:`<div id="strip_${e}"></div>`}function photoStripDelete(e,t,i,o,r){const a=window[e];if(!a)return;a.splice(i,1),"function"==typeof srMarkDirty&&srMarkDirty();const s=document.getElementById("strip_"+e);s&&a.length?s.outerHTML=photoStripHTML(e,t,o,r):render()}window._prj=window._prj||{client:"",clientOther:!1,project:"",projectOther:!1,site:"",siteOther:!1,reportNo:"",from:"",to:"",date:"",preparedBy:"",preparedByOther:!1,approvedBy:"",approvedByOther:!1,clientRep:"",phase:"",contractRef:"",rag:"green",ragNote:"",pctPlanned:"",pctActual:"",budget:"",spent:"",committed:"",currency:"USD",plannedValue:"",earnedValue:"",actualCost:"",sections:{}},window._prjMilestones=window._prjMilestones||[],window._prjRisks=window._prjRisks||[],window._prjPhotos=window._prjPhotos||[],window._prjPlans=window._prjPlans||[],Object.assign(window,{PRJ_SECTIONS,PRJ_RAG,_prjEV,_prjIndexLabel}),window.prjAddMilestone=function(){window._prjMilestones.push({name:"",planned:"",actual:"",status:"On track",note:""}),render()},window.prjDelMilestone=function(e){window._prjMilestones.splice(e,1),render()},window.prjSetMilestone=function(e,t,i){window._prjMilestones[e]&&(window._prjMilestones[e][t]=i)},window.prjAddRisk=function(){window._prjRisks.push({title:"",type:"Risk",impact:"Medium",likelihood:"Medium",owner:"",response:""}),render()},window.prjDelRisk=function(e){window._prjRisks.splice(e,1),render()},window.prjSetRisk=function(e,t,i){window._prjRisks[e]&&(window._prjRisks[e][t]=i)},window.prjAddPhotos=async function(e){const t=Array.from(e&&e.files||[]);for(const e of t){if(window._prjPhotos.length>=photoMax()){toast(`Up to ${photoMax()} photos`);break}try{window._prjPhotos.push({data:await compressImage(e),note:""})}catch(e){}}e.value="",render()},window.prjDelPhoto=function(e){photoStripDelete("_prjPhotos","prjDelPhoto",e,88,66)},window.prjSetRag=function(e){window._prj.rag=e,render()},Object.assign(window,{prjWillPrint,prjPreviewCard,_prjFilled}),Object.assign(window,{prjSectionCard,prjEVCard}),Object.assign(window,{renderProjectReport}),Object.assign(window,{photoStripHTML,photoStripDelete});const PHOTO_MAX_DEFAULT=12,PLAN_MAX_DEFAULT=8;function photoMax(){const e=Number((state.settings&&state.settings.photoMax)??window._photoMax??PHOTO_MAX_DEFAULT);return isFinite(e)&&e>0&&e<=40?Math.floor(e):PHOTO_MAX_DEFAULT}function planMax(){const e=Number((state.settings&&state.settings.planMax)??window._planMax??8);return isFinite(e)&&e>0&&e<=20?Math.floor(e):8}Object.assign(window,{PHOTO_MAX_DEFAULT,PLAN_MAX_DEFAULT:8,photoMax,planMax});const PLAN_MAX=8,PLAN_WIDTH=2048,PLAN_QUALITY=.82,PLAN_THUMB_W=900,PLAN_THUMB_Q=.55;async function _planLib(){if(!await needLib("pdfjsLib","the drawing reader"))return null;try{const e=window.pdfjsLib;return e&&e.GlobalWorkerOptions&&!e.GlobalWorkerOptions.workerSrc&&(e.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js"),e}catch(e){return null}}async function _planRenderPage(e,t,i){const o=await e.getPage(t),r=o.getViewport({scale:1}),a=Math.max(.2,Math.min(6,i/r.width)),s=o.getViewport({scale:a}),l=document.createElement("canvas");l.width=Math.round(s.width),l.height=Math.round(s.height);const d=l.getContext("2d");return d.fillStyle="#FFFFFF",d.fillRect(0,0,l.width,l.height),await o.render({canvasContext:d,viewport:s}).promise,{data:l.toDataURL("image/jpeg",.82),w:l.width,h:l.height}}async function _planAdd(e,t,i,o){const r=window[i]=window[i]||[];if(r.length>=planMax())return toast(`Up to ${planMax()} drawings per report`),!1;toast(`Rendering page ${t}…`);try{const i=await _planRenderPage(e,t,2048);return r.push({data:i.data,w:i.w,h:i.h,page:t,name:(o||"Drawing").replace(/\.pdf$/i,""),caption:""}),render(),toast("Drawing added ✓"),!0}catch(e){return toast(`Page ${t} could not be rendered`),!1}}function planPickerHTML(){const e=window._planPick;if(!e)return"";const t=[];for(let i=1;i<=e.pages;i++){const o=!!e.chosen[i];t.push(`<button type="button" class="btn btn-sm" onclick="planTogglePage(${i})"\n      style="background:${o?"#03308B":"var(--card)"};color:${o?"#fff":"var(--fg)"};border:1px solid ${o?"#03308B":"var(--line)"};min-width:44px">${i}</button>`)}return`<div class="card" style="border:2px solid #C9A84C">\n    <div class="card-title">📐 ${escapeHtml(e.name)} — ${e.pages} pages</div>\n    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Choose the pages to bring in.</div>\n    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${t.join("")}</div>\n    <div style="display:flex;gap:8px">\n      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="planPickConfirm()">Add selected</button>\n      <button class="btn btn-secondary" onclick="planPickCancel()">Cancel</button>\n    </div>\n  </div>`}function planBlockHTML(e){const t=window[e]||[];return`${planPickerHTML()}\n  <div style="margin-top:10px">\n    <label class="btn btn-sm btn-secondary" style="cursor:pointer">📐 Import site plan (PDF)\n      <input type="file" accept="application/pdf,.pdf" style="display:none"\n             onchange="planImportOpen(this,${jsArg(e)})">\n    </label>\n    <span style="font-size:11px;color:var(--muted);margin-inline-start:8px">\n      AutoCAD and Revit drawings redraw sharply. Up to ${planMax()}, kept at full size for printing — separate from the photo allowance.\n    </span>\n    ${t.length?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">\n      ${t.map((t,i)=>`<div style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px">\n        <img src="${t.data}" style="width:92px;height:70px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px">\n        <div style="flex:1;min-width:0">\n          <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.name)} · p.${t.page}</div>\n          <div style="font-size:10px;color:var(--muted);margin-bottom:4px">${t.reference?'<span style="color:#E65100">Reference copy — re-import the PDF before printing</span>':`${t.w}×${t.h}px · print quality`}</div>\n          <input class="input" style="font-size:12px;padding:4px 8px" placeholder="Caption (optional)"\n                 value="${escapeHtml(t.caption||"")}" onchange="planCaption(${jsArg(e)},${i},this.value)">\n        </div>\n        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="planDelete(${jsArg(e)},${i})">×</button>\n      </div>`).join("")}\n    </div>`:""}\n  </div>`}function _rptPlanSheets(e,t){return e&&e.length?`<div class="ksec"><span class="kbad">📐</span><h3>${t} (${e.length})</h3></div>\n    ${e.map((e,t)=>`<div style="page-break-inside:avoid;margin-bottom:14px;text-align:center">\n      <img src="${e.data}" style="max-width:100%;height:auto;border:1px solid #ccc;border-radius:4px">\n      <div style="font-size:10px;color:#666;margin-top:3px">${escapeHtml(e.caption||e.name||"Drawing")} — page ${e.page}${e.reference?" (reference copy)":""}</div>\n    </div>`).join("")}`:""}window._planPick=window._planPick||null,window.planImportOpen=async function(e,t){const i=e&&e.files&&e.files[0];if(!i)return;if(e.value="",!/\.pdf$/i.test(i.name))return void toast("Choose a PDF drawing");const o=await _planLib();if(o){toast("Opening the drawing…");try{const e=await i.arrayBuffer(),r=await o.getDocument({data:new Uint8Array(e)}).promise;if(1===r.numPages)return void await _planAdd(r,1,t,i.name);window._planPick={doc:r,pages:r.numPages,name:i.name,target:t,chosen:{1:!0}},render()}catch(e){toast("That PDF could not be read — it may be password protected")}}},window.planTogglePage=function(e){const t=window._planPick;t&&(t.chosen[e]?delete t.chosen[e]:t.chosen[e]=!0,render())},window.planPickCancel=function(){window._planPick=null,render()},window.planPickConfirm=async function(){const e=window._planPick;if(!e)return;const t=Object.keys(e.chosen).map(Number).sort((e,t)=>e-t);if(t.length){window._planPick=null,render();for(const i of t)if(!await _planAdd(e.doc,i,e.target,e.name))break}else toast("Choose at least one page")},window.planDelete=function(e,t){const i=window[e];i&&(i.splice(t,1),render())},window.planCaption=function(e,t,i){const o=window[e];o&&o[t]&&(o[t].caption=i)},Object.assign(window,{PLAN_MAX:8,PLAN_WIDTH:2048,PLAN_THUMB_W:900,planBlockHTML,planPickerHTML,_rptPlanSheets,_planRenderPage,_planAdd});const SR_DOC_BUDGET=716800,SR_PLAN_REF_W=900,SR_PLAN_REF_Q=.55,SR_KINDS={pm:{label:"PM Report",state:["_pmMan","_pmManItems"],photos:"_pmRptPhotos",plans:"_pmRptPlans"},fm200:{label:"FM-200 Test",state:["_fm","_fmCyls","_fmChk"],photos:"_fmPhotos",plans:"_fmPlans"},tech:{label:"Technical Report",state:["_sr","_srDevs","_srChk","_srSubs","_srInt"],photos:"_srPhotos",plans:"_srPlans"},prog:{label:"Progress Report",state:["_pr","_prTasks","_prPeople"],photos:"_prPhotos",plans:"_prPlans"},project:{label:"Project Report",state:["_prj","_prjMilestones","_prjRisks"],photos:"_prjPhotos",plans:"_prjPlans"},ppr:{label:"Project Progress Report",state:["_ppr","_pprSystems","_pprDelays"],photos:"_pprPhotos",plans:"_pprPlans"},trg:{label:"Technical Reference Guide",state:["_trg"],photos:"_trgNoPhotos",plans:"_trgNoPlans"},pmx:{label:"Multi-System Maintenance Report",state:["_pmx","_pmxSystems"],photos:"_pmxPhotos",plans:"_pmxPlans"}};function _srShrink(e,t,i){return new Promise(o=>{try{const r=new Image;r.onload=()=>{try{let e=r.width,a=r.height;e>t&&(a=Math.round(a*(t/e)),e=t);const s=document.createElement("canvas");s.width=e,s.height=a,s.getContext("2d").drawImage(r,0,0,e,a),o(s.toDataURL("image/jpeg",i))}catch(e){o(null)}},r.onerror=()=>o(null),r.src=e}catch(e){o(null)}})}async function _srPackPhotos(e,t){const i=[];let o=0,r=0;for(const a of e||[]){const e=a&&a.data;if(!e)continue;let s=await _srShrink(e,640,.45);if(s&&s.length>122880&&(s=await _srShrink(e,480,.35)),!s){r++;continue}if(o+s.length>t){r++;continue}o+=s.length;const l={data:s,note:a.note||""};a.sys&&(l.sys=String(a.sys).slice(0,40)),a.caption&&(l.caption=String(a.caption).slice(0,300)),i.push(l)}return{photos:i,dropped:r,used:o}}function _srSnapshot(e){const t=SR_KINDS[e];if(!t)return null;const i={};return t.state.forEach(e=>{try{i[e]=JSON.parse(JSON.stringify(window[e]??null))}catch(t){i[e]=null}}),i}function _srTitleOf(e){const t=window[SR_KINDS[e].state[0]]||{};return[t.project||t.client||"",t.site||t.system||"",t.date||t.from||""].filter(Boolean).join(" — ")||SR_KINDS[e].label}function srSavedList(e){const t=(state.savedReports||[]).filter(t=>t.kind===e).slice().sort((e,t)=>String(t.savedAt||"").localeCompare(String(e.savedAt||""))),i=window._srEditId;return`<div class="card">\n    <div class="card-title">💾 Saved ${escapeHtml(SR_KINDS[e].label)}s ${t.length?`<span style="font-weight:400;color:var(--muted)">(${t.length})</span>`:""}</div>\n    ${t.length?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${t.slice(0,40).map(t=>`\n      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid ${i===t.id?"#C9A84C":"var(--line)"};border-radius:10px;background:${i===t.id?"rgba(201,168,76,.10)":"transparent"}">\n        <div style="flex:1;min-width:0">\n          <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.title||SR_KINDS[e].label)}</div>\n          <div style="font-size:11px;color:var(--muted)">${escapeHtml(String(t.savedAt||"").slice(0,16).replace("T"," "))}${t.savedBy?" · "+escapeHtml(t.savedBy):""}${t.photos&&t.photos.length?" · 📷 "+t.photos.length:""}${t.photosDropped?` · <span style="color:#E65100">${t.photosDropped} not stored</span>`:""}</div>\n        </div>\n        <button class="btn btn-sm btn-secondary" onclick="srOpenReport(${jsArg(t.id)})">Open</button>\n        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="srDeleteReport(${jsArg(t.id)})">×</button>\n      </div>`).join("")}</div>`:'<div style="color:var(--muted);font-size:13px;margin-top:6px">Nothing saved yet. Fill the form above and press Save.</div>'}\n  </div>`}function srSaveBar(e){const t=window._srEditId,i=(window[SR_KINDS[e].photos]||[]).length;return`<div class="card">\n    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">\n      <button class="btn" style="background:#2E7D32;color:#fff;border:none;font-weight:700" onclick="srSaveReport(${jsArg(e)},true)">💾 ${t?"Update":"Save"} report${i?` (with ${i} photo${i>1?"s":""})`:""}</button>\n      ${i?`<button class="btn btn-secondary" onclick="srSaveReport(${jsArg(e)},false)" title="Store the report only — much smaller">💾 Save without photos</button>`:""}\n      ${t?`<button class="btn btn-secondary" onclick="srNewReport(${jsArg(e)})">➕ Start a new one</button>`:""}\n    </div>\n    <div id="srDirtyFlag" style="display:${window._srDirty?"":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;background:rgba(230,81,0,.10);border:1px solid #E65100;color:#E65100;font-size:12px;font-weight:700">\n      ⚠ Unsaved changes — press Save, or they are lost when you leave this screen.\n    </div>\n    <div style="font-size:11px;color:var(--muted);margin-top:8px">\n      ${t?"You are editing a saved report — saving updates it in place.":"Saving stores this report and clears the form for the next one."}\n      Photos are compressed hard for storage, and site plans are kept only as small reference copies — the export you generate keeps the originals at full print quality.\n    </div>\n  </div>`}function renderPMReportTab(){if(!(isAdmin()||isHR()||hasCap("canExport")))return'<div class="card"><div class="empty">No access.</div></div>';const e=window._pmRptMode||"records";if("recs"===e&&"function"==typeof renderRecRegister)return _rptHero("📌","Recommendation Follow-up","What each maintenance report advised the client — quoted, approved and done","linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 60%,#C9A84C 160%)")+_pmModeSeg(e)+renderRecRegister();if("multi"===e&&"function"==typeof renderPmxForm)return _rptHero("🧰","Multi-System Maintenance Report","One report for every system on site — description, issues & recommendations per system","linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 55%,#E65100 140%)")+_pmModeSeg(e)+renderPmxForm();if("manual"===e)return _rptHero("🛠️","Preventive Maintenance Report","Manual report — type everything yourself, no records needed","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")+_pmModeSeg(e)+_pmManualLayout();const t=[...new Set((state.pmSchedules||[]).map(e=>(e.project||"").trim()).filter(Boolean))].sort(),i=(state.systemTypes||[]).slice().sort((e,t)=>(e.order||0)-(t.order||0));let o=(state.pmSchedules||[]).filter(e=>!1!==e.active);window._pmRptProj&&(o=o.filter(e=>(e.project||"").trim()===window._pmRptProj)),window._pmRptSys&&(o=o.filter(e=>_pmSysOf(e)===window._pmRptSys));let r=0;o.forEach(e=>(e.history||[]).forEach(e=>{e.initial||window._pmRptFrom&&String(e.date)<window._pmRptFrom||window._pmRptTo&&String(e.date)>window._pmRptTo||r++}));const a=o.filter(e=>pmDaysLeft(e)<0).length,s=window._pmRptPhotos||[];return`\n  ${_rptHero("🛠️","Preventive Maintenance Report","Branded PDF — scope, completed rounds, work description & photos","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")}\n  ${_pmModeSeg(e)}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Scope</div>\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field"><label>📁 Project</label>\n        <select onchange="window._pmRptProj=this.value;render()">\n          <option value="">— All projects —</option>\n          ${t.map(e=>`<option ${window._pmRptProj===e?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n        </select></div>\n      <div class="field"><label>🧩 System</label>\n        <select onchange="window._pmRptSys=this.value;render()">\n          <option value="">— All systems —</option>\n          ${i.map(e=>`<option ${window._pmRptSys===e.name?"selected":""}>${escapeHtml(e.name)}</option>`).join("")}\n        </select></div>\n      <div class="field"><label>From</label><input type="date" value="${window._pmRptFrom}" onchange="window._pmRptFrom=this.value;render()"></div>\n      <div class="field"><label>To</label><input type="date" value="${window._pmRptTo}" onchange="window._pmRptTo=this.value;render()"></div>\n    </div>\n    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">\n      <div style="flex:1;min-width:110px;border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:10px;background:var(--card,#fff)"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase">Schedules</div><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E5FA3">${o.length}</div></div>\n      <div style="flex:1;min-width:110px;border:1px solid var(--line);border-left:4px solid #2E7D32;border-radius:8px;padding:10px;background:var(--card,#fff)"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase">Rounds in period</div><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E7D32">${r}</div></div>\n      <div style="flex:1;min-width:110px;border:1px solid var(--line);border-left:4px solid #C62828;border-radius:8px;padding:10px;background:var(--card,#fff)"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase">Overdue</div><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#C62828">${a}</div></div>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Work Description</div>\n    ${narrField("_pmRptDesc",{ph:"What was performed in this maintenance round — cleaning, tests, replaced parts, findings… (appears in the PDF)",label:"Work description"})}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(optional · max 12 · embedded in the PDF)</span></div>\n    <input type="file" accept="image/*" multiple onchange="pmRptAddPhotos(this)" style="margin-top:8px">\n    ${"function"==typeof planBlockHTML?planBlockHTML("_pmRptPlans"):""}\n    ${s.length?`<div id="strip__pmRptPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">\n      ${s.map((e,t)=>`<div style="position:relative"><img src="${e.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_pmRptPhotos',${t})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="pmRptDelPhoto(${t})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}\n    </div>`:""}\n  </div>\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generatePMReport()">${_fmtIcon()} Generate PM Report (${_fmtName()})</button>\n  </div>`}function renderIncidentReportTab(){if(!(isAdmin()||isHR()||hasCap("canExport")))return'<div class="card"><div class="empty">No access.</div></div>';const e=window._incRptMode||"records";if("manual"===e)return _rptHero("🚨","Incident Report","Manual report — type everything yourself, no logged incident needed","linear-gradient(135deg,#7B1FA2 0%,#4A148C 100%)")+_rptModeSeg("_incRptMode",e)+_incManualLayout();let t=(state.incidents||[]).slice().sort((e,t)=>String(t.date||"").localeCompare(String(e.date||"")));const i=[...new Set(t.map(e=>(e.project||"").trim()).filter(Boolean))].sort(),o=[...new Set(t.map(e=>(e.system||"").trim()).filter(Boolean))].sort();window._incRptProj&&(t=t.filter(e=>(e.project||"").trim()===window._incRptProj)),window._incRptSys&&(t=t.filter(e=>(e.system||"").trim()===window._incRptSys)),window._incRptSel&&!t.some(e=>e.id===window._incRptSel)&&(window._incRptSel="");const r=t.find(e=>e.id===window._incRptSel)||null,a={Low:["#E8F5E9","#2E7D32"],Medium:["#FFF3E0","#E65100"],High:["#FDECEA","#C62828"],Critical:["#F3E5F5","#7B1FA2"]},s={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]};return`\n  ${_rptHero("🚨","Incident Report","Detailed branded PDF for any logged incident — info grid, actions & photos","linear-gradient(135deg,#7B1FA2 0%,#4A148C 100%)")}\n  ${_rptModeSeg("_incRptMode",e)}\n\n  ${0===(state.incidents||[]).length?'<div class="card"><div class="empty empty2"><span class="e-ic">🚨</span><div class="e-t">No incidents logged yet</div><div class="e-m">Log them in <strong>Database → Incidents</strong> first</div></div></div>':`\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Pick Incident</div>\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field"><label>📁 Project</label>\n        <select onchange="window._incRptProj=this.value;render()">\n          <option value="">— All —</option>\n          ${i.map(e=>`<option ${window._incRptProj===e?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n        </select></div>\n      <div class="field"><label>🧩 System</label>\n        <select onchange="window._incRptSys=this.value;render()">\n          <option value="">— All —</option>\n          ${o.map(e=>`<option ${window._incRptSys===e?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n        </select></div>\n      <div class="field" style="grid-column:1/-1"><label>Incident (${t.length})</label>\n        <select onchange="window._incRptSel=this.value;render()">\n          <option value="">— Select —</option>\n          ${t.map(e=>`<option value="${e.id}" ${window._incRptSel===e.id?"selected":""}>${fmtDate(e.date)} — ${escapeHtml(e.title)}${e.project?" · "+escapeHtml(e.project):""}</option>`).join("")}\n        </select></div>\n    </div>\n    ${r?`<div style="margin-top:12px;border:1.5px solid #C9A84C;border-radius:12px;padding:12px;background:var(--card,#fff)">\n      <div style="font-weight:700;font-size:14px;color:#1B3A6B">${escapeHtml(r.title)}</div>\n      <div style="margin:6px 0">\n        <span style="background:${(a[r.severity]||["#EEE","#555"])[0]};color:${(a[r.severity]||["#EEE","#555"])[1]};padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(r.severity||"—")}</span>\n        <span style="background:${(s[r.status]||["#EEE","#555"])[0]};color:${(s[r.status]||["#EEE","#555"])[1]};padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(r.status||"Open")}</span>\n        ${r.system?`<span style="background:#E0F2F1;color:#00695C;padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(r.system)}</span>`:""}\n      </div>\n      <div style="font-size:11px;color:var(--muted)">${fmtDate(r.date)}${r.time?" · "+r.time:""} · ${escapeHtml(r.project||"")}${r.area?" › "+escapeHtml(r.area):""}${r.site?" › "+escapeHtml(r.site):""}${r.deviceSerial?" · 📟 "+escapeHtml(r.deviceSerial):""} · 📷 ${(r.photos||[]).length}</div>\n    </div>`:""}\n  </div>\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateIncidentReport()">${_fmtIcon()} Generate Incident Report (${_fmtName()})</button>\n  </div>`}`}function _syncSel(e,t,i,o,r,a,s,l){const d=l||"";return a?`<div class="field"><label>${e}</label>\n    <div style="display:flex;gap:6px"><input value="${escapeHtml(r||"")}" oninput="${i}=this.value" placeholder="${s||"Type manually…"}" style="flex:1">\n    <button class="btn btn-sm btn-secondary" onclick="${o}=false;${i}='';${d}render()">↩</button></div></div>`:`<div class="field"><label>${e}</label>\n    <select onchange="if(this.value==='__other'){${o}=true;${i}='';}else{${i}=this.value;}${d}render()">\n      <option value="">— Select —</option>\n      ${t.map(e=>`<option value="${escapeHtml(e)}" ${r===e?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n      <option value="__other">✍️ Other — type manually…</option>\n    </select></div>`}window._srDirty=window._srDirty||!1,window.srMarkDirty=function(){if(window._srDirty)return;window._srDirty=!0;const e=document.getElementById("srDirtyFlag");e&&(e.style.display="")},window.srClearDirty=function(){window._srDirty=!1},window.srSaveReport=async function(e,t){if("trg"===e&&"function"==typeof trgSave)return trgSave();const i=SR_KINDS[e];if(!i)return void toast("Unknown report type");const o=_srSnapshot(e);if(!o)return void toast("Nothing to save");toast("Saving…");let r=[];const a=window[i.plans]||[];for(const e of a){let t=await _srShrink(e.data,900,.55);t&&t.length>163840&&(t=await _srShrink(e.data,640,.4)),t&&r.push({data:t,page:e.page,name:e.name||"",caption:e.caption||"",reference:!0,fullW:e.w||0,fullH:e.h||0})}let s=[],l=0;const d=(()=>{try{return JSON.stringify(o).length}catch(e){return 0}})();if(d>921600)return void toast("⚠ This report's text is too large to save — shorten the longest descriptions or imported tables");if(!1!==t){const e=r.reduce((e,t)=>e+(t.data?t.data.length:0),0),t=await _srPackPhotos(window[i.photos],Math.max(0,Math.min(Math.max(81920,716800-e),962560-e-d)));s=t.photos,l=t.dropped}else l=(window[i.photos]||[]).length;const p={id:window._srEditId||void 0,plans:r,plansAreReference:r.length>0,kind:e,kindLabel:i.label,title:_srTitleOf(e),state:o,photos:s,photosDropped:l,savedBy:state.profile&&(state.profile.employeeName||state.profile.email)||"",savedAt:(new Date).toISOString(),date:(window[i.state[0]]||{}).date||todayStr()};try{await fbSave("savedReports",p)}catch(e){return void toast("Save failed — nothing was changed")}window._srEditId=null,srClearDirty(),srNewReport(e),toast(l?`Report saved ✓ — ${l} photo${l>1?"s":""} not stored`:"Report saved ✓")},window.srNewReport=function(e){const t=SR_KINDS[e];if(t){t.state.forEach(e=>{const t=window[e];if(Array.isArray(t))window[e]=[];else if(t&&"object"==typeof t){const i={};Object.keys(t).forEach(e=>{const o=t[e];i[e]=Array.isArray(o)?[]:o&&"object"==typeof o?{}:"boolean"!=typeof o&&""}),window[e]=i}}),window[t.photos]=[],t.plans&&(window[t.plans]=[]),window._srEditId=null,render();try{window.scrollTo({top:0,behavior:"smooth"})}catch(e){try{window.scrollTo(0,0)}catch(e){}}}},window.srOpenReport=function(e){{const t=(state.savedReports||[]).find(t=>t.id===e);if(t&&"trg"===t.kind&&"function"==typeof trgOpen)return trgOpen(t)}const t=(state.savedReports||[]).find(t=>t.id===e);if(!t)return void toast("That report is no longer there");const i=SR_KINDS[t.kind];if(i){i.state.forEach(e=>{const i=t.state&&t.state[e];if(null!=i)try{window[e]=JSON.parse(JSON.stringify(i))}catch(e){}}),window[i.photos]=(t.photos||[]).map(e=>{const t={data:e.data,note:e.note||""};return e.sys&&(t.sys=e.sys),e.caption&&(t.caption=e.caption),t}),srClearDirty(),i.plans&&(window[i.plans]=(t.plans||[]).map(e=>({data:e.data,page:e.page||1,name:e.name||"",caption:e.caption||"",reference:!0,w:e.fullW||0,h:e.fullH||0}))),window._srEditId=t.id,render();try{window.scrollTo({top:0,behavior:"smooth"})}catch(e){}toast("Report opened — saving will update it")}else toast("Unknown report type")},window.srDeleteReport=async function(e){{const t=(state.savedReports||[]).find(t=>t.id===e);if(t&&"trg"===t.kind&&"function"==typeof _trgDeleteAssets){if(!confirm(`Delete "${t.title||"this guide"}" and all its pages? This cannot be undone.`))return;try{await _trgDeleteAssets(e),await fbDelete("savedReports",e),window._srEditId===e&&(window._srEditId=null),render(),toast("Guide deleted")}catch(e){toast("Could not delete that guide")}return}}const t=(state.savedReports||[]).find(t=>t.id===e);if(t&&confirm(`Delete "${t.title||t.kindLabel}"? This cannot be undone.`))try{await fbDelete("savedReports",e),window._srEditId===e&&(window._srEditId=null),render(),toast("Report deleted")}catch(e){toast("Could not delete that report")}},Object.assign(window,{SR_KINDS,srSavedList,srSaveBar,_srPackPhotos,_srSnapshot}),Object.assign(window,{renderPMReportTab,renderIncidentReportTab}),window._pmRptMode=window._pmRptMode||"records",window._incRptMode=window._incRptMode||"records",window._pmMan=window._pmMan||{project:"",system:"",from:"",to:"",desc:""},window._pmManItems=window._pmManItems||[],window._incMan=window._incMan||{title:"",date:"",time:"",project:"",area:"",site:"",system:"",device:"",severity:"Medium",status:"Resolved",startDate:"",endDate:"",reportedBy:"",description:"",actionTaken:""},window._incManPhotos=window._incManPhotos||[],window.pmManAddItem=function(){window._pmManItems.push({date:today(),text:"",by:""}),render()},window.pmManDelItem=function(e){window._pmManItems.splice(e,1),render()},window.incManAddPhotos=async function(e){try{const t=Array.from(e.files||[]);e.value="";for(const e of t){if(window._incManPhotos.length>=6){toast("Max 6 photos");break}const t=await compressImage(e,1024,.6),i=base64SizeKB(t);i>500?toast(`Image too large (${i} KB). Skipped.`):window._incManPhotos.push({data:t,sizeKB:i})}render()}catch(e){toast("Photo error: "+(e.message||"failed"))}},window.incManDelPhoto=function(e){photoStripDelete("_incManPhotos","incManDelPhoto",e,88,66)};const _projNames=()=>(state.projects||[]).map(e=>(e.name||"").trim()).filter(Boolean).sort(),_sysNames=()=>(state.systemTypes||[]).slice().sort((e,t)=>(e.order||0)-(t.order||0)).map(e=>e.name),_mfield=(e,t,i,o,r)=>`<div class="field"><label>${e}</label>\n  <input type="${r||"text"}" value="${escapeHtml(i||"")}" ${r?"onchange":"oninput"}="${t}=this.value${r?";render()":""}" placeholder="${o||""}"></div>`;function _pmManualLayout(){const e=window._pmMan,t=window._pmManItems,i=window._pmRptPhotos||[];return`\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Details</div>\n    <div class="form-grid" style="margin-top:10px">\n      ${_syncSel("📁 Project",_projNames(),"window._pmMan.project","window._pmMan.projectOther",e.project,e.projectOther,"e.g. Asiacell SLA")}\n      ${_syncSel("🧩 System",_sysNames(),"window._pmMan.system","window._pmMan.systemOther",e.system,e.systemOther,"e.g. CCTV")}\n      ${_mfield("From","window._pmMan.from",e.from,"","date")}\n      ${_mfield("To","window._pmMan.to",e.to,"","date")}\n    </div>\n  </div>\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Maintenance Works <span style="font-size:10px;color:var(--muted);font-weight:500">(${t.length})</span></div>\n    ${t.map((e,t)=>`<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap">\n      <input type="date" value="${e.date||""}" onchange="window._pmManItems[${t}].date=this.value" style="width:135px">\n      <input value="${escapeHtml(e.text||"")}" oninput="window._pmManItems[${t}].text=this.value" placeholder="Work performed…" style="flex:2;min-width:150px">\n      <input value="${escapeHtml(e.by||"")}" oninput="window._pmManItems[${t}].by=this.value" placeholder="By" style="flex:1;min-width:90px">\n      <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="pmManDelItem(${t})">×</button>\n    </div>`).join("")}\n    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="pmManAddItem()">+ Add work item</button>\n  </div>\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Description</div>\n    ${narrField("_pmMan.desc",{ph:"Overall summary — findings, recommendations… (appears in the PDF)",label:"Description",dirty:!0})}\n  </div>\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>\n    <input type="file" accept="image/*" multiple onchange="pmRptAddPhotos(this)" style="margin-top:8px">\n    ${"function"==typeof planBlockHTML?planBlockHTML("_pmRptPlans"):""}\n    ${i.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">\n      ${i.map((e,t)=>`<div style="position:relative"><img src="${e.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_pmRptPhotos',${t})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="pmRptDelPhoto(${t})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}\n    </div>`:""}\n  </div>\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generatePMReport()">${_fmtIcon()} Generate PM Report (${_fmtName()})</button>\n  </div>\n  ${"function"==typeof srSaveBar?srSaveBar("pm"):""}\n  ${"function"==typeof srSavedList?srSavedList("pm"):""}`}function _incManualLayout(){const e=window._incMan,t=window._incManPhotos;return`\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Incident Details</div>\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field" style="grid-column:1/-1"><label>Title <span class="req">*</span></label>\n        <input value="${escapeHtml(e.title||"")}" oninput="window._incMan.title=this.value" placeholder="e.g. CCTV camera 12 offline"></div>\n      ${_mfield("📅 Incident date","window._incMan.date",e.date,"","date")}\n      ${_mfield("🕐 Time","window._incMan.time",e.time,"","time")}\n      ${_syncSel("📁 Project",_projNames(),"window._incMan.project","window._incMan.projectOther",e.project,e.projectOther,"Project name","window._incMan.area='';window._incMan.site='';window._incMan.device='';")}\n      ${_syncSel("🧩 System",_sysNames(),"window._incMan.system","window._incMan.systemOther",e.system,e.systemOther,"e.g. Fire Alarm","window._incMan.device='';")}\n      ${(()=>{if(e.projectOther||!e.project)return _mfield("🗺️ Area","window._incMan.area",e.area,"optional")+_mfield("📍 Site","window._incMan.site",e.site,"optional")+_mfield("📟 Device","window._incMan.device",e.device,"name / model / serial — optional");const t=(state.projects||[]).find(t=>(t.name||"").trim()===e.project),i=t?getProjectAreas(t).filter(e=>!1!==e.active):[],o=i.find(t=>t.name===e.area),r=(o?.sites||[]).filter(e=>!1!==e.active),a=(state.devices||[]).filter(t=>!((t.project||"").trim()!==e.project||e.area&&t.area!==e.area||e.site&&t.site!==e.site||e.system&&t.system&&t.system!==e.system));let s="";return s+=i.length?_syncSel("🗺️ Area",i.map(e=>e.name),"window._incMan.area","window._incMan.areaOther",e.area,e.areaOther,"optional","window._incMan.site='';window._incMan.device='';"):_mfield("🗺️ Area","window._incMan.area",e.area,"optional"),s+=!e.areaOther&&r.length?_syncSel("📍 Site",r.map(e=>e.name),"window._incMan.site","window._incMan.siteOther",e.site,e.siteOther,"optional","window._incMan.device='';"):_mfield("📍 Site","window._incMan.site",e.site,"optional"),s+=a.length?_syncSel("📟 Device ("+a.length+" in scope)",a.map(e=>[e.deviceName,e.model,e.serialNumber].filter(Boolean).join(" · ")),"window._incMan.device","window._incMan.deviceOther",e.device,e.deviceOther,"name / model / serial"):_mfield("📟 Device","window._incMan.device",e.device,"name / model / serial — optional"),s})()}\n      <div class="field"><label>⚠️ Severity</label>\n        <select onchange="window._incMan.severity=this.value">${["Low","Medium","High","Critical"].map(t=>`<option ${e.severity===t?"selected":""}>${t}</option>`).join("")}</select></div>\n      <div class="field"><label>📊 Status</label>\n        <select onchange="window._incMan.status=this.value">${["Open","Investigating","Resolved","Closed"].map(t=>`<option ${e.status===t?"selected":""}>${t}</option>`).join("")}</select></div>\n      ${_mfield("▶️ Work started","window._incMan.startDate",e.startDate,"","date")}\n      ${_mfield("⏹ Work finished","window._incMan.endDate",e.endDate,"","date")}\n      ${_mfield("👤 Reported by","window._incMan.reportedBy",e.reportedBy,"optional")}\n      <div class="field" style="grid-column:1/-1"><label>📝 Description</label>\n        ${narrField("_incMan.description",{ph:"What happened…",label:"Description"})}</div>\n      <div class="field" style="grid-column:1/-1"><label>🛠️ Action taken</label>\n        ${narrField("_incMan.actionTaken",{ph:"Diagnosis, fix…",label:"Action taken"})}</div>\n      <div class="field" style="grid-column:1/-1"><label>📷 Photos <span style="font-size:10px;color:var(--muted)">(max 6)</span></label>\n        <input type="file" accept="image/*" multiple onchange="incManAddPhotos(this)">\n        ${t.length?`<div id="strip__incManPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">\n          ${t.map((e,t)=>`<div style="position:relative"><img src="${e.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_incManPhotos',${t})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="incManDelPhoto(${t})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}\n        </div>`:""}\n      </div>\n    </div>\n  </div>\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateIncidentReport()">${_fmtIcon()} Generate Incident Report (${_fmtName()})</button>\n  </div>`}Object.assign(window,{_pmManualLayout,_incManualLayout}),window._fmView=window._fmView||"refill",window._fm=window._fm||{client:"",clientOther:!1,project:"",site:"",date:"",system:"FM-200 (HFC-227ea)",technician:"",notes:"",time:"",reference:"",representative:"",panelMfr:"",panelModel:"",cylModel:"",agentWt:"",installDate:"",resultText:"",engName:"",repName:"",repTitle:"IT Manager"},window._fmCyls=window._fmCyls||[],window._fmPhotos=window._fmPhotos||[],window._fmPlans=window._fmPlans||[];const FM_CHK_ITEMS=[["c01","Cylinder tight mounted to the wall"],["c02","Cylinder's pressure within the normal range"],["c03","Cylinder & pipes inspection for damage or leakage areas"],["c04","Detectors status — exposed to dust or moisture"],["c05","Mains fail test"],["c06","Battery fail test"],["c07","Zone 1 detectors test"],["c08","Zone 2 detectors test"],["c09","Manual release test"],["c10","Manual abort test"],["c11","Alarm sounders test"],["c12","Cylinder valve activation test"]];window._fmChk=window._fmChk||{},FM_CHK_ITEMS.forEach(([e])=>{window._fmChk[e]||(window._fmChk[e]={s:"Pass",r:""})}),window.fmAddCyl=function(){window._fmCyls.push({serial:"",type:"",capL:"",tare:"",gross:"",press:"",mfg:"",hydro:"",result:"Refilled"}),render()},window.fmCylCalc=function(e){const t=document.getElementById("fm_cyl_"+e),i=(window._fmCyls||[])[e];if(!t||!i)return void render();const o=_fmNet(i),r=_fmDens(i);t.textContent=" 🧯 CYLINDER "+(e+1)+(""!==o?" · net "+o+" kg"+(""!==r?" · "+r+" kg/L":""):"")},window.fmDelCyl=function(e){window._fmCyls.splice(e,1),render()},window.fmAddPhotos=async function(e){try{const t=Array.from(e.files||[]);e.value="";for(const e of t){if(window._fmPhotos.length>=photoMax()){toast(`Up to ${photoMax()} photos`);break}const t=await compressImage(e,1024,.6),i=base64SizeKB(t);i>500?toast(`Image too large (${i} KB). Skipped.`):window._fmPhotos.push({data:t,sizeKB:i})}render()}catch(e){toast("Photo error: "+(e.message||"failed"))}},window.fmDelPhoto=function(e){photoStripDelete("_fmPhotos","fmDelPhoto",e,88,66)};const _fmNet=e=>{const t=parseFloat(e.gross),i=parseFloat(e.tare);return isFinite(t)&&isFinite(i)?+(t-i).toFixed(2):""},_fmDens=e=>{const t=parseFloat(_fmNet(e)),i=parseFloat(e.capL);return isFinite(t)&&isFinite(i)&&i>0?+(t/i).toFixed(3):""};function _fmCylsEditor(){const e=window._fmCyls;return`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Cylinders <span style="font-size:10px;color:var(--muted);font-weight:500">(${e.length}) · net agent & fill density auto-computed</span></div>\n    ${e.map((e,t)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;background:var(--card,#fff)">\n      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">\n        <span id="fm_cyl_${t}" style="font-size:11px;font-weight:700;color:#B71C1C">🧯 CYLINDER ${t+1}${""!==_fmNet(e)?` · net ${_fmNet(e)} kg${""!==_fmDens(e)?` · ${_fmDens(e)} kg/L`:""}`:""}</span>\n        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="fmDelCyl(${t})">×</button>\n      </div>\n      <div class="form-grid">\n        <div class="field"><label>Serial No.</label><input value="${escapeHtml(e.serial||"")}" oninput="window._fmCyls[${t}].serial=this.value"></div>\n        <div class="field"><label>Type / Model</label><input value="${escapeHtml(e.type||"")}" oninput="window._fmCyls[${t}].type=this.value" placeholder="e.g. 106L welded"></div>\n        <div class="field"><label>Capacity (L)</label><input type="number" step="0.1" value="${e.capL||""}" oninput="window._fmCyls[${t}].capL=this.value"></div>\n        <div class="field"><label>Tare wt (kg)</label><input type="number" step="0.01" value="${e.tare||""}" onchange="window._fmCyls[${t}].tare=this.value;fmCylCalc(${t})"></div>\n        <div class="field"><label>Gross wt (kg)</label><input type="number" step="0.01" value="${e.gross||""}" onchange="window._fmCyls[${t}].gross=this.value;fmCylCalc(${t})"></div>\n        <div class="field"><label>Pressure @20°C (bar)</label><input type="number" step="0.1" value="${e.press||""}" oninput="window._fmCyls[${t}].press=this.value" placeholder="e.g. 25"></div>\n        <div class="field"><label>Mfg date</label><input type="date" value="${e.mfg||""}" onchange="window._fmCyls[${t}].mfg=this.value"></div>\n        <div class="field"><label>Hydro test date</label><input type="date" value="${e.hydro||""}" onchange="window._fmCyls[${t}].hydro=this.value"></div>\n        <div class="field"><label>Result</label><select onchange="window._fmCyls[${t}].result=this.value">\n          ${["Refilled","Topped up","Pressure adjusted","Passed — no action","Replaced","Sent for hydro test"].map(t=>`<option ${e.result===t?"selected":""}>${t}</option>`).join("")}\n        </select></div>\n      </div>\n    </div>`).join("")}\n    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="fmAddCyl()">+ Add cylinder</button>\n  </div>`}function renderFM200Section(){const e=window._fm,t=window._fmView,i=(state.clients||[]).map(e=>e.name).filter(Boolean).sort(),o=window._fmPhotos;return`\n  ${_rptHero("🧯","FM-200 Reports","Clean agent (HFC-227ea) — per NFPA 2001 & ISO 14520","linear-gradient(135deg,#B71C1C 0%,#7F0000 100%)")}\n  <div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px">\n    <button class="btn ${"refill"===t?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._fmView='refill';render()">⛽ Refilling Report</button>\n    <button class="btn ${"test"===t?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._fmView='test';render()">🧪 Test Report</button>\n  </div></div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> General Information</div>\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field"><label>👤 Client</label>\n        ${e.clientOther?`<div style="display:flex;gap:6px"><input value="${escapeHtml(e.client||"")}" oninput="window._fm.client=this.value" placeholder="Client name…" style="flex:1"><button class="btn btn-sm btn-secondary" onclick="window._fm.clientOther=false;window._fm.client='';render()">↩</button></div>`:`<select onchange="if(this.value==='__other'){window._fm.clientOther=true;window._fm.client='';}else{window._fm.client=this.value;}render()">\n              <option value="">— Select —</option>\n              ${i.map(t=>`<option ${e.client===t?"selected":""}>${escapeHtml(t)}</option>`).join("")}\n              <option value="__other">✍️ Other — type manually…</option>\n            </select>`}\n      </div>\n      ${_syncSel("📁 Project / Facility",_projNames(),"window._fm.project","window._fm.projectOther",e.project,e.projectOther,"Project / facility name","window._fm.site='';")}\n      ${(()=>{if(e.projectOther||!e.project)return`<div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(e.site||"")}" oninput="window._fm.site=this.value" placeholder="e.g. Server Room B1"></div>`;const t=(state.projects||[]).find(t=>(t.name||"").trim()===e.project),i=(t?getProjectAreas(t).filter(e=>!1!==e.active):[]).flatMap(e=>{const t=(e.sites||[]).filter(e=>!1!==e.active);return t.length?t.map(t=>[e.name,t.name].filter(Boolean).join(" › ")):[e.name]});return i.length?_syncSel("📍 Site / Room",i,"window._fm.site","window._fm.siteOther",e.site,e.siteOther,"e.g. Server Room B1"):`<div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(e.site||"")}" oninput="window._fm.site=this.value" placeholder="e.g. Server Room B1"></div>`})()}\n      <div class="field"><label>📅 Date</label><input type="date" value="${e.date||""}" onchange="window._fm.date=this.value"></div>\n      <div class="field"><label>🧯 System</label><input value="${escapeHtml(e.system||"")}" oninput="window._fm.system=this.value"></div>\n      <div class="field"><label>👷 Technician</label><input value="${escapeHtml(e.technician||"")}" oninput="window._fm.technician=this.value"></div>\n    </div>\n  </div>\n\n  ${_fmCylsEditor()}\n\n  ${"test"===t?`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> System Information</div>\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field"><label>Panel Manufacturer</label><input value="${escapeHtml(e.panelMfr||"")}" oninput="window._fm.panelMfr=this.value" placeholder="e.g. UK"></div>\n      <div class="field"><label>Model</label><input value="${escapeHtml(e.panelModel||"")}" oninput="window._fm.panelModel=this.value" placeholder="e.g. Zeta premier EX Pro"></div>\n      <div class="field"><label>Cylinder Model</label><input value="${escapeHtml(e.cylModel||"")}" oninput="window._fm.cylModel=this.value" placeholder="e.g. AKRONEX"></div>\n      <div class="field"><label>FM200 Clean Agent Weight</label><input value="${escapeHtml(e.agentWt||"")}" oninput="window._fm.agentWt=this.value" placeholder="e.g. 20 Kg"></div>\n      <div class="field"><label>Installation Date</label><input type="date" value="${e.installDate||""}" onchange="window._fm.installDate=this.value"></div>\n      ${_refField("window._fm.reference",e.reference)}\n      <div class="field"><label>🕐 Test Time</label><input type="time" value="${e.time||""}" onchange="window._fm.time=this.value"></div>\n      <div class="field"><label>👤 Client Representative</label><input value="${escapeHtml(e.representative||"")}" oninput="window._fm.representative=this.value"></div>\n    </div>\n  </div>\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Check List Report</div>\n    ${FM_CHK_ITEMS.map(([e,t],i)=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">\n      <div style="width:26px;font-size:11px;font-weight:700;color:var(--muted)">${String(i+1).padStart(2,"0")}</div>\n      <div style="flex:2;min-width:180px;font-size:12px">${t}</div>\n      <div style="display:flex;gap:4px">\n        <button class="btn btn-sm ${"Pass"===window._fmChk[e].s?"":"btn-secondary"}" style="${"Pass"===window._fmChk[e].s?"background:#2E7D32;color:#fff;border:none;":""}font-weight:700" onclick="window._fmChk['${e}'].s='Pass';render()">PASS</button>\n        <button class="btn btn-sm ${"Fail"===window._fmChk[e].s?"":"btn-secondary"}" style="${"Fail"===window._fmChk[e].s?"background:#C62828;color:#fff;border:none;":""}font-weight:700" onclick="window._fmChk['${e}'].s='Fail';render()">FAIL</button>\n      </div>\n    </div>`).join("")}\n  </div>\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> Result of Test</div>\n    ${narrField("_fm.resultText",{ph:"e.g. System health for the FM200 infrastructure is verified as optimal. No trouble states, discharge events, or system degradation have been logged…",label:"Result of test",dirty:!0})}\n  </div>\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">06</span> Report Approval</div>\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field"><label>EJAF Engineer name</label><input value="${escapeHtml(e.engName||"")}" oninput="window._fm.engName=this.value" placeholder="Eng. …"></div>\n      <div class="field"><label>Client approver name</label><input value="${escapeHtml(e.repName||"")}" oninput="window._fm.repName=this.value" placeholder="Mr. …"></div>\n      <div class="field"><label>Client approver title</label><input value="${escapeHtml(e.repTitle||"")}" oninput="window._fm.repTitle=this.value" placeholder="e.g. IT Manager"></div>\n    </div>\n    ${signaturePad("fm_eng","EJAF engineer signature","The engineer signs here")}\n    ${signaturePad("fm_rep","Client signature","Hand the device to the client representative")}\n  </div>`:""}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${"test"===t?"07":"03"}</span> Notes / Recommendations</div>\n    ${narrField("_fm.notes",{ph:"Observations, recommendations… (appears in the PDF)",label:"Notes / recommendations",dirty:!0})}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${"test"===t?"08":"04"}</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>\n    <input type="file" accept="image/*" multiple onchange="fmAddPhotos(this)" style="margin-top:8px">\n    ${"function"==typeof planBlockHTML?planBlockHTML("_fmPlans"):""}\n    ${o.length?`<div id="strip__fmPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">\n      ${o.map((e,t)=>`<div style="position:relative"><img src="${e.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_fmPhotos',${t})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="fmDelPhoto(${t})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}\n    </div>`:""}\n  </div>\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="${"test"===t?"generateFM200Test()":"generateFM200Refill()"}">${_fmtIcon()} Generate ${"test"===t?"Test":"Refilling"} Report (${_fmtName()})</button>\n  </div>\n  ${"function"==typeof srSaveBar?srSaveBar("fm200"):""}\n  ${"function"==typeof srSavedList?srSavedList("fm200"):""}`}const _fmPrintBar='<div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n  📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>\n  <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n  <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n</div>';function _srIntState(e){return window._srInt[e]||(window._srInt[e]={s:"Pass",r:""}),window._srInt[e]}function _srBlocks(e){if(!e.multi)return[{key:e.id,name:e.name,icon:e.icon,color:e.color,items:getSysCheckItems(e.id)}];return window._srSubs.map(e=>elvSub(e)).filter(Boolean).map(e=>({key:e.id,name:e.name,icon:e.icon,color:e.color,items:getSysCheckItems(e.id)})).concat([{key:e.id,name:"Common Infrastructure & Integration",icon:e.icon,color:e.color,items:getSysCheckItems(e.id)}])}function _srChkState(e,t){return window._srChk[e]=window._srChk[e]||{},window._srChk[e][t]||(window._srChk[e][t]={s:"Pass",r:""}),window._srChk[e][t]}function srCount(e){const t=document.getElementById("sr_cnt_"+e);if(!t)return;const i=getSysCheckItems(e),o=i.filter((t,i)=>"Fail"===_srChkState(e,i).s).length;t.textContent="("+i.length+(o?" · "+o+" failed":"")+")"}function _srPillList(){return SYS_TEMPLATES.map(e=>({id:e.id,ic:e.icon,lb:e.short})).concat([{id:"daily",ic:"📅",lb:"Daily"},{id:"weekly",ic:"📆",lb:"Weekly"},{id:"project",ic:"📋",lb:"Project"},{id:"ppr",ic:"📈",lb:"Progress Rpt"},{id:"trg",ic:"📘",lb:"Tech Guide"}])}function _srPillGroups(){const e=_srPillList(),t=["daily","weekly","project","ppr"],i=["trg"];return[{caption:"System inspection & test reports",pills:e.filter(e=>!t.includes(e.id)&&!i.includes(e.id))},{caption:"Project & period reports",pills:e.filter(e=>t.includes(e.id))},{caption:"Reference documents",pills:e.filter(e=>i.includes(e.id))}]}function _srPillsGrouped(){return _srPillGroups().map(e=>`\n    <div style="font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin:10px 2px 4px">${escapeHtml(e.caption)}</div>\n    ${_pills("_srTpl",e.pills)}`).join("")}function renderSystemReports(){if(!(isAdmin()||isHR()||hasCap("canExport")))return'<div class="card"><div class="empty">No access.</div></div>';if("daily"===window._srTpl||"weekly"===window._srTpl)return _srPillsGrouped()+renderProgressReport(window._srTpl);if("project"===window._srTpl)return _srPillsGrouped()+renderProjectReport();if("trg"===window._srTpl)return _srPillsGrouped()+renderTechRefGuide();if("ppr"===window._srTpl)return _srPillsGrouped()+renderProjectProgressReport();const e=sysTemplate(window._srTpl),t=window._sr,i=window._srMode,o=(state.clients||[]).map(e=>e.name).filter(Boolean).sort(),r=(state.projects||[]).map(e=>(e.name||"").trim()).filter(Boolean).sort(),a=(state.projects||[]).find(e=>(e.name||"").trim()===t.project),s=a?getProjectAreas(a).filter(e=>!1!==e.active).flatMap(e=>{const t=(e.sites||[]).filter(e=>!1!==e.active);return t.length?t.map(t=>[e.name,t.name].filter(Boolean).join(" › ")):[e.name]}):[],l=_srBlocks(e),d=(l.reduce((e,t)=>e+t.items.filter((e,i)=>"Fail"===_srChkState(t.key,i).s).length,0),e.multi?elvInterfaces(window._srSubs):[]),p=(()=>{let e=0;return()=>String(++e).padStart(2,"0")})();return`\n  ${_srPillsGrouped()}\n  ${_rptHero(e.icon,e.name,"Inspection & Test Report","linear-gradient(135deg,"+e.color+" 0%,#1B2A33 100%)")}\n  <div class="card" style="padding:10px 12px">\n    <div style="display:flex;gap:6px">\n      <button class="btn ${"manual"!==i?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._srMode='records';render()">📊 From records</button>\n      <button class="btn ${"manual"===i?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._srMode='manual';render()">✍️ Manual</button>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> General Information</div>\n    <div class="form-grid" style="margin-top:10px">\n      ${_syncSel("👤 Client",o,"window._sr.client","window._sr.clientOther",t.client,t.clientOther,"Client name")}\n      ${"manual"===i?`<div class="field"><label>📁 Project / Facility</label><input value="${escapeHtml(t.project||"")}" oninput="window._sr.project=this.value"></div>\n           <div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(t.site||"")}" oninput="window._sr.site=this.value"></div>`:_syncSel("📁 Project / Facility",r,"window._sr.project","window._sr.projectOther",t.project,t.projectOther,"Project","window._sr.site='';")+(s.length&&!t.projectOther?_syncSel("📍 Site / Room",s,"window._sr.site","window._sr.siteOther",t.site,t.siteOther,"Site"):`<div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(t.site||"")}" oninput="window._sr.site=this.value"></div>`)}\n      <div class="field"><label>📅 Date</label><input type="date" value="${t.date||""}" onchange="window._sr.date=this.value"></div>\n      <div class="field"><label>🕐 Time</label><input type="time" value="${t.time||""}" onchange="window._sr.time=this.value"></div>\n      ${_refField("window._sr.reference",t.reference)}\n      <div class="field"><label>👤 Client Representative</label><input value="${escapeHtml(t.representative||"")}" oninput="window._sr.representative=this.value"></div>\n      <div class="field"><label>👷 Technician</label><input value="${escapeHtml(t.technician||"")}" oninput="window._sr.technician=this.value"></div>\n    </div>\n  </div>\n\n  ${e.multi?`<div class="card" style="border:2px solid ${e.color}">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> Sub-systems in Scope <span style="font-size:10px;color:var(--muted);font-weight:500">(${window._srSubs.length} selected)</span></div>\n    <p style="font-size:11px;color:var(--muted);margin:8px 0 10px;line-height:1.6">Everything you tick is inspected and printed as its own section. Anything left unticked is <strong>outside the scope</strong> of this report.</p>\n    <div style="display:flex;gap:6px;flex-wrap:wrap">\n      ${ELV_SUBS.map(e=>{const t=window._srSubs.includes(e.id);return`<button class="btn btn-sm ${t?"":"btn-secondary"}" style="${t?`background:${e.color};color:#fff;border:none;`:""}font-weight:700;font-size:11px" onclick="srToggleSub('${e.id}')">${t?"✓ ":""}${e.icon} ${escapeHtml(e.name.split(" / ")[0])}${e.sup?" · sup":""}</button>`}).join("")}\n    </div>\n    <div style="display:flex;gap:6px;margin-top:10px">\n      <button class="btn btn-sm btn-secondary" onclick="srAllSubs(true)">Select all</button>\n      ${window._srSubs.length?'<button class="btn btn-sm btn-secondary" onclick="srAllSubs(false)">Clear</button>':""}\n    </div>\n    ${window._srSubs.length?"":'<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">Nothing selected yet — only the common infrastructure checklist will print. Tick the sub-systems this visit covered.</div>'}\n    ${window._srSubs.some(e=>(elvSub(e)||{}).sup)?'<div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6">ℹ️ Items marked <strong>sup</strong> (UPS, master clock) are supporting infrastructure rather than ELV disciplines — they print under <em>Supporting Services</em> in the scope table.</div>':""}\n  </div>`:""}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> ${e.multi?"Integration Platform":"System Information"}</div>\n    <div class="form-grid" style="margin-top:10px">\n      ${e.fields.map(e=>`<div class="field"><label>${escapeHtml(e.l)}</label>\n        <input value="${escapeHtml((t.fields||{})[e.k]||"")}" oninput="window._sr.fields['${e.k}']=this.value"></div>`).join("")}\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> Device Inventory & Results <span style="font-size:10px;color:var(--muted);font-weight:500">(${window._srDevs.length})</span></div>\n    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">\n      ${"manual"!==i?`<button class="btn btn-sm" style="background:${e.color};color:#fff;border:none;font-weight:700" onclick="srLoadDevices()">⬇ Load from Assets</button>`:""}\n      <button class="btn btn-sm btn-secondary" onclick="srAddDev()">+ Add device</button>\n      ${window._srDevs.length?'<button class="btn btn-sm btn-secondary" onclick="window._srDevs=[];render()">Clear</button>':""}\n    </div>\n    ${window._srDevs.map((t,i)=>`<div style="border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:8px;background:var(--card,#fff)">\n      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">\n        <span id="sr_dev_${i}" style="font-size:10px;font-weight:700;color:${e.multi&&elvSub(t.sub)?elvSub(t.sub).color:e.color}">${e.multi&&elvSub(t.sub)?elvSub(t.sub).icon:e.icon} DEVICE ${i+1}${e.multi&&elvSub(t.sub)?` · ${escapeHtml(elvSub(t.sub).name.split(" / ")[0])}`:""}</span>\n        <div style="display:flex;gap:4px;align-items:center">\n          ${statPills(t.result,`srSetDev(${i},'__V__',__EL__)`)}\n          <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="srDelDev(${i})">×</button>\n        </div>\n      </div>\n      <div class="form-grid">\n        <div class="field"><label>Name</label><input value="${escapeHtml(t.name||"")}" oninput="window._srDevs[${i}].name=this.value"></div>\n        <div class="field"><label>Model</label><input value="${escapeHtml(t.model||"")}" oninput="window._srDevs[${i}].model=this.value"></div>\n        <div class="field"><label>Serial</label><input value="${escapeHtml(t.serial||"")}" oninput="window._srDevs[${i}].serial=this.value"></div>\n        <div class="field"><label>Location</label><input value="${escapeHtml(t.location||"")}" oninput="window._srDevs[${i}].location=this.value"></div>\n        ${e.multi?`<div class="field"><label>Sub-system</label><select onchange="srSetDevSub(${i},this.value)">\n          <option value="">— unassigned —</option>\n          ${ELV_SUBS.map(e=>`<option value="${e.id}" ${t.sub===e.id?"selected":""}>${e.icon} ${escapeHtml(e.name)}</option>`).join("")}\n        </select></div>`:""}\n        <div class="field" style="grid-column:1/-1"><label>Remarks</label><input value="${escapeHtml(t.remark||"")}" oninput="window._srDevs[${i}].remark=this.value"></div>\n      </div>\n    </div>`).join("")}\n  </div>\n\n  ${l.map(t=>{const i=t.items.filter((e,i)=>"Fail"===_srChkState(t.key,i).s).length;return`<div class="card"${e.multi?` style="border-left:4px solid ${t.color}"`:""}>\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> ${e.multi?`${t.icon} ${escapeHtml(t.name)}`:"Inspection Check List"} <span id="sr_cnt_${t.key}" style="font-size:10px;color:var(--muted);font-weight:500">(${t.items.length}${i?` · ${i} failed`:""})</span></div>\n    ${t.items.map((e,i)=>{const o=_srChkState(t.key,i);return`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)">\n        <span style="font-size:10px;font-weight:700;color:var(--muted);min-width:22px">${String(i+1).padStart(2,"0")}</span>\n        <span style="flex:2;min-width:170px;font-size:12px">${escapeHtml(e)}</span>\n        ${statPills(o.s,`srSetChk('${t.key}',${i},'__V__',__EL__)`)}\n        <input value="${escapeHtml(o.r||"")}" oninput="srSetChkRemark('${t.key}',${i},this.value)" placeholder="Remarks" style="flex:1;min-width:120px">\n      </div>`}).join("")}\n    <p style="font-size:10px;color:var(--muted);margin-top:10px">Per ${escapeHtml(String(chkGroup(t.key).standards||"").split("·")[0].replace(/\s*\(.*/,"").trim())} — edit in <strong>Technical Classifications → Check Lists</strong>.</p>\n  </div>`}).join("")}\n\n  ${e.multi?`<div class="card" style="border-left:4px solid ${e.color}">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> 🔗 Integration Verification Matrix <span style="font-size:10px;color:var(--muted);font-weight:500">(${d.length+window._srIntX.length})</span></div>\n    <p style="font-size:11px;color:var(--muted);margin:8px 0 4px;line-height:1.6">Interfaces appear automatically when <strong>both</strong> sides are in scope — this is the cause &amp; effect verification an auditor looks for.</p>\n    ${d.length||window._srIntX.length?"":'<div style="background:#F5F8FC;border:1px dashed var(--line);border-radius:8px;padding:11px;margin-top:8px;font-size:11px;color:var(--muted);line-height:1.6">Select two or more related sub-systems above and their interfaces will be listed here.</div>'}\n    ${d.map(e=>{const t=e.a+">"+e.b,i=_srIntState(t),o=elvSub(e.a),r=elvSub(e.b);return`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)">\n        <span style="font-size:12px;min-width:52px;font-weight:700">${o.icon}→${r.icon}</span>\n        <span style="flex:2;min-width:170px;font-size:12px">${escapeHtml(e.d)}</span>\n        ${statPills(i.s,`srSetInt('${t}','__V__',__EL__)`)}\n        <input value="${escapeHtml(i.r||"")}" oninput="srSetIntRemark('${t}',this.value)" placeholder="Remarks" style="flex:1;min-width:120px">\n      </div>`}).join("")}\n    ${window._srIntX.map((e,t)=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)">\n        <span style="font-size:10px;font-weight:700;color:var(--muted);min-width:52px">CUSTOM</span>\n        <input value="${escapeHtml(e.d||"")}" oninput="window._srIntX[${t}].d=this.value" placeholder="Describe the interface…" style="flex:2;min-width:170px">\n        <div style="display:flex;gap:4px">\n          ${statPills(e.s,`srSetIntX(${t},'__V__',__EL__)`)}\n          <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="srDelInt(${t})">×</button>\n        </div>\n        <input value="${escapeHtml(e.r||"")}" oninput="window._srIntX[${t}].r=this.value" placeholder="Remarks" style="flex:1;min-width:120px">\n      </div>`).join("")}\n    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="srAddInt()">+ Add interface</button>\n  </div>`:""}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> Result of Test</div>\n    ${narrField("_sr.resultText",{ph:"Overall condition, findings and recommendations…",label:"Result of test",dirty:!0})}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>\n    <input type="file" accept="image/*" multiple onchange="srAddPhotos(this)" style="margin-top:8px">\n    ${"function"==typeof planBlockHTML?planBlockHTML("_srPlans"):""}\n    ${photoStripHTML("_srPhotos","srDelPhoto",88,66)}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${p()}</span> Report Approval</div>\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field"><label>EJAF Engineer</label><input value="${escapeHtml(t.engName||"")}" oninput="window._sr.engName=this.value" placeholder="Eng. …"></div>\n      <div class="field"><label>Client approver</label><input value="${escapeHtml(t.repName||"")}" oninput="window._sr.repName=this.value" placeholder="Mr. …"></div>\n      <div class="field"><label>Approver title</label><input value="${escapeHtml(t.repTitle||"")}" oninput="window._sr.repTitle=this.value" placeholder="e.g. IT Manager"></div>\n    </div>\n    ${signaturePad("sr_eng","EJAF engineer signature","The engineer signs here")}\n    ${signaturePad("sr_rep","Client signature","Hand the device to the client representative")}\n  </div>\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateSystemReport()">${_fmtIcon()} Generate ${escapeHtml(e.multi?"ELV Integrated":e.name.split(" ")[0])} Report (${_fmtName()})</button>\n  </div>\n  ${"function"==typeof srSaveBar?srSaveBar("tech"):""}\n  ${"function"==typeof srSavedList?srSavedList("tech"):""}`}function hdCollect(){const e=window._hd,t=(e.project||"").trim(),i=(state.projects||[]).find(e=>(e.name||"").trim()===t)||null,o=e.from||"",r=e.to||"",a=(state.devices||[]).filter(e=>(e.project||"").trim()===t),s=[];a.forEach(e=>{const t=elvSubForName(e.system),i=t?t.id:"other:"+String(e.system||"Unclassified").trim();s.some(e=>e.key===i)||s.push({key:i,sub:t,label:t?t.name:String(e.system||"Unclassified").trim()||"Unclassified"})}),s.forEach(e=>{e.count=a.filter(t=>{const i=elvSubForName(t.system);return(i?i.id:"other:"+String(t.system||"Unclassified").trim())===e.key}).length});const l=(state.pmSchedules||[]).filter(e=>(e.project||"").trim()===t),d=(state.incidents||[]).filter(e=>{return!((e.project||"").trim()!==t||e.date&&(i=e.date,!i||o&&i<o||r&&i>r));var i}),p=rowsInRange(state.daily||[],o,r).filter(e=>hasProject(e,t)),c=(state.clientRequests||[]).filter(e=>(e.project||"").trim()===t),u=p.reduce((e,t)=>e+Number(t.duration||0),0),m=Number(i&&i.estimatedHours||0),h={};p.forEach(e=>{const t=e.taskCategory||"Uncategorised";h[t]=(h[t]||0)+Number(e.duration||0)});const w={};p.forEach(e=>{const t=e.employee||"—";w[t]=(w[t]||0)+Number(e.duration||0)});const v="function"==typeof todayStr?todayStr():(new Date).toISOString().slice(0,10),g=a.filter(e=>e.warrantyEnd).map(e=>({...e,expired:String(e.warrantyEnd)<v})).sort((e,t)=>String(e.warrantyEnd).localeCompare(String(t.warrantyEnd))),y=i?"function"==typeof getProjectAreas?getProjectAreas(i):i.areas||[]:[],b="function"==typeof slaCompliance?slaCompliance(t):null,x=window._hdDocs&&window._hdDocs.project===t?window._hdDocs:null,_=x?x.rows.filter(e=>{const t=String(e.at||"").slice(0,10);return!t||!(o&&t<o)&&!(r&&t>r)}):[];return{m:e,proj:i,pname:t,from:o,to:r,devices:a,subs:s,pms:l,incidents:d,entries:p,requests:c,hours:u,est:m,byCat:h,byEmp:w,warranty:g,areas:y,sla:b,docs:_,docsError:x&&x.error||null,docsLoaded:!!x}}function hdSections(e){const t=window._hdSec,i=[],add=(e,o)=>{t[e]&&i.push({id:e,title:o,no:String(i.length+1).padStart(2,"0")})};return add("particulars","Project Particulars"),add("conformity","Scope of Works & Standards Conformity"),add("assets",`Asset Register (${e.devices.length})`),add("pm",`Preventive Maintenance Record (${e.pms.length})`),add("incidents",`Incident Log (${e.incidents.length})`),add("worklog","Work Record Summary"),add("sla",`Client Requests & Service Levels (${e.requests.length})`),add("warranty",`Warranty Register (${e.warranty.length})`),add("docs",`Documents Issued (${e.docs.length})`),i}Object.assign(window,{renderFM200Section}),window._srTpl=window._srTpl||"cctv",window._srMode=window._srMode||"records",window._sr=window._sr||{client:"",clientOther:!1,project:"",projectOther:!1,site:"",siteOther:!1,date:"",time:"",reference:"",representative:"",technician:"",engName:"",repName:"",repTitle:"",resultText:"",notes:"",fields:{}},window._srDevs=window._srDevs||[],window._srChk=window._srChk||{},window._srPhotos=window._srPhotos||[],window._srPlans=window._srPlans||[],window._srSubs=window._srSubs||[],window._srInt=window._srInt||{},window._srIntX=window._srIntX||[],window.srToggleSub=function(e){const t=window._srSubs,i=t.indexOf(e);i<0?t.push(e):t.splice(i,1),render()},window.srAllSubs=function(e){window._srSubs=e?ELV_SUBS.map(e=>e.id):[],render()},window.srSetInt=function(e,t,i){_srIntState(e).s=t,i&&statPaint(i,t)||render()},window.srSetIntX=function(e,t,i){window._srIntX[e]&&(window._srIntX[e].s=t,i&&statPaint(i,t)||render())},window.srSetIntRemark=function(e,t){_srIntState(e).r=t},window.srAddInt=function(){window._srIntX.push({d:"",s:"Pass",r:""}),render()},window.srDelInt=function(e){window._srIntX.splice(e,1),render()},window.srSetChk=function(e,t,i,o){_srChkState(e,t).s=i,o&&statPaint(o,i)?srCount(e):render()},window.srSetChkRemark=function(e,t,i){_srChkState(e,t).r=i},window.srSetDev=function(e,t,i){window._srDevs[e]&&(window._srDevs[e].result=t,i&&statPaint(i,t)||render())},window.srAddDev=function(){window._srDevs.push({name:"",model:"",serial:"",location:"",sub:"",result:"Pass",remark:""}),render()},window.srSetDevSub=function(e,t){const i=(window._srDevs||[])[e];if(!i)return;i.sub=t;const o=document.getElementById("sr_dev_"+e),r=elvSub(t),a=sysTemplate(window._srTpl);o?(o.style.color=r?r.color:a.color,o.textContent=(r?r.icon:a.icon)+" DEVICE "+(e+1)+(r?" · "+r.name.split(" / ")[0]:"")):render()},window.srDelDev=function(e){window._srDevs.splice(e,1),render()},window.srAddPhotos=async function(e){try{const t=Array.from(e.files||[]);e.value="";for(const e of t){if(window._srPhotos.length>=photoMax()){toast(`Up to ${photoMax()} photos`);break}const t=await compressImage(e,1024,.6),i=base64SizeKB(t);i>500?toast(`Image too large (${i} KB). Skipped.`):window._srPhotos.push({data:t,sizeKB:i})}render()}catch(e){toast("Photo error: "+(e.message||"failed"))}},window.srDelPhoto=function(e){photoStripDelete("_srPhotos","srDelPhoto",e,88,66)},window.srLoadDevices=function(){const e=sysTemplate(window._srTpl),t=(window._sr.project||"").trim();if(!t)return toast("⚠ Pick the project first");if(e.multi&&!window._srSubs.length)return toast("⚠ Select the sub-systems in scope first");const i=new Set(window._srSubs),o=(state.devices||[]).filter(o=>{if((o.project||"").trim()!==t)return!1;if(window._sr.site&&![o.site,o.area].includes(window._sr.site)&&[o.area,o.site].filter(Boolean).join(" › ")!==window._sr.site)return!1;if(e.multi){const e=elvSubForName(o.system);return!!e&&i.has(e.id)}const r=sysTemplateForName(o.system);return!!r&&r.id===e.id});if(!o.length)return toast(e.multi?"No devices in this project match the selected sub-systems — tag them in Assets → System, or add rows manually":`No devices tagged "${e.name.split(" ")[0]}" in this project — tag them in Assets → System, or add rows manually`);window._srDevs=o.map(t=>{const i=e.multi?elvSubForName(t.system):null;return{name:t.deviceName||"",model:t.model||"",serial:t.serialNumber||"",location:[t.area,t.site].filter(Boolean).join(" › "),sub:i?i.id:"",result:"Pass",remark:""}}),toast(`✓ ${o.length} device(s) loaded from Assets`),render()},Object.assign(window,{_srPillGroups,_srPillsGrouped}),Object.assign(window,{renderSystemReports}),window._hd=window._hd||{project:"",from:"",to:"",contractRef:"",engName:"",engTitle:"Project Engineer",repName:"",repTitle:"",repOrg:"",notes:""},window._hdDocs=window._hdDocs||null,window._hdDocsBusy=!1,window.hdLoadDocs=async function(e){const t=String(e||"").trim();if(t){if(!window._hdDocsBusy){window._hdDocsBusy=!0,render();try{const{db:e,collection:i,query:o,where:r,getDocs:a}=window.__fb,s=await a(o(i(e,"reportLog"),r("project","==",t))),l=[];s.forEach(e=>l.push(e.data())),l.sort((e,t)=>String(t.at||"").localeCompare(String(e.at||""))),window._hdDocs={project:t,rows:l}}catch(e){console.warn("document trail unavailable",e&&e.message),window._hdDocs={project:t,rows:[],error:e&&e.message||"unavailable"}}window._hdDocsBusy=!1,render()}}else window._hdDocs=null},window._hdSec=window._hdSec||{particulars:!0,conformity:!0,assets:!0,pm:!0,incidents:!0,worklog:!0,sla:!0,warranty:!0,docs:!0},window.hdCollect=hdCollect,window.hdSections=hdSections,window.hdSet=function(e,t){window._hd[e]=t},window.hdToggle=function(e){window._hdSec[e]=!window._hdSec[e],render()},window.hdPickProject=function(e){window._hd.project=e;const t=(state.projects||[]).find(t=>(t.name||"").trim()===String(e||"").trim());t&&!window._hd.from&&(window._hd.from=t.startDate||""),window._hd.to||(window._hd.to="function"==typeof todayStr?todayStr():(new Date).toISOString().slice(0,10)),t&&!window._hd.contractRef&&t.codes&&t.codes.length&&(window._hd.contractRef=t.codes[0]),window._hdDocs=null,render(),hdLoadDocs(e)};const HD_SECTIONS=[{k:"particulars",ic:"📋",lb:"Particulars"},{k:"conformity",ic:"📐",lb:"Standards conformity"},{k:"assets",ic:"🖥️",lb:"Asset register"},{k:"pm",ic:"🛠️",lb:"PM record"},{k:"incidents",ic:"🚨",lb:"Incident log"},{k:"worklog",ic:"⏱️",lb:"Work record"},{k:"sla",ic:"📨",lb:"Requests & SLA"},{k:"warranty",ic:"🛡️",lb:"Warranty"},{k:"docs",ic:"📄",lb:"Documents issued"}];function renderHandoverDossier(){if(!isAdmin()&&!hasCap("canViewReports"))return'<div class="card"><div class="empty">Admin only.</div></div>';const e=window._hd,t=(state.projects||[]).map(e=>e.name).filter(Boolean).sort(),i=e.project?hdCollect():null,o=i?hdSections(i):[];return`\n  ${_rptHero("📦","Handover Dossier","One indexed document for the acceptance committee","linear-gradient(135deg,#0F2347 0%,#03308B 60%,#2E5FA3 100%)")}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Project &amp; Period</div>\n    <div class="form-grid">\n      <div class="field" style="grid-column:1/-1"><label>Project <span class="req">*</span></label>\n        <select onchange="hdPickProject(this.value)">\n          <option value="">— select —</option>\n          ${t.map(t=>`<option ${e.project===t?"selected":""}>${escapeHtml(t)}</option>`).join("")}\n        </select></div>\n      <div class="field"><label>From</label><input type="date" value="${escapeHtml(e.from||"")}" onchange="hdSet('from',this.value);render()"></div>\n      <div class="field"><label>To</label><input type="date" value="${escapeHtml(e.to||"")}" onchange="hdSet('to',this.value);render()"></div>\n      <div class="field" style="grid-column:1/-1"><label>Contract / PO reference</label>\n        <input value="${escapeHtml(e.contractRef||"")}" oninput="hdSet('contractRef',this.value)" placeholder="e.g. PO-2026-1187"></div>\n      <div class="field" style="grid-column:1/-1"><label>Closing note <span style="font-weight:500;color:var(--muted);font-size:10px">— optional, printed under Particulars</span></label>\n        ${narrField("_hd.notes",{ph:"Anything the committee should read first…",label:"Closing note"})}</div>\n    </div>\n    ${e.project?"":'<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">Pick a project to see exactly what the dossier will contain.</div>'}\n  </div>\n\n  ${i?`<div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Sections <span style="font-size:10px;color:var(--muted);font-weight:500">(${o.length} included)</span></div>\n    <p style="font-size:11px;color:var(--muted);margin:6px 0 10px;line-height:1.6">Everything is drawn from live data — nothing is typed twice. Untick anything the committee does not need.</p>\n    <div style="display:flex;gap:6px;flex-wrap:wrap">\n      ${HD_SECTIONS.map(e=>{const t=!!window._hdSec[e.k];return`<button class="btn btn-sm ${t?"":"btn-secondary"}" style="${t?"background:#03308B;color:#fff;border:none;":""}font-weight:700;font-size:11px" onclick="hdToggle('${e.k}')">${t?"✓ ":""}${e.ic} ${escapeHtml(e.lb)}</button>`}).join("")}\n    </div>\n    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-top:14px">\n      ${[["Devices",i.devices.length],["Sub-systems",i.subs.length],["PM schedules",i.pms.length],["Incidents",i.incidents.length],["Work entries",i.entries.length],["Requests",i.requests.length],["Documents",window._hdDocsBusy?"…":i.docs.length]].map(([e,t])=>`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center">\n          <div style="font-size:18px;font-weight:700;color:${t?"#03308B":"var(--muted)"}">${t}</div>\n          <div style="font-size:10px;color:var(--muted)">${e}</div></div>`).join("")}\n    </div>\n    ${window._hdSec.docs&&i.docsLoaded&&!i.docs.length&&!i.docsError?'<div style="background:#F5F8FC;border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:var(--muted);line-height:1.6">📄 No documents are indexed against this project yet. Reports record their project from v173 onward — anything issued before that keeps its reference number but will not appear here.</div>':""}\n    ${i.docsError?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">⚠ Document register unavailable: ${escapeHtml(i.docsError)}. The dossier will say so rather than claim an empty trail.</div>`:""}\n    ${i.devices.length?"":'<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">⚠ No devices are registered against this project, so the conformity page cannot certify any sub-system. Tag the equipment in <strong>Assets → System</strong> first.</div>'}\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Declaration</div>\n    <div class="form-grid">\n      <div class="field"><label>EJAF signatory</label><input value="${escapeHtml(e.engName||"")}" oninput="hdSet('engName',this.value)" placeholder="Name"></div>\n      <div class="field"><label>Title</label><input value="${escapeHtml(e.engTitle||"")}" oninput="hdSet('engTitle',this.value)" placeholder="e.g. Project Engineer"></div>\n      <div class="field"><label>Client signatory</label><input value="${escapeHtml(e.repName||"")}" oninput="hdSet('repName',this.value)" placeholder="Name"></div>\n      <div class="field"><label>Title</label><input value="${escapeHtml(e.repTitle||"")}" oninput="hdSet('repTitle',this.value)" placeholder="e.g. Facilities Manager"></div>\n    </div>\n    ${signaturePad("hd_eng","EJAF signatory","Sign inside the box")}\n    ${signaturePad("hd_rep","Client acceptance","Hand the device to the client representative")}\n  </div>\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateHandoverDossier()">📦 Generate Handover Dossier</button>\n  </div>`:""}`}Object.assign(window,{renderHandoverDossier,hdCollect,hdSections}),window._pr=window._pr||{client:"",clientOther:!1,project:"",projectOther:!1,site:"",siteOther:!1,date:"",from:"",to:"",weekNo:"",contractNo:"",reference:"",preparedBy:"",weather:"",representative:"",scope:"",summary:"",rag:"Green",plannedPct:"",actualPct:"",issues:"",nextPlan:"",hse:"",engName:"",repName:"",repTitle:""},window._prTasks=window._prTasks||[],window._prPeople=window._prPeople||[],window._prPhotos=window._prPhotos||[];const PR_RAG={Green:["#E8F5E9","#2E7D32","On track"],Amber:["#FFF3E0","#E65100","At risk"],Red:["#FDECEA","#C62828","Critical"]};function renderProgressReport(e){if(!(isAdmin()||isHR()||hasCap("canExport")))return'<div class="card"><div class="empty">No access.</div></div>';e="daily"===e?"daily":"weekly";const t=window._pr,i="daily"===e,o=(state.clients||[]).map(e=>e.name).filter(Boolean).sort(),r=(state.projects||[]).map(e=>(e.name||"").trim()).filter(Boolean).sort(),a=(state.projects||[]).find(e=>(e.name||"").trim()===t.project),s=a?getProjectAreas(a).filter(e=>!1!==e.active).flatMap(e=>{const t=(e.sites||[]).filter(e=>!1!==e.active);return t.length?t.map(t=>[e.name,t.name].filter(Boolean).join(" › ")):[e.name]}):[],l=window._prTasks.reduce((e,t)=>e+Number(t.hours||0),0),d=i?"#2E5FA3":"#00695C";let p=0;const N=()=>String(++p).padStart(2,"0"),S=(e,t)=>`<div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${e}</span> ${t}</div>`;return`\n  ${_rptHero(i?"📅":"📆",i?"Daily Progress Report":"Weekly Progress Report","Project monitoring — ISO 21502 §7.15",`linear-gradient(135deg,${d} 0%,#1B2A33 100%)`)}\n\n  <div class="card">\n    ${S(N(),"Project Information")}\n    <div class="form-grid" style="margin-top:10px">\n      ${_syncSel("👤 Client",o,"window._pr.client","window._pr.clientOther",t.client,t.clientOther,"Client name")}\n      ${_syncSel("📁 Project",r,"window._pr.project","window._pr.projectOther",t.project,t.projectOther,"Project name","window._pr.site='';")}\n      ${s.length&&!t.projectOther?_syncSel("📍 Site / Area",s,"window._pr.site","window._pr.siteOther",t.site,t.siteOther,"optional"):`<div class="field"><label>📍 Site / Area</label><input value="${escapeHtml(t.site||"")}" oninput="window._pr.site=this.value" placeholder="optional"></div>`}\n      ${i?`<div class="field"><label>📅 Report date <span class="req">*</span></label><input type="date" value="${t.date||""}" onchange="window._pr.date=this.value;render()"></div>\n           <div class="field"><label>🌤 Weather / site conditions</label><input value="${escapeHtml(t.weather||"")}" oninput="window._pr.weather=this.value" placeholder="e.g. Clear, 41°C"></div>`:`<div class="field"><label>From <span class="req">*</span></label><input type="date" value="${t.from||""}" onchange="window._pr.from=this.value;render()"></div>\n           <div class="field"><label>To <span class="req">*</span></label><input type="date" min="${t.from||""}" value="${t.to||""}" onchange="window._pr.to=this.value;render()"></div>\n           <div class="field"><label>Week no.</label><input value="${escapeHtml(t.weekNo||"")}" oninput="window._pr.weekNo=this.value" placeholder="e.g. W29"></div>`}\n      <div class="field"><label>Contract / PO no.</label><input value="${escapeHtml(t.contractNo||"")}" oninput="window._pr.contractNo=this.value"></div>\n      ${_refField("window._pr.reference",t.reference)}\n      <div class="field"><label>👷 Prepared by</label><input value="${escapeHtml(t.preparedBy||"")}" oninput="window._pr.preparedBy=this.value"></div>\n      <div class="field"><label>👤 Client representative</label><input value="${escapeHtml(t.representative||"")}" oninput="window._pr.representative=this.value"></div>\n    </div>\n    ${i?"":'<div style="display:flex;gap:6px;margin-top:10px">\n      <button class="btn btn-sm btn-secondary" onclick="prThisWeek()">This week</button>\n      <button class="btn btn-sm btn-secondary" onclick="prLastWeek()">Last week</button>\n    </div>'}\n  </div>\n\n  <div class="card" style="border-left:4px solid ${d}">\n    ${S(N(),"Scope of Work")}\n    <p style="font-size:11px;color:var(--muted);margin:6px 0 0">Opens the report — the engineer's overview of what this project covers.</p>\n    ${narrField("_pr.scope",{ph:"Describe the project scope: systems covered, contracted works, sites, objectives…",label:"Scope of work",dirty:!0})}\n  </div>\n\n  ${i?"":`<div class="card">\n    ${S(N(),"Status & Progress")}\n    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">\n      ${Object.keys(PR_RAG).map(e=>`<button class="btn btn-sm ${t.rag===e?"":"btn-secondary"}" style="${t.rag===e?`background:${PR_RAG[e][1]};color:#fff;border:none;`:""}font-weight:700" onclick="window._pr.rag='${e}';render()">${e} — ${PR_RAG[e][2]}</button>`).join("")}\n    </div>\n    <div class="form-grid">\n      <div class="field"><label>Planned progress %</label><input type="number" min="0" max="100" value="${t.plannedPct||""}" oninput="window._pr.plannedPct=this.value;prVarCalc()"></div>\n      <div class="field"><label>Actual progress %</label><input type="number" min="0" max="100" value="${t.actualPct||""}" oninput="window._pr.actualPct=this.value;prVarCalc()"></div>\n      <div class="field"><label>Variance (auto)</label><div id="pr_var" class="auto ${""!==t.plannedPct&&""!==t.actualPct?Number(t.actualPct)>=Number(t.plannedPct)?"green":"yellow":"empty"}">${""!==t.plannedPct&&""!==t.actualPct?(Number(t.actualPct)-Number(t.plannedPct)>=0?"+":"")+(Number(t.actualPct)-Number(t.plannedPct))+"%":"—"}</div></div>\n    </div>\n  </div>`}\n\n  <div class="card">\n    ${S(N(),"Executive Summary")}\n    <p style="font-size:11px;color:var(--muted);margin:6px 0 0">${i?"The day in a few lines — what a manager reads if they read nothing else.":"The week in a few lines — what a manager reads if they read nothing else."}</p>\n    ${narrField("_pr.summary",{ph:i?"Overall position of the project today…":"Overall position of the project this week…",label:"Executive summary",dirty:!0})}\n  </div>\n\n  <div class="card">\n    ${S(N(),i?"Work Performed Today":"Work Completed This Week")}\n    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">\n      <button class="btn btn-sm" style="background:${d};color:#fff;border:none;font-weight:700" onclick="prLoadFromRecords('${e}')">⬇ Load from Daily Log</button>\n      <button class="btn btn-sm btn-secondary" onclick="prAddTask()">+ Add task</button>\n      ${window._prTasks.length?`<button class="btn btn-sm btn-secondary" onclick="window._prTasks=[];render()">Clear</button>\n      <span id="pr_tot" style="margin-left:auto;font-size:11px;font-weight:700;color:${d};align-self:center">${window._prTasks.length} task(s) · ${fmtHM(l)}</span>`:""}\n    </div>\n    ${window._prTasks.map((e,t)=>`<div style="border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:8px;background:var(--card,#fff)">\n      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">\n        <span style="font-size:10px;font-weight:700;color:${d}">TASK ${t+1}</span>\n        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prDelTask(${t})">×</button>\n      </div>\n      <div class="form-grid">\n        <div class="field"><label>Date</label><input type="date" value="${e.date||""}" onchange="window._prTasks[${t}].date=this.value"></div>\n        <div class="field"><label>Hours</label><input type="number" step="0.25" value="${e.hours||""}" oninput="window._prTasks[${t}].hours=this.value;prTotCalc()"></div>\n        <div class="field" style="grid-column:1/-1"><label>Description</label><input value="${escapeHtml(e.desc||"")}" oninput="window._prTasks[${t}].desc=this.value" placeholder="Work performed"></div>\n        <div class="field"><label>Location</label><input value="${escapeHtml(e.location||"")}" oninput="window._prTasks[${t}].location=this.value"></div>\n        <div class="field"><label>By</label><input value="${escapeHtml(e.by||"")}" oninput="window._prTasks[${t}].by=this.value"></div>\n        <div class="field"><label>Status</label><input value="${escapeHtml(e.status||"")}" oninput="window._prTasks[${t}].status=this.value"></div>\n      </div>\n    </div>`).join("")}\n  </div>\n\n  <div class="card">\n    ${S(N(),"Manpower")}\n    <div style="display:flex;gap:6px;margin:10px 0">\n      <button class="btn btn-sm btn-secondary" onclick="prAddPerson()">+ Add person</button>\n      ${window._prPeople.length?'<button class="btn btn-sm btn-secondary" onclick="window._prPeople=[];render()">Clear</button>':""}\n    </div>\n    ${window._prPeople.map((e,t)=>`<div style="display:flex;gap:6px;margin-bottom:7px;flex-wrap:wrap;align-items:center">\n      <input value="${escapeHtml(e.name||"")}" oninput="window._prPeople[${t}].name=this.value" placeholder="Name" style="flex:2;min-width:130px">\n      <input value="${escapeHtml(e.role||"")}" oninput="window._prPeople[${t}].role=this.value" placeholder="Role / trade" style="flex:1;min-width:100px">\n      <input type="number" step="0.25" value="${e.hours||""}" oninput="window._prPeople[${t}].hours=this.value" placeholder="Hrs" style="width:80px">\n      <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prDelPerson(${t})">×</button>\n    </div>`).join("")}\n  </div>\n\n  <div class="card">\n    ${S(N(),"Issues, Delays & Risks")}\n    ${narrField("_pr.issues",{ph:i?"Obstructions, delays, missing materials, access problems…":"Open risks, delays and mitigation actions…",label:"Issues, delays & risks",dirty:!0})}\n  </div>\n\n  <div class="card">\n    ${S(N(),i?"Plan for Tomorrow":"Plan for Next Week")}\n    ${narrField("_pr.nextPlan",{ph:"Look-ahead activities…",label:"Plan",dirty:!0})}\n  </div>\n\n  <div class="card">\n    ${S(N(),"HSE / Safety Notes")}\n    ${narrField("_pr.hse",{ph:"Safety observations, incidents, toolbox talks…",label:"HSE / safety notes",dirty:!0})}\n  </div>\n\n  <div class="card">\n    ${S(N(),"Photos")} \n    <input type="file" accept="image/*" multiple onchange="prAddPhotos(this)" style="margin-top:8px">\n    ${"function"==typeof planBlockHTML?planBlockHTML("_prPlans"):""}\n    ${photoStripHTML("_prPhotos","prDelPhoto",88,66)}\n  </div>\n\n  <div class="card">\n    ${S(N(),"Approval")}\n    <div class="form-grid" style="margin-top:10px">\n      <div class="field"><label>EJAF Engineer</label><input value="${escapeHtml(t.engName||"")}" oninput="window._pr.engName=this.value" placeholder="Eng. …"></div>\n      <div class="field"><label>Client approver</label><input value="${escapeHtml(t.repName||"")}" oninput="window._pr.repName=this.value" placeholder="Mr. …"></div>\n      <div class="field"><label>Approver title</label><input value="${escapeHtml(t.repTitle||"")}" oninput="window._pr.repTitle=this.value" placeholder="e.g. Project Manager"></div>\n    </div>\n    ${signaturePad("pr_eng","EJAF engineer signature","The engineer signs here")}\n    ${signaturePad("pr_rep","Client signature","Hand the device to the client representative")}\n  </div>\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">\n    ${"function"==typeof refOverrideField?refOverrideField():""}${"function"==typeof brandLink?brandLink():""}${rptFormatToggle(!0)}\n    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateProgressReport('${e}')">${_fmtIcon()} Generate ${i?"Daily":"Weekly"} Report (${_fmtName()})</button>\n  </div>\n  ${"function"==typeof srSaveBar?srSaveBar("prog"):""}\n  ${"function"==typeof srSavedList?srSavedList("prog"):""}`}window.prAddTask=function(){window._prTasks.push({date:window._pr.date||today(),desc:"",location:"",by:"",hours:"",status:"Completed"}),render()},window.prVarCalc=function(){const e=document.getElementById("pr_var"),t=window._pr||{};if(!e)return void render();const i=""!==t.plannedPct&&null!=t.plannedPct&&""!==t.actualPct&&null!=t.actualPct,o=i?Number(t.actualPct)-Number(t.plannedPct):null;e.className="auto "+(i?o>=0?"green":"yellow":"empty"),e.textContent=i?(o>=0?"+":"")+o+"%":"—"},window.prTotCalc=function(){const e=document.getElementById("pr_tot");if(!e)return;const t=(window._prTasks||[]).reduce((e,t)=>e+Number(t.hours||0),0);e.textContent=(window._prTasks||[]).length+" task(s) · "+fmtHM(t)},window.prDelTask=function(e){window._prTasks.splice(e,1),render()},window.prAddPerson=function(){window._prPeople.push({name:"",role:"",hours:""}),render()},window.prDelPerson=function(e){window._prPeople.splice(e,1),render()},window.prAddPhotos=async function(e){try{const t=Array.from(e.files||[]);e.value="";for(const e of t){if(window._prPhotos.length>=photoMax()){toast(`Up to ${photoMax()} photos`);break}const t=await compressImage(e,1024,.6),i=base64SizeKB(t);i>500?toast(`Image too large (${i} KB). Skipped.`):window._prPhotos.push({data:t,sizeKB:i})}render()}catch(e){toast("Photo error: "+(e.message||"failed"))}},window.prDelPhoto=function(e){photoStripDelete("_prPhotos","prDelPhoto",e,88,66)},window.prThisWeek=function(){const e=appNow(),t=e.getDay(),i=new Date(e);i.setDate(e.getDate()-t);const o=new Date(i);o.setDate(i.getDate()+6);const f=e=>`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`;window._pr.from=f(i),window._pr.to=f(o),render()},window.prLastWeek=function(){const e=appNow(),t=e.getDay(),i=new Date(e);i.setDate(e.getDate()-t-7);const o=new Date(i);o.setDate(i.getDate()+6);const f=e=>`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`;window._pr.from=f(i),window._pr.to=f(o),render()},window.prLoadFromRecords=function(e){const t=window._pr,i=(t.project||"").trim();if(!i)return toast("⚠ Pick the project first");const o="daily"===e?t.date||today():t.from||"",r="daily"===e?t.date||today():t.to||"";if(!o||!r)return toast("⚠ Set the report date / period first");const a=(state.daily||[]).filter(e=>(e.project||"").trim()===i&&String(e.date||"")>=o&&String(e.date||"")<=r&&(!t.site||[e.site,e.area,[e.area,e.site].filter(Boolean).join(" › ")].includes(t.site)));if(!a.length)return toast("No work entries found for this project in that period");a.sort((e,t)=>String(e.date).localeCompare(String(t.date))||(e.entryNo||0)-(t.entryNo||0)),window._prTasks=a.map(e=>({date:e.date||"",desc:(e.resolutionText||"").trim()||[e.taskCategory,e.taskSubcategory].filter(Boolean).join(" › ")||e.workType||""||e.notes||"",location:[e.area,e.site].filter(Boolean).join(" › ")||e.location||"",by:e.employee||"",hours:e.duration||"",status:e.taskStatus||"Completed"}));const s={};a.forEach(e=>{const t=e.employee||"—";s[t]=(s[t]||0)+Number(e.duration||0)}),window._prPeople=Object.entries(s).map(([e,t])=>({name:e,role:"",hours:(+t).toFixed(2)})).sort((e,t)=>Number(t.hours)-Number(e.hours)),toast(`✓ ${a.length} entr${a.length>1?"ies":"y"} · ${window._prPeople.length} person(s) loaded`),render()},Object.assign(window,{renderProgressReport}),window.forceUpdate=async function(){if(await uiConfirm("Fetch the latest version now?\n\nThe app will close and reopen. Your data is safe — only the cached program files are replaced.")){toast("Updating…"),window._girekUpdAsked=!0;try{localStorage.removeItem("girek-upd-skip")}catch(e){}setTimeout(function(){try{window.location.reload()}catch(e){}},6e3);try{if(navigator.serviceWorker){const e=await navigator.serviceWorker.getRegistrations();for(const t of e){try{t.waiting&&t.waiting.postMessage("SKIP_WAITING")}catch(e){}try{await t.update()}catch(e){}}}}catch(e){}try{const e=await caches.keys();await Promise.all(e.map(e=>caches.delete(e)))}catch(e){}try{if(navigator.serviceWorker){const e=await navigator.serviceWorker.getRegistrations();await Promise.all(e.map(e=>e.unregister().catch(()=>{})))}}catch(e){}window.location.reload()}};const APP_BUILD="v336";window.APP_BUILD="v336",window.runningVersion=function(){return"v336"},oneSaveWrap(["srSaveReport"]);
+window._prPlans=window._prPlans||[];
+window._pmRptPlans=window._pmRptPlans||[];
+// ── Shared identity/row filters so Reports matches the rest of the app ──
+// (parity with applyReportFilters: staff-dept + branch act on WHO the employee
+//  is; task-dept + location act on the record itself, guarded by field presence)
+// v287: a date-range report's people — today's roster without anyone whose
+// last working day is before the range, plus everyone with entries in it.
+function _rosterFor(from, lists){
+  const base = allEmployees().filter(e => { const l = empLeftOn(e); return !from || !l || l >= from; });
+  return withRecordHolders(base, lists);
+}
+function _identityAllowed(list){
+  const bf = state.globalBranchFilter || "";
+  if(bf){
+    const s=new Set([
+      ...state.users.filter(u=>(u.branch||"")===bf).map(u=>u.employeeName||u.name),
+      ...(state.nametagEmployees||[]).filter(n=>(n.branch||"")===bf).map(n=>n.name),
+    ].filter(Boolean));
+    list = list.filter(x=>s.has(x));
+  }
+  const edf = state.globalEmpDeptFilter || "";
+  if(edf){
+    const s=new Set([
+      ...state.users.filter(u=>(u.userDept||"")===edf).map(u=>u.employeeName||u.name),
+      ...(state.nametagEmployees||[]).filter(n=>(n.dept||"")===edf).map(n=>n.name),
+    ].filter(Boolean));
+    list = list.filter(x=>s.has(x));
+  }
+  return list;
+}
+function _reportRowOK(r){
+  const tdf = state.globalTaskDeptFilter || "";
+  if(tdf && ("dept" in r) && r.dept!==tdf) return false;
+  const lf = state.globalLocationFilter || "";
+  if(lf && ("location" in r) && r.location!==lf) return false;
+  return true;
+}
+
+function renderFlexReports(){
+  const f = state.reportFilter;
+  // Default: current month if empty
+  // v322: from the business day (Daily Log dates use it), not UTC. In Iraq
+  // (UTC+3) the UTC form gave "this month" from the last day of the month before.
+  if(!f.from && !f.to){
+    const t = _repToday();
+    f.from = t.slice(0, 8) + "01";
+    f.to = t;
+  }
+
+  // Filter rows by date range
+  const inRange = (r) => {
+    if(!r.date) return false;
+    if(f.from && r.date < f.from) return false;
+    if(f.to && r.date > f.to) return false;
+    return true;
+  };
+
+  // Apply global employee filter
+  const sel = state.globalEmployeeFilter || [];
+  const filterByEmp = (rows) => {
+    if(sel.length === 0) return rows;
+    return rows.filter(r => sel.includes(r.employee));
+  };
+  // Leaves use 'from' field as date
+  const leaveInRange = (l) => {
+    if(!l.from) return false;
+    if(f.from && l.from < f.from) return false;
+    if(f.to && l.from > f.to) return false;
+    return true;
+  };
+
+  const projF = f.project || ""; // project filter
+  // v287: rows in range first, so the people the report covers are the roster
+  // plus everyone with entries in it — someone who left keeps their results.
+  const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+  const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+  const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+  const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
+  const allowedEmpsBase = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
+  // Apply global employee filter (multi-select)
+  let allowedEmps = (sel.length > 0 && !isEmployee())
+    ? allowedEmpsBase.filter(e => sel.includes(e))
+    : allowedEmpsBase;
+  allowedEmps = _identityAllowed(allowedEmps);   // staff-dept + branch (was ignored — the reported bug)
+  const _aS = new Set(allowedEmps);
+  const dailyFiltered = _dR.filter(r=>_aS.has(r.employee));
+  const otFiltered = _oR.filter(r=>_aS.has(r.employee));
+  const trFiltered = _tR.filter(r=>_aS.has(r.employee));
+  const lvFiltered = _lR.filter(r=>_aS.has(r.employee));
+
+  // Stats per department
+  const deptStats = state.departments.map(d=>{
+    const dHours = dailyFiltered.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
+    const dCount = dailyFiltered.filter(r=>r.dept===d.name).length;
+    const otHours = otFiltered.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.hours||0),0);
+    return {...d, color: deptColor(d.name), hours: dHours, count: dCount, otHours};
+  });
+  const totalHours = deptStats.reduce((s,d)=>s+d.hours,0);
+
+  // Stats per employee
+  const empStats = allowedEmps.map(emp=>{
+    const eDaily = dailyFiltered.filter(r=>r.employee===emp);
+    const eOT = otFiltered.filter(r=>r.employee===emp);
+    const eTr = trFiltered.filter(r=>r.employee===emp);
+    const eLv = lvFiltered.filter(r=>r.employee===emp);
+    return {
+      emp,
+      hours: eDaily.reduce((s,r)=>s+Number(r.duration||0),0),
+      sessions: eDaily.length,
+      ot: eOT.reduce((s,r)=>s+Number(r.hours||0),0),
+      travelDays: eTr.reduce((s,r)=>s+Number(r.days||0),0),
+      perDiem: eTr.reduce((s,r)=>s+Number(r.perDiem||0),0),
+      // Received and outstanding, from the same definition every report uses.
+      pdReceived: perDiemBreakdown(eTr).received,
+      pdPending:  perDiemBreakdown(eTr).pending,
+      leaveDays: eLv.reduce((sum, r) => {
+        if(r.days !== undefined && r.days !== null && !isNaN(Number(r.days))) return sum + Number(r.days);
+        if(r.hours !== undefined && r.hours !== null && !isNaN(Number(r.hours))) return sum + (Number(r.hours) / WORK_HOURS_PER_DAY);
+        return sum + computeLeaveAmount(r).days;
+      }, 0),
+    };
+  });
+
+  const presets = [
+    {label:"This Month"},
+    {label:"Last Month"},
+    {label:"Last 3 Months"},
+    {label:"Last 6 Months"},
+    {label:"This Year"},
+  ];
+
+  const td=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+  const totH=empStats.reduce((s,e)=>s+e.hours,0);
+  const totOT=empStats.reduce((s,e)=>s+e.ot,0);
+  const totTr=empStats.reduce((s,e)=>s+e.travelDays,0);
+  const totPD=empStats.reduce((s,e)=>s+e.perDiem,0);
+  const totPDR=empStats.reduce((s,e)=>s+(e.pdReceived||0),0);   // all employees, received
+  const totPDP=empStats.reduce((s,e)=>s+(e.pdPending||0),0);    // all employees, not received
+  const totLv=empStats.reduce((s,e)=>s+e.leaveDays,0);
+
+  // ═══════ HEADER (Unified Brand Style) ═══════
+  let h=(typeof apprNotice==="function"?apprNotice():"")+`<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C;position:relative;overflow:hidden">
+    <div style="position:absolute;top:0;right:0;width:120px;height:120px;background:radial-gradient(circle,#C9A84C22,transparent);border-radius:50%"></div>
+    <div style="display:flex;align-items:center;gap:14px;position:relative">
+      <div style="width:56px;height:56px;border:2px solid #C9A84C;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#1B3A6B">
+        <span style="font-family:'DM Serif Display',serif;font-size:18px;color:#C9A84C;font-weight:700">EJAF</span>
+      </div>
+      <div style="flex:1;min-width:0">
+        <h2 style="font-family:'DM Serif Display',serif;font-size:22px;color:white;margin:0;line-height:1.2">Flexible Period Reports</h2>
+        <div style="font-size:11px;color:#C9A84C;margin-top:4px;text-transform:uppercase;letter-spacing:1px">Girêk</div>
+        <div style="font-size:11px;color:#B8CFE8;margin-top:6px">Range: <strong>${f.from||'start'}</strong> → <strong>${f.to||'today'}</strong> · Issued: ${td}</div>
+        <div style="font-size:10px;color:#8AA8C8;margin-top:2px;font-style:italic">By: ${escapeHtml(state.profile.name||state.profile.email)}</div>
+      </div>
+    </div>
+  </div>`;
+
+  // ═══════ FILTER CONTROLS (Section 01) ═══════
+  h+=`<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Filter Period</div>
+    <div class="form-grid">
+      <div class="field"><label>From Date</label>
+        <input type="date" value="${f.from}" onchange="window.setReportFrom(this.value)"></div>
+      <div class="field"><label>To Date</label>
+        <input type="date" value="${f.to}" onchange="window.setReportTo(this.value)"></div>
+    </div>
+    <div class="field" style="margin-top:10px">
+      <label>Filter by Project</label>
+      <select onchange="state.reportFilter.project=this.value;render()" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">
+        <option value="">All Projects</option>
+        ${[...new Set([...state.daily,...state.overtime,...state.travel].map(r=>r.project).filter(Boolean))].sort().map(p=>`<option value="${escapeHtml(p)}" ${p===f.project?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+      </select>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
+      ${presets.map((p,i)=>`<button class="btn btn-sm btn-ghost" onclick="window.applyPreset(${i})">${p.label}</button>`).join("")}
+    </div>
+  </div>`;
+
+  // ═══════ GLOBAL EMPLOYEE FILTER ═══════
+  h += renderEmployeeFilterUI("Filter by Employees");
+
+  // ═══════ EXECUTIVE KPI SUMMARY (Section 02) ═══════
+  h+=`<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Executive Summary</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px">
+      <div style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:12px;background:var(--card)">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Total Hours</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#2E5FA3;margin-top:2px">${fmtHM(totH)}</div>
+        <div style="font-size:10px;color:var(--muted)">${dailyFiltered.length} sessions</div>
+      </div>
+      <div style="border:1px solid var(--line);border-left:4px solid #E65100;border-radius:8px;padding:12px;background:var(--card)">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Overtime</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#E65100;margin-top:2px">${fmtHM(totOT)}</div>
+        <div style="font-size:10px;color:var(--muted)">${otFiltered.length} entries</div>
+      </div>
+      <div style="border:1px solid var(--line);border-left:4px solid #2E7D32;border-radius:8px;padding:12px;background:var(--card)">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Travel Days</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#2E7D32;margin-top:2px">${fmtDays(totTr)}</div>
+        <div style="font-size:10px;color:var(--muted)">${trFiltered.length} trips</div>
+      </div>
+      <div style="border:1px solid var(--line);border-left:4px solid #6A1B9A;border-radius:8px;padding:12px;background:var(--card)">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Per Diem</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#6A1B9A;margin-top:2px">${fmtMoney(totPD)}</div>
+        <div style="font-size:10px;color:var(--muted)">IQD total</div>
+        ${totPD>0?`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;line-height:1.7">
+          <div style="color:#2E7D32">\u2713 Received <strong>${fmtMoney(totPDR)}</strong></div>
+          <div style="color:${totPDP>0?"#C62828":"var(--muted)"}">\u23F3 Not received <strong>${fmtMoney(totPDP)}</strong></div>
+        </div>`:""}
+      </div>
+      <div style="border:1px solid var(--line);border-left:4px solid #C62828;border-radius:8px;padding:12px;background:var(--card)">
+        <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Leave Days</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#C62828;margin-top:2px">${fmtDays(totLv)}</div>
+        <div style="font-size:10px;color:var(--muted)">${lvFiltered.length} entries</div>
+      </div>
+    </div>
+  </div>`;
+
+  // ═══════ DEPARTMENT PERFORMANCE (Section 03) ═══════
+  h+=`<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Department Performance</div>
+    ${deptStats.length===0?`<div class="empty">No departments defined yet</div>`:`
+    <div style="display:grid;gap:10px;margin-top:10px">
+      ${deptStats.map(d=>{
+        const pct = totalHours>0 ? (d.hours/totalHours*100) : 0;
+        return `<div style="border:1px solid var(--line);border-left:5px solid ${deptColor(d.name)};border-radius:12px;padding:12px 14px;background:var(--card)">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
+            <strong style="color:${deptColor(d.name)};font-size:14px">${escapeHtml(d.name)}</strong>
+            <span style="font-family:'DM Serif Display',serif;font-size:18px;color:${deptColor(d.name)}">${fmtHM(d.hours)}</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:6px">${d.count} entries · ${fmtHM(d.otHours)} OT · ${pct.toFixed(1)}% of total</div>
+          <div style="height:6px;background:#F0F0F0;border-radius:4px;overflow:hidden"><div style="height:100%;background:${deptColor(d.name)};width:${pct}%;transition:width 0.4s"></div></div>
+        </div>`;
+      }).join("")}
+    </div>`}
+  </div>`;
+
+  // ═══════ EMPLOYEE TABLE (Section 04) ═══════
+  if(!isEmployee()){
+    h+=`<div class="card">
+      <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Employee Breakdown</div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white">
+          <th style="color:white">Employee</th>
+          <th style="color:white">Hours</th>
+          <th style="color:white">Sessions</th>
+          <th style="color:white">OT</th>
+          <th style="color:white">Travel</th>
+          <th style="color:white">Per Diem</th>
+          <th style="color:white">\u2713 Received</th>
+          <th style="color:white">\u23F3 Not received</th>
+          <th style="color:white">Leave</th>
+        </tr></thead>
+        <tbody>${empStats.map((e,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}">
+          <td>${employeeBadge(e.emp)}</td>
+          <td><strong style="color:#2E5FA3">${fmtHM(e.hours)}</strong></td>
+          <td style="color:var(--muted)">${e.sessions}</td>
+          <td style="color:#E65100;font-weight:600">${fmtHM(e.ot)}</td>
+          <td style="color:#2E7D32;font-weight:600">${fmtDays(e.travelDays)}d</td>
+          <td style="color:#6A1B9A;font-weight:600">${fmtMoney(e.perDiem)}</td>
+          <td style="color:#2E7D32;font-weight:600">${fmtMoney(e.pdReceived||0)}</td>
+          <td style="color:${(e.pdPending||0)>0?"#C62828":"var(--muted)"};font-weight:600">${fmtMoney(e.pdPending||0)}</td>
+          <td style="color:#C62828;font-weight:600">${(Number(e.leaveDays)||0).toFixed(2)}</td>
+        </tr>`).join("")}</tbody>
+        <tfoot><tr style="background:#1B3A6B;color:#fff;font-weight:800">
+          <td style="color:#fff">TOTAL \u2014 all employees</td>
+          <td style="color:#fff">${fmtHM(totH)}</td>
+          <td style="color:#fff">${empStats.reduce((s,e)=>s+e.sessions,0)}</td>
+          <td style="color:#fff">${fmtHM(totOT)}</td>
+          <td style="color:#fff">${fmtDays(totTr)}d</td>
+          <td style="color:#fff">${fmtMoney(totPD)}</td>
+          <td style="color:#A5D6A7">${fmtMoney(totPDR)}</td>
+          <td style="color:${totPDP>0?"#FFAB91":"#fff"}">${fmtMoney(totPDP)}</td>
+          <td style="color:#fff">${fmtDays(totLv)}</td>
+        </tr></tfoot>
+      </table></div>
+    </div>`;
+  }
+
+  // ═══════ 🔖 PROJECT CODE BREAKDOWN — sessions & hours per code ═══════
+  {
+    const codedRows = dailyFiltered.filter(r=>r.projectCode);
+    if(codedRows.length){
+      const grpC={};
+      // v321: what was done under each code, not only how long — the kinds of work
+      // (category › subcategory, else work type) with how many entries each.
+      codedRows.forEach(r=>{const k=(r.project||"—")+"|||"+r.projectCode;const g=(grpC[k]=grpC[k]||{n:0,m:0,w:{}});g.n++;g.m+=Number(r.duration||0);
+        const wk=[r.taskCategory,r.taskSubcategory].filter(Boolean).join(" \u203a ")||r.workType||"";if(wk)g.w[wk]=(g.w[wk]||0)+1;});
+      const rowsC=Object.entries(grpC).sort((x,y)=>y[1].m-x[1].m);
+      const isPMc=c=>String(c||"").trim().toLowerCase()==="preventive maintenance";
+      h+=`<div class="card">
+      <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🔖</span> Project Code Breakdown</div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Project</th><th>Code</th><th>Sessions</th><th>Hours</th><th>Work done</th></tr></thead><tbody>
+        ${rowsC.map(([k,v])=>{const i3=k.indexOf("|||");const p=k.slice(0,i3),c=k.slice(i3+3);
+          return `<tr><td>${escapeHtml(p)}</td><td><span style="font-size:10px;background:${isPMc(c)?'#FFF3E0':'#F0F4FF'};color:${isPMc(c)?'#E65100':'#03308B'};padding:2px 8px;border-radius:8px;font-weight:700">${escapeHtml(c)}</span></td><td style="font-weight:700">${v.n}</td><td style="font-weight:700;color:#1B3A6B">${fmtHM(v.m)}</td><td style="font-size:11px">${Object.entries(v.w).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([t,n])=>`${escapeHtml(t)}${n>1?` <span style="color:var(--muted)">\u00d7${n}</span>`:""}`).join("<br>")||'<span style="color:#bbb">\u2014</span>'}</td></tr>`;}).join("")}
+        </tbody></table></div>
+      <p style="font-size:10px;color:var(--muted);margin-top:6px">Sessions = number of work-log entries tagged with the code — e.g. how many visits a maintenance round took.</p>
+      </div>`;
+    }
+  }
+  // v281: overtime and per diem charged to project \u203a code
+  if(typeof chargeCardHTML === "function") h += chargeCardHTML(otFiltered, trFiltered, {kind:"both", project:projF});
+
+  // ═══════ EXPORT BUTTONS (admin/HR, or granted canExport) ═══════
+  if(isAdmin()||isHR()||hasCap("canExport")) h+=`<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C">
+    <div class="sec-hdr" style="color:#C9A84C;border:none;display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">📤</span> Export Options</div>
+    <p style="font-size:12px;color:#B8CFE8;margin:0 0 12px">Export this filtered period in various formats — all with unified professional styling.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="exportFilteredExcel()">📊 Export Excel</button>
+      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="exportFilteredPDF()">📄 Export PDF</button>
+      <button class="btn btn-ghost" style="background:transparent;color:white;border:1px solid #C9A84C" onclick="state.reportFilter={from:'',to:'',project:''};render()">↺ Reset Filter</button>
+    </div>
+  </div>`;
+
+  return h;
+}
+
+window.setReportFrom = (v)=>{state.reportFilter.from=v; render();};
+window.setReportTo = (v)=>{state.reportFilter.to=v; render();};
+window.setReportProject = (v)=>{state.reportFilter.project=v; render();};
+// v322: dates for the report periods, counted on the business calendar.
+// toISOString() turned a local midnight into the day before on a phone east of
+// UTC, so "Last Month" ran from the 31st of the month before to the 29th.
+function _repToday(){ return (typeof today === "function") ? today() : new Date().toISOString().slice(0, 10); }
+function _repYmd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function _repNow(){ const [Y, M, D] = _repToday().split("-").map(Number); return new Date(Y, M - 1, D); }
+window.applyPreset = (i)=>{
+  const presets = [
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),d.getMonth(),1), d];},
+    ()=>{const d=_repNow();const e=new Date(d.getFullYear(),d.getMonth(),0);const s=new Date(e.getFullYear(),e.getMonth(),1);return [s,e];},
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),d.getMonth()-3,1), d];},
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),d.getMonth()-6,1), d];},
+    ()=>{const d=_repNow();return [new Date(d.getFullYear(),0,1), d];},
+  ];
+  const [from,to] = presets[i]();
+  state.reportFilter.from = _repYmd(from);
+  state.reportFilter.to = _repYmd(to);
+  render();
+};
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  PWA + Service Worker
+// ═══════════════════════════════════════════════════════════════════════
+if('serviceWorker' in navigator){
+  // Android requires a REAL same-origin sw.js file (not a Blob) to offer full "Install app".
+  // Try the real file first; if it's missing (e.g. local single-file use), fall back to Blob.
+  //
+  // ── "New version available" (v90, rebuilt in v333) ──
+  // 1) A newer sw.js installs in the background and WAITS (no skipWaiting).
+  // 2) We show a bar; the user taps "Update now" whenever convenient.
+  // 3) We message SKIP_WAITING → controllerchange fires → ONE clean reload.
+  //
+  // v333 · Why the bar sometimes never came, and what changed:
+  //  a) A phone opening the app checks sw.js by itself, often before our
+  //     register() promise answers. The new worker was then already
+  //     "installing", its updatefound had fired before we listened, and the
+  //     move to "installed" was never seen: no bar until the app was closed and
+  //     opened again. Now a worker found installing is followed too.
+  //  b) The check ran only at start-up and when the app came back to the
+  //     front. An app left open (a desk computer, a tablet on the wall) never
+  //     looked again. Now it also looks every 15 minutes while on screen, when
+  //     the connection returns, on focus and when a page comes back from the
+  //     back-forward cache — and every look also re-reads a worker that is
+  //     already waiting, so a missed event cannot hide the bar for good.
+  //  c) ✕ ("Later") hid that build FOREVER (localStorage, no expiry). One tap,
+  //     even by mistake, meant no bar for that version on that phone. Now
+  //     "Later" lasts 2 hours, then the bar comes back; the old form of the
+  //     note is ignored, so phones that were stuck see the bar again.
+  //  d) The bar sat under the Drawings editor, its 3D view and its dialogs
+  //     (z-index 195-197 against the bar's 140), so anyone working on a
+  //     drawing never saw it. It now sits above them (app.css).
+  //  e) A worker changing hands without a tap (another window updated, or the
+  //     same build re-installed) reloaded the page unasked and could throw away
+  //     a half-filled form. Now only a tap (or a first install) reloads; when
+  //     another window moved to a newer build, the bar offers the reload.
+  //  f) The page compares its own build with its worker's. If the two differ
+  //     (a copy cached while the server still handed out old files), the bar
+  //     offers a clean reload instead of staying silent.
+  var UPD_SKIP_KEY='girek-upd-skip', UPD_SKIP_MS=2*60*60*1000, UPD_EVERY_MS=15*60*1000;
+  window._girekUpdAsked=false;      // set only by a tap on Update now / forceUpdate
+  window._girekUpdReady='';         // build waiting to be applied, shown on This Device
+  var hadController=!!navigator.serviceWorker.controller;
+  // The page's own build. Read when the page has loaded: APP_BUILD is a const
+  // further down this file, and touching it here (even with typeof) would throw.
+  var myCache='';
+
+  function skippedBuild(){
+    // "build|time" — the build that was put off and when. Anything else (the
+    // pre-v333 form with no time) is treated as expired.
+    try{
+      var s=localStorage.getItem(UPD_SKIP_KEY)||'', i=s.lastIndexOf('|');
+      if(i<1) return '';
+      var t=+s.slice(i+1);
+      if(!(t>0) || Date.now()-t>UPD_SKIP_MS || Date.now()<t) return '';
+      return s.slice(0,i);
+    }catch(e){ return ''; }
+  }
+  // Ask a worker which build it is. Returns null if it cannot answer, so an
+  // older worker without the handler simply falls back to showing the bar.
+  // 2.5 s, not 0.9 s: a waiting worker may first have to be woken on a slow phone.
+  function versionOf(worker){
+    return new Promise(function(resolve){
+      if(!worker) return resolve(null);
+      var done=false;
+      try{
+        var ch=new MessageChannel();
+        ch.port1.onmessage=function(ev){ if(!done){done=true; resolve(ev.data||null);} };
+        worker.postMessage('WHICH_VERSION',[ch.port2]);
+        setTimeout(function(){ if(!done){done=true; resolve(null);} },2500);
+      }catch(err){ resolve(null); }
+    });
+  }
+
+  window.addEventListener('load', function(){
+    try{ myCache='ejaftech-'+(window.APP_BUILD||''); }catch(e){}
+    navigator.serviceWorker.register('sw.js', {scope: './', updateViaCache: 'none'}).then(function(reg){
+     // Everything below is guarded: an error here must never reach the .catch
+     // further down, which would register the Blob fallback worker instead.
+     try{
+      // mode 'update' : a newer worker is waiting → activate it, then reload.
+      // mode 'reload' : nothing waits, the page is simply older than its worker
+      //                 (another window updated) → a clean reload is the update.
+      function showUpdateBar(mode, label){
+        try{
+          var old=document.getElementById('updBar');
+          if(old){ if(old.getAttribute('data-mode')===mode) return; old.remove(); }
+          var bar=document.createElement('div');
+          bar.id='updBar';
+          bar.setAttribute('data-mode', mode);
+          bar.setAttribute('role','status');
+          bar.innerHTML='<span class="upd-t">🚀 New version available'+(label?' <span class="upd-v">'+String(label).replace(/[^\w.\-]/g,'')+'</span>':'')+'</span>'
+            +'<button class="upd-go" id="updGo">↻ Update now</button>'
+            +'<button class="upd-x" id="updX" title="Later" aria-label="Later">✕</button>';
+          document.body.appendChild(bar);
+          document.getElementById('updGo').addEventListener('click',function(){
+            var btn=this;
+            window._girekUpdAsked=true;
+            try{ localStorage.removeItem(UPD_SKIP_KEY); }catch(e){}
+            try{
+              btn.textContent='Updating…'; btn.disabled=true;
+              var fired=false;
+              function go(){ if(fired)return; fired=true; window.location.reload(); }
+              // An unconditional backstop. Everything below can stall: a
+              // controllerchange that fires without the new worker taking over,
+              // a cache wipe that never settles, a browser that refuses to
+              // activate. After 9 seconds the page reloads regardless, which is
+              // the whole point of the button.
+              setTimeout(function(){ try{ window.location.reload(); }catch(e){} }, 9000);
+              setTimeout(function(){
+                if(fired) return;
+                try{ btn.textContent='Still working…'; }catch(e){}
+              }, 3000);
+              // Nothing waits: the worker already holds the newer build. Its
+              // copy may itself be suspect (that is how page and worker drifted
+              // apart), so when online the app's own cache is cleared first and
+              // the reload fetches every file fresh. Offline, a plain reload:
+              // clearing then would leave nothing to start from.
+              if(mode==='reload'){
+                if(navigator.onLine===false || typeof caches==='undefined' || !caches.keys){ go(); return; }
+                caches.keys().then(function(ks){
+                  return Promise.all(ks.filter(function(k){ return /^ejaftech-v\d+$/.test(k); }).map(function(k){ return caches.delete(k); }));
+                }).catch(function(){}).then(go);
+                return;
+              }
+              navigator.serviceWorker.addEventListener('controllerchange', go);
+              function poke(){ try{
+                var w=reg.waiting||reg.installing;
+                if(!w){ reg.update().catch(function(){}); return; }
+                if(w.state==='installed') w.postMessage('SKIP_WAITING');
+                else w.addEventListener('statechange',function(){ if(w.state==='installed') w.postMessage('SKIP_WAITING'); });
+              }catch(err){} }
+              poke(); setTimeout(poke,1600);
+              // LAST RESORT (~5s): programmatic cache wipe = the manual "clear cache",
+              // done by the button itself. With the cache empty, the reload fetches
+              // every file fresh (the worker is cache-first, so the wipe is what forces it).
+              setTimeout(function(){
+                if(fired)return;
+                var wipe=(typeof caches!=='undefined'&&caches.keys)?caches.keys().then(function(ks){
+                  return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+                }):Promise.resolve();
+                wipe.catch(function(){}).then(go);
+              },5000);
+            }catch(err){ window.location.reload(); }
+          });
+          document.getElementById('updX').addEventListener('click',function(){
+            // "Later" puts off THIS build for 2 hours only (v333). It used to be
+            // for ever, which is how a single tap could hide an update for good.
+            var stamp=function(v){ try{ localStorage.setItem(UPD_SKIP_KEY, (v||'?')+'|'+Date.now()); }catch(e){} };
+            try{
+              if(mode==='update') versionOf(reg.waiting).then(stamp).catch(function(){ stamp('?'); });
+              else stamp(label||'?');
+            }catch(e){}
+            bar.remove();
+            try{ if(typeof toast==='function') toast('You can update any time: Settings → This Device → Update now'); }catch(e){}
+          });
+        }catch(err){}
+      }
+
+      // Re-read the worker that is waiting, if any, and show the bar when it
+      // holds a different build. Safe to call as often as we like.
+      var checking=false;
+      function maybeShowUpdateBar(){
+        if(checking) return;
+        var waiting = reg.waiting;
+        if(!navigator.serviceWorker.controller) return;
+        if(!waiting){ return checkStale(); }
+        checking=true;
+        Promise.all([versionOf(waiting), versionOf(navigator.serviceWorker.controller)])
+          .then(function(v){
+            checking=false;
+            var next=v[0], cur=v[1];
+            if(reg.waiting!==waiting) return maybeShowUpdateBar();   // changed while we asked
+            // The same build sitting in "waiting": activate it quietly. Its
+            // taking over does NOT reload the page (see controllerchange below).
+            if(next && cur && next===cur){
+              try{ waiting.postMessage('SKIP_WAITING'); }catch(err){}
+              return;
+            }
+            window._girekUpdReady=(next||'').replace('ejaftech-','')||'new';
+            var sk=skippedBuild();
+            if(sk && (sk==='?' || sk===next)) return;   // put off with "Later" less than 2 hours ago
+            showUpdateBar('update', (next||'').replace('ejaftech-',''));
+          })
+          .catch(function(){ checking=false; showUpdateBar('update',''); });
+      }
+      // The page and its worker should be the same build. When the worker is
+      // newer (another window updated, or files were cached from a server that
+      // still handed out old copies) a clean reload is the update.
+      function checkStale(){
+        var ctl=navigator.serviceWorker.controller;
+        if(!ctl || !myCache || myCache==='ejaftech-') return;
+        versionOf(ctl).then(function(cur){
+          if(!cur || cur===myCache || reg.waiting) return;
+          var a=+String(cur).replace(/\D/g,''), b=+myCache.replace(/\D/g,'');
+          if(!(a>b)) return;                       // only ever offer a NEWER build
+          var label=String(cur).replace('ejaftech-','');
+          window._girekUpdReady=label;
+          var sk=skippedBuild();
+          if(sk && (sk==='?' || sk===label)) return;
+          showUpdateBar('reload', label);
+        }).catch(function(){});
+      }
+      // Follow one worker until it is installed. Used for a worker found
+      // "installing" at start-up (its updatefound fired before we listened)
+      // as well as for every later updatefound.
+      function follow(w){
+        if(!w || w._girekFollowed) return;
+        w._girekFollowed=true;
+        if(w.state==='installed') return maybeShowUpdateBar();
+        w.addEventListener('statechange', function(){
+          if(w.state==='installed' && navigator.serviceWorker.controller) maybeShowUpdateBar();
+        });
+      }
+      // One look at the server. Throttled so focus + visibility + pageshow
+      // arriving together cost one request, not three.
+      var lastCheck=0;
+      function checkNow(force){
+        var now=Date.now();
+        if(!force && now-lastCheck<30000){ maybeShowUpdateBar(); return; }
+        lastCheck=now;
+        var p; try{ p=reg.update(); }catch(err){ p=null; }
+        (p && p.then ? p : Promise.resolve()).catch(function(){}).then(function(){
+          follow(reg.installing); maybeShowUpdateBar();
+        });
+      }
+      reg.addEventListener('updatefound', function(){ follow(reg.installing); });
+      follow(reg.installing);           // already on its way before we listened (case a)
+      maybeShowUpdateBar();             // already downloaded on a previous visit
+      checkNow(true);
+      // Come back to the front, regain focus, come back online, return from
+      // the back-forward cache, or simply stay open: look again (case b).
+      document.addEventListener('visibilitychange', function(){ if(!document.hidden) checkNow(false); });
+      window.addEventListener('focus', function(){ checkNow(false); });
+      window.addEventListener('online', function(){ checkNow(true); });
+      window.addEventListener('pageshow', function(ev){ if(ev && ev.persisted) checkNow(true); });
+      setInterval(function(){ if(!document.hidden) checkNow(true); }, UPD_EVERY_MS);
+
+      var refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function(){
+        if(refreshing) return;
+        // Reload only when the user asked for it, or on the very first install
+        // (no worker before: nothing is open to lose). Anything else must not
+        // throw away what is on the screen (case e).
+        if(window._girekUpdAsked || !hadController){
+          refreshing = true;
+          window.location.reload();
+          return;
+        }
+        hadController=true;
+        checkStale();
+      });
+     }catch(err){}
+    }).catch(function(){
+      // Fallback: Blob-based SW (network-first for HTML so the app always updates)
+      var swCode = "const CACHE='ejaftech-v336';"
+        + "self.addEventListener('install',e=>self.skipWaiting());"
+        + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
+        + "self.addEventListener('fetch',e=>{"
+        + "if(e.request.url.includes('firebase')||e.request.url.includes('googleapis')||e.request.url.includes('gstatic'))return;"
+        + "if(e.request.mode==='navigate'||e.request.destination==='document'){e.respondWith(fetch(e.request,{cache:'no-store'}).then(resp=>{const c=resp.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));return resp;}).catch(()=>caches.match(e.request).then(r=>r||caches.match('./'))));return;}"
+        + "e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(resp=>{"
+        + "if(e.request.url.startsWith(self.location.origin)){const c=resp.clone();caches.open(CACHE).then(ca=>ca.put(e.request,c));}"
+        + "return resp;}).catch(()=>caches.match('./'))));"
+        + "});";
+      var blob = new Blob([swCode], {type:'application/javascript'});
+      navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(function(){});
+    });
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  PM & INCIDENT REPORTS — EJAF-branded PDFs (same engine as HR reports)
+// ═══════════════════════════════════════════════════════════════════════
+window._pmRptPhotos=[];   // photos attached manually at generation time
+window.pmRptAddPhotos=async function(input){
+  try{
+    const files=Array.from(input.files||[]); input.value="";
+    for(const f of files){
+      if(window._pmRptPhotos.length>=photoMax()){ toast(`Up to ${photoMax()} photos per report`); break; }
+      const b64=await compressImage(f,1024,0.6);
+      const kb=base64SizeKB(b64);
+      if(kb>500){ toast(`Image too large (${kb} KB). Skipped.`); continue; }
+      window._pmRptPhotos.push({data:b64,sizeKB:kb});
+    }
+    render();
+  }catch(e){ toast("Photo error: "+(e.message||"failed")); }
+};
+window.pmRptDelPhoto = function(i){ photoStripDelete("_pmRptPhotos","pmRptDelPhoto",i,88,66); };
+
+
+
+// PM schedule → effective system: its own field, else its target device's.
+function _pmSysOf(s){
+  if(s.system) return s.system;
+  if(s.deviceSerial){ const d=(state.devices||[]).find(x=>x.serialNumber===s.deviceSerial); if(d&&d.system) return d.system; }
+  return "";
+}
+
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  STANDALONE REPORT TABS — PM Report · Incident Report
+//  State-backed inputs (survive live data re-renders).
+// ═══════════════════════════════════════════════════════════════════════
+window._pmRptProj=window._pmRptProj||""; window._pmRptSys=window._pmRptSys||"";
+window._pmRptFrom=window._pmRptFrom||""; window._pmRptTo=window._pmRptTo||"";
+window._pmRptDesc=window._pmRptDesc||""; window._incRptSel=window._incRptSel||"";
+window._incRptProj=window._incRptProj||""; window._incRptSys=window._incRptSys||"";
+
+function _refField(bind,val){
+  return `<div class="field" style="grid-column:1/-1">
+    <label>Reference <span style="font-weight:500;color:var(--muted);font-size:10px">— contract / work order traceability</span></label>
+    <input value="${escapeHtml(val||"")}" oninput="${bind}=this.value" placeholder="PO-2026-1187 / WO-4412 / Prev: RPT-2026-0031">
+    <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">The report's own Ref No. is issued automatically. Use this field for the <strong>client's</strong> chain: purchase order or contract · work order or service request · previous report being closed · as-built drawing revision.</div>
+  </div>`;
+}
+function _rptHero(icon,title,sub,grad){
+  return `<div class="card" style="background:${grad};color:#fff;padding:18px 16px">
+    <div style="font-family:'DM Serif Display',serif;font-size:22px">${icon} ${title}</div>
+    <div style="font-size:11px;opacity:.85">${sub}</div>
+  </div>`;
+}
+
+// The PM tab has a third way in (v275): one report covering every system on a
+// site, each with its own description, issues and recommendations.
+function _pmModeSeg(mode){
+  const B=(id,lb)=>`<button class="btn ${mode===id?"btn-primary":"btn-secondary"}" style="flex:1;min-width:96px;padding-left:8px;padding-right:8px" onclick="window._pmRptMode='${id}';render()">${lb}</button>`;
+  return `<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px;flex-wrap:wrap">
+    ${B("records","\u{1F4CA} From records")}${B("manual","\u270D\uFE0F Manual")}${B("multi","\u{1F9F0} Multi-system")}${B("recs","\u{1F4CC} Follow-up"+_recBadge())}
+  </div></div>`;
+}
+// How many recommendations are still waiting for a price — shown on the Follow-up button.
+function _recBadge(){
+  try{
+    if(typeof recCounts!=="function") return "";
+    const c=recCounts(), n=(c.open||0)+(c.expired||0);
+    return n ? ` <span style="background:#E65100;color:#fff;border-radius:999px;padding:0 6px;font-size:10px;font-weight:700">${n}</span>` : "";
+  }catch(e){ return ""; }
+}
+function _rptModeSeg(varName,mode){
+  return `<div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px">
+    <button class="btn ${mode!=="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window.${varName}='records';render()">📊 From records</button>
+    <button class="btn ${mode==="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window.${varName}='manual';render()">✍️ Manual entry</button>
+  </div></div>`;
+}
+// ═══ PROJECT PROGRESS REPORT (v257) ══════════════════════════════════════
+// The CONTRACTOR'S monthly report to the client. It is a different document
+// from the two that already exist and answers to a different reader:
+//
+//   Daily / Weekly Progress  — what the crew did.        Internal, ISO 21502.
+//   Project Report (PMBOK)   — how the project is doing. Steering committee.
+//   THIS                     — what we are owed and why.  Contractual.
+//
+// FIDIC Sub-Clause 4.21 sets out what a progress report must contain, and it
+// is the clause an ELV subcontract points at. Its list is not arbitrary:
+// physical progress by discipline, manpower and plant on site, materials
+// delivered, quality and safety records, and — the reason the document
+// exists — anything causing delay, with its cause and its effect on the
+// completion date. A progress report that records a delay WITHOUT naming its
+// cause has, in practice, waived the claim.
+//
+// So this report leads with physical progress per system and ends with delay
+// events and any extension-of-time position. Those two sections are what make
+// it a contractual document rather than a summary.
+const PPR_SECTIONS = [
+  {k:"scopeOfWork", n:"Scope of Work",              h:"What the contract obliges us to deliver on this project. Paste it from the contract or the BOQ \u2014 stated, not paraphrased."},
+  {k:"executive",   n:"Executive Summary",          h:"The month in a paragraph: overall standing, the single most important fact, and what is needed from the client."},
+  {k:"workDone",    n:"Work Executed This Period",  h:"What was physically installed, terminated, tested or commissioned \u2014 by system and by area."},
+  {k:"workNext",    n:"Work Planned Next Period",   h:"What will be executed before the next report, and what each item depends on."},
+  {k:"materials",   n:"Materials & Procurement",    h:"Delivered to site, in transit, ordered, and long-lead items with their promised dates."},
+  {k:"manpower",    n:"Manpower & Plant",           h:"Staff and labour on site, and any plant or access equipment mobilised."},
+  {k:"quality",     n:"Quality & Testing",          h:"Inspections offered, ITRs signed, snags raised and cleared, standards applied."},
+  {k:"hse",         n:"Health, Safety & Environment", h:"Man-hours worked, incidents and near misses, toolbox talks, permits."},
+  {k:"delays",      n:"Delays, Causes & Effect",    h:"Every event that delayed the works, WHAT caused it, and its effect on the completion date. An unrecorded cause is a claim not made."},
+  {k:"eot",         n:"Extension of Time & Claims", h:"Notices served, days claimed, days granted, and anything still outstanding."},
+  {k:"instructions",n:"Client Instructions & Pending Decisions", h:"What has been asked of the client, when, and what is held up while it is awaited."},
+  {k:"remarks",     n:"Remarks",                    h:"Anything the reader should know that has no home above."},
+];
+
+// Physical progress is claimed PER SYSTEM, because an ELV package is accepted
+// system by system and a single blended percentage hides the one that is late.
+window._ppr = window._ppr || {
+  client:"", clientOther:false, project:"", projectOther:false, site:"", siteOther:false,
+  contractNo:"", contractRef:"", reportNo:"", from:"", to:"", issueDate:"",
+  preparedBy:"", preparedByOther:false, approvedBy:"", approvedByOther:false,
+  clientRep:"", consultant:"",
+  commencement:"", contractCompletion:"", forecastCompletion:"", eotDays:"",
+  overallPlanned:"", overallActual:"", currency:"USD",
+  contractValue:"", invoicedToDate:"", certifiedToDate:"",
+  weatherDays:"", manhours:"", ltiFree:"",
+  sections:{},
+};
+window._pprSystems = window._pprSystems || [];   // [{system,scope,planned,actual,remark}]
+window._pprDelays  = window._pprDelays  || [];   // [{event,from,to,cause,responsibility,effectDays,notice}]
+window._pprPhotos  = window._pprPhotos  || [];
+window._pprPlans   = window._pprPlans   || [];
+
+window.pprAddSystem = function(){ window._pprSystems.push({system:"",scope:"",planned:"",actual:"",remark:""}); render(); };
+window.pprDelSystem = function(i){ window._pprSystems.splice(i,1); render(); };
+window.pprSetSystem = function(i,k,v){ if(window._pprSystems[i]) window._pprSystems[i][k]=v; };
+window.pprAddDelay  = function(){ window._pprDelays.push({event:"",from:"",to:"",cause:"",responsibility:"Client",effectDays:"",notice:""}); render(); };
+window.pprDelDelay  = function(i){ window._pprDelays.splice(i,1); render(); };
+window.pprSetDelay  = function(i,k,v){ if(window._pprDelays[i]) window._pprDelays[i][k]=v; };
+window.pprAddPhotos = async function(input){
+  const files = Array.from((input && input.files) || []);
+  for(const f of files){
+    if(window._pprPhotos.length >= photoMax()){ toast(`Up to ${photoMax()} photos`); break; }
+    try{ window._pprPhotos.push({data: await compressImage(f), note:""}); }catch(e){}
+  }
+  input.value=""; render();
+};
+window.pprDelPhoto = function(i){ photoStripDelete("_pprPhotos","pprDelPhoto",i,88,66); };
+
+// Weighted physical progress. Weighted by SCOPE VALUE where it is given,
+// because a 90%-complete doorbell and a 10%-complete CCTV headend are not
+// worth averaging together.
+function _pprProgress(){
+  const n = v => { const x = Number(String(v==null?"":v).replace(/[^0-9.\-]/g,"")); return isFinite(x)?x:0; };
+  let wp=0, wa=0, w=0, plain=[], anyWeight=false;
+  (window._pprSystems||[]).forEach(s=>{
+    if(!String(s.system||"").trim()) return;
+    const weight = n(s.scope);
+    if(weight>0) anyWeight = true;
+    const k = weight>0 ? weight : 1;
+    wp += n(s.planned)*k; wa += n(s.actual)*k; w += k;
+    plain.push({p:n(s.planned), a:n(s.actual)});
+  });
+  if(!w) return {planned:null, actual:null, weighted:false, count:0};
+  return {planned:wp/w, actual:wa/w, weighted:anyWeight, count:plain.length};
+}
+Object.assign(window,{PPR_SECTIONS, _pprProgress});
+
+// ═══ COLLAPSIBLE SECTIONS (v260) ═════════════════════════════════════
+// A project report is twelve narrative sections, two registers and a photo
+// strip. Filling in the eleventh means scrolling past ten that are already
+// done. Sections now fold, and a FILLED one folds itself: the work you have
+// finished gets out of the way, and what is left is what you can still see.
+//
+// Collapse state lives in memory only. It is a view preference, not data, and
+// it must never travel into a saved report.
+window._secOpen = window._secOpen || {};
+window.secToggle = function(key){
+  // Read the state from the DOM, not from secIsOpen(): that helper needs to
+  // know whether the section HAS content to decide its default, and the toggle
+  // does not. Asking it without that argument made a folded, filled section
+  // report itself as open, so the first tap set it to "closed" \u2014 which it
+  // already was \u2014 and nothing appeared to happen.
+  const cur = document.getElementById("sec_" + key);
+  const isOpen = cur ? cur.style.display !== "none"
+                     : (Object.prototype.hasOwnProperty.call(window._secOpen,key) ? window._secOpen[key] : true);
+  window._secOpen[key] = !isOpen;
+  const b = document.getElementById("sec_" + key);
+  const h = document.getElementById("sech_" + key);
+  if(b){                                   // fold in place \u2014 no full repaint
+    const open = window._secOpen[key];
+    b.style.display = open ? "" : "none";
+    if(h) h.textContent = open ? "\u25BE" : "\u25B8";
+  }else{ render(); }
+};
+// Open by default, and closed once it has content \u2014 unless the person has
+// said otherwise for this section during this session.
+function secIsOpen(key, hasContent){
+  if(Object.prototype.hasOwnProperty.call(window._secOpen, key)) return window._secOpen[key];
+  return !hasContent;
+}
+// A card whose body folds. `badge` keeps each generator's own numbering.
+function foldCard(key, badge, title, hint, body, hasContent){
+  const open = secIsOpen(key, hasContent);
+  return `<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;cursor:pointer" onclick="secToggle(${jsArg(key)})">
+      <span style="background:${hasContent?"#2E7D32":"#C9A84C"};color:${hasContent?"#fff":"#1B3A6B"};font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">${escapeHtml(badge)}</span>
+      <b style="flex:1">${escapeHtml(title)}</b>
+      ${hasContent?`<span style="color:#2E7D32;font-size:13px">\u2713</span>`:""}
+      <span id="sech_${escapeHtml(key)}" style="color:var(--muted);font-size:13px">${open?"\u25BE":"\u25B8"}</span>
+    </div>
+    <div id="sec_${escapeHtml(key)}" style="display:${open?"":"none"}">
+      ${hint?`<div style="font-size:11px;color:var(--muted);margin:6px 0 8px">${escapeHtml(hint)}</div>`:""}
+      ${body}
+    </div>
+  </div>`;
+}
+// The progress strip that sits above a long form.
+function fillBar(done, total, label){
+  const pctv = total ? Math.round(done/total*100) : 0;
+  return `<div class="card" style="padding:10px 14px">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="flex:1">
+        <div style="font-size:12px;font-weight:700">${escapeHtml(label||"Sections completed")}</div>
+        <div style="height:6px;background:var(--line);border-radius:3px;margin-top:5px;overflow:hidden">
+          <div style="height:100%;width:${pctv}%;background:${pctv===100?"#2E7D32":"#C9A84C"};transition:width .25s"></div>
+        </div>
+      </div>
+      <div style="font-size:15px;font-weight:800;color:${pctv===100?"#2E7D32":"var(--fg)"}">${done}/${total}</div>
+    </div>
+  </div>`;
+}
+Object.assign(window,{secToggle, secIsOpen, foldCard, fillBar});
+
+function pprSectionCard(s, i){
+  const path = `_ppr.sections.${s.k}`;
+  const val  = (window._ppr.sections && window._ppr.sections[s.k]) || "";
+  const has  = rptFilled(val);
+  return foldCard("ppr_"+s.k, String(i+1).padStart(2,"0"), s.n, s.h, `
+    ${narrField(path, {ph:s.h, label:s.n, dirty:true})}`, has);
+}
+
+// Same test the printer uses, so the list and the document cannot disagree.
+function pprWillPrint(){
+  const m = window._ppr, f = _prjFilled, pg = _pprProgress(), out = [];
+  out.push({n:"Contract & Report Details",
+    on:[m.client,m.project,m.site,m.contractNo,m.contractRef,m.reportNo,m.from,m.to,
+        m.preparedBy,m.approvedBy,m.clientRep,m.consultant].some(f),
+    why:"needs at least one contract detail"});
+  out.push({n:"Key Dates",
+    on:[m.commencement,m.contractCompletion,m.forecastCompletion,m.eotDays].some(f),
+    why:"no dates entered"});
+  out.push({n:"Overall Physical Progress",
+    on:pg.planned!=null || f(m.overallPlanned) || f(m.overallActual),
+    why:"needs a system or an overall percentage"});
+  out.push({n:"Progress by System", on:(window._pprSystems||[]).some(s=>f(s.system)),
+    why:"needs a named system"});
+  out.push({n:"Financial Position",
+    on:[m.contractValue,m.invoicedToDate,m.certifiedToDate].some(f), why:"no figures entered"});
+  out.push({n:"Safety Record", on:[m.manhours,m.ltiFree,m.weatherDays].some(f), why:"no records entered"});
+  PPR_SECTIONS.forEach(s => out.push({n:s.n, on:f((m.sections||{})[s.k]), why:"section is empty"}));
+  out.push({n:"Delay Events Register", on:(window._pprDelays||[]).some(d=>f(d.event)),
+    why:"no delay event recorded"});
+  out.push({n:"Site Plans & Drawings", on:(window._pprPlans||[]).length>0, why:"no drawing imported"});
+  out.push({n:"Progress Photographs",  on:(window._pprPhotos||[]).length>0, why:"no photo added"});
+  out.push({n:"Signatures", on:(typeof sigAny==="function" && sigAny(["ppr_prep","ppr_appr","ppr_client"])),
+    why:"nobody has signed"});
+  return out;
+}
+function pprPreviewCard(){
+  const rows = pprWillPrint();
+  const inc = rows.filter(r=>r.on).length;
+  return `<div class="card" style="border:2px solid #C9A84C">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u{1F441}\uFE0F</span>
+      <b>What the report will contain</b>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:6px 0 10px">
+      Anything left blank is left OUT of the finished document, in PDF and Word alike.
+      <b>${inc} in, ${rows.length-inc} left out.</b>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      ${rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 6px;border-radius:6px;background:${r.on?"rgba(46,125,50,.08)":"transparent"}">
+        <span style="width:16px;text-align:center;color:${r.on?"#2E7D32":"var(--muted)"};font-weight:800">${r.on?"\u2713":"\u00b7"}</span>
+        <span style="flex:1;color:${r.on?"var(--fg)":"var(--muted)"};${r.on?"":"text-decoration:line-through;opacity:.65"}">${escapeHtml(r.n)}</span>
+        ${r.on?"":`<span style="font-size:10px;color:var(--muted)">${escapeHtml(r.why)}</span>`}
+      </div>`).join("")}
+    </div>
+  </div>`;
+}
+Object.assign(window,{pprSectionCard, pprWillPrint, pprPreviewCard});
+
+
+function renderProjectProgressReport(){
+  const P = window._ppr;
+  const pg = _pprProgress();
+  const opts = (l,c) => (l||[]).map(v=>`<option ${c===v?"selected":""}>${escapeHtml(v)}</option>`).join("");
+  const projects = (state.projects ||[]).map(p=>p.name).filter(Boolean);
+  const clients  = (state.clients  ||[]).map(c=>c.name).filter(Boolean);
+  const sites    = (state.locations||[]).map(l=>l.name).filter(Boolean);
+  const everyone = Array.from(new Set((state.users||[]).map(u=>(u.employeeName||u.name||"").trim())
+    .filter(Boolean).concat(typeof allEmployees==="function"?allEmployees():[]))).sort();
+  const sysNames = (typeof SYS_TEMPLATES!=="undefined"?SYS_TEMPLATES.map(t=>t.name):[])
+    .concat((typeof ELV_SUBS!=="undefined"?ELV_SUBS.map(s=>s.name):[]));
+  const pct = v => v==null ? "\u2014" : v.toFixed(1)+"%";
+
+  return `${_rptHero("\u{1F4C8}","Project Progress Report",
+      "Contractor's periodic report \u2014 FIDIC Sub-Clause 4.21 & ISO 21502",
+      "linear-gradient(135deg,#0B3D2E 0%,#14664B 60%,#1E8E68 100%)")}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">01</span>
+      <b>Contract & Report Details</b>
+    </div>
+    <div class="grid2">
+      ${_syncSel("\u{1F4C1} Project", projects, "window._ppr.project", "window._ppr.projectOther", P.project, P.projectOther, "Project name")}
+      ${_syncSel("\u{1F464} Client",  clients,  "window._ppr.client",  "window._ppr.clientOther",  P.client,  P.clientOther,  "Client name")}
+      ${_syncSel("\u{1F4CD} Site",    sites,    "window._ppr.site",    "window._ppr.siteOther",    P.site,    P.siteOther,    "Site or facility")}
+      <div class="field"><label>Contract number</label>
+        <input class="input" value="${escapeHtml(P.contractNo)}" oninput="window._ppr.contractNo=this.value"></div>
+      <div class="field"><label>Contract / BOQ reference</label>
+        <input class="input" value="${escapeHtml(P.contractRef)}" oninput="window._ppr.contractRef=this.value"></div>
+      <div class="field"><label>Report number</label>
+        <input class="input" value="${escapeHtml(P.reportNo)}" oninput="window._ppr.reportNo=this.value" placeholder="e.g. 07"></div>
+      <div class="field"><label>Period from</label>
+        <input class="input" type="date" value="${escapeHtml(P.from)}" oninput="window._ppr.from=this.value"></div>
+      <div class="field"><label>Period to</label>
+        <input class="input" type="date" value="${escapeHtml(P.to)}" oninput="window._ppr.to=this.value"></div>
+      ${_syncSel("\u270D\uFE0F Prepared by", everyone, "window._ppr.preparedBy", "window._ppr.preparedByOther", P.preparedBy, P.preparedByOther, "Name and title")}
+      ${_syncSel("\u2705 Approved by",  everyone, "window._ppr.approvedBy", "window._ppr.approvedByOther", P.approvedBy, P.approvedByOther, "Name and title")}
+      <div class="field"><label>\u{1F91D} Client representative</label>
+        <input class="input" value="${escapeHtml(P.clientRep)}" oninput="window._ppr.clientRep=this.value" placeholder="Name and title"></div>
+      <div class="field"><label>\u{1F3DB}\uFE0F Consultant / Engineer</label>
+        <input class="input" value="${escapeHtml(P.consultant)}" oninput="window._ppr.consultant=this.value" placeholder="Supervising consultant"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">02</span>
+      <b>Key Dates</b>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">
+      The forecast date is the one the client reads. If it differs from the contract date, the reason belongs in Delays below.
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Commencement</label>
+        <input class="input" type="date" value="${escapeHtml(P.commencement)}" oninput="window._ppr.commencement=this.value"></div>
+      <div class="field"><label>Contract completion</label>
+        <input class="input" type="date" value="${escapeHtml(P.contractCompletion)}" oninput="window._ppr.contractCompletion=this.value"></div>
+      <div class="field"><label>Forecast completion</label>
+        <input class="input" type="date" value="${escapeHtml(P.forecastCompletion)}" oninput="window._ppr.forecastCompletion=this.value"></div>
+      <div class="field"><label>EOT granted (days)</label>
+        <input class="input" inputmode="numeric" value="${escapeHtml(P.eotDays)}" oninput="window._ppr.eotDays=this.value"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">03</span>
+      <b>Progress by System</b>
+      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="pprAddSystem()">+ Add</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">
+      Claimed per system, because the package is accepted system by system and one blended figure hides whichever is late.
+      Give a scope value to weight the overall figure by money rather than by count.
+    </div>
+    ${window._pprSystems.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:640px">
+      <thead><tr><th>System</th><th>Scope value</th><th>Planned %</th><th>Actual %</th><th>Remark</th><th></th></tr></thead>
+      <tbody>${window._pprSystems.map((s,i)=>`<tr>
+        <td><input class="input" list="ppr_sys_list" value="${escapeHtml(s.system)}" onchange="pprSetSystem(${i},'system',this.value)" placeholder="Type or choose"></td>
+        <td><input class="input" inputmode="decimal" value="${escapeHtml(s.scope)}" onchange="pprSetSystem(${i},'scope',this.value);render()"></td>
+        <td><input class="input" inputmode="decimal" value="${escapeHtml(s.planned)}" onchange="pprSetSystem(${i},'planned',this.value);render()"></td>
+        <td><input class="input" inputmode="decimal" value="${escapeHtml(s.actual)}" onchange="pprSetSystem(${i},'actual',this.value);render()"></td>
+        <td><input class="input" value="${escapeHtml(s.remark)}" onchange="pprSetSystem(${i},'remark',this.value)"></td>
+        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="pprDelSystem(${i})">\u00d7</button></td>
+      </tr>`).join("")}</tbody></table></div>
+      <datalist id="ppr_sys_list">${sysNames.map(n=>`<option value="${escapeHtml(n)}">`).join("")}</datalist>
+      <div style="display:flex;gap:10px;margin-top:10px">
+        <div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Planned</div>
+          <div style="font-size:20px;font-weight:800">${pct(pg.planned)}</div></div>
+        <div style="flex:1;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">
+          <div style="font-size:11px;color:var(--muted)">Actual</div>
+          <div style="font-size:20px;font-weight:800;color:${pg.actual!=null&&pg.planned!=null&&pg.actual<pg.planned?"#C62828":"#2E7D32"}">${pct(pg.actual)}</div></div>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">${pg.weighted?"Weighted by scope value.":"Unweighted \u2014 add scope values to weight by money."}</div>`
+      :`<div style="color:var(--muted);font-size:13px">No systems yet.</div>`}
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label>Overall planned % (override)</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(P.overallPlanned)}" oninput="window._ppr.overallPlanned=this.value"></div>
+      <div class="field"><label>Overall actual % (override)</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(P.overallActual)}" oninput="window._ppr.overallActual=this.value"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">04</span>
+      <b>Financial & Safety Position</b>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Currency</label>
+        <select class="input" onchange="window._ppr.currency=this.value;render()">
+          ${["USD","IQD"].map(c=>`<option ${P.currency===c?"selected":""}>${c}</option>`).join("")}</select></div>
+      <div class="field"><label>Contract value</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(P.contractValue)}" oninput="window._ppr.contractValue=this.value"></div>
+      <div class="field"><label>Invoiced to date</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(P.invoicedToDate)}" oninput="window._ppr.invoicedToDate=this.value"></div>
+      <div class="field"><label>Certified to date</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(P.certifiedToDate)}" oninput="window._ppr.certifiedToDate=this.value"></div>
+      <div class="field"><label>Man-hours this period</label>
+        <input class="input" inputmode="numeric" value="${escapeHtml(P.manhours)}" oninput="window._ppr.manhours=this.value"></div>
+      <div class="field"><label>Days without a lost-time injury</label>
+        <input class="input" inputmode="numeric" value="${escapeHtml(P.ltiFree)}" oninput="window._ppr.ltiFree=this.value"></div>
+      <div class="field"><label>Days lost to weather / access</label>
+        <input class="input" inputmode="numeric" value="${escapeHtml(P.weatherDays)}" oninput="window._ppr.weatherDays=this.value"></div>
+    </div>
+  </div>
+
+  ${fillBar(PPR_SECTIONS.filter(s=>rptFilled((P.sections||{})[s.k])).length, PPR_SECTIONS.length, "Report sections completed")}
+  ${PPR_SECTIONS.map((s,i)=>pprSectionCard(s,i)).join("")}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u23F1\uFE0F</span>
+      <b>Delay Events Register</b>
+      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="pprAddDelay()">+ Add</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">
+      A delay recorded without its cause and its responsible party is, in practice, a claim not made.
+    </div>
+    ${window._pprDelays.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:760px">
+      <thead><tr><th>Event</th><th>From</th><th>To</th><th>Cause</th><th>Responsibility</th><th>Effect (days)</th><th>Notice ref</th><th></th></tr></thead>
+      <tbody>${window._pprDelays.map((d,i)=>`<tr>
+        <td><input class="input" value="${escapeHtml(d.event)}" onchange="pprSetDelay(${i},'event',this.value)"></td>
+        <td><input class="input" type="date" value="${escapeHtml(d.from)}" onchange="pprSetDelay(${i},'from',this.value)"></td>
+        <td><input class="input" type="date" value="${escapeHtml(d.to)}" onchange="pprSetDelay(${i},'to',this.value)"></td>
+        <td><input class="input" value="${escapeHtml(d.cause)}" onchange="pprSetDelay(${i},'cause',this.value)"></td>
+        <td><select class="input" onchange="pprSetDelay(${i},'responsibility',this.value)">
+          ${opts(["Client","Consultant","Contractor","Third party","Force majeure"], d.responsibility)}</select></td>
+        <td><input class="input" inputmode="numeric" value="${escapeHtml(d.effectDays)}" onchange="pprSetDelay(${i},'effectDays',this.value)"></td>
+        <td><input class="input" value="${escapeHtml(d.notice)}" onchange="pprSetDelay(${i},'notice',this.value)" placeholder="Letter ref"></td>
+        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="pprDelDelay(${i})">\u00d7</button></td>
+      </tr>`).join("")}</tbody></table></div>`
+      :`<div style="color:var(--muted);font-size:13px">No delay events recorded.</div>`}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u{1F4F7}</span>
+      <b>Photographs & Drawings</b>
+    </div>
+    <input type="file" accept="image/*" multiple onchange="pprAddPhotos(this)" style="margin-top:8px">
+    ${typeof planBlockHTML==="function"?planBlockHTML("_pprPlans"):""}
+    ${photoStripHTML("_pprPhotos","pprDelPhoto",88,66)}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u270D\uFE0F</span>
+      <b>Signatures</b>
+    </div>
+    ${typeof signaturePad==="function"?signaturePad("ppr_prep","Prepared by","The author signs here"):""}
+    ${typeof signaturePad==="function"?signaturePad("ppr_appr","Approved by","EJAF approval"):""}
+    ${typeof signaturePad==="function"?signaturePad("ppr_client","Client / Consultant","Hand the device over"):""}
+  </div>
+
+  ${pprPreviewCard()}
+
+  <div class="card" style="background:linear-gradient(135deg,#0B3D2E 0%,#14664B 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${typeof rptFormatToggle==="function"?rptFormatToggle(true):""}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%"
+      onclick="generateProjectProgressReport()">${_fmtIcon()} Generate Progress Report (${_fmtName()})</button>
+  </div>
+  ${typeof srSaveBar==="function"?srSaveBar("ppr"):""}
+  ${typeof srSavedList==="function"?srSavedList("ppr"):""}`;
+}
+Object.assign(window,{renderProjectProgressReport});
+
+// ═══ PROJECT REPORT (v254) ══════════════════════════════════════════════
+// A status report for a whole project rather than one system — the document a
+// client or a steering committee reads.
+//
+// The section order follows PMBOK 7 and the Practice Standard for Project
+// Status Reporting: what was agreed, what has happened against it, what it has
+// cost, what is threatening it, and what is being asked for. That order is not
+// decoration. Scope before progress, progress before cost, cost before risk,
+// and decisions LAST, because a decision presented before its evidence is an
+// opinion.
+//
+// Earned value is reported with the standard measures (PV, EV, AC \u2192 SPI,
+// CPI) because "we are 60% done" means nothing on its own, and because a
+// contractor who reports SPI and CPI is speaking the language the client's own
+// PMO already uses.
+const PRJ_SECTIONS = [
+  {k:"summary",   n:"Executive Summary",        h:"The whole report in a paragraph \u2014 status, the one thing that matters most, and what is being asked for."},
+  {k:"scope",     n:"Scope & Objectives",       h:"What this project is contracted to deliver. State it as agreed, not as remembered."},
+  {k:"progress",  n:"Progress This Period",     h:"What was completed, by whom, and against which milestone."},
+  {k:"milestones",n:"Milestones & Schedule",    h:"Planned versus actual dates. A slipped date is stated, never quietly rebased."},
+  {k:"cost",      n:"Cost & Earned Value",      h:"Budget, committed, spent. SPI and CPI are calculated for you below."},
+  {k:"quality",   n:"Quality & Compliance",     h:"Inspections, test results, snags raised and closed, standards applied."},
+  {k:"hse",       n:"Health, Safety & Environment", h:"Incidents, near misses, toolbox talks, man-hours worked without a lost-time injury."},
+  {k:"risks",     n:"Risks & Issues",           h:"A risk may happen; an issue already has. Give each an owner and a response."},
+  {k:"changes",   n:"Change & Variations",      h:"Variation orders raised, approved, or pending \u2014 with their effect on time and cost."},
+  {k:"resources", n:"Resources & Procurement",  h:"Manpower, subcontractors, long-lead items and their delivery status."},
+  {k:"nextPlan",  n:"Plan for Next Period",     h:"What will be done before the next report, and what it depends on."},
+  {k:"decisions", n:"Decisions & Actions Required", h:"What you need FROM the client, by when, and what happens if it does not arrive."},
+];
+
+// RAG status is the one thing a busy reader looks at first, so it is stated
+// plainly rather than implied by a colour alone.
+const PRJ_RAG = [
+  {k:"green",  n:"On track",         c:"#2E7D32", d:"Delivering to plan; no intervention needed."},
+  {k:"amber",  n:"At risk",          c:"#E65100", d:"Recoverable, but something must change."},
+  {k:"red",    n:"Off track",        c:"#C62828", d:"Will not meet plan without a decision from the client."},
+  {k:"hold",   n:"On hold",          c:"#5E5E5E", d:"Suspended \u2014 the reason and the restart condition are stated."},
+  {k:"done",   n:"Complete",         c:"#1565C0", d:"Delivered and accepted."},
+];
+
+window._prj = window._prj || {
+  client:"", clientOther:false, project:"", projectOther:false, site:"", siteOther:false,
+  reportNo:"", from:"", to:"", date:"",
+  // A report is often prepared or approved by someone who is not on the staff
+  // list \u2014 a consultant, a client-side engineer, a new hire not yet added.
+  // Forcing a dropdown there means the report is issued with the WRONG name on
+  // it, or not issued at all. Each of these can be typed instead.
+  preparedBy:"", preparedByOther:false,
+  approvedBy:"", approvedByOther:false,
+  clientRep:"",
+  phase:"", contractRef:"", rag:"green", ragNote:"",
+  pctPlanned:"", pctActual:"", budget:"", spent:"", committed:"", currency:"USD",
+  plannedValue:"", earnedValue:"", actualCost:"",
+  sections:{},          // {sectionKey: text}  — each one takes a Word/Excel import
+};
+window._prjMilestones = window._prjMilestones || [];  // [{name,planned,actual,status,note}]
+window._prjRisks      = window._prjRisks      || [];  // [{title,type,impact,likelihood,owner,response}]
+window._prjPhotos     = window._prjPhotos     || [];
+window._prjPlans      = window._prjPlans      || [];
+
+// ── Earned value ──
+// Reported only when the inputs are actually there. A CPI of 1.00 shown because
+// two blank fields divided into each other is worse than no CPI at all: it
+// reads as "on budget" to someone who will act on it.
+function _prjEV(){
+  const n = v => { const x = Number(String(v==null?"":v).replace(/[^0-9.\-]/g,"")); return isFinite(x)?x:0; };
+  const pv = n(window._prj.plannedValue), ev = n(window._prj.earnedValue), ac = n(window._prj.actualCost);
+  const out = {pv, ev, ac, spi:null, cpi:null, sv:null, cv:null};
+  if(pv > 0 && ev > 0){ out.spi = ev/pv; out.sv = ev-pv; }
+  if(ac > 0 && ev > 0){ out.cpi = ev/ac; out.cv = ev-ac; }
+  return out;
+}
+function _prjIndexLabel(v){
+  if(v == null) return {t:"\u2014", c:"var(--muted)", note:"not enough data"};
+  if(v >= 1.0)  return {t:v.toFixed(2), c:"#2E7D32", note:"ahead of / on plan"};
+  if(v >= 0.95) return {t:v.toFixed(2), c:"#E65100", note:"slightly behind"};
+  return {t:v.toFixed(2), c:"#C62828", note:"behind plan"};
+}
+Object.assign(window,{PRJ_SECTIONS, PRJ_RAG, _prjEV, _prjIndexLabel});
+
+// ── milestone and risk rows ──
+window.prjAddMilestone = function(){ window._prjMilestones.push({name:"",planned:"",actual:"",status:"On track",note:""}); render(); };
+window.prjDelMilestone = function(i){ window._prjMilestones.splice(i,1); render(); };
+window.prjSetMilestone = function(i,k,v){ if(window._prjMilestones[i]) window._prjMilestones[i][k]=v; };
+window.prjAddRisk = function(){ window._prjRisks.push({title:"",type:"Risk",impact:"Medium",likelihood:"Medium",owner:"",response:""}); render(); };
+window.prjDelRisk = function(i){ window._prjRisks.splice(i,1); render(); };
+window.prjSetRisk = function(i,k,v){ if(window._prjRisks[i]) window._prjRisks[i][k]=v; };
+window.prjAddPhotos = async function(input){
+  const files = Array.from((input && input.files) || []);
+  for(const f of files){
+    if(window._prjPhotos.length >= photoMax()){ toast(`Up to ${photoMax()} photos`); break; }
+    try{ window._prjPhotos.push({data: await compressImage(f), note:""}); }catch(e){}
+  }
+  input.value=""; render();
+};
+window.prjDelPhoto = function(i){ photoStripDelete("_prjPhotos","prjDelPhoto",i,88,66); };
+window.prjSetRag   = function(v){ window._prj.rag=v; render(); };
+
+// Each PMBOK section is a full import target in its own right \u2014 the same
+// Word / Excel / CSV route the other generators use, replace-not-append and
+// undoable, so a scope statement can come straight out of the contract.
+function prjSectionCard(s, i){
+  const path = `_prj.sections.${s.k}`;
+  const val  = (window._prj.sections && window._prj.sections[s.k]) || "";
+  const has  = rptFilled(val);
+  return foldCard("prj_"+s.k, String(i+1).padStart(2,"0"), s.n, s.h, `
+    ${narrField(path, {ph:s.h, label:s.n, dirty:true})}`, has);
+}
+
+// ═══ WHAT WILL ACTUALLY PRINT ═════════════════════════════════════════
+// Because empty items are dropped from the finished document, the person needs
+// to see BEFORE generating which parts are in and which are out — otherwise
+// "hidden because empty" is indistinguishable from "lost". This is the same
+// test the printer uses, so the list can never disagree with the document.
+function _prjFilled(v){
+  if(v == null) return false;
+  if(typeof rteIsRich==="function" && rteIsRich(v)) return rteHasContent(v);
+  const s = String(v).trim();
+  return s !== "" && s !== "\u2014" && s !== "-";
+}
+function prjWillPrint(){
+  const m = window._prj, ev = _prjEV(), out = [];
+  const idFields = [m.client,m.project,m.site,m.contractRef,m.phase,m.from,m.to,
+                    m.reportNo,m.preparedBy,m.approvedBy,m.clientRep];
+  out.push({n:"Project Identification", on:idFields.some(_prjFilled),
+            why:"needs at least one project detail"});
+  out.push({n:"Overall Status", on:true, why:"always included \u2014 a status report states a status"});
+  out.push({n:"Cost & Schedule Performance", on:!!(ev.pv||ev.ev||ev.ac),
+            why:"needs PV, EV or AC"});
+  out.push({n:"Milestones & Schedule",
+            on:(window._prjMilestones||[]).some(x=>_prjFilled(x.name)), why:"needs a named milestone"});
+  out.push({n:"Risk & Issue Register",
+            on:(window._prjRisks||[]).some(x=>_prjFilled(x.title)), why:"needs a titled risk or issue"});
+  PRJ_SECTIONS.forEach(s => out.push({n:s.n, on:_prjFilled((m.sections||{})[s.k]), why:"section is empty"}));
+  out.push({n:"Site Plans & Drawings", on:(window._prjPlans||[]).length>0, why:"no drawing imported"});
+  out.push({n:"Site Photographs",      on:(window._prjPhotos||[]).length>0, why:"no photo added"});
+  out.push({n:"Approval", on:(typeof sigAny==="function" && sigAny(["prj_prep","prj_appr","prj_client"])),
+            why:"nobody has signed"});
+  return out;
+}
+function prjPreviewCard(){
+  const rows = prjWillPrint();
+  const inc = rows.filter(r=>r.on).length;
+  const out = rows.length - inc;
+  return `<div class="card" style="border:2px solid #C9A84C">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u{1F441}\uFE0F</span>
+      <b>What the report will contain</b>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:6px 0 10px">
+      Anything left blank is left OUT of the finished document \u2014 in PDF, Word and Excel alike \u2014
+      so the client never receives a page of dashes. <b>${inc} in, ${out} left out.</b>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      ${rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 6px;border-radius:6px;background:${r.on?"rgba(46,125,50,.08)":"transparent"}">
+        <span style="width:16px;text-align:center;color:${r.on?"#2E7D32":"var(--muted)"};font-weight:800">${r.on?"\u2713":"\u00b7"}</span>
+        <span style="flex:1;color:${r.on?"var(--fg)":"var(--muted)"};${r.on?"":"text-decoration:line-through;opacity:.65"}">${escapeHtml(r.n)}</span>
+        ${r.on?"":`<span style="font-size:10px;color:var(--muted)">${escapeHtml(r.why)}</span>`}
+      </div>`).join("")}
+    </div>
+  </div>`;
+}
+Object.assign(window,{prjWillPrint, prjPreviewCard, _prjFilled});
+
+function prjEVCard(){
+  const ev = _prjEV();
+  const spi = _prjIndexLabel(ev.spi), cpi = _prjIndexLabel(ev.cpi);
+  const cur = escapeHtml(window._prj.currency||"USD");
+  const money = v => v==null ? "\u2014" : (v<0?"-":"") + cur + " " + Math.abs(Math.round(v)).toLocaleString();
+  return `<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">EV</span>
+      <b>Earned Value</b>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin:6px 0 8px">
+      Enter the three standard inputs. SPI and CPI are calculated \u2014 and left blank rather than guessed when a figure is missing.
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Planned Value (PV) \u2014 budgeted cost of work SCHEDULED</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(window._prj.plannedValue)}" oninput="_prj.plannedValue=this.value" onchange="render()"></div>
+      <div class="field"><label>Earned Value (EV) \u2014 budgeted cost of work PERFORMED</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(window._prj.earnedValue)}" oninput="_prj.earnedValue=this.value" onchange="render()"></div>
+      <div class="field"><label>Actual Cost (AC) \u2014 what has actually been spent</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(window._prj.actualCost)}" oninput="_prj.actualCost=this.value" onchange="render()"></div>
+      <div class="field"><label>Currency</label>
+        <select class="input" onchange="_prj.currency=this.value;render()">
+          ${["USD","IQD"].map(c=>`<option ${window._prj.currency===c?"selected":""}>${c}</option>`).join("")}
+        </select></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+      <div style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">
+        <div style="font-size:11px;color:var(--muted)">SPI \u2014 schedule</div>
+        <div style="font-size:22px;font-weight:800;color:${spi.c}">${spi.t}</div>
+        <div style="font-size:10px;color:var(--muted)">${spi.note}</div>
+        <div style="font-size:10px;color:var(--muted)">SV ${money(ev.sv)}</div>
+      </div>
+      <div style="flex:1;min-width:130px;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center">
+        <div style="font-size:11px;color:var(--muted)">CPI \u2014 cost</div>
+        <div style="font-size:22px;font-weight:800;color:${cpi.c}">${cpi.t}</div>
+        <div style="font-size:10px;color:var(--muted)">${cpi.note}</div>
+        <div style="font-size:10px;color:var(--muted)">CV ${money(ev.cv)}</div>
+      </div>
+    </div>
+  </div>`;
+}
+Object.assign(window,{prjSectionCard, prjEVCard});
+
+
+function renderProjectReport(){
+  const P = window._prj;
+  const rag = PRJ_RAG.find(r=>r.k===P.rag) || PRJ_RAG[0];
+  const opts = (list, cur) => (list||[]).map(v=>`<option ${cur===v?"selected":""}>${escapeHtml(v)}</option>`).join("");
+  const projects = (state.projects||[]).map(p=>p.name).filter(Boolean);
+  const clients  = (state.clients ||[]).map(c=>c.name).filter(Boolean);
+  const sites    = (state.locations||[]).map(l=>l.name).filter(Boolean);
+  // allEmployees() deliberately returns FIELD staff \u2014 it feeds the daily log,
+  // where a manager is not someone you book hours against. An approver is
+  // usually a manager, so the approval lists are built from everyone on the
+  // system instead, with the field staff merged in.
+  const people   = (typeof allEmployees==="function"?allEmployees():[]);
+  const everyone = Array.from(new Set(
+    (state.users||[]).map(u=>(u.employeeName||u.name||"").trim()).filter(Boolean)
+      .concat(people)
+  )).sort();
+
+  // _rptHero takes a FOURTH argument, the gradient. Omitting it left the card
+  // with no background at all, so white heading text sat on white paper and
+  // the title was invisible on the device.
+  return `${_rptHero("\u{1F4CB}","Project Report","Status report to PMBOK 7 \u2014 scope, progress, cost, risk, decisions","linear-gradient(135deg,#0F2347 0%,#1B3A6B 60%,#2E5FA3 100%)")}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">01</span>
+      <b>Project & Period</b>
+    </div>
+    <div class="grid2">
+      ${_syncSel("\u{1F4C1} Project", projects, "window._prj.project", "window._prj.projectOther", P.project, P.projectOther, "Project name")}
+      ${_syncSel("\u{1F464} Client",  clients,  "window._prj.client",  "window._prj.clientOther",  P.client,  P.clientOther,  "Client name")}
+      ${_syncSel("\u{1F4CD} Site",    sites,    "window._prj.site",    "window._prj.siteOther",    P.site,    P.siteOther,    "Site or facility")}
+      <div class="field"><label>Contract reference</label>
+        <input class="input" value="${escapeHtml(P.contractRef)}" oninput="_prj.contractRef=this.value"></div>
+      <div class="field"><label>Phase</label>
+        <select class="input" onchange="_prj.phase=this.value">
+          ${opts(["","Initiation","Planning","Execution","Monitoring & Control","Closing"], P.phase)}</select></div>
+      <div class="field"><label>Report number (optional)</label>
+        <input class="input" value="${escapeHtml(P.reportNo)}" oninput="_prj.reportNo=this.value" placeholder="e.g. 04"></div>
+      <div class="field"><label>Period from</label>
+        <input class="input" type="date" value="${escapeHtml(P.from)}" oninput="_prj.from=this.value"></div>
+      <div class="field"><label>Period to</label>
+        <input class="input" type="date" value="${escapeHtml(P.to)}" oninput="_prj.to=this.value"></div>
+      ${_syncSel("\u270D\uFE0F Prepared by", everyone, "window._prj.preparedBy", "window._prj.preparedByOther", P.preparedBy, P.preparedByOther, "Name and title")}
+      ${_syncSel("\u2705 Approved by",  everyone, "window._prj.approvedBy", "window._prj.approvedByOther", P.approvedBy, P.approvedByOther, "Name and title")}
+      <div class="field full"><label>\u{1F91D} Client representative</label>
+        <input class="input" value="${escapeHtml(P.clientRep)}" oninput="window._prj.clientRep=this.value"
+               placeholder="Name and title \u2014 typed, since the client's people are not on our staff list"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">02</span>
+      <b>Overall Status</b>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">
+      ${PRJ_RAG.map(r=>`<button type="button" class="btn btn-sm" onclick="prjSetRag('${r.k}')"
+        style="background:${P.rag===r.k?r.c:"var(--card)"};color:${P.rag===r.k?"#fff":"var(--fg)"};border:1px solid ${P.rag===r.k?r.c:"var(--line)"};font-weight:700">${escapeHtml(r.n)}</button>`).join("")}
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">${escapeHtml(rag.d)}</div>
+    <div class="grid2">
+      <div class="field"><label>Planned complete (%)</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(P.pctPlanned)}" oninput="_prj.pctPlanned=this.value"></div>
+      <div class="field"><label>Actual complete (%)</label>
+        <input class="input" inputmode="decimal" value="${escapeHtml(P.pctActual)}" oninput="_prj.pctActual=this.value"></div>
+      <div class="field full"><label>Why this status</label>
+        <input class="input" value="${escapeHtml(P.ragNote)}" oninput="_prj.ragNote=this.value"
+               placeholder="A status without a reason cannot be acted on"></div>
+    </div>
+  </div>
+
+  ${prjEVCard()}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">MS</span>
+      <b>Milestones</b>
+      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="prjAddMilestone()">+ Add</button>
+    </div>
+    ${window._prjMilestones.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:560px">
+      <thead><tr><th>Milestone</th><th>Planned</th><th>Actual / forecast</th><th>Status</th><th></th></tr></thead>
+      <tbody>${window._prjMilestones.map((m,i)=>`<tr>
+        <td><input class="input" value="${escapeHtml(m.name)}" onchange="prjSetMilestone(${i},'name',this.value)"></td>
+        <td><input class="input" type="date" value="${escapeHtml(m.planned)}" onchange="prjSetMilestone(${i},'planned',this.value)"></td>
+        <td><input class="input" type="date" value="${escapeHtml(m.actual)}" onchange="prjSetMilestone(${i},'actual',this.value)"></td>
+        <td><select class="input" onchange="prjSetMilestone(${i},'status',this.value)">
+          ${opts(["On track","Achieved","Late","At risk","Not started"], m.status)}</select></td>
+        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prjDelMilestone(${i})">\u00d7</button></td>
+      </tr>`).join("")}</tbody></table></div>`
+      :`<div style="color:var(--muted);font-size:13px">No milestones yet.</div>`}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">RI</span>
+      <b>Risk & Issue Register</b>
+      <button class="btn btn-sm btn-secondary" style="margin-inline-start:auto" onclick="prjAddRisk()">+ Add</button>
+    </div>
+    ${window._prjRisks.length?`<div style="overflow-x:auto"><table class="tbl" style="min-width:640px">
+      <thead><tr><th>Title</th><th>Type</th><th>Impact</th><th>Likelihood</th><th>Owner</th><th>Response</th><th></th></tr></thead>
+      <tbody>${window._prjRisks.map((r,i)=>`<tr>
+        <td><input class="input" value="${escapeHtml(r.title)}" onchange="prjSetRisk(${i},'title',this.value)"></td>
+        <td><select class="input" onchange="prjSetRisk(${i},'type',this.value)">${opts(["Risk","Issue"], r.type)}</select></td>
+        <td><select class="input" onchange="prjSetRisk(${i},'impact',this.value)">${opts(["Low","Medium","High"], r.impact)}</select></td>
+        <td><select class="input" onchange="prjSetRisk(${i},'likelihood',this.value)">${opts(["Low","Medium","High"], r.likelihood)}</select></td>
+        <td><input class="input" value="${escapeHtml(r.owner)}" onchange="prjSetRisk(${i},'owner',this.value)"></td>
+        <td><input class="input" value="${escapeHtml(r.response)}" onchange="prjSetRisk(${i},'response',this.value)"></td>
+        <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prjDelRisk(${i})">\u00d7</button></td>
+      </tr>`).join("")}</tbody></table></div>`
+      :`<div style="color:var(--muted);font-size:13px">No risks or issues recorded.</div>`}
+  </div>
+
+  ${fillBar(PRJ_SECTIONS.filter(s=>rptFilled((P.sections||{})[s.k])).length, PRJ_SECTIONS.length, "Report sections completed")}
+  ${PRJ_SECTIONS.map((s,i)=>prjSectionCard(s,i)).join("")}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u{1F4F7}</span>
+      <b>Photos & Drawings</b>
+    </div>
+    <input type="file" accept="image/*" multiple onchange="prjAddPhotos(this)" style="margin-top:8px">
+    ${typeof planBlockHTML==="function"?planBlockHTML("_prjPlans"):""}
+    ${photoStripHTML("_prjPhotos","prjDelPhoto",88,66)}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u270D\uFE0F</span>
+      <b>Approval</b>
+    </div>
+    ${typeof signaturePad==="function"?signaturePad("prj_prep","Prepared by \u2014 signature","The author signs here"):""}
+    ${typeof signaturePad==="function"?signaturePad("prj_appr","Approved by \u2014 signature","EJAF approval"):""}
+    ${typeof signaturePad==="function"?signaturePad("prj_client","Client representative \u2014 signature","Hand the device to the client"):""}
+  </div>
+
+  ${prjPreviewCard()}
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${typeof rptFormatToggle==="function"?rptFormatToggle(true):""}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%"
+      onclick="generateProjectReport()">${_fmtIcon()} Generate Project Report (${_fmtName()})</button>
+  </div>
+  ${typeof srSaveBar==="function"?srSaveBar("project"):""}
+  ${typeof srSavedList==="function"?srSavedList("project"):""}`;
+}
+Object.assign(window,{renderProjectReport});
+
+// ═══ PHOTO STRIPS REPAINT IN PLACE (v259) ═══════════════════════════════
+// Removing one photograph used to repaint the ENTIRE tab. The form kept every
+// value — nothing was ever lost — but a report form runs several screens
+// long, and rebuilding it threw the reader back to the top. From halfway down
+// the photo section that is indistinguishable from being kicked out of the
+// report, and it invited the reasonable conclusion that the edit had not taken.
+//
+// The strip now redraws on its own. Everything above and below it, including
+// the scroll position and any half-typed field, is left untouched. The one
+// case that still needs a full repaint is the LAST photo going: the section
+// header and the "what will print" list change state then, and both live
+// outside the strip.
+function photoStripHTML(arrName, delFn, w, h){
+  const arr = window[arrName] || [];
+  if(!arr.length) return `<div id="strip_${arrName}"></div>`;
+  return `<div id="strip_${arrName}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${
+    // A photo is normally a data: URL we produced ourselves, but a RESTORED
+    // report carries whatever was stored, and an unescaped quote in there would
+    // close the src attribute and let the rest become markup. Escaped like any
+    // other value \u2014 a data URL survives escaping untouched.
+    arr.map((p,i)=>`<div style="position:relative">
+      <img src="${escapeHtml(p.data)}" style="width:${w}px;height:${h}px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
+      <button class="btn btn-sm" style="position:absolute;top:-6px;inset-inline-end:-6px;background:#C62828;color:#fff;border:none;border-radius:50%;width:22px;height:22px;padding:0;line-height:1" onclick="${delFn}(${i})">\u00d7</button>
+    </div>`).join("")}</div>`;
+}
+function photoStripDelete(arrName, delFn, i, w, h){
+  const arr = window[arrName]; if(!arr) return;
+  arr.splice(i, 1);
+  if(typeof srMarkDirty==="function") srMarkDirty();
+  const el = document.getElementById("strip_" + arrName);
+  if(!el || !arr.length){ render(); return; }
+  el.outerHTML = photoStripHTML(arrName, delFn, w, h);
+}
+Object.assign(window,{photoStripHTML, photoStripDelete});
+
+// ═══ SITE PLANS FROM PDF (v253) ═══════════════════════════════════════
+// A drawing is not text, so it cannot travel the Word route into a text field.
+// It is rendered to an image instead and printed alongside the report.
+//
+// Plans are kept in their OWN array, separate from site photographs, for one
+// reason: resolution. A photograph of a rack survives being reduced to 1024px;
+// a floor plan does not — at that size the dimension strings and room names
+// stop being readable, which is the only reason the drawing is in the report.
+// AutoCAD and Revit produce vector PDF, so the page can be redrawn at any
+// resolution we ask for, and 2048px is asked for.
+//
+// The 12-photo ceiling is not shared either. A five-page drawing set would
+// otherwise consume most of the allowance for site photographs.
+// Limits are settings, not laws. A twelve-camera survey needs more than twelve
+// photographs; a single-page drawing set needs fewer than eight slots. The
+// defaults are unchanged, so nothing shifts for anyone who never opens this.
+const PHOTO_MAX_DEFAULT = 12, PLAN_MAX_DEFAULT = 8;
+function photoMax(){ const v = Number((state.settings&&state.settings.photoMax) ?? window._photoMax ?? PHOTO_MAX_DEFAULT);
+                     return (isFinite(v) && v>0 && v<=40) ? Math.floor(v) : PHOTO_MAX_DEFAULT; }
+function planMax(){  const v = Number((state.settings&&state.settings.planMax)  ?? window._planMax  ?? PLAN_MAX_DEFAULT);
+                     return (isFinite(v) && v>0 && v<=20) ? Math.floor(v) : PLAN_MAX_DEFAULT; }
+Object.assign(window,{PHOTO_MAX_DEFAULT, PLAN_MAX_DEFAULT, photoMax, planMax});
+const PLAN_MAX      = 8;
+const PLAN_WIDTH    = 2048;   // readable dimension strings
+const PLAN_QUALITY  = 0.82;   // line art suffers badly below this
+const PLAN_THUMB_W  = 900;    // the reference copy that is stored
+const PLAN_THUMB_Q  = 0.55;
+
+// PDF.js ships its parser and its worker separately; the worker has to be
+// pointed at explicitly or it silently falls back to blocking the main thread.
+async function _planLib(){
+  if(!await needLib("pdfjsLib","the drawing reader")) return null;
+  try{
+    const lib = window.pdfjsLib;
+    if(lib && lib.GlobalWorkerOptions && !lib.GlobalWorkerOptions.workerSrc){
+      lib.GlobalWorkerOptions.workerSrc =
+        "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js";
+    }
+    return lib;
+  }catch(e){ return null; }
+}
+
+// Draw one page at a width that keeps the lettering legible.
+async function _planRenderPage(pdf, pageNo, targetW){
+  const page = await pdf.getPage(pageNo);
+  const base = page.getViewport({scale:1});
+  const scale = Math.max(0.2, Math.min(6, targetW / base.width));
+  const vp = page.getViewport({scale});
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+  const cx = cv.getContext("2d");
+  // A drawing exported from CAD usually has no background of its own; without
+  // this it renders as black lines on transparent, which becomes black on
+  // black once the PDF viewer composites it.
+  cx.fillStyle = "#FFFFFF"; cx.fillRect(0,0,cv.width,cv.height);
+  await page.render({canvasContext:cx, viewport:vp}).promise;
+  return {data:cv.toDataURL("image/jpeg", PLAN_QUALITY), w:cv.width, h:cv.height};
+}
+
+window._planPick = window._planPick || null;   // {pages, name, target, doc}
+
+// Step 1: open the file and find out how many pages it has.
+window.planImportOpen = async function(input, targetArr){
+  const f = input && input.files && input.files[0];
+  if(!f){ return; }
+  input.value = "";
+  if(!/\.pdf$/i.test(f.name)){ toast("Choose a PDF drawing"); return; }
+  const lib = await _planLib();
+  if(!lib) return;
+  toast("Opening the drawing\u2026");
+  try{
+    const buf = await f.arrayBuffer();
+    const pdf = await lib.getDocument({data:new Uint8Array(buf)}).promise;
+    if(pdf.numPages === 1){
+      await _planAdd(pdf, 1, targetArr, f.name);
+      return;
+    }
+    window._planPick = {doc:pdf, pages:pdf.numPages, name:f.name, target:targetArr, chosen:{1:true}};
+    render();
+  }catch(e){
+    toast("That PDF could not be read \u2014 it may be password protected");
+  }
+};
+
+window.planTogglePage = function(n){
+  const P = window._planPick; if(!P) return;
+  if(P.chosen[n]) delete P.chosen[n]; else P.chosen[n] = true;
+  render();
+};
+window.planPickCancel = function(){ window._planPick = null; render(); };
+
+window.planPickConfirm = async function(){
+  const P = window._planPick; if(!P) return;
+  const pages = Object.keys(P.chosen).map(Number).sort((a,b)=>a-b);
+  if(!pages.length){ toast("Choose at least one page"); return; }
+  window._planPick = null;
+  render();
+  for(const n of pages){ if(!await _planAdd(P.doc, n, P.target, P.name)) break; }
+};
+
+async function _planAdd(pdf, pageNo, targetArr, fileName){
+  const arr = window[targetArr] = (window[targetArr] || []);
+  if(arr.length >= planMax()){ toast(`Up to ${planMax()} drawings per report`); return false; }
+  toast(`Rendering page ${pageNo}\u2026`);
+  try{
+    const full = await _planRenderPage(pdf, pageNo, PLAN_WIDTH);
+    arr.push({data:full.data, w:full.w, h:full.h, page:pageNo,
+              name:(fileName||"Drawing").replace(/\.pdf$/i,""), caption:""});
+    render();
+    toast("Drawing added \u2713");
+    return true;
+  }catch(e){ toast(`Page ${pageNo} could not be rendered`); return false; }
+}
+
+window.planDelete = function(targetArr, i){
+  const arr = window[targetArr]; if(!arr) return;
+  arr.splice(i,1); render();
+};
+window.planCaption = function(targetArr, i, v){
+  const arr = window[targetArr]; if(!arr || !arr[i]) return;
+  arr[i].caption = v;   // no render(): retyping the field mid-edit loses the caret
+};
+
+// The picker shown when a drawing set has more than one page.
+function planPickerHTML(){
+  const P = window._planPick;
+  if(!P) return "";
+  const btns = [];
+  for(let n=1;n<=P.pages;n++){
+    const on = !!P.chosen[n];
+    btns.push(`<button type="button" class="btn btn-sm" onclick="planTogglePage(${n})"
+      style="background:${on?"#03308B":"var(--card)"};color:${on?"#fff":"var(--fg)"};border:1px solid ${on?"#03308B":"var(--line)"};min-width:44px">${n}</button>`);
+  }
+  return `<div class="card" style="border:2px solid #C9A84C">
+    <div class="card-title">\u{1F4D0} ${escapeHtml(P.name)} \u2014 ${P.pages} pages</div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Choose the pages to bring in.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${btns.join("")}</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="planPickConfirm()">Add selected</button>
+      <button class="btn btn-secondary" onclick="planPickCancel()">Cancel</button>
+    </div>
+  </div>`;
+}
+
+// The editing block that sits inside each generator.
+function planBlockHTML(targetArr){
+  const arr = window[targetArr] || [];
+  return `${planPickerHTML()}
+  <div style="margin-top:10px">
+    <label class="btn btn-sm btn-secondary" style="cursor:pointer">\u{1F4D0} Import site plan (PDF)
+      <input type="file" accept="application/pdf,.pdf" style="display:none"
+             onchange="planImportOpen(this,${jsArg(targetArr)})">
+    </label>
+    <span style="font-size:11px;color:var(--muted);margin-inline-start:8px">
+      AutoCAD and Revit drawings redraw sharply. Up to ${planMax()}, kept at full size for printing \u2014 separate from the photo allowance.
+    </span>
+    ${arr.length?`<div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      ${arr.map((p,i)=>`<div style="display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px">
+        <img src="${p.data}" style="width:92px;height:70px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:6px">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.name)} \u00b7 p.${p.page}</div>
+          <div style="font-size:10px;color:var(--muted);margin-bottom:4px">${p.reference
+            ? `<span style="color:#E65100">Reference copy \u2014 re-import the PDF before printing</span>`
+            : `${p.w}\u00d7${p.h}px \u00b7 print quality`}</div>
+          <input class="input" style="font-size:12px;padding:4px 8px" placeholder="Caption (optional)"
+                 value="${escapeHtml(p.caption||"")}" onchange="planCaption(${jsArg(targetArr)},${i},this.value)">
+        </div>
+        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="planDelete(${jsArg(targetArr)},${i})">\u00d7</button>
+      </div>`).join("")}
+    </div>`:""}
+  </div>`;
+}
+
+// Printed full width, one per page: a plan squeezed into a photo tile is not a
+// plan any more.
+function _rptPlanSheets(plans, label){
+  if(!plans || !plans.length) return "";
+  return `<div class="ksec"><span class="kbad">\u{1F4D0}</span><h3>${label} (${plans.length})</h3></div>
+    ${plans.map((p,i)=>`<div style="page-break-inside:avoid;margin-bottom:14px;text-align:center">
+      <img src="${p.data}" style="max-width:100%;height:auto;border:1px solid #ccc;border-radius:4px">
+      <div style="font-size:10px;color:#666;margin-top:3px">${escapeHtml(p.caption||p.name||"Drawing")} \u2014 page ${p.page}${p.reference?" (reference copy)":""}</div>
+    </div>`).join("")}`;
+}
+Object.assign(window,{PLAN_MAX, PLAN_WIDTH, PLAN_THUMB_W, planBlockHTML, planPickerHTML,
+  _rptPlanSheets, _planRenderPage, _planAdd});
+
+// ═══ SAVED REPORTS (v250) ════════════════════════════════════════════════
+// The four generators held everything in memory: fill in an inspection, export
+// it, and the moment the tab changed the work was gone. There was no way to
+// correct a typo the next morning, no record of what was issued, and a
+// half-finished report could not survive a phone call.
+//
+// One collection serves all four. Each document names its KIND and carries the
+// generator's own state verbatim, so a report opens back into the form that
+// produced it and nothing needs to be translated on the way in or out.
+//
+// PHOTOS: a Firestore document is capped at 1 MB. Report photos are already
+// compressed on capture, but a dozen of them still blow past that, and a save
+// that fails at the last cylinder is worse than one that never promised. So
+// photos are re-compressed HARD for storage and dropped entirely once the
+// budget is spent — the report is what matters, and the export the person
+// already produced keeps the full-resolution originals.
+const SR_DOC_BUDGET = 700 * 1024;   // stay well under the 1 MB document ceiling
+const SR_PLAN_REF_W = 900;          // a drawing kept only as a reference
+const SR_PLAN_REF_Q = 0.55;
+const SR_KINDS = {
+  pm:    {label:"PM Report",        state:["_pmMan","_pmManItems"],            photos:"_pmRptPhotos", plans:"_pmRptPlans"},
+  fm200: {label:"FM-200 Test",      state:["_fm","_fmCyls","_fmChk"],          photos:"_fmPhotos",    plans:"_fmPlans"},
+  tech:  {label:"Technical Report", state:["_sr","_srDevs","_srChk","_srSubs","_srInt"], photos:"_srPhotos", plans:"_srPlans"},
+  prog:  {label:"Progress Report",  state:["_pr","_prTasks","_prPeople"],      photos:"_prPhotos", plans:"_prPlans"},
+  project:{label:"Project Report", state:["_prj","_prjMilestones","_prjRisks"], photos:"_prjPhotos", plans:"_prjPlans"},
+  ppr:   {label:"Project Progress Report", state:["_ppr","_pprSystems","_pprDelays"], photos:"_pprPhotos", plans:"_pprPlans"},
+  trg:   {label:"Technical Reference Guide", state:["_trg"], photos:"_trgNoPhotos", plans:"_trgNoPlans"},
+  pmx:   {label:"Multi-System Maintenance Report", state:["_pmx","_pmxSystems"], photos:"_pmxPhotos", plans:"_pmxPlans"},
+};
+
+// Re-encode a stored photo small enough that a whole report fits in one
+// document. Returns null when it cannot be shrunk, so the caller drops it
+// rather than saving something that will be refused.
+function _srShrink(dataUrl, maxW, quality){
+  return new Promise((resolve)=>{
+    try{
+      const img = new Image();
+      img.onload = ()=>{
+        try{
+          let w = img.width, h = img.height;
+          if(w > maxW){ h = Math.round(h * (maxW / w)); w = maxW; }
+          const cv = document.createElement("canvas");
+          cv.width = w; cv.height = h;
+          cv.getContext("2d").drawImage(img, 0, 0, w, h);
+          resolve(cv.toDataURL("image/jpeg", quality));
+        }catch(e){ resolve(null); }
+      };
+      img.onerror = ()=>resolve(null);
+      img.src = dataUrl;
+    }catch(e){ resolve(null); }
+  });
+}
+
+// Fit as many photos as the budget allows, shrinking each one first.
+async function _srPackPhotos(list, budget){
+  const out = [];
+  let used = 0, dropped = 0;
+  for(const p of (list||[])){
+    const src = p && p.data;
+    if(!src){ continue; }
+    let small = await _srShrink(src, 640, 0.45);
+    if(small && small.length > 120*1024) small = await _srShrink(src, 480, 0.35);
+    if(!small){ dropped++; continue; }
+    if(used + small.length > budget){ dropped++; continue; }
+    used += small.length;
+    // A photo can belong to one system of a multi-system report and carry a
+    // caption; both travel with it, or it would reopen under the wrong heading.
+    const keep = {data:small, note:(p.note||"")};
+    if(p.sys) keep.sys = String(p.sys).slice(0,40);
+    if(p.caption) keep.caption = String(p.caption).slice(0,300);
+    out.push(keep);
+  }
+  return {photos:out, dropped, used};
+}
+
+function _srSnapshot(kind){
+  const k = SR_KINDS[kind]; if(!k) return null;
+  const st = {};
+  k.state.forEach(name=>{ try{ st[name] = JSON.parse(JSON.stringify(window[name] ?? null)); }catch(e){ st[name] = null; } });
+  return st;
+}
+
+function _srTitleOf(kind){
+  const s = window[SR_KINDS[kind].state[0]] || {};
+  const bits = [s.project || s.client || "", s.site || s.system || "", s.date || s.from || ""].filter(Boolean);
+  return bits.join(" \u2014 ") || SR_KINDS[kind].label;
+}
+
+// An edit is NOT stored until Save is pressed \u2014 deliberately, so a
+// half-written report never syncs. That is only safe if the person can SEE it.
+// Deleting a photograph and finding it back the next morning is the exact
+// failure this marker exists to prevent.
+window._srDirty = window._srDirty || false;
+window.srMarkDirty = function(){
+  if(window._srDirty) return;
+  window._srDirty = true;
+  const b = document.getElementById("srDirtyFlag");
+  if(b) b.style.display = "";
+};
+window.srClearDirty = function(){ window._srDirty = false; };
+
+window.srSaveReport = async function(kind, withPhotos){
+  if(kind === "trg" && typeof trgSave === "function") return trgSave();   // pages live in reportAssets
+  const k = SR_KINDS[kind];
+  if(!k){ toast("Unknown report type"); return; }
+  const state0 = _srSnapshot(kind);
+  if(!state0){ toast("Nothing to save"); return; }
+  toast("Saving\u2026");
+  // Site plans are stored as a REDUCED REFERENCE copy, never at print
+  // resolution: one 2048px drawing can exceed a whole Firestore document on
+  // its own. The saved copy is there to say WHICH drawing this report used and
+  // to let someone recognise it; the print-quality original lives in the file
+  // that was exported.
+  let plans = [];
+  const planSrc = (window[k.plans] || []);
+  for(const pl of planSrc){
+    let ref = await _srShrink(pl.data, SR_PLAN_REF_W, SR_PLAN_REF_Q);
+    if(ref && ref.length > 160*1024) ref = await _srShrink(pl.data, 640, 0.4);
+    if(!ref) continue;
+    plans.push({data:ref, page:pl.page, name:pl.name||"", caption:pl.caption||"", reference:true,
+                fullW:pl.w||0, fullH:pl.h||0});
+  }
+  let photos = [], dropped = 0;
+  // The written part of a report counts against the same 1 MB document. With
+  // formatted descriptions and imported tables it is no longer negligible, so
+  // the photo allowance is what is left after the text, not a fixed share.
+  const stateBytes = (()=>{ try{ return JSON.stringify(state0).length; }catch(e){ return 0; } })();
+  if(stateBytes > 900*1024){ toast("\u26a0 This report's text is too large to save \u2014 shorten the longest descriptions or imported tables"); return; }
+  if(withPhotos !== false){
+    const planBytes = plans.reduce((s,p)=>s+(p.data?p.data.length:0), 0);
+    const packed = await _srPackPhotos(window[k.photos], Math.max(0, Math.min(Math.max(80*1024, SR_DOC_BUDGET - planBytes), 940*1024 - planBytes - stateBytes)));
+    photos = packed.photos; dropped = packed.dropped;
+  }else{
+    dropped = (window[k.photos]||[]).length;
+  }
+  const rec = {
+    id: window._srEditId || undefined,
+    plans, plansAreReference: plans.length > 0,
+    kind, kindLabel: k.label,
+    title: _srTitleOf(kind),
+    state: state0,
+    photos,
+    photosDropped: dropped,
+    savedBy: (state.profile && (state.profile.employeeName || state.profile.email)) || "",
+    savedAt: new Date().toISOString(),
+    date: (window[k.state[0]]||{}).date || todayStr(),
+  };
+  try{
+    await fbSave("savedReports", rec);
+  }catch(e){ toast("Save failed \u2014 nothing was changed"); return; }
+  window._srEditId = null;
+  srClearDirty();
+  srNewReport(kind);
+  toast(dropped ? `Report saved \u2713 \u2014 ${dropped} photo${dropped>1?"s":""} not stored`
+                : "Report saved \u2713");
+};
+
+// Clear the form and go back to the top, ready for the next one.
+window.srNewReport = function(kind){
+  const k = SR_KINDS[kind]; if(!k) return;
+  k.state.forEach(name=>{
+    const cur = window[name];
+    if(Array.isArray(cur)) window[name] = [];
+    else if(cur && typeof cur === "object"){
+      // Keep the shape, empty the values \u2014 a field the form expects to exist
+      // must not vanish, or the next render reads undefined.
+      const blank = {};
+      Object.keys(cur).forEach(key=>{
+        const v = cur[key];
+        blank[key] = Array.isArray(v) ? [] : (v && typeof v === "object") ? {} : (typeof v === "boolean") ? false : "";
+      });
+      window[name] = blank;
+    }
+  });
+  window[k.photos] = [];
+  if(k.plans) window[k.plans] = [];
+  window._srEditId = null;
+  render();
+  try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){ try{ window.scrollTo(0,0); }catch(_){} }
+};
+
+window.srOpenReport = function(id){
+  { const _r = (state.savedReports||[]).find(x=>x.id===id);
+    if(_r && _r.kind === "trg" && typeof trgOpen === "function") return trgOpen(_r); }
+  const r = (state.savedReports||[]).find(x=>x.id===id);
+  if(!r){ toast("That report is no longer there"); return; }
+  const k = SR_KINDS[r.kind];
+  if(!k){ toast("Unknown report type"); return; }
+  k.state.forEach(name=>{
+    const v = r.state && r.state[name];
+    if(v !== undefined && v !== null){ try{ window[name] = JSON.parse(JSON.stringify(v)); }catch(e){} }
+  });
+  window[k.photos] = (r.photos||[]).map(p=>{
+    const o = {data:p.data, note:p.note||""};
+    if(p.sys) o.sys = p.sys;
+    if(p.caption) o.caption = p.caption;
+    return o;
+  });
+  srClearDirty();          // freshly opened: what is on screen is what is stored
+  // The stored drawings are reference copies. They reopen so the report is
+  // complete and recognisable, flagged so nobody mistakes them for the
+  // print-resolution originals.
+  if(k.plans) window[k.plans] = (r.plans||[]).map(p=>({data:p.data, page:p.page||1,
+      name:p.name||"", caption:p.caption||"", reference:true, w:p.fullW||0, h:p.fullH||0}));
+  window._srEditId = r.id;
+  render();
+  try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){}
+  toast("Report opened \u2014 saving will update it");
+};
+
+window.srDeleteReport = async function(id){
+  // A guide's pages are separate documents; deleting only the report would
+  // leave them in the database forever, unreachable and still paid for.
+  { const _r = (state.savedReports||[]).find(x=>x.id===id);
+    if(_r && _r.kind === "trg" && typeof _trgDeleteAssets === "function"){
+      if(!confirm(`Delete "${_r.title||"this guide"}" and all its pages? This cannot be undone.`)) return;
+      try{ await _trgDeleteAssets(id); await fbDelete("savedReports", id);
+           if(window._srEditId===id) window._srEditId=null; render(); toast("Guide deleted"); }
+      catch(e){ toast("Could not delete that guide"); }
+      return;
+    } }
+  const r = (state.savedReports||[]).find(x=>x.id===id);
+  if(!r) return;
+  if(!confirm(`Delete "${r.title||r.kindLabel}"? This cannot be undone.`)) return;
+  try{ await fbDelete("savedReports", id); if(window._srEditId===id) window._srEditId=null; render(); toast("Report deleted"); }
+  catch(e){ toast("Could not delete that report"); }
+};
+
+// The list that sits under each generator.
+function srSavedList(kind){
+  const rows = (state.savedReports||[]).filter(r=>r.kind===kind)
+    .slice().sort((a,b)=>String(b.savedAt||"").localeCompare(String(a.savedAt||"")));
+  const editing = window._srEditId;
+  return `<div class="card">
+    <div class="card-title">\u{1F4BE} Saved ${escapeHtml(SR_KINDS[kind].label)}s ${rows.length?`<span style="font-weight:400;color:var(--muted)">(${rows.length})</span>`:""}</div>
+    ${rows.length ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${rows.slice(0,40).map(r=>`
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid ${editing===r.id?"#C9A84C":"var(--line)"};border-radius:10px;background:${editing===r.id?"rgba(201,168,76,.10)":"transparent"}">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.title||SR_KINDS[kind].label)}</div>
+          <div style="font-size:11px;color:var(--muted)">${escapeHtml(String(r.savedAt||"").slice(0,16).replace("T"," "))}${r.savedBy?" \u00b7 "+escapeHtml(r.savedBy):""}${(r.photos&&r.photos.length)?" \u00b7 \u{1F4F7} "+r.photos.length:""}${r.photosDropped?` \u00b7 <span style="color:#E65100">${r.photosDropped} not stored</span>`:""}</div>
+        </div>
+        <button class="btn btn-sm btn-secondary" onclick="srOpenReport(${jsArg(r.id)})">Open</button>
+        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="srDeleteReport(${jsArg(r.id)})">\u00d7</button>
+      </div>`).join("")}</div>`
+    : `<div style="color:var(--muted);font-size:13px;margin-top:6px">Nothing saved yet. Fill the form above and press Save.</div>`}
+  </div>`;
+}
+
+// The Save bar that goes at the bottom of each generator.
+function srSaveBar(kind){
+  const editing = window._srEditId;
+  const n = (window[SR_KINDS[kind].photos]||[]).length;
+  return `<div class="card">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn" style="background:#2E7D32;color:#fff;border:none;font-weight:700" onclick="srSaveReport(${jsArg(kind)},true)">\u{1F4BE} ${editing?"Update":"Save"} report${n?` (with ${n} photo${n>1?"s":""})`:""}</button>
+      ${n?`<button class="btn btn-secondary" onclick="srSaveReport(${jsArg(kind)},false)" title="Store the report only \u2014 much smaller">\u{1F4BE} Save without photos</button>`:""}
+      ${editing?`<button class="btn btn-secondary" onclick="srNewReport(${jsArg(kind)})">\u2795 Start a new one</button>`:""}
+    </div>
+    <div id="srDirtyFlag" style="display:${window._srDirty?"":"none"};margin-top:8px;padding:7px 10px;border-radius:8px;background:rgba(230,81,0,.10);border:1px solid #E65100;color:#E65100;font-size:12px;font-weight:700">
+      \u26a0 Unsaved changes \u2014 press Save, or they are lost when you leave this screen.
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px">
+      ${editing?"You are editing a saved report \u2014 saving updates it in place.":"Saving stores this report and clears the form for the next one."}
+      Photos are compressed hard for storage, and site plans are kept only as small reference copies \u2014 the export you generate keeps the originals at full print quality.
+    </div>
+  </div>`;
+}
+Object.assign(window,{SR_KINDS, srSavedList, srSaveBar, _srPackPhotos, _srSnapshot});
+
+function renderPMReportTab(){
+  if(!(isAdmin()||isHR()||hasCap("canExport"))) return `<div class="card"><div class="empty">No access.</div></div>`;
+  const _mode=window._pmRptMode||"records";
+  // v276: every recommendation from saved multi-system reports, priced and followed up.
+  if(_mode==="recs" && typeof renderRecRegister==="function") return _rptHero("\u{1F4CC}","Recommendation Follow-up","What each maintenance report advised the client \u2014 quoted, approved and done","linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 60%,#C9A84C 160%)")+_pmModeSeg(_mode)+renderRecRegister();
+  if(_mode==="multi" && typeof renderPmxForm==="function") return _rptHero("\u{1F9F0}","Multi-System Maintenance Report","One report for every system on site \u2014 description, issues & recommendations per system","linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 55%,#E65100 140%)")+_pmModeSeg(_mode)+renderPmxForm();
+  if(_mode==="manual") return _rptHero("🛠️","Preventive Maintenance Report","Manual report — type everything yourself, no records needed","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")+_pmModeSeg(_mode)+_pmManualLayout();
+  const pmProjs=[...new Set((state.pmSchedules||[]).map(s=>(s.project||"").trim()).filter(Boolean))].sort();
+  const systems=(state.systemTypes||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+  // live scope preview
+  let scope=(state.pmSchedules||[]).filter(s=>s.active!==false);
+  if(window._pmRptProj) scope=scope.filter(s=>(s.project||"").trim()===window._pmRptProj);
+  if(window._pmRptSys)  scope=scope.filter(s=>_pmSysOf(s)===window._pmRptSys);
+  let rounds=0;
+  scope.forEach(s=>(s.history||[]).forEach(h=>{
+    if(h.initial)return;
+    if(window._pmRptFrom&&String(h.date)<window._pmRptFrom)return;
+    if(window._pmRptTo&&String(h.date)>window._pmRptTo)return;
+    rounds++;
+  }));
+  const overdue=scope.filter(s=>pmDaysLeft(s)<0).length;
+  const photos=window._pmRptPhotos||[];
+
+  return `
+  ${_rptHero("🛠️","Preventive Maintenance Report","Branded PDF — scope, completed rounds, work description & photos","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")}
+  ${_pmModeSeg(_mode)}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Scope</div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>📁 Project</label>
+        <select onchange="window._pmRptProj=this.value;render()">
+          <option value="">— All projects —</option>
+          ${pmProjs.map(p=>`<option ${window._pmRptProj===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+        </select></div>
+      <div class="field"><label>🧩 System</label>
+        <select onchange="window._pmRptSys=this.value;render()">
+          <option value="">— All systems —</option>
+          ${systems.map(s=>`<option ${window._pmRptSys===s.name?"selected":""}>${escapeHtml(s.name)}</option>`).join("")}
+        </select></div>
+      <div class="field"><label>From</label><input type="date" value="${window._pmRptFrom}" onchange="window._pmRptFrom=this.value;render()"></div>
+      <div class="field"><label>To</label><input type="date" value="${window._pmRptTo}" onchange="window._pmRptTo=this.value;render()"></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+      <div style="flex:1;min-width:110px;border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:10px;background:var(--card,#fff)"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase">Schedules</div><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E5FA3">${scope.length}</div></div>
+      <div style="flex:1;min-width:110px;border:1px solid var(--line);border-left:4px solid #2E7D32;border-radius:8px;padding:10px;background:var(--card,#fff)"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase">Rounds in period</div><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E7D32">${rounds}</div></div>
+      <div style="flex:1;min-width:110px;border:1px solid var(--line);border-left:4px solid #C62828;border-radius:8px;padding:10px;background:var(--card,#fff)"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase">Overdue</div><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#C62828">${overdue}</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Work Description</div>
+    ${narrField("_pmRptDesc", {ph:"What was performed in this maintenance round — cleaning, tests, replaced parts, findings… (appears in the PDF)", label:"Work description"})}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(optional · max 12 · embedded in the PDF)</span></div>
+    <input type="file" accept="image/*" multiple onchange="pmRptAddPhotos(this)" style="margin-top:8px">
+    ${typeof planBlockHTML==="function"?planBlockHTML("_pmRptPlans"):""}
+    ${photos.length?`<div id="strip__pmRptPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_pmRptPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="pmRptDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
+    </div>`:""}
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generatePMReport()">${_fmtIcon()} Generate PM Report (${_fmtName()})</button>
+  </div>`;
+}
+
+function renderIncidentReportTab(){
+  if(!(isAdmin()||isHR()||hasCap("canExport"))) return `<div class="card"><div class="empty">No access.</div></div>`;
+  const _mode=window._incRptMode||"records";
+  if(_mode==="manual") return _rptHero("🚨","Incident Report","Manual report — type everything yourself, no logged incident needed","linear-gradient(135deg,#7B1FA2 0%,#4A148C 100%)")+_rptModeSeg("_incRptMode",_mode)+_incManualLayout();
+  let list=(state.incidents||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  const projs=[...new Set(list.map(i=>(i.project||"").trim()).filter(Boolean))].sort();
+  const systems=[...new Set(list.map(i=>(i.system||"").trim()).filter(Boolean))].sort();
+  if(window._incRptProj) list=list.filter(i=>(i.project||"").trim()===window._incRptProj);
+  if(window._incRptSys)  list=list.filter(i=>(i.system||"").trim()===window._incRptSys);
+  if(window._incRptSel && !list.some(i=>i.id===window._incRptSel)) window._incRptSel="";
+  const sel=list.find(i=>i.id===window._incRptSel)||null;
+  const sev={Low:["#E8F5E9","#2E7D32"],Medium:["#FFF3E0","#E65100"],High:["#FDECEA","#C62828"],Critical:["#F3E5F5","#7B1FA2"]};
+  const st={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]};
+
+  return `
+  ${_rptHero("🚨","Incident Report","Detailed branded PDF for any logged incident — info grid, actions & photos","linear-gradient(135deg,#7B1FA2 0%,#4A148C 100%)")}
+  ${_rptModeSeg("_incRptMode",_mode)}
+
+  ${(state.incidents||[]).length===0?`<div class="card"><div class="empty empty2"><span class="e-ic">🚨</span><div class="e-t">No incidents logged yet</div><div class="e-m">Log them in <strong>Database → Incidents</strong> first</div></div></div>`:`
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Pick Incident</div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>📁 Project</label>
+        <select onchange="window._incRptProj=this.value;render()">
+          <option value="">— All —</option>
+          ${projs.map(p=>`<option ${window._incRptProj===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+        </select></div>
+      <div class="field"><label>🧩 System</label>
+        <select onchange="window._incRptSys=this.value;render()">
+          <option value="">— All —</option>
+          ${systems.map(s=>`<option ${window._incRptSys===s?"selected":""}>${escapeHtml(s)}</option>`).join("")}
+        </select></div>
+      <div class="field" style="grid-column:1/-1"><label>Incident (${list.length})</label>
+        <select onchange="window._incRptSel=this.value;render()">
+          <option value="">— Select —</option>
+          ${list.map(i=>`<option value="${i.id}" ${window._incRptSel===i.id?"selected":""}>${fmtDate(i.date)} — ${escapeHtml(i.title)}${i.project?" · "+escapeHtml(i.project):""}</option>`).join("")}
+        </select></div>
+    </div>
+    ${sel?`<div style="margin-top:12px;border:1.5px solid #C9A84C;border-radius:12px;padding:12px;background:var(--card,#fff)">
+      <div style="font-weight:700;font-size:14px;color:#1B3A6B">${escapeHtml(sel.title)}</div>
+      <div style="margin:6px 0">
+        <span style="background:${(sev[sel.severity]||["#EEE","#555"])[0]};color:${(sev[sel.severity]||["#EEE","#555"])[1]};padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(sel.severity||"—")}</span>
+        <span style="background:${(st[sel.status]||["#EEE","#555"])[0]};color:${(st[sel.status]||["#EEE","#555"])[1]};padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(sel.status||"Open")}</span>
+        ${sel.system?`<span style="background:#E0F2F1;color:#00695C;padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(sel.system)}</span>`:""}
+      </div>
+      <div style="font-size:11px;color:var(--muted)">${fmtDate(sel.date)}${sel.time?" · "+sel.time:""} · ${escapeHtml(sel.project||"")}${sel.area?" › "+escapeHtml(sel.area):""}${sel.site?" › "+escapeHtml(sel.site):""}${sel.deviceSerial?" · 📟 "+escapeHtml(sel.deviceSerial):""} · 📷 ${(sel.photos||[]).length}</div>
+    </div>`:""}
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateIncidentReport()">${_fmtIcon()} Generate Incident Report (${_fmtName()})</button>
+  </div>`}`;
+}
+Object.assign(window,{renderPMReportTab,renderIncidentReportTab});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  MANUAL REPORT BUILDERS — no records required, everything typed by hand
+// ═══════════════════════════════════════════════════════════════════════
+window._pmRptMode=window._pmRptMode||"records";
+window._incRptMode=window._incRptMode||"records";
+window._pmMan=window._pmMan||{project:"",system:"",from:"",to:"",desc:""};
+window._pmManItems=window._pmManItems||[];
+window._incMan=window._incMan||{title:"",date:"",time:"",project:"",area:"",site:"",system:"",device:"",severity:"Medium",status:"Resolved",startDate:"",endDate:"",reportedBy:"",description:"",actionTaken:""};
+window._incManPhotos=window._incManPhotos||[];
+
+window.pmManAddItem=function(){ window._pmManItems.push({date:today(),text:"",by:""}); render(); };
+window.pmManDelItem=function(i){ window._pmManItems.splice(i,1); render(); };
+window.incManAddPhotos=async function(input){
+  try{
+    const files=Array.from(input.files||[]); input.value="";
+    for(const f of files){
+      if(window._incManPhotos.length>=6){ toast("Max 6 photos"); break; }
+      const b64=await compressImage(f,1024,0.6); const kb=base64SizeKB(b64);
+      if(kb>500){ toast(`Image too large (${kb} KB). Skipped.`); continue; }
+      window._incManPhotos.push({data:b64,sizeKB:kb});
+    }
+    render();
+  }catch(e){ toast("Photo error: "+(e.message||"failed")); }
+};
+window.incManDelPhoto = function(i){ photoStripDelete("_incManPhotos","incManDelPhoto",i,88,66); };
+
+// Synced select bound to app data, with an "✍️ Other" escape hatch that
+// swaps to a free-text input (↩ returns to the list). `flagPath` stores the
+// other-mode boolean on the same state object.
+function _syncSel(label,opts,path,flagPath,val,isOther,ph,extraOnChange){
+  const oc=extraOnChange||"";
+  if(isOther) return `<div class="field"><label>${label}</label>
+    <div style="display:flex;gap:6px"><input value="${escapeHtml(val||"")}" oninput="${path}=this.value" placeholder="${ph||"Type manually…"}" style="flex:1">
+    <button class="btn btn-sm btn-secondary" onclick="${flagPath}=false;${path}='';${oc}render()">↩</button></div></div>`;
+  return `<div class="field"><label>${label}</label>
+    <select onchange="if(this.value==='__other'){${flagPath}=true;${path}='';}else{${path}=this.value;}${oc}render()">
+      <option value="">— Select —</option>
+      ${opts.map(o=>`<option value="${escapeHtml(o)}" ${val===o?"selected":""}>${escapeHtml(o)}</option>`).join("")}
+      <option value="__other">✍️ Other — type manually…</option>
+    </select></div>`;
+}
+const _projNames=()=> (state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean).sort();
+const _sysNames=()=> (state.systemTypes||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(s=>s.name);
+const _mfield=(label,path,val,ph,type)=>`<div class="field"><label>${label}</label>
+  <input type="${type||"text"}" value="${escapeHtml(val||"")}" ${type?'onchange':'oninput'}="${path}=this.value${type?';render()':''}" placeholder="${ph||""}"></div>`;
+
+function _pmManualLayout(){
+  const m=window._pmMan, items=window._pmManItems, photos=window._pmRptPhotos||[];
+  return `
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Details</div>
+    <div class="form-grid" style="margin-top:10px">
+      ${_syncSel("📁 Project",_projNames(),"window._pmMan.project","window._pmMan.projectOther",m.project,m.projectOther,"e.g. Asiacell SLA")}
+      ${_syncSel("🧩 System",_sysNames(),"window._pmMan.system","window._pmMan.systemOther",m.system,m.systemOther,"e.g. CCTV")}
+      ${_mfield("From","window._pmMan.from",m.from,"","date")}
+      ${_mfield("To","window._pmMan.to",m.to,"","date")}
+    </div>
+  </div>
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Maintenance Works <span style="font-size:10px;color:var(--muted);font-weight:500">(${items.length})</span></div>
+    ${items.map((it,i)=>`<div style="display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap">
+      <input type="date" value="${it.date||""}" onchange="window._pmManItems[${i}].date=this.value" style="width:135px">
+      <input value="${escapeHtml(it.text||"")}" oninput="window._pmManItems[${i}].text=this.value" placeholder="Work performed…" style="flex:2;min-width:150px">
+      <input value="${escapeHtml(it.by||"")}" oninput="window._pmManItems[${i}].by=this.value" placeholder="By" style="flex:1;min-width:90px">
+      <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="pmManDelItem(${i})">×</button>
+    </div>`).join("")}
+    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="pmManAddItem()">+ Add work item</button>
+  </div>
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Description</div>
+    ${narrField("_pmMan.desc", {ph:"Overall summary — findings, recommendations… (appears in the PDF)", label:"Description", dirty:true})}
+  </div>
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>
+    <input type="file" accept="image/*" multiple onchange="pmRptAddPhotos(this)" style="margin-top:8px">
+    ${typeof planBlockHTML==="function"?planBlockHTML("_pmRptPlans"):""}
+    ${photos.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_pmRptPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="pmRptDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
+    </div>`:""}
+  </div>
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generatePMReport()">${_fmtIcon()} Generate PM Report (${_fmtName()})</button>
+  </div>
+  ${typeof srSaveBar==="function"?srSaveBar("pm"):""}
+  ${typeof srSavedList==="function"?srSavedList("pm"):""}`;
+}
+
+
+function _incManualLayout(){
+  const m=window._incMan, photos=window._incManPhotos;
+  const sevs=["Low","Medium","High","Critical"], sts=["Open","Investigating","Resolved","Closed"];
+  return `
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Incident Details</div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field" style="grid-column:1/-1"><label>Title <span class="req">*</span></label>
+        <input value="${escapeHtml(m.title||"")}" oninput="window._incMan.title=this.value" placeholder="e.g. CCTV camera 12 offline"></div>
+      ${_mfield("📅 Incident date","window._incMan.date",m.date,"","date")}
+      ${_mfield("🕐 Time","window._incMan.time",m.time,"","time")}
+      ${_syncSel("📁 Project",_projNames(),"window._incMan.project","window._incMan.projectOther",m.project,m.projectOther,"Project name","window._incMan.area='';window._incMan.site='';window._incMan.device='';")}
+      ${_syncSel("🧩 System",_sysNames(),"window._incMan.system","window._incMan.systemOther",m.system,m.systemOther,"e.g. Fire Alarm","window._incMan.device='';")}
+      ${(()=>{
+        if(m.projectOther||!m.project){
+          return _mfield("🗺️ Area","window._incMan.area",m.area,"optional")+_mfield("📍 Site","window._incMan.site",m.site,"optional")+_mfield("📟 Device","window._incMan.device",m.device,"name / model / serial — optional");
+        }
+        const pr=(state.projects||[]).find(p=>(p.name||"").trim()===m.project);
+        const areas=pr?getProjectAreas(pr).filter(a=>a.active!==false):[];
+        const selArea=areas.find(a=>a.name===m.area);
+        const sites=(selArea?.sites||[]).filter(x=>x.active!==false);
+        const devPool=(state.devices||[]).filter(d=>(d.project||"").trim()===m.project
+          &&(!m.area||d.area===m.area)&&(!m.site||d.site===m.site)
+          &&(!m.system||!d.system||d.system===m.system));
+        let h="";
+        h+=areas.length?_syncSel("🗺️ Area",areas.map(a=>a.name),"window._incMan.area","window._incMan.areaOther",m.area,m.areaOther,"optional","window._incMan.site='';window._incMan.device='';")
+                       :_mfield("🗺️ Area","window._incMan.area",m.area,"optional");
+        h+=(!m.areaOther&&sites.length)?_syncSel("📍 Site",sites.map(x=>x.name),"window._incMan.site","window._incMan.siteOther",m.site,m.siteOther,"optional","window._incMan.device='';")
+                       :_mfield("📍 Site","window._incMan.site",m.site,"optional");
+        h+=devPool.length?_syncSel("📟 Device ("+devPool.length+" in scope)",devPool.map(d=>[d.deviceName,d.model,d.serialNumber].filter(Boolean).join(" · ")),"window._incMan.device","window._incMan.deviceOther",m.device,m.deviceOther,"name / model / serial")
+                       :_mfield("📟 Device","window._incMan.device",m.device,"name / model / serial — optional");
+        return h;
+      })()}
+      <div class="field"><label>⚠️ Severity</label>
+        <select onchange="window._incMan.severity=this.value">${sevs.map(s=>`<option ${m.severity===s?"selected":""}>${s}</option>`).join("")}</select></div>
+      <div class="field"><label>📊 Status</label>
+        <select onchange="window._incMan.status=this.value">${sts.map(s=>`<option ${m.status===s?"selected":""}>${s}</option>`).join("")}</select></div>
+      ${_mfield("▶️ Work started","window._incMan.startDate",m.startDate,"","date")}
+      ${_mfield("⏹ Work finished","window._incMan.endDate",m.endDate,"","date")}
+      ${_mfield("👤 Reported by","window._incMan.reportedBy",m.reportedBy,"optional")}
+      <div class="field" style="grid-column:1/-1"><label>📝 Description</label>
+        ${narrField("_incMan.description", {ph:"What happened…", label:"Description"})}</div>
+      <div class="field" style="grid-column:1/-1"><label>🛠️ Action taken</label>
+        ${narrField("_incMan.actionTaken", {ph:"Diagnosis, fix…", label:"Action taken"})}</div>
+      <div class="field" style="grid-column:1/-1"><label>📷 Photos <span style="font-size:10px;color:var(--muted)">(max 6)</span></label>
+        <input type="file" accept="image/*" multiple onchange="incManAddPhotos(this)">
+        ${photos.length?`<div id="strip__incManPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+          ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_incManPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="incManDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
+        </div>`:""}
+      </div>
+    </div>
+  </div>
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateIncidentReport()">${_fmtIcon()} Generate Incident Report (${_fmtName()})</button>
+  </div>`;
+}
+
+Object.assign(window,{_pmManualLayout,_incManualLayout});   // v312: the generators are in 44-exports-gen.js
+
+// ═══════════════════════════════════════════════════════════════════════
+//  FM-200 REPORTS (clean agent HFC-227ea) — Refilling · Inspection/Test
+//  Layout & criteria per NFPA 2001 and ISO 14520 (weight ±5% / pressure
+//  ±10% adjusted for temperature → recharge or replace). Manual entry —
+//  nothing is stored; everything is typed at generation time.
+// ═══════════════════════════════════════════════════════════════════════
+window._fmView=window._fmView||"refill";
+window._fm=window._fm||{client:"",clientOther:false,project:"",site:"",date:"",system:"FM-200 (HFC-227ea)",technician:"",notes:"",
+  time:"",reference:"",representative:"",panelMfr:"",panelModel:"",cylModel:"",agentWt:"",installDate:"",
+  resultText:"",engName:"",repName:"",repTitle:"IT Manager"};
+window._fmCyls=window._fmCyls||[];
+window._fmPhotos=window._fmPhotos||[];
+window._fmPlans=window._fmPlans||[];
+// Checklist items — verbatim from EJAF's delivered FM200 Test Report format
+const FM_CHK_ITEMS=[
+  ["c01","Cylinder tight mounted to the wall"],
+  ["c02","Cylinder's pressure within the normal range"],
+  ["c03","Cylinder & pipes inspection for damage or leakage areas"],
+  ["c04","Detectors status — exposed to dust or moisture"],
+  ["c05","Mains fail test"],
+  ["c06","Battery fail test"],
+  ["c07","Zone 1 detectors test"],
+  ["c08","Zone 2 detectors test"],
+  ["c09","Manual release test"],
+  ["c10","Manual abort test"],
+  ["c11","Alarm sounders test"],
+  ["c12","Cylinder valve activation test"],
+];
+window._fmChk=window._fmChk||{};
+FM_CHK_ITEMS.forEach(([k])=>{ if(!window._fmChk[k]) window._fmChk[k]={s:"Pass",r:""}; });
+
+window.fmAddCyl=function(){ window._fmCyls.push({serial:"",type:"",capL:"",tare:"",gross:"",press:"",mfg:"",hydro:"",result:"Refilled"}); render(); };
+// Net agent weight and fill density are derived; refresh the label only.
+window.fmCylCalc=function(i){
+  const el=document.getElementById("fm_cyl_"+i), c=(window._fmCyls||[])[i];
+  if(!el||!c){ render(); return; }
+  const net=_fmNet(c), dens=_fmDens(c);
+  el.textContent=" 🧯 CYLINDER "+(i+1)+(net!==""?" · net "+net+" kg"+(dens!==""?" · "+dens+" kg/L":""):"");
+};
+window.fmDelCyl=function(i){ window._fmCyls.splice(i,1); render(); };
+window.fmAddPhotos=async function(input){
+  try{
+    const files=Array.from(input.files||[]); input.value="";
+    for(const f of files){
+      if(window._fmPhotos.length>=photoMax()){ toast(`Up to ${photoMax()} photos`); break; }
+      const b64=await compressImage(f,1024,0.6); const kb=base64SizeKB(b64);
+      if(kb>500){ toast(`Image too large (${kb} KB). Skipped.`); continue; }
+      window._fmPhotos.push({data:b64,sizeKB:kb});
+    }
+    render();
+  }catch(e){ toast("Photo error: "+(e.message||"failed")); }
+};
+window.fmDelPhoto = function(i){ photoStripDelete("_fmPhotos","fmDelPhoto",i,88,66); };
+
+const _fmNet=c=>{const g=parseFloat(c.gross),t=parseFloat(c.tare);return (isFinite(g)&&isFinite(t))?+(g-t).toFixed(2):"";};
+const _fmDens=c=>{const n=parseFloat(_fmNet(c)),v=parseFloat(c.capL);return (isFinite(n)&&isFinite(v)&&v>0)?+(n/v).toFixed(3):"";};
+
+function _fmCylsEditor(){
+  const cyls=window._fmCyls;
+  return `<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Cylinders <span style="font-size:10px;color:var(--muted);font-weight:500">(${cyls.length}) · net agent & fill density auto-computed</span></div>
+    ${cyls.map((c,i)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px;background:var(--card,#fff)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span id="fm_cyl_${i}" style="font-size:11px;font-weight:700;color:#B71C1C">🧯 CYLINDER ${i+1}${_fmNet(c)!==""?` · net ${_fmNet(c)} kg${_fmDens(c)!==""?` · ${_fmDens(c)} kg/L`:""}`:""}</span>
+        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="fmDelCyl(${i})">×</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Serial No.</label><input value="${escapeHtml(c.serial||"")}" oninput="window._fmCyls[${i}].serial=this.value"></div>
+        <div class="field"><label>Type / Model</label><input value="${escapeHtml(c.type||"")}" oninput="window._fmCyls[${i}].type=this.value" placeholder="e.g. 106L welded"></div>
+        <div class="field"><label>Capacity (L)</label><input type="number" step="0.1" value="${c.capL||""}" oninput="window._fmCyls[${i}].capL=this.value"></div>
+        <div class="field"><label>Tare wt (kg)</label><input type="number" step="0.01" value="${c.tare||""}" onchange="window._fmCyls[${i}].tare=this.value;fmCylCalc(${i})"></div>
+        <div class="field"><label>Gross wt (kg)</label><input type="number" step="0.01" value="${c.gross||""}" onchange="window._fmCyls[${i}].gross=this.value;fmCylCalc(${i})"></div>
+        <div class="field"><label>Pressure @20°C (bar)</label><input type="number" step="0.1" value="${c.press||""}" oninput="window._fmCyls[${i}].press=this.value" placeholder="e.g. 25"></div>
+        <div class="field"><label>Mfg date</label><input type="date" value="${c.mfg||""}" onchange="window._fmCyls[${i}].mfg=this.value"></div>
+        <div class="field"><label>Hydro test date</label><input type="date" value="${c.hydro||""}" onchange="window._fmCyls[${i}].hydro=this.value"></div>
+        <div class="field"><label>Result</label><select onchange="window._fmCyls[${i}].result=this.value">
+          ${["Refilled","Topped up","Pressure adjusted","Passed — no action","Replaced","Sent for hydro test"].map(o=>`<option ${c.result===o?"selected":""}>${o}</option>`).join("")}
+        </select></div>
+      </div>
+    </div>`).join("")}
+    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="fmAddCyl()">+ Add cylinder</button>
+  </div>`;
+}
+
+function renderFM200Section(){
+  const m=window._fm, fv=window._fmView;
+  const clientOpts=(state.clients||[]).map(c=>c.name).filter(Boolean).sort();
+  const photos=window._fmPhotos;
+  return `
+  ${_rptHero("🧯","FM-200 Reports","Clean agent (HFC-227ea) — per NFPA 2001 & ISO 14520","linear-gradient(135deg,#B71C1C 0%,#7F0000 100%)")}
+  <div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px">
+    <button class="btn ${fv==="refill"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._fmView='refill';render()">⛽ Refilling Report</button>
+    <button class="btn ${fv==="test"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._fmView='test';render()">🧪 Test Report</button>
+  </div></div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> General Information</div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>👤 Client</label>
+        ${m.clientOther
+          ?`<div style="display:flex;gap:6px"><input value="${escapeHtml(m.client||"")}" oninput="window._fm.client=this.value" placeholder="Client name…" style="flex:1"><button class="btn btn-sm btn-secondary" onclick="window._fm.clientOther=false;window._fm.client='';render()">↩</button></div>`
+          :`<select onchange="if(this.value==='__other'){window._fm.clientOther=true;window._fm.client='';}else{window._fm.client=this.value;}render()">
+              <option value="">— Select —</option>
+              ${clientOpts.map(n=>`<option ${m.client===n?"selected":""}>${escapeHtml(n)}</option>`).join("")}
+              <option value="__other">✍️ Other — type manually…</option>
+            </select>`}
+      </div>
+      ${_syncSel("📁 Project / Facility",_projNames(),"window._fm.project","window._fm.projectOther",m.project,m.projectOther,"Project / facility name","window._fm.site='';")}
+      ${(()=>{
+        if(m.projectOther||!m.project)
+          return `<div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(m.site||"")}" oninput="window._fm.site=this.value" placeholder="e.g. Server Room B1"></div>`;
+        const pr=(state.projects||[]).find(p=>(p.name||"").trim()===m.project);
+        const areas=pr?getProjectAreas(pr).filter(a=>a.active!==false):[];
+        const combos=areas.flatMap(a=>{
+          const ss=(a.sites||[]).filter(x=>x.active!==false);
+          return ss.length?ss.map(x=>[a.name,x.name].filter(Boolean).join(" › ")):[a.name];
+        });
+        return combos.length
+          ?_syncSel("📍 Site / Room",combos,"window._fm.site","window._fm.siteOther",m.site,m.siteOther,"e.g. Server Room B1")
+          :`<div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(m.site||"")}" oninput="window._fm.site=this.value" placeholder="e.g. Server Room B1"></div>`;
+      })()}
+      <div class="field"><label>📅 Date</label><input type="date" value="${m.date||""}" onchange="window._fm.date=this.value"></div>
+      <div class="field"><label>🧯 System</label><input value="${escapeHtml(m.system||"")}" oninput="window._fm.system=this.value"></div>
+      <div class="field"><label>👷 Technician</label><input value="${escapeHtml(m.technician||"")}" oninput="window._fm.technician=this.value"></div>
+    </div>
+  </div>
+
+  ${_fmCylsEditor()}
+
+  ${fv==="test"?`<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> System Information</div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>Panel Manufacturer</label><input value="${escapeHtml(m.panelMfr||"")}" oninput="window._fm.panelMfr=this.value" placeholder="e.g. UK"></div>
+      <div class="field"><label>Model</label><input value="${escapeHtml(m.panelModel||"")}" oninput="window._fm.panelModel=this.value" placeholder="e.g. Zeta premier EX Pro"></div>
+      <div class="field"><label>Cylinder Model</label><input value="${escapeHtml(m.cylModel||"")}" oninput="window._fm.cylModel=this.value" placeholder="e.g. AKRONEX"></div>
+      <div class="field"><label>FM200 Clean Agent Weight</label><input value="${escapeHtml(m.agentWt||"")}" oninput="window._fm.agentWt=this.value" placeholder="e.g. 20 Kg"></div>
+      <div class="field"><label>Installation Date</label><input type="date" value="${m.installDate||""}" onchange="window._fm.installDate=this.value"></div>
+      ${_refField("window._fm.reference",m.reference)}
+      <div class="field"><label>🕐 Test Time</label><input type="time" value="${m.time||""}" onchange="window._fm.time=this.value"></div>
+      <div class="field"><label>👤 Client Representative</label><input value="${escapeHtml(m.representative||"")}" oninput="window._fm.representative=this.value"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Check List Report</div>
+    ${FM_CHK_ITEMS.map(([k,label],i)=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+      <div style="width:26px;font-size:11px;font-weight:700;color:var(--muted)">${String(i+1).padStart(2,"0")}</div>
+      <div style="flex:2;min-width:180px;font-size:12px">${label}</div>
+      <div style="display:flex;gap:4px">
+        <button class="btn btn-sm ${window._fmChk[k].s==="Pass"?"":"btn-secondary"}" style="${window._fmChk[k].s==="Pass"?"background:#2E7D32;color:#fff;border:none;":""}font-weight:700" onclick="window._fmChk['${k}'].s='Pass';render()">PASS</button>
+        <button class="btn btn-sm ${window._fmChk[k].s==="Fail"?"":"btn-secondary"}" style="${window._fmChk[k].s==="Fail"?"background:#C62828;color:#fff;border:none;":""}font-weight:700" onclick="window._fmChk['${k}'].s='Fail';render()">FAIL</button>
+      </div>
+    </div>`).join("")}
+  </div>
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> Result of Test</div>
+    ${narrField("_fm.resultText", {ph:"e.g. System health for the FM200 infrastructure is verified as optimal. No trouble states, discharge events, or system degradation have been logged…", label:"Result of test", dirty:true})}
+  </div>
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">06</span> Report Approval</div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>EJAF Engineer name</label><input value="${escapeHtml(m.engName||"")}" oninput="window._fm.engName=this.value" placeholder="Eng. …"></div>
+      <div class="field"><label>Client approver name</label><input value="${escapeHtml(m.repName||"")}" oninput="window._fm.repName=this.value" placeholder="Mr. …"></div>
+      <div class="field"><label>Client approver title</label><input value="${escapeHtml(m.repTitle||"")}" oninput="window._fm.repTitle=this.value" placeholder="e.g. IT Manager"></div>
+    </div>
+    ${signaturePad("fm_eng","EJAF engineer signature","The engineer signs here")}
+    ${signaturePad("fm_rep","Client signature","Hand the device to the client representative")}
+  </div>`:""}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${fv==="test"?"07":"03"}</span> Notes / Recommendations</div>
+    ${narrField("_fm.notes", {ph:"Observations, recommendations… (appears in the PDF)", label:"Notes / recommendations", dirty:true})}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${fv==="test"?"08":"04"}</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>
+    <input type="file" accept="image/*" multiple onchange="fmAddPhotos(this)" style="margin-top:8px">
+    ${typeof planBlockHTML==="function"?planBlockHTML("_fmPlans"):""}
+    ${photos.length?`<div id="strip__fmPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_fmPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:#03308B;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="fmDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
+    </div>`:""}
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="${fv==="test"?"generateFM200Test()":"generateFM200Refill()"}">${_fmtIcon()} Generate ${fv==="test"?"Test":"Refilling"} Report (${_fmtName()})</button>
+  </div>
+  ${typeof srSaveBar==="function"?srSaveBar("fm200"):""}
+  ${typeof srSavedList==="function"?srSavedList("fm200"):""}`;
+}
+
+
+const _fmPrintBar=`<div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+  📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>
+  <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+  <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+</div>`;
+
+
+
+Object.assign(window,{renderFM200Section});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  SYSTEM REPORTS — one engine, six disciplines (v126)
+//  Auto mode pulls the device inventory straight from Assets (filtered by
+//  project + the System field added in v113); manual mode types everything.
+//  Checklists come from Technical Classifications when customised.
+// ═══════════════════════════════════════════════════════════════════════
+window._srTpl=window._srTpl||"cctv";
+window._srMode=window._srMode||"records";
+window._sr=window._sr||{client:"",clientOther:false,project:"",projectOther:false,site:"",siteOther:false,
+  date:"",time:"",reference:"",representative:"",technician:"",engName:"",repName:"",repTitle:"",
+  resultText:"",notes:"",fields:{}};
+window._srDevs=window._srDevs||[];   // [{name,model,serial,location,result,remark}]
+window._srChk=window._srChk||{};     // {tplId: {idx: {s,r}}}
+window._srPhotos=window._srPhotos||[];
+window._srPlans=window._srPlans||[];
+window._srSubs=window._srSubs||[];    // selected ELV sub-system ids (integrated report)
+window._srInt=window._srInt||{};      // {"a>b": {s,r}} interface verification results
+window._srIntX=window._srIntX||[];    // custom interfaces [{d,s,r}]
+
+// ── Integrated-report helpers ──
+window.srToggleSub=function(id){
+  const a=window._srSubs, i=a.indexOf(id);
+  if(i<0) a.push(id); else a.splice(i,1);
+  render();
+};
+window.srAllSubs=function(on){
+  window._srSubs = on ? ELV_SUBS.map(s=>s.id) : [];
+  render();
+};
+function _srIntState(k){
+  if(!window._srInt[k]) window._srInt[k]={s:"Pass",r:""};
+  return window._srInt[k];
+}
+window.srSetInt=function(k,v,el){
+  _srIntState(k).s=v;
+  if(el && statPaint(el,v)) return;
+  render();
+};
+window.srSetIntX=function(i,v,el){
+  if(!window._srIntX[i]) return;
+  window._srIntX[i].s=v;
+  if(el && statPaint(el,v)) return;
+  render();
+};
+window.srSetIntRemark=function(k,v){ _srIntState(k).r=v; };
+window.srAddInt=function(){ window._srIntX.push({d:"",s:"Pass",r:""}); render(); };
+window.srDelInt=function(i){ window._srIntX.splice(i,1); render(); };
+// Every checklist block the report prints: one per sub-system, then the common one
+function _srBlocks(tpl){
+  if(!tpl.multi) return [{key:tpl.id,name:tpl.name,icon:tpl.icon,color:tpl.color,items:getSysCheckItems(tpl.id)}];
+  const subs=window._srSubs.map(id=>elvSub(id)).filter(Boolean)
+    .map(s=>({key:s.id,name:s.name,icon:s.icon,color:s.color,items:getSysCheckItems(s.id)}));
+  return subs.concat([{key:tpl.id,name:"Common Infrastructure & Integration",icon:tpl.icon,color:tpl.color,items:getSysCheckItems(tpl.id)}]);
+}
+
+function _srChkState(tpl,i){
+  window._srChk[tpl]=window._srChk[tpl]||{};
+  if(!window._srChk[tpl][i]) window._srChk[tpl][i]={s:"Pass",r:""};
+  return window._srChk[tpl][i];
+}
+// Status commits repaint their own group in place. render() is only the
+// fallback for a caller that could not pass its element.
+window.srSetChk=function(tpl,i,v,el){
+  _srChkState(tpl,i).s=v;
+  if(el && statPaint(el,v)){ srCount(tpl); return; }
+  render();
+};
+window.srSetChkRemark=function(tpl,i,v){ _srChkState(tpl,i).r=v; };
+window.srSetDev=function(i,v,el){
+  if(!window._srDevs[i]) return;
+  window._srDevs[i].result=v;
+  if(el && statPaint(el,v)) return;
+  render();
+};
+// Live "(15 · 2 failed)" badge for one checklist block
+function srCount(key){
+  const el=document.getElementById("sr_cnt_"+key);
+  if(!el) return;
+  const items=getSysCheckItems(key);
+  const f=items.filter((_,i)=>_srChkState(key,i).s==="Fail").length;
+  el.textContent="("+items.length+(f?" · "+f+" failed":"")+")";
+}
+window.srAddDev=function(){ window._srDevs.push({name:"",model:"",serial:"",location:"",sub:"",result:"Pass",remark:""}); render(); };
+// Only the card header shows the sub-system, so repaint that one label.
+window.srSetDevSub=function(i,v){
+  const d=(window._srDevs||[])[i]; if(!d) return;
+  d.sub=v;
+  const el=document.getElementById("sr_dev_"+i), s=elvSub(v), tpl=sysTemplate(window._srTpl);
+  if(!el){ render(); return; }
+  el.style.color = s ? s.color : tpl.color;
+  el.textContent = (s?s.icon:tpl.icon)+" DEVICE "+(i+1)+(s?" · "+s.name.split(" / ")[0]:"");
+};
+window.srDelDev=function(i){ window._srDevs.splice(i,1); render(); };
+window.srAddPhotos=async function(input){
+  try{
+    const files=Array.from(input.files||[]); input.value="";
+    for(const f of files){
+      if(window._srPhotos.length>=photoMax()){ toast(`Up to ${photoMax()} photos`); break; }
+      const b64=await compressImage(f,1024,0.6); const kb=base64SizeKB(b64);
+      if(kb>500){ toast(`Image too large (${kb} KB). Skipped.`); continue; }
+      window._srPhotos.push({data:b64,sizeKB:kb});
+    }
+    render();
+  }catch(e){ toast("Photo error: "+(e.message||"failed")); }
+};
+window.srDelPhoto = function(i){ photoStripDelete("_srPhotos","srDelPhoto",i,88,66); };
+
+// Pull the matching devices out of Assets for the chosen project + discipline
+window.srLoadDevices=function(){
+  const tpl=sysTemplate(window._srTpl);
+  const proj=(window._sr.project||"").trim();
+  if(!proj) return toast("⚠ Pick the project first");
+  if(tpl.multi && !window._srSubs.length) return toast("⚠ Select the sub-systems in scope first");
+  const inScope=new Set(window._srSubs);
+  const pool=(state.devices||[]).filter(d=>{
+    if((d.project||"").trim()!==proj) return false;
+    if(window._sr.site && ![d.site,d.area].includes(window._sr.site) &&
+       [d.area,d.site].filter(Boolean).join(" › ")!==window._sr.site) return false;
+    if(tpl.multi){ const s=elvSubForName(d.system); return s ? inScope.has(s.id) : false; }
+    const t=sysTemplateForName(d.system);
+    return t ? t.id===tpl.id : false;
+  });
+  if(!pool.length) return toast(tpl.multi
+    ? "No devices in this project match the selected sub-systems — tag them in Assets → System, or add rows manually"
+    : `No devices tagged "${tpl.name.split(" ")[0]}" in this project — tag them in Assets → System, or add rows manually`);
+  window._srDevs=pool.map(d=>{
+    const s=tpl.multi?elvSubForName(d.system):null;
+    return {name:d.deviceName||"",model:d.model||"",serial:d.serialNumber||"",
+      location:[d.area,d.site].filter(Boolean).join(" › "),
+      sub:s?s.id:"",result:"Pass",remark:""};
+  });
+  toast(`✓ ${pool.length} device(s) loaded from Assets`);
+  render();
+};
+
+function _srPillList(){
+  return SYS_TEMPLATES.map(t=>({id:t.id,ic:t.icon,lb:t.short}))
+    .concat([{id:"daily",ic:"📅",lb:"Daily"},{id:"weekly",ic:"📆",lb:"Weekly"},
+             {id:"project",ic:"📋",lb:"Project"},
+             {id:"ppr",ic:"📈",lb:"Progress Rpt"},
+             {id:"trg",ic:"📘",lb:"Tech Guide"}]);
+}
+// The same pills, captioned in two runs: what you inspect, and what you report.
+function _srPillGroups(){
+  const all = _srPillList();
+  const projectIds = ["daily","weekly","project","ppr"];
+  const refIds = ["trg"];
+  return [
+    {caption:"System inspection & test reports", pills: all.filter(p=>!projectIds.includes(p.id) && !refIds.includes(p.id))},
+    {caption:"Project & period reports",         pills: all.filter(p=> projectIds.includes(p.id))},
+    {caption:"Reference documents",              pills: all.filter(p=> refIds.includes(p.id))},
+  ];
+}
+function _srPillsGrouped(){
+  return _srPillGroups().map(g=>`
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);margin:10px 2px 4px">${escapeHtml(g.caption)}</div>
+    ${_pills('_srTpl', g.pills)}`).join("");
+}
+Object.assign(window,{_srPillGroups, _srPillsGrouped});
+function renderSystemReports(){
+  if(!(isAdmin()||isHR()||hasCap("canExport"))) return `<div class="card"><div class="empty">No access.</div></div>`;
+  // Project progress reports live in the same pill row but render their own layout
+  // Thirteen pills in one undifferentiated block is a wall, and the three
+  // project-level documents were lost among the seven system templates. A
+  // caption above each run says what the run IS, which is most of what a
+  // grouping has to do.
+  if(window._srTpl==="daily"||window._srTpl==="weekly"){
+    return _srPillsGrouped() + renderProgressReport(window._srTpl);
+  }
+  // The project status report shares the pill row but is a different document:
+  // it reports on a PROJECT, not on a system, so it has its own layout.
+  if(window._srTpl==="project"){
+    return _srPillsGrouped() + renderProjectReport();
+  }
+  // The contractor's periodic report to the client — FIDIC 4.21.
+  if(window._srTpl==="trg"){
+    return _srPillsGrouped() + renderTechRefGuide();
+  }
+  if(window._srTpl==="ppr"){
+    return _srPillsGrouped() + renderProjectProgressReport();
+  }
+  const tpl=sysTemplate(window._srTpl), m=window._sr, mode=window._srMode;
+  const clientOpts=(state.clients||[]).map(c=>c.name).filter(Boolean).sort();
+  const projOpts=(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean).sort();
+  const pr=(state.projects||[]).find(p=>(p.name||"").trim()===m.project);
+  const siteOpts=pr?getProjectAreas(pr).filter(a=>a.active!==false).flatMap(a=>{
+    const ss=(a.sites||[]).filter(x=>x.active!==false);
+    return ss.length?ss.map(x=>[a.name,x.name].filter(Boolean).join(" › ")):[a.name];
+  }):[];
+  const blocks=_srBlocks(tpl);
+  const fails=blocks.reduce((t,bk)=>t+bk.items.filter((_,i)=>_srChkState(bk.key,i).s==="Fail").length,0);
+  const ifaces=tpl.multi?elvInterfaces(window._srSubs):[];
+  // Section numbers are counted, not hard-coded: the integrated report adds sections
+  const N=(()=>{let n=0;return()=>String(++n).padStart(2,"0");})();
+
+  return `
+  ${_srPillsGrouped()}
+  ${_rptHero(tpl.icon,tpl.name,"Inspection & Test Report","linear-gradient(135deg,"+tpl.color+" 0%,#1B2A33 100%)")}
+  <div class="card" style="padding:10px 12px">
+    <div style="display:flex;gap:6px">
+      <button class="btn ${mode!=="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._srMode='records';render()">📊 From records</button>
+      <button class="btn ${mode==="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._srMode='manual';render()">✍️ Manual</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> General Information</div>
+    <div class="form-grid" style="margin-top:10px">
+      ${_syncSel("👤 Client",clientOpts,"window._sr.client","window._sr.clientOther",m.client,m.clientOther,"Client name")}
+      ${mode==="manual"
+        ? `<div class="field"><label>📁 Project / Facility</label><input value="${escapeHtml(m.project||"")}" oninput="window._sr.project=this.value"></div>
+           <div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(m.site||"")}" oninput="window._sr.site=this.value"></div>`
+        : _syncSel("📁 Project / Facility",projOpts,"window._sr.project","window._sr.projectOther",m.project,m.projectOther,"Project","window._sr.site='';")
+          + (siteOpts.length&&!m.projectOther
+              ? _syncSel("📍 Site / Room",siteOpts,"window._sr.site","window._sr.siteOther",m.site,m.siteOther,"Site")
+              : `<div class="field"><label>📍 Site / Room</label><input value="${escapeHtml(m.site||"")}" oninput="window._sr.site=this.value"></div>`)}
+      <div class="field"><label>📅 Date</label><input type="date" value="${m.date||""}" onchange="window._sr.date=this.value"></div>
+      <div class="field"><label>🕐 Time</label><input type="time" value="${m.time||""}" onchange="window._sr.time=this.value"></div>
+      ${_refField("window._sr.reference",m.reference)}
+      <div class="field"><label>👤 Client Representative</label><input value="${escapeHtml(m.representative||"")}" oninput="window._sr.representative=this.value"></div>
+      <div class="field"><label>👷 Technician</label><input value="${escapeHtml(m.technician||"")}" oninput="window._sr.technician=this.value"></div>
+    </div>
+  </div>
+
+  ${tpl.multi?`<div class="card" style="border:2px solid ${tpl.color}">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> Sub-systems in Scope <span style="font-size:10px;color:var(--muted);font-weight:500">(${window._srSubs.length} selected)</span></div>
+    <p style="font-size:11px;color:var(--muted);margin:8px 0 10px;line-height:1.6">Everything you tick is inspected and printed as its own section. Anything left unticked is <strong>outside the scope</strong> of this report.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${ELV_SUBS.map(s=>{const on=window._srSubs.includes(s.id);
+        return `<button class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?`background:${s.color};color:#fff;border:none;`:""}font-weight:700;font-size:11px" onclick="srToggleSub('${s.id}')">${on?"✓ ":""}${s.icon} ${escapeHtml(s.name.split(" / ")[0])}${s.sup?" · sup":""}</button>`;}).join("")}
+    </div>
+    <div style="display:flex;gap:6px;margin-top:10px">
+      <button class="btn btn-sm btn-secondary" onclick="srAllSubs(true)">Select all</button>
+      ${window._srSubs.length?`<button class="btn btn-sm btn-secondary" onclick="srAllSubs(false)">Clear</button>`:""}
+    </div>
+    ${window._srSubs.length?"":`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">Nothing selected yet — only the common infrastructure checklist will print. Tick the sub-systems this visit covered.</div>`}
+    ${window._srSubs.some(id=>(elvSub(id)||{}).sup)?`<div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6">ℹ️ Items marked <strong>sup</strong> (UPS, master clock) are supporting infrastructure rather than ELV disciplines — they print under <em>Supporting Services</em> in the scope table.</div>`:""}
+  </div>`:""}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> ${tpl.multi?"Integration Platform":"System Information"}</div>
+    <div class="form-grid" style="margin-top:10px">
+      ${tpl.fields.map(f=>`<div class="field"><label>${escapeHtml(f.l)}</label>
+        <input value="${escapeHtml((m.fields||{})[f.k]||"")}" oninput="window._sr.fields['${f.k}']=this.value"></div>`).join("")}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> Device Inventory & Results <span style="font-size:10px;color:var(--muted);font-weight:500">(${window._srDevs.length})</span></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">
+      ${mode!=="manual"?`<button class="btn btn-sm" style="background:${tpl.color};color:#fff;border:none;font-weight:700" onclick="srLoadDevices()">⬇ Load from Assets</button>`:""}
+      <button class="btn btn-sm btn-secondary" onclick="srAddDev()">+ Add device</button>
+      ${window._srDevs.length?`<button class="btn btn-sm btn-secondary" onclick="window._srDevs=[];render()">Clear</button>`:""}
+    </div>
+    ${window._srDevs.map((d,i)=>`<div style="border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:8px;background:var(--card,#fff)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span id="sr_dev_${i}" style="font-size:10px;font-weight:700;color:${(tpl.multi&&elvSub(d.sub))?elvSub(d.sub).color:tpl.color}">${(tpl.multi&&elvSub(d.sub))?elvSub(d.sub).icon:tpl.icon} DEVICE ${i+1}${(tpl.multi&&elvSub(d.sub))?` · ${escapeHtml(elvSub(d.sub).name.split(" / ")[0])}`:""}</span>
+        <div style="display:flex;gap:4px;align-items:center">
+          ${statPills(d.result,`srSetDev(${i},'__V__',__EL__)`)}
+          <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="srDelDev(${i})">×</button>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Name</label><input value="${escapeHtml(d.name||"")}" oninput="window._srDevs[${i}].name=this.value"></div>
+        <div class="field"><label>Model</label><input value="${escapeHtml(d.model||"")}" oninput="window._srDevs[${i}].model=this.value"></div>
+        <div class="field"><label>Serial</label><input value="${escapeHtml(d.serial||"")}" oninput="window._srDevs[${i}].serial=this.value"></div>
+        <div class="field"><label>Location</label><input value="${escapeHtml(d.location||"")}" oninput="window._srDevs[${i}].location=this.value"></div>
+        ${tpl.multi?`<div class="field"><label>Sub-system</label><select onchange="srSetDevSub(${i},this.value)">
+          <option value="">— unassigned —</option>
+          ${ELV_SUBS.map(s=>`<option value="${s.id}" ${d.sub===s.id?"selected":""}>${s.icon} ${escapeHtml(s.name)}</option>`).join("")}
+        </select></div>`:""}
+        <div class="field" style="grid-column:1/-1"><label>Remarks</label><input value="${escapeHtml(d.remark||"")}" oninput="window._srDevs[${i}].remark=this.value"></div>
+      </div>
+    </div>`).join("")}
+  </div>
+
+  ${blocks.map(bk=>{const bf=bk.items.filter((_,i)=>_srChkState(bk.key,i).s==="Fail").length;
+    return `<div class="card"${tpl.multi?` style="border-left:4px solid ${bk.color}"`:""}>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> ${tpl.multi?`${bk.icon} ${escapeHtml(bk.name)}`:"Inspection Check List"} <span id="sr_cnt_${bk.key}" style="font-size:10px;color:var(--muted);font-weight:500">(${bk.items.length}${bf?` · ${bf} failed`:""})</span></div>
+    ${bk.items.map((it,i)=>{const st=_srChkState(bk.key,i);
+      return `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)">
+        <span style="font-size:10px;font-weight:700;color:var(--muted);min-width:22px">${String(i+1).padStart(2,"0")}</span>
+        <span style="flex:2;min-width:170px;font-size:12px">${escapeHtml(it)}</span>
+        ${statPills(st.s,`srSetChk('${bk.key}',${i},'__V__',__EL__)`)}
+        <input value="${escapeHtml(st.r||"")}" oninput="srSetChkRemark('${bk.key}',${i},this.value)" placeholder="Remarks" style="flex:1;min-width:120px">
+      </div>`;}).join("")}
+    <p style="font-size:10px;color:var(--muted);margin-top:10px">Per ${escapeHtml(String(chkGroup(bk.key).standards||"").split("·")[0].replace(/\s*\(.*/,"").trim())} — edit in <strong>Technical Classifications → Check Lists</strong>.</p>
+  </div>`;}).join("")}
+
+  ${tpl.multi?`<div class="card" style="border-left:4px solid ${tpl.color}">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> 🔗 Integration Verification Matrix <span style="font-size:10px;color:var(--muted);font-weight:500">(${ifaces.length+window._srIntX.length})</span></div>
+    <p style="font-size:11px;color:var(--muted);margin:8px 0 4px;line-height:1.6">Interfaces appear automatically when <strong>both</strong> sides are in scope — this is the cause &amp; effect verification an auditor looks for.</p>
+    ${(ifaces.length||window._srIntX.length)?"":`<div style="background:#F5F8FC;border:1px dashed var(--line);border-radius:8px;padding:11px;margin-top:8px;font-size:11px;color:var(--muted);line-height:1.6">Select two or more related sub-systems above and their interfaces will be listed here.</div>`}
+    ${ifaces.map(x=>{const k=x.a+">"+x.b, st=_srIntState(k), Ax=elvSub(x.a), Bx=elvSub(x.b);
+      return `<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)">
+        <span style="font-size:12px;min-width:52px;font-weight:700">${Ax.icon}→${Bx.icon}</span>
+        <span style="flex:2;min-width:170px;font-size:12px">${escapeHtml(x.d)}</span>
+        ${statPills(st.s,`srSetInt('${k}','__V__',__EL__)`)}
+        <input value="${escapeHtml(st.r||"")}" oninput="srSetIntRemark('${k}',this.value)" placeholder="Remarks" style="flex:1;min-width:120px">
+      </div>`;}).join("")}
+    ${window._srIntX.map((x,i)=>`<div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)">
+        <span style="font-size:10px;font-weight:700;color:var(--muted);min-width:52px">CUSTOM</span>
+        <input value="${escapeHtml(x.d||"")}" oninput="window._srIntX[${i}].d=this.value" placeholder="Describe the interface…" style="flex:2;min-width:170px">
+        <div style="display:flex;gap:4px">
+          ${statPills(x.s,`srSetIntX(${i},'__V__',__EL__)`)}
+          <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="srDelInt(${i})">×</button>
+        </div>
+        <input value="${escapeHtml(x.r||"")}" oninput="window._srIntX[${i}].r=this.value" placeholder="Remarks" style="flex:1;min-width:120px">
+      </div>`).join("")}
+    <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="srAddInt()">+ Add interface</button>
+  </div>`:""}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> Result of Test</div>
+    ${narrField("_sr.resultText", {ph:"Overall condition, findings and recommendations…", label:"Result of test", dirty:true})}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>
+    <input type="file" accept="image/*" multiple onchange="srAddPhotos(this)" style="margin-top:8px">
+    ${typeof planBlockHTML==="function"?planBlockHTML("_srPlans"):""}
+    ${photoStripHTML("_srPhotos","srDelPhoto",88,66)}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> Report Approval</div>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>EJAF Engineer</label><input value="${escapeHtml(m.engName||"")}" oninput="window._sr.engName=this.value" placeholder="Eng. …"></div>
+      <div class="field"><label>Client approver</label><input value="${escapeHtml(m.repName||"")}" oninput="window._sr.repName=this.value" placeholder="Mr. …"></div>
+      <div class="field"><label>Approver title</label><input value="${escapeHtml(m.repTitle||"")}" oninput="window._sr.repTitle=this.value" placeholder="e.g. IT Manager"></div>
+    </div>
+    ${signaturePad("sr_eng","EJAF engineer signature","The engineer signs here")}
+    ${signaturePad("sr_rep","Client signature","Hand the device to the client representative")}
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateSystemReport()">${_fmtIcon()} Generate ${escapeHtml(tpl.multi?"ELV Integrated":tpl.name.split(" ")[0])} Report (${_fmtName()})</button>
+  </div>
+  ${typeof srSaveBar==="function"?srSaveBar("tech"):""}
+  ${typeof srSavedList==="function"?srSavedList("tech"):""}`;
+}
+
+Object.assign(window,{renderSystemReports});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  HANDOVER DOSSIER (v172)
+//  One button, one indexed PDF: everything a client's acceptance committee
+//  asks for at project handover, assembled from live data rather than from
+//  files someone remembered to keep.
+//
+//  Why this exists: every artefact already lives in Girêk — the asset
+//  register, the PM record, the incident log, the work log, the SLA figures
+//  and the governing standards per sub-system. What was missing was the act
+//  of BINDING them into one document an auditor can sign. That binding is
+//  what wins an ELV contract, and no generic PM tool can produce it because
+//  none of them know what EN 50131 or NFPA 72 mean.
+// ═══════════════════════════════════════════════════════════════════════
+
+window._hd = window._hd || {
+  project:"", from:"", to:"", contractRef:"",
+  engName:"", engTitle:"Project Engineer",
+  repName:"", repTitle:"", repOrg:"",
+  notes:"",
+};
+window._hdDocs = window._hdDocs || null;   // {project, rows, error?} once fetched
+window._hdDocsBusy = false;
+// reportLog is append-only and unbounded, so it is queried on demand rather
+// than kept in a live listener like the working collections. One equality
+// filter only \u2014 ordering server-side would demand a composite index.
+window.hdLoadDocs = async function(pname){
+  const p = String(pname||"").trim();
+  if(!p){ window._hdDocs=null; return; }
+  if(window._hdDocsBusy) return;
+  window._hdDocsBusy = true; render();
+  try{
+    const {db, collection, query, where, getDocs} = window.__fb;
+    const snap = await getDocs(query(collection(db,"reportLog"), where("project","==",p)));
+    const rows = [];
+    snap.forEach(d=>rows.push(d.data()));
+    rows.sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
+    window._hdDocs = {project:p, rows};
+  }catch(e){
+    console.warn("document trail unavailable", e && e.message);
+    window._hdDocs = {project:p, rows:[], error:(e&&e.message)||"unavailable"};
+  }
+  window._hdDocsBusy = false; render();
+};
+
+window._hdSec = window._hdSec || {
+  particulars:true, conformity:true, assets:true, pm:true,
+  incidents:true, worklog:true, sla:true, warranty:true, docs:true,
+};
+
+// ── Data gathering: one pass, every section reads from this ──────────────
+function hdCollect(){
+  const m = window._hd;
+  const pname = (m.project||"").trim();
+  const proj  = (state.projects||[]).find(p=>(p.name||"").trim()===pname) || null;
+  const from  = m.from || "";
+  const to    = m.to   || "";
+  const inRange = (d)=>{ if(!d) return false; if(from && d<from) return false; if(to && d>to) return false; return true; };
+
+  const devices = (state.devices||[]).filter(d=>(d.project||"").trim()===pname);
+  // Which ELV disciplines does this project actually contain? Derived from the
+  // asset register, so the conformity page can never claim a system that is
+  // not installed.
+  const subs = [];
+  devices.forEach(d=>{
+    const s = elvSubForName(d.system);
+    const key = s ? s.id : ("other:"+String(d.system||"Unclassified").trim());
+    if(!subs.some(x=>x.key===key)) subs.push({key, sub:s, label:s?s.name:(String(d.system||"Unclassified").trim()||"Unclassified")});
+  });
+  subs.forEach(x=>{ x.count = devices.filter(d=>{
+    const s=elvSubForName(d.system);
+    return (s?s.id:("other:"+String(d.system||"Unclassified").trim()))===x.key;
+  }).length; });
+
+  const pms       = (state.pmSchedules||[]).filter(s=>(s.project||"").trim()===pname);
+  const incidents = (state.incidents||[]).filter(i=>(i.project||"").trim()===pname && (!i.date || inRange(i.date)));
+  // Trimmed to the period, so a night shift at its edge counts only the part worked inside it.
+  const entries   = rowsInRange(state.daily||[], from, to).filter(r=>hasProject(r, pname));
+  const requests  = (state.clientRequests||[]).filter(r=>(r.project||"").trim()===pname);
+
+  const hours = entries.reduce((s,r)=>s+Number(r.duration||0),0);
+  const est   = Number(proj&&proj.estimatedHours||0);
+
+  const byCat = {};
+  entries.forEach(r=>{ const k=(r.taskCategory||"Uncategorised"); byCat[k]=(byCat[k]||0)+Number(r.duration||0); });
+  const byEmp = {};
+  entries.forEach(r=>{ const k=(r.employee||"—"); byEmp[k]=(byEmp[k]||0)+Number(r.duration||0); });
+
+  const today = (typeof todayStr==="function") ? todayStr() : new Date().toISOString().slice(0,10);
+  const warranty = devices
+    .filter(d=>d.warrantyEnd)
+    .map(d=>({...d, expired: String(d.warrantyEnd) < today}))
+    .sort((a,b)=>String(a.warrantyEnd).localeCompare(String(b.warrantyEnd)));
+
+  const areas = proj ? (typeof getProjectAreas==="function" ? getProjectAreas(proj) : (proj.areas||[])) : [];
+  const sla   = (typeof slaCompliance==="function") ? slaCompliance(pname) : null;
+
+  // Only a trail fetched for THIS project counts: a stale one left over from a
+  // previously selected project must never be printed against another.
+  const trail = (window._hdDocs && window._hdDocs.project===pname) ? window._hdDocs : null;
+  const docs  = trail ? trail.rows.filter(r=>{
+    const d = String(r.at||"").slice(0,10);
+    if(!d) return true;
+    if(from && d<from) return false;
+    if(to   && d>to)   return false;
+    return true;
+  }) : [];
+  return {m, proj, pname, from, to, devices, subs, pms, incidents, entries,
+          requests, hours, est, byCat, byEmp, warranty, areas, sla,
+          docs, docsError: trail ? (trail.error||null) : null, docsLoaded: !!trail};
+}
+window.hdCollect = hdCollect;
+
+// Only the sections the user kept, numbered in document order.
+function hdSections(D){
+  const on = window._hdSec, out = [];
+  const add=(id,title)=>{ if(on[id]) out.push({id,title,no:String(out.length+1).padStart(2,"0")}); };
+  add("particulars","Project Particulars");
+  add("conformity","Scope of Works & Standards Conformity");
+  add("assets",     `Asset Register (${D.devices.length})`);
+  add("pm",         `Preventive Maintenance Record (${D.pms.length})`);
+  add("incidents",  `Incident Log (${D.incidents.length})`);
+  add("worklog",    "Work Record Summary");
+  add("sla",        `Client Requests & Service Levels (${D.requests.length})`);
+  add("warranty",   `Warranty Register (${D.warranty.length})`);
+  add("docs",       `Documents Issued (${D.docs.length})`);
+  return out;
+}
+window.hdSections = hdSections;
+
+
+
+
+
+
+
+
+
+// ── Screen ──────────────────────────────────────────────────────────────
+window.hdSet = function(k,v){ window._hd[k]=v; };
+window.hdToggle = function(k){ window._hdSec[k]=!window._hdSec[k]; render(); };
+window.hdPickProject = function(v){
+  window._hd.project = v;
+  // Default the period to the project's own dates the first time one is picked.
+  const p = (state.projects||[]).find(x=>(x.name||"").trim()===String(v||"").trim());
+  if(p && !window._hd.from) window._hd.from = p.startDate || "";
+  if(!window._hd.to) window._hd.to = (typeof todayStr==="function") ? todayStr() : new Date().toISOString().slice(0,10);
+  if(p && !window._hd.contractRef && p.codes && p.codes.length) window._hd.contractRef = p.codes[0];
+  window._hdDocs = null;          // never carry another project's trail across
+  render();
+  hdLoadDocs(v);                  // async; re-renders when it lands
+};
+
+const HD_SECTIONS = [
+  {k:"particulars", ic:"\u{1F4CB}", lb:"Particulars"},
+  {k:"conformity",  ic:"\u{1F4D0}", lb:"Standards conformity"},
+  {k:"assets",      ic:"\u{1F5A5}\uFE0F", lb:"Asset register"},
+  {k:"pm",          ic:"\u{1F6E0}\uFE0F", lb:"PM record"},
+  {k:"incidents",   ic:"\u{1F6A8}", lb:"Incident log"},
+  {k:"worklog",     ic:"\u23F1\uFE0F", lb:"Work record"},
+  {k:"sla",         ic:"\u{1F4E8}", lb:"Requests & SLA"},
+  {k:"warranty",    ic:"\u{1F6E1}\uFE0F", lb:"Warranty"},
+  {k:"docs",        ic:"\u{1F4C4}", lb:"Documents issued"},
+];
+
+function renderHandoverDossier(){
+  if(!(isAdmin()||hasCap("canViewReports"))) return `<div class="card"><div class="empty">Admin only.</div></div>`;
+  const m = window._hd;
+  const projects = (state.projects||[]).map(p=>p.name).filter(Boolean).sort();
+  const D = m.project ? hdCollect() : null;
+  const secs = D ? hdSections(D) : [];
+
+  return `
+  ${_rptHero("\u{1F4E6}","Handover Dossier","One indexed document for the acceptance committee","linear-gradient(135deg,#0F2347 0%,#03308B 60%,#2E5FA3 100%)")}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Project &amp; Period</div>
+    <div class="form-grid">
+      <div class="field" style="grid-column:1/-1"><label>Project <span class="req">*</span></label>
+        <select onchange="hdPickProject(this.value)">
+          <option value="">\u2014 select \u2014</option>
+          ${projects.map(p=>`<option ${m.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+        </select></div>
+      <div class="field"><label>From</label><input type="date" value="${escapeHtml(m.from||"")}" onchange="hdSet('from',this.value);render()"></div>
+      <div class="field"><label>To</label><input type="date" value="${escapeHtml(m.to||"")}" onchange="hdSet('to',this.value);render()"></div>
+      <div class="field" style="grid-column:1/-1"><label>Contract / PO reference</label>
+        <input value="${escapeHtml(m.contractRef||"")}" oninput="hdSet('contractRef',this.value)" placeholder="e.g. PO-2026-1187"></div>
+      <div class="field" style="grid-column:1/-1"><label>Closing note <span style="font-weight:500;color:var(--muted);font-size:10px">\u2014 optional, printed under Particulars</span></label>
+        ${narrField("_hd.notes", {ph:"Anything the committee should read first\u2026", label:"Closing note"})}</div>
+    </div>
+    ${!m.project?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">Pick a project to see exactly what the dossier will contain.</div>`:""}
+  </div>
+
+  ${D?`<div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Sections <span style="font-size:10px;color:var(--muted);font-weight:500">(${secs.length} included)</span></div>
+    <p style="font-size:11px;color:var(--muted);margin:6px 0 10px;line-height:1.6">Everything is drawn from live data \u2014 nothing is typed twice. Untick anything the committee does not need.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      ${HD_SECTIONS.map(s=>{const on=!!window._hdSec[s.k];
+        return `<button class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?"background:#03308B;color:#fff;border:none;":""}font-weight:700;font-size:11px" onclick="hdToggle('${s.k}')">${on?"\u2713 ":""}${s.ic} ${escapeHtml(s.lb)}</button>`;}).join("")}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin-top:14px">
+      ${[["Devices",D.devices.length],["Sub-systems",D.subs.length],["PM schedules",D.pms.length],
+         ["Incidents",D.incidents.length],["Work entries",D.entries.length],["Requests",D.requests.length],
+         ["Documents",window._hdDocsBusy?"\u2026":D.docs.length]]
+        .map(([l,n])=>`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center">
+          <div style="font-size:18px;font-weight:700;color:${n?"#03308B":"var(--muted)"}">${n}</div>
+          <div style="font-size:10px;color:var(--muted)">${l}</div></div>`).join("")}
+    </div>
+    ${window._hdSec.docs && D.docsLoaded && !D.docs.length && !D.docsError
+      ? `<div style="background:#F5F8FC;border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:var(--muted);line-height:1.6">\u{1F4C4} No documents are indexed against this project yet. Reports record their project from v173 onward \u2014 anything issued before that keeps its reference number but will not appear here.</div>`
+      : ""}
+    ${D.docsError?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">\u26a0 Document register unavailable: ${escapeHtml(D.docsError)}. The dossier will say so rather than claim an empty trail.</div>`:""}
+    ${!D.devices.length?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">\u26a0 No devices are registered against this project, so the conformity page cannot certify any sub-system. Tag the equipment in <strong>Assets \u2192 System</strong> first.</div>`:""}
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Declaration</div>
+    <div class="form-grid">
+      <div class="field"><label>EJAF signatory</label><input value="${escapeHtml(m.engName||"")}" oninput="hdSet('engName',this.value)" placeholder="Name"></div>
+      <div class="field"><label>Title</label><input value="${escapeHtml(m.engTitle||"")}" oninput="hdSet('engTitle',this.value)" placeholder="e.g. Project Engineer"></div>
+      <div class="field"><label>Client signatory</label><input value="${escapeHtml(m.repName||"")}" oninput="hdSet('repName',this.value)" placeholder="Name"></div>
+      <div class="field"><label>Title</label><input value="${escapeHtml(m.repTitle||"")}" oninput="hdSet('repTitle',this.value)" placeholder="e.g. Facilities Manager"></div>
+    </div>
+    ${signaturePad("hd_eng","EJAF signatory","Sign inside the box")}
+    ${signaturePad("hd_rep","Client acceptance","Hand the device to the client representative")}
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateHandoverDossier()">\u{1F4E6} Generate Handover Dossier</button>
+  </div>`:""}`;
+}
+
+
+Object.assign(window,{renderHandoverDossier, hdCollect, hdSections});   // v312: buildHandoverBody is in 44-exports-gen.js
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  PROJECT PROGRESS REPORTS — Daily & Weekly (v131)
+//  Structure follows ISO 21502:2020 §7.15 (Reporting) / project performance
+//  management and PMBOK work-performance reporting: scope of work up front,
+//  accomplishments for the period, look-ahead, RAG status, progress metrics,
+//  risks & issues, manpower, HSE. Every field is either pulled from the
+//  app's own records or typed by hand — you decide, line by line.
+// ═══════════════════════════════════════════════════════════════════════
+window._pr = window._pr || {
+  client:"",clientOther:false, project:"",projectOther:false, site:"",siteOther:false,
+  date:"", from:"", to:"", weekNo:"", contractNo:"", reference:"",
+  preparedBy:"", weather:"", representative:"",
+  scope:"", summary:"", rag:"Green", plannedPct:"", actualPct:"",
+  issues:"", nextPlan:"", hse:"", engName:"", repName:"", repTitle:""
+};
+window._prTasks  = window._prTasks  || [];
+window._prPeople = window._prPeople || [];
+window._prPhotos = window._prPhotos || [];
+
+const PR_RAG = { Green:["#E8F5E9","#2E7D32","On track"], Amber:["#FFF3E0","#E65100","At risk"], Red:["#FDECEA","#C62828","Critical"] };
+
+window.prAddTask   = function(){ window._prTasks.push({date:window._pr.date||today(),desc:"",location:"",by:"",hours:"",status:"Completed"}); render(); };
+// Derived readouts for the progress report. Typing must never rebuild the form:
+// three oninput handlers used to fire render() on every character.
+window.prVarCalc=function(){
+  const el=document.getElementById("pr_var"), m=window._pr||{};
+  if(!el){ render(); return; }
+  const has = (m.plannedPct!=="" && m.plannedPct!=null && m.actualPct!=="" && m.actualPct!=null);
+  const d = has ? (Number(m.actualPct)-Number(m.plannedPct)) : null;
+  el.className = "auto " + (has ? (d>=0?"green":"yellow") : "empty");
+  el.textContent = has ? ((d>=0?"+":"")+d+"%") : "—";
+};
+window.prTotCalc=function(){
+  const el=document.getElementById("pr_tot");
+  if(!el) return;
+  const h=(window._prTasks||[]).reduce((s,t)=>s+Number(t.hours||0),0);
+  el.textContent=(window._prTasks||[]).length+" task(s) · "+fmtHM(h);
+};
+window.prDelTask   = function(i){ window._prTasks.splice(i,1); render(); };
+window.prAddPerson = function(){ window._prPeople.push({name:"",role:"",hours:""}); render(); };
+window.prDelPerson = function(i){ window._prPeople.splice(i,1); render(); };
+window.prAddPhotos = async function(input){
+  try{
+    const files=Array.from(input.files||[]); input.value="";
+    for(const f of files){
+      if(window._prPhotos.length>=photoMax()){ toast(`Up to ${photoMax()} photos`); break; }
+      const b64=await compressImage(f,1024,0.6); const kb=base64SizeKB(b64);
+      if(kb>500){ toast(`Image too large (${kb} KB). Skipped.`); continue; }
+      window._prPhotos.push({data:b64,sizeKB:kb});
+    }
+    render();
+  }catch(e){ toast("Photo error: "+(e.message||"failed")); }
+};
+window.prDelPhoto = function(i){ photoStripDelete("_prPhotos","prDelPhoto",i,88,66); };
+
+// Quick range helpers for the weekly report
+window.prThisWeek = function(){
+  const n=appNow(); const d=n.getDay();            // 0 = Sunday (work week here starts Sunday)
+  const s=new Date(n); s.setDate(n.getDate()-d);
+  const e=new Date(s); e.setDate(s.getDate()+6);
+  const f=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+  window._pr.from=f(s); window._pr.to=f(e); render();
+};
+window.prLastWeek = function(){
+  const n=appNow(); const d=n.getDay();
+  const s=new Date(n); s.setDate(n.getDate()-d-7);
+  const e=new Date(s); e.setDate(s.getDate()+6);
+  const f=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+  window._pr.from=f(s); window._pr.to=f(e); render();
+};
+
+// Pull the period's real work out of the Daily Log — then edit freely
+window.prLoadFromRecords = function(kind){
+  const m=window._pr;
+  const proj=(m.project||"").trim();
+  if(!proj) return toast("⚠ Pick the project first");
+  const from = kind==="daily" ? (m.date||today()) : (m.from||"");
+  const to   = kind==="daily" ? (m.date||today()) : (m.to||"");
+  if(!from||!to) return toast("⚠ Set the report date / period first");
+  const rows=(state.daily||[]).filter(r=>
+    (r.project||"").trim()===proj &&
+    String(r.date||"")>=from && String(r.date||"")<=to &&
+    (!m.site || [r.site,r.area,[r.area,r.site].filter(Boolean).join(" › ")].includes(m.site)));
+  if(!rows.length) return toast("No work entries found for this project in that period");
+  rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.entryNo||0)-(b.entryNo||0));
+  window._prTasks = rows.map(r=>({
+    date:r.date||"",
+    desc:(r.resolutionText||"").trim() || [r.taskCategory,r.taskSubcategory].filter(Boolean).join(" › ") || (r.workType||"") || (r.notes||""),
+    location:[r.area,r.site].filter(Boolean).join(" › ") || (r.location||""),
+    by:r.employee||"", hours:r.duration||"", status:r.taskStatus||"Completed"
+  }));
+  // manpower roll-up for the period
+  const byEmp={};
+  rows.forEach(r=>{ const e=r.employee||"—"; byEmp[e]=(byEmp[e]||0)+Number(r.duration||0); });
+  window._prPeople = Object.entries(byEmp).map(([name,h])=>({name,role:"",hours:(+h).toFixed(2)}))
+    .sort((a,b)=>Number(b.hours)-Number(a.hours));
+  toast(`✓ ${rows.length} entr${rows.length>1?"ies":"y"} · ${window._prPeople.length} person(s) loaded`);
+  render();
+};
+
+function renderProgressReport(kind){
+  if(!(isAdmin()||isHR()||hasCap("canExport"))) return `<div class="card"><div class="empty">No access.</div></div>`;
+  kind = (kind==="daily") ? "daily" : "weekly";
+  const m=window._pr, daily=(kind==="daily");
+  const clientOpts=(state.clients||[]).map(c=>c.name).filter(Boolean).sort();
+  const projOpts=(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean).sort();
+  const pr=(state.projects||[]).find(p=>(p.name||"").trim()===m.project);
+  const siteOpts=pr?getProjectAreas(pr).filter(a=>a.active!==false).flatMap(a=>{
+    const ss=(a.sites||[]).filter(x=>x.active!==false);
+    return ss.length?ss.map(x=>[a.name,x.name].filter(Boolean).join(" › ")):[a.name];
+  }):[];
+  const totH=window._prTasks.reduce((s,t)=>s+Number(t.hours||0),0);
+  const accent=daily?"#2E5FA3":"#00695C";
+  // Sections number themselves. A gated section simply does not draw, and the
+// ones after it close the gap on their own.
+  let _n=0; const N=()=>String(++_n).padStart(2,"0");
+  const S=(n,t)=>`<div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${n}</span> ${t}</div>`;
+
+  return `
+  ${_rptHero(daily?"📅":"📆", daily?"Daily Progress Report":"Weekly Progress Report",
+     "Project monitoring — ISO 21502 §7.15", `linear-gradient(135deg,${accent} 0%,#1B2A33 100%)`)}
+
+  <div class="card">
+    ${S(N(),"Project Information")}
+    <div class="form-grid" style="margin-top:10px">
+      ${_syncSel("👤 Client",clientOpts,"window._pr.client","window._pr.clientOther",m.client,m.clientOther,"Client name")}
+      ${_syncSel("📁 Project",projOpts,"window._pr.project","window._pr.projectOther",m.project,m.projectOther,"Project name","window._pr.site='';")}
+      ${(siteOpts.length&&!m.projectOther)
+        ? _syncSel("📍 Site / Area",siteOpts,"window._pr.site","window._pr.siteOther",m.site,m.siteOther,"optional")
+        : `<div class="field"><label>📍 Site / Area</label><input value="${escapeHtml(m.site||"")}" oninput="window._pr.site=this.value" placeholder="optional"></div>`}
+      ${daily
+        ? `<div class="field"><label>📅 Report date <span class="req">*</span></label><input type="date" value="${m.date||""}" onchange="window._pr.date=this.value;render()"></div>
+           <div class="field"><label>🌤 Weather / site conditions</label><input value="${escapeHtml(m.weather||"")}" oninput="window._pr.weather=this.value" placeholder="e.g. Clear, 41°C"></div>`
+        : `<div class="field"><label>From <span class="req">*</span></label><input type="date" value="${m.from||""}" onchange="window._pr.from=this.value;render()"></div>
+           <div class="field"><label>To <span class="req">*</span></label><input type="date" min="${m.from||""}" value="${m.to||""}" onchange="window._pr.to=this.value;render()"></div>
+           <div class="field"><label>Week no.</label><input value="${escapeHtml(m.weekNo||"")}" oninput="window._pr.weekNo=this.value" placeholder="e.g. W29"></div>`}
+      <div class="field"><label>Contract / PO no.</label><input value="${escapeHtml(m.contractNo||"")}" oninput="window._pr.contractNo=this.value"></div>
+      ${_refField("window._pr.reference",m.reference)}
+      <div class="field"><label>👷 Prepared by</label><input value="${escapeHtml(m.preparedBy||"")}" oninput="window._pr.preparedBy=this.value"></div>
+      <div class="field"><label>👤 Client representative</label><input value="${escapeHtml(m.representative||"")}" oninput="window._pr.representative=this.value"></div>
+    </div>
+    ${daily?"":`<div style="display:flex;gap:6px;margin-top:10px">
+      <button class="btn btn-sm btn-secondary" onclick="prThisWeek()">This week</button>
+      <button class="btn btn-sm btn-secondary" onclick="prLastWeek()">Last week</button>
+    </div>`}
+  </div>
+
+  <div class="card" style="border-left:4px solid ${accent}">
+    ${S(N(),"Scope of Work")}
+    <p style="font-size:11px;color:var(--muted);margin:6px 0 0">Opens the report — the engineer's overview of what this project covers.</p>
+    ${narrField("_pr.scope", {ph:"Describe the project scope: systems covered, contracted works, sites, objectives…", label:"Scope of work", dirty:true})}
+  </div>
+
+  ${daily?"":`<div class="card">
+    ${S(N(),"Status & Progress")}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">
+      ${Object.keys(PR_RAG).map(k=>`<button class="btn btn-sm ${m.rag===k?"":"btn-secondary"}" style="${m.rag===k?`background:${PR_RAG[k][1]};color:#fff;border:none;`:""}font-weight:700" onclick="window._pr.rag='${k}';render()">${k} — ${PR_RAG[k][2]}</button>`).join("")}
+    </div>
+    <div class="form-grid">
+      <div class="field"><label>Planned progress %</label><input type="number" min="0" max="100" value="${m.plannedPct||""}" oninput="window._pr.plannedPct=this.value;prVarCalc()"></div>
+      <div class="field"><label>Actual progress %</label><input type="number" min="0" max="100" value="${m.actualPct||""}" oninput="window._pr.actualPct=this.value;prVarCalc()"></div>
+      <div class="field"><label>Variance (auto)</label><div id="pr_var" class="auto ${(m.plannedPct!==""&&m.actualPct!=="")?(Number(m.actualPct)>=Number(m.plannedPct)?"green":"yellow"):"empty"}">${(m.plannedPct!==""&&m.actualPct!=="")?((Number(m.actualPct)-Number(m.plannedPct))>=0?"+":"")+(Number(m.actualPct)-Number(m.plannedPct))+"%":"—"}</div></div>
+    </div>
+  </div>`}
+
+  <div class="card">
+    ${S(N(),"Executive Summary")}
+    <p style="font-size:11px;color:var(--muted);margin:6px 0 0">${daily?"The day in a few lines — what a manager reads if they read nothing else.":"The week in a few lines — what a manager reads if they read nothing else."}</p>
+    ${narrField("_pr.summary", {ph:daily?"Overall position of the project today…":"Overall position of the project this week…", label:"Executive summary", dirty:true})}
+  </div>
+
+  <div class="card">
+    ${S(N(), daily?"Work Performed Today":"Work Completed This Week")}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0">
+      <button class="btn btn-sm" style="background:${accent};color:#fff;border:none;font-weight:700" onclick="prLoadFromRecords('${kind}')">⬇ Load from Daily Log</button>
+      <button class="btn btn-sm btn-secondary" onclick="prAddTask()">+ Add task</button>
+      ${window._prTasks.length?`<button class="btn btn-sm btn-secondary" onclick="window._prTasks=[];render()">Clear</button>
+      <span id="pr_tot" style="margin-left:auto;font-size:11px;font-weight:700;color:${accent};align-self:center">${window._prTasks.length} task(s) · ${fmtHM(totH)}</span>`:""}
+    </div>
+    ${window._prTasks.map((t,i)=>`<div style="border:1px solid var(--line);border-radius:8px;padding:9px;margin-bottom:8px;background:var(--card,#fff)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <span style="font-size:10px;font-weight:700;color:${accent}">TASK ${i+1}</span>
+        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prDelTask(${i})">×</button>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Date</label><input type="date" value="${t.date||""}" onchange="window._prTasks[${i}].date=this.value"></div>
+        <div class="field"><label>Hours</label><input type="number" step="0.25" value="${t.hours||""}" oninput="window._prTasks[${i}].hours=this.value;prTotCalc()"></div>
+        <div class="field" style="grid-column:1/-1"><label>Description</label><input value="${escapeHtml(t.desc||"")}" oninput="window._prTasks[${i}].desc=this.value" placeholder="Work performed"></div>
+        <div class="field"><label>Location</label><input value="${escapeHtml(t.location||"")}" oninput="window._prTasks[${i}].location=this.value"></div>
+        <div class="field"><label>By</label><input value="${escapeHtml(t.by||"")}" oninput="window._prTasks[${i}].by=this.value"></div>
+        <div class="field"><label>Status</label><input value="${escapeHtml(t.status||"")}" oninput="window._prTasks[${i}].status=this.value"></div>
+      </div>
+    </div>`).join("")}
+  </div>
+
+  <div class="card">
+    ${S(N(),"Manpower")}
+    <div style="display:flex;gap:6px;margin:10px 0">
+      <button class="btn btn-sm btn-secondary" onclick="prAddPerson()">+ Add person</button>
+      ${window._prPeople.length?`<button class="btn btn-sm btn-secondary" onclick="window._prPeople=[];render()">Clear</button>`:""}
+    </div>
+    ${window._prPeople.map((p,i)=>`<div style="display:flex;gap:6px;margin-bottom:7px;flex-wrap:wrap;align-items:center">
+      <input value="${escapeHtml(p.name||"")}" oninput="window._prPeople[${i}].name=this.value" placeholder="Name" style="flex:2;min-width:130px">
+      <input value="${escapeHtml(p.role||"")}" oninput="window._prPeople[${i}].role=this.value" placeholder="Role / trade" style="flex:1;min-width:100px">
+      <input type="number" step="0.25" value="${p.hours||""}" oninput="window._prPeople[${i}].hours=this.value" placeholder="Hrs" style="width:80px">
+      <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="prDelPerson(${i})">×</button>
+    </div>`).join("")}
+  </div>
+
+  <div class="card">
+    ${S(N(),"Issues, Delays & Risks")}
+    ${narrField("_pr.issues", {ph:daily?"Obstructions, delays, missing materials, access problems…":"Open risks, delays and mitigation actions…", label:"Issues, delays & risks", dirty:true})}
+  </div>
+
+  <div class="card">
+    ${S(N(), daily?"Plan for Tomorrow":"Plan for Next Week")}
+    ${narrField("_pr.nextPlan", {ph:"Look-ahead activities…", label:"Plan", dirty:true})}
+  </div>
+
+  <div class="card">
+    ${S(N(),"HSE / Safety Notes")}
+    ${narrField("_pr.hse", {ph:"Safety observations, incidents, toolbox talks…", label:"HSE / safety notes", dirty:true})}
+  </div>
+
+  <div class="card">
+    ${S(N(),"Photos")} 
+    <input type="file" accept="image/*" multiple onchange="prAddPhotos(this)" style="margin-top:8px">
+    ${typeof planBlockHTML==="function"?planBlockHTML("_prPlans"):""}
+    ${photoStripHTML("_prPhotos","prDelPhoto",88,66)}
+  </div>
+
+  <div class="card">
+    ${S(N(),"Approval")}
+    <div class="form-grid" style="margin-top:10px">
+      <div class="field"><label>EJAF Engineer</label><input value="${escapeHtml(m.engName||"")}" oninput="window._pr.engName=this.value" placeholder="Eng. …"></div>
+      <div class="field"><label>Client approver</label><input value="${escapeHtml(m.repName||"")}" oninput="window._pr.repName=this.value" placeholder="Mr. …"></div>
+      <div class="field"><label>Approver title</label><input value="${escapeHtml(m.repTitle||"")}" oninput="window._pr.repTitle=this.value" placeholder="e.g. Project Manager"></div>
+    </div>
+    ${signaturePad("pr_eng","EJAF engineer signature","The engineer signs here")}
+    ${signaturePad("pr_rep","Client signature","Hand the device to the client representative")}
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+    ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
+    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generateProgressReport('${kind}')">${_fmtIcon()} Generate ${daily?"Daily":"Weekly"} Report (${_fmtName()})</button>
+  </div>
+  ${typeof srSaveBar==="function"?srSaveBar("prog"):""}
+  ${typeof srSavedList==="function"?srSavedList("prog"):""}`;
+}
+
+Object.assign(window,{renderProgressReport});
+
+// ═══ FORCE UPDATE (v210) ════════════════════════════════════════════════
+// The update banner depends on the browser noticing a new worker, that worker
+// reaching "waiting", and the app being open at the right moment. Any of those
+// can fail quietly — and then someone is stranded on an old build with no way
+// out, which is exactly what happened. This button depends on none of them: it
+// clears the caches, drops the workers and reloads, whatever any of them think.
+window.forceUpdate = async function(){
+  if(!await uiConfirm("Fetch the latest version now?\n\nThe app will close and reopen. Your data is safe \u2014 only the cached program files are replaced.")) return;
+  toast("Updating\u2026");
+  window._girekUpdAsked=true;   // v333: a worker taking over now may reload the page
+  try{ localStorage.removeItem('girek-upd-skip'); }catch(e){}
+  // A backstop nothing below can disarm.
+  setTimeout(function(){ try{ window.location.reload(); }catch(e){} }, 6000);
+  try{
+    if(navigator.serviceWorker){
+      const regs=await navigator.serviceWorker.getRegistrations();
+      for(const r of regs){
+        try{ if(r.waiting) r.waiting.postMessage('SKIP_WAITING'); }catch(e){}
+        try{ await r.update(); }catch(e){}
+      }
+    }
+  }catch(e){}
+  try{
+    const keys=await caches.keys();
+    await Promise.all(keys.map(k=>caches.delete(k)));
+  }catch(e){}
+  try{
+    if(navigator.serviceWorker){
+      const regs=await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r=>r.unregister().catch(()=>{})));
+    }
+  }catch(e){}
+  window.location.reload();
+};
+// The build actually running, so nobody has to infer it from behaviour.
+// A single named constant, updated with every release, so the screen can state
+// the build without inferring it from a variable that lives inside a function.
+const APP_BUILD = "v336";
+window.APP_BUILD = APP_BUILD;
+window.runningVersion = function(){ return APP_BUILD; };
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["srSaveReport"]);

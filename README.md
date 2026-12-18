@@ -22,9 +22,14 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `dwg-worker.js` and `dwg-tidy.js` there are Girêk's own code (they run the reader and
   tidy its DXF); they are part of the app shell and update with the app.
 - `sw.js` — the service worker (offline launch, updates).
+- `icons/` — the app icons as files (since v335; the Android app and the manifest use them).
+  `girek-maskable-*.png` keep the logo inside Android's round mask.
 - `firestore-rules-v70.rules` — the security rules this version expects (since v315)
   (paste into Firebase console › Firestore › Rules). `firestore-rules-v69.rules` stays
   as the rollback: with v69 only the QHSE / ISO tab stops working.
+- `41-dwg-racks-elv.js` — Drawings: racks and their checks. Since v336 also front and rear
+  rails, PoE, UPS backup, balance, airflow, labels to print and a catalogue of typical
+  units (ideas from RackArchitect MCP, MIT licence; no code copied).
 - `57-dwg-site.js` — Drawings: site & landscape and car parks / carports (since v329),
   loaded with the other drawing modules.
 - `48-qhse.js`, `49-qhse-pack.js` — QHSE / ISO records, dashboard and audit pack

@@ -1,2 +1,1318 @@
-/*! Girêk v336 · 41-dwg-racks-elv.js · src sha256:46e4da276f289bc6 · built by build-min.js from ../41-dwg-racks-elv.js — edit that file, then rebuild */
-const DW_RK_PORTED=new Set(["nvr","acs_ctrl","acs_icom","ids_panel","fa_panel","pa_amp","net_ap","net_dp","net_tel","net_sw"]),DW_RK_PDEF={patch:24,odf:24,switch:24,router:8,pdu:8},DW_RK_PREF={patch:"PP",odf:"FP",switch:"SW",router:"RT",server:"SRV",nvr:"NVR",storage:"ST",ups:"UPS",pdu:"PDU",cm:"CM",shelf:"SH",blank:"BP",other:"EQ"},DW_RK_POE={cam_bullet:[15.4,"802.3af"],cam_dome:[15.4,"802.3af"],cam_fish:[15.4,"802.3af"],cam_anpr:[30,"802.3at"],cam_ptz:[60,"802.3bt type 3"],net_ap:[30,"802.3at"],net_tel:[7,"802.3af class 2"],acs_icom:[15.4,"802.3af"]},DW_RK_DEPDEF={patch:120,odf:250,switch:300,router:300,server:700,nvr:420,storage:600,ups:600,pdu:60,cm:80,shelf:450,blank:20,other:400},DW_RK_AF={fb:"Front → rear",bf:"Rear → front",ss:"Side → side",pa:"Passive (no fan)"};function dwRkRear(e){return!!e&&"r"===e.sd}function dwRkDepOf(e){const t=_dwrkNum(e&&e.dep);return null!=t&&t>0?t:DW_RK_DEPDEF[e&&e.t]||400}function dwRkNeedsPort(e){const t=e&&dwKind(e.k);return!!t&&(!!t.cam||DW_RK_PORTED.has(e.k))}function dwRkPortsOf(e){if(!e||!(e.t in DW_RK_PDEF))return 0;const t=Math.round(Number(e.ports));return t>0?Math.min(144,t):DW_RK_PDEF[e.t]}function dwRkSfpOf(e){return!e||"switch"!==e.t&&"router"!==e.t?0:Math.max(0,Math.min(16,Math.round(Number(e.sfp))||0))}function dwRkPatchable(e){return!!e&&("patch"===e.t||"odf"===e.t||"switch"===e.t||"router"===e.t)}function dwRkPortIds(e){if(!dwRkPatchable(e))return[];const t=[];for(let n=1;n<=dwRkPortsOf(e);n++)t.push(String(n));for(let n=1;n<=dwRkSfpOf(e);n++)t.push("S"+n);return t}function _dwrkPad(e){return/^\d+$/.test(String(e))?String(e).padStart(2,"0"):String(e)}function _dwrkNum(e){if(null==e||""===String(e).trim())return null;const t=Number(String(e).replace(",","."));return isFinite(t)?t:null}function _dwrkFmt(e,t){return null==e?"":Number(dwRound(e,t??0)).toLocaleString("en-GB")}function _dwrkNorm(e){return String(e??"").toUpperCase().replace(/\s+/g,"")}function _dwrkCmp(e,t){return String(e||"").localeCompare(String(t||""),void 0,{numeric:!0})}function dwRkModel(e){const t=e.items||[],n={};t.forEach(e=>{n[e.id]=e});const r=t.filter(e=>(dwKind(e.k)||{}).rack),o={},s=[];r.forEach(e=>{const t=e.p&&e.p.eq||[],n={},r={};t.map((e,t)=>[e,t]).sort((e,t)=>(Number(t[0].u)||0)-(Number(e[0].u)||0)||e[1]-t[1]).forEach(([e,t])=>{const o=DW_RK_PREF[e.t]||"EQ";n[o]=(n[o]||0)+1,r[t]=o+n[o]}),t.forEach((t,n)=>{const a=String(t.n||"").trim(),d=a&&a.length<=12&&!/\s/.test(a)?a:r[n],l=t.id||"#"+n,i={key:e.id+":"+l,rack:e,q:t,i:n,qid:l,code:d,name:(e.tag||"RK")+"-"+d};o[i.key]=i,s.push(i)})});const a=(Array.isArray(e.plinks)?e.plinks:[]).filter(e=>e&&"string"==typeof e.a&&"string"==typeof e.b&&e.a!==e.b),d={};a.forEach(e=>{(d[e.a]=d[e.a]||[]).push(e),(d[e.b]=d[e.b]||[]).push(e)});const l={d:e,items:t,byId:n,racks:r,eqs:o,eqList:s,links:a,at:d};return l.sws=s.filter(e=>"switch"===e.q.t||"router"===e.q.t).map(e=>({key:"Q:"+e.key,E:e,name:e.name,ports:dwRkPortIds(e.q).length,poe:_dwrkNum(e.q.poe),alias:[e.name,e.code,e.q.n].filter(Boolean).map(_dwrkNorm)})).concat(t.filter(e=>"net_sw"===e.k).map(e=>({key:"I:"+e.id,it:e,name:e.tag||"SW",ports:Math.max(0,Math.round(Number((e.p||{}).ports))||0),poe:_dwrkNum((e.p||{}).poeb),alias:[_dwrkNorm(e.tag)]}))),l.nvrs=t.filter(e=>"nvr"===e.k).map(e=>({key:"I:"+e.id,it:e,name:e.tag||"NVR",chn:_dwrkNum((e.p||{}).chn)})).concat(s.filter(e=>"nvr"===e.q.t).map(e=>({key:"Q:"+e.key,E:e,name:e.name,chn:_dwrkNum(e.q.chn)}))),l}function dwRkEp(e,t){const n=String(t||"").split(":");if("D"===n[0]){const r=e.byId[n[1]];return{t:"D",ep:t,it:r,ok:!!r,label:r?r.tag||"—":"removed device"}}if("E"===n[0]&&n.length>=4){const r=e.eqs[n[1]+":"+n[2]],o=n.slice(3).join(":");if(!r)return{t:"E",ep:t,ok:!1,port:o,label:"removed equipment"};const s=dwRkPortIds(r.q).indexOf(o)>=0;return{t:"E",ep:t,E:r,port:o,ok:s,bad:s?"":"no port "+o+" on "+r.name,label:r.name+":"+_dwrkPad(o)}}return{t:"?",ep:t,ok:!1,label:String(t||"")}}function dwRkEpKey(e,t){return"E:"+e.rack.id+":"+e.qid+":"+t}function dwRkLabel(e,t){return e.name+":"+_dwrkPad(t)}function _dwrkOther(e,t){return e.a===t?e.b:e.a}function _dwrkCap(e,t){if(0!==String(t).indexOf("E:"))return 1;const n=dwRkEp(e,t);return!n.E||"patch"!==n.E.q.t&&"odf"!==n.E.q.t?1:2}function _dwrkHasDev(e,t){return(e.at[t]||[]).some(e=>0===_dwrkOther(e,t).indexOf("D:"))}function dwRkFreeForDev(e,t){return(e.at[t]||[]).length<_dwrkCap(e,t)&&!_dwrkHasDev(e,t)}function dwRkFreeForPort(e,t){return(e.at[t]||[]).length<_dwrkCap(e,t)}function dwRkTrace(e,t){const n="D:"+t,r=(e.at[n]||[])[0],o={links:(e.at[n]||[]).length,path:[]};if(!r)return o;let s=_dwrkOther(r,n),a=r,d=0;for(;s&&d++<4;){const t=dwRkEp(e,s);if(o.path.push(t),"E"!==t.t||!t.E)break;if("switch"===t.E.q.t||"router"===t.E.q.t){o.sw=t;break}o.pp||(o.pp=t);const n=(e.at[s]||[]).find(e=>e!==a&&0===_dwrkOther(e,s).indexOf("E:"));if(!n)break;a=n,s=_dwrkOther(n,s)}return o}function dwRkDevSw(e,t){const n=dwRkTrace(e,t.id),r=t.p||{};if(n.sw)return{sw:e.sws.find(e=>e.E===n.sw.E)||null,name:n.sw.E.name,port:n.sw.port,src:"patch",T:n};const o=_dwrkNorm(r.sw);return o?{sw:e.sws.find(e=>e.alias.indexOf(o)>=0)||null,name:String(r.sw),port:r.port||"",src:"field",T:n}:{sw:null,name:"",port:"",src:"",T:n}}function dwRkPoe(e){const t=_dwrkNum((e.p||{}).poe);if(null!=t)return{w:Math.max(0,t),est:!1};const n=DW_RK_POE[e.k];return n?{w:n[0],est:!0,std:n[1]}:{w:0,est:!1}}function dwRkIpOk(e){const t=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/.exec(String(e||"").trim());return!!t&&[1,2,3,4].every(e=>Number(t[e])<=255)&&(null==t[5]||Number(t[5])<=32)}function _dwrkIpHost(e){return String(e||"").trim().split("/")[0]}function _dwrkIpSort(e){return _dwrkIpHost(e).split(".").map(e=>String(e).padStart(3,"0")).join(".")}function dwRkNvrOf(e,t){const n=(t.p||{}).nvr;if(n){const t=e.nvrs.find(e=>e.key===n);return t?{N:t,src:"set"}:{N:null,src:"lost"}}return 1===e.nvrs.length?{N:e.nvrs[0],src:"only"}:{N:null,src:""}}function _dwrkHeadOf(e,t,n,r){const o=t.p||{},s=e.items.filter(e=>r.indexOf(e.k)>=0);if(o[n]){const t=e.byId[o[n]];return t&&r.indexOf(t.k)>=0?{h:t,src:"set"}:{h:null,src:"lost"}}const a=(e.d.cables||[]).find(e=>e.from===t.id&&s.some(t=>t.id===e.to)||e.to===t.id&&s.some(t=>t.id===e.from));return a?{h:e.byId[a.from===t.id?a.to:a.from],src:"cable"}:1===s.length?{h:s[0],src:"only"}:{h:null,src:""}}function dwRkUsedPorts(e,t){const n=new Set,r="E:"+t.rack.id+":"+t.qid+":";return e.links.forEach(e=>{[e.a,e.b].forEach(e=>{0===e.indexOf(r)&&n.add(e.slice(r.length))})}),n}function dwRkFace(e,t,n,r,o,s,a,d){if(d<1.15||o-n<6)return!1;const l=o-n,i=s-r,c=Math.max(1,Math.round(i/d)),p="#37474F",rect=(t,n,r,o,s,a)=>{e.style({stroke:p,fill:s||null,lw:a||.07}),e.path([[t,n,r,n,r,o,t,o]],!0)},ports=(t,n,r,o,d,l)=>{if(t<=0)return;const c=Math.ceil(t/n),h=(o-r)/(c+.45*Math.floor((c-1)/6)),u=i/n,w=Math.min(.8*h,.82*u),k="lc"===d?w:.78*w;if(!(w<.28))for(let o=0;o<t;o++){const i=2===n&&"zig"===l?o%2:Math.floor(o/c),f=2===n&&"zig"===l?Math.floor(o/2):o%c,m=r+(f+.45*Math.floor(f/6))*h+h/2,b=s-u*i-u/2,g=a&&a.has(String(o+1));"lc"===d?(e.style({stroke:p,fill:g?"#263238":"#FFFFFF",lw:.07}),e.circle(m,b,w/2)):rect(m-w/2,b-k/2,m+w/2,b+k/2,g?"#263238":"#FFFFFF"),k>=2.4&&(0===o||o===t-1||(o+1)%6==0)&&e.text(String(o+1),m,b-k/2-.15,{size:Math.min(1,.32*k),al:"c",va:"t",color:DW_MUTE})}},h=t.t;if("patch"===h||"odf"===h){const e=dwRkPortsOf(t);return ports(e,Math.min(2*c,Math.max(1,Math.ceil(e/24/c)*c)),n+.4,o-.4,"odf"===h?"lc":"rj","row"),!0}if("switch"===h||"router"===h){const r=dwRkPortsOf(t),d=dwRkSfpOf(t),p=d?Math.min(.28*l,d/2*2.2+1):0;if(ports(r,r>12||c>1?2:1,n+.4,o-p-.6,"rj","zig"),d){const e=o-p-.2,t=p/Math.ceil(d/2),n=i/2;for(let r=0;r<d;r++){const o=Math.floor(r/2),d=r%2,l=a&&a.has("S"+(r+1)),i=e+o*t+t/2,c=s-n*d-n/2,p=Math.min(.42*t,.5*n),h=Math.min(.3*n,.6*p);rect(i-p,c-h,i+p,c+h,l?"#263238":"#ECEFF1")}}return e.style({stroke:null,fill:"#66BB6A"}),e.circle(n+.25,s-Math.min(.5,.2*i),Math.min(.18,.08*i)),!0}if("server"===h||"nvr"===h||"storage"===h){const t="server"===h?c>=2?12:8:"storage"===h?c>=2?12:4:c>=2?8:4,a=c>=2?Math.min(3,c):1,d=Math.ceil(t/a),p=n+.08*l,u=(o-.06*l-p)/d,w=i/a;for(let e=0;e<t;e++){const t=e%d,n=Math.floor(e/d),r=p+t*u+.08*u,o=s-(n+1)*w+.15*w;rect(r,o,r+.84*u,o+.7*w,"#ECEFF1")}return e.style({stroke:null,fill:"#42A5F5"}),e.circle(n+.04*l,r+i/2,Math.min(.3,.12*i)),!0}if("ups"===h){rect(n+.05*l,r+.25*i,n+.3*l,s-.25*i,"#1E3A5F");for(let t=0;t<3;t++)e.style({stroke:p,fill:"#FFFFFF",lw:.06}),e.circle(n+l*(.36+.06*t),r+i/2,Math.min(.35,.15*i));e.style({stroke:"#90A4AE",lw:.12});for(let t=n+.58*l;t<o-.4;t+=Math.max(.6,.025*l))e.path([[t,r+.2*i,t,s-.2*i]],!1);return!0}if("pdu"===h){const e=dwRkPortsOf(t),o=(l-3)/e,a=Math.min(.6*o,.55*i);rect(n+.4,r+.3*i,n+1.8,s-.3*i,"#C62828");for(let t=0;t<e;t++){const e=n+2.4+o*t+o/2;rect(e-a/2,r+i/2-a/2,e+a/2,r+i/2+a/2,"#263238")}return!0}if("cm"===h){e.style({stroke:"#616161",lw:.12});const t=Math.max(8,Math.round(l/2.2));for(let o=1;o<t;o++){const a=n+l*o/t;e.path([[a,r+.12*i,a,s-.12*i]],!1)}return!0}if("blank"===h){e.style({stroke:"#9E9E9E",lw:.1});for(let t=0;t<c;t++){const s=r+i*(t+.5)/c;e.path([[n+.15*l,s,o-.15*l,s]],!1)}return!0}return"shelf"===h&&(e.style({stroke:"#6D4C41",lw:.2}),e.path([[n+.4,r+.3*i,o-.4,r+.3*i]],!1),!0)}function _dwrkFreeRanges(e,t){const n=[];for(let r=e;r>=1;r--){if(t(r))continue;let e=r;for(;e-1>=1&&!t(e-1);)e--;n.push([e,r]),r=e}return n}function dwRkSpace(e){const t=e.p||{},n=t.eq||[],r=Number(t.u)||42,o=Number(t.d)||1e3,s=new Array(r+2).fill(0),a=new Array(r+2).fill(0),d=new Set,l=new Set,i=new Set;n.forEach((e,t)=>{const n=Number(e.u)||1,o=Math.max(1,Number(e.h)||1),i=dwRkRear(e)?a:s;(n<1||n+o-1>r)&&l.add(t);for(let e=n;e<n+o;e++)e>=1&&e<=r&&(i[e]&&(d.add(t),d.add(i[e]-1)),i[e]=t+1)});for(let e=1;e<=r;e++)if(s[e]&&a[e]){const t=s[e]-1,r=a[e]-1;dwRkDepOf(n[t])+dwRkDepOf(n[r])>o-100&&(i.add(t),i.add(r))}const c=_dwrkFreeRanges(r,e=>s[e]||a[e]),p=_dwrkFreeRanges(r,e=>s[e]);let h=0,u=0,w=0;for(let e=1;e<=r;e++)(s[e]||a[e])&&h++,s[e]&&u++;return n.forEach(e=>{dwRkRear(e)&&w++}),{U:r,used:h,free:c,freeU:r-h,bad:d,out:l,clash:i,freeF:p,freeFU:r-u,rearN:w,occF:s,occR:a}}function _dwrkRanges(e){return e.map(e=>e[0]===e[1]?"U"+e[0]:`U${e[0]}–${e[1]}`).join(", ")}function dwRkBudget(e,t,n){const r=e.p||{},o=r.eq||[],s=dwRkSpace(e),a=[],d=[];let l=0,i=0,c=0,p=0,h=0,u=0,w=0,k=null;const add=(e,t)=>{l+=t,"A"===e.pf?i+=t:"B"===e.pf?c+=t:"AB"===e.pf?p+=t:h+=t};o.forEach(e=>{add(e,Number(e.w)||0);const t=_dwrkNum(e.kg);null!=t?u+=t:"blank"!==e.t&&"cm"!==e.t&&w++;const n=_dwrkNum(e.dep);null!=n&&(!k||n>k.dep)&&(k={dep:n,q:e})});const f=[];if(t){let r=n;try{r||(r=dwRkNet(t))}catch(e){r=null}(r&&r.sws||[]).forEach(t=>{const n=t.s.E;if(!(n&&n.rack===e&&t.load>0))return;const r=t.load/.88,o=Number(n.q.w)||0;f.push({name:n.name,load:t.load,typed:o,est:t.est}),o<r&&(add(n.q,r-o),a.push(`${n.name}: ${_dwrkFmt(o)} W typed, but its PoE (${_dwrkFmt(t.load,1)} W) needs about ${_dwrkFmt(r)} W — that figure is used`))})}const m=i+p+h,b=c+p+h,g=_dwrkNum(r.kw),E=_dwrkNum(r.pdua),R=_dwrkNum(r.pdub),_=_dwrkNum(r.maxkg),v=Number(r.d)||1e3;s.bad.size&&a.push(`${s.bad.size} unit${1===s.bad.size?"":"s"} overlap`),s.out.size&&a.push(`${s.out.size} unit${1===s.out.size?"":"s"} outside the ${s.U} U`),s.clash.size&&a.push(`Front and rear units share a U but do not fit the ${v} mm depth (100 mm kept between them)`),g&&l>1e3*g&&a.push(`Equipment ${_dwrkFmt(l)} W is above the design ${g} kW`),null!=E&&m>1e3*E&&a.push(`PDU A ${E} kW cannot carry ${_dwrkFmt(m)} W if B fails`),null!=R&&b>1e3*R&&a.push(`PDU B ${R} kW cannot carry ${_dwrkFmt(b)} W if A fails`),_&&u>_?a.push(`Weight ${_dwrkFmt(u,1)} kg is above the rack's ${_dwrkFmt(_)} kg`):_&&u>.9*_&&a.push("Weight above 90% of the rack's rating"),k&&k.dep>v?a.push(`${k.q.n||(DW_EQ[k.q.t]||DW_EQ.other).lb} (${k.dep} mm) is deeper than the ${v} mm rack`):k&&k.dep>v-150&&a.push(`${k.q.n||(DW_EQ[k.q.t]||DW_EQ.other).lb} leaves less than 150 mm behind it for cables`);const P=_dwrkPlan(e,o,s,l,u,a,d);return Object.assign({S:s,W:l,wA:i,wB:c,wAB:p,wN:h,needA:m,needB:b,kw:g,pa:E,pb:R,btu:3.412*l,kg:u,noKg:w,maxkg:_,deep:k,rd:v,warn:a,note:d,poe:f},P)}function _dwrkNm(e){return e.n||(DW_EQ[e.t]||DW_EQ.other).lb}function _dwrkRt(e){try{return"function"==typeof dwEnType?dwEnType(e):"floor"}catch(e){return"floor"}}function _dwrkPlan(e,t,n,r,o,s,a){const d=n.U,l=_dwrkRt(e),i={},c=t.filter(e=>"ups"===e.t),p=t.filter(e=>"ups"!==e.t).reduce((e,t)=>e+(Number(t.w)||0),0)+Math.max(0,r-t.reduce((e,t)=>e+(Number(t.w)||0),0));if(c.length){let e=0,t=0,n=0;c.forEach(r=>{const o=_dwrkNum(r.wcap),s=_dwrkNum(r.va),a=null!=o&&o>0?o:null!=s&&s>0?.9*s:0;a&&(e+=a,n++);const d=_dwrkNum(r.bwh);d&&(t+=d)}),n?(i.ups={n:c.length,cap:e,load:p,pct:e?100*p/e:0,wh:t,all:n===c.length},p>e?s.push(`UPS: ${_dwrkFmt(p)} W on ${_dwrkFmt(e)} W — overloaded`):p>.8*e&&s.push(`UPS load ${Math.round(100*p/e)}% — above 80% of its rating`),t&&p>0&&(i.ups.min=.92*t*.8*.8/p*60,i.ups.min<10&&a.push(`Backup about ${_dwrkFmt(i.ups.min)} min at this load — enough to shut down, not to ride a long outage`)),c.length>1&&a.push(`${c.length} UPS: the load is shared between them in this check`)):a.push("Type the UPS rating (VA or W) in More to check its load and backup time")}let h=0,u=0;const w=[];t.forEach(e=>{const t=_dwrkNum(e.kg);if(null==t||t<=0)return;const n=Number(e.u)||1,r=Math.max(1,Number(e.h)||1);h+=t*(n-1+r/2),u+=t,(t>=25||"ups"===e.t&&t>=15)&&n>Math.ceil(d/3)&&w.push(`${_dwrkNm(e)} (${_dwrkFmt(t,1)} kg) at U${n}`)});const k="floor"===l||"open2"===l||"open4"===l;u&&(i.cog=h/u/d,k&&u>=40&&i.cog>.55&&s.push(`Top-heavy: the centre of weight is at ${Math.round(100*i.cog)}% of the height — move heavy units down`)),w.length&&s.push(`Heavy units go in the lower third (U1–U${Math.ceil(d/3)}): ${w.join(", ")}`);const f={fb:[],bf:[],ss:[],pa:[]};t.forEach(e=>{DW_RK_AF[e.af]&&f[e.af].push(e)}),(f.fb.length||f.bf.length||f.ss.length||f.pa.length)&&(i.af=f),f.fb.length&&f.bf.length&&s.push(`Airflow: ${f.bf.map(_dwrkNm).join(", ")} blow${1===f.bf.length?"s":""} rear → front against ${f.fb.length} unit${1===f.fb.length?"":"s"} blowing front → rear — turn one way (reverse-airflow model or fan kit)`),!f.ss.length||"floor"!==l&&"wall"!==l&&"out19"!==l||a.push(`${f.ss.map(_dwrkNm).join(", ")}: side → side airflow in a closed cabinet needs side baffles or space at the sides`);const m=t.filter(e=>"pa"===e.af&&(Number(e.w)||0)>=35);for(let e=0;e<m.length;e++)for(let t=e+1;t<m.length;t++){const n=m[e],r=m[t];if(dwRkRear(n)!==dwRkRear(r))continue;const o=Number(n.u)||1,a=o+Math.max(1,Number(n.h)||1),d=Number(r.u)||1,l=d+Math.max(1,Number(r.h)||1);a!==d&&l!==o||s.push(`Hot spot: ${_dwrkNm(n)} and ${_dwrkNm(r)} have no fan, give ${_dwrkFmt(n.w)} W and ${_dwrkFmt(r.w)} W, and sit on each other — leave 1 U or a vented panel between`)}r>5e3&&"box"!==l&&a.push(`${_dwrkFmt(r/1e3,1)} kW in one rack: check the room's cooling (hot and cold aisles, containment)`);const b=t.filter(e=>"pdu"===e.t);if(b.length){const e=b.reduce((e,t)=>e+dwRkPortsOf(t),0),n=t.filter(e=>!/^(patch|odf|blank|cm|shelf|pdu)$/.test(e.t)&&((Number(e.w)||0)>0||e.pf)).reduce((e,t)=>e+("AB"===t.pf?2:1),0);i.outl={outl:e,cords:n},n>e&&s.push(`${n} power cords on ${e} PDU outlets — add a PDU or a bigger one`)}return i}function dwRkBudgetRows(e){const t=dwRkModel(e),n=[];let r=null;try{r=dwRkNet(e)}catch(e){}return t.racks.slice().sort((e,t)=>_dwrkCmp(e.tag,t.tag)).forEach(t=>{const o=dwRkBudget(t,e,r),s=t.p||{};(s.eq||[]).length&&(n.push({sec:`${t.tag||"Rack"} · ${o.S.U} U · ${s.w||600} × ${o.rd} mm`}),n.push({hd:["ITEM","VALUE","LIMIT","USE","CHECK"]}),n.push(["Space",`${o.S.used} U used, ${o.S.freeU} U free`,o.S.U+" U",Math.round(100*o.S.used/o.S.U)+"%",o.S.bad.size||o.S.out.size?"overlap or outside the rack":"OK"]),o.S.free.length&&n.push(["Free U",_dwrkRanges(o.S.free),"","","fit blanking panels (airflow)"]),o.W&&n.push(["Power",`${_dwrkFmt(o.W)} W`,o.kw?o.kw+" kW design":"",o.kw?Math.round(o.W/(10*o.kw))+"%":"",o.kw&&o.W>1e3*o.kw?"above design":"OK"]),o.W&&n.push(["PDU A",`${_dwrkFmt(o.needA)} W if B fails`,null!=o.pa?o.pa+" kW":"",o.pa?Math.round(o.needA/(10*o.pa))+"%":"",null!=o.pa?o.needA>1e3*o.pa?"too small":"OK":""]),o.W&&n.push(["PDU B",`${_dwrkFmt(o.needB)} W if A fails`,null!=o.pb?o.pb+" kW":"",o.pb?Math.round(o.needB/(10*o.pb))+"%":"",null!=o.pb?o.needB>1e3*o.pb?"too small":"OK":""]),o.W&&o.wN&&n.push(["Feeds",`${_dwrkFmt(o.wN)} W with no PSU feed set (counted on A and B)`,"","",""]),o.W&&n.push(["Heat",`${_dwrkFmt(o.btu)} BTU/h`,"","",""]),o.kg&&n.push(["Weight",`${_dwrkFmt(o.kg,1)} kg${o.noKg?` (${o.noKg} without a weight)`:""}`,o.maxkg?_dwrkFmt(o.maxkg)+" kg":"",o.maxkg?Math.round(100*o.kg/o.maxkg)+"%":"",o.maxkg?o.kg>o.maxkg?"too heavy":"OK":""]),o.deep&&n.push(["Depth",`${o.deep.dep} mm · ${o.deep.q.n||(DW_EQ[o.deep.q.t]||DW_EQ.other).lb}`,o.rd+" mm rack","",o.deep.dep>o.rd?"too deep":o.deep.dep>o.rd-150?"under 150 mm behind":"OK"]),o.S.rearN&&n.push(["Rear",`${o.S.rearN} unit${1===o.S.rearN?"":"s"} on the rear rails`,"","",o.S.clash.size?"front and rear clash":"OK"]),o.poe.forEach(e=>n.push(["PoE",`${e.name} gives ${_dwrkFmt(e.load,1)} W${e.est?" (class maximum)":""}`,e.typed?_dwrkFmt(e.typed)+" W typed":"","",e.typed>=e.load/.88?"OK":"counted at "+_dwrkFmt(e.load/.88)+" W"])),o.ups&&n.push(["UPS",`${_dwrkFmt(o.ups.load)} W on ${_dwrkFmt(o.ups.cap)} W${o.ups.n>1?` (${o.ups.n} units)`:""}`,_dwrkFmt(o.ups.cap)+" W",Math.round(o.ups.pct)+"%",o.ups.load>o.ups.cap?"overloaded":o.ups.pct>80?"above 80%":"OK"]),o.ups&&null!=o.ups.min&&n.push(["Backup",`about ${_dwrkFmt(o.ups.min)} min at this load`,_dwrkFmt(o.ups.wh)+" Wh","","rough: 92% × 80% depth × 80% ageing"]),null!=o.cog&&n.push(["Balance",`centre of weight at ${Math.round(100*o.cog)}% of the height`,"55%","",o.kg>=40&&o.cog>.55&&/^(floor|open2|open4)$/.test(_dwrkRt(t))?"top-heavy":"OK"]),o.af&&n.push(["Airflow",Object.keys(DW_RK_AF).filter(e=>o.af[e].length).map(e=>`${o.af[e].length} ${DW_RK_AF[e].toLowerCase()}`).join(", "),"","",o.af.fb.length&&o.af.bf.length?"against each other":"OK"]),o.outl&&n.push(["Outlets",`${o.outl.cords} power cords`,`${o.outl.outl} outlets`,o.outl.outl?Math.round(100*o.outl.cords/o.outl.outl)+"%":"",o.outl.cords>o.outl.outl?"too few outlets":"OK"]),o.warn.forEach(e=>n.push(["CHECK",e,"","",""])),o.note.forEach(e=>n.push(["NOTE",e,"","",""])))}),{w:[.12,.38,.14,.08,.28],rows:n}}function dwRkChecks(e){const t={},add=(e,n)=>{(t[e]=t[e]||[]).indexOf(n)<0&&t[e].push(n)};return Object.keys(e.at).forEach(t=>{e.at[t].length>_dwrkCap(e,t)&&add(t,0===t.indexOf("D:")?"patched twice":"port used twice"),e.at[t].filter(e=>0===_dwrkOther(e,t).indexOf("D:")).length>1&&add(t,"two devices on one port")}),e.links.forEach(t=>[t.a,t.b].forEach(t=>{const n=dwRkEp(e,t);n.ok||add(t,n.bad||n.label)})),t}function _dwrkRoom(e,t){if("function"!=typeof dwRoomOfPt||"function"!=typeof dwItemCenter)return"";try{const n=dwItemCenter(t,e),r=dwRoomOfPt(e,n[0],n[1]);return r?dwRoomLabel(r):""}catch(e){return""}}function _dwrkCable(e,t,n){return n&&(e.cables||[]).find(e=>e.from===t.id&&e.to===n.id||e.to===t.id&&e.from===n.id)||null}function dwRkPatchRows(e){const t=dwRkModel(e),n=dwRkChecks(t),r=[],o=[],s=[];t.links.forEach(e=>{const n=dwRkEp(t,e.a),r=dwRkEp(t,e.b);"D"===n.t||"D"===r.t?o.push("D"===n.t?[n,r,e]:[r,n,e]):s.push([n,r,e])}),o.length&&(r.push({sec:"Horizontal links — device to rack (cable ID = panel port)"}),r.push({hd:["CABLE ID","DEVICE","TYPE","ROOM","TO PANEL PORT","PATCH CORD TO","CABLE","LENGTH (M)","CHECK"]}),o.sort((e,t)=>_dwrkCmp(e[1].label,t[1].label)).forEach(([o,s])=>{const a=o.it?dwRkTrace(t,o.it.id):{},d=o.it&&s.E?_dwrkCable(e,o.it,s.E.rack):null,l=d&&"function"==typeof dwCableLen?dwCableLen(d,e):null,i=[].concat(n[o.ep]||[],n[s.ep]||[]);r.push([s.ok?s.label:"",o.label,o.it&&(dwKind(o.it.k)||{}).lb||"",o.it?_dwrkRoom(e,o.it):"",s.label,a.sw&&a.sw!==s?a.sw.label:!s.E||"switch"!==s.E.q.t&&"router"!==s.E.q.t?"":"(straight to the switch)",d?(DW_CABLES[d.t]||DW_CABLES.cat6).lb:"",l&&l.ok?Math.ceil(l.total):"",i.join("; ")||(a.sw?"OK":"no switch port yet")])})),s.length&&(r.push({sec:"Patch cords and trunks — port to port"}),r.push({hd:["FROM","TO","","","","","","","CHECK"]}),s.sort((e,t)=>_dwrkCmp(e[0].label,t[0].label)).forEach(([e,t])=>r.push([e.label,t.label,"","","","","","",[].concat(n[e.ep]||[],n[t.ep]||[]).join("; ")||"OK"])));const a=t.items.filter(e=>dwRkNeedsPort(e)&&!(t.at["D:"+e.id]||[]).length).sort((e,t)=>_dwrkCmp(e.tag,t.tag));a.length&&(t.links.length||t.eqList.some(e=>"patch"===e.q.t))&&(r.push({sec:`Not patched yet (${a.length})`}),r.push({hd:["DEVICE","TYPE","ROOM","SWITCH FIELD","PORT FIELD","","","",""]}),a.forEach(t=>r.push([t.tag||"",(dwKind(t.k)||{}).lb||"",_dwrkRoom(e,t),(t.p||{}).sw||"",(t.p||{}).port||"","","","",""])));const d=t.eqList.filter(e=>dwRkPatchable(e.q));return d.length&&t.links.length&&(r.push({sec:"Ports in use"}),r.push({hd:["EQUIPMENT","TYPE","PORTS","USED","FREE","","","","CHECK"]}),d.sort((e,t)=>_dwrkCmp(e.name,t.name)).forEach(e=>{const n=dwRkPortIds(e.q),o=dwRkUsedPorts(t,e),s=n.filter(e=>o.has(e)).length;r.push([e.name,(DW_EQ[e.q.t]||DW_EQ.other).lb,n.length,s,n.length-s,"","","",o.size>s?"links to ports it does not have":s===n.length?"full":"OK"])})),{w:[.12,.11,.12,.12,.12,.12,.08,.07,.14],rows:r}}function dwRkNet(e){const t=dwRkModel(e),n=[],r={};t.items.forEach(e=>{const o=e.p||{},s=dwKind(e.k);if(!s||s.rack)return;if(!o.ip&&!dwRkNeedsPort(e))return;const a=dwRkDevSw(t,e),d=dwRkPoe(e),l=s.cam?dwRkNvrOf(t,e):null,i={it:e,tag:e.tag||"",lb:s.lb,ip:o.ip||"",vlan:o.vlan||"",S:a,poe:d,nv:l,ch:null!=o.ch&&""!==o.ch?String(o.ch):"",warn:[]};i.ip&&!dwRkIpOk(i.ip)&&i.warn.push("not a valid IPv4 address"),i.ip&&(r[_dwrkIpHost(i.ip)]=r[_dwrkIpHost(i.ip)]||[]).push(i),n.push(i)}),t.eqList.forEach(e=>{if(!e.q.ip)return;const t={E:e,tag:e.name,lb:(DW_EQ[e.q.t]||DW_EQ.other).lb,ip:String(e.q.ip),vlan:e.q.vlan||"",S:{name:"",port:""},poe:{w:0},warn:[]};dwRkIpOk(t.ip)||t.warn.push("not a valid IPv4 address"),(r[_dwrkIpHost(t.ip)]=r[_dwrkIpHost(t.ip)]||[]).push(t),n.push(t)}),Object.keys(r).forEach(e=>{r[e].length>1&&r[e].forEach(t=>t.warn.push("same IP as "+r[e].filter(e=>e!==t).map(e=>e.tag).join(", ")))});const o=t.sws.map(e=>({s:e,devs:[],load:0,est:!1,ports:{},warn:[]}));n.forEach(e=>{if(!e.S||!e.S.sw)return;const t=o.find(t=>t.s===e.S.sw);if(t.devs.push(e),e.poe.w&&(t.load+=e.poe.w,e.poe.est&&(t.est=!0)),e.S.port){const n=String(e.S.port).trim();(t.ports[n]=t.ports[n]||[]).push(e)}}),o.forEach(e=>{Object.keys(e.ports).forEach(t=>{e.ports[t].length>1&&(e.warn.push(`port ${t} given to ${e.ports[t].map(e=>e.tag).join(", ")}`),e.ports[t].forEach(n=>n.warn.push(`port ${t} of ${e.s.name} shared`)))}),e.s.ports&&e.devs.length>e.s.ports&&e.warn.push(`${e.devs.length} devices on ${e.s.ports} ports`),null!=e.s.poe&&e.load>e.s.poe?e.warn.push(`PoE ${_dwrkFmt(e.load,1)} W is above the ${e.s.poe} W budget`):e.s.poe&&e.load>.8*e.s.poe&&e.warn.push("PoE above 80% of the budget")});const s=t.nvrs.map(e=>({N:e,cams:[],warn:[]}));n.forEach(e=>{e.nv&&e.nv.N?s.find(t=>t.N===e.nv.N).cams.push(e):e.nv&&"lost"===e.nv.src&&e.warn.push("its recorder was removed")}),s.forEach(e=>{const t={};e.cams.forEach(n=>{n.ch&&((t[n.ch]=t[n.ch]||[]).push(n),e.N.chn&&Number(n.ch)>e.N.chn&&n.warn.push(`channel ${n.ch} is above the ${e.N.chn} channels`))}),Object.keys(t).forEach(n=>{t[n].length>1&&(e.warn.push(`channel ${n} given to ${t[n].map(e=>e.tag).join(", ")}`),t[n].forEach(e=>e.warn.push("channel "+n+" shared")))}),e.N.chn&&e.cams.length>e.N.chn&&e.warn.push(`${e.cams.length} cameras on ${e.N.chn} channels`)});const a=Object.keys(r).filter(e=>r[e].length>1).length,d=n.filter(e=>e.ip&&!dwRkIpOk(e.ip)).length;return{M:t,devs:n,sws:o,nvrs:s,dupIp:a,badIp:d}}function dwRkNetRows(e){const t=dwRkNet(e),n=[],r=t.devs.filter(e=>e.ip||e.vlan||e.S.name||e.poe.w||e.ch||e.warn.length);r.length&&(n.push({sec:"IP addresses, VLANs and switch ports"}),n.push({hd:["TAG","TYPE","IP ADDRESS","VLAN","SWITCH","PORT","POE (W)","NVR / CH","CHECK"]}),r.sort((e,t)=>(e.ip?0:1)-(t.ip?0:1)||_dwrkIpSort(e.ip).localeCompare(_dwrkIpSort(t.ip))||_dwrkCmp(e.tag,t.tag)).forEach(e=>n.push([e.tag,e.lb,e.ip,e.vlan,e.S.name,e.S.port,e.poe.w?_dwrkFmt(e.poe.w,1)+(e.poe.est?"*":""):"",e.nv&&e.nv.N?e.nv.N.name+(e.ch?" / "+e.ch:""):e.ch?"ch "+e.ch:"",e.warn.join("; ")||(e.ip?"OK":"")])),r.some(e=>e.poe.est)&&n.push(["","* the IEEE 802.3 class maximum for the device type, until its own figure is typed","","","","","","",""]));const o=t.sws.filter(e=>e.devs.length||null!=e.s.poe);o.length&&(n.push({sec:"Switches — ports and PoE budget"}),n.push({hd:["SWITCH","PORTS","DEVICES","POE DEVICES","POE LOAD (W)","BUDGET (W)","USE","","CHECK"]}),o.forEach(e=>n.push([e.s.name,e.s.ports||"",e.devs.length,e.devs.filter(e=>e.poe.w).length,e.load?_dwrkFmt(e.load,1)+(e.est?"*":""):"",null!=e.s.poe?_dwrkFmt(e.s.poe):"",e.s.poe?Math.round(100*e.load/e.s.poe)+"%":"","",e.warn.join("; ")||(null!=e.s.poe?"OK":"")]))),t.nvrs.length&&t.nvrs.some(e=>e.cams.length||e.N.chn)&&(n.push({sec:"Recorders — channels"}),n.push({hd:["NVR","CHANNELS","CAMERAS","FREE","","","","","CHECK"]}),t.nvrs.forEach(e=>n.push([e.N.name,e.N.chn||"",e.cams.length,e.N.chn?Math.max(0,e.N.chn-e.cams.length):"","","","","",e.warn.join("; ")||(e.N.chn?"OK":"")])));const s={};t.devs.forEach(e=>{if(e.vlan){const t=s[e.vlan]=s[e.vlan]||{n:0,nets:new Set};t.n++,dwRkIpOk(e.ip)&&t.nets.add(_dwrkIpHost(e.ip).split(".").slice(0,3).join(".")+".x")}});const a=Object.keys(s).sort(_dwrkCmp);return a.length&&(n.push({sec:"VLANs"}),n.push({hd:["VLAN","DEVICES","ADDRESSES","","","","","",""]}),a.forEach(e=>n.push([e,s[e].n,Array.from(s[e].nets).sort().join(", "),"","","","","",""]))),(t.dupIp||t.badIp)&&n.push(["CHECK",[t.dupIp?`${t.dupIp} IP address${1===t.dupIp?" is":"es are"} used twice`:"",t.badIp?`${t.badIp} not valid`:""].filter(Boolean).join(" · "),"","","","","","",""]),{w:[.11,.14,.11,.06,.11,.06,.07,.1,.24],rows:n}}function dwElvTrees(e){const t=dwRkModel(e),n=dwRkNet(e),r=[],sysC=e=>(DW_SYS[e]||{}).c||DW_NAVY,byTag=(e,t)=>_dwrkCmp(e.tag,t.tag),K=e=>dwKind(e.k)||{},grp=(e,t,n)=>{const r={},o=[];return e.forEach(e=>{const n=t(e);r[n]||(r[n]=[],o.push(n)),r[n].push(e)}),o.sort(_dwrkCmp).map(e=>({k:e,lb:n(e,r[e]),list:r[e]}))},o=n.devs.filter(e=>e.it&&K(e.it).cam);if(o.length){const e=n.nvrs.map(e=>({N:e.N,list:e.cams,warn:e.warn})).filter(e=>e.list.length),t=o.filter(e=>!(e.nv&&e.nv.N));t.length&&e.push({N:null,list:t,warn:[]}),e.forEach(e=>r.push({sys:"cctv",c:sysC("cctv"),title:"CCTV",root:{lb:e.N?e.N.name:"No recorder set",sub:e.N?`Recorder${e.N.chn?" · "+e.N.chn+" ch":""} · ${e.list.length} camera${1===e.list.length?"":"s"}`:"Choose the NVR in each camera",warn:e.warn.join("; ")},groups:grp(e.list,e=>e.S.name||"~",(e,t)=>"~"===e?"Switch not set":e).map(e=>{const t=n.sws.find(t=>t.s.name===e.k);return{lb:e.lb,sub:t?[t.s.ports?t.devs.length+" / "+t.s.ports+" ports":"",t.load?"PoE "+_dwrkFmt(t.load)+(t.s.poe?" / "+t.s.poe:"")+" W":""].filter(Boolean).join(" · "):"",warn:t?t.warn.join("; "):"",leaves:e.list.sort((e,t)=>_dwrkCmp(e.tag,t.tag)).map(e=>({lb:[e.tag,e.ch?"ch "+e.ch:"",e.ip,e.S.port?"p "+e.S.port:""].filter(Boolean).join(" · "),warn:e.warn.length>0}))}})}))}const s=t.items.filter(e=>"acs"===K(e).sys&&"acs_ctrl"!==e.k);if(s.length){const e={};s.forEach(n=>{const r=_dwrkHeadOf(t,n,"ctrl",["acs_ctrl"]),o=r.h?r.h.id:"~";(e[o]=e[o]||[]).push(n)}),Object.keys(e).sort((e,n)=>_dwrkCmp("~"===e?"~":(t.byId[e]||{}).tag,"~"===n?"~":(t.byId[n]||{}).tag)).forEach(n=>{const o=t.byId[n],s=e[n].sort(byTag),a=s.filter(e=>K(e).door),d=s.filter(e=>!K(e).door),l=o?_dwrkNum((o.p||{}).drs):null,i=a.map(e=>({lb:e.tag+((e.p||{}).dname?" · "+e.p.dname:""),sub:"Door",leaves:"function"==typeof dwDoorBom?Object.entries(dwDoorBom(e)).map(([e,t])=>({lb:(DW_KINDS[e]||{}).lb+(t>1?" ×"+t:"")})):[]}));d.length&&i.push({lb:a.length?"Other devices":"Devices",sub:"",leaves:d.map(e=>({lb:[e.tag,K(e).lb].filter(Boolean).join(" · ")}))}),r.push({sys:"acs",c:sysC("acs"),title:"Access control",root:{lb:o?o.tag:"No controller set",sub:o?`Door controller${l?" · "+l+" doors":""} · ${a.length} door${1===a.length?"":"s"}`:"Choose the controller in each device",warn:l&&a.length>l?`${a.length} doors on a ${l}-door controller`:""},groups:i})})}[["fa","fa_panel","loop","Fire alarm","Loop","lpn"],["ids","ids_panel","z","Intrusion","Zone",""]].forEach(([e,n,o,s,a,d])=>{const l=t.items.filter(t=>K(t).sys===e&&t.k!==n);if(!l.length)return;const i={};l.forEach(e=>{const r=_dwrkHeadOf(t,e,"pnl",[n]),o=r.h?r.h.id:"~";(i[o]=i[o]||[]).push(e)}),Object.keys(i).forEach(n=>{const l=t.byId[n],c=l&&d?_dwrkNum((l.p||{})[d]):null,p=[],h=grp(i[n],e=>String((e.p||{})[o]||"~"),e=>"~"===e?a+" not set":a+" "+e).map(t=>{const n={},r=t.list.slice().sort((e,t)=>(Number((e.p||{}).addr)||1e9)-(Number((t.p||{}).addr)||1e9)||byTag(e,t));"fa"===e&&r.forEach(e=>{const t=(e.p||{}).addr;null!=t&&""!==t&&(n[t]=n[t]||[]).push(e)});const o=Object.keys(n).filter(e=>n[e].length>1);return o.length&&p.push(`${t.lb}: address ${o.join(", ")} used twice`),c&&"~"!==t.k&&Number(t.k)>c&&p.push(`${t.lb} is above the panel's ${c} loops`),{lb:t.lb,sub:`${r.length} device${1===r.length?"":"s"}`,warn:o.length?"address used twice":"",leaves:r.map(t=>{const r=t.p||{};return{lb:[t.tag,"fa"===e&&null!=r.addr&&""!==r.addr?"addr "+r.addr:"",K(t).lb].filter(Boolean).join(" · "),warn:"fa"===e&&n[r.addr]&&n[r.addr].length>1}})}});r.push({sys:e,c:sysC(e),title:s,root:{lb:l?l.tag:"No panel set",sub:l?K(l).lb+(c?` · ${c} loops`:""):"Choose the panel in each device",warn:p.join("; ")},groups:h})})});const a=t.items.filter(e=>"pa"===K(e).sys&&"pa_amp"!==e.k);if(a.length){const e={};a.forEach(n=>{const r=_dwrkHeadOf(t,n,"amp",["pa_amp"]),o=r.h?r.h.id:"~";(e[o]=e[o]||[]).push(n)}),Object.keys(e).forEach(n=>{const o=t.byId[n],s=e[n],a=s.reduce((e,t)=>e+(Number((t.p||{}).tap)||0),0),d=o?_dwrkNum((o.p||{}).apw):null;r.push({sys:"pa",c:sysC("pa"),title:"Public address",root:{lb:o?o.tag:"No amplifier set",sub:(o?"Amplifier"+(d?" · "+d+" W":""):"Choose the amplifier in each speaker")+(a?` · load ${_dwrkFmt(a,1)} W`:""),warn:d&&a>d?"speaker load above the amplifier":d&&a>.8*d?"load above 80% of the amplifier (keep 20% spare)":""},groups:grp(s,e=>String((e.p||{}).zone||"~"),e=>"~"===e?"Zone not set":"Zone "+e).map(e=>{const t=e.list.reduce((e,t)=>e+(Number((t.p||{}).tap)||0),0);return{lb:e.lb,sub:`${e.list.length} item${1===e.list.length?"":"s"}${t?" · "+_dwrkFmt(t,1)+" W":""}`,leaves:e.list.sort(byTag).map(e=>({lb:[e.tag,(e.p||{}).tap?e.p.tap+" W":"",K(e).lb].filter(Boolean).join(" · ")}))}})})})}const d=t.racks.filter(e=>((e.p||{}).eq||[]).length||(e.p||{}).up);if(d.length>=2||d.length&&t.sws.some(e=>e.E)){const tagN=e=>_dwrkNorm(e.tag),upOf=e=>{const t=_dwrkNorm((e.p||{}).up);return t?d.find(n=>n!==e&&tagN(n)===t):null},swLine=e=>t.sws.filter(t=>t.E&&t.E.rack===e).map(e=>e.name+(e.ports?` (${e.ports} ports)`:""));d.filter(e=>!upOf(e)).sort(byTag).forEach(e=>{const t=d.filter(t=>upOf(t)===e).sort(byTag),below=t=>{const n=[],r=new Set([e]),walk=(e,t)=>d.filter(t=>upOf(t)===e&&!r.has(t)).forEach(o=>{r.add(o),n.push("↳ "+o.tag+(t?" (via "+e.tag+")":"")),walk(o,t+1)});return walk(t,0),n},n=[{lb:e.tag+" (this rack)",sub:"Core",leaves:swLine(e).map(e=>({lb:e}))}].concat(t.map(e=>({lb:e.tag,sub:(DW_CABLES[(e.p||{}).upc]||{}).lb||"uplink",leaves:swLine(e).map(e=>({lb:e})).concat(below(e).map(e=>({lb:e})))})));r.push({sys:"net",c:sysC("net"),title:"Network",root:{lb:e.tag||"Rack",sub:`${t.length} rack${1===t.length?"":"s"} fed from it`},groups:n})})}return r}function dwElvPages(e,t){const n=dwElvTrees(e),r=Math.max(5,t-9),o=Math.max(3,Math.floor(1.05*(5.2*(t+1)+40)/42)),s=[];let a=[],d=0;return n.forEach(e=>{const t=[];e.groups.forEach(e=>{const n=Math.max(1,Math.ceil(e.leaves.length/r));for(let o=0;o<n;o++)t.push({G:e,leaves:e.leaves.slice(o*r,(o+1)*r),cont:o>0})}),t.length||t.push({G:{lb:"",sub:"",leaves:[]},leaves:[],cont:!1,empty:!0});for(let n=0;n<t.length;n+=o){const r={T:e,cols:t.slice(n,n+o),cont:n>0},l=r.cols.length+(d?1:0);d&&d+l>o&&(s.push(a),a=[],d=0),d+=r.cols.length+(a.length?1:0),a.push(r)}}),a.length&&s.push(a),s}function dwElvPaint(e,t,n,r,o){const s=n.reduce((e,t,n)=>e+t.cols.length+(n?1:0),0),a=Math.min(44*o,(r.w-8)/Math.max(s,1)),d=.88*a,l=r.x+4,i=r.y+r.h-16*o,c=9*o,p=8.5*o,h=5.2*o,u=4.2*o,w=Math.min(1.9*o,d/14),box=(t,n,r,o,s,a,d,l,i,c)=>{e.style({stroke:s,fill:a,lw:.3}),e.path([[t,n-o,t+r,n-o,t+r,n,t,n]],!0),e.text(dwFitText(d||"",r-2,w*(c?1.12:1),!0),t+r/2,n-o*(l||i?.36:.52),{size:w*(c?1.12:1),bold:!0,al:"c",va:"m",color:DW_INK}),(l||i)&&e.text(dwFitText(i?"⚠ "+i:l,r-2,.82*w,!1),t+r/2,n-.74*o,{size:.82*w,al:"c",va:"m",color:i?"#B45309":DW_MUTE})};let k=0;n.forEach((t,n)=>{n&&(k+=1);const r=t.T,s=l+k*a,f=t.cols.length*a;e.text(dwFitText((r.title+(t.cont?" (continued)":"")).toUpperCase(),f-2,2.2*o,!0),s+1,i+3.2*o,{size:2.2*o,bold:!0,color:r.c});const m=Math.min(f-.12*a,Math.max(d,60*o)),b=s+(f-m)/2;box(b,i,m,c,r.c,dwHexMix(r.c,.82),r.root.lb,r.root.sub,r.root.warn,!0);const g=i-c-9*o,E=i-c-4.5*o,R=t.cols.map((e,t)=>s+t*a+d/2);e.style({stroke:r.c,lw:.35}),e.path([[b+m/2,i-c,b+m/2,E]],!1),R.length>1&&e.path([[R[0],E,R[R.length-1],E]],!1),t.cols.forEach((t,n)=>{const l=s+n*a;if(t.empty)return;e.style({stroke:r.c,lw:.35}),e.path([[R[n],E,R[n],g]],!1),box(l,g,d,p,r.c,dwHexMix(r.c,.92),t.G.lb+(t.cont?" (cont.)":""),t.cont?"":t.G.sub,t.cont?"":t.G.warn,!1);const i=l+2*o;let c=g-p-1.4*o;t.leaves.length&&(e.style({stroke:"#90A4AE",lw:.2}),e.path([[i,g-p,i,c-(t.leaves.length-1)*h-u/2]],!1)),t.leaves.forEach(t=>{const n=c-u/2;e.style({stroke:"#90A4AE",lw:.2}),e.path([[i,n,i+1.6*o,n]],!1),e.style({stroke:t.warn?"#E65100":"#B0BAC6",fill:"#FFFFFF",lw:.15}),e.path([[i+1.6*o,c-u,l+d,c-u,l+d,c,i+1.6*o,c]],!0),e.text(dwFitText(t.lb,l+d-i-2.6*o,.9*w,!1),i+2.2*o,n,{size:.9*w,va:"m",color:t.warn?"#B45309":DW_INK}),c-=h})}),k+=t.cols.length}),e.text("Drawn from the drawing: the patching, the device fields (recorder, controller, panel, amplifier, loop, zone) and drawn cables.",l,r.y+4*o,{size:1.7*o,color:DW_MUTE})}"undefined"!=typeof DW_MEP_SHEETS&&(DW_MEP_SHEETS.rkb={lb:"Rack budget and space",table:!0,ck:"Rack budget and space",off:!0},DW_MEP_SHEETS.ptch={lb:"Patching and cable schedule",table:!0,ck:"Patching and cable schedule",off:!0},DW_MEP_SHEETS.ipt={lb:"IP, VLAN, PoE and NVR channels",table:!0,ck:"IP, VLAN, PoE and NVR channels",off:!0},DW_MEP_SHEETS.elv={lb:"ELV single-line diagrams",ck:"ELV single-line diagrams",off:!0},DW_MEP_SHEETS.lbl={lb:"Cable and equipment labels",ck:"Cable and equipment labels",off:!0});const DW_RK_KINDS=["rkb","ptch","ipt","elv","lbl"];function dwRkSheetPages(e,t,n){if("rkb"===t)return dwMepChunks(dwRkBudgetRows(e).rows,n);if("ptch"===t)return dwMepChunks(dwRkPatchRows(e).rows,n);if("ipt"===t)return dwMepChunks(dwRkNetRows(e).rows,n);if("elv"===t)return dwElvPages(e,n);if("lbl"===t){const t=dwRkLabelList(e),r=4*Math.max(1,Math.floor((n-1)/2)),o=[];for(let e=0;e<t.length;e+=r)o.push(t.slice(e,e+r));return o}return"function"==typeof dwCbSheetPages?dwCbSheetPages(e,t,n):[]}function dwRkPaint(e,t,n,r,o,s){"rkb"===n?dwMepTable(e,dwRkBudgetRows(t).w,r,o,s):"ptch"===n?dwMepTable(e,dwRkPatchRows(t).w,r,o,s):"ipt"===n?dwMepTable(e,dwRkNetRows(t).w,r,o,s):"elv"===n?dwElvPaint(e,t,r,o,s):"lbl"===n?dwRkLabelPaint(e,r,o,s):"function"==typeof dwCbPaint&&dwCbPaint(e,t,n,r,o,s)}function dwRkEmptyNote(e){return{rkb:"No rack has equipment yet. Open a rack's elevation and add what goes in it.",ptch:"Nothing is patched yet. Open a rack, tap ⇄ Ports on a patch panel or switch, or use the actions below.",ipt:"No device has an IP address, a switch or a recorder yet.",elv:"No CCTV, access, fire alarm, PA, intrusion or racks on this drawing yet.",lbl:"No rack equipment or patching yet, so there are no labels to print."}[e]||("function"==typeof dwCbEmptyNote?dwCbEmptyNote(e):"")}function dwRkMenuItems(e,t){const n=dwRkModel(e),r=[],o=n.racks.filter(e=>((e.p||{}).eq||[]).length).length,s=(e.items||[]).some(e=>(e.p||{}).ip||dwRkNeedsPort(e));if(o&&r.push({v:"rk_rkb",label:`▤ Rack budget — power, heat, weight, U space (${o})`}),(n.links.length||t&&o&&s)&&r.push({v:"rk_ptch",label:"⇄ Patching and cable schedule"+(n.links.length?" ("+n.links.length+")":"")}),s&&r.push({v:"rk_ipt",label:"⌗ IP, VLAN, PoE and NVR channels"}),dwElvTrees(e).length&&r.push({v:"rk_elv",label:"⚡ ELV single-line diagrams"}),o){const t=dwRkLabelList(e).length;t&&r.push({v:"rk_lbl",label:`🏷 Cable and equipment labels to print (${t})`})}return r}function dwRkMenuDo(e){return!!/^rk_/.test(e||"")&&(dwRkSheetOpen(e.slice(3)),!0)}function dwRkSheets(e,t){const n=dwRkModel(e);let r=null;try{r=dwRkNet(e)}catch(e){}t("Rack budget","Racks: space, power, heat, weight, depth, UPS, balance, airflow",["Rack","U","U used","U free","Free U","Power (W)","Design kW","PDU A needs (W)","PDU A kW","PDU B needs (W)","PDU B kW","Heat (BTU/h)","Weight (kg)","Max load (kg)","Deepest (mm)","Rack depth (mm)","Check","Rear units","UPS load (W)","UPS rating (W)","UPS load %","Backup (min, rough)","Centre of weight (% of height)","Airflow","Power cords","PDU outlets","Notes"],n.racks.filter(e=>((e.p||{}).eq||[]).length).map(t=>{const n=dwRkBudget(t,e,r);return[t.tag||"",n.S.U,n.S.used,n.S.freeU,_dwrkRanges(n.S.free),n.W?Math.round(n.W):"",n.kw||"",n.W?Math.round(n.needA):"",null!=n.pa?n.pa:"",n.W?Math.round(n.needB):"",null!=n.pb?n.pb:"",n.W?Math.round(n.btu):"",n.kg?dwRound(n.kg,1):"",n.maxkg||"",n.deep?n.deep.dep:"",n.rd,n.warn.join("; "),n.S.rearN||"",n.ups?Math.round(n.ups.load):"",n.ups?Math.round(n.ups.cap):"",n.ups?Math.round(n.ups.pct):"",n.ups&&null!=n.ups.min?Math.round(n.ups.min):"",null!=n.cog?Math.round(100*n.cog):"",n.af?Object.keys(DW_RK_AF).filter(e=>n.af[e].length).map(e=>`${n.af[e].length} ${DW_RK_AF[e].toLowerCase()}`).join(", "):"",n.outl?n.outl.cords:"",n.outl?n.outl.outl:"",n.note.join("; ")]}));const o=dwRkChecks(n),s=[];n.links.forEach(t=>{const r=dwRkEp(n,t.a),a=dwRkEp(n,t.b),d="D"===r.t?r:"D"===a.t?a:null,l=d===r?a:d===a?r:null;if(d){const t=d.it?dwRkTrace(n,d.it.id):{},r=d.it&&l.E?_dwrkCable(e,d.it,l.E.rack):null,a=r&&"function"==typeof dwCableLen?dwCableLen(r,e):null;s.push([l.ok?l.label:"",d.label,d.it?(dwKind(d.it.k)||{}).lb:"",d.it?_dwrkRoom(e,d.it):"",l.label,t.sw?t.sw.E.name:"",t.sw?t.sw.port:"",r?(DW_CABLES[r.t]||DW_CABLES.cat6).lb:"",a&&a.ok?Math.ceil(a.total):"",[].concat(o[d.ep]||[],o[l.ep]||[]).join("; ")])}else s.push(["","","Patch cord / trunk","",r.label+" ↔ "+a.label,"","","","",[].concat(o[r.ep]||[],o[a.ep]||[]).join("; ")])}),t("Patching","Patching: horizontal links (cable ID = panel port) and patch cords",["Cable ID","Device","Type","Room","Panel port","Switch","Switch port","Cable","Length (m)","Check"],s.sort((e,t)=>_dwrkCmp(e[0]||e[4],t[0]||t[4])));const a=[];n.eqList.filter(e=>dwRkPatchable(e.q)).forEach(e=>dwRkPortIds(e.q).forEach(t=>{const r=dwRkEpKey(e,t),s=n.at[r]||[];a.push([e.rack.tag||"",e.name,(DW_EQ[e.q.t]||DW_EQ.other).lb,t,dwRkLabel(e,t),s.map(e=>dwRkEp(n,_dwrkOther(e,r)).label).join(", "),(o[r]||[]).join("; ")])})),n.links.length&&t("Port map","Every port of the patch panels and switches",["Rack","Equipment","Type","Port","Label","Connected to","Check"],a);const d=dwRkNet(e);t("Network","IP, VLAN, switch port, PoE and NVR channel",["Tag","Type","IP address","VLAN","Switch","Port","From","PoE (W)","PoE figure","NVR","Channel","Check"],d.devs.filter(e=>e.ip||e.vlan||e.S.name||e.poe.w||e.ch).sort((e,t)=>_dwrkIpSort(e.ip).localeCompare(_dwrkIpSort(t.ip))||_dwrkCmp(e.tag,t.tag)).map(e=>[e.tag,e.lb,e.ip,e.vlan,e.S.name,e.S.port,"patch"===e.S.src?"patching":"field"===e.S.src?"device field":"",e.poe.w?dwRound(e.poe.w,1):"",e.poe.w?e.poe.est?"class maximum ("+e.poe.std+")":"entered":"",e.nv&&e.nv.N?e.nv.N.name:"",e.ch,e.warn.join("; ")])),t("PoE budget","Switches: ports and PoE budget",["Switch","Ports","Devices","PoE devices","PoE load (W)","Budget (W)","Use %","Check"],d.sws.filter(e=>e.devs.length||null!=e.s.poe).map(e=>[e.s.name,e.s.ports||"",e.devs.length,e.devs.filter(e=>e.poe.w).length,dwRound(e.load,1),null!=e.s.poe?e.s.poe:"",e.s.poe?Math.round(100*e.load/e.s.poe):"",e.warn.join("; ")]));const l=[];d.nvrs.forEach(e=>e.cams.slice().sort((e,t)=>(Number(e.ch)||1e9)-(Number(t.ch)||1e9)||_dwrkCmp(e.tag,t.tag)).forEach(t=>l.push([e.N.name,e.N.chn||"",t.ch,t.tag,t.ip,t.warn.join("; ")]))),t("NVR channels","Recorders: which camera on which channel",["NVR","Channels","Channel","Camera","IP address","Check"],l);const i=[];dwElvTrees(e).forEach(e=>e.groups.forEach(t=>(t.leaves.length?t.leaves:[{lb:""}]).forEach(n=>i.push([e.title,e.root.lb,t.lb,n.lb,[e.root.warn,t.warn].filter(Boolean).join("; ")])))),t("ELV single-line","ELV single-line diagrams as a list",["System","Head end","Group","Device","Check"],i);const c=dwRkLabelList(e);c.length&&t("Labels to print","Cable and equipment labels (TIA-606: the same ID at both ends of a cable)",["Label","Kind","Where / to","Copies"],c.map(e=>[e.id,"rack"===e.k?"Rack":"eq"===e.k?"Equipment":"Cable",e.sub,1]))}function dwRkLabelRows(e){const t=dwRkModel(e),n=[];return t.eqList.filter(e=>"patch"===e.q.t||"odf"===e.q.t).forEach(e=>dwRkPortIds(e.q).forEach(r=>{const o=dwRkEpKey(e,r);n.push([e.rack.tag||"",e.code,r,dwRkLabel(e,r),(t.at[o]||[]).map(e=>dwRkEp(t,_dwrkOther(e,o)).label).join(", ")])})),n}function dwRkLabelList(e){const t=dwRkModel(e),n=[];t.racks.filter(e=>((e.p||{}).eq||[]).length).slice().sort((e,t)=>_dwrkCmp(e.tag,t.tag)).forEach(e=>{const r=e.p||{};n.push({k:"rack",id:e.tag||"RACK",sub:`Rack · ${Number(r.u)||42} U`}),t.eqList.filter(t=>t.rack===e&&"blank"!==t.q.t&&"cm"!==t.q.t).sort((e,t)=>(Number(t.q.u)||0)-(Number(e.q.u)||0)).forEach(e=>n.push({k:"eq",id:e.name,sub:`${(DW_EQ[e.q.t]||DW_EQ.other).lb} · U${Number(e.q.u)||1}${dwRkRear(e.q)?" rear":""}`}))});const r=[];return t.links.forEach(e=>{const n=dwRkEp(t,e.a),o=dwRkEp(t,e.b);if(!n.ok||!o.ok)return;const s="D"===n.t?n:"D"===o.t?o:null,a=s===n?o:s===o?n:null;if(s&&a)r.push({k:"cab",id:a.label,sub:`Panel end → ${s.label}`},{k:"cab",id:a.label,sub:`Device end · ${s.label}`});else if(!s){const e=n.label+" / "+o.label;r.push({k:"cab",id:e,sub:"Patch cord · end 1"},{k:"cab",id:e,sub:"Patch cord · end 2"})}}),r.sort((e,t)=>_dwrkCmp(e.id,t.id)),n.concat(r)}function dwRkLabelPaint(e,t,n,r){const o=n.x+4,s=n.w-8,a=s/4,d=10.4*r;let l=n.y+n.h-14;e.text("Print at 100%, cut on the dashed lines. A cable has the same ID at both ends (TIA-606).",o+1,l-3.4*r,{size:1.8*r,color:DW_MUTE}),l-=5.2*r;const i={rack:DW_NAVY,eq:"#2E7D32",cab:"#1565C0"};(t||[]).forEach((t,n)=>{const s=o+n%4*a,c=l-Math.floor(n/4)*d;e.style({stroke:"#9AA7B8",lw:.15,dash:[1,.6]}),e.path([[s+.6,c-d+.6,s+a-.6,c-d+.6,s+a-.6,c-.6,s+.6,c-.6]],!0),e.style({fill:i[t.k]||DW_INK,stroke:null}),e.path([[s+.6,c-d+.6,s+.6+1.4*r,c-d+.6,s+.6+1.4*r,c-.6,s+.6,c-.6]],!0),e.text(dwFitText(String(t.id||""),a-4*r,2.6*r,!0),s+2.8*r,c-4.2*r,{size:2.6*r,bold:!0,color:DW_INK}),e.text(dwFitText(String(t.sub||""),a-4*r,1.6*r,!1),s+2.8*r,c-7.8*r,{size:1.6*r,color:DW_MUTE})})}function _dwrkRack(){const e=_dwE;return e&&e.d.items.find(t=>t.id===e.rackId)}function dwRkSumHTML(e){const t=dwRkBudget(e,_dwE&&_dwE.d),n=[];t.S.free.length&&n.push(`Free: ${_dwEsc(_dwrkRanges(t.S.free))}`),t.W&&n.push(`${_dwrkFmt(t.btu)} BTU/h`),t.kg&&n.push(`${_dwrkFmt(t.kg,1)} kg${t.maxkg?" of "+_dwrkFmt(t.maxkg):""}`),t.S.rearN&&n.push(`${t.S.rearN} on the rear rails`),t.ups&&n.push(`UPS ${Math.round(t.ups.pct)}%${null!=t.ups.min?", about "+_dwrkFmt(t.ups.min)+" min":""}`);const r=t.warn.filter(e=>!/overlap|outside the/.test(e));return(n.length?`<div>${n.join(" · ")}</div>`:"")+r.map(e=>`<div style="color:var(--danger)">⚠ ${_dwEsc(e)}</div>`).join("")+t.note.map(e=>`<div>ⓘ ${_dwEsc(e)}</div>`).join("")}function dwRkRackToolsHTML(e,t){const n=e.p||{},r=dwRkBudget(e,_dwE&&_dwE.d);return`${t?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCatAdd()">+ From the catalogue (typical figures)</button> ':""}<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCopyText()">📋 Copy the rack as text</button>\n    <div class="dw-sh" style="margin-top:12px">Budget</div>\n    <div class="dw-2"><div><label class="dw-lbl">Max load (kg)</label><input type="number" min="0" inputmode="decimal" value="${_dwEsc(null==n.maxkg?"":n.maxkg)}" ${t?"onchange=\"dwRkRackSet('maxkg',this.value)\"":"disabled"} placeholder="e.g. 800"></div>\n    <div><label class="dw-lbl">Design kW</label><input type="number" min="0" step="any" inputmode="decimal" value="${_dwEsc(null==n.kw?"":n.kw)}" ${t?"onchange=\"dwRkRackSet('kw',this.value)\"":"disabled"}></div></div>\n    ${t&&r.S.freeF.length?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkBlank()">Fill ${r.S.freeFU} free U with blanking panels</button>`:""}`}function dwRkEqMoreHTML(e,t,n,r){const o=t.t,inp=(e,o,s,a)=>`<label>${o}<input ${"number"===s?'type="number" min="0" step="any" inputmode="decimal"':""} value="${_dwEsc(null==t[e]?"":t[e])}" placeholder="${_dwEsc(a||"")}" ${r?`onchange="dwRkEqSet(${n},'${e}',this.value,${"number"===s?1:0})"`:"disabled"}></label>`,s=[];"switch"!==o&&"router"!==o||s.push(inp("sfp","SFP ports","number","0")),"switch"===o&&s.push(inp("poe","PoE budget (W)","number","e.g. 370")),"nvr"===o&&s.push(inp("chn","Channels","number","e.g. 32")),"blank"!==o&&"cm"!==o&&"shelf"!==o&&"patch"!==o&&"odf"!==o&&s.push(inp("ip","IP address","text","10.0.0.2")),"blank"!==o&&"cm"!==o&&s.push(inp("kg","Weight (kg)","number"),inp("dep","Depth (mm)","number"));const sel=(e,o,s)=>`<label>${o}<select ${r?`onchange="dwRkEqSet(${n},'${e}',this.value,0)"`:"disabled"}>${s.map(n=>`<option value="${n[0]}" ${String(t[e]||"")===n[0]?"selected":""}>${n[1]}</option>`).join("")}</select></label>`;s.push(sel("sd","Mounted on",[["","Front rails"],["r","Rear rails"]])),"blank"!==o&&"cm"!==o&&"shelf"!==o&&"patch"!==o&&"odf"!==o&&s.push(sel("af","Airflow",[["","Not set"]].concat(Object.keys(DW_RK_AF).map(e=>[e,DW_RK_AF[e]])))),"ups"===o&&s.push(inp("va","Rating (VA)","number","e.g. 3000"),inp("wcap","Rating (W)","number","e.g. 2700"),inp("bwh","Battery (Wh)","number","e.g. 860")),"blank"!==o&&"cm"!==o&&"shelf"!==o&&"patch"!==o&&"odf"!==o&&s.push(`<label>PSU feed<select ${r?`onchange="dwRkEqSet(${n},'pf',this.value,0)"`:"disabled"}>${[["","Not set"],["A","PDU A"],["B","PDU B"],["AB","A + B (dual)"]].map(e=>`<option value="${e[0]}" ${String(t.pf||"")===e[0]?"selected":""}>${e[1]}</option>`).join("")}</select></label>`);const a=dwRkPatchable(t)?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPortsOpen(${jsArg(e.id)},${n})">⇄ Ports</button>`:"";return s.length||a?`<details class="dw-eq-m"><summary>More</summary><div class="dw-eq-a">${s.join("")}</div></details>${a}`:""}window.dwRkSheetOpen=function(e){const t=_dwE;if(!t||DW_RK_KINDS.indexOf(e)<0)return;const n=t.d,r=dwRkSheetPages(n,e,dwMepPer(n,"A3")),o=t.canEdit,s=new DwSvg;r.length&&dwComposeExtra(s,n,e,r[0],{paper:"A3",sheet:`1 / ${r.length}`});const a=o?"rkb"===e?[["dwRkBlankAll()","Fill free U with blanking panels"]]:"ptch"===e?[["dwRkAutoCords()","Connect patch panels to switches, port by port"],["dwRkAutoPatch()","Patch unpatched devices to free panel ports"],["dwRkWriteSw()","Write switch and port into the devices"]]:"ipt"===e?[["dwRkAutoCh()","Number NVR channels"],["dwRkFillIp()","Fill missing IP addresses…"]]:[]:[];dwSheet(`${dwSheetHead(DW_MEP_SHEETS[e].lb,r.length>1?`${r.length} sheets at A3 — the first one here`:dwTitleOf(n))}\n  <div class="dw-body">${r.length?`<div class="dw-mep-prev">${s.end({px:1200,cls:"dw-prev"})}</div>`:`<div class="dw-note">${_dwEsc(dwRkEmptyNote(e))}</div>`}\n  ${a.length?`<div class="dw-acts" style="flex-wrap:wrap">${a.map(e=>`<button type="button" class="btn btn-sm btn-secondary" onclick="${e[0]}">${_dwEsc(e[1])}</button>`).join("")}</div>`:""}</div>\n  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Close</button>${r.length?`<button class="btn btn-primary" onclick="dwMepSheetPdf('${e}')">⬇ PDF</button>`:""}</div>`,{wide:!0})},window.dwRkRackSet=function(e,t){const n=_dwrkRack();if(!n||!_dwE.canEdit)return;dwEdBegin();const r=_dwrkNum(t);n.p=n.p||{},null==r||r<0?delete n.p[e]:n.p[e]=r,dwEdChanged({noRender:!0}),dwRackPaint()},window.dwRkEqSet=function(e,t,n,r){const o=_dwrkRack();if(!(o&&_dwE.canEdit&&o.p&&o.p.eq&&o.p.eq[e]))return;dwEdBegin();const s=o.p.eq[e];if(r){const e=_dwrkNum(n);null==e||e<0?delete s[t]:s[t]=e}else{const e=String(n||"").trim();e?s[t]=e:delete s[t]}dwEdChanged({noRender:!0}),dwRackPaint()},window.dwRkBlank=function(){const e=_dwrkRack();if(!e||!_dwE.canEdit)return;const t=dwRkSpace(e);if(!t.freeF.length)return toast("No free U in this rack");dwEdBegin(),e.p.eq=e.p.eq||[],t.freeF.forEach(t=>e.p.eq.push({id:dwId("q"),u:t[0],h:t[1]-t[0]+1,n:"",t:"blank",m:"",w:0})),dwEdChanged({noRender:!0}),dwRackPaint(),saveToast(`${t.freeFU} U filled with blanking panels ✓`)},window.dwRkBlankAll=function(){const e=_dwE;if(!e||!e.canEdit)return;const t=e.d.items.filter(e=>(dwKind(e.k)||{}).rack&&((e.p||{}).eq||[]).length);let n=0;if(dwEdBegin(),t.forEach(e=>{dwRkSpace(e).freeF.forEach(t=>{e.p.eq.push({id:dwId("q"),u:t[0],h:t[1]-t[0]+1,n:"",t:"blank",m:"",w:0}),n+=t[1]-t[0]+1})}),!n)return e.undo.pop(),toast("No free U in any rack");dwEdChanged(),dwRkSheetOpen("rkb"),saveToast(`${n} U filled with blanking panels ✓`)};const DW_RK_CAT=[{id:"pp24",g:"Patch panels",lb:"Patch panel 24 × Cat6, 1U",q:{t:"patch",h:1,w:0,kg:1.2,dep:120,ports:24,af:"pa"}},{id:"pp48",g:"Patch panels",lb:"Patch panel 48 × Cat6, 2U",q:{t:"patch",h:2,w:0,kg:2.3,dep:120,ports:48,af:"pa"}},{id:"pp24a",g:"Patch panels",lb:"Patch panel 24 × Cat6A shielded, 1U",q:{t:"patch",h:1,w:0,kg:1.6,dep:150,ports:24,af:"pa"}},{id:"fp24",g:"Patch panels",lb:"Fibre panel 24 × LC duplex, 1U",q:{t:"odf",h:1,w:0,kg:2.5,dep:250,ports:24,af:"pa"}},{id:"fp48",g:"Patch panels",lb:"Fibre panel 48 × LC duplex, 2U",q:{t:"odf",h:2,w:0,kg:4,dep:250,ports:48,af:"pa"}},{id:"sw24",g:"Switches and routers",lb:"Switch 24 × 1G, 4 SFP, no PoE, 1U",q:{t:"switch",h:1,w:35,kg:3,dep:250,ports:24,sfp:4,af:"pa"}},{id:"sw24p",g:"Switches and routers",lb:"Switch 24 × 1G PoE+ (370 W), 4 SFP, 1U",q:{t:"switch",h:1,w:450,kg:4.5,dep:350,ports:24,sfp:4,poe:370,af:"ss"}},{id:"sw48p",g:"Switches and routers",lb:"Switch 48 × 1G PoE+ (740 W), 4 SFP+, 1U",q:{t:"switch",h:1,w:880,kg:6,dep:440,ports:48,sfp:4,poe:740,af:"fb"}},{id:"sw10g",g:"Switches and routers",lb:"Aggregation switch 16 × 10G SFP+, 1U",q:{t:"switch",h:1,w:150,kg:5,dep:400,ports:4,sfp:16,af:"fb"}},{id:"rt1",g:"Switches and routers",lb:"Router / firewall 8 × 1G, 2 SFP, 1U",q:{t:"router",h:1,w:60,kg:4,dep:300,ports:8,sfp:2,af:"fb"}},{id:"nvr32",g:"Recorders and servers",lb:"NVR 32 channels, 8 bays, 2U",q:{t:"nvr",h:2,w:150,kg:12,dep:500,chn:32,af:"fb"}},{id:"nvr64",g:"Recorders and servers",lb:"NVR 64 channels, 16 bays, 3U",q:{t:"nvr",h:3,w:250,kg:20,dep:600,chn:64,af:"fb"}},{id:"srv1",g:"Recorders and servers",lb:"Server 1U",q:{t:"server",h:1,w:350,kg:16,dep:750,af:"fb"}},{id:"srv2",g:"Recorders and servers",lb:"Server 2U",q:{t:"server",h:2,w:500,kg:25,dep:750,af:"fb"}},{id:"st12",g:"Recorders and servers",lb:"Storage 12 bays, 2U",q:{t:"storage",h:2,w:300,kg:25,dep:650,af:"fb"}},{id:"ups15",g:"Power",lb:"UPS 1.5 kVA / 1350 W, 2U",q:{t:"ups",h:2,w:60,kg:25,dep:480,va:1500,wcap:1350,bwh:400,af:"fb"}},{id:"ups3",g:"Power",lb:"UPS 3 kVA / 2700 W, 2U",q:{t:"ups",h:2,w:150,kg:40,dep:650,va:3e3,wcap:2700,bwh:860,af:"fb"}},{id:"ups6",g:"Power",lb:"UPS 6 kVA / 5400 W online, 3U",q:{t:"ups",h:3,w:300,kg:60,dep:680,va:6e3,wcap:5400,bwh:1e3,af:"fb"}},{id:"pdu8",g:"Power",lb:"PDU 8 outlets, 1U",q:{t:"pdu",h:1,w:0,kg:1.5,dep:60,ports:8,af:"pa"}},{id:"pdu12",g:"Power",lb:"PDU 12 outlets with meter, 1U",q:{t:"pdu",h:1,w:5,kg:2,dep:150,ports:12,af:"pa"}},{id:"cm1",g:"Accessories",lb:"Cable manager 1U",q:{t:"cm",h:1,w:0,kg:.8,dep:80}},{id:"cm2",g:"Accessories",lb:"Cable manager 2U",q:{t:"cm",h:2,w:0,kg:1.5,dep:80}},{id:"sh1",g:"Accessories",lb:"Fixed shelf 1U",q:{t:"shelf",h:1,w:0,kg:3,dep:450}},{id:"sh2",g:"Accessories",lb:"Cantilever shelf 2U",q:{t:"shelf",h:2,w:0,kg:4,dep:350}},{id:"bp1",g:"Accessories",lb:"Blanking panel 1U",q:{t:"blank",h:1,w:0,kg:.3,dep:20}}];function _dwrkCatNote(e){const t=e.q,n=[];return t.w&&n.push(t.w+" W"),t.kg&&n.push(t.kg+" kg"),t.dep&&n.push(t.dep+" mm deep"),t.poe&&n.push("PoE "+t.poe+" W"),t.bwh&&n.push(t.bwh+" Wh battery"),n.join(" · ")}function _dwrkFit(e,t,n){const r=Math.max(1,Number(n.h)||1),o=t.U,s=Number((e.p||{}).d)||1e3,a=(e.p||{}).eq||[],ok=e=>{for(let o=e;o<e+r;o++){if(t.occF[o])return!1;if(t.occR[o]&&dwRkDepOf(n)+dwRkDepOf(a[t.occR[o]-1])>s-100)return!1}return!0};if((Number(n.kg)||0)>=15){for(let e=1;e+r-1<=o;e++)if(ok(e))return e}else for(let e=o-r+1;e>=1;e--)if(ok(e))return e;return null}function dwRkRackText(e,t){const n=e.p||{},r=dwRkBudget(e,t),o=[];return o.push(`Rack ${e.tag||""}: ${r.S.U} U, ${n.w||600} × ${r.rd} mm${r.maxkg?`, max load ${r.maxkg} kg`:""}${r.kw?`, design ${r.kw} kW`:""}`),o.push("Units, top to bottom:"),(n.eq||[]).slice().sort((e,t)=>(Number(t.u)||0)-(Number(e.u)||0)).forEach(e=>{const t=Number(e.u)||1,n=Math.max(1,Number(e.h)||1),r=[];r.push(`U${t}${n>1?"–"+(t+n-1):""}`,dwRkRear(e)?"rear":"front",(DW_EQ[e.t]||DW_EQ.other).lb),e.n&&r.push(e.n),e.m&&r.push(e.m),Number(e.w)&&r.push(e.w+" W"),null!=_dwrkNum(e.kg)&&r.push(e.kg+" kg"),null!=_dwrkNum(e.dep)&&r.push(e.dep+" mm deep"),dwRkPortsOf(e)&&r.push(dwRkPortsOf(e)+("pdu"===e.t?" outlets":" ports")),dwRkSfpOf(e)&&r.push(dwRkSfpOf(e)+" SFP"),null!=_dwrkNum(e.poe)&&r.push("PoE budget "+e.poe+" W"),null!=_dwrkNum(e.chn)&&r.push(e.chn+" channels"),null!=_dwrkNum(e.va)&&r.push(e.va+" VA"),null!=_dwrkNum(e.wcap)&&r.push(e.wcap+" W rating"),null!=_dwrkNum(e.bwh)&&r.push(e.bwh+" Wh battery"),DW_RK_AF[e.af]&&r.push("airflow "+DW_RK_AF[e.af].toLowerCase()),e.pf&&r.push("feed "+e.pf),e.ip&&r.push("IP "+e.ip),o.push("- "+r.join(", "))}),o.push(`Totals: ${r.S.used} of ${r.S.U} U used, ${_dwrkFmt(r.W)} W, ${_dwrkFmt(r.btu)} BTU/h, ${_dwrkFmt(r.kg,1)} kg`),r.warn.forEach(e=>o.push("Check: "+e)),r.note.forEach(e=>o.push("Note: "+e)),o.join("\n")}function _dwrkLinks(e){return Array.isArray(e.plinks)||(e.plinks=[]),e.plinks}function _dwrkEnsureId(e,t){const n=e.p.eq[t];return n.id||(n.id=dwId("q")),n}function dwRkLink(e,t,n){const r=_dwrkLinks(e),o=dwRkModel(e);if(t===n||r.some(e=>e.a===t&&e.b===n||e.a===n&&e.b===t))return!1;const ok=(e,t)=>0===t.indexOf("D:")?dwRkFreeForDev(o,e):dwRkFreeForPort(o,e);return!(!ok(t,n)||!ok(n,t))&&(r.push({id:dwId("l"),a:t,b:n}),!0)}function dwRkUnlinkEp(e,t){const n=_dwrkLinks(e),r=n.length;return e.plinks=n.filter(e=>e.a!==t&&e.b!==t),r-e.plinks.length}function _dwrkReopen(){const e=_dwE;e&&e.rkPorts&&dwRkPortsOpen(e.rkPorts.rackId,e.rkPorts.i)}function dwRkItemHTML(e){const t=_dwE,n=t.d,r=dwKind(e.k),o=e.p||{},s=t.canEdit;if(!r)return"";const a=dwRkModel(n),d=[],heads=(t,n,r)=>{const s=a.items.filter(e=>t.indexOf(e.k)>=0).sort((e,t)=>_dwrkCmp(e.tag,t.tag));if(!s.length)return"";const d=_dwrkHeadOf(a,e,n,t);return _dwSel("p."+n,o[n]||"",[["","only"===d.src?`Automatic (${d.h.tag}, the only one)`:"cable"===d.src?`By the drawn cable (${d.h.tag})`:r]].concat(s.map(e=>[e.id,e.tag||"—"])),!0)};if(r.cam&&a.nvrs.length){const t=dwRkNvrOf(a,e);d.push(_dwFld("Recorder (NVR)",_dwSel("p.nvr",o.nvr||"",[["","only"===t.src?`Automatic (${a.nvrs[0].name})`:"Not set"]].concat(a.nvrs.map(e=>[e.key,e.name])),!0)))}if(r.cam&&d.push(_dwFld("NVR channel",_dwInp("p.ch",o.ch,"number"))),"acs"===r.sys&&"acs_ctrl"!==e.k){const e=heads(["acs_ctrl"],"ctrl","Not set");e&&d.push(_dwFld("Controller",e))}if("fa"===r.sys&&"fa_panel"!==e.k){const e=heads(["fa_panel"],"pnl","Not set");e&&d.push(_dwFld("Fire alarm panel",e))}if("ids"===r.sys&&"ids_panel"!==e.k){const e=heads(["ids_panel"],"pnl","Not set");e&&d.push(_dwFld("Intrusion panel",e))}if("pa"===r.sys&&"pa_amp"!==e.k){const e=heads(["pa_amp"],"amp","Not set");e&&d.push(_dwFld("Amplifier",e))}"nvr"===e.k&&d.push(_dwFld("Channels",_dwInp("p.chn",o.chn,"number",'placeholder="e.g. 32"'))),"acs_ctrl"===e.k&&d.push(_dwFld("Doors it takes",_dwInp("p.drs",o.drs,"number",'placeholder="e.g. 4"'))),"fa_panel"===e.k&&d.push(_dwFld("Loops",_dwInp("p.lpn",o.lpn,"number"))),"pa_amp"===e.k&&d.push(_dwFld("Amplifier power (W)",_dwInp("p.apw",o.apw,"number",'placeholder="e.g. 240"'))),"net_sw"===e.k&&(d.push(_dwFld("Ports",_dwInp("p.ports",o.ports,"number"))),d.push(_dwFld("PoE budget (W)",_dwInp("p.poeb",o.poeb,"number")))),r.rack&&d.push(_dwFld("Max load (kg)",_dwInp("p.maxkg",o.maxkg,"number")));const l=DW_RK_POE[e.k];(l||dwRkNeedsPort(e)&&!DW_NO_IP.has(e.k)&&"net_sw"!==e.k)&&d.push(_dwFld("PoE (W)",_dwInp("p.poe",o.poe,"number",`placeholder="${l?l[0]+" — "+l[1]+" maximum":"0 if not PoE"}"`)));let i="";if(dwRkNeedsPort(e)){const t=dwRkTrace(a,e.id),n=dwRkChecks(a)["D:"+e.id],r=t.path.length?t.path.map(e=>e.label).join(" → "):"";i=`<div class="dw-note">${r?"Patched: <b>"+_dwEsc(r)+"</b>"+(t.pp?` · cable ID <b>${_dwEsc(t.pp.label)}</b>`:""):"Not patched to a rack yet"}${n?` <span style="color:var(--danger)">⚠ ${_dwEsc(n.join("; "))}</span>`:""}</div>\n      ${s?t.links?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkUnpatchDev(${jsArg(e.id)})">✕ Unpatch</button>`:a.eqList.some(e=>dwRkPatchable(e.q))?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPatchDev(${jsArg(e.id)})">⇄ Patch to a rack port</button>`:"":""}`}return d.length||i?`<div class="dw-sec"><div class="dw-sh">Connections</div>${i}${d.length?`<div class="dw-grid2">${d.join("")}</div>`:""}</div>`:""}function dwRkOnItemDelete(e,t){Array.isArray(e.plinks)&&(e.plinks=e.plinks.filter(e=>!(e.a==="D:"+t||e.b==="D:"+t||0===String(e.a).indexOf("E:"+t+":")||0===String(e.b).indexOf("E:"+t+":")))),(e.items||[]).forEach(e=>{const n=e.p;n&&(["ctrl","pnl","amp"].forEach(e=>{n[e]===t&&delete n[e]}),n.nvr!=="I:"+t&&0!==String(n.nvr||"").indexOf("Q:"+t+":")||delete n.nvr)})}function dwRkOnEqDelete(e,t,n){if(!n||!n.id)return;const r="E:"+t+":"+n.id+":";Array.isArray(e.plinks)&&(e.plinks=e.plinks.filter(e=>0!==String(e.a).indexOf(r)&&0!==String(e.b).indexOf(r))),(e.items||[]).forEach(e=>{e.p&&e.p.nvr==="Q:"+t+":"+n.id&&delete e.p.nvr})}window.dwRkCatAdd=async function(){if(!_dwrkRack()||!_dwE.canEdit||"function"!=typeof uiChoose)return;const e=DW_RK_CAT.map(e=>e.g).filter((e,t,n)=>n.indexOf(e)===t),t=await uiChoose("Typical figures of common models, rounded. Check the watts, weight and depth against the datasheet of the unit you fit.",e.map(e=>({label:e,v:e})),{title:"Add from the catalogue"});if(!t)return;const n=await uiChoose("",DW_RK_CAT.filter(e=>e.g===t).map(e=>({label:e.lb,note:_dwrkCatNote(e),v:e.id})),{title:t}),r=DW_RK_CAT.find(e=>e.id===n),o=_dwrkRack();if(!r||!o||!_dwE.canEdit)return;const s=Object.assign({id:dwId("q"),u:1,n:"",m:r.lb},JSON.parse(JSON.stringify(r.q)),{cat:r.id}),a=_dwrkFit(o,dwRkSpace(o),s);if(null==a)return toast(`No ${s.h} U free on the front of this rack`);s.u=a,dwEdBegin(),o.p=o.p||{},o.p.eq=o.p.eq||[],o.p.eq.push(s),dwEdChanged({noRender:!0}),dwRackPaint(),saveToast(`${r.lb} added at U${a}${s.h>1?"–"+(a+s.h-1):""} ✓`)},window.dwRkCopyText=function(){const e=_dwrkRack();e&&"function"==typeof copyValue&&copyValue(dwRkRackText(e,_dwE.d),"Rack")},window.dwRkPortsOpen=function(e,t){const n=_dwE,r=n&&n.d.items.find(t=>t.id===e);if(!(r&&r.p&&r.p.eq&&r.p.eq[t]))return;n.rkPorts={rackId:e,i:t};const o=dwRkModel(n.d),s=r.p.eq[t].id||"#"+t,a=o.eqs[r.id+":"+s],d=dwRkChecks(o),l=n.canEdit,i=dwRkPortIds(a.q).map(e=>{const t=dwRkEpKey(a,e),n=o.at[t]||[],r=n.map(e=>dwRkEp(o,_dwrkOther(e,t)).label).join(", "),s=d[t];return`<div class="dw-eq dw-port${s?" bad":""}"><b>${_dwEsc(dwRkLabel(a,e))}</b>\n      <span>${r?_dwEsc(r):'<span class="dw-note">free</span>'}${s?` <span style="color:var(--danger)">⚠ ${_dwEsc(s.join("; "))}</span>`:""}</span>\n      ${l?(dwRkFreeForPort(o,t)?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPatchPort(${jsArg(t)})">Connect</button>`:"")+(n.length?`<button type="button" class="dw-x sm" aria-label="Disconnect" onclick="dwRkUnpatch(${jsArg(t)})">✕</button>`:""):""}</div>`}).join("");dwSheet(`${dwSheetHead("Ports — "+a.name,`${(DW_EQ[a.q.t]||DW_EQ.other).lb} · ${dwRkPortIds(a.q).length} ports · ${dwRkUsedPorts(o,a).size} in use`)}\n  <div class="dw-body"><div class="dw-note">Labels follow TIA-606: rack-panel:port. A device's cable ID is its panel port.</div>${i}</div>\n  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwRackOpen(${jsArg(r.id)})">Back to the rack</button></div>`,{wide:!0})},window.dwRkUnpatch=function(e){const t=_dwE;t&&t.canEdit&&(dwEdBegin(),dwRkUnlinkEp(t.d,e)?(dwEdChanged({noRender:!0}),_dwrkReopen()):t.undo.pop())},window.dwRkPatchPort=async function(e){const t=_dwE;if(!t||!t.canEdit)return;const n=dwRkModel(t.d),r=dwRkEp(n,e);if(!r.E)return;const o=dwRkFreeForDev(n,e)?n.items.filter(e=>dwRkNeedsPort(e)&&!(n.at["D:"+e.id]||[]).length).sort((e,t)=>_dwrkCmp(e.tag,t.tag)):[],s=n.eqList.filter(e=>e!==r.E&&dwRkPatchable(e.q)&&dwRkPortIds(e.q).some(t=>dwRkFreeForPort(n,dwRkEpKey(e,t)))),a=o.map(e=>({v:"D:"+e.id,label:`${e.tag||"—"} · ${(dwKind(e.k)||{}).lb||""}`})).concat(s.map(e=>({v:"Q:"+e.key,label:`⇄ A port of ${e.name} (${(DW_EQ[e.q.t]||DW_EQ.other).lb})`})));if(!a.length)return toast("Nothing free to connect");const d=await uiChoose("Connect "+r.label,a,{title:"Connect to"});if(!d)return;let l=d;if(0===d.indexOf("Q:")){const e=n.eqs[d.slice(2)];if(!e)return;const t=dwRkPortIds(e.q).filter(t=>dwRkFreeForPort(n,dwRkEpKey(e,t))),r=await uiChoose("Which port of "+e.name+"?",t.map(t=>({v:t,label:dwRkLabel(e,t)})),{title:"Port"});if(!r)return;l=dwRkEpKey(e,r)}dwEdBegin(),[e,l].forEach(e=>{const n=e.split(":");if("E"===n[0]&&0===n[2].indexOf("#")){const e=t.d.items.find(e=>e.id===n[1]);e&&_dwrkEnsureId(e,Number(n[2].slice(1)))}});const fix=e=>{const n=e.split(":");if("E"!==n[0]||0!==n[2].indexOf("#"))return e;const r=t.d.items.find(e=>e.id===n[1]);return"E:"+n[1]+":"+r.p.eq[Number(n[2].slice(1))].id+":"+n.slice(3).join(":")};if(!dwRkLink(t.d,fix(e),fix(l)))return t.undo.pop(),toast("One of the two has no room for another connection");dwEdChanged({noRender:!0}),_dwrkReopen()},window.dwRkPatchDev=async function(e){const t=_dwE;if(!t||!t.canEdit)return;const n=dwRkModel(t.d),r=n.byId[e];if(!r)return;const o=n.eqList.filter(e=>dwRkPatchable(e.q)&&dwRkPortIds(e.q).some(t=>dwRkFreeForDev(n,dwRkEpKey(e,t))));if(!o.length)return toast("No free port: add a patch panel or a switch to a rack first");const s=1===o.length?o[0].key:await uiChoose("Patch "+(r.tag||"the device"),o.map(e=>({v:e.key,label:`${e.name} · ${(DW_EQ[e.q.t]||DW_EQ.other).lb}`})),{title:"Which panel or switch?"}),a=n.eqs[s];if(!a)return;const d=dwRkPortIds(a.q).filter(e=>dwRkFreeForDev(n,dwRkEpKey(a,e))),l=await uiChoose("Which port of "+a.name+"?",d.map(e=>({v:e,label:dwRkLabel(a,e)})),{title:"Port"});if(l){if(dwEdBegin(),a.q.id||_dwrkEnsureId(a.rack,a.i),!dwRkLink(t.d,"D:"+e,"E:"+a.rack.id+":"+a.q.id+":"+l))return t.undo.pop(),toast("Already patched");dwEdChanged(),dwEdPanel()}},window.dwRkUnpatchDev=function(e){const t=_dwE;t&&t.canEdit&&(dwEdBegin(),dwRkUnlinkEp(t.d,"D:"+e)?(dwEdChanged(),dwEdPanel()):t.undo.pop())},window.dwRkAutoCords=function(){const e=_dwE;if(!e||!e.canEdit)return;dwEdBegin();let t=0;if(e.d.items.filter(e=>(dwKind(e.k)||{}).rack).forEach(n=>{(n.p.eq||[]).forEach((e,t)=>{dwRkPatchable(e)&&!e.id&&_dwrkEnsureId(n,t)});const r=dwRkModel(e.d),o=r.eqList.filter(e=>e.rack.id===n.id).sort((e,t)=>(Number(t.q.u)||0)-(Number(e.q.u)||0)),copper=e=>dwRkPortIds(e.q).filter(e=>/^\d+$/.test(e)).map(t=>dwRkEpKey(e,t)),s=[].concat(...o.filter(e=>"patch"===e.q.t).map(copper)).filter(e=>dwRkFreeForPort(r,e)&&!(r.at[e]||[]).some(t=>0===_dwrkOther(t,e).indexOf("E:"))),a=[].concat(...o.filter(e=>"switch"===e.q.t).map(copper)).filter(e=>!(r.at[e]||[]).length);for(let n=0;n<Math.min(s.length,a.length);n++)dwRkLink(e.d,s[n],a[n])&&t++}),!t)return e.undo.pop(),toast("No free panel port and switch port to pair in the same rack");dwEdChanged(),dwRkSheetOpen("ptch"),saveToast(`${t} patch cord${1===t?"":"s"} added ✓`)},window.dwRkAutoPatch=function(){const e=_dwE;if(!e||!e.canEdit)return;dwEdBegin();const t=e.d;t.items.filter(e=>(dwKind(e.k)||{}).rack).forEach(e=>(e.p.eq||[]).forEach((t,n)=>{"patch"!==t.t||t.id||_dwrkEnsureId(e,n)}));let n=0;const r=dwRkModel(t),o=r.items.filter(e=>dwRkNeedsPort(e)&&!(r.at["D:"+e.id]||[]).length).sort((e,t)=>_dwrkCmp(e.tag,t.tag));if(o.forEach(e=>{const r=dwRkModel(t),o="function"==typeof dwItemCenter?dwItemCenter(e,t):[e.x,e.y],freeIn=e=>{for(const t of r.eqList.filter(t=>t.rack===e&&"patch"===t.q.t).sort((e,t)=>(Number(t.q.u)||0)-(Number(e.q.u)||0))){const e=dwRkPortIds(t.q).find(e=>dwRkFreeForDev(r,dwRkEpKey(t,e)));if(e)return dwRkEpKey(t,e)}return null},s=(t.cables||[]).find(t=>t.from===e.id&&r.racks.some(e=>e.id===t.to)||t.to===e.id&&r.racks.some(e=>e.id===t.from)),a=r.racks.slice().sort((e,t)=>Math.hypot(e.x-o[0],e.y-o[1])-Math.hypot(t.x-o[0],t.y-o[1]));if(s){const t=r.byId[s.from===e.id?s.to:s.from];a.splice(a.indexOf(t),1),a.unshift(t)}for(const r of a){const o=freeIn(r);if(o){dwRkLink(t,"D:"+e.id,o)&&n++;break}}}),!n)return e.undo.pop(),toast(o.length?"No free patch panel port":"Every device is already patched");dwEdChanged(),dwRkSheetOpen("ptch"),saveToast(`${n} device${1===n?"":"s"} patched ✓${o.length>n?" — "+(o.length-n)+" left without a free port":""}`)},window.dwRkWriteSw=function(){const e=_dwE;if(!e||!e.canEdit)return;dwEdBegin();const t=dwRkModel(e.d);let n=0,r=0;if(t.items.forEach(e=>{const o=dwRkTrace(t,e.id);if(!o.sw)return;const s=e.p=e.p||{},a=o.sw.E.name,d=o.sw.port;s.sw===a&&String(s.port||"")===d||(!s.sw&&!s.port||s.swa?(s.sw=a,s.port=d,s.swa=1,n++):r++)}),!n)return e.undo.pop(),toast(r?`${r} device${1===r?" has":"s have"} a switch typed in by hand — left as they are`:"Nothing to write: patch devices through to a switch first");dwEdChanged(),dwRkSheetOpen("ptch"),saveToast(`Switch and port written into ${n} device${1===n?"":"s"} ✓${r?" — "+r+" typed by hand kept":""}`)},window.dwRkAutoCh=function(){const e=_dwE;if(!e||!e.canEdit)return;const t=dwRkModel(e.d);if(!t.nvrs.length)return toast("Add an NVR first (on the plan, or in a rack)");dwEdBegin();let n=0,r=0;const o={};if(t.items.forEach(e=>{const n=e.p||{};if((dwKind(e.k)||{}).cam&&null!=n.ch&&""!==n.ch){const r=dwRkNvrOf(t,e).N;r&&(o[r.key]=o[r.key]||new Set).add(Number(n.ch))}}),t.items.filter(e=>(dwKind(e.k)||{}).cam).sort((e,t)=>_dwrkCmp(e.tag,t.tag)).forEach(e=>{const s=e.p=e.p||{};if(null!=s.ch&&""!==s.ch)return;const a=dwRkNvrOf(t,e).N;if(!a)return void r++;const d=o[a.key]=o[a.key]||new Set;let l=1;for(;d.has(l);)l++;d.add(l),s.ch=l,n++}),!n)return e.undo.pop(),toast(r?`Choose the NVR in ${r} camera${1===r?"":"s"} first (there is more than one)`:"Every camera already has a channel");dwEdChanged(),dwRkSheetOpen("ipt"),saveToast(`${n} camera${1===n?"":"s"} given a channel ✓`)},window.dwRkFillIp=async function(){const e=_dwE;if(!e||!e.canEdit)return;const t=dwRkModel(e.d),n=t.items.filter(e=>dwRkNeedsPort(e)&&!DW_NO_IP.has(e.k)&&!(e.p||{}).ip);if(!n.length)return toast("Every networked device already has an IP address");const r=Array.from(new Set(n.map(e=>dwSysOf(e)))),o=1===r.length?r[0]:await uiChoose("Fill IP addresses",r.map(e=>({v:e,label:`${(DW_SYS[e]||{}).lb||e} (${n.filter(t=>dwSysOf(t)===e).length})`})).concat([{v:"_all",label:`All of them (${n.length})`}]),{title:"Which devices?"});if(!o)return;const s=n.filter(e=>"_all"===o||dwSysOf(e)===o).sort((e,t)=>_dwrkCmp(e.tag,t.tag)),a=await uiPrompt(`First address for ${s.length} device${1===s.length?"":"s"} (the ones in use are skipped)`,"",{title:"Fill IP addresses",placeholder:"10.0.20.11"});if(null==a)return;const d=/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(a).trim());if(!d||[1,2,3,4].some(e=>Number(d[e])>255))return toast("Type an address like 10.0.20.11");const l=new Set;t.items.forEach(e=>{(e.p||{}).ip&&l.add(_dwrkIpHost(e.p.ip))}),t.eqList.forEach(e=>{e.q.ip&&l.add(_dwrkIpHost(e.q.ip))});const i=d.slice(1,4).join(".");let c=Number(d[4]),p=0;dwEdBegin();for(const e of s){for(;c<=254&&l.has(i+"."+c);)c++;if(c>254)break;e.p=e.p||{},e.p.ip=i+"."+c,l.add(e.p.ip),c++,p++}if(!p)return e.undo.pop(),toast("No free address left in "+i+".x");dwEdChanged(),dwRkSheetOpen("ipt"),saveToast(`${p} IP address${1===p?"":"es"} filled ✓${s.length>p?" — "+(s.length-p)+" did not fit in "+i+".x":""}`)};
+/* ═══════════════════════════════════════════════════════════════════════════
+   GIRÊK · 41-dwg-racks-elv.js  (v307, rack planner v336)
+   Racks and ELV systems, the way a network or security design is checked:
+
+   1. Front panels   Each piece of rack equipment is drawn with its real face:
+                     ports in their groups, SFP cages, fibre adaptors, drive
+                     bays, a UPS display, PDU outlets, cable-manager fingers.
+                     Patched ports are drawn filled. Same painter for the
+                     preview, the PDF and the DXF (it only uses P.path/P.text).
+   2. Rack budget    Space (overlaps, free U, blanking panels), power per PDU
+                     when the other feed fails, heat in BTU/h, weight against
+                     the rack's rating, equipment depth against the rack.
+   3. Patching       Device → patch panel port → switch port, kept in
+                     d.plinks as pairs of end points. TIA-606 style labels
+                     (Rack-Panel:Port), a cable schedule with the drawn cable
+                     length, ports used twice, ports that do not exist.
+   4. Network        IP / VLAN / switch / port table, duplicate and invalid IP
+                     addresses, PoE budget per switch, NVR channels.
+   5. Single-line    CCTV, access control, fire alarm, PA, intrusion and the
+                     network between racks, drawn from what is on the drawing.
+
+   Everything here is OPTIONAL data on the drawing: an old drawing keeps all
+   it had. What it gains on its own is the face of each unit in the rack
+   elevations; the four new sheets are added to a PDF only when ticked.
+   Nothing changes a drawing by itself — every action is a tap, with Undo.
+   No library, no database rule change.
+
+   v336 — rack planner. Ideas taken from RackArchitect MCP (MIT licence,
+   © 2026 AlexB & RackArchitect MCP Contributors); no code was copied, the
+   checks are written here for Girêk's own data:
+     · units mounted from the rear (q.sd = "r"), with a rear view
+     · airflow of each unit (q.af) and fans that blow against each other
+     · balance: centre of weight and heavy units high in a free-standing rack
+     · hot spots: passive units of 35 W or more stacked on each other
+     · UPS load and a rough backup time (q.va, q.wcap, q.bwh)
+     · PoE drawn by a switch counted in the rack's power
+     · PDU outlets against the power cords
+     · a catalogue of typical units (typical figures, not a datasheet)
+     · cable and equipment labels to print (PDF sheet "lbl")
+     · the rack as plain text, to paste into a chat with Claude
+   Every new field is optional: a rack without them gives the same results
+   and drawings as before.
+
+   End points:  "D:<itemId>"                    a device on the plan
+                "E:<rackId>:<eqId>:<port>"      a port of rack equipment
+                                                 (port "1".."n", SFP "S1".."Sn")
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+// ── Ports ───────────────────────────────────────────────────────────────────
+// Kinds on the plan that need a network or patch port of their own.
+const DW_RK_PORTED = new Set(["nvr", "acs_ctrl", "acs_icom", "ids_panel", "fa_panel", "pa_amp", "net_ap", "net_dp", "net_tel", "net_sw"]);
+// Default port counts (a typical 1U unit); the person types the real one.
+const DW_RK_PDEF = {patch:24, odf:24, switch:24, router:8, pdu:8};
+// Short codes for labels, numbered from the top of the rack down.
+const DW_RK_PREF = {patch:"PP", odf:"FP", switch:"SW", router:"RT", server:"SRV", nvr:"NVR", storage:"ST", ups:"UPS", pdu:"PDU", cm:"CM", shelf:"SH", blank:"BP", other:"EQ"};
+// PoE at the switch when the device's own figure is not typed: the IEEE 802.3
+// class maximum for that kind of device (a budget, not a measurement).
+const DW_RK_POE = {cam_bullet:[15.4, "802.3af"], cam_dome:[15.4, "802.3af"], cam_fish:[15.4, "802.3af"], cam_anpr:[30, "802.3at"],
+  cam_ptz:[60, "802.3bt type 3"], net_ap:[30, "802.3at"], net_tel:[7, "802.3af class 2"], acs_icom:[15.4, "802.3af"]};
+
+// v336: typical depth of a unit when none is typed (mm), used only to see
+// whether a front and a rear unit fit in the same U.
+const DW_RK_DEPDEF = {patch:120, odf:250, switch:300, router:300, server:700, nvr:420, storage:600, ups:600, pdu:60, cm:80, shelf:450, blank:20, other:400};
+const DW_RK_AF = {fb:"Front → rear", bf:"Rear → front", ss:"Side → side", pa:"Passive (no fan)"};
+function dwRkRear(q){ return !!q && q.sd === "r"; }
+function dwRkDepOf(q){ const n = _dwrkNum(q && q.dep); return n != null && n > 0 ? n : (DW_RK_DEPDEF[q && q.t] || 400); }
+function dwRkNeedsPort(it){ const K = it && dwKind(it.k); return !!K && (!!K.cam || DW_RK_PORTED.has(it.k)); }
+function dwRkPortsOf(q){
+  if(!q || !(q.t in DW_RK_PDEF)) return 0;
+  const n = Math.round(Number(q.ports));
+  return n > 0 ? Math.min(144, n) : DW_RK_PDEF[q.t];
+}
+function dwRkSfpOf(q){ return q && (q.t === "switch" || q.t === "router") ? Math.max(0, Math.min(16, Math.round(Number(q.sfp)) || 0)) : 0; }
+function dwRkPatchable(q){ return !!q && (q.t === "patch" || q.t === "odf" || q.t === "switch" || q.t === "router"); }
+function dwRkPortIds(q){
+  if(!dwRkPatchable(q)) return [];
+  const o = [];
+  for(let i = 1; i <= dwRkPortsOf(q); i++) o.push(String(i));
+  for(let i = 1; i <= dwRkSfpOf(q); i++) o.push("S" + i);
+  return o;
+}
+function _dwrkPad(port){ return /^\d+$/.test(String(port)) ? String(port).padStart(2, "0") : String(port); }
+function _dwrkNum(v){ if(v == null || String(v).trim() === "") return null; const n = Number(String(v).replace(",", ".")); return isFinite(n) ? n : null; }
+function _dwrkFmt(v, dp){ return v == null ? "" : Number(dwRound(v, dp == null ? 0 : dp)).toLocaleString("en-GB"); }
+function _dwrkNorm(s){ return String(s == null ? "" : s).toUpperCase().replace(/\s+/g, ""); }
+function _dwrkCmp(a, b){ return String(a || "").localeCompare(String(b || ""), undefined, {numeric:true}); }
+
+// ── The model: racks, equipment, links, switches, recorders ─────────────────
+// Built fresh for each sheet or panel (drawings are small enough).
+function dwRkModel(d){
+  const items = d.items || [], byId = {};
+  items.forEach(it => { byId[it.id] = it; });
+  const racks = items.filter(it => (dwKind(it.k) || {}).rack);
+  const eqs = {}, eqList = [];
+  racks.forEach(r => {
+    const eq = (r.p && r.p.eq) || [], seen = {}, ord = {};
+    eq.map((q, i) => [q, i]).sort((a, b) => (Number(b[0].u) || 0) - (Number(a[0].u) || 0) || a[1] - b[1]).forEach(([q, i]) => {
+      const pre = DW_RK_PREF[q.t] || "EQ";
+      seen[pre] = (seen[pre] || 0) + 1; ord[i] = pre + seen[pre];
+    });
+    eq.forEach((q, i) => {
+      const nm = String(q.n || "").trim(), code = nm && nm.length <= 12 && !/\s/.test(nm) ? nm : ord[i];
+      const qid = q.id || "#" + i, E = {key:r.id + ":" + qid, rack:r, q, i, qid, code, name:(r.tag || "RK") + "-" + code};
+      eqs[E.key] = E; eqList.push(E);
+    });
+  });
+  const links = (Array.isArray(d.plinks) ? d.plinks : []).filter(l => l && typeof l.a === "string" && typeof l.b === "string" && l.a !== l.b);
+  const at = {};
+  links.forEach(l => { (at[l.a] = at[l.a] || []).push(l); (at[l.b] = at[l.b] || []).push(l); });
+  const M = {d, items, byId, racks, eqs, eqList, links, at};
+  // switches: rack switches/routers and switches drawn on the plan
+  M.sws = eqList.filter(E => E.q.t === "switch" || E.q.t === "router").map(E => ({key:"Q:" + E.key, E, name:E.name, ports:dwRkPortIds(E.q).length,
+    poe:_dwrkNum(E.q.poe), alias:[E.name, E.code, E.q.n].filter(Boolean).map(_dwrkNorm)}))
+    .concat(items.filter(it => it.k === "net_sw").map(it => ({key:"I:" + it.id, it, name:it.tag || "SW", ports:Math.max(0, Math.round(Number((it.p || {}).ports)) || 0),
+      poe:_dwrkNum((it.p || {}).poeb), alias:[_dwrkNorm(it.tag)]})));
+  // recorders: NVRs on the plan and in racks
+  M.nvrs = items.filter(it => it.k === "nvr").map(it => ({key:"I:" + it.id, it, name:it.tag || "NVR", chn:_dwrkNum((it.p || {}).chn)}))
+    .concat(eqList.filter(E => E.q.t === "nvr").map(E => ({key:"Q:" + E.key, E, name:E.name, chn:_dwrkNum(E.q.chn)})));
+  return M;
+}
+// What an end point is
+function dwRkEp(M, ep){
+  const s = String(ep || "").split(":");
+  if(s[0] === "D"){ const it = M.byId[s[1]]; return {t:"D", ep, it, ok:!!it, label:it ? (it.tag || "—") : "removed device"}; }
+  if(s[0] === "E" && s.length >= 4){
+    const E = M.eqs[s[1] + ":" + s[2]], port = s.slice(3).join(":");
+    if(!E) return {t:"E", ep, ok:false, port, label:"removed equipment"};
+    const has = dwRkPortIds(E.q).indexOf(port) >= 0;
+    return {t:"E", ep, E, port, ok:has, bad:has ? "" : "no port " + port + " on " + E.name, label:E.name + ":" + _dwrkPad(port)};
+  }
+  return {t:"?", ep, ok:false, label:String(ep || "")};
+}
+function dwRkEpKey(E, port){ return "E:" + E.rack.id + ":" + E.qid + ":" + port; }
+function dwRkLabel(E, port){ return E.name + ":" + _dwrkPad(port); }
+function _dwrkOther(l, ep){ return l.a === ep ? l.b : l.a; }
+// How many links an end point takes: a device one; a switch port one; a
+// panel port two (the cable behind it and the patch cord in front).
+function _dwrkCap(M, ep){
+  if(String(ep).indexOf("E:") !== 0) return 1;
+  const X = dwRkEp(M, ep);
+  return X.E && (X.E.q.t === "patch" || X.E.q.t === "odf") ? 2 : 1;
+}
+function _dwrkHasDev(M, ep){ return (M.at[ep] || []).some(l => _dwrkOther(l, ep).indexOf("D:") === 0); }
+// Free to take a device / another port
+function dwRkFreeForDev(M, ep){ return (M.at[ep] || []).length < _dwrkCap(M, ep) && !_dwrkHasDev(M, ep); }
+function dwRkFreeForPort(M, ep){ return (M.at[ep] || []).length < _dwrkCap(M, ep); }
+// Follow a device to its panel port and on to a switch port (at most 4 hops).
+function dwRkTrace(M, itemId){
+  const start = "D:" + itemId, first = (M.at[start] || [])[0];
+  const R = {links:(M.at[start] || []).length, path:[]};
+  if(!first) return R;
+  let ep = _dwrkOther(first, start), prev = first, guard = 0;
+  while(ep && guard++ < 4){
+    const X = dwRkEp(M, ep); R.path.push(X);
+    if(X.t !== "E" || !X.E) break;
+    if(X.E.q.t === "switch" || X.E.q.t === "router"){ R.sw = X; break; }
+    if(!R.pp) R.pp = X;
+    const nx = (M.at[ep] || []).find(l => l !== prev && _dwrkOther(l, ep).indexOf("E:") === 0);
+    if(!nx) break;
+    prev = nx; ep = _dwrkOther(nx, ep);
+  }
+  return R;
+}
+// The switch of a device: from the patching, else the Switch field.
+function dwRkDevSw(M, it){
+  const T = dwRkTrace(M, it.id), p = it.p || {};
+  if(T.sw) return {sw:M.sws.find(s => s.E === T.sw.E) || null, name:T.sw.E.name, port:T.sw.port, src:"patch", T};
+  const nm = _dwrkNorm(p.sw);
+  if(nm) return {sw:M.sws.find(s => s.alias.indexOf(nm) >= 0) || null, name:String(p.sw), port:p.port || "", src:"field", T};
+  return {sw:null, name:"", port:"", src:"", T};
+}
+function dwRkPoe(it){
+  const p = it.p || {}, v = _dwrkNum(p.poe);
+  if(v != null) return {w:Math.max(0, v), est:false};
+  const D = DW_RK_POE[it.k];
+  return D ? {w:D[0], est:true, std:D[1]} : {w:0, est:false};
+}
+function dwRkIpOk(s){
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?:\/(\d{1,2}))?$/.exec(String(s || "").trim());
+  return !!m && [1, 2, 3, 4].every(i => Number(m[i]) <= 255) && (m[5] == null || Number(m[5]) <= 32);
+}
+function _dwrkIpHost(s){ return String(s || "").trim().split("/")[0]; }
+function _dwrkIpSort(s){ return _dwrkIpHost(s).split(".").map(x => String(x).padStart(3, "0")).join("."); }
+// The recorder of a camera: its own choice, or the only recorder there is.
+function dwRkNvrOf(M, it){
+  const k = (it.p || {}).nvr;
+  if(k){ const N = M.nvrs.find(n => n.key === k); return N ? {N, src:"set"} : {N:null, src:"lost"}; }
+  return M.nvrs.length === 1 ? {N:M.nvrs[0], src:"only"} : {N:null, src:""};
+}
+// A head end (controller, panel, amplifier) chosen in a field, else a drawn
+// cable to one, else the only one on the drawing.
+function _dwrkHeadOf(M, it, field, kinds){
+  const p = it.p || {}, heads = M.items.filter(x => kinds.indexOf(x.k) >= 0);
+  if(p[field]){ const h = M.byId[p[field]]; return h && kinds.indexOf(h.k) >= 0 ? {h, src:"set"} : {h:null, src:"lost"}; }
+  const c = (M.d.cables || []).find(c => (c.from === it.id && heads.some(h => h.id === c.to)) || (c.to === it.id && heads.some(h => h.id === c.from)));
+  if(c) return {h:M.byId[c.from === it.id ? c.to : c.from], src:"cable"};
+  return heads.length === 1 ? {h:heads[0], src:"only"} : {h:null, src:""};
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  1 · FRONT PANELS
+// ═══════════════════════════════════════════════════════════════════════════
+// Ports in use on one piece of equipment (port ids).
+function dwRkUsedPorts(M, E){
+  const out = new Set(), pre = "E:" + E.rack.id + ":" + E.qid + ":";
+  M.links.forEach(l => { [l.a, l.b].forEach(ep => { if(ep.indexOf(pre) === 0) out.add(ep.slice(pre.length)); }); });
+  return out;
+}
+// Draw the face of one unit inside [x0..x1] × [y0..y1] (sheet units, y up).
+// Returns false when too small to read (the caller keeps the plain box).
+function dwRkFace(P, q, x0, y0, x1, y1, used, uh){
+  if(uh < 1.15 || x1 - x0 < 6) return false;
+  const W = x1 - x0, H = y1 - y0, hh = Math.max(1, Math.round(H / uh)), ink = "#37474F";
+  const rect = (a, b, c, e, fill, lw) => { P.style({stroke:ink, fill:fill || null, lw:lw || 0.07}); P.path([[a, b, c, b, c, e, a, e]], true); };
+  // ports in groups of six columns; rowsPerU: 1 (panels) or 2 (switches)
+  const ports = (n, rows, ax, bx, shape, numOf) => {
+    if(n <= 0) return;
+    const cols = Math.ceil(n / rows), gaps = Math.floor((cols - 1) / 6), gw = 0.45;
+    const cw = (bx - ax) / (cols + gaps * gw), rh = H / rows;
+    const pw = Math.min(cw * 0.8, rh * 0.82), ph = shape === "lc" ? pw : pw * 0.78;
+    if(pw < 0.28) return;
+    for(let i = 0; i < n; i++){
+      const r = rows === 2 && numOf === "zig" ? i % 2 : Math.floor(i / cols), c = rows === 2 && numOf === "zig" ? Math.floor(i / 2) : i % cols;
+      const cx = ax + (c + Math.floor(c / 6) * gw) * cw + cw / 2, cy = y1 - rh * r - rh / 2;
+      const on = used && used.has(String(i + 1));
+      if(shape === "lc"){ P.style({stroke:ink, fill:on ? "#263238" : "#FFFFFF", lw:0.07}); P.circle(cx, cy, pw / 2); }
+      else rect(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2, on ? "#263238" : "#FFFFFF");
+      if(ph >= 2.4 && (i === 0 || i === n - 1 || (i + 1) % 6 === 0)) P.text(String(i + 1), cx, cy - ph / 2 - 0.15, {size:Math.min(1, ph * 0.32), al:"c", va:"t", color:DW_MUTE});
+    }
+  };
+  const t = q.t;
+  if(t === "patch" || t === "odf"){
+    const n = dwRkPortsOf(q), rows = Math.min(hh * 2, Math.max(1, Math.ceil(n / 24 / hh) * hh));
+    ports(n, rows, x0 + 0.4, x1 - 0.4, t === "odf" ? "lc" : "rj", "row");
+    return true;
+  }
+  if(t === "switch" || t === "router"){
+    const n = dwRkPortsOf(q), s = dwRkSfpOf(q), sw = s ? Math.min(W * 0.28, (s / 2) * 2.2 + 1) : 0;
+    ports(n, n > 12 || hh > 1 ? 2 : 1, x0 + 0.4, x1 - sw - 0.6, "rj", "zig");
+    if(s){
+      const ax = x1 - sw - 0.2, cols = Math.ceil(s / 2), cw = sw / cols, rh = H / 2;
+      for(let i = 0; i < s; i++){
+        const c = Math.floor(i / 2), r = i % 2, on = used && used.has("S" + (i + 1));
+        const cx = ax + c * cw + cw / 2, cy = y1 - rh * r - rh / 2, w2 = Math.min(cw * 0.42, rh * 0.5), h2 = Math.min(rh * 0.3, w2 * 0.6);
+        rect(cx - w2, cy - h2, cx + w2, cy + h2, on ? "#263238" : "#ECEFF1");
+      }
+    }
+    P.style({stroke:null, fill:"#66BB6A"}); P.circle(x0 + 0.25, y1 - Math.min(0.5, H * 0.2), Math.min(0.18, H * 0.08));
+    return true;
+  }
+  if(t === "server" || t === "nvr" || t === "storage"){
+    const bays = t === "server" ? (hh >= 2 ? 12 : 8) : t === "storage" ? (hh >= 2 ? 12 : 4) : (hh >= 2 ? 8 : 4);
+    const rows = hh >= 2 ? Math.min(3, hh) : 1, cols = Math.ceil(bays / rows), bx = x0 + W * 0.08, ex = x1 - W * 0.06;
+    const cw = (ex - bx) / cols, rh = H / rows;
+    for(let i = 0; i < bays; i++){
+      const c = i % cols, r = Math.floor(i / cols), a = bx + c * cw + cw * 0.08, b = y1 - (r + 1) * rh + rh * 0.15;
+      rect(a, b, a + cw * 0.84, b + rh * 0.7, "#ECEFF1");
+    }
+    P.style({stroke:null, fill:"#42A5F5"}); P.circle(x0 + W * 0.04, y0 + H / 2, Math.min(0.3, H * 0.12));
+    return true;
+  }
+  if(t === "ups"){
+    rect(x0 + W * 0.05, y0 + H * 0.25, x0 + W * 0.3, y1 - H * 0.25, "#1E3A5F");
+    for(let i = 0; i < 3; i++){ P.style({stroke:ink, fill:"#FFFFFF", lw:0.06}); P.circle(x0 + W * (0.36 + i * 0.06), y0 + H / 2, Math.min(0.35, H * 0.15)); }
+    P.style({stroke:"#90A4AE", lw:0.12});
+    for(let x = x0 + W * 0.58; x < x1 - 0.4; x += Math.max(0.6, W * 0.025)) P.path([[x, y0 + H * 0.2, x, y1 - H * 0.2]], false);
+    return true;
+  }
+  if(t === "pdu"){
+    const n = dwRkPortsOf(q), cw = (W - 3) / n, s = Math.min(cw * 0.6, H * 0.55);
+    rect(x0 + 0.4, y0 + H * 0.3, x0 + 1.8, y1 - H * 0.3, "#C62828");                    // breaker
+    for(let i = 0; i < n; i++){ const cx = x0 + 2.4 + cw * i + cw / 2; rect(cx - s / 2, y0 + H / 2 - s / 2, cx + s / 2, y0 + H / 2 + s / 2, "#263238"); }
+    return true;
+  }
+  if(t === "cm"){
+    P.style({stroke:"#616161", lw:0.12});
+    const n = Math.max(8, Math.round(W / 2.2));
+    for(let i = 1; i < n; i++){ const x = x0 + W * i / n; P.path([[x, y0 + H * 0.12, x, y1 - H * 0.12]], false); }
+    return true;
+  }
+  if(t === "blank"){
+    P.style({stroke:"#9E9E9E", lw:0.1});
+    for(let u = 0; u < hh; u++){ const yy = y0 + H * (u + 0.5) / hh; P.path([[x0 + W * 0.15, yy, x1 - W * 0.15, yy]], false); }
+    return true;
+  }
+  if(t === "shelf"){
+    P.style({stroke:"#6D4C41", lw:0.2}); P.path([[x0 + 0.4, y0 + H * 0.3, x1 - 0.4, y0 + H * 0.3]], false);
+    return true;
+  }
+  return false;
+}
+// Free U ranges, overlaps and units outside the rack.
+// v336: a unit mounted from the rear (q.sd = "r") takes the U on the rear
+// rails only. A front and a rear unit may share a U when both fit in the
+// rack's depth with 100 mm left between them; otherwise they clash. With no
+// rear unit the result is the same as before.
+function _dwrkFreeRanges(U, taken){
+  const free = [];
+  for(let u = U; u >= 1; u--){
+    if(taken(u)) continue;
+    let a = u; while(a - 1 >= 1 && !taken(a - 1)) a--;
+    free.push([a, u]); u = a;
+  }
+  return free;
+}
+function dwRkSpace(rack){
+  const p = rack.p || {}, eq = p.eq || [], U = Number(p.u) || 42, rd = Number(p.d) || 1000;
+  const occF = new Array(U + 2).fill(0), occR = new Array(U + 2).fill(0), bad = new Set(), out = new Set(), clash = new Set();
+  eq.forEach((q, i) => {
+    const u0 = Number(q.u) || 1, h = Math.max(1, Number(q.h) || 1), occ = dwRkRear(q) ? occR : occF;
+    if(u0 < 1 || u0 + h - 1 > U) out.add(i);
+    for(let k = u0; k < u0 + h; k++) if(k >= 1 && k <= U){ if(occ[k]){ bad.add(i); bad.add(occ[k] - 1); } occ[k] = i + 1; }
+  });
+  for(let k = 1; k <= U; k++) if(occF[k] && occR[k]){
+    const a = occF[k] - 1, b = occR[k] - 1;
+    if(dwRkDepOf(eq[a]) + dwRkDepOf(eq[b]) > rd - 100){ clash.add(a); clash.add(b); }
+  }
+  const free = _dwrkFreeRanges(U, k => occF[k] || occR[k]);
+  const freeF = _dwrkFreeRanges(U, k => occF[k]);
+  let used = 0, usedF = 0, rearN = 0;
+  for(let k = 1; k <= U; k++){ if(occF[k] || occR[k]) used++; if(occF[k]) usedF++; }
+  eq.forEach(q => { if(dwRkRear(q)) rearN++; });
+  return {U, used, free, freeU:U - used, bad, out, clash, freeF, freeFU:U - usedF, rearN, occF, occR};
+}
+function _dwrkRanges(free){ return free.map(r => r[0] === r[1] ? "U" + r[0] : `U${r[0]}–${r[1]}`).join(", "); }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  2 · RACK BUDGET
+// ═══════════════════════════════════════════════════════════════════════════
+function dwRkBudget(rack, d, N){
+  const p = rack.p || {}, eq = p.eq || [], S = dwRkSpace(rack), warn = [], note = [];
+  let W = 0, wA = 0, wB = 0, wAB = 0, wN = 0, kg = 0, noKg = 0, deep = null;
+  const add = (q, w) => { W += w; if(q.pf === "A") wA += w; else if(q.pf === "B") wB += w; else if(q.pf === "AB") wAB += w; else wN += w; };
+  eq.forEach(q => {
+    add(q, Number(q.w) || 0);
+    const k = _dwrkNum(q.kg); if(k != null) kg += k; else if(q.t !== "blank" && q.t !== "cm") noKg++;
+    const dp = _dwrkNum(q.dep); if(dp != null && (!deep || dp > deep.dep)) deep = {dep:dp, q};
+  });
+  // v336: a switch's PoE leaves through its power supply. When the watts
+  // typed for a switch are below the PoE it gives (÷ 0.88 for the supply),
+  // the power and heat count the PoE figure instead.
+  const poe = [];
+  if(d){
+    let net = N; try{ if(!net) net = dwRkNet(d); }catch(e){ net = null; }
+    ((net && net.sws) || []).forEach(X => {
+      const E = X.s.E; if(!E || E.rack !== rack || !(X.load > 0)) return;
+      const need = X.load / 0.88, typed = Number(E.q.w) || 0;
+      poe.push({name:E.name, load:X.load, typed, est:X.est});
+      if(typed < need){ add(E.q, need - typed); warn.push(`${E.name}: ${_dwrkFmt(typed)} W typed, but its PoE (${_dwrkFmt(X.load, 1)} W) needs about ${_dwrkFmt(need)} W — that figure is used`); }
+    });
+  }
+  // if B fails, PDU A carries its own units, the dual-fed ones, and the ones
+  // whose feed is not set (they are counted on both sides, to be safe)
+  const needA = wA + wAB + wN, needB = wB + wAB + wN;
+  const kw = _dwrkNum(p.kw), pa = _dwrkNum(p.pdua), pb = _dwrkNum(p.pdub), maxkg = _dwrkNum(p.maxkg), rd = Number(p.d) || 1000;
+  if(S.bad.size) warn.push(`${S.bad.size} unit${S.bad.size === 1 ? "" : "s"} overlap`);
+  if(S.out.size) warn.push(`${S.out.size} unit${S.out.size === 1 ? "" : "s"} outside the ${S.U} U`);
+  if(S.clash.size) warn.push(`Front and rear units share a U but do not fit the ${rd} mm depth (100 mm kept between them)`);
+  if(kw && W > kw * 1000) warn.push(`Equipment ${_dwrkFmt(W)} W is above the design ${kw} kW`);
+  if(pa != null && needA > pa * 1000) warn.push(`PDU A ${pa} kW cannot carry ${_dwrkFmt(needA)} W if B fails`);
+  if(pb != null && needB > pb * 1000) warn.push(`PDU B ${pb} kW cannot carry ${_dwrkFmt(needB)} W if A fails`);
+  if(maxkg && kg > maxkg) warn.push(`Weight ${_dwrkFmt(kg, 1)} kg is above the rack's ${_dwrkFmt(maxkg)} kg`);
+  else if(maxkg && kg > maxkg * 0.9) warn.push("Weight above 90% of the rack's rating");
+  if(deep && deep.dep > rd) warn.push(`${deep.q.n || (DW_EQ[deep.q.t] || DW_EQ.other).lb} (${deep.dep} mm) is deeper than the ${rd} mm rack`);
+  else if(deep && deep.dep > rd - 150) warn.push(`${deep.q.n || (DW_EQ[deep.q.t] || DW_EQ.other).lb} leaves less than 150 mm behind it for cables`);
+  const X = _dwrkPlan(rack, eq, S, W, kg, warn, note);
+  return Object.assign({S, W, wA, wB, wAB, wN, needA, needB, kw, pa, pb, btu:W * 3.412, kg, noKg, maxkg, deep, rd, warn, note, poe}, X);
+}
+// v336: the rack planner checks (ideas from RackArchitect MCP, MIT).
+function _dwrkNm(q){ return q.n || (DW_EQ[q.t] || DW_EQ.other).lb; }
+function _dwrkRt(rack){ try{ return typeof dwEnType === "function" ? dwEnType(rack) : "floor"; }catch(e){ return "floor"; } }
+function _dwrkPlan(rack, eq, S, W, kg, warn, note){
+  const U = S.U, rt = _dwrkRt(rack), R = {};
+  // UPS: what it carries (the rest of the rack) and a rough backup time
+  const ups = eq.filter(q => q.t === "ups"), loads = eq.filter(q => q.t !== "ups").reduce((a, q) => a + (Number(q.w) || 0), 0) + Math.max(0, W - eq.reduce((a, q) => a + (Number(q.w) || 0), 0));
+  if(ups.length){
+    let cap = 0, wh = 0, known = 0;
+    ups.forEach(q => { const wc = _dwrkNum(q.wcap), va = _dwrkNum(q.va), c = wc != null && wc > 0 ? wc : va != null && va > 0 ? va * 0.9 : 0; if(c){ cap += c; known++; } const b = _dwrkNum(q.bwh); if(b) wh += b; });
+    if(known){
+      R.ups = {n:ups.length, cap, load:loads, pct:cap ? loads * 100 / cap : 0, wh, all:known === ups.length};
+      if(loads > cap) warn.push(`UPS: ${_dwrkFmt(loads)} W on ${_dwrkFmt(cap)} W — overloaded`);
+      else if(loads > cap * 0.8) warn.push(`UPS load ${Math.round(loads * 100 / cap)}% — above 80% of its rating`);
+      if(wh && loads > 0){
+        R.ups.min = wh * 0.92 * 0.8 * 0.8 / loads * 60;
+        if(R.ups.min < 10) note.push(`Backup about ${_dwrkFmt(R.ups.min)} min at this load — enough to shut down, not to ride a long outage`);
+      }
+      if(ups.length > 1) note.push(`${ups.length} UPS: the load is shared between them in this check`);
+    } else note.push("Type the UPS rating (VA or W) in More to check its load and backup time");
+  }
+  // balance: centre of weight, heavy units high up (free-standing racks)
+  let m = 0, mk = 0;
+  const heavy = [];
+  eq.forEach(q => {
+    const k = _dwrkNum(q.kg); if(k == null || k <= 0) return;
+    const u0 = Number(q.u) || 1, h = Math.max(1, Number(q.h) || 1);
+    m += k * (u0 - 1 + h / 2); mk += k;
+    if((k >= 25 || (q.t === "ups" && k >= 15)) && u0 > Math.ceil(U / 3)) heavy.push(`${_dwrkNm(q)} (${_dwrkFmt(k, 1)} kg) at U${u0}`);
+  });
+  const stand = rt === "floor" || rt === "open2" || rt === "open4";
+  if(mk){
+    R.cog = m / mk / U;
+    if(stand && mk >= 40 && R.cog > 0.55) warn.push(`Top-heavy: the centre of weight is at ${Math.round(R.cog * 100)}% of the height — move heavy units down`);
+  }
+  if(heavy.length) warn.push(`Heavy units go in the lower third (U1–U${Math.ceil(U / 3)}): ${heavy.join(", ")}`);
+  // airflow
+  const af = {fb:[], bf:[], ss:[], pa:[]};
+  eq.forEach(q => { if(DW_RK_AF[q.af]) af[q.af].push(q); });
+  if(af.fb.length || af.bf.length || af.ss.length || af.pa.length) R.af = af;
+  if(af.fb.length && af.bf.length) warn.push(`Airflow: ${af.bf.map(_dwrkNm).join(", ")} blow${af.bf.length === 1 ? "s" : ""} rear → front against ${af.fb.length} unit${af.fb.length === 1 ? "" : "s"} blowing front → rear — turn one way (reverse-airflow model or fan kit)`);
+  if(af.ss.length && (rt === "floor" || rt === "wall" || rt === "out19")) note.push(`${af.ss.map(_dwrkNm).join(", ")}: side → side airflow in a closed cabinet needs side baffles or space at the sides`);
+  // hot spot: passive units of 35 W or more on top of each other
+  const hot = eq.filter(q => q.af === "pa" && (Number(q.w) || 0) >= 35);
+  for(let i = 0; i < hot.length; i++) for(let j = i + 1; j < hot.length; j++){
+    const A = hot[i], B = hot[j]; if(dwRkRear(A) !== dwRkRear(B)) continue;
+    const a0 = Number(A.u) || 1, a1 = a0 + Math.max(1, Number(A.h) || 1), b0 = Number(B.u) || 1, b1 = b0 + Math.max(1, Number(B.h) || 1);
+    if(a1 === b0 || b1 === a0) warn.push(`Hot spot: ${_dwrkNm(A)} and ${_dwrkNm(B)} have no fan, give ${_dwrkFmt(A.w)} W and ${_dwrkFmt(B.w)} W, and sit on each other — leave 1 U or a vented panel between`);
+  }
+  if(W > 5000 && rt !== "box") note.push(`${_dwrkFmt(W / 1000, 1)} kW in one rack: check the room's cooling (hot and cold aisles, containment)`);
+  // PDU outlets against power cords
+  const pdus = eq.filter(q => q.t === "pdu");
+  if(pdus.length){
+    const outl = pdus.reduce((a, q) => a + dwRkPortsOf(q), 0);
+    const cords = eq.filter(q => !/^(patch|odf|blank|cm|shelf|pdu)$/.test(q.t) && ((Number(q.w) || 0) > 0 || q.pf)).reduce((a, q) => a + (q.pf === "AB" ? 2 : 1), 0);
+    R.outl = {outl, cords};
+    if(cords > outl) warn.push(`${cords} power cords on ${outl} PDU outlets — add a PDU or a bigger one`);
+  }
+  return R;
+}
+function dwRkBudgetRows(d){
+  const M = dwRkModel(d), rows = [];
+  let N = null; try{ N = dwRkNet(d); }catch(e){}
+  M.racks.slice().sort((a, b) => _dwrkCmp(a.tag, b.tag)).forEach(r => {
+    const B = dwRkBudget(r, d, N), p = r.p || {};
+    if(!(p.eq || []).length) return;
+    rows.push({sec:`${r.tag || "Rack"} · ${B.S.U} U · ${p.w || 600} × ${B.rd} mm`});
+    rows.push({hd:["ITEM", "VALUE", "LIMIT", "USE", "CHECK"]});
+    rows.push(["Space", `${B.S.used} U used, ${B.S.freeU} U free`, B.S.U + " U", Math.round(B.S.used * 100 / B.S.U) + "%", B.S.bad.size || B.S.out.size ? "overlap or outside the rack" : "OK"]);
+    if(B.S.free.length) rows.push(["Free U", _dwrkRanges(B.S.free), "", "", "fit blanking panels (airflow)"]);
+    if(B.W) rows.push(["Power", `${_dwrkFmt(B.W)} W`, B.kw ? B.kw + " kW design" : "", B.kw ? Math.round(B.W / (B.kw * 10)) + "%" : "", B.kw && B.W > B.kw * 1000 ? "above design" : "OK"]);
+    if(B.W) rows.push(["PDU A", `${_dwrkFmt(B.needA)} W if B fails`, B.pa != null ? B.pa + " kW" : "", B.pa ? Math.round(B.needA / (B.pa * 10)) + "%" : "", B.pa != null ? (B.needA > B.pa * 1000 ? "too small" : "OK") : ""]);
+    if(B.W) rows.push(["PDU B", `${_dwrkFmt(B.needB)} W if A fails`, B.pb != null ? B.pb + " kW" : "", B.pb ? Math.round(B.needB / (B.pb * 10)) + "%" : "", B.pb != null ? (B.needB > B.pb * 1000 ? "too small" : "OK") : ""]);
+    if(B.W && B.wN) rows.push(["Feeds", `${_dwrkFmt(B.wN)} W with no PSU feed set (counted on A and B)`, "", "", ""]);
+    if(B.W) rows.push(["Heat", `${_dwrkFmt(B.btu)} BTU/h`, "", "", ""]);
+    if(B.kg) rows.push(["Weight", `${_dwrkFmt(B.kg, 1)} kg${B.noKg ? ` (${B.noKg} without a weight)` : ""}`, B.maxkg ? _dwrkFmt(B.maxkg) + " kg" : "", B.maxkg ? Math.round(B.kg * 100 / B.maxkg) + "%" : "", B.maxkg ? (B.kg > B.maxkg ? "too heavy" : "OK") : ""]);
+    if(B.deep) rows.push(["Depth", `${B.deep.dep} mm · ${B.deep.q.n || (DW_EQ[B.deep.q.t] || DW_EQ.other).lb}`, B.rd + " mm rack", "", B.deep.dep > B.rd ? "too deep" : B.deep.dep > B.rd - 150 ? "under 150 mm behind" : "OK"]);
+    // v336
+    if(B.S.rearN) rows.push(["Rear", `${B.S.rearN} unit${B.S.rearN === 1 ? "" : "s"} on the rear rails`, "", "", B.S.clash.size ? "front and rear clash" : "OK"]);
+    B.poe.forEach(x => rows.push(["PoE", `${x.name} gives ${_dwrkFmt(x.load, 1)} W${x.est ? " (class maximum)" : ""}`, x.typed ? _dwrkFmt(x.typed) + " W typed" : "", "", x.typed >= x.load / 0.88 ? "OK" : "counted at " + _dwrkFmt(x.load / 0.88) + " W"]));
+    if(B.ups) rows.push(["UPS", `${_dwrkFmt(B.ups.load)} W on ${_dwrkFmt(B.ups.cap)} W${B.ups.n > 1 ? ` (${B.ups.n} units)` : ""}`, _dwrkFmt(B.ups.cap) + " W", Math.round(B.ups.pct) + "%", B.ups.load > B.ups.cap ? "overloaded" : B.ups.pct > 80 ? "above 80%" : "OK"]);
+    if(B.ups && B.ups.min != null) rows.push(["Backup", `about ${_dwrkFmt(B.ups.min)} min at this load`, _dwrkFmt(B.ups.wh) + " Wh", "", "rough: 92% × 80% depth × 80% ageing"]);
+    if(B.cog != null) rows.push(["Balance", `centre of weight at ${Math.round(B.cog * 100)}% of the height`, "55%", "", B.kg >= 40 && B.cog > 0.55 && /^(floor|open2|open4)$/.test(_dwrkRt(r)) ? "top-heavy" : "OK"]);
+    if(B.af) rows.push(["Airflow", Object.keys(DW_RK_AF).filter(k => B.af[k].length).map(k => `${B.af[k].length} ${DW_RK_AF[k].toLowerCase()}`).join(", "), "", "", B.af.fb.length && B.af.bf.length ? "against each other" : "OK"]);
+    if(B.outl) rows.push(["Outlets", `${B.outl.cords} power cords`, `${B.outl.outl} outlets`, B.outl.outl ? Math.round(B.outl.cords * 100 / B.outl.outl) + "%" : "", B.outl.cords > B.outl.outl ? "too few outlets" : "OK"]);
+    B.warn.forEach(w => rows.push(["CHECK", w, "", "", ""]));
+    B.note.forEach(w => rows.push(["NOTE", w, "", "", ""]));
+  });
+  return {w:[0.12, 0.38, 0.14, 0.08, 0.28], rows};
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  3 · PATCHING
+// ═══════════════════════════════════════════════════════════════════════════
+// Every problem with the links, keyed by end point and by link.
+function dwRkChecks(M){
+  const epBad = {}, add = (ep, s) => { (epBad[ep] = epBad[ep] || []).indexOf(s) < 0 && epBad[ep].push(s); };
+  Object.keys(M.at).forEach(ep => {
+    if(M.at[ep].length > _dwrkCap(M, ep)) add(ep, ep.indexOf("D:") === 0 ? "patched twice" : "port used twice");
+    if(M.at[ep].filter(l => _dwrkOther(l, ep).indexOf("D:") === 0).length > 1) add(ep, "two devices on one port");
+  });
+  M.links.forEach(l => [l.a, l.b].forEach(ep => { const X = dwRkEp(M, ep); if(!X.ok) add(ep, X.bad || X.label); }));
+  return epBad;
+}
+function _dwrkRoom(d, it){
+  if(typeof dwRoomOfPt !== "function" || typeof dwItemCenter !== "function") return "";
+  try{ const c = dwItemCenter(it, d), r = dwRoomOfPt(d, c[0], c[1]); return r ? dwRoomLabel(r) : ""; }catch(e){ return ""; }
+}
+// The drawn cable between a device and a rack, if there is one.
+function _dwrkCable(d, it, rack){
+  if(!rack) return null;
+  return (d.cables || []).find(c => (c.from === it.id && c.to === rack.id) || (c.to === it.id && c.from === rack.id)) || null;
+}
+function dwRkPatchRows(d){
+  const M = dwRkModel(d), bad = dwRkChecks(M), rows = [], cab = [], cords = [];
+  M.links.forEach(l => {
+    const A = dwRkEp(M, l.a), B = dwRkEp(M, l.b);
+    if(A.t === "D" || B.t === "D") cab.push(A.t === "D" ? [A, B, l] : [B, A, l]);
+    else cords.push([A, B, l]);
+  });
+  if(cab.length){
+    rows.push({sec:"Horizontal links — device to rack (cable ID = panel port)"});
+    rows.push({hd:["CABLE ID", "DEVICE", "TYPE", "ROOM", "TO PANEL PORT", "PATCH CORD TO", "CABLE", "LENGTH (M)", "CHECK"]});
+    cab.sort((a, b) => _dwrkCmp(a[1].label, b[1].label)).forEach(([D, X]) => {
+      const T = D.it ? dwRkTrace(M, D.it.id) : {}, C = D.it && X.E ? _dwrkCable(d, D.it, X.E.rack) : null, L = C && typeof dwCableLen === "function" ? dwCableLen(C, d) : null;
+      const chk = [].concat(bad[D.ep] || [], bad[X.ep] || []);
+      rows.push([X.ok ? X.label : "", D.label, D.it ? (dwKind(D.it.k) || {}).lb || "" : "", D.it ? _dwrkRoom(d, D.it) : "", X.label,
+        T.sw && T.sw !== X ? T.sw.label : X.E && (X.E.q.t === "switch" || X.E.q.t === "router") ? "(straight to the switch)" : "",
+        C ? (DW_CABLES[C.t] || DW_CABLES.cat6).lb : "", L && L.ok ? Math.ceil(L.total) : "", chk.join("; ") || (T.sw ? "OK" : "no switch port yet")]);
+    });
+  }
+  if(cords.length){
+    rows.push({sec:"Patch cords and trunks — port to port"});
+    rows.push({hd:["FROM", "TO", "", "", "", "", "", "", "CHECK"]});
+    cords.sort((a, b) => _dwrkCmp(a[0].label, b[0].label)).forEach(([A, B]) => rows.push([A.label, B.label, "", "", "", "", "", "", [].concat(bad[A.ep] || [], bad[B.ep] || []).join("; ") || "OK"]));
+  }
+  const loose = M.items.filter(it => dwRkNeedsPort(it) && !(M.at["D:" + it.id] || []).length).sort((a, b) => _dwrkCmp(a.tag, b.tag));
+  if(loose.length && (M.links.length || M.eqList.some(E => E.q.t === "patch"))){
+    rows.push({sec:`Not patched yet (${loose.length})`});
+    rows.push({hd:["DEVICE", "TYPE", "ROOM", "SWITCH FIELD", "PORT FIELD", "", "", "", ""]});
+    loose.forEach(it => rows.push([it.tag || "", (dwKind(it.k) || {}).lb || "", _dwrkRoom(d, it), (it.p || {}).sw || "", (it.p || {}).port || "", "", "", "", ""]));
+  }
+  const pe = M.eqList.filter(E => dwRkPatchable(E.q));
+  if(pe.length && M.links.length){
+    rows.push({sec:"Ports in use"});
+    rows.push({hd:["EQUIPMENT", "TYPE", "PORTS", "USED", "FREE", "", "", "", "CHECK"]});
+    pe.sort((a, b) => _dwrkCmp(a.name, b.name)).forEach(E => {
+      const ids = dwRkPortIds(E.q), u = dwRkUsedPorts(M, E), inPorts = ids.filter(x => u.has(x)).length;
+      rows.push([E.name, (DW_EQ[E.q.t] || DW_EQ.other).lb, ids.length, inPorts, ids.length - inPorts, "", "", "", u.size > inPorts ? "links to ports it does not have" : inPorts === ids.length ? "full" : "OK"]);
+    });
+  }
+  return {w:[0.12, 0.11, 0.12, 0.12, 0.12, 0.12, 0.08, 0.07, 0.14], rows};
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  4 · IP, VLAN, POE, RECORDERS
+// ═══════════════════════════════════════════════════════════════════════════
+function dwRkNet(d){
+  const M = dwRkModel(d), devs = [], ipAt = {};
+  M.items.forEach(it => {
+    const p = it.p || {}, K = dwKind(it.k); if(!K || K.rack) return;
+    if(!p.ip && !dwRkNeedsPort(it)) return;
+    const S = dwRkDevSw(M, it), poe = dwRkPoe(it), nv = K.cam ? dwRkNvrOf(M, it) : null;
+    const D = {it, tag:it.tag || "", lb:K.lb, ip:p.ip || "", vlan:p.vlan || "", S, poe, nv, ch:p.ch != null && p.ch !== "" ? String(p.ch) : "", warn:[]};
+    if(D.ip && !dwRkIpOk(D.ip)) D.warn.push("not a valid IPv4 address");
+    if(D.ip) (ipAt[_dwrkIpHost(D.ip)] = ipAt[_dwrkIpHost(D.ip)] || []).push(D);
+    devs.push(D);
+  });
+  // rack equipment with an address (switches, NVRs, servers …)
+  M.eqList.forEach(E => {
+    if(!E.q.ip) return;
+    const D = {E, tag:E.name, lb:(DW_EQ[E.q.t] || DW_EQ.other).lb, ip:String(E.q.ip), vlan:E.q.vlan || "", S:{name:"", port:""}, poe:{w:0}, warn:[]};
+    if(!dwRkIpOk(D.ip)) D.warn.push("not a valid IPv4 address");
+    (ipAt[_dwrkIpHost(D.ip)] = ipAt[_dwrkIpHost(D.ip)] || []).push(D);
+    devs.push(D);
+  });
+  Object.keys(ipAt).forEach(ip => { if(ipAt[ip].length > 1) ipAt[ip].forEach(D => D.warn.push("same IP as " + ipAt[ip].filter(x => x !== D).map(x => x.tag).join(", "))); });
+  // switch ports and PoE
+  const sws = M.sws.map(s => ({s, devs:[], load:0, est:false, ports:{}, warn:[]}));
+  devs.forEach(D => {
+    if(!D.S || !D.S.sw) return;
+    const X = sws.find(x => x.s === D.S.sw); X.devs.push(D);
+    if(D.poe.w){ X.load += D.poe.w; if(D.poe.est) X.est = true; }
+    if(D.S.port){ const k = String(D.S.port).trim(); (X.ports[k] = X.ports[k] || []).push(D); }
+  });
+  sws.forEach(X => {
+    Object.keys(X.ports).forEach(k => { if(X.ports[k].length > 1){ X.warn.push(`port ${k} given to ${X.ports[k].map(D => D.tag).join(", ")}`); X.ports[k].forEach(D => D.warn.push(`port ${k} of ${X.s.name} shared`)); } });
+    if(X.s.ports && X.devs.length > X.s.ports) X.warn.push(`${X.devs.length} devices on ${X.s.ports} ports`);
+    if(X.s.poe != null && X.load > X.s.poe) X.warn.push(`PoE ${_dwrkFmt(X.load, 1)} W is above the ${X.s.poe} W budget`);
+    else if(X.s.poe && X.load > X.s.poe * 0.8) X.warn.push("PoE above 80% of the budget");
+  });
+  // recorders
+  const nvrs = M.nvrs.map(N => ({N, cams:[], warn:[]}));
+  devs.forEach(D => { if(D.nv && D.nv.N){ nvrs.find(x => x.N === D.nv.N).cams.push(D); } else if(D.nv && D.nv.src === "lost") D.warn.push("its recorder was removed"); });
+  nvrs.forEach(X => {
+    const ch = {};
+    X.cams.forEach(D => { if(D.ch){ (ch[D.ch] = ch[D.ch] || []).push(D); if(X.N.chn && Number(D.ch) > X.N.chn) D.warn.push(`channel ${D.ch} is above the ${X.N.chn} channels`); } });
+    Object.keys(ch).forEach(k => { if(ch[k].length > 1){ X.warn.push(`channel ${k} given to ${ch[k].map(D => D.tag).join(", ")}`); ch[k].forEach(D => D.warn.push("channel " + k + " shared")); } });
+    if(X.N.chn && X.cams.length > X.N.chn) X.warn.push(`${X.cams.length} cameras on ${X.N.chn} channels`);
+  });
+  const dupIp = Object.keys(ipAt).filter(ip => ipAt[ip].length > 1).length, badIp = devs.filter(D => D.ip && !dwRkIpOk(D.ip)).length;
+  return {M, devs, sws, nvrs, dupIp, badIp};
+}
+function dwRkNetRows(d){
+  const N = dwRkNet(d), rows = [];
+  const shown = N.devs.filter(D => D.ip || D.vlan || D.S.name || D.poe.w || D.ch || D.warn.length);
+  if(shown.length){
+    rows.push({sec:"IP addresses, VLANs and switch ports"});
+    rows.push({hd:["TAG", "TYPE", "IP ADDRESS", "VLAN", "SWITCH", "PORT", "POE (W)", "NVR / CH", "CHECK"]});
+    shown.sort((a, b) => (a.ip ? 0 : 1) - (b.ip ? 0 : 1) || _dwrkIpSort(a.ip).localeCompare(_dwrkIpSort(b.ip)) || _dwrkCmp(a.tag, b.tag)).forEach(D => rows.push([D.tag, D.lb, D.ip, D.vlan,
+      D.S.name, D.S.port, D.poe.w ? _dwrkFmt(D.poe.w, 1) + (D.poe.est ? "*" : "") : "", D.nv && D.nv.N ? D.nv.N.name + (D.ch ? " / " + D.ch : "") : D.ch ? "ch " + D.ch : "", D.warn.join("; ") || (D.ip ? "OK" : "")]));
+    if(shown.some(D => D.poe.est)) rows.push(["", "* the IEEE 802.3 class maximum for the device type, until its own figure is typed", "", "", "", "", "", "", ""]);
+  }
+  const sw = N.sws.filter(X => X.devs.length || X.s.poe != null);
+  if(sw.length){
+    rows.push({sec:"Switches — ports and PoE budget"});
+    rows.push({hd:["SWITCH", "PORTS", "DEVICES", "POE DEVICES", "POE LOAD (W)", "BUDGET (W)", "USE", "", "CHECK"]});
+    sw.forEach(X => rows.push([X.s.name, X.s.ports || "", X.devs.length, X.devs.filter(D => D.poe.w).length, X.load ? _dwrkFmt(X.load, 1) + (X.est ? "*" : "") : "",
+      X.s.poe != null ? _dwrkFmt(X.s.poe) : "", X.s.poe ? Math.round(X.load * 100 / X.s.poe) + "%" : "", "", X.warn.join("; ") || (X.s.poe != null ? "OK" : "")]));
+  }
+  if(N.nvrs.length && N.nvrs.some(X => X.cams.length || X.N.chn)){
+    rows.push({sec:"Recorders — channels"});
+    rows.push({hd:["NVR", "CHANNELS", "CAMERAS", "FREE", "", "", "", "", "CHECK"]});
+    N.nvrs.forEach(X => rows.push([X.N.name, X.N.chn || "", X.cams.length, X.N.chn ? Math.max(0, X.N.chn - X.cams.length) : "", "", "", "", "", X.warn.join("; ") || (X.N.chn ? "OK" : "")]));
+  }
+  const vl = {};
+  N.devs.forEach(D => { if(D.vlan){ const v = vl[D.vlan] = vl[D.vlan] || {n:0, nets:new Set()}; v.n++; if(dwRkIpOk(D.ip)) v.nets.add(_dwrkIpHost(D.ip).split(".").slice(0, 3).join(".") + ".x"); } });
+  const vk = Object.keys(vl).sort(_dwrkCmp);
+  if(vk.length){
+    rows.push({sec:"VLANs"});
+    rows.push({hd:["VLAN", "DEVICES", "ADDRESSES", "", "", "", "", "", ""]});
+    vk.forEach(v => rows.push([v, vl[v].n, Array.from(vl[v].nets).sort().join(", "), "", "", "", "", "", ""]));
+  }
+  if(N.dupIp || N.badIp) rows.push(["CHECK", [N.dupIp ? `${N.dupIp} IP address${N.dupIp === 1 ? " is" : "es are"} used twice` : "", N.badIp ? `${N.badIp} not valid` : ""].filter(Boolean).join(" · "), "", "", "", "", "", "", ""]);
+  return {w:[0.11, 0.14, 0.11, 0.06, 0.11, 0.06, 0.07, 0.1, 0.24], rows};
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  5 · ELV SINGLE-LINE DIAGRAMS
+// ═══════════════════════════════════════════════════════════════════════════
+// A tree: root (the head end) → groups → devices. Built from the patching,
+// the device fields and drawn cables.
+function dwElvTrees(d){
+  const M = dwRkModel(d), N = dwRkNet(d), trees = [], sysC = s => (DW_SYS[s] || {}).c || DW_NAVY;
+  const byTag = (a, b) => _dwrkCmp(a.tag, b.tag), K = it => dwKind(it.k) || {};
+  const grp = (list, keyOf, lbOf) => { const g = {}, order = []; list.forEach(x => { const k = keyOf(x); if(!g[k]){ g[k] = []; order.push(k); } g[k].push(x); }); return order.sort(_dwrkCmp).map(k => ({k, lb:lbOf(k, g[k]), list:g[k]})); };
+  // CCTV: recorder → switch → cameras
+  const cams = N.devs.filter(D => D.it && K(D.it).cam);
+  if(cams.length){
+    const heads = N.nvrs.map(X => ({N:X.N, list:X.cams, warn:X.warn})).filter(x => x.list.length);
+    const none = cams.filter(D => !(D.nv && D.nv.N));
+    if(none.length) heads.push({N:null, list:none, warn:[]});
+    heads.forEach(H => trees.push({sys:"cctv", c:sysC("cctv"), title:"CCTV",
+      root:{lb:H.N ? H.N.name : "No recorder set", sub:H.N ? `Recorder${H.N.chn ? " · " + H.N.chn + " ch" : ""} · ${H.list.length} camera${H.list.length === 1 ? "" : "s"}` : "Choose the NVR in each camera", warn:H.warn.join("; ")},
+      groups:grp(H.list, D => D.S.name || "~", (k, L) => k === "~" ? "Switch not set" : k).map(G => {
+        const X = N.sws.find(x => x.s.name === G.k);
+        return {lb:G.lb, sub:X ? [X.s.ports ? X.devs.length + " / " + X.s.ports + " ports" : "", X.load ? "PoE " + _dwrkFmt(X.load) + (X.s.poe ? " / " + X.s.poe : "") + " W" : ""].filter(Boolean).join(" · ") : "", warn:X ? X.warn.join("; ") : "",
+          leaves:G.list.sort((a, b) => _dwrkCmp(a.tag, b.tag)).map(D => ({lb:[D.tag, D.ch ? "ch " + D.ch : "", D.ip, D.S.port ? "p " + D.S.port : ""].filter(Boolean).join(" · "), warn:D.warn.length > 0}))};
+      })}));
+  }
+  // Access control: controller → doors → their parts; loose devices
+  const acs = M.items.filter(it => K(it).sys === "acs" && it.k !== "acs_ctrl");
+  if(acs.length){
+    const by = {};
+    acs.forEach(it => { const H = _dwrkHeadOf(M, it, "ctrl", ["acs_ctrl"]); const k = H.h ? H.h.id : "~"; (by[k] = by[k] || []).push(it); });
+    Object.keys(by).sort((a, b) => _dwrkCmp(a === "~" ? "~" : (M.byId[a] || {}).tag, b === "~" ? "~" : (M.byId[b] || {}).tag)).forEach(k => {
+      const h = M.byId[k], L = by[k].sort(byTag), doors = L.filter(it => K(it).door), loose = L.filter(it => !K(it).door), cap = h ? _dwrkNum((h.p || {}).drs) : null;
+      const groups = doors.map(it => ({lb:it.tag + ((it.p || {}).dname ? " · " + it.p.dname : ""), sub:"Door",
+        leaves:typeof dwDoorBom === "function" ? Object.entries(dwDoorBom(it)).map(([kk, n]) => ({lb:(DW_KINDS[kk] || {}).lb + (n > 1 ? " ×" + n : "")})) : []}));
+      if(loose.length) groups.push({lb:doors.length ? "Other devices" : "Devices", sub:"", leaves:loose.map(it => ({lb:[it.tag, K(it).lb].filter(Boolean).join(" · ")}))});
+      trees.push({sys:"acs", c:sysC("acs"), title:"Access control", root:{lb:h ? h.tag : "No controller set", sub:h ? `Door controller${cap ? " · " + cap + " doors" : ""} · ${doors.length} door${doors.length === 1 ? "" : "s"}` : "Choose the controller in each device",
+        warn:cap && doors.length > cap ? `${doors.length} doors on a ${cap}-door controller` : ""}, groups});
+    });
+  }
+  // Fire alarm and intrusion: panel → loop / zone → devices
+  [["fa", "fa_panel", "loop", "Fire alarm", "Loop", "lpn"], ["ids", "ids_panel", "z", "Intrusion", "Zone", ""]].forEach(([sys, pk, gk, title, glb, capK]) => {
+    const devs = M.items.filter(it => K(it).sys === sys && it.k !== pk);
+    if(!devs.length) return;
+    const by = {};
+    devs.forEach(it => { const H = _dwrkHeadOf(M, it, "pnl", [pk]); const k = H.h ? H.h.id : "~"; (by[k] = by[k] || []).push(it); });
+    Object.keys(by).forEach(k => {
+      const h = M.byId[k], cap = h && capK ? _dwrkNum((h.p || {})[capK]) : null, warn = [];
+      const groups = grp(by[k], it => String((it.p || {})[gk] || "~"), kk => kk === "~" ? glb + " not set" : glb + " " + kk).map(G => {
+        const addr = {}, L = G.list.slice().sort((a, b) => (Number((a.p || {}).addr) || 1e9) - (Number((b.p || {}).addr) || 1e9) || byTag(a, b));
+        if(sys === "fa") L.forEach(it => { const a = (it.p || {}).addr; if(a != null && a !== "") (addr[a] = addr[a] || []).push(it); });
+        const dup = Object.keys(addr).filter(a => addr[a].length > 1);
+        if(dup.length) warn.push(`${G.lb}: address ${dup.join(", ")} used twice`);
+        if(cap && G.k !== "~" && Number(G.k) > cap) warn.push(`${G.lb} is above the panel's ${cap} loops`);
+        return {lb:G.lb, sub:`${L.length} device${L.length === 1 ? "" : "s"}`, warn:dup.length ? "address used twice" : "",
+          leaves:L.map(it => { const p = it.p || {}; return {lb:[it.tag, sys === "fa" && p.addr != null && p.addr !== "" ? "addr " + p.addr : "", K(it).lb].filter(Boolean).join(" · "), warn:sys === "fa" && addr[p.addr] && addr[p.addr].length > 1}; })};
+      });
+      trees.push({sys, c:sysC(sys), title, root:{lb:h ? h.tag : "No panel set", sub:h ? K(h).lb + (cap ? ` · ${cap} loops` : "") : "Choose the panel in each device", warn:warn.join("; ")}, groups});
+    });
+  });
+  // PA: amplifier → zone → speakers, with the tap load against the rating
+  const pa = M.items.filter(it => K(it).sys === "pa" && it.k !== "pa_amp");
+  if(pa.length){
+    const by = {};
+    pa.forEach(it => { const H = _dwrkHeadOf(M, it, "amp", ["pa_amp"]); const k = H.h ? H.h.id : "~"; (by[k] = by[k] || []).push(it); });
+    Object.keys(by).forEach(k => {
+      const h = M.byId[k], L = by[k], load = L.reduce((a, it) => a + (Number((it.p || {}).tap) || 0), 0), rate = h ? _dwrkNum((h.p || {}).apw) : null;
+      trees.push({sys:"pa", c:sysC("pa"), title:"Public address", root:{lb:h ? h.tag : "No amplifier set", sub:(h ? "Amplifier" + (rate ? " · " + rate + " W" : "") : "Choose the amplifier in each speaker") + (load ? ` · load ${_dwrkFmt(load, 1)} W` : ""),
+        warn:rate && load > rate ? "speaker load above the amplifier" : rate && load > rate * 0.8 ? "load above 80% of the amplifier (keep 20% spare)" : ""},
+        groups:grp(L, it => String((it.p || {}).zone || "~"), kk => kk === "~" ? "Zone not set" : "Zone " + kk).map(G => {
+          const w = G.list.reduce((a, it) => a + (Number((it.p || {}).tap) || 0), 0);
+          return {lb:G.lb, sub:`${G.list.length} item${G.list.length === 1 ? "" : "s"}${w ? " · " + _dwrkFmt(w, 1) + " W" : ""}`, leaves:G.list.sort(byTag).map(it => ({lb:[it.tag, (it.p || {}).tap ? it.p.tap + " W" : "", K(it).lb].filter(Boolean).join(" · ")}))};
+        })});
+    });
+  }
+  // Network between racks: rack → racks fed from it (by the uplink field)
+  const racks = M.racks.filter(r => ((r.p || {}).eq || []).length || (r.p || {}).up);
+  if(racks.length >= 2 || (racks.length && M.sws.some(s => s.E))){
+    const tagN = r => _dwrkNorm(r.tag), upOf = r => { const u = _dwrkNorm((r.p || {}).up); return u ? racks.find(x => x !== r && tagN(x) === u) : null; };
+    const swLine = r => M.sws.filter(s => s.E && s.E.rack === r).map(s => s.name + (s.ports ? ` (${s.ports} ports)` : ""));
+    racks.filter(r => !upOf(r)).sort(byTag).forEach(root => {
+      const kids = racks.filter(r => upOf(r) === root).sort(byTag);
+      const below = r => { const out = [], seen = new Set([root]); const walk = (x, depth) => racks.filter(y => upOf(y) === x && !seen.has(y)).forEach(y => { seen.add(y); out.push("↳ " + y.tag + (depth ? " (via " + x.tag + ")" : "")); walk(y, depth + 1); }); walk(r, 0); return out; };
+      const groups = [{lb:root.tag + " (this rack)", sub:"Core", leaves:swLine(root).map(s => ({lb:s}))}].concat(kids.map(r => ({lb:r.tag, sub:(DW_CABLES[(r.p || {}).upc] || {}).lb || "uplink",
+        leaves:swLine(r).map(s => ({lb:s})).concat(below(r).map(s => ({lb:s})))})));
+      trees.push({sys:"net", c:sysC("net"), title:"Network", root:{lb:root.tag || "Rack", sub:`${kids.length} rack${kids.length === 1 ? "" : "s"} fed from it`}, groups});
+    });
+  }
+  return trees;
+}
+// Pages: trees split into columns, packed side by side while they fit.
+function dwElvPages(d, per){
+  const trees = dwElvTrees(d), Lc = Math.max(5, per - 9), cpp = Math.max(3, Math.floor(((per + 1) * 5.2 + 40) * 1.05 / 42));
+  const pages = [];
+  let cur = [], used = 0;
+  trees.forEach(T => {
+    const cols = [];
+    T.groups.forEach(G => {
+      const n = Math.max(1, Math.ceil(G.leaves.length / Lc));
+      for(let i = 0; i < n; i++) cols.push({G, leaves:G.leaves.slice(i * Lc, (i + 1) * Lc), cont:i > 0});
+    });
+    if(!cols.length) cols.push({G:{lb:"", sub:"", leaves:[]}, leaves:[], cont:false, empty:true});
+    for(let i = 0; i < cols.length; i += cpp){
+      const seg = {T, cols:cols.slice(i, i + cpp), cont:i > 0}, need = seg.cols.length + (used ? 1 : 0);
+      if(used && used + need > cpp){ pages.push(cur); cur = []; used = 0; }
+      used += seg.cols.length + (cur.length ? 1 : 0); cur.push(seg);
+    }
+  });
+  if(cur.length) pages.push(cur);
+  return pages;
+}
+function dwElvPaint(P, d, chunk, A, f){
+  const units = chunk.reduce((a, s, i) => a + s.cols.length + (i ? 1 : 0), 0);
+  const colW = Math.min(44 * f, (A.w - 8) / Math.max(units, 1)), bw = colW * 0.88, x0 = A.x + 4;
+  const top = A.y + A.h - 16 * f, rbh = 9 * f, gbh = 8.5 * f, lp = 5.2 * f, lh = 4.2 * f, sz = Math.min(1.9 * f, bw / 14);
+  const box = (x, y, w, h, c, fill, lb, sub, warn, bold) => {
+    P.style({stroke:c, fill, lw:0.3}); P.path([[x, y - h, x + w, y - h, x + w, y, x, y]], true);
+    P.text(dwFitText(lb || "", w - 2, sz * (bold ? 1.12 : 1), true), x + w / 2, y - h * (sub || warn ? 0.36 : 0.52), {size:sz * (bold ? 1.12 : 1), bold:true, al:"c", va:"m", color:DW_INK});
+    if(sub || warn) P.text(dwFitText(warn ? "⚠ " + warn : sub, w - 2, sz * 0.82, false), x + w / 2, y - h * 0.74, {size:sz * 0.82, al:"c", va:"m", color:warn ? "#B45309" : DW_MUTE});
+  };
+  let ux = 0;
+  chunk.forEach((seg, si) => {
+    if(si) ux += 1;
+    const T = seg.T, sx = x0 + ux * colW, sw = seg.cols.length * colW;
+    P.text(dwFitText((T.title + (seg.cont ? " (continued)" : "")).toUpperCase(), sw - 2, 2.2 * f, true), sx + 1, top + 3.2 * f, {size:2.2 * f, bold:true, color:T.c});
+    const rw = Math.min(sw - colW * 0.12, Math.max(bw, 60 * f)), rx = sx + (sw - rw) / 2;
+    box(rx, top, rw, rbh, T.c, dwHexMix(T.c, 0.82), T.root.lb, T.root.sub, T.root.warn, true);
+    const gy = top - rbh - 9 * f, busY = top - rbh - 4.5 * f;
+    const cxs = seg.cols.map((c, i) => sx + i * colW + bw / 2);
+    P.style({stroke:T.c, lw:0.35});
+    P.path([[rx + rw / 2, top - rbh, rx + rw / 2, busY]], false);
+    if(cxs.length > 1) P.path([[cxs[0], busY, cxs[cxs.length - 1], busY]], false);
+    seg.cols.forEach((C, i) => {
+      const gx = sx + i * colW;
+      if(C.empty) return;
+      P.style({stroke:T.c, lw:0.35}); P.path([[cxs[i], busY, cxs[i], gy]], false);
+      box(gx, gy, bw, gbh, T.c, dwHexMix(T.c, 0.92), C.G.lb + (C.cont ? " (cont.)" : ""), C.cont ? "" : C.G.sub, C.cont ? "" : C.G.warn, false);
+      const bx = gx + 2 * f;
+      let y = gy - gbh - 1.4 * f;
+      if(C.leaves.length){ P.style({stroke:"#90A4AE", lw:0.2}); P.path([[bx, gy - gbh, bx, y - (C.leaves.length - 1) * lp - lh / 2]], false); }
+      C.leaves.forEach(L => {
+        const ly = y - lh / 2;
+        P.style({stroke:"#90A4AE", lw:0.2}); P.path([[bx, ly, bx + 1.6 * f, ly]], false);
+        P.style({stroke:L.warn ? "#E65100" : "#B0BAC6", fill:"#FFFFFF", lw:0.15}); P.path([[bx + 1.6 * f, y - lh, gx + bw, y - lh, gx + bw, y, bx + 1.6 * f, y]], true);
+        P.text(dwFitText(L.lb, gx + bw - bx - 2.6 * f, sz * 0.9, false), bx + 2.2 * f, ly, {size:sz * 0.9, va:"m", color:L.warn ? "#B45309" : DW_INK});
+        y -= lp;
+      });
+    });
+    ux += seg.cols.length;
+  });
+  P.text("Drawn from the drawing: the patching, the device fields (recorder, controller, panel, amplifier, loop, zone) and drawn cables.", x0, A.y + 4 * f, {size:1.7 * f, color:DW_MUTE});
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  SHEETS (PDF, preview), EXCEL, MENU
+// ═══════════════════════════════════════════════════════════════════════════
+// Registered with the MEP sheets so the export panel, the PDF and the preview
+// treat them alike. "off": not ticked in the export panel until chosen, so an
+// existing drawing's PDF keeps the pages it had.
+if(typeof DW_MEP_SHEETS !== "undefined"){
+  DW_MEP_SHEETS.rkb  = {lb:"Rack budget and space",           table:true, ck:"Rack budget and space", off:true};
+  DW_MEP_SHEETS.ptch = {lb:"Patching and cable schedule",     table:true, ck:"Patching and cable schedule", off:true};
+  DW_MEP_SHEETS.ipt  = {lb:"IP, VLAN, PoE and NVR channels",  table:true, ck:"IP, VLAN, PoE and NVR channels", off:true};
+  DW_MEP_SHEETS.elv  = {lb:"ELV single-line diagrams",        ck:"ELV single-line diagrams", off:true};
+  DW_MEP_SHEETS.lbl  = {lb:"Cable and equipment labels",      ck:"Cable and equipment labels", off:true};      // v336
+}
+const DW_RK_KINDS = ["rkb", "ptch", "ipt", "elv", "lbl"];
+function dwRkSheetPages(d, kind, per){
+  if(kind === "rkb") return dwMepChunks(dwRkBudgetRows(d).rows, per);
+  if(kind === "ptch") return dwMepChunks(dwRkPatchRows(d).rows, per);
+  if(kind === "ipt") return dwMepChunks(dwRkNetRows(d).rows, per);
+  if(kind === "elv") return dwElvPages(d, per);
+  if(kind === "lbl"){ const L = dwRkLabelList(d), n = 4 * Math.max(1, Math.floor((per - 1) / 2)), out = []; for(let i = 0; i < L.length; i += n) out.push(L.slice(i, i + n)); return out; }
+  return typeof dwCbSheetPages === "function" ? dwCbSheetPages(d, kind, per) : [];      // v313
+}
+function dwRkPaint(P, d, kind, chunk, A, f){
+  if(kind === "rkb") dwMepTable(P, dwRkBudgetRows(d).w, chunk, A, f);
+  else if(kind === "ptch") dwMepTable(P, dwRkPatchRows(d).w, chunk, A, f);
+  else if(kind === "ipt") dwMepTable(P, dwRkNetRows(d).w, chunk, A, f);
+  else if(kind === "elv") dwElvPaint(P, d, chunk, A, f);
+  else if(kind === "lbl") dwRkLabelPaint(P, chunk, A, f);
+  else if(typeof dwCbPaint === "function") dwCbPaint(P, d, kind, chunk, A, f);           // v313
+}
+function dwRkEmptyNote(kind){
+  return {rkb:"No rack has equipment yet. Open a rack's elevation and add what goes in it.",
+    ptch:"Nothing is patched yet. Open a rack, tap ⇄ Ports on a patch panel or switch, or use the actions below.",
+    ipt:"No device has an IP address, a switch or a recorder yet.",
+    elv:"No CCTV, access, fire alarm, PA, intrusion or racks on this drawing yet.",
+    lbl:"No rack equipment or patching yet, so there are no labels to print."}[kind] || (typeof dwCbEmptyNote === "function" ? dwCbEmptyNote(kind) : "");
+}
+// Preview with the actions for that sheet.
+window.dwRkSheetOpen = function(kind){
+  const E = _dwE; if(!E || DW_RK_KINDS.indexOf(kind) < 0) return;
+  const d = E.d, list = dwRkSheetPages(d, kind, dwMepPer(d, "A3")), ed = E.canEdit;
+  const P = new DwSvg();
+  if(list.length) dwComposeExtra(P, d, kind, list[0], {paper:"A3", sheet:`1 / ${list.length}`});
+  const acts = !ed ? [] : kind === "rkb" ? [["dwRkBlankAll()", "Fill free U with blanking panels"]]
+    : kind === "ptch" ? [["dwRkAutoCords()", "Connect patch panels to switches, port by port"], ["dwRkAutoPatch()", "Patch unpatched devices to free panel ports"], ["dwRkWriteSw()", "Write switch and port into the devices"]]
+    : kind === "ipt" ? [["dwRkAutoCh()", "Number NVR channels"], ["dwRkFillIp()", "Fill missing IP addresses…"]] : [];
+  dwSheet(`${dwSheetHead(DW_MEP_SHEETS[kind].lb, list.length > 1 ? `${list.length} sheets at A3 — the first one here` : dwTitleOf(d))}
+  <div class="dw-body">${list.length ? `<div class="dw-mep-prev">${P.end({px:1200, cls:"dw-prev"})}</div>` : `<div class="dw-note">${_dwEsc(dwRkEmptyNote(kind))}</div>`}
+  ${acts.length ? `<div class="dw-acts" style="flex-wrap:wrap">${acts.map(a => `<button type="button" class="btn btn-sm btn-secondary" onclick="${a[0]}">${_dwEsc(a[1])}</button>`).join("")}</div>` : ""}</div>
+  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Close</button>${list.length ? `<button class="btn btn-primary" onclick="dwMepSheetPdf('${kind}')">⬇ PDF</button>` : ""}</div>`, {wide:true});
+};
+function dwRkMenuItems(d, ed){
+  const M = dwRkModel(d), out = [], filled = M.racks.filter(r => ((r.p || {}).eq || []).length).length;
+  const net = (d.items || []).some(it => (it.p || {}).ip || dwRkNeedsPort(it));
+  if(filled) out.push({v:"rk_rkb", label:`▤ Rack budget — power, heat, weight, U space (${filled})`});
+  if(M.links.length || (ed && filled && net)) out.push({v:"rk_ptch", label:`⇄ Patching and cable schedule${M.links.length ? " (" + M.links.length + ")" : ""}`});
+  if(net) out.push({v:"rk_ipt", label:"⌗ IP, VLAN, PoE and NVR channels"});
+  if(dwElvTrees(d).length) out.push({v:"rk_elv", label:"⚡ ELV single-line diagrams"});
+  if(filled){ const nL = dwRkLabelList(d).length; if(nL) out.push({v:"rk_lbl", label:`🏷 Cable and equipment labels to print (${nL})`}); }
+  return out;
+}
+function dwRkMenuDo(v){
+  if(!/^rk_/.test(v || "")) return false;
+  dwRkSheetOpen(v.slice(3));
+  return true;
+}
+// Excel: added after the MEP sheets.
+function dwRkSheets(d, sheet){
+  const M = dwRkModel(d);
+  let N0 = null; try{ N0 = dwRkNet(d); }catch(e){}
+  // v336: the planner's columns are added after "Check", so the old columns keep their place
+  sheet("Rack budget", "Racks: space, power, heat, weight, depth, UPS, balance, airflow", ["Rack", "U", "U used", "U free", "Free U", "Power (W)", "Design kW", "PDU A needs (W)", "PDU A kW", "PDU B needs (W)", "PDU B kW", "Heat (BTU/h)", "Weight (kg)", "Max load (kg)", "Deepest (mm)", "Rack depth (mm)", "Check",
+    "Rear units", "UPS load (W)", "UPS rating (W)", "UPS load %", "Backup (min, rough)", "Centre of weight (% of height)", "Airflow", "Power cords", "PDU outlets", "Notes"],
+    M.racks.filter(r => ((r.p || {}).eq || []).length).map(r => { const B = dwRkBudget(r, d, N0);
+      return [r.tag || "", B.S.U, B.S.used, B.S.freeU, _dwrkRanges(B.S.free), B.W ? Math.round(B.W) : "", B.kw || "", B.W ? Math.round(B.needA) : "", B.pa != null ? B.pa : "", B.W ? Math.round(B.needB) : "", B.pb != null ? B.pb : "",
+        B.W ? Math.round(B.btu) : "", B.kg ? dwRound(B.kg, 1) : "", B.maxkg || "", B.deep ? B.deep.dep : "", B.rd, B.warn.join("; "),
+        B.S.rearN || "", B.ups ? Math.round(B.ups.load) : "", B.ups ? Math.round(B.ups.cap) : "", B.ups ? Math.round(B.ups.pct) : "", B.ups && B.ups.min != null ? Math.round(B.ups.min) : "",
+        B.cog != null ? Math.round(B.cog * 100) : "", B.af ? Object.keys(DW_RK_AF).filter(k => B.af[k].length).map(k => `${B.af[k].length} ${DW_RK_AF[k].toLowerCase()}`).join(", ") : "",
+        B.outl ? B.outl.cords : "", B.outl ? B.outl.outl : "", B.note.join("; ")]; }));
+  const bad = dwRkChecks(M), pr = [];
+  M.links.forEach(l => {
+    const A = dwRkEp(M, l.a), B = dwRkEp(M, l.b), D = A.t === "D" ? A : B.t === "D" ? B : null, X = D === A ? B : D === B ? A : null;
+    if(D){ const T = D.it ? dwRkTrace(M, D.it.id) : {}, C = D.it && X.E ? _dwrkCable(d, D.it, X.E.rack) : null, L = C && typeof dwCableLen === "function" ? dwCableLen(C, d) : null;
+      pr.push([X.ok ? X.label : "", D.label, D.it ? (dwKind(D.it.k) || {}).lb : "", D.it ? _dwrkRoom(d, D.it) : "", X.label, T.sw ? T.sw.E.name : "", T.sw ? T.sw.port : "", C ? (DW_CABLES[C.t] || DW_CABLES.cat6).lb : "", L && L.ok ? Math.ceil(L.total) : "", [].concat(bad[D.ep] || [], bad[X.ep] || []).join("; ")]); }
+    else pr.push(["", "", "Patch cord / trunk", "", A.label + " ↔ " + B.label, "", "", "", "", [].concat(bad[A.ep] || [], bad[B.ep] || []).join("; ")]);
+  });
+  sheet("Patching", "Patching: horizontal links (cable ID = panel port) and patch cords", ["Cable ID", "Device", "Type", "Room", "Panel port", "Switch", "Switch port", "Cable", "Length (m)", "Check"], pr.sort((a, b) => _dwrkCmp(a[0] || a[4], b[0] || b[4])));
+  const pm = [];
+  M.eqList.filter(E => dwRkPatchable(E.q)).forEach(E => dwRkPortIds(E.q).forEach(port => {
+    const ep = dwRkEpKey(E, port), L = M.at[ep] || [];
+    pm.push([E.rack.tag || "", E.name, (DW_EQ[E.q.t] || DW_EQ.other).lb, port, dwRkLabel(E, port), L.map(l => dwRkEp(M, _dwrkOther(l, ep)).label).join(", "), (bad[ep] || []).join("; ")]);
+  }));
+  if(M.links.length) sheet("Port map", "Every port of the patch panels and switches", ["Rack", "Equipment", "Type", "Port", "Label", "Connected to", "Check"], pm);
+  const N = dwRkNet(d);
+  sheet("Network", "IP, VLAN, switch port, PoE and NVR channel", ["Tag", "Type", "IP address", "VLAN", "Switch", "Port", "From", "PoE (W)", "PoE figure", "NVR", "Channel", "Check"],
+    N.devs.filter(D => D.ip || D.vlan || D.S.name || D.poe.w || D.ch).sort((a, b) => _dwrkIpSort(a.ip).localeCompare(_dwrkIpSort(b.ip)) || _dwrkCmp(a.tag, b.tag)).map(D => [D.tag, D.lb, D.ip, D.vlan, D.S.name, D.S.port,
+      D.S.src === "patch" ? "patching" : D.S.src === "field" ? "device field" : "", D.poe.w ? dwRound(D.poe.w, 1) : "", D.poe.w ? (D.poe.est ? "class maximum (" + D.poe.std + ")" : "entered") : "", D.nv && D.nv.N ? D.nv.N.name : "", D.ch, D.warn.join("; ")]));
+  sheet("PoE budget", "Switches: ports and PoE budget", ["Switch", "Ports", "Devices", "PoE devices", "PoE load (W)", "Budget (W)", "Use %", "Check"],
+    N.sws.filter(X => X.devs.length || X.s.poe != null).map(X => [X.s.name, X.s.ports || "", X.devs.length, X.devs.filter(D => D.poe.w).length, dwRound(X.load, 1), X.s.poe != null ? X.s.poe : "", X.s.poe ? Math.round(X.load * 100 / X.s.poe) : "", X.warn.join("; ")]));
+  const nc = [];
+  N.nvrs.forEach(X => X.cams.slice().sort((a, b) => (Number(a.ch) || 1e9) - (Number(b.ch) || 1e9) || _dwrkCmp(a.tag, b.tag)).forEach(D => nc.push([X.N.name, X.N.chn || "", D.ch, D.tag, D.ip, D.warn.join("; ")])));
+  sheet("NVR channels", "Recorders: which camera on which channel", ["NVR", "Channels", "Channel", "Camera", "IP address", "Check"], nc);
+  const sl = [];
+  dwElvTrees(d).forEach(T => T.groups.forEach(G => (G.leaves.length ? G.leaves : [{lb:""}]).forEach(L => sl.push([T.title, T.root.lb, G.lb, L.lb, [T.root.warn, G.warn].filter(Boolean).join("; ")]))));
+  sheet("ELV single-line", "ELV single-line diagrams as a list", ["System", "Head end", "Group", "Device", "Check"], sl);
+  // v336: the labels to print, one row a label (for a label printer's import)
+  const LL = dwRkLabelList(d);
+  if(LL.length) sheet("Labels to print", "Cable and equipment labels (TIA-606: the same ID at both ends of a cable)", ["Label", "Kind", "Where / to", "Copies"],
+    LL.map(L => [L.id, L.k === "rack" ? "Rack" : L.k === "eq" ? "Equipment" : "Cable", L.sub, 1]));
+}
+// The Labels sheet of the Excel export: every panel port with its label and
+// what it is patched to.
+function dwRkLabelRows(d){
+  const M = dwRkModel(d), out = [];
+  M.eqList.filter(E => E.q.t === "patch" || E.q.t === "odf").forEach(E => dwRkPortIds(E.q).forEach(port => {
+    const ep = dwRkEpKey(E, port);
+    out.push([E.rack.tag || "", E.code, port, dwRkLabel(E, port), (M.at[ep] || []).map(l => dwRkEp(M, _dwrkOther(l, ep)).label).join(", ")]);
+  }));
+  return out;
+}
+
+// v336: labels to print — the rack, each unit, and each cable twice (one at
+// each end, the same ID, TIA-606). A patch cord carries both of its ends.
+function dwRkLabelList(d){
+  const M = dwRkModel(d), out = [];
+  M.racks.filter(r => ((r.p || {}).eq || []).length).slice().sort((a, b) => _dwrkCmp(a.tag, b.tag)).forEach(r => {
+    const p = r.p || {};
+    out.push({k:"rack", id:r.tag || "RACK", sub:`Rack · ${Number(p.u) || 42} U`});
+    M.eqList.filter(E => E.rack === r && E.q.t !== "blank" && E.q.t !== "cm").sort((a, b) => (Number(b.q.u) || 0) - (Number(a.q.u) || 0)).forEach(E =>
+      out.push({k:"eq", id:E.name, sub:`${(DW_EQ[E.q.t] || DW_EQ.other).lb} · U${Number(E.q.u) || 1}${dwRkRear(E.q) ? " rear" : ""}`}));
+  });
+  const cab = [];
+  M.links.forEach(l => {
+    const A = dwRkEp(M, l.a), B = dwRkEp(M, l.b);
+    if(!A.ok || !B.ok) return;
+    const D = A.t === "D" ? A : B.t === "D" ? B : null, X = D === A ? B : D === B ? A : null;
+    if(D && X){ cab.push({k:"cab", id:X.label, sub:`Panel end → ${D.label}`}, {k:"cab", id:X.label, sub:`Device end · ${D.label}`}); }
+    else if(!D){ const id = A.label + " / " + B.label; cab.push({k:"cab", id, sub:"Patch cord · end 1"}, {k:"cab", id, sub:"Patch cord · end 2"}); }
+  });
+  cab.sort((a, b) => _dwrkCmp(a.id, b.id));
+  return out.concat(cab);
+}
+function dwRkLabelPaint(P, chunk, A, f){
+  const x0 = A.x + 4, W = A.w - 8, cols = 4, cw = W / cols, lh = 2 * 5.2 * f;
+  let y = A.y + A.h - 14;
+  P.text("Print at 100%, cut on the dashed lines. A cable has the same ID at both ends (TIA-606).", x0 + 1, y - 3.4 * f, {size:1.8 * f, color:DW_MUTE});
+  y -= 5.2 * f;
+  const col = {rack:DW_NAVY, eq:"#2E7D32", cab:"#1565C0"};
+  (chunk || []).forEach((L, i) => {
+    const cx = x0 + (i % cols) * cw, cy = y - Math.floor(i / cols) * lh;
+    P.style({stroke:"#9AA7B8", lw:0.15, dash:[1, 0.6]}); P.path([[cx + 0.6, cy - lh + 0.6, cx + cw - 0.6, cy - lh + 0.6, cx + cw - 0.6, cy - 0.6, cx + 0.6, cy - 0.6]], true);
+    P.style({fill:col[L.k] || DW_INK, stroke:null}); P.path([[cx + 0.6, cy - lh + 0.6, cx + 0.6 + 1.4 * f, cy - lh + 0.6, cx + 0.6 + 1.4 * f, cy - 0.6, cx + 0.6, cy - 0.6]], true);
+    P.text(dwFitText(String(L.id || ""), cw - 4 * f, 2.6 * f, true), cx + 2.8 * f, cy - 4.2 * f, {size:2.6 * f, bold:true, color:DW_INK});
+    P.text(dwFitText(String(L.sub || ""), cw - 4 * f, 1.6 * f, false), cx + 2.8 * f, cy - 7.8 * f, {size:1.6 * f, color:DW_MUTE});
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  EDITING: rack sheet, port map, device panel, actions
+// ═══════════════════════════════════════════════════════════════════════════
+function _dwrkRack(){ const E = _dwE; return E && E.d.items.find(x => x.id === E.rackId); }
+// Summary line under the rack sheet's title: free U and the budget.
+function dwRkSumHTML(it){
+  const B = dwRkBudget(it, _dwE && _dwE.d), bits = [];
+  if(B.S.free.length) bits.push(`Free: ${_dwEsc(_dwrkRanges(B.S.free))}`);
+  if(B.W) bits.push(`${_dwrkFmt(B.btu)} BTU/h`);
+  if(B.kg) bits.push(`${_dwrkFmt(B.kg, 1)} kg${B.maxkg ? " of " + _dwrkFmt(B.maxkg) : ""}`);
+  if(B.S.rearN) bits.push(`${B.S.rearN} on the rear rails`);                                   // v336
+  if(B.ups) bits.push(`UPS ${Math.round(B.ups.pct)}%${B.ups.min != null ? ", about " + _dwrkFmt(B.ups.min) + " min" : ""}`);
+  const w = B.warn.filter(x => !/overlap|outside the/.test(x));
+  return (bits.length ? `<div>${bits.join(" · ")}</div>` : "") + w.map(x => `<div style="color:var(--danger)">⚠ ${_dwEsc(x)}</div>`).join("")
+    + B.note.map(x => `<div>ⓘ ${_dwEsc(x)}</div>`).join("");
+}
+// The rack's own fields and actions, under the equipment list.
+function dwRkRackToolsHTML(it, ed){
+  const p = it.p || {}, B = dwRkBudget(it, _dwE && _dwE.d);
+  return `${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCatAdd()">+ From the catalogue (typical figures)</button> ` : ""}<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCopyText()">📋 Copy the rack as text</button>
+    <div class="dw-sh" style="margin-top:12px">Budget</div>
+    <div class="dw-2"><div><label class="dw-lbl">Max load (kg)</label><input type="number" min="0" inputmode="decimal" value="${_dwEsc(p.maxkg == null ? "" : p.maxkg)}" ${ed ? `onchange="dwRkRackSet('maxkg',this.value)"` : "disabled"} placeholder="e.g. 800"></div>
+    <div><label class="dw-lbl">Design kW</label><input type="number" min="0" step="any" inputmode="decimal" value="${_dwEsc(p.kw == null ? "" : p.kw)}" ${ed ? `onchange="dwRkRackSet('kw',this.value)"` : "disabled"}></div></div>
+    ${ed && B.S.freeF.length ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkBlank()">Fill ${B.S.freeFU} free U with blanking panels</button>` : ""}`;
+}
+window.dwRkRackSet = function(k, v){
+  const it = _dwrkRack(); if(!it || !_dwE.canEdit) return;
+  dwEdBegin();
+  const n = _dwrkNum(v); it.p = it.p || {};
+  if(n == null || n < 0) delete it.p[k]; else it.p[k] = n;
+  dwEdChanged({noRender:true}); dwRackPaint();
+};
+// Extra fields of one unit, folded away so the row stays short on a phone.
+function dwRkEqMoreHTML(it, q, i, ed){
+  const t = q.t, inp = (k, lb, type, ph) => `<label>${lb}<input ${type === "number" ? `type="number" min="0" step="any" inputmode="decimal"` : ""} value="${_dwEsc(q[k] == null ? "" : q[k])}" placeholder="${_dwEsc(ph || "")}" ${ed ? `onchange="dwRkEqSet(${i},'${k}',this.value,${type === "number" ? 1 : 0})"` : "disabled"}></label>`;
+  const f = [];
+  if(t === "switch" || t === "router") f.push(inp("sfp", "SFP ports", "number", "0"));
+  if(t === "switch") f.push(inp("poe", "PoE budget (W)", "number", "e.g. 370"));
+  if(t === "nvr") f.push(inp("chn", "Channels", "number", "e.g. 32"));
+  if(t !== "blank" && t !== "cm" && t !== "shelf" && t !== "patch" && t !== "odf") f.push(inp("ip", "IP address", "text", "10.0.0.2"));
+  if(t !== "blank" && t !== "cm") f.push(inp("kg", "Weight (kg)", "number"), inp("dep", "Depth (mm)", "number"));
+  // v336: rear mounting, airflow, UPS rating and battery
+  const sel = (k, lb, opts) => `<label>${lb}<select ${ed ? `onchange="dwRkEqSet(${i},'${k}',this.value,0)"` : "disabled"}>${opts.map(o => `<option value="${o[0]}" ${String(q[k] || "") === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></label>`;
+  f.push(sel("sd", "Mounted on", [["", "Front rails"], ["r", "Rear rails"]]));
+  if(t !== "blank" && t !== "cm" && t !== "shelf" && t !== "patch" && t !== "odf") f.push(sel("af", "Airflow", [["", "Not set"]].concat(Object.keys(DW_RK_AF).map(k => [k, DW_RK_AF[k]]))));
+  if(t === "ups") f.push(inp("va", "Rating (VA)", "number", "e.g. 3000"), inp("wcap", "Rating (W)", "number", "e.g. 2700"), inp("bwh", "Battery (Wh)", "number", "e.g. 860"));
+  if(t !== "blank" && t !== "cm" && t !== "shelf" && t !== "patch" && t !== "odf") f.push(`<label>PSU feed<select ${ed ? `onchange="dwRkEqSet(${i},'pf',this.value,0)"` : "disabled"}>${[["", "Not set"], ["A", "PDU A"], ["B", "PDU B"], ["AB", "A + B (dual)"]].map(o => `<option value="${o[0]}" ${String(q.pf || "") === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></label>`);
+  const ports = dwRkPatchable(q) ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPortsOpen(${jsArg(it.id)},${i})">⇄ Ports</button>` : "";
+  if(!f.length && !ports) return "";
+  return `<details class="dw-eq-m"><summary>More</summary><div class="dw-eq-a">${f.join("")}</div></details>${ports}`;
+}
+window.dwRkEqSet = function(i, k, v, num){
+  const it = _dwrkRack(); if(!it || !_dwE.canEdit || !it.p || !it.p.eq || !it.p.eq[i]) return;
+  dwEdBegin();
+  const q = it.p.eq[i];
+  if(num){ const n = _dwrkNum(v); if(n == null || n < 0) delete q[k]; else q[k] = n; }
+  else { const s = String(v || "").trim(); if(s) q[k] = s; else delete q[k]; }
+  dwEdChanged({noRender:true}); dwRackPaint();
+};
+window.dwRkBlank = function(){
+  const it = _dwrkRack(); if(!it || !_dwE.canEdit) return;
+  const S = dwRkSpace(it); if(!S.freeF.length) return toast("No free U in this rack");
+  dwEdBegin();
+  it.p.eq = it.p.eq || [];
+  S.freeF.forEach(r => it.p.eq.push({id:dwId("q"), u:r[0], h:r[1] - r[0] + 1, n:"", t:"blank", m:"", w:0}));
+  dwEdChanged({noRender:true}); dwRackPaint();
+  saveToast(`${S.freeFU} U filled with blanking panels ✓`);
+};
+window.dwRkBlankAll = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const racks = E.d.items.filter(x => (dwKind(x.k) || {}).rack && ((x.p || {}).eq || []).length);
+  let n = 0;
+  dwEdBegin();
+  racks.forEach(r => { const S = dwRkSpace(r); S.freeF.forEach(x => { r.p.eq.push({id:dwId("q"), u:x[0], h:x[1] - x[0] + 1, n:"", t:"blank", m:"", w:0}); n += x[1] - x[0] + 1; }); });
+  if(!n){ E.undo.pop(); return toast("No free U in any rack"); }
+  dwEdChanged(); dwRkSheetOpen("rkb");
+  saveToast(`${n} U filled with blanking panels ✓`);
+};
+// ── v336: catalogue of typical units ──
+// Typical figures of common models of each kind, rounded; not one maker's
+// datasheet. The model box gets the description, the name stays empty.
+const DW_RK_CAT = [
+  {id:"pp24", g:"Patch panels", lb:"Patch panel 24 × Cat6, 1U", q:{t:"patch", h:1, w:0, kg:1.2, dep:120, ports:24, af:"pa"}},
+  {id:"pp48", g:"Patch panels", lb:"Patch panel 48 × Cat6, 2U", q:{t:"patch", h:2, w:0, kg:2.3, dep:120, ports:48, af:"pa"}},
+  {id:"pp24a", g:"Patch panels", lb:"Patch panel 24 × Cat6A shielded, 1U", q:{t:"patch", h:1, w:0, kg:1.6, dep:150, ports:24, af:"pa"}},
+  {id:"fp24", g:"Patch panels", lb:"Fibre panel 24 × LC duplex, 1U", q:{t:"odf", h:1, w:0, kg:2.5, dep:250, ports:24, af:"pa"}},
+  {id:"fp48", g:"Patch panels", lb:"Fibre panel 48 × LC duplex, 2U", q:{t:"odf", h:2, w:0, kg:4, dep:250, ports:48, af:"pa"}},
+  {id:"sw24", g:"Switches and routers", lb:"Switch 24 × 1G, 4 SFP, no PoE, 1U", q:{t:"switch", h:1, w:35, kg:3, dep:250, ports:24, sfp:4, af:"pa"}},
+  {id:"sw24p", g:"Switches and routers", lb:"Switch 24 × 1G PoE+ (370 W), 4 SFP, 1U", q:{t:"switch", h:1, w:450, kg:4.5, dep:350, ports:24, sfp:4, poe:370, af:"ss"}},
+  {id:"sw48p", g:"Switches and routers", lb:"Switch 48 × 1G PoE+ (740 W), 4 SFP+, 1U", q:{t:"switch", h:1, w:880, kg:6, dep:440, ports:48, sfp:4, poe:740, af:"fb"}},
+  {id:"sw10g", g:"Switches and routers", lb:"Aggregation switch 16 × 10G SFP+, 1U", q:{t:"switch", h:1, w:150, kg:5, dep:400, ports:4, sfp:16, af:"fb"}},
+  {id:"rt1", g:"Switches and routers", lb:"Router / firewall 8 × 1G, 2 SFP, 1U", q:{t:"router", h:1, w:60, kg:4, dep:300, ports:8, sfp:2, af:"fb"}},
+  {id:"nvr32", g:"Recorders and servers", lb:"NVR 32 channels, 8 bays, 2U", q:{t:"nvr", h:2, w:150, kg:12, dep:500, chn:32, af:"fb"}},
+  {id:"nvr64", g:"Recorders and servers", lb:"NVR 64 channels, 16 bays, 3U", q:{t:"nvr", h:3, w:250, kg:20, dep:600, chn:64, af:"fb"}},
+  {id:"srv1", g:"Recorders and servers", lb:"Server 1U", q:{t:"server", h:1, w:350, kg:16, dep:750, af:"fb"}},
+  {id:"srv2", g:"Recorders and servers", lb:"Server 2U", q:{t:"server", h:2, w:500, kg:25, dep:750, af:"fb"}},
+  {id:"st12", g:"Recorders and servers", lb:"Storage 12 bays, 2U", q:{t:"storage", h:2, w:300, kg:25, dep:650, af:"fb"}},
+  {id:"ups15", g:"Power", lb:"UPS 1.5 kVA / 1350 W, 2U", q:{t:"ups", h:2, w:60, kg:25, dep:480, va:1500, wcap:1350, bwh:400, af:"fb"}},
+  {id:"ups3", g:"Power", lb:"UPS 3 kVA / 2700 W, 2U", q:{t:"ups", h:2, w:150, kg:40, dep:650, va:3000, wcap:2700, bwh:860, af:"fb"}},
+  {id:"ups6", g:"Power", lb:"UPS 6 kVA / 5400 W online, 3U", q:{t:"ups", h:3, w:300, kg:60, dep:680, va:6000, wcap:5400, bwh:1000, af:"fb"}},
+  {id:"pdu8", g:"Power", lb:"PDU 8 outlets, 1U", q:{t:"pdu", h:1, w:0, kg:1.5, dep:60, ports:8, af:"pa"}},
+  {id:"pdu12", g:"Power", lb:"PDU 12 outlets with meter, 1U", q:{t:"pdu", h:1, w:5, kg:2, dep:150, ports:12, af:"pa"}},
+  {id:"cm1", g:"Accessories", lb:"Cable manager 1U", q:{t:"cm", h:1, w:0, kg:0.8, dep:80}},
+  {id:"cm2", g:"Accessories", lb:"Cable manager 2U", q:{t:"cm", h:2, w:0, kg:1.5, dep:80}},
+  {id:"sh1", g:"Accessories", lb:"Fixed shelf 1U", q:{t:"shelf", h:1, w:0, kg:3, dep:450}},
+  {id:"sh2", g:"Accessories", lb:"Cantilever shelf 2U", q:{t:"shelf", h:2, w:0, kg:4, dep:350}},
+  {id:"bp1", g:"Accessories", lb:"Blanking panel 1U", q:{t:"blank", h:1, w:0, kg:0.3, dep:20}}
+];
+function _dwrkCatNote(c){
+  const q = c.q, b = [];
+  if(q.w) b.push(q.w + " W"); if(q.kg) b.push(q.kg + " kg"); if(q.dep) b.push(q.dep + " mm deep");
+  if(q.poe) b.push("PoE " + q.poe + " W"); if(q.bwh) b.push(q.bwh + " Wh battery");
+  return b.join(" · ");
+}
+// The lowest U (heavy units) or the highest U where h U are free on the
+// front rails, and a rear unit there, if any, leaves room for the depth.
+function _dwrkFit(rack, S, q){
+  const h = Math.max(1, Number(q.h) || 1), U = S.U, rd = Number((rack.p || {}).d) || 1000, eq = (rack.p || {}).eq || [];
+  const ok = u0 => { for(let k = u0; k < u0 + h; k++){ if(S.occF[k]) return false; if(S.occR[k] && dwRkDepOf(q) + dwRkDepOf(eq[S.occR[k] - 1]) > rd - 100) return false; } return true; };
+  if((Number(q.kg) || 0) >= 15){ for(let u = 1; u + h - 1 <= U; u++) if(ok(u)) return u; }
+  else { for(let u = U - h + 1; u >= 1; u--) if(ok(u)) return u; }
+  return null;
+}
+window.dwRkCatAdd = async function(){
+  const it0 = _dwrkRack(); if(!it0 || !_dwE.canEdit || typeof uiChoose !== "function") return;
+  const groups = DW_RK_CAT.map(c => c.g).filter((g, i, a) => a.indexOf(g) === i);
+  const g = await uiChoose("Typical figures of common models, rounded. Check the watts, weight and depth against the datasheet of the unit you fit.", groups.map(x => ({label:x, v:x})), {title:"Add from the catalogue"});
+  if(!g) return;
+  const id = await uiChoose("", DW_RK_CAT.filter(c => c.g === g).map(c => ({label:c.lb, note:_dwrkCatNote(c), v:c.id})), {title:g});
+  const c = DW_RK_CAT.find(x => x.id === id), it = _dwrkRack();
+  if(!c || !it || !_dwE.canEdit) return;
+  const q = Object.assign({id:dwId("q"), u:1, n:"", m:c.lb}, JSON.parse(JSON.stringify(c.q)), {cat:c.id});
+  const u = _dwrkFit(it, dwRkSpace(it), q);
+  if(u == null) return toast(`No ${q.h} U free on the front of this rack`);
+  q.u = u;
+  dwEdBegin();
+  it.p = it.p || {}; it.p.eq = it.p.eq || [];
+  it.p.eq.push(q);
+  dwEdChanged({noRender:true}); dwRackPaint();
+  saveToast(`${c.lb} added at U${u}${q.h > 1 ? "–" + (u + q.h - 1) : ""} ✓`);
+};
+// ── v336: the rack as plain text (to paste into a chat with Claude, a mail or a
+// rack-as-code tool). Only what is typed on the drawing.
+function dwRkRackText(it, d){
+  const p = it.p || {}, B = dwRkBudget(it, d), L = [];
+  L.push(`Rack ${it.tag || ""}: ${B.S.U} U, ${p.w || 600} × ${B.rd} mm${B.maxkg ? `, max load ${B.maxkg} kg` : ""}${B.kw ? `, design ${B.kw} kW` : ""}`);
+  L.push("Units, top to bottom:");
+  (p.eq || []).slice().sort((a, b) => (Number(b.u) || 0) - (Number(a.u) || 0)).forEach(q => {
+    const u0 = Number(q.u) || 1, h = Math.max(1, Number(q.h) || 1), b = [];
+    b.push(`U${u0}${h > 1 ? "–" + (u0 + h - 1) : ""}`, dwRkRear(q) ? "rear" : "front", (DW_EQ[q.t] || DW_EQ.other).lb);
+    if(q.n) b.push(q.n); if(q.m) b.push(q.m);
+    if(Number(q.w)) b.push(q.w + " W"); if(_dwrkNum(q.kg) != null) b.push(q.kg + " kg"); if(_dwrkNum(q.dep) != null) b.push(q.dep + " mm deep");
+    if(dwRkPortsOf(q)) b.push(dwRkPortsOf(q) + (q.t === "pdu" ? " outlets" : " ports")); if(dwRkSfpOf(q)) b.push(dwRkSfpOf(q) + " SFP");
+    if(_dwrkNum(q.poe) != null) b.push("PoE budget " + q.poe + " W"); if(_dwrkNum(q.chn) != null) b.push(q.chn + " channels");
+    if(_dwrkNum(q.va) != null) b.push(q.va + " VA"); if(_dwrkNum(q.wcap) != null) b.push(q.wcap + " W rating"); if(_dwrkNum(q.bwh) != null) b.push(q.bwh + " Wh battery");
+    if(DW_RK_AF[q.af]) b.push("airflow " + DW_RK_AF[q.af].toLowerCase()); if(q.pf) b.push("feed " + q.pf); if(q.ip) b.push("IP " + q.ip);
+    L.push("- " + b.join(", "));
+  });
+  L.push(`Totals: ${B.S.used} of ${B.S.U} U used, ${_dwrkFmt(B.W)} W, ${_dwrkFmt(B.btu)} BTU/h, ${_dwrkFmt(B.kg, 1)} kg`);
+  B.warn.forEach(w => L.push("Check: " + w));
+  B.note.forEach(w => L.push("Note: " + w));
+  return L.join("\n");
+}
+window.dwRkCopyText = function(){
+  const it = _dwrkRack(); if(!it || typeof copyValue !== "function") return;
+  copyValue(dwRkRackText(it, _dwE.d), "Rack");
+};
+// ── Links ──
+function _dwrkLinks(d){ if(!Array.isArray(d.plinks)) d.plinks = []; return d.plinks; }
+function _dwrkEnsureId(rack, i){ const q = rack.p.eq[i]; if(!q.id) q.id = dwId("q"); return q; }
+function dwRkLink(d, a, b){
+  const L = _dwrkLinks(d), M = dwRkModel(d);
+  if(a === b || L.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a))) return false;
+  const ok = (ep, other) => other.indexOf("D:") === 0 ? dwRkFreeForDev(M, ep) : dwRkFreeForPort(M, ep);
+  if(!ok(a, b) || !ok(b, a)) return false;
+  L.push({id:dwId("l"), a, b});
+  return true;
+}
+function dwRkUnlinkEp(d, ep){ const L = _dwrkLinks(d), n = L.length; d.plinks = L.filter(l => l.a !== ep && l.b !== ep); return n - d.plinks.length; }
+// Port map of one unit: what each port goes to, connect and disconnect.
+window.dwRkPortsOpen = function(rackId, i){
+  const E = _dwE, rack = E && E.d.items.find(x => x.id === rackId); if(!rack || !rack.p || !rack.p.eq || !rack.p.eq[i]) return;
+  E.rkPorts = {rackId, i};
+  const M = dwRkModel(E.d), qid = rack.p.eq[i].id || "#" + i, X = M.eqs[rack.id + ":" + qid], bad = dwRkChecks(M), ed = E.canEdit;
+  const rows = dwRkPortIds(X.q).map(port => {
+    const ep = dwRkEpKey(X, port), L = M.at[ep] || [], to = L.map(l => dwRkEp(M, _dwrkOther(l, ep)).label).join(", "), b = bad[ep];
+    return `<div class="dw-eq dw-port${b ? " bad" : ""}"><b>${_dwEsc(dwRkLabel(X, port))}</b>
+      <span>${to ? _dwEsc(to) : `<span class="dw-note">free</span>`}${b ? ` <span style="color:var(--danger)">⚠ ${_dwEsc(b.join("; "))}</span>` : ""}</span>
+      ${ed ? (dwRkFreeForPort(M, ep) ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPatchPort(${jsArg(ep)})">Connect</button>` : "") + (L.length ? `<button type="button" class="dw-x sm" aria-label="Disconnect" onclick="dwRkUnpatch(${jsArg(ep)})">✕</button>` : "") : ""}</div>`;
+  }).join("");
+  dwSheet(`${dwSheetHead("Ports — " + X.name, `${(DW_EQ[X.q.t] || DW_EQ.other).lb} · ${dwRkPortIds(X.q).length} ports · ${dwRkUsedPorts(M, X).size} in use`)}
+  <div class="dw-body"><div class="dw-note">Labels follow TIA-606: rack-panel:port. A device's cable ID is its panel port.</div>${rows}</div>
+  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwRackOpen(${jsArg(rack.id)})">Back to the rack</button></div>`, {wide:true});
+};
+function _dwrkReopen(){ const E = _dwE; if(E && E.rkPorts) dwRkPortsOpen(E.rkPorts.rackId, E.rkPorts.i); }
+window.dwRkUnpatch = function(ep){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  dwEdBegin();
+  if(!dwRkUnlinkEp(E.d, ep)){ E.undo.pop(); return; }
+  dwEdChanged({noRender:true}); _dwrkReopen();
+};
+// Connect a port: to a device not yet patched, or to a free port of another unit.
+window.dwRkPatchPort = async function(ep){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const M = dwRkModel(E.d), X = dwRkEp(M, ep); if(!X.E) return;
+  const devs = dwRkFreeForDev(M, ep) ? M.items.filter(it => dwRkNeedsPort(it) && !(M.at["D:" + it.id] || []).length).sort((a, b) => _dwrkCmp(a.tag, b.tag)) : [];
+  const others = M.eqList.filter(Q => Q !== X.E && dwRkPatchable(Q.q) && dwRkPortIds(Q.q).some(pt => dwRkFreeForPort(M, dwRkEpKey(Q, pt))));
+  const list = devs.map(it => ({v:"D:" + it.id, label:`${it.tag || "—"} · ${(dwKind(it.k) || {}).lb || ""}`}))
+    .concat(others.map(Q => ({v:"Q:" + Q.key, label:`⇄ A port of ${Q.name} (${(DW_EQ[Q.q.t] || DW_EQ.other).lb})`})));
+  if(!list.length) return toast("Nothing free to connect");
+  const v = await uiChoose("Connect " + X.label, list, {title:"Connect to"});
+  if(!v) return;
+  let to = v;
+  if(v.indexOf("Q:") === 0){
+    const Q = M.eqs[v.slice(2)]; if(!Q) return;
+    const free = dwRkPortIds(Q.q).filter(pt => dwRkFreeForPort(M, dwRkEpKey(Q, pt)));
+    const pt = await uiChoose("Which port of " + Q.name + "?", free.map(pt => ({v:pt, label:dwRkLabel(Q, pt)})), {title:"Port"});
+    if(!pt) return;
+    to = dwRkEpKey(Q, pt);
+  }
+  dwEdBegin();
+  // a unit with no id gets one now (the port key needs it)
+  [ep, to].forEach(e => { const s = e.split(":"); if(s[0] === "E" && s[2].indexOf("#") === 0){ const r = E.d.items.find(x => x.id === s[1]); if(r) _dwrkEnsureId(r, Number(s[2].slice(1))); } });
+  const fix = e => { const s = e.split(":"); if(s[0] !== "E" || s[2].indexOf("#") !== 0) return e; const r = E.d.items.find(x => x.id === s[1]); return "E:" + s[1] + ":" + r.p.eq[Number(s[2].slice(1))].id + ":" + s.slice(3).join(":"); };
+  if(!dwRkLink(E.d, fix(ep), fix(to))){ E.undo.pop(); return toast("One of the two has no room for another connection"); }
+  dwEdChanged({noRender:true}); _dwrkReopen();
+};
+// Device panel: patch from the device side.
+window.dwRkPatchDev = async function(id){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const M = dwRkModel(E.d), it = M.byId[id]; if(!it) return;
+  const units = M.eqList.filter(Q => dwRkPatchable(Q.q) && dwRkPortIds(Q.q).some(pt => dwRkFreeForDev(M, dwRkEpKey(Q, pt))));
+  if(!units.length) return toast("No free port: add a patch panel or a switch to a rack first");
+  const k = units.length === 1 ? units[0].key : await uiChoose("Patch " + (it.tag || "the device"), units.map(Q => ({v:Q.key, label:`${Q.name} · ${(DW_EQ[Q.q.t] || DW_EQ.other).lb}`})), {title:"Which panel or switch?"});
+  const Q = M.eqs[k]; if(!Q) return;
+  const free = dwRkPortIds(Q.q).filter(pt => dwRkFreeForDev(M, dwRkEpKey(Q, pt)));
+  const pt = await uiChoose("Which port of " + Q.name + "?", free.map(p2 => ({v:p2, label:dwRkLabel(Q, p2)})), {title:"Port"});
+  if(!pt) return;
+  dwEdBegin();
+  if(!Q.q.id) _dwrkEnsureId(Q.rack, Q.i);
+  if(!dwRkLink(E.d, "D:" + id, "E:" + Q.rack.id + ":" + Q.q.id + ":" + pt)){ E.undo.pop(); return toast("Already patched"); }
+  dwEdChanged(); dwEdPanel();
+};
+window.dwRkUnpatchDev = function(id){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  dwEdBegin();
+  if(!dwRkUnlinkEp(E.d, "D:" + id)){ E.undo.pop(); return; }
+  dwEdChanged(); dwEdPanel();
+};
+// ── Actions (each one is one Undo) ──
+// Patch panel ports to switch ports in order: PP1 1..n → SW1, then on.
+window.dwRkAutoCords = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  dwEdBegin();
+  let n = 0;
+  E.d.items.filter(x => (dwKind(x.k) || {}).rack).forEach(r => {
+    (r.p.eq || []).forEach((q, i) => { if(dwRkPatchable(q) && !q.id) _dwrkEnsureId(r, i); });
+    const M = dwRkModel(E.d), mine = M.eqList.filter(Q => Q.rack.id === r.id).sort((a, b) => (Number(b.q.u) || 0) - (Number(a.q.u) || 0));
+    const copper = Q => dwRkPortIds(Q.q).filter(pt => /^\d+$/.test(pt)).map(pt => dwRkEpKey(Q, pt));
+    const pp = [].concat(...mine.filter(Q => Q.q.t === "patch").map(copper)).filter(ep => dwRkFreeForPort(M, ep) && !(M.at[ep] || []).some(l => _dwrkOther(l, ep).indexOf("E:") === 0));
+    const sw = [].concat(...mine.filter(Q => Q.q.t === "switch").map(copper)).filter(ep => !(M.at[ep] || []).length);
+    for(let k = 0; k < Math.min(pp.length, sw.length); k++){ if(dwRkLink(E.d, pp[k], sw[k])) n++; }
+  });
+  if(!n){ E.undo.pop(); return toast("No free panel port and switch port to pair in the same rack"); }
+  dwEdChanged(); dwRkSheetOpen("ptch");
+  saveToast(`${n} patch cord${n === 1 ? "" : "s"} added ✓`);
+};
+// Devices not patched: to a free panel port in the rack their drawn cable
+// goes to, else the nearest rack with a free panel port.
+window.dwRkAutoPatch = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  dwEdBegin();
+  const d = E.d;
+  d.items.filter(x => (dwKind(x.k) || {}).rack).forEach(r => (r.p.eq || []).forEach((q, i) => { if(q.t === "patch" && !q.id) _dwrkEnsureId(r, i); }));
+  let n = 0;
+  const M0 = dwRkModel(d), devs = M0.items.filter(it => dwRkNeedsPort(it) && !(M0.at["D:" + it.id] || []).length).sort((a, b) => _dwrkCmp(a.tag, b.tag));
+  devs.forEach(it => {
+    const M = dwRkModel(d), c0 = typeof dwItemCenter === "function" ? dwItemCenter(it, d) : [it.x, it.y];
+    const freeIn = r => { for(const Q of M.eqList.filter(Q => Q.rack === r && Q.q.t === "patch").sort((a, b) => (Number(b.q.u) || 0) - (Number(a.q.u) || 0))){ const pt = dwRkPortIds(Q.q).find(p2 => dwRkFreeForDev(M, dwRkEpKey(Q, p2))); if(pt) return dwRkEpKey(Q, pt); } return null; };
+    const cab = (d.cables || []).find(c => (c.from === it.id && M.racks.some(r => r.id === c.to)) || (c.to === it.id && M.racks.some(r => r.id === c.from)));
+    const order = M.racks.slice().sort((a, b) => Math.hypot(a.x - c0[0], a.y - c0[1]) - Math.hypot(b.x - c0[0], b.y - c0[1]));
+    if(cab){ const r = M.byId[cab.from === it.id ? cab.to : cab.from]; order.splice(order.indexOf(r), 1); order.unshift(r); }
+    for(const r of order){ const ep = freeIn(r); if(ep){ if(dwRkLink(d, "D:" + it.id, ep)) n++; break; } }
+  });
+  if(!n){ E.undo.pop(); return toast(devs.length ? "No free patch panel port" : "Every device is already patched"); }
+  dwEdChanged(); dwRkSheetOpen("ptch");
+  saveToast(`${n} device${n === 1 ? "" : "s"} patched ✓${devs.length > n ? " — " + (devs.length - n) + " left without a free port" : ""}`);
+};
+// Switch and Port fields of the devices from the patching. A field someone
+// typed is kept unless it was written here before (p.swa marks that).
+window.dwRkWriteSw = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  dwEdBegin();
+  const M = dwRkModel(E.d);
+  let n = 0, kept = 0;
+  M.items.forEach(it => {
+    const T = dwRkTrace(M, it.id); if(!T.sw) return;
+    const p = it.p = it.p || {}, sw = T.sw.E.name, pt = T.sw.port;
+    if(p.sw === sw && String(p.port || "") === pt) return;
+    if((p.sw || p.port) && !p.swa){ kept++; return; }
+    p.sw = sw; p.port = pt; p.swa = 1; n++;
+  });
+  if(!n){ E.undo.pop(); return toast(kept ? `${kept} device${kept === 1 ? " has" : "s have"} a switch typed in by hand — left as they are` : "Nothing to write: patch devices through to a switch first"); }
+  dwEdChanged(); dwRkSheetOpen("ptch");
+  saveToast(`Switch and port written into ${n} device${n === 1 ? "" : "s"} ✓${kept ? " — " + kept + " typed by hand kept" : ""}`);
+};
+// NVR channels: cameras without one get the next free channel of their NVR.
+window.dwRkAutoCh = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const M = dwRkModel(E.d);
+  if(!M.nvrs.length) return toast("Add an NVR first (on the plan, or in a rack)");
+  dwEdBegin();
+  let n = 0, noNvr = 0;
+  const used = {};
+  M.items.forEach(it => { const p = it.p || {}; if((dwKind(it.k) || {}).cam && p.ch != null && p.ch !== ""){ const N = dwRkNvrOf(M, it).N; if(N) (used[N.key] = used[N.key] || new Set()).add(Number(p.ch)); } });
+  M.items.filter(it => (dwKind(it.k) || {}).cam).sort((a, b) => _dwrkCmp(a.tag, b.tag)).forEach(it => {
+    const p = it.p = it.p || {}; if(p.ch != null && p.ch !== "") return;
+    const N = dwRkNvrOf(M, it).N; if(!N){ noNvr++; return; }
+    const u = used[N.key] = used[N.key] || new Set();
+    let c = 1; while(u.has(c)) c++;
+    u.add(c); p.ch = c; n++;
+  });
+  if(!n){ E.undo.pop(); return toast(noNvr ? `Choose the NVR in ${noNvr} camera${noNvr === 1 ? "" : "s"} first (there is more than one)` : "Every camera already has a channel"); }
+  dwEdChanged(); dwRkSheetOpen("ipt");
+  saveToast(`${n} camera${n === 1 ? "" : "s"} given a channel ✓`);
+};
+// IP addresses in sequence for devices that have none, skipping used ones.
+window.dwRkFillIp = async function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const M = dwRkModel(E.d), want = M.items.filter(it => dwRkNeedsPort(it) && !DW_NO_IP.has(it.k) && !(it.p || {}).ip);
+  if(!want.length) return toast("Every networked device already has an IP address");
+  const sys = Array.from(new Set(want.map(it => dwSysOf(it))));
+  const which = sys.length === 1 ? sys[0] : await uiChoose("Fill IP addresses", sys.map(s => ({v:s, label:`${(DW_SYS[s] || {}).lb || s} (${want.filter(it => dwSysOf(it) === s).length})`})).concat([{v:"_all", label:`All of them (${want.length})`}]), {title:"Which devices?"});
+  if(!which) return;
+  const list = want.filter(it => which === "_all" || dwSysOf(it) === which).sort((a, b) => _dwrkCmp(a.tag, b.tag));
+  const first = await uiPrompt(`First address for ${list.length} device${list.length === 1 ? "" : "s"} (the ones in use are skipped)`, "", {title:"Fill IP addresses", placeholder:"10.0.20.11"});
+  if(first == null) return;
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(first).trim());
+  if(!m || [1, 2, 3, 4].some(i => Number(m[i]) > 255)) return toast("Type an address like 10.0.20.11");
+  const taken = new Set();
+  M.items.forEach(it => { if((it.p || {}).ip) taken.add(_dwrkIpHost(it.p.ip)); });
+  M.eqList.forEach(Q => { if(Q.q.ip) taken.add(_dwrkIpHost(Q.q.ip)); });
+  const base = m.slice(1, 4).join(".");
+  let h = Number(m[4]), n = 0;
+  dwEdBegin();
+  for(const it of list){
+    while(h <= 254 && taken.has(base + "." + h)) h++;
+    if(h > 254) break;
+    it.p = it.p || {}; it.p.ip = base + "." + h; taken.add(it.p.ip); h++; n++;
+  }
+  if(!n){ E.undo.pop(); return toast("No free address left in " + base + ".x"); }
+  dwEdChanged(); dwRkSheetOpen("ipt");
+  saveToast(`${n} IP address${n === 1 ? "" : "es"} filled ✓${list.length > n ? " — " + (list.length - n) + " did not fit in " + base + ".x" : ""}`);
+};
+// ── Device panel section ──
+function dwRkItemHTML(it){
+  const E = _dwE, d = E.d, K = dwKind(it.k), p = it.p || {}, ed = E.canEdit; if(!K) return "";
+  const M = dwRkModel(d), f = [], heads = (kinds, field, none) => {
+    const H = M.items.filter(x => kinds.indexOf(x.k) >= 0).sort((a, b) => _dwrkCmp(a.tag, b.tag));
+    if(!H.length) return "";
+    const R = _dwrkHeadOf(M, it, field, kinds);
+    return _dwSel("p." + field, p[field] || "", [["", R.src === "only" ? `Automatic (${R.h.tag}, the only one)` : R.src === "cable" ? `By the drawn cable (${R.h.tag})` : none]].concat(H.map(h => [h.id, h.tag || "—"])), true);
+  };
+  if(K.cam && M.nvrs.length){
+    const R = dwRkNvrOf(M, it);
+    f.push(_dwFld("Recorder (NVR)", _dwSel("p.nvr", p.nvr || "", [["", R.src === "only" ? `Automatic (${M.nvrs[0].name})` : "Not set"]].concat(M.nvrs.map(N => [N.key, N.name])), true)));
+  }
+  if(K.cam) f.push(_dwFld("NVR channel", _dwInp("p.ch", p.ch, "number")));
+  if(K.sys === "acs" && it.k !== "acs_ctrl"){ const h = heads(["acs_ctrl"], "ctrl", "Not set"); if(h) f.push(_dwFld("Controller", h)); }
+  if(K.sys === "fa" && it.k !== "fa_panel"){ const h = heads(["fa_panel"], "pnl", "Not set"); if(h) f.push(_dwFld("Fire alarm panel", h)); }
+  if(K.sys === "ids" && it.k !== "ids_panel"){ const h = heads(["ids_panel"], "pnl", "Not set"); if(h) f.push(_dwFld("Intrusion panel", h)); }
+  if(K.sys === "pa" && it.k !== "pa_amp"){ const h = heads(["pa_amp"], "amp", "Not set"); if(h) f.push(_dwFld("Amplifier", h)); }
+  if(it.k === "nvr") f.push(_dwFld("Channels", _dwInp("p.chn", p.chn, "number", `placeholder="e.g. 32"`)));
+  if(it.k === "acs_ctrl") f.push(_dwFld("Doors it takes", _dwInp("p.drs", p.drs, "number", `placeholder="e.g. 4"`)));
+  if(it.k === "fa_panel") f.push(_dwFld("Loops", _dwInp("p.lpn", p.lpn, "number")));
+  if(it.k === "pa_amp") f.push(_dwFld("Amplifier power (W)", _dwInp("p.apw", p.apw, "number", `placeholder="e.g. 240"`)));
+  if(it.k === "net_sw"){ f.push(_dwFld("Ports", _dwInp("p.ports", p.ports, "number"))); f.push(_dwFld("PoE budget (W)", _dwInp("p.poeb", p.poeb, "number"))); }
+  if(K.rack) f.push(_dwFld("Max load (kg)", _dwInp("p.maxkg", p.maxkg, "number")));
+  const D = DW_RK_POE[it.k];
+  if(D || (dwRkNeedsPort(it) && !DW_NO_IP.has(it.k) && it.k !== "net_sw")) f.push(_dwFld("PoE (W)", _dwInp("p.poe", p.poe, "number", `placeholder="${D ? D[0] + " — " + D[1] + " maximum" : "0 if not PoE"}"`)));
+  let link = "";
+  if(dwRkNeedsPort(it)){
+    const T = dwRkTrace(M, it.id), bad = dwRkChecks(M)["D:" + it.id];
+    const txt = T.path.length ? T.path.map(X => X.label).join(" → ") : "";
+    link = `<div class="dw-note">${txt ? "Patched: <b>" + _dwEsc(txt) + "</b>" + (T.pp ? ` · cable ID <b>${_dwEsc(T.pp.label)}</b>` : "") : "Not patched to a rack yet"}${bad ? ` <span style="color:var(--danger)">⚠ ${_dwEsc(bad.join("; "))}</span>` : ""}</div>
+      ${ed ? (T.links ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkUnpatchDev(${jsArg(it.id)})">✕ Unpatch</button>` : M.eqList.some(Q => dwRkPatchable(Q.q)) ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPatchDev(${jsArg(it.id)})">⇄ Patch to a rack port</button>` : "") : ""}`;
+  }
+  if(!f.length && !link) return "";
+  return `<div class="dw-sec"><div class="dw-sh">Connections</div>${link}${f.length ? `<div class="dw-grid2">${f.join("")}</div>` : ""}</div>`;
+}
+// When a symbol goes: its links, and fields that pointed at it.
+function dwRkOnItemDelete(d, id){
+  if(Array.isArray(d.plinks)) d.plinks = d.plinks.filter(l => !(l.a === "D:" + id || l.b === "D:" + id || String(l.a).indexOf("E:" + id + ":") === 0 || String(l.b).indexOf("E:" + id + ":") === 0));
+  (d.items || []).forEach(x => {
+    const p = x.p; if(!p) return;
+    ["ctrl", "pnl", "amp"].forEach(k => { if(p[k] === id) delete p[k]; });
+    if(p.nvr === "I:" + id || String(p.nvr || "").indexOf("Q:" + id + ":") === 0){ delete p.nvr; }
+  });
+}
+// When a unit leaves a rack: its links, and cameras recorded on it.
+function dwRkOnEqDelete(d, rackId, q){
+  if(!q || !q.id) return;
+  const pre = "E:" + rackId + ":" + q.id + ":";
+  if(Array.isArray(d.plinks)) d.plinks = d.plinks.filter(l => String(l.a).indexOf(pre) !== 0 && String(l.b).indexOf(pre) !== 0);
+  (d.items || []).forEach(x => { if(x.p && x.p.nvr === "Q:" + rackId + ":" + q.id) delete x.p.nvr; });
+}

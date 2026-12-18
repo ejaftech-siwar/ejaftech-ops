@@ -19,6 +19,135 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v336 — 2026-12-18
+Rack planning and checks in Drawings: front and rear rails, PoE counted in the
+power budget, UPS load and rough backup time, balance, airflow, PDU outlets, a
+cable and equipment labels sheet to print, rack lines in Excel, and a
+catalogue of typical units. Built on v335: needs Firestore rules v70 (from
+v315); v336 changes no rules, adds no library and changes nothing in a saved
+drawing until a new field is used.
+
+### Why
+William asked whether RackArchitect MCP (an open-source "rack as code"
+planner, MIT licence, © 2026 AlexB & RackArchitect MCP Contributors) could
+help with racks in Girêk, and chose to bring its ideas into the app. No code
+was copied; the checks were written for Girêk's own rack data.
+
+### What changed (41-dwg-racks-elv.js unless named)
+1. **Front and rear rails.** A unit can be mounted on the rear rails
+   ("Mounted on" under More). Front and rear units share a U only when their
+   depths fit the rack (rack depth less 100 mm); otherwise both are marked as
+   a clash. Typical depths are used for a unit with no depth typed.
+2. **Rack elevation** (29-dwg-export.js) shows FRONT and REAR side by side
+   when the rack has rear units, the other side's units dashed. A rack with no
+   rear units draws exactly as before. The enclosure views (42) add a REAR
+   VIEW, and the 3D model (34) puts rear units at the back.
+3. **Budget checks** (rack budget sheet, the rack's summary and Excel):
+   - PoE: a switch's power is at least the PoE its cameras draw ÷ 0.88, so a
+     typed 60 W on a switch feeding 370 W of PoE no longer hides the load.
+   - UPS: load against its rating (W, or VA × 0.9), warning above 80 %, and a
+     rough backup time from the battery Wh (new fields Rating VA, Rating W,
+     Battery Wh).
+   - Balance: centre of weight as % of height (warns when a free-standing rack
+     is top-heavy) and heavy units (≥ 25 kg, UPS ≥ 15 kg) above the lower third.
+   - Airflow per unit (front→rear, rear→front, side→side, passive): warns when
+     front→rear and rear→front units share a rack, and on passive units next to
+     each other (hot spot).
+   - PDU outlets against the power cords that need them; a note above 5 kW.
+4. **Labels to print**: a new sheet "Cable and equipment labels" (4 columns,
+   cut lines): the rack, each unit, both ends of each cable and patch cord.
+   Also an Excel sheet "Labels to print".
+5. **Excel**: "Rack budget" gets Rear units, UPS load/rating/%, backup, centre
+   of weight, airflow, power cords, PDU outlets and notes; "Rack contents" gets
+   Side, Airflow, Weight and Depth after the old columns.
+6. **Catalogue**: "+ From the catalogue (typical figures)" adds one of 25
+   typical units (patch panels, switches, NVR/servers, UPS/PDU, accessories)
+   with typical U, watts, weight, depth and ports, placed in the first free
+   U that fits (heavy units from the bottom). These are typical figures, not a
+   maker's data sheet: check against the real model.
+7. **Copy the rack as text**: a plain text list of the rack and its checks.
+8. **Fix**: two units that overlap were counted twice in the "used" units of
+   the rack picture and Excel; now counted once (28-dwg-editor.js,
+   29-dwg-export.js).
+9. **12-exports.js** build `v336`; **sw.js** cache `ejaftech-v336`.
+10. **audit-package.js**: new section 10w runs the rack checks on an old-style
+    drawing and a new one; five new flagship markers.
+
+New optional fields on a rack unit (absent in older drawings, which open and
+draw unchanged): `sd` ("r" = rear rails), `af` (airflow), `va`, `wcap`, `bwh`
+(UPS), `cat` (catalogue item).
+
+### Files touched
+41-dwg-racks-elv.js, 28-dwg-editor.js, 29-dwg-export.js, 34-dwg-models.js,
+42-dwg-enclosures.js, 52-dwg-calc.js, 12-exports.js, sw.js, audit-package.js,
+CHANGELOG.md, README.md, min/ (rebuilt with build-min.js). manifest.json and
+icons/ are unchanged from v335.
+
+### Known limits
+- Not tested in a browser or on a phone; checked with the audit and with
+  scripted runs of the drawing code (old and new drawings, SVG, PDF, DXF and
+  Excel output).
+- Backup time is rough (battery Wh × 0.92 × 0.8 × 0.8 ÷ load); real runtime
+  depends on the UPS model, battery age and temperature.
+- Catalogue and default depths are typical figures.
+
+---
+
+## v335 — 2026-12-17
+Getting Girêk ready to become an Android app (APK). The app icons are now real
+picture files, and the manifest carries what an Android build reads. Built on
+v334: needs Firestore rules v70 (from v315); v335 changes no rules, adds no
+library, adds no saved field and changes no screen.
+
+### Why
+William wants Girêk installed on Android phones as an app (APK). An Android app
+made from a web app (a Trusted Web Activity, built with PWABuilder or
+Bubblewrap) reads the manifest from the live site, and those tools cannot use
+icons written into the manifest as data URIs.
+
+### What changed
+1. **Icon files** in the new `icons/` folder: `girek-192.png`, `girek-512.png`
+   (the same EJAF Technology icon as before), `girek-maskable-192.png` and
+   `girek-maskable-512.png` (the same icon shrunk to 80 % on the same blue, so
+   Android's round or squircle mask never cuts the letters), and
+   `girek-180.png` for the iPhone home screen.
+2. **manifest.json**: icons point at those files; adds `id` (`./index.html`,
+   the same identity the installed app already had, so phones that installed
+   it keep it as the same app), `lang`, `categories` and
+   `prefer_related_applications: false`. start_url, scope, display and colours
+   are unchanged.
+3. **index.html**: the home-screen icon and page icon point at the files
+   (the page is about 9 KB lighter).
+4. **sw.js**: precaches the five icon files; cache `ejaftech-v335`.
+5. **12-exports.js**: build `v335`.
+6. **audit-package.js**: new section 10v checks the icons are files, present,
+   512 px any + maskable, precached, and that id/start_url/scope/display stay.
+
+### Files touched
+manifest.json, index.html, sw.js, 12-exports.js, audit-package.js, CHANGELOG.md,
+README.md, icons/ (new), min/ (banners re-stamped to v335; in min/12-exports.js
+only the three "v334" build strings became "v335" — no module code changed, so
+min/ was re-stamped by script instead of re-running terser).
+
+### Android app (outside this package)
+- The app is served from GitHub Pages at `ejaftech-siwar.github.io/ejaftech-ops/`.
+  Android checks the app/site link at the DOMAIN ROOT:
+  `https://ejaftech-siwar.github.io/.well-known/assetlinks.json`. That needs a
+  second public repository named `ejaftech-siwar.github.io` holding
+  `.well-known/assetlinks.json` and an empty `.nojekyll` file. Without it the
+  app still works, but shows a browser address bar at the top.
+- The APK only opens the live site, so later Girêk versions reach it with the
+  normal "Update now"; a new APK is needed only to change its name, icon or
+  package settings.
+
+### Known limits
+- Not phone-tested. The Android app itself has not been built here (Android
+  build tools are not available on this computer); PWABuilder builds it.
+- No manifest screenshots yet (PWABuilder may suggest them; they are optional
+  for an APK).
+
+---
+
 ## v334 — 2026-12-17
 Each project on a Daily Log entry now has its own block: its hours, its
 Area(s) and Site(s), its project code (or several codes with hours) and its
