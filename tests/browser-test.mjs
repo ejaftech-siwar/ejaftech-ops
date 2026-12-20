@@ -1,4 +1,4 @@
-// Girêk — browser test (v339). Run from the package folder:
+// Girêk — browser test (v339, v340). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -75,6 +75,25 @@ ok(ocOk, "offline-check.html opens (not the app)");
 await page2.close();
 await page.goto(base + "index.html", {waitUntil:"load"}).catch(() => page.goto(base + "index.html", {waitUntil:"load"}));
 await page.waitForSelector("#loginEmail", {timeout:30000}).catch(() => {});
+// v340: one rack in 3D, the drawing set, material requests and the sites map
+const v340 = await page.evaluate(async () => {
+  try{ await loadPart("drawings"); }catch(e){ return {fns:[], err:"drawings part: " + (e && e.message || e)}; }
+  const out = {fns:["dwRk3Make", "dwRk3Pdf", "dwSetPdf", "mrOpen", "sitesMapOpen", "mapKml"].filter(n => typeof window[n] !== "function")};
+  try{
+    const rk = {id:"rk", k:Object.keys(DW_KINDS).find(k => DW_KINDS[k].rack), tag:"RK-1", x:0, y:0, p:{u:42, w:600, d:1000, rt:"floor",
+      eq:[{id:"a", u:42, h:1, t:"patch", n:"PP1", ports:24}, {id:"b", u:40, h:1, t:"switch", n:"SW1", ports:48, sfp:4, w:350}, {id:"c", u:30, h:2, t:"server", n:"SRV1", w:600, dep:750}]}};
+    const d = {id:"t", title:"Test", paper:"A3", items:[rk], walls:[], cables:[], zones:[]};
+    const pdf = await dwRk3Make(rk, d, "pdf", {paper:"A3"});
+    out.pdf = pdf && pdf.data && pdf.data.length > 20000;
+    out.gl = dwRk3CanGL();
+    if(window.THREE){ const glb = await dwRk3Make(rk, d, "glb", {}); out.glb = !!glb && glb.data.size > 10000; }
+    else out.glb = "no three.js (offline)";
+    out.sites = mapSites().length >= 0;
+  }catch(e){ out.err = String(e && e.message || e); }
+  return out;
+});
+ok(!v340.fns.length && !v340.err && v340.pdf, "v340: the rack PDF sheet is built" + (v340.err ? " — " + v340.err : "") + (v340.fns.length ? " (missing: " + v340.fns.join(", ") + ")" : ""));
+ok(v340.glb === true || typeof v340.glb === "string", "v340: the rack GLB is built (" + (v340.glb === true ? "ok" : v340.glb) + ")" + (v340.gl ? ", WebGL here" : ", no WebGL here"));
 for(const mode of ["light", "dark"]){
   const acc = await page.evaluate(m => { document.documentElement.setAttribute("data-theme", m); return typeof ACCENTS !== "undefined" ? ACCENTS.map(a => a.hex) : []; }, mode);
   for(const a of acc){ await page.evaluate(h => { localStorage.setItem("girek-accent", h); if(typeof applyAccent === "function") applyAccent(); }, a).catch(e => errors.push("accent: " + e.message)); }
