@@ -1,0 +1,30 @@
+# Girêk — automatic check on every push to GitHub (v339)
+# Runs the package audit and opens the app in a real browser (Chromium),
+# so a broken file is caught here, before it reaches a phone.
+# Results: GitHub › the repository › Actions. A red ✗ names what failed.
+name: Girêk check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Package audit (syntax, files, versions, simulations)
+        run: node audit-package.js
+      - name: Install the test browser
+        run: |
+          mkdir -p "$RUNNER_TEMP/girek-test" && cd "$RUNNER_TEMP/girek-test"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+      - name: Open the app in the browser
+        run: NODE_PATH="$RUNNER_TEMP/girek-test/node_modules" node tests/browser-test.mjs
