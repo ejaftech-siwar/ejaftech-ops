@@ -1,3 +1,90 @@
+// ═════════════════════════════════════════════════════════════════════════
+//  v339 · BRAND ACCENT — per device, applied before anything is drawn
+//  The navy stays the primary; the accent (EJAF gold unless this phone chose
+//  otherwise) marks the active tab and bottom-bar item, the + button, the gold
+//  text on navy buttons and the focus rings. This block is the first code the
+//  app runs, so the saved accent is on <html> before the first screen is
+//  built (the only thing painted earlier is the loading spinner, which is
+//  navy). A colour picked by hand is never used raw: accentDerive() moves it
+//  until it reads on the navy bars and as a ring on the card in Light, Dark
+//  and Outdoor. theme.css documents the tokens (--brand-acc*). Print, PDF and
+//  report colours never read them.
+// ═════════════════════════════════════════════════════════════════════════
+const ACCENT_DEFAULT = "#C9A84C";
+const ACCENTS = Object.freeze([
+  {id:"gold",     lb:"EJAF gold", hex:"#C9A84C"},
+  {id:"amber",    lb:"Amber",     hex:"#FFB74D"},
+  {id:"sky",      lb:"Sky",       hex:"#4FC3F7"},
+  {id:"teal",     lb:"Teal",      hex:"#5BBCB3"},
+  {id:"lime",     lb:"Lime",      hex:"#AED581"},
+  {id:"coral",    lb:"Coral",     hex:"#FF8A65"},
+  {id:"rose",     lb:"Rose",      hex:"#F48FB1"},
+  {id:"lavender", lb:"Lavender",  hex:"#B6A1DC"},
+]);
+// The surfaces the accent must read on: the navy bars (light theme navy, the
+// lighter dark-theme navy, the bottom bar), the white card, the dark card.
+const _ACC_ON = Object.freeze({navy:["#1B3A6B", "#2A3F63", "#142442"], card:"#FFFFFF", dcard:"#1E293D", ink:"#13284A"});
+function accentNorm(v){
+  const s = String(v == null ? "" : v).trim().replace(/^#?/, "#").toUpperCase();
+  if(/^#[0-9A-F]{6}$/.test(s)) return s;
+  if(/^#[0-9A-F]{3}$/.test(s)) return "#" + s.slice(1).split("").map(c => c + c).join("");
+  return "";
+}
+function _accRgb(h){ const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function _accHexOf(c){ return "#" + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("").toUpperCase(); }
+function _accLum(c){
+  const l = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+}
+function accentContrast(a, b){
+  const x = _accLum(_accRgb(accentNorm(a) || "#000000")), y = _accLum(_accRgb(accentNorm(b) || "#000000"));
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+function _accMix(h, to, t){ const a = _accRgb(h), b = _accRgb(to); return _accHexOf(a.map((v, i) => v + (b[i] - v) * t)); }
+// Step toward white (or black) until every surface clears the ratio.
+function _accReach(h, toward, against, ratio){
+  let c = h;
+  for(let i = 0; i <= 25; i++){
+    if(against.every(bg => accentContrast(c, bg) >= ratio)) return c;
+    c = _accMix(h, toward, Math.min(1, (i + 1) * 0.04));
+  }
+  return c;
+}
+// Every variant the screens use, from one picked colour.
+function accentDerive(hex){
+  const base = accentNorm(hex) || ACCENT_DEFAULT;
+  const acc = _accReach(base, "#FFFFFF", _ACC_ON.navy, 4.5);
+  const on = accentContrast(acc, _ACC_ON.ink) >= accentContrast(acc, "#FFFFFF") ? _ACC_ON.ink : "#FFFFFF";
+  return {
+    acc, on,
+    acc2: _accMix(acc, "#000000", 0.18),
+    hi: _accMix(acc, "#FFFFFF", 0.35),
+    rgb: _accRgb(acc).join(","),
+    lineL: _accReach(acc, "#000000", [_ACC_ON.card], 3.2),
+    lineS: _accReach(acc, "#000000", [_ACC_ON.card], 4.6),
+    lineD: _accReach(acc, "#FFFFFF", [_ACC_ON.dcard], 3.2),
+  };
+}
+function accentPref(){ try{ return accentNorm(localStorage.getItem("girek-accent")); }catch(e){ return ""; } }
+function applyAccent(){
+  try{
+    const st = document.documentElement.style, hex = accentPref();
+    const KEYS = ["--acc", "--acc-2", "--acc-hi", "--acc-rgb", "--acc-on", "--acc-line-l", "--acc-line-s", "--acc-line-d"];
+    if(!hex || hex === ACCENT_DEFAULT){ KEYS.forEach(k => st.removeProperty(k)); return; }
+    const d = accentDerive(hex);
+    [d.acc, d.acc2, d.hi, d.rgb, d.on, d.lineL, d.lineS, d.lineD].forEach((v, i) => st.setProperty(KEYS[i], v));
+  }catch(e){}
+}
+function setAccent(v){
+  const hex = accentNorm(v);
+  if(v && !hex){ try{ toast("⚠ Not a colour — use #RRGGBB"); }catch(e){} return; }
+  try{ if(!hex || hex === ACCENT_DEFAULT) localStorage.removeItem("girek-accent"); else localStorage.setItem("girek-accent", hex); }catch(e){}
+  applyAccent();
+  try{ render(); }catch(e){}
+}
+applyAccent();
+Object.assign(window, {ACCENTS, ACCENT_DEFAULT, accentNorm, accentContrast, accentDerive, accentPref, applyAccent, setAccent});
+
 // ═══════════════════════════════════════════════════════════════════════
 //  CONSTANTS & STATE
 // ═══════════════════════════════════════════════════════════════════════
@@ -912,7 +999,55 @@ window.saveToast = saveToast;
 const DATA_COLORS = Object.freeze({hours:"#2E5FA3", ot:"#E65100", travel:"#2E7D32", perdiem:"#6A1B9A", leave:"#C62828"});
 function dataColor(kind){ return `var(--c-${kind}, ${DATA_COLORS[kind]||"currentColor"})`; }
 Object.assign(window,{DATA_COLORS, dataColor});
-const APPR = { SUBMITTED:"submitted", APPROVED:"approved", REJECTED:"rejected" };
+// ═══ STATUS COLOURS (v339) ═══════════════════════════════════════════════
+// One colour per kind of status, the same on every screen. Screens use the
+// theme tokens (--st-<kind>, --st-<kind>-bg in theme.css, tuned for dark mode)
+// through statusColor()/statusBg(), which carry these light values as the
+// fallback, so a print window without theme.css still gets the right colour.
+// Code that needs a plain hex (Word/Excel output, string maths on a colour)
+// reads STATUS_COLORS directly. Change a colour here and in theme.css together.
+// A colour never stands alone: every chip writes its status in words.
+const STATUS_COLORS = Object.freeze({
+  open:     Object.freeze({fg:"#1565C0", bg:"#E3F2FD"}),
+  progress: Object.freeze({fg:"#C43E00", bg:"#FFF3E0"}),
+  pending:  Object.freeze({fg:"#8A5A00", bg:"#FFF4D6"}),
+  approved: Object.freeze({fg:"#00695C", bg:"#E0F2F1"}),
+  done:     Object.freeze({fg:"#2E7D32", bg:"#E8F5E9"}),
+  overdue:  Object.freeze({fg:"#C62828", bg:"#FDECEA"}),
+  rejected: Object.freeze({fg:"#AD1457", bg:"#FCE4EC"}),
+  cancelled:Object.freeze({fg:"#616161", bg:"#EEEEEE"}),
+  draft:    Object.freeze({fg:"#546E7A", bg:"#ECEFF1"}),
+});
+// Any status word, built in or named by the company, to its kind. Order
+// matters: "Pending client approval" is waiting, not approved; "Not started"
+// is a draft, not in progress.
+function statusKind(name){
+  const s = String(name == null ? "" : name).toLowerCase().replace(/[_-]+/g, " ").trim();
+  if(STATUS_COLORS[s]) return s;
+  if(!s) return "open";
+  if(/overdue|late\b|past due|occurred|expired|breach/.test(s))                         return "overdue";
+  if(/unpaid|incomplete|unresolved|not (yet )?(done|complete|closed|paid|fixed)/.test(s)) return "open";
+  if(/cancel|void|dropped|not needed|withdrawn/.test(s))                                return "cancelled";
+  if(/reject|return|declin|refused|disapprov/.test(s))                                   return "rejected";
+  if(/draft|not started/.test(s))                                                       return "draft";
+  if(/\bpart(ly)?\b(?! ?s\b)|partial/.test(s))                                        return "progress";   // part paid, partly settled
+  if(/pending|submitted|await|wait|hold|paused|spare|parts|review|quoted/.test(s))       return "pending";
+  if(/approved|accepted/.test(s))                                                      return "approved";
+  if(/closed|resolved|done|complete|finished|fixed|paid|settled|\bsigned|delivered/.test(s)) return "done";
+  if(/progress|working|ongoing|active|start|on.?site|monitor|underway|investigat/.test(s)) return "progress";
+  return "open";   // new, open, to do, assigned, confirmed, scheduled, issued, quoted, a custom name
+}
+function statusColor(kind){ const k = STATUS_COLORS[kind] ? kind : statusKind(kind); return `var(--st-${k}, ${STATUS_COLORS[k].fg})`; }
+function statusBg(kind){ const k = STATUS_COLORS[kind] ? kind : statusKind(kind); return `var(--st-${k}-bg, ${STATUS_COLORS[k].bg})`; }
+// {fg, bg} for a status map entry: {lb:"Open", ...statusStyle("open")}.
+function statusStyle(kind){ return {fg:statusColor(kind), bg:statusBg(kind)}; }
+// The status chip: its words always beside its colour.
+function statusChip(label, kind, ic){
+  const k = kind || label;
+  return `<span class="st-chip" style="background:${statusBg(k)};color:${statusColor(k)}">${ic ? ic + " " : ""}${escapeHtml(String(label == null ? "" : label))}</span>`;
+}
+Object.assign(window,{STATUS_COLORS, statusKind, statusColor, statusBg, statusStyle, statusChip});
+const APPR ={ SUBMITTED:"submitted", APPROVED:"approved", REJECTED:"rejected" };
 function apprOf(r){
   const v = r && r.approval;
   if(v===APPR.SUBMITTED || v===APPR.APPROVED || v===APPR.REJECTED) return v;
@@ -934,10 +1069,11 @@ function apprRequired(){
 }
 function apprFilter(rows){ return apprRequired() ? (rows||[]).filter(isApprovedAppr) : (rows||[]); }
 function apprPendingRows(rows){ return (rows||[]).filter(r=>isPendingAppr(r)||isRejectedAppr(r)); }
+// v339: the shared status colours (pending / approved / rejected).
 const APPR_STYLE = {
-  submitted:{lb:"Pending review", bg:"var(--warn-bg)",   fg:"var(--warn)",   ic:"⏳"},
-  approved: {lb:"Approved",       bg:"var(--ok-bg)",     fg:"var(--ok)",     ic:"✓"},
-  rejected: {lb:"Returned",       bg:"var(--danger-bg)", fg:"var(--danger)", ic:"↩"},
+  submitted:{lb:"Pending review", ...statusStyle("pending"),  ic:"⏳"},
+  approved: {lb:"Approved",       ...statusStyle("approved"), ic:"✓"},
+  rejected: {lb:"Returned",       ...statusStyle("rejected"), ic:"↩"},
 };
 // Approved legacy rows stay silent — a wall of green ticks over years of
 // history is noise, not information.
@@ -958,14 +1094,30 @@ async function setApproval(id, next, note){
   return true;
 }
 window.approveEntry = async function(id){
-  if(await setApproval(id, APPR.APPROVED, "")) { saveToast("Entry approved ✓"); render(); }
+  if(await setApproval(id, APPR.APPROVED, "")) { saveToast("Entry approved ✓"); _apprNotify([id], APPR.APPROVED, ""); render(); }
 };
+// v339: the employee hears that an entry was approved or returned (bell,
+// device notification, and push when it is on). Bulk approvals send one
+// notice per person, not one per entry.
+function _apprNotify(ids, st, note){
+  try{
+    if(typeof notifyEmployee !== "function") return;
+    const by = {};
+    ids.forEach(id => { const r = (state.daily||[]).find(x => x.id === id); if(r && r.employee) (by[r.employee] = by[r.employee] || []).push(r); });
+    Object.keys(by).forEach(emp => {
+      const L = by[emp], n = L.length, d = L.map(r => String(r.date||"")).filter(Boolean).sort();
+      const when = d.length ? (d[0] === d[d.length-1] ? fmtDate(d[0]) : fmtDate(d[0]) + " \u2192 " + fmtDate(d[d.length-1])) : "";
+      if(st === APPR.APPROVED) notifyEmployee(emp, "entry_approved", "\u2705 Work entr" + (n === 1 ? "y" : "ies") + " approved", (n === 1 ? "Your entry" : n + " of your entries") + (when ? " of " + when : "") + " " + (n === 1 ? "was" : "were") + " approved.", L[0].id);
+      else notifyEmployee(emp, "entry_returned", "\u21A9 Work entry returned", "Your entry" + (when ? " of " + when : "") + " was returned" + (note ? ": " + note : "") + ". Open Daily Log to correct it.", L[0].id);
+    });
+  }catch(e){ console.warn("approval notice", e); }
+}
 window.rejectEntry = async function(id){
   const note = await uiPrompt("Why is this entry being returned?\n\nThe employee will see this note.",
     "", {title:"Return entry", okText:"Return", placeholder:"e.g. duration looks wrong"});
   if(note===null) return;
   if(await setApproval(id, APPR.REJECTED, String(note||"").trim())){
-    saveToast("Entry returned to the employee ✓"); render();
+    saveToast("Entry returned to the employee ✓"); _apprNotify([id], APPR.REJECTED, String(note||"").trim()); render();
   }
 };
 // Approve everything pending, across every person, in one action. The existing
@@ -1015,6 +1167,7 @@ window.approveAllPending = async function(){
       setApproval(r.id, APPR.APPROVED, "").then(ok=>ok?"ok":"fail").catch(()=>"fail")));
     done   = res.filter(x=>x==="ok").length;
     failed = res.length - done;
+    _apprNotify(list.filter((r,i)=>res[i]==="ok").map(r=>r.id), APPR.APPROVED, "");   // v339: one notice per person
   } finally {
     window._apprBusy = false;
     render();
@@ -1048,6 +1201,7 @@ window.approveAllFor = async function(emp){
       setApproval(r.id, APPR.APPROVED, "").then(ok=>ok?"ok":"fail").catch(()=>"fail")));
     done   = res.filter(x=>x==="ok").length;
     failed = res.length - done;
+    _apprNotify(list.filter((r,i)=>res[i]==="ok").map(r=>r.id), APPR.APPROVED, "");   // v339: one notice per person
   } finally {
     window._apprBusy = false;
     render();
@@ -2278,11 +2432,11 @@ const APP_PARTS = {
     render:["renderClients","renderClientPortal","renderDeviceSuggestionsAdmin"], files:["08-clients.js"]},
   risks:{lb:"Risks", last:"_rkReady", entry:[], render:["renderRisks"], files:["17-risks.js"]},
   vehicles:{lb:"Vehicles", last:"_vhReady", entry:[], render:["renderVehicleReport","renderVehicles"], files:["19-vehicles.js"]},
-  drawings:{lb:"Drawings", last:"_dwSiteReady", entry:["dwOpen","dwRegOpen"],
+  drawings:{lb:"Drawings", last:"_dwDesignReady", entry:["dwOpen","dwRegOpen"],
     files:["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js",
       "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
       "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js",
-      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js"]},
+      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -2540,11 +2694,17 @@ function renderBottomNav(){
     // v284: the sticky Save bar sits just above this bar, whatever its height
     // (it is shorter in landscape and on small phones).
     requestAnimationFrame(()=>{ try{ document.body.style.setProperty("--bnav-h", (el.offsetHeight||0)+"px"); }catch(e){} });
+    // v339: and keep it current when the bar changes size without a repaint
+    // (turning the phone, text size, the keyboard hiding the bar): the + button,
+    // the Update bar, the More sheet and the page padding all measure from it.
+    if(!el._bnavRO && typeof ResizeObserver==="function"){
+      try{ el._bnavRO = new ResizeObserver(()=>{ try{ document.body.style.setProperty("--bnav-h", (el.offsetHeight||0)+"px"); }catch(e){} }); el._bnavRO.observe(el); }catch(e){}
+    }
     const cur=groupOfTab(state.tab);
     const main=all.slice(0,4), rest=all.slice(4);
     const moreOn = rest.some(g=>g.id===cur);
     el.innerHTML = main.map(g=>`<button class="bnav-it ${g.id===cur?'on':''}" onclick="switchGroup('${g.id}')">${NAV_ICONS[g.id]||''}<span>${g.label}</span></button>`).join('')
-      + (rest.length?`<button class="bnav-it ${moreOn?'on':''}" onclick="toggleMoreSheet()">${_svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')}<span>More</span></button>`:'');
+      + (rest.length?`<button class="bnav-it ${moreOn?'on':''}" id="bnavMore" aria-haspopup="true" aria-expanded="false" aria-controls="moreSheet" onclick="toggleMoreSheet()">${_svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')}<span>More</span></button>`:'');
     // "More" sheet (hidden until toggled)
     let sh=document.getElementById('moreSheet');
     if(!sh){ sh=document.createElement('div'); sh.id='moreSheet'; document.body.appendChild(sh); }
@@ -2564,7 +2724,7 @@ function renderBottomNav(){
     else{
       if(!fab){ fab=document.createElement('button'); fab.id='fab'; fab.setAttribute('aria-label','Quick add'); document.body.appendChild(fab); }
       if(!fsh){ fsh=document.createElement('div'); fsh.id='fabSheet'; document.body.appendChild(fsh); }
-      fab.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" fill="#1B3A6B"><path d="M11 5h2v14h-2z"/><path d="M5 11h14v2H5z"/></svg>';
+      fab.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M11 5h2v14h-2z"/><path d="M5 11h14v2H5z"/></svg>';   // v339: ink follows the accent (--brand-acc-on)
       fab.onclick=()=>document.body.classList.toggle('fab-open');
       fsh.innerHTML='<div class="fsh-t">Quick add</div>'+acts.map(a=>
         `<button class="fsh-it" onclick="_fabGo('${a[0]}'${a[3]?`,'${a[3]}'`:''})"><span class="fsh-ic">${a[1]}</span><span>${a[2]}</span></button>`).join('');
@@ -2753,6 +2913,17 @@ window.toggleMoreSheet=function(force){
   const sh=document.getElementById('moreSheet'); if(!sh) return;
   const open = force!==undefined ? force : !sh.classList.contains('open');
   sh.classList.toggle('open', open);
+  // v339: a scrim behind the sheet closes it with a tap anywhere else, and
+  // Escape closes it; the More button says whether it is open.
+  try{
+    let sc=document.getElementById('moreScrim');
+    if(!sc){ sc=document.createElement('div'); sc.id='moreScrim'; sc.setAttribute('aria-hidden','true'); sc.onclick=()=>window.toggleMoreSheet(false); document.body.appendChild(sc); }
+    const mb=document.getElementById('bnavMore'); if(mb) mb.setAttribute('aria-expanded', open?'true':'false');
+    if(open && !window._moreEscWired){
+      window._moreEscWired=true;
+      document.addEventListener('keydown', e=>{ if(e.key==="Escape"){ const s2=document.getElementById('moreSheet'); if(s2 && s2.classList.contains('open')) window.toggleMoreSheet(false); } });
+    }
+  }catch(e){}
 };
 
 function toast(msg, ms){
@@ -3713,7 +3884,7 @@ async function releaseSession(){
     const deviceId = getDeviceId();
     const snap = await getDoc(doc(db,"users",state.profile.uid));
     if(snap.exists() && snap.data().activeSession === deviceId){
-      await updateDoc(doc(db,"users",state.profile.uid),{ activeSession: "" });
+      await _ackWrite(updateDoc(doc(db,"users",state.profile.uid),{ activeSession: "" }));   // v339: offline it is queued
     }
   }catch(e){}
 }
@@ -3757,7 +3928,7 @@ function renderAccessEnded(){
   // The bottom bar, the + button and its sheet, the More sheet, the alerts
   // panel, the Undo bar and any toast live outside #root: take them away too.
   try{ const bn = document.getElementById("bottomNav"); if(bn) bn.style.display = "none"; document.body.classList.remove("has-bnav", "fab-open"); }catch(e){}
-  try{ ["fab", "fabSheet", "moreSheet", "alertsPanel"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
+  try{ ["fab", "fabSheet", "moreSheet", "moreScrim", "alertsPanel"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
   try{ if(typeof hideUndoBar === "function") hideUndoBar(); const t = document.getElementById("toast"); if(t) t.classList.remove("show"); }catch(e){}
   renderRoot(`<div class="login-bg"><div class="login-card" style="text-align:center">
     <div style="font-size:34px">\u{1F6AA}</div>
@@ -4660,7 +4831,8 @@ async function doSignOut(){
   clearLocalSession();
   try{
     const{auth,signOut}=window.__fb;
-    await releaseSession();  // free this device's session claim
+    try{ if(typeof pushForget === "function") await bootRace(pushForget(), 3000, null); }catch(e){}   // v339: the next person on this phone gets no push meant for this one
+    await bootRace(releaseSession(), 4000, null);  // v339: freeing the claim never blocks the sign-out (offline)
     if(state._sessionUnsub){ try{state._sessionUnsub();}catch(e){} state._sessionUnsub=null; }
     cleanupSubs();
     await signOut(auth);
@@ -4761,7 +4933,7 @@ function renderApp(){
         <button class="gs-btn" onclick="gsToggle()" title="Search anything" aria-label="Search">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
         </button><span id="syncPill" class="sync-pill ok" onclick="paintSyncPill()"></span>${state.offlineSession?`<span class="sync-pill off" title="Opened from the session saved on this device. It will re-authenticate the moment you reconnect." style="margin-left:4px">📴 Local session</span>`:""}<span id="netDot" title="You are offline — changes will sync when back online" style="display:${(typeof navigator!=='undefined'&&navigator.onLine===false)?'inline-flex':'none'};align-items:center;gap:5px;background:#7A1F1F;color:#FFD9D9;font-size:10px;font-weight:700;padding:4px 9px;border-radius:12px;margin-right:4px">📴 OFFLINE</span><button id="themeBtn" onclick="toggleTheme()" title="Light / Dark mode" style="background:rgba(255,255,255,0.14);border:none;border-radius:8px;width:32px;height:32px;font-size:14px;cursor:pointer;margin-right:2px;line-height:1">${document.documentElement.getAttribute('data-theme')==='dark'?ICON_SUN:ICON_MOON}</button><span id="notifBell" onclick="openNotifPanel()" style="position:relative;cursor:pointer;font-size:18px;padding:4px 6px;margin-right:2px;user-select:none" class="bell-btn ${bellCount()>0?'ring':''}">${ICON_BELL}<span id="notifBellBadge" style="position:absolute;top:0;right:-2px;background:#C62828;color:#fff;font-size:9px;font-weight:700;min-width:15px;height:15px;border-radius:8px;display:${bellCount()>0?'flex':'none'};align-items:center;justify-content:center;padding:0 3px">${bellCount()>99?'99+':bellCount()}</span></span>
-        <button onclick="switchTab('Profile')" title="My Profile" style="width:40px;height:40px;border-radius:50%;padding:0;border:2px solid var(--gold);background:var(--navy);color:var(--gold);font-weight:700;font-size:14px;cursor:pointer;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.25)">${(state.profile&&state.profile.photoData)?`<img src="${state.profile.photoData}" alt="" style="width:100%;height:100%;object-fit:cover">`:escapeHtml(((state.profile&&(state.profile.name||state.profile.employeeName||state.profile.email))||"?").charAt(0).toUpperCase())}</button>
+        <button onclick="switchTab('Profile')" title="My Profile" style="width:40px;height:40px;border-radius:50%;padding:0;border:2px solid var(--brand-acc);background:var(--navy);color:var(--brand-acc);font-weight:700;font-size:14px;cursor:pointer;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.25)">${(state.profile&&state.profile.photoData)?`<img src="${state.profile.photoData}" alt="" style="width:100%;height:100%;object-fit:cover">`:escapeHtml(((state.profile&&(state.profile.name||state.profile.employeeName||state.profile.email))||"?").charAt(0).toUpperCase())}</button>
       </div>
       ${(()=>{
         const groups = getVisibleGroups();
@@ -5932,7 +6104,7 @@ function _sysNotifyNew(items){
     const title=n.title||"Girêk"; const body=n.body||n.text||n.msg||n.message||"";
     try{
       if(navigator.serviceWorker&&navigator.serviceWorker.ready){
-        navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body,tag:'girek-'+n.id,vibrate:[80,40,80],renotify:false})).catch(()=>{});
+        navigator.serviceWorker.ready.then(reg=>reg.showNotification(title,{body,tag:'girek-'+n.id,data:{nid:n.id},icon:'./icons/girek-192.png',vibrate:[80,40,80],renotify:false})).catch(()=>{});
       } else if(typeof Notification!=='undefined'){ new Notification(title,{body}); }
     }catch(e){}
   });
@@ -6553,19 +6725,19 @@ function slaChipHTML(req){
   const tip = escapeHtml(`Response ${e.response.target}h · completion ${e.completion.target}h — ${e.perProject ? "this project's contract terms" : "global targets"}`);
   const h = v => (Math.round(Math.abs(v) * 10) / 10) + "h";
   if(e.final){
-    if(e.voided) return `<span title="${tip}" style="${S};background:#ECEFF1;color:#546E7A">⏹ closed · no SLA</span>`;
+    if(e.voided) return `<span title="${tip}" style="${S};background:${statusBg("cancelled")};color:${statusColor("cancelled")}">⏹ closed · no SLA</span>`;
     if(e.level === "unknown") return "";
     const ok = e.level !== "breached";
     const why = ok ? "SLA met" : (e.response.level === "breached" && e.completion.level !== "breached" ? "response late" : "SLA breached");
-    return `<span title="${tip}" style="${S};background:${ok ? "#E8F5E9" : "#FFEBEE"};color:${ok ? "#2E7D32" : "#C62828"}">${ok ? "✔" : "✖"} ${why}${e.completion.hrs !== null ? " · " + h(e.completion.hrs) : ""}</span>`;
+    return `<span title="${tip}" style="${S};background:${statusBg(ok ? "done" : "overdue")};color:${statusColor(ok ? "done" : "overdue")}">${ok ? "✔" : "✖"} ${why}${e.completion.hrs !== null ? " · " + h(e.completion.hrs) : ""}</span>`;
   }
   const clk = e.active === "response" ? e.response : e.completion;
   const left = clk.target - clk.hrs;
-  if(left < 0) return `<span title="${tip}" style="${S};background:#C62828;color:#fff">⚠ ${e.active} SLA · ${h(left)} over</span>`;
+  if(left < 0) return `<span title="${tip}" style="${S};background:${statusColor("overdue")};color:var(--card,#fff)">⚠ ${e.active} SLA · ${h(left)} over</span>`;
   if(e.active === "completion" && e.response.level === "breached")
-    return `<span title="${tip}" style="${S};background:#FFF3E0;color:#C62828">⚠ response late · ${h(left)} to complete</span>`;
+    return `<span title="${tip}" style="${S};background:${statusBg("overdue")};color:${statusColor("overdue")}">⚠ response late · ${h(left)} to complete</span>`;
   const warn = clk.level === "atRisk";
-  return `<span title="${tip}" style="${S};background:${warn ? "#FFF3E0" : "#E3F2FD"};color:${warn ? "#E65100" : "#1565C0"}">⏱ ${e.active}: ${h(left)} left</span>`;
+  return `<span title="${tip}" style="${S};background:${warn ? "var(--warn-bg,#FFF3E0)" : statusBg("open")};color:${warn ? "var(--warn,#E65100)" : statusColor("open")}">⏱ ${e.active}: ${h(left)} left</span>`;
 }
 // Open requests that need someone now — judged on the clock that is running:
 // a late response that has since been given is history, not an action.

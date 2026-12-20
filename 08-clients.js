@@ -241,7 +241,7 @@ function renderClientPortal(){
     <div class="card-title">📊 Project Progress</div>
     <div style="display:flex;flex-direction:column;gap:10px">
       ${perProject.map(p=>`<div style="border:1px solid var(--line);border-radius:8px;padding:12px">
-        ${p.status?`<span style="float:right;background:#F0F4FF;color:#03308B;border:1px solid #C9A84C;padding:2px 10px;border-radius:12px;font-size:10px;font-weight:700">${escapeHtml(p.status)}</span>`:""}
+        ${p.status?`<span style="float:right;background:${statusBg(p.status)};color:${statusColor(p.status)};border:1px solid currentColor;padding:2px 10px;border-radius:12px;font-size:10px;font-weight:700">${escapeHtml(p.status)}</span>`:""}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
           <div style="font-weight:700;color:#03308B;font-size:14px">${escapeHtml(p.name)}</div>
           <div style="font-size:12px;color:var(--muted)">${fmtHM(p.hrs)}${p.est?` / ${p.est}h est.`:""} · ${p.count} entries</div>
@@ -324,7 +324,7 @@ function renderClientPortal(){
         <td>${escapeHtml(d.site||"—")}</td>
         <td>${deviceStatusBadge(d.status)}</td>
         ${perms.deviceEditSuggest?`<td style="text-align:right">${pending
-          ?`<span style="font-size:10px;color:#E65100;font-weight:700">⏳ Pending review</span>`
+          ?`<span style="font-size:10px;color:${statusColor("pending")};font-weight:700">⏳ Pending review</span>`
           :`<button onclick="openDeviceSuggest('${d.id}')" style="background:#03308B;color:#C9A84C;border:none;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Suggest edit</button>`}</td>`:""}
       </tr>`;}).join("")}</tbody>
     </table></div>`}
@@ -402,7 +402,7 @@ function renderDeviceSuggestionsAdmin(){
   return `<div class="card" style="border-left:4px solid #E65100">
     <div class="filter-row">
       <span class="card-title" style="margin:0">✏️ Device Edit Suggestions</span>
-      <span style="background:#E65100;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${pending.length} PENDING</span>
+      <span style="background:${statusBg("pending")};color:${statusColor("pending")};padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">⏳ ${pending.length} PENDING</span>
     </div>
     <div style="display:flex;flex-direction:column;gap:8px">
       ${pending.map(s=>`<div style="border:1px solid #FFE0B2;background:#FFFDF7;border-radius:8px;padding:12px">

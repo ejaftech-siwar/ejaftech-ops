@@ -1,2 +1,4970 @@
-/*! Girêk v336 · 03-dashboard-logs.js · src sha256:b0ecdf4e5de9d871 · built by build-min.js from ../03-dashboard-logs.js — edit that file, then rebuild */
-function visibleEmployees(e){let o=isEmployee()?[state.profile.employeeName]:allEmployees();if(isEmployee())return o.filter(Boolean);const n=getPeriodFrom();n&&(o=o.filter(e=>{const o=empLeftOn(e);return!o||o>=n})),e&&e.length&&(o=withRecordHolders(o,[e.map(e=>({employee:e}))]));const a=state.globalBranchFilter||"";if(a){const e=new Set([...state.users.filter(e=>(e.branch||"")===a).map(e=>e.employeeName||e.name),...(state.nametagEmployees||[]).filter(e=>(e.branch||"")===a).map(e=>e.name)].filter(Boolean));o=o.filter(o=>e.has(o))}const r=state.globalEmpDeptFilter||"";if(r){const e=new Set([...state.users.filter(e=>(e.userDept||"")===r).map(e=>e.employeeName||e.name),...(state.nametagEmployees||[]).filter(e=>(e.dept||"")===r).map(e=>e.name)].filter(Boolean));o=o.filter(o=>e.has(o))}const i=state.globalEmployeeFilter||[];return i.length>0&&(o=o.filter(e=>i.includes(e))),o.filter(Boolean)}function summary(){const e=deptNames(),o=apprFilter(applyReportFilters(state.daily)),n=applyReportFilters(state.overtime),a=applyReportFilters(state.travel),r=applyReportFilters(state.leaves,"from"),i=rowsByEmployee(o),s=rowsByEmployee(n),l=rowsByEmployee(a),d=rowsByEmployee(r);return visibleEmployees(namesWithRecords([o,n,a,r])).filter(Boolean).map(o=>{const n=i[o]||[],a=s[o]||[],r=l[o]||[],c=d[o]||[],p={};let u=0;e.forEach(e=>{const o=n.filter(o=>o.dept===e).reduce((e,o)=>e+Number(o.duration||0),0);p[e]=o,u+=o});const m=p.Enterprise||0,f=p.Security||0,y=p.Ejaf||0,h=a.reduce((e,o)=>e+Number(o.hours||0),0),v=r.reduce((e,o)=>e+Number(o.days||0),0),g=r.reduce((e,o)=>e+Number(o.perDiem||0),0),b=c.reduce((e,o)=>{if(void 0!==o.days&&null!==o.days&&!isNaN(Number(o.days)))return e+Number(o.days);if(void 0!==o.hours&&null!==o.hours&&!isNaN(Number(o.hours)))return e+Number(o.hours)/WORK_HOURS_PER_DAY;return e+computeLeaveAmount(o).days},0),w={};return LEAVE_TYPES.forEach(e=>{const o=c.filter(o=>o.type===e.id);w[e.id]=o.reduce((e,o)=>void 0===o.days||null===o.days||isNaN(Number(o.days))?void 0===o.hours||null===o.hours||isNaN(Number(o.hours))?e+computeLeaveAmount(o).days:e+Number(o.hours)/WORK_HOURS_PER_DAY:e+Number(o.days),0)}),{emp:o,byDept:p,ent:m,sec:f,eja:y,total:u,ot:h,tDays:v,pd:g,sessions:n.length,leaveDays:b,leaveBreakdown:w}})}function donutSVG(e,o){if(0===o)return'<svg class="donut-svg" viewBox="0 0 200 200">\n      <circle cx="100" cy="100" r="80" fill="none" stroke="#E0E8F0" stroke-width="32"/>\n      <text x="100" y="105" text-anchor="middle" font-family="DM Serif Display" font-size="22" fill="#6B7B8F">No Data</text></svg>';const n=80,a=100,r=100;let i=-Math.PI/2;return`<svg class="donut-svg" viewBox="0 0 200 200">${e.filter(e=>e.value>0).map(e=>{const s=e.value/o*Math.PI*2,l=a+n*Math.cos(i),d=r+n*Math.sin(i);i+=s;const c=a+n*Math.cos(i),p=r+n*Math.sin(i);return`<path d="M 100 100 L ${l} ${d} A 80 80 0 ${s>Math.PI?1:0} 1 ${c} ${p} Z" fill="${e.color}" stroke="white" stroke-width="2"/>`}).join("")}\n    <circle cx="100" cy="100" r="48" fill="white"/>\n    <text x="100" y="95" text-anchor="middle" font-family="DM Serif Display" font-size="20" fill="#1B3A6B" font-weight="700">${fmtHM(o)}</text>\n    <text x="100" y="115" text-anchor="middle" font-family="Inter" font-size="10" fill="#6B7B8F" letter-spacing="1">TOTAL HOURS</text></svg>`}const _F=e=>`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`;function _dashRange(){const e=getPeriodFrom(),o=getPeriodTo();if(!e&&!o){const e=appNow(),o=new Date(e);return o.setDate(o.getDate()-59),{from:"0000-01-01",to:"9999-12-31",sparkFrom:_F(o),sparkTo:_F(e),unbounded:!0}}const n=appNow();return{from:e||"0000-01-01",to:o||_F(n),unbounded:!1}}function _prevRange(){const e=_dashRange();if(e.unbounded)return null;const{from:o,to:n}=e,a=new Date(o+"T00:00:00"),r=new Date(n+"T00:00:00"),i=Math.round((r-a)/864e5)+1,s=new Date(a);s.setDate(s.getDate()-1);const l=new Date(s);l.setDate(l.getDate()-i+1);const F=e=>`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`;return{from:F(l),to:F(s),days:i}}const _inRange=(e,o)=>e&&String(e)>=o.from&&String(e)<=o.to;function placePicker(e,o,n,a){const r=window[e]||{},i=placeList(r,o);window["_placeOpts_"+o]=n;const s=(n||[]).map(e=>String(e||"").trim()).filter(Boolean).filter(e=>!i.includes(e));return`<div id="pick_${escapeHtml(e)}_${escapeHtml(o)}" class="field full">\n    <label>${escapeHtml(a||o.charAt(0).toUpperCase()+o.slice(1))}\n      ${i.length>1?`<span style="color:#1565C0;font-weight:700"> · ${i.length} selected</span>`:""}</label>\n    ${i.length?`<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">\n      ${i.map(n=>`<span style="display:inline-flex;align-items:center;gap:6px;background:#1B3A6B;color:#fff;border-radius:16px;padding:4px 6px 4px 11px;font-size:12px;font-weight:600">\n        ${escapeHtml(n)}\n        <button type="button" onclick="placeToggle(${jsArg(e)},${jsArg(o)},${jsArg(n)})"\n          style="background:rgba(255,255,255,.22);color:#fff;border:none;border-radius:50%;width:19px;height:19px;line-height:1;padding:0;cursor:pointer;font-size:12px">×</button>\n      </span>`).join("")}\n      ${i.length>1?`<button type="button" class="btn btn-sm" onclick="placeClear(${jsArg(e)},${jsArg(o)})" style="background:#FDECEA;color:#C62828;border:none">Clear all</button>`:""}\n    </div>`:""}\n    ${s.length?`<select onchange="if(this.value){placeToggle(${jsArg(e)},${jsArg(o)},this.value);}this.value='';">\n      <option value="">${i.length?"➕ Add another…":"— Select —"}</option>\n      ${s.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}\n    </select>`:'<div style="font-size:11px;color:var(--muted);padding:6px 0">All available have been added.</div>'}\n    <div style="font-size:11px;color:var(--muted);margin-top:5px">\n      ${i.length?`Recorded as <b>${escapeHtml(placeText(i))}</b>${i.length>1?" — this entry counts under each of them":""}`:"Choose one, then add more if the day covered several."}\n    </div>\n  </div>`}function areasForForm(e){const o=projectList(e),n=[];return o.forEach(e=>{const o=(state.projects||[]).find(o=>(o.name||"").trim()===e);o&&("function"==typeof getProjectAreas?getProjectAreas(o):[]).filter(e=>!1!==e.active).forEach(e=>{n.some(o=>o.name===e.name)||n.push(e)})}),n}function pruneAreasToProjects(e){if(!e)return;const o=areasForForm(e).map(e=>e.name);setPlaces(e,"area",placeList(e,"area").filter(e=>o.includes(e))),pruneSitesToAreas(e)}function sitesForForm(e){const o=areasForForm(e);if(!o.length)return[];const n=placeList(e,"area"),a=n.length?o.filter(e=>n.includes(e.name)):[],r=[];return a.forEach(e=>(e.sites||[]).filter(e=>!1!==e.active).forEach(e=>{const o=(e.name||"").trim();o&&!r.includes(o)&&r.push(o)})),r}function pruneSitesToAreas(e){if(!e)return;const o=sitesForForm(e),n=placeList(e,"site").filter(e=>o.includes(e));setPlaces(e,"site",n)}function _allocShow(e,o){return null==e||""===e?"":String("number"==typeof e?+e.toFixed(2):e)}function _allocHint(e,o){const n=allocNum(e);return!isFinite(n)||n<=0?"":"hours"===o?"= "+fmtHM(n):"= "+ +n.toFixed(2)+" d"}function projAllocSummary(e){const o=window[e]||{},n=window["_projAllocSpec_"+e]||{total:0,unit:"hours"},a=projectAllocError(o,n.total,n.unit);let r=0;projectList(o).forEach(e=>{r+=allocNum((o.projectAlloc||{})[e])||0});const i=!a,show=e=>"hours"===n.unit?fmtHM(e):String(+Number(e).toFixed(2));return`<div id="alloc_sum_${escapeHtml(e)}" style="margin-top:6px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;\n    background:${i?"rgba(46,125,50,.10)":"rgba(230,81,0,.10)"};border:1px solid ${i?"#2E7D32":"#E65100"};color:${i?"#2E7D32":"#E65100"}">\n    ${i?`✓ Allocated ${escapeHtml(show(r))} of ${escapeHtml(show(n.total))} ${escapeHtml(n.unit)} — each project is charged only its share`:`⚠ ${escapeHtml(a)}`}\n  </div>`}function projectPicker(e,o,n,a,r){const i=window[e]||{},s=projectList(i);window["_projAllocSpec_"+e]={total:Number(n)||0,unit:a};const l=(o||[]).map(e=>String(e||"").trim()).filter(e=>e&&!s.includes(e)),d=i.projectAlloc||{};return`<div class="field full" id="projpick_${escapeHtml(e)}">\n    <label>${escapeHtml(r||"Project *")}${s.length>1?` <span style="color:#1565C0;font-weight:700">· ${s.length} projects</span>`:""}</label>\n    ${s.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px">\n      ${s.map((o,n)=>`<div style="display:flex;align-items:center;gap:8px;background:rgba(27,58,107,.06);border:1px solid var(--line);border-radius:10px;padding:5px 6px 5px 11px">\n        <span style="flex:1;min-width:0;overflow:hidden">\n          <span style="display:block;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(o)}</span>\n          ${s.length>1?`<span id="alloc_hint_${escapeHtml(e)}_${n}" style="display:block;font-size:11px;color:#2E7D32;font-weight:700">${escapeHtml(_allocHint(d[o],a))}</span>`:""}\n        </span>\n        ${s.length>1?`<input id="alloc_in_${escapeHtml(e)}_${n}" class="input" inputmode="decimal" style="width:84px;text-align:center;padding:5px 6px"\n            placeholder="${"hours"===a?"e.g. 4":"days"}" value="${escapeHtml(_allocShow(d[o],a))}"\n            oninput="projAlloc(${jsArg(e)},${jsArg(o)},this.value)">`:""}\n        <button type="button" onclick="projToggle(${jsArg(e)},${jsArg(o)})"\n          style="background:#FDECEA;color:#C62828;border:none;border-radius:50%;width:24px;height:24px;line-height:1;padding:0;cursor:pointer;flex:0 0 auto">×</button>\n      </div>`).join("")}\n    </div>`:""}\n    ${l.length?`<select onchange="if(this.value){projToggle(${jsArg(e)},this.value);}this.value='';">\n      <option value="">${s.length?"➕ Add another project…":"— Select —"}</option>\n      ${l.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}\n    </select>`:""}\n    ${s.length>1&&"hours"===a?'<div style="font-size:11px;color:var(--muted);margin:-2px 0 4px">\n        Type the hours for one project and the last one fills itself. 3.5 or 3:30 both mean three and a half hours.</div>':""}\n    ${s.length>1?projAllocSummary(e):`<div style="font-size:11px;color:var(--muted);margin-top:5px">${s.length?"Add another project if this entry covered more than one — you will then split the "+escapeHtml(a)+" between them.":"Choose the project this work was for."}</div>`}\n  </div>`}function _hrCodeList(e){return projCodeList(e)}function hrCodeBlock(e){const o=window[e];if(!o)return"";const n=projectList(o),a=n.map(e=>({p:e,codes:_hrCodeList(e),cur:recCodeOf(o,e)})).filter(e=>e.codes.length||e.cur);return a.length?`<div class="field full hr-code" id="hrcode_${escapeHtml(e)}">\n    <label>🔖 Project Code ${a.some(e=>projCodeRequired(e.p))?'<span class="req">*</span>':""} <span style="font-size:10px;color:var(--muted)">(for HR costing)</span></label>\n    ${a.map(o=>`<div class="hr-code-row">\n      ${n.length>1?`<span class="hr-code-p" title="${escapeHtml(o.p)}">${escapeHtml(o.p)}${projCodeRequired(o.p)?' <span class="req">*</span>':""}</span>`:""}\n      <select onchange="hrCodeSet(${jsArg(e)},${jsArg(o.p)},this.value)">\n        <option value="">— None —</option>\n        ${o.codes.map(e=>`<option value="${escapeHtml(e)}" ${o.cur===e?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n        ${o.cur&&!o.codes.includes(o.cur)?`<option value="${escapeHtml(o.cur)}" selected>${escapeHtml(o.cur)} (no longer on the project)</option>`:""}\n      </select></div>`).join("")}\n  </div>`:""}function hrCodesSync(e,o){if(!e)return;const n=Object.assign({},e.projectCodes||{});1===(o||[]).length&&e.projectCode&&!n[o[0]]&&(n[o[0]]=e.projectCode);const a=projectList(e);Object.keys(n).forEach(e=>{a.includes(e)||delete n[e]}),e.projectCodes=n,e.projectCode=1===a.length&&n[a[0]]||""}function hrCodesOut(e){const o=projectList(e),n={};return o.forEach(o=>{const a=recCodeOf(e,o);a&&(n[o]=a)}),o.length>1?{projectCode:"",projectCodes:n}:{projectCode:o.length&&n[o[0]]||"",projectCodes:{}}}window.placeToggle=function(e,o,n){const a=window[e];if(!a)return;const r=placeList(a,o),i=r.indexOf(n);if(i>=0?r.splice(i,1):r.push(n),setPlaces(a,o,r),"area"===o&&"function"==typeof pruneSitesToAreas&&pruneSitesToAreas(a),"area"===o)return void render();const s=document.getElementById("pick_"+e+"_"+o);s?s.outerHTML=placePicker(e,o,window["_placeOpts_"+o]||[]):render()},window.placeClear=function(e,o){const n=window[e];if(!n)return;if(setPlaces(n,o,[]),"area"===o)return"function"==typeof pruneSitesToAreas&&pruneSitesToAreas(n),void render();const a=document.getElementById("pick_"+e+"_"+o);a?a.outerHTML=placePicker(e,o,window["_placeOpts_"+o]||[]):render()},Object.assign(window,{placePicker,sitesForForm,pruneSitesToAreas}),window.projToggle=function(e,o){const n=window[e];if(!n)return;const a=projectList(n),r=projectList(n),i=r.indexOf(o);if(i>=0?r.splice(i,1):r.push(o),setProjects(n,r),n._allocTyped&&Object.keys(n._allocTyped).forEach(e=>{r.includes(e)||delete n._allocTyped[e]}),"dailyForm"===e){const e=projectList(n);if(1===a.length&&e.length>1){const e=a[0];if("code"===n.resMode){resStash(n);const o={};Object.keys(n.projRes||{}).forEach(a=>{o[e+DLP_SEP+a]=n.projRes[a]}),n.projRes=o,n.resProj=n.resProj?e+DLP_SEP+n.resProj:"",n.resMode="proj"}const o=dlCodeList(n);n.projBlocks={[e]:{areas:placeList(n,"area"),sites:placeList(n,"site"),codes:o,codeAlloc:o.length>1?Object.assign({},n.codeAlloc||{}):{},codeTyped:o.length>1?Object.assign({},n._codeTyped||{}):{}}}}else if(a.length>1&&1===e.length){const o=e[0],a=(n.projBlocks||{})[o];if(a){setPlaces(n,"area",a.areas||[]),setPlaces(n,"site",a.sites||[]);const e=(a.codes||[]).slice();if(n.projectCode=e[0]||"",e.length>1){n.codeList=e,n.codeAlloc=Object.assign({},a.codeAlloc||{}),n._codeTyped=Object.assign({},a.codeTyped||{}),resStash(n);const r={};Object.keys(n.projRes||{}).forEach(e=>{dlpKeyProject(e)===o&&dlpKeyCode(e)&&(r[dlpKeyCode(e)]=n.projRes[e])});const i=n.resProj;n.projRes=r,n.resMode="code",n.resProj=dlpKeyProject(i)===o&&r[dlpKeyCode(i)]?dlpKeyCode(i):e[0],resLoad(n,n.resProj)}else delete n.codeList,delete n.codeAlloc,delete n._codeTyped}else n.projectCode="",delete n.codeList,delete n.codeAlloc,delete n._codeTyped;delete n.projBlocks}e.length||(n.projectCode="",delete n.codeList,delete n.codeAlloc,delete n._codeTyped),e.length<2&&"function"==typeof pruneAreasToProjects&&pruneAreasToProjects(n),dlpSync(n),resSyncProjects(n)}"otForm"!==e&&"trForm"!==e||hrCodesSync(n,a),render()},window.projAlloc=function(e,o,n){const a=window[e];if(!a)return;a.projectAlloc=a.projectAlloc||{},a.projectAlloc[o]=n,a._allocTyped=a._allocTyped||{},a._allocTyped[o]=""!==String(n).trim();const r=window["_projAllocSpec_"+e]||{total:0,unit:"hours"},i=projectList(a),s=i.filter(e=>!a._allocTyped[e]);if(1===s.length&&Number(r.total)>0){let o=0;i.forEach(e=>{e!==s[0]&&(o+=Math.max(0,allocNum(a.projectAlloc[e])||0))});const n=Number(r.total)-o;if(n>1e-4){a.projectAlloc[s[0]]=+n.toFixed(6);const o=i.indexOf(s[0]),l=document.getElementById("alloc_in_"+e+"_"+o);l&&(l.value=_allocShow(a.projectAlloc[s[0]],r.unit))}}i.forEach((o,n)=>{const i=document.getElementById("alloc_hint_"+e+"_"+n);i&&(i.textContent=_allocHint(a.projectAlloc[o],r.unit))});const l=document.getElementById("alloc_sum_"+e);l&&(l.outerHTML=projAllocSummary(e)),"dailyForm"===e&&(i.forEach(e=>_dlpFill(a,e)),dlpRefresh(a))},Object.assign(window,{projectPicker,projAllocSummary,areasForForm,pruneAreasToProjects,_allocShow,_allocHint}),window.hrCodeSet=function(e,o,n){const a=window[e];if(!a)return;const r=Object.assign({},a.projectCodes||{});(n=String(n||"").trim())?r[o]=n:delete r[o],a.projectCodes=r;const i=projectList(a);a.projectCode=1===i.length&&r[i[0]]||"",render()},Object.assign(window,{hrCodeBlock,hrCodesSync,hrCodesOut,_hrCodeList});const RES_FIELDS=["workType","taskStatus","taskCategory","taskSubcategory","resolutionText","resolutionImages","partsUsed"],_resClone=e=>Array.isArray(e)||e&&"object"==typeof e?JSON.parse(JSON.stringify(e)):e;function resStash(e){if(!e||!e.resProj)return;e.projRes=e.projRes||{};const o={};RES_FIELDS.forEach(n=>{o[n]=_resClone(e[n])}),e.projRes[e.resProj]=o}function resApply(e,o){RES_FIELDS.forEach(n=>{const a=o?o[n]:void 0;e[n]=void 0!==a?_resClone(a):"resolutionImages"===n||"partsUsed"===n?[]:""})}function resLoad(e,o){resApply(e,(e.projRes||{})[o]),e.resProj=o}function resUnits(e){if(!e)return{mode:"",list:[]};return projectList(e).length>1?{mode:"proj",list:dlpUnits(e).map(e=>e.key)}:"function"==typeof dlCodeSplitOn&&dlCodeSplitOn(e)?{mode:"code",list:dlCodeList(e)}:{mode:"",list:[]}}function resSyncProjects(e){if(!e)return;const o=resUnits(e),n=o.list,a=e.resMode||(e.resProj?"proj":"");if(e.projRes=e.projRes||{},n.length<=1){if(e.resProj){resStash(e);const o="code"===a?dlCodeList(e)[0]:projectList(e)[0],n=o?e.projRes[o]:null;n&&resApply(e,n)}return e.projRes={},e.resProj="",void(e.resMode="")}if(e.resProj&&a!==o.mode)return e.projRes={},e.resProj=n[0],e.resMode=o.mode,void resStash(e);e.resProj||(e.resProj=n[0]),e.resMode=o.mode,resStash(e),"proj"===o.mode&&_dlpResMigrate(e,n),Object.keys(e.projRes).forEach(o=>{n.includes(o)||delete e.projRes[o]}),n.includes(e.resProj)||resLoad(e,n[0])}function _dlpResMigrate(e,o){const n=e.projRes;if(o.forEach(a=>{if(n[a])return;const r=dlpKeyProject(a);if(dlpKeyCode(a))n[r]&&a===o.find(e=>dlpKeyProject(e)===r)&&(n[a]=n[r]);else{const o=dlpBlock(e,r),i=o.codes[0]?r+DLP_SEP+o.codes[0]:"",s=i&&n[i]?i:Object.keys(n).find(e=>dlpKeyProject(e)===r&&dlpKeyCode(e));s&&(n[a]=n[s])}}),e.resProj&&!o.includes(e.resProj)){const a=o.find(o=>dlpKeyProject(o)===dlpKeyProject(e.resProj));a&&(e.resProj=a,resApply(e,n[a]))}}const resSync=resSyncProjects;function resFor(e,o){if(o===e.resProj){const o={};return RES_FIELDS.forEach(n=>{o[n]=_resClone(e[n])}),o}return(e.projRes||{})[o]||{}}function _resSlices(e){const o=resUnits(e);if(o.list.length<2)return[];if("code"===o.mode)return projectTimeSlices(e.start,e.end,o.list,e.codeAlloc||{})||[];const n=dlpUnits(e),a={};return n.forEach(e=>{a[e.key]=e.alloc}),projectTimeSlices(e.start,e.end,n.map(e=>e.key),a)||[]}function _resTabSub(e,o,n){const a=(n||[]).find(e=>e.project===o);return[a?a.start+"–"+a.end+" · "+fmtHM(a.hours):"","proj"===resUnits(e).mode&&projDept(dlpKeyProject(o))?projDept(dlpKeyProject(o)):""].filter(Boolean).join(" · ")}function resTabsHTML(e){resSyncProjects(e);const o=resUnits(e),n=o.list;if(n.length<2)return"";const a=_resSlices(e),r="code"===o.mode;return`<div class="rs-ptabs">\n    <div class="rs-note">${r?"Each project code is its own piece of work — fill in the resolution for each code. One Save stores them all together.":n.some(e=>dlpKeyCode(e))?"Each project, and each code of a project split between codes, is its own piece of work — fill in the resolution for each tab. One Save stores them all.":"Each project is its own piece of work — fill in the resolution for each one."}</div>\n    <div class="rs-ptab-row">\n      ${n.map((o,n)=>{const i=o===e.resProj,s=resFor(e,o),l=String(s.resolutionText||"").trim().length>=10;return`<button type="button" class="rs-ptab${i?" on":""}${l?" done":""}" onclick="resTab(${jsArg(o)})" aria-pressed="${i}">\n          <span class="rs-ptab-t">${l?"✓ ":""}${r?"🔖 ":""}${escapeHtml(r?o:dlpKeyLabel(o))}</span>\n          <span class="rs-ptab-s" id="rs_pt_s_${n}">${escapeHtml(_resTabSub(e,o,a))}</span>\n        </button>`}).join("")}\n    </div>\n  </div>`}function resTabsRefreshTimes(e){const o=resUnits(e);if(o.list.length<2)return;const n=_resSlices(e);o.list.forEach((o,a)=>{const r=document.getElementById("rs_pt_s_"+a);r&&(r.textContent=_resTabSub(e,o,n))})}function _rsTone(e){return e&&"function"==typeof _bdTone?_bdTone(e):"#5B6C86"}function _rsReq(){if(isAdmin())return!1;try{return!!getEmpPermissions((window.dailyForm||{}).employee).resolutionRequired}catch(e){return!0}}function _rsDone(e){return{cls:!!((e=e||{}).workType&&e.taskStatus&&e.taskCategory&&e.taskSubcategory),desc:String(e.resolutionText||"").trim().length>=10,photos:(e.resolutionImages||[]).length>0}}function _rsCountText(e){return e>=10?`✓ ${e} characters`:`${e} characters · minimum 10 required`}function rsSync(){const e=_rsDone(window.dailyForm);document.querySelectorAll(".rs-step[data-rs]").forEach(o=>o.classList.toggle("ok",!!e[o.getAttribute("data-rs")]))}function _rsStatusHelp(e){const o=String(e||"").trim();return o?isClosedStatus(o)?`✅ <b>${escapeHtml(o)}</b>: the job is finished. It leaves the open list and goes to the done column on the Board.`:/^\s*(new|open|assign)/i.test(o)?`⚠️ <b>${escapeHtml(o)}</b> means no work has started yet. If you worked on it on this visit, pick <b>In Progress</b>; if you finished it, pick <b>Closed</b>.`:`🔄 <b>${escapeHtml(o)}</b>: the job stays open on the Board. Link the next visit to it so it keeps one history.`:"ℹ️ Finished the job on this visit → <b>Closed</b>. Worked on it and will come back → <b>In Progress</b>. <b>New</b> and <b>Assigned</b> are for a job not started yet."}function resolutionSectionHTML(){window.dailyForm&&resSyncProjects(window.dailyForm);const e=window.dailyForm||{},o=_rsReq(),n=_rsDone(e),a=o?' <span class="req">*</span>':"",r=_dlCurrentJob(),step=(e,o)=>`<span class="rs-step${n[e]?" ok":""}" data-rs="${e}"><i></i>${o}</span>`,sel=(o,n,r,i,s)=>{const l=e[o]||"";return`<label class="rs-f${l?" on":""}" ${"taskStatus"===o?`style="--a:${_rsTone(l)}"`:""}>\n      <span class="rs-fl"><span class="rs-fi" aria-hidden="true">${r}</span><span class="rs-fn">${n}${a}</span><span class="rs-ck" aria-hidden="true">✓</span></span>\n      ${i}${s||""}</label>`},i=getTaskCategories(),s=String(e.resolutionText||"").trim().length,l=e.resolutionImages||[],d=l.length>=3,c=(()=>{const e="function"==typeof openWorkItemsFor?openWorkItemsFor(dailyForm).filter(e=>!dailyEditId||!e.entries.some(e=>e.id===dailyEditId)):[],o=r;if((dailyForm.requestId||dailyForm.taskId)&&dailyForm.threadId){const e=o?o.visits:0;return`<div class="rs-job">\n        <div class="rs-job-t">🧵 WORK ITEM — the ${dailyForm.requestId?"request":"task"}'s job · ${e?`visit #${e+1}`:"first visit"}</div>\n        ${o?`<div class="dl-board-line">${_dlBoardLine(o)}</div>`:""}</div>`}return e.length||dailyForm.threadId?`<div class="rs-job">\n      <div class="rs-job-t">🧵 WORK ITEM ${dailyForm.threadId?"— continuing":`— ${e.length} open here`}</div>\n      ${dailyForm.threadId?`<div class="rs-job-row">\n          <span class="rs-job-n">${o?`${escapeHtml(o.title)} · visit #${o.visits+1} · since ${fmtDate(o.firstDate)}`:"An earlier job"}</span>\n          <button type="button" class="btn btn-sm btn-secondary" onclick="dailyUnlinkThread()">✕ New instead</button>\n        </div>\n        ${o?`<div class="dl-board-line">${_dlBoardLine(o)}</div>`:""}`:`<div class="rs-job-h">Is this a follow-up visit? Link it so the job keeps ONE status history instead of counting twice.</div>\n        <div class="rs-job-row">\n          ${e.slice(0,4).map(e=>`<button type="button" class="btn btn-sm btn-secondary rs-job-b" onclick="dailyLinkThread(${jsArg(e.key)})">↳ ${escapeHtml(e.title)} <span>· ${escapeHtml(e.status)}${e.moved?" (Board)":""} · ${e.visits} visit${e.visits>1?"s":""}</span></button>`).join("")}\n        </div>`}\n    </div>`:""})();return`<div class="field full rs-wrap">\n    <section class="rs" aria-label="Resolution">\n      <header class="rs-hd">\n        <div class="rs-top">\n          <span class="rs-hic" aria-hidden="true">🛠️</span>\n          <div class="rs-ht"><div class="rs-title">Resolution</div><div class="rs-sub">Document the work performed</div></div>\n          <span class="rs-req${o?"":" opt"}">${o?"Required":"Optional"}</span>\n        </div>\n        <div class="rs-steps">${step("cls","Classify")}${step("desc","Describe")}${step("photos","Photos")}</div>\n      </header>\n      <div class="rs-body">\n        ${resTabsHTML(dailyForm)}\n        ${c}\n\n        <div class="rs-sec k-cls">\n          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">🏷️</span>Classification</div>\n          <div class="rs-grid">\n            ${sel("workType","Work Type","🧭",`<select onchange="rsPick(this,'workType')">\n                <option value="">— Select —</option>\n                ${getWorkTypes().map(o=>`<option value="${escapeHtml(o)}" ${o===(e.workType||"")?"selected":""}>${escapeHtml(o)}</option>`).join("")}\n              </select>`)}\n            ${sel("taskStatus","Task Status","📊",`<select onchange="rsPick(this,'taskStatus')">\n                <option value="">— Select —</option>\n                ${getTaskStatuses().map(o=>`<option value="${escapeHtml(o)}" ${o===(e.taskStatus||"")?"selected":""}>${escapeHtml(o)}</option>`).join("")}\n              </select>`,r&&!r.unclassified?`<span class="rs-board" style="--b:${_rsTone(r.status)}">Board: ${escapeHtml(r.status)}</span>`:"")}\n            ${sel("taskCategory","Category","🗂️",`<select onchange="rsPick(this,'taskCategory')">\n                <option value="">— Select —</option>\n                ${Object.keys(i).map(o=>`<option value="${escapeHtml(o)}" ${o===(e.taskCategory||"")?"selected":""}>${escapeHtml(o)}</option>`).join("")}\n              </select>`)}\n            ${sel("taskSubcategory","Subcategory","📁",`<select onchange="rsPick(this,'taskSubcategory')" ${e.taskCategory?"":"disabled"}>\n                <option value="">${e.taskCategory?"— Select —":"Pick category first"}</option>\n                ${(i[e.taskCategory]||[]).map(o=>`<option value="${escapeHtml(o)}" ${o===(e.taskSubcategory||"")?"selected":""}>${escapeHtml(o)}</option>`).join("")}\n              </select>`)}\n          </div>\n          <div class="rs-sthelp" id="rsStHelp">${_rsStatusHelp(e.taskStatus)}</div>\n        </div>\n\n        <div class="rs-sec k-desc">\n          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">📝</span><span class="rs-slt">Work / Troubleshooting <span class="rs-nw">Description${o?' <span class="req">*</span>':""}</span></span></div>\n          <textarea class="rs-ta" rows="4" placeholder="Briefly describe what was done, troubleshooting steps, issues resolved..." oninput="rsText(this)">${escapeHtml(e.resolutionText||"")}</textarea>\n          <div class="rs-meter"><span class="rs-track${s>=10?" ok":""}"><span id="rsBar" style="width:${Math.min(100,10*s)}%"></span></span>\n            <span class="rs-cnt" id="rsCnt">${_rsCountText(s)}</span></div>\n        </div>\n\n        ${"function"==typeof renderPartsLines?renderPartsLines():""}\n\n        <div class="rs-sec k-photos">\n          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">📷</span><span>Photos${o?' <span class="req">*</span>':""}</span>\n            <span class="rs-pc${l.length?" ok":""}">${l.length}/3</span></div>\n          <div class="rs-note">1–3 images, auto-compressed.</div>\n          <label class="rs-drop${d?" off":""}">\n            <input type="file" accept="image/*" multiple id="resImageInput" class="rs-file" onchange="handleResolutionImages(this.files)" ${d?"disabled":""}>\n            <span class="rs-drop-ic" aria-hidden="true">${d?"✔":"📸"}</span>\n            <span class="rs-drop-tx"><b>${d?"Maximum reached":l.length?"Add another photo":"Add photos"}</b>\n              <small>${d?"Remove one to add another.":"Camera or gallery · up to "+(3-l.length)+" more"}</small></span>\n          </label>\n          ${l.length?`<div class="rs-thumbs">\n            ${l.map((e,o)=>`<div class="rs-th">\n                <img src="${e.data}" alt="Resolution ${o+1}">\n                <span class="rs-th-kb">${e.sizeKB||base64SizeKB(e.data)} KB</span>\n                ${isAdmin()?`<button type="button" class="rs-th-x" onclick="removeResolutionImage(${o})" title="Remove (Admin only)" aria-label="Remove photo ${o+1}">×</button>`:""}\n              </div>`).join("")}\n          </div>`:""}\n        </div>\n      </div>\n    </section>\n  </div>`}function _trendChip(e,o){if(null==o)return"";if(!o)return e?'<span class="dsh-trend new">new</span>':"";const n=Math.round((e-o)/o*100);if(0===n)return'<span class="dsh-trend flat">— 0%</span>';const a=n>0;return`<span class="dsh-trend ${a?"up":"down"}">${a?"▲":"▼"} ${Math.abs(n)}%</span>`}function _sparkline(e,o){if(!e||e.length<2)return"";const n=Math.max(...e,1e-4),a=e.length;return`<svg class="dsh-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">\n    <polyline points="${e.map((e,o)=>`${(o/(a-1)*100).toFixed(1)},${(26-e/n*22).toFixed(1)}`).join(" ")}" fill="none" style="stroke:${o}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>\n  </svg>`}function _dailySeries(e,o,n){const a=n.unbounded?{from:n.sparkFrom,to:n.sparkTo}:n,r={};(e||[]).forEach(e=>{("duration"===o||"hours"===o?daySegments(e,o):[{date:e.date,hours:Number(e[o]||0)}]).forEach(e=>{_inRange(e.date,a)&&(r[e.date]=(r[e.date]||0)+e.hours)})});const i=[],s=new Date(a.from+"T00:00:00"),l=new Date(a.to+"T00:00:00");for(let e=new Date(s);e<=l;e.setDate(e.getDate()+1)){const o=`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`;i.push(r[o]||0)}return i.length>60?i.slice(-60):i}function dashAlerts(){const e=[],o="function"!=typeof canSeeOpsAlerts||canSeeOpsAlerts();if(o)try{const o=(state.incidents||[]).filter(e=>!["Resolved","Closed"].includes(e.status||"Open")&&["Critical","High"].includes(e.severity||""));o.length&&e.push({ic:"🚨",t:`${o.length} critical incident${o.length>1?"s":""} open`,m:"High or critical severity",go:"Incidents",c:"#C62828"})}catch(e){}if(o)try{if("function"==typeof buildWorkItems){const o=new Date(appNow());o.setDate(o.getDate()-14);const n=`${o.getFullYear()}-${String(o.getMonth()+1).padStart(2,"0")}-${String(o.getDate()).padStart(2,"0")}`,a=buildWorkItems(state.daily||[]).filter(e=>!e.closed&&!e.unclassified&&e.lastDate&&e.lastDate<n);window._staleWI=a,a.length&&e.push({ic:"🧵",t:`${a.length} work item${a.length>1?"s":""} stalled`,m:"Open with no visit for 14+ days — tap to review",fn:"dashShowStalled()",c:"#E65100"})}}catch(e){}try{const o=state.profile&&(state.profile.employeeName||state.profile.name)||"";if(o&&(isEmployee()||isAdmin())&&"work"===dayTypeOf(today(),o).type){(state.daily||[]).some(e=>e.employee===o&&e.date===today())||e.push({ic:"📝",t:"No work entry logged today",m:"Record today's work before you finish",go:"Daily Log",c:"#2E5FA3"})}}catch(e){}return e}function dashFieldToday(){const e=today(),o=(state.daily||[]).filter(o=>o.date===e),n="function"==typeof visibleEmployees?visibleEmployees().filter(o=>o&&empOnRoll(o,e)):[],a={};o.forEach(e=>{const o=e.employee||"—";a[o]=a[o]||{emp:o,hrs:0,places:new Set,projects:new Set},a[o].hrs+=Number(e.duration||0);const n=[e.area,e.site].filter(Boolean).join(" › ")||e.location||"";n&&a[o].places.add(n),e.project&&a[o].projects.add(e.project)});const r=Object.values(a).map(e=>({...e,places:[...e.places],projects:[...e.projects]})).sort((e,o)=>o.hrs-e.hrs),i=dayTypeOf(e),s="work"!==i.type,l=n.filter(o=>!a[o]&&"work"===dayTypeOf(e,o).type);return r.length||l.length?`<div class="card">\n    <div class="dsh-head"><span class="dsh-h1">📍 Today in the field</span></div>\n    <div class="dsh-h2">${r.length} active${l.length?` · ${l.length} not logged yet`:s?" · "+("holiday"===i.type?"🎉 "+escapeHtml(i.name):"📅 Weekend"):""}</div>\n    ${r.length?`<div style="display:grid;gap:7px;margin-top:8px">\n      ${r.map(e=>`<button class="dsh-row" onclick="dashOpenEmployee(${jsArg(e.emp)})">\n        <span class="dsh-dot" style="background:#2E7D32"></span>\n        <span style="flex:1;min-width:0">\n          <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(e.emp)}</span>\n          <span style="display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(e.places.join(" · ")||e.projects.join(" · ")||"—")}</span>\n        </span>\n        <span style="font-weight:700;font-size:12px;color:#2E7D32">${fmtHM(e.hrs)}</span>\n      </button>`).join("")}\n    </div>`:""}\n    ${l.length?`<div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">\n      <span style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">Not logged yet</span>\n      ${l.slice(0,10).map(e=>`<span style="font-size:11px;background:#FFF3E0;color:#E65100;padding:3px 9px;border-radius:12px;font-weight:700">${escapeHtml(e)}</span>`).join("")}\n      ${l.length>10?`<span style="font-size:11px;color:var(--muted)">+${l.length-10}</span>`:""}\n    </div>`:""}\n  </div>`:""}function dashProjectHealth(){const e=_dashRange(),o=(state.projects||[]).filter(e=>(e.name||"").trim());if(!o.length)return"";const n=state.daily||[],a=o.map(o=>{const a=(o.name||"").trim(),r=projectRows(n,a),i=hoursInRange(r,e.from,e.to),s=r.reduce((e,o)=>e+Number(o.duration||0),0),l=Number(o.estimatedHours||0),d=l>0?Math.round(s/l*100):null,c=r.reduce((e,o)=>String(o.date||"")>e?String(o.date):e,""),p=(state.incidents||[]).filter(e=>(e.project||"").trim()===a&&!["Resolved","Closed"].includes(e.status||"Open")).length,u=(state.pmSchedules||[]).filter(e=>(e.project||"").trim()===a&&!1!==e.active),m=u.filter(e=>pmDaysLeft(e)<0).length,f=u.length-m,y=u.length?Math.round(f/u.length*100):null;let h=0,v=0,g=0;u.forEach(e=>{const o="function"==typeof _pmUnitsOf?_pmUnitsOf(e):[];if(o.length<2)return;const n="function"==typeof _pmRoundDone?_pmRoundDone(e):[];n.length&&n.length<o.length&&g++,h+=n.length,v+=o.length});let b="Green";const w=c&&(new Date(today())-new Date(c))/864e5>14;return(p||m||w||null!==d&&d>100)&&(b="Amber"),(p>2||m>1||null!==d&&d>115)&&(b="Red"),{nm:a,hrs:i,totalHrs:s,est:l,pct:d,last:c,inc:p,od:m,compliance:y,onTime:f,pmCount:u.length,roundDone:h,roundTotal:v,roundsOpen:g,rag:b,active:i>0}}).filter(e=>e.active||e.inc||e.od).sort((e,o)=>({Red:0,Amber:1,Green:2}[e.rag]-{Red:0,Amber:1,Green:2}[o.rag]||o.hrs-e.hrs));if(!a.length)return"";const r=a.filter(e=>"Green"!==e.rag),i=(r.length>=6?r:a).slice(0,8),s={Red:"#C62828",Amber:"#E65100",Green:"#2E7D32"};return`<div class="card">\n    <div class="dsh-head"><span class="dsh-h1">🏗 Project health</span>${a.length>6?`<span class="dsh-count">${a.length}</span>`:""}</div>\n    <div class="dsh-h2">${i.length===a.length?`${a.length} active project${a.length>1?"s":""}`:`showing ${i.length} of ${a.length} — those needing attention first`}</div>\n    <div style="display:grid;gap:8px;margin-top:8px">\n      ${i.map(e=>`<button class="dsh-proj" style="border-left-color:${s[e.rag]}" onclick="dashOpenProject(${jsArg(e.nm)})">\n        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">\n          <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(e.nm)}</span>\n          <span style="font-size:12px;font-weight:700;color:${s[e.rag]}">${fmtHM(e.hrs)}</span>\n        </div>\n        ${null!==e.pct?`<div style="margin-top:6px">\n          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-weight:700"><span>BUDGET</span><span>${fmtHM(e.totalHrs)} / ${e.est}h · ${e.pct}%</span></div>\n          <div style="height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:3px"><div style="height:100%;width:${Math.min(100,e.pct)}%;background:${e.pct>100?"#C62828":"linear-gradient(90deg,#C9A84C,#E9CC7A)"};border-radius:4px"></div></div>\n        </div>`:""}\n        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">\n          ${null!==e.compliance?`<span class="dsh-chip" style="background:${e.od?"#FFF3E0":"#E8F5E9"};color:${e.od?"#E65100":"#2E7D32"}" title="Maintenance schedules that are not past their due date — not a measure of work completed">PM ${e.onTime}/${e.pmCount} on schedule</span>`:""}\n          ${e.roundsOpen?`<span class="dsh-chip" style="background:#E3F2FD;color:#1565C0" title="A multi-site round has started but not every site is done">round ${e.roundDone}/${e.roundTotal} sites</span>`:""}\n          ${e.od?`<span class="dsh-chip" style="background:#FDECEA;color:#C62828">${e.od} overdue</span>`:""}\n          ${e.inc?`<span class="dsh-chip" style="background:#FDECEA;color:#C62828">${e.inc} incident${e.inc>1?"s":""}</span>`:""}\n          ${e.last?`<span class="dsh-chip" style="background:var(--line);color:var(--muted)">last ${fmtDate(e.last)}</span>`:""}\n        </div>\n      </button>`).join("")}\n    </div>\n  </div>`}function dashProblemDevices(){const e=new Date(appNow());e.setDate(e.getDate()-90);const o=`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`,n={};(state.incidents||[]).forEach(e=>{!e.deviceSerial||String(e.date||"")<o||(n[e.deviceSerial]=n[e.deviceSerial]||{sn:e.deviceSerial,n:0,project:e.project||"",last:""},n[e.deviceSerial].n++,String(e.date)>n[e.deviceSerial].last&&(n[e.deviceSerial].last=String(e.date)))});const a=Object.values(n).filter(e=>e.n>1).sort((e,o)=>o.n-e.n).slice(0,5);return a.length?`<div class="card" style="border-left:4px solid #C62828">\n    <div class="dsh-head"><span class="dsh-h1">🔁 Repeat offenders</span></div>\n    <div class="dsh-h2">Most incidents in the last 90 days</div>\n    <div style="display:grid;gap:7px;margin-top:8px">\n      ${a.map(e=>{const o=(state.devices||[]).find(o=>o.serialNumber===e.sn);return`<button class="dsh-row" onclick="window.incProjFilter=${jsArg(e.project||"")};switchTab('Incidents')">\n          <span class="dsh-dot" style="background:#C62828"></span>\n          <span style="flex:1;min-width:0">\n            <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(o&&(o.deviceName||o.model)||e.sn)}</span>\n            <span style="display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml([e.project,o&&o.site,"last "+fmtDate(e.last)].filter(Boolean).join(" · "))}</span>\n          </span>\n          <span style="font-weight:700;font-size:13px;color:#C62828">${e.n}×</span>\n        </button>`}).join("")}\n    </div>\n    <p style="font-size:10px;color:var(--muted);margin:9px 0 0">Repeated failures on the same unit usually cost more than replacing it.</p>\n  </div>`:""}function dashMyDay(){const e=state.profile&&(state.profile.employeeName||state.profile.name)||"";if(!e)return"";const o=today(),n=((state.daily||[]).filter(n=>n.employee===e&&n.date===o),(state.daily||[]).filter(o=>o.employee===e)),a=hoursInRange(n,o,o),r=_dashRange(),i=rowsInRange((state.daily||[]).filter(o=>o.employee===e),r.from,r.to).reduce((e,o)=>e+Number(o.duration||0),0);let s=0;try{"function"==typeof buildWorkItems&&(s=buildWorkItems((state.daily||[]).filter(o=>o.employee===e)).filter(e=>!e.closed).length)}catch(e){}const l=state.profile&&state.profile.uid,d=(state.tasks||[]).filter(e=>e.assignedToUid===l&&"pending"===e.status).length;return`<div class="card" style="border-left:4px solid #2E5FA3">\n    <div class="card-title">🎯 My day</div>\n    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">\n      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:${a?"#2E7D32":"#C62828"}">${fmtHM(a)}</span><span class="dsh-ml">logged today</span></button>\n      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:#2E5FA3">${fmtHM(i)}</span><span class="dsh-ml">this period</span></button>\n      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:${s?"#E65100":"#2E7D32"}">${s}</span><span class="dsh-ml">open work items</span></button>\n      <button class="dsh-mini" onclick="switchTab('My Tasks')"><span class="dsh-mv" style="color:${d?"#E65100":"#2E7D32"}">${d}</span><span class="dsh-ml">tasks pending</span></button>\n    </div>\n  </div>`}function dashStalledPanel(){if(!window._showStalled)return"";const e=window._staleWI||[],o=today();return`<div class="card" id="stalledPanel" style="border-left:4px solid #E65100">\n    <div class="dsh-head">\n      <span class="dsh-h1">🧵 Stalled work items</span>\n      <button class="btn btn-sm btn-secondary" onclick="window._showStalled=false;render()">Hide</button>\n    </div>\n    <div class="dsh-h2">Open jobs with no visit for 14+ days. Entries group into one job by project · area · site · device · category — closing a job covers every entry inside it. Rows that differ in any of those are separate jobs.</div>\n    ${e.length?`<div style="display:grid;gap:7px;margin-top:9px">\n      ${e.slice(0,25).map(e=>{return`<div class="dsh-row" style="cursor:default">\n        <span class="dsh-dot" style="background:var(--warn)"></span>\n        <span style="flex:1;min-width:0;cursor:pointer" onclick="dashOpenWorkItem(${jsArg(e.key)})">\n          <span style="font-weight:700;font-size:var(--f-lg);color:var(--text)">${escapeHtml(e.title)}</span>\n          <span style="display:block;font-size:var(--f-sm);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(e.scopeLabel||"—")} · ${escapeHtml(e.status)}</span>\n          <span style="display:block;font-size:var(--f-2xs);color:var(--muted);margin-top:2px">${e.entries.length} entr${1===e.entries.length?"y":"ies"} · idle ${n=e.lastDate,Math.round((new Date(o)-new Date(n))/864e5)}d · last ${fmtDate(e.lastDate)}</span>\n        </span>\n        <button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700;white-space:nowrap;flex:0 0 auto" onclick="closeWorkItem(${jsArg(e.key)})">✓ Close job</button>\n      </div>`;var n}).join("")}\n    </div>${e.length>25?`<div style="font-size:11px;color:var(--muted);margin-top:7px">Showing the 25 longest-idle of ${e.length}.</div>`:""}`:'<div class="empty empty2" style="margin-top:8px"><span class="e-ic">✅</span><div class="e-t">Nothing stalled</div><div class="e-m">Every open job has been visited recently</div></div>'}\n  </div>`}function renderFiltersTab(){return isEmployee()?'<div class="card"><div class="empty">Filters are managed by your administrator.</div></div>':'<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;padding:16px">\n      <div style="font-family:\'DM Serif Display\',serif;font-size:18px">🔎 Filters</div>\n      <div style="font-size:11px;opacity:.85">Applies across the Dashboard, Logs, Reports and Analytics</div>\n    </div>'+renderEmployeeFilterUI("Filters")}function renderDashboard(){const e=summary(),o=e.reduce((e,o)=>e+o.total,0),n=e.reduce((e,o)=>e+o.ot,0),a=e.reduce((e,o)=>e+o.tDays,0),r=e.reduce((e,o)=>e+o.pd,0),i={};state.departments.forEach(o=>{i[o.name]=e.reduce((e,n)=>e+(n.byDept[o.name]||0),0)});const s=(new Date).getHours(),l=s<12?"Good morning":s<17?"Good afternoon":"Good evening",d=s<12?"☀️":s<17?"🌤️":"🌙",c=(state.profile&&(state.profile.name||state.profile.employeeName)||"").split(" ")[0],p=[];try{if(isAdmin()&&"function"==typeof pmStatusCounts){const e=pmStatusCounts();e.overdue+e.soon>0&&p.push({ic:"🛠️",t:`${e.overdue+e.soon} maintenance task${e.overdue+e.soon>1?"s":""} due`,m:e.overdue?`${e.overdue} overdue`:"within 7 days",go:"Maintenance",c:e.overdue?"#C62828":"#E65100"})}}catch(e){}try{if(!isEmployee()&&"function"==typeof slaOpenRisk){const e=slaOpenRisk(),o=e.breached+e.atRisk;o>0&&p.push({ic:"⏱",t:`${o} request${o>1?"s":""} need attention`,m:"SLA at risk or breached",go:"Requests",c:"#C62828"})}}catch(e){}try{const e=state.profile&&state.profile.uid,o=(state.tasks||[]).filter(o=>o.assignedToUid===e&&"pending"===o.status).length;o>0&&p.push({ic:"📋",t:`${o} task${o>1?"s":""} awaiting your confirmation`,m:"Assigned to you",go:"My Tasks",c:"#2E5FA3"})}catch(e){}try{if(isAdmin()){const e="function"==typeof reqInitialStatus?reqInitialStatus():"new",o=(state.clientRequests||[]).filter(o=>(o.status||e)===e).length;o>0&&p.push({ic:"📨",t:`${o} new client request${o>1?"s":""}`,m:"Not yet reviewed",go:"Requests",c:"#6A1B9A"})}}catch(e){}try{"function"==typeof dashAlerts&&dashAlerts().forEach(e=>p.push(e))}catch(e){}try{if(isAdmin()||isHR()){const e=visibleRows(state.daily||[]).filter(e=>isPendingAppr(e)&&canApprove(e)).length;e&&p.push({ic:"✅",t:`${e} entr${1===e?"y":"ies"} awaiting your approval`,m:"Review them before they reach payroll reports",go:"Approvals",c:"#2E7D32"})}}catch(e){}try{if(isHR()&&"function"==typeof dataHealthIssues){const e=dataHealthIssues(),o=e.filter(e=>"bad"===e.sev).length;e.length&&p.push({ic:"🩺",t:`${e.length} record${e.length>1?"s":""} to check in Data health`,m:o?`${o} must be fixed before the HR report is final`:"Missing project codes or times",fn:"openDataHealth()",c:o?"var(--danger)":"var(--warn)"})}}catch(e){}try{"function"==typeof evDashActs&&evDashActs().forEach(e=>p.push(e))}catch(e){}const u=`<div class="card day-hero">\n    <div class="dh-top">\n      <div><div class="dh-greet">${l}${c?`, ${escapeHtml(c)}`:""} ${d}</div>\n      <div class="dh-date">${(new Date).toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div></div>\n      <div class="dh-badge ${p.length?"warm":"calm"}">${p.length?`<span class="cnt" data-v="${p.length}" data-fmt="int">0</span> need${1===p.length?"s":""} you`:"✅ All clear"}</div>\n    </div>\n    ${p.length?`<div class="dh-acts">${p.map(e=>`<button class="dh-act" style="border-left-color:${e.c}" onclick="${e.fn?e.fn:`switchTab('${e.go}')`}">\n      <span class="dh-ic">${e.ic}</span><span class="dh-body"><span class="dh-t">${e.t}</span><span class="dh-m">${e.m}</span></span><span class="dh-go">›</span></button>`).join("")}</div>`:`<div class="dh-clear">Nothing is waiting on you right now — enjoy the calm ${d}</div>`}\n  </div>`,m=_dashRange(),f=_prevRange(),y="function"==typeof visibleEmployees?visibleEmployees(namesWithRecords([state.daily,state.overtime,state.travel,state.leaves])).filter(Boolean):[],h=new Set(y),_mine=e=>y.length?(e||[]).filter(e=>h.has(e.employee)):e||[],_sum=(e,o,n)=>{if(!n)return null;const a=_mine(e);return"duration"!==o&&"hours"!==o||"function"!=typeof hoursInRange?a.filter(e=>_inRange(e.date,n)).reduce((e,n)=>e+Number(n[o]||0),0):hoursInRange(a,n.from,n.to,o)},v=_sum(state.daily,"duration",f),g=_sum(state.overtime,"hours",f)||_sum(state.overtime,"duration",f),b=_sum(state.travel,"days",f),w=_sum(state.travel,"perDiem",f),_kpi=(e,o,n,a,r,i,s,l,d)=>`\n    <div class="kpi" style="--accent:${e};${d?"cursor:pointer":""}"\n         ${d?`onclick="dashDrill(${jsArg(d)})" title="Tap to see the entries behind this figure"`:""}>\n      <div class="kpi-label">${o}${d?' <span style="opacity:.5;font-weight:400">›</span>':""}</div>\n      <div class="kpi-value"><span class="cnt" data-v="${n}" data-fmt="${a}">${"hm"===a?"0:00":"0"}</span></div>\n      <div class="kpi-sub">${r} ${_trendChip(s,i)}</div>\n      ${_sparkline(l,e)}\n    </div>`;let $=("function"==typeof partialDataNotice?partialDataNotice():"")+u+""+(isEmployee()&&"function"==typeof dashMyDay?dashMyDay():"")+`<div class="kpi-grid">\n    ${_kpi(dataColor("hours"),"Total Hours",o,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",v,o,_dailySeries(_mine(state.daily),"duration",m),"daily")}\n    ${_kpi(dataColor("ot"),"Overtime",n,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",g,n,_dailySeries(_mine(state.overtime),"hours",m),"overtime")}\n    ${_kpi(dataColor("travel"),"Travel Days",a,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",b,a,_dailySeries(_mine(state.travel),"days",m),"travel")}\n    ${_kpi(dataColor("perdiem"),"Per Diem",r,"money","IQD total",w,r,_dailySeries(_mine(state.travel),"perDiem",m),"perdiem")}\n  </div>`;if(!isEmployee())try{const e={money:("function"==typeof renderHealthCard?renderHealthCard():"")+("function"==typeof renderHealth?renderHealth():""),stalled:dashStalledPanel(),field:dashFieldToday(),projects:dashProjectHealth(),devices:dashProblemDevices()},o=isAdmin()?["money","stalled","field","projects","devices"]:"function"==typeof isHR&&isHR()?["field","stalled","money","projects","devices"]:isSupport()?["stalled","field","projects","devices","money"]:["field","stalled","projects","devices","money"];$+=o.map(o=>e[o]||"").join("")}catch(e){console.error("dash blocks",e)}isEmployee()||($+=`<div class="card"><div class="card-title">Employee Hours Distribution</div>\n      <div class="donut-container">\n        ${donutSVG(e.map((e,o)=>({label:e.emp.split(" ")[0],value:e.total,color:EMP_COLORS[o%EMP_COLORS.length]})),o)}\n        <div class="donut-legend">\n          ${e.map((e,n)=>`<div class="donut-leg-item">\n            <span class="donut-leg-swatch" style="background:${EMP_COLORS[n%EMP_COLORS.length]}"></span>\n            <span class="donut-leg-name">${escapeHtml(e.emp)}</span>\n            <span class="donut-leg-val">${fmtHM(e.total)}</span>\n            <span class="donut-leg-pct">${o>0?(e.total/o*100).toFixed(1):"0.0"}%</span>\n          </div>`).join("")}\n        </div></div></div>`),$+='<div class="card"><div class="card-title">Department Performance</div>';const S=state.departments;return 0===S.length?$+=`<div class="empty">No departments configured. ${isHR()?"<br>Go to <strong>Departments</strong> tab to add departments.":""}</div>`:S.forEach(o=>{const n=e.reduce((e,n)=>e+(n.byDept[o.name]||0),0),a=Math.max(...e.map(e=>e.byDept[o.name]||0),.01);$+=`<div class="dept-block" style="border:1px solid var(--line)">\n        <div class="dept-head" style="background:linear-gradient(135deg,${o.color},${o.color}DD)"><h3>${escapeHtml(o.name)}</h3><span class="total">${fmtHM(n)}</span></div>\n        <div class="dept-body">\n          ${e.map(e=>{const r=e.byDept[o.name]||0,i=n>0?r/n*100:0,s=r/a*100;return`<div class="dept-row">\n              <span class="name">${escapeHtml(e.emp)}</span>\n              <span class="hrs">${fmtHM(r)}</span>\n              <span class="pct">${i.toFixed(1)}%</span>\n              <div class="bar-container"><div class="bar-fill" style="width:${s}%;background:${o.color}"></div></div></div>`}).join("")}\n        </div></div>`}),$+="</div>",$}window.resTab=function(e){window.dailyForm&&(resStash(window.dailyForm),resLoad(window.dailyForm,e),render())},Object.assign(window,{RES_FIELDS,resStash,resLoad,resSyncProjects,resSync,resUnits,resFor,resTabsHTML,resTabsRefreshTimes}),window.rsPick=function(e,o){const n=window.dailyForm;if(!n||!e)return;if(n[o]=e.value,"taskCategory"===o)return n.taskSubcategory="",void render();const a=e.closest(".rs-f");if(a&&(a.classList.toggle("on",!!e.value),"taskStatus"===o&&a.style.setProperty("--a",_rsTone(e.value))),"taskStatus"===o){const o=document.getElementById("rsStHelp");o&&(o.innerHTML=_rsStatusHelp(e.value))}rsSync()},window.rsText=function(e){const o=window.dailyForm;if(!o||!e)return;o.resolutionText=e.value;const n=e.value.trim().length,a=document.getElementById("rsBar"),r=document.getElementById("rsCnt");a&&(a.style.width=Math.min(100,10*n)+"%",a.parentNode.classList.toggle("ok",n>=10)),r&&(r.textContent=_rsCountText(n)),rsSync()},window._rsStatusHelp=_rsStatusHelp,Object.assign(window,{resolutionSectionHTML,rsSync}),Object.assign(window,{dashAlerts,dashFieldToday,dashProjectHealth,dashProblemDevices,dashMyDay,_dashRange,_prevRange,_trendChip,_sparkline,_dailySeries,_inRange}),window.dashClearJumps=function(){window._logEmpFilter="",window._logProjFilter="",window._logWiIds=null,window._logWiLabel=""},window.dashOpenWorkItem=function(e){const o=(window._staleWI||[]).find(o=>o.key===e);if(!o)return switchTab("Daily Log");window._logWiIds=o.entries.map(e=>e.id).filter(Boolean),window._logWiLabel=[o.title,o.scopeLabel].filter(Boolean).join(" · "),window._logEmpFilter="",window._logProjFilter="",switchTab("Daily Log"),setTimeout(()=>{const e=document.getElementById("dailyListTop");e&&e.scrollIntoView({behavior:"smooth",block:"start"})},300)},window.dashOpenProject=function(e){window._logWiIds=null,window._logProjFilter=e,window._logEmpFilter="",switchTab("Daily Log"),setTimeout(()=>{const e=document.getElementById("dailyListTop");e&&e.scrollIntoView({behavior:"smooth",block:"start"})},300)},window.dashOpenEmployee=function(e){window._logEmpFilter=e,window._logProjFilter="",window._logWiIds=null,switchTab("Daily Log"),setTimeout(()=>{const e=document.getElementById("dailyListTop");e&&e.scrollIntoView({behavior:"smooth",block:"start"})},300)},window.dashDrill=function(e){const o="overtime"===e?"Overtime":"travel"===e||"perdiem"===e?"Travel":"Daily Log";window._trvFocusPerDiem="perdiem"===e,switchTab(o),setTimeout(()=>{const o=document.getElementById("overtime"===e?"otListTop":"travel"===e||"perdiem"===e?"trListTop":"dailyListTop");o&&o.scrollIntoView({behavior:"smooth",block:"start"})},300)},window._showStalled=!1,window.dashShowStalled=function(){window._showStalled=!window._showStalled,switchTab("Dashboard"),setTimeout(()=>{const e=document.getElementById("stalledPanel");e&&e.scrollIntoView({behavior:"smooth",block:"center"})},260)},window.closeWorkItem=async function(e){const o=(window._staleWI||[]).find(o=>o.key===e);if(!o)return;const n=o.entries[o.entries.length-1];if(!n)return;const a=(state.techStatuses||[]).map(e=>e.name).filter(Boolean).find(e=>isClosedStatus(e))||"Closed";await uiConfirm(`Close this work item?\n\n${o.title}\n${o.scopeLabel||""}\n\nAll ${o.entries.length} entr${1===o.entries.length?"y":"ies"} in this job are covered — its latest entry (#${n.entryNo||"—"}, ${fmtDate(n.date)}) will be set to "${a}".`,{danger:!1,okText:"Close job",title:"Close work item"})&&(await fbSave("daily",{...n,taskStatus:a}),saveToast(`Work item closed — ${o.entries.length} entr${1===o.entries.length?"y":"ies"} ✓`),render())},Object.assign(window,{renderFiltersTab,dashStalledPanel});const DAILY_DRAFT_KEY="girek-draft-daily-v1";let _draftTimer=null;function _dlDraftNoImages(e){const{resolutionImages:o,...n}=e||{};if(n.projRes&&"object"==typeof n.projRes){const e={};Object.keys(n.projRes).forEach(o=>{const{resolutionImages:a,...r}=n.projRes[o]||{};e[o]=r}),n.projRes=e}return n}function saveDailyDraft(){try{if(window._draftSuspend)return;if("Daily Log"!==state.tab||!dailyForm||dailyEditId)return;_dlParkDraft();const e={_draftAt:Date.now(),_draftUid:state.profile&&state.profile.uid||""};localStorage.setItem(DAILY_DRAFT_KEY,JSON.stringify({...dailyForm,...e})),window._dlDraftMine=!0}catch(e){try{const e=_dlDraftNoImages(dailyForm);e._imagesDropped=!0,e._draftAt=Date.now(),e._draftUid=state.profile&&state.profile.uid||"",localStorage.setItem(DAILY_DRAFT_KEY,JSON.stringify(e)),window._dlDraftMine=!0}catch(e){}}}function scheduleDailyDraft(){clearTimeout(_draftTimer),_draftTimer=setTimeout(saveDailyDraft,700)}function loadDailyDraft(){try{const e=localStorage.getItem(DAILY_DRAFT_KEY);return e?JSON.parse(e):null}catch(e){return null}}const DAILY_DRAFT_PENDING_KEY="girek-draft-daily-pending-v1";function _dlDraftMeta(e){return e&&(delete e._draftAt,delete e._draftUid),e}function _dlPendingDraft(){try{const e=localStorage.getItem(DAILY_DRAFT_PENDING_KEY);if(!e)return null;const o=JSON.parse(e),n=state.profile&&state.profile.uid||"";return o&&o._draftUid&&n&&o._draftUid!==n?null:o}catch(e){return null}}function _dlDropPending(){try{localStorage.removeItem(DAILY_DRAFT_PENDING_KEY)}catch(e){}}function _dlStorePending(e){const o=JSON.stringify(e);try{return localStorage.setItem(DAILY_DRAFT_PENDING_KEY,o),!0}catch(o){try{const o=_dlDraftNoImages(e);return o._imagesDropped=!0,localStorage.setItem(DAILY_DRAFT_PENDING_KEY,JSON.stringify(o)),!0}catch(e){return!1}}}function _dlParkDraft(){if(!window._dlParked){window._dlParked=!0;try{const e=loadDailyDraft();if(!e)return;if(_dlFormHasContent(e)){try{localStorage.removeItem(DAILY_DRAFT_KEY)}catch(e){}_dlStorePending(e)||localStorage.setItem(DAILY_DRAFT_KEY,JSON.stringify(e))}else localStorage.removeItem(DAILY_DRAFT_KEY)}catch(e){}}}function _dlSetAside(e){return!(!e||!_dlFormHasContent(e))&&_dlStorePending({...e,_draftAt:Date.now(),_draftUid:state.profile&&state.profile.uid||""})}function _dlFormHasContent(e){if(!e)return!1;const t=e=>String(e||"").trim();return projectList(e).length>0||placeList(e,"location").length>0||placeList(e,"area").length>0||placeList(e,"site").length>0||!!t(e.start)||!!t(e.end)||!!t(e.resolutionText)||(e.resolutionImages||[]).length>0||!!t(e.workType)||!!t(e.taskStatus)||!!t(e.taskCategory)||!!t(e.notes)||!!t(e.projectCode)||!!t(e.deviceSerial)||!!e.requestId||!!e.taskId||!!t(e.threadId)||Object.values(e.projBlocks||{}).some(e=>e&&Array.isArray(e.codes)&&e.codes.length>0)||Array.isArray(e.partsUsed)&&e.partsUsed.some(e=>e&&(t(e.name)||t(e.code)))}function _dlDraftBanner(){if(dailyEditId)return"";const e=_dlPendingDraft();if(!e)return"";const o=e._draftAt?new Date(e._draftAt):null,n=o&&!isNaN(o.getTime())?`${fmtDate(`${o.getFullYear()}-${String(o.getMonth()+1).padStart(2,"0")}-${String(o.getDate()).padStart(2,"0")}`)} ${String(o.getHours()).padStart(2,"0")}:${String(o.getMinutes()).padStart(2,"0")}`:e.date?fmtDate(e.date):"",a=String(e.resolutionText||"").trim(),r=[projectList(e).join(", "),placeList(e,"site")[0]||placeList(e,"area")[0],e.employee,a?a.length>40?a.slice(0,40)+"…":a:""].filter(Boolean).join(" · ");return`<div class="dl-draft">\n    <div class="dl-draft-t">📝 Unsaved entry${n?` · <b>${escapeHtml(n)}</b>`:""}</div>\n    ${r?`<div class="dl-draft-s">${escapeHtml(r)}</div>`:""}\n    <div class="dl-draft-a">\n      <button type="button" class="btn btn-sm btn-secondary" onclick="dlDraftRestore()">↩ Restore</button>\n      <button type="button" class="btn btn-sm btn-ghost" onclick="dlDraftDiscard()">Discard</button>\n    </div>\n  </div>`}function clearDailyDraft(){clearTimeout(_draftTimer),_draftTimer=null,window._draftSuspend=!0,setTimeout(()=>{window._draftSuspend=!1},900);try{localStorage.removeItem(DAILY_DRAFT_KEY)}catch(e){}}async function _dlStampThread(e,o){if(o=(o||[]).filter(Boolean),!e||!o.length)return!0;const n=o.map(e=>(state.daily||[]).find(o=>o.id===e)).filter(o=>o&&o.threadId!==e),a=await Promise.all(n.map(o=>fbSave("daily",{...o,threadId:e}).then(e=>!!e,()=>!1))),r=n.filter((e,o)=>!a[o]).map(e=>e.id);return dailyForm&&dailyForm.threadId===e&&(dailyForm._wiStamp=r),r.length&&toast(`⚠ ${r.length} earlier entr${1===r.length?"y":"ies"} of this work item could not be linked yet — Save tries again`),!r.length}function _dlIsCompact(){return(window.innerWidth||1024)<761}function _dlLinkChanged(e,o){return!e||(String(e.taskStatus||"")!==String(o.taskStatus||"")||String(e.requestId||"")!==String(o.requestId||"")||String(e.taskId||"")!==String(o.taskId||""))}function _dlLinkLabel(e){const o=e.requestId?(state.clientRequests||[]).find(o=>o.id===e.requestId):null;if(o)return"Request: "+(o.title||"client request");const n=e.taskId?(state.tasks||[]).find(o=>o.id===e.taskId):null;return n?"Task: "+(n.title||"task"):e.requestId?"Client request":"Task"}function _dlCurrentJob(){const e=dailyForm;if(!e||!e.threadId)return null;const o=(state.daily||[]).filter(o=>o&&o.threadId===e.threadId&&o.id!==dailyEditId);return o.length&&buildWorkItems(o).find(o=>o.key===e.threadId)||null}function _dlBoardLine(e){return e?e.unclassified?"🗂️ Not on the Board yet — its visits carry no Task Status. The status you pick below puts it there.":`🗂️ On the Board now: <b>${escapeHtml(e.status)}</b>${e.moved?" (moved there on the Board)":""} — the Task Status of this visit becomes its new column.`:""}function _dlSameTime(e){const o=_hm2min(e&&e.start),n=_hm2min(e&&e.end);return null!=o&&null!=n&&o===n}function _dlHM(e){return String(e.getHours()).padStart(2,"0")+":"+String(e.getMinutes()).padStart(2,"0")}function _dlStampLine(e){const o=dailyForm||{},n="start"===e?o.arrivedAt:o.finishedAt;if(!n)return"";const a=new Date(n);if(isNaN(a.getTime()))return"";const r="start"===e?o.arrivalGps:o.finishGps,i=window._dlLocating&&window._dlLocating[e]?"📡 locating…":r?r.denied?"no GPS fix":`📍 ±${Math.round(r.acc||0)} m`:"";return`<div class="dl-stamp">${"start"===e?"Arrived":"Left"} ${escapeHtml(_dlHM(a))}${i?" · "+i:""}</div>`}window.dlDraftRestore=async function(){const e=_dlPendingDraft();if(!e)return void render();if(dailyEditId)return toast("Finish or cancel the entry you are editing first");if(dailyForm&&_dlFormHasContent(dailyForm)&&!await uiConfirm("Restore the unsaved entry?\n\nIt replaces what is on the form now.",{okText:"Restore",danger:!1}))return;const o=!!e._imagesDropped;delete e._imagesDropped,dailyForm=_dlDraftMeta(e),_dlDropPending(),window._draftToastShown=!0,saveDailyDraft(),render(),toast(o?"Draft restored (photos need re-attaching) ✓":"Draft restored ✓")},window.dlDraftDiscard=async function(){const e=_dlPendingDraft();e&&(String(e.resolutionText||"").trim().length>=10||(e.resolutionImages||[]).length>0)&&!await uiConfirm("Discard the unsaved entry?\n\nIts description and photos are lost.",{okText:"Discard",danger:!0})||(_dlDropPending(),render(),toast("Discarded"))},window.dlClearForm=async function(){const e=dailyForm;if(!e||dailyEditId)return;(String(e.resolutionText||"").trim().length>=10||(e.resolutionImages||[]).length>0)&&!await uiConfirm("Clear this entry?\n\nIts description and photos are lost.",{okText:"Clear",danger:!0})||(clearDailyDraft(),dailyForm=null,window._devEdit=null,render(),window.scrollTo({top:0,behavior:"smooth"}))},document.addEventListener("input",()=>{"Daily Log"!==state.tab||window._draftSuspend||scheduleDailyDraft()}),document.addEventListener("change",()=>{"Daily Log"!==state.tab||window._draftSuspend||scheduleDailyDraft()}),window.addEventListener("beforeunload",saveDailyDraft),window.dailyLinkThread=async function(e){if(!dailyForm)return;const o=openWorkItemsFor(dailyForm).find(o=>o.key===e);if(!o)return toast("⚠ That work item has changed — the list is refreshed, tap it again"),void render();let n=o.entries.map(e=>e.threadId).find(Boolean);const a=o.entries.filter(e=>!e.threadId);n||(n="wi_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),dailyForm.threadId=n,dailyForm.taskCategory||(dailyForm.taskCategory=o.taskCategory||""),dailyForm.taskSubcategory||(dailyForm.taskSubcategory=o.taskSubcategory||""),dailyForm._wiStamp=a.map(e=>e.id).filter(Boolean),toast(`🧵 Linked — visit #${o.visits+1} of this work item`),render(),a.length&&await _dlStampThread(n,dailyForm._wiStamp)},window._dlStampThread=_dlStampThread,window.dailyUnlinkThread=function(){dailyForm.threadId="",dailyForm._wiStamp=[],toast("Starting a NEW work item"),render()},window.dlStampNow=async function(e){const o=dailyForm;if(!o)return;const n=appNow(),a=n.toISOString(),r=_dlHM(n),i="start"===e?"arrivedAt":"finishedAt",s="start"===e?"arrivalGps":"finishGps";"start"===e?(o.start=r,!1!==o.dateAuto&&(o.date=today())):(o.end=r,_dlSameTime(o)&&toast("⚠ That is the same minute as the start — adjust the start or end before saving")),o[i]=a,delete o[s],window._dlLocating=window._dlLocating||{},window._dlLocating[e]=!0,saveDailyDraft(),render();let l=null;try{l=await captureGPS()}catch(e){l={denied:!0,reason:"Location unavailable"}}window._dlLocating[e]=!1,dailyForm===o&&o[i]===a?(o[s]=l.denied?{denied:l.reason||"Location unavailable"}:{lat:l.lat,lng:l.lng,acc:l.accuracy||0},saveDailyDraft(),render()):render()};let _dlLastMemo=null;function _dlLastEntryOf(e){if(!(e=String(e||"").trim()))return null;const o=state.daily||[];if(_dlLastMemo&&_dlLastMemo.src===o&&_dlLastMemo.emp===e)return _dlLastMemo.r;let n=null,a="";for(const r of o){if(!r||(r.employee||"")!==e)continue;const o=`${r.date||""}|${String(r.start||"").padStart(5,"0")}|${String(r.entryNo||0).padStart(7,"0")}`;o>a&&(a=o,n=r)}return _dlLastMemo={src:o,emp:e,r:n},n}window.dlRepeatLast=function(){const e=dailyForm;if(!e)return;const o=_dlLastEntryOf(e.employee);if(!o)return toast("No earlier entry for "+(e.employee||"this person"));const n=new Set((state.projects||[]).map(e=>(e.name||"").trim())),a=projectList(o).filter(e=>n.has(e));a.length&&(setProjects(e,a),delete e.projBlocks,delete e.codeList,delete e.codeAlloc,delete e._codeTyped,"function"==typeof resSyncProjects&&resSyncProjects(e)),e.projectCode=1===a.length&&o.projectCode||"",e.pmFinal=!1,setPlaces(e,"location",placeList(o,"location")),setPlaces(e,"area",placeList(o,"area")),setPlaces(e,"site",placeList(o,"site")),projectList(e).length>1?(dlpSync(e),"function"==typeof resSyncProjects&&resSyncProjects(e)):"function"==typeof pruneAreasToProjects&&pruneAreasToProjects(e),_dlSetDevice(e,o.deviceSerial),e.workType=o.workType||"",e.taskCategory=o.taskCategory||"",e.taskSubcategory=o.taskSubcategory||"",saveDailyDraft(),render(),saveToast(`↺ Copied from ${o.entryNo?formatEntryNo(o.entryNo):fmtDate(o.date)} — now the times, description and photos`)};let _dlFenceMemo=null;function _dlFences(){const e=state.projects||[];if(_dlFenceMemo&&_dlFenceMemo.src===e)return _dlFenceMemo.out;const o=[];return e.forEach(e=>{const n=(e.name||"").trim();n&&("function"==typeof getProjectAreas?getProjectAreas(e):e.areas||[]).filter(e=>e&&!1!==e.active).forEach(e=>{(e.sites||[]).filter(e=>e&&!1!==e.active).forEach(a=>{if(null==a.lat||null==a.lng||""===a.lat||""===a.lng)return;const r=Number(a.lat),i=Number(a.lng);isFinite(r)&&isFinite(i)&&o.push({project:n,area:e.name,site:(a.name||"").trim(),lat:r,lng:i,radius:Number(a.radius)||("number"==typeof GEO_DEFAULT_RADIUS?GEO_DEFAULT_RADIUS:150)})})})}),_dlFenceMemo={src:e,out:o},o}function _dlSetDevice(e,o){o=String(o||"").trim();const n=_dlDevPlace(e),a=n.site,r=getEmpPermissions(e.employee||state.profile&&state.profile.employeeName||""),i=!!o&&!!a&&(isAdmin()||r.deviceTracking)&&(state.devices||[]).some(e=>(e.project||"")===n.project&&(e.site||"")===a&&e.serialNumber===o);return e.deviceSerial=i?o:"",i&&"function"==typeof window._loadDeviceEdit?window._loadDeviceEdit(o):window._devEdit=null,i}function _dlDist(e){return e>=1e3?(e/1e3).toFixed(1)+" km":Math.round(e)+" m"}function _dlSetSingleProject(e,o){const n=projectList(e);return(1!==n.length||n[0]!==o)&&(setProjects(e,[o]),e.projectCode="",e.pmFinal=!1,delete e.projBlocks,delete e.codeList,delete e.codeAlloc,delete e._codeTyped,"function"==typeof pruneAreasToProjects&&pruneAreasToProjects(e),"function"==typeof resSyncProjects&&resSyncProjects(e),e.deviceSerial="",window._devEdit=null,!0)}function _dlToolsBlock(){const e=dailyForm;if(dailyEditId||!e)return"";const o=_dlLastEntryOf(e.employee),n=_dlFences().length>0;if(!o&&!n)return"";const a=o?[projectList(o)[0],placeList(o,"site")[0]].filter(Boolean).join(" › "):"";return`<div class="dl-tools">\n    ${o?`<button type="button" class="dl-tool" onclick="dlRepeatLast()" title="Copy project, place, device and classification from the last entry">↺ Same as last${a?`<span>${escapeHtml(a)}</span>`:""}</button>`:""}\n    ${n?'<button type="button" class="dl-tool" onclick="dlDetectSite()" title="Use this phone\'s location to choose the site">📍 Detect site</button>':""}\n  </div>`}function dlLinkOptions(e){const o=String(e&&e.employee||"").trim(),n=state.profile||{},a=new Set(o?("function"==typeof _empDirectory?_empDirectory():[]).filter(e=>e.name===o).map(e=>e.uid):[]);o&&o===(n.employeeName||"")&&n.uid&&a.add(n.uid);const byNew=(e,o)=>String(o.createdAt||"").localeCompare(String(e.createdAt||"")),r=o?(state.tasks||[]).filter(e=>(a.has(e.assignedToUid)||(e.assignedTo||"")===o)&&"done"!==taskStatusOf(e)).sort(byNew):[];let i=[];if(isHR()){const o=projectList(e),here=e=>o.includes(String(e.project||"").trim())?1:0;i=(state.clientRequests||[]).filter(e=>!REQ_FINAL_RE.test(String(e.status||""))).sort((e,o)=>here(o)-here(e)||byNew(e,o)).slice(0,40)}return{tasks:r,reqs:i}}function _dlThreadFor(e,o){let n=null,a="";for(const r of state.daily||[]){if(!r||r[e]!==o||!r.threadId)continue;const i=`${r.date||""}|${String(r.start||"").padStart(5,"0")}`;i>=a&&(a=i,n=r.threadId)}return n}function _dlLinkRequest(e,o){const n=(state.clientRequests||[]).find(e=>e.id===o);if(!n)return!1;e.requestId=n.id;const a=String(n.project||"").trim();if(a&&(state.projects||[]).some(e=>(e.name||"").trim()===a)&&_dlSetSingleProject(e,a),a&&1===projectList(e).length&&projectList(e)[0]===a){const o=(state.projects||[]).find(e=>(e.name||"").trim()===a);n.projectCode&&o&&Array.isArray(o.codes)&&o.codes.includes(n.projectCode)&&(e.projectCode=n.projectCode),n.area&&setPlaces(e,"area",[n.area]),n.site&&setPlaces(e,"site",[n.site]),n.deviceSerial&&!/^id:/.test(n.deviceSerial)&&_dlSetDevice(e,n.deviceSerial)}return e.threadId=_dlThreadFor("requestId",n.id)||e.threadId||"rq_"+n.id,!0}function dlLinkApply(e,o,n){if(!e||!n)return!1;if("t"===o){const o=(state.tasks||[]).find(e=>e.id===n);return!!o&&(e.taskId=o.id,o.requestId&&(state.clientRequests||[]).some(e=>e.id===o.requestId)?_dlLinkRequest(e,o.requestId):(delete e.requestId,e.threadId=_dlThreadFor("taskId",o.id)||e.threadId||"tk_"+o.id,!0))}if("r"===o){if(!_dlLinkRequest(e,n))return!1;const o=String(e.employee||"").trim(),a=(state.tasks||[]).find(e=>e.requestId===n&&"done"!==taskStatusOf(e)&&(e.assignedTo||"")===o);return a?e.taskId=a.id:delete e.taskId,!0}return!1}function _dlClearLink(e){if(!e)return;const o=e.threadId||"";(/^(rq|tk)_/.test(o)||!!o&&(state.daily||[]).some(n=>n&&n.threadId===o&&(e.requestId&&n.requestId===e.requestId||e.taskId&&n.taskId===e.taskId)))&&(e.threadId=""),delete e.requestId,delete e.taskId}function _dlLinkBlock(){const e=dailyForm;if(!e)return"";if(e.requestId||e.taskId){const o=e.requestId?(state.clientRequests||[]).find(o=>o.id===e.requestId):null,n=e.taskId?(state.tasks||[]).find(o=>o.id===e.taskId):null,a=[];o?a.push(`<div class="dl-link-l">📨 <b>${escapeHtml(o.title||"Request")}</b> <span class="dl-link-m">${escapeHtml([o.clientName,o.project].filter(Boolean).join(" · "))}</span> ${reqStatusBadge(o.status)} ${slaChip(o)}</div>`):e.requestId&&a.push('<div class="dl-link-l">📨 <b>A request that no longer exists</b></div>'),n?a.push(`<div class="dl-link-l">📋 <b>${escapeHtml(n.title||"Task")}</b> ${taskStatusChip(n)}</div>`):e.taskId&&a.push('<div class="dl-link-l">📋 <b>A task that no longer exists</b></div>');const r=[o&&"the request",n&&"the task"].filter(Boolean).join(" and ");return`<div class="field full"><div class="dl-link on">\n      <div class="dl-link-h"><span>🔗 THIS VISIT IS FOR</span><button type="button" class="dl-link-x" onclick="dlUnlink()">✕ Unlink</button></div>\n      ${a.join("")}\n      ${r?`<div class="dl-link-n">Saving moves ${r} on — in progress now, done when this visit closes the job.</div>`:""}\n    </div></div>`}const{tasks:o,reqs:n}=dlLinkOptions(e);if(!o.length&&!n.length)return"";const a=e.employee?escapeHtml(e.employee):"this person";return`<div class="field full"><label>🔗 For a request or task <span style="font-size:10px;color:var(--muted)">(optional — fills the place, moves it on when saved)</span></label>\n    <select onchange="dlLinkPick(this.value)">\n      <option value="">— Not linked —</option>\n      ${o.length?`<optgroup label="Tasks for ${a}">${o.map(e=>`<option value="t:${escapeHtml(e.id)}">📋 ${escapeHtml(e.title||"Task")}${e.clientName?" · "+escapeHtml(e.clientName):""} — ${escapeHtml(taskFlowOf(e).lb)}</option>`).join("")}</optgroup>`:""}\n      ${n.length?`<optgroup label="Open client requests">${n.map(e=>`<option value="r:${escapeHtml(e.id)}">📨 ${escapeHtml(e.title||"Request")}${e.clientName?" · "+escapeHtml(e.clientName):""}${e.project?" · "+escapeHtml(e.project):""}</option>`).join("")}</optgroup>`:""}\n    </select></div>`}function _dlApplyPrefill(e,o){if(!e||!o)return;if(o.taskId&&!o.employee){const e=(state.tasks||[]).find(e=>e.id===o.taskId);e&&e.assignedTo&&(o={...o,employee:e.assignedTo})}if(o.employee&&!isEmployee()&&(e.employee=o.employee),o.taskId&&dlLinkApply(e,"t",o.taskId))return;if(o.requestId&&dlLinkApply(e,"r",o.requestId))return;const n=o.deviceId?(state.devices||[]).find(e=>String(e.id)===String(o.deviceId)):null;if(n){const o=String(n.project||"").trim();return o&&(state.projects||[]).some(e=>(e.name||"").trim()===o)&&_dlSetSingleProject(e,o),n.area&&setPlaces(e,"area",[n.area]),n.site&&setPlaces(e,"site",[n.site]),"function"==typeof pruneAreasToProjects&&pruneAreasToProjects(e),void _dlSetDevice(e,n.serialNumber||"")}const a=o.entryId?(state.daily||[]).find(e=>e.id===o.entryId):null;if(a){const n=projectList(a)[0];n&&(state.projects||[]).some(e=>(e.name||"").trim()===n)&&_dlSetSingleProject(e,n),setPlaces(e,"location",placeList(a,"location")),setPlaces(e,"area",placeList(a,"area")),setPlaces(e,"site",placeList(a,"site")),"function"==typeof pruneAreasToProjects&&pruneAreasToProjects(e),_dlSetDevice(e,a.deviceSerial),e.taskCategory=a.taskCategory||"",e.taskSubcategory=a.taskSubcategory||"",e.workType=a.workType||"",o.threadId&&(e.threadId=o.threadId)}}function _dlSpan(e,o){const n=_hm2min(e&&e.start),a=_hm2min(e&&e.end);if(null==n||null==a||!e.date)return null;const r=a>n?a:a+1440,i=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(o||"")),s=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(e.date||""));if(!i||!s)return null;const l=1440*Math.round((Date.UTC(+s[1],+s[2]-1,+s[3])-Date.UTC(+i[1],+i[2]-1,+i[3]))/864e5);return[l+n,l+r]}function dailyOverlaps(e,o){const n=String(e&&e.employee||"").trim();if(!n||!e.date)return[];const a=_dlSpan(e,e.date);if(!a)return[];const r=new Set([_dateAdd(e.date,-1),e.date,_dateAdd(e.date,1)]),i=[];for(const s of state.daily||[]){if(!s||o&&s.id===o||(s.employee||"")!==n||!r.has(s.date))continue;const l=_dlSpan(s,e.date);l&&l[0]<a[1]&&a[0]<l[1]&&i.push({r:s,at:l[0]})}return i.sort((e,o)=>e.at-o.at).map(e=>e.r)}async function _dlOverlapGate(e,o){const n=dailyOverlaps(e,o);if(!n.length)return!0;const a=n.slice(0,4).map(e=>`• ${e.entryNo?formatEntryNo(e.entryNo)+" · ":""}${fmtDate(e.date)} ${e.start}–${e.end} · ${e.project||"—"}${isRejectedAppr(e)?" (returned — correct that one instead)":""}`).join("\n"),r=`${e.employee} already has work logged inside ${e.start}–${e.end} on ${fmtDate(e.date)}:\n${a}${n.length>4?`\n…and ${n.length-4} more`:""}\n\nThe same hours cannot be counted twice — change the start or end time.`;return isAdmin()?!!await uiConfirm("Hours overlap\n\n"+r+"\n\nSave anyway?",{okText:"Save anyway",danger:!1}):(await uiChoose(r,[{v:"ok",label:"Change the times",primary:!0}],{title:"Hours overlap"}),!1)}function _dlCodeBlock(){if(1!==projectList(dailyForm).length)return"";const e=projectList(dailyForm)[0],o=projCodeList(e);if(!o.length&&!dailyForm.projectCode)return"";const n=dlCodeList(dailyForm),a=n.length>1,r=n.some(e=>"preventive maintenance"===String(e||"").trim().toLowerCase()),i=o.filter(e=>!n.includes(e)),s=projCodeRequired(e)?' <span class="req">*</span>':"",l=n.length&&i.length?`<select class="dl-code-add" onchange="if(this.value){dlCodeAdd(this.value);}this.value='';">\n            <option value="">➕ Add another code…</option>\n            ${i.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}\n          </select>`:"",d=`<label>🔖 Project Code${s} <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span>${a?` <span style="color:#1565C0;font-weight:700">· ${n.length} codes</span>`:""}</label>`,c=r&&isAdmin()?`<label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;background:#FFF3E0;border:1px solid #EAD3AE;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;color:#7A4A00">\n          <input type="checkbox" ${dailyForm.pmFinal?"checked":""} onchange="window.dailyForm.pmFinal=this.checked" style="width:16px;height:16px;accent-color:#E65100">\n          🏁 Final log of this maintenance round — closes it & sets the next due date from THIS entry's date\n        </label>`:r?'<p style="font-size:10px;color:var(--muted);margin-top:5px">🛠 This entry counts as a maintenance session.</p>':"";if(!a)return`<div class="field full" id="dlCodeBox">${d}\n          <select onchange="dlCodePick(this.value)">\n            <option value="">— None —</option>\n            ${o.map(e=>`<option ${dailyForm.projectCode===e?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n            ${dailyForm.projectCode&&!o.includes(dailyForm.projectCode)?`<option selected>${escapeHtml(dailyForm.projectCode)}</option>`:""}\n          </select>\n          ${l?`<div style="margin-top:7px">${l}</div>\n          <div style="font-size:11px;color:var(--muted);margin-top:5px">Worked under more than one code? Add the other code and split the hours — each code then shows its own hours in the reports.</div>`:""}\n          ${c}\n          </div>`;dlCodeTotal(dailyForm);const p=dailyForm.codeAlloc||{};return`<div class="field full" id="dlCodeBox">${d}\n          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px">\n          ${n.map((e,o)=>`<div style="display:flex;align-items:center;gap:8px;background:rgba(201,168,76,.10);border:1px solid #EAD3AE;border-radius:10px;padding:5px 6px 5px 11px">\n            <span style="flex:1;min-width:0;overflow:hidden">\n              <span style="display:block;font-weight:700;font-size:13px;color:#7A4A00;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔖 ${escapeHtml(e)}</span>\n              <span id="dlc_hint_${o}" style="display:block;font-size:11px;color:#2E7D32;font-weight:700">${escapeHtml(_allocHint(p[e],"hours"))}</span>\n            </span>\n            <input id="dlc_in_${o}" class="input" inputmode="decimal" style="width:84px;text-align:center;padding:5px 6px"\n              placeholder="e.g. 4" value="${escapeHtml(_allocShow(p[e],"hours"))}" oninput="dlCodeHours(${jsArg(e)},this.value)">\n            <button type="button" aria-label="Remove ${escapeHtml(e)}" onclick="dlCodeDel(${jsArg(e)})"\n              style="background:#FDECEA;color:#C62828;border:none;border-radius:50%;width:24px;height:24px;line-height:1;padding:0;cursor:pointer;flex:0 0 auto">×</button>\n          </div>`).join("")}\n          </div>\n          ${l}\n          <div style="font-size:11px;color:var(--muted);margin:5px 0 4px">Type the hours for one code and the last one fills itself. 3.5 or 3:30 both mean three and a half hours.</div>\n          ${dlCodeSummary()}\n          <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.55">Each code is saved as its own part of this entry, with its own hours and its own resolution, so the reports show what was done and how long under each code. Under Resolution there is a tab for each code: write each code's description, status, photos and parts there. One Save stores every code together.</div>\n          ${c}\n        </div>`}function dlCodeList(e){if(!e)return[];const o=String(e.projectCode||"").trim();if(!o)return[];if(1!==projectList(e).length)return[o];if(!Array.isArray(e.codeList)||String(e.codeList[0]||"").trim()!==o)return[o];const n=projCodeList(projectList(e)[0]),a=[];return e.codeList.forEach((e,o)=>{!(e=String(e||"").trim())||a.includes(e)||0!==o&&!n.includes(e)||a.push(e)}),a}function dlCodeSplitOn(e){return 1===projectList(e||{}).length&&dlCodeList(e).length>1}function dlCodeTotal(e){return e&&(timeToHrs(e.start,e.end)||0)||0}function dlCodeAllocError(e){if(!dlCodeSplitOn(e))return null;const o=dlCodeTotal(e);return o>0?projectAllocError({projects:dlCodeList(e),projectAlloc:e.codeAlloc||{}},o,"hours"):"Enter the start and end time so the hours can be split between the codes"}function dlCodeSummary(){const e=window.dailyForm||{},o=dlCodeTotal(e),n=dlCodeAllocError(e);let a=0;dlCodeList(e).forEach(o=>{a+=allocNum((e.codeAlloc||{})[o])||0});const r=!n;return`<div id="dlc_sum" style="margin-top:6px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;\n    background:${r?"rgba(46,125,50,.10)":"rgba(230,81,0,.10)"};border:1px solid ${r?"#2E7D32":"#E65100"};color:${r?"#2E7D32":"#E65100"}">\n    ${r?`✓ Split ${escapeHtml(fmtHM(a))} of ${escapeHtml(fmtHM(o))} hours between ${dlCodeList(e).length} codes`:`⚠ ${escapeHtml(n)}`}\n  </div>`}window.dlDetectSite=async function(){const e=dailyForm;if(!e)return;const o=_dlFences();if(!o.length)return toast("No site has coordinates yet — add them under Projects → Sites");toast("📡 Finding your location…");const n=await captureGPS();if(n.denied)return toast("⚠ "+(n.reason||"Location unavailable"));if(dailyForm!==e)return;let a=null;if(o.forEach(e=>{const o=geoDistanceM(n.lat,n.lng,e.lat,e.lng),r=o<=e.radius?o/Math.max(1,e.radius):1+o;(!a||r<a.score)&&(a={...e,m:o,score:r})}),a){if(a.m>a.radius)return toast(`📍 No registered site here — nearest is ${a.site} (${_dlDist(a.m)} away)`);_dlSetSingleProject(e,a.project),setPlaces(e,"area",[a.area]),setPlaces(e,"site",[a.site]),saveDailyDraft(),render(),saveToast(`📍 ${a.project} › ${a.area} › ${a.site} (${a.m} m)`)}},window.dlLinkPick=function(e){const o=dailyForm;o&&(_dlClearLink(o),e&&!dlLinkApply(o,e.slice(0,1),e.slice(2))&&toast("That item no longer exists"),saveDailyDraft(),render())},window.dlUnlink=function(){_dlClearLink(dailyForm),saveDailyDraft(),render()},window.dlScanDevice=function(){const e=dailyForm;openScanner(o=>{const n=dailyForm;if(!n||n!==e)return;const a=String(o||"").trim().toLowerCase(),r=(state.devices||[]).find(e=>String(e.serialNumber||"").trim().toLowerCase()===a||String(e.deviceCode||"").trim().toLowerCase()===a);if(!r)return;const i=String(r.project||"").trim();i&&(state.projects||[]).some(e=>(e.name||"").trim()===i)&&_dlSetSingleProject(n,i),r.area&&setPlaces(n,"area",[r.area]),r.site&&setPlaces(n,"site",[r.site]),"function"==typeof pruneAreasToProjects&&pruneAreasToProjects(n),_dlSetDevice(n,r.serialNumber)||setTimeout(()=>toast("⚠ This device cannot be linked here (check the project, site or your device permission)"),300),saveDailyDraft(),render()})},window.dailyStartFrom=async function(e){if(_dlParkDraft(),dailyEditId){if(!await uiConfirm("Leave the entry you are editing?\n\nIts changes have not been saved.",{okText:"Leave it",danger:!1}))return;dailyEditId=null,dailyForm=null}dailyForm&&_dlSetAside(dailyForm)&&setTimeout(()=>toast("📝 Your unsaved entry is kept — Restore it from the top of the form"),900),dailyForm=null,clearDailyDraft(),window._draftToastShown=!0,window._dailyPrefill=e||null,"function"==typeof window.dashClearJumps&&window.dashClearJumps(),switchTab("Daily Log"),window.scrollTo(0,0)},Object.assign(window,{dailyOverlaps,dlLinkOptions,dlLinkApply,_dlLastEntryOf,_dlFences,_dlApplyPrefill}),window.dlCodePick=function(e){const o=window.dailyForm;o&&(o.projectCode=String(e||"").trim(),delete o.codeList,delete o.codeAlloc,delete o._codeTyped,o.pmFinal=!1,resSyncProjects(o),render())},window.dlCodeAdd=function(e){const o=window.dailyForm;if(!o)return;if(!(e=String(e||"").trim()))return;const n=dlCodeList(o);if(!n.includes(e)){if(!n.length)return o.projectCode=e,void render();n.push(e),o.codeList=n,o.projectCode=n[0],o.codeAlloc=o.codeAlloc||{},o._codeTyped=o._codeTyped||{},o.pmFinal=!1,resSyncProjects(o),render()}},window.dlCodeDel=function(e){const o=window.dailyForm;if(!o)return;const n=dlCodeList(o).filter(o=>o!==e);o.codeAlloc&&delete o.codeAlloc[e],o._codeTyped&&delete o._codeTyped[e],n.length<=1?(delete o.codeList,delete o.codeAlloc,delete o._codeTyped):o.codeList=n,o.projectCode=n[0]||"",o.pmFinal=!1,resSyncProjects(o),render()},window.dlCodeHours=function(e,o){const n=window.dailyForm;if(!n)return;n.codeAlloc=n.codeAlloc||{},n._codeTyped=n._codeTyped||{},n.codeAlloc[e]=o,n._codeTyped[e]=""!==String(o).trim();const a=dlCodeList(n),r=dlCodeTotal(n),i=a.filter(e=>!n._codeTyped[e]);if(1===i.length&&r>0){let e=0;a.forEach(o=>{o!==i[0]&&(e+=Math.max(0,allocNum(n.codeAlloc[o])||0))});const o=r-e;if(o>1e-4){n.codeAlloc[i[0]]=+o.toFixed(6);const e=document.getElementById("dlc_in_"+a.indexOf(i[0]));e&&(e.value=_allocShow(n.codeAlloc[i[0]],"hours"))}}a.forEach((e,o)=>{const a=document.getElementById("dlc_hint_"+o);a&&(a.textContent=_allocHint(n.codeAlloc[e],"hours"))});const s=document.getElementById("dlc_sum");s&&(s.outerHTML=dlCodeSummary()),"function"==typeof resTabsRefreshTimes&&resTabsRefreshTimes(n)},Object.assign(window,{dlCodeList,dlCodeSplitOn,dlCodeAllocError,dlCodeSummary,dlCodeTotal});const DLP_SEP="";function _dlpProj(e){const o=String(e||"").trim();return(state.projects||[]).find(e=>(e.name||"").trim()===o)||null}function dlpAreaOpts(e){const o=_dlpProj(e);return o&&"function"==typeof getProjectAreas?getProjectAreas(o).filter(e=>e&&!1!==e.active&&String(e.name||"").trim()):[]}function dlpSiteOpts(e,o){const n=[];return dlpAreaOpts(e).filter(e=>(o||[]).includes(String(e.name).trim())).forEach(e=>(e.sites||[]).filter(e=>e&&!1!==e.active).forEach(e=>{const o=String(e.name||"").trim();o&&!n.includes(o)&&n.push(o)})),n}function dlpMulti(e){return projectList(e||{}).length>1}function dlpBlock(e,o){return e&&e.projBlocks&&e.projBlocks[o]||{areas:[],sites:[],codes:[],codeAlloc:{},codeTyped:{}}}function dlpKeyProject(e){return String(e??"").split(DLP_SEP)[0]}function dlpKeyCode(e){return String(e??"").split(DLP_SEP)[1]||""}function dlpKeyLabel(e){const o=dlpKeyCode(e);return o?dlpKeyProject(e)+" › 🔖 "+o:dlpKeyProject(e)}function dlpSync(e){if(!e)return;const o=projectList(e);if(o.length<2)return void delete e.projBlocks;const n=!e.projBlocks||"object"!=typeof e.projBlocks,a=n?{}:e.projBlocks,r=placeList(e,"area"),i=placeList(e,"site"),s={};o.forEach(e=>{const o=a[e]||(n?{areas:r,sites:i,codes:[]}:{areas:[],sites:[],codes:[]}),l=dlpAreaOpts(e).map(e=>String(e.name).trim()),d=[];(Array.isArray(o.areas)?o.areas:[]).forEach(e=>{(e=String(e||"").trim())&&l.includes(e)&&!d.includes(e)&&d.push(e)});const c=dlpSiteOpts(e,d),p=[];(Array.isArray(o.sites)?o.sites:[]).forEach(e=>{(e=String(e||"").trim())&&c.includes(e)&&!p.includes(e)&&p.push(e)});const u=projCodeList(e),m=[];(Array.isArray(o.codes)?o.codes:[]).forEach((e,o)=>{!(e=String(e||"").trim())||m.includes(e)||0!==o&&!u.includes(e)||m.push(e)});const f={},y={};m.length>1&&m.forEach(e=>{const n=(o.codeAlloc||{})[e];null!=n&&""!==n&&(f[e]=n),(o.codeTyped||{})[e]&&(y[e]=!0)}),s[e]={areas:d,sites:p,codes:m,codeAlloc:f,codeTyped:y}}),e.projBlocks=s;const l=[],d=[];o.forEach(e=>{s[e].areas.forEach(e=>{l.includes(e)||l.push(e)}),s[e].sites.forEach(e=>{d.includes(e)||d.push(e)})}),setPlaces(e,"area",l),setPlaces(e,"site",d),e.projectCode="",delete e.codeList,delete e.codeAlloc,delete e._codeTyped,e.pmFinal&&!o.some(e=>s[e].codes.some(e=>"preventive maintenance"===e.toLowerCase()))&&(e.pmFinal=!1)}function dlpUnits(e){const o=[];return projectList(e).forEach(n=>{const a=dlpBlock(e,n);a.codes.length>1?a.codes.forEach(e=>o.push({key:n+DLP_SEP+e,project:n,code:e,alloc:(a.codeAlloc||{})[e]})):o.push({key:n,project:n,code:a.codes[0]||"",alloc:(e.projectAlloc||{})[n]})}),o}function _dlpShare(e,o){const n=allocNum((e.projectAlloc||{})[o]);return isFinite(n)&&n>0?n:0}function dlpCodeError(e,o){const n=dlpBlock(e,o);if(n.codes.length<2)return null;const a=_dlpShare(e,o);return a>0?projectAllocError({projects:n.codes,projectAlloc:n.codeAlloc||{}},a,"hours"):`Enter the hours for ${o} first, then split them between its codes`}function dlpCheck(e,o){if(!dlpMulti(e))return null;dlpSync(e);for(const n of projectList(e)){const a=dlpBlock(e,n),r=dlpCodeError(e,n);if(r)return{p:n,msg:n+": "+r};if(projCodeRequired(n)&&!a.codes[0])return{p:n,msg:`${n} requires a project code — choose it in the ${n} block`};if(o&&dlpAreaOpts(n).length){if(!a.areas.length)return{p:n,msg:`${n}: please select an Area (required)`};if(dlpSiteOpts(n,a.areas).length&&!a.sites.length)return{p:n,msg:`${n}: please select a Site (required)`}}}return null}function dlpShow(e){const o=projectList(window.dailyForm||{}).indexOf(e);render(),setTimeout(()=>{const e="undefined"!=typeof document?document.getElementById("dlpb_"+o):null;if(e){try{e.scrollIntoView({block:"center",behavior:"smooth"})}catch(e){}e.classList.add("dlpb-flash"),setTimeout(()=>e.classList.remove("dlpb-flash"),1800)}},60)}function _dlpShareText(e,o){const n=_dlpShare(e,o);return n>0?fmtHM(n):"hours —"}function _dlpChips(e,o,n,a,r){const i=n.filter(e=>!a.includes(e));return`<div class="dlpb-f"><label>${escapeHtml(r)}${a.length>1?` <span class="dlpb-n">· ${a.length} selected</span>`:""}</label>\n    ${a.length?`<div class="dlpb-chips">${a.map(n=>`<span class="dlpb-chip">${escapeHtml(n)}<button type="button" aria-label="Remove ${escapeHtml(n)}"\n        onclick="dlpPlace(${jsArg(e)},${jsArg(o)},${jsArg(n)})">×</button></span>`).join("")}</div>`:""}\n    ${i.length?`<select onchange="if(this.value){dlpPlace(${jsArg(e)},${jsArg(o)},this.value);}this.value='';">\n      <option value="">${a.length?"➕ Add another…":"— Select —"}</option>\n      ${i.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}\n    </select>`:""}\n  </div>`}function dlpCodeSummary(e,o,n){const a=dlpBlock(e,o),r=dlpCodeError(e,o);let i=0;return a.codes.forEach(e=>{i+=allocNum((a.codeAlloc||{})[e])||0}),`<div id="dlpc_sum_${n}" class="dlpb-sum ${r?"bad":"ok"}">${r?"⚠ "+escapeHtml(r):`✓ Split ${escapeHtml(fmtHM(i))} of ${escapeHtml(fmtHM(_dlpShare(e,o)))} hours between ${a.codes.length} codes`}</div>`}function _dlpCodeHTML(e,o,n){const a=dlpBlock(e,o),r=projCodeList(o);if(!r.length&&!a.codes.length)return"";const i=projCodeRequired(o)?' <span class="req">*</span>':"",s=r.filter(e=>!a.codes.includes(e)),l=a.codes.length&&s.length?`<select class="dl-code-add" onchange="if(this.value){dlpCodeAdd(${jsArg(o)},this.value);}this.value='';">\n      <option value="">➕ Add another code…</option>\n      ${s.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}\n    </select>`:"",d=a.codes.some(e=>"preventive maintenance"===e.toLowerCase()),c=d&&isAdmin()?`<label class="dlpb-pm">\n      <input type="checkbox" ${e.pmFinal?"checked":""} onchange="window.dailyForm.pmFinal=this.checked">\n      🏁 Final log of this maintenance round — closes it & sets the next due date from THIS entry's date</label>`:d?'<div class="dlpb-help">🛠 The Preventive Maintenance part counts as a maintenance session.</div>':"";if(a.codes.length<2){const e=a.codes[0]||"";return`<div class="dlpb-f"><label>🔖 Project Code${i}</label>\n      <select onchange="dlpCodePick(${jsArg(o)},this.value)">\n        <option value="">— None —</option>\n        ${r.map(o=>`<option value="${escapeHtml(o)}" ${e===o?"selected":""}>${escapeHtml(o)}</option>`).join("")}\n        ${e&&!r.includes(e)?`<option value="${escapeHtml(e)}" selected>${escapeHtml(e)} (no longer on the project)</option>`:""}\n      </select>\n      ${l?`<div style="margin-top:6px">${l}</div>`:""}\n      ${c}</div>`}const p=a.codeAlloc||{};return`<div class="dlpb-f"><label>🔖 Project Code${i} <span class="dlpb-n">· ${a.codes.length} codes</span></label>\n    <div class="dlpb-rows">\n    ${a.codes.map((e,a)=>`<div class="dlpb-row">\n      <span class="dlpb-rt"><b>🔖 ${escapeHtml(e)}</b><span id="dlpc_hint_${n}_${a}">${escapeHtml(_allocHint(p[e],"hours"))}</span></span>\n      <input id="dlpc_in_${n}_${a}" class="input" inputmode="decimal" placeholder="e.g. 2" value="${escapeHtml(_allocShow(p[e],"hours"))}"\n        oninput="dlpCodeHours(${jsArg(o)},${jsArg(e)},this.value)">\n      <button type="button" class="dlpb-x" aria-label="Remove ${escapeHtml(e)}" onclick="dlpCodeDel(${jsArg(o)},${jsArg(e)})">×</button>\n    </div>`).join("")}\n    </div>\n    ${l}\n    <div class="dlpb-help">Split this project's hours between its codes — type one and the last fills itself. Each code has its own Resolution tab.</div>\n    ${dlpCodeSummary(e,o,n)}\n    ${c}</div>`}function dlpBlocksHTML(){const e=window.dailyForm;if(!dlpMulti(e))return"";dlpSync(e);const o=!isAdmin()&&getEmpPermissions(e.employee||state.profile&&state.profile.employeeName||"").equipmentRequired;return`<div class="field full dlpb-wrap">\n    <div class="dlpb-intro">Each project keeps its own area, site and project code. One Save stores each project as its own part.</div>\n    ${projectList(e).map((n,a)=>{const r=dlpBlock(e,n),i=projDept(n),s=dlpAreaOpts(n).map(e=>String(e.name).trim()),l=dlpSiteOpts(n,r.areas),d=s.length?_dlpChips(n,"area",s,r.areas,"🗺️ Area"+(o?" *":" (optional)")):"",c=r.areas.length?l.length?_dlpChips(n,"site",l,r.sites,"📍 Site"+(o?" *":" (optional)")):`<div class="dlpb-none">No sites registered under the chosen area${r.areas.length>1?"s":""}.</div>`:"",p=_dlpCodeHTML(e,n,a);return`<div class="dlpb" id="dlpb_${a}">\n        <div class="dlpb-h"><span class="dlpb-no">${a+1}</span><span class="dlpb-t">${escapeHtml(n)}</span>\n          <span class="dlpb-m"><b id="dlpb_h_${a}">${escapeHtml(_dlpShareText(e,n))}</b>${i?" · "+escapeHtml(i):""}</span></div>\n        ${d}${c}${p}\n        ${d||p?"":'<div class="dlpb-none">This project has no areas or project codes to choose.</div>'}\n      </div>`}).join("")}\n  </div>`}function _dlpFill(e,o){const n=e&&e.projBlocks&&e.projBlocks[o];if(!n||n.codes.length<2)return;const a=_dlpShare(e,o);if(!(a>0))return;n.codeAlloc=n.codeAlloc||{},n.codeTyped=n.codeTyped||{};const r=n.codes.filter(e=>!n.codeTyped[e]);if(1!==r.length)return;let i=0;n.codes.forEach(e=>{e!==r[0]&&(i+=Math.max(0,allocNum(n.codeAlloc[e])||0))});const s=a-i;if(s>1e-4){n.codeAlloc[r[0]]=+s.toFixed(6);const a="undefined"!=typeof document?document.getElementById(`dlpc_in_${projectList(e).indexOf(o)}_${n.codes.indexOf(r[0])}`):null;a&&(a.value=_allocShow(n.codeAlloc[r[0]],"hours"))}}function dlpRefresh(e){e&&"undefined"!=typeof document&&(projectList(e).forEach((o,n)=>{const a=document.getElementById("dlpb_h_"+n);a&&(a.textContent=_dlpShareText(e,o));const r=dlpBlock(e,o);r.codes.forEach((e,o)=>{const a=document.getElementById(`dlpc_hint_${n}_${o}`);a&&(a.textContent=_allocHint((r.codeAlloc||{})[e],"hours"))});const i=document.getElementById("dlpc_sum_"+n);i&&r.codes.length>1&&(i.outerHTML=dlpCodeSummary(e,o,n))}),"function"==typeof resTabsRefreshTimes&&resTabsRefreshTimes(e))}function _dlpGet(e){const o=window.dailyForm;return o&&dlpMulti(o)?(dlpSync(o),o.projBlocks&&o.projBlocks[e]?{f:o,b:o.projBlocks[e]}:null):null}function _dlDevPlace(e){if(dlpMulti(e)){for(const o of projectList(e)){const n=dlpBlock(e,o);if(n.sites[0])return{project:o,site:n.sites[0]}}return{project:"",site:""}}return{project:e&&e.project||"",site:placeList(e,"site")[0]||""}}function _dlDeviceBlock(){const e=dailyForm.employee||state.profile.employeeName||"",o=getEmpPermissions(e);if(!isAdmin()&&!o.deviceTracking)return"";const n=_dlDevPlace(dailyForm),a=n.site;if(!a)return"";const r=(state.devices||[]).filter(e=>(e.project||"")===n.project&&(e.site||"")===a);if(0===r.length)return'<div class="field full"><div style="font-size:11px;color:#888;padding:6px 10px;background:#F7F7F7;border-radius:8px">📟 No devices registered at this site.</div></div>';const i=isAdmin()||o.fullDeviceEdit,s=r.find(e=>e.serialNumber===dailyForm.deviceSerial);return`\n      <div class="field full"><label style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">📟 Device <span style="font-size:10px;color:var(--muted)">(optional — tracked centrally)</span>\n          <button type="button" class="btn btn-sm btn-secondary" style="margin-left:auto;font-size:11px;padding:3px 9px" onclick="dlScanDevice()" title="Scan the device's QR label or barcode">📷 Scan</button></label>\n        <select onchange="window.dailyForm.deviceSerial=this.value;window._loadDeviceEdit(this.value);render()">\n          <option value="">— Select Device —</option>\n          ${r.map(e=>`<option value="${escapeHtml(e.serialNumber)}" ${e.serialNumber===(dailyForm.deviceSerial||"")?"selected":""}>${escapeHtml(e.deviceName||e.serialNumber)}${e.ipAddress?" · "+escapeHtml(e.ipAddress):""}</option>`).join("")}\n        </select></div>\n      ${s?`\n      <div class="field full" style="background:#F0F7FF;border:1px solid #B3D4FF;border-radius:12px;padding:12px;margin-top:2px">\n        <div style="font-size:12px;font-weight:700;color:#03308B;margin-bottom:8px">🔧 Update device: ${escapeHtml(s.deviceName||s.serialNumber)}\n          <span style="font-size:10px;font-weight:600;color:#1565C0;background:#E3F2FD;padding:1px 7px;border-radius:8px;margin-left:4px">syncs centrally</span>\n        </div>\n        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">\n          <div>\n            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Status</label>\n            <select onchange="window._setDevEdit('status',this.value)" style="width:100%;padding:7px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px;background:var(--card)">\n              ${DEVICE_STATUSES.map(e=>`<option value="${escapeHtml(e)}" ${e===(window._devEdit?.status??s.status)?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n            </select>\n          </div>\n          <div>\n            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Install Date</label>\n            <input type="date" value="${escapeHtml(window._devEdit?.installDate??s.installDate??"")}" onchange="window._setDevEdit('installDate',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px">\n          </div>\n          ${i?`\n          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">IP Address</label>\n            <input value="${escapeHtml(window._devEdit?.ipAddress??s.ipAddress??"")}" onchange="window._setDevEdit('ipAddress',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>\n          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Model</label>\n            <input value="${escapeHtml(window._devEdit?.model??s.model??"")}" onchange="window._setDevEdit('model',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>\n          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Vendor</label>\n            <input value="${escapeHtml(window._devEdit?.vendor??s.vendor??"")}" onchange="window._setDevEdit('vendor',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>\n          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Warranty Exp.</label>\n            <input type="date" value="${escapeHtml(window._devEdit?.warrantyExp??s.warrantyExp??"")}" onchange="window._setDevEdit('warrantyExp',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>\n          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Stack</label>\n            <input value="${escapeHtml(window._devEdit?.stack??s.stack??"")}" onchange="window._setDevEdit('stack',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>\n          `:'<div style="grid-column:1/3;font-size:10px;color:#94A3B8">Only Status & Install Date are editable. Full edit needs admin permission.</div>'}\n        </div>\n        <div style="font-size:10px;color:#64748B;margin-top:6px">Saving this entry will update the device in the central registry.</div>\n      </div>`:""}`}function _dlNotesBlock(){return`<div class="field full"><label>Notes</label>\n        <input value="${escapeHtml(dailyForm.notes||"")}" oninput="window.dailyForm.notes=this.value" placeholder="Optional"></div>`}function _dlMoreBlock(){const e=_dlCodeBlock(),o=_dlDeviceBlock(),n=_dlNotesBlock(),a=dailyForm||{},r=!!(a.projectCode||a.deviceSerial||String(a.notes||"").trim()),i=!dlpMulti(a)&&!a.projectCode&&projectList(a).some(e=>projCodeRequired(e)),s=[e&&"code",o&&"device","notes"].filter(Boolean).join(", ");return`<details class="field full dl-more" ${r||i||window._dlMoreOpen?"open":""} ontoggle="window._dlMoreOpen=this.open">\n    <summary>More details <span>${s}</span>${i?' <span class="req">*</span>':""}${r?'<b class="dl-more-dot" title="Filled in"></b>':""}</summary>\n    <div class="form-grid dl-more-g">${e}${o}${n}</div>\n  </details>`}function renderDailyLog(){const e="function"==typeof _dtDoc&&"manual"===_dtDoc().mode?`<div class="card" style="background:#FFF3E0;border:1.5px solid #E65100;padding:11px 13px">\n        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">\n          <span style="font-size:12px;font-weight:700;color:#BF360C">🕐 MANUAL DATE &amp; TIME IS ON</span>\n          <span style="flex:1;min-width:150px;font-size:11px;color:#7A4A10">The app is using <strong>${today()}</strong>, not the real clock.</span>\n          ${isAdmin()?'<button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>':'<span style="font-size:11px;font-weight:700;color:#BF360C">Ask an admin to switch it back</span>'}\n        </div>\n      </div>`:"";if(_dlParkDraft(),!dailyForm){const e=window._dlDraftMine?loadDailyDraft():null;if(e&&!dailyEditId){const o=!!e._imagesDropped;delete e._imagesDropped,dailyForm=_dlDraftMeta(e),window._draftToastShown||(window._draftToastShown=!0,setTimeout(()=>toast(o?"Draft restored (photos need re-attaching) ✓":"Draft restored — continue where you left off ✓"),400))}}if(dailyForm||(dailyForm={date:today(),dateAuto:!0,employee:isEmployee()?state.profile.employeeName:"",project:"",projectCode:"",pmFinal:!1,start:"",end:"",location:"",site:"",equipment:"",area:"",deviceSerial:"",workType:"",taskStatus:"",taskCategory:"",taskSubcategory:"",threadId:"",resolutionText:"",resolutionImages:[],notes:""}),window._dailyPrefill&&!dailyEditId){const e=window._dailyPrefill;window._dailyPrefill=null,_dlApplyPrefill(dailyForm,e)}if(!dailyEditId){void 0===dailyForm.dateAuto&&(dailyForm.dateAuto=!0);const e=dailyForm.date;rollAutoDate(dailyForm)&&e&&setTimeout(()=>saveToast(`📅 Draft was from ${fmtDate(e)} — date updated to today`),700)}dailyForm.resolutionImages||(dailyForm.resolutionImages=[]),void 0===dailyForm.resolutionText&&(dailyForm.resolutionText=""),void 0===dailyForm.site&&(dailyForm.site=""),void 0===dailyForm.equipment&&(dailyForm.equipment=""),void 0===dailyForm.area&&(dailyForm.area=""),void 0===dailyForm.deviceSerial&&(dailyForm.deviceSerial=""),void 0===dailyForm.workType&&(dailyForm.workType=""),void 0===dailyForm.taskStatus&&(dailyForm.taskStatus=""),void 0===dailyForm.taskCategory&&(dailyForm.taskCategory=""),void 0===dailyForm.taskSubcategory&&(dailyForm.taskSubcategory="");const o=timeToHrs(dailyForm.start,dailyForm.end),n="function"==typeof isOvernight&&isOvernight(dailyForm),a=n&&"function"==typeof daySegments?daySegments({...dailyForm,duration:o}):null,r=projDeptsText(dailyForm),i=_dlIsCompact(),s=(!!(window._logEmpFilter||window._logProjFilter||window._logWiIds||dailyEntryNo)?visibleRows(state.daily):apprFilter(applyReportFilters(visibleRows(state.daily)))).filter(e=>(!dailyEntryNo||Number(e.entryNo||0)===Number(dailyEntryNo))&&((!window._logEmpFilter||(e.employee||"")===window._logEmpFilter)&&((!window._logProjFilter||(e.project||"").trim()===window._logProjFilter)&&!(window._logWiIds&&!window._logWiIds.includes(e.id))))).sort((e,o)=>{const n=Number(e.entryNo||0),a=Number(o.entryNo||0);return n&&a?n-a:n&&!a?-1:!n&&a?1:(e.date||"").localeCompare(o.date||"")}),l=window._logEmpFilter||window._logProjFilter||(window._logWiIds?window._logWiLabel||"work item":"")||"",d=l?`<div class="card" style="border-left:4px solid #E65100;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">\n      <span style="font-size:13px;font-weight:700;color:var(--text)">🔎 Showing entries for: <span style="color:#E65100">${escapeHtml(l)}</span> <span style="font-size:11px;color:var(--muted)">(${s.length} entr${1===s.length?"y":"ies"}${getPeriodFrom()||getPeriodTo()?" · period filter bypassed":""})</span></span>\n      <button class="btn btn-sm" style="background:#C62828;color:white;border:none;font-weight:700" onclick="window._logEmpFilter='';window._logProjFilter='';window._logWiIds=null;window._logWiLabel='';render()">${ICN.x} Clear filter</button>\n    </div>`:"",c=([...new Set(state.daily.map(e=>e.project).filter(Boolean))].sort(),allEmployees()),p=state.locations.map(e=>{const o=filterByPeriod(visibleRows(state.daily)).filter(o=>hasPlace(o,"location",e.name)),n=o.reduce((e,o)=>e+Number(o.duration||0),0);return{name:e.name,count:o.length,hours:n}}).filter(e=>e.count>0);return`${e}${d}<div class="card">\n    <div class="sec-hdr sb-hdr"><span>${dailyEditId?"Edit":"Add"} Work Entry</span>${sbPinBtn()}</div>\n    ${_dlDraftBanner()}\n    ${_dlToolsBlock()}\n    <div class="form-grid">\n      <div class="field"><label>Date <span class="req">*</span></label>\n        <input type="date" value="${dailyForm.date}" onchange="window.dailyForm.date=this.value;window.dailyForm.dateAuto=false;render()"></div>\n      <div class="field"><label>Employee <span class="req">*</span></label>\n        ${isEmployee()&&!isSupervisor()?state.profile.employeeName?`<select onchange="window.dailyForm.employee=this.value;render()">\n                <option value="${escapeHtml(state.profile.employeeName)}" selected>${escapeHtml(state.profile.employeeName)}</option>\n              </select>`:'<div style="padding:10px 12px;background:#FFEBEE;border:1px solid #EF9A9A;border-radius:8px;font-size:12px;color:#C62828;font-weight:600">\n                ⚠ Your account has no employee profile linked.<br>\n                <span style="font-weight:400">Ask your administrator to set your "Employee Name" in the Users tab.</span>\n              </div>':`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(isSupervisor()&&!isHR()?myTeamEmployees():c,dailyForm.employee,dailyForm.date).map(e=>`<option ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>\n          ${isSupervisor()&&!isHR()?'<p style="font-size:11px;color:#6A1B9A;margin-top:4px">👔 You can log for your team members.</p>':""}`}\n      </div>\n      ${_dlLinkBlock()}\n      ${projectPicker("dailyForm",(state.projects||[]).map(e=>(e.name||"").trim()).filter(Boolean),timeToHrs(dailyForm.start,dailyForm.end)||Number(dailyForm.duration)||0,"hours","Project *")}\n      ${dlpMulti(dailyForm)?dlpBlocksHTML():i?"":_dlCodeBlock()}\n      ${dlpMulti(dailyForm)?"":(()=>{const e=areasForForm(dailyForm);if(0===e.length)return"";const o=!isAdmin()&&getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").equipmentRequired,n=sitesForForm(dailyForm),a=placeList(dailyForm,"area");return`\n      ${placePicker("dailyForm","area",e.map(e=>e.name),"🗺️ Area"+(o?" *":" (optional)"))}\n      ${a.length&&n.length?placePicker("dailyForm","site",n,"📍 Site"+(o?" *":" (optional)")):a.length?`<div class="field full"><div style="font-size:11px;color:#888;padding:6px 10px;background:#F7F7F7;border-radius:8px">No sites registered under the chosen area${a.length>1?"s":""}.</div></div>`:""}`})()}\n      ${i?_dlMoreBlock():_dlDeviceBlock()}\n      <div class="field${i?" full":""}"><label>Start</label>\n        <div class="dl-time"><input type="time" value="${dailyForm.start}" onchange="window.dailyForm.start=this.value;delete window.dailyForm.arrivedAt;delete window.dailyForm.arrivalGps;render()">${dailyEditId?"":'<button type="button" class="dl-now" onclick="dlStampNow(\'start\')" title="Arrived now — records the time and this phone\'s location">▶ Now</button>'}</div>\n        ${_dlStampLine("start")}</div>\n      <div class="field${i?" full":""}"><label>End</label>\n        <div class="dl-time"><input type="time" value="${dailyForm.end}" onchange="window.dailyForm.end=this.value;delete window.dailyForm.finishedAt;delete window.dailyForm.finishGps;render()">${dailyEditId?"":'<button type="button" class="dl-now" onclick="dlStampNow(\'end\')" title="Finished now — records the time and this phone\'s location">■ Now</button>'}</div>\n        ${_dlStampLine("end")}</div>\n      ${placePicker("dailyForm","location",(state.locations||[]).map(e=>(e.name||"").trim()).filter(Boolean),"Location *")}\n      ${isAdmin()||dailyEditId||!getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").gpsRequired?"":'\n      <div class="field full">\n        <div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:#E8F5E9;border:1px solid #A5D6A7;border-radius:8px;font-size:12px;color:#2E7D32">\n          <span style="font-size:16px">🛰️</span>\n          <div>\n            <strong>GPS will be captured automatically</strong> when you save this entry.<br>\n            <span style="font-size:11px;color:#558B2F">Please allow location access if your browser asks. The entry saves even if GPS is unavailable.</span>\n          </div>\n        </div>\n      </div>'}\n      <div class="field"><label>Duration</label>\n        <div class="auto green ${o>0?"":"empty"}">${o>0?fmtHM(o):"—"}</div></div>\n        ${n&&a&&a.length>1?`<div class="field full" style="margin-top:-4px">\n          <div style="background:rgba(21,101,192,.10);border:1px solid #1565C0;color:#1565C0;border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.6">\n            🌙 <b>Overnight shift</b> — ends ${escapeHtml(fmtDate(shiftEndDate(dailyForm)))}.\n            It is saved as one entry for each day, so every day shows exactly the hours worked on it:\n            <b>${escapeHtml(fmtHM(a[0].hours))}</b> on ${escapeHtml(fmtDate(a[0].date))},\n            <b>${escapeHtml(fmtHM(a[1].hours))}</b> on ${escapeHtml(fmtDate(a[1].date))}.\n          </div></div>`:""}\n      <div class="field"><label>Dept (auto)</label>\n        <div class="auto purple ${r?"":"empty"}">${r||"—"}</div></div>\n      ${i?"":_dlNotesBlock()}\n\n      \x3c!-- ═══ RESOLUTION SECTION (MANDATORY) — v289: resolutionSectionHTML() ═══ --\x3e\n      ${resolutionSectionHTML()}\n    </div>\n    <div class="btn-row form-savebar">\n      <button class="btn btn-primary" onclick="saveDaily()">${dailyEditId?"Update":"Add Entry"}</button>\n      ${!dailyEditId&&_dlFormHasContent(dailyForm)?'<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form" aria-label="Clear the form">✕<span class="sb-clr"> Clear</span></button>':""}\n      ${dailyEditId?'<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>':isEmployee()?"":'<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>'}\n    </div>\n  </div>\n\n  ${!isEmployee()&&p.length>0?`<div class="card">\n    <div class="card-title">📍 Location Statistics</div>\n    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">\n      ${p.map(e=>`\n        <div class="loc-card" role="button" tabindex="0" title="Open every activity at ${escapeHtml(e.name)} — filter by date, export PDF or Excel"\n             onclick="openLocReport(${jsArg(e.name)})" onkeydown="if(event.key==='Enter'){event.preventDefault();openLocReport(${jsArg(e.name)})}"\n             style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:10px 12px;background:var(--card)">\n          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:0.5px">📍 ${escapeHtml(e.name)}</div>\n          <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E5FA3;margin-top:2px">${fmtHM(e.hours)}</div>\n          <div style="font-size:10px;color:var(--muted)">${e.count} ${1===e.count?"entry":"entries"}</div>\n          <div class="loc-card-go">Activities &amp; report ›</div>\n        </div>\n      `).join("")}\n    </div>\n  </div>`:""}\n\n  <div class="card">\n    <div class="filter-row">\n      <span class="card-title" style="margin:0">Work Log</span>\n      <span class="count-pill">${s.length}</span>\n      <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center">\n        <div style="display:flex;align-items:center;gap:3px;background:#f5f7ff;border:1px solid var(--line);border-radius:8px;padding:0 6px">\n          <span style="font-size:10px;color:#888;white-space:nowrap"># Entry</span>\n          <input type="number" min="1" placeholder="e.g. 12" value="${dailyEntryNo}"\n            onchange="window.dailyEntryNo=this.value;render()"\n            style="width:64px;border:none;background:transparent;font-size:11px;padding:5px 2px;outline:none">\n          ${dailyEntryNo?`<button onclick="window.dailyEntryNo='';render()" style="border:none;background:none;cursor:pointer;color:#c62828;font-size:12px;padding:0 2px">${ICN.x}</button>`:""}\n        </div>\n        \n      </div>\n    </div>\n    ${isEmployee()?"":renderEmployeeFilterUI("Filter Work Log")}\n    <div id="dailyListTop"></div>\n    <div class="tbl-wrap"><table class="tbl">\n      <thead><tr><th style="width:48px;text-align:center">#</th><th>Date</th>${isEmployee()?"":"<th>Employee</th>"}<th>Project</th><th>Dept</th><th>Location</th><th>Hrs</th><th>Resolution</th><th></th></tr></thead>\n      <tbody>${0===s.length?'<tr><td colspan="8" class="empty empty2"><span class="e-ic">🔧</span><div class="e-t">No work entries in this period</div><div class="e-m">Widen the date range — or add your first entry above</div></td></tr>':(window._dailyShowAll?s:s.slice(-50)).map(e=>{const o=isHR()||e.employee===state.profile.employeeName,n=e.resolutionImages||[],a=n.length>0||(e.resolutionText||"").length>0;return`<tr>\n          <td style="text-align:center;font-size:11px;font-weight:700;color:#03308B;background:#f0f4ff;white-space:nowrap">${e.entryNo?formatEntryNo(e.entryNo):'<span style="color:#bbb">—</span>'}</td>\n          <td>${fmtDate(e.date)}${(()=>{const o=apprBadge(e);if(!o)return"";return`<div style="margin-top:4px">${o}${isRejectedAppr(e)&&e.approvalNote?`<div style="font-size:var(--f-2xs);color:var(--danger);margin-top:3px;line-height:1.45;max-width:150px;white-space:normal">↩ ${escapeHtml(e.approvalNote)}</div>`:""}</div>`})()}</td>\n          ${isEmployee()?"":`<td>${employeeBadge(e.employee,e.date)}${null==e.gpsLat&&!e.gpsDenied||"function"!=typeof geoBadge?"":`<br>${geoBadge(e)}`}</td>`}\n          <td>${escapeHtml(e.project||"")}${e.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(e.projectCode)}</span>`:""}${e.area||e.site?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${e.area?`🗺️ ${escapeHtml(e.area)}`:""}${e.site?` · 📍 ${escapeHtml(e.site)}`:""}</div>`:""}${e.requestId||e.taskId?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${e.requestId?"a client request":"a task"}">🔗 ${escapeHtml(_dlLinkLabel(e))}</div>`:""}</td>\n          <td>${deptBadge(e.dept)}</td>\n          <td>${e.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">📍 ${escapeHtml(e.location)}</span>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'} ${gpsBadgeHTML(e)}</td>\n          <td><strong style="color:#2E7D32">${fmtHM(e.duration)}</strong>${!e.splitGroup&&"function"==typeof isOvernight&&isOvernight(e)?`<div style="font-size:10px;color:#1565C0;font-weight:700;white-space:nowrap" title="Open with ✏️ and press Update to record each day separately">🌙 ${daySegments(e).map(e=>fmtHM(e.hours)+" "+fmtDate(e.date).slice(0,6)).join(" + ")} — Update to split</div>`:e.splitGroup&&e.splitOf>1?`<div style="font-size:10px;color:var(--muted)">🔗 ${e.splitIndex}/${e.splitOf}</div>`:""}</td>\n          <td>${a?`<button class="btn btn-sm" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000;font-weight:700" onclick="viewResolution('${e.id}')" title="View resolution">📷 ${n.length}</button>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'}</td>\n          <td>${o?`<button class="btn btn-sm btn-secondary" onclick="editDaily('${e.id}')">${ICN.edit}</button>\n              <button class="btn btn-sm btn-danger" onclick="delDaily('${e.id}')">${ICN.del}</button>`:""}${canUseWhatsApp()&&(waGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700;margin-left:4px" onclick="openWaShareById('${e.id}')" title="Share to WhatsApp">📲</button>`:""}${canUseEmail()&&(emailGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#03308B;color:white;border:none;font-weight:700;margin-left:4px" onclick="openEmailShareById('${e.id}')" title="Send Email">📧</button>`:""}</td>\n        </tr>`}).join("")}</tbody>\n    </table></div>\n    ${s.length>50&&!window._dailyShowAll?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#E3F2FD;border:1px solid #90CAF9;color:#1565C0;font-weight:700" onclick="window._dailyShowAll=true;render()">▲ Show all ${s.length} entries (showing the latest 50)</button></div>`:""}\n    ${window._dailyShowAll&&s.length>50?'<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#F5F5F5;border:1px solid #ccc;color:#666;font-weight:600" onclick="window._dailyShowAll=false;render()">▼ Show less (latest 50)</button></div>':""}\n  </div>`}async function _writeDailyPieces(e,o,n){const a=_dailyPieceRecords(e,o,n);if(!a)return null;const r=[];for(const e of a)await fbSave("daily",e.write),r.push(e.rec);return r}function _dailyPieceRecords(e,o,n){resStash(e);const a=projectList(e),r=a.length<=1,i=r&&dlCodeSplitOn(e);let s;if(i)s=dailyPieces(e.start,e.end,dlCodeList(e),e.codeAlloc||{}),s&&(s=s.map(e=>({...e,code:e.project,project:a[0]})));else if(r)s=dailyPieces(e.start,e.end,a,e.projectAlloc);else{dlpSync(e);const o=dlpUnits(e),n={};o.forEach(e=>{n[e.key]=e.alloc}),s=dailyPieces(e.start,e.end,o.map(e=>e.key),n),s&&(s=s.map(e=>{const n=o.find(o=>o.key===e.project)||{project:e.project,code:""};return{...e,key:e.project,project:n.project,code:n.code}}))}if(!s)return toast("⚠ Enter a start and end time so the hours can be placed on the right day"),null;const l=placeList(e,"area"),d=placeList(e,"site"),c="sg_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),cleanParts=e=>Array.isArray(e)?e.filter(e=>String(e&&(e.name||e.code)||"").trim()&&Number(e&&e.qty||0)>0).map(e=>({code:String(e.code||"").trim(),name:String(e.name||"").trim(),unit:String(e.unit||"").trim(),qty:Number(e.qty||0),unitCost:""===e.unitCost||null==e.unitCost?0:Number(e.unitCost||0)})):[],p=n?(state.daily||[]).find(e=>e.id===n):null,u=(isAdmin()||isHR())&&!canApprove({employee:e.employee}),m=e.requestId?(state.clientRequests||[]).find(o=>o.id===e.requestId):null,f=m?String(m.project||"").trim():"",y=f&&a.includes(f)?f:a[0]||"";let h=getNextDailyEntryNo();const v=[];for(let a=0;a<s.length;a++){const m=s[a],f=m.project,g=r?null:dlpBlock(e,f),b=r?l:g.areas.slice(),w=r?d:g.sites.slice(),$={...e};if(delete $.id,delete $.projRes,delete $.resProj,delete $.resMode,delete $._allocTyped,delete $.codeList,delete $.codeAlloc,delete $._codeTyped,delete $._wiStamp,delete $.projBlocks,delete $._draftAt,delete $._draftUid,delete $._imagesDropped,r||resApply($,resFor(e,m.key)),i&&resApply($,resFor(e,m.code)),setProjects($,[f]),setPlaces($,"area",b),setPlaces($,"site",w),$.projectCode=i?m.code:r?e.projectCode||"":m.code||"",$.start=m.start,$.end=m.end,$.date=m.dayOffset?_dateAdd(e.date,m.dayOffset):e.date,$.duration=+timeToHrs(m.start,m.end).toFixed(4),$.dept=projDept(f),$.partsUsed=cleanParts($.partsUsed),!i&&r||"preventive maintenance"===String(m.code||"").trim().toLowerCase()||($.pmFinal=!1),!r&&$.deviceSerial){const e=(state.devices||[]).find(e=>e.serialNumber===$.deviceSerial);e&&String(e.project||"").trim()!==f&&($.deviceSerial="")}m.last||($.resolutionImages=[],$.partsUsed=[],$.taskStatus=openStatusFor($.taskStatus),$.pmFinal=!1),s.length>1?($.splitGroup=c,$.splitIndex=a+1,$.splitOf=s.length):(delete $.splitGroup,delete $.splitIndex,delete $.splitOf),r||f===y||(delete $.threadId,delete $.requestId,delete $.taskId);const S=0===a&&!!n;S||($.entryNo=h,h++,delete $.approval,delete $.approvalNote,delete $.createdAt,delete $.approvedBy,delete $.approvedAt);const k=!S,x=u?APPR.APPROVED:k||!p||isRejectedAppr(p)?APPR.SUBMITTED:apprOf(p);v.push({rec:$,write:{...$,approval:x,approvalNote:x===APPR.SUBMITTED?"":p&&p.approvalNote||"",createdBy:state.profile.uid,...o,id:S?n:void 0}})}return v}function _piecesSummary(e){const o={};return e.forEach(e=>{o[e.date]=(o[e.date]||0)+(Number(e.duration)||0)}),Object.keys(o).sort().map(e=>fmtHM(o[e])+" on "+fmtDate(e)).join(", ")}async function saveDailyMulti(e){const o=dailyForm,n=!dailyEditId,a=dailyEditId?(state.daily||[]).find(e=>e.id===dailyEditId):null,r=await _writeDailyPieces(o,e,dailyEditId);if(!r)return;const i=r.filter(e=>"preventive maintenance"===String(e.projectCode||"").trim().toLowerCase()).pop();i&&"function"==typeof window.pmOnDailySaved&&window.pmOnDailySaved(i,!!o.pmFinal,n),await _dailyDeviceSync(),clearDailyDraft(),window._draftToastShown=!1,dailyForm=null,dailyEditId=null,render(),window.scrollTo({top:0,behavior:"smooth"});const s=new Set(r.map(e=>e.date)).size,l=new Set(r.map(e=>e.project)).size,d=new Set(r.map(e=>String(e.projectCode||"").trim()).filter(Boolean)).size;saveToast(1===r.length?"Saved ✓":`Saved ✓ — ${l>1?l+" projects, ":""}${d>1?d+" codes, ":""}${s>1?"each day counted separately: ":""}${_piecesSummary(r)}`),"function"==typeof dailyLinkSync&&_dlLinkChanged(a,o)&&dailyLinkSync(r),n&&(emailGetSettings().triggers||[]).includes("daily")&&(r.forEach(e=>_emailBuffer.push(e)),_emailBufferTimer&&(clearTimeout(_emailBufferTimer),_emailBufferTimer=null),flushTaskEmailBuffer())}async function _otSaveSplit(e){const o=projectList(otForm),n=dailyPieces(otForm.start,otForm.end,o,otForm.projectAlloc);if(!n)return!1;const a="sg_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);for(let o=0;o<n.length;o++){const r=n[o],i={...otForm};delete i.id,delete i._allocTyped,setProjects(i,[r.project]),i.projectCode=recCodeOf(otForm,r.project),i.projectCodes={},i.start=r.start,i.end=r.end,r.dayOffset&&(i.date=_dateAdd(otForm.date,r.dayOffset)),i.hours=+timeToHrs(r.start,r.end).toFixed(4),i.splitGroup=a,i.splitIndex=o+1,i.splitOf=n.length,await fbSave("overtime",{...i,dept:projDept(r.project),day:dayName(i.date),createdBy:state.profile.uid,id:e&&0===o?otEditId:void 0})}return!0}async function _dailyDeviceSync(){if(dailyForm.deviceSerial&&window._devEdit){const e=(state.devices||[]).find(e=>e.serialNumber===dailyForm.deviceSerial);if(e){const o=getEmpPermissions(dailyForm.employee||state.profile.employeeName||""),n=isAdmin()||o.fullDeviceEdit,a={status:window._devEdit.status??e.status,installDate:window._devEdit.installDate??e.installDate,updatedAt:(new Date).toISOString(),updatedFrom:"daily-log",updatedByName:dailyForm.employee||state.profile.employeeName||""};n&&(void 0!==window._devEdit.ipAddress&&(a.ipAddress=window._devEdit.ipAddress),void 0!==window._devEdit.model&&(a.model=window._devEdit.model),void 0!==window._devEdit.vendor&&(a.vendor=window._devEdit.vendor),void 0!==window._devEdit.warrantyExp&&(a.warrantyExp=window._devEdit.warrantyExp),void 0!==window._devEdit.stack&&(a.stack=window._devEdit.stack));try{const{db:o,doc:n,setDoc:r}=window.__fb;await r(n(o,"devices",e.id),a,{merge:!0}),saveToast("📟 Device updated centrally ✓")}catch(e){}}}window._devEdit=null}window.dlpPlace=function(e,o,n){const a=_dlpGet(e);if(!a)return;const r="site"===o?"sites":"areas",i=a.b[r],s=i.indexOf(n);s>=0?i.splice(s,1):i.push(n),dlpSync(a.f),"function"==typeof scheduleDailyDraft&&scheduleDailyDraft(),render()},window.dlpCodePick=function(e,o){const n=_dlpGet(e);n&&(o=String(o||"").trim(),n.b.codes=o?[o]:[],n.b.codeAlloc={},n.b.codeTyped={},n.f.pmFinal=!1,dlpSync(n.f),resSyncProjects(n.f),render())},window.dlpCodeAdd=function(e,o){const n=_dlpGet(e);n&&(o=String(o||"").trim())&&!n.b.codes.includes(o)&&(n.b.codes.push(o),n.f.pmFinal=!1,dlpSync(n.f),resSyncProjects(n.f),render())},window.dlpCodeDel=function(e,o){const n=_dlpGet(e);n&&(n.b.codes=n.b.codes.filter(e=>e!==o),delete n.b.codeAlloc[o],delete n.b.codeTyped[o],n.f.pmFinal=!1,dlpSync(n.f),resSyncProjects(n.f),"function"==typeof scheduleDailyDraft&&scheduleDailyDraft(),render())},window.dlpCodeHours=function(e,o,n){const a=window.dailyForm;if(!a||!a.projBlocks||!a.projBlocks[e])return;const r=a.projBlocks[e];r.codeAlloc=r.codeAlloc||{},r.codeTyped=r.codeTyped||{},r.codeAlloc[o]=n,r.codeTyped[o]=""!==String(n).trim(),_dlpFill(a,e),dlpRefresh(a)},Object.assign(window,{DLP_SEP,dlpSync,dlpUnits,dlpBlock,dlpCheck,dlpCodeError,dlpBlocksHTML,dlpKeyLabel,dlpKeyProject,dlpKeyCode,dlpAreaOpts,dlpSiteOpts,dlpMulti,dlpRefresh,dlpShow,_dlpFill,_dlDevPlace}),window.saveDailyMulti=saveDailyMulti,window._writeDailyPieces=_writeDailyPieces,window._dailyPieceRecords=_dailyPieceRecords,window._otSaveSplit=_otSaveSplit;let _dlSaveBusy=!1;async function _dlOneSave(e){if(_dlSaveBusy)toast("Saving… please wait");else{_dlSaveBusy=!0;try{return await e()}finally{_dlSaveBusy=!1}}}function saveDaily(){return _dlOneSave(_saveDailyRun)}function saveDailyAndNext(){return _dlOneSave(_saveDailyAndNextRun)}async function _saveDailyRun(){if(isEmployee()&&!state.profile.employeeName)return toast("⚠ Your account has no employee profile — contact your admin");if(!dailyForm.employee)return toast("⚠ Employee field is empty");if(!dailyForm.date)return toast("⚠ Date is required");if(!projectList(dailyForm).length)return toast("⚠ Please select a Project");{const e=timeToHrs(dailyForm.start,dailyForm.end)||Number(dailyForm.duration)||0,o=projectAllocError(dailyForm,e,"hours");if(o)return toast("⚠ "+o);const n=dlCodeAllocError(dailyForm);if(n)return window._dlMoreOpen=!0,render(),toast("⚠ "+n);const a=dlpCheck(dailyForm,!1);if(a)return dlpShow(a.p),toast("⚠ "+a.msg)}{const e=codeMissingFor(dailyForm,!0);if(e)return toast(`⚠ ${e} requires a project code — choose it under Project Code`)}if(!dailyForm.location)return toast("⚠ Please select a Location");if(_dlSameTime(dailyForm))return toast("⚠ Start and end are the same time — a visit needs an end after its start");const e=getEmpPermissions(dailyForm.employee);if(!dailyEditId){const _resErr=o=>{const n=(o.resolutionText||"").trim();if(isAdmin()){if(n.length>0&&n.length<10)return"Resolution description too short (min 10 chars)"}else if(e.resolutionRequired){if(n.length<10)return"Resolution description required (min 10 chars)";if(!o.resolutionImages||o.resolutionImages.length<1)return"At least 1 resolution photo is required";if(!o.workType)return"⚠ Please select a Work Type";if(!o.taskStatus)return"⚠ Please select a Task Status";if(!o.taskCategory)return"⚠ Please select a Category";if(!o.taskSubcategory)return"⚠ Please select a Subcategory"}return null};resSyncProjects(dailyForm);const o=resUnits(dailyForm),n=o.list;if(n.length>1){resStash(dailyForm);for(const e of n){const n=_resErr(resFor(dailyForm,e));if(n)return e!==dailyForm.resProj&&(resLoad(dailyForm,e),render()),toast(("code"===o.mode?"🔖 "+e:dlpKeyLabel(e))+": "+n)}}else{const e=_resErr(dailyForm);if(e)return toast(e)}}if(!isAdmin()&&e.equipmentRequired&&dlpMulti(dailyForm)){const e=dlpCheck(dailyForm,!0);if(e)return dlpShow(e.p),toast("⚠ "+e.msg)}else if(!isAdmin()&&e.equipmentRequired){if(areasForForm(dailyForm).length>0){if(!placeList(dailyForm,"area").length)return toast("⚠ Please select an Area (required)");if(sitesForForm(dailyForm).length>0&&!placeList(dailyForm,"site").length)return toast("⚠ Please select a Site (required)")}}if(isEmployee()&&!isSupervisor())dailyForm.employee=state.profile.employeeName;else if(isSupervisor()&&!isHR()){if(!myTeamEmployees().includes(dailyForm.employee))return toast("⚠ You can only log for your team members")}if(!await _dlOverlapGate(dailyForm,dailyEditId))return;let o={};const n=dailyForm.arrivalGps;if(!dailyEditId&&!isAdmin()&&e.gpsRequired&&n&&null!=n.lat&&null!=n.lng)o={gpsLat:n.lat,gpsLng:n.lng,gpsAccuracy:n.acc||0,gpsAt:dailyForm.arrivedAt||"",gpsSource:"arrival"};else if(!dailyEditId&&!isAdmin()&&e.gpsRequired){toast("📡 Capturing GPS location...");const e=await captureGPS();e.denied?(o={gpsDenied:e.reason||"Location denied"},saveToast("⚠ Location unavailable — entry saved with 'GPS denied' note")):o={gpsLat:e.lat,gpsLng:e.lng,gpsAccuracy:e.accuracy}}if(dailyForm._wiStamp&&dailyForm._wiStamp.length&&await _dlStampThread(dailyForm.threadId,dailyForm._wiStamp),projectList(dailyForm).length>1||isOvernight(dailyForm)||dlCodeSplitOn(dailyForm))return await saveDailyMulti(o);const a=dailyEditId?void 0:getNextDailyEntryNo(),r={...dailyForm,duration:+timeToHrs(dailyForm.start,dailyForm.end).toFixed(4),dept:projDept(dailyForm.project),...a?{entryNo:a}:{},partsUsed:Array.isArray(dailyForm.partsUsed)?dailyForm.partsUsed.filter(e=>String(e&&(e.name||e.code)||"").trim()&&Number(e&&e.qty||0)>0).map(e=>({code:String(e.code||"").trim(),name:String(e.name||"").trim(),unit:String(e.unit||"").trim(),qty:Number(e.qty||0),unitCost:""===e.unitCost||null==e.unitCost?0:Number(e.unitCost||0)})):[]};["_wiStamp","codeList","codeAlloc","_codeTyped","projBlocks"].forEach(e=>delete r[e]);const i=!dailyEditId,s=dailyEditId?(state.daily||[]).find(e=>e.id===dailyEditId):null,l=(isAdmin()||isHR())&&!canApprove({employee:r.employee})?APPR.APPROVED:i||!s||isRejectedAppr(s)?APPR.SUBMITTED:apprOf(s);await fbSave("daily",{id:dailyEditId||void 0,..._withoutId(r),approval:l,approvalNote:l===APPR.SUBMITTED?"":s&&s.approvalNote||"",createdBy:state.profile.uid,...o}),"preventive maintenance"===String(r.projectCode||"").trim().toLowerCase()&&"function"==typeof window.pmOnDailySaved&&window.pmOnDailySaved(r,!!dailyForm.pmFinal,i),await _dailyDeviceSync(),clearDailyDraft(),window._draftToastShown=!1,dailyForm=null,dailyEditId=null,render(),window.scrollTo({top:0,behavior:"smooth"}),saveToast("Saved ✓"),i&&(emailGetSettings().triggers||[]).includes("daily")&&(_emailBuffer.length>0?(_emailBuffer.push(r),_emailBufferTimer&&(clearTimeout(_emailBufferTimer),_emailBufferTimer=null),flushTaskEmailBuffer()):autoSendTaskEmail(r)),"function"==typeof dailyLinkSync&&_dlLinkChanged(s,r)&&dailyLinkSync([r])}async function _saveDailyAndNextRun(){if(!dailyForm.employee||!dailyForm.project||!dailyForm.date)return toast("Required: Employee, Date, Project");if(!dailyForm.location)return toast("Location is required");if(_dlSameTime(dailyForm))return toast("⚠ Start and end are the same time — a visit needs an end after its start");resSyncProjects(dailyForm);{const e=resUnits(dailyForm),o=e.list.length>1,n=o?e.list:[null];o&&resStash(dailyForm);for(const o of n){const n=null==o?dailyForm:resFor(dailyForm,o),a=null==o?"":("code"===e.mode?"🔖 "+o:dlpKeyLabel(o))+": ",_open=()=>{null!=o&&o!==dailyForm.resProj&&(resLoad(dailyForm,o),render())};if(String(n.resolutionText||"").trim().length<10)return _open(),toast(a+"Resolution description required (min 10 chars)");if(!isAdmin()&&(!n.resolutionImages||n.resolutionImages.length<1))return _open(),toast(a+"At least 1 resolution photo is required")}}if(isEmployee())return toast("Use Save for single entry");{const e=dlCodeAllocError(dailyForm);if(e)return window._dlMoreOpen=!0,render(),toast("⚠ "+e)}{const e=timeToHrs(dailyForm.start,dailyForm.end)||Number(dailyForm.duration)||0,o=projectAllocError(dailyForm,e,"hours");if(o)return toast("⚠ "+o)}{const e=codeMissingFor(dailyForm,!0);if(e)return toast(`⚠ ${e} requires a project code — choose it under Project Code`)}{const e=dlpCheck(dailyForm,!isAdmin()&&getEmpPermissions(dailyForm.employee).equipmentRequired);if(e)return dlpShow(e.p),toast("⚠ "+e.msg)}if(!await _dlOverlapGate(dailyForm,null))return;if(isOvernight(dailyForm)||dlCodeSplitOn(dailyForm)||projectList(dailyForm).length>1){dailyForm._wiStamp&&dailyForm._wiStamp.length&&await _dlStampThread(dailyForm.threadId,dailyForm._wiStamp);const e=await _writeDailyPieces(dailyForm,{},null);if(!e)return;"function"==typeof dailyLinkSync&&dailyLinkSync(e),(emailGetSettings().triggers||[]).includes("daily")&&e.forEach(e=>bufferTaskEmail(e));const o=dailyForm.employee;window._devEdit=null,dailyForm={...dailyForm,employee:""},saveDailyDraft(),render(),window.scrollTo({top:0,behavior:"smooth"});const n=new Set(e.map(e=>String(e.projectCode||"").trim()).filter(Boolean)).size,a=new Set(e.map(e=>e.project)).size;return void saveToast(`Saved for ${o} ✓ — ${a>1?a+" projects, ":""}${n>1?n+" codes, ":""}${_piecesSummary(e)} — same task ready for next employee`)}dailyForm._wiStamp&&dailyForm._wiStamp.length&&await _dlStampThread(dailyForm.threadId,dailyForm._wiStamp);const e=getNextDailyEntryNo(),o={...dailyForm,duration:+timeToHrs(dailyForm.start,dailyForm.end).toFixed(4),dept:projDept(dailyForm.project),entryNo:e};["_wiStamp","codeList","codeAlloc","_codeTyped"].forEach(e=>delete o[e]),await fbSave("daily",{id:void 0,..._withoutId(o),approval:!isAdmin()&&!isHR()||canApprove({employee:o.employee})?APPR.SUBMITTED:APPR.APPROVED,createdBy:state.profile.uid}),"function"==typeof dailyLinkSync&&dailyLinkSync([o]),(emailGetSettings().triggers||[]).includes("daily")&&bufferTaskEmail(o);const n=dailyForm.employee;window._devEdit=null,dailyForm={...dailyForm,employee:""},saveDailyDraft(),render(),window.scrollTo({top:0,behavior:"smooth"}),saveToast(`Saved for ${n} ✓ — same task ready for next employee`)}let _emailBuffer=[],_emailBufferTimer=null;function bufferTaskEmail(e){_emailBuffer.push(e),_emailBufferTimer&&clearTimeout(_emailBufferTimer),_emailBufferTimer=setTimeout(flushTaskEmailBuffer,6e4);const o=new Set(_emailBuffer.map(e=>e.employee).filter(Boolean)).size;toast(`📧 ${o} employee(s) queued — click "Add Work Entry" for the last one to send the combined email`)}async function flushTaskEmailBuffer(){if(0===_emailBuffer.length)return;const e=_emailBuffer.slice();_emailBuffer=[],_emailBufferTimer&&(clearTimeout(_emailBufferTimer),_emailBufferTimer=null);const o=emailGetSettings();if(!o.enabled||!o.autoSend)return;if(!o.serviceId||!o.templateId||!o.publicKey)return;if("undefined"==typeof emailjs)return;const n=resolveEmailRecipients();if(0===n.length)return;const a=e[0],r=[...new Set(e.map(e=>e.employee).filter(Boolean))],i={...a,employee:r.join(", ")},s=e.filter(e=>e.employee===a.employee);if(s.length>1){i.start=s[0].start,i.end=s[s.length-1].end,i.duration=+s.reduce((e,o)=>e+(Number(o.duration)||0),0).toFixed(4);const e=[...new Set(s.map(e=>String(e.projectCode||"").trim()).filter(Boolean))];if(e.length>1){i.projectCode=e.join(", ");const _txt=e=>String((s.find(o=>String(o.projectCode||"").trim()===e&&String(o.resolutionText||"").trim())||{}).resolutionText||"").trim(),o=e.map(_txt);new Set(o.filter(Boolean)).size>1&&(i.resolutionText=e.map((e,n)=>o[n]?`[${e}] ${o[n]}`:"").filter(Boolean).join("\n"))}}const l=buildEmailBodyAuto(i);try{"undefined"==typeof emailjs&&await loadLib("emailjs"),emailjs.init({publicKey:o.publicKey});let e=0;for(const a of n)await emailjs.send(o.serviceId,o.templateId,{subject:o.subject||"New Task — EJAF Operations",message:l,to_email:a.email}),e++;toast(`📧 Combined email (${r.length} employees) sent to ${e} recipient${e>1?"s":""}`)}catch(e){toast("Auto-email failed: "+(e.text||e.message||"check setup"))}}async function handleResolutionImages(e){if(!e||0===e.length)return;const o=dailyForm.resolutionImages||[],n=3-o.length;if(n<=0)return void toast("Maximum 3 images reached. Remove one first.");const a=Array.from(e).slice(0,n);toast(`Compressing ${a.length} image(s)...`);try{for(const e of a){if(e.size>10485760){toast(`${e.name} too large (max 10MB)`);continue}const n=await compressImage(e,1024,.6),a=base64SizeKB(n);a>500?toast(`Image too large after compression (${a} KB). Skipped.`):o.push({data:n,sizeKB:a,addedAt:(new Date).toISOString()})}dailyForm.resolutionImages=o;const e=document.getElementById("resImageInput");e&&(e.value=""),render();try{setTimeout(()=>{const e=document.querySelector("#content .rs-sec.k-photos");e&&"function"==typeof sbReveal&&sbReveal(e)},60)}catch(e){}toast(`✓ ${o.length} image(s) ready`)}catch(e){console.error(e),toast("Image processing failed: "+e.message)}}async function removeResolutionImage(e){if(!isAdmin())return void toast("Only Admin can remove resolution images");if(!await uiConfirm("Remove this resolution image?"))return;const o=dailyForm.resolutionImages||[];o.splice(e,1),dailyForm.resolutionImages=o,render(),toast("Image removed")}async function deleteResolutionImageFromRecord(e,o){if(!isAdmin())return void toast("Only Admin can delete resolution images from records");if(!await uiConfirm(`Permanently remove image ${o+1} from this record?\nThis cannot be undone.`))return;const n=state.daily.find(o=>o.id===e);if(!n)return toast("Record not found");const a=(n.resolutionImages||[]).slice();a.splice(o,1),await fbSave("daily",{...n,id:e,resolutionImages:a}),toast(`Image removed. Record now has ${a.length} image(s).`)}function viewResolution(e){const o=state.daily.find(o=>o.id===e);if(!o)return toast("Record not found");const n=o.resolutionImages||[],a=o.resolutionText||"",r=document.createElement("div");r.style.cssText="position:fixed;inset:0;background:rgba(15,35,71,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px",r.onclick=e=>{e.target===r&&r.remove()},r.innerHTML=`\n    <div style="background:var(--card);border-radius:16px;max-width:700px;width:100%;max-height:90vh;overflow-y:auto;padding:0;box-shadow:0 24px 64px rgba(0,0,0,0.4)">\n      <div style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;padding:16px 20px;border-radius:16px 14px 0 0;display:flex;justify-content:space-between;align-items:center">\n        <div>\n          <div style="font-size:11px;letter-spacing:2px;color:#C9A84C;font-weight:700">RESOLUTION</div>\n          <div style="font-size:16px;font-weight:700;margin-top:2px">${escapeHtml(o.employee||"")} · ${fmtDate(o.date)}</div>\n          <div style="font-size:12px;opacity:0.85;margin-top:2px">${escapeHtml(o.project||"")}</div>\n        </div>\n        <button onclick="this.closest('div[style*=\\'position:fixed\\']').remove()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button>\n      </div>\n      <div style="padding:20px">\n        ${o.workType||o.taskStatus||o.taskCategory||o.taskSubcategory||o.area||o.site?`\n          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">\n            ${o.workType?`<span style="background:#E8EAF6;color:#3949AB;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🧭 ${escapeHtml(o.workType)}</span>`:""}\n            ${o.taskStatus?`<span style="background:#E0F2F1;color:#00897B;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">📊 ${escapeHtml(o.taskStatus)}</span>`:""}\n            ${o.taskCategory?`<span style="background:#FCE4EC;color:#C2185B;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🗂️ ${escapeHtml(o.taskCategory)}${o.taskSubcategory?" › "+escapeHtml(o.taskSubcategory):""}</span>`:""}\n            ${o.area?`<span style="background:#E8F5E9;color:#2E7D32;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🗺️ ${escapeHtml(o.area)}</span>`:""}\n            ${o.site?`<span style="background:#E3F2FD;color:#1565C0;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">📍 ${escapeHtml(o.site)}</span>`:""}\n          </div>\n        `:""}\n        ${(()=>{const e=apprBadge(o);if(!e)return"";return`<div style="margin:0 0 10px">${e}${isRejectedAppr(o)&&o.approvalNote?`<div style="font-size:var(--f-sm);color:var(--danger);margin-top:5px;line-height:1.55">↩ ${escapeHtml(o.approvalNote)}${o.approvalBy?` — ${escapeHtml(o.approvalBy)}`:""}</div>`:""}</div>`})()}\n        ${(()=>{try{const e=(state.daily||[]).filter(e=>(e.project||"")===(o.project||"")&&(e.area||"")===(o.area||"")&&(e.site||"")===(o.site||"")),n=buildWorkItems(e).find(e=>e.entries.some(e=>e.id===o.id));if(!n||n.visits<2)return"";return`<div style="margin:0 0 14px;background:#F7F9FF;border:1px solid #DCE6F7;border-radius:8px;padding:10px 12px">\n              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">\n                <span style="font-size:10px;font-weight:700;color:#1B3A6B;letter-spacing:.4px">🧵 WORK ITEM · VISIT ${n.entries.findIndex(e=>e.id===o.id)+1}/${n.visits}</span>\n                <span style="font-size:10px;background:${n.closed?"#E8F5E9":"#FFF3E0"};color:${n.closed?"#2E7D32":"#E65100"};padding:2px 9px;border-radius:8px;font-weight:700">${escapeHtml(n.status)}</span>\n                <span style="font-size:10px;color:#7A8AA0">${fmtHM(n.hours)} total</span>\n              </div>\n              <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap">\n                ${n.timeline.map((e,o)=>`${o?'<span style="color:#B8C6DC;margin:0 5px;font-size:11px">→</span>':""}<span title="${escapeHtml(e.by)}" style="font-size:10px;background:var(--card);border:1px solid #DCE6F7;color:#1B3A6B;padding:3px 9px;border-radius:8px;font-weight:700">${escapeHtml(e.status)} <span style="color:#8A9AB0;font-weight:500">${fmtDate(e.date)}</span></span>`).join("")}\n              </div>\n            </div>`}catch(e){return""}})()}\n        ${a?`\n          <div style="margin-bottom:16px">\n            <div style="font-size:11px;color:#7F6000;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">📋 Description</div>\n            <div style="background:#FFFEF7;border-left:3px solid #C9A84C;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.7;color:#1A202C;white-space:pre-wrap">${escapeHtml(a)}</div>\n          </div>\n        `:""}\n        ${n.length>0?`\n          <div>\n            <div style="font-size:11px;color:#1B3A6B;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">📷 Photos (${n.length})</div>\n            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">\n              ${n.map((o,n)=>`\n                <div style="border:2px solid #E0E6ED;border-radius:8px;overflow:hidden;background:#F7FAFC">\n                  <img src="${o.data}" style="width:100%;height:auto;display:block;cursor:pointer" onclick="window.open('${o.data}','_blank')" alt="Photo ${n+1}">\n                  <div style="padding:5px 8px;background:#1B3A6B;color:white;font-size:10px;font-weight:600;display:flex;justify-content:space-between;align-items:center">\n                    <span>📷 ${n+1} · ${o.sizeKB||base64SizeKB(o.data)} KB</span>\n                    ${isAdmin()?`<button onclick="uiConfirm('Delete this image from this record?').then(ok=>{if(ok)deleteResolutionImageFromRecord('${e}',${n});this.closest('div[style*=position]').remove()})" style="background:#C53030;color:white;border:none;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:700" title="Admin: Delete">×</button>`:""}\n                  </div>\n                </div>\n              `).join("")}\n            </div>\n          </div>\n        `:""}\n      </div>\n    </div>\n  `,document.body.appendChild(r)}async function purgeResolutionImagesCustom(){if(!isAdmin())return toast("Admin only");const e=document.getElementById("purgeFrom")?.value||"",o=document.getElementById("purgeTo")?.value||"",n=document.getElementById("purgeProject")?.value||"";if(!e&&!o&&!n)return toast("Select at least a date range or project");const a=state.daily.filter(a=>0!==(a.resolutionImages||[]).length&&(!(e&&(a.date||"")<e)&&(!(o&&(a.date||"")>o)&&(!n||a.project===n))));if(0===a.length)return toast("No matching records with images found");const r=[e||o?`Period: ${e||"start"} → ${o||"today"}`:"",n?`Project: ${n}`:""].filter(Boolean).join("\n");if(!await uiConfirm(`Purge images from ${a.length} record(s)?\n${r}\n\nText descriptions will be kept.\nThis cannot be undone.`))return;const i=await runBulk("purge-images",a,e=>bulkMust(fbSave("daily",{...e,id:e.id,resolutionImages:[]})),"Cleaning");i&&toast(`✓ Cleaned ${i.done} record(s) — space freed`+(i.failed?` · ${i.failed} failed, try again`:""))}function editDaily(e){const o=state.daily.find(o=>o.id===e);if(o){if(dailyForm={...o,location:o.location||"",resolutionText:o.resolutionText||"",resolutionImages:o.resolutionImages||[],deviceSerial:o.deviceSerial||""},dailyEditId=e,projectList(dailyForm).length>1&&!dailyForm.resProj){const e={};RES_FIELDS.forEach(o=>{e[o]=dailyForm[o]}),dailyForm.projRes={},projectList(dailyForm).forEach(o=>{dailyForm.projRes[o]=JSON.parse(JSON.stringify(e))}),dailyForm.resProj=projectList(dailyForm)[0]}o.deviceSerial?window._loadDeviceEdit(o.deviceSerial):window._devEdit=null,render(),window.scrollTo(0,0)}}async function delDaily(e){await deleteWithUndo("daily",e,"Entry deleted")}function cancelDaily(){dailyForm=null,dailyEditId=null,render()}window.flushTaskEmailBuffer=flushTaskEmailBuffer,window.viewResolution=viewResolution,window.purgeResolutionImagesCustom=purgeResolutionImagesCustom,Object.assign(window,{saveDaily,saveDailyAndNext,editDaily,delDaily,cancelDaily,handleResolutionImages,removeResolutionImage,deleteResolutionImageFromRecord}),Object.defineProperty(window,"dailyForm",{get:()=>dailyForm,set:e=>dailyForm=e}),Object.defineProperty(window,"dailyLocFilter",{get:()=>dailyLocFilter,set:e=>dailyLocFilter=e}),Object.defineProperty(window,"dailyFilter",{get:()=>dailyFilter,set:e=>dailyFilter=e}),Object.defineProperty(window,"dailyProjFilter",{get:()=>dailyProjFilter,set:e=>dailyProjFilter=e}),Object.defineProperty(window,"dailyEntryNo",{get:()=>dailyEntryNo,set:e=>dailyEntryNo=e});const FORM_DRAFTS={ot:{key:"girek-draft-ot-v1",pend:"girek-draft-ot-pending-v1",tab:"Overtime",what:"overtime entry",get:()=>otForm,editing:()=>!!otEditId,set:e=>{otForm=e}},tr:{key:"girek-draft-tr-v1",pend:"girek-draft-tr-pending-v1",tab:"Travel",what:"travel entry",get:()=>trForm,editing:()=>!!trEditId,set:e=>{trForm=e}}},_fdTimers={};function _fdHasContent(e,o){if(!o)return!1;const t=e=>String(e||"").trim(),n=projectList(o).length>0||!!t(o.location)||!!t(o.notes)||!!t(o.projectCode);return"ot"===e?n||!!t(o.start)||!!t(o.end):n||!!t(o.days)&&"1"!==t(o.days)}function _fdMine(e){const o=state.profile&&state.profile.uid||"";return!(!e||e._draftUid&&o&&e._draftUid!==o)}function _fdRead(e){try{const o=localStorage.getItem(e);return o?JSON.parse(o):null}catch(e){return null}}function _fdPark(e){const o=FORM_DRAFTS[e],n="_fdParked_"+e;if(!window[n]){window[n]=!0;try{const n=_fdRead(o.key);localStorage.removeItem(o.key),n&&_fdHasContent(e,n)&&localStorage.setItem(o.pend,JSON.stringify(n))}catch(e){}}}function _fdSave(e){const o=FORM_DRAFTS[e],n=o.get();if(state.tab===o.tab&&n&&!o.editing()&&!window._draftSuspend){_fdPark(e);try{if(!_fdHasContent(e,n))return void localStorage.removeItem(o.key);localStorage.setItem(o.key,JSON.stringify({..._withoutId(n),_draftAt:Date.now(),_draftUid:state.profile&&state.profile.uid||""}))}catch(e){}}}function _fdClear(e){const o=FORM_DRAFTS[e];clearTimeout(_fdTimers[e]);try{localStorage.removeItem(o.key)}catch(e){}}function _fdOnEdit(){const e="Overtime"===state.tab?"ot":"Travel"===state.tab?"tr":null;e&&!window._draftSuspend&&(clearTimeout(_fdTimers[e]),_fdTimers[e]=setTimeout(()=>_fdSave(e),700))}function _fdBanner(e){const o=FORM_DRAFTS[e];if(_fdPark(e),o.editing())return"";const n=_fdRead(o.pend);if(!n||!_fdMine(n))return"";const a=n._draftAt?new Date(n._draftAt):null,r=a&&!isNaN(a.getTime())?`${fmtDate(`${a.getFullYear()}-${String(a.getMonth()+1).padStart(2,"0")}-${String(a.getDate()).padStart(2,"0")}`)} ${String(a.getHours()).padStart(2,"0")}:${String(a.getMinutes()).padStart(2,"0")}`:n.date?fmtDate(n.date):"",i="ot"===e?[n.start,n.end].filter(Boolean).join("–"):n.days?`${n.days} day${"1"===String(n.days)?"":"s"}`:"",s=[n.employee,projectList(n).join(", "),i].filter(Boolean).join(" · ");return`<div class="dl-draft">\n    <div class="dl-draft-t">📝 Unsaved ${escapeHtml(o.what)}${r?` · <b>${escapeHtml(r)}</b>`:""}</div>\n    ${s?`<div class="dl-draft-s">${escapeHtml(s)}</div>`:""}\n    <div class="dl-draft-a">\n      <button type="button" class="btn btn-sm btn-secondary" onclick="fdRestore('${e}')">↩ Restore</button>\n      <button type="button" class="btn btn-sm btn-ghost" onclick="fdDiscard('${e}')">Discard</button>\n    </div>\n  </div>`}function renderOvertime(){rollAutoDate(window.otForm),otForm||(otForm={date:today(),dateAuto:!0,employee:isEmployee()?state.profile.employeeName:"",hours:"",start:"",end:"",project:"",projectCode:"",projectCodes:{},location:"",notes:""});const e=projDept(otForm.project),o=dayName(otForm.date),n=applyReportFilters(visibleRows(state.overtime)),a=allEmployees();return`<div class="card">\n    <div class="sec-hdr sb-hdr"><span>${otEditId?"Edit":"Add"} Overtime</span>${sbPinBtn()}</div>\n    ${_fdBanner("ot")}\n    <div class="form-grid">\n      <div class="field"><label>Employee <span class="req">*</span></label>\n        ${isEmployee()?`<select onchange="window.otForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.otForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(a,otForm.employee,otForm.date).map(e=>`<option ${e===otForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>\n      <div class="field"><label>Date <span class="req">*</span></label><input type="date" value="${otForm.date}" onchange="window.otForm.date=this.value;window.otForm.dateAuto=false;render()"></div>\n      <div class="field"><label>Start Time <span class="req">*</span></label>\n        <input type="time" value="${otForm.start||""}" onchange="window.otForm.start=this.value;window.updateOTDuration();render()"></div>\n      <div class="field"><label>End Time <span class="req">*</span></label>\n        <input type="time" value="${otForm.end||""}" onchange="window.otForm.end=this.value;window.updateOTDuration();render()"></div>\n      <div class="field"><label>OT Duration (auto)</label><div class="auto orange ${otForm.hours&&Number(otForm.hours)>0?"":"empty"}" style="font-weight:700;font-size:16px;color:#E65100">${otForm.hours&&Number(otForm.hours)>0?fmtHM(Number(otForm.hours)):"—"}</div></div>\n      <div class="field"><label>Day (auto)</label><div class="auto green ${o?"":"empty"}">${o||"—"}${otForm.date?(()=>{const e=dayTypeOf(otForm.date,otForm.employee);return"work"===e.type?"":` ${otDayTag(otForm.date,otForm.employee)}${1!==otMultFor(e.type)?` <span style="font-size:11px;color:var(--muted)">×${otMultFor(e.type)}</span>`:""}`})():""}</div></div>\n      ${(()=>{const e=otEntitlementError(otForm);return e?`<div class="field full"><div class="ot-noent" role="alert">⛔ ${escapeHtml(e)}</div></div>`:""})()}\n      ${(()=>{if(!otForm.employee||!otForm.date||"work"!==dayTypeOf(otForm.date,otForm.employee).type)return"";const e=workHoursFor(otForm.employee,otForm.date);if(!e)return"";const o=otInsideHours(otForm),n="company hours"===e.src||"own hours"===e.src?"":` (${escapeHtml(e.src)})`;return`<div class="field full"><div class="ot-hours${o?" ot-hours-bad":""}">🕒 ${escapeHtml(otForm.employee)}’s working hours that day: <b>${escapeHtml(e.start)}–${escapeHtml(e.end)}</b>${n}. ${o?`⚠ ${escapeHtml(otForm.start)}–${escapeHtml(otForm.end)} overlaps them by ${fmtHM(o.min/60)} — that part is regular time, not overtime.`:"Overtime is the time outside them."}</div></div>`})()}\n      ${projectPicker("otForm",(state.projects||[]).map(e=>(e.name||"").trim()).filter(Boolean),Number(otForm.hours)||timeToHrs(otForm.start,otForm.end)||0,"hours","Project")}\n      ${hrCodeBlock("otForm")}\n      <div class="field"><label>Dept (auto)</label><div class="auto purple ${e?"":"empty"}">${e||"—"}</div></div>\n      ${placePicker("otForm","location",(state.locations||[]).map(e=>(e.name||"").trim()).filter(Boolean),"Location")}\n      <div class="field full"><label>Notes</label><input value="${escapeHtml(otForm.notes||"")}" oninput="window.otForm.notes=this.value" placeholder="Optional"></div>\n    </div>\n    <div class="btn-row form-savebar">\n      <button class="btn btn-primary" onclick="saveOT()">${otEditId?"Update":"Add"}</button>\n      ${otEditId?'<button class="btn btn-ghost" onclick="cancelOT()">Cancel</button>':isEmployee()?"":'<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveOTAndNext()" title="Save and keep date/hours/project to add same OT for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>'}\n    </div>\n  </div>\n\n  ${renderEmployeeFilterUI("Filter Overtime")}\n\n  <div class="card">\n    <div id="otListTop"></div><div class="filter-row"><span class="card-title" style="margin:0">Overtime Log</span><span class="count-pill">${n.length}</span></div>\n    <div class="tbl-wrap"><table class="tbl m-cards">\n      <thead><tr>${isEmployee()?"":"<th>Employee</th>"}<th>Date</th><th>Day</th><th>Hrs</th><th>Project</th><th>Location</th><th></th></tr></thead>\n      <tbody>${0===n.length?'<tr><td colspan="7" class="empty empty2"><span class="e-ic">⏰</span><div class="e-t">No overtime recorded</div><div class="e-m">Overtime you log will appear here</div></td></tr>':listCapped("ot",n).map(e=>{const o=isHR()||e.employee===state.profile.employeeName;return`<tr>\n          ${isEmployee()?"":`<td>${employeeBadge(e.employee,e.date)}${null==e.gpsLat&&!e.gpsDenied||"function"!=typeof geoBadge?"":`<br>${geoBadge(e)}`}</td>`}\n          <td>${fmtDate(e.date)}${e.start&&e.end?`<br><span style="font-size:10px;color:#888">${e.start}–${e.end}</span>`:""}</td><td style="color:#2E7D32;font-weight:700">${e.day||""}${otDayTag(e.date,e.employee)?`<br>${otDayTag(e.date,e.employee)}`:""}</td>\n          <td><strong style="color:#E65100">${fmtHM(e.hours)}</strong></td>\n          <td>${escapeHtml(e.project||"—")}${recCodeTag(e)?`<br>${recCodeTag(e)}`:""}</td><td>${escapeHtml(e.location||"—")}</td>\n          <td>${o?`<button class="btn btn-sm btn-secondary" onclick="editOT('${e.id}')">${ICN.edit}</button>\n              <button class="btn btn-sm btn-danger" onclick="delOT('${e.id}')">${ICN.del}</button>`:""}</td>\n        </tr>`}).join("")}</tbody>\n    </table></div>\n    ${listMoreBtn("ot",n.length)}\n  </div>`}async function saveOT(){if(!otForm.employee||!otForm.date)return toast("Required: Employee and Date");if(!otForm.start||!otForm.end)return toast("Required: Start Time and End Time");const e=timeToHrs(otForm.start,otForm.end);if(e<=0)return toast("End time must be after start time");otForm.hours=e.toFixed(4);{const o=projectAllocError(otForm,e,"hours");if(o)return toast("⚠ "+o)}{const e=codeMissingFor(otForm);if(e)return toast(`⚠ ${e} requires a project code — choose it under Project Code`)}{const e=otEntitlementError(isEmployee()?{...otForm,employee:state.profile.employeeName||otForm.employee}:otForm);if(e)return toast("⛔ "+e)}if(isEmployee()){if(!state.profile.employeeName)return toast("Your account has no employee profile. Contact admin.");otForm.employee=state.profile.employeeName}if(projectList(otForm).length>1||isOvernight(otForm)){if(!await _otSaveSplit(!!otEditId))return toast("⚠ Enter a start and end time to divide the overtime")}else await fbSave("overtime",{id:otEditId||void 0,..._withoutId(otForm),hours:+otForm.hours,...hrCodesOut(otForm),dept:projDept(otForm.project),day:dayName(otForm.date),createdBy:state.profile.uid});const o=!!otEditId;o||_fdClear("ot"),otForm=null,otEditId=null,render(),window.scrollTo({top:0,behavior:"smooth"}),toast(o?"Updated ✓":"Saved ✓")}async function saveOTAndNext(){if(!otForm.employee||!otForm.date)return toast("Required: Employee and Date");if(!otForm.start||!otForm.end)return toast("Required: Start Time and End Time");if(isEmployee())return toast("Use Save for single entry");const e=timeToHrs(otForm.start,otForm.end);if(e<=0)return toast("End time must be after start time");otForm.hours=e.toFixed(4);{const o=projectAllocError(otForm,e,"hours");if(o)return toast("⚠ "+o)}{const e=codeMissingFor(otForm);if(e)return toast(`⚠ ${e} requires a project code — choose it under Project Code`)}{const e=otEntitlementError(otForm);if(e)return toast("⛔ "+e)}if(projectList(otForm).length>1||isOvernight(otForm)){if(!await _otSaveSplit(!1))return toast("⚠ Enter a start and end time to divide the overtime")}else await fbSave("overtime",{id:void 0,..._withoutId(otForm),hours:+otForm.hours,...hrCodesOut(otForm),dept:projDept(otForm.project),day:dayName(otForm.date),createdBy:state.profile.uid});const o=otForm.employee;_fdClear("ot"),otForm={...otForm,employee:""},render(),saveToast(`Saved for ${o} ✓ — Select next employee`)}function editOT(e){const o=state.overtime.find(o=>o.id===e);o&&(otForm={...o,hours:String(o.hours||""),start:o.start||"",end:o.end||""},otEditId=e,render(),window.scrollTo(0,0))}async function delOT(e){await deleteWithUndo("overtime",e,"Overtime deleted")}function cancelOT(){otForm=null,otEditId=null,render()}function trDaysBetween(e,o){if(!e||!o)return 0;const n=new Date(e+"T00:00:00"),a=new Date(o+"T00:00:00");if(isNaN(n)||isNaN(a))return 0;const r=Math.round((a-n)/864e5)+1;return r>0?r:0}function trSyncDays(){const e=window.trForm;if(e){if(e.date&&e.dateTo){const o=trDaysBetween(e.date,e.dateTo);e.days=o>0?String(o):""}"function"==typeof render&&render()}}function renderTravel(){rollAutoDate(window.trForm),trForm||(trForm={date:today(),dateTo:today(),dateAuto:!0,employee:isEmployee()?state.profile.employeeName:"",days:"1",project:"",projectCode:"",projectCodes:{},location:"",notes:""});const e=projDept(trForm.project),o=trForm.days?Number(trForm.days)*PER_DIEM_RATE:0,n=applyReportFilters(visibleRows(state.travel)),a=allEmployees();return`<div class="card">\n    <div class="sec-hdr sb-hdr"><span>${trEditId?"Edit":"Add"} Travel</span>${sbPinBtn()}</div>\n    ${_fdBanner("tr")}\n    <div class="form-grid">\n      <div class="field"><label>Employee <span class="req">*</span></label>\n        ${isEmployee()?`<select onchange="window.trForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.trForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(a,trForm.employee,trForm.date).map(e=>`<option ${e===trForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>\n      <div class="field"><label>From <span class="req">*</span></label><input type="date" value="${trForm.date}" onchange="window.trForm.date=this.value;window.trForm.dateAuto=false;if(!window.trForm.dateTo||window.trForm.dateTo<this.value)window.trForm.dateTo=this.value;trSyncDays()"></div>\n      <div class="field"><label>To <span class="req">*</span></label><input type="date" min="${trForm.date||""}" value="${trForm.dateTo||""}" onchange="window.trForm.dateTo=this.value;window.trForm.dateAuto=false;trSyncDays()"></div>\n      <div class="field"><label>Days (auto)</label><div class="auto green ${Number(trForm.days)>0?"":"empty"}">${Number(trForm.days)>0?trForm.days+(1===Number(trForm.days)?" day":" days"):"—"}</div></div>\n      <div class="field"><label>Per Diem (auto)</label><div class="auto yellow ${o>0?"":"empty"}">${o>0?fmtMoney(o)+" IQD":"—"}</div></div>\n      ${projectPicker("trForm",(state.projects||[]).map(e=>(e.name||"").trim()).filter(Boolean),Number(trForm.days)||0,"days","Project")}\n      ${hrCodeBlock("trForm")}\n      <div class="field"><label>Dept (auto)</label><div class="auto purple ${e?"":"empty"}">${e||"—"}</div></div>\n      ${placePicker("trForm","location",(state.locations||[]).map(e=>(e.name||"").trim()).filter(Boolean),"Location")}\n      <div class="field"><label>Per Diem Status</label><select onchange="window.trForm.perDiemStatus=this.value;render()">\n        <option value="received" ${"received"===(trForm.perDiemStatus||"received")?"selected":""}>✅ Received</option>\n        <option value="not_received" ${"not_received"===trForm.perDiemStatus?"selected":""}>❌ Not Received</option>\n      </select></div>\n      <div class="field full"><label>Notes</label><input value="${escapeHtml(trForm.notes||"")}" oninput="window.trForm.notes=this.value" placeholder="Optional"></div>\n    </div>\n    <div class="btn-row form-savebar">\n      <button class="btn btn-primary" onclick="saveTr()">${trEditId?"Update":"Add"}</button>\n      ${trEditId?'<button class="btn btn-ghost" onclick="cancelTr()">Cancel</button>':isEmployee()?"":'<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveTrAndNext()" title="Save and keep date/days/project to add same travel for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>'}\n      <span class="sb-note" style="font-size:11px;color:var(--muted);align-self:center;margin-left:auto">Rate: 40,000 IQD/day</span>\n    </div>\n  </div>\n\n  ${renderEmployeeFilterUI("Filter Travel")}\n\n  <div class="card">\n    <div id="trListTop"></div><div class="filter-row"><span class="card-title" style="margin:0">Travel Log</span><span class="count-pill">${n.length}</span></div>\n    <div class="tbl-wrap"><table class="tbl m-cards">\n      <thead><tr>${isEmployee()?"":"<th>Employee</th>"}<th>From</th><th>To</th><th>Days</th><th>Project</th><th>Location</th><th>Per Diem</th><th>Status</th><th></th></tr></thead>\n      <tbody>${0===n.length?'<tr><td colspan="9" class="empty empty2"><span class="e-ic">✈️</span><div class="e-t">No trips recorded</div><div class="e-m">Travel entries with per-diem will appear here</div></td></tr>':listCapped("tr",n).map(e=>{const o=isHR()||e.employee===state.profile.employeeName,n="received"===(e.perDiemStatus||"received");return`<tr>\n          ${isEmployee()?"":`<td>${employeeBadge(e.employee,e.date)}${null==e.gpsLat&&!e.gpsDenied||"function"!=typeof geoBadge?"":`<br>${geoBadge(e)}`}</td>`}\n          <td>${fmtDate(e.date)}</td><td>${(()=>{const o=trEnd(e);return o&&o!==e.date?fmtDate(o):'<span style="color:#9AA7B8">—</span>'})()}</td><td>${fmtDays(e.days)}</td>\n          <td>${escapeHtml(e.project||"—")}${recCodeTag(e)?`<br>${recCodeTag(e)}`:""}</td><td>${escapeHtml(e.location||"—")}</td>\n          <td><strong style="color:#7F6000">${fmtMoney(e.perDiem)}</strong></td>\n          <td><span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;background:${n?"#E8F5E9":"#FFEBEE"};color:${n?"#2E7D32":"#C62828"}">${n?"✅ Received":"❌ Not Received"}</span></td>\n          <td>${o?`<button class="btn btn-sm btn-secondary" onclick="editTr('${e.id}')">${ICN.edit}</button>\n              <button class="btn btn-sm btn-danger" onclick="delTr('${e.id}')">${ICN.del}</button>`:""}</td>\n        </tr>`}).join("")}</tbody>\n    </table></div>\n    ${listMoreBtn("tr",n.length)}\n  </div>`}async function saveTr(){if(!trForm.employee||!trForm.date||!trForm.dateTo)return toast("Required: Employee, From and To dates");if(trForm.dateTo<trForm.date)return toast("⚠ 'To' date cannot be before 'From'");if(trSyncDays(),!Number(trForm.days))return toast("⚠ Invalid travel range");{const e=projectAllocError(trForm,Number(trForm.days),"days");if(e)return toast("⚠ "+e)}{const e=codeMissingFor(trForm);if(e)return toast(`⚠ ${e} requires a project code — choose it under Project Code`)}if(isEmployee()){if(!state.profile.employeeName)return toast("Your account has no employee profile. Contact admin.");trForm.employee=state.profile.employeeName}await fbSave("travel",{id:trEditId||void 0,..._withoutId(trForm),days:+trForm.days,...hrCodesOut(trForm),dateTo:trForm.dateTo||trForm.date,dept:projDeptsText(trForm),perDiem:+trForm.days*PER_DIEM_RATE,perDiemStatus:trForm.perDiemStatus||"received",createdBy:state.profile.uid});const e=!!trEditId;e||_fdClear("tr"),trForm=null,trEditId=null,render(),window.scrollTo({top:0,behavior:"smooth"}),toast(e?"Updated ✓":"Saved ✓")}async function saveTrAndNext(){if(!trForm.employee||!trForm.date||!trForm.dateTo)return toast("Required: Employee, From and To dates");if(trForm.dateTo<trForm.date)return toast("⚠ 'To' date cannot be before 'From'");if(trSyncDays(),!Number(trForm.days))return toast("⚠ Invalid travel range");{const e=projectAllocError(trForm,Number(trForm.days),"days");if(e)return toast("⚠ "+e)}{const e=codeMissingFor(trForm);if(e)return toast(`⚠ ${e} requires a project code — choose it under Project Code`)}if(isEmployee())return toast("Use Save for single entry");await fbSave("travel",{id:void 0,..._withoutId(trForm),days:+trForm.days,...hrCodesOut(trForm),dateTo:trForm.dateTo||trForm.date,dept:projDeptsText(trForm),perDiem:+trForm.days*PER_DIEM_RATE,perDiemStatus:trForm.perDiemStatus||"received",createdBy:state.profile.uid});const e=trForm.employee;_fdClear("tr"),trForm={...trForm,employee:""},render(),saveToast(`Saved for ${e} ✓ — Select next employee`)}function editTr(e){const o=state.travel.find(o=>o.id===e);if(!o)return;let n=o.dateTo;if(!n&&o.date&&Number(o.days)>0){const e=new Date(o.date+"T00:00:00");e.setDate(e.getDate()+Number(o.days)-1),n=`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`}trForm={...o,days:String(o.days),dateTo:n||o.date,dateAuto:!1},trEditId=e,render(),window.scrollTo(0,0)}async function delTr(e){await deleteWithUndo("travel",e,"Travel deleted")}function cancelTr(){trForm=null,trEditId=null,render()}document.addEventListener("input",_fdOnEdit),document.addEventListener("change",_fdOnEdit),window.fdRestore=async function(e){const o=FORM_DRAFTS[e];if(!o)return;const n=_fdRead(o.pend);if(!n||!_fdMine(n))return void render();if(o.editing())return toast("Finish or cancel the entry you are editing first");const a=o.get();if(a&&_fdHasContent(e,a)&&!await uiConfirm(`Restore the unsaved ${o.what}?\n\nIt replaces what is on the form now.`,{okText:"Restore",danger:!1}))return;const{_draftAt:r,_draftUid:i,...s}=n;o.set({...s,dateAuto:!1});try{localStorage.removeItem(o.pend)}catch(e){}_fdSave(e),render(),toast("Draft restored ✓")},window.fdDiscard=function(e){const o=FORM_DRAFTS[e];if(o){try{localStorage.removeItem(o.pend)}catch(e){}render(),toast("Discarded")}},Object.assign(window,{saveOT,saveOTAndNext,editOT,delOT,cancelOT}),window.updateOTDuration=function(){const e=timeToHrs(otForm.start,otForm.end);otForm.hours=e>0?e.toFixed(4):""},Object.defineProperty(window,"otForm",{get:()=>otForm,set:e=>otForm=e}),Object.assign(window,{trDaysBetween,trSyncDays}),Object.assign(window,{saveTr,saveTrAndNext,editTr,delTr,cancelTr}),Object.defineProperty(window,"trForm",{get:()=>trForm,set:e=>trForm=e});const LEAVE_TYPES=[{id:"annual",label:"Annual Leave",color:"#2E7D32"},{id:"sick",label:"Sick Leave",color:"#C62828"},{id:"unpaid",label:"Unpaid Leave",color:"#6B7B8F"},{id:"emergency",label:"Emergency",color:"#E65100"},{id:"maternity",label:"Maternity/Paternity",color:"#6A1B9A"},{id:"other",label:"Other",color:"#1565C0"}],WORK_HOURS_PER_DAY=9,HALF_DAY_FIRST_START="08:30",HALF_DAY_FIRST_END="13:00",HALF_DAY_SECOND_START="13:00",HALF_DAY_SECOND_END="17:30",HALF_DAY_HOURS=4.5;function leaveTypeInfo(e){return LEAVE_TYPES.find(o=>o.id===e)||LEAVE_TYPES[LEAVE_TYPES.length-1]}function leaveTypeBadge(e){const o=leaveTypeInfo(e);return`<span style="background:${o.color}22;color:${o.color};padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px">${o.label}</span>`}function daysBetween(e,o){if(!e||!o)return 0;const n=new Date(e),a=new Date(o),r=Math.round((a-n)/864e5)+1;return Math.max(0,r)}function computeLeaveAmount(e){const o=e.kind||"full";if("full"===o){const o=daysBetween(e.from,e.to);return{hours:o*WORK_HOURS_PER_DAY,days:o,label:`${o} day${1===o?"":"s"}`}}if("half"===o){const o="second"===e.halfPart?"Second Half (13:00-17:30)":"First Half (08:30-13:00)";return{hours:HALF_DAY_HOURS,days:HALF_DAY_HOURS/WORK_HOURS_PER_DAY,label:o}}if("hourly"===o){const o=timeToHrs(e.startTime,e.endTime);return{hours:o,days:o/WORK_HOURS_PER_DAY,label:`${e.startTime||"?"} → ${e.endTime||"?"} (${fmtHM(o)})`}}return{hours:0,days:0,label:""}}function leaveKindBadge(e){const o={full:{label:"Full Day",color:"#2E7D32"},half:{label:"Half Day",color:"#E65100"},hourly:{label:"Hourly",color:"#1565C0"}}[e||"full"];return`<span style="background:${o.color}22;color:${o.color};padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px">${o.label}</span>`}function renderLeaves(){leaveForm||(leaveForm={employee:isEmployee()?state.profile.employeeName:"",type:"annual",kind:"full",from:today(),to:today(),halfPart:"first",startTime:"10:00",endTime:"12:00",notes:""});const e=isEmployee()?[state.profile.employeeName]:allEmployees(),o=applyReportFilters(isEmployee()?state.leaves.filter(e=>e.employee===state.profile.employeeName):state.leaves,"from"),n=computeLeaveAmount(leaveForm),a=LEAVE_TYPES.map(e=>{const n=o.filter(o=>o.type===e.id),a=n.reduce((e,o)=>e+Number(o.hours||Number(o.days||0)*WORK_HOURS_PER_DAY),0),r=a/WORK_HOURS_PER_DAY;return{...e,count:n.length,hours:a,days:r}}),r="annual"===leaveForm.type;return r||(leaveForm.kind="full"),`<div class="card">\n    <div class="sec-hdr">${leaveEditId?"Edit":"Add"} Leave</div>\n    <div class="form-grid">\n      <div class="field"><label>Employee <span class="req">*</span></label>\n        ${isEmployee()?`<select onchange="window.leaveForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.leaveForm.employee=this.value;render()">\n              <option value="">— Select —</option>\n              ${empPickList(e,leaveForm.employee,leaveForm.from).map(e=>`<option value="${escapeHtml(e)}" ${e===leaveForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n            </select>`}\n      </div>\n      <div class="field"><label>Leave Type <span class="req">*</span></label>\n        <select onchange="window.leaveForm.type=this.value;if(this.value!=='annual')window.leaveForm.kind='full';render()">\n          ${LEAVE_TYPES.map(e=>`<option value="${e.id}" ${leaveForm.type===e.id?"selected":""}>${e.label}</option>`).join("")}\n        </select>\n      </div>\n\n      ${r?`<div class="field full" style="background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;padding:10px">\n        <label style="color:#7F6000;font-size:12px;font-weight:700">Annual Leave Kind</label>\n        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">\n          <label style="flex:1;min-width:100px;cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid ${"full"===leaveForm.kind?"#2E7D32":"#E0E0E0"};border-radius:8px;background:${"full"===leaveForm.kind?"#E8F5E9":"white"};transition:all 0.2s">\n            <input type="radio" name="leavekind" value="full" ${"full"===leaveForm.kind?"checked":""} onchange="window.leaveForm.kind='full';render()" style="margin:0">\n            <span style="font-size:13px;font-weight:600;color:${"full"===leaveForm.kind?"#2E7D32":"#666"}">📅 Full Day</span>\n          </label>\n          <label style="flex:1;min-width:100px;cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid ${"half"===leaveForm.kind?"#E65100":"#E0E0E0"};border-radius:8px;background:${"half"===leaveForm.kind?"#FFF3E0":"white"};transition:all 0.2s">\n            <input type="radio" name="leavekind" value="half" ${"half"===leaveForm.kind?"checked":""} onchange="window.leaveForm.kind='half';render()" style="margin:0">\n            <span style="font-size:13px;font-weight:600;color:${"half"===leaveForm.kind?"#E65100":"#666"}">🌓 Half Day</span>\n          </label>\n          <label style="flex:1;min-width:100px;cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid ${"hourly"===leaveForm.kind?"#1565C0":"#E0E0E0"};border-radius:8px;background:${"hourly"===leaveForm.kind?"#E3F2FD":"white"};transition:all 0.2s">\n            <input type="radio" name="leavekind" value="hourly" ${"hourly"===leaveForm.kind?"checked":""} onchange="window.leaveForm.kind='hourly';render()" style="margin:0">\n            <span style="font-size:13px;font-weight:600;color:${"hourly"===leaveForm.kind?"#1565C0":"#666"}">🕐 Hourly</span>\n          </label>\n        </div>\n      </div>`:""}\n\n      ${"full"===leaveForm.kind?`\n        <div class="field"><label>From <span class="req">*</span></label>\n          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;render()"></div>\n        <div class="field"><label>To <span class="req">*</span></label>\n          <input type="date" value="${leaveForm.to}" onchange="window.leaveForm.to=this.value;render()"></div>\n      `:`\n        <div class="field"><label>Date <span class="req">*</span></label>\n          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;window.leaveForm.to=this.value;render()"></div>\n      `}\n\n      ${"half"===leaveForm.kind?`\n        <div class="field"><label>Which Half? <span class="req">*</span></label>\n          <select onchange="window.leaveForm.halfPart=this.value;render()">\n            <option value="first" ${"first"===leaveForm.halfPart?"selected":""}>🌅 First Half — 08:30 to 13:00 (Late Arrival)</option>\n            <option value="second" ${"second"===leaveForm.halfPart?"selected":""}>🌇 Second Half — 13:00 to 17:30 (Early Leave)</option>\n          </select>\n        </div>\n      `:""}\n\n      ${"hourly"===leaveForm.kind?`\n        <div class="field"><label>Start Time <span class="req">*</span></label>\n          <input type="time" value="${leaveForm.startTime}" onchange="window.leaveForm.startTime=this.value;render()"></div>\n        <div class="field"><label>End Time <span class="req">*</span></label>\n          <input type="time" value="${leaveForm.endTime}" onchange="window.leaveForm.endTime=this.value;render()"></div>\n      `:""}\n\n      <div class="field"><label>Duration (auto)</label>\n        <input value="${n.label}" disabled style="background:#E8F2E8;color:#2E7D32;font-weight:700"></div>\n      <div class="field"><label>Equivalent</label>\n        <input value="${n.hours.toFixed(2)}h = ${fmtDays(n.days)} day${1===n.days?"":"s"}" disabled style="background:#F0F4FA;color:#1B3A6B;font-weight:700;font-family:Georgia,serif"></div>\n      <div class="field full"><label>Preview</label>\n        <div style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;flex-wrap:wrap">${leaveTypeBadge(leaveForm.type)} ${leaveKindBadge(leaveForm.kind)}</div></div>\n      <div class="field full"><label>Notes</label>\n        <input value="${escapeHtml(leaveForm.notes||"")}" oninput="window.leaveForm.notes=this.value" placeholder="Reason or additional info (optional)"></div>\n    </div>\n    <div class="btn-row">\n      <button class="btn btn-primary" onclick="saveLeave()">${leaveEditId?"Update":"Add Leave"}</button>\n      ${leaveEditId?'<button class="btn btn-ghost" onclick="cancelLeave()">Cancel</button>':isEmployee()?"":'<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveLeaveAndNext()" title="Save and keep dates/type to add same leave for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>'}\n    </div>\n  </div>\n\n  ${isEmployee()?"":`<div class="card">\n    <div class="card-title">📊 Leave Summary</div>\n    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">\n      ${a.filter(e=>e.count>0).map(e=>`\n        <div style="border:1px solid var(--line);border-left:4px solid ${e.color};border-radius:8px;padding:10px 12px;background:var(--card)">\n          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:0.5px">${e.label}</div>\n          <div style="font-family:'DM Serif Display',serif;font-size:22px;color:${e.color};margin-top:2px">${fmtDays(e.days)} <span style="font-size:12px;color:var(--muted);font-family:inherit">days</span></div>\n          <div style="font-size:11px;color:${e.color};font-weight:600">${e.hours.toFixed(1)}h equivalent</div>\n          <div style="font-size:10px;color:var(--muted);margin-top:2px">${e.count} leave${1===e.count?"":"s"}</div>\n        </div>\n      `).join("")||'<div class="empty">No leaves recorded yet</div>'}\n    </div>\n    <div style="margin-top:10px;padding:8px 12px;background:#F0F4FA;border-radius:8px;font-size:11px;color:var(--muted);font-style:italic">\n      💡 Equivalent days = total hours ÷ ${WORK_HOURS_PER_DAY} (work day length)\n    </div>\n  </div>`}\n\n  ${renderEmployeeFilterUI("Filter Leaves")}\n\n  <div class="card">\n    <div class="card-title">Leave Log · ${o.length}</div>\n    ${0===o.length?'<div class="empty empty2"><span class="e-ic">🌴</span><div class="e-t">No leaves recorded</div><div class="e-m">Approved leaves will show up here</div></div>':`\n    <div class="tbl-wrap"><table class="tbl">\n      <thead><tr>\n        <th>Employee</th><th>Type</th><th>Kind</th><th>Date</th><th>Detail</th><th>Hours</th><th>Days Eq.</th><th>Notes</th><th></th>\n      </tr></thead>\n      <tbody>${o.slice().sort((e,o)=>(o.from||"").localeCompare(e.from||"")).map(e=>{const o=e.kind||"full",n=computeLeaveAmount(e),a=e.from!==e.to&&e.to?`${e.from} → ${e.to}`:e.from||"";let r="";return"full"===o?r=`${daysBetween(e.from,e.to)} day${1===daysBetween(e.from,e.to)?"":"s"}`:"half"===o?r="second"===e.halfPart?"13:00→17:30":"08:30→13:00":"hourly"===o&&(r=`${e.startTime||"?"}→${e.endTime||"?"}`),`<tr>\n            <td><strong>${escapeHtml(e.employee||"")}</strong></td>\n            <td>${leaveTypeBadge(e.type)}</td>\n            <td>${leaveKindBadge(o)}</td>\n            <td style="font-size:12px">${escapeHtml(a)}</td>\n            <td style="font-size:12px;color:var(--muted)">${r}</td>\n            <td style="font-weight:700;color:#1B3A6B">${n.hours.toFixed(2)}h</td>\n            <td style="font-weight:700;color:${leaveTypeInfo(e.type).color}">${fmtDays(n.days)}</td>\n            <td style="font-size:11px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(e.notes||"")}</td>\n            <td>\n              <button class="btn btn-sm btn-secondary" onclick="editLeave('${e.id}')">${ICN.edit}</button>\n              ${isHR()||e.employee===state.profile.employeeName?`<button class="btn btn-sm btn-danger" onclick="delLeave('${e.id}')">${ICN.del}</button>`:""}\n            </td>\n          </tr>`}).join("")}\n      </tbody>\n    </table></div>`}\n  </div>`}async function saveLeave(){if(!leaveForm.employee)return toast("Employee required");if(isEmployee()){if(!state.profile.employeeName)return toast("Your account has no employee profile. Contact admin.");leaveForm.employee=state.profile.employeeName}const e=leaveForm.kind||"full";if("full"===e){if(!leaveForm.from||!leaveForm.to)return toast("From and To dates required");if(leaveForm.from>leaveForm.to)return toast("From date must be before To date")}else if("half"===e){if(!leaveForm.from)return toast("Date required");leaveForm.to=leaveForm.from,leaveForm.halfPart||(leaveForm.halfPart="first")}else if("hourly"===e){if(!leaveForm.from)return toast("Date required");if(!leaveForm.startTime||!leaveForm.endTime)return toast("Start and End times required");if(leaveForm.startTime>=leaveForm.endTime)return toast("End must be after Start");leaveForm.to=leaveForm.from}const o=computeLeaveAmount(leaveForm);await fbSave("leaves",{id:leaveEditId||void 0,..._withoutId(leaveForm),hours:o.hours,days:o.days,createdBy:state.profile.uid});const n=!!leaveEditId;leaveForm=null,leaveEditId=null,render(),window.scrollTo({top:0,behavior:"smooth"}),toast(n?"Updated ✓":"Added ✓")}async function saveLeaveAndNext(){if(!leaveForm.employee)return toast("Employee required");if(isEmployee())return toast("Use Save for single entry");const e=leaveForm.kind||"full";if("full"===e){if(!leaveForm.from||!leaveForm.to)return toast("From and To dates required");if(leaveForm.from>leaveForm.to)return toast("From date must be before To date")}else if("half"===e){if(!leaveForm.from)return toast("Date required");leaveForm.to=leaveForm.from}else if("hourly"===e){if(!leaveForm.from)return toast("Date required");if(!leaveForm.startTime||!leaveForm.endTime)return toast("Start and End times required");if(leaveForm.startTime>=leaveForm.endTime)return toast("End must be after Start");leaveForm.to=leaveForm.from}const o=computeLeaveAmount(leaveForm);await fbSave("leaves",{id:void 0,..._withoutId(leaveForm),hours:o.hours,days:o.days,createdBy:state.profile.uid});const n=leaveForm.employee;leaveForm={...leaveForm,employee:""},render(),saveToast(`Saved for ${n} ✓ — Select next employee`)}function editLeave(e){const o=state.leaves.find(o=>o.id===e);if(o){const n={...o,kind:o.kind||"full"};n.startTime||(n.startTime="10:00"),n.endTime||(n.endTime="12:00"),n.halfPart||(n.halfPart="first"),leaveForm=n,leaveEditId=e,render(),window.scrollTo(0,0)}}async function delLeave(e){await deleteWithUndo("leaves",e,"Leave deleted")}function cancelLeave(){leaveForm=null,leaveEditId=null,render()}function _cntFmt(e,o){const n=void 0===o?Number(e.dataset.v)||0:o,a=e.dataset.fmt||"int";return"hm"===a?fmtHM(n):"money"===a?fmtMoney(Math.round(n)):String(Math.round(n))}function apprNotice(){try{const e=applyReportFilters(visibleRows(state.daily||[])),o=e.filter(isPendingAppr).length,n=e.filter(isRejectedAppr).length;if(!o&&!n)return"";const a=apprRequired(),r=[];return o&&r.push(`${o} pending review`),n&&r.push(`${n} returned`),`<div class="card" style="border-left:4px solid var(--warn);background:var(--warn-bg)">\n      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">\n        <span style="font-size:var(--f-2xl)">⏳</span>\n        <div style="flex:1;min-width:180px">\n          <div style="font-size:var(--f-lg);font-weight:700;color:var(--warn-ink)">${r.join(" · ")}</div>\n          <div style="font-size:var(--f-sm);color:var(--warn-ink);opacity:.85;margin-top:2px;line-height:1.5">${a?"These entries are EXCLUDED from the figures below until approved.":"These entries ARE included in the figures below — they have not been reviewed yet."}</div>\n        </div>\n        ${isAdmin()||isHR()?'<button class="btn btn-sm btn-secondary" onclick="switchTab(\'Approvals\')">Review →</button>':""}\n      </div></div>`}catch(e){return""}}function renderApprovals(){if(!isAdmin()&&!isHR())return'<div class="card"><div class="empty">Reviewers only.</div></div>';const e=visibleRows(state.daily||[]),o=e.filter(isPendingAppr),n=e.filter(isRejectedAppr),a=window._apprView,r={};("returned"===a?n:o).forEach(e=>{const o=e.employee||"—";(r[o]=r[o]||[]).push(e)}),Object.values(r).forEach(e=>e.sort((e,o)=>String(o.date).localeCompare(String(e.date))));const i=Object.entries(r).map(([e,o])=>({emp:e,list:o,hours:o.reduce((e,o)=>e+Number(o.duration||0),0)})).sort((e,o)=>o.list.length-e.list.length),s=apprRequired(),row=e=>{const o=!canApprove(e);return`<div class="appr-row">\n      <div style="flex:1;min-width:0">\n        <div style="font-size:var(--f-lg);font-weight:700;color:var(--text)">\n          #${e.entryNo||"—"} · ${fmtDate(e.date)} · ${fmtHM(e.duration)}\n          ${apprBadge(e)}\n        </div>\n        <div style="font-size:var(--f-sm);color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">\n          ${escapeHtml([e.project,e.area,e.site].filter(Boolean).join(" › ")||"—")}\n          ${e.taskStatus?` · ${escapeHtml(e.taskStatus)}`:""}\n        </div>\n        ${e.resolutionText?`<div style="font-size:var(--f-sm);color:var(--muted);margin-top:3px;line-height:1.5">${escapeHtml(String(e.resolutionText).slice(0,140))}${String(e.resolutionText).length>140?"…":""}</div>`:""}\n      </div>\n      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">\n        <button class="btn btn-sm btn-secondary" onclick="editDaily('${e.id}')" title="Open the full entry">${ICN.edit}</button>\n        ${o?'<span style="font-size:var(--f-2xs);color:var(--muted);max-width:96px;line-height:1.4">your own entry</span>':`<button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700" onclick="approveEntry('${e.id}')">✓ Approve</button>\n          <button class="btn btn-sm" style="background:var(--danger-bg);color:var(--danger);border:none;font-weight:700" onclick="rejectEntry('${e.id}')">↩ Return</button>`}\n      </div>\n    </div>`};return`\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;padding:16px">\n    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">\n      <div>\n        <div style="font-family:'DM Serif Display',serif;font-size:var(--f-4xl)">✅ Approvals</div>\n        <div style="font-size:var(--f-sm);opacity:.85">Review work entries before they reach payroll reports</div>\n      </div>\n      <div style="text-align:center">\n        <div style="font-family:'DM Serif Display',serif;font-size:var(--f-5xl);color:${o.length?"#FFD54F":"#A5D6A7"}">${o.length}</div>\n        <div style="font-size:var(--f-2xs);letter-spacing:1px;opacity:.8">PENDING</div>\n      </div>\n    </div>\n  </div>\n\n  ${isAdmin()?`<div class="card" style="border-left:4px solid ${s?"var(--ok)":"var(--warn)"}">\n    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">\n      <div style="flex:1;min-width:190px">\n        <div style="font-size:var(--f-lg);font-weight:700;color:var(--text)">${s?"🔒":"🔓"} Reports count ${s?"approved entries only":"all entries"}</div>\n        <div style="font-size:var(--f-sm);color:var(--muted);margin-top:3px;line-height:1.55">${s?"Pending and returned entries are excluded from HR and Daily Log reports until approved.":"Nothing is excluded yet — reports show every entry and simply state how many are still pending. Turn this on once the team is used to submitting."}</div>\n      </div>\n      <button class="btn btn-sm ${s?"btn-secondary":""}" style="${s?"":"background:var(--ok);color:#fff;border:none;"}font-weight:700" onclick="toggleApprEnforce(${s?"false":"true"})">${s?"Turn off":"Turn on"}</button>\n    </div>\n  </div>`:""}\n\n  <div class="card" style="padding:10px 12px">\n    <div style="display:flex;gap:6px">\n      <button class="btn ${"returned"!==a?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._apprView='pending';render()">⏳ Pending ${o.length?`(${o.length})`:""}</button>\n      <button class="btn ${"returned"===a?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._apprView='returned';render()">↩ Returned ${n.length?`(${n.length})`:""}</button>\n    </div>\n  </div>\n\n  ${0===i.length?`<div class="card"><div class="empty empty2"><span class="e-ic">${"returned"===a?"↩":"✅"}</span>\n        <div class="e-t">${"returned"===a?"Nothing returned":"Everything reviewed"}</div>\n        <div class="e-m">${"returned"===a?"No entries are waiting for an employee to fix":"No entries are waiting for your review"}</div></div></div>`:`${function(){const e="function"==typeof pendingAllVisible?pendingAllVisible():[];if("returned"===a||!e.length)return"";const o=[...new Set(e.map(e=>(e.employee||"").trim()).filter(Boolean))];return o.length<2?"":`<div class="card" style="border-left:4px solid var(--ok)">\n          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">\n            <div style="flex:1;min-width:150px">\n              <div style="font-weight:700;font-size:var(--f-md)">${e.length} entr${1===e.length?"y":"ies"} waiting across ${o.length} people</div>\n              <div style="font-size:var(--f-xs);color:var(--muted);line-height:1.6;margin-top:2px">\n                Approve the lot in one pass. The confirmation shows the people and the dates covered.\n              </div>\n            </div>\n            <button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700"\n                    onclick="approveAllPending()"${window._apprBusy?" disabled":""}>\n              ${window._apprBusy?"Approving…":"✓ Approve all "+e.length}</button>\n          </div>\n        </div>`}()}`+i.map(e=>`<div class="card">\n        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:var(--s-2)">\n          <div>\n            <div style="font-family:'DM Serif Display',serif;font-size:var(--f-3xl);color:var(--text)">${escapeHtml(e.emp)}</div>\n            <div style="font-size:var(--f-sm);color:var(--muted)">${e.list.length} entr${1===e.list.length?"y":"ies"} · ${fmtHM(e.hours)}</div>\n          </div>\n          ${"returned"!==a&&e.list.some(e=>canApprove(e))?`<button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700" onclick="approveAllFor(${jsArg(e.emp)})">✓ Approve all</button>`:""}\n        </div>\n        ${e.list.map(row).join("")}\n      </div>`).join("")}`}function dashForecast(){const e=[],o="function"==typeof todayStr?todayStr():(new Date).toISOString().slice(0,10),daysTo=e=>{if(!e)return null;const n=new Date(String(e)+"T00:00:00Z"),a=new Date(o+"T00:00:00Z");return Math.round((n-a)/864e5)};try{if("function"==typeof invoicesFor&&"function"==typeof invStatus&&"function"==typeof invTotals){const o=invoicesFor("").filter(e=>{const o=invStatus(e);return"draft"!==o&&"cancelled"!==o&&"paid"!==o}),n=o.filter(e=>{const o=daysTo(invDueDate(e));return null!=o&&o>=0&&o<=7}),a=o.filter(e=>{const o=daysTo(invDueDate(e));return null!=o&&o<0});if(n.length){const o=n.reduce((e,o)=>e+invTotals(o).outstanding,0);e.push({ic:"📅",t:`${n.length} invoice${n.length>1?"s":""} due within 7 days`,m:`${curFmt(o,curBase())} expected — chase before it becomes overdue`,go:"Finance",c:"#8F6E22"})}if(a.length){const o=a.reduce((e,o)=>e+invTotals(o).outstanding,0),n=a.reduce((e,o)=>{const n=-daysTo(invDueDate(o));return n>e?n:e},0);e.push({ic:"⏰",t:`${curFmt(o,curBase())} overdue`,m:`${a.length} invoice${a.length>1?"s":""}, the oldest by ${n} days`,go:"Finance",c:"#C62828"})}}}catch(e){}try{if("function"==typeof cashPosition){const o=cashPosition(curBase());o.net<0&&e.push({ic:"💸",t:`Cash position is negative: ${curFmt(o.net,curBase())}`,m:`${curFmt(o.payable,curBase())} owed out against ${curFmt(o.receivable,curBase())} owed in`,go:"Finance",c:"#C62828"})}if("function"==typeof advOutstandingTotals){const o=advOutstandingTotals();o.count&&e.push({ic:"💳",t:`${o.count} advance${o.count>1?"s":""} unaccounted for`,m:`${o.usd?"$"+o.usd.toLocaleString():""}${o.usd&&o.iqd?" + ":""}${o.iqd?o.iqd.toLocaleString()+" IQD":""} still in pockets`,go:"Finance",c:"#E65100"})}}catch(e){}try{if("function"==typeof projectFinance){const o=[],n=[];if([...new Set((state.projects||[]).map(e=>String(e.name||"").trim()).filter(Boolean))].forEach(e=>{const a=projectFinance(e);if(!a)return;a.revenue>0&&a.margin<0&&o.push({n:e,f:a});const r=a.project,i=Number(r.estimatedHours||0);i>0&&a.hours>=.9*i&&a.hours<1.4*i&&n.push({n:e,pct:Math.round(a.hours/i*100)})}),o.length){const n=o.sort((e,o)=>e.f.margin-o.f.margin)[0];e.push({ic:"📉",t:`${o.length} project${o.length>1?"s are":" is"} running at a loss`,m:`Worst: ${n.n} at ${curFmt(n.f.margin,n.f.currency)}`,go:"Finance",c:"#C62828"})}n.forEach(o=>e.push({ic:"⏳",t:`${o.n} has used ${o.pct}% of its estimated hours`,m:"Re-estimate or raise a variation before it overruns",go:"Finance",c:"#8F6E22"}))}}catch(e){}try{const o=(state.devices||[]).filter(e=>{const o=daysTo(e.warrantyEnd);return null!=o&&o>=0&&o<=45});o.length&&e.push({ic:"🛡️",t:`${o.length} warrant${o.length>1?"ies":"y"} expiring within 45 days`,m:"Raise any outstanding claim while the cover still stands",go:"Assets",c:"#8F6E22"})}catch(e){}try{if("function"==typeof pmNextDue){const o=(state.pmSchedules||[]).filter(e=>{const o=daysTo(pmNextDue(e));return null!=o&&o>=0&&o<=7});o.length&&e.push({ic:"🛠️",t:`${o.length} maintenance visit${o.length>1?"s":""} due this week`,m:o.slice(0,3).map(e=>e.title||e.system||"PM").join(", ")+(o.length>3?"…":""),go:"Maintenance",c:"#1565C0"})}}catch(e){}try{if("function"==typeof quoteEffectiveStatus&&"function"==typeof quoteValidUntil){const o=(state.quotes||[]).filter(e=>{if("sent"!==quoteEffectiveStatus(e))return!1;const o=daysTo(quoteValidUntil(e));return null!=o&&o>=0&&o<=7});o.length&&e.push({ic:"💰",t:`${o.length} quotation${o.length>1?"s":""} expiring within 7 days`,m:"Follow up before the offer lapses",go:"Finance",c:"#8F6E22"})}}catch(e){}try{"function"==typeof slaCompliance&&(state.projects||[]).forEach(o=>{const n=slaCompliance(o.name);n&&n.total>=3&&null!=n.pct&&n.pct<85&&e.push({ic:"📨",t:`${o.name}: SLA compliance ${n.pct}%`,m:`${n.breached} of ${n.total} decided requests breached the agreed service level`,go:"Requests",c:"#C62828"})})}catch(e){}return e}function dashHealth(){if(!isAdmin()&&!hasCap("canAnalytics"))return"";let e=null,o=null,n=null;try{e="function"==typeof cashPosition?cashPosition(curBase()):null}catch(e){}try{o="function"==typeof invAgeing?invAgeing("",curBase()):null}catch(e){}try{n="function"==typeof advOutstandingTotals?advOutstandingTotals():null}catch(e){}let a=0,r=0,i=0,s=0;try{"function"==typeof projectFinance&&[...new Set((state.projects||[]).map(e=>String(e.name||"").trim()).filter(Boolean))].forEach(e=>{const o=projectFinance(e);!o||o.revenue<=0||(o.margin<0&&s++,o.inBase&&(a+=o.inBase.revenue,r+=o.inBase.cost,i++))})}catch(e){}const l=a-r,d=a>0?Math.round(l/a*100):null;if(!(e&&(e.receivable||e.payable)||a>0||n&&n.count))return"";const card=(e,o,n,a,r,i)=>`\n    <button class="hz-card"${i?` onclick="switchTab('${i}')"`:""}>\n      <div class="hz-ic">${e}</div>\n      <div class="hz-v"${r?` style="color:${r}"`:""}>${n}</div>\n      <div class="hz-l">${escapeHtml(o)}</div>\n      ${a?`<div class="hz-s">${a}</div>`:""}\n    </button>`,c=o?o.buckets.d30.amount+o.buckets.d60.amount+o.buckets.d90.amount+o.buckets.d90p.amount:0;return`<div class="card hz-wrap">\n    <div class="sec-hdr">📊 Business health</div>\n    <div class="hz-grid">\n      ${a>0?card("💹","Portfolio margin",null!=d?d+"%":"—",curFmt(l,curBase()),l<0?"#C62828":"#2E7D32","Finance"):""}\n      ${e?card("💰","Owed to us",curFmt(e.receivable,curBase()),c?`<span style="color:#C62828">${curFmt(c,curBase())} overdue</span>`:"all within terms","#03308B","Finance"):""}\n      ${e?card("💸","Owed by us",curFmt(e.payable,curBase()),"unpaid expenses",e.payable?"#E65100":"#2E7D32","Finance"):""}\n      ${e?card("⚖️","Net position",curFmt(e.net,curBase()),e.net<0?"more out than in":"in credit",e.net<0?"#C62828":"#2E7D32","Finance"):""}\n      ${n&&n.count?card("💳","Advances open",String(n.count),`${n.usd?"$"+n.usd.toLocaleString():""}${n.usd&&n.iqd?" + ":""}${n.iqd?n.iqd.toLocaleString()+" IQD":""}`,"#E65100","Finance"):""}\n      ${i?card("🏗️","Projects priced",String(i),s?`<span style="color:#C62828">${s} at a loss</span>`:"none at a loss",s?"#C62828":"#2E7D32","Finance"):""}\n    </div>\n    ${e&&e.retentionHeld?`<div class="hz-note">🔐 ${curFmt(e.retentionHeld,curBase())} of retention is held and is not collectable until released.</div>`:""}\n    ${e&&e.unconverted?`<div class="hz-note warn">⚠ ${e.unconverted} document(s) in another currency carry no exchange rate and are excluded from these figures.</div>`:""}\n  </div>`}function renderHealth(){if(!isAdmin()&&!hasCap("canAnalytics"))return"";const e="function"==typeof curBase?curBase():"IQD",money=o=>"function"==typeof curFmt?curFmt(o,e):String(o);let o=null,n=null,a=null;try{"function"==typeof cashPosition&&(o=cashPosition(e))}catch(e){}try{"function"==typeof invAgeing&&(n=invAgeing("",e))}catch(e){}try{"function"==typeof advOutstandingTotals&&(a=advOutstandingTotals())}catch(e){}let r=0,i=0,s=[],l=[],d=0;try{(state.projects||[]).forEach(o=>{const n=projectFinance(o.name);if(n&&!(n.revenue<=0)){n.inBase&&(r+=n.inBase.revenue,i+=n.inBase.cost),"loss"===n.level?s.push({n:o.name,f:n}):"tight"===n.level&&l.push({n:o.name,f:n});try{const a=invBillingPosition(o.name);if(a&&a.unbilled>0){const o="function"==typeof curConvert?curConvert(a.unbilled,a.currency,e,n.rate):a.currency===e?a.unbilled:null;null!==o&&(d+=o)}}catch(e){}}})}catch(e){}const c=r-i,p=r>0?Math.round(c/r*100):null;if(!(r||o&&(o.receivable||o.payable)||a&&a.count))return"";const tile=(e,o,n,a,r)=>`\n    <button class="hl-tile"${a?` onclick="${escapeHtml(a)}"`:""}>\n      <div class="hl-v"${n?` style="color:${n}"`:""}>${o}</div>\n      <div class="hl-l">${escapeHtml(e)}</div>\n      ${r?`<div class="hl-s">${escapeHtml(r)}</div>`:""}\n    </button>`,u=n?n.buckets.d30.amount+n.buckets.d60.amount+n.buckets.d90.amount+n.buckets.d90p.amount:0;return`<div class="card hl-card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">\n      📊 Business health\n      <span style="font-size:10px;color:var(--muted);font-weight:500;margin-left:auto">tap any figure to act on it</span>\n    </div>\n    <div class="hl-grid">\n      ${r>0?tile("Margin",null!=p?p+"%":"—",c<0?"#C62828":"#2E7D32","window._finView='pl';switchTab('Finance')",money(c)):""}\n      ${o?tile("Receivable",money(o.receivable),"#2E7D32","window._finView='invoices';switchTab('Finance')",u?money(u)+" overdue":"all within terms"):""}\n      ${o?tile("Payable",money(o.payable),o.payable?"#C62828":"#2E7D32","window._finView='expenses';switchTab('Finance')","expenses not yet paid"):""}\n      ${o?tile("Net position",money(o.net),o.net<0?"#C62828":"#03308B","window._finView='invoices';switchTab('Finance')",o.net<0?"more owed out than in":"in your favour"):""}\n      ${d>0?tile("Not yet invoiced",money(d),"#E65100","window._finView='invoices';switchTab('Finance')","earned, never billed"):""}\n      ${a&&a.count?tile("Advances open",String(a.count),"#E65100","window._finView='advances';switchTab('Finance')",`${a.usd?"$"+a.usd.toLocaleString():""}${a.usd&&a.iqd?" + ":""}${a.iqd?a.iqd.toLocaleString()+" IQD":""}`):""}\n      ${o&&o.retentionHeld?tile("Retention held",money(o.retentionHeld),"#8F6E22","window._finView='invoices';switchTab('Finance')","released on completion"):""}\n    </div>\n    ${s.length||l.length?`<div class="hl-flags">\n      ${s.map(e=>`<button class="hl-flag bad" onclick="openProfile('project',${jsArg(e.n)})">\n        📉 ${escapeHtml(e.n)} <span>${e.f.marginPct}%</span></button>`).join("")}\n      ${l.map(e=>`<button class="hl-flag warn" onclick="openProfile('project',${jsArg(e.n)})">\n        ⚠ ${escapeHtml(e.n)} <span>${e.f.marginPct}%</span></button>`).join("")}\n    </div>`:""}\n    ${n&&n.unconverted?`<div class="hl-note">⚠ ${n.unconverted} invoice(s) in another currency carry no rate and are excluded from these figures.</div>`:""}\n  </div>`}function renderHealthCard(){if(!isAdmin()&&!hasCap("canAnalytics"))return"";if("function"!=typeof cashPosition)return"";let e,o,n;try{e=cashPosition(),o=e.ageing||{buckets:{},total:0},n="function"==typeof advOutstandingTotals?advOutstandingTotals():{usd:0,iqd:0,count:0}}catch(e){return""}let a=0,r=0,i=[],s=[];try{(state.projects||[]).forEach(e=>{const o="function"==typeof projectFinance?projectFinance(e.name):null;!o||o.revenue<=0||(o.inBase&&(a+=o.inBase.revenue,r+=o.inBase.cost),"loss"===o.level?i.push({n:e.name,m:o.margin,c:o.currency}):"tight"===o.level&&s.push(e.name))})}catch(e){}const l=a-r,d=a>0?Math.round(l/a*100):null,c=e.currency;if(!(a||e.receivable||e.payable||n.count))return"";const tile=(e,o,n,a)=>`\n    <div class="hc-tile">\n      <div class="hc-v" style="color:${n}">${o}</div>\n      <div class="hc-l">${escapeHtml(e)}</div>\n      ${a?`<div class="hc-s">${a}</div>`:""}\n    </div>`,p=(o.buckets.d30?o.buckets.d30.amount:0)+(o.buckets.d60?o.buckets.d60.amount:0)+(o.buckets.d90?o.buckets.d90.amount:0)+(o.buckets.d90p?o.buckets.d90p.amount:0),u=["d90p","d90","d60","d30"].find(e=>o.buckets[e]&&o.buckets[e].amount>0),m={d90p:"over 90 days",d90:"61–90 days",d60:"31–60 days",d30:"1–30 days"}[u];return`<div class="card hc-card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">\n      📈 Business health\n      <span style="margin-left:auto;font-size:10px;color:var(--muted);font-weight:500">tap a figure to see the detail</span>\n    </div>\n    <div class="hc-grid">\n      ${a>0?tile("Margin",`${curFmt(l,c)}${null!=d?` <span style="font-size:11px;opacity:.75">(${d}%)</span>`:""}`,l<0?"#C62828":"#2E7D32",`on ${curFmt(a,c)} of contracted work`):""}\n      ${tile("Owed to us",curFmt(e.receivable,c),e.receivable?"#1565C0":"var(--muted)",p?`<span style="color:#C62828">${curFmt(p,c)} overdue</span>`:"all within terms")}\n      ${tile("Owed by us",curFmt(e.payable,c),e.payable?"#E65100":"var(--muted)","unpaid expenses")}\n      ${tile("Net position",curFmt(e.net,c),e.net<0?"#C62828":"#2E7D32",e.net<0?"more going out than coming in":"in your favour")}\n      ${n.count?tile("In pockets",[n.usd?"$"+n.usd.toLocaleString():"",n.iqd?n.iqd.toLocaleString()+" IQD":""].filter(Boolean).join(" + ")||"—","#8F6E22",`${n.count} advance${n.count>1?"s":""} unsettled`):""}\n      ${e.retentionHeld?tile("Retention held",curFmt(e.retentionHeld,c),"#6D4C41","not collectable until released"):""}\n    </div>\n    ${i.length?`<div class="hc-note bad">⚠ ${i.length} project${i.length>1?"s are":" is"} running at a loss:\n      ${i.slice(0,3).map(e=>`<button class="hc-link" onclick="window._profile={kind:'project',id:${jsArg(e.n)}};render()">${escapeHtml(e.n)}</button>`).join(", ")}${i.length>3?"…":""}</div>`:""}\n    ${s.length?`<div class="hc-note warn">⚡ ${s.length} project${s.length>1?"s have":" has"} less than 15% margin left:\n      ${s.slice(0,3).map(e=>`<button class="hc-link" onclick="window._profile={kind:'project',id:${jsArg(e)}};render()">${escapeHtml(e)}</button>`).join(", ")}${s.length>3?"…":""}</div>`:""}\n    ${u&&p?`<div class="hc-note bad">⏰ The oldest unpaid money is ${escapeHtml(m)} past due.</div>`:""}\n    ${e.unconverted?`<div class="hc-note warn">${e.unconverted} document(s) in another currency carry no exchange rate and are excluded from these figures.</div>`:""}\n    <div class="hc-acts">\n      <button class="btn btn-sm btn-secondary" onclick="window._finView='invoices';switchTab('Finance')">Invoices</button>\n      <button class="btn btn-sm btn-secondary" onclick="window._finView='pl';switchTab('Finance')">Profit &amp; loss</button>\n      ${n.count?"<button class=\"btn btn-sm btn-secondary\" onclick=\"window._finView='advances';switchTab('Finance')\">Advances</button>":""}\n    </div>\n  </div>`}Object.assign(window,{saveLeave,saveLeaveAndNext,editLeave,delLeave,cancelLeave}),Object.defineProperty(window,"leaveForm",{get:()=>leaveForm,set:e=>leaveForm=e,configurable:!0}),window.exportTechPDF=async function(){if(!canSeeReports())return toast("Access denied");const e=apprFilter(applyReportFilters(visibleRows(state.daily))).sort((e,o)=>{const n=(e.date||"").localeCompare(o.date||"");return 0!==n?n:(e.entryNo||0)-(o.entryNo||0)}),o=activeTechCols(),n=TECH_COLUMNS.filter(e=>o.includes(e.key)),a=getPeriod(),r=e.length,i=e.reduce((e,o)=>e+Number(o.duration||0),0),s=new Set(e.map(e=>`${e.employee}|${e.date}`)).size,l={};e.forEach(e=>{const o=e.taskCategory||"(none)";l[o]=(l[o]||0)+1});const d=statusCountsByWorkItem(e),c="function"==typeof reportFilterLabel?reportFilterLabel():"",p=`\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 In the print dialog, choose <strong>"Save as PDF"</strong>\n      <br><br><button onclick="window.print()">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888">Close</button>\n    </div>\n    ${c?`<div style="font-size:11px;color:#03308B;background:#f0f4ff;border-radius:8px;padding:7px 12px;margin-bottom:12px"><strong>Filter:</strong> ${escapeHtml(c)}</div>`:""}\n    <div class="ksec"><span class="kbad">01</span><h3>Executive Summary</h3></div>\n    <div class="kr">\n      <div class="kc kb"><div class="kl">Total Tasks</div><div class="kv">${r}</div><div class="ks">tasks</div></div>\n      <div class="kc ko"><div class="kl">Total Hours</div><div class="kv">${fmtHM(i)}</div><div class="ks">logged</div></div>\n      <div class="kc kg"><div class="kl">Work Days</div><div class="kv">${s}</div><div class="ks">employee-days</div></div>\n    </div>\n    <div class="ksec"><span class="kbad">02</span><h3>Breakdown</h3></div>\n    <table><thead><tr><th>Category</th><th style="text-align:right">Tasks</th></tr></thead>\n      <tbody>${Object.keys(l).sort((e,o)=>l[o]-l[e]).map(e=>`<tr><td>${escapeHtml(e)}</td><td style="text-align:right;font-weight:700">${l[e]}</td></tr>`).join("")}</tbody></table>\n    <table><thead><tr><th>Status (by work item)</th><th style="text-align:right">Work items</th></tr></thead>\n      <tbody>${Object.keys(d).sort((e,o)=>d[o]-d[e]).map(e=>`<tr><td>${escapeHtml(e)}</td><td style="text-align:right;font-weight:700">${d[e]}</td></tr>`).join("")}</tbody></table>\n    ${"function"==typeof workItemsReportHTML?workItemsReportHTML(e,"03"):""}\n    <div class="ksec"><span class="kbad">04</span><h3>Detailed Entries (${e.length})</h3></div>\n    <table><thead><tr>${n.map(e=>`<th>${escapeHtml(e.label)}</th>`).join("")}</tr></thead>\n    <tbody>${e.map(e=>`<tr>${n.map(o=>`<td>${((e,o)=>"hours"===o?fmtHM(e.duration):"date"===o?fmtDate(e.date):"day"===o?e.day||dayName(e.date):"time"===o?e.start&&e.end?`${e.start}–${e.end}`:"":o&&o.startsWith("dev_")?escapeHtml(techDeviceValue(e,o)):"resolutionText"===o?escapeHtml(e.resolutionText||""):escapeHtml(String(e[o]||"")))(e,o.key)}</td>`).join("")}</tr>`).join("")}</tbody></table>\n    <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF("TECHNICAL_REPORT",a,p),toast("PDF export ready!")},window.exportTechExcel=async function(){if(await needLib("XLSX","Excel export")){if(!canSeeReports())return toast("Access denied");try{const e=apprFilter(applyReportFilters(visibleRows(state.daily))).sort((e,o)=>{const n=(e.date||"").localeCompare(o.date||"");return 0!==n?n:(e.entryNo||0)-(o.entryNo||0)}),o=activeTechCols(),n=TECH_COLUMNS.filter(e=>o.includes(e.key)),a=XLSX.utils.book_new(),r="03308B",i="C9A84C",s="FFFFFF",l={font:{bold:!0,sz:10,color:{rgb:s}},fill:{fgColor:{rgb:r}}},setC=(e,o,n,a)=>{e[o]={v:n,t:"number"==typeof n?"n":"s"},a&&(e[o].s=a)},d={},colLetter=e=>{let o="";for(e++;e>0;){let n=(e-1)%26;o=String.fromCharCode(65+n)+o,e=Math.floor((e-1)/26)}return o},c=colLetter(n.length-1);setC(d,"A1",`EJAF  •  TECHNICAL REPORT  —  ${getPeriod()}`,{font:{bold:!0,sz:16,color:{rgb:i}},fill:{fgColor:{rgb:r}},alignment:{horizontal:"center",vertical:"center"}}),d["!merges"]=[{s:{r:0,c:0},e:{r:0,c:n.length-1}}],n.forEach((e,o)=>setC(d,`${colLetter(o)}2`,e.label,l)),e.forEach((e,o)=>{n.forEach((n,a)=>{let r=e[n.key]||"";"hours"===n.key?r=fmtHM(e.duration):"time"===n.key?r=e.start&&e.end?`${e.start}–${e.end}`:"":"date"===n.key?r=fmtDate(e.date):"day"===n.key?r=e.day||dayName(e.date):n.key&&n.key.startsWith("dev_")&&(r=techDeviceValue(e,n.key)),setC(d,`${colLetter(a)}${o+3}`,r,{font:{sz:10},fill:{fgColor:{rgb:o%2?"F0F4FF":s}}})})}),d["!ref"]=`A1:${c}${e.length+2}`,d["!cols"]=n.map(()=>({wch:16})),d["!rows"]=[{hpt:26}],XLSX.utils.book_append_sheet(a,d,"Technical Tasks");const p={};e.forEach(e=>{const o=e.taskCategory||"(none)";p[o]=(p[o]||0)+1});const u=statusCountsByWorkItem(e),m="function"==typeof buildWorkItems?buildWorkItems(e):[],f={};setC(f,"A1","TECHNICAL SUMMARY",{font:{bold:!0,sz:14,color:{rgb:i}},fill:{fgColor:{rgb:r}}}),setC(f,"A3","Total Tasks",{font:{bold:!0}}),setC(f,"B3",e.length),setC(f,"A4","Total Hours",{font:{bold:!0}}),setC(f,"B4",fmtHM(e.reduce((e,o)=>e+Number(o.duration||0),0))),setC(f,"A5","Work Days",{font:{bold:!0}}),setC(f,"B5",new Set(e.map(e=>`${e.employee}|${e.date}`)).size),setC(f,"A7","BY CATEGORY",l),setC(f,"B7","Count",l);let y=8;if(Object.keys(p).sort((e,o)=>p[o]-p[e]).forEach(e=>{setC(f,`A${y}`,e),setC(f,`B${y}`,p[e]),y++}),y++,setC(f,`A${y}`,"BY STATUS",l),setC(f,`B${y}`,"Count",l),y++,Object.keys(u).sort((e,o)=>u[o]-u[e]).forEach(e=>{setC(f,`A${y}`,e),setC(f,`B${y}`,u[e]),y++}),f["!ref"]=`A1:B${y}`,f["!cols"]=[{wch:24},{wch:12}],XLSX.utils.book_append_sheet(a,f,"Summary"),m.length){const o={};setC(o,"A1","WORK ITEMS",{font:{bold:!0,sz:14,color:{rgb:i}},fill:{fgColor:{rgb:r}}}),setC(o,"A2",`${m.length} job(s) · ${m.filter(e=>!e.closed).length} still open · from ${e.length} entries`,{font:{italic:!0,sz:10,color:{rgb:"6B7B8F"}}});["Work item","Scope","First","Last","Status journey","Current status","Visits","Hours","Team"].forEach((e,n)=>setC(o,String.fromCharCode(65+n)+"4",e,{font:{bold:!0,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:r}}})),m.forEach((e,n)=>{const a=5+n;[e.title,e.scopeLabel,e.firstDate,e.lastDate,e.timeline.map(e=>e.status).join(" → "),e.status,e.visits,fmtHM(e.hours),e.employees.join(", ")].forEach((e,n)=>setC(o,String.fromCharCode(65+n)+a,e,{}))}),o["!ref"]=`A1:I${4+m.length}`,o["!cols"]=[{wch:26},{wch:30},{wch:11},{wch:11},{wch:34},{wch:14},{wch:7},{wch:9},{wch:20}],XLSX.utils.book_append_sheet(a,o,"Work Items")}xlSave(a,`EJAF_Technical_Report_${todayStr()}.xlsx`),toast("Excel exported ✓")}catch(e){toast("Export failed: "+(e.message||"error"))}}},window._runCountUps=function(e){try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return void(e||document).querySelectorAll(".cnt").forEach(e=>{e.textContent=_cntFmt(e)});(e||document).querySelectorAll(".cnt").forEach(e=>{if(e.dataset.done)return;e.dataset.done="1";const o=Number(e.dataset.v)||0,n=performance.now(),step=a=>{const r=Math.min(1,(a-n)/650),i=1-Math.pow(1-r,3);e.textContent=_cntFmt(e,o*i),r<1&&requestAnimationFrame(step)};requestAnimationFrame(step)})}catch(e){}},window._apprView=window._apprView||"pending",window.apprNotice=apprNotice,Object.assign(window,{renderApprovals}),window.dashForecast=dashForecast,window.dashHealth=dashHealth,Object.assign(window,{renderHealth}),Object.assign(window,{renderHealthCard}),oneSaveWrap(["saveOT","saveOTAndNext"],"ot"),oneSaveWrap(["saveTr","saveTrAndNext"],"tr"),oneSaveWrap(["saveLeave","saveLeaveAndNext"],"leave");
+// v287: `extra` adds names to the roster before the filters below — a report
+// passes everyone with entries in its period, so nobody's results vanish.
+function visibleEmployees(extra){
+  let emps = isEmployee() ? [state.profile.employeeName] : allEmployees();
+  if(isEmployee()) return emps.filter(Boolean);
+  // v287: someone whose last working day is before the period starts is not on
+  // its roster; entries they have in it still bring them in through `extra`.
+  const _pf = getPeriodFrom();
+  if(_pf) emps = emps.filter(e => { const l = empLeftOn(e); return !l || l >= _pf; });
+  if(extra && extra.length) emps = withRecordHolders(emps, [extra.map(e => ({employee:e}))]);
+
+  // Branch filter: keep only employees whose profile branch matches
+  const bf = state.globalBranchFilter || "";
+  if(bf){
+    const inBranch = new Set([
+      ...state.users.filter(u=>(u.branch||"")===bf).map(u=>u.employeeName||u.name),
+      ...(state.nametagEmployees||[]).filter(n=>(n.branch||"")===bf).map(n=>n.name),
+    ].filter(Boolean));
+    emps = emps.filter(e=>inBranch.has(e));
+  }
+  // Staff-department filter: keep only employees whose profile dept matches
+  const edf = state.globalEmpDeptFilter || "";
+  if(edf){
+    const inDept = new Set([
+      ...state.users.filter(u=>(u.userDept||"")===edf).map(u=>u.employeeName||u.name),
+      ...(state.nametagEmployees||[]).filter(n=>(n.dept||"")===edf).map(n=>n.name),
+    ].filter(Boolean));
+    emps = emps.filter(e=>inDept.has(e));
+  }
+  // Explicit employee multi-select
+  const sel = state.globalEmployeeFilter || [];
+  if(sel.length > 0) emps = emps.filter(e=>sel.includes(e));
+
+  return emps.filter(Boolean);
+}
+
+function summary(){
+  const depts = deptNames();
+  // v282: each table filtered once and grouped by person (was: once per person)
+  const rD = apprFilter(applyReportFilters(state.daily)), rO = applyReportFilters(state.overtime),
+        rT = applyReportFilters(state.travel), rL = applyReportFilters(state.leaves,"from");
+  const gD = rowsByEmployee(rD), gO = rowsByEmployee(rO), gT = rowsByEmployee(rT), gL = rowsByEmployee(rL);
+  // v287: the roster plus everyone with entries in the period
+  const emps = visibleEmployees(namesWithRecords([rD, rO, rT, rL]));
+  return emps.filter(Boolean).map(emp=>{
+    const d=gD[emp]||[];
+    const o=gO[emp]||[];
+    const t=gT[emp]||[];
+    const lv=gL[emp]||[];
+    // Build per-department hours object dynamically
+    const byDept = {};
+    let total = 0;
+    depts.forEach(dn => {
+      const h = d.filter(r=>r.dept===dn).reduce((s,r)=>s+Number(r.duration||0),0);
+      byDept[dn] = h;
+      total += h;
+    });
+    // legacy fields for backwards compatibility
+    const ent = byDept["Enterprise"] || 0;
+    const sec = byDept["Security"] || 0;
+    const eja = byDept["Ejaf"] || 0;
+    const ot=o.reduce((s,r)=>s+Number(r.hours||0),0);
+    const tDays=t.reduce((s,r)=>s+Number(r.days||0),0);
+    const pd=t.reduce((s,r)=>s+Number(r.perDiem||0),0);
+    // Leave breakdown — robust calculation handling all kinds
+    // Priority: 1) saved days field, 2) saved hours/9, 3) compute from kind
+    const leaveDays = lv.reduce((sum, r) => {
+      // If days field exists and is valid, use it
+      if(r.days !== undefined && r.days !== null && !isNaN(Number(r.days))){
+        return sum + Number(r.days);
+      }
+      // Else if hours field exists, convert
+      if(r.hours !== undefined && r.hours !== null && !isNaN(Number(r.hours))){
+        return sum + (Number(r.hours) / WORK_HOURS_PER_DAY);
+      }
+      // Else compute from leave structure
+      const amt = computeLeaveAmount(r);
+      return sum + amt.days;
+    }, 0);
+    const leaveBreakdown = {};
+    LEAVE_TYPES.forEach(lt => {
+      const items = lv.filter(r=>r.type===lt.id);
+      leaveBreakdown[lt.id] = items.reduce((sum, r) => {
+        if(r.days !== undefined && r.days !== null && !isNaN(Number(r.days))) return sum + Number(r.days);
+        if(r.hours !== undefined && r.hours !== null && !isNaN(Number(r.hours))) return sum + (Number(r.hours) / WORK_HOURS_PER_DAY);
+        return sum + computeLeaveAmount(r).days;
+      }, 0);
+    });
+    return{emp,byDept,ent,sec,eja,total,ot,tDays,pd,sessions:d.length,leaveDays,leaveBreakdown};
+  });
+}
+
+function donutSVG(slices,total){
+  if(total===0){
+    return `<svg class="donut-svg" viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="80" fill="none" stroke="#E0E8F0" stroke-width="32"/>
+      <text x="100" y="105" text-anchor="middle" font-family="DM Serif Display" font-size="22" fill="#6B7B8F">No Data</text></svg>`;
+  }
+  const r=80,cx=100,cy=100;
+  let cum=-Math.PI/2;
+  const segs=slices.filter(s=>s.value>0).map(s=>{
+    const a=(s.value/total)*Math.PI*2;
+    const x1=cx+r*Math.cos(cum),y1=cy+r*Math.sin(cum);
+    cum+=a;
+    const x2=cx+r*Math.cos(cum),y2=cy+r*Math.sin(cum);
+    const large=a>Math.PI?1:0;
+    return `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z" fill="${s.color}" stroke="white" stroke-width="2"/>`;
+  }).join("");
+  return `<svg class="donut-svg" viewBox="0 0 200 200">${segs}
+    <circle cx="${cx}" cy="${cy}" r="48" fill="white"/>
+    <text x="100" y="95" text-anchor="middle" font-family="DM Serif Display" font-size="20" fill="#1B3A6B" font-weight="700">${fmtHM(total)}</text>
+    <text x="100" y="115" text-anchor="middle" font-family="Inter" font-size="10" fill="#6B7B8F" letter-spacing="1">TOTAL HOURS</text></svg>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  DASHBOARD INTELLIGENCE — v132
+//  Turns the dashboard from "what happened" into "what needs me now".
+//  Every figure below is clickable and lands on the record behind it.
+// ═══════════════════════════════════════════════════════════════════════
+
+// Effective period (falls back to the current month when no range is set)
+const _F=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+function _dashRange(){
+  const f=getPeriodFrom(), t=getPeriodTo();
+  // filterByPeriod() returns EVERYTHING when no range is set, so the KPIs are
+  // all-time. Pretending otherwise would make the trend chips lie — instead we
+  // flag it unbounded, suppress trends, and spark the last 60 days.
+  if(!f && !t){
+    const n=appNow(), s=new Date(n); s.setDate(s.getDate()-59);
+    return {from:"0000-01-01",to:"9999-12-31",sparkFrom:_F(s),sparkTo:_F(n),unbounded:true};
+  }
+  const n=appNow();
+  return {from:f||"0000-01-01", to:t||_F(n), unbounded:false};
+}
+// The equally-long window immediately before it — the basis for every trend
+function _prevRange(){
+  const R=_dashRange();
+  if(R.unbounded) return null;          // nothing honest to compare against
+  const {from,to}=R;
+  const a=new Date(from+"T00:00:00"), b=new Date(to+"T00:00:00");
+  const days=Math.round((b-a)/864e5)+1;
+  const pb=new Date(a); pb.setDate(pb.getDate()-1);
+  const pa=new Date(pb); pa.setDate(pa.getDate()-days+1);
+  const F=x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+  return {from:F(pa),to:F(pb),days};
+}
+const _inRange=(d,r)=>d && String(d)>=r.from && String(d)<=r.to;
+
+// ═══ MULTI-PLACE PICKER (v264) ═══════════════════════════════════
+// Tapping a name adds it; tapping the chip removes it. No modal, no second
+// screen, and the order the person picks them in is the order they are stored,
+// because that is usually the order the sites were actually visited.
+window.placeToggle = function(formName, field, name){
+  const form = window[formName];
+  if(!form) return;
+  const cur = placeList(form, field);
+  const i = cur.indexOf(name);
+  if(i >= 0) cur.splice(i,1); else cur.push(name);
+  setPlaces(form, field, cur);
+  // Sites belong to areas. Dropping an area must drop the sites that lived
+  // inside it, or the entry keeps claiming a site the person can no longer see
+  // and the record contradicts itself.
+  if(field === "area" && typeof pruneSitesToAreas === "function") pruneSitesToAreas(form);
+  if(field === "area"){ render(); return; }   // the site list itself changes
+  // Repaint the picker alone: rebuilding the form would close the keyboard and
+  // lose the caret in whatever field the person was typing in.
+  const el = document.getElementById("pick_" + formName + "_" + field);
+  if(el) el.outerHTML = placePicker(formName, field, window["_placeOpts_"+field] || []);
+  else render();
+};
+window.placeClear = function(formName, field){
+  const form = window[formName]; if(!form) return;
+  setPlaces(form, field, []);
+  if(field === "area"){
+    if(typeof pruneSitesToAreas === "function") pruneSitesToAreas(form);
+    render(); return;
+  }
+  const el = document.getElementById("pick_" + formName + "_" + field);
+  if(el) el.outerHTML = placePicker(formName, field, window["_placeOpts_"+field] || []);
+  else render();
+};
+// A grid of buttons was readable with four locations and a wall with fourteen.
+// It is a DROPDOWN that adds, with a chip for each place already chosen \u2014 the
+// list stays one line tall however many places exist, and what is selected is
+// still visible at a glance.
+function placePicker(formName, field, options, label){
+  const form = window[formName] || {};
+  const chosen = placeList(form, field);
+  window["_placeOpts_"+field] = options;
+  const opts = (options||[]).map(o=>String(o||"").trim()).filter(Boolean);
+  const left = opts.filter(o=>!chosen.includes(o));
+  return `<div id="pick_${escapeHtml(formName)}_${escapeHtml(field)}" class="field full">
+    <label>${escapeHtml(label || (field.charAt(0).toUpperCase()+field.slice(1)))}
+      ${chosen.length>1?`<span style="color:#1565C0;font-weight:700"> \u00b7 ${chosen.length} selected</span>`:""}</label>
+    ${chosen.length?`<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">
+      ${chosen.map(c=>`<span style="display:inline-flex;align-items:center;gap:6px;background:#1B3A6B;color:#fff;border-radius:16px;padding:4px 6px 4px 11px;font-size:12px;font-weight:600">
+        ${escapeHtml(c)}
+        <button type="button" onclick="placeToggle(${jsArg(formName)},${jsArg(field)},${jsArg(c)})"
+          style="background:rgba(255,255,255,.22);color:#fff;border:none;border-radius:50%;width:19px;height:19px;line-height:1;padding:0;cursor:pointer;font-size:12px">\u00d7</button>
+      </span>`).join("")}
+      ${chosen.length>1?`<button type="button" class="btn btn-sm" onclick="placeClear(${jsArg(formName)},${jsArg(field)})" style="background:#FDECEA;color:#C62828;border:none">Clear all</button>`:""}
+    </div>`:""}
+    ${left.length?`<select onchange="if(this.value){placeToggle(${jsArg(formName)},${jsArg(field)},this.value);}this.value='';">
+      <option value="">${chosen.length?"\u2795 Add another\u2026":"\u2014 Select \u2014"}</option>
+      ${left.map(o=>`<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("")}
+    </select>`:`<div style="font-size:11px;color:var(--muted);padding:6px 0">All available have been added.</div>`}
+    <div style="font-size:11px;color:var(--muted);margin-top:5px">
+      ${chosen.length
+        ? `Recorded as <b>${escapeHtml(placeText(chosen))}</b>${chosen.length>1?" \u2014 this entry counts under each of them":""}`
+        : "Choose one, then add more if the day covered several."}
+    </div>
+  </div>`;
+}
+// Sites available across ALL the areas chosen — a technician who covered two
+// areas can pick from the sites of both.
+// Areas across every project on the entry. With two projects chosen, the
+// person may have worked in an area of either.
+function areasForForm(form){
+  const names = projectList(form);
+  const out = [];
+  names.forEach(n => {
+    const proj = (state.projects||[]).find(p=>(p.name||"").trim()===n);
+    if(!proj) return;
+    (typeof getProjectAreas==="function" ? getProjectAreas(proj) : [])
+      .filter(a=>a.active!==false)
+      .forEach(a => { if(!out.some(x=>x.name===a.name)) out.push(a); });
+  });
+  return out;
+}
+// Drop any area (and through it any site) that no longer belongs to a chosen project.
+function pruneAreasToProjects(form){
+  if(!form) return;
+  const allowed = areasForForm(form).map(a=>a.name);
+  setPlaces(form, "area", placeList(form,"area").filter(a=>allowed.includes(a)));
+  pruneSitesToAreas(form);
+}
+function sitesForForm(form){
+  const areas = areasForForm(form);
+  if(!areas.length) return [];
+  const chosen = placeList(form, "area");
+  const pool = chosen.length ? areas.filter(a=>chosen.includes(a.name)) : [];
+  const out = [];
+  pool.forEach(a => (a.sites||[]).filter(s=>s.active!==false)
+    .forEach(s => { const n=(s.name||"").trim(); if(n && !out.includes(n)) out.push(n); }));
+  return out;
+}
+// Remove any selected site that no longer belongs to a selected area.
+function pruneSitesToAreas(form){
+  if(!form) return;
+  const allowed = sitesForForm(form);
+  const kept = placeList(form, "site").filter(s => allowed.includes(s));
+  setPlaces(form, "site", kept);
+}
+Object.assign(window,{placePicker, sitesForForm, pruneSitesToAreas});
+
+// ═══ PROJECT PICKER WITH ALLOCATION (v268) ═══════════════════════════════
+// One project behaves exactly as it always did. Choose a second and a line
+// appears for each, asking how much of the entry belongs to it, with a running
+// total against the whole so the person can see the gap close as they type.
+window.projToggle = function(formName, name){
+  const form = window[formName]; if(!form) return;
+  const _before = projectList(form);
+  const cur = projectList(form);
+  const i = cur.indexOf(name);
+  if(i >= 0) cur.splice(i,1); else cur.push(name);
+  setProjects(form, cur);
+  if(form._allocTyped) Object.keys(form._allocTyped).forEach(k => { if(!cur.includes(k)) delete form._allocTyped[k]; });
+  // The project decides which codes, areas and sites exist. Dropping one must
+  // drop what hung off it, or the entry names a site on a project it no
+  // longer belongs to.
+  if(formName === "dailyForm"){
+    const after = projectList(form);
+    // v334: the second project turns the entry into one block per project.
+    // The first project's area, site and code(s) move into ITS block, and
+    // its code tabs become "project › code" tabs; the new project starts with
+    // an empty block, so nothing chosen for one project lands on the other.
+    if(_before.length === 1 && after.length > 1){
+      const p0 = _before[0];
+      if(form.resMode === "code"){
+        resStash(form);
+        const pr = {};
+        Object.keys(form.projRes || {}).forEach(c => { pr[p0 + DLP_SEP + c] = form.projRes[c]; });
+        form.projRes = pr;
+        form.resProj = form.resProj ? p0 + DLP_SEP + form.resProj : "";
+        form.resMode = "proj";
+      }
+      const codes = dlCodeList(form);
+      form.projBlocks = {[p0]:{areas:placeList(form, "area"), sites:placeList(form, "site"), codes,
+        codeAlloc:codes.length > 1 ? Object.assign({}, form.codeAlloc || {}) : {},
+        codeTyped:codes.length > 1 ? Object.assign({}, form._codeTyped || {}) : {}}};
+    }
+    // Back to one project: its block becomes the ordinary fields again, and
+    // its "project › code" tabs the one-project code tabs.
+    else if(_before.length > 1 && after.length === 1){
+      const p = after[0], b = (form.projBlocks || {})[p];
+      if(b){
+        setPlaces(form, "area", b.areas || []); setPlaces(form, "site", b.sites || []);
+        const codes = (b.codes || []).slice();
+        form.projectCode = codes[0] || "";
+        if(codes.length > 1){
+          form.codeList = codes; form.codeAlloc = Object.assign({}, b.codeAlloc || {}); form._codeTyped = Object.assign({}, b.codeTyped || {});
+          resStash(form);
+          const pr = {};
+          Object.keys(form.projRes || {}).forEach(k => { if(dlpKeyProject(k) === p && dlpKeyCode(k)) pr[dlpKeyCode(k)] = form.projRes[k]; });
+          const was = form.resProj;
+          form.projRes = pr; form.resMode = "code";
+          form.resProj = (dlpKeyProject(was) === p && pr[dlpKeyCode(was)]) ? dlpKeyCode(was) : codes[0];
+          resLoad(form, form.resProj);
+        } else { delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
+      } else { form.projectCode = ""; delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
+      delete form.projBlocks;
+    }
+    if(!after.length){ form.projectCode = ""; delete form.codeList; delete form.codeAlloc; delete form._codeTyped; }
+    if(after.length < 2 && typeof pruneAreasToProjects === "function") pruneAreasToProjects(form);
+    dlpSync(form);
+    resSyncProjects(form);
+  }
+  if(formName === "otForm" || formName === "trForm") hrCodesSync(form, _before);
+  render();
+};
+window.projAlloc = function(formName, name, v){
+  const form = window[formName]; if(!form) return;
+  form.projectAlloc = form.projectAlloc || {};
+  form.projectAlloc[name] = v;
+  form._allocTyped = form._allocTyped || {};
+  form._allocTyped[name] = String(v).trim() !== "";
+  // When exactly ONE project is still untyped, it takes whatever is left.
+  // Type 4 against a 7:20 entry and the other becomes 3:20 on its own \u2014 the
+  // person never has to work out that twenty minutes is 0.33 of an hour, and
+  // the remainder is stored exactly, so the two always add up.
+  const spec = window["_projAllocSpec_" + formName] || {total:0, unit:"hours"};
+  const list = projectList(form);
+  const untyped = list.filter(p => !form._allocTyped[p]);
+  if(untyped.length === 1 && Number(spec.total) > 0){
+    let used = 0;
+    list.forEach(p => { if(p !== untyped[0]) used += Math.max(0, allocNum(form.projectAlloc[p]) || 0); });
+    const rest = Number(spec.total) - used;
+    if(rest > 0.0001){
+      form.projectAlloc[untyped[0]] = +rest.toFixed(6);
+      const i = list.indexOf(untyped[0]);
+      const box = document.getElementById("alloc_in_" + formName + "_" + i);
+      if(box) box.value = _allocShow(form.projectAlloc[untyped[0]], spec.unit);
+    }
+  }
+  // Refresh the h:mm reading beside every box, and the running total, in
+  // place. Rebuilding the form would take the caret out of the box.
+  list.forEach((p,i) => {
+    const h = document.getElementById("alloc_hint_" + formName + "_" + i);
+    if(h) h.textContent = _allocHint(form.projectAlloc[p], spec.unit);
+  });
+  const el = document.getElementById("alloc_sum_" + formName);
+  if(el) el.outerHTML = projAllocSummary(formName);
+  // v334: each project's block shows its hours, and a project split between
+  // codes re-fills its last untyped code from its new share.
+  if(formName === "dailyForm"){ list.forEach(p => _dlpFill(form, p)); dlpRefresh(form); }
+}
+// How a stored share appears in its box: what the person typed, or a tidy
+// two-decimal number when the app filled it in.
+function _allocShow(v, unit){
+  if(v == null || v === "") return "";
+  if(typeof v === "number") return String(+v.toFixed(2));
+  return String(v);
+}
+// The same share spelled the way the Duration box spells it.
+function _allocHint(v, unit){
+  const n = allocNum(v);
+  if(!isFinite(n) || n <= 0) return "";
+  return unit === "hours" ? "= " + fmtHM(n) : "= " + (+n.toFixed(2)) + " d";
+};
+// `total` is the whole the allocations must add up to; `unit` names it.
+function projAllocSummary(formName){
+  const form = window[formName] || {};
+  const spec = window["_projAllocSpec_" + formName] || {total:0, unit:"hours"};
+  const err = projectAllocError(form, spec.total, spec.unit);
+  let sum = 0; projectList(form).forEach(p => { sum += allocNum((form.projectAlloc||{})[p]) || 0; });
+  const ok = !err;
+  const show = x => spec.unit === "hours" ? fmtHM(x) : String(+Number(x).toFixed(2));
+  return `<div id="alloc_sum_${escapeHtml(formName)}" style="margin-top:6px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;
+    background:${ok?"rgba(46,125,50,.10)":"rgba(230,81,0,.10)"};border:1px solid ${ok?"#2E7D32":"#E65100"};color:${ok?"#2E7D32":"#E65100"}">
+    ${ok ? `\u2713 Allocated ${escapeHtml(show(sum))} of ${escapeHtml(show(spec.total))} ${escapeHtml(spec.unit)} \u2014 each project is charged only its share`
+         : `\u26a0 ${escapeHtml(err)}`}
+  </div>`;
+}
+function projectPicker(formName, options, total, unit, label){
+  const form = window[formName] || {};
+  const chosen = projectList(form);
+  window["_projAllocSpec_" + formName] = {total: Number(total)||0, unit};
+  const left = (options||[]).map(o=>String(o||"").trim()).filter(o=>o && !chosen.includes(o));
+  const alloc = form.projectAlloc || {};
+  return `<div class="field full" id="projpick_${escapeHtml(formName)}">
+    <label>${escapeHtml(label||"Project *")}${chosen.length>1?` <span style="color:#1565C0;font-weight:700">\u00b7 ${chosen.length} projects</span>`:""}</label>
+    ${chosen.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px">
+      ${chosen.map((c,ci)=>`<div style="display:flex;align-items:center;gap:8px;background:rgba(27,58,107,.06);border:1px solid var(--line);border-radius:10px;padding:5px 6px 5px 11px">
+        <span style="flex:1;min-width:0;overflow:hidden">
+          <span style="display:block;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c)}</span>
+          ${chosen.length>1?`<span id="alloc_hint_${escapeHtml(formName)}_${ci}" style="display:block;font-size:11px;color:#2E7D32;font-weight:700">${escapeHtml(_allocHint(alloc[c], unit))}</span>`:""}
+        </span>
+        ${chosen.length>1?`<input id="alloc_in_${escapeHtml(formName)}_${ci}" class="input" inputmode="decimal" style="width:84px;text-align:center;padding:5px 6px"
+            placeholder="${unit==="hours"?"e.g. 4":"days"}" value="${escapeHtml(_allocShow(alloc[c], unit))}"
+            oninput="projAlloc(${jsArg(formName)},${jsArg(c)},this.value)">`:""}
+        <button type="button" onclick="projToggle(${jsArg(formName)},${jsArg(c)})"
+          style="background:#FDECEA;color:#C62828;border:none;border-radius:50%;width:24px;height:24px;line-height:1;padding:0;cursor:pointer;flex:0 0 auto">\u00d7</button>
+      </div>`).join("")}
+    </div>`:""}
+    ${left.length?`<select onchange="if(this.value){projToggle(${jsArg(formName)},this.value);}this.value='';">
+      <option value="">${chosen.length?"\u2795 Add another project\u2026":"\u2014 Select \u2014"}</option>
+      ${left.map(o=>`<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("")}
+    </select>`:""}
+    ${chosen.length>1 && unit==="hours" ? `<div style="font-size:11px;color:var(--muted);margin:-2px 0 4px">
+        Type the hours for one project and the last one fills itself. 3.5 or 3:30 both mean three and a half hours.</div>` : ""}
+    ${chosen.length>1 ? projAllocSummary(formName)
+      : `<div style="font-size:11px;color:var(--muted);margin-top:5px">${chosen.length
+          ? "Add another project if this entry covered more than one \u2014 you will then split the " + escapeHtml(unit) + " between them."
+          : "Choose the project this work was for."}</div>`}
+  </div>`;
+}
+Object.assign(window,{projectPicker, projAllocSummary, areasForForm, pruneAreasToProjects, _allocShow, _allocHint});
+
+// ═══ PROJECT CODE ON OVERTIME & TRAVEL FORMS (v281) ═════════════════════
+// One select per chosen project that has codes. With one project it is the
+// record's projectCode, as in the Daily Log; with several (a shared trip, or
+// overtime that is saved one piece per project) each project keeps its own,
+// so HR knows exactly which contract every hour and every per diem goes to.
+// Optional like the Daily Log's: reports show "No code" for any left out.
+function _hrCodeList(name){ return projCodeList(name); }
+function hrCodeBlock(formName){
+  const f = window[formName]; if(!f) return "";
+  const list = projectList(f);
+  const rows = list.map(p => ({p, codes:_hrCodeList(p), cur:recCodeOf(f, p)}))
+                   .filter(x => x.codes.length || x.cur);
+  if(!rows.length) return "";
+  return `<div class="field full hr-code" id="hrcode_${escapeHtml(formName)}">
+    <label>\ud83d\udd16 Project Code ${rows.some(x => projCodeRequired(x.p)) ? '<span class="req">*</span>' : ""} <span style="font-size:10px;color:var(--muted)">(for HR costing)</span></label>
+    ${rows.map(x => `<div class="hr-code-row">
+      ${list.length > 1 ? `<span class="hr-code-p" title="${escapeHtml(x.p)}">${escapeHtml(x.p)}${projCodeRequired(x.p) ? ' <span class="req">*</span>' : ""}</span>` : ""}
+      <select onchange="hrCodeSet(${jsArg(formName)},${jsArg(x.p)},this.value)">
+        <option value="">\u2014 None \u2014</option>
+        ${x.codes.map(c => `<option value="${escapeHtml(c)}" ${x.cur===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+        ${x.cur && !x.codes.includes(x.cur) ? `<option value="${escapeHtml(x.cur)}" selected>${escapeHtml(x.cur)} (no longer on the project)</option>` : ""}
+      </select></div>`).join("")}
+  </div>`;
+}
+window.hrCodeSet = function(formName, p, v){
+  const f = window[formName]; if(!f) return;
+  const m = Object.assign({}, f.projectCodes || {});
+  v = String(v || "").trim();
+  if(v) m[p] = v; else delete m[p];
+  f.projectCodes = m;
+  const list = projectList(f);
+  f.projectCode = list.length === 1 ? (m[list[0]] || "") : "";
+  render();
+};
+// Keep the codes in step with the project list: a code stays with the project
+// it was chosen for and never outlives it.
+function hrCodesSync(f, before){
+  if(!f) return;
+  const m = Object.assign({}, f.projectCodes || {});
+  if((before||[]).length === 1 && f.projectCode && !m[before[0]]) m[before[0]] = f.projectCode;
+  const list = projectList(f);
+  Object.keys(m).forEach(k => { if(!list.includes(k)) delete m[k]; });
+  f.projectCodes = m;
+  f.projectCode = list.length === 1 ? (m[list[0]] || "") : "";
+}
+// What a save writes: one project \u2192 projectCode; several \u2192 projectCodes.
+// Always both, so an edit never leaves the other shape behind.
+function hrCodesOut(f){
+  const list = projectList(f);
+  const m = {};
+  list.forEach(p => { const c = recCodeOf(f, p); if(c) m[p] = c; });
+  return list.length > 1 ? {projectCode:"", projectCodes:m}
+                         : {projectCode:(list.length ? (m[list[0]] || "") : ""), projectCodes:{}};
+}
+Object.assign(window,{hrCodeBlock, hrCodesSync, hrCodesOut, _hrCodeList});
+
+// ═══ ONE RESOLUTION PER PROJECT (v269) ═══════════════════════════════════
+// Work on two projects is two pieces of work: a different description, a
+// different status, different parts and different photographs. The resolution
+// block is NOT duplicated for this — it is one block with a tab per project,
+// and switching tabs swaps that project's answers in and out of the same
+// fields. Every existing control (parts picker, photo capture, category
+// cascade) therefore works unchanged for each project.
+const RES_FIELDS = ["workType","taskStatus","taskCategory","taskSubcategory",
+                    "resolutionText","resolutionImages","partsUsed"];
+const _resClone = v => Array.isArray(v) ? JSON.parse(JSON.stringify(v))
+                     : (v && typeof v === "object") ? JSON.parse(JSON.stringify(v)) : v;
+function resStash(form){
+  if(!form || !form.resProj) return;
+  form.projRes = form.projRes || {};
+  const o = {}; RES_FIELDS.forEach(k => { o[k] = _resClone(form[k]); });
+  form.projRes[form.resProj] = o;
+}
+function resApply(form, o){
+  RES_FIELDS.forEach(k => {
+    const v = o ? o[k] : undefined;
+    form[k] = (v !== undefined) ? _resClone(v)
+            : (k === "resolutionImages" || k === "partsUsed") ? [] : "";
+  });
+}
+function resLoad(form, p){ resApply(form, (form.projRes||{})[p]); form.resProj = p; }
+// v332: the tabs are either PROJECTS (an entry on several projects) or the
+// project CODES of one project whose hours are split between codes. Work under
+// two codes is two pieces of work just as work on two projects is: each code
+// gets its own description, status, category, photos and parts.
+function resUnits(form){
+  if(!form) return {mode:"", list:[]};
+  const pl = projectList(form);
+  // v334: with several projects a tab is a project, or one code of a project
+  // whose hours are split between codes ("project \u203A code").
+  if(pl.length > 1) return {mode:"proj", list:dlpUnits(form).map(u => u.key)};
+  if(typeof dlCodeSplitOn === "function" && dlCodeSplitOn(form)) return {mode:"code", list:dlCodeList(form)};
+  return {mode:"", list:[]};
+}
+// Keep the per-tab answers in step with the project list and the code list.
+// Safe to call at any time: it changes nothing when nothing has changed.
+function resSyncProjects(form){
+  if(!form) return;
+  const u = resUnits(form), list = u.list;
+  const was = form.resMode || (form.resProj ? "proj" : "");
+  form.projRes = form.projRes || {};
+  if(list.length <= 1){
+    if(form.resProj){
+      resStash(form);
+      // the one left keeps its own answers: the last project, or the last code
+      const left = was === "code" ? dlCodeList(form)[0] : projectList(form)[0];
+      const kept = left ? form.projRes[left] : null;
+      if(kept) resApply(form, kept);
+    }
+    form.projRes = {}; form.resProj = ""; form.resMode = "";
+    return;
+  }
+  // From codes to projects (or back): the answers on screen go to the first
+  // tab of the new kind; the old tabs belonged to names that no longer apply.
+  if(form.resProj && was !== u.mode){
+    form.projRes = {}; form.resProj = list[0]; form.resMode = u.mode;
+    resStash(form);
+    return;
+  }
+  // Entering several-tab mode: whatever is already typed belongs to the FIRST
+  // project or code, because that is the one the person was writing about.
+  if(!form.resProj) form.resProj = list[0];
+  form.resMode = u.mode;
+  resStash(form);
+  if(u.mode === "proj") _dlpResMigrate(form, list);
+  Object.keys(form.projRes).forEach(k => { if(!list.includes(k)) delete form.projRes[k]; });
+  if(!list.includes(form.resProj)) resLoad(form, list[0]);
+}
+// v334: a project that is split between codes (or joined back to one code)
+// keeps what was already typed: the project's answers go to its first code's
+// tab, and the remaining code's answers back to the project's tab.
+function _dlpResMigrate(form, list){
+  const pr = form.projRes;
+  list.forEach(k => {
+    if(pr[k]) return;
+    const p = dlpKeyProject(k);
+    if(dlpKeyCode(k)){
+      if(pr[p] && k === list.find(x => dlpKeyProject(x) === p)) pr[k] = pr[p];
+    } else {
+      const b = dlpBlock(form, p);
+      const pref = b.codes[0] ? p + DLP_SEP + b.codes[0] : "";
+      const alt = (pref && pr[pref]) ? pref : Object.keys(pr).find(x => dlpKeyProject(x) === p && dlpKeyCode(x));
+      if(alt) pr[k] = pr[alt];
+    }
+  });
+  if(form.resProj && !list.includes(form.resProj)){
+    const same = list.find(x => dlpKeyProject(x) === dlpKeyProject(form.resProj));
+    if(same){ form.resProj = same; resApply(form, pr[same]); }
+  }
+}
+const resSync = resSyncProjects;
+window.resTab = function(p){
+  if(!window.dailyForm) return;
+  resStash(window.dailyForm);
+  resLoad(window.dailyForm, p);
+  render();
+};
+// The resolution a project (or code) will actually be saved with.
+function resFor(form, p){
+  if(p === form.resProj){ const o = {}; RES_FIELDS.forEach(k => { o[k] = _resClone(form[k]); }); return o; }
+  return (form.projRes||{})[p] || {};
+}
+// The time each tab covers, as the save will cut it.
+function _resSlices(form){
+  const u = resUnits(form);
+  if(u.list.length < 2) return [];
+  if(u.mode === "code") return projectTimeSlices(form.start, form.end, u.list, form.codeAlloc || {}) || [];
+  const units = dlpUnits(form), am = {};
+  units.forEach(x => { am[x.key] = x.alloc; });
+  return projectTimeSlices(form.start, form.end, units.map(x => x.key), am) || [];
+}
+function _resTabSub(form, p, slices){
+  const sl = (slices || []).find(x => x.project === p);
+  const t = sl ? sl.start + "\u2013" + sl.end + " \u00b7 " + fmtHM(sl.hours) : "";
+  const d = resUnits(form).mode === "proj" && projDept(dlpKeyProject(p)) ? projDept(dlpKeyProject(p)) : "";
+  return [t, d].filter(Boolean).join(" \u00b7 ");
+}
+function resTabsHTML(form){
+  resSyncProjects(form);
+  const u = resUnits(form), list = u.list;
+  if(list.length < 2) return "";
+  const slices = _resSlices(form);
+  const isCode = u.mode === "code";
+  return `<div class="rs-ptabs">
+    <div class="rs-note">${isCode
+      ? "Each project code is its own piece of work \u2014 fill in the resolution for each code. One Save stores them all together."
+      : (list.some(k => dlpKeyCode(k))
+          ? "Each project, and each code of a project split between codes, is its own piece of work \u2014 fill in the resolution for each tab. One Save stores them all."
+          : "Each project is its own piece of work \u2014 fill in the resolution for each one.")}</div>
+    <div class="rs-ptab-row">
+      ${list.map((p, i) => {
+        const on = p === form.resProj;
+        const r = resFor(form, p);
+        const done = String(r.resolutionText||"").trim().length >= 10;
+        return `<button type="button" class="rs-ptab${on?" on":""}${done?" done":""}" onclick="resTab(${jsArg(p)})" aria-pressed="${on}">
+          <span class="rs-ptab-t">${done?"\u2713 ":""}${isCode?"\u{1F516} ":""}${escapeHtml(isCode ? p : dlpKeyLabel(p))}</span>
+          <span class="rs-ptab-s" id="rs_pt_s_${i}">${escapeHtml(_resTabSub(form, p, slices))}</span>
+        </button>`;
+      }).join("")}
+    </div>
+  </div>`;
+}
+// Hours typed against a code move the times on its tab without a repaint.
+function resTabsRefreshTimes(form){
+  const u = resUnits(form); if(u.list.length < 2) return;
+  const slices = _resSlices(form);
+  u.list.forEach((p, i) => { const el = document.getElementById("rs_pt_s_" + i); if(el) el.textContent = _resTabSub(form, p, slices); });
+}
+Object.assign(window,{RES_FIELDS, resStash, resLoad, resSyncProjects, resSync, resUnits, resFor, resTabsHTML, resTabsRefreshTimes});
+
+// ═══ RESOLUTION SECTION (v289) ═══════════════════════════════════════════════════════
+// One card in four parts — classification, description, spare parts, photos —
+// under a header whose progress pills fill in as each required part is done.
+// Each part has its own accent colour; Task Status takes the Board's colour
+// for the status picked, so the form and the Board speak the same colours.
+// The fields, their handlers' effect on dailyForm and Save's rules are the
+// same as before; only the look and the live feedback are new.
+function _rsTone(st){ return (st && typeof _bdTone === "function") ? _bdTone(st) : "#5B6C86"; }
+// What Save insists on for the person this entry is for (see saveDaily).
+function _rsReq(){
+  if(isAdmin()) return false;
+  try{ return !!getEmpPermissions((window.dailyForm || {}).employee).resolutionRequired; }catch(e){ return true; }
+}
+function _rsDone(f){
+  f = f || {};
+  return {cls:!!(f.workType && f.taskStatus && f.taskCategory && f.taskSubcategory),
+          desc:String(f.resolutionText || "").trim().length >= 10,
+          photos:(f.resolutionImages || []).length > 0};
+}
+function _rsCountText(n){ return n >= 10 ? `\u2713 ${n} characters` : `${n} characters \u00b7 minimum 10 required`; }
+// Live feedback without a repaint: the progress pills, the field ticks.
+function rsSync(){
+  const d = _rsDone(window.dailyForm);
+  document.querySelectorAll(".rs-step[data-rs]").forEach(el => el.classList.toggle("ok", !!d[el.getAttribute("data-rs")]));
+}
+window.rsPick = function(el, key){
+  const f = window.dailyForm; if(!f || !el) return;
+  f[key] = el.value;
+  if(key === "taskCategory"){ f.taskSubcategory = ""; render(); return; }   // its list of subcategories changes
+  const box = el.closest(".rs-f");
+  if(box){
+    box.classList.toggle("on", !!el.value);
+    if(key === "taskStatus") box.style.setProperty("--a", _rsTone(el.value));
+  }
+  if(key === "taskStatus"){ const h = document.getElementById("rsStHelp"); if(h) h.innerHTML = _rsStatusHelp(el.value); }
+  rsSync();
+};
+window.rsText = function(el){
+  const f = window.dailyForm; if(!f || !el) return;
+  f.resolutionText = el.value;
+  const n = el.value.trim().length;
+  const bar = document.getElementById("rsBar"), cnt = document.getElementById("rsCnt");
+  if(bar){ bar.style.width = Math.min(100, n * 10) + "%"; bar.parentNode.classList.toggle("ok", n >= 10); }
+  if(cnt) cnt.textContent = _rsCountText(n);
+  rsSync();
+};
+// v321: which Task Status to pick, said beside the box. The status of the
+// LATEST visit is the job's status everywhere (Board, dashboard, reports).
+function _rsStatusHelp(st){
+  const s = String(st || "").trim();
+  if(!s) return "\u2139\uFE0F Finished the job on this visit \u2192 <b>Closed</b>. Worked on it and will come back \u2192 <b>In Progress</b>. <b>New</b> and <b>Assigned</b> are for a job not started yet.";
+  if(isClosedStatus(s)) return `\u2705 <b>${escapeHtml(s)}</b>: the job is finished. It leaves the open list and goes to the done column on the Board.`;
+  if(/^\s*(new|open|assign)/i.test(s)) return `\u26A0\uFE0F <b>${escapeHtml(s)}</b> means no work has started yet. If you worked on it on this visit, pick <b>In Progress</b>; if you finished it, pick <b>Closed</b>.`;
+  return `\u{1F504} <b>${escapeHtml(s)}</b>: the job stays open on the Board. Link the next visit to it so it keeps one history.`;
+}
+window._rsStatusHelp = _rsStatusHelp;
+function resolutionSectionHTML(){
+  if(window.dailyForm) resSyncProjects(window.dailyForm);   // v332: tabs follow the codes too
+  const f = window.dailyForm || {};
+  const req = _rsReq(), d = _rsDone(f);
+  const star = req ? ` <span class="req">*</span>` : "";
+  const job0 = _dlCurrentJob();
+  const step = (k, lb) => `<span class="rs-step${d[k] ? " ok" : ""}" data-rs="${k}"><i></i>${lb}</span>`;
+  const sel = (key, lb, ic, opts, extra) => {
+    const v = f[key] || "";
+    const tone = key === "taskStatus" ? `style="--a:${_rsTone(v)}"` : "";
+    return `<label class="rs-f${v ? " on" : ""}" ${tone}>
+      <span class="rs-fl"><span class="rs-fi" aria-hidden="true">${ic}</span><span class="rs-fn">${lb}${star}</span><span class="rs-ck" aria-hidden="true">\u2713</span></span>
+      ${opts}${extra || ""}</label>`;
+  };
+  const cats = getTaskCategories();
+  const n = String(f.resolutionText || "").trim().length;
+  const imgs = f.resolutionImages || [];
+  const full = imgs.length >= 3;
+
+  // the job this visit belongs to — continue an open one instead of starting a new one
+  const jobHTML = (()=>{
+    const open=(typeof openWorkItemsFor==="function")?openWorkItemsFor(dailyForm).filter(w=>!dailyEditId||!w.entries.some(e=>e.id===dailyEditId)):[];
+    // The job this entry continues, read from the same entries the Board
+    // reads — so its column here is the Board's column (v278).
+    const job=job0;
+    if((dailyForm.requestId || dailyForm.taskId) && dailyForm.threadId){
+      // Linked to a request or task: the job IS that request's job.
+      const _n=job?job.visits:0;
+      return `<div class="rs-job">
+        <div class="rs-job-t">\u{1F9F5} WORK ITEM \u2014 the ${dailyForm.requestId?"request":"task"}'s job \u00B7 ${_n?`visit #${_n+1}`:"first visit"}</div>
+        ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}</div>`;
+    }
+    if(!open.length && !dailyForm.threadId) return "";
+    return `<div class="rs-job">
+      <div class="rs-job-t">\u{1F9F5} WORK ITEM ${dailyForm.threadId?`\u2014 continuing`:`\u2014 ${open.length} open here`}</div>
+      ${dailyForm.threadId?`<div class="rs-job-row">
+          <span class="rs-job-n">${job?`${escapeHtml(job.title)} \u00B7 visit #${job.visits+1} \u00B7 since ${fmtDate(job.firstDate)}`:"An earlier job"}</span>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="dailyUnlinkThread()">\u2715 New instead</button>
+        </div>
+        ${job?`<div class="dl-board-line">${_dlBoardLine(job)}</div>`:""}`
+      :`<div class="rs-job-h">Is this a follow-up visit? Link it so the job keeps ONE status history instead of counting twice.</div>
+        <div class="rs-job-row">
+          ${open.slice(0,4).map(w=>`<button type="button" class="btn btn-sm btn-secondary rs-job-b" onclick="dailyLinkThread(${jsArg(w.key)})">\u21B3 ${escapeHtml(w.title)} <span>\u00B7 ${escapeHtml(w.status)}${w.moved?" (Board)":""} \u00B7 ${w.visits} visit${w.visits>1?"s":""}</span></button>`).join("")}
+        </div>`}
+    </div>`;
+  })();
+
+  return `<div class="field full rs-wrap">
+    <section class="rs" aria-label="Resolution">
+      <header class="rs-hd">
+        <div class="rs-top">
+          <span class="rs-hic" aria-hidden="true">\u{1F6E0}\uFE0F</span>
+          <div class="rs-ht"><div class="rs-title">Resolution</div><div class="rs-sub">Document the work performed</div></div>
+          <span class="rs-req${req ? "" : " opt"}">${req ? "Required" : "Optional"}</span>
+        </div>
+        <div class="rs-steps">${step("cls", "Classify")}${step("desc", "Describe")}${step("photos", "Photos")}</div>
+      </header>
+      <div class="rs-body">
+        ${resTabsHTML(dailyForm)}
+        ${jobHTML}
+
+        <div class="rs-sec k-cls">
+          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">\u{1F3F7}\uFE0F</span>Classification</div>
+          <div class="rs-grid">
+            ${sel("workType", "Work Type", "\u{1F9ED}", `<select onchange="rsPick(this,'workType')">
+                <option value="">\u2014 Select \u2014</option>
+                ${getWorkTypes().map(w=>`<option value="${escapeHtml(w)}" ${w===(f.workType||"")?"selected":""}>${escapeHtml(w)}</option>`).join("")}
+              </select>`)}
+            ${sel("taskStatus", "Task Status", "\u{1F4CA}", `<select onchange="rsPick(this,'taskStatus')">
+                <option value="">\u2014 Select \u2014</option>
+                ${getTaskStatuses().map(st=>`<option value="${escapeHtml(st)}" ${st===(f.taskStatus||"")?"selected":""}>${escapeHtml(st)}</option>`).join("")}
+              </select>`, (job0 && !job0.unclassified) ? `<span class="rs-board" style="--b:${_rsTone(job0.status)}">Board: ${escapeHtml(job0.status)}</span>` : "")}
+            ${sel("taskCategory", "Category", "\u{1F5C2}\uFE0F", `<select onchange="rsPick(this,'taskCategory')">
+                <option value="">\u2014 Select \u2014</option>
+                ${Object.keys(cats).map(c=>`<option value="${escapeHtml(c)}" ${c===(f.taskCategory||"")?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+              </select>`)}
+            ${sel("taskSubcategory", "Subcategory", "\u{1F4C1}", `<select onchange="rsPick(this,'taskSubcategory')" ${!f.taskCategory?"disabled":""}>
+                <option value="">${f.taskCategory?"\u2014 Select \u2014":"Pick category first"}</option>
+                ${(cats[f.taskCategory]||[]).map(sc=>`<option value="${escapeHtml(sc)}" ${sc===(f.taskSubcategory||"")?"selected":""}>${escapeHtml(sc)}</option>`).join("")}
+              </select>`)}
+          </div>
+          <div class="rs-sthelp" id="rsStHelp">${_rsStatusHelp(f.taskStatus)}</div>
+        </div>
+
+        <div class="rs-sec k-desc">
+          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">\u{1F4DD}</span><span class="rs-slt">Work / Troubleshooting <span class="rs-nw">Description${req ? ` <span class="req">*</span>` : ""}</span></span></div>
+          <textarea class="rs-ta" rows="4" placeholder="Briefly describe what was done, troubleshooting steps, issues resolved..." oninput="rsText(this)">${escapeHtml(f.resolutionText||"")}</textarea>
+          <div class="rs-meter"><span class="rs-track${n >= 10 ? " ok" : ""}"><span id="rsBar" style="width:${Math.min(100, n * 10)}%"></span></span>
+            <span class="rs-cnt" id="rsCnt">${_rsCountText(n)}</span></div>
+        </div>
+
+        ${typeof renderPartsLines==="function"?renderPartsLines():""}
+
+        <div class="rs-sec k-photos">
+          <div class="rs-sl"><span class="rs-ic" aria-hidden="true">\u{1F4F7}</span><span>Photos${req ? ` <span class="req">*</span>` : ""}</span>
+            <span class="rs-pc${imgs.length ? " ok" : ""}">${imgs.length}/3</span></div>
+          <div class="rs-note">1\u20133 images, auto-compressed.</div>
+          <label class="rs-drop${full ? " off" : ""}">
+            <input type="file" accept="image/*" multiple id="resImageInput" class="rs-file" onchange="handleResolutionImages(this.files)" ${full ? "disabled" : ""}>
+            <span class="rs-drop-ic" aria-hidden="true">${full ? "\u2714" : "\u{1F4F8}"}</span>
+            <span class="rs-drop-tx"><b>${full ? "Maximum reached" : imgs.length ? "Add another photo" : "Add photos"}</b>
+              <small>${full ? "Remove one to add another." : "Camera or gallery \u00B7 up to " + (3 - imgs.length) + " more"}</small></span>
+          </label>
+          ${imgs.length ? `<div class="rs-thumbs">
+            ${imgs.map((img,idx)=>`<div class="rs-th">
+                <img src="${img.data}" alt="Resolution ${idx+1}">
+                <span class="rs-th-kb">${img.sizeKB || base64SizeKB(img.data)} KB</span>
+                ${isAdmin() ? `<button type="button" class="rs-th-x" onclick="removeResolutionImage(${idx})" title="Remove (Admin only)" aria-label="Remove photo ${idx+1}">\u00D7</button>` : ""}
+              </div>`).join("")}
+          </div>` : ""}
+        </div>
+      </div>
+    </section>
+  </div>`;
+}
+Object.assign(window, {resolutionSectionHTML, rsSync});
+
+// ── 2 · trend chip + sparkline ────────────────────────────────────────
+function _trendChip(cur,prev){
+  if(prev===null||prev===undefined) return "";        // period unbounded — no baseline
+  if(!prev){ return cur? `<span class="dsh-trend new">new</span>` : ""; }
+  const pct=Math.round(((cur-prev)/prev)*100);
+  if(pct===0) return `<span class="dsh-trend flat">— 0%</span>`;
+  const up=pct>0;
+  return `<span class="dsh-trend ${up?"up":"down"}">${up?"▲":"▼"} ${Math.abs(pct)}%</span>`;
+}
+function _sparkline(vals,color){
+  if(!vals||vals.length<2) return "";
+  const mx=Math.max(...vals,0.0001), n=vals.length;
+  const pts=vals.map((v,i)=>`${(i/(n-1)*100).toFixed(1)},${(26-(v/mx)*22).toFixed(1)}`).join(" ");
+  return `<svg class="dsh-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+    <polyline points="${pts}" fill="none" style="stroke:${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+// daily totals across the current range — feeds the sparklines
+function _dailySeries(rows,field,r){
+  const win = r.unbounded ? {from:r.sparkFrom,to:r.sparkTo} : r;
+  // Hours are placed on the day they were worked, so a night shift draws on
+  // both days of the sparkline. Money and counts stay on the entry's date.
+  const map={}; (rows||[]).forEach(x=>{
+    const segs = (field==="duration"||field==="hours") ? daySegments(x, field) : [{date:x.date, hours:Number(x[field]||0)}];
+    segs.forEach(sg=>{ if(_inRange(sg.date,win)) map[sg.date]=(map[sg.date]||0)+sg.hours; });
+  });
+  const out=[]; const a=new Date(win.from+"T00:00:00"), b=new Date(win.to+"T00:00:00");
+  for(let d=new Date(a); d<=b; d.setDate(d.getDate()+1)){
+    const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    out.push(map[k]||0);
+  }
+  return out.length>60?out.slice(-60):out;
+}
+
+// ── 1 · extra signals for the attention strip ─────────────────────────
+function dashAlerts(){
+  const out=[];
+  const _ops = (typeof canSeeOpsAlerts==="function") ? canSeeOpsAlerts() : true;
+  if(_ops) try{   // critical / high incidents still open
+    const crit=(state.incidents||[]).filter(i=>!["Resolved","Closed"].includes(i.status||"Open")
+      && ["Critical","High"].includes(i.severity||""));
+    if(crit.length) out.push({ic:"🚨",t:`${crit.length} critical incident${crit.length>1?"s":""} open`,m:"High or critical severity",go:"Incidents",c:"#C62828"});
+  }catch(e){}
+  if(_ops) try{   // work items nobody has touched for a fortnight
+    if(typeof buildWorkItems==="function"){
+      const cut=new Date(appNow()); cut.setDate(cut.getDate()-14);
+      const C=`${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,"0")}-${String(cut.getDate()).padStart(2,"0")}`;
+      const stale=buildWorkItems(state.daily||[]).filter(w=>!w.closed && !w.unclassified && w.lastDate && w.lastDate<C);
+      window._staleWI=stale;
+      if(stale.length) out.push({ic:"🧵",t:`${stale.length} work item${stale.length>1?"s":""} stalled`,m:"Open with no visit for 14+ days — tap to review",fn:"dashShowStalled()",c:"#E65100"});
+    }
+  }catch(e){}
+  try{   // did I log my own work today?
+    const me=(state.profile&&(state.profile.employeeName||state.profile.name))||"";
+    // v285: not on a weekend or holiday — nobody is expected to log a day off.
+    if(me && (isEmployee()||isAdmin()) && dayTypeOf(today(), me).type==="work"){
+      const mine=(state.daily||[]).some(r=>r.employee===me && r.date===today());
+      if(!mine) out.push({ic:"📝",t:"No work entry logged today",m:"Record today's work before you finish",go:"Daily Log",c:"#2E5FA3"});
+    }
+  }catch(e){}
+  return out;
+}
+
+// ── 4 · today's field picture ─────────────────────────────────────────
+function dashFieldToday(){
+  const t=today();
+  const rows=(state.daily||[]).filter(r=>r.date===t);
+  // v287: nobody is "not logged yet" after their last working day
+  const roster=(typeof visibleEmployees==="function")?visibleEmployees().filter(e=>e && empOnRoll(e,t)):[];
+  const active={};
+  rows.forEach(r=>{
+    const e=r.employee||"—";
+    (active[e]=active[e]||{emp:e,hrs:0,places:new Set(),projects:new Set()});
+    active[e].hrs+=Number(r.duration||0);
+    const pl=[r.area,r.site].filter(Boolean).join(" › ")||r.location||"";
+    if(pl) active[e].places.add(pl);
+    if(r.project) active[e].projects.add(r.project);
+  });
+  const list=Object.values(active).map(a=>({...a,places:[...a.places],projects:[...a.projects]}))
+    .sort((a,b)=>b.hrs-a.hrs);
+  // v285: on a weekend or holiday nobody is "not logged yet" — the day is off.
+  const _dt=dayTypeOf(t), _off=_dt.type!=="work";
+  // v286: each person's own rest days count — someone whose day off it is
+  // is never "not logged yet", and someone who works today still is.
+  const silent=roster.filter(e=>!active[e] && dayTypeOf(t, e).type==="work");
+  if(!list.length && !silent.length) return "";
+  return `<div class="card">
+    <div class="dsh-head"><span class="dsh-h1">📍 Today in the field</span></div>
+    <div class="dsh-h2">${list.length} active${silent.length?` · ${silent.length} not logged yet`:_off?` · ${_dt.type==="holiday"?"\u{1F389} "+escapeHtml(_dt.name):"\u{1F4C5} Weekend"}`:""}</div>
+    ${list.length?`<div style="display:grid;gap:7px;margin-top:8px">
+      ${list.map(a=>`<button class="dsh-row" onclick="dashOpenEmployee(${jsArg(a.emp)})">
+        <span class="dsh-dot" style="background:#2E7D32"></span>
+        <span style="flex:1;min-width:0">
+          <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(a.emp)}</span>
+          <span style="display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(a.places.join(" · ")||a.projects.join(" · ")||"—")}</span>
+        </span>
+        <span style="font-weight:700;font-size:12px;color:#2E7D32">${fmtHM(a.hrs)}</span>
+      </button>`).join("")}
+    </div>`:""}
+    ${silent.length?`<div style="margin-top:10px;display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px">Not logged yet</span>
+      ${silent.slice(0,10).map(e=>`<span style="font-size:11px;background:#FFF3E0;color:#E65100;padding:3px 9px;border-radius:12px;font-weight:700">${escapeHtml(e)}</span>`).join("")}
+      ${silent.length>10?`<span style="font-size:11px;color:var(--muted)">+${silent.length-10}</span>`:""}
+    </div>`:""}
+  </div>`;
+}
+
+// ── 3 · project health matrix (RAG) ───────────────────────────────────
+function dashProjectHealth(){
+  const r=_dashRange();
+  const projects=(state.projects||[]).filter(p=>(p.name||"").trim());
+  if(!projects.length) return "";
+  const rowsAll=state.daily||[];
+  const cards=projects.map(p=>{
+    const nm=(p.name||"").trim();
+    const mine=projectRows(rowsAll,nm);
+    const hrs=hoursInRange(mine, r.from, r.to);
+    const totalHrs=mine.reduce((s,x)=>s+Number(x.duration||0),0);
+    const est=Number(p.estimatedHours||0);
+    const pct=est>0?Math.round(totalHrs/est*100):null;
+    const last=mine.reduce((m,x)=>String(x.date||"")>m?String(x.date):m,"");
+    const inc=(state.incidents||[]).filter(i=>(i.project||"").trim()===nm&&!["Resolved","Closed"].includes(i.status||"Open")).length;
+    const pms=(state.pmSchedules||[]).filter(s=>(s.project||"").trim()===nm&&s.active!==false);
+    const od=pms.filter(s=>pmDaysLeft(s)<0).length;
+    // This number measures SCHEDULE ADHERENCE \u2014 how many maintenance schedules
+    // are not yet past their due date. It was labelled "PM 100%", which reads as
+    // "the maintenance is finished" and is a different claim entirely: a
+    // schedule can be perfectly on time while its current round has not been
+    // started. The label now says what is measured, and round progress is
+    // reported separately so the two are never confused again.
+    const onTime=pms.length-od;
+    const compliance=pms.length?Math.round(onTime/pms.length*100):null;
+    // Multi-site rounds in progress: sites visited out of sites required.
+    let roundDone=0, roundTotal=0, roundsOpen=0;
+    pms.forEach(s=>{
+      const units=(typeof _pmUnitsOf==="function")?_pmUnitsOf(s):[];
+      if(units.length<2) return;                  // a single-site schedule has no "round"
+      const done=(typeof _pmRoundDone==="function")?_pmRoundDone(s):[];
+      if(done.length && done.length<units.length){ roundsOpen++; }
+      roundDone+=done.length; roundTotal+=units.length;
+    });
+    // RAG: overdue PM or open incidents or budget overrun or gone quiet
+    let rag="Green";
+    const quiet = last && ((new Date(today())-new Date(last))/864e5)>14;
+    if(inc||od||quiet||(pct!==null&&pct>100)) rag="Amber";
+    if(inc>2||od>1||(pct!==null&&pct>115)) rag="Red";
+    return {nm,hrs,totalHrs,est,pct,last,inc,od,compliance,onTime,pmCount:pms.length,
+            roundDone,roundTotal,roundsOpen,rag,active:hrs>0};
+  }).filter(x=>x.active||x.inc||x.od)
+    .sort((a,b)=>({Red:0,Amber:1,Green:2}[a.rag]-{Red:0,Amber:1,Green:2}[b.rag])||b.hrs-a.hrs);
+  if(!cards.length) return "";
+  // Attention first, then the busiest — a wall of 17 green rows helps nobody.
+  const needs=cards.filter(c=>c.rag!=="Green");
+  const shown=(needs.length>=6?needs:cards).slice(0,8);
+  const RC={Red:"#C62828",Amber:"#E65100",Green:"#2E7D32"};
+  return `<div class="card">
+    <div class="dsh-head"><span class="dsh-h1">🏗 Project health</span>${cards.length>6?`<span class="dsh-count">${cards.length}</span>`:""}</div>
+    <div class="dsh-h2">${shown.length===cards.length?`${cards.length} active project${cards.length>1?"s":""}`:`showing ${shown.length} of ${cards.length} — those needing attention first`}</div>
+    <div style="display:grid;gap:8px;margin-top:8px">
+      ${shown.map(c=>`<button class="dsh-proj" style="border-left-color:${RC[c.rag]}" onclick="dashOpenProject(${jsArg(c.nm)})">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(c.nm)}</span>
+          <span style="font-size:12px;font-weight:700;color:${RC[c.rag]}">${fmtHM(c.hrs)}</span>
+        </div>
+        ${c.pct!==null?`<div style="margin-top:6px">
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-weight:700"><span>BUDGET</span><span>${fmtHM(c.totalHrs)} / ${c.est}h · ${c.pct}%</span></div>
+          <div style="height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:3px"><div style="height:100%;width:${Math.min(100,c.pct)}%;background:${c.pct>100?"#C62828":"linear-gradient(90deg,#C9A84C,#E9CC7A)"};border-radius:4px"></div></div>
+        </div>`:""}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">
+          ${c.compliance!==null?`<span class="dsh-chip" style="background:${c.od?"#FFF3E0":"#E8F5E9"};color:${c.od?"#E65100":"#2E7D32"}" title="Maintenance schedules that are not past their due date \u2014 not a measure of work completed">PM ${c.onTime}/${c.pmCount} on schedule</span>`:""}
+          ${c.roundsOpen?`<span class="dsh-chip" style="background:#E3F2FD;color:#1565C0" title="A multi-site round has started but not every site is done">round ${c.roundDone}/${c.roundTotal} sites</span>`:""}
+          ${c.od?`<span class="dsh-chip" style="background:${statusBg("overdue")};color:${statusColor("overdue")}">${c.od} overdue</span>`:""}
+          ${c.inc?`<span class="dsh-chip" style="background:#FDECEA;color:#C62828">${c.inc} incident${c.inc>1?"s":""}</span>`:""}
+          ${c.last?`<span class="dsh-chip" style="background:var(--line);color:var(--muted)">last ${fmtDate(c.last)}</span>`:""}
+        </div>
+      </button>`).join("")}
+    </div>
+  </div>`;
+}
+
+// ── 5 · repeat-offender devices ───────────────────────────────────────
+function dashProblemDevices(){
+  const cut=new Date(appNow()); cut.setDate(cut.getDate()-90);
+  const C=`${cut.getFullYear()}-${String(cut.getMonth()+1).padStart(2,"0")}-${String(cut.getDate()).padStart(2,"0")}`;
+  const tally={};
+  (state.incidents||[]).forEach(i=>{
+    if(!i.deviceSerial || String(i.date||"")<C) return;
+    (tally[i.deviceSerial]=tally[i.deviceSerial]||{sn:i.deviceSerial,n:0,project:i.project||"",last:""});
+    tally[i.deviceSerial].n++;
+    if(String(i.date)>tally[i.deviceSerial].last) tally[i.deviceSerial].last=String(i.date);
+  });
+  const top=Object.values(tally).filter(x=>x.n>1).sort((a,b)=>b.n-a.n).slice(0,5);
+  if(!top.length) return "";
+  return `<div class="card" style="border-left:4px solid #C62828">
+    <div class="dsh-head"><span class="dsh-h1">🔁 Repeat offenders</span></div>
+    <div class="dsh-h2">Most incidents in the last 90 days</div>
+    <div style="display:grid;gap:7px;margin-top:8px">
+      ${top.map(d=>{
+        const dev=(state.devices||[]).find(x=>x.serialNumber===d.sn);
+        return `<button class="dsh-row" onclick="window.incProjFilter=${jsArg(d.project||"")};switchTab('Incidents')">
+          <span class="dsh-dot" style="background:#C62828"></span>
+          <span style="flex:1;min-width:0">
+            <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(dev?(dev.deviceName||dev.model||d.sn):d.sn)}</span>
+            <span style="display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml([d.project,dev&&dev.site,"last "+fmtDate(d.last)].filter(Boolean).join(" · "))}</span>
+          </span>
+          <span style="font-weight:700;font-size:13px;color:#C62828">${d.n}×</span>
+        </button>`;}).join("")}
+    </div>
+    <p style="font-size:10px;color:var(--muted);margin:9px 0 0">Repeated failures on the same unit usually cost more than replacing it.</p>
+  </div>`;
+}
+
+// ── 6 · the technician's own day ──────────────────────────────────────
+function dashMyDay(){
+  const me=(state.profile&&(state.profile.employeeName||state.profile.name))||"";
+  if(!me) return "";
+  const t=today();
+  const mineToday=(state.daily||[]).filter(r=>r.employee===me&&r.date===t);
+  // Today's figure counts only the hours that fell on TODAY. Two kinds of entry
+  // can contribute: one starting today (up to midnight) and one that began
+  // YESTERDAY and ran past midnight into today \u2014 which is why the source is
+  // every entry of this person, not only the ones dated today.
+  const mineAll=(state.daily||[]).filter(r=>r.employee===me);
+  const hrs=hoursInRange(mineAll, t, t);
+  const r=_dashRange();
+  const mineRange=rowsInRange((state.daily||[]).filter(x=>x.employee===me), r.from, r.to);
+  const rangeHrs=mineRange.reduce((s,x)=>s+Number(x.duration||0),0);   // trimmed at midnight
+  let open=0;
+  try{ if(typeof buildWorkItems==="function")
+    open=buildWorkItems((state.daily||[]).filter(x=>x.employee===me)).filter(w=>!w.closed).length; }catch(e){}
+  const uid=state.profile&&state.profile.uid;
+  const tasks=(state.tasks||[]).filter(x=>x.assignedToUid===uid&&x.status==="pending").length;
+  return `<div class="card" style="border-left:4px solid #2E5FA3">
+    <div class="card-title">🎯 My day</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">
+      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:${hrs?"#2E7D32":"#C62828"}">${fmtHM(hrs)}</span><span class="dsh-ml">logged today</span></button>
+      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:#2E5FA3">${fmtHM(rangeHrs)}</span><span class="dsh-ml">this period</span></button>
+      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:${open?"#E65100":"#2E7D32"}">${open}</span><span class="dsh-ml">open work items</span></button>
+      <button class="dsh-mini" onclick="switchTab('My Tasks')"><span class="dsh-mv" style="color:${statusColor(tasks?"pending":"done")}">${tasks}</span><span class="dsh-ml">tasks pending</span></button>
+    </div>
+  </div>`;
+}
+Object.assign(window,{dashAlerts,dashFieldToday,dashProjectHealth,dashProblemDevices,dashMyDay,_dashRange,_prevRange,_trendChip,_sparkline,_dailySeries,_inRange});
+
+// Tapping a person opens the Daily Log filtered to them — and lands on the
+// entries list, not the blank "add entry" form.
+// Open ONE work item: filter the log to exactly the entries that make up that
+// job, so tapping a stalled row lands on the job itself, not a generic list.
+// Clear every jump-filter so a plain navigation never lands on a stale view
+window.dashClearJumps=function(){
+  window._logEmpFilter=""; window._logProjFilter=""; window._logWiIds=null; window._logWiLabel="";
+};
+window.dashOpenWorkItem=function(key){
+  const w=(window._staleWI||[]).find(x=>x.key===key);
+  if(!w) return switchTab("Daily Log");
+  window._logWiIds   = w.entries.map(e=>e.id).filter(Boolean);
+  window._logWiLabel = [w.title,w.scopeLabel].filter(Boolean).join(" · ");
+  window._logEmpFilter=""; window._logProjFilter="";
+  switchTab("Daily Log");
+  setTimeout(()=>{ const el=document.getElementById("dailyListTop");
+    if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); },300);
+};
+window.dashOpenProject=function(name){
+  window._logWiIds=null;
+  window._logProjFilter=name;
+  window._logEmpFilter="";
+  switchTab("Daily Log");
+  setTimeout(()=>{ const el=document.getElementById("dailyListTop");
+    if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); },300);
+};
+window.dashOpenEmployee=function(name){
+  window._logEmpFilter=name;
+  window._logProjFilter=""; window._logWiIds=null;          // the Daily Log's own jump-filter (has its own banner + Clear)
+  switchTab("Daily Log");
+  setTimeout(()=>{                    // land on the entries, not the blank add-entry form
+    const el=document.getElementById("dailyListTop");
+    if(el) el.scrollIntoView({behavior:"smooth",block:"start"});
+  },300);
+};
+// Open the records behind a headline figure. The dashboard's own period stays
+// applied, so the list adds up to the number that was tapped.
+window.dashDrill = function(kind){
+  const tab = (kind === "overtime") ? "Overtime"
+            : (kind === "travel" || kind === "perdiem") ? "Travel"
+            : "Daily Log";
+  // Per diem is recorded ON travel entries, so the Travel tab is where it is
+  // read; the flag lets that screen lead with the per-diem column.
+  window._trvFocusPerDiem = (kind === "perdiem");
+  switchTab(tab);
+  setTimeout(()=>{
+    const el = document.getElementById(
+      kind === "overtime" ? "otListTop" :
+      (kind === "travel" || kind === "perdiem") ? "trListTop" : "dailyListTop");
+    if(el) el.scrollIntoView({behavior:"smooth", block:"start"});
+  }, 300);
+};
+
+// Stalled work items: a triage list you can actually act on
+window._showStalled=false;
+window.dashShowStalled=function(){
+  window._showStalled=!window._showStalled;
+  switchTab("Dashboard");
+  setTimeout(()=>{ const el=document.getElementById("stalledPanel");
+    if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); },260);
+};
+// Close a whole work item in one action. A job's status is the status of its
+// LATEST entry, so closing the job means closing that entry — but hunting for
+// it among twenty tickets is exactly the friction that leaves jobs open.
+window.closeWorkItem = async function(key){
+  const w=(window._staleWI||[]).find(x=>x.key===key);
+  if(!w) return;
+  const last=w.entries[w.entries.length-1];
+  if(!last) return;
+  // Prefer one of the statuses this company actually configured
+  const configured=(state.techStatuses||[]).map(s=>s.name).filter(Boolean);
+  const closer=configured.find(s=>isClosedStatus(s)) || "Closed";
+  if(!await uiConfirm(
+      `Close this work item?\n\n${w.title}\n${w.scopeLabel||""}\n\nAll ${w.entries.length} entr${w.entries.length===1?"y":"ies"} in this job are covered — its latest entry (#${last.entryNo||"—"}, ${fmtDate(last.date)}) will be set to "${closer}".`,
+      {danger:false, okText:"Close job", title:"Close work item"})) return;
+  await fbSave("daily",{...last, taskStatus:closer});
+  saveToast(`Work item closed — ${w.entries.length} entr${w.entries.length===1?"y":"ies"} ✓`);
+  render();
+};
+
+function dashStalledPanel(){
+  if(!window._showStalled) return "";
+  const list=window._staleWI||[];
+  const t=today();
+  const days=d=>Math.round((new Date(t)-new Date(d))/864e5);
+  return `<div class="card" id="stalledPanel" style="border-left:4px solid #E65100">
+    <div class="dsh-head">
+      <span class="dsh-h1">🧵 Stalled work items</span>
+      <button class="btn btn-sm btn-secondary" onclick="window._showStalled=false;render()">Hide</button>
+    </div>
+    <div class="dsh-h2">Open jobs with no visit for 14+ days. Entries group into one job by project · area · site · device · category — closing a job covers every entry inside it. Rows that differ in any of those are separate jobs.</div>
+    ${list.length?`<div style="display:grid;gap:7px;margin-top:9px">
+      ${list.slice(0,25).map(w=>`<div class="dsh-row" style="cursor:default">
+        <span class="dsh-dot" style="background:var(--warn)"></span>
+        <span style="flex:1;min-width:0;cursor:pointer" onclick="dashOpenWorkItem(${jsArg(w.key)})">
+          <span style="font-weight:700;font-size:var(--f-lg);color:var(--text)">${escapeHtml(w.title)}</span>
+          <span style="display:block;font-size:var(--f-sm);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(w.scopeLabel||"—")} · ${escapeHtml(w.status)}</span>
+          <span style="display:block;font-size:var(--f-2xs);color:var(--muted);margin-top:2px">${w.entries.length} entr${w.entries.length===1?"y":"ies"} · idle ${days(w.lastDate)}d · last ${fmtDate(w.lastDate)}</span>
+        </span>
+        <button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700;white-space:nowrap;flex:0 0 auto" onclick="closeWorkItem(${jsArg(w.key)})">✓ Close job</button>
+      </div>`).join("")}
+    </div>${list.length>25?`<div style="font-size:11px;color:var(--muted);margin-top:7px">Showing the 25 longest-idle of ${list.length}.</div>`:""}`
+    :`<div class="empty empty2" style="margin-top:8px"><span class="e-ic">✅</span><div class="e-t">Nothing stalled</div><div class="e-m">Every open job has been visited recently</div></div>`}
+  </div>`;
+}
+// ① Filters now lives in Logs as its own tab
+function renderFiltersTab(){
+  if(isEmployee()) return `<div class="card"><div class="empty">Filters are managed by your administrator.</div></div>`;
+  return `<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;padding:16px">
+      <div style="font-family:'DM Serif Display',serif;font-size:18px">🔎 Filters</div>
+      <div style="font-size:11px;opacity:.85">Applies across the Dashboard, Logs, Reports and Analytics</div>
+    </div>` + renderEmployeeFilterUI("Filters");
+}
+Object.assign(window,{renderFiltersTab,dashStalledPanel});
+
+function renderDashboard(){
+  const s=summary();
+  const tHrs=s.reduce((a,b)=>a+b.total,0);
+  const tOT=s.reduce((a,b)=>a+b.ot,0);
+  const tTr=s.reduce((a,b)=>a+b.tDays,0);
+  const tPD=s.reduce((a,b)=>a+b.pd,0);
+
+  // Export button at the top
+  // The period and every filter now live centrally: the header pill (shown on
+  // ALL tabs) and Logs → Filters. The dashboard carries figures, not chrome.
+  const exportBar = '';
+
+  const dT={};
+  state.departments.forEach(d=>{
+    dT[d.name] = s.reduce((acc,r)=>acc+(r.byDept[d.name]||0), 0);
+  });
+
+  // ── "Your day" command center ──
+  const _hr=new Date().getHours();
+  const _greet=_hr<12?"Good morning":_hr<17?"Good afternoon":"Good evening";
+  const _gIcon=_hr<12?"☀️":_hr<17?"🌤️":"🌙";
+  const _fname=((state.profile&&(state.profile.name||state.profile.employeeName))||"").split(" ")[0];
+  const _acts=[];
+  try{ if(isAdmin()&&typeof pmStatusCounts==="function"){ const pc=pmStatusCounts();
+    if(pc.overdue+pc.soon>0) _acts.push({ic:"🛠️",t:`${pc.overdue+pc.soon} maintenance task${pc.overdue+pc.soon>1?"s":""} due`,m:pc.overdue?`${pc.overdue} overdue`:"within 7 days",go:"Maintenance",c:pc.overdue?statusColor("overdue"):"#E65100"}); } }catch(e){}
+  try{ if(!isEmployee()&&typeof slaOpenRisk==="function"){ const _sr=slaOpenRisk(); const risk=_sr.breached+_sr.atRisk;
+    if(risk>0) _acts.push({ic:"⏱",t:`${risk} request${risk>1?"s":""} need attention`,m:"SLA at risk or breached",go:"Requests",c:"#C62828"}); } }catch(e){}
+  try{ const me=state.profile&&state.profile.uid;
+    const myT=(state.tasks||[]).filter(t=>t.assignedToUid===me&&t.status==="pending").length;
+    if(myT>0) _acts.push({ic:"📋",t:`${myT} task${myT>1?"s":""} awaiting your confirmation`,m:"Assigned to you",go:"My Tasks",c:"#2E5FA3"}); }catch(e){}
+  try{ if(isAdmin()){ const init=(typeof reqInitialStatus==="function")?reqInitialStatus():"new";
+    const nw=(state.clientRequests||[]).filter(r=>(r.status||init)===init).length;
+    if(nw>0) _acts.push({ic:"📨",t:`${nw} new client request${nw>1?"s":""}`,m:"Not yet reviewed",go:"Requests",c:"#6A1B9A"}); } }catch(e){}
+  try{ if(typeof dashAlerts==="function") dashAlerts().forEach(a=>_acts.push(a)); }catch(e){}
+  try{ if(isAdmin()||isHR()){
+    const pv=visibleRows(state.daily||[]).filter(r=>isPendingAppr(r)&&canApprove(r)).length;
+    if(pv) _acts.push({ic:"✅",t:`${pv} entr${pv===1?"y":"ies"} awaiting your approval`,
+      m:"Review them before they reach payroll reports",go:"Approvals",c:"#2E7D32"});
+  } }catch(e){}
+  // v284: Data health on the dashboard — the same check, period and people as
+  // the HR Report's Data health view, one tap away from it.
+  try{ if(isHR() && typeof dataHealthIssues==="function"){
+    const _dhx=dataHealthIssues(), _bad=_dhx.filter(x=>x.sev==="bad").length;
+    if(_dhx.length) _acts.push({ic:"\u{1FA7A}", t:`${_dhx.length} record${_dhx.length>1?"s":""} to check in Data health`,
+      m:_bad?`${_bad} must be fixed before the HR report is final`:"Missing project codes or times",
+      fn:"openDataHealth()", c:_bad?"var(--danger)":"var(--warn)"});
+  } }catch(e){}
+  // v288: evaluations to approve, to finish, to fill in or to sign
+  try{ if(typeof evDashActs==="function") evDashActs().forEach(a=>_acts.push(a)); }catch(e){}
+  const hero=`<div class="card day-hero">
+    <div class="dh-top">
+      <div><div class="dh-greet">${_greet}${_fname?`, ${escapeHtml(_fname)}`:""} ${_gIcon}</div>
+      <div class="dh-date">${new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div></div>
+      <div class="dh-badge ${_acts.length?"warm":"calm"}">${_acts.length?`<span class="cnt" data-v="${_acts.length}" data-fmt="int">0</span> need${_acts.length===1?"s":""} you`:"✅ All clear"}</div>
+    </div>
+    ${_acts.length?`<div class="dh-acts">${_acts.map(a=>`<button class="dh-act" style="border-left-color:${a.c}" onclick="${a.fn?a.fn:`switchTab('${a.go}')`}">
+      <span class="dh-ic">${a.ic}</span><span class="dh-body"><span class="dh-t">${a.t}</span><span class="dh-m">${a.m}</span></span><span class="dh-go">›</span></button>`).join("")}</div>`
+    :`<div class="dh-clear">Nothing is waiting on you right now — enjoy the calm ${_gIcon}</div>`}
+  </div>`;
+
+  // ── period-over-period comparison for every headline figure ──
+  const _R=_dashRange(), _P=_prevRange();
+  // v287: the roster plus everyone with entries, the same people the totals count
+  const _emps=(typeof visibleEmployees==="function")?visibleEmployees(namesWithRecords([state.daily,state.overtime,state.travel,state.leaves])).filter(Boolean):[];
+  const _empSet=new Set(_emps);
+  const _mine=(rows)=>_emps.length?(rows||[]).filter(x=>_empSet.has(x.employee)):(rows||[]);
+  // Hours are summed through daySegments so a night shift contributes only the
+// part that actually fell inside the period. Every OTHER field keeps the plain
+// sum \u2014 a travel day or a per-diem is not divisible by a clock.
+const _sum=(rows,f,rg)=>{
+  if(!rg) return null;
+  const mine = _mine(rows);
+  if((f === "duration" || f === "hours") && typeof hoursInRange === "function") return hoursInRange(mine, rg.from, rg.to, f);
+  return mine.filter(x=>_inRange(x.date,rg)).reduce((s,x)=>s+Number(x[f]||0),0);
+};
+  const _pHrs=_sum(state.daily,"duration",_P);
+  const _pOT =_sum(state.overtime,"hours",_P)||_sum(state.overtime,"duration",_P);
+  const _pTr =_sum(state.travel,"days",_P);
+  const _pPD =_sum(state.travel,"perDiem",_P);
+  // Each headline figure opens the records behind it. A number a manager cannot
+  // drill into is a number they must take on trust, and "447 hours" raises the
+  // question "whose, and on what" every single time.
+  const _kpi=(accent,label,val,fmt,sub,prev,cur,series,go)=>`
+    <div class="kpi" style="--accent:${accent};${go?"cursor:pointer":""}"
+         ${go?`onclick="dashDrill(${jsArg(go)})" title="Tap to see the entries behind this figure"`:""}>
+      <div class="kpi-label">${label}${go?` <span style="opacity:.5;font-weight:400">\u203A</span>`:""}</div>
+      <div class="kpi-value"><span class="cnt" data-v="${val}" data-fmt="${fmt}">${fmt==="hm"?"0:00":"0"}</span></div>
+      <div class="kpi-sub">${sub} ${_trendChip(cur,prev)}</div>
+      ${_sparkline(series,accent)}
+    </div>`;
+  let h = (typeof partialDataNotice==="function"?partialDataNotice():"") + hero + exportBar + (isEmployee()&&typeof dashMyDay==="function"?dashMyDay():"") + `<div class="kpi-grid">
+    ${_kpi(dataColor("hours"),"Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(state.daily),"duration",_R),'daily')}
+    ${_kpi(dataColor("ot"),"Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(state.overtime),"hours",_R),'overtime')}
+    ${_kpi(dataColor("travel"),"Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(state.travel),"days",_R),'travel')}
+    ${_kpi(dataColor("perdiem"),"Per Diem",tPD,"money","IQD total",_pPD,tPD,_dailySeries(_mine(state.travel),"perDiem",_R),'perdiem')}
+  </div>`;
+  // ── the operational picture, above the historical charts ──
+  if(!isEmployee()){
+    try{ // Health sits high on the page on purpose: "can we pay the wages" outranks
+  // "how many hours were logged", and a figure nobody scrolls to is a figure
+  // nobody acts on.
+  // Directly after the greeting, before the operational panels: money is the
+  // first question an owner asks and it should not be scrolled to.
+  // Every block is built exactly as before; only the sequence is chosen.
+  const B={
+    money  : (typeof renderHealthCard==="function"?renderHealthCard():"")
+           + (typeof renderHealth==="function"?renderHealth():""),
+    stalled: dashStalledPanel(),
+    field  : dashFieldToday(),
+    projects: dashProjectHealth(),
+    devices: dashProblemDevices()
+  };
+  // Ordered by the first question each role actually asks on opening the app.
+  const ORDER = isAdmin()               ? ["money","stalled","field","projects","devices"]
+              : (typeof isHR==="function" && isHR())
+                                        ? ["field","stalled","money","projects","devices"]
+              : isSupport()             ? ["stalled","field","projects","devices","money"]
+              :                           ["field","stalled","projects","devices","money"];
+  h += ORDER.map(k=>B[k]||"").join(""); }catch(e){ console.error("dash blocks",e); }
+  }
+
+  if(!isEmployee()){
+    h+=`<div class="card"><div class="card-title">Employee Hours Distribution</div>
+      <div class="donut-container">
+        ${donutSVG(s.map((r,i)=>({label:r.emp.split(" ")[0],value:r.total,color:EMP_COLORS[i%EMP_COLORS.length]})),tHrs)}
+        <div class="donut-legend">
+          ${s.map((r,i)=>`<div class="donut-leg-item">
+            <span class="donut-leg-swatch" style="background:${EMP_COLORS[i%EMP_COLORS.length]}"></span>
+            <span class="donut-leg-name">${escapeHtml(r.emp)}</span>
+            <span class="donut-leg-val">${fmtHM(r.total)}</span>
+            <span class="donut-leg-pct">${tHrs>0?((r.total/tHrs)*100).toFixed(1):"0.0"}%</span>
+          </div>`).join("")}
+        </div></div></div>`;
+  }
+
+  h+=`<div class="card"><div class="card-title">Department Performance</div>`;
+  const allDepts = state.departments;
+  if(allDepts.length === 0){
+    h+=`<div class="empty">No departments configured. ${isHR()?'<br>Go to <strong>Departments</strong> tab to add departments.':''}</div>`;
+  } else {
+    allDepts.forEach(dept=>{
+      const tot = s.reduce((acc,r)=>acc+(r.byDept[dept.name]||0), 0);
+      const mx = Math.max(...s.map(r=>r.byDept[dept.name]||0), 0.01);
+      h+=`<div class="dept-block" style="border:1px solid var(--line)">
+        <div class="dept-head" style="background:linear-gradient(135deg,${dept.color},${dept.color}DD)"><h3>${escapeHtml(dept.name)}</h3><span class="total">${fmtHM(tot)}</span></div>
+        <div class="dept-body">
+          ${s.map(r=>{
+            const hrs = r.byDept[dept.name] || 0;
+            const pct = tot>0 ? (hrs/tot*100) : 0;
+            const bw = hrs/mx*100;
+            return `<div class="dept-row">
+              <span class="name">${escapeHtml(r.emp)}</span>
+              <span class="hrs">${fmtHM(hrs)}</span>
+              <span class="pct">${pct.toFixed(1)}%</span>
+              <div class="bar-container"><div class="bar-fill" style="width:${bw}%;background:${dept.color}"></div></div></div>`;
+          }).join("")}
+        </div></div>`;
+    });
+  }
+  h+=`</div>`;
+
+  // "Export Data" card removed — all exports are in Reports / HR Report tabs
+  // (employees see them only when granted 📊 View Reports by the admin).
+
+  return h;
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  DAILY LOG
+// ═══════════════════════════════════════════════════════════════════════
+// ── Daily Log AUTO-DRAFT: never lose a half-filled entry again ──
+// Event-driven (no timers): every input/change while on Daily Log persists
+// the form locally; restored automatically after any reload/crash.
+const DAILY_DRAFT_KEY='girek-draft-daily-v1';
+let _draftTimer=null;
+// v332: when photos make a draft too big, drop them from every project's and
+// code's tab too, or the slimmer copy is still too big and nothing is kept.
+function _dlDraftNoImages(o){
+  const {resolutionImages, ...rest} = o || {};
+  if(rest.projRes && typeof rest.projRes === "object"){
+    const pr = {};
+    Object.keys(rest.projRes).forEach(k => { const {resolutionImages:_x, ...r} = rest.projRes[k] || {}; pr[k] = r; });
+    rest.projRes = pr;
+  }
+  return rest;
+}
+function saveDailyDraft(){
+  try{
+    if(window._draftSuspend) return;
+    if(state.tab!=="Daily Log" || !dailyForm || dailyEditId) return;
+    _dlParkDraft();                       // an older draft is set aside before this one is written
+    const meta = {_draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""};
+    localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify({...dailyForm, ...meta}));
+    window._dlDraftMine = true;
+  }catch(e){
+    // Quota (photos too large): keep the text fields at least
+    try{ const rest=_dlDraftNoImages(dailyForm); rest._imagesDropped=true;
+         rest._draftAt=Date.now(); rest._draftUid=(state.profile&&state.profile.uid)||"";
+         localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(rest)); window._dlDraftMine = true; }catch(_){}
+  }
+}
+function scheduleDailyDraft(){ clearTimeout(_draftTimer); _draftTimer=setTimeout(saveDailyDraft, 700); }
+function loadDailyDraft(){
+  try{ const s=localStorage.getItem(DAILY_DRAFT_KEY); return s?JSON.parse(s):null; }catch(e){ return null; }
+}
+// ── v278: the app opens on an EMPTY form ──
+// A draft left from an earlier visit (a half-written entry, or the task carried
+// by "Save & Add for Another Employee") used to fill the form by itself the
+// next time the app opened. It is now set aside when the app opens, and the
+// form offers it — Restore or Discard — instead of filling it in. Within the
+// same session nothing changes: the form keeps what is being typed.
+const DAILY_DRAFT_PENDING_KEY='girek-draft-daily-pending-v1';
+function _dlDraftMeta(d){ if(d){ delete d._draftAt; delete d._draftUid; } return d; }
+function _dlPendingDraft(){
+  try{
+    const s=localStorage.getItem(DAILY_DRAFT_PENDING_KEY); if(!s) return null;
+    const d=JSON.parse(s);
+    const me=(state.profile&&state.profile.uid)||"";
+    if(d && d._draftUid && me && d._draftUid!==me) return null;   // another person's, on a shared device
+    return d;
+  }catch(e){ return null; }
+}
+function _dlDropPending(){ try{ localStorage.removeItem(DAILY_DRAFT_PENDING_KEY); }catch(e){} }
+function _dlStorePending(d){
+  const s=JSON.stringify(d);
+  try{ localStorage.setItem(DAILY_DRAFT_PENDING_KEY, s); return true; }
+  catch(e){
+    try{ const rest=_dlDraftNoImages(d); rest._imagesDropped=true; localStorage.setItem(DAILY_DRAFT_PENDING_KEY, JSON.stringify(rest)); return true; }
+    catch(_){ return false; }
+  }
+}
+// Once per app session: a draft not written in this session is parked.
+function _dlParkDraft(){
+  if(window._dlParked) return;
+  window._dlParked = true;
+  try{
+    const d=loadDailyDraft();
+    if(!d) return;
+    if(_dlFormHasContent(d)){
+      try{ localStorage.removeItem(DAILY_DRAFT_KEY); }catch(_){}
+      if(!_dlStorePending(d)) localStorage.setItem(DAILY_DRAFT_KEY, JSON.stringify(d));   // never lose it
+    } else {
+      localStorage.removeItem(DAILY_DRAFT_KEY);    // an empty form is not worth offering
+    }
+  }catch(e){}
+}
+// Set the form on screen aside (kept, and offered back) — used when another
+// screen opens a fresh entry for a job.
+function _dlSetAside(f){
+  if(!f || !_dlFormHasContent(f)) return false;
+  return _dlStorePending({...f, _draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""});
+}
+// Anything worth keeping on the form? The date and (for an employee) their own
+// name are filled by the app itself, so they do not count.
+function _dlFormHasContent(f){
+  if(!f) return false;
+  const t = v => String(v||"").trim();
+  return projectList(f).length > 0 || placeList(f,"location").length > 0 || placeList(f,"area").length > 0 ||
+    placeList(f,"site").length > 0 || !!t(f.start) || !!t(f.end) || !!t(f.resolutionText) ||
+    (f.resolutionImages||[]).length > 0 || !!t(f.workType) || !!t(f.taskStatus) || !!t(f.taskCategory) ||
+    !!t(f.notes) || !!t(f.projectCode) || !!t(f.deviceSerial) || !!f.requestId || !!f.taskId || !!t(f.threadId) ||
+    Object.values(f.projBlocks || {}).some(b => b && Array.isArray(b.codes) && b.codes.length > 0) ||
+    (Array.isArray(f.partsUsed) && f.partsUsed.some(l => l && (t(l.name) || t(l.code))));
+}
+function _dlDraftBanner(){
+  if(dailyEditId) return "";
+  const d=_dlPendingDraft();
+  if(!d) return "";
+  const at=d._draftAt ? new Date(d._draftAt) : null;
+  const when=(at && !isNaN(at.getTime()))
+    ? `${fmtDate(`${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`)} ${String(at.getHours()).padStart(2,"0")}:${String(at.getMinutes()).padStart(2,"0")}`
+    : (d.date ? fmtDate(d.date) : "");
+  const txt=String(d.resolutionText||"").trim();
+  const what=[projectList(d).join(", "), placeList(d,"site")[0] || placeList(d,"area")[0], d.employee,
+              txt ? (txt.length > 40 ? txt.slice(0,40) + "\u2026" : txt) : ""].filter(Boolean).join(" \u00B7 ");
+  return `<div class="dl-draft">
+    <div class="dl-draft-t">\u{1F4DD} Unsaved entry${when ? ` \u00B7 <b>${escapeHtml(when)}</b>` : ""}</div>
+    ${what ? `<div class="dl-draft-s">${escapeHtml(what)}</div>` : ""}
+    <div class="dl-draft-a">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="dlDraftRestore()">\u21A9 Restore</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="dlDraftDiscard()">Discard</button>
+    </div>
+  </div>`;
+}
+window.dlDraftRestore = async function(){
+  const d=_dlPendingDraft();
+  if(!d){ render(); return; }
+  if(dailyEditId) return toast("Finish or cancel the entry you are editing first");
+  if(dailyForm && _dlFormHasContent(dailyForm) &&
+     !(await uiConfirm("Restore the unsaved entry?\n\nIt replaces what is on the form now.", {okText:"Restore", danger:false}))) return;
+  const dropped=!!d._imagesDropped; delete d._imagesDropped;
+  dailyForm=_dlDraftMeta(d);
+  _dlDropPending();
+  window._draftToastShown=true;
+  saveDailyDraft();
+  render();
+  toast(dropped ? "Draft restored (photos need re-attaching) \u2713" : "Draft restored \u2713");
+};
+window.dlDraftDiscard = async function(){
+  const d=_dlPendingDraft();
+  const heavy=d && (String(d.resolutionText||"").trim().length >= 10 || (d.resolutionImages||[]).length > 0);
+  if(heavy && !(await uiConfirm("Discard the unsaved entry?\n\nIts description and photos are lost.", {okText:"Discard", danger:true}))) return;
+  _dlDropPending();
+  render();
+  toast("Discarded");
+};
+// Empty the form being written (a new entry only).
+window.dlClearForm = async function(){
+  const f=dailyForm; if(!f || dailyEditId) return;
+  const heavy=String(f.resolutionText||"").trim().length >= 10 || (f.resolutionImages||[]).length > 0;
+  if(heavy && !(await uiConfirm("Clear this entry?\n\nIts description and photos are lost.", {okText:"Clear", danger:true}))) return;
+  clearDailyDraft();
+  dailyForm=null; window._devEdit=null;
+  render();
+  window.scrollTo({top:0, behavior:'smooth'});
+};
+function clearDailyDraft(){
+  clearTimeout(_draftTimer); _draftTimer=null;   // cancel any pending write (race fix)
+  window._draftSuspend=true;                     // ignore input/change events fired by the re-render
+  setTimeout(()=>{window._draftSuspend=false;},900);
+  try{ localStorage.removeItem(DAILY_DRAFT_KEY); }catch(e){}
+}
+document.addEventListener('input',  ()=>{ if(state.tab==="Daily Log" && !window._draftSuspend) scheduleDailyDraft(); });
+document.addEventListener('change', ()=>{ if(state.tab==="Daily Log" && !window._draftSuspend) scheduleDailyDraft(); });
+window.addEventListener('beforeunload', saveDailyDraft);
+
+// Link this entry to an existing open work item. If that item is only held
+// together by its signature (legacy), we mint a real threadId and stamp it on
+// every entry of the item — so the chain survives any later reclassification.
+// v321: the tap answers at once. The card switches to "continuing" and says so
+// before anything is written; the older entries are stamped afterwards, all
+// together, so a slow connection no longer leaves the button looking dead
+// while three or four writes run one after another. A write that fails says
+// so plainly, and Save stamps what is still missing.
+window.dailyLinkThread=async function(key){
+  if(!dailyForm) return;
+  const open=openWorkItemsFor(dailyForm);
+  const w=open.find(x=>x.key===key);
+  if(!w){ toast("\u26a0 That work item has changed \u2014 the list is refreshed, tap it again"); render(); return; }
+  let tid=w.entries.map(e=>e.threadId).find(Boolean);
+  const todo=w.entries.filter(e=>!e.threadId);
+  if(!tid) tid="wi_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  dailyForm.threadId=tid;
+  if(!dailyForm.taskCategory)    dailyForm.taskCategory=w.taskCategory||"";
+  if(!dailyForm.taskSubcategory) dailyForm.taskSubcategory=w.taskSubcategory||"";
+  dailyForm._wiStamp=todo.map(e=>e.id).filter(Boolean);
+  toast(`\u{1F9F5} Linked \u2014 visit #${w.visits+1} of this work item`);
+  render();
+  if(todo.length) await _dlStampThread(tid, dailyForm._wiStamp);
+};
+// Put the thread id on the entries that are still missing it. Returns true
+// when every one is done; leaves the rest on the form for the next try.
+async function _dlStampThread(tid, ids){
+  ids=(ids||[]).filter(Boolean);
+  if(!tid || !ids.length) return true;
+  const rows=ids.map(id=>(state.daily||[]).find(r=>r.id===id)).filter(r=>r && r.threadId!==tid);
+  const res=await Promise.all(rows.map(r=>fbSave("daily",{...r,threadId:tid}).then(h=>!!h,()=>false)));
+  const left=rows.filter((r,i)=>!res[i]).map(r=>r.id);
+  if(dailyForm && dailyForm.threadId===tid) dailyForm._wiStamp=left;
+  if(left.length) toast(`\u26a0 ${left.length} earlier entr${left.length===1?"y":"ies"} of this work item could not be linked yet \u2014 Save tries again`);
+  return !left.length;
+}
+window._dlStampThread=_dlStampThread;
+window.dailyUnlinkThread=function(){ dailyForm.threadId=""; dailyForm._wiStamp=[]; toast("Starting a NEW work item"); render(); };
+
+// ═══ DAILY LOG — FASTER, TRUER ENTRY (v277) ═════════════════════════════
+// Six things a field engineer does every day, made one tap each:
+//   ▶ Now / ■ Now  — the real arrival and leaving time, with the phone's fix;
+//   ↺ Same as last — project, place, device and classification of the last entry;
+//   📍 Detect site — the registered site the phone is standing in;
+//   🔗 For a request or task — fills the place and moves the request / task on;
+//   overlapping hours are stopped before they are counted twice;
+//   optional blocks fold away on a phone.
+function _dlIsCompact(){ return (window.innerWidth || 1024) < 761; }
+// Equal start and end (08:00 → 08:00): the form shows no duration, but the
+// overnight rule would have saved it as a 24-hour shift. Never saved as is.
+// Did this save change what a linked request / task should know? Always yes
+// for a new entry; for an edit, only when the status or the link changed.
+function _dlLinkChanged(prev, rec){
+  if(!prev) return true;
+  return String(prev.taskStatus||"") !== String(rec.taskStatus||"") ||
+         String(prev.requestId||"") !== String(rec.requestId||"") ||
+         String(prev.taskId||"") !== String(rec.taskId||"");
+}
+// "Request: NVR offline" — what a linked entry was for, in the Daily Log list.
+function _dlLinkLabel(r){
+  const req = r.requestId ? (state.clientRequests||[]).find(x=>x.id===r.requestId) : null;
+  if(req) return "Request: " + (req.title || "client request");
+  const t = r.taskId ? (state.tasks||[]).find(x=>x.id===r.taskId) : null;
+  if(t) return "Task: " + (t.title || "task");
+  return r.requestId ? "Client request" : "Task";
+}
+// The job this entry continues (its thread), built from the very entries the
+// Board reads — the column shown in the form is the Board's column.
+function _dlCurrentJob(){
+  const f = dailyForm;
+  if(!f || !f.threadId) return null;
+  const scope = (state.daily||[]).filter(e => e && e.threadId === f.threadId && e.id !== dailyEditId);
+  if(!scope.length) return null;
+  return buildWorkItems(scope).find(w => w.key === f.threadId) || null;
+}
+function _dlBoardLine(w){
+  if(!w) return "";
+  if(w.unclassified) return "\u{1F5C2}\uFE0F Not on the Board yet \u2014 its visits carry no Task Status. The status you pick below puts it there.";
+  return `\u{1F5C2}\uFE0F On the Board now: <b>${escapeHtml(w.status)}</b>${w.moved ? " (moved there on the Board)" : ""} \u2014 the Task Status of this visit becomes its new column.`;
+}
+function _dlSameTime(f){
+  const a = _hm2min(f && f.start), b = _hm2min(f && f.end);
+  return a != null && b != null && a === b;
+}
+function _dlHM(d){ return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
+
+// One-tap arrival / leaving stamp. The time is set at once; the GPS fix
+// follows in the background and is kept only if nothing changed meanwhile.
+window.dlStampNow = async function(which){
+  const f = dailyForm; if(!f) return;
+  const d = appNow(), iso = d.toISOString(), hm = _dlHM(d);
+  const stampKey = which === "start" ? "arrivedAt" : "finishedAt";
+  const gpsKey   = which === "start" ? "arrivalGps" : "finishGps";
+  if(which === "start"){
+    f.start = hm;
+    if(f.dateAuto !== false) f.date = today();       // a visit is logged on the day it starts
+  } else {
+    f.end = hm;
+    if(_dlSameTime(f)) toast("\u26A0 That is the same minute as the start \u2014 adjust the start or end before saving");
+  }
+  f[stampKey] = iso; delete f[gpsKey];
+  window._dlLocating = window._dlLocating || {};
+  window._dlLocating[which] = true;
+  saveDailyDraft(); render();
+  let g = null;
+  try{ g = await captureGPS(); }catch(e){ g = {denied:true, reason:"Location unavailable"}; }
+  window._dlLocating[which] = false;
+  if(dailyForm !== f || f[stampKey] !== iso){ render(); return; }   // saved, discarded or re-stamped
+  f[gpsKey] = g.denied ? {denied: g.reason || "Location unavailable"}
+                       : {lat:g.lat, lng:g.lng, acc:g.accuracy||0};
+  saveDailyDraft(); render();
+};
+function _dlStampLine(which){
+  const f = dailyForm || {};
+  const at = which === "start" ? f.arrivedAt : f.finishedAt;
+  if(!at) return "";
+  const d = new Date(at); if(isNaN(d.getTime())) return "";
+  const g = which === "start" ? f.arrivalGps : f.finishGps;
+  const loc = (window._dlLocating && window._dlLocating[which]) ? "\u{1F4E1} locating…"
+            : !g ? "" : g.denied ? "no GPS fix" : `\u{1F4CD} ±${Math.round(g.acc||0)} m`;
+  return `<div class="dl-stamp">${which === "start" ? "Arrived" : "Left"} ${escapeHtml(_dlHM(d))}${loc ? " · " + loc : ""}</div>`;
+}
+
+// The person's most recent entry — what "Same as last" copies from.
+let _dlLastMemo = null;
+function _dlLastEntryOf(emp){
+  emp = String(emp || "").trim();
+  if(!emp) return null;
+  const src = state.daily || [];
+  if(_dlLastMemo && _dlLastMemo.src === src && _dlLastMemo.emp === emp) return _dlLastMemo.r;
+  let best = null, bk = "";
+  for(const r of src){
+    if(!r || (r.employee || "") !== emp) continue;
+    const k = `${r.date||""}|${String(r.start||"").padStart(5,"0")}|${String(r.entryNo||0).padStart(7,"0")}`;
+    if(k > bk){ bk = k; best = r; }
+  }
+  _dlLastMemo = {src, emp, r:best};
+  return best;
+}
+window.dlRepeatLast = function(){
+  const f = dailyForm; if(!f) return;
+  const last = _dlLastEntryOf(f.employee);
+  if(!last) return toast("No earlier entry for " + (f.employee || "this person"));
+  const known = new Set((state.projects||[]).map(p=>(p.name||"").trim()));
+  const plist = projectList(last).filter(p => known.has(p));
+  if(plist.length){
+    setProjects(f, plist);
+    delete f.projBlocks; delete f.codeList; delete f.codeAlloc; delete f._codeTyped;   // v334: built again below
+    if(typeof resSyncProjects === "function") resSyncProjects(f);
+  }
+  f.projectCode = plist.length === 1 ? (last.projectCode || "") : "";
+  f.pmFinal = false;
+  setPlaces(f, "location", placeList(last, "location"));
+  setPlaces(f, "area", placeList(last, "area"));
+  setPlaces(f, "site", placeList(last, "site"));
+  if(projectList(f).length > 1){ dlpSync(f); if(typeof resSyncProjects === "function") resSyncProjects(f); }
+  else if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+  _dlSetDevice(f, last.deviceSerial);
+  f.workType = last.workType || "";
+  f.taskCategory = last.taskCategory || "";
+  f.taskSubcategory = last.taskSubcategory || "";
+  saveDailyDraft(); render();
+  saveToast(`↺ Copied from ${last.entryNo ? formatEntryNo(last.entryNo) : fmtDate(last.date)} — now the times, description and photos`);
+};
+
+// Sites with coordinates, across every project: what "Detect site" searches.
+let _dlFenceMemo = null;
+function _dlFences(){
+  const src = state.projects || [];
+  if(_dlFenceMemo && _dlFenceMemo.src === src) return _dlFenceMemo.out;
+  const out = [];
+  src.forEach(p => {
+    const pn = (p.name || "").trim(); if(!pn) return;
+    (typeof getProjectAreas === "function" ? getProjectAreas(p) : (p.areas||[])).filter(a => a && a.active !== false).forEach(a => {
+      (a.sites || []).filter(x => x && x.active !== false).forEach(x => {
+        if(x.lat == null || x.lng == null || x.lat === "" || x.lng === "") return;
+        const lat = Number(x.lat), lng = Number(x.lng);
+        if(!isFinite(lat) || !isFinite(lng)) return;
+        out.push({project:pn, area:a.name, site:(x.name||"").trim(), lat, lng,
+                  radius:Number(x.radius) || (typeof GEO_DEFAULT_RADIUS === "number" ? GEO_DEFAULT_RADIUS : 150)});
+      });
+    });
+  });
+  _dlFenceMemo = {src, out};
+  return out;
+}
+// Set the device only when the form can show it: a device of this project at
+// the chosen site, for someone allowed to track devices. A reference nobody can
+// see or clear would ride along silently into the entry and the device record.
+function _dlSetDevice(f, serial){
+  serial = String(serial || "").trim();
+  const dp = _dlDevPlace(f), site = dp.site;
+  const perms = getEmpPermissions(f.employee || (state.profile && state.profile.employeeName) || "");
+  const ok = !!serial && !!site && (isAdmin() || perms.deviceTracking) &&
+    (state.devices||[]).some(d => (d.project||"") === dp.project && (d.site||"") === site && d.serialNumber === serial);
+  f.deviceSerial = ok ? serial : "";
+  if(ok && typeof window._loadDeviceEdit === "function") window._loadDeviceEdit(serial);
+  else window._devEdit = null;
+  return ok;
+}
+function _dlDist(m){ return m >= 1000 ? (m/1000).toFixed(1) + " km" : Math.round(m) + " m"; }
+window.dlDetectSite = async function(){
+  const f = dailyForm; if(!f) return;
+  const fences = _dlFences();
+  if(!fences.length) return toast("No site has coordinates yet — add them under Projects → Sites");
+  toast("\u{1F4E1} Finding your location…");
+  const g = await captureGPS();
+  if(g.denied) return toast("⚠ " + (g.reason || "Location unavailable"));
+  if(dailyForm !== f) return;
+  let best = null;
+  fences.forEach(x => {
+    const m = geoDistanceM(g.lat, g.lng, x.lat, x.lng);
+    // inside a fence beats outside; among those, the nearer edge wins
+    const score = m <= x.radius ? m / Math.max(1, x.radius) : 1 + m;
+    if(!best || score < best.score) best = {...x, m, score};
+  });
+  if(!best) return;
+  if(best.m > best.radius) return toast(`\u{1F4CD} No registered site here — nearest is ${best.site} (${_dlDist(best.m)} away)`);
+  _dlSetSingleProject(f, best.project);
+  setPlaces(f, "area", [best.area]);
+  setPlaces(f, "site", [best.site]);
+  saveDailyDraft(); render();
+  saveToast(`\u{1F4CD} ${best.project} › ${best.area} › ${best.site} (${best.m} m)`);
+};
+// One project, chosen programmatically, with what hung off the old choice
+// dropped — the same cleanup the project picker does by hand.
+function _dlSetSingleProject(f, name){
+  const cur = projectList(f);
+  if(cur.length === 1 && cur[0] === name) return false;
+  setProjects(f, [name]);
+  f.projectCode = ""; f.pmFinal = false;
+  delete f.projBlocks; delete f.codeList; delete f.codeAlloc; delete f._codeTyped;   // v334
+  if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+  if(typeof resSyncProjects === "function") resSyncProjects(f);
+  f.deviceSerial = ""; window._devEdit = null;
+  return true;
+}
+function _dlToolsBlock(){
+  const f = dailyForm;
+  if(dailyEditId || !f) return "";
+  const last = _dlLastEntryOf(f.employee);
+  const fences = _dlFences().length > 0;
+  if(!last && !fences) return "";
+  const lastLb = last ? [projectList(last)[0], placeList(last,"site")[0]].filter(Boolean).join(" › ") : "";
+  return `<div class="dl-tools">
+    ${last ? `<button type="button" class="dl-tool" onclick="dlRepeatLast()" title="Copy project, place, device and classification from the last entry">↺ Same as last${lastLb ? `<span>${escapeHtml(lastLb)}</span>` : ""}</button>` : ""}
+    ${fences ? `<button type="button" class="dl-tool" onclick="dlDetectSite()" title="Use this phone's location to choose the site">\u{1F4CD} Detect site</button>` : ""}
+  </div>`;
+}
+
+// ── Link a visit to a request or a task ──
+function dlLinkOptions(f){
+  // Tasks belong to the person on the entry; open requests are offered to a
+  // manager whoever the entry is for.
+  const emp = String((f && f.employee) || "").trim();
+  const me = state.profile || {};
+  const uids = new Set(emp ? ((typeof _empDirectory === "function") ? _empDirectory() : []).filter(e => e.name === emp).map(e => e.uid) : []);
+  if(emp && emp === (me.employeeName || "") && me.uid) uids.add(me.uid);
+  const byNew = (a,b) => String(b.createdAt||"").localeCompare(String(a.createdAt||""));
+  const tasks = !emp ? [] : (state.tasks||[]).filter(t => (uids.has(t.assignedToUid) || (t.assignedTo||"") === emp) && taskStatusOf(t) !== "done").sort(byNew);
+  let reqs = [];
+  if(isHR()){
+    const plist = projectList(f);
+    const here = r => plist.includes(String(r.project||"").trim()) ? 1 : 0;
+    reqs = (state.clientRequests||[]).filter(r => !REQ_FINAL_RE.test(String(r.status||"")))
+      .sort((a,b) => (here(b) - here(a)) || byNew(a,b)).slice(0, 40);
+  }
+  return {tasks, reqs};
+}
+function _dlThreadFor(field, id){
+  let best = null, bk = "";
+  for(const e of (state.daily||[])){
+    if(!e || e[field] !== id || !e.threadId) continue;
+    const k = `${e.date||""}|${String(e.start||"").padStart(5,"0")}`;
+    if(k >= bk){ bk = k; best = e.threadId; }
+  }
+  return best;
+}
+function _dlLinkRequest(f, reqId){
+  const r = (state.clientRequests||[]).find(x => x.id === reqId);
+  if(!r) return false;
+  f.requestId = r.id;
+  const pn = String(r.project || "").trim();
+  if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+  if(pn && projectList(f).length === 1 && projectList(f)[0] === pn){
+    const proj = (state.projects||[]).find(p => (p.name||"").trim() === pn);
+    if(r.projectCode && proj && Array.isArray(proj.codes) && proj.codes.includes(r.projectCode)) f.projectCode = r.projectCode;
+    if(r.area) setPlaces(f, "area", [r.area]);
+    if(r.site) setPlaces(f, "site", [r.site]);
+    if(r.deviceSerial && !/^id:/.test(r.deviceSerial)) _dlSetDevice(f, r.deviceSerial);
+  }
+  f.threadId = _dlThreadFor("requestId", r.id) || f.threadId || ("rq_" + r.id);
+  return true;
+}
+function dlLinkApply(f, kind, id){
+  if(!f || !id) return false;
+  if(kind === "t"){
+    const t = (state.tasks||[]).find(x => x.id === id);
+    if(!t) return false;
+    f.taskId = t.id;
+    if(t.requestId && (state.clientRequests||[]).some(r => r.id === t.requestId)) return _dlLinkRequest(f, t.requestId);
+    delete f.requestId;
+    f.threadId = _dlThreadFor("taskId", t.id) || f.threadId || ("tk_" + t.id);
+    return true;
+  }
+  if(kind === "r"){
+    if(!_dlLinkRequest(f, id)) return false;
+    const emp = String(f.employee || "").trim();
+    const t = (state.tasks||[]).find(x => x.requestId === id && taskStatusOf(x) !== "done" && (x.assignedTo||"") === emp);
+    if(t) f.taskId = t.id; else delete f.taskId;
+    return true;
+  }
+  return false;
+}
+// Unlinking also drops the work-item thread the link brought with it.
+function _dlClearLink(f){
+  if(!f) return;
+  const tid = f.threadId || "";
+  const derived = /^(rq|tk)_/.test(tid) || (!!tid && (state.daily||[]).some(e => e && e.threadId === tid &&
+                  ((f.requestId && e.requestId === f.requestId) || (f.taskId && e.taskId === f.taskId))));
+  if(derived) f.threadId = "";
+  delete f.requestId; delete f.taskId;
+}
+window.dlLinkPick = function(v){
+  const f = dailyForm; if(!f) return;
+  _dlClearLink(f);
+  if(v && !dlLinkApply(f, v.slice(0,1), v.slice(2))) toast("That item no longer exists");
+  saveDailyDraft(); render();
+};
+window.dlUnlink = function(){ _dlClearLink(dailyForm); saveDailyDraft(); render(); };
+function _dlLinkBlock(){
+  const f = dailyForm;
+  if(!f) return "";
+  if(f.requestId || f.taskId){
+    const req = f.requestId ? (state.clientRequests||[]).find(r => r.id === f.requestId) : null;
+    const tsk = f.taskId ? (state.tasks||[]).find(t => t.id === f.taskId) : null;
+    const rows = [];
+    if(req) rows.push(`<div class="dl-link-l">\u{1F4E8} <b>${escapeHtml(req.title||"Request")}</b> <span class="dl-link-m">${escapeHtml([req.clientName, req.project].filter(Boolean).join(" · "))}</span> ${reqStatusBadge(req.status)} ${slaChip(req)}</div>`);
+    else if(f.requestId) rows.push(`<div class="dl-link-l">\u{1F4E8} <b>A request that no longer exists</b></div>`);
+    if(tsk) rows.push(`<div class="dl-link-l">\u{1F4CB} <b>${escapeHtml(tsk.title||"Task")}</b> ${taskStatusChip(tsk)}</div>`);
+    else if(f.taskId) rows.push(`<div class="dl-link-l">\u{1F4CB} <b>A task that no longer exists</b></div>`);
+    const what = [req && "the request", tsk && "the task"].filter(Boolean).join(" and ");
+    return `<div class="field full"><div class="dl-link on">
+      <div class="dl-link-h"><span>\u{1F517} THIS VISIT IS FOR</span><button type="button" class="dl-link-x" onclick="dlUnlink()">✕ Unlink</button></div>
+      ${rows.join("")}
+      ${what ? `<div class="dl-link-n">Saving moves ${what} on — in progress now, done when this visit closes the job.</div>` : ""}
+    </div></div>`;
+  }
+  const {tasks, reqs} = dlLinkOptions(f);
+  if(!tasks.length && !reqs.length) return "";
+  const who = f.employee ? escapeHtml(f.employee) : "this person";
+  return `<div class="field full"><label>\u{1F517} For a request or task <span style="font-size:10px;color:var(--muted)">(optional — fills the place, moves it on when saved)</span></label>
+    <select onchange="dlLinkPick(this.value)">
+      <option value="">— Not linked —</option>
+      ${tasks.length ? `<optgroup label="Tasks for ${who}">${tasks.map(t => `<option value="t:${escapeHtml(t.id)}">\u{1F4CB} ${escapeHtml(t.title||"Task")}${t.clientName ? " · " + escapeHtml(t.clientName) : ""} — ${escapeHtml(taskFlowOf(t).lb)}</option>`).join("")}</optgroup>` : ""}
+      ${reqs.length ? `<optgroup label="Open client requests">${reqs.map(r => `<option value="r:${escapeHtml(r.id)}">\u{1F4E8} ${escapeHtml(r.title||"Request")}${r.clientName ? " · " + escapeHtml(r.clientName) : ""}${r.project ? " · " + escapeHtml(r.project) : ""}</option>`).join("")}</optgroup>` : ""}
+    </select></div>`;
+}
+
+// ── Prefill from the Board or a task card ──
+function _dlApplyPrefill(f, pre){
+  if(!f || !pre) return;
+  // A visit for a task is the assignee's visit unless someone else is named.
+  if(pre.taskId && !pre.employee){
+    const t = (state.tasks||[]).find(x => x.id === pre.taskId);
+    if(t && t.assignedTo) pre = {...pre, employee:t.assignedTo};
+  }
+  if(pre.employee && !isEmployee()) f.employee = pre.employee;
+  if(pre.taskId && dlLinkApply(f, "t", pre.taskId)) return;
+  if(pre.requestId && dlLinkApply(f, "r", pre.requestId)) return;
+  // v325: from a device's page or its QR label — its project, area, site and serial.
+  const dev = pre.deviceId ? (state.devices||[]).find(d => String(d.id) === String(pre.deviceId)) : null;
+  if(dev){
+    const pn = String(dev.project||"").trim();
+    if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+    if(dev.area) setPlaces(f, "area", [dev.area]);
+    if(dev.site) setPlaces(f, "site", [dev.site]);
+    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    _dlSetDevice(f, dev.serialNumber || "");
+    return;
+  }
+  const src = pre.entryId ? (state.daily||[]).find(e => e.id === pre.entryId) : null;
+  if(src){
+    const pn = projectList(src)[0];
+    if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+    setPlaces(f, "location", placeList(src, "location"));
+    setPlaces(f, "area", placeList(src, "area"));
+    setPlaces(f, "site", placeList(src, "site"));
+    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    _dlSetDevice(f, src.deviceSerial);
+    f.taskCategory = src.taskCategory || ""; f.taskSubcategory = src.taskSubcategory || "";
+    f.workType = src.workType || "";
+    if(pre.threadId) f.threadId = pre.threadId;
+  }
+}
+// v325: pick the device by scanning its QR label (or its own barcode). A
+// device at another site of the same entry's project moves the entry there.
+window.dlScanDevice = function(){
+  const f0 = dailyForm;
+  openScanner(code => {
+    const f = dailyForm; if(!f || f !== f0) return;
+    const k = String(code||"").trim().toLowerCase();
+    const d = (state.devices||[]).find(x =>
+      String(x.serialNumber||"").trim().toLowerCase() === k || String(x.deviceCode||"").trim().toLowerCase() === k);
+    if(!d) return;
+    const pn = String(d.project||"").trim();
+    if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+    if(d.area) setPlaces(f, "area", [d.area]);
+    if(d.site) setPlaces(f, "site", [d.site]);
+    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    if(!_dlSetDevice(f, d.serialNumber)) setTimeout(()=>toast("⚠ This device cannot be linked here (check the project, site or your device permission)"), 300);
+    saveDailyDraft(); render();
+  });
+};
+// Open the Daily Log on a fresh entry prefilled for this job / request / task.
+// Never throws away an entry someone was writing without asking.
+window.dailyStartFrom = async function(pre){
+  _dlParkDraft();
+  if(dailyEditId){
+    if(!(await uiConfirm("Leave the entry you are editing?\n\nIts changes have not been saved.", {okText:"Leave it", danger:false}))) return;
+    dailyEditId = null; dailyForm = null;
+  }
+  // The entry being written is set aside, not lost: the form offers it back.
+  if(dailyForm && _dlSetAside(dailyForm)) setTimeout(()=>toast("\u{1F4DD} Your unsaved entry is kept \u2014 Restore it from the top of the form"), 900);
+  dailyForm = null;
+  clearDailyDraft();
+  window._draftToastShown = true;
+  window._dailyPrefill = pre || null;
+  if(typeof window.dashClearJumps === "function") window.dashClearJumps();
+  switchTab("Daily Log");
+  window.scrollTo(0,0);
+};
+
+// ── Overlapping hours ──
+function _dlSpan(r, baseDate){
+  const s = _hm2min(r && r.start), e0 = _hm2min(r && r.end);
+  if(s == null || e0 == null || !r.date) return null;
+  const e = e0 > s ? e0 : e0 + 1440;
+  const m1 = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(baseDate||"")), m2 = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(r.date||""));
+  if(!m1 || !m2) return null;
+  const off = Math.round((Date.UTC(+m2[1],+m2[2]-1,+m2[3]) - Date.UTC(+m1[1],+m1[2]-1,+m1[3])) / 864e5) * 1440;
+  return [off + s, off + e];
+}
+// Entries of the same person whose clock time crosses this one's. Touching
+// ends (08:00–12:00 then 12:00–16:00) are not an overlap.
+function dailyOverlaps(f, editId){
+  const emp = String((f && f.employee) || "").trim();
+  if(!emp || !f.date) return [];
+  const mine = _dlSpan(f, f.date);
+  if(!mine) return [];
+  const near = new Set([_dateAdd(f.date,-1), f.date, _dateAdd(f.date,1)]);
+  const out = [];
+  for(const r of (state.daily||[])){
+    if(!r || (editId && r.id === editId) || (r.employee||"") !== emp || !near.has(r.date)) continue;
+    const sp = _dlSpan(r, f.date);
+    if(sp && sp[0] < mine[1] && mine[0] < sp[1]) out.push({r, at:sp[0]});
+  }
+  return out.sort((a,b) => a.at - b.at).map(x => x.r);
+}
+async function _dlOverlapGate(f, editId){
+  const hit = dailyOverlaps(f, editId);
+  if(!hit.length) return true;
+  const lines = hit.slice(0,4).map(r => `• ${r.entryNo ? formatEntryNo(r.entryNo) + " · " : ""}${fmtDate(r.date)} ${r.start}–${r.end} · ${r.project || "—"}${isRejectedAppr(r) ? " (returned — correct that one instead)" : ""}`).join("\n");
+  const msg = `${f.employee} already has work logged inside ${f.start}–${f.end} on ${fmtDate(f.date)}:\n${lines}${hit.length > 4 ? `\n…and ${hit.length - 4} more` : ""}\n\nThe same hours cannot be counted twice — change the start or end time.`;
+  if(isAdmin()) return !!(await uiConfirm("Hours overlap\n\n" + msg + "\n\nSave anyway?", {okText:"Save anyway", danger:false}));
+  await uiChoose(msg, [{v:"ok", label:"Change the times", primary:true}], {title:"Hours overlap"});
+  return false;
+}
+Object.assign(window,{dailyOverlaps, dlLinkOptions, dlLinkApply, _dlLastEntryOf, _dlFences, _dlApplyPrefill});
+
+// ── The optional blocks, as named pieces so a phone can fold them away ──
+function _dlCodeBlock(){
+        // A project code names a contract of ONE project. With several projects
+        // on the entry it cannot mean anything, so it is not offered.
+        // v334: with several projects each project's code is chosen in its own
+        // block (dlpBlocksHTML), so this one-project field is not shown.
+        if(projectList(dailyForm).length !== 1) return "";
+        const _pn = projectList(dailyForm)[0];
+        const _codes = projCodeList(_pn);
+        if(!_codes.length && !dailyForm.projectCode) return "";
+        const _list = dlCodeList(dailyForm);
+        const _split = _list.length > 1;
+        const _isPM = _list.some(c => String(c||"").trim().toLowerCase()==="preventive maintenance");
+        const _left = _codes.filter(c => !_list.includes(c));
+        const _req = projCodeRequired(_pn) ? ' <span class="req">*</span>' : "";
+        const _add = (_list.length && _left.length) ? `<select class="dl-code-add" onchange="if(this.value){dlCodeAdd(this.value);}this.value='';">
+            <option value="">➕ Add another code…</option>
+            ${_left.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
+          </select>` : "";
+        const _head = `<label>🔖 Project Code${_req} <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span>${_split ? ` <span style="color:#1565C0;font-weight:700">· ${_list.length} codes</span>` : ""}</label>`;
+        const _pmBox = _isPM&&isAdmin()?`<label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;background:#FFF3E0;border:1px solid #EAD3AE;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;color:#7A4A00">
+          <input type="checkbox" ${dailyForm.pmFinal?"checked":""} onchange="window.dailyForm.pmFinal=this.checked" style="width:16px;height:16px;accent-color:#E65100">
+          🏁 Final log of this maintenance round — closes it & sets the next due date from THIS entry's date
+        </label>`:_isPM?`<p style="font-size:10px;color:var(--muted);margin-top:5px">🛠 This entry counts as a maintenance session.</p>`:"";
+        if(!_split){
+          return `<div class="field full" id="dlCodeBox">${_head}
+          <select onchange="dlCodePick(this.value)">
+            <option value="">— None —</option>
+            ${_codes.map(c=>`<option ${dailyForm.projectCode===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+            ${dailyForm.projectCode && !_codes.includes(dailyForm.projectCode) ? `<option selected>${escapeHtml(dailyForm.projectCode)}</option>` : ""}
+          </select>
+          ${_add ? `<div style="margin-top:7px">${_add}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:5px">Worked under more than one code? Add the other code and split the hours — each code then shows its own hours in the reports.</div>` : ""}
+          ${_pmBox}
+          </div>`;
+        }
+        const tot = dlCodeTotal(dailyForm);
+        const al = dailyForm.codeAlloc || {};
+        return `<div class="field full" id="dlCodeBox">${_head}
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px">
+          ${_list.map((c,i)=>`<div style="display:flex;align-items:center;gap:8px;background:rgba(201,168,76,.10);border:1px solid #EAD3AE;border-radius:10px;padding:5px 6px 5px 11px">
+            <span style="flex:1;min-width:0;overflow:hidden">
+              <span style="display:block;font-weight:700;font-size:13px;color:#7A4A00;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔖 ${escapeHtml(c)}</span>
+              <span id="dlc_hint_${i}" style="display:block;font-size:11px;color:#2E7D32;font-weight:700">${escapeHtml(_allocHint(al[c], "hours"))}</span>
+            </span>
+            <input id="dlc_in_${i}" class="input" inputmode="decimal" style="width:84px;text-align:center;padding:5px 6px"
+              placeholder="e.g. 4" value="${escapeHtml(_allocShow(al[c], "hours"))}" oninput="dlCodeHours(${jsArg(c)},this.value)">
+            <button type="button" aria-label="Remove ${escapeHtml(c)}" onclick="dlCodeDel(${jsArg(c)})"
+              style="background:#FDECEA;color:#C62828;border:none;border-radius:50%;width:24px;height:24px;line-height:1;padding:0;cursor:pointer;flex:0 0 auto">×</button>
+          </div>`).join("")}
+          </div>
+          ${_add}
+          <div style="font-size:11px;color:var(--muted);margin:5px 0 4px">Type the hours for one code and the last one fills itself. 3.5 or 3:30 both mean three and a half hours.</div>
+          ${dlCodeSummary()}
+          <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.55">Each code is saved as its own part of this entry, with its own hours and its own resolution, so the reports show what was done and how long under each code. Under Resolution there is a tab for each code: write each code's description, status, photos and parts there. One Save stores every code together.</div>
+          ${_pmBox}
+        </div>`;
+}
+// ═══ SEVERAL PROJECT CODES ON ONE ENTRY (v321) ═════════════════════════════
+// One visit on one project can serve more than one code (an SLA call and a
+// maintenance round in the same morning). The codes are listed with the hours
+// each took; on save the entry is cut into one ordinary record per code, the
+// same way an entry on several projects is cut per project, so every report
+// that already groups by project code shows the right hours without knowing
+// a split happened. The form keeps the list in codeList (first = projectCode)
+// and the hours in codeAlloc; neither is stored on the saved records.
+function dlCodeList(f){
+  if(!f) return [];
+  const first = String(f.projectCode || "").trim();
+  if(!first) return [];
+  if(projectList(f).length !== 1) return [first];
+  if(!Array.isArray(f.codeList) || String(f.codeList[0] || "").trim() !== first) return [first];
+  const avail = projCodeList(projectList(f)[0]);
+  const out = [];
+  f.codeList.forEach((c, i) => {
+    c = String(c || "").trim();
+    if(c && !out.includes(c) && (i === 0 || avail.includes(c))) out.push(c);
+  });
+  return out;
+}
+function dlCodeSplitOn(f){ return projectList(f || {}).length === 1 && dlCodeList(f).length > 1; }
+function dlCodeTotal(f){ return (f && (timeToHrs(f.start, f.end) || 0)) || 0; }
+function dlCodeAllocError(f){
+  if(!dlCodeSplitOn(f)) return null;
+  const tot = dlCodeTotal(f);
+  if(!(tot > 0)) return "Enter the start and end time so the hours can be split between the codes";
+  return projectAllocError({projects:dlCodeList(f), projectAlloc:f.codeAlloc || {}}, tot, "hours");
+}
+function dlCodeSummary(){
+  const f = window.dailyForm || {};
+  const tot = dlCodeTotal(f), err = dlCodeAllocError(f);
+  let sum = 0; dlCodeList(f).forEach(c => { sum += allocNum((f.codeAlloc||{})[c]) || 0; });
+  const ok = !err;
+  return `<div id="dlc_sum" style="margin-top:6px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;
+    background:${ok?"rgba(46,125,50,.10)":"rgba(230,81,0,.10)"};border:1px solid ${ok?"#2E7D32":"#E65100"};color:${ok?"#2E7D32":"#E65100"}">
+    ${ok ? `✓ Split ${escapeHtml(fmtHM(sum))} of ${escapeHtml(fmtHM(tot))} hours between ${dlCodeList(f).length} codes` : `⚠ ${escapeHtml(err)}`}
+  </div>`;
+}
+window.dlCodePick = function(v){
+  const f = window.dailyForm; if(!f) return;
+  f.projectCode = String(v || "").trim();
+  delete f.codeList; delete f.codeAlloc; delete f._codeTyped;
+  f.pmFinal = false;
+  resSyncProjects(f);
+  render();
+};
+window.dlCodeAdd = function(c){
+  const f = window.dailyForm; if(!f) return;
+  c = String(c || "").trim(); if(!c) return;
+  const list = dlCodeList(f);
+  if(list.includes(c)) return;
+  if(!list.length){ f.projectCode = c; render(); return; }
+  list.push(c);
+  f.codeList = list; f.projectCode = list[0];
+  f.codeAlloc = f.codeAlloc || {}; f._codeTyped = f._codeTyped || {};
+  f.pmFinal = false;
+  resSyncProjects(f);            // v332: what is typed so far goes to the first code's tab
+  render();
+};
+window.dlCodeDel = function(c){
+  const f = window.dailyForm; if(!f) return;
+  const list = dlCodeList(f).filter(x => x !== c);
+  if(f.codeAlloc) delete f.codeAlloc[c];
+  if(f._codeTyped) delete f._codeTyped[c];
+  if(list.length <= 1){ delete f.codeList; delete f.codeAlloc; delete f._codeTyped; }
+  else f.codeList = list;
+  f.projectCode = list[0] || "";
+  f.pmFinal = false;
+  resSyncProjects(f);
+  render();
+};
+// The hours box of one code. As with projects, when exactly one code is still
+// untyped it takes whatever is left, so the parts always add up.
+window.dlCodeHours = function(c, v){
+  const f = window.dailyForm; if(!f) return;
+  f.codeAlloc = f.codeAlloc || {}; f._codeTyped = f._codeTyped || {};
+  f.codeAlloc[c] = v;
+  f._codeTyped[c] = String(v).trim() !== "";
+  const list = dlCodeList(f), tot = dlCodeTotal(f);
+  const untyped = list.filter(x => !f._codeTyped[x]);
+  if(untyped.length === 1 && tot > 0){
+    let used = 0;
+    list.forEach(x => { if(x !== untyped[0]) used += Math.max(0, allocNum(f.codeAlloc[x]) || 0); });
+    const rest = tot - used;
+    if(rest > 0.0001){
+      f.codeAlloc[untyped[0]] = +rest.toFixed(6);
+      const box = document.getElementById("dlc_in_" + list.indexOf(untyped[0]));
+      if(box) box.value = _allocShow(f.codeAlloc[untyped[0]], "hours");
+    }
+  }
+  list.forEach((x,i) => { const h = document.getElementById("dlc_hint_" + i); if(h) h.textContent = _allocHint(f.codeAlloc[x], "hours"); });
+  const el = document.getElementById("dlc_sum");
+  if(el) el.outerHTML = dlCodeSummary();
+  if(typeof resTabsRefreshTimes === "function") resTabsRefreshTimes(f);
+};
+Object.assign(window,{dlCodeList, dlCodeSplitOn, dlCodeAllocError, dlCodeSummary, dlCodeTotal});
+
+// ═══ ONE BLOCK PER PROJECT (v334) ═════════════════════════════════════════
+// A day often covers two projects of different departments, each with its own
+// areas, sites and project codes. Until v333 the entry had ONE shared Area and
+// Site list ("Sulaymaniyah, Area1") and no project code at all once a second
+// project was added. Now every project on the entry gets its own block: its
+// hours (from the project picker), its Area(s) and Site(s) chosen only from
+// that project's own list, its project code — or several codes with hours,
+// exactly as one project can have since v321 — and its own Resolution tab
+// (one per code when its hours are split between codes).
+//
+// The blocks are FORM STATE (dailyForm.projBlocks). Save cuts the entry into
+// ordinary records as before, and each record carries only its own project's
+// area, site, code and department, so every report, dashboard, Board column,
+// export and HR costing that groups by those fields counts each piece under
+// its own place and code without knowing a split happened.
+//
+// One project behaves exactly as it always did: no blocks, the usual Area,
+// Site and Project Code fields. The entry's area/site fields keep the union of
+// every block, so the readers of a form that do not know about blocks (the
+// draft banner, "has content", the device picker) still see its places.
+const DLP_SEP = "\u0001";                    // project ⟂ code key of a Resolution tab
+function _dlpProj(name){ const w = String(name || "").trim(); return (state.projects||[]).find(x => (x.name||"").trim() === w) || null; }
+function dlpAreaOpts(p){
+  const pr = _dlpProj(p);
+  return (pr && typeof getProjectAreas === "function") ? getProjectAreas(pr).filter(a => a && a.active !== false && String(a.name||"").trim()) : [];
+}
+function dlpSiteOpts(p, areas){
+  const out = [];
+  dlpAreaOpts(p).filter(a => (areas||[]).includes(String(a.name).trim())).forEach(a => (a.sites||[]).filter(s => s && s.active !== false)
+    .forEach(s => { const n = String(s.name||"").trim(); if(n && !out.includes(n)) out.push(n); }));
+  return out;
+}
+function dlpMulti(f){ return projectList(f || {}).length > 1; }
+function dlpBlock(f, p){
+  const b = f && f.projBlocks && f.projBlocks[p];
+  return b || {areas:[], sites:[], codes:[], codeAlloc:{}, codeTyped:{}};
+}
+function dlpKeyProject(k){ return String(k == null ? "" : k).split(DLP_SEP)[0]; }
+function dlpKeyCode(k){ return String(k == null ? "" : k).split(DLP_SEP)[1] || ""; }
+function dlpKeyLabel(k){ const c = dlpKeyCode(k); return c ? dlpKeyProject(k) + " \u203A \u{1F516} " + c : dlpKeyProject(k); }
+// Keep the blocks in step with the project list and with each project's own
+// areas, sites and codes. Safe to call at any time.
+function dlpSync(f){
+  if(!f) return;
+  const list = projectList(f);
+  if(list.length < 2){ delete f.projBlocks; return; }
+  // A form written before v334 (a restored draft, an old record) has no blocks:
+  // each project then keeps those of the shared places that are its own, which
+  // is what the v333 save did with them.
+  const legacy = !f.projBlocks || typeof f.projBlocks !== "object";
+  const old = legacy ? {} : f.projBlocks;
+  const uA = placeList(f, "area"), uS = placeList(f, "site");
+  const next = {};
+  list.forEach(p => {
+    const b = old[p] || (legacy ? {areas:uA, sites:uS, codes:[]} : {areas:[], sites:[], codes:[]});
+    const aOk = dlpAreaOpts(p).map(a => String(a.name).trim());
+    const areas = [];
+    (Array.isArray(b.areas) ? b.areas : []).forEach(a => { a = String(a||"").trim(); if(a && aOk.includes(a) && !areas.includes(a)) areas.push(a); });
+    const sOk = dlpSiteOpts(p, areas);
+    const sites = [];
+    (Array.isArray(b.sites) ? b.sites : []).forEach(s => { s = String(s||"").trim(); if(s && sOk.includes(s) && !sites.includes(s)) sites.push(s); });
+    // The first code stays even when the project no longer offers it (it is
+    // shown as such, as the one-project field does); added codes must exist.
+    const avail = projCodeList(p), codes = [];
+    (Array.isArray(b.codes) ? b.codes : []).forEach((c, i) => { c = String(c||"").trim(); if(c && !codes.includes(c) && (i === 0 || avail.includes(c))) codes.push(c); });
+    const codeAlloc = {}, codeTyped = {};
+    if(codes.length > 1) codes.forEach(c => {
+      const v = (b.codeAlloc||{})[c];
+      if(v != null && v !== "") codeAlloc[c] = v;
+      if((b.codeTyped||{})[c]) codeTyped[c] = true;
+    });
+    next[p] = {areas, sites, codes, codeAlloc, codeTyped};
+  });
+  f.projBlocks = next;
+  const ua = [], us = [];
+  list.forEach(p => {
+    next[p].areas.forEach(a => { if(!ua.includes(a)) ua.push(a); });
+    next[p].sites.forEach(s => { if(!us.includes(s)) us.push(s); });
+  });
+  setPlaces(f, "area", ua); setPlaces(f, "site", us);
+  // The one-project code fields mean nothing with several projects.
+  f.projectCode = ""; delete f.codeList; delete f.codeAlloc; delete f._codeTyped;
+  if(f.pmFinal && !list.some(p => next[p].codes.some(c => c.toLowerCase() === "preventive maintenance"))) f.pmFinal = false;
+}
+// Every piece of work on a several-project entry, in order: a project, or one
+// code of a project whose hours are split between codes. `alloc` is its share
+// of the entry's hours (a code's share of its project's share).
+function dlpUnits(f){
+  const out = [];
+  projectList(f).forEach(p => {
+    const b = dlpBlock(f, p);
+    if(b.codes.length > 1) b.codes.forEach(c => out.push({key:p + DLP_SEP + c, project:p, code:c, alloc:(b.codeAlloc||{})[c]}));
+    else out.push({key:p, project:p, code:b.codes[0] || "", alloc:(f.projectAlloc||{})[p]});
+  });
+  return out;
+}
+function _dlpShare(f, p){ const n = allocNum((f.projectAlloc||{})[p]); return isFinite(n) && n > 0 ? n : 0; }
+function dlpCodeError(f, p){
+  const b = dlpBlock(f, p);
+  if(b.codes.length < 2) return null;
+  const share = _dlpShare(f, p);
+  if(!(share > 0)) return `Enter the hours for ${p} first, then split them between its codes`;
+  return projectAllocError({projects:b.codes, projectAlloc:b.codeAlloc || {}}, share, "hours");
+}
+// What Save asks of each block: a balanced code split, a required code and,
+// when this person must give the place, an area and a site. The first problem
+// found is returned with its project, so Save can open that very block.
+function dlpCheck(f, needPlace){
+  if(!dlpMulti(f)) return null;
+  dlpSync(f);
+  for(const p of projectList(f)){
+    const b = dlpBlock(f, p);
+    const ce = dlpCodeError(f, p);
+    if(ce) return {p, msg:p + ": " + ce};
+    if(projCodeRequired(p) && !b.codes[0]) return {p, msg:`${p} requires a project code \u2014 choose it in the ${p} block`};
+    if(needPlace && dlpAreaOpts(p).length){
+      if(!b.areas.length) return {p, msg:`${p}: please select an Area (required)`};
+      if(dlpSiteOpts(p, b.areas).length && !b.sites.length) return {p, msg:`${p}: please select a Site (required)`};
+    }
+  }
+  return null;
+}
+// Bring a project's block into view and flash it, so the person sees which
+// project the message is about.
+function dlpShow(p){
+  const i = projectList(window.dailyForm || {}).indexOf(p);
+  render();
+  setTimeout(() => {
+    const el = (typeof document !== "undefined") ? document.getElementById("dlpb_" + i) : null;
+    if(!el) return;
+    try{ el.scrollIntoView({block:"center", behavior:"smooth"}); }catch(e){}
+    el.classList.add("dlpb-flash");
+    setTimeout(() => el.classList.remove("dlpb-flash"), 1800);
+  }, 60);
+}
+function _dlpShareText(f, p){ const n = _dlpShare(f, p); return n > 0 ? fmtHM(n) : "hours \u2014"; }
+function _dlpChips(p, field, opts, chosen, label){
+  const left = opts.filter(o => !chosen.includes(o));
+  return `<div class="dlpb-f"><label>${escapeHtml(label)}${chosen.length > 1 ? ` <span class="dlpb-n">\u00b7 ${chosen.length} selected</span>` : ""}</label>
+    ${chosen.length ? `<div class="dlpb-chips">${chosen.map(c => `<span class="dlpb-chip">${escapeHtml(c)}<button type="button" aria-label="Remove ${escapeHtml(c)}"
+        onclick="dlpPlace(${jsArg(p)},${jsArg(field)},${jsArg(c)})">\u00d7</button></span>`).join("")}</div>` : ""}
+    ${left.length ? `<select onchange="if(this.value){dlpPlace(${jsArg(p)},${jsArg(field)},this.value);}this.value='';">
+      <option value="">${chosen.length ? "\u2795 Add another\u2026" : "\u2014 Select \u2014"}</option>
+      ${left.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join("")}
+    </select>` : ""}
+  </div>`;
+}
+function dlpCodeSummary(f, p, i){
+  const b = dlpBlock(f, p), err = dlpCodeError(f, p);
+  let sum = 0; b.codes.forEach(c => { sum += allocNum((b.codeAlloc||{})[c]) || 0; });
+  return `<div id="dlpc_sum_${i}" class="dlpb-sum ${err ? "bad" : "ok"}">${err ? "\u26a0 " + escapeHtml(err)
+    : `\u2713 Split ${escapeHtml(fmtHM(sum))} of ${escapeHtml(fmtHM(_dlpShare(f, p)))} hours between ${b.codes.length} codes`}</div>`;
+}
+function _dlpCodeHTML(f, p, i){
+  const b = dlpBlock(f, p), avail = projCodeList(p);
+  if(!avail.length && !b.codes.length) return "";
+  const req = projCodeRequired(p) ? ' <span class="req">*</span>' : "";
+  const left = avail.filter(c => !b.codes.includes(c));
+  const add = (b.codes.length && left.length) ? `<select class="dl-code-add" onchange="if(this.value){dlpCodeAdd(${jsArg(p)},this.value);}this.value='';">
+      <option value="">\u2795 Add another code\u2026</option>
+      ${left.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
+    </select>` : "";
+  const isPM = b.codes.some(c => c.toLowerCase() === "preventive maintenance");
+  const pm = (isPM && isAdmin()) ? `<label class="dlpb-pm">
+      <input type="checkbox" ${f.pmFinal ? "checked" : ""} onchange="window.dailyForm.pmFinal=this.checked">
+      \u{1F3C1} Final log of this maintenance round \u2014 closes it & sets the next due date from THIS entry's date</label>`
+    : isPM ? `<div class="dlpb-help">\u{1F6E0} The Preventive Maintenance part counts as a maintenance session.</div>` : "";
+  if(b.codes.length < 2){
+    const cur = b.codes[0] || "";
+    return `<div class="dlpb-f"><label>\u{1F516} Project Code${req}</label>
+      <select onchange="dlpCodePick(${jsArg(p)},this.value)">
+        <option value="">\u2014 None \u2014</option>
+        ${avail.map(c => `<option value="${escapeHtml(c)}" ${cur === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+        ${cur && !avail.includes(cur) ? `<option value="${escapeHtml(cur)}" selected>${escapeHtml(cur)} (no longer on the project)</option>` : ""}
+      </select>
+      ${add ? `<div style="margin-top:6px">${add}</div>` : ""}
+      ${pm}</div>`;
+  }
+  const al = b.codeAlloc || {};
+  return `<div class="dlpb-f"><label>\u{1F516} Project Code${req} <span class="dlpb-n">\u00b7 ${b.codes.length} codes</span></label>
+    <div class="dlpb-rows">
+    ${b.codes.map((c, j) => `<div class="dlpb-row">
+      <span class="dlpb-rt"><b>\u{1F516} ${escapeHtml(c)}</b><span id="dlpc_hint_${i}_${j}">${escapeHtml(_allocHint(al[c], "hours"))}</span></span>
+      <input id="dlpc_in_${i}_${j}" class="input" inputmode="decimal" placeholder="e.g. 2" value="${escapeHtml(_allocShow(al[c], "hours"))}"
+        oninput="dlpCodeHours(${jsArg(p)},${jsArg(c)},this.value)">
+      <button type="button" class="dlpb-x" aria-label="Remove ${escapeHtml(c)}" onclick="dlpCodeDel(${jsArg(p)},${jsArg(c)})">\u00d7</button>
+    </div>`).join("")}
+    </div>
+    ${add}
+    <div class="dlpb-help">Split this project's hours between its codes \u2014 type one and the last fills itself. Each code has its own Resolution tab.</div>
+    ${dlpCodeSummary(f, p, i)}
+    ${pm}</div>`;
+}
+function dlpBlocksHTML(){
+  const f = window.dailyForm;
+  if(!dlpMulti(f)) return "";
+  dlpSync(f);
+  const siteReq = !isAdmin() && getEmpPermissions(f.employee || (state.profile && state.profile.employeeName) || "").equipmentRequired;
+  const list = projectList(f);
+  return `<div class="field full dlpb-wrap">
+    <div class="dlpb-intro">Each project keeps its own area, site and project code. One Save stores each project as its own part.</div>
+    ${list.map((p, i) => {
+      const b = dlpBlock(f, p), d = projDept(p);
+      const aOpts = dlpAreaOpts(p).map(a => String(a.name).trim()), sOpts = dlpSiteOpts(p, b.areas);
+      const areaH = aOpts.length ? _dlpChips(p, "area", aOpts, b.areas, "\u{1F5FA}\uFE0F Area" + (siteReq ? " *" : " (optional)")) : "";
+      const siteH = !b.areas.length ? ""
+        : sOpts.length ? _dlpChips(p, "site", sOpts, b.sites, "\u{1F4CD} Site" + (siteReq ? " *" : " (optional)"))
+        : `<div class="dlpb-none">No sites registered under the chosen area${b.areas.length > 1 ? "s" : ""}.</div>`;
+      const code = _dlpCodeHTML(f, p, i);
+      return `<div class="dlpb" id="dlpb_${i}">
+        <div class="dlpb-h"><span class="dlpb-no">${i + 1}</span><span class="dlpb-t">${escapeHtml(p)}</span>
+          <span class="dlpb-m"><b id="dlpb_h_${i}">${escapeHtml(_dlpShareText(f, p))}</b>${d ? " \u00b7 " + escapeHtml(d) : ""}</span></div>
+        ${areaH}${siteH}${code}
+        ${(!areaH && !code) ? `<div class="dlpb-none">This project has no areas or project codes to choose.</div>` : ""}
+      </div>`;
+    }).join("")}
+  </div>`;
+}
+// When exactly one code of a project is still untyped it takes what is left of
+// that project's hours, as the project and the one-project code boxes do.
+function _dlpFill(f, p){
+  const b = f && f.projBlocks && f.projBlocks[p];
+  if(!b || b.codes.length < 2) return;
+  const share = _dlpShare(f, p); if(!(share > 0)) return;
+  b.codeAlloc = b.codeAlloc || {}; b.codeTyped = b.codeTyped || {};
+  const un = b.codes.filter(c => !b.codeTyped[c]);
+  if(un.length !== 1) return;
+  let used = 0;
+  b.codes.forEach(c => { if(c !== un[0]) used += Math.max(0, allocNum(b.codeAlloc[c]) || 0); });
+  const rest = share - used;
+  if(rest > 0.0001){
+    b.codeAlloc[un[0]] = +rest.toFixed(6);
+    const box = (typeof document !== "undefined") ? document.getElementById(`dlpc_in_${projectList(f).indexOf(p)}_${b.codes.indexOf(un[0])}`) : null;
+    if(box) box.value = _allocShow(b.codeAlloc[un[0]], "hours");
+  }
+}
+// Refresh the hours shown in the blocks in place (no repaint: the caret stays).
+function dlpRefresh(f){
+  if(!f || typeof document === "undefined") return;
+  projectList(f).forEach((p, i) => {
+    const h = document.getElementById("dlpb_h_" + i); if(h) h.textContent = _dlpShareText(f, p);
+    const b = dlpBlock(f, p);
+    b.codes.forEach((c, j) => { const e = document.getElementById(`dlpc_hint_${i}_${j}`); if(e) e.textContent = _allocHint((b.codeAlloc||{})[c], "hours"); });
+    const s = document.getElementById("dlpc_sum_" + i);
+    if(s && b.codes.length > 1) s.outerHTML = dlpCodeSummary(f, p, i);
+  });
+  if(typeof resTabsRefreshTimes === "function") resTabsRefreshTimes(f);
+}
+function _dlpGet(p){
+  const f = window.dailyForm;
+  if(!f || !dlpMulti(f)) return null;
+  dlpSync(f);
+  return (f.projBlocks && f.projBlocks[p]) ? {f, b:f.projBlocks[p]} : null;
+}
+window.dlpPlace = function(p, field, name){
+  const g = _dlpGet(p); if(!g) return;
+  const k = field === "site" ? "sites" : "areas";
+  const cur = g.b[k], i = cur.indexOf(name);
+  if(i >= 0) cur.splice(i, 1); else cur.push(name);
+  dlpSync(g.f);                       // a dropped area takes its sites with it
+  if(typeof scheduleDailyDraft === "function") scheduleDailyDraft();   // a chip's × is a click, not a change
+  render();
+};
+window.dlpCodePick = function(p, v){
+  const g = _dlpGet(p); if(!g) return;
+  v = String(v || "").trim();
+  g.b.codes = v ? [v] : []; g.b.codeAlloc = {}; g.b.codeTyped = {};
+  g.f.pmFinal = false;
+  dlpSync(g.f); resSyncProjects(g.f);
+  render();
+};
+window.dlpCodeAdd = function(p, c){
+  const g = _dlpGet(p); if(!g) return;
+  c = String(c || "").trim(); if(!c || g.b.codes.includes(c)) return;
+  g.b.codes.push(c);
+  g.f.pmFinal = false;
+  dlpSync(g.f); resSyncProjects(g.f);   // what is typed for the project goes to its first code's tab
+  render();
+};
+window.dlpCodeDel = function(p, c){
+  const g = _dlpGet(p); if(!g) return;
+  g.b.codes = g.b.codes.filter(x => x !== c);
+  delete g.b.codeAlloc[c]; delete g.b.codeTyped[c];
+  g.f.pmFinal = false;
+  dlpSync(g.f); resSyncProjects(g.f);
+  if(typeof scheduleDailyDraft === "function") scheduleDailyDraft();
+  render();
+};
+window.dlpCodeHours = function(p, c, v){
+  const f = window.dailyForm; if(!f || !f.projBlocks || !f.projBlocks[p]) return;
+  const b = f.projBlocks[p];
+  b.codeAlloc = b.codeAlloc || {}; b.codeTyped = b.codeTyped || {};
+  b.codeAlloc[c] = v;
+  b.codeTyped[c] = String(v).trim() !== "";
+  _dlpFill(f, p);
+  dlpRefresh(f);
+};
+// Where the device picker looks: with several projects, the first project
+// that has a site chosen, at that site.
+function _dlDevPlace(f){
+  if(dlpMulti(f)){
+    for(const p of projectList(f)){ const b = dlpBlock(f, p); if(b.sites[0]) return {project:p, site:b.sites[0]}; }
+    return {project:"", site:""};
+  }
+  return {project:(f && f.project) || "", site:placeList(f, "site")[0] || ""};
+}
+Object.assign(window,{DLP_SEP, dlpSync, dlpUnits, dlpBlock, dlpCheck, dlpCodeError, dlpBlocksHTML, dlpKeyLabel, dlpKeyProject, dlpKeyCode,
+  dlpAreaOpts, dlpSiteOpts, dlpMulti, dlpRefresh, dlpShow, _dlpFill, _dlDevPlace});
+function _dlDeviceBlock(){
+        // ── Device Tracking: only for employees granted the permission (admin always sees it) ──
+        const emp = dailyForm.employee || state.profile.employeeName || "";
+        const perms = getEmpPermissions(emp);
+        if(!isAdmin() && !perms.deviceTracking) return "";  // hidden unless permitted
+        // Device tracking is per site. With several chosen, the first drives
+        // the device list — a device belongs to one site, so there is no
+        // meaningful union to show.
+        // v334: with several projects, the first project that has a site chosen.
+        const _dvp = _dlDevPlace(dailyForm), _devSite = _dvp.site;
+        if(!_devSite) return "";
+        // Devices that belong to the chosen project + site
+        const siteDevices = (state.devices||[]).filter(d=>
+          (d.project||"")===_dvp.project && (d.site||"")===_devSite
+        );
+        if(siteDevices.length===0) return `<div class="field full"><div style="font-size:11px;color:#888;padding:6px 10px;background:#F7F7F7;border-radius:8px">📟 No devices registered at this site.</div></div>`;
+        const canFull = isAdmin() || perms.fullDeviceEdit;
+        const selDev = siteDevices.find(d=>d.serialNumber===dailyForm.deviceSerial);
+        return `
+      <div class="field full"><label style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">📟 Device <span style="font-size:10px;color:var(--muted)">(optional — tracked centrally)</span>
+          <button type="button" class="btn btn-sm btn-secondary" style="margin-left:auto;font-size:11px;padding:3px 9px" onclick="dlScanDevice()" title="Scan the device's QR label or barcode">\u{1F4F7} Scan</button></label>
+        <select onchange="window.dailyForm.deviceSerial=this.value;window._loadDeviceEdit(this.value);render()">
+          <option value="">— Select Device —</option>
+          ${siteDevices.map(d=>`<option value="${escapeHtml(d.serialNumber)}" ${d.serialNumber===(dailyForm.deviceSerial||"")?"selected":""}>${escapeHtml(d.deviceName||d.serialNumber)}${d.ipAddress?' · '+escapeHtml(d.ipAddress):''}</option>`).join("")}
+        </select></div>
+      ${selDev ? `
+      <div class="field full" style="background:#F0F7FF;border:1px solid #B3D4FF;border-radius:12px;padding:12px;margin-top:2px">
+        <div style="font-size:12px;font-weight:700;color:#03308B;margin-bottom:8px">🔧 Update device: ${escapeHtml(selDev.deviceName||selDev.serialNumber)}
+          <span style="font-size:10px;font-weight:600;color:#1565C0;background:#E3F2FD;padding:1px 7px;border-radius:8px;margin-left:4px">syncs centrally</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div>
+            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Status</label>
+            <select onchange="window._setDevEdit('status',this.value)" style="width:100%;padding:7px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px;background:var(--card)">
+              ${DEVICE_STATUSES.map(s=>`<option value="${escapeHtml(s)}" ${s===(window._devEdit?.status ?? selDev.status)?"selected":""}>${escapeHtml(s)}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Install Date</label>
+            <input type="date" value="${escapeHtml(window._devEdit?.installDate ?? selDev.installDate ?? '')}" onchange="window._setDevEdit('installDate',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px">
+          </div>
+          ${canFull ? `
+          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">IP Address</label>
+            <input value="${escapeHtml(window._devEdit?.ipAddress ?? selDev.ipAddress ?? '')}" onchange="window._setDevEdit('ipAddress',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Model</label>
+            <input value="${escapeHtml(window._devEdit?.model ?? selDev.model ?? '')}" onchange="window._setDevEdit('model',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Vendor</label>
+            <input value="${escapeHtml(window._devEdit?.vendor ?? selDev.vendor ?? '')}" onchange="window._setDevEdit('vendor',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Warranty Exp.</label>
+            <input type="date" value="${escapeHtml(window._devEdit?.warrantyExp ?? selDev.warrantyExp ?? '')}" onchange="window._setDevEdit('warrantyExp',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Stack</label>
+            <input value="${escapeHtml(window._devEdit?.stack ?? selDev.stack ?? '')}" onchange="window._setDevEdit('stack',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
+          ` : `<div style="grid-column:1/3;font-size:10px;color:#94A3B8">Only Status & Install Date are editable. Full edit needs admin permission.</div>`}
+        </div>
+        <div style="font-size:10px;color:#64748B;margin-top:6px">Saving this entry will update the device in the central registry.</div>
+      </div>` : ''}`;
+}
+function _dlNotesBlock(){
+  return `<div class="field full"><label>Notes</label>
+        <input value="${escapeHtml(dailyForm.notes||"")}" oninput="window.dailyForm.notes=this.value" placeholder="Optional"></div>`;
+}
+function _dlMoreBlock(){
+  const code = _dlCodeBlock(), dev = _dlDeviceBlock(), notes = _dlNotesBlock();
+  const f = dailyForm || {};
+  const has = !!(f.projectCode || f.deviceSerial || String(f.notes||"").trim());
+  // v282: a code the project requires is never tucked away in a closed panel
+  const need = !dlpMulti(f) && !f.projectCode && projectList(f).some(p => projCodeRequired(p));
+  const what = [code && "code", dev && "device", "notes"].filter(Boolean).join(", ");
+  return `<details class="field full dl-more" ${(has || need || window._dlMoreOpen) ? "open" : ""} ontoggle="window._dlMoreOpen=this.open">
+    <summary>More details <span>${what}</span>${need ? ` <span class="req">*</span>` : ""}${has ? `<b class="dl-more-dot" title="Filled in"></b>` : ""}</summary>
+    <div class="form-grid dl-more-g">${code}${dev}${notes}</div>
+  </details>`;
+}
+
+function renderDailyLog(){
+  // A forgotten MANUAL date/time override silently shifts every date in the
+  // app — never let it hide. Shown wherever dates actually matter.
+  const _mo=(typeof _dtDoc==="function")&&_dtDoc().mode==="manual"
+    ? `<div class="card" style="background:#FFF3E0;border:1.5px solid #E65100;padding:11px 13px">
+        <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap">
+          <span style="font-size:12px;font-weight:700;color:#BF360C">🕐 MANUAL DATE &amp; TIME IS ON</span>
+          <span style="flex:1;min-width:150px;font-size:11px;color:#7A4A10">The app is using <strong>${today()}</strong>, not the real clock.</span>
+          ${isAdmin()?`<button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>`:`<span style="font-size:11px;font-weight:700;color:#BF360C">Ask an admin to switch it back</span>`}
+        </div>
+      </div>` : "";
+  _dlParkDraft();
+  if(!dailyForm){
+    // Only a draft written in THIS session refills the form (after cancelling
+    // an edit, for instance). One from an earlier session is offered instead.
+    const _draft=window._dlDraftMine ? loadDailyDraft() : null;
+    if(_draft && !dailyEditId){
+      const _dropped=!!_draft._imagesDropped; delete _draft._imagesDropped;
+      dailyForm=_dlDraftMeta(_draft);
+      if(!window._draftToastShown){ window._draftToastShown=true;
+        setTimeout(()=>toast(_dropped?"Draft restored (photos need re-attaching) ✓":"Draft restored — continue where you left off ✓"),400); }
+    }
+  }
+  if(!dailyForm){
+    dailyForm={
+      date:today(), dateAuto:true,   // cleared the moment the user picks a date
+      employee:isEmployee()?state.profile.employeeName:"",
+      project:"",projectCode:"",pmFinal:false,start:"",end:"",location:"",
+      site:"",equipment:"",area:"",  // area + site (from project's areas)
+      deviceSerial:"",  // optional device reference (Asset Management)
+      workType:"",taskStatus:"",taskCategory:"",taskSubcategory:"",  // technical classification
+      threadId:"",  // link to an existing work item (empty = new work item)
+      resolutionText:"",  // mandatory text explanation
+      resolutionImages:[], // array of base64 compressed images
+      notes:""
+    };
+  }
+  if(window._dailyPrefill && !dailyEditId){
+    const _pre = window._dailyPrefill; window._dailyPrefill = null;
+    _dlApplyPrefill(dailyForm, _pre);
+  }
+  // ── Date roll, AFTER the form exists (a draft restored above may carry
+  //    yesterday's date). Drafts written before v128 have no `dateAuto` key
+  //    at all — back then the date was ALWAYS auto-filled, so treat a missing
+  //    flag as auto. Any roll on a restored draft is announced, never silent.
+  if(!dailyEditId){
+    if(dailyForm.dateAuto===undefined) dailyForm.dateAuto = true;   // legacy draft
+    const _was=dailyForm.date;
+    if(rollAutoDate(dailyForm) && _was){
+      setTimeout(()=>saveToast(`📅 Draft was from ${fmtDate(_was)} — date updated to today`),700);
+    }
+  }
+  // Ensure fields exist (backward compat for edit)
+  if(!dailyForm.resolutionImages) dailyForm.resolutionImages = [];
+  if(typeof dailyForm.resolutionText === 'undefined') dailyForm.resolutionText = "";
+  if(typeof dailyForm.site === 'undefined') dailyForm.site = "";
+  if(typeof dailyForm.equipment === 'undefined') dailyForm.equipment = "";
+  if(typeof dailyForm.area === 'undefined') dailyForm.area = "";
+  if(typeof dailyForm.deviceSerial === 'undefined') dailyForm.deviceSerial = "";
+  if(typeof dailyForm.workType === 'undefined') dailyForm.workType = "";
+  if(typeof dailyForm.taskStatus === 'undefined') dailyForm.taskStatus = "";
+  if(typeof dailyForm.taskCategory === 'undefined') dailyForm.taskCategory = "";
+  if(typeof dailyForm.taskSubcategory === 'undefined') dailyForm.taskSubcategory = "";
+  const dur=timeToHrs(dailyForm.start,dailyForm.end);
+  // Say plainly that the shift runs into the next day, and how the hours land.
+  // A person entering 23:00 \u2192 05:00 should not have to work out whether the
+  // app understood them.
+  const _ovn = (typeof isOvernight==="function") && isOvernight(dailyForm);
+  const _seg = _ovn && typeof daySegments==="function"
+    ? daySegments({...dailyForm, duration:dur}) : null;
+  const dept=projDeptsText(dailyForm);
+  const _dlCompact = _dlIsCompact();       // optional blocks fold on a phone (v277)
+  // Use the UNIFIED global filters (employees/branch/staff-dept/task-dept/projects/locations)
+  // plus the local "# Entry" filter which only makes sense here in the Daily Log.
+  const _jumped = !!(window._logEmpFilter || window._logProjFilter || window._logWiIds || dailyEntryNo);
+  // When the user has deliberately jumped to specific records (a stalled work
+  // item, a person, a project, an entry number), the period filter is bypassed
+  // — those records are usually OLDER than the active period by definition.
+  const _base = _jumped ? visibleRows(state.daily) : apprFilter(applyReportFilters(visibleRows(state.daily)));
+  const rows=_base.filter(r=>{
+    if(dailyEntryNo && Number(r.entryNo||0) !== Number(dailyEntryNo)) return false;
+    if(window._logEmpFilter && (r.employee||"") !== window._logEmpFilter) return false;   // jump-from-alert filter
+    if(window._logProjFilter && (r.project||"").trim() !== window._logProjFilter) return false;  // jump-from-dashboard project filter
+    if(window._logWiIds && !window._logWiIds.includes(r.id)) return false;                       // jump-to-one-work-item filter
+    return true;
+  }).sort((a,b)=>{
+    // Ascending by entry number (001 at top → latest at bottom)
+    // Entries without numbers go last, sorted by date
+    const an = Number(a.entryNo||0), bn = Number(b.entryNo||0);
+    if(an && bn) return an - bn;
+    if(an && !bn) return -1;
+    if(!an && bn) return 1;
+    return (a.date||"").localeCompare(b.date||"");
+  });
+  // Active jump-filter banner (set by Smart Alerts)
+  const _jumpWhat = window._logEmpFilter || window._logProjFilter || (window._logWiIds ? (window._logWiLabel||"work item") : "") || "";
+  const _jumpBanner = _jumpWhat ? `<div class="card" style="border-left:4px solid #E65100;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font-size:13px;font-weight:700;color:var(--text)">🔎 Showing entries for: <span style="color:#E65100">${escapeHtml(_jumpWhat)}</span> <span style="font-size:11px;color:var(--muted)">(${rows.length} entr${rows.length===1?'y':'ies'}${getPeriodFrom()||getPeriodTo()?" · period filter bypassed":""})</span></span>
+      <button class="btn btn-sm" style="background:#C62828;color:white;border:none;font-weight:700" onclick="window._logEmpFilter='';window._logProjFilter='';window._logWiIds=null;window._logWiLabel='';render()">${ICN.x} Clear filter</button>
+    </div>` : "";
+  // Project options for filter
+  const projOptions = [...new Set(state.daily.map(r=>r.project).filter(Boolean))].sort();
+  const empOptions=allEmployees();
+  // Location stats (hours by location) — respect active period
+  const locStats = state.locations.map(l=>{
+    const items = filterByPeriod(visibleRows(state.daily)).filter(r=>hasPlace(r,"location",l.name));
+    const hours = items.reduce((s,r)=>s+Number(r.duration||0),0);
+    return {name:l.name, count:items.length, hours};
+  }).filter(l=>l.count>0);
+
+  return `${_mo}${_jumpBanner}<div class="card">
+    <div class="sec-hdr sb-hdr"><span>${dailyEditId?"Edit":"Add"} Work Entry</span>${sbPinBtn()}</div>
+    ${_dlDraftBanner()}
+    ${_dlToolsBlock()}
+    <div class="form-grid">
+      <div class="field"><label>Date <span class="req">*</span></label>
+        <input type="date" value="${dailyForm.date}" onchange="window.dailyForm.date=this.value;window.dailyForm.dateAuto=false;render()"></div>
+      <div class="field"><label>Employee <span class="req">*</span></label>
+        ${isEmployee() && !isSupervisor()
+          ?(state.profile.employeeName
+            ?`<select onchange="window.dailyForm.employee=this.value;render()">
+                <option value="${escapeHtml(state.profile.employeeName)}" selected>${escapeHtml(state.profile.employeeName)}</option>
+              </select>`
+            :`<div style="padding:10px 12px;background:#FFEBEE;border:1px solid #EF9A9A;border-radius:8px;font-size:12px;color:#C62828;font-weight:600">
+                ⚠ Your account has no employee profile linked.<br>
+                <span style="font-weight:400">Ask your administrator to set your "Employee Name" in the Users tab.</span>
+              </div>`)
+          :`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(isSupervisor()&&!isHR()?myTeamEmployees():empOptions, dailyForm.employee, dailyForm.date).map(e=>`<option ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>
+          ${isSupervisor()&&!isHR()?`<p style="font-size:11px;color:#6A1B9A;margin-top:4px">👔 You can log for your team members.</p>`:''}`}
+      </div>
+      ${_dlLinkBlock()}
+      ${projectPicker("dailyForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),timeToHrs(dailyForm.start,dailyForm.end)||Number(dailyForm.duration)||0,"hours","Project *")}
+      ${dlpMulti(dailyForm) ? dlpBlocksHTML() : (_dlCompact ? "" : _dlCodeBlock())}
+      ${dlpMulti(dailyForm) ? "" : (()=>{
+        const activeAreas = areasForForm(dailyForm);             // across every chosen project
+        if(activeAreas.length===0) return "";
+        const siteReq = !isAdmin() && getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").equipmentRequired;
+        const sites = sitesForForm(dailyForm);
+        const chosenAreas = placeList(dailyForm,"area");
+        return `
+      ${placePicker("dailyForm","area", activeAreas.map(a=>a.name), "\u{1F5FA}\uFE0F Area" + (siteReq?" *":" (optional)"))}
+      ${chosenAreas.length && sites.length
+        ? placePicker("dailyForm","site", sites, "\u{1F4CD} Site" + (siteReq?" *":" (optional)"))
+        : (chosenAreas.length
+            ? `<div class="field full"><div style="font-size:11px;color:#888;padding:6px 10px;background:#F7F7F7;border-radius:8px">No sites registered under the chosen area${chosenAreas.length>1?"s":""}.</div></div>`
+            : "")}`;
+      })()}
+      ${_dlCompact ? _dlMoreBlock() : _dlDeviceBlock()}
+      <div class="field${_dlCompact?" full":""}"><label>Start</label>
+        <div class="dl-time"><input type="time" value="${dailyForm.start}" onchange="window.dailyForm.start=this.value;delete window.dailyForm.arrivedAt;delete window.dailyForm.arrivalGps;render()">${dailyEditId?"":`<button type="button" class="dl-now" onclick="dlStampNow('start')" title="Arrived now \u2014 records the time and this phone's location">\u25B6 Now</button>`}</div>
+        ${_dlStampLine("start")}</div>
+      <div class="field${_dlCompact?" full":""}"><label>End</label>
+        <div class="dl-time"><input type="time" value="${dailyForm.end}" onchange="window.dailyForm.end=this.value;delete window.dailyForm.finishedAt;delete window.dailyForm.finishGps;render()">${dailyEditId?"":`<button type="button" class="dl-now" onclick="dlStampNow('end')" title="Finished now \u2014 records the time and this phone's location">\u25A0 Now</button>`}</div>
+        ${_dlStampLine("end")}</div>
+      ${placePicker("dailyForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location *")}
+      ${!isAdmin() && !dailyEditId && getEmpPermissions(dailyForm.employee||state.profile.employeeName||"").gpsRequired ? `
+      <div class="field full">
+        <div style="display:flex;align-items:center;gap:8px;padding:9px 12px;background:#E8F5E9;border:1px solid #A5D6A7;border-radius:8px;font-size:12px;color:#2E7D32">
+          <span style="font-size:16px">🛰️</span>
+          <div>
+            <strong>GPS will be captured automatically</strong> when you save this entry.<br>
+            <span style="font-size:11px;color:#558B2F">Please allow location access if your browser asks. The entry saves even if GPS is unavailable.</span>
+          </div>
+        </div>
+      </div>` : ''}
+      <div class="field"><label>Duration</label>
+        <div class="auto green ${dur>0?"":"empty"}">${dur>0?fmtHM(dur):"—"}</div></div>
+        ${_ovn && _seg && _seg.length > 1 ? `<div class="field full" style="margin-top:-4px">
+          <div style="background:rgba(21,101,192,.10);border:1px solid #1565C0;color:#1565C0;border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.6">
+            \u{1F319} <b>Overnight shift</b> \u2014 ends ${escapeHtml(fmtDate(shiftEndDate(dailyForm)))}.
+            It is saved as one entry for each day, so every day shows exactly the hours worked on it:
+            <b>${escapeHtml(fmtHM(_seg[0].hours))}</b> on ${escapeHtml(fmtDate(_seg[0].date))},
+            <b>${escapeHtml(fmtHM(_seg[1].hours))}</b> on ${escapeHtml(fmtDate(_seg[1].date))}.
+          </div></div>` : ""}
+      <div class="field"><label>Dept (auto)</label>
+        <div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
+      ${_dlCompact ? "" : _dlNotesBlock()}
+
+      <!-- ═══ RESOLUTION SECTION (MANDATORY) — v289: resolutionSectionHTML() ═══ -->
+      ${resolutionSectionHTML()}
+    </div>
+    <div class="btn-row form-savebar">
+      <button class="btn btn-primary" onclick="saveDaily()">${dailyEditId?"Update":"Add Entry"}</button>
+      ${(!dailyEditId && _dlFormHasContent(dailyForm))?`<button class="btn btn-ghost" onclick="dlClearForm()" title="Empty the form" aria-label="Clear the form">\u2715<span class="sb-clr"> Clear</span></button>`:""}
+      ${dailyEditId?`<button class="btn btn-ghost" onclick="cancelDaily()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveDailyAndNext()" title="Save and keep ALL task details (incl. resolution) to add the same task for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
+    </div>
+  </div>
+
+  ${!isEmployee() && locStats.length>0 ? `<div class="card">
+    <div class="card-title">📍 Location Statistics</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px">
+      ${locStats.map(l=>`
+        <div class="loc-card" role="button" tabindex="0" title="Open every activity at ${escapeHtml(l.name)} \u2014 filter by date, export PDF or Excel"
+             onclick="openLocReport(${jsArg(l.name)})" onkeydown="if(event.key==='Enter'){event.preventDefault();openLocReport(${jsArg(l.name)})}"
+             style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:10px 12px;background:var(--card)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:0.5px">📍 ${escapeHtml(l.name)}</div>
+          <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E5FA3;margin-top:2px">${fmtHM(l.hours)}</div>
+          <div style="font-size:10px;color:var(--muted)">${l.count} ${l.count===1?'entry':'entries'}</div>
+          <div class="loc-card-go">Activities &amp; report \u203A</div>
+        </div>
+      `).join("")}
+    </div>
+  </div>` : ""}
+
+  <div class="card">
+    <div class="filter-row">
+      <span class="card-title" style="margin:0">Work Log</span>
+      <span class="count-pill">${rows.length}</span>
+      <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center">
+        <div style="display:flex;align-items:center;gap:3px;background:#f5f7ff;border:1px solid var(--line);border-radius:8px;padding:0 6px">
+          <span style="font-size:10px;color:#888;white-space:nowrap"># Entry</span>
+          <input type="number" min="1" placeholder="e.g. 12" value="${dailyEntryNo}"
+            onchange="window.dailyEntryNo=this.value;render()"
+            style="width:64px;border:none;background:transparent;font-size:11px;padding:5px 2px;outline:none">
+          ${dailyEntryNo?`<button onclick="window.dailyEntryNo='';render()" style="border:none;background:none;cursor:pointer;color:#c62828;font-size:12px;padding:0 2px">${ICN.x}</button>`:""}
+        </div>
+        
+      </div>
+    </div>
+    ${!isEmployee()?renderEmployeeFilterUI("Filter Work Log"):""}
+    <div id="dailyListTop"></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th style="width:48px;text-align:center">#</th><th>Date</th>${!isEmployee()?"<th>Employee</th>":""}<th>Project</th><th>Dept</th><th>Location</th><th>Hrs</th><th>Resolution</th><th></th></tr></thead>
+      <tbody>${rows.length===0?`<tr><td colspan="8" class="empty empty2"><span class="e-ic">🔧</span><div class="e-t">No work entries in this period</div><div class="e-m">Widen the date range — or add your first entry above</div></td></tr>`:(window._dailyShowAll?rows:rows.slice(-50)).map(r=>{
+        const canEdit=isHR()||r.employee===state.profile.employeeName;
+        const imgs = (r.resolutionImages||[]);
+        const hasRes = imgs.length > 0 || (r.resolutionText||"").length > 0;
+        return `<tr>
+          <td style="text-align:center;font-size:11px;font-weight:700;color:#03308B;background:#f0f4ff;white-space:nowrap">${r.entryNo ? formatEntryNo(r.entryNo) : '<span style="color:#bbb">—</span>'}</td>
+          <td>${fmtDate(r.date)}${(()=>{ const b=apprBadge(r); if(!b) return "";
+            const note = isRejectedAppr(r)&&r.approvalNote
+              ? `<div style="font-size:var(--f-2xs);color:var(--danger);margin-top:3px;line-height:1.45;max-width:150px;white-space:normal">↩ ${escapeHtml(r.approvalNote)}</div>` : "";
+            return `<div style="margin-top:4px">${b}${note}</div>`; })()}</td>
+          ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
+          <td>${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}${(r.requestId||r.taskId)?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${r.requestId?"a client request":"a task"}">\u{1F517} ${escapeHtml(_dlLinkLabel(r))}</div>`:''}</td>
+          <td>${deptBadge(r.dept)}</td>
+          <td>${r.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">📍 ${escapeHtml(r.location)}</span>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'} ${gpsBadgeHTML(r)}</td>
+          <td><strong style="color:#2E7D32">${fmtHM(r.duration)}</strong>${
+            // An entry saved before v274 that still runs past midnight is ONE
+            // record on one day. Say so, and say how to fix it: Update cuts it.
+            (!r.splitGroup && typeof isOvernight==="function" && isOvernight(r))
+              ? `<div style="font-size:10px;color:#1565C0;font-weight:700;white-space:nowrap" title="Open with \u270F\uFE0F and press Update to record each day separately">\u{1F319} ${daySegments(r).map(s=>fmtHM(s.hours)+" "+fmtDate(s.date).slice(0,6)).join(" + ")} \u2014 Update to split</div>`
+              : (r.splitGroup && r.splitOf > 1 ? `<div style="font-size:10px;color:var(--muted)">\u{1F517} ${r.splitIndex}/${r.splitOf}</div>` : "")
+          }</td>
+          <td>${hasRes?`<button class="btn btn-sm" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000;font-weight:700" onclick="viewResolution('${r.id}')" title="View resolution">📷 ${imgs.length}</button>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'}</td>
+          <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editDaily('${r.id}')">${ICN.edit}</button>
+              <button class="btn btn-sm btn-danger" onclick="delDaily('${r.id}')">${ICN.del}</button>`:""}${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700;margin-left:4px" onclick="openWaShareById('${r.id}')" title="Share to WhatsApp">📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#03308B;color:white;border:none;font-weight:700;margin-left:4px" onclick="openEmailShareById('${r.id}')" title="Send Email">📧</button>`:""}</td>
+        </tr>`;}).join("")}</tbody>
+    </table></div>
+    ${rows.length>50 && !window._dailyShowAll?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#E3F2FD;border:1px solid #90CAF9;color:#1565C0;font-weight:700" onclick="window._dailyShowAll=true;render()">▲ Show all ${rows.length} entries (showing the latest 50)</button></div>`:''}
+    ${window._dailyShowAll && rows.length>50?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#F5F5F5;border:1px solid #ccc;color:#666;font-weight:600" onclick="window._dailyShowAll=false;render()">▼ Show less (latest 50)</button></div>`:''}
+  </div>`;
+}
+
+// ═══ SAVE AN ENTRY AS ONE RECORD PER PROJECT AND PER DAY (v269 · v274) ═══════════
+// Each piece is a complete ordinary record: its own date, start, end and
+// hours; its own department and resolution; its own entry number. Pieces are
+// linked by a split group so they can be recognised as one visit. Because
+// every piece is a normal single-project, single-day record, nothing
+// downstream — the Daily Log list, approvals, job threads, PM sync, reports,
+// exports, costing — needs to know that a split ever happened.
+//
+// A piece that is not the last of its project (the evening side of a night
+// shift) carries the description but not the photographs or spare parts, and
+// an open status if the job was closed later: the parts are counted once, the
+// photos stored once, and the job closes once — at the time it really did.
+// v332: the records are built first (_dailyPieceRecords, no writes), then
+// written one by one, so what will be saved can be checked without saving it.
+async function _writeDailyPieces(f, gpsData, editId){
+  const built = _dailyPieceRecords(f, gpsData, editId);
+  if(!built) return null;
+  const saved = [];
+  for(const b of built){
+    // v339: a refused write stops here. Nothing saved: the form stays open.
+    // Some parts saved: they are kept (saving again would copy them) and the
+    // warning names how many were not.
+    if(!(await fbSave("daily", b.write))){ if(saved.length) setTimeout(() => toast("\u26a0 " + (built.length - saved.length) + " of " + built.length + " parts were NOT saved \u2014 add them again"), 1600); return saved.length ? saved : null; }
+    saved.push(b.rec);
+  }
+  return saved;
+}
+function _dailyPieceRecords(f, gpsData, editId){
+  resStash(f);
+  const list = projectList(f);
+  const single = list.length <= 1;
+  // v321: one project whose hours are split between several codes is cut per
+  // code; the photos, parts and final status go on the very last piece only.
+  const codeSplit = single && dlCodeSplitOn(f);
+  let pieces;
+  if(codeSplit){
+    pieces = dailyPieces(f.start, f.end, dlCodeList(f), f.codeAlloc || {});
+    // v332: each code keeps its OWN resolution, so each code's last piece
+    // (a night shift cuts a code into two days) carries that code's photos,
+    // parts and final status.
+    if(pieces) pieces = pieces.map(pc => ({...pc, code:pc.project, project:list[0]}));
+  } else if(!single){
+    // v334: several projects \u2014 each project's block decides its own area,
+    // site and code(s). A project split between codes is cut per code inside
+    // its own share of the hours, so every code's last piece carries that
+    // code's photos, parts and final status, as on a one-project entry.
+    dlpSync(f);
+    const units = dlpUnits(f), am = {};
+    units.forEach(u => { am[u.key] = u.alloc; });
+    pieces = dailyPieces(f.start, f.end, units.map(u => u.key), am);
+    if(pieces) pieces = pieces.map(pc => {
+      const u = units.find(x => x.key === pc.project) || {project:pc.project, code:""};
+      return {...pc, key:pc.project, project:u.project, code:u.code};
+    });
+  } else pieces = dailyPieces(f.start, f.end, list, f.projectAlloc);
+  if(!pieces){ toast("⚠ Enter a start and end time so the hours can be placed on the right day"); return null; }
+  const chosenAreas = placeList(f,"area"), chosenSites = placeList(f,"site");
+  const group = "sg_" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  const cleanParts = arr => Array.isArray(arr)
+    ? arr.filter(l => String((l&&(l.name||l.code))||"").trim() && Number((l&&l.qty)||0) > 0)
+         .map(l => ({code:String(l.code||"").trim(), name:String(l.name||"").trim(),
+                     unit:String(l.unit||"").trim(), qty:Number(l.qty||0),
+                     unitCost:(l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}))
+    : [];
+  const prevRow = editId ? (state.daily||[]).find(x=>x.id===editId) : null;
+  const selfRev = (isAdmin()||isHR()) && !canApprove({employee: f.employee});
+  // The project a work-item thread and a request / task link belong to: the
+  // request's own project when it is on the entry, else the first project.
+  const _lreq = f.requestId ? (state.clientRequests||[]).find(r=>r.id===f.requestId) : null;
+  const _lrp = _lreq ? String(_lreq.project||"").trim() : "";
+  const linkProj = (_lrp && list.includes(_lrp)) ? _lrp : (list[0] || "");
+  // Entry numbers are taken once and counted forward. Asking again after each
+  // save could return the same number twice before the first write arrives.
+  let nextNo = getNextDailyEntryNo();
+  const saved = [];
+  for(let i = 0; i < pieces.length; i++){
+    const pc = pieces[i], p = pc.project;
+    // v334: a piece of a several-project entry carries ONLY its own
+    // project's areas and sites (its block), never another project's.
+    const blk = single ? null : dlpBlock(f, p);
+    const myAreas = single ? chosenAreas : blk.areas.slice();
+    const mySites = single ? chosenSites : blk.sites.slice();
+
+    const rec = {...f};
+    // The form of an existing entry is a copy of that record, id included; an
+    // inherited id would make every piece overwrite the same document.
+    delete rec.id;
+    delete rec.projRes; delete rec.resProj; delete rec.resMode; delete rec._allocTyped;   // form state, not data
+    delete rec.codeList; delete rec.codeAlloc; delete rec._codeTyped; delete rec._wiStamp;
+    delete rec.projBlocks;
+    delete rec._draftAt; delete rec._draftUid; delete rec._imagesDropped;
+    // Each project gets exactly its own resolution; a project whose tab was
+    // never filled saves an EMPTY one, never a copy of another project's.
+    if(!single) resApply(rec, resFor(f, pc.key));
+    // v332: likewise each code gets exactly its own, never a copy of another's.
+    if(codeSplit) resApply(rec, resFor(f, pc.code));
+    setProjects(rec, [p]);
+    setPlaces(rec, "area", myAreas);
+    setPlaces(rec, "site", mySites);
+    rec.projectCode = codeSplit ? pc.code : single ? (f.projectCode || "") : (pc.code || "");
+    rec.start = pc.start; rec.end = pc.end;
+    rec.date = pc.dayOffset ? _dateAdd(f.date, pc.dayOffset) : f.date;
+    rec.duration = +timeToHrs(pc.start, pc.end).toFixed(4);
+    rec.dept = projDept(p);
+    rec.partsUsed = cleanParts(rec.partsUsed);
+    // The "final log of this maintenance round" mark belongs to the
+    // Preventive Maintenance code only, not to the other codes' parts.
+    if((codeSplit || !single) && String(pc.code||"").trim().toLowerCase() !== "preventive maintenance") rec.pmFinal = false;
+    // v334: a device belongs to one project; another project's piece does not name it.
+    if(!single && rec.deviceSerial){
+      const _dv = (state.devices||[]).find(d => d.serialNumber === rec.deviceSerial);
+      if(_dv && String(_dv.project||"").trim() !== p) rec.deviceSerial = "";
+    }
+    if(!pc.last){
+      rec.resolutionImages = [];
+      rec.partsUsed = [];
+      rec.taskStatus = openStatusFor(rec.taskStatus);
+      rec.pmFinal = false;
+    }
+    if(pieces.length > 1){ rec.splitGroup = group; rec.splitIndex = i + 1; rec.splitOf = pieces.length; }
+    else { delete rec.splitGroup; delete rec.splitIndex; delete rec.splitOf; }
+    // A thread and a link name ONE job on ONE project. Another project's
+    // piece drops them; the same project's next-day piece (a night shift) is
+    // the same visit and keeps them, so the job closes where it really did.
+    if(!single && p !== linkProj){ delete rec.threadId; delete rec.requestId; delete rec.taskId; }
+
+    const isEditRow = (i === 0 && !!editId);        // the entry being edited keeps its id
+    if(!isEditRow){
+      rec.entryNo = nextNo; nextNo++;
+      // A new piece must not inherit the edited entry's approval history or
+      // its creation stamp. (Its job thread is decided per project above.)
+      delete rec.approval; delete rec.approvalNote;
+      delete rec.createdAt; delete rec.approvedBy; delete rec.approvedAt;
+    }
+    const isNewRow = !isEditRow;
+    const appr = selfRev ? APPR.APPROVED
+               : (isNewRow || !prevRow || isRejectedAppr(prevRow)) ? APPR.SUBMITTED
+               : (prevRow.approval || "");   // v339: stored state unchanged (rules v70 refuse "" -> "approved" by staff)
+    saved.push({rec, write:{
+      ...rec,
+      approval: appr,
+      approvalNote: appr===APPR.SUBMITTED ? "" : ((prevRow&&prevRow.approvalNote)||""),
+      createdBy: state.profile.uid,
+      ...gpsData,
+      id: isEditRow ? editId : undefined,           // LAST: nothing above may override it
+    }});
+  }
+  return saved;
+}
+// "3:00 on 30 Sep, 4:00 on 01 Oct" — what was written, in the person's terms.
+function _piecesSummary(saved){
+  const byDay = {};
+  saved.forEach(r => { byDay[r.date] = (byDay[r.date] || 0) + (Number(r.duration) || 0); });
+  return Object.keys(byDay).sort().map(d => fmtHM(byDay[d]) + " on " + fmtDate(d)).join(", ");
+}
+async function saveDailyMulti(gpsData){
+  const f = dailyForm;
+  const wasNew = !dailyEditId;
+  const prevRow = dailyEditId ? (state.daily||[]).find(x=>x.id===dailyEditId) : null;
+  const saved = await _writeDailyPieces(f, gpsData, dailyEditId);
+  if(!saved) return;
+  // PM sync runs ONCE, on the piece that carries the final status.
+  const lastPm = saved.filter(r => String(r.projectCode||"").trim().toLowerCase()==="preventive maintenance").pop();
+  if(lastPm && typeof window.pmOnDailySaved==="function") window.pmOnDailySaved(lastPm, !!f.pmFinal, wasNew);
+  await _dailyDeviceSync();
+  clearDailyDraft();
+  window._draftToastShown = false;
+  dailyForm = null; dailyEditId = null;
+  render();
+  window.scrollTo({top:0, behavior:'smooth'});
+  const days = new Set(saved.map(r=>r.date)).size;
+  const projects = new Set(saved.map(r=>r.project)).size;
+  const codes = new Set(saved.map(r=>String(r.projectCode||"").trim()).filter(Boolean)).size;
+  saveToast(saved.length === 1 ? "Saved \u2713"
+    : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${codes>1?codes+" codes, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`);
+  if(typeof dailyLinkSync === "function" && _dlLinkChanged(prevRow, f)) dailyLinkSync(saved);
+  if(wasNew && (emailGetSettings().triggers||[]).includes("daily")){
+    saved.forEach(r => _emailBuffer.push(r));
+    if(_emailBufferTimer){ clearTimeout(_emailBufferTimer); _emailBufferTimer = null; }
+    flushTaskEmailBuffer();                          // one combined email, not one per piece
+  }
+}
+window.saveDailyMulti = saveDailyMulti;
+window._writeDailyPieces = _writeDailyPieces;
+window._dailyPieceRecords = _dailyPieceRecords;
+
+// Overtime split between projects: one record per project, each with its own
+// department and its own share of the clock — the same rule as the Daily Log.
+async function _otSaveSplit(isEdit){
+  const list = projectList(otForm);
+  const slices = dailyPieces(otForm.start, otForm.end, list, otForm.projectAlloc);
+  if(!slices) return false;
+  const group = "sg_" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  for(let i = 0; i < slices.length; i++){
+    const sl = slices[i];
+    const rec = {...otForm};
+    delete rec.id;                                    // see saveDailyMulti: an inherited id overwrote the other piece
+    delete rec._allocTyped;
+    setProjects(rec, [sl.project]);
+    rec.projectCode = recCodeOf(otForm, sl.project); rec.projectCodes = {};   // v281: the piece keeps its project's code
+    rec.start = sl.start; rec.end = sl.end;
+    if(sl.dayOffset) rec.date = _dateAdd(otForm.date, sl.dayOffset);   // after midnight = next day
+    rec.hours = +timeToHrs(sl.start, sl.end).toFixed(4);
+    rec.splitGroup = group; rec.splitIndex = i + 1; rec.splitOf = slices.length;
+    await fbSave("overtime", {
+      ...rec,
+      dept: projDept(sl.project), day: dayName(rec.date),
+      createdBy: state.profile.uid,
+      id: (isEdit && i === 0) ? otEditId : undefined,   // LAST
+    });
+  }
+  return true;
+}
+window._otSaveSplit = _otSaveSplit;
+
+// Device sync after a daily save, shared by the single and the split path.
+async function _dailyDeviceSync(){
+  // ── Central device sync: if a device was selected and edited, update the devices collection ──
+  if(dailyForm.deviceSerial && window._devEdit){
+    const dev = (state.devices||[]).find(d=>d.serialNumber===dailyForm.deviceSerial);
+    if(dev){
+      const perms2 = getEmpPermissions(dailyForm.employee||state.profile.employeeName||"");
+      const canFull = isAdmin() || perms2.fullDeviceEdit;
+      // Basic fields everyone with tracking can update
+      const patch = {
+        status: window._devEdit.status ?? dev.status,
+        installDate: window._devEdit.installDate ?? dev.installDate,
+        updatedAt: new Date().toISOString(),
+        updatedFrom: "daily-log",
+        updatedByName: dailyForm.employee||state.profile.employeeName||"",
+      };
+      // Full-edit fields only if permitted
+      if(canFull){
+        if(window._devEdit.ipAddress !== undefined) patch.ipAddress = window._devEdit.ipAddress;
+        if(window._devEdit.model !== undefined) patch.model = window._devEdit.model;
+        if(window._devEdit.vendor !== undefined) patch.vendor = window._devEdit.vendor;
+        if(window._devEdit.warrantyExp !== undefined) patch.warrantyExp = window._devEdit.warrantyExp;
+        if(window._devEdit.stack !== undefined) patch.stack = window._devEdit.stack;
+      }
+      try{
+        const {db, doc, setDoc} = window.__fb;
+        await _ackWrite(setDoc(doc(db,"devices",dev.id), patch, {merge:true}));   // v339: offline the write is queued, never awaited
+        saveToast("📟 Device updated centrally ✓");
+      }catch(e){ /* device sync is best-effort; entry already saved */ }
+    }
+  }
+  window._devEdit = null;
+}
+
+// v324: one save at a time. A second tap while the first is still writing
+// (a slow network on site) used to write the same entry twice.
+let _dlSaveBusy = false;
+async function _dlOneSave(fn){
+  if(_dlSaveBusy){ toast("Saving\u2026 please wait"); return; }
+  _dlSaveBusy = true;
+  try{ return await fn(); } finally { _dlSaveBusy = false; }
+}
+function saveDaily(){ return _dlOneSave(_saveDailyRun); }
+function saveDailyAndNext(){ return _dlOneSave(_saveDailyAndNextRun); }
+async function _saveDailyRun(){
+  // Specific validation messages — tell the user exactly what's missing
+  if(isEmployee() && !state.profile.employeeName){
+    return toast("⚠ Your account has no employee profile — contact your admin");
+  }
+  if(!dailyForm.employee) return toast("⚠ Employee field is empty");
+  if(!dailyForm.date)     return toast("⚠ Date is required");
+  if(!projectList(dailyForm).length)  return toast("⚠ Please select a Project");
+  // Several projects: the hours must be divided between them and must add up
+  // to the whole entry. Saving an unbalanced split is what would bill the
+  // same hours to two clients.
+  {
+    const _tot = timeToHrs(dailyForm.start, dailyForm.end) || Number(dailyForm.duration) || 0;
+    const _e = projectAllocError(dailyForm, _tot, "hours");
+    if(_e) return toast("⚠ " + _e);
+    const _ce = dlCodeAllocError(dailyForm);                     // v321: hours split between codes
+    if(_ce){ window._dlMoreOpen = true; render(); return toast("⚠ " + _ce); }
+    // v334: each project's block — its code split and its required code
+    const _pb = dlpCheck(dailyForm, false);
+    if(_pb){ dlpShow(_pb.p); return toast("⚠ " + _pb.msg); }
+  }
+  { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  if(!dailyForm.location) return toast("⚠ Please select a Location");
+  if(_dlSameTime(dailyForm)) return toast("⚠ Start and end are the same time \u2014 a visit needs an end after its start");
+
+  // ── Per-employee permission checks ──
+  // Admin: resolution photos optional always. Employee: depends on their permission record.
+  const perms = getEmpPermissions(dailyForm.employee);
+
+  // Resolution validation for new entries. With several projects EACH one's
+  // resolution is held to the same rules, and a failure opens that project's
+  // tab so the person sees exactly which piece of work is incomplete.
+  if(!dailyEditId){
+    const _resErr = (r) => {
+      const txt = (r.resolutionText||"").trim();
+      if(isAdmin()){
+        if(txt.length > 0 && txt.length < 10) return "Resolution description too short (min 10 chars)";
+      } else if(perms.resolutionRequired){
+        if(txt.length < 10) return "Resolution description required (min 10 chars)";
+        if(!r.resolutionImages || r.resolutionImages.length < 1) return "At least 1 resolution photo is required";
+        if(!r.workType) return "⚠ Please select a Work Type";
+        if(!r.taskStatus) return "⚠ Please select a Task Status";
+        if(!r.taskCategory) return "⚠ Please select a Category";
+        if(!r.taskSubcategory) return "⚠ Please select a Subcategory";
+      }
+      return null;
+    };
+    // v332: the same holds for each project code of a split entry.
+    resSyncProjects(dailyForm);
+    const _units = resUnits(dailyForm);
+    const _plist = _units.list;
+    if(_plist.length > 1){
+      resStash(dailyForm);
+      for(const _p of _plist){
+        const _e = _resErr(resFor(dailyForm, _p));
+        if(_e){ if(_p !== dailyForm.resProj){ resLoad(dailyForm, _p); render(); } return toast((_units.mode === "code" ? "\u{1F516} " + _p : dlpKeyLabel(_p)) + ": " + _e); }
+      }
+    } else {
+      const _e = _resErr(dailyForm);
+      if(_e) return toast(_e);
+    }
+  }
+
+  // Area/Site requirement: if admin enabled it for this employee AND the project has areas,
+  // the employee must pick an area and a site.
+  if(!isAdmin() && perms.equipmentRequired && dlpMulti(dailyForm)){
+    // v334: several projects — each project's own block must name its place
+    const _pa = dlpCheck(dailyForm, true);
+    if(_pa){ dlpShow(_pa.p); return toast("⚠ " + _pa.msg); }
+  } else if(!isAdmin() && perms.equipmentRequired){
+    const areas = areasForForm(dailyForm);                 // every chosen project
+    if(areas.length > 0){
+      // Several areas may be chosen, so the check is on the LIST being empty
+      // rather than on one field being blank.
+      const chosenAreas = placeList(dailyForm, "area");
+      if(!chosenAreas.length) return toast("⚠ Please select an Area (required)");
+      // Sites are demanded only where the chosen areas actually have any. An
+      // area with no registered sites must not block a legitimate entry.
+      const availSites = sitesForForm(dailyForm);
+      if(availSites.length > 0 && !placeList(dailyForm, "site").length){
+        return toast("⚠ Please select a Site (required)");
+      }
+    }
+  }
+
+  // Strict employee guard: force own name on save (defense in depth)
+  // Supervisors may save for their team; plain employees are locked to themselves.
+  if(isEmployee() && !isSupervisor()){
+    dailyForm.employee = state.profile.employeeName;  // force override (validated above)
+  } else if(isSupervisor() && !isHR()){
+    // Supervisor: ensure the chosen employee is actually on their team
+    const team = myTeamEmployees();
+    if(!team.includes(dailyForm.employee)){
+      return toast("⚠ You can only log for your team members");
+    }
+  }
+
+  // ── The same person cannot be in two places at once (v277) ──
+  if(!(await _dlOverlapGate(dailyForm, dailyEditId))) return;
+
+  // ── GPS capture (new entries only) ──
+  // Admin: GPS never forced. Employee: captured based on permission (but save allowed even if denied)
+  let gpsData = {};
+  const _ag = dailyForm.arrivalGps;
+  if(!dailyEditId && !isAdmin() && perms.gpsRequired && _ag && _ag.lat != null && _ag.lng != null){
+    // The fix taken when "Start" was tapped on arrival (v277) is truer proof
+    // of presence than one taken later, wherever the entry is saved from.
+    gpsData = { gpsLat:_ag.lat, gpsLng:_ag.lng, gpsAccuracy:_ag.acc||0, gpsAt:dailyForm.arrivedAt||"", gpsSource:"arrival" };
+  } else if(!dailyEditId && !isAdmin() && perms.gpsRequired){
+    toast("📡 Capturing GPS location...");
+    const gps = await captureGPS();
+    if(gps.denied){
+      gpsData = { gpsDenied: gps.reason || "Location denied" };
+      saveToast("⚠ Location unavailable — entry saved with 'GPS denied' note");
+    } else {
+      gpsData = { gpsLat: gps.lat, gpsLng: gps.lng, gpsAccuracy: gps.accuracy };
+    }
+  }
+
+  // v321: earlier entries of a linked work item that are not stamped yet
+  if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
+  // Several projects: each becomes its own entry. Handled apart so the single
+  // path below is left exactly as it has always been.
+  if(projectList(dailyForm).length > 1 || isOvernight(dailyForm) || dlCodeSplitOn(dailyForm)) return await saveDailyMulti(gpsData);
+
+  // Auto-assign entry number for new entries only
+  const entryNoToSave = dailyEditId ? undefined : getNextDailyEntryNo();
+  const savedRecord = {
+    ...dailyForm,
+    duration:+timeToHrs(dailyForm.start,dailyForm.end).toFixed(4),
+    dept:projDept(dailyForm.project),
+    ...(entryNoToSave ? {entryNo: entryNoToSave} : {}),
+    // Material consumption, sanitised: the spread above would persist blank
+    // lines and string quantities. Each line keeps its OWN price so a later
+    // catalogue change never rewrites a historical job cost.
+    partsUsed: Array.isArray(dailyForm.partsUsed)
+      ? dailyForm.partsUsed
+          .filter(l => String((l&&(l.name||l.code))||"").trim() && Number((l&&l.qty)||0) > 0)
+          .map(l => ({code:String(l.code||"").trim(), name:String(l.name||"").trim(),
+                      unit:String(l.unit||"").trim(), qty:Number(l.qty||0),
+                      unitCost: (l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}))
+      : [],
+  };
+  ["_wiStamp","codeList","codeAlloc","_codeTyped","projBlocks"].forEach(k => delete savedRecord[k]);   // v321: form state, not data
+  const isNewDailyEntry = !dailyEditId;
+  // New work enters the review queue. A reviewer's OWN entry is auto-approved
+  // (nobody reviews themselves), and re-saving a RETURNED entry resubmits it —
+  // which is precisely what acting on the reviewer's note means.
+  const _prevRow  = dailyEditId ? (state.daily||[]).find(x=>x.id===dailyEditId) : null;
+  const _selfRev  = (isAdmin()||isHR()) && !canApprove({employee: savedRecord.employee});
+  const _apprNext = _selfRev ? APPR.APPROVED
+                  : (isNewDailyEntry || !_prevRow || isRejectedAppr(_prevRow)) ? APPR.SUBMITTED
+                  : (_prevRow.approval || "");   // v339: stored state carried forward unchanged, as rules v70 expect
+  if(!(await fbSave("daily",{
+    id:dailyEditId||undefined,
+    ..._withoutId(savedRecord),
+    approval:_apprNext,
+    approvalNote: _apprNext===APPR.SUBMITTED ? "" : ((_prevRow&&_prevRow.approvalNote)||""),
+    createdBy:state.profile.uid,
+    ...gpsData,
+  }))) return;   // v339: a refused write keeps the form (fbSave has said why)
+
+  // ── PM sync: a "Preventive Maintenance"-coded entry advances the Maintenance tab ──
+  if(String(savedRecord.projectCode||"").trim().toLowerCase()==="preventive maintenance"
+     && typeof window.pmOnDailySaved==="function"){
+    window.pmOnDailySaved(savedRecord, !!dailyForm.pmFinal, isNewDailyEntry);
+  }
+
+  await _dailyDeviceSync();
+
+  clearDailyDraft();                 // MUST run BEFORE render(): otherwise the
+  window._draftToastShown=false;     // re-render finds the old draft and restores it
+  dailyForm=null;dailyEditId=null;
+  render();
+  window.scrollTo({top:0, behavior:'smooth'});   // fresh blank form, back at Employee
+  saveToast("Saved ✓");
+  // WhatsApp stays manual (📲 button per row).
+  // Email logic:
+  //  - If a "Save & Add" sequence is in progress, this entry is the FINAL one:
+  //    add it to the buffer and send ONE combined email for all employees now.
+  //  - Otherwise, send a single auto-email for just this entry.
+  if(isNewDailyEntry && (emailGetSettings().triggers||[]).includes("daily")){
+    if(_emailBuffer.length > 0){
+      _emailBuffer.push(savedRecord);          // include this last employee
+      if(_emailBufferTimer){ clearTimeout(_emailBufferTimer); _emailBufferTimer = null; }
+      flushTaskEmailBuffer();                  // combined email, immediately
+    } else {
+      autoSendTaskEmail(savedRecord);          // single-entry email
+    }
+  }
+  // A visit for a request or task moves it on (v277). The entry is already
+  // saved; this never blocks or undoes it. Re-saving an old entry to fix a
+  // typo must not re-close a request someone has since reopened, so an edit
+  // moves things only when its status or its link actually changed.
+  if(typeof dailyLinkSync === "function" && _dlLinkChanged(_prevRow, savedRecord)) dailyLinkSync([savedRecord]);
+}
+async function _saveDailyAndNextRun(){
+  if(!dailyForm.employee||!dailyForm.project||!dailyForm.date)return toast("Required: Employee, Date, Project");
+  if(!dailyForm.location)return toast("Location is required");
+  if(_dlSameTime(dailyForm)) return toast("⚠ Start and end are the same time \u2014 a visit needs an end after its start");
+  // Resolution validation (photos optional for Admin). v332: an entry split
+  // between project codes has a resolution per code, and each is checked;
+  // the first one missing opens its tab.
+  resSyncProjects(dailyForm);
+  {
+    // v334: an entry on several projects has a resolution per project (and
+    // per code of a project split between codes): each is checked the same way.
+    const _u = resUnits(dailyForm);
+    const _tabs = _u.list.length > 1;
+    const _units = _tabs ? _u.list : [null];
+    if(_tabs) resStash(dailyForm);
+    for(const _c of _units){
+      const _r = _c == null ? dailyForm : resFor(dailyForm, _c);
+      const _pre = _c == null ? "" : (_u.mode === "code" ? "\u{1F516} " + _c : dlpKeyLabel(_c)) + ": ";
+      const _open = () => { if(_c != null && _c !== dailyForm.resProj){ resLoad(dailyForm, _c); render(); } };
+      if(String(_r.resolutionText||"").trim().length < 10){ _open(); return toast(_pre + "Resolution description required (min 10 chars)"); }
+      if(!isAdmin() && (!_r.resolutionImages || _r.resolutionImages.length < 1)){ _open(); return toast(_pre + "At least 1 resolution photo is required"); }
+    }
+  }
+  if(isEmployee()) return toast("Use Save for single entry");
+  // v334: an entry on several projects is saved one record per project (and
+  // per code), exactly as Save does it, and the projects, their blocks and the
+  // hours stay on the form for the next person.
+  // v324: an entry split between project codes is saved one record per code,
+  // exactly as Save does it, and the codes and hours stay on the form for the
+  // next person. Its hours must add up first, as with Save.
+  {
+    const _ce = dlCodeAllocError(dailyForm);
+    if(_ce){ window._dlMoreOpen = true; render(); return toast("⚠ " + _ce); }
+  }
+  // The save-and-next path must enforce the same split rule as plain Save, or
+  // it becomes the way an unbalanced entry reaches the ledger.
+  {
+    const _tot = timeToHrs(dailyForm.start, dailyForm.end) || Number(dailyForm.duration) || 0;
+    const _e = projectAllocError(dailyForm, _tot, "hours");
+    if(_e) return toast("⚠ " + _e);
+  }
+  { const _cm = codeMissingFor(dailyForm, true); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  {
+    const _pb = dlpCheck(dailyForm, !isAdmin() && getEmpPermissions(dailyForm.employee).equipmentRequired);
+    if(_pb){ dlpShow(_pb.p); return toast("⚠ " + _pb.msg); }
+  }
+  if(!(await _dlOverlapGate(dailyForm, null))) return;
+  // A night shift is saved one day at a time here too, so a crew entered with
+  // Save & Next is counted exactly like a person entered with Save. An entry
+  // split between project codes takes the same path (v324).
+  if(isOvernight(dailyForm) || dlCodeSplitOn(dailyForm) || projectList(dailyForm).length > 1){
+    if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
+    const saved = await _writeDailyPieces(dailyForm, {}, null);
+    if(!saved) return;
+    if(typeof dailyLinkSync === "function") dailyLinkSync(saved);
+    if((emailGetSettings().triggers||[]).includes("daily")) saved.forEach(r => bufferTaskEmail(r));
+    const savedEmp = dailyForm.employee;
+    window._devEdit = null;
+    dailyForm = { ...dailyForm, employee: "" };
+    saveDailyDraft();
+    render();
+    window.scrollTo({top:0, behavior:'smooth'});
+    const _nc = new Set(saved.map(r => String(r.projectCode||"").trim()).filter(Boolean)).size;
+    const _np = new Set(saved.map(r => r.project)).size;
+    saveToast(`Saved for ${savedEmp} \u2713 \u2014 ${_np > 1 ? _np + " projects, " : ""}${_nc > 1 ? _nc + " codes, " : ""}${_piecesSummary(saved)} \u2014 same task ready for next employee`);
+    return;
+  }
+  // Save first
+  if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
+  const entryNoNext = getNextDailyEntryNo();
+  const recordForEmail = {
+    ...dailyForm,
+    duration:+timeToHrs(dailyForm.start,dailyForm.end).toFixed(4),
+    dept:projDept(dailyForm.project),
+    entryNo: entryNoNext,
+  };
+  ["_wiStamp","codeList","codeAlloc","_codeTyped"].forEach(k => delete recordForEmail[k]);   // v321
+  await fbSave("daily",{
+    id:undefined,
+    ..._withoutId(recordForEmail),
+    approval: ((isAdmin()||isHR()) && !canApprove({employee: recordForEmail.employee})) ? APPR.APPROVED : APPR.SUBMITTED,
+    createdBy:state.profile.uid,
+  });
+  if(typeof dailyLinkSync === "function") dailyLinkSync([recordForEmail]);
+  // Accumulate this entry for a SINGLE combined email (all employees on the task).
+  // A debounce timer fires the email a few seconds after the last "Save & Add".
+  if((emailGetSettings().triggers||[]).includes("daily")){
+    bufferTaskEmail(recordForEmail);
+  }
+  // SAME TASK, ANOTHER EMPLOYEE: keep EVERYTHING the user filled —
+  // date/time/project/location/area/site, equipment/device, the full
+  // Resolution (work type, status, category, subcategory, text, photos)
+  // and notes. Only the employee is cleared for the next person.
+  const savedEmp = dailyForm.employee;
+  window._devEdit = null;        // device-edit buffer applies to the saved entry only
+  dailyForm = { ...dailyForm, employee: "" };
+  saveDailyDraft();   // carried task survives even a sudden reload
+  render();
+  // Scroll back to the top of the form so the user clearly sees the fresh entry
+  window.scrollTo({top:0, behavior:'smooth'});
+  saveToast(`Saved for ${savedEmp} ✓ — same task ready for next employee`);
+}
+
+// ── Combined email buffer for "Save & Add for Another Employee" ──
+// Collects entries, then sends ONE email listing all employees after a pause.
+let _emailBuffer = [];
+let _emailBufferTimer = null;
+function bufferTaskEmail(record){
+  _emailBuffer.push(record);
+  if(_emailBufferTimer) clearTimeout(_emailBufferTimer);
+  // Fallback: if the user never clicks the final "Add Work Entry", send the
+  // combined email automatically 60s after the last "Save & Add".
+  _emailBufferTimer = setTimeout(flushTaskEmailBuffer, 60000);
+  // v324: a split entry is several records of one person; count people
+  const _ppl = new Set(_emailBuffer.map(e => e.employee).filter(Boolean)).size;
+  toast(`📧 ${_ppl} employee(s) queued — click "Add Work Entry" for the last one to send the combined email`);
+}
+async function flushTaskEmailBuffer(){
+  if(_emailBuffer.length === 0) return;
+  const entries = _emailBuffer.slice();
+  _emailBuffer = [];
+  if(_emailBufferTimer){ clearTimeout(_emailBufferTimer); _emailBufferTimer = null; }
+
+  const s = emailGetSettings();
+  if(!s.enabled || !s.autoSend) return;
+  if(!s.serviceId || !s.templateId || !s.publicKey) return;
+  if(typeof emailjs === "undefined") return;
+  const recipients = resolveEmailRecipients();
+  if(recipients.length === 0) return;
+
+  // Build a combined body: shared task details + list of all employees
+  const first = entries[0];
+  const names = [...new Set(entries.map(e=>e.employee).filter(Boolean))];   // v324: once each, a split entry is several records
+  const combined = { ...first, employee: names.join(", ") };
+  // v324: one person's entry split between codes (or over midnight) is several
+  // records; the e-mail shows the whole visit, not its first part.
+  const mine = entries.filter(e => e.employee === first.employee);
+  if(mine.length > 1){
+    combined.start = mine[0].start; combined.end = mine[mine.length - 1].end;
+    combined.duration = +mine.reduce((s, e) => s + (Number(e.duration) || 0), 0).toFixed(4);
+    // v332: each code has its own description now; the e-mail gives every
+    // code with what was done under it, instead of only the first code's.
+    const _codes = [...new Set(mine.map(e => String(e.projectCode||"").trim()).filter(Boolean))];
+    if(_codes.length > 1){
+      combined.projectCode = _codes.join(", ");
+      const _txt = c => String((mine.find(e => String(e.projectCode||"").trim() === c && String(e.resolutionText||"").trim()) || {}).resolutionText || "").trim();
+      const _all = _codes.map(_txt);
+      if(new Set(_all.filter(Boolean)).size > 1)
+        combined.resolutionText = _codes.map((c, i) => _all[i] ? `[${c}] ${_all[i]}` : "").filter(Boolean).join("\n");
+    }
+  }
+  const body = buildEmailBodyAuto(combined);
+
+  try{
+    if(typeof emailjs==="undefined") await loadLib("emailjs");
+    emailjs.init({publicKey:s.publicKey});
+    let sent = 0;
+    for(const r of recipients){
+      await emailjs.send(s.serviceId, s.templateId, {
+        subject: s.subject || "New Task — EJAF Operations",
+        message: body,
+        to_email: r.email,
+      });
+      sent++;
+    }
+    toast(`📧 Combined email (${names.length} employees) sent to ${sent} recipient${sent>1?'s':''}`);
+  }catch(e){
+    toast("Auto-email failed: " + (e.text||e.message||"check setup"));
+  }
+}
+window.flushTaskEmailBuffer = flushTaskEmailBuffer;
+
+// ═══ RESOLUTION IMAGE HANDLERS ═══
+async function handleResolutionImages(fileList){
+  if(!fileList || fileList.length === 0) return;
+  const current = dailyForm.resolutionImages || [];
+  const remaining = 3 - current.length;
+  if(remaining <= 0){
+    toast("Maximum 3 images reached. Remove one first.");
+    return;
+  }
+  const filesToProcess = Array.from(fileList).slice(0, remaining);
+  toast(`Compressing ${filesToProcess.length} image(s)...`);
+  try{
+    for(const file of filesToProcess){
+      // Reject files over 10MB raw (would be too slow to compress on phone)
+      if(file.size > 10 * 1024 * 1024){
+        toast(`${file.name} too large (max 10MB)`); continue;
+      }
+      const base64 = await compressImage(file, 1024, 0.6);
+      const sizeKB = base64SizeKB(base64);
+      if(sizeKB > 500){
+        toast(`Image too large after compression (${sizeKB} KB). Skipped.`); continue;
+      }
+      current.push({ data: base64, sizeKB, addedAt: new Date().toISOString() });
+    }
+    dailyForm.resolutionImages = current;
+    // Clear file input
+    const inp = document.getElementById('resImageInput');
+    if(inp) inp.value = '';
+    render();
+    // v326: the new thumbnails can land under the pinned Save bar; bring the
+    // photo box fully into view above it.
+    try{ setTimeout(()=>{ const ph = document.querySelector("#content .rs-sec.k-photos"); if(ph && typeof sbReveal==="function") sbReveal(ph); }, 60); }catch(_){}
+    toast(`✓ ${current.length} image(s) ready`);
+  }catch(e){
+    console.error(e);
+    toast("Image processing failed: " + e.message);
+  }
+}
+
+async function removeResolutionImage(index){
+  if(!isAdmin()){
+    toast("Only Admin can remove resolution images");
+    return;
+  }
+  if(!await uiConfirm("Remove this resolution image?")) return;
+  const arr = dailyForm.resolutionImages || [];
+  arr.splice(index, 1);
+  dailyForm.resolutionImages = arr;
+  render();
+  toast("Image removed");
+}
+
+// Remove a resolution image from a SAVED record (admin-only, for space cleanup)
+async function deleteResolutionImageFromRecord(recordId, imageIndex){
+  if(!isAdmin()){
+    toast("Only Admin can delete resolution images from records");
+    return;
+  }
+  if(!await uiConfirm(`Permanently remove image ${imageIndex+1} from this record?\nThis cannot be undone.`)) return;
+  const rec = state.daily.find(r => r.id === recordId);
+  if(!rec) return toast("Record not found");
+  const imgs = (rec.resolutionImages || []).slice();
+  imgs.splice(imageIndex, 1);
+  await fbSave("daily", { ...rec, id: recordId, resolutionImages: imgs });
+  toast(`Image removed. Record now has ${imgs.length} image(s).`);
+}
+
+// View resolution details in a modal overlay
+function viewResolution(recordId){
+  const r = state.daily.find(x => x.id === recordId);
+  if(!r) return toast("Record not found");
+  const imgs = r.resolutionImages || [];
+  const txt = r.resolutionText || "";
+  const overlay = document.createElement('div');
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,35,71,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
+  overlay.onclick = (e) => { if(e.target === overlay) overlay.remove(); };
+  overlay.innerHTML = `
+    <div style="background:var(--card);border-radius:16px;max-width:700px;width:100%;max-height:90vh;overflow-y:auto;padding:0;box-shadow:0 24px 64px rgba(0,0,0,0.4)">
+      <div style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;padding:16px 20px;border-radius:16px 14px 0 0;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-size:11px;letter-spacing:2px;color:#C9A84C;font-weight:700">RESOLUTION</div>
+          <div style="font-size:16px;font-weight:700;margin-top:2px">${escapeHtml(r.employee||"")} · ${fmtDate(r.date)}</div>
+          <div style="font-size:12px;opacity:0.85;margin-top:2px">${escapeHtml(r.project||"")}</div>
+        </div>
+        <button onclick="this.closest('div[style*=\\'position:fixed\\']').remove()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button>
+      </div>
+      <div style="padding:20px">
+        ${(r.workType||r.taskStatus||r.taskCategory||r.taskSubcategory||r.area||r.site) ? `
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">
+            ${r.workType?`<span style="background:#E8EAF6;color:#3949AB;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🧭 ${escapeHtml(r.workType)}</span>`:''}
+            ${r.taskStatus?`<span style="background:${statusBg(r.taskStatus)};color:${statusColor(r.taskStatus)};padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">📊 ${escapeHtml(r.taskStatus)}</span>`:''}
+            ${r.taskCategory?`<span style="background:#FCE4EC;color:#C2185B;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🗂️ ${escapeHtml(r.taskCategory)}${r.taskSubcategory?' › '+escapeHtml(r.taskSubcategory):''}</span>`:''}
+            ${r.area?`<span style="background:#E8F5E9;color:#2E7D32;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🗺️ ${escapeHtml(r.area)}</span>`:''}
+            ${r.site?`<span style="background:#E3F2FD;color:#1565C0;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">📍 ${escapeHtml(r.site)}</span>`:''}
+          </div>
+        ` : ''}
+        ${(()=>{ const b=apprBadge(r); if(!b) return "";
+          const note = isRejectedAppr(r)&&r.approvalNote
+            ? `<div style="font-size:var(--f-sm);color:var(--danger);margin-top:5px;line-height:1.55">↩ ${escapeHtml(r.approvalNote)}${r.approvalBy?` — ${escapeHtml(r.approvalBy)}`:""}</div>` : "";
+          return `<div style="margin:0 0 10px">${b}${note}</div>`; })()}
+        ${(()=>{   // ═══ WORK ITEM JOURNEY — this entry's place in the job's history ═══
+          try{
+            const all=(state.daily||[]).filter(x=>(x.project||"")===(r.project||"")&&(x.area||"")===(r.area||"")&&(x.site||"")===(r.site||""));
+            const w=buildWorkItems(all).find(x=>x.entries.some(e=>e.id===r.id));
+            if(!w||w.visits<2) return "";
+            const idx=w.entries.findIndex(e=>e.id===r.id)+1;
+            return `<div style="margin:0 0 14px;background:#F7F9FF;border:1px solid #DCE6F7;border-radius:8px;padding:10px 12px">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+                <span style="font-size:10px;font-weight:700;color:#1B3A6B;letter-spacing:.4px">🧵 WORK ITEM · VISIT ${idx}/${w.visits}</span>
+                <span style="font-size:10px;background:${statusBg(w.closed?"done":w.status)};color:${statusColor(w.closed?"done":w.status)};padding:2px 9px;border-radius:8px;font-weight:700">${escapeHtml(w.status)}</span>
+                <span style="font-size:10px;color:#7A8AA0">${fmtHM(w.hours)} total</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap">
+                ${w.timeline.map((t,i)=>`${i?`<span style="color:#B8C6DC;margin:0 5px;font-size:11px">→</span>`:""}<span title="${escapeHtml(t.by)}" style="font-size:10px;background:var(--card);border:1px solid #DCE6F7;color:#1B3A6B;padding:3px 9px;border-radius:8px;font-weight:700">${escapeHtml(t.status)} <span style="color:#8A9AB0;font-weight:500">${fmtDate(t.date)}</span></span>`).join("")}
+              </div>
+            </div>`;
+          }catch(e){ return ""; }
+        })()}
+        ${txt ? `
+          <div style="margin-bottom:16px">
+            <div style="font-size:11px;color:#7F6000;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">📋 Description</div>
+            <div style="background:#FFFEF7;border-left:3px solid #C9A84C;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.7;color:#1A202C;white-space:pre-wrap">${escapeHtml(txt)}</div>
+          </div>
+        ` : ''}
+        ${imgs.length > 0 ? `
+          <div>
+            <div style="font-size:11px;color:#1B3A6B;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">📷 Photos (${imgs.length})</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
+              ${imgs.map((img,idx)=>`
+                <div style="border:2px solid #E0E6ED;border-radius:8px;overflow:hidden;background:#F7FAFC">
+                  <img src="${img.data}" style="width:100%;height:auto;display:block;cursor:pointer" onclick="window.open('${img.data}','_blank')" alt="Photo ${idx+1}">
+                  <div style="padding:5px 8px;background:#1B3A6B;color:white;font-size:10px;font-weight:600;display:flex;justify-content:space-between;align-items:center">
+                    <span>📷 ${idx+1} · ${img.sizeKB||base64SizeKB(img.data)} KB</span>
+                    ${isAdmin() ? `<button onclick="uiConfirm('Delete this image from this record?').then(ok=>{if(ok)deleteResolutionImageFromRecord('${recordId}',${idx});this.closest('div[style*=position]').remove()})" style="background:#C53030;color:white;border:none;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:700" title="Admin: Delete">×</button>` : ''}
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+}
+window.viewResolution = viewResolution;
+
+// Bulk-purge resolution images older than N months (Admin only)
+async function purgeResolutionImagesCustom(){
+  if(!isAdmin()) return toast("Admin only");
+  const from = document.getElementById("purgeFrom")?.value || "";
+  const to   = document.getElementById("purgeTo")?.value   || "";
+  const proj = document.getElementById("purgeProject")?.value || "";
+  if(!from && !to && !proj){
+    return toast("Select at least a date range or project");
+  }
+  const candidates = state.daily.filter(r => {
+    if((r.resolutionImages||[]).length === 0) return false;
+    if(from && (r.date||"") < from) return false;
+    if(to   && (r.date||"") > to)   return false;
+    if(proj && r.project !== proj)  return false;
+    return true;
+  });
+  if(candidates.length === 0){
+    return toast("No matching records with images found");
+  }
+  const desc = [
+    from||to ? `Period: ${from||"start"} → ${to||"today"}` : "",
+    proj ? `Project: ${proj}` : ""
+  ].filter(Boolean).join("\n");
+  if(!await uiConfirm(`Purge images from ${candidates.length} record(s)?\n${desc}\n\nText descriptions will be kept.\nThis cannot be undone.`)) return;
+  const r = await runBulk("purge-images", candidates, rec => bulkMust(fbSave("daily", { ...rec, id: rec.id, resolutionImages: [] })), "Cleaning");
+  if(!r) return;
+  toast(`✓ Cleaned ${r.done} record(s) — space freed` + (r.failed ? ` · ${r.failed} failed, try again` : ""));
+}
+window.purgeResolutionImagesCustom = purgeResolutionImagesCustom;
+function editDaily(id){
+  const r=state.daily.find(x=>x.id===id);
+  if(r){
+    dailyForm={
+      ...r,
+      location:r.location||"",
+      resolutionText:r.resolutionText||"",
+      resolutionImages:r.resolutionImages||[],
+      deviceSerial:r.deviceSerial||"",
+    };
+    dailyEditId=id;
+    // An entry saved before resolutions were per project holds ONE resolution
+    // for several projects. Opening it gives every project a copy of that text,
+    // so saving it again never leaves any project with an empty description.
+    if(projectList(dailyForm).length > 1 && !dailyForm.resProj){
+      const shared = {}; RES_FIELDS.forEach(k => { shared[k] = dailyForm[k]; });
+      dailyForm.projRes = {};
+      projectList(dailyForm).forEach(p => { dailyForm.projRes[p] = JSON.parse(JSON.stringify(shared)); });
+      dailyForm.resProj = projectList(dailyForm)[0];
+    }
+    // Pre-load the device edit buffer if this entry references a device
+    if(r.deviceSerial){ window._loadDeviceEdit(r.deviceSerial); } else { window._devEdit = null; }
+    render();
+    window.scrollTo(0,0);
+  }
+}
+async function delDaily(id){ await deleteWithUndo("daily", id, "Entry deleted"); }
+function cancelDaily(){dailyForm=null;dailyEditId=null;render();}
+Object.assign(window,{
+  saveDaily,saveDailyAndNext,editDaily,delDaily,cancelDaily,
+  handleResolutionImages, removeResolutionImage,
+  deleteResolutionImageFromRecord
+});
+Object.defineProperty(window,'dailyForm',{get:()=>dailyForm,set:v=>dailyForm=v});
+Object.defineProperty(window,'dailyLocFilter',{get:()=>dailyLocFilter,set:v=>dailyLocFilter=v});
+Object.defineProperty(window,'dailyFilter',{get:()=>dailyFilter,set:v=>dailyFilter=v});
+Object.defineProperty(window,'dailyProjFilter',{get:()=>dailyProjFilter,set:v=>dailyProjFilter=v});
+Object.defineProperty(window,'dailyEntryNo',{get:()=>dailyEntryNo,set:v=>dailyEntryNo=v});
+
+// ═══ v284 · Drafts for Overtime and Travel ════════════════════════════════
+// The Daily Log has kept a half-written entry since v278; Overtime and Travel
+// lost theirs to a reload, a phone call or a crash. They now work the same
+// way: while a NEW entry is typed it is kept on this device; the next time
+// the app opens the form still starts empty and offers the unsaved entry —
+// Restore or Discard — but only to the person who wrote it. Saving clears it.
+const FORM_DRAFTS = {
+  ot:{key:"girek-draft-ot-v1", pend:"girek-draft-ot-pending-v1", tab:"Overtime", what:"overtime entry",
+      get:()=>otForm, editing:()=>!!otEditId, set:(v)=>{ otForm=v; }},
+  tr:{key:"girek-draft-tr-v1", pend:"girek-draft-tr-pending-v1", tab:"Travel", what:"travel entry",
+      get:()=>trForm, editing:()=>!!trEditId, set:(v)=>{ trForm=v; }},
+};
+const _fdTimers = {};
+function _fdHasContent(kind, f){
+  if(!f) return false;
+  const t = v => String(v||"").trim();
+  const common = projectList(f).length > 0 || !!t(f.location) || !!t(f.notes) || !!t(f.projectCode);
+  return kind==="ot" ? (common || !!t(f.start) || !!t(f.end))
+                     : (common || (!!t(f.days) && t(f.days)!=="1"));
+}
+function _fdMine(d){ const me=(state.profile&&state.profile.uid)||""; return !!d && (!d._draftUid || !me || d._draftUid===me); }
+function _fdRead(k){ try{ const s=localStorage.getItem(k); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+// Once per app session: an entry kept by an earlier session is set aside and offered.
+function _fdPark(kind){
+  const D=FORM_DRAFTS[kind], flag="_fdParked_"+kind;
+  if(window[flag]) return; window[flag]=true;
+  try{
+    const d=_fdRead(D.key);
+    localStorage.removeItem(D.key);
+    if(d && _fdHasContent(kind, d)) localStorage.setItem(D.pend, JSON.stringify(d));
+  }catch(e){}
+}
+function _fdSave(kind){
+  const D=FORM_DRAFTS[kind], f=D.get();
+  if(state.tab!==D.tab || !f || D.editing() || window._draftSuspend) return;
+  _fdPark(kind);
+  try{
+    if(!_fdHasContent(kind, f)){ localStorage.removeItem(D.key); return; }
+    localStorage.setItem(D.key, JSON.stringify({..._withoutId(f), _draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""}));
+  }catch(e){}
+}
+function _fdClear(kind){
+  const D=FORM_DRAFTS[kind];
+  clearTimeout(_fdTimers[kind]);
+  try{ localStorage.removeItem(D.key); }catch(e){}
+}
+function _fdOnEdit(){
+  const kind = state.tab==="Overtime" ? "ot" : state.tab==="Travel" ? "tr" : null;
+  if(!kind || window._draftSuspend) return;
+  clearTimeout(_fdTimers[kind]);
+  _fdTimers[kind] = setTimeout(()=>_fdSave(kind), 700);
+}
+document.addEventListener("input",  _fdOnEdit);
+document.addEventListener("change", _fdOnEdit);
+function _fdBanner(kind){
+  const D=FORM_DRAFTS[kind];
+  _fdPark(kind);
+  if(D.editing()) return "";
+  const d=_fdRead(D.pend);
+  if(!d || !_fdMine(d)) return "";
+  const at=d._draftAt ? new Date(d._draftAt) : null;
+  const when=(at && !isNaN(at.getTime()))
+    ? `${fmtDate(`${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`)} ${String(at.getHours()).padStart(2,"0")}:${String(at.getMinutes()).padStart(2,"0")}`
+    : (d.date ? fmtDate(d.date) : "");
+  const span = kind==="ot" ? [d.start, d.end].filter(Boolean).join("\u2013") : (d.days ? `${d.days} day${String(d.days)==="1"?"":"s"}` : "");
+  const what=[d.employee, projectList(d).join(", "), span].filter(Boolean).join(" \u00B7 ");
+  return `<div class="dl-draft">
+    <div class="dl-draft-t">\u{1F4DD} Unsaved ${escapeHtml(D.what)}${when ? ` \u00B7 <b>${escapeHtml(when)}</b>` : ""}</div>
+    ${what ? `<div class="dl-draft-s">${escapeHtml(what)}</div>` : ""}
+    <div class="dl-draft-a">
+      <button type="button" class="btn btn-sm btn-secondary" onclick="fdRestore('${kind}')">\u21A9 Restore</button>
+      <button type="button" class="btn btn-sm btn-ghost" onclick="fdDiscard('${kind}')">Discard</button>
+    </div>
+  </div>`;
+}
+window.fdRestore = async function(kind){
+  const D=FORM_DRAFTS[kind]; if(!D) return;
+  const d=_fdRead(D.pend);
+  if(!d || !_fdMine(d)){ render(); return; }
+  if(D.editing()) return toast("Finish or cancel the entry you are editing first");
+  const cur=D.get();
+  if(cur && _fdHasContent(kind, cur) &&
+     !(await uiConfirm(`Restore the unsaved ${D.what}?\n\nIt replaces what is on the form now.`, {okText:"Restore", danger:false}))) return;
+  const {_draftAt, _draftUid, ...form} = d;
+  D.set({...form, dateAuto:false});
+  try{ localStorage.removeItem(D.pend); }catch(e){}
+  _fdSave(kind);
+  render();
+  toast("Draft restored \u2713");
+};
+window.fdDiscard = function(kind){
+  const D=FORM_DRAFTS[kind]; if(!D) return;
+  try{ localStorage.removeItem(D.pend); }catch(e){}
+  render();
+  toast("Discarded");
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+//  OVERTIME
+// ═══════════════════════════════════════════════════════════════════════
+function renderOvertime(){
+  rollAutoDate(window.otForm);
+  if(!otForm){
+    otForm={date:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",hours:"",start:"",end:"",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
+  }
+  const dept=projDept(otForm.project),day=dayName(otForm.date);
+  const rows=applyReportFilters(visibleRows(state.overtime));
+  const empOptions=allEmployees();
+
+  return `<div class="card">
+    <div class="sec-hdr sb-hdr"><span>${otEditId?"Edit":"Add"} Overtime</span>${sbPinBtn()}</div>
+    ${_fdBanner("ot")}
+    <div class="form-grid">
+      <div class="field"><label>Employee <span class="req">*</span></label>
+        ${isEmployee()?`<select onchange="window.otForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.otForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, otForm.employee, otForm.date).map(e=>`<option ${e===otForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
+      <div class="field"><label>Date <span class="req">*</span></label><input type="date" value="${otForm.date}" onchange="window.otForm.date=this.value;window.otForm.dateAuto=false;render()"></div>
+      <div class="field"><label>Start Time <span class="req">*</span></label>
+        <input type="time" value="${otForm.start||''}" onchange="window.otForm.start=this.value;window.updateOTDuration();render()"></div>
+      <div class="field"><label>End Time <span class="req">*</span></label>
+        <input type="time" value="${otForm.end||''}" onchange="window.otForm.end=this.value;window.updateOTDuration();render()"></div>
+      <div class="field"><label>OT Duration (auto)</label><div class="auto orange ${otForm.hours&&Number(otForm.hours)>0?"":"empty"}" style="font-weight:700;font-size:16px;color:#E65100">${otForm.hours&&Number(otForm.hours)>0?fmtHM(Number(otForm.hours)):"—"}</div></div>
+      <div class="field"><label>Day (auto)</label><div class="auto green ${day?"":"empty"}">${day||"—"}${otForm.date?(()=>{ const _t=dayTypeOf(otForm.date, otForm.employee);
+        return _t.type==="work" ? "" : ` ${otDayTag(otForm.date, otForm.employee)}${otMultFor(_t.type)!==1?` <span style="font-size:11px;color:var(--muted)">\u00d7${otMultFor(_t.type)}</span>`:""}`; })():""}</div></div>
+      ${(()=>{ const _oe=otEntitlementError(otForm); return _oe ? `<div class="field full"><div class="ot-noent" role="alert">\u26d4 ${escapeHtml(_oe)}</div></div>` : ""; })()}
+      ${(()=>{ if(!otForm.employee || !otForm.date || dayTypeOf(otForm.date, otForm.employee).type!=="work") return "";
+        const _w = workHoursFor(otForm.employee, otForm.date); if(!_w) return "";
+        const _in = otInsideHours(otForm);
+        const _src = (_w.src==="company hours"||_w.src==="own hours") ? "" : ` (${escapeHtml(_w.src)})`;
+        return `<div class="field full"><div class="ot-hours${_in?" ot-hours-bad":""}">\u{1F552} ${escapeHtml(otForm.employee)}\u2019s working hours that day: <b>${escapeHtml(_w.start)}\u2013${escapeHtml(_w.end)}</b>${_src}. ${_in
+          ? `\u26a0 ${escapeHtml(otForm.start)}\u2013${escapeHtml(otForm.end)} overlaps them by ${fmtHM(_in.min/60)} \u2014 that part is regular time, not overtime.`
+          : `Overtime is the time outside them.`}</div></div>`; })()}
+      ${projectPicker("otForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),Number(otForm.hours)||timeToHrs(otForm.start,otForm.end)||0,"hours","Project")}
+      ${hrCodeBlock("otForm")}
+      <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
+      ${placePicker("otForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
+      <div class="field full"><label>Notes</label><input value="${escapeHtml(otForm.notes||"")}" oninput="window.otForm.notes=this.value" placeholder="Optional"></div>
+    </div>
+    <div class="btn-row form-savebar">
+      <button class="btn btn-primary" onclick="saveOT()">${otEditId?"Update":"Add"}</button>
+      ${otEditId?`<button class="btn btn-ghost" onclick="cancelOT()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveOTAndNext()" title="Save and keep date/hours/project to add same OT for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
+    </div>
+  </div>
+
+  ${renderEmployeeFilterUI("Filter Overtime")}
+
+  <div class="card">
+    <div id="otListTop"></div><div class="filter-row"><span class="card-title" style="margin:0">Overtime Log</span><span class="count-pill">${rows.length}</span></div>
+    <div class="tbl-wrap"><table class="tbl m-cards">
+      <thead><tr>${!isEmployee()?"<th>Employee</th>":""}<th>Date</th><th>Day</th><th>Hrs</th><th>Project</th><th>Location</th><th></th></tr></thead>
+      <tbody>${rows.length===0?`<tr><td colspan="7" class="empty empty2"><span class="e-ic">⏰</span><div class="e-t">No overtime recorded</div><div class="e-m">Overtime you log will appear here</div></td></tr>`:listCapped("ot", rows).map(r=>{
+        const canEdit=isHR()||r.employee===state.profile.employeeName;
+        return `<tr>
+          ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
+          <td>${fmtDate(r.date)}${r.start&&r.end?`<br><span style="font-size:10px;color:#888">${r.start}–${r.end}</span>`:""}</td><td style="color:#2E7D32;font-weight:700">${r.day||""}${otDayTag(r.date, r.employee)?`<br>${otDayTag(r.date, r.employee)}`:""}</td>
+          <td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td>
+          <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
+          <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editOT('${r.id}')">${ICN.edit}</button>
+              <button class="btn btn-sm btn-danger" onclick="delOT('${r.id}')">${ICN.del}</button>`:""}</td>
+        </tr>`;}).join("")}</tbody>
+    </table></div>
+    ${listMoreBtn("ot", rows.length)}
+  </div>`;
+}
+async function saveOT(){
+  if(!otForm.employee||!otForm.date) return toast("Required: Employee and Date");
+  if(!otForm.start||!otForm.end) return toast("Required: Start Time and End Time");
+  const computed = timeToHrs(otForm.start, otForm.end);
+  if(computed <= 0) return toast("End time must be after start time");
+  otForm.hours = computed.toFixed(4);
+  { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(otForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  { const _oe = otEntitlementError(isEmployee() ? {...otForm, employee:state.profile.employeeName||otForm.employee} : otForm); if(_oe) return toast("\u26d4 " + _oe); }   // v285
+  // Strict employee guard: force own name on save
+  if(isEmployee()){
+    if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
+    otForm.employee = state.profile.employeeName;
+  }
+  if(projectList(otForm).length > 1 || isOvernight(otForm)){
+    if(!(await _otSaveSplit(!!otEditId))) return toast("\u26a0 Enter a start and end time to divide the overtime");
+  } else {
+  await fbSave("overtime",{
+    id:otEditId||undefined,
+    ..._withoutId(otForm),hours:+otForm.hours,
+    ...hrCodesOut(otForm),
+    dept:projDept(otForm.project),day:dayName(otForm.date),
+    createdBy:state.profile.uid,
+  });
+  }
+  const _wasEditOT=!!otEditId;
+  if(!_wasEditOT) _fdClear("ot");        // v284: the kept draft is now saved
+  otForm=null;otEditId=null;
+  render(); window.scrollTo({top:0,behavior:'smooth'});   // fresh blank form (missing render() left dead inputs)
+  toast(_wasEditOT?"Updated ✓":"Saved ✓");
+}
+async function saveOTAndNext(){
+  if(!otForm.employee||!otForm.date)return toast("Required: Employee and Date");
+  if(!otForm.start||!otForm.end) return toast("Required: Start Time and End Time");
+  if(isEmployee()) return toast("Use Save for single entry");
+  const computed = timeToHrs(otForm.start, otForm.end);
+  if(computed <= 0) return toast("End time must be after start time");
+  otForm.hours = computed.toFixed(4);
+  { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(otForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  { const _oe = otEntitlementError(otForm); if(_oe) return toast("\u26d4 " + _oe); }   // v285
+  if(projectList(otForm).length > 1 || isOvernight(otForm)){
+    if(!(await _otSaveSplit(false))) return toast("\u26a0 Enter a start and end time to divide the overtime");
+  } else {
+  await fbSave("overtime",{
+    id:undefined,
+    ..._withoutId(otForm),hours:+otForm.hours,
+    ...hrCodesOut(otForm),
+    dept:projDept(otForm.project),day:dayName(otForm.date),
+    createdBy:state.profile.uid,
+  });
+  }
+  const savedEmp = otForm.employee;
+  _fdClear("ot");
+  otForm = {...otForm, employee:""};
+  render();
+  saveToast(`Saved for ${savedEmp} ✓ — Select next employee`);
+}
+function editOT(id){const r=state.overtime.find(x=>x.id===id);if(r){otForm={...r,hours:String(r.hours||""),start:r.start||"",end:r.end||""};otEditId=id;render();window.scrollTo(0,0);}}
+async function delOT(id){ await deleteWithUndo("overtime", id, "Overtime deleted"); }
+function cancelOT(){otForm=null;otEditId=null;render();}
+Object.assign(window,{saveOT,saveOTAndNext,editOT,delOT,cancelOT});
+window.updateOTDuration = function(){
+  // Compute decimal hours from start/end times (same logic as Daily Log)
+  const computed = timeToHrs(otForm.start, otForm.end);
+  otForm.hours = computed > 0 ? computed.toFixed(4) : "";
+};
+
+Object.defineProperty(window,'otForm',{get:()=>otForm,set:v=>otForm=v});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  TRAVEL
+// ═══════════════════════════════════════════════════════════════════════
+// Travel spans are INCLUSIVE: 20 → 22 Jul is 3 per-diem days.
+function trDaysBetween(from,to){
+  if(!from||!to) return 0;
+  const a=new Date(from+"T00:00:00"), b=new Date(to+"T00:00:00");
+  if(isNaN(a)||isNaN(b)) return 0;
+  const n=Math.round((b-a)/86400000)+1;
+  return n>0?n:0;
+}
+// Keep `days` (and therefore per diem) in sync with the chosen range
+function trSyncDays(){
+  const f=window.trForm; if(!f) return;
+  if(f.date && f.dateTo){
+    const n=trDaysBetween(f.date,f.dateTo);
+    f.days = n>0 ? String(n) : "";
+  }
+  if(typeof render==="function") render();
+}
+Object.assign(window,{trDaysBetween,trSyncDays});
+
+function renderTravel(){
+  rollAutoDate(window.trForm);
+  if(!trForm){
+    trForm={date:today(),dateTo:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",days:"1",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
+  }
+  const dept=projDept(trForm.project),pd=trForm.days?Number(trForm.days)*PER_DIEM_RATE:0;
+  const rows=applyReportFilters(visibleRows(state.travel));
+  const empOptions=allEmployees();
+
+  return `<div class="card">
+    <div class="sec-hdr sb-hdr"><span>${trEditId?"Edit":"Add"} Travel</span>${sbPinBtn()}</div>
+    ${_fdBanner("tr")}
+    <div class="form-grid">
+      <div class="field"><label>Employee <span class="req">*</span></label>
+        ${isEmployee()?`<select onchange="window.trForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.trForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, trForm.employee, trForm.date).map(e=>`<option ${e===trForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
+      <div class="field"><label>From <span class="req">*</span></label><input type="date" value="${trForm.date}" onchange="window.trForm.date=this.value;window.trForm.dateAuto=false;if(!window.trForm.dateTo||window.trForm.dateTo<this.value)window.trForm.dateTo=this.value;trSyncDays()"></div>
+      <div class="field"><label>To <span class="req">*</span></label><input type="date" min="${trForm.date||""}" value="${trForm.dateTo||""}" onchange="window.trForm.dateTo=this.value;window.trForm.dateAuto=false;trSyncDays()"></div>
+      <div class="field"><label>Days (auto)</label><div class="auto green ${Number(trForm.days)>0?"":"empty"}">${Number(trForm.days)>0?trForm.days+(Number(trForm.days)===1?" day":" days"):"—"}</div></div>
+      <div class="field"><label>Per Diem (auto)</label><div class="auto yellow ${pd>0?"":"empty"}">${pd>0?fmtMoney(pd)+" IQD":"—"}</div></div>
+      ${projectPicker("trForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),Number(trForm.days)||0,"days","Project")}
+      ${hrCodeBlock("trForm")}
+      <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
+      ${placePicker("trForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
+      <div class="field"><label>Per Diem Status</label><select onchange="window.trForm.perDiemStatus=this.value;render()">
+        <option value="received" ${(trForm.perDiemStatus||"received")==="received"?"selected":""}>✅ Received</option>
+        <option value="not_received" ${trForm.perDiemStatus==="not_received"?"selected":""}>❌ Not Received</option>
+      </select></div>
+      <div class="field full"><label>Notes</label><input value="${escapeHtml(trForm.notes||"")}" oninput="window.trForm.notes=this.value" placeholder="Optional"></div>
+    </div>
+    <div class="btn-row form-savebar">
+      <button class="btn btn-primary" onclick="saveTr()">${trEditId?"Update":"Add"}</button>
+      ${trEditId?`<button class="btn btn-ghost" onclick="cancelTr()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveTrAndNext()" title="Save and keep date/days/project to add same travel for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
+      <span class="sb-note" style="font-size:11px;color:var(--muted);align-self:center;margin-left:auto">Rate: 40,000 IQD/day</span>
+    </div>
+  </div>
+
+  ${renderEmployeeFilterUI("Filter Travel")}
+
+  <div class="card">
+    <div id="trListTop"></div><div class="filter-row"><span class="card-title" style="margin:0">Travel Log</span><span class="count-pill">${rows.length}</span></div>
+    <div class="tbl-wrap"><table class="tbl m-cards">
+      <thead><tr>${!isEmployee()?"<th>Employee</th>":""}<th>From</th><th>To</th><th>Days</th><th>Project</th><th>Location</th><th>Per Diem</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rows.length===0?`<tr><td colspan="9" class="empty empty2"><span class="e-ic">✈️</span><div class="e-t">No trips recorded</div><div class="e-m">Travel entries with per-diem will appear here</div></td></tr>`:listCapped("tr", rows).map(r=>{
+        const canEdit=isHR()||r.employee===state.profile.employeeName;
+        const pdRec=(r.perDiemStatus||"received")==="received";
+        return `<tr>
+          ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
+          <td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:#9AA7B8">—</span>';})()}</td><td>${fmtDays(r.days)}</td>
+          <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
+          <td><strong style="color:#7F6000">${fmtMoney(r.perDiem)}</strong></td>
+          <td><span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;background:${pdRec?'#E8F5E9':'#FFEBEE'};color:${pdRec?'#2E7D32':'#C62828'}">${pdRec?'✅ Received':'❌ Not Received'}</span></td>
+          <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editTr('${r.id}')">${ICN.edit}</button>
+              <button class="btn btn-sm btn-danger" onclick="delTr('${r.id}')">${ICN.del}</button>`:""}</td>
+        </tr>`;}).join("")}</tbody>
+    </table></div>
+    ${listMoreBtn("tr", rows.length)}
+  </div>`;
+}
+async function saveTr(){
+  if(!trForm.employee||!trForm.date||!trForm.dateTo)return toast("Required: Employee, From and To dates");
+  if(trForm.dateTo<trForm.date) return toast("⚠ 'To' date cannot be before 'From'");
+  trSyncDays();
+  if(!Number(trForm.days)) return toast("⚠ Invalid travel range");
+  { const _e = projectAllocError(trForm, Number(trForm.days), "days"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(trForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  // Strict employee guard: force own name on save
+  if(isEmployee()){
+    if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
+    trForm.employee = state.profile.employeeName;
+  }
+  await fbSave("travel",{
+    id:trEditId||undefined,
+    ..._withoutId(trForm),days:+trForm.days,
+    ...hrCodesOut(trForm),
+    dateTo: trForm.dateTo||trForm.date,
+    dept:projDeptsText(trForm),
+    perDiem:+trForm.days*PER_DIEM_RATE,
+    perDiemStatus: trForm.perDiemStatus||"received",
+    createdBy:state.profile.uid,
+  });
+  const _wasEditTr=!!trEditId;
+  if(!_wasEditTr) _fdClear("tr");        // v284: the kept draft is now saved
+  trForm=null;trEditId=null;
+  render(); window.scrollTo({top:0,behavior:'smooth'});
+  toast(_wasEditTr?"Updated ✓":"Saved ✓");
+}
+async function saveTrAndNext(){
+  if(!trForm.employee||!trForm.date||!trForm.dateTo)return toast("Required: Employee, From and To dates");
+  if(trForm.dateTo<trForm.date) return toast("⚠ 'To' date cannot be before 'From'");
+  trSyncDays();
+  if(!Number(trForm.days)) return toast("⚠ Invalid travel range");
+  { const _e = projectAllocError(trForm, Number(trForm.days), "days"); if(_e) return toast("⚠ " + _e); }
+  { const _cm = codeMissingFor(trForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
+  if(isEmployee()) return toast("Use Save for single entry");
+  await fbSave("travel",{
+    id:undefined,
+    ..._withoutId(trForm),days:+trForm.days,
+    ...hrCodesOut(trForm),
+    dateTo: trForm.dateTo||trForm.date,
+    dept:projDeptsText(trForm),
+    perDiem:+trForm.days*PER_DIEM_RATE,
+    perDiemStatus: trForm.perDiemStatus||"received",
+    createdBy:state.profile.uid,
+  });
+  const savedEmp = trForm.employee;
+  _fdClear("tr");
+  trForm = {...trForm, employee:""};
+  render();
+  saveToast(`Saved for ${savedEmp} ✓ — Select next employee`);
+}
+function editTr(id){
+  const r=state.travel.find(x=>x.id===id);
+  if(!r) return;
+  // Legacy rows stored only a start date + a day count — derive the end date
+  // so the range picker shows something meaningful.
+  let to=r.dateTo;
+  if(!to && r.date && Number(r.days)>0){
+    const d0=new Date(r.date+"T00:00:00");
+    d0.setDate(d0.getDate()+Number(r.days)-1);
+    to=`${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,"0")}-${String(d0.getDate()).padStart(2,"0")}`;
+  }
+  trForm={...r,days:String(r.days),dateTo:to||r.date,dateAuto:false};
+  trEditId=id; render(); window.scrollTo(0,0);
+}
+async function delTr(id){ await deleteWithUndo("travel", id, "Travel deleted"); }
+function cancelTr(){trForm=null;trEditId=null;render();}
+Object.assign(window,{saveTr,saveTrAndNext,editTr,delTr,cancelTr});
+Object.defineProperty(window,'trForm',{get:()=>trForm,set:v=>trForm=v});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  LEAVES MODULE (vacations, sick days, etc.)
+// ═══════════════════════════════════════════════════════════════════════
+/* leave state hoisted to top (TDZ fix) */
+
+const LEAVE_TYPES = [
+  {id:"annual", label:"Annual Leave", color:"#2E7D32"},
+  {id:"sick", label:"Sick Leave", color:"#C62828"},
+  {id:"unpaid", label:"Unpaid Leave", color:"#6B7B8F"},
+  {id:"emergency", label:"Emergency", color:"#E65100"},
+  {id:"maternity", label:"Maternity/Paternity", color:"#6A1B9A"},
+  {id:"other", label:"Other", color:"#1565C0"},
+];
+
+// Work day configuration (used for sub-day leave conversions)
+const WORK_HOURS_PER_DAY = 9;       // 8:30 → 17:30 = 9 hours
+const HALF_DAY_FIRST_START = "08:30";
+const HALF_DAY_FIRST_END   = "13:00";
+const HALF_DAY_SECOND_START= "13:00";
+const HALF_DAY_SECOND_END  = "17:30";
+const HALF_DAY_HOURS = 4.5;          // each half = 4.5 hours
+
+function leaveTypeInfo(id){
+  return LEAVE_TYPES.find(t=>t.id===id) || LEAVE_TYPES[LEAVE_TYPES.length-1];
+}
+
+function leaveTypeBadge(type){
+  const t = leaveTypeInfo(type);
+  return `<span style="background:${t.color}22;color:${t.color};padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px">${t.label}</span>`;
+}
+
+function daysBetween(from, to){
+  if(!from || !to) return 0;
+  const d1 = new Date(from), d2 = new Date(to);
+  const diff = Math.round((d2 - d1) / (1000*60*60*24)) + 1;
+  return Math.max(0, diff);
+}
+
+// Compute total hours for a leave entry based on its kind
+// Returns { hours, days } where days = hours / WORK_HOURS_PER_DAY
+function computeLeaveAmount(leave){
+  const kind = leave.kind || "full";
+  if(kind === "full"){
+    const days = daysBetween(leave.from, leave.to);
+    return { hours: days * WORK_HOURS_PER_DAY, days: days, label: `${days} day${days===1?'':'s'}` };
+  }
+  if(kind === "half"){
+    const halfLabel = leave.halfPart === "second" ? "Second Half (13:00-17:30)" : "First Half (08:30-13:00)";
+    return { hours: HALF_DAY_HOURS, days: HALF_DAY_HOURS / WORK_HOURS_PER_DAY, label: halfLabel };
+  }
+  if(kind === "hourly"){
+    const h = timeToHrs(leave.startTime, leave.endTime);
+    return { hours: h, days: h / WORK_HOURS_PER_DAY, label: `${leave.startTime || '?'} → ${leave.endTime || '?'} (${fmtHM(h)})` };
+  }
+  return { hours: 0, days: 0, label: "" };
+}
+
+function leaveKindBadge(kind){
+  const map = {
+    full:    { label: "Full Day",  color: "#2E7D32" },
+    half:    { label: "Half Day",  color: "#E65100" },
+    hourly:  { label: "Hourly",    color: "#1565C0" },
+  };
+  const m = map[kind || "full"];
+  return `<span style="background:${m.color}22;color:${m.color};padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.3px">${m.label}</span>`;
+}
+
+function renderLeaves(){
+  if(!leaveForm){
+    leaveForm = {
+      employee: isEmployee() ? state.profile.employeeName : "",
+      type: "annual",
+      kind: "full",
+      from: today(),
+      to: today(),
+      halfPart: "first",            // for half-day: "first" or "second"
+      startTime: "10:00",            // for hourly
+      endTime: "12:00",
+      notes: "",
+    };
+  }
+  const emps = isEmployee() ? [state.profile.employeeName] : allEmployees();
+  const visibleLeaves = applyReportFilters(
+    isEmployee()
+      ? state.leaves.filter(l => l.employee === state.profile.employeeName)
+      : state.leaves,
+    "from"
+  );
+
+  // Compute current form amount preview
+  const formAmount = computeLeaveAmount(leaveForm);
+
+  // Stats per type (sum hours + equivalent days)
+  const stats = LEAVE_TYPES.map(t => {
+    const items = visibleLeaves.filter(l => l.type === t.id);
+    const totalHours = items.reduce((s,l)=> s + Number(l.hours || (Number(l.days||0) * WORK_HOURS_PER_DAY)), 0);
+    const totalDays = totalHours / WORK_HOURS_PER_DAY;
+    return {...t, count: items.length, hours: totalHours, days: totalDays};
+  });
+
+  // Annual leaves can use kind selector; others are full-day only
+  const isAnnual = leaveForm.type === "annual";
+  if(!isAnnual) leaveForm.kind = "full";  // force full-day for non-annual
+
+  return `<div class="card">
+    <div class="sec-hdr">${leaveEditId?"Edit":"Add"} Leave</div>
+    <div class="form-grid">
+      <div class="field"><label>Employee <span class="req">*</span></label>
+        ${isEmployee()
+          ? `<select onchange="window.leaveForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`
+          : `<select onchange="window.leaveForm.employee=this.value;render()">
+              <option value="">— Select —</option>
+              ${empPickList(emps, leaveForm.employee, leaveForm.from).map(e=>`<option value="${escapeHtml(e)}" ${e===leaveForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}
+            </select>`}
+      </div>
+      <div class="field"><label>Leave Type <span class="req">*</span></label>
+        <select onchange="window.leaveForm.type=this.value;if(this.value!=='annual')window.leaveForm.kind='full';render()">
+          ${LEAVE_TYPES.map(t=>`<option value="${t.id}" ${leaveForm.type===t.id?"selected":""}>${t.label}</option>`).join("")}
+        </select>
+      </div>
+
+      ${isAnnual ? `<div class="field full" style="background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;padding:10px">
+        <label style="color:#7F6000;font-size:12px;font-weight:700">Annual Leave Kind</label>
+        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap">
+          <label style="flex:1;min-width:100px;cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid ${leaveForm.kind==='full'?'#2E7D32':'#E0E0E0'};border-radius:8px;background:${leaveForm.kind==='full'?'#E8F5E9':'white'};transition:all 0.2s">
+            <input type="radio" name="leavekind" value="full" ${leaveForm.kind==='full'?'checked':''} onchange="window.leaveForm.kind='full';render()" style="margin:0">
+            <span style="font-size:13px;font-weight:600;color:${leaveForm.kind==='full'?'#2E7D32':'#666'}">📅 Full Day</span>
+          </label>
+          <label style="flex:1;min-width:100px;cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid ${leaveForm.kind==='half'?'#E65100':'#E0E0E0'};border-radius:8px;background:${leaveForm.kind==='half'?'#FFF3E0':'white'};transition:all 0.2s">
+            <input type="radio" name="leavekind" value="half" ${leaveForm.kind==='half'?'checked':''} onchange="window.leaveForm.kind='half';render()" style="margin:0">
+            <span style="font-size:13px;font-weight:600;color:${leaveForm.kind==='half'?'#E65100':'#666'}">🌓 Half Day</span>
+          </label>
+          <label style="flex:1;min-width:100px;cursor:pointer;display:flex;align-items:center;gap:6px;padding:8px 10px;border:2px solid ${leaveForm.kind==='hourly'?'#1565C0':'#E0E0E0'};border-radius:8px;background:${leaveForm.kind==='hourly'?'#E3F2FD':'white'};transition:all 0.2s">
+            <input type="radio" name="leavekind" value="hourly" ${leaveForm.kind==='hourly'?'checked':''} onchange="window.leaveForm.kind='hourly';render()" style="margin:0">
+            <span style="font-size:13px;font-weight:600;color:${leaveForm.kind==='hourly'?'#1565C0':'#666'}">🕐 Hourly</span>
+          </label>
+        </div>
+      </div>` : ""}
+
+      ${leaveForm.kind === "full" ? `
+        <div class="field"><label>From <span class="req">*</span></label>
+          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;render()"></div>
+        <div class="field"><label>To <span class="req">*</span></label>
+          <input type="date" value="${leaveForm.to}" onchange="window.leaveForm.to=this.value;render()"></div>
+      ` : `
+        <div class="field"><label>Date <span class="req">*</span></label>
+          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;window.leaveForm.to=this.value;render()"></div>
+      `}
+
+      ${leaveForm.kind === "half" ? `
+        <div class="field"><label>Which Half? <span class="req">*</span></label>
+          <select onchange="window.leaveForm.halfPart=this.value;render()">
+            <option value="first" ${leaveForm.halfPart==='first'?'selected':''}>🌅 First Half — 08:30 to 13:00 (Late Arrival)</option>
+            <option value="second" ${leaveForm.halfPart==='second'?'selected':''}>🌇 Second Half — 13:00 to 17:30 (Early Leave)</option>
+          </select>
+        </div>
+      ` : ""}
+
+      ${leaveForm.kind === "hourly" ? `
+        <div class="field"><label>Start Time <span class="req">*</span></label>
+          <input type="time" value="${leaveForm.startTime}" onchange="window.leaveForm.startTime=this.value;render()"></div>
+        <div class="field"><label>End Time <span class="req">*</span></label>
+          <input type="time" value="${leaveForm.endTime}" onchange="window.leaveForm.endTime=this.value;render()"></div>
+      ` : ""}
+
+      <div class="field"><label>Duration (auto)</label>
+        <input value="${formAmount.label}" disabled style="background:#E8F2E8;color:#2E7D32;font-weight:700"></div>
+      <div class="field"><label>Equivalent</label>
+        <input value="${formAmount.hours.toFixed(2)}h = ${fmtDays(formAmount.days)} day${formAmount.days===1?'':'s'}" disabled style="background:#F0F4FA;color:#1B3A6B;font-weight:700;font-family:Georgia,serif"></div>
+      <div class="field full"><label>Preview</label>
+        <div style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;flex-wrap:wrap">${leaveTypeBadge(leaveForm.type)} ${leaveKindBadge(leaveForm.kind)}</div></div>
+      <div class="field full"><label>Notes</label>
+        <input value="${escapeHtml(leaveForm.notes||'')}" oninput="window.leaveForm.notes=this.value" placeholder="Reason or additional info (optional)"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveLeave()">${leaveEditId?"Update":"Add Leave"}</button>
+      ${leaveEditId?`<button class="btn btn-ghost" onclick="cancelLeave()">Cancel</button>`:!isEmployee()?`<button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="saveLeaveAndNext()" title="Save and keep dates/type to add same leave for another employee">💾 <span class="sb-long">Save & Add for Another Employee</span><span class="sb-short">Save & next person</span></button>`:""}
+    </div>
+  </div>
+
+  ${!isEmployee() ? `<div class="card">
+    <div class="card-title">📊 Leave Summary</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px">
+      ${stats.filter(s=>s.count>0).map(s=>`
+        <div style="border:1px solid var(--line);border-left:4px solid ${s.color};border-radius:8px;padding:10px 12px;background:var(--card)">
+          <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:0.5px">${s.label}</div>
+          <div style="font-family:'DM Serif Display',serif;font-size:22px;color:${s.color};margin-top:2px">${fmtDays(s.days)} <span style="font-size:12px;color:var(--muted);font-family:inherit">days</span></div>
+          <div style="font-size:11px;color:${s.color};font-weight:600">${s.hours.toFixed(1)}h equivalent</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px">${s.count} leave${s.count===1?'':'s'}</div>
+        </div>
+      `).join("") || '<div class="empty">No leaves recorded yet</div>'}
+    </div>
+    <div style="margin-top:10px;padding:8px 12px;background:#F0F4FA;border-radius:8px;font-size:11px;color:var(--muted);font-style:italic">
+      💡 Equivalent days = total hours ÷ ${WORK_HOURS_PER_DAY} (work day length)
+    </div>
+  </div>` : ""}
+
+  ${renderEmployeeFilterUI("Filter Leaves")}
+
+  <div class="card">
+    <div class="card-title">Leave Log · ${visibleLeaves.length}</div>
+    ${visibleLeaves.length===0?`<div class="empty empty2"><span class="e-ic">🌴</span><div class="e-t">No leaves recorded</div><div class="e-m">Approved leaves will show up here</div></div>`:`
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr>
+        <th>Employee</th><th>Type</th><th>Kind</th><th>Date</th><th>Detail</th><th>Hours</th><th>Days Eq.</th><th>Notes</th><th></th>
+      </tr></thead>
+      <tbody>${visibleLeaves
+        .slice()
+        .sort((a,b)=>(b.from||"").localeCompare(a.from||""))
+        .map(l=>{
+          const lk = l.kind || "full";
+          const amt = computeLeaveAmount(l);
+          const dateStr = (l.from === l.to || !l.to) ? (l.from||'') : `${l.from} → ${l.to}`;
+          let detail = '';
+          if(lk === 'full') detail = `${daysBetween(l.from, l.to)} day${daysBetween(l.from,l.to)===1?'':'s'}`;
+          else if(lk === 'half') detail = l.halfPart==='second' ? '13:00→17:30' : '08:30→13:00';
+          else if(lk === 'hourly') detail = `${l.startTime||'?'}→${l.endTime||'?'}`;
+          return `<tr>
+            <td><strong>${escapeHtml(l.employee||'')}</strong></td>
+            <td>${leaveTypeBadge(l.type)}</td>
+            <td>${leaveKindBadge(lk)}</td>
+            <td style="font-size:12px">${escapeHtml(dateStr)}</td>
+            <td style="font-size:12px;color:var(--muted)">${detail}</td>
+            <td style="font-weight:700;color:#1B3A6B">${amt.hours.toFixed(2)}h</td>
+            <td style="font-weight:700;color:${leaveTypeInfo(l.type).color}">${fmtDays(amt.days)}</td>
+            <td style="font-size:11px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(l.notes||'')}</td>
+            <td>
+              <button class="btn btn-sm btn-secondary" onclick="editLeave('${l.id}')">${ICN.edit}</button>
+              ${(isHR()||l.employee===state.profile.employeeName)?`<button class="btn btn-sm btn-danger" onclick="delLeave('${l.id}')">${ICN.del}</button>`:''}
+            </td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table></div>`}
+  </div>`;
+}
+
+async function saveLeave(){
+  if(!leaveForm.employee)return toast("Employee required");
+  // Strict employee guard: force own name on save
+  if(isEmployee()){
+    if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
+    leaveForm.employee = state.profile.employeeName;
+  }
+  const kind = leaveForm.kind || "full";
+  if(kind === "full"){
+    if(!leaveForm.from || !leaveForm.to) return toast("From and To dates required");
+    if(leaveForm.from > leaveForm.to) return toast("From date must be before To date");
+  } else if(kind === "half"){
+    if(!leaveForm.from) return toast("Date required");
+    leaveForm.to = leaveForm.from;
+    if(!leaveForm.halfPart) leaveForm.halfPart = "first";
+  } else if(kind === "hourly"){
+    if(!leaveForm.from) return toast("Date required");
+    if(!leaveForm.startTime || !leaveForm.endTime) return toast("Start and End times required");
+    if(leaveForm.startTime >= leaveForm.endTime) return toast("End must be after Start");
+    leaveForm.to = leaveForm.from;
+  }
+  const amount = computeLeaveAmount(leaveForm);
+  await fbSave("leaves", {
+    id: leaveEditId || undefined,
+    ..._withoutId(leaveForm),
+    hours: amount.hours,
+    days: amount.days,
+    createdBy: state.profile.uid,
+  });
+  const _wasEditLv = !!leaveEditId;
+  leaveForm = null; leaveEditId = null;
+  render(); window.scrollTo({top:0,behavior:'smooth'});
+  toast(_wasEditLv ? "Updated ✓" : "Added ✓");
+}
+async function saveLeaveAndNext(){
+  if(!leaveForm.employee)return toast("Employee required");
+  if(isEmployee()) return toast("Use Save for single entry");
+  const kind = leaveForm.kind || "full";
+  if(kind === "full"){
+    if(!leaveForm.from || !leaveForm.to) return toast("From and To dates required");
+    if(leaveForm.from > leaveForm.to) return toast("From date must be before To date");
+  } else if(kind === "half"){
+    if(!leaveForm.from) return toast("Date required");
+    leaveForm.to = leaveForm.from;
+  } else if(kind === "hourly"){
+    if(!leaveForm.from) return toast("Date required");
+    if(!leaveForm.startTime || !leaveForm.endTime) return toast("Start and End times required");
+    if(leaveForm.startTime >= leaveForm.endTime) return toast("End must be after Start");
+    leaveForm.to = leaveForm.from;
+  }
+  const amount = computeLeaveAmount(leaveForm);
+  await fbSave("leaves", {
+    id: undefined,
+    ..._withoutId(leaveForm),
+    hours: amount.hours,
+    days: amount.days,
+    createdBy: state.profile.uid,
+  });
+  const savedEmp = leaveForm.employee;
+  leaveForm = {...leaveForm, employee:""};
+  render();
+  saveToast(`Saved for ${savedEmp} ✓ — Select next employee`);
+}
+function editLeave(id){
+  const r = state.leaves.find(x=>x.id===id);
+  if(r){
+    // Ensure backward compatibility - older entries won't have kind/hours
+    const leave = {...r, kind: r.kind || "full"};
+    if(!leave.startTime) leave.startTime = "10:00";
+    if(!leave.endTime) leave.endTime = "12:00";
+    if(!leave.halfPart) leave.halfPart = "first";
+    leaveForm = leave;
+    leaveEditId = id;
+    render();
+    window.scrollTo(0,0);
+  }
+}
+async function delLeave(id){ await deleteWithUndo("leaves", id, "Leave deleted"); }
+function cancelLeave(){ leaveForm = null; leaveEditId = null; render(); }
+Object.assign(window, {saveLeave, saveLeaveAndNext, editLeave, delLeave, cancelLeave});
+Object.defineProperty(window, 'leaveForm', {get:()=>leaveForm, set:v=>leaveForm=v, configurable:true});
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  HR REPORT
+// ═══════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════
+//  TECHNICAL REPORT — EXPORTS (PDF + Excel)
+// ═══════════════════════════════════════════════════════════════════════
+window.exportTechPDF = async function(){
+  if(!canSeeReports()) return toast("Access denied");
+  const rows = apprFilter(applyReportFilters(visibleRows(state.daily))).sort((a,b)=>{
+    const d=(a.date||"").localeCompare(b.date||"");
+    return d!==0?d:(a.entryNo||0)-(b.entryNo||0);
+  });
+  const cols = activeTechCols();
+  const colDefs = TECH_COLUMNS.filter(c=>cols.includes(c.key));
+  const period = getPeriod();
+  const totalTasks = rows.length;
+  const totalHours = rows.reduce((s,r)=>s+Number(r.duration||0),0);
+  const workDays = new Set(rows.map(r=>`${r.employee}|${r.date}`)).size;
+  const byCat = {}; rows.forEach(r=>{const c=r.taskCategory||"(none)";byCat[c]=(byCat[c]||0)+1;});
+  const byStatus = statusCountsByWorkItem(rows);   // v125: count work items, not entries
+  const lbl = (typeof reportFilterLabel==="function")?reportFilterLabel():"";
+
+  const cellVal = (r,key)=>{
+    if(key==="hours") return fmtHM(r.duration);
+    if(key==="date") return fmtDate(r.date);
+    if(key==="day") return r.day || dayName(r.date);
+    if(key==="time") return (r.start&&r.end)?`${r.start}–${r.end}`:"";
+    if(key&&key.startsWith("dev_")) return escapeHtml(techDeviceValue(r, key));
+    if(key==="resolutionText") return escapeHtml(r.resolutionText||"");
+    return escapeHtml(String(r[key]||""));
+  };
+
+  const bodyHTML = `
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 In the print dialog, choose <strong>"Save as PDF"</strong>
+      <br><br><button onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888">Close</button>
+    </div>
+    ${lbl?`<div style="font-size:11px;color:#03308B;background:#f0f4ff;border-radius:8px;padding:7px 12px;margin-bottom:12px"><strong>Filter:</strong> ${escapeHtml(lbl)}</div>`:''}
+    <div class="ksec"><span class="kbad">01</span><h3>Executive Summary</h3></div>
+    <div class="kr">
+      <div class="kc kb"><div class="kl">Total Tasks</div><div class="kv">${totalTasks}</div><div class="ks">tasks</div></div>
+      <div class="kc ko"><div class="kl">Total Hours</div><div class="kv">${fmtHM(totalHours)}</div><div class="ks">logged</div></div>
+      <div class="kc kg"><div class="kl">Work Days</div><div class="kv">${workDays}</div><div class="ks">employee-days</div></div>
+    </div>
+    <div class="ksec"><span class="kbad">02</span><h3>Breakdown</h3></div>
+    <table><thead><tr><th>Category</th><th style="text-align:right">Tasks</th></tr></thead>
+      <tbody>${Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]).map(c=>`<tr><td>${escapeHtml(c)}</td><td style="text-align:right;font-weight:700">${byCat[c]}</td></tr>`).join("")}</tbody></table>
+    <table><thead><tr><th>Status (by work item)</th><th style="text-align:right">Work items</th></tr></thead>
+      <tbody>${Object.keys(byStatus).sort((a,b)=>byStatus[b]-byStatus[a]).map(s=>`<tr><td>${escapeHtml(s)}</td><td style="text-align:right;font-weight:700">${byStatus[s]}</td></tr>`).join("")}</tbody></table>
+    ${(typeof workItemsReportHTML==="function")?workItemsReportHTML(rows,"03"):""}
+    <div class="ksec"><span class="kbad">04</span><h3>Detailed Entries (${rows.length})</h3></div>
+    <table><thead><tr>${colDefs.map(c=>`<th>${escapeHtml(c.label)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r=>`<tr>${colDefs.map(c=>`<td>${cellVal(r,c.key)}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+
+  await openReportPDF("TECHNICAL_REPORT", period, bodyHTML);
+  toast("PDF export ready!");
+};
+
+window.exportTechExcel = async function(){
+  if(!await needLib("XLSX","Excel export")) return;
+  if(!canSeeReports()) return toast("Access denied");
+  try{
+    const rows = apprFilter(applyReportFilters(visibleRows(state.daily))).sort((a,b)=>{
+      const d=(a.date||"").localeCompare(b.date||"");
+      return d!==0?d:(a.entryNo||0)-(b.entryNo||0);
+    });
+    const cols = activeTechCols();
+    const colDefs = TECH_COLUMNS.filter(c=>cols.includes(c.key));
+    const wb = XLSX.utils.book_new();
+    const NAVY="03308B", GOLD="C9A84C", WHITE="FFFFFF";
+    const hd={font:{bold:true,sz:10,color:{rgb:WHITE}},fill:{fgColor:{rgb:NAVY}}};
+    const setC=(ws,a,v,s)=>{ws[a]={v:v,t:typeof v==='number'?'n':'s'};if(s)ws[a].s=s;};
+
+    // Sheet 1: Tasks
+    const ws={};
+    const colLetter=(n)=>{let s="";n++;while(n>0){let m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;};
+    const lastCol=colLetter(colDefs.length-1);
+    // Branded title banner (navy background, gold text) — matches HR report
+    setC(ws,'A1',`EJAF  •  TECHNICAL REPORT  —  ${getPeriod()}`,{font:{bold:true,sz:16,color:{rgb:GOLD}},fill:{fgColor:{rgb:NAVY}},alignment:{horizontal:"center",vertical:"center"}});
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:colDefs.length-1}}];
+    colDefs.forEach((c,i)=>setC(ws,`${colLetter(i)}2`,c.label,hd));
+    rows.forEach((r,ri)=>{
+      colDefs.forEach((c,ci)=>{
+        let v=r[c.key]||"";
+        if(c.key==="hours")v=fmtHM(r.duration);
+        else if(c.key==="time")v=(r.start&&r.end)?`${r.start}–${r.end}`:"";
+        else if(c.key==="date")v=fmtDate(r.date);
+        else if(c.key==="day")v=r.day||dayName(r.date);
+        else if(c.key&&c.key.startsWith("dev_"))v=techDeviceValue(r, c.key);
+        setC(ws,`${colLetter(ci)}${ri+3}`,v,{font:{sz:10},fill:{fgColor:{rgb:ri%2?"F0F4FF":WHITE}}});
+      });
+    });
+    ws['!ref']=`A1:${lastCol}${rows.length+2}`;
+    ws['!cols']=colDefs.map(()=>({wch:16}));
+    ws['!rows']=[{hpt:26}];
+    XLSX.utils.book_append_sheet(wb,ws,"Technical Tasks");
+
+    // Sheet 2: Summary
+    const byCat={};rows.forEach(r=>{const c=r.taskCategory||"(none)";byCat[c]=(byCat[c]||0)+1;});
+    const byStatus=statusCountsByWorkItem(rows);   // v125: count work items, not entries
+    const _wis=(typeof buildWorkItems==="function")?buildWorkItems(rows):[];
+    const ws2={};
+    setC(ws2,'A1','TECHNICAL SUMMARY',{font:{bold:true,sz:14,color:{rgb:GOLD}},fill:{fgColor:{rgb:NAVY}}});
+    setC(ws2,'A3','Total Tasks',{font:{bold:true}});setC(ws2,'B3',rows.length);
+    setC(ws2,'A4','Total Hours',{font:{bold:true}});setC(ws2,'B4',fmtHM(rows.reduce((s,r)=>s+Number(r.duration||0),0)));
+    setC(ws2,'A5','Work Days',{font:{bold:true}});setC(ws2,'B5',new Set(rows.map(r=>`${r.employee}|${r.date}`)).size);
+    setC(ws2,'A7','BY CATEGORY',hd);setC(ws2,'B7','Count',hd);
+    let rr=8;Object.keys(byCat).sort((a,b)=>byCat[b]-byCat[a]).forEach(c=>{setC(ws2,`A${rr}`,c);setC(ws2,`B${rr}`,byCat[c]);rr++;});
+    rr++;setC(ws2,`A${rr}`,'BY STATUS',hd);setC(ws2,`B${rr}`,'Count',hd);rr++;
+    Object.keys(byStatus).sort((a,b)=>byStatus[b]-byStatus[a]).forEach(s=>{setC(ws2,`A${rr}`,s);setC(ws2,`B${rr}`,byStatus[s]);rr++;});
+    ws2['!ref']=`A1:B${rr}`;ws2['!cols']=[{wch:24},{wch:12}];
+    XLSX.utils.book_append_sheet(wb,ws2,"Summary");
+
+    // Sheet 3: Work Items — one row per JOB with its full status journey
+    if(_wis.length){
+      const ws3={};
+      setC(ws3,'A1','WORK ITEMS',{font:{bold:true,sz:14,color:{rgb:GOLD}},fill:{fgColor:{rgb:NAVY}}});
+      setC(ws3,'A2',`${_wis.length} job(s) · ${_wis.filter(w=>!w.closed).length} still open · from ${rows.length} entries`,{font:{italic:true,sz:10,color:{rgb:"6B7B8F"}}});
+      const hdr=['Work item','Scope','First','Last','Status journey','Current status','Visits','Hours','Team'];
+      hdr.forEach((h,i)=>setC(ws3,String.fromCharCode(65+i)+'4',h,{font:{bold:true,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:NAVY}}}));
+      _wis.forEach((w,i)=>{
+        const row=5+i;
+        const vals=[w.title,w.scopeLabel,w.firstDate,w.lastDate,w.timeline.map(t=>t.status).join(" → "),w.status,w.visits,fmtHM(w.hours),w.employees.join(", ")];
+        vals.forEach((v,j)=>setC(ws3,String.fromCharCode(65+j)+row,v,{}));
+      });
+      ws3['!ref']=`A1:I${4+_wis.length}`;
+      ws3['!cols']=[{wch:26},{wch:30},{wch:11},{wch:11},{wch:34},{wch:14},{wch:7},{wch:9},{wch:20}];
+      XLSX.utils.book_append_sheet(wb,ws3,"Work Items");
+    }
+
+    xlSave(wb,`EJAF_Technical_Report_${todayStr()}.xlsx`);
+    toast("Excel exported ✓");
+  }catch(e){ toast("Export failed: "+(e.message||"error")); }
+};
+
+
+// ── Animated count-ups (respects reduced-motion; runs once per render) ──
+window._runCountUps=function(root){
+  try{
+    if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      (root||document).querySelectorAll(".cnt").forEach(el=>{ el.textContent=_cntFmt(el); });
+      return;
+    }
+    (root||document).querySelectorAll(".cnt").forEach(el=>{
+      if(el.dataset.done)return; el.dataset.done="1";
+      const target=Number(el.dataset.v)||0, t0=performance.now(), dur=650;
+      const step=(now)=>{
+        const p=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-p,3);   // easeOutCubic
+        el.textContent=_cntFmt(el, target*e);
+        if(p<1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
+  }catch(e){}
+};
+function _cntFmt(el,v){
+  const t=(v===undefined)?Number(el.dataset.v)||0:v;
+  const f=el.dataset.fmt||"int";
+  if(f==="hm") return fmtHM(t);
+  if(f==="money") return fmtMoney(Math.round(t));
+  return String(Math.round(t));
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  APPROVALS — the supervisor's review queue (v144)
+//  Grouped by person, because that is how a supervisor thinks: "what did
+//  Ali submit this week?" — not "here are 40 unrelated rows".
+// ═══════════════════════════════════════════════════════════════════════
+window._apprView = window._apprView || "pending";
+
+// Reports must never quietly omit work. When entries are pending the report
+// says so, whether or not the exclusion switch is on.
+function apprNotice(){
+  try{
+    const scope = applyReportFilters(visibleRows(state.daily||[]));
+    const pend  = scope.filter(isPendingAppr).length;
+    const ret   = scope.filter(isRejectedAppr).length;
+    if(!pend && !ret) return "";
+    const on = apprRequired();
+    const bits=[]; if(pend) bits.push(`${pend} pending review`); if(ret) bits.push(`${ret} returned`);
+    return `<div class="card" style="border-left:4px solid var(--warn);background:var(--warn-bg)">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="font-size:var(--f-2xl)">⏳</span>
+        <div style="flex:1;min-width:180px">
+          <div style="font-size:var(--f-lg);font-weight:700;color:var(--warn-ink)">${bits.join(" · ")}</div>
+          <div style="font-size:var(--f-sm);color:var(--warn-ink);opacity:.85;margin-top:2px;line-height:1.5">${on
+            ? "These entries are EXCLUDED from the figures below until approved."
+            : "These entries ARE included in the figures below — they have not been reviewed yet."}</div>
+        </div>
+        ${(isAdmin()||isHR())?`<button class="btn btn-sm btn-secondary" onclick="switchTab('Approvals')">Review →</button>`:""}
+      </div></div>`;
+  }catch(e){ return ""; }
+}
+window.apprNotice=apprNotice;
+
+function renderApprovals(){
+  if(!(isAdmin()||isHR())) return `<div class="card"><div class="empty">Reviewers only.</div></div>`;
+  const all = visibleRows(state.daily||[]);
+  const pending  = all.filter(isPendingAppr);
+  const returned = all.filter(isRejectedAppr);
+  const view = window._apprView;
+  const rows = view==="returned" ? returned : pending;
+
+  // group by employee, newest first inside each group
+  const byEmp = {};
+  rows.forEach(r=>{ const e=r.employee||"—"; (byEmp[e]=byEmp[e]||[]).push(r); });
+  Object.values(byEmp).forEach(l=>l.sort((a,b)=>String(b.date).localeCompare(String(a.date))));
+  const groups = Object.entries(byEmp)
+    .map(([emp,list])=>({emp,list,hours:list.reduce((s,r)=>s+Number(r.duration||0),0)}))
+    .sort((a,b)=>b.list.length-a.list.length);
+
+  const enforce = apprRequired();
+  const row = (r)=>{
+    const mine = !canApprove(r);
+    return `<div class="appr-row">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:var(--f-lg);font-weight:700;color:var(--text)">
+          #${r.entryNo||"—"} · ${fmtDate(r.date)} · ${fmtHM(r.duration)}
+          ${apprBadge(r)}
+        </div>
+        <div style="font-size:var(--f-sm);color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          ${escapeHtml([r.project,r.area,r.site].filter(Boolean).join(" › ")||"—")}
+          ${r.taskStatus?` · ${escapeHtml(r.taskStatus)}`:""}
+        </div>
+        ${r.resolutionText?`<div style="font-size:var(--f-sm);color:var(--muted);margin-top:3px;line-height:1.5">${escapeHtml(String(r.resolutionText).slice(0,140))}${String(r.resolutionText).length>140?"…":""}</div>`:""}
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-sm btn-secondary" onclick="editDaily('${r.id}')" title="Open the full entry">${ICN.edit}</button>
+        ${mine?`<span style="font-size:var(--f-2xs);color:var(--muted);max-width:96px;line-height:1.4">your own entry</span>`
+        :`<button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700" onclick="approveEntry('${r.id}')">✓ Approve</button>
+          <button class="btn btn-sm" style="background:var(--danger-bg);color:var(--danger);border:none;font-weight:700" onclick="rejectEntry('${r.id}')">↩ Return</button>`}
+      </div>
+    </div>`;
+  };
+
+  return `
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+      <div>
+        <div style="font-family:'DM Serif Display',serif;font-size:var(--f-4xl)">✅ Approvals</div>
+        <div style="font-size:var(--f-sm);opacity:.85">Review work entries before they reach payroll reports</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-family:'DM Serif Display',serif;font-size:var(--f-5xl);color:${pending.length?'#FFD54F':'#A5D6A7'}">${pending.length}</div>
+        <div style="font-size:var(--f-2xs);letter-spacing:1px;opacity:.8">PENDING</div>
+      </div>
+    </div>
+  </div>
+
+  ${isAdmin()?`<div class="card" style="border-left:4px solid ${enforce?'var(--ok)':'var(--warn)'}">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:190px">
+        <div style="font-size:var(--f-lg);font-weight:700;color:var(--text)">${enforce?"🔒":"🔓"} Reports count ${enforce?"approved entries only":"all entries"}</div>
+        <div style="font-size:var(--f-sm);color:var(--muted);margin-top:3px;line-height:1.55">${enforce
+          ? "Pending and returned entries are excluded from HR and Daily Log reports until approved."
+          : "Nothing is excluded yet — reports show every entry and simply state how many are still pending. Turn this on once the team is used to submitting."}</div>
+      </div>
+      <button class="btn btn-sm ${enforce?"btn-secondary":""}" style="${enforce?"":"background:var(--ok);color:#fff;border:none;"}font-weight:700" onclick="toggleApprEnforce(${enforce?"false":"true"})">${enforce?"Turn off":"Turn on"}</button>
+    </div>
+  </div>`:""}
+
+  <div class="card" style="padding:10px 12px">
+    <div style="display:flex;gap:6px">
+      <button class="btn ${view!=="returned"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._apprView='pending';render()">⏳ Pending ${pending.length?`(${pending.length})`:""}</button>
+      <button class="btn ${view==="returned"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._apprView='returned';render()">↩ Returned ${returned.length?`(${returned.length})`:""}</button>
+    </div>
+  </div>
+
+  ${groups.length===0
+    ? `<div class="card"><div class="empty empty2"><span class="e-ic">${view==="returned"?"↩":"✅"}</span>
+        <div class="e-t">${view==="returned"?"Nothing returned":"Everything reviewed"}</div>
+        <div class="e-m">${view==="returned"?"No entries are waiting for an employee to fix":"No entries are waiting for your review"}</div></div></div>`
+    : `${(function(){
+        const pend=(typeof pendingAllVisible==="function")?pendingAllVisible():[];
+        if(view==="returned" || !pend.length) return "";
+        const people=[...new Set(pend.map(r=>(r.employee||"").trim()).filter(Boolean))];
+        // Only worth offering when there is more than one person to approve;
+        // with a single employee the per-person button already does the job and
+        // a second button beside it is noise.
+        if(people.length<2) return "";
+        return `<div class="card" style="border-left:4px solid var(--ok)">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="flex:1;min-width:150px">
+              <div style="font-weight:700;font-size:var(--f-md)">${pend.length} entr${pend.length===1?"y":"ies"} waiting across ${people.length} people</div>
+              <div style="font-size:var(--f-xs);color:var(--muted);line-height:1.6;margin-top:2px">
+                Approve the lot in one pass. The confirmation shows the people and the dates covered.
+              </div>
+            </div>
+            <button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700"
+                    onclick="approveAllPending()"${window._apprBusy?" disabled":""}>
+              ${window._apprBusy?"Approving\u2026":"\u2713 Approve all "+pend.length}</button>
+          </div>
+        </div>`;
+      })()}` + groups.map(g=>`<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:var(--s-2)">
+          <div>
+            <div style="font-family:'DM Serif Display',serif;font-size:var(--f-3xl);color:var(--text)">${escapeHtml(g.emp)}</div>
+            <div style="font-size:var(--f-sm);color:var(--muted)">${g.list.length} entr${g.list.length===1?"y":"ies"} · ${fmtHM(g.hours)}</div>
+          </div>
+          ${view!=="returned" && g.list.some(r=>canApprove(r))
+            ? `<button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700" onclick="approveAllFor(${jsArg(g.emp)})">✓ Approve all</button>`:""}
+        </div>
+        ${g.list.map(row).join("")}
+      </div>`).join("")}`;
+}
+Object.assign(window,{renderApprovals});
+
+// ═══ FORWARD-LOOKING ALERTS (v199) ══════════════════════════════════════
+// dashAlerts() reports what HAS happened. These report what is ABOUT to: an
+// invoice about to fall due, a project about to overrun, a warranty about to
+// lapse. Every one of them is computable from data already held — the value is
+// in the timing, because a warning after the fact is only a record.
+function dashForecast(){
+  const out=[];
+  const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().slice(0,10);
+  const addDays=(d,n)=>{ const x=new Date(String(d)+"T00:00:00Z"); if(isNaN(x)) return ""; x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
+  const daysTo=(d)=>{ if(!d) return null;
+    const a=new Date(String(d)+"T00:00:00Z"), b=new Date(today+"T00:00:00Z");
+    return Math.round((a-b)/86400000); };
+
+  // ── Money in: what is about to be due, and what is already late ──
+  try{
+    if(typeof invoicesFor==="function" && typeof invStatus==="function" && typeof invTotals==="function"){
+      const live=invoicesFor("").filter(v=>{ const s=invStatus(v); return s!=="draft" && s!=="cancelled" && s!=="paid"; });
+      const soon=live.filter(v=>{ const d=daysTo(invDueDate(v)); return d!=null && d>=0 && d<=7; });
+      const late=live.filter(v=>{ const d=daysTo(invDueDate(v)); return d!=null && d<0; });
+      if(soon.length){
+        const amt=soon.reduce((s,v)=>s+invTotals(v).outstanding,0);
+        out.push({ic:"\u{1F4C5}", t:`${soon.length} invoice${soon.length>1?"s":""} due within 7 days`,
+          m:`${curFmt(amt, curBase())} expected \u2014 chase before it becomes overdue`, go:"Finance", c:statusColor("pending")});
+      }
+      if(late.length){
+        const amt=late.reduce((s,v)=>s+invTotals(v).outstanding,0);
+        const worst=late.reduce((w,v)=>{ const d=-daysTo(invDueDate(v)); return d>w?d:w; },0);
+        out.push({ic:"\u23F0", t:`${curFmt(amt, curBase())} overdue`,
+          m:`${late.length} invoice${late.length>1?"s":""}, the oldest by ${worst} days`, go:"Finance", c:"#C62828"});
+      }
+    }
+  }catch(e){}
+
+  // ── Money out that has not left yet: a liability, not a cost ──
+  try{
+    if(typeof cashPosition==="function"){
+      const cash=cashPosition(curBase());
+      if(cash.net<0)
+        out.push({ic:"\u{1F4B8}", t:`Cash position is negative: ${curFmt(cash.net, curBase())}`,
+          m:`${curFmt(cash.payable, curBase())} owed out against ${curFmt(cash.receivable, curBase())} owed in`,
+          go:"Finance", c:"#C62828"});
+    }
+    if(typeof advOutstandingTotals==="function"){
+      const a=advOutstandingTotals();
+      if(a.count)
+        out.push({ic:"\u{1F4B3}", t:`${a.count} advance${a.count>1?"s":""} unaccounted for`,
+          m:`${a.usd?"$"+a.usd.toLocaleString():""}${a.usd&&a.iqd?" + ":""}${a.iqd?a.iqd.toLocaleString()+" IQD":""} still in pockets`,
+          go:"Finance", c:"#E65100"});
+    }
+  }catch(e){}
+
+  // ── Projects heading for trouble WHILE they can still be corrected ──
+  try{
+    if(typeof projectFinance==="function"){
+      const losing=[], overrun=[];
+      [...new Set((state.projects||[]).map(p=>String(p.name||"").trim()).filter(Boolean))].forEach(n=>{
+        const f=projectFinance(n); if(!f) return;
+        if(f.revenue>0 && f.margin<0) losing.push({n, f});
+        const p=f.project, est=Number(p.estimatedHours||0);
+        if(est>0 && f.hours>=est*0.9 && f.hours<est*1.4) overrun.push({n, pct:Math.round(f.hours/est*100)});
+      });
+      if(losing.length){
+        const worst=losing.sort((a,b)=>a.f.margin-b.f.margin)[0];
+        out.push({ic:"\u{1F4C9}", t:`${losing.length} project${losing.length>1?"s are":" is"} running at a loss`,
+          m:`Worst: ${worst.n} at ${curFmt(worst.f.margin, worst.f.currency)}`, go:"Finance", c:"#C62828"});
+      }
+      overrun.forEach(o=>out.push({ic:"\u23F3", t:`${o.n} has used ${o.pct}% of its estimated hours`,
+        m:"Re-estimate or raise a variation before it overruns", go:"Finance", c:"#8F6E22"}));
+    }
+  }catch(e){}
+
+  // ── Warranties: the window to claim closes silently ──
+  try{
+    const soon=(state.devices||[]).filter(d=>{ const n=daysTo(d.warrantyEnd); return n!=null && n>=0 && n<=45; });
+    if(soon.length)
+      out.push({ic:"\u{1F6E1}\uFE0F", t:`${soon.length} warrant${soon.length>1?"ies":"y"} expiring within 45 days`,
+        m:"Raise any outstanding claim while the cover still stands", go:"Assets", c:"#8F6E22"});
+  }catch(e){}
+
+  // ── Maintenance about to fall due, not already overdue ──
+  try{
+    if(typeof pmNextDue==="function"){
+      const due=(state.pmSchedules||[]).filter(s=>{ const n=daysTo(pmNextDue(s)); return n!=null && n>=0 && n<=7; });
+      if(due.length)
+        out.push({ic:"\u{1F6E0}\uFE0F", t:`${due.length} maintenance visit${due.length>1?"s":""} due this week`,
+          m:due.slice(0,3).map(s=>s.title||s.system||"PM").join(", ")+(due.length>3?"\u2026":""),
+          go:"Maintenance", c:"#1565C0"});
+    }
+  }catch(e){}
+
+  // ── Quotations that expire unanswered are lost revenue ──
+  try{
+    if(typeof quoteEffectiveStatus==="function" && typeof quoteValidUntil==="function"){
+      const soon=(state.quotes||[]).filter(q=>{
+        if(quoteEffectiveStatus(q)!=="sent") return false;
+        const n=daysTo(quoteValidUntil(q)); return n!=null && n>=0 && n<=7;
+      });
+      if(soon.length)
+        out.push({ic:"\u{1F4B0}", t:`${soon.length} quotation${soon.length>1?"s":""} expiring within 7 days`,
+          m:"Follow up before the offer lapses", go:"Finance", c:"#8F6E22"});
+    }
+  }catch(e){}
+
+  // ── Service levels, before the breach rather than after ──
+  try{
+    if(typeof slaCompliance==="function"){
+      (state.projects||[]).forEach(p=>{
+        const s=slaCompliance(p.name);
+        if(s && s.total>=3 && s.pct!=null && s.pct<85)
+          out.push({ic:"\u{1F4E8}", t:`${p.name}: SLA compliance ${s.pct}%`,
+            m:`${s.breached} of ${s.total} decided requests breached the agreed service level`, go:"Requests", c:"#C62828"});
+      });
+    }
+  }catch(e){}
+
+  return out;
+}
+window.dashForecast = dashForecast;
+
+// ═══ BUSINESS HEALTH BAND (v199) ════════════════════════════════════════
+// The app already computed every one of these figures; none of them reached a
+// screen where a decision gets made. A margin discovered when the project ends
+// is a post-mortem, not management. Admin-only, because the questions it
+// answers — can we pay wages, who owes us — are not a technician's.
+function dashHealth(){
+  if(!(isAdmin() || hasCap("canAnalytics"))) return "";
+  let cash=null, age=null, adv=null;
+  try{ cash = (typeof cashPosition==="function") ? cashPosition(curBase()) : null; }catch(e){}
+  try{ age  = (typeof invAgeing==="function")   ? invAgeing("", curBase())  : null; }catch(e){}
+  try{ adv  = (typeof advOutstandingTotals==="function") ? advOutstandingTotals() : null; }catch(e){}
+
+  // Portfolio margin, from the same engine the Finance tab uses.
+  let rev=0, cost=0, live=0, losing=0;
+  try{
+    if(typeof projectFinance==="function"){
+      [...new Set((state.projects||[]).map(p=>String(p.name||"").trim()).filter(Boolean))].forEach(n=>{
+        const f=projectFinance(n); if(!f || f.revenue<=0) return;
+        if(f.margin<0) losing++;
+        if(!f.inBase) return;                    // other currency, no rate: never add raw
+        rev+=f.inBase.revenue; cost+=f.inBase.cost; live++;
+      });
+    }
+  }catch(e){}
+  const margin=rev-cost;
+  const mPct = rev>0 ? Math.round(margin/rev*100) : null;
+
+  // Nothing financial recorded yet: say so plainly rather than showing a row
+  // of zeros, which reads as a broken screen.
+  const anything = (cash&&(cash.receivable||cash.payable)) || rev>0 || (adv&&adv.count);
+  if(!anything) return "";
+
+  const card=(icon,label,value,sub,colour,go)=>`
+    <button class="hz-card"${go?` onclick="switchTab('${go}')"`:""}>
+      <div class="hz-ic">${icon}</div>
+      <div class="hz-v"${colour?` style="color:${colour}"`:""}>${value}</div>
+      <div class="hz-l">${escapeHtml(label)}</div>
+      ${sub?`<div class="hz-s">${sub}</div>`:""}
+    </button>`;
+
+  const overdue = age ? (age.buckets.d30.amount + age.buckets.d60.amount +
+                         age.buckets.d90.amount + age.buckets.d90p.amount) : 0;
+
+  return `<div class="card hz-wrap">
+    <div class="sec-hdr">\u{1F4CA} Business health</div>
+    <div class="hz-grid">
+      ${rev>0?card("\u{1F4B9}","Portfolio margin",
+          (mPct!=null?mPct+"%":"\u2014"),
+          curFmt(margin, curBase()),
+          margin<0?"#C62828":"#2E7D32","Finance"):""}
+      ${cash?card("\u{1F4B0}","Owed to us", curFmt(cash.receivable, curBase()),
+          overdue?`<span style="color:${statusColor("overdue")}">${curFmt(overdue, curBase())} overdue</span>`:"all within terms",
+          "#03308B","Finance"):""}
+      ${cash?card("\u{1F4B8}","Owed by us", curFmt(cash.payable, curBase()),
+          "unpaid expenses", cash.payable?"#E65100":"#2E7D32","Finance"):""}
+      ${cash?card("\u2696\uFE0F","Net position", curFmt(cash.net, curBase()),
+          cash.net<0?"more out than in":"in credit",
+          cash.net<0?"#C62828":"#2E7D32","Finance"):""}
+      ${(adv&&adv.count)?card("\u{1F4B3}","Advances open", String(adv.count),
+          `${adv.usd?"$"+adv.usd.toLocaleString():""}${adv.usd&&adv.iqd?" + ":""}${adv.iqd?adv.iqd.toLocaleString()+" IQD":""}`,
+          "#E65100","Finance"):""}
+      ${live?card("\u{1F3D7}\uFE0F","Projects priced", String(live),
+          losing?`<span style="color:#C62828">${losing} at a loss</span>`:"none at a loss",
+          losing?"#C62828":"#2E7D32","Finance"):""}
+    </div>
+    ${(cash&&cash.retentionHeld)?`<div class="hz-note">\u{1F510} ${curFmt(cash.retentionHeld, curBase())} of retention is held and is not collectable until released.</div>`:""}
+    ${(cash&&cash.unconverted)?`<div class="hz-note warn">\u26a0 ${cash.unconverted} document(s) in another currency carry no exchange rate and are excluded from these figures.</div>`:""}
+  </div>`;
+}
+window.dashHealth = dashHealth;
+
+// ═══ BUSINESS HEALTH (v199) ═════════════════════════════════════════════
+// Seven functions in the app compute the numbers that decide whether the
+// company is well — cash position, ageing, margin, unbilled work, outstanding
+// advances, SLA. Not one of them reached the dashboard, so the answers existed
+// and nobody saw them. This surfaces them, and every tile opens the screen or
+// the profile where the matter can actually be dealt with.
+function renderHealth(){
+  if(!(isAdmin()||hasCap("canAnalytics"))) return "";
+  const cur=(typeof curBase==="function")?curBase():"IQD";
+  const money=(n)=>(typeof curFmt==="function")?curFmt(n,cur):String(n);
+
+  let cash=null, age=null, adv=null;
+  try{ if(typeof cashPosition==="function") cash=cashPosition(cur); }catch(e){}
+  try{ if(typeof invAgeing==="function") age=invAgeing("",cur); }catch(e){}
+  try{ if(typeof advOutstandingTotals==="function") adv=advOutstandingTotals(); }catch(e){}
+
+  // Portfolio margin, and the projects that need attention now.
+  let rev=0, cost=0, loss=[], tight=[], unbilled=0;
+  try{
+    (state.projects||[]).forEach(p=>{
+      const f=projectFinance(p.name);
+      if(!f || f.revenue<=0) return;
+      if(f.inBase){ rev+=f.inBase.revenue; cost+=f.inBase.cost; }   // base currency, each at its own rate
+      if(f.level==="loss") loss.push({n:p.name, f});
+      else if(f.level==="tight") tight.push({n:p.name, f});
+      try{
+        const b=invBillingPosition(p.name);
+        if(b && b.unbilled>0){
+          // in the project's currency — brought to base at the contract's rate (v276)
+          const u=(typeof curConvert==="function") ? curConvert(b.unbilled, b.currency, cur, f.rate) : (b.currency===cur?b.unbilled:null);
+          if(u!==null) unbilled+=u;
+        }
+      }catch(e){}
+    });
+  }catch(e){}
+  const margin=rev-cost;
+  const marginPct = rev>0 ? Math.round(margin/rev*100) : null;
+
+  // Nothing to report is a legitimate state and should say so plainly rather
+  // than showing a wall of zeros.
+  if(!rev && !(cash&&(cash.receivable||cash.payable)) && !(adv&&adv.count)) return "";
+
+  const tile=(label, value, colour, onclick, sub)=>`
+    <button class="hl-tile"${onclick?` onclick="${escapeHtml(onclick)}"`:""}>
+      <div class="hl-v"${colour?` style="color:${colour}"`:""}>${value}</div>
+      <div class="hl-l">${escapeHtml(label)}</div>
+      ${sub?`<div class="hl-s">${escapeHtml(sub)}</div>`:""}
+    </button>`;
+
+  const overdueAmt = age ? (age.buckets.d30.amount+age.buckets.d60.amount+
+                            age.buckets.d90.amount+age.buckets.d90p.amount) : 0;
+
+  return `<div class="card hl-card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      \u{1F4CA} Business health
+      <span style="font-size:10px;color:var(--muted);font-weight:500;margin-left:auto">tap any figure to act on it</span>
+    </div>
+    <div class="hl-grid">
+      ${rev>0?tile("Margin", (marginPct!=null?marginPct+"%":"\u2014"),
+          margin<0?"#C62828":"#2E7D32", "window._finView='pl';switchTab('Finance')",
+          money(margin)):""}
+      ${cash?tile("Receivable", money(cash.receivable), "#2E7D32",
+          "window._finView='invoices';switchTab('Finance')",
+          overdueAmt?money(overdueAmt)+" overdue":"all within terms"):""}
+      ${cash?tile("Payable", money(cash.payable), cash.payable?"#C62828":"#2E7D32",
+          "window._finView='expenses';switchTab('Finance')", "expenses not yet paid"):""}
+      ${cash?tile("Net position", money(cash.net), cash.net<0?"#C62828":"#03308B",
+          "window._finView='invoices';switchTab('Finance')",
+          cash.net<0?"more owed out than in":"in your favour"):""}
+      ${unbilled>0?tile("Not yet invoiced", money(unbilled), "#E65100",
+          "window._finView='invoices';switchTab('Finance')", "earned, never billed"):""}
+      ${adv&&adv.count?tile("Advances open", String(adv.count), "#E65100",
+          "window._finView='advances';switchTab('Finance')",
+          `${adv.usd?"$"+adv.usd.toLocaleString():""}${adv.usd&&adv.iqd?" + ":""}${adv.iqd?adv.iqd.toLocaleString()+" IQD":""}`):""}
+      ${cash&&cash.retentionHeld?tile("Retention held", money(cash.retentionHeld), "#8F6E22",
+          "window._finView='invoices';switchTab('Finance')", "released on completion"):""}
+    </div>
+    ${(loss.length||tight.length)?`<div class="hl-flags">
+      ${loss.map(x=>`<button class="hl-flag bad" onclick="openProfile('project',${jsArg(x.n)})">
+        \u{1F4C9} ${escapeHtml(x.n)} <span>${x.f.marginPct}%</span></button>`).join("")}
+      ${tight.map(x=>`<button class="hl-flag warn" onclick="openProfile('project',${jsArg(x.n)})">
+        \u26A0 ${escapeHtml(x.n)} <span>${x.f.marginPct}%</span></button>`).join("")}
+    </div>`:""}
+    ${age&&age.unconverted?`<div class="hl-note">\u26a0 ${age.unconverted} invoice(s) in another currency carry no rate and are excluded from these figures.</div>`:""}
+  </div>`;
+}
+Object.assign(window,{renderHealth});
+
+// ═══ BUSINESS HEALTH CARD (v199) ═══════════════════════════════════════
+// Every figure below was already being computed — cashPosition, invAgeing,
+// advOutstandingTotals, projectFinance — and none of it reached the screen
+// where decisions get made. The engine was built and never wired up. This is
+// the wiring, not new arithmetic: nothing here recalculates anything, so the
+// dashboard can never disagree with the Finance tab.
+function renderHealthCard(){
+  if(!(isAdmin() || hasCap("canAnalytics"))) return "";
+  if(typeof cashPosition!=="function") return "";
+  let cash, age, adv;
+  try{
+    cash = cashPosition();
+    age  = cash.ageing || {buckets:{}, total:0};
+    adv  = (typeof advOutstandingTotals==="function") ? advOutstandingTotals() : {usd:0,iqd:0,count:0};
+  }catch(e){ return ""; }
+
+  // Portfolio margin, summed only over projects that actually carry a value.
+  let rev=0, cost=0, loss=[], tight=[];
+  try{
+    (state.projects||[]).forEach(p=>{
+      const f=(typeof projectFinance==="function")?projectFinance(p.name):null;
+      if(!f || f.revenue<=0) return;
+      if(f.inBase){ rev+=f.inBase.revenue; cost+=f.inBase.cost; }   // base currency, each at its own rate
+      if(f.level==="loss") loss.push({n:p.name, m:f.margin, c:f.currency});
+      else if(f.level==="tight") tight.push(p.name);
+    });
+  }catch(e){}
+  const margin=rev-cost;
+  const marginPct=rev>0?Math.round(margin/rev*100):null;
+  const cur=cash.currency;
+
+  // Nothing to report is worth saying plainly rather than showing four zeros.
+  if(!rev && !cash.receivable && !cash.payable && !adv.count) return "";
+
+  const tile=(label, value, colour, sub)=>`
+    <div class="hc-tile">
+      <div class="hc-v" style="color:${colour}">${value}</div>
+      <div class="hc-l">${escapeHtml(label)}</div>
+      ${sub?`<div class="hc-s">${sub}</div>`:""}
+    </div>`;
+
+  const overdue = (age.buckets.d30?age.buckets.d30.amount:0)
+                + (age.buckets.d60?age.buckets.d60.amount:0)
+                + (age.buckets.d90?age.buckets.d90.amount:0)
+                + (age.buckets.d90p?age.buckets.d90p.amount:0);
+  const worst = ["d90p","d90","d60","d30"].find(k=>age.buckets[k] && age.buckets[k].amount>0);
+  const worstLb = {d90p:"over 90 days", d90:"61\u201390 days", d60:"31\u201360 days", d30:"1\u201330 days"}[worst];
+
+  return `<div class="card hc-card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      \u{1F4C8} Business health
+      <span style="margin-left:auto;font-size:10px;color:var(--muted);font-weight:500">tap a figure to see the detail</span>
+    </div>
+    <div class="hc-grid">
+      ${rev>0?tile("Margin",
+          `${curFmt(margin,cur)}${marginPct!=null?` <span style="font-size:11px;opacity:.75">(${marginPct}%)</span>`:""}`,
+          margin<0?"#C62828":"#2E7D32",
+          `on ${curFmt(rev,cur)} of contracted work`):""}
+      ${tile("Owed to us", curFmt(cash.receivable,cur), cash.receivable?"#1565C0":"var(--muted)",
+          overdue?`<span style="color:${statusColor("overdue")}">${curFmt(overdue,cur)} overdue</span>`:"all within terms")}
+      ${tile("Owed by us", curFmt(cash.payable,cur), cash.payable?"#E65100":"var(--muted)",
+          "unpaid expenses")}
+      ${tile("Net position", curFmt(cash.net,cur), cash.net<0?"#C62828":"#2E7D32",
+          cash.net<0?"more going out than coming in":"in your favour")}
+      ${adv.count?tile("In pockets",
+          [adv.usd?("$"+adv.usd.toLocaleString()):"", adv.iqd?(adv.iqd.toLocaleString()+" IQD"):""].filter(Boolean).join(" + ")||"\u2014",
+          "#8F6E22", `${adv.count} advance${adv.count>1?"s":""} unsettled`):""}
+      ${cash.retentionHeld?tile("Retention held", curFmt(cash.retentionHeld,cur), "#6D4C41",
+          "not collectable until released"):""}
+    </div>
+    ${loss.length?`<div class="hc-note bad">\u26A0 ${loss.length} project${loss.length>1?"s are":" is"} running at a loss:
+      ${loss.slice(0,3).map(l=>`<button class="hc-link" onclick="window._profile={kind:'project',id:${jsArg(l.n)}};render()">${escapeHtml(l.n)}</button>`).join(", ")}${loss.length>3?"\u2026":""}</div>`:""}
+    ${tight.length?`<div class="hc-note warn">\u26A1 ${tight.length} project${tight.length>1?"s have":" has"} less than 15% margin left:
+      ${tight.slice(0,3).map(n=>`<button class="hc-link" onclick="window._profile={kind:'project',id:${jsArg(n)}};render()">${escapeHtml(n)}</button>`).join(", ")}${tight.length>3?"\u2026":""}</div>`:""}
+    ${(worst&&overdue)?`<div class="hc-note bad">\u23F0 The oldest unpaid money is ${escapeHtml(worstLb)} past due.</div>`:""}
+    ${cash.unconverted?`<div class="hc-note warn">${cash.unconverted} document(s) in another currency carry no exchange rate and are excluded from these figures.</div>`:""}
+    <div class="hc-acts">
+      <button class="btn btn-sm btn-secondary" onclick="window._finView='invoices';switchTab('Finance')">Invoices</button>
+      <button class="btn btn-sm btn-secondary" onclick="window._finView='pl';switchTab('Finance')">Profit &amp; loss</button>
+      ${adv.count?`<button class="btn btn-sm btn-secondary" onclick="window._finView='advances';switchTab('Finance')">Advances</button>`:""}
+    </div>
+  </div>`;
+}
+Object.assign(window,{renderHealthCard});
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveOT", "saveOTAndNext"], "ot");
+oneSaveWrap(["saveTr", "saveTrAndNext"], "tr");
+oneSaveWrap(["saveLeave", "saveLeaveAndNext"], "leave");

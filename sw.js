@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v338';
+const CACHE = 'ejaftech-v339';
+// v339: DORI at the target, cable allowances, push notifications, accent and status colours, offline fixes
 // v338: fast start (saved profile, checks in the background); Clients, Risks, Vehicles load on first use
 // v337: phone-sized choice lists, update check reads sw.js on the server (never cached here)
 // v336: rack planner build (no new shell files; only the cache name changed)
@@ -57,6 +58,7 @@ const SHELL = [
   './min/55-dwg-drivethru.js',
   './min/56-dwg-envmon.js',
   './min/57-dwg-site.js',
+  './min/58-dwg-design.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
@@ -69,7 +71,7 @@ const SHELL = [
   './fonts/dm-serif-display-latin-400-normal.woff2','./fonts/dm-serif-display-latin-ext-400-normal.woff2',
   // If these exist in the repo they are precached and offline launch is
   // guaranteed; if not, the .catch() below simply skips them.
-  './sdk/firebase-app.js','./sdk/firebase-auth.js','./sdk/firebase-firestore.js',
+  './sdk/firebase-app.js','./sdk/firebase-auth.js','./sdk/firebase-firestore.js','./sdk/firebase-messaging.js',
   'https://www.gstatic.com/firebasejs/10.13.1/firebase-app.js',
   'https://www.gstatic.com/firebasejs/10.13.1/firebase-auth.js',
   'https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore.js',
@@ -298,8 +300,9 @@ self.addEventListener('fetch', (e) => {
       const isNav = e.request.mode === 'navigate' || e.request.destination === 'document';
       let c = null;
       try { c = await caches.open(CACHE); } catch (_) {}
+      const appNav = isNav && /\/(index\.html)?$/.test(new URL(url).pathname);   // v339: other pages (offline-check.html) are not the app
       const hit = c && (await c.match(e.request, {ignoreSearch:true})
-                     || (isNav ? (await c.match('./index.html', {ignoreSearch:true})) || (await c.match('./', {ignoreSearch:true})) : null));
+                     || (appNav ? (await c.match('./index.html', {ignoreSearch:true})) || (await c.match('./', {ignoreSearch:true})) : null));
       if (hit) return hit;
       try {
         // A navigation Request may not be rebuilt with init options (v153).
@@ -340,11 +343,25 @@ self.addEventListener('message',(e)=>{
   }
 });
 
-// Tap on a system notification → focus the app (or open it)
+// v339 · Push (Firebase Cloud Messaging, sent by the girek-push function).
+// The function sends data only, so this worker shows every message itself,
+// with the notification's id as its tag: the same notice shown by the open
+// app (device notifications) replaces it instead of appearing twice.
+self.addEventListener('push',(e)=>{
+  let p = {};
+  try { p = e.data ? e.data.json() : {}; } catch (_) { try { p = {data:{body:e.data.text()}}; } catch (__) {} }
+  const n = p.notification || {}, d = p.data || {};
+  const title = d.title || n.title || 'Girêk';
+  const opts = {body:d.body || n.body || '', icon:'./icons/girek-192.png', badge:'./icons/girek-maskable-192.png',
+    tag:'girek-' + (d.nid || Date.now()), data:{nid:d.nid || ''}, vibrate:[80,40,80], renotify:false};
+  e.waitUntil(self.registration.showNotification(title, opts));
+});
+// Tap on a system notification → focus the app (or open it) on that notice
 self.addEventListener('notificationclick',(e)=>{
   e.notification.close();
+  const nid = (e.notification.data && e.notification.data.nid) || '';
   e.waitUntil(clients.matchAll({type:'window',includeUncontrolled:true}).then(list=>{
-    for(const c of list){ if('focus' in c) return c.focus(); }
-    return clients.openWindow('./');
+    for(const c of list){ if('focus' in c){ if(nid) try{ c.postMessage({type:'girek-open-notif', id:nid}); }catch(_){} return c.focus(); } }
+    return clients.openWindow('./' + (nid ? '?notif=' + encodeURIComponent(nid) : ''));
   }));
 });

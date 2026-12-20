@@ -87,6 +87,12 @@ window.dwOpen = async function(id, opt){
       const ok = await uiConfirm(`Unsaved changes from ${new Date(dr.at).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"})} were found on this device.\n\nRestore them?`, {okText:"Restore", title:"Restore unsaved work?", danger:false});
       if(ok && _dwE && _dwE.id === id){ _dwE.d = _dwDefaults(dr.doc); _dwE.dirty = true; dwEdRenderAll(); dwEdSaveState(); }
       else localStorage.removeItem(_dwDraftKey(id));
+    } else if(dr && dr.doc && _dwE.canEdit){
+      // v339: someone saved this drawing after the unsaved copy was made. The
+      // copy was deleted without a word; now the choice is offered.
+      const ok = await uiConfirm(`Unsaved changes from ${new Date(dr.at).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"})} were found on this device, but ${src.updatedBy || "someone"} has saved the drawing since then.\n\nRestore your unsaved copy over their newer version? (Nothing is saved until you press Save.)`, {okText:"Restore my copy", cancelText:"Keep their version", title:"Restore unsaved work?", danger:true});
+      if(ok && _dwE && _dwE.id === id){ _dwE.d = _dwDefaults(dr.doc); _dwE.dirty = true; dwEdRenderAll(); dwEdSaveState(); }
+      else localStorage.removeItem(_dwDraftKey(id));
     } else if(dr) localStorage.removeItem(_dwDraftKey(id));
   }catch(e){}
   if(o.focus) dwEdFocus(o.focus);
@@ -263,7 +269,7 @@ function dwEdScaleBar(){
   const p = Math.pow(10, Math.floor(Math.log10(m))), n = m / p;
   m = (n >= 5 ? 5 : n >= 2 ? 2 : 1) * p;
   const w = Math.round(m * pxPerM);
-  const lb = v => v >= 1 ? (Math.round(v * 100) / 100).toLocaleString("en-GB") : (Math.round(v * 10000) / 10).toLocaleString("en-GB");
+  const lb = v => (Math.round(v * 100) / 100).toLocaleString("en-GB");   // v339: values are already in the bar's own unit (a 1 m bar read "0 · 500 · 1 m")
   const unit = m >= 1 ? "m" : "mm";
   const k = m >= 1 ? 1 : 1000;
   const ratio = dwPlotLabel(E.d), paper = E.d.paper || "A1";
@@ -616,18 +622,23 @@ window.dwSave = async function(silent){
   if(size > 950000){ toast(`⚠ This drawing is too large to save (${Math.round(size / 1024)} KB of 930) — split it into two sheets`); return false; }
   E.saving = true;
   const b = document.getElementById("dwSaveBtn"); if(b) b.textContent = "Saving…";
+  const _before = JSON.stringify(E.d);      // v339: edits made while "Saving…" runs stay unsaved, not lost
   const how = await fbSave("drawings", rec);
   E.saving = false;
   if(b) b.textContent = "Save";
   if(!how) return false;
+  const _changedMeanwhile = JSON.stringify(E.d) !== _before;
   E.baseAt = rec.updatedAt;
   E.d.updatedAt = rec.updatedAt; E.d.updatedBy = rec.updatedBy;
   const L = state.drawings = state.drawings || [];
   const i = L.findIndex(x => x.id === E.id);
   if(i >= 0) L[i] = rec; else L.push(rec);
-  E.dirty = false;
-  clearTimeout(E._dt);
-  try{ localStorage.removeItem(_dwDraftKey(E.id)); }catch(e){}
+  if(_changedMeanwhile){ E.dirty = true; if(typeof dwEdChanged === "function") dwEdChanged({noRender:true}); }
+  else {
+    E.dirty = false;
+    clearTimeout(E._dt);
+    try{ localStorage.removeItem(_dwDraftKey(E.id)); }catch(e){}
+  }
   if(typeof dwCadAfterSave === "function") dwCadAfterSave(E);
   dwEdSaveState();
   if(!silent) saveToast(how === "local" ? "Saved on this device — it syncs when you are online ✓" : "Drawing saved ✓");
@@ -2043,6 +2054,7 @@ window.dwRevsOpen = function(){
       <label class="dw-lbl">Description</label><input id="dwRDesc" placeholder="e.g. Issued for approval" maxlength="120">
       <div class="dw-2"><div><label class="dw-lbl">Checked by</label><input id="dwRChk" maxlength="60"></div>
         <div><label class="dw-lbl">Approved by</label><input id="dwRApp" value="${_dwEsc(app)}" maxlength="60"></div></div>
+      ${typeof dwRclOpen === "function" && dwRclOpen(d).length ? `<div class="dw-note">${dwRclOpen(d).length} revision cloud${dwRclOpen(d).length === 1 ? "" : "s"} with no revision yet will be marked with this revision.</div>` : ""}
       <label class="dw-lbl">Status after this revision</label><select id="dwRSt">${Object.keys(DW_STATUS).map(k => `<option value="${k}" ${k === (d.status || "draft") ? "selected" : ""}>${DW_STATUS[k].lb}</option>`).join("")}</select>` : ""}
   </div>
   ${ed ? `<div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Close</button><button class="btn btn-primary" onclick="dwRevIssue()">Issue revision</button></div>` : ""}`, {wide:true, sticky:ed});
@@ -2055,6 +2067,9 @@ window.dwRevIssue = async function(){
   if(E.d.revs.some(x => x.r === r)) return toast("Revision " + r + " already exists");
   dwEdBegin();
   E.d.revs.push({r, d:_dwVal("dwRD") || dwToday(), desc, by:dwMe(), chk:_dwVal("dwRChk"), app:_dwVal("dwRApp")});
+  // v339: revision clouds that carry no revision yet mark this one's changes
+  const _rcl = typeof dwRclOpen === "function" ? dwRclOpen(E.d) : [];
+  _rcl.forEach(z => { z.lb = r; });
   E.d.rev = r; E.d.status = _dwVal("dwRSt") || E.d.status;
   dwSheetClose();
   dwEdChanged(); dwEdTitle();

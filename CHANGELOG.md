@@ -19,6 +19,155 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v339 — 2026-12-20
+Drawing checks, push notifications, EJAF accent and status colours, larger
+touch targets, a browser check on GitHub, and the faults found by a full
+review. Built on v338. Needs Firestore rules **v71 only for push** (v70 keeps
+working for everything else). Adds one drawing module (58), the Firebase
+messaging engine in sdk/, a GitHub Actions workflow and a browser test. No new
+APK is needed (manifest.json and icons/ unchanged since v335).
+
+### Why
+William asked for every idea of the 2026-12-20 list in one version: DORI check
+for cameras, cable routes with automatic lengths, an automatic legend and
+device schedule per sheet, a revision table and revision clouds, push
+notifications, an automatic browser check on every upload, EJAF brand and
+accent colours, one status colour set, a fixed colour-blind safe colour per
+system, and larger buttons with an easier bottom menu; then a full review of
+the whole app for errors.
+
+Four of the Drawings ideas already existed (coverage bands by IEC 62676-4
+since v292, cable lengths with slack and a cable schedule since v292/v313, a
+legend of only what is drawn with counts since v292, the revision table in
+the title block and revision clouds since v292/v323). v339 extends them
+rather than duplicating them.
+
+### What changed — Drawings (58-dwg-design.js, new; 27, 28, 29)
+1. **DORI check at the target.** A camera's panel has Lens focal length,
+   Sensor (typical widths), Target distance and Required level. The lens and
+   sensor fill the horizontal field of view (HFOV = 2·atan(w / 2f)); the
+   check gives the pixel density at the target (pixels ÷ scene width there,
+   at the drawing's target height and the camera's mount height, roof
+   included), the level reached and pass / fail against the requirement,
+   also beyond the camera's maximum distance. The target is drawn on the plan
+   as a cross with its px/m and result, a "Camera DORI check" PDF sheet lists
+   every camera with a target, and Excel has a "DORI check" sheet. Works with
+   the 2014 DORI levels and the 2025 operational requirements.
+2. **Cable lengths: end allowance and rise.** Drawing settings › Cable
+   lengths: an allowance at each connected end (termination, service loop)
+   and, when ticked, the vertical rise from the cable route height to each
+   device (cameras at their mount height, readers 1.2 m, panels 1.5 m, racks
+   2 m, data points 0.3 m, ceiling devices at the route). Both go into "to
+   order", the BOQ, the legend lengths and the schedules (Excel cable sheet
+   has an Ends column). A vertical length typed on a cable, or a length
+   typed by hand, still wins. Off / zero by default: old drawings count as
+   before.
+3. **Revisions and their clouds.** Issuing a revision writes its letter on
+   every revision cloud that has none yet (the dialog says how many). The
+   export can print only the clouds of the latest revision.
+4. **Black & white sheets** (PDF, SVG, PNG, JPG): colours become greys of the
+   same lightness, lines and text dark enough to print, coverage bands an
+   ordered grey ramp (lighter far, darker near) matched in the legend.
+5. **System colours, colour-blind safe.** The eight main systems now use
+   CCTV #0055AA, Access #2E8B57, Intrusion #AA3377, Fire alarm #D62728,
+   Public address #B07A00, Network #3399BB, Data centre #1A1A1A, Poles
+   #7F7F7F. Simulated protan / deutan / tritan distance between every pair is
+   ≥ 10 ΔE (was 9.2), every colour ≥ 3:1 on white. DXF layer colours (ACI)
+   are unchanged; symbols keep their letters for black and white.
+
+### What changed — App
+6. **Push notifications** (09-tasks-requests.js, sw.js, 07-instructions.js,
+   01-core.js, sdk/firebase-messaging.js, rules v71, girek-push-kit).
+   Settings › This Device › "Notifications when the app is closed": each
+   phone asks for a push token with the company's web push key (the admin
+   pastes it once; saved in settings/push) and keeps it in
+   pushTokens/{uid} (rules v71: each person only their own). A Cloud
+   Function (girek-push-kit.zip, deployed once, Blaze plan) sends every new
+   in-app notification to that person's phones; sw.js shows it and a tap
+   opens the app on that notice (also from the device notifications of
+   v148). Signing out forgets the phone's token. New notices: a Daily Log
+   entry approved or returned (one notice per person in bulk) and an
+   expense claim approved, returned or settled. The token is refreshed
+   quietly at start.
+7. **Browser check on GitHub** (.github/workflows/girek-check.yml,
+   tests/browser-test.mjs): on every push GitHub runs this audit, then opens
+   the app in Chromium at phone size: sign-in screen, startup modules, build
+   = sw.js cache, every on-demand part (Drawings, Clients, Risks, Vehicles,
+   Export, QHSE) loads, service worker installs, offline-check.html opens,
+   light and dark with every accent, and no JavaScript error. Run here
+   before delivery: all checks passed.
+8. **Accent colour, status colours, touch targets** — see the part below.
+
+### What changed — UI colours and touch targets
+(EJAF accent per device in Settings › This Device › Appearance, derived to
+stay readable on navy, cards, dark and Outdoor; one set of status colours,
+`--st-*` and `statusColor()`/`statusChip()`, on every screen that colours a
+workflow status; 44 px touch targets on touch screens and a 56 px bottom bar
+whose More sheet sits within one thumb's reach, with everything above the bar
+measured from its real height `--bnav-h`.)
+
+Status colour kinds: open #1565C0, progress #C43E00, pending #8A5A00,
+approved #00695C, done #2E7D32, overdue #C62828, rejected #AD1457, cancelled
+#616161, draft #546E7A (each with a fill and a dark-mode pair, 4.5:1). Some
+statuses therefore change colour: a request "New" is blue (was red), a task
+"Done" green (was blue), "Confirmed" blue (was green), an advance or risk
+"Open" blue (was orange), a QHSE "Submitted" amber (was blue), "Approved"
+teal everywhere. The words beside each colour are unchanged.
+
+### Faults found by the full review, and fixed
+1. Daily Log Save hung with no signal when the entry named a device (the
+   device update waited for the server): the form stayed open, Save stayed
+   locked, and a reopen could save the entry twice (03 `_dailyDeviceSync`).
+2. Sign Out did nothing with no signal (it waited for the session release
+   to reach the server) (01 `releaseSession`, `doSignOut`).
+3. Offline, tapping a notification did not open its screen, and "Mark all
+   read" stopped after one (09).
+4. An employee editing an entry saved before approvals existed had the save
+   refused by rules v70 while the app said "Saved ✓" and cleared the form;
+   a refused Daily Log save now keeps the form (03).
+5. Renaming a project cut it off from all its records (they are filed by
+   name); a rename is now refused while records use the old name (06).
+6. The service worker answered every page with the app, so offline-check.html
+   could not be opened (sw.js).
+7. "Reset active session" showed a literal \n\n (06).
+8. The on-screen scale bar read "0 · 500 · 1 m" for a 1 m bar (28).
+9. Phone held sideways with a panel open: Zoom in / out / Fit could not be
+   reached (app.css).
+10. Edits made while a drawing was saving were marked saved and could be
+    lost on Close (28 `dwSave`).
+11. An unsaved drawing copy was deleted without a word when someone else had
+    saved the drawing since; it is now offered (28 `dwOpen`).
+Also: CSV import counted refused rows as created (13); an employee rename's
+failure warning was covered by the success message (06, 09); Check for
+updates did not redraw This Device (12); a latent precedence slip in the
+environment port count (56).
+
+### Files
+New: 58-dwg-design.js, sdk/firebase-messaging.js (Firebase 10.13.1, imports
+./firebase-app.js), firestore-rules-v71.rules, .github/workflows/girek-check.yml,
+tests/browser-test.mjs. Changed: 01, 03, 05, 06, 07, 08, 09, 12, 13, 14, 15,
+16, 17, 19, 22, 23, 24, 26, 27, 28, 29, 48, 49, 56, app.css, theme.css,
+sw.js, build-min.js, audit-package.js (10z, 10za), README.md, CHANGELOG.md,
+min/. Push server: girek-push-kit.zip (functions/index.js, firebase.json,
+rules v71, Arabic guide), delivered beside the package.
+
+### Known limits
+- Not tested on a phone or signed in. Checked by node --check, the audit
+  (10z, 10za with hand-worked numbers), a headless Chromium run of the app
+  (tests/browser-test.mjs, all passed) and PDF exports of a test drawing in
+  Chromium (colour and black & white) looked at as pictures.
+- Push needs three things only William can do: publish rules v71, paste the
+  web push key, deploy the function (Blaze plan). Until then the card says
+  so and nothing else changes. Not tested end to end (no Firebase project
+  access here). On iPhone, push works only for the app added to the Home
+  Screen (iOS 16.4+).
+- Rise heights per device kind are typical values; a camera's own mount
+  height is used. Sensor widths are typical; a datasheet's HFOV wins.
+- A project rename is refused while records use the name; renaming with all
+  its records is a larger change left for a later version.
+
+---
+
 ## v338 — 2026-12-18
 A faster start. Built on v337: needs Firestore rules v70 (from v315); v338
 changes no rules, adds no library, adds no saved field and changes nothing in

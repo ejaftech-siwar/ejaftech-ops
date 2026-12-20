@@ -1088,9 +1088,9 @@ async function dwExcel(d, fname){
         K.cam && p.h != null ? Number(p.h) : "", ...(S3 => [S3 ? dwMdDims(S3) : "", S3 && S3.kg ? Math.round(S3.kg) : ""])(typeof dwMdSize === "function" ? dwMdSize(it) : null), roomOf(it), [d.area, d.site].filter(Boolean).join(" · "), dv ? (dv.serialNumber || "") : "",
         DW_MARK[dwStatusOf(d.id, it.id)].lb, p.note || (p.dname ? "Door: " + p.dname : "")]; }));
   sheet("BOQ", "Bill of quantities", ["Item", "Description", "Model", "System", "Unit", "Qty"], dwBoqRows(d));
-  if(dwUpm(d)) sheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Slack %", "To order (m)"],
+  if(dwUpm(d)) sheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Ends (m)", "Slack %", "To order (m)"],
     (d.cables || []).map(c => { const L = dwCableLen(c, d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag : ""; };
-      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), dwRound(L.slack, 1), Math.ceil(L.total)]; }));
+      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), L.ends ? dwRound(L.ends, 1) : "", dwRound(L.slack, 1), Math.ceil(L.total)]; }));   // v339: end allowance (58)
   sheet("IP plan", "IP address plan", ["Tag", "Type", "IP address", "VLAN", "Switch", "Port", "Model"],
     items.filter(it => (it.p || {}).ip).map(it => { const p = it.p || {}; return [it.tag || "", dwKind(it.k).lb, p.ip, p.vlan || "", p.sw || "", p.port || "", p.m || ""]; })
       .sort((a, b) => String(a[2]).split(".").map(x => x.padStart(3, "0")).join(".").localeCompare(String(b[2]).split(".").map(x => x.padStart(3, "0")).join("."))));
@@ -1099,6 +1099,12 @@ async function dwExcel(d, fname){
     sheet("Coverage", "Camera coverage — " + dwCovLevels(d).std.lb, ["Camera", "Type", "Pixels", "HFOV (°)", "Height (m)"].concat(L.map(l => `${l.lb} ${l.ppm} px/m (m)`)),
       items.filter(it => dwKind(it.k).cam).map(it => { const C = dwCamParams(it), rz = typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) : 0; return [it.tag || "", dwKind(it.k).lb, C.type === "fish" ? C.circ + " (circle)" : C.hpx, C.type === "fish" ? 360 : C.hfov, rz > 0 ? dwRound(C.h + rz, 2) : C.h]
         .concat(L.map(l => dwRound(dwCovDist(it, l.ppm, d).plan, 1))); }));
+  }
+  // v339: DORI check at each camera's target (58-dwg-design.js); needs no scale
+  if(typeof dwDoriRows === "function"){
+    const DR = dwDoriRows(d);
+    if(DR.data.length) sheet("DORI check", "Camera DORI check at the target — " + dwCovLevels(d).std.lb, ["Camera", "Type", "Pixels", "HFOV", "Height", "Target (m)", "px/m at target", "Level reached", "Required", "Result"],
+      DR.data.map(x => [x.r[0], x.r[1], x.r[2], x.r[3], x.r[4], dwRound(x.R.D, 1), Math.round(x.R.ppm), x.r[7], x.r[8], x.r[9]]));
   }
   const racks = items.filter(it => dwKind(it.k).rack);
   sheet("Racks", "Racks", ["Rack", "Height (U)", "Size (mm)", "U used", "U free", "Power (W)"].concat(typeof dwEnGeo === "function" ? ["Type", "External W × H × D (mm)", "Protection", "Impact", "Mounting"] : []),

@@ -36,11 +36,12 @@ const RISK_RESPONSE = [
   {k:"accept",   lb:"Accept",   ic:"\u{1F440}", note:"Carry it knowingly and watch it"},
   {k:"escalate", lb:"Escalate", ic:"\u2B06\uFE0F", note:"Beyond this project's authority to decide"},
 ];
+// v339: colours from the shared status set (statusStyle, 01-core.js).
 const RISK_STATUS = {
-  open:       {lb:"Open",        bg:"#FFF3E0", fg:"#E65100"},
-  monitoring: {lb:"Monitoring",  bg:"#E3F2FD", fg:"#1565C0"},
-  occurred:   {lb:"Occurred",    bg:"#FDECEA", fg:"#C62828"},
-  closed:     {lb:"Closed",      bg:"#E8F5E9", fg:"#2E7D32"},
+  open:       {lb:"Open",        ...statusStyle("open")},
+  monitoring: {lb:"Monitoring",  ...statusStyle("progress")},
+  occurred:   {lb:"Occurred",    ...statusStyle("overdue")},
+  closed:     {lb:"Closed",      ...statusStyle("done")},
 };
 // Categories drawn from what actually goes wrong on an ELV contract, not from
 // a generic template.
@@ -366,7 +367,7 @@ function renderRisks(){
           <div style="font-size:10px;color:var(--muted);line-height:1.7">
             ${cat.ic} ${escapeHtml(cat.lb)}${r.project?" \u00b7 "+escapeHtml(r.project):""}
             ${r.owner?"<br>Owner: "+escapeHtml(r.owner):"<br><span style='color:#E65100'>No owner</span>"}
-            ${r.dueDate?` \u00b7 due ${escapeHtml(fmtDate(r.dueDate))}${late?' <span style="color:#C62828;font-weight:700">overdue</span>':""}`:""}
+            ${r.dueDate?` \u00b7 due ${escapeHtml(fmtDate(r.dueDate))}${late?` <span style="color:${statusColor("overdue")};font-weight:700">overdue</span>`:""}`:""}
           </div>
         </div>
         <div style="text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end">

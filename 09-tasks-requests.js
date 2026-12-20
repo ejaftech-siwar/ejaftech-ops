@@ -1,2 +1,1345 @@
-/*! Girêk v336 · 09-tasks-requests.js · src sha256:66367eb1f090b655 · built by build-min.js from ../09-tasks-requests.js — edit that file, then rebuild */
-function canAssignTasks(){return isAdmin()||!(!state.profile||!state.profile.canAssignTasks)}function tabBadgeCount(e){return"Requests"===e?pendingRequestCount():"My Tasks"===e?myPendingTaskCount():0}function myPendingTaskCount(){const e=state.profile&&state.profile.uid;return e?(state.tasks||[]).filter(t=>t.assignedToUid===e&&"pending"===t.status).length:0}function myNotifications(){const e=state.profile&&state.profile.uid;return(state.notifications||[]).filter(t=>t.toUid===e).sort((e,t)=>(t.createdAt||"").localeCompare(e.createdAt||""))}function unreadNotifCount(){return myNotifications().filter(e=>!e.read).length}async function pushNotification(e,t,n,i,s){e&&await fbSave("notifications",{toUid:e,type:t,title:n,body:i,refId:s||"",read:!1,fromName:state.profile&&(state.profile.name||state.profile.employeeName)||"",createdAt:(new Date).toISOString()})}function updateNotifBell(){const e=document.getElementById("notifBellBadge");if(!e)return;const t=unreadNotifCount();t>0?(e.style.display="flex",e.textContent=t>99?"99+":String(t)):e.style.display="none"}async function _sendTaskEmail(e,t,n){try{const i=emailGetSettings();if(!i.serviceId||!i.templateId||!i.publicKey)return!1;if(!e)return!1;try{"undefined"==typeof emailjs&&await loadLib("emailjs")}catch(e){return!1}return emailjs.init({publicKey:i.publicKey}),await emailjs.send(i.serviceId,i.templateId,{subject:t,message:n,to_email:e}),!0}catch(e){return console.error("Task email failed:",e),!1}}function _empDirectory(){const e=state.nametagEmployees||[];return(state.users||[]).filter(e=>"client"!==(e.role||"")).map(t=>{const n=(t.employeeName||t.name||t.email||"").trim(),i=e.find(e=>(e.name||"").trim().toLowerCase()===n.toLowerCase());return{uid:t.id,name:n,email:t.email||"",branch:(t.branch||i&&i.branch||"").trim(),dept:(t.userDept||i&&i.dept||"").trim()}}).filter(e=>e.name)}function _renderAssignModal(){const e=window._assignCtx;if(!e)return;const t=_empDirectory(),n=e.requestId?(state.clientRequests||[]).find(t=>t.id===e.requestId):null,i=[...new Set(t.map(e=>e.branch).filter(Boolean))].sort(),s=t.filter(t=>!e.branch||t.branch===e.branch),a=[...new Set(s.map(e=>e.dept).filter(Boolean))].sort(),o=s.filter(t=>!e.dept||t.dept===e.dept).sort((e,t)=>e.name.localeCompare(t.name));let r=document.getElementById("assignOverlay");r||(r=document.createElement("div"),r.id="assignOverlay",document.body.appendChild(r)),r.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9991;display:flex;align-items:center;justify-content:center;padding:16px",r.onclick=e=>{e.target===r&&closeAssignModal()};const l="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--card);box-sizing:border-box";r.innerHTML=`<div style="background:var(--card);border-radius:12px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.3)">\n    <div style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-radius:12px 12px 0 0">\n      <strong style="font-size:14px">👤 Assign Task</strong>\n      <button onclick="closeAssignModal()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>\n    </div>\n    <div style="padding:14px;display:flex;flex-direction:column;gap:10px">\n      ${n?`<div style="background:#F0F4FF;border:1px solid #B8CCE0;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.5"><strong style="color:#03308B">🤝 ${escapeHtml(n.clientName||"")}</strong> — ${escapeHtml(n.title||"")}</div>`:`<div><label style="font-size:11px;font-weight:700;color:#555">📌 Task Title *</label><input value="${escapeHtml(e.title||"")}" oninput="window._assignCtx.title=this.value" placeholder="e.g. Check Gate 3 camera" style="${l}"></div>`}\n      <div><label style="font-size:11px;font-weight:700;color:#555">🏢 Branch</label>\n        <select onchange="_assignSet('branch',this.value)" style="${l}">\n          <option value="">— All branches —</option>\n          ${i.map(t=>`<option value="${escapeHtml(t)}" ${t===e.branch?"selected":""}>${escapeHtml(t)}</option>`).join("")}\n        </select></div>\n      <div><label style="font-size:11px;font-weight:700;color:#555">🏛️ Department</label>\n        <select onchange="_assignSet('dept',this.value)" style="${l}">\n          <option value="">— All departments —</option>\n          ${a.map(t=>`<option value="${escapeHtml(t)}" ${t===e.dept?"selected":""}>${escapeHtml(t)}</option>`).join("")}\n        </select></div>\n      <div><label style="font-size:11px;font-weight:700;color:#555">👤 Employee *</label>\n        <select onchange="window._assignCtx.uid=this.value" style="${l}">\n          <option value="">— Select employee —</option>\n          ${o.map(t=>`<option value="${t.uid}" ${t.uid===e.uid?"selected":""}>${escapeHtml(t.name)}${t.dept?` · ${escapeHtml(t.dept)}`:""}${t.branch?` (${escapeHtml(t.branch)})`:""}</option>`).join("")}\n        </select></div>\n      <div><label style="font-size:11px;font-weight:700;color:#555">📝 Task Description *</label>\n        <textarea oninput="window._assignCtx.desc=this.value" rows="3" placeholder="Describe what the employee should do..." style="${l};resize:vertical">${escapeHtml(e.desc||"")}</textarea></div>\n      <button onclick="confirmAssignTask()" style="background:#03308B;color:#C9A84C;border:none;padding:11px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer">👤 Assign Task</button>\n    </div>\n  </div>`}function miniAvatar(e,t){const n=(state.users||[]).find(t=>t.id===e),i=n&&(n.employeeName||n.name||n.email)||t||"?",s=n&&n.photoData;return s?`<img src="${s}" alt="" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:-4px;margin-right:3px;border:1px solid var(--line)">`:`<span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--navy);color:var(--gold);font-size:9px;font-weight:700;align-items:center;justify-content:center;vertical-align:-4px;margin-right:3px">${escapeHtml(i.charAt(0).toUpperCase())}</span>`}window.openNotifPanel=function(){try{const e=myNotifications();let t=document.getElementById("notifOverlay");t||(t=document.createElement("div"),t.id="notifOverlay",document.body.appendChild(t)),t.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9990;display:flex;align-items:flex-start;justify-content:center;padding:60px 12px 12px",t.onclick=e=>{e.target===t&&closeNotifPanel()};const n=e.length?e.map(e=>`\n    <div onclick="openNotif('${e.id}')" style="padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;background:${e.read?"#fff":"#EEF4FF"}">\n      <div style="display:flex;justify-content:space-between;gap:8px">\n        <strong style="font-size:12px;color:#03308B">${e.read?"":"🔵 "}${escapeHtml(e.title||"")}</strong>\n        <span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="font-size:10px;color:#999">${escapeHtml(fmtLastSeen(e.createdAt)||"")}</span><button onclick="event.stopPropagation();deleteNotif('${e.id}')" title="Delete" style="background:#FFEBEE;color:#C62828;border:none;width:18px;height:18px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer;line-height:1">${ICN.x}</button></span>\n      </div>\n      <div style="font-size:11px;color:#444;margin-top:3px;line-height:1.5">${escapeHtml(e.body||"")}</div>\n\n    </div>`).join(""):'<div style="padding:26px;text-align:center;color:#999;font-style:italic;font-size:12px">No notifications yet</div>';t.innerHTML=`<div style="background:var(--card);border-radius:12px;max-width:420px;width:100%;max-height:75vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.3)">\n    <div style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center">\n      <strong style="font-size:14px">🔔 Notifications & Alerts${unreadNotifCount()?` <span style="background:#C62828;padding:1px 8px;border-radius:12px;font-size:11px">${unreadNotifCount()}</span>`:""}</strong>\n      <div style="display:flex;gap:6px">\n        ${unreadNotifCount()?'<button onclick="markAllNotifsRead()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer">Mark all read</button>':""}\n        ${e.length?'<button onclick="clearAllNotifs()" style="background:rgba(198,40,40,0.9);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer">🗑 Clear all</button>':""}\n        <button onclick="closeNotifPanel()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>\n      </div>\n    </div>\n    <div style="overflow-y:auto">${"function"==typeof alertsHTML?alertsHTML():""}${n}</div>\n  </div>`}catch(e){console.error("Notif panel error:",e),toast("Could not open notifications")}},window.closeNotifPanel=function(){const e=document.getElementById("notifOverlay");e&&e.remove()},window.markNotifRead=async function(e){const t=(state.notifications||[]).find(t=>t.id===e);if(t&&!t.read){t.read=!0;try{const{db:t,doc:n,updateDoc:i}=window.__fb;await i(n(t,"notifications",e),{read:!0})}catch(e){console.error(e)}updateNotifBell(),openNotifPanel()}},window.openNotif=async function(e){const t=(state.notifications||[]).find(t=>t.id===e);if(!t)return;if(!t.read){t.read=!0;try{const{db:t,doc:n,updateDoc:i}=window.__fb;await i(n(t,"notifications",e),{read:!0})}catch(e){console.error(e)}updateNotifBell()}if("evaluation"===t.type&&"function"==typeof evFromNotif)return closeNotifPanel(),void evFromNotif(t.refId);"task_done"===t.type&&(window._myTasksView="assigned"),"task_reopened"===t.type&&(window._myTasksView="inbox");const n="task_assigned"===t.type||"task_done"===t.type||"task_reopened"===t.type?"My Tasks":"new_request"===t.type||"task_confirmed"===t.type?"Requests":null;n?(closeNotifPanel(),switchTab(n)):openNotifPanel()},window.markAllNotifsRead=async function(){const e=myNotifications().filter(e=>!e.read);try{const{db:t,doc:n,updateDoc:i}=window.__fb;for(const s of e)s.read=!0,await i(n(t,"notifications",s.id),{read:!0})}catch(e){console.error(e)}updateNotifBell(),openNotifPanel()},window.deleteNotif=async function(e){if((state.notifications||[]).find(t=>t.id===e)){state.notifications=(state.notifications||[]).filter(t=>t.id!==e);try{await fbDelete("notifications",e)}catch(e){console.error(e)}updateNotifBell(),openNotifPanel()}},window.clearAllNotifs=async function(){const e=myNotifications();if(!e.length)return;if(!await uiConfirm(`Delete all ${e.length} notification(s)?`))return;const t=e.map(e=>e.id);state.notifications=(state.notifications||[]).filter(e=>!t.includes(e.id)),await runBulk("notifs-clear",t,e=>bulkMust(fbDelete("notifications",e)),"Deleting"),updateNotifBell(),openNotifPanel()},window.openAssignTask=function(e){if(!canAssignTasks())return toast("You don't have permission to assign tasks");window._assignCtx={requestId:e||"",branch:"",dept:"",uid:"",desc:"",title:""},_renderAssignModal()},window._assignSet=function(e,t){const n=window._assignCtx;n&&(n[e]=t,"branch"===e&&(n.dept="",n.uid=""),"dept"===e&&(n.uid=""),_renderAssignModal())},window.closeAssignModal=function(){const e=document.getElementById("assignOverlay");e&&e.remove(),window._assignCtx=null},window.confirmAssignTask=async function(){const e=window._assignCtx;if(!e)return;const t=e.requestId?(state.clientRequests||[]).find(t=>t.id===e.requestId):null,n=(t?t.title||"":e.title||"").trim();if(!n)return toast("Task title is required");if(!e.uid)return toast("Please select an employee");if(!(e.desc||"").trim())return toast("Task description is required");const i=_empDirectory().find(t=>t.uid===e.uid);if(!i)return toast("Employee not found");const s=state.profile&&(state.profile.name||state.profile.employeeName)||"Admin",a="tsk"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),o={id:a,source:t?"request":"manual",requestId:e.requestId||"",clientName:t&&t.clientName||"",title:n,description:e.desc.trim(),branch:i.branch||"",dept:i.dept||"",assignedTo:i.name,assignedToUid:i.uid,assignedBy:s,assignedByUid:state.profile.uid,status:"pending",createdAt:(new Date).toISOString(),confirmedAt:""};await fbSave("tasks",o),await pushNotification(i.uid,"task_assigned","📋 New Task Assigned",`You have been assigned a task: "${n}" — by ${s}`,a);const r=await _sendTaskEmail(i.email,`📋 New Task Assigned — ${n}`,`Hello ${i.name},\n\nYou have been assigned a new task in Girêk:\n\nTask: ${n}\nDescription: ${o.description}\n${o.clientName?`Client: ${o.clientName}\n`:""}Assigned by: ${s}\n\nPlease open Girêk → My Tasks and confirm the task.\n\n— EJAF Technology · Girêk`);closeAssignModal(),toast(r?`✓ Assigned to ${i.name} — notified + emailed`:`✓ Assigned to ${i.name} — in-app notification sent`),render()},window.confirmTask=async function(e){const t=(state.tasks||[]).find(t=>t.id===e);if(!t)return;const n=state.profile&&state.profile.uid;if(t.assignedToUid!==n)return toast("Only the assigned employee can confirm");if("pending"!==taskStatusOf(t))return;try{const{db:t,doc:n,updateDoc:i}=window.__fb;await _ackWrite(i(n(t,"tasks",e),{status:"confirmed",confirmedAt:(new Date).toISOString()}))}catch(e){return toast("Confirm failed: "+e.message)}const i=state.profile&&(state.profile.name||state.profile.employeeName)||"";await pushNotification(t.assignedByUid,"task_confirmed","✅ Task Confirmed",`${i} confirmed the task: "${t.title}"`,e);const s=(state.users||[]).find(e=>e.id===t.assignedByUid);s&&s.email&&await _sendTaskEmail(s.email,`✅ Task Confirmed — ${t.title}`,`Hello ${t.assignedBy},\n\n${i} has CONFIRMED the task:\n\nTask: ${t.title}\n${t.clientName?`Client: ${t.clientName}\n`:""}\n— EJAF Technology · Girêk`),toast("✓ Task confirmed"),render()},window.deleteTask=async function(e){const t=(state.tasks||[]).find(t=>t.id===e);if(!t)return;const n=state.profile&&state.profile.uid;if(!isAdmin()&&t.assignedByUid!==n)return toast("Only the assigner or an admin can delete this task");if(!await uiConfirm(`Delete task "${t.title}"?`))return;await fbDelete("tasks",e);const i=state.profile&&(state.profile.name||state.profile.employeeName)||"";t.assignedToUid&&t.assignedToUid!==n&&await pushNotification(t.assignedToUid,"task_cancelled","🗑 Task Cancelled",`The task "${t.title}" was cancelled by ${i}`,""),toast("✓ Task deleted"),render()};const TASK_FLOW=[{v:"pending",lb:"Awaiting confirm",ic:"⏳",fg:"#B26A00",bg:"#FFF8E1",bar:"#C9A84C"},{v:"confirmed",lb:"Confirmed",ic:"✅",fg:"#2E7D32",bg:"#E8F5E9",bar:"#2E7D32"},{v:"in_progress",lb:"In progress",ic:"⚙️",fg:"#E65100",bg:"#FFF3E0",bar:"#E65100"},{v:"done",lb:"Done",ic:"🏁",fg:"#1565C0",bg:"#E3F2FD",bar:"#1565C0"}];function taskStatusOf(e){const t=String(e&&e.status||"pending");return TASK_FLOW.some(e=>e.v===t)?t:"pending"}function taskFlowOf(e){const t=taskStatusOf(e);return TASK_FLOW.find(e=>e.v===t)}function taskStatusChip(e){const t=taskFlowOf(e);return`<span style="background:${t.bg};color:${t.fg};padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap">${t.ic} ${t.lb.toUpperCase()}</span>`}function taskCanMove(e,t){const n=state.profile&&state.profile.uid,i=taskStatusOf(e);if(!e||t===i||!TASK_FLOW.some(e=>e.v===t))return!1;const s=!!n&&e.assignedToUid===n,a=isAdmin()||!!n&&e.assignedByUid===n;return"confirmed"===t?s&&"pending"===i||a&&"pending"!==i&&!!e.confirmedAt:"pending"===t?a:s||a}async function taskSetStatus(e,t,n){const i=n||{},s=(state.tasks||[]).find(t=>t.id===e);if(!s)return!1;const a=taskStatusOf(s);if(t===a)return!0;if(!i.auto&&!taskCanMove(s,t))return toast("⚠ You can't move this task there"),!1;if("confirmed"===t&&"pending"===a&&!i.auto)return await confirmTask(e),!0;const o=(new Date).toISOString(),r={status:t,statusUpdatedAt:o,statusUpdatedBy:state.profile&&state.profile.uid||""};"in_progress"===t&&(s.startedAt||(r.startedAt=i.at||o),s.confirmedAt||(r.confirmedAt=i.at||o),s.doneAt&&(r.doneAt="")),"done"===t&&(r.doneAt=i.at||o,s.startedAt||(r.startedAt=i.startAt||i.at||o),s.confirmedAt||(r.confirmedAt=i.startAt||i.at||o)),"confirmed"===t&&(r.startedAt="",r.doneAt="",s.confirmedAt||(r.confirmedAt=o)),"pending"===t&&(r.confirmedAt="",r.startedAt="",r.doneAt="");try{const{db:t,doc:n,updateDoc:i}=window.__fb;await _ackWrite(i(n(t,"tasks",e),r))}catch(e){return toast("Task update failed: "+(e&&e.message||e)),!1}Object.assign(s,r);const l=state.profile&&state.profile.uid,d=state.profile&&(state.profile.name||state.profile.employeeName)||"";try{"done"===t&&s.assignedByUid&&s.assignedByUid!==l?await pushNotification(s.assignedByUid,"task_done","🏁 Task Done",`${i.byName||d} finished the task: "${s.title}"`,e):"in_progress"===t&&"done"===a&&s.assignedToUid&&s.assignedToUid!==l&&await pushNotification(s.assignedToUid,"task_reopened","↩ Task Reopened",`${d} reopened the task: "${s.title}"`,e)}catch(e){console.error("task notification:",e)}const c=TASK_FLOW.find(e=>e.v===t);return i.quiet||toast(`${c.ic} ${s.title||"Task"} → ${c.lb}`),i.noRender||render(),!0}function taskVisits(e){return(state.daily||[]).filter(t=>t.taskId===e.id||e.requestId&&t.requestId===e.requestId&&t.employee===e.assignedTo)}function taskAssignBlockHTML(e){const t=(state.tasks||[]).find(t=>t.requestId===e.id);return t?`<div style="margin-top:8px;background:#F0F7F0;border:1px solid #C8E6C9;border-radius:8px;padding:7px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">\n      <span>👤 Assigned to <strong>${escapeHtml(t.assignedTo||"")}</strong> · by ${escapeHtml(t.assignedBy||"")}</span><span style="display:flex;gap:5px;align-items:center">${taskStatusChip(t)}${isAdmin()||t.assignedByUid===(state.profile&&state.profile.uid)?`<button onclick="deleteTask('${t.id}')" title="Delete task" style="background:#FFEBEE;color:#C62828;border:none;width:22px;height:22px;border-radius:12px;font-weight:700;cursor:pointer;font-size:11px">${ICN.del}</button>`:""}</span></div>`:canAssignTasks()?`<div style="margin-top:8px"><button onclick="openAssignTask('${e.id}')" style="background:#03308B;color:#C9A84C;border:none;padding:7px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer">👤 Assign Task</button></div>`:""}function _taskDwChip(e){try{if("function"!=typeof dwDeviceChip)return"";const t=e.requestId?(state.clientRequests||[]).find(t=>t.id===e.requestId):null,n=e.deviceSerial||t&&t.deviceSerial||"";return n?dwDeviceChip(n):""}catch(e){return""}}function _taskCard(e,t){const n=taskStatusOf(e),i=taskFlowOf(e),s=taskVisits(e),a=s.reduce((e,t)=>e+Number(t.duration||0),0),o=state.profile&&state.profile.uid,r=isAdmin()||e.assignedByUid===o,_b=(t,n,i,s,a)=>`<button onclick="${t}('${e.id}')" style="background:${i};color:${s};border:${a||"none"};padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">${n}</button>`,l=["confirmed"===n&&taskCanMove(e,"in_progress")?_b("startTask","▶ Start","#E65100","#fff"):"",("in_progress"===n||"confirmed"===n&&r&&!t)&&taskCanMove(e,"done")?_b("finishTask","🏁 Done","#1565C0","#fff"):"","done"===n&&taskCanMove(e,"in_progress")?_b("reopenTask","↩ Reopen","var(--card)","#1565C0","1px solid #90CAF9"):"","done"!==n&&(t||isHR())&&"function"==typeof dailyStartFrom?`<button onclick="dailyStartFrom({taskId:'${e.id}'})" title="Open the Daily Log with this task linked" style="background:#FFF8E1;color:#7F6000;border:1px solid #C9A84C;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">🔧 Log visit</button>`:""].join("");return`<div class="card" style="border-left:4px solid ${i.bar};padding:12px 14px">\n    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">\n      <strong style="font-size:13px;color:#03308B">${escapeHtml(e.title||"")}</strong>\n      ${taskStatusChip(e)}\n    </div>\n    ${e.clientName?`<div style="font-size:11px;color:#6A1B9A;font-weight:700;margin-top:3px">🤝 ${escapeHtml(e.clientName)}${"request"===e.source?" · from client request":""}</div>`:"manual"===e.source?'<div style="font-size:10px;color:#888;margin-top:3px">✍️ Manual task</div>':""}\n    <div style="font-size:12px;color:#333;margin-top:6px;line-height:1.6;background:#F8FAFF;border:1px solid #E3ECF7;border-radius:8px;padding:8px 10px">${escapeHtml(e.description||"")}</div>\n    ${_taskDwChip(e)}\n    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px">\n      <span style="font-size:10px;color:#666">${t?`${miniAvatar(e.assignedByUid,e.assignedBy)} By: <strong>${escapeHtml(e.assignedBy||"")}</strong>`:`${miniAvatar(e.assignedToUid,e.assignedTo)} To: <strong>${escapeHtml(e.assignedTo||"")}</strong>`} · 📅 ${escapeHtml(fmtDate((e.createdAt||"").slice(0,10)))}${"pending"!==n&&e.confirmedAt?` · ✅ ${escapeHtml(fmtLastSeen(e.confirmedAt)||"")}`:""}${"pending"!==n&&"confirmed"!==n&&e.startedAt?` · ▶ ${escapeHtml(fmtDate(String(e.startedAt).slice(0,10)))}`:""}${"done"===n&&e.doneAt?` · 🏁 ${escapeHtml(fmtDate(String(e.doneAt).slice(0,10)))}`:""}${s.length?` · 🔧 ${s.length} visit${s.length>1?"s":""} · ${escapeHtml(fmtHM(a))}`:""}</span>\n      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">\n        ${t&&"pending"===e.status?`<button onclick="confirmTask('${e.id}')" style="background:#2E7D32;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">✅ Confirm</button>`:""}\n        ${l}\n        ${isAdmin()||e.assignedByUid===(state.profile&&state.profile.uid)?`<button onclick="deleteTask('${e.id}')" title="Delete task" style="background:#FFEBEE;color:#C62828;border:1px solid #EF9A9A;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">${ICN.del}</button>`:""}\n      </div>\n    </div>\n  </div>`}function renderMyTasks(){const e=state.profile&&state.profile.uid,_openFirst=(e,t)=>("done"===taskStatusOf(e))-("done"===taskStatusOf(t))||((e,t)=>(t.createdAt||"").localeCompare(e.createdAt||""))(e,t),t=(state.tasks||[]).filter(t=>t.assignedToUid===e).sort(_openFirst),n=t.filter(e=>"pending"===e.status).length,i=canAssignTasks(),s=i?(state.tasks||[]).filter(t=>t.assignedByUid===e).sort(_openFirst):[],a=t.filter(e=>"in_progress"===taskStatusOf(e)).length,o=s.filter(e=>"pending"===e.status).length,r=i&&window._myTasksView||"inbox";let l=`<div class="card" style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:14px 16px">\n    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">\n      <div><strong style="font-size:14px">📋 My Tasks</strong>\n        <div style="font-size:11px;opacity:0.85;margin-top:2px">${"assigned"===r?`${s.length} assigned by you${o?` · ${o} awaiting confirmation`:""}`:`${t.length} task(s)${n?` · ${n} awaiting your confirmation`:""}${a?` · ${a} in progress`:""}`}</div></div>\n      ${i?'<button onclick="openAssignTask(\'\')" style="background:#C9A84C;color:#03308B;border:none;padding:9px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">➕ New Task</button>':""}\n    </div></div>`;return i&&(l+=_pills("_myTasksView",[{id:"inbox",ic:"📥",lb:"Inbox"+(n?` (${n})`:"")},{id:"assigned",ic:"📤",lb:"Assigned by Me"+(o?` (${o})`:"")}])),l+="inbox"===r?t.length?t.map(e=>_taskCard(e,!0)).join(""):'<div class="card"><div class="empty empty2"><span class="e-ic">✅</span><div class="e-t">Nothing assigned to you</div><div class="e-m">New task assignments will land here — with a bell notification</div></div></div>':s.length?s.map(e=>_taskCard(e,!1)).join(""):'<div class="card"><div class="empty">You haven\'t assigned any tasks yet</div></div>',l}function slaChip(e){try{return"function"==typeof slaChipHTML?slaChipHTML(e):""}catch(e){return""}}function renderRequests(){if(isClient()){const e=getMyClientRecord();if(!e)return'<div class="card"><div class="empty">Account not linked to a client</div></div>';requestForm||(requestForm={title:"",description:"",project:(e.projects||[])[0]||"",projectCode:"",area:"",site:"",deviceSerial:""});const t=getClientPermissions(e.id),n=(state.clientRequests||[]).filter(t=>t.clientId===e.id).sort((e,t)=>(t.createdAt||"").localeCompare(e.createdAt||""));let i="";if(t.projectDetails){const e=(state.projects||[]).find(e=>e.name===requestForm.project),t=e&&e.codes||[],n=e&&e.areas||[],s=n.find(e=>e.name===requestForm.area),a=s?(s.sites||[]).filter(e=>!1!==e.active):[],o=(state.devices||[]).filter(e=>!(e.project!==requestForm.project||requestForm.area&&e.area!==requestForm.area||requestForm.site&&e.site!==requestForm.site));i=`\n        <div class="field"><label>🔌 Project Code</label>\n          ${t.length?`<select onchange="window.requestForm.projectCode=this.value">\n                <option value="">${t.length>1?"— Select —":"— Optional —"}</option>\n                ${t.map(e=>`<option value="${escapeHtml(e)}" ${e===requestForm.projectCode?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n              </select>`:'<input value="" disabled placeholder="No codes for this project" style="background:#F5F7FA;color:#999">'}\n        </div>\n        <div class="field"><label>🗺️ Area</label>\n          <select onchange="window.requestForm.area=this.value;window.requestForm.site='';window.requestForm.deviceSerial='';render()">\n            <option value="">— Optional —</option>\n            ${n.map(e=>`<option value="${escapeHtml(e.name)}" ${e.name===requestForm.area?"selected":""}>${escapeHtml(e.name)}</option>`).join("")}\n          </select></div>\n        <div class="field"><label>📍 Site</label>\n          <select onchange="window.requestForm.site=this.value;window.requestForm.deviceSerial='';render()" ${requestForm.area?"":"disabled"}>\n            <option value="">${requestForm.area?"— Optional —":"Pick area first"}</option>\n            ${a.map(e=>`<option value="${escapeHtml(e.name)}" ${e.name===requestForm.site?"selected":""}>${escapeHtml(e.name)}</option>`).join("")}\n          </select></div>\n        <div class="field"><label>📟 Device</label>\n          <select onchange="window.requestForm.deviceSerial=this.value">\n            <option value="">— Optional —</option>\n            ${o.map(e=>{const t=[e.deviceName||e.model||"Device",e.serialNumber?`SN:${e.serialNumber}`:"",e.site||""].filter(Boolean).join(" · "),n=e.serialNumber||"id:"+e.id;return`<option value="${escapeHtml(n)}" ${n===requestForm.deviceSerial?"selected":""}>${escapeHtml(t)}</option>`}).join("")}\n          </select></div>`}return`<div class="card" style="border-left:4px solid #C9A84C">\n      <div class="card-title">📨 Request New Task</div>\n      <div class="form-grid">\n        <div class="field full"><label>Task Title <span class="req">*</span></label>\n          <input value="${escapeHtml(requestForm.title||"")}" oninput="window.requestForm.title=this.value" placeholder="e.g., Install additional camera at gate 3"></div>\n        <div class="field ${t.projectDetails?"":"full"}"><label>Project</label>\n          <select onchange="window.requestForm.project=this.value;window.requestForm.projectCode='';window.requestForm.area='';window.requestForm.site='';window.requestForm.deviceSerial='';${t.projectDetails?"render()":""}">\n            ${(e.projects||[]).map(e=>`<option value="${escapeHtml(e)}" ${e===requestForm.project?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n          </select></div>\n        ${i}\n        <div class="field full"><label>Description <span class="req">*</span></label>\n          <textarea rows="3" oninput="window.requestForm.description=this.value" placeholder="Describe what you need...">${escapeHtml(requestForm.description||"")}</textarea></div>\n      </div>\n      <button class="btn btn-primary" style="margin-top:10px" onclick="submitClientRequest()">📨 Submit Request</button>\n    </div>\n\n    <div class="card">\n      <div class="filter-row"><span class="card-title" style="margin:0">My Requests</span><span class="count-pill">${n.length}</span></div>\n      ${0===n.length?'<div class="empty empty2"><span class="e-ic">📨</span><div class="e-t">No requests yet</div><div class="e-m">Submit your first request above — we track it against our SLA</div></div>':`<div style="display:flex;flex-direction:column;gap:8px">\n        ${n.map(e=>`<div style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(e.status)};border-radius:8px;padding:12px">\n          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">\n            <div style="flex:1;min-width:180px">\n              <div style="font-weight:700;font-size:14px;color:#1A202C">${escapeHtml(e.title)}</div>\n              <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(e.project||"")} · ${fmtDate((e.createdAt||"").slice(0,10))}</div>\n              ${e.projectCode||e.area||e.site||e.deviceSerial?`<div style="font-size:11px;color:#03308B;margin-top:3px">${[e.projectCode&&`🔌 ${escapeHtml(e.projectCode)}`,e.area&&`🗺️ ${escapeHtml(e.area)}`,e.site&&`📍 ${escapeHtml(e.site)}`,e.deviceSerial&&`📟 ${escapeHtml(e.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}\n              <div style="font-size:12px;color:#555;margin-top:6px;line-height:1.5">${escapeHtml(e.description||"")}</div>\n              ${reqVisitLine(e,!1)}\n            </div>\n            ${reqStatusBadge(e.status)} ${slaChip(e)}\n          </div>\n        </div>`).join("")}\n      </div>`}\n    </div>`}if(!canSeeReports())return'<div class="card"><div class="empty">Access denied</div></div>';const e=(state.clientRequests||[]).sort((e,t)=>(t.createdAt||"").localeCompare(e.createdAt||"")),t=e.filter(e=>"new"===e.status||e.status===reqInitialStatus()).length,n=getSLA();return`${renderDeviceSuggestionsAdmin()}${isAdmin()?`<div class="card" style="border-left:4px solid #C9A84C">\n    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">\n      <span style="font-size:14px;font-weight:700;color:var(--text)">⏱ Service-Level Targets (SLA)</span>\n      <span style="font-size:10px;color:var(--muted)">— your time promise to clients</span>\n    </div>\n    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px">\n      <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px">\n        <div style="font-weight:700;font-size:12px;color:#1565C0">🫱 First Response</div>\n        <div style="font-size:10px;color:var(--muted);margin:3px 0 8px;line-height:1.45">Max time to REACT to a new request: its status leaves "New", or an engineer is assigned to it. Answers the client's "did they even see it?"</div>\n        <div style="display:flex;align-items:center;gap:8px">\n          <input type="number" min="1" value="${n.responseHrs}" style="width:76px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-weight:700;font-size:14px" onchange="saveSLA('responseHrs',this.value)">\n          <span style="font-size:12px;font-weight:700">hours</span>\n          <span style="font-size:10px;color:var(--muted)">≈ ${Math.round(n.responseHrs/24*10)/10} day(s)</span>\n        </div>\n      </div>\n      <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px">\n        <div style="font-weight:700;font-size:12px;color:#2E7D32">🏁 Completion</div>\n        <div style="font-size:10px;color:var(--muted);margin:3px 0 8px;line-height:1.45">Max time to fully CLOSE the request (status becomes Completed). Your delivery promise.</div>\n        <div style="display:flex;align-items:center;gap:8px">\n          <input type="number" min="1" value="${n.completeHrs}" style="width:76px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-weight:700;font-size:14px" onchange="saveSLA('completeHrs',this.value)">\n          <span style="font-size:12px;font-weight:700">hours</span>\n          <span style="font-size:10px;color:var(--muted)">≈ ${Math.round(n.completeHrs/24*10)/10} day(s)</span>\n        </div>\n      </div>\n    </div>\n    <div style="margin-top:10px;padding:8px 12px;background:var(--line);border-radius:8px;font-size:10px;color:var(--muted);line-height:1.5">\n      ⚙️ Both timers start when a request is created. A project's own contract terms (Database → Projects) replace these two numbers for that project's requests. Every request card shows a live countdown chip: 🔵 on time → 🟠 &lt;25% left → 🔴 breached — and freezes on ✔/✖ when closed. Breaches also ring the 🔔 bell, and monthly compliance % appears in Analytics.\n    </div>\n  </div>`:""}<div class="card">\n    <div class="filter-row">\n      <span class="card-title" style="margin:0">📨 Client Task Requests</span>\n      <span class="count-pill">${e.length}</span>\n      ${t?`<span style="background:#C62828;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${t} NEW</span>`:""}\n    </div>\n    ${0===e.length?'<div class="empty">No client requests yet</div>':`<div style="display:flex;flex-direction:column;gap:10px">\n      ${listSlice("requests",e).map(e=>{const t=(state.clients||[]).find(t=>t.id===e.clientId);return`<div id="rq_${escapeHtml(e.id)}" style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(e.status)};border-radius:12px;padding:14px">\n          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">\n            <div style="flex:1;min-width:200px">\n              <div style="font-weight:700;font-size:14px;color:#1A202C">${escapeHtml(e.title)}</div>\n              <div style="font-size:11px;color:var(--muted);margin-top:3px">\n                🏢 ${escapeHtml(t?.name||"Unknown client")} · 📁 ${escapeHtml(e.project||"—")} · ${fmtDate((e.createdAt||"").slice(0,10))}\n              </div>\n              ${e.projectCode||e.area||e.site||e.deviceSerial?`<div style="font-size:11px;color:#03308B;margin-top:3px;font-weight:600">${[e.projectCode&&`🔌 ${escapeHtml(e.projectCode)}`,e.area&&`🗺️ ${escapeHtml(e.area)}`,e.site&&`📍 ${escapeHtml(e.site)}`,e.deviceSerial&&`📟 ${escapeHtml(e.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}\n              ${e.deviceSerial&&"function"==typeof dwDeviceChip?dwDeviceChip(e.deviceSerial):""}\n              <div style="font-size:13px;color:#444;margin-top:8px;line-height:1.6">${escapeHtml(e.description||"")}</div>\n              ${taskAssignBlockHTML(e)}\n              ${reqVisitLine(e,!0)}\n            </div>\n            <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">\n              ${reqStatusBadge(e.status)} ${slaChip(e)}\n              ${isAdmin()||isHR()?`<select onchange="updateRequestStatus('${e.id}',this.value)" style="padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:600">\n                ${(()=>{const t=getReqStatusList();return(t.some(t=>t.value===e.status)?t:[{value:e.status,label:prettyStatus(e.status)},...t]).map(t=>`<option value="${escapeHtml(t.value)}" ${e.status===t.value?"selected":""}>${escapeHtml(t.label)}</option>`).join("")})()}\n              </select>`:""}\n              ${isAdmin()?`<button class="btn btn-sm btn-danger" onclick="delRequest('${e.id}')">${ICN.del}</button>`:""}\n              ${canUseWhatsApp()&&(waGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700" onclick='openWaShare(${escapeHtml(JSON.stringify({employee:e.clientName,project:e.project,date:(e.createdAt||"").slice(0,10),resolutionText:e.title+" — "+e.description,description:e.title+" — "+e.description}))})'>📲</button>`:""}${canUseEmail()&&(emailGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#03308B;color:white;border:none;font-weight:700" onclick='openEmailShare(${escapeHtml(JSON.stringify({employee:e.clientName,project:e.project,date:(e.createdAt||"").slice(0,10),resolutionText:e.title+" — "+e.description,description:e.title+" — "+e.description}))})'>📧</button>`:""}\n            </div>\n          </div>\n        </div>`}).join("")}\n    </div>${listMoreBar("requests",e.length)}`}\n  </div>`}window.taskMove=(e,t)=>taskSetStatus(e,t),window.startTask=e=>taskSetStatus(e,"in_progress"),window.finishTask=e=>taskSetStatus(e,"done"),window.reopenTask=e=>taskSetStatus(e,"in_progress"),window.toggleCanAssign=async function(e){if(!isAdmin())return toast("Admin only");const t=(state.users||[]).find(t=>t.id===e);if(!t)return;const n=!t.canAssignTasks;try{const{db:t,doc:i,updateDoc:s}=window.__fb;await s(i(t,"users",e),{canAssignTasks:n}),toast(n?"✓ Can now assign tasks":"Assign-tasks permission removed")}catch(e){toast("Failed: "+e.message)}},window.toggleViewReports=async function(e){if(!isAdmin())return toast("Admin only");const t=(state.users||[]).find(t=>t.id===e);if(!t)return;const n=!t.canViewReports;try{const{db:t,doc:i,updateDoc:s}=window.__fb;await s(i(t,"users",e),{canViewReports:n}),toast(n?"✓ Employee can now view Reports":"Reports access removed")}catch(e){toast("Failed: "+e.message)}},window.toggleOpsAlerts=async function(e){if(!isAdmin())return toast("Admin only");const t=(state.users||[]).find(t=>t.id===e);if(!t)return;const n=!t.canOpsAlerts;try{const{db:t,doc:i,updateDoc:s}=window.__fb;await s(i(t,"users",e),{canOpsAlerts:n}),toast(n?"✓ Ops alerts now shown for this employee":"Ops alerts hidden for this employee")}catch(e){toast("Failed: "+e.message)}};let _reqVisMemo=null;function _reqVisitIdx(){const e=state.daily||[];if(_reqVisMemo&&_reqVisMemo.src===e)return _reqVisMemo.idx;const t=Object.create(null);return e.forEach(e=>{e&&e.requestId&&(t[e.requestId]=t[e.requestId]||[]).push(e)}),_reqVisMemo={src:e,idx:t},t}function reqVisitLine(e,t){if(!e)return"";const n=e.arrivedAt?new Date(e.arrivedAt):null,i=n&&!isNaN(n.getTime()),s=i?`${fmtDate(e.arrivedAt.slice(0,10))} ${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`:"";if(!t)return i?`<div style="margin-top:6px;font-size:11px;color:var(--ok);font-weight:700">🚗 Engineer on site ${escapeHtml(s)}</div>`:"";const a=_reqVisitIdx()[e.id]||[];if(!a.length&&!i)return"";const o=a.reduce((e,t)=>e+Number(t.duration||0),0),r=[...new Set(a.map(e=>e.employee).filter(Boolean))];return`<div style="margin-top:6px;font-size:11px;color:var(--muted)">🔧 ${a.length} visit${1===a.length?"":"s"}${o?` · ${escapeHtml(fmtHM(o))}`:""}${r.length?` · ${escapeHtml(r.join(", "))}`:""}${i?` · first on site ${escapeHtml(s)}`:""}</div>`}function reqStatusColor(e){return"completed"===e?"#2E7D32":"in_progress"===e?"#E65100":"new"===e?"#C62828":"#03308B"}function prettyStatus(e){return String(e||"").replace(/_/g," ").replace(/\b\w/g,e=>e.toUpperCase())}function getReqStatusList(){const e=(state.requestStatuses||[]).slice().sort((e,t)=>(e.order||0)-(t.order||0)).map(e=>e.name).filter(Boolean);return e.length?e.map(e=>({value:e,label:e})):[{value:"new",label:"🆕 New"},{value:"in_progress",label:"⚙️ In Progress"},{value:"completed",label:"✅ Completed"}]}function reqInitialStatus(){return getReqStatusList()[0].value}function getProjStatusList(){const e=(state.projectStatuses||[]).slice().sort((e,t)=>(e.order||0)-(t.order||0)).map(e=>e.name).filter(Boolean);return e.length?e:["Active","On Hold","Completed"]}function reqStatusBadge(e){return{new:'<span style="background:#FFEBEE;color:#C62828;padding:4px 12px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap">🆕 NEW</span>',in_progress:'<span style="background:#FFF3E0;color:#E65100;padding:4px 12px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap">⚙️ IN PROGRESS</span>',completed:'<span style="background:#E8F5E9;color:#2E7D32;padding:4px 12px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap">✅ COMPLETED</span>'}[e]||`<span style="background:#F0F4FF;color:#03308B;padding:4px 12px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap">📌 ${escapeHtml(prettyStatus(e)).toUpperCase()}</span>`}async function submitClientRequest(){const e=getMyClientRecord();if(!e)return toast("Account not linked to a client");const t=(requestForm.title||"").trim(),n=(requestForm.description||"").trim();if(!t)return toast("Task title is required");if(!n)return toast("Description is required");const i={clientId:e.id,clientName:e.name,project:requestForm.project||"",projectCode:requestForm.projectCode||"",area:requestForm.area||"",site:requestForm.site||"",deviceSerial:requestForm.deviceSerial||"",title:t,description:n,status:reqInitialStatus(),createdAt:(new Date).toISOString()};await fbSave("clientRequests",{id:void 0,..._withoutId(i),createdBy:state.profile.uid}),requestForm=null,toast("Request submitted ✓ — our team will review it"),notifyRequestStaff(i),autoSendRequestEmail(i)}async function notifyRequestStaff(e){try{const t=(state.users||[]).filter(e=>["admin","owner","hr","support"].includes((e.role||"").toLowerCase())),n=state.profile&&state.profile.uid;for(const i of t)i.id!==n&&await pushNotification(i.id,"new_request","📨 New Client Request",`${e.clientName||"A client"} submitted: "${e.title}"${e.project?` — ${e.project}`:""}`,"")}catch(e){console.error("notifyRequestStaff:",e)}}async function autoSendRequestEmail(e){const t=emailGetSettings();if(!t.enabled)return;if(!(t.triggers||[]).includes("clientRequests"))return;if(!t.serviceId||!t.templateId||!t.publicKey)return;if("undefined"==typeof emailjs)return;let n=[];const i=t.requestRecipients||[];if(n=i.length>0?i.filter(e=>e&&e.includes("@")).map(e=>({name:e,email:e})):resolveEmailRecipients(),0===n.length)return;const s=[e.projectCode&&`Code: ${e.projectCode}`,e.area&&`Area: ${e.area}`,e.site&&`Site: ${e.site}`,e.deviceSerial&&`Device: ${e.deviceSerial}`].filter(Boolean).join("\n"),a=`🔔 New Client Request\n\nClient: ${e.clientName||"—"}\nProject: ${e.project||"—"}\n`+(s?s+"\n":"")+`Title: ${e.title||"—"}\n`+`Description: ${e.description||"—"}\n`+`Submitted: ${fmtDate((e.createdAt||"").slice(0,10))}`;try{"undefined"==typeof emailjs&&await loadLib("emailjs"),emailjs.init({publicKey:t.publicKey});let e=0;for(const i of n)await emailjs.send(t.serviceId,t.templateId,{subject:(t.subject||"EJAF Operations")+" — New Client Request",message:a,to_email:i.email}),e++;toast(`📧 Request notification sent to ${e} recipient${e>1?"s":""}`)}catch(e){toast("Request email failed: "+(e.text||e.message||"check setup"))}}async function updateRequestStatus(e,t){if(!isAdmin()&&!isHR())return toast("Not allowed");const n=(state.clientRequests||[]).find(t=>t.id===e);if(!n)return;const i={...n,id:e,status:t,statusUpdatedAt:(new Date).toISOString(),statusUpdatedBy:state.profile.uid},s="function"==typeof reqInitialStatus?reqInitialStatus():"new";n.respondedAt||(n.status||s)!==s||t===s||(i.respondedAt=(new Date).toISOString()),REQ_FINAL_RE.test(t||"")&&!n.completedAt&&(i.completedAt=(new Date).toISOString()),await fbSave("clientRequests",i),toast(`Status → ${t.replace("_"," ")} ✓`)}async function delRequest(e){isAdmin()&&await uiConfirm("Delete this request?")&&(await fbDelete("clientRequests",e),toast("Request deleted"))}function _visitAt(e,t,n){const i=/^(\d{1,2}):(\d{2})/.exec(String(t||""));if(!e||!i)return null;const s=new Date(`${e}T${i[1].padStart(2,"0")}:${i[2]}:00`);return isNaN(s.getTime())?null:(n&&s.setDate(s.getDate()+1),s)}function _ymdLocal(e){return`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}`}function visitArrival(e){if(!e)return null;if(e.arrivedAt){const t=new Date(e.arrivedAt);if(!isNaN(t.getTime())&&_ymdLocal(t)===e.date)return t}return _visitAt(e.date,e.start,!1)}function visitFinish(e){if(!e)return null;if(e.finishedAt){const t=new Date(e.finishedAt);if(!isNaN(t.getTime())&&(_ymdLocal(t)===e.date||_ymdLocal(t)===_dateAdd(e.date,1)))return t}return _visitAt(e.date,e.end,isOvernight(e))}function _reqWorkingStatus(){const e=reqInitialStatus(),t=getReqStatusList().map(e=>e.value).filter(t=>t!==e&&!REQ_FINAL_RE.test(t));return t.find(e=>/progress|work|start|ongoing|on.?site/i.test(e))||t[0]||null}function _reqDoneStatus(){return getReqStatusList().map(e=>e.value).find(e=>REQ_FINAL_RE.test(e)&&!REQ_VOID_RE.test(e))||null}function _visitCloses(e){const t=String(e&&e.taskStatus||"");return isClosedStatus(t)&&!/cancel/i.test(t)}async function reqSyncFromVisits(e,t,n){const i=(state.clientRequests||[]).find(t=>t.id===e);if(!i)return null;const s=reqInitialStatus(),a=String(i.status||s);if(REQ_FINAL_RE.test(a))return null;const o=Date.parse(i.createdAt||""),r=Date.now(),l={},d=visitArrival(t);!i.arrivedAt&&d&&(isNaN(o)||d.getTime()>=o)&&d.getTime()<=r+3e5&&(l.arrivedAt=d.toISOString());const c=_visitCloses(n)?_reqDoneStatus():a===s?_reqWorkingStatus():null;if(c&&c!==a){const e=(new Date).toISOString();if(l.status=c,l.statusUpdatedAt=e,l.statusVia="visit",l.statusUpdatedBy=state.profile&&state.profile.uid||"",i.respondedAt||a!==s||(l.respondedAt=e),REQ_FINAL_RE.test(c)&&!i.completedAt){const e=visitFinish(n);let t=e?e.getTime():r;t>r&&(t=r),!isNaN(o)&&t<o&&(t=r),l.completedAt=new Date(t).toISOString()}}if(!Object.keys(l).length)return null;try{const{db:t,doc:n,updateDoc:i}=window.__fb;await _ackWrite(i(n(t,"clientRequests",e),l))}catch(e){return console.error("request sync:",e),null}return Object.assign(i,l),l.status||(l.arrivedAt?"arrived":null)}async function taskSyncFromVisits(e,t,n){const i=(state.tasks||[]).find(t=>t.id===e);if(!i)return null;const s=taskStatusOf(i);if("done"===s)return null;const a=Date.now(),iso=e=>e?new Date(Math.min(e.getTime(),a)).toISOString():void 0,o=t&&t.employee||"";if(_visitCloses(n)){return await taskSetStatus(e,"done",{auto:!0,quiet:!0,noRender:!0,at:iso(visitFinish(n)),startAt:iso(visitArrival(t)),byName:o})?"done":null}if("pending"===s||"confirmed"===s){return await taskSetStatus(e,"in_progress",{auto:!0,quiet:!0,noRender:!0,at:iso(visitArrival(t)),byName:o})?"in_progress":null}return null}async function dailyLinkSync(e){const t=(e||[]).filter(e=>e&&(e.requestId||e.taskId));if(!t.length)return;const ord=e=>`${e.date||""} ${e.start||""}`,groupBy=e=>{const n={};return t.forEach(t=>{const i=t[e];i&&(n[i]=n[i]||[]).push(t)}),n},n=[];try{const e=groupBy("requestId");for(const t of Object.keys(e)){const i=e[t].slice().sort((e,t)=>ord(e).localeCompare(ord(t))),s=await reqSyncFromVisits(t,i[0],i[i.length-1]);s&&"arrived"!==s&&n.push("request → "+prettyStatus(s))}const t=groupBy("taskId");for(const e of Object.keys(t)){const i=t[e].slice().sort((e,t)=>ord(e).localeCompare(ord(t))),s=await taskSyncFromVisits(e,i[0],i[i.length-1]);s&&n.push("task → "+((TASK_FLOW.find(e=>e.v===s)||{}).lb||s))}}catch(e){console.error("dailyLinkSync:",e)}if(n.length){setTimeout(()=>toast("🔗 "+n.join(" · ")),1900);try{render()}catch(e){}}}async function cascadeRenameProject(e,t){const{db:n,doc:i,updateDoc:s}=window.__fb;let a=0;for(const[o,r]of[["daily",state.daily],["overtime",state.overtime],["travel",state.travel]])for(const l of r)l.project===e&&(await s(i(n,o,l.id),{project:t}),a++);for(const o of state.clients||[])if((o.projects||[]).includes(e)){const r=(o.projects||[]).map(n=>n===e?t:n);await s(i(n,"clients",o.id),{projects:r}),a++}for(const o of state.clientRequests||[])o.project===e&&(await s(i(n,"clientRequests",o.id),{project:t}),a++);return a}async function cascadeRenameDepartment(e,t){const{db:n,doc:i,updateDoc:s}=window.__fb;let a=0;for(const[o,r]of[["daily",state.daily],["overtime",state.overtime],["travel",state.travel]])for(const l of r)l.dept===e&&(await s(i(n,o,l.id),{dept:t}),a++);for(const o of state.projects)o.dept===e&&(await s(i(n,"projects",o.id),{dept:t}),a++);return a}async function cascadeRenameLocation(e,t){const{db:n,doc:i,updateDoc:s}=window.__fb;let a=0;for(const[o,r]of[["daily",state.daily],["overtime",state.overtime],["travel",state.travel]])for(const l of r)l.location===e&&(await s(i(n,o,l.id),{location:t}),a++);return a}window.autoSendRequestEmail=autoSendRequestEmail,Object.assign(window,{submitClientRequest,updateRequestStatus,delRequest}),Object.assign(window,{TASK_FLOW,taskStatusOf,taskFlowOf,taskCanMove,taskSetStatus,taskVisits,visitArrival,visitFinish,reqSyncFromVisits,taskSyncFromVisits,dailyLinkSync,_reqWorkingStatus,_reqDoneStatus}),Object.defineProperty(window,"requestForm",{get:()=>requestForm,set:e=>requestForm=e,configurable:!0}),window.cascadeRenameProject=cascadeRenameProject,window.cascadeRenameDepartment=cascadeRenameDepartment,window.cascadeRenameLocation=cascadeRenameLocation;const EMP_NAME_FIELDS=[{col:"daily",field:"employee",lb:"Daily Log"},{col:"overtime",field:"employee",lb:"Overtime"},{col:"travel",field:"employee",lb:"Travel"},{col:"leaves",field:"employee",lb:"Leaves"},{col:"advances",field:"employee",lb:"Advances"},{col:"expenseReports",field:"employee",lb:"Expense reports"},{col:"expenseReports",field:"manager",lb:"Expense reports (as manager)"},{col:"tasks",field:"assignedTo",lb:"Tasks"},{col:"vehicles",field:"driver",lb:"Vehicles (as driver)"},{col:"evaluations",field:"employee",lb:"Evaluations"},{col:"evaluations",field:"evaluator",lb:"Evaluations (as evaluator)"},{col:"evalSelf",field:"employee",lb:"Self-assessments"},{col:"evalSelf",field:"evaluator",lb:"Self-assessments (as evaluator)"},{col:"users",field:"supervisorName",lb:"Team members (as supervisor)"}],_empNm=e=>String(e??"").trim();function employeeRenameImpact(e){const t=_empNm(e),n=[];if(!t)return{rows:n,total:0,perms:!1,dispatch:!1};EMP_NAME_FIELDS.forEach(e=>{const i=(state[e.col]||[]).filter(n=>n&&n.id&&_empNm(n[e.field])===t).length;i&&n.push({lb:e.lb,n:i})});const i=(state.employeePermissions||[]).some(e=>e&&(e.id===t||_empNm(e.employee)===t)),s=(state.settingsDocs||[]).find(e=>"dispatch"===e.id)||{},a=Array.isArray(s.people)&&s.people.some(e=>_empNm(e)===t);return{rows:n,total:n.reduce((e,t)=>e+t.n,0)+(i?1:0)+(a?1:0),perms:i,dispatch:a}}function employeeRenameMessage(e,t,n,i){const s=n.rows.map(e=>`· ${e.lb}: ${e.n}`);n.perms&&s.push("· Entry permissions and own schedule"),n.dispatch&&s.push("· Place on the dispatch board");const a=employeeRenameImpact(t).total?`\n\n"${t}" already has records of its own; these will join them.`:"";return"move"===i?`Move everything under "${e}" to "${t}"?\n\nNothing is deleted — these will carry "${t}":\n${s.join("\n")}${a}\n\nThere is no Undo.`:`Rename "${e}" → "${t}"?\n\nEverything that carries the name moves to the new one — nothing is deleted:\n${s.join("\n")}${a}\n\nThere is no Undo; to go back, rename again.`}async function cascadeRenameEmployee(e,t){const n=_empNm(e),i=_empNm(t);if(!n||!i||n===i)return 0;const{db:s,doc:a,updateDoc:o,setDoc:r,deleteDoc:l}=window.__fb,d=[];EMP_NAME_FIELDS.forEach(e=>(state[e.col]||[]).forEach(t=>{t&&t.id&&_empNm(t[e.field])===n&&d.push({col:e.col,id:t.id,patch:{[e.field]:i},rec:t,field:e.field})}));let c=0,p=0;for(let e=0;e<d.length;e+=15)await Promise.all(d.slice(e,e+15).map(async e=>{try{await _ackWrite(o(a(s,e.col,e.id),e.patch)),e.rec[e.field]=i,c++}catch(t){p++,console.warn("rename",e.col,e.id,t)}}));const u=(state.employeePermissions||[]).find(e=>e&&(e.id===n||_empNm(e.employee)===n));if(u){const e=(state.employeePermissions||[]).find(e=>e&&(e.id===i||_empNm(e.employee)===i));try{if(!e){const{id:e,...t}=u;await _ackWrite(r(a(s,"employeePermissions",i),{...t,employee:i,updatedBy:state.profile&&state.profile.uid||"",updatedAt:(new Date).toISOString()}));const n={...t,id:i,employee:i},o=state.employeePermissions=state.employeePermissions||[],l=o.findIndex(e=>e&&e.id===i);l>=0?o[l]=n:o.push(n)}await _ackWrite(l(a(s,"employeePermissions",u.id))),state.employeePermissions=state.employeePermissions.filter(e=>e!==u),c++}catch(e){p++,console.warn("rename permissions",e)}}const m=(state.settingsDocs||[]).find(e=>"dispatch"===e.id);if(m&&Array.isArray(m.people)&&m.people.some(e=>_empNm(e)===n)){const e=[...new Set(m.people.map(e=>_empNm(e)===n?i:e))];try{await _ackWrite(o(a(s,"settings","dispatch"),{people:e})),m.people=e,c++}catch(e){p++,console.warn("rename dispatch",e)}}try{"undefined"!=typeof _empCache&&(_empCache=null)}catch(e){}return p&&toast(`⚠ ${p} record(s) kept the old name — rename again to finish`),c}function _withFormer(e,t){const n=(Array.isArray(e)?e:[]).filter(Boolean),i=_nmKey(t);return i&&!n.some(e=>_nmKey(e)===i)&&n.push(_empNm(t)),n.slice(-10)}async function _rememberFormerName(e,t){const n=_empNm(e),i=_empNm(t);if(!n||!i||_nmKey(n)===_nmKey(i))return;const{db:s,doc:a,updateDoc:o}=window.__fb,r=(state.nametagEmployees||[]).find(e=>_empNm(e.name)===n),l=r?null:(state.users||[]).find(e=>_empNm(e.employeeName)===n),d=r||l;if(!d)return;const c=_withFormer(d.formerNames,i);try{await _ackWrite(o(a(s,r?"nametagEmployees":"users",d.id),{formerNames:c})),d.formerNames=c}catch(e){console.warn("formerNames",e)}}const _ORPHAN_FIELDS=[["daily","employee"],["overtime","employee"],["travel","employee"],["leaves","employee"],["advances","employee"],["expenseReports","employee"],["evaluations","employee"]];function orphanEmployeeNames(){const e=new Set;(state.nametagEmployees||[]).forEach(t=>{const n=_nmKey(t.name);n&&e.add(n)}),(state.users||[]).forEach(t=>[t.employeeName,t.name].forEach(t=>{const n=_nmKey(t);n&&e.add(n)}));const t=new Set;return _ORPHAN_FIELDS.forEach(([n,i])=>(state[n]||[]).forEach(n=>{const s=_empNm(n&&n[i]);s&&!e.has(_nmKey(s))&&t.add(s)})),(state.employeePermissions||[]).forEach(n=>{const i=_empNm(n&&(n.employee||n.id));i&&!e.has(_nmKey(i))&&t.add(i)}),[...t].sort((e,t)=>e.localeCompare(t)).map(e=>({name:e,imp:employeeRenameImpact(e)}))}function _orphanTargets(){const e=new Set(allEmployees());return(state.nametagEmployees||[]).forEach(t=>{const n=_empNm(t.name);n&&e.add(n)}),(state.users||[]).forEach(t=>{const n=_empNm(t.employeeName);n&&e.add(n)}),[...e].sort((e,t)=>e.localeCompare(t))}function orphanNamesCard(){if(!isAdmin())return"";const e=orphanEmployeeNames();if(!e.length)return"";const t=_orphanTargets().filter(t=>!e.some(e=>e.name===t));return`<div class="card orph-card">\n    <div class="card-title" style="margin-bottom:2px">🧩 Names without a person · ${e.length}</div>\n    <p class="orph-note">Entries carry these names, but no account or nametag has them — usually left behind by a rename.\n      Move each one to the person it belongs to; nothing is deleted.</p>\n    ${e.map((e,n)=>`<div class="orph-row">\n      <div class="orph-who"><strong>${escapeHtml(e.name)}</strong>\n        <span>${escapeHtml(e.imp.rows.map(e=>`${e.lb} ${e.n}`).concat(e.imp.perms?["Entry permissions"]:[]).join(" · "))}</span></div>\n      <div class="orph-act">\n        <select id="orphTo_${n}" aria-label="Move ${escapeHtml(e.name)} to"><option value="">— Move to… —</option>\n          ${t.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}</select>\n        <button type="button" class="btn btn-sm btn-primary" onclick="orphanMove(${jsArg(e.name)},${n})">Move</button>\n      </div>\n    </div>`).join("")}\n  </div>`}window.orphanMove=async function(e,t){if(!isAdmin())return toast("Admin only");const n=orphanEmployeeNames().find(t=>t.name===e);if(!n)return toast("Already moved");const i=document.getElementById("orphTo_"+t),s=_empNm(i&&i.value);if(!s)return toast("Choose who these records belong to");if(!await uiConfirm(employeeRenameMessage(n.name,s,n.imp,"move"),{okText:"Move",danger:!1}))return;const a=await cascadeRenameEmployee(n.name,s);await _rememberFormerName(s,n.name),toast(`✓ Moved ${a} record(s): ${n.name} → ${s}`),render()},Object.assign(window,{EMP_NAME_FIELDS,employeeRenameImpact,employeeRenameMessage,cascadeRenameEmployee,orphanEmployeeNames,orphanNamesCard,_withFormer,_rememberFormerName});const WA_FIELDS=[{id:"entryNo",label:"Entry #",icon:"#️⃣"},{id:"employee",label:"Employee",icon:"👤"},{id:"date",label:"Date",icon:"📅"},{id:"project",label:"Project",icon:"📁"},{id:"dept",label:"Department",icon:"🏢"},{id:"location",label:"Location",icon:"📍"},{id:"duration",label:"Duration/Hours",icon:"⏱️"},{id:"resolutionText",label:"Description",icon:"📝"},{id:"notes",label:"Notes",icon:"🗒️"}];window.saveSLA=async function(e,t){if(!isAdmin())return toast("Admin only");const n=getSLA();await fbSave("settings",{id:"sla",..._withoutId(n),[e]:Math.max(1,Number(t)||n[e])}),saveToast("⏱ SLA target saved ✓")},oneSaveWrap(["submitClientRequest"]);
+function canAssignTasks(){
+  return isAdmin() || !!(state.profile && state.profile.canAssignTasks);
+}
+
+// Badge counts shown on tabs/groups (Requests kept + new My Tasks)
+function tabBadgeCount(t){
+  if(t==="Requests") return pendingRequestCount();
+  if(t==="My Tasks") return myPendingTaskCount();
+  return 0;
+}
+function myPendingTaskCount(){
+  const uid = state.profile && state.profile.uid;
+  if(!uid) return 0;
+  return (state.tasks||[]).filter(t=>t.assignedToUid===uid && t.status==="pending").length;
+}
+
+// ── Notifications core ──
+function myNotifications(){
+  const uid = state.profile && state.profile.uid;
+  return (state.notifications||[]).filter(n=>n.toUid===uid)
+    .sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+}
+function unreadNotifCount(){ return myNotifications().filter(n=>!n.read).length; }
+
+async function pushNotification(toUid, type, title, body, refId){
+  if(!toUid) return;
+  await fbSave("notifications",{
+    toUid, type, title, body, refId: refId||"",
+    read:false,
+    fromName:(state.profile && (state.profile.name||state.profile.employeeName))||"",
+    createdAt:new Date().toISOString(),
+  });
+}
+
+// Live-refresh the header bell badge without rebuilding the shell.
+function updateNotifBell(){
+  const b=document.getElementById("notifBellBadge");
+  if(!b) return;
+  const n=unreadNotifCount();
+  if(n>0){ b.style.display="flex"; b.textContent=n>99?"99+":String(n); }
+  else{ b.style.display="none"; }
+}
+
+// ── Notifications panel (bell click) ──
+window.openNotifPanel=function(){
+  try{
+  const list=myNotifications();
+  let ov=document.getElementById("notifOverlay");
+  if(!ov){ ov=document.createElement("div"); ov.id="notifOverlay"; document.body.appendChild(ov); }
+  ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9990;display:flex;align-items:flex-start;justify-content:center;padding:60px 12px 12px";
+  ov.onclick=(e)=>{ if(e.target===ov) closeNotifPanel(); };
+  const items = list.length ? list.map(n=>`
+    <div onclick="openNotif('${n.id}')" style="padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;background:${n.read?'#fff':'#EEF4FF'}">
+      <div style="display:flex;justify-content:space-between;gap:8px">
+        <strong style="font-size:12px;color:#03308B">${n.read?'':'🔵 '}${escapeHtml(n.title||'')}</strong>
+        <span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="font-size:10px;color:#999">${escapeHtml(fmtLastSeen(n.createdAt)||'')}</span><button onclick="event.stopPropagation();deleteNotif('${n.id}')" title="Delete" style="background:#FFEBEE;color:#C62828;border:none;width:18px;height:18px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer;line-height:1">${ICN.x}</button></span>
+      </div>
+      <div style="font-size:11px;color:#444;margin-top:3px;line-height:1.5">${escapeHtml(n.body||'')}</div>
+
+    </div>`).join("") : `<div style="padding:26px;text-align:center;color:#999;font-style:italic;font-size:12px">No notifications yet</div>`;
+  ov.innerHTML=`<div style="background:var(--card);border-radius:12px;max-width:420px;width:100%;max-height:75vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.3)">
+    <div style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+      <strong style="font-size:14px">🔔 Notifications & Alerts${unreadNotifCount()?` <span style="background:#C62828;padding:1px 8px;border-radius:12px;font-size:11px">${unreadNotifCount()}</span>`:''}</strong>
+      <div style="display:flex;gap:6px">
+        ${unreadNotifCount()?`<button onclick="markAllNotifsRead()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer">Mark all read</button>`:''}
+        ${list.length?`<button onclick="clearAllNotifs()" style="background:rgba(198,40,40,0.9);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer">🗑 Clear all</button>`:''}
+        <button onclick="closeNotifPanel()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>
+      </div>
+    </div>
+    <div style="overflow-y:auto">${(typeof alertsHTML==="function"?alertsHTML():"")}${items}</div>
+  </div>`;
+  }catch(err){ console.error("Notif panel error:",err); toast("Could not open notifications"); }
+};
+window.closeNotifPanel=function(){ const ov=document.getElementById("notifOverlay"); if(ov) ov.remove(); };
+
+window.markNotifRead=async function(id){
+  const n=(state.notifications||[]).find(x=>x.id===id);
+  if(!n||n.read) return;
+  n.read=true;                                   // optimistic local
+  try{
+    const{db,doc,updateDoc}=window.__fb;
+    updateDoc(doc(db,"notifications",id),{read:true}).catch(e=>console.error(e));   // v339: not awaited (offline)
+  }catch(e){ console.error(e); }
+  updateNotifBell(); openNotifPanel();
+};
+// Tap on a notification: mark it read, then jump straight to the right tab
+// (no button needed). Types without a destination just get marked read.
+window.openNotif=async function(id){
+  const n=(state.notifications||[]).find(x=>x.id===id);
+  if(!n) return;
+  if(!n.read){
+    n.read=true;                                  // optimistic
+    try{
+      const{db,doc,updateDoc}=window.__fb;
+      updateDoc(doc(db,"notifications",id),{read:true}).catch(e=>console.error(e));   // v339: not awaited (offline)
+    }catch(e){ console.error(e); }
+    updateNotifBell();
+  }
+  // Task events reach the person who assigned the task: they land on the
+  // tasks they assigned, not on the inbox of tasks given to them.
+  // v288: an evaluation notice opens the evaluation or the self-assessment
+  if(n.type==="evaluation" && typeof evFromNotif==="function"){ closeNotifPanel(); evFromNotif(n.refId); return; }
+  if(n.type==="task_done") window._myTasksView = "assigned";
+  if(n.type==="task_reopened") window._myTasksView = "inbox";
+  const tab = (n.type==="task_assigned"||n.type==="task_done"||n.type==="task_reopened") ? "My Tasks"
+            : (n.type==="new_request"||n.type==="task_confirmed") ? "Requests"
+            : (n.type==="entry_approved"||n.type==="entry_returned") ? "Daily Log"      // v339
+            : null;
+  if(tab){ closeNotifPanel(); switchTab(tab); }
+  else { openNotifPanel(); }                      // just refresh the panel
+};
+
+window.markAllNotifsRead=async function(){
+  const un=myNotifications().filter(n=>!n.read);
+  try{
+    const{db,doc,updateDoc}=window.__fb;
+    for(const n of un){ n.read=true; updateDoc(doc(db,"notifications",n.id),{read:true}).catch(e=>console.error(e)); }   // v339: not awaited
+  }catch(e){ console.error(e); }
+  updateNotifBell(); openNotifPanel();
+};
+window.deleteNotif=async function(id){
+  const n=(state.notifications||[]).find(x=>x.id===id);
+  if(!n) return;
+  state.notifications=(state.notifications||[]).filter(x=>x.id!==id);   // optimistic
+  try{ await fbDelete("notifications", id); }catch(e){ console.error(e); }
+  updateNotifBell(); openNotifPanel();
+};
+window.clearAllNotifs=async function(){
+  const mine=myNotifications();
+  if(!mine.length) return;
+  if(!await uiConfirm(`Delete all ${mine.length} notification(s)?`)) return;
+  const ids=mine.map(n=>n.id);
+  state.notifications=(state.notifications||[]).filter(x=>!ids.includes(x.id));  // optimistic
+  await runBulk("notifs-clear", ids, id => bulkMust(fbDelete("notifications", id)), "Deleting");
+  updateNotifBell(); openNotifPanel();
+};
+
+// ── Task e-mails (reuses the app's EmailJS settings; fails silently) ──
+async function _sendTaskEmail(toEmail, subject, message){
+  try{
+    const s=emailGetSettings();
+    if(!s.serviceId||!s.templateId||!s.publicKey) return false;
+    if(!toEmail) return false;
+    try{ if(typeof emailjs==="undefined") await loadLib("emailjs"); }catch(e){ return false; }
+    emailjs.init({publicKey:s.publicKey});
+    await emailjs.send(s.serviceId, s.templateId, { subject, message, to_email: toEmail });
+    return true;
+  }catch(e){ console.error("Task email failed:", e); return false; }
+}
+
+// ── Employee directory for the cascading pickers (users with accounts) ──
+// branch from user doc; dept from user doc (userDept) or matching nametag entry.
+function _empDirectory(){
+  const tags=state.nametagEmployees||[];
+  return (state.users||[]).filter(u=>(u.role||"")!=="client").map(u=>{
+    const nm=(u.employeeName||u.name||u.email||"").trim();
+    const tag=tags.find(t=>(t.name||"").trim().toLowerCase()===nm.toLowerCase());
+    return {
+      uid:u.id, name:nm, email:u.email||"",
+      branch:((u.branch||(tag&&tag.branch))||"").trim(),
+      dept:((u.userDept||(tag&&tag.dept))||"").trim(),
+    };
+  }).filter(e=>e.name);
+}
+
+// ── Assign-task modal (cascading Branch → Department → Employee) ──
+window.openAssignTask=function(requestId){
+  if(!canAssignTasks()) return toast("You don't have permission to assign tasks");
+  window._assignCtx={ requestId:requestId||"", branch:"", dept:"", uid:"", desc:"", title:"" };
+  _renderAssignModal();
+};
+window._assignSet=function(field,val){
+  const c=window._assignCtx; if(!c) return;
+  c[field]=val;
+  if(field==="branch"){ c.dept=""; c.uid=""; }
+  if(field==="dept"){ c.uid=""; }
+  _renderAssignModal();
+};
+function _renderAssignModal(){
+  const c=window._assignCtx; if(!c) return;
+  const dir=_empDirectory();
+  const req=c.requestId ? (state.clientRequests||[]).find(r=>r.id===c.requestId) : null;
+  const branches=[...new Set(dir.map(e=>e.branch).filter(Boolean))].sort();
+  const inBranch=dir.filter(e=>!c.branch||e.branch===c.branch);
+  const depts=[...new Set(inBranch.map(e=>e.dept).filter(Boolean))].sort();
+  const emps=inBranch.filter(e=>!c.dept||e.dept===c.dept).sort((a,b)=>a.name.localeCompare(b.name));
+  let ov=document.getElementById("assignOverlay");
+  if(!ov){ ov=document.createElement("div"); ov.id="assignOverlay"; document.body.appendChild(ov); }
+  ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9991;display:flex;align-items:center;justify-content:center;padding:16px";
+  ov.onclick=(e)=>{ if(e.target===ov) closeAssignModal(); };
+  const inp="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--card);box-sizing:border-box";
+  ov.innerHTML=`<div style="background:var(--card);border-radius:12px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.3)">
+    <div style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-radius:12px 12px 0 0">
+      <strong style="font-size:14px">👤 Assign Task</strong>
+      <button onclick="closeAssignModal()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>
+    </div>
+    <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      ${req
+        ? `<div style="background:#F0F4FF;border:1px solid #B8CCE0;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.5"><strong style="color:#03308B">🤝 ${escapeHtml(req.clientName||"")}</strong> — ${escapeHtml(req.title||"")}</div>`
+        : `<div><label style="font-size:11px;font-weight:700;color:#555">📌 Task Title *</label><input value="${escapeHtml(c.title||"")}" oninput="window._assignCtx.title=this.value" placeholder="e.g. Check Gate 3 camera" style="${inp}"></div>`}
+      <div><label style="font-size:11px;font-weight:700;color:#555">🏢 Branch</label>
+        <select onchange="_assignSet('branch',this.value)" style="${inp}">
+          <option value="">— All branches —</option>
+          ${branches.map(b=>`<option value="${escapeHtml(b)}" ${b===c.branch?"selected":""}>${escapeHtml(b)}</option>`).join("")}
+        </select></div>
+      <div><label style="font-size:11px;font-weight:700;color:#555">🏛️ Department</label>
+        <select onchange="_assignSet('dept',this.value)" style="${inp}">
+          <option value="">— All departments —</option>
+          ${depts.map(d=>`<option value="${escapeHtml(d)}" ${d===c.dept?"selected":""}>${escapeHtml(d)}</option>`).join("")}
+        </select></div>
+      <div><label style="font-size:11px;font-weight:700;color:#555">👤 Employee *</label>
+        <select onchange="window._assignCtx.uid=this.value" style="${inp}">
+          <option value="">— Select employee —</option>
+          ${emps.map(e=>`<option value="${e.uid}" ${e.uid===c.uid?"selected":""}>${escapeHtml(e.name)}${e.dept?` · ${escapeHtml(e.dept)}`:""}${e.branch?` (${escapeHtml(e.branch)})`:""}</option>`).join("")}
+        </select></div>
+      <div><label style="font-size:11px;font-weight:700;color:#555">📝 Task Description *</label>
+        <textarea oninput="window._assignCtx.desc=this.value" rows="3" placeholder="Describe what the employee should do..." style="${inp};resize:vertical">${escapeHtml(c.desc||"")}</textarea></div>
+      <button onclick="confirmAssignTask()" style="background:#03308B;color:#C9A84C;border:none;padding:11px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer">👤 Assign Task</button>
+    </div>
+  </div>`;
+}
+window.closeAssignModal=function(){ const ov=document.getElementById("assignOverlay"); if(ov) ov.remove(); window._assignCtx=null; };
+
+window.confirmAssignTask=async function(){
+  const c=window._assignCtx; if(!c) return;
+  const req=c.requestId ? (state.clientRequests||[]).find(r=>r.id===c.requestId) : null;
+  const title=(req ? (req.title||"") : (c.title||"")).trim();
+  if(!title) return toast("Task title is required");
+  if(!c.uid) return toast("Please select an employee");
+  if(!(c.desc||"").trim()) return toast("Task description is required");
+  const emp=_empDirectory().find(e=>e.uid===c.uid);
+  if(!emp) return toast("Employee not found");
+  const myName=(state.profile&&(state.profile.name||state.profile.employeeName))||"Admin";
+  const tid="tsk"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const task={
+    id:tid,
+    source:req?"request":"manual",
+    requestId:c.requestId||"",
+    clientName:(req&&req.clientName)||"",
+    title,
+    description:c.desc.trim(),
+    branch:emp.branch||"", dept:emp.dept||"",
+    assignedTo:emp.name, assignedToUid:emp.uid,
+    assignedBy:myName, assignedByUid:state.profile.uid,
+    status:"pending",
+    createdAt:new Date().toISOString(),
+    confirmedAt:"",
+  };
+  await fbSave("tasks", task);
+  await pushNotification(emp.uid,"task_assigned","📋 New Task Assigned",
+    `You have been assigned a task: "${title}" — by ${myName}`, tid);
+  const emailed=await _sendTaskEmail(emp.email,
+    `📋 New Task Assigned — ${title}`,
+    `Hello ${emp.name},\n\nYou have been assigned a new task in Girêk:\n\nTask: ${title}\nDescription: ${task.description}\n${task.clientName?`Client: ${task.clientName}\n`:""}Assigned by: ${myName}\n\nPlease open Girêk → My Tasks and confirm the task.\n\n— EJAF Technology · Girêk`);
+  closeAssignModal();
+  toast(emailed ? `✓ Assigned to ${emp.name} — notified + emailed` : `✓ Assigned to ${emp.name} — in-app notification sent`);
+  render();
+};
+
+// ── Employee confirms a task → notify + email the assigner ──
+window.confirmTask=async function(id){
+  const t=(state.tasks||[]).find(x=>x.id===id);
+  if(!t) return;
+  const uid=state.profile&&state.profile.uid;
+  if(t.assignedToUid!==uid) return toast("Only the assigned employee can confirm");
+  if(taskStatusOf(t)!=="pending") return;
+  try{
+    const{db,doc,updateDoc}=window.__fb;
+    // Acknowledged like every other write: offline, the confirmation waits in
+    // the local queue instead of holding the screen until a signal returns.
+    await _ackWrite(updateDoc(doc(db,"tasks",id),{status:"confirmed",confirmedAt:new Date().toISOString()}));
+  }catch(e){ return toast("Confirm failed: "+e.message); }
+  const myName=(state.profile&&(state.profile.name||state.profile.employeeName))||"";
+  await pushNotification(t.assignedByUid,"task_confirmed","✅ Task Confirmed",
+    `${myName} confirmed the task: "${t.title}"`, id);
+  const assigner=(state.users||[]).find(u=>u.id===t.assignedByUid);
+  if(assigner&&assigner.email){
+    await _sendTaskEmail(assigner.email,
+      `✅ Task Confirmed — ${t.title}`,
+      `Hello ${t.assignedBy},\n\n${myName} has CONFIRMED the task:\n\nTask: ${t.title}\n${t.clientName?`Client: ${t.clientName}\n`:""}\n— EJAF Technology · Girêk`);
+  }
+  toast("✓ Task confirmed");
+  render();
+};
+
+// ── Delete a task: only its assigner or an admin. Assigned employee is told. ──
+window.deleteTask=async function(id){
+  const t=(state.tasks||[]).find(x=>x.id===id);
+  if(!t) return;
+  const uid=state.profile&&state.profile.uid;
+  if(!(isAdmin()||t.assignedByUid===uid)) return toast("Only the assigner or an admin can delete this task");
+  if(!await uiConfirm(`Delete task "${t.title}"?`)) return;
+  await fbDelete("tasks", id);
+  const myName=(state.profile&&(state.profile.name||state.profile.employeeName))||"";
+  if(t.assignedToUid && t.assignedToUid!==uid){
+    await pushNotification(t.assignedToUid,"task_cancelled","🗑 Task Cancelled",
+      `The task "${t.title}" was cancelled by ${myName}`, "");
+  }
+  toast("✓ Task deleted");
+  render();
+};
+
+// ── Assignment info block shown on each client-request card (staff view) ──
+function miniAvatar(uid, nameFallback){
+  const u=(state.users||[]).find(x=>x.id===uid);
+  const nm=(u&&(u.employeeName||u.name||u.email))||nameFallback||"?";
+  const ph=u&&u.photoData;
+  if(ph) return `<img src="${ph}" alt="" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:-4px;margin-right:3px;border:1px solid var(--line)">`;
+  return `<span style="display:inline-flex;width:18px;height:18px;border-radius:50%;background:var(--navy);color:var(--gold);font-size:9px;font-weight:700;align-items:center;justify-content:center;vertical-align:-4px;margin-right:3px">${escapeHtml(nm.charAt(0).toUpperCase())}</span>`;
+}
+
+// ═══ TASK LIFECYCLE (v277) ═══════════════════════════════════════════════
+// A task used to stop at "confirmed": nobody could tell whether the work had
+// started or was finished. It now runs Pending → Confirmed → In progress →
+// Done. The assignee moves it on; the assigner or an admin may too, and may
+// reopen it. A visit logged against the task in the Daily Log moves it by
+// itself (dailyLinkSync, below).
+// v339: colours from the shared status set (statusStyle, 01-core.js).
+const TASK_FLOW = [
+  {v:"pending",     lb:"Awaiting confirm", ic:"\u23F3",       ...statusStyle("pending")},
+  {v:"confirmed",   lb:"Confirmed",        ic:"\u2705",       ...statusStyle("open")},
+  {v:"in_progress", lb:"In progress",      ic:"\u2699\uFE0F", ...statusStyle("progress")},
+  {v:"done",        lb:"Done",             ic:"\u{1F3C1}",    ...statusStyle("done")},
+].map(f => ({...f, bar:f.fg}));
+function taskStatusOf(t){
+  const s = String((t && t.status) || "pending");
+  return TASK_FLOW.some(x=>x.v===s) ? s : "pending";
+}
+function taskFlowOf(t){ const s = taskStatusOf(t); return TASK_FLOW.find(x=>x.v===s); }
+function taskStatusChip(t){
+  const f = taskFlowOf(t);
+  return `<span style="background:${f.bg};color:${f.fg};padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap">${f.ic} ${f.lb.toUpperCase()}</span>`;
+}
+// Who may move a task where. Only the person given the task accepts it;
+// starting, finishing and reopening are open to them, to whoever assigned it
+// and to an admin; only the assigner or an admin sends it back to the start.
+function taskCanMove(t, to){
+  const uid = state.profile && state.profile.uid;
+  const cur = taskStatusOf(t);
+  if(!t || to===cur || !TASK_FLOW.some(x=>x.v===to)) return false;
+  const assignee = !!uid && t.assignedToUid===uid;
+  const boss = isAdmin() || (!!uid && t.assignedByUid===uid);
+  if(to==="confirmed") return (assignee && cur==="pending") || (boss && cur!=="pending" && !!t.confirmedAt);
+  if(to==="pending")   return boss;
+  return assignee || boss;
+}
+async function taskSetStatus(id, to, opts){
+  const o = opts || {};
+  const t = (state.tasks||[]).find(x=>x.id===id);
+  if(!t) return false;
+  const cur = taskStatusOf(t);
+  if(to===cur) return true;
+  if(!o.auto && !taskCanMove(t, to)){ toast("\u26A0 You can't move this task there"); return false; }
+  // Accepting a task keeps its own flow: the assigner is told and e-mailed.
+  if(to==="confirmed" && cur==="pending" && !o.auto){ await confirmTask(id); return true; }
+  const now = new Date().toISOString();
+  const patch = {status:to, statusUpdatedAt:now, statusUpdatedBy:(state.profile&&state.profile.uid)||""};
+  if(to==="in_progress"){
+    if(!t.startedAt) patch.startedAt = o.at || now;
+    if(!t.confirmedAt) patch.confirmedAt = o.at || now;     // starting the work accepts it
+    if(t.doneAt) patch.doneAt = "";                          // reopened
+  }
+  if(to==="done"){
+    patch.doneAt = o.at || now;
+    if(!t.startedAt)   patch.startedAt   = o.startAt || o.at || now;
+    if(!t.confirmedAt) patch.confirmedAt = o.startAt || o.at || now;
+  }
+  if(to==="confirmed"){ patch.startedAt = ""; patch.doneAt = ""; if(!t.confirmedAt) patch.confirmedAt = now; }
+  if(to==="pending"){ patch.confirmedAt = ""; patch.startedAt = ""; patch.doneAt = ""; }
+  try{
+    const {db,doc,updateDoc} = window.__fb;
+    await _ackWrite(updateDoc(doc(db,"tasks",id), patch));
+  }catch(e){ toast("Task update failed: " + ((e&&e.message)||e)); return false; }
+  Object.assign(t, patch);                                   // the snapshot confirms it
+  const uid = state.profile && state.profile.uid;
+  const myName = (state.profile&&(state.profile.name||state.profile.employeeName))||"";
+  try{
+    if(to==="done" && t.assignedByUid && t.assignedByUid!==uid){
+      await pushNotification(t.assignedByUid,"task_done","\u{1F3C1} Task Done",
+        `${o.byName||myName} finished the task: "${t.title}"`, id);
+    } else if(to==="in_progress" && cur==="done" && t.assignedToUid && t.assignedToUid!==uid){
+      await pushNotification(t.assignedToUid,"task_reopened","\u21A9 Task Reopened",
+        `${myName} reopened the task: "${t.title}"`, id);
+    }
+  }catch(e){ console.error("task notification:", e); }
+  const f = TASK_FLOW.find(x=>x.v===to);
+  if(!o.quiet) toast(`${f.ic} ${t.title||"Task"} \u2192 ${f.lb}`);
+  if(!o.noRender) render();
+  return true;
+}
+window.taskMove   = (id,to)=>taskSetStatus(id,to);
+window.startTask  = (id)=>taskSetStatus(id,"in_progress");
+window.finishTask = (id)=>taskSetStatus(id,"done");
+window.reopenTask = (id)=>taskSetStatus(id,"in_progress");
+// Visits logged against a task, for the card: how much work it has had.
+function taskVisits(t){
+  return (state.daily||[]).filter(e=>e.taskId===t.id || (t.requestId && e.requestId===t.requestId && e.employee===t.assignedTo));
+}
+function taskAssignBlockHTML(r){
+  const t=(state.tasks||[]).find(x=>x.requestId===r.id);
+  if(t){
+    return `<div style="margin-top:8px;background:#F0F7F0;border:1px solid #C8E6C9;border-radius:8px;padding:7px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+      <span>👤 Assigned to <strong>${escapeHtml(t.assignedTo||"")}</strong> · by ${escapeHtml(t.assignedBy||"")}</span><span style="display:flex;gap:5px;align-items:center">${taskStatusChip(t)}${(isAdmin()||t.assignedByUid===(state.profile&&state.profile.uid))?`<button onclick="deleteTask('${t.id}')" title="Delete task" style="background:#FFEBEE;color:#C62828;border:none;width:22px;height:22px;border-radius:12px;font-weight:700;cursor:pointer;font-size:11px">${ICN.del}</button>`:""}</span></div>`;
+  }
+  if(canAssignTasks()){
+    return `<div style="margin-top:8px"><button onclick="openAssignTask('${r.id}')" style="background:#03308B;color:#C9A84C;border:none;padding:7px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer">👤 Assign Task</button></div>`;
+  }
+  return "";
+}
+
+// ── Admin: grant/revoke "can assign tasks" (Users tab toggle) ──
+window.toggleCanAssign=async function(userId){
+  if(!isAdmin()) return toast("Admin only");
+  const u=(state.users||[]).find(x=>x.id===userId); if(!u) return;
+  const nv=!u.canAssignTasks;
+  try{
+    const{db,doc,updateDoc}=window.__fb;
+    await updateDoc(doc(db,"users",userId),{canAssignTasks:nv});
+    toast(nv?"✓ Can now assign tasks":"Assign-tasks permission removed");
+  }catch(e){ toast("Failed: "+e.message); }
+};
+
+// ── Admin: grant/revoke "view reports" for an employee (Users tab toggle) ──
+window.toggleViewReports=async function(userId){
+  if(!isAdmin()) return toast("Admin only");
+  const u=(state.users||[]).find(x=>x.id===userId); if(!u) return;
+  const nv=!u.canViewReports;
+  try{
+    const{db,doc,updateDoc}=window.__fb;
+    await updateDoc(doc(db,"users",userId),{canViewReports:nv});
+    toast(nv?"✓ Employee can now view Reports":"Reports access removed");
+  }catch(e){ toast("Failed: "+e.message); }
+};
+
+// ── Admin: show/hide operational alerts on an employee's dashboard ──
+window.toggleOpsAlerts=async function(userId){
+  if(!isAdmin()) return toast("Admin only");
+  const u=(state.users||[]).find(x=>x.id===userId); if(!u) return;
+  const nv=!u.canOpsAlerts;
+  try{
+    const{db,doc,updateDoc}=window.__fb;
+    await updateDoc(doc(db,"users",userId),{canOpsAlerts:nv});
+    toast(nv?"✓ Ops alerts now shown for this employee":"Ops alerts hidden for this employee");
+  }catch(e){ toast("Failed: "+e.message); }
+};
+
+// ── My Tasks tab ──
+// v292: a task raised from a client request points at the request's device on its drawing
+function _taskDwChip(t){
+  try{
+    if(typeof dwDeviceChip!=="function") return "";
+    const rq = t.requestId ? (state.clientRequests||[]).find(r=>r.id===t.requestId) : null;
+    const ref = t.deviceSerial || (rq && rq.deviceSerial) || "";
+    return ref ? dwDeviceChip(ref) : "";
+  }catch(e){ return ""; }
+}
+function _taskCard(t, mineView){
+  const _st = taskStatusOf(t), _fl = taskFlowOf(t);
+  const _vs = taskVisits(t), _vh = _vs.reduce((a,e)=>a+Number(e.duration||0),0);
+  const _uid = state.profile && state.profile.uid;
+  const _boss = isAdmin() || t.assignedByUid===_uid;
+  const _b = (fn,lb,bg,fg,bd)=>`<button onclick="${fn}('${t.id}')" style="background:${bg};color:${fg};border:${bd||"none"};padding:8px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">${lb}</button>`;
+  const _life = [
+    (_st==="confirmed" && taskCanMove(t,"in_progress")) ? _b("startTask","\u25B6 Start","#E65100","#fff") : "",
+    ((_st==="in_progress" || (_st==="confirmed" && _boss && !mineView)) && taskCanMove(t,"done")) ? _b("finishTask","\u{1F3C1} Done","#1565C0","#fff") : "",
+    (_st==="done" && taskCanMove(t,"in_progress")) ? _b("reopenTask","\u21A9 Reopen","var(--card)","#1565C0","1px solid #90CAF9") : "",
+    (_st!=="done" && (mineView || isHR()) && typeof dailyStartFrom==="function") ? `<button onclick="dailyStartFrom({taskId:'${t.id}'})" title="Open the Daily Log with this task linked" style="background:#FFF8E1;color:#7F6000;border:1px solid #C9A84C;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">\u{1F527} Log visit</button>` : "",
+  ].join("");
+  return `<div class="card" style="border-left:4px solid ${_fl.bar};padding:12px 14px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+      <strong style="font-size:13px;color:#03308B">${escapeHtml(t.title||"")}</strong>
+      ${taskStatusChip(t)}
+    </div>
+    ${t.clientName
+      ? `<div style="font-size:11px;color:#6A1B9A;font-weight:700;margin-top:3px">🤝 ${escapeHtml(t.clientName)}${t.source==="request"?" · from client request":""}</div>`
+      : (t.source==="manual" ? `<div style="font-size:10px;color:#888;margin-top:3px">✍️ Manual task</div>` : "")}
+    <div style="font-size:12px;color:#333;margin-top:6px;line-height:1.6;background:#F8FAFF;border:1px solid #E3ECF7;border-radius:8px;padding:8px 10px">${escapeHtml(t.description||"")}</div>
+    ${_taskDwChip(t)}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px">
+      <span style="font-size:10px;color:#666">${mineView
+        ? `${miniAvatar(t.assignedByUid,t.assignedBy)} By: <strong>${escapeHtml(t.assignedBy||"")}</strong>`
+        : `${miniAvatar(t.assignedToUid,t.assignedTo)} To: <strong>${escapeHtml(t.assignedTo||"")}</strong>`} · 📅 ${escapeHtml(fmtDate((t.createdAt||"").slice(0,10)))}${(_st!=="pending"&&t.confirmedAt)?` · ✅ ${escapeHtml(fmtLastSeen(t.confirmedAt)||"")}`:""}${(_st!=="pending"&&_st!=="confirmed"&&t.startedAt)?` · \u25B6 ${escapeHtml(fmtDate(String(t.startedAt).slice(0,10)))}`:""}${(_st==="done"&&t.doneAt)?` · \u{1F3C1} ${escapeHtml(fmtDate(String(t.doneAt).slice(0,10)))}`:""}${_vs.length?` · \u{1F527} ${_vs.length} visit${_vs.length>1?"s":""} \u00B7 ${escapeHtml(fmtHM(_vh))}`:""}</span>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+        ${(mineView&&t.status==="pending")?`<button onclick="confirmTask('${t.id}')" style="background:#2E7D32;color:#fff;border:none;padding:8px 18px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">✅ Confirm</button>`:""}
+        ${_life}
+        ${(isAdmin()||t.assignedByUid===(state.profile&&state.profile.uid))?`<button onclick="deleteTask('${t.id}')" title="Delete task" style="background:#FFEBEE;color:#C62828;border:1px solid #EF9A9A;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">${ICN.del}</button>`:""}
+      </div>
+    </div>
+  </div>`;
+}
+function renderMyTasks(){
+  const uid=state.profile&&state.profile.uid;
+  const byDate=(a,b)=>(b.createdAt||"").localeCompare(a.createdAt||"");
+  const _openFirst=(a,b)=>((taskStatusOf(a)==="done")-(taskStatusOf(b)==="done")) || byDate(a,b);
+  const mine=(state.tasks||[]).filter(t=>t.assignedToUid===uid).sort(_openFirst);
+  const pend=mine.filter(t=>t.status==="pending").length;
+  const canAsg=canAssignTasks();
+  const byMe=canAsg?(state.tasks||[]).filter(t=>t.assignedByUid===uid).sort(_openFirst):[];
+  const runMine=mine.filter(t=>taskStatusOf(t)==="in_progress").length;
+  const pendBy=byMe.filter(t=>t.status==="pending").length;
+  const mv=canAsg?(window._myTasksView||"inbox"):"inbox";
+  let h=`<div class="card" style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:14px 16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div><strong style="font-size:14px">📋 My Tasks</strong>
+        <div style="font-size:11px;opacity:0.85;margin-top:2px">${mv==="assigned"
+          ? `${byMe.length} assigned by you${pendBy?` · ${pendBy} awaiting confirmation`:""}`
+          : `${mine.length} task(s)${pend?` · ${pend} awaiting your confirmation`:""}${runMine?` · ${runMine} in progress`:""}`}</div></div>
+      ${canAsg?`<button onclick="openAssignTask('')" style="background:#C9A84C;color:#03308B;border:none;padding:9px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">➕ New Task</button>`:""}
+    </div></div>`;
+  if(canAsg) h += _pills('_myTasksView',[{id:"inbox",ic:"📥",lb:`Inbox${pend?` (${pend})`:""}`},{id:"assigned",ic:"📤",lb:`Assigned by Me${pendBy?` (${pendBy})`:""}`}]);
+  if(mv==="inbox"){
+    h += mine.length ? mine.map(t=>_taskCard(t,true)).join("") : `<div class="card"><div class="empty empty2"><span class="e-ic">✅</span><div class="e-t">Nothing assigned to you</div><div class="e-m">New task assignments will land here — with a bell notification</div></div></div>`;
+  } else {
+    h += byMe.length ? byMe.map(t=>_taskCard(t,false)).join("") : `<div class="card"><div class="empty">You haven't assigned any tasks yet</div></div>`;
+  }
+  return h;
+}
+// ── SLA chip: live countdown / breach / met-badge for a request ──
+// The countdown / verdict chip comes from the one SLA engine in 01-core.js
+// (v276), so this card, the bell, the Executive view and the Handover dossier
+// always agree — and a project's own contract terms are honoured here too.
+function slaChip(r){
+  try{ return (typeof slaChipHTML==="function") ? slaChipHTML(r) : ""; }catch(e){ return ""; }
+}
+function renderRequests(){
+  // CLIENT VIEW: submit + track own requests
+  if(isClient()){
+    const c = getMyClientRecord();
+    if(!c) return `<div class="card"><div class="empty">Account not linked to a client</div></div>`;
+    if(!requestForm) requestForm={title:"",description:"",project:(c.projects||[])[0]||"",projectCode:"",area:"",site:"",deviceSerial:""};
+    const perms = getClientPermissions(c.id);
+    const myReqs = (state.clientRequests||[])
+      .filter(r=>r.clientId===c.id)
+      .sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+
+    // Cascading detail pickers (only when admin enabled Project Details)
+    let detailFields = "";
+    if(perms.projectDetails){
+      const proj = (state.projects||[]).find(p=>p.name===requestForm.project);
+      const pCodes = proj ? (proj.codes||[]) : [];   // projects store an ARRAY of codes
+      const areas = proj ? (proj.areas||[]) : [];
+      const areaObj = areas.find(a=>a.name===requestForm.area);
+      const sites = areaObj ? (areaObj.sites||[]).filter(s=>s.active!==false) : [];
+      const devices = (state.devices||[]).filter(d=>
+        d.project===requestForm.project &&
+        (!requestForm.area || d.area===requestForm.area) &&
+        (!requestForm.site || d.site===requestForm.site)
+      );
+      detailFields = `
+        <div class="field"><label>🔌 Project Code</label>
+          ${pCodes.length
+            ? `<select onchange="window.requestForm.projectCode=this.value">
+                <option value="">${pCodes.length>1?"— Select —":"— Optional —"}</option>
+                ${pCodes.map(code=>`<option value="${escapeHtml(code)}" ${code===requestForm.projectCode?"selected":""}>${escapeHtml(code)}</option>`).join("")}
+              </select>`
+            : `<input value="" disabled placeholder="No codes for this project" style="background:#F5F7FA;color:#999">`}
+        </div>
+        <div class="field"><label>🗺️ Area</label>
+          <select onchange="window.requestForm.area=this.value;window.requestForm.site='';window.requestForm.deviceSerial='';render()">
+            <option value="">— Optional —</option>
+            ${areas.map(a=>`<option value="${escapeHtml(a.name)}" ${a.name===requestForm.area?"selected":""}>${escapeHtml(a.name)}</option>`).join("")}
+          </select></div>
+        <div class="field"><label>📍 Site</label>
+          <select onchange="window.requestForm.site=this.value;window.requestForm.deviceSerial='';render()" ${!requestForm.area?"disabled":""}>
+            <option value="">${requestForm.area?"— Optional —":"Pick area first"}</option>
+            ${sites.map(s=>`<option value="${escapeHtml(s.name)}" ${s.name===requestForm.site?"selected":""}>${escapeHtml(s.name)}</option>`).join("")}
+          </select></div>
+        <div class="field"><label>📟 Device</label>
+          <select onchange="window.requestForm.deviceSerial=this.value">
+            <option value="">— Optional —</option>
+            ${devices.map(d=>{const lbl=[d.deviceName||d.model||"Device",d.serialNumber?`SN:${d.serialNumber}`:"",d.site||""].filter(Boolean).join(" · ");const val=d.serialNumber||("id:"+d.id);return `<option value="${escapeHtml(val)}" ${val===requestForm.deviceSerial?"selected":""}>${escapeHtml(lbl)}</option>`;}).join("")}
+          </select></div>`;
+    }
+
+    return `<div class="card" style="border-left:4px solid #C9A84C">
+      <div class="card-title">📨 Request New Task</div>
+      <div class="form-grid">
+        <div class="field full"><label>Task Title <span class="req">*</span></label>
+          <input value="${escapeHtml(requestForm.title||"")}" oninput="window.requestForm.title=this.value" placeholder="e.g., Install additional camera at gate 3"></div>
+        <div class="field ${perms.projectDetails?"":"full"}"><label>Project</label>
+          <select onchange="window.requestForm.project=this.value;window.requestForm.projectCode='';window.requestForm.area='';window.requestForm.site='';window.requestForm.deviceSerial='';${perms.projectDetails?"render()":""}">
+            ${(c.projects||[]).map(p=>`<option value="${escapeHtml(p)}" ${p===requestForm.project?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+          </select></div>
+        ${detailFields}
+        <div class="field full"><label>Description <span class="req">*</span></label>
+          <textarea rows="3" oninput="window.requestForm.description=this.value" placeholder="Describe what you need...">${escapeHtml(requestForm.description||"")}</textarea></div>
+      </div>
+      <button class="btn btn-primary" style="margin-top:10px" onclick="submitClientRequest()">📨 Submit Request</button>
+    </div>
+
+    <div class="card">
+      <div class="filter-row"><span class="card-title" style="margin:0">My Requests</span><span class="count-pill">${myReqs.length}</span></div>
+      ${myReqs.length===0?`<div class="empty empty2"><span class="e-ic">📨</span><div class="e-t">No requests yet</div><div class="e-m">Submit your first request above — we track it against our SLA</div></div>`:
+      `<div style="display:flex;flex-direction:column;gap:8px">
+        ${myReqs.map(r=>`<div style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(r.status)};border-radius:8px;padding:12px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+            <div style="flex:1;min-width:180px">
+              <div style="font-weight:700;font-size:14px;color:#1A202C">${escapeHtml(r.title)}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(r.project||"")} · ${fmtDate((r.createdAt||"").slice(0,10))}</div>
+              ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:#03308B;margin-top:3px">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
+              <div style="font-size:12px;color:#555;margin-top:6px;line-height:1.5">${escapeHtml(r.description||"")}</div>
+              ${reqVisitLine(r, false)}
+            </div>
+            ${reqStatusBadge(r.status)} ${slaChip(r)}
+          </div>
+        </div>`).join("")}
+      </div>`}
+    </div>`;
+  }
+
+  // ADMIN/HR/SUPPORT VIEW: manage all requests
+  if(!canSeeReports()) return `<div class="card"><div class="empty">Access denied</div></div>`;
+  const reqs = (state.clientRequests||[]).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+  const newCount = reqs.filter(r=>r.status==="new"||r.status===reqInitialStatus()).length;
+
+  const _sla=getSLA();
+  return `${renderDeviceSuggestionsAdmin()}${isAdmin()?`<div class="card" style="border-left:4px solid #C9A84C">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <span style="font-size:14px;font-weight:700;color:var(--text)">⏱ Service-Level Targets (SLA)</span>
+      <span style="font-size:10px;color:var(--muted)">— your time promise to clients</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px">
+      <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+        <div style="font-weight:700;font-size:12px;color:#1565C0">🫱 First Response</div>
+        <div style="font-size:10px;color:var(--muted);margin:3px 0 8px;line-height:1.45">Max time to REACT to a new request: its status leaves "New", or an engineer is assigned to it. Answers the client's "did they even see it?"</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="number" min="1" value="${_sla.responseHrs}" style="width:76px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-weight:700;font-size:14px" onchange="saveSLA('responseHrs',this.value)">
+          <span style="font-size:12px;font-weight:700">hours</span>
+          <span style="font-size:10px;color:var(--muted)">≈ ${(Math.round(_sla.responseHrs/24*10)/10)} day(s)</span>
+        </div>
+      </div>
+      <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+        <div style="font-weight:700;font-size:12px;color:#2E7D32">🏁 Completion</div>
+        <div style="font-size:10px;color:var(--muted);margin:3px 0 8px;line-height:1.45">Max time to fully CLOSE the request (status becomes Completed). Your delivery promise.</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="number" min="1" value="${_sla.completeHrs}" style="width:76px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-weight:700;font-size:14px" onchange="saveSLA('completeHrs',this.value)">
+          <span style="font-size:12px;font-weight:700">hours</span>
+          <span style="font-size:10px;color:var(--muted)">≈ ${(Math.round(_sla.completeHrs/24*10)/10)} day(s)</span>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:10px;padding:8px 12px;background:var(--line);border-radius:8px;font-size:10px;color:var(--muted);line-height:1.5">
+      ⚙️ Both timers start when a request is created. A project's own contract terms (Database → Projects) replace these two numbers for that project's requests. Every request card shows a live countdown chip: 🔵 on time → 🟠 &lt;25% left → 🔴 breached — and freezes on ✔/✖ when closed. Breaches also ring the 🔔 bell, and monthly compliance % appears in Analytics.
+    </div>
+  </div>`:''}<div class="card">
+    <div class="filter-row">
+      <span class="card-title" style="margin:0">📨 Client Task Requests</span>
+      <span class="count-pill">${reqs.length}</span>
+      ${newCount?`<span style="background:#C62828;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${newCount} NEW</span>`:""}
+    </div>
+    ${reqs.length===0?`<div class="empty">No client requests yet</div>`:
+    `<div style="display:flex;flex-direction:column;gap:10px">
+      ${listSlice("requests",reqs).map(r=>{
+        const client = (state.clients||[]).find(c=>c.id===r.clientId);
+        return `<div id="rq_${escapeHtml(r.id)}" style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(r.status)};border-radius:12px;padding:14px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+            <div style="flex:1;min-width:200px">
+              <div style="font-weight:700;font-size:14px;color:#1A202C">${escapeHtml(r.title)}</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:3px">
+                🏢 ${escapeHtml(client?.name||"Unknown client")} · 📁 ${escapeHtml(r.project||"—")} · ${fmtDate((r.createdAt||"").slice(0,10))}
+              </div>
+              ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:#03308B;margin-top:3px;font-weight:600">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
+              ${r.deviceSerial&&typeof dwDeviceChip==="function"?dwDeviceChip(r.deviceSerial):""}
+              <div style="font-size:13px;color:#444;margin-top:8px;line-height:1.6">${escapeHtml(r.description||"")}</div>
+              ${taskAssignBlockHTML(r)}
+              ${reqVisitLine(r, true)}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+              ${reqStatusBadge(r.status)} ${slaChip(r)}
+              ${isAdmin()||isHR()?`<select onchange="updateRequestStatus('${r.id}',this.value)" style="padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:600">
+                ${(()=>{const opts=getReqStatusList();const has=opts.some(o=>o.value===r.status);const all=has?opts:[{value:r.status,label:prettyStatus(r.status)},...opts];return all.map(o=>`<option value="${escapeHtml(o.value)}" ${r.status===o.value?"selected":""}>${escapeHtml(o.label)}</option>`).join("");})()}
+              </select>`:""}
+              ${isAdmin()?`<button class="btn btn-sm btn-danger" onclick="delRequest('${r.id}')">${ICN.del}</button>`:""}
+              ${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700" onclick='openWaShare(${escapeHtml(JSON.stringify({employee:r.clientName,project:r.project,date:(r.createdAt||"").slice(0,10),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#03308B;color:white;border:none;font-weight:700" onclick='openEmailShare(${escapeHtml(JSON.stringify({employee:r.clientName,project:r.project,date:(r.createdAt||"").slice(0,10),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📧</button>`:""}
+            </div>
+          </div>
+        </div>`;
+      }).join("")}
+    </div>${listMoreBar("requests",reqs.length)}`}
+  </div>`;
+}
+
+// The work done on a request (v277): visits logged against it, and when an
+// engineer first arrived. A client sees the arrival only; staff see the work.
+let _reqVisMemo = null;
+function _reqVisitIdx(){
+  const src = state.daily || [];
+  if(_reqVisMemo && _reqVisMemo.src === src) return _reqVisMemo.idx;
+  const idx = Object.create(null);
+  src.forEach(e => { if(e && e.requestId) (idx[e.requestId] = idx[e.requestId] || []).push(e); });
+  _reqVisMemo = {src, idx};
+  return idx;
+}
+function reqVisitLine(r, staff){
+  if(!r) return "";
+  const arr = r.arrivedAt ? new Date(r.arrivedAt) : null;
+  const okArr = arr && !isNaN(arr.getTime());
+  const at = okArr ? `${fmtDate(r.arrivedAt.slice(0,10))} ${String(arr.getHours()).padStart(2,"0")}:${String(arr.getMinutes()).padStart(2,"0")}` : "";
+  if(!staff) return okArr ? `<div style="margin-top:6px;font-size:11px;color:var(--ok);font-weight:700">\u{1F697} Engineer on site ${escapeHtml(at)}</div>` : "";
+  const vs = _reqVisitIdx()[r.id] || [];
+  if(!vs.length && !okArr) return "";
+  const h = vs.reduce((a,e)=>a+Number(e.duration||0),0);
+  const who = [...new Set(vs.map(e=>e.employee).filter(Boolean))];
+  return `<div style="margin-top:6px;font-size:11px;color:var(--muted)">\u{1F527} ${vs.length} visit${vs.length===1?"":"s"}${h?` \u00B7 ${escapeHtml(fmtHM(h))}`:""}${who.length?` \u00B7 ${escapeHtml(who.join(", "))}`:""}${okArr?` \u00B7 first on site ${escapeHtml(at)}`:""}</div>`;
+}
+// v339: the shared status set; a custom admin-defined status gets the kind
+// its name reads as (statusKind), open when it names none.
+function reqStatusColor(s){ return statusColor(statusKind(s)); }
+function prettyStatus(s){ return String(s||"").replace(/_/g," ").replace(/\b\w/g,c=>c.toUpperCase()); }
+// Custom request-status options (Technical Classifications → Client Request Entry).
+// Empty list → the built-in trio. Old requests keep their status even if removed (Choice 1).
+function getReqStatusList(){
+  const custom=(state.requestStatuses||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(x=>x.name).filter(Boolean);
+  if(custom.length) return custom.map(n=>({value:n,label:n}));
+  return [{value:"new",label:"🆕 New"},{value:"in_progress",label:"⚙️ In Progress"},{value:"completed",label:"✅ Completed"}];
+}
+function reqInitialStatus(){ return getReqStatusList()[0].value; }
+function getProjStatusList(){
+  const custom=(state.projectStatuses||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0)).map(x=>x.name).filter(Boolean);
+  return custom.length?custom:["Active","On Hold","Completed"];
+}
+function reqStatusBadge(s){
+  const lb = {new:"🆕 NEW", in_progress:"⚙️ IN PROGRESS", completed:"✅ COMPLETED"}[s] || `📌 ${escapeHtml(prettyStatus(s)).toUpperCase()}`;
+  return `<span style="background:${statusBg(statusKind(s))};color:${statusColor(statusKind(s))};padding:4px 12px;border-radius:12px;font-size:11px;font-weight:700;white-space:nowrap">${lb}</span>`;
+}
+
+async function submitClientRequest(){
+  const c = getMyClientRecord();
+  if(!c) return toast("Account not linked to a client");
+  const title=(requestForm.title||"").trim();
+  const desc=(requestForm.description||"").trim();
+  if(!title) return toast("Task title is required");
+  if(!desc) return toast("Description is required");
+  const savedRequest = {
+    clientId: c.id,
+    clientName: c.name,
+    project: requestForm.project||"",
+    projectCode: requestForm.projectCode||"",
+    area: requestForm.area||"",
+    site: requestForm.site||"",
+    deviceSerial: requestForm.deviceSerial||"",
+    title, description: desc,
+    status: reqInitialStatus(),
+    createdAt: new Date().toISOString(),
+  };
+  await fbSave("clientRequests",{
+    id: undefined,
+    ..._withoutId(savedRequest),
+    createdBy: state.profile.uid,
+  });
+  requestForm=null;
+  toast("Request submitted ✓ — our team will review it");
+  // Bell 🔔 notification to everyone who can access the Requests tab.
+  notifyRequestStaff(savedRequest);
+  // Auto-email the admin-specified recipients about this new request.
+  autoSendRequestEmail(savedRequest);
+}
+
+// Fan-out an in-app bell 🔔 notification about a NEW client request to all
+// staff roles that can open the Requests tab (admin / owner / hr / support).
+async function notifyRequestStaff(req){
+  try{
+    const staff=(state.users||[]).filter(u=>["admin","owner","hr","support"].includes((u.role||"").toLowerCase()));
+    const me=state.profile&&state.profile.uid;
+    for(const s of staff){
+      if(s.id===me) continue;
+      await pushNotification(s.id,"new_request","📨 New Client Request",
+        `${req.clientName||"A client"} submitted: "${req.title}"${req.project?` — ${req.project}`:""}`, "");
+    }
+  }catch(e){ console.error("notifyRequestStaff:", e); }
+}
+
+// Silent auto-email for a NEW client request → goes to the request-notification
+// recipients the admin configured (falls back to the main email recipients).
+async function autoSendRequestEmail(req){
+  const s = emailGetSettings();
+  if(!s.enabled) return;                                    // master off
+  if(!(s.triggers||[]).includes("clientRequests")) return;  // trigger off
+  if(!s.serviceId || !s.templateId || !s.publicKey) return; // not configured
+  if(typeof emailjs === "undefined") return;
+  // Use dedicated request recipients if set, else fall back to all email recipients
+  let recipients = [];
+  const reqList = s.requestRecipients || [];
+  if(reqList.length > 0){
+    recipients = reqList.filter(e=>e && e.includes("@")).map(e=>({name:e, email:e}));
+  } else {
+    recipients = resolveEmailRecipients();
+  }
+  if(recipients.length === 0) return;
+  const detailLine = [req.projectCode&&`Code: ${req.projectCode}`, req.area&&`Area: ${req.area}`, req.site&&`Site: ${req.site}`, req.deviceSerial&&`Device: ${req.deviceSerial}`].filter(Boolean).join("\n");
+  const body =
+    `🔔 New Client Request\n\n` +
+    `Client: ${req.clientName||"—"}\n` +
+    `Project: ${req.project||"—"}\n` +
+    (detailLine?detailLine+"\n":"") +
+    `Title: ${req.title||"—"}\n` +
+    `Description: ${req.description||"—"}\n` +
+    `Submitted: ${fmtDate((req.createdAt||"").slice(0,10))}`;
+  try{
+    if(typeof emailjs==="undefined") await loadLib("emailjs");
+    emailjs.init({publicKey:s.publicKey});
+    let sent = 0;
+    for(const r of recipients){
+      await emailjs.send(s.serviceId, s.templateId, {
+        subject: (s.subject||"EJAF Operations") + " — New Client Request",
+        message: body,
+        to_email: r.email,
+      });
+      sent++;
+    }
+    toast(`📧 Request notification sent to ${sent} recipient${sent>1?'s':''}`);
+  }catch(e){
+    toast("Request email failed: " + (e.text||e.message||"check setup"));
+  }
+}
+window.autoSendRequestEmail = autoSendRequestEmail;
+async function updateRequestStatus(id, status){
+  if(!isAdmin() && !isHR()) return toast("Not allowed");
+  const r=(state.clientRequests||[]).find(x=>x.id===id);
+  if(!r) return;
+  const patch={...r, id, status, statusUpdatedAt:new Date().toISOString(), statusUpdatedBy:state.profile.uid};
+  // SLA milestones (stamped once)
+  const _init=(typeof reqInitialStatus==="function")?reqInitialStatus():"new";
+  if(!r.respondedAt && (r.status||_init)===_init && status!==_init) patch.respondedAt=new Date().toISOString();
+  if(REQ_FINAL_RE.test(status||"") && !r.completedAt) patch.completedAt=new Date().toISOString();
+  await fbSave("clientRequests",patch);
+  toast(`Status → ${status.replace("_"," ")} ✓`);
+}
+async function delRequest(id){
+  if(!isAdmin()) return;
+  if(!await uiConfirm("Delete this request?"))return;
+  await fbDelete("clientRequests",id);
+  toast("Request deleted");
+}
+Object.assign(window,{submitClientRequest,updateRequestStatus,delRequest});
+
+// ═══ A VISIT MOVES ITS REQUEST AND ITS TASK ON (v277) ════════════════════
+// A Daily Log entry may name the client request or the task it served. When
+// it is saved:
+//   • the request records when the engineer ARRIVED (the visit's start, or
+//     the moment "Start" was tapped) — the SLA response counts from there;
+//   • a request still in its first status moves to the working status;
+//   • a visit that closes the job (Resolved / Closed / Done) completes the
+//     request, timed at the visit's end;
+//   • the task moves to In progress, or to Done on a closing visit.
+// Moves only go forward. A closed or cancelled request, or a finished task,
+// is never reopened by a visit, and cancelling one's own work never cancels
+// the client's request. Status lists are the company's own (Technical
+// Classifications); the built-in New / In Progress / Completed otherwise.
+function _visitAt(date, hm, nextDay){
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hm||""));
+  if(!date || !m) return null;
+  const d = new Date(`${date}T${m[1].padStart(2,"0")}:${m[2]}:00`);
+  if(isNaN(d.getTime())) return null;
+  if(nextDay) d.setDate(d.getDate()+1);
+  return d;
+}
+function _ymdLocal(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+// When the engineer arrived / left. A tapped stamp wins while it still
+// belongs to the entry's own day; otherwise the typed start / end time.
+function visitArrival(rec){
+  if(!rec) return null;
+  if(rec.arrivedAt){ const d = new Date(rec.arrivedAt); if(!isNaN(d.getTime()) && _ymdLocal(d)===rec.date) return d; }
+  return _visitAt(rec.date, rec.start, false);
+}
+function visitFinish(rec){
+  if(!rec) return null;
+  if(rec.finishedAt){
+    const d = new Date(rec.finishedAt);
+    if(!isNaN(d.getTime()) && (_ymdLocal(d)===rec.date || _ymdLocal(d)===_dateAdd(rec.date,1))) return d;
+  }
+  return _visitAt(rec.date, rec.end, isOvernight(rec));
+}
+function _reqWorkingStatus(){
+  const init = reqInitialStatus();
+  const mid = getReqStatusList().map(x=>x.value).filter(v=>v!==init && !REQ_FINAL_RE.test(v));
+  return mid.find(v=>/progress|work|start|ongoing|on.?site/i.test(v)) || mid[0] || null;
+}
+function _reqDoneStatus(){
+  return getReqStatusList().map(x=>x.value).find(v=>REQ_FINAL_RE.test(v) && !REQ_VOID_RE.test(v)) || null;
+}
+function _visitCloses(rec){
+  const s = String((rec && rec.taskStatus) || "");
+  return isClosedStatus(s) && !/cancel/i.test(s);
+}
+async function reqSyncFromVisits(reqId, first, last){
+  const r = (state.clientRequests||[]).find(x=>x.id===reqId);
+  if(!r) return null;
+  const init = reqInitialStatus();
+  const cur = String(r.status || init);
+  if(REQ_FINAL_RE.test(cur)) return null;                // closed or void: left alone
+  const created = Date.parse(r.createdAt || "");
+  const now = Date.now();
+  const patch = {};
+  const arr = visitArrival(first);
+  if(!r.arrivedAt && arr && (isNaN(created) || arr.getTime() >= created) && arr.getTime() <= now + 5*60000)
+    patch.arrivedAt = arr.toISOString();
+  const to = _visitCloses(last) ? _reqDoneStatus() : (cur===init ? _reqWorkingStatus() : null);
+  if(to && to !== cur){
+    const stamp = new Date().toISOString();
+    patch.status = to; patch.statusUpdatedAt = stamp; patch.statusVia = "visit";
+    patch.statusUpdatedBy = (state.profile && state.profile.uid) || "";
+    if(!r.respondedAt && cur === init) patch.respondedAt = stamp;
+    if(REQ_FINAL_RE.test(to) && !r.completedAt){
+      const fin = visitFinish(last);
+      let at = fin ? fin.getTime() : now;
+      if(at > now) at = now;
+      if(!isNaN(created) && at < created) at = now;
+      patch.completedAt = new Date(at).toISOString();
+    }
+  }
+  if(!Object.keys(patch).length) return null;
+  try{
+    const {db,doc,updateDoc} = window.__fb;
+    await _ackWrite(updateDoc(doc(db,"clientRequests",reqId), patch));
+  }catch(e){ console.error("request sync:", e); return null; }
+  Object.assign(r, patch);                               // the snapshot confirms it
+  return patch.status || (patch.arrivedAt ? "arrived" : null);
+}
+async function taskSyncFromVisits(taskId, first, last){
+  const t = (state.tasks||[]).find(x=>x.id===taskId);
+  if(!t) return null;
+  const cur = taskStatusOf(t);
+  if(cur === "done") return null;
+  const now = Date.now();
+  const iso = d => d ? new Date(Math.min(d.getTime(), now)).toISOString() : undefined;
+  const by = (first && first.employee) || "";
+  if(_visitCloses(last)){
+    const ok = await taskSetStatus(taskId, "done", {auto:true, quiet:true, noRender:true,
+      at:iso(visitFinish(last)), startAt:iso(visitArrival(first)), byName:by});
+    return ok ? "done" : null;
+  }
+  if(cur === "pending" || cur === "confirmed"){
+    const ok = await taskSetStatus(taskId, "in_progress", {auto:true, quiet:true, noRender:true,
+      at:iso(visitArrival(first)), byName:by});
+    return ok ? "in_progress" : null;
+  }
+  return null;
+}
+// Called after any Daily Log save with the records just written (one, or the
+// pieces of a split entry). Never throws: the entry is already safe.
+async function dailyLinkSync(records){
+  const recs = (records||[]).filter(r => r && (r.requestId || r.taskId));
+  if(!recs.length) return;
+  const ord = r => `${r.date||""} ${r.start||""}`;
+  const groupBy = key => { const m = {}; recs.forEach(r=>{ const k = r[key]; if(k) (m[k] = m[k] || []).push(r); }); return m; };
+  const said = [];
+  try{
+    const byReq = groupBy("requestId");
+    for(const id of Object.keys(byReq)){
+      const l = byReq[id].slice().sort((a,b)=>ord(a).localeCompare(ord(b)));
+      const res = await reqSyncFromVisits(id, l[0], l[l.length-1]);
+      if(res && res !== "arrived") said.push("request \u2192 " + prettyStatus(res));
+    }
+    const byTask = groupBy("taskId");
+    for(const id of Object.keys(byTask)){
+      const l = byTask[id].slice().sort((a,b)=>ord(a).localeCompare(ord(b)));
+      const res = await taskSyncFromVisits(id, l[0], l[l.length-1]);
+      if(res) said.push("task \u2192 " + ((TASK_FLOW.find(x=>x.v===res)||{}).lb || res));
+    }
+  }catch(e){ console.error("dailyLinkSync:", e); }
+  if(said.length){
+    setTimeout(()=>toast("\u{1F517} " + said.join(" \u00B7 ")), 1900);
+    try{ render(); }catch(e){}
+  }
+}
+Object.assign(window,{TASK_FLOW, taskStatusOf, taskFlowOf, taskCanMove, taskSetStatus, taskVisits,
+  visitArrival, visitFinish, reqSyncFromVisits, taskSyncFromVisits, dailyLinkSync,
+  _reqWorkingStatus, _reqDoneStatus});
+Object.defineProperty(window,'requestForm',{get:()=>requestForm,set:v=>requestForm=v,configurable:true});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CASCADE RENAME — Projects, Departments, Locations (Admin)
+// ═══════════════════════════════════════════════════════════════════════
+async function cascadeRenameProject(oldName, newName){
+  const {db, doc, updateDoc} = window.__fb;
+  let synced=0;
+  // daily, overtime, travel records
+  for(const [col, rows] of [["daily",state.daily],["overtime",state.overtime],["travel",state.travel]]){
+    for(const r of rows){
+      if(r.project===oldName){ await updateDoc(doc(db,col,r.id),{project:newName}); synced++; }
+    }
+  }
+  // clients' project lists
+  for(const c of (state.clients||[])){
+    if((c.projects||[]).includes(oldName)){
+      const np=(c.projects||[]).map(p=>p===oldName?newName:p);
+      await updateDoc(doc(db,"clients",c.id),{projects:np}); synced++;
+    }
+  }
+  // client requests
+  for(const r of (state.clientRequests||[])){
+    if(r.project===oldName){ await updateDoc(doc(db,"clientRequests",r.id),{project:newName}); synced++; }
+  }
+  return synced;
+}
+async function cascadeRenameDepartment(oldName, newName){
+  const {db, doc, updateDoc} = window.__fb;
+  let synced=0;
+  for(const [col, rows] of [["daily",state.daily],["overtime",state.overtime],["travel",state.travel]]){
+    for(const r of rows){
+      if(r.dept===oldName){ await updateDoc(doc(db,col,r.id),{dept:newName}); synced++; }
+    }
+  }
+  // projects that belong to this department
+  for(const p of state.projects){
+    if(p.dept===oldName){ await updateDoc(doc(db,"projects",p.id),{dept:newName}); synced++; }
+  }
+  return synced;
+}
+async function cascadeRenameLocation(oldName, newName){
+  const {db, doc, updateDoc} = window.__fb;
+  let synced=0;
+  for(const [col, rows] of [["daily",state.daily],["overtime",state.overtime],["travel",state.travel]]){
+    for(const r of rows){
+      if(r.location===oldName){ await updateDoc(doc(db,col,r.id),{location:newName}); synced++; }
+    }
+  }
+  return synced;
+}
+window.cascadeRenameProject=cascadeRenameProject;
+window.cascadeRenameDepartment=cascadeRenameDepartment;
+window.cascadeRenameLocation=cascadeRenameLocation;
+
+// ═══ RENAME A PERSON (v290) ══════════════════════════════════════════════════════════
+// Girêk links a person to their records by name. Renaming them used to carry
+// only the Daily Log, Overtime, Travel and Leaves across; their advances,
+// expense reports, tasks, vehicle, evaluations, team (as a supervisor), entry
+// permissions and schedule, and their place on the dispatch board stayed with
+// the old name. Every place that holds the name is listed here once, so the
+// question shows exactly what will move and the rename moves all of it.
+const EMP_NAME_FIELDS = [
+  {col:"daily",          field:"employee",       lb:"Daily Log"},
+  {col:"overtime",       field:"employee",       lb:"Overtime"},
+  {col:"travel",         field:"employee",       lb:"Travel"},
+  {col:"leaves",         field:"employee",       lb:"Leaves"},
+  {col:"advances",       field:"employee",       lb:"Advances"},
+  {col:"expenseReports", field:"employee",       lb:"Expense reports"},
+  {col:"expenseReports", field:"manager",        lb:"Expense reports (as manager)"},
+  {col:"tasks",          field:"assignedTo",     lb:"Tasks"},
+  {col:"vehicles",       field:"driver",         lb:"Vehicles (as driver)"},
+  {col:"evaluations",    field:"employee",       lb:"Evaluations"},
+  {col:"evaluations",    field:"evaluator",      lb:"Evaluations (as evaluator)"},
+  {col:"evalSelf",       field:"employee",       lb:"Self-assessments"},
+  {col:"evalSelf",       field:"evaluator",      lb:"Self-assessments (as evaluator)"},
+  {col:"users",          field:"supervisorName", lb:"Team members (as supervisor)"}];
+const _empNm = v => String(v == null ? "" : v).trim();
+// What a rename of `oldName` would change: [{lb, n}] plus the two settings it
+// moves. Nothing is written.
+function employeeRenameImpact(oldName){
+  const o = _empNm(oldName);
+  const rows = [];
+  if(!o) return {rows, total:0, perms:false, dispatch:false};
+  EMP_NAME_FIELDS.forEach(f => {
+    const n = (state[f.col] || []).filter(r => r && r.id && _empNm(r[f.field]) === o).length;
+    if(n) rows.push({lb:f.lb, n});
+  });
+  const perms = (state.employeePermissions || []).some(x => x && (x.id === o || _empNm(x.employee) === o));
+  const d = (state.settingsDocs || []).find(x => x.id === "dispatch") || {};
+  const dispatch = Array.isArray(d.people) && d.people.some(x => _empNm(x) === o);
+  return {rows, total:rows.reduce((a, r) => a + r.n, 0) + (perms ? 1 : 0) + (dispatch ? 1 : 0), perms, dispatch};
+}
+// The question asked before a rename (it never says Delete: see uiConfirm).
+// mode "move" (v291): records left under a name nobody has, moved to a person.
+function employeeRenameMessage(oldName, newName, imp, mode){
+  const lines = imp.rows.map(r => `\u00b7 ${r.lb}: ${r.n}`);
+  if(imp.perms) lines.push("\u00b7 Entry permissions and own schedule");
+  if(imp.dispatch) lines.push("\u00b7 Place on the dispatch board");
+  const mine = employeeRenameImpact(newName);
+  const merge = mine.total ? `\n\n"${newName}" already has records of its own; these will join them.` : "";
+  if(mode === "move")
+    return `Move everything under "${oldName}" to "${newName}"?\n\nNothing is deleted \u2014 these will carry "${newName}":\n${lines.join("\n")}${merge}\n\nThere is no Undo.`;
+  return `Rename "${oldName}" \u2192 "${newName}"?\n\nEverything that carries the name moves to the new one \u2014 nothing is deleted:\n${lines.join("\n")}${merge}\n\nThere is no Undo; to go back, rename again.`;
+}
+// Moves every record and setting from oldName to newName. Returns how many
+// records were updated. Writes run a few at a time; a failure is reported and
+// the rest carry on, so a retry finishes the job (it only touches what still
+// carries the old name).
+async function cascadeRenameEmployee(oldName, newName){
+  const o = _empNm(oldName), nn = _empNm(newName);
+  if(!o || !nn || o === nn) return 0;
+  const {db, doc, updateDoc, setDoc, deleteDoc} = window.__fb;
+  const jobs = [];
+  EMP_NAME_FIELDS.forEach(f => (state[f.col] || []).forEach(r => {
+    if(r && r.id && _empNm(r[f.field]) === o) jobs.push({col:f.col, id:r.id, patch:{[f.field]:nn}, rec:r, field:f.field});
+  }));
+  let done = 0, failed = 0;
+  for(let i = 0; i < jobs.length; i += 15){
+    await Promise.all(jobs.slice(i, i + 15).map(async j => {
+      try{ await _ackWrite(updateDoc(doc(db, j.col, j.id), j.patch)); j.rec[j.field] = nn; done++; }
+      catch(e){ failed++; console.warn("rename", j.col, j.id, e); }
+    }));
+  }
+  // Entry permissions and the person's own schedule live in a document named
+  // after them: it moves to the new name (one already there is kept).
+  const pOld = (state.employeePermissions || []).find(x => x && (x.id === o || _empNm(x.employee) === o));
+  if(pOld){
+    const pNew = (state.employeePermissions || []).find(x => x && (x.id === nn || _empNm(x.employee) === nn));
+    try{
+      if(!pNew){
+        const {id:_pid, ...data} = pOld;
+        await _ackWrite(setDoc(doc(db, "employeePermissions", nn), {...data, employee:nn,
+          updatedBy:(state.profile && state.profile.uid) || "", updatedAt:new Date().toISOString()}));
+        // v296: by id — the live listener may already hold the new record
+        const _pn = {...data, id:nn, employee:nn}, _pl = state.employeePermissions = state.employeePermissions || [];
+        const _pi = _pl.findIndex(x => x && x.id === nn); if(_pi >= 0) _pl[_pi] = _pn; else _pl.push(_pn);
+      }
+      await _ackWrite(deleteDoc(doc(db, "employeePermissions", pOld.id)));
+      state.employeePermissions = state.employeePermissions.filter(x => x !== pOld);
+      done++;
+    }catch(e){ failed++; console.warn("rename permissions", e); }
+  }
+  // The people the dispatch board tracks.
+  const d = (state.settingsDocs || []).find(x => x.id === "dispatch");
+  if(d && Array.isArray(d.people) && d.people.some(x => _empNm(x) === o)){
+    const people = [...new Set(d.people.map(x => _empNm(x) === o ? nn : x))];
+    try{ await _ackWrite(updateDoc(doc(db, "settings", "dispatch"), {people})); d.people = people; done++; }
+    catch(e){ failed++; console.warn("rename dispatch", e); }
+  }
+  try{ if(typeof _empCache !== "undefined") _empCache = null; }catch(e){}
+  window._cascadeFailed = failed;   // v339: callers keep this warning on screen instead of a success toast
+  if(failed) toast(`\u26a0 ${failed} record(s) kept the old name \u2014 rename again to finish`);
+  return done;
+}
+// v291: a renamed person keeps the names they were known by, so a starter
+// name (EMPLOYEES_DEFAULT) they were renamed from never comes back as a
+// second person (see defaultNamesInUse in 01-core.js).
+function _withFormer(list, name){
+  const out = (Array.isArray(list) ? list : []).filter(Boolean);
+  const k = _nmKey(name);
+  if(k && !out.some(x => _nmKey(x) === k)) out.push(_empNm(name));
+  return out.slice(-10);
+}
+async function _rememberFormerName(person, former){
+  const p = _empNm(person), f = _empNm(former);
+  if(!p || !f || _nmKey(p) === _nmKey(f)) return;
+  const {db, doc, updateDoc} = window.__fb;
+  const tag = (state.nametagEmployees || []).find(e => _empNm(e.name) === p);
+  const acc = tag ? null : (state.users || []).find(u => _empNm(u.employeeName) === p);
+  const rec = tag || acc; if(!rec) return;
+  const formerNames = _withFormer(rec.formerNames, f);
+  try{ await _ackWrite(updateDoc(doc(db, tag ? "nametagEmployees" : "users", rec.id), {formerNames})); rec.formerNames = formerNames; }
+  catch(e){ console.warn("formerNames", e); }
+}
+// v291: names that entries carry but no account or nametag has — left
+// behind by a rename made before v290, or never set up as a person. Counted
+// on the person's own records (not where they appear as a manager, an
+// evaluator, a driver or an assignee).
+const _ORPHAN_FIELDS = [["daily","employee"],["overtime","employee"],["travel","employee"],["leaves","employee"],
+  ["advances","employee"],["expenseReports","employee"],["evaluations","employee"]];
+function orphanEmployeeNames(){
+  const known = new Set();
+  (state.nametagEmployees || []).forEach(e => { const k = _nmKey(e.name); if(k) known.add(k); });
+  (state.users || []).forEach(u => [u.employeeName, u.name].forEach(n => { const k = _nmKey(n); if(k) known.add(k); }));
+  const seen = new Set();
+  _ORPHAN_FIELDS.forEach(([c, f]) => (state[c] || []).forEach(r => { const n = _empNm(r && r[f]); if(n && !known.has(_nmKey(n))) seen.add(n); }));
+  (state.employeePermissions || []).forEach(x => { const n = _empNm(x && (x.employee || x.id)); if(n && !known.has(_nmKey(n))) seen.add(n); });
+  return [...seen].sort((a, b) => a.localeCompare(b)).map(name => ({name, imp:employeeRenameImpact(name)}));
+}
+// Everyone a left-behind name can be given to.
+function _orphanTargets(){
+  const set = new Set(allEmployees());
+  (state.nametagEmployees || []).forEach(e => { const n = _empNm(e.name); if(n) set.add(n); });
+  (state.users || []).forEach(u => { const n = _empNm(u.employeeName); if(n) set.add(n); });
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+function orphanNamesCard(){
+  if(!isAdmin()) return "";
+  const list = orphanEmployeeNames();
+  if(!list.length) return "";
+  const targets = _orphanTargets().filter(n => !list.some(o => o.name === n));
+  return `<div class="card orph-card">
+    <div class="card-title" style="margin-bottom:2px">\u{1F9E9} Names without a person \u00b7 ${list.length}</div>
+    <p class="orph-note">Entries carry these names, but no account or nametag has them \u2014 usually left behind by a rename.
+      Move each one to the person it belongs to; nothing is deleted.</p>
+    ${list.map((o, i) => `<div class="orph-row">
+      <div class="orph-who"><strong>${escapeHtml(o.name)}</strong>
+        <span>${escapeHtml(o.imp.rows.map(r => `${r.lb} ${r.n}`).concat(o.imp.perms ? ["Entry permissions"] : []).join(" \u00b7 "))}</span></div>
+      <div class="orph-act">
+        <select id="orphTo_${i}" aria-label="Move ${escapeHtml(o.name)} to"><option value="">\u2014 Move to\u2026 \u2014</option>
+          ${targets.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("")}</select>
+        <button type="button" class="btn btn-sm btn-primary" onclick="orphanMove(${jsArg(o.name)},${i})">Move</button>
+      </div>
+    </div>`).join("")}
+  </div>`;
+}
+window.orphanMove = async function(name, i){
+  if(!isAdmin()) return toast("Admin only");
+  const o = orphanEmployeeNames().find(x => x.name === name);
+  if(!o) return toast("Already moved");
+  const sel = document.getElementById("orphTo_" + i), to = _empNm(sel && sel.value);
+  if(!to) return toast("Choose who these records belong to");
+  if(!await uiConfirm(employeeRenameMessage(o.name, to, o.imp, "move"), {okText:"Move", danger:false})) return;
+  const n = await cascadeRenameEmployee(o.name, to);
+  await _rememberFormerName(to, o.name);
+  toast(`\u2713 Moved ${n} record(s): ${o.name} \u2192 ${to}`);
+  render();
+};
+Object.assign(window, {EMP_NAME_FIELDS, employeeRenameImpact, employeeRenameMessage, cascadeRenameEmployee,
+  orphanEmployeeNames, orphanNamesCard, _withFormer, _rememberFormerName});
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  WHATSAPP MODULE — contacts, settings, and share button
+// ═══════════════════════════════════════════════════════════════════════
+/* wa state hoisted to top (TDZ fix) */
+
+// Available message fields the admin can toggle
+const WA_FIELDS = [
+  {id:"entryNo",        label:"Entry #",        icon:"#️⃣"},
+  {id:"employee",       label:"Employee",       icon:"👤"},
+  {id:"date",           label:"Date",           icon:"📅"},
+  {id:"project",        label:"Project",        icon:"📁"},
+  {id:"dept",           label:"Department",     icon:"🏢"},
+  {id:"location",       label:"Location",       icon:"📍"},
+  {id:"duration",       label:"Duration/Hours", icon:"⏱️"},
+  {id:"resolutionText", label:"Description",    icon:"📝"},
+  {id:"notes",          label:"Notes",          icon:"🗒️"},
+];
+
+
+window.saveSLA=async function(k,v){
+  if(!isAdmin()) return toast("Admin only");
+  const cur=getSLA();
+  await fbSave("settings",{id:"sla",..._withoutId(cur),[k]:Math.max(1,Number(v)||cur[k])});
+  saveToast("⏱ SLA target saved ✓");
+};
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["submitClientRequest"]);
+
+// ═══ v339 · PUSH NOTIFICATIONS (Firebase Cloud Messaging) ══════════════════
+// The bell and the device notifications (v148) only reach a phone while the
+// app is open or in the background. Push reaches it when the app is closed:
+//   1. this phone asks for a push token (getToken, with the company's public
+//      "web push" key the admin pastes once in Settings › This Device) and
+//      keeps it in pushTokens/{uid} — rules v71 let each person write only
+//      their own document;
+//   2. a Cloud Function (girek-push-kit, deployed once by the admin, Blaze
+//      plan) runs whenever a notification document is created and sends it
+//      to the tokens of the person it is for;
+//   3. sw.js shows it and, on a tap, opens the app on that notification.
+// Every in-app notification takes this path: tasks assigned, confirmed, done,
+// reopened, cancelled; new client requests; evaluations; and from v339 the
+// approval of Daily Log entries and expense claims. Nothing here runs until
+// someone turns push on, and a phone with rules v70 or no function simply
+// keeps the in-app notifications it always had.
+function uidOfEmployee(name){
+  const n = String(name || "").trim().toLowerCase(); if(!n) return "";
+  const u = (state.users || []).find(x => String(x.employeeName || "").trim().toLowerCase() === n)
+         || (state.users || []).find(x => String(x.name || "").trim().toLowerCase() === n);
+  return u ? (u.id || u.uid || "") : "";
+}
+// A notification to the account of an employee, never to oneself.
+async function notifyEmployee(name, type, title, body, refId){
+  try{
+    const uid = uidOfEmployee(name), me = state.profile && state.profile.uid;
+    if(uid && uid !== me) await pushNotification(uid, type, title, body, refId);
+  }catch(e){ console.warn("notifyEmployee", e); }
+}
+function pushVapid(){ const s = (state.settingsDocs || []).find(x => x.id === "push") || {}; return String(s.vapidKey || "").trim(); }
+function pushSupported(){ try{ return "serviceWorker" in navigator && "PushManager" in window && typeof Notification !== "undefined"; }catch(e){ return false; } }
+function pushOn(){ try{ return localStorage.getItem("girek-push") === "on" && Notification.permission === "granted"; }catch(e){ return false; } }
+function _pushKey(t){ let h = 0; for(let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return "k" + (h >>> 0).toString(36) + t.length.toString(36); }
+let _pushMod = null;
+async function _pushMessaging(){
+  if(!_pushMod) _pushMod = await import(new URL("sdk/firebase-messaging.js", location.href).href);
+  return _pushMod.getMessaging(window.__fb.app);
+}
+// Turn push on for this phone (or refresh its token, quietly, at start).
+async function pushRegister(quiet){
+  const say = m => { if(!quiet) toast(m); };
+  try{
+    if(!pushSupported()) return say("\u26a0 This browser cannot receive push notifications"), false;
+    const F = window.__fb || {}, uid = state.profile && state.profile.uid;
+    if(!F.app || !uid) return say("\u26a0 Sign in first"), false;
+    const vapid = pushVapid();
+    if(!vapid) return say(isAdmin() ? "Paste the web push key first (Settings \u203a This Device \u203a Push)" : "\u26a0 Push is not set up yet \u2014 ask the admin"), false;
+    const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+    if(perm !== "granted") return say("\u26a0 Notifications are blocked for this app in the phone's settings"), false;
+    const reg = await bootRace(navigator.serviceWorker.ready, 8000, null);
+    if(!reg) return say("\u26a0 The app's service worker is not ready \u2014 reopen the app and try again"), false;
+    const m = await _pushMessaging();
+    const token = await _pushMod.getToken(m, {vapidKey:vapid, serviceWorkerRegistration:reg});
+    if(!token) return say("\u26a0 No push token was given \u2014 try again online"), false;
+    const key = _pushKey(token), prev = localStorage.getItem("girek-push-key");
+    const entry = {t:token, at:new Date().toISOString(), ua:String(navigator.userAgent || "").slice(0, 120), build:(typeof APP_BUILD !== "undefined" ? APP_BUILD : "")};
+    const data = {uid, tokens:{[key]:entry}};
+    const {db, doc, setDoc} = F;
+    try{ await bootRace(setDoc(doc(db, "pushTokens", uid), data, {merge:true}), 10000, null); }
+    catch(e){
+      if(/permission/i.test(String(e && (e.code || e.message)))) return say("\u26a0 The server refused the push token: publish Firestore rules v71 (in the package) first"), false;
+      throw e;
+    }
+    if(prev && prev !== key){ try{ const {updateDoc, deleteField} = F; updateDoc(doc(db, "pushTokens", uid), {["tokens." + prev]:deleteField()}).catch(() => {}); }catch(e){} }
+    localStorage.setItem("girek-push", "on"); localStorage.setItem("girek-push-key", key); localStorage.setItem("girek-push-uid", uid);
+    say("\u{1F4F2} Push notifications are on for this phone \u2713");
+    return true;
+  }catch(e){ console.warn("push", e); say("\u26a0 Push could not be turned on: " + ((e && e.message) || e)); return false; }
+}
+// Forget this phone's token (turning push off, or signing out: the next
+// person on the phone must not receive the last one's notifications).
+async function pushForget(){
+  try{
+    const key = localStorage.getItem("girek-push-key"), uid = localStorage.getItem("girek-push-uid");
+    const F = window.__fb || {};
+    if(key && uid && F.updateDoc && F.deleteField) await F.updateDoc(F.doc(F.db, "pushTokens", uid), {["tokens." + key]:F.deleteField()}).catch(() => {});
+    if(_pushMod && F.app){ try{ await _pushMod.deleteToken(_pushMod.getMessaging(F.app)); }catch(e){} }
+  }catch(e){}
+  try{ localStorage.removeItem("girek-push-key"); localStorage.removeItem("girek-push-uid"); }catch(e){}
+}
+window.pushEnable = async function(){ await pushRegister(false); render(); };
+window.pushDisable = async function(){
+  await bootRace(pushForget(), 5000, null);
+  try{ localStorage.setItem("girek-push", "off"); }catch(e){}
+  toast("Push notifications are off for this phone"); render();
+};
+window.pushSaveKey = async function(){
+  if(!isAdmin()) return toast("Admin only");
+  const el = document.getElementById("pushVapidIn"), v = String((el && el.value) || "").trim();
+  if(v && !/^[A-Za-z0-9_-]{60,120}$/.test(v)) return toast("\u26a0 That does not look like a web push key (about 87 letters and digits, from Firebase \u203a Cloud Messaging \u203a Web Push certificates)");
+  if(await fbSave("settings", {id:"push", vapidKey:v, by:(state.profile && (state.profile.name || state.profile.email)) || "", at:new Date().toISOString()})) saveToast(v ? "Web push key saved \u2713" : "Web push key removed");
+  render();
+};
+// A tap on a pushed notification opens the app on that notification.
+function _pushOpen(id){
+  if(!id) return;
+  const n = (state.notifications || []).find(x => x.id === id);
+  if(n && typeof openNotif === "function"){ window._pushPending = ""; openNotif(id); }
+  else window._pushPending = id;          // not synced yet: opened when it arrives
+}
+try{
+  if(navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", e => { const m = e && e.data; if(m && m.type === "girek-open-notif") _pushOpen(m.id); });
+  const q = new URLSearchParams(location.search).get("notif"); if(q) window._pushPending = q;
+}catch(e){}
+// Quietly refresh the token at start (tokens change) and open a notification
+// a tap launched the app for, once the data is in.
+let _pushBooted = false;
+setInterval(() => {
+  try{
+    if(!state.initialized || !state.profile) return;
+    if(window._pushPending && (state.notifications || []).some(x => x.id === window._pushPending)) _pushOpen(window._pushPending);
+    if(!_pushBooted){ _pushBooted = true; if(pushOn() && pushVapid()) pushRegister(true); }
+  }catch(e){}
+}, 2500);
+Object.assign(window, {uidOfEmployee, notifyEmployee, pushVapid, pushSupported, pushOn, pushRegister, pushForget});

@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -961,7 +961,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // length / loss / voltage drop / cable type, FTTH with the PON budget, the
     // fibre core schedule, FM-200 / Novec 1230 rooms and the mantrap.
     const cb13 = read("45-dwg-cabling.js"), gs13 = read("46-dwg-fm200.js"), ed13 = read("28-dwg-editor.js"), ex13 = read("29-dwg-export.js"), rk13 = read("41-dwg-racks-elv.js"), core13 = read("01-core.js"), sw13 = read("sw.js"), idx13 = read("index.html");
-    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc|Solar|Env|Site)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
+    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc|Solar|Env|Site|Design)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
           && sw13.includes("'./min/45-dwg-cabling.js'") && sw13.includes("'./min/46-dwg-fm200.js'") && !idx13.includes("min/45-") && !idx13.includes("min/46-"),
           "the cabling and gas files load with Drawings and are kept offline (v313)", "45 / 46 are not registered with Drawings");
     check(/function dwCbTypesFor\(/.test(cb13) && /function dwCbHintSel\(/.test(cb13) && /dwCbOnStart\(s && E\.d\.items/.test(ed13) && /dwCbTypeSel\(c\)/.test(ed13) && /dwCbCableHTML\(c\)/.test(ed13) && /dwCbOnSet\(String\(f\), obj, val\)/.test(ed13),
@@ -983,7 +983,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v314: red discharge pipes, one gas cylinder, cable types on labels,
     // ELV conduits by material, manholes, 3D models, a colour per system.
     const rt14 = read("47-dwg-routes.js"), th14 = read("32-dwg-threed.js"), cb14 = read("45-dwg-cabling.js"), gs14 = read("46-dwg-fm200.js"), mep14 = read("33-dwg-mep.js"), dw14 = read("27-drawings.js"), core14 = read("01-core.js"), sw14 = read("sw.js"), idx14 = read("index.html");
-    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env|Site)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
+    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env|Site|Design)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
           "the routes file loads with Drawings and is kept offline (v314)", "47 is not registered with Drawings");
     check(/\[100, 114\.3\]/.test(gs14) && /"#D32F2F"/.test(gs14) && /Discharge pipe \(red\)/.test(rt14) && /function dwRtPipe\(/.test(rt14) && /DW_KINDS\.dc_fm200\.hide = ?1/.test(rt14) && /!DW_KINDS\[k\]\.hide/.test(read("28-dwg-editor.js")),
           "red discharge pipes are drawn from the cylinder and there is one gas cylinder in the palette (v314)", "the discharge pipe or the single cylinder is missing");
@@ -999,7 +999,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
   {
     // v316: gas pipe fittings, connection accessories, nozzles joined to the pipe.
     const gp16 = read("50-dwg-gaspipe.js"), rt16 = read("47-dwg-routes.js"), core16 = read("01-core.js"), sw16 = read("sw.js"), idx16 = read("index.html");
-    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc|Solar|Env|Site)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
+    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc|Solar|Env|Site|Design)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
           LAZY.indexOf("50-dwg-gaspipe.js") > LAZY.indexOf("47-dwg-routes.js"),
           "the gas pipe file loads with Drawings, after the routes file, and is kept offline (v316)", "50 is not registered with Drawings");
     check(/function dwGpNet\(/.test(gp16) && /dwGsAcc = function/.test(gp16) && /gprt\|/.test(gp16) && /gprd\|/.test(gp16) && /gpcap\|/.test(gp16) && /case "gpfl"/.test(gp16) && /case "gp45"/.test(gp16) && /case "gptn"/.test(gp16) && /case "gpun"/.test(gp16) && /ASME B16\.11/.test(gp16),
@@ -1186,7 +1186,7 @@ head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
   check(/function sbReveal\(/.test(core) && /function _sbAfterRender\(/.test(core) && /_sbAfterRender\(\)/.test(core) && /kb-up #bottomNav/.test(css)
         && (logs.match(/sbPinBtn\(\)/g) || []).length >= 3 && !/form-savebar[^`]*sbPinBtn/.test(logs),
         "the save bar keeps the field being filled in view, and its pin sits in the form's header (v326)", "a v326 save-bar part is missing");
-  check(/"53-dwg-halls\.js","54-dwg-solar\.js"[,\]]/.test(core) && /last:"_dw(Solar|Env|Site)Ready"/.test(core) && sw.includes("./min/53-dwg-halls.js") && sw.includes("./min/54-dwg-solar.js"),
+  check(/"53-dwg-halls\.js","54-dwg-solar\.js"[,\]]/.test(core) && /last:"_dw(Solar|Env|Site|Design)Ready"/.test(core) && sw.includes("./min/53-dwg-halls.js") && sw.includes("./min/54-dwg-solar.js"),
         "the halls and solar modules load with Drawings and are kept offline (v326)", "53 or 54 is not registered");
   if(ctx && vm.runInContext("typeof dwhRoof", ctx) === "function" && vm.runInContext("typeof dwPvLay", ctx) === "function"){
     try {
@@ -1223,7 +1223,7 @@ head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
 head("10n. DRIVE-THRU · ENVIRONMENT MONITORING (v327)");
 {
   const core = read("01-core.js"), sw = read("sw.js"), dt = read("55-dwg-drivethru.js"), env = read("56-dwg-envmon.js"), calc = read("52-dwg-calc.js");
-  check(/"54-dwg-solar\.js","55-dwg-drivethru\.js","56-dwg-envmon\.js"[,\]]/.test(core) && /last:"_dw(Env|Site)Ready"/.test(core) && sw.includes("./min/55-dwg-drivethru.js") && sw.includes("./min/56-dwg-envmon.js")
+  check(/"54-dwg-solar\.js","55-dwg-drivethru\.js","56-dwg-envmon\.js"[,\]]/.test(core) && /last:"_dw(Env|Site|Design)Ready"/.test(core) && sw.includes("./min/55-dwg-drivethru.js") && sw.includes("./min/56-dwg-envmon.js")
         && /function _dwDtReady\(/.test(dt) && /function _dwEnvReady\(/.test(env),
         "the drive-thru and environment monitoring files load with Drawings, last, and are kept offline (v327)", "55 or 56 is not registered");
   check([dt, env].every(t => t.includes("_dwEsc(") && t.includes("jsArg(") && !/firebase|fbSave\(/.test(t)) && /dwDtCalcBody\(S\.dt/.test(calc) && /\["dt", "Drive-thru"\]/.test(calc),
@@ -1332,7 +1332,7 @@ head("10o. WALL FINISHES · ROOFS · ON-ROOF DEVICES (v328)");
 head("10p. OPEN SITES · CAR PARKS · CARPORTS (v329)");
 {
   const core = read("01-core.js"), sw = read("sw.js"), site = read("57-dwg-site.js"), ed = read("28-dwg-editor.js"), ex = read("29-dwg-export.js"), th = read("32-dwg-threed.js");
-  check(/"56-dwg-envmon\.js","57-dwg-site\.js"\]/.test(core) && /last:"_dwSiteReady"/.test(core) && sw.includes("./min/57-dwg-site.js") && /function _dwSiteReady\(/.test(site),
+  check(/"56-dwg-envmon\.js","57-dwg-site\.js"(,"58-dwg-design\.js")?\]/.test(core) && /last:"_dw(Site|Design)Ready"/.test(core) && sw.includes("./min/57-dwg-site.js") && /function _dwSiteReady\(/.test(site),
         "the site, car park and carport file loads with Drawings, last, and is kept offline (v329)", "57 is not registered");
   check(site.includes("_dwEsc(") && site.includes("jsArg(") && !/firebase|fbSave\(/.test(site) && /id="dwUnder"/.test(ed) && /filter\(under\)\.forEach\(paintItem\)/.test(ex) && /dwItemReach\(it, u, add\)/.test(th) && /a camera On the roof stands on a short mast/.test(th),
         "ground areas draw under walls, cables and devices on screen and in the PDF; big items count whole in the 3D view; the new file saves only inside the drawing (v329)", "a v329 wiring is missing");
@@ -1970,6 +1970,223 @@ async function __v338BootSim(){
   process.exit(0);
 }
 
+/* ── 10z. v339 · UI COLOURS AND TOUCH TARGETS ───────────────────────────── */
+head("10z. v339 · UI colours and touch targets");
+{
+  const core = read("01-core.js"), theme = read("theme.css"), css = read("app.css"), ins = read("07-instructions.js");
+  const vm339 = require("vm");
+  const lum = h => { const n = parseInt(String(h).replace("#", ""), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+      .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0); };
+  const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // the declarations of a selector's LAST block that holds a given token
+  const blockWith = (sel, tok) => { const re = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\{([^}]*)\\}", "g"); let m, out = "";
+    while((m = re.exec(theme))) if(m[1].includes(tok)) out = m[1]; return out; };
+  const tokOf = (blk, name) => { const m = new RegExp("--" + name + "\\s*:\\s*(#[0-9A-Fa-f]{6})").exec(blk); return m ? m[1].toUpperCase() : null; };
+  const KINDS = ["open", "progress", "pending", "approved", "done", "overdue", "rejected", "cancelled", "draft"];
+
+  // 1. Brand accent tokens
+  const rootAcc = blockWith(":root", "--brand-acc:");
+  check(["--brand-acc:var(--acc,#C9A84C)", "--brand-acc-2:", "--brand-acc-hi:", "--brand-acc-rgb:var(--acc-rgb,201,168,76)", "--brand-acc-on:", "--brand-acc-line:"].every(t => rootAcc.replace(/\s+/g, "").includes(t.replace(/\s+/g, "")))
+    && /\[data-theme="dark"\]\{\s*--brand-acc-line:var\(--acc-line-d/.test(theme)
+    && /html\[data-sun="1"\]:not\(\[data-theme="dark"\]\)\{\s*--brand-acc-line:var\(--acc-line-s/.test(theme),
+    "accent tokens (--brand-acc, -2, -hi, -rgb, -on, -line) defined, EJAF gold by default, with dark and Outdoor ring values (v339)",
+    "the v339 accent tokens are missing or not gold by default in theme.css");
+
+  // 2. Accent applied first, and every derived variant readable
+  const accBlock = core.slice(0, core.indexOf("//  CONSTANTS & STATE"));
+  check(/applyAccent\(\);/.test(accBlock) && /localStorage\.getItem\("girek-accent"\)/.test(accBlock) && accBlock.length < core.length && core.indexOf("applyAccent();") < core.indexOf("const EMPLOYEES_DEFAULT"),
+    "the saved accent is read and put on <html> as the first thing 01-core.js does, before any screen is built (v339)",
+    "applyAccent() must run at the very top of 01-core.js, reading girek-accent");
+  let accOk = false, accWhy = "";
+  try{
+    const sb = { localStorage:{ getItem:() => null }, document:{ documentElement:{ style:{ setProperty(){}, removeProperty(){} } } }, window:{} };
+    vm339.createContext(sb); vm339.runInContext(accBlock + "\nthis.__d = accentDerive; this.__A = ACCENTS; this.__def = ACCENT_DEFAULT;", sb);
+    const tries = sb.__A.map(a => a.hex).concat(["#03308B", "#000000", "#FFFFFF", "#FFFF00", "#1B3A6B", "#C62828", "#2E7D32", "#808080"]);
+    const bad339 = [];
+    tries.forEach(h => { const d = sb.__d(h);
+      if(["#1B3A6B", "#2A3F63", "#142442"].some(n => cr(d.acc, n) < 4.5)) bad339.push(h + " on navy");
+      if(cr(d.lineL, "#FFFFFF") < 3) bad339.push(h + " ring light");
+      if(cr(d.lineS, "#FFFFFF") < 4.5) bad339.push(h + " ring outdoor");
+      if(cr(d.lineD, "#1E293D") < 3) bad339.push(h + " ring dark");
+      if(cr(d.acc, d.on) < 4.5) bad339.push(h + " ink on accent"); });
+    const def = sb.__d(sb.__def);
+    if(def.acc !== "#C9A84C") bad339.push("default is not EJAF gold");
+    accOk = !bad339.length && sb.__A.length >= 6 && sb.__A[0].hex === "#C9A84C"; accWhy = bad339.join(", ");
+  }catch(e){ accWhy = String(e && e.message || e); }
+  check(accOk, "every curated and custom accent is adjusted to ≥4.5:1 on the navy bars, ≥3:1 as a ring in light and dark, ≥4.5:1 in Outdoor, with readable ink on it (v339)",
+    "an accent colour is not readable after accentDerive()", accWhy);
+
+  // 3. Settings control
+  check(/function accentPickerHTML\(\)/.test(ins) && /type="color"/.test(ins) && /onclick="setAccent\(/.test(ins) && /role="radiogroup" aria-label="Accent colour"/.test(ins)
+    && /\$\{accentPickerHTML\(\)\}/.test(ins.slice(ins.indexOf("function thisDeviceBody(")))
+    && /function setAccent\(v\)[\s\S]{0,400}localStorage\.(setItem|removeItem)\("girek-accent"/.test(core),
+    "Settings › This Device › Appearance has an Accent colour choice (swatches + custom colour), saved per device (v339)",
+    "the accent colour control is missing from This Device");
+
+  // 4. The accent is what the chrome uses
+  const rule = sel => { const i = css.indexOf(sel + "{"); return i < 0 ? "" : css.slice(i, css.indexOf("}", i)); };
+  const chrome = [".tab.active", ".bnav-it.on", ".btn-primary", ".btn:focus-visible", ".ui-dlg-b:focus-visible", "#undoBar .ub-btn", ".upd-go"];
+  const goldLeft = chrome.filter(s => { const r = rule(s); return !r || /#C9A84C|var\(--gold\)/i.test(r) || !/--brand-acc/.test(r); });
+  const fabRule = (/body\.has-bnav #fab\{[^}]*\}/.exec(css) || [""])[0];
+  check(!goldLeft.length && /--brand-acc-hi\),var\(--brand-acc\)/.test(fabRule) && !/#C9A84C|#F0D68A/i.test(fabRule)
+    && /fill="currentColor"/.test((/fab\.innerHTML='[^']*'/.exec(core) || [""])[0]),
+    "active tab, bottom-bar item, primary buttons, + button, Update and Undo buttons and focus rings follow the accent (v339)",
+    "some accent-coloured chrome still hard-codes the gold", goldLeft.join(", "));
+
+  // 5. One status colour set
+  const rootSt = blockWith(":root", "--st-open:"), darkSt = blockWith('[data-theme="dark"]', "--st-open:");
+  const stObj = (/const STATUS_COLORS = Object\.freeze\(\{([\s\S]*?)\n\}\);/.exec(core) || ["", ""])[1];
+  const stBad = [];
+  KINDS.forEach(k => {
+    const m = new RegExp(k + ":\\s*Object\\.freeze\\(\\{fg:\"(#[0-9A-F]{6})\", bg:\"(#[0-9A-F]{6})\"\\}\\)").exec(stObj);
+    const lf = tokOf(rootSt, "st-" + k), lb = tokOf(rootSt, "st-" + k + "-bg"), df = tokOf(darkSt, "st-" + k), db = tokOf(darkSt, "st-" + k + "-bg");
+    if(!m || !lf || !lb || !df || !db){ stBad.push(k + " missing"); return; }
+    if(m[1] !== lf || m[2] !== lb) stBad.push(k + " JS and CSS differ");
+    if(cr(lf, lb) < 4.5 || cr(lf, "#FFFFFF") < 4.5) stBad.push(k + " light contrast");
+    if(cr(df, db) < 4.5 || cr(df, "#1E293D") < 4.5) stBad.push(k + " dark contrast");
+  });
+  check(!stBad.length && /function statusColor\(kind\)/.test(core) && /function statusBg\(kind\)/.test(core) && /function statusKind\(name\)/.test(core) && /function statusChip\(/.test(core),
+    "one status colour set: 9 kinds as tokens in light and dark (≥4.5:1), the same values in STATUS_COLORS, and statusKind/statusColor/statusBg/statusChip (v339)",
+    "the shared status colours are incomplete or out of step", stBad.join(", "));
+  let skOk = false, skWhy = "";
+  try{
+    const sb2 = { escapeHtml:s => String(s) }; vm339.createContext(sb2);
+    vm339.runInContext(core.slice(core.indexOf("const STATUS_COLORS"), core.indexOf("Object.assign(window,{STATUS_COLORS")) + "\nthis.__k = statusKind; this.__c = statusChip;", sb2);
+    const want = {"New":"open", "Assigned":"open", "confirmed":"open", "In Progress":"progress", "in_progress":"progress", "Active":"progress", "Monitoring":"progress",
+      "Part paid":"progress", "Pending":"pending", "On Hold":"pending", "submitted":"pending", "Awaiting confirm":"pending", "Pending client approval":"pending",
+      "approved":"approved", "Resolved":"done", "Closed":"done", "completed":"done", "paid":"done", "Settled":"done", "Unpaid":"open",
+      "Overdue":"overdue", "occurred":"overdue", "Rejected":"rejected", "Returned":"rejected", "Declined":"rejected", "Cancelled":"cancelled", "Void":"cancelled", "draft":"draft"};
+    const wrong = Object.keys(want).filter(w => sb2.__k(w) !== want[w]).map(w => `${w}→${sb2.__k(w)}`);
+    const chip = sb2.__c("Overdue", "overdue");
+    skOk = !wrong.length && /var\(--st-overdue-bg, #FDECEA\)/.test(chip) && /var\(--st-overdue, #C62828\)/.test(chip) && />Overdue</.test(chip);
+    skWhy = wrong.join(", ");
+  }catch(e){ skWhy = String(e && e.message || e); }
+  check(skOk, "status words map to one kind (built-in and company-named statuses), and a chip always carries its words (v339)",
+    "statusKind maps a status to the wrong kind", skWhy);
+
+  // 6. The screens use the shared set, not their own hexes
+  const mapOf = (src, name, end) => { const i = src.indexOf(name); return i < 0 ? null : src.slice(i, src.indexOf(end, i) + end.length); };
+  const maps = [
+    ["01-core.js", "const APPR_STYLE = {", "};"], ["09-tasks-requests.js", "const TASK_FLOW = [", "].map("],
+    ["09-tasks-requests.js", "function reqStatusColor(s)", "}"], ["09-tasks-requests.js", "function reqStatusBadge(s){", "\n}"],
+    ["24-board.js", "function _bdTone(name)", "}"], ["14-finance.js", "const QUO_STATUS = {", "};"], ["14-finance.js", "const VAR_STATUS = {", "};"],
+    ["14-finance.js", "const PAY_STATUS = {", "};"], ["15-invoicing.js", "const INV_STATUS = {", "};"], ["16-advances.js", "const EXR_STATUS = {", "};"],
+    ["16-advances.js", "const ADV_STATUS = {", "};"], ["17-risks.js", "const RISK_STATUS = {", "};"], ["22-pmx.js", "const PMX_IST = [", "];"],
+    ["23-recs.js", "const REC_ST = {", "};"], ["26-evaluations.js", "const EV_STATUS = {", "}};"], ["48-qhse.js", "const QH_STATUS = {", "};"],
+  ];
+  const hexLeft = maps.filter(([f, n, e]) => { const b = mapOf(read(f), n, e); return !b || /#[0-9A-Fa-f]{6}\b/.test(b) || !/status(Style|Color|Kind|Bg)\(|STATUS_COLORS\./.test(b); })
+    .map(([f, n]) => f + " " + n.replace(/[{([]\s*$/, "").trim());
+  const extra = [];
+  if(/_incStColor/.test(read("05-assets.js"))) extra.push("05-assets.js incident colours");
+  if(/background:#E0F2F1;color:#00897B[^`]*taskStatus/.test(read("03-dashboard-logs.js"))) extra.push("03-dashboard-logs.js work status chip");
+  if(/#C62828/.test((/function qhCalStatus\([\s\S]*?\n\}/.exec(read("48-qhse.js")) || [""])[0])) extra.push("48-qhse.js calibration status");
+  if(/"#C62828"/.test((/function slaChipHTML\([\s\S]*?\n\}/.exec(core) || [""])[0])) extra.push("01-core.js SLA chip");
+  check(!hexLeft.length && !extra.length,
+    `the ${maps.length} status maps and helpers of tasks, requests, board, quotations, variations, expenses, invoices, claims, advances, risks, maintenance issues, recommendations, evaluations, QHSE, approvals, SLA, incidents and calibration use the shared set (v339)`,
+    "a screen still colours its statuses with its own hex values", hexLeft.concat(extra).join("; "));
+
+  // 7. Touch targets and the one-thumb bottom bar
+  const coarse = (/@media \(pointer:coarse\)\{\n  :is\(\.btn,\.tab[\s\S]*?\n\}/.exec(css) || [""])[0];
+  check(/:is\(\.btn,\.tab,\.gtab,\.subtab,\.ui-dlg-b[^)]*\):not\(\.dw-ed \*\)\{min-height:44px\}/.test(coarse)
+    && /\.btn\.btn-sm:not\(\.dw-ed \*\)\{min-height:44px/.test(coarse)
+    && /label:has\(> :is\(input\[type="checkbox"\],input\[type="radio"\]\)\):not\(\.dw-ed \*\)\{min-height:44px\}/.test(coarse)
+    && /::after\{content:"";position:absolute;inset:-7px -2px\}/.test(coarse) && /inset:-9px/.test(coarse)
+    && /:is\(\.tbl,table\.rsp\) :is\(button,\.btn\):not\(\.dw-ed \*\)\{min-height:44px;min-width:44px\}/.test(coarse),
+    "on touch screens buttons, tabs, chips, tick boxes, row actions and icon buttons answer to 44 px; mouse and the Drawings editor keep their sizes (v339)",
+    "the v339 touch-target rules are missing");
+  const navOffsets = ["body.has-bnav #content{padding-bottom:", "body.has-bnav #updBar{bottom:", "body.has-bnav #fab{display:flex;position:fixed;right:16px;bottom:",
+    "body.has-bnav #fabSheet{display:flex;flex-direction:column;gap:6px;position:fixed;right:16px;bottom:", "#moreSheet{position:fixed;left:10px;right:10px;bottom:", "body.has-bnav .rec-bulk{bottom:"];
+  const fixedLeft = navOffsets.filter(p => { const i = css.indexOf(p); return i < 0 || !/^calc\(var\(--bnav-h/.test(css.slice(i + p.length)); });
+  check(/\.bnav-it\{min-height:56px/.test(css) && /\.msheet-it\{min-height:52px/.test(css) && /\.bnav-it\.on\{background:rgba\(var\(--brand-acc-rgb\)/.test(css)
+    && /#moreScrim\{position:fixed;inset:0/.test(css) && !fixedLeft.length
+    && !/body\.has-bnav #content\{padding-bottom:(76|46|38)px\}/.test(css)
+    && /new ResizeObserver\([\s\S]{0,160}--bnav-h/.test(core) && /id='moreScrim'/.test(core) && /aria-expanded/.test(core),
+    "bottom bar items 56 px with readable labels, More sheet rows 52 px above the bar with a scrim, and everything floating above the bar measures from --bnav-h (v339)",
+    "the bottom bar or its dependent offsets are not as v339 left them", fixedLeft.join(" | "));
+}
+
+/* ── 10za. v339 · DORI AT THE TARGET, CABLE ALLOWANCES, PUSH, BROWSER CHECK ─
+// Built on what Drawings had (coverage bands, cable lengths, legend, revisions);
+// adds the target check, end allowance and rise, clouds by revision, black and
+// white sheets, push notifications and the GitHub browser check; and the faults
+// found by the v339 review. Static checks, then the numbers, worked by hand. */
+head("10za. v339 · DORI AT THE TARGET, CABLE ALLOWANCES, PUSH, BROWSER CHECK");
+{
+  const core = read("01-core.js"), sw = read("sw.js"), dg = read("58-dwg-design.js"), ex = read("29-dwg-export.js"), ed = read("28-dwg-editor.js"),
+        tk = read("09-tasks-requests.js"), ins = read("07-instructions.js"), dl = read("03-dashboard-logs.js"), db = read("06-database.js"), dw = read("27-drawings.js");
+  check(/"57-dwg-site\.js","58-dwg-design\.js"\]/.test(core) && /last:"_dwDesignReady"/.test(core) && sw.includes("'./min/58-dwg-design.js'") && /function _dwDesignReady\(/.test(dg) && !read("index.html").includes("min/58-"),
+        "the design-check file loads with Drawings, last, and is kept offline", "58 is not registered with Drawings");
+  check(/function dwDoriCheck\(/.test(dg) && /DW_MEP_SHEETS\.dori/.test(dg) && /sheet\("DORI check"/.test(ex) && /dwCamHTML = function/.test(dg) && /dwCovPrims = function/.test(dg),
+        "DORI check at each camera's target: panel, mark on the plan, PDF sheet and Excel", "a part of the DORI check is missing");
+  check(/dwCableLen = function/.test(dg) && /d\.autoRise/.test(dg) && /"Ends \(m\)"/.test(ex) && /dwArchSettingsHTML = function/.test(dg),
+        "cable end allowance and vertical rise, set in Drawing settings and counted in the schedules", "a part of the cable allowances is missing");
+  check(/dwRclOpen\(E\.d\)/.test(ed) && /_dwRclLast/.test(dg) && /_dwBW/.test(dg) && /_dwBwWrap\(DwPdf\)/.test(dg),
+        "issuing a revision marks its clouds; latest-revision clouds and black & white sheets in the export", "a revision-cloud or black & white part is missing");
+  check(/cctv:\{lb:"CCTV",\s*c:"#0055AA"/.test(dw) && /fa:\s*\{lb:"Fire Alarm",\s*c:"#D62728"/.test(dw),
+        "the main systems have the colour-blind safe colours", "the system colours are not the v339 set");
+  const ms = exists("sdk/firebase-messaging.js") ? read("sdk/firebase-messaging.js") : "";
+  check(ms.length > 20000 && /from"\.\/firebase-app\.js"/.test(ms) && !/gstatic/.test(ms.match(/from"[^"]*"/g).join("")) && sw.includes("'./sdk/firebase-messaging.js'"),
+        "the Firebase messaging engine ships in sdk/, imports the bundled app engine and is kept offline", "sdk/firebase-messaging.js is missing or points at the internet");
+  check(/addEventListener\('push'/.test(sw) && /girek-open-notif/.test(sw) && /\?notif=/.test(sw) && /function pushRegister\(/.test(tk) && /function pushForget\(/.test(tk)
+        && /pushForget\(\), 3000/.test(core) && /pushSaveKey\(\)/.test(ins) && /data:\{nid:n\.id\}/.test(core),
+        "push notifications: token per phone, shown by the service worker, opened on a tap, forgotten at sign-out", "a part of push is missing");
+  const r71 = exists("firestore-rules-v71.rules") ? read("firestore-rules-v71.rules") : "";
+  check(/match \/pushTokens\/\{uid\}/.test(r71) && /request\.auth\.uid == uid/.test(r71) && exists("firestore-rules-v70.rules") && r71.includes("match /qhseFiles/{id}"),
+        "rules v71 add pushTokens (each person their own) and keep everything of v70; v70 stays as the rollback", "rules v71 are wrong or v70 is gone");
+  check(/_apprNotify\(/.test(core) && /notifyEmployee\(r\.employee, "claim_"/.test(read("16-advances.js")),
+        "approved or returned work entries and expense claims notify the employee (one notice per person in bulk)", "approval notices are missing");
+  check(exists(".github/workflows/girek-check.yml") && /node audit-package\.js/.test(read(".github/workflows/girek-check.yml")) && exists("tests/browser-test.mjs") && /loadPart\(p\)/.test(read("tests/browser-test.mjs")),
+        "GitHub Actions runs this audit and a browser test on every push", "the GitHub check files are missing");
+  // the faults found by the v339 review
+  const fixes = [
+    ["Daily Log device sync no longer waits for the server", /_ackWrite\(setDoc\(doc\(db,"devices",dev\.id\)/.test(dl)],
+    ["Sign Out works offline", /bootRace\(releaseSession\(\), 4000, null\)/.test(core)],
+    ["notifications open offline", (tk.match(/updateDoc\(doc\(db,"notifications",(id|n\.id)\),\{read:true\}\)\.catch/g) || []).length === 3],
+    ["an old entry keeps its approval state (rules v70)", /\(_prevRow\.approval \|\| ""\)/.test(dl) && /\(prevRow\.approval \|\| ""\)/.test(dl)],
+    ["a refused Daily Log save keeps the form", /\}\)\)\) return;/.test(dl)],
+    ["a project rename is refused while records use the name", /_oldName !== cleanName/.test(db)],
+    ["offline-check.html is not answered with the app", /const appNav = isNav/.test(sw)],
+    ["the reset-session dialog has real line breaks", !/Reset active session for \$\{u\.name\|\|"this user"\}\?\\\\n/.test(db)],
+    ["the screen scale bar labels are in its own unit", !/const lb = v => v >= 1 \?/.test(ed)],
+    ["edits made while a drawing saves stay unsaved, not lost", /_changedMeanwhile/.test(ed)],
+    ["an unsaved drawing copy is offered, not deleted, after someone else saved", /Restore my copy/.test(ed)],
+  ];
+  const lostFix = fixes.filter(f => !f[1]).map(f => f[0]);
+  check(!lostFix.length, `the ${fixes.length} review fixes are in place`, "a review fix is missing", lostFix.join("; "));
+  // The numbers, in the full runtime context (section 7), against hand working.
+  if(ctx){
+    let out = null;
+    try{
+      out = vm.runInContext(`(function(){
+        const d={id:"au",title:"A",upm:1,scale:-1,sym:6,txt:2.2,paper:"A3",rev:"B",covStd:"dori",covTh:1.6,slack:10,items:[],cables:[],zones:[],notes:[],opens:[],fx:[],walls:[],rooms:[],cols:[],trays:[],revs:[]};
+        d.items.push({id:"c1",k:"cam_bullet",tag:"CAM-01",x:0,y:0,a:0,p:{h:3,hpx:2560,fov:90,tgtD:10,req:"i"}});
+        d.items.push({id:"c2",k:"cam_bullet",tag:"CAM-02",x:20,y:0,a:90,p:{h:3,hpx:3840,fov:30,tgtD:15,req:"r"}});
+        d.items.push({id:"rk",k:"dc_rack",tag:"RK-1",x:0,y:20,a:0,p:{u:42}});
+        d.items.push({id:"rd",k:"acs_reader",tag:"CR-1",x:10,y:20,a:0,p:{}});
+        d.cables.push({id:"k1",t:"cat6",from:"c1",to:"rk",pts:[0,0,0,20]},{id:"k2",t:"alm6",from:"rd",to:"rk",pts:[10,20,0,20],vert:4});
+        d.zones.push({id:"z1",t:"rcl",pts:[0,0,5,0,5,5,0,5],lb:"A"},{id:"z2",t:"rcl",pts:[9,9,14,9,14,14,9,14],lb:"B"});
+        const a=dwDoriCheck(d.items[0],d), b=dwDoriCheck(d.items[1],d), L0=dwCableLen(d.cables[0],d).total;
+        d.endA=1; d.autoRise=true; d.routeH=3;
+        const L1=dwCableLen(d.cables[0],d), L2=dwCableLen(d.cables[1],d);
+        window._dwRclLast=true; const rc=[dwZonePrims(d.zones[0],d).length, dwZonePrims(d.zones[1],d).length]; window._dwRclLast=false;
+        return {a:[Math.round(a.ppm),a.lvl.k,a.ok], b:[Math.round(b.ppm),b.lvl.k,b.ok], fov:Math.round(dwLensFov(12,5.6)*100)/100, L0,
+          L1:Math.round(L1.total*100)/100, L1r:L1.rise, L1e:L1.ends, L2:Math.round(L2.total*100)/100, L2r:L2.rise||0, rc,
+          grey:dwBwGrey("#FF0000","ink"), rows:dwDoriRows(d).rows.length, boq:dwBoqRows(d).filter(r=>r[4]==="m").map(r=>r[5])};
+      })()`, ctx);
+    }catch(e){ out = {err:e.message}; }
+    // 2560 px over 90°, 3 m up, target 1.6 m high, 10 m away: slant 10.098 m, scene 20.20 m wide → 126.8 px/m (Recognition ≥ 125, short of Identification 250)
+    check(out && !out.err && out.a[0] === 127 && out.a[1] === "r" && out.a[2] === false && out.b[1] === "i" && out.b[2] === true,
+          "pixel density at the target is right: 127 px/m reaches Recognition and fails an Identification requirement", "the DORI numbers are wrong", JSON.stringify(out));
+    check(out && out.fov === 26.27, "a 12 mm lens on a 5.6 mm sensor gives a 26.27° field of view", "the lens field of view is wrong", JSON.stringify(out && out.fov));
+    // 20 m route, rise |3−3|+|3−2| = 1 m, two ends × 1 m, slack 10 % → (20+1+2)×1.1 = 25.3 m; typed vertical 4 m wins: (10+4+2)×1.1 = 17.6 m
+    check(out && out.L0 === 22 && out.L1 === 25.3 && out.L1r === 1 && out.L1e === 2 && out.L2 === 17.6 && out.L2r === 0 && String(out.boq) === "26,18",
+          "cable lengths: 22 m before; 25.3 m with rise and end allowance; a typed vertical wins (17.6 m); the BOQ rounds up (26, 18)", "the cable allowances are wrong", JSON.stringify(out));
+    check(out && out.rc[0] === 0 && out.rc[1] > 0 && /^#[0-9a-f]{6}$/.test(out.grey) && out.grey.slice(1, 3) === out.grey.slice(3, 5) && out.rows === 3,
+          "only the latest revision's clouds print when asked; black & white turns colours grey; the DORI sheet lists both cameras", "a revision-cloud, grey or DORI-sheet result is wrong", JSON.stringify(out));
+  }
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {
@@ -2108,6 +2325,7 @@ head("11. FEATURE PRESERVATION");
     ["single-line diagram","function dwMepPaintSld"], ["riser diagram","function dwMepPaintRiser"],
     ["AIA / NCS layer names","function dwMepNcs"], ["load schedule sheet","window.dwMepDbOpen"],
     ["one save, one record in the list","function dwStatePut"], ["tool names fit the bar, never cut","function dwTbFit"], ["MEP sheets only when they hold something","function dwMepRiserCols"], ["real-size equipment and 3D models","function dwMdSize"], ["DXF export with the whole drawing","bgNames.add"],
+    ["DORI check at the target","function dwDoriCheck("], ["push notifications","function pushRegister("], ["shared status colours","function statusColor("], ["accent colour","function accentDerive("],
     ["QHSE / ISO records","function renderQhse("], ["QHSE readiness dashboard","function qhItemState("], ["ISO audit pack","function qhPackBlocks("], ["Word (.docx) writer","function qhDocxBuild("],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);

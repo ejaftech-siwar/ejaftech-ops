@@ -32,6 +32,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `41-dwg-racks-elv.js` — Drawings: racks and their checks. Since v336 also front and rear
   rails, PoE, UPS backup, balance, airflow, labels to print and a catalogue of typical
   units (ideas from RackArchitect MCP, MIT licence; no code copied).
+- `58-dwg-design.js` — Drawings: DORI check at a target, cable end allowance and rise, revision clouds by revision, black & white sheets (since v339),
 - `57-dwg-site.js` — Drawings: site & landscape and car parks / carports (since v329),
   loaded with the other drawing modules.
 - `48-qhse.js`, `49-qhse-pack.js` — QHSE / ISO records, dashboard and audit pack
@@ -42,10 +43,18 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - Start-up (since v338): a phone that signed in before opens on its saved profile and the
   data already on it; the account checks (last working day, one device, removed account)
   run in the background and still sign out at once. See CHANGELOG v338.
+- `sdk/firebase-messaging.js`, `firestore-rules-v71.rules` — push notifications (since v339):
+  needs rules v71, the web push key in Settings › This Device, and the Cloud Function of
+  girek-push-kit.zip, deployed once. Without them the app works exactly as before.
+- `.github/workflows/girek-check.yml`, `tests/browser-test.mjs` — on every push GitHub runs
+  `node audit-package.js` and opens the app in Chromium (results under Actions). The test
+  also runs by hand: `npm i playwright && npx playwright install chromium`, then
+  `node tests/browser-test.mjs`.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)
 2. `node build-min.js` — rebuilds `min/` from the readable files
 3. Add the version's entry to `CHANGELOG.md` (the audit checks it is there).
 4. `node audit-package.js` — must end with "Every automated check passed";
+   then, where Playwright is installed, `node tests/browser-test.mjs`;
    it refuses a package whose `min/` no longer matches the readable files.

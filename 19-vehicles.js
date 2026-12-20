@@ -264,7 +264,7 @@ function _vehBadge(text, bg, fg){
 }
 function _vehAlertPill(a){
   const over = a.sev === "over";
-  return _vehBadge(a.text, over ? "#FDECEA" : "#FFF3E0", over ? "#C62828" : "#E65100");
+  return _vehBadge(a.text, over ? statusBg("overdue") : "#FFF3E0", over ? statusColor("overdue") : "#E65100");   // v339: overdue from the shared status set
 }
 function _vehSel(label, val, opts, onchange, extra){
   return `<div class="field"><label>${escapeHtml(label)}</label>
@@ -340,12 +340,12 @@ function vehFleetSummary(){
 function vehFilterPills(){
   const s = vehFleetSummary();
   const f = window._vehFilter || "all";
-  const pill = (k, label, n, colour) => `<button type="button" class="btn btn-sm"
+  const pill = (k, label, n, colour, ink) => `<button type="button" class="btn btn-sm"
     onclick="vehSetFilter(${jsArg(k)})"
-    style="background:${f===k?(colour||"#1B3A6B"):"var(--card)"};color:${f===k?"#fff":"var(--fg)"};border:1px solid ${f===k?(colour||"#1B3A6B"):"var(--line)"};font-weight:${f===k?"700":"400"}">${escapeHtml(label)}${n!=null?` (${n})`:""}</button>`;
+    style="background:${f===k?(colour||"#1B3A6B"):"var(--card)"};color:${f===k?(ink||"#fff"):"var(--fg)"};border:1px solid ${f===k?(colour||"#1B3A6B"):"var(--line)"};font-weight:${f===k?"700":"400"}">${escapeHtml(label)}${n!=null?` (${n})`:""}</button>`;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
     ${pill("all","All", s.count)}
-    ${s.over ? pill("over","Overdue", s.over, "#C62828") : ""}
+    ${s.over ? pill("over","Overdue", s.over, statusColor("overdue"), "var(--card,#fff)") : ""}
     ${(s.over+s.soon) ? pill("due","Needs attention", s.over+s.soon, "#E65100") : ""}
     ${pill("active","In service", s.active)}
     ${s.count-s.active ? pill("inactive","Off road", s.count-s.active, "#5E5E5E") : ""}
@@ -361,8 +361,8 @@ function renderVehicleList(){
   return `${_rptHero("\u{1F697}","Vehicles","Fleet register, maintenance history and what is falling due",
       "linear-gradient(135deg,#12324F 0%,#1B4F72 60%,#2874A6 100%)")}
 
-  ${fleet.length ? `<div class="card" style="border:2px solid ${over?"#C62828":"#E65100"}">
-    <div class="card-title">\u23F0 Falling due ${over?`<span style="color:#C62828">\u00b7 ${over} overdue</span>`:""}${soon?`<span style="color:#E65100"> \u00b7 ${soon} soon</span>`:""}</div>
+  ${fleet.length ? `<div class="card" style="border:2px solid ${over?statusColor("overdue"):"#E65100"}">
+    <div class="card-title">\u23F0 Falling due ${over?`<span style="color:${statusColor("overdue")}">\u00b7 ${over} overdue</span>`:""}${soon?`<span style="color:#E65100"> \u00b7 ${soon} soon</span>`:""}</div>
     <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
       ${fleet.slice(0,8).map(a => `<div style="display:flex;align-items:center;gap:8px;font-size:12px">
         <span style="flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(vehLabel(a.vehicle))}</span>
@@ -404,7 +404,7 @@ function vehListBodyHTML(){
         const oil = vehOil(v);
         const jobs = vehJobsFor(v.id);
         const tot = vehTotals(jobs);
-        return `<div style="border:1px solid ${al.some(a=>a.sev==="over")?"#C62828":"var(--line)"};border-radius:12px;padding:10px 12px">
+        return `<div style="border:1px solid ${al.some(a=>a.sev==="over")?statusColor("overdue"):"var(--line)"};border-radius:12px;padding:10px 12px">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <span style="font-weight:800;font-size:14px">${escapeHtml(v.name || v.plate || "Vehicle")}</span>
             ${v.plate ? _vehBadge(v.plate, "#E3F2FD", "#1565C0") : ""}
@@ -416,7 +416,7 @@ function vehListBodyHTML(){
           </div>
           <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;margin-top:6px">
             ${v.odometer ? `<span>\u{1F6E3}\uFE0F ${vehNum(v.odometer).toLocaleString()} km</span>` : ""}
-            ${oil.remaining != null ? `<span style="color:${oil.due==="over"?"#C62828":oil.due==="soon"?"#E65100":"var(--muted)"}">\u{1F6E2}\uFE0F ${oil.remaining>0?`${Math.round(oil.remaining).toLocaleString()} km to oil`:`oil overdue ${Math.abs(Math.round(oil.remaining)).toLocaleString()} km`}</span>` : ""}
+            ${oil.remaining != null ? `<span style="color:${oil.due==="over"?statusColor("overdue"):oil.due==="soon"?"#E65100":"var(--muted)"}">\u{1F6E2}\uFE0F ${oil.remaining>0?`${Math.round(oil.remaining).toLocaleString()} km to oil`:`oil overdue ${Math.abs(Math.round(oil.remaining)).toLocaleString()} km`}</span>` : ""}
             ${jobs.length ? `<span>\u{1F527} ${jobs.length} job${jobs.length===1?"":"s"}</span>` : ""}
             ${(tot.usd||tot.iqd) ? `<span style="font-weight:700">${escapeHtml(vehMoney(tot.usd, tot.iqd))}</span>` : ""}
           </div>
@@ -556,7 +556,7 @@ function renderVehicleJobs(){
         oil.remaining != null
           ? ["Next oil change",
              oil.remaining > 0 ? Math.round(oil.remaining).toLocaleString()+" km" : "overdue",
-             oil.due==="over" ? "#C62828" : oil.due==="soon" ? "#E65100" : "#2E7D32"]
+             oil.due==="over" ? statusColor("overdue") : oil.due==="soon" ? "#E65100" : "#2E7D32"]
           : null,
         oil.nextAtKm ? ["Due at", vehNum(oil.nextAtKm).toLocaleString()+" km", ""] : null,
         last && last.date ? ["Last work", fmtDate(last.date), ""] : null,

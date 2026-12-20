@@ -131,3 +131,75 @@ html{transition:background-color .25s ease}
   --c-perdiem:#CE93E8; --c-perdiem-bg:#2F1E3D;
   --c-leave:#FF8F8F;   --c-leave-bg:#3B1C1F;
 }
+
+
+/* ═══ v339 · BRAND ACCENT (per device) ═══════════════════════════════════
+   The navy of the brand stays the primary everywhere. The accent — EJAF gold
+   by default — is what marks "you are here": the active tab and bottom-bar
+   item, the + button, the gold text on navy buttons and the focus rings.
+   Settings › This Device › Accent colour may swap it on one phone. The choice
+   is written as --acc-* on <html> by applyAccent() (01-core.js), which also
+   derives every variant so the accent stays readable:
+     --brand-acc       the accent itself, ≥ 4.5:1 on the navy bars (both themes)
+     --brand-acc-2     a deeper step (gradients, pressed, borders)
+     --brand-acc-hi    a lighter step (gradient highlights)
+     --brand-acc-rgb   "r,g,b" for glows and tints: rgba(var(--brand-acc-rgb),.2)
+     --brand-acc-on    text/icons drawn ON an accent fill (navy ink or white)
+     --brand-acc-line  the accent as a ring or outline on the card/page:
+                       ≥ 3:1 on white (light), on the dark card, and ≥ 4.5:1
+                       in Outdoor mode
+   With no choice saved, none of --acc-* exists and the defaults below are
+   exactly the gold the app always had. Print, PDF and report colours never
+   read these tokens. */
+:root{
+  --brand-acc:var(--acc,#C9A84C);
+  --brand-acc-2:var(--acc-2,#B58E2E);
+  --brand-acc-hi:var(--acc-hi,#E4C97A);
+  --brand-acc-rgb:var(--acc-rgb,201,168,76);
+  --brand-acc-on:var(--acc-on,#13284A);
+  --brand-acc-line:var(--acc-line-l,#A1863D);
+}
+[data-theme="dark"]{ --brand-acc-line:var(--acc-line-d,#C9A84C); }
+html[data-sun="1"]:not([data-theme="dark"]){ --brand-acc-line:var(--acc-line-s,#897234); }
+
+
+/* ═══ v339 · STATUS COLOURS — one set for every screen ════════════════════
+   A status reads the same colour wherever it appears: tasks, client requests,
+   risks, vehicles, invoices, advances and claims, variations, maintenance
+   reports, the board, QHSE records, evaluations and the dashboard. Each kind
+   has an ink (text, bars, borders) and a pale fill for its chip. Ink on fill
+   is 4.5:1 or better in light and dark. A status is ALWAYS written next to
+   its colour (the chips carry the word), never shown by colour alone.
+     open       new, open, to do, assigned, confirmed, issued, quoted
+     progress   in progress, active, monitoring, partly done
+     pending    waiting: pending, submitted, awaiting, on hold, parts
+     approved   approved (not yet finished)
+     done       done, completed, closed, resolved, paid, settled, signed
+     overdue    overdue, late, occurred, expired
+     rejected   rejected, returned, declined
+     cancelled  cancelled, void, not needed
+     draft      draft, not started
+   The same values, for reports printed on white, are STATUS_COLORS in
+   01-core.js; statusColor()/statusBg() give the token with that fallback. */
+:root{
+  --st-open:#1565C0;      --st-open-bg:#E3F2FD;
+  --st-progress:#C43E00;  --st-progress-bg:#FFF3E0;
+  --st-pending:#8A5A00;   --st-pending-bg:#FFF4D6;
+  --st-approved:#00695C;  --st-approved-bg:#E0F2F1;
+  --st-done:#2E7D32;      --st-done-bg:#E8F5E9;
+  --st-overdue:#C62828;   --st-overdue-bg:#FDECEA;
+  --st-rejected:#AD1457;  --st-rejected-bg:#FCE4EC;
+  --st-cancelled:#616161; --st-cancelled-bg:#EEEEEE;
+  --st-draft:#546E7A;     --st-draft-bg:#ECEFF1;
+}
+[data-theme="dark"]{
+  --st-open:#8FB4E8;      --st-open-bg:#1C2D47;
+  --st-progress:#FFA366;  --st-progress-bg:#3A2614;
+  --st-pending:#E8C66A;   --st-pending-bg:#3A3218;
+  --st-approved:#6FD3C3;  --st-approved-bg:#163532;
+  --st-done:#7CDA8C;      --st-done-bg:#18331F;
+  --st-overdue:#FF8F8F;   --st-overdue-bg:#3B1C1F;
+  --st-rejected:#F48FB1;  --st-rejected-bg:#3A1C2A;
+  --st-cancelled:#B0B8C4; --st-cancelled-bg:#2A3140;
+  --st-draft:#A9BACB;     --st-draft-bg:#26324A;
+}

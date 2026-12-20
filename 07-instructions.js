@@ -798,6 +798,39 @@ function renderThisDevice(){
 }
 Object.assign(window,{renderThisDevice});
 
+// ── Accent colour (v339) ── the colour that marks the active tab, the
+// bottom-bar item, the + button and focus rings; EJAF gold unless this device
+// chose otherwise (setAccent / accentDerive in 01-core.js). A colour picked
+// by hand is adjusted until it reads on the navy bars, and the card says so.
+function accentPickerHTML(){
+  if(typeof ACCENTS==="undefined" || typeof accentPref!=="function") return "";
+  const cur = accentPref() || ACCENT_DEFAULT;
+  const hit = ACCENTS.find(a => a.hex === cur);
+  const d = accentDerive(cur);
+  const sw = ACCENTS.map(a => {
+    const on = a.hex === cur;
+    return `<button type="button" class="acc-sw${on?" on":""}" role="radio" aria-checked="${on}" title="${escapeHtml(a.lb)}" onclick="setAccent('${a.hex}')">
+      <i style="background:${a.hex}" aria-hidden="true"></i><span>${on?"\u2713 ":""}${escapeHtml(a.lb)}${a.hex===ACCENT_DEFAULT?" (default)":""}</span></button>`;
+  }).join("");
+  const custom = `<label class="acc-sw${hit?"":" on"}" title="Pick any colour">
+      <input type="color" value="${escapeHtml(cur.toLowerCase())}" aria-label="Custom accent colour" onchange="setAccent(this.value)">
+      <span>${hit?"":"\u2713 "}Custom</span></label>`;
+  const moved = !hit && d.acc !== cur;
+  return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Accent colour \u2014 the active tab, the bottom bar, the + button and the focus rings</div>
+      <div class="acc-row" role="radiogroup" aria-label="Accent colour">${sw}${custom}</div>
+      <div class="acc-prev" aria-hidden="true">
+        <span class="acc-prev-bar"><b>Active tab</b><i>Other tab</i></span>
+        <span class="btn btn-sm btn-primary" style="pointer-events:none">Save</span>
+        <span class="acc-prev-fab">+</span>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-top:6px;line-height:1.6">${moved
+        ? `Your colour ${escapeHtml(cur)} is shown as ${escapeHtml(d.acc)} so it stays readable on the navy bars. `
+        : ""}Kept on this device only. Reports, PDFs and printed documents keep the EJAF colours.</div>
+    </div>`;
+}
+window.accentPickerHTML = accentPickerHTML;
+
 // ── This Device body (v189), shown by the Settings → This Device tab ──
 // Appearance, notifications and offline readiness: properties of the phone
 // in your hand, not of the account, so changing them affects nobody else.
@@ -826,7 +859,7 @@ function thisDeviceBody(){
   <div class="card">
     <div class="sec-hdr">\u{1F3A8} Appearance</div>
     <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
-      The navy and gold of the brand never change \u2014 these change the surface they sit on.
+      The navy of the brand never changes \u2014 these change the surface it sits on, and the accent below changes the colour that marks where you are.
       Saved on this device, because glare depends on where you are standing.
     </p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -836,7 +869,7 @@ function thisDeviceBody(){
                  border-radius:var(--r-md);padding:10px;cursor:pointer">
           <div style="display:flex;gap:5px;margin-bottom:6px">
             <span style="width:16px;height:16px;border-radius:4px;background:#1B3A6B"></span>
-            <span style="width:16px;height:16px;border-radius:4px;background:#C9A84C"></span>
+            <span style="width:16px;height:16px;border-radius:4px;background:var(--brand-acc,#C9A84C)"></span>
             <span style="width:16px;height:16px;border-radius:4px;background:#fff;border:1px solid rgba(0,0,0,.12)"></span>
           </div>
           <div style="font-size:11px;font-weight:700;color:#1A1A2E">${on?"\u2713 ":""}${escapeHtml(p.lb)}</div>
@@ -850,6 +883,7 @@ function thisDeviceBody(){
         return `<span role="group" aria-label="Light or dark" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B("light","\u2600\uFE0F","Light")}${B("dark","\u{1F319}","Dark")}${B("auto","\u{1F4F1}","Auto")}</span>`; })()}
       <span style="font-size:10px;color:var(--muted)">Auto follows your phone's setting. Dark overrides the palette while it is on.</span>
     </div>
+    ${accentPickerHTML()}
   </div>
   <div class="card">
     <div class="sec-hdr">\u2600\uFE0F Outdoor mode and text size</div>
@@ -899,7 +933,20 @@ function thisDeviceBody(){
     <p style="font-size:12px;color:var(--muted);margin:8px 0 12px">Task assignments & alerts appear in your phone's notification tray with sound — while the app is open or in the background.</p>
     ${_sn?`<button class="btn btn-secondary" onclick="disableSysNotifs()">Turn off</button>`
          :`<button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none" onclick="enableSysNotifs()">🔔 Enable</button>`}
-  </div>`;
+  </div>
+  ${(()=>{ // v339: push — reaches the phone when the app is closed (09-tasks-requests.js)
+    const sup = typeof pushSupported==="function" && pushSupported(), on = sup && pushOn(), key = typeof pushVapid==="function" ? pushVapid() : "";
+    return `<div class="card" style="border-left:4px solid ${on?'var(--ok)':'var(--brand-acc,#C9A84C)'}">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">06</span> 📲 Notifications when the app is closed ${on?'<span style="font-size:10px;background:var(--ok-bg);color:var(--ok);padding:2px 8px;border-radius:8px;font-weight:700">ON</span>':''}</div>
+    <p style="font-size:12px;color:var(--muted);margin:8px 0 12px;line-height:1.6">Push notifications reach this phone even when Girêk is closed: a task assigned to you, a task confirmed or done, a new client request, an approved or returned work entry, an expense claim approved or settled. ${key?"":"They need a one-time setup by the admin (the web push key below, Firestore rules v71 and the push function: see the Arabic push guide in the package)."}</p>
+    ${!sup ? `<div style="font-size:12px;color:var(--warn)">This browser cannot receive push notifications. On Android use the Girêk app or Chrome.</div>`
+      : on ? `<button class="btn btn-secondary" onclick="pushDisable()">Turn off on this phone</button>`
+      : `<button class="btn btn-primary" ${key?"":"disabled"} onclick="pushEnable()">📲 Turn on for this phone</button>`}
+    ${isAdmin()?`<div class="field" style="margin-top:14px"><label>Web push key (VAPID public key) — admin</label>
+      <input id="pushVapidIn" value="${escapeHtml(key)}" placeholder="From Firebase console › Project settings › Cloud Messaging › Web Push certificates" autocomplete="off" spellcheck="false" style="font-family:monospace;font-size:11px">
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="pushSaveKey()">Save key</button></div>
+      <div style="font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.6">The key is public (it is not a password). It is saved for the whole company. Push also needs Firestore rules v71 and the Cloud Function from girek-push-kit.zip, deployed once (Blaze plan).</div></div>`:""}
+  </div>`; })()}`;
 }
 Object.assign(window,{thisDeviceBody});
 // v324: one save at a time (see oneSaveWrap in 01-core.js)
