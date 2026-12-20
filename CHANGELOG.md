@@ -19,6 +19,75 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v338 — 2026-12-18
+A faster start. Built on v337: needs Firestore rules v70 (from v315); v338
+changes no rules, adds no library, adds no saved field and changes nothing in
+saved data or drawings. No new APK is needed (manifest and icons unchanged).
+
+### Why
+Since Girêk became an APK, William saw it slow to load and start; in Airplane
+mode it opened noticeably faster. The launch was waiting on the network, not
+on the phone: the profile read (up to 12 s), the one-device check and the
+admin's device record (up to 8 s, waiting for the server to confirm a write)
+and every one of ~40 collections (up to 6 s) before the Dashboard opened.
+
+### What changed
+1. **Fast start from the saved profile** (01-core.js `watchAuth`,
+   `_bgVerifyAccount`). A phone that signed in before keeps a snapshot of the
+   profile (since v158, for offline launch). The app now opens on it at once,
+   on the data already on the phone, and the checks run in the background:
+   the profile is read again from the server, an account past its last
+   working day is signed out at once (`endAccess`, as before), a removed
+   account closes with "Account Not Configured", and a one-device account held
+   by another phone is signed out at once with the same "Active on Another
+   Device" screen. If the check cannot reach the server it keeps the app open
+   and tries again (4 times, 5 s apart); the live user-document watch still
+   signs a phone out when another one takes over. A changed role or
+   permission redraws the screens. A first sign-in on a phone (no snapshot)
+   works as before. Security is unchanged: the snapshot decides only what the
+   screen shows; every read and write still goes through the rules with a
+   real token.
+2. **The admin no longer waits for the device record** (`claimSession`). The
+   write is queued and syncs by itself; it never blocked, but the launch
+   waited up to 8 s for the server to confirm it.
+3. **The Dashboard opens when its collections are in** (`subscribeData`,
+   `BOOT_CORE_COLS`, `BOOT_QUIET_MS`). Users, projects, settings, work logs,
+   tasks, requests, clients and the permission lists; once those have arrived
+   (normally from the phone's own copy within a fraction of a second) and the
+   burst has been quiet for 350 ms, the app opens. The other collections
+   stream in and the screens update, as late collections always did. If a
+   core collection never answers, the old 6 s deadline still opens the app.
+4. **Clients, Risks and Vehicles load on first use** (APP_PARTS `clients`,
+   `risks`, `vehicles`; `_partRenderStub`). They are the only start-up
+   sections no other screen draws from. Their screens show "Opening …" for
+   the moment it takes, and all three are loaded quietly 2.5 s after the app
+   is up, so they are normally ready before anyone taps. The service worker
+   still precaches them, so they work offline. 08-clients.js, 17-risks.js and
+   19-vehicles.js mark themselves in (`_clReady`, `_rkReady`, `_vhReady`).
+5. Audit section 10y: static checks, plus a simulation of the sign-in paths
+   (saved profile opens before the server answers; another device, a last
+   day passed (saved or on the server), a removed account and a failed check;
+   an admin first sign-in with a server that never confirms), the data gate
+   (all in, core in with one missing, a core one missing) and the section
+   stand-in.
+
+### Files
+01-core.js, 08-clients.js, 17-risks.js, 19-vehicles.js, 12-exports.js
+(APP_BUILD, swCode CACHE), sw.js (CACHE), index.html (three script tags
+removed), audit-package.js (10y), CHANGELOG.md, README.md, min/.
+
+### Known limits
+- Not tested on a phone or in a browser (no browser here); checked by the
+  audit's simulations and node --check only.
+- Finance, Invoicing, Reports and the other big start-up modules still load at
+  start: the Dashboard and the core use their functions directly, so loading
+  them later would break the first screen. The gain in v338 comes from not
+  waiting on the network; the code is ~2 MB minified as before, less ~97 KB.
+- After a fast start, for the few seconds until the background check answers,
+  a phone shows the role and permissions saved at its last sign-in.
+
+---
+
 ## v337 — 2026-12-18
 Menus that fit the phone, and an update notice that reaches the Android app.
 Built on v336: needs Firestore rules v70 (from v315); v337 changes no rules,

@@ -1795,6 +1795,181 @@ async function __v337UpdSim(){
   } catch(e){ console.log(JSON.stringify({ err: String(e && e.message || e) })); }
 }
 
+/* ── 10y. FAST START (v338) ─────────────────────────────────────────────── */
+// v338: since the app became an APK, opening it waited on the network: the
+// profile (up to 12 s), the one-device check and the admin's device record (up
+// to 8 s) and every collection (up to 6 s). Now a phone that signed in before
+// opens at once on its saved profile and the data already on the phone; those
+// checks run in the background and still sign out at once an account past its
+// last day, a removed account, or a one-device account opened elsewhere. The
+// Dashboard opens when the collections it needs are in, and three sections no
+// other screen draws from (Clients, Risks, Vehicles) load on first use.
+head("10y. FAST START (v338)");
+{
+  const core = read("01-core.js"), idx = read("index.html"), sw = read("sw.js");
+  const cl = read("08-clients.js"), rk = read("17-risks.js"), vh = read("19-vehicles.js");
+  check(/async function _bgVerifyAccount\(user\)/.test(core) && /if\(_snap && _snap\.uid === user\.uid && _snap\.profile\)\{/.test(core)
+        && /function renderActiveElsewhere\(\)/.test(core) && /function renderNoProfile\(\)/.test(core)
+        && /else if\(_elsewhereShown\) renderActiveElsewhere\(\); else renderLogin\(\);/.test(core),
+        "a phone that signed in before opens on its saved profile; the account checks run in the background (v338)",
+        "a v338 fast-start part is missing");
+  const adm = core.slice(core.indexOf("async function claimSession("), core.indexOf("// Single-device users: check current holder"));
+  check(adm.length > 0 && !/await setDoc/.test(adm) && /Promise\.resolve\(setDoc\(/.test(adm),
+        "the admin's device record is written without waiting for the server (v338)", "the admin launch still waits for the device record");
+  check(/const BOOT_CORE_COLS = \[/.test(core) && /_openEarly\(\);/.test(core) && /const BOOT_QUIET_MS = \d+;/.test(core),
+        "the Dashboard opens when the collections it needs are in, not after all of them (v338)", "the data gate still waits for every collection");
+  const lazy3 = ["08-clients.js", "17-risks.js", "19-vehicles.js"];
+  check(lazy3.every(f => LAZY.includes(f) && !idx.includes("min/" + f) && sw.includes("'./min/" + f + "'"))
+        && /window\._clReady = function/.test(cl) && /window\._rkReady = function/.test(rk) && /window\._vhReady = function/.test(vh)
+        && /function _partRenderStub\(part, n\)/.test(core) && /const want = \["clients", "risks", "vehicles"\]/.test(core),
+        "Clients, Risks and Vehicles load on first use and in the background; the service worker still keeps them offline (v338)",
+        "a v338 first-use section is wired wrong");
+  try {
+    const out = execFileSync(process.execPath, ["-e", "(" + __v338BootSim.toString() + ")()"], { stdio: "pipe", timeout: 90000 }).toString();
+    const v = JSON.parse(out.trim().split("\n").pop());
+    if(v.err) throw new Error(v.err);
+    const r = v.r;
+    check(r.fast && r.keep, "a saved profile opens the app before the server answers, and stays open when the checks pass (v338)", "the fast start failed", JSON.stringify(r));
+    check(r.elsewhere && r.ended && r.endedLate && r.missing && r.offline,
+          "after a fast start: another phone holding a one-device account, a last day passed (saved or on the server) and a removed account all close the app; a failed check keeps it open (v338)",
+          "a background account check missed a case", JSON.stringify(r));
+    check(r.admin, "an admin's first sign-in does not wait for the device record (v338)", "the admin sign-in still waits", JSON.stringify(r));
+    check(r.gAll && r.gCore && r.gWait, "the Dashboard opens when the core collections are in; a missing core collection still waits for the deadline (v338)",
+          "the data gate misbehaves", JSON.stringify(r));
+    check(r.stub && r.stubQuiet, "a section that has not loaded shows Opening… and draws itself once loaded (v338)", "the section stand-in failed", JSON.stringify(r));
+  } catch(e){ bad("the v338 start checks could not run", e.message); }
+}
+// Runs in a child process (see 10y).
+async function __v338BootSim(){
+  const fs = require("fs"), vm = require("vm");
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    const core = fs.readFileSync("01-core.js", "utf8");
+    const cut = (a, b, inclB) => { const i = core.indexOf(a), j = core.indexOf(b, i); if(i < 0 || j < 0) throw new Error("cannot find " + a + " … " + b); return core.slice(i, inclB ? j + b.length : j); };
+    const boot = [
+      cut("function bootRace(", "window.bootRace = bootRace;", true),
+      cut("const LOCAL_SESSION_KEY", "Object.assign(window,{saveLocalSession,readLocalSession,clearLocalSession});", true),
+      cut("// Try to claim the session for this device.", "Object.assign(window, {accessEnded, endAccess});", true),
+      cut("let _elsewhereShown", "async function loadProfile(){", false),
+    ].join("\n");
+    const r = {};
+    // One sign-in, in a fresh page. srv = what the server says of users/<uid>.
+    async function run(o){
+      const T0 = Date.now(), log = [];
+      const LS = {}; if(o.snap) LS["girek-session-v1"] = JSON.stringify({uid:"u1", email:"a@b", profile:o.snap, at:Date.now()});
+      let cb = null;
+      const c = {
+        console:{warn(){}, error(){}, log(){}}, setTimeout, clearTimeout, Promise, JSON, Date, Object, String, Array,
+        localStorage:{getItem:k => LS[k] || null, setItem:(k, v) => { LS[k] = v; }, removeItem:k => { delete LS[k]; }},
+        navigator:{onLine: o.offline ? false : true}, location:{reload(){}},
+        document:{getElementById:() => null, body:{classList:{remove(){}}}},
+        state:{user:null, profile:null, initialized:false, unsubs:[]},
+        _YMD_RE:/^\d{4}-\d{2}-\d{2}$/, today:() => "2026-12-18", empLeftOn:() => "", escapeHtml:s => String(s), fmtDate:s => s,
+        getDeviceId:() => "devA", getDeviceLabel:() => "Phone", toast(){}, hideUndoBar(){},
+        renderRoot:h => { log.push(["screen", /Active on Another Device/.test(h) ? "elsewhere" : /Access ended/.test(h) ? "ended" : /Account Not Configured/.test(h) ? "noprofile" : /Still connecting/.test(h) ? "connecting" : "other", Date.now() - T0]); },
+        renderLogin:() => log.push(["screen", "login", Date.now() - T0]),
+        renderApp:() => log.push(["app", Date.now() - T0]),
+        cleanupSubs:() => log.push(["cleanup"]),
+        subscribeData:async () => { log.push(["subscribe", Date.now() - T0]); c.state.initialized = true; c.renderApp(); },
+      };
+      const srvDoc = () => new Promise((res, rej) => setTimeout(() => {
+        if(o.srvErr) return rej(new Error("unavailable"));
+        res({exists:() => !!o.srv, data:() => Object.assign({}, o.srv)});
+      }, o.srvMs || 200));
+      c.loadProfile = async () => { try{ const s = await srvDoc(); c.state.profile = s.exists() ? Object.assign({uid:c.state.user.uid}, s.data()) : null; }catch(e){ c.state.profile = null; } };
+      c.__fb = {
+        auth:{currentUser:null}, db:{},
+        doc:(db, col, id) => col + "/" + id,
+        getDoc:() => srvDoc(),
+        setDoc:() => { log.push(["setDoc"]); return new Promise(res => { if(!o.setNever) setTimeout(res, 50); }); },   // setNever: the server never confirms
+        updateDoc:() => new Promise(() => {}),
+        onSnapshot:() => { log.push(["watch"]); return () => {}; },
+        onAuthStateChanged:(a, f) => { cb = f; },
+        signOut:async () => { log.push(["signOut"]); setTimeout(() => cb && cb(null), 5); },
+      };
+      c.window = c; vm.createContext(c);
+      vm.runInContext(boot + "\nwatchAuth();", c);
+      await sleep(5);
+      cb({uid:"u1", email:"a@b"});
+      await sleep(o.wait || 700);
+      return {log, LS, state:c.state, has:k => log.some(x => x[0] === k), screen:() => (log.filter(x => x[0] === "screen").pop() || [])[1], at:k => (log.find(x => x[0] === k) || [])[1]};
+    }
+    const tech = {role:"technician", name:"Ali"};
+    let t;
+    t = await run({snap:tech, srv:Object.assign({activeSession:"devA"}, tech), srvMs:300});
+    r.fast = t.at("subscribe") < 100 && t.at("app") < 100;
+    r.keep = !t.has("signOut") && t.has("watch") && t.has("setDoc") && t.screen() === undefined && !!t.LS["girek-session-v1"];
+    t = await run({snap:tech, srv:Object.assign({activeSession:"devB"}, tech), srvMs:150});
+    r.elsewhere = t.at("subscribe") < 100 && t.has("signOut") && t.screen() === "elsewhere" && !t.LS["girek-session-v1"];
+    t = await run({snap:Object.assign({leftOn:"2026-12-01"}, tech), srv:tech});
+    r.ended = !t.has("subscribe") && t.screen() === "ended" && t.has("signOut");
+    t = await run({snap:tech, srv:Object.assign({leftOn:"2026-12-01"}, tech), srvMs:150});
+    r.endedLate = t.at("subscribe") < 100 && t.screen() === "ended" && t.has("signOut");
+    t = await run({snap:tech, srv:null, srvMs:150});
+    r.missing = t.at("subscribe") < 100 && t.screen() === "noprofile";
+    t = await run({snap:tech, srvErr:true, srvMs:100, wait:500});
+    r.offline = t.at("subscribe") < 100 && !t.has("signOut") && t.screen() === undefined;
+    t = await run({snap:null, srv:{role:"admin", name:"Boss"}, srvMs:50, wait:600, setNever:true});
+    r.admin = t.has("setDoc") && t.at("subscribe") !== undefined && t.at("subscribe") < 400;
+
+    // ── the data gate ──
+    const n = core.indexOf("async function subscribeData(){");
+    const e = core.indexOf("\n}\n", n);
+    const sub = core.slice(n, e + 2);
+    const constLine = k => (core.match(new RegExp("const " + k + " = [\\s\\S]*?;\\n")) || [""])[0];
+    async function gate(fire){
+      const fns = {}, log = [];
+      const c = {
+        console:{warn(){}, error(){}, log(){}}, setTimeout, clearTimeout, Promise, Object, Array, Set, JSON,
+        state:{initialized:false, unsubs:[]}, window:null,
+        SYNC_SUBS:[["daily","daily"],["projects","projects"],["users","users"],["tasks","tasks"],["clientRequests","clientRequests"],
+          ["employeePermissions","employeePermissions"],["clientPermissions","clientPermissions"],["clients","clients"],["settings","settingsDocs"],
+          ["quotes","quotes"],["vehicles","vehicles"],["risks","risks"]],
+        cleanupSubs(){}, renderRoot(){}, renderApp:() => log.push("app"), scheduleRender(){}, noteSyncState(){}, toast(){},
+        syncSkipFor:() => [], getUserRole:() => "technician", winSyncFor:() => false, isAdmin:() => false,
+        accessEnded:() => false, updateNotifBell(){},
+        __fb:{db:{}, collection:(db, col) => col, doc:(db, a, b) => a + "/" + b,
+          onSnapshot:(ref, a, b) => { if(typeof a === "function") return () => {}; fns[ref] = b; return () => {}; }},
+      };
+      c.window = c; vm.createContext(c);
+      vm.runInContext(constLine("BOOT_CORE_COLS") + constLine("BOOT_QUIET_MS") + sub + "\nsubscribeData();", c);
+      await sleep(10);
+      const snap = () => ({forEach(){}, metadata:{hasPendingWrites:false}});
+      for(const col of fire) fns[col] && fns[col](snap());
+      await sleep(800);
+      const res = {init:c.state.initialized, apps:log.length, early:!!c._bootEarlyOpen};
+      return res;
+    }
+    const CORE = ["daily","projects","users","tasks","clientRequests","employeePermissions","clientPermissions","clients","settings"];
+    let g = await gate(CORE.concat(["quotes","vehicles","risks"]));
+    r.gAll = g.init && g.apps === 1 && !g.early;
+    g = await gate(CORE.concat(["vehicles"]));
+    r.gCore = g.init && g.apps === 1 && g.early;
+    g = await gate(CORE.filter(x => x !== "users").concat(["quotes","vehicles","risks"]));
+    r.gWait = !g.init && g.apps === 0;
+
+    // ── a section that has not loaded yet ──
+    const parts = cut("const APP_PARTS = {", "Object.assign(window,{APP_PARTS, partReady, loadPart, needPart, prefetchParts});", true);
+    let renders = 0;
+    const c = {
+      console:{warn(){}, error(){}, log(){}}, setTimeout, clearTimeout, Promise, Object, Array,
+      toast(){}, escapeHtml:s => String(s), render:() => { renders++; },
+      document:{querySelector:() => ({getAttribute:() => "min/01-core.js"}), createElement:() => ({}),
+        head:{appendChild:s => setTimeout(() => {
+          if(/08-clients/.test(s.src)){ c.renderClients = () => "REAL"; c.renderDeviceSuggestionsAdmin = () => "LIST"; c._clReady = () => true; }
+          s.onload && s.onload(); }, 30)}},
+    };
+    c.window = c; vm.createContext(c);
+    vm.runInContext(parts, c);
+    const first = c.renderClients(), quiet = c.renderDeviceSuggestionsAdmin();
+    await sleep(150);
+    r.stub = /Opening Clients/.test(first) && c.renderClients() === "REAL" && renders >= 1;
+    r.stubQuiet = quiet === "" && c.renderDeviceSuggestionsAdmin() === "LIST";
+    console.log(JSON.stringify({r}));
+  } catch(err){ console.log(JSON.stringify({err:String(err && err.stack || err)})); }
+  process.exit(0);
+}
+
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
 head("11. FEATURE PRESERVATION");
 {

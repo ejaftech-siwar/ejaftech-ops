@@ -1,2 +1,678 @@
-/*! Girêk v336 · 08-clients.js · src sha256:9f663c175a4e0527 · built by build-min.js from ../08-clients.js — edit that file, then rebuild */
-function renderClients(){if(!isAdmin())return'<div class="card"><div class="empty">Access denied — Admin only</div></div>';clientForm||(clientForm={name:"",linkedUserEmail:"",linkedUserUid:"",projects:[],notes:""});const e=state.projects.map(e=>(e.name||"").trim()).filter(Boolean),t=state.users.filter(e=>"client"===(e.role||"").toLowerCase());return`<div class="card" style="border-left:4px solid #C9A84C">\n    <div class="card-title">${clientEditId?"✎ Edit Client":"🏢 Add Client"}</div>\n    <div class="form-grid">\n      <div class="field"><label>Client / Company Name <span class="req">*</span></label>\n        <input value="${escapeHtml(clientForm.name||"")}" oninput="window.clientForm.name=this.value" placeholder="e.g., National Security Co."></div>\n      <div class="field"><label>Linked User Account</label>\n        <select onchange="window.clientForm.linkedUserUid=this.value">\n          <option value="">— No login account —</option>\n          ${t.map(e=>{const t=e.id===clientForm.linkedUserUid||!clientForm.linkedUserUid&&e.email&&e.email===clientForm.linkedUserEmail;return`<option value="${escapeHtml(e.id)}" ${t?"selected":""}>${escapeHtml(e.name||e.email||"Unnamed")}${e.email?` (${escapeHtml(e.email)})`:" (no email)"}</option>`}).join("")}\n        </select>\n        <div style="font-size:10px;color:var(--muted);margin-top:3px">Create the user first in Users tab with role "Client"</div>\n      </div>\n    </div>\n    <div class="field" style="margin-top:8px"><label>Assigned Projects <span class="req">*</span></label>\n      <div style="display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:10px">\n        ${0===e.length?'<span style="font-size:12px;color:var(--muted)">No projects yet — add projects first</span>':e.map(e=>`<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">\n            <input type="checkbox" ${(clientForm.projects||[]).includes(e)?"checked":""}\n              onchange="window.toggleClientProject(${jsArg(e)})"\n              style="width:15px;height:15px;cursor:pointer">\n            ${escapeHtml(e)}\n          </label>`).join("")}\n      </div>\n    </div>\n    <div class="field" style="margin-top:8px"><label>Notes</label>\n      <input value="${escapeHtml(clientForm.notes||"")}" oninput="window.clientForm.notes=this.value" placeholder="optional"></div>\n    <div style="display:flex;gap:8px;margin-top:12px">\n      <button class="btn btn-primary" onclick="saveClient()">${clientEditId?"Update Client":"Add Client"}</button>\n      ${clientEditId?'<button class="btn btn-ghost" onclick="cancelClient()">Cancel</button>':""}\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="filter-row">\n      <span class="card-title" style="margin:0">Clients</span>\n      <span class="count-pill">${(state.clients||[]).length}</span>\n    </div>\n    ${0===(state.clients||[]).length?emptyState({icon:"👤",title:"No clients yet",why:"A client owns projects, receives quotations and invoices, and can be given a portal login to follow their own work.",steps:["Add the client name and contact","Link their projects to them","Optionally create a portal account so they can see progress themselves"],action:{label:"+ Add the first client",onclick:"clientNew()"},hint:"A client typed on a quotation is not registered here — add them properly once the work is won."}):`<div style="display:flex;flex-direction:column;gap:10px">\n        ${(state.clients||[]).map(e=>{const t=e.projects||[],i=state.daily.filter(e=>projectList(e).some(e=>t.includes(e))).reduce((e,i)=>e+t.reduce((e,t)=>e+projectShare(i,t,"duration"),0),0),n=t.reduce((e,t)=>{const i=state.projects.find(e=>(e.name||"").trim()===t);return e+Number(i?.estimatedHours||0)},0),s=n>0?Math.min(100,Math.round(i/n*100)):null;return`<div style="border:1px solid var(--line);border-left:4px solid #C9A84C;border-radius:12px;padding:14px">\n            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">\n              <div style="flex:1;min-width:200px">\n                <div style="font-weight:700;font-size:14px;color:#03308B">🏢 ${escapeHtml(e.name)}</div>\n                <div style="font-size:11px;color:var(--muted);margin-top:2px">\n                  ${linkedClientLabel(e)?`👤 ${escapeHtml(linkedClientLabel(e))}`:'<span style="color:#C62828">No login linked</span>'}\n                  ${e.notes?` · ${escapeHtml(e.notes)}`:""}\n                </div>\n                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">\n                  ${t.map(e=>`<span style="background:#E8F0FE;color:#03308B;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600">${escapeHtml(e)}</span>`).join("")}\n                </div>\n              </div>\n              <div style="text-align:right;min-width:120px">\n                <div style="font-size:11px;color:var(--muted)">Total Hours</div>\n                <div style="font-size:18px;font-weight:700;color:#03308B">${fmtHM(i)}</div>\n                ${null!==s?`<div style="margin-top:6px">\n                  <div style="font-size:10px;color:var(--muted)">Progress: <strong style="color:${s>=100?"#2E7D32":"#C9A84C"}">${s}%</strong></div>\n                  <div style="height:6px;background:#E2E8F0;border-radius:4px;margin-top:3px;overflow:hidden">\n                    <div style="height:100%;width:${s}%;background:linear-gradient(90deg,#C9A84C,#03308B);border-radius:4px"></div>\n                  </div>\n                </div>`:'<div style="font-size:10px;color:#999;margin-top:4px">Set estimated hours in Projects to track %</div>'}\n              </div>\n            </div>\n            ${(()=>{const t=(state.publicSharesMeta||[]).find(t=>t.clientId===e.id&&!t.revoked);return t?`<div style="margin-top:10px;background:#F0FAF4;border:1px solid #C8E6C9;border-radius:8px;padding:9px 10px">\n                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">\n                  <span style="font-size:11px;font-weight:700;color:#2E7D32">🔗 Live share link active</span>\n                  ${t.expires?`<span style="font-size:10px;color:#888">expires ${t.expires}</span>`:""}\n                  <span style="flex:1"></span>\n                  <button class="btn btn-sm btn-secondary" onclick="copyShareLink('${t.id}')">📋 Copy</button>\n                  <button class="btn btn-sm btn-secondary" onclick="refreshShareNow()">↻ Refresh</button>\n                  <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="revokeShareLink('${t.id}')">Revoke</button>\n                </div>\n              </div>`:`<div style="margin-top:10px"><button class="btn btn-sm" style="background:#E8F5E9;color:#2E7D32;border:1px solid #C8E6C9;font-weight:700" onclick="createShareLink('${e.id}')">🔗 Create live share link</button></div>`})()}\n            <div style="display:flex;gap:5px;margin-top:10px;justify-content:flex-end">\n              <button class="btn btn-sm btn-secondary" onclick="editClient('${e.id}')">${ICN.edit} Edit</button>\n              <button class="btn btn-sm btn-danger" onclick="delClient('${e.id}')">${ICN.del} Delete</button>\n            </div>\n          </div>`}).join("")}\n      </div>`}\n  </div>`}async function saveClient(){if(!isAdmin())return toast("Admin only");const e=(clientForm.name||"").trim();if(!e)return toast("Client name is required");if(!(clientForm.projects||[]).length)return toast("Assign at least 1 project");let t=clientForm.linkedUserUid||"",i="";if(t){const e=state.users.find(e=>e.id===t);e?i=e.email||"":t=""}else if(clientForm.linkedUserEmail){const e=state.users.find(e=>(e.email||"").toLowerCase()===clientForm.linkedUserEmail.toLowerCase());e&&(t=e.id,i=e.email||"")}await fbSave("clients",{id:clientEditId||void 0,name:e,linkedUserEmail:i,linkedUserUid:t,projects:clientForm.projects||[],notes:clientForm.notes||"",updatedAt:(new Date).toISOString()}),toast(clientEditId?"Client updated ✓":"Client added ✓"),clientForm=null,clientEditId=null}function editClient(e){const t=(state.clients||[]).find(t=>t.id===e);t&&(clientForm={name:t.name,linkedUserEmail:t.linkedUserEmail||"",linkedUserUid:t.linkedUserUid||"",projects:[...t.projects||[]],notes:t.notes||""},clientEditId=e,render(),window.scrollTo(0,0))}async function delClient(e){await uiConfirm("Delete this client? Their requests will remain.")&&(await fbDelete("clients",e),toast("Client deleted"))}function cancelClient(){clientForm=null,clientEditId=null,render()}function renderClientPortal(){const e=getMyClientRecord();if(!e)return'<div class="card"><div class="empty">⚠ Your account is not linked to any client yet.<br>Please contact the administrator.</div></div>';const t=getClientPermissions(e.id);window._cpf||(window._cpf={project:"",area:"",site:"",device:"",serial:"",model:""});const i=window._cpf,n=e.projects||[],s=(state.devices||[]).filter(e=>n.includes(e.project)),o=t.portalFilters&&(i.project||i.area||i.site||i.device||i.serial||i.model),r=o?s.filter(e=>(!i.project||e.project===i.project)&&(!i.area||e.area===i.area)&&(!i.site||e.site===i.site)&&(!i.device||(e.deviceName||"")===i.device)&&(!i.serial||(e.serialNumber||"").toLowerCase().includes(i.serial.toLowerCase()))&&(!i.model||(e.model||"").toLowerCase().includes(i.model.toLowerCase()))):s,a=state.daily.filter(e=>n.includes(e.project)).filter(e=>inActivePeriod(e.date)).filter(e=>!o||(!i.project||e.project===i.project)&&(!i.area||(e.area||"")===i.area)&&(!i.site||(e.site||"")===i.site)&&(!i.serial||(e.deviceSerial||"").toLowerCase().includes(i.serial.toLowerCase()))).sort((e,t)=>{const i=Number(e.entryNo||0),n=Number(t.entryNo||0);return i&&n?i-n:(e.date||"").localeCompare(t.date||"")}),d=a.reduce((e,t)=>e+Number(t.duration||0),0),l=n.reduce((e,t)=>{const i=state.projects.find(e=>(e.name||"").trim()===t);return e+Number(i?.estimatedHours||0)},0),c=l>0?Math.min(100,Math.round(d/l*100)):null,p=n.map(e=>{const t=state.daily.filter(t=>t.project===e&&inActivePeriod(t.date)),i=t.reduce((e,t)=>e+Number(t.duration||0),0),n=state.projects.find(t=>(t.name||"").trim()===e),s=Number(n?.estimatedHours||0),o=s>0?Math.min(100,Math.round(i/s*100)):null;return{name:e,hrs:i,est:s,pct:o,count:t.length,status:n?.status||""}});return`<div class="card" style="background:linear-gradient(135deg,#03308B,#1a4db5);border:none;color:white">\n    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">\n      <div>\n        <div style="font-size:11px;opacity:0.6;text-transform:uppercase;letter-spacing:1px">Client Portal</div>\n        <div style="font-size:18px;font-weight:700;color:#C9A84C;margin-top:2px">🏢 ${escapeHtml(e.name)}</div>\n        <div style="font-size:12px;opacity:0.7;margin-top:2px">${n.length} project(s) · ${a.length} work entries</div>\n        ${t.reportsExport?'<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">\n          <button onclick="exportClientPDF()" style="background:#C9A84C;color:#03308B;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📄 PDF Report</button>\n          <button onclick="exportClientExcel()" style="background:rgba(255,255,255,0.15);color:white;border:1px solid rgba(201,168,76,0.6);padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📊 Excel Report</button>\n        </div>':""}\n      </div>\n      <div style="text-align:right">\n        <div style="font-size:11px;opacity:0.6">Total Hours Delivered</div>\n        <div style="font-size:28px;font-weight:700;color:#C9A84C">${fmtHM(d)}</div>\n        ${null!==c?`<div style="font-size:13px;font-weight:700;margin-top:2px">${c}% Complete</div>`:""}\n      </div>\n    </div>\n    ${null!==c?`<div style="height:8px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:14px;overflow:hidden">\n      <div style="height:100%;width:${c}%;background:linear-gradient(90deg,#C9A84C,#f0d080);border-radius:4px"></div>\n    </div>`:""}\n  </div>\n\n  <div class="card">\n    <div class="card-title">📊 Project Progress</div>\n    <div style="display:flex;flex-direction:column;gap:10px">\n      ${p.map(e=>`<div style="border:1px solid var(--line);border-radius:8px;padding:12px">\n        ${e.status?`<span style="float:right;background:#F0F4FF;color:#03308B;border:1px solid #C9A84C;padding:2px 10px;border-radius:12px;font-size:10px;font-weight:700">${escapeHtml(e.status)}</span>`:""}\n        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">\n          <div style="font-weight:700;color:#03308B;font-size:14px">${escapeHtml(e.name)}</div>\n          <div style="font-size:12px;color:var(--muted)">${fmtHM(e.hrs)}${e.est?` / ${e.est}h est.`:""} · ${e.count} entries</div>\n        </div>\n        ${null!==e.pct?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px">\n          <div style="flex:1;height:7px;background:#E2E8F0;border-radius:4px;overflow:hidden">\n            <div style="height:100%;width:${e.pct}%;background:linear-gradient(90deg,${e.pct>=100?"#2E7D32,#66BB6A":"#C9A84C,#03308B"});border-radius:4px"></div>\n          </div>\n          <span style="font-size:12px;font-weight:700;color:${e.pct>=100?"#2E7D32":"#03308B"}">${e.pct}%</span>\n        </div>`:'<div style="font-size:11px;color:#999;margin-top:4px;font-style:italic">Progress tracking not configured</div>'}\n      </div>`).join("")}\n    </div>\n  </div>\n\n  ${t.portalFilters?`\n  <div class="card" style="border-left:4px solid #6A1B9A">\n    <div class="card-title" style="margin-bottom:8px">🔎 Filters</div>\n    <div style="display:flex;gap:8px;flex-wrap:wrap">\n      <select onchange="window._cpf.project=this.value;window._cpf.area='';window._cpf.site='';render()" style="flex:1;min-width:130px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">\n        <option value="">📁 All Projects</option>\n        ${n.map(e=>`<option value="${escapeHtml(e)}" ${e===i.project?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n      </select>\n      <input value="${escapeHtml((state.projects||[]).find(e=>e.name===i.project)?.code||"")}" disabled placeholder="🔌 Project Code" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;background:#F5F7FA">\n      <select onchange="window._cpf.area=this.value;window._cpf.site='';render()" ${i.project?"":"disabled"} style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">\n        <option value="">🗺️ All Areas</option>\n        ${(((state.projects||[]).find(e=>e.name===i.project)||{}).areas||[]).map(e=>`<option value="${escapeHtml(e.name)}" ${e.name===i.area?"selected":""}>${escapeHtml(e.name)}</option>`).join("")}\n      </select>\n      <select onchange="window._cpf.site=this.value;render()" ${i.area?"":"disabled"} style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">\n        <option value="">📍 All Sites</option>\n        ${(((((state.projects||[]).find(e=>e.name===i.project)||{}).areas||[]).find(e=>e.name===i.area)||{}).sites||[]).map(e=>`<option value="${escapeHtml(e.name)}" ${e.name===i.site?"selected":""}>${escapeHtml(e.name)}</option>`).join("")}\n      </select>\n      <select onchange="window._cpf.device=this.value;render()" style="flex:1;min-width:120px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">\n        <option value="">📟 All Devices</option>\n        ${[...new Set(s.map(e=>e.deviceName).filter(Boolean))].sort().map(e=>`<option value="${escapeHtml(e)}" ${e===i.device?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n      </select>\n      <input value="${escapeHtml(i.serial)}" oninput="window._cpf.serial=this.value" onchange="render()" placeholder="🔢 Serial Number" style="flex:1;min-width:120px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">\n      <input value="${escapeHtml(i.model)}" oninput="window._cpf.model=this.value" onchange="render()" placeholder="📱 Model" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">\n      ${o?`<button onclick="window._cpf={project:'',area:'',site:'',device:'',serial:'',model:''};render()" style="background:#C62828;color:white;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">${ICN.x} Clear</button>`:""}\n    </div>\n  </div>`:""}\n\n  <div class="card">\n    <div class="filter-row">\n      <span class="card-title" style="margin:0">📋 Work Log — Your Projects</span>\n      <span class="count-pill">${a.length}</span>\n    </div>\n    ${0===a.length?'<div class="empty">No work entries yet for your projects</div>':`<div class="tbl-wrap"><table class="tbl">\n      <thead><tr><th style="width:44px;text-align:center">#</th><th>Date</th><th>Project</th><th>Hours</th><th>Resolution</th></tr></thead>\n      <tbody>${a.map(e=>`<tr>\n        <td style="text-align:center;font-weight:700;color:#03308B;background:#f0f4ff">${e.entryNo?formatEntryNo(e.entryNo):"—"}</td>\n        <td>${fmtDate(e.date)}</td>\n        <td><strong>${escapeHtml(e.project||"")}</strong></td>\n        <td style="color:#2E7D32;font-weight:700">${fmtHM(e.duration)}</td>\n        <td style="max-width:280px">\n          ${e.resolutionText?`<div style="font-size:12px;color:#444;line-height:1.5">${escapeHtml(e.resolutionText)}</div>`:'<span style="color:#bbb">—</span>'}\n          ${(e.resolutionImages||[]).length?`<div style="display:flex;gap:4px;margin-top:5px;flex-wrap:wrap">\n            ${e.resolutionImages.map((e,t)=>`<img src="${e.data||e}" onclick="window.open(this.src,'_blank')" style="width:44px;height:44px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #ddd">`).join("")}\n          </div>`:""}\n        </td>\n      </tr>`).join("")}</tbody>\n    </table></div>`}\n  </div>\n\n  ${t.projectDetails||t.deviceEditSuggest?`\n  <div class="card">\n    <div class="filter-row">\n      <span class="card-title" style="margin:0">📟 My Devices</span>\n      <span class="count-pill">${r.length}</span>\n    </div>\n    ${0===r.length?`<div class="empty">No devices${o?" match your filters":" registered for your projects yet"}</div>`:`<div class="tbl-wrap"><table class="tbl">\n      <thead><tr><th>Device</th><th>Serial</th><th>Model</th><th>Site</th><th>Status</th>${t.deviceEditSuggest?"<th></th>":""}</tr></thead>\n      <tbody>${r.map(i=>{const n=(state.deviceEditSuggestions||[]).some(t=>t.deviceId===i.id&&"pending"===t.status&&t.clientId===e.id);return`<tr>\n        <td><strong>${escapeHtml(i.deviceName||"—")}</strong><div style="font-size:10px;color:#888">${escapeHtml(i.project||"")}${i.area?" · "+escapeHtml(i.area):""}</div></td>\n        <td>${escapeHtml(i.serialNumber||"—")}</td>\n        <td>${escapeHtml(i.model||"—")}</td>\n        <td>${escapeHtml(i.site||"—")}</td>\n        <td>${deviceStatusBadge(i.status)}</td>\n        ${t.deviceEditSuggest?`<td style="text-align:right">${n?'<span style="font-size:10px;color:#E65100;font-weight:700">⏳ Pending review</span>':`<button onclick="openDeviceSuggest('${i.id}')" style="background:#03308B;color:#C9A84C;border:none;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Suggest edit</button>`}</td>`:""}\n      </tr>`}).join("")}</tbody>\n    </table></div>`}\n  </div>\n\n  ${window._devSuggestFor?renderDeviceSuggestForm(e):""}\n  `:""}`}function renderDeviceSuggestForm(e){const t=window._devSuggestFor,i=(state.devices||[]).find(e=>e.id===t.deviceId);return i?`<div class="card" id="devSuggestCard" style="border-left:4px solid #E65100">\n    <div class="card-title">✏️ Suggest Edit — ${escapeHtml(i.deviceName||i.serialNumber||"Device")}</div>\n    <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Your changes are sent as a <strong>suggestion</strong> for the EJAF team to review — nothing is changed until they approve it.</p>\n    <div class="form-grid">\n      <div class="field"><label>Device Name</label><input value="${escapeHtml(t.deviceName)}" oninput="window._devSuggestFor.deviceName=this.value"></div>\n      <div class="field"><label>IP Address</label><input value="${escapeHtml(t.ipAddress)}" oninput="window._devSuggestFor.ipAddress=this.value"></div>\n      <div class="field"><label>Model</label><input value="${escapeHtml(t.model)}" oninput="window._devSuggestFor.model=this.value"></div>\n      <div class="field"><label>Vendor</label><input value="${escapeHtml(t.vendor)}" oninput="window._devSuggestFor.vendor=this.value"></div>\n      <div class="field"><label>Status</label>\n        <select onchange="window._devSuggestFor.status=this.value">\n          ${["Active","Inactive","Maintenance","Faulty","Spare","Retired"].map(e=>`<option ${e===t.status?"selected":""}>${e}</option>`).join("")}\n        </select></div>\n      <div class="field full"><label>Reason / Note</label><textarea rows="2" oninput="window._devSuggestFor.note=this.value" placeholder="Why this change?">${escapeHtml(t.note)}</textarea></div>\n    </div>\n    <div style="display:flex;gap:8px;margin-top:10px">\n      <button class="btn btn-primary" onclick="submitDeviceSuggestion()">📨 Send suggestion</button>\n      <button class="btn" style="background:#888;color:white" onclick="window._devSuggestFor=null;render()">Cancel</button>\n    </div>\n  </div>`:""}function renderDeviceSuggestionsAdmin(){const e=(state.deviceEditSuggestions||[]).filter(e=>"pending"===e.status).sort((e,t)=>(t.createdAt||"").localeCompare(e.createdAt||""));return 0===e.length?"":`<div class="card" style="border-left:4px solid #E65100">\n    <div class="filter-row">\n      <span class="card-title" style="margin:0">✏️ Device Edit Suggestions</span>\n      <span style="background:#E65100;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${e.length} PENDING</span>\n    </div>\n    <div style="display:flex;flex-direction:column;gap:8px">\n      ${e.map(e=>`<div style="border:1px solid #FFE0B2;background:#FFFDF7;border-radius:8px;padding:12px">\n        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">\n          <div style="flex:1;min-width:200px">\n            <div style="font-weight:700;font-size:13px;color:#1A202C">📟 ${escapeHtml(e.deviceLabel||"Device")} <span style="font-weight:400;color:#888;font-size:11px">${e.deviceSerial?"SN: "+escapeHtml(e.deviceSerial):""}</span></div>\n            <div style="font-size:11px;color:var(--muted);margin-top:2px">🏢 ${escapeHtml(e.clientName||"")} · 📁 ${escapeHtml(e.project||"")} · ${fmtDate((e.createdAt||"").slice(0,10))}</div>\n            <table style="font-size:11px;margin-top:8px;border-collapse:collapse">\n              ${Object.entries(e.changes||{}).map(([e,t])=>`<tr>\n                <td style="padding:3px 10px 3px 0;color:#555;font-weight:600">${escapeHtml(prettyStatus(e))}</td>\n                <td style="padding:3px 8px;color:#C62828;text-decoration:line-through">${escapeHtml(t.from||"—")}</td>\n                <td style="padding:3px 4px;color:#888">→</td>\n                <td style="padding:3px 8px;color:#2E7D32;font-weight:700">${escapeHtml(t.to||"—")}</td>\n              </tr>`).join("")}\n            </table>\n            ${e.note?`<div style="font-size:11px;color:#7F6000;margin-top:6px;font-style:italic">💬 ${escapeHtml(e.note)}</div>`:""}\n          </div>\n          <div style="display:flex;flex-direction:column;gap:6px">\n            <button class="btn btn-sm" style="background:#2E7D32;color:white;border:none;font-weight:700" onclick="approveDeviceSuggestion('${e.id}')">✓ Approve</button>\n            <button class="btn btn-sm" style="background:#C62828;color:white;border:none;font-weight:700" onclick="rejectDeviceSuggestion('${e.id}')">${ICN.x} Reject</button>\n          </div>\n        </div>\n      </div>`).join("")}\n    </div>\n  </div>`}function clientReportData(){const e=getMyClientRecord();if(!e)return null;const t=getClientPermissions(e.id),i=e.projects||[],n=window._cpf||{project:"",area:"",site:"",device:"",serial:"",model:""},s=t.portalFilters&&(n.project||n.area||n.site||n.device||n.serial||n.model),o=state.daily.filter(e=>i.includes(e.project)).filter(e=>inActivePeriod(e.date)).filter(e=>!s||(!n.project||e.project===n.project)&&(!n.area||(e.area||"")===n.area)&&(!n.site||(e.site||"")===n.site)&&(!n.serial||(e.deviceSerial||"").toLowerCase().includes(n.serial.toLowerCase()))).sort((e,t)=>(e.date||"").localeCompare(t.date||"")),r=(state.devices||[]).filter(e=>i.includes(e.project)).filter(e=>!s||(!n.project||e.project===n.project)&&(!n.area||e.area===n.area)&&(!n.site||e.site===n.site)&&(!n.device||(e.deviceName||"")===n.device)&&(!n.serial||(e.serialNumber||"").toLowerCase().includes(n.serial.toLowerCase()))&&(!n.model||(e.model||"").toLowerCase().includes(n.model.toLowerCase()))),a=(state.clientRequests||[]).filter(t=>t.clientId===e.id).sort((e,t)=>(t.createdAt||"").localeCompare(e.createdAt||"")),d=o.reduce((e,t)=>e+Number(t.duration||0),0);return{c:e,perms:t,myProjects:i,daily:o,devices:r,requests:a,totalHrs:d}}function _shareToken(){const e=new Uint8Array(24);return crypto.getRandomValues(e),Array.from(e,e=>e.toString(16).padStart(2,"0")).join("")}function _shareUrl(e){return location.origin+location.pathname+"?share="+e}function _buildSharePayload(e){const t=(e.projects||[]).map(t=>{const i=(state.projects||[]).find(e=>(e.name||"").trim()===t)||{},n=(state.daily||[]).filter(e=>(e.project||"").trim()===t),s=n.reduce((e,t)=>e+Number(t.duration||0),0),o=Number(i.estimatedHours||0),r=(state.devices||[]).filter(e=>(e.project||"").trim()===t).length;let a=0;(state.pmSchedules||[]).filter(e=>(e.project||"").trim()===t).forEach(e=>{a+=(e.history||[]).filter(e=>!e.initial).length});const d=(state.clientRequests||[]).filter(i=>i.clientId===e.id&&(!i.project||(i.project||"").trim()===t)),l=d.filter(e=>!["done","Resolved","Closed","closed"].includes(e.status||"new")).length,c=[...d.slice(-6).map(e=>({date:e.createdAt||"",text:"Request: "+(e.title||"—"),status:e.status||"new"})),...(state.pmSchedules||[]).filter(e=>(e.project||"").trim()===t).flatMap(e=>(e.history||[]).filter(e=>!e.initial).slice(-3).map(t=>({date:t.date,text:"Preventive maintenance completed — "+e.title,status:"done"})))].sort((e,t)=>String(t.date).localeCompare(String(e.date))).slice(0,6),p={};n.forEach(e=>{const t=(e.location||"").trim();t&&(p[t]=p[t]||{name:t,hours:0,sessions:0},p[t].hours+=Number(e.duration||0),p[t].sessions++)});const u=Object.values(p).map(e=>({...e,hours:+e.hours.toFixed(1)})).sort((e,t)=>t.hours-e.hours).slice(0,8),v={};(state.devices||[]).filter(e=>(e.project||"").trim()===t).forEach(e=>{const t=[(e.area||"").trim(),(e.site||"").trim()].join("›");"›"!==t&&(v[t]=v[t]||{area:(e.area||"").trim(),site:(e.site||"").trim(),devices:0},v[t].devices++)});const m=Object.values(v).sort((e,t)=>t.devices-e.devices).slice(0,12);let g=[],f=0;try{const e="function"==typeof buildWorkItems?buildWorkItems(n):[];f=e.filter(e=>!e.closed).length,g=e.slice(0,8).map(e=>({title:e.title,scope:[e.area,e.site].filter(Boolean).join(" › "),status:e.status,closed:e.closed,visits:e.visits,first:e.firstDate,last:e.lastDate,journey:e.timeline.map(e=>({s:e.status,d:e.date}))}))}catch(e){}return{name:t,status:i.status||"",hours:+s.toFixed(1),estHours:o||0,pct:o>0?Math.min(999,Math.round(s/o*100)):0,sessions:n.length,devices:r,pmDone:a,openReq:l,recent:c,locations:u,sites:m,workItems:g,openJobs:f}});return{clientId:e.id,clientName:e.name||"",projects:t,updatedAt:(new Date).toISOString(),updatedLabel:(new Date).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}}window.toggleClientProject=function(e){clientForm.projects||(clientForm.projects=[]);const t=clientForm.projects.indexOf(e);t>=0?clientForm.projects.splice(t,1):clientForm.projects.push(e),render()},window.clientNew=function(){clientForm={name:"",linkedUserEmail:"",linkedUserUid:"",projects:[],notes:""},clientEditId=null,render(),window.scrollTo(0,0),setTimeout(()=>{const e=document.querySelector('input[oninput^="window.clientForm.name"]');e&&e.focus&&e.focus()},50)},Object.assign(window,{saveClient,editClient,delClient,cancelClient}),Object.defineProperty(window,"clientForm",{get:()=>clientForm,set:e=>clientForm=e,configurable:!0}),window.openDeviceSuggest=function(e){const t=(state.devices||[]).find(t=>t.id===e);t&&(window._devSuggestFor={deviceId:e,deviceName:t.deviceName||"",ipAddress:t.ipAddress||"",model:t.model||"",vendor:t.vendor||"",status:t.status||"Active",note:""},render(),setTimeout(()=>{const e=document.getElementById("devSuggestCard");e&&e.scrollIntoView({behavior:"smooth"})},50))},window.submitDeviceSuggestion=async function(){const e=getMyClientRecord();if(!e)return;const t=window._devSuggestFor;if(!t)return;const i=(state.devices||[]).find(e=>e.id===t.deviceId);if(!i)return;const n={};if([["deviceName","Device Name"],["ipAddress","IP Address"],["model","Model"],["vendor","Vendor"],["status","Status"]].forEach(([e])=>{(t[e]||"")!==(i[e]||"")&&(n[e]={from:i[e]||"",to:t[e]||""})}),0===Object.keys(n).length)return toast("No changes made");await fbSave("deviceEditSuggestions",{id:void 0,deviceId:i.id,deviceSerial:i.serialNumber||"",deviceLabel:i.deviceName||i.model||i.serialNumber||"Device",project:i.project||"",clientId:e.id,clientName:e.name,changes:n,note:t.note||"",status:"pending",createdAt:(new Date).toISOString(),createdBy:state.profile.uid}),window._devSuggestFor=null,toast("Suggestion sent ✓ — the team will review it"),render()},window.approveDeviceSuggestion=async function(e){if(!isAdmin())return toast("Admin only");const t=(state.deviceEditSuggestions||[]).find(t=>t.id===e);if(!t)return;const i=(state.devices||[]).find(e=>e.id===t.deviceId);if(!i)return void toast("Device no longer exists");const n={};Object.entries(t.changes||{}).forEach(([e,t])=>{n[e]=t.to||""}),await fbSave("devices",{...i,...n,updatedAt:(new Date).toISOString()}),await fbSave("deviceEditSuggestions",{...t,id:e,status:"approved",reviewedAt:(new Date).toISOString(),reviewedBy:state.profile.uid}),saveToast("Suggestion approved — device updated ✓")},window.rejectDeviceSuggestion=async function(e){if(!isAdmin())return toast("Admin only");const t=(state.deviceEditSuggestions||[]).find(t=>t.id===e);t&&(await fbSave("deviceEditSuggestions",{...t,id:e,status:"rejected",reviewedAt:(new Date).toISOString(),reviewedBy:state.profile.uid}),toast("Suggestion rejected"))},window.exportClientPDF=async function(){const e=clientReportData();if(!e)return toast("Not linked to a client");const{c:t,perms:i,myProjects:n,daily:s,devices:o,requests:r,totalHrs:a}=e;if(!i.reportsExport)return toast("Reports not enabled for your account");let d=1,l='\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 In the print dialog, choose <strong>"Save as PDF"</strong>\n      <br><br><button onclick="window.print()">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888">Close</button>\n    </div>';i.repSummary&&(l+=`<div class="ksec"><span class="kbad">0${d++}</span><h3>Summary — ${escapeHtml(t.name)}</h3></div>\n    <div class="kr">\n      <div class="kc kb"><div class="kl">Projects</div><div class="kv">${n.length}</div><div class="ks">assigned</div></div>\n      <div class="kc ko"><div class="kl">Hours Delivered</div><div class="kv">${fmtHM(a)}</div><div class="ks">in period</div></div>\n      <div class="kc kg"><div class="kl">Work Entries</div><div class="kv">${s.length}</div><div class="ks">entries</div></div>\n    </div>`),i.repWorkLog&&(l+=`<div class="ksec"><span class="kbad">0${d++}</span><h3>Work Log (${s.length})</h3></div>\n    <table><thead><tr><th>#</th><th>Date</th><th>Project</th><th>Hours</th><th>Resolution</th></tr></thead>\n    <tbody>${s.map(e=>`<tr><td>${e.entryNo?formatEntryNo(e.entryNo):"—"}</td><td>${fmtDate(e.date)}</td><td>${escapeHtml(e.project||"")}</td><td>${fmtHM(e.duration)}</td><td>${escapeHtml((e.resolutionText||"").slice(0,140))}</td></tr>`).join("")}</tbody></table>`),i.repDevices&&(l+=`<div class="ksec"><span class="kbad">0${d++}</span><h3>Devices (${o.length})</h3></div>\n    <table><thead><tr><th>Device</th><th>Serial</th><th>Model</th><th>Site</th><th>Status</th></tr></thead>\n    <tbody>${o.map(e=>`<tr><td>${escapeHtml(e.deviceName||"—")}</td><td>${escapeHtml(e.serialNumber||"—")}</td><td>${escapeHtml(e.model||"—")}</td><td>${escapeHtml(e.site||"—")}</td><td>${deviceStatusBadge(e.status)}</td></tr>`).join("")}</tbody></table>`),i.repRequests&&(l+=`<div class="ksec"><span class="kbad">0${d++}</span><h3>Requests (${r.length})</h3></div>\n    <table><thead><tr><th>Date</th><th>Title</th><th>Project</th><th>Status</th></tr></thead>\n    <tbody>${r.map(e=>`<tr><td>${fmtDate((e.createdAt||"").slice(0,10))}</td><td>${escapeHtml(e.title||"")}</td><td>${escapeHtml(e.project||"")}</td><td>${escapeHtml(prettyStatus(e.status))}</td></tr>`).join("")}</tbody></table>`),l+="<script>setTimeout(()=>window.print(),500)<\/script>",await openReportPDF("CLIENT_REPORT",getPeriod(),l),toast("PDF report ready!")},window.exportClientExcel=async function(){if(!await needLib("XLSX","Excel export"))return;if("undefined"==typeof XLSX)return toast("Spreadsheet engine not loaded — reconnect and try again");const e=clientReportData();if(!e)return toast("Not linked to a client");const{c:t,perms:i,myProjects:n,daily:s,devices:o,requests:r,totalHrs:a}=e;if(!i.reportsExport)return toast("Reports not enabled for your account");const d="03308B",l={font:{bold:!0,sz:10,color:{rgb:"FFFFFF"}},fill:{fgColor:{rgb:d}}},setC=(e,t,i,n)=>{e[t]={v:i,t:"number"==typeof i?"n":"s"},n&&(e[t].s=n)},colL=e=>String.fromCharCode(65+e),c=XLSX.utils.book_new();if(i.repSummary){const e={};setC(e,"A1",`EJAF  •  CLIENT REPORT  —  ${t.name}  —  ${getPeriod()}`,{font:{bold:!0,sz:14,color:{rgb:"C9A84C"}},fill:{fgColor:{rgb:d}}}),e["!merges"]=[{s:{r:0,c:0},e:{r:0,c:3}}],[["Projects",n.length],["Hours Delivered",fmtHM(a)],["Work Entries",s.length],["Devices",o.length]].forEach((t,i)=>{setC(e,`A${i+3}`,t[0],l),setC(e,`B${i+3}`,t[1])}),e["!ref"]="A1:D7",e["!cols"]=[{wch:20},{wch:18},{wch:14},{wch:14}],e["!rows"]=[{hpt:24}],XLSX.utils.book_append_sheet(c,e,"Summary")}if(i.repWorkLog){const e={};["#","Date","Project","Hours","Resolution"].forEach((t,i)=>setC(e,`${colL(i)}1`,t,l)),s.forEach((t,i)=>{[t.entryNo?formatEntryNo(t.entryNo):"—",fmtDate(t.date),t.project||"",fmtHM(t.duration),(t.resolutionText||"").slice(0,180)].forEach((t,n)=>setC(e,`${colL(n)}${i+2}`,t))}),e["!ref"]=`A1:E${s.length+1}`,e["!cols"]=[{wch:8},{wch:12},{wch:22},{wch:9},{wch:50}],XLSX.utils.book_append_sheet(c,e,"Work Log")}if(i.repDevices){const e={};["Device","Serial","Model","Site","Status"].forEach((t,i)=>setC(e,`${colL(i)}1`,t,l)),o.forEach((t,i)=>{[t.deviceName||"",t.serialNumber||"",t.model||"",t.site||"",t.status||""].forEach((t,n)=>setC(e,`${colL(n)}${i+2}`,t))}),e["!ref"]=`A1:E${o.length+1}`,e["!cols"]=[{wch:20},{wch:16},{wch:16},{wch:16},{wch:12}],XLSX.utils.book_append_sheet(c,e,"Devices")}if(i.repRequests){const e={};["Date","Title","Project","Status"].forEach((t,i)=>setC(e,`${colL(i)}1`,t,l)),r.forEach((t,i)=>{[fmtDate((t.createdAt||"").slice(0,10)),t.title||"",t.project||"",prettyStatus(t.status)].forEach((t,n)=>setC(e,`${colL(n)}${i+2}`,t))}),e["!ref"]=`A1:D${r.length+1}`,e["!cols"]=[{wch:12},{wch:34},{wch:20},{wch:14}],XLSX.utils.book_append_sheet(c,e,"Requests")}if(0===c.SheetNames.length)return toast("Nothing enabled for your report — ask the admin");xlSave(c,`Client_Report_${t.name.replace(/[^a-z0-9]/gi,"_")}_${todayStr()}.xlsx`),toast("Excel report downloaded ✓")},window.createShareLink=async function(e){if(!isAdmin())return toast("Admin only");const t=(state.clients||[]).find(t=>t.id===e);if(!t)return;const i=_shareToken(),n=_buildSharePayload(t);if(await fbSave("publicShares",{id:i,..._withoutId(n),revoked:!1,createdAt:(new Date).toISOString()})){try{await navigator.clipboard.writeText(_shareUrl(i)),toast("🔗 Link created & copied ✓")}catch(e){toast("🔗 Link created ✓")}render()}},window.copyShareLink=async function(e){try{await navigator.clipboard.writeText(_shareUrl(e)),toast("📋 Link copied ✓")}catch(t){await uiPrompt("Copy this link:",_shareUrl(e),{title:"Share link",okText:"Done"})}},window.revokeShareLink=async function(e){if(!await uiConfirm("Revoke this link? The client's page will stop working immediately."))return;const{db:t,doc:i,updateDoc:n}=window.__fb;try{await n(i(t,"publicShares",e),{revoked:!0}),toast("Link revoked ✓")}catch(e){toast("Revoke failed: "+e.message)}render()},window.refreshShareNow=async function(){await _refreshAllShares(!0)};let _shareRefreshBusy=!1;async function _refreshAllShares(e){if(!_shareRefreshBusy){_shareRefreshBusy=!0;try{const t=(state.publicSharesMeta||[]).filter(e=>!e.revoked);let i=0;for(const n of t){const t=(state.clients||[]).find(e=>e.id===n.clientId);if(!t)continue;const s=_buildSharePayload(t);(e||JSON.stringify(n.projects||[])!==JSON.stringify(s.projects))&&(await fbSave("publicShares",{id:n.id,..._withoutId(n),...s})||i++)}e&&toast(i?`⚠ ${i} live view(s) could not be refreshed`:"↻ Live view refreshed ✓")}catch(e){console.error(e)}_shareRefreshBusy=!1}}setTimeout(()=>{state.user&&isAdmin&&isAdmin()&&_refreshAllShares(!1)},15e3),setInterval(()=>{state.user&&isAdmin&&isAdmin()&&_refreshAllShares(!1)},18e4),oneSaveWrap(["saveClient"]),oneSaveWrap(["submitDeviceSuggestion"]),oneSaveWrap(["createShareLink"]);
+function renderClients(){
+  if(!isAdmin()) return `<div class="card"><div class="empty">Access denied — Admin only</div></div>`;
+  if(!clientForm) clientForm={name:"", linkedUserEmail:"", linkedUserUid:"", projects:[], notes:""};
+
+  const allProjects = state.projects.map(p=>(p.name||"").trim()).filter(Boolean);
+  const clientUsers = state.users.filter(u=>(u.role||"").toLowerCase()==="client");
+
+  let h = `<div class="card" style="border-left:4px solid #C9A84C">
+    <div class="card-title">${clientEditId ? "✎ Edit Client" : "🏢 Add Client"}</div>
+    <div class="form-grid">
+      <div class="field"><label>Client / Company Name <span class="req">*</span></label>
+        <input value="${escapeHtml(clientForm.name||"")}" oninput="window.clientForm.name=this.value" placeholder="e.g., National Security Co."></div>
+      <div class="field"><label>Linked User Account</label>
+        <select onchange="window.clientForm.linkedUserUid=this.value">
+          <option value="">— No login account —</option>
+          ${clientUsers.map(u=>{const sel=(u.id===clientForm.linkedUserUid)||(!clientForm.linkedUserUid&&u.email&&u.email===clientForm.linkedUserEmail);return `<option value="${escapeHtml(u.id)}" ${sel?"selected":""}>${escapeHtml(u.name||u.email||"Unnamed")}${u.email?` (${escapeHtml(u.email)})`:" (no email)"}</option>`;}).join("")}
+        </select>
+        <div style="font-size:10px;color:var(--muted);margin-top:3px">Create the user first in Users tab with role "Client"</div>
+      </div>
+    </div>
+    <div class="field" style="margin-top:8px"><label>Assigned Projects <span class="req">*</span></label>
+      <div style="display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:10px">
+        ${allProjects.length===0?'<span style="font-size:12px;color:var(--muted)">No projects yet — add projects first</span>':
+          allProjects.map(p=>`<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+            <input type="checkbox" ${(clientForm.projects||[]).includes(p)?"checked":""}
+              onchange="window.toggleClientProject(${jsArg(p)})"
+              style="width:15px;height:15px;cursor:pointer">
+            ${escapeHtml(p)}
+          </label>`).join("")}
+      </div>
+    </div>
+    <div class="field" style="margin-top:8px"><label>Notes</label>
+      <input value="${escapeHtml(clientForm.notes||"")}" oninput="window.clientForm.notes=this.value" placeholder="optional"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn btn-primary" onclick="saveClient()">${clientEditId?"Update Client":"Add Client"}</button>
+      ${clientEditId?`<button class="btn btn-ghost" onclick="cancelClient()">Cancel</button>`:""}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="filter-row">
+      <span class="card-title" style="margin:0">Clients</span>
+      <span class="count-pill">${(state.clients||[]).length}</span>
+    </div>
+    ${(state.clients||[]).length===0
+      ? emptyState({icon:"\u{1F464}",title:"No clients yet",
+      why:"A client owns projects, receives quotations and invoices, and can be given a portal login to follow their own work.",
+      steps:["Add the client name and contact","Link their projects to them","Optionally create a portal account so they can see progress themselves"],
+      action:{label:"+ Add the first client", onclick:"clientNew()"},   // v330: clientNew did not exist, so the button threw an error
+      hint:"A client typed on a quotation is not registered here \u2014 add them properly once the work is won."})
+      : `<div style="display:flex;flex-direction:column;gap:10px">
+        ${(state.clients||[]).map(c=>{
+          const projList = (c.projects||[]);
+          // Only the client's share: an entry split between this client's
+          // project and another's must not show the other's hours here.
+          const totalHrs = state.daily.filter(r=>projectList(r).some(p=>projList.includes(p)))
+            .reduce((s,r)=>s+projList.reduce((a,p)=>a+projectShare(r,p,"duration"),0),0);
+          const estHrs = projList.reduce((s,pn)=>{
+            const p = state.projects.find(x=>(x.name||"").trim()===pn);
+            return s + Number(p?.estimatedHours||0);
+          },0);
+          const pct = estHrs>0 ? Math.min(100, Math.round(totalHrs/estHrs*100)) : null;
+          return `<div style="border:1px solid var(--line);border-left:4px solid #C9A84C;border-radius:12px;padding:14px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+              <div style="flex:1;min-width:200px">
+                <div style="font-weight:700;font-size:14px;color:#03308B">🏢 ${escapeHtml(c.name)}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px">
+                  ${linkedClientLabel(c)?`👤 ${escapeHtml(linkedClientLabel(c))}`:'<span style="color:#C62828">No login linked</span>'}
+                  ${c.notes?` · ${escapeHtml(c.notes)}`:''}
+                </div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
+                  ${projList.map(p=>`<span style="background:#E8F0FE;color:#03308B;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600">${escapeHtml(p)}</span>`).join("")}
+                </div>
+              </div>
+              <div style="text-align:right;min-width:120px">
+                <div style="font-size:11px;color:var(--muted)">Total Hours</div>
+                <div style="font-size:18px;font-weight:700;color:#03308B">${fmtHM(totalHrs)}</div>
+                ${pct!==null?`<div style="margin-top:6px">
+                  <div style="font-size:10px;color:var(--muted)">Progress: <strong style="color:${pct>=100?'#2E7D32':'#C9A84C'}">${pct}%</strong></div>
+                  <div style="height:6px;background:#E2E8F0;border-radius:4px;margin-top:3px;overflow:hidden">
+                    <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#C9A84C,#03308B);border-radius:4px"></div>
+                  </div>
+                </div>`:'<div style="font-size:10px;color:#999;margin-top:4px">Set estimated hours in Projects to track %</div>'}
+              </div>
+            </div>
+            ${(()=>{const sl=(state.publicSharesMeta||[]).find(s=>s.clientId===c.id&&!s.revoked);
+              return sl?`<div style="margin-top:10px;background:#F0FAF4;border:1px solid #C8E6C9;border-radius:8px;padding:9px 10px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span style="font-size:11px;font-weight:700;color:#2E7D32">🔗 Live share link active</span>
+                  ${sl.expires?`<span style="font-size:10px;color:#888">expires ${sl.expires}</span>`:""}
+                  <span style="flex:1"></span>
+                  <button class="btn btn-sm btn-secondary" onclick="copyShareLink('${sl.id}')">📋 Copy</button>
+                  <button class="btn btn-sm btn-secondary" onclick="refreshShareNow()">↻ Refresh</button>
+                  <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="revokeShareLink('${sl.id}')">Revoke</button>
+                </div>
+              </div>`
+              :`<div style="margin-top:10px"><button class="btn btn-sm" style="background:#E8F5E9;color:#2E7D32;border:1px solid #C8E6C9;font-weight:700" onclick="createShareLink('${c.id}')">🔗 Create live share link</button></div>`;})()}
+            <div style="display:flex;gap:5px;margin-top:10px;justify-content:flex-end">
+              <button class="btn btn-sm btn-secondary" onclick="editClient('${c.id}')">${ICN.edit} Edit</button>
+              <button class="btn btn-sm btn-danger" onclick="delClient('${c.id}')">${ICN.del} Delete</button>
+            </div>
+          </div>`;
+        }).join("")}
+      </div>`}
+  </div>`;
+  return h;
+}
+
+window.toggleClientProject = function(projName){
+  if(!clientForm.projects) clientForm.projects=[];
+  const i = clientForm.projects.indexOf(projName);
+  if(i>=0) clientForm.projects.splice(i,1);
+  else clientForm.projects.push(projName);
+  render();
+};
+
+async function saveClient(){
+  if(!isAdmin()) return toast("Admin only");
+  const name = (clientForm.name||"").trim();
+  if(!name) return toast("Client name is required");
+  if(!(clientForm.projects||[]).length) return toast("Assign at least 1 project");
+  // Resolve linked user (UID-based; legacy email links still honored)
+  let linkedUid = clientForm.linkedUserUid || "";
+  let linkedEmail = "";
+  if(linkedUid){
+    const u = state.users.find(x=>x.id===linkedUid);
+    if(!u){ linkedUid=""; } else { linkedEmail = u.email||""; }
+  } else if(clientForm.linkedUserEmail){
+    const u = state.users.find(x=>(x.email||"").toLowerCase()===clientForm.linkedUserEmail.toLowerCase());
+    if(u){ linkedUid = u.id; linkedEmail = u.email||""; }
+  }
+  await fbSave("clients", {
+    id: clientEditId||undefined,
+    name,
+    linkedUserEmail: linkedEmail,
+    linkedUserUid: linkedUid,
+    projects: clientForm.projects||[],
+    notes: clientForm.notes||"",
+    updatedAt: new Date().toISOString(),
+  });
+  toast(clientEditId?"Client updated ✓":"Client added ✓");
+  clientForm=null; clientEditId=null;
+}
+function editClient(id){
+  const c=(state.clients||[]).find(x=>x.id===id);
+  if(c){ clientForm={name:c.name,linkedUserEmail:c.linkedUserEmail||"",linkedUserUid:c.linkedUserUid||"",projects:[...(c.projects||[])],notes:c.notes||""}; clientEditId=id; render(); window.scrollTo(0,0); }
+}
+async function delClient(id){
+  if(!await uiConfirm("Delete this client? Their requests will remain."))return;
+  await fbDelete("clients",id);
+  toast("Client deleted");
+}
+window.clientNew = function(){
+  clientForm={name:"", linkedUserEmail:"", linkedUserUid:"", projects:[], notes:""}; clientEditId=null;
+  render(); window.scrollTo(0,0);
+  setTimeout(()=>{ const i=document.querySelector('input[oninput^="window.clientForm.name"]'); if(i&&i.focus) i.focus(); },50);
+};
+function cancelClient(){clientForm=null;clientEditId=null;render();}
+Object.assign(window,{saveClient,editClient,delClient,cancelClient});
+Object.defineProperty(window,'clientForm',{get:()=>clientForm,set:v=>clientForm=v,configurable:true});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  CLIENT PORTAL — "My Project" tab for client role
+// ═══════════════════════════════════════════════════════════════════════
+function renderClientPortal(){
+  const c = getMyClientRecord();
+  if(!c) return `<div class="card"><div class="empty">⚠ Your account is not linked to any client yet.<br>Please contact the administrator.</div></div>`;
+  const perms = getClientPermissions(c.id);
+  if(!window._cpf) window._cpf = {project:"",area:"",site:"",device:"",serial:"",model:""};
+  const F = window._cpf;
+
+  const myProjects = c.projects||[];
+  // Devices belonging to the client's projects
+  const myDevicesAll = (state.devices||[]).filter(d=>myProjects.includes(d.project));
+  // Apply portal filters (only when the admin enabled them)
+  const fActive = perms.portalFilters && (F.project||F.area||F.site||F.device||F.serial||F.model);
+  const devMatch = d =>
+    (!F.project || d.project===F.project) &&
+    (!F.area    || d.area===F.area) &&
+    (!F.site    || d.site===F.site) &&
+    (!F.device  || (d.deviceName||"")===F.device) &&
+    (!F.serial  || (d.serialNumber||"").toLowerCase().includes(F.serial.toLowerCase())) &&
+    (!F.model   || (d.model||"").toLowerCase().includes(F.model.toLowerCase()));
+  const myDevices = fActive ? myDevicesAll.filter(devMatch) : myDevicesAll;
+
+  const myDaily = state.daily
+    .filter(r=>myProjects.includes(r.project))
+    .filter(r=>inActivePeriod(r.date))
+    .filter(r=>!fActive || (
+      (!F.project || r.project===F.project) &&
+      (!F.area    || (r.area||"")===F.area) &&
+      (!F.site    || (r.site||"")===F.site) &&
+      (!F.serial  || (r.deviceSerial||"").toLowerCase().includes(F.serial.toLowerCase()))
+    ))
+    .sort((a,b)=>{
+      const an=Number(a.entryNo||0), bn=Number(b.entryNo||0);
+      if(an&&bn)return an-bn;
+      return (a.date||"").localeCompare(b.date||"");
+    });
+
+  const totalHrs = myDaily.reduce((s,r)=>s+Number(r.duration||0),0);
+  const estHrs = myProjects.reduce((s,pn)=>{
+    const p = state.projects.find(x=>(x.name||"").trim()===pn);
+    return s + Number(p?.estimatedHours||0);
+  },0);
+  const pct = estHrs>0 ? Math.min(100,Math.round(totalHrs/estHrs*100)) : null;
+
+  // Per-project breakdown
+  const perProject = myProjects.map(pn=>{
+    const rows = state.daily.filter(r=>r.project===pn && inActivePeriod(r.date));
+    const hrs = rows.reduce((s,r)=>s+Number(r.duration||0),0);
+    const p = state.projects.find(x=>(x.name||"").trim()===pn);
+    const est = Number(p?.estimatedHours||0);
+    const ppct = est>0?Math.min(100,Math.round(hrs/est*100)):null;
+    return {name:pn, hrs, est, pct:ppct, count:rows.length, status:p?.status||""};
+  });
+
+  return `<div class="card" style="background:linear-gradient(135deg,#03308B,#1a4db5);border:none;color:white">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-size:11px;opacity:0.6;text-transform:uppercase;letter-spacing:1px">Client Portal</div>
+        <div style="font-size:18px;font-weight:700;color:#C9A84C;margin-top:2px">🏢 ${escapeHtml(c.name)}</div>
+        <div style="font-size:12px;opacity:0.7;margin-top:2px">${myProjects.length} project(s) · ${myDaily.length} work entries</div>
+        ${perms.reportsExport?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="exportClientPDF()" style="background:#C9A84C;color:#03308B;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📄 PDF Report</button>
+          <button onclick="exportClientExcel()" style="background:rgba(255,255,255,0.15);color:white;border:1px solid rgba(201,168,76,0.6);padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📊 Excel Report</button>
+        </div>`:""}
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:11px;opacity:0.6">Total Hours Delivered</div>
+        <div style="font-size:28px;font-weight:700;color:#C9A84C">${fmtHM(totalHrs)}</div>
+        ${pct!==null?`<div style="font-size:13px;font-weight:700;margin-top:2px">${pct}% Complete</div>`:""}
+      </div>
+    </div>
+    ${pct!==null?`<div style="height:8px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:14px;overflow:hidden">
+      <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#C9A84C,#f0d080);border-radius:4px"></div>
+    </div>`:""}
+  </div>
+
+  <div class="card">
+    <div class="card-title">📊 Project Progress</div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      ${perProject.map(p=>`<div style="border:1px solid var(--line);border-radius:8px;padding:12px">
+        ${p.status?`<span style="float:right;background:#F0F4FF;color:#03308B;border:1px solid #C9A84C;padding:2px 10px;border-radius:12px;font-size:10px;font-weight:700">${escapeHtml(p.status)}</span>`:""}
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <div style="font-weight:700;color:#03308B;font-size:14px">${escapeHtml(p.name)}</div>
+          <div style="font-size:12px;color:var(--muted)">${fmtHM(p.hrs)}${p.est?` / ${p.est}h est.`:""} · ${p.count} entries</div>
+        </div>
+        ${p.pct!==null?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+          <div style="flex:1;height:7px;background:#E2E8F0;border-radius:4px;overflow:hidden">
+            <div style="height:100%;width:${p.pct}%;background:linear-gradient(90deg,${p.pct>=100?'#2E7D32,#66BB6A':'#C9A84C,#03308B'});border-radius:4px"></div>
+          </div>
+          <span style="font-size:12px;font-weight:700;color:${p.pct>=100?'#2E7D32':'#03308B'}">${p.pct}%</span>
+        </div>`:`<div style="font-size:11px;color:#999;margin-top:4px;font-style:italic">Progress tracking not configured</div>`}
+      </div>`).join("")}
+    </div>
+  </div>
+
+  ${perms.portalFilters?`
+  <div class="card" style="border-left:4px solid #6A1B9A">
+    <div class="card-title" style="margin-bottom:8px">🔎 Filters</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <select onchange="window._cpf.project=this.value;window._cpf.area='';window._cpf.site='';render()" style="flex:1;min-width:130px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
+        <option value="">📁 All Projects</option>
+        ${myProjects.map(p=>`<option value="${escapeHtml(p)}" ${p===F.project?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+      </select>
+      <input value="${escapeHtml((state.projects||[]).find(p=>p.name===F.project)?.code||"")}" disabled placeholder="🔌 Project Code" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;background:#F5F7FA">
+      <select onchange="window._cpf.area=this.value;window._cpf.site='';render()" ${!F.project?"disabled":""} style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
+        <option value="">🗺️ All Areas</option>
+        ${(((state.projects||[]).find(p=>p.name===F.project)||{}).areas||[]).map(a=>`<option value="${escapeHtml(a.name)}" ${a.name===F.area?"selected":""}>${escapeHtml(a.name)}</option>`).join("")}
+      </select>
+      <select onchange="window._cpf.site=this.value;render()" ${!F.area?"disabled":""} style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
+        <option value="">📍 All Sites</option>
+        ${(((((state.projects||[]).find(p=>p.name===F.project)||{}).areas||[]).find(a=>a.name===F.area)||{}).sites||[]).map(s=>`<option value="${escapeHtml(s.name)}" ${s.name===F.site?"selected":""}>${escapeHtml(s.name)}</option>`).join("")}
+      </select>
+      <select onchange="window._cpf.device=this.value;render()" style="flex:1;min-width:120px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
+        <option value="">📟 All Devices</option>
+        ${[...new Set(myDevicesAll.map(d=>d.deviceName).filter(Boolean))].sort().map(n=>`<option value="${escapeHtml(n)}" ${n===F.device?"selected":""}>${escapeHtml(n)}</option>`).join("")}
+      </select>
+      <input value="${escapeHtml(F.serial)}" oninput="window._cpf.serial=this.value" onchange="render()" placeholder="🔢 Serial Number" style="flex:1;min-width:120px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
+      <input value="${escapeHtml(F.model)}" oninput="window._cpf.model=this.value" onchange="render()" placeholder="📱 Model" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
+      ${fActive?`<button onclick="window._cpf={project:'',area:'',site:'',device:'',serial:'',model:''};render()" style="background:#C62828;color:white;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">${ICN.x} Clear</button>`:""}
+    </div>
+  </div>`:""}
+
+  <div class="card">
+    <div class="filter-row">
+      <span class="card-title" style="margin:0">📋 Work Log — Your Projects</span>
+      <span class="count-pill">${myDaily.length}</span>
+    </div>
+    ${myDaily.length===0?`<div class="empty">No work entries yet for your projects</div>`:
+    `<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th style="width:44px;text-align:center">#</th><th>Date</th><th>Project</th><th>Hours</th><th>Resolution</th></tr></thead>
+      <tbody>${myDaily.map(r=>`<tr>
+        <td style="text-align:center;font-weight:700;color:#03308B;background:#f0f4ff">${r.entryNo?formatEntryNo(r.entryNo):'—'}</td>
+        <td>${fmtDate(r.date)}</td>
+        <td><strong>${escapeHtml(r.project||"")}</strong></td>
+        <td style="color:#2E7D32;font-weight:700">${fmtHM(r.duration)}</td>
+        <td style="max-width:280px">
+          ${r.resolutionText?`<div style="font-size:12px;color:#444;line-height:1.5">${escapeHtml(r.resolutionText)}</div>`:'<span style="color:#bbb">—</span>'}
+          ${(r.resolutionImages||[]).length?`<div style="display:flex;gap:4px;margin-top:5px;flex-wrap:wrap">
+            ${r.resolutionImages.map((img,i)=>{const src=img.data||img;return `<img src="${src}" onclick="window.open(this.src,'_blank')" style="width:44px;height:44px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #ddd">`;}).join("")}
+          </div>`:""}
+        </td>
+      </tr>`).join("")}</tbody>
+    </table></div>`}
+  </div>
+
+  ${(perms.projectDetails||perms.deviceEditSuggest)?`
+  <div class="card">
+    <div class="filter-row">
+      <span class="card-title" style="margin:0">📟 My Devices</span>
+      <span class="count-pill">${myDevices.length}</span>
+    </div>
+    ${myDevices.length===0?`<div class="empty">No devices${fActive?" match your filters":" registered for your projects yet"}</div>`:
+    `<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Device</th><th>Serial</th><th>Model</th><th>Site</th><th>Status</th>${perms.deviceEditSuggest?`<th></th>`:""}</tr></thead>
+      <tbody>${myDevices.map(d=>{
+        const pending=(state.deviceEditSuggestions||[]).some(s=>s.deviceId===d.id && s.status==="pending" && s.clientId===c.id);
+        return `<tr>
+        <td><strong>${escapeHtml(d.deviceName||"—")}</strong><div style="font-size:10px;color:#888">${escapeHtml(d.project||"")}${d.area?" · "+escapeHtml(d.area):""}</div></td>
+        <td>${escapeHtml(d.serialNumber||"—")}</td>
+        <td>${escapeHtml(d.model||"—")}</td>
+        <td>${escapeHtml(d.site||"—")}</td>
+        <td>${deviceStatusBadge(d.status)}</td>
+        ${perms.deviceEditSuggest?`<td style="text-align:right">${pending
+          ?`<span style="font-size:10px;color:#E65100;font-weight:700">⏳ Pending review</span>`
+          :`<button onclick="openDeviceSuggest('${d.id}')" style="background:#03308B;color:#C9A84C;border:none;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Suggest edit</button>`}</td>`:""}
+      </tr>`;}).join("")}</tbody>
+    </table></div>`}
+  </div>
+
+  ${window._devSuggestFor?renderDeviceSuggestForm(c):""}
+  `:""}`;
+}
+
+// ── Client device-edit suggestion form (inline card) ──
+window.openDeviceSuggest = function(deviceId){
+  const d=(state.devices||[]).find(x=>x.id===deviceId);
+  if(!d) return;
+  window._devSuggestFor = {deviceId, deviceName:d.deviceName||"", ipAddress:d.ipAddress||"", model:d.model||"", vendor:d.vendor||"", status:d.status||"Active", note:""};
+  render(); setTimeout(()=>{const el=document.getElementById("devSuggestCard");if(el)el.scrollIntoView({behavior:"smooth"});},50);
+};
+function renderDeviceSuggestForm(c){
+  const s = window._devSuggestFor;
+  const d = (state.devices||[]).find(x=>x.id===s.deviceId);
+  if(!d) return "";
+  return `<div class="card" id="devSuggestCard" style="border-left:4px solid #E65100">
+    <div class="card-title">✏️ Suggest Edit — ${escapeHtml(d.deviceName||d.serialNumber||"Device")}</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:10px">Your changes are sent as a <strong>suggestion</strong> for the EJAF team to review — nothing is changed until they approve it.</p>
+    <div class="form-grid">
+      <div class="field"><label>Device Name</label><input value="${escapeHtml(s.deviceName)}" oninput="window._devSuggestFor.deviceName=this.value"></div>
+      <div class="field"><label>IP Address</label><input value="${escapeHtml(s.ipAddress)}" oninput="window._devSuggestFor.ipAddress=this.value"></div>
+      <div class="field"><label>Model</label><input value="${escapeHtml(s.model)}" oninput="window._devSuggestFor.model=this.value"></div>
+      <div class="field"><label>Vendor</label><input value="${escapeHtml(s.vendor)}" oninput="window._devSuggestFor.vendor=this.value"></div>
+      <div class="field"><label>Status</label>
+        <select onchange="window._devSuggestFor.status=this.value">
+          ${["Active","Inactive","Maintenance","Faulty","Spare","Retired"].map(st=>`<option ${st===s.status?"selected":""}>${st}</option>`).join("")}
+        </select></div>
+      <div class="field full"><label>Reason / Note</label><textarea rows="2" oninput="window._devSuggestFor.note=this.value" placeholder="Why this change?">${escapeHtml(s.note)}</textarea></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn btn-primary" onclick="submitDeviceSuggestion()">📨 Send suggestion</button>
+      <button class="btn" style="background:#888;color:white" onclick="window._devSuggestFor=null;render()">Cancel</button>
+    </div>
+  </div>`;
+}
+window.submitDeviceSuggestion = async function(){
+  const c=getMyClientRecord(); if(!c) return;
+  const s=window._devSuggestFor; if(!s) return;
+  const d=(state.devices||[]).find(x=>x.id===s.deviceId); if(!d) return;
+  // Only keep fields that actually changed
+  const changes={};
+  [["deviceName","Device Name"],["ipAddress","IP Address"],["model","Model"],["vendor","Vendor"],["status","Status"]].forEach(([k])=>{
+    if((s[k]||"")!==(d[k]||"")) changes[k]={from:d[k]||"", to:s[k]||""};
+  });
+  if(Object.keys(changes).length===0) return toast("No changes made");
+  await fbSave("deviceEditSuggestions",{
+    id: undefined,
+    deviceId: d.id,
+    deviceSerial: d.serialNumber||"",
+    deviceLabel: d.deviceName||d.model||d.serialNumber||"Device",
+    project: d.project||"",
+    clientId: c.id,
+    clientName: c.name,
+    changes,
+    note: s.note||"",
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    createdBy: state.profile.uid,
+  });
+  window._devSuggestFor=null;
+  toast("Suggestion sent ✓ — the team will review it");
+  render();
+};
+
+// ── ADMIN: review client device-edit suggestions ──
+function renderDeviceSuggestionsAdmin(){
+  const pending=(state.deviceEditSuggestions||[]).filter(s=>s.status==="pending")
+    .sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+  if(pending.length===0) return "";
+  return `<div class="card" style="border-left:4px solid #E65100">
+    <div class="filter-row">
+      <span class="card-title" style="margin:0">✏️ Device Edit Suggestions</span>
+      <span style="background:#E65100;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${pending.length} PENDING</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${pending.map(s=>`<div style="border:1px solid #FFE0B2;background:#FFFDF7;border-radius:8px;padding:12px">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">
+          <div style="flex:1;min-width:200px">
+            <div style="font-weight:700;font-size:13px;color:#1A202C">📟 ${escapeHtml(s.deviceLabel||"Device")} <span style="font-weight:400;color:#888;font-size:11px">${s.deviceSerial?("SN: "+escapeHtml(s.deviceSerial)):""}</span></div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">🏢 ${escapeHtml(s.clientName||"")} · 📁 ${escapeHtml(s.project||"")} · ${fmtDate((s.createdAt||"").slice(0,10))}</div>
+            <table style="font-size:11px;margin-top:8px;border-collapse:collapse">
+              ${Object.entries(s.changes||{}).map(([k,ch])=>`<tr>
+                <td style="padding:3px 10px 3px 0;color:#555;font-weight:600">${escapeHtml(prettyStatus(k))}</td>
+                <td style="padding:3px 8px;color:#C62828;text-decoration:line-through">${escapeHtml(ch.from||"—")}</td>
+                <td style="padding:3px 4px;color:#888">→</td>
+                <td style="padding:3px 8px;color:#2E7D32;font-weight:700">${escapeHtml(ch.to||"—")}</td>
+              </tr>`).join("")}
+            </table>
+            ${s.note?`<div style="font-size:11px;color:#7F6000;margin-top:6px;font-style:italic">💬 ${escapeHtml(s.note)}</div>`:""}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <button class="btn btn-sm" style="background:#2E7D32;color:white;border:none;font-weight:700" onclick="approveDeviceSuggestion('${s.id}')">✓ Approve</button>
+            <button class="btn btn-sm" style="background:#C62828;color:white;border:none;font-weight:700" onclick="rejectDeviceSuggestion('${s.id}')">${ICN.x} Reject</button>
+          </div>
+        </div>
+      </div>`).join("")}
+    </div>
+  </div>`;
+}
+window.approveDeviceSuggestion = async function(id){
+  if(!isAdmin()) return toast("Admin only");
+  const s=(state.deviceEditSuggestions||[]).find(x=>x.id===id); if(!s) return;
+  const d=(state.devices||[]).find(x=>x.id===s.deviceId);
+  if(!d){ toast("Device no longer exists"); return; }
+  const applied={}; Object.entries(s.changes||{}).forEach(([k,ch])=>{applied[k]=ch.to||"";});
+  await fbSave("devices",{...d, ...applied, updatedAt:new Date().toISOString()});
+  await fbSave("deviceEditSuggestions",{...s, id, status:"approved", reviewedAt:new Date().toISOString(), reviewedBy:state.profile.uid});
+  saveToast("Suggestion approved — device updated ✓");
+};
+window.rejectDeviceSuggestion = async function(id){
+  if(!isAdmin()) return toast("Admin only");
+  const s=(state.deviceEditSuggestions||[]).find(x=>x.id===id); if(!s) return;
+  await fbSave("deviceEditSuggestions",{...s, id, status:"rejected", reviewedAt:new Date().toISOString(), reviewedBy:state.profile.uid});
+  toast("Suggestion rejected");
+};
+
+// ── CLIENT REPORTS (PDF / Excel) — content controlled by the admin ──
+function clientReportData(){
+  const c=getMyClientRecord(); if(!c) return null;
+  const perms=getClientPermissions(c.id);
+  const myProjects=c.projects||[];
+  const F=window._cpf||{project:"",area:"",site:"",device:"",serial:"",model:""};
+  const fActive=perms.portalFilters&&(F.project||F.area||F.site||F.device||F.serial||F.model);
+  const daily=state.daily
+    .filter(r=>myProjects.includes(r.project))
+    .filter(r=>inActivePeriod(r.date))
+    .filter(r=>!fActive||((!F.project||r.project===F.project)&&(!F.area||(r.area||"")===F.area)&&(!F.site||(r.site||"")===F.site)&&(!F.serial||(r.deviceSerial||"").toLowerCase().includes(F.serial.toLowerCase()))))
+    .sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  const devices=(state.devices||[]).filter(d=>myProjects.includes(d.project))
+    .filter(d=>!fActive||((!F.project||d.project===F.project)&&(!F.area||d.area===F.area)&&(!F.site||d.site===F.site)&&(!F.device||(d.deviceName||"")===F.device)&&(!F.serial||(d.serialNumber||"").toLowerCase().includes(F.serial.toLowerCase()))&&(!F.model||(d.model||"").toLowerCase().includes(F.model.toLowerCase()))));
+  const requests=(state.clientRequests||[]).filter(r=>r.clientId===c.id)
+    .sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
+  const totalHrs=daily.reduce((s,r)=>s+Number(r.duration||0),0);
+  return {c,perms,myProjects,daily,devices,requests,totalHrs};
+}
+window.exportClientPDF = async function(){
+  const D=clientReportData(); if(!D) return toast("Not linked to a client");
+  const {c,perms,myProjects,daily,devices,requests,totalHrs}=D;
+  if(!perms.reportsExport) return toast("Reports not enabled for your account");
+  let n=1, body=`
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 In the print dialog, choose <strong>"Save as PDF"</strong>
+      <br><br><button onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888">Close</button>
+    </div>`;
+  if(perms.repSummary){
+    body+=`<div class="ksec"><span class="kbad">0${n++}</span><h3>Summary — ${escapeHtml(c.name)}</h3></div>
+    <div class="kr">
+      <div class="kc kb"><div class="kl">Projects</div><div class="kv">${myProjects.length}</div><div class="ks">assigned</div></div>
+      <div class="kc ko"><div class="kl">Hours Delivered</div><div class="kv">${fmtHM(totalHrs)}</div><div class="ks">in period</div></div>
+      <div class="kc kg"><div class="kl">Work Entries</div><div class="kv">${daily.length}</div><div class="ks">entries</div></div>
+    </div>`;
+  }
+  if(perms.repWorkLog){
+    body+=`<div class="ksec"><span class="kbad">0${n++}</span><h3>Work Log (${daily.length})</h3></div>
+    <table><thead><tr><th>#</th><th>Date</th><th>Project</th><th>Hours</th><th>Resolution</th></tr></thead>
+    <tbody>${daily.map(r=>`<tr><td>${r.entryNo?formatEntryNo(r.entryNo):"—"}</td><td>${fmtDate(r.date)}</td><td>${escapeHtml(r.project||"")}</td><td>${fmtHM(r.duration)}</td><td>${escapeHtml((r.resolutionText||"").slice(0,140))}</td></tr>`).join("")}</tbody></table>`;
+  }
+  if(perms.repDevices){
+    body+=`<div class="ksec"><span class="kbad">0${n++}</span><h3>Devices (${devices.length})</h3></div>
+    <table><thead><tr><th>Device</th><th>Serial</th><th>Model</th><th>Site</th><th>Status</th></tr></thead>
+    <tbody>${devices.map(d=>`<tr><td>${escapeHtml(d.deviceName||"—")}</td><td>${escapeHtml(d.serialNumber||"—")}</td><td>${escapeHtml(d.model||"—")}</td><td>${escapeHtml(d.site||"—")}</td><td>${deviceStatusBadge(d.status)}</td></tr>`).join("")}</tbody></table>`;
+  }
+  if(perms.repRequests){
+    body+=`<div class="ksec"><span class="kbad">0${n++}</span><h3>Requests (${requests.length})</h3></div>
+    <table><thead><tr><th>Date</th><th>Title</th><th>Project</th><th>Status</th></tr></thead>
+    <tbody>${requests.map(r=>`<tr><td>${fmtDate((r.createdAt||"").slice(0,10))}</td><td>${escapeHtml(r.title||"")}</td><td>${escapeHtml(r.project||"")}</td><td>${escapeHtml(prettyStatus(r.status))}</td></tr>`).join("")}</tbody></table>`;
+  }
+  body+=`<script>setTimeout(()=>window.print(),500)<\/script>`;
+  await openReportPDF("CLIENT_REPORT", getPeriod(), body);
+  toast("PDF report ready!");
+};
+window.exportClientExcel = async function(){
+  if(!await needLib("XLSX","Excel export")) return;
+  if(typeof XLSX==="undefined") return toast("Spreadsheet engine not loaded \u2014 reconnect and try again");
+  const D=clientReportData(); if(!D) return toast("Not linked to a client");
+  const {c,perms,myProjects,daily,devices,requests,totalHrs}=D;
+  if(!perms.reportsExport) return toast("Reports not enabled for your account");
+  const NAVY="03308B", GOLD="C9A84C", WHITE="FFFFFF";
+  const hd={font:{bold:true,sz:10,color:{rgb:WHITE}},fill:{fgColor:{rgb:NAVY}}};
+  const setC=(ws,a,v,s)=>{ws[a]={v:v,t:typeof v==='number'?'n':'s'};if(s)ws[a].s=s;};
+  const colL=(x)=>String.fromCharCode(65+x);
+  const wb=XLSX.utils.book_new();
+  if(perms.repSummary){
+    const ws={};
+    setC(ws,'A1',`EJAF  •  CLIENT REPORT  —  ${c.name}  —  ${getPeriod()}`,{font:{bold:true,sz:14,color:{rgb:GOLD}},fill:{fgColor:{rgb:NAVY}}});
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:3}}];
+    [["Projects",myProjects.length],["Hours Delivered",fmtHM(totalHrs)],["Work Entries",daily.length],["Devices",devices.length]].forEach((p,i)=>{setC(ws,`A${i+3}`,p[0],hd);setC(ws,`B${i+3}`,p[1]);});
+    ws['!ref']='A1:D7'; ws['!cols']=[{wch:20},{wch:18},{wch:14},{wch:14}]; ws['!rows']=[{hpt:24}];
+    XLSX.utils.book_append_sheet(wb,ws,"Summary");
+  }
+  if(perms.repWorkLog){
+    const ws={}; const cols=["#","Date","Project","Hours","Resolution"];
+    cols.forEach((cl,i)=>setC(ws,`${colL(i)}1`,cl,hd));
+    daily.forEach((r,ri)=>{[r.entryNo?formatEntryNo(r.entryNo):"—",fmtDate(r.date),r.project||"",fmtHM(r.duration),(r.resolutionText||"").slice(0,180)].forEach((v,ci)=>setC(ws,`${colL(ci)}${ri+2}`,v));});
+    ws['!ref']=`A1:E${daily.length+1}`; ws['!cols']=[{wch:8},{wch:12},{wch:22},{wch:9},{wch:50}];
+    XLSX.utils.book_append_sheet(wb,ws,"Work Log");
+  }
+  if(perms.repDevices){
+    const ws={}; const cols=["Device","Serial","Model","Site","Status"];
+    cols.forEach((cl,i)=>setC(ws,`${colL(i)}1`,cl,hd));
+    devices.forEach((d,ri)=>{[d.deviceName||"",d.serialNumber||"",d.model||"",d.site||"",d.status||""].forEach((v,ci)=>setC(ws,`${colL(ci)}${ri+2}`,v));});
+    ws['!ref']=`A1:E${devices.length+1}`; ws['!cols']=[{wch:20},{wch:16},{wch:16},{wch:16},{wch:12}];
+    XLSX.utils.book_append_sheet(wb,ws,"Devices");
+  }
+  if(perms.repRequests){
+    const ws={}; const cols=["Date","Title","Project","Status"];
+    cols.forEach((cl,i)=>setC(ws,`${colL(i)}1`,cl,hd));
+    requests.forEach((r,ri)=>{[fmtDate((r.createdAt||"").slice(0,10)),r.title||"",r.project||"",prettyStatus(r.status)].forEach((v,ci)=>setC(ws,`${colL(ci)}${ri+2}`,v));});
+    ws['!ref']=`A1:D${requests.length+1}`; ws['!cols']=[{wch:12},{wch:34},{wch:20},{wch:14}];
+    XLSX.utils.book_append_sheet(wb,ws,"Requests");
+  }
+  if(wb.SheetNames.length===0) return toast("Nothing enabled for your report — ask the admin");
+  xlSave(wb,`Client_Report_${c.name.replace(/[^a-z0-9]/gi,"_")}_${todayStr()}.xlsx`);
+  toast("Excel report downloaded ✓");
+};
+
+// ═══════════════════════════════════════════════════════════════════════
+//  REQUESTS MODULE — Client task requests with status workflow
+// ═══════════════════════════════════════════════════════════════════════
+/* request state hoisted to top (TDZ fix) */
+
+// ═══════════════════════════════════════════════════════════════════════
+//  TASK ASSIGNMENT WORKFLOW + IN-APP NOTIFICATIONS (bell 🔔)
+//  Assign from client requests or manually → employee confirms → assigner notified.
+// ═══════════════════════════════════════════════════════════════════════
+
+// Who may assign tasks: admins, plus anyone the admin granted via Users tab.
+
+// ═══════════════════════════════════════════════════════════════════════
+//  LIVE CLIENT SHARE LINKS (no-login, read-only)
+//  Each link = one doc in publicShares/{token} holding a CURATED snapshot
+//  (project progress, counts, recent activity titles). The public page can
+//  read ONLY that doc — internal collections stay fully protected.
+//  Staff sessions refresh active snapshots automatically (debounced) so the
+//  client view stays live.
+// ═══════════════════════════════════════════════════════════════════════
+function _shareToken(){
+  const a=new Uint8Array(24); crypto.getRandomValues(a);
+  return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");
+}
+function _shareUrl(t){ return location.origin+location.pathname+"?share="+t; }
+
+function _buildSharePayload(client){
+  const projList=client.projects||[];
+  const projects=projList.map(pn=>{
+    const p=(state.projects||[]).find(x=>(x.name||"").trim()===pn)||{};
+    const entries=(state.daily||[]).filter(r=>(r.project||"").trim()===pn);
+    const hours=entries.reduce((s,r)=>s+Number(r.duration||0),0);
+    const est=Number(p.estimatedHours||0);
+    const devices=(state.devices||[]).filter(d=>(d.project||"").trim()===pn).length;
+    let pmDone=0;
+    (state.pmSchedules||[]).filter(s=>(s.project||"").trim()===pn).forEach(s=>{
+      pmDone+=(s.history||[]).filter(x=>!x.initial).length;
+    });
+    const reqs=(state.clientRequests||[]).filter(r=>r.clientId===client.id&&(!r.project||(r.project||"").trim()===pn));
+    const openReq=reqs.filter(r=>!["done","Resolved","Closed","closed"].includes(r.status||"new")).length;
+    // recent activity: request status changes + PM completions (titles only — no internal notes)
+    const recent=[
+      ...reqs.slice(-6).map(r=>({date:r.createdAt||"",text:"Request: "+(r.title||"—"),status:r.status||"new"})),
+      ...(state.pmSchedules||[]).filter(s=>(s.project||"").trim()===pn).flatMap(s=>(s.history||[]).filter(x=>!x.initial).slice(-3).map(x=>({date:x.date,text:"Preventive maintenance completed — "+s.title,status:"done"})))
+    ].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);
+    // work hours per location (from daily entries)
+    const locMap={};
+    entries.forEach(r=>{ const L=(r.location||"").trim(); if(!L)return;
+      (locMap[L]=locMap[L]||{name:L,hours:0,sessions:0}); locMap[L].hours+=Number(r.duration||0); locMap[L].sessions++; });
+    const locations=Object.values(locMap).map(l=>({...l,hours:+l.hours.toFixed(1)}))
+      .sort((a,b)=>b.hours-a.hours).slice(0,8);
+    // field sites map (from device records: area › site · device count)
+    const siteMap={};
+    (state.devices||[]).filter(d=>(d.project||"").trim()===pn).forEach(d=>{
+      const k=[(d.area||"").trim(),(d.site||"").trim()].join("›"); if(k==="›")return;
+      (siteMap[k]=siteMap[k]||{area:(d.area||"").trim(),site:(d.site||"").trim(),devices:0}); siteMap[k].devices++; });
+    const sites=Object.values(siteMap).sort((a,b)=>b.devices-a.devices).slice(0,12);
+    // Work items: one entry per JOB with its status journey (never raw internal notes)
+    let workItems=[], openJobs=0;
+    try{
+      const wis=(typeof buildWorkItems==="function")?buildWorkItems(entries):[];
+      openJobs=wis.filter(w=>!w.closed).length;
+      workItems=wis.slice(0,8).map(w=>({
+        title:w.title, scope:[w.area,w.site].filter(Boolean).join(" › "),
+        status:w.status, closed:w.closed, visits:w.visits,
+        first:w.firstDate, last:w.lastDate,
+        journey:w.timeline.map(t=>({s:t.status,d:t.date}))
+      }));
+    }catch(e){}
+    return { name:pn, status:p.status||"", hours:+hours.toFixed(1), estHours:est||0,
+      pct:est>0?Math.min(999,Math.round(hours/est*100)):0, sessions:entries.length,
+      devices, pmDone, openReq, recent, locations, sites, workItems, openJobs };
+  });
+  return { clientId:client.id, clientName:client.name||"",
+    projects, updatedAt:new Date().toISOString(),
+    updatedLabel:new Date().toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) };
+}
+
+window.createShareLink=async function(clientId){
+  if(!isAdmin()) return toast("Admin only");
+  const client=(state.clients||[]).find(c=>c.id===clientId); if(!client) return;
+  const token=_shareToken();
+  const payload=_buildSharePayload(client);
+  if(!(await fbSave("publicShares",{id:token,..._withoutId(payload),revoked:false,createdAt:new Date().toISOString()}))) return;
+  try{ await navigator.clipboard.writeText(_shareUrl(token)); toast("🔗 Link created & copied ✓"); }
+  catch(e){ toast("🔗 Link created ✓"); }
+  render();
+};
+window.copyShareLink=async function(token){
+  try{ await navigator.clipboard.writeText(_shareUrl(token)); toast("📋 Link copied ✓"); }
+  catch(e){ await uiPrompt("Copy this link:",_shareUrl(token),{title:"Share link",okText:"Done"}); }
+};
+window.revokeShareLink=async function(token){
+  if(!await uiConfirm("Revoke this link? The client's page will stop working immediately."))return;
+  const{db,doc,updateDoc}=window.__fb;
+  try{ await updateDoc(doc(db,"publicShares",token),{revoked:true}); toast("Link revoked ✓"); }
+  catch(e){ toast("Revoke failed: "+e.message); }
+  render();
+};
+window.refreshShareNow=async function(){ await _refreshAllShares(true); };
+
+// staff-side auto-refresher: rewrites every active share snapshot (debounced)
+let _shareRefreshBusy=false;
+async function _refreshAllShares(manual){
+  if(_shareRefreshBusy) return; _shareRefreshBusy=true;
+  try{
+    const links=(state.publicSharesMeta||[]).filter(s=>!s.revoked);
+    let failed=0;   // v325: a refused write is counted, never reported as refreshed
+    for(const sl of links){
+      const client=(state.clients||[]).find(c=>c.id===sl.clientId);
+      if(!client) continue;
+      const payload=_buildSharePayload(client);
+      // skip write when nothing visible changed — keeps Firestore writes minimal
+      if(!manual && JSON.stringify(sl.projects||[])===JSON.stringify(payload.projects)) continue;
+      if(!(await fbSave("publicShares",{id:sl.id,..._withoutId(sl),...payload}))) failed++;
+    }
+    if(manual) toast(failed ? `\u26a0 ${failed} live view(s) could not be refreshed` : "↻ Live view refreshed ✓");
+  }catch(e){ console.error(e); }
+  _shareRefreshBusy=false;
+}
+// refresh on staff app load (after data settles) + every 3 minutes while open
+setTimeout(()=>{ if(state.user&&isAdmin&&isAdmin()) _refreshAllShares(false); }, 15000);
+setInterval(()=>{ if(state.user&&isAdmin&&isAdmin()) _refreshAllShares(false); }, 180000);
+// v324: one save at a time (see oneSaveWrap in 01-core.js)
+oneSaveWrap(["saveClient"]);
+oneSaveWrap(["submitDeviceSuggestion"]);
+oneSaveWrap(["createShareLink"]);
+// v338: this file loads on first use (APP_PARTS in 01-core.js); this marks it in.
+window._clReady = function(){ return true; };

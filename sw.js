@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v337';
+const CACHE = 'ejaftech-v338';
+// v338: fast start (saved profile, checks in the background); Clients, Risks, Vehicles load on first use
 // v337: phone-sized choice lists, update check reads sw.js on the server (never cached here)
 // v336: rack planner build (no new shell files; only the cache name changed)
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/

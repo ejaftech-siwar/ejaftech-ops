@@ -36,6 +36,12 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   loaded with the other drawing modules.
 - `48-qhse.js`, `49-qhse-pack.js` — QHSE / ISO records, dashboard and audit pack
   (since v315), loaded when the QHSE tab is first opened.
+- `08-clients.js`, `17-risks.js`, `19-vehicles.js` — Clients (and the client portal), the
+  Risk register and the Vehicle fleet. Since v338 they load on first use (and quietly in
+  the background once the app is up), like the parts above.
+- Start-up (since v338): a phone that signed in before opens on its saved profile and the
+  data already on it; the account checks (last working day, one device, removed account)
+  run in the background and still sign out at once. See CHANGELOG v338.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)
