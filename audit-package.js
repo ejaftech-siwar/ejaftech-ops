@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -961,7 +961,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // length / loss / voltage drop / cable type, FTTH with the PON budget, the
     // fibre core schedule, FM-200 / Novec 1230 rooms and the mantrap.
     const cb13 = read("45-dwg-cabling.js"), gs13 = read("46-dwg-fm200.js"), ed13 = read("28-dwg-editor.js"), ex13 = read("29-dwg-export.js"), rk13 = read("41-dwg-racks-elv.js"), core13 = read("01-core.js"), sw13 = read("sw.js"), idx13 = read("index.html");
-    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc|Solar|Env|Site|Design)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
+    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
           && sw13.includes("'./min/45-dwg-cabling.js'") && sw13.includes("'./min/46-dwg-fm200.js'") && !idx13.includes("min/45-") && !idx13.includes("min/46-"),
           "the cabling and gas files load with Drawings and are kept offline (v313)", "45 / 46 are not registered with Drawings");
     check(/function dwCbTypesFor\(/.test(cb13) && /function dwCbHintSel\(/.test(cb13) && /dwCbOnStart\(s && E\.d\.items/.test(ed13) && /dwCbTypeSel\(c\)/.test(ed13) && /dwCbCableHTML\(c\)/.test(ed13) && /dwCbOnSet\(String\(f\), obj, val\)/.test(ed13),
@@ -983,7 +983,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v314: red discharge pipes, one gas cylinder, cable types on labels,
     // ELV conduits by material, manholes, 3D models, a colour per system.
     const rt14 = read("47-dwg-routes.js"), th14 = read("32-dwg-threed.js"), cb14 = read("45-dwg-cabling.js"), gs14 = read("46-dwg-fm200.js"), mep14 = read("33-dwg-mep.js"), dw14 = read("27-drawings.js"), core14 = read("01-core.js"), sw14 = read("sw.js"), idx14 = read("index.html");
-    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env|Site|Design)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
+    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
           "the routes file loads with Drawings and is kept offline (v314)", "47 is not registered with Drawings");
     check(/\[100, 114\.3\]/.test(gs14) && /"#D32F2F"/.test(gs14) && /Discharge pipe \(red\)/.test(rt14) && /function dwRtPipe\(/.test(rt14) && /DW_KINDS\.dc_fm200\.hide = ?1/.test(rt14) && /!DW_KINDS\[k\]\.hide/.test(read("28-dwg-editor.js")),
           "red discharge pipes are drawn from the cylinder and there is one gas cylinder in the palette (v314)", "the discharge pipe or the single cylinder is missing");
@@ -999,7 +999,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
   {
     // v316: gas pipe fittings, connection accessories, nozzles joined to the pipe.
     const gp16 = read("50-dwg-gaspipe.js"), rt16 = read("47-dwg-routes.js"), core16 = read("01-core.js"), sw16 = read("sw.js"), idx16 = read("index.html");
-    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc|Solar|Env|Site|Design)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
+    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
           LAZY.indexOf("50-dwg-gaspipe.js") > LAZY.indexOf("47-dwg-routes.js"),
           "the gas pipe file loads with Drawings, after the routes file, and is kept offline (v316)", "50 is not registered with Drawings");
     check(/function dwGpNet\(/.test(gp16) && /dwGsAcc = function/.test(gp16) && /gprt\|/.test(gp16) && /gprd\|/.test(gp16) && /gpcap\|/.test(gp16) && /case "gpfl"/.test(gp16) && /case "gp45"/.test(gp16) && /case "gptn"/.test(gp16) && /case "gpun"/.test(gp16) && /ASME B16\.11/.test(gp16),
@@ -1186,7 +1186,7 @@ head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
   check(/function sbReveal\(/.test(core) && /function _sbAfterRender\(/.test(core) && /_sbAfterRender\(\)/.test(core) && /kb-up #bottomNav/.test(css)
         && (logs.match(/sbPinBtn\(\)/g) || []).length >= 3 && !/form-savebar[^`]*sbPinBtn/.test(logs),
         "the save bar keeps the field being filled in view, and its pin sits in the form's header (v326)", "a v326 save-bar part is missing");
-  check(/"53-dwg-halls\.js","54-dwg-solar\.js"[,\]]/.test(core) && /last:"_dw(Solar|Env|Site|Design)Ready"/.test(core) && sw.includes("./min/53-dwg-halls.js") && sw.includes("./min/54-dwg-solar.js"),
+  check(/"53-dwg-halls\.js","54-dwg-solar\.js"[,\]]/.test(core) && /last:"_dw(Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("./min/53-dwg-halls.js") && sw.includes("./min/54-dwg-solar.js"),
         "the halls and solar modules load with Drawings and are kept offline (v326)", "53 or 54 is not registered");
   if(ctx && vm.runInContext("typeof dwhRoof", ctx) === "function" && vm.runInContext("typeof dwPvLay", ctx) === "function"){
     try {
@@ -1223,7 +1223,7 @@ head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
 head("10n. DRIVE-THRU · ENVIRONMENT MONITORING (v327)");
 {
   const core = read("01-core.js"), sw = read("sw.js"), dt = read("55-dwg-drivethru.js"), env = read("56-dwg-envmon.js"), calc = read("52-dwg-calc.js");
-  check(/"54-dwg-solar\.js","55-dwg-drivethru\.js","56-dwg-envmon\.js"[,\]]/.test(core) && /last:"_dw(Env|Site|Design)Ready"/.test(core) && sw.includes("./min/55-dwg-drivethru.js") && sw.includes("./min/56-dwg-envmon.js")
+  check(/"54-dwg-solar\.js","55-dwg-drivethru\.js","56-dwg-envmon\.js"[,\]]/.test(core) && /last:"_dw(Env|Site|Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("./min/55-dwg-drivethru.js") && sw.includes("./min/56-dwg-envmon.js")
         && /function _dwDtReady\(/.test(dt) && /function _dwEnvReady\(/.test(env),
         "the drive-thru and environment monitoring files load with Drawings, last, and are kept offline (v327)", "55 or 56 is not registered");
   check([dt, env].every(t => t.includes("_dwEsc(") && t.includes("jsArg(") && !/firebase|fbSave\(/.test(t)) && /dwDtCalcBody\(S\.dt/.test(calc) && /\["dt", "Drive-thru"\]/.test(calc),
@@ -1332,7 +1332,7 @@ head("10o. WALL FINISHES · ROOFS · ON-ROOF DEVICES (v328)");
 head("10p. OPEN SITES · CAR PARKS · CARPORTS (v329)");
 {
   const core = read("01-core.js"), sw = read("sw.js"), site = read("57-dwg-site.js"), ed = read("28-dwg-editor.js"), ex = read("29-dwg-export.js"), th = read("32-dwg-threed.js");
-  check(/"56-dwg-envmon\.js","57-dwg-site\.js"(,"58-dwg-design\.js")?\]/.test(core) && /last:"_dw(Site|Design)Ready"/.test(core) && sw.includes("./min/57-dwg-site.js") && /function _dwSiteReady\(/.test(site),
+  check(/"56-dwg-envmon\.js","57-dwg-site\.js"(,"58-dwg-design\.js")?(,"59-dwg-rack3d\.js")?(,"60-dwg-tools\.js")?\]/.test(core) && /last:"_dw(Site|Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("./min/57-dwg-site.js") && /function _dwSiteReady\(/.test(site),
         "the site, car park and carport file loads with Drawings, last, and is kept offline (v329)", "57 is not registered");
   check(site.includes("_dwEsc(") && site.includes("jsArg(") && !/firebase|fbSave\(/.test(site) && /id="dwUnder"/.test(ed) && /filter\(under\)\.forEach\(paintItem\)/.test(ex) && /dwItemReach\(it, u, add\)/.test(th) && /a camera On the roof stands on a short mast/.test(th),
         "ground areas draw under walls, cables and devices on screen and in the PDF; big items count whole in the 3D view; the new file saves only inside the drawing (v329)", "a v329 wiring is missing");
@@ -2115,8 +2115,8 @@ head("10za. v339 · DORI AT THE TARGET, CABLE ALLOWANCES, PUSH, BROWSER CHECK");
 {
   const core = read("01-core.js"), sw = read("sw.js"), dg = read("58-dwg-design.js"), ex = read("29-dwg-export.js"), ed = read("28-dwg-editor.js"),
         tk = read("09-tasks-requests.js"), ins = read("07-instructions.js"), dl = read("03-dashboard-logs.js"), db = read("06-database.js"), dw = read("27-drawings.js");
-  check(/"57-dwg-site\.js","58-dwg-design\.js"\]/.test(core) && /last:"_dwDesignReady"/.test(core) && sw.includes("'./min/58-dwg-design.js'") && /function _dwDesignReady\(/.test(dg) && !read("index.html").includes("min/58-"),
-        "the design-check file loads with Drawings, last, and is kept offline", "58 is not registered with Drawings");
+  check(/"57-dwg-site\.js","58-dwg-design\.js"(,"59-dwg-rack3d\.js")?(,"60-dwg-tools\.js")?\]/.test(core) && /last:"_dw(Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("'./min/58-dwg-design.js'") && /function _dwDesignReady\(/.test(dg) && !read("index.html").includes("min/58-"),
+        "the design-check file loads with Drawings and is kept offline", "58 is not registered with Drawings");
   check(/function dwDoriCheck\(/.test(dg) && /DW_MEP_SHEETS\.dori/.test(dg) && /sheet\("DORI check"/.test(ex) && /dwCamHTML = function/.test(dg) && /dwCovPrims = function/.test(dg),
         "DORI check at each camera's target: panel, mark on the plan, PDF sheet and Excel", "a part of the DORI check is missing");
   check(/dwCableLen = function/.test(dg) && /d\.autoRise/.test(dg) && /"Ends \(m\)"/.test(ex) && /dwArchSettingsHTML = function/.test(dg),
@@ -2184,6 +2184,73 @@ head("10za. v339 · DORI AT THE TARGET, CABLE ALLOWANCES, PUSH, BROWSER CHECK");
           "cable lengths: 22 m before; 25.3 m with rise and end allowance; a typed vertical wins (17.6 m); the BOQ rounds up (26, 18)", "the cable allowances are wrong", JSON.stringify(out));
     check(out && out.rc[0] === 0 && out.rc[1] > 0 && /^#[0-9a-f]{6}$/.test(out.grey) && out.grey.slice(1, 3) === out.grey.slice(3, 5) && out.rows === 3,
           "only the latest revision's clouds print when asked; black & white turns colours grey; the DORI sheet lists both cameras", "a revision-cloud, grey or DORI-sheet result is wrong", JSON.stringify(out));
+  }
+}
+
+/* ── 10zb. v340 · RACK IN 3D, DRAWING SET, MATERIAL REQUESTS, SITES MAP ─────
+// One rack on its own in 3D (pictures, a PDF sheet with the elevations to
+// scale, GLB and OBJ); a drawing set as one PDF; material requests from the
+// BOQ followed to receipt (rules v72); a map of every site with GPS; and the
+// faults found by the v340 review. Static checks, then numbers worked by hand. */
+head("10zb. v340 · RACK IN 3D, DRAWING SET, MATERIAL REQUESTS, SITES MAP");
+{
+  const core = read("01-core.js"), sw = read("sw.js"), r3 = read("59-dwg-rack3d.js"), tl = read("60-dwg-tools.js"), md = read("34-dwg-models.js"),
+        pv = read("54-dwg-solar.js"), tk = read("09-tasks-requests.js"), dw = read("27-drawings.js"), db = read("06-database.js"), as = read("05-assets.js");
+  check(/"58-dwg-design\.js","59-dwg-rack3d\.js","60-dwg-tools\.js"\]/.test(core) && /last:"_dwToolsReady"/.test(core) && /entry:\["dwOpen","dwRegOpen","mrOpen","sitesMapOpen"\]/.test(core)
+        && sw.includes("'./min/59-dwg-rack3d.js'") && sw.includes("'./min/60-dwg-tools.js'") && /function _dwRack3dReady\(/.test(r3) && /function _dwToolsReady\(/.test(tl)
+        && !read("index.html").includes("min/59-") && !read("index.html").includes("min/60-"),
+        "the rack 3D and tools files load with Drawings (tools last) and are kept offline", "59 or 60 is not registered with Drawings");
+  check(/function dwRk3Model\(/.test(r3) && /function dwRk3FaceCanvas\(/.test(r3) && /dwRkFace\(P, R\.q/.test(r3) && /dw3xGlb\(M, /.test(r3) && /dw3xObj\(M, /.test(r3)
+        && /function dwRk3Pdf\(/.test(r3) && /dwRk3Elev\(P, it, d, sd/.test(r3) && /DW_MEP_SHEETS\.rk3/.test(r3) && /dwComposeExtra = function/.test(r3) && /dwBuildExport = async function/.test(r3),
+        "one rack in 3D: faces from the 2D painter, PNG, GLB, OBJ, its PDF sheet, and the sheet in the drawing's PDF", "a part of the rack 3D export is missing");
+  check(/function dwRk3CanGL\(/.test(r3) && /does not offer WebGL/.test(r3) && /noGL/.test(r3) && /4000 \/ Math\.max\(wmm, hmm\)/.test(r3),
+        "without WebGL the rack PDF still has its 2D elevations and list, GLB and OBJ still work; no picture is over 4000 px", "the no-WebGL fallback or the picture size limit is missing");
+  check(/dwRkRackToolsHTML = function/.test(r3) && /rk3_open/.test(r3) && /_dwRk3MayExport\(\)/.test(r3),
+        "the rack in 3D opens from the rack's elevation and Drawings ⋯, and exports need the Export or Edit permission", "the rack 3D entry points or permission check are missing");
+  check(/window\.dwSetPdf = async function/.test(tl) && /_dwSetCover\(/.test(tl) && /_dwSetIndex\(/.test(tl) && /dwPdfPlan\(d, _dwSetX\(d, R\)\)/.test(tl) && /dwSetPdf\(\)/.test(tl),
+        "drawing set: cover, sheet index with set pages, then each drawing's own sheets, from the register", "a part of the drawing set is missing");
+  const r72 = exists("firestore-rules-v72.rules") ? read("firestore-rules-v72.rules") : "";
+  check(/match \/materialRequests\/\{id\}/.test(r72) && /function canMatApprove\(\)/.test(r72) && r72.includes("match /pushTokens/{uid}") && r72.includes("match /qhseFiles/{id}") && exists("firestore-rules-v71.rules"),
+        "rules v72 add materialRequests and keep everything of v71; v71 stays as the rollback", "rules v72 are wrong or v71 is gone");
+  check(/window\.mrFromBoq = function/.test(tl) && /dwBoqRows\(E\.d\)/.test(tl) && /"materialRequests"/.test(tl) && /reportCounters/.test(tl) && /type==="mat_request"/.test(tk) && /mrOpen\(\)/.test(dw)
+        && /firestore-rules-v72/.test(tl) && /mr_boq/.test(tl),
+        "material requests: from the BOQ, numbered, followed to receipt, notices open them, a blocked rule is named", "a part of material requests is missing");
+  check(/window\.sitesMapOpen = function/.test(tl) && /tile\.openstreetmap\.org/.test(tl) && /OpenStreetMap<\/a> contributors/.test(tl) && /Grid only · offline/.test(tl) && /window\.mapKml = function/.test(tl)
+        && /sitesMapOpen\(''\)/.test(db) && /sitesMapOpen\(\$\{jsArg\(proj\.name\)\}\)/.test(as),
+        "sites map: grid offline, OpenStreetMap with its credit when online, KML, from Projects and Areas & Sites", "a part of the sites map is missing");
+  const fixes = [
+    ["PV module pictures keep their own names in GLB / OBJ", /t\.name = "pv_" \+ key/.test(pv)],
+    ["a wall-mount cabinet hangs on the wall in 3D", /dwEnType\(it\) === "wall"\)\{ const bh/.test(md)],
+    ["open frames are drawn as posts in 3D", /open frames are posts only/.test(md)],
+  ];
+  const lostFix = fixes.filter(f => !f[1]).map(f => f[0]);
+  check(!lostFix.length, `the ${fixes.length} review fixes are in place`, "a review fix is missing", lostFix.join("; "));
+  if(ctx){
+    let out = null;
+    try{
+      out = vm.runInContext(`(function(){
+        const eq=[{id:"a",u:42,h:1,t:"patch",n:"PP1",ports:24},{id:"b",u:40,h:1,t:"switch",n:"SW1",ports:48,sfp:4,w:350,kg:7.6},
+          {id:"c",u:30,h:2,t:"server",n:"SRV1",w:600,kg:28,dep:750},{id:"d",u:35,h:1,t:"pdu",n:"PDU",sd:"r",ports:8},{id:"e",u:42,h:2,t:"other",n:"TOO HIGH"}];
+        const rk={id:"rk",k:"dc_rack",tag:"DC1.A01",x:0,y:0,p:{u:42,w:600,d:1000,eq,rt:"floor"}};
+        const d={id:"x",title:"T",paper:"A3",items:[rk],plinks:[{a:"E:rk:a:3",b:"E:rk:b:5"}],cables:[],zones:[],walls:[]};
+        const U=dwRk3Units(rk,d), asp=[{v:"iso",a:0.75},{v:"front",a:0.4},{v:"rear",a:0.4}];
+        const L3=dwRk3Layout(rk,d,"A3",asp), L1=dwRk3Layout(rk,d,"A1",asp), pages=dwRk3PageList(rk,d,"A3",asp);
+        const mr={lines:[{qty:12,appr:10,rec:4},{qty:300,rec:0}]};
+        const big=JSON.parse(JSON.stringify(rk)); big.p.eq=Array.from({length:60},(_, i)=>({id:"z"+i,u:(i%42)+1,h:1,t:"patch",n:"P"+i}));
+        return {order:U.map(r=>r.q.id).join(""), rear:U.filter(r=>r.rear).length, out:U.filter(r=>r.out).length, used:U.find(r=>r.q.id==="a").used.has("3"),
+          ports:U.map(r=>r.q.t==="switch"?r.np+"+"+r.sfp:"").join(""), N3:L3.N, N1:L1.N, rows1:L3.rows1>0, pages:pages.length, bigPages:dwRk3PageList(big,Object.assign({},d,{items:[big]}),"A4",asp).length,
+          mr:mrTotals(mr), x:Math.round(_mapX(44,10)), y:Math.round(_mapY(36,10)), lat:Math.round(_mapLat(_mapY(36.19,15),15)*1e4)/1e4};
+      })()`, ctx);
+    }catch(e){ out = {err:e.message}; }
+    // top to bottom: a U42, then e (also from U42, entered later, and running out of a 42 U rack), b U40, d U35 rear, c U30–31
+    check(out && !out.err && out.order === "aebdc" && out.rear === 1 && out.out === 1 && out.used === true && out.ports === "48+4",
+          "the rack's units run top to bottom, rear and outside-the-rack units are marked, patched ports and SFPs are known", "the rack's unit list is wrong", JSON.stringify(out));
+    // 2057 mm high: at 1 : 10 two elevations need 120 mm + margins, more than half an A3 area (268 mm) → 1 : 20; A1 takes 1 : 5
+    check(out && out.N3 === 20 && out.N1 === 5 && out.rows1 && out.pages === 1 && out.bigPages >= 2,
+          "the elevations take the largest scale that fits (A3 1 : 20, A1 1 : 5) and a long unit list runs onto continuation sheets", "the rack sheet's layout is wrong", JSON.stringify(out));
+    // approved 10 + 300 = 310, 4 received → 1 %; Web Mercator at zoom 10: x = (44+180)/360·262144 = 163112, y(36°) = (0.5 − ln((1+sin36°)/(1−sin36°))/4π)·262144 ≈ 102,940
+    check(out && out.mr.q === 310 && out.mr.got === 4 && out.mr.pct === 1 && out.x === 163112 && Math.abs(out.y - 102940) <= 2 && out.lat === 36.19,
+          "material request totals use the approved quantity; the map's Web Mercator maths round-trips", "the request totals or the map maths are wrong", JSON.stringify(out));
   }
 }
 

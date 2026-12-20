@@ -694,6 +694,7 @@ const state = {
   nametagEmployees: [],  // Admin-managed nametag-only employees (no auth account)
   evaluations: [], evalSelf: [],   // v288: performance evaluations (26-evaluations.js)
   drawings: [], drawingMarks: [],  // v292: ELV drawings (27-drawings.js)
+  matReqs: [],               // v340: material requests (60-dwg-tools.js, rules v72)
   employeePermissions: [],  // Per-employee entry permissions (GPS / Resolution requirements)
   clientPermissions: [],    // Per-client portal permissions (project details, filters, reports, edit-suggest)
   deviceEditSuggestions: [], // Client-proposed device edits awaiting admin approval
@@ -2432,11 +2433,11 @@ const APP_PARTS = {
     render:["renderClients","renderClientPortal","renderDeviceSuggestionsAdmin"], files:["08-clients.js"]},
   risks:{lb:"Risks", last:"_rkReady", entry:[], render:["renderRisks"], files:["17-risks.js"]},
   vehicles:{lb:"Vehicles", last:"_vhReady", entry:[], render:["renderVehicleReport","renderVehicles"], files:["19-vehicles.js"]},
-  drawings:{lb:"Drawings", last:"_dwDesignReady", entry:["dwOpen","dwRegOpen"],
+  drawings:{lb:"Drawings", last:"_dwToolsReady", entry:["dwOpen","dwRegOpen","mrOpen","sitesMapOpen"],
     files:["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js",
       "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
       "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js",
-      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js"]},
+      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",

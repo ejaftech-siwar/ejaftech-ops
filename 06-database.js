@@ -106,6 +106,7 @@ function renderProjects(){
     </div>
   </div>`;
   if(pv==="list") h += `
+  <div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn btn-sm btn-secondary" onclick="sitesMapOpen('')" title="Every site with a GPS position, on one map">\u{1F5FA} Sites map</button></div>
   ${Object.keys(g).filter(d=>g[d].length>0 || allDepts.includes(d)).map(d=>{
     const isUncategorized = d === "(uncategorized)";
     const color = isUncategorized ? "#6B7B8F" : deptColor(d);

@@ -33,6 +33,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   rails, PoE, UPS backup, balance, airflow, labels to print and a catalogue of typical
   units (ideas from RackArchitect MCP, MIT licence; no code copied).
 - `58-dwg-design.js` — Drawings: DORI check at a target, cable end allowance and rise, revision clouds by revision, black & white sheets (since v339),
+- `59-dwg-rack3d.js` — Drawings: one rack on its own in 3D — PNG views, a PDF sheet with the
+  front and rear elevations to scale, the 3D views, unit list and budget, GLB and OBJ (since v340).
+- `60-dwg-tools.js` — Drawings: drawing set PDF, material requests from the BOQ (rules v72) and
+  the map of every site with GPS (since v340). `firestore-rules-v72.rules` adds the
+  `materialRequests` collection; v71 stays as the rollback.
 - `57-dwg-site.js` — Drawings: site & landscape and car parks / carports (since v329),
   loaded with the other drawing modules.
 - `48-qhse.js`, `49-qhse-pack.js` — QHSE / ISO records, dashboard and audit pack

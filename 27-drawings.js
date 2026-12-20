@@ -1728,6 +1728,7 @@ function renderDrawings(){
         <div class="dw-sub">Cameras, doors, detectors, speakers, network, racks and poles on the building plan — linked to Assets, followed on site, exported to PDF, DXF, pictures and Excel.${tot ? ` ${tot.toLocaleString("en-GB")} devices placed.` : ""}</div>
       </div>
       ${all.length ? `<button class="btn btn-secondary" onclick="dwRegOpen()">☰ Register &amp; transmittal</button>` : ""}
+      <button class="btn btn-secondary" onclick="mrOpen()">\u{1F4E6} Material requests</button>
       ${edit ? `<button class="btn btn-primary" onclick="dwNewOpen()">+ New drawing</button>` : ""}
     </div>
     ${denied ? `<div class="dw-warn" style="margin-top:10px">⚠ Drawings are blocked by the Firestore rules. Publish <b>firestore-rules-v69</b> in the Firebase console.</div>` : ""}

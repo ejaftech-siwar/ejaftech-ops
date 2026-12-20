@@ -100,6 +100,8 @@ window.openNotif=async function(id){
   // tasks they assigned, not on the inbox of tasks given to them.
   // v288: an evaluation notice opens the evaluation or the self-assessment
   if(n.type==="evaluation" && typeof evFromNotif==="function"){ closeNotifPanel(); evFromNotif(n.refId); return; }
+  // v340: a material request notice opens that request
+  if(n.type==="mat_request" && typeof mrOpen==="function"){ closeNotifPanel(); mrOpen(n.refId || ""); return; }
   if(n.type==="task_done") window._myTasksView = "assigned";
   if(n.type==="task_reopened") window._myTasksView = "inbox";
   const tab = (n.type==="task_assigned"||n.type==="task_done"||n.type==="task_reopened") ? "My Tasks"

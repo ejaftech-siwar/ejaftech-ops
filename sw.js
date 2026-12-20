@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v339';
+const CACHE = 'ejaftech-v340';
+// v340: one rack in 3D (pictures, PDF sheet, GLB, OBJ), drawing set PDF, material requests, sites map
 // v339: DORI at the target, cable allowances, push notifications, accent and status colours, offline fixes
 // v338: fast start (saved profile, checks in the background); Clients, Risks, Vehicles load on first use
 // v337: phone-sized choice lists, update check reads sw.js on the server (never cached here)
@@ -59,6 +60,8 @@ const SHELL = [
   './min/56-dwg-envmon.js',
   './min/57-dwg-site.js',
   './min/58-dwg-design.js',
+  './min/59-dwg-rack3d.js',
+  './min/60-dwg-tools.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)

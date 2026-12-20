@@ -19,6 +19,132 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v340 — 2026-12-20
+One rack on its own in 3D, a drawing set as one PDF, material requests from
+the BOQ followed to receipt, a map of every site with GPS, and the faults
+found by a full review. Built on v339. Needs Firestore rules **v72 only for
+material requests** (v71 keeps working for everything else). Adds two drawing
+modules (59, 60). No new APK is needed (manifest.json and icons/ unchanged
+since v335).
+
+### Why
+William asked to export one rack's elevation on its own, in 3D, "in a big
+professional way", to check three more ideas before building them, and to
+review the whole app for errors.
+
+The three ideas were checked in the code first. None existed in any form:
+- material request from the BOQ: the BOQ went only to Excel and the PDF; the
+  parts catalogue (Assets › Parts) has a stock figure but no request or order;
+- one PDF of a drawing set: the register and the transmittal were lists of
+  the drawings, without the drawings themselves;
+- a map of all sites: each site had only its own Google Maps link (from its
+  geofence in Areas & Sites).
+So all three were built.
+
+### What changed — one rack in 3D (59-dwg-rack3d.js, new)
+From a rack's elevation (🧊 Rack in 3D) or Drawings ⋯ › Rack in 3D. It needs
+no walls and no drawing scale (the whole-model export of v301 needs both).
+1. **The model is the rack's real data**: its type (floor cabinet, wall
+   cabinet, 2-post or 4-post open frame, outdoor cabinet: plinth, posts,
+   side panels, roof with cable entry and fans, louvres and canopy outdoors),
+   its size and U count (dwEnGeo), the 19" rails with their square holes and
+   the U numbers, and each unit at its U on the front or rear rails at its
+   depth. Each unit's face is a picture painted by the same painter as the
+   2D elevation (dwRkFace, through a new canvas painter DwCvPaint): ports in
+   their groups with patched ports filled, SFP cages, drive bays, the UPS
+   display, PDU outlets, cable-manager fingers, with the ears, screws and a
+   label plate (rack-unit tag and model). PDU strips (0 U) appear only when
+   the rack has PDU A / B set. The rack's tag is on the top of the frame.
+2. **Options**: doors open, closed or hidden (glass front, perforated rear,
+   solid on outdoor cabinets); side panels on or off; labels on or off; the
+   rear view or the right side in the PDF. Views: iso, front, rear, side,
+   iso from the rear (orthographic, so the elevations are true).
+3. **Files**: PNG of any view (2400 px on the long side); GLB and OBJ (+MTL
+   and the face pictures, in a ZIP) of the rack alone, in metres, with every
+   face as a texture (checked with the Khronos glTF validator: 0 errors);
+   and a **PDF sheet**: the front and rear elevations to scale (the largest
+   ISO 5455 scale that fits: 1 : 20 on A3, 1 : 5 on A1) with dimensions and
+   U numbers, the 3D views (iso, front, rear) beside them, the unit list
+   (U, side, tag, device, model, ports, power, kg, depth), the rack budget
+   (space, power, PDU A/B, heat, weight, depth, PoE, UPS, balance, airflow,
+   checks) and the drawing's own title block; a long unit list runs onto
+   continuation sheets. Paper A3 (default), A2, A1 or A4.
+4. **In the drawing's PDF**: a new tick "Rack elevation and 3D views" in the
+   export panel adds that sheet for every rack with equipment.
+5. **Without WebGL** (some phones): the preview says so; the PDF is still made
+   with the elevations, list and budget, and a note in place of each 3D view;
+   GLB and OBJ still work. Without the 3D library (never online yet) the PDF
+   is made the same way. No picture is larger than 4000 px a side.
+
+### What changed — drawing set, material requests, sites map (60-dwg-tools.js, new)
+6. **Drawing set PDF** (Drawings › ☰ Register › ⬇ Drawing set PDF): a cover
+   (company, project, client, set number, date, purpose, issued by), a sheet
+   index with each drawing's number, title, revision, status, sheet count and
+   the set pages where it starts and ends, then every ticked drawing's own
+   sheets, as its own export gives them. "Set page n / N" under each frame.
+   Background plans can be left out for a lighter file.
+7. **Material requests** (Drawings ⋯ › 📦 Request materials from the BOQ;
+   Drawings › 📦 Material requests): tick BOQ lines, change quantities, choose
+   store or purchase, needed-by date, priority and notes. Numbered
+   MR-2026-0001 (reportCounters). Requested → approved (approved quantities
+   per line) → ordered (PO, supplier, expected date; purchase only) → partly
+   received → received; or rejected (with the reason) / cancelled. Approvers
+   are the admin, owners and managers; the requester can cancel before
+   approval and record what arrived. Everyone concerned gets an in-app notice
+   (and a push, where v339 push is set up) that opens the request. A4 PDF of
+   the request with signature boxes. Collection `materialRequests`, rules v72.
+8. **Sites map** (Projects › 🗺 Sites map; Areas & Sites › 🗺 Map): every site
+   with a GPS position, coloured by project, with its geofence circle, a
+   list, a filter by project, pan, pinch and wheel zoom, and a KML file for
+   Google Earth / My Maps. The grid, the sites and the scale bar are drawn on
+   the phone, so it works offline; online, OpenStreetMap's free map (no key,
+   no cost, with its credit line) can be shown under them. Tiles are not
+   stored by the app.
+
+### Faults found by the full review, and fixed
+1. GLB / OBJ of a drawing with more than one kind of PV module (or portrait
+   and landscape modules) gave every module the first module's cell picture:
+   the pictures shared one name (54 `_dwpModTex`).
+2. A wall-mount cabinet stood on the floor in the 3D view; it now hangs on the
+   wall, its middle at 1.6 m or at the height typed (34).
+3. Open frames (2-post and 4-post) were drawn in the 3D view as closed
+   cabinets with glass doors and side panels; they are now posts (34).
+The review also ran a cross-file lint of every module (undefined names,
+duplicate keys, unreachable code, self-comparisons and the like): the 19
+notes it gave are all intended (guarded optional functions, NaN checks,
+loops whose condition changes through a Date object).
+
+### Files
+New: 59-dwg-rack3d.js, 60-dwg-tools.js, firestore-rules-v72.rules. Changed:
+01 (APP_PARTS, matReqs), 05 (Map button), 06 (Sites map button), 09 (notice
+opens a request), 12 (APP_BUILD, swCode), 27 (Material requests button), 34
+(wall cabinets, open frames), 54 (picture names), app.css, sw.js (cache, the
+two new files), build-min.js, audit-package.js (10zb, and the "last file"
+checks now accept 59/60), tests/browser-test.mjs, README.md, CHANGELOG.md,
+min/.
+
+### Known limits
+- Not tested on a phone or signed in. Checked by node --check, the audit
+  (10zb with hand-worked numbers), the browser test, and a headless Chromium
+  run that built every rack file (PNG of five views and four rack types, GLB,
+  OBJ, PDF at A3 and A1, the rack sheet inside a drawing's PDF), the drawing
+  set, the material request screens and PDF, and the sites map, all looked at
+  as pictures. Saving a material request needs rules v72 and was not run
+  against Firebase.
+- The 3D pictures were drawn with SwiftShader (software WebGL); a phone's GPU
+  should give the same picture. Phones whose browser has no WebGL get the
+  PDF without the 3D views (as said on the sheet).
+- Rules cannot look inside the lines of a request: a requester recording
+  receipt saves the whole lines list, so the app (not the rules) keeps them
+  to the received figures.
+- The rack in the whole-building 3D view keeps its simple model (one block
+  per unit): drawing every face as a picture for every rack of a data centre
+  would use too much memory on a phone.
+- The map's OpenStreetMap layer needs a connection and follows OSM's usage
+  policy (light use, credit shown); it is not kept for offline use.
+
+---
+
 ## v339 — 2026-12-20
 Drawing checks, push notifications, EJAF accent and status colours, larger
 touch targets, a browser check on GitHub, and the faults found by a full

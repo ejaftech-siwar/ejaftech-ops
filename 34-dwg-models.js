@@ -420,10 +420,13 @@ function _dw3MdBar(K, D, W, H, boom){
 // Rack: frame, glass front door, the equipment from its elevation, two PDUs.
 function _dw3MdRack(K, it){
   const g = new THREE.Group(), p = it.p || {}, U = Number(p.u) || 42, h = U * 0.0445 + 0.2, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000;
-  const fr = "#1F252C", base = 0.1;
+  const fr = "#1F252C", base = 0.1, rt = typeof dwEnType === "function" ? dwEnType(it) : "floor", open = rt === "open2" || rt === "open4";
   K.box(g, 0, 0, 0, dp, w, base, "#15191E");
-  [-1, 1].forEach(s => K.box(g, 0, s * (w / 2 - 0.01), base, dp - 0.04, 0.02, h - base - 0.04, fr));     // side panels
-  K.box(g, -dp / 2 + 0.01, 0, base, 0.02, w - 0.04, h - base - 0.04, fr);                                   // back
+  if(open) [-1, 1].forEach(sx => [-1, 1].forEach(sy => { if(rt === "open2" && sx < 0) return; K.box(g, rt === "open2" ? 0 : sx * (dp / 2 - 0.02), sy * (w / 2 - 0.02), base, 0.04, 0.04, h - base - 0.04, fr); }));   // v340: open frames are posts only
+  else {
+    [-1, 1].forEach(s => K.box(g, 0, s * (w / 2 - 0.01), base, dp - 0.04, 0.02, h - base - 0.04, fr));     // side panels
+    K.box(g, -dp / 2 + 0.01, 0, base, 0.02, w - 0.04, h - base - 0.04, fr);                                 // back
+  }
   K.box(g, 0, 0, h - 0.04, dp, w, 0.04, fr);                                                                // roof
   K.box(g, -dp * 0.2, 0, h, dp * 0.3, w * 0.5, 0.004, "#0E1013");                                         // cable entry
   // the equipment, where the elevation puts it
@@ -442,7 +445,8 @@ function _dw3MdRack(K, it){
     }
   });
   // PDU strips at the back corners: A red, B blue
-  [["#C62828", -1], ["#1565C0", 1]].forEach(([c, s]) => K.box(g, -dp / 2 + 0.08, s * (w / 2 - 0.05), base + 0.1, 0.05, 0.05, h - base - 0.3, c));
+  if(!open) [["#C62828", -1], ["#1565C0", 1]].forEach(([c, s]) => K.box(g, -dp / 2 + 0.08, s * (w / 2 - 0.05), base + 0.1, 0.05, 0.05, h - base - 0.3, c));
+  if(open) return {g, h};
   // the front door: frame and smoked glass, with its handle
   K.box(g, dp / 2 - 0.01, 0, base, 0.02, w, 0.03, fr); K.box(g, dp / 2 - 0.01, 0, h - 0.07, 0.02, w, 0.03, fr);
   [-1, 1].forEach(s => K.box(g, dp / 2 - 0.01, s * (w / 2 - 0.015), base, 0.02, 0.03, h - base - 0.04, fr));
@@ -511,7 +515,14 @@ function dw3MdItem(root, it, X, Y, mat){
   const Kd = dwKind(it.k); if(!Kd) return false;
   const K = _dw3MdKit(mat), x = Number(it.x) || 0, y = Number(it.y) || 0, a = (Number(it.a) || 0) * Math.PI / 180;
   let g = null, z0 = 0;
-  if(Kd.rack){ g = typeof _dw3EnBox === "function" && typeof dwEnIsBox === "function" && dwEnIsBox(it) ? _dw3EnBox(K, it) : _dw3MdRack(K, it).g; }
+  if(Kd.rack){
+    if(typeof _dw3EnBox === "function" && typeof dwEnIsBox === "function" && dwEnIsBox(it)) g = _dw3EnBox(K, it);
+    else {
+      const R = _dw3MdRack(K, it); g = R.g;
+      // v340: a wall-mount cabinet hangs on the wall (its middle at 1.6 m, or the height typed), not on the floor
+      if(typeof dwEnType === "function" && dwEnType(it) === "wall"){ const bh = Number((it.p || {}).bh); z0 = Math.max(0.3, (bh > 0 ? bh : 1.6) - R.h / 2); }
+    }
+  }
   else {
     const S = dwMdSize(it);
     if(S){

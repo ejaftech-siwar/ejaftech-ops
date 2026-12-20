@@ -521,6 +521,7 @@ function _dwpModTex(mt, or){
     if(land) for(let k = 1; k < 5; k++) g.fillRect(px, py + h * k / 5, w, 0.7); else for(let k = 1; k < 5; k++) g.fillRect(px + w * k / 5, py, 0.7, h);
   }
   const t = new T.CanvasTexture(cv); t.anisotropy = 4;
+  t.name = "pv_" + key;                 // v340: each module picture its own name, so GLB / OBJ keep them apart
   return (_dwpTexC[key] = t);
 }
 // One module, built in its own frame: x up the slope, y along the row, z out of the face.

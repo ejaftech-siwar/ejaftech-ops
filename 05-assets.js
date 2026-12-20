@@ -239,7 +239,8 @@ function renderSitesModal(){
           <div style="font-size:16px;font-weight:700">🗺️ Areas & Sites</div>
           <div style="font-size:12px;opacity:0.85">${escapeHtml(proj.name)}</div>
         </div>
-        <button onclick="closeSitesModal()" style="background:rgba(255,255,255,0.2);border:none;color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button>
+        <span style="display:flex;gap:6px;align-items:center"><button onclick="closeSitesModal();sitesMapOpen(${jsArg(proj.name)})" title="This project's sites on a map" style="background:rgba(255,255,255,0.2);border:none;color:white;height:32px;padding:0 10px;border-radius:16px;cursor:pointer;font-size:12px;font-weight:700">\u{1F5FA} Map</button>
+        <button onclick="closeSitesModal()" style="background:rgba(255,255,255,0.2);border:none;color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button></span>
       </div>
       <div style="padding:20px;max-height:70vh;overflow-y:auto">
 
