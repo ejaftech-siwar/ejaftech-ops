@@ -1,2 +1,1118 @@
-/*! Girêk v336 · 11-settings.js · src sha256:147c6c0c54032baf · built by build-min.js from ../11-settings.js — edit that file, then rebuild */
-const TZ_GROUPS=[["🕌 Middle East",[["Asia/Baghdad","🇮🇶 Iraq / Kurdistan Region — Baghdad (UTC+3)"],["Asia/Damascus","🇸🇾 Syria — Damascus (UTC+3)"],["Asia/Riyadh","🇸🇦 Saudi Arabia — Riyadh (UTC+3)"],["Asia/Kuwait","🇰🇼 Kuwait (UTC+3)"],["Asia/Dubai","🇦🇪 UAE — Dubai (UTC+4)"],["Asia/Amman","🇯🇴 Jordan — Amman (UTC+3/+2)"],["Asia/Beirut","🇱🇧 Lebanon — Beirut (UTC+3/+2)"],["Europe/Istanbul","🇹🇷 Turkey — Istanbul (UTC+3)"]]],["🌎 Americas",[["America/New_York","🇺🇸 USA — New York, Eastern (UTC-5/-4)"],["America/Chicago","🇺🇸 USA — Chicago, Central (UTC-6/-5)"],["America/Denver","🇺🇸 USA — Denver, Mountain (UTC-7/-6)"],["America/Los_Angeles","🇺🇸 USA — Los Angeles, Pacific (UTC-8/-7)"]]],["🌍 Europe",[["Europe/London","🇬🇧 UK — London"],["Europe/Paris","🇫🇷 France / Central Europe — Paris"]]],["🌏 Asia-Pacific & World",[["Asia/Kolkata","🇮🇳 India — Kolkata"],["Asia/Shanghai","🇨🇳 China — Shanghai"],["Asia/Tokyo","🇯🇵 Japan — Tokyo"],["Australia/Sydney","🇦🇺 Australia — Sydney"],["UTC","🌐 UTC — Coordinated Universal Time"]]]];function _wcDoc(){return(state.settingsDocs||[]).find(e=>"workCalendar"===e.id)||null}async function _wcSave(e){if(!isAdmin())return toast("Admin only");const t=state.settingsDocs||(state.settingsDocs=[]),n=_wcDoc(),o=workCal(),i={...n||{},id:"workCalendar",weekend:o.weekend.slice(),newYear:o.newYear,holidays:o.holidays.map(e=>({...e})),workStart:o.workStart,workEnd:o.workEnd,periods:o.periods.map(e=>({...e})),...e,updatedAt:(new Date).toISOString(),updatedBy:state.profile&&state.profile.uid||""};n?t.splice(t.indexOf(n),1,i):t.push(i),_wcCache={src:null,cal:null},render();try{await fbSave("settings",i),saveToast("Work calendar saved ✓")}catch(e){toast("⚠ Could not save the work calendar")}}function workCalendarCard(){const e=workCal(),span=e=>e.to!==e.from?`${fmtDate(e.from)} – ${fmtDate(e.to)}`:fmtDate(e.from),nDays=e=>Math.round((new Date(e.to+"T00:00:00")-new Date(e.from+"T00:00:00"))/864e5)+1,t={};e.holidays.forEach(e=>{(t[e.from.slice(0,4)]=t[e.from.slice(0,4)]||[]).push(e)});const n=Object.keys(t).sort().reverse();return`<div class="card">\n    <div class="card-title">🗓️ Working hours, weekends &amp; holidays</div>\n    <p style="font-size:12px;color:var(--muted);line-height:1.6;margin:6px 0 12px">The company calendar. It tells the app what is regular time and what is overtime: time outside the working hours, the weekly rest days and the holidays. Rates are set in Finance. Each employee can have their own hours and rest days, and who is paid overtime on which days, in Entry Manage › Employees.</p>\n    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Weekly rest days</div>\n    <div role="group" aria-label="Weekly rest days" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">\n      ${[6,0,1,2,3,4,5].map(t=>{const n=e.weekend.includes(t);return`<button type="button" class="btn btn-sm ${n?"btn-primary":"btn-ghost"}" aria-pressed="${n}" onclick="wcToggleWeekend(${t})">${n?"✓ ":""}${WEEKDAY_NAMES[t]}</button>`}).join("")}\n    </div>\n    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:14px">\n      <input type="checkbox" ${e.newYear?"checked":""} onchange="wcToggleNewYear()" style="width:18px;height:18px">\n      New Year's Day (1 January) is a holiday every year\n    </label>\n    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Working hours</div>\n    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:6px">\n      <div class="field" style="margin:0"><label>From</label><input type="time" id="wcStart" value="${escapeHtml(e.workStart)}"></div>\n      <div class="field" style="margin:0"><label>To</label><input type="time" id="wcEnd" value="${escapeHtml(e.workEnd)}"></div>\n      <button type="button" class="btn btn-sm btn-primary" onclick="wcSetHours()">Save hours</button>\n    </div>\n    <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:12px">${e.workStart?`On a working day, time outside ${escapeHtml(e.workStart)}–${escapeHtml(e.workEnd)} is overtime; overtime logged inside it is flagged in Data health.`:"Not set: the app cannot yet tell regular time from overtime on a working day."} A night shift can end after midnight. People with other hours get their own in Entry Manage › Employees.</div>\n    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Hours for a period</div>\n    ${e.periods.length?e.periods.map(e=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">\n        <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">🕒 ${escapeHtml(e.name)} · ${escapeHtml(e.start)}–${escapeHtml(e.end)}</div>\n          <div style="font-size:11px;color:var(--muted)">${span(e)}</div></div>\n        <button type="button" class="btn btn-sm btn-ghost" onclick="wcDelPeriod(${jsArg(e.id)})" aria-label="Remove ${escapeHtml(e.name)}">Remove</button>\n      </div>`).join(""):'<div style="font-size:12px;color:var(--muted);margin-bottom:6px">None. Add one for Ramadan or any stretch of dates with different hours.</div>'}\n    <details style="margin:4px 0 14px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink-brand)">+ Add hours for a period</summary>\n      <div class="form-grid" style="margin-top:8px">\n        <div class="field full"><label>Name</label><input id="wpName" list="wpNames" placeholder="Ramadan 2027, summer hours…">\n          <datalist id="wpNames"><option value="Ramadan"><option value="Summer hours"><option value="Winter hours"></datalist></div>\n        <div class="field"><label>First day</label><input type="date" id="wpFrom"></div>\n        <div class="field"><label>Last day</label><input type="date" id="wpTo"></div>\n        <div class="field"><label>From</label><input type="time" id="wpStart"></div>\n        <div class="field"><label>To</label><input type="time" id="wpEnd"></div>\n      </div>\n      <div class="btn-row"><button type="button" class="btn btn-primary" onclick="wcAddPeriod()">+ Add period</button></div>\n    </details>\n    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Holidays</div>\n    ${n.length?n.map(e=>`<div style="margin-bottom:10px">\n        <div style="font-size:12px;font-weight:800;color:var(--ink-brand);margin:4px 0">${e}</div>\n        ${t[e].map(e=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">\n          <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">🎉 ${escapeHtml(e.name)}</div>\n            <div style="font-size:11px;color:var(--muted)">${span(e)} · ${nDays(e)} day${1===nDays(e)?"":"s"}</div></div>\n          <button type="button" class="btn btn-sm btn-ghost" onclick="wcDelHoliday(${jsArg(e.id)})" aria-label="Remove ${escapeHtml(e.name)}">Remove</button>\n        </div>`).join("")}\n      </div>`).join(""):'<div class="empty" style="padding:10px">No dated holidays yet. Add each Eid when its dates are announced, and any day the management declares a holiday.</div>'}\n    <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:12px">\n      <div style="font-size:12px;font-weight:700;margin-bottom:8px">Add a holiday</div>\n      <div class="form-grid">\n        <div class="field full"><label>Name</label>\n          <input id="wcName" list="wcNames" placeholder="Eid al-Fitr, Eid al-Adha, management decision…">\n          <datalist id="wcNames"><option value="Eid al-Fitr"><option value="Eid al-Adha"><option value="Management decision"></datalist></div>\n        <div class="field"><label>First day</label><input type="date" id="wcFrom"></div>\n        <div class="field"><label>Last day</label><input type="date" id="wcTo"></div>\n      </div>\n      <div class="btn-row"><button type="button" class="btn btn-primary" onclick="wcAddHoliday()">+ Add holiday</button></div>\n      <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6">Leave the last day empty for a one-day holiday. A holiday that falls on a weekend counts as a holiday.</div>\n    </div>\n  </div>`}function renderDateTime(){if(!isAdmin())return'<div class="card"><div class="empty">Admin only.</div></div>';const e=getAppTZ();return`\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;text-align:center;padding:28px 16px">\n    <div style="font-size:10px;letter-spacing:1.5px;opacity:.75;text-transform:uppercase">Business Time</div>\n    <div id="dtClock" style="font-family:'DM Serif Display',serif;font-size:28px;font-weight:700;color:#C9A84C;margin:8px 0 4px;letter-spacing:1px;line-height:1">--:--:--</div>\n    <div id="dtDate" style="font-size:13px;opacity:.9">—</div>\n    <div style="font-size:10px;opacity:.65;margin-top:8px">${escapeHtml(e)}${"manual"===_dtDoc().mode?' · <span style="color:#F0D68A;font-weight:700">MANUAL</span>':""}</div>\n  </div>\n\n  <div class="card">\n    <div class="card-title">🕐 Set Date & Time</div>\n    <div style="display:flex;gap:6px;margin:10px 0 12px">\n      <button class="btn ${"manual"!==_dtDoc().mode?"btn-primary":"btn-secondary"}" style="flex:1" onclick="clearManualDT()">⚡ Automatic</button>\n      <button class="btn ${"manual"===_dtDoc().mode?"btn-primary":"btn-secondary"}" style="flex:1" onclick="(function(){const x=document.getElementById('dtManualRow');if(x)x.style.display='flex';})()">✍️ Manual</button>\n    </div>\n    <div id="dtManualRow" style="display:${"manual"===_dtDoc().mode?"flex":"none"};gap:8px;flex-wrap:wrap;align-items:center">\n      <input type="datetime-local" id="dtManual" value="${(()=>{const e=appNow();return`${e.getFullYear()}-${String(e.getMonth()+1).padStart(2,"0")}-${String(e.getDate()).padStart(2,"0")}T${String(e.getHours()).padStart(2,"0")}:${String(e.getMinutes()).padStart(2,"0")}`})()}" style="flex:1;min-width:190px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;background:var(--card,#fff);color:var(--text)">\n      <button class="btn btn-primary" onclick="applyManualDT()">Apply</button>\n    </div>\n  </div>\n\n  ${workCalendarCard()}\n\n  <div class="card">\n    <div class="card-title">🌍 Timezone</div>\n    ${TZ_GROUPS.map(([t,n])=>`\n      <div style="margin-bottom:16px">\n        <div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin-bottom:7px">${t}</div>\n        <div style="display:grid;gap:6px">\n          ${n.map(([t,n])=>`<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid ${e===t?"#C9A84C":"var(--line)"};border-radius:8px;cursor:pointer;background:${e===t?"#FFF8E1":"transparent"}">\n            <input type="radio" name="dtTz" value="${t}" ${e===t?"checked":""} onchange="saveAppTZ(this.value)" style="width:16px;height:16px;accent-color:#C9A84C;flex:0 0 auto">\n            <span style="font-size:13px;font-weight:${e===t?"800":"500"};color:${e===t?"#7A5A00":"var(--text)"}">${n}</span>\n          </label>`).join("")}\n        </div>\n      </div>`).join("")}\n  </div>`}function renderProfile(){const e=state.profile||{},t=state.user||{},n=(e.role||"employee").toUpperCase(),o="ADMIN"===n?"#C9A84C":"HR"===n?"#2E5FA3":"#2E7D32",i=t.metadata?.lastSignInTime?new Date(t.metadata.lastSignInTime).toLocaleString("en-GB"):"Unknown",a=t.metadata?.creationTime?new Date(t.metadata.creationTime).toLocaleString("en-GB"):"Unknown";profileForm||(profileForm={current:"",newPass:"",confirm:"",showOldPass:!1,showNewPass:!1});"function"==typeof sysNotifEnabled&&sysNotifEnabled();return`\n\n<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C">\n    <div style="display:flex;align-items:center;gap:14px">\n      <div onclick="document.getElementById('profilePhotoInput').click()" title="Tap to change photo" style="position:relative;width:64px;height:64px;border:2px solid #C9A84C;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#1B3A6B;flex-shrink:0;cursor:pointer;overflow:hidden">\n        ${e.photoData?`<img src="${e.photoData}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover">`:`<span style="font-family:'DM Serif Display',serif;font-size:18px;color:#C9A84C;font-weight:700">${escapeHtml((e.name||"?").charAt(0).toUpperCase())}</span>`}\n        <span style="position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;background:#C9A84C;color:#1B3A6B;border-radius:12px 0 10px 0;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 0 2px #1B3A6B">📷</span>\n      </div>\n      <input type="file" id="profilePhotoInput" accept="image/*" onchange="uploadProfilePhoto(this)" style="display:none">\n      <div style="flex:1;min-width:0">\n        <h2 style="font-family:'DM Serif Display',serif;font-size:22px;color:white;margin:0;line-height:1.2">${escapeHtml(e.name||"User")}</h2>\n        <div style="font-size:12px;color:#B8CFE8;margin-top:4px">${escapeHtml(e.email||"")}</div>\n        <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">\n          <span style="background:${o};color:#1B3A6B;font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700;letter-spacing:0.5px">${n}</span>\n          ${e.photoData?'<button onclick="removeProfilePhoto()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:inherit">Remove photo</button>':'<button onclick="document.getElementById(\'profilePhotoInput\').click()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:inherit">📷 Add photo</button>'}\n        </div>\n      </div>\n    </div>\n  </div>\n\n  ${"function"==typeof evProfileCard?evProfileCard():""}\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Account Information</div>\n    <div style="display:grid;gap:10px;margin-top:10px">\n      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">\n        <span style="color:var(--muted);font-size:12px">Email</span>\n        <strong style="color:#1B3A6B">${escapeHtml(e.email||"N/A")}</strong>\n      </div>\n      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">\n        <span style="color:var(--muted);font-size:12px">Full Name</span>\n        <strong style="color:#1B3A6B">${escapeHtml(e.name||"N/A")}</strong>\n      </div>\n      ${e.employeeName?`<div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">\n        <span style="color:var(--muted);font-size:12px">Tracked As</span>\n        <strong style="color:#1B3A6B">${escapeHtml(e.employeeName)}</strong>\n      </div>`:""}\n      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">\n        <span style="color:var(--muted);font-size:12px">Role</span>\n        <span style="background:${o}22;color:${o};font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700">${n}</span>\n      </div>\n      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">\n        <span style="color:var(--muted);font-size:12px">Last Sign In</span>\n        <span style="color:#1B3A6B;font-size:12px">${i}</span>\n      </div>\n      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">\n        <span style="color:var(--muted);font-size:12px">Account Created</span>\n        <span style="color:#1B3A6B;font-size:12px">${a}</span>\n      </div>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> 🔒 Change Password</div>\n    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Keep your account safe by using a strong password. Minimum 6 characters.</p>\n\n    <div class="form-grid">\n      <div class="field full"><label>Current Password <span class="req">*</span></label>\n        <div style="position:relative">\n          <input type="${profileForm.showOldPass?"text":"password"}" id="profCurrent" value="${escapeHtml(profileForm.current)}" oninput="window.profileForm.current=this.value" placeholder="Enter your current password" autocomplete="current-password" style="padding-right:42px">\n          <button type="button" onclick="window.profileForm.showOldPass=!window.profileForm.showOldPass;render()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;font-size:16px;color:var(--muted)">${profileForm.showOldPass?"🙈":"👁"}</button>\n        </div>\n      </div>\n      <div class="field"><label>New Password <span class="req">*</span></label>\n        <div style="position:relative">\n          <input type="${profileForm.showNewPass?"text":"password"}" id="profNew" value="${escapeHtml(profileForm.newPass)}" oninput="pwSet('newPass',this.value)" placeholder="At least 6 characters" autocomplete="new-password" style="padding-right:42px">\n          <button type="button" onclick="window.profileForm.showNewPass=!window.profileForm.showNewPass;render()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;font-size:16px;color:var(--muted)">${profileForm.showNewPass?"🙈":"👁"}</button>\n        </div>\n      </div>\n      <div class="field"><label>Confirm Password <span class="req">*</span></label>\n        <input type="password" value="${escapeHtml(profileForm.confirm)}" oninput="pwSet('confirm',this.value)" placeholder="Repeat new password" autocomplete="new-password">\n      </div>\n      <div class="field full" id="pwStrength">${profileForm.newPass?passwordStrengthBar(profileForm.newPass):""}</div>\n      <div class="field full" id="pwMatch">${profileForm.newPass&&profileForm.confirm?`<div class="field full" style="padding:8px 12px;border-radius:8px;background:${profileForm.newPass===profileForm.confirm?"#E8F5E9":"#FFEBEE"};border:1px solid ${profileForm.newPass===profileForm.confirm?"#A5D6A7":"#EF9A9A"};font-size:12px;color:${profileForm.newPass===profileForm.confirm?"#2E7D32":"#C62828"};font-weight:600">\n        ${profileForm.newPass===profileForm.confirm?"✓ Passwords match":"✗ Passwords do not match"}\n      </div>`:""}</div>\n    </div>\n    <div class="btn-row" style="margin-top:14px">\n      <button class="btn btn-primary" onclick="changeMyPassword()" ${!profileForm.current||!profileForm.newPass||profileForm.newPass!==profileForm.confirm||profileForm.newPass.length<6?"disabled":""}>🔐 Update Password</button>\n      <button class="btn btn-ghost" onclick="window.profileForm={current:'',newPass:'',confirm:'',showOldPass:false,showNewPass:false};render()">Clear</button>\n    </div>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> 🔑 Forgot Password?</div>\n    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">If you can't remember your current password, click below to receive a reset link via email.</p>\n    <button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="requestPasswordReset()">📧 Send Reset Link to ${escapeHtml(e.email||"")}</button>\n  </div>\n\n  <div class="card">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> 🚪 Sign Out</div>\n    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Sign out from this device. You'll need to enter your credentials again to sign back in.</p>\n    <button class="btn btn-danger" onclick="uiConfirm('Sign out from this device?').then(ok=>{if(ok)doSignOut()})">Sign Out</button>\n  </div>\n\n\n  <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">\n    <div style="font-size:12px;color:var(--muted);text-align:center;line-height:1.6">\n      <strong style="color:#1B3A6B">EjafTech Girêk</strong><br>\n      Account managed via Firebase Authentication · Your data is encrypted and secure<br><span style="font-size:10px;font-style:italic;letter-spacing:0.6px;color:var(--muted)">Powered by Siwar</span>\n    </div>\n  </div>`}window.saveAppTZ=async function(e){await fbSave("settings",{..._dtDoc(),id:"dateTime",tz:e}),saveToast("🌍 Timezone updated ✓")},window.applyManualDT=async function(){const e=document.getElementById("dtManual");if(!e||!e.value)return toast("⚠ Pick a date & time first");const t=new Date(e.value);if(isNaN(t))return toast("⚠ Invalid date/time");await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"manual",offsetMs:t.getTime()-Date.now()})&&toast("🕐 Manual date & time applied ✓")},window.clearManualDT=async function(){if(!isAdmin())return toast("Only an admin can change the app clock");await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"auto",offsetMs:0})&&toast("🕐 Back to automatic time ✓")},window.wcToggleWeekend=function(e){const t=workCal().weekend.slice(),n=t.indexOf(e);n>=0?t.splice(n,1):t.push(e),_wcSave({weekend:t.sort((e,t)=>e-t)})},window.wcToggleNewYear=function(){_wcSave({newYear:!workCal().newYear})},window.wcSetHours=function(){const v=e=>{const t=document.getElementById(e);return t?String(t.value||"").trim():""},e=v("wcStart"),t=v("wcEnd");return e||t?/^([01]\d|2[0-3]):[0-5]\d$/.test(e)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)&&e!==t?void _wcSave({workStart:e,workEnd:t}):toast("Enter a start and an end time"):_wcSave({workStart:"",workEnd:""})},window.wcAddPeriod=function(){const v=e=>{const t=document.getElementById(e);return t?String(t.value||"").trim():""},e=v("wpName"),t=v("wpFrom"),n=v("wpTo")||t,o=v("wpStart"),i=v("wpEnd");if(!e)return toast("Name the period — e.g. Ramadan 2027");if(!/^\d{4}-\d{2}-\d{2}$/.test(t))return toast("Choose the first day");if(n<t)return toast("The last day is before the first day");if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(o)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(i)||o===i)return toast("Enter the working hours for the period");const a=Date.now().toString(36)+Math.random().toString(36).slice(2,5);_wcSave({periods:workCal().periods.map(e=>({...e})).concat([{id:a,name:e,from:t,to:n,start:o,end:i}]).sort((e,t)=>e.from.localeCompare(t.from))})},window.wcDelPeriod=async function(e){const t=workCal().periods.find(t=>t.id===e);t&&await uiConfirm(`Remove "${t.name}" (${t.start}–${t.end})?`,{okText:"Remove",danger:!0})&&_wcSave({periods:workCal().periods.filter(t=>t.id!==e)})},window.wcAddHoliday=function(){const v=e=>{const t=document.getElementById(e);return t?String(t.value||"").trim():""},e=v("wcName"),t=v("wcFrom"),n=v("wcTo")||t;if(!e)return toast("Name the holiday — e.g. Eid al-Fitr");if(!/^\d{4}-\d{2}-\d{2}$/.test(t))return toast("Choose the first day");if(n<t)return toast("The last day is before the first day");const o=Date.now().toString(36)+Math.random().toString(36).slice(2,5);_wcSave({holidays:workCal().holidays.map(e=>({...e})).concat([{id:o,name:e,from:t,to:n}]).sort((e,t)=>e.from.localeCompare(t.from))})},window.wcDelHoliday=async function(e){const t=workCal().holidays.find(t=>t.id===e);t&&await uiConfirm(`Remove "${t.name}" (${fmtDate(t.from)}${t.to!==t.from?" – "+fmtDate(t.to):""})?\n\nOvertime on those days goes back to being weekend or working-day overtime.`,{okText:"Remove",danger:!0})&&_wcSave({holidays:workCal().holidays.filter(t=>t.id!==e)})},Object.assign(window,{workCalendarCard}),window._dtInit=function(){function tick(){if("Date & Time"!==state.tab)return void clearInterval(window._dtClockTimer);const e=document.getElementById("dtClock"),t=document.getElementById("dtDate");if(e)try{const n=getAppTZ(),o=appNow();e.textContent=new Intl.DateTimeFormat("en-GB",{timeZone:n,hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:!1}).format(o),t.textContent=new Intl.DateTimeFormat("en-GB",{timeZone:n,weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(o)}catch(e){}else clearInterval(window._dtClockTimer)}clearInterval(window._dtClockTimer),tick(),window._dtClockTimer=setInterval(tick,1e3)},window.pwSet=function(e,t){window.profileForm[e]=t;const n=window.profileForm,o=document.getElementById("pwStrength");o&&(o.innerHTML=n.newPass?passwordStrengthBar(n.newPass):"");const i=document.getElementById("pwMatch");if(i){const e=n.newPass&&n.confirm,t=n.newPass===n.confirm;i.innerHTML=e?`<div class="field full" style="padding:8px 12px;border-radius:8px;background:${t?"#E8F5E9":"#FDECEA"};color:${t?"#2E7D32":"#C62828"};font-size:12px;font-weight:700">${t?"✓ Passwords match":"✗ Passwords do not match"}</div>`:""}};const _DOW_ORDER=[6,0,1,2,3,4,5];function _schedSummary(e){const t=empSched(e),n=workCal(),o=restDaysFor(e).slice().sort((e,t)=>_DOW_ORDER.indexOf(e)-_DOW_ORDER.indexOf(t)).map(e=>WEEKDAY_NAMES[e].slice(0,3)).join(", ")||"none";return`${t?"Own":"Company"} · ${t&&t.start?`${t.start}–${t.end}`:n.workStart?`${n.workStart}–${n.workEnd}`:"hours not set"} · rest ${o}${t&&t.periods.length?` · ${t.periods.length} own period${t.periods.length>1?"s":""}`:""}`}function schedRowHTML(e){const t=window._schedEdit===e,n=`<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">\n    <span style="font-size:12px;font-weight:700;color:var(--c-hours)">🕒 Schedule</span>\n    <span style="font-size:12px;flex:1;min-width:160px">${escapeHtml(_schedSummary(e))}</span>\n    <button type="button" class="btn btn-sm ${t?"btn-ghost":"btn-secondary"}" onclick="schedEditOpen(${jsArg(e)})">${t?"Close":"Edit"}</button></div>`;if(!t)return n;const o=window._schedDraft||{},i=workCal(),a=o.periods||[];return n+`<div class="sched-ed" style="flex-basis:100%">\n    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;margin:4px 0 10px">\n      <input type="checkbox" ${o.own?"checked":""} onchange="schedDraftSet('own',this.checked)" style="width:18px;height:18px">\n      ${escapeHtml(e)} has their own schedule\n    </label>\n    ${o.own?`\n    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">\n      <div class="field" style="margin:0"><label>Working from</label><input type="time" value="${escapeHtml(o.start||"")}" onchange="schedDraftSet('start',this.value)"></div>\n      <div class="field" style="margin:0"><label>To</label><input type="time" value="${escapeHtml(o.end||"")}" onchange="schedDraftSet('end',this.value)"></div>\n    </div>\n    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 0">Weekly rest days</div>\n    <div role="group" aria-label="Rest days for ${escapeHtml(e)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">\n      ${_DOW_ORDER.map(e=>{const t=(o.restDays||[]).includes(e);return`<button type="button" class="btn btn-sm ${t?"btn-primary":"btn-ghost"}" aria-pressed="${t}" onclick="schedDraftRest(${e})">${t?"✓ ":""}${WEEKDAY_NAMES[e].slice(0,3)}</button>`}).join("")}\n    </div>\n    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 0">Own hours for a period</div>\n    ${a.length?a.map((e,t)=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:12px">\n        <span style="flex:1;min-width:0">🕒 <b>${escapeHtml(e.name)}</b> · ${escapeHtml(e.start)}–${escapeHtml(e.end)} · ${fmtDate(e.from)}${e.to!==e.from?" – "+fmtDate(e.to):""}</span>\n        <button type="button" class="btn btn-sm btn-ghost" onclick="schedDraftDelPeriod(${t})">Remove</button></div>`).join(""):'<div style="font-size:12px;color:var(--muted);margin-bottom:6px">None — company periods (e.g. Ramadan) still apply.</div>'}\n    <div class="form-grid">\n      <div class="field full"><label>Period name</label><input id="spName" placeholder="Night shift, project hours…"></div>\n      <div class="field"><label>First day</label><input type="date" id="spFrom"></div>\n      <div class="field"><label>Last day</label><input type="date" id="spTo"></div>\n      <div class="field"><label>From</label><input type="time" id="spStart"></div>\n      <div class="field"><label>To</label><input type="time" id="spEnd"></div>\n    </div>\n    <div class="btn-row"><button type="button" class="btn btn-sm btn-secondary" onclick="schedDraftAddPeriod()">+ Add period</button></div>`:`<div style="font-size:12px;color:var(--muted);line-height:1.6">Follows the company calendar: ${escapeHtml(i.workStart?i.workStart+"–"+i.workEnd:"hours not set")}, rest days ${escapeHtml(i.weekend.map(e=>WEEKDAY_NAMES[e].slice(0,3)).join(", ")||"none")}, and its periods.</div>`}\n    <div class="btn-row" style="margin-top:10px">\n      <button type="button" class="btn btn-primary" onclick="schedSave(${jsArg(e)})">Save schedule</button>\n      <button type="button" class="btn btn-ghost" onclick="schedEditOpen(null)">Cancel</button>\n    </div>\n  </div>`}function renderEntryManage(){if(!isAdmin())return'<div class="card"><p style="text-align:center;color:var(--muted);padding:20px">Admin only.</p></div>';const e=[...new Set(state.daily.map(e=>e.project).filter(Boolean))].sort(),t=window._emView||"counters";let n=_pills("_emView",[{id:"counters",ic:"🔢",lb:"Counters"},{id:"employees",ic:"👷",lb:"Employees"},{id:"clients",ic:"🤝",lb:"Clients"},{id:"requests",ic:"📨",lb:"Requests"}]);if("counters"===t&&(n+=`\n  <div class="card" style="border-left:4px solid #C9A84C">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">⚙</span>\n      Report Counter Management\n    </div>\n    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">\n      Every report family runs its <strong>own sequence</strong>: HR-2026-0001 · DL- · TR- · RPT- · PM- · INC- · FMR- · FMT-…<br>\n      Reset zeroes <strong>all sequences</strong> for the current year so each family restarts from 0001.\n    </p>\n    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">\n      <button class="btn btn-secondary" onclick="viewReportCounter()" style="font-size:12px">👁 View All Counters</button>\n      <button class="btn btn-danger" onclick="resetReportCounter()" style="font-size:12px">🔄 Reset ALL to 0001</button>\n      <button class="btn btn-secondary" onclick="viewReportLog()" style="font-size:12px">📜 Report Log</button>\n    </div>\n    <div id="counterStatus" style="margin-top:10px;font-size:12px;color:#2E7D32;display:none"></div>\n    <div id="reportLogBox" style="margin-top:10px;display:none"></div>\n  </div>\n\n  <div class="card" style="border-left:4px solid #2E7D32">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#2E7D32;color:white;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">📋</span>\n      Daily Log Entry Numbering\n    </div>\n    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">\n      Each Daily Log entry gets a unique sequential number (001, 002, 003...).<br>\n      Use <strong>Assign Numbers</strong> to number your existing entries by date order.<br>\n      New entries will auto-number from that point forward.\n    </p>\n    <div style="background:#f0fff4;border:1px solid #a5d6a7;border-radius:8px;padding:10px;margin-bottom:12px;font-size:12px;color:#2E7D32">\n      📊 Current entries: <strong>${state.daily.length}</strong> total · \n      <strong>${state.daily.filter(e=>e.entryNo).length}</strong> numbered · \n      <strong>${state.daily.filter(e=>!e.entryNo).length}</strong> without number\n    </div>\n    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">\n      <button class="btn btn-primary" onclick="assignDailyNumbers()" style="font-size:12px;background:#2E7D32;border-color:#2E7D32">\n        ✅ Assign Numbers to Existing Entries\n      </button>\n      <button class="btn btn-danger" onclick="resetDailyNumbers()" style="font-size:12px">\n        🔄 Reset All Numbers\n      </button>\n    </div>\n  </div>\n\n  <div class="card" style="border-left:4px solid #C9A84C;background:#FEF3C7">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;color:#7F6000">\n      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🧹</span>\n      Storage Cleanup\n    </div>\n    <p style="font-size:12px;color:#7F6000;margin-bottom:12px;line-height:1.6">\n      Deletes photos only from Daily Log entries matching BOTH the date range AND project. Text descriptions are preserved.\n    </p>\n    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">\n      <div>\n        <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">From Date</label>\n        <input type="date" id="purgeFrom" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px">\n      </div>\n      <div>\n        <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">To Date</label>\n        <input type="date" id="purgeTo" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px">\n      </div>\n      <div>\n        <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">Project</label>\n        <select id="purgeProject" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;max-width:170px">\n          <option value="">All Projects</option>\n          ${e.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join("")}\n        </select>\n      </div>\n      <button class="btn btn-sm" style="background:#C62828;border:none;color:white;font-weight:700;padding:8px 16px;border-radius:8px" onclick="purgeResolutionImagesCustom()">🗑️ Purge Images</button>\n    </div>\n  </div>`),"employees"===t&&(n+=`  \x3c!-- ═══ PER-EMPLOYEE ENTRY PERMISSIONS (Admin) ═══ --\x3e\n  <div class="card" style="border-left:4px solid #0277BD">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#0277BD;color:white;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🔐</span>\n      Entry Permissions per Employee\n    </div>\n    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">\n      Control what each employee must provide when adding a Daily Log entry.<br>\n      <strong>GPS Required:</strong> employee location captured automatically on save (entry still saves if denied, marked "GPS denied").<br>\n      <strong>Resolution Required:</strong> description text + at least 1 photo mandatory.<br>\n      <strong>Area/Site Required:</strong> employee must pick an Area + Site (only for projects that have areas).<br>\n      <strong>Device Tracking:</strong> shows a Device picker in Daily Log; employee can update device Status + Install Date (syncs centrally).<br>\n      <strong>Full Device Edit:</strong> employee can edit ALL device fields from Daily Log (IP, model, vendor…). Requires Device Tracking.<br>\n      <strong>Overtime:</strong> the kinds of day this employee is paid overtime on — working days, weekends, holidays. Overtime cannot be logged for the others, and Data health flags any already logged.<br>\n      <strong>Schedule:</strong> the employee's working hours and weekly rest days, and hours for a period of dates. Time outside the hours is overtime. Without their own schedule they follow the company calendar in Date &amp; Time.\n    </p>\n    <div style="display:flex;flex-direction:column;gap:6px">\n      ${allEmployees().map(e=>{const t=getEmpPermissions(e);return`<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#F7FAFC;border:1px solid #E2E8F0;border-radius:8px;gap:10px;flex-wrap:wrap">\n          <div style="font-weight:700;color:#1A202C;font-size:13px;min-width:140px">${employeeBadge(e)}${empStatusLine(e)?`<div class="emp-left-tag">${escapeHtml(empStatusLine(e))}</div>`:""}</div>\n          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.gpsRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(e)},'gpsRequired')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.gpsRequired?"#2E7D32":"#999"};font-weight:600">🛰️ GPS Required</span>\n            </label>\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.resolutionRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(e)},'resolutionRequired')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.resolutionRequired?"#03308B":"#999"};font-weight:600">📸 Resolution Required</span>\n            </label>\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.equipmentRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(e)},'equipmentRequired')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.equipmentRequired?"#6A1B9A":"#999"};font-weight:600">🗺️ Area/Site Required</span>\n            </label>\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.deviceTracking?"checked":""} onchange="toggleEmpPerm(${jsArg(e)},'deviceTracking')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.deviceTracking?"#00897B":"#999"};font-weight:600">📟 Device Tracking</span>\n            </label>\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.fullDeviceEdit?"checked":""} onchange="toggleEmpPerm(${jsArg(e)},'fullDeviceEdit')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.fullDeviceEdit?"#E65100":"#999"};font-weight:600">🔧 Full Device Edit</span>\n            </label>\n          </div>\n          <div style="flex-basis:100%;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">\n            <span style="font-size:12px;font-weight:700;color:var(--c-ot)">⏱ Overtime on</span>\n            ${[["otWork","Working days"],["otWeekend","Weekends"],["otHoliday","Holidays"]].map(([n,o])=>`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t[n]?"checked":""} onchange="toggleEmpPerm(${jsArg(e)},'${n}')" style="width:16px;height:16px;cursor:pointer">\n              <span style="font-weight:600">${o}</span></label>`).join("")}\n          </div>\n          ${schedRowHTML(e)}\n        </div>`}).join("")}\n    </div>\n  </div>`),"clients"===t&&(n+=`  \x3c!-- ═══ ENTRY PERMISSION PER CLIENT (Admin) ═══ --\x3e\n  <div class="card" style="border-left:4px solid #C9A84C">\n    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">\n      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🤝</span>\n      Entry Permission per Client\n    </div>\n    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">\n      Control what each client can see and do in their portal.<br>\n      <strong>Project Details:</strong> client can pick Project → Project Code → Area → Site → Device when submitting a Request (pinpoints exactly what they need).<br>\n      <strong>Suggest Device Edits:</strong> client can propose changes to device details — saved as suggestions for your approval, never written directly.<br>\n      <strong>Portal Filters:</strong> filter bar in the client portal (Project · Code · Area · Site · Device · Serial · Model).<br>\n      <strong>Reports Export:</strong> client can generate branded PDF / Excel reports of their own projects.\n    </p>\n    ${0===(state.clients||[]).length?'<div class="empty" style="padding:14px">No clients yet — add them in the Clients tab.</div>':`\n    <div style="display:flex;flex-direction:column;gap:6px">\n      ${(state.clients||[]).map(e=>{const t=getClientPermissions(e.id),n=!(!e.linkedUserEmail&&!e.linkedUserUid);return`<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#FFFDF5;border:1px solid #EADFC0;border-radius:8px;gap:10px;flex-wrap:wrap">\n          <div style="min-width:150px">\n            <div style="font-weight:700;color:#1A202C;font-size:13px">🤝 ${escapeHtml(e.name)}</div>\n            <div style="font-size:10px;color:${n?"#2E7D32":"#C62828"}">${n?`👤 ${escapeHtml(linkedClientLabel(e)||"linked")}`:"No login linked"}</div>\n          </div>\n          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.projectDetails?"checked":""} onchange="toggleClientPerm('${escapeHtml(e.id)}','projectDetails')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.projectDetails?"#03308B":"#999"};font-weight:600">🗂️ Project Details</span>\n            </label>\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.deviceEditSuggest?"checked":""} onchange="toggleClientPerm('${escapeHtml(e.id)}','deviceEditSuggest')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.deviceEditSuggest?"#E65100":"#999"};font-weight:600">✏️ Suggest Device Edits</span>\n            </label>\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.portalFilters?"checked":""} onchange="toggleClientPerm('${escapeHtml(e.id)}','portalFilters')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.portalFilters?"#6A1B9A":"#999"};font-weight:600">🔎 Portal Filters</span>\n            </label>\n            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">\n              <input type="checkbox" ${t.reportsExport?"checked":""} onchange="toggleClientPerm('${escapeHtml(e.id)}','reportsExport')" style="width:16px;height:16px;cursor:pointer">\n              <span style="color:${t.reportsExport?"#00897B":"#999"};font-weight:600">📊 Reports Export</span>\n            </label>\n          </div>\n          ${t.reportsExport?`<div style="width:100%;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 0 0 8px;border-top:1px dashed #EADFC0;margin-top:4px">\n            <span style="font-size:10px;color:#7F6000;font-weight:700">Report includes:</span>\n            ${[["repSummary","Summary"],["repWorkLog","Work Log"],["repDevices","Devices"],["repRequests","Requests"]].map(([n,o])=>`\n            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;user-select:none">\n              <input type="checkbox" ${t[n]?"checked":""} onchange="toggleClientPerm('${escapeHtml(e.id)}','${n}')" style="width:13px;height:13px;cursor:pointer">\n              <span style="color:${t[n]?"#00897B":"#999"}">${o}</span>\n            </label>`).join("")}\n          </div>`:""}\n        </div>`}).join("")}\n    </div>`}\n  </div>`),"requests"===t){const e=(state.requestStatuses||[]).slice().sort((e,t)=>(e.order||0)-(t.order||0)),t=(state.projectStatuses||[]).slice().sort((e,t)=>(e.order||0)-(t.order||0));n+=`\n    <div class="card" style="border:2px solid #C9A84C">\n      <div class="card-title" style="color:#7F6000">📨 Client Request Entry</div>\n      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6">\n        Options used in the client <strong>Requests</strong> workflow. Leave a list empty to keep the built-in defaults.<br>\n        ✎ renames the option <strong>and migrates every record using it</strong>. Deleting leaves records holding the old text — the option simply disappears from pickers, so rename when you want them updated.\n      </p>\n      <div style="margin-bottom:18px">\n        <div style="font-weight:700;color:#B8860B;font-size:13px;margin-bottom:8px">🔖 Request Statuses <span style="font-weight:400;color:#999;font-size:11px">(defaults: New · In Progress · Completed)</span></div>\n        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">\n          ${0===e.length?'<span style="font-size:12px;color:#999">Using built-in defaults</span>':e.map(e=>`\n            <span style="display:inline-flex;align-items:center;gap:5px;background:#FFF8E1;color:#7F6000;padding:5px 8px 5px 12px;border-radius:16px;font-size:12px;font-weight:600">\n              ${escapeHtml(e.name)}\n              <button onclick="renameTechItem('requestStatuses','${e.id}',{col:'clientRequests',field:'status',label:'client request'})" title="Rename" style="background:#F5E3B0;border:none;color:#7F6000;width:18px;height:18px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="delTechItem('requestStatuses','${e.id}',{col:'clientRequests',field:'status',label:'client request'})" style="background:#F5E3B0;border:none;color:#7F6000;width:18px;height:18px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>\n            </span>`).join("")}\n        </div>\n        <div style="display:flex;gap:6px">\n          <input id="newReqStatus" placeholder="Add request status (e.g. Waiting Parts)" style="flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px">\n          <button class="btn btn-sm" style="background:#B8860B;color:white;border:none;font-weight:700" onclick="addTechItem('requestStatuses','newReqStatus',${e.length})">+ Add</button>\n        </div>\n        <div style="font-size:10px;color:#999;margin-top:5px">💡 The <strong>first</strong> status in this list is what new client requests start as.</div>\n      </div>\n      <div>\n        <div style="font-weight:700;color:#00695C;font-size:13px;margin-bottom:8px">🏗️ Project Statuses <span style="font-weight:400;color:#999;font-size:11px">(defaults: Active · On Hold · Completed)</span></div>\n        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">\n          ${0===t.length?'<span style="font-size:12px;color:#999">Using built-in defaults</span>':t.map(e=>`\n            <span style="display:inline-flex;align-items:center;gap:5px;background:#E0F2F1;color:#00695C;padding:5px 8px 5px 12px;border-radius:16px;font-size:12px;font-weight:600">\n              ${escapeHtml(e.name)}\n              <button onclick="renameTechItem('projectStatuses','${e.id}',{col:'projects',field:'status',label:'project'})" title="Rename" style="background:#B2DFDB;border:none;color:#00695C;width:18px;height:18px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="delTechItem('projectStatuses','${e.id}',{col:'projects',field:'status',label:'project'})" style="background:#B2DFDB;border:none;color:#00695C;width:18px;height:18px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>\n            </span>`).join("")}\n        </div>\n        <div style="display:flex;gap:6px">\n          <input id="newProjStatus" placeholder="Add project status (e.g. Handover)" style="flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px">\n          <button class="btn btn-sm" style="background:#00695C;color:white;border:none;font-weight:700" onclick="addTechItem('projectStatuses','newProjStatus',${t.length})">+ Add</button>\n        </div>\n        <div style="font-size:10px;color:#999;margin-top:5px">Set each project's status in <strong>Database → Projects</strong>; clients see it on their portal.</div>\n      </div>\n    </div>`}return n}function passwordStrengthBar(e){let t=0;e.length>=6&&t++,e.length>=10&&t++,/[A-Z]/.test(e)&&/[a-z]/.test(e)&&t++,/[0-9]/.test(e)&&t++,/[^A-Za-z0-9]/.test(e)&&t++;const n=["#C62828","#E65100","#F9A825","#558B2F","#2E7D32"],o=Math.min(t,4);return`<div style="margin-top:4px">\n    <div style="height:6px;background:#F0F0F0;border-radius:4px;overflow:hidden">\n      <div style="height:100%;width:${t/5*100}%;background:${n[o]};transition:width 0.3s"></div>\n    </div>\n    <div style="font-size:11px;color:${n[o]};font-weight:700;margin-top:4px">Password strength: ${["Very Weak","Weak","Fair","Good","Strong"][o]}</div>\n  </div>`}async function changeMyPassword(){if(!profileForm.current||!profileForm.newPass)return toast("All fields required");if(profileForm.newPass.length<6)return toast("Password must be 6+ characters");if(profileForm.newPass!==profileForm.confirm)return toast("Passwords don't match");if(profileForm.newPass===profileForm.current)return toast("New password must be different");try{const{auth:e,EmailAuthProvider:t,reauthenticateWithCredential:n,updatePassword:o}=window.__fb,i=e.currentUser;if(!i)return toast("Not signed in");const a=t.credential(i.email,profileForm.current);await n(i,a),await o(i,profileForm.newPass),saveToast("✓ Password updated successfully!"),profileForm={current:"",newPass:"",confirm:"",showOldPass:!1,showNewPass:!1},render()}catch(e){console.error(e);let t="Failed to change password";"auth/wrong-password"!==e.code&&"auth/invalid-credential"!==e.code||(t="Current password is incorrect"),"auth/weak-password"===e.code&&(t="New password is too weak"),"auth/requires-recent-login"===e.code&&(t="Please sign out and sign in again, then try"),"auth/too-many-requests"===e.code&&(t="Too many attempts. Try again later."),toast("❌ "+t)}}async function requestPasswordReset(){const e=state.profile?.email;if(!e)return toast("No email on file");if(await uiConfirm(`Send password reset link to:\n${e}?`))try{const{auth:t,sendPasswordResetEmail:n}=window.__fb;await n(t,e),alert(`✓ Reset link sent to ${e}!\n\nCheck your inbox (and Spam folder).\n\nThe link expires in 1 hour.`)}catch(e){console.error(e),toast("❌ Failed to send reset email")}}function renderShare(){if(!isAdmin())return'<div class="card"><div class="empty">Access denied — Admin only</div></div>';const e=window.location.origin+window.location.pathname;return setTimeout(async()=>{if("undefined"==typeof QRCode)try{await loadLib("QRCode")}catch(e){}const t=document.getElementById("qrcode-display");if(t&&"undefined"==typeof QRCode&&(t.innerHTML='<div style="color:var(--muted);text-align:center;padding:20px">The QR generator is not on this device yet — connect once and it is saved for good. The link below works either way.</div>'),t&&"undefined"!=typeof QRCode){t.innerHTML="";try{new QRCode(t,{text:e,width:220,height:220,colorDark:"#1B3A6B",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.H})}catch(e){t.innerHTML='<div style="color:var(--muted);text-align:center;padding:20px">QR generation failed. Use the link below.</div>'}}},100),`<div class="card">\n    <div class="card-title">Share App with Employees</div>\n    <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:16px">\n      Share this link or QR code with your team. After login, they can install the app on their phone home screen.\n    </p>\n\n    <div style="background:var(--card);border:2px solid var(--line);border-radius:12px;padding:20px;text-align:center;margin-bottom:14px">\n      <div id="qrcode-display" style="display:flex;justify-content:center;align-items:center;min-height:220px"></div>\n      <div style="font-size:11px;color:var(--muted);margin-top:10px">Scan with phone camera to open</div>\n    </div>\n\n    <div class="field full">\n      <label>App URL</label>\n      <input value="${escapeHtml(e)}" readonly onclick="this.select()" style="font-family:monospace;font-size:12px">\n    </div>\n\n    <div class="btn-row">\n      <button class="btn btn-primary" onclick="copyAppLink()">📋 Copy Link</button>\n      <button class="btn btn-secondary" onclick="shareAppLink()">📤 Share</button>\n      <button class="btn btn-ghost" onclick="downloadQR()">⬇ Download QR</button>\n    </div>\n  </div>\n\n  <div class="card" style="background:#E3F2FD;border:1px solid #90CAF9">\n    <div class="card-title" style="color:#1565C0">📱 How Employees Install the App</div>\n    <ol style="font-size:13px;color:#0D47A1;line-height:1.8;padding-left:18px;margin:0">\n      <li>Open the link in <strong>Chrome browser</strong></li>\n      <li>Sign in with their email and password</li>\n      <li>Tap menu <strong>⋮</strong> → <strong>"Add to Home screen"</strong></li>\n      <li>EJAF icon will appear on their phone</li>\n      <li>Tap icon to open like a normal app</li>\n    </ol>\n  </div>\n\n  <div class="card" style="background:#FFF3E0;border:1px solid #FFB74D">\n    <div class="card-title" style="color:#E65100">⚠ Before Sharing</div>\n    <p style="font-size:13px;color:#BF360C;line-height:1.6;margin:0">\n      Make sure you've created accounts for your employees in <strong>Users tab</strong> first, or directly in Firebase Console. Each employee needs their own login.\n    </p>\n  </div>\n\n  <div class="card" style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white">\n    <div class="card-title" style="color:#C9A84C">🔒 Backup & Restore</div>\n    <p style="font-size:13px;color:#B8CFE8;line-height:1.6;margin-bottom:14px">\n      Download a complete backup of all your data as JSON. Keep it safe — if anything happens, you can restore it instantly.\n    </p>\n    <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:#B8CFE8">\n      Current data: ${state.daily.length} daily logs · ${state.overtime.length} overtime · ${state.travel.length} travel · ${state.leaves.length} leaves · ${state.departments.length} departments · ${state.projects.length} projects · ${state.users.length} users\n    </div>\n    <div class="btn-row">\n      <button class="btn btn-sm" style="background:#C9A84C;color:#1B3A6B" onclick="exportBackup()">⬇ Download Backup</button>\n      <label class="btn btn-sm btn-ghost" style="background:transparent;color:white;border:1px solid #C9A84C;cursor:pointer;margin:0">\n        ⬆ Restore Backup\n        <input type="file" accept=".json" onchange="importBackup(this.files[0]);this.value=''" style="display:none">\n      </label>\n    </div>\n    <p style="font-size:11px;color:#8AA8C8;margin-top:12px;line-height:1.5;font-style:italic">\n      💡 Tip: Save a backup every month. Store it in Google Drive or email it to yourself.\n    </p>\n  </div>`}function copyAppLink(){const e=window.location.origin+window.location.pathname;navigator.clipboard?.writeText(e).then(()=>toast("Link copied ✓")).catch(()=>{const t=document.createElement("input");t.value=e,document.body.appendChild(t),t.select(),document.execCommand("copy"),document.body.removeChild(t),toast("Link copied ✓")})}function shareAppLink(){const e=window.location.origin+window.location.pathname;navigator.share?navigator.share({title:"Girêk",text:"Join our team app",url:e}).catch(()=>{}):copyAppLink()}function downloadQR(){const e=document.getElementById("qrcode-display"),t=e?.querySelector("img")||e?.querySelector("canvas");if(!t)return toast("QR not ready");try{let e;e="CANVAS"===t.tagName?t.toDataURL("image/png"):t.src;const n=document.createElement("a");n.href=e,n.download="OperationDeptTrack_QR.png",n.click(),toast("QR downloaded ✓")}catch(e){toast("Download failed")}}window.schedEditOpen=function(e){if(!e||window._schedEdit===e)return window._schedEdit=null,window._schedDraft=null,void render();const t=empSched(e),n=workCal();window._schedDraft=t?{own:!0,start:t.start,end:t.end,restDays:(t.restDays||n.weekend).slice(),periods:t.periods.map(e=>({...e}))}:{own:!1,start:n.workStart,end:n.workEnd,restDays:n.weekend.slice(),periods:[]},window._schedEdit=e,render()},window.schedDraftSet=function(e,t){window._schedDraft&&(window._schedDraft[e]=t,"own"===e&&render())},window.schedDraftRest=function(e){const t=window._schedDraft;if(!t)return;const n=(t.restDays||[]).slice(),o=n.indexOf(e);o>=0?n.splice(o,1):n.push(e),t.restDays=n,render()},window.schedDraftAddPeriod=function(){const e=window._schedDraft;if(!e)return;const v=e=>{const t=document.getElementById(e);return t?String(t.value||"").trim():""},t=v("spName"),n=v("spFrom"),o=v("spTo")||n,i=v("spStart"),a=v("spEnd");return t?/^\d{4}-\d{2}-\d{2}$/.test(n)?o<n?toast("The last day is before the first day"):/^([01]\d|2[0-3]):[0-5]\d$/.test(i)&&/^([01]\d|2[0-3]):[0-5]\d$/.test(a)&&i!==a?(e.periods=(e.periods||[]).concat([{id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:t,from:n,to:o,start:i,end:a}]).sort((e,t)=>e.from.localeCompare(t.from)),void render()):toast("Enter the working hours for the period"):toast("Choose the first day"):toast("Name the period")},window.schedDraftDelPeriod=function(e){const t=window._schedDraft;t&&(t.periods.splice(e,1),render())},window.schedSave=async function(e){const t=window._schedDraft;t&&await saveEmpSchedule(e,t)&&(window._schedEdit=null,window._schedDraft=null,render())},window.changeMyPassword=changeMyPassword,window.requestPasswordReset=requestPasswordReset,Object.defineProperty(window,"profileForm",{get:()=>profileForm,set:e=>profileForm=e,configurable:!0}),window.viewReportCounter=async function(){if(isAdmin())try{const{db:e,collection:t,getDocs:n}=window.__fb;if(!e)return toast("Database not ready");const o=(new Date).getFullYear(),i=await n(t(e,"reportCounters")),a=[];i.forEach(e=>{const t=e.data();t.year===o&&(t.prefix?a.push({p:`${t.prefix} — ${(window.REF_TYPE_LABEL||{})[t.prefix]||t.prefix}`,c:t.count||0,next:`${t.prefix}-${o}-${String((t.count||0)+1).padStart(4,"0")}`}):a.push({p:"RPT (legacy shared)",c:t.count||0,next:`RPT-${o}-${String((t.count||0)+1).padStart(4,"0")}`}))});const s=document.getElementById("counterStatus");if(!s)return;s.style.display="block",s.style.color="#1B3A6B",s.innerHTML=a.length?`<strong>Sequences for ${o}:</strong><br>`+a.sort((e,t)=>e.p.localeCompare(t.p)).map(e=>`• ${e.p}: <strong>${e.c}</strong> → next <strong>${e.next}</strong>`).join("<br>"):`✅ No counters yet for ${o} — each family starts at its own 0001 (e.g. PM-${o}-0001, INC-${o}-0001).`}catch(e){toast("Error reading counters: "+e.message)}},window.resetReportCounter=async function(){if(!isAdmin())return;const e=(new Date).getFullYear();if(await uiConfirm(`Reset ALL report sequences for ${e} to 0?\n\nEvery family (HR, DL, TR, RPT, PM, INC, FMR, FMT, …) will restart from 0001.\n\nThis does not delete any existing reports or the log.`))try{const{db:t,doc:n,setDoc:o,collection:i,getDocs:a}=window.__fb;if(!t)return toast("Database not ready");const s=await a(i(t,"reportCounters"));let r=0;for(const i of s.docs){const a=i.data();a.year===e&&(await o(n(t,"reportCounters",i.id),{...a,count:0,year:e}),r++)}await o(n(t,"reportCounters",String(e)),{count:0,year:e});const l=document.getElementById("counterStatus");l&&(l.style.display="block",l.style.color="#2E7D32",l.innerHTML=`✅ All sequences reset (${r} counter${1===r?"":"s"}) — every family's next report is its own <strong>0001</strong>.`),toast("All report sequences reset ✓")}catch(e){toast("Error resetting: "+e.message)}},window.viewReportLog=async function(){if(!isAdmin())return;const e=document.getElementById("reportLogBox");if(e)if("block"!==e.style.display){e.style.display="block",e.innerHTML='<div style="font-size:12px;color:var(--muted)">Loading log…</div>';try{const{db:t,collection:n,getDocs:o}=window.__fb,i=await o(n(t,"reportLog")),a=[];i.forEach(e=>a.push(e.data())),a.sort((e,t)=>String(t.at||"").localeCompare(String(e.at||"")));const s=a.slice(0,150);e.innerHTML=0===a.length?'<div class="empty empty2"><span class="e-ic">📜</span><div class="e-t">No reports logged yet</div><div class="e-m">Every generated report number will appear here</div></div>':`<div style="font-size:11px;color:var(--muted);margin-bottom:6px">📜 <strong>${a.length}</strong> reports logged${a.length>150?" — showing latest 150":""}</div>\n        <div class="tbl-wrap" style="max-height:340px;overflow:auto"><table class="tbl">\n        <thead><tr><th>Ref No.</th><th>Type</th><th>By</th><th>Period</th><th>When</th></tr></thead>\n        <tbody>${s.map(e=>{const t=e.prefix||String(e.refNo||"").split("-")[0];return`<tr>\n            <td style="font-weight:700;color:#03308B;white-space:nowrap">${escapeHtml(e.refNo||"—")}</td>\n            <td><span style="font-size:9px;background:#F0F4FF;color:#03308B;padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml((window.REF_TYPE_LABEL||{})[t]||e.reportType||"—")}</span></td>\n            <td style="font-size:11px">${escapeHtml(e.exportedByName||e.exportedBy||"—")}</td>\n            <td style="font-size:11px">${escapeHtml(e.period||"—")}</td>\n            <td style="font-size:11px;white-space:nowrap">${e.at?new Date(e.at).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—"}</td>\n          </tr>`}).join("")}</tbody></table></div>`}catch(t){e.innerHTML=`<div style="color:#C62828;font-size:12px">Error loading log: ${escapeHtml(t.message)}</div>`}}else e.style.display="none"},window.assignDailyNumbers=async function(){if(!isAdmin())return;const e=state.daily.filter(e=>!e.entryNo).length;0!==e?await uiConfirm(`Assign sequential numbers to ${e} existing entries?\n\nEntries will be numbered by date order (oldest = 001).`)&&await assignEntryNumbersToExisting():toast("All entries already have numbers ✓")},window.resetDailyNumbers=async function(){isAdmin()&&await resetDailyEntryCounter()},Object.assign(window,{copyAppLink,shareAppLink,downloadQR});const TRASH_DAYS=30,_trIcons={drawings:"📐",drawingMarks:"📐",daily:"🔧",overtime:"⏰",travel:"✈️",leaves:"🌴",projects:"🏗️",devices:"📟",clients:"🤝",clientRequests:"📨",tasks:"✅",pmSchedules:"🛠️",nametagEmployees:"👤",locations:"📍",branches:"🏢",departments:"🗂️"};function _trTitle(e){const t=e.data||{};return"drawings"===e.origCol?[t.sheetNo,t.title].filter(Boolean).join(" · ")||e.origId:t.name||t.title||t.deviceName||t.clientName||[t.employee,t.date].filter(Boolean).join(" · ")||t.serialNumber||e.origId}function _backupCfg(){const e=(state.settingsDocs||[]).find(e=>"backup"===e.id)||{};return{intervalDays:Number(e.intervalDays)||7,lastBackupAt:e.lastBackupAt||""}}function renderRecycleBin(){if(!isAdmin())return'<div class="card"><div class="empty">Admin only.</div></div>';const e=Date.now(),t=(state.trash||[]).slice().sort((e,t)=>String(t.deletedAt||"").localeCompare(String(e.deletedAt||""))),n=_backupCfg(),o=n.lastBackupAt?Math.floor((e-new Date(n.lastBackupAt).getTime())/864e5):null,i=null===o||o>=n.intervalDays;return`\n  <div class="card" style="border-left:4px solid ${i?"#E65100":"#2E7D32"}">\n    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">\n      <div style="flex:1;min-width:220px">\n        <div style="font-weight:700;font-size:14px;color:var(--text)">🗄️ Auto-Backup</div>\n        <div style="font-size:11px;color:var(--muted);margin-top:3px">\n          ${n.lastBackupAt?`Last backup: <strong>${fmtDate(n.lastBackupAt.slice(0,10))}</strong> (${o}d ago)`:"<strong>No backup taken yet</strong>"}\n          · target every <select onchange="saveBackupInterval(this.value)" style="padding:2px 6px;border:1px solid var(--line);border-radius:8px;font-size:11px;font-weight:700">\n            ${[7,14,30].map(e=>`<option value="${e}" ${n.intervalDays===e?"selected":""}>${e}</option>`).join("")}\n          </select> days.\n          ${i?'<span style="color:#E65100;font-weight:700"> ⚠ Backup due!</span>':' <span style="color:#2E7D32;font-weight:700">✓ On schedule</span>'}\n        </div>\n        <div style="font-size:10px;color:var(--muted);margin-top:4px">Downloads a full JSON snapshot of ALL data (entries, projects, assets, clients, requests, maintenance…). Keep it in Drive/OneDrive. The bell reminds you when a backup is due.</div>\n      </div>\n      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none" onclick="runFullBackup()">⬇ Backup now</button>\n    </div>\n  </div>\n  <div class="card">\n    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">\n      <div class="card-title" style="margin:0">🗑 Recycle Bin <span class="count-pill">${t.length}</span></div>\n      ${t.length?'<button class="btn btn-sm btn-danger" onclick="emptyTrash()">🧹 Empty bin</button>':""}\n    </div>\n    <p style="font-size:11px;color:var(--muted);margin:6px 0 12px">Every deleted record lands here and can be restored with one tap. Items older than 30 days are purged automatically.</p>\n    ${0===t.length?'<div class="empty">Bin is empty — deletes are protected from now on.</div>':`\n    <div style="display:flex;flex-direction:column;gap:8px">\n      ${t.map(t=>{const n=Math.floor((e-new Date(t.deletedAt||0).getTime())/864e5),o=Math.max(0,30-n);return`<div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;flex-wrap:wrap">\n          <span style="font-size:18px">${_trIcons[t.origCol]||"📄"}</span>\n          <div style="flex:1;min-width:180px">\n            <div style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(_trTitle(t))}</div>\n            <div style="font-size:10px;color:var(--muted)">\n              <span style="background:#F0F4FF;color:#03308B;padding:1px 7px;border-radius:8px;font-weight:700;font-size:9px">${escapeHtml(t.origCol)}</span>\n              · deleted ${fmtDate(String(t.deletedAt||"").slice(0,10))} by ${escapeHtml(t.deletedByName||"—")}\n              · <span style="color:${o<=5?"#C62828":"var(--muted)"};font-weight:700">${o}d left</span>\n            </div>\n          </div>\n          <button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none;font-weight:700" onclick="restoreTrash('${t.id}')">♻ Restore</button>\n          <button class="btn btn-sm btn-danger" onclick="purgeTrashItem('${t.id}')">🗑 Forever</button>\n        </div>`}).join("")}\n    </div>`}\n  </div>`}window.restoreTrash=async function(e){const t=(state.trash||[]).find(t=>t.id===e);if(!t)return;const{db:n,doc:o,setDoc:i}=window.__fb;await i(o(n,t.origCol,t.origId),t.data),await fbDelete("trash",e),toast(`♻ Restored to ${t.origCol} ✓`),render()},window.purgeTrashItem=async function(e){if(!await uiConfirm("Delete FOREVER? This cannot be undone."))return;const t=(state.trash||[]).find(t=>t.id===e);await fbDelete("trash",e),t&&"function"==typeof dwAfterPurge&&dwAfterPurge(t),toast("Purged"),render()},window.emptyTrash=async function(){const e=(state.trash||[]).length;if(bulkBusy("trash-empty"))return toast("Already working on it, please wait");if(!await uiConfirm(`Empty the bin? ${e} item(s) will be deleted FOREVER.`))return;const t=await runBulk("trash-empty",state.trash||[],async e=>{await bulkMust(fbDelete("trash",e.id)),"function"==typeof dwAfterPurge&&await dwAfterPurge(e)},"Emptying the bin");t&&(toast(t.failed?`🧹 ${t.done} deleted · ${t.failed} failed, try again`:"🧹 Bin emptied"),render())},function(){let e=!1;window._trashAutoPurge=async function(){if(e||!isAdmin())return;e=!0;const t=Date.now()-2592e6,n=(state.trash||[]).filter(e=>new Date(e.deletedAt||0).getTime()<t);await runBulk("trash-auto",n,async e=>{await bulkMust(fbDelete("trash",e.id)),"function"==typeof dwAfterPurge&&await dwAfterPurge(e)}),n.length&&console.log("trash auto-purged:",n.length)}}(),window.saveBackupInterval=async function(e){const t=_backupCfg();await fbSave("settings",{id:"backup",intervalDays:Number(e)||7,lastBackupAt:t.lastBackupAt||""}),saveToast("Backup interval saved ✓")},window.runFullBackup=async function(){try{const e=["daily","overtime","travel","leaves","projects","devices","clients","clientRequests","tasks","pmSchedules","nametagEmployees","locations","branches","departments","workCategories","workTasks","techWorkTypes","techStatuses","techCategories","requestStatuses","projectStatuses","clientPermissions","deviceEditSuggestions","incidents","systemTypes","systemChecks","publicShares","waContacts","emailContacts","settingsDocs","notifications","users","drawings","drawingMarks"],t={app:"Girêk — EJAF Technology",exportedAt:(new Date).toISOString(),by:state.profile&&(state.profile.name||state.profile.email)||"",collections:{}};let n=0;e.forEach(e=>{const o=state[e];Array.isArray(o)&&(t.collections[e]=o,n+=o.length)});const o=new Blob([JSON.stringify(t,null,1)],{type:"application/json"}),i=document.createElement("a");i.href=URL.createObjectURL(o),i.download=`girek-backup-${today()}.json`,document.body.appendChild(i),i.click(),i.remove(),await fbSave("settings",{id:"backup",intervalDays:_backupCfg().intervalDays,lastBackupAt:(new Date).toISOString()}),toast(`🗄️ Backup downloaded — ${n} records ✓`),render()}catch(e){toast("⚠ Backup failed: "+e.message)}};
+const TZ_GROUPS=[
+  ["🕌 Middle East",[
+    ["Asia/Baghdad","🇮🇶 Iraq / Kurdistan Region — Baghdad (UTC+3)"],
+    ["Asia/Damascus","🇸🇾 Syria — Damascus (UTC+3)"],
+    ["Asia/Riyadh","🇸🇦 Saudi Arabia — Riyadh (UTC+3)"],
+    ["Asia/Kuwait","🇰🇼 Kuwait (UTC+3)"],
+    ["Asia/Dubai","🇦🇪 UAE — Dubai (UTC+4)"],
+    ["Asia/Amman","🇯🇴 Jordan — Amman (UTC+3/+2)"],
+    ["Asia/Beirut","🇱🇧 Lebanon — Beirut (UTC+3/+2)"],
+    ["Europe/Istanbul","🇹🇷 Turkey — Istanbul (UTC+3)"],
+  ]],
+  ["🌎 Americas",[
+    ["America/New_York","🇺🇸 USA — New York, Eastern (UTC-5/-4)"],
+    ["America/Chicago","🇺🇸 USA — Chicago, Central (UTC-6/-5)"],
+    ["America/Denver","🇺🇸 USA — Denver, Mountain (UTC-7/-6)"],
+    ["America/Los_Angeles","🇺🇸 USA — Los Angeles, Pacific (UTC-8/-7)"],
+  ]],
+  ["🌍 Europe",[
+    ["Europe/London","🇬🇧 UK — London"],
+    ["Europe/Paris","🇫🇷 France / Central Europe — Paris"],
+  ]],
+  ["🌏 Asia-Pacific & World",[
+    ["Asia/Kolkata","🇮🇳 India — Kolkata"],
+    ["Asia/Shanghai","🇨🇳 China — Shanghai"],
+    ["Asia/Tokyo","🇯🇵 Japan — Tokyo"],
+    ["Australia/Sydney","🇦🇺 Australia — Sydney"],
+    ["UTC","🌐 UTC — Coordinated Universal Time"],
+  ]],
+];
+window.saveAppTZ=async function(tz){
+  await fbSave("settings",{..._dtDoc(),id:"dateTime",tz});   // merge: keep manual mode/offset
+  saveToast("🌍 Timezone updated ✓");
+};
+window.applyManualDT=async function(){
+  const el=document.getElementById("dtManual");
+  if(!el||!el.value) return toast("⚠ Pick a date & time first");
+  const chosen=new Date(el.value);
+  if(isNaN(chosen)) return toast("⚠ Invalid date/time");
+  if(!(await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"manual",offsetMs:chosen.getTime()-Date.now()}))) return;
+  toast("🕐 Manual date & time applied ✓");
+};
+window.clearManualDT=async function(){
+  if(!isAdmin()) return toast("Only an admin can change the app clock");
+  if(!(await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"auto",offsetMs:0}))) return;
+  toast("🕐 Back to automatic time ✓");
+};
+// ── Dedicated Date & Time tab (Settings) ──────────────────────────────
+// ═══ v285 · Weekends & holidays (admin) ═══════════════════════════════════
+// The work calendar behind overtime: which weekdays are the weekly rest days,
+// New Year's Day, and dated holidays (each Eid — its dates change every year —
+// and any day the management declares). Stored in settings/workCalendar.
+function _wcDoc(){ return (state.settingsDocs||[]).find(x=>x.id==="workCalendar") || null; }
+async function _wcSave(patch){
+  if(!isAdmin()) return toast("Admin only");
+  const docs = state.settingsDocs || (state.settingsDocs = []);
+  const cur = _wcDoc(), c = workCal();
+  // v286: keep every stored field (working hours, periods) — a patch changes only its own.
+  const next = {...(cur||{}), id:"workCalendar", weekend:c.weekend.slice(), newYear:c.newYear, holidays:c.holidays.map(h=>({...h})),
+    workStart:c.workStart, workEnd:c.workEnd, periods:c.periods.map(x=>({...x})),
+    ...patch, updatedAt:new Date().toISOString(), updatedBy:(state.profile&&state.profile.uid)||""};
+  // A new object, so every cached reading of the calendar is refreshed.
+  if(cur) docs.splice(docs.indexOf(cur), 1, next); else docs.push(next);
+  _wcCache = {src:null, cal:null};
+  render();
+  try{ await fbSave("settings", next); saveToast("Work calendar saved \u2713"); }
+  catch(e){ toast("\u26a0 Could not save the work calendar"); }
+}
+window.wcToggleWeekend = function(dow){
+  const w = workCal().weekend.slice(), i = w.indexOf(dow);
+  if(i>=0) w.splice(i,1); else w.push(dow);
+  _wcSave({weekend:w.sort((a,b)=>a-b)});
+};
+window.wcToggleNewYear = function(){ _wcSave({newYear:!workCal().newYear}); };
+// v286: the company's working hours — what is regular time on a working day.
+window.wcSetHours = function(){
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const st = v("wcStart"), en = v("wcEnd");
+  if(!st && !en) return _wcSave({workStart:"", workEnd:""});
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(st) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(en) || st===en) return toast("Enter a start and an end time");
+  _wcSave({workStart:st, workEnd:en});
+};
+// v286: hours that apply for a stretch of dates (Ramadan, summer…), to everyone.
+window.wcAddPeriod = function(){
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const name = v("wpName"), from = v("wpFrom"), to = v("wpTo") || from, st = v("wpStart"), en = v("wpEnd");
+  if(!name) return toast("Name the period \u2014 e.g. Ramadan 2027");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)) return toast("Choose the first day");
+  if(to < from) return toast("The last day is before the first day");
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(st) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(en) || st===en) return toast("Enter the working hours for the period");
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  _wcSave({periods:workCal().periods.map(x=>({...x})).concat([{id, name, from, to, start:st, end:en}]).sort((a,b)=>a.from.localeCompare(b.from))});
+};
+window.wcDelPeriod = async function(id){
+  const x = workCal().periods.find(p=>p.id===id); if(!x) return;
+  if(!(await uiConfirm(`Remove "${x.name}" (${x.start}\u2013${x.end})?`, {okText:"Remove", danger:true}))) return;
+  _wcSave({periods:workCal().periods.filter(p=>p.id!==id)});
+};
+window.wcAddHoliday = function(){
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const name = v("wcName"), from = v("wcFrom"), to = v("wcTo") || from;
+  if(!name) return toast("Name the holiday \u2014 e.g. Eid al-Fitr");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)) return toast("Choose the first day");
+  if(to < from) return toast("The last day is before the first day");
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  const hol = workCal().holidays.map(h=>({...h})).concat([{id, name, from, to}]).sort((a,b)=>a.from.localeCompare(b.from));
+  _wcSave({holidays:hol});
+};
+window.wcDelHoliday = async function(id){
+  const h = workCal().holidays.find(x=>x.id===id); if(!h) return;
+  if(!(await uiConfirm(`Remove "${h.name}" (${fmtDate(h.from)}${h.to!==h.from?" \u2013 "+fmtDate(h.to):""})?\n\nOvertime on those days goes back to being weekend or working-day overtime.`, {okText:"Remove", danger:true}))) return;
+  _wcSave({holidays:workCal().holidays.filter(x=>x.id!==id)});
+};
+function workCalendarCard(){
+  const c = workCal();
+  const days = [6,0,1,2,3,4,5];   // Saturday first, as the Iraqi week runs
+  const span = h => h.to!==h.from ? `${fmtDate(h.from)} \u2013 ${fmtDate(h.to)}` : fmtDate(h.from);
+  const nDays = h => Math.round((new Date(h.to+"T00:00:00") - new Date(h.from+"T00:00:00"))/864e5) + 1;
+  const byYear = {};
+  c.holidays.forEach(h=>{ (byYear[h.from.slice(0,4)] = byYear[h.from.slice(0,4)] || []).push(h); });
+  const years = Object.keys(byYear).sort().reverse();
+  return `<div class="card">
+    <div class="card-title">\u{1F5D3}\uFE0F Working hours, weekends &amp; holidays</div>
+    <p style="font-size:12px;color:var(--muted);line-height:1.6;margin:6px 0 12px">The company calendar. It tells the app what is regular time and what is overtime: time outside the working hours, the weekly rest days and the holidays. Rates are set in Finance. Each employee can have their own hours and rest days, and who is paid overtime on which days, in Entry Manage \u203a Employees.</p>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Weekly rest days</div>
+    <div role="group" aria-label="Weekly rest days" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+      ${days.map(d=>{ const on=c.weekend.includes(d);
+        return `<button type="button" class="btn btn-sm ${on?"btn-primary":"btn-ghost"}" aria-pressed="${on}" onclick="wcToggleWeekend(${d})">${on?"\u2713 ":""}${WEEKDAY_NAMES[d]}</button>`; }).join("")}
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:14px">
+      <input type="checkbox" ${c.newYear?"checked":""} onchange="wcToggleNewYear()" style="width:18px;height:18px">
+      New Year's Day (1 January) is a holiday every year
+    </label>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Working hours</div>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:6px">
+      <div class="field" style="margin:0"><label>From</label><input type="time" id="wcStart" value="${escapeHtml(c.workStart)}"></div>
+      <div class="field" style="margin:0"><label>To</label><input type="time" id="wcEnd" value="${escapeHtml(c.workEnd)}"></div>
+      <button type="button" class="btn btn-sm btn-primary" onclick="wcSetHours()">Save hours</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:12px">${c.workStart
+      ? `On a working day, time outside ${escapeHtml(c.workStart)}\u2013${escapeHtml(c.workEnd)} is overtime; overtime logged inside it is flagged in Data health.`
+      : `Not set: the app cannot yet tell regular time from overtime on a working day.`} A night shift can end after midnight. People with other hours get their own in Entry Manage \u203a Employees.</div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Hours for a period</div>
+    ${c.periods.length ? c.periods.map(x=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
+        <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">\u{1F552} ${escapeHtml(x.name)} \u00b7 ${escapeHtml(x.start)}\u2013${escapeHtml(x.end)}</div>
+          <div style="font-size:11px;color:var(--muted)">${span(x)}</div></div>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="wcDelPeriod(${jsArg(x.id)})" aria-label="Remove ${escapeHtml(x.name)}">Remove</button>
+      </div>`).join("") : `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">None. Add one for Ramadan or any stretch of dates with different hours.</div>`}
+    <details style="margin:4px 0 14px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--ink-brand)">+ Add hours for a period</summary>
+      <div class="form-grid" style="margin-top:8px">
+        <div class="field full"><label>Name</label><input id="wpName" list="wpNames" placeholder="Ramadan 2027, summer hours…">
+          <datalist id="wpNames"><option value="Ramadan"><option value="Summer hours"><option value="Winter hours"></datalist></div>
+        <div class="field"><label>First day</label><input type="date" id="wpFrom"></div>
+        <div class="field"><label>Last day</label><input type="date" id="wpTo"></div>
+        <div class="field"><label>From</label><input type="time" id="wpStart"></div>
+        <div class="field"><label>To</label><input type="time" id="wpEnd"></div>
+      </div>
+      <div class="btn-row"><button type="button" class="btn btn-primary" onclick="wcAddPeriod()">+ Add period</button></div>
+    </details>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Holidays</div>
+    ${years.length ? years.map(y=>`<div style="margin-bottom:10px">
+        <div style="font-size:12px;font-weight:800;color:var(--ink-brand);margin:4px 0">${y}</div>
+        ${byYear[y].map(h=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
+          <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px">\u{1F389} ${escapeHtml(h.name)}</div>
+            <div style="font-size:11px;color:var(--muted)">${span(h)} \u00b7 ${nDays(h)} day${nDays(h)===1?"":"s"}</div></div>
+          <button type="button" class="btn btn-sm btn-ghost" onclick="wcDelHoliday(${jsArg(h.id)})" aria-label="Remove ${escapeHtml(h.name)}">Remove</button>
+        </div>`).join("")}
+      </div>`).join("")
+    : `<div class="empty" style="padding:10px">No dated holidays yet. Add each Eid when its dates are announced, and any day the management declares a holiday.</div>`}
+    <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:12px">
+      <div style="font-size:12px;font-weight:700;margin-bottom:8px">Add a holiday</div>
+      <div class="form-grid">
+        <div class="field full"><label>Name</label>
+          <input id="wcName" list="wcNames" placeholder="Eid al-Fitr, Eid al-Adha, management decision…">
+          <datalist id="wcNames"><option value="Eid al-Fitr"><option value="Eid al-Adha"><option value="Management decision"></datalist></div>
+        <div class="field"><label>First day</label><input type="date" id="wcFrom"></div>
+        <div class="field"><label>Last day</label><input type="date" id="wcTo"></div>
+      </div>
+      <div class="btn-row"><button type="button" class="btn btn-primary" onclick="wcAddHoliday()">+ Add holiday</button></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:6px;line-height:1.6">Leave the last day empty for a one-day holiday. A holiday that falls on a weekend counts as a holiday.</div>
+    </div>
+  </div>`;
+}
+Object.assign(window,{workCalendarCard});
+
+function renderDateTime(){
+  if(!isAdmin()) return `<div class="card"><div class="empty">Admin only.</div></div>`;
+  const tz=getAppTZ();
+  return `
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;text-align:center;padding:28px 16px">
+    <div style="font-size:10px;letter-spacing:1.5px;opacity:.75;text-transform:uppercase">Business Time</div>
+    <div id="dtClock" style="font-family:'DM Serif Display',serif;font-size:28px;font-weight:700;color:#C9A84C;margin:8px 0 4px;letter-spacing:1px;line-height:1">--:--:--</div>
+    <div id="dtDate" style="font-size:13px;opacity:.9">—</div>
+    <div style="font-size:10px;opacity:.65;margin-top:8px">${escapeHtml(tz)}${_dtDoc().mode==="manual"?' · <span style="color:#F0D68A;font-weight:700">MANUAL</span>':''}</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🕐 Set Date & Time</div>
+    <div style="display:flex;gap:6px;margin:10px 0 12px">
+      <button class="btn ${_dtDoc().mode!=="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="clearManualDT()">⚡ Automatic</button>
+      <button class="btn ${_dtDoc().mode==="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="(function(){const x=document.getElementById('dtManualRow');if(x)x.style.display='flex';})()">✍️ Manual</button>
+    </div>
+    <div id="dtManualRow" style="display:${_dtDoc().mode==="manual"?"flex":"none"};gap:8px;flex-wrap:wrap;align-items:center">
+      <input type="datetime-local" id="dtManual" value="${(()=>{const n=appNow();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}T${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`})()}" style="flex:1;min-width:190px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;background:var(--card,#fff);color:var(--text)">
+      <button class="btn btn-primary" onclick="applyManualDT()">Apply</button>
+    </div>
+  </div>
+
+  ${workCalendarCard()}
+
+  <div class="card">
+    <div class="card-title">🌍 Timezone</div>
+    ${TZ_GROUPS.map(([region,list])=>`
+      <div style="margin-bottom:16px">
+        <div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin-bottom:7px">${region}</div>
+        <div style="display:grid;gap:6px">
+          ${list.map(([v,l])=>`<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid ${tz===v?'#C9A84C':'var(--line)'};border-radius:8px;cursor:pointer;background:${tz===v?'#FFF8E1':'transparent'}">
+            <input type="radio" name="dtTz" value="${v}" ${tz===v?"checked":""} onchange="saveAppTZ(this.value)" style="width:16px;height:16px;accent-color:#C9A84C;flex:0 0 auto">
+            <span style="font-size:13px;font-weight:${tz===v?'800':'500'};color:${tz===v?'#7A5A00':'var(--text)'}">${l}</span>
+          </label>`).join("")}
+        </div>
+      </div>`).join("")}
+  </div>`;
+}
+// Ticking clock — updates two DOM nodes directly (not a full re-render) once a
+// second while this tab is open, and stops itself the moment it isn't.
+window._dtInit=function(){
+  clearInterval(window._dtClockTimer);
+  function tick(){
+    if(state.tab!=="Date & Time"){ clearInterval(window._dtClockTimer); return; }
+    const timeEl=document.getElementById('dtClock'), dateEl=document.getElementById('dtDate');
+    if(!timeEl){ clearInterval(window._dtClockTimer); return; }
+    try{
+      const tz=getAppTZ(), now=appNow();
+      timeEl.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(now);
+      dateEl.textContent=new Intl.DateTimeFormat('en-GB',{timeZone:tz,weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(now);
+    }catch(e){}
+  }
+  tick();
+  window._dtClockTimer=setInterval(tick,1000);
+};
+// Retyping a password rebuilt the entire Profile screen on every character.
+// Only two indicators depend on the value, so only those are refreshed.
+window.pwSet = function(k, v){
+  window.profileForm[k] = v;
+  const f = window.profileForm;
+  const s = document.getElementById("pwStrength");
+  if(s) s.innerHTML = f.newPass ? passwordStrengthBar(f.newPass) : "";
+  const m = document.getElementById("pwMatch");
+  if(m){
+    const both = f.newPass && f.confirm;
+    const ok = f.newPass === f.confirm;
+    m.innerHTML = both
+      ? `<div class="field full" style="padding:8px 12px;border-radius:8px;background:${ok?"#E8F5E9":"#FDECEA"};color:${ok?"#2E7D32":"#C62828"};font-size:12px;font-weight:700">${ok?"\u2713 Passwords match":"\u2717 Passwords do not match"}</div>`
+      : "";
+  }
+};
+
+function renderProfile(){
+  const p = state.profile || {};
+  const u = state.user || {};
+  const role = (p.role || 'employee').toUpperCase();
+  const roleColor = role === 'ADMIN' ? '#C9A84C' : role === 'HR' ? '#2E5FA3' : '#2E7D32';
+
+  // Last sign-in info
+  const lastSignIn = u.metadata?.lastSignInTime ? new Date(u.metadata.lastSignInTime).toLocaleString('en-GB') : 'Unknown';
+  const accountCreated = u.metadata?.creationTime ? new Date(u.metadata.creationTime).toLocaleString('en-GB') : 'Unknown';
+
+  if(!profileForm) profileForm = { current:"", newPass:"", confirm:"", showOldPass:false, showNewPass:false };
+
+  const _sn=(typeof sysNotifEnabled==="function")&&sysNotifEnabled();
+  return `
+
+<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C">
+    <div style="display:flex;align-items:center;gap:14px">
+      <div onclick="document.getElementById('profilePhotoInput').click()" title="Tap to change photo" style="position:relative;width:64px;height:64px;border:2px solid #C9A84C;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#1B3A6B;flex-shrink:0;cursor:pointer;overflow:hidden">
+        ${p.photoData?`<img src="${p.photoData}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover">`:`<span style="font-family:'DM Serif Display',serif;font-size:18px;color:#C9A84C;font-weight:700">${escapeHtml((p.name||'?').charAt(0).toUpperCase())}</span>`}
+        <span style="position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;background:#C9A84C;color:#1B3A6B;border-radius:12px 0 10px 0;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 0 2px #1B3A6B">📷</span>
+      </div>
+      <input type="file" id="profilePhotoInput" accept="image/*" onchange="uploadProfilePhoto(this)" style="display:none">
+      <div style="flex:1;min-width:0">
+        <h2 style="font-family:'DM Serif Display',serif;font-size:22px;color:white;margin:0;line-height:1.2">${escapeHtml(p.name || 'User')}</h2>
+        <div style="font-size:12px;color:#B8CFE8;margin-top:4px">${escapeHtml(p.email || '')}</div>
+        <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="background:${roleColor};color:#1B3A6B;font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700;letter-spacing:0.5px">${role}</span>
+          ${p.photoData
+            ? `<button onclick="removeProfilePhoto()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:inherit">Remove photo</button>`
+            : `<button onclick="document.getElementById('profilePhotoInput').click()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:inherit">📷 Add photo</button>`}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  ${typeof evProfileCard==="function" ? evProfileCard() : ""}
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Account Information</div>
+    <div style="display:grid;gap:10px;margin-top:10px">
+      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
+        <span style="color:var(--muted);font-size:12px">Email</span>
+        <strong style="color:#1B3A6B">${escapeHtml(p.email || 'N/A')}</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
+        <span style="color:var(--muted);font-size:12px">Full Name</span>
+        <strong style="color:#1B3A6B">${escapeHtml(p.name || 'N/A')}</strong>
+      </div>
+      ${p.employeeName ? `<div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
+        <span style="color:var(--muted);font-size:12px">Tracked As</span>
+        <strong style="color:#1B3A6B">${escapeHtml(p.employeeName)}</strong>
+      </div>` : ''}
+      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
+        <span style="color:var(--muted);font-size:12px">Role</span>
+        <span style="background:${roleColor}22;color:${roleColor};font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700">${role}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
+        <span style="color:var(--muted);font-size:12px">Last Sign In</span>
+        <span style="color:#1B3A6B;font-size:12px">${lastSignIn}</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
+        <span style="color:var(--muted);font-size:12px">Account Created</span>
+        <span style="color:#1B3A6B;font-size:12px">${accountCreated}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> 🔒 Change Password</div>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Keep your account safe by using a strong password. Minimum 6 characters.</p>
+
+    <div class="form-grid">
+      <div class="field full"><label>Current Password <span class="req">*</span></label>
+        <div style="position:relative">
+          <input type="${profileForm.showOldPass?'text':'password'}" id="profCurrent" value="${escapeHtml(profileForm.current)}" oninput="window.profileForm.current=this.value" placeholder="Enter your current password" autocomplete="current-password" style="padding-right:42px">
+          <button type="button" onclick="window.profileForm.showOldPass=!window.profileForm.showOldPass;render()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;font-size:16px;color:var(--muted)">${profileForm.showOldPass?'🙈':'👁'}</button>
+        </div>
+      </div>
+      <div class="field"><label>New Password <span class="req">*</span></label>
+        <div style="position:relative">
+          <input type="${profileForm.showNewPass?'text':'password'}" id="profNew" value="${escapeHtml(profileForm.newPass)}" oninput="pwSet('newPass',this.value)" placeholder="At least 6 characters" autocomplete="new-password" style="padding-right:42px">
+          <button type="button" onclick="window.profileForm.showNewPass=!window.profileForm.showNewPass;render()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;font-size:16px;color:var(--muted)">${profileForm.showNewPass?'🙈':'👁'}</button>
+        </div>
+      </div>
+      <div class="field"><label>Confirm Password <span class="req">*</span></label>
+        <input type="password" value="${escapeHtml(profileForm.confirm)}" oninput="pwSet('confirm',this.value)" placeholder="Repeat new password" autocomplete="new-password">
+      </div>
+      <div class="field full" id="pwStrength">${profileForm.newPass ? passwordStrengthBar(profileForm.newPass) : ''}</div>
+      <div class="field full" id="pwMatch">${profileForm.newPass && profileForm.confirm ? `<div class="field full" style="padding:8px 12px;border-radius:8px;background:${profileForm.newPass===profileForm.confirm ? '#E8F5E9' : '#FFEBEE'};border:1px solid ${profileForm.newPass===profileForm.confirm ? '#A5D6A7' : '#EF9A9A'};font-size:12px;color:${profileForm.newPass===profileForm.confirm ? '#2E7D32' : '#C62828'};font-weight:600">
+        ${profileForm.newPass===profileForm.confirm ? '✓ Passwords match' : '✗ Passwords do not match'}
+      </div>` : ''}</div>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn btn-primary" onclick="changeMyPassword()" ${(!profileForm.current||!profileForm.newPass||profileForm.newPass!==profileForm.confirm||profileForm.newPass.length<6)?'disabled':''}>🔐 Update Password</button>
+      <button class="btn btn-ghost" onclick="window.profileForm={current:'',newPass:'',confirm:'',showOldPass:false,showNewPass:false};render()">Clear</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> 🔑 Forgot Password?</div>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">If you can't remember your current password, click below to receive a reset link via email.</p>
+    <button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="requestPasswordReset()">📧 Send Reset Link to ${escapeHtml(p.email || '')}</button>
+  </div>
+
+  <div class="card">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> 🚪 Sign Out</div>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Sign out from this device. You'll need to enter your credentials again to sign back in.</p>
+    <button class="btn btn-danger" onclick="uiConfirm('Sign out from this device?').then(ok=>{if(ok)doSignOut()})">Sign Out</button>
+  </div>
+
+
+  <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">
+    <div style="font-size:12px;color:var(--muted);text-align:center;line-height:1.6">
+      <strong style="color:#1B3A6B">EjafTech Girêk</strong><br>
+      Account managed via Firebase Authentication · Your data is encrypted and secure<br><span style="font-size:10px;font-style:italic;letter-spacing:0.6px;color:var(--muted)">Powered by Siwar</span>
+    </div>
+  </div>`;
+}
+
+// ═══ v286 · Each employee's own working schedule ══════════════════════════
+// Working hours, weekly rest days and date-ranged hours for one person, when
+// they differ from the company calendar (Settings › Date & Time). Edited in
+// place in Entry Manage › Employees; saved with that person's permissions.
+const _DOW_ORDER = [6,0,1,2,3,4,5];   // Saturday first, as the Iraqi week runs
+function _schedSummary(emp){
+  const e = empSched(emp), c = workCal();
+  const rd = restDaysFor(emp).slice().sort((a,b)=>_DOW_ORDER.indexOf(a)-_DOW_ORDER.indexOf(b)).map(d=>WEEKDAY_NAMES[d].slice(0,3)).join(", ") || "none";
+  const hrs = e && e.start ? `${e.start}\u2013${e.end}` : c.workStart ? `${c.workStart}\u2013${c.workEnd}` : "hours not set";
+  const per = e && e.periods.length ? ` \u00b7 ${e.periods.length} own period${e.periods.length>1?"s":""}` : "";
+  return `${e ? "Own" : "Company"} \u00b7 ${hrs} \u00b7 rest ${rd}${per}`;
+}
+function schedRowHTML(emp){
+  const open = window._schedEdit === emp;
+  const head = `<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">
+    <span style="font-size:12px;font-weight:700;color:var(--c-hours)">\u{1F552} Schedule</span>
+    <span style="font-size:12px;flex:1;min-width:160px">${escapeHtml(_schedSummary(emp))}</span>
+    <button type="button" class="btn btn-sm ${open?"btn-ghost":"btn-secondary"}" onclick="schedEditOpen(${jsArg(emp)})">${open?"Close":"Edit"}</button></div>`;
+  if(!open) return head;
+  const d = window._schedDraft || {};
+  const c = workCal();
+  const per = (d.periods||[]);
+  return head + `<div class="sched-ed" style="flex-basis:100%">
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;margin:4px 0 10px">
+      <input type="checkbox" ${d.own?"checked":""} onchange="schedDraftSet('own',this.checked)" style="width:18px;height:18px">
+      ${escapeHtml(emp)} has their own schedule
+    </label>
+    ${!d.own ? `<div style="font-size:12px;color:var(--muted);line-height:1.6">Follows the company calendar: ${escapeHtml(c.workStart?c.workStart+"\u2013"+c.workEnd:"hours not set")}, rest days ${escapeHtml(c.weekend.map(x=>WEEKDAY_NAMES[x].slice(0,3)).join(", ")||"none")}, and its periods.</div>` : `
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px">
+      <div class="field" style="margin:0"><label>Working from</label><input type="time" value="${escapeHtml(d.start||"")}" onchange="schedDraftSet('start',this.value)"></div>
+      <div class="field" style="margin:0"><label>To</label><input type="time" value="${escapeHtml(d.end||"")}" onchange="schedDraftSet('end',this.value)"></div>
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 0">Weekly rest days</div>
+    <div role="group" aria-label="Rest days for ${escapeHtml(emp)}" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      ${_DOW_ORDER.map(x=>{ const on=(d.restDays||[]).includes(x);
+        return `<button type="button" class="btn btn-sm ${on?"btn-primary":"btn-ghost"}" aria-pressed="${on}" onclick="schedDraftRest(${x})">${on?"\u2713 ":""}${WEEKDAY_NAMES[x].slice(0,3)}</button>`; }).join("")}
+    </div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:6px 0">Own hours for a period</div>
+    ${per.length ? per.map((x,i)=>`<div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:12px">
+        <span style="flex:1;min-width:0">\u{1F552} <b>${escapeHtml(x.name)}</b> \u00b7 ${escapeHtml(x.start)}\u2013${escapeHtml(x.end)} \u00b7 ${fmtDate(x.from)}${x.to!==x.from?" \u2013 "+fmtDate(x.to):""}</span>
+        <button type="button" class="btn btn-sm btn-ghost" onclick="schedDraftDelPeriod(${i})">Remove</button></div>`).join("") : `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">None \u2014 company periods (e.g. Ramadan) still apply.</div>`}
+    <div class="form-grid">
+      <div class="field full"><label>Period name</label><input id="spName" placeholder="Night shift, project hours…"></div>
+      <div class="field"><label>First day</label><input type="date" id="spFrom"></div>
+      <div class="field"><label>Last day</label><input type="date" id="spTo"></div>
+      <div class="field"><label>From</label><input type="time" id="spStart"></div>
+      <div class="field"><label>To</label><input type="time" id="spEnd"></div>
+    </div>
+    <div class="btn-row"><button type="button" class="btn btn-sm btn-secondary" onclick="schedDraftAddPeriod()">+ Add period</button></div>`}
+    <div class="btn-row" style="margin-top:10px">
+      <button type="button" class="btn btn-primary" onclick="schedSave(${jsArg(emp)})">Save schedule</button>
+      <button type="button" class="btn btn-ghost" onclick="schedEditOpen(null)">Cancel</button>
+    </div>
+  </div>`;
+}
+window.schedEditOpen = function(emp){
+  if(!emp || window._schedEdit === emp){ window._schedEdit = null; window._schedDraft = null; render(); return; }
+  const e = empSched(emp), c = workCal();
+  // Start from what applies today, so ticking "own schedule" begins from the company's.
+  window._schedDraft = e
+    ? {own:true, start:e.start, end:e.end, restDays:(e.restDays||c.weekend).slice(), periods:e.periods.map(x=>({...x}))}
+    : {own:false, start:c.workStart, end:c.workEnd, restDays:c.weekend.slice(), periods:[]};
+  window._schedEdit = emp;
+  render();
+};
+window.schedDraftSet = function(k, v){ if(!window._schedDraft) return; window._schedDraft[k] = v; if(k==="own") render(); };
+window.schedDraftRest = function(x){
+  const d = window._schedDraft; if(!d) return;
+  const r = (d.restDays||[]).slice(), i = r.indexOf(x);
+  if(i>=0) r.splice(i,1); else r.push(x);
+  d.restDays = r; render();
+};
+window.schedDraftAddPeriod = function(){
+  const d = window._schedDraft; if(!d) return;
+  const v = id => { const el=document.getElementById(id); return el ? String(el.value||"").trim() : ""; };
+  const name = v("spName"), from = v("spFrom"), to = v("spTo") || from, st = v("spStart"), en = v("spEnd");
+  if(!name) return toast("Name the period");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(from)) return toast("Choose the first day");
+  if(to < from) return toast("The last day is before the first day");
+  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(st) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(en) || st===en) return toast("Enter the working hours for the period");
+  d.periods = (d.periods||[]).concat([{id:Date.now().toString(36)+Math.random().toString(36).slice(2,5), name, from, to, start:st, end:en}])
+    .sort((a,b)=>a.from.localeCompare(b.from));
+  render();
+};
+window.schedDraftDelPeriod = function(i){ const d = window._schedDraft; if(!d) return; d.periods.splice(i,1); render(); };
+window.schedSave = async function(emp){
+  const d = window._schedDraft; if(!d) return;
+  if(await saveEmpSchedule(emp, d)){ window._schedEdit = null; window._schedDraft = null; render(); }
+};
+
+function renderEntryManage(){
+  if(!isAdmin()) return `<div class="card"><p style="text-align:center;color:var(--muted);padding:20px">Admin only.</p></div>`;
+  const projects = [...new Set(state.daily.map(r=>r.project).filter(Boolean))].sort();
+  const emv = window._emView || "counters";
+  let h = _pills('_emView',[{id:"counters",ic:"🔢",lb:"Counters"},{id:"employees",ic:"👷",lb:"Employees"},{id:"clients",ic:"🤝",lb:"Clients"},{id:"requests",ic:"📨",lb:"Requests"}]);
+  if(emv==="counters") h += `
+  <div class="card" style="border-left:4px solid #C9A84C">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">⚙</span>
+      Report Counter Management
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+      Every report family runs its <strong>own sequence</strong>: HR-2026-0001 · DL- · TR- · RPT- · PM- · INC- · FMR- · FMT-…<br>
+      Reset zeroes <strong>all sequences</strong> for the current year so each family restarts from 0001.
+    </p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="btn btn-secondary" onclick="viewReportCounter()" style="font-size:12px">👁 View All Counters</button>
+      <button class="btn btn-danger" onclick="resetReportCounter()" style="font-size:12px">🔄 Reset ALL to 0001</button>
+      <button class="btn btn-secondary" onclick="viewReportLog()" style="font-size:12px">📜 Report Log</button>
+    </div>
+    <div id="counterStatus" style="margin-top:10px;font-size:12px;color:#2E7D32;display:none"></div>
+    <div id="reportLogBox" style="margin-top:10px;display:none"></div>
+  </div>
+
+  <div class="card" style="border-left:4px solid #2E7D32">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#2E7D32;color:white;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">📋</span>
+      Daily Log Entry Numbering
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+      Each Daily Log entry gets a unique sequential number (001, 002, 003...).<br>
+      Use <strong>Assign Numbers</strong> to number your existing entries by date order.<br>
+      New entries will auto-number from that point forward.
+    </p>
+    <div style="background:#f0fff4;border:1px solid #a5d6a7;border-radius:8px;padding:10px;margin-bottom:12px;font-size:12px;color:#2E7D32">
+      📊 Current entries: <strong>${state.daily.length}</strong> total · 
+      <strong>${state.daily.filter(r=>r.entryNo).length}</strong> numbered · 
+      <strong>${state.daily.filter(r=>!r.entryNo).length}</strong> without number
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="btn btn-primary" onclick="assignDailyNumbers()" style="font-size:12px;background:#2E7D32;border-color:#2E7D32">
+        ✅ Assign Numbers to Existing Entries
+      </button>
+      <button class="btn btn-danger" onclick="resetDailyNumbers()" style="font-size:12px">
+        🔄 Reset All Numbers
+      </button>
+    </div>
+  </div>
+
+  <div class="card" style="border-left:4px solid #C9A84C;background:#FEF3C7">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;color:#7F6000">
+      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🧹</span>
+      Storage Cleanup
+    </div>
+    <p style="font-size:12px;color:#7F6000;margin-bottom:12px;line-height:1.6">
+      Deletes photos only from Daily Log entries matching BOTH the date range AND project. Text descriptions are preserved.
+    </p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+      <div>
+        <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">From Date</label>
+        <input type="date" id="purgeFrom" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px">
+      </div>
+      <div>
+        <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">To Date</label>
+        <input type="date" id="purgeTo" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px">
+      </div>
+      <div>
+        <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">Project</label>
+        <select id="purgeProject" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;max-width:170px">
+          <option value="">All Projects</option>
+          ${projects.map(p=>`<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("")}
+        </select>
+      </div>
+      <button class="btn btn-sm" style="background:#C62828;border:none;color:white;font-weight:700;padding:8px 16px;border-radius:8px" onclick="purgeResolutionImagesCustom()">🗑️ Purge Images</button>
+    </div>
+  </div>`;
+  if(emv==="employees") h += `  <!-- ═══ PER-EMPLOYEE ENTRY PERMISSIONS (Admin) ═══ -->
+  <div class="card" style="border-left:4px solid #0277BD">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#0277BD;color:white;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🔐</span>
+      Entry Permissions per Employee
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+      Control what each employee must provide when adding a Daily Log entry.<br>
+      <strong>GPS Required:</strong> employee location captured automatically on save (entry still saves if denied, marked "GPS denied").<br>
+      <strong>Resolution Required:</strong> description text + at least 1 photo mandatory.<br>
+      <strong>Area/Site Required:</strong> employee must pick an Area + Site (only for projects that have areas).<br>
+      <strong>Device Tracking:</strong> shows a Device picker in Daily Log; employee can update device Status + Install Date (syncs centrally).<br>
+      <strong>Full Device Edit:</strong> employee can edit ALL device fields from Daily Log (IP, model, vendor…). Requires Device Tracking.<br>
+      <strong>Overtime:</strong> the kinds of day this employee is paid overtime on — working days, weekends, holidays. Overtime cannot be logged for the others, and Data health flags any already logged.<br>
+      <strong>Schedule:</strong> the employee's working hours and weekly rest days, and hours for a period of dates. Time outside the hours is overtime. Without their own schedule they follow the company calendar in Date &amp; Time.
+    </p>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      ${allEmployees().map(emp => {
+        const p = getEmpPermissions(emp);
+        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#F7FAFC;border:1px solid #E2E8F0;border-radius:8px;gap:10px;flex-wrap:wrap">
+          <div style="font-weight:700;color:#1A202C;font-size:13px;min-width:140px">${employeeBadge(emp)}${empStatusLine(emp)?`<div class="emp-left-tag">${escapeHtml(empStatusLine(emp))}</div>`:""}</div>
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.gpsRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'gpsRequired')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.gpsRequired?'#2E7D32':'#999'};font-weight:600">🛰️ GPS Required</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.resolutionRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'resolutionRequired')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.resolutionRequired?'#03308B':'#999'};font-weight:600">📸 Resolution Required</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.equipmentRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'equipmentRequired')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.equipmentRequired?'#6A1B9A':'#999'};font-weight:600">🗺️ Area/Site Required</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.deviceTracking?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'deviceTracking')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.deviceTracking?'#00897B':'#999'};font-weight:600">📟 Device Tracking</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.fullDeviceEdit?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'fullDeviceEdit')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.fullDeviceEdit?'#E65100':'#999'};font-weight:600">🔧 Full Device Edit</span>
+            </label>
+          </div>
+          <div style="flex-basis:100%;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">
+            <span style="font-size:12px;font-weight:700;color:var(--c-ot)">\u23F1 Overtime on</span>
+            ${[["otWork","Working days"],["otWeekend","Weekends"],["otHoliday","Holidays"]].map(([k,lb])=>`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p[k]?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'${k}')" style="width:16px;height:16px;cursor:pointer">
+              <span style="font-weight:600">${lb}</span></label>`).join("")}
+          </div>
+          ${schedRowHTML(emp)}
+        </div>`;
+      }).join("")}
+    </div>
+  </div>`;
+  if(emv==="clients") h += `  <!-- ═══ ENTRY PERMISSION PER CLIENT (Admin) ═══ -->
+  <div class="card" style="border-left:4px solid #C9A84C">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
+      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🤝</span>
+      Entry Permission per Client
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
+      Control what each client can see and do in their portal.<br>
+      <strong>Project Details:</strong> client can pick Project → Project Code → Area → Site → Device when submitting a Request (pinpoints exactly what they need).<br>
+      <strong>Suggest Device Edits:</strong> client can propose changes to device details — saved as suggestions for your approval, never written directly.<br>
+      <strong>Portal Filters:</strong> filter bar in the client portal (Project · Code · Area · Site · Device · Serial · Model).<br>
+      <strong>Reports Export:</strong> client can generate branded PDF / Excel reports of their own projects.
+    </p>
+    ${(state.clients||[]).length===0?`<div class="empty" style="padding:14px">No clients yet — add them in the Clients tab.</div>`:`
+    <div style="display:flex;flex-direction:column;gap:6px">
+      ${(state.clients||[]).map(c => {
+        const p = getClientPermissions(c.id);
+        const linked = !!(c.linkedUserEmail || c.linkedUserUid);
+        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#FFFDF5;border:1px solid #EADFC0;border-radius:8px;gap:10px;flex-wrap:wrap">
+          <div style="min-width:150px">
+            <div style="font-weight:700;color:#1A202C;font-size:13px">🤝 ${escapeHtml(c.name)}</div>
+            <div style="font-size:10px;color:${linked?'#2E7D32':'#C62828'}">${linked?`👤 ${escapeHtml(linkedClientLabel(c)||'linked')}`:'No login linked'}</div>
+          </div>
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.projectDetails?"checked":""} onchange="toggleClientPerm('${escapeHtml(c.id)}','projectDetails')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.projectDetails?'#03308B':'#999'};font-weight:600">🗂️ Project Details</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.deviceEditSuggest?"checked":""} onchange="toggleClientPerm('${escapeHtml(c.id)}','deviceEditSuggest')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.deviceEditSuggest?'#E65100':'#999'};font-weight:600">✏️ Suggest Device Edits</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.portalFilters?"checked":""} onchange="toggleClientPerm('${escapeHtml(c.id)}','portalFilters')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.portalFilters?'#6A1B9A':'#999'};font-weight:600">🔎 Portal Filters</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
+              <input type="checkbox" ${p.reportsExport?"checked":""} onchange="toggleClientPerm('${escapeHtml(c.id)}','reportsExport')" style="width:16px;height:16px;cursor:pointer">
+              <span style="color:${p.reportsExport?'#00897B':'#999'};font-weight:600">📊 Reports Export</span>
+            </label>
+          </div>
+          ${p.reportsExport?`<div style="width:100%;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:6px 0 0 8px;border-top:1px dashed #EADFC0;margin-top:4px">
+            <span style="font-size:10px;color:#7F6000;font-weight:700">Report includes:</span>
+            ${[["repSummary","Summary"],["repWorkLog","Work Log"],["repDevices","Devices"],["repRequests","Requests"]].map(([k,l])=>`
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;user-select:none">
+              <input type="checkbox" ${p[k]?"checked":""} onchange="toggleClientPerm('${escapeHtml(c.id)}','${k}')" style="width:13px;height:13px;cursor:pointer">
+              <span style="color:${p[k]?'#00897B':'#999'}">${l}</span>
+            </label>`).join("")}
+          </div>`:""}
+        </div>`;
+      }).join("")}
+    </div>`}
+  </div>`;
+  if(emv==="requests"){
+    const rss=(state.requestStatuses||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+    const pss=(state.projectStatuses||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
+    h += `
+    <div class="card" style="border:2px solid #C9A84C">
+      <div class="card-title" style="color:#7F6000">📨 Client Request Entry</div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6">
+        Options used in the client <strong>Requests</strong> workflow. Leave a list empty to keep the built-in defaults.<br>
+        ✎ renames the option <strong>and migrates every record using it</strong>. Deleting leaves records holding the old text — the option simply disappears from pickers, so rename when you want them updated.
+      </p>
+      <div style="margin-bottom:18px">
+        <div style="font-weight:700;color:#B8860B;font-size:13px;margin-bottom:8px">🔖 Request Statuses <span style="font-weight:400;color:#999;font-size:11px">(defaults: New · In Progress · Completed)</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+          ${rss.length===0?`<span style="font-size:12px;color:#999">Using built-in defaults</span>`:rss.map(w=>`
+            <span style="display:inline-flex;align-items:center;gap:5px;background:#FFF8E1;color:#7F6000;padding:5px 8px 5px 12px;border-radius:16px;font-size:12px;font-weight:600">
+              ${escapeHtml(w.name)}
+              <button onclick="renameTechItem('requestStatuses','${w.id}',{col:'clientRequests',field:'status',label:'client request'})" title="Rename" style="background:#F5E3B0;border:none;color:#7F6000;width:18px;height:18px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="delTechItem('requestStatuses','${w.id}',{col:'clientRequests',field:'status',label:'client request'})" style="background:#F5E3B0;border:none;color:#7F6000;width:18px;height:18px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>
+            </span>`).join("")}
+        </div>
+        <div style="display:flex;gap:6px">
+          <input id="newReqStatus" placeholder="Add request status (e.g. Waiting Parts)" style="flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px">
+          <button class="btn btn-sm" style="background:#B8860B;color:white;border:none;font-weight:700" onclick="addTechItem('requestStatuses','newReqStatus',${rss.length})">+ Add</button>
+        </div>
+        <div style="font-size:10px;color:#999;margin-top:5px">💡 The <strong>first</strong> status in this list is what new client requests start as.</div>
+      </div>
+      <div>
+        <div style="font-weight:700;color:#00695C;font-size:13px;margin-bottom:8px">🏗️ Project Statuses <span style="font-weight:400;color:#999;font-size:11px">(defaults: Active · On Hold · Completed)</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+          ${pss.length===0?`<span style="font-size:12px;color:#999">Using built-in defaults</span>`:pss.map(w=>`
+            <span style="display:inline-flex;align-items:center;gap:5px;background:#E0F2F1;color:#00695C;padding:5px 8px 5px 12px;border-radius:16px;font-size:12px;font-weight:600">
+              ${escapeHtml(w.name)}
+              <button onclick="renameTechItem('projectStatuses','${w.id}',{col:'projects',field:'status',label:'project'})" title="Rename" style="background:#B2DFDB;border:none;color:#00695C;width:18px;height:18px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="delTechItem('projectStatuses','${w.id}',{col:'projects',field:'status',label:'project'})" style="background:#B2DFDB;border:none;color:#00695C;width:18px;height:18px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>
+            </span>`).join("")}
+        </div>
+        <div style="display:flex;gap:6px">
+          <input id="newProjStatus" placeholder="Add project status (e.g. Handover)" style="flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px">
+          <button class="btn btn-sm" style="background:#00695C;color:white;border:none;font-weight:700" onclick="addTechItem('projectStatuses','newProjStatus',${pss.length})">+ Add</button>
+        </div>
+        <div style="font-size:10px;color:#999;margin-top:5px">Set each project's status in <strong>Database → Projects</strong>; clients see it on their portal.</div>
+      </div>
+    </div>`; }
+  return h;
+}
+function passwordStrengthBar(pw){
+  let score = 0;
+  if(pw.length >= 6) score++;
+  if(pw.length >= 10) score++;
+  if(/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if(/[0-9]/.test(pw)) score++;
+  if(/[^A-Za-z0-9]/.test(pw)) score++;
+  const colors = ['#C62828','#E65100','#F9A825','#558B2F','#2E7D32'];
+  const labels = ['Very Weak','Weak','Fair','Good','Strong'];
+  const idx = Math.min(score, 4);
+  const pct = (score/5)*100;
+  return `<div style="margin-top:4px">
+    <div style="height:6px;background:#F0F0F0;border-radius:4px;overflow:hidden">
+      <div style="height:100%;width:${pct}%;background:${colors[idx]};transition:width 0.3s"></div>
+    </div>
+    <div style="font-size:11px;color:${colors[idx]};font-weight:700;margin-top:4px">Password strength: ${labels[idx]}</div>
+  </div>`;
+}
+
+async function changeMyPassword(){
+  if(!profileForm.current || !profileForm.newPass) return toast("All fields required");
+  if(profileForm.newPass.length < 6) return toast("Password must be 6+ characters");
+  if(profileForm.newPass !== profileForm.confirm) return toast("Passwords don't match");
+  if(profileForm.newPass === profileForm.current) return toast("New password must be different");
+
+  try {
+    const { auth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } = window.__fb;
+    const user = auth.currentUser;
+    if(!user) return toast("Not signed in");
+
+    // Re-authenticate with current password
+    const credential = EmailAuthProvider.credential(user.email, profileForm.current);
+    await reauthenticateWithCredential(user, credential);
+
+    // Update to new password
+    await updatePassword(user, profileForm.newPass);
+
+    saveToast("✓ Password updated successfully!");
+    profileForm = { current:"", newPass:"", confirm:"", showOldPass:false, showNewPass:false };
+    render();
+  } catch(e) {
+    console.error(e);
+    let msg = "Failed to change password";
+    if(e.code === "auth/wrong-password" || e.code === "auth/invalid-credential") msg = "Current password is incorrect";
+    if(e.code === "auth/weak-password") msg = "New password is too weak";
+    if(e.code === "auth/requires-recent-login") msg = "Please sign out and sign in again, then try";
+    if(e.code === "auth/too-many-requests") msg = "Too many attempts. Try again later.";
+    toast("❌ " + msg);
+  }
+}
+
+async function requestPasswordReset(){
+  const email = state.profile?.email;
+  if(!email) return toast("No email on file");
+  if(!await uiConfirm(`Send password reset link to:\n${email}?`)) return;
+  try {
+    const { auth, sendPasswordResetEmail } = window.__fb;
+    await sendPasswordResetEmail(auth, email);
+    alert(`✓ Reset link sent to ${email}!\n\nCheck your inbox (and Spam folder).\n\nThe link expires in 1 hour.`);
+  } catch(e) {
+    console.error(e);
+    toast("❌ Failed to send reset email");
+  }
+}
+
+window.changeMyPassword = changeMyPassword;
+window.requestPasswordReset = requestPasswordReset;
+Object.defineProperty(window,'profileForm',{get:()=>profileForm,set:v=>profileForm=v,configurable:true});
+
+// ── Report Counter Admin Tools ────────────────────────────────────────
+window.viewReportCounter = async function(){
+  if(!isAdmin()) return;
+  try{
+    const {db, collection, getDocs} = window.__fb;
+    if(!db) return toast("Database not ready");
+    const year = new Date().getFullYear();
+    const snap = await getDocs(collection(db, "reportCounters"));
+    const rows=[];
+    snap.forEach(d=>{
+      const x=d.data();
+      if(x.year!==year) return;
+      if(!x.prefix){ rows.push({p:"RPT (legacy shared)",c:x.count||0,next:`RPT-${year}-${String((x.count||0)+1).padStart(4,"0")}`}); return; }
+      rows.push({p:`${x.prefix} — ${(window.REF_TYPE_LABEL||{})[x.prefix]||x.prefix}`,c:x.count||0,next:`${x.prefix}-${year}-${String((x.count||0)+1).padStart(4,"0")}`});
+    });
+    const el = document.getElementById("counterStatus");
+    if(!el) return;
+    el.style.display = "block"; el.style.color = "#1B3A6B";
+    el.innerHTML = rows.length
+      ? `<strong>Sequences for ${year}:</strong><br>`+rows.sort((a,b)=>a.p.localeCompare(b.p)).map(r=>`• ${r.p}: <strong>${r.c}</strong> → next <strong>${r.next}</strong>`).join("<br>")
+      : `✅ No counters yet for ${year} — each family starts at its own 0001 (e.g. PM-${year}-0001, INC-${year}-0001).`;
+  } catch(e){ toast("Error reading counters: " + e.message); }
+};
+
+window.resetReportCounter = async function(){
+  if(!isAdmin()) return;
+  const year = new Date().getFullYear();
+  if(!await uiConfirm(`Reset ALL report sequences for ${year} to 0?\n\nEvery family (HR, DL, TR, RPT, PM, INC, FMR, FMT, …) will restart from 0001.\n\nThis does not delete any existing reports or the log.`)) return;
+  try{
+    const {db, doc, setDoc, collection, getDocs} = window.__fb;
+    if(!db) return toast("Database not ready");
+    const snap = await getDocs(collection(db, "reportCounters"));
+    let n=0;
+    for(const d of snap.docs){
+      const x=d.data();
+      if(x.year!==year) continue;
+      await setDoc(doc(db,"reportCounters",d.id), {...x, count:0, year});
+      n++;
+    }
+    // legacy shared doc too, in case it exists
+    await setDoc(doc(db, "reportCounters", String(year)), { count: 0, year: year });
+    const el = document.getElementById("counterStatus");
+    if(el){ el.style.display="block"; el.style.color="#2E7D32";
+      el.innerHTML=`✅ All sequences reset (${n} counter${n===1?"":"s"}) — every family's next report is its own <strong>0001</strong>.`; }
+    toast(`All report sequences reset ✓`);
+  } catch(e){ toast("Error resetting: " + e.message); }
+};
+
+// ── Report Log: full register of every generated report number ──
+window.viewReportLog = async function(){
+  if(!isAdmin()) return;
+  const box=document.getElementById("reportLogBox");
+  if(!box) return;
+  if(box.style.display==="block"){ box.style.display="none"; return; }
+  box.style.display="block";
+  box.innerHTML=`<div style="font-size:12px;color:var(--muted)">Loading log…</div>`;
+  try{
+    const {db, collection, getDocs} = window.__fb;
+    const snap = await getDocs(collection(db, "reportLog"));
+    const rows=[];
+    snap.forEach(d=>rows.push(d.data()));
+    rows.sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
+    const show=rows.slice(0,150);
+    box.innerHTML = rows.length===0
+      ? `<div class="empty empty2"><span class="e-ic">📜</span><div class="e-t">No reports logged yet</div><div class="e-m">Every generated report number will appear here</div></div>`
+      : `<div style="font-size:11px;color:var(--muted);margin-bottom:6px">📜 <strong>${rows.length}</strong> reports logged${rows.length>150?" — showing latest 150":""}</div>
+        <div class="tbl-wrap" style="max-height:340px;overflow:auto"><table class="tbl">
+        <thead><tr><th>Ref No.</th><th>Type</th><th>By</th><th>Period</th><th>When</th></tr></thead>
+        <tbody>${show.map(r=>{
+          const pfx=r.prefix||String(r.refNo||"").split("-")[0];
+          return `<tr>
+            <td style="font-weight:700;color:#03308B;white-space:nowrap">${escapeHtml(r.refNo||"—")}</td>
+            <td><span style="font-size:9px;background:#F0F4FF;color:#03308B;padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml((window.REF_TYPE_LABEL||{})[pfx]||r.reportType||"—")}</span></td>
+            <td style="font-size:11px">${escapeHtml(r.exportedByName||r.exportedBy||"—")}</td>
+            <td style="font-size:11px">${escapeHtml(r.period||"—")}</td>
+            <td style="font-size:11px;white-space:nowrap">${r.at?new Date(r.at).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—"}</td>
+          </tr>`;}).join("")}</tbody></table></div>`;
+  }catch(e){ box.innerHTML=`<div style="color:#C62828;font-size:12px">Error loading log: ${escapeHtml(e.message)}</div>`; }
+};
+
+// Daily Entry Numbering tools (exposed for Profile buttons)
+window.assignDailyNumbers = async function(){
+  if(!isAdmin()) return;
+  const count = state.daily.filter(r=>!r.entryNo).length;
+  if(count === 0){ toast("All entries already have numbers ✓"); return; }
+  if(!await uiConfirm(`Assign sequential numbers to ${count} existing entries?\n\nEntries will be numbered by date order (oldest = 001).`)) return;
+  await assignEntryNumbersToExisting();
+};
+
+window.resetDailyNumbers = async function(){
+  if(!isAdmin()) return;
+  await resetDailyEntryCounter();
+};
+
+function renderShare(){
+  if(!isAdmin()) return `<div class="card"><div class="empty">Access denied — Admin only</div></div>`;
+  const url = window.location.origin + window.location.pathname;
+
+  // Schedule QR generation after render
+  setTimeout(async ()=>{
+    // The QR library now loads on demand. Fetching it BEFORE looking the
+    // element up matters: an await can span a re-render, and a node captured
+    // beforehand would be the detached one from the previous paint.
+    if(typeof QRCode === 'undefined'){ try{ await loadLib("QRCode"); }catch(e){} }
+    const qrDiv = document.getElementById('qrcode-display');
+    if(qrDiv && typeof QRCode === 'undefined'){
+      qrDiv.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px">The QR generator is not on this device yet \u2014 connect once and it is saved for good. The link below works either way.</div>';
+    }
+    if(qrDiv && typeof QRCode !== 'undefined'){
+      qrDiv.innerHTML = '';
+      try{
+        new QRCode(qrDiv, {
+          text: url,
+          width: 220,
+          height: 220,
+          colorDark: "#1B3A6B",
+          colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      }catch(e){
+        qrDiv.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px">QR generation failed. Use the link below.</div>';
+      }
+    }
+  }, 100);
+
+  return `<div class="card">
+    <div class="card-title">Share App with Employees</div>
+    <p style="font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:16px">
+      Share this link or QR code with your team. After login, they can install the app on their phone home screen.
+    </p>
+
+    <div style="background:var(--card);border:2px solid var(--line);border-radius:12px;padding:20px;text-align:center;margin-bottom:14px">
+      <div id="qrcode-display" style="display:flex;justify-content:center;align-items:center;min-height:220px"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:10px">Scan with phone camera to open</div>
+    </div>
+
+    <div class="field full">
+      <label>App URL</label>
+      <input value="${escapeHtml(url)}" readonly onclick="this.select()" style="font-family:monospace;font-size:12px">
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="copyAppLink()">📋 Copy Link</button>
+      <button class="btn btn-secondary" onclick="shareAppLink()">📤 Share</button>
+      <button class="btn btn-ghost" onclick="downloadQR()">⬇ Download QR</button>
+    </div>
+  </div>
+
+  <div class="card" style="background:#E3F2FD;border:1px solid #90CAF9">
+    <div class="card-title" style="color:#1565C0">📱 How Employees Install the App</div>
+    <ol style="font-size:13px;color:#0D47A1;line-height:1.8;padding-left:18px;margin:0">
+      <li>Open the link in <strong>Chrome browser</strong></li>
+      <li>Sign in with their email and password</li>
+      <li>Tap menu <strong>⋮</strong> → <strong>"Add to Home screen"</strong></li>
+      <li>EJAF icon will appear on their phone</li>
+      <li>Tap icon to open like a normal app</li>
+    </ol>
+  </div>
+
+  <div class="card" style="background:#FFF3E0;border:1px solid #FFB74D">
+    <div class="card-title" style="color:#E65100">⚠ Before Sharing</div>
+    <p style="font-size:13px;color:#BF360C;line-height:1.6;margin:0">
+      Make sure you've created accounts for your employees in <strong>Users tab</strong> first, or directly in Firebase Console. Each employee needs their own login.
+    </p>
+  </div>
+
+  <div class="card" style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white">
+    <div class="card-title" style="color:#C9A84C">🔒 Backup & Restore</div>
+    <p style="font-size:13px;color:#B8CFE8;line-height:1.6;margin-bottom:14px">
+      Download a complete backup of all your data as JSON. Keep it safe — if anything happens, you can restore it instantly.
+    </p>
+    <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:#B8CFE8">
+      Current data: ${state.daily.length} daily logs · ${state.overtime.length} overtime · ${state.travel.length} travel · ${state.leaves.length} leaves · ${state.departments.length} departments · ${state.projects.length} projects · ${state.users.length} users
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-sm" style="background:#C9A84C;color:#1B3A6B" onclick="exportBackup()">⬇ Download Backup</button>
+      <label class="btn btn-sm btn-ghost" style="background:transparent;color:white;border:1px solid #C9A84C;cursor:pointer;margin:0">
+        ⬆ Restore Backup
+        <input type="file" accept=".json" onchange="importBackup(this.files[0]);this.value=''" style="display:none">
+      </label>
+    </div>
+    <p style="font-size:11px;color:#8AA8C8;margin-top:12px;line-height:1.5;font-style:italic">
+      💡 Tip: Save a backup every month. Store it in Google Drive or email it to yourself.
+    </p>
+  </div>`;
+}
+
+function copyAppLink(){
+  const url = window.location.origin + window.location.pathname;
+  navigator.clipboard?.writeText(url).then(()=>toast("Link copied ✓")).catch(()=>{
+    // fallback
+    const input = document.createElement('input');
+    input.value = url;
+    document.body.appendChild(input);
+    input.select();
+    document.execCommand('copy');
+    document.body.removeChild(input);
+    toast("Link copied ✓");
+  });
+}
+
+function shareAppLink(){
+  const url = window.location.origin + window.location.pathname;
+  if(navigator.share){
+    navigator.share({title:'Girêk', text:'Join our team app', url}).catch(()=>{});
+  } else {
+    copyAppLink();
+  }
+}
+
+function downloadQR(){
+  const qrDiv = document.getElementById('qrcode-display');
+  const img = qrDiv?.querySelector('img') || qrDiv?.querySelector('canvas');
+  if(!img) return toast("QR not ready");
+  try{
+    let dataUrl;
+    if(img.tagName==='CANVAS'){
+      dataUrl = img.toDataURL('image/png');
+    } else {
+      dataUrl = img.src;
+    }
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = 'OperationDeptTrack_QR.png';
+    a.click();
+    toast("QR downloaded ✓");
+  }catch(e){
+    toast("Download failed");
+  }
+}
+
+Object.assign(window, {copyAppLink, shareAppLink, downloadQR});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  FLEXIBLE REPORTS — Date range filtering
+// ═══════════════════════════════════════════════════════════════════════
+
+// ═══════════════════════════════════════════════════════════════════════
+//  RECYCLE BIN — 30-day recoverable deletes + AUTO-BACKUP center
+// ═══════════════════════════════════════════════════════════════════════
+const TRASH_DAYS=30;
+const _trIcons={drawings:"📐",drawingMarks:"📐",daily:"🔧",overtime:"⏰",travel:"✈️",leaves:"🌴",projects:"🏗️",devices:"📟",clients:"🤝",clientRequests:"📨",tasks:"✅",pmSchedules:"🛠️",nametagEmployees:"👤",locations:"📍",branches:"🏢",departments:"🗂️"};
+function _trTitle(t){
+  const d=t.data||{};
+  if(t.origCol==="drawings") return [d.sheetNo,d.title].filter(Boolean).join(" · ")||t.origId;   // v292
+  return d.name||d.title||d.deviceName||d.clientName||[d.employee,d.date].filter(Boolean).join(" · ")||d.serialNumber||t.origId;
+}
+function _backupCfg(){
+  const b=(state.settingsDocs||[]).find(x=>x.id==="backup")||{};
+  return {intervalDays:Number(b.intervalDays)||7, lastBackupAt:b.lastBackupAt||""};
+}
+function renderRecycleBin(){
+  if(!isAdmin()) return `<div class="card"><div class="empty">Admin only.</div></div>`;
+  const now=Date.now();
+  const items=(state.trash||[]).slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||"")));
+  const bk=_backupCfg();
+  const lastD=bk.lastBackupAt?Math.floor((now-new Date(bk.lastBackupAt).getTime())/864e5):null;
+  const due=lastD===null||lastD>=bk.intervalDays;
+  return `
+  <div class="card" style="border-left:4px solid ${due?'#E65100':'#2E7D32'}">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px">
+        <div style="font-weight:700;font-size:14px;color:var(--text)">🗄️ Auto-Backup</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">
+          ${bk.lastBackupAt?`Last backup: <strong>${fmtDate(bk.lastBackupAt.slice(0,10))}</strong> (${lastD}d ago)`:"<strong>No backup taken yet</strong>"}
+          · target every <select onchange="saveBackupInterval(this.value)" style="padding:2px 6px;border:1px solid var(--line);border-radius:8px;font-size:11px;font-weight:700">
+            ${[7,14,30].map(v=>`<option value="${v}" ${bk.intervalDays===v?"selected":""}>${v}</option>`).join("")}
+          </select> days.
+          ${due?'<span style="color:#E65100;font-weight:700"> ⚠ Backup due!</span>':' <span style="color:#2E7D32;font-weight:700">✓ On schedule</span>'}
+        </div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Downloads a full JSON snapshot of ALL data (entries, projects, assets, clients, requests, maintenance…). Keep it in Drive/OneDrive. The bell reminds you when a backup is due.</div>
+      </div>
+      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none" onclick="runFullBackup()">⬇ Backup now</button>
+    </div>
+  </div>
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div class="card-title" style="margin:0">🗑 Recycle Bin <span class="count-pill">${items.length}</span></div>
+      ${items.length?`<button class="btn btn-sm btn-danger" onclick="emptyTrash()">🧹 Empty bin</button>`:""}
+    </div>
+    <p style="font-size:11px;color:var(--muted);margin:6px 0 12px">Every deleted record lands here and can be restored with one tap. Items older than ${TRASH_DAYS} days are purged automatically.</p>
+    ${items.length===0?'<div class="empty">Bin is empty — deletes are protected from now on.</div>':`
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${items.map(t=>{
+        const age=Math.floor((now-new Date(t.deletedAt||0).getTime())/864e5);
+        const leftD=Math.max(0,TRASH_DAYS-age);
+        return `<div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;flex-wrap:wrap">
+          <span style="font-size:18px">${_trIcons[t.origCol]||"📄"}</span>
+          <div style="flex:1;min-width:180px">
+            <div style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(_trTitle(t))}</div>
+            <div style="font-size:10px;color:var(--muted)">
+              <span style="background:#F0F4FF;color:#03308B;padding:1px 7px;border-radius:8px;font-weight:700;font-size:9px">${escapeHtml(t.origCol)}</span>
+              · deleted ${fmtDate(String(t.deletedAt||"").slice(0,10))} by ${escapeHtml(t.deletedByName||"—")}
+              · <span style="color:${leftD<=5?'#C62828':'var(--muted)'};font-weight:700">${leftD}d left</span>
+            </div>
+          </div>
+          <button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none;font-weight:700" onclick="restoreTrash('${t.id}')">♻ Restore</button>
+          <button class="btn btn-sm btn-danger" onclick="purgeTrashItem('${t.id}')">🗑 Forever</button>
+        </div>`;}).join("")}
+    </div>`}
+  </div>`;
+}
+window.restoreTrash=async function(id){
+  const t=(state.trash||[]).find(x=>x.id===id); if(!t)return;
+  const {db,doc,setDoc}=window.__fb;
+  await setDoc(doc(db,t.origCol,t.origId), t.data);
+  await fbDelete("trash", id);
+  toast(`♻ Restored to ${t.origCol} ✓`);
+  render();
+};
+window.purgeTrashItem=async function(id){
+  if(!await uiConfirm("Delete FOREVER? This cannot be undone."))return;
+  const t=(state.trash||[]).find(x=>x.id===id);
+  await fbDelete("trash", id);
+  // v292: a drawing purged for good takes its background and photos with it
+  if(t && typeof dwAfterPurge==="function") dwAfterPurge(t);
+  toast("Purged"); render();
+};
+window.emptyTrash=async function(){
+  const n=(state.trash||[]).length;
+  if(bulkBusy("trash-empty")) return toast("Already working on it, please wait");
+  if(!await uiConfirm(`Empty the bin? ${n} item(s) will be deleted FOREVER.`))return;
+  const r=await runBulk("trash-empty", state.trash||[], async t=>{ await bulkMust(fbDelete("trash", t.id)); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); }, "Emptying the bin");
+  if(!r) return;
+  toast(r.failed ? `🧹 ${r.done} deleted · ${r.failed} failed, try again` : "🧹 Bin emptied"); render();
+};
+// auto-purge >30d (admins, once per session)
+(function(){ let done=false;
+  window._trashAutoPurge=async function(){
+    if(done||!isAdmin())return; done=true;
+    const cutoff=Date.now()-TRASH_DAYS*864e5;
+    const old=(state.trash||[]).filter(t=>new Date(t.deletedAt||0).getTime()<cutoff);
+    await runBulk("trash-auto", old, async t=>{ await bulkMust(fbDelete("trash",t.id)); if(typeof dwAfterPurge==="function") await dwAfterPurge(t); });
+    if(old.length) console.log("trash auto-purged:",old.length);
+  };
+})();
+window.saveBackupInterval=async function(v){
+  const b=_backupCfg();
+  await fbSave("settings",{id:"backup",intervalDays:Number(v)||7,lastBackupAt:b.lastBackupAt||""});
+  saveToast("Backup interval saved ✓");
+};
+window.runFullBackup=async function(){
+  try{
+    const cols=["daily","overtime","travel","leaves","projects","devices","clients","clientRequests","tasks","pmSchedules","nametagEmployees","locations","branches","departments","workCategories","workTasks","techWorkTypes","techStatuses","techCategories","requestStatuses","projectStatuses","clientPermissions","deviceEditSuggestions","incidents","systemTypes","systemChecks","publicShares","waContacts","emailContacts","settingsDocs","notifications","users","drawings","drawingMarks"];
+    const payload={app:"Girêk — EJAF Technology",exportedAt:new Date().toISOString(),by:(state.profile&&(state.profile.name||state.profile.email))||"",collections:{}};
+    let total=0;
+    cols.forEach(k=>{ const v=state[k]; if(Array.isArray(v)){ payload.collections[k]=v; total+=v.length; } });
+    const blob=new Blob([JSON.stringify(payload,null,1)],{type:"application/json"});
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download=`girek-backup-${today()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    await fbSave("settings",{id:"backup",intervalDays:_backupCfg().intervalDays,lastBackupAt:new Date().toISOString()});
+    toast(`🗄️ Backup downloaded — ${total} records ✓`);
+    render();
+  }catch(e){ toast("⚠ Backup failed: "+e.message); }
+};

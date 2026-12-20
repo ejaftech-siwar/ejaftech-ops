@@ -1,2 +1,818 @@
-/*! Girêk v336 · 45-dwg-cabling.js · src sha256:3d18a08df0a265e5 · built by build-min.js from ../45-dwg-cabling.js — edit that file, then rebuild */
-Object.assign(DW_SYS,{ftth:{lb:"FTTH / PON",c:"#CC7733",aci:32,layer:"ELV-FTTH",asset:"Network",match:["ftth","gpon","xgs-pon","fttx"]}}),DW_SYS_ORDER.push("ftth"),Object.assign(DW_KINDS,{ftth_olt:{sys:"ftth",lb:"OLT (optical line terminal)",pre:"OLT",g:[_dwR(-1,-.55,1,.55,2),["t","OLT",0,0,.42,"w"]]},ftth_odf:{sys:"ftth",lb:"ODF / fibre frame",pre:"ODF",g:[_dwR(-.95,-.55,.95,.55,1),["l",-.95,-.2,.95,-.2],["t","ODF",0,.18,.36]]},ftth_spl:{sys:"ftth",lb:"PLC splitter",pre:"SPL",na:1,g:[["p",[-.85,0,.75,-.75,.75,.75],1,1],["l",-1,0,-.85,0],["t","S",.12,0,.5]]},ftth_fdb:{sys:"ftth",lb:"Fibre distribution box (FDB)",pre:"FDB",g:[_dwR(-.95,-.7,.95,.7,1),["t","FDB",0,0,.4]]},ftth_fat:{sys:"ftth",lb:"Fibre access terminal (FAT)",pre:"FAT",g:[_dwR(-.85,-.6,.85,.6,3),["t","FAT",0,0,.4]]},ftth_clo:{sys:"ftth",lb:"Splice closure (joint)",pre:"JC",na:1,g:[["p",[-.95,-.45,-.55,-.75,.55,-.75,.95,-.45,.95,.45,.55,.75,-.55,.75,-.95,.45],1,1],["t","JC",0,0,.42]]},ftth_atb:{sys:"ftth",lb:"Fibre outlet (ATB)",pre:"ATB",na:1,g:[_dwR(-.7,-.7,.7,.7,1),["c",0,0,.3,2]]},ftth_ont:{sys:"ftth",lb:"ONT / ONU",pre:"ONT",g:[_dwR(-.9,-.55,.9,.55,3),["t","ONT",0,0,.4]]}}),["ftth_odf","ftth_spl","ftth_fdb","ftth_fat","ftth_clo","ftth_atb"].forEach(t=>DW_NO_IP.add(t)),DW_CABLE_BY_SYS.ftth="fdrop",Object.assign(DW_CABLES,{c5e:{lb:"Cat5e U/UTP",c:"#42A5F5",dash:null,od:5.2,cu:"5e"},c5ef:{lb:"Cat5e F/UTP",c:"#1E88E5",dash:[3,1],od:6,cu:"5e",sh:1},c6f:{lb:"Cat6 F/UTP",c:"#1565C0",dash:[3,1],od:6.5,cu:"6",sh:1},c6au:{lb:"Cat6A U/UTP",c:"#0D47A1",dash:null,od:7.5,cu:"6A"},c6ao:{lb:"Cat6A outdoor (gel-filled, PE)",c:"#1A237E",dash:[5,1.2],od:8.5,cu:"6A",sh:1,out:1},c7:{lb:"Cat7 S/FTP (ISO/IEC 11801 Class F)",c:"#311B92",dash:[3,1,1,1],od:8,cu:"7",sh:1},fom3:{lb:"Fibre MM OM3 (indoor)",c:"#00ACC1",dash:[1.5,1],od:6,fib:{m:"OM3",con:"tight"}},fom5:{lb:"Fibre MM OM5 (indoor)",c:"#7CB342",dash:[1.5,1],od:6,fib:{m:"OM5",con:"tight"}},fos2o:{lb:"Fibre SM OS2 loose tube (outdoor)",c:"#F9A825",dash:[3,1],od:9,fib:{m:"OS2",con:"loose"},out:1},fos2a:{lb:"Fibre SM OS2 armoured (direct burial)",c:"#F57F17",dash:[4,1],od:12,fib:{m:"OS2",con:"arm"},out:1},fadss:{lb:"Fibre SM ADSS (aerial, pole to pole)",c:"#FFB300",dash:[6,1.5],od:11,fib:{m:"OS2",con:"adss"},out:1},ffig8:{lb:"Fibre SM figure-8 (aerial, messenger)",c:"#FF8F00",dash:[6,1,1,1],od:9,fib:{m:"OS2",con:"fig8"},out:1},fdrop:{lb:"FTTH drop cable SM G.657",c:"#FBC02D",dash:[1,1],od:4,fib:{m:"OS2",con:"drop"},out:1},fmpo:{lb:"MPO trunk OM4 (pre-terminated)",c:"#26A69A",dash:[1.5,1],od:7,fib:{m:"OM4",con:"mpo"}},fph30:{lb:"Fire-resistant 2×1.5 mm² PH30 (standard)",c:"#E64A19",dash:[3,1,1,1],od:6.5,fr:30},fph120:{lb:"Fire-resistant 2×1.5 mm² PH120 (enhanced)",c:"#BF360C",dash:[3,1,1,1,1,1],od:7,fr:120},f4c:{lb:"Fire-resistant 4×1.5 mm² PH120",c:"#A1360C",dash:[3,1,1,1],od:8.5,fr:120},spkfr:{lb:"Speaker cable FR 2×1.5 mm² PH120",c:"#4A148C",dash:[3,1.5],od:7,fr:120},alm8:{lb:"Alarm cable 8-core 0.22 mm² screened",c:"#880E4F",dash:[2,1],od:5.5},rs485:{lb:"RS-485 bus 2-pair 24 AWG screened",c:"#AD1457",dash:[2.5,1,.6,1],od:6},rdr:{lb:"Reader cable 6-core 0.22 mm² screened",c:"#2E7D32",dash:[2,1],od:5.2},lock:{lb:"Lock cable 2×1.0 mm²",c:"#1B5E20",dash:[4,1],od:6},osdp:{lb:"OSDP bus 2-pair 22 AWG screened",c:"#33691E",dash:[2.5,1,.6,1],od:6.2}}),[["cat6",{cu:"6"}],["cat6a",{cu:"6A",sh:1}],["cat6o",{cu:"6",out:1}],["fom",{fib:{m:"OM4",con:"tight"}}],["fsm",{fib:{m:"OS2",con:"tight"}}],["fire",{fr:1}]].forEach(([t,e])=>{DW_CABLES[t]&&Object.keys(e).forEach(n=>{null==DW_CABLES[t][n]&&(DW_CABLES[t][n]=e[n])})});const DW_CB_PWR={pwr15:[1.5,3,1],pwr25:[2.5,3,1],pw4:[4,3,1],pw6:[6,3,1],pw10:[10,4,3],pw16:[16,4,3],pw25:[25,4,3],pw35:[35,4,3],pw50:[50,4,3],pw70:[70,4,3],pw95:[95,4,3],pw120:[120,4,3],pw185:[185,4,3],pw240:[240,4,3]},DW_CB_BYSYS={cctv:["cat6","c6f","cat6a","c6au","cat6o","c6ao","c5e","fsm","fos2o","fos2a","fadss","fom","coax","pwr15","pwr25"],acs:["rdr","osdp","lock","alm6","alm4","rs485","cat6","c5e","pwr15"],ids:["alm4","alm6","alm8","rs485","cat6","pwr15"],fa:["fph30","fph120","fire","f4c","pwr15"],pa:["spk","spkfr","fph120","cat6"],net:["cat6","c6f","cat6a","c6au","c5e","c5ef","c7","cat6o","c6ao","fsm","fos2o","fos2a","fom","fom3","fom5","fmpo","pwr15"],dc:["cat6a","c6au","cat6","c7","fsm","fom","fom3","fom5","fmpo","pwr25","pw4","pw6","pw10","pw16"],pole:["cat6o","c6ao","fos2o","fadss","ffig8","fos2a","fdrop","pwr15","pwr25","pw4","e16","e70"],ftth:["fdrop","fos2o","fadss","ffig8","fos2a","fsm"],matv:["rg6","rg11","coax","fsm","pwr15"],nc:["ncb","cat6","pwr15"],bms:["bmsb","rs485","cat6","pwr15"],leak:["leak","alm4","rs485","pwr15"]},DW_CB_CONN=["LC","SC","FC","ST","MPO"],DW_CB_CORES=[1,2,4,6,8,12,16,24,36,48,72,96,144],DW_CB_COL=["Blue","Orange","Green","Brown","Slate","White","Red","Black","Yellow","Violet","Rose","Aqua"],DW_CB_APP={"10gsr":{lb:"10GBASE-SR (10 GbE, 850 nm)",mm:1,len:{OM3:300,OM4:400,OM5:400},db:{OM3:2.6,OM4:2.9,OM5:2.9}},"1000sx":{lb:"1000BASE-SX (1 GbE, 850 nm)",mm:1,len:{OM3:550,OM4:550,OM5:550},db:{OM3:3.56,OM4:3.56,OM5:3.56}},"10glr":{lb:"10GBASE-LR (10 GbE, 1310 nm)",sm:1,len:{OS2:1e4},db:{OS2:6.2}},"1000lx":{lb:"1000BASE-LX (1 GbE, 1310 nm)",sm:1,len:{OS2:5e3},db:{OS2:4.57}},pon:{lb:"Part of a PON (see the PON budget)"},own:{lb:"My own budget"}},DW_CB_SPL={"1:2":3.7,"1:4":7.3,"1:8":10.5,"1:16":13.7,"1:32":17.1,"1:64":20.5},DW_CB_PONCLS={"B+":{lb:"GPON class B+ (ITU-T G.984.2)",min:13,max:28},"C+":{lb:"GPON class C+ (ITU-T G.984.2)",min:17,max:32},N1:{lb:"XGS-PON N1 (ITU-T G.9807.1)",min:14,max:29},N2:{lb:"XGS-PON N2 (ITU-T G.9807.1)",min:16,max:31},E1:{lb:"XGS-PON E1 (ITU-T G.9807.1)",min:18,max:33}},DW_CB_PAR={attSM:.4,attMM:3.5,conn:.75,spl:.3,margin:3,clip:.4,pp:24,odf:24,vlim:5},DW_CB_PARLB={attSM:"Single-mode loss (dB/km)",attMM:"Multimode loss at 850 nm (dB/km)",conn:"Connector pair (dB)",spl:"Splice (dB)",margin:"PON safety margin (dB)",clip:"Fire cable clip spacing (m)",pp:"Copper patch panel ports",odf:"Fibre patch panel ports",vlim:"Voltage drop limit (%)"},DW_CB_OPT={poe:"PoE injector",mc:"Media converter (copper–fibre)",sfp:"SFP transceiver",spd:"Ethernet surge protector (IEC 61643-21)",jb:"Junction box",cord:"Patch cord (extra)",gland:"Cable gland",ties:"Cable ties (pack)",label:"Cable labels (pair)",sleeve:"Heat-shrink sleeve",ext:"PoE extender"};function _dwCbLines(t,e){const n=[];let o="";return String(t).split(" ").forEach(t=>{o&&(o+" "+t).length>(e||150)?(n.push(o),o=t):o=o?o+" "+t:t}),o&&n.push(o),n}function _dwCbN(t,e){const n=Number(t);return isFinite(n)&&""!==t&&null!=t?n:e}function dwCbPar(t,e){return _dwCbN(t&&t.cbPar&&t.cbPar[e],DW_CB_PAR[e])}function dwCbReg(t){(t&&t.cbX||[]).forEach(t=>{if(!t||!t.id)return;const e="x_"+t.id,n="fib"===t.fam?{m:t.fm||"OS2",con:"loose"}:null;DW_CABLES[e]=Object.assign(DW_CABLES[e]||{},{lb:t.lb||"My cable",c:t.c||"#607D8B",dash:[2,1],od:Number(t.od)||6,own:1,sys:t.sys||"",fib:n,cu:"cu"===t.fam?t.cat||"6":void 0,fr:"fr"===t.fam?1:void 0})})}function dwCbFam(t){const e=DW_CABLES[t]||{};return e.fib?"fib":e.cu?"cu":DW_CB_PWR[t]||e.pw?"pwr":e.fr?"fr":e.pipe?"pipe":"oth"}function dwCbTypesFor(t,e){let n=DW_CB_BYSYS[t];if(!n){const e=Object.keys(DW_CABLES);n="pwr"===t||"lit"===t?["pwr15","pwr25"].concat(e.filter(t=>DW_CABLES[t].pw)):"ern"===t?e.filter(t=>DW_CABLES[t].er):"function"==typeof dwGsCableTypes&&dwGsCableTypes(t)||[]}return n=n.filter(t=>DW_CABLES[t]),(e&&e.cbX||[]).forEach(e=>{const o="x_"+e.id;DW_CABLES[o]&&(!e.sys||e.sys===t)&&n.indexOf(o)<0&&n.push(o)}),n}function dwCbSysOf(t,e){if(t&&t.sys&&DW_SYS[t.sys])return t.sys;const n=(e.items||[]).find(e=>e.id===t.from)||(e.items||[]).find(e=>e.id===t.to);if(n){const t=dwKind(n.k);if(t&&!t.rack&&!t.pole)return t.sys}return Object.keys(DW_CB_BYSYS).find(e=>DW_CB_BYSYS[e].indexOf(t.t)>=0)||"net"}function _dwCbDefFor(t,e){const n=dwCbTypesFor(t,e),o=DW_CABLE_BY_SYS[t];return n.indexOf(o)>=0?o:n[0]||o||"cat6"}function dwCbFib(t,e){const n=DW_CABLES[t.t]||{},o=n.fib;if(!o)return null;const s=t.sys||(e?dwCbSysOf(t,e):""),d="OS2"===o.m,c=o.con,a="drop"===c?1:"adss"===c||"mpo"===c?24:"tight"===c?2:12,l=Math.max(1,Math.round(_dwCbN(t.fc,a))),i=Math.max(0,Math.min(l,Math.round(_dwCbN(t.fu,Math.min(l,2))))),r="mpo"===c?"MPO":DW_CB_CONN.indexOf(t.cn)>=0?t.cn:"drop"===c?"SC":"LC",b="APC"===t.pol||"UPC"===t.pol?t.pol:"drop"===c||d&&"ftth"===s?"APC":"UPC",p=DW_CB_CONN.indexOf(t.cn2)>=0?t.cn2:"drop"===c?"SC":"LC",w="APC"===t.pol2||"UPC"===t.pol2?t.pol2:"drop"===c?"APC":"UPC",f=DW_CB_APP[t.app]?t.app:"drop"===c||"ftth"===s?"pon":d?"10glr":"10gsr";return{T:n,m:o.m,sm:d,con:c,n:l,u:i,cn:r,pol:b,cn2:p,pol2:w,app:f,clo:Math.max(0,Math.round(_dwCbN(t.clo,0))),dup:l>=2}}function _dwCbCoreLb(t){return 1===t?"1-core (simplex)":2===t?"2-core (duplex)":t+"-core"}function dwCbLabel(t){const e=DW_CABLES[t.t]||DW_CABLES.cat6,n=dwCbFib(t);return n?`${e.lb} — ${_dwCbCoreLb(n.n)}`:e.lb}function dwCbBoqKey(t){const e=dwCbFib(t);return"cab|"+t.t+(e?"|"+e.n:"")}function _dwCbModel(t,e){return((t.cat||{})[e]||{}).m||""}function _dwCbLbOv(t,e){return((t.cat||{})[e]||{}).lb||""}const _DW_CB_PANEL=new Set(["net_odf","net_cab","ftth_odf","ftth_olt"]),_DW_CB_BOX=new Set(["ftth_fdb","ftth_fat","ftth_atb","ftth_clo","ftth_spl"]);function _dwCbEnd(t,e,n){const o=n&&(e.items||[]).find(t=>t.id===n);if(!o)return{role:"none"};const s=dwKind(o.k)||{};return{it:o,K:s,role:s.rack||_DW_CB_PANEL.has(o.k)?"panel":s.pole||_DW_CB_BOX.has(o.k)?"box":"net_dp"===o.k?"outlet":"dev"}}function dwCbAccLb(t,e){const n=_dwCbLbOv(e,t);if(n)return n;const o=t.split("|"),cuLb=t=>"Cat"+t;switch(o[0]){case"rj45":return`RJ45 plug with boot, ${cuLb(o[1])}${"s"===o[2]?" shielded":""}`;case"ks":return`Keystone jack, ${cuLb(o[1])}${"s"===o[2]?" shielded":""}`;case"fp":return"Faceplate, 2-port, with shutters";case"pp":return`Copper patch panel ${o[2]||24}-port 1U, ${cuLb(o[1])}`;case"pc":return`Patch cord ${cuLb(o[1])}${"u"===o[2]?", user side (outlet to device)":", rack side (panel to switch)"}`;case"pig":return`Pigtail ${o[1]} ${o[2]}/${o[3]}, 1.5 m`;case"adp":return`Adapter ${o[1]}/${o[2]} ${"d"===o[3]?"duplex":"simplex"}`;case"fpc":return`Patch cord ${o[1]} ${o[2]} ${"d"===o[3]?"duplex":"simplex"}, 2 m`;case"slv":return"Splice protection sleeve 60 mm";case"tray":return"Splice tray, 12 fibres";case"ftb":return`Fibre termination box ${o[1]}-port (wall or pole)`;case"odfp":return`Fibre patch panel / ODF ${o[2]||24}-port 1U, ${o[1]} adapters`;case"fcon":return`Field-installable fast connector ${o[1]}/${o[2]}`;case"mpoc":return`MPO–LC cassette 12 fibres, ${o[1]}`;case"clo":return"Splice closure (in-line or dome), with trays";case"spd":return"Ethernet surge protector, outdoor (IEC 61643-21)";case"jb":return"Junction box, IP66 (camera back box)";case"gland":return`Cable gland for ${o[1]} mm² armoured cable`;case"lug":return`Crimp lug ${o[1]} mm²`;case"clip":return"Fire-rated cable clip, metal (BS 5839-1)";case"opt":return DW_CB_OPT[o[1]]||o[1];case"x":{const t=(e.catX||[]).find(t=>t.id===o[1]);return t?t.lb||"My item":"My item (removed)"}default:return t}}function dwCbAccUnit(t,e){if("x"===t.split("|")[0]){const n=(e.catX||[]).find(e=>e.id===t.split("|")[1]);return n&&n.u||"No."}return"opt|ties"===t?"Pack":"No."}function dwCbAcc(t,e){const n={},o=[],s=dwCbFam(t.t),d=DW_CABLES[t.t]||{},put=(t,e)=>{e>0&&(n[t]=(n[t]||0)+e)},c=[_dwCbEnd(t,e,t.from),_dwCbEnd(t,e,t.to)];if("cu"===s){const t=d.cu,e=d.sh?"s":"u";c.forEach(n=>{"none"!==n.role&&("panel"===n.role?(o.push({id:n.it.id,f:"cu",cat:t,n:1}),put(`pc|${t}|r`,1)):"outlet"===n.role?(put(`ks|${t}|${e}`,1),o.push({id:n.it.id,f:"fp",n:1}),put(`pc|${t}|u`,1)):(put(`rj45|${t}|${e}`,1),d.out&&(put("spd",1),n.K.cam&&put("jb",1))))})}else if("fib"===s){const n=dwCbFib(t,e);c.forEach(t=>{if("none"!==t.role)return"mpo"===n.con?(put(`mpoc|${n.m}`,Math.ceil(n.n/12)),void(n.u&&put(`fpc|${n.m}|LC/${n.pol}-${n.cn2}/${n.pol2}|d`,Math.ceil(n.u/2)))):void("drop"!==n.con||"dev"!==t.role?(put(`pig|${n.m}|${n.cn}|${n.pol}`,n.n),put("slv",n.n),put("tray",Math.ceil(n.n/12)),"LC"===n.cn?put(`adp|LC|${n.pol}|d`,Math.ceil(n.n/2)):put(`adp|${n.cn}|${n.pol}|s`,n.n),n.u&&put(`fpc|${n.m}|${n.cn}/${n.pol}-${n.cn2}/${n.pol2}|${n.u>=2?"d":"s"}`,n.u>=2?Math.ceil(n.u/2):n.u),"panel"===t.role?/^(net_odf|ftth_odf)$/.test(t.it.k)||o.push({id:t.it.id,f:"fib",cn:n.cn,n:n.n}):"dev"===t.role&&put(`ftb|${[2,4,8,12,24,48].find(t=>t>=n.n)||48}`,1)):put(`fcon|${n.cn}|${n.pol}`,n.n))}),n.clo&&(put("clo",n.clo),put("slv",n.n*n.clo))}else if("pwr"===s){const e=DW_CB_PWR[t.t];if(e&&e[0]>=10){const t=c.filter(t=>"none"!==t.role).length||2;put(`gland|${e[0]}`,t),put(`lug|${e[0]}`,e[1]*t)}}else if("fr"===s){const n=dwCableLen(t,e);n.ok&&put("clip",Math.ceil((n.plan+n.vert)/Math.max(.1,dwCbPar(e,"clip"))))}"function"==typeof dwGsAcc&&dwGsAcc(t,e,put);const a=t.acc||{},l=[];return Object.keys(n).forEach(t=>l.push({k:t,q:null!=a[t]?Number(a[t])||0:n[t],auto:n[t],set:null!=a[t]})),Object.keys(a).forEach(t=>{null==n[t]&&l.push({k:t,q:Number(a[t])||0,auto:0,set:!0})}),{rows:l,ports:o,ends:c}}function dwCbAccAll(t){const e={},n=[],o={};(t.cables||[]).forEach(s=>{const d=dwCbAcc(s,t);d.rows.forEach(t=>{t.q>0&&(e[t.k]=(e[t.k]||0)+t.q)}),n.push({c:s,rows:d.rows}),d.ports.forEach(t=>{const e=t.id+"|"+t.f+"|"+(t.cat||t.cn||"");o[e]=o[e]||Object.assign({},t,{n:0}),o[e].n+=t.n})});const hasEq=(e,n)=>{const o=(t.items||[]).find(t=>t.id===e);return!(!o||!((o.p||{}).eq||[]).some(t=>t.t===n))},s=[];Object.keys(o).forEach(n=>{const d=o[n],c=(t.items||[]).find(t=>t.id===d.id),a=c&&c.tag||"";if("fp"===d.f){const t="fp";return void(e[t]=(e[t]||0)+Math.ceil(d.n/2))}if("cu"===d.f){if(hasEq(d.id,"patch"))return void s.push(`${a}: copper patch panels are in its rack elevation`);const n=dwCbPar(t,"pp")>=48?48:24,o=`pp|${d.cat}|${n}`;return void(e[o]=(e[o]||0)+Math.ceil(d.n/n))}if("fib"===d.f){if(hasEq(d.id,"odf"))return void s.push(`${a}: fibre panels are in its rack elevation`);const n=dwCbPar(t,"odf"),o=n>=48?48:n<=12?12:24,c=`odfp|${d.cn}|${o}`;e[c]=(e[c]||0)+Math.ceil(d.n/o)}});const d=["rj45","ks","fp","pc","pp","spd","jb","pig","adp","fpc","slv","tray","odfp","ftb","mpoc","fcon","clo","gland","lug","clip","opt","x"],c=Object.keys(e).filter(t=>e[t]>0).sort((t,e)=>d.indexOf(t.split("|")[0])-d.indexOf(e.split("|")[0])||t.localeCompare(e));return{tot:e,keys:c,per:n,note:s}}function dwCbLoss(t,e){const n=dwCbFib(t,e);if(!n)return null;const o=dwCableLen(t,e);if(!o.ok)return{F:n,ok:!1};const s=o.total/1e3,d=n.sm?dwCbPar(e,"attSM"):dwCbPar(e,"attMM"),c=[t.from,t.to].filter(t=>(e.items||[]).some(e=>e.id===t)).length,a="mpo"===n.con?2:Math.max(2,c),l="mpo"===n.con?0:("drop"===n.con?c:2)+n.clo,i=s*d+a*dwCbPar(e,"conn")+l*dwCbPar(e,"spl"),r=DW_CB_APP[n.app]||{};let b=null,p=null;return"own"===n.app?b=_dwCbN(t.bud,null):r.db&&(b=null!=r.db[n.m]?r.db[n.m]:null,p=null!=r.len[n.m]?r.len[n.m]:null),{F:n,ok:!0,km:s,att:d,pairs:a,splices:l,db:i,max:b,len:p,m:o.total}}function dwCbVd(t,e){const n=DW_CB_PWR[t.t];if(!n)return null;const o=dwCableLen(t,e);if(!o.ok)return{ok:!1};const s=3===n[2],d=_dwCbN(t.v,s?400:230),c=Math.min(1,Math.max(.5,_dwCbN(t.pf,.9)));let a=_dwCbN(t.ld,null),l="";if(null==a&&"function"==typeof dwMepLoadW){const n=(e.items||[]).find(e=>e.id===t.to)||(e.items||[]).find(e=>e.id===t.from),o=n&&dwKind(n.k);n&&o&&!o.panel&&(a=dwMepLoadW(n),l=n.tag||"")}if(!(a>0))return{ok:!0,none:!0,V:d};const i=s?a/(Math.sqrt(3)*d*c):a/(d*c),r=o.plan+o.vert,b=(s?Math.sqrt(3):2)*r*i*.0225/n[0],p=b/d*100,w=[t.from,t.to].some(t=>{const n=(e.items||[]).find(e=>e.id===t);return n&&"lit"===dwSysOf(n)});return{ok:!0,V:d,W:a,I:i,dv:b,pct:p,lim:_dwCbN(t.vlim,w?3:dwCbPar(e,"vlim")),len:r,three:s,src:l}}function dwCbChecks(t,e){const n=[],o=DW_CABLES[t.t]||{},s=dwCbFam(t.t),d=dwCableLen(t,e);if("cu"===s&&d.ok){const t=d.plan+d.vert;t>90&&n.push({t:`Permanent link about ${dwFmtLen(t)} m — over 90 m (channel 100 m with cords). Use fibre, a switch nearer, or an extender.`,std:"TIA-568.2-D, ISO/IEC 11801-1"})}if("fib"===s){const o=dwCbLoss(t,e);o&&o.ok&&null!=o.max&&o.db>o.max&&n.push({t:`Fibre loss about ${o.db.toFixed(2)} dB — over the ${o.max} dB budget of ${DW_CB_APP[o.F.app].lb}.`,std:"IEEE 802.3, TIA-568.3-D"}),o&&o.ok&&null!=o.len&&o.m>o.len&&n.push({t:`${dwFmtLen(o.m)} m of ${o.F.m} — longer than the ${o.len} m reach of ${DW_CB_APP[o.F.app].lb}.`,std:"IEEE 802.3"});const s=o&&o.F;s&&s.u>s.n&&n.push({t:"More cores in use than the cable has.",std:""})}if("pwr"===s){const o=dwCbVd(t,e);o&&o.ok&&!o.none&&o.pct>o.lim&&n.push({t:`Voltage drop about ${o.pct.toFixed(1)}% at ${Math.round(o.W)} W over ${dwFmtLen(o.len)} m — over ${o.lim}%. Use a larger size.`,std:"IEC 60364-5-52 (Annex G)"})}o.own||[t.from,t.to].forEach(d=>{const c=d&&(e.items||[]).find(t=>t.id===d),a=c&&dwKind(c.k);if(!a||a.rack||a.pole||a.panel||/^(net_cab|ftth_clo)$/.test(c.k))return;if("pwr"===s||"e16"===t.t||"e70"===t.t||"ecu"===t.t||"ldc"===t.t)return;const l=a.sys;if("fa"===l&&!o.fr)return void n.push({t:`${c.tag||a.lb}: fire alarm wiring needs fire-resistant cable.`,std:"BS 5839-1, EN 54"});const i=dwCbTypesFor(l,e);i.length&&i.indexOf(t.t)<0&&n.push({t:`${o.lb||t.t} is not a usual cable for ${c.tag?c.tag+" ("+a.lb+")":a.lb}.`,std:""})});const c=new Set;return n.filter(t=>!c.has(t.t)&&c.add(t.t))}function dwCbAllChecks(t){const e=[];return(t.cables||[]).forEach(n=>dwCbChecks(n,t).forEach(t=>e.push({c:n,w:t}))),"function"==typeof dwCbPon&&dwCbPon(t).rows.forEach(t=>t.warn.forEach(n=>e.push({c:null,w:{t:(t.ont?t.ont+": ":"")+n,std:"ITU-T G.984 / G.9807"}}))),e}const _DW_CB_NODE={ftth_olt:[1,0],ftth_odf:[1,1],ftth_fdb:[1,1],ftth_fat:[1,1],ftth_atb:[1,1],ftth_ont:[1,0],ftth_spl:[1,2],ftth_clo:[0,1]};function dwCbSplitOf(t){if(!t)return null;const e=(t.p||{}).ratio;return"ftth_spl"===t.k?null!=DW_CB_SPL[e]?e:"1:8":("ftth_fdb"===t.k||"ftth_fat"===t.k)&&null!=DW_CB_SPL[e]?e:null}function dwCbPon(t){const e=t.items||[],n={};e.forEach(t=>{n[t.id]=t});const o={};(t.cables||[]).forEach(t=>{"fib"===dwCbFam(t.t)&&n[t.from]&&n[t.to]&&t.from!==t.to&&((o[t.from]=o[t.from]||[]).push({to:t.to,c:t}),(o[t.to]=o[t.to]||[]).push({to:t.from,c:t}))});const s=[],d=new Set;let c=0;e.filter(t=>"ftth_olt"===t.k).forEach(e=>{const a=DW_CB_PONCLS[(e.p||{}).cls]?e.p.cls:"B+",l=DW_CB_PONCLS[a],walk=(i,r,b,p)=>{if(c>4e3||r.length>40)return;const w=n[i];w&&("ftth_ont"===w.k||"ftth_atb"===w.k&&!(o[i]||[]).some(t=>!p.has(t.to)&&n[t.to]&&"ftth_ont"===n[t.to].k))&&(c++,d.add(i),s.push(_dwCbPonRow(t,e,a,l,r.map(t=>n[t]),b)),"ftth_ont"===w.k)||(o[i]||[]).forEach(t=>{if(p.has(t.to))return;const e=new Set(p);e.add(t.to),walk(t.to,r.concat(t.to),b.concat(t.c),e)})};walk(e.id,[e.id],[],new Set([e.id]))});const a=e.filter(t=>"ftth_ont"===t.k&&!d.has(t.id));return{rows:s,lone:a}}function _dwCbPonRow(t,e,n,o,s,d){let c=0,a=0,l=0,i=0,r=1;const b=d.every(e=>dwCableLen(e,t).ok);d.forEach(e=>{c+=dwCableLen(e,t).total,l+=Math.max(0,Math.round(_dwCbN(e.clo,0)))}),s.forEach(t=>{const e=_DW_CB_NODE[t.k]||[1,1];a+=e[0],l+=e[1];const n=dwCbSplitOf(t);n&&(i+=DW_CB_SPL[n],r*=Number(n.split(":")[1])||1)});const p=c/1e3*dwCbPar(t,"attSM"),w=a*dwCbPar(t,"conn"),f=l*dwCbPar(t,"spl"),u=dwCbPar(t,"margin"),C=p+w+f+i,h=[];b||h.push("Calibrate the drawing to know the fibre length."),C+u>o.max&&h.push(`Loss ${C.toFixed(1)} dB plus ${u} dB margin is over the ${o.max} dB of ${n}.`),C<o.min&&h.push(`Loss ${C.toFixed(1)} dB is under the ${o.min} dB minimum of ${n}: an attenuator is needed at the ONT.`),c>2e4&&h.push(`${(c/1e3).toFixed(1)} km is over the 20 km reach.`),r>("C+"===n||"E1"===n?128:64)&&h.push(`Split 1:${r} is more than this OLT class serves.`),1===r&&h.push("No splitter on this path.");const m=s[s.length-1];return{olt:e.tag||"",ont:m.tag||"",path:s.map(t=>t.tag||"").join(" → "),cabs:d.map(t=>t.tag||"").join(", "),km:c/1e3,pairs:a,spl:l,sdb:i,split:r,fdb:p,cdb:w,xdb:f,tot:C,mg:u,cls:n,max:o.max,min:o.min,warn:h}}function dwCbCoreRows(t){const e=(t.cables||[]).filter(t=>"fib"===dwCbFam(t.t)).slice().sort((t,e)=>String(t.tag||"").localeCompare(String(e.tag||""),void 0,{numeric:!0})),n={},tg=e=>{const n=(t.items||[]).find(t=>t.id===e);return n?n.tag||"":"—"},port=t=>t?e=>{const o=(n[t]||0)+1;return n[t]=o+e-1,e>1?o+"–"+(o+e-1):String(o)}:()=>"",o=[];return e.forEach(e=>{const n=dwCbFib(e,t),s=port(e.from),d=port(e.to),c=n.n>12?12:n.n,a=Math.ceil(n.n/c);o.push({sec:`${e.tag||"—"} · ${dwCbLabel(e)} · ${n.cn}/${n.pol}${"mpo"===n.con?"":" pigtails"} · ${tg(e.from)} → ${tg(e.to)}`}),o.push({hd:["CABLE","CORE","TUBE","FIBRE","FROM","PORT","TO","PORT","USE","SERVICE"]});for(let t=0;t<n.u;t++){const n=Math.floor(t/c);o.push([e.tag||"",t+1,a>1?DW_CB_COL[n%12]:"—",DW_CB_COL[t%12],tg(e.from),e.from?s(1):"",tg(e.to),e.to?d(1):"","In use",0===t&&e.svc||""])}for(let t=0;t<a;t++){const l=Math.max(n.u,t*c),i=Math.min(n.n,(t+1)*c);if(i<=l)continue;const r=i-l;o.push([e.tag||"",`${l+1}–${i}`,a>1?DW_CB_COL[t%12]:"—",12===r?"All 12":`${DW_CB_COL[l%12]}–${DW_CB_COL[(i-1)%12]}`,tg(e.from),e.from?s(r):"",tg(e.to),e.to?d(r):"","Spare",""])}}),{w:[.08,.05,.08,.08,.14,.07,.14,.07,.12,.17],rows:o}}function dwCbSchedRows(t){const tg=e=>{const n=(t.items||[]).find(t=>t.id===e);return n&&n.tag||""},e=!!t.cbDet,n=[{hd:["TAG","TYPE","MODEL","FROM","TO","TO ORDER M",e?"ACCESSORIES":"","CHECK"]}];(t.cables||[]).slice().sort((t,e)=>String(t.tag||"").localeCompare(String(e.tag||""),void 0,{numeric:!0})).forEach(o=>{const s=dwCableLen(o,t),d=dwCbChecks(o,t),c=e?dwCbAcc(o,t).rows.filter(t=>t.q>0):[];n.push([o.tag||"",dwCbLabel(o),o.m||_dwCbModel(t,dwCbBoqKey(o)),tg(o.from),tg(o.to),s.ok?Math.ceil(s.total):"",c.map(e=>`${dwCbAccLb(e.k,t)} ×${e.q}`).join("; "),d.length?"⚠ "+d.map(t=>t.t).join(" "):"OK"])});const o=dwCbAccAll(t);return o.keys.length&&(n.push({sec:"Accessories — totals for this drawing"}),n.push({hd:["ITEM","DESCRIPTION","MODEL","","","QTY","",""]}),o.keys.forEach((e,s)=>n.push([s+1,dwCbAccLb(e,t),_dwCbModel(t,e),"","",o.tot[e],"",""])),o.note.forEach(t=>n.push(["NOTE",t,"","","","","",""]))),{w:e?[.07,.2,.1,.07,.07,.06,.25,.18]:[.08,.26,.13,.09,.09,.08,0,.27],rows:n}}function dwCbCheckRows(t){const e=dwCbAllChecks(t),tg=e=>{const n=(t.items||[]).find(t=>t.id===e);return n&&n.tag||""},n=e.length?[{hd:["CABLE","TYPE","FROM → TO","WARNING","STANDARD"]}]:[];return e.forEach(t=>n.push([t.c?t.c.tag||"":t.lb||"PON",t.c?dwCbLabel(t.c):"",t.c?`${tg(t.c.from)} → ${tg(t.c.to)}`:"",t.w.t,t.w.std||""])),{w:[.08,.2,.12,.44,.16],rows:n}}function dwCbPonRows(t){const e=dwCbPon(t),n=[];return e.rows.length&&(n.push({hd:["ONT","PATH","KM","FIBRE DB","CONNECTORS","SPLICES","SPLIT","SPLITTER DB","TOTAL DB","CLASS","RESULT"]}),e.rows.forEach(e=>n.push([e.ont,e.path,e.km.toFixed(2),e.fdb.toFixed(2),`${e.pairs} × ${dwCbPar(t,"conn")}`,`${e.spl} × ${dwCbPar(t,"spl")}`,"1:"+e.split,e.sdb.toFixed(1),e.tot.toFixed(1),`${e.cls} ${e.min}–${e.max}`,e.warn.length?"⚠ "+e.warn.join(" "):`OK, ${(e.max-e.tot-e.mg).toFixed(1)} dB to spare after the ${e.mg} dB margin`]))),e.lone.forEach(t=>n.push([t.tag||"","Not joined to an OLT by fibre","","","","","","","","","CHECK"])),n.length&&_dwCbLines(`Fibre ${dwCbPar(t,"attSM")} dB/km at 1310 nm, connector pair ${dwCbPar(t,"conn")} dB, splice ${dwCbPar(t,"spl")} dB, splitter loss per Telcordia GR-1209 maximum. Measure every link with an OTDR and a power meter at handover.`).forEach(t=>n.push(["NOTE",t,"","","","","","","","",""])),{w:[.06,.22,.04,.05,.07,.06,.04,.06,.05,.08,.27],rows:n}}function dwCbSheetPages(t,e,n){return"cbx"===e?(t.cables||[]).length?dwMepChunks(dwCbSchedRows(t).rows,n):[]:"cbk"===e?dwMepChunks(dwCbCheckRows(t).rows,n):"fib"===e?dwMepChunks(dwCbCoreRows(t).rows,n):"pon"===e?dwMepChunks(dwCbPonRows(t).rows,n):"function"==typeof dwGsSheetPages?dwGsSheetPages(t,e,n):[]}function dwCbPaint(t,e,n,o,s,d){"cbx"===n?dwMepTable(t,dwCbSchedRows(e).w,o,s,d):"cbk"===n?dwMepTable(t,dwCbCheckRows(e).w,o,s,d):"fib"===n?dwMepTable(t,dwCbCoreRows(e).w,o,s,d):"pon"===n?dwMepTable(t,dwCbPonRows(e).w,o,s,d):"function"==typeof dwGsPaint&&dwGsPaint(t,e,n,o,s,d)}function dwCbEmptyNote(t){return{cbx:"No cables drawn yet.",cbk:"No warnings: every cable passes the length, loss, voltage-drop and type checks.",fib:"No fibre cables drawn yet.",pon:"No OLT joined to an ONT by fibre yet. Use the FTTH / PON tab."}[t]||"function"==typeof dwGsEmptyNote&&dwGsEmptyNote(t)||""}function dwCbMenuItems(t,e){const n=[],o=(t.cables||[]).length;(o||e)&&n.push({v:"cb_cat",label:"⌁ Cables, accessories and models"}),o&&n.push({v:"cb_cbx",label:`☰ Cable schedule and accessories (${o})`});const s=o?dwCbAllChecks(t).length:0;return s&&n.push({v:"cb_cbk",label:`⚠ Cable checks (${s})`}),(t.cables||[]).some(t=>"fib"===dwCbFam(t.t))&&n.push({v:"cb_fib",label:"◎ Fibre cores, splicing and patching"}),(t.items||[]).some(t=>"ftth_olt"===t.k)&&n.push({v:"cb_pon",label:"◇ PON loss budget"}),"function"==typeof dwGsMenuItems&&n.push(...dwGsMenuItems(t,e)),n}function dwCbMenuDo(t){if("function"==typeof dwGsMenuDo&&dwGsMenuDo(t))return!0;if(!/^cb_/.test(t||""))return!1;const e=t.slice(3);return"cat"===e?dwCbCatOpen():dwMepSheetOpen(e),!0}function dwCbSheets(t,e){const tg=e=>{const n=(t.items||[]).find(t=>t.id===e);return n&&n.tag||""},n=dwCbAccAll(t);e("Accessories","Cabling accessories (counted from each link's ends)",["Item","Description","Model","Unit","Qty"],n.keys.map((e,o)=>[o+1,dwCbAccLb(e,t),_dwCbModel(t,e),dwCbAccUnit(e,t),n.tot[e]]).concat(n.note.map(t=>["",t,"","",""]))),t.cbDet&&e("Accessories per link","Accessories of each link (changed by hand where marked)",["Cable","Type","From","To","Item","Qty","Counted","Changed by hand"],[].concat(...n.per.map(e=>e.rows.filter(t=>t.q>0||t.set).map(n=>[e.c.tag||"",dwCbLabel(e.c),tg(e.c.from),tg(e.c.to),dwCbAccLb(n.k,t),n.q,n.auto||"",n.set?"Yes":""]))));e("Fibre links","Fibre links: cores, connectors and loss",["Cable","Type","Cores","In use","Connector","Equipment side","From","To","Length (m)","Loss (dB)","Budget (dB)","Application","Joints","Service"],(t.cables||[]).filter(t=>"fib"===dwCbFam(t.t)).map(e=>{const n=dwCbLoss(e,t),o=n.F;return[e.tag||"",DW_CABLES[e.t].lb,o.n,o.u,`${o.cn}/${o.pol}`,`${o.cn2}/${o.pol2}`,tg(e.from),tg(e.to),n.ok?Math.ceil(n.m):"",n.ok?dwRound(n.db,2):"",null!=n.max?n.max:"",DW_CB_APP[o.app].lb,o.clo||"",e.svc||""]}));e("Fibre cores","Fibre cores, splicing and patching (TIA-598 colours)",["Cable","Core","Tube","Fibre","From","Port","To","Port","Use","Service"],dwCbCoreRows(t).rows.filter(t=>Array.isArray(t)));e("Voltage drop","Voltage drop (IEC 60364-5-52, copper at 70 °C, reactance left out)",["Cable","Type","From","To","Length (m)","Load (W)","Voltage","Current (A)","Drop (V)","Drop %","Limit %"],(t.cables||[]).filter(t=>DW_CB_PWR[t.t]).map(e=>{const n=dwCbVd(e,t);return n&&n.ok&&!n.none?[e.tag||"",DW_CABLES[e.t].lb,tg(e.from),tg(e.to),dwRound(n.len,1),Math.round(n.W),n.V,dwRound(n.I,2),dwRound(n.dv,2),dwRound(n.pct,2),n.lim]:null}).filter(Boolean));e("PON budget","PON loss budget, OLT to ONT",["OLT","ONT","Path","Cables","km","Fibre dB","Connector pairs","Splices","Split","Splitter dB","Total dB","Margin dB","Class","Min dB","Max dB","Check"],dwCbPon(t).rows.map(t=>[t.olt,t.ont,t.path,t.cabs,dwRound(t.km,3),dwRound(t.fdb,2),t.pairs,t.spl,"1:"+t.split,dwRound(t.sdb,1),dwRound(t.tot,2),t.mg,t.cls,t.min,t.max,t.warn.join("; ")||"OK"]));e("Cable checks","Cable checks (warnings only)",["Cable","Type","From","To","Warning","Standard"],dwCbAllChecks(t).map(t=>[t.c?t.c.tag||"":t.lb||"PON",t.c?dwCbLabel(t.c):"",t.c?tg(t.c.from):"",t.c?tg(t.c.to):"",t.w.t,t.w.std||""])),"function"==typeof dwGsSheets&&dwGsSheets(t,e)}function dwCbItemBoq(t,e,n){const o=dwKind(t.k),s=t.p||{};if("function"==typeof dwGsItemBoq&&dwGsItemBoq(t,e,n))return!0;if(!o)return!1;if(/^ftth_(spl|fdb|fat)$/.test(t.k)){const e=dwCbSplitOf(t),d=Number(s.ports)||0,c={box:"box type",lgx:"LGX cassette",rack:"rack-mount 1U",bare:"bare fibre (spliced)"}[s.pk]||"",a="ftth_spl"===t.k?`PLC splitter ${e}${c?", "+c:""}, ${s.cn||"SC"}/${s.pol||"APC"}`:`${o.lb}${d?" "+d+"-port":""}${e?", with "+e+" splitter":""}`;return n(t.k+"|"+a+"|"+(s.m||""),["",a,s.m||"",DW_SYS.ftth.lb,"No.",1]),!0}if("ftth_olt"===t.k){const t=`OLT${s.pon?", "+s.pon+" PON ports":""}, ${(DW_CB_PONCLS[s.cls]||DW_CB_PONCLS["B+"]).lb}`;return n("ftth_olt|"+t+"|"+(s.m||""),["",t,s.m||"",DW_SYS.ftth.lb,"No.",1]),!0}if(o.cam&&s.brk){n(t.k+"|"+(s.m||""),["",o.lb,s.m||"",DW_SYS[o.sys].lb,"No.",1]);const e={wall:"Wall bracket",pole:"Pole-mount adaptor with band clamps",corner:"Corner bracket",pend:"Ceiling pendant mount",para:"Parapet mount",jb:"Junction box (no bracket)"}[s.brk];return e&&n("brk|"+s.brk+"|"+(s.brkm||""),["",`Camera ${e.toLowerCase()}`,s.brkm||"",DW_SYS.cctv.lb,"No.",1]),!0}return!1}function dwCbBoq(t,e){const n=dwCbAccAll(t);n.keys.forEach(o=>e("acc|"+o,["",dwCbAccLb(o,t),_dwCbModel(t,o),"Cabling accessories",dwCbAccUnit(o,t),n.tot[o]])),"function"==typeof dwGsBoq&&dwGsBoq(t,e)}function dwCbHintSel(){const t=_dwE,e=t.d;t.cbSys&&DW_SYS[t.cbSys]||(t.cbSys=t.palSys&&dwCbTypesFor(t.palSys,e).length?t.palSys:"net");let n=t.cbAll?Object.keys(DW_CABLES):dwCbTypesFor(t.cbSys,e);t.cableType&&DW_CABLES[t.cableType]||(t.cableType=_dwCbDefFor(t.cbSys,e)),n.indexOf(t.cableType)<0&&(n=[t.cableType].concat(n));return`<select aria-label="System" onchange="dwCbHintSys(this.value)">${DW_SYS_ORDER.filter(t=>dwCbTypesFor(t,e).length).map(e=>`<option value="${e}" ${e===t.cbSys?"selected":""}>${_dwEsc(DW_SYS[e].lb)}</option>`).join("")}</select>\n    <select aria-label="Cable" onchange="dwCbHintType(this.value)">${n.map(e=>`<option value="${_dwEsc(e)}" ${e===t.cableType?"selected":""}>${_dwEsc(DW_CABLES[e].lb)}</option>`).join("")}${t.cbAll?"":'<option value="_all">All cables…</option>'}</select>`}function dwCbOnStart(t){const e=_dwE;if(!e)return;const n=t&&dwKind(t.k);!n||n.rack||n.pole||"net_cab"===t.k?e.cableType||(e.cbSys=e.cbSys||"net",e.cableType=_dwCbDefFor(e.cbSys,e.d)):(e.cbSys=n.sys,e.cbAll=!1,(!e.cableType||dwCbTypesFor(n.sys,e.d).indexOf(e.cableType)<0)&&(e.cableType=_dwCbDefFor(n.sys,e.d)))}function dwCbOnNew(t,e){const n=_dwE;n&&n.cbSys&&DW_SYS[n.cbSys]&&(t.sys=n.cbSys);const o=dwCbChecks(t,e);return o.length?" ⚠ "+o[0].t:""}function dwCbTypeSel(t){const e=_dwE,n=e.d,o=dwCbSysOf(t,n);let s=e.cbAllP?Object.keys(DW_CABLES):dwCbTypesFor(o,n);return s.indexOf(t.t)<0&&(s=[t.t].concat(s)),e.canEdit?`<select onchange="if(this.value==='_all'){_dwE.cbAllP=true;dwEdPanel();}else dwSetP('t',this.value,0,1)">${s.filter(t=>DW_CABLES[t]).map(e=>`<option value="${_dwEsc(e)}" ${e===t.t?"selected":""}>${_dwEsc(DW_CABLES[e].lb)}</option>`).join("")}${e.cbAllP?"":'<option value="_all">All cables…</option>'}</select>`:`<select disabled><option>${_dwEsc((DW_CABLES[t.t]||DW_CABLES.cat6).lb)}</option></select>`}function dwCbCableHTML(t){const e=_dwE,n=e.d,o=e.canEdit,s=dwCbFam(t.t),d=[],num=(t,e,n)=>_dwInp(t,e,"number",null!=n&&""!==n?`placeholder="${_dwEsc(n)}"`:""),c=DW_SYS_ORDER.filter(t=>dwCbTypesFor(t,n).length).map(t=>[t,DW_SYS[t].lb]);if(d.push(`<div class="dw-grid2">${_dwFld("System",_dwSel("sys",dwCbSysOf(t,n),c,!0))}${_dwFld("Model / part no.",_dwInp("m",t.m,"text",`placeholder="${_dwEsc(_dwCbModel(n,dwCbBoqKey(t))||"e.g. maker and code")}"`))}</div>`),"fib"===s){const e=dwCbFib(t,n),o=dwCbLoss(t,n),s=DW_CB_CORES.slice();s.indexOf(e.n)<0&&s.push(e.n),d.push(`<div class="dw-sh">Fibre</div><div class="dw-grid2">\n      ${_dwFld("Cores",_dwSel("fc",e.n,s.sort((t,e)=>t-e).map(t=>[t,_dwCbCoreLb(t)]),!0))}${_dwFld("Cores in use",num("fu",t.fu,Math.min(e.n,2)))}\n      ${"mpo"===e.con?"":_dwFld("Connector",_dwSel("cn",e.cn,DW_CB_CONN.filter(t=>"MPO"!==t).map(t=>[t,t]),!0))}${_dwFld("Polish",_dwSel("pol",e.pol,[["UPC","UPC (blue)"],["APC","APC (green, 8°)"]],!0))}\n      ${_dwFld("Equipment side",_dwSel("cn2",e.cn2,DW_CB_CONN.filter(t=>"MPO"!==t).map(t=>[t,t]),!0))}${_dwFld("Equipment polish",_dwSel("pol2",e.pol2,[["UPC","UPC"],["APC","APC"]],!0))}\n      ${_dwFld("Joints on the way",num("clo",t.clo,0))}${_dwFld("Application",_dwSel("app",e.app,Object.keys(DW_CB_APP).filter(t=>!(DW_CB_APP[t].mm&&e.sm||DW_CB_APP[t].sm&&!e.sm)).map(t=>[t,DW_CB_APP[t].lb]),!0))}\n      ${"own"===e.app?_dwFld("Budget (dB)",num("bud",t.bud,"")):""}${_dwFld("Service",_dwInp("svc",t.svc,"text",'placeholder="e.g. CCTV uplink pole P05"'))}</div>\n      ${o&&o.ok?`<div class="dw-kv"><div><span>Length</span><b>${dwFmtLen(o.m)} m</b></div><div><span>Fibre</span><b>${(o.km*o.att).toFixed(2)} dB</b></div><div><span>Joints</span><b>${o.pairs} + ${o.splices}</b></div><div><span>Loss</span><b>${o.db.toFixed(2)}${null!=o.max?" / "+o.max:""} dB</b></div></div>`:'<div class="dw-note">Calibrate the drawing to see the loss.</div>'}\n      <div class="dw-note">${_dwCbCoreLb(e.n)} ${e.m}. Connectors: ${e.cn}/${e.pol}${"APC"===e.pol?" (green)":" (blue)"} at the panels, ${e.cn2}/${e.pol2} to the equipment. Joints: ${o&&o.ok?o.pairs+" connector pairs and "+o.splices+" splices":"—"}.</div>`)}if(DW_CB_PWR[t.t]){const e=dwCbVd(t,n);d.push(`<div class="dw-sh">Voltage drop</div><div class="dw-grid2">\n      ${_dwFld("Load (W)",num("ld",t.ld,e&&e.W&&!t.ld?Math.round(e.W)+" (from "+(e.src||"device")+")":""))}${_dwFld("Voltage (V)",num("v",t.v,3===DW_CB_PWR[t.t][2]?400:230))}\n      ${_dwFld("Power factor",num("pf",t.pf,.9))}${_dwFld("Limit (%)",num("vlim",t.vlim,dwCbPar(n,"vlim")))}</div>\n      ${e&&e.ok&&!e.none?`<div class="dw-kv"><div><span>Current</span><b>${e.I.toFixed(1)} A</b></div><div><span>Drop</span><b>${e.dv.toFixed(1)} V</b></div><div><span>Drop</span><b>${e.pct.toFixed(2)} %</b></div><div><span>Limit</span><b>${e.lim} %</b></div></div>`:`<div class="dw-note">${e&&!e.ok?"Calibrate the drawing to work out the drop.":"Enter the load, or feed the device from a board, to work out the drop."}</div>`}`)}const a=dwCbAcc(t,n),l=[["","+ Add an item…"]].concat(Object.keys(DW_CB_OPT).map(t=>["opt|"+t,DW_CB_OPT[t]]),(n.catX||[]).map(t=>["x|"+t.id,t.lb||"My item"])),i=a.rows.map(t=>`<div class="dw-acc"><input type="number" inputmode="numeric" step="1" min="0" aria-label="Quantity" value="${t.q}" ${o?`onchange="dwSetP(${jsArg("acc."+t.k)},this.value,1,1)"`:"disabled"}>\n    <span>${_dwEsc(dwCbAccLb(t.k,n))}${t.set?` <em>${t.auto?"counted "+t.auto:"added by hand"}</em>`:""}</span>${t.set&&o?`<button type="button" class="dw-x sm" aria-label="${t.auto?"Back to the count":"Remove"}" onclick="dwSetP(${jsArg("acc."+t.k)},'',1,1)">${t.auto?"↺":"✕"}</button>`:""}</div>`).join("");d.push(`<div class="dw-sh">Accessories of this link</div>${i||'<div class="dw-note">Nothing counted — join both ends to devices, panels or racks.</div>'}\n    ${o?`<select onchange="if(this.value)dwSetP('acc.'+this.value,1,1,1)">${l.map(t=>`<option value="${_dwEsc(t[0])}">${_dwEsc(t[1])}</option>`).join("")}</select>`:""}\n    <div class="dw-note">Counted from what is at each end; change any number. Panels and faceplates are summed per rack or outlet in the bill of quantities.</div>`);const r=dwCbChecks(t,n);return r.length&&d.push(`<div class="dw-warn">${r.map(t=>"⚠ "+_dwEsc(t.t)+(t.std?` <em>(${_dwEsc(t.std)})</em>`:"")).join("<br>")}</div>`),`<div class="dw-sec">${d.join("")}</div>`}function dwCbItemHTML(t){_dwE;const e=dwKind(t.k),n=t.p||{},o=[];if(!e)return"";if("ftth_olt"===t.k&&(o.push(_dwFld("Optical class",_dwSel("p.cls",DW_CB_PONCLS[n.cls]?n.cls:"B+",Object.keys(DW_CB_PONCLS).map(t=>[t,DW_CB_PONCLS[t].lb]),!0))),o.push(_dwFld("PON ports",_dwInp("p.pon",n.pon,"number",'placeholder="e.g. 8 or 16"')))),/^ftth_(spl|fdb|fat)$/.test(t.k)){const e=dwCbSplitOf(t);o.push(_dwFld("ftth_spl"===t.k?"Split ratio":"Splitter inside",_dwSel("p.ratio",e||"",("ftth_spl"===t.k?[]:[["","None"]]).concat(Object.keys(DW_CB_SPL).map(t=>[t,`${t} (${DW_CB_SPL[t]} dB)`])),!0))),"ftth_spl"!==t.k?o.push(_dwFld("Ports",_dwSel("p.ports",n.ports||"",[["","—"],[8,"8"],[12,"12"],[16,"16"],[24,"24"],[32,"32"],[48,"48"]]))):o.push(_dwFld("Package",_dwSel("p.pk",n.pk||"box",[["box","Box type"],["lgx","LGX cassette"],["rack","Rack-mount 1U"],["bare","Bare fibre (spliced)"]]))),o.push(_dwFld("Connector",_dwSel("p.cn",n.cn||"SC",["SC","LC","FC"].map(t=>[t,t])))+_dwFld("Polish",_dwSel("p.pol",n.pol||"APC",[["APC","APC"],["UPC","UPC"]])))}e.cam&&(o.push(_dwFld("Bracket",_dwSel("p.brk",n.brk||"",[["","— not listed"],["wall","Wall bracket"],["pole","Pole-mount adaptor"],["corner","Corner bracket"],["pend","Ceiling pendant"],["para","Parapet mount"],["jb","Junction box only"]],!0))),n.brk&&o.push(_dwFld("Bracket model",_dwInp("p.brkm",n.brkm,"text"))));const s="function"==typeof dwGsItemHTML?dwGsItemHTML(t):"";if(!o.length)return s;return`<div class="dw-sec"><div class="dw-sh">${e.cam?"Mounting":"FTTH"}</div><div class="dw-grid2">${o.join("")}</div></div>${s}`}function dwCbZoneHTML(t){return"function"==typeof dwGsZoneHTML?dwGsZoneHTML(t):""}function dwCbOnSet(t,e,n){if(e&&e.pts&&null!=e.t&&DW_CABLES[e.t]&&("t"===t||"sys"===t)&&"t"===t){e._fam;const t=dwCbFam(e.t);["fc","fu","cn","pol","cn2","pol2","app","bud"].forEach(n=>{"fib"!==t&&delete e[n]}),"pwr"!==t&&(delete e.ld,delete e.v,delete e.pf,delete e.vlim),e.acc&&(Object.keys(e.acc).forEach(t=>{/^(opt|x)\|/.test(t)||delete e.acc[t]}),Object.keys(e.acc).length||delete e.acc),delete e._fam}e&&e.acc&&/^acc\./.test(t)&&!Object.keys(e.acc).length&&delete e.acc,e&&e.pts&&"fu"===t&&null!=e.fu&&e.fu<0&&delete e.fu,"function"==typeof dwGsOnSet&&dwGsOnSet(t,e,n)}function dwCbOnItemDelete(t,e){"function"==typeof dwGsOnItemDelete&&dwGsOnItemDelete(t,e)}function _dwCbReady(){return!0}"undefined"!=typeof DW_MEP_SHEETS&&(DW_MEP_SHEETS.cbx={lb:"Cable schedule and accessories",table:!0,ck:"Cable schedule and accessories",off:!0},DW_MEP_SHEETS.cbk={lb:"Cable checks",table:!0,ck:"Cable checks",off:!0},DW_MEP_SHEETS.fib={lb:"Fibre cores, splicing and patching",table:!0,ck:"Fibre cores, splicing and patching",off:!0},DW_MEP_SHEETS.pon={lb:"PON loss budget",table:!0,ck:"PON loss budget"}),window.dwCbHintSys=function(t){const e=_dwE;e&&DW_SYS[t]&&(e.cbSys=t,e.cbAll=!1,dwCbTypesFor(t,e.d).indexOf(e.cableType)<0&&(e.cableType=_dwCbDefFor(t,e.d)),dwEdModeHint(),dwEdRenderTmp())},window.dwCbHintType=function(t){const e=_dwE;if(e){if("_all"===t)return e.cbAll=!0,void dwEdModeHint();DW_CABLES[t]&&(e.cableType=t),dwEdRenderTmp()}},window.dwCbCatOpen=function(){const t=_dwE;if(!t)return;const e=t.d,n=t.canEdit,o=dwCbAccAll(e),s=e.cat||{},inp=(t,e,o,s)=>`<input value="${_dwEsc(o||"")}"${s?` placeholder="${_dwEsc(s)}"`:""} ${n?`onchange="dwCbCatSet(${jsArg(t)},${jsArg(e)},this.value)"`:"disabled"}>`,d={};(e.cables||[]).forEach(t=>{const n=dwCbBoqKey(t),o=dwCableLen(t,e);d[n]=d[n]||{lb:dwCbLabel(t),m:0},d[n].m+=o.ok?o.total:0});const c=Object.keys(d).map(t=>`<div class="dw-cat"><div class="dw-cat-l"><b>${_dwEsc(d[t].lb)}</b>${d[t].m?` · ${Math.ceil(d[t].m)} m`:""}</div><div class="dw-cat-r">${inp(t,"m",(s[t]||{}).m,"Model / part no.")}</div></div>`).join(""),a=o.keys.map(t=>`<div class="dw-cat"><div class="dw-cat-l"><b>${o.tot[t]} ×</b>${inp(t,"lb",(s[t]||{}).lb,dwCbAccLb(t,Object.assign({},e,{cat:{}})))}</div><div class="dw-cat-r">${inp(t,"m",(s[t]||{}).m,"Model / part no.")}</div></div>`).join(""),l=(e.catX||[]).map(t=>`<div class="dw-cat"><div class="dw-cat-l">${inp("x|"+t.id,"xlb",t.lb,"Name")}</div><div class="dw-cat-r">${inp("x|"+t.id,"xu",t.u,"Unit (No., m, set)")}${inp("x|"+t.id,"m",(s["x|"+t.id]||{}).m,"Model")}${n?`<button type="button" class="dw-x sm" aria-label="Remove" onclick="dwCbCatDel('x',${jsArg(t.id)})">✕</button>`:""}</div></div>`).join(""),i=(DW_SYS_ORDER.map(t=>`<option value="${t}">${_dwEsc(DW_SYS[t].lb)}</option>`).join(""),(e.cbX||[]).map(t=>`<div class="dw-cat"><div class="dw-cat-l">${inp("cx|"+t.id,"lb",t.lb,"Cable name and size")}</div><div class="dw-cat-r">\n    <select ${n?`onchange="dwCbCatSet(${jsArg("cx|"+t.id)},'sys',this.value)"`:"disabled"}><option value="">Any system</option>${DW_SYS_ORDER.map(e=>`<option value="${e}" ${t.sys===e?"selected":""}>${_dwEsc(DW_SYS[e].lb)}</option>`).join("")}</select>\n    <select ${n?`onchange="dwCbCatSet(${jsArg("cx|"+t.id)},'fam',this.value)"`:"disabled"}>${[["oth","Other"],["cu","Copper data"],["fib","Fibre"],["fr","Fire-resistant"]].map(e=>`<option value="${e[0]}" ${(t.fam||"oth")===e[0]?"selected":""}>${e[1]}</option>`).join("")}</select>\n    ${inp("cx|"+t.id,"od",t.od,"Ø mm")}${n?`<button type="button" class="dw-x sm" aria-label="Remove" onclick="dwCbCatDel('cx',${jsArg(t.id)})">✕</button>`:""}</div></div>`).join("")),r=Object.keys(DW_CB_PAR).map(t=>_dwFld(DW_CB_PARLB[t],`<input type="number" step="any" value="${_dwEsc(e.cbPar&&null!=e.cbPar[t]?e.cbPar[t]:"")}" placeholder="${DW_CB_PAR[t]}" ${n?`onchange="dwCbCatSet('par',${jsArg(t)},this.value)"`:"disabled"}>`)).join("");dwSheet(`${dwSheetHead("Cables, accessories and models","Kept in this drawing")}\n  <div class="dw-body dw-rack">\n    <label class="dw-tg"><input type="checkbox" ${e.cbDet?"checked":""} ${n?"onchange=\"dwCbCatSet('det','',this.checked)\"":"disabled"}><span>List the accessories of each link on the cable schedule<em>off: only the totals, in the bill of quantities</em></span></label>\n    <div class="dw-sh">Cables on this drawing</div>${c||'<div class="dw-note">No cables yet.</div>'}\n    <div class="dw-sh">Accessories (counted)</div>${a||'<div class="dw-note">Nothing counted yet — join cables to devices, panels or racks.</div>'}\n    ${o.note.length?`<div class="dw-note">${o.note.map(_dwEsc).join("<br>")}</div>`:""}\n    <div class="dw-sh">My own items</div>${l||'<div class="dw-note">None. Add an item, then add it to a link from the link\'s panel.</div>'}\n    ${n?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwCbCatAdd(\'x\')">+ Add my own item</button>':""}\n    <div class="dw-sh">My own cable types</div>${i||'<div class="dw-note">None. A cable type you add here shows in its system\'s list while drawing.</div>'}\n    ${n?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwCbCatAdd(\'cx\')">+ Add a cable type</button>':""}\n    <div class="dw-sh">Values used by the checks</div><div class="dw-grid2">${r}</div>\n    <div class="dw-note">Empty fields use the standard value shown. Models and names stay with this drawing and print in the bill of quantities.</div>\n  </div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">Done</button></div>`,{wide:!0})},window.dwCbCatSet=function(t,e,n){const o=_dwE;if(!o||!o.canEdit)return;const s=o.d,d="string"==typeof n?n.trim():n;if(dwEdBegin(),"det"===t)s.cbDet=!!n;else if("par"===t){s.cbPar=s.cbPar||{};const t=parseFloat(String(d).replace(",","."));""===d||!isFinite(t)||t<0?delete s.cbPar[e]:s.cbPar[e]=t,Object.keys(s.cbPar).length||delete s.cbPar}else if(!/^x\|/.test(t)||"xlb"!==e&&"xu"!==e)if(/^cx\|/.test(t)){const n=(s.cbX||[]).find(e=>e.id===t.slice(3));if(n){if("od"===e){const t=Number(d);t>0&&t<200?n.od=t:delete n.od}else d?n[e]=d:delete n[e];dwCbReg(s)}}else{s.cat=s.cat||{};const n=s.cat[t]=s.cat[t]||{};d?n[e]=d:delete n[e],Object.keys(n).length||delete s.cat[t],Object.keys(s.cat).length||delete s.cat}else{const n=(s.catX||[]).find(e=>e.id===t.slice(2));n&&("xlb"===e?n.lb=d||"My item":n.u=d||"No.")}dwEdChanged(),dwCbCatOpen()},window.dwCbCatAdd=function(t){const e=_dwE;if(!e||!e.canEdit)return;const n=e.d;dwEdBegin(),"x"===t?(n.catX=n.catX||[],n.catX.push({id:dwId("a"),lb:"My item",u:"No."})):(n.cbX=n.cbX||[],n.cbX.push({id:dwId("k"),lb:"My cable",sys:e.cbSys||"",fam:"oth",c:"#607D8B"}),dwCbReg(n)),dwEdChanged(),dwCbCatOpen()},window.dwCbCatDel=function(t,e){const n=_dwE;if(!n||!n.canEdit)return;const o=n.d;if(dwEdBegin(),"x"===t)o.catX=(o.catX||[]).filter(t=>t.id!==e),o.catX.length||delete o.catX,o.cat&&delete o.cat["x|"+e];else{if((o.cables||[]).some(t=>t.t==="x_"+e))return toast("A cable on the drawing uses this type — change that cable first"),dwCbCatOpen();o.cbX=(o.cbX||[]).filter(t=>t.id!==e),o.cbX.length||delete o.cbX}dwEdChanged(),dwCbCatOpen()},Object.assign(window,{dwCbCatOpen:window.dwCbCatOpen,dwCbCatSet:window.dwCbCatSet,dwCbCatAdd:window.dwCbCatAdd,dwCbCatDel:window.dwCbCatDel,dwCbHintSys:window.dwCbHintSys,dwCbHintType:window.dwCbHintType});
+// ════════════════════════════════════════════════════════════════════════════
+//  45 · CABLES BY SYSTEM, FIBRE, ACCESSORIES, CHECKS AND FTTH (v313)
+//  Each system offers its own cables while drawing (all of them stay a tap
+//  away). Fibre carries its cores (1 = simplex, 2 = duplex, up to 144), its
+//  connectors (SC, LC, FC, ST, MPO) and polish (UPC blue, APC green).
+//  Accessories are counted for every link from what sits at each end —
+//  RJ45 plugs and boots, keystone jacks and faceplates, patch panels and
+//  cords, pigtails, adapters, splice sleeves and trays, termination boxes,
+//  surge protectors, glands and lugs — and every count can be changed or an
+//  item added by hand. Models and names live in each drawing (d.cat), not in
+//  the database. While drawing, warnings (never a block) for copper over
+//  90 m (TIA-568.2-D / ISO/IEC 11801), fibre loss over the link's budget,
+//  voltage drop (IEC 60364-5-52) and a cable that does not suit the device.
+//  FTTH: OLT, PLC splitters, ODF, FDB, FAT, closures, ATB, ONT, and the PON
+//  loss budget from each OLT to each ONT against class B+ / C+ (ITU-T G.984)
+//  and N1 / N2 / E1 (ITU-T G.9807.1). A core-by-core fibre schedule (TIA-598
+//  colours) numbers the ports at each end, from the poles to the ODF.
+//  Everything is optional: a drawing saved before v313 looks and counts as
+//  it did, plus the new accessory lines in its bill of quantities.
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── FTTH system and symbols ─────────────────────────────────────────────────
+Object.assign(DW_SYS, {
+  ftth:{lb:"FTTH / PON", c:"#CC7733", aci:32, layer:"ELV-FTTH", asset:"Network", match:["ftth", "gpon", "xgs-pon", "fttx"]}
+});
+DW_SYS_ORDER.push("ftth");
+Object.assign(DW_KINDS, {
+  ftth_olt:{sys:"ftth", lb:"OLT (optical line terminal)", pre:"OLT",
+    g:[_dwR(-1, -0.55, 1, 0.55, 2), ["t", "OLT", 0, 0, 0.42, "w"]]},
+  ftth_odf:{sys:"ftth", lb:"ODF / fibre frame", pre:"ODF",
+    g:[_dwR(-0.95, -0.55, 0.95, 0.55, 1), ["l", -0.95, -0.2, 0.95, -0.2], ["t", "ODF", 0, 0.18, 0.36]]},
+  ftth_spl:{sys:"ftth", lb:"PLC splitter", pre:"SPL", na:1,
+    g:[["p", [-0.85, 0, 0.75, -0.75, 0.75, 0.75], 1, 1], ["l", -1, 0, -0.85, 0], ["t", "S", 0.12, 0, 0.5]]},
+  ftth_fdb:{sys:"ftth", lb:"Fibre distribution box (FDB)", pre:"FDB",
+    g:[_dwR(-0.95, -0.7, 0.95, 0.7, 1), ["t", "FDB", 0, 0, 0.4]]},
+  ftth_fat:{sys:"ftth", lb:"Fibre access terminal (FAT)", pre:"FAT",
+    g:[_dwR(-0.85, -0.6, 0.85, 0.6, 3), ["t", "FAT", 0, 0, 0.4]]},
+  ftth_clo:{sys:"ftth", lb:"Splice closure (joint)", pre:"JC", na:1,
+    g:[["p", [-0.95, -0.45, -0.55, -0.75, 0.55, -0.75, 0.95, -0.45, 0.95, 0.45, 0.55, 0.75, -0.55, 0.75, -0.95, 0.45], 1, 1], ["t", "JC", 0, 0, 0.42]]},
+  ftth_atb:{sys:"ftth", lb:"Fibre outlet (ATB)", pre:"ATB", na:1,
+    g:[_dwR(-0.7, -0.7, 0.7, 0.7, 1), ["c", 0, 0, 0.3, 2]]},
+  ftth_ont:{sys:"ftth", lb:"ONT / ONU", pre:"ONT",
+    g:[_dwR(-0.9, -0.55, 0.9, 0.55, 3), ["t", "ONT", 0, 0, 0.4]]}
+});
+["ftth_odf", "ftth_spl", "ftth_fdb", "ftth_fat", "ftth_clo", "ftth_atb"].forEach(k => DW_NO_IP.add(k));
+DW_CABLE_BY_SYS.ftth = "fdrop";
+
+// ── Cable types ─────────────────────────────────────────────────────────────
+// fib: {m: fibre type, con: construction} · cu: copper category · fr: fire
+// resistance in minutes (1 = rated, class not stated) · od: outside Ø (mm)
+Object.assign(DW_CABLES, {
+  c5e:   {lb:"Cat5e U/UTP",                          c:"#42A5F5", dash:null,       od:5.2, cu:"5e"},
+  c5ef:  {lb:"Cat5e F/UTP",                          c:"#1E88E5", dash:[3, 1],     od:6,   cu:"5e", sh:1},
+  c6f:   {lb:"Cat6 F/UTP",                           c:"#1565C0", dash:[3, 1],     od:6.5, cu:"6",  sh:1},
+  c6au:  {lb:"Cat6A U/UTP",                          c:"#0D47A1", dash:null,       od:7.5, cu:"6A"},
+  c6ao:  {lb:"Cat6A outdoor (gel-filled, PE)",       c:"#1A237E", dash:[5, 1.2],   od:8.5, cu:"6A", sh:1, out:1},
+  c7:    {lb:"Cat7 S/FTP (ISO/IEC 11801 Class F)",   c:"#311B92", dash:[3, 1, 1, 1], od:8, cu:"7",  sh:1},
+  fom3:  {lb:"Fibre MM OM3 (indoor)",                c:"#00ACC1", dash:[1.5, 1],   od:6,   fib:{m:"OM3", con:"tight"}},
+  fom5:  {lb:"Fibre MM OM5 (indoor)",                c:"#7CB342", dash:[1.5, 1],   od:6,   fib:{m:"OM5", con:"tight"}},
+  fos2o: {lb:"Fibre SM OS2 loose tube (outdoor)",    c:"#F9A825", dash:[3, 1],     od:9,   fib:{m:"OS2", con:"loose"}, out:1},
+  fos2a: {lb:"Fibre SM OS2 armoured (direct burial)",c:"#F57F17", dash:[4, 1],     od:12,  fib:{m:"OS2", con:"arm"}, out:1},
+  fadss: {lb:"Fibre SM ADSS (aerial, pole to pole)", c:"#FFB300", dash:[6, 1.5],   od:11,  fib:{m:"OS2", con:"adss"}, out:1},
+  ffig8: {lb:"Fibre SM figure-8 (aerial, messenger)",c:"#FF8F00", dash:[6, 1, 1, 1], od:9, fib:{m:"OS2", con:"fig8"}, out:1},
+  fdrop: {lb:"FTTH drop cable SM G.657",             c:"#FBC02D", dash:[1, 1],     od:4,   fib:{m:"OS2", con:"drop"}, out:1},
+  fmpo:  {lb:"MPO trunk OM4 (pre-terminated)",       c:"#26A69A", dash:[1.5, 1],   od:7,   fib:{m:"OM4", con:"mpo"}},
+  fph30: {lb:"Fire-resistant 2×1.5 mm² PH30 (standard)", c:"#E64A19", dash:[3, 1, 1, 1], od:6.5, fr:30},
+  fph120:{lb:"Fire-resistant 2×1.5 mm² PH120 (enhanced)", c:"#BF360C", dash:[3, 1, 1, 1, 1, 1], od:7, fr:120},
+  f4c:   {lb:"Fire-resistant 4×1.5 mm² PH120",       c:"#A1360C", dash:[3, 1, 1, 1], od:8.5, fr:120},
+  spkfr: {lb:"Speaker cable FR 2×1.5 mm² PH120",     c:"#4A148C", dash:[3, 1.5],   od:7,   fr:120},
+  alm8:  {lb:"Alarm cable 8-core 0.22 mm² screened", c:"#880E4F", dash:[2, 1],     od:5.5},
+  rs485: {lb:"RS-485 bus 2-pair 24 AWG screened",    c:"#AD1457", dash:[2.5, 1, 0.6, 1], od:6},
+  rdr:   {lb:"Reader cable 6-core 0.22 mm² screened",c:"#2E7D32", dash:[2, 1],     od:5.2},
+  lock:  {lb:"Lock cable 2×1.0 mm²",                 c:"#1B5E20", dash:[4, 1],     od:6},
+  osdp:  {lb:"OSDP bus 2-pair 22 AWG screened",      c:"#33691E", dash:[2.5, 1, 0.6, 1], od:6.2}
+});
+// the types that were there before v313
+[["cat6", {cu:"6"}], ["cat6a", {cu:"6A", sh:1}], ["cat6o", {cu:"6", out:1}], ["fom", {fib:{m:"OM4", con:"tight"}}], ["fsm", {fib:{m:"OS2", con:"tight"}}], ["fire", {fr:1}]]
+  .forEach(([k, v]) => { if(DW_CABLES[k]) Object.keys(v).forEach(f => { if(DW_CABLES[k][f] == null) DW_CABLES[k][f] = v[f]; }); });
+// power: size (mm²), cores, phases
+const DW_CB_PWR = {pwr15:[1.5, 3, 1], pwr25:[2.5, 3, 1], pw4:[4, 3, 1], pw6:[6, 3, 1], pw10:[10, 4, 3], pw16:[16, 4, 3], pw25:[25, 4, 3], pw35:[35, 4, 3],
+  pw50:[50, 4, 3], pw70:[70, 4, 3], pw95:[95, 4, 3], pw120:[120, 4, 3], pw185:[185, 4, 3], pw240:[240, 4, 3]};
+// The cables each system offers first (the rest are behind "All cables…").
+const DW_CB_BYSYS = {
+  cctv:["cat6", "c6f", "cat6a", "c6au", "cat6o", "c6ao", "c5e", "fsm", "fos2o", "fos2a", "fadss", "fom", "coax", "pwr15", "pwr25"],
+  acs: ["rdr", "osdp", "lock", "alm6", "alm4", "rs485", "cat6", "c5e", "pwr15"],
+  ids: ["alm4", "alm6", "alm8", "rs485", "cat6", "pwr15"],
+  fa:  ["fph30", "fph120", "fire", "f4c", "pwr15"],
+  pa:  ["spk", "spkfr", "fph120", "cat6"],
+  net: ["cat6", "c6f", "cat6a", "c6au", "c5e", "c5ef", "c7", "cat6o", "c6ao", "fsm", "fos2o", "fos2a", "fom", "fom3", "fom5", "fmpo", "pwr15"],
+  dc:  ["cat6a", "c6au", "cat6", "c7", "fsm", "fom", "fom3", "fom5", "fmpo", "pwr25", "pw4", "pw6", "pw10", "pw16"],
+  pole:["cat6o", "c6ao", "fos2o", "fadss", "ffig8", "fos2a", "fdrop", "pwr15", "pwr25", "pw4", "e16", "e70"],
+  ftth:["fdrop", "fos2o", "fadss", "ffig8", "fos2a", "fsm"],
+  matv:["rg6", "rg11", "coax", "fsm", "pwr15"], nc:["ncb", "cat6", "pwr15"], bms:["bmsb", "rs485", "cat6", "pwr15"], leak:["leak", "alm4", "rs485", "pwr15"]
+};
+const DW_CB_CONN = ["LC", "SC", "FC", "ST", "MPO"];
+const DW_CB_CORES = [1, 2, 4, 6, 8, 12, 16, 24, 36, 48, 72, 96, 144];
+// TIA-598-D colour code, fibres and tubes alike
+const DW_CB_COL = ["Blue", "Orange", "Green", "Brown", "Slate", "White", "Red", "Black", "Yellow", "Violet", "Rose", "Aqua"];
+// Ethernet over fibre: reach (m) and channel loss (dB), IEEE 802.3.
+// A starting point — the transceiver's own datasheet decides.
+const DW_CB_APP = {
+  "10gsr": {lb:"10GBASE-SR (10 GbE, 850 nm)",  mm:1, len:{OM3:300, OM4:400, OM5:400}, db:{OM3:2.6, OM4:2.9, OM5:2.9}},
+  "1000sx":{lb:"1000BASE-SX (1 GbE, 850 nm)",  mm:1, len:{OM3:550, OM4:550, OM5:550}, db:{OM3:3.56, OM4:3.56, OM5:3.56}},
+  "10glr": {lb:"10GBASE-LR (10 GbE, 1310 nm)", sm:1, len:{OS2:10000}, db:{OS2:6.2}},
+  "1000lx":{lb:"1000BASE-LX (1 GbE, 1310 nm)", sm:1, len:{OS2:5000}, db:{OS2:4.57}},
+  "pon":   {lb:"Part of a PON (see the PON budget)"},
+  "own":   {lb:"My own budget"}
+};
+// PLC splitter insertion loss, typical maximum (dB, Telcordia GR-1209)
+const DW_CB_SPL = {"1:2":3.7, "1:4":7.3, "1:8":10.5, "1:16":13.7, "1:32":17.1, "1:64":20.5};
+// PON optical classes: [lowest, highest] loss the link may have (dB)
+const DW_CB_PONCLS = {"B+":{lb:"GPON class B+ (ITU-T G.984.2)", min:13, max:28}, "C+":{lb:"GPON class C+ (ITU-T G.984.2)", min:17, max:32},
+  "N1":{lb:"XGS-PON N1 (ITU-T G.9807.1)", min:14, max:29}, "N2":{lb:"XGS-PON N2 (ITU-T G.9807.1)", min:16, max:31}, "E1":{lb:"XGS-PON E1 (ITU-T G.9807.1)", min:18, max:33}};
+// The values the checks use; each drawing can change them.
+const DW_CB_PAR = {attSM:0.4, attMM:3.5, conn:0.75, spl:0.3, margin:3, clip:0.4, pp:24, odf:24, vlim:5};
+const DW_CB_PARLB = {attSM:"Single-mode loss (dB/km)", attMM:"Multimode loss at 850 nm (dB/km)", conn:"Connector pair (dB)", spl:"Splice (dB)", margin:"PON safety margin (dB)",
+  clip:"Fire cable clip spacing (m)", pp:"Copper patch panel ports", odf:"Fibre patch panel ports", vlim:"Voltage drop limit (%)"};
+// Items you can add to a link by hand (they are never counted for you).
+const DW_CB_OPT = {poe:"PoE injector", mc:"Media converter (copper–fibre)", sfp:"SFP transceiver", spd:"Ethernet surge protector (IEC 61643-21)", jb:"Junction box",
+  cord:"Patch cord (extra)", gland:"Cable gland", ties:"Cable ties (pack)", label:"Cable labels (pair)", sleeve:"Heat-shrink sleeve", ext:"PoE extender"};
+
+// Long notes in two or more rows, so a table never cuts them.
+function _dwCbLines(t, n){
+  const out = []; let cur = "";
+  String(t).split(" ").forEach(w => { if(cur && (cur + " " + w).length > (n || 150)){ out.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; });
+  if(cur) out.push(cur);
+  return out;
+}
+function _dwCbN(v, def){ const n = Number(v); return isFinite(n) && v !== "" && v != null ? n : def; }
+function dwCbPar(d, k){ const v = d && d.cbPar && d.cbPar[k]; return _dwCbN(v, DW_CB_PAR[k]); }
+// Your own cable types, kept in the drawing: registered by key "x_<id>".
+function dwCbReg(d){
+  ((d && d.cbX) || []).forEach(x => {
+    if(!x || !x.id) return;
+    const k = "x_" + x.id, fib = x.fam === "fib" ? {m:x.fm || "OS2", con:"loose"} : null;
+    DW_CABLES[k] = Object.assign(DW_CABLES[k] || {}, {lb:x.lb || "My cable", c:x.c || "#607D8B", dash:[2, 1], od:Number(x.od) || 6, own:1, sys:x.sys || "",
+      fib, cu:x.fam === "cu" ? (x.cat || "6") : undefined, fr:x.fam === "fr" ? 1 : undefined});
+  });
+}
+function dwCbFam(t){
+  const T = DW_CABLES[t] || {};
+  if(T.fib) return "fib";
+  if(T.cu) return "cu";
+  if(DW_CB_PWR[t] || T.pw) return "pwr";
+  if(T.fr) return "fr";
+  if(T.pipe) return "pipe";
+  return "oth";
+}
+// Which cables a system offers first.
+function dwCbTypesFor(sys, d){
+  let L = DW_CB_BYSYS[sys];
+  if(!L){
+    const all = Object.keys(DW_CABLES);
+    if(sys === "pwr" || sys === "lit") L = ["pwr15", "pwr25"].concat(all.filter(k => DW_CABLES[k].pw));
+    else if(sys === "ern") L = all.filter(k => DW_CABLES[k].er);
+    else if(typeof dwGsCableTypes === "function") L = dwGsCableTypes(sys) || [];
+    else L = [];
+  }
+  L = L.filter(k => DW_CABLES[k]);
+  ((d && d.cbX) || []).forEach(x => { const k = "x_" + x.id; if(DW_CABLES[k] && (!x.sys || x.sys === sys) && L.indexOf(k) < 0) L.push(k); });
+  return L;
+}
+function dwCbSysOf(c, d){
+  if(c && c.sys && DW_SYS[c.sys]) return c.sys;
+  const it = (d.items || []).find(x => x.id === c.from) || (d.items || []).find(x => x.id === c.to);
+  if(it){ const K = dwKind(it.k); if(K && !K.rack && !K.pole) return K.sys; }
+  const s = Object.keys(DW_CB_BYSYS).find(k => DW_CB_BYSYS[k].indexOf(c.t) >= 0);
+  return s || "net";
+}
+function _dwCbDefFor(sys, d){
+  const L = dwCbTypesFor(sys, d), def = DW_CABLE_BY_SYS[sys];
+  return L.indexOf(def) >= 0 ? def : (L[0] || def || "cat6");
+}
+
+// ── Fibre details of one cable ──────────────────────────────────────────────
+function dwCbFib(c, d){
+  const T = DW_CABLES[c.t] || {}, F = T.fib; if(!F) return null;
+  const sys = c.sys || (d ? dwCbSysOf(c, d) : "");
+  const sm = F.m === "OS2", con = F.con;
+  const defCores = con === "drop" ? 1 : con === "adss" ? 24 : con === "mpo" ? 24 : con === "tight" ? 2 : 12;
+  const n = Math.max(1, Math.round(_dwCbN(c.fc, defCores)));
+  const u = Math.max(0, Math.min(n, Math.round(_dwCbN(c.fu, Math.min(n, 2)))));
+  const cn = con === "mpo" ? "MPO" : (DW_CB_CONN.indexOf(c.cn) >= 0 ? c.cn : (con === "drop" ? "SC" : "LC"));
+  const pol = c.pol === "APC" || c.pol === "UPC" ? c.pol : (con === "drop" || (sm && sys === "ftth") ? "APC" : "UPC");
+  const cn2 = DW_CB_CONN.indexOf(c.cn2) >= 0 ? c.cn2 : (con === "drop" ? "SC" : "LC");
+  const pol2 = c.pol2 === "APC" || c.pol2 === "UPC" ? c.pol2 : (con === "drop" ? "APC" : "UPC");
+  const app = DW_CB_APP[c.app] ? c.app : con === "drop" || sys === "ftth" ? "pon" : sm ? "10glr" : "10gsr";
+  return {T, m:F.m, sm, con, n, u, cn, pol, cn2, pol2, app, clo:Math.max(0, Math.round(_dwCbN(c.clo, 0))), dup:n >= 2};
+}
+function _dwCbCoreLb(n){ return n === 1 ? "1-core (simplex)" : n === 2 ? "2-core (duplex)" : n + "-core"; }
+// "Fibre SM OS2 loose tube (outdoor) — 24-core"
+function dwCbLabel(c){
+  const T = DW_CABLES[c.t] || DW_CABLES.cat6, F = dwCbFib(c);
+  return F ? `${T.lb} — ${_dwCbCoreLb(F.n)}` : T.lb;
+}
+function dwCbBoqKey(c){ const F = dwCbFib(c); return "cab|" + c.t + (F ? "|" + F.n : ""); }
+function _dwCbModel(d, k){ return ((d.cat || {})[k] || {}).m || ""; }
+function _dwCbLbOv(d, k){ return ((d.cat || {})[k] || {}).lb || ""; }
+
+// ── What sits at each end of a cable ────────────────────────────────────────
+// panel: the cable ends on a patch panel / ODF there; a switch or a control
+// panel on its own takes the plug (copper) or the pigtails (fibre) itself.
+const _DW_CB_PANEL = new Set(["net_odf", "net_cab", "ftth_odf", "ftth_olt"]);
+const _DW_CB_BOX = new Set(["ftth_fdb", "ftth_fat", "ftth_atb", "ftth_clo", "ftth_spl"]);
+function _dwCbEnd(c, d, id){
+  const it = id && (d.items || []).find(x => x.id === id);
+  if(!it) return {role:"none"};
+  const K = dwKind(it.k) || {};
+  const role = K.rack || _DW_CB_PANEL.has(it.k) ? "panel" : K.pole || _DW_CB_BOX.has(it.k) ? "box" : it.k === "net_dp" ? "outlet" : "dev";
+  return {it, K, role};
+}
+// The accessory key's words.
+function dwCbAccLb(k, d){
+  const own = _dwCbLbOv(d, k); if(own) return own;
+  const p = k.split("|");
+  const cuLb = c => "Cat" + c;
+  switch(p[0]){
+    case "rj45": return `RJ45 plug with boot, ${cuLb(p[1])}${p[2] === "s" ? " shielded" : ""}`;
+    case "ks":   return `Keystone jack, ${cuLb(p[1])}${p[2] === "s" ? " shielded" : ""}`;
+    case "fp":   return "Faceplate, 2-port, with shutters";
+    case "pp":   return `Copper patch panel ${p[2] || 24}-port 1U, ${cuLb(p[1])}`;
+    case "pc":   return `Patch cord ${cuLb(p[1])}${p[2] === "u" ? ", user side (outlet to device)" : ", rack side (panel to switch)"}`;
+    case "pig":  return `Pigtail ${p[1]} ${p[2]}/${p[3]}, 1.5 m`;
+    case "adp":  return `Adapter ${p[1]}/${p[2]} ${p[3] === "d" ? "duplex" : "simplex"}`;
+    case "fpc":  return `Patch cord ${p[1]} ${p[2]} ${p[3] === "d" ? "duplex" : "simplex"}, 2 m`;
+    case "slv":  return "Splice protection sleeve 60 mm";
+    case "tray": return "Splice tray, 12 fibres";
+    case "ftb":  return `Fibre termination box ${p[1]}-port (wall or pole)`;
+    case "odfp": return `Fibre patch panel / ODF ${p[2] || 24}-port 1U, ${p[1]} adapters`;
+    case "fcon": return `Field-installable fast connector ${p[1]}/${p[2]}`;
+    case "mpoc": return `MPO–LC cassette 12 fibres, ${p[1]}`;
+    case "clo":  return "Splice closure (in-line or dome), with trays";
+    case "spd":  return "Ethernet surge protector, outdoor (IEC 61643-21)";
+    case "jb":   return "Junction box, IP66 (camera back box)";
+    case "gland":return `Cable gland for ${p[1]} mm² armoured cable`;
+    case "lug":  return `Crimp lug ${p[1]} mm²`;
+    case "clip": return "Fire-rated cable clip, metal (BS 5839-1)";
+    case "opt":  return DW_CB_OPT[p[1]] || p[1];
+    case "x": { const X = ((d.catX || []).find(q => q.id === p[1])); return X ? X.lb || "My item" : "My item (removed)"; }
+    default: return k;
+  }
+}
+function dwCbAccUnit(k, d){
+  if(k.split("|")[0] === "x"){ const X = (d.catX || []).find(q => q.id === k.split("|")[1]); return (X && X.u) || "No."; }
+  return k === "opt|ties" ? "Pack" : "No.";
+}
+// The accessories of one link, counted from its ends, then what was changed
+// by hand. rows: [{k, q, auto}]; panels are summed per rack in dwCbAccAll.
+function dwCbAcc(c, d){
+  const auto = {}, ports = [], fam = dwCbFam(c.t), T = DW_CABLES[c.t] || {};
+  const put = (k, n) => { if(n > 0) auto[k] = (auto[k] || 0) + n; };
+  const ends = [_dwCbEnd(c, d, c.from), _dwCbEnd(c, d, c.to)];
+  if(fam === "cu"){
+    const cat = T.cu, s = T.sh ? "s" : "u";
+    ends.forEach(E => {
+      if(E.role === "none") return;
+      if(E.role === "panel"){ ports.push({id:E.it.id, f:"cu", cat, n:1}); put(`pc|${cat}|r`, 1); }
+      else if(E.role === "outlet"){ put(`ks|${cat}|${s}`, 1); ports.push({id:E.it.id, f:"fp", n:1}); put(`pc|${cat}|u`, 1); }
+      else {
+        put(`rj45|${cat}|${s}`, 1);
+        if(T.out){ put("spd", 1); if(E.K.cam) put("jb", 1); }
+      }
+    });
+  } else if(fam === "fib"){
+    const F = dwCbFib(c, d);
+    ends.forEach(E => {
+      if(E.role === "none") return;
+      if(F.con === "mpo"){ put(`mpoc|${F.m}`, Math.ceil(F.n / 12)); if(F.u) put(`fpc|${F.m}|LC/${F.pol}-${F.cn2}/${F.pol2}|d`, Math.ceil(F.u / 2)); return; }
+      if(F.con === "drop" && E.role === "dev"){ put(`fcon|${F.cn}|${F.pol}`, F.n); return; }
+      put(`pig|${F.m}|${F.cn}|${F.pol}`, F.n);
+      put(`slv`, F.n);
+      put(`tray`, Math.ceil(F.n / 12));
+      if(F.cn === "LC") put(`adp|LC|${F.pol}|d`, Math.ceil(F.n / 2)); else put(`adp|${F.cn}|${F.pol}|s`, F.n);
+      if(F.u) put(`fpc|${F.m}|${F.cn}/${F.pol}-${F.cn2}/${F.pol2}|${F.u >= 2 ? "d" : "s"}`, F.u >= 2 ? Math.ceil(F.u / 2) : F.u);
+      if(E.role === "panel"){ if(!/^(net_odf|ftth_odf)$/.test(E.it.k)) ports.push({id:E.it.id, f:"fib", cn:F.cn, n:F.n}); }
+      else if(E.role === "dev") put(`ftb|${[2, 4, 8, 12, 24, 48].find(v => v >= F.n) || 48}`, 1);
+    });
+    if(F.clo){ put("clo", F.clo); put("slv", F.n * F.clo); }
+  } else if(fam === "pwr"){
+    const P = DW_CB_PWR[c.t];
+    if(P && P[0] >= 10){ const n = ends.filter(E => E.role !== "none").length || 2; put(`gland|${P[0]}`, n); put(`lug|${P[0]}`, P[1] * n); }
+  } else if(fam === "fr"){
+    const L = dwCableLen(c, d);
+    if(L.ok) put("clip", Math.ceil((L.plan + L.vert) / Math.max(0.1, dwCbPar(d, "clip"))));
+  }
+  if(typeof dwGsAcc === "function") dwGsAcc(c, d, put);
+  const ov = c.acc || {}, rows = [];
+  Object.keys(auto).forEach(k => rows.push({k, q:ov[k] != null ? Number(ov[k]) || 0 : auto[k], auto:auto[k], set:ov[k] != null}));
+  Object.keys(ov).forEach(k => { if(auto[k] == null) rows.push({k, q:Number(ov[k]) || 0, auto:0, set:true}); });
+  return {rows, ports, ends};
+}
+// Patch panels and faceplates, summed for each rack, switch or outlet.
+function dwCbAccAll(d){
+  const tot = {}, per = [], P = {};
+  (d.cables || []).forEach(c => {
+    const A = dwCbAcc(c, d);
+    A.rows.forEach(r => { if(r.q > 0) tot[r.k] = (tot[r.k] || 0) + r.q; });
+    per.push({c, rows:A.rows});
+    A.ports.forEach(p => { const key = p.id + "|" + p.f + "|" + (p.cat || p.cn || ""); P[key] = P[key] || Object.assign({}, p, {n:0}); P[key].n += p.n; });
+  });
+  const hasEq = (id, t) => { const it = (d.items || []).find(x => x.id === id); return !!(it && ((it.p || {}).eq || []).some(q => q.t === t)); };
+  const note = [];
+  Object.keys(P).forEach(key => {
+    const p = P[key], it = (d.items || []).find(x => x.id === p.id), tag = it ? it.tag || "" : "";
+    if(p.f === "fp"){ const k = "fp"; tot[k] = (tot[k] || 0) + Math.ceil(p.n / 2); return; }
+    if(p.f === "cu"){
+      if(hasEq(p.id, "patch")){ note.push(`${tag}: copper patch panels are in its rack elevation`); return; }
+      const ppn = dwCbPar(d, "pp") >= 48 ? 48 : 24, k = `pp|${p.cat}|${ppn}`; tot[k] = (tot[k] || 0) + Math.ceil(p.n / ppn); return;
+    }
+    if(p.f === "fib"){
+      if(hasEq(p.id, "odf")){ note.push(`${tag}: fibre panels are in its rack elevation`); return; }
+      const n = dwCbPar(d, "odf"), on = n >= 48 ? 48 : n <= 12 ? 12 : 24, k = `odfp|${p.cn}|${on}`; tot[k] = (tot[k] || 0) + Math.ceil(p.n / on);
+    }
+  });
+  const order = ["rj45", "ks", "fp", "pc", "pp", "spd", "jb", "pig", "adp", "fpc", "slv", "tray", "odfp", "ftb", "mpoc", "fcon", "clo", "gland", "lug", "clip", "opt", "x"];
+  const keys = Object.keys(tot).filter(k => tot[k] > 0).sort((a, b) => (order.indexOf(a.split("|")[0]) - order.indexOf(b.split("|")[0])) || a.localeCompare(b));
+  return {tot, keys, per, note};
+}
+
+// ── Checks while drawing (warnings, never a block) ──────────────────────────
+function dwCbLoss(c, d){
+  const F = dwCbFib(c, d); if(!F) return null;
+  const L = dwCableLen(c, d); if(!L.ok) return {F, ok:false};
+  const km = L.total / 1000, att = F.sm ? dwCbPar(d, "attSM") : dwCbPar(d, "attMM");
+  const ends = [c.from, c.to].filter(id => (d.items || []).some(x => x.id === id)).length;
+  const pairs = F.con === "mpo" ? 2 : Math.max(2, ends), splices = F.con === "mpo" ? 0 : (F.con === "drop" ? ends : 2) + F.clo;
+  const db = km * att + pairs * dwCbPar(d, "conn") + splices * dwCbPar(d, "spl");
+  const A = DW_CB_APP[F.app] || {};
+  let max = null, len = null;
+  if(F.app === "own") max = _dwCbN(c.bud, null);
+  else if(A.db){ max = A.db[F.m] != null ? A.db[F.m] : null; len = A.len[F.m] != null ? A.len[F.m] : null; }
+  return {F, ok:true, km, att, pairs, splices, db, max, len, m:L.total};
+}
+function dwCbVd(c, d){
+  const P = DW_CB_PWR[c.t]; if(!P) return null;
+  const L = dwCableLen(c, d); if(!L.ok) return {ok:false};
+  const three = P[2] === 3, V = _dwCbN(c.v, three ? 400 : 230), pf = Math.min(1, Math.max(0.5, _dwCbN(c.pf, 0.9)));
+  let W = _dwCbN(c.ld, null), src = "";
+  if(W == null && typeof dwMepLoadW === "function"){
+    const it = (d.items || []).find(x => x.id === c.to) || (d.items || []).find(x => x.id === c.from);
+    const K = it && dwKind(it.k);
+    if(it && K && !K.panel){ W = dwMepLoadW(it); src = it.tag || ""; }
+  }
+  if(!(W > 0)) return {ok:true, none:true, V};
+  const I = three ? W / (Math.sqrt(3) * V * pf) : W / (V * pf), rho = 0.0225, len = L.plan + L.vert;
+  const dv = (three ? Math.sqrt(3) : 2) * len * I * rho / P[0], pct = dv / V * 100;
+  const lit = [c.from, c.to].some(id => { const it = (d.items || []).find(x => x.id === id); return it && dwSysOf(it) === "lit"; });
+  const lim = _dwCbN(c.vlim, lit ? 3 : dwCbPar(d, "vlim"));
+  return {ok:true, V, W, I, dv, pct, lim, len, three, src};
+}
+// All the warnings of one cable: [{t, std}]
+function dwCbChecks(c, d){
+  const out = [], T = DW_CABLES[c.t] || {}, fam = dwCbFam(c.t), L = dwCableLen(c, d);
+  if(fam === "cu" && L.ok){
+    const link = L.plan + L.vert;
+    if(link > 90) out.push({t:`Permanent link about ${dwFmtLen(link)} m — over 90 m (channel 100 m with cords). Use fibre, a switch nearer, or an extender.`, std:"TIA-568.2-D, ISO/IEC 11801-1"});
+  }
+  if(fam === "fib"){
+    const X = dwCbLoss(c, d);
+    if(X && X.ok && X.max != null && X.db > X.max) out.push({t:`Fibre loss about ${X.db.toFixed(2)} dB — over the ${X.max} dB budget of ${DW_CB_APP[X.F.app].lb}.`, std:"IEEE 802.3, TIA-568.3-D"});
+    if(X && X.ok && X.len != null && X.m > X.len) out.push({t:`${dwFmtLen(X.m)} m of ${X.F.m} — longer than the ${X.len} m reach of ${DW_CB_APP[X.F.app].lb}.`, std:"IEEE 802.3"});
+    const F = X && X.F;
+    if(F && F.u > F.n) out.push({t:"More cores in use than the cable has.", std:""});
+  }
+  if(fam === "pwr"){
+    const V = dwCbVd(c, d);
+    if(V && V.ok && !V.none && V.pct > V.lim) out.push({t:`Voltage drop about ${V.pct.toFixed(1)}% at ${Math.round(V.W)} W over ${dwFmtLen(V.len)} m — over ${V.lim}%. Use a larger size.`, std:"IEC 60364-5-52 (Annex G)"});
+  }
+  // does the cable suit what it connects?
+  if(!T.own) [c.from, c.to].forEach(id => {
+    const it = id && (d.items || []).find(x => x.id === id), K = it && dwKind(it.k);
+    if(!K || K.rack || K.pole || K.panel || /^(net_cab|ftth_clo)$/.test(it.k)) return;
+    if(fam === "pwr" || c.t === "e16" || c.t === "e70" || c.t === "ecu" || c.t === "ldc") return;
+    const sys = K.sys;
+    if(sys === "fa" && !T.fr){ out.push({t:`${it.tag || K.lb}: fire alarm wiring needs fire-resistant cable.`, std:"BS 5839-1, EN 54"}); return; }
+    const L2 = dwCbTypesFor(sys, d);
+    if(L2.length && L2.indexOf(c.t) < 0) out.push({t:`${T.lb || c.t} is not a usual cable for ${it.tag ? it.tag + " (" + K.lb + ")" : K.lb}.`, std:""});
+  });
+  const seen = new Set();
+  return out.filter(w => !seen.has(w.t) && seen.add(w.t));
+}
+function dwCbAllChecks(d){
+  const out = [];
+  (d.cables || []).forEach(c => dwCbChecks(c, d).forEach(w => out.push({c, w})));
+  if(typeof dwCbPon === "function") dwCbPon(d).rows.forEach(r => r.warn.forEach(t => out.push({c:null, w:{t:(r.ont ? r.ont + ": " : "") + t, std:"ITU-T G.984 / G.9807"}})));
+  return out;
+}
+
+// ── FTTH: the loss from each OLT to each ONT ────────────────────────────────
+const _DW_CB_NODE = {ftth_olt:[1, 0], ftth_odf:[1, 1], ftth_fdb:[1, 1], ftth_fat:[1, 1], ftth_atb:[1, 1], ftth_ont:[1, 0], ftth_spl:[1, 2], ftth_clo:[0, 1]};
+function dwCbSplitOf(it){
+  if(!it) return null;
+  const r = (it.p || {}).ratio;
+  if(it.k === "ftth_spl") return DW_CB_SPL[r] != null ? r : "1:8";
+  if(it.k === "ftth_fdb" || it.k === "ftth_fat") return DW_CB_SPL[r] != null ? r : null;
+  return null;
+}
+function dwCbPon(d){
+  const items = d.items || [], byId = {}; items.forEach(it => { byId[it.id] = it; });
+  const adj = {};
+  (d.cables || []).forEach(c => {
+    if(dwCbFam(c.t) !== "fib" || !byId[c.from] || !byId[c.to] || c.from === c.to) return;
+    (adj[c.from] = adj[c.from] || []).push({to:c.to, c}); (adj[c.to] = adj[c.to] || []).push({to:c.from, c});
+  });
+  const rows = [], reached = new Set(), cap = 4000;
+  let count = 0;
+  items.filter(it => it.k === "ftth_olt").forEach(olt => {
+    const cls = DW_CB_PONCLS[(olt.p || {}).cls] ? olt.p.cls : "B+", C = DW_CB_PONCLS[cls];
+    const walk = (id, path, cabs, seen) => {
+      if(count > cap || path.length > 40) return;
+      const it = byId[id];
+      if(it && (it.k === "ftth_ont" || (it.k === "ftth_atb" && !(adj[id] || []).some(e => !seen.has(e.to) && byId[e.to] && byId[e.to].k === "ftth_ont")))){
+        count++; reached.add(id);
+        rows.push(_dwCbPonRow(d, olt, cls, C, path.map(x => byId[x]), cabs));
+        if(it.k === "ftth_ont") return;
+      }
+      (adj[id] || []).forEach(e => { if(seen.has(e.to)) return; const s2 = new Set(seen); s2.add(e.to); walk(e.to, path.concat(e.to), cabs.concat(e.c), s2); });
+    };
+    walk(olt.id, [olt.id], [], new Set([olt.id]));
+  });
+  const lone = items.filter(it => it.k === "ftth_ont" && !reached.has(it.id));
+  return {rows, lone};
+}
+function _dwCbPonRow(d, olt, cls, C, nodes, cabs){
+  let m = 0, pairs = 0, spl = 0, sdb = 0, split = 1;
+  const ok = cabs.every(c => dwCableLen(c, d).ok);
+  cabs.forEach(c => { m += dwCableLen(c, d).total; spl += Math.max(0, Math.round(_dwCbN(c.clo, 0))); });
+  nodes.forEach(it => { const N = _DW_CB_NODE[it.k] || [1, 1]; pairs += N[0]; spl += N[1]; const r = dwCbSplitOf(it); if(r){ sdb += DW_CB_SPL[r]; split *= Number(r.split(":")[1]) || 1; } });
+  const fdb = m / 1000 * dwCbPar(d, "attSM"), cdb = pairs * dwCbPar(d, "conn"), xdb = spl * dwCbPar(d, "spl"), mg = dwCbPar(d, "margin");
+  const tot = fdb + cdb + xdb + sdb, warn = [];
+  if(!ok) warn.push("Calibrate the drawing to know the fibre length.");
+  if(tot + mg > C.max) warn.push(`Loss ${tot.toFixed(1)} dB plus ${mg} dB margin is over the ${C.max} dB of ${cls}.`);
+  if(tot < C.min) warn.push(`Loss ${tot.toFixed(1)} dB is under the ${C.min} dB minimum of ${cls}: an attenuator is needed at the ONT.`);
+  if(m > 20000) warn.push(`${(m / 1000).toFixed(1)} km is over the 20 km reach.`);
+  if(split > (cls === "C+" || cls === "E1" ? 128 : 64)) warn.push(`Split 1:${split} is more than this OLT class serves.`);
+  if(split === 1) warn.push("No splitter on this path.");
+  const ont = nodes[nodes.length - 1];
+  return {olt:olt.tag || "", ont:ont.tag || "", path:nodes.map(x => x.tag || "").join(" → "), cabs:cabs.map(c => c.tag || "").join(", "), km:m / 1000, pairs, spl, sdb, split, fdb, cdb, xdb, tot, mg, cls, max:C.max, min:C.min, warn};
+}
+
+// ── Fibre cores: TIA-598 colours, ports at each end ─────────────────────────
+function dwCbCoreRows(d){
+  const fib = (d.cables || []).filter(c => dwCbFam(c.t) === "fib").slice().sort((a, b) => String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
+  const next = {}, tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag || "" : "—"; };
+  const port = id => { if(!id) return () => ""; return n => { const s = (next[id] || 0) + 1; next[id] = s + n - 1; return n > 1 ? s + "–" + (s + n - 1) : String(s); }; };
+  const rows = [], w = [0.08, 0.05, 0.08, 0.08, 0.14, 0.07, 0.14, 0.07, 0.12, 0.17];
+  fib.forEach(c => {
+    const F = dwCbFib(c, d), A = port(c.from), B = port(c.to), per = F.n > 12 ? 12 : F.n, tubes = Math.ceil(F.n / per);
+    rows.push({sec:`${c.tag || "—"} · ${dwCbLabel(c)} · ${F.cn}/${F.pol}${F.con === "mpo" ? "" : " pigtails"} · ${tg(c.from)} → ${tg(c.to)}`});
+    rows.push({hd:["CABLE", "CORE", "TUBE", "FIBRE", "FROM", "PORT", "TO", "PORT", "USE", "SERVICE"]});
+    for(let i = 0; i < F.u; i++){
+      const tube = Math.floor(i / per);
+      rows.push([c.tag || "", i + 1, tubes > 1 ? DW_CB_COL[tube % 12] : "—", DW_CB_COL[i % 12], tg(c.from), c.from ? A(1) : "", tg(c.to), c.to ? B(1) : "", "In use", i === 0 ? (c.svc || "") : ""]);
+    }
+    for(let t = 0; t < tubes; t++){
+      const a = Math.max(F.u, t * per), b = Math.min(F.n, (t + 1) * per);
+      if(b <= a) continue;
+      const n = b - a;
+      rows.push([c.tag || "", `${a + 1}–${b}`, tubes > 1 ? DW_CB_COL[t % 12] : "—", n === 12 ? "All 12" : `${DW_CB_COL[a % 12]}–${DW_CB_COL[(b - 1) % 12]}`, tg(c.from), c.from ? A(n) : "", tg(c.to), c.to ? B(n) : "", "Spare", ""]);
+    }
+  });
+  return {w, rows};
+}
+
+// ── Tables for the PDF sheets ───────────────────────────────────────────────
+function dwCbSchedRows(d){
+  const tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag || "" : ""; };
+  const det = !!d.cbDet, rows = [{hd:["TAG", "TYPE", "MODEL", "FROM", "TO", "TO ORDER M", det ? "ACCESSORIES" : "", "CHECK"]}];
+  const sorted = (d.cables || []).slice().sort((a, b) => String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
+  sorted.forEach(c => {
+    const L = dwCableLen(c, d), W = dwCbChecks(c, d), A = det ? dwCbAcc(c, d).rows.filter(r => r.q > 0) : [];
+    rows.push([c.tag || "", dwCbLabel(c), c.m || _dwCbModel(d, dwCbBoqKey(c)), tg(c.from), tg(c.to), L.ok ? Math.ceil(L.total) : "",
+      A.map(r => `${dwCbAccLb(r.k, d)} ×${r.q}`).join("; "), W.length ? "⚠ " + W.map(x => x.t).join(" ") : "OK"]);
+  });
+  const S = dwCbAccAll(d);
+  if(S.keys.length){
+    rows.push({sec:"Accessories — totals for this drawing"});
+    rows.push({hd:["ITEM", "DESCRIPTION", "MODEL", "", "", "QTY", "", ""]});
+    S.keys.forEach((k, i) => rows.push([i + 1, dwCbAccLb(k, d), _dwCbModel(d, k), "", "", S.tot[k], "", ""]));
+    S.note.forEach(n => rows.push(["NOTE", n, "", "", "", "", "", ""]));
+  }
+  return {w:det ? [0.07, 0.2, 0.1, 0.07, 0.07, 0.06, 0.25, 0.18] : [0.08, 0.26, 0.13, 0.09, 0.09, 0.08, 0, 0.27], rows};
+}
+function dwCbCheckRows(d){
+  const all = dwCbAllChecks(d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag || "" : ""; };
+  const rows = all.length ? [{hd:["CABLE", "TYPE", "FROM → TO", "WARNING", "STANDARD"]}] : [];
+  all.forEach(x => rows.push([x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? `${tg(x.c.from)} → ${tg(x.c.to)}` : "", x.w.t, x.w.std || ""]));
+  return {w:[0.08, 0.2, 0.12, 0.44, 0.16], rows};
+}
+function dwCbPonRows(d){
+  const P = dwCbPon(d), rows = [];
+  if(P.rows.length){
+    rows.push({hd:["ONT", "PATH", "KM", "FIBRE DB", "CONNECTORS", "SPLICES", "SPLIT", "SPLITTER DB", "TOTAL DB", "CLASS", "RESULT"]});
+    P.rows.forEach(r => rows.push([r.ont, r.path, r.km.toFixed(2), r.fdb.toFixed(2), `${r.pairs} × ${dwCbPar(d, "conn")}`, `${r.spl} × ${dwCbPar(d, "spl")}`, "1:" + r.split, r.sdb.toFixed(1),
+      r.tot.toFixed(1), `${r.cls} ${r.min}–${r.max}`, r.warn.length ? "⚠ " + r.warn.join(" ") : `OK, ${(r.max - r.tot - r.mg).toFixed(1)} dB to spare after the ${r.mg} dB margin`]));
+  }
+  P.lone.forEach(it => rows.push([it.tag || "", "Not joined to an OLT by fibre", "", "", "", "", "", "", "", "", "CHECK"]));
+  if(rows.length) _dwCbLines(`Fibre ${dwCbPar(d, "attSM")} dB/km at 1310 nm, connector pair ${dwCbPar(d, "conn")} dB, splice ${dwCbPar(d, "spl")} dB, splitter loss per Telcordia GR-1209 maximum. Measure every link with an OTDR and a power meter at handover.`)
+    .forEach(t => rows.push(["NOTE", t, "", "", "", "", "", "", "", "", ""]));
+  return {w:[0.06, 0.22, 0.04, 0.05, 0.07, 0.06, 0.04, 0.06, 0.05, 0.08, 0.27], rows};
+}
+
+// ── Sheets: PDF, preview, Excel ─────────────────────────────────────────────
+if(typeof DW_MEP_SHEETS !== "undefined"){
+  DW_MEP_SHEETS.cbx = {lb:"Cable schedule and accessories", table:true, ck:"Cable schedule and accessories", off:true};
+  DW_MEP_SHEETS.cbk = {lb:"Cable checks",                   table:true, ck:"Cable checks", off:true};
+  DW_MEP_SHEETS.fib = {lb:"Fibre cores, splicing and patching", table:true, ck:"Fibre cores, splicing and patching", off:true};
+  DW_MEP_SHEETS.pon = {lb:"PON loss budget",                table:true, ck:"PON loss budget"};
+}
+function dwCbSheetPages(d, kind, per){
+  if(kind === "cbx") return (d.cables || []).length ? dwMepChunks(dwCbSchedRows(d).rows, per) : [];
+  if(kind === "cbk") return dwMepChunks(dwCbCheckRows(d).rows, per);
+  if(kind === "fib") return dwMepChunks(dwCbCoreRows(d).rows, per);
+  if(kind === "pon") return dwMepChunks(dwCbPonRows(d).rows, per);
+  if(typeof dwGsSheetPages === "function") return dwGsSheetPages(d, kind, per);
+  return [];
+}
+function dwCbPaint(P, d, kind, chunk, A, f){
+  if(kind === "cbx") dwMepTable(P, dwCbSchedRows(d).w, chunk, A, f);
+  else if(kind === "cbk") dwMepTable(P, dwCbCheckRows(d).w, chunk, A, f);
+  else if(kind === "fib") dwMepTable(P, dwCbCoreRows(d).w, chunk, A, f);
+  else if(kind === "pon") dwMepTable(P, dwCbPonRows(d).w, chunk, A, f);
+  else if(typeof dwGsPaint === "function") dwGsPaint(P, d, kind, chunk, A, f);
+}
+function dwCbEmptyNote(kind){
+  return {cbx:"No cables drawn yet.", cbk:"No warnings: every cable passes the length, loss, voltage-drop and type checks.",
+    fib:"No fibre cables drawn yet.", pon:"No OLT joined to an ONT by fibre yet. Use the FTTH / PON tab."}[kind] || (typeof dwGsEmptyNote === "function" && dwGsEmptyNote(kind)) || "";
+}
+function dwCbMenuItems(d, ed){
+  const out = [], n = (d.cables || []).length;
+  if(n || ed) out.push({v:"cb_cat", label:"⌁ Cables, accessories and models"});
+  if(n) out.push({v:"cb_cbx", label:`☰ Cable schedule and accessories (${n})`});
+  const W = n ? dwCbAllChecks(d).length : 0;
+  if(W) out.push({v:"cb_cbk", label:`⚠ Cable checks (${W})`});
+  if((d.cables || []).some(c => dwCbFam(c.t) === "fib")) out.push({v:"cb_fib", label:"◎ Fibre cores, splicing and patching"});
+  if((d.items || []).some(it => it.k === "ftth_olt")) out.push({v:"cb_pon", label:"◇ PON loss budget"});
+  if(typeof dwGsMenuItems === "function") out.push(...dwGsMenuItems(d, ed));
+  return out;
+}
+function dwCbMenuDo(v){
+  if(typeof dwGsMenuDo === "function" && dwGsMenuDo(v)) return true;
+  if(!/^cb_/.test(v || "")) return false;
+  const k = v.slice(3);
+  if(k === "cat") dwCbCatOpen(); else dwMepSheetOpen(k);
+  return true;
+}
+// Excel sheets (after the rack sheets).
+function dwCbSheets(d, sheet){
+  const tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag || "" : ""; };
+  const S = dwCbAccAll(d);
+  sheet("Accessories", "Cabling accessories (counted from each link's ends)", ["Item", "Description", "Model", "Unit", "Qty"],
+    S.keys.map((k, i) => [i + 1, dwCbAccLb(k, d), _dwCbModel(d, k), dwCbAccUnit(k, d), S.tot[k]]).concat(S.note.map(n => ["", n, "", "", ""])));
+  if(d.cbDet) sheet("Accessories per link", "Accessories of each link (changed by hand where marked)", ["Cable", "Type", "From", "To", "Item", "Qty", "Counted", "Changed by hand"],
+    [].concat(...S.per.map(x => x.rows.filter(r => r.q > 0 || r.set).map(r => [x.c.tag || "", dwCbLabel(x.c), tg(x.c.from), tg(x.c.to), dwCbAccLb(r.k, d), r.q, r.auto || "", r.set ? "Yes" : ""]))));
+  const fib = (d.cables || []).filter(c => dwCbFam(c.t) === "fib");
+  sheet("Fibre links", "Fibre links: cores, connectors and loss", ["Cable", "Type", "Cores", "In use", "Connector", "Equipment side", "From", "To", "Length (m)", "Loss (dB)", "Budget (dB)", "Application", "Joints", "Service"],
+    fib.map(c => { const X = dwCbLoss(c, d), F = X.F; return [c.tag || "", DW_CABLES[c.t].lb, F.n, F.u, `${F.cn}/${F.pol}`, `${F.cn2}/${F.pol2}`, tg(c.from), tg(c.to), X.ok ? Math.ceil(X.m) : "", X.ok ? dwRound(X.db, 2) : "", X.max != null ? X.max : "", DW_CB_APP[F.app].lb, F.clo || "", c.svc || ""]; }));
+  const R = dwCbCoreRows(d).rows.filter(r => Array.isArray(r));
+  sheet("Fibre cores", "Fibre cores, splicing and patching (TIA-598 colours)", ["Cable", "Core", "Tube", "Fibre", "From", "Port", "To", "Port", "Use", "Service"], R);
+  const pw = (d.cables || []).filter(c => DW_CB_PWR[c.t]);
+  sheet("Voltage drop", "Voltage drop (IEC 60364-5-52, copper at 70 °C, reactance left out)", ["Cable", "Type", "From", "To", "Length (m)", "Load (W)", "Voltage", "Current (A)", "Drop (V)", "Drop %", "Limit %"],
+    pw.map(c => { const V = dwCbVd(c, d); return V && V.ok && !V.none ? [c.tag || "", DW_CABLES[c.t].lb, tg(c.from), tg(c.to), dwRound(V.len, 1), Math.round(V.W), V.V, dwRound(V.I, 2), dwRound(V.dv, 2), dwRound(V.pct, 2), V.lim] : null; }).filter(Boolean));
+  const P = dwCbPon(d);
+  sheet("PON budget", "PON loss budget, OLT to ONT", ["OLT", "ONT", "Path", "Cables", "km", "Fibre dB", "Connector pairs", "Splices", "Split", "Splitter dB", "Total dB", "Margin dB", "Class", "Min dB", "Max dB", "Check"],
+    P.rows.map(r => [r.olt, r.ont, r.path, r.cabs, dwRound(r.km, 3), dwRound(r.fdb, 2), r.pairs, r.spl, "1:" + r.split, dwRound(r.sdb, 1), dwRound(r.tot, 2), r.mg, r.cls, r.min, r.max, r.warn.join("; ") || "OK"]));
+  const W = dwCbAllChecks(d);
+  sheet("Cable checks", "Cable checks (warnings only)", ["Cable", "Type", "From", "To", "Warning", "Standard"], W.map(x => [x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? tg(x.c.from) : "", x.c ? tg(x.c.to) : "", x.w.t, x.w.std || ""]));
+  if(typeof dwGsSheets === "function") dwGsSheets(d, sheet);
+}
+
+// ── Bill of quantities ──────────────────────────────────────────────────────
+// Symbols with sizes in their name (splitters, boxes, OLT); returns true when
+// it added the row itself.
+function dwCbItemBoq(it, d, add){
+  const K = dwKind(it.k), p = it.p || {};
+  if(typeof dwGsItemBoq === "function" && dwGsItemBoq(it, d, add)) return true;
+  if(!K) return false;
+  if(/^ftth_(spl|fdb|fat)$/.test(it.k)){
+    const r = dwCbSplitOf(it), ports = Number(p.ports) || 0, pk = {box:"box type", lgx:"LGX cassette", rack:"rack-mount 1U", bare:"bare fibre (spliced)"}[p.pk] || "";
+    const lb = it.k === "ftth_spl" ? `PLC splitter ${r}${pk ? ", " + pk : ""}, ${p.cn || "SC"}/${p.pol || "APC"}` : `${K.lb}${ports ? " " + ports + "-port" : ""}${r ? ", with " + r + " splitter" : ""}`;
+    add(it.k + "|" + lb + "|" + (p.m || ""), ["", lb, p.m || "", DW_SYS.ftth.lb, "No.", 1]);
+    return true;
+  }
+  if(it.k === "ftth_olt"){
+    const lb = `OLT${p.pon ? ", " + p.pon + " PON ports" : ""}, ${(DW_CB_PONCLS[p.cls] || DW_CB_PONCLS["B+"]).lb}`;
+    add("ftth_olt|" + lb + "|" + (p.m || ""), ["", lb, p.m || "", DW_SYS.ftth.lb, "No.", 1]);
+    return true;
+  }
+  if(K.cam && p.brk){
+    add(it.k + "|" + (p.m || ""), ["", K.lb, p.m || "", DW_SYS[K.sys].lb, "No.", 1]);
+    const B = {wall:"Wall bracket", pole:"Pole-mount adaptor with band clamps", corner:"Corner bracket", pend:"Ceiling pendant mount", para:"Parapet mount", jb:"Junction box (no bracket)"}[p.brk];
+    if(B) add("brk|" + p.brk + "|" + (p.brkm || ""), ["", `Camera ${B.toLowerCase()}`, p.brkm || "", DW_SYS.cctv.lb, "No.", 1]);
+    return true;
+  }
+  return false;
+}
+// Cable accessories, after the cables.
+function dwCbBoq(d, add){
+  const S = dwCbAccAll(d);
+  S.keys.forEach(k => add("acc|" + k, ["", dwCbAccLb(k, d), _dwCbModel(d, k), "Cabling accessories", dwCbAccUnit(k, d), S.tot[k]]));
+  if(typeof dwGsBoq === "function") dwGsBoq(d, add);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  EDITOR
+// ════════════════════════════════════════════════════════════════════════════
+// The cable tool: the system, then its cables.
+function dwCbHintSel(){
+  const E = _dwE, d = E.d;
+  if(!E.cbSys || !DW_SYS[E.cbSys]) E.cbSys = E.palSys && dwCbTypesFor(E.palSys, d).length ? E.palSys : "net";
+  let L = E.cbAll ? Object.keys(DW_CABLES) : dwCbTypesFor(E.cbSys, d);
+  if(!E.cableType || !DW_CABLES[E.cableType]) E.cableType = _dwCbDefFor(E.cbSys, d);
+  if(L.indexOf(E.cableType) < 0) L = [E.cableType].concat(L);
+  const sys = DW_SYS_ORDER.filter(s => dwCbTypesFor(s, d).length);
+  return `<select aria-label="System" onchange="dwCbHintSys(this.value)">${sys.map(s => `<option value="${s}" ${s === E.cbSys ? "selected" : ""}>${_dwEsc(DW_SYS[s].lb)}</option>`).join("")}</select>
+    <select aria-label="Cable" onchange="dwCbHintType(this.value)">${L.map(k => `<option value="${_dwEsc(k)}" ${k === E.cableType ? "selected" : ""}>${_dwEsc(DW_CABLES[k].lb)}</option>`).join("")}${E.cbAll ? "" : `<option value="_all">All cables…</option>`}</select>`;
+}
+window.dwCbHintSys = function(s){
+  const E = _dwE; if(!E || !DW_SYS[s]) return;
+  E.cbSys = s; E.cbAll = false;
+  if(dwCbTypesFor(s, E.d).indexOf(E.cableType) < 0) E.cableType = _dwCbDefFor(s, E.d);
+  dwEdModeHint(); dwEdRenderTmp();
+};
+window.dwCbHintType = function(v){
+  const E = _dwE; if(!E) return;
+  if(v === "_all"){ E.cbAll = true; dwEdModeHint(); return; }
+  if(DW_CABLES[v]) E.cableType = v;
+  dwEdRenderTmp();
+};
+// A new cable starts on a device: offer that device's system.
+function dwCbOnStart(it){
+  const E = _dwE; if(!E) return;
+  const K = it && dwKind(it.k);
+  if(K && !K.rack && !K.pole && it.k !== "net_cab"){
+    E.cbSys = K.sys; E.cbAll = false;
+    if(!E.cableType || dwCbTypesFor(K.sys, E.d).indexOf(E.cableType) < 0) E.cableType = _dwCbDefFor(K.sys, E.d);
+  } else if(!E.cableType){
+    E.cbSys = E.cbSys || "net"; E.cableType = _dwCbDefFor(E.cbSys, E.d);
+  }
+}
+// A cable was just drawn: remember its system; returns a warning for the hint.
+function dwCbOnNew(c, d){
+  const E = _dwE;
+  if(E && E.cbSys && DW_SYS[E.cbSys]) c.sys = E.cbSys;
+  const W = dwCbChecks(c, d);
+  return W.length ? " ⚠ " + W[0].t : "";
+}
+// Cable type list in the properties.
+function dwCbTypeSel(c){
+  const E = _dwE, d = E.d, sys = dwCbSysOf(c, d);
+  let L = E.cbAllP ? Object.keys(DW_CABLES) : dwCbTypesFor(sys, d);
+  if(L.indexOf(c.t) < 0) L = [c.t].concat(L);
+  if(!E.canEdit) return `<select disabled><option>${_dwEsc((DW_CABLES[c.t] || DW_CABLES.cat6).lb)}</option></select>`;
+  return `<select onchange="if(this.value==='_all'){_dwE.cbAllP=true;dwEdPanel();}else dwSetP('t',this.value,0,1)">${L.filter(k => DW_CABLES[k]).map(k => `<option value="${_dwEsc(k)}" ${k === c.t ? "selected" : ""}>${_dwEsc(DW_CABLES[k].lb)}</option>`).join("")}${E.cbAllP ? "" : `<option value="_all">All cables…</option>`}</select>`;
+}
+// The extra parts of a cable's panel: fibre, power, accessories, checks.
+function dwCbCableHTML(c){
+  const E = _dwE, d = E.d, ed = E.canEdit, fam = dwCbFam(c.t), parts = [];
+  const num = (f, v, ph) => _dwInp(f, v, "number", ph != null && ph !== "" ? `placeholder="${_dwEsc(ph)}"` : "");
+  const sysOpts = DW_SYS_ORDER.filter(s => dwCbTypesFor(s, d).length).map(s => [s, DW_SYS[s].lb]);
+  parts.push(`<div class="dw-grid2">${_dwFld("System", _dwSel("sys", dwCbSysOf(c, d), sysOpts, true))}${_dwFld("Model / part no.", _dwInp("m", c.m, "text", `placeholder="${_dwEsc(_dwCbModel(d, dwCbBoqKey(c)) || "e.g. maker and code")}"`))}</div>`);
+  if(fam === "fib"){
+    const F = dwCbFib(c, d), X = dwCbLoss(c, d);
+    const cores = DW_CB_CORES.slice(); if(cores.indexOf(F.n) < 0) cores.push(F.n);
+    parts.push(`<div class="dw-sh">Fibre</div><div class="dw-grid2">
+      ${_dwFld("Cores", _dwSel("fc", F.n, cores.sort((a, b) => a - b).map(n => [n, _dwCbCoreLb(n)]), true))}${_dwFld("Cores in use", num("fu", c.fu, Math.min(F.n, 2)))}
+      ${F.con === "mpo" ? "" : _dwFld("Connector", _dwSel("cn", F.cn, DW_CB_CONN.filter(x => x !== "MPO").map(x => [x, x]), true))}${_dwFld("Polish", _dwSel("pol", F.pol, [["UPC", "UPC (blue)"], ["APC", "APC (green, 8°)"]], true))}
+      ${_dwFld("Equipment side", _dwSel("cn2", F.cn2, DW_CB_CONN.filter(x => x !== "MPO").map(x => [x, x]), true))}${_dwFld("Equipment polish", _dwSel("pol2", F.pol2, [["UPC", "UPC"], ["APC", "APC"]], true))}
+      ${_dwFld("Joints on the way", num("clo", c.clo, 0))}${_dwFld("Application", _dwSel("app", F.app, Object.keys(DW_CB_APP).filter(k => !(DW_CB_APP[k].mm && F.sm) && !(DW_CB_APP[k].sm && !F.sm)).map(k => [k, DW_CB_APP[k].lb]), true))}
+      ${F.app === "own" ? _dwFld("Budget (dB)", num("bud", c.bud, "")) : ""}${_dwFld("Service", _dwInp("svc", c.svc, "text", `placeholder="e.g. CCTV uplink pole P05"`))}</div>
+      ${X && X.ok ? `<div class="dw-kv"><div><span>Length</span><b>${dwFmtLen(X.m)} m</b></div><div><span>Fibre</span><b>${(X.km * X.att).toFixed(2)} dB</b></div><div><span>Joints</span><b>${X.pairs} + ${X.splices}</b></div><div><span>Loss</span><b>${X.db.toFixed(2)}${X.max != null ? " / " + X.max : ""} dB</b></div></div>`
+        : `<div class="dw-note">Calibrate the drawing to see the loss.</div>`}
+      <div class="dw-note">${_dwCbCoreLb(F.n)} ${F.m}. Connectors: ${F.cn}/${F.pol}${F.pol === "APC" ? " (green)" : " (blue)"} at the panels, ${F.cn2}/${F.pol2} to the equipment. Joints: ${X && X.ok ? X.pairs + " connector pairs and " + X.splices + " splices" : "—"}.</div>`);
+  }
+  if(DW_CB_PWR[c.t]){
+    const V = dwCbVd(c, d);
+    parts.push(`<div class="dw-sh">Voltage drop</div><div class="dw-grid2">
+      ${_dwFld("Load (W)", num("ld", c.ld, V && V.W && !c.ld ? Math.round(V.W) + " (from " + (V.src || "device") + ")" : ""))}${_dwFld("Voltage (V)", num("v", c.v, DW_CB_PWR[c.t][2] === 3 ? 400 : 230))}
+      ${_dwFld("Power factor", num("pf", c.pf, 0.9))}${_dwFld("Limit (%)", num("vlim", c.vlim, dwCbPar(d, "vlim")))}</div>
+      ${V && V.ok && !V.none ? `<div class="dw-kv"><div><span>Current</span><b>${V.I.toFixed(1)} A</b></div><div><span>Drop</span><b>${V.dv.toFixed(1)} V</b></div><div><span>Drop</span><b>${V.pct.toFixed(2)} %</b></div><div><span>Limit</span><b>${V.lim} %</b></div></div>`
+        : `<div class="dw-note">${V && !V.ok ? "Calibrate the drawing to work out the drop." : "Enter the load, or feed the device from a board, to work out the drop."}</div>`}`);
+  }
+  // accessories
+  const A = dwCbAcc(c, d), add = [["", "+ Add an item…"]].concat(Object.keys(DW_CB_OPT).map(k => ["opt|" + k, DW_CB_OPT[k]]), (d.catX || []).map(x => ["x|" + x.id, x.lb || "My item"]));
+  const rows = A.rows.map(r => `<div class="dw-acc"><input type="number" inputmode="numeric" step="1" min="0" aria-label="Quantity" value="${r.q}" ${ed ? `onchange="dwSetP(${jsArg("acc." + r.k)},this.value,1,1)"` : "disabled"}>
+    <span>${_dwEsc(dwCbAccLb(r.k, d))}${r.set ? ` <em>${r.auto ? "counted " + r.auto : "added by hand"}</em>` : ""}</span>${r.set && ed ? `<button type="button" class="dw-x sm" aria-label="${r.auto ? "Back to the count" : "Remove"}" onclick="dwSetP(${jsArg("acc." + r.k)},'',1,1)">${r.auto ? "↺" : "✕"}</button>` : ""}</div>`).join("");
+  parts.push(`<div class="dw-sh">Accessories of this link</div>${rows || `<div class="dw-note">Nothing counted — join both ends to devices, panels or racks.</div>`}
+    ${ed ? `<select onchange="if(this.value)dwSetP('acc.'+this.value,1,1,1)">${add.map(o => `<option value="${_dwEsc(o[0])}">${_dwEsc(o[1])}</option>`).join("")}</select>` : ""}
+    <div class="dw-note">Counted from what is at each end; change any number. Panels and faceplates are summed per rack or outlet in the bill of quantities.</div>`);
+  const W = dwCbChecks(c, d);
+  if(W.length) parts.push(`<div class="dw-warn">${W.map(w => "⚠ " + _dwEsc(w.t) + (w.std ? ` <em>(${_dwEsc(w.std)})</em>` : "")).join("<br>")}</div>`);
+  return `<div class="dw-sec">${parts.join("")}</div>`;
+}
+// Symbol panels: FTTH settings, camera bracket.
+function dwCbItemHTML(it){
+  const E = _dwE, K = dwKind(it.k), p = it.p || {}, g = [];
+  if(!K) return "";
+  if(it.k === "ftth_olt"){
+    g.push(_dwFld("Optical class", _dwSel("p.cls", DW_CB_PONCLS[p.cls] ? p.cls : "B+", Object.keys(DW_CB_PONCLS).map(k => [k, DW_CB_PONCLS[k].lb]), true)));
+    g.push(_dwFld("PON ports", _dwInp("p.pon", p.pon, "number", `placeholder="e.g. 8 or 16"`)));
+  }
+  if(/^ftth_(spl|fdb|fat)$/.test(it.k)){
+    const r = dwCbSplitOf(it);
+    g.push(_dwFld(it.k === "ftth_spl" ? "Split ratio" : "Splitter inside", _dwSel("p.ratio", r || "", (it.k === "ftth_spl" ? [] : [["", "None"]]).concat(Object.keys(DW_CB_SPL).map(k => [k, `${k} (${DW_CB_SPL[k]} dB)`])), true)));
+    if(it.k !== "ftth_spl") g.push(_dwFld("Ports", _dwSel("p.ports", p.ports || "", [["", "—"], [8, "8"], [12, "12"], [16, "16"], [24, "24"], [32, "32"], [48, "48"]])));
+    else g.push(_dwFld("Package", _dwSel("p.pk", p.pk || "box", [["box", "Box type"], ["lgx", "LGX cassette"], ["rack", "Rack-mount 1U"], ["bare", "Bare fibre (spliced)"]])));
+    g.push(_dwFld("Connector", _dwSel("p.cn", p.cn || "SC", ["SC", "LC", "FC"].map(x => [x, x]))) + _dwFld("Polish", _dwSel("p.pol", p.pol || "APC", [["APC", "APC"], ["UPC", "UPC"]])));
+  }
+  if(K.cam){
+    g.push(_dwFld("Bracket", _dwSel("p.brk", p.brk || "", [["", "— not listed"], ["wall", "Wall bracket"], ["pole", "Pole-mount adaptor"], ["corner", "Corner bracket"], ["pend", "Ceiling pendant"], ["para", "Parapet mount"], ["jb", "Junction box only"]], true)));
+    if(p.brk) g.push(_dwFld("Bracket model", _dwInp("p.brkm", p.brkm, "text")));
+  }
+  const extra = typeof dwGsItemHTML === "function" ? dwGsItemHTML(it) : "";
+  if(!g.length) return extra;
+  const head = K.cam ? "Mounting" : "FTTH";
+  return `<div class="dw-sec"><div class="dw-sh">${head}</div><div class="dw-grid2">${g.join("")}</div></div>${extra}`;
+}
+function dwCbZoneHTML(z){ return typeof dwGsZoneHTML === "function" ? dwGsZoneHTML(z) : ""; }
+// After a field changes (any selection).
+function dwCbOnSet(f, obj, val){
+  if(obj && obj.pts && obj.t != null && DW_CABLES[obj.t] && (f === "t" || f === "sys")){
+    if(f === "t"){
+      const was = obj._fam || null, now = dwCbFam(obj.t);
+      ["fc", "fu", "cn", "pol", "cn2", "pol2", "app", "bud"].forEach(k => { if(now !== "fib") delete obj[k]; });
+      if(now !== "pwr"){ delete obj.ld; delete obj.v; delete obj.pf; delete obj.vlim; }
+      if(obj.acc){ Object.keys(obj.acc).forEach(k => { if(!/^(opt|x)\|/.test(k)) delete obj.acc[k]; }); if(!Object.keys(obj.acc).length) delete obj.acc; }
+      delete obj._fam; void was;
+    }
+  }
+  if(obj && obj.acc && /^acc\./.test(f) && !Object.keys(obj.acc).length) delete obj.acc;
+  if(obj && obj.pts && f === "fu" && obj.fu != null && obj.fu < 0) delete obj.fu;
+  if(typeof dwGsOnSet === "function") dwGsOnSet(f, obj, val);
+}
+function dwCbOnItemDelete(d, id){ if(typeof dwGsOnItemDelete === "function") dwGsOnItemDelete(d, id); }
+
+// ── Catalogue: models and names, kept in this drawing ───────────────────────
+window.dwCbCatOpen = function(){
+  const E = _dwE; if(!E) return;
+  const d = E.d, ed = E.canEdit, S = dwCbAccAll(d), cat = d.cat || {};
+  const inp = (k, f, v, ph) => `<input value="${_dwEsc(v || "")}"${ph ? ` placeholder="${_dwEsc(ph)}"` : ""} ${ed ? `onchange="dwCbCatSet(${jsArg(k)},${jsArg(f)},this.value)"` : "disabled"}>`;
+  const cabs = {};
+  (d.cables || []).forEach(c => { const k = dwCbBoqKey(c), L = dwCableLen(c, d); cabs[k] = cabs[k] || {lb:dwCbLabel(c), m:0}; cabs[k].m += L.ok ? L.total : 0; });
+  const cabRows = Object.keys(cabs).map(k => `<div class="dw-cat"><div class="dw-cat-l"><b>${_dwEsc(cabs[k].lb)}</b>${cabs[k].m ? ` · ${Math.ceil(cabs[k].m)} m` : ""}</div><div class="dw-cat-r">${inp(k, "m", (cat[k] || {}).m, "Model / part no.")}</div></div>`).join("");
+  const accRows = S.keys.map(k => `<div class="dw-cat"><div class="dw-cat-l"><b>${S.tot[k]} ×</b>${inp(k, "lb", (cat[k] || {}).lb, dwCbAccLb(k, Object.assign({}, d, {cat:{}})))}</div><div class="dw-cat-r">${inp(k, "m", (cat[k] || {}).m, "Model / part no.")}</div></div>`).join("");
+  const own = (d.catX || []).map(x => `<div class="dw-cat"><div class="dw-cat-l">${inp("x|" + x.id, "xlb", x.lb, "Name")}</div><div class="dw-cat-r">${inp("x|" + x.id, "xu", x.u, "Unit (No., m, set)")}${inp("x|" + x.id, "m", (cat["x|" + x.id] || {}).m, "Model")}${ed ? `<button type="button" class="dw-x sm" aria-label="Remove" onclick="dwCbCatDel('x',${jsArg(x.id)})">✕</button>` : ""}</div></div>`).join("");
+  const sysOpts = DW_SYS_ORDER.map(s => `<option value="${s}">${_dwEsc(DW_SYS[s].lb)}</option>`).join("");
+  const ownCab = (d.cbX || []).map(x => `<div class="dw-cat"><div class="dw-cat-l">${inp("cx|" + x.id, "lb", x.lb, "Cable name and size")}</div><div class="dw-cat-r">
+    <select ${ed ? `onchange="dwCbCatSet(${jsArg("cx|" + x.id)},'sys',this.value)"` : "disabled"}><option value="">Any system</option>${DW_SYS_ORDER.map(s => `<option value="${s}" ${x.sys === s ? "selected" : ""}>${_dwEsc(DW_SYS[s].lb)}</option>`).join("")}</select>
+    <select ${ed ? `onchange="dwCbCatSet(${jsArg("cx|" + x.id)},'fam',this.value)"` : "disabled"}>${[["oth", "Other"], ["cu", "Copper data"], ["fib", "Fibre"], ["fr", "Fire-resistant"]].map(o => `<option value="${o[0]}" ${(x.fam || "oth") === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select>
+    ${inp("cx|" + x.id, "od", x.od, "Ø mm")}${ed ? `<button type="button" class="dw-x sm" aria-label="Remove" onclick="dwCbCatDel('cx',${jsArg(x.id)})">✕</button>` : ""}</div></div>`).join("");
+  const par = Object.keys(DW_CB_PAR).map(k => _dwFld(DW_CB_PARLB[k], `<input type="number" step="any" value="${_dwEsc(d.cbPar && d.cbPar[k] != null ? d.cbPar[k] : "")}" placeholder="${DW_CB_PAR[k]}" ${ed ? `onchange="dwCbCatSet('par',${jsArg(k)},this.value)"` : "disabled"}>`)).join("");
+  void sysOpts;
+  dwSheet(`${dwSheetHead("Cables, accessories and models", "Kept in this drawing")}
+  <div class="dw-body dw-rack">
+    <label class="dw-tg"><input type="checkbox" ${d.cbDet ? "checked" : ""} ${ed ? `onchange="dwCbCatSet('det','',this.checked)"` : "disabled"}><span>List the accessories of each link on the cable schedule<em>off: only the totals, in the bill of quantities</em></span></label>
+    <div class="dw-sh">Cables on this drawing</div>${cabRows || `<div class="dw-note">No cables yet.</div>`}
+    <div class="dw-sh">Accessories (counted)</div>${accRows || `<div class="dw-note">Nothing counted yet — join cables to devices, panels or racks.</div>`}
+    ${S.note.length ? `<div class="dw-note">${S.note.map(_dwEsc).join("<br>")}</div>` : ""}
+    <div class="dw-sh">My own items</div>${own || `<div class="dw-note">None. Add an item, then add it to a link from the link's panel.</div>`}
+    ${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCbCatAdd('x')">+ Add my own item</button>` : ""}
+    <div class="dw-sh">My own cable types</div>${ownCab || `<div class="dw-note">None. A cable type you add here shows in its system's list while drawing.</div>`}
+    ${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCbCatAdd('cx')">+ Add a cable type</button>` : ""}
+    <div class="dw-sh">Values used by the checks</div><div class="dw-grid2">${par}</div>
+    <div class="dw-note">Empty fields use the standard value shown. Models and names stay with this drawing and print in the bill of quantities.</div>
+  </div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">Done</button></div>`, {wide:true});
+};
+window.dwCbCatSet = function(k, f, v){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const d = E.d, s = typeof v === "string" ? v.trim() : v;
+  dwEdBegin();
+  if(k === "det") d.cbDet = !!v;
+  else if(k === "par"){
+    d.cbPar = d.cbPar || {};
+    const n = parseFloat(String(s).replace(",", "."));
+    if(s === "" || !isFinite(n) || n < 0) delete d.cbPar[f]; else d.cbPar[f] = n;
+    if(!Object.keys(d.cbPar).length) delete d.cbPar;
+  } else if(/^x\|/.test(k) && (f === "xlb" || f === "xu")){
+    const X = (d.catX || []).find(q => q.id === k.slice(2));
+    if(X){ if(f === "xlb") X.lb = s || "My item"; else X.u = s || "No."; }
+  } else if(/^cx\|/.test(k)){
+    const X = (d.cbX || []).find(q => q.id === k.slice(3));
+    if(X){ if(f === "od"){ const n = Number(s); if(n > 0 && n < 200) X.od = n; else delete X.od; } else if(s) X[f] = s; else delete X[f]; dwCbReg(d); }
+  } else {
+    d.cat = d.cat || {};
+    const o = d.cat[k] = d.cat[k] || {};
+    if(s) o[f] = s; else delete o[f];
+    if(!Object.keys(o).length) delete d.cat[k];
+    if(!Object.keys(d.cat).length) delete d.cat;
+  }
+  dwEdChanged();
+  dwCbCatOpen();
+};
+window.dwCbCatAdd = function(kind){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const d = E.d;
+  dwEdBegin();
+  if(kind === "x"){ d.catX = d.catX || []; d.catX.push({id:dwId("a"), lb:"My item", u:"No."}); }
+  else { d.cbX = d.cbX || []; d.cbX.push({id:dwId("k"), lb:"My cable", sys:E.cbSys || "", fam:"oth", c:"#607D8B"}); dwCbReg(d); }
+  dwEdChanged();
+  dwCbCatOpen();
+};
+window.dwCbCatDel = function(kind, id){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const d = E.d;
+  dwEdBegin();
+  if(kind === "x"){ d.catX = (d.catX || []).filter(q => q.id !== id); if(!d.catX.length) delete d.catX; if(d.cat) delete d.cat["x|" + id]; }
+  else {
+    const used = (d.cables || []).some(c => c.t === "x_" + id);
+    if(used){ toast("A cable on the drawing uses this type — change that cable first"); return dwCbCatOpen(); }
+    d.cbX = (d.cbX || []).filter(q => q.id !== id); if(!d.cbX.length) delete d.cbX;
+  }
+  dwEdChanged();
+  dwCbCatOpen();
+};
+// The last function of this file: the Drawings part is loaded when the
+// function after it in APP_PARTS exists.
+function _dwCbReady(){ return true; }
+Object.assign(window, {dwCbCatOpen:window.dwCbCatOpen, dwCbCatSet:window.dwCbCatSet, dwCbCatAdd:window.dwCbCatAdd, dwCbCatDel:window.dwCbCatDel, dwCbHintSys:window.dwCbHintSys, dwCbHintType:window.dwCbHintType});

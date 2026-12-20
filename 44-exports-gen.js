@@ -1,2 +1,2203 @@
-/*! Girêk v336 · 44-exports-gen.js · src sha256:93bd59bb16803864 · built by build-min.js from ../44-exports-gen.js — edit that file, then rebuild */
-function _chargeCostCols(t,e,o){if(!chargeCostOn(e))return;const r=XLSX.utils,s=o.col,i=r.encode_col(s),a=r.encode_col(s+1),fmt=t=>"USD"===t?"#,##0.00":"#,##0",put=(e,r,s,i)=>{o.setCell(t,e,r,s),i&&t[e]&&"number"==typeof t[e].v&&(t[e].z=i)};put(`${i}2`,"OT Cost",o.headerStyle),put(`${a}2`,"Currency",o.headerStyle),e.forEach((t,e)=>{const r=3+e,s=e%2==1,l=t.otCost>0;put(`${i}${r}`,l?Math.round(100*t.otCost)/100:0,o.numStyle(s),fmt(t.cur)),put(`${a}${r}`,l?t.cur:"",o.cellStyle(s))});const l=chargeMoneyByCur(e),d=Object.keys(l).sort(),p=3+e.length;let c=p;1===d.length?(put(`${i}${p}`,Math.round(100*l[d[0]])/100,o.totalRowStyle,fmt(d[0])),put(`${a}${p}`,d[0],o.totalRowStyle)):(put(`${i}${p}`,"",o.totalRowStyle),put(`${a}${p}`,"",o.totalRowStyle),d.forEach(t=>{c++,put(`A${c}`,`OT cost total (${t})`,o.totalRowStyle),put(`${i}${c}`,Math.round(100*l[t])/100,o.totalRowStyle,fmt(t)),put(`${a}${c}`,t,o.totalRowStyle)})),t["!ref"]=`A1:${a}${c}`,(t["!merges"]||[]).forEach(t=>{0===t.s.r&&0===t.e.r&&(t.e.c=s+1)}),t["!cols"]=(t["!cols"]||[]).concat([{wch:14},{wch:10}])}async function exportFilteredExcel(){if(await needLib("XLSX","Excel export")){if("undefined"==typeof XLSX)return toast("Excel library not loaded");try{const t=await generateRefNo("EXCEL_PERIOD"),e=state.reportFilter,inRange=t=>!!t.date&&!(e.from&&t.date<e.from||e.to&&t.date>e.to),leaveInRange=t=>!!t.from&&!(e.from&&t.from<e.from||e.to&&t.from>e.to),o=e.project||"",r=apprFilter(rowsInRange(state.daily,e.from,e.to)).filter(t=>_reportRowOK(t)&&(!o||hasProject(t,o))),s=rowsInRange(state.overtime,e.from,e.to).filter(t=>_reportRowOK(t)&&(!o||hasProject(t,o))),i=state.travel.filter(t=>inRange(t)&&_reportRowOK(t)&&(!o||hasProject(t,o))),a=state.leaves.filter(t=>leaveInRange(t)&&_reportRowOK(t));let l=isEmployee()?[state.profile.employeeName]:_rosterFor(e.from,[r,s,i,a]);const d=state.globalEmployeeFilter||[];d.length>0&&!isEmployee()&&(l=l.filter(t=>d.includes(t))),l=_identityAllowed(l);const p=new Set(l),c=r.filter(t=>p.has(t.employee)),h=s.filter(t=>p.has(t.employee)),g=i.filter(t=>p.has(t.employee)),m=a.filter(t=>p.has(t.employee)),f=XLSX.utils.book_new(),y=`${e.from||"start"}_to_${e.to||"end"}`,x={navy:"1B3A6B",navyLight:"2E5FA3",gold:"C9A84C",green:"2E7D32",orange:"E65100",purple:"6A1B9A",red:"C62828",bgAlt:"F5F8FC",lineGray:"D6E4F0",white:"FFFFFF",textDark:"1A1A2E"},u={font:{bold:!0,sz:18,color:{rgb:x.gold},name:"Calibri"},fill:{fgColor:{rgb:x.navy}},alignment:{horizontal:"center",vertical:"center"},border:{top:{style:"medium",color:{rgb:x.gold}},bottom:{style:"medium",color:{rgb:x.gold}}}},b={font:{bold:!0,sz:11,color:{rgb:x.white},name:"Calibri"},fill:{fgColor:{rgb:x.navy}},alignment:{horizontal:"center",vertical:"center"},border:{top:{style:"thin",color:{rgb:x.navy}},bottom:{style:"thin",color:{rgb:x.gold}},left:{style:"thin",color:{rgb:x.navy}},right:{style:"thin",color:{rgb:x.navy}}}},cellStyle=(t=!1)=>({font:{sz:10,color:{rgb:x.textDark}},fill:{fgColor:{rgb:t?x.bgAlt:x.white}},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:x.lineGray}},bottom:{style:"thin",color:{rgb:x.lineGray}},left:{style:"thin",color:{rgb:x.lineGray}},right:{style:"thin",color:{rgb:x.lineGray}}}}),numStyle=(t=!1,e=x.textDark)=>({...cellStyle(t),font:{sz:10,bold:!0,color:{rgb:e}},alignment:{horizontal:"right",vertical:"center"}}),empNameStyle=(t=!1)=>({...cellStyle(t),font:{bold:!0,sz:10,color:{rgb:x.navy}}}),v={font:{bold:!0,sz:11,color:{rgb:x.navy}},fill:{fgColor:{rgb:x.gold}},alignment:{vertical:"center",horizontal:"center"},border:{top:{style:"medium",color:{rgb:x.navy}},bottom:{style:"medium",color:{rgb:x.navy}},left:{style:"thin",color:{rgb:x.gold}},right:{style:"thin",color:{rgb:x.gold}}}},setCell=(t,e,o,r)=>{t[e]={v:o,t:"number"==typeof o?"n":"s"},r&&(t[e].s=r)},setMerge=(t,e)=>{t["!merges"]||(t["!merges"]=[]),t["!merges"].push(e)},$={};setCell($,"A1",`EJAF Technology — Girêk  |  Ref: ${t}`,u),setMerge($,{s:{r:0,c:0},e:{r:0,c:7}}),setCell($,"A2",`Period: ${e.from||"start"} → ${e.to||"end"}  |  Generated: ${(new Date).toLocaleString("en-GB")} · By: ${state.profile.name||state.profile.email}`,{font:{italic:!0,sz:10,color:{rgb:"6B7B8F"}},alignment:{horizontal:"center"}}),setMerge($,{s:{r:1,c:0},e:{r:1,c:7}}),setCell($,"A4","EXECUTIVE SUMMARY",{...b,fill:{fgColor:{rgb:x.navyLight}}}),setMerge($,{s:{r:3,c:0},e:{r:3,c:7}}),setCell($,"A5","Total Hours",b),setCell($,"B5","Overtime",b),setCell($,"C5","Travel Days",b),setCell($,"D5","Per Diem (IQD)",b),setCell($,"E5","Leave Days",b),setCell($,"F5","Sessions",b),setCell($,"G5","OT Entries",b),setCell($,"H5","Trips",b),setCell($,"I5","Per Diem Received",b),setCell($,"J5","Per Diem Not Received",b);const w=c.reduce((t,e)=>t+Number(e.duration||0),0),D=h.reduce((t,e)=>t+Number(e.hours||0),0),E=g.reduce((t,e)=>t+Number(e.days||0),0),k=g.reduce((t,e)=>t+Number(e.perDiem||0),0),F=perDiemBreakdown(g),_=F.received,P=F.pending,C=m.reduce((t,e)=>t+Number(e.days||0),0);setCell($,"A6",fmtHM(w),numStyle(!1,x.navyLight)),setCell($,"B6",fmtHM(D),numStyle(!1,x.orange)),setCell($,"C6",E,numStyle(!1,x.green)),setCell($,"D6",k,numStyle(!1,x.purple)),setCell($,"E6",C,numStyle(!1,x.red)),setCell($,"F6",c.length,numStyle(!1)),setCell($,"G6",h.length,numStyle(!1)),setCell($,"H6",g.length,numStyle(!1)),setCell($,"I6",_,numStyle(!1,x.green)),setCell($,"J6",P,numStyle(!1,x.red)),setCell($,"A8","DEPARTMENT TOTALS",{...b,fill:{fgColor:{rgb:x.purple}}}),setMerge($,{s:{r:7,c:0},e:{r:7,c:3}}),setCell($,"A9","Department",b),setCell($,"B9","Hours",b),setCell($,"C9","Entries",b),setCell($,"D9","OT Hours",b),state.departments.forEach((t,e)=>{const o=10+e,r=e%2==1,s=c.filter(e=>e.dept===t.name).reduce((t,e)=>t+Number(e.duration||0),0),i=c.filter(e=>e.dept===t.name).length,a=h.filter(e=>e.dept===t.name).reduce((t,e)=>t+Number(e.hours||0),0);setCell($,`A${o}`,t.name,{...empNameStyle(r),font:{bold:!0,sz:11,color:{rgb:deptColor(t.name).replace("#","")}}}),setCell($,`B${o}`,fmtHM(s),numStyle(r)),setCell($,`C${o}`,i,numStyle(r)),setCell($,`D${o}`,fmtHM(a),numStyle(r,x.orange))});const H=11+state.departments.length;setCell($,`A${H}`,"EMPLOYEE TOTALS",{...b,fill:{fgColor:{rgb:x.green}}}),setMerge($,{s:{r:H-1,c:0},e:{r:H-1,c:8}});const R=H+1;setCell($,`A${R}`,"Employee",b),setCell($,`B${R}`,"Hours",b),setCell($,`C${R}`,"Sessions",b),setCell($,`D${R}`,"OT",b),setCell($,`E${R}`,"Travel",b),setCell($,`F${R}`,"Per Diem",b),setCell($,`G${R}`,"Received",b),setCell($,`H${R}`,"Not Received",b),setCell($,`I${R}`,"Leaves",b),l.forEach((t,e)=>{const o=R+1+e,r=e%2==1,s=c.filter(e=>e.employee===t).reduce((t,e)=>t+Number(e.duration||0),0),i=c.filter(e=>e.employee===t).length,a=h.filter(e=>e.employee===t).reduce((t,e)=>t+Number(e.hours||0),0),l=g.filter(e=>e.employee===t).reduce((t,e)=>t+Number(e.days||0),0),d=g.filter(e=>e.employee===t).reduce((t,e)=>t+Number(e.perDiem||0),0),p=perDiemBreakdown(g.filter(e=>e.employee===t)),f=m.filter(e=>e.employee===t).reduce((t,e)=>t+Number(e.days||0),0);setCell($,`A${o}`,t,empNameStyle(r)),setCell($,`B${o}`,fmtHM(s),numStyle(r,x.navyLight)),setCell($,`C${o}`,i,numStyle(r)),setCell($,`D${o}`,fmtHM(a),numStyle(r,x.orange)),setCell($,`E${o}`,l,numStyle(r,x.green)),setCell($,`F${o}`,d,numStyle(r,x.purple)),setCell($,`G${o}`,p.received,numStyle(r,x.green)),setCell($,`H${o}`,p.pending,numStyle(r,x.red)),setCell($,`I${o}`,f,numStyle(r,x.red))});const j=R+1+l.length;setCell($,`A${j}`,"GRAND TOTAL",v),setCell($,`B${j}`,fmtHM(w),v),setCell($,`C${j}`,c.length,v),setCell($,`D${j}`,fmtHM(D),v),setCell($,`E${j}`,E,v),setCell($,`F${j}`,k,v),setCell($,`G${j}`,_,v),setCell($,`H${j}`,P,v),setCell($,`I${j}`,C,v),$["!ref"]=`A1:J${j}`,$["!cols"]=[{wch:24},{wch:14},{wch:12},{wch:14},{wch:12},{wch:14},{wch:14},{wch:16},{wch:18},{wch:20}],$["!rows"]=[{hpt:28},{hpt:18},{hpt:8},{hpt:22},{hpt:20},{hpt:22}],XLSX.utils.book_append_sheet(f,$,"Summary");const buildDetail=(t,e,o,r)=>{const s={},i=r.replace("#","");return setCell(s,"A1",t.toUpperCase(),{...u,fill:{fgColor:{rgb:i}}}),setMerge(s,{s:{r:0,c:0},e:{r:0,c:e.length-1}}),e.forEach((t,e)=>{const o=String.fromCharCode(65+e);setCell(s,`${o}2`,t,b)}),o.forEach((t,e)=>{const o=e%2==1,r=3+e;t.forEach((t,e)=>{const i=String.fromCharCode(65+e);setCell(s,`${i}${r}`,t,0===e?empNameStyle(o):"number"==typeof t?numStyle(o):cellStyle(o))})}),s["!ref"]=`A1:${String.fromCharCode(64+e.length)}${2+o.length}`,s["!rows"]=[{hpt:26},{hpt:20}],s["!girek"]={head:1,last:1+o.length},s},T=buildDetail("Daily Log",["Employee","Date","Project","Project Code","Department","Location","Hours","Notes"],c.map(t=>[employeePlainBadge(t.employee||"",t.date),t.date||"",t.project||"",t.projectCode||"",t.dept||"",t.location||"",fmtHM(t.duration),t.notes||""]),x.navyLight);T["!cols"]=[{wch:26},{wch:12},{wch:26},{wch:20},{wch:16},{wch:14},{wch:10},{wch:30}],XLSX.utils.book_append_sheet(f,T,"Daily");const B=buildDetail("Overtime Log",["Employee","Date","Start","End","OT Hours","Project","Project Code","Department","Location","Notes"],h.map(t=>[employeePlainBadge(t.employee||"",t.date),t.date||"",t.start||"",t.end||"",fmtHM(t.hours),t.project||"",recCodeText(t),t.dept||"",t.location||"",t.notes||""]),x.orange);B["!cols"]=[{wch:26},{wch:12},{wch:8},{wch:8},{wch:12},{wch:26},{wch:20},{wch:16},{wch:16},{wch:30}],XLSX.utils.book_append_sheet(f,B,"Overtime");const A=buildDetail("Travel Log",["Employee","From","To","Days","Project","Project Code","Location","Per Diem","Per Diem Status","Notes"],g.map(t=>[employeePlainBadge(t.employee||"",t.date),t.date||"",trEnd(t),t.days||0,t.project||"",recCodeText(t),t.location||"",t.perDiem||0,"received"===(t.perDiemStatus||"received")?"Received":"Not Received",t.notes||""]),x.green);A["!cols"]=[{wch:26},{wch:12},{wch:12},{wch:8},{wch:26},{wch:20},{wch:16},{wch:14},{wch:16},{wch:30}],XLSX.utils.book_append_sheet(f,A,"Travel");const M=buildDetail("Leaves Log",["Employee","Type","From","To","Days","Notes"],m.map(t=>{const e="function"==typeof leaveTypeInfo?leaveTypeInfo(t.type):{label:t.type||""};return[employeePlainBadge(t.employee||"",t.from),e.label||t.type||"",t.from||"",t.to||"","function"==typeof computeLeaveAmount?daysNum(computeLeaveAmount(t).days):t.days||0,t.notes||""]}),x.red);M["!cols"]=[{wch:26},{wch:18},{wch:12},{wch:12},{wch:8},{wch:30}],XLSX.utils.book_append_sheet(f,M,"Leaves");const L={};c.forEach(t=>{const e=String(t.project||"").trim()||"— Unassigned";L[e]||(L[e]={h:0,n:0,ot:0,emps:new Set}),L[e].h+=Number(t.duration||0),L[e].n++,L[e].emps.add(t.employee)}),h.forEach(t=>{const e=String(t.project||"").trim()||"— Unassigned";L[e]||(L[e]={h:0,n:0,ot:0,emps:new Set}),L[e].ot+=Number(t.hours||0)});const z=Object.keys(L).sort((t,e)=>t.startsWith("—")?1:e.startsWith("—")?-1:L[e].h-L[t].h),N=z.reduce((t,e)=>t+L[e].h,0),O=z.map(t=>[t,L[t].n,L[t].emps.size,fmtHM(L[t].h),L[t].ot?fmtHM(L[t].ot):"—",(N>0?(L[t].h/N*100).toFixed(1):"0.0")+"%"]);O.push(["TOTAL",c.length,"",fmtHM(N),fmtHM(D),"100%"]);const I=buildDetail("Project Breakdown",["Project","Sessions","People","Hours","Overtime","Share"],O,x.navyLight);I["!cols"]=[{wch:30},{wch:11},{wch:9},{wch:12},{wch:12},{wch:10}],XLSX.utils.book_append_sheet(f,I,"By Project");const X={};c.forEach(t=>{const e=String(t.projectCode||"").trim()||"— No code";X[e]||(X[e]={h:0,n:0,projects:new Set,w:{}}),X[e].h+=Number(t.duration||0),X[e].n++,t.project&&X[e].projects.add(t.project);const o=[t.taskCategory,t.taskSubcategory].filter(Boolean).join(" › ")||t.workType||"";o&&(X[e].w[o]=(X[e].w[o]||0)+1)});const G=Object.keys(X).sort((t,e)=>t.startsWith("—")?1:e.startsWith("—")?-1:X[e].h-X[t].h),W=G.reduce((t,e)=>t+X[e].h,0),V=G.map(t=>[t,Array.from(X[t].projects).sort().join(" · ")||"—",X[t].n,fmtHM(X[t].h),(W>0?(X[t].h/W*100).toFixed(1):"0.0")+"%",Object.entries(X[t].w).sort((t,e)=>e[1]-t[1]).slice(0,4).map(([t,e])=>t+(e>1?" ×"+e:"")).join("; ")||"—"]);V.push(["TOTAL","",c.length,fmtHM(W),"100%",""]);const J=buildDetail("Project Code Breakdown",["Code","Projects","Sessions","Hours","Share","Work done"],V,x.orange);J["!cols"]=[{wch:24},{wch:34},{wch:11},{wch:12},{wch:10},{wch:46}],XLSX.utils.book_append_sheet(f,J,"By Code");const q=codeColWanted([...h,...g])?chargeRows(h,g,{byEmp:!0,project:o}):[];if(q.length){const t=q.map(t=>[t.project||"—",t.code||"(no code)",employeePlainBadge(t.employee||""),fmtHM(t.otHours),Math.round(100*t.otHours)/100,daysNum(t.trDays),Math.round(t.perDiem)]),e=q.reduce((t,e)=>t+e.otHours,0),o=q.reduce((t,e)=>t+e.trDays,0),r=q.reduce((t,e)=>t+e.perDiem,0),s=buildDetail("Charged to — Project › Code",["Project","Project Code","Employee","Overtime","OT Hours (decimal)","Travel Days","Per Diem (IQD)"],t,x.orange),i=3+t.length;["TOTAL","","",fmtHM(e),Math.round(100*e)/100,daysNum(o),Math.round(r)].forEach((t,e)=>setCell(s,`${String.fromCharCode(65+e)}${i}`,t,v));for(let t=3;t<=i;t++)["E","G"].forEach(e=>{const o=e+t;s[o]&&"number"==typeof s[o].v&&(s[o].z="G"===e?"#,##0":"0.00")});s["!ref"]=`A1:G${i}`,s["!cols"]=[{wch:26},{wch:22},{wch:26},{wch:11},{wch:12},{wch:11},{wch:16}],_chargeCostCols(s,q,{col:7,setCell,headerStyle:b,numStyle,cellStyle,totalRowStyle:v}),XLSX.utils.book_append_sheet(f,s,"Charged to")}xlSave(f,`Period_Report_${y}.xlsx`),toast("Filtered Excel exported ✓")}catch(t){console.error(t),toast("Export failed: "+t.message)}}}async function exportFilteredPDF(){try{const t=state.reportFilter,inRange=e=>!!e.date&&!(t.from&&e.date<t.from||t.to&&e.date>t.to),leaveInRange=e=>!!e.from&&!(t.from&&e.from<t.from||t.to&&e.from>t.to),e=t.project||"",o=apprFilter(rowsInRange(state.daily,t.from,t.to)).filter(t=>_reportRowOK(t)&&(!e||hasProject(t,e))),r=rowsInRange(state.overtime,t.from,t.to).filter(t=>_reportRowOK(t)&&(!e||hasProject(t,e))),s=state.travel.filter(t=>inRange(t)&&_reportRowOK(t)&&(!e||hasProject(t,e))),i=state.leaves.filter(t=>leaveInRange(t)&&_reportRowOK(t));let a=isEmployee()?[state.profile.employeeName]:_rosterFor(t.from,[o,r,s,i]);const l=state.globalEmployeeFilter||[];l.length>0&&!isEmployee()&&(a=a.filter(t=>l.includes(t))),a=_identityAllowed(a);const d=new Set(a),p=o.filter(t=>d.has(t.employee)),c=r.filter(t=>d.has(t.employee)),h=s.filter(t=>d.has(t.employee)),g=i.filter(t=>d.has(t.employee)),m=p.reduce((t,e)=>t+Number(e.duration||0),0),f=c.reduce((t,e)=>t+Number(e.hours||0),0),y=h.reduce((t,e)=>t+Number(e.days||0),0),x=h.reduce((t,e)=>t+Number(e.perDiem||0),0),u=perDiemBreakdown(h),b=u.received,v=u.pending,$=g.reduce((t,e)=>t+Number(e.days||0),0),w=((new Date).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}),state.departments.map(t=>{const e=p.filter(e=>e.dept===t.name).reduce((t,e)=>t+Number(e.duration||0),0),o=p.filter(e=>e.dept===t.name).length,r=c.filter(e=>e.dept===t.name).reduce((t,e)=>t+Number(e.hours||0),0);return{...t,hours:e,count:o,otHours:r}})),D=a.map(t=>{const e=p.filter(e=>e.employee===t),o=c.filter(e=>e.employee===t),r=h.filter(e=>e.employee===t),s=g.filter(e=>e.employee===t);return{emp:t,hours:e.reduce((t,e)=>t+Number(e.duration||0),0),sessions:e.length,ot:o.reduce((t,e)=>t+Number(e.hours||0),0),travelDays:r.reduce((t,e)=>t+Number(e.days||0),0),perDiem:r.reduce((t,e)=>t+Number(e.perDiem||0),0),pdReceived:perDiemBreakdown(r).received,pdPending:perDiemBreakdown(r).pending,leaveDays:s.reduce((t,e)=>void 0===e.days||null===e.days||isNaN(Number(e.days))?void 0===e.hours||null===e.hours||isNaN(Number(e.hours))?t+computeLeaveAmount(e).days:t+Number(e.hours)/WORK_HOURS_PER_DAY:t+Number(e.days),0),byDept:state.departments.reduce((t,o)=>(t[o.name]=e.filter(t=>t.dept===o.name).reduce((t,e)=>t+Number(e.duration||0),0),t),{})}}),E={},addTo=(t,e,o,r,s)=>{const i=String(e||"").trim()||"— Unassigned";return t[i]||(t[i]={hours:0,ot:0,count:0,emps:new Set}),t[i].hours+=o,t[i].ot+=r,t[i].count+=s,t[i]};p.forEach(t=>{addTo(E,t.project,Number(t.duration||0),0,1).emps.add(t.employee)}),c.forEach(t=>{addTo(E,t.project,0,Number(t.hours||0),0)});const k=Object.keys(E).sort((t,e)=>t.startsWith("—")?1:e.startsWith("—")?-1:E[e].hours-E[t].hours).map(t=>({name:t,...E[t],emps:E[t].emps.size})),F=k.reduce((t,e)=>t+e.hours,0),_={};p.forEach(t=>{const e=String(t.projectCode||"").trim()||"— No code";_[e]||(_[e]={hours:0,count:0,projects:new Set,w:{}}),_[e].hours+=Number(t.duration||0),_[e].count++,t.project&&_[e].projects.add(t.project);const o=[t.taskCategory,t.taskSubcategory].filter(Boolean).join(" › ")||t.workType||"";o&&(_[e].w[o]=(_[e].w[o]||0)+1)});const P=Object.keys(_).sort((t,e)=>t.startsWith("—")?1:e.startsWith("—")?-1:_[e].hours-_[t].hours).map(t=>({code:t,hours:_[t].hours,count:_[t].count,projects:Array.from(_[t].projects).sort(),work:Object.entries(_[t].w).sort((t,e)=>e[1]-t[1]).slice(0,4).map(([t,e])=>t+(e>1?" ×"+e:""))})),C=P.reduce((t,e)=>t+e.hours,0),H=["#03308B","#C9A84C","#2E7D32","#E65100","#6A1B9A","#00897B","#3949AB","#D81B60","#5D4037"],R=(fmtHM(m),p.length,fmtHM(f),c.length,fmtDays(y),h.length,fmtMoney(x),fmtMoney(b),fmtMoney(v),fmtDays($),g.length,w.map(t=>{const e=w.reduce((t,e)=>t+e.hours,0),o=e>0?(t.hours/e*100).toFixed(1):"0.0";return`<div class="dept-card" style="border-left-color:${deptColor(t.name)}">\n        <div class="dept-row"><span class="dept-name" style="color:${deptColor(t.name)}">${escapeHtml(t.name)}</span><span class="dept-val" style="color:${deptColor(t.name)}">${fmtHM(t.hours)}</span></div>\n        <div class="dept-sub">${t.count} entries · ${fmtHM(t.otHours)} OT · ${o}% of total</div>\n        <div class="bar"><div class="bar-fill" style="background:${deptColor(t.name)};width:${o}%"></div></div>\n      </div>`}).join("")),j=state.departments.map(t=>`<th style="border-bottom:3px solid ${deptColor(t.name)}">${escapeHtml(t.name.slice(0,10))}</th>`).join(""),T=D.map(t=>`<tr>\n      <td><strong style="color:#1B3A6B">${escapeHtml(t.emp)}</strong></td>\n      ${state.departments.map(e=>`<td style="color:${deptColor(e.name)};font-weight:700">${fmtHM(t.byDept[e.name]||0)}</td>`).join("")}\n      <td><strong style="color:#1B3A6B">${fmtHM(t.hours)}</strong></td>\n      <td style="color:#E65100;font-weight:600">${fmtHM(t.ot)}</td>\n      <td style="color:#2E7D32;font-weight:600">${fmtDays(t.travelDays)}</td>\n      <td style="color:#6A1B9A;font-weight:600">${fmtMoney(t.perDiem)}</td>\n      <td style="color:#2E7D32;font-weight:600">${fmtMoney(t.pdReceived||0)}</td>\n      <td style="color:${(t.pdPending||0)>0?"#C62828":"#888"};font-weight:600">${fmtMoney(t.pdPending||0)}</td>\n      <td style="color:#C62828;font-weight:600">${fmtDays(t.leaveDays)}</td>\n    </tr>`).join(""),B=isEmployee()?"":`<tr class="grand">\n      <td>GRAND TOTAL</td>\n      ${state.departments.map(t=>`<td>${fmtHM(D.reduce((e,o)=>e+(o.byDept[t.name]||0),0))}</td>`).join("")}\n      <td>${fmtHM(m)}</td><td>${fmtHM(f)}</td><td>${fmtDays(y)}</td><td>${fmtMoney(x)}</td><td>${fmtMoney(b)}</td><td>${fmtMoney(v)}</td><td>${fmtDays($)}</td>\n    </tr>`,A=k.map((t,e)=>{const o=H[e%H.length],r=F>0?(t.hours/F*100).toFixed(1):"0.0";return`<div class="dept-card" style="border-left-color:${o}">\n        <div class="dept-row"><span class="dept-name" style="color:${o}">${escapeHtml(t.name)}</span>\n          <span class="dept-val" style="color:${o}">${fmtHM(t.hours)}</span></div>\n        <div class="dept-sub">${t.count} session${1===t.count?"":"s"} · ${t.emps} employee${1===t.emps?"":"s"}${t.ot?` · ${fmtHM(t.ot)} OT`:""} · ${r}% of hours</div>\n        <div class="bar"><div class="bar-fill" style="background:${o};width:${r}%"></div></div>\n      </div>`}).join(""),M=k.map(t=>`<tr>\n      <td><strong style="color:#1B3A6B">${escapeHtml(t.name)}</strong></td>\n      <td style="text-align:right">${t.count}</td>\n      <td style="text-align:right">${t.emps}</td>\n      <td style="text-align:right;font-weight:700">${fmtHM(t.hours)}</td>\n      <td style="text-align:right;color:#E65100;font-weight:600">${t.ot?fmtHM(t.ot):"—"}</td>\n      <td style="text-align:right;color:#6B7B8F">${F>0?(t.hours/F*100).toFixed(1):"0.0"}%</td>\n    </tr>`).join(""),L=P.map(t=>`<tr>\n      <td><strong style="color:#1B3A6B">${escapeHtml(t.code)}</strong></td>\n      <td style="font-size:9px;color:#6B7B8F">${t.projects.length?t.projects.map(t=>escapeHtml(t)).join(" · "):"—"}${t.work.length?`<div style="color:#1B3A6B;margin-top:2px">Work: ${t.work.map(t=>escapeHtml(t)).join(" · ")}</div>`:""}</td>\n      <td style="text-align:right">${t.count}</td>\n      <td style="text-align:right;font-weight:700">${fmtHM(t.hours)}</td>\n      <td style="text-align:right;color:#6B7B8F">${C>0?(t.hours/C*100).toFixed(1):"0.0"}%</td>\n    </tr>`).join(""),z=`${t.from||"Start"} → ${t.to||"Today"}${t.project?" · Project: "+t.project:""}`,N=`<div class="kr">\n      <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(m)}</div><div class="ks">${p.length} sessions</div></div>\n      <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(f)}</div><div class="ks">${c.length} entries</div></div>\n      <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(y)}</div><div class="ks">${h.length} trips</div></div>\n      <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(x)}</div><div class="ks">✓ ${fmtMoney(b)} received · ⏳ ${fmtMoney(v)} not received</div></div>\n      <div class="kc krd"><div class="kl">Leave Days</div><div class="kv">${fmtDays($)}</div><div class="ks">${g.length} entries</div></div>\n    </div>`,O=(()=>{let t=0;return()=>String(++t).padStart(2,"0")})(),I=chargeTableHTML(c,h,{byEmp:a.length>1,project:e}),X=`\n      <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n        📄 Choose <strong>"Save as PDF"</strong> in the print dialog\n        <br><br><button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n        <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n      </div>\n      <div class="ksec"><span class="kbad">${O()}</span><h3>Executive Summary</h3></div>\n      ${N}\n      <div class="ksec"><span class="kbad">${O()}</span><h3>Department Performance</h3></div>\n      ${R||'<div class="empty">No departments configured</div>'}\n      ${isEmployee()?"":`<div class="ksec"><span class="kbad">${O()}</span><h3>Employee Breakdown</h3></div>\n      <table><thead><tr><th>Employee</th>${j}<th>Total</th><th>OT</th><th>Travel</th><th>Per Diem</th><th>✓ Received</th><th>⏳ Not received</th><th>Leave</th></tr></thead>\n      <tbody>${T}</tbody><tfoot>${B}</tfoot></table>`}\n\n      ${k.length?`<div class="ksec"><span class="kbad">${O()}</span><h3>Project Breakdown</h3></div>\n      <div class="grid2">${A}</div>\n      <table><thead><tr><th>Project</th><th style="text-align:right">Sessions</th><th style="text-align:right">People</th>\n        <th style="text-align:right">Hours</th><th style="text-align:right">Overtime</th><th style="text-align:right">Share</th></tr></thead>\n      <tbody>${M}</tbody>\n      <tfoot><tr><td>TOTAL</td><td style="text-align:right">${p.length}</td><td style="text-align:right">—</td>\n        <td style="text-align:right">${fmtHM(F)}</td><td style="text-align:right">${fmtHM(f)}</td>\n        <td style="text-align:right">100%</td></tr></tfoot></table>`:""}\n\n      ${P.length?`<div class="ksec"><span class="kbad">${O()}</span><h3>Project Code Breakdown</h3></div>\n      <p style="font-size:9.5px;color:#6B7B8F;line-height:1.7;margin:0 0 6px">\n        Hours grouped by the code recorded on each entry — the reference the work is charged against.\n        Entries carrying no code are listed last, so these figures still reconcile with the summary above.</p>\n      <table><thead><tr><th>Code</th><th>Projects</th><th style="text-align:right">Sessions</th>\n        <th style="text-align:right">Hours</th><th style="text-align:right">Share</th></tr></thead>\n      <tbody>${L}</tbody>\n      <tfoot><tr><td>TOTAL</td><td></td><td style="text-align:right">${p.length}</td>\n        <td style="text-align:right">${fmtHM(C)}</td><td style="text-align:right">100%</td></tr></tfoot></table>`:""}\n      ${I?`<div class="ksec"><span class="kbad">${O()}</span><h3>Charged to — Project › Code</h3></div>\n      ${I}`:""}\n      ${reportSignoffHTML()}\n      <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF("PERIOD_REPORT",z,X),toast("PDF export ready!")}catch(t){console.error(t),toast("PDF export failed: "+t.message)}}async function exportExcel(){if(await needLib("XLSX","Excel export")){if("undefined"==typeof XLSX)return toast("Excel library not loaded");try{const t="function"==typeof getPeriod?getPeriod():"Report",e=t.replace(/[^a-z0-9]+/gi,"_"),o="function"==typeof window.todayStr?window.todayStr():(new Date).toISOString().split("T")[0],r=await generateRefNo("EXCEL_HR"),s=XLSX.utils.book_new(),i=summary(),tot=t=>i.reduce((e,o)=>e+o[t],0),a={navy:"1B3A6B",navyLight:"2E5FA3",gold:"C9A84C",goldDark:"B58E2E",green:"2E7D32",greenBg:"E8F2E8",orange:"E65100",orangeBg:"FCEAE0",purple:"6A1B9A",purpleBg:"F0E8F7",yellow:"FFF2CC",yellowText:"7F6000",bgAlt:"F5F8FC",lineGray:"D6E4F0",white:"FFFFFF",textDark:"1A1A2E"},l={font:{bold:!0,sz:18,color:{rgb:a.gold},name:"Calibri"},fill:{fgColor:{rgb:a.navy}},alignment:{horizontal:"center",vertical:"center"},border:{top:{style:"medium",color:{rgb:a.gold}},bottom:{style:"medium",color:{rgb:a.gold}}}},d={font:{italic:!0,sz:10,color:{rgb:"6B7B8F"}},alignment:{horizontal:"center"}},p={font:{bold:!0,sz:11,color:{rgb:a.white},name:"Calibri"},fill:{fgColor:{rgb:a.navy}},alignment:{horizontal:"center",vertical:"center"},border:{top:{style:"thin",color:{rgb:a.navy}},bottom:{style:"thin",color:{rgb:a.gold}},left:{style:"thin",color:{rgb:a.navy}},right:{style:"thin",color:{rgb:a.navy}}}},cellStyle=(t=!1)=>({font:{sz:10,color:{rgb:a.textDark}},fill:{fgColor:{rgb:t?a.bgAlt:a.white}},alignment:{vertical:"center"},border:{top:{style:"thin",color:{rgb:a.lineGray}},bottom:{style:"thin",color:{rgb:a.lineGray}},left:{style:"thin",color:{rgb:a.lineGray}},right:{style:"thin",color:{rgb:a.lineGray}}}}),numStyle=(t=!1)=>({...cellStyle(t),font:{sz:10,bold:!0,color:{rgb:a.textDark}},alignment:{horizontal:"right",vertical:"center"}}),empNameStyle=(t=!1)=>({...cellStyle(t),font:{bold:!0,sz:10,color:{rgb:a.navy}}}),deptStyle=(t,e=!1)=>({...cellStyle(e),font:{bold:!0,sz:10,color:{rgb:t.replace("#","")}},alignment:{horizontal:"center",vertical:"center"}}),c={font:{bold:!0,sz:11,color:{rgb:a.navy}},fill:{fgColor:{rgb:"BDD7EE"}},alignment:{vertical:"center"},border:{top:{style:"medium",color:{rgb:a.navy}},bottom:{style:"medium",color:{rgb:a.navy}}}},setCell=(t,e,o,r)=>{t[e]={v:o,t:"number"==typeof o?"n":"s",s:r}},setMerge=(t,e)=>{t["!merges"]=t["!merges"]||[],t["!merges"].push(e)},h={},g=state.departments,m=6+g.length,f=XLSX.utils.encode_col(m-1);setCell(h,"A1",`EJAF TECHNOLOGY — Girêk  |  Ref: ${r}`,l),setMerge(h,{s:{r:0,c:0},e:{r:0,c:m-1}}),setCell(h,"A2",`Period: ${t}  |  Ref: ${r}  |  Generated: ${(new Date).toLocaleString("en-GB")}  |  By: ${state.profile.name||state.profile.email}`,d),setMerge(h,{s:{r:1,c:0},e:{r:1,c:m-1}}),h["!rows"]=[{hpt:28},{hpt:18},{hpt:8},{hpt:22}],setCell(h,"A4","Employee",p),g.forEach((t,e)=>{const o=XLSX.utils.encode_col(1+e);setCell(h,`${o}4`,t.name,{...p,fill:{fgColor:{rgb:deptColor(t.name).replace("#","")}}})});const y=XLSX.utils.encode_col(1+g.length),x=XLSX.utils.encode_col(2+g.length),u=XLSX.utils.encode_col(3+g.length),b=XLSX.utils.encode_col(4+g.length),v=XLSX.utils.encode_col(5+g.length);if(setCell(h,`${y}4`,"Total Hrs",p),setCell(h,`${x}4`,"OT Hrs",p),setCell(h,`${u}4`,"Travel Days",p),setCell(h,`${b}4`,"Per Diem (IQD)",p),setCell(h,`${v}4`,"Leave Days",{...p,fill:{fgColor:{rgb:"C62828"}}}),i.forEach((t,e)=>{const o=5+e,r=e%2==1;setCell(h,`A${o}`,t.emp,empNameStyle(r)),g.forEach((e,s)=>{const i=XLSX.utils.encode_col(1+s),a=t.byDept[e.name]||0;setCell(h,`${i}${o}`,fmtHM(a),deptStyle(deptColor(e.name),r))}),setCell(h,`${y}${o}`,fmtHM(t.total),{...numStyle(r),font:{bold:!0,sz:11,color:{rgb:a.navy}}}),setCell(h,`${x}${o}`,fmtHM(t.ot),numStyle(r)),setCell(h,`${u}${o}`,t.tDays||0,numStyle(r)),setCell(h,`${b}${o}`,t.pd||0,{...numStyle(r),numFmt:"#,##0"}),setCell(h,`${v}${o}`,Math.round(100*(t.leaveDays||0))/100,{...numStyle(r),font:{bold:!0,sz:11,color:{rgb:"C62828"}}})}),!isEmployee()){const t=5+i.length;setCell(h,`A${t}`,"GRAND TOTAL",c),g.forEach((e,o)=>{const r=XLSX.utils.encode_col(1+o),s=i.reduce((t,o)=>t+(o.byDept[e.name]||0),0);setCell(h,`${r}${t}`,fmtHM(s),{...c,alignment:{horizontal:"center"}})}),setCell(h,`${y}${t}`,fmtHM(tot("total")),{...c,alignment:{horizontal:"right"}}),setCell(h,`${x}${t}`,fmtHM(tot("ot")),{...c,alignment:{horizontal:"right"}}),setCell(h,`${u}${t}`,tot("tDays"),{...c,alignment:{horizontal:"right"}}),setCell(h,`${b}${t}`,tot("pd"),{...c,alignment:{horizontal:"right"},numFmt:"#,##0"}),setCell(h,`${v}${t}`,i.reduce((t,e)=>t+(e.leaveDays||0),0),{...c,alignment:{horizontal:"right"}})}const $=isEmployee()?4+i.length:5+i.length;h["!ref"]=`A1:${f}${$}`,h["!cols"]=[{wch:24},...g.map(()=>({wch:13})),{wch:11},{wch:10},{wch:11},{wch:14},{wch:11}],XLSX.utils.book_append_sheet(s,h,"Summary");const buildDetailSheet=(t,e,o,r)=>{const s={},i=e.length,l=XLSX.utils.encode_col(i-1);return setCell(s,"A1",t.toUpperCase(),{font:{bold:!0,sz:14,color:{rgb:a.white}},fill:{fgColor:{rgb:r.replace("#","")}},alignment:{horizontal:"center",vertical:"center"}}),setMerge(s,{s:{r:0,c:0},e:{r:0,c:i-1}}),e.forEach((t,e)=>{const o=XLSX.utils.encode_col(e);setCell(s,`${o}2`,t,p)}),o.forEach((t,e)=>{const o=3+e,r=e%2==1;t.forEach((t,e)=>{const i=XLSX.utils.encode_col(e);setCell(s,`${i}${o}`,t,"number"==typeof t?numStyle(r):cellStyle(r))})}),s["!ref"]=`A1:${l}${Math.max(2,2+o.length)}`,s["!rows"]=[{hpt:24},{hpt:20}],s["!girek"]={head:1,last:1+o.length},s},w=applyReportFilters(isHR()?state.daily:state.daily.filter(t=>t.employee===state.profile.employeeName)),D=buildDetailSheet("Daily Work Log",["Date","Employee","Project","Project Code","Department","Location","Start","End","Duration","Notes"],w.map(t=>[t.date||"",t.employee||"",t.project||"",t.projectCode||"",t.dept||"",t.location||"",t.start||"",t.end||"",fmtHM(t.duration),t.notes||""]),"#"+a.navy);D["!cols"]=[{wch:12},{wch:22},{wch:26},{wch:20},{wch:14},{wch:16},{wch:8},{wch:8},{wch:11},{wch:30}],XLSX.utils.book_append_sheet(s,D,"Daily Work");const E=applyReportFilters(isHR()?state.overtime:state.overtime.filter(t=>t.employee===state.profile.employeeName)),k=buildDetailSheet("Overtime Log",["Employee","Date","Day","Start","End","OT Hours","Project","Project Code","Department","Location","Notes"],E.map(t=>[t.employee||"",t.date||"",otDayText(t)||t.day||"",t.start||"",t.end||"",fmtHM(t.hours),t.project||"",recCodeText(t),t.dept||"",t.location||"",t.notes||""]),"#"+a.orange);k["!cols"]=[{wch:22},{wch:12},{wch:26},{wch:8},{wch:8},{wch:11},{wch:26},{wch:20},{wch:14},{wch:14},{wch:30}],XLSX.utils.book_append_sheet(s,k,"Overtime");{const t=otByDayRows([...new Set(E.map(t=>t.employee).filter(Boolean))].sort(),rowsByEmployee(E));if(t.rows.length){const e=otRatesDiffer()||1!==otMultFor("work"),o=["Employee","Working days","Weekends","Holidays","Total"].concat(e?["Paid hours"]:[]),_row=t=>[t.employee||"TOTAL",fmtHM(t.work),fmtHM(t.weekend),fmtHM(t.holiday),fmtHM(t.total)].concat(e?[fmtHM(t.paid)]:[]),r=buildDetailSheet("Overtime by kind of day",o,t.rows.map(_row).concat(t.rows.length>1?[_row({...t.tot,employee:"TOTAL"})]:[]),"#"+a.orange);r["!cols"]=[{wch:24},{wch:14},{wch:12},{wch:12},{wch:10},{wch:12}],XLSX.utils.book_append_sheet(s,r,"OT by day")}}{const t=empChangeRows(i.map(t=>t.emp));if(t.parts.length||t.left.length){const e=empChangeCols(t),o=["Employee","Type","From","To"].concat(e.map(t=>"pd"===t.k?"Per diem (IQD)":t.lb)),r=buildDetailSheet("Employment changes",o,t.parts.map(t=>[t.employee,EMP_TYPE_LB[t.type],t.from||"",t.to||""].concat(e.map(e=>t[e.k]>0?e.f(t[e.k]):""))).concat(t.left.map(t=>[t.employee,"Last working day",t.date,""].concat(e.map(()=>"")))),"#"+a.navy);r["!cols"]=[{wch:24},{wch:18},{wch:12},{wch:12}].concat(e.map(()=>({wch:13}))),XLSX.utils.book_append_sheet(s,r,"Employment")}}if("function"==typeof evPeriodDone){const t=evPeriodDone(i.map(t=>t.emp));if(t.length){const e=buildDetailSheet("Performance evaluations",EV_SHEET_HEAD,evSheetRows(t),"#"+a.gold);e["!cols"]=[{wch:24},{wch:30},{wch:12},{wch:12},{wch:20},{wch:22},{wch:9},{wch:13},{wch:11},{wch:9},{wch:22},{wch:12}],XLSX.utils.book_append_sheet(s,e,"Evaluations")}}const F=applyReportFilters(isHR()?state.travel:state.travel.filter(t=>t.employee===state.profile.employeeName)),_=buildDetailSheet("Travel Log",["Employee","From","To","Days","Project","Project Code","Department","Location","Per Diem (IQD)","Per Diem Status","Notes"],F.map(t=>[t.employee||"",t.date||"",trEnd(t),t.days||0,t.project||"",recCodeText(t),t.dept||"",t.location||"",t.perDiem||0,"received"===(t.perDiemStatus||"received")?"Received":"Not Received",t.notes||""]),"#"+a.green);_["!cols"]=[{wch:22},{wch:12},{wch:12},{wch:8},{wch:26},{wch:20},{wch:14},{wch:14},{wch:16},{wch:16},{wch:30}],XLSX.utils.book_append_sheet(s,_,"Travel");const P=codeColWanted([...E,...F])?chargeRows(E,F,{byEmp:!0,project:state.globalProjectFilter||""}):[];if(P.length){const t=P.map(t=>[t.project||"—",t.code||"(no code)",t.employee||"",fmtHM(t.otHours),Math.round(100*t.otHours)/100,daysNum(t.trDays),Math.round(t.perDiem)]),e=buildDetailSheet("Charged to — Project › Code",["Project","Project Code","Employee","Overtime","OT Hours (decimal)","Travel Days","Per Diem (IQD)"],t,"#"+a.orange),o=3+t.length,r=P.reduce((t,e)=>t+e.otHours,0),i=P.reduce((t,e)=>t+e.trDays,0),l=P.reduce((t,e)=>t+e.perDiem,0);["TOTAL","","",fmtHM(r),Math.round(100*r)/100,daysNum(i),Math.round(l)].forEach((t,r)=>setCell(e,`${XLSX.utils.encode_col(r)}${o}`,t,r>=3?{...c,alignment:{horizontal:"right",vertical:"center"}}:c)),t.forEach((t,o)=>{[4,6].forEach(t=>{const r=`${XLSX.utils.encode_col(t)}${3+o}`;e[r]&&(e[r].z=6===t?"#,##0":"0.00")})}),[4].forEach(t=>{const r=`${XLSX.utils.encode_col(t)}${o}`;e[r]&&(e[r].z="0.00")});{const t=`G${o}`;e[t]&&(e[t].z="#,##0")}e["!ref"]=`A1:G${o}`,e["!cols"]=[{wch:26},{wch:22},{wch:22},{wch:11},{wch:12},{wch:11},{wch:16}],_chargeCostCols(e,P,{col:7,setCell,headerStyle:p,numStyle,cellStyle,totalRowStyle:c}),XLSX.utils.book_append_sheet(s,e,"Charged to")}const C=applyReportFilters(isHR()?state.leaves:state.leaves.filter(t=>t.employee===state.profile.employeeName),"from"),H=buildDetailSheet("Leaves Log",["Employee","Type","From","To","Days","Notes"],C.map(t=>{const e="function"==typeof leaveTypeInfo?leaveTypeInfo(t.type):{label:t.type||""};return[t.employee||"",e.label||t.type||"",t.from||"",t.to||"","function"==typeof computeLeaveAmount?daysNum(computeLeaveAmount(t).days):t.days||0,t.notes||""]}),"#C62828");if(H["!cols"]=[{wch:22},{wch:18},{wch:12},{wch:12},{wch:8},{wch:30}],XLSX.utils.book_append_sheet(s,H,"Leaves"),isHR()&&state.departments.length){const t={};setCell(t,"A1","DEPARTMENTS",{...l,fill:{fgColor:{rgb:a.purple}}}),setMerge(t,{s:{r:0,c:0},e:{r:0,c:3}}),setCell(t,"A2","Department Name",p),setCell(t,"B2","Color",p),setCell(t,"C2","Projects",p),setCell(t,"D2","Total Hours",p),state.departments.forEach((e,o)=>{const r=3+o,s=o%2==1,i=state.projects.filter(t=>t.dept===e.name).length,a=filterByPeriod(state.daily).filter(t=>t.dept===e.name).reduce((t,e)=>t+Number(e.duration||0),0);setCell(t,`A${r}`,e.name,{...empNameStyle(s),font:{bold:!0,sz:11,color:{rgb:deptColor(e.name).replace("#","")}}}),setCell(t,`B${r}`,"",{...cellStyle(s),fill:{fgColor:{rgb:deptColor(e.name).replace("#","")}}}),setCell(t,`C${r}`,i,numStyle(s)),setCell(t,`D${r}`,fmtHM(a),numStyle(s))}),t["!ref"]=`A1:D${2+state.departments.length}`,t["!cols"]=[{wch:24},{wch:12},{wch:12},{wch:14}],t["!rows"]=[{hpt:24},{hpt:20}],XLSX.utils.book_append_sheet(s,t,"Departments")}if(isHR()&&state.projects.length){const t={};setCell(t,"A1","PROJECTS",{...l,fill:{fgColor:{rgb:a.navyLight}}}),setMerge(t,{s:{r:0,c:0},e:{r:0,c:1}}),setCell(t,"A2","Project Name",p),setCell(t,"B2","Department",p),state.projects.forEach((e,o)=>{const r=3+o,s=o%2==1,i=state.departments.find(t=>t.name===e.dept),a=deptColor(i?i.name:"");setCell(t,`A${r}`,e.name,cellStyle(s)),setCell(t,`B${r}`,e.dept,deptStyle(a,s))}),t["!ref"]=`A1:B${2+state.projects.length}`,t["!cols"]=[{wch:32},{wch:18}],t["!rows"]=[{hpt:24},{hpt:20}],XLSX.utils.book_append_sheet(s,t,"Projects")}xlSave(s,`OpsDeptTrack_${e}_${o}.xlsx`),toast("Excel exported with full formatting ✓")}catch(t){console.error(t),toast("Export failed: "+t.message)}}}async function exportDashboardPDF(){try{const t="function"==typeof getPeriod?getPeriod():"Report",e=summary(),o=e.reduce((t,e)=>t+e.total,0),r=e.reduce((t,e)=>t+e.ot,0),s=e.reduce((t,e)=>t+e.tDays,0),i=e.reduce((t,e)=>t+e.pd,0),a=((new Date).toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"}),["#1B5E9B","#C9A84C","#2E7D32","#E65100","#6A1B9A","#3949AB","#00897B","#D81B60"]);let l='<div style="text-align:center;color:#6B7B8F;padding:30px">No data</div>';if(o>0){const t=80,r=100,s=100;let i=-Math.PI/2;l=`<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">\n        ${e.filter(t=>t.total>0).map((e,l)=>{const d=e.total/o*Math.PI*2,p=r+t*Math.cos(i),c=s+t*Math.sin(i);i+=d;const h=r+t*Math.cos(i),g=s+t*Math.sin(i),m=d>Math.PI?1:0;return`<path d="M ${r} ${s} L ${p} ${c} A ${t} ${t} 0 ${m} 1 ${h} ${g} Z" fill="${a[l%a.length]}" stroke="white" stroke-width="2"/>`}).join("")}\n        <circle cx="${r}" cy="${s}" r="48" fill="white"/>\n        <text x="100" y="95" text-anchor="middle" font-family="Georgia,serif" font-size="20" fill="#1B3A6B" font-weight="700">${fmtHM(o)}</text>\n        <text x="100" y="115" text-anchor="middle" font-family="Arial" font-size="9" fill="#6B7B8F" letter-spacing="1">TOTAL HOURS</text>\n      </svg>`}const d=e.map((t,e)=>{const r=a[e%a.length],s=o>0?(t.total/o*100).toFixed(1):"0.0";return`<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#F8FAFD;border-radius:8px;font-size:12px;margin-bottom:4px">\n        <span style="width:14px;height:14px;border-radius:4px;background:${r};display:inline-block"></span>\n        <span style="flex:1;font-weight:600;color:#1B3A6B">${escapeHtml(t.emp)}</span>\n        <span style="font-weight:700">${fmtHM(t.total)}</span>\n        <span style="color:#6B7B8F;font-weight:600;min-width:46px;text-align:right">${s}%</span>\n      </div>`}).join(""),p=state.departments.map(t=>{const o=e.reduce((e,o)=>e+(o.byDept[t.name]||0),0),r=Math.max(...e.map(e=>e.byDept[t.name]||0),.01),s=e.map(e=>{const s=e.byDept[t.name]||0,i=o>0?(s/o*100).toFixed(1):"0.0",a=(s/r*100).toFixed(1);return`<div style="padding:6px 12px;border-bottom:1px solid #E0E8F0;font-size:11px">\n          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">\n            <span style="font-weight:600;color:#1B3A6B">${escapeHtml(e.emp)}</span>\n            <div>\n              <span style="font-weight:700;font-variant-numeric:tabular-nums">${fmtHM(s)}</span>\n              <span style="color:#6B7B8F;margin-left:8px;font-size:10px">${i}%</span>\n            </div>\n          </div>\n          <div style="height:3px;background:#E0E8F0;border-radius:4px;overflow:hidden">\n            <div style="height:100%;background:${deptColor(t.name)};width:${a}%"></div>\n          </div>\n        </div>`}).join("");return`<div style="border:1px solid #D6E4F0;border-radius:10px;overflow:hidden;margin-bottom:14px;page-break-inside:avoid">\n        <div style="background:linear-gradient(135deg,${deptColor(t.name)},${deptColor(t.name)}DD);color:white;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">\n          <h3 style="margin:0;font-size:13px;font-weight:700;text-transform:uppercase">${escapeHtml(t.name)}</h3>\n          <span style="font-family:Georgia,serif;font-size:18px;font-weight:700">${fmtHM(o)}</span>\n        </div>\n        <div style="background:#FFFFFF">${s}</div>\n      </div>`}).join(""),c=e.reduce((t,e)=>t+(e.leaveDays||0),0),h=["#03308B","#C9A84C","#2E7D32","#E65100","#6A1B9A","#00897B","#3949AB","#D81B60"],g=state.daily||[],m=(state.projects||[]).filter(t=>String(t.name||"").trim()).map(t=>{const e=String(t.name).trim(),o=g.filter(t=>String(t.project||"").trim()===e),r=o.reduce((t,e)=>t+Number(e.duration||0),0),s=Number(t.estimatedHours||0),i=s>0?Math.round(r/s*100):null,a=o.reduce((t,e)=>String(e.date||"")>t?String(e.date||""):t,""),l=(state.incidents||[]).filter(t=>String(t.project||"").trim()===e&&!["Resolved","Closed"].includes(t.status||"Open")).length,d=(state.pmSchedules||[]).filter(t=>String(t.project||"").trim()===e&&!1!==t.active),p=d.filter(t=>("function"==typeof pmDaysLeft?pmDaysLeft(t):0)<0).length;return{name:e,logged:r,est:s,pct:i,last:a,openInc:l,pms:d.length,overdue:p,people:new Set(o.map(t=>t.employee)).size}}).sort((t,e)=>e.logged-t.logged),f=m.map((t,e)=>{const o=h[e%h.length],r=null!==t.pct&&t.pct>100,s=null===t.pct?0:Math.min(t.pct,100),i=r?"#C62828":o;return`<div class="dept-card" style="border-left-color:${i}">\n        <div class="dept-row"><span class="dept-name" style="color:${i}">${escapeHtml(t.name)}</span>\n          <span class="dept-val" style="color:${i}">${null===t.pct?fmtHM(t.logged):t.pct+"%"}</span></div>\n        <div class="dept-sub">\n          ${fmtHM(t.logged)} logged${t.est>0?` of ${fmtHM(t.est)} estimated`:" · no estimate set"} · ${t.people} ${1===t.people?"person":"people"}\n          ${t.last?` · last entry ${escapeHtml(t.last)}`:" · no entries yet"}\n          ${t.openInc?`<br><span style="color:#C62828;font-weight:700">${t.openInc} open incident${t.openInc>1?"s":""}</span>`:""}\n          ${t.overdue?`${t.openInc?" · ":"<br>"}<span style="color:#E65100;font-weight:700">${t.overdue} maintenance overdue</span>`:""}\n          ${r?`<br><span style="color:#C62828;font-weight:700">Over the estimate by ${fmtHM(t.logged-t.est)}</span>`:""}\n        </div>\n        ${t.est>0?`<div class="bar"><div class="bar-fill" style="background:${i};width:${s}%"></div></div>`:""}\n      </div>`}).join(""),y=m.map(t=>`<tr>\n      <td><strong style="color:#1B3A6B">${escapeHtml(t.name)}</strong></td>\n      <td style="text-align:right;font-weight:700">${fmtHM(t.logged)}</td>\n      <td style="text-align:right">${t.est>0?fmtHM(t.est):"—"}</td>\n      <td style="text-align:right;font-weight:700;color:${null!==t.pct&&t.pct>100?"#C62828":"#2E7D32"}">${null===t.pct?"—":t.pct+"%"}</td>\n      <td style="text-align:right">${t.people}</td>\n      <td style="text-align:right;color:${t.openInc?"#C62828":"#6B7B8F"};font-weight:${t.openInc?"700":"400"}">${t.openInc||"—"}</td>\n      <td style="text-align:right;color:${t.overdue?"#E65100":"#6B7B8F"};font-weight:${t.overdue?"700":"400"}">${t.overdue||"—"}</td>\n      <td style="text-align:right;font-size:9px;color:#6B7B8F">${t.last?escapeHtml(t.last):"—"}</td>\n    </tr>`).join(""),x=(DATA_COLORS.hours,DATA_COLORS.hours,fmtHM(o),applyReportFilters(state.daily).length,DATA_COLORS.ot,DATA_COLORS.ot,fmtHM(r),applyReportFilters(state.overtime).length,DATA_COLORS.travel,DATA_COLORS.travel,applyReportFilters(state.travel).length,DATA_COLORS.perdiem,DATA_COLORS.perdiem,fmtMoney(i),DATA_COLORS.leave,DATA_COLORS.leave,applyReportFilters(state.leaves,"from").length,e.reduce((t,e)=>t+(e.leaveDays||0),0)),u=(()=>{let t=0;return()=>String(++t).padStart(2,"0")})(),b=`\n      <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n        📄 Choose <strong>"Save as PDF"</strong> in the print dialog\n        <br><br><button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n        <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n      </div>\n      <div class="ksec"><span class="kbad">${u()}</span><h3>Executive Summary</h3></div>\n      <div class="kr">\n        <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(o)}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>\n        <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(r)}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>\n        <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${s}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>\n        <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(i)}</div><div class="ks">IQD total</div></div>\n        <div class="kc krd"><div class="kl">Leave Days</div><div class="kv">${fmtDays(x)}</div><div class="ks">${applyReportFilters(state.leaves,"from").length} entries</div></div>\n      </div>\n      ${isEmployee()?"":`<div class="ksec"><span class="kbad">${u()}</span><h3>Employee Hours Distribution</h3></div>\n      <div style="display:flex;align-items:center;gap:20px;margin:10px 0">\n        ${l}\n        <div style="flex:1">${d}</div>\n      </div>`}\n      <div class="ksec"><span class="kbad">${u()}</span><h3>Department Performance</h3></div>\n      ${p||'<div class="empty">No departments configured</div>'}\n\n      ${m.length?`<div class="ksec"><span class="kbad">${u()}</span><h3>Project Health</h3></div>\n      <p style="font-size:9.5px;color:#6B7B8F;line-height:1.7;margin:0 0 6px">\n        Hours logged against each project measured on its estimate, with open incidents and overdue\n        maintenance alongside. A figure above 100% means the project has passed its estimated hours.</p>\n      <div class="grid2">${f}</div>\n      <table><thead><tr><th>Project</th><th style="text-align:right">Logged</th><th style="text-align:right">Estimated</th>\n        <th style="text-align:right">Used</th><th style="text-align:right">People</th>\n        <th style="text-align:right">Incidents</th><th style="text-align:right">PM overdue</th>\n        <th style="text-align:right">Last entry</th></tr></thead>\n      <tbody>${y}</tbody></table>`:""}\n      <script>window.onload=function(){setTimeout(function(){window.print();},600);};<\/script>`;await openReportPDF("DASHBOARD",t,b),toast("PDF export ready!")}catch(t){console.error(t),toast("PDF export failed: "+t.message)}}function _rptPhotoGrid(t,e){return t&&t.length?`<div class="ksec"><span class="kbad">📷</span><h3>${e} (${t.length})</h3></div>\n    <div style="display:flex;flex-wrap:wrap;gap:10px">\n      ${t.map((t,e)=>`<div style="page-break-inside:avoid"><img src="${t.data}" style="width:230px;max-height:190px;object-fit:cover;border:1px solid #ccc;border-radius:6px"><div style="font-size:9px;color:#888;text-align:center">Photo ${e+1}</div></div>`).join("")}\n    </div>`:""}window._chargeCostCols=_chargeCostCols,window.exportFilteredExcel=exportFilteredExcel,window.exportFilteredPDF=exportFilteredPDF,window.exportExcel=exportExcel,window.exportDashboardPDF=exportDashboardPDF;const _rptBadge=(t,e,o)=>`<span style="background:${e};color:${o};padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(t||"—")}</span>`;async function _generatePMManual(){const t=window._pmMan,e=(window._pmManItems||[]).filter(t=>(t.text||"").trim());if(!t.project.trim())return toast("⚠ Project name is required");const o=`\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>\n      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n    </div>\n    <div class="ksec"><span class="kbad">01</span><h3>Summary — ${escapeHtml(t.project)}${t.system?` · ${escapeHtml(t.system)}`:""}</h3></div>\n    <div class="kr">\n      <div class="kc kb"><div class="kl">Project</div><div class="kv" style="font-size:14px">${escapeHtml(t.project)}</div><div class="ks">${escapeHtml(t.system||"—")}</div></div>\n      <div class="kc kg"><div class="kl">Works Performed</div><div class="kv">${e.length}</div><div class="ks">maintenance items</div></div>\n      <div class="kc ko"><div class="kl">Period</div><div class="kv" style="font-size:13px">${t.from||"—"}</div><div class="ks">→ ${t.to||"—"}</div></div>\n    </div>\n    ${e.length?`<div class="ksec"><span class="kbad">02</span><h3>Maintenance Works</h3></div>\n    <table><thead><tr><th>Date</th><th>Work performed</th><th>By</th></tr></thead>\n    <tbody>${e.map(t=>`<tr><td style="white-space:nowrap">${t.date?fmtDate(t.date):"—"}</td><td>${escapeHtml(t.text)}</td><td>${escapeHtml(t.by||"—")}</td></tr>`).join("")}</tbody></table>`:""}\n    ${rptFilled(t.desc)?`<div class="ksec"><span class="kbad">03</span><h3>Description</h3></div>\n    <div style="font-size:12px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(t.desc,{dash:!1}):`<div style="white-space:pre-wrap">${escapeHtml(t.desc.trim())}</div>`}</div>`:""}\n    ${_rptPhotoGrid(window._pmRptPhotos,"Maintenance Photos")}\n    ${"function"==typeof _rptPlanSheets?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}\n    <script>setTimeout(()=>window.print(),500)<\/script>`,r=t.from||t.to?`${t.from||"start"} → ${t.to||"today"}`:"Manual";await openReportPDF("PREVENTIVE_MAINTENANCE",[r,t.project,t.system].filter(Boolean).join(" · "),o,{project:t.project||""}),toast("PM Report ready!")}async function _generateIncManual(){const t=window._incMan;if(!(t.title||"").trim())return toast("⚠ Title is required");const e={...t,deviceSerial:"",photos:window._incManPhotos,notes:""},o={Low:["#E8F5E9","#2E7D32"],Medium:["#FFF3E0","#E65100"],High:["#FDECEA","#C62828"],Critical:["#F3E5F5","#7B1FA2"]}[e.severity]||["#EEE","#555"],r={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]}[e.status]||["#EEE","#555"],cell=(t,e)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${t}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${e||"—"}</div></td>`,s=`\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>\n      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n    </div>\n    <div class="ksec"><span class="kbad">01</span><h3>Incident Overview</h3></div>\n    <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B;margin:4px 0 8px">${escapeHtml(e.title)}</div>\n    <div style="margin-bottom:10px">${_rptBadge(e.severity,o[0],o[1])} &nbsp; ${_rptBadge(e.status,r[0],r[1])}</div>\n    <table style="border-collapse:collapse;width:100%"><tbody>\n      <tr>${cell("Incident date",(e.date?fmtDate(e.date):"—")+(e.time?" · "+e.time:""))}${cell("Project",escapeHtml(e.project))}${cell("System",escapeHtml(e.system||"Whole project"))}</tr>\n      <tr>${cell("Area",escapeHtml(e.area))}${cell("Site",escapeHtml(e.site))}${cell("Device",escapeHtml(e.device||"—"))}</tr>\n      <tr>${cell("Work started",e.startDate?fmtDate(e.startDate):"")}${cell("Work finished",e.endDate?fmtDate(e.endDate):"—")}${cell("Reported by",escapeHtml(e.reportedBy||"—"))}</tr>\n    </tbody></table>\n    <div class="ksec"><span class="kbad">02</span><h3>Description</h3></div>\n    <div style="font-size:12px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(e.description):escapeHtml(e.description||"—")}</div>\n    <div class="ksec"><span class="kbad">03</span><h3>Action Taken</h3></div>\n    <div style="font-size:12px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(e.actionTaken):escapeHtml(e.actionTaken||"—")}</div>\n    ${_rptPhotoGrid(e.photos,"Incident Photos")}\n    <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF("INCIDENT",[e.date?fmtDate(e.date):"Manual",e.project,e.system].filter(Boolean).join(" · "),s,{project:e.project||""}),toast("Incident Report ready!")}function _fmInfoGrid(t){const cell=(t,e)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${t}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${e||"—"}</div></td>`;return`<table style="border-collapse:collapse;width:100%"><tbody>\n    <tr>${cell("Client",escapeHtml(t.client))}${cell("Project / Facility",escapeHtml(t.project))}${cell("Site / Room",escapeHtml(t.site))}</tr>\n    <tr>${cell("Date",t.date?fmtDate(t.date):"—")}${cell("System",escapeHtml(t.system))}${cell("Technician",escapeHtml(t.technician))}</tr>\n  </tbody></table>`}function _fmCylsTable(){const t=window._fmCyls.filter(t=>t.serial||t.type||t.gross);return t.length?`<table><thead><tr><th>#</th><th>Serial</th><th>Type</th><th>Cap. (L)</th><th>Tare (kg)</th><th>Gross (kg)</th><th>Net agent (kg)</th><th>Fill density (kg/L)</th><th>Press. @20°C (bar)</th><th>Hydro test</th><th>Result</th></tr></thead>\n  <tbody>${t.map((t,e)=>`<tr><td>${e+1}</td><td>${escapeHtml(t.serial||"—")}</td><td>${escapeHtml(t.type||"—")}</td><td>${t.capL||"—"}</td><td>${t.tare||"—"}</td><td>${t.gross||"—"}</td><td><strong>${_fmNet(t)||"—"}</strong></td><td>${_fmDens(t)||"—"}</td><td>${t.press||"—"}</td><td>${t.hydro?fmtDate(t.hydro):"—"}</td><td>${_rptBadge(t.result,"#E8F5E9","#2E7D32")}</td></tr>`).join("")}</tbody></table>`:""}window.generatePMReport=async function(){if("multi"===(window._pmRptMode||"records")&&"function"==typeof generatePmxReport)return generatePmxReport();if("manual"===(window._pmRptMode||"records"))return _generatePMManual();const t=window._pmRptProj||"",e=window._pmRptSys||"",o=window._pmRptFrom||"",r=window._pmRptTo||"";let s=(state.pmSchedules||[]).filter(t=>!1!==t.active);if(t&&(s=s.filter(e=>(e.project||"").trim()===t)),e&&(s=s.filter(t=>_pmSysOf(t)===e)),!s.length)return toast("No PM schedules match this scope");const i=[];s.forEach(t=>(t.history||[]).forEach(e=>{e.initial||o&&String(e.date)<o||r&&String(e.date)>r||i.push({s:t,h:e})})),i.sort((t,e)=>String(e.h.date).localeCompare(String(t.h.date)));const a=s.filter(t=>pmDaysLeft(t)<0),target=t=>{const e=_pmAreasOf(t),o=_pmSitesOf(t);return[t.project||"General",e.join(" + "),o.join(" + "),t.deviceSerial?"Device "+t.deviceSerial:""].filter(Boolean).join(" › ")},l=s.map(t=>{const e=pmDaysLeft(t);return`<tr><td><strong>${escapeHtml(t.title)}</strong></td><td style="font-size:10px">${escapeHtml(target(t))}</td><td>${(t=>{const e=_pmSysOf(t);return e?_rptBadge(e,"#E0F2F1","#00695C"):"—"})(t)}</td><td>${t.freqDays}d</td><td>${t.lastDone?fmtDate(t.lastDone):"—"}</td><td>${fmtDate(pmNextDue(t))}</td><td>${e<0?_rptBadge(Math.abs(e)+"d overdue","#FDECEA","#C62828"):e<=7?_rptBadge("due in "+e+"d","#FFF3E0","#E65100"):_rptBadge("on track","#E8F5E9","#2E7D32")}</td></tr>`}).join(""),d=i.map(({s:t,h:e})=>`<tr><td>${fmtDate(e.date)}</td><td><strong>${escapeHtml(t.title)}</strong></td><td style="font-size:10px">${escapeHtml(target(t))}</td><td>${escapeHtml(e.by||"—")}</td><td>${null!=e.sessions?e.sessions:"—"}</td></tr>`).join(""),p=`\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>\n      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n    </div>\n    <div class="ksec"><span class="kbad">01</span><h3>Summary${t?` — ${escapeHtml(t)}`:""}${e?` · ${escapeHtml(e)}`:""}</h3></div>\n    <div class="kr">\n      <div class="kc kb"><div class="kl">Schedules</div><div class="kv">${s.length}</div><div class="ks">active in scope</div></div>\n      <div class="kc kg"><div class="kl">Rounds Completed</div><div class="kv">${i.length}</div><div class="ks">in period</div></div>\n      <div class="kc ko"><div class="kl">Overdue</div><div class="kv">${a.length}</div><div class="ks">need attention</div></div>\n    </div>\n    <div class="ksec"><span class="kbad">02</span><h3>Maintenance Schedules</h3></div>\n    <table><thead><tr><th>Schedule</th><th>Target</th><th>System</th><th>Every</th><th>Last done</th><th>Next due</th><th>Status</th></tr></thead>\n    <tbody>${l}</tbody></table>\n    <div class="ksec"><span class="kbad">03</span><h3>Completed Rounds${o||r?` — ${o||"start"} → ${r||"today"}`:""}</h3></div>\n    <table><thead><tr><th>Date</th><th>Schedule</th><th>Target</th><th>Completed by</th><th>Sessions</th></tr></thead>\n    <tbody>${d||'<tr><td colspan="5" style="text-align:center;color:#888">No completed rounds in this period</td></tr>'}</tbody></table>\n    ${rptFilled(window._pmRptDesc)?`<div class="ksec"><span class="kbad">04</span><h3>Work Performed — Description</h3></div>\n    <div style="font-size:12px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(window._pmRptDesc,{dash:!1}):`<div style="white-space:pre-wrap">${escapeHtml(window._pmRptDesc.trim())}</div>`}</div>`:""}\n    ${_rptPhotoGrid(window._pmRptPhotos,"Maintenance Photos")}\n    ${"function"==typeof _rptPlanSheets?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}\n    <script>setTimeout(()=>window.print(),500)<\/script>`,c=o||r?`${o||"start"} → ${r||"today"}`:"All time";await openReportPDF("PREVENTIVE_MAINTENANCE",[c,t,e].filter(Boolean).join(" · "),p,{project:t||""}),toast("PM Report ready!")},window.generateIncidentReport=async function(){if("manual"===(window._incRptMode||"records"))return _generateIncManual();const t=window._incRptSel||"";if(!t)return toast("⚠ Pick an incident first");const e=(state.incidents||[]).find(e=>e.id===t);if(!e)return toast("Incident not found");const o={Low:["#E8F5E9","#2E7D32"],Medium:["#FFF3E0","#E65100"],High:["#FDECEA","#C62828"],Critical:["#F3E5F5","#7B1FA2"]}[e.severity]||["#EEE","#555"],r={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]}[e.status]||["#EEE","#555"],s=e.deviceSerial?(state.devices||[]).find(t=>t.serialNumber===e.deviceSerial):null,cell=(t,e)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${t}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${e||"—"}</div></td>`,i=`\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>\n      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n    </div>\n    <div class="ksec"><span class="kbad">01</span><h3>Incident Overview</h3></div>\n    <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B;margin:4px 0 8px">${escapeHtml(e.title)}</div>\n    <div style="margin-bottom:10px">${_rptBadge(e.severity,o[0],o[1])} &nbsp; ${_rptBadge(e.status,r[0],r[1])}</div>\n    <table style="border-collapse:collapse;width:100%"><tbody>\n      <tr>${cell("Incident date",fmtDate(e.date)+(e.time?" · "+e.time:""))}${cell("Project",escapeHtml(e.project))}${cell("System",escapeHtml(e.system||"Whole project"))}</tr>\n      <tr>${cell("Area",escapeHtml(e.area))}${cell("Site",escapeHtml(e.site))}${cell("Device",s?escapeHtml([s.deviceName,s.model,s.serialNumber].filter(Boolean).join(" · ")):escapeHtml(e.deviceSerial||"—"))}</tr>\n      <tr>${cell("Work started",e.startDate?fmtDate(e.startDate):"")}${cell("Work finished",e.endDate?fmtDate(e.endDate):"—")}${cell("Reported by",escapeHtml(e.reportedBy||"—"))}</tr>\n    </tbody></table>\n    <div class="ksec"><span class="kbad">02</span><h3>Description</h3></div>\n    <div style="font-size:12px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(e.description):escapeHtml(e.description||"—")}</div>\n    <div class="ksec"><span class="kbad">03</span><h3>Action Taken</h3></div>\n    <div style="font-size:12px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(e.actionTaken):escapeHtml(e.actionTaken||"—")}</div>\n    ${_rptPhotoGrid(e.photos,"Incident Photos")}\n    ${e.notes?`<div class="ksec"><span class="kbad">📝</span><h3>Notes</h3></div><div style="font-size:12px;line-height:1.7;white-space:pre-wrap">${escapeHtml(e.notes)}</div>`:""}\n    <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF("INCIDENT",`${fmtDate(e.date)} · ${e.project||""}${e.system?" · "+e.system:""}`,i,{project:e.project||""}),toast("Incident Report ready!")},window.generateProjectProgressReport=async function(){const t=window._ppr,e=_pprProgress();if(!t.client&&!t.project)return toast("⚠ Enter at least the client or project");const esc=t=>escapeHtml(String(t??"")),filled=t=>{if(null==t)return!1;const e=String(t).trim();return""!==e&&"—"!==e&&"-"!==e},o=(()=>{let t=0;return()=>String(++t).padStart(2,"0")})(),head=(t,e)=>`<div style="margin:16px 0 6px;padding:5px 9px;background:#0B3D2E;color:#fff;font-weight:700;font-size:12px;border-radius:3px">${t}. ${esc(e)}</div>`,row=(t,e)=>filled(e)?`<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:36%">${esc(t)}</td><td style="border:1px solid #ccc;padding:5px 8px">${esc(e)}</td></tr>`:"",table=t=>String(t).trim()?`<table style="border-collapse:collapse;width:100%;font-size:11px">${t}</table>`:"",sect=(t,e)=>String(e).trim()?head(o(),t)+e:"",grid=(t,e)=>{if(!e.length)return"";const o=t.map((t,o)=>e.some(t=>filled(t[o])));if(!o.some(Boolean))return"";return`<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${t.filter((t,e)=>o[e]).map(t=>`<th style="border:1px solid #ccc;padding:5px 8px;background:#0B3D2E;color:#fff;text-align:start">${esc(t)}</th>`).join("")}</tr></thead><tbody>${e.map(t=>`<tr>${t.filter((t,e)=>o[e]).map(t=>`<td style="border:1px solid #ccc;padding:5px 8px">${t&&t.html?t.html:filled(t)?esc(t):""}</td>`).join("")}</tr>`).join("")}</tbody></table>`},r=esc(t.currency||"USD"),n=t=>{const e=Number(String(t??"").replace(/[^0-9.\-]/g,""));return isFinite(e)?e:0},money=t=>filled(t)?r+" "+Math.round(n(t)).toLocaleString():"",s=[t.from?fmtDate(t.from):"",t.to?fmtDate(t.to):""].filter(Boolean).join(" — ");let i="";i+=sect("Contract & Report Details",table(`\n    ${row("Client",t.client)}${row("Project",t.project)}${row("Site",t.site)}\n    ${row("Contract number",t.contractNo)}${row("Contract / BOQ reference",t.contractRef)}\n    ${row("Report number",t.reportNo)}${row("Reporting period",s)}\n    ${row("Prepared by",t.preparedBy)}${row("Approved by",t.approvedBy)}\n    ${row("Client representative",t.clientRep)}${row("Consultant / Engineer",t.consultant)}`)),i+=sect("Key Dates",table(`\n    ${row("Commencement",t.commencement?fmtDate(t.commencement):"")}\n    ${row("Contract completion",t.contractCompletion?fmtDate(t.contractCompletion):"")}\n    ${row("Forecast completion",t.forecastCompletion?fmtDate(t.forecastCompletion):"")}\n    ${row("Extension of time granted",filled(t.eotDays)?t.eotDays+" days":"")}`));const a=filled(t.overallPlanned)?n(t.overallPlanned):e.planned,l=filled(t.overallActual)?n(t.overallActual):e.actual;if(null!=a||null!=l){const t=null!=a&&null!=l?l-a:null;i+=head(o(),"Overall Physical Progress")+table(`\n      ${row("Planned",null!=a?a.toFixed(1)+"%":"")}\n      ${row("Actual",null!=l?l.toFixed(1)+"%":"")}\n      ${null!=t?`<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600">Variance</td><td style="border:1px solid #ccc;padding:5px 8px;color:${t<0?"#C62828":"#2E7D32"};font-weight:700">${t>0?"+":""}${t.toFixed(1)}%</td></tr>`:""}\n      ${e.weighted?row("Basis","Weighted by scope value"):""}`)}i+=sect("Progress by System",grid(["System","Scope value","Planned %","Actual %","Remark"],(window._pprSystems||[]).filter(t=>filled(t.system)).map(t=>{const e=filled(t.planned)&&filled(t.actual)&&n(t.actual)<n(t.planned);return[t.system,money(t.scope),filled(t.planned)?n(t.planned).toFixed(1)+"%":"",filled(t.actual)?{html:`<span style="color:${e?"#C62828":"#2E7D32"};font-weight:600">${n(t.actual).toFixed(1)}%</span>`,toString:()=>t.actual}:"",t.remark]}))),i+=sect("Financial Position",table(`\n    ${row("Contract value",money(t.contractValue))}\n    ${row("Invoiced to date",money(t.invoicedToDate))}\n    ${row("Certified to date",money(t.certifiedToDate))}`)),i+=sect("Safety Record",table(`\n    ${row("Man-hours this period",t.manhours)}\n    ${row("Days without a lost-time injury",t.ltiFree)}\n    ${row("Days lost to weather or access",t.weatherDays)}`)),PPR_SECTIONS.forEach(e=>{const r=(t.sections||{})[e.k]||"";filled(r)&&(i+=head(o(),e.n)+`<div style="font-size:11px;line-height:1.75">${"function"==typeof textWithTablesHTML?textWithTablesHTML(r,{dash:!1}):esc(r)}</div>`)}),i+=sect("Delay Events Register",grid(["Event","From","To","Cause","Responsibility","Effect (days)","Notice ref"],(window._pprDelays||[]).filter(t=>filled(t.event)).map(t=>[t.event,t.from?fmtDate(t.from):"",t.to?fmtDate(t.to):"",t.cause,t.responsibility,t.effectDays,t.notice]))),(window._pprPlans||[]).length&&(i+="function"==typeof _rptPlanSheets?_rptPlanSheets(window._pprPlans,"Site Plans & Drawings"):""),(window._pprPhotos||[]).length&&(i+="function"==typeof _rptPhotoGrid?_rptPhotoGrid(window._pprPhotos,"Progress Photographs"):""),"function"==typeof sigAny&&sigAny(["ppr_prep","ppr_appr","ppr_client"])&&(i+=head(o(),"Signatures")+("function"==typeof sigRow?sigRow([["ppr_prep",t.preparedBy||"Prepared by","Project Engineer","EJAF Technology"],["ppr_appr",t.approvedBy||"Approved by","Projects Manager","EJAF Technology"],["ppr_client",t.clientRep||t.consultant||"Client / Consultant","",t.client||""]]):"")),await openReportPDF("PROGRESS_REPORT",[t.reportNo?"No. "+t.reportNo:"",t.client,t.project].filter(Boolean).join(" · ")||s,i,{project:t.project||"",client:t.client||""}),toast("Progress report ready!")},window.generateProjectReport=async function(){const t=window._prj;if(!t.client&&!t.project)return toast("⚠ Enter at least the client or project");const e=PRJ_RAG.find(e=>e.k===t.rag)||PRJ_RAG[0],o=_prjEV(),esc=t=>escapeHtml(String(t??"")),filled=t=>{if(null==t)return!1;const e=String(t).trim();return""!==e&&"—"!==e&&"-"!==e},r=(()=>{let t=0;return()=>String(++t).padStart(2,"0")})(),row=(t,e)=>filled(e)?`<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:34%">${esc(t)}</td><td style="border:1px solid #ccc;padding:5px 8px">${esc(e)}</td></tr>`:"",rawRow=(t,e,o)=>filled(e)?`<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:34%">${esc(t)}</td><td style="border:1px solid #ccc;padding:5px 8px">${o}</td></tr>`:"",sect=(t,e)=>String(e).trim()?head(r(),t)+e:"",table=t=>String(t).trim()?`<table style="border-collapse:collapse;width:100%;font-size:11px">${t}</table>`:"",grid=(t,e)=>{if(!e.length)return"";const o=t.map((t,o)=>e.some(t=>filled(t[o])));if(!o.some(Boolean))return"";return`<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${t.filter((t,e)=>o[e]).map(t=>`<th style="border:1px solid #ccc;padding:5px 8px;background:#1B3A6B;color:#fff;text-align:start">${esc(t)}</th>`).join("")}</tr></thead><tbody>${e.map(t=>`<tr>${t.filter((t,e)=>o[e]).map(t=>`<td style="border:1px solid #ccc;padding:5px 8px">${t&&t.html?t.html:filled(t)?esc(t):""}</td>`).join("")}</tr>`).join("")}</tbody></table>`},head=(t,e)=>`<div style="margin:16px 0 6px;padding:5px 9px;background:#1B3A6B;color:#fff;font-weight:700;font-size:12px;border-radius:3px">${t}. ${esc(e)}</div>`,s=[t.from?fmtDate(t.from):"",t.to?fmtDate(t.to):""].filter(Boolean).join(" — ")||"—",i=esc(t.currency||"USD"),money=t=>null==t?"—":(t<0?"-":"")+i+" "+Math.abs(Math.round(t)).toLocaleString(),ix=(t,e)=>{const o=_prjIndexLabel(t);return`<strong style="color:${o.c}">${o.t}</strong> <span style="color:#777;font-size:10px">(${esc(o.note)})</span>`};let a="";if(a+=sect("Project Identification",table(`\n    ${row("Client",t.client)}\n    ${row("Project",t.project)}\n    ${row("Site",t.site)}\n    ${row("Contract reference",t.contractRef)}\n    ${row("Project phase",t.phase)}\n    ${row("Reporting period",s)}\n    ${row("Report number",t.reportNo)}\n    ${row("Prepared by",t.preparedBy)}\n    ${row("Approved by",t.approvedBy)}\n    ${row("Client representative",t.clientRep)}`)),a+=head(r(),"Overall Status")+`\n    <div style="display:flex;gap:10px;align-items:stretch;margin-bottom:8px">\n      <div style="background:${e.c};color:#fff;padding:12px 18px;border-radius:6px;font-weight:800;font-size:15px;display:flex;align-items:center">${esc(e.n)}</div>\n      <div style="flex:1;border:1px solid #ccc;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.6">\n        ${esc(e.d)}${filled(t.ragNote)?`<br><strong>${esc(t.ragNote)}</strong>`:""}\n      </div>\n    </div>\n    ${table(`\n      ${row("Planned complete",filled(t.pctPlanned)?t.pctPlanned+"%":"")}\n      ${row("Actual complete",filled(t.pctActual)?t.pctActual+"%":"")}`)}`,o.pv||o.ev||o.ac){const t=table(`\n      ${row("Planned Value (PV)",o.pv?money(o.pv):"")}\n      ${row("Earned Value (EV)",o.ev?money(o.ev):"")}\n      ${row("Actual Cost (AC)",o.ac?money(o.ac):"")}\n      ${rawRow("Schedule Performance Index (SPI)",o.spi,ix(o.spi))}\n      ${rawRow("Cost Performance Index (CPI)",o.cpi,ix(o.cpi))}\n      ${row("Schedule Variance (SV = EV − PV)",null==o.sv?"":money(o.sv))}\n      ${row("Cost Variance (CV = EV − AC)",null==o.cv?"":money(o.cv))}`);a+=sect("Cost & Schedule Performance (Earned Value)",t&&t+'<div style="font-size:9.5px;color:#777;margin-top:4px">Indices are reported to PMBOK convention: 1.00 is on plan, below 1.00 is behind. An index is omitted rather than estimated when an input is missing.</div>')}const l=window._prjMilestones.filter(t=>filled(t.name));a+=sect("Milestones & Schedule",grid(["Milestone","Planned","Actual / forecast","Status"],l.map(t=>{const e=/late|risk/i.test(t.status||"");return[t.name,t.planned?fmtDate(t.planned):"",t.actual?fmtDate(t.actual):"",filled(t.status)?{html:`<span style="color:${e?"#C62828":"#2E7D32"};font-weight:600">${esc(t.status)}</span>`,toString:()=>t.status}:""]})));const d=window._prjRisks.filter(t=>filled(t.title));a+=sect("Risk & Issue Register",grid(["Title","Type","Impact","Likelihood","Owner","Response"],d.map(t=>[t.title,t.type,filled(t.impact)?{html:`<span style="color:${/high/i.test(t.impact)?"#C62828":"#333"}">${esc(t.impact)}</span>`,toString:()=>t.impact}:"",t.likelihood,t.owner,t.response]))),PRJ_SECTIONS.forEach(e=>{const o=t.sections&&t.sections[e.k]||"";filled(o)&&(a+=head(r(),e.n)+`<div style="font-size:11px;line-height:1.75">\n      ${"function"==typeof textWithTablesHTML?textWithTablesHTML(o,{dash:!1}):esc(o)}\n    </div>`)}),window._prjPlans.length&&(a+="function"==typeof _rptPlanSheets?_rptPlanSheets(window._prjPlans,"Site Plans & Drawings"):""),window._prjPhotos.length&&(a+="function"==typeof _rptPhotoGrid?_rptPhotoGrid(window._prjPhotos,"Site Photographs"):""),"function"==typeof sigAny&&sigAny(["prj_prep","prj_appr","prj_client"])&&(a+=head(r(),"Approval")+("function"==typeof sigRow?sigRow([["prj_prep",t.preparedBy||"Prepared by","Project Engineer","EJAF Technology"],["prj_appr",t.approvedBy||"Approved by","Projects Manager","EJAF Technology"],["prj_client",t.clientRep||"Client representative","",t.client||""]]):"")),await openReportPDF("PROJECT_REPORT",[t.date?fmtDate(t.date):"",t.client,t.project].filter(Boolean).join(" · ")||s,a,{project:t.project||"",client:t.client||""}),toast("Project report ready!")};const _fmStdBanner='<div style="background:#FDECEA;border:1px solid #F5C6C0;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:10px;color:#7F1D1D">\n  <strong>Standards:</strong> Serviced in accordance with <strong>NFPA 2001</strong> (Standard on Clean Agent Fire Extinguishing Systems) and <strong>ISO 14520</strong>. Acceptance criteria: agent net weight within <strong>−5%</strong> and pressure within <strong>−10%</strong> (temperature-adjusted) of nameplate values — containers outside limits are refilled or replaced.\n</div>';window.generateFM200Refill=async function(){const t=window._fm;if(!t.project&&!t.client)return toast("⚠ Enter at least the client or project");const e=window._fmCyls.filter(t=>t.serial||t.type||t.gross),o=`${_fmPrintBar}\n    <div class="ksec"><span class="kbad">01</span><h3>FM-200 Refilling Report</h3></div>\n    ${_fmInfoGrid(t)} ${_fmStdBanner}\n    <div class="ksec"><span class="kbad">02</span><h3>Cylinder Refilling Data (${e.length})</h3></div>\n    ${_fmCylsTable()||'<div style="color:#888;font-size:12px">No cylinder data entered.</div>'}\n    ${rptFilled(t.notes)?`<div class="ksec"><span class="kbad">03</span><h3>Notes / Recommendations</h3></div>\n    <div style="font-size:12px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(t.notes,{dash:!1}):`<div style="white-space:pre-wrap">${escapeHtml(t.notes.trim())}</div>`}</div>`:""}\n    ${_rptPhotoGrid(window._fmPhotos,"Photos")}\n    ${"function"==typeof _rptPlanSheets?_rptPlanSheets(window._fmPlans,"Site Plans"):""}\n    ${sigAny(["fm_eng","fm_rep"])?`<div style="margin-top:26px">${sigRow([["fm_eng",t.technician||t.engName||"Eng.","Technician","EJAF Technology"],["fm_rep",t.repName||"Mr.",t.repTitle||"Client representative",t.client||""]])}</div>`:""}\n    <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF("FM200_REFILLING",[t.date?fmtDate(t.date):"",t.client,t.project].filter(Boolean).join(" · ")||"Manual",o,{project:t.project||"",client:t.client||""}),toast("FM-200 Refilling Report ready!")},window.generateFM200Test=async function(){const t=window._fm;if(!t.client&&!t.project)return toast("⚠ Enter at least the client or project");const e=FM_CHK_ITEMS.map(([t,e],o)=>{const r=window._fmChk[t].s;return`<tr>\n      <td style="text-align:center;width:34px">${String(o+1).padStart(2,"0")}</td>\n      <td>${e}</td>\n      <td style="text-align:center;width:60px;font-size:14px">${"Pass"===r?"☑":"☐"}</td>\n      <td style="text-align:center;width:60px;font-size:14px">${"Fail"===r?"☑":"☐"}</td>\n    </tr>`}).join(""),o=FM_CHK_ITEMS.filter(([t])=>"Fail"===window._fmChk[t].s).length,infoRow=(t,e)=>rptFilled(e)?`<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${t}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${e}</td></tr>`:"",r=`${_fmPrintBar}\n    <div style="border:1.5px solid #1B3A6B;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">\n      <div>\n        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B">TEST REPORT</div>\n        <div style="font-size:12px;font-weight:700;color:#B71C1C">FM200 FIRE SUPPRESSION SYSTEM</div>\n      </div>\n      <table style="border-collapse:collapse;font-size:11px">\n        ${t.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(t.reference)}</td></tr>`:""}\n        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${t.date?fmtDate(t.date):"—"}</td></tr>\n        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${t.time||"—"}</td></tr>\n      </table>\n    </div>\n    <div class="ksec"><span class="kbad">01</span><h3>Client Information</h3></div>\n    <table style="border-collapse:collapse;width:100%">\n      ${infoRow("Company",escapeHtml(t.client))}\n      ${infoRow("Location",escapeHtml(t.site||t.project))}\n      ${infoRow("Representative",escapeHtml(t.representative))}\n    </table>\n    <div class="ksec"><span class="kbad">02</span><h3>System Information</h3></div>\n    <table style="border-collapse:collapse;width:100%">\n      ${infoRow("Panel Manufacturer",escapeHtml(t.panelMfr))}\n      ${infoRow("Model",escapeHtml(t.panelModel))}\n      ${infoRow("Cylinder Model",escapeHtml(t.cylModel))}\n      ${infoRow("FM200 Clean Agent Weight",escapeHtml(t.agentWt))}\n      ${infoRow("Installation Date",t.installDate?fmtDate(t.installDate):"")}\n    </table>\n    <div class="ksec"><span class="kbad">03</span><h3>Check List Report</h3></div>\n    <table><thead><tr><th style="width:34px">No.</th><th>Description</th><th style="width:60px">PASS</th><th style="width:60px">FAIL</th></tr></thead>\n    <tbody>${e}</tbody></table>\n    <div style="margin-top:6px;font-size:11px;font-weight:700;color:${o?"#C62828":"#2E7D32"}">${o?o+" item(s) FAILED — corrective action required":"All 12 items PASSED ✓"}</div>\n    <div class="ksec"><span class="kbad">04</span><h3>Result of Test</h3></div>\n    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:64px">${rptFilled(t.resultText)?"function"==typeof textWithTablesHTML?textWithTablesHTML(t.resultText,{dash:!1}):`<div style="white-space:pre-wrap">${escapeHtml(t.resultText.trim())}</div>`:"&nbsp;"}</div>\n    ${rptFilled(t.notes)?`<div class="ksec"><span class="kbad">＋</span><h3>Notes &amp; Recommendations</h3></div>\n    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8">${textWithTablesHTML(t.notes,{dash:!1})}</div>`:""}\n    ${function cylsBlock(){const t=window._fmCyls.filter(t=>t.serial||t.type||t.gross);return t.length?`<div class="ksec"><span class="kbad">＋</span><h3>Cylinder Weight &amp; Pressure Verification (${t.length})</h3></div>${_fmCylsTable()}`:""}()}\n    ${_rptPhotoGrid(window._fmPhotos,"Photos")}\n    ${"function"==typeof _rptPlanSheets?_rptPlanSheets(window._fmPlans,"Site Plans"):""}\n    ${sigAny(["fm_eng","fm_rep"])?`<div class="ksec"><span class="kbad">05</span><h3>Report Approval</h3></div>\n    ${sigRow([["fm_eng",t.engName||"Eng.","Technical Engineer","EJAF Technology"],["fm_rep",t.repName||"Mr.",t.repTitle||"",t.client||""]])}`:""}\n    <div style="margin-top:14px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center">\n      <div style="flex:1;font-size:10px;font-style:italic;color:#555;line-height:1.7">The test and check report have been conducted by EJAF's competent engineers on the dates mentioned above. This report is made for the purpose of protecting the tangible and intangible components of the FM200 cylinders in compliance with the applicable standards ISO 14520 and NFPA 2001.</div>\n      <div style="font-size:10px;font-style:italic;font-weight:700;color:#333;white-space:nowrap">Reference Standards<br>ISO 14520 · NFPA 2001</div>\n    </div>\n    <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF("FM200_TEST",[t.date?fmtDate(t.date):"",t.client].filter(Boolean).join(" · ")||"Manual",r,{project:t.project||"",client:t.client||""}),toast("FM-200 Test Report ready!")},window.generateSystemReport=async function(){const t=sysTemplate(window._srTpl),e=window._sr;if(!e.client&&!e.project)return toast("⚠ Enter at least the client or project");const o="☐",r="☑",s=_srBlocks(t),i=t.multi?window._srSubs.map(t=>elvSub(t)).filter(Boolean):[],a=ELV_SUBS.map(t=>t.id);let l=window._srDevs.filter(t=>t.name||t.serial||t.model);t.multi&&(l=l.slice().sort((t,e)=>a.indexOf(t.sub)-a.indexOf(e.sub)));const d=l.filter(t=>"Fail"===t.result).length,p=s.reduce((t,e)=>t+e.items.filter((t,o)=>"Fail"===_srChkState(e.key,o).s).length,0),c=s.reduce((t,e)=>t+e.items.length,0),h=t.multi?elvInterfaces(window._srSubs):[],g=t.multi?h.map(t=>{const e=_srIntState(t.a+">"+t.b),o=elvSub(t.a),r=elvSub(t.b);return{pair:(o?o.name.split(" / ")[0]:t.a)+" → "+(r?r.name.split(" / ")[0]:t.b),d:t.d,s:e.s,r:e.r}}).concat(window._srIntX.filter(t=>(t.d||"").trim()).map(t=>({pair:"Custom",d:t.d,s:t.s,r:t.r}))):[],m=g.filter(t=>"Fail"===t.s).length,f=(()=>{let t=0;return()=>String(++t).padStart(2,"0")})(),infoRow=(t,e)=>rptFilled(e)?`<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${t}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${e}</td></tr>`:"",y=`${_fmPrintBar}\n    <div style="border:1.5px solid #1B3A6B;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">\n      <div>\n        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B">INSPECTION &amp; TEST REPORT</div>\n        <div style="font-size:12px;font-weight:700;color:${t.color}">${t.icon} ${escapeHtml(t.name.toUpperCase())}</div>\n      </div>\n      <table style="border-collapse:collapse;font-size:11px">\n        ${e.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(e.reference)}</td></tr>`:""}\n        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${e.date?fmtDate(e.date):"—"}</td></tr>\n        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${e.time||"—"}</td></tr>\n      </table>\n    </div>\n    <div class="ksec"><span class="kbad">${f()}</span><h3>Client Information</h3></div>\n    <table style="border-collapse:collapse;width:100%">\n      ${infoRow("Company",escapeHtml(e.client))}\n      ${infoRow("Location",escapeHtml([e.project,e.site].filter(Boolean).join(" — ")))}\n      ${infoRow("Representative",escapeHtml(e.representative))}\n    </table>\n    ${t.fields.length?`<div class="ksec"><span class="kbad">${f()}</span><h3>${t.multi?"Integration Platform":"System Information"}</h3></div>\n    <table style="border-collapse:collapse;width:100%">\n      ${t.fields.map(t=>infoRow(escapeHtml(t.l),escapeHtml((e.fields||{})[t.k]||""))).join("")}\n    </table>`:""}\n    ${t.multi?`<div class="ksec"><span class="kbad">${f()}</span><h3>Scope of Report — Sub-systems Covered</h3></div>\n    <table><thead><tr><th style="width:32px">No.</th><th>Sub-system</th><th style="width:92px">Classification</th><th>Governing standards</th><th style="width:44px">Items</th></tr></thead>\n    <tbody>${i.length?i.map((t,e)=>`<tr>\n      <td style="text-align:center">${String(e+1).padStart(2,"0")}</td>\n      <td><strong>${escapeHtml(t.name)}</strong></td>\n      <td style="font-size:10px">${t.sup?"Supporting service":"ELV discipline"}</td>\n      <td style="font-size:9px;line-height:1.5">${escapeHtml(chkGroup(t.id).standards||"")}</td>\n      <td style="text-align:center">${getSysCheckItems(t.id).length}</td></tr>`).join(""):'<tr><td colspan="5" style="text-align:center;font-size:11px">No sub-system selected — common infrastructure only</td></tr>'}</tbody></table>\n    <div style="margin-top:5px;font-size:10px;font-style:italic;color:#555">Any ELV sub-system not listed above was <strong>not</strong> inspected and is outside the scope of this report.</div>`:""}\n    ${l.length?`<div class="ksec"><span class="kbad">${f()}</span><h3>Device Inventory &amp; Test Results (${l.length})</h3></div>\n    <table><thead><tr><th style="width:32px">No.</th><th>Device</th>${t.multi?'<th style="width:92px">Sub-system</th>':""}<th>Model</th><th>Serial</th><th>Location</th><th style="width:48px">PASS</th><th style="width:48px">FAIL</th><th>Remarks</th></tr></thead>\n    <tbody>${l.map((e,s)=>`<tr>\n      <td style="text-align:center">${String(s+1).padStart(2,"0")}</td>\n      <td><strong>${escapeHtml(e.name||"—")}</strong></td>${t.multi?`<td style="font-size:9.5px">${elvSub(e.sub)?escapeHtml(elvSub(e.sub).name.split(" / ")[0]):"—"}</td>`:""}<td style="font-size:10px">${escapeHtml(e.model||"—")}</td>\n      <td style="font-size:10px">${escapeHtml(e.serial||"")}</td><td style="font-size:10px">${escapeHtml(e.location||"")}</td>\n      <td style="text-align:center;font-size:14px">${"Pass"===e.result?r:o}</td>\n      <td style="text-align:center;font-size:14px">${"Fail"===e.result?r:o}</td>\n      <td style="font-size:10px">${escapeHtml(e.remark||("N/A"===e.result?"N/A":""))}</td></tr>`).join("")}</tbody></table>\n    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${d?"#C62828":"#2E7D32"}">${d?`${d} device(s) FAILED`:`All ${l.length} device(s) passed ✓`}</div>`:""}\n    ${s.map(e=>{const s=e.items.filter((t,o)=>"Fail"===_srChkState(e.key,o).s).length;return`<div class="ksec"><span class="kbad">${f()}</span><h3>${t.multi?escapeHtml(e.name)+" — Check List":"Inspection Check List"}</h3></div>\n    ${t.multi?`<div style="font-size:9px;color:#555;font-style:italic;margin:-2px 0 6px;line-height:1.5">${escapeHtml(chkGroup(e.key).standards||"")}</div>`:""}\n    <table><thead><tr><th style="width:32px">No.</th><th>Description</th><th style="width:48px">PASS</th><th style="width:48px">FAIL</th><th>Remarks</th></tr></thead>\n    <tbody>${e.items.map((t,s)=>{const i=_srChkState(e.key,s);return`<tr><td style="text-align:center">${String(s+1).padStart(2,"0")}</td>\n        <td style="font-size:11px">${escapeHtml(t)}</td>\n        <td style="text-align:center;font-size:14px">${"Pass"===i.s?r:o}</td>\n        <td style="text-align:center;font-size:14px">${"Fail"===i.s?r:o}</td>\n        <td style="font-size:10px">${escapeHtml(i.r||("N/A"===i.s?"N/A":""))}</td></tr>`}).join("")}</tbody></table>\n    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${s?"#C62828":"#2E7D32"}">${s?`${s} of ${e.items.length} item(s) FAILED — corrective action required`:`all ${e.items.length} items PASSED ✓`}</div>`}).join("")}\n    ${t.multi?`<div class="ksec"><span class="kbad">${f()}</span><h3>Integration Verification Matrix</h3></div>\n    <table><thead><tr><th style="width:32px">No.</th><th style="width:150px">Interface</th><th>Verified function</th><th style="width:48px">PASS</th><th style="width:48px">FAIL</th><th>Remarks</th></tr></thead>\n    <tbody>${g.length?g.map((t,e)=>`<tr>\n      <td style="text-align:center">${String(e+1).padStart(2,"0")}</td>\n      <td style="font-size:9.5px;font-weight:700">${escapeHtml(t.pair)}</td>\n      <td style="font-size:11px">${escapeHtml(t.d)}</td>\n      <td style="text-align:center;font-size:14px">${"Pass"===t.s?r:o}</td>\n      <td style="text-align:center;font-size:14px">${"Fail"===t.s?r:o}</td>\n      <td style="font-size:10px">${escapeHtml(t.r||("N/A"===t.s?"N/A":""))}</td></tr>`).join(""):'<tr><td colspan="6" style="text-align:center;font-size:11px">No cross-system interfaces within the reported scope</td></tr>'}</tbody></table>\n    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${m?"#C62828":"#2E7D32"}">${m?`${m} interface(s) FAILED — cause &amp; effect requires correction`:g.length?`all ${g.length} interfaces verified ✓`:"Not applicable"}</div>\n    <div class="ksec"><span class="kbad">${f()}</span><h3>Consolidated Result</h3></div>\n    <table style="border-collapse:collapse;width:100%">\n      ${infoRow("Sub-systems inspected",String(i.length))}\n      ${infoRow("Check items assessed",String(c))}\n      ${infoRow("Items failed",`<span style="font-weight:700;color:${p?"#C62828":"#2E7D32"}">${p}</span>`)}\n      ${infoRow("Devices assessed",String(l.length))}\n      ${infoRow("Devices failed",`<span style="font-weight:700;color:${d?"#C62828":"#2E7D32"}">${d}</span>`)}\n      ${infoRow("Interfaces verified",String(g.length))}\n      ${infoRow("Interfaces failed",`<span style="font-weight:700;color:${m?"#C62828":"#2E7D32"}">${m}</span>`)}\n    </table>`:""}\n    <div class="ksec"><span class="kbad">${f()}</span><h3>Result of Test</h3></div>\n    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:60px">${rptFilled(e.resultText)?"function"==typeof textWithTablesHTML?textWithTablesHTML(e.resultText,{dash:!1}):`<div style="white-space:pre-wrap">${escapeHtml(e.resultText.trim())}</div>`:"&nbsp;"}</div>\n    ${_rptPhotoGrid(window._srPhotos,"Photos")}\n    ${"function"==typeof _rptPlanSheets?_rptPlanSheets(window._srPlans,"Site Plans"):""}\n    ${sigAny(["sr_eng","sr_rep"])?`<div class="ksec"><span class="kbad">${f()}</span><h3>Report Approval</h3></div>\n    ${sigRow([["sr_eng",e.engName||e.technician||"Eng.","Technical Engineer","EJAF Technology"],["sr_rep",e.repName||e.representative||"Mr.",e.repTitle||"",e.client||""]])}`:""}\n    <div style="margin-top:14px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center">\n      <div style="flex:1;font-size:10px;font-style:italic;color:#555;line-height:1.7">This inspection and test report has been carried out by EJAF's competent engineers on the date stated above, in accordance with the applicable international standards for ${t.multi?`the ${i.length} sub-system(s) recorded in the Scope of Report`:"this system"}.</div>\n      <div style="font-size:9px;font-style:italic;font-weight:700;color:#333;max-width:200px;line-height:1.6">Reference Standards<br><span style="font-weight:500">${escapeHtml(t.standards)}${t.multi?"<br><br>Each sub-system was assessed against its own governing standards, stated in the Scope of Report table and above every check list.":""}</span></div>\n    </div>\n    <script>setTimeout(()=>window.print(),500)<\/script>`,x={cctv:"CCTV_REPORT",fire:"FIRE_ALARM_REPORT",acs:"ACCESS_CONTROL_REPORT",ids:"INTRUSION_REPORT",net:"NETWORK_REPORT",elv:"ELV_REPORT",elvi:"ELV_INTEGRATED_REPORT"}[t.id]||"SYSTEM_REPORT";await openReportPDF(x,[e.date?fmtDate(e.date):"",e.client,e.project].filter(Boolean).join(" · ")||"Manual",y,{project:e.project||"",client:e.client||""}),toast(`${t.multi?"ELV Integrated":t.name.split(" ")[0]} report ready!`)};const _hdEsc=t=>escapeHtml(null==t?"":String(t)),_hdDash=t=>{const e=String(t??"").trim();return e?escapeHtml(e):"—"};function _hdSlaCell(t){const e="function"==typeof slaEval?slaEval(t):null;if(!e||"unknown"===e.level)return"";if(e.voided)return'<span style="color:#546E7A">closed — not scored</span>';if(e.open)return"breached"===e.level?'<strong style="color:#C62828">✖ breached — open</strong>':'<span style="color:#1565C0">open — within time</span>';const o="breached"!==e.level;return`<strong style="color:${o?"#2E7D32":"#C62828"}">${o?"✔ met":"✖ breached"}</strong>${null!=e.completion.hrs?` · ${e.completion.hrs} h`:""}`}function _hdRow(t,e){return`<tr><td style="padding:6px 10px;border:1px solid #D6E4F0;background:#F5F8FC;font-weight:700;width:36%">${t}</td>\n              <td style="padding:6px 10px;border:1px solid #D6E4F0">${e}</td></tr>`}function _hdHead(t,e){return`<div class="ksec" style="page-break-before:always">\n    <span class="kbad">${t}</span><h3>${escapeHtml(e)}</h3></div>`}function _hdEmpty(t){return`<div style="padding:14px;border:1px dashed #C9D3E4;border-radius:8px;color:#6B7B8F;font-style:italic">No ${escapeHtml(t)} recorded for this project in the stated period.</div>`}function buildHandoverBody(){const t=hdCollect(),e=hdSections(t),o=t.m,r=t.from||t.to?`${t.from?fmtDate(t.from):"start"} → ${t.to?fmtDate(t.to):"date"}`:"Full project history",S=t=>e.find(e=>e.id===t);let s="";if(s+=`<div style="border:2px solid #03308B;border-radius:10px;padding:22px;margin-bottom:16px;text-align:center">\n    <div style="font-size:11px;letter-spacing:3px;color:#6B7B8F;font-weight:700">PROJECT HANDOVER DOSSIER</div>\n    <div style="font-size:22px;font-weight:700;color:#03308B;margin:10px 0 4px">${_hdDash(t.pname)}</div>\n    <div style="font-size:13px;color:#1B2A44">${_hdDash(t.proj&&t.proj.client)}</div>\n    <div style="margin-top:14px;font-size:11px;color:#6B7B8F;line-height:1.9">\n      Period covered: <strong style="color:#1B2A44">${escapeHtml(r)}</strong><br>\n      ${o.contractRef?`Contract reference: <strong style="color:#1B2A44">${_hdEsc(o.contractRef)}</strong><br>`:""}\n      Compiled from the live operational record held in Girêk.\n    </div>\n  </div>`,s+=`<div class="ksec"><span class="kbad">☰</span><h3>Contents</h3></div>\n  <table style="border-collapse:collapse;width:100%">\n    ${e.map(t=>`<tr>\n      <td style="padding:5px 10px;border:1px solid #D6E4F0;width:44px;text-align:center;font-weight:700;color:#03308B">${t.no}</td>\n      <td style="padding:5px 10px;border:1px solid #D6E4F0">${escapeHtml(t.title)}</td></tr>`).join("")}\n    <tr><td style="padding:5px 10px;border:1px solid #D6E4F0;text-align:center;font-weight:700;color:#03308B">✎</td>\n        <td style="padding:5px 10px;border:1px solid #D6E4F0">Declaration &amp; Acceptance</td></tr>\n  </table>`,S("particulars")){const e=S("particulars"),i=t.est?Math.round(t.hours/t.est*100):null;s+=_hdHead(e.no,e.title)+`<table style="border-collapse:collapse;width:100%">\n      ${_hdRow("Client",_hdDash(t.proj&&t.proj.client))}\n      ${_hdRow("Project",_hdDash(t.pname))}\n      ${_hdRow("Department",_hdDash(t.proj&&t.proj.dept))}\n      ${_hdRow("Current status",_hdDash(t.proj&&t.proj.status))}\n      ${_hdRow("Period covered",escapeHtml(r))}\n      ${o.contractRef?_hdRow("Contract reference",_hdEsc(o.contractRef)):""}\n      ${_hdRow("Areas &amp; sites",t.areas.length?t.areas.map(t=>`<strong>${escapeHtml(t.name)}</strong>${(t.sites||[]).length?" — "+(t.sites||[]).map(t=>escapeHtml(t.name)).join(", "):""}`).join("<br>"):"—")}\n      ${_hdRow("Estimated man-hours",t.est?`${fmtHM(t.est)} (${fmtDays(t.est/9)} day equivalent)`:"—")}\n      ${_hdRow("Recorded man-hours",`${fmtHM(t.hours)}${null!=i?` — <strong style="color:${i>100?"#C62828":"#2E7D32"}">${i}% of estimate</strong>`:""}`)}\n      ${_hdRow("Work entries",String(t.entries.length))}\n      ${_hdRow("Devices on register",String(t.devices.length))}\n    </table>\n    ${rptFilled(o.notes)?`<div style="margin-top:10px;padding:10px 12px;border-left:3px solid #C9A84C;background:#FFFDF5;font-size:11px;line-height:1.7">${"function"==typeof textWithTablesHTML?textWithTablesHTML(o.notes,{dash:!1}):_hdEsc(o.notes)}</div>`:""}`}if(S("conformity")){const e=S("conformity");s+=_hdHead(e.no,e.title)+`\n    <p style="font-size:11px;line-height:1.7;margin-bottom:9px">The sub-systems below are those present on this project's asset register. Each was maintained and inspected against the standards stated beside it.</p>\n    <table style="border-collapse:collapse;width:100%">\n      <thead><tr>\n        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;width:34px">#</th>\n        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Sub-system</th>\n        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;width:52px">Devices</th>\n        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Governing standards</th>\n      </tr></thead>\n      <tbody>${t.subs.length?t.subs.map((t,e)=>`<tr>\n        <td style="padding:6px 9px;border:1px solid #D6E4F0;text-align:center">${String(e+1).padStart(2,"0")}</td>\n        <td style="padding:6px 9px;border:1px solid #D6E4F0"><strong>${escapeHtml(t.label)}</strong></td>\n        <td style="padding:6px 9px;border:1px solid #D6E4F0;text-align:center">${t.count}</td>\n        <td style="padding:6px 9px;border:1px solid #D6E4F0;font-size:9.5px;line-height:1.5">${t.sub?escapeHtml(chkGroup(t.sub.id).standards||""):"<em>Not an ELV discipline — no standard mapped</em>"}</td>\n      </tr>`).join(""):'<tr><td colspan="4" style="padding:10px;border:1px solid #D6E4F0;text-align:center;font-style:italic;color:#6B7B8F">No devices are registered against this project, so no sub-system can be certified.</td></tr>'}</tbody>\n    </table>\n    <div style="margin-top:8px;font-size:10px;font-style:italic;color:#555;line-height:1.6">Any sub-system not listed above is not part of this handover and was not inspected.</div>`}if(S("assets")){const e=S("assets");s+=_hdHead(e.no,e.title),t.devices.length?t.subs.forEach(e=>{const o=t.devices.filter(t=>{const o=elvSubForName(t.system);return(o?o.id:"other:"+String(t.system||"Unclassified").trim())===e.key});s+=`<div style="font-weight:700;color:#03308B;font-size:12px;margin:12px 0 5px">${escapeHtml(e.label)} <span style="font-weight:400;color:#6B7B8F">(${o.length})</span></div>\n        <table style="border-collapse:collapse;width:100%">\n          <thead><tr>\n            <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Device</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Model</th>\n            <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Serial</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Location</th>\n            <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Installed</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>\n          </tr></thead>\n          <tbody>${o.map((t,e)=>`<tr>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(e+1).padStart(2,"0")}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0"><strong>${_hdDash(t.deviceName)}</strong></td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.model)}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.serialNumber)}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash([t.area,t.site].filter(Boolean).join(" › "))}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${t.installDate?escapeHtml(fmtDate(t.installDate)):"—"}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.status)}</td></tr>`).join("")}</tbody>\n        </table>`}):s+=_hdEmpty("devices")}if(S("pm")){const e=S("pm");s+=_hdHead(e.no,e.title),t.pms.length?s+=`<table style="border-collapse:collapse;width:100%">\n        <thead><tr>\n          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Schedule</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">System</th>\n          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Every</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Last done</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Next due</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Round</th>\n        </tr></thead>\n        <tbody>${t.pms.map((t,e)=>{const o="function"==typeof _pmUnitsOf?_pmUnitsOf(t):[],r="function"==typeof _pmRoundDone?_pmRoundDone(t):[],s="function"==typeof pmNextDue?pmNextDue(t):"";return`<tr>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(e+1).padStart(2,"0")}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0"><strong>${_hdDash(t.title)}</strong></td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.system)}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${t.freqDays?escapeHtml(t.freqDays+" days"):"—"}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${t.lastDone?escapeHtml(fmtDate(t.lastDone)):"—"}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${s?escapeHtml(fmtDate(s)):"—"}</td>\n            <td style="padding:6px 9px;border:1px solid #D6E4F0">${o.length?`${r.length}/${o.length} sites`:"single"}</td></tr>`}).join("")}</tbody></table>`:s+=_hdEmpty("preventive maintenance schedules")}if(S("incidents")){const e=S("incidents");if(s+=_hdHead(e.no,e.title),t.incidents.length){const e=t.incidents.filter(t=>"closed"!==String(t.status||"").toLowerCase()).length;s+=`<table style="border-collapse:collapse;width:100%">\n        <thead><tr>\n          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Date</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">System</th>\n          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Title</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Severity</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>\n        </tr></thead>\n        <tbody>${t.incidents.map((t,e)=>`<tr>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(e+1).padStart(2,"0")}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${t.date?escapeHtml(fmtDate(t.date)):"—"}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.system)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.title)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.severity)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.status)}</td></tr>`).join("")}</tbody></table>\n      <div style="margin-top:6px;font-size:11px;font-weight:700;color:${e?"#C62828":"#2E7D32"}">${e?`${e} incident(s) remain open at the date of this dossier.`:"All recorded incidents are closed."}</div>`}else s+=_hdEmpty("incidents")}if(S("worklog")){const e=S("worklog"),o=Object.entries(t.byCat).sort((t,e)=>e[1]-t[1]),r=Object.entries(t.byEmp).sort((t,e)=>e[1]-t[1]);s+=_hdHead(e.no,e.title),t.entries.length?s+=`<table style="border-collapse:collapse;width:100%;margin-bottom:12px">\n        ${_hdRow("Entries in period",String(t.entries.length))}\n        ${_hdRow("Total man-hours",fmtHM(t.hours))}\n        ${_hdRow("Day equivalent",fmtDays(t.hours/9)+" days at 9 man-hours")}\n        ${_hdRow("Engineers involved",String(r.length))}\n      </table>\n      <div style="font-weight:700;color:#03308B;font-size:12px;margin:10px 0 5px">By work category</div>\n      <table style="border-collapse:collapse;width:100%">\n        <thead><tr><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Category</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Man-hours</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Share</th></tr></thead>\n        <tbody>${o.map(([e,o])=>`<tr>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${escapeHtml(e)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${fmtHM(o)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${t.hours?Math.round(o/t.hours*100):0}%</td></tr>`).join("")}</tbody></table>\n      <div style="font-weight:700;color:#03308B;font-size:12px;margin:12px 0 5px">By engineer</div>\n      <table style="border-collapse:collapse;width:100%">\n        <thead><tr><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Engineer</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Man-hours</th></tr></thead>\n        <tbody>${r.map(([t,e])=>`<tr>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${escapeHtml(t)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${fmtHM(e)}</td></tr>`).join("")}</tbody></table>`:s+=_hdEmpty("work entries")}if(S("sla")){const e=S("sla");s+=_hdHead(e.no,e.title),t.requests.length?s+=`${t.sla?`<table style="border-collapse:collapse;width:100%;margin-bottom:10px">\n        ${_hdRow("Requests with a final outcome",String(t.sla.total))}\n        ${_hdRow("Within service level",`<strong style="color:#2E7D32">${t.sla.met}</strong>`)}\n        ${_hdRow("Breached",`<strong style="color:${t.sla.breached?"#C62828":"#2E7D32"}">${t.sla.breached}</strong>`)}\n        ${null!=t.sla.pct?_hdRow("Compliance",`<strong style="color:${t.sla.pct>=95?"#2E7D32":t.sla.pct>=85?"#8F6E22":"#C62828"}">${t.sla.pct}%</strong>`):""}\n        ${null!=t.sla.avgResponseHrs?_hdRow("Average response",`${t.sla.avgResponseHrs} h`):""}\n        ${null!=t.sla.avgCompletionHrs?_hdRow("Average completion",`${t.sla.avgCompletionHrs} h`):""}\n        ${_hdRow("Still open",String(t.sla.open))}\n      </table>`:""}\n      <table style="border-collapse:collapse;width:100%">\n        <thead><tr>\n          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Raised</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Request</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>${t.requests.some(t=>_hdSlaCell(t))?'<th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Service level</th>':""}\n        </tr></thead>\n        <tbody>${t.requests.map((e,o)=>`<tr>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(o+1).padStart(2,"0")}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${e.createdAt?escapeHtml(fmtDate(String(e.createdAt).slice(0,10))):"—"}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(e.title)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(e.status)}</td>${t.requests.some(t=>_hdSlaCell(t))?`<td style="padding:6px 9px;border:1px solid #D6E4F0;white-space:nowrap">${_hdSlaCell(e)||"—"}</td>`:""}</tr>`).join("")}</tbody></table>`:s+=_hdEmpty("client requests")}if(S("warranty")){const e=S("warranty");if(s+=_hdHead(e.no,e.title),t.warranty.length){const e=t.warranty.filter(t=>t.expired).length;s+=`<table style="border-collapse:collapse;width:100%">\n        <thead><tr>\n          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Device</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Serial</th>\n          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Warranty until</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">State</th>\n        </tr></thead>\n        <tbody>${t.warranty.map((t,e)=>`<tr>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(e+1).padStart(2,"0")}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.deviceName)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(t.serialNumber)}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0">${escapeHtml(fmtDate(t.warrantyEnd))}</td>\n          <td style="padding:6px 9px;border:1px solid #D6E4F0";color:${t.expired?"#C62828":"#2E7D32"};font-weight:700">${t.expired?"Expired":"In warranty"}</td></tr>`).join("")}</tbody></table>\n      <div style="margin-top:6px;font-size:11px;font-weight:700;color:${e?"#C62828":"#2E7D32"}">${e?`${e} device(s) are outside warranty at the date of this dossier.`:"All listed devices remain within warranty."}</div>`}else s+=_hdEmpty("devices carrying a warranty date")}if(S("docs")){const e=S("docs");if(s+=_hdHead(e.no,e.title),t.docsLoaded)if(t.docsError)s+=`<div style="padding:12px;border:1px solid #FFB74D;background:#FFF8E1;border-radius:8px;font-size:11px;color:#7F6000;line-height:1.7">The document register could not be read (${escapeHtml(t.docsError)}). Every report issued from Girêk carries its own reference number, which remains valid independently of this index.</div>`;else if(t.docs.length){const e="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left",o="padding:6px 9px;border:1px solid #D6E4F0";s+=`<p style="font-size:11px;line-height:1.7;margin-bottom:9px">Every document below was issued from Girêk against this project and carries the reference number shown. Numbering is sequential per document type and per year.</p>\n      <table style="border-collapse:collapse;width:100%">\n        <thead><tr>\n          <th style="${e};width:34px;text-align:center">#</th>\n          <th style="${e}">Reference</th><th style="${e}">Document</th>\n          <th style="${e}">Period</th><th style="${e}">Issued</th><th style="${e}">By</th>\n        </tr></thead>\n        <tbody>${t.docs.map((t,e)=>`<tr>\n          <td style="${o};text-align:center">${String(e+1).padStart(2,"0")}</td>\n          <td style="${o};font-weight:700;color:#03308B">${_hdDash(t.refNo)}</td>\n          <td style="${o}">${escapeHtml(window.REF_TYPE_LABEL&&window.REF_TYPE_LABEL[t.prefix]||t.reportType||"—")}</td>\n          <td style="${o};font-size:10px">${_hdDash(t.period)}</td>\n          <td style="${o}">${t.at?escapeHtml(fmtDate(String(t.at).slice(0,10))):"—"}</td>\n          <td style="${o};font-size:10px">${_hdDash(t.exportedByName||t.exportedBy)}</td>\n        </tr>`).join("")}</tbody></table>`}else s+='<div style="padding:12px;border:1px dashed #C9D3E4;border-radius:8px;color:#6B7B8F;font-size:11px;line-height:1.7">No referenced documents are on record against this project for the stated period.<br><em>Documents issued before the project reference was introduced are not indexed here; their reference numbers remain valid.</em></div>';else s+=_hdEmpty("document trail (not loaded)")}return s+=`<div class="ksec" style="page-break-before:always"><span class="kbad">✎</span><h3>Declaration &amp; Acceptance</h3></div>\n  <p style="font-size:11px;line-height:1.8;margin-bottom:12px">\n    EJAF Technology confirms that the works described in this dossier were carried out by competent engineers,\n    that the asset register above reflects the equipment installed and maintained on this project, and that each\n    sub-system was assessed against the standards stated in the conformity section.\n    This dossier was compiled from the live operational record on the date of issue shown in the document header.\n  </p>\n  ${sigRow([["hd_eng",o.engName,o.engTitle,"EJAF Technology"],["hd_rep",o.repName,o.repTitle,o.repOrg||t.proj&&t.proj.client||""]])}`,{D:t,secs:e,body:s}}function _xgReady(){return!0}window.buildHandoverBody=buildHandoverBody,window.generateHandoverDossier=async function(){if(!window._hd.project)return toast("⚠ Pick the project first");const{D:t,secs:e,body:o}=buildHandoverBody();if(!e.length)return toast("⚠ Every section is unticked — nothing to print");const r=t.from||t.to?`${t.from||"start"} → ${t.to||"date"}`:"Full history";await openReportPDF("HANDOVER_DOSSIER",`${t.pname} — ${r}`,o,{project:t.pname,client:t.proj&&t.proj.client||""}),toast("Handover dossier ready!")},window.generateProgressReport=async function(t){const e=window._pr,o="daily"===t;if(!e.project)return toast("⚠ Project is required");if(o&&!e.date)return toast("⚠ Report date is required");if(!(o||e.from&&e.to))return toast("⚠ Period (From / To) is required");if(!o&&e.to<e.from)return toast("⚠ 'To' cannot be before 'From'");const r=window._prTasks.filter(t=>(t.desc||"").trim()),s=window._prPeople.filter(t=>(t.name||"").trim()),i=r.reduce((t,e)=>t+Number(e.hours||0),0),a=s.reduce((t,e)=>t+Number(e.hours||0),0),l=PR_RAG[e.rag]||PR_RAG.Green,d=o?fmtDate(e.date):`${fmtDate(e.from)} → ${fmtDate(e.to)}`,infoRow=(t,e)=>rptFilled(e)?`<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${t}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${e}</td></tr>`:"",block=t=>`<div style="border:1px solid #ccc;border-radius:8px;padding:11px;font-size:12px;line-height:1.8;min-height:44px">${rptFilled(t)?"function"==typeof textWithTablesHTML?textWithTablesHTML(t,{dash:!1}):`<div style="white-space:pre-wrap">${escapeHtml(String(t).trim())}</div>`:"&nbsp;"}</div>`;let p=0;const K=()=>String(++p).padStart(2,"0"),c=`${_fmPrintBar}\n    <div style="border:1.5px solid #1B3A6B;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">\n      <div>\n        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B">${o?"DAILY":"WEEKLY"} PROGRESS REPORT</div>\n        <div style="font-size:12px;font-weight:700;color:${o?"#2E5FA3":"#00695C"}">${escapeHtml(e.project)}</div>\n      </div>\n      <table style="border-collapse:collapse;font-size:11px">\n        ${e.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(e.reference)}</td></tr>`:""}\n        <tr><td style="padding:2px 8px;font-weight:700;color:#555">${o?"Date":"Period"}</td><td style="padding:2px 8px">${d}</td></tr>\n        ${!o&&e.weekNo?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Week</td><td style="padding:2px 8px">${escapeHtml(e.weekNo)}</td></tr>`:""}\n      </table>\n    </div>\n\n    <div class="ksec"><span class="kbad">${K()}</span><h3>Project Information</h3></div>\n    <table style="border-collapse:collapse;width:100%">\n      ${infoRow("Client",escapeHtml(e.client))}\n      ${infoRow("Project",escapeHtml(e.project))}\n      ${e.site?infoRow("Site / Area",escapeHtml(e.site)):""}\n      ${e.contractNo?infoRow("Contract / PO",escapeHtml(e.contractNo)):""}\n      ${o&&e.weather?infoRow("Weather / conditions",escapeHtml(e.weather)):""}\n      ${infoRow("Prepared by",escapeHtml(e.preparedBy))}\n      ${e.representative?infoRow("Client representative",escapeHtml(e.representative)):""}\n    </table>\n\n    <div class="ksec"><span class="kbad">${K()}</span><h3>Scope of Work</h3></div>\n    ${block(e.scope)}\n\n    ${o?"":`<div class="ksec"><span class="kbad">${K()}</span><h3>Status &amp; Progress</h3></div>\n    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-bottom:10px">\n      <div style="flex:1;min-width:120px;border:1px solid #ccc;border-left:5px solid ${l[1]};border-radius:8px;padding:10px;background:${l[0]}">\n        <div style="font-size:9px;font-weight:700;color:#666;text-transform:uppercase;letter-spacing:.6px">Overall status</div>\n        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:${l[1]}">${escapeHtml(e.rag)}</div>\n        <div style="font-size:10px;color:#666">${l[2]}</div>\n      </div>\n      ${""!==e.plannedPct||""!==e.actualPct?`\n      <div style="flex:2;min-width:200px;border:1px solid #ccc;border-radius:8px;padding:10px">\n        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>PLANNED</span><span>${e.plannedPct||0}%</span></div>\n        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 8px"><div style="height:100%;width:${Math.min(100,Number(e.plannedPct)||0)}%;background:#8FA8CC;border-radius:4px"></div></div>\n        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>ACTUAL</span><span>${e.actualPct||0}%</span></div>\n        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 6px"><div style="height:100%;width:${Math.min(100,Number(e.actualPct)||0)}%;background:linear-gradient(90deg,#C9A84C,#E9CC7A);border-radius:4px"></div></div>\n        <div style="font-size:10px;font-weight:700;color:${Number(e.actualPct)-Number(e.plannedPct)>=0?"#2E7D32":"#C62828"}">Variance: ${Number(e.actualPct)-Number(e.plannedPct)>=0?"+":""}${(Number(e.actualPct)||0)-(Number(e.plannedPct)||0)}%</div>\n      </div>`:""}\n    </div>`}\n    ${rptFilled(e.summary)?`<div class="ksec"><span class="kbad">${K()}</span><h3>Executive Summary</h3></div>\n    ${block(e.summary)}`:""}\n\n    <div class="ksec"><span class="kbad">${K()}</span><h3>${o?"Work Performed":"Work Completed"} (${r.length})</h3></div>\n    ${r.length?`<table><thead><tr><th style="width:34px">No.</th>${o?"":"<th>Date</th>"}<th>Description</th><th>Location</th><th>By</th><th>Status</th><th style="width:52px">Hours</th></tr></thead>\n    <tbody>${r.map((t,e)=>`<tr>\n      <td style="text-align:center">${String(e+1).padStart(2,"0")}</td>\n      ${o?"":`<td style="white-space:nowrap;font-size:10px">${t.date?fmtDate(t.date):"—"}</td>`}\n      <td style="font-size:11px">${escapeHtml(t.desc)}</td>\n      <td style="font-size:10px">${escapeHtml(t.location||"—")}</td>\n      <td style="font-size:10px">${escapeHtml(t.by||"—")}</td>\n      <td style="font-size:10px">${escapeHtml(t.status||"—")}</td>\n      <td style="text-align:right">${t.hours?fmtHM(Number(t.hours)):"—"}</td></tr>`).join("")}\n      <tr><td colspan="${o?5:6}" style="text-align:right;font-weight:700">Total</td><td style="text-align:right;font-weight:700">${fmtHM(i)}</td></tr>\n    </tbody></table>`:'<div style="color:#888;font-size:12px">No tasks recorded for this period.</div>'}\n\n    ${s.length?`<div class="ksec"><span class="kbad">${K()}</span><h3>Manpower (${s.length})</h3></div>\n    <table><thead><tr><th style="width:34px">No.</th><th>Name</th><th>Role / trade</th><th style="width:70px">Hours</th></tr></thead>\n    <tbody>${s.map((t,e)=>`<tr><td style="text-align:center">${String(e+1).padStart(2,"0")}</td><td><strong>${escapeHtml(t.name)}</strong></td><td style="font-size:11px">${escapeHtml(t.role||"—")}</td><td style="text-align:right">${t.hours?fmtHM(Number(t.hours)):"—"}</td></tr>`).join("")}\n      <tr><td colspan="3" style="text-align:right;font-weight:700">Total man-hours</td><td style="text-align:right;font-weight:700">${fmtHM(a)}</td></tr>\n    </tbody></table>`:""}\n\n    <div class="ksec"><span class="kbad">${K()}</span><h3>Issues, Delays &amp; Risks</h3></div>\n    ${block(e.issues)}\n\n    <div class="ksec"><span class="kbad">${K()}</span><h3>${o?"Plan for Tomorrow":"Plan for Next Week"}</h3></div>\n    ${block(e.nextPlan)}\n\n    ${rptFilled(e.hse)?`<div class="ksec"><span class="kbad">${K()}</span><h3>HSE / Safety</h3></div>${block(e.hse)}`:""}\n    ${_rptPhotoGrid(window._prPhotos,"Site Photos")}\n    ${"function"==typeof _rptPlanSheets?_rptPlanSheets(window._prPlans,"Site Plans"):""}\n\n    ${sigAny(["pr_eng","pr_rep"])?`<div class="ksec"><span class="kbad">${K()}</span><h3>Approval</h3></div>\n    ${sigRow([["pr_eng",e.engName||e.preparedBy||"Eng.","Project / Technical Engineer","EJAF Technology"],["pr_rep",e.repName||e.representative||"Mr.",e.repTitle||"",e.client||""]])}`:""}\n    <div style="margin-top:14px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center">\n      <div style="flex:1;font-size:10px;font-style:italic;color:#555;line-height:1.7">This progress report has been prepared by EJAF Technology for the period stated above as part of the project monitoring and control process.</div>\n      <div style="font-size:9px;font-style:italic;font-weight:700;color:#333;white-space:nowrap;line-height:1.6">Reference Standards<br><span style="font-weight:500">ISO 21502:2020 §7.15 · PMBOK® Guide</span></div>\n    </div>\n    <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF(o?"DAILY_PROGRESS":"WEEKLY_PROGRESS",[d,e.client,e.project].filter(Boolean).join(" · "),c,{project:window._pr&&window._pr.project||"",client:window._pr&&window._pr.client||""}),toast((o?"Daily":"Weekly")+" report ready!")},Object.assign(window,{_generatePMManual,_generateIncManual,buildHandoverBody}),window._xgReady=_xgReady;
+// ═════════════════════════════════════════════════════════════════
+//  44-exports-gen.js — v312
+//  The Excel and PDF generators: Period/Filtered Excel and PDF, Dashboard
+//  PDF, Project, Progress, PM, Incident, FM-200, System and Handover reports.
+//  Moved out of 12-exports.js unchanged. They run only when a button asks
+//  for a file, so this part loads on first use and in the background after
+//  startup (APP_PARTS in 01-core.js); until then each entry point is a
+//  stand-in that loads this file and then runs the real generator.
+//  The screens that hold these buttons stay in 12-exports.js.
+// ═════════════════════════════════════════════════════════════════
+
+
+// v282: overtime money on a "Charged to" sheet \u2014 two columns after the last
+// (OT Cost, Currency), for people who can open Finance and only where a rate
+// is set. One total when every line is in one currency; otherwise a total
+// line per currency below it. USD and IQD are never added together.
+function _chargeCostCols(ws, chg, o){
+  if(!chargeCostOn(chg)) return;
+  const E = XLSX.utils, c0 = o.col, cc = E.encode_col(c0), cu = E.encode_col(c0 + 1);
+  const fmt = c => c === "USD" ? "#,##0.00" : "#,##0";
+  const put = (addr, v, st, z) => { o.setCell(ws, addr, v, st); if(z && ws[addr] && typeof ws[addr].v === "number") ws[addr].z = z; };
+  put(`${cc}2`, "OT Cost", o.headerStyle); put(`${cu}2`, "Currency", o.headerStyle);
+  chg.forEach((g, i) => {
+    const r = 3 + i, alt = i % 2 === 1, has = g.otCost > 0;
+    put(`${cc}${r}`, has ? Math.round(g.otCost * 100) / 100 : 0, o.numStyle(alt), fmt(g.cur));
+    put(`${cu}${r}`, has ? g.cur : "", o.cellStyle(alt));
+  });
+  const byCur = chargeMoneyByCur(chg), curs = Object.keys(byCur).sort();
+  const tr0 = 3 + chg.length;
+  let last = tr0;
+  if(curs.length === 1){
+    put(`${cc}${tr0}`, Math.round(byCur[curs[0]] * 100) / 100, o.totalRowStyle, fmt(curs[0]));
+    put(`${cu}${tr0}`, curs[0], o.totalRowStyle);
+  }else{
+    put(`${cc}${tr0}`, "", o.totalRowStyle); put(`${cu}${tr0}`, "", o.totalRowStyle);
+    curs.forEach(c => {
+      last++;
+      put(`A${last}`, `OT cost total (${c})`, o.totalRowStyle);
+      put(`${cc}${last}`, Math.round(byCur[c] * 100) / 100, o.totalRowStyle, fmt(c));
+      put(`${cu}${last}`, c, o.totalRowStyle);
+    });
+  }
+  ws["!ref"] = `A1:${cu}${last}`;
+  (ws["!merges"] || []).forEach(m => { if(m.s.r === 0 && m.e.r === 0) m.e.c = c0 + 1; });
+  ws["!cols"] = (ws["!cols"] || []).concat([{wch:14}, {wch:10}]);
+}
+window._chargeCostCols = _chargeCostCols;
+
+async function exportFilteredExcel(){
+  if(!await needLib("XLSX","Excel export")) return;
+  if(typeof XLSX === 'undefined') return toast('Excel library not loaded');
+  try{
+    const refNo = await generateRefNo('EXCEL_PERIOD');
+    const f = state.reportFilter;
+    const inRange = (r) => !r.date ? false : (!(f.from && r.date < f.from) && !(f.to && r.date > f.to));
+    const leaveInRange = (l) => !l.from ? false : (!(f.from && l.from < f.from) && !(f.to && l.from > f.to));
+    const projF = f.project || "";
+    // v287: the roster plus everyone with entries in the range
+    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
+    let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
+    const _selX = state.globalEmployeeFilter || [];
+    if(_selX.length>0 && !isEmployee()) allowedEmps = allowedEmps.filter(x=>_selX.includes(x));
+    allowedEmps = _identityAllowed(allowedEmps);
+    const _aS = new Set(allowedEmps);
+    const dr = _dR.filter(r=>_aS.has(r.employee));
+    const or = _oR.filter(r=>_aS.has(r.employee));
+    const tr = _tR.filter(r=>_aS.has(r.employee));
+    const lv = _lR.filter(r=>_aS.has(r.employee));
+
+    const wb = XLSX.utils.book_new();
+    const periodStr = `${f.from || 'start'}_to_${f.to || 'end'}`;
+
+    // ═══════ Unified Color Palette ═══════
+    const COLORS = {
+      navy:"1B3A6B", navyLight:"2E5FA3", gold:"C9A84C",
+      green:"2E7D32", orange:"E65100", purple:"6A1B9A", red:"C62828",
+      bgAlt:"F5F8FC", lineGray:"D6E4F0", white:"FFFFFF", textDark:"1A1A2E"
+    };
+
+    const titleStyle = {
+      font:{bold:true,sz:18,color:{rgb:COLORS.gold},name:"Calibri"},
+      fill:{fgColor:{rgb:COLORS.navy}},
+      alignment:{horizontal:"center",vertical:"center"},
+      border:{top:{style:"medium",color:{rgb:COLORS.gold}},bottom:{style:"medium",color:{rgb:COLORS.gold}}}
+    };
+    const headerStyle = {
+      font:{bold:true,sz:11,color:{rgb:COLORS.white},name:"Calibri"},
+      fill:{fgColor:{rgb:COLORS.navy}},
+      alignment:{horizontal:"center",vertical:"center"},
+      border:{top:{style:"thin",color:{rgb:COLORS.navy}},bottom:{style:"thin",color:{rgb:COLORS.gold}},left:{style:"thin",color:{rgb:COLORS.navy}},right:{style:"thin",color:{rgb:COLORS.navy}}}
+    };
+    const cellStyle = (alt=false) => ({
+      font:{sz:10,color:{rgb:COLORS.textDark}},
+      fill:{fgColor:{rgb: alt ? COLORS.bgAlt : COLORS.white}},
+      alignment:{vertical:"center"},
+      border:{top:{style:"thin",color:{rgb:COLORS.lineGray}},bottom:{style:"thin",color:{rgb:COLORS.lineGray}},left:{style:"thin",color:{rgb:COLORS.lineGray}},right:{style:"thin",color:{rgb:COLORS.lineGray}}}
+    });
+    const numStyle = (alt=false, color=COLORS.textDark) => ({
+      ...cellStyle(alt),
+      font:{sz:10,bold:true,color:{rgb:color}},
+      alignment:{horizontal:"right",vertical:"center"}
+    });
+    const empNameStyle = (alt=false) => ({
+      ...cellStyle(alt),
+      font:{bold:true,sz:10,color:{rgb:COLORS.navy}}
+    });
+    const totalRowStyle = {
+      font:{bold:true,sz:11,color:{rgb:COLORS.navy}},
+      fill:{fgColor:{rgb:COLORS.gold}},
+      alignment:{vertical:"center",horizontal:"center"},
+      border:{top:{style:"medium",color:{rgb:COLORS.navy}},bottom:{style:"medium",color:{rgb:COLORS.navy}},left:{style:"thin",color:{rgb:COLORS.gold}},right:{style:"thin",color:{rgb:COLORS.gold}}}
+    };
+
+    const setCell = (ws, addr, val, style) => { ws[addr] = {v:val, t: typeof val === 'number' ? 'n' : 's'}; if(style) ws[addr].s = style; };
+    const setMerge = (ws, range) => { if(!ws['!merges']) ws['!merges']=[]; ws['!merges'].push(range); };
+
+    // ═══════ SUMMARY SHEET ═══════
+    const ws1 = {};
+    setCell(ws1,'A1',`EJAF Technology — Girêk  |  Ref: ${refNo}`,titleStyle);
+    setMerge(ws1,{s:{r:0,c:0},e:{r:0,c:7}});
+    setCell(ws1,'A2',`Period: ${f.from||'start'} → ${f.to||'end'}  |  Generated: ${new Date().toLocaleString('en-GB')} · By: ${state.profile.name||state.profile.email}`,{font:{italic:true,sz:10,color:{rgb:"6B7B8F"}},alignment:{horizontal:"center"}});
+    setMerge(ws1,{s:{r:1,c:0},e:{r:1,c:7}});
+
+    // KPI row
+    setCell(ws1,'A4','EXECUTIVE SUMMARY',{...headerStyle,fill:{fgColor:{rgb:COLORS.navyLight}}});
+    setMerge(ws1,{s:{r:3,c:0},e:{r:3,c:7}});
+    setCell(ws1,'A5','Total Hours',headerStyle);
+    setCell(ws1,'B5','Overtime',headerStyle);
+    setCell(ws1,'C5','Travel Days',headerStyle);
+    setCell(ws1,'D5','Per Diem (IQD)',headerStyle);
+    setCell(ws1,'E5','Leave Days',headerStyle);
+    setCell(ws1,'F5','Sessions',headerStyle);
+    setCell(ws1,'G5','OT Entries',headerStyle);
+    setCell(ws1,'H5','Trips',headerStyle);
+    setCell(ws1,'I5','Per Diem Received',headerStyle);
+    setCell(ws1,'J5','Per Diem Not Received',headerStyle);
+    const totH = dr.reduce((s,r)=>s+Number(r.duration||0),0);
+    const totOT = or.reduce((s,r)=>s+Number(r.hours||0),0);
+    const totTr = tr.reduce((s,r)=>s+Number(r.days||0),0);
+    const totPD = tr.reduce((s,r)=>s+Number(r.perDiem||0),0);
+    const _pdAll = perDiemBreakdown(tr);                 // every employee in the export
+    const totPDR = _pdAll.received, totPDP = _pdAll.pending;
+    const totLv = lv.reduce((s,r)=>s+Number(r.days||0),0);
+    setCell(ws1,'A6',fmtHM(totH),numStyle(false,COLORS.navyLight));
+    setCell(ws1,'B6',fmtHM(totOT),numStyle(false,COLORS.orange));
+    setCell(ws1,'C6',totTr,numStyle(false,COLORS.green));
+    setCell(ws1,'D6',totPD,numStyle(false,COLORS.purple));
+    setCell(ws1,'E6',totLv,numStyle(false,COLORS.red));
+    setCell(ws1,'F6',dr.length,numStyle(false));
+    setCell(ws1,'G6',or.length,numStyle(false));
+    setCell(ws1,'H6',tr.length,numStyle(false));
+    setCell(ws1,'I6',totPDR,numStyle(false,COLORS.green));
+    setCell(ws1,'J6',totPDP,numStyle(false,COLORS.red));
+
+    // Department totals
+    setCell(ws1,'A8','DEPARTMENT TOTALS',{...headerStyle,fill:{fgColor:{rgb:COLORS.purple}}});
+    setMerge(ws1,{s:{r:7,c:0},e:{r:7,c:3}});
+    setCell(ws1,'A9','Department',headerStyle);
+    setCell(ws1,'B9','Hours',headerStyle);
+    setCell(ws1,'C9','Entries',headerStyle);
+    setCell(ws1,'D9','OT Hours',headerStyle);
+    state.departments.forEach((d,idx)=>{
+      const row = 10+idx;
+      const alt = idx%2===1;
+      const dh = dr.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
+      const dc = dr.filter(r=>r.dept===d.name).length;
+      const oh = or.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.hours||0),0);
+      setCell(ws1,`A${row}`,d.name,{...empNameStyle(alt),font:{bold:true,sz:11,color:{rgb:deptColor(d.name).replace('#','')}}});
+      setCell(ws1,`B${row}`,fmtHM(dh),numStyle(alt));
+      setCell(ws1,`C${row}`,dc,numStyle(alt));
+      setCell(ws1,`D${row}`,fmtHM(oh),numStyle(alt,COLORS.orange));
+    });
+
+    // Employee totals
+    const empRowStart = 11 + state.departments.length;
+    setCell(ws1,`A${empRowStart}`,'EMPLOYEE TOTALS',{...headerStyle,fill:{fgColor:{rgb:COLORS.green}}});
+    setMerge(ws1,{s:{r:empRowStart-1,c:0},e:{r:empRowStart-1,c:8}});
+    const empHeadRow = empRowStart + 1;
+    setCell(ws1,`A${empHeadRow}`,'Employee',headerStyle);
+    setCell(ws1,`B${empHeadRow}`,'Hours',headerStyle);
+    setCell(ws1,`C${empHeadRow}`,'Sessions',headerStyle);
+    setCell(ws1,`D${empHeadRow}`,'OT',headerStyle);
+    setCell(ws1,`E${empHeadRow}`,'Travel',headerStyle);
+    setCell(ws1,`F${empHeadRow}`,'Per Diem',headerStyle);
+    setCell(ws1,`G${empHeadRow}`,'Received',headerStyle);
+    setCell(ws1,`H${empHeadRow}`,'Not Received',headerStyle);
+    setCell(ws1,`I${empHeadRow}`,'Leaves',headerStyle);
+    allowedEmps.forEach((e,idx)=>{
+      const row = empHeadRow + 1 + idx;
+      const alt = idx%2===1;
+      const eh = dr.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.duration||0),0);
+      const es = dr.filter(r=>r.employee===e).length;
+      const eo = or.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.hours||0),0);
+      const td = tr.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.days||0),0);
+      const pd = tr.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.perDiem||0),0);
+      const pdB = perDiemBreakdown(tr.filter(r=>r.employee===e));
+      const lvd = lv.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.days||0),0);
+      setCell(ws1,`A${row}`,e,empNameStyle(alt));
+      setCell(ws1,`B${row}`,fmtHM(eh),numStyle(alt,COLORS.navyLight));
+      setCell(ws1,`C${row}`,es,numStyle(alt));
+      setCell(ws1,`D${row}`,fmtHM(eo),numStyle(alt,COLORS.orange));
+      setCell(ws1,`E${row}`,td,numStyle(alt,COLORS.green));
+      setCell(ws1,`F${row}`,pd,numStyle(alt,COLORS.purple));
+      setCell(ws1,`G${row}`,pdB.received,numStyle(alt,COLORS.green));
+      setCell(ws1,`H${row}`,pdB.pending,numStyle(alt,COLORS.red));
+      setCell(ws1,`I${row}`,lvd,numStyle(alt,COLORS.red));
+    });
+    const grandRow = empHeadRow + 1 + allowedEmps.length;
+    setCell(ws1,`A${grandRow}`,'GRAND TOTAL',totalRowStyle);
+    setCell(ws1,`B${grandRow}`,fmtHM(totH),totalRowStyle);
+    setCell(ws1,`C${grandRow}`,dr.length,totalRowStyle);
+    setCell(ws1,`D${grandRow}`,fmtHM(totOT),totalRowStyle);
+    setCell(ws1,`E${grandRow}`,totTr,totalRowStyle);
+    setCell(ws1,`F${grandRow}`,totPD,totalRowStyle);
+    setCell(ws1,`G${grandRow}`,totPDR,totalRowStyle);
+    setCell(ws1,`H${grandRow}`,totPDP,totalRowStyle);
+    setCell(ws1,`I${grandRow}`,totLv,totalRowStyle);
+
+    ws1['!ref'] = `A1:J${grandRow}`;
+    ws1['!cols'] = [{wch:24},{wch:14},{wch:12},{wch:14},{wch:12},{wch:14},{wch:14},{wch:16},{wch:18},{wch:20}];
+    ws1['!rows'] = [{hpt:28},{hpt:18},{hpt:8},{hpt:22},{hpt:20},{hpt:22}];
+    XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
+
+    // ═══════ DETAIL SHEETS WITH STYLE ═══════
+    const buildDetail = (title, headers, data, accentColor) => {
+      const ws = {};
+      const accent = accentColor.replace('#','');
+      setCell(ws,'A1',title.toUpperCase(),{...titleStyle, fill:{fgColor:{rgb:accent}}});
+      setMerge(ws,{s:{r:0,c:0},e:{r:0,c:headers.length-1}});
+      headers.forEach((h,i)=>{
+        const col = String.fromCharCode(65+i);
+        setCell(ws,`${col}2`,h,headerStyle);
+      });
+      data.forEach((row,idx)=>{
+        const alt = idx%2===1;
+        const rowNum = 3+idx;
+        row.forEach((val,colIdx)=>{
+          const col = String.fromCharCode(65+colIdx);
+          if(colIdx===0) setCell(ws,`${col}${rowNum}`,val,empNameStyle(alt));
+          else if(typeof val === 'number') setCell(ws,`${col}${rowNum}`,val,numStyle(alt));
+          else setCell(ws,`${col}${rowNum}`,val,cellStyle(alt));
+        });
+      });
+      ws['!ref'] = `A1:${String.fromCharCode(64+headers.length)}${2+data.length}`;
+      ws['!rows'] = [{hpt:26},{hpt:20}];
+      ws['!girek'] = {head:1, last:1+data.length};   // v282: header row 2 frozen + filtered
+      return ws;
+    };
+
+    const dailyData = dr.map(r=>[employeePlainBadge(r.employee||'', r.date),r.date||'',r.project||'',r.projectCode||'',r.dept||'',r.location||'',fmtHM(r.duration),r.notes||'']);
+    const wsD = buildDetail('Daily Log', ['Employee','Date','Project','Project Code','Department','Location','Hours','Notes'], dailyData, COLORS.navyLight);
+    wsD['!cols']=[{wch:26},{wch:12},{wch:26},{wch:20},{wch:16},{wch:14},{wch:10},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, wsD, 'Daily');
+
+    const otData = or.map(r=>[employeePlainBadge(r.employee||'', r.date),r.date||'',r.start||'',r.end||'',fmtHM(r.hours),r.project||'',recCodeText(r),r.dept||'',r.location||'',r.notes||'']);
+    const wsO = buildDetail('Overtime Log', ['Employee','Date','Start','End','OT Hours','Project','Project Code','Department','Location','Notes'], otData, COLORS.orange);
+    wsO['!cols']=[{wch:26},{wch:12},{wch:8},{wch:8},{wch:12},{wch:26},{wch:20},{wch:16},{wch:16},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, wsO, 'Overtime');
+
+    const trData = tr.map(r=>[employeePlainBadge(r.employee||'', r.date),r.date||'',trEnd(r),r.days||0,r.project||'',recCodeText(r),r.location||'',r.perDiem||0,(r.perDiemStatus||'received')==='received'?'Received':'Not Received',r.notes||'']);
+    const wsT = buildDetail('Travel Log', ['Employee','From','To','Days','Project','Project Code','Location','Per Diem','Per Diem Status','Notes'], trData, COLORS.green);
+    wsT['!cols']=[{wch:26},{wch:12},{wch:12},{wch:8},{wch:26},{wch:20},{wch:16},{wch:14},{wch:16},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, wsT, 'Travel');
+
+    const lvData = lv.map(r=>{
+      const lt = (typeof leaveTypeInfo==='function') ? leaveTypeInfo(r.type) : {label:r.type||''};
+      return [employeePlainBadge(r.employee||'', r.from), lt.label||r.type||'', r.from||'', r.to||'', (typeof computeLeaveAmount==='function' ? daysNum(computeLeaveAmount(r).days) : (r.days||0)), r.notes||''];
+    });
+    const wsL = buildDetail('Leaves Log', ['Employee','Type','From','To','Days','Notes'], lvData, COLORS.red);
+    wsL['!cols']=[{wch:26},{wch:18},{wch:12},{wch:12},{wch:8},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, wsL, 'Leaves');
+
+    // ── Project breakdown sheet ────────────────────────────────────────
+    // Grouped from the entries, so work booked to a project that was later
+    // renamed still appears rather than dropping out of the totals.
+    const _pm={};
+    dr.forEach(r=>{ const k=String(r.project||'').trim()||'— Unassigned';
+      if(!_pm[k]) _pm[k]={h:0,n:0,ot:0,emps:new Set()};
+      _pm[k].h+=Number(r.duration||0); _pm[k].n++; _pm[k].emps.add(r.employee); });
+    or.forEach(r=>{ const k=String(r.project||'').trim()||'— Unassigned';
+      if(!_pm[k]) _pm[k]={h:0,n:0,ot:0,emps:new Set()};
+      _pm[k].ot+=Number(r.hours||0); });
+    const _pk=Object.keys(_pm).sort((a,b)=>{
+      if(a.startsWith('—')) return 1; if(b.startsWith('—')) return -1;
+      return _pm[b].h-_pm[a].h; });
+    const _pTot=_pk.reduce((s,k)=>s+_pm[k].h,0);
+    const projData=_pk.map(k=>[k,_pm[k].n,_pm[k].emps.size,fmtHM(_pm[k].h),
+      _pm[k].ot?fmtHM(_pm[k].ot):'—',
+      (_pTot>0?(_pm[k].h/_pTot*100).toFixed(1):'0.0')+'%']);
+    projData.push(['TOTAL', dr.length, '', fmtHM(_pTot), fmtHM(totOT), '100%']);
+    const wsP = buildDetail('Project Breakdown',
+      ['Project','Sessions','People','Hours','Overtime','Share'], projData, COLORS.navyLight);
+    wsP['!cols']=[{wch:30},{wch:11},{wch:9},{wch:12},{wch:12},{wch:10}];
+    XLSX.utils.book_append_sheet(wb, wsP, 'By Project');
+
+    // ── Project-code breakdown sheet ───────────────────────────────────
+    const _cm={};
+    dr.forEach(r=>{ const k=String(r.projectCode||'').trim()||'— No code';
+      if(!_cm[k]) _cm[k]={h:0,n:0,projects:new Set(),w:{}};
+      _cm[k].h+=Number(r.duration||0); _cm[k].n++;
+      if(r.project) _cm[k].projects.add(r.project);
+      const _wk=[r.taskCategory,r.taskSubcategory].filter(Boolean).join(' \u203a ')||r.workType||'';   // v321: what was done
+      if(_wk) _cm[k].w[_wk]=(_cm[k].w[_wk]||0)+1; });
+    const _ck=Object.keys(_cm).sort((a,b)=>{
+      if(a.startsWith('—')) return 1; if(b.startsWith('—')) return -1;
+      return _cm[b].h-_cm[a].h; });
+    const _cTot=_ck.reduce((s,k)=>s+_cm[k].h,0);
+    const codeData=_ck.map(k=>[k, Array.from(_cm[k].projects).sort().join(' · ')||'—',
+      _cm[k].n, fmtHM(_cm[k].h),
+      (_cTot>0?(_cm[k].h/_cTot*100).toFixed(1):'0.0')+'%',
+      Object.entries(_cm[k].w).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([t,n])=>t+(n>1?' \u00d7'+n:'')).join('; ')||'—']);
+    codeData.push(['TOTAL','', dr.length, fmtHM(_cTot), '100%', '']);
+    const wsC = buildDetail('Project Code Breakdown',
+      ['Code','Projects','Sessions','Hours','Share','Work done'], codeData, COLORS.orange);
+    wsC['!cols']=[{wch:24},{wch:34},{wch:11},{wch:12},{wch:10},{wch:46}];
+    XLSX.utils.book_append_sheet(wb, wsC, 'By Code');
+
+    // v281: overtime and per diem charged to project \u203a code \u203a employee
+    const _chg = codeColWanted([...or, ...tr]) ? chargeRows(or, tr, {byEmp:true, project:projF}) : [];
+    if(_chg.length){
+      const chgData = _chg.map(g=>[g.project||'\u2014', g.code||'(no code)', employeePlainBadge(g.employee||''), fmtHM(g.otHours),
+        Math.round(g.otHours*100)/100, daysNum(g.trDays), Math.round(g.perDiem)]);
+      const sH=_chg.reduce((a,g)=>a+g.otHours,0), sD=_chg.reduce((a,g)=>a+g.trDays,0), sP=_chg.reduce((a,g)=>a+g.perDiem,0);
+      const wsG = buildDetail('Charged to \u2014 Project \u203a Code',
+        ['Project','Project Code','Employee','Overtime','OT Hours (decimal)','Travel Days','Per Diem (IQD)'], chgData, COLORS.orange);
+      const tr0 = 3 + chgData.length;
+      ['TOTAL','','',fmtHM(sH),Math.round(sH*100)/100,daysNum(sD),Math.round(sP)].forEach((v,i)=>
+        setCell(wsG, `${String.fromCharCode(65+i)}${tr0}`, v, totalRowStyle));
+      for(let r=3;r<=tr0;r++){ ['E','G'].forEach(c=>{ const a=c+r; if(wsG[a] && typeof wsG[a].v==='number') wsG[a].z = c==='G' ? '#,##0' : '0.00'; }); }
+      wsG['!ref'] = `A1:G${tr0}`;
+      wsG['!cols']=[{wch:26},{wch:22},{wch:26},{wch:11},{wch:12},{wch:11},{wch:16}];
+      _chargeCostCols(wsG, _chg, {col:7, setCell, headerStyle, numStyle, cellStyle, totalRowStyle});
+      XLSX.utils.book_append_sheet(wb, wsG, 'Charged to');
+    }
+
+    xlSave(wb, `Period_Report_${periodStr}.xlsx`);
+    toast('Filtered Excel exported ✓');
+  }catch(e){
+    console.error(e);
+    toast('Export failed: '+e.message);
+  }
+}
+window.exportFilteredExcel = exportFilteredExcel;
+
+// ═══════════════════════════════════════════════════════════════════════
+//  EXPORT FILTERED PDF — Unified Style for the Reports Tab
+// ═══════════════════════════════════════════════════════════════════════
+async function exportFilteredPDF(){
+  try{
+    const f = state.reportFilter;
+    const inRange = (r) => !r.date ? false : (!(f.from && r.date < f.from) && !(f.to && r.date > f.to));
+    const leaveInRange = (l) => !l.from ? false : (!(f.from && l.from < f.from) && !(f.to && l.from > f.to));
+    const projF = f.project || "";
+    // v287: the roster plus everyone with entries in the range
+    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+    const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
+    let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
+    const _selX = state.globalEmployeeFilter || [];
+    if(_selX.length>0 && !isEmployee()) allowedEmps = allowedEmps.filter(x=>_selX.includes(x));
+    allowedEmps = _identityAllowed(allowedEmps);
+    const _aS = new Set(allowedEmps);
+    const dr = _dR.filter(r=>_aS.has(r.employee));
+    const or = _oR.filter(r=>_aS.has(r.employee));
+    const tr = _tR.filter(r=>_aS.has(r.employee));
+    const lv = _lR.filter(r=>_aS.has(r.employee));
+
+    const totH = dr.reduce((s,r)=>s+Number(r.duration||0),0);
+    const totOT = or.reduce((s,r)=>s+Number(r.hours||0),0);
+    const totTr = tr.reduce((s,r)=>s+Number(r.days||0),0);
+    const totPD = tr.reduce((s,r)=>s+Number(r.perDiem||0),0);
+    const _pdAll = perDiemBreakdown(tr);                 // every employee in the export
+    const totPDR = _pdAll.received, totPDP = _pdAll.pending;
+    const totLv = lv.reduce((s,r)=>s+Number(r.days||0),0);
+    const todayStr = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+
+    // Department breakdown
+    const deptStats = state.departments.map(d=>{
+      const dh = dr.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
+      const dc = dr.filter(r=>r.dept===d.name).length;
+      const oh = or.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.hours||0),0);
+      return {...d, hours:dh, count:dc, otHours:oh};
+    });
+
+    // Employee summary
+    const empStats = allowedEmps.map(emp=>{
+      const eDaily = dr.filter(r=>r.employee===emp);
+      const eOT = or.filter(r=>r.employee===emp);
+      const eTr = tr.filter(r=>r.employee===emp);
+      const eLv = lv.filter(r=>r.employee===emp);
+      return {
+        emp,
+        hours: eDaily.reduce((s,r)=>s+Number(r.duration||0),0),
+        sessions: eDaily.length,
+        ot: eOT.reduce((s,r)=>s+Number(r.hours||0),0),
+        travelDays: eTr.reduce((s,r)=>s+Number(r.days||0),0),
+        perDiem: eTr.reduce((s,r)=>s+Number(r.perDiem||0),0),
+      // Received and outstanding, from the same definition every report uses.
+      pdReceived: perDiemBreakdown(eTr).received,
+      pdPending:  perDiemBreakdown(eTr).pending,
+        leaveDays: eLv.reduce((sum, r) => {
+        if(r.days !== undefined && r.days !== null && !isNaN(Number(r.days))) return sum + Number(r.days);
+        if(r.hours !== undefined && r.hours !== null && !isNaN(Number(r.hours))) return sum + (Number(r.hours) / WORK_HOURS_PER_DAY);
+        return sum + computeLeaveAmount(r).days;
+      }, 0),
+        byDept: state.departments.reduce((acc,d)=>{acc[d.name]=eDaily.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);return acc;},{}),
+      };
+    });
+
+
+    // ── Project breakdown ───────────────────────────────────────────────
+    // Grouped from the entries themselves rather than the project register, so
+    // work booked to a project that was later renamed or removed still appears
+    // instead of vanishing from the totals.
+    const projMap={};
+    const addTo=(map,key,h,ot,n)=>{ const k=String(key||"").trim()||"\u2014 Unassigned";
+      if(!map[k]) map[k]={hours:0,ot:0,count:0,emps:new Set()};
+      map[k].hours+=h; map[k].ot+=ot; map[k].count+=n; return map[k]; };
+    dr.forEach(r=>{ addTo(projMap, r.project, Number(r.duration||0), 0, 1).emps.add(r.employee); });
+    or.forEach(r=>{ addTo(projMap, r.project, 0, Number(r.hours||0), 0); });
+    const projStats=Object.keys(projMap).sort((a,b)=>{
+      if(a.startsWith("\u2014")) return 1; if(b.startsWith("\u2014")) return -1;
+      return projMap[b].hours-projMap[a].hours;
+    }).map(k=>({name:k, ...projMap[k], emps:projMap[k].emps.size}));
+    const projTotal=projStats.reduce((s,p)=>s+p.hours,0);
+
+    // ── Project-code breakdown ──────────────────────────────────────────
+    // Codes are recorded on each daily entry (e.g. AC-001, Preventive
+    // Maintenance), which is what finance codes the work against.
+    const codeMap={};
+    dr.forEach(r=>{ const k=String(r.projectCode||"").trim()||"\u2014 No code";
+      if(!codeMap[k]) codeMap[k]={hours:0,count:0,projects:new Set(),w:{}};
+      codeMap[k].hours+=Number(r.duration||0); codeMap[k].count++;
+      if(r.project) codeMap[k].projects.add(r.project);
+      const _wk=[r.taskCategory,r.taskSubcategory].filter(Boolean).join(" \u203a ")||r.workType||"";   // v321: what was done
+      if(_wk) codeMap[k].w[_wk]=(codeMap[k].w[_wk]||0)+1; });
+    const codeStats=Object.keys(codeMap).sort((a,b)=>{
+      if(a.startsWith("\u2014")) return 1; if(b.startsWith("\u2014")) return -1;
+      return codeMap[b].hours-codeMap[a].hours;
+    }).map(k=>({code:k, hours:codeMap[k].hours, count:codeMap[k].count,
+                projects:Array.from(codeMap[k].projects).sort(),
+                work:Object.entries(codeMap[k].w).sort((x,y)=>y[1]-x[1]).slice(0,4).map(([t,n])=>t+(n>1?" \u00d7"+n:""))}));
+    const codeTotal=codeStats.reduce((s,x)=>s+x.hours,0);
+
+    const PC=["#03308B","#C9A84C","#2E7D32","#E65100","#6A1B9A","#00897B","#3949AB","#D81B60","#5D4037"];
+
+    const kpiCards = `<div class="kpi-grid">
+      <div class="kpi" style="border-left-color:#2E5FA3"><div class="kpi-label">Total Hours</div><div class="kpi-val" style="color:#2E5FA3">${fmtHM(totH)}</div><div class="kpi-sub">${dr.length} sessions</div></div>
+      <div class="kpi" style="border-left-color:#E65100"><div class="kpi-label">Overtime</div><div class="kpi-val" style="color:#E65100">${fmtHM(totOT)}</div><div class="kpi-sub">${or.length} entries</div></div>
+      <div class="kpi" style="border-left-color:#2E7D32"><div class="kpi-label">Travel Days</div><div class="kpi-val" style="color:#2E7D32">${fmtDays(totTr)}</div><div class="kpi-sub">${tr.length} trips</div></div>
+      <div class="kpi" style="border-left-color:#6A1B9A"><div class="kpi-label">Per Diem</div><div class="kpi-val" style="color:#6A1B9A">${fmtMoney(totPD)}</div><div class="kpi-sub">IQD total \u00b7 \u2713 ${fmtMoney(totPDR)} received \u00b7 \u23F3 ${fmtMoney(totPDP)} not received</div></div>
+      <div class="kpi" style="border-left-color:#C62828"><div class="kpi-label">Leave Days</div><div class="kpi-val" style="color:#C62828">${fmtDays(totLv)}</div><div class="kpi-sub">${lv.length} entries</div></div>
+    </div>`;
+
+    // Department cards
+    const deptBlocks = deptStats.map(d=>{
+      const totalDept = deptStats.reduce((s,x)=>s+x.hours,0);
+      const pct = totalDept>0 ? (d.hours/totalDept*100).toFixed(1) : '0.0';
+      return `<div class="dept-card" style="border-left-color:${deptColor(d.name)}">
+        <div class="dept-row"><span class="dept-name" style="color:${deptColor(d.name)}">${escapeHtml(d.name)}</span><span class="dept-val" style="color:${deptColor(d.name)}">${fmtHM(d.hours)}</span></div>
+        <div class="dept-sub">${d.count} entries · ${fmtHM(d.otHours)} OT · ${pct}% of total</div>
+        <div class="bar"><div class="bar-fill" style="background:${deptColor(d.name)};width:${pct}%"></div></div>
+      </div>`;
+    }).join('');
+
+    // Employee summary table
+    const deptHeaders = state.departments.map(d=>`<th style="border-bottom:3px solid ${deptColor(d.name)}">${escapeHtml(d.name.slice(0,10))}</th>`).join('');
+    const empRows = empStats.map(r=>`<tr>
+      <td><strong style="color:#1B3A6B">${escapeHtml(r.emp)}</strong></td>
+      ${state.departments.map(d=>`<td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join('')}
+      <td><strong style="color:#1B3A6B">${fmtHM(r.hours)}</strong></td>
+      <td style="color:#E65100;font-weight:600">${fmtHM(r.ot)}</td>
+      <td style="color:#2E7D32;font-weight:600">${fmtDays(r.travelDays)}</td>
+      <td style="color:#6A1B9A;font-weight:600">${fmtMoney(r.perDiem)}</td>
+      <td style="color:#2E7D32;font-weight:600">${fmtMoney(r.pdReceived||0)}</td>
+      <td style="color:${(r.pdPending||0)>0?"#C62828":"#888"};font-weight:600">${fmtMoney(r.pdPending||0)}</td>
+      <td style="color:#C62828;font-weight:600">${fmtDays(r.leaveDays)}</td>
+    </tr>`).join("");
+    const grandRow = !isEmployee()?`<tr class="grand">
+      <td>GRAND TOTAL</td>
+      ${state.departments.map(d=>`<td>${fmtHM(empStats.reduce((s,e)=>s+(e.byDept[d.name]||0),0))}</td>`).join('')}
+      <td>${fmtHM(totH)}</td><td>${fmtHM(totOT)}</td><td>${fmtDays(totTr)}</td><td>${fmtMoney(totPD)}</td><td>${fmtMoney(totPDR)}</td><td>${fmtMoney(totPDP)}</td><td>${fmtDays(totLv)}</td>
+    </tr>`:'';
+
+    const projBlocks = projStats.map((p,i)=>{
+      const col=PC[i%PC.length];
+      const pct=projTotal>0?(p.hours/projTotal*100).toFixed(1):'0.0';
+      return `<div class="dept-card" style="border-left-color:${col}">
+        <div class="dept-row"><span class="dept-name" style="color:${col}">${escapeHtml(p.name)}</span>
+          <span class="dept-val" style="color:${col}">${fmtHM(p.hours)}</span></div>
+        <div class="dept-sub">${p.count} session${p.count===1?'':'s'} · ${p.emps} employee${p.emps===1?'':'s'}${p.ot?` · ${fmtHM(p.ot)} OT`:''} · ${pct}% of hours</div>
+        <div class="bar"><div class="bar-fill" style="background:${col};width:${pct}%"></div></div>
+      </div>`;}).join('');
+
+    const projRows = projStats.map(p=>`<tr>
+      <td><strong style="color:#1B3A6B">${escapeHtml(p.name)}</strong></td>
+      <td style="text-align:right">${p.count}</td>
+      <td style="text-align:right">${p.emps}</td>
+      <td style="text-align:right;font-weight:700">${fmtHM(p.hours)}</td>
+      <td style="text-align:right;color:#E65100;font-weight:600">${p.ot?fmtHM(p.ot):'—'}</td>
+      <td style="text-align:right;color:#6B7B8F">${projTotal>0?(p.hours/projTotal*100).toFixed(1):'0.0'}%</td>
+    </tr>`).join('');
+
+    const codeRows = codeStats.map(x=>`<tr>
+      <td><strong style="color:#1B3A6B">${escapeHtml(x.code)}</strong></td>
+      <td style="font-size:9px;color:#6B7B8F">${x.projects.length?x.projects.map(p=>escapeHtml(p)).join(' · '):'—'}${x.work.length?`<div style="color:#1B3A6B;margin-top:2px">Work: ${x.work.map(t=>escapeHtml(t)).join(' · ')}</div>`:''}</td>
+      <td style="text-align:right">${x.count}</td>
+      <td style="text-align:right;font-weight:700">${fmtHM(x.hours)}</td>
+      <td style="text-align:right;color:#6B7B8F">${codeTotal>0?(x.hours/codeTotal*100).toFixed(1):'0.0'}%</td>
+    </tr>`).join('');
+
+    const rangeLabel=`${f.from||'Start'} → ${f.to||'Today'}${f.project?' · Project: '+f.project:''}`;
+    const kpiCardsU=`<div class="kr">
+      <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(totH)}</div><div class="ks">${dr.length} sessions</div></div>
+      <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(totOT)}</div><div class="ks">${or.length} entries</div></div>
+      <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(totTr)}</div><div class="ks">${tr.length} trips</div></div>
+      <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(totPD)}</div><div class="ks">\u2713 ${fmtMoney(totPDR)} received \u00b7 \u23F3 ${fmtMoney(totPDP)} not received</div></div>
+      <div class="kc krd"><div class="kl">Leave Days</div><div class="kv">${fmtDays(totLv)}</div><div class="ks">${lv.length} entries</div></div>
+    </div>`;
+    // Counted section numbers: adding a section never means renumbering by hand.
+    const KS=(()=>{let n=0;return()=>String(++n).padStart(2,"0");})();
+    // v281: overtime and per diem by project \u203a code (per person when several)
+    const _chargeF = chargeTableHTML(or, tr, {byEmp:allowedEmps.length>1, project:projF});
+    const bodyHTMLF=`
+      <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+        📄 Choose <strong>"Save as PDF"</strong> in the print dialog
+        <br><br><button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+        <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+      </div>
+      <div class="ksec"><span class="kbad">${KS()}</span><h3>Executive Summary</h3></div>
+      ${kpiCardsU}
+      <div class="ksec"><span class="kbad">${KS()}</span><h3>Department Performance</h3></div>
+      ${deptBlocks||'<div class="empty">No departments configured</div>'}
+      ${!isEmployee()?`<div class="ksec"><span class="kbad">${KS()}</span><h3>Employee Breakdown</h3></div>
+      <table><thead><tr><th>Employee</th>${deptHeaders}<th>Total</th><th>OT</th><th>Travel</th><th>Per Diem</th><th>\u2713 Received</th><th>\u23F3 Not received</th><th>Leave</th></tr></thead>
+      <tbody>${empRows}</tbody><tfoot>${grandRow}</tfoot></table>`:''}
+
+      ${projStats.length?`<div class="ksec"><span class="kbad">${KS()}</span><h3>Project Breakdown</h3></div>
+      <div class="grid2">${projBlocks}</div>
+      <table><thead><tr><th>Project</th><th style="text-align:right">Sessions</th><th style="text-align:right">People</th>
+        <th style="text-align:right">Hours</th><th style="text-align:right">Overtime</th><th style="text-align:right">Share</th></tr></thead>
+      <tbody>${projRows}</tbody>
+      <tfoot><tr><td>TOTAL</td><td style="text-align:right">${dr.length}</td><td style="text-align:right">—</td>
+        <td style="text-align:right">${fmtHM(projTotal)}</td><td style="text-align:right">${fmtHM(totOT)}</td>
+        <td style="text-align:right">100%</td></tr></tfoot></table>`:''}
+
+      ${codeStats.length?`<div class="ksec"><span class="kbad">${KS()}</span><h3>Project Code Breakdown</h3></div>
+      <p style="font-size:9.5px;color:#6B7B8F;line-height:1.7;margin:0 0 6px">
+        Hours grouped by the code recorded on each entry — the reference the work is charged against.
+        Entries carrying no code are listed last, so these figures still reconcile with the summary above.</p>
+      <table><thead><tr><th>Code</th><th>Projects</th><th style="text-align:right">Sessions</th>
+        <th style="text-align:right">Hours</th><th style="text-align:right">Share</th></tr></thead>
+      <tbody>${codeRows}</tbody>
+      <tfoot><tr><td>TOTAL</td><td></td><td style="text-align:right">${dr.length}</td>
+        <td style="text-align:right">${fmtHM(codeTotal)}</td><td style="text-align:right">100%</td></tr></tfoot></table>`:''}
+      ${_chargeF?`<div class="ksec"><span class="kbad">${KS()}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
+      ${_chargeF}`:''}
+      ${reportSignoffHTML()}
+      <script>setTimeout(()=>window.print(),500)<\/script>`;
+    await openReportPDF("PERIOD_REPORT", rangeLabel, bodyHTMLF);
+    toast('PDF export ready!');
+  }catch(e){
+    console.error(e);
+    toast('PDF export failed: '+e.message);
+  }
+}
+window.exportFilteredPDF = exportFilteredPDF;
+
+// ═══════════════════════════════════════════════════════════════════════
+//  EXPORT: Real .xlsx (SheetJS) — in addition to existing CSV/PDF
+// ═══════════════════════════════════════════════════════════════════════
+async function exportExcel(){
+  if(!await needLib("XLSX","Excel export")) return;
+  if(typeof XLSX === 'undefined'){return toast('Excel library not loaded');}
+  try{
+    const period = (typeof getPeriod==='function' ? getPeriod() : 'Report');
+    const periodSafe = period.replace(/[^a-z0-9]+/gi,'_');
+    const todayStr = (typeof window.todayStr === 'function') ? window.todayStr() : new Date().toISOString().split('T')[0];   // v325: business day
+    const refNo = await generateRefNo('EXCEL_HR');
+    const wb = XLSX.utils.book_new();
+    const s = summary();
+    const tot = k => s.reduce((a,b)=>a+b[k],0);
+
+    // Color palette matching the app
+    const COLORS = {
+      navy: "1B3A6B", navyLight: "2E5FA3", gold: "C9A84C", goldDark: "B58E2E",
+      green: "2E7D32", greenBg: "E8F2E8",
+      orange: "E65100", orangeBg: "FCEAE0",
+      purple: "6A1B9A", purpleBg: "F0E8F7",
+      yellow: "FFF2CC", yellowText: "7F6000",
+      bgAlt: "F5F8FC", lineGray: "D6E4F0",
+      white: "FFFFFF", textDark: "1A1A2E"
+    };
+
+    // Style helpers
+    const titleStyle = {
+      font:{bold:true,sz:18,color:{rgb:COLORS.gold},name:"Calibri"},
+      fill:{fgColor:{rgb:COLORS.navy}},
+      alignment:{horizontal:"center",vertical:"center"},
+      border:{top:{style:"medium",color:{rgb:COLORS.gold}},bottom:{style:"medium",color:{rgb:COLORS.gold}}}
+    };
+    const subtitleStyle = {
+      font:{italic:true,sz:10,color:{rgb:"6B7B8F"}},
+      alignment:{horizontal:"center"}
+    };
+    const headerStyle = {
+      font:{bold:true,sz:11,color:{rgb:COLORS.white},name:"Calibri"},
+      fill:{fgColor:{rgb:COLORS.navy}},
+      alignment:{horizontal:"center",vertical:"center"},
+      border:{
+        top:{style:"thin",color:{rgb:COLORS.navy}},
+        bottom:{style:"thin",color:{rgb:COLORS.gold}},
+        left:{style:"thin",color:{rgb:COLORS.navy}},
+        right:{style:"thin",color:{rgb:COLORS.navy}}
+      }
+    };
+    const cellStyle = (alt=false) => ({
+      font:{sz:10,color:{rgb:COLORS.textDark}},
+      fill:{fgColor:{rgb: alt ? COLORS.bgAlt : COLORS.white}},
+      alignment:{vertical:"center"},
+      border:{
+        top:{style:"thin",color:{rgb:COLORS.lineGray}},
+        bottom:{style:"thin",color:{rgb:COLORS.lineGray}},
+        left:{style:"thin",color:{rgb:COLORS.lineGray}},
+        right:{style:"thin",color:{rgb:COLORS.lineGray}}
+      }
+    });
+    const numStyle = (alt=false) => ({
+      ...cellStyle(alt),
+      font:{sz:10,bold:true,color:{rgb:COLORS.textDark}},
+      alignment:{horizontal:"right",vertical:"center"}
+    });
+    const empNameStyle = (alt=false) => ({
+      ...cellStyle(alt),
+      font:{bold:true,sz:10,color:{rgb:COLORS.navy}}
+    });
+    const deptStyle = (color, alt=false) => ({
+      ...cellStyle(alt),
+      font:{bold:true,sz:10,color:{rgb:color.replace('#','')}},
+      alignment:{horizontal:"center",vertical:"center"}
+    });
+    const totalRowStyle = {
+      font:{bold:true,sz:11,color:{rgb:COLORS.navy}},
+      fill:{fgColor:{rgb:"BDD7EE"}},
+      alignment:{vertical:"center"},
+      border:{
+        top:{style:"medium",color:{rgb:COLORS.navy}},
+        bottom:{style:"medium",color:{rgb:COLORS.navy}}
+      }
+    };
+
+    // Helper to apply style to a cell
+    const setCell = (ws, addr, value, style) => {
+      ws[addr] = {v: value, t: typeof value === 'number' ? 'n' : 's', s: style};
+    };
+    const setMerge = (ws, range) => {
+      ws['!merges'] = ws['!merges'] || [];
+      ws['!merges'].push(range);
+    };
+
+    // ═════════════════════════════════════════════════════
+    // SHEET 1: SUMMARY (with full styling)
+    // ═════════════════════════════════════════════════════
+    const ws1 = {};
+    const depts = state.departments;
+    const numCols = 6 + depts.length; // Employee + depts + Total + OT + Travel + PerDiem + Leave
+    const lastColLetter = XLSX.utils.encode_col(numCols - 1);
+
+    // Title row (row 1)
+    setCell(ws1, 'A1', `EJAF TECHNOLOGY — Girêk  |  Ref: ${refNo}`, titleStyle);
+    setMerge(ws1, {s:{r:0,c:0},e:{r:0,c:numCols-1}});
+
+    // Subtitle (row 2)
+    setCell(ws1, 'A2', `Period: ${period}  |  Ref: ${refNo}  |  Generated: ${new Date().toLocaleString('en-GB')}  |  By: ${state.profile.name||state.profile.email}`, subtitleStyle);
+    setMerge(ws1, {s:{r:1,c:0},e:{r:1,c:numCols-1}});
+
+    // Empty row 3, then headers row 4
+    ws1['!rows'] = [{hpt:28},{hpt:18},{hpt:8},{hpt:22}]; // row heights
+
+    // Headers (row 4 = index 3)
+    setCell(ws1, 'A4', 'Employee', headerStyle);
+    depts.forEach((d, i) => {
+      const col = XLSX.utils.encode_col(1 + i);
+      setCell(ws1, `${col}4`, d.name, {
+        ...headerStyle,
+        fill:{fgColor:{rgb: deptColor(d.name).replace('#','')}}
+      });
+    });
+    const totalCol = XLSX.utils.encode_col(1 + depts.length);
+    const otCol = XLSX.utils.encode_col(2 + depts.length);
+    const trCol = XLSX.utils.encode_col(3 + depts.length);
+    const pdCol = XLSX.utils.encode_col(4 + depts.length);
+    const lvCol = XLSX.utils.encode_col(5 + depts.length);
+    setCell(ws1, `${totalCol}4`, 'Total Hrs', headerStyle);
+    setCell(ws1, `${otCol}4`, 'OT Hrs', headerStyle);
+    setCell(ws1, `${trCol}4`, 'Travel Days', headerStyle);
+    setCell(ws1, `${pdCol}4`, 'Per Diem (IQD)', headerStyle);
+    setCell(ws1, `${lvCol}4`, 'Leave Days', {...headerStyle, fill:{fgColor:{rgb:'C62828'}}});
+
+    // Data rows (starting row 5 = index 4)
+    s.forEach((r, idx) => {
+      const rowNum = 5 + idx;
+      const alt = idx % 2 === 1;
+      setCell(ws1, `A${rowNum}`, r.emp, empNameStyle(alt));
+      depts.forEach((d, i) => {
+        const col = XLSX.utils.encode_col(1 + i);
+        const hrs = r.byDept[d.name] || 0;
+        setCell(ws1, `${col}${rowNum}`, fmtHM(hrs), deptStyle(deptColor(d.name), alt));
+      });
+      setCell(ws1, `${totalCol}${rowNum}`, fmtHM(r.total), {...numStyle(alt), font:{bold:true,sz:11,color:{rgb:COLORS.navy}}});
+      setCell(ws1, `${otCol}${rowNum}`, fmtHM(r.ot), numStyle(alt));
+      setCell(ws1, `${trCol}${rowNum}`, r.tDays || 0, numStyle(alt));
+      setCell(ws1, `${pdCol}${rowNum}`, r.pd || 0, {...numStyle(alt), numFmt:'#,##0'});
+      setCell(ws1, `${lvCol}${rowNum}`, Math.round((r.leaveDays||0)*100)/100, {...numStyle(alt), font:{bold:true,sz:11,color:{rgb:'C62828'}}});
+    });
+
+    // Grand total row
+    if(!isEmployee()){
+      const totalRow = 5 + s.length;
+      setCell(ws1, `A${totalRow}`, 'GRAND TOTAL', totalRowStyle);
+      depts.forEach((d, i) => {
+        const col = XLSX.utils.encode_col(1 + i);
+        const sum = s.reduce((acc, r) => acc + (r.byDept[d.name] || 0), 0);
+        setCell(ws1, `${col}${totalRow}`, fmtHM(sum), {...totalRowStyle, alignment:{horizontal:"center"}});
+      });
+      setCell(ws1, `${totalCol}${totalRow}`, fmtHM(tot('total')), {...totalRowStyle, alignment:{horizontal:"right"}});
+      setCell(ws1, `${otCol}${totalRow}`, fmtHM(tot('ot')), {...totalRowStyle, alignment:{horizontal:"right"}});
+      setCell(ws1, `${trCol}${totalRow}`, tot('tDays'), {...totalRowStyle, alignment:{horizontal:"right"}});
+      setCell(ws1, `${pdCol}${totalRow}`, tot('pd'), {...totalRowStyle, alignment:{horizontal:"right"}, numFmt:'#,##0'});
+      setCell(ws1, `${lvCol}${totalRow}`, s.reduce((a,b)=>a+(b.leaveDays||0),0), {...totalRowStyle, alignment:{horizontal:"right"}});
+    }
+
+    // Set range and column widths
+    const lastRow = isEmployee() ? 4 + s.length : 5 + s.length;
+    ws1['!ref'] = `A1:${lastColLetter}${lastRow}`;
+    ws1['!cols'] = [
+      {wch:24},
+      ...depts.map(()=>({wch:13})),
+      {wch:11},
+      {wch:10},
+      {wch:11},
+      {wch:14},
+      {wch:11},
+    ];
+
+    XLSX.utils.book_append_sheet(wb, ws1, 'Summary');
+
+    // ═════════════════════════════════════════════════════
+    // SHEET 2-4: Detail logs (with styling)
+    // ═════════════════════════════════════════════════════
+    const buildDetailSheet = (title, headers, rows, accentColor) => {
+      const ws = {};
+      const cols = headers.length;
+      const lastCol = XLSX.utils.encode_col(cols - 1);
+
+      // Title
+      setCell(ws, 'A1', title.toUpperCase(), {
+        font:{bold:true,sz:14,color:{rgb:COLORS.white}},
+        fill:{fgColor:{rgb: accentColor.replace('#','')}},
+        alignment:{horizontal:"center",vertical:"center"}
+      });
+      setMerge(ws, {s:{r:0,c:0},e:{r:0,c:cols-1}});
+
+      // Headers (row 2)
+      headers.forEach((h, i) => {
+        const col = XLSX.utils.encode_col(i);
+        setCell(ws, `${col}2`, h, headerStyle);
+      });
+
+      // Data
+      rows.forEach((row, idx) => {
+        const rowNum = 3 + idx;
+        const alt = idx % 2 === 1;
+        row.forEach((val, i) => {
+          const col = XLSX.utils.encode_col(i);
+          const isNum = typeof val === 'number';
+          setCell(ws, `${col}${rowNum}`, val, isNum ? numStyle(alt) : cellStyle(alt));
+        });
+      });
+
+      ws['!ref'] = `A1:${lastCol}${Math.max(2, 2 + rows.length)}`;
+      ws['!rows'] = [{hpt:24},{hpt:20}];
+      ws['!girek'] = {head:1, last:1+rows.length};   // v282: header row 2 frozen + filtered
+      return ws;
+    };
+
+    // Daily
+    const dRows = applyReportFilters(isHR() ? state.daily : state.daily.filter(r=>r.employee===state.profile.employeeName));
+    const dailyData = dRows.map(r=>[r.date||'', r.employee||'', r.project||'', r.projectCode||'', r.dept||'', r.location||'', r.start||'', r.end||'', fmtHM(r.duration), r.notes||'']);
+    const ws2 = buildDetailSheet('Daily Work Log', ['Date','Employee','Project','Project Code','Department','Location','Start','End','Duration','Notes'], dailyData, '#'+COLORS.navy);
+    ws2['!cols']=[{wch:12},{wch:22},{wch:26},{wch:20},{wch:14},{wch:16},{wch:8},{wch:8},{wch:11},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Daily Work');
+
+    // Overtime
+    const oRows = applyReportFilters(isHR() ? state.overtime : state.overtime.filter(r=>r.employee===state.profile.employeeName));
+    const otData = oRows.map(r=>[r.employee||'', r.date||'', otDayText(r)||r.day||'', r.start||'', r.end||'', fmtHM(r.hours), r.project||'', recCodeText(r), r.dept||'', r.location||'', r.notes||'']);
+    const ws3 = buildDetailSheet('Overtime Log', ['Employee','Date','Day','Start','End','OT Hours','Project','Project Code','Department','Location','Notes'], otData, '#'+COLORS.orange);
+    ws3['!cols']=[{wch:22},{wch:12},{wch:26},{wch:8},{wch:8},{wch:11},{wch:26},{wch:20},{wch:14},{wch:14},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, ws3, 'Overtime');
+    // v285: overtime by kind of day — what each hour is paid at depends on it.
+    { const _bd = otByDayRows([...new Set(oRows.map(r=>r.employee).filter(Boolean))].sort(), rowsByEmployee(oRows));
+      if(_bd.rows.length){
+        const _paid = otRatesDiffer() || otMultFor("work")!==1;
+        const _h = ['Employee','Working days','Weekends','Holidays','Total'].concat(_paid?['Paid hours']:[]);
+        const _row = x => [x.employee||'TOTAL', fmtHM(x.work), fmtHM(x.weekend), fmtHM(x.holiday), fmtHM(x.total)].concat(_paid?[fmtHM(x.paid)]:[]);
+        const wsD = buildDetailSheet('Overtime by kind of day', _h, _bd.rows.map(_row).concat(_bd.rows.length>1?[_row({..._bd.tot, employee:'TOTAL'})]:[]), '#'+COLORS.orange);
+        wsD['!cols']=[{wch:24},{wch:14},{wch:12},{wch:12},{wch:10},{wch:12}];
+        XLSX.utils.book_append_sheet(wb, wsD, 'OT by day');
+      } }
+    // v287: employment changes in the period — each Outsource / Internal part
+    // with its own figures, and every last working day inside it.
+    { const _ec = empChangeRows(s.map(x=>x.emp));
+      if(_ec.parts.length || _ec.left.length){
+        const _cols = empChangeCols(_ec);
+        const _h = ['Employee','Type','From','To'].concat(_cols.map(c=>c.k==='pd'?'Per diem (IQD)':c.lb));
+        const _data = _ec.parts.map(x=>[x.employee, EMP_TYPE_LB[x.type], x.from||'', x.to||''].concat(_cols.map(c=>x[c.k]>0?c.f(x[c.k]):'')))
+          .concat(_ec.left.map(x=>[x.employee, 'Last working day', x.date, ''].concat(_cols.map(()=>''))));
+        const wsE = buildDetailSheet('Employment changes', _h, _data, '#'+COLORS.navy);
+        wsE['!cols']=[{wch:24},{wch:18},{wch:12},{wch:12}].concat(_cols.map(()=>({wch:13})));
+        XLSX.utils.book_append_sheet(wb, wsE, 'Employment');
+      } }
+    // v288: approved and signed performance evaluations in the period
+    if(typeof evPeriodDone==="function"){ const _evL = evPeriodDone(s.map(x=>x.emp));
+      if(_evL.length){
+        const wsV = buildDetailSheet('Performance evaluations', EV_SHEET_HEAD, evSheetRows(_evL), '#'+COLORS.gold);
+        wsV['!cols']=[{wch:24},{wch:30},{wch:12},{wch:12},{wch:20},{wch:22},{wch:9},{wch:13},{wch:11},{wch:9},{wch:22},{wch:12}];
+        XLSX.utils.book_append_sheet(wb, wsV, 'Evaluations');
+      } }
+
+    // Travel
+    const tRows = applyReportFilters(isHR() ? state.travel : state.travel.filter(r=>r.employee===state.profile.employeeName));
+    const trData = tRows.map(r=>[r.employee||'', r.date||'', trEnd(r), r.days||0, r.project||'', recCodeText(r), r.dept||'', r.location||'', r.perDiem||0, (r.perDiemStatus||'received')==='received'?'Received':'Not Received', r.notes||'']);
+    const ws4 = buildDetailSheet('Travel Log', ['Employee','From','To','Days','Project','Project Code','Department','Location','Per Diem (IQD)','Per Diem Status','Notes'], trData, '#'+COLORS.green);
+    ws4['!cols']=[{wch:22},{wch:12},{wch:12},{wch:8},{wch:26},{wch:20},{wch:14},{wch:14},{wch:16},{wch:16},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, ws4, 'Travel');
+
+    // v281: Charged to \u2014 overtime and per diem by project \u203a code \u203a employee,
+    // as numbers HR can price. A shared trip is divided by its allocation.
+    const chg = codeColWanted([...oRows, ...tRows]) ? chargeRows(oRows, tRows, {byEmp:true, project:state.globalProjectFilter||''}) : [];
+    if(chg.length){
+      const chgData = chg.map(g=>[g.project||'\u2014', g.code||'(no code)', g.employee||'', fmtHM(g.otHours),
+        Math.round(g.otHours*100)/100, daysNum(g.trDays), Math.round(g.perDiem)]);
+      const wsC = buildDetailSheet('Charged to \u2014 Project \u203a Code', ['Project','Project Code','Employee','Overtime','OT Hours (decimal)','Travel Days','Per Diem (IQD)'], chgData, '#'+COLORS.orange);
+      const tr0 = 3 + chgData.length;
+      const sumH = chg.reduce((a,g)=>a+g.otHours,0), sumD = chg.reduce((a,g)=>a+g.trDays,0), sumP = chg.reduce((a,g)=>a+g.perDiem,0);
+      ['TOTAL','','',fmtHM(sumH),Math.round(sumH*100)/100,daysNum(sumD),Math.round(sumP)].forEach((v,i)=>
+        setCell(wsC, `${XLSX.utils.encode_col(i)}${tr0}`, v, i>=3?{...totalRowStyle,alignment:{horizontal:"right",vertical:"center"}}:totalRowStyle));
+      chgData.forEach((row,idx)=>{ [4,6].forEach(c=>{ const a=`${XLSX.utils.encode_col(c)}${3+idx}`; if(wsC[a]) wsC[a].z = c===6 ? '#,##0' : '0.00'; }); });
+      [4].forEach(c=>{ const a=`${XLSX.utils.encode_col(c)}${tr0}`; if(wsC[a]) wsC[a].z='0.00'; });
+      { const a=`G${tr0}`; if(wsC[a]) wsC[a].z='#,##0'; }
+      wsC['!ref'] = `A1:G${tr0}`;
+      wsC['!cols']=[{wch:26},{wch:22},{wch:22},{wch:11},{wch:12},{wch:11},{wch:16}];
+      _chargeCostCols(wsC, chg, {col:7, setCell, headerStyle, numStyle, cellStyle, totalRowStyle});
+      XLSX.utils.book_append_sheet(wb, wsC, 'Charged to');
+    }
+
+    // Leaves sheet
+    const lRows = applyReportFilters(isHR() ? state.leaves : state.leaves.filter(r=>r.employee===state.profile.employeeName), "from");
+    const lvData = lRows.map(r=>{
+      const lt = (typeof leaveTypeInfo==='function') ? leaveTypeInfo(r.type) : {label:r.type||''};
+      return [r.employee||'', lt.label||r.type||'', r.from||'', r.to||'', (typeof computeLeaveAmount==='function' ? daysNum(computeLeaveAmount(r).days) : (r.days||0)), r.notes||''];
+    });
+    const wsL = buildDetailSheet('Leaves Log', ['Employee','Type','From','To','Days','Notes'], lvData, '#C62828');
+    wsL['!cols']=[{wch:22},{wch:18},{wch:12},{wch:12},{wch:8},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, wsL, 'Leaves');
+
+    // Departments sheet (HR+)
+    if(isHR() && state.departments.length){
+      const ws5 = {};
+      setCell(ws5,'A1','DEPARTMENTS',{...titleStyle,fill:{fgColor:{rgb:COLORS.purple}}});
+      setMerge(ws5,{s:{r:0,c:0},e:{r:0,c:3}});
+      setCell(ws5,'A2','Department Name',headerStyle);
+      setCell(ws5,'B2','Color',headerStyle);
+      setCell(ws5,'C2','Projects',headerStyle);
+      setCell(ws5,'D2','Total Hours',headerStyle);
+      state.departments.forEach((d,idx)=>{
+        const r = 3+idx;
+        const alt = idx%2===1;
+        const pc = state.projects.filter(p=>p.dept===d.name).length;
+        const hr = filterByPeriod(state.daily).filter(x=>x.dept===d.name).reduce((s,x)=>s+Number(x.duration||0),0);
+        setCell(ws5,`A${r}`,d.name,{...empNameStyle(alt),font:{bold:true,sz:11,color:{rgb:deptColor(d.name).replace('#','')}}});
+        setCell(ws5,`B${r}`,'',{...cellStyle(alt),fill:{fgColor:{rgb:deptColor(d.name).replace('#','')}}});
+        setCell(ws5,`C${r}`,pc,numStyle(alt));
+        setCell(ws5,`D${r}`,fmtHM(hr),numStyle(alt));
+      });
+      ws5['!ref']=`A1:D${2+state.departments.length}`;
+      ws5['!cols']=[{wch:24},{wch:12},{wch:12},{wch:14}];
+      ws5['!rows']=[{hpt:24},{hpt:20}];
+      XLSX.utils.book_append_sheet(wb, ws5, 'Departments');
+    }
+
+    // Projects (HR+)
+    if(isHR() && state.projects.length){
+      const ws6 = {};
+      setCell(ws6,'A1','PROJECTS',{...titleStyle,fill:{fgColor:{rgb:COLORS.navyLight}}});
+      setMerge(ws6,{s:{r:0,c:0},e:{r:0,c:1}});
+      setCell(ws6,'A2','Project Name',headerStyle);
+      setCell(ws6,'B2','Department',headerStyle);
+      state.projects.forEach((p,idx)=>{
+        const r=3+idx;
+        const alt=idx%2===1;
+        const d=state.departments.find(x=>x.name===p.dept);
+        const col=deptColor(d?d.name:'');
+        setCell(ws6,`A${r}`,p.name,cellStyle(alt));
+        setCell(ws6,`B${r}`,p.dept,deptStyle(col,alt));
+      });
+      ws6['!ref']=`A1:B${2+state.projects.length}`;
+      ws6['!cols']=[{wch:32},{wch:18}];
+      ws6['!rows']=[{hpt:24},{hpt:20}];
+      XLSX.utils.book_append_sheet(wb, ws6, 'Projects');
+    }
+
+    xlSave(wb, `OpsDeptTrack_${periodSafe}_${todayStr}.xlsx`);
+    toast('Excel exported with full formatting ✓');
+  }catch(e){
+    console.error(e);
+    toast('Export failed: ' + e.message);
+  }
+}
+window.exportExcel = exportExcel;
+
+// ═══════════════════════════════════════════════════════════════════════
+//  DASHBOARD PDF EXPORT — Colored, Visual Report
+// ═══════════════════════════════════════════════════════════════════════
+async function exportDashboardPDF(){
+  try{
+    const period = (typeof getPeriod==='function' ? getPeriod() : 'Report');
+    const s = summary();
+    const tHrs = s.reduce((a,b)=>a+b.total,0);
+    const tOT = s.reduce((a,b)=>a+b.ot,0);
+    const tTr = s.reduce((a,b)=>a+b.tDays,0);
+    const tPD = s.reduce((a,b)=>a+b.pd,0);
+    const todayStr = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+
+    // Build SVG donut chart inline
+    const empColors = ["#1B5E9B","#C9A84C","#2E7D32","#E65100","#6A1B9A","#3949AB","#00897B","#D81B60"];
+    let donutSVG = '<div style="text-align:center;color:#6B7B8F;padding:30px">No data</div>';
+    if(tHrs > 0){
+      const r=80, cx=100, cy=100;
+      let cum = -Math.PI/2;
+      const segs = s.filter(x=>x.total>0).map((x,i)=>{
+        const a = (x.total/tHrs)*Math.PI*2;
+        const x1=cx+r*Math.cos(cum), y1=cy+r*Math.sin(cum);
+        cum += a;
+        const x2=cx+r*Math.cos(cum), y2=cy+r*Math.sin(cum);
+        const large = a>Math.PI?1:0;
+        return `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z" fill="${empColors[i%empColors.length]}" stroke="white" stroke-width="2"/>`;
+      }).join('');
+      donutSVG = `<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+        ${segs}
+        <circle cx="${cx}" cy="${cy}" r="48" fill="white"/>
+        <text x="100" y="95" text-anchor="middle" font-family="Georgia,serif" font-size="20" fill="#1B3A6B" font-weight="700">${fmtHM(tHrs)}</text>
+        <text x="100" y="115" text-anchor="middle" font-family="Arial" font-size="9" fill="#6B7B8F" letter-spacing="1">TOTAL HOURS</text>
+      </svg>`;
+    }
+
+    // Build legend HTML
+    const legendHTML = s.map((r,i)=>{
+      const color = empColors[i%empColors.length];
+      const pct = tHrs>0 ? ((r.total/tHrs)*100).toFixed(1) : '0.0';
+      return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:#F8FAFD;border-radius:8px;font-size:12px;margin-bottom:4px">
+        <span style="width:14px;height:14px;border-radius:4px;background:${color};display:inline-block"></span>
+        <span style="flex:1;font-weight:600;color:#1B3A6B">${escapeHtml(r.emp)}</span>
+        <span style="font-weight:700">${fmtHM(r.total)}</span>
+        <span style="color:#6B7B8F;font-weight:600;min-width:46px;text-align:right">${pct}%</span>
+      </div>`;
+    }).join('');
+
+    // Department performance blocks
+    const deptBlocks = state.departments.map(d=>{
+      const tot = s.reduce((acc,r)=>acc+(r.byDept[d.name]||0), 0);
+      const mx = Math.max(...s.map(r=>r.byDept[d.name]||0), 0.01);
+      const rows = s.map(r=>{
+        const hrs = r.byDept[d.name] || 0;
+        const pct = tot>0 ? (hrs/tot*100).toFixed(1) : '0.0';
+        const bw = (hrs/mx*100).toFixed(1);
+        return `<div style="padding:6px 12px;border-bottom:1px solid #E0E8F0;font-size:11px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">
+            <span style="font-weight:600;color:#1B3A6B">${escapeHtml(r.emp)}</span>
+            <div>
+              <span style="font-weight:700;font-variant-numeric:tabular-nums">${fmtHM(hrs)}</span>
+              <span style="color:#6B7B8F;margin-left:8px;font-size:10px">${pct}%</span>
+            </div>
+          </div>
+          <div style="height:3px;background:#E0E8F0;border-radius:4px;overflow:hidden">
+            <div style="height:100%;background:${deptColor(d.name)};width:${bw}%"></div>
+          </div>
+        </div>`;
+      }).join('');
+      return `<div style="border:1px solid #D6E4F0;border-radius:10px;overflow:hidden;margin-bottom:14px;page-break-inside:avoid">
+        <div style="background:linear-gradient(135deg,${deptColor(d.name)},${deptColor(d.name)}DD);color:white;padding:10px 14px;display:flex;justify-content:space-between;align-items:center">
+          <h3 style="margin:0;font-size:13px;font-weight:700;text-transform:uppercase">${escapeHtml(d.name)}</h3>
+          <span style="font-family:Georgia,serif;font-size:18px;font-weight:700">${fmtHM(tot)}</span>
+        </div>
+        <div style="background:#FFFFFF">${rows}</div>
+      </div>`;
+    }).join('');
+
+    const tLeave = s.reduce((a,b)=>a+(b.leaveDays||0),0);
+
+    // ── Project health ──────────────────────────────────────────────────
+    const PHC=["#03308B","#C9A84C","#2E7D32","#E65100","#6A1B9A","#00897B","#3949AB","#D81B60"];
+    const dailyAll = state.daily||[];
+    const phStats = (state.projects||[]).filter(p=>String(p.name||'').trim()).map(p=>{
+      const nm=String(p.name).trim();
+      const mine=dailyAll.filter(x=>String(x.project||'').trim()===nm);
+      const logged=mine.reduce((a,x)=>a+Number(x.duration||0),0);
+      const est=Number(p.estimatedHours||0);
+      const pct=est>0?Math.round(logged/est*100):null;
+      const last=mine.reduce((m,x)=>String(x.date||'')>m?String(x.date||''):m,'');
+      const openInc=(state.incidents||[]).filter(i=>String(i.project||'').trim()===nm
+        && !["Resolved","Closed"].includes(i.status||"Open")).length;
+      const pms=(state.pmSchedules||[]).filter(x=>String(x.project||'').trim()===nm && x.active!==false);
+      const overdue=pms.filter(x=>(typeof pmDaysLeft==='function'?pmDaysLeft(x):0)<0).length;
+      return {name:nm, logged, est, pct, last, openInc, pms:pms.length, overdue,
+              people:new Set(mine.map(x=>x.employee)).size};
+    }).sort((a,b)=>b.logged-a.logged);
+
+    const phBlocks = phStats.map((p,i)=>{
+      const col=PHC[i%PHC.length];
+      // Over 100% of the estimate is the number that matters most, so it is
+      // coloured as a warning rather than quietly clipped to a full bar.
+      const over=p.pct!==null && p.pct>100;
+      const barPct=p.pct===null?0:Math.min(p.pct,100);
+      const barCol=over?'#C62828':col;
+      return `<div class="dept-card" style="border-left-color:${barCol}">
+        <div class="dept-row"><span class="dept-name" style="color:${barCol}">${escapeHtml(p.name)}</span>
+          <span class="dept-val" style="color:${barCol}">${p.pct===null?fmtHM(p.logged):p.pct+'%'}</span></div>
+        <div class="dept-sub">
+          ${fmtHM(p.logged)} logged${p.est>0?` of ${fmtHM(p.est)} estimated`:' · no estimate set'} · ${p.people} ${p.people===1?'person':'people'}
+          ${p.last?` · last entry ${escapeHtml(p.last)}`:' · no entries yet'}
+          ${p.openInc?`<br><span style="color:#C62828;font-weight:700">${p.openInc} open incident${p.openInc>1?'s':''}</span>`:''}
+          ${p.overdue?`${p.openInc?' · ':'<br>'}<span style="color:#E65100;font-weight:700">${p.overdue} maintenance overdue</span>`:''}
+          ${over?`<br><span style="color:#C62828;font-weight:700">Over the estimate by ${fmtHM(p.logged-p.est)}</span>`:''}
+        </div>
+        ${p.est>0?`<div class="bar"><div class="bar-fill" style="background:${barCol};width:${barPct}%"></div></div>`:''}
+      </div>`;}).join('');
+
+    const phRows = phStats.map(p=>`<tr>
+      <td><strong style="color:#1B3A6B">${escapeHtml(p.name)}</strong></td>
+      <td style="text-align:right;font-weight:700">${fmtHM(p.logged)}</td>
+      <td style="text-align:right">${p.est>0?fmtHM(p.est):'—'}</td>
+      <td style="text-align:right;font-weight:700;color:${p.pct!==null&&p.pct>100?'#C62828':'#2E7D32'}">${p.pct===null?'—':p.pct+'%'}</td>
+      <td style="text-align:right">${p.people}</td>
+      <td style="text-align:right;color:${p.openInc?'#C62828':'#6B7B8F'};font-weight:${p.openInc?'700':'400'}">${p.openInc||'—'}</td>
+      <td style="text-align:right;color:${p.overdue?'#E65100':'#6B7B8F'};font-weight:${p.overdue?'700':'400'}">${p.overdue||'—'}</td>
+      <td style="text-align:right;font-size:9px;color:#6B7B8F">${p.last?escapeHtml(p.last):'—'}</td>
+    </tr>`).join('');
+
+    // KPI cards (5 columns now including leaves)
+    const kpis = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:16px">
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.hours};border-radius:8px;padding:10px 11px">
+        <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Total Hours</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.hours};font-weight:700">${fmtHM(tHrs)}</div>
+        <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.daily).length} sessions</div>
+      </div>
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.ot};border-radius:8px;padding:10px 11px">
+        <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Overtime</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.ot};font-weight:700">${fmtHM(tOT)}</div>
+        <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.overtime).length} entries</div>
+      </div>
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.travel};border-radius:8px;padding:10px 11px">
+        <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Travel</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.travel};font-weight:700">${tTr}</div>
+        <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.travel).length} trips</div>
+      </div>
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.perdiem};border-radius:8px;padding:10px 11px">
+        <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Per Diem</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.perdiem};font-weight:700">${fmtMoney(tPD)}</div>
+        <div style="font-size:9px;color:#6B7B8F">IQD total</div>
+      </div>
+      <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.leave};border-radius:8px;padding:10px 11px">
+        <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Leave Days</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.leave};font-weight:700">${tLeave}</div>
+        <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.leaves,"from").length} entries</div>
+      </div>
+    </div>`;
+
+    // Build body using universal template
+    const totalLeaveDays = s.reduce((a,b)=>a+(b.leaveDays||0),0);
+    // Counted section numbers, so the employee-only variant never prints a gap.
+    const KD=(()=>{let n=0;return()=>String(++n).padStart(2,"0");})();
+    const dashBodyHTML=`
+      <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+        📄 Choose <strong>"Save as PDF"</strong> in the print dialog
+        <br><br><button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+        <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+      </div>
+      <div class="ksec"><span class="kbad">${KD()}</span><h3>Executive Summary</h3></div>
+      <div class="kr">
+        <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tHrs)}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>
+        <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(tOT)}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>
+        <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${tTr}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>
+        <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(tPD)}</div><div class="ks">IQD total</div></div>
+        <div class="kc krd"><div class="kl">Leave Days</div><div class="kv">${fmtDays(totalLeaveDays)}</div><div class="ks">${applyReportFilters(state.leaves,"from").length} entries</div></div>
+      </div>
+      ${!isEmployee()?`<div class="ksec"><span class="kbad">${KD()}</span><h3>Employee Hours Distribution</h3></div>
+      <div style="display:flex;align-items:center;gap:20px;margin:10px 0">
+        ${donutSVG}
+        <div style="flex:1">${legendHTML}</div>
+      </div>`:''}
+      <div class="ksec"><span class="kbad">${KD()}</span><h3>Department Performance</h3></div>
+      ${deptBlocks||'<div class="empty">No departments configured</div>'}
+
+      ${phStats.length?`<div class="ksec"><span class="kbad">${KD()}</span><h3>Project Health</h3></div>
+      <p style="font-size:9.5px;color:#6B7B8F;line-height:1.7;margin:0 0 6px">
+        Hours logged against each project measured on its estimate, with open incidents and overdue
+        maintenance alongside. A figure above 100% means the project has passed its estimated hours.</p>
+      <div class="grid2">${phBlocks}</div>
+      <table><thead><tr><th>Project</th><th style="text-align:right">Logged</th><th style="text-align:right">Estimated</th>
+        <th style="text-align:right">Used</th><th style="text-align:right">People</th>
+        <th style="text-align:right">Incidents</th><th style="text-align:right">PM overdue</th>
+        <th style="text-align:right">Last entry</th></tr></thead>
+      <tbody>${phRows}</tbody></table>`:''}
+      <script>window.onload=function(){setTimeout(function(){window.print();},600);};<\/script>`;
+    await openReportPDF("DASHBOARD", period, dashBodyHTML);
+    toast('PDF export ready!');
+  } catch(e){
+    console.error(e);
+    toast('PDF export failed: ' + e.message);
+  }
+}
+window.exportDashboardPDF = exportDashboardPDF;
+
+function _rptPhotoGrid(photos,label){
+  if(!photos||!photos.length) return "";
+  return `<div class="ksec"><span class="kbad">📷</span><h3>${label} (${photos.length})</h3></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+      ${photos.map((p,i)=>`<div style="page-break-inside:avoid"><img src="${p.data}" style="width:230px;max-height:190px;object-fit:cover;border:1px solid #ccc;border-radius:6px"><div style="font-size:9px;color:#888;text-align:center">Photo ${i+1}</div></div>`).join("")}
+    </div>`;
+}
+const _rptBadge=(t,bg,fg)=>`<span style="background:${bg};color:${fg};padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(t||"—")}</span>`;
+window.generatePMReport=async function(){
+  if((window._pmRptMode||"records")==="multi" && typeof generatePmxReport==="function") return generatePmxReport();
+  if((window._pmRptMode||"records")==="manual") return _generatePMManual();
+  const proj=window._pmRptProj||"";
+  const sys =window._pmRptSys||"";
+  const from=window._pmRptFrom||"";
+  const to  =window._pmRptTo||"";
+  let scheds=(state.pmSchedules||[]).filter(s=>s.active!==false);
+  if(proj) scheds=scheds.filter(s=>(s.project||"").trim()===proj);
+  if(sys)  scheds=scheds.filter(s=>_pmSysOf(s)===sys);
+  if(!scheds.length) return toast("No PM schedules match this scope");
+
+  // completion rounds inside the period (from schedule history)
+  const rounds=[];
+  scheds.forEach(s=>(s.history||[]).forEach(h=>{
+    if(h.initial) return;
+    if(from&&String(h.date)<from) return;
+    if(to&&String(h.date)>to) return;
+    rounds.push({s,h});
+  }));
+  rounds.sort((a,b)=>String(b.h.date).localeCompare(String(a.h.date)));
+  const overdue=scheds.filter(s=>pmDaysLeft(s)<0);
+
+  const target=s=>{const A=_pmAreasOf(s),S=_pmSitesOf(s);
+    return [s.project||"General",A.join(" + "),S.join(" + "),s.deviceSerial?("Device "+s.deviceSerial):""].filter(Boolean).join(" › ");};
+  const sysBadge=s=>{const v=_pmSysOf(s);return v?_rptBadge(v,"#E0F2F1","#00695C"):"—";};
+  const schedRows=scheds.map(s=>{
+    const dl=pmDaysLeft(s);
+    return `<tr><td><strong>${escapeHtml(s.title)}</strong></td><td style="font-size:10px">${escapeHtml(target(s))}</td><td>${sysBadge(s)}</td><td>${s.freqDays}d</td><td>${s.lastDone?fmtDate(s.lastDone):"—"}</td><td>${fmtDate(pmNextDue(s))}</td><td>${dl<0?_rptBadge(Math.abs(dl)+"d overdue","#FDECEA","#C62828"):dl<=7?_rptBadge("due in "+dl+"d","#FFF3E0","#E65100"):_rptBadge("on track","#E8F5E9","#2E7D32")}</td></tr>`;
+  }).join("");
+  const roundRows=rounds.map(({s,h})=>`<tr><td>${fmtDate(h.date)}</td><td><strong>${escapeHtml(s.title)}</strong></td><td style="font-size:10px">${escapeHtml(target(s))}</td><td>${escapeHtml(h.by||"—")}</td><td>${h.sessions!=null?h.sessions:"—"}</td></tr>`).join("");
+
+  const bodyHTML=`
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>
+      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+    </div>
+    <div class="ksec"><span class="kbad">01</span><h3>Summary${proj?` — ${escapeHtml(proj)}`:""}${sys?` · ${escapeHtml(sys)}`:""}</h3></div>
+    <div class="kr">
+      <div class="kc kb"><div class="kl">Schedules</div><div class="kv">${scheds.length}</div><div class="ks">active in scope</div></div>
+      <div class="kc kg"><div class="kl">Rounds Completed</div><div class="kv">${rounds.length}</div><div class="ks">in period</div></div>
+      <div class="kc ko"><div class="kl">Overdue</div><div class="kv">${overdue.length}</div><div class="ks">need attention</div></div>
+    </div>
+    <div class="ksec"><span class="kbad">02</span><h3>Maintenance Schedules</h3></div>
+    <table><thead><tr><th>Schedule</th><th>Target</th><th>System</th><th>Every</th><th>Last done</th><th>Next due</th><th>Status</th></tr></thead>
+    <tbody>${schedRows}</tbody></table>
+    <div class="ksec"><span class="kbad">03</span><h3>Completed Rounds${(from||to)?` — ${from||"start"} → ${to||"today"}`:""}</h3></div>
+    <table><thead><tr><th>Date</th><th>Schedule</th><th>Target</th><th>Completed by</th><th>Sessions</th></tr></thead>
+    <tbody>${roundRows||'<tr><td colspan="5" style="text-align:center;color:#888">No completed rounds in this period</td></tr>'}</tbody></table>
+    ${rptFilled(window._pmRptDesc)?`<div class="ksec"><span class="kbad">04</span><h3>Work Performed — Description</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(window._pmRptDesc,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(window._pmRptDesc.trim())}</div>`}</div>`:""}
+    ${_rptPhotoGrid(window._pmRptPhotos,"Maintenance Photos")}
+    ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+
+  const period=(from||to)?`${from||"start"} → ${to||"today"}`:"All time";
+  await openReportPDF("PREVENTIVE_MAINTENANCE", [period,proj,sys].filter(Boolean).join(" · "), bodyHTML,{project:proj||""});
+  toast("PM Report ready!");
+};
+
+window.generateIncidentReport=async function(){
+  if((window._incRptMode||"records")==="manual") return _generateIncManual();
+  const id=window._incRptSel||"";
+  if(!id) return toast("⚠ Pick an incident first");
+  const i=(state.incidents||[]).find(x=>x.id===id);
+  if(!i) return toast("Incident not found");
+  const sev={Low:["#E8F5E9","#2E7D32"],Medium:["#FFF3E0","#E65100"],High:["#FDECEA","#C62828"],Critical:["#F3E5F5","#7B1FA2"]}[i.severity]||["#EEE","#555"];
+  const st={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]}[i.status]||["#EEE","#555"];
+  const dev=i.deviceSerial?(state.devices||[]).find(d=>d.serialNumber===i.deviceSerial):null;
+
+  const cell=(l,v)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${l}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${v||"—"}</div></td>`;
+  const bodyHTML=`
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>
+      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+    </div>
+    <div class="ksec"><span class="kbad">01</span><h3>Incident Overview</h3></div>
+    <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B;margin:4px 0 8px">${escapeHtml(i.title)}</div>
+    <div style="margin-bottom:10px">${_rptBadge(i.severity,sev[0],sev[1])} &nbsp; ${_rptBadge(i.status,st[0],st[1])}</div>
+    <table style="border-collapse:collapse;width:100%"><tbody>
+      <tr>${cell("Incident date",fmtDate(i.date)+(i.time?" · "+i.time:""))}${cell("Project",escapeHtml(i.project))}${cell("System",escapeHtml(i.system||"Whole project"))}</tr>
+      <tr>${cell("Area",escapeHtml(i.area))}${cell("Site",escapeHtml(i.site))}${cell("Device",dev?escapeHtml([dev.deviceName,dev.model,dev.serialNumber].filter(Boolean).join(" · ")):escapeHtml(i.deviceSerial||"—"))}</tr>
+      <tr>${cell("Work started",i.startDate?fmtDate(i.startDate):"")}${cell("Work finished",i.endDate?fmtDate(i.endDate):"—")}${cell("Reported by",escapeHtml(i.reportedBy||"—"))}</tr>
+    </tbody></table>
+    <div class="ksec"><span class="kbad">02</span><h3>Description</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.description):escapeHtml(i.description||"—")}</div>
+    <div class="ksec"><span class="kbad">03</span><h3>Action Taken</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.actionTaken):escapeHtml(i.actionTaken||"—")}</div>
+    ${_rptPhotoGrid(i.photos,"Incident Photos")}
+    ${i.notes?`<div class="ksec"><span class="kbad">📝</span><h3>Notes</h3></div><div style="font-size:12px;line-height:1.7;white-space:pre-wrap">${escapeHtml(i.notes)}</div>`:""}
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+
+  await openReportPDF("INCIDENT", `${fmtDate(i.date)} · ${i.project||""}${i.system?" · "+i.system:""}`, bodyHTML, {project:i.project||""});
+  toast("Incident Report ready!");
+};
+
+window.generateProjectProgressReport = async function(){
+  const m = window._ppr, pg = _pprProgress();
+  if(!(m.client || m.project)) return toast("\u26a0 Enter at least the client or project");
+  const esc = v => escapeHtml(String(v==null?"":v));
+  const filled = v => { if(v==null) return false; const s=String(v).trim();
+                        return s!=="" && s!=="\u2014" && s!=="-"; };
+  const K = (()=>{ let n=0; return ()=>String(++n).padStart(2,"0"); })();
+  const head = (no,t)=>`<div style="margin:16px 0 6px;padding:5px 9px;background:#0B3D2E;color:#fff;font-weight:700;font-size:12px;border-radius:3px">${no}. ${esc(t)}</div>`;
+  const row = (l,v)=> filled(v) ? `<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:36%">${esc(l)}</td><td style="border:1px solid #ccc;padding:5px 8px">${esc(v)}</td></tr>` : "";
+  const table = r => String(r).trim() ? `<table style="border-collapse:collapse;width:100%;font-size:11px">${r}</table>` : "";
+  const sect = (t,inner) => String(inner).trim() ? head(K(),t)+inner : "";
+  const grid = (headers, rows) => {
+    if(!rows.length) return "";
+    const keep = headers.map((_,c)=>rows.some(r=>filled(r[c])));
+    if(!keep.some(Boolean)) return "";
+    const th = headers.filter((_,c)=>keep[c]).map(h=>`<th style="border:1px solid #ccc;padding:5px 8px;background:#0B3D2E;color:#fff;text-align:start">${esc(h)}</th>`).join("");
+    const tb = rows.map(r=>`<tr>${r.filter((_,c)=>keep[c]).map(c=>`<td style="border:1px solid #ccc;padding:5px 8px">${c&&c.html?c.html:(filled(c)?esc(c):"")}</td>`).join("")}</tr>`).join("");
+    return `<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
+  };
+  const cur = esc(m.currency||"USD");
+  const n = v => { const x=Number(String(v==null?"":v).replace(/[^0-9.\-]/g,"")); return isFinite(x)?x:0; };
+  const money = v => filled(v) ? cur+" "+Math.round(n(v)).toLocaleString() : "";
+  const period = [m.from?fmtDate(m.from):"", m.to?fmtDate(m.to):""].filter(Boolean).join(" \u2014 ");
+  let body = "";
+
+  body += sect("Contract & Report Details", table(`
+    ${row("Client", m.client)}${row("Project", m.project)}${row("Site", m.site)}
+    ${row("Contract number", m.contractNo)}${row("Contract / BOQ reference", m.contractRef)}
+    ${row("Report number", m.reportNo)}${row("Reporting period", period)}
+    ${row("Prepared by", m.preparedBy)}${row("Approved by", m.approvedBy)}
+    ${row("Client representative", m.clientRep)}${row("Consultant / Engineer", m.consultant)}`));
+
+  body += sect("Key Dates", table(`
+    ${row("Commencement", m.commencement?fmtDate(m.commencement):"")}
+    ${row("Contract completion", m.contractCompletion?fmtDate(m.contractCompletion):"")}
+    ${row("Forecast completion", m.forecastCompletion?fmtDate(m.forecastCompletion):"")}
+    ${row("Extension of time granted", filled(m.eotDays)? m.eotDays+" days":"")}`));
+
+  const oPlan = filled(m.overallPlanned) ? n(m.overallPlanned) : pg.planned;
+  const oAct  = filled(m.overallActual)  ? n(m.overallActual)  : pg.actual;
+  if(oPlan!=null || oAct!=null){
+    const slip = (oPlan!=null && oAct!=null) ? oAct-oPlan : null;
+    body += head(K(),"Overall Physical Progress") + table(`
+      ${row("Planned", oPlan!=null ? oPlan.toFixed(1)+"%" : "")}
+      ${row("Actual",  oAct !=null ? oAct.toFixed(1)+"%" : "")}
+      ${slip!=null ? `<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600">Variance</td><td style="border:1px solid #ccc;padding:5px 8px;color:${slip<0?"#C62828":"#2E7D32"};font-weight:700">${slip>0?"+":""}${slip.toFixed(1)}%</td></tr>` : ""}
+      ${pg.weighted ? row("Basis","Weighted by scope value") : ""}`);
+  }
+
+  body += sect("Progress by System", grid(
+    ["System","Scope value","Planned %","Actual %","Remark"],
+    (window._pprSystems||[]).filter(s=>filled(s.system)).map(s=>{
+      const behind = filled(s.planned) && filled(s.actual) && n(s.actual) < n(s.planned);
+      return [ s.system, money(s.scope),
+        filled(s.planned)? n(s.planned).toFixed(1)+"%" : "",
+        filled(s.actual) ? {html:`<span style="color:${behind?"#C62828":"#2E7D32"};font-weight:600">${n(s.actual).toFixed(1)}%</span>`, toString:()=>s.actual} : "",
+        s.remark ];
+    })));
+
+  body += sect("Financial Position", table(`
+    ${row("Contract value", money(m.contractValue))}
+    ${row("Invoiced to date", money(m.invoicedToDate))}
+    ${row("Certified to date", money(m.certifiedToDate))}`));
+
+  body += sect("Safety Record", table(`
+    ${row("Man-hours this period", m.manhours)}
+    ${row("Days without a lost-time injury", m.ltiFree)}
+    ${row("Days lost to weather or access", m.weatherDays)}`));
+
+  PPR_SECTIONS.forEach(s=>{
+    const txt = (m.sections||{})[s.k] || "";
+    if(!filled(txt)) return;
+    body += head(K(), s.n) + `<div style="font-size:11px;line-height:1.75">${
+      typeof textWithTablesHTML==="function" ? textWithTablesHTML(txt,{dash:false}) : esc(txt)}</div>`;
+  });
+
+  body += sect("Delay Events Register", grid(
+    ["Event","From","To","Cause","Responsibility","Effect (days)","Notice ref"],
+    (window._pprDelays||[]).filter(d=>filled(d.event)).map(d=>[
+      d.event, d.from?fmtDate(d.from):"", d.to?fmtDate(d.to):"", d.cause,
+      d.responsibility, d.effectDays, d.notice ])));
+
+  if((window._pprPlans||[]).length)  body += (typeof _rptPlanSheets==="function" ? _rptPlanSheets(window._pprPlans,"Site Plans & Drawings") : "");
+  if((window._pprPhotos||[]).length) body += (typeof _rptPhotoGrid==="function" ? _rptPhotoGrid(window._pprPhotos,"Progress Photographs") : "");
+
+  if(typeof sigAny==="function" && sigAny(["ppr_prep","ppr_appr","ppr_client"])){
+    body += head(K(),"Signatures") + (typeof sigRow==="function" ? sigRow([
+      ["ppr_prep",   m.preparedBy || "Prepared by", "Project Engineer",  "EJAF Technology"],
+      ["ppr_appr",   m.approvedBy || "Approved by", "Projects Manager",  "EJAF Technology"],
+      ["ppr_client", m.clientRep  || m.consultant || "Client / Consultant", "", m.client || ""],
+    ]) : "");
+  }
+
+  // No standards footnote. The structure follows FIDIC Sub-Clause 4.21 and
+  // ISO 21502, and it still does \u2014 but a paragraph telling the client which
+  // standard the document was written to is boilerplate on a document they
+  // asked for, and the disclaimer about notices of claim invited a legal
+  // reading that was never wanted. Removed at William's instruction.
+
+  await openReportPDF("PROGRESS_REPORT",
+    [m.reportNo?("No. "+m.reportNo):"", m.client, m.project].filter(Boolean).join(" \u00b7 ") || period,
+    body, {project:m.project||"", client:m.client||""});
+  toast("Progress report ready!");
+};
+
+window.generateProjectReport = async function(){
+  const m = window._prj;
+  if(!(m.client || m.project)) return toast("\u26a0 Enter at least the client or project");
+  const rag = PRJ_RAG.find(r=>r.k===m.rag) || PRJ_RAG[0];
+  const ev  = _prjEV();
+  const esc = v => escapeHtml(String(v==null?"":v));
+
+  // \u2550\u2550\u2550 NOTHING EMPTY IS PRINTED (v255) \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+  // A project status report is read by a client, and a page of dashes reads as
+  // work not done rather than as a field left blank. Every row, every table and
+  // every heading is now printed ONLY when it carries a value: an unused
+  // section leaves no trace at all, and a table whose column is empty for every
+  // row drops that column rather than ruling an empty strip down the page.
+  //
+  // The rule is applied at the point of PRINTING, so it holds for PDF, Word and
+  // Excel alike \u2014 all three are produced from this same body.
+  const filled = v => {
+    if(v == null) return false;
+    const s = String(v).trim();
+    return s !== "" && s !== "\u2014" && s !== "-";
+  };
+  const dash = v => filled(v) ? esc(v) : "\u2014";
+  // Section numbers are COUNTED, never written by hand: inserting a section
+  // must never leave the document numbered 1,2,2,4.
+  const K = (()=>{ let n=0; return ()=>String(++n).padStart(2,"0"); })();
+  // A row is emitted only when it has something to say. `rawRow` exists for the
+  // few values that are already HTML (a coloured index), and it applies the
+  // same test to the underlying value rather than to the markup.
+  const row = (l,v) => filled(v) ? `<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:34%">${esc(l)}</td><td style="border:1px solid #ccc;padding:5px 8px">${esc(v)}</td></tr>` : "";
+  const rawRow = (l,test,html) => filled(test) ? `<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:34%">${esc(l)}</td><td style="border:1px solid #ccc;padding:5px 8px">${html}</td></tr>` : "";
+  // A heading with an empty table under it is worse than no heading.
+  const sect = (title, inner) => String(inner).trim() ? head(K(), title) + inner : "";
+  const table = rows => String(rows).trim() ? `<table style="border-collapse:collapse;width:100%;font-size:11px">${rows}</table>` : "";
+  // Build a grid, dropping any column that is empty in EVERY row. A register
+  // where nobody filled in "Likelihood" should not carry an empty Likelihood
+  // strip down the whole page \u2014 and dropping it in the printer, not in the
+  // form, means the person can still fill it in later without losing anything.
+  const grid = (headers, rows) => {
+    if(!rows.length) return "";
+    const keep = headers.map((_,c) => rows.some(r => filled(r[c])));
+    if(!keep.some(Boolean)) return "";
+    const th = headers.filter((_,c)=>keep[c])
+      .map(h=>`<th style="border:1px solid #ccc;padding:5px 8px;background:#1B3A6B;color:#fff;text-align:start">${esc(h)}</th>`).join("");
+    const tb = rows.map(r=>`<tr>${r.filter((_,c)=>keep[c])
+      .map(cell=>`<td style="border:1px solid #ccc;padding:5px 8px">${cell && cell.html ? cell.html : (filled(cell)?esc(cell):"")}</td>`).join("")}</tr>`).join("");
+    return `<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
+  };
+  const head = (no,t) => `<div style="margin:16px 0 6px;padding:5px 9px;background:#1B3A6B;color:#fff;font-weight:700;font-size:12px;border-radius:3px">${no}. ${esc(t)}</div>`;
+  const period = [m.from?fmtDate(m.from):"", m.to?fmtDate(m.to):""].filter(Boolean).join(" \u2014 ") || "\u2014";
+  const cur = esc(m.currency||"USD");
+  const money = v => v==null ? "\u2014" : (v<0?"-":"") + cur + " " + Math.abs(Math.round(v)).toLocaleString();
+  const ix = (v,label) => { const L=_prjIndexLabel(v);
+    return `<strong style="color:${L.c}">${L.t}</strong> <span style="color:#777;font-size:10px">(${esc(L.note)})</span>`; };
+
+  let body = "";
+
+  // 1. Identification
+  body += sect("Project Identification", table(`
+    ${row("Client", m.client)}
+    ${row("Project", m.project)}
+    ${row("Site", m.site)}
+    ${row("Contract reference", m.contractRef)}
+    ${row("Project phase", m.phase)}
+    ${row("Reporting period", period)}
+    ${row("Report number", m.reportNo)}
+    ${row("Prepared by", m.preparedBy)}
+    ${row("Approved by", m.approvedBy)}
+    ${row("Client representative", m.clientRep)}`));
+
+  // 2. Status \u2014 the thing the reader looks at first
+  // The status badge always prints: a status report without a status is not a
+  // status report, and "on track" is a real answer rather than an empty field.
+  body += head(K(),"Overall Status") + `
+    <div style="display:flex;gap:10px;align-items:stretch;margin-bottom:8px">
+      <div style="background:${rag.c};color:#fff;padding:12px 18px;border-radius:6px;font-weight:800;font-size:15px;display:flex;align-items:center">${esc(rag.n)}</div>
+      <div style="flex:1;border:1px solid #ccc;border-radius:6px;padding:8px 12px;font-size:11px;line-height:1.6">
+        ${esc(rag.d)}${filled(m.ragNote)?`<br><strong>${esc(m.ragNote)}</strong>`:""}
+      </div>
+    </div>
+    ${table(`
+      ${row("Planned complete", filled(m.pctPlanned) ? m.pctPlanned+"%" : "")}
+      ${row("Actual complete",  filled(m.pctActual)  ? m.pctActual+"%"  : "")}`)}`;
+
+  // 3. Earned value \u2014 printed only when the inputs exist
+  if(ev.pv || ev.ev || ev.ac){
+    const evTable = table(`
+      ${row("Planned Value (PV)", ev.pv ? money(ev.pv) : "")}
+      ${row("Earned Value (EV)",  ev.ev ? money(ev.ev) : "")}
+      ${row("Actual Cost (AC)",   ev.ac ? money(ev.ac) : "")}
+      ${rawRow("Schedule Performance Index (SPI)", ev.spi, ix(ev.spi))}
+      ${rawRow("Cost Performance Index (CPI)",     ev.cpi, ix(ev.cpi))}
+      ${row("Schedule Variance (SV = EV \u2212 PV)", ev.sv==null ? "" : money(ev.sv))}
+      ${row("Cost Variance (CV = EV \u2212 AC)",     ev.cv==null ? "" : money(ev.cv))}`);
+    body += sect("Cost & Schedule Performance (Earned Value)", evTable && (evTable +
+      `<div style="font-size:9.5px;color:#777;margin-top:4px">Indices are reported to PMBOK convention: 1.00 is on plan, below 1.00 is behind. An index is omitted rather than estimated when an input is missing.</div>`));
+  }
+
+  // 4. Milestones
+  const ms = window._prjMilestones.filter(x=>filled(x.name));
+  body += sect("Milestones & Schedule", grid(
+    ["Milestone","Planned","Actual / forecast","Status"],
+    ms.map(x=>{
+      const late = /late|risk/i.test(x.status||"");
+      return [ x.name,
+               x.planned ? fmtDate(x.planned) : "",
+               x.actual  ? fmtDate(x.actual)  : "",
+               filled(x.status) ? {html:`<span style="color:${late?"#C62828":"#2E7D32"};font-weight:600">${esc(x.status)}</span>`, toString:()=>x.status} : "" ];
+    })));
+
+  // 5. Risks and issues
+  const rk = window._prjRisks.filter(x=>filled(x.title));
+  body += sect("Risk & Issue Register", grid(
+    ["Title","Type","Impact","Likelihood","Owner","Response"],
+    rk.map(x=>[ x.title, x.type,
+      filled(x.impact) ? {html:`<span style="color:${/high/i.test(x.impact)?"#C62828":"#333"}">${esc(x.impact)}</span>`, toString:()=>x.impact} : "",
+      x.likelihood, x.owner, x.response ])));
+
+  // 6+. The narrative sections, in PMBOK order, each printed only if written.
+  // Imported tables print AS TABLES \u2014 the same renderer the other reports use.
+  PRJ_SECTIONS.forEach(s=>{
+    const txt = (m.sections && m.sections[s.k]) || "";
+    if(!filled(txt)) return;
+    body += head(K(), s.n) + `<div style="font-size:11px;line-height:1.75">
+      ${typeof textWithTablesHTML==="function" ? textWithTablesHTML(txt,{dash:false}) : esc(txt)}
+    </div>`;
+  });
+
+  // Drawings before photographs: a plan is evidence of scope, a photograph is
+  // evidence of work, and they are read in that order.
+  if(window._prjPlans.length) body += (typeof _rptPlanSheets==="function" ? _rptPlanSheets(window._prjPlans,"Site Plans & Drawings") : "");
+  if(window._prjPhotos.length) body += (typeof _rptPhotoGrid==="function" ? _rptPhotoGrid(window._prjPhotos,"Site Photographs") : "");
+
+  // Signatures \u2014 the same pads and the same printer every other report uses,
+  // so an unsigned report simply omits the block rather than printing empty rules.
+  if(typeof sigAny==="function" && sigAny(["prj_prep","prj_appr","prj_client"])){
+    body += head(K(),"Approval") + (typeof sigRow==="function" ? sigRow([
+      ["prj_prep",   m.preparedBy || "Prepared by",          "Project Engineer",       "EJAF Technology"],
+      ["prj_appr",   m.approvedBy || "Approved by",          "Projects Manager",       "EJAF Technology"],
+      ["prj_client", m.clientRep  || "Client representative", "",                      m.client || ""],
+    ]) : "");
+  }
+
+  // The standards note belongs in the document, not only in the code: a client
+  // reading this should be able to see what it was written against.
+  // No standards footnote here either \u2014 same reason as the progress report.
+
+  await openReportPDF("PROJECT_REPORT",
+    [m.date?fmtDate(m.date):"", m.client, m.project].filter(Boolean).join(" \u00b7 ") || period,
+    body, {project:m.project||"", client:m.client||""});
+  toast("Project report ready!");
+};
+
+async function _generatePMManual(){
+  const m=window._pmMan, items=(window._pmManItems||[]).filter(x=>(x.text||"").trim());
+  if(!m.project.trim()) return toast("⚠ Project name is required");
+  const bodyHTML=`
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>
+      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+    </div>
+    <div class="ksec"><span class="kbad">01</span><h3>Summary — ${escapeHtml(m.project)}${m.system?` · ${escapeHtml(m.system)}`:""}</h3></div>
+    <div class="kr">
+      <div class="kc kb"><div class="kl">Project</div><div class="kv" style="font-size:14px">${escapeHtml(m.project)}</div><div class="ks">${escapeHtml(m.system||"—")}</div></div>
+      <div class="kc kg"><div class="kl">Works Performed</div><div class="kv">${items.length}</div><div class="ks">maintenance items</div></div>
+      <div class="kc ko"><div class="kl">Period</div><div class="kv" style="font-size:13px">${m.from||"—"}</div><div class="ks">→ ${m.to||"—"}</div></div>
+    </div>
+    ${items.length?`<div class="ksec"><span class="kbad">02</span><h3>Maintenance Works</h3></div>
+    <table><thead><tr><th>Date</th><th>Work performed</th><th>By</th></tr></thead>
+    <tbody>${items.map(it=>`<tr><td style="white-space:nowrap">${it.date?fmtDate(it.date):"—"}</td><td>${escapeHtml(it.text)}</td><td>${escapeHtml(it.by||"—")}</td></tr>`).join("")}</tbody></table>`:""}
+    ${rptFilled(m.desc)?`<div class="ksec"><span class="kbad">03</span><h3>Description</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.desc,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.desc.trim())}</div>`}</div>`:""}
+    ${_rptPhotoGrid(window._pmRptPhotos,"Maintenance Photos")}
+    ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+  const period=(m.from||m.to)?`${m.from||"start"} → ${m.to||"today"}`:"Manual";
+  await openReportPDF("PREVENTIVE_MAINTENANCE",[period,m.project,m.system].filter(Boolean).join(" · "),bodyHTML,{project:m.project||""});
+  toast("PM Report ready!");
+}
+
+async function _generateIncManual(){
+  const m=window._incMan;
+  if(!(m.title||"").trim()) return toast("⚠ Title is required");
+  const i={...m, deviceSerial:"", photos:window._incManPhotos, notes:""};
+  const sev={Low:["#E8F5E9","#2E7D32"],Medium:["#FFF3E0","#E65100"],High:["#FDECEA","#C62828"],Critical:["#F3E5F5","#7B1FA2"]}[i.severity]||["#EEE","#555"];
+  const st={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]}[i.status]||["#EEE","#555"];
+  const cell=(l,v)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${l}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${v||"—"}</div></td>`;
+  const bodyHTML=`
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>
+      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+    </div>
+    <div class="ksec"><span class="kbad">01</span><h3>Incident Overview</h3></div>
+    <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B;margin:4px 0 8px">${escapeHtml(i.title)}</div>
+    <div style="margin-bottom:10px">${_rptBadge(i.severity,sev[0],sev[1])} &nbsp; ${_rptBadge(i.status,st[0],st[1])}</div>
+    <table style="border-collapse:collapse;width:100%"><tbody>
+      <tr>${cell("Incident date",(i.date?fmtDate(i.date):"—")+(i.time?" · "+i.time:""))}${cell("Project",escapeHtml(i.project))}${cell("System",escapeHtml(i.system||"Whole project"))}</tr>
+      <tr>${cell("Area",escapeHtml(i.area))}${cell("Site",escapeHtml(i.site))}${cell("Device",escapeHtml(i.device||"—"))}</tr>
+      <tr>${cell("Work started",i.startDate?fmtDate(i.startDate):"")}${cell("Work finished",i.endDate?fmtDate(i.endDate):"—")}${cell("Reported by",escapeHtml(i.reportedBy||"—"))}</tr>
+    </tbody></table>
+    <div class="ksec"><span class="kbad">02</span><h3>Description</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.description):escapeHtml(i.description||"—")}</div>
+    <div class="ksec"><span class="kbad">03</span><h3>Action Taken</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.actionTaken):escapeHtml(i.actionTaken||"—")}</div>
+    ${_rptPhotoGrid(i.photos,"Incident Photos")}
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+  await openReportPDF("INCIDENT",[i.date?fmtDate(i.date):"Manual",i.project,i.system].filter(Boolean).join(" · "),bodyHTML,{project:i.project||""});
+  toast("Incident Report ready!");
+}
+
+function _fmInfoGrid(m){
+  const cell=(l,v)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${l}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${v||"—"}</div></td>`;
+  return `<table style="border-collapse:collapse;width:100%"><tbody>
+    <tr>${cell("Client",escapeHtml(m.client))}${cell("Project / Facility",escapeHtml(m.project))}${cell("Site / Room",escapeHtml(m.site))}</tr>
+    <tr>${cell("Date",m.date?fmtDate(m.date):"—")}${cell("System",escapeHtml(m.system))}${cell("Technician",escapeHtml(m.technician))}</tr>
+  </tbody></table>`;
+}
+function _fmCylsTable(){
+  const cyls=window._fmCyls.filter(c=>(c.serial||c.type||c.gross));
+  if(!cyls.length) return "";
+  return `<table><thead><tr><th>#</th><th>Serial</th><th>Type</th><th>Cap. (L)</th><th>Tare (kg)</th><th>Gross (kg)</th><th>Net agent (kg)</th><th>Fill density (kg/L)</th><th>Press. @20°C (bar)</th><th>Hydro test</th><th>Result</th></tr></thead>
+  <tbody>${cyls.map((c,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(c.serial||"—")}</td><td>${escapeHtml(c.type||"—")}</td><td>${c.capL||"—"}</td><td>${c.tare||"—"}</td><td>${c.gross||"—"}</td><td><strong>${_fmNet(c)||"—"}</strong></td><td>${_fmDens(c)||"—"}</td><td>${c.press||"—"}</td><td>${c.hydro?fmtDate(c.hydro):"—"}</td><td>${_rptBadge(c.result,"#E8F5E9","#2E7D32")}</td></tr>`).join("")}</tbody></table>`;
+}
+const _fmStdBanner=`<div style="background:#FDECEA;border:1px solid #F5C6C0;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:10px;color:#7F1D1D">
+  <strong>Standards:</strong> Serviced in accordance with <strong>NFPA 2001</strong> (Standard on Clean Agent Fire Extinguishing Systems) and <strong>ISO 14520</strong>. Acceptance criteria: agent net weight within <strong>−5%</strong> and pressure within <strong>−10%</strong> (temperature-adjusted) of nameplate values — containers outside limits are refilled or replaced.
+</div>`;
+
+window.generateFM200Refill=async function(){
+  const m=window._fm;
+  if(!(m.project||m.client)) return toast("⚠ Enter at least the client or project");
+  const cyls=window._fmCyls.filter(c=>(c.serial||c.type||c.gross));
+  const bodyHTML=`${_fmPrintBar}
+    <div class="ksec"><span class="kbad">01</span><h3>FM-200 Refilling Report</h3></div>
+    ${_fmInfoGrid(m)} ${_fmStdBanner}
+    <div class="ksec"><span class="kbad">02</span><h3>Cylinder Refilling Data (${cyls.length})</h3></div>
+    ${_fmCylsTable()||'<div style="color:#888;font-size:12px">No cylinder data entered.</div>'}
+    ${rptFilled(m.notes)?`<div class="ksec"><span class="kbad">03</span><h3>Notes / Recommendations</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.notes,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.notes.trim())}</div>`}</div>`:""}
+    ${_rptPhotoGrid(window._fmPhotos,"Photos")}
+    ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._fmPlans,"Site Plans"):""}
+    ${sigAny(["fm_eng","fm_rep"])?`<div style="margin-top:26px">${sigRow([
+        ["fm_eng", m.technician||m.engName||"Eng.", "Technician", "EJAF Technology"],
+        ["fm_rep", m.repName||"Mr.", m.repTitle||"Client representative", m.client||""]])}</div>`:""}
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+  await openReportPDF("FM200_REFILLING",[m.date?fmtDate(m.date):"",m.client,m.project].filter(Boolean).join(" · ")||"Manual",bodyHTML,{project:m.project||"",client:m.client||""});
+  toast("FM-200 Refilling Report ready!");
+};
+
+window.generateFM200Test=async function(){
+  const m=window._fm;
+  if(!(m.client||m.project)) return toast("⚠ Enter at least the client or project");
+  const box="\u2610", tick="\u2611";
+  const chkRows=FM_CHK_ITEMS.map(([k,label],i)=>{
+    const s=window._fmChk[k].s;
+    return `<tr>
+      <td style="text-align:center;width:34px">${String(i+1).padStart(2,"0")}</td>
+      <td>${label}</td>
+      <td style="text-align:center;width:60px;font-size:14px">${s==="Pass"?tick:box}</td>
+      <td style="text-align:center;width:60px;font-size:14px">${s==="Fail"?tick:box}</td>
+    </tr>`;
+  }).join("");
+  const fails=FM_CHK_ITEMS.filter(([k])=>window._fmChk[k].s==="Fail").length;
+  // Self-hiding: a label with nothing beside it used to print an empty ruled
+  // strip, which reads to a client as a question the engineer failed to answer.
+  const infoRow=(l,v)=> rptFilled(v) ? `<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${l}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${v}</td></tr>` : "";
+  const bodyHTML=`${_fmPrintBar}
+    <div style="border:1.5px solid #1B3A6B;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B">TEST REPORT</div>
+        <div style="font-size:12px;font-weight:700;color:#B71C1C">FM200 FIRE SUPPRESSION SYSTEM</div>
+      </div>
+      <table style="border-collapse:collapse;font-size:11px">
+        ${m.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(m.reference)}</td></tr>`:""}
+        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${m.date?fmtDate(m.date):"—"}</td></tr>
+        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${m.time||"—"}</td></tr>
+      </table>
+    </div>
+    <div class="ksec"><span class="kbad">01</span><h3>Client Information</h3></div>
+    <table style="border-collapse:collapse;width:100%">
+      ${infoRow("Company",escapeHtml(m.client))}
+      ${infoRow("Location",escapeHtml(m.site||m.project))}
+      ${infoRow("Representative",escapeHtml(m.representative))}
+    </table>
+    <div class="ksec"><span class="kbad">02</span><h3>System Information</h3></div>
+    <table style="border-collapse:collapse;width:100%">
+      ${infoRow("Panel Manufacturer",escapeHtml(m.panelMfr))}
+      ${infoRow("Model",escapeHtml(m.panelModel))}
+      ${infoRow("Cylinder Model",escapeHtml(m.cylModel))}
+      ${infoRow("FM200 Clean Agent Weight",escapeHtml(m.agentWt))}
+      ${infoRow("Installation Date",m.installDate?fmtDate(m.installDate):"")}
+    </table>
+    <div class="ksec"><span class="kbad">03</span><h3>Check List Report</h3></div>
+    <table><thead><tr><th style="width:34px">No.</th><th>Description</th><th style="width:60px">PASS</th><th style="width:60px">FAIL</th></tr></thead>
+    <tbody>${chkRows}</tbody></table>
+    <div style="margin-top:6px;font-size:11px;font-weight:700;color:${fails?'#C62828':'#2E7D32'}">${fails?fails+" item(s) FAILED — corrective action required":"All 12 items PASSED \u2713"}</div>
+    <div class="ksec"><span class="kbad">04</span><h3>Result of Test</h3></div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:64px">${rptFilled(m.resultText) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
+    ${rptFilled(m.notes)?`<div class="ksec"><span class="kbad">＋</span><h3>Notes &amp; Recommendations</h3></div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8">${textWithTablesHTML(m.notes,{dash:false})}</div>`:""}
+    ${cylsBlock()}
+    ${_rptPhotoGrid(window._fmPhotos,"Photos")}
+    ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._fmPlans,"Site Plans"):""}
+    ${sigAny(["fm_eng","fm_rep"])?`<div class="ksec"><span class="kbad">05</span><h3>Report Approval</h3></div>
+    ${sigRow([["fm_eng", m.engName||"Eng.", "Technical Engineer", "EJAF Technology"],
+              ["fm_rep", m.repName||"Mr.", m.repTitle||"", m.client||""]])}`:""}
+    <div style="margin-top:14px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center">
+      <div style="flex:1;font-size:10px;font-style:italic;color:#555;line-height:1.7">The test and check report have been conducted by EJAF's competent engineers on the dates mentioned above. This report is made for the purpose of protecting the tangible and intangible components of the FM200 cylinders in compliance with the applicable standards ISO 14520 and NFPA 2001.</div>
+      <div style="font-size:10px;font-style:italic;font-weight:700;color:#333;white-space:nowrap">Reference Standards<br>ISO 14520 · NFPA 2001</div>
+    </div>
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+  function cylsBlock(){
+    const cyls=window._fmCyls.filter(c=>(c.serial||c.type||c.gross));
+    return cyls.length?`<div class="ksec"><span class="kbad">＋</span><h3>Cylinder Weight &amp; Pressure Verification (${cyls.length})</h3></div>${_fmCylsTable()}`:"";
+  }
+  await openReportPDF("FM200_TEST",[m.date?fmtDate(m.date):"",m.client].filter(Boolean).join(" · ")||"Manual",bodyHTML,{project:m.project||"",client:m.client||""});
+  toast("FM-200 Test Report ready!");
+};
+
+window.generateSystemReport=async function(){
+  const tpl=sysTemplate(window._srTpl), m=window._sr;
+  if(!(m.client||m.project)) return toast("⚠ Enter at least the client or project");
+  const box="\u2610", tick="\u2611";
+  const blocks=_srBlocks(tpl);
+  const subsAll=tpl.multi?window._srSubs.map(id=>elvSub(id)).filter(Boolean):[];
+  const subOrder=ELV_SUBS.map(s=>s.id);
+  let devs=window._srDevs.filter(d=>d.name||d.serial||d.model);
+  // Group the inventory by sub-system so each discipline reads as one block
+  if(tpl.multi) devs=devs.slice().sort((a,b)=>subOrder.indexOf(a.sub)-subOrder.indexOf(b.sub));
+  const devFail=devs.filter(d=>d.result==="Fail").length;
+  const chkFail=blocks.reduce((t,bk)=>t+bk.items.filter((_,i)=>_srChkState(bk.key,i).s==="Fail").length,0);
+  const chkTotal=blocks.reduce((t,bk)=>t+bk.items.length,0);
+  const ifaces=tpl.multi?elvInterfaces(window._srSubs):[];
+  const intRows=tpl.multi
+    ? ifaces.map(x=>{const st=_srIntState(x.a+">"+x.b), Ax=elvSub(x.a), Bx=elvSub(x.b);
+        return {pair:(Ax?Ax.name.split(" / ")[0]:x.a)+" → "+(Bx?Bx.name.split(" / ")[0]:x.b),d:x.d,s:st.s,r:st.r};})
+        .concat(window._srIntX.filter(x=>(x.d||"").trim()).map(x=>({pair:"Custom",d:x.d,s:x.s,r:x.r})))
+    : [];
+  const intFail=intRows.filter(r=>r.s==="Fail").length;
+  // Section numbers are counted so the integrated report can add sections
+  const K=(()=>{let n=0;return()=>String(++n).padStart(2,"0");})();
+  // Self-hiding: a label with nothing beside it used to print an empty ruled
+  // strip, which reads to a client as a question the engineer failed to answer.
+  const infoRow=(l,v)=> rptFilled(v) ? `<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${l}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${v}</td></tr>` : "";
+
+  const bodyHTML=`${_fmPrintBar}
+    <div style="border:1.5px solid #1B3A6B;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B">INSPECTION &amp; TEST REPORT</div>
+        <div style="font-size:12px;font-weight:700;color:${tpl.color}">${tpl.icon} ${escapeHtml(tpl.name.toUpperCase())}</div>
+      </div>
+      <table style="border-collapse:collapse;font-size:11px">
+        ${m.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(m.reference)}</td></tr>`:""}
+        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${m.date?fmtDate(m.date):"—"}</td></tr>
+        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${m.time||"—"}</td></tr>
+      </table>
+    </div>
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Client Information</h3></div>
+    <table style="border-collapse:collapse;width:100%">
+      ${infoRow("Company",escapeHtml(m.client))}
+      ${infoRow("Location",escapeHtml([m.project,m.site].filter(Boolean).join(" — ")))}
+      ${infoRow("Representative",escapeHtml(m.representative))}
+    </table>
+    ${tpl.fields.length?`<div class="ksec"><span class="kbad">${K()}</span><h3>${tpl.multi?"Integration Platform":"System Information"}</h3></div>
+    <table style="border-collapse:collapse;width:100%">
+      ${tpl.fields.map(f=>infoRow(escapeHtml(f.l),escapeHtml((m.fields||{})[f.k]||""))).join("")}
+    </table>`:""}
+    ${tpl.multi?`<div class="ksec"><span class="kbad">${K()}</span><h3>Scope of Report — Sub-systems Covered</h3></div>
+    <table><thead><tr><th style="width:32px">No.</th><th>Sub-system</th><th style="width:92px">Classification</th><th>Governing standards</th><th style="width:44px">Items</th></tr></thead>
+    <tbody>${subsAll.length?subsAll.map((s,i)=>`<tr>
+      <td style="text-align:center">${String(i+1).padStart(2,"0")}</td>
+      <td><strong>${escapeHtml(s.name)}</strong></td>
+      <td style="font-size:10px">${s.sup?"Supporting service":"ELV discipline"}</td>
+      <td style="font-size:9px;line-height:1.5">${escapeHtml(chkGroup(s.id).standards||"")}</td>
+      <td style="text-align:center">${getSysCheckItems(s.id).length}</td></tr>`).join("")
+      :`<tr><td colspan="5" style="text-align:center;font-size:11px">No sub-system selected — common infrastructure only</td></tr>`}</tbody></table>
+    <div style="margin-top:5px;font-size:10px;font-style:italic;color:#555">Any ELV sub-system not listed above was <strong>not</strong> inspected and is outside the scope of this report.</div>`:""}
+    ${devs.length?`<div class="ksec"><span class="kbad">${K()}</span><h3>Device Inventory &amp; Test Results (${devs.length})</h3></div>
+    <table><thead><tr><th style="width:32px">No.</th><th>Device</th>${tpl.multi?`<th style="width:92px">Sub-system</th>`:""}<th>Model</th><th>Serial</th><th>Location</th><th style="width:48px">PASS</th><th style="width:48px">FAIL</th><th>Remarks</th></tr></thead>
+    <tbody>${devs.map((d,i)=>`<tr>
+      <td style="text-align:center">${String(i+1).padStart(2,"0")}</td>
+      <td><strong>${escapeHtml(d.name||"—")}</strong></td>${tpl.multi?`<td style="font-size:9.5px">${elvSub(d.sub)?escapeHtml(elvSub(d.sub).name.split(" / ")[0]):"—"}</td>`:""}<td style="font-size:10px">${escapeHtml(d.model||"—")}</td>
+      <td style="font-size:10px">${escapeHtml(d.serial||"")}</td><td style="font-size:10px">${escapeHtml(d.location||"")}</td>
+      <td style="text-align:center;font-size:14px">${d.result==="Pass"?tick:box}</td>
+      <td style="text-align:center;font-size:14px">${d.result==="Fail"?tick:box}</td>
+      <td style="font-size:10px">${escapeHtml(d.remark||(d.result==="N/A"?"N/A":""))}</td></tr>`).join("")}</tbody></table>
+    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${devFail?"#C62828":"#2E7D32"}">${devFail?`${devFail} device(s) FAILED`:`All ${devs.length} device(s) passed \u2713`}</div>`:""}
+    ${blocks.map(bk=>{const bFail=bk.items.filter((_,i)=>_srChkState(bk.key,i).s==="Fail").length;
+      return `<div class="ksec"><span class="kbad">${K()}</span><h3>${tpl.multi?escapeHtml(bk.name)+" — Check List":"Inspection Check List"}</h3></div>
+    ${tpl.multi?`<div style="font-size:9px;color:#555;font-style:italic;margin:-2px 0 6px;line-height:1.5">${escapeHtml(chkGroup(bk.key).standards||"")}</div>`:""}
+    <table><thead><tr><th style="width:32px">No.</th><th>Description</th><th style="width:48px">PASS</th><th style="width:48px">FAIL</th><th>Remarks</th></tr></thead>
+    <tbody>${bk.items.map((it,i)=>{const st=_srChkState(bk.key,i);
+      return `<tr><td style="text-align:center">${String(i+1).padStart(2,"0")}</td>
+        <td style="font-size:11px">${escapeHtml(it)}</td>
+        <td style="text-align:center;font-size:14px">${st.s==="Pass"?tick:box}</td>
+        <td style="text-align:center;font-size:14px">${st.s==="Fail"?tick:box}</td>
+        <td style="font-size:10px">${escapeHtml(st.r||(st.s==="N/A"?"N/A":""))}</td></tr>`;}).join("")}</tbody></table>
+    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${bFail?"#C62828":"#2E7D32"}">${bFail?`${bFail} of ${bk.items.length} item(s) FAILED — corrective action required`:`all ${bk.items.length} items PASSED \u2713`}</div>`;}).join("")}
+    ${tpl.multi?`<div class="ksec"><span class="kbad">${K()}</span><h3>Integration Verification Matrix</h3></div>
+    <table><thead><tr><th style="width:32px">No.</th><th style="width:150px">Interface</th><th>Verified function</th><th style="width:48px">PASS</th><th style="width:48px">FAIL</th><th>Remarks</th></tr></thead>
+    <tbody>${intRows.length?intRows.map((r,i)=>`<tr>
+      <td style="text-align:center">${String(i+1).padStart(2,"0")}</td>
+      <td style="font-size:9.5px;font-weight:700">${escapeHtml(r.pair)}</td>
+      <td style="font-size:11px">${escapeHtml(r.d)}</td>
+      <td style="text-align:center;font-size:14px">${r.s==="Pass"?tick:box}</td>
+      <td style="text-align:center;font-size:14px">${r.s==="Fail"?tick:box}</td>
+      <td style="font-size:10px">${escapeHtml(r.r||(r.s==="N/A"?"N/A":""))}</td></tr>`).join("")
+      :`<tr><td colspan="6" style="text-align:center;font-size:11px">No cross-system interfaces within the reported scope</td></tr>`}</tbody></table>
+    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${intFail?"#C62828":"#2E7D32"}">${intFail?`${intFail} interface(s) FAILED — cause &amp; effect requires correction`:intRows.length?`all ${intRows.length} interfaces verified \u2713`:"Not applicable"}</div>
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Consolidated Result</h3></div>
+    <table style="border-collapse:collapse;width:100%">
+      ${infoRow("Sub-systems inspected",String(subsAll.length))}
+      ${infoRow("Check items assessed",String(chkTotal))}
+      ${infoRow("Items failed",`<span style="font-weight:700;color:${chkFail?"#C62828":"#2E7D32"}">${chkFail}</span>`)}
+      ${infoRow("Devices assessed",String(devs.length))}
+      ${infoRow("Devices failed",`<span style="font-weight:700;color:${devFail?"#C62828":"#2E7D32"}">${devFail}</span>`)}
+      ${infoRow("Interfaces verified",String(intRows.length))}
+      ${infoRow("Interfaces failed",`<span style="font-weight:700;color:${intFail?"#C62828":"#2E7D32"}">${intFail}</span>`)}
+    </table>`:""}
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Result of Test</h3></div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:60px">${rptFilled(m.resultText) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
+    ${_rptPhotoGrid(window._srPhotos,"Photos")}
+    ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._srPlans,"Site Plans"):""}
+    ${sigAny(["sr_eng","sr_rep"])?`<div class="ksec"><span class="kbad">${K()}</span><h3>Report Approval</h3></div>
+    ${sigRow([["sr_eng", m.engName||m.technician||"Eng.", "Technical Engineer", "EJAF Technology"],
+              ["sr_rep", m.repName||m.representative||"Mr.", m.repTitle||"", m.client||""]])}`:""}
+    <div style="margin-top:14px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center">
+      <div style="flex:1;font-size:10px;font-style:italic;color:#555;line-height:1.7">This inspection and test report has been carried out by EJAF's competent engineers on the date stated above, in accordance with the applicable international standards for ${tpl.multi?`the ${subsAll.length} sub-system(s) recorded in the Scope of Report`:"this system"}.</div>
+      <div style="font-size:9px;font-style:italic;font-weight:700;color:#333;max-width:200px;line-height:1.6">Reference Standards<br><span style="font-weight:500">${escapeHtml(tpl.standards)}${tpl.multi?`<br><br>Each sub-system was assessed against its own governing standards, stated in the Scope of Report table and above every check list.`:""}</span></div>
+    </div>
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+
+  const type={cctv:"CCTV_REPORT",fire:"FIRE_ALARM_REPORT",acs:"ACCESS_CONTROL_REPORT",ids:"INTRUSION_REPORT",net:"NETWORK_REPORT",elv:"ELV_REPORT",elvi:"ELV_INTEGRATED_REPORT"}[tpl.id]||"SYSTEM_REPORT";
+  await openReportPDF(type,[m.date?fmtDate(m.date):"",m.client,m.project].filter(Boolean).join(" · ")||"Manual",bodyHTML,{project:m.project||"",client:m.client||""});
+  toast(`${tpl.multi?"ELV Integrated":tpl.name.split(" ")[0]} report ready!`);
+};
+
+// ── Document body ───────────────────────────────────────────────────────
+const _hdEsc = (v)=>escapeHtml(v==null?"":String(v));
+const _hdDash = (v)=>{ const s=String(v==null?"":v).trim(); return s?escapeHtml(s):"—"; };
+// One request's verdict from the shared SLA engine (v276), for the dossier.
+function _hdSlaCell(r){
+  const e=(typeof slaEval==="function")?slaEval(r):null;
+  if(!e || e.level==="unknown") return "";
+  if(e.voided) return `<span style="color:#546E7A">closed \u2014 not scored</span>`;
+  if(e.open) return e.level==="breached" ? `<strong style="color:#C62828">\u2716 breached \u2014 open</strong>` : `<span style="color:#1565C0">open \u2014 within time</span>`;
+  const ok=e.level!=="breached";
+  return `<strong style="color:${ok?"#2E7D32":"#C62828"}">${ok?"\u2714 met":"\u2716 breached"}</strong>${e.completion.hrs!=null?` \u00b7 ${e.completion.hrs} h`:""}`;
+}
+function _hdRow(l,v){
+  return `<tr><td style="padding:6px 10px;border:1px solid #D6E4F0;background:#F5F8FC;font-weight:700;width:36%">${l}</td>
+              <td style="padding:6px 10px;border:1px solid #D6E4F0">${v}</td></tr>`;
+}
+// Every numbered section opens a new page, so the cover and contents keep
+// page one to themselves.
+function _hdHead(no,title){
+  return `<div class="ksec" style="page-break-before:always">
+    <span class="kbad">${no}</span><h3>${escapeHtml(title)}</h3></div>`;
+}
+function _hdEmpty(what){
+  return `<div style="padding:14px;border:1px dashed #C9D3E4;border-radius:8px;color:#6B7B8F;font-style:italic">No ${escapeHtml(what)} recorded for this project in the stated period.</div>`;
+}
+
+function buildHandoverBody(){
+  const D = hdCollect();
+  const secs = hdSections(D);
+  const m = D.m;
+  const period = (D.from||D.to) ? `${D.from?fmtDate(D.from):"start"} \u2192 ${D.to?fmtDate(D.to):"date"}` : "Full project history";
+  const S = (id)=>secs.find(x=>x.id===id);
+  let body = "";
+
+  // ── Cover ──
+  body += `<div style="border:2px solid #03308B;border-radius:10px;padding:22px;margin-bottom:16px;text-align:center">
+    <div style="font-size:11px;letter-spacing:3px;color:#6B7B8F;font-weight:700">PROJECT HANDOVER DOSSIER</div>
+    <div style="font-size:22px;font-weight:700;color:#03308B;margin:10px 0 4px">${_hdDash(D.pname)}</div>
+    <div style="font-size:13px;color:#1B2A44">${_hdDash(D.proj&&D.proj.client)}</div>
+    <div style="margin-top:14px;font-size:11px;color:#6B7B8F;line-height:1.9">
+      Period covered: <strong style="color:#1B2A44">${escapeHtml(period)}</strong><br>
+      ${m.contractRef?`Contract reference: <strong style="color:#1B2A44">${_hdEsc(m.contractRef)}</strong><br>`:""}
+      Compiled from the live operational record held in Gir\u00eak.
+    </div>
+  </div>`;
+
+  // ── Contents ──
+  body += `<div class="ksec"><span class="kbad">\u2630</span><h3>Contents</h3></div>
+  <table style="border-collapse:collapse;width:100%">
+    ${secs.map(s=>`<tr>
+      <td style="padding:5px 10px;border:1px solid #D6E4F0;width:44px;text-align:center;font-weight:700;color:#03308B">${s.no}</td>
+      <td style="padding:5px 10px;border:1px solid #D6E4F0">${escapeHtml(s.title)}</td></tr>`).join("")}
+    <tr><td style="padding:5px 10px;border:1px solid #D6E4F0;text-align:center;font-weight:700;color:#03308B">\u270e</td>
+        <td style="padding:5px 10px;border:1px solid #D6E4F0">Declaration &amp; Acceptance</td></tr>
+  </table>`;
+
+  // ── 1. Particulars ──
+  if(S("particulars")){
+    const s=S("particulars");
+    const pct = D.est ? Math.round(D.hours/D.est*100) : null;
+    body += _hdHead(s.no,s.title) + `<table style="border-collapse:collapse;width:100%">
+      ${_hdRow("Client",           _hdDash(D.proj&&D.proj.client))}
+      ${_hdRow("Project",          _hdDash(D.pname))}
+      ${_hdRow("Department",       _hdDash(D.proj&&D.proj.dept))}
+      ${_hdRow("Current status",   _hdDash(D.proj&&D.proj.status))}
+      ${_hdRow("Period covered",   escapeHtml(period))}
+      ${m.contractRef?_hdRow("Contract reference", _hdEsc(m.contractRef)):""}
+      ${_hdRow("Areas &amp; sites", D.areas.length
+          ? D.areas.map(a=>`<strong>${escapeHtml(a.name)}</strong>${(a.sites||[]).length?" \u2014 "+(a.sites||[]).map(x=>escapeHtml(x.name)).join(", "):""}`).join("<br>")
+          : "\u2014")}
+      ${_hdRow("Estimated man-hours", D.est?`${fmtHM(D.est)} (${fmtDays(D.est/9)} day equivalent)`:"\u2014")}
+      ${_hdRow("Recorded man-hours",  `${fmtHM(D.hours)}${pct!=null?` \u2014 <strong style="color:${pct>100?"#C62828":"#2E7D32"}">${pct}% of estimate</strong>`:""}`)}
+      ${_hdRow("Work entries",     String(D.entries.length))}
+      ${_hdRow("Devices on register", String(D.devices.length))}
+    </table>
+    ${rptFilled(m.notes)?`<div style="margin-top:10px;padding:10px 12px;border-left:3px solid #C9A84C;background:#FFFDF5;font-size:11px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.notes,{dash:false}):_hdEsc(m.notes)}</div>`:""}`;
+  }
+
+  // ── 2. Conformity — the centrepiece ──
+  if(S("conformity")){
+    const s=S("conformity");
+    body += _hdHead(s.no,s.title) + `
+    <p style="font-size:11px;line-height:1.7;margin-bottom:9px">The sub-systems below are those present on this project's asset register. Each was maintained and inspected against the standards stated beside it.</p>
+    <table style="border-collapse:collapse;width:100%">
+      <thead><tr>
+        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;width:34px">#</th>
+        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Sub-system</th>
+        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;width:52px">Devices</th>
+        <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Governing standards</th>
+      </tr></thead>
+      <tbody>${D.subs.length ? D.subs.map((x,i)=>`<tr>
+        <td style="padding:6px 9px;border:1px solid #D6E4F0;text-align:center">${String(i+1).padStart(2,"0")}</td>
+        <td style="padding:6px 9px;border:1px solid #D6E4F0"><strong>${escapeHtml(x.label)}</strong></td>
+        <td style="padding:6px 9px;border:1px solid #D6E4F0;text-align:center">${x.count}</td>
+        <td style="padding:6px 9px;border:1px solid #D6E4F0;font-size:9.5px;line-height:1.5">${x.sub?escapeHtml(chkGroup(x.sub.id).standards||""):"<em>Not an ELV discipline \u2014 no standard mapped</em>"}</td>
+      </tr>`).join("") : `<tr><td colspan="4" style="padding:10px;border:1px solid #D6E4F0;text-align:center;font-style:italic;color:#6B7B8F">No devices are registered against this project, so no sub-system can be certified.</td></tr>`}</tbody>
+    </table>
+    <div style="margin-top:8px;font-size:10px;font-style:italic;color:#555;line-height:1.6">Any sub-system not listed above is not part of this handover and was not inspected.</div>`;
+  }
+
+  // ── 3. Asset register, grouped by sub-system ──
+  if(S("assets")){
+    const s=S("assets");
+    body += _hdHead(s.no,s.title);
+    if(!D.devices.length){ body += _hdEmpty("devices"); }
+    else {
+      D.subs.forEach(grp=>{
+        const rows = D.devices.filter(d=>{
+          const sub=elvSubForName(d.system);
+          return (sub?sub.id:("other:"+String(d.system||"Unclassified").trim()))===grp.key;
+        });
+        body += `<div style="font-weight:700;color:#03308B;font-size:12px;margin:12px 0 5px">${escapeHtml(grp.label)} <span style="font-weight:400;color:#6B7B8F">(${rows.length})</span></div>
+        <table style="border-collapse:collapse;width:100%">
+          <thead><tr>
+            <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Device</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Model</th>
+            <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Serial</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Location</th>
+            <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Installed</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>
+          </tr></thead>
+          <tbody>${rows.map((d,i)=>`<tr>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0"><strong>${_hdDash(d.deviceName)}</strong></td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(d.model)}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(d.serialNumber)}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash([d.area,d.site].filter(Boolean).join(" \u203a "))}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${d.installDate?escapeHtml(fmtDate(d.installDate)):"\u2014"}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(d.status)}</td></tr>`).join("")}</tbody>
+        </table>`;
+      });
+    }
+  }
+
+  // ── 4. Preventive maintenance record ──
+  if(S("pm")){
+    const s=S("pm");
+    body += _hdHead(s.no,s.title);
+    if(!D.pms.length){ body += _hdEmpty("preventive maintenance schedules"); }
+    else {
+      body += `<table style="border-collapse:collapse;width:100%">
+        <thead><tr>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Schedule</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">System</th>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Every</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Last done</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Next due</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Round</th>
+        </tr></thead>
+        <tbody>${D.pms.map((p,i)=>{
+          const units=(typeof _pmUnitsOf==="function")?_pmUnitsOf(p):[];
+          const done =(typeof _pmRoundDone==="function")?_pmRoundDone(p):[];
+          const due  =(typeof pmNextDue==="function")?pmNextDue(p):"";
+          return `<tr>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0"><strong>${_hdDash(p.title)}</strong></td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(p.system)}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${p.freqDays?escapeHtml(p.freqDays+" days"):"\u2014"}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${p.lastDone?escapeHtml(fmtDate(p.lastDone)):"\u2014"}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${due?escapeHtml(fmtDate(due)):"\u2014"}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${units.length?`${done.length}/${units.length} sites`:"single"}</td></tr>`;
+        }).join("")}</tbody></table>`;
+    }
+  }
+
+  // ── 5. Incident log ──
+  if(S("incidents")){
+    const s=S("incidents");
+    body += _hdHead(s.no,s.title);
+    if(!D.incidents.length){ body += _hdEmpty("incidents"); }
+    else {
+      const open=D.incidents.filter(i=>String(i.status||"").toLowerCase()!=="closed").length;
+      body += `<table style="border-collapse:collapse;width:100%">
+        <thead><tr>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Date</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">System</th>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Title</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Severity</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>
+        </tr></thead>
+        <tbody>${D.incidents.map((x,i)=>`<tr>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${x.date?escapeHtml(fmtDate(x.date)):"\u2014"}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(x.system)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(x.title)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(x.severity)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(x.status)}</td></tr>`).join("")}</tbody></table>
+      <div style="margin-top:6px;font-size:11px;font-weight:700;color:${open?"#C62828":"#2E7D32"}">${open?`${open} incident(s) remain open at the date of this dossier.`:"All recorded incidents are closed."}</div>`;
+    }
+  }
+
+  // ── 6. Work record summary ──
+  if(S("worklog")){
+    const s=S("worklog");
+    const cats=Object.entries(D.byCat).sort((a,b)=>b[1]-a[1]);
+    const emps=Object.entries(D.byEmp).sort((a,b)=>b[1]-a[1]);
+    body += _hdHead(s.no,s.title);
+    if(!D.entries.length){ body += _hdEmpty("work entries"); }
+    else {
+      body += `<table style="border-collapse:collapse;width:100%;margin-bottom:12px">
+        ${_hdRow("Entries in period", String(D.entries.length))}
+        ${_hdRow("Total man-hours",   fmtHM(D.hours))}
+        ${_hdRow("Day equivalent",    fmtDays(D.hours/9)+" days at 9 man-hours")}
+        ${_hdRow("Engineers involved",String(emps.length))}
+      </table>
+      <div style="font-weight:700;color:#03308B;font-size:12px;margin:10px 0 5px">By work category</div>
+      <table style="border-collapse:collapse;width:100%">
+        <thead><tr><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Category</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Man-hours</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Share</th></tr></thead>
+        <tbody>${cats.map(([k,v])=>`<tr>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${escapeHtml(k)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${fmtHM(v)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${D.hours?Math.round(v/D.hours*100):0}%</td></tr>`).join("")}</tbody></table>
+      <div style="font-weight:700;color:#03308B;font-size:12px;margin:12px 0 5px">By engineer</div>
+      <table style="border-collapse:collapse;width:100%">
+        <thead><tr><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Engineer</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Man-hours</th></tr></thead>
+        <tbody>${emps.map(([k,v])=>`<tr>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${escapeHtml(k)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${fmtHM(v)}</td></tr>`).join("")}</tbody></table>`;
+    }
+  }
+
+  // ── 7. Requests & service levels ──
+  if(S("sla")){
+    const s=S("sla");
+    body += _hdHead(s.no,s.title);
+    if(!D.requests.length){ body += _hdEmpty("client requests"); }
+    else {
+      body += `${D.sla?`<table style="border-collapse:collapse;width:100%;margin-bottom:10px">
+        ${_hdRow("Requests with a final outcome", String(D.sla.total))}
+        ${_hdRow("Within service level", `<strong style="color:#2E7D32">${D.sla.met}</strong>`)}
+        ${_hdRow("Breached", `<strong style="color:${D.sla.breached?"#C62828":"#2E7D32"}">${D.sla.breached}</strong>`)}
+        ${D.sla.pct!=null?_hdRow("Compliance", `<strong style="color:${D.sla.pct>=95?"#2E7D32":D.sla.pct>=85?"#8F6E22":"#C62828"}">${D.sla.pct}%</strong>`):""}
+        ${D.sla.avgResponseHrs!=null?_hdRow("Average response", `${D.sla.avgResponseHrs} h`):""}
+        ${D.sla.avgCompletionHrs!=null?_hdRow("Average completion", `${D.sla.avgCompletionHrs} h`):""}
+        ${_hdRow("Still open", String(D.sla.open))}
+      </table>`:""}
+      <table style="border-collapse:collapse;width:100%">
+        <thead><tr>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Raised</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Request</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Status</th>${D.requests.some(r=>_hdSlaCell(r))?`<th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Service level</th>`:""}
+        </tr></thead>
+        <tbody>${D.requests.map((r,i)=>`<tr>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${r.createdAt?escapeHtml(fmtDate(String(r.createdAt).slice(0,10))):"\u2014"}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(r.title)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(r.status)}</td>${D.requests.some(x=>_hdSlaCell(x))?`<td style="padding:6px 9px;border:1px solid #D6E4F0;white-space:nowrap">${_hdSlaCell(r)||"\u2014"}</td>`:""}</tr>`).join("")}</tbody></table>`;
+    }
+  }
+
+  // ── 8. Warranty register ──
+  if(S("warranty")){
+    const s=S("warranty");
+    body += _hdHead(s.no,s.title);
+    if(!D.warranty.length){ body += _hdEmpty("devices carrying a warranty date"); }
+    else {
+      const exp=D.warranty.filter(d=>d.expired).length;
+      body += `<table style="border-collapse:collapse;width:100%">
+        <thead><tr>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Device</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Serial</th>
+          <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Warranty until</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">State</th>
+        </tr></thead>
+        <tbody>${D.warranty.map((d,i)=>`<tr>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(d.deviceName)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(d.serialNumber)}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${escapeHtml(fmtDate(d.warrantyEnd))}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0";color:${d.expired?"#C62828":"#2E7D32"};font-weight:700">${d.expired?"Expired":"In warranty"}</td></tr>`).join("")}</tbody></table>
+      <div style="margin-top:6px;font-size:11px;font-weight:700;color:${exp?"#C62828":"#2E7D32"}">${exp?`${exp} device(s) are outside warranty at the date of this dossier.`:"All listed devices remain within warranty."}</div>`;
+    }
+  }
+
+  // ── Declaration ──
+  // Section 9 — the document trail
+  if(S("docs")){
+    const s=S("docs");
+    body += _hdHead(s.no,s.title);
+    if(!D.docsLoaded){
+      body += _hdEmpty("document trail (not loaded)");
+    } else if(D.docsError){
+      body += `<div style="padding:12px;border:1px solid #FFB74D;background:#FFF8E1;border-radius:8px;font-size:11px;color:#7F6000;line-height:1.7">The document register could not be read (${escapeHtml(D.docsError)}). Every report issued from Gir\u00eak carries its own reference number, which remains valid independently of this index.</div>`;
+    } else if(!D.docs.length){
+      body += `<div style="padding:12px;border:1px dashed #C9D3E4;border-radius:8px;color:#6B7B8F;font-size:11px;line-height:1.7">No referenced documents are on record against this project for the stated period.<br><em>Documents issued before the project reference was introduced are not indexed here; their reference numbers remain valid.</em></div>`;
+    } else {
+      const TH9='padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left';
+      const TD9='padding:6px 9px;border:1px solid #D6E4F0';
+      body += `<p style="font-size:11px;line-height:1.7;margin-bottom:9px">Every document below was issued from Gir\u00eak against this project and carries the reference number shown. Numbering is sequential per document type and per year.</p>
+      <table style="border-collapse:collapse;width:100%">
+        <thead><tr>
+          <th style="${TH9};width:34px;text-align:center">#</th>
+          <th style="${TH9}">Reference</th><th style="${TH9}">Document</th>
+          <th style="${TH9}">Period</th><th style="${TH9}">Issued</th><th style="${TH9}">By</th>
+        </tr></thead>
+        <tbody>${D.docs.map((r,i)=>`<tr>
+          <td style="${TD9};text-align:center">${String(i+1).padStart(2,"0")}</td>
+          <td style="${TD9};font-weight:700;color:#03308B">${_hdDash(r.refNo)}</td>
+          <td style="${TD9}">${escapeHtml((window.REF_TYPE_LABEL&&window.REF_TYPE_LABEL[r.prefix])||r.reportType||"\u2014")}</td>
+          <td style="${TD9};font-size:10px">${_hdDash(r.period)}</td>
+          <td style="${TD9}">${r.at?escapeHtml(fmtDate(String(r.at).slice(0,10))):"\u2014"}</td>
+          <td style="${TD9};font-size:10px">${_hdDash(r.exportedByName||r.exportedBy)}</td>
+        </tr>`).join("")}</tbody></table>`;
+    }
+  }
+
+  body += `<div class="ksec" style="page-break-before:always"><span class="kbad">\u270e</span><h3>Declaration &amp; Acceptance</h3></div>
+  <p style="font-size:11px;line-height:1.8;margin-bottom:12px">
+    EJAF Technology confirms that the works described in this dossier were carried out by competent engineers,
+    that the asset register above reflects the equipment installed and maintained on this project, and that each
+    sub-system was assessed against the standards stated in the conformity section.
+    This dossier was compiled from the live operational record on the date of issue shown in the document header.
+  </p>
+  ${sigRow([["hd_eng", m.engName, m.engTitle, "EJAF Technology"],
+            ["hd_rep", m.repName, m.repTitle, m.repOrg || (D.proj&&D.proj.client) || ""]])}`;
+
+  return {D, secs, body};
+}
+window.buildHandoverBody = buildHandoverBody;
+
+window.generateHandoverDossier = async function(){
+  if(!window._hd.project) return toast("\u26a0 Pick the project first");
+  const {D, secs, body} = buildHandoverBody();
+  if(!secs.length) return toast("\u26a0 Every section is unticked \u2014 nothing to print");
+  const period = (D.from||D.to) ? `${D.from||"start"} \u2192 ${D.to||"date"}` : "Full history";
+  await openReportPDF("HANDOVER_DOSSIER", `${D.pname} \u2014 ${period}`, body, {project:D.pname, client:(D.proj&&D.proj.client)||""});
+  toast("Handover dossier ready!");
+};
+
+window.generateProgressReport = async function(kind){
+  const m=window._pr, daily=(kind==="daily");
+  if(!m.project) return toast("⚠ Project is required");
+  if(daily && !m.date)        return toast("⚠ Report date is required");
+  if(!daily && (!m.from||!m.to)) return toast("⚠ Period (From / To) is required");
+  if(!daily && m.to<m.from)   return toast("⚠ 'To' cannot be before 'From'");
+
+  const tasks=window._prTasks.filter(t=>(t.desc||"").trim());
+  const people=window._prPeople.filter(p=>(p.name||"").trim());
+  const totH=tasks.reduce((s,t)=>s+Number(t.hours||0),0);
+  const manH=people.reduce((s,p)=>s+Number(p.hours||0),0);
+  const rag=PR_RAG[m.rag]||PR_RAG.Green;
+  const period = daily ? fmtDate(m.date) : `${fmtDate(m.from)} → ${fmtDate(m.to)}`;
+  // Self-hiding: a label with nothing beside it used to print an empty ruled
+  // strip, which reads to a client as a question the engineer failed to answer.
+  const infoRow=(l,v)=> rptFilled(v) ? `<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${l}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${v}</td></tr>` : "";
+  const block=(t)=>`<div style="border:1px solid #ccc;border-radius:8px;padding:11px;font-size:12px;line-height:1.8;min-height:44px">${rptFilled(t) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(t,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(String(t).trim())}</div>`) : "&nbsp;"}</div>`;
+  let n=0; const K=()=>String(++n).padStart(2,"0");
+
+  const bodyHTML=`${_fmPrintBar}
+    <div style="border:1.5px solid #1B3A6B;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <div>
+        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B">${daily?"DAILY":"WEEKLY"} PROGRESS REPORT</div>
+        <div style="font-size:12px;font-weight:700;color:${daily?"#2E5FA3":"#00695C"}">${escapeHtml(m.project)}</div>
+      </div>
+      <table style="border-collapse:collapse;font-size:11px">
+        ${m.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(m.reference)}</td></tr>`:""}
+        <tr><td style="padding:2px 8px;font-weight:700;color:#555">${daily?"Date":"Period"}</td><td style="padding:2px 8px">${period}</td></tr>
+        ${!daily&&m.weekNo?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Week</td><td style="padding:2px 8px">${escapeHtml(m.weekNo)}</td></tr>`:""}
+      </table>
+    </div>
+
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Project Information</h3></div>
+    <table style="border-collapse:collapse;width:100%">
+      ${infoRow("Client",escapeHtml(m.client))}
+      ${infoRow("Project",escapeHtml(m.project))}
+      ${m.site?infoRow("Site / Area",escapeHtml(m.site)):""}
+      ${m.contractNo?infoRow("Contract / PO",escapeHtml(m.contractNo)):""}
+      ${daily&&m.weather?infoRow("Weather / conditions",escapeHtml(m.weather)):""}
+      ${infoRow("Prepared by",escapeHtml(m.preparedBy))}
+      ${m.representative?infoRow("Client representative",escapeHtml(m.representative)):""}
+    </table>
+
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Scope of Work</h3></div>
+    ${block(m.scope)}
+
+    ${!daily?`<div class="ksec"><span class="kbad">${K()}</span><h3>Status &amp; Progress</h3></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-bottom:10px">
+      <div style="flex:1;min-width:120px;border:1px solid #ccc;border-left:5px solid ${rag[1]};border-radius:8px;padding:10px;background:${rag[0]}">
+        <div style="font-size:9px;font-weight:700;color:#666;text-transform:uppercase;letter-spacing:.6px">Overall status</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:18px;color:${rag[1]}">${escapeHtml(m.rag)}</div>
+        <div style="font-size:10px;color:#666">${rag[2]}</div>
+      </div>
+      ${(m.plannedPct!==""||m.actualPct!=="")?`
+      <div style="flex:2;min-width:200px;border:1px solid #ccc;border-radius:8px;padding:10px">
+        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>PLANNED</span><span>${m.plannedPct||0}%</span></div>
+        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 8px"><div style="height:100%;width:${Math.min(100,Number(m.plannedPct)||0)}%;background:#8FA8CC;border-radius:4px"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>ACTUAL</span><span>${m.actualPct||0}%</span></div>
+        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 6px"><div style="height:100%;width:${Math.min(100,Number(m.actualPct)||0)}%;background:linear-gradient(90deg,#C9A84C,#E9CC7A);border-radius:4px"></div></div>
+        <div style="font-size:10px;font-weight:700;color:${(Number(m.actualPct)-Number(m.plannedPct))>=0?"#2E7D32":"#C62828"}">Variance: ${(Number(m.actualPct)-Number(m.plannedPct))>=0?"+":""}${(Number(m.actualPct)||0)-(Number(m.plannedPct)||0)}%</div>
+      </div>`:""}
+    </div>`:""}
+    ${rptFilled(m.summary)?`<div class="ksec"><span class="kbad">${K()}</span><h3>Executive Summary</h3></div>
+    ${block(m.summary)}`:""}
+
+    <div class="ksec"><span class="kbad">${K()}</span><h3>${daily?"Work Performed":"Work Completed"} (${tasks.length})</h3></div>
+    ${tasks.length?`<table><thead><tr><th style="width:34px">No.</th>${daily?"":"<th>Date</th>"}<th>Description</th><th>Location</th><th>By</th><th>Status</th><th style="width:52px">Hours</th></tr></thead>
+    <tbody>${tasks.map((t,i)=>`<tr>
+      <td style="text-align:center">${String(i+1).padStart(2,"0")}</td>
+      ${daily?"":`<td style="white-space:nowrap;font-size:10px">${t.date?fmtDate(t.date):"—"}</td>`}
+      <td style="font-size:11px">${escapeHtml(t.desc)}</td>
+      <td style="font-size:10px">${escapeHtml(t.location||"—")}</td>
+      <td style="font-size:10px">${escapeHtml(t.by||"—")}</td>
+      <td style="font-size:10px">${escapeHtml(t.status||"—")}</td>
+      <td style="text-align:right">${t.hours?fmtHM(Number(t.hours)):"—"}</td></tr>`).join("")}
+      <tr><td colspan="${daily?5:6}" style="text-align:right;font-weight:700">Total</td><td style="text-align:right;font-weight:700">${fmtHM(totH)}</td></tr>
+    </tbody></table>`:`<div style="color:#888;font-size:12px">No tasks recorded for this period.</div>`}
+
+    ${people.length?`<div class="ksec"><span class="kbad">${K()}</span><h3>Manpower (${people.length})</h3></div>
+    <table><thead><tr><th style="width:34px">No.</th><th>Name</th><th>Role / trade</th><th style="width:70px">Hours</th></tr></thead>
+    <tbody>${people.map((p,i)=>`<tr><td style="text-align:center">${String(i+1).padStart(2,"0")}</td><td><strong>${escapeHtml(p.name)}</strong></td><td style="font-size:11px">${escapeHtml(p.role||"—")}</td><td style="text-align:right">${p.hours?fmtHM(Number(p.hours)):"—"}</td></tr>`).join("")}
+      <tr><td colspan="3" style="text-align:right;font-weight:700">Total man-hours</td><td style="text-align:right;font-weight:700">${fmtHM(manH)}</td></tr>
+    </tbody></table>`:""}
+
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Issues, Delays &amp; Risks</h3></div>
+    ${block(m.issues)}
+
+    <div class="ksec"><span class="kbad">${K()}</span><h3>${daily?"Plan for Tomorrow":"Plan for Next Week"}</h3></div>
+    ${block(m.nextPlan)}
+
+    ${rptFilled(m.hse)?`<div class="ksec"><span class="kbad">${K()}</span><h3>HSE / Safety</h3></div>${block(m.hse)}`:""}
+    ${_rptPhotoGrid(window._prPhotos,"Site Photos")}
+    ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._prPlans,"Site Plans"):""}
+
+    ${sigAny(["pr_eng","pr_rep"])?`<div class="ksec"><span class="kbad">${K()}</span><h3>Approval</h3></div>
+    ${sigRow([["pr_eng", m.engName||m.preparedBy||"Eng.", "Project / Technical Engineer", "EJAF Technology"],
+              ["pr_rep", m.repName||m.representative||"Mr.", m.repTitle||"", m.client||""]])}`:""}
+    <div style="margin-top:14px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center">
+      <div style="flex:1;font-size:10px;font-style:italic;color:#555;line-height:1.7">This progress report has been prepared by EJAF Technology for the period stated above as part of the project monitoring and control process.</div>
+      <div style="font-size:9px;font-style:italic;font-weight:700;color:#333;white-space:nowrap;line-height:1.6">Reference Standards<br><span style="font-weight:500">ISO 21502:2020 §7.15 · PMBOK® Guide</span></div>
+    </div>
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+
+  await openReportPDF(daily?"DAILY_PROGRESS":"WEEKLY_PROGRESS",
+    [period,m.client,m.project].filter(Boolean).join(" · "), bodyHTML,{project:(window._pr&&window._pr.project)||"",client:(window._pr&&window._pr.client)||""});
+  toast(`${daily?"Daily":"Weekly"} report ready!`);
+};
+
+Object.assign(window,{_generatePMManual, _generateIncManual, buildHandoverBody});
+// Marks this part as loaded (APP_PARTS.exports.last).
+function _xgReady(){ return true; }
+window._xgReady = _xgReady;

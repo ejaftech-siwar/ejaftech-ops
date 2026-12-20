@@ -1,2 +1,2639 @@
-/*! Girêk v336 · 02-report-engine.js · src sha256:d0160adaa9a28b8e · built by build-min.js from ../02-report-engine.js — edit that file, then rebuild */
-const REF_PREFIX={HR_REPORT:"HR",DAILY_LOG:"DL",TECHNICAL_REPORT:"TR",PERIOD_REPORT:"RPT",PREVENTIVE_MAINTENANCE:"PM",INCIDENT:"INC",FM200_REFILLING:"FMR",FM200_TEST:"FMT",CCTV_REPORT:"CCTV",FIRE_ALARM_REPORT:"FA",ACCESS_CONTROL_REPORT:"ACS",INTRUSION_REPORT:"IDS",NETWORK_REPORT:"NET",ELV_REPORT:"ELV",SYSTEM_REPORT:"SYS",ELV_INTEGRATED_REPORT:"ELVI",HANDOVER_DOSSIER:"HOD",QUOTATION:"QUO",VARIATION:"VAR",COST_REPORT:"CST",INVOICE:"INV",EXPENSE_CLAIM:"EXP",ADVANCES_REGISTER:"ADV",DAILY_PROGRESS:"DPR",WEEKLY_PROGRESS:"WPR",ASSET_REPORT:"AST",CLIENT_REPORT:"CLR",DASHBOARD:"DSH",GENERAL:"RPT",PROJECT_REPORT:"PRJ",PROGRESS_REPORT:"PPR",VEHICLE_REPORT:"VEH",TECH_REFERENCE:"TRG",MAINTENANCE_REPORT:"MNT",EMPLOYEE_REPORT:"EMP",LOCATION_REPORT:"LOC",PERFORMANCE_EVALUATION:"PEV",EVAL_SUMMARY:"EVS",DRAWING:"DWG",QHSE_RECORD:"QHS",QHSE_REGISTER:"QHR",QHSE_AUDIT_PACK:"QAP"},REF_TYPE_LABEL={HR:"HR Report",DL:"Daily Log Report",TR:"Technical Report",RPT:"Flexible Report",PM:"PM Report",INC:"Incident Report",FMR:"FM-200 Refilling",FMT:"FM-200 Test",CCTV:"CCTV Report",FA:"Fire Alarm Report",ACS:"Access Control Report",IDS:"Intrusion Report",NET:"Network Report",ELV:"ELV Report",SYS:"System Report",ELVI:"ELV Integrated Report",HOD:"Handover Dossier",QUO:"Quotation",VAR:"Variation Order",CST:"Cost & Revenue Report",INV:"Invoice",EXP:"Expense Report",ADV:"Advances Register",DPR:"Daily Progress Report",WPR:"Weekly Progress Report",AST:"Asset Report",CLR:"Client Report",DSH:"Dashboard Export",PRJ:"Project Report",PPR:"Project Progress Report",VEH:"Vehicle Maintenance Report",TRG:"Technical Reference Guide",MNT:"Maintenance Report",EMP:"Employee Report",LOC:"Location Report",PEV:"Performance Evaluation",EVS:"Evaluation Summary",DWG:"ELV Drawing",QHS:"QHSE Record",QHR:"QHSE Register",QAP:"ISO Audit Pack"};async function generateRefNo(t="GENERAL",e){const r=REF_PREFIX[t]||"RPT";try{const{db:o,doc:n,getDoc:a,setDoc:i,runTransaction:l,collection:s,addDoc:c}=window.__fb;if(!o)throw new Error("db not ready");const d=(new Date).getFullYear(),p=n(o,"reportCounters",`${d}_${r}`),g=await l(o,async t=>{const e=await t.get(p),o=e.exists()?e.data():{},n=((o.year||0)===d&&o.count||0)+1;return t.set(p,{count:n,year:d,prefix:r}),n}),u=`${r}-${d}-${String(g).padStart(4,"0")}`;return c(s(o,"reportLog"),{refNo:u,reportType:t,prefix:r,exportedBy:state.user?.email,exportedByName:state.profile?.name||state.profile?.employeeName,period:getPeriod(),project:e&&e.project?String(e.project).trim():"",client:e&&e.client?String(e.client).trim():"",at:(new Date).toISOString()}).catch(()=>{}),u}catch(t){return console.error("generateRefNo failed:",t.message),`${r}-${(new Date).getFullYear()}-T${Date.now().toString().slice(-5)}`}}window.REF_PREFIX=REF_PREFIX,window.REF_TYPE_LABEL=REF_TYPE_LABEL;const EJAF_LOGO_IMG="data:image/png;base64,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";window.EJAF_LOGO_IMG=EJAF_LOGO_IMG;const EJAF_LOGO_PNG=EJAF_LOGO_IMG;function ejafLogoSVG(t){return`<img src="${EJAF_LOGO_IMG}" width="${t}" height="${t}" alt="EJAF Technology"\n    style="display:block;flex:0 0 auto;border-radius:${Math.round(.14*t)}px;object-fit:cover;\n           -webkit-print-color-adjust:exact;print-color-adjust:exact"/>`}window.EJAF_LOGO_PNG=EJAF_LOGO_PNG,window.ejafLogoSVG=ejafLogoSVG;const BRAND_DEFAULTS={subtitle:"Girêk · Operations Management System",footerLeft:"EJAF Technology · Girêk",footerNote:"Automatically generated by Girêk",footerRight:"Powered by Siwar",confidential:!1,confidentialText:"Confidential",showSubtitle:!0,showFooterNote:!0,showFooterRight:!0,showSignoff:!0,approverName:"Waseem Shweiky",approverTitle:"Manager"};function brandCfg(){const t=(state.settingsDocs||[]).find(t=>"branding"===t.id)||{},e={};return Object.keys(BRAND_DEFAULTS).forEach(r=>{e[r]=void 0===t[r]||null===t[r]?BRAND_DEFAULTS[r]:t[r]}),e}function brandFooterLeft(){const t=brandCfg(),e=[String(t.footerLeft||"").trim()].filter(Boolean);t.confidential&&String(t.confidentialText||"").trim()&&e.push(String(t.confidentialText).trim());let r=escapeHtml(e.join(" · "));return t.showFooterNote&&String(t.footerNote||"").trim()&&(r+=(r?"<br>":"")+escapeHtml(String(t.footerNote).trim())),r}function reportBrandName(){let t=null;try{t="function"==typeof brandCfg?brandCfg():null}catch(t){}return(t?String(t.footerLeft||"").trim():"").split("·")[0].trim()||"EJAF Technology"}Object.assign(window,{BRAND_DEFAULTS,brandCfg,brandFooterLeft});const REPORT_APPROVER={name:"Waseem Shweiky",title:"Manager"};function reportSignoffHTML(t){const e=t||{};let r={};try{r=brandCfg()||{}}catch(t){}if(!1===r.showSignoff)return"";const o=state.profile||{},n=String(o.name||o.employeeName||state.user&&state.user.email||"").trim(),a=String(o.employeeName||o.name||"").trim(),i=(state.users||[]).find(t=>o.uid&&t.id===o.uid||String(t.employeeName||t.name||"").trim()===a)||{},l=(state.nametagEmployees||[]).find(t=>(t.name||"").trim()===a),s={admin:"Administrator",hr:"Human Resources",support:"Support",employee:""}[o.role||""]||"",c=String(e.preparedTitle||o.jobTitle||i.jobTitle||l&&l.title||s).trim(),d=String(null==r.approverName?REPORT_APPROVER.name:r.approverName).trim(),p=String(null==r.approverTitle?REPORT_APPROVER.title:r.approverTitle).trim(),g=reportBrandName(),cell=(t,e,r)=>`<td style="width:50%;vertical-align:top;background:#fff;border:1px solid #D6E4F0;border-top:3px solid #03308B;padding:10px 14px 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact">\n      <div style="font-size:7.5pt;text-transform:uppercase;letter-spacing:1px;color:#6B7B8F;font-weight:700">${t}</div>\n      <div style="font-size:11pt;font-weight:700;color:#03308B;margin-top:3px">${escapeHtml(e||"—")}</div>\n      <div style="font-size:8.5pt;color:#6B7B8F">${escapeHtml([r,g].filter(Boolean).join(" · "))}</div>\n      <div style="margin-top:30px;border-top:1px solid #9AA7B8;padding-top:3px;font-size:7.5pt;color:#8A97A8">Signature &nbsp;·&nbsp; Date</div></td>`;return`<table class="sgn-t" data-keep-cols style="width:100%;border-collapse:separate;border-spacing:12px 0;margin:26px 0 6px;border-radius:0;overflow:visible;page-break-inside:avoid;break-inside:avoid">\n    <tbody><tr>${cell("Prepared by",n,c)}${d?cell("Approved by",d,p):'<td style="width:50%;border:0;background:transparent"></td>'}</tr></tbody></table>`}const _RP_DASH=/^[\s\-\u2010-\u2015\u00b7]*$/;function _rpCellEmpty(t){return!t.querySelector("img,svg,canvas,input,select,textarea")&&_RP_DASH.test(t.textContent||"")}function reportPruneCols(t){const e=String(t||"");if(!/<thead/i.test(e)||"undefined"==typeof DOMParser)return e;let r;try{r=(new DOMParser).parseFromString(`<!DOCTYPE html><html><body><div id="__rp">${e}</div></body></html>`,"text/html").getElementById("__rp")}catch(t){return e}if(!r)return e;let o=!1;return r.querySelectorAll("table").forEach(t=>{try{if(t.hasAttribute("data-keep-cols"))return;const e=t.tHead;if(!e||1!==e.rows.length)return;if([...t.querySelectorAll("td,th")].some(t=>(t.rowSpan||1)>1))return;const r=e.rows[0],n=[...r.cells].reduce((t,e)=>t+(e.colSpan||1),0),a=[...t.tBodies].flatMap(t=>[...t.rows]),i=t.tFoot?[...t.tFoot.rows]:[],l=a.concat(i);if(n<2||!a.length)return;const at=t=>{let e=0;return[...t.cells].map(t=>{const r={c:t,x:e,w:t.colSpan||1};return e+=r.w,r})},s=new Array(n).fill(!1);a.forEach(t=>at(t).forEach(t=>{1===t.w&&t.x<n&&!_rpCellEmpty(t.c)&&(s[t.x]=!0)}));const c=s.map((t,e)=>t?-1:e).filter(t=>t>=0);if(!c.length||c.length>=n)return;const d=new Set(c);i.forEach(t=>{const e=at(t),r=e.filter(t=>1===t.w&&!d.has(t.x));e.slice().reverse().forEach(t=>{if(1!==t.w||!d.has(t.x)||_rpCellEmpty(t.c))return;if(/^[\s\d:.,%$+\-\u2212]*(IQD|USD|h|d)?$/i.test((t.c.textContent||"").trim()))return;const e=r.filter(e=>e.x<t.x&&_rpCellEmpty(e.c)).pop()||r.find(e=>e.x>t.x&&_rpCellEmpty(e.c));if(e)e.c.innerHTML=t.c.innerHTML;else{const e=r.filter(e=>e.x<t.x).pop()||r[0];e&&(e.c.innerHTML+=" · "+t.c.innerHTML)}})}),c.reverse().forEach(t=>{[r].concat(l).forEach(e=>{const r=at(e).find(e=>t>=e.x&&t<e.x+e.w);r&&(r.w>1?r.c.colSpan=r.w-1:r.c.remove())})}),o=!0}catch(t){}}),o?r.innerHTML:e}Object.assign(window,{reportBrandName,reportSignoffHTML,reportPruneCols,REPORT_APPROVER});const RC_INK="#1A1A2E",RC_MUTE="#6B7B8F",RC_GRID="#E3E9F2",RC_AXIS="#C9D3E0",RC_FONT="'Segoe UI',Tahoma,'Noto Sans Arabic',Arial,sans-serif";function _rcEsc(t){return escapeHtml(String(t??""))}function _rcFit(t,e){return(t=String(t||"")).length>e?t.slice(0,Math.max(1,e-1))+"…":t}function _rcNice(t,e){const r=(t||1)/(e||4),o=Math.pow(10,Math.floor(Math.log10(r))),n=r/o;return(n<=1?1:n<=2?2:n<=2.5?2.5:n<=5?5:10)*o}function rptBarsSVG(t,e){e=e||{};const r=(t||[]).filter(t=>t.value>0);if(!r.length)return"";const o=e.width||360,n=e.color||"#2E5FA3",a=3+21*r.length+3,i=Math.max(...r.map(t=>Math.min(String(t.label).length,28))),l=Math.min(Math.round(.42*o),Math.round(10+4.9*i)),s=o-l-44-6,c=Math.max(...r.map(t=>t.value)),d=Math.max(4,Math.floor((l-10)/4.9)),p=r.map((t,e)=>{const r=3+21*e+10.5,o=Math.max(3,s*t.value/c),a=Math.min(4,o/2,5),i=`M${l},${(r-5).toFixed(1)}h${(o-a).toFixed(1)}a${a},${a} 0 0 1 ${a},${a}v${(10-2*a).toFixed(1)}a${a},${a} 0 0 1 -${a},${a}h-${(o-a).toFixed(1)}z`;return`<g><title>${_rcEsc(t.label)}: ${_rcEsc(t.text)}</title><text x="${l-7}" y="${(r+2.8).toFixed(1)}" text-anchor="end" font-size="8" fill="${RC_INK}">${_rcEsc(_rcFit(t.label,d))}</text><path d="${i}" fill="${n}"/><text x="${(l+o+5).toFixed(1)}" y="${(r+2.8).toFixed(1)}" font-size="8" font-weight="700" fill="${RC_INK}">${_rcEsc(t.text)}</text></g>`}).join("");return`<svg viewBox="0 0 ${o} ${a}" width="100%" role="img" aria-label="${_rcEsc(e.aria||"")}" style="display:block;font-family:${RC_FONT}"><line x1="${l}" y1="1" x2="${l}" y2="${a-1}" stroke="${RC_AXIS}" stroke-width="1"/>${p}</svg>`}function rptColsSVG(t,e){e=e||{};const r=t||[];if(!r.length||!r.some(t=>t.value>0))return"";const o=e.width||360,n=e.height||138,a=e.color||"#E65100",i=28,l=o-i-6,s=n-13-17,c=Math.max(...r.map(t=>t.value)),d=_rcNice(c,4),p=Math.ceil(c/d)*d||d,g=l/r.length,u=Math.max(1.5,Math.min(24,g-2)),f=13+s;let h="";for(let t=0;t<=p+1e-9;t+=d){const r=f-s*t/p;h+=`<line x1="28" y1="${r.toFixed(1)}" x2="${o-6}" y2="${r.toFixed(1)}" stroke="${t?RC_GRID:RC_AXIS}" stroke-width="1"/><text x="24" y="${(r+2.6).toFixed(1)}" text-anchor="end" font-size="7" fill="${RC_MUTE}">${_rcEsc(e.tick?e.tick(t):String(+t.toFixed(2)))}</text>`}const m=r.reduce((t,e,o)=>e.value>r[t].value?o:t,0),b=r.map((t,e)=>{if(!(t.value>0))return"";const r=Math.max(1.5,s*t.value/p),o=i+e*g+(g-u)/2,n=Math.min(4,u/2,r),l=`M${o.toFixed(1)},${f.toFixed(1)}v-${(r-n).toFixed(1)}a${n},${n} 0 0 1 ${n},-${n}h${(u-2*n).toFixed(1)}a${n},${n} 0 0 1 ${n},${n}v${(r-n).toFixed(1)}z`,c=e===m?`<text x="${(o+u/2).toFixed(1)}" y="${(f-r-3).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${RC_INK}">${_rcEsc(t.text)}</text>`:"";return`<g><title>${_rcEsc(t.label)}: ${_rcEsc(t.text)}</title><path d="${l}" fill="${a}"/>${c}</g>`}).join(""),y=r.length,x=[...new Set([0,Math.floor((y-1)/2),y-1])].map(t=>{const e=0===t?"start":t===y-1?"end":"middle";return`<text x="${(0===t?i+(g-u)/2:t===y-1?i+t*g+(g+u)/2:i+t*g+g/2).toFixed(1)}" y="${n-5}" text-anchor="${e}" font-size="7" fill="${RC_MUTE}">${_rcEsc(r[t].label)}</text>`}).join("");return`<svg viewBox="0 0 ${o} ${n}" width="100%" role="img" aria-label="${_rcEsc(e.aria||"")}" style="display:block;font-family:${RC_FONT}">${h}${b}${x}</svg>`}function rptBuckets(t,e,r,o,n){const a=(t||[]).map(e).filter(Boolean).sort();if(!a.length)return null;const i="function"==typeof today?today():a[a.length-1];let l=o||a[0],s=n||a[a.length-1];if(s>i&&a[a.length-1]<=i&&(s=i),l>s)return null;const c=new Date(l+"T00:00:00"),d=new Date(s+"T00:00:00"),p=Math.round((d-c)/864e5)+1,g=p<=31?"day":p<=182?"week":"month",ymd=t=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`,u=[],f=new Date(c);for("week"===g&&f.setDate(f.getDate()-(f.getDay()+6)%7),"month"===g&&f.setDate(1);f<=d&&u.length<400;)u.push("month"===g?ymd(f).slice(0,7):ymd(f)),"day"===g?f.setDate(f.getDate()+1):"week"===g?f.setDate(f.getDate()+7):f.setMonth(f.getMonth()+1);const h={};(t||[]).forEach(t=>{const o=e(t);if(!o)return;const n=(t=>{if("day"===g)return t;if("month"===g)return t.slice(0,7);const e=new Date(t+"T00:00:00");return e.setDate(e.getDate()-(e.getDay()+6)%7),ymd(e)})(o);h[n]=(h[n]||0)+(Number(r(t))||0)});const m=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],lab=t=>"month"===g?`${m[+t.slice(5,7)-1]} ${t.slice(2,4)}`:`${t.slice(8,10)} ${m[+t.slice(5,7)-1]}`;return{unit:g,items:u.map(t=>({key:t,label:lab(t),value:h[t]||0}))}}function rptChartBox(t,e,r){return r?`<div class="rc-box"><div class="rc-t">${_rcEsc(t)}</div>${e?`<div class="rc-s">${_rcEsc(e)}</div>`:""}${r}</div>`:""}function rptChartRow(t){const e=(t||[]).filter(Boolean);return e.length?`<div class="rc-row">${e.join("")}</div>`:""}function rptProjectHoursBox(t,e,r,o){const n={};(t||[]).forEach(t=>{const r=Number(t[e])||0;if(!r)return;const o=projectList(t);o.length?o.forEach(e=>{n[e]=(n[e]||0)+r*projectRatio(t,e)}):n["No project"]=(n["No project"]||0)+r});let a=Object.entries(n).map(([t,e])=>({label:t,value:e})).filter(t=>t.value>1e-4).sort((t,e)=>e.value-t.value);if(a.length<2)return"";const i=a.length;if(a.length>8){const t=a.slice(7);a=a.slice(0,7).concat([{label:`Other (${t.length})`,value:t.reduce((t,e)=>t+e.value,0)}])}const l=a.reduce((t,e)=>t+e.value,0);return rptChartBox(r||"Hours by project",`${fmtHM(l)} across ${i} projects`,rptBarsSVG(a.map(t=>({label:t.label,value:t.value,text:fmtHM(t.value)})),{color:o||DATA_COLORS.hours,aria:r||"Hours by project"}))}function rptOverTimeBox(t,e,r,o,n,a){const i=rptBuckets(t,t=>t.date,t=>t[e],n,a);if(!i)return"";const l=i.items.filter(t=>t.value>0);if(i.items.length<3||l.length<2)return"";const s=l.reduce((t,e)=>e.value>t.value?e:t,l[0]),c=l.reduce((t,e)=>t+e.value,0);return rptChartBox(`${r} by ${i.unit}`,`${fmtHM(c)} in total · highest ${fmtHM(s.value)}, ${"week"===i.unit?"week of ":""}${s.label}`,rptColsSVG(i.items.map(t=>({label:t.label,value:t.value,text:fmtHM(t.value)})),{color:o||DATA_COLORS.ot,tick:t=>+t.toFixed(1)+"h",aria:`${r} by ${i.unit}`}))}function buildReportHTML(t,e,r,o){const n=new Date,a=n.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"}),i=n.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"}),l=state.profile?.name||state.profile?.employeeName||state.user?.email||"System",_cssTxt=t=>String(t??"").replace(/[\\"\r\n]/g," ").trim();return`<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${`\n    @page{size:A4;margin:11mm 0 13mm 0;\n      @bottom-center{content:"${`${_cssTxt(reportBrandName())} · ${_cssTxt(t)} · Page `}" counter(page) " of " counter(pages);\n        font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:7.5pt;color:#8A97A8;letter-spacing:.3px}}\n    @page :first{margin:0}\n    *{margin:0;padding:0;box-sizing:border-box}\n    /* Arabic- and Kurdish-capable faces come next in line, so a name or a note\n       written in Arabic script never falls back to a mismatched font. */\n    body{font-family:'Segoe UI',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic','Geeza Pro',Arial,sans-serif;color:#1A1A2E;font-size:10.5pt;line-height:1.55;background:#FFFFFF}\n    p{line-height:1.7}\n\n    /* HEADER */\n    .rh{background:linear-gradient(135deg,#03308B 0%,#1a4db5 60%,#0a1628 100%);\n        padding:20px 26px;display:flex;justify-content:space-between;align-items:flex-start;\n        -webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .rlrow{display:flex;align-items:center;gap:13px}\n    .rlmark{border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.28);-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .rl{color:white;font-size:18px;font-weight:700;letter-spacing:1.4px;line-height:1.15;text-transform:uppercase}\n    .rl span{color:#C9A84C}\n    .rs{color:rgba(255,255,255,.62);font-size:8.5pt;margin-top:5px;letter-spacing:.4px}\n    .rt{color:rgba(255,255,255,.45);font-size:8pt;text-transform:uppercase;letter-spacing:1px;margin-top:2px}\n    .rr{text-align:right}\n    .rn{color:#C9A84C;font-size:12.5pt;font-weight:700;letter-spacing:.3px}\n    .rm{color:rgba(255,255,255,.72);font-size:8.5pt;margin-top:5px;line-height:1.75}\n\n    /* GOLD DIVIDER */\n    .rd{height:3px;background:linear-gradient(90deg,#C9A84C,#03308B);\n        -webkit-print-color-adjust:exact;print-color-adjust:exact}\n\n    /* BODY */\n    .rb{padding:18px 26px}\n    /* v282: later pages now keep a top and bottom margin, so a full-width\n       drawing or photo is held to what one page can show — never sliced. */\n    .rb img{max-height:236mm}\n\n    /* SECTION HEADERS */\n    .ksec{display:flex;align-items:center;gap:10px;margin:18px 0 10px;page-break-inside:avoid;page-break-after:avoid;break-after:avoid}\n    .kbad{background:#03308B;color:#C9A84C;font-size:9pt;font-weight:700;padding:4px 9px;\n          border-radius:4px;letter-spacing:1px;\n          -webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .ksec h3{font-size:13pt;font-weight:700;color:#03308B;letter-spacing:.2px}\n\n    /* KPI CARDS */\n    .kr{display:flex;gap:8px;margin:14px 0}\n    .kc{flex:1;padding:12px;border-radius:8px;border-left:4px solid;background:#f8faff;\n        page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .kl{font-size:8.5pt;text-transform:uppercase;letter-spacing:1px;color:#6B7B8F}\n    .kv{font-size:19pt;font-weight:700;margin-top:3px;line-height:1.1}\n    .ks{font-size:8.5pt;color:#6B7B8F;margin-top:2px}\n    .kb{border-color:#03308B}.kb .kv{color:#03308B}\n    /* v284: the data colours, defined once in DATA_COLORS (01-core.js) */\n    .kh{border-color:${DATA_COLORS.hours}}.kh .kv{color:${DATA_COLORS.hours}}\n    .ko{border-color:${DATA_COLORS.ot}}.ko .kv{color:${DATA_COLORS.ot}}\n    .kg{border-color:${DATA_COLORS.travel}}.kg .kv{color:${DATA_COLORS.travel}}\n    .kp{border-color:${DATA_COLORS.perdiem}}.kp .kv{color:${DATA_COLORS.perdiem}}\n    .krd{border-color:${DATA_COLORS.leave}}.krd .kv{color:${DATA_COLORS.leave}}\n\n    /* TABLES */\n    table{width:100%;border-collapse:collapse;margin:10px 0;font-size:9.5pt;border-radius:8px;overflow:hidden}\n    thead tr{background:#03308B;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    thead th{color:white;padding:9px 10px;text-align:left;font-size:8.5pt;text-transform:uppercase;letter-spacing:.6px;font-weight:700;line-height:1.35}\n    tbody tr:nth-child(even) td{background:#f0f4ff;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    /* Rows breathe, and long descriptions wrap instead of being squeezed. */\n    tbody td{padding:8px 10px;border-bottom:1px solid #e0e8ff;line-height:1.5;vertical-align:top}\n    /* v282: each cell finds its own direction — an Arabic note reads right to\n       left and sits right, English beside it is unchanged. */\n    tbody td{unicode-bidi:plaintext}\n    tfoot tr{background:#0a1628;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    tfoot td{color:#C9A84C;padding:10px;font-weight:700;font-size:10pt;border-top:2px solid #C9A84C}\n    /* v282: a total prints once, after the last row. As a footer group the\n       browser repeated it at the foot of every page the table crossed. */\n    tfoot{display:table-row-group}\n    tr.grand td{background:linear-gradient(135deg,#C9A84C,#B58E2E)!important;color:#03308B;font-weight:700!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n\n    /* BREAKDOWN CARDS — department, project and project-code blocks */\n    .dept-card{border:1px solid #D6E4F0;border-left:4px solid #03308B;border-radius:8px;\n      padding:10px 13px;margin-bottom:8px;background:#fff;page-break-inside:avoid}\n    .dept-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}\n    .dept-name{font-size:10.5pt;font-weight:700;letter-spacing:.2px}\n    .dept-val{font-size:13.5pt;font-weight:700;font-family:Georgia,serif;white-space:nowrap}\n    .dept-sub{font-size:8.5pt;color:#6B7B8F;margin-top:4px;line-height:1.7}\n    .bar{height:5px;background:#E8EEF6;border-radius:4px;overflow:hidden;margin-top:6px}\n    .bar-fill{height:100%;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .kpi-grid{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}\n    .kpi{flex:1;min-width:110px;padding:12px;border-radius:8px;border-left:4px solid #03308B;\n      background:#f8faff;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .kpi-label{font-size:8pt;text-transform:uppercase;letter-spacing:1px;color:#888}\n    .kpi-val{font-size:18px;font-weight:700;margin-top:2px}\n    .kpi-sub{font-size:8pt;color:#888;margin-top:1px}\n    /* Two-column grid so breakdown cards do not run one-per-line down a page */\n    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n    @media print{ .grid2{grid-template-columns:1fr 1fr} }\n\n    /* PRINT CHARTS (v282) — two to a row, each half the page */\n    .rc-row{display:flex;gap:12px;margin:12px 0 4px;page-break-inside:avoid;break-inside:avoid}\n    .rc-box{flex:0 0 calc(50% - 6px);min-width:0;border:1px solid #E3E9F2;border-radius:8px;padding:9px 12px 7px;background:#fff}\n    .rc-t{font-size:9pt;font-weight:700;color:#03308B}\n    .rc-s{font-size:7.5pt;color:#6B7B8F;margin:1px 0 6px}\n\n    /* EMPLOYEE BLOCKS */\n    .emp-block{margin-bottom:10px;border:1px solid #D6E4F0;border-radius:8px;overflow:hidden;page-break-inside:avoid;border-left:4px solid #03308B}\n    .emp-head{background:linear-gradient(135deg,#03308B,#1a4db5);color:white;padding:8px 14px;font-size:9.5pt;font-weight:700;display:flex;justify-content:space-between;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .emp-head-tag{background:#C9A84C;color:#03308B;padding:2px 9px;border-radius:10px;font-size:8.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .emp-sub{padding:7px 14px;font-size:9.5pt;font-weight:700;color:white;display:flex;justify-content:space-between;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .emp-block.ot{border-left-color:#E65100}.emp-block.ot .emp-sub{background:linear-gradient(135deg,#E65100,#BF360C)}\n    .emp-block.tr{border-left-color:#2e7d32}.emp-block.tr .emp-sub{background:linear-gradient(135deg,#2e7d32,#1B5E20)}\n    .emp-block.lv{border-left-color:#C62828}.emp-block.lv .emp-sub{background:linear-gradient(135deg,#C62828,#8B1818)}\n\n    /* FOOTER */\n    .rf{margin-top:24px;padding:12px 26px;background:#f0f4ff;border-top:3px solid #03308B;\n        display:flex;justify-content:space-between;align-items:center;\n        -webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .rfl{font-size:8pt;color:#888;line-height:1.6}\n    .rfr{font-size:8pt;color:#03308B;font-weight:700}\n\n    .empty{padding:14px;text-align:center;color:#888;font-style:italic;font-size:8.5pt}\n    .actions{padding:12px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000}\n    .actions button{background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin:0 4px}\n    .lv-badge{padding:2px 8px;border-radius:12px;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px;display:inline-block}\n    /* EJAF watermark — light blue, tilted, centered on every printed page */\n    .wm{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;\n        display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}\n    .wm img{width:70%;height:auto}\n    .rh,.rd,.rb,.rf{position:relative;z-index:1}\n    @media print{.no-print{display:none}body{background:#fff}}\n\n    /* RICH NARRATIVE (v275) — description fields written in the editor.\n       Each paragraph finds its own direction, so Arabic notes sit right and\n       English equipment names sit left in the same field. */\n    .rte-out{font-size:10.5pt;line-height:1.7}\n    .rte-out p,.rte-out div,.rte-out li,.rte-out td,.rte-out th,.rte-out h2,.rte-out h3,.rte-out h4,.rte-out blockquote{unicode-bidi:plaintext}\n    .rte-out p,.rte-out li,.rte-out h2,.rte-out h3,.rte-out h4{text-align:start}\n    .rte-out table.rte-t{page-break-inside:auto}\n    .rte-out table.rte-t tr{page-break-inside:avoid}\n    .rte-out thead{display:table-header-group}\n    .rte-out table.rte-call tbody tr td{background-clip:padding-box}\n  `}</style></head><body>\n${`<div class="wm"><img src="${EJAF_LOGO_IMG}" alt=""\n    style="width:70%;height:auto;opacity:0.07;transform:rotate(-30deg);\n           -webkit-print-color-adjust:exact;print-color-adjust:exact"/></div>`}\n<div class="rh">\n  <div class="rlrow">\n    <div class="rlmark">${ejafLogoSVG(52)}</div>\n    <div>\n      <div class="rl">${e.replace(/_/g," ")}</div>\n      ${function(){const t=brandCfg();return t.showSubtitle&&String(t.subtitle||"").trim()?`<div class="rs">${escapeHtml(String(t.subtitle).trim())}</div>`:""}()}\n    </div>\n  </div>\n  <div class="rr">\n    <div class="rn">${t}</div>\n    <div class="rm">Exported: ${a} · ${i}<br>Period: ${r}<br>Generated by: ${l}</div>\n  </div>\n</div>\n<div class="rd"></div>\n<div class="rb">${o}</div>\n<div class="rf">\n  <div class="rfl">${brandFooterLeft()}</div>\n  <div class="rfr">${function(){const e=brandCfg(),r=e.showFooterRight&&String(e.footerRight||"").trim()?escapeHtml(String(e.footerRight).trim()):"";return r?`${r} · ${t}`:t}()}</div>\n</div>\n</body></html>`}function brandLink(){if("function"==typeof isAdmin&&!isAdmin())return"";const t="function"==typeof brandCfg?brandCfg():null,e=t?[String(t.footerLeft||"").trim(),t.confidential?String(t.confidentialText||"").trim():""].filter(Boolean).join(" · "):"";return`<div class="brand-link">\n    <span class="bl-txt">Document footer: <strong>${escapeHtml(e||"(none)")}</strong>${t&&t.showFooterRight&&String(t.footerRight||"").trim()?` · ${escapeHtml(String(t.footerRight).trim())}`:""}</span>\n    <button type="button" class="btn btn-sm btn-secondary" onclick="gotoBranding()">🏷️ Edit header &amp; footer</button>\n  </div>`}function xlBrandName(){let t=null;try{t="function"==typeof brandCfg?brandCfg():null}catch(t){}return((t?String(t.footerLeft||"").trim():"").split("·")[0].trim()||"EJAF Technology").toUpperCase()}function xlBrandSubtitle(){let t=null;try{t="function"==typeof brandCfg?brandCfg():null}catch(t){}return t&&t.showSubtitle&&String(t.subtitle||"").trim()||""}function refOverrideField(){const t=window._refOverride||"";return`<div class="field" style="margin-bottom:9px">\n    <label>Document number <span style="font-weight:500;color:var(--muted);font-size:10px">— leave blank to let the app issue one</span></label>\n    <input value="${escapeHtml(t)}" oninput="setRefOverride(this.value)"\n           placeholder="e.g. EJ\\EBL\\04\\FFIN-20260003">\n    <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">\n      ${t?`The next document will be numbered <strong>${escapeHtml(t)}</strong>, then this box clears itself so the following one is not stamped with it too.`:"Type a number only when company filing requires its own. Otherwise the app issues the next in sequence."}\n    </div>\n  </div>`}async function openReportPDF(t,e,r,o){const n=String(window._refOverride||"").trim();let a;if(n){a=n,window._refOverride="";try{const{db:e,collection:r,addDoc:n}=window.__fb;n(r(e,"reportLog"),{refNo:a,reportType:t,prefix:window.REF_PREFIX&&window.REF_PREFIX[t]||"",manual:!0,exportedBy:state.user&&state.user.email||"",exportedByName:state.profile&&(state.profile.name||state.profile.employeeName)||"",period:"function"==typeof getPeriod?getPeriod():"",project:o&&o.project?String(o.project).trim():"",client:o&&o.client?String(o.client).trim():"",at:(new Date).toISOString()}).catch(()=>{})}catch(t){}}else a=await generateRefNo(t,o);const i=buildReportHTML(a,t,e,r=reportPruneCols(r));if("word"===window._rptFormat)return downloadReportWord(a,t,i,e);if("excel"===window._rptFormat)return downloadReportExcel(a,t,r,e);const l=window.open("","_blank");l?(l.document.write(i),l.document.close(),l.onload=()=>setTimeout(()=>l.print(),300)):alert("Please allow pop-ups to export PDF")}function _xlText(t){return String(t||"").replace(/<br\s*\/?>/gi," ").replace(/<[^>]+>/g,"").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&quot;/gi,'"').replace(/&#39;/gi,"'").replace(/&#8209;|\u2011/g,"-").replace(/\s+/g," ").trim()}function _xlRowsOf(t){const e=[];return(t.match(/<tr[\s\S]*?<\/tr>/gi)||[]).forEach(t=>{const r=[];(t.match(/<t[hd][\s\S]*?<\/t[hd]>/gi)||[]).forEach(t=>{const e=/colspan\s*=\s*["']?(\d+)/i.exec(t);r.push(_xlText(t));for(let t=1;t<(e?+e[1]:1);t++)r.push("")}),r.some(t=>""!==t)&&e.push({cells:r,head:/<th[\s>]/i.test(t)})}),e}function _xlTablesFrom(t){const e=[];return(String(t||"").match(/<table[\s\S]*?<\/table>/gi)||[]).forEach(t=>{const r=_xlRowsOf(t);r.length&&e.push(r)}),e}Object.assign(window,{rptBarsSVG,rptColsSVG,rptBuckets,rptChartBox,rptChartRow,rptProjectHoursBox,rptOverTimeBox}),window._rptFormat=window._rptFormat||"pdf",window._refOverride=window._refOverride||"",window.setRefOverride=function(t){window._refOverride=String(t||"").trim()},window.clearRefOverride=function(){window._refOverride=""},window.gotoBranding=function(){"function"==typeof switchTab?switchTab("Company & Reports"):(state.tab="Company & Reports",render())},Object.assign(window,{xlBrandName,xlBrandSubtitle}),Object.assign(window,{brandLink}),window.refOverrideField=refOverrideField;const _XL_NUMFMT=[[/\(decimal\)/i,"0.00"],[/\bIQD\b|per\s*diem/i,"#,##0"],[/\bUSD\b|\(\$\)|US\$/i,"#,##0.00"]];function _xlHeadRows(t,e){const r=XLSX.utils,o=[];for(let n=e.s.r;n<=Math.min(e.e.r,e.s.r+400);n++){let a=0,i=!0;for(let o=e.s.c;o<=e.e.c;o++){const e=t[r.encode_cell({r:n,c:o})];if(!e||null==e.v||""===e.v)continue;a++;const l=e.s&&e.s.fill,s=l&&l.fgColor&&l.fgColor.rgb;if("s"!==e.t||!s){i=!1;break}}i&&a>=3&&o.push(n)}return o}function _xlFinish(t){if(!(t&&t.SheetNames&&"undefined"!=typeof XLSX&&XLSX.CFB&&XLSX.utils))return null;if("undefined"==typeof TextEncoder||"undefined"==typeof TextDecoder)return null;const e=XLSX.utils,r=[],o=(t.Workbook&&t.Workbook.Names||[]).filter(t=>!/^_xlnm\.Print_Titles$/i.test(String(t.Name||"")));t.SheetNames.forEach((n,a)=>{const i=t.Sheets[n],l={freeze:0,landscape:!1};if(r[a]=l,!i||!i["!ref"])return;const s=e.decode_range(i["!ref"]);l.landscape=s.e.c-s.s.c+1>6,i["!margins"]||(i["!margins"]={left:.35,right:.35,top:.5,bottom:.5,header:.25,footer:.25});let c=i["!girek"];if(!c){const t=_xlHeadRows(i,s);1===t.length&&(c={head:t[0]})}if(!c||null==c.head)return;const d=c.head;let p=null!=c.last?c.last:s.e.r;if(null==c.last){const t=i[e.encode_cell({r:p,c:s.s.c})];t&&/^(grand\s+)?total\b/i.test(String(t.v||""))&&p--}if(!(p<=d)){for(let t=s.s.c;t<=s.e.c;t++){const r=i[e.encode_cell({r:d,c:t})],o=_XL_NUMFMT.find(([t])=>t.test(r?String(null==r.v?"":r.v):""));if(o)for(let r=d+1;r<=s.e.r;r++){const n=i[e.encode_cell({r,c:t})];!n||"n"!==n.t||n.z||n.s&&n.s.numFmt||(n.z=o[1])}}i["!autofilter"]||(i["!autofilter"]={ref:e.encode_range({s:{r:d,c:s.s.c},e:{r:p,c:s.e.c}})}),d<=6&&(l.freeze=d+1,o.push({Name:"_xlnm.Print_Titles",Ref:`'${String(n).replace(/'/g,"''")}'!$${d+1}:$${d+1}`,Sheet:a}))}}),t.Workbook=t.Workbook||{},t.Workbook.Names=o;const n=XLSX.write(t,{bookType:"xlsx",type:"array"}),a=XLSX.CFB.read(new Uint8Array(n),{type:"array"}),i=new TextDecoder("utf-8"),l=new TextEncoder;r.forEach((t,e)=>{const r=a.FullPaths.findIndex(t=>t.endsWith(`/xl/worksheets/sheet${e+1}.xml`));if(r<0)return;const o=a.FileIndex[r];let n=i.decode(o.content);n=/<sheetPr\b[^>]*\/>/.test(n)?n.replace(/<sheetPr\b([^>]*)\/>/,'<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>'):/<sheetPr\b/.test(n)?n.replace(/<\/sheetPr>/,'<pageSetUpPr fitToPage="1"/></sheetPr>'):n.replace(/(<worksheet\b[^>]*>)/,'$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'),t.freeze>0&&(n=n.replace(/<sheetView\b([^>]*)\/>/,`<sheetView$1><pane ySplit="${t.freeze}" topLeftCell="A${t.freeze+1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${t.freeze+1}" sqref="A${t.freeze+1}"/></sheetView>`)),n=n.replace(/(<pageMargins\b[^>]*\/>)/,`$1<pageSetup paperSize="9" orientation="${t.landscape?"landscape":"portrait"}" fitToWidth="1" fitToHeight="0"/>`);const s=l.encode(n);o.content=s,o.size=s.length});const s=XLSX.CFB.write(a,{fileType:"zip",type:"array",compression:!0});return s instanceof Uint8Array?s:new Uint8Array(s)}function _xlDownload(t,e){const r=new Blob([t],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),o=URL.createObjectURL(r),n=document.createElement("a");n.href=o,n.download=e,n.rel="noopener",n.style.display="none",document.body.appendChild(n),n.click(),setTimeout(()=>{try{URL.revokeObjectURL(o),n.remove()}catch(t){}},4e3)}function xlSave(t,e){let r=null;try{r=_xlFinish(t)}catch(t){r=null;try{console.warn("Excel finishing skipped:",t&&t.message)}catch(t){}}if(r)try{return void _xlDownload(r,e)}catch(t){}XLSX.writeFile(t,e)}async function downloadReportExcel(t,e,r,o){if(await needLib("XLSX","Excel export")){if("undefined"==typeof XLSX)return toast("Spreadsheet engine not loaded — reconnect and try again");try{const n=[],a={},i={},l=REF_TYPE_LABEL[String(t).split("-")[0]]||String(e||"Report").replace(/_/g," ");n.push(["function"==typeof xlBrandName?xlBrandName():"EJAF TECHNOLOGY"]),a[0]="title",n.push([l]),a[1]="subtitle",n.push([`${t||""}${o?"  ·  "+o:""}`]),a[2]="subtitle",n.push([]);const s=String(r||""),c=[];for(const t of s.matchAll(/<div class="ksec"[\s\S]*?<h3>([\s\S]*?)<\/h3>/gi))c.push({at:t.index,kind:"section",text:_xlText(t[1])});for(const t of s.matchAll(/<div class="ksub"[^>]*>([\s\S]*?)<\/div>/gi))c.push({at:t.index,kind:"subsection",text:_xlText(t[1])});c.sort((t,e)=>t.at-e.at);let d=0,p=0;for(const t of s.matchAll(/<table[\s\S]*?<\/table>/gi)){const e=_xlRowsOf(t[0]);if(!e.length)continue;let r=null,o=null;for(;d<c.length&&c[d].at<t.index;){const t=c[d++];"section"===t.kind?(r=t,o=null):o=t}r&&r.text&&(a[n.length]="section",n.push([r.text])),o&&o.text&&(a[n.length]="subsection",n.push([o.text])),e.forEach(t=>{t.head&&(a[n.length]="header"),n.push(t.cells)}),n.push([]),p++}p||(n.push(["This report has no tabular section — the PDF carries its full layout."]),a[n.length-1]="note");const g=n.reduce((t,e)=>Math.max(t,e.length),1),u=XLSX.utils.aoa_to_sheet(n);u["!cols"]=Array.from({length:g},(t,e)=>({wch:0===e?34:16})),u["!merges"]=[0,1,2].map(t=>({s:{r:t,c:0},e:{r:t,c:Math.max(g-1,1)}})),"function"==typeof xlDress&&xlDress(u,{rows:a,cells:i,rowsHt:[{hpt:26},{hpt:18},{hpt:16}]});const f=XLSX.utils.book_new();XLSX.utils.book_append_sheet(f,u,"Report");xlSave(f,`${(t=>String(t||"").replace(/[^A-Za-z0-9._-]+/g,"_").slice(0,40))(t||e)}.xlsx`),toast("Excel exported ✓")}catch(t){console.error(t),toast("Excel export failed: "+t.message)}}}Object.assign(window,{xlSave}),Object.assign(window,{downloadReportExcel,_xlTablesFrom,_xlRowsOf,_xlText});const W_NAVY="#03308B",W_GOLD="#C9A84C",W_INK="#1B2A44",W_MUTE="#6B7B8F",W_LINE="#C9D3E4";function _wordifyBody(t){const e=(new DOMParser).parseFromString("<div id='_wroot'>"+t+"</div>","text/html"),r=e.getElementById("_wroot"),txt=(t,e)=>{const r=t.querySelector("."+e);return r?r.textContent.trim():""};return r.querySelectorAll("script, svg, .no-print").forEach(t=>t.remove()),r.querySelectorAll(".ksec").forEach(t=>{const r=txt(t,"kbad"),o=t.querySelector("h3"),n=e.createElement("table");n.setAttribute("width","100%"),n.setAttribute("cellpadding","0"),n.setAttribute("cellspacing","0"),n.setAttribute("style","margin:15pt 0 6pt;border-collapse:collapse"),n.innerHTML=`<tr>\n      <td width="30" style="background:${W_NAVY};color:${W_GOLD};font:bold 9pt Calibri;text-align:center;padding:5pt 0">${r||"&#9642;"}</td>\n      <td style="padding:5pt 9pt;background:#EEF3FB;font:bold 12pt Calibri;color:${W_NAVY}">${o?o.innerHTML:""}</td>\n    </tr>`,t.replaceWith(n)}),r.querySelectorAll(".kr").forEach(t=>{const r=[...t.querySelectorAll(".kc")];if(!r.length)return void t.remove();const o=Math.floor(100/r.length),n=r.map(t=>`<td width="${o}%" style="border:1px solid ${W_LINE};padding:9pt;vertical-align:top">\n        <div style="font:bold 7.5pt Calibri;color:${W_MUTE};text-transform:uppercase;letter-spacing:.5pt">${txt(t,"kl")}</div>\n        <div style="font:bold 18pt Calibri;color:${W_NAVY};margin:3pt 0 1pt">${txt(t,"kv")}</div>\n        <div style="font:8pt Calibri;color:${W_MUTE}">${txt(t,"ks")}</div></td>`).join(""),a=e.createElement("table");a.setAttribute("width","100%"),a.setAttribute("cellpadding","0"),a.setAttribute("cellspacing","0"),a.setAttribute("style","margin:6pt 0;border-collapse:collapse"),a.innerHTML=`<tr>${n}</tr>`,t.replaceWith(a)}),r.querySelectorAll("table").forEach(t=>{t.getAttribute("cellpadding")||(t.setAttribute("width","100%"),t.setAttribute("cellpadding","5"),t.setAttribute("cellspacing","0"),t.setAttribute("border","1"),t.setAttribute("bordercolor",W_LINE),t.setAttribute("style","border-collapse:collapse;font:9.5pt Calibri;margin:5pt 0"),t.querySelectorAll("th").forEach(t=>t.setAttribute("style",`background:${W_NAVY};color:#FFFFFF;font:bold 9pt Calibri;padding:6pt;text-align:left`)),t.querySelectorAll("td").forEach(t=>{const e=t.getAttribute("style")||"";t.setAttribute("style",e+";padding:5pt;border:1px solid "+W_LINE)}))}),r.querySelectorAll("img").forEach(t=>{const e=/(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)px/i.exec(t.getAttribute("style")||"");e&&!t.getAttribute("width")&&t.setAttribute("width",String(Math.min(Math.round(+e[1]),640))),t.setAttribute("style","max-width:225px;border:1px solid "+W_LINE+";margin:4pt 6pt 4pt 0")}),r.querySelectorAll("[style*='display:flex'],[style*='display: flex']").forEach(t=>{t.setAttribute("style",(t.getAttribute("style")||"").replace(/display:\s*flex/gi,"display:block"))}),r.innerHTML}function downloadReportWord(t,e,r,o){try{const n=_wordifyBody((r.match(/<div class="rb">([\s\S]*)<\/div>\s*<div class="rf">/i)||[,""])[1]||r),a=state.profile&&(state.profile.name||state.profile.employeeName)||state.user&&state.user.email||"",i=(new Date).toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"}),l=e.replace(/_/g," "),s=`<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">\n      <tr>\n        <td width="66" style="background:${W_NAVY};padding:10pt 0 10pt 10pt;vertical-align:middle">\n          <img src="${EJAF_LOGO_PNG}" width="56" height="56" alt="EJAF Technology"/>\n        </td>\n        <td style="background:${W_NAVY};padding:10pt 12pt;vertical-align:middle">\n          <div style="font:bold 15pt Calibri;color:#FFFFFF;letter-spacing:.6pt;text-transform:uppercase">${l}</div>\n          <div style="font:8.5pt Calibri;color:#B9C9E6;margin-top:3pt">Gir&#xEA;k &#183; Operations Management System</div>\n        </td>\n        <td width="215" style="background:${W_NAVY};padding:10pt 12pt;text-align:right;vertical-align:middle">\n          <div style="font:bold 11pt Calibri;color:${W_GOLD}">${t}</div>\n          <div style="font:8pt Calibri;color:#B9C9E6;margin-top:3pt">Issued: ${i}<br/>Period: ${o||"&#8212;"}<br/>By: ${a}</div>\n        </td>\n      </tr>\n      <tr><td colspan="3" style="background:${W_GOLD};font-size:0;line-height:0;height:3pt">&nbsp;</td></tr>\n    </table>`,c=`<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:20pt;border-top:1px solid ${W_LINE}">\n      <tr>\n        <td style="font:7.5pt Calibri;color:${W_MUTE};padding-top:6pt">${brandFooterLeft()}</td>\n        <td style="font:7.5pt Calibri;color:${W_MUTE};padding-top:6pt;text-align:right">${function(){const e=brandCfg(),r=e.showFooterRight&&String(e.footerRight||"").trim()?escapeHtml(String(e.footerRight).trim()):"";return r?`${r} &#183; ${t}`:t}()}</td>\n      </tr></table>`,d=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">\n<head><meta charset="utf-8"><title>${l} ${t}</title>\n\x3c!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]--\x3e\n<style>\n  @page WordSection1{size:21cm 29.7cm;margin:1.5cm 1.4cm 1.5cm 1.4cm;mso-header-margin:.8cm;mso-footer-margin:.8cm}\n  div.WordSection1{page:WordSection1}\n  body{font-family:Calibri,Arial,sans-serif;font-size:10.5pt;color:${W_INK}}\n  table{border-collapse:collapse}\n  td,th{vertical-align:top}\n  h3{font-size:12pt;color:${W_NAVY};margin:0}\n  p{margin:4pt 0}\n</style></head>\n<body><div class="WordSection1">${s}${n}${c}</div></body></html>`,p=new Blob(["\ufeff",d],{type:"application/msword"}),g=URL.createObjectURL(p),u=document.createElement("a");u.href=g,u.download=`EJAF_${e}_${t}.doc`,document.body.appendChild(u),u.click(),u.remove(),setTimeout(()=>URL.revokeObjectURL(g),4e3),toast("📝 Word file downloaded ✓")}catch(t){console.error(t),toast("Word export failed: "+t.message)}}function rptFormatToggle(t){if(t){const t=window._rptFormat||"pdf",B=(e,r,o,n)=>`<button class="btn btn-sm ${t===e?"":"btn-secondary"}" style="${t===e?`background:${o};color:${n};border:none;`:""}flex:1;font-weight:700" onclick="window._rptFormat='${e}';render()">${r}</button>`;return`<div style="display:flex;gap:6px;margin-bottom:9px">\n      ${B("pdf","📄 PDF","#C9A84C","#1B3A6B")}\n      ${B("excel","📊 Excel","#1B7A43","#fff")}\n      ${B("word","📝 Word","#2E5FA3","#fff")}\n    </div>`}const e="word"===window._rptFormat;return`<div style="display:flex;gap:6px;margin-bottom:9px">\n    <button class="btn btn-sm ${e?"btn-secondary":""}" style="${e?"":"background:#C9A84C;color:#1B3A6B;border:none;"}flex:1;font-weight:700" onclick="window._rptFormat='pdf';render()">📄 PDF</button>\n    <button class="btn btn-sm ${e?"":"btn-secondary"}" style="${e?"background:#2E5FA3;color:#fff;border:none;":""}flex:1;font-weight:700" onclick="window._rptFormat='word';render()">📝 Word</button>\n  </div>`}function _fmtName(){const t=window._rptFormat||"pdf";return"excel"===t?"Excel":"word"===t?"Word":"PDF"}function _fmtIcon(){const t=window._rptFormat||"pdf";return"excel"===t?"📊":"word"===t?"📝":"📄"}function workItemsReportHTML(t,e){if("function"!=typeof buildWorkItems)return"";const r=buildWorkItems(t||[]);if(!r.length)return"";const o=r.filter(t=>!t.closed).length;return`<div class="ksec"><span class="kbad">${e||"WI"}</span><h3>Work Items — ${r.length} job(s), ${o} still open</h3></div>\n  <table><thead><tr><th>Work item</th><th>Scope</th><th>Status journey</th><th>Current</th><th>Visits</th><th>Hours</th></tr></thead>\n  <tbody>${r.slice(0,60).map(t=>`<tr>\n    <td><strong>${escapeHtml(t.title)}</strong><br><span style="font-size:8pt;color:#888">${fmtDate(t.firstDate)}${t.visits>1?` → ${fmtDate(t.lastDate)}`:""}</span></td>\n    <td style="font-size:8.5pt">${escapeHtml(t.scopeLabel)}</td>\n    <td style="font-size:8.5pt">${t.timeline.map(t=>escapeHtml(t.status)).join(" → ")}</td>\n    <td style="font-size:8.5pt;font-weight:700;color:${t.closed?"#2E7D32":"#E65100"}">${escapeHtml(t.status)}</td>\n    <td>${t.visits}</td><td>${fmtHM(t.hours)}</td></tr>`).join("")}</tbody></table>`}function csvEscape(t){if(null==t)return"";const e=String(t);return e.includes(",")||e.includes('"')||e.includes("\n")?`"${e.replace(/"/g,'""')}"`:e}function downloadFile(t,e,r){const o=new Blob([e],{type:r}),n=URL.createObjectURL(o),a=document.createElement("a");a.href=n,a.download=t,document.body.appendChild(a),a.click(),setTimeout(()=>{document.body.removeChild(a),URL.revokeObjectURL(n)},100)}async function exportDailyPDF(){if(!canSeeReports())return toast("Access denied");const t=getPeriod(),e=dailyEntryNo?Number(dailyEntryNo):null,r=apprFilter(applyReportFilters(visibleRows(state.daily))).filter(t=>null===e||Number(t.entryNo||0)===e).sort((t,e)=>{const r=(t.date||"").localeCompare(e.date||"");return 0!==r?r:(t.entryNo||0)-(e.entryNo||0)}),o=r.reduce((t,e)=>t+Number(e.duration||0),0),n=[...new Set(r.map(t=>t.dept).filter(Boolean))],a=[...new Set(r.map(t=>t.employee).filter(Boolean))],i=state.departments.map(t=>{const e=r.filter(e=>e.dept===t.name).reduce((t,e)=>t+Number(e.duration||0),0),o=r.filter(e=>e.dept===t.name).length;return e||o?`<tr><td><span style="background:${t.color}22;color:${t.color};padding:2px 8px;border-radius:12px;font-weight:700;font-size:8.5pt">${escapeHtml(t.name)}</span></td>\n      <td style="color:${t.color};font-weight:700">${fmtHM(e)}</td><td>${o}</td></tr>`:""}).filter(Boolean).join(""),l=a.map(t=>{const e=r.filter(e=>e.employee===t).reduce((t,e)=>t+Number(e.duration||0),0),o=r.filter(e=>e.employee===t).length;return`<tr><td><strong style="color:#03308B">${employeeBadge(t)}</strong></td>\n      <td style="color:#03308B;font-weight:700">${fmtHM(e)}</td><td>${o}</td></tr>`}).join(""),s=r.map(t=>`<tr>\n    <td style="text-align:center;font-weight:700;color:#03308B;background:#f0f4ff">${t.entryNo?formatEntryNo(t.entryNo):"—"}</td>\n    <td>${fmtDate(t.date)}</td>\n    <td style="font-size:8.5pt;color:#555;white-space:nowrap">${t.start&&t.end?`${t.start}–${t.end}`:"—"}</td>\n    <td><strong style="color:#03308B">${escapeHtml(t.employee||"")}</strong></td>\n    <td>${escapeHtml(t.project||"")}${t.area||t.site?`<br><span style="font-size:8pt;color:#1565C0">${t.area?`🗺️ ${escapeHtml(t.area)}`:""}${t.site?` · 📍 ${escapeHtml(t.site)}`:""}</span>`:""}${t.taskCategory||t.taskStatus||t.workType?`<br><span style="font-size:8pt;color:#6A1B9A">${t.taskCategory?escapeHtml(t.taskCategory):""}${t.taskSubcategory?"›"+escapeHtml(t.taskSubcategory):""}${t.taskStatus?` · ${escapeHtml(t.taskStatus)}`:""}${t.workType?` · ${escapeHtml(t.workType)}`:""}</span>`:""}</td>\n    <td><span style="background:${(state.departments.find(e=>e.name===t.dept)||{color:"#888"}).color}22;color:${(state.departments.find(e=>e.name===t.dept)||{color:"#888"}).color};padding:2px 7px;border-radius:8px;font-size:8.5pt;font-weight:700">${escapeHtml(t.dept||"")}</span></td>\n    <td>${t.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 7px;border-radius:8px;font-size:8.5pt">📍 ${escapeHtml(t.location)}</span>`:"—"}${t.gpsLat?` <a href="${gpsMapLink(t.gpsLat,t.gpsLng)}" style="font-size:8pt;color:#2E7D32;font-weight:700;text-decoration:none">🛰️ Map</a>`:t.gpsDenied?' <span style="font-size:8pt;color:#C62828">🚫 GPS</span>':""}</td>\n    <td style="color:#2E7D32;font-weight:700">${fmtHM(t.duration)}</td>\n    <td style="font-size:8.5pt;color:#555;max-width:120px;word-break:break-word">${escapeHtml((t.resolutionText||"").slice(0,80))}${(t.resolutionText||"").length>80?"…":""}</td>\n  </tr>`).join(""),c=`\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 Choose <strong>"Save as PDF"</strong> in the print dialog\n      <br><br>\n      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n    </div>\n    <div class="ksec"><span class="kbad">01</span><h3>Executive Summary${reportFilterLabel()?" — "+reportFilterLabel():""}</h3></div>\n    <div class="kr">\n      <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(o)}</div><div class="ks">${r.length} entries</div></div>\n      <div class="kc kg"><div class="kl">Employees</div><div class="kv">${a.length}</div><div class="ks">active</div></div>\n      <div class="kc ko"><div class="kl">Departments</div><div class="kv">${n.length}</div><div class="ks">covered</div></div>\n    </div>\n    <div class="ksec"><span class="kbad">02</span><h3>Department Breakdown</h3></div>\n    <table><thead><tr><th>Department</th><th>Hours</th><th>Entries</th></tr></thead><tbody>${i||'<tr><td colspan="3" style="text-align:center;color:#888">No data</td></tr>'}</tbody></table>\n    <div class="ksec"><span class="kbad">03</span><h3>Employee Summary</h3></div>\n    <table><thead><tr><th>Employee</th><th>Hours</th><th>Entries</th></tr></thead><tbody>${l||'<tr><td colspan="3" style="text-align:center;color:#888">No data</td></tr>'}</tbody></table>\n    <div class="ksec"><span class="kbad">04</span><h3>Daily Entries Detail</h3></div>\n    <table>\n      <thead><tr><th style="width:44px">#</th><th>Date</th><th>Time</th><th>Employee</th><th>Project</th><th>Dept</th><th>Location</th><th>Hours</th><th>Resolution Summary</th></tr></thead>\n      <tbody>${s||'<tr><td colspan="9" style="text-align:center;color:#888">No entries</td></tr>'}</tbody>\n      <tfoot><tr><td colspan="7"><strong>GRAND TOTAL</strong></td><td style="color:#C9A84C;font-weight:700">${fmtHM(o)}</td><td>${r.length} entries</td></tr></tfoot>\n    </table>\n    <script>setTimeout(()=>window.print(),500)<\/script>`,d=[reportFilterLabel(),e?`Entry #${String(e).padStart(3,"0")}`:""].filter(Boolean).join(" · ");await openReportPDF("DAILY_LOG",d?`${t} · ${d}`:t,c),toast("Daily Log PDF ready!")}async function exportDailyExcel(){if(await needLib("XLSX","Excel export")){if(!canSeeReports())return toast("Access denied");if("undefined"==typeof XLSX)return toast("Excel library not loaded");try{const{db:t,doc:e,setDoc:r}=window.__fb,o=await generateRefNo("EXCEL_DAILY"),n=getPeriod(),a=dailyEntryNo?Number(dailyEntryNo):null,i=apprFilter(applyReportFilters(visibleRows(state.daily))).filter(t=>null===a||Number(t.entryNo||0)===a).sort((t,e)=>{const r=(t.date||"").localeCompare(e.date||"");return 0!==r?r:(t.entryNo||0)-(e.entryNo||0)}),l=XLSX.utils.book_new(),s={navy:"03308B",gold:"C9A84C",green:"2E7D32",white:"FFFFFF",bgAlt:"F0F4FF",textDark:"1A1A2E"},c={font:{bold:!0,sz:16,color:{rgb:s.gold}},fill:{fgColor:{rgb:s.navy}},alignment:{horizontal:"center"}},d={font:{italic:!0,sz:10,color:{rgb:"6B7B8F"}},alignment:{horizontal:"center"}},p={font:{bold:!0,sz:10,color:{rgb:s.white}},fill:{fgColor:{rgb:s.navy}},alignment:{horizontal:"center"}},setC=(t,e,r,o)=>{t[e]={v:r,t:"number"==typeof r?"n":"s"},o&&(t[e].s=o)},setM=(t,e)=>{t["!merges"]||(t["!merges"]=[]),t["!merges"].push(e)},g={};setC(g,"A1",`EJAF Technology — Daily Work Log  |  Ref: ${o}`,c),setM(g,{s:{r:0,c:0},e:{r:0,c:6}}),setC(g,"A2",`Period: ${n}${reportFilterLabel()?" · "+reportFilterLabel():""}  |  Generated: ${(new Date).toLocaleString("en-GB")}`,d),setM(g,{s:{r:1,c:0},e:{r:1,c:13}}),setC(g,"A4","#",p),setC(g,"B4","Date",p),setC(g,"C4","Time",p),setC(g,"D4","Employee",p),setC(g,"E4","Project",p),setC(g,"F4","Area",p),setC(g,"G4","Site",p),setC(g,"H4","Work Type",p),setC(g,"I4","Status",p),setC(g,"J4","Category",p),setC(g,"K4","Subcategory",p),setC(g,"L4","Department",p),setC(g,"M4","Location",p),setC(g,"N4","Hours",p),setC(g,"O4","GPS",p),i.forEach((t,e)=>{const r=5+e,o=e%2==1?s.bgAlt:s.white,n={font:{sz:10,color:{rgb:s.textDark}},fill:{fgColor:{rgb:o}}};setC(g,`A${r}`,t.entryNo?Number(t.entryNo):e+1,{...n,alignment:{horizontal:"center"},font:{sz:10,bold:!0,color:{rgb:s.navy}}}),setC(g,`B${r}`,t.date||"",n),setC(g,`C${r}`,t.start&&t.end?`${t.start}–${t.end}`:"",{...n,font:{sz:9,color:{rgb:s.textDark}}}),setC(g,`D${r}`,t.employee||"",n),setC(g,`E${r}`,t.project||"",n),setC(g,`F${r}`,t.area||"",n),setC(g,`G${r}`,t.site||"",n),setC(g,`H${r}`,t.workType||"",n),setC(g,`I${r}`,t.taskStatus||"",n),setC(g,`J${r}`,t.taskCategory||"",n),setC(g,`K${r}`,t.taskSubcategory||"",n),setC(g,`L${r}`,t.dept||"",n),setC(g,`M${r}`,t.location||"",n),setC(g,`N${r}`,fmtHM(t.duration),{...n,font:{sz:10,bold:!0,color:{rgb:"2E7D32"}}}),setC(g,`O${r}`,t.gpsLat?gpsMapLink(t.gpsLat,t.gpsLng):t.gpsDenied?"GPS denied":"",{...n,font:{sz:9,color:{rgb:t.gpsLat?"2E7D32":"C62828"}}})});const u=5+i.length,f={font:{bold:!0,sz:11,color:{rgb:s.gold}},fill:{fgColor:{rgb:"0A1628"}}};setC(g,`A${u}`,"TOTAL",f),setM(g,{s:{r:u-1,c:0},e:{r:u-1,c:12}}),setC(g,`N${u}`,fmtHM(i.reduce((t,e)=>t+Number(e.duration||0),0)),f),g["!ref"]=`A1:O${u}`,g["!cols"]=[{wch:8},{wch:12},{wch:14},{wch:20},{wch:22},{wch:16},{wch:18},{wch:13},{wch:13},{wch:14},{wch:20},{wch:14},{wch:14},{wch:10},{wch:34}],XLSX.utils.book_append_sheet(l,g,"Daily Log");const h={};setC(h,"A1","Department Summary",c),setM(h,{s:{r:0,c:0},e:{r:0,c:2}}),setC(h,"A3","Department",p),setC(h,"B3","Hours",p),setC(h,"C3","Entries",p),state.departments.forEach((t,e)=>{const r=i.filter(e=>e.dept===t.name).reduce((t,e)=>t+Number(e.duration||0),0),o=i.filter(e=>e.dept===t.name).length;if(!r&&!o)return;const n=4+e;setC(h,`A${n}`,t.name,{font:{bold:!0,sz:10,color:{rgb:t.color.replace("#","")}}}),setC(h,`B${n}`,fmtHM(r),{font:{sz:10,bold:!0,color:{rgb:"2E7D32"}}}),setC(h,`C${n}`,o,{font:{sz:10}})}),h["!cols"]=[{wch:22},{wch:12},{wch:10}],XLSX.utils.book_append_sheet(l,h,"By Department"),xlSave(l,`EJAF_Daily_Log_${o}.xlsx`),toast("Daily Log Excel exported ✓")}catch(t){console.error(t),toast("Excel export failed: "+t.message)}}}function chargeTableHTML(t,e,r){const o=r||{};if(!codeColWanted([...t||[],...e||[]]))return"";const n=chargeRows(t,e,{project:o.project});if(!n.length)return"";const a=o.byEmp?chargeRows(t,e,{project:o.project,byEmp:!0}):[],hm=t=>t>0?fmtHM(t):"—",dd=t=>t>0?fmtDays(daysNum(t)):"—",iq=t=>t>0?fmtMoney(t)+" IQD":"—",i="text-align:right;white-space:nowrap",l="background:#FFF7EC;font-weight:700",s="background:#fff;color:#555;font-size:8.5pt",c=chargeCostOn(n),cm=t=>c?t.otCost>0?chargeMoneyText({[t.cur]:t.otCost}):"—":"",d=n.map(t=>{const e=a.filter(e=>e.project===t.project&&e.code===t.code);return`<tr${e.length?' style="break-after:avoid;page-break-after:avoid"':""}><td style="${l}">${escapeHtml(t.project||"—")} › ${r=t.code,r?`<strong style="color:#E65100">${escapeHtml(r)}</strong>`:'<span style="color:#C62828;font-style:italic">No code</span>'}</td>\n      <td style="${l};${i};color:#E65100">${hm(t.otHours)}</td>${c?`<td style="${l};${i};color:#BF360C">${cm(t)}</td>`:""}\n      <td style="${l};${i};color:#2e7d32">${dd(t.trDays)}</td>\n      <td style="${l};${i};color:#6A1B9A">${iq(t.perDiem)}</td></tr>`+e.map(t=>`<tr><td style="${s};padding-left:24px">${escapeHtml(t.employee||"—")}</td>\n      <td style="${s};${i}">${hm(t.otHours)}</td>${c?`<td style="${s};${i}">${cm(t)}</td>`:""}<td style="${s};${i}">${dd(t.trDays)}</td>\n      <td style="${s};${i}">${iq(t.perDiem)}</td></tr>`).join("");var r}).join(""),p=n.reduce((t,e)=>(t.h+=e.otHours,t.d+=e.trDays,t.p+=e.perDiem,t),{h:0,d:0,p:0}),g=n.filter(t=>!t.code).length,u="background:#0a1628;color:#C9A84C;font-weight:700;border-top:2px solid #C9A84C;-webkit-print-color-adjust:exact;print-color-adjust:exact";return`<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px;break-after:avoid;page-break-after:avoid">Overtime, travel days and per diem charged to each project code.\n      A trip shared between projects is divided by its allocation.${g?` <strong style="color:#C62828">${g} line${1===g?"":"s"} without a code.</strong>`:""}</div>\n    <table><thead><tr><th>Project › Code</th><th style="text-align:right">Overtime</th>${c?'<th style="text-align:right">OT cost</th>':""}<th style="text-align:right">Travel days</th><th style="text-align:right">Per diem</th></tr></thead>\n    <tbody>${d}\n    <tr><td style="${u}">TOTAL</td><td style="${u};${i}">${hm(p.h)}</td>${c?`<td style="${u};${i}">${chargeMoneyText(chargeMoneyByCur(n),"<br>")}</td>`:""}<td style="${u};${i}">${dd(p.d)}</td><td style="${u};${i}">${iq(p.p)}</td></tr></tbody></table>\n    ${c?`<div style="font-size:7.5pt;color:#8A97A8;margin-top:2px">OT cost = hours × the project’s hourly cost × ${"function"==typeof otRatesDiffer&&otRatesDiffer()?`the day’s overtime rate (×${otMultFor("work")} working days · ×${otMultFor("weekend")} weekends · ×${otMultFor("holiday")} holidays)`:`the overtime multiplier (×${"function"==typeof otMultiplier?otMultiplier():1})`}, in each project’s contract currency — never added across currencies.</div>`:""}`}function chargeCsvLines(t,e,r){if(!codeColWanted([...t||[],...e||[]]))return[];const o=chargeRows(t,e,{project:(r||{}).project,byEmp:!0});if(!o.length)return[];const n=chargeCostOn(o),a=["CHARGED TO — PROJECT › CODE",["Project","Project Code","Employee","Overtime","OT Hours (decimal)"].concat(n?["OT Cost","OT Cost Currency"]:[],["Travel Days","Per Diem IQD"]).map(csvEscape).join(",")];return o.forEach(t=>a.push([t.project||"",t.code||"(no code)",t.employee||"",fmtHM(t.otHours),t.otHours?t.otHours.toFixed(2):0].concat(n?[t.otCost>0?Math.round(100*t.otCost)/100:0,t.otCost>0?t.cur:""]:[],[daysNum(t.trDays),Math.round(t.perDiem)]).map(csvEscape).join(","))),a}function exportCSV(){const t=getPeriod().replace(/[^a-z0-9]+/gi,"_"),e="function"==typeof todayStr?todayStr():(new Date).toISOString().split("T")[0],r=[];r.push("Girêk — "+getPeriod()),r.push("Exported: "+(new Date).toLocaleString()),r.push("");const o=summary();r.push("STAFF SUMMARY"),r.push(["Employee","Enterprise","Security","Ejaf","Total","Overtime","Travel Days","Per Diem IQD"].map(csvEscape).join(",")),o.forEach(t=>{r.push([t.emp,fmtHM(t.ent),fmtHM(t.sec),fmtHM(t.eja),fmtHM(t.total),fmtHM(t.ot),t.tDays||0,t.pd||0].map(csvEscape).join(","))}),r.push("");const n=applyReportFilters(isHR()?state.daily:state.daily.filter(t=>t.employee===state.profile.employeeName));r.push("DAILY WORK LOG"),r.push(["Date","Employee","Project","Project Code","Area","Site","Work Type","Status","Category","Subcategory","Department","Start","End","Duration","Notes"].map(csvEscape).join(",")),n.forEach(t=>{r.push([t.date,t.employee,t.project,t.projectCode||"",t.area||"",t.site||"",t.workType||"",t.taskStatus||"",t.taskCategory||"",t.taskSubcategory||"",t.dept,t.start,t.end,fmtHM(t.duration),t.notes||""].map(csvEscape).join(","))}),r.push("");const a=applyReportFilters(isHR()?state.overtime:state.overtime.filter(t=>t.employee===state.profile.employeeName));r.push("OVERTIME LOG"),r.push(["Date","Day","Employee","Start","End","Hours","Project","Project Code","Department","Location","Notes"].map(csvEscape).join(",")),a.forEach(t=>{r.push([t.date,otDayText(t)||t.day||"",t.employee,t.start||"",t.end||"",fmtHM(t.hours),t.project||"",recCodeText(t),t.dept||"",t.location||"",t.notes||""].map(csvEscape).join(","))}),r.push("");const i=applyReportFilters(isHR()?state.travel:state.travel.filter(t=>t.employee===state.profile.employeeName));r.push("TRAVEL LOG"),r.push(["Date","Employee","Days","Project","Project Code","Department","Location","Per Diem IQD","Per Diem Status","Notes"].map(csvEscape).join(",")),i.forEach(t=>{r.push([t.date,t.employee,t.days,t.project||"",recCodeText(t),t.dept||"",t.location||"",t.perDiem||0,"received"===(t.perDiemStatus||"received")?"Received":"Not Received",t.notes||""].map(csvEscape).join(","))});const l=chargeCsvLines(a,i,{project:state.globalProjectFilter||""});l.length&&(r.push(""),l.forEach(t=>r.push(t)));downloadFile(`OpsDeptTrack_${t}_${e}.csv`,"\ufeff"+r.join("\n"),"text/csv;charset=utf-8"),toast("Excel CSV downloaded ✓")}async function exportPDF(){const t=getPeriod(),e=summary(),tot=t=>e.reduce((e,r)=>e+r[t],0),r=e.map(t=>t.emp),o=rowsByEmployee(applyReportFilters(state.overtime)),n=rowsByEmployee(applyReportFilters(state.travel)),a=rowsByEmployee(applyReportFilters(state.leaves,"from")),i=e.reduce((t,e)=>t+(e.leaveDays||0),0),l=state.departments,s=`<div class="kr">\n    <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tot("total"))}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>\n    <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(tot("ot"))}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>\n    <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(tot("tDays"))}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>\n    <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(tot("pd"))}</div><div class="ks">IQD total</div></div>\n    <div class="kc krd"><div class="kl">Leave Days</div><div class="kv">${fmtDays(i)}</div><div class="ks">${applyReportFilters(state.leaves,"from").length} entries</div></div>\n  </div>`,c=l.map(t=>`<th>${escapeHtml(t.name.slice(0,10))}</th>`).join(""),d=e.map(t=>`<tr>\n    <td><strong style="color:#03308B">${employeeBadge(t.emp)}</strong></td>\n    ${l.map(e=>`<td style="color:${e.color};font-weight:700">${fmtHM(t.byDept[e.name]||0)}</td>`).join("")}\n    <td><strong>${fmtHM(t.total)}</strong></td>\n    <td style="color:#E65100;font-weight:600">${fmtHM(t.ot)}</td>\n    <td style="color:#2e7d32;font-weight:600">${t.tDays||0}</td>\n    <td style="color:#6A1B9A;font-weight:600">${fmtMoney(t.pd)}</td>\n    <td style="color:#C62828;font-weight:600">${(Number(t.leaveDays)||0).toFixed(2)}</td>\n  </tr>`).join(""),p=isEmployee()?"":`<tr class="grand">\n    <td>GRAND TOTAL</td>\n    ${l.map(t=>`<td>${fmtHM(e.reduce((e,r)=>e+(r.byDept[t.name]||0),0))}</td>`).join("")}\n    <td>${fmtHM(tot("total"))}</td><td>${fmtHM(tot("ot"))}</td>\n    <td>${tot("tDays")}</td><td>${fmtMoney(tot("pd"))}</td><td>${fmtDays(i)}</td>\n  </tr>`,g=LEAVE_TYPES.map(t=>{const r=e.reduce((e,r)=>e+(r.leaveBreakdown?.[t.id]||0),0);return r?`<div class="kc" style="border-left-color:${t.color};flex:0 0 auto;min-width:100px;padding:10px">\n      <div class="kl">${t.label}</div><div class="kv" style="color:${t.color};font-size:16px">${fmtDays(r)}</div><div class="ks">days</div></div>`:""}).filter(Boolean).join(""),u=r.map(t=>{const e=a[t]||[];if(!e.length)return"";const r=e.reduce((t,e)=>t+Number(e.days||0),0);return`<div class="emp-block lv">\n      <div class="emp-head"><span>📅 ${employeeBadge(t)}</span><span class="emp-head-tag">${e.length} leaves</span></div>\n      <table><thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Notes</th></tr></thead>\n      <tbody>${e.slice().sort((t,e)=>(e.from||"").localeCompare(t.from||"")).map(t=>{const e=leaveTypeInfo(t.type);return`<tr><td><span class="lv-badge" style="background:${e.color}22;color:${e.color}">${e.label}</span></td>\n          <td>${escapeHtml(t.from||"")}</td><td>${escapeHtml(t.to||"")}</td>\n          <td><strong style="color:${e.color}">${fmtDays(t.days||0)}</strong></td>\n          <td style="color:#888;font-size:9px">${escapeHtml(t.notes||"—")}</td></tr>`}).join("")}</tbody></table>\n      <div class="emp-sub"><span>Subtotal</span><span>${fmtDays(r)} days</span></div>\n    </div>`}).join(""),f=codeColWanted(applyReportFilters(state.overtime)),h=codeColWanted(applyReportFilters(state.travel)),m=r.map(t=>{const e=o[t]||[];if(!e.length&&!isEmployee())return"";const r=e.reduce((t,e)=>t+Number(e.hours||0),0);return`<div class="emp-block ot">\n      <div class="emp-head"><span>▶ ${employeeBadge(t)}</span><span class="emp-head-tag">${e.length} entries</span></div>\n      ${e.length?`<table><thead><tr><th>Date</th><th>Time</th><th>Day</th><th>Hours</th><th>Project</th>${f?"<th>Project Code</th>":""}<th>Location</th><th>Notes</th></tr></thead>\n      <tbody>${e.map(t=>`<tr><td>${fmtDate(t.date)}</td><td style="font-size:10px;color:#555;white-space:nowrap">${t.start&&t.end?`${t.start}–${t.end}`:"—"}</td><td>${escapeHtml(otDayText(t)||t.day||"")}</td><td style="color:#E65100;font-weight:700">${fmtHM(t.hours)}</td><td>${escapeHtml(t.project||"—")}</td>${f?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(t)||"—")}</td>`:""}<td>${escapeHtml(t.location||"—")}</td><td style="font-size:10px;color:#555">${escapeHtml(t.notes||"—")}</td></tr>`).join("")}</tbody></table>`:'<div class="empty">No overtime</div>'}\n      <div class="emp-sub"><span>Subtotal</span><span>${fmtHM(r)}</span></div>\n    </div>`}).filter(Boolean).join(""),b=r.map(t=>{const e=n[t]||[];if(!e.length&&!isEmployee())return"";const r=e.reduce((t,e)=>t+Number(e.days||0),0),o=e.reduce((t,e)=>t+Number(e.perDiem||0),0),a=perDiemBreakdown(e);return`<div class="emp-block tr">\n      <div class="emp-head"><span>▶ ${employeeBadge(t)}</span><span class="emp-head-tag">${e.length} trips</span></div>\n      ${e.length?`<table><thead><tr><th>From</th><th>To</th><th>Days</th><th>Project</th>${h?"<th>Project Code</th>":""}<th>Location</th><th>Per Diem</th><th>Status</th></tr></thead>\n      <tbody>${e.map(t=>`<tr><td>${fmtDate(t.date)}</td><td>${(()=>{const e=trEnd(t);return e&&e!==t.date?fmtDate(e):'<span style="color:#9AA7B8">—</span>'})()}</td><td><strong>${fmtDays(t.days)}</strong></td><td>${escapeHtml(t.project||"—")}</td>${h?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(t)||"—")}</td>`:""}<td>${escapeHtml(t.location||"—")}</td><td style="color:#6A1B9A;font-weight:700">${fmtMoney(t.perDiem)}</td><td style="font-weight:700;color:${"received"===(t.perDiemStatus||"received")?"#2E7D32":"#C62828"}">${"received"===(t.perDiemStatus||"received")?"✅ Received":"❌ Not Received"}</td></tr>`).join("")}</tbody></table>`:'<div class="empty">No travel</div>'}\n      <div class="emp-sub"><span>Subtotal</span><span>${r} days · ${fmtMoney(o)} IQD</span></div>\n      ${a.total>0?`<div class="emp-sub" style="background:#F1F8F1;color:#1B5E20"><span>✓ Received</span><span>${fmtMoney(a.received)} IQD · ${a.receivedTrips} trip${1===a.receivedTrips?"":"s"}</span></div>\n      <div class="emp-sub" style="background:${a.pending>0?"#FDECEA":"#F5F5F5"};color:${a.pending>0?"#B71C1C":"#777"}"><span>⏳ Not received</span><span>${fmtMoney(a.pending)} IQD · ${a.pendingTrips} trip${1===a.pendingTrips?"":"s"}</span></div>`:""}\n    </div>`}).filter(Boolean).join(""),y=perDiemBreakdown(r.flatMap(t=>n[t]||[])),x=y.total>0&&r.length>1?`<div class="emp-block tr" style="border-color:#1B3A6B">\n      <div class="emp-head" style="background:#1B3A6B"><span>GRAND TOTAL — all employees</span><span class="emp-head-tag">per diem</span></div>\n      <div class="emp-sub"><span>Per diem total</span><span>${fmtMoney(y.total)} IQD</span></div>\n      <div class="emp-sub" style="background:#F1F8F1;color:#1B5E20"><span>✓ Received</span><span>${fmtMoney(y.received)} IQD · ${y.receivedTrips} trips</span></div>\n      <div class="emp-sub" style="background:${y.pending>0?"#FDECEA":"#F5F5F5"};color:${y.pending>0?"#B71C1C":"#777"}"><span>⏳ Not received</span><span>${fmtMoney(y.pending)} IQD · ${y.pendingTrips} trips</span></div>\n    </div>`:"",w=state.leaves.length>0,v=new Set(r),A=rptChartRow([rptProjectHoursBox(apprFilter(applyReportFilters(state.daily)).filter(t=>v.has(t.employee)),"duration","Hours by project"),rptOverTimeBox(applyReportFilters(state.overtime).filter(t=>v.has(t.employee)),"hours","Overtime",DATA_COLORS.ot,getPeriodFrom(),getPeriodTo())]),E=chargeTableHTML(r.flatMap(t=>o[t]||[]),r.flatMap(t=>n[t]||[]),{byEmp:!0,project:state.globalProjectFilter||""}),S=`\n    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">\n      📄 In the print dialog, choose <strong>"Save as PDF"</strong>\n      <br><br><button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>\n      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>\n    </div>\n    <div class="ksec"><span class="kbad">01</span><h3>Executive Summary</h3></div>\n    ${s}\n    ${A}\n    <div class="ksec"><span class="kbad">02</span><h3>Staff Work Summary</h3></div>\n    <table><thead><tr><th>Employee</th>${c}<th>Total</th><th>OT</th><th>Travel</th><th>Per Diem</th><th>Leave</th></tr></thead>\n    <tbody>${d}</tbody><tfoot>${p}</tfoot></table>\n    ${(()=>{const t=empChangeHTML(empChangeRows(r),!1);return t?`<div style="font-size:10pt;font-weight:700;color:#03308B;margin:12px 0 2px">Employment changes in this period</div>\n      <div style="font-size:8.5pt;color:#6B7B8F;margin:0 0 4px">Each part counts only the entries dated inside it.</div>${t}`:""})()}\n    ${w?`<div class="ksec"><span class="kbad">03</span><h3>Employee Leaves</h3></div>\n    ${g?`<div class="kr" style="flex-wrap:wrap">${g}</div>`:""}\n    ${u}`:""}\n    <div class="ksec"><span class="kbad">${w?"04":"03"}</span><h3>Overtime by Employee</h3></div>\n    ${(()=>{const t=otByDayRows(r,o);return t.rows.length&&(t.tot.weekend||t.tot.holiday||1!==otMultFor("work"))?`<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px">By kind of day${otRatesDiffer()||1!==otMultFor("work")?" — paid hours = each hour × its day’s rate":""}.</div>${otByDayTableHTML(t,!1)}`:""})()}\n    ${m||'<div class="empty">No overtime entries</div>'}\n    <div class="ksec"><span class="kbad">${w?"05":"04"}</span><h3>Travel by Employee</h3></div>\n    ${b||'<div class="empty">No travel entries</div>'}\n    ${x}\n    ${E?`<div class="ksec"><span class="kbad">${w?"06":"05"}</span><h3>Charged to — Project › Code</h3></div>\n    ${E}`:""}\n    ${"function"==typeof evPdfBlock?evPdfBlock(r):""}\n    ${reportSignoffHTML()}\n    <script>setTimeout(()=>window.print(),500)<\/script>`;await openReportPDF("HR_REPORT",t,S),toast("PDF export ready!")}function _rtRows(t){const e=String(t??""),r=[];let o="",n=!1;for(let t=0;t<e.length;t++){const a=e[t];'"'!==a?n||"\n"!==a&&("\r"!==a||"\n"===e[t+1])?(n||"\r"!==a)&&(o+=a):(r.push(o),o=""):(n&&'"'===e[t+1]?(o+='"',t++):n=!n,o+=a)}return r.push(o),n?e.split(/\r\n|\r|\n/):r}function _rtClean(t){let e=String(t??"").trim();return e.length>1&&'"'===e[0]&&'"'===e[e.length-1]&&(e=e.slice(1,-1).replace(/""/g,'"')),e.trim()}function _rtSplitRow(t){if(t.indexOf("\t")>=0)return t.split("\t").map(_rtClean);let e=t.trim();return e.startsWith("|")&&(e=e.slice(1)),e.endsWith("|")&&(e=e.slice(0,-1)),e.split("|").map(_rtClean)}function _rtIsRow(t){return t.indexOf("\t")>=0||t.indexOf("|")>=0&&t.trim().length>1}function _rtIsSep(t){const e=_rtSplitRow(t);return e.length>1&&e.every(t=>/^:?-{2,}:?$/.test(t))}function textHasTable(t){const e=_rtRows(t);let r=0;for(const t of e)if(_rtIsRow(t)){if(r++,r>=2)return!0}else r=0;return!1}window.downloadReportWord=downloadReportWord,window.rptFormatToggle=rptFormatToggle,Object.assign(window,{_fmtName,_fmtIcon}),window.workItemsReportHTML=workItemsReportHTML,window.exportDailyPDF=exportDailyPDF,window.exportDailyExcel=exportDailyExcel,window.chargeTableHTML=chargeTableHTML,window.chargeCsvLines=chargeCsvLines,window.exportCSV=exportCSV,window.exportPDF=exportPDF;const RT_STATUS=[{re:/^(intact|ok|pass|passed|good|working|operational|healthy|no damage|\u0633\u0644\u064a\u0645|\u064a\u0639\u0645\u0644)$/i,bg:"#E8F5E9",fg:"#2E7D32"},{re:/^(partially damaged|partial|minor damage|degraded|needs? (?:service|cleaning|repair)|warning|attention|\u062c\u0632\u0626\u064a|\u062a\u0644\u0641 \u062c\u0632\u0626\u064a)$/i,bg:"#FFF8E1",fg:"#8F6E22"},{re:/^(totally damaged|total|destroyed|damaged|fail|failed|faulty|not working|offline|dead|replace|\u062a\u0627\u0644\u0641|\u0645\u062a\u0636\u0631\u0631|\u0644\u0627 \u064a\u0639\u0645\u0644)$/i,bg:"#FDECEA",fg:"#C62828"},{re:/^(needs? replacement|to be replaced|pending|n\/a|not checked|unknown|\u0642\u064a\u062f \u0627\u0644\u0641\u062d\u0635)$/i,bg:"#ECEFF1",fg:"#546E7A"}];function _rtStatus(t){const e=String(t??"").trim();if(!e||e.length>28)return null;for(const t of RT_STATUS)if(t.re.test(e))return t;return null}function _rtBrokenRows(t){if(t.length<3)return 0;const cellsOf=t=>t.split((t=>t.indexOf("\t")>=0?"\t":"|")(t)),e=t.slice(1).filter(t=>!_rtIsSep(t));return e.filter(t=>/^\s*\d{1,4}\s*$/.test(cellsOf(t)[0]||"")).length<2?0:e.filter(t=>{const e=String(cellsOf(t)[0]||"").trim();return""!==e&&!/^\d{1,4}$/.test(e)}).length}function _rtStitch(t){return t}function textWithTablesHTML(t,e){if(e=e||{},"function"==typeof rteIsRich&&rteIsRich(t))return rteDocHTML(t,e);const r=String(t??"");if(!r.trim())return!1===e.dash?"":"—";const o=_rtRows(r),n=[];let a=[];const flushText=()=>{if(!a.length)return;const t=a.join("\n").replace(/\n{3,}/g,"\n\n");t.trim()&&n.push(`<div style="white-space:pre-wrap">${escapeHtml(t)}</div>`),a=[]},flushTable=t=>{if(!t.length)return;const e=_rtStitch(t);if(!e.length)return;let r=null,o=e;e.length>1&&_rtIsSep(e[1])?(r=_rtSplitRow(e[0]),o=e.slice(2)):e.length>1&&(r=_rtSplitRow(e[0]),o=e.slice(1));const a=Math.max(r?r.length:0,...o.map(t=>_rtSplitRow(t).length)),i="padding:5px 8px;border:1px solid #D6E4F0;font-size:10.5px;vertical-align:top";let l=[];const pad=t=>{const e=t.slice();for(;e.length<a;)e.push("");return e};n.push(`<table style="border-collapse:collapse;width:100%;margin:8px 0">\n      ${r?`<thead><tr>${pad(r).map(t=>`<th style="padding:5px 8px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left;font-size:10px;font-weight:700">${escapeHtml(String(t))}</th>`).join("")}</tr></thead>`:""}\n      <tbody>${o.map((t,e)=>{const r=pad(_rtSplitRow(t)),o=`<tr style="${e%2?"background:#FAFCFE":""}">${r.map((t,e)=>(t=>{const e=String(t??""),r=_rtStatus(e);if(r)return`<td style="${i};background:${r.bg};color:${r.fg};font-weight:700;text-align:center;white-space:nowrap">${escapeHtml(e)}</td>`;const o=/^-?[\d.,]+\s*[%a-zA-Z\u00b0\u03a9]*$/.test(e.trim())&&/\d/.test(e);return`<td style="${i}${o?";text-align:right;font-variant-numeric:tabular-nums":""}">${escapeHtml(e).replace(/\n/g,"<br>")}</td>`})(t)).join("")}</tr>`;return l=r,o}).join("")}</tbody>\n    </table>`)};let i=[];for(const t of o)_rtIsRow(t)?i.push(t):(i.length>=2?(flushText(),flushTable(i)):1===i.length&&a.push(i[0]),i=[],a.push(t));return i.length>=2?(flushText(),flushTable(i)):1===i.length&&a.push(i[0]),flushText(),n.join("")}function tablePreviewHTML(t,e){if(!textHasTable(t))return"";let r=0;try{r=_rtBrokenRows(_rtRows(t))}catch(t){}return`<div class="tbl-prev" id="${escapeHtml(e||"")}">\n    <div class="tbl-prev-h">📊 This will print as a table</div>\n    ${r?`<div class="tbl-warn">⚠ ${r} row${r>1?"s":""} arrived split across two lines, so some values are on their own row below their item.<br>\n      <strong>Fix it in one step:</strong> in Excel select the cells → Home → <em>Wrap Text</em> (turn it OFF) → copy again. Every cell then arrives on a single line.</div>`:""}\n    <div class="tbl-prev-b">${textWithTablesHTML(t)}</div>\n  </div>`}function tableToolbar(t){return`<div class="tbl-tools">\n    <label class="btn btn-sm btn-secondary" style="cursor:pointer;margin:0">\n      📗 Import file\n      <input type="file" accept=".xlsx,.xlsm,.xls,.csv,.docx" style="display:none"\n             onchange="xlImportOpen(this,${jsArg(t)})">\n    </label>\n    <button type="button" class="btn btn-sm btn-secondary" onclick="tblInsert(${jsArg(t)},3,3)">📊 Blank table</button>\n    ${"function"==typeof importCanUndo&&importCanUndo(t)?`<button type="button" class="btn btn-sm btn-secondary" onclick="importUndo(${jsArg(t)})" title="Put back what was in this field before the last import">↩️ Undo import</button>`:""}\n    <span class="tbl-hint">Excel and CSV keep every cell exactly where it is — safer than pasting, which can split a wrapped cell across two rows.\n      Word (.docx) brings across the wording, its line breaks, lists and tables; colours and fonts do not transfer, because this is a text field. A table imported here is still printed as a table in the finished report.\n      <b>Importing replaces the previous import</b> — bringing the same file in twice will not leave two copies.</span>\n  </div>`}function narrField(t,e){if("function"==typeof rteField)return rteField(t,e);e=e||{};const r=_resolveField(t),o=r&&r.obj[r.key]||"";return`<textarea rows="4" oninput="${"window"+String(t).split(".").filter(t=>/^[A-Za-z_$][\w$]*$|^\d+$/.test(t)).map(t=>/^\d+$/.test(t)?"["+t+"]":"."+t).join("")}=this.value${e.dirty?";srMarkDirty()":""}" placeholder="${escapeHtml(e.ph||"")}" style="width:100%;margin-top:8px">${escapeHtml("function"==typeof rteText?rteText(o):o)}</textarea>`}Object.assign(window,{textHasTable,textWithTablesHTML}),window.tblInsert=function(t,e,r){const o=Math.max(2,Number(e)||3),n=Math.max(2,Number(r)||3),a=`\n${Array.from({length:n},(t,e)=>"Column "+(e+1)).join(" | ")}\n${Array.from({length:n},()=>"---").join(" | ")}\n${Array.from({length:o},()=>Array.from({length:n},()=>" ").join("|")).join("\n")}\n`;try{const e=String(t||"").split(".");let r=window;for(let t=0;t<e.length-1;t++)r=r[e[t]];const o=e[e.length-1];if(!r)return;r[o]=String(r[o]||"")+a,render(),toast("Table added — fill in the cells, or paste from Excel")}catch(t){}},Object.assign(window,{tablePreviewHTML,tableToolbar}),Object.assign(window,{narrField}),window._xlPick=window._xlPick||null;const _lastImport=Object.create(null),_importUndo=Object.create(null);function _resolveField(t){const e=String(t||"").split(".");if(!e.length||!e[0])return null;let r=window;for(let t=0;t<e.length-1;t++)r=r&&r[e[t]];const o=e[e.length-1];return r&&o?{obj:r,key:o}:null}function _importInto(t,e,r){const o=_resolveField(t);if(!o)return!1;if("function"==typeof rteIsRichTarget&&rteIsRichTarget(t,o.obj[o.key])){const n=String(o.obj[o.key]||""),a=null!=r?String(r):rteFromPlain(e);return _importUndo[t]=n,_lastImport[t]=a,o.obj[o.key]=rteMergeImport(n,a),!0}const n=String(o.obj[o.key]||""),a=_lastImport[t];let i;const l=a?n.indexOf(a):-1;return i=a&&l>=0?n.slice(0,l)+e+n.slice(l+a.length):e,_importUndo[t]=n,_lastImport[t]=e,o.obj[o.key]=i,!0}window.importCanUndo=function(t){return Object.prototype.hasOwnProperty.call(_importUndo,String(t||""))},window.importUndo=function(t){const e=String(t||""),r=_resolveField(e);r&&Object.prototype.hasOwnProperty.call(_importUndo,e)&&(r.obj[r.key]=_importUndo[e],delete _importUndo[e],delete _lastImport[e],render(),"function"==typeof rteAfterImport&&rteAfterImport(e),toast("Import undone ✓"))},Object.assign(window,{_resolveField,_importInto});const RPT_DASH="—";function rptFilled(t){if(null==t)return!1;if("function"==typeof rteIsRich&&rteIsRich(t))return rteHasContent(t);const e=String(t).trim();return""!==e&&"—"!==e&&"-"!==e&&"--"!==e}function rptRow(t,e,r){if(!rptFilled(e))return"";const o=r||{},n=o.color?`color:${o.color};font-weight:600`:"",a=o.raw?e:escapeHtml(String(e));return`<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:${o.labelWidth||"34%"}">${escapeHtml(String(t))}</td><td style="border:1px solid #ccc;padding:5px 8px;${n}">${a}</td></tr>`}function rptTable(t){return String(t||"").trim()?`<table style="border-collapse:collapse;width:100%;font-size:11px">${t}</table>`:""}function rptSect(t,e,r){return String(r||"").trim()?t(e)+r:""}function rptGrid(t,e,r){if(!e||!e.length)return"";const o=t.map((t,r)=>e.some(t=>rptFilled(t[r])));if(!o.some(Boolean))return"";const n=r||"#1B3A6B";return`<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${t.filter((t,e)=>o[e]).map(t=>{const e=t&&"object"==typeof t?t:{t};return`<th${e.w?` width="${escapeHtml(String(e.w))}"`:""} style="border:1px solid #ccc;padding:5px 8px;background:${n};color:#fff;text-align:start">${escapeHtml(String(null==e.t?"":e.t))}</th>`}).join("")}</tr></thead><tbody>${e.map(t=>`<tr>${t.filter((t,e)=>o[e]).map(t=>`<td${t&&t.nowrap?" nowrap":""} style="border:1px solid #ccc;padding:5px 8px${t&&t.nowrap?";white-space:nowrap":""}">${t&&t.html?t.html:rptFilled(t)?escapeHtml(String(t)):""}</td>`).join("")}</tr>`).join("")}</tbody></table>`}function _xlSheetRows(t){const e=XLSX.utils.sheet_to_json(t,{header:1,defval:"",blankrows:!1,raw:!1});(t["!merges"]||[]).forEach(t=>{const r=(e[t.s.r]||[])[t.s.c];if(null!=r&&""!==r)for(let r=t.s.r;r<=t.e.r;r++)for(let o=t.s.c;o<=t.e.c;o++)r===t.s.r&&o===t.s.c||(e[r]||(e[r]=[]),e[r][o]="")});let r=0;return e.forEach(t=>{for(let e=t.length-1;e>=0;e--)if(""!==String(t[e]||"").trim()){r=Math.max(r,e+1);break}}),e.map(t=>{const e=t.slice(0,r);for(;e.length<r;)e.push("");return e})}function _xlToText(t){const esc=t=>{let e=String(t??"");return/[\t\n"]/.test(e)&&(e='"'+e.replace(/"/g,'""')+'"'),e};return t.map(t=>t.map(esc).join("\t")).join("\n")}function _docxRunsToText(t){let e="";const r=/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/?>|<w:br\b[^>]*\/?>|<w:cr\b[^>]*\/?>|<\/w:p>/g;let o;for(;o=r.exec(t);)void 0!==o[1]?e+=o[1].replace(/<[^>]+>/g,"").replace(/[\uF000-\uF0FF]/g,"•"):/^<w:tab/.test(o[0])?e+="\t":/^<\/w:p>/.test(o[0])?e+="":e+="\n";return e}function _docxNumbering(t){const e={},r={};if(!t)return{fmt:()=>null};let o;const n=/<w:num\s+w:numId="(\d+)"[^>]*>([\s\S]*?)<\/w:num>/g;for(;o=n.exec(t);){const t=/<w:abstractNumId\s+w:val="(\d+)"/.exec(o[2]);t&&(e[o[1]]=t[1])}const a=/<w:abstractNum\s+w:abstractNumId="(\d+)"[\s\S]*?<\/w:abstractNum>/g;for(;o=a.exec(t);){const t=o[1],e={},n=/<w:lvl\s+w:ilvl="(\d+)"[\s\S]*?<\/w:lvl>/g;let a;for(;a=n.exec(o[0]);){const t=/<w:numFmt\s+w:val="([^"]+)"/.exec(a[0]),r=/<w:lvlText\s+w:val="([^"]*)"/.exec(a[0]),o=/<w:start\s+w:val="(-?\d+)"/.exec(a[0]);e[+a[1]]={fmt:t?t[1]:"bullet",text:r?r[1]:"•",start:o?+o[1]:1}}r[t]=e}const i={};return{fmt(t,o){const n=e[String(t)],a=null!=n?r[n]:null,l=a&&a[o];if(!l)return null;if(/bullet/i.test(l.fmt)){const t={"":"•","":"▪","":"✓","":"›","":"•","":"◆","":"▫","":"-"};let e=String(l.text||"").trim();return e=e.replace(/[\uF000-\uF0FF]/g,e=>t[e]||"•"),e&&e.length<=2?e:"•"}const s=i[n]||(i[n]=[]);for(;s.length<=o;)s.push(null);s[o]=null==s[o]?l.start||1:s[o]+1;for(let t=o+1;t<s.length;t++)s[t]=null;let c=String(l.text||"");for(let t=0;t<9;t++){const e=a[t],r=null==s[t]?e&&e.start||1:s[t];c=c.split("%"+(t+1)).join(String(r))}return c=c.trim(),c||"•"}}}function _docxParaText(t,e){let r=_docxRunsToText(t).replace(/\u0001/g,"\n");if(!r.trim())return"";const o=/<w:pStyle[^>]*w:val="([^"]+)"/.exec(t),n=o?o[1]:"";if(/^TOC\d*$/i.test(n)||/^(TOCHeading|Contents)$/i.test(n))return"";let a=null,i=0;if(/<w:numPr[\s>]/.test(t)){const r=/<w:ilvl[^>]*w:val="(\d+)"/.exec(t),o=/<w:numId[^>]*w:val="(\d+)"/.exec(t);i=Math.min(+(r&&r[1]||0),8),e&&o&&(a=e.fmt(o[1],i)),a||(a="•")}return/^heading/i.test(n)?""+(a?a+" ":"")+r.trim():a?"  ".repeat(Math.min(i,4))+a+" "+r.trim():r}function _docxTableText(t){const e=[];(t.match(/<w:tr[\s\S]*?<\/w:tr>/g)||[]).forEach(t=>{const r=[];(t.match(/<w:tc[\s\S]*?<\/w:tc>/g)||[]).forEach(t=>{const e=_docxRunsToText(t).replace(/\u0001/g," ").replace(/[\t\u000B\f]/g," ").replace(/\s+/g," ").trim();r.push(e);const o=/<w:gridSpan[^>]*w:val="(\d+)"/.exec(t);for(let t=1;t<(o?+o[1]:1);t++)r.push("")}),r.some(Boolean)&&e.push(r)});const r=e.reduce((t,e)=>Math.max(t,e.length),0);return e.map(t=>{const e=t.slice();for(;e.length<r;)e.push("");return e.map(t=>{const e=String(t??"");return/[\t\n"]/.test(e)?'"'+e.replace(/"/g,'""')+'"':e}).join("\t")})}async function _docxToText(t){if(!await needLib("XLSX","the spreadsheet reader"))return;const e=await t.arrayBuffer(),r=XLSX.CFB.read(new Uint8Array(e),{type:"array"});let o=null;try{o=XLSX.CFB.find(r,"/word/document.xml")}catch(t){}if(o||(o=(r.FileIndex||[]).find(t=>/word\/document\.xml$/i.test(t.name||""))),!o||!o.content)throw new Error("no document body");const n=new TextDecoder("utf-8").decode(new Uint8Array(o.content));let a="";try{let t=null;try{t=XLSX.CFB.find(r,"/word/numbering.xml")}catch(t){}t||(t=(r.FileIndex||[]).find(t=>/word\/numbering\.xml$/i.test(t.name||""))),t&&t.content&&(a=new TextDecoder("utf-8").decode(new Uint8Array(t.content)))}catch(t){}const i=_docxNumbering(a),l=[],s=/<w:tbl[\s>][\s\S]*?<\/w:tbl>|<w:p[\s>][\s\S]*?<\/w:p>|<w:p\/>/g;let c;for(;c=s.exec(n);){const t=c[0];if(t.startsWith("<w:tbl")){const e=_docxTableText(t);e.length&&(l.length&&l.push(""),l.push(...e),l.push(""))}else{let e=_docxParaText(t,i);e&&(2===e.charCodeAt(0)&&(e=e.slice(1),l.length&&""!==l[l.length-1]&&l.push("")),l.push(e))}}return l.join("\n").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&#(\d+);/g,(t,e)=>String.fromCharCode(+e)).replace(/\u0001/g,"\n").replace(/\u0002/g,"").replace(/\n{3,}/g,"\n\n").replace(/ +\n/g,"\n").trim()}function _xlLoadSheet(t){const e=window._xlPick;if(!e)return;const r=e.book.Sheets[t];e.sheet=t,e.rows=_xlSheetRows(r),e.from=1,e.to=e.rows.length;let o=1,n=-1/0;e.rows.slice(0,12).forEach((t,e)=>{const r=(t=>{const e=t.map(t=>String(t??"").trim()).filter(Boolean);if(e.length<2)return-1;let r=e.length;return r-=4*e.filter(t=>/^-?[\d.,]+$/.test(t)).length,r-=3*e.filter(t=>t.length>28).length,new Set(e.map(t=>t.toLowerCase())).size<e.length&&(r-=3),e.some(t=>/[.:]\s/.test(t)||t.split(/\s+/).length>6)&&(r-=4),r})(t);r>n&&(n=r,o=e+1)}),e.headerRow=o,e.from=o,render()}function renderXlPicker(){const t=window._xlPick;if(!t||!t.rows)return"";const e=t.rows.length,r=Math.max(1,Math.min(t.headerRow||1,e)),o=Math.max(1,Math.min(t.from,e)),n=Math.max(o,Math.min(t.to,e)),a=t.rows[r-1]||[],i=t.rows.slice(o-1,n).filter((t,e)=>o+e!==r).slice(0,40),l=t.rows.slice(o-1,n).filter((t,e)=>o+e!==r).length,s="padding:5px 8px;border:1px solid var(--line);background:var(--navy);color:#fff;font-size:10px;text-align:left;white-space:nowrap",c="padding:4px 8px;border:1px solid var(--line);font-size:11px;vertical-align:top";return`<div class="xl-ov" onclick="if(event.target===this)xlCancel()">\n    <div class="xl-box">\n      <div class="xl-hd">\n        <span>📗 ${escapeHtml(t.name||"Spreadsheet")}</span>\n        <button class="btn btn-sm btn-secondary" style="margin-left:auto" onclick="xlCancel()">Cancel</button>\n      </div>\n      <div class="xl-ctl">\n        ${t.sheets.length>1?`<label>Sheet\n          <select onchange="xlSheet(this.value)">\n            ${t.sheets.map(e=>`<option ${e===t.sheet?"selected":""}>${escapeHtml(e)}</option>`).join("")}\n          </select></label>`:""}\n        <label>Heading row <input type="number" min="1" max="${e}" value="${r}" onchange="xlSet('headerRow',this.value)"></label>\n        <label>Data from <input type="number" min="1" max="${e}" value="${o}" onchange="xlSet('from',this.value)"></label>\n        <label>to <input type="number" min="1" max="${e}" value="${n}" onchange="xlSet('to',this.value)"></label>\n        <span class="xl-note">${e} row${e>1?"s":""} in this sheet · the heading row is kept separately, so narrowing the data range never turns an item into a column title</span>\n      </div>\n      <div class="xl-prev">\n        <table style="border-collapse:collapse;width:100%">\n          <thead><tr><th style="${s};width:34px">#</th>${a.map(t=>`<th style="${s}">${escapeHtml(String(t||""))}</th>`).join("")}</tr></thead>\n          <tbody>${i.map((t,e)=>`<tr${e%2?' style="background:var(--bg)"':""}>\n            <td style="${c};color:var(--muted);text-align:center">${o+e+(o>r?0:1)}</td>\n            ${t.map(t=>`<td style="${c}">${escapeHtml(String(t||"")).replace(/\n/g,"<br>")}</td>`).join("")}\n          </tr>`).join("")}</tbody>\n        </table>\n        ${l>40?`<div class="xl-more">+ ${l-40} more row(s) will also be imported</div>`:""}\n      </div>\n      <div class="xl-ft">\n        <button class="btn btn-primary" onclick="xlApply()">Insert ${l} row${1===l?"":"s"}</button>\n        <span class="xl-note">Line breaks inside a cell are preserved — nothing is split or reordered.</span>\n      </div>\n    </div>\n  </div>`}Object.assign(window,{RPT_DASH:"—",rptFilled,rptRow,rptTable,rptSect,rptGrid}),Object.assign(window,{_xlSheetRows,_xlToText}),Object.assign(window,{_docxToText}),window.xlImportOpen=async function(t,e){if(!await needLib("XLSX","the spreadsheet reader"))return;const r=t&&t.files&&t.files[0];if(r)if("undefined"!=typeof XLSX)if(/\.docx?$/i.test(r.name||"")){if(/\.doc$/i.test(r.name||""))return toast("Only .docx can be read — open it in Word and Save As .docx"),void(t.value="");if(toast("Reading the document…"),"function"==typeof rteIsRichTarget&&rteIsRichTarget(e)){try{const o=await rteDocxFile(r);if(!o)return void(t.value="");if(!o.html||!rteHasContent(rteWrap(o.html)))return toast("That document appears to be empty"),void(t.value="");if(!_importInto(e,"",o.html))return toast("Could not reach that field"),void(t.value="");t.value="",render(),"function"==typeof rteAfterImport&&rteAfterImport(e),toast(o.pics?`Document imported ✓ — ${o.pics} picture${o.pics>1?"s":""} left out: add them under Photos`:"Document imported ✓ — it replaced the previous import")}catch(e){console.error(e),toast("Could not read that Word file — try saving it as .xlsx or .csv"),t.value=""}return}try{const o=await _docxToText(r);if(!o)return toast("That document appears to be empty"),void(t.value="");if(!_importInto(e,o))return toast("Could not reach that field"),void(t.value="");t.value="",render(),toast("Document imported ✓ — it replaced the previous import")}catch(e){console.error(e),toast("Could not read that Word file — try saving it as .xlsx or .csv"),t.value=""}}else{toast("Reading the sheet…");try{const t=XLSX.read(await r.arrayBuffer(),{type:"array"});if(!t.SheetNames.length)return void toast("That file has no sheets");window._xlPick={name:r.name,target:String(e||""),sheets:t.SheetNames.slice(),sheet:t.SheetNames[0],book:t,from:1,to:0,headerRow:1},_xlLoadSheet(t.SheetNames[0])}catch(t){console.error(t),toast("Could not read that file: "+(t&&t.message||t))}finally{try{t.value=""}catch(t){}}}else toast("Excel library not loaded")},window.xlSheet=function(t){_xlLoadSheet(t)},window.xlSet=function(t,e){const r=window._xlPick;r&&(r[t]=Math.max(1,Number(e)||1),render())},window.xlCancel=function(){window._xlPick=null,render()},window.xlApply=function(){const t=window._xlPick;if(!t)return;const e=t.rows.length,r=Math.max(1,Math.min(t.headerRow||1,e)),o=Math.max(1,Math.min(t.from,e)),n=Math.max(o,Math.min(t.to,e)),a=t.rows.slice(o-1,n).filter((t,e)=>o+e!==r);if(!a.length)return void toast("That range is empty");const i=[t.rows[r-1]||[],...a],l="function"==typeof rteIsRichTarget&&rteIsRichTarget(t.target),s=l?"":_xlToText(i);try{if(!(l?_importInto(t.target,"",rteTableFromRows(i)):_importInto(t.target,s)))return void toast("Could not reach that field");window._xlPick=null,render(),l&&"function"==typeof rteAfterImport&&rteAfterImport(t.target),toast(`Imported ${i.length} row${i.length>1?"s":""} × ${i[0].length} column${i[0].length>1?"s":""}`)}catch(t){toast("Could not insert the table")}},Object.assign(window,{renderXlPicker});const XLC={navy:"1B3A6B",navyMid:"2E5FA3",gold:"C9A84C",goldDark:"B58E2E",green:"2E7D32",orange:"E65100",purple:"6A1B9A",red:"C62828",bgAlt:"F5F8FC",line:"D6E4F0",white:"FFFFFF",ink:"1A1A2E",muted:"6B7B8F"},_xlBorder=(t=XLC.line,e="thin")=>({top:{style:e,color:{rgb:t}},bottom:{style:e,color:{rgb:t}},left:{style:e,color:{rgb:t}},right:{style:e,color:{rgb:t}}});function xlStyle(t,e,r){const o=r||XLC.navy;if("string"==typeof t&&t.endsWith("Right")){const o=xlStyle(t.slice(0,-5),e,r);return{...o,alignment:{...o.alignment||{},horizontal:"right"}}}switch(t){case"title":return{font:{bold:!0,sz:16,color:{rgb:XLC.gold},name:"Calibri"},fill:{fgColor:{rgb:XLC.navy}},alignment:{horizontal:"center",vertical:"center"},border:{top:{style:"medium",color:{rgb:XLC.gold}},bottom:{style:"medium",color:{rgb:XLC.gold}}}};case"subtitle":return{font:{italic:!0,sz:10,color:{rgb:XLC.muted}},alignment:{horizontal:"center",vertical:"center"}};case"subsection":return{font:{bold:!0,sz:10,color:{rgb:XLC.navy}},alignment:{horizontal:"left",vertical:"center"},border:{bottom:{style:"thin",color:{rgb:XLC.gold}}}};case"section":return{font:{bold:!0,sz:11,color:{rgb:XLC.white}},fill:{fgColor:{rgb:o}},alignment:{horizontal:"left",vertical:"center"},border:_xlBorder(o)};case"header":return{font:{bold:!0,sz:10,color:{rgb:XLC.white},name:"Calibri"},fill:{fgColor:{rgb:o}},alignment:{horizontal:"center",vertical:"center",wrapText:!0},border:{top:{style:"thin",color:{rgb:o}},bottom:{style:"thin",color:{rgb:XLC.gold}},left:{style:"thin",color:{rgb:o}},right:{style:"thin",color:{rgb:o}}}};case"label":return{font:{bold:!0,sz:10,color:{rgb:XLC.navy}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{vertical:"center"},border:_xlBorder()};case"num":return{font:{sz:10,bold:!0,color:{rgb:XLC.ink}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{horizontal:"right",vertical:"center"},border:_xlBorder(),numFmt:"#,##0.00"};case"int":return{font:{sz:10,color:{rgb:XLC.ink}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{horizontal:"right",vertical:"center"},border:_xlBorder(),numFmt:"#,##0"};case"usd":return{font:{sz:10,bold:!0,color:{rgb:XLC.navy}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{horizontal:"right",vertical:"center"},border:_xlBorder(),numFmt:'"$"#,##0.00'};case"iqd":return{font:{sz:10,bold:!0,color:{rgb:XLC.green}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{horizontal:"right",vertical:"center"},border:_xlBorder(),numFmt:'#,##0" IQD"'};case"warn":return{font:{sz:10,bold:!0,color:{rgb:XLC.orange}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{horizontal:"right",vertical:"center"},border:_xlBorder(),numFmt:"#,##0.00"};case"date":return{font:{sz:10,color:{rgb:XLC.ink}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{horizontal:"center",vertical:"center"},border:_xlBorder()};case"total":return{font:{bold:!0,sz:11,color:{rgb:XLC.navy}},fill:{fgColor:{rgb:XLC.gold}},alignment:{vertical:"center"},border:{top:{style:"medium",color:{rgb:XLC.navy}},bottom:{style:"medium",color:{rgb:XLC.navy}},left:{style:"thin",color:{rgb:XLC.goldDark}},right:{style:"thin",color:{rgb:XLC.goldDark}}}};case"totalNum":return{font:{bold:!0,sz:11,color:{rgb:XLC.navy}},fill:{fgColor:{rgb:XLC.gold}},alignment:{horizontal:"right",vertical:"center"},border:{top:{style:"medium",color:{rgb:XLC.navy}},bottom:{style:"medium",color:{rgb:XLC.navy}},left:{style:"thin",color:{rgb:XLC.goldDark}},right:{style:"thin",color:{rgb:XLC.goldDark}}},numFmt:"#,##0.00"};case"note":return{font:{italic:!0,sz:9,color:{rgb:XLC.muted}},alignment:{vertical:"center",wrapText:!0}};case"badge":return{font:{bold:!0,sz:9,color:{rgb:XLC.white}},fill:{fgColor:{rgb:o}},alignment:{horizontal:"center",vertical:"center"},border:_xlBorder(o)};default:return{font:{sz:10,color:{rgb:XLC.ink}},fill:{fgColor:{rgb:e?XLC.bgAlt:XLC.white}},alignment:{vertical:"center",wrapText:!0},border:_xlBorder()}}}function xlDress(t,e){if(!t||!t["!ref"])return t;const r=XLSX.utils.decode_range(t["!ref"]),o=e||{};for(let e=r.s.r;e<=r.e.r;e++){let n=o.rows&&o.rows[e];if(!n&&o.match){const r=t[XLSX.utils.encode_cell({r:e,c:0})],a=r?String(r.v||""):"";for(const[t,e]of o.match)if(t.test(a)){n=e;break}}for(let a=r.s.c;a<=r.e.c;a++){const r=t[XLSX.utils.encode_cell({r:e,c:a})];if(!r)continue;const i=o.cells&&o.cells[e+","+a];if(i){r.s=xlStyle(i,e%2==1,o.accent);continue}let l=n;if(l)"header"!==l&&"section"!==l&&"title"!==l&&"total"!==l||"total"!==l||"n"!==r.t&&!r.f||(l="totalNum");else{const t=o.colStyles&&o.colStyles[a];l=t||("n"===r.t||r.f?"num":"cell")}r.s=xlStyle(l,e%2==1,o.accent)}}return o.cols&&(t["!cols"]=o.cols),o.rowsHt&&(t["!rows"]=o.rowsHt),t}Object.assign(window,{XLC,xlStyle}),Object.assign(window,{xlDress});
+// ── Per-type reference sequences ─────────────────────────────────────────
+// Every report family runs its OWN yearly counter (reportCounters/{year}_{PREFIX})
+// so PM, Incident, FM-200, HR, Daily Log… never share or collide in numbering.
+const REF_PREFIX = {
+  HR_REPORT:"HR", DAILY_LOG:"DL", TECHNICAL_REPORT:"TR", PERIOD_REPORT:"RPT",
+  PREVENTIVE_MAINTENANCE:"PM", INCIDENT:"INC",
+  FM200_REFILLING:"FMR", FM200_TEST:"FMT",
+  CCTV_REPORT:"CCTV", FIRE_ALARM_REPORT:"FA", ACCESS_CONTROL_REPORT:"ACS",
+  INTRUSION_REPORT:"IDS", NETWORK_REPORT:"NET", ELV_REPORT:"ELV", SYSTEM_REPORT:"SYS",
+  ELV_INTEGRATED_REPORT:"ELVI", HANDOVER_DOSSIER:"HOD", QUOTATION:"QUO", VARIATION:"VAR", COST_REPORT:"CST", INVOICE:"INV", EXPENSE_CLAIM:"EXP", ADVANCES_REGISTER:"ADV",
+  DAILY_PROGRESS:"DPR", WEEKLY_PROGRESS:"WPR",
+  ASSET_REPORT:"AST", CLIENT_REPORT:"CLR", DASHBOARD:"DSH", GENERAL:"RPT",
+  PROJECT_REPORT:"PRJ", PROGRESS_REPORT:"PPR", VEHICLE_REPORT:"VEH", TECH_REFERENCE:"TRG",
+  MAINTENANCE_REPORT:"MNT",
+  EMPLOYEE_REPORT:"EMP", LOCATION_REPORT:"LOC",
+  PERFORMANCE_EVALUATION:"PEV", EVAL_SUMMARY:"EVS",
+  DRAWING:"DWG",   // v292: ELV drawings
+  QHSE_RECORD:"QHS", QHSE_REGISTER:"QHR", QHSE_AUDIT_PACK:"QAP",   // v315: QHSE / ISO
+};
+const REF_TYPE_LABEL = {
+  HR:"HR Report", DL:"Daily Log Report", TR:"Technical Report", RPT:"Flexible Report",
+  PM:"PM Report", INC:"Incident Report", FMR:"FM-200 Refilling", FMT:"FM-200 Test",
+  CCTV:"CCTV Report", FA:"Fire Alarm Report", ACS:"Access Control Report",
+  IDS:"Intrusion Report", NET:"Network Report", ELV:"ELV Report", SYS:"System Report",
+  ELVI:"ELV Integrated Report", HOD:"Handover Dossier", QUO:"Quotation", VAR:"Variation Order", CST:"Cost & Revenue Report", INV:"Invoice", EXP:"Expense Report", ADV:"Advances Register",
+  DPR:"Daily Progress Report", WPR:"Weekly Progress Report",
+  AST:"Asset Report", CLR:"Client Report", DSH:"Dashboard Export",
+  PRJ:"Project Report", PPR:"Project Progress Report", VEH:"Vehicle Maintenance Report", TRG:"Technical Reference Guide",
+  MNT:"Maintenance Report",
+  EMP:"Employee Report", LOC:"Location Report",
+  PEV:"Performance Evaluation", EVS:"Evaluation Summary",
+  DWG:"ELV Drawing",
+  QHS:"QHSE Record", QHR:"QHSE Register", QAP:"ISO Audit Pack",
+};
+window.REF_PREFIX=REF_PREFIX; window.REF_TYPE_LABEL=REF_TYPE_LABEL;
+
+// `meta` lets a generator record WHICH project a document belongs to. Without
+// it reportLog knew the type and the period but not the subject, so a project's
+// document trail could never be reconstructed.
+async function generateRefNo(reportType="GENERAL", meta){
+  const prefix = REF_PREFIX[reportType] || "RPT";
+  try{
+    const {db, doc, getDoc, setDoc, runTransaction, collection, addDoc} = window.__fb;
+    if(!db) throw new Error("db not ready");
+
+    const year = new Date().getFullYear();
+    const counterRef = doc(db, "reportCounters", `${year}_${prefix}`);
+
+    // Use transaction to safely increment this type's own sequence
+    const n = await runTransaction(db, async(tx) => {
+      const snap = await tx.get(counterRef);
+      const stored = snap.exists() ? snap.data() : {};
+      const storedYear = stored.year || 0;
+      const current = (storedYear === year) ? (stored.count || 0) : 0;
+      const next = current + 1;
+      tx.set(counterRef, { count: next, year: year, prefix: prefix });
+      return next;
+    });
+
+    const refNo = `${prefix}-${year}-${String(n).padStart(4,"0")}`;
+
+    // Log silently — never block export
+    addDoc(collection(db, "reportLog"), {
+      refNo, reportType, prefix,
+      exportedBy:     state.user?.email,
+      exportedByName: state.profile?.name || state.profile?.employeeName,
+      period:         getPeriod(),
+      project:        (meta && meta.project) ? String(meta.project).trim() : "",
+      client:         (meta && meta.client)  ? String(meta.client).trim()  : "",
+      at:             new Date().toISOString()
+    }).catch(()=>{});
+
+    return refNo;
+
+  } catch(e) {
+    console.error("generateRefNo failed:", e.message);
+    return `${prefix}-${new Date().getFullYear()}-T${Date.now().toString().slice(-5)}`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  UNIVERSAL PREMIUM REPORT TEMPLATE
+// ═══════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════
+//  EJAF BRAND MARK — vector rebuild of the official logo (v137)
+//  Drawn as paths, not text: identical in the browser, in print and inside
+//  the Word export, with no font dependency and no external image file.
+//  The "A" deliberately has no crossbar — that is the brand's signature.
+// ═══════════════════════════════════════════════════════════════════════
+// The company mark, taken from the very artwork the app itself displays, so a
+// printed report and the app show an identical logo. Previously the report
+// used a hand-drawn vector rebuild of the logo, and a rebuild is only ever an
+// approximation — the "A" came out a different shape, which is exactly the
+// kind of difference a client notices on a document.
+const EJAF_LOGO_IMG = "data:image/png;base64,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";
+window.EJAF_LOGO_IMG = EJAF_LOGO_IMG;
+// Kept under its historical name: the Word export already refers to it.
+const EJAF_LOGO_PNG = EJAF_LOGO_IMG;
+window.EJAF_LOGO_PNG = EJAF_LOGO_PNG;
+
+function ejafLogoSVG(px){
+  // Name kept for the callers; it now emits the real artwork rather than a
+  // drawing of it. print-color-adjust keeps the mark from being washed out by
+  // a printer's ink-saving pass.
+  return `<img src="${EJAF_LOGO_IMG}" width="${px}" height="${px}" alt="EJAF Technology"
+    style="display:block;flex:0 0 auto;border-radius:${Math.round(px*0.14)}px;object-fit:cover;
+           -webkit-print-color-adjust:exact;print-color-adjust:exact"/>`;
+}
+window.ejafLogoSVG=ejafLogoSVG;
+
+// ═══ DOCUMENT BRANDING (v206) ═══════════════════════════════════════════
+// The subtitle and the footer were hard-coded, so every document carried the
+// tool's own name and an attribution line whether or not that was wanted. A
+// report leaving this company is EJAF's document, not the software's, and what
+// it says about itself should be the company's decision.
+//
+// "Confidential" was hard-coded too. A confidentiality mark that appears on
+// every page regardless of content is ignored within a week, and marking a
+// routine maintenance sheet confidential is the fastest way to make the label
+// meaningless on the document where it matters. It is therefore off by default
+// and switched on per report family, or globally, from Settings.
+const BRAND_DEFAULTS = {
+  subtitle:   "Girêk · Operations Management System",
+  footerLeft: "EJAF Technology · Girêk",
+  footerNote: "Automatically generated by Girêk",
+  footerRight:"Powered by Siwar",
+  confidential: false,          // opt-in, never assumed
+  confidentialText: "Confidential",
+  showSubtitle: true,
+  showFooterNote: true,
+  showFooterRight: true,
+  // v283: the sign-off at the end of HR documents (Document Branding)
+  showSignoff: true,
+  approverName: "Waseem Shweiky",
+  approverTitle: "Manager",
+};
+function brandCfg(){
+  const d=(state.settingsDocs||[]).find(x=>x.id==="branding")||{};
+  const out={};
+  Object.keys(BRAND_DEFAULTS).forEach(k=>{
+    out[k] = (d[k]===undefined || d[k]===null) ? BRAND_DEFAULTS[k] : d[k];
+  });
+  return out;
+}
+// Assemble the left footer from the parts that are switched on. Building it
+// here rather than storing one string means a company can drop the tool's name
+// without also losing its own.
+function brandFooterLeft(){
+  const b=brandCfg();
+  const bits=[String(b.footerLeft||"").trim()].filter(Boolean);
+  if(b.confidential && String(b.confidentialText||"").trim())
+    bits.push(String(b.confidentialText).trim());
+  let s=escapeHtml(bits.join(" \u00b7 "));
+  if(b.showFooterNote && String(b.footerNote||"").trim())
+    s += (s?"<br>":"") + escapeHtml(String(b.footerNote).trim());
+  return s;
+}
+Object.assign(window,{BRAND_DEFAULTS, brandCfg, brandFooterLeft});
+
+// The company name for running text ("EJAF Technology"), from the branding
+// footer \u2014 the same source as xlBrandName, in its own case.
+function reportBrandName(){
+  let b=null;
+  try{ b=(typeof brandCfg==="function")?brandCfg():null; }catch(e){}
+  const left=b?String(b.footerLeft||"").trim():"";
+  return left.split("\u00b7")[0].trim() || "EJAF Technology";
+}
+
+// ═══ SIGN-OFF (v282) ═════════════════════════════════════════════════
+// HR documents are signed on paper: the person who prepared the report and the
+// manager who approves it. The approver is named here, once. Drawn as a table
+// with its own styles so the Word and Excel versions carry it too.
+// v283/v284: both are set in Settings \u2192 Company & Reports \u2192 Sign-off;
+// these are only the defaults.
+const REPORT_APPROVER = {name:"Waseem Shweiky", title:"Manager"};
+function reportSignoffHTML(opts){
+  const o = opts || {};
+  let b = {};
+  try{ b = brandCfg() || {}; }catch(e){}
+  if(b.showSignoff === false) return "";
+  // "Prepared by" is whoever exports: the same name the header prints as
+  // "Generated by", and the Job Title from Settings \u2192 Users (a name-tag
+  // employee's Position; the role when neither is set).
+  const prof = state.profile || {};
+  const me = String(prof.name || prof.employeeName || (state.user && state.user.email) || "").trim();
+  const emp = String(prof.employeeName || prof.name || "").trim();
+  const u = (state.users || []).find(x => (prof.uid && x.id === prof.uid) || String(x.employeeName || x.name || "").trim() === emp) || {};
+  const nt = (state.nametagEmployees || []).find(n => (n.name || "").trim() === emp);
+  const roleName = {admin:"Administrator", hr:"Human Resources", support:"Support", employee:""}[prof.role || ""] || "";
+  const prepTitle = String(o.preparedTitle || prof.jobTitle || u.jobTitle || (nt && nt.title) || roleName).trim();
+  const apName  = String(b.approverName  == null ? REPORT_APPROVER.name  : b.approverName).trim();
+  const apTitle = String(b.approverTitle == null ? REPORT_APPROVER.title : b.approverTitle).trim();
+  const org = reportBrandName();
+  const cell = (label, name, title) => `<td style="width:50%;vertical-align:top;background:#fff;border:1px solid #D6E4F0;border-top:3px solid #03308B;padding:10px 14px 12px;-webkit-print-color-adjust:exact;print-color-adjust:exact">
+      <div style="font-size:7.5pt;text-transform:uppercase;letter-spacing:1px;color:#6B7B8F;font-weight:700">${label}</div>
+      <div style="font-size:11pt;font-weight:700;color:#03308B;margin-top:3px">${escapeHtml(name || "\u2014")}</div>
+      <div style="font-size:8.5pt;color:#6B7B8F">${escapeHtml([title, org].filter(Boolean).join(" \u00b7 "))}</div>
+      <div style="margin-top:30px;border-top:1px solid #9AA7B8;padding-top:3px;font-size:7.5pt;color:#8A97A8">Signature &nbsp;\u00b7&nbsp; Date</div></td>`;
+  return `<table class="sgn-t" data-keep-cols style="width:100%;border-collapse:separate;border-spacing:12px 0;margin:26px 0 6px;border-radius:0;overflow:visible;page-break-inside:avoid;break-inside:avoid">
+    <tbody><tr>${cell("Prepared by", me, prepTitle)}${apName ? cell("Approved by", apName, apTitle) : `<td style="width:50%;border:0;background:transparent"></td>`}</tr></tbody></table>`;
+}
+
+// ═══ NOTHING EMPTY PRINTS — EMPTY COLUMNS (v282) ════════════════════════
+// A column with nothing in it — every cell blank or a placeholder dash, footer
+// included — is taken out of the printed table, header and all. Only plain
+// data tables are touched: one header row in a <thead>, no row spans. A cell
+// spanning several columns (a group row, "No entries") is narrowed instead of
+// removed, and never makes a column count as filled. data-keep-cols opts out.
+// The body is re-written only when a column was actually removed.
+const _RP_DASH = /^[\s\-\u2010-\u2015\u00b7]*$/;
+function _rpCellEmpty(c){
+  if(c.querySelector("img,svg,canvas,input,select,textarea")) return false;
+  return _RP_DASH.test(c.textContent || "");
+}
+function reportPruneCols(html){
+  const src = String(html || "");
+  if(!/<thead/i.test(src) || typeof DOMParser === "undefined") return src;
+  let root;
+  try{
+    const doc = new DOMParser().parseFromString(`<!DOCTYPE html><html><body><div id="__rp">${src}</div></body></html>`, "text/html");
+    root = doc.getElementById("__rp");
+  }catch(e){ return src; }
+  if(!root) return src;
+  let changed = false;
+  root.querySelectorAll("table").forEach(t => {
+    try{
+      if(t.hasAttribute("data-keep-cols")) return;
+      const th = t.tHead;
+      if(!th || th.rows.length !== 1) return;
+      if([...t.querySelectorAll("td,th")].some(c => (c.rowSpan || 1) > 1)) return;
+      const head = th.rows[0];
+      const width = [...head.cells].reduce((n, c) => n + (c.colSpan || 1), 0);
+      const body = [...t.tBodies].flatMap(b => [...b.rows]);
+      const foot = t.tFoot ? [...t.tFoot.rows] : [];
+      const rows = body.concat(foot);
+      if(width < 2 || !body.length) return;
+      // Which column does each cell start at?
+      const at = r => { let x = 0; return [...r.cells].map(c => { const o = {c, x, w:(c.colSpan || 1)}; x += o.w; return o; }); };
+      // The rows decide: a column is empty when no row puts anything in it.
+      const filled = new Array(width).fill(false);
+      body.forEach(r => at(r).forEach(o => { if(o.w === 1 && o.x < width && !_rpCellEmpty(o.c)) filled[o.x] = true; }));
+      const drop = filled.map((f, i) => f ? -1 : i).filter(i => i >= 0);
+      if(!drop.length || drop.length >= width) return;
+      // A footer label parked in a column that goes ("Total", "15 entries")
+      // moves to the nearest empty footer cell that stays, keeping its order;
+      // a bare number there totals nothing and goes with its column.
+      const dropSet = new Set(drop);
+      foot.forEach(r => {
+        const cells = at(r);
+        const keep = cells.filter(k => k.w === 1 && !dropSet.has(k.x));
+        cells.slice().reverse().forEach(o => {
+          if(o.w !== 1 || !dropSet.has(o.x) || _rpCellEmpty(o.c)) return;
+          if(/^[\s\d:.,%$+\-\u2212]*(IQD|USD|h|d)?$/i.test((o.c.textContent || "").trim())) return;
+          const dest = keep.filter(k => k.x < o.x && _rpCellEmpty(k.c)).pop() || keep.find(k => k.x > o.x && _rpCellEmpty(k.c));
+          if(dest) dest.c.innerHTML = o.c.innerHTML;
+          else { const near = keep.filter(k => k.x < o.x).pop() || keep[0]; if(near) near.c.innerHTML += " \u00b7 " + o.c.innerHTML; }
+        });
+      });
+      // Right to left, so the positions still to visit do not move.
+      drop.reverse().forEach(col => {
+        [head].concat(rows).forEach(r => {
+          const o = at(r).find(o => col >= o.x && col < o.x + o.w);
+          if(!o) return;
+          if(o.w > 1) o.c.colSpan = o.w - 1; else o.c.remove();
+        });
+      });
+      changed = true;
+    }catch(e){}
+  });
+  return changed ? root.innerHTML : src;
+}
+Object.assign(window, {reportBrandName, reportSignoffHTML, reportPruneCols, REPORT_APPROVER});
+
+// ═══ PRINT CHARTS (v282) ═══════════════════════════════════════════════
+// Small, quiet SVG charts for the printed reports. One series per chart in the
+// colour the app already gives that figure (hours #2E5FA3, overtime #E65100 —
+// a pair that passes the colour-vision checks), thin bars with a 4px rounded
+// data end and a square baseline, a 2px gap between columns, hairline axes,
+// values in text ink. A chart never carries a figure alone: the tables beside
+// it keep every number. SVG prints exactly; the Word copy leaves charts out.
+const RC_INK = "#1A1A2E", RC_MUTE = "#6B7B8F", RC_GRID = "#E3E9F2", RC_AXIS = "#C9D3E0";
+const RC_FONT = "'Segoe UI',Tahoma,'Noto Sans Arabic',Arial,sans-serif";
+function _rcEsc(s){ return escapeHtml(String(s == null ? "" : s)); }
+function _rcFit(s, max){ s = String(s || ""); return s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s; }
+function _rcNice(max, n){
+  const raw = (max || 1) / (n || 4), p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const m = raw / p;
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+}
+// Ranked horizontal bars: items [{label, value, text}], largest first.
+function rptBarsSVG(items, o){
+  o = o || {};
+  const rows = (items || []).filter(x => x.value > 0);
+  if(!rows.length) return "";
+  const W = o.width || 360, color = o.color || "#2E5FA3";
+  const rowH = 21, barH = 10, top = 3, H = top + rows.length * rowH + 3;
+  const longest = Math.max(...rows.map(r => Math.min(String(r.label).length, 28)));
+  const labW = Math.min(Math.round(W * 0.42), Math.round(10 + 4.9 * longest));
+  const valW = 44, plotW = W - labW - valW - 6;
+  const max = Math.max(...rows.map(r => r.value));
+  const maxChars = Math.max(4, Math.floor((labW - 10) / 4.9));
+  const marks = rows.map((r, i) => {
+    const cy = top + i * rowH + rowH / 2;
+    const w = Math.max(3, plotW * r.value / max), rr = Math.min(4, w / 2, barH / 2);
+    const y0 = cy - barH / 2;
+    const d = `M${labW},${y0.toFixed(1)}h${(w - rr).toFixed(1)}a${rr},${rr} 0 0 1 ${rr},${rr}v${(barH - 2 * rr).toFixed(1)}a${rr},${rr} 0 0 1 -${rr},${rr}h-${(w - rr).toFixed(1)}z`;
+    return `<g><title>${_rcEsc(r.label)}: ${_rcEsc(r.text)}</title>`
+      + `<text x="${labW - 7}" y="${(cy + 2.8).toFixed(1)}" text-anchor="end" font-size="8" fill="${RC_INK}">${_rcEsc(_rcFit(r.label, maxChars))}</text>`
+      + `<path d="${d}" fill="${color}"/>`
+      + `<text x="${(labW + w + 5).toFixed(1)}" y="${(cy + 2.8).toFixed(1)}" font-size="8" font-weight="700" fill="${RC_INK}">${_rcEsc(r.text)}</text></g>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_rcEsc(o.aria || "")}" style="display:block;font-family:${RC_FONT}">`
+    + `<line x1="${labW}" y1="1" x2="${labW}" y2="${H - 1}" stroke="${RC_AXIS}" stroke-width="1"/>${marks}</svg>`;
+}
+// Columns in time order: items [{label, value, text}]. Only the highest column
+// carries its value; the y-axis carries the rest; three dates mark the x-axis.
+function rptColsSVG(items, o){
+  o = o || {};
+  const rows = items || [];
+  if(!rows.length || !rows.some(r => r.value > 0)) return "";
+  const W = o.width || 360, H = o.height || 138, color = o.color || "#E65100";
+  const padL = 28, padR = 6, padT = 13, padB = 17, plotW = W - padL - padR, plotH = H - padT - padB;
+  const max = Math.max(...rows.map(r => r.value));
+  const step = _rcNice(max, 4), topV = Math.ceil(max / step) * step || step;
+  const slot = plotW / rows.length, bw = Math.max(1.5, Math.min(24, slot - 2));
+  const base = padT + plotH;
+  let grid = "";
+  for(let v = 0; v <= topV + 1e-9; v += step){
+    const y = base - plotH * v / topV;
+    grid += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${v ? RC_GRID : RC_AXIS}" stroke-width="1"/>`
+         + `<text x="${padL - 4}" y="${(y + 2.6).toFixed(1)}" text-anchor="end" font-size="7" fill="${RC_MUTE}">${_rcEsc(o.tick ? o.tick(v) : String(+v.toFixed(2)))}</text>`;
+  }
+  const iMax = rows.reduce((bi, r, i) => r.value > rows[bi].value ? i : bi, 0);
+  const cols = rows.map((r, i) => {
+    if(!(r.value > 0)) return "";
+    const h = Math.max(1.5, plotH * r.value / topV), x = padL + i * slot + (slot - bw) / 2, rr = Math.min(4, bw / 2, h);
+    const d = `M${x.toFixed(1)},${base.toFixed(1)}v-${(h - rr).toFixed(1)}a${rr},${rr} 0 0 1 ${rr},-${rr}h${(bw - 2 * rr).toFixed(1)}a${rr},${rr} 0 0 1 ${rr},${rr}v${(h - rr).toFixed(1)}z`;
+    const lab = i === iMax ? `<text x="${(x + bw / 2).toFixed(1)}" y="${(base - h - 3).toFixed(1)}" text-anchor="middle" font-size="7.5" font-weight="700" fill="${RC_INK}">${_rcEsc(r.text)}</text>` : "";
+    return `<g><title>${_rcEsc(r.label)}: ${_rcEsc(r.text)}</title><path d="${d}" fill="${color}"/>${lab}</g>`;
+  }).join("");
+  const n = rows.length, marks = [...new Set([0, Math.floor((n - 1) / 2), n - 1])];
+  const xl = marks.map(i => {
+    const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+    const x = i === 0 ? padL + (slot - bw) / 2 : i === n - 1 ? padL + i * slot + (slot + bw) / 2 : padL + i * slot + slot / 2;
+    return `<text x="${x.toFixed(1)}" y="${H - 5}" text-anchor="${anchor}" font-size="7" fill="${RC_MUTE}">${_rcEsc(rows[i].label)}</text>`;
+  }).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${_rcEsc(o.aria || "")}" style="display:block;font-family:${RC_FONT}">${grid}${cols}${xl}</svg>`;
+}
+// Sum rows into calendar buckets across [from, to] — days up to a month,
+// Monday weeks up to six months, months beyond — empty buckets kept, so the
+// spacing on the axis is true time. Dates past today are left off.
+function rptBuckets(rows, dateOf, valueOf, from, to){
+  const ds = (rows || []).map(dateOf).filter(Boolean).sort();
+  if(!ds.length) return null;
+  const t = (typeof today === "function") ? today() : ds[ds.length - 1];
+  let a = from || ds[0], b = to || ds[ds.length - 1];
+  if(b > t && ds[ds.length - 1] <= t) b = t;
+  if(a > b) return null;
+  const A = new Date(a + "T00:00:00"), B = new Date(b + "T00:00:00");
+  const span = Math.round((B - A) / 864e5) + 1;
+  const unit = span <= 31 ? "day" : span <= 182 ? "week" : "month";
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const keyOf = s => {
+    if(unit === "day") return s;
+    if(unit === "month") return s.slice(0, 7);
+    const d = new Date(s + "T00:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d);
+  };
+  const keys = [], cur = new Date(A);
+  if(unit === "week") cur.setDate(cur.getDate() - ((cur.getDay() + 6) % 7));
+  if(unit === "month") cur.setDate(1);
+  while(cur <= B && keys.length < 400){
+    keys.push(unit === "month" ? ymd(cur).slice(0, 7) : ymd(cur));
+    if(unit === "day") cur.setDate(cur.getDate() + 1);
+    else if(unit === "week") cur.setDate(cur.getDate() + 7);
+    else cur.setMonth(cur.getMonth() + 1);
+  }
+  const sum = {};
+  (rows || []).forEach(r => { const d = dateOf(r); if(!d) return; const k = keyOf(d); sum[k] = (sum[k] || 0) + (Number(valueOf(r)) || 0); });
+  const M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const lab = k => unit === "month" ? `${M[+k.slice(5, 7) - 1]} ${k.slice(2, 4)}` : `${k.slice(8, 10)} ${M[+k.slice(5, 7) - 1]}`;
+  return {unit, items: keys.map(k => ({key:k, label:lab(k), value:sum[k] || 0}))};
+}
+function rptChartBox(title, sub, svg){
+  if(!svg) return "";
+  return `<div class="rc-box"><div class="rc-t">${_rcEsc(title)}</div>${sub ? `<div class="rc-s">${_rcEsc(sub)}</div>` : ""}${svg}</div>`;
+}
+function rptChartRow(boxes){
+  const b = (boxes || []).filter(Boolean);
+  return b.length ? `<div class="rc-row">${b.join("")}</div>` : "";
+}
+// Hours by project as ranked bars. A shared entry is divided by its allocation.
+// One project only is no chart: the KPI above already says it.
+function rptProjectHoursBox(rows, field, title, color){
+  const by = {};
+  (rows || []).forEach(r => {
+    const v = Number(r[field]) || 0; if(!v) return;
+    const list = projectList(r);
+    if(!list.length){ by["No project"] = (by["No project"] || 0) + v; return; }
+    list.forEach(p => { by[p] = (by[p] || 0) + v * projectRatio(r, p); });
+  });
+  let items = Object.entries(by).map(([label, value]) => ({label, value})).filter(x => x.value > 0.0001).sort((a, b) => b.value - a.value);
+  if(items.length < 2) return "";
+  const nProj = items.length;
+  if(items.length > 8){
+    const rest = items.slice(7);
+    items = items.slice(0, 7).concat([{label:`Other (${rest.length})`, value:rest.reduce((a, x) => a + x.value, 0)}]);
+  }
+  const total = items.reduce((a, x) => a + x.value, 0);
+  return rptChartBox(title || "Hours by project", `${fmtHM(total)} across ${nProj} projects`,
+    rptBarsSVG(items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || DATA_COLORS.hours, aria:title || "Hours by project"}));
+}
+// A figure over time as columns (day, week or month by the span).
+function rptOverTimeBox(rows, field, what, color, from, to){
+  const b = rptBuckets(rows, r => r.date, r => r[field], from, to);
+  if(!b) return "";
+  const nz = b.items.filter(x => x.value > 0);
+  if(b.items.length < 3 || nz.length < 2) return "";
+  const pk = nz.reduce((m, x) => x.value > m.value ? x : m, nz[0]);
+  const total = nz.reduce((a, x) => a + x.value, 0);
+  return rptChartBox(`${what} by ${b.unit}`, `${fmtHM(total)} in total · highest ${fmtHM(pk.value)}, ${b.unit === "week" ? "week of " : ""}${pk.label}`,
+    rptColsSVG(b.items.map(x => ({label:x.label, value:x.value, text:fmtHM(x.value)})), {color:color || DATA_COLORS.ot, tick:v => `${+v.toFixed(1)}h`, aria:`${what} by ${b.unit}`}));
+}
+Object.assign(window, {rptBarsSVG, rptColsSVG, rptBuckets, rptChartBox, rptChartRow, rptProjectHoursBox, rptOverTimeBox});
+
+function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
+  const now=new Date();
+  const dt=now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
+  const tm=now.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
+  const user=state.profile?.name||state.profile?.employeeName||state.user?.email||"System";
+  // v282 — PAGE NUMBERS. Page 1 keeps no margin, so its banner stays flush and,
+  // as Chrome documents, the browser's own header and footer then stay off for
+  // the whole document (no clash with ours). Every later page gets a top and a
+  // bottom margin, and the bottom one carries "Brand · Ref · Page N of M".
+  // Chrome/Edge 131+ draw it; other browsers just leave the margin blank.
+  const _cssTxt = v => String(v==null?"":v).replace(/[\\"\r\n]/g," ").trim();
+  const _pgFoot = `${_cssTxt(reportBrandName())} \u00b7 ${_cssTxt(refNo)} \u00b7 Page `;
+  const css=`
+    @page{size:A4;margin:11mm 0 13mm 0;
+      @bottom-center{content:"${_pgFoot}" counter(page) " of " counter(pages);
+        font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:7.5pt;color:#8A97A8;letter-spacing:.3px}}
+    @page :first{margin:0}
+    *{margin:0;padding:0;box-sizing:border-box}
+    /* Arabic- and Kurdish-capable faces come next in line, so a name or a note
+       written in Arabic script never falls back to a mismatched font. */
+    body{font-family:'Segoe UI',Tahoma,'Noto Sans Arabic','Noto Naskh Arabic','Geeza Pro',Arial,sans-serif;color:#1A1A2E;font-size:10.5pt;line-height:1.55;background:#FFFFFF}
+    p{line-height:1.7}
+
+    /* HEADER */
+    .rh{background:linear-gradient(135deg,#03308B 0%,#1a4db5 60%,#0a1628 100%);
+        padding:20px 26px;display:flex;justify-content:space-between;align-items:flex-start;
+        -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .rlrow{display:flex;align-items:center;gap:13px}
+    .rlmark{border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.28);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .rl{color:white;font-size:18px;font-weight:700;letter-spacing:1.4px;line-height:1.15;text-transform:uppercase}
+    .rl span{color:#C9A84C}
+    .rs{color:rgba(255,255,255,.62);font-size:8.5pt;margin-top:5px;letter-spacing:.4px}
+    .rt{color:rgba(255,255,255,.45);font-size:8pt;text-transform:uppercase;letter-spacing:1px;margin-top:2px}
+    .rr{text-align:right}
+    .rn{color:#C9A84C;font-size:12.5pt;font-weight:700;letter-spacing:.3px}
+    .rm{color:rgba(255,255,255,.72);font-size:8.5pt;margin-top:5px;line-height:1.75}
+
+    /* GOLD DIVIDER */
+    .rd{height:3px;background:linear-gradient(90deg,#C9A84C,#03308B);
+        -webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+    /* BODY */
+    .rb{padding:18px 26px}
+    /* v282: later pages now keep a top and bottom margin, so a full-width
+       drawing or photo is held to what one page can show \u2014 never sliced. */
+    .rb img{max-height:236mm}
+
+    /* SECTION HEADERS */
+    .ksec{display:flex;align-items:center;gap:10px;margin:18px 0 10px;page-break-inside:avoid;page-break-after:avoid;break-after:avoid}
+    .kbad{background:#03308B;color:#C9A84C;font-size:9pt;font-weight:700;padding:4px 9px;
+          border-radius:4px;letter-spacing:1px;
+          -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .ksec h3{font-size:13pt;font-weight:700;color:#03308B;letter-spacing:.2px}
+
+    /* KPI CARDS */
+    .kr{display:flex;gap:8px;margin:14px 0}
+    .kc{flex:1;padding:12px;border-radius:8px;border-left:4px solid;background:#f8faff;
+        page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .kl{font-size:8.5pt;text-transform:uppercase;letter-spacing:1px;color:#6B7B8F}
+    .kv{font-size:19pt;font-weight:700;margin-top:3px;line-height:1.1}
+    .ks{font-size:8.5pt;color:#6B7B8F;margin-top:2px}
+    .kb{border-color:#03308B}.kb .kv{color:#03308B}
+    /* v284: the data colours, defined once in DATA_COLORS (01-core.js) */
+    .kh{border-color:${DATA_COLORS.hours}}.kh .kv{color:${DATA_COLORS.hours}}
+    .ko{border-color:${DATA_COLORS.ot}}.ko .kv{color:${DATA_COLORS.ot}}
+    .kg{border-color:${DATA_COLORS.travel}}.kg .kv{color:${DATA_COLORS.travel}}
+    .kp{border-color:${DATA_COLORS.perdiem}}.kp .kv{color:${DATA_COLORS.perdiem}}
+    .krd{border-color:${DATA_COLORS.leave}}.krd .kv{color:${DATA_COLORS.leave}}
+
+    /* TABLES */
+    table{width:100%;border-collapse:collapse;margin:10px 0;font-size:9.5pt;border-radius:8px;overflow:hidden}
+    thead tr{background:#03308B;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    thead th{color:white;padding:9px 10px;text-align:left;font-size:8.5pt;text-transform:uppercase;letter-spacing:.6px;font-weight:700;line-height:1.35}
+    tbody tr:nth-child(even) td{background:#f0f4ff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    /* Rows breathe, and long descriptions wrap instead of being squeezed. */
+    tbody td{padding:8px 10px;border-bottom:1px solid #e0e8ff;line-height:1.5;vertical-align:top}
+    /* v282: each cell finds its own direction \u2014 an Arabic note reads right to
+       left and sits right, English beside it is unchanged. */
+    tbody td{unicode-bidi:plaintext}
+    tfoot tr{background:#0a1628;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    tfoot td{color:#C9A84C;padding:10px;font-weight:700;font-size:10pt;border-top:2px solid #C9A84C}
+    /* v282: a total prints once, after the last row. As a footer group the
+       browser repeated it at the foot of every page the table crossed. */
+    tfoot{display:table-row-group}
+    tr.grand td{background:linear-gradient(135deg,#C9A84C,#B58E2E)!important;color:#03308B;font-weight:700!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+
+    /* BREAKDOWN CARDS \u2014 department, project and project-code blocks */
+    .dept-card{border:1px solid #D6E4F0;border-left:4px solid #03308B;border-radius:8px;
+      padding:10px 13px;margin-bottom:8px;background:#fff;page-break-inside:avoid}
+    .dept-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+    .dept-name{font-size:10.5pt;font-weight:700;letter-spacing:.2px}
+    .dept-val{font-size:13.5pt;font-weight:700;font-family:Georgia,serif;white-space:nowrap}
+    .dept-sub{font-size:8.5pt;color:#6B7B8F;margin-top:4px;line-height:1.7}
+    .bar{height:5px;background:#E8EEF6;border-radius:4px;overflow:hidden;margin-top:6px}
+    .bar-fill{height:100%;border-radius:4px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .kpi-grid{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+    .kpi{flex:1;min-width:110px;padding:12px;border-radius:8px;border-left:4px solid #03308B;
+      background:#f8faff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .kpi-label{font-size:8pt;text-transform:uppercase;letter-spacing:1px;color:#888}
+    .kpi-val{font-size:18px;font-weight:700;margin-top:2px}
+    .kpi-sub{font-size:8pt;color:#888;margin-top:1px}
+    /* Two-column grid so breakdown cards do not run one-per-line down a page */
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    @media print{ .grid2{grid-template-columns:1fr 1fr} }
+
+    /* PRINT CHARTS (v282) \u2014 two to a row, each half the page */
+    .rc-row{display:flex;gap:12px;margin:12px 0 4px;page-break-inside:avoid;break-inside:avoid}
+    .rc-box{flex:0 0 calc(50% - 6px);min-width:0;border:1px solid #E3E9F2;border-radius:8px;padding:9px 12px 7px;background:#fff}
+    .rc-t{font-size:9pt;font-weight:700;color:#03308B}
+    .rc-s{font-size:7.5pt;color:#6B7B8F;margin:1px 0 6px}
+
+    /* EMPLOYEE BLOCKS */
+    .emp-block{margin-bottom:10px;border:1px solid #D6E4F0;border-radius:8px;overflow:hidden;page-break-inside:avoid;border-left:4px solid #03308B}
+    .emp-head{background:linear-gradient(135deg,#03308B,#1a4db5);color:white;padding:8px 14px;font-size:9.5pt;font-weight:700;display:flex;justify-content:space-between;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .emp-head-tag{background:#C9A84C;color:#03308B;padding:2px 9px;border-radius:10px;font-size:8.5pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .emp-sub{padding:7px 14px;font-size:9.5pt;font-weight:700;color:white;display:flex;justify-content:space-between;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .emp-block.ot{border-left-color:#E65100}.emp-block.ot .emp-sub{background:linear-gradient(135deg,#E65100,#BF360C)}
+    .emp-block.tr{border-left-color:#2e7d32}.emp-block.tr .emp-sub{background:linear-gradient(135deg,#2e7d32,#1B5E20)}
+    .emp-block.lv{border-left-color:#C62828}.emp-block.lv .emp-sub{background:linear-gradient(135deg,#C62828,#8B1818)}
+
+    /* FOOTER */
+    .rf{margin-top:24px;padding:12px 26px;background:#f0f4ff;border-top:3px solid #03308B;
+        display:flex;justify-content:space-between;align-items:center;
+        -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .rfl{font-size:8pt;color:#888;line-height:1.6}
+    .rfr{font-size:8pt;color:#03308B;font-weight:700}
+
+    .empty{padding:14px;text-align:center;color:#888;font-style:italic;font-size:8.5pt}
+    .actions{padding:12px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000}
+    .actions button{background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin:0 4px}
+    .lv-badge{padding:2px 8px;border-radius:12px;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:.3px;display:inline-block}
+    /* EJAF watermark — light blue, tilted, centered on every printed page */
+    .wm{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none;
+        display:flex;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .wm img{width:70%;height:auto}
+    .rh,.rd,.rb,.rf{position:relative;z-index:1}
+    @media print{.no-print{display:none}body{background:#fff}}
+
+    /* RICH NARRATIVE (v275) \u2014 description fields written in the editor.
+       Each paragraph finds its own direction, so Arabic notes sit right and
+       English equipment names sit left in the same field. */
+    .rte-out{font-size:10.5pt;line-height:1.7}
+    .rte-out p,.rte-out div,.rte-out li,.rte-out td,.rte-out th,.rte-out h2,.rte-out h3,.rte-out h4,.rte-out blockquote{unicode-bidi:plaintext}
+    .rte-out p,.rte-out li,.rte-out h2,.rte-out h3,.rte-out h4{text-align:start}
+    .rte-out table.rte-t{page-break-inside:auto}
+    .rte-out table.rte-t tr{page-break-inside:avoid}
+    .rte-out thead{display:table-header-group}
+    .rte-out table.rte-call tbody tr td{background-clip:padding-box}
+  `;
+  // The page watermark. This was the second copy of the hand-drawn mark, so it
+  // carried the same wrong letterforms as the header did. It now uses the real
+  // artwork, tilted and faded, which also guarantees the watermark and the
+  // header logo can never disagree with each other.
+  const watermark = `<div class="wm"><img src="${EJAF_LOGO_IMG}" alt=""
+    style="width:70%;height:auto;opacity:0.07;transform:rotate(-30deg);
+           -webkit-print-color-adjust:exact;print-color-adjust:exact"/></div>`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${css}</style></head><body>
+${watermark}
+<div class="rh">
+  <div class="rlrow">
+    <div class="rlmark">${ejafLogoSVG(52)}</div>
+    <div>
+      <div class="rl">${reportType.replace(/_/g," ")}</div>
+      ${(function(){ const b=brandCfg();
+        return (b.showSubtitle && String(b.subtitle||"").trim())
+          ? `<div class="rs">${escapeHtml(String(b.subtitle).trim())}</div>` : ""; })()}
+    </div>
+  </div>
+  <div class="rr">
+    <div class="rn">${refNo}</div>
+    <div class="rm">Exported: ${dt} · ${tm}<br>Period: ${periodLabel}<br>Generated by: ${user}</div>
+  </div>
+</div>
+<div class="rd"></div>
+<div class="rb">${bodyHTML}</div>
+<div class="rf">
+  <div class="rfl">${brandFooterLeft()}</div>
+  <div class="rfr">${(function(){ const b=brandCfg();
+    const r=(b.showFooterRight && String(b.footerRight||"").trim()) ? escapeHtml(String(b.footerRight).trim()) : "";
+    return r ? `${r} \u00b7 ${refNo}` : refNo; })()}</div>
+</div>
+</body></html>`;
+}
+
+// Output format is a single global switch, so every report family — Technical,
+// PM, Incident, FM-200, System and the Daily/Weekly progress reports — gains
+// Word export from one place.
+window._rptFormat = window._rptFormat || "pdf";
+
+// ═══ MANUAL DOCUMENT NUMBER (v191) ═════════════════════════════
+// Some documents must carry a number the company's own filing system dictates
+// rather than the app's sequence — a client's PO format, an ISO document code,
+// or a number already quoted in correspondence. Every printed report passes
+// through openReportPDF, so putting the override here covers all of them at
+// once instead of touching a dozen generators.
+//
+// The override is deliberately SINGLE-USE: it applies to the very next document
+// and is then cleared. A sticky value would silently stamp the same number onto
+// every later report, which is far worse than having to type it again.
+window._refOverride = window._refOverride || "";
+window.setRefOverride = function(v){ window._refOverride = String(v||"").trim(); };
+window.clearRefOverride = function(){ window._refOverride = ""; };
+
+// The control every report screen can drop in above its export button.
+// A one-line route to the branding settings, shown on every export screen.
+// The setting lives in one place; this is a signpost, not a second copy.
+function brandLink(){
+  if(typeof isAdmin==="function" && !isAdmin()) return "";
+  const b=(typeof brandCfg==="function")?brandCfg():null;
+  const foot=b?[String(b.footerLeft||"").trim(), (b.confidential?String(b.confidentialText||"").trim():"")].filter(Boolean).join(" \u00b7 "):"";
+  return `<div class="brand-link">
+    <span class="bl-txt">Document footer: <strong>${escapeHtml(foot||"(none)")}</strong>${b&&b.showFooterRight&&String(b.footerRight||"").trim()?` \u00b7 ${escapeHtml(String(b.footerRight).trim())}`:""}</span>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="gotoBranding()">\u{1F3F7}\uFE0F Edit header &amp; footer</button>
+  </div>`;
+}
+window.gotoBranding = function(){
+  if(typeof switchTab==="function") switchTab("Company & Reports");
+  else { state.tab="Company & Reports"; render(); }
+};
+// The company name for a spreadsheet banner. Taken from the branding settings
+// rather than hard-coded, so it follows whatever the company calls itself.
+// (Excel cannot hold the drawn logo: the sheet writer in use has no image
+// support, so the name is set in the brand colours instead.)
+function xlBrandName(){
+  // Guarded: an export must never fail because the branding settings have not
+  // loaded yet. The company name is presentation, not data.
+  let b=null;
+  try{ b=(typeof brandCfg==="function")?brandCfg():null; }catch(e){}
+  const left=b?String(b.footerLeft||"").trim():"";
+  // "EJAF Technology \u00b7 Gir\u00eak" \u2192 "EJAF Technology"
+  const name=left.split("\u00b7")[0].trim();
+  return (name || "EJAF Technology").toUpperCase();
+}
+function xlBrandSubtitle(){
+  let b=null;
+  try{ b=(typeof brandCfg==="function")?brandCfg():null; }catch(e){}
+  return (b && b.showSubtitle && String(b.subtitle||"").trim()) || "";
+}
+Object.assign(window,{xlBrandName, xlBrandSubtitle});
+
+Object.assign(window,{brandLink});
+
+function refOverrideField(){
+  const v = window._refOverride || "";
+  return `<div class="field" style="margin-bottom:9px">
+    <label>Document number <span style="font-weight:500;color:var(--muted);font-size:10px">— leave blank to let the app issue one</span></label>
+    <input value="${escapeHtml(v)}" oninput="setRefOverride(this.value)"
+           placeholder="e.g. EJ\\EBL\\04\\FFIN-20260003">
+    <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">
+      ${v ? `The next document will be numbered <strong>${escapeHtml(v)}</strong>, then this box clears itself so the following one is not stamped with it too.`
+          : `Type a number only when company filing requires its own. Otherwise the app issues the next in sequence.`}
+    </div>
+  </div>`;
+}
+window.refOverrideField = refOverrideField;
+
+async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
+  // A hand-typed number is used verbatim and does NOT consume the automatic
+  // sequence, so overriding one document never leaves a gap in the app's own
+  // numbering. It is still logged, so the document remains traceable.
+  const manual = String(window._refOverride||"").trim();
+  let refNo;
+  if(manual){
+    refNo = manual;
+    window._refOverride = "";                       // single use, as documented
+    try{
+      const {db, collection, addDoc} = window.__fb;
+      addDoc(collection(db,"reportLog"), {
+        refNo, reportType, prefix:(window.REF_PREFIX&&window.REF_PREFIX[reportType])||"",
+        manual:true,
+        exportedBy:(state.user&&state.user.email)||"",
+        exportedByName:(state.profile&&(state.profile.name||state.profile.employeeName))||"",
+        period:(typeof getPeriod==="function")?getPeriod():"",
+        project:(meta&&meta.project)?String(meta.project).trim():"",
+        client:(meta&&meta.client)?String(meta.client).trim():"",
+        at:new Date().toISOString(),
+      }).catch(()=>{});
+    }catch(e){}
+  }else{
+    refNo = await generateRefNo(reportType, meta);
+  }
+  // v282: nothing empty prints — empty columns leave every format (PDF, Word, Excel).
+  bodyHTML = reportPruneCols(bodyHTML);
+  const html=buildReportHTML(refNo,reportType,periodLabel,bodyHTML);
+  if(window._rptFormat==="word")  return downloadReportWord(refNo,reportType,html,periodLabel);
+  if(window._rptFormat==="excel") return downloadReportExcel(refNo,reportType,bodyHTML,periodLabel);
+  const win=window.open("","_blank");
+  if(!win){alert("Please allow pop-ups to export PDF");return;}
+  win.document.write(html);
+  win.document.close();
+  win.onload=()=>setTimeout(()=>win.print(),300);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  EXCEL EXPORT (v238)
+// ═══════════════════════════════════════════════════════════════════════
+//  A report body is HTML, and a spreadsheet is rows of cells, so the two do
+//  not map perfectly. What DOES map is the part a client actually wants in
+//  Excel: the tables — checklists, readings, itemised findings — which they
+//  filter, sort and re-total themselves. Everything else (headings, prose,
+//  signature blocks) is carried across as labelled rows so the document still
+//  reads as one piece rather than a pile of loose tables.
+//
+//  Signatures are deliberately NOT drawn: an image pasted into a spreadsheet
+//  is not evidence of anything, and this library cannot embed one. The names
+//  and roles are written instead, with a blank line to sign by hand.
+function _xlText(html){
+  return String(html||"")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'").replace(/&#8209;|\u2011/g, "-").replace(/\s+/g, " ").trim();
+}
+
+// Pull every <table> out of a report body, as arrays of rows of plain text.
+function _xlRowsOf(tb){
+    const rows=[];
+    (tb.match(/<tr[\s\S]*?<\/tr>/gi)||[]).forEach(tr=>{
+      const cells=[];
+      (tr.match(/<t[hd][\s\S]*?<\/t[hd]>/gi)||[]).forEach(td=>{
+        const span=/colspan\s*=\s*["']?(\d+)/i.exec(td);
+        cells.push(_xlText(td));
+        // A merged cell occupies several columns; pad so the ones after it
+        // still line up with the header above them.
+        for(let k=1;k<(span?+span[1]:1);k++) cells.push("");
+      });
+      // A header row is one whose cells are <th>.
+      if(cells.some(x=>x!=="")) rows.push({cells, head:/<th[\s>]/i.test(tr)});
+    });
+    return rows;
+}
+function _xlTablesFrom(html){
+  const out=[];
+  (String(html||"").match(/<table[\s\S]*?<\/table>/gi)||[]).forEach(tb=>{
+    const rows=_xlRowsOf(tb);
+    if(rows.length) out.push(rows);
+  });
+  return out;
+}
+
+// ═══ EXCEL FINISH (v282) ═══════════════════════════════════════════════
+// Every workbook the app hands out is saved through xlSave. A sheet that says
+// where its header row is (ws["!girek"] = {head, last}, 0-based) — or whose
+// one header row can be recognised (three or more filled, coloured text
+// cells) — gets: the header frozen while scrolling, a filter on it, the header
+// repeated on every printed page, and number formats read from the column
+// names (IQD and per diem #,##0 · USD #,##0.00 · decimal hours 0.00), never
+// over a format a cell already has. Every sheet prints one page wide,
+// landscape past six columns. The library cannot write frozen panes or page
+// setup, so those are added to the sheet XML after it writes; if anything at
+// all goes wrong, the plain save runs instead — a spreadsheet always arrives.
+const _XL_NUMFMT = [
+  [/\(decimal\)/i, "0.00"],
+  [/\bIQD\b|per\s*diem/i, "#,##0"],
+  [/\bUSD\b|\(\$\)|US\$/i, "#,##0.00"],
+];
+function _xlHeadRows(ws, R){
+  const E = XLSX.utils, out = [];
+  for(let r = R.s.r; r <= Math.min(R.e.r, R.s.r + 400); r++){
+    let n = 0, ok = true;
+    for(let c = R.s.c; c <= R.e.c; c++){
+      const cell = ws[E.encode_cell({r, c})];
+      if(!cell || cell.v == null || cell.v === "") continue;
+      n++;
+      const fill = cell.s && cell.s.fill, fg = fill && fill.fgColor && fill.fgColor.rgb;
+      if(cell.t !== "s" || !fg){ ok = false; break; }
+    }
+    if(ok && n >= 3) out.push(r);
+  }
+  return out;
+}
+function _xlFinish(wb){
+  if(!wb || !wb.SheetNames || typeof XLSX === "undefined" || !XLSX.CFB || !XLSX.utils) return null;
+  if(typeof TextEncoder === "undefined" || typeof TextDecoder === "undefined") return null;
+  const E = XLSX.utils, plan = [];
+  const names = ((wb.Workbook && wb.Workbook.Names) || []).filter(n => !/^_xlnm\.Print_Titles$/i.test(String(n.Name || "")));
+  wb.SheetNames.forEach((sn, i) => {
+    const ws = wb.Sheets[sn], p = {freeze:0, landscape:false};
+    plan[i] = p;
+    if(!ws || !ws["!ref"]) return;
+    const R = E.decode_range(ws["!ref"]);
+    p.landscape = (R.e.c - R.s.c + 1) > 6;
+    if(!ws["!margins"]) ws["!margins"] = {left:0.35, right:0.35, top:0.5, bottom:0.5, header:0.25, footer:0.25};
+    let meta = ws["!girek"];
+    if(!meta){ const hs = _xlHeadRows(ws, R); if(hs.length === 1) meta = {head:hs[0]}; }
+    if(!meta || meta.head == null) return;
+    const head = meta.head;
+    let last = meta.last != null ? meta.last : R.e.r;
+    if(meta.last == null){
+      const c0 = ws[E.encode_cell({r:last, c:R.s.c})];
+      if(c0 && /^(grand\s+)?total\b/i.test(String(c0.v || ""))) last--;
+    }
+    if(last <= head) return;
+    for(let c = R.s.c; c <= R.e.c; c++){
+      const h = ws[E.encode_cell({r:head, c})];
+      const hit = _XL_NUMFMT.find(([re]) => re.test(h ? String(h.v == null ? "" : h.v) : ""));
+      if(!hit) continue;
+      for(let r = head + 1; r <= R.e.r; r++){
+        const cell = ws[E.encode_cell({r, c})];
+        if(cell && cell.t === "n" && !cell.z && !(cell.s && cell.s.numFmt)) cell.z = hit[1];
+      }
+    }
+    if(!ws["!autofilter"]) ws["!autofilter"] = {ref:E.encode_range({s:{r:head, c:R.s.c}, e:{r:last, c:R.e.c}})};
+    // Freeze only a short top: a banner of a few lines and the header. A
+    // header far down the sheet would pin half the screen.
+    if(head <= 6){
+      p.freeze = head + 1;
+      names.push({Name:"_xlnm.Print_Titles", Ref:`'${String(sn).replace(/'/g, "''")}'!$${head + 1}:$${head + 1}`, Sheet:i});
+    }
+  });
+  wb.Workbook = wb.Workbook || {};
+  wb.Workbook.Names = names;
+  const raw = XLSX.write(wb, {bookType:"xlsx", type:"array"});
+  const z = XLSX.CFB.read(new Uint8Array(raw), {type:"array"});
+  const dec = new TextDecoder("utf-8"), enc = new TextEncoder();
+  plan.forEach((p, i) => {
+    const k = z.FullPaths.findIndex(fp => fp.endsWith(`/xl/worksheets/sheet${i + 1}.xml`));
+    if(k < 0) return;
+    const e = z.FileIndex[k];
+    let x = dec.decode(e.content);
+    if(/<sheetPr\b[^>]*\/>/.test(x)) x = x.replace(/<sheetPr\b([^>]*)\/>/, '<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>');
+    else if(/<sheetPr\b/.test(x)) x = x.replace(/<\/sheetPr>/, '<pageSetUpPr fitToPage="1"/></sheetPr>');
+    else x = x.replace(/(<worksheet\b[^>]*>)/, '$1<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>');
+    if(p.freeze > 0) x = x.replace(/<sheetView\b([^>]*)\/>/, `<sheetView$1><pane ySplit="${p.freeze}" topLeftCell="A${p.freeze + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${p.freeze + 1}" sqref="A${p.freeze + 1}"/></sheetView>`);
+    x = x.replace(/(<pageMargins\b[^>]*\/>)/, `$1<pageSetup paperSize="9" orientation="${p.landscape ? "landscape" : "portrait"}" fitToWidth="1" fitToHeight="0"/>`);
+    const b = enc.encode(x);
+    e.content = b; e.size = b.length;
+  });
+  const zz = XLSX.CFB.write(z, {fileType:"zip", type:"array", compression:true});
+  return zz instanceof Uint8Array ? zz : new Uint8Array(zz);
+}
+function _xlDownload(bytes, filename){
+  const blob = new Blob([bytes], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; a.rel = "noopener"; a.style.display = "none";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { try{ URL.revokeObjectURL(url); a.remove(); }catch(e){} }, 4000);
+}
+function xlSave(wb, filename){
+  let bytes = null;
+  try{ bytes = _xlFinish(wb); }catch(e){ bytes = null; try{ console.warn("Excel finishing skipped:", e && e.message); }catch(_){} }
+  if(bytes){ try{ _xlDownload(bytes, filename); return; }catch(e){} }
+  XLSX.writeFile(wb, filename);
+}
+Object.assign(window, {xlSave});
+
+async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
+  if(!await needLib("XLSX","Excel export")) return;
+  if(typeof XLSX==="undefined") return toast("Spreadsheet engine not loaded \u2014 reconnect and try again");
+  try{
+    const A=[], rowMap={}, cellMap={};
+    const title=(typeof REF_TYPE_LABEL!=="undefined" && REF_TYPE_LABEL[String(refNo).split("-")[0]])||String(reportType||"Report").replace(/_/g," ");
+    A.push([(typeof xlBrandName==="function")?xlBrandName():"EJAF TECHNOLOGY"]); rowMap[0]="title";
+    A.push([title]);                                   rowMap[1]="subtitle";
+    A.push([`${refNo||""}${periodLabel?"  \u00b7  "+periodLabel:""}`]); rowMap[2]="subtitle";
+    A.push([]);
+
+    // Section headings carry the same numbered badges as the printed document,
+    // so a reader can match a sheet row to a page. Each table is filed under
+    // the heading (and sub-heading) that comes BEFORE it in the document:
+    // pairing the n-th heading with the n-th table shifted every label after
+    // a section that had no table, or had more than one.
+    const src=String(bodyHTML||"");
+    const marks=[];
+    for(const m of src.matchAll(/<div class="ksec"[\s\S]*?<h3>([\s\S]*?)<\/h3>/gi)) marks.push({at:m.index, kind:"section", text:_xlText(m[1])});
+    for(const m of src.matchAll(/<div class="ksub"[^>]*>([\s\S]*?)<\/div>/gi)) marks.push({at:m.index, kind:"subsection", text:_xlText(m[1])});
+    marks.sort((a,b)=>a.at-b.at);
+    let mi=0, nTables=0;
+    for(const tm of src.matchAll(/<table[\s\S]*?<\/table>/gi)){
+      const rows=_xlRowsOf(tm[0]);
+      if(!rows.length) continue;
+      let sec=null, sub=null;
+      while(mi<marks.length && marks[mi].at<tm.index){
+        const mk=marks[mi++];
+        if(mk.kind==="section"){ sec=mk; sub=null; } else sub=mk;
+      }
+      if(sec && sec.text){ rowMap[A.length]="section"; A.push([sec.text]); }
+      if(sub && sub.text){ rowMap[A.length]="subsection"; A.push([sub.text]); }
+      rows.forEach(r=>{
+        if(r.head) rowMap[A.length]="header";
+        A.push(r.cells);
+      });
+      A.push([]);
+      nTables++;
+    }
+
+    if(!nTables){
+      A.push(["This report has no tabular section \u2014 the PDF carries its full layout."]);
+      rowMap[A.length-1]="note";
+    }
+
+    const widest=A.reduce((m,r)=>Math.max(m,r.length),1);
+    const ws=XLSX.utils.aoa_to_sheet(A);
+    ws["!cols"]=Array.from({length:widest},(_,i)=>({wch:i===0?34:16}));
+    ws["!merges"]=[0,1,2].map(r=>({s:{r,c:0},e:{r,c:Math.max(widest-1,1)}}));
+    if(typeof xlDress==="function") xlDress(ws,{rows:rowMap, cells:cellMap,
+      rowsHt:[{hpt:26},{hpt:18},{hpt:16}]});
+
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Report");
+    const safe=(s)=>String(s||"").replace(/[^A-Za-z0-9._-]+/g,"_").slice(0,40);
+    xlSave(wb, `${safe(refNo||reportType)}.xlsx`);
+    toast("Excel exported \u2713");
+  }catch(e){ console.error(e); toast("Excel export failed: "+e.message); }
+}
+Object.assign(window,{downloadReportExcel, _xlTablesFrom, _xlRowsOf, _xlText});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  WORD EXPORT — a document built FOR Word, not a print page shoved into it.
+//  Word's HTML engine is essentially Word-2003: it understands tables and
+//  inline styles, and silently drops flexbox, grid, gradients, position:fixed
+//  and inline SVG (flattening <text> nodes into stray words). So the shell is
+//  rebuilt with tables + inline styles and a PNG mark, and the report body is
+//  translated the same way before it goes in.
+// ═══════════════════════════════════════════════════════════════════════
+const W_NAVY="#03308B", W_GOLD="#C9A84C", W_INK="#1B2A44", W_MUTE="#6B7B8F", W_LINE="#C9D3E4";
+
+// Translate the shared body markup into constructs Word actually honours.
+// Done on a real DOM, not with regexes — nested <div> structures cannot be
+// matched reliably by pattern, and a half-converted card is worse than none.
+function _wordifyBody(html){
+  const doc = new DOMParser().parseFromString("<div id='_wroot'>"+html+"</div>", "text/html");
+  const root = doc.getElementById("_wroot");
+  const txt  = (el,cls)=>{ const n=el.querySelector("."+cls); return n?n.textContent.trim():""; };
+
+  root.querySelectorAll("script, svg, .no-print").forEach(n=>n.remove());
+
+  // ── section heading → full-width banded row ──
+  root.querySelectorAll(".ksec").forEach(sec=>{
+    const badge=txt(sec,"kbad"), h=sec.querySelector("h3");
+    const t=doc.createElement("table");
+    t.setAttribute("width","100%"); t.setAttribute("cellpadding","0"); t.setAttribute("cellspacing","0");
+    t.setAttribute("style","margin:15pt 0 6pt;border-collapse:collapse");
+    t.innerHTML=`<tr>
+      <td width="30" style="background:${W_NAVY};color:${W_GOLD};font:bold 9pt Calibri;text-align:center;padding:5pt 0">${badge||"&#9642;"}</td>
+      <td style="padding:5pt 9pt;background:#EEF3FB;font:bold 12pt Calibri;color:${W_NAVY}">${h?h.innerHTML:""}</td>
+    </tr>`;
+    sec.replaceWith(t);
+  });
+
+  // ── KPI card row → one table row of equal cells ──
+  root.querySelectorAll(".kr").forEach(row=>{
+    const cards=[...row.querySelectorAll(".kc")];
+    if(!cards.length){ row.remove(); return; }
+    const w=Math.floor(100/cards.length);
+    const cells=cards.map(c=>`<td width="${w}%" style="border:1px solid ${W_LINE};padding:9pt;vertical-align:top">
+        <div style="font:bold 7.5pt Calibri;color:${W_MUTE};text-transform:uppercase;letter-spacing:.5pt">${txt(c,"kl")}</div>
+        <div style="font:bold 18pt Calibri;color:${W_NAVY};margin:3pt 0 1pt">${txt(c,"kv")}</div>
+        <div style="font:8pt Calibri;color:${W_MUTE}">${txt(c,"ks")}</div></td>`).join("");
+    const t=doc.createElement("table");
+    t.setAttribute("width","100%"); t.setAttribute("cellpadding","0"); t.setAttribute("cellspacing","0");
+    t.setAttribute("style","margin:6pt 0;border-collapse:collapse");
+    t.innerHTML=`<tr>${cells}</tr>`;
+    row.replaceWith(t);
+  });
+
+  // ── data tables get real Word borders and a navy header band ──
+  root.querySelectorAll("table").forEach(t=>{
+    if(t.getAttribute("cellpadding")) return;      // already converted above
+    t.setAttribute("width","100%"); t.setAttribute("cellpadding","5"); t.setAttribute("cellspacing","0");
+    t.setAttribute("border","1"); t.setAttribute("bordercolor",W_LINE);
+    t.setAttribute("style","border-collapse:collapse;font:9.5pt Calibri;margin:5pt 0");
+    t.querySelectorAll("th").forEach(th=>th.setAttribute("style",
+      `background:${W_NAVY};color:#FFFFFF;font:bold 9pt Calibri;padding:6pt;text-align:left`));
+    t.querySelectorAll("td").forEach(td=>{
+      const s=td.getAttribute("style")||"";
+      td.setAttribute("style", s+";padding:5pt;border:1px solid "+W_LINE);
+    });
+  });
+
+  root.querySelectorAll("img").forEach(im=>{
+    // Word ignores CSS sizes on pictures and drops them in at their natural
+    // size (a phone photo fills the page). A picture the report sized in
+    // pixels keeps that width as an attribute, which Word does honour; the
+    // height follows the picture's own proportions.
+    const m=/(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)px/i.exec(im.getAttribute("style")||"");
+    if(m && !im.getAttribute("width")) im.setAttribute("width", String(Math.min(Math.round(+m[1]), 640)));
+    im.setAttribute("style","max-width:225px;border:1px solid "+W_LINE+";margin:4pt 6pt 4pt 0");
+  });
+  // neutralise anything Word cannot lay out
+  root.querySelectorAll("[style*='display:flex'],[style*='display: flex']").forEach(n=>{
+    n.setAttribute("style",(n.getAttribute("style")||"").replace(/display:\s*flex/gi,"display:block"));
+  });
+  return root.innerHTML;
+}
+
+function downloadReportWord(refNo, reportType, html, periodLabel){
+  try{
+    const body = _wordifyBody((html.match(/<div class="rb">([\s\S]*)<\/div>\s*<div class="rf">/i)||[,""])[1] || html);
+    const user = (state.profile && (state.profile.name||state.profile.employeeName)) || (state.user&&state.user.email) || "";
+    const now  = new Date();
+    const dt   = now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
+    const title= reportType.replace(/_/g," ");
+
+    const header = `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">
+      <tr>
+        <td width="66" style="background:${W_NAVY};padding:10pt 0 10pt 10pt;vertical-align:middle">
+          <img src="${EJAF_LOGO_PNG}" width="56" height="56" alt="EJAF Technology"/>
+        </td>
+        <td style="background:${W_NAVY};padding:10pt 12pt;vertical-align:middle">
+          <div style="font:bold 15pt Calibri;color:#FFFFFF;letter-spacing:.6pt;text-transform:uppercase">${title}</div>
+          <div style="font:8.5pt Calibri;color:#B9C9E6;margin-top:3pt">Gir&#xEA;k &#183; Operations Management System</div>
+        </td>
+        <td width="215" style="background:${W_NAVY};padding:10pt 12pt;text-align:right;vertical-align:middle">
+          <div style="font:bold 11pt Calibri;color:${W_GOLD}">${refNo}</div>
+          <div style="font:8pt Calibri;color:#B9C9E6;margin-top:3pt">Issued: ${dt}<br/>Period: ${periodLabel||"&#8212;"}<br/>By: ${user}</div>
+        </td>
+      </tr>
+      <tr><td colspan="3" style="background:${W_GOLD};font-size:0;line-height:0;height:3pt">&nbsp;</td></tr>
+    </table>`;
+
+    const footer = `<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:20pt;border-top:1px solid ${W_LINE}">
+      <tr>
+        <td style="font:7.5pt Calibri;color:${W_MUTE};padding-top:6pt">${brandFooterLeft()}</td>
+        <td style="font:7.5pt Calibri;color:${W_MUTE};padding-top:6pt;text-align:right">${(function(){ const b=brandCfg();
+          const r=(b.showFooterRight && String(b.footerRight||"").trim()) ? escapeHtml(String(b.footerRight).trim()) : "";
+          return r ? `${r} &#183; ${refNo}` : refNo; })()}</td>
+      </tr></table>`;
+
+    const doc = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="utf-8"><title>${title} ${refNo}</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
+<style>
+  @page WordSection1{size:21cm 29.7cm;margin:1.5cm 1.4cm 1.5cm 1.4cm;mso-header-margin:.8cm;mso-footer-margin:.8cm}
+  div.WordSection1{page:WordSection1}
+  body{font-family:Calibri,Arial,sans-serif;font-size:10.5pt;color:${W_INK}}
+  table{border-collapse:collapse}
+  td,th{vertical-align:top}
+  h3{font-size:12pt;color:${W_NAVY};margin:0}
+  p{margin:4pt 0}
+</style></head>
+<body><div class="WordSection1">${header}${body}${footer}</div></body></html>`;
+
+    const blob=new Blob(["\ufeff",doc],{type:"application/msword"});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement("a");
+    a.href=url; a.download=`EJAF_${reportType}_${refNo}.doc`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    toast("📝 Word file downloaded ✓");
+  }catch(err){ console.error(err); toast("Word export failed: "+err.message); }
+}
+window.downloadReportWord=downloadReportWord;
+
+// A PDF / Word chooser to sit beside any Generate button
+// `withExcel` is passed only by screens that actually have a spreadsheet
+// generator. Offering Excel on an inspection certificate would be a promise the
+// engine cannot keep, so the third button appears only where it is real.
+function rptFormatToggle(withExcel){
+  if(withExcel){
+    const f=window._rptFormat||"pdf";
+    const B=(id,lb,bg,fg)=>`<button class="btn btn-sm ${f===id?"":"btn-secondary"}" style="${f===id?`background:${bg};color:${fg};border:none;`:""}flex:1;font-weight:700" onclick="window._rptFormat='${id}';render()">${lb}</button>`;
+    return `<div style="display:flex;gap:6px;margin-bottom:9px">
+      ${B("pdf","\u{1F4C4} PDF","#C9A84C","#1B3A6B")}
+      ${B("excel","\u{1F4CA} Excel","#1B7A43","#fff")}
+      ${B("word","\u{1F4DD} Word","#2E5FA3","#fff")}
+    </div>`;
+  }
+  const w=window._rptFormat==="word";
+  return `<div style="display:flex;gap:6px;margin-bottom:9px">
+    <button class="btn btn-sm ${w?"btn-secondary":""}" style="${w?"":"background:#C9A84C;color:#1B3A6B;border:none;"}flex:1;font-weight:700" onclick="window._rptFormat='pdf';render()">📄 PDF</button>
+    <button class="btn btn-sm ${w?"":"btn-secondary"}" style="${w?"background:#2E5FA3;color:#fff;border:none;":""}flex:1;font-weight:700" onclick="window._rptFormat='word';render()">📝 Word</button>
+  </div>`;
+}
+window.rptFormatToggle=rptFormatToggle;
+
+// Label and icon for whichever format is selected, so a button never says
+// "PDF" while Excel is the active choice.
+function _fmtName(){ const f=window._rptFormat||"pdf";
+  return f==="excel"?"Excel":f==="word"?"Word":"PDF"; }
+function _fmtIcon(){ const f=window._rptFormat||"pdf";
+  return f==="excel"?"\u{1F4CA}":f==="word"?"\u{1F4DD}":"\u{1F4C4}"; }
+Object.assign(window,{_fmtName,_fmtIcon});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  EXPORTS (Excel CSV + PDF)
+// ═══════════════════════════════════════════════════════════════════════
+// Work-items block for branded PDFs: one row per JOB with its status journey
+function workItemsReportHTML(rows,badge){
+  if(typeof buildWorkItems!=="function") return "";
+  const wis=buildWorkItems(rows||[]);
+  if(!wis.length) return "";
+  const open=wis.filter(w=>!w.closed).length;
+  return `<div class="ksec"><span class="kbad">${badge||"WI"}</span><h3>Work Items — ${wis.length} job(s), ${open} still open</h3></div>
+  <table><thead><tr><th>Work item</th><th>Scope</th><th>Status journey</th><th>Current</th><th>Visits</th><th>Hours</th></tr></thead>
+  <tbody>${wis.slice(0,60).map(w=>`<tr>
+    <td><strong>${escapeHtml(w.title)}</strong><br><span style="font-size:8pt;color:#888">${fmtDate(w.firstDate)}${w.visits>1?` → ${fmtDate(w.lastDate)}`:""}</span></td>
+    <td style="font-size:8.5pt">${escapeHtml(w.scopeLabel)}</td>
+    <td style="font-size:8.5pt">${w.timeline.map(t=>escapeHtml(t.status)).join(" → ")}</td>
+    <td style="font-size:8.5pt;font-weight:700;color:${w.closed?"#2E7D32":"#E65100"}">${escapeHtml(w.status)}</td>
+    <td>${w.visits}</td><td>${fmtHM(w.hours)}</td></tr>`).join("")}</tbody></table>`;
+}
+window.workItemsReportHTML=workItemsReportHTML;
+
+function csvEscape(v){
+  if(v==null) return "";
+  const s=String(v);
+  if(s.includes(",")||s.includes("\"")||s.includes("\n")) return `"${s.replace(/"/g,'""')}"`;
+  return s;
+}
+
+function downloadFile(filename, content, mime){
+  const blob=new Blob([content],{type:mime});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url);},100);
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+//  DAILY LOG EXPORT — PDF & EXCEL
+// ═══════════════════════════════════════════════════════════════════════
+async function exportDailyPDF(){
+  if(!canSeeReports()) return toast("Access denied");
+  const period = getPeriod();
+  // Use the UNIFIED global filters + the local "# Entry" filter
+  const filterENo = dailyEntryNo ? Number(dailyEntryNo) : null;
+  const rows = apprFilter(applyReportFilters(visibleRows(state.daily)))
+    .filter(r => {
+      if(filterENo !== null && Number(r.entryNo||0) !== filterENo) return false;
+      return true;
+    })
+    .sort((a,b) => {
+      const d = (a.date||"").localeCompare(b.date||"");
+      return d !== 0 ? d : (a.entryNo||0) - (b.entryNo||0);
+    });
+
+  const totalHrs = rows.reduce((s,r)=>s+Number(r.duration||0),0);
+  const depts    = [...new Set(rows.map(r=>r.dept).filter(Boolean))];
+  const emps     = [...new Set(rows.map(r=>r.employee).filter(Boolean))];
+
+  // Dept summary
+  const deptRows = state.departments.map(d=>{
+    const dh = rows.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
+    const dc = rows.filter(r=>r.dept===d.name).length;
+    if(!dh && !dc) return '';
+    return `<tr><td><span style="background:${d.color}22;color:${d.color};padding:2px 8px;border-radius:12px;font-weight:700;font-size:8.5pt">${escapeHtml(d.name)}</span></td>
+      <td style="color:${d.color};font-weight:700">${fmtHM(dh)}</td><td>${dc}</td></tr>`;
+  }).filter(Boolean).join('');
+
+  // Emp summary
+  const empSummaryRows = emps.map(e=>{
+    const eh = rows.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.duration||0),0);
+    const ec = rows.filter(r=>r.employee===e).length;
+    return `<tr><td><strong style="color:#03308B">${employeeBadge(e)}</strong></td>
+      <td style="color:#03308B;font-weight:700">${fmtHM(eh)}</td><td>${ec}</td></tr>`;
+  }).join('');
+
+  // Main entries table
+  const entryRows = rows.map(r=>`<tr>
+    <td style="text-align:center;font-weight:700;color:#03308B;background:#f0f4ff">${r.entryNo ? formatEntryNo(r.entryNo) : '—'}</td>
+    <td>${fmtDate(r.date)}</td>
+    <td style="font-size:8.5pt;color:#555;white-space:nowrap">${r.start&&r.end?`${r.start}–${r.end}`:'—'}</td>
+    <td><strong style="color:#03308B">${escapeHtml(r.employee||'')}</strong></td>
+    <td>${escapeHtml(r.project||'')}${(r.area||r.site)?`<br><span style="font-size:8pt;color:#1565C0">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</span>`:''}${(r.taskCategory||r.taskStatus||r.workType)?`<br><span style="font-size:8pt;color:#6A1B9A">${r.taskCategory?escapeHtml(r.taskCategory):''}${r.taskSubcategory?'›'+escapeHtml(r.taskSubcategory):''}${r.taskStatus?` · ${escapeHtml(r.taskStatus)}`:''}${r.workType?` · ${escapeHtml(r.workType)}`:''}</span>`:''}</td>
+    <td><span style="background:${(state.departments.find(d=>d.name===r.dept)||{color:'#888'}).color}22;color:${(state.departments.find(d=>d.name===r.dept)||{color:'#888'}).color};padding:2px 7px;border-radius:8px;font-size:8.5pt;font-weight:700">${escapeHtml(r.dept||'')}</span></td>
+    <td>${r.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 7px;border-radius:8px;font-size:8.5pt">📍 ${escapeHtml(r.location)}</span>`:'—'}${r.gpsLat?` <a href="${gpsMapLink(r.gpsLat,r.gpsLng)}" style="font-size:8pt;color:#2E7D32;font-weight:700;text-decoration:none">🛰️ Map</a>`:r.gpsDenied?` <span style="font-size:8pt;color:#C62828">🚫 GPS</span>`:''}</td>
+    <td style="color:#2E7D32;font-weight:700">${fmtHM(r.duration)}</td>
+    <td style="font-size:8.5pt;color:#555;max-width:120px;word-break:break-word">${escapeHtml((r.resolutionText||'').slice(0,80))}${(r.resolutionText||'').length>80?'…':''}</td>
+  </tr>`).join('');
+
+  const bodyHTML = `
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 Choose <strong>"Save as PDF"</strong> in the print dialog
+      <br><br>
+      <button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+    </div>
+    <div class="ksec"><span class="kbad">01</span><h3>Executive Summary${reportFilterLabel()?' — '+reportFilterLabel():''}</h3></div>
+    <div class="kr">
+      <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(totalHrs)}</div><div class="ks">${rows.length} entries</div></div>
+      <div class="kc kg"><div class="kl">Employees</div><div class="kv">${emps.length}</div><div class="ks">active</div></div>
+      <div class="kc ko"><div class="kl">Departments</div><div class="kv">${depts.length}</div><div class="ks">covered</div></div>
+    </div>
+    <div class="ksec"><span class="kbad">02</span><h3>Department Breakdown</h3></div>
+    <table><thead><tr><th>Department</th><th>Hours</th><th>Entries</th></tr></thead><tbody>${deptRows||'<tr><td colspan="3" style="text-align:center;color:#888">No data</td></tr>'}</tbody></table>
+    <div class="ksec"><span class="kbad">03</span><h3>Employee Summary</h3></div>
+    <table><thead><tr><th>Employee</th><th>Hours</th><th>Entries</th></tr></thead><tbody>${empSummaryRows||'<tr><td colspan="3" style="text-align:center;color:#888">No data</td></tr>'}</tbody></table>
+    <div class="ksec"><span class="kbad">04</span><h3>Daily Entries Detail</h3></div>
+    <table>
+      <thead><tr><th style="width:44px">#</th><th>Date</th><th>Time</th><th>Employee</th><th>Project</th><th>Dept</th><th>Location</th><th>Hours</th><th>Resolution Summary</th></tr></thead>
+      <tbody>${entryRows||'<tr><td colspan="9" style="text-align:center;color:#888">No entries</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="7"><strong>GRAND TOTAL</strong></td><td style="color:#C9A84C;font-weight:700">${fmtHM(totalHrs)}</td><td>${rows.length} entries</td></tr></tfoot>
+    </table>
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+
+  const activeFilters = [reportFilterLabel(), filterENo ? `Entry #${String(filterENo).padStart(3,'0')}` : ""].filter(Boolean).join(" · ");
+  await openReportPDF("DAILY_LOG", activeFilters ? `${period} · ${activeFilters}` : period, bodyHTML);
+  toast("Daily Log PDF ready!");
+}
+window.exportDailyPDF = exportDailyPDF;
+
+async function exportDailyExcel(){
+  if(!await needLib("XLSX","Excel export")) return;
+  if(!canSeeReports()) return toast("Access denied");
+  if(typeof XLSX === 'undefined') return toast('Excel library not loaded');
+  try{
+    const {db, doc, setDoc} = window.__fb;
+    const refNo = await generateRefNo('EXCEL_DAILY');
+    const period = getPeriod();
+    const filterENo = dailyEntryNo ? Number(dailyEntryNo) : null;
+    const rows = apprFilter(applyReportFilters(visibleRows(state.daily)))
+      .filter(r => {
+        if(filterENo !== null && Number(r.entryNo||0) !== filterENo) return false;
+        return true;
+      })
+      .sort((a,b)=>{
+        const d=(a.date||"").localeCompare(b.date||"");
+        return d!==0?d:(a.entryNo||0)-(b.entryNo||0);
+      });
+
+    const wb = XLSX.utils.book_new();
+    const COLORS = {
+      navy:"03308B", gold:"C9A84C", green:"2E7D32",
+      white:"FFFFFF", bgAlt:"F0F4FF", textDark:"1A1A2E"
+    };
+    const titleSt = {font:{bold:true,sz:16,color:{rgb:COLORS.gold}},fill:{fgColor:{rgb:COLORS.navy}},alignment:{horizontal:"center"}};
+    const subSt   = {font:{italic:true,sz:10,color:{rgb:"6B7B8F"}},alignment:{horizontal:"center"}};
+    const hdSt    = {font:{bold:true,sz:10,color:{rgb:COLORS.white}},fill:{fgColor:{rgb:COLORS.navy}},alignment:{horizontal:"center"}};
+    const setC    = (ws,addr,val,st)=>{ ws[addr]={v:val,t:typeof val==='number'?'n':'s'}; if(st) ws[addr].s=st; };
+    const setM    = (ws,r)=>{ if(!ws['!merges'])ws['!merges']=[]; ws['!merges'].push(r); };
+
+    // ── SHEET 1: Summary ──
+    const ws1 = {};
+    setC(ws1,'A1',`EJAF Technology — Daily Work Log  |  Ref: ${refNo}`,titleSt);
+    setM(ws1,{s:{r:0,c:0},e:{r:0,c:6}});
+    setC(ws1,'A2',`Period: ${period}${reportFilterLabel()?' · '+reportFilterLabel():''}  |  Generated: ${new Date().toLocaleString('en-GB')}`,subSt);
+    setM(ws1,{s:{r:1,c:0},e:{r:1,c:13}});
+    setC(ws1,'A4','#',hdSt); setC(ws1,'B4','Date',hdSt); setC(ws1,'C4','Time',hdSt);
+    setC(ws1,'D4','Employee',hdSt); setC(ws1,'E4','Project',hdSt); setC(ws1,'F4','Area',hdSt);
+    setC(ws1,'G4','Site',hdSt); setC(ws1,'H4','Work Type',hdSt); setC(ws1,'I4','Status',hdSt);
+    setC(ws1,'J4','Category',hdSt); setC(ws1,'K4','Subcategory',hdSt); setC(ws1,'L4','Department',hdSt);
+    setC(ws1,'M4','Location',hdSt); setC(ws1,'N4','Hours',hdSt); setC(ws1,'O4','GPS',hdSt);
+    rows.forEach((r,i)=>{
+      const row=5+i; const alt=i%2===1;
+      const bg = alt ? COLORS.bgAlt : COLORS.white;
+      const cellSt = {font:{sz:10,color:{rgb:COLORS.textDark}},fill:{fgColor:{rgb:bg}}};
+      setC(ws1,`A${row}`,r.entryNo?Number(r.entryNo):i+1,{...cellSt,alignment:{horizontal:"center"},font:{sz:10,bold:true,color:{rgb:COLORS.navy}}});
+      setC(ws1,`B${row}`,r.date||'',cellSt);
+      setC(ws1,`C${row}`,(r.start&&r.end)?`${r.start}–${r.end}`:'',{...cellSt,font:{sz:9,color:{rgb:COLORS.textDark}}});
+      setC(ws1,`D${row}`,r.employee||'',cellSt);
+      setC(ws1,`E${row}`,r.project||'',cellSt);
+      setC(ws1,`F${row}`,r.area||'',cellSt);
+      setC(ws1,`G${row}`,r.site||'',cellSt);
+      setC(ws1,`H${row}`,r.workType||'',cellSt);
+      setC(ws1,`I${row}`,r.taskStatus||'',cellSt);
+      setC(ws1,`J${row}`,r.taskCategory||'',cellSt);
+      setC(ws1,`K${row}`,r.taskSubcategory||'',cellSt);
+      setC(ws1,`L${row}`,r.dept||'',cellSt);
+      setC(ws1,`M${row}`,r.location||'',cellSt);
+      setC(ws1,`N${row}`,fmtHM(r.duration),{...cellSt,font:{sz:10,bold:true,color:{rgb:"2E7D32"}}});
+      setC(ws1,`O${row}`, r.gpsLat ? gpsMapLink(r.gpsLat,r.gpsLng) : (r.gpsDenied?'GPS denied':''), {...cellSt,font:{sz:9,color:{rgb:r.gpsLat?"2E7D32":"C62828"}}});
+    });
+    const totRow=5+rows.length;
+    const totSt={font:{bold:true,sz:11,color:{rgb:COLORS.gold}},fill:{fgColor:{rgb:"0A1628"}}};
+    setC(ws1,`A${totRow}`,'TOTAL',totSt); setM(ws1,{s:{r:totRow-1,c:0},e:{r:totRow-1,c:12}});
+    setC(ws1,`N${totRow}`,fmtHM(rows.reduce((s,r)=>s+Number(r.duration||0),0)),totSt);
+    ws1['!ref']=`A1:O${totRow}`;
+    ws1['!cols']=[{wch:8},{wch:12},{wch:14},{wch:20},{wch:22},{wch:16},{wch:18},{wch:13},{wch:13},{wch:14},{wch:20},{wch:14},{wch:14},{wch:10},{wch:34}];
+    XLSX.utils.book_append_sheet(wb,ws1,'Daily Log');
+
+    // ── SHEET 2: Department Summary ──
+    const ws2={};
+    setC(ws2,'A1','Department Summary',titleSt); setM(ws2,{s:{r:0,c:0},e:{r:0,c:2}});
+    setC(ws2,'A3','Department',hdSt); setC(ws2,'B3','Hours',hdSt); setC(ws2,'C3','Entries',hdSt);
+    state.departments.forEach((d,i)=>{
+      const dh=rows.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
+      const dc=rows.filter(r=>r.dept===d.name).length;
+      if(!dh&&!dc) return;
+      const row=4+i;
+      setC(ws2,`A${row}`,d.name,{font:{bold:true,sz:10,color:{rgb:d.color.replace('#','')}}}); 
+      setC(ws2,`B${row}`,fmtHM(dh),{font:{sz:10,bold:true,color:{rgb:"2E7D32"}}});
+      setC(ws2,`C${row}`,dc,{font:{sz:10}});
+    });
+    ws2['!cols']=[{wch:22},{wch:12},{wch:10}];
+    XLSX.utils.book_append_sheet(wb,ws2,'By Department');
+
+    xlSave(wb,`EJAF_Daily_Log_${refNo}.xlsx`);
+    toast("Daily Log Excel exported ✓");
+  } catch(e){
+    console.error(e); toast("Excel export failed: "+e.message);
+  }
+}
+window.exportDailyExcel = exportDailyExcel;
+
+// ═══ CHARGED TO — PROJECT › CODE (v281) ═════════════════════════════════
+// The table HR costs from: overtime, travel days and per diem (IQD only) for
+// each project › code, with the people that make up each line when
+// opts.byEmp. "No code" lines are shown, never hidden, so a missing code is
+// seen before the money is worked out. Returns "" when there is nothing.
+function chargeTableHTML(ot, tr, opts){
+  const o = opts || {};
+  if(!codeColWanted([...(ot||[]), ...(tr||[])])) return "";
+  const top = chargeRows(ot, tr, {project:o.project});
+  if(!top.length) return "";
+  const kids = o.byEmp ? chargeRows(ot, tr, {project:o.project, byEmp:true}) : [];
+  const hm = h => h > 0 ? fmtHM(h) : "\u2014";
+  const dd = d => d > 0 ? fmtDays(daysNum(d)) : "\u2014";
+  const iq = v => v > 0 ? fmtMoney(v) + " IQD" : "\u2014";
+  const code = c => c ? `<strong style="color:#E65100">${escapeHtml(c)}</strong>`
+                      : `<span style="color:#C62828;font-style:italic">No code</span>`;
+  const R = "text-align:right;white-space:nowrap";
+  const G = "background:#FFF7EC;font-weight:700";
+  const E = "background:#fff;color:#555;font-size:8.5pt";
+  // v282: overtime money, for people who can open Finance, where a rate is set
+  const costOn = chargeCostOn(top);
+  const cm = x => !costOn ? "" : (x.otCost > 0 ? chargeMoneyText({[x.cur]:x.otCost}) : "\u2014");
+  const body = top.map(g => {
+    const mine = kids.filter(k => k.project === g.project && k.code === g.code);
+    // A line stays on the same page as the first person under it.
+    return `<tr${mine.length ? ' style="break-after:avoid;page-break-after:avoid"' : ""}><td style="${G}">${escapeHtml(g.project || "\u2014")} \u203a ${code(g.code)}</td>
+      <td style="${G};${R};color:#E65100">${hm(g.otHours)}</td>${costOn ? `<td style="${G};${R};color:#BF360C">${cm(g)}</td>` : ""}
+      <td style="${G};${R};color:#2e7d32">${dd(g.trDays)}</td>
+      <td style="${G};${R};color:#6A1B9A">${iq(g.perDiem)}</td></tr>`
+      + mine.map(k => `<tr><td style="${E};padding-left:24px">${escapeHtml(k.employee || "\u2014")}</td>
+      <td style="${E};${R}">${hm(k.otHours)}</td>${costOn ? `<td style="${E};${R}">${cm(k)}</td>` : ""}<td style="${E};${R}">${dd(k.trDays)}</td>
+      <td style="${E};${R}">${iq(k.perDiem)}</td></tr>`).join("");
+  }).join("");
+  const t = top.reduce((a, g) => (a.h += g.otHours, a.d += g.trDays, a.p += g.perDiem, a), {h:0, d:0, p:0});
+  const noCode = top.filter(g => !g.code).length;
+  // The note keeps to the table (and the heading to the note), so a page never
+  // ends on the heading alone. The total is the table's last row rather than a
+  // <tfoot>, which print repeats at the foot of every page the table crosses.
+  const F = "background:#0a1628;color:#C9A84C;font-weight:700;border-top:2px solid #C9A84C;-webkit-print-color-adjust:exact;print-color-adjust:exact";
+  return `<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px;break-after:avoid;page-break-after:avoid">Overtime, travel days and per diem charged to each project code.
+      A trip shared between projects is divided by its allocation.${noCode ? ` <strong style="color:#C62828">${noCode} line${noCode===1?"":"s"} without a code.</strong>` : ""}</div>
+    <table><thead><tr><th>Project \u203a Code</th><th style="text-align:right">Overtime</th>${costOn ? `<th style="text-align:right">OT cost</th>` : ""}<th style="text-align:right">Travel days</th><th style="text-align:right">Per diem</th></tr></thead>
+    <tbody>${body}
+    <tr><td style="${F}">TOTAL</td><td style="${F};${R}">${hm(t.h)}</td>${costOn ? `<td style="${F};${R}">${chargeMoneyText(chargeMoneyByCur(top), "<br>")}</td>` : ""}<td style="${F};${R}">${dd(t.d)}</td><td style="${F};${R}">${iq(t.p)}</td></tr></tbody></table>
+    ${costOn ? `<div style="font-size:7.5pt;color:#8A97A8;margin-top:2px">OT cost = hours \u00d7 the project\u2019s hourly cost \u00d7 ${(typeof otRatesDiffer === "function" && otRatesDiffer()) ? `the day\u2019s overtime rate (\u00d7${otMultFor("work")} working days \u00b7 \u00d7${otMultFor("weekend")} weekends \u00b7 \u00d7${otMultFor("holiday")} holidays)` : `the overtime multiplier (\u00d7${(typeof otMultiplier === "function") ? otMultiplier() : 1})`}, in each project\u2019s contract currency \u2014 never added across currencies.</div>` : ""}`;
+}
+// The same lines for a CSV: one row per project \u203a code \u203a employee.
+function chargeCsvLines(ot, tr, opts){
+  if(!codeColWanted([...(ot||[]), ...(tr||[])])) return [];
+  const rows = chargeRows(ot, tr, {project:(opts||{}).project, byEmp:true});
+  if(!rows.length) return [];
+  const costOn = chargeCostOn(rows);   // v282
+  const out = ["CHARGED TO \u2014 PROJECT \u203a CODE",
+    ["Project","Project Code","Employee","Overtime","OT Hours (decimal)"].concat(costOn ? ["OT Cost","OT Cost Currency"] : [], ["Travel Days","Per Diem IQD"]).map(csvEscape).join(",")];
+  rows.forEach(r => out.push([r.project || "", r.code || "(no code)", r.employee || "",
+    fmtHM(r.otHours), r.otHours ? r.otHours.toFixed(2) : 0].concat(costOn ? [r.otCost > 0 ? Math.round(r.otCost * 100) / 100 : 0, r.otCost > 0 ? r.cur : ""] : [],
+    [daysNum(r.trDays), Math.round(r.perDiem)]).map(csvEscape).join(",")));
+  return out;
+}
+window.chargeTableHTML = chargeTableHTML;
+window.chargeCsvLines = chargeCsvLines;
+
+function exportCSV(){
+  const period=getPeriod().replace(/[^a-z0-9]+/gi,"_");
+  const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().split("T")[0];   // v325: business day, not UTC
+  const lines=[];
+
+  // BOM for Excel UTF-8 support
+  lines.push("Girêk — "+getPeriod());
+  lines.push("Exported: "+new Date().toLocaleString());
+  lines.push("");
+
+  // Summary
+  const s=summary();
+  lines.push("STAFF SUMMARY");
+  lines.push(["Employee","Enterprise","Security","Ejaf","Total","Overtime","Travel Days","Per Diem IQD"].map(csvEscape).join(","));
+  s.forEach(r=>{
+    lines.push([r.emp,fmtHM(r.ent),fmtHM(r.sec),fmtHM(r.eja),fmtHM(r.total),fmtHM(r.ot),r.tDays||0,r.pd||0].map(csvEscape).join(","));
+  });
+  lines.push("");
+
+  // Daily Log
+  const dailyRows=applyReportFilters(isHR()?state.daily:state.daily.filter(r=>r.employee===state.profile.employeeName));
+  lines.push("DAILY WORK LOG");
+  lines.push(["Date","Employee","Project","Project Code","Area","Site","Work Type","Status","Category","Subcategory","Department","Start","End","Duration","Notes"].map(csvEscape).join(","));
+  dailyRows.forEach(r=>{
+    lines.push([r.date,r.employee,r.project,r.projectCode||"",r.area||"",r.site||"",r.workType||"",r.taskStatus||"",r.taskCategory||"",r.taskSubcategory||"",r.dept,r.start,r.end,fmtHM(r.duration),r.notes||""].map(csvEscape).join(","));
+  });
+  lines.push("");
+
+  // Overtime
+  const otRows=applyReportFilters(isHR()?state.overtime:state.overtime.filter(r=>r.employee===state.profile.employeeName));
+  lines.push("OVERTIME LOG");
+  lines.push(["Date","Day","Employee","Start","End","Hours","Project","Project Code","Department","Location","Notes"].map(csvEscape).join(","));
+  otRows.forEach(r=>{
+    lines.push([r.date,otDayText(r)||r.day||"",r.employee,r.start||"",r.end||"",fmtHM(r.hours),r.project||"",recCodeText(r),r.dept||"",r.location||"",r.notes||""].map(csvEscape).join(","));
+  });
+  lines.push("");
+
+  // Travel
+  const trRows=applyReportFilters(isHR()?state.travel:state.travel.filter(r=>r.employee===state.profile.employeeName));
+  lines.push("TRAVEL LOG");
+  lines.push(["Date","Employee","Days","Project","Project Code","Department","Location","Per Diem IQD","Per Diem Status","Notes"].map(csvEscape).join(","));
+  trRows.forEach(r=>{
+    lines.push([r.date,r.employee,r.days,r.project||"",recCodeText(r),r.dept||"",r.location||"",r.perDiem||0,(r.perDiemStatus||"received")==="received"?"Received":"Not Received",r.notes||""].map(csvEscape).join(","));
+  });
+
+  // v281: what each project code carries, for costing
+  const _chg = chargeCsvLines(otRows, trRows, {project:state.globalProjectFilter||""});
+  if(_chg.length){ lines.push(""); _chg.forEach(l=>lines.push(l)); }
+
+  // UTF-8 BOM so Excel recognizes Arabic and special chars
+  const content="\uFEFF"+lines.join("\n");
+  downloadFile(`OpsDeptTrack_${period}_${today}.csv`, content, "text/csv;charset=utf-8");
+  toast("Excel CSV downloaded ✓");
+}
+
+async function exportPDF(){
+  const period=getPeriod();
+  const s=summary();
+  const tot=k=>s.reduce((a,b)=>a+b[k],0);
+  const emps = s.map(x=>x.emp);   // v287: the summary's people — the roster plus everyone with entries
+  // v282: each table filtered once, grouped by person (was: once per person, per section)
+  const _gO = rowsByEmployee(applyReportFilters(state.overtime));
+  const _gT = rowsByEmployee(applyReportFilters(state.travel));
+  const _gL = rowsByEmployee(applyReportFilters(state.leaves,"from"));
+  const totalLeaveDays=s.reduce((a,b)=>a+(b.leaveDays||0),0);
+  const depts=state.departments;
+
+  // KPI Cards
+  const kpiCards=`<div class="kr">
+    <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tot("total"))}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>
+    <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(tot("ot"))}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>
+    <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(tot("tDays"))}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>
+    <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(tot("pd"))}</div><div class="ks">IQD total</div></div>
+    <div class="kc krd"><div class="kl">Leave Days</div><div class="kv">${fmtDays(totalLeaveDays)}</div><div class="ks">${applyReportFilters(state.leaves,"from").length} entries</div></div>
+  </div>`;
+
+  // Summary Table
+  const deptHeaders=depts.map(d=>`<th>${escapeHtml(d.name.slice(0,10))}</th>`).join('');
+  const summaryRows=s.map(r=>`<tr>
+    <td><strong style="color:#03308B">${employeeBadge(r.emp)}</strong></td>
+    ${depts.map(d=>`<td style="color:${d.color};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join('')}
+    <td><strong>${fmtHM(r.total)}</strong></td>
+    <td style="color:#E65100;font-weight:600">${fmtHM(r.ot)}</td>
+    <td style="color:#2e7d32;font-weight:600">${r.tDays||0}</td>
+    <td style="color:#6A1B9A;font-weight:600">${fmtMoney(r.pd)}</td>
+    <td style="color:#C62828;font-weight:600">${(Number(r.leaveDays)||0).toFixed(2)}</td>
+  </tr>`).join('');
+  const grandRow=!isEmployee()?`<tr class="grand">
+    <td>GRAND TOTAL</td>
+    ${depts.map(d=>`<td>${fmtHM(s.reduce((acc,r)=>acc+(r.byDept[d.name]||0),0))}</td>`).join('')}
+    <td>${fmtHM(tot("total"))}</td><td>${fmtHM(tot("ot"))}</td>
+    <td>${tot("tDays")}</td><td>${fmtMoney(tot("pd"))}</td><td>${fmtDays(totalLeaveDays)}</td>
+  </tr>`:'';
+
+  // Leave type summary cards
+  const leaveTypeSummary=LEAVE_TYPES.map(lt=>{
+    const t=s.reduce((sum,r)=>sum+(r.leaveBreakdown?.[lt.id]||0),0);
+    if(!t)return '';
+    return `<div class="kc" style="border-left-color:${lt.color};flex:0 0 auto;min-width:100px;padding:10px">
+      <div class="kl">${lt.label}</div><div class="kv" style="color:${lt.color};font-size:16px">${fmtDays(t)}</div><div class="ks">days</div></div>`;
+  }).filter(Boolean).join('');
+
+  // Leave blocks
+  const lvBlocks=emps.map(emp=>{
+    const my=(_gL[emp]||[]);
+    if(!my.length)return '';
+    const sub=my.reduce((a,r)=>a+Number(r.days||0),0);
+    return `<div class="emp-block lv">
+      <div class="emp-head"><span>📅 ${employeeBadge(emp)}</span><span class="emp-head-tag">${my.length} leaves</span></div>
+      <table><thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Notes</th></tr></thead>
+      <tbody>${my.slice().sort((a,b)=>(b.from||"").localeCompare(a.from||"")).map(r=>{
+        const lt=leaveTypeInfo(r.type);
+        return `<tr><td><span class="lv-badge" style="background:${lt.color}22;color:${lt.color}">${lt.label}</span></td>
+          <td>${escapeHtml(r.from||'')}</td><td>${escapeHtml(r.to||'')}</td>
+          <td><strong style="color:${lt.color}">${fmtDays(r.days||0)}</strong></td>
+          <td style="color:#888;font-size:9px">${escapeHtml(r.notes||'—')}</td></tr>`;
+      }).join('')}</tbody></table>
+      <div class="emp-sub"><span>Subtotal</span><span>${fmtDays(sub)} days</span></div>
+    </div>`;
+  }).join('');
+
+  // v281: one decision for every block, so all employees' tables match
+  const _otCodeCol = codeColWanted(applyReportFilters(state.overtime));
+  const _trCodeCol = codeColWanted(applyReportFilters(state.travel));
+  // OT blocks
+  const otBlocks=emps.map(emp=>{
+    const my=(_gO[emp]||[]);
+    if(!my.length&&!isEmployee())return '';
+    const sub=my.reduce((a,r)=>a+Number(r.hours||0),0);
+    return `<div class="emp-block ot">
+      <div class="emp-head"><span>▶ ${employeeBadge(emp)}</span><span class="emp-head-tag">${my.length} entries</span></div>
+      ${!my.length?`<div class="empty">No overtime</div>`:`<table><thead><tr><th>Date</th><th>Time</th><th>Day</th><th>Hours</th><th>Project</th>${_otCodeCol?'<th>Project Code</th>':''}<th>Location</th><th>Notes</th></tr></thead>
+      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td style="font-size:10px;color:#555;white-space:nowrap">${r.start&&r.end?`${r.start}–${r.end}`:'—'}</td><td>${escapeHtml(otDayText(r)||r.day||'')}</td><td style="color:#E65100;font-weight:700">${fmtHM(r.hours)}</td><td>${escapeHtml(r.project||'—')}</td>${_otCodeCol?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(r)||'—')}</td>`:''}<td>${escapeHtml(r.location||'—')}</td><td style="font-size:10px;color:#555">${escapeHtml(r.notes||'—')}</td></tr>`).join('')}</tbody></table>`}
+      <div class="emp-sub"><span>Subtotal</span><span>${fmtHM(sub)}</span></div>
+    </div>`;
+  }).filter(Boolean).join('');
+
+  // Travel blocks
+  const trBlocks=emps.map(emp=>{
+    const my=(_gT[emp]||[]);
+    if(!my.length&&!isEmployee())return '';
+    const sd=my.reduce((a,r)=>a+Number(r.days||0),0);
+    const sp=my.reduce((a,r)=>a+Number(r.perDiem||0),0);
+    const pb=perDiemBreakdown(my);
+    return `<div class="emp-block tr">
+      <div class="emp-head"><span>▶ ${employeeBadge(emp)}</span><span class="emp-head-tag">${my.length} trips</span></div>
+      ${!my.length?`<div class="empty">No travel</div>`:`<table><thead><tr><th>From</th><th>To</th><th>Days</th><th>Project</th>${_trCodeCol?'<th>Project Code</th>':''}<th>Location</th><th>Per Diem</th><th>Status</th></tr></thead>
+      <tbody>${my.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:#9AA7B8">—</span>';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||'—')}</td>${_trCodeCol?`<td style="color:#E65100;font-weight:700">${escapeHtml(recCodeText(r)||'—')}</td>`:''}<td>${escapeHtml(r.location||'—')}</td><td style="color:#6A1B9A;font-weight:700">${fmtMoney(r.perDiem)}</td><td style="font-weight:700;color:${(r.perDiemStatus||'received')==='received'?'#2E7D32':'#C62828'}">${(r.perDiemStatus||'received')==='received'?'✅ Received':'❌ Not Received'}</td></tr>`).join('')}</tbody></table>`}
+      <div class="emp-sub"><span>Subtotal</span><span>${sd} days · ${fmtMoney(sp)} IQD</span></div>
+      ${pb.total>0?`<div class="emp-sub" style="background:#F1F8F1;color:#1B5E20"><span>\u2713 Received</span><span>${fmtMoney(pb.received)} IQD \u00b7 ${pb.receivedTrips} trip${pb.receivedTrips===1?"":"s"}</span></div>
+      <div class="emp-sub" style="background:${pb.pending>0?"#FDECEA":"#F5F5F5"};color:${pb.pending>0?"#B71C1C":"#777"}"><span>\u23F3 Not received</span><span>${fmtMoney(pb.pending)} IQD \u00b7 ${pb.pendingTrips} trip${pb.pendingTrips===1?"":"s"}</span></div>`:""}
+    </div>`;
+  }).filter(Boolean).join('');
+  // The figure a manager actually settles: what the company owes across the
+  // whole team, set apart from what it has already paid.
+  const _pdTeam = perDiemBreakdown(emps.flatMap(emp=>(_gT[emp]||[])));
+  const trGrand = (_pdTeam.total>0 && emps.length>1) ? `<div class="emp-block tr" style="border-color:#1B3A6B">
+      <div class="emp-head" style="background:#1B3A6B"><span>GRAND TOTAL \u2014 all employees</span><span class="emp-head-tag">per diem</span></div>
+      <div class="emp-sub"><span>Per diem total</span><span>${fmtMoney(_pdTeam.total)} IQD</span></div>
+      <div class="emp-sub" style="background:#F1F8F1;color:#1B5E20"><span>\u2713 Received</span><span>${fmtMoney(_pdTeam.received)} IQD \u00b7 ${_pdTeam.receivedTrips} trips</span></div>
+      <div class="emp-sub" style="background:${_pdTeam.pending>0?"#FDECEA":"#F5F5F5"};color:${_pdTeam.pending>0?"#B71C1C":"#777"}"><span>\u23F3 Not received</span><span>${fmtMoney(_pdTeam.pending)} IQD \u00b7 ${_pdTeam.pendingTrips} trips</span></div>
+    </div>` : "";
+
+  const sn=state.leaves.length>0;
+  // v282: two small charts under the KPIs \u2014 where the hours went, and how
+  // overtime moved across the period. The tables below keep every number.
+  const _empSet = new Set(emps);
+  const _hrCharts = rptChartRow([
+    rptProjectHoursBox(apprFilter(applyReportFilters(state.daily)).filter(r=>_empSet.has(r.employee)), "duration", "Hours by project"),   // same rows as Total Hours
+    rptOverTimeBox(applyReportFilters(state.overtime).filter(r=>_empSet.has(r.employee)), "hours", "Overtime", DATA_COLORS.ot, getPeriodFrom(), getPeriodTo())
+  ]);
+  // v281: the same rows the blocks above list, charged to project \u203a code
+  const _chargeHTML = chargeTableHTML(
+    emps.flatMap(emp=>(_gO[emp]||[])),
+    emps.flatMap(emp=>(_gT[emp]||[])),
+    {byEmp:true, project:state.globalProjectFilter||""});
+  const bodyHTML=`
+    <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
+      📄 In the print dialog, choose <strong>"Save as PDF"</strong>
+      <br><br><button onclick="window.print()" style="background:#03308B;color:#C9A84C;border:none;padding:10px 24px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px">🖨️ Print / Save as PDF</button>
+      <button onclick="window.close()" style="background:#888;color:white;border:none;padding:10px 20px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;margin-left:6px">Close</button>
+    </div>
+    <div class="ksec"><span class="kbad">01</span><h3>Executive Summary</h3></div>
+    ${kpiCards}
+    ${_hrCharts}
+    <div class="ksec"><span class="kbad">02</span><h3>Staff Work Summary</h3></div>
+    <table><thead><tr><th>Employee</th>${deptHeaders}<th>Total</th><th>OT</th><th>Travel</th><th>Per Diem</th><th>Leave</th></tr></thead>
+    <tbody>${summaryRows}</tbody><tfoot>${grandRow}</tfoot></table>
+    ${(()=>{ const _ec = empChangeHTML(empChangeRows(emps), false);   // v287
+      return _ec ? `<div style="font-size:10pt;font-weight:700;color:#03308B;margin:12px 0 2px">Employment changes in this period</div>
+      <div style="font-size:8.5pt;color:#6B7B8F;margin:0 0 4px">Each part counts only the entries dated inside it.</div>${_ec}` : ""; })()}
+    ${sn?`<div class="ksec"><span class="kbad">03</span><h3>Employee Leaves</h3></div>
+    ${leaveTypeSummary?`<div class="kr" style="flex-wrap:wrap">${leaveTypeSummary}</div>`:''}
+    ${lvBlocks}`:''}
+    <div class="ksec"><span class="kbad">${sn?'04':'03'}</span><h3>Overtime by Employee</h3></div>
+    ${(()=>{ const _bd=otByDayRows(emps, _gO); return _bd.rows.length&&(_bd.tot.weekend||_bd.tot.holiday||otMultFor("work")!==1)
+      ? `<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px">By kind of day${(otRatesDiffer()||otMultFor("work")!==1)?" \u2014 paid hours = each hour \u00d7 its day\u2019s rate":""}.</div>${otByDayTableHTML(_bd,false)}` : ""; })()}
+    ${otBlocks||'<div class="empty">No overtime entries</div>'}
+    <div class="ksec"><span class="kbad">${sn?'05':'04'}</span><h3>Travel by Employee</h3></div>
+    ${trBlocks||'<div class="empty">No travel entries</div>'}
+    ${trGrand}
+    ${_chargeHTML?`<div class="ksec"><span class="kbad">${sn?'06':'05'}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
+    ${_chargeHTML}`:''}
+    ${typeof evPdfBlock==="function" ? evPdfBlock(emps) : ""}
+    ${reportSignoffHTML()}
+    <script>setTimeout(()=>window.print(),500)<\/script>`;
+
+  await openReportPDF("HR_REPORT", period, bodyHTML);
+  toast("PDF export ready!");
+}
+
+window.exportCSV=exportCSV;
+window.exportPDF=exportPDF;
+
+// Returns the employees who should appear after applying the global
+// employee + branch + staff-department filters (hides non-matching ones entirely).
+
+// ═══ TABLES INSIDE TEXT FIELDS (v201) ═══════════════════════════════════
+// An incident description is often a set of readings, not a paragraph: four
+// cameras and their status, three fuses and their ratings, a before/after
+// measurement. Forcing that into prose loses the shape of the information, and
+// the report then reads as an apology rather than a record.
+//
+// The syntax is whatever a spreadsheet already produces. Copying cells out of
+// Excel puts TAB-separated rows on the clipboard, so pasting them here simply
+// works; typing pipes by hand works too. No editor, no toolbar, no new data
+// model — the field stays plain text, so nothing that already reads it breaks.
+//
+//   Camera      | Location | Status
+//   ------------|----------|--------
+//   CAM-01      | Lobby    | Offline
+//   CAM-02      | Car park | OK
+//
+// A line is part of a table when it contains a tab or a pipe; a run of such
+// lines becomes one table. Everything else is left exactly as it was.
+// A pasted cell may itself contain a newline; Excel then wraps that cell in
+// double quotes. Splitting the paste on "\n" tears such a row apart, so rows
+// are separated here with the quoting respected. Two rows of the equipment
+// report we tested against did exactly this.
+function _rtRows(txt){
+  const s=String(txt==null?"":txt);
+  const rows=[]; let cur="", q=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(ch==='"'){
+      if(q && s[i+1]==='"'){ cur+='"'; i++; }   // an escaped quote inside a cell
+      else q=!q;
+      cur+=ch; continue;
+    }
+    if(!q && (ch==="\n" || (ch==="\r" && s[i+1]!=="\n"))){ rows.push(cur); cur=""; continue; }
+    if(!q && ch==="\r"){ continue; }
+    cur+=ch;
+  }
+  rows.push(cur);
+  // An UNTERMINATED quote means this text was not written by the escaper \u2014
+  // most often a stray inch mark (3.5" drive) or a typed quotation. Honouring
+  // it would join every line up to the next quote into one impossible row, so
+  // the quote is treated as ordinary punctuation and the text is split plainly.
+  if(q) return s.split(/\r\n|\r|\n/);
+  return rows;
+}
+// Strip the wrapping quotes Excel adds, and turn the doubled quotes back.
+function _rtClean(v){
+  let s=String(v==null?"":v).trim();
+  if(s.length>1 && s[0]==='"' && s[s.length-1]==='"') s=s.slice(1,-1).replace(/""/g,'"');
+  return s.trim();
+}
+function _rtSplitRow(line){
+  // Tabs win: an Excel paste can legitimately contain a pipe INSIDE a cell,
+  // but never a tab, so choosing tabs first keeps pasted data intact.
+  if(line.indexOf("\t")>=0) return line.split("\t").map(_rtClean);
+  let s=line.trim();
+  if(s.startsWith("|")) s=s.slice(1);
+  if(s.endsWith("|"))   s=s.slice(0,-1);
+  return s.split("|").map(_rtClean);
+}
+function _rtIsRow(line){
+  return line.indexOf("\t")>=0 || (line.indexOf("|")>=0 && line.trim().length>1);
+}
+// A separator row (---|---) marks the line above as the header, the way it does
+// in every markdown dialect people already know.
+function _rtIsSep(line){
+  const c=_rtSplitRow(line);
+  return c.length>1 && c.every(x=>/^:?-{2,}:?$/.test(x));
+}
+function textHasTable(txt){
+  const lines=_rtRows(txt);
+  let run=0;
+  for(const l of lines){
+    if(_rtIsRow(l)){ run++; if(run>=2) return true; }
+    else run=0;
+  }
+  return false;
+}
+
+
+// A cell whose whole text is a known status word is tinted. Matching only on
+// the ENTIRE cell is deliberate: a description that merely mentions "damaged"
+// must not light up, or the colour stops meaning anything.
+const RT_STATUS = [
+  {re:/^(intact|ok|pass|passed|good|working|operational|healthy|no damage|\u0633\u0644\u064a\u0645|\u064a\u0639\u0645\u0644)$/i,
+   bg:"#E8F5E9", fg:"#2E7D32"},
+  {re:/^(partially damaged|partial|minor damage|degraded|needs? (?:service|cleaning|repair)|warning|attention|\u062c\u0632\u0626\u064a|\u062a\u0644\u0641 \u062c\u0632\u0626\u064a)$/i,
+   bg:"#FFF8E1", fg:"#8F6E22"},
+  {re:/^(totally damaged|total|destroyed|damaged|fail|failed|faulty|not working|offline|dead|replace|\u062a\u0627\u0644\u0641|\u0645\u062a\u0636\u0631\u0631|\u0644\u0627 \u064a\u0639\u0645\u0644)$/i,
+   bg:"#FDECEA", fg:"#C62828"},
+  {re:/^(needs? replacement|to be replaced|pending|n\/a|not checked|unknown|\u0642\u064a\u062f \u0627\u0644\u0641\u062d\u0635)$/i,
+   bg:"#ECEFF1", fg:"#546E7A"},
+];
+function _rtStatus(v){
+  const s=String(v==null?"":v).trim();
+  if(!s || s.length>28) return null;
+  for(const x of RT_STATUS){ if(x.re.test(s)) return x; }
+  return null;
+}
+
+
+// Join continuation lines back onto the row they belong to. A line is a
+// continuation when it carries fewer separators than the table's width — an
+// unquoted cell that wrapped. Merging by structure rather than by guessing at
+// the text is what keeps quantities attached to their items.
+// Excel does not always quote a cell that contains a line break. When it does
+// not, the wrapped part arrives as its own line and the row is torn in two —
+// which is how a quantity ended up detached from its item.
+//
+// I tried to repair those rows automatically and could not do it safely. The
+// fragment carries no reliable trace of which column it came from: in one
+// paste the continuation of a DESCRIPTION arrives in column 1, in another the
+// quantity does. Every rule I tested fixed one shape and corrupted another,
+// and a table that silently moves a quantity into the wrong column is far more
+// dangerous than one that looks untidy — nobody checks a number that looks
+// plausible.
+//
+// So this does not guess. It DETECTS the damage and reports it, leaving the
+// data exactly as pasted, with one instruction that removes the cause: turn
+// wrapping off in Excel before copying, and every cell arrives on one line.
+function _rtBrokenRows(rows){
+  if(rows.length<3) return 0;
+  const sepOf=(l)=> l.indexOf("\t")>=0 ? "\t" : "|";
+  const cellsOf=(l)=> l.split(sepOf(l));
+  // A separator line is punctuation, not a row, and must never be judged.
+  const body=rows.slice(1).filter(l=>!_rtIsSep(l));
+  const numbered=body.filter(l=>/^\s*\d{1,4}\s*$/.test(cellsOf(l)[0]||"")).length;
+  if(numbered<2) return 0;               // not a numbered list: nothing to judge
+  // Among a numbered list, a line NOT starting with a number is a torn row.
+  return body.filter(l=>{
+    const a=String(cellsOf(l)[0]||"").trim();
+    return a!=="" && !/^\d{1,4}$/.test(a);
+  }).length;
+}
+function _rtStitch(rows){ return rows; }   // kept as the seam for a future fix
+
+// Render for a REPORT: bordered, printable, matching the document style.
+function textWithTablesHTML(txt, opts){
+  opts=opts||{};
+  // A field written in the rich editor carries its own structure (v275).
+  if(typeof rteIsRich==="function" && rteIsRich(txt)) return rteDocHTML(txt, opts);
+  const src=String(txt==null?"":txt);
+  if(!src.trim()) return opts.dash===false ? "" : "\u2014";
+  const lines=_rtRows(src);
+  const out=[];
+  let buf=[];
+
+  const flushText=()=>{
+    if(!buf.length) return;
+    const body=buf.join("\n").replace(/\n{3,}/g,"\n\n");
+    if(body.trim()) out.push(`<div style="white-space:pre-wrap">${escapeHtml(body)}</div>`);
+    buf=[];
+  };
+  const flushTable=(rawRows)=>{
+    if(!rawRows.length) return;
+    const rows=_rtStitch(rawRows);
+    if(!rows.length) return;
+    // Header detection: an explicit separator, otherwise assume the first row
+    // labels the columns — which is what a spreadsheet paste almost always is.
+    let head=null, body=rows;
+    if(rows.length>1 && _rtIsSep(rows[1])){ head=_rtSplitRow(rows[0]); body=rows.slice(2); }
+    else if(rows.length>1){ head=_rtSplitRow(rows[0]); body=rows.slice(1); }
+    const cols=Math.max(head?head.length:0, ...body.map(r=>_rtSplitRow(r).length));
+    const TH='padding:5px 8px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left;font-size:10px;font-weight:700';
+    const TD='padding:5px 8px;border:1px solid #D6E4F0;font-size:10.5px;vertical-align:top';
+    // Track the previous row so a repeated group label (System, Area, Zone…)
+    // can be shown once instead of forty-five times. A wall of repetition is
+    // what makes a long equipment list unreadable on paper.
+    let prev=[];
+    const cell=(v,i,rowCells)=>{
+      const s=String(v==null?"":v);
+      const st=_rtStatus(s);
+      if(st) return `<td style="${TD};background:${st.bg};color:${st.fg};font-weight:700;text-align:center;white-space:nowrap">${escapeHtml(s)}</td>`;
+      // Numbers right-align: a column of readings is unreadable ragged.
+      const num=/^-?[\d.,]+\s*[%a-zA-Z\u00b0\u03a9]*$/.test(s.trim()) && /\d/.test(s);
+      // Repeated values are printed IN FULL. Folding them into a ditto mark was
+      // a readability idea that does not survive contact with a real document:
+      // an equipment schedule is read row by row, rows get quoted in isolation,
+      // and a page break can separate a mark from the value it stands for. If a
+      // row says "Access Control System" in Excel, it says so here too.
+      return `<td style="${TD}${num?';text-align:right;font-variant-numeric:tabular-nums':''}">${escapeHtml(s).replace(/\n/g,"<br>")}</td>`;
+    };
+    const pad=(arr)=>{ const a=arr.slice(); while(a.length<cols) a.push(""); return a; };
+    out.push(`<table style="border-collapse:collapse;width:100%;margin:8px 0">
+      ${head?`<thead><tr>${pad(head).map(h=>`<th style="${TH}">${escapeHtml(String(h))}</th>`).join("")}</tr></thead>`:""}
+      <tbody>${body.map((r,ri)=>{
+        const cells=pad(_rtSplitRow(r));
+        const html=`<tr style="${ri%2?'background:#FAFCFE':''}">${cells.map((v,ci)=>cell(v,ci,cells)).join("")}</tr>`;
+        prev=cells;
+        return html;
+      }).join("")}</tbody>
+    </table>`);
+  };
+
+  let run=[];
+  for(const l of lines){
+    if(_rtIsRow(l)){ run.push(l); continue; }
+    if(run.length>=2){ flushText(); flushTable(run); }
+    else if(run.length===1){ buf.push(run[0]); }
+    run=[];
+    buf.push(l);
+  }
+  if(run.length>=2){ flushText(); flushTable(run); }
+  else if(run.length===1){ buf.push(run[0]); }
+  flushText();
+  return out.join("");
+}
+Object.assign(window,{textHasTable, textWithTablesHTML});
+
+// A live preview under the field. Without it, someone typing pipes has no idea
+// whether the app understood them until the PDF is generated — and by then the
+// mistake is in a document that has been sent.
+function tablePreviewHTML(txt, id){
+  if(!textHasTable(txt)) return "";
+  // Warn HERE, in the form, where it can still be corrected \u2014 not after the
+  // PDF has been produced and sent.
+  let broken=0;
+  try{ broken=_rtBrokenRows(_rtRows(txt)); }catch(e){}
+  return `<div class="tbl-prev" id="${escapeHtml(id||"")}">
+    <div class="tbl-prev-h">\u{1F4CA} This will print as a table</div>
+    ${broken?`<div class="tbl-warn">\u26a0 ${broken} row${broken>1?"s":""} arrived split across two lines, so some values are on their own row below their item.<br>
+      <strong>Fix it in one step:</strong> in Excel select the cells \u2192 Home \u2192 <em>Wrap Text</em> (turn it OFF) \u2192 copy again. Every cell then arrives on a single line.</div>`:""}
+    <div class="tbl-prev-b">${textWithTablesHTML(txt)}</div>
+  </div>`;
+}
+// Drop a starter grid into a field so nobody has to remember the syntax.
+window.tblInsert = function(setterPath, rows, cols){
+  const r=Math.max(2, Number(rows)||3), c=Math.max(2, Number(cols)||3);
+  const head=Array.from({length:c},(_,i)=>"Column "+(i+1)).join(" | ");
+  const sep =Array.from({length:c},()=>"---").join(" | ");
+  const body=Array.from({length:r},()=>Array.from({length:c},()=>" ").join("|")).join("\n");
+  const block=`\n${head}\n${sep}\n${body}\n`;
+  try{
+    // setterPath is a dotted path like "incForm.description" — resolved rather
+    // than eval'd so a field name can never become executable.
+    const parts=String(setterPath||"").split(".");
+    let obj=window;
+    for(let i=0;i<parts.length-1;i++) obj=obj[parts[i]];
+    const key=parts[parts.length-1];
+    if(!obj) return;
+    obj[key]=String(obj[key]||"")+block;
+    render();
+    toast("Table added \u2014 fill in the cells, or paste from Excel");
+  }catch(e){}
+};
+// The control that sits under a field.
+function tableToolbar(setterPath){
+  return `<div class="tbl-tools">
+    <label class="btn btn-sm btn-secondary" style="cursor:pointer;margin:0">
+      \u{1F4D7} Import file
+      <input type="file" accept=".xlsx,.xlsm,.xls,.csv,.docx" style="display:none"
+             onchange="xlImportOpen(this,${jsArg(setterPath)})">
+    </label>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="tblInsert(${jsArg(setterPath)},3,3)">\u{1F4CA} Blank table</button>
+    ${(typeof importCanUndo==="function" && importCanUndo(setterPath))
+      ? `<button type="button" class="btn btn-sm btn-secondary" onclick="importUndo(${jsArg(setterPath)})" title="Put back what was in this field before the last import">\u21A9\uFE0F Undo import</button>`
+      : ""}
+    <span class="tbl-hint">Excel and CSV keep every cell exactly where it is \u2014 safer than pasting, which can split a wrapped cell across two rows.
+      Word (.docx) brings across the wording, its line breaks, lists and tables; colours and fonts do not transfer, because this is a text field. A table imported here is still printed as a table in the finished report.
+      <b>Importing replaces the previous import</b> \u2014 bringing the same file in twice will not leave two copies.</span>
+  </div>`;
+}
+Object.assign(window,{tablePreviewHTML, tableToolbar});
+
+// ═══ NARRATIVE FIELDS (v275) ═══════════════════════════════════════════
+// Every description-type field in every report goes through here. It is the
+// rich editor (21-rte.js); should that module ever fail to load, the plain
+// box it replaced is drawn instead, so a report can always still be written.
+function narrField(path, opts){
+  if(typeof rteField === "function") return rteField(path, opts);
+  opts = opts || {};
+  const f = _resolveField(path);
+  const v = f ? (f.obj[f.key] || "") : "";
+  const bind = "window" + String(path).split(".").filter(x => /^[A-Za-z_$][\w$]*$|^\d+$/.test(x))
+    .map(x => /^\d+$/.test(x) ? "[" + x + "]" : "." + x).join("");
+  return `<textarea rows="4" oninput="${bind}=this.value${opts.dirty ? ";srMarkDirty()" : ""}" placeholder="${escapeHtml(opts.ph || "")}" style="width:100%;margin-top:8px">${escapeHtml(typeof rteText === "function" ? rteText(v) : v)}</textarea>`;
+}
+Object.assign(window,{narrField});
+
+// ═══ IMPORT A SHEET DIRECTLY (v204) ═════════════════════════════════════
+// Pasting is guesswork: the clipboard flattens a spreadsheet into text and a
+// wrapped cell becomes indistinguishable from a new row. Reading the .xlsx
+// itself removes the guessing entirely — the file states which cell holds
+// which value, so a description containing five line breaks is still one cell,
+// and a quantity can never land in the wrong column.
+//
+// Merged cells are honoured too: a title merged across eight columns arrives
+// as a title, not as a value in column A with seven blanks after it.
+window._xlPick = window._xlPick || null;   // {rows, name, sheets, sheet, target}
+
+// ═══ WHERE AN IMPORT LANDS (v250) ════════════════════════════════════
+// Importing used to APPEND. Import the same sheet twice — which is what anyone
+// does after fixing a typo in the source file — and the report ended up with
+// both copies, one under the other, with nothing to say which was current.
+//
+// An import now REPLACES what the previous import put there. Where the earlier
+// block is still present untouched it is swapped in place, so a paragraph the
+// person typed above or below it survives; where it has been edited beyond
+// recognition the field is replaced outright, because a second copy of the
+// same table is never the intent. The previous contents are kept for one
+// undo, which the toolbar offers until the next import.
+const _lastImport = Object.create(null);   // target path -> what the importer wrote
+const _importUndo = Object.create(null);   // target path -> what was there before
+
+// Dotted path -> {obj,key}. Resolved, never eval'd, so a field name can never
+// become executable.
+function _resolveField(targetPath){
+  const parts = String(targetPath||"").split(".");
+  if(!parts.length || !parts[0]) return null;
+  let obj = window;
+  for(let i=0;i<parts.length-1;i++){ obj = obj && obj[parts[i]]; }
+  const key = parts[parts.length-1];
+  return (obj && key) ? {obj, key} : null;
+}
+
+function _importInto(targetPath, text, html){
+  const f = _resolveField(targetPath);
+  if(!f) return false;
+  // A rich field (v275) takes the import as formatted HTML in its own block,
+  // replacing the previous import's block; plain fields keep the rule below.
+  if(typeof rteIsRichTarget==="function" && rteIsRichTarget(targetPath, f.obj[f.key])){
+    const was   = String(f.obj[f.key] || "");
+    const block = (html != null) ? String(html) : rteFromPlain(text);
+    _importUndo[targetPath] = was;
+    _lastImport[targetPath] = block;
+    f.obj[f.key] = rteMergeImport(was, block);
+    return true;
+  }
+  const cur  = String(f.obj[f.key] || "");
+  const prev = _lastImport[targetPath];
+  let next;
+  const at = prev ? cur.indexOf(prev) : -1;
+  if(prev && at >= 0){
+    next = cur.slice(0, at) + text + cur.slice(at + prev.length);
+  }else{
+    next = text;
+  }
+  _importUndo[targetPath] = cur;
+  _lastImport[targetPath] = text;
+  f.obj[f.key] = next;
+  return true;
+}
+
+window.importCanUndo = function(targetPath){
+  return Object.prototype.hasOwnProperty.call(_importUndo, String(targetPath||""));
+};
+window.importUndo = function(targetPath){
+  const key = String(targetPath||"");
+  const f = _resolveField(key);
+  if(!f || !Object.prototype.hasOwnProperty.call(_importUndo, key)) return;
+  f.obj[f.key] = _importUndo[key];
+  delete _importUndo[key];
+  delete _lastImport[key];
+  render();
+  if(typeof rteAfterImport==="function") rteAfterImport(key);
+  toast("Import undone \u2713");
+};
+Object.assign(window,{_resolveField, _importInto});
+
+// Convert a worksheet into a rectangular array, expanding merges so the shape
+// on screen matches the shape in Excel.
+// ═══ SHARED REPORT PRINTING (v260) ═══════════════════════════════════
+// Six generators had each grown their own copy of the same four helpers, so a
+// rule agreed once had to be applied six times — and until now the "leave
+// blank items out" rule reached only two of them. These are the single copy.
+//
+// This is deliberately NOT a rewrite of the generators. Each keeps its own
+// structure, its own headings and its own document; they simply stop carrying
+// private duplicates of the same printing logic. Unifying the generators
+// themselves would put six working reports at risk to save markup, and that is
+// a trade worth refusing.
+const RPT_DASH = "\u2014";
+
+// The one definition of "there is nothing here". A lone dash or hyphen counts
+// as empty, because that is what a person types when they mean "not applicable".
+function rptFilled(v){
+  if(v == null) return false;
+  // A rich field can be markup with no words in it; that is still empty.
+  if(typeof rteIsRich==="function" && rteIsRich(v)) return rteHasContent(v);
+  const s = String(v).trim();
+  return s !== "" && s !== RPT_DASH && s !== "-" && s !== "--";
+}
+
+// A label/value row that removes ITSELF when there is no value.
+function rptRow(label, value, opts){
+  if(!rptFilled(value)) return "";
+  const o = opts || {};
+  const style = o.color ? `color:${o.color};font-weight:600` : "";
+  const val = o.raw ? value : escapeHtml(String(value));
+  return `<tr><td style="border:1px solid #ccc;padding:5px 8px;background:#F7F7F7;font-weight:600;width:${o.labelWidth||"34%"}">${escapeHtml(String(label))}</td><td style="border:1px solid #ccc;padding:5px 8px;${style}">${val}</td></tr>`;
+}
+
+// A table that disappears when every row inside it removed itself.
+function rptTable(rows){
+  return String(rows||"").trim()
+    ? `<table style="border-collapse:collapse;width:100%;font-size:11px">${rows}</table>` : "";
+}
+
+// A heading printed only when it has something under it. `head` is the
+// generator's own heading builder, so each report keeps its own look.
+function rptSect(head, title, inner){
+  return String(inner||"").trim() ? head(title) + inner : "";
+}
+
+// A grid that drops any column left empty by EVERY row. A register where
+// nobody filled in "Likelihood" should not rule an empty strip down the page.
+// A cell may be {html, toString} when it needs its own colour.
+function rptGrid(headers, rows, headBg){
+  if(!rows || !rows.length) return "";
+  const keep = headers.map((_,c) => rows.some(r => rptFilled(r[c])));
+  if(!keep.some(Boolean)) return "";
+  const bg = headBg || "#1B3A6B";
+  // A header may be {t, w} to give its column a share of the width ("9%"):
+  // Word sizes columns from that attribute, not from the cell contents.
+  const th = headers.filter((_,c)=>keep[c])
+    .map(h=>{
+      const o = (h && typeof h === "object") ? h : {t:h};
+      return `<th${o.w ? ` width="${escapeHtml(String(o.w))}"` : ""} style="border:1px solid #ccc;padding:5px 8px;background:${bg};color:#fff;text-align:start">${escapeHtml(String(o.t == null ? "" : o.t))}</th>`;
+    }).join("");
+  // A cell object may ask not to wrap ({html, nowrap:true}) — short codes such
+  // as "S1-I2" must not split over two lines; Word honours only the attribute.
+  const tb = rows.map(r=>`<tr>${r.filter((_,c)=>keep[c])
+    .map(c=>`<td${c && c.nowrap ? " nowrap" : ""} style="border:1px solid #ccc;padding:5px 8px${c && c.nowrap ? ";white-space:nowrap" : ""}">${
+      c && c.html ? c.html : (rptFilled(c) ? escapeHtml(String(c)) : "")}</td>`).join("")}</tr>`).join("");
+  return `<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
+}
+Object.assign(window,{RPT_DASH, rptFilled, rptRow, rptTable, rptSect, rptGrid});
+
+function _xlSheetRows(ws){
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:"", blankrows:false, raw:false});
+  const merges = ws["!merges"] || [];
+  merges.forEach(m=>{
+    const v = (rows[m.s.r]||[])[m.s.c];
+    if(v==null || v==="") return;
+    for(let r=m.s.r; r<=m.e.r; r++){
+      for(let c=m.s.c; c<=m.e.c; c++){
+        if(r===m.s.r && c===m.s.c) continue;
+        if(!rows[r]) rows[r]=[];
+        // Only the anchor keeps the text; the rest stay blank so the value is
+        // not repeated eight times across a merged title.
+        rows[r][c]="";
+      }
+    }
+  });
+  // Trim trailing empty columns: an Excel sheet often reports more columns
+  // than it actually uses, and they would print as empty table columns.
+  let width=0;
+  rows.forEach(r=>{ for(let i=r.length-1;i>=0;i--){ if(String(r[i]||"").trim()!==""){ width=Math.max(width,i+1); break; } } });
+  return rows.map(r=>{ const a=r.slice(0,width); while(a.length<width) a.push(""); return a; });
+}
+
+// Turn the grid back into the app's own table text, which every existing
+// renderer, the PDF engine and the backup already understand. Tabs are the
+// separator, and any cell containing one is quoted — so the round trip is
+// lossless and nothing downstream needs to change.
+function _xlToText(rows){
+  const esc=(v)=>{
+    let s=String(v==null?"":v);
+    if(/[\t\n"]/.test(s)) s='"'+s.replace(/"/g,'""')+'"';
+    return s;
+  };
+  return rows.map(r=>r.map(esc).join("\t")).join("\n");
+}
+Object.assign(window,{_xlSheetRows, _xlToText});
+
+// A .docx is a zip whose word/document.xml holds the text, and the spreadsheet
+// library already bundles a zip reader for .xlsx. Reading it here avoids adding
+// a second library for one field. Tables in the document are recovered row by
+// row so they land in the field the same way an imported sheet does; if the
+// file cannot be read for any reason the person is told plainly rather than
+// left with an empty box.
+// Read a .docx. A Word file is a zip whose word/document.xml holds the body,
+// and the spreadsheet library already bundles a zip reader, so no second
+// library is needed for this one field.
+//
+// What this CAN carry over is structure: the order of the document, its line
+// breaks, tables, lists and headings. What it cannot carry is presentation —
+// colours, fonts, margins — because the destination is a plain text field, not
+// a document canvas. The report engine renders tab-separated lines back into a
+// real table when the PDF is produced, so a table imported here is still a
+// table in the finished document; it simply is not coloured in the meantime.
+function _docxRunsToText(frag){
+  // Walk the runs of one paragraph in order, so a soft line break inside a
+  // paragraph stays a line break instead of gluing two words together.
+  let out = "";
+  // Word emits these either self-closed (<w:tab/>) or paired (<w:tab></w:tab>),
+  // and a paragraph boundary inside a table cell has to become a space so the
+  // cell stays one cell.
+  const re = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab\b[^>]*\/?>|<w:br\b[^>]*\/?>|<w:cr\b[^>]*\/?>|<\/w:p>/g;
+  let m;
+  while((m = re.exec(frag))){
+    if(m[1] !== undefined)          out += m[1].replace(/<[^>]+>/g, "").replace(/[\uF000-\uF0FF]/g, "\u2022");
+    else if(/^<w:tab/.test(m[0]))   out += "\t";
+    else if(/^<\/w:p>/.test(m[0]))  out += "\u0001";  // paragraph boundary marker
+    else                            out += "\n";      // <w:br> and <w:cr>
+  }
+  return out;
+}
+
+// ═══ WORD NUMBERING (v250) ══════════════════════════════════════════
+// Word does not store "1." in the paragraph — it stores a pointer into
+// numbering.xml, and the reader computes the number. Ignoring that file meant
+// EVERY numbered item arrived as a dash, so "1. Systems Overview / 1.1 Access
+// control" collapsed into an undifferentiated bullet list and the section
+// numbering the report refers to simply vanished.
+//
+// This reads the definitions, then walks the document keeping a counter per
+// level, exactly as Word does, so 1, 1.1, 1.1.1 come out as themselves and a
+// genuine bullet list still comes out as bullets.
+function _docxNumbering(xml){
+  const num2abs = {}, abs = {};
+  if(!xml) return {fmt:()=>null};
+  let m;
+  const numRe = /<w:num\s+w:numId="(\d+)"[^>]*>([\s\S]*?)<\/w:num>/g;
+  while((m = numRe.exec(xml))){
+    const a = /<w:abstractNumId\s+w:val="(\d+)"/.exec(m[2]);
+    if(a) num2abs[m[1]] = a[1];
+  }
+  const absRe = /<w:abstractNum\s+w:abstractNumId="(\d+)"[\s\S]*?<\/w:abstractNum>/g;
+  while((m = absRe.exec(xml))){
+    const id = m[1], lv = {};
+    const lvRe = /<w:lvl\s+w:ilvl="(\d+)"[\s\S]*?<\/w:lvl>/g;
+    let l;
+    while((l = lvRe.exec(m[0]))){
+      const f = /<w:numFmt\s+w:val="([^"]+)"/.exec(l[0]);
+      const t = /<w:lvlText\s+w:val="([^"]*)"/.exec(l[0]);
+      const s = /<w:start\s+w:val="(-?\d+)"/.exec(l[0]);
+      lv[+l[1]] = { fmt:(f?f[1]:"bullet"), text:(t?t[1]:"\u2022"), start:(s?+s[1]:1) };
+    }
+    abs[id] = lv;
+  }
+  const counters = {};   // abstractId -> array of counts per level
+  return {
+    // Returns the marker for this list paragraph, advancing the counters.
+    fmt(numId, ilvl){
+      const a = num2abs[String(numId)];
+      const lv = a!=null ? abs[a] : null;
+      const def = lv && lv[ilvl];
+      if(!def) return null;
+      if(/bullet/i.test(def.fmt)){
+        // Word stores a Wingdings bullet as a PRIVATE-USE codepoint (U+F0B7
+        // and friends). Copied across literally it is not a bullet anywhere
+        // outside Word \u2014 it is an empty box on the phone and in the PDF.
+        // Mapped to the real characters they stand for.
+        const WING = {"\uF0B7":"\u2022","\uF0A7":"\u25AA","\uF0FC":"\u2713","\uF0D8":"\u203A",
+                      "\uF06C":"\u2022","\uF075":"\u25C6","\uF0A8":"\u25AB","\uF02D":"-"};
+        let t = String(def.text||"").trim();
+        t = t.replace(/[\uF000-\uF0FF]/g, c => WING[c] || "\u2022");
+        return (t && t.length<=2 ? t : "\u2022");
+      }
+      const c = counters[a] || (counters[a] = []);
+      while(c.length <= ilvl) c.push(null);
+      c[ilvl] = (c[ilvl]==null ? (def.start||1) : c[ilvl]+1);
+      // A new item at this level restarts everything nested under it.
+      for(let i=ilvl+1;i<c.length;i++) c[i]=null;
+      // %1..%9 stand for the counters at levels 0..8, so "%1.%2" is 1.1.
+      let out = String(def.text||"");
+      for(let i=0;i<9;i++){
+        const lvDef = lv[i];
+        const v = (c[i]==null ? (lvDef?(lvDef.start||1):1) : c[i]);
+        out = out.split("%"+(i+1)).join(String(v));
+      }
+      out = out.trim();
+      return out || "\u2022";
+    }
+  };
+}
+
+function _docxParaText(p, num){
+  let txt = _docxRunsToText(p).replace(/\u0001/g, "\n");
+  if(!txt.trim()) return "";
+
+  const st = /<w:pStyle[^>]*w:val="([^"]+)"/.exec(p);
+  const style = st ? st[1] : "";
+
+  // The table of contents is a NAVIGATION AID, not content: each line is
+  // "heading .... tab .... page number". Carried across it becomes a run of
+  // two-column tab lines, which the table detector reads as a table \u2014 that
+  // is the block of garbled rows at the top of every imported document. The
+  // page numbers are meaningless in a field anyway, so the whole thing goes.
+  if(/^TOC\d*$/i.test(style) || /^(TOCHeading|Contents)$/i.test(style)) return "";
+
+  // Numbering properties: ask numbering.xml what this level actually looks
+  // like. A heading is numbered but is still a heading \u2014 tested FIRST,
+  // because the old order turned every numbered heading into a dash and lost
+  // the section numbers the report body refers back to.
+  let marker = null, lvl = 0;
+  if(/<w:numPr[\s>]/.test(p)){
+    const il = /<w:ilvl[^>]*w:val="(\d+)"/.exec(p);
+    const ni = /<w:numId[^>]*w:val="(\d+)"/.exec(p);
+    lvl = Math.min(+((il&&il[1])||0), 8);
+    if(num && ni) marker = num.fmt(ni[1], lvl);
+    if(!marker) marker = "\u2022";
+  }
+
+  if(/^heading/i.test(style)){
+    return "\u0002" + (marker ? marker+" " : "") + txt.trim();
+  }
+  if(marker){
+    return "  ".repeat(Math.min(lvl,4)) + marker + " " + txt.trim();
+  }
+  return txt;
+}
+
+function _docxTableText(tbl){
+  const rows = [];
+  (tbl.match(/<w:tr[\s\S]*?<\/w:tr>/g) || []).forEach(tr => {
+    const cells = [];
+    (tr.match(/<w:tc[\s\S]*?<\/w:tc>/g) || []).forEach(tc => {
+      // A cell may hold several paragraphs; they join with a space so the cell
+      // stays one cell and the columns after it do not shift.
+      // Tabs are the column separator downstream, so a tab STOP inside a cell
+      // (Word uses them for alignment) would split that cell into two columns
+      // and push every value after it under the wrong heading.
+      const txt = _docxRunsToText(tc).replace(/\u0001/g, " ").replace(/[\t\u000B\f]/g, " ").replace(/\s+/g, " ").trim();
+      cells.push(txt);
+      // A cell spanning N columns must occupy N of them, or everything to its
+      // right slides one column left and lands under the wrong heading.
+      const gs = /<w:gridSpan[^>]*w:val="(\d+)"/.exec(tc);
+      for(let k = 1; k < (gs ? +gs[1] : 1); k++) cells.push("");
+    });
+    if(cells.some(Boolean)) rows.push(cells);
+  });
+  // Square the grid: a short row would otherwise leave the columns ragged when
+  // the report engine rebuilds the table.
+  const width = rows.reduce((m, r) => Math.max(m, r.length), 0);
+  return rows.map(r => {
+    const padded = r.slice();
+    while(padded.length < width) padded.push("");
+    // Escape exactly as an imported SHEET is escaped. A camera description
+    // reads 1/3" Progressive Scan CMOS \u2014 that inch mark is an unbalanced
+    // quote, and the row reader treats a quote as the start of a quoted cell.
+    // One inch mark in row 1 and the next in row 3 therefore swallowed the
+    // rows between them, and three catalogue lines arrived as a single
+    // ten-column row. Escaping here keeps the round trip lossless and the
+    // table exactly as wide as Word drew it.
+    return padded.map(v => {
+      const s = String(v == null ? "" : v);
+      return /[\t\n"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join("\t");
+  });
+}
+
+async function _docxToText(file){
+  if(!await needLib("XLSX","the spreadsheet reader")) return;
+  const buf = await file.arrayBuffer();
+  const cfb = XLSX.CFB.read(new Uint8Array(buf), {type:"array"});
+  let entry = null;
+  try{ entry = XLSX.CFB.find(cfb, "/word/document.xml"); }catch(e){}
+  if(!entry) entry = (cfb.FileIndex||[]).find(e => /word\/document\.xml$/i.test(e.name||""));
+  if(!entry || !entry.content) throw new Error("no document body");
+  const xml = new TextDecoder("utf-8").decode(new Uint8Array(entry.content));
+
+  // numbering.xml holds what "1." actually is. Its absence is not an error \u2014
+  // a document with no lists simply has no such part \u2014 so a failure here
+  // degrades to plain bullets rather than losing the whole import.
+  let numXml = "";
+  try{
+    let ne = null;
+    try{ ne = XLSX.CFB.find(cfb, "/word/numbering.xml"); }catch(e){}
+    if(!ne) ne = (cfb.FileIndex||[]).find(e => /word\/numbering\.xml$/i.test(e.name||""));
+    if(ne && ne.content) numXml = new TextDecoder("utf-8").decode(new Uint8Array(ne.content));
+  }catch(e){}
+  const num = _docxNumbering(numXml);
+
+  // Walk paragraphs and tables in the order they appear. Reading all the
+  // tables first and the paragraphs afterwards — which is what this used to do
+  // — silently reordered the document: every table jumped above the text that
+  // introduced it.
+  const out = [];
+  const re = /<w:tbl[\s>][\s\S]*?<\/w:tbl>|<w:p[\s>][\s\S]*?<\/w:p>|<w:p\/>/g;
+  let m;
+  while((m = re.exec(xml))){
+    const frag = m[0];
+    if(frag.startsWith("<w:tbl")){
+      const rows = _docxTableText(frag);
+      if(rows.length){ if(out.length) out.push(""); out.push(...rows); out.push(""); }
+    }else{
+      let t = _docxParaText(frag, num);
+      if(t){
+        // A heading is separated from what came before it, so sections do not
+        // run together once the marker is removed.
+        if(t.charCodeAt(0) === 2){
+          t = t.slice(1);
+          if(out.length && out[out.length-1] !== "") out.push("");
+        }
+        out.push(t);
+      }
+    }
+  }
+
+  return out.join("\n")
+    .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")
+    .replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&#(\d+);/g,(s,n)=>String.fromCharCode(+n))
+    // Collapse runs of blank lines left by empty paragraphs, but keep one so
+    // the sections of the document still read apart from each other.
+    .replace(/\u0001/g,"\n").replace(/\u0002/g,"")
+    .replace(/\n{3,}/g,"\n\n")
+    // Trailing SPACES are tidied, but never tabs: a tab at the end of a line is
+    // an empty final column, and removing it silently narrows the table.
+    .replace(/ +\n/g,"\n")
+    .trim();
+}
+Object.assign(window,{_docxToText});
+
+window.xlImportOpen = async function(input, targetPath){
+  if(!await needLib("XLSX","the spreadsheet reader")) return;
+  const f = input && input.files && input.files[0];
+  if(!f) return;
+  if(typeof XLSX==="undefined"){ toast("Excel library not loaded"); return; }
+
+  // Word goes straight into the field \u2014 there is no sheet to choose from.
+  if(/\.docx?$/i.test(f.name||"")){
+    if(/\.doc$/i.test(f.name||"")){
+      toast("Only .docx can be read \u2014 open it in Word and Save As .docx");
+      input.value=""; return;
+    }
+    toast("Reading the document\u2026");
+    if(typeof rteIsRichTarget==="function" && rteIsRichTarget(targetPath)){
+      try{
+        const res=await rteDocxFile(f);
+        if(!res){ input.value=""; return; }
+        if(!res.html || !rteHasContent(rteWrap(res.html))){ toast("That document appears to be empty"); input.value=""; return; }
+        if(!_importInto(targetPath, "", res.html)){ toast("Could not reach that field"); input.value=""; return; }
+        input.value="";
+        render();
+        if(typeof rteAfterImport==="function") rteAfterImport(targetPath);
+        toast(res.pics ? `Document imported \u2713 \u2014 ${res.pics} picture${res.pics>1?"s":""} left out: add them under Photos`
+                       : "Document imported \u2713 \u2014 it replaced the previous import");
+      }catch(e){
+        console.error(e);
+        toast("Could not read that Word file \u2014 try saving it as .xlsx or .csv");
+        input.value="";
+      }
+      return;
+    }
+    try{
+      const text=await _docxToText(f);
+      if(!text){ toast("That document appears to be empty"); input.value=""; return; }
+      if(!_importInto(targetPath, text)){ toast("Could not reach that field"); input.value=""; return; }
+      input.value="";
+      render();
+      toast("Document imported \u2713 \u2014 it replaced the previous import");
+    }catch(e){
+      console.error(e);
+      toast("Could not read that Word file \u2014 try saving it as .xlsx or .csv");
+      input.value="";
+    }
+    return;
+  }
+  toast("Reading the sheet\u2026");
+  try{
+    const wb = XLSX.read(await f.arrayBuffer(), {type:"array"});
+    if(!wb.SheetNames.length){ toast("That file has no sheets"); return; }
+    window._xlPick = {
+      name: f.name, target: String(targetPath||""),
+      sheets: wb.SheetNames.slice(),
+      sheet: wb.SheetNames[0],
+      book: wb,
+      from: 1, to: 0, headerRow: 1,
+    };
+    _xlLoadSheet(wb.SheetNames[0]);
+  }catch(e){
+    console.error(e);
+    toast("Could not read that file: "+(e&&e.message||e));
+  }finally{
+    try{ input.value=""; }catch(e){}
+  }
+};
+function _xlLoadSheet(name){
+  const P=window._xlPick; if(!P) return;
+  const ws=P.book.Sheets[name];
+  P.sheet=name;
+  P.rows=_xlSheetRows(ws);
+  P.from=1;
+  P.to=P.rows.length;
+  // Finding the header row by "which row is fullest" fails on a real schedule:
+  // every data row is just as full as the headings, so the first one scanned
+  // wins — and on this sheet that was a data row. The reliable signal is that
+  // a HEADING is a label and a DATA row is not: data rows begin with a serial
+  // number and repeat values down the sheet, while headings are short unique
+  // words that are never numeric.
+  const score=(r)=>{
+    const cells=r.map(x=>String(x==null?"":x).trim());
+    const filled=cells.filter(Boolean);
+    if(filled.length<2) return -1;                  // a merged title line
+    let s=filled.length;                            // fuller is more likely
+    // A heading row contains no bare numbers: "2" or "50" in the first cells
+    // means this is stock, not a heading.
+    const numeric=filled.filter(x=>/^-?[\d.,]+$/.test(x)).length;
+    s -= numeric*4;
+    // Headings are short. A 60-character product description is not a label.
+    const longCells=filled.filter(x=>x.length>28).length;
+    s -= longCells*3;
+    // Headings are distinct from one another; a data row often repeats a value
+    // (the same system name in two columns, the code echoed in the description).
+    if(new Set(filled.map(x=>x.toLowerCase())).size < filled.length) s -= 3;
+    // A sentence is an instruction line, not a heading.
+    if(filled.some(x=>/[.:]\s/.test(x) || x.split(/\s+/).length>6)) s -= 4;
+    return s;
+  };
+  let best=1, bestScore=-Infinity;
+  P.rows.slice(0,12).forEach((r,i)=>{
+    const sc=score(r);
+    if(sc>bestScore){ bestScore=sc; best=i+1; }
+  });
+  P.headerRow=best;
+  P.from=best;
+  render();
+}
+window.xlSheet = function(n){ _xlLoadSheet(n); };
+window.xlSet   = function(k,v){
+  const P=window._xlPick; if(!P) return;
+  P[k]=Math.max(1, Number(v)||1);
+  render();
+};
+window.xlCancel = function(){ window._xlPick=null; render(); };
+window.xlApply  = function(){
+  const P=window._xlPick; if(!P) return;
+  const total=P.rows.length;
+  const hr  =Math.max(1,Math.min(P.headerRow||1,total));
+  const from=Math.max(1,Math.min(P.from,total));
+  const to  =Math.max(from,Math.min(P.to,total));
+  // Heading first, then the data rows \u2014 with the heading never counted twice
+  // if the range happens to include it.
+  const data=P.rows.slice(from-1, to).filter((_,i)=>(from+i)!==hr);
+  if(!data.length){ toast("That range is empty"); return; }
+  const slice=[P.rows[hr-1]||[], ...data];
+  const rich=(typeof rteIsRichTarget==="function") && rteIsRichTarget(P.target);
+  const text=rich ? "" : _xlToText(slice);
+  try{
+    const ok = rich ? _importInto(P.target, "", rteTableFromRows(slice)) : _importInto(P.target, text);
+    if(!ok){ toast("Could not reach that field"); return; }
+    window._xlPick=null;
+    render();
+    if(rich && typeof rteAfterImport==="function") rteAfterImport(P.target);
+    toast(`Imported ${slice.length} row${slice.length>1?"s":""} \u00d7 ${slice[0].length} column${slice[0].length>1?"s":""}`);
+  }catch(e){ toast("Could not insert the table"); }
+};
+
+// The picker. Importing blind is how the wrong rows end up in a report, so the
+// sheet is shown as it will be inserted, with the range adjustable before
+// anything is written.
+function renderXlPicker(){
+  const P=window._xlPick;
+  if(!P || !P.rows) return "";
+  const total=P.rows.length;
+  const hr  =Math.max(1,Math.min(P.headerRow||1,total));
+  const from=Math.max(1,Math.min(P.from,total));
+  const to  =Math.max(from,Math.min(P.to,total));
+  // The headings come from the header row, ALWAYS \u2014 never from whichever row
+  // the data range happens to start on. Conflating the two meant that moving
+  // "From row" down by one promoted an item into the column headings.
+  const head=P.rows[hr-1]||[];
+  const body=P.rows.slice(from-1, to).filter((_,i)=>(from+i)!==hr).slice(0,40);
+  const bodyCount=P.rows.slice(from-1, to).filter((_,i)=>(from+i)!==hr).length;
+  const TH='padding:5px 8px;border:1px solid var(--line);background:var(--navy);color:#fff;font-size:10px;text-align:left;white-space:nowrap';
+  const TD='padding:4px 8px;border:1px solid var(--line);font-size:11px;vertical-align:top';
+  return `<div class="xl-ov" onclick="if(event.target===this)xlCancel()">
+    <div class="xl-box">
+      <div class="xl-hd">
+        <span>\u{1F4D7} ${escapeHtml(P.name||"Spreadsheet")}</span>
+        <button class="btn btn-sm btn-secondary" style="margin-left:auto" onclick="xlCancel()">Cancel</button>
+      </div>
+      <div class="xl-ctl">
+        ${P.sheets.length>1?`<label>Sheet
+          <select onchange="xlSheet(this.value)">
+            ${P.sheets.map(s=>`<option ${s===P.sheet?"selected":""}>${escapeHtml(s)}</option>`).join("")}
+          </select></label>`:""}
+        <label>Heading row <input type="number" min="1" max="${total}" value="${hr}" onchange="xlSet('headerRow',this.value)"></label>
+        <label>Data from <input type="number" min="1" max="${total}" value="${from}" onchange="xlSet('from',this.value)"></label>
+        <label>to <input type="number" min="1" max="${total}" value="${to}" onchange="xlSet('to',this.value)"></label>
+        <span class="xl-note">${total} row${total>1?"s":""} in this sheet \u00b7 the heading row is kept separately, so narrowing the data range never turns an item into a column title</span>
+      </div>
+      <div class="xl-prev">
+        <table style="border-collapse:collapse;width:100%">
+          <thead><tr><th style="${TH};width:34px">#</th>${head.map(h=>`<th style="${TH}">${escapeHtml(String(h||""))}</th>`).join("")}</tr></thead>
+          <tbody>${body.map((r,i)=>`<tr${i%2?' style="background:var(--bg)"':''}>
+            <td style="${TD};color:var(--muted);text-align:center">${from+i+(from>hr?0:1)}</td>
+            ${r.map(v=>`<td style="${TD}">${escapeHtml(String(v||"")).replace(/\n/g,"<br>")}</td>`).join("")}
+          </tr>`).join("")}</tbody>
+        </table>
+        ${bodyCount>40?`<div class="xl-more">+ ${bodyCount-40} more row(s) will also be imported</div>`:""}
+      </div>
+      <div class="xl-ft">
+        <button class="btn btn-primary" onclick="xlApply()">Insert ${bodyCount} row${bodyCount===1?"":"s"}</button>
+        <span class="xl-note">Line breaks inside a cell are preserved \u2014 nothing is split or reordered.</span>
+      </div>
+    </div>
+  </div>`;
+}
+Object.assign(window,{renderXlPicker});
+
+// ═══════════════════════════════════════════════════════════════════════
+//  EXCEL HOUSE STYLE (v225)
+// ═══════════════════════════════════════════════════════════════════════
+// The finance workbooks were written with aoa_to_sheet and no styling at all,
+// so they opened looking like a CSV while the PDFs were typeset. The library in
+// use (xlsx-js-style) does support cell formatting, so the fix is to give every
+// finance export one shared vocabulary rather than restyling each in isolation.
+//
+// Sheets are still built with XLSX.utils.aoa_to_sheet \u2014 the path every working
+// export in this app uses \u2014 and then dressed by xlDress() below. Keeping the
+// data and the presentation in separate steps means styling can never put a
+// value or a formula at risk: a cell carrying `f` stays live in Excel, which is
+// what finance needs in order to re-check a total.
+
+const XLC = {
+  navy:"1B3A6B", navyMid:"2E5FA3", gold:"C9A84C", goldDark:"B58E2E",
+  green:"2E7D32", orange:"E65100", purple:"6A1B9A", red:"C62828",
+  bgAlt:"F5F8FC", line:"D6E4F0", white:"FFFFFF", ink:"1A1A2E", muted:"6B7B8F"
+};
+
+const _xlBorder = (c=XLC.line, style="thin") => ({
+  top:{style,color:{rgb:c}}, bottom:{style,color:{rgb:c}},
+  left:{style,color:{rgb:c}}, right:{style,color:{rgb:c}}
+});
+
+// One place to look up what a named style means.
+function xlStyle(name, alt, accent){
+  const A = accent || XLC.navy;
+  if(typeof name==="string" && name.endsWith("Right")){
+    const base = xlStyle(name.slice(0,-5), alt, accent);
+    return {...base, alignment:{...(base.alignment||{}), horizontal:"right"}};
+  }
+  switch(name){
+    case "title": return {
+      font:{bold:true, sz:16, color:{rgb:XLC.gold}, name:"Calibri"},
+      fill:{fgColor:{rgb:XLC.navy}}, alignment:{horizontal:"center", vertical:"center"},
+      border:{top:{style:"medium",color:{rgb:XLC.gold}}, bottom:{style:"medium",color:{rgb:XLC.gold}}}};
+    case "subtitle": return {
+      font:{italic:true, sz:10, color:{rgb:XLC.muted}},
+      alignment:{horizontal:"center", vertical:"center"}};
+    case "subsection": return {
+      font:{bold:true, sz:10, color:{rgb:XLC.navy}},
+      alignment:{horizontal:"left", vertical:"center"},
+      border:{bottom:{style:"thin",color:{rgb:XLC.gold}}}};
+    case "section": return {
+      font:{bold:true, sz:11, color:{rgb:XLC.white}},
+      fill:{fgColor:{rgb:A}}, alignment:{horizontal:"left", vertical:"center"},
+      border:_xlBorder(A)};
+    case "header": return {
+      font:{bold:true, sz:10, color:{rgb:XLC.white}, name:"Calibri"},
+      fill:{fgColor:{rgb:A}}, alignment:{horizontal:"center", vertical:"center", wrapText:true},
+      border:{top:{style:"thin",color:{rgb:A}}, bottom:{style:"thin",color:{rgb:XLC.gold}},
+              left:{style:"thin",color:{rgb:A}}, right:{style:"thin",color:{rgb:A}}}};
+    case "label": return {
+      font:{bold:true, sz:10, color:{rgb:XLC.navy}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{vertical:"center"}, border:_xlBorder()};
+    case "num": return {
+      font:{sz:10, bold:true, color:{rgb:XLC.ink}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{horizontal:"right", vertical:"center"}, border:_xlBorder(),
+      numFmt:"#,##0.00"};
+    case "int": return {
+      font:{sz:10, color:{rgb:XLC.ink}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{horizontal:"right", vertical:"center"}, border:_xlBorder(),
+      numFmt:"#,##0"};
+    // Currency cells are formatted per currency and never share a column, so a
+    // dollar figure can never be read as dinars by accident.
+    case "usd": return {
+      font:{sz:10, bold:true, color:{rgb:XLC.navy}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{horizontal:"right", vertical:"center"}, border:_xlBorder(),
+      numFmt:'"$"#,##0.00'};
+    case "iqd": return {
+      font:{sz:10, bold:true, color:{rgb:XLC.green}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{horizontal:"right", vertical:"center"}, border:_xlBorder(),
+      numFmt:'#,##0" IQD"'};
+    case "warn": return {
+      font:{sz:10, bold:true, color:{rgb:XLC.orange}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{horizontal:"right", vertical:"center"}, border:_xlBorder(),
+      numFmt:"#,##0.00"};
+    case "date": return {
+      font:{sz:10, color:{rgb:XLC.ink}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{horizontal:"center", vertical:"center"}, border:_xlBorder()};
+    case "total": return {
+      font:{bold:true, sz:11, color:{rgb:XLC.navy}},
+      fill:{fgColor:{rgb:XLC.gold}}, alignment:{vertical:"center"},
+      border:{top:{style:"medium",color:{rgb:XLC.navy}}, bottom:{style:"medium",color:{rgb:XLC.navy}},
+              left:{style:"thin",color:{rgb:XLC.goldDark}}, right:{style:"thin",color:{rgb:XLC.goldDark}}}};
+    case "totalNum": return {
+      font:{bold:true, sz:11, color:{rgb:XLC.navy}},
+      fill:{fgColor:{rgb:XLC.gold}}, alignment:{horizontal:"right", vertical:"center"},
+      border:{top:{style:"medium",color:{rgb:XLC.navy}}, bottom:{style:"medium",color:{rgb:XLC.navy}},
+              left:{style:"thin",color:{rgb:XLC.goldDark}}, right:{style:"thin",color:{rgb:XLC.goldDark}}},
+      numFmt:"#,##0.00"};
+    case "note": return {
+      font:{italic:true, sz:9, color:{rgb:XLC.muted}},
+      alignment:{vertical:"center", wrapText:true}};
+    case "badge": return {
+      font:{bold:true, sz:9, color:{rgb:XLC.white}},
+      fill:{fgColor:{rgb:A}}, alignment:{horizontal:"center", vertical:"center"},
+      border:_xlBorder(A)};
+    default: return {
+      font:{sz:10, color:{rgb:XLC.ink}},
+      fill:{fgColor:{rgb: alt?XLC.bgAlt:XLC.white}},
+      alignment:{vertical:"center", wrapText:true}, border:_xlBorder()};
+  }
+}
+
+Object.assign(window,{XLC, xlStyle});
+
+// Dress an ALREADY-BUILT worksheet. Used where a sheet has intricate formula
+// logic that must not be touched: the cells keep their values and formulas,
+// and only presentation is added. `spec.rows` maps a 0-based row index to a
+// style name; `spec.match` lets a rule be chosen from the row's first cell.
+function xlDress(ws, spec){
+  if(!ws || !ws["!ref"]) return ws;
+  const R = XLSX.utils.decode_range(ws["!ref"]);
+  const s = spec||{};
+  for(let r=R.s.r; r<=R.e.r; r++){
+    // A rule may be set explicitly by index, or inferred from the label cell.
+    let name = s.rows && s.rows[r];
+    if(!name && s.match){
+      const first = ws[XLSX.utils.encode_cell({r, c:0})];
+      const label = first ? String(first.v||"") : "";
+      for(const [re, nm] of s.match){ if(re.test(label)){ name = nm; break; } }
+    }
+    for(let c=R.s.c; c<=R.e.c; c++){
+      const addr = XLSX.utils.encode_cell({r,c});
+      const cell = ws[addr];
+      if(!cell) continue;
+      // An explicit per-cell rule outranks everything else.
+      const exact = s.cells && s.cells[r+","+c];
+      if(exact){ cell.s = xlStyle(exact, r%2===1, s.accent); continue; }
+      let use = name;
+      if(!use){
+        // A column rule wins for data cells: it is what carries the currency
+        // format, and $ vs IQD must never be decided row by row.
+        const byCol = s.colStyles && s.colStyles[c];
+        use = byCol ? byCol : ((cell.t==="n" || cell.f) ? "num" : "cell");
+      } else if(use==="header" || use==="section" || use==="title" || use==="total"){
+        // Totals rows keep their number alignment on numeric cells.
+        if(use==="total" && (cell.t==="n" || cell.f)) use="totalNum";
+      }
+      cell.s = xlStyle(use, r%2===1, s.accent);
+    }
+  }
+  if(s.cols)   ws["!cols"] = s.cols;
+  if(s.rowsHt) ws["!rows"] = s.rowsHt;
+  return ws;
+}
+Object.assign(window,{xlDress});

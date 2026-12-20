@@ -1,2 +1,1260 @@
-/*! Girêk v336 · 36-dwg-cad-tools.js · src sha256:e3c898aece726b7e · built by build-min.js from ../36-dwg-cad-tools.js — edit that file, then rebuild */
-const DW_KMODES=new Set(["cline","ccirc","ctrim","cext","coff","cmir","carr","cfil","ccha"]);DW_KMODES.forEach(t=>DW_CMODES.add(t));const _DWK_NAME={cline:"Line",ccirc:"Circle",ctrim:"Trim",cext:"Extend",coff:"Offset",cmir:"Mirror",carr:"Array",cfil:"Fillet",ccha:"Chamfer"},_DWK_EPS=1e-9;function _dwKS(){const t=_dwE;return t&&t.bg&&t.bg.cad?{E:t,V:t.bg,C:t.bg.cad,c:dwCadOf(t.d)}:null}function _dwKUnit(){return _dwCUnit()}function _dwKVisible(t){const e=_dwE.view.lay||{},n=new Map;return t.cad.lays.forEach(t=>n.set(t.k,!1!==e[t.n])),t=>!1!==n.get(t)}function _dwKIdsNear(t,e,n,o,d){const a=_dwCGrid(t),r=new Set(a.big),s=Math.floor((e-a.x0)/a.cell),c=Math.floor((o-a.x0)/a.cell),i=Math.floor((n-a.y0)/a.cell),l=Math.floor((d-a.y0)/a.cell);if((c-s+1)*(l-i+1)>4e4)return t.cad.ents.forEach(t=>r.add(t.id)),r;for(let t=s;t<=c;t++)for(let e=i;e<=l;e++){const n=a.map.get(4096*t+e);n&&n.forEach(t=>r.add(t))}return r}function _dwKSegs(t,e,n){const o=dwCadTess(t,e);for(const e of o.P){if("H"===t.t&&2!==e.f&&1!==e.f)continue;const o=e.p,d=o.length;for(let t=2;t<d;t+=2)n.push(o[t-2],o[t-1],o[t],o[t+1]);e.z&&d>=6&&n.push(o[d-2],o[d-1],o[0],o[1])}return n}function _dwKNew(t,e){const n=_dwKS();return Object.assign({t,id:dwCadNewId(),l:n&&n.c.cur&&n.C.lays.some(t=>t.k===n.c.cur)?n.c.cur:"0"},e)}function _dwKAdd(t){return _dwKS().c.add.push(t),t.id}function _dwKPut(t){const e=_dwKS();_dwCPut(e.c,e.C,t)}function _dwKCopyProps(t,e){return["l","c","tc","lt","lw","ls"].forEach(n=>{null!=t[n]&&(e[n]=t[n])}),e}function _dwKClone(t){return JSON.parse(JSON.stringify(t))}function _dwKCommit(){const t=_dwKS();dwCadTouch(t.c),dwEdChanged(),dwEdPanel()}function _dwKSegX(t,e,n,o,d,a,r,s){const c=n-t,i=o-e,l=r-d,w=s-a,u=c*w-i*l;if(Math.abs(u)<1e-12*(Math.abs(c)+Math.abs(i)+1e-30)*(Math.abs(l)+Math.abs(w)+1e-30))return null;const h=d-t,p=a-e;return[(h*w-p*l)/u,(h*i-p*c)/u]}function _dwKCircSeg(t,e,n,o,d,a,r){const s=a-o,c=r-d,i=o-t,l=d-e,w=s*s+c*c,u=2*(i*s+l*c);if(w<1e-24)return[];const h=u*u-4*w*(i*i+l*l-n*n);if(h<0)return[];const p=Math.sqrt(h);return 0===h?[-u/(2*w)]:[(-u-p)/(2*w),(-u+p)/(2*w)]}function _dwKNorm(t){return(t%=360)<0?t+360:t}function _dwKDeg(t,e){return _dwKNorm(180*Math.atan2(e,t)/Math.PI)}function _dwKPSeg(t,e){const n=t.v,o=(e+1)%(n.length/2),d={x0:n[2*e],y0:n[2*e+1],x1:n[2*o],y1:n[2*o+1],b:t.b&&t.b[e]||0};if(d.b){const t=4*Math.atan(d.b),e=d.x1-d.x0,n=d.y1-d.y0,o=Math.hypot(e,n);if(o<1e-12)return d.b=0,d;const a=o/2/Math.tan(t/2);d.cx=(d.x0+d.x1)/2-n/o*a,d.cy=(d.y0+d.y1)/2+e/o*a,d.r=Math.abs(o/(2*Math.sin(t/2))),d.th=t,d.a0=Math.atan2(d.y0-d.cy,d.x0-d.cx)}return d}function _dwKPN(t){const e=t.v.length/2;return t.z?e:e-1}function _dwKSegAt(t,e){if(!t.b)return[t.x0+(t.x1-t.x0)*e,t.y0+(t.y1-t.y0)*e];const n=t.a0+t.th*e;return[t.cx+t.r*Math.cos(n),t.cy+t.r*Math.sin(n)]}function _dwKPAt(t,e){const n=_dwKPN(t);let o=Math.floor(e+1e-12);if(!t.z&&o>=n)return[t.v[t.v.length-2],t.v[t.v.length-1]];const d=e-o;return o=(o%n+n)%n,_dwKSegAt(_dwKPSeg(t,o),Math.max(0,d))}function _dwKPSub(t,e,n){const o=_dwKPN(t),d=[],a=[];let r=!1;const s=_dwKPAt(t,e);d.push(s[0],s[1]);let c=e,i=0;for(;c<n-1e-9&&i++<1e5;){const e=Math.floor(c+1e-9),s=Math.min(n,e+1),i=_dwKPSeg(t,(e%o+o)%o),l=Math.max(0,c-e),w=s-e,u=i.b?Math.tan(i.th*(w-l)/4):0;u&&(r=!0),a.push(u);const h=_dwKSegAt(i,w);d.push(h[0],h[1]),c=s}a.push(0);const l={v:d};return r&&(l.b=a),l}function _dwKPProj(t,e){const n=_dwKPN(t);let o=[0,1/0,0];for(let d=0;d<n;d++){const n=_dwKPSeg(t,d);let a,r;if(n.b){let t=Math.atan2(e[1]-n.cy,e[0]-n.cx)-n.a0;if(n.th>0){for(;t<0;)t+=2*Math.PI;for(;t>2*Math.PI;)t-=2*Math.PI}else{for(;t>0;)t-=2*Math.PI;for(;t<-2*Math.PI;)t+=2*Math.PI}a=t/n.th,a>1&&(a=(a-1)*Math.abs(n.th)<(2*Math.PI-Math.abs(n.th))/2?1:0),a=Math.max(0,Math.min(1,a))}else{const t=n.x1-n.x0,o=n.y1-n.y0,d=t*t+o*o;a=d?Math.max(0,Math.min(1,((e[0]-n.x0)*t+(e[1]-n.y0)*o)/d)):0}r=_dwKSegAt(n,a);const s=Math.hypot(r[0]-e[0],r[1]-e[1]);s<o[1]&&(o=[d+a,s,d])}return o}function _dwKCuts(t,e,n){const o=t.C.base,d=_dwKVisible(t.V),a=dwCadTess(e,o).bb;if(!a)return[];const r=1e-6*Math.max(a[2]-a[0],a[3]-a[1])+1e-9,s=_dwKIdsNear(t.V,a[0]-r,a[1]-r,a[2]+r,a[3]+r),c=[];for(const e of s){if(e===n)continue;const s=t.C.byId.get(e);if(!s||!d(s.l)||"T"===s.t||"M"===s.t||"AD"===s.t||"X"===s.t||"DM"===s.t||"H"===s.t)continue;const i=dwCadTess(s,o).bb;!i||i[2]<a[0]-r||i[0]>a[2]+r||i[3]<a[1]-r||i[1]>a[3]+r||_dwKSegs(s,o,c)}if("P"===e.t){const t=_dwKPN(e);for(let n=0;n<t;n++){const t=_dwKPSeg(e,n);t.b||c.push(t.x0,t.y0,t.x1,t.y1,n)}}const i=[],inU=t=>t>=-1e-9&&t<=1+1e-9;if("L"===e.t){const t=e.p;for(let e=0;e+3<c.length;e+=4){const n=_dwKSegX(t[0],t[1],t[2],t[3],c[e],c[e+1],c[e+2],c[e+3]);n&&inU(n[1])&&n[0]>1e-9&&n[0]<1-1e-9&&i.push(n[0])}}else if("C"===e.t||"A"===e.t){const t="A"===e.t&&_dwKNorm(e.a1-e.a0)||360;for(let n=0;n+3<c.length;n+=4)for(const o of _dwKCircSeg(e.x,e.y,e.r,c[n],c[n+1],c[n+2],c[n+3])){if(!inU(o))continue;const d=c[n]+(c[n+2]-c[n])*o,a=c[n+1]+(c[n+3]-c[n+1])*o,r="A"===e.t?_dwKNorm(_dwKDeg(d-e.x,a-e.y)-e.a0):_dwKDeg(d-e.x,a-e.y);("C"===e.t||r>1e-7&&r<t-1e-7)&&i.push(r)}}else if("P"===e.t){const t=_dwKPN(e),n=[],o=[];let d=0;const a=c.length-(()=>{let n=0;for(let o=0;o<t;o++)_dwKPSeg(e,o).b||n++;return 5*n})();for(d=0;d+3<a;d+=4)o.push(c[d],c[d+1],c[d+2],c[d+3]);for(d=a;d+4<c.length+1&&d<c.length;d+=5)n.push(c.slice(d,d+5));for(let d=0;d<t;d++){const a=_dwKPSeg(e,d),test=(t,e,n,o)=>{if(a.b)for(const r of _dwKCircSeg(a.cx,a.cy,a.r,t,e,n,o)){if(r<-1e-9||r>1+1e-9)continue;const s=t+(n-t)*r,c=e+(o-e)*r;let l=Math.atan2(c-a.cy,s-a.cx)-a.a0;if(a.th>0)for(;l<0;)l+=2*Math.PI;else for(;l>0;)l-=2*Math.PI;const w=l/a.th;w>-1e-9&&w<1+1e-9&&i.push(d+Math.min(1,Math.max(0,w)))}else{const r=_dwKSegX(a.x0,a.y0,a.x1,a.y1,t,e,n,o);r&&r[1]>=-1e-9&&r[1]<=1+1e-9&&r[0]>-1e-9&&r[0]<1+1e-9&&i.push(d+Math.min(1,Math.max(0,r[0])))}};for(let t=0;t+3<o.length;t+=4)test(o[t],o[t+1],o[t+2],o[t+3]);for(const o of n)Math.abs(o[4]-d)<=1||e.z&&Math.abs(o[4]-d)===t-1||test(o[0],o[1],o[2],o[3])}for(let n=i.length-1;n>=0;n--)!e.z&&(i[n]<1e-7||i[n]>t-1e-7)&&i.splice(n,1)}i.sort((t,e)=>t-e);const l=[];return i.forEach(t=>{(!l.length||t-l[l.length-1]>1e-7)&&l.push(t)}),l}function dwCadSnapP(t,e,n){const o=_dwKS();if(!o)return null;const d=(e||14)/o.E.s,a=o.C.base,r=_dwKVisible(o.V),s=_dwKIdsNear(o.V,t[0]-d,t[1]-d,t[0]+d,t[1]+d),c=[],i=[],add=(e,n,o)=>{const a=Math.hypot(e-t[0],n-t[1]);a<=d&&c.push([e,n,o,a])};let l=0;for(const e of s){const n=o.C.byId.get(e);if(!n||!r(n.l))continue;const s=dwCadTess(n,a),c=s.bb;if(!c||t[0]<c[0]-d||t[0]>c[2]+d||t[1]<c[1]-d||t[1]>c[3]+d)continue;if(++l>400)break;switch(n.t){case"L":add(n.p[0],n.p[1],"End"),add(n.p[2],n.p[3],"End"),add((n.p[0]+n.p[2])/2,(n.p[1]+n.p[3])/2,"Mid");break;case"P":{for(let t=0;t+1<n.v.length;t+=2)add(n.v[t],n.v[t+1],"End");const t=_dwKPN(n);for(let e=0;e<t;e++){const t=_dwKPSeg(n,e),o=_dwKSegAt(t,.5);add(o[0],o[1],"Mid"),t.b&&add(t.cx,t.cy,"Cen")}break}case"C":add(n.x,n.y,"Cen"),[0,90,180,270].forEach(t=>add(n.x+n.r*Math.cos(t*Math.PI/180),n.y+n.r*Math.sin(t*Math.PI/180),"Qua"));break;case"A":{const t=_dwKNorm(n.a1-n.a0)||360,P=t=>[n.x+n.r*Math.cos(t*Math.PI/180),n.y+n.r*Math.sin(t*Math.PI/180)],e=P(n.a0),o=P(n.a1),d=P(n.a0+t/2);add(e[0],e[1],"End"),add(o[0],o[1],"End"),add(d[0],d[1],"Mid"),add(n.x,n.y,"Cen");break}case"E":add(n.x,n.y,"Cen");break;case"I":case"T":case"M":case"AD":add(n.x,n.y,"Ins");break;case"O":add(n.x,n.y,"End")}if("DM"===n.t&&["p13","p14","p10","p15"].forEach(t=>{n[t]&&add(n[t][0],n[t][1],"End")}),"H"===n.t&&(n.lp||[]).forEach(t=>{for(let e=0;e+1<t.length&&e<6e3;e+=2)add(t[e],t[e+1],"End")}),"I"===n.t||"X"===n.t||"S"===n.t||"R"===n.t||"D"===n.t){let t=0;for(const e of s.P)for(let n=0;n+1<e.p.length&&t<3e3;n+=2,t++)add(e.p[n],e.p[n+1],"End")}const w=[];_dwKSegs(n,a,w);for(let n=0;n+3<w.length;n+=4){const o=_dwSegDist(t[0],t[1],w[n],w[n+1],w[n+2],w[n+3]);o<=d&&i.length<800&&i.push([w[n],w[n+1],w[n+2],w[n+3],o,e])}}for(let t=0;t<i.length;t++)for(let e=t+1;e<i.length;e++){const n=i[t],o=i[e],d=_dwKSegX(n[0],n[1],n[2],n[3],o[0],o[1],o[2],o[3]);if(!d||d[0]<-1e-9||d[0]>1+1e-9||d[1]<-1e-9||d[1]>1+1e-9)continue;const a=n[0]+(n[2]-n[0])*d[0],r=n[1]+(n[3]-n[1])*d[0];n[5]===o[5]&&(Math.hypot(a-n[0],r-n[1])<1e-9||Math.hypot(a-n[2],r-n[3])<1e-9)||add(a,r,"Int")}if(c.length){const t={End:0,Int:0,Cen:1,Mid:1,Qua:1,Ins:1};c.sort((e,n)=>e[3]-n[3]||t[e[2]]-t[n[2]]);const e=c[0],n=c.find(n=>0===t[n[2]]&&n[3]<=e[3]+.25*d),o=n||e;return{p:[o[0],o[1]],k:o[2]}}if(n&&i.length)for(const e of i){const o=e[2]-e[0],a=e[3]-e[1],r=o*o+a*a;if(!r)continue;const s=((n[0]-e[0])*o+(n[1]-e[1])*a)/r;if(s<0||s>1)continue;const c=e[0]+o*s,i=e[1]+a*s;if(Math.hypot(c-t[0],i-t[1])<=d)return{p:[c,i],k:"Per"}}if(i.length){i.sort((t,e)=>t[4]-e[4]);const e=i[0],n=e[2]-e[0],o=e[3]-e[1],d=n*n+o*o,a=d?Math.max(0,Math.min(1,((t[0]-e[0])*n+(t[1]-e[1])*o)/d)):0;return{p:[e[0]+n*a,e[1]+o*a],k:"Nea"}}return null}function _dwKOrtho(t,e){const n=e[0]-t[0],o=e[1]-t[1];return Math.abs(n)>=Math.abs(o)?[e[0],t[1]]:[t[0],e[1]]}function _dwKPoint(t,e,n){const o=_dwE,d=dwCadSnapP(t,14,e)||("function"==typeof dwASnap?(()=>{try{const e=dwASnap(t,{px:14});return e?{p:e.p,k:e.k?"End":""}:null}catch(t){return null}})():null);return d&&d.k&&"Nea"!==d.k?{p:d.p,k:d.k}:e&&n&&"function"==typeof dwAngStep&&dwAngStep()>0?{p:dwAngSnap(e,t),k:""}:e&&o.kortho?{p:_dwKOrtho(e,t),k:""}:d||{p:t,k:""}}function _dwKMarkSVG(t,e,n){const o=1/_dwE.s,d=7*o,a=t[0]-n[0],r=t[1]-n[1],s=_dwN,c='fill="none" stroke="#2E7D32" stroke-width="2" vector-effect="non-scaling-stroke"';let i;switch(e){case"End":i=`<rect x="${s(a-d)}" y="${s(r-d)}" width="${s(2*d)}" height="${s(2*d)}" ${c}/>`;break;case"Mid":i=`<path d="M${s(a-d)} ${s(r-.8*d)}L${s(a+d)} ${s(r-.8*d)}L${s(a)} ${s(r+d)}Z" ${c}/>`;break;case"Cen":i=`<circle cx="${s(a)}" cy="${s(r)}" r="${s(d)}" ${c}/>`;break;case"Qua":i=`<path d="M${s(a)} ${s(r-d)}L${s(a+d)} ${s(r)}L${s(a)} ${s(r+d)}L${s(a-d)} ${s(r)}Z" ${c}/>`;break;case"Int":i=`<path d="M${s(a-d)} ${s(r-d)}L${s(a+d)} ${s(r+d)}M${s(a-d)} ${s(r+d)}L${s(a+d)} ${s(r-d)}" ${c}/>`;break;case"Per":i=`<path d="M${s(a-d)} ${s(r+d)}L${s(a-d)} ${s(r-d)}L${s(a+d)} ${s(r-d)}M${s(a-d)} ${s(r)}L${s(a)} ${s(r)}L${s(a)} ${s(r-d)}" ${c}/>`;break;case"Ins":i=`<path d="M${s(a-d)} ${s(r-d)}h${s(d)}v${s(d)}h${s(d)}v${s(d)}h${s(-d)}v${s(-d)}h${s(-d)}Z" ${c}/>`;break;case"Nea":i=`<path d="M${s(a-d)} ${s(r-d)}L${s(a+d)} ${s(r-d)}L${s(a-d)} ${s(r+d)}L${s(a+d)} ${s(r+d)}Z" ${c}/>`;break;default:return""}return i+_dwTextSVG({End:"End",Mid:"Middle",Cen:"Centre",Qua:"Quadrant",Int:"Crossing",Per:"Perpendicular",Ins:"Insertion",Nea:"Nearest"}[e],a+1.4*d,r-1.4*d,11*o,0,"l","t","#2E7D32",!0,!0)}function dwCadKOnMode(t){const e=_dwE;e&&(DW_KMODES.has(t)?(e.ct=null,e.kt={k:t,stage:{cline:"p",ccirc:"c",ctrim:"obj",cext:"obj",coff:"obj",cmir:(e.cs||[]).length?"a":"pick",carr:(e.cs||[]).length?"kind":"pick",cfil:"one",ccha:"one"}[t],pts:[]},"carr"===t&&(e.cs||[]).length&&setTimeout(dwCadArrayOpen,0)):e.kt=null)}function dwCadKWantsHover(){const t=_dwE;return!!(t&&"cad"===t.tb&&t.kt&&DW_KMODES.has(t.mode))}function dwCadKHover(t){const e=_dwE.kt;if(!e)return;const n="cline"===e.k&&e.pts.length?e.pts[e.pts.length-1]:"ccirc"===e.k&&e.c?e.c:"cmir"===e.k&&e.a?e.a:null;if("ctrim"===e.k||"cext"===e.k||"coff"===e.k&&"obj"===e.stage||"cfil"===e.k||"ccha"===e.k||"pick"===e.stage)e.hover=t,e.snap=null,e.hid=dwCadHit(t,12);else{const o=_dwKPoint(t,n,"cline"===e.k);e.hover=o.p,e.snap=o.k}dwEdRenderTmp()}function _dwKPickTap(t){const e=_dwE,n=dwCadHit(t.w,t.mouse?10:14);n&&((e.cs||[]).includes(n)?e.cs=e.cs.filter(t=>t!==n):e.cs=(e.cs||[]).concat([n]),dwEdRenderSel(),dwEdPanel(),dwEdModeHint(),dwEdTools())}function dwCadKTap(t,e){const n=_dwE,o=n.kt;if(!o||!DW_KMODES.has(n.mode))return!1;const d=_dwKS();if(!d)return!0;const a=t.w;switch(o.k){case"cline":{const t=_dwKPoint(a,o.pts.length?o.pts[o.pts.length-1]:null,!0).p;return e&&o.pts.length?(_dwKLineEnd(),!0):(_dwKLineTo(t),!0)}case"ccirc":{if(!o.c)return o.c=_dwKPoint(a).p,dwEdRenderTmp(),dwEdModeHint(),!0;const t=_dwKPoint(a,o.c).p,e=Math.hypot(t[0]-o.c[0],t[1]-o.c[1]);return e>1e-9&&_dwKCircle(o.c,e),!0}case"ctrim":{const e=dwCadHit(a,t.mouse?10:16);return e?(_dwKTrim(e,a),!0):(toast("Tap the part to cut away"),!0)}case"cext":{const e=dwCadHit(a,t.mouse?10:16);return e?(_dwKExtend(e,a),!0):(toast("Tap near the end to lengthen"),!0)}case"coff":if("obj"===o.stage){const e=dwCadHit(a,t.mouse?10:16);if(!e)return toast("Tap the line, arc, circle or polyline to offset"),!0;const r=d.C.byId.get(e);return/^[LPCA]$/.test(r.t)?n.koff>0?(o.id=e,o.stage="side",n.cs=[e],dwEdRenderSel(),dwEdModeHint(),!0):(toast("Type the distance first"),!0):(toast("Offset works on lines, polylines, arcs and circles"),!0)}return _dwKOffset(o.id,a,n.koff),o.stage="obj",o.id=null,n.cs=[],dwEdRenderSel(),dwEdModeHint(),!0;case"cmir":{if("pick"===o.stage)return _dwKPickTap(t),!0;const e=_dwKPoint(a,o.a).p;return"a"===o.stage?(o.a=e,o.stage="b",dwEdRenderTmp(),dwEdModeHint(),!0):(Math.hypot(e[0]-o.a[0],e[1]-o.a[1])<1e-9||_dwKMirror(o.a,e),!0)}case"carr":return"pick"===o.stage?(_dwKPickTap(t),!0):"centre"!==o.stage||(o.cen=_dwKPoint(a).p,_dwKArrayPolar(),!0);case"cfil":{const e=dwCadHit(a,t.mouse?10:16);if(!e)return toast("Tap a line"),!0;const r=d.C.byId.get(e);if(!/^(L|P|A|C)$/.test(r.t))return toast("Fillet works on lines, polylines, arcs and circles"),!0;if("one"===o.stage)return o.a={id:e,w:a},o.stage="two",n.cs=[e],dwEdRenderSel(),dwEdModeHint(),!0;if(e===o.a.id){if("P"!==r.t)return toast("Tap the other object"),!0;_dwKFilCorner(e,o.a.w,a,n.kfr||0)}else"L"===r.t&&"L"===d.C.byId.get(o.a.id).t?_dwKFillet(o.a,{id:e,w:a},n.kfr||0):_dwKFilletAny(o.a,{id:e,w:a},n.kfr||0);return o.stage="one",o.a=null,n.cs=[],dwEdRenderSel(),dwEdModeHint(),!0}case"ccha":{const e=dwCadHit(a,t.mouse?10:16);if(!e)return toast("Tap a line"),!0;const r=d.C.byId.get(e);if(!/^(L|P)$/.test(r.t))return toast("Chamfer works on lines and polyline corners"),!0;if("one"===o.stage)return o.a={id:e,w:a},o.stage="two",n.cs=[e],dwEdRenderSel(),dwEdModeHint(),!0;if(e===o.a.id){if("P"!==r.t)return toast("Tap the other line"),!0;_dwKChaCorner(e,o.a.w,a,n.kch1||0,n.kch2)}else"L"===r.t&&"L"===d.C.byId.get(o.a.id).t?_dwKChamfer(o.a,{id:e,w:a},n.kch1||0,n.kch2):toast("Chamfer joins two lines, or two segments of the same polyline");return o.stage="one",o.a=null,n.cs=[],dwEdRenderSel(),dwEdModeHint(),!0}}return!0}function _dwKLineTo(t){const e=_dwE.kt;if(e.pts.length){const n=e.pts[e.pts.length-1];if(Math.hypot(t[0]-n[0],t[1]-n[1])<1e-9)return;dwEdBegin(),_dwKAdd(_dwKNew("L",{p:[n[0],n[1],t[0],t[1]]})),_dwKCommit()}e.pts.push(t),e.hover=null,dwEdRenderTmp(),dwEdModeHint()}function _dwKLineEnd(){const t=_dwE;t.kt&&(t.kt.pts=[],t.kt.hover=null),dwEdRenderTmp(),dwEdModeHint()}function _dwKCircle(t,e){const n=_dwE;dwEdBegin(),_dwKAdd(_dwKNew("C",{x:t[0],y:t[1],r:e})),_dwKCommit(),n.kt.c=null,dwEdRenderTmp(),dwEdModeHint()}function _dwKTrim(t,e){const n=_dwKS(),o=n.E,d=_dwCCur(n.c,n.C,t);if(!/^[LPCA]$/.test(d.t))return toast("Trim works on lines, polylines, arcs and circles");const a=_dwKCuts(n,d,t),side=(t,e)=>{let n=null,o=null;for(const d of t)d<e-1e-9?n=d:d>e+1e-9&&null===o&&(o=d);return[n,o]};dwEdBegin();let r="";if("L"===d.t){const n=d.p,o=n[2]-n[0],s=n[3]-n[1],c=o*o+s*s,i=c?((e[0]-n[0])*o+(e[1]-n[1])*s)/c:0,[l,w]=side(a,i),at=t=>[n[0]+o*t,n[1]+s*t];if(null===l&&null===w)dwCadEraseIds([t]),r="Nothing crosses it — erased";else if(null===w){const t=_dwKClone(d),e=at(l);t.p=[n[0],n[1],e[0],e[1]],_dwKPut(t)}else if(null===l){const t=_dwKClone(d),e=at(w);t.p=[e[0],e[1],n[2],n[3]],_dwKPut(t)}else{const t=_dwKClone(d),e=at(l),o=at(w);t.p=[n[0],n[1],e[0],e[1]],_dwKPut(t);const a=_dwKClone(d);a.id=dwCadNewId(),a.p=[o[0],o[1],n[2],n[3]],_dwKAdd(a)}}else if("A"===d.t){const n=_dwKNorm(_dwKDeg(e[0]-d.x,e[1]-d.y)-d.a0),[o,s]=side(a,n);if(null===o&&null===s)dwCadEraseIds([t]),r="Nothing crosses it — erased";else if(null===s){const t=_dwKClone(d);t.a1=_dwKNorm(d.a0+o),_dwKPut(t)}else if(null===o){const t=_dwKClone(d);t.a0=_dwKNorm(d.a0+s),_dwKPut(t)}else{const t=_dwKClone(d);t.a1=_dwKNorm(d.a0+o),_dwKPut(t);const e=_dwKClone(d);e.id=dwCadNewId(),e.a0=_dwKNorm(d.a0+s),_dwKAdd(e)}}else if("C"===d.t){if(a.length<2)return o.undo.pop(),toast("A circle is trimmed between two crossings");const t=_dwKDeg(e[0]-d.x,e[1]-d.y);let n=null,r=null;for(const e of a)e<t?n=e:null===r&&(r=e);null===n&&(n=a[a.length-1]),null===r&&(r=a[0]);const s=_dwKClone(d);s.t="A",s.a0=r,s.a1=n,_dwKPut(s)}else if("P"===d.t){const n=_dwKPN(d),s=_dwKPProj(d,e)[0];if(d.z){if(a.length<2)return o.undo.pop(),toast("A closed polyline is trimmed between two crossings");let t=null,e=null;for(const n of a)n<s?t=n:null===e&&n>s&&(e=n);null===t&&(t=a[a.length-1]-n),null===e&&(e=a[0]+n);const r=_dwKPSub(d,e,t+n),c=_dwKClone(d);delete c.b,delete c.z,c.v=r.v,r.b&&(c.b=r.b),_dwKPut(c)}else{const[e,o]=side(a,s);if(null===e&&null===o)dwCadEraseIds([t]),r="Nothing crosses it — erased";else{const t=[];null!==e&&t.push(_dwKPSub(d,0,e)),null!==o&&t.push(_dwKPSub(d,o,n)),t.forEach((t,e)=>{const n=_dwKClone(d);delete n.b,delete n.z,n.v=t.v,t.b&&(n.b=t.b),e&&(n.id=dwCadNewId()),e?_dwKAdd(n):_dwKPut(n)})}}}_dwKCommit(),r&&dwEdHint(`<span>${_dwEsc(r)}</span>`,2500)}function _dwKExtend(t,e){const n=_dwKS(),o=(n.E,_dwCCur(n.c,n.C,t)),d=n.C.base,a=_dwKVisible(n.V);if("L"===o.t||"P"===o.t&&!o.z){let r,s,c,i,l;if("L"===o.t){const t=o.p,n=Math.hypot(e[0]-t[2],e[1]-t[3])<Math.hypot(e[0]-t[0],e[1]-t[1]);r=n?t[0]:t[2],s=n?t[1]:t[3],c=n?t[2]:t[0],i=n?t[3]:t[1],l=(t,e)=>{const d=_dwKClone(o);return n?(d.p[2]=t,d.p[3]=e):(d.p[0]=t,d.p[1]=e),d}}else{const d=o.v.length/2,a=_dwKPProj(o,e)[0]>_dwKPN(o)/2,w=_dwKPSeg(o,a?d-2:0);if(w.b)return _dwKExtendPArc(n,o,t,a);r=a?w.x0:w.x1,s=a?w.y0:w.y1,c=a?w.x1:w.x0,i=a?w.y1:w.y0,l=(t,e)=>{const n=_dwKClone(o);return a?(n.v[2*d-2]=t,n.v[2*d-1]=e):(n.v[0]=t,n.v[1]=e),n}}const w=c-r,u=i-s,h=Math.hypot(w,u);if(h<1e-12)return;const p=n.V.ext||d.ext||{minX:-1e6,minY:-1e6,maxX:1e6,maxY:1e6},_=2*Math.hypot(p.maxX-p.minX,p.maxY-p.minY)+h,K=c+w/h*_,y=i+u/h*_,g=_dwKIdsNear(n.V,Math.min(c,K),Math.min(i,y),Math.max(c,K),Math.max(i,y));let C=1/0;for(const e of g){if(e===t)continue;const o=n.C.byId.get(e);if(!o||!a(o.l)||"T"===o.t||"M"===o.t||"AD"===o.t||"X"===o.t||"DM"===o.t||"H"===o.t)continue;const r=_dwKSegs(o,d,[]);for(let t=0;t+3<r.length;t+=4){const e=_dwKSegX(c,i,K,y,r[t],r[t+1],r[t+2],r[t+3]);e&&e[1]>=-1e-9&&e[1]<=1+1e-9&&e[0]*_>1e-7*h&&e[0]<C&&(C=e[0])}}return isFinite(C)?(dwEdBegin(),_dwKPut(l(c+(K-c)*C,i+(y-i)*C)),void _dwKCommit()):toast("Nothing in that direction to extend to")}if("A"===o.t){const r=_dwKNorm(o.a1-o.a0),s=_dwKNorm(_dwKDeg(e[0]-o.x,e[1]-o.y)-o.a0),c=s>r/2&&s<r+(360-r)/2,i=_dwKIdsNear(n.V,o.x-o.r,o.y-o.r,o.x+o.r,o.y+o.r);let l=1/0;for(const e of i){if(e===t)continue;const s=n.C.byId.get(e);if(!s||!a(s.l)||"T"===s.t||"M"===s.t||"AD"===s.t||"X"===s.t||"DM"===s.t||"H"===s.t)continue;const i=_dwKSegs(s,d,[]);for(let t=0;t+3<i.length;t+=4)for(const e of _dwKCircSeg(o.x,o.y,o.r,i[t],i[t+1],i[t+2],i[t+3])){if(e<-1e-9||e>1+1e-9)continue;const n=_dwKDeg(i[t]+(i[t+2]-i[t])*e-o.x,i[t+1]+(i[t+3]-i[t+1])*e-o.y),d=_dwKNorm(c?n-o.a1:o.a0-n);d>1e-7&&d<360-r-1e-7&&d<l&&(l=d)}}if(!isFinite(l))return toast("Nothing in that direction to extend to");dwEdBegin();const w=_dwKClone(o);return c?w.a1=_dwKNorm(o.a1+l):w.a0=_dwKNorm(o.a0-l),_dwKPut(w),void _dwKCommit()}toast("Extend works on lines, open polylines and arcs")}function _dwKOffset(t,e,n){const o=_dwKS(),d=_dwCCur(o.c,o.C,t);let a=null;if("L"===d.t){const t=d.p,o=t[2]-t[0],r=t[3]-t[1],s=Math.hypot(o,r);if(s<1e-12)return;const c=Math.sign(o*(e[1]-t[1])-r*(e[0]-t[0]))||1,i=-r/s*n*c,l=o/s*n*c;a=_dwKClone(d),a.p=[t[0]+i,t[1]+l,t[2]+i,t[3]+l]}else if("C"===d.t||"A"===d.t){const t=Math.hypot(e[0]-d.x,e[1]-d.y)<d.r,o=d.r+(t?-n:n);if(o<=1e-9)return toast("The distance is larger than the radius");a=_dwKClone(d),a.r=o}else if("P"===d.t){const t=_dwKPSeg(d,_dwKPProj(d,e)[2]);let o;if(t.b){const n=Math.hypot(e[0]-t.cx,e[1]-t.cy)<t.r;o=t.th>0?n:!n}else o=(t.x1-t.x0)*(e[1]-t.y0)-(t.y1-t.y0)*(e[0]-t.x0)>0;const r=_dwKOffsetP(d,o?n:-n);if(!r)return toast("The distance is too large for the arcs in this polyline");a=_dwKClone(d),a.v=r.v,r.b?a.b=r.b:delete a.b}a&&(a.id=dwCadNewId(),dwEdBegin(),_dwKAdd(a),_dwKCommit())}function _dwKOffsetP(t,e){const n=_dwKPN(t),o=t.v.length/2,d=[];for(let o=0;o<n;o++){const n=_dwKPSeg(t,o);if(n.b){const t=n.r-(n.th>0?e:-e);if(t<=1e-9)return null;const o=n.a0+n.th;d.push({x0:n.cx+t*Math.cos(n.a0),y0:n.cy+t*Math.sin(n.a0),x1:n.cx+t*Math.cos(o),y1:n.cy+t*Math.sin(o),b:n.b})}else{const t=n.x1-n.x0,o=n.y1-n.y0,a=Math.hypot(t,o)||1,r=-o/a*e,s=t/a*e;d.push({x0:n.x0+r,y0:n.y0+s,x1:n.x1+r,y1:n.y1+s,b:0})}}const joint=(t,e)=>{if(!t.b&&!e.b){const n=_dwKSegX(t.x0,t.y0,t.x1,t.y1,e.x0,e.y0,e.x1,e.y1);if(n)return[t.x0+(t.x1-t.x0)*n[0],t.y0+(t.y1-t.y0)*n[0]]}return[(t.x1+e.x0)/2,(t.y1+e.y0)/2]},a=[],r=[];for(let e=0;e<o;e++){let s;s=t.z?joint(d[(e-1+n)%n],d[e]):0===e?[d[0].x0,d[0].y0]:e===o-1?[d[n-1].x1,d[n-1].y1]:joint(d[e-1],d[e]),a.push(s[0],s[1]),r.push(e<n?d[e].b:0)}return{v:a,b:r.some(t=>t)?r:null}}function _dwKMirrorEnt(t,e,n){const o=Math.atan2(n[1]-e[1],n[0]-e[0]),d=Math.cos(2*o),a=Math.sin(2*o),r=2*o*180/Math.PI,P=(t,n)=>{const o=t-e[0],r=n-e[1];return[e[0]+d*o+a*r,e[1]+a*o-d*r]},pts=t=>{for(let e=0;e+1<t.length;e+=2){const n=P(t[e],t[e+1]);t[e]=n[0],t[e+1]=n[1]}},s=_dwKClone(t),txt=t=>{const e=P(t.x,t.y);if(t.x=e[0],t.y=e[1],null!=t.ax){const e=P(t.ax,t.ay);t.ax=e[0],t.ay=e[1]}};switch(s.t){case"L":case"D":pts(s.p);break;case"P":pts(s.v),s.b&&(s.b=s.b.map(t=>-t));break;case"C":{const t=P(s.x,s.y);s.x=t[0],s.y=t[1];break}case"A":{const t=P(s.x,s.y);s.x=t[0],s.y=t[1];const e=_dwKNorm(r-s.a1),n=_dwKNorm(r-s.a0);s.a0=e,s.a1=n;break}case"E":{const t=P(s.x,s.y);s.x=t[0],s.y=t[1];const e=d*s.mx+a*s.my,n=a*s.mx-d*s.my;s.mx=e,s.my=n;const o=-s.t1,r=-s.t0;s.t0=o,s.t1=r;break}case"S":pts(s.cp),s.fp&&pts(s.fp);break;case"R":pts(s.v);break;case"O":{const t=P(s.x,s.y);s.x=t[0],s.y=t[1];break}case"T":case"AD":case"M":txt(s);break;case"I":{const t=P(s.x,s.y);s.x=t[0],s.y=t[1],s.r=_dwKNorm(r-(s.r||0)),s.sy=-(null==s.sy?1:s.sy),(s.at||[]).forEach(txt);break}case"DM":case"H":return"function"==typeof dwCadObjXform?dwCadObjXform(s,_dwMirM(e,n)):null;default:return null}return s}function _dwKMirror(t,e){const n=_dwE,o=_dwKS(),d=!n.kmirDel;let a=0;dwEdBegin();const r=[];for(const s of n.cs||[]){const n=_dwCCur(o.c,o.C,s);if(!n)continue;const c=_dwKMirrorEnt(n,t,e);c?d?(c.id=dwCadNewId(),_dwKAdd(c),r.push(c.id)):(_dwKPut(c),r.push(c.id)):a++}_dwKCommit(),n.cs=[],n.kt=null,n.mode="cselect",dwEdTools(),dwEdRenderSel(),dwEdRenderTmp(),dwEdModeHint(),a?_dwCKeptHint(a):dwEdHint(`<span>${r.length} object${1===r.length?"":"s"} mirrored${d?" (originals kept)":""}</span>`,2500)}function _dwKArrayPolar(){const t=_dwE,e=t.karr,n=t.kt.cen,o=Math.abs(Math.abs(e.ang)-360)<1e-9?360/e.n:e.ang/(e.n-1);dwEdBegin();let d=0,a=0;for(let r=1;r<e.n;r++){const e=dwCadApply(t.cs,_dwCMR(n[0],n[1],o*r),!0);d+=e.ids.length,a=e.kept}_dwKCommit(),t.kt=null,t.mode="cselect",dwEdTools(),dwEdRenderTmp(),a?_dwCKeptHint(a):dwEdHint(`<span>${d} copies made</span>`,2500)}function _dwKFillet(t,e,n){const o=_dwKS(),d=_dwCCur(o.c,o.C,t.id),a=_dwCCur(o.c,o.C,e.id),r=d.p,s=a.p,c=_dwKSegX(r[0],r[1],r[2],r[3],s[0],s[1],s[2],s[3]);if(!c)return toast("The two lines are parallel");const i=[r[0]+(r[2]-r[0])*c[0],r[1]+(r[3]-r[1])*c[0]],keep=(t,e)=>{const n=[t.p[0],t.p[1]],o=[t.p[2],t.p[3]],d=o[0]-n[0],a=o[1]-n[1],r=d*d+a*a,s=((i[0]-n[0])*d+(i[1]-n[1])*a)/r,c=((e[0]-n[0])*d+(e[1]-n[1])*a)/r>=s?o:n,l=Math.hypot(c[0]-i[0],c[1]-i[1]);return{far:c,len:l,u:l>1e-12?[(c[0]-i[0])/l,(c[1]-i[1])/l]:null}},l=keep(d,t.w),w=keep(a,e.w);if(!l.u||!w.u)return toast("Tap each line on the part to keep, away from the corner");dwEdBegin();const u=_dwKClone(d),h=_dwKClone(a);if(!(n>0))return u.p=[i[0],i[1],l.far[0],l.far[1]],h.p=[i[0],i[1],w.far[0],w.far[1]],_dwKPut(u),_dwKPut(h),void _dwKCommit();const p=Math.max(-1,Math.min(1,l.u[0]*w.u[0]+l.u[1]*w.u[1])),_=Math.acos(p)/2;if(_<1e-6||Math.PI/2-_<1e-9)return _dwKUndoPop(),toast("These lines are in line with each other");const K=n/Math.tan(_);if(K>l.len+1e-9||K>w.len+1e-9)return _dwKUndoPop(),toast("The radius is too large for these lines");const y=[i[0]+l.u[0]*K,i[1]+l.u[1]*K],g=[i[0]+w.u[0]*K,i[1]+w.u[1]*K],C=l.u[0]+w.u[0],b=l.u[1]+w.u[1],k=Math.hypot(C,b),m=n/Math.sin(_),M=i[0]+C/k*m,E=i[1]+b/k*m;let $=_dwKDeg(y[0]-M,y[1]-E),x=_dwKDeg(g[0]-M,g[1]-E);if(_dwKNorm(x-$)>180){const t=$;$=x,x=t}u.p=[y[0],y[1],l.far[0],l.far[1]],h.p=[g[0],g[1],w.far[0],w.far[1]],_dwKPut(u),_dwKPut(h),_dwKAdd(_dwKCopyProps(d,{t:"A",id:dwCadNewId(),x:M,y:E,r:n,a0:$,a1:x})),_dwKCommit()}function _dwKFilEdge(t,e){if("L"===t.t)return{k:"L",a:[t.p[0],t.p[1]],b:[t.p[2],t.p[3]],e:t,put:(e,n)=>{const o=_dwKClone(t);return o.p=[e[0],e[1],n[0],n[1]],o}};if("P"===t.t&&!t.z){const n=t.v.length/2,o=n-1;if(o<1)return{err:"That polyline has no length"};const d=_dwKPProj(t,e)[2];if(o>1&&0!==d&&d!==o-1)return{err:"Tap the first or the last segment of the polyline"};let a=d===o-1;1===o&&(a=Math.hypot(e[0]-t.v[2],e[1]-t.v[3])<Math.hypot(e[0]-t.v[0],e[1]-t.v[1]));const r=_dwKPSeg(t,a?o-1:0);if(r.b)return{err:"That end of the polyline is an arc: fillet it to a line"};const s=a?[r.x0,r.y0]:[r.x1,r.y1];return{k:"L",a:s,b:a?[r.x1,r.y1]:[r.x0,r.y0],e:t,far:s,put:e=>{const o=_dwKClone(t);return a?(o.v[2*n-2]=e[0],o.v[2*n-1]=e[1]):(o.v[0]=e[0],o.v[1]=e[1]),o}}}return"P"===t.t?{err:"A closed polyline: tap two of its segments that meet to round that corner"}:"A"===t.t||"C"===t.t?{k:"A",O:[t.x,t.y],R:t.r,e:t}:{err:"Fillet works on lines, polylines, arcs and circles"}}function _dwKLineCirc(t,e,n,o){const d=e[0]-t[0],a=e[1]-t[1],r=Math.hypot(d,a);if(r<1e-12)return[];const s=d/r,c=a/r,i=(n[0]-t[0])*s+(n[1]-t[1])*c,l=t[0]+s*i,w=t[1]+c*i,u=o*o-((n[0]-l)**2+(n[1]-w)**2);if(u<-1e-9*o*o)return[];const h=Math.sqrt(Math.max(0,u));return h<1e-12?[[l,w]]:[[l-s*h,w-c*h],[l+s*h,w+c*h]]}function _dwKCircCirc(t,e,n,o){const d=n[0]-t[0],a=n[1]-t[1],r=Math.hypot(d,a);if(r<1e-12||r>e+o+1e-9||r<Math.abs(e-o)-1e-9)return[];const s=(e*e-o*o+r*r)/(2*r),c=Math.sqrt(Math.max(0,e*e-s*s)),i=t[0]+d*s/r,l=t[1]+a*s/r;return c<1e-12?[[i,l]]:[[i-a*c/r,l+d*c/r],[i+a*c/r,l-d*c/r]]}function _dwKFilFoot(t,e){if("L"===t.k){const n=t.b[0]-t.a[0],o=t.b[1]-t.a[1],d=n*n+o*o,a=((e[0]-t.a[0])*n+(e[1]-t.a[1])*o)/d;return[t.a[0]+n*a,t.a[1]+o*a]}const n=e[0]-t.O[0],o=e[1]-t.O[1],d=Math.hypot(n,o)||1;return[t.O[0]+n/d*t.R,t.O[1]+o/d*t.R]}function _dwKFilCut(t,e,n){if("L"===t.k){if(t.far)return t.put(e);const o=t.b[0]-t.a[0],d=t.b[1]-t.a[1],a=o*o+d*d,r=((e[0]-t.a[0])*o+(e[1]-t.a[1])*d)/a,s=((n[0]-t.a[0])*o+(n[1]-t.a[1])*d)/a;return t.put(e,s>=r?t.b:t.a)}if("C"===t.e.t)return null;const o=t.e,d=_dwKDeg(e[0]-o.x,e[1]-o.y),a=_dwKDeg(n[0]-o.x,n[1]-o.y),inArc=(t,e,n)=>_dwKNorm(t-e)<=_dwKNorm(n-e)+1e-9,r=inArc(a,d,o.a1)&&_dwKNorm(o.a1-d)>1e-7,s=inArc(a,o.a0,d)&&_dwKNorm(d-o.a0)>1e-7,c=_dwKClone(o);return r&&!s?(c.a0=d,c):s&&!r?(c.a1=d,c):(_dwKNorm(a-d)<180?c.a0=d:c.a1=d,c)}function _dwKFilScore(t,e,n,o){return Math.hypot(t[0]-n[0],t[1]-n[1])+Math.hypot(e[0]-o[0],e[1]-o[1])}function _dwKFilletAny(t,e,n){const o=_dwKS(),d=_dwCCur(o.c,o.C,t.id),a=_dwCCur(o.c,o.C,e.id),r=_dwKFilEdge(d,t.w),s=_dwKFilEdge(a,e.w);if(r.err)return toast(r.err);if(s.err)return toast(s.err);if("L"===r.k&&"L"===s.k)return _dwKFilLL(r,s,t,e,n);const offs=t=>"L"===t.k?[1,-1].map(e=>{const o=t.b[0]-t.a[0],d=t.b[1]-t.a[1],a=Math.hypot(o,d),r=-d/a*n*e,s=o/a*n*e;return{k:"L",a:[t.a[0]+r,t.a[1]+s],b:[t.b[0]+r,t.b[1]+s]}}):(n>0?[t.R+n,Math.abs(t.R-n)]:[t.R]).map(e=>({k:"A",O:t.O,D:e})),c=[];offs(r).forEach(t=>offs(s).forEach(e=>{("L"===t.k&&"A"===e.k?_dwKLineCirc(t.a,t.b,e.O,e.D):"A"===t.k&&"L"===e.k?_dwKLineCirc(e.a,e.b,t.O,t.D):"A"===t.k&&"A"===e.k?_dwKCircCirc(t.O,t.D,e.O,e.D):[]).forEach(t=>c.push(t))}));let i=null;if(c.forEach(o=>{const d=n>0?_dwKFilFoot(r,o):o,a=n>0?_dwKFilFoot(s,o):o;if(n>0&&(Math.abs(Math.hypot(d[0]-o[0],d[1]-o[1])-n)>1e-6*n||Math.abs(Math.hypot(a[0]-o[0],a[1]-o[1])-n)>1e-6*n))return;const c=_dwKFilScore(d,a,t.w,e.w);(!i||c<i.sc)&&(i={C:o,T1:d,T2:a,sc:c})}),!i)return toast(n>0?"No arc of that radius touches both: try a smaller radius":"These two do not meet");const l=_dwKFilCut(r,i.T1,t.w),w=_dwKFilCut(s,i.T2,e.w);if(dwEdBegin(),l&&_dwKPut(l),w&&_dwKPut(w),n>0){let t=_dwKDeg(i.T1[0]-i.C[0],i.T1[1]-i.C[1]),e=_dwKDeg(i.T2[0]-i.C[0],i.T2[1]-i.C[1]);if(_dwKNorm(e-t)>180){const n=t;t=e,e=n}_dwKAdd(_dwKCopyProps(d,{t:"A",id:dwCadNewId(),x:i.C[0],y:i.C[1],r:n,a0:t,a1:e}))}_dwKCommit()}function _dwKFilLL(t,e,n,o,d){const a=_dwKSegX(t.a[0],t.a[1],t.b[0],t.b[1],e.a[0],e.a[1],e.b[0],e.b[1]);if(!a)return toast("The two lines are parallel");const r=[t.a[0]+(t.b[0]-t.a[0])*a[0],t.a[1]+(t.b[1]-t.a[1])*a[0]],keep=(t,e)=>{let n=t.far;if(!n){const o=t.b[0]-t.a[0],d=t.b[1]-t.a[1],a=o*o+d*d;n=((e[0]-t.a[0])*o+(e[1]-t.a[1])*d)/a>=((r[0]-t.a[0])*o+(r[1]-t.a[1])*d)/a?t.b:t.a}const o=Math.hypot(n[0]-r[0],n[1]-r[1]);return{far:n,len:o,u:o>1e-12?[(n[0]-r[0])/o,(n[1]-r[1])/o]:null}},s=keep(t,n.w),c=keep(e,o.w);if(!s.u||!c.u)return toast("Tap each one on the part to keep, away from the corner");if(!(d>0))return dwEdBegin(),_dwKPut(t.put(r,s.far)),_dwKPut(e.put(r,c.far)),void _dwKCommit();const i=Math.max(-1,Math.min(1,s.u[0]*c.u[0]+s.u[1]*c.u[1])),l=Math.acos(i)/2;if(l<1e-6||Math.PI/2-l<1e-9)return toast("These lines are in line with each other");const w=d/Math.tan(l);if(w>s.len+1e-9||w>c.len+1e-9)return toast("The radius is too large for these lines");const u=[r[0]+s.u[0]*w,r[1]+s.u[1]*w],h=[r[0]+c.u[0]*w,r[1]+c.u[1]*w],p=s.u[0]+c.u[0],_=s.u[1]+c.u[1],K=Math.hypot(p,_),y=d/Math.sin(l),g=r[0]+p/K*y,C=r[1]+_/K*y;let b=_dwKDeg(u[0]-g,u[1]-C),k=_dwKDeg(h[0]-g,h[1]-C);if(_dwKNorm(k-b)>180){const t=b;b=k,k=t}dwEdBegin(),_dwKPut(t.put(u,s.far)),_dwKPut(e.put(h,c.far)),_dwKAdd(_dwKCopyProps(t.e,{t:"A",id:dwCadNewId(),x:g,y:C,r:d,a0:b,a1:k})),_dwKCommit()}function _dwKFilCorner(t,e,n,o){const d=_dwKS(),a=_dwCCur(d.c,d.C,t),r=_dwKPN(a),s=a.v.length/2;let c=_dwKPProj(a,e)[2],i=_dwKPProj(a,n)[2];if(c===i)return toast("Tap the two segments on either side of the corner");if(!(i===c+1||c===i+1||a.z&&(c===r-1&&0===i||i===r-1&&0===c)))return toast("Those segments do not meet: tap two that share a corner");if(i===c+1||a.z&&c===r-1&&0===i);else{const t=c;c=i,i=t}const l=_dwKPSeg(a,c),w=_dwKPSeg(a,i);if(l.b||w.b)return toast("Only a corner between two straight segments can be rounded");if(!(o>0))return toast("Type a radius above 0 to round the corner");const u=(c+1)%s,h=[a.v[2*u],a.v[2*u+1]],p=Math.hypot(l.x1-l.x0,l.y1-l.y0),_=Math.hypot(w.x1-w.x0,w.y1-w.y0),K=[(l.x0-h[0])/p,(l.y0-h[1])/p],y=[(w.x1-h[0])/_,(w.y1-h[1])/_],g=Math.acos(Math.max(-1,Math.min(1,K[0]*y[0]+K[1]*y[1])))/2;if(g<1e-6||Math.PI/2-g<1e-9)return toast("Those segments are in line: there is no corner");const C=o/Math.tan(g);if(C>p+1e-9||C>_+1e-9)return toast("The radius is too large for these segments");const b=[h[0]+K[0]*C,h[1]+K[1]*C],k=[h[0]+y[0]*C,h[1]+y[1]*C],m=[-K[0],-K[1]],M=m[0]*y[1]-m[1]*y[0],E=Math.sign(M)*Math.tan((Math.PI-2*g)/4),$=_dwKClone(a),x=a.b?a.b.slice():new Array(s).fill(0);for(;x.length<s;)x.push(0);$.v=a.v.slice(0,2*u).concat([b[0],b[1],k[0],k[1]],a.v.slice(2*u+2)),x.splice(u,1,E,x[u]||0),$.b=x,dwEdBegin(),_dwKPut($),_dwKCommit()}function _dwKChamfer(t,e,n,o){const d=_dwKS(),a=_dwCCur(d.c,d.C,t.id),r=_dwCCur(d.c,d.C,e.id),s=a.p,c=r.p,i=_dwKSegX(s[0],s[1],s[2],s[3],c[0],c[1],c[2],c[3]);if(!i)return toast("The two lines are parallel");const l=[s[0]+(s[2]-s[0])*i[0],s[1]+(s[3]-s[1])*i[0]],keep=(t,e)=>{const n=[t.p[0],t.p[1]],o=[t.p[2],t.p[3]],d=o[0]-n[0],a=o[1]-n[1],r=d*d+a*a,s=((l[0]-n[0])*d+(l[1]-n[1])*a)/r,c=((e[0]-n[0])*d+(e[1]-n[1])*a)/r>=s?o:n,i=Math.hypot(c[0]-l[0],c[1]-l[1]);return{far:c,len:i,u:i>1e-12?[(c[0]-l[0])/i,(c[1]-l[1])/i]:null}},w=keep(a,t.w),u=keep(r,e.w);if(!w.u||!u.u)return toast("Tap each line on the part to keep, away from the corner");const h=Math.max(0,Number(n)||0),p=null==o||""===o?h:Math.max(0,Number(o)||0);if(h>w.len+1e-9||p>u.len+1e-9)return toast("The chamfer is longer than the lines");dwEdBegin();const _=_dwKClone(a),K=_dwKClone(r),y=[l[0]+w.u[0]*h,l[1]+w.u[1]*h],g=[l[0]+u.u[0]*p,l[1]+u.u[1]*p];_.p=[y[0],y[1],w.far[0],w.far[1]],K.p=[g[0],g[1],u.far[0],u.far[1]],_dwKPut(_),_dwKPut(K),(h>0||p>0)&&_dwKAdd(_dwKCopyProps(a,{t:"L",id:dwCadNewId(),p:[y[0],y[1],g[0],g[1]]})),_dwKCommit()}function _dwKChaCorner(t,e,n,o,d){const a=_dwKS(),r=_dwCCur(a.c,a.C,t),s=_dwKPN(r),c=r.v.length/2;let i=_dwKPProj(r,e)[2],l=_dwKPProj(r,n)[2];if(i===l)return toast("Tap the two segments on either side of the corner");if(!(l===i+1||i===l+1||r.z&&(i===s-1&&0===l||l===s-1&&0===i)))return toast("Those segments do not meet: tap two that share a corner");const w=l===i+1||r.z&&i===s-1&&0===l;if(!w){const t=i;i=l,l=t}const u=_dwKPSeg(r,i),h=_dwKPSeg(r,l);if(u.b||h.b)return toast("Only a corner between two straight segments can be chamfered");let p=Math.max(0,Number(o)||0),_=null==d||""===d?p:Math.max(0,Number(d)||0);if(!w){const t=p;p=_,_=t}if(!(p>0||_>0))return toast("Type a distance above 0 to chamfer the corner");const K=(i+1)%c,y=[r.v[2*K],r.v[2*K+1]],g=Math.hypot(u.x1-u.x0,u.y1-u.y0),C=Math.hypot(h.x1-h.x0,h.y1-h.y0);if(p>g+1e-9||_>C+1e-9)return toast("The chamfer is longer than these segments");const b=[(u.x0-y[0])/g,(u.y0-y[1])/g],k=[(h.x1-y[0])/C,(h.y1-y[1])/C],m=[y[0]+b[0]*p,y[1]+b[1]*p],M=[y[0]+k[0]*_,y[1]+k[1]*_],E=_dwKClone(r),$=r.b?r.b.slice():new Array(c).fill(0);for(;$.length<c;)$.push(0);E.v=r.v.slice(0,2*K).concat([m[0],m[1],M[0],M[1]],r.v.slice(2*K+2)),$.splice(K,1,0,$[K]||0),E.b=$,dwEdBegin(),_dwKPut(E),_dwKCommit()}function _dwKExtendPArc(t,e,n,o){const d=t.C.base,a=_dwKVisible(t.V),r=e.v.length/2,s=_dwKPSeg(e,o?r-2:0),c=Math.sign(s.th),i=o?s.a0+s.th:s.a0,l=_dwKIdsNear(t.V,s.cx-s.r,s.cy-s.r,s.cx+s.r,s.cy+s.r),w=2*Math.PI-Math.abs(s.th);let u=1/0;for(const e of l){if(e===n)continue;const r=t.C.byId.get(e);if(!r||!a(r.l)||"T"===r.t||"M"===r.t||"AD"===r.t||"X"===r.t||"DM"===r.t||"H"===r.t)continue;const l=_dwKSegs(r,d,[]);for(let t=0;t+3<l.length;t+=4)for(const e of _dwKCircSeg(s.cx,s.cy,s.r,l[t],l[t+1],l[t+2],l[t+3])){if(e<-1e-9||e>1+1e-9)continue;let n=(Math.atan2(l[t+1]+(l[t+3]-l[t+1])*e-s.cy,l[t]+(l[t+2]-l[t])*e-s.cx)-i)*(o?c:-c);n=(n%(2*Math.PI)+2*Math.PI)%(2*Math.PI),n>1e-9&&n<w-1e-9&&n<u&&(u=n)}}if(!isFinite(u))return toast("Nothing in that direction to extend to");const h=s.th+c*u,p=_dwKClone(e),_=e.b?e.b.slice():new Array(r).fill(0);for(;_.length<r;)_.push(0);if(o){const t=s.a0+h;p.v[2*r-2]=s.cx+s.r*Math.cos(t),p.v[2*r-1]=s.cy+s.r*Math.sin(t),_[r-2]=Math.tan(h/4)}else{const t=s.a0-c*u;p.v[0]=s.cx+s.r*Math.cos(t),p.v[1]=s.cy+s.r*Math.sin(t),_[0]=Math.tan(h/4)}p.b=_,dwEdBegin(),_dwKPut(p),_dwKCommit()}function _dwKUndoPop(){const t=_dwE;t&&t.undo.length&&t.undo.pop()}function dwCadKHint(){const t=_dwE,e=t.kt;if(!e||!DW_KMODES.has(t.mode))return!1;const n=_dwKS();if(!n)return!1;const o=_dwKUnit(),d=(t.cs||[]).length,a=(e.k,(t,e,n)=>`<button type="button"${n?` class="${n}"`:""} onclick="${e}">${t}</button>`),inp=(t,e,n,o)=>`<label class="dw-num">${n}<input id="${t}" type="text" inputmode="decimal" placeholder="${e}"${null!=o?` value="${_dwEsc(String(o))}"`:""} onkeydown="if(event.key==='Enter')dwCadKTyped()"></label>`,r=a("Done","dwSetMode('cselect')"),s=a(t.kortho?"⊞ Ortho":"∕ Free","dwCadKOrtho()",t.kortho?"pri":""),c=n.c.cur&&n.C.lays.some(t=>t.k===n.c.cur)?n.c.cur:"0",i=`<select title="Layer for new objects" onchange="dwCadKCur(this.value)">${n.C.lays.map(t=>`<option value="${_dwEsc(t.k)}" ${t.k===c?"selected":""}>${_dwEsc(t.n)}</option>`).join("")}${n.C.lays.some(t=>"0"===t.k)?"":`<option value="0" ${"0"===c?"selected":""}>0</option>`}</select>`,l=`<span style="flex:0 0 auto;min-width:0">${_dwEsc(o.lb)}</span>`;switch(e.k){case"cline":return e.pts.length?dwEdHint(`<span><b>Line:</b> tap the next point</span>${inp("dwKlen","1","Length")}${l}${inp("dwKang","0","°")}${a("Add","dwCadKTyped()","pri")}${"function"==typeof dwAngSel?dwAngSel():s}\n        ${a("↶","dwCadKUndoPt()")}${e.pts.length>=3?a("Close","dwCadKClose()"):""}${a("End","dwCadKEnd()")}${i}${r}`):dwEdHint(`<span><b>Line:</b> tap the first point, or type it</span>${inp("dwKx","0","X")}${inp("dwKy","0","Y")}${l}${a("Start","dwCadKFirst()")}${i}${r}`),!0;case"ccirc":return e.c?dwEdHint(`<span><b>Circle:</b> tap the edge, or type the radius</span>${inp("dwKrad","1","R")}${l}${a("Draw","dwCadKTyped()","pri")}${r}`):dwEdHint(`<span><b>Circle:</b> tap the centre</span>${inp("dwKx","0","X")}${inp("dwKy","0","Y")}${l}${a("Set","dwCadKFirst()")}${i}${r}`),!0;case"ctrim":return dwEdHint(`<span><b>Trim:</b> tap each part to cut away — it stops where something crosses it</span>${r}`),!0;case"cext":return dwEdHint(`<span><b>Extend:</b> tap near the end to lengthen — it grows to the next object</span>${r}`),!0;case"coff":return"side"===e.stage?dwEdHint(`<span><b>Offset ${dwRound(t.koff/o.k,4)} ${_dwEsc(o.lb)}:</b> tap the side for the copy</span>${a("Cancel","dwCadKOffObj()")}`):dwEdHint(`<span><b>Offset:</b> ${t.koff>0?"tap the object":"type the distance"}</span>${inp("dwKdist","0.5","",t.koff>0?dwRound(t.koff/o.k,4):null)}${l}${a("Set","dwCadKTyped()",t.koff>0?"":"pri")}${r}`),!0;case"cmir":return"pick"===e.stage?dwEdHint(`<span><b>Mirror:</b> ${d?d+" picked — tap more, or Next":"tap the objects to mirror"}</span>${d?a("Next","dwCadKNext()","pri"):""}${r}`):"a"===e.stage?dwEdHint(`<span><b>Mirror:</b> tap the first point of the mirror line</span>${a(t.kmirDel?"Erase originals: on":"Keep originals","dwCadKMirDel()",t.kmirDel?"pri":"")}${r}`):dwEdHint(`<span><b>Mirror:</b> tap the second point, or type its angle</span>${inp("dwKang","90","°")}${a("Apply","dwCadKTyped()")}${s}${r}`),!0;case"carr":return"pick"===e.stage?dwEdHint(`<span><b>Array:</b> ${d?d+" picked — tap more, or Next":"tap the objects to repeat"}</span>${d?a("Next","dwCadKNext()","pri"):""}${r}`):"centre"===e.stage?dwEdHint(`<span><b>Array:</b> tap the centre to turn about</span>${a("Cancel","dwSetMode('cselect')")}`):dwEdHint(`<span><b>Array</b></span>${a("Settings","dwCadArrayOpen()","pri")}${r}`),!0;case"cfil":return dwEdHint(`<span><b>Fillet:</b> ${"two"===e.stage?"tap the second line or arc (or the same polyline's next segment)":"tap the first line, polyline end or arc, on the part to keep"}</span>${inp("dwKfr","0","R",t.kfr?dwRound(t.kfr/o.k,4):0)}${l}${a("Set","dwCadKTyped()")}${r}`),!0;case"ccha":return dwEdHint(`<span><b>Chamfer:</b> ${"two"===e.stage?"tap the second line (or the same polyline's next segment)":"tap the first line, on the part to keep"}</span>${inp("dwKch1","0","D1",t.kch1?dwRound(t.kch1/o.k,4):0)}${inp("dwKch2","= D1","D2",null!=t.kch2?dwRound(t.kch2/o.k,4):"")}${l}${a("Set","dwCadKTyped()")}${r}`),!0}return!1}function dwCadKTmpSVG(){const t=_dwE,e=t.kt;if(!e||!DW_KMODES.has(t.mode))return"";const n=_dwKS();if(!n)return"";const o=dwOrigin(t.d),d=1/t.s,a=_dwN,r=[],s='stroke="#C62828" stroke-width="1.5" stroke-dasharray="6 4" fill="none" vector-effect="non-scaling-stroke"',dot=t=>`<circle cx="${a(t[0]-o[0])}" cy="${a(t[1]-o[1])}" r="${a(4*d)}" fill="#C62828" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`,c=e.hover;if("cline"===e.k&&e.pts.length){const t=e.pts[e.pts.length-1];if(r.push(dot(t)),c){r.push(`<line x1="${a(t[0]-o[0])}" y1="${a(t[1]-o[1])}" x2="${a(c[0]-o[0])}" y2="${a(c[1]-o[1])}" ${s}/>`);const e=_dwKUnit(),n=Math.hypot(c[0]-t[0],c[1]-t[1])/e.k,i=_dwKDeg(c[0]-t[0],c[1]-t[1]);r.push(_dwTextSVG(`${dwFmtLen?dwFmtLen(n):dwRound(n,3)} ${e.lb} · ${dwRound(i,1)}°`,c[0]-o[0]+12*d,c[1]-o[1]+12*d,12*d,0,"l","b","#C62828",!0,!0))}}if("ccirc"===e.k&&e.c&&(r.push(dot(e.c)),c)){const t=Math.hypot(c[0]-e.c[0],c[1]-e.c[1]);r.push(`<circle cx="${a(e.c[0]-o[0])}" cy="${a(e.c[1]-o[1])}" r="${a(t)}" ${s}/>`)}if("cmir"===e.k&&e.a&&(r.push(dot(e.a)),c&&Math.hypot(c[0]-e.a[0],c[1]-e.a[1])>1e-9)){const d=c[0]-e.a[0],i=c[1]-e.a[1],l=Math.hypot(d,i),w=1e4/t.s/l;r.push(`<line x1="${a(e.a[0]-d*w-o[0])}" y1="${a(e.a[1]-i*w-o[1])}" x2="${a(e.a[0]+d*w-o[0])}" y2="${a(e.a[1]+i*w-o[1])}" stroke="#6A1B9A" stroke-width="1" stroke-dasharray="10 4 2 4" vector-effect="non-scaling-stroke"/>`);let u="";for(const d of t.cs||[]){const t=_dwCCur(n.c,n.C,d);if(!t)continue;const a=_dwKMirrorEnt(t,e.a,c);if(a&&(u+=_dwCPathOf(dwCadTess(a,n.C.base),null,o),u.length>4e5))break}u&&r.push(`<path d="${u}" ${s}/>`)}if("carr"===e.k&&"centre"===e.stage&&c&&r.push(dot(c)),("ctrim"===e.k||"cext"===e.k||"cfil"===e.k||"ccha"===e.k||"coff"===e.k&&"obj"===e.stage)&&e.hid){const t=n.C.byId.get(e.hid);t&&r.push(`<path d="${_dwCPathOf(dwCadTess(t,n.C.base),null,o)}" fill="none" stroke="${"ctrim"===e.k?"#C62828":"#1565C0"}" stroke-width="4" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>`)}return c&&e.snap&&r.push(_dwKMarkSVG(c,e.snap,o)),r.join("")}function dwCadKKey(t){const e=_dwE,n=e.kt;if(!n||!DW_KMODES.has(e.mode))return!1;if("Escape"===t.key)return!document.getElementById("dwSheet")&&("cline"===n.k&&n.pts.length?(_dwKLineEnd(),!0):"ccirc"===n.k&&n.c?(n.c=null,dwEdRenderTmp(),dwEdModeHint(),!0):(dwSetMode("cselect"),!0));if("Enter"===t.key){if("cline"===n.k&&n.pts.length&&(!t.target||"INPUT"!==t.target.tagName))return _dwKLineEnd(),!0;if(("cmir"===n.k||"carr"===n.k)&&"pick"===n.stage)return dwCadKNext(),!0}return!1}window.dwCadKNext=function(){const t=_dwE,e=t&&t.kt;if(e){if(!(t.cs||[]).length)return toast("Pick at least one object first");"cmir"===e.k&&(e.stage="a",dwEdModeHint()),"carr"===e.k&&(e.stage="kind",dwCadArrayOpen())}},window.dwCadKClose=function(){const t=_dwE,e=t&&t.kt;!e||e.pts.length<3||(_dwKLineTo(e.pts[0]),_dwKLineEnd())},window.dwCadKUndoPt=function(){const t=_dwE,e=t&&t.kt;e&&e.pts.length&&(e.pts.length>=2&&dwUndo(),e.pts.pop(),dwEdRenderTmp(),dwEdModeHint())},window.dwCadArrayOpen=function(){const t=_dwE;if(!t||!(t.cs||[]).length)return;const e=_dwKUnit(),n=t.karr||{k:"rect",r:2,c:3,dr:1*e.k,dc:1*e.k,n:6,ang:360};t.karr=n;const f=(t,e,n,o)=>_dwFld(t,`<input id="${e}" type="text" inputmode="decimal" value="${_dwEsc(String(n))}" placeholder="${o||""}">`);dwSheet(`${dwSheetHead("Array",`${t.cs.length} object${1===t.cs.length?"":"s"} picked`)}<div class="dw-body">\n    <div class="dw-tgs"><label class="dw-tg"><input type="radio" name="dwKak" value="rect" ${"rect"===n.k?"checked":""} onchange="_dwE.karr.k='rect';dwCadArrayOpen()"><span>Rows and columns</span></label>\n    <label class="dw-tg"><input type="radio" name="dwKak" value="polar" ${"polar"===n.k?"checked":""} onchange="_dwE.karr.k='polar';dwCadArrayOpen()"><span>Around a centre</span></label></div>\n    ${"rect"===n.k?`<div class="dw-grid2">${f("Rows","dwKar",n.r)}${f("Columns","dwKac",n.c)}\n      ${f(`Row spacing (${_dwEsc(e.lb)}, up)`,"dwKadr",dwRound(n.dr/e.k,4))}${f(`Column spacing (${_dwEsc(e.lb)}, right)`,"dwKadc",dwRound(n.dc/e.k,4))}</div>\n      <div class="dw-note">The picked objects are the bottom-left copy. A negative spacing goes down or left.</div>`:`<div class="dw-grid2">${f("How many in all","dwKan",n.n)}${f("Angle to fill (°)","dwKaa",n.ang)}</div>\n      <div class="dw-note">After OK, tap the centre. 360° spaces them all the way round; less spreads them over that angle, anticlockwise.</div>`}\n  </div><div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose();dwSetMode('cselect')">Cancel</button>\n    <button class="btn btn-primary" onclick="dwCadArrayGo()">OK</button></div>`)},window.dwCadArrayGo=function(){const t=_dwE;if(!t||!t.karr)return;const e=t.karr,n=_dwKUnit(),num=t=>_dwCNum(t);if("rect"===e.k){const o=Math.round(num("dwKar")),d=Math.round(num("dwKac")),a=num("dwKadr"),r=num("dwKadc");if(!(o>=1)||!(d>=1)||o*d<2)return toast("At least two copies in all (rows × columns)");if(o*d*t.cs.length>5e3)return toast("That makes too many objects at once — fewer rows or columns");if(null===a||null===r)return toast("Type the spacing");e.r=o,e.c=d,e.dr=a*n.k,e.dc=r*n.k,dwSheetClose(),dwEdBegin();let s=0,c=0;for(let n=0;n<o;n++)for(let o=0;o<d;o++){if(!n&&!o)continue;const d=dwCadApply(t.cs,_dwCMT(o*e.dc,n*e.dr),!0);s+=d.ids.length,c=d.kept}return _dwKCommit(),t.kt=null,t.mode="cselect",dwEdTools(),dwEdRenderTmp(),void(c?_dwCKeptHint(c):dwEdHint(`<span>${s} copies made</span>`,2500))}const o=Math.round(num("dwKan")),d=num("dwKaa");return o>=2?o*t.cs.length>5e3?toast("That makes too many objects at once"):null!==d&&d?(e.n=o,e.ang=d,dwSheetClose(),t.kt={k:"carr",stage:"centre",pts:[]},void dwEdModeHint()):toast("Type the angle to fill"):toast("At least 2 in all")},window.dwCadKTyped=function(){const t=_dwE,e=t&&t.kt;if(!e)return;const n=_dwKUnit(),num=t=>_dwCNum(t);if("cline"===e.k&&!e.pts.length||"ccirc"===e.k&&!e.c)return dwCadKFirst();if("cline"===e.k){const o=num("dwKlen"),d=num("dwKang");if(null===o||!(o>0))return toast("Type the length");const a=e.pts[e.pts.length-1];let r=d;null===r&&(e.hover?(r=180*Math.atan2(e.hover[1]-a[1],e.hover[0]-a[0])/Math.PI,t.kortho&&(r=90*Math.round(r/90))):r=0);const s=r*Math.PI/180,c=o*n.k;return _dwKLineTo([a[0]+c*Math.cos(s),a[1]+c*Math.sin(s)]),void setTimeout(()=>{const t=document.getElementById("dwKlen");t&&t.focus()},0)}if("ccirc"===e.k){const t=num("dwKrad");return t>0?void _dwKCircle(e.c,t*n.k):toast("Type the radius")}if("coff"===e.k){const e=num("dwKdist");return e>0?(t.koff=e*n.k,dwEdModeHint(),dwEdHint(`<span>Offset ${dwRound(e,4)} ${_dwEsc(n.lb)} — tap the object</span>`,1800),void setTimeout(dwEdModeHint,1850)):toast("Type a distance above 0")}if("ccha"===e.k){const e=num("dwKch1");if(null===e||e<0)return toast("Type the first distance (0 for a sharp corner)");const o=num("dwKch2");return t.kch1=e*n.k,t.kch2=null===o?null:Math.max(0,o)*n.k,void dwEdModeHint()}if("cfil"===e.k){const e=num("dwKfr");return null===e||e<0?toast("Type the radius (0 for a sharp corner)"):(t.kfr=e*n.k,void dwEdModeHint())}if("cmir"===e.k&&e.a){const t=num("dwKang");if(null===t)return toast("Type the angle of the mirror line");const n=t*Math.PI/180;_dwKMirror(e.a,[e.a[0]+Math.cos(n),e.a[1]+Math.sin(n)])}},window.dwCadKFirst=function(){const t=_dwE,e=t&&t.kt;if(!e)return;const n=_dwCNum("dwKx"),o=_dwCNum("dwKy"),d=_dwKUnit();if(null===n||null===o)return toast("Type X and Y");const a=[n*d.k,o*d.k];if("ccirc"===e.k)return e.c=a,dwEdRenderTmp(),void dwEdModeHint();_dwKLineTo(a)},window.dwCadKOrtho=function(){const t=_dwE;t&&(t.kortho=!t.kortho,dwEdModeHint())},window.dwCadKCur=function(t){const e=_dwKS();e&&(dwEdBegin(),e.c.cur=t,_dwKCommit(),dwEdModeHint())},window.dwCadKEnd=function(){_dwKLineEnd()},window.dwCadKOffObj=function(){const t=_dwE;t&&t.kt&&(t.kt.stage="obj",t.kt.id=null,t.cs=[],dwEdRenderSel(),dwEdModeHint())},window.dwCadKMirDel=function(){const t=_dwE;t&&(t.kmirDel=!t.kmirDel,dwEdModeHint())},window.dwCadMore=async function(){const t=_dwE;if(!t)return;const e=(t.cs||[]).length,n=await uiChoose("More AutoCAD tools",[{v:"crot",label:"↻ Rotate"},{v:"cscale",label:"⤢ Scale"},{v:"cmir",label:"⇋ Mirror"},{v:"carr",label:"▦ Array — rows, columns or round a centre"},{v:"cext",label:"⇥ Extend"},{v:"cfil",label:"◜ Fillet — corner or round"},{v:"ccha",label:"◸ Chamfer — cut a corner"},{v:"ccirc",label:"◯ Circle"},"undefined"!=typeof DW_OMODES?{v:"cdim",label:"↔ Dimension — linear or aligned"}:null,"undefined"!=typeof DW_OMODES?{v:"crad",label:"⌀ Radius or diameter"}:null,"undefined"!=typeof DW_OMODES?{v:"chat",label:"▨ Hatch — tap inside an outline"}:null,"undefined"!=typeof DW_OMODES?{v:"cins",label:"⧉ Insert block"}:null,"undefined"!=typeof DW_OMODES&&e?{v:"mkblk",label:`▣ Make a block of the ${e} picked`}:null,"undefined"!=typeof DW_OMODES&&e?{v:"explode",label:`✂ Explode the ${e} picked`}:null,e?{v:"erase",label:`🗑 Erase the ${e} picked`,danger:!0}:null,{v:"layers",label:"▤ AutoCAD layers"}].filter(Boolean),{title:"CAD"});return n?"erase"===n?dwCadEraseSel():"mkblk"===n?dwCadMakeBlock():"explode"===n?dwCadExplode():"cins"===n?dwCadInsPick():"layers"===n?dwCadLayersOpen():void dwSetMode(n):void 0};
+// Girêk — ELV Drawings (v300) · CAD tools: draw, trim, extend, offset, mirror, array, fillet
+// ═══════════════════════════════════════════════════════════════════════════
+//  CAD TOOLS
+//  v299 made every object of an imported AutoCAD drawing editable as a whole
+//  (move, copy, rotate, scale, erase, layers). This adds the commands that
+//  change an object's shape, as AutoCAD names them:
+//    Line     new lines, point by point, by tap or typed length and angle
+//    Circle   a centre and a radius
+//    Trim     tap the part of a line, arc, circle or polyline to cut away:
+//             it stops at whatever crosses it (AutoCAD's quick trim)
+//    Extend   tap near the end of a line, arc or polyline: it grows to the
+//             next object it meets (v318: also a polyline that ends in an arc)
+//    Offset   a parallel copy at a typed distance, on the side you tap
+//    Mirror   a mirrored copy about a line you tap (or type the angle)
+//    Array    copies in rows and columns, or around a centre
+//    Fillet   two lines meet at a corner, or with an arc of a typed radius
+//             (v318: also a polyline's end segment, an arc or a circle, and
+//             a polyline's own corner — tap its two segments)
+//  and precise snaps: end, middle, centre, quadrant, intersection,
+//  perpendicular, insertion point and nearest, shown with AutoCAD's marks.
+//  The edits go into the same short list in the drawing as v299's (d.cad),
+//  so Undo, Save, the fold into the file and the DXF export all just work.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const DW_KMODES = new Set(["cline", "ccirc", "ctrim", "cext", "coff", "cmir", "carr", "cfil", "ccha"]);
+DW_KMODES.forEach(m => DW_CMODES.add(m));
+const _DWK_NAME = {cline:"Line", ccirc:"Circle", ctrim:"Trim", cext:"Extend", coff:"Offset", cmir:"Mirror", carr:"Array", cfil:"Fillet", ccha:"Chamfer"};
+const _DWK_EPS = 1e-9;
+
+function _dwKS(){
+  const E = _dwE;
+  if(!E || !E.bg || !E.bg.cad) return null;
+  return {E, V:E.bg, C:E.bg.cad, c:dwCadOf(E.d)};
+}
+function _dwKUnit(){ return _dwCUnit(); }
+function _dwKVisible(V){
+  const E = _dwE, hid = E.view.lay || {}, vis = new Map();
+  V.cad.lays.forEach(l => vis.set(l.k, hid[l.n] !== false));
+  return k => vis.get(k) !== false;
+}
+// Ids of the objects whose box comes near a box (grid lookup).
+function _dwKIdsNear(V, x0, y0, x1, y1){
+  const G = _dwCGrid(V), ids = new Set(G.big);
+  const i0 = Math.floor((x0 - G.x0) / G.cell), i1 = Math.floor((x1 - G.x0) / G.cell);
+  const j0 = Math.floor((y0 - G.y0) / G.cell), j1 = Math.floor((y1 - G.y0) / G.cell);
+  if((i1 - i0 + 1) * (j1 - j0 + 1) > 40000){ V.cad.ents.forEach(e => ids.add(e.id)); return ids; }
+  for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++){ const a = G.map.get(i * 4096 + j); if(a) a.forEach(id => ids.add(id)); }
+  return ids;
+}
+// Straight pieces of an object as drawn (curves in short chords), world coordinates.
+function _dwKSegs(e, base, out){
+  const T = dwCadTess(e, base);
+  for(const g of T.P){
+    if(e.t === "H" && g.f !== 2 && g.f !== 1) continue;    // a hatch snaps to its outline, not its pattern
+    const p = g.p, n = p.length;
+    for(let i = 2; i < n; i += 2) out.push(p[i - 2], p[i - 1], p[i], p[i + 1]);
+    if(g.z && n >= 6) out.push(p[n - 2], p[n - 1], p[0], p[1]);
+  }
+  return out;
+}
+function _dwKNew(t, props){
+  const S = _dwKS();
+  const e = Object.assign({t, id:dwCadNewId(), l:(S && S.c.cur && S.C.lays.some(l => l.k === S.c.cur)) ? S.c.cur : "0"}, props);
+  return e;
+}
+function _dwKAdd(e){ const S = _dwKS(); S.c.add.push(e); return e.id; }
+function _dwKPut(e){ const S = _dwKS(); _dwCPut(S.c, S.C, e); }
+function _dwKCopyProps(src, e){ ["l", "c", "tc", "lt", "lw", "ls"].forEach(k => { if(src[k] != null) e[k] = src[k]; }); return e; }
+function _dwKClone(o){ return JSON.parse(JSON.stringify(o)); }
+function _dwKCommit(){ const S = _dwKS(); dwCadTouch(S.c); dwEdChanged(); dwEdPanel(); }
+
+// ── Geometry ─────────────────────────────────────────────────────────────────
+// Two segments a→b and c→d: [t on ab, u on cd], or null when parallel.
+function _dwKSegX(ax, ay, bx, by, cx, cy, dx, dy){
+  const rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy, den = rx * sy - ry * sx;
+  if(Math.abs(den) < 1e-12 * (Math.abs(rx) + Math.abs(ry) + 1e-30) * (Math.abs(sx) + Math.abs(sy) + 1e-30)) return null;
+  const qx = cx - ax, qy = cy - ay;
+  return [(qx * sy - qy * sx) / den, (qx * ry - qy * rx) / den];
+}
+// A circle and a segment c→d: the parameters u along cd where they meet.
+function _dwKCircSeg(x, y, r, cx, cy, dx, dy){
+  const fx = dx - cx, fy = dy - cy, gx = cx - x, gy = cy - y;
+  const a = fx * fx + fy * fy, b = 2 * (gx * fx + gy * fy), c = gx * gx + gy * gy - r * r;
+  if(a < 1e-24) return [];
+  const disc = b * b - 4 * a * c;
+  if(disc < 0) return [];
+  const s = Math.sqrt(disc);
+  return disc === 0 ? [-b / (2 * a)] : [(-b - s) / (2 * a), (-b + s) / (2 * a)];
+}
+function _dwKNorm(a){ a %= 360; return a < 0 ? a + 360 : a; }
+function _dwKDeg(x, y){ return _dwKNorm(Math.atan2(y, x) * 180 / Math.PI); }
+// A polyline's segment i: its ends and bulge; an arc segment also its circle.
+function _dwKPSeg(e, i){
+  const v = e.v, n = v.length / 2, j = (i + 1) % n;
+  const s = {x0:v[2 * i], y0:v[2 * i + 1], x1:v[2 * j], y1:v[2 * j + 1], b:(e.b && e.b[i]) || 0};
+  if(s.b){
+    const th = 4 * Math.atan(s.b), dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = Math.hypot(dx, dy);
+    if(L < 1e-12){ s.b = 0; return s; }
+    const h = (L / 2) / Math.tan(th / 2);
+    s.cx = (s.x0 + s.x1) / 2 - dy / L * h; s.cy = (s.y0 + s.y1) / 2 + dx / L * h;
+    s.r = Math.abs(L / (2 * Math.sin(th / 2))); s.th = th; s.a0 = Math.atan2(s.y0 - s.cy, s.x0 - s.cx);
+  }
+  return s;
+}
+function _dwKPN(e){ const n = e.v.length / 2; return e.z ? n : n - 1; }
+function _dwKSegAt(s, f){
+  if(!s.b) return [s.x0 + (s.x1 - s.x0) * f, s.y0 + (s.y1 - s.y0) * f];
+  const a = s.a0 + s.th * f; return [s.cx + s.r * Math.cos(a), s.cy + s.r * Math.sin(a)];
+}
+function _dwKPAt(e, t){
+  const ns = _dwKPN(e);
+  let i = Math.floor(t + 1e-12);
+  if(!e.z && i >= ns) return [e.v[e.v.length - 2], e.v[e.v.length - 1]];
+  const f = t - i; i = ((i % ns) + ns) % ns;
+  return _dwKSegAt(_dwKPSeg(e, i), Math.max(0, f));
+}
+// The piece of a polyline from parameter a to b (b may pass the end of a closed one).
+function _dwKPSub(e, a, b){
+  const ns = _dwKPN(e), v = [], bl = [];
+  let any = false;
+  const p0 = _dwKPAt(e, a); v.push(p0[0], p0[1]);
+  let t = a, guard = 0;
+  while(t < b - 1e-9 && guard++ < 100000){
+    const i = Math.floor(t + 1e-9), end = Math.min(b, i + 1), s = _dwKPSeg(e, ((i % ns) + ns) % ns);
+    const f0 = Math.max(0, t - i), f1 = end - i;
+    const bb = s.b ? Math.tan(s.th * (f1 - f0) / 4) : 0;
+    if(bb) any = true;
+    bl.push(bb);
+    const q = _dwKSegAt(s, f1); v.push(q[0], q[1]);
+    t = end;
+  }
+  bl.push(0);
+  const o = {v};
+  if(any) o.b = bl;
+  return o;
+}
+// Where the tap falls along a polyline: [parameter, distance, segment].
+function _dwKPProj(e, w){
+  const ns = _dwKPN(e);
+  let best = [0, Infinity, 0];
+  for(let i = 0; i < ns; i++){
+    const s = _dwKPSeg(e, i);
+    let f, q;
+    if(!s.b){
+      const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L2 = dx * dx + dy * dy;
+      f = L2 ? Math.max(0, Math.min(1, ((w[0] - s.x0) * dx + (w[1] - s.y0) * dy) / L2)) : 0;
+    } else {
+      let a = Math.atan2(w[1] - s.cy, w[0] - s.cx) - s.a0;
+      if(s.th > 0){ while(a < 0) a += 2 * Math.PI; while(a > 2 * Math.PI) a -= 2 * Math.PI; }
+      else { while(a > 0) a -= 2 * Math.PI; while(a < -2 * Math.PI) a += 2 * Math.PI; }
+      f = a / s.th;
+      if(f > 1) f = (f - 1) * Math.abs(s.th) < (2 * Math.PI - Math.abs(s.th)) / 2 ? 1 : 0;
+      f = Math.max(0, Math.min(1, f));
+    }
+    q = _dwKSegAt(s, f);
+    const d = Math.hypot(q[0] - w[0], q[1] - w[1]);
+    if(d < best[1]) best = [i + f, d, i];
+  }
+  return best;
+}
+// Where an object is crossed by the others near it, as parameters along it:
+// a line 0…1, an arc 0…sweep (degrees from its start), a circle 0…360, a
+// polyline 0…segments.
+function _dwKCuts(S, e, self){
+  const base = S.C.base, vis = _dwKVisible(S.V), T = dwCadTess(e, base), bb = T.bb;
+  if(!bb) return [];
+  const pad = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 1e-6 + 1e-9;
+  const ids = _dwKIdsNear(S.V, bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad);
+  const segs = [];
+  for(const id of ids){
+    if(id === self) continue;
+    const o = S.C.byId.get(id);
+    if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
+    const ob = dwCadTess(o, base).bb;
+    if(!ob || ob[2] < bb[0] - pad || ob[0] > bb[2] + pad || ob[3] < bb[1] - pad || ob[1] > bb[3] + pad) continue;
+    _dwKSegs(o, base, segs);
+  }
+  // a polyline also stops at itself where it crosses itself
+  if(e.t === "P"){
+    const ns = _dwKPN(e);
+    for(let i = 0; i < ns; i++){ const s = _dwKPSeg(e, i); if(!s.b) segs.push(s.x0, s.y0, s.x1, s.y1, i); }
+  }
+  const out = [];
+  const inU = u => u >= -1e-9 && u <= 1 + 1e-9;
+  if(e.t === "L"){
+    const p = e.p;
+    for(let k = 0; k + 3 < segs.length; k += 4){
+      const r = _dwKSegX(p[0], p[1], p[2], p[3], segs[k], segs[k + 1], segs[k + 2], segs[k + 3]);
+      if(r && inU(r[1]) && r[0] > _DWK_EPS && r[0] < 1 - _DWK_EPS) out.push(r[0]);
+    }
+  } else if(e.t === "C" || e.t === "A"){
+    const sw = e.t === "A" ? _dwKNorm(e.a1 - e.a0) || 360 : 360;
+    for(let k = 0; k + 3 < segs.length; k += 4){
+      for(const u of _dwKCircSeg(e.x, e.y, e.r, segs[k], segs[k + 1], segs[k + 2], segs[k + 3])){
+        if(!inU(u)) continue;
+        const x = segs[k] + (segs[k + 2] - segs[k]) * u, y = segs[k + 1] + (segs[k + 3] - segs[k + 1]) * u;
+        const a = e.t === "A" ? _dwKNorm(_dwKDeg(x - e.x, y - e.y) - e.a0) : _dwKDeg(x - e.x, y - e.y);
+        if(e.t === "C" || (a > 1e-7 && a < sw - 1e-7)) out.push(a);
+      }
+    }
+  } else if(e.t === "P"){
+    const ns = _dwKPN(e), own = [];
+    // the polyline's own straight segments were appended with their index: 5 numbers each
+    const others = [];
+    let k = 0;
+    const ownStart = segs.length - (() => { let c = 0; for(let i = 0; i < ns; i++) if(!_dwKPSeg(e, i).b) c++; return c * 5; })();
+    for(k = 0; k + 3 < ownStart; k += 4) others.push(segs[k], segs[k + 1], segs[k + 2], segs[k + 3]);
+    for(k = ownStart; k + 4 < segs.length + 1 && k < segs.length; k += 5) own.push(segs.slice(k, k + 5));
+    for(let i = 0; i < ns; i++){
+      const s = _dwKPSeg(e, i);
+      const test = (cx, cy, dx, dy) => {
+        if(!s.b){
+          const r = _dwKSegX(s.x0, s.y0, s.x1, s.y1, cx, cy, dx, dy);
+          if(r && r[1] >= -1e-9 && r[1] <= 1 + 1e-9 && r[0] > -1e-9 && r[0] < 1 + 1e-9) out.push(i + Math.min(1, Math.max(0, r[0])));
+        } else {
+          for(const u of _dwKCircSeg(s.cx, s.cy, s.r, cx, cy, dx, dy)){
+            if(u < -1e-9 || u > 1 + 1e-9) continue;
+            const x = cx + (dx - cx) * u, y = cy + (dy - cy) * u;
+            let a = Math.atan2(y - s.cy, x - s.cx) - s.a0;
+            if(s.th > 0){ while(a < 0) a += 2 * Math.PI; } else { while(a > 0) a -= 2 * Math.PI; }
+            const f = a / s.th;
+            if(f > -1e-9 && f < 1 + 1e-9) out.push(i + Math.min(1, Math.max(0, f)));
+          }
+        }
+      };
+      for(let q = 0; q + 3 < others.length; q += 4) test(others[q], others[q + 1], others[q + 2], others[q + 3]);
+      for(const o of own){ if(Math.abs(o[4] - i) <= 1 || (e.z && Math.abs(o[4] - i) === ns - 1)) continue; test(o[0], o[1], o[2], o[3]); }
+    }
+    // a vertex is not a cut by itself; the ends of an open polyline are not cuts
+    for(let q = out.length - 1; q >= 0; q--) if(!e.z && (out[q] < 1e-7 || out[q] > ns - 1e-7)) out.splice(q, 1);
+  }
+  out.sort((a, b) => a - b);
+  const uniq = [];
+  out.forEach(t => { if(!uniq.length || t - uniq[uniq.length - 1] > 1e-7) uniq.push(t); });
+  return uniq;
+}
+
+// ── Precise snaps ────────────────────────────────────────────────────────────
+// Each candidate: [x, y, kind]. End, Mid, Cen, Qua, Int, Per, Ins, Nea.
+function dwCadSnapP(w, px, from){
+  const S = _dwKS(); if(!S) return null;
+  const tol = (px || 14) / S.E.s, base = S.C.base, vis = _dwKVisible(S.V);
+  const ids = _dwKIdsNear(S.V, w[0] - tol, w[1] - tol, w[0] + tol, w[1] + tol);
+  const cands = [], near = [];
+  const add = (x, y, k) => { const d = Math.hypot(x - w[0], y - w[1]); if(d <= tol) cands.push([x, y, k, d]); };
+  let n = 0;
+  for(const id of ids){
+    const e = S.C.byId.get(id);
+    if(!e || !vis(e.l)) continue;
+    const T = dwCadTess(e, base), bb = T.bb;
+    if(!bb || w[0] < bb[0] - tol || w[0] > bb[2] + tol || w[1] < bb[1] - tol || w[1] > bb[3] + tol) continue;
+    if(++n > 400) break;
+    switch(e.t){
+      case "L": add(e.p[0], e.p[1], "End"); add(e.p[2], e.p[3], "End"); add((e.p[0] + e.p[2]) / 2, (e.p[1] + e.p[3]) / 2, "Mid"); break;
+      case "P": {
+        for(let i = 0; i + 1 < e.v.length; i += 2) add(e.v[i], e.v[i + 1], "End");
+        const ns = _dwKPN(e);
+        for(let i = 0; i < ns; i++){ const s = _dwKPSeg(e, i), m = _dwKSegAt(s, 0.5); add(m[0], m[1], "Mid"); if(s.b) add(s.cx, s.cy, "Cen"); }
+        break;
+      }
+      case "C": add(e.x, e.y, "Cen"); [0, 90, 180, 270].forEach(a => add(e.x + e.r * Math.cos(a * Math.PI / 180), e.y + e.r * Math.sin(a * Math.PI / 180), "Qua")); break;
+      case "A": {
+        const sw = _dwKNorm(e.a1 - e.a0) || 360, P = a => [e.x + e.r * Math.cos(a * Math.PI / 180), e.y + e.r * Math.sin(a * Math.PI / 180)];
+        const s0 = P(e.a0), s1 = P(e.a1), m = P(e.a0 + sw / 2);
+        add(s0[0], s0[1], "End"); add(s1[0], s1[1], "End"); add(m[0], m[1], "Mid"); add(e.x, e.y, "Cen");
+        break;
+      }
+      case "E": add(e.x, e.y, "Cen"); break;
+      case "I": case "T": case "M": case "AD": add(e.x, e.y, "Ins"); break;
+      case "O": add(e.x, e.y, "End"); break;
+    }
+    if(e.t === "DM") ["p13", "p14", "p10", "p15"].forEach(k => { if(e[k]) add(e[k][0], e[k][1], "End"); });
+    if(e.t === "H") (e.lp || []).forEach(lp => { for(let i = 0; i + 1 < lp.length && i < 6000; i += 2) add(lp[i], lp[i + 1], "End"); });
+    if(e.t === "I" || e.t === "X" || e.t === "S" || e.t === "R" || e.t === "D"){
+      let m = 0;
+      for(const g of T.P){ for(let i = 0; i + 1 < g.p.length && m < 3000; i += 2, m++) add(g.p[i], g.p[i + 1], "End"); }
+    }
+    // the pieces close to the pointer: for crossings, perpendiculars and nearest
+    const sg = [];
+    _dwKSegs(e, base, sg);
+    for(let k = 0; k + 3 < sg.length; k += 4){
+      const d = _dwSegDist(w[0], w[1], sg[k], sg[k + 1], sg[k + 2], sg[k + 3]);
+      if(d <= tol && near.length < 800) near.push([sg[k], sg[k + 1], sg[k + 2], sg[k + 3], d, id]);
+    }
+  }
+  for(let i = 0; i < near.length; i++) for(let j = i + 1; j < near.length; j++){
+    const a = near[i], b = near[j];
+    const r = _dwKSegX(a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]);
+    if(!r || r[0] < -1e-9 || r[0] > 1 + 1e-9 || r[1] < -1e-9 || r[1] > 1 + 1e-9) continue;
+    const x = a[0] + (a[2] - a[0]) * r[0], y = a[1] + (a[3] - a[1]) * r[0];
+    // two chords of one curve meet at their shared point: that is not a crossing
+    if(a[5] === b[5] && ((Math.hypot(x - a[0], y - a[1]) < 1e-9 || Math.hypot(x - a[2], y - a[3]) < 1e-9))) continue;
+    add(x, y, "Int");
+  }
+  if(cands.length){
+    const rank = {End:0, Int:0, Cen:1, Mid:1, Qua:1, Ins:1};
+    cands.sort((a, b) => (a[3] - b[3]) || (rank[a[2]] - rank[b[2]]));
+    // an end or crossing a hair further away wins over a middle point on top of it
+    const c0 = cands[0];
+    const strong = cands.find(c => rank[c[2]] === 0 && c[3] <= c0[3] + tol * 0.25);
+    const c = strong || c0;
+    return {p:[c[0], c[1]], k:c[2]};
+  }
+  if(from && near.length){
+    for(const s of near){
+      const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy; if(!L2) continue;
+      const t = ((from[0] - s[0]) * dx + (from[1] - s[1]) * dy) / L2;
+      if(t < 0 || t > 1) continue;
+      const x = s[0] + dx * t, y = s[1] + dy * t;
+      if(Math.hypot(x - w[0], y - w[1]) <= tol) return {p:[x, y], k:"Per"};
+    }
+  }
+  if(near.length){
+    near.sort((a, b) => a[4] - b[4]);
+    const s = near[0], dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, ((w[0] - s[0]) * dx + (w[1] - s[1]) * dy) / L2)) : 0;
+    return {p:[s[0] + dx * t, s[1] + dy * t], k:"Nea"};
+  }
+  return null;
+}
+// Ortho: from a base point, straight across or straight up.
+function _dwKOrtho(base, p){
+  const dx = p[0] - base[0], dy = p[1] - base[1];
+  return Math.abs(dx) >= Math.abs(dy) ? [p[0], base[1]] : [base[0], p[1]];
+}
+// The point a tap means in a tool: snapped, then held square if Ortho is on.
+function _dwKPoint(w, from, lock){
+  const E = _dwE;
+  const s = dwCadSnapP(w, 14, from) || (typeof dwASnap === "function" ? (() => { try{ const r = dwASnap(w, {px:14}); return r ? {p:r.p, k:r.k ? "End" : ""} : null; }catch(e){ return null; } })() : null);
+  if(s && s.k && s.k !== "Nea") return {p:s.p, k:s.k};
+  // v319: the Line tool follows the drawing's angle lock (0°/90° by default)
+  if(from && lock && typeof dwAngStep === "function" && dwAngStep() > 0) return {p:dwAngSnap(from, w), k:""};
+  if(from && E.kortho) return {p:_dwKOrtho(from, w), k:""};
+  return s || {p:w, k:""};
+}
+// Snap marks, the size of a fingertip whatever the zoom.
+function _dwKMarkSVG(p, k, o){
+  const E = _dwE, px = 1 / E.s, r = 7 * px, x = p[0] - o[0], y = p[1] - o[1], N = _dwN;
+  const st = `fill="none" stroke="#2E7D32" stroke-width="2" vector-effect="non-scaling-stroke"`;
+  let m;
+  switch(k){
+    case "End": m = `<rect x="${N(x - r)}" y="${N(y - r)}" width="${N(2 * r)}" height="${N(2 * r)}" ${st}/>`; break;
+    case "Mid": m = `<path d="M${N(x - r)} ${N(y - r * 0.8)}L${N(x + r)} ${N(y - r * 0.8)}L${N(x)} ${N(y + r)}Z" ${st}/>`; break;
+    case "Cen": m = `<circle cx="${N(x)}" cy="${N(y)}" r="${N(r)}" ${st}/>`; break;
+    case "Qua": m = `<path d="M${N(x)} ${N(y - r)}L${N(x + r)} ${N(y)}L${N(x)} ${N(y + r)}L${N(x - r)} ${N(y)}Z" ${st}/>`; break;
+    case "Int": m = `<path d="M${N(x - r)} ${N(y - r)}L${N(x + r)} ${N(y + r)}M${N(x - r)} ${N(y + r)}L${N(x + r)} ${N(y - r)}" ${st}/>`; break;
+    case "Per": m = `<path d="M${N(x - r)} ${N(y + r)}L${N(x - r)} ${N(y - r)}L${N(x + r)} ${N(y - r)}M${N(x - r)} ${N(y)}L${N(x)} ${N(y)}L${N(x)} ${N(y - r)}" ${st}/>`; break;
+    case "Ins": m = `<path d="M${N(x - r)} ${N(y - r)}h${N(r)}v${N(r)}h${N(r)}v${N(r)}h${N(-r)}v${N(-r)}h${N(-r)}Z" ${st}/>`; break;
+    case "Nea": m = `<path d="M${N(x - r)} ${N(y - r)}L${N(x + r)} ${N(y - r)}L${N(x - r)} ${N(y + r)}L${N(x + r)} ${N(y + r)}Z" ${st}/>`; break;
+    default: return "";
+  }
+  const lb = {End:"End", Mid:"Middle", Cen:"Centre", Qua:"Quadrant", Int:"Crossing", Per:"Perpendicular", Ins:"Insertion", Nea:"Nearest"}[k];
+  return m + _dwTextSVG(lb, x + r * 1.4, y - r * 1.4, 11 * px, 0, "l", "t", "#2E7D32", true, true);
+}
+
+// ── The tools ────────────────────────────────────────────────────────────────
+function dwCadKOnMode(m){
+  const E = _dwE; if(!E) return;
+  if(!DW_KMODES.has(m)){ E.kt = null; return; }
+  E.ct = null;
+  E.kt = {k:m, stage:{cline:"p", ccirc:"c", ctrim:"obj", cext:"obj", coff:"obj", cmir:(E.cs || []).length ? "a" : "pick", carr:(E.cs || []).length ? "kind" : "pick", cfil:"one", ccha:"one"}[m], pts:[]};
+  if(m === "carr" && (E.cs || []).length) setTimeout(dwCadArrayOpen, 0);
+}
+function dwCadKWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && E.kt && DW_KMODES.has(E.mode)); }
+function dwCadKHover(w){
+  const E = _dwE, kt = E.kt; if(!kt) return;
+  const from = kt.k === "cline" && kt.pts.length ? kt.pts[kt.pts.length - 1] : kt.k === "ccirc" && kt.c ? kt.c : kt.k === "cmir" && kt.a ? kt.a : null;
+  const pickish = kt.k === "ctrim" || kt.k === "cext" || (kt.k === "coff" && kt.stage === "obj") || kt.k === "cfil" || kt.k === "ccha" || kt.stage === "pick";
+  if(pickish){ kt.hover = w; kt.snap = null; kt.hid = dwCadHit(w, 12); }
+  else { const s = _dwKPoint(w, from, kt.k === "cline"); kt.hover = s.p; kt.snap = s.k; }
+  dwEdRenderTmp();
+}
+function _dwKPickTap(g){
+  const E = _dwE, id = dwCadHit(g.w, g.mouse ? 10 : 14);
+  if(!id) return;
+  if((E.cs || []).includes(id)) E.cs = E.cs.filter(x => x !== id); else E.cs = (E.cs || []).concat([id]);
+  dwEdRenderSel(); dwEdPanel(); dwEdModeHint(); dwEdTools();
+}
+function dwCadKTap(g, dbl){
+  const E = _dwE, kt = E.kt;
+  if(!kt || !DW_KMODES.has(E.mode)) return false;
+  const S = _dwKS(); if(!S) return true;
+  const w = g.w;
+  switch(kt.k){
+    case "cline": {
+      const from = kt.pts.length ? kt.pts[kt.pts.length - 1] : null;
+      const p = _dwKPoint(w, from, true).p;
+      if(dbl && kt.pts.length){ _dwKLineEnd(); return true; }
+      _dwKLineTo(p);
+      return true;
+    }
+    case "ccirc": {
+      if(!kt.c){ kt.c = _dwKPoint(w).p; dwEdRenderTmp(); dwEdModeHint(); return true; }
+      const p = _dwKPoint(w, kt.c).p, r = Math.hypot(p[0] - kt.c[0], p[1] - kt.c[1]);
+      if(r > 1e-9) _dwKCircle(kt.c, r);
+      return true;
+    }
+    case "ctrim": { const id = dwCadHit(w, g.mouse ? 10 : 16); if(!id) return toast("Tap the part to cut away"), true; _dwKTrim(id, w); return true; }
+    case "cext": { const id = dwCadHit(w, g.mouse ? 10 : 16); if(!id) return toast("Tap near the end to lengthen"), true; _dwKExtend(id, w); return true; }
+    case "coff": {
+      if(kt.stage === "obj"){
+        const id = dwCadHit(w, g.mouse ? 10 : 16);
+        if(!id) return toast("Tap the line, arc, circle or polyline to offset"), true;
+        const e = S.C.byId.get(id);
+        if(!/^[LPCA]$/.test(e.t)) return toast("Offset works on lines, polylines, arcs and circles"), true;
+        if(!(E.koff > 0)) return toast("Type the distance first"), true;
+        kt.id = id; kt.stage = "side"; E.cs = [id]; dwEdRenderSel(); dwEdModeHint();
+        return true;
+      }
+      _dwKOffset(kt.id, w, E.koff);
+      kt.stage = "obj"; kt.id = null; E.cs = []; dwEdRenderSel(); dwEdModeHint();
+      return true;
+    }
+    case "cmir": {
+      if(kt.stage === "pick"){ _dwKPickTap(g); return true; }
+      const p = _dwKPoint(w, kt.a).p;
+      if(kt.stage === "a"){ kt.a = p; kt.stage = "b"; dwEdRenderTmp(); dwEdModeHint(); return true; }
+      if(Math.hypot(p[0] - kt.a[0], p[1] - kt.a[1]) < 1e-9) return true;
+      _dwKMirror(kt.a, p);
+      return true;
+    }
+    case "carr": {
+      if(kt.stage === "pick"){ _dwKPickTap(g); return true; }
+      if(kt.stage === "centre"){ kt.cen = _dwKPoint(w).p; _dwKArrayPolar(); return true; }
+      return true;
+    }
+    case "cfil": {
+      const id = dwCadHit(w, g.mouse ? 10 : 16);
+      if(!id) return toast("Tap a line"), true;
+      const e = S.C.byId.get(id);
+      if(!/^(L|P|A|C)$/.test(e.t)) return toast("Fillet works on lines, polylines, arcs and circles"), true;     // v318
+      if(kt.stage === "one"){ kt.a = {id, w}; kt.stage = "two"; E.cs = [id]; dwEdRenderSel(); dwEdModeHint(); return true; }
+      if(id === kt.a.id){
+        if(e.t !== "P") return toast("Tap the other object"), true;
+        _dwKFilCorner(id, kt.a.w, w, E.kfr || 0);                     // two segments of one polyline: round that corner
+      } else if(e.t === "L" && S.C.byId.get(kt.a.id).t === "L") _dwKFillet(kt.a, {id, w}, E.kfr || 0);
+      else _dwKFilletAny(kt.a, {id, w}, E.kfr || 0);
+      kt.stage = "one"; kt.a = null; E.cs = []; dwEdRenderSel(); dwEdModeHint();
+      return true;
+    }
+    case "ccha": {      // v323: Chamfer, two lines, or two segments of one polyline
+      const id = dwCadHit(w, g.mouse ? 10 : 16);
+      if(!id) return toast("Tap a line"), true;
+      const e = S.C.byId.get(id);
+      if(!/^(L|P)$/.test(e.t)) return toast("Chamfer works on lines and polyline corners"), true;
+      if(kt.stage === "one"){ kt.a = {id, w}; kt.stage = "two"; E.cs = [id]; dwEdRenderSel(); dwEdModeHint(); return true; }
+      if(id === kt.a.id){
+        if(e.t !== "P") return toast("Tap the other line"), true;
+        _dwKChaCorner(id, kt.a.w, w, E.kch1 || 0, E.kch2);
+      } else if(e.t === "L" && S.C.byId.get(kt.a.id).t === "L") _dwKChamfer(kt.a, {id, w}, E.kch1 || 0, E.kch2);
+      else toast("Chamfer joins two lines, or two segments of the same polyline");
+      kt.stage = "one"; kt.a = null; E.cs = []; dwEdRenderSel(); dwEdModeHint();
+      return true;
+    }
+  }
+  return true;
+}
+window.dwCadKNext = function(){
+  const E = _dwE, kt = E && E.kt; if(!kt) return;
+  if(!(E.cs || []).length) return toast("Pick at least one object first");
+  if(kt.k === "cmir"){ kt.stage = "a"; dwEdModeHint(); }
+  if(kt.k === "carr"){ kt.stage = "kind"; dwCadArrayOpen(); }
+};
+
+// Line: each tap adds a line from the last point, as AutoCAD's LINE does.
+function _dwKLineTo(p){
+  const E = _dwE, kt = E.kt;
+  if(kt.pts.length){
+    const q = kt.pts[kt.pts.length - 1];
+    if(Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-9) return;
+    dwEdBegin();
+    _dwKAdd(_dwKNew("L", {p:[q[0], q[1], p[0], p[1]]}));
+    _dwKCommit();
+  }
+  kt.pts.push(p); kt.hover = null;
+  dwEdRenderTmp(); dwEdModeHint();
+}
+function _dwKLineEnd(){ const E = _dwE; if(E.kt){ E.kt.pts = []; E.kt.hover = null; } dwEdRenderTmp(); dwEdModeHint(); }
+window.dwCadKClose = function(){
+  const E = _dwE, kt = E && E.kt; if(!kt || kt.pts.length < 3) return;
+  _dwKLineTo(kt.pts[0]); _dwKLineEnd();
+};
+window.dwCadKUndoPt = function(){
+  const E = _dwE, kt = E && E.kt; if(!kt || !kt.pts.length) return;
+  if(kt.pts.length >= 2) dwUndo();
+  kt.pts.pop(); dwEdRenderTmp(); dwEdModeHint();
+};
+function _dwKCircle(c, r){
+  const E = _dwE;
+  dwEdBegin(); _dwKAdd(_dwKNew("C", {x:c[0], y:c[1], r})); _dwKCommit();
+  E.kt.c = null; dwEdRenderTmp(); dwEdModeHint();
+}
+
+// Trim: the part under the tap, between the crossings either side of it, goes.
+function _dwKTrim(id, w){
+  const S = _dwKS(), E = S.E, e = _dwCCur(S.c, S.C, id);
+  if(!/^[LPCA]$/.test(e.t)) return toast("Trim works on lines, polylines, arcs and circles");
+  const cuts = _dwKCuts(S, e, id);
+  const side = (ts, t) => { let lo = null, hi = null; for(const x of ts){ if(x < t - 1e-9) lo = x; else if(x > t + 1e-9 && hi === null) hi = x; } return [lo, hi]; };
+  dwEdBegin();
+  let msg = "";
+  if(e.t === "L"){
+    const p = e.p, dx = p[2] - p[0], dy = p[3] - p[1], L2 = dx * dx + dy * dy;
+    const t = L2 ? ((w[0] - p[0]) * dx + (w[1] - p[1]) * dy) / L2 : 0, [lo, hi] = side(cuts, t);
+    const at = u => [p[0] + dx * u, p[1] + dy * u];
+    if(lo === null && hi === null){ dwCadEraseIds([id]); msg = "Nothing crosses it — erased"; }
+    else if(hi === null){ const n = _dwKClone(e), q = at(lo); n.p = [p[0], p[1], q[0], q[1]]; _dwKPut(n); }
+    else if(lo === null){ const n = _dwKClone(e), q = at(hi); n.p = [q[0], q[1], p[2], p[3]]; _dwKPut(n); }
+    else { const n = _dwKClone(e), a = at(lo), b = at(hi); n.p = [p[0], p[1], a[0], a[1]]; _dwKPut(n); const m = _dwKClone(e); m.id = dwCadNewId(); m.p = [b[0], b[1], p[2], p[3]]; _dwKAdd(m); }
+  } else if(e.t === "A"){
+    const t = _dwKNorm(_dwKDeg(w[0] - e.x, w[1] - e.y) - e.a0), [lo, hi] = side(cuts, t);
+    if(lo === null && hi === null){ dwCadEraseIds([id]); msg = "Nothing crosses it — erased"; }
+    else if(hi === null){ const n = _dwKClone(e); n.a1 = _dwKNorm(e.a0 + lo); _dwKPut(n); }
+    else if(lo === null){ const n = _dwKClone(e); n.a0 = _dwKNorm(e.a0 + hi); _dwKPut(n); }
+    else { const n = _dwKClone(e); n.a1 = _dwKNorm(e.a0 + lo); _dwKPut(n); const m = _dwKClone(e); m.id = dwCadNewId(); m.a0 = _dwKNorm(e.a0 + hi); _dwKAdd(m); }
+  } else if(e.t === "C"){
+    if(cuts.length < 2){ E.undo.pop(); return toast("A circle is trimmed between two crossings"); }
+    const t = _dwKDeg(w[0] - e.x, w[1] - e.y);
+    let lo = null, hi = null;
+    for(const x of cuts){ if(x < t) lo = x; else if(hi === null) hi = x; }
+    if(lo === null) lo = cuts[cuts.length - 1];
+    if(hi === null) hi = cuts[0];
+    const n = _dwKClone(e); n.t = "A"; n.a0 = hi; n.a1 = lo; _dwKPut(n);
+  } else if(e.t === "P"){
+    const ns = _dwKPN(e), t = _dwKPProj(e, w)[0];
+    if(!e.z){
+      const [lo, hi] = side(cuts, t);
+      if(lo === null && hi === null){ dwCadEraseIds([id]); msg = "Nothing crosses it — erased"; }
+      else {
+        const parts = [];
+        if(lo !== null) parts.push(_dwKPSub(e, 0, lo));
+        if(hi !== null) parts.push(_dwKPSub(e, hi, ns));
+        parts.forEach((q, i) => { const n = _dwKClone(e); delete n.b; delete n.z; n.v = q.v; if(q.b) n.b = q.b; if(i) n.id = dwCadNewId(); if(i) _dwKAdd(n); else _dwKPut(n); });
+      }
+    } else {
+      if(cuts.length < 2){ E.undo.pop(); return toast("A closed polyline is trimmed between two crossings"); }
+      let lo = null, hi = null;
+      for(const x of cuts){ if(x < t) lo = x; else if(hi === null && x > t) hi = x; }
+      if(lo === null) lo = cuts[cuts.length - 1] - ns;
+      if(hi === null) hi = cuts[0] + ns;
+      const q = _dwKPSub(e, hi, lo + ns), n = _dwKClone(e);
+      delete n.b; delete n.z; n.v = q.v; if(q.b) n.b = q.b;
+      _dwKPut(n);
+    }
+  }
+  _dwKCommit();
+  if(msg) dwEdHint(`<span>${_dwEsc(msg)}</span>`, 2500);
+}
+// Extend: the end nearer the tap grows to the next object in its way.
+function _dwKExtend(id, w){
+  const S = _dwKS(), E = S.E, e = _dwCCur(S.c, S.C, id), base = S.C.base, vis = _dwKVisible(S.V);
+  let ray = null;            // {x, y, dx, dy, apply(t)}
+  if(e.t === "L" || (e.t === "P" && !e.z)){
+    let ax, ay, bx, by, setEnd;
+    if(e.t === "L"){
+      const p = e.p, atB = Math.hypot(w[0] - p[2], w[1] - p[3]) < Math.hypot(w[0] - p[0], w[1] - p[1]);
+      ax = atB ? p[0] : p[2]; ay = atB ? p[1] : p[3]; bx = atB ? p[2] : p[0]; by = atB ? p[3] : p[1];
+      setEnd = (x, y) => { const n = _dwKClone(e); if(atB){ n.p[2] = x; n.p[3] = y; } else { n.p[0] = x; n.p[1] = y; } return n; };
+    } else {
+      const v = e.v, n = v.length / 2, atEnd = _dwKPProj(e, w)[0] > _dwKPN(e) / 2;
+      const i = atEnd ? n - 2 : 0, s = _dwKPSeg(e, i);
+      if(s.b) return _dwKExtendPArc(S, e, id, atEnd);     // v318
+      ax = atEnd ? s.x0 : s.x1; ay = atEnd ? s.y0 : s.y1; bx = atEnd ? s.x1 : s.x0; by = atEnd ? s.y1 : s.y0;
+      setEnd = (x, y) => { const m = _dwKClone(e); if(atEnd){ m.v[2 * n - 2] = x; m.v[2 * n - 1] = y; } else { m.v[0] = x; m.v[1] = y; } return m; };
+    }
+    const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+    if(L < 1e-12) return;
+    // look along the line, far enough to cross the whole drawing
+    const ext = S.V.ext || base.ext || {minX:-1e6, minY:-1e6, maxX:1e6, maxY:1e6};
+    const far = Math.hypot(ext.maxX - ext.minX, ext.maxY - ext.minY) * 2 + L;
+    const fx = bx + dx / L * far, fy = by + dy / L * far;
+    const ids = _dwKIdsNear(S.V, Math.min(bx, fx), Math.min(by, fy), Math.max(bx, fx), Math.max(by, fy));
+    let best = Infinity;
+    for(const oid of ids){
+      if(oid === id) continue;
+      const o = S.C.byId.get(oid);
+      if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
+      const sg = _dwKSegs(o, base, []);
+      for(let k = 0; k + 3 < sg.length; k += 4){
+        const r = _dwKSegX(bx, by, fx, fy, sg[k], sg[k + 1], sg[k + 2], sg[k + 3]);
+        if(r && r[1] >= -1e-9 && r[1] <= 1 + 1e-9 && r[0] * far > 1e-7 * L && r[0] < best) best = r[0];
+      }
+    }
+    if(!isFinite(best)) return toast("Nothing in that direction to extend to");
+    dwEdBegin();
+    _dwKPut(setEnd(bx + (fx - bx) * best, by + (fy - by) * best));
+    _dwKCommit();
+    return;
+  }
+  if(e.t === "A"){
+    const sw = _dwKNorm(e.a1 - e.a0), ta = _dwKNorm(_dwKDeg(w[0] - e.x, w[1] - e.y) - e.a0), atEnd = ta > sw / 2 && ta < sw + (360 - sw) / 2;
+    const ids = _dwKIdsNear(S.V, e.x - e.r, e.y - e.r, e.x + e.r, e.y + e.r);
+    let best = Infinity;
+    for(const oid of ids){
+      if(oid === id) continue;
+      const o = S.C.byId.get(oid);
+      if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
+      const sg = _dwKSegs(o, base, []);
+      for(let k = 0; k + 3 < sg.length; k += 4){
+        for(const u of _dwKCircSeg(e.x, e.y, e.r, sg[k], sg[k + 1], sg[k + 2], sg[k + 3])){
+          if(u < -1e-9 || u > 1 + 1e-9) continue;
+          const a = _dwKDeg(sg[k] + (sg[k + 2] - sg[k]) * u - e.x, sg[k + 1] + (sg[k + 3] - sg[k + 1]) * u - e.y);
+          const gap = atEnd ? _dwKNorm(a - e.a1) : _dwKNorm(e.a0 - a);
+          if(gap > 1e-7 && gap < 360 - sw - 1e-7 && gap < best) best = gap;
+        }
+      }
+    }
+    if(!isFinite(best)) return toast("Nothing in that direction to extend to");
+    dwEdBegin();
+    const n = _dwKClone(e);
+    if(atEnd) n.a1 = _dwKNorm(e.a1 + best); else n.a0 = _dwKNorm(e.a0 - best);
+    _dwKPut(n); _dwKCommit();
+    return;
+  }
+  toast("Extend works on lines, open polylines and arcs");
+}
+// Offset: a parallel copy, on the side of the tap.
+function _dwKOffset(id, w, d){
+  const S = _dwKS(), e = _dwCCur(S.c, S.C, id);
+  let n = null;
+  if(e.t === "L"){
+    const p = e.p, dx = p[2] - p[0], dy = p[3] - p[1], L = Math.hypot(dx, dy); if(L < 1e-12) return;
+    const sg = Math.sign(dx * (w[1] - p[1]) - dy * (w[0] - p[0])) || 1, nx = -dy / L * d * sg, ny = dx / L * d * sg;
+    n = _dwKClone(e); n.p = [p[0] + nx, p[1] + ny, p[2] + nx, p[3] + ny];
+  } else if(e.t === "C" || e.t === "A"){
+    const inside = Math.hypot(w[0] - e.x, w[1] - e.y) < e.r, r = e.r + (inside ? -d : d);
+    if(r <= 1e-9) return toast("The distance is larger than the radius");
+    n = _dwKClone(e); n.r = r;
+  } else if(e.t === "P"){
+    const pr = _dwKPProj(e, w), s = _dwKPSeg(e, pr[2]);
+    let left;
+    if(!s.b) left = (s.x1 - s.x0) * (w[1] - s.y0) - (s.y1 - s.y0) * (w[0] - s.x0) > 0;
+    else { const inside = Math.hypot(w[0] - s.cx, w[1] - s.cy) < s.r; left = s.th > 0 ? inside : !inside; }
+    const q = _dwKOffsetP(e, left ? d : -d);
+    if(!q) return toast("The distance is too large for the arcs in this polyline");
+    n = _dwKClone(e); n.v = q.v; if(q.b) n.b = q.b; else delete n.b;
+  }
+  if(!n) return;
+  n.id = dwCadNewId();
+  dwEdBegin(); _dwKAdd(n); _dwKCommit();
+}
+// A polyline offset to its left by d (negative: to its right).
+function _dwKOffsetP(e, d){
+  const ns = _dwKPN(e), n = e.v.length / 2, segs = [];
+  for(let i = 0; i < ns; i++){
+    const s = _dwKPSeg(e, i);
+    if(!s.b){
+      const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * d, ny = dx / L * d;
+      segs.push({x0:s.x0 + nx, y0:s.y0 + ny, x1:s.x1 + nx, y1:s.y1 + ny, b:0});
+    } else {
+      const r = s.r - (s.th > 0 ? d : -d);
+      if(r <= 1e-9) return null;
+      const a1 = s.a0 + s.th;
+      segs.push({x0:s.cx + r * Math.cos(s.a0), y0:s.cy + r * Math.sin(s.a0), x1:s.cx + r * Math.cos(a1), y1:s.cy + r * Math.sin(a1), b:s.b});
+    }
+  }
+  const joint = (A, B) => {
+    if(!A.b && !B.b){
+      const r = _dwKSegX(A.x0, A.y0, A.x1, A.y1, B.x0, B.y0, B.x1, B.y1);
+      if(r) return [A.x0 + (A.x1 - A.x0) * r[0], A.y0 + (A.y1 - A.y0) * r[0]];
+    }
+    return [(A.x1 + B.x0) / 2, (A.y1 + B.y0) / 2];
+  };
+  const v = [], b = [];
+  for(let i = 0; i < n; i++){
+    let p;
+    if(e.z) p = joint(segs[(i - 1 + ns) % ns], segs[i]);
+    else if(i === 0) p = [segs[0].x0, segs[0].y0];
+    else if(i === n - 1) p = [segs[ns - 1].x1, segs[ns - 1].y1];
+    else p = joint(segs[i - 1], segs[i]);
+    v.push(p[0], p[1]);
+    b.push(i < ns ? segs[i].b : 0);
+  }
+  return {v, b:b.some(x => x) ? b : null};
+}
+// Mirror about the line a→b: what can be mirrored becomes a mirrored copy.
+function _dwKMirrorEnt(e, a, b){
+  const phi = Math.atan2(b[1] - a[1], b[0] - a[0]), c2 = Math.cos(2 * phi), s2 = Math.sin(2 * phi), deg = 2 * phi * 180 / Math.PI;
+  const P = (x, y) => { const dx = x - a[0], dy = y - a[1]; return [a[0] + c2 * dx + s2 * dy, a[1] + s2 * dx - c2 * dy]; };
+  const pts = v => { for(let i = 0; i + 1 < v.length; i += 2){ const q = P(v[i], v[i + 1]); v[i] = q[0]; v[i + 1] = q[1]; } };
+  const n = _dwKClone(e);
+  // texts stay readable, as AutoCAD does by default (MIRRTEXT 0): only where they stand moves
+  const txt = o => { const q = P(o.x, o.y); o.x = q[0]; o.y = q[1]; if(o.ax != null){ const q2 = P(o.ax, o.ay); o.ax = q2[0]; o.ay = q2[1]; } };
+  switch(n.t){
+    case "L": pts(n.p); break;
+    case "P": pts(n.v); if(n.b) n.b = n.b.map(x => -x); break;
+    case "C": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; break; }
+    case "A": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; const a0 = _dwKNorm(deg - n.a1), a1 = _dwKNorm(deg - n.a0); n.a0 = a0; n.a1 = a1; break; }
+    case "E": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; const mx = c2 * n.mx + s2 * n.my, my = s2 * n.mx - c2 * n.my; n.mx = mx; n.my = my; const t0 = -n.t1, t1 = -n.t0; n.t0 = t0; n.t1 = t1; break; }
+    case "S": pts(n.cp); if(n.fp) pts(n.fp); break;
+    case "R": pts(n.v); break;
+    case "D": pts(n.p); break;
+    case "O": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; break; }
+    case "T": case "AD": case "M": txt(n); break;
+    case "I": {
+      const q = P(n.x, n.y); n.x = q[0]; n.y = q[1];
+      n.r = _dwKNorm(deg - (n.r || 0)); n.sy = -(n.sy == null ? 1 : n.sy);
+      (n.at || []).forEach(txt);
+      break;
+    }
+    case "DM": case "H": return typeof dwCadObjXform === "function" ? dwCadObjXform(n, _dwMirM(a, b)) : null;
+    default: return null;
+  }
+  return n;
+}
+function _dwKMirror(a, b){
+  const E = _dwE, S = _dwKS(), keep = !E.kmirDel;
+  let kept = 0;
+  dwEdBegin();
+  const ids = [];
+  for(const id of E.cs || []){
+    const e = _dwCCur(S.c, S.C, id); if(!e) continue;
+    const n = _dwKMirrorEnt(e, a, b);
+    if(!n){ kept++; continue; }
+    if(keep){ n.id = dwCadNewId(); _dwKAdd(n); ids.push(n.id); }
+    else { _dwKPut(n); ids.push(n.id); }
+  }
+  _dwKCommit();
+  E.cs = []; E.kt = null; E.mode = "cselect";
+  dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint();
+  if(kept) _dwCKeptHint(kept);
+  else dwEdHint(`<span>${ids.length} object${ids.length === 1 ? "" : "s"} mirrored${keep ? " (originals kept)" : ""}</span>`, 2500);
+}
+// Array: copies in rows and columns, or turned about a centre.
+window.dwCadArrayOpen = function(){
+  const E = _dwE; if(!E || !(E.cs || []).length) return;
+  const U = _dwKUnit(), A = E.karr || {k:"rect", r:2, c:3, dr:1 * U.k, dc:1 * U.k, n:6, ang:360};
+  E.karr = A;
+  const f = (lb, id, v, ph) => _dwFld(lb, `<input id="${id}" type="text" inputmode="decimal" value="${_dwEsc(String(v))}" placeholder="${ph || ""}">`);
+  dwSheet(`${dwSheetHead("Array", `${E.cs.length} object${E.cs.length === 1 ? "" : "s"} picked`)}<div class="dw-body">
+    <div class="dw-tgs"><label class="dw-tg"><input type="radio" name="dwKak" value="rect" ${A.k === "rect" ? "checked" : ""} onchange="_dwE.karr.k='rect';dwCadArrayOpen()"><span>Rows and columns</span></label>
+    <label class="dw-tg"><input type="radio" name="dwKak" value="polar" ${A.k === "polar" ? "checked" : ""} onchange="_dwE.karr.k='polar';dwCadArrayOpen()"><span>Around a centre</span></label></div>
+    ${A.k === "rect" ? `<div class="dw-grid2">${f("Rows", "dwKar", A.r)}${f("Columns", "dwKac", A.c)}
+      ${f(`Row spacing (${_dwEsc(U.lb)}, up)`, "dwKadr", dwRound(A.dr / U.k, 4))}${f(`Column spacing (${_dwEsc(U.lb)}, right)`, "dwKadc", dwRound(A.dc / U.k, 4))}</div>
+      <div class="dw-note">The picked objects are the bottom-left copy. A negative spacing goes down or left.</div>`
+    : `<div class="dw-grid2">${f("How many in all", "dwKan", A.n)}${f("Angle to fill (°)", "dwKaa", A.ang)}</div>
+      <div class="dw-note">After OK, tap the centre. 360° spaces them all the way round; less spreads them over that angle, anticlockwise.</div>`}
+  </div><div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose();dwSetMode('cselect')">Cancel</button>
+    <button class="btn btn-primary" onclick="dwCadArrayGo()">OK</button></div>`);
+};
+window.dwCadArrayGo = function(){
+  const E = _dwE; if(!E || !E.karr) return;
+  const A = E.karr, U = _dwKUnit(), num = id => _dwCNum(id);
+  if(A.k === "rect"){
+    const r = Math.round(num("dwKar")), c = Math.round(num("dwKac")), dr = num("dwKadr"), dc = num("dwKadc");
+    if(!(r >= 1) || !(c >= 1) || r * c < 2) return toast("At least two copies in all (rows × columns)");
+    if(r * c * E.cs.length > 5000) return toast("That makes too many objects at once — fewer rows or columns");
+    if(dr === null || dc === null) return toast("Type the spacing");
+    A.r = r; A.c = c; A.dr = dr * U.k; A.dc = dc * U.k;
+    dwSheetClose();
+    dwEdBegin();
+    let n = 0, kept = 0;
+    for(let i = 0; i < r; i++) for(let j = 0; j < c; j++){
+      if(!i && !j) continue;
+      const res = dwCadApply(E.cs, _dwCMT(j * A.dc, i * A.dr), true); n += res.ids.length; kept = res.kept;
+    }
+    _dwKCommit();
+    E.kt = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp();
+    if(kept) _dwCKeptHint(kept); else dwEdHint(`<span>${n} copies made</span>`, 2500);
+    return;
+  }
+  const n = Math.round(num("dwKan")), ang = num("dwKaa");
+  if(!(n >= 2)) return toast("At least 2 in all");
+  if(n * E.cs.length > 5000) return toast("That makes too many objects at once");
+  if(ang === null || !ang) return toast("Type the angle to fill");
+  A.n = n; A.ang = ang;
+  dwSheetClose();
+  E.kt = {k:"carr", stage:"centre", pts:[]};
+  dwEdModeHint();
+};
+function _dwKArrayPolar(){
+  const E = _dwE, A = E.karr, c = E.kt.cen;
+  const step = Math.abs(Math.abs(A.ang) - 360) < 1e-9 ? 360 / A.n : A.ang / (A.n - 1);
+  dwEdBegin();
+  let m = 0, kept = 0;
+  for(let i = 1; i < A.n; i++){ const r = dwCadApply(E.cs, _dwCMR(c[0], c[1], step * i), true); m += r.ids.length; kept = r.kept; }
+  _dwKCommit();
+  E.kt = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp();
+  if(kept) _dwCKeptHint(kept); else dwEdHint(`<span>${m} copies made</span>`, 2500);
+}
+// Fillet: two lines meet at their corner, or round it with an arc.
+function _dwKFillet(A, B, r){
+  const S = _dwKS(), e1 = _dwCCur(S.c, S.C, A.id), e2 = _dwCCur(S.c, S.C, B.id);
+  const p = e1.p, q = e2.p;
+  const X = _dwKSegX(p[0], p[1], p[2], p[3], q[0], q[1], q[2], q[3]);
+  if(!X) return toast("The two lines are parallel");
+  const P = [p[0] + (p[2] - p[0]) * X[0], p[1] + (p[3] - p[1]) * X[0]];
+  // the end of each line on the side that was tapped stays
+  const keep = (e, w) => {
+    const a = [e.p[0], e.p[1]], b = [e.p[2], e.p[3]], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    const tP = ((P[0] - a[0]) * dx + (P[1] - a[1]) * dy) / L2, tw = ((w[0] - a[0]) * dx + (w[1] - a[1]) * dy) / L2;
+    const far = tw >= tP ? b : a, len = Math.hypot(far[0] - P[0], far[1] - P[1]);
+    return {far, len, u:len > 1e-12 ? [(far[0] - P[0]) / len, (far[1] - P[1]) / len] : null};
+  };
+  const k1 = keep(e1, A.w), k2 = keep(e2, B.w);
+  if(!k1.u || !k2.u) return toast("Tap each line on the part to keep, away from the corner");
+  dwEdBegin();
+  const n1 = _dwKClone(e1), n2 = _dwKClone(e2);
+  if(!(r > 0)){
+    n1.p = [P[0], P[1], k1.far[0], k1.far[1]]; n2.p = [P[0], P[1], k2.far[0], k2.far[1]];
+    _dwKPut(n1); _dwKPut(n2); _dwKCommit();
+    return;
+  }
+  const cosA = Math.max(-1, Math.min(1, k1.u[0] * k2.u[0] + k1.u[1] * k2.u[1])), half = Math.acos(cosA) / 2;
+  if(half < 1e-6 || Math.PI / 2 - half < 1e-9){ _dwKUndoPop(); return toast("These lines are in line with each other"); }
+  const tl = r / Math.tan(half);
+  if(tl > k1.len + 1e-9 || tl > k2.len + 1e-9){ _dwKUndoPop(); return toast("The radius is too large for these lines"); }
+  const T1 = [P[0] + k1.u[0] * tl, P[1] + k1.u[1] * tl], T2 = [P[0] + k2.u[0] * tl, P[1] + k2.u[1] * tl];
+  const bx = k1.u[0] + k2.u[0], by = k1.u[1] + k2.u[1], bl = Math.hypot(bx, by), dC = r / Math.sin(half);
+  const Cx = P[0] + bx / bl * dC, Cy = P[1] + by / bl * dC;
+  let a0 = _dwKDeg(T1[0] - Cx, T1[1] - Cy), a1 = _dwKDeg(T2[0] - Cx, T2[1] - Cy);
+  if(_dwKNorm(a1 - a0) > 180){ const t = a0; a0 = a1; a1 = t; }
+  n1.p = [T1[0], T1[1], k1.far[0], k1.far[1]]; n2.p = [T2[0], T2[1], k2.far[0], k2.far[1]];
+  _dwKPut(n1); _dwKPut(n2);
+  _dwKAdd(_dwKCopyProps(e1, {t:"A", id:dwCadNewId(), x:Cx, y:Cy, r, a0, a1}));
+  _dwKCommit();
+}
+// ── v318: Fillet with polylines, arcs and circles; Extend of a polyline's arc end ──
+// An object as one side of a fillet: a straight edge (a line, or the first or
+// last straight segment of an open polyline) or a circle (an arc or a circle).
+function _dwKFilEdge(e, w){
+  if(e.t === "L") return {k:"L", a:[e.p[0], e.p[1]], b:[e.p[2], e.p[3]], e,
+    put:(T, far) => { const n = _dwKClone(e); n.p = [T[0], T[1], far[0], far[1]]; return n; }};
+  if(e.t === "P" && !e.z){
+    const n = e.v.length / 2, ns = n - 1;
+    if(ns < 1) return {err:"That polyline has no length"};
+    const i = _dwKPProj(e, w)[2];
+    if(ns > 1 && i !== 0 && i !== ns - 1) return {err:"Tap the first or the last segment of the polyline"};
+    let atEnd = i === ns - 1;
+    if(ns === 1) atEnd = Math.hypot(w[0] - e.v[2], w[1] - e.v[3]) < Math.hypot(w[0] - e.v[0], w[1] - e.v[1]);
+    const s = _dwKPSeg(e, atEnd ? ns - 1 : 0);
+    if(s.b) return {err:"That end of the polyline is an arc: fillet it to a line"};
+    const inner = atEnd ? [s.x0, s.y0] : [s.x1, s.y1], end = atEnd ? [s.x1, s.y1] : [s.x0, s.y0];
+    return {k:"L", a:inner, b:end, e, far:inner,
+      put:T => { const m = _dwKClone(e); if(atEnd){ m.v[2 * n - 2] = T[0]; m.v[2 * n - 1] = T[1]; } else { m.v[0] = T[0]; m.v[1] = T[1]; } return m; }};
+  }
+  if(e.t === "P") return {err:"A closed polyline: tap two of its segments that meet to round that corner"};
+  if(e.t === "A" || e.t === "C") return {k:"A", O:[e.x, e.y], R:e.r, e};
+  return {err:"Fillet works on lines, polylines, arcs and circles"};
+}
+// Points on the line a→b at distance D from O.
+function _dwKLineCirc(a, b, O, D){
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if(L < 1e-12) return [];
+  const ux = dx / L, uy = dy / L, t = (O[0] - a[0]) * ux + (O[1] - a[1]) * uy;
+  const px = a[0] + ux * t, py = a[1] + uy * t, h2 = D * D - ((O[0] - px) ** 2 + (O[1] - py) ** 2);
+  if(h2 < -1e-9 * D * D) return [];
+  const h = Math.sqrt(Math.max(0, h2));
+  return h < 1e-12 ? [[px, py]] : [[px - ux * h, py - uy * h], [px + ux * h, py + uy * h]];
+}
+// Where two circles meet.
+function _dwKCircCirc(O1, D1, O2, D2){
+  const dx = O2[0] - O1[0], dy = O2[1] - O1[1], d = Math.hypot(dx, dy);
+  if(d < 1e-12 || d > D1 + D2 + 1e-9 || d < Math.abs(D1 - D2) - 1e-9) return [];
+  const a = (D1 * D1 - D2 * D2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, D1 * D1 - a * a));
+  const mx = O1[0] + dx * a / d, my = O1[1] + dy * a / d;
+  return h < 1e-12 ? [[mx, my]] : [[mx - dy * h / d, my + dx * h / d], [mx + dy * h / d, my - dx * h / d]];
+}
+// The point on a side nearest to P (a straight side as an endless line).
+function _dwKFilFoot(E, P){
+  if(E.k === "L"){
+    const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L2 = dx * dx + dy * dy, t = ((P[0] - E.a[0]) * dx + (P[1] - E.a[1]) * dy) / L2;
+    return [E.a[0] + dx * t, E.a[1] + dy * t];
+  }
+  const dx = P[0] - E.O[0], dy = P[1] - E.O[1], L = Math.hypot(dx, dy) || 1;
+  return [E.O[0] + dx / L * E.R, E.O[1] + dy / L * E.R];
+}
+// One side cut back (or carried on) to the point T, keeping the part that was tapped.
+function _dwKFilCut(E, T, w){
+  if(E.k === "L"){
+    if(E.far) return E.put(T);
+    const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L2 = dx * dx + dy * dy;
+    const tT = ((T[0] - E.a[0]) * dx + (T[1] - E.a[1]) * dy) / L2, tw = ((w[0] - E.a[0]) * dx + (w[1] - E.a[1]) * dy) / L2;
+    return E.put(T, tw >= tT ? E.b : E.a);
+  }
+  if(E.e.t === "C") return null;                          // a circle stays whole, as in AutoCAD
+  const e = E.e, aT = _dwKDeg(T[0] - e.x, T[1] - e.y), aw = _dwKDeg(w[0] - e.x, w[1] - e.y);
+  const inArc = (a, a0, a1) => _dwKNorm(a - a0) <= _dwKNorm(a1 - a0) + 1e-9;
+  const keepEnd = inArc(aw, aT, e.a1) && _dwKNorm(e.a1 - aT) > 1e-7, keepStart = inArc(aw, e.a0, aT) && _dwKNorm(aT - e.a0) > 1e-7;
+  const n = _dwKClone(e);
+  if(keepEnd && !keepStart){ n.a0 = aT; return n; }
+  if(keepStart && !keepEnd){ n.a1 = aT; return n; }
+  // the tap is on both or neither: keep the end on the tap's side of T
+  if(_dwKNorm(aw - aT) < 180) n.a0 = aT; else n.a1 = aT;
+  return n;
+}
+function _dwKFilScore(T1, T2, w1, w2){ return Math.hypot(T1[0] - w1[0], T1[1] - w1[1]) + Math.hypot(T2[0] - w2[0], T2[1] - w2[1]); }
+// Fillet any two sides: straight–straight (a polyline end), straight–arc, arc–arc.
+function _dwKFilletAny(A, B, r){
+  const S = _dwKS(), e1 = _dwCCur(S.c, S.C, A.id), e2 = _dwCCur(S.c, S.C, B.id);
+  const E1 = _dwKFilEdge(e1, A.w), E2 = _dwKFilEdge(e2, B.w);
+  if(E1.err) return toast(E1.err);
+  if(E2.err) return toast(E2.err);
+  if(E1.k === "L" && E2.k === "L") return _dwKFilLL(E1, E2, A, B, r);
+  // centres of fillet arcs: a straight side moved by r, an arc's circle grown or shrunk by r
+  const offs = E => E.k === "L" ? [1, -1].map(sg => { const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L = Math.hypot(dx, dy), nx = -dy / L * r * sg, ny = dx / L * r * sg;
+      return {k:"L", a:[E.a[0] + nx, E.a[1] + ny], b:[E.b[0] + nx, E.b[1] + ny]}; })
+    : (r > 0 ? [E.R + r, Math.abs(E.R - r)] : [E.R]).map(D => ({k:"A", O:E.O, D}));
+  const cands = [];
+  offs(E1).forEach(o1 => offs(E2).forEach(o2 => {
+    const pts = o1.k === "L" && o2.k === "A" ? _dwKLineCirc(o1.a, o1.b, o2.O, o2.D)
+      : o1.k === "A" && o2.k === "L" ? _dwKLineCirc(o2.a, o2.b, o1.O, o1.D)
+      : o1.k === "A" && o2.k === "A" ? _dwKCircCirc(o1.O, o1.D, o2.O, o2.D) : [];
+    pts.forEach(C => cands.push(C));
+  }));
+  let best = null;
+  cands.forEach(C => {
+    const T1 = r > 0 ? _dwKFilFoot(E1, C) : C, T2 = r > 0 ? _dwKFilFoot(E2, C) : C;
+    if(r > 0 && (Math.abs(Math.hypot(T1[0] - C[0], T1[1] - C[1]) - r) > r * 1e-6 || Math.abs(Math.hypot(T2[0] - C[0], T2[1] - C[1]) - r) > r * 1e-6)) return;
+    const sc = _dwKFilScore(T1, T2, A.w, B.w);
+    if(!best || sc < best.sc) best = {C, T1, T2, sc};
+  });
+  if(!best) return toast(r > 0 ? "No arc of that radius touches both: try a smaller radius" : "These two do not meet");
+  const n1 = _dwKFilCut(E1, best.T1, A.w), n2 = _dwKFilCut(E2, best.T2, B.w);
+  dwEdBegin();
+  if(n1) _dwKPut(n1);
+  if(n2) _dwKPut(n2);
+  if(r > 0){
+    let a0 = _dwKDeg(best.T1[0] - best.C[0], best.T1[1] - best.C[1]), a1 = _dwKDeg(best.T2[0] - best.C[0], best.T2[1] - best.C[1]);
+    if(_dwKNorm(a1 - a0) > 180){ const t = a0; a0 = a1; a1 = t; }
+    _dwKAdd(_dwKCopyProps(e1, {t:"A", id:dwCadNewId(), x:best.C[0], y:best.C[1], r, a0, a1}));
+  }
+  _dwKCommit();
+}
+// Two straight sides, either of which may be a polyline's end segment.
+function _dwKFilLL(E1, E2, A, B, r){
+  const X = _dwKSegX(E1.a[0], E1.a[1], E1.b[0], E1.b[1], E2.a[0], E2.a[1], E2.b[0], E2.b[1]);
+  if(!X) return toast("The two lines are parallel");
+  const P = [E1.a[0] + (E1.b[0] - E1.a[0]) * X[0], E1.a[1] + (E1.b[1] - E1.a[1]) * X[0]];
+  const keep = (E, w) => {
+    let far = E.far;
+    if(!far){ const dx = E.b[0] - E.a[0], dy = E.b[1] - E.a[1], L2 = dx * dx + dy * dy;
+      far = ((w[0] - E.a[0]) * dx + (w[1] - E.a[1]) * dy) / L2 >= ((P[0] - E.a[0]) * dx + (P[1] - E.a[1]) * dy) / L2 ? E.b : E.a; }
+    const len = Math.hypot(far[0] - P[0], far[1] - P[1]);
+    return {far, len, u:len > 1e-12 ? [(far[0] - P[0]) / len, (far[1] - P[1]) / len] : null};
+  };
+  const k1 = keep(E1, A.w), k2 = keep(E2, B.w);
+  if(!k1.u || !k2.u) return toast("Tap each one on the part to keep, away from the corner");
+  if(!(r > 0)){
+    dwEdBegin(); _dwKPut(E1.put(P, k1.far)); _dwKPut(E2.put(P, k2.far)); _dwKCommit(); return;
+  }
+  const cosA = Math.max(-1, Math.min(1, k1.u[0] * k2.u[0] + k1.u[1] * k2.u[1])), half = Math.acos(cosA) / 2;
+  if(half < 1e-6 || Math.PI / 2 - half < 1e-9) return toast("These lines are in line with each other");
+  const tl = r / Math.tan(half);
+  if(tl > k1.len + 1e-9 || tl > k2.len + 1e-9) return toast("The radius is too large for these lines");
+  const T1 = [P[0] + k1.u[0] * tl, P[1] + k1.u[1] * tl], T2 = [P[0] + k2.u[0] * tl, P[1] + k2.u[1] * tl];
+  const bx = k1.u[0] + k2.u[0], by = k1.u[1] + k2.u[1], bl = Math.hypot(bx, by), dC = r / Math.sin(half);
+  const Cx = P[0] + bx / bl * dC, Cy = P[1] + by / bl * dC;
+  let a0 = _dwKDeg(T1[0] - Cx, T1[1] - Cy), a1 = _dwKDeg(T2[0] - Cx, T2[1] - Cy);
+  if(_dwKNorm(a1 - a0) > 180){ const t = a0; a0 = a1; a1 = t; }
+  dwEdBegin();
+  _dwKPut(E1.put(T1, k1.far)); _dwKPut(E2.put(T2, k2.far));
+  _dwKAdd(_dwKCopyProps(E1.e, {t:"A", id:dwCadNewId(), x:Cx, y:Cy, r, a0, a1}));
+  _dwKCommit();
+}
+// Round one corner of a polyline: two of its straight segments that meet.
+function _dwKFilCorner(id, w1, w2, r){
+  const S = _dwKS(), e = _dwCCur(S.c, S.C, id), ns = _dwKPN(e), n = e.v.length / 2;
+  let i = _dwKPProj(e, w1)[2], j = _dwKPProj(e, w2)[2];
+  if(i === j) return toast("Tap the two segments on either side of the corner");
+  if(!((j === i + 1) || (i === j + 1) || (e.z && ((i === ns - 1 && j === 0) || (j === ns - 1 && i === 0))))) return toast("Those segments do not meet: tap two that share a corner");
+  if((j === i + 1) || (e.z && i === ns - 1 && j === 0)){ /* i comes first */ } else { const t = i; i = j; j = t; }
+  const s1 = _dwKPSeg(e, i), s2 = _dwKPSeg(e, j);
+  if(s1.b || s2.b) return toast("Only a corner between two straight segments can be rounded");
+  if(!(r > 0)) return toast("Type a radius above 0 to round the corner");
+  const k = (i + 1) % n, V = [e.v[2 * k], e.v[2 * k + 1]];
+  const L1 = Math.hypot(s1.x1 - s1.x0, s1.y1 - s1.y0), L2 = Math.hypot(s2.x1 - s2.x0, s2.y1 - s2.y0);
+  const u1 = [(s1.x0 - V[0]) / L1, (s1.y0 - V[1]) / L1], u2 = [(s2.x1 - V[0]) / L2, (s2.y1 - V[1]) / L2];
+  const half = Math.acos(Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1]))) / 2;
+  if(half < 1e-6 || Math.PI / 2 - half < 1e-9) return toast("Those segments are in line: there is no corner");
+  const tl = r / Math.tan(half);
+  if(tl > L1 + 1e-9 || tl > L2 + 1e-9) return toast("The radius is too large for these segments");
+  const T1 = [V[0] + u1[0] * tl, V[1] + u1[1] * tl], T2 = [V[0] + u2[0] * tl, V[1] + u2[1] * tl];
+  const din = [-u1[0], -u1[1]], cross = din[0] * u2[1] - din[1] * u2[0];
+  const bulge = Math.sign(cross) * Math.tan((Math.PI - 2 * half) / 4);
+  const m = _dwKClone(e), b = (e.b ? e.b.slice() : new Array(n).fill(0));
+  while(b.length < n) b.push(0);
+  m.v = e.v.slice(0, 2 * k).concat([T1[0], T1[1], T2[0], T2[1]], e.v.slice(2 * k + 2));
+  b.splice(k, 1, bulge, b[k] || 0);
+  m.b = b;
+  dwEdBegin(); _dwKPut(m); _dwKCommit();
+}
+// v323 · Chamfer: cut a corner with a straight line, d1 along the first line
+// and d2 along the second (d2 left empty = d1). 0 brings the two lines to a
+// sharp corner, as Fillet does with radius 0.
+function _dwKChamfer(A, B, d1, d2){
+  const S = _dwKS(), e1 = _dwCCur(S.c, S.C, A.id), e2 = _dwCCur(S.c, S.C, B.id);
+  const p = e1.p, q = e2.p;
+  const X = _dwKSegX(p[0], p[1], p[2], p[3], q[0], q[1], q[2], q[3]);
+  if(!X) return toast("The two lines are parallel");
+  const P = [p[0] + (p[2] - p[0]) * X[0], p[1] + (p[3] - p[1]) * X[0]];
+  const keep = (e, w) => {
+    const a = [e.p[0], e.p[1]], b = [e.p[2], e.p[3]], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+    const tP = ((P[0] - a[0]) * dx + (P[1] - a[1]) * dy) / L2, tw = ((w[0] - a[0]) * dx + (w[1] - a[1]) * dy) / L2;
+    const far = tw >= tP ? b : a, len = Math.hypot(far[0] - P[0], far[1] - P[1]);
+    return {far, len, u:len > 1e-12 ? [(far[0] - P[0]) / len, (far[1] - P[1]) / len] : null};
+  };
+  const k1 = keep(e1, A.w), k2 = keep(e2, B.w);
+  if(!k1.u || !k2.u) return toast("Tap each line on the part to keep, away from the corner");
+  const a = Math.max(0, Number(d1) || 0), b = d2 == null || d2 === "" ? a : Math.max(0, Number(d2) || 0);
+  if(a > k1.len + 1e-9 || b > k2.len + 1e-9) return toast("The chamfer is longer than the lines");
+  dwEdBegin();
+  const n1 = _dwKClone(e1), n2 = _dwKClone(e2);
+  const T1 = [P[0] + k1.u[0] * a, P[1] + k1.u[1] * a], T2 = [P[0] + k2.u[0] * b, P[1] + k2.u[1] * b];
+  n1.p = [T1[0], T1[1], k1.far[0], k1.far[1]]; n2.p = [T2[0], T2[1], k2.far[0], k2.far[1]];
+  _dwKPut(n1); _dwKPut(n2);
+  if(a > 0 || b > 0) _dwKAdd(_dwKCopyProps(e1, {t:"L", id:dwCadNewId(), p:[T1[0], T1[1], T2[0], T2[1]]}));
+  _dwKCommit();
+}
+function _dwKChaCorner(id, w1, w2, d1, d2){
+  const S = _dwKS(), e = _dwCCur(S.c, S.C, id), ns = _dwKPN(e), n = e.v.length / 2;
+  let i = _dwKPProj(e, w1)[2], j = _dwKPProj(e, w2)[2];
+  if(i === j) return toast("Tap the two segments on either side of the corner");
+  if(!((j === i + 1) || (i === j + 1) || (e.z && ((i === ns - 1 && j === 0) || (j === ns - 1 && i === 0))))) return toast("Those segments do not meet: tap two that share a corner");
+  const first = (j === i + 1) || (e.z && i === ns - 1 && j === 0);
+  if(!first){ const t = i; i = j; j = t; }
+  const s1 = _dwKPSeg(e, i), s2 = _dwKPSeg(e, j);
+  if(s1.b || s2.b) return toast("Only a corner between two straight segments can be chamfered");
+  // the tapped order sets which distance goes on which side
+  let a = Math.max(0, Number(d1) || 0), b = d2 == null || d2 === "" ? a : Math.max(0, Number(d2) || 0);
+  if(!first){ const t = a; a = b; b = t; }
+  if(!(a > 0 || b > 0)) return toast("Type a distance above 0 to chamfer the corner");
+  const k = (i + 1) % n, V = [e.v[2 * k], e.v[2 * k + 1]];
+  const L1 = Math.hypot(s1.x1 - s1.x0, s1.y1 - s1.y0), L2 = Math.hypot(s2.x1 - s2.x0, s2.y1 - s2.y0);
+  if(a > L1 + 1e-9 || b > L2 + 1e-9) return toast("The chamfer is longer than these segments");
+  const u1 = [(s1.x0 - V[0]) / L1, (s1.y0 - V[1]) / L1], u2 = [(s2.x1 - V[0]) / L2, (s2.y1 - V[1]) / L2];
+  const T1 = [V[0] + u1[0] * a, V[1] + u1[1] * a], T2 = [V[0] + u2[0] * b, V[1] + u2[1] * b];
+  const m = _dwKClone(e), bl = (e.b ? e.b.slice() : new Array(n).fill(0));
+  while(bl.length < n) bl.push(0);
+  m.v = e.v.slice(0, 2 * k).concat([T1[0], T1[1], T2[0], T2[1]], e.v.slice(2 * k + 2));
+  bl.splice(k, 1, 0, bl[k] || 0);
+  m.b = bl;
+  dwEdBegin(); _dwKPut(m); _dwKCommit();
+}
+// Extend: an open polyline whose tapped end is an arc grows along its circle.
+function _dwKExtendPArc(S, e, id, atEnd){
+  const base = S.C.base, vis = _dwKVisible(S.V), n = e.v.length / 2, i = atEnd ? n - 2 : 0, s = _dwKPSeg(e, i);
+  const dir = Math.sign(s.th);                                    // +1 counter-clockwise
+  const aEnd = atEnd ? s.a0 + s.th : s.a0;                       // angle of the free end
+  const ids = _dwKIdsNear(S.V, s.cx - s.r, s.cy - s.r, s.cx + s.r, s.cy + s.r);
+  const room = 2 * Math.PI - Math.abs(s.th);
+  let best = Infinity;
+  for(const oid of ids){
+    if(oid === id) continue;
+    const o = S.C.byId.get(oid);
+    if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
+    const sg = _dwKSegs(o, base, []);
+    for(let k = 0; k + 3 < sg.length; k += 4){
+      for(const u of _dwKCircSeg(s.cx, s.cy, s.r, sg[k], sg[k + 1], sg[k + 2], sg[k + 3])){
+        if(u < -1e-9 || u > 1 + 1e-9) continue;
+        const a = Math.atan2(sg[k + 1] + (sg[k + 3] - sg[k + 1]) * u - s.cy, sg[k] + (sg[k + 2] - sg[k]) * u - s.cx);
+        // how far past the free end, going on in the arc's own direction (backwards at the start)
+        let g = (a - aEnd) * (atEnd ? dir : -dir);
+        g = ((g % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+        if(g > 1e-9 && g < room - 1e-9 && g < best) best = g;
+      }
+    }
+  }
+  if(!isFinite(best)) return toast("Nothing in that direction to extend to");
+  const th = s.th + dir * best, m = _dwKClone(e), b = (e.b ? e.b.slice() : new Array(n).fill(0));
+  while(b.length < n) b.push(0);
+  if(atEnd){ const a = s.a0 + th; m.v[2 * n - 2] = s.cx + s.r * Math.cos(a); m.v[2 * n - 1] = s.cy + s.r * Math.sin(a); b[n - 2] = Math.tan(th / 4); }
+  else { const a = s.a0 - dir * best; m.v[0] = s.cx + s.r * Math.cos(a); m.v[1] = s.cy + s.r * Math.sin(a); b[0] = Math.tan(th / 4); }
+  m.b = b;
+  dwEdBegin(); _dwKPut(m); _dwKCommit();
+}
+function _dwKUndoPop(){ const E = _dwE; if(E && E.undo.length) E.undo.pop(); }
+
+// ── Typed values ─────────────────────────────────────────────────────────────
+window.dwCadKTyped = function(){
+  const E = _dwE, kt = E && E.kt; if(!kt) return;
+  const U = _dwKUnit(), num = id => _dwCNum(id);
+  if((kt.k === "cline" && !kt.pts.length) || (kt.k === "ccirc" && !kt.c)) return dwCadKFirst();
+  if(kt.k === "cline"){
+    const L = num("dwKlen"), a = num("dwKang");
+    if(L === null || !(L > 0)) return toast("Type the length");
+    const q = kt.pts[kt.pts.length - 1];
+    let ang = a;
+    if(ang === null){
+      if(kt.hover){ ang = Math.atan2(kt.hover[1] - q[1], kt.hover[0] - q[0]) * 180 / Math.PI; if(E.kortho) ang = Math.round(ang / 90) * 90; }
+      else ang = 0;
+    }
+    const r = ang * Math.PI / 180, d = L * U.k;
+    _dwKLineTo([q[0] + d * Math.cos(r), q[1] + d * Math.sin(r)]);
+    setTimeout(() => { const el = document.getElementById("dwKlen"); if(el) el.focus(); }, 0);
+    return;
+  }
+  if(kt.k === "ccirc"){
+    const r = num("dwKrad");
+    if(!(r > 0)) return toast("Type the radius");
+    _dwKCircle(kt.c, r * U.k);
+    return;
+  }
+  if(kt.k === "coff"){
+    const d = num("dwKdist"); if(!(d > 0)) return toast("Type a distance above 0");
+    E.koff = d * U.k; dwEdModeHint(); dwEdHint(`<span>Offset ${dwRound(d, 4)} ${_dwEsc(U.lb)} — tap the object</span>`, 1800);
+    setTimeout(dwEdModeHint, 1850);
+    return;
+  }
+  if(kt.k === "ccha"){
+    const a = num("dwKch1"); if(a === null || a < 0) return toast("Type the first distance (0 for a sharp corner)");
+    const b = num("dwKch2");
+    E.kch1 = a * U.k; E.kch2 = b === null ? null : Math.max(0, b) * U.k; dwEdModeHint();
+    return;
+  }
+  if(kt.k === "cfil"){
+    const r = num("dwKfr"); if(r === null || r < 0) return toast("Type the radius (0 for a sharp corner)");
+    E.kfr = r * U.k; dwEdModeHint();
+    return;
+  }
+  if(kt.k === "cmir" && kt.a){
+    const a = num("dwKang"); if(a === null) return toast("Type the angle of the mirror line");
+    const r = a * Math.PI / 180;
+    _dwKMirror(kt.a, [kt.a[0] + Math.cos(r), kt.a[1] + Math.sin(r)]);
+  }
+};
+window.dwCadKFirst = function(){
+  const E = _dwE, kt = E && E.kt; if(!kt) return;
+  const x = _dwCNum("dwKx"), y = _dwCNum("dwKy"), U = _dwKUnit();
+  if(x === null || y === null) return toast("Type X and Y");
+  // the drawing's own coordinates, as AutoCAD shows them
+  const p = [x * U.k, y * U.k];
+  if(kt.k === "ccirc"){ kt.c = p; dwEdRenderTmp(); dwEdModeHint(); return; }
+  _dwKLineTo(p);
+};
+window.dwCadKOrtho = function(){ const E = _dwE; if(!E) return; E.kortho = !E.kortho; dwEdModeHint(); };
+window.dwCadKCur = function(k){ const S = _dwKS(); if(!S) return; dwEdBegin(); S.c.cur = k; _dwKCommit(); dwEdModeHint(); };
+
+// ── What the screen shows ────────────────────────────────────────────────────
+function dwCadKHint(){
+  const E = _dwE, kt = E.kt;
+  if(!kt || !DW_KMODES.has(E.mode)) return false;
+  const S = _dwKS(); if(!S) return false;
+  const U = _dwKUnit(), n = (E.cs || []).length, name = _DWK_NAME[kt.k];
+  const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
+  const inp = (id, ph, lb, v) => `<label class="dw-num">${lb}<input id="${id}" type="text" inputmode="decimal" placeholder="${ph}"${v != null ? ` value="${_dwEsc(String(v))}"` : ""} onkeydown="if(event.key==='Enter')dwCadKTyped()"></label>`;
+  const done = btn("Done", "dwSetMode('cselect')");
+  const ortho = btn(E.kortho ? "⊞ Ortho" : "∕ Free", "dwCadKOrtho()", E.kortho ? "pri" : "");
+  const cur = S.c.cur && S.C.lays.some(l => l.k === S.c.cur) ? S.c.cur : "0";
+  const laySel = `<select title="Layer for new objects" onchange="dwCadKCur(this.value)">${S.C.lays.map(l => `<option value="${_dwEsc(l.k)}" ${l.k === cur ? "selected" : ""}>${_dwEsc(l.n)}</option>`).join("")}${S.C.lays.some(l => l.k === "0") ? "" : `<option value="0" ${cur === "0" ? "selected" : ""}>0</option>`}</select>`;
+  const u = `<span style="flex:0 0 auto;min-width:0">${_dwEsc(U.lb)}</span>`;
+  switch(kt.k){
+    case "cline":
+      if(!kt.pts.length) dwEdHint(`<span><b>Line:</b> tap the first point, or type it</span>${inp("dwKx", "0", "X")}${inp("dwKy", "0", "Y")}${u}${btn("Start", "dwCadKFirst()")}${laySel}${done}`);
+      else dwEdHint(`<span><b>Line:</b> tap the next point</span>${inp("dwKlen", "1", "Length")}${u}${inp("dwKang", "0", "°")}${btn("Add", "dwCadKTyped()", "pri")}${typeof dwAngSel === "function" ? dwAngSel() : ortho}
+        ${btn("↶", "dwCadKUndoPt()")}${kt.pts.length >= 3 ? btn("Close", "dwCadKClose()") : ""}${btn("End", "dwCadKEnd()")}${laySel}${done}`);
+      return true;
+    case "ccirc":
+      if(!kt.c) dwEdHint(`<span><b>Circle:</b> tap the centre</span>${inp("dwKx", "0", "X")}${inp("dwKy", "0", "Y")}${u}${btn("Set", "dwCadKFirst()")}${laySel}${done}`);
+      else dwEdHint(`<span><b>Circle:</b> tap the edge, or type the radius</span>${inp("dwKrad", "1", "R")}${u}${btn("Draw", "dwCadKTyped()", "pri")}${done}`);
+      return true;
+    case "ctrim": dwEdHint(`<span><b>Trim:</b> tap each part to cut away — it stops where something crosses it</span>${done}`); return true;
+    case "cext": dwEdHint(`<span><b>Extend:</b> tap near the end to lengthen — it grows to the next object</span>${done}`); return true;
+    case "coff":
+      if(kt.stage === "side") dwEdHint(`<span><b>Offset ${dwRound(E.koff / U.k, 4)} ${_dwEsc(U.lb)}:</b> tap the side for the copy</span>${btn("Cancel", "dwCadKOffObj()")}`);
+      else dwEdHint(`<span><b>Offset:</b> ${E.koff > 0 ? "tap the object" : "type the distance"}</span>${inp("dwKdist", "0.5", "", E.koff > 0 ? dwRound(E.koff / U.k, 4) : null)}${u}${btn("Set", "dwCadKTyped()", E.koff > 0 ? "" : "pri")}${done}`);
+      return true;
+    case "cmir":
+      if(kt.stage === "pick") dwEdHint(`<span><b>Mirror:</b> ${n ? n + " picked — tap more, or Next" : "tap the objects to mirror"}</span>${n ? btn("Next", "dwCadKNext()", "pri") : ""}${done}`);
+      else if(kt.stage === "a") dwEdHint(`<span><b>Mirror:</b> tap the first point of the mirror line</span>${btn(E.kmirDel ? "Erase originals: on" : "Keep originals", "dwCadKMirDel()", E.kmirDel ? "pri" : "")}${done}`);
+      else dwEdHint(`<span><b>Mirror:</b> tap the second point, or type its angle</span>${inp("dwKang", "90", "°")}${btn("Apply", "dwCadKTyped()")}${ortho}${done}`);
+      return true;
+    case "carr":
+      if(kt.stage === "pick") dwEdHint(`<span><b>Array:</b> ${n ? n + " picked — tap more, or Next" : "tap the objects to repeat"}</span>${n ? btn("Next", "dwCadKNext()", "pri") : ""}${done}`);
+      else if(kt.stage === "centre") dwEdHint(`<span><b>Array:</b> tap the centre to turn about</span>${btn("Cancel", "dwSetMode('cselect')")}`);
+      else dwEdHint(`<span><b>Array</b></span>${btn("Settings", "dwCadArrayOpen()", "pri")}${done}`);
+      return true;
+    case "cfil":
+      dwEdHint(`<span><b>Fillet:</b> ${kt.stage === "two" ? "tap the second line or arc (or the same polyline's next segment)" : "tap the first line, polyline end or arc, on the part to keep"}</span>${inp("dwKfr", "0", "R", E.kfr ? dwRound(E.kfr / U.k, 4) : 0)}${u}${btn("Set", "dwCadKTyped()")}${done}`);
+      return true;
+    case "ccha":
+      dwEdHint(`<span><b>Chamfer:</b> ${kt.stage === "two" ? "tap the second line (or the same polyline's next segment)" : "tap the first line, on the part to keep"}</span>${inp("dwKch1", "0", "D1", E.kch1 ? dwRound(E.kch1 / U.k, 4) : 0)}${inp("dwKch2", "= D1", "D2", E.kch2 != null ? dwRound(E.kch2 / U.k, 4) : "")}${u}${btn("Set", "dwCadKTyped()")}${done}`);
+      return true;
+  }
+  return false;
+}
+window.dwCadKEnd = function(){ _dwKLineEnd(); };
+window.dwCadKOffObj = function(){ const E = _dwE; if(!E || !E.kt) return; E.kt.stage = "obj"; E.kt.id = null; E.cs = []; dwEdRenderSel(); dwEdModeHint(); };
+window.dwCadKMirDel = function(){ const E = _dwE; if(!E) return; E.kmirDel = !E.kmirDel; dwEdModeHint(); };
+function dwCadKTmpSVG(){
+  const E = _dwE, kt = E.kt;
+  if(!kt || !DW_KMODES.has(E.mode)) return "";
+  const S = _dwKS(); if(!S) return "";
+  const o = dwOrigin(E.d), px = 1 / E.s, N = _dwN, parts = [];
+  const red = `stroke="#C62828" stroke-width="1.5" stroke-dasharray="6 4" fill="none" vector-effect="non-scaling-stroke"`;
+  const dot = p => `<circle cx="${N(p[0] - o[0])}" cy="${N(p[1] - o[1])}" r="${N(4 * px)}" fill="#C62828" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  const h = kt.hover;
+  if(kt.k === "cline" && kt.pts.length){
+    const q = kt.pts[kt.pts.length - 1];
+    parts.push(dot(q));
+    if(h){
+      parts.push(`<line x1="${N(q[0] - o[0])}" y1="${N(q[1] - o[1])}" x2="${N(h[0] - o[0])}" y2="${N(h[1] - o[1])}" ${red}/>`);
+      const U = _dwKUnit(), L = Math.hypot(h[0] - q[0], h[1] - q[1]) / U.k, a = _dwKDeg(h[0] - q[0], h[1] - q[1]);
+      parts.push(_dwTextSVG(`${dwFmtLen ? dwFmtLen(L) : dwRound(L, 3)} ${U.lb} · ${dwRound(a, 1)}°`, h[0] - o[0] + 12 * px, h[1] - o[1] + 12 * px, 12 * px, 0, "l", "b", "#C62828", true, true));
+    }
+  }
+  if(kt.k === "ccirc" && kt.c){
+    parts.push(dot(kt.c));
+    if(h){ const r = Math.hypot(h[0] - kt.c[0], h[1] - kt.c[1]); parts.push(`<circle cx="${N(kt.c[0] - o[0])}" cy="${N(kt.c[1] - o[1])}" r="${N(r)}" ${red}/>`); }
+  }
+  if(kt.k === "cmir" && kt.a){
+    parts.push(dot(kt.a));
+    if(h && Math.hypot(h[0] - kt.a[0], h[1] - kt.a[1]) > 1e-9){
+      const dx = h[0] - kt.a[0], dy = h[1] - kt.a[1], L = Math.hypot(dx, dy), k = 1e4 / E.s / L;
+      parts.push(`<line x1="${N(kt.a[0] - dx * k - o[0])}" y1="${N(kt.a[1] - dy * k - o[1])}" x2="${N(kt.a[0] + dx * k - o[0])}" y2="${N(kt.a[1] + dy * k - o[1])}" stroke="#6A1B9A" stroke-width="1" stroke-dasharray="10 4 2 4" vector-effect="non-scaling-stroke"/>`);
+      let dd = "";
+      for(const id of E.cs || []){
+        const e = _dwCCur(S.c, S.C, id); if(!e) continue;
+        const n = _dwKMirrorEnt(e, kt.a, h); if(!n) continue;
+        dd += _dwCPathOf(dwCadTess(n, S.C.base), null, o);
+        if(dd.length > 400000) break;
+      }
+      if(dd) parts.push(`<path d="${dd}" ${red}/>`);
+    }
+  }
+  if(kt.k === "carr" && kt.stage === "centre" && h) parts.push(dot(h));
+  // what a tap would act on, under the pointer
+  if((kt.k === "ctrim" || kt.k === "cext" || kt.k === "cfil" || kt.k === "ccha" || (kt.k === "coff" && kt.stage === "obj")) && kt.hid){
+    const e = S.C.byId.get(kt.hid);
+    if(e) parts.push(`<path d="${_dwCPathOf(dwCadTess(e, S.C.base), null, o)}" fill="none" stroke="${kt.k === "ctrim" ? "#C62828" : "#1565C0"}" stroke-width="4" stroke-opacity=".5" vector-effect="non-scaling-stroke"/>`);
+  }
+  if(h && kt.snap) parts.push(_dwKMarkSVG(h, kt.snap, o));
+  return parts.join("");
+}
+function dwCadKKey(ev){
+  const E = _dwE, kt = E.kt;
+  if(!kt || !DW_KMODES.has(E.mode)) return false;
+  if(ev.key === "Escape"){
+    if(document.getElementById("dwSheet")) return false;
+    if(kt.k === "cline" && kt.pts.length){ _dwKLineEnd(); return true; }
+    if(kt.k === "ccirc" && kt.c){ kt.c = null; dwEdRenderTmp(); dwEdModeHint(); return true; }
+    dwSetMode("cselect"); return true;
+  }
+  if(ev.key === "Enter"){
+    if(kt.k === "cline" && kt.pts.length && !(ev.target && ev.target.tagName === "INPUT")){ _dwKLineEnd(); return true; }
+    if((kt.k === "cmir" || kt.k === "carr") && kt.stage === "pick"){ dwCadKNext(); return true; }
+  }
+  return false;
+}
+// The "More" list of the CAD bar.
+window.dwCadMore = async function(){
+  const E = _dwE; if(!E) return;
+  const n = (E.cs || []).length;
+  const v = await uiChoose("More AutoCAD tools", [
+    {v:"crot", label:"↻ Rotate"}, {v:"cscale", label:"⤢ Scale"}, {v:"cmir", label:"⇋ Mirror"}, {v:"carr", label:"▦ Array — rows, columns or round a centre"},
+    {v:"cext", label:"⇥ Extend"}, {v:"cfil", label:"◜ Fillet — corner or round"}, {v:"ccha", label:"◸ Chamfer — cut a corner"}, {v:"ccirc", label:"◯ Circle"},
+    typeof DW_OMODES !== "undefined" ? {v:"cdim", label:"↔ Dimension — linear or aligned"} : null,
+    typeof DW_OMODES !== "undefined" ? {v:"crad", label:"⌀ Radius or diameter"} : null,
+    typeof DW_OMODES !== "undefined" ? {v:"chat", label:"▨ Hatch — tap inside an outline"} : null,
+    typeof DW_OMODES !== "undefined" ? {v:"cins", label:"⧉ Insert block"} : null,
+    typeof DW_OMODES !== "undefined" && n ? {v:"mkblk", label:`▣ Make a block of the ${n} picked`} : null,
+    typeof DW_OMODES !== "undefined" && n ? {v:"explode", label:`✂ Explode the ${n} picked`} : null,
+    n ? {v:"erase", label:`🗑 Erase the ${n} picked`, danger:true} : null, {v:"layers", label:"▤ AutoCAD layers"}].filter(Boolean), {title:"CAD"});
+  if(!v) return;
+  if(v === "erase") return dwCadEraseSel();
+  if(v === "mkblk") return dwCadMakeBlock();
+  if(v === "explode") return dwCadExplode();
+  if(v === "cins") return dwCadInsPick();
+  if(v === "layers") return dwCadLayersOpen();
+  dwSetMode(v);
+};

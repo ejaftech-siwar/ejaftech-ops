@@ -1,2 +1,531 @@
-/*! Girêk v336 · 32-dwg-threed.js · src sha256:0838e4532725c848 · built by build-min.js from ../32-dwg-threed.js — edit that file, then rebuild */
-let _dw3=null;const DW3_CEIL=new Set(["fa_smoke","fa_heat","pa_ceil","net_ap","ids_pir","ids_dual","ids_glass","cam_fish"]),DW3_WALL={acs_reader:1.2,acs_bio:1.3,acs_rex:1.1,acs_bg:1.2,acs_icom:1.4,ids_kp:1.4,fa_mcp:1.4,pa_wall:2.4,net_tel:.9,net_dp:.3,ids_mag:2.05,acs_dc:2.05,acs_lock:2.1,ids_siren:2.6,fa_snd:2.5,ids_beam:.6,ids_panic:.9,mon:2,pa_mic:1.1},DW3_FLOOR={dc_crac:2,dc_fm200:1.5,acs_turn:1,acs_barrier:1};function _dw3Bar(){const t=_dw3;if(!t)return;const e=t.opt,b=(t,o)=>`<button type="button" class="${e[t]?"on":""}" onclick="dw3dOpt('${t}')">${o}</button>`,o=(t.d.items||[]).length,n=(t.d.items||[]).some(t=>dwKind(t.k)&&dwKind(t.k).cam);document.getElementById("dw3bar").innerHTML=`<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>\n    <span class="dw3-sep"></span>${o?b("dev","Devices"):""}${n?b("cov","Coverage"):""}${(t.d.rooms||[]).length?b("lbl","Names"):""}${o&&(t.d.cables||[]).length?b("cab","Cables"):""}${"function"==typeof dwHasRoof&&dwHasRoof(t.d)?b("roof","Roof"):(t.d.walls||[]).length&&"function"==typeof dw3RoofHow?'<button type="button" onclick="dw3RoofHow()">+ Roof</button>':""}${"function"==typeof dw3pDoorBarHTML?dw3pDoorBarHTML(t):""}${b("cut","Cut "+(Number(e.cutH)>0?Number(e.cutH):1.2)+" m")}${e.cut?`<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(e.cutH)>0?Number(e.cutH):1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">`:""}\n    <span class="dw3-sep"></span><button type="button" onclick="dw3dView('front')">Front</button><button type="button" onclick="dw3dView('back')">Back</button><button type="button" onclick="dw3dView('side')">Side</button>`}function dw3CutH(){const t=_dw3;if(!t||!t.opt||!t.opt.cut)return 1/0;const e=Number(t.opt.cutH);return e>0?Math.max(.3,Math.min(4,e)):1.2}function _dw3Dispose(t){t.traverse(t=>{t.geometry&&t.geometry.dispose();(Array.isArray(t.material)?t.material:t.material?[t.material]:[]).forEach(t=>{t.map&&t.map.dispose(),t.dispose()})})}function _dw3Build(){const t=_dw3,e=THREE,o=t.d,n=dwUpm(o)||1,a=dwArchModel(o);t.root&&(t.scene.remove(t.root),_dw3Dispose(t.root));const s=new e.Group;t.root=s,t.scene.add(s);const i={x0:1/0,y0:1/0,x1:-1/0,y1:-1/0},add=(t,e)=>{isFinite(t)&&isFinite(e)&&(i.x0=Math.min(i.x0,t),i.y0=Math.min(i.y0,e),i.x1=Math.max(i.x1,t),i.y1=Math.max(i.y1,e))};a.pieces.forEach(t=>(t=>{for(let e=0;e+1<(t||[]).length;e+=2)add(t[e],t[e+1])})(t.poly)),(o.cols||[]).forEach(t=>{const e=Math.max(Number(t.w)||.4,Number(t.dp)||0)/2*n;add(Number(t.x)-e,Number(t.y)-e),add(Number(t.x)+e,Number(t.y)+e)}),(o.fx||[]).forEach(t=>{const e=Math.hypot(Number(t.w)||1,Number(t.dp)||1)/2*n;add(Number(t.x)-e,Number(t.y)-e),add(Number(t.x)+e,Number(t.y)+e)}),(o.items||[]).forEach(t=>{add(Number(t.x),Number(t.y)),"function"==typeof dwItemReach&&dwItemReach(t,n,add)}),isFinite(i.x0)||dwArchPts(o,add),isFinite(i.x0)||(i.x0=i.y0=0,i.x1=i.y1=10*n);const d=(i.x0+i.x1)/2,r=(i.y0+i.y1)/2;t.cx=d,t.cy=r,t.size=Math.max(4,(i.x1-i.x0)/n,(i.y1-i.y0)/n),t.bb={x0:(i.x0-d)/n,x1:(i.x1-d)/n,y0:(i.y0-r)/n,y1:(i.y1-r)/n,z1:Math.min(dw3CutH(),Math.max(3,...a.recs.map(t=>Number(t.w.h)||3)))};const X=t=>(t-d)/n,Y=t=>(t-r)/n,mat=(t,o)=>new e.MeshLambertMaterial(Object.assign({color:new e.Color(t)},o||{})),shape=t=>{const o=new e.Shape;o.moveTo(X(t[0]),Y(t[1]));for(let e=2;e<t.length;e+=2)o.lineTo(X(t[e]),Y(t[e+1]));return o.closePath(),o},ext=(t,o,n,a,i)=>{if(!(n-o>.002)||!t||t.length<6)return null;const d={depth:n-o,bevelEnabled:!1};"function"==typeof dw3hWallUV&&(d.UVGenerator=dw3hWallUV(o));const r=new e.Mesh(new e.ExtrudeGeometry(shape(t),d),a);return r.position.z=o,r.castShadow=!(i&&i.noShadow),r.receiveShadow=!0,s.add(r),r},c=dw3CutH(),w=new e.Mesh(new e.PlaneGeometry(40*t.size,40*t.size),mat("#C9D1D9"));t.scene.fog=new e.Fog(15331059,3*t.size,14*t.size),w.receiveShadow=!0,w.position.z=-.002,s.add(w),dwRoomInfo(o).forEach(t=>{if(!t.poly||t.dup)return;const o=shape(t.poly);t.holes.forEach(t=>{const n=new e.Path;n.moveTo(X(t[0]),Y(t[1]));for(let e=2;e<t.length;e+=2)n.lineTo(X(t[e]),Y(t[e+1]));n.closePath(),o.holes.push(n)});const n=new e.Mesh(new e.ShapeGeometry(o),mat(t.r.c||"#F4F0E8"));n.position.z=.004,n.receiveShadow=!0,s.add(n)});const h=mat("#4A5565"),l=new e.MeshLambertMaterial({color:new e.Color("#9CCBEB"),transparent:!0,opacity:.32,depthWrite:!1,side:e.DoubleSide}),u={},sideOf=t=>{const e="function"==typeof dwWallCol?dwWallCol(t.w,o):(DW_WALL[t.ty]||DW_WALL.int).c3||"#F4F1EB",n="brick"===(t.w.col||o.wcol&&o.wcol[t.ty])&&"steel"!==t.ty&&"sand"!==t.ty,a=t.ty+":"+e+(n?":brick":"");if(u[a])return u[a];const s="function"==typeof dw3hWallMat&&dw3hWallMat(t.ty,e,n?"brick":"")||mat(e);return s.name||(s.name="Wall "+(DW_WALL[t.ty]||DW_WALL.int).lb),u[a]=s};h.name="Wall tops (cut)",l.name="Glass";const p=mat("#8E979F");p.name="Aluminium frames";const bar=(t,o,a,i,d,r,c,w)=>{const h=(a-o)/n;if(!(h>.005&&r-d>.005))return;const l=_dwaPt(t,(o+a)/2,i),u=new e.Mesh(new e.BoxGeometry(h,c,r-d),w);u.position.set(X(l[0]),Y(l[1]),(d+r)/2),u.rotation.z=Math.atan2(t.dir[1],t.dir[0]),s.add(u)},hOf=t=>Math.min(c,Number(t.w.h)>0?Number(t.w.h):3);a.pieces.forEach(t=>{"glass"===t.r.ty?ext(t.poly,0,hOf(t.r),l,{noShadow:!0}):ext(t.poly,0,hOf(t.r),[h,sideOf(t.r)])}),a.recs.forEach(t=>{if("glass"!==t.ty)return;const e=Number.isFinite(t.ta)?t.ta:0,o=Number.isFinite(t.tb)?t.tb:t.len,s=o-e;if(!(s>.05*n))return;const i=hOf(t),d=(t.L-t.R)/2,r=Math.min(.1,Math.max(.04,(t.T||.1*n)/n)),c=.05*n,w=[...a.O.values()].filter(e=>e.r===t&&"win"!==e.o.k).map(t=>[t.s0,t.s1]).sort((t,e)=>t[0]-e[0]),inDoor=t=>w.some(([e,o])=>t>e-c&&t<o+c),h=Math.max(1,Math.ceil(s/n/1.2)),l=[];for(let t=0;t<=h;t++){const o=e+s*t/h;inDoor(o)||l.push(o)}w.forEach(([t,e])=>l.push(t,e)),l.forEach(n=>{const a=Math.max(e,Math.min(o-c,n-c/2));bar(t,a,a+c,d,0,i,r,p)}),bar(t,e,o,d,i-.05,i,r,p);let u=e;w.forEach(([e,o])=>{bar(t,u,e,d,0,.05,r,p),u=Math.max(u,o)}),bar(t,u,o,d,0,.05,r,p)});const m={},leafMat0=t=>m[t]||(m[t]=mat(t));let f=leafMat0("#B98A57");a.O.forEach(t=>{const a=t.o,i=t.r,d=hOf(i),r="win"===a.k,c="glass"===i.ty?l:[h,sideOf(i)],w=Number(a.ht)>0?Number(a.ht):r?1.2:2.1,u=r?null!=a.sill&&Number(a.sill)>=0?Number(a.sill):.9:0;if(t.slice.forEach(t=>{r?(ext(t,0,Math.min(u,d),c),ext(t,Math.min(u+w,d),d,c),u<d&&ext(t,u,Math.min(u+w,d),l,{noShadow:!0})):ext(t,Math.min(w,d),d,c)}),r){if(u>=d)return;const e=(i.L-i.R)/2,o=Math.min(.08,Math.max(.04,(i.T||.1*n)/n)),a=.05*n,s=Math.min(u+w,d);return bar(i,t.s0,t.s0+a,e,u,s,o,p),bar(i,t.s1-a,t.s1,e,u,s,o,p),bar(i,t.s0,t.s1,e,u,u+.05,o,p),void bar(i,t.s0,t.s1,e,s-.05,s,o,p)}f=leafMat0("function"==typeof dwDoorCol?dwDoorCol(a):"#B98A57");const m=a.st||"single",y=-1===Number(a.sw)?-1:1,M=y>0?i.L:-i.R,_=Math.min(w,d),x=("function"==typeof dwDoorOpenAng?dwDoorOpenAng(a,o):90)*Math.PI/180,v=Math.cos(x),g=Math.sin(x),leaf=(t,o,a)=>{const d=_dwaPt(i,t+.02*o*n,M-.02*y*n),r=[o*i.dir[0]*v+i.nrm[0]*y*g,o*i.dir[1]*v+i.nrm[1]*y*g],c=new e.Mesh(new e.BoxGeometry(a/n,.04,_-.01),f);c.position.set(X(d[0])+r[0]*a/n/2,Y(d[1])+r[1]*a/n/2,_/2),c.rotation.z=Math.atan2(r[1],r[0]),c.castShadow=!0,s.add(c)},E=t.s1-t.s0;if("single"===m){const e="b"===a.hg;leaf(e?t.s1:t.s0,e?-1:1,Math.max(.1*n,E-.04*n))}else if("double"===m){const e=Math.max(.05*n,E/2-.03*n);leaf(t.s0,1,e),leaf(t.s1,-1,e)}else if("slide"===m){const o=(i.L-i.R)/2;[[t.s0,t.s0+.55*E,o+.03*n],[t.s1-.55*E,t.s1,o-.03*n]].forEach(([t,o,a])=>{const d=_dwaPt(i,(t+o)/2,a),r=new e.Mesh(new e.BoxGeometry((o-t)/n,.04,_-.01),l);r.position.set(X(d[0]),Y(d[1]),_/2),r.rotation.z=Math.atan2(i.dir[1],i.dir[0]),s.add(r)})}});const y=mat("#C9CDD2"),M=Math.min(c,Math.max(3,...a.recs.map(t=>Number(t.w.h)||3)));(o.cols||[]).forEach(t=>{const o=Number(t.w)||.4,n=Number(t.dp)||o,a="c"===t.sh?new e.Mesh(new e.CylinderGeometry(o/2,o/2,M,28),y):new e.Mesh(new e.BoxGeometry(o,n,M),y);"c"===t.sh?a.rotation.x=Math.PI/2:a.rotation.z=(Number(t.a)||0)*Math.PI/180,a.position.set(X(Number(t.x)),Y(Number(t.y)),M/2),a.castShadow=a.receiveShadow=!0,s.add(a)}),(o.fx||[]).forEach(t=>_dw3Fx(t,s,X,Y,mat,c)),"function"==typeof dw3hRoofs&&dw3hRoofs(s,X,Y,mat,o,c,!1!==t.opt.roof),t.opt.dev&&_dw3Devices(s,X,Y,mat),t.opt.lbl&&_dw3Labels(s,X,Y);const _=t.size;t.sun.position.set(-.45*_,-.75*_,1.4*_),t.sun.target.position.set(0,0,0);const x=t.sun.shadow.camera;x.left=-_,x.right=_,x.top=_,x.bottom=-_,x.near=.1,x.far=4*_,x.updateProjectionMatrix(),_dw3Need()}function _dw3Fx(t,e,o,n,a,s){const i=THREE,d=DW_FX[t.k];if(!d)return;dwUpm(_dw3.d);const r=Number(t.w)>0?Number(t.w):d.w,c=Number(t.dp)>0?Number(t.dp):d.dp,w=t.p||{},h=new i.Group;h.position.set(o(Number(t.x)),n(Number(t.y)),0),h.rotation.z=(Number(t.a)||0)*Math.PI/180,t.fl&&(h.scale.x=-1);const box=(t,e,o,n,s,d,r)=>{if(!(d>.001))return;const c=new i.Mesh(new i.BoxGeometry(n,s,d),"string"==typeof r?a(r):r);c.position.set(t,e,o+d/2),c.castShadow=c.receiveShadow=!0,h.add(c)},l="#C49A6C",u="#F7F7F5",p="#8E99A8",m=Math.min(s,3),f=r/2,y=c/2;switch(t.k){case"stair":{const t=Math.max(3,Math.round(Number(w.n)>0?Number(w.n):c/.28));for(let e=0;e<t;e++){const o=m*(e+1)/t;if(o>s+1e-6)break;box(0,c*(e+.5)/t-y,0,r,c/t,o,"#D8D4CC")}break}case"stairU":{const t=Math.max(.6,(r-.1)/2),e=Math.min(t,.45*c),o=c-e,n=Math.max(3,Math.round(Number(w.n)>0?Number(w.n)/2:o/.28)),a=m/2;for(let e=0;e<n;e++){box(t/2-f,o*(e+.5)/n-y,0,t,o/n,a*(e+1)/n,"#D8D4CC")}box(0,y-e/2,0,r,e,a,"#D2CEC5");for(let i=0;i<n;i++){const d=a+a*(i+1)/n;if(d>s+1e-6)break;box(f-t/2,y-e-o*(i+.5)/n,0,t,o/n,d,"#D8D4CC")}break}case"lift":box(0,0,0,r,c,Math.min(s,3),a("#7D8896",{transparent:!0,opacity:.82})),box(0,.01-y,0,Math.min(.9,.5*r),.03,Math.min(s,2.1),"#AEB6C0");break;case"ramp":{const t=Math.min(Number(w.rise)>0?Number(w.rise):.5,s),e=new i.BufferGeometry,o=[-f,-y,0],n=[f,-y,0],d=[f,y,0],r=[-f,y,0],c=[-f,y,t],l=[f,y,t],u=[o,d,n,o,r,d,o,n,l,o,l,c,r,c,l,r,l,d,o,c,r,n,d,l];e.setAttribute("position",new i.Float32BufferAttribute(u.flat(),3)),e.computeVertexNormals();const p=new i.Mesh(e,a("#D2CEC5",{side:i.DoubleSide}));p.castShadow=p.receiveShadow=!0,h.add(p);break}case"chair":box(0,.15*-y,0,.9*r,.75*c,.45,p),box(0,y-.04,0,.9*r,.08,.9,p);break;case"sofa":box(0,-.05,0,r,c-.1,.42,p),box(0,y-.1,0,r,.2,.8,p),box(.1-f,0,0,.2,c,.6,p),box(f-.1,0,0,.2,c,.6,p);break;case"bed":box(0,0,0,r,c,.5,"#E9E3D8"),box(0,y-.05,0,r,.1,1,l);break;case"rtable":{const t=new i.Mesh(new i.CylinderGeometry(f,f,.04,32),a(l));t.rotation.x=Math.PI/2,t.position.z=.73,t.castShadow=!0,h.add(t),box(0,0,0,.1,.1,.72,"#6B7785");break}case"meet":box(0,0,.7,r,c,.05,l),box(0,0,0,.6*r,.12,.7,"#6B7785"),[2*-f/3,0,2*f/3].forEach(t=>{box(t,y+.3,0,.45,.45,.45,p),box(t,-y-.3,0,.45,.45,.45,p)}),box(f+.3,0,0,.45,.45,.45,p),box(-f-.3,0,0,.45,.45,.45,p);break;case"desk":case"table":box(0,0,.71,r,c,.04,l),[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([t,e])=>box(t*(f-.04),e*(y-.04),0,.05,.05,.71,"#6B7785"));break;case"cab":box(0,0,0,r,c,Math.min(s,d.h3),l);break;case"counter":box(0,0,0,r,c,1.05,l);break;case"shower":box(0,0,0,r,c,.05,u);break;default:box(0,0,0,r,c,Math.min(s,d.h3),u)}e.add(h)}function _dw3Devices(t,e,o,n){const a=_dw3,s=THREE,i=a.d,d=(dwUpm(i),dwSymR(i)),ceilOf=(t,e)=>{if("function"==typeof dw3pCeil)return dw3pCeil(i,t,e);const o="function"==typeof dwRoomOfPt?dwRoomOfPt(i,t,e):null;if(o&&Number(o.h)>0)return Number(o.h);const n=dwWallAt(i,t,e,1e9);return n&&Number(n.r.w.h)>0?Number(n.r.w.h):3},r={},mOf=t=>r[t]||(r[t]=n(t,{emissive:new s.Color(t),emissiveIntensity:.25})),dot=(n,a,i,d,r)=>{const c=new s.Mesh(new s.SphereGeometry(r||.09,16,12),mOf(d));c.position.set(e(n),o(a),i),t.add(c)};(i.items||[]).forEach(r=>{let c=0;try{c="function"==typeof dwOnRoofZ&&dwOnRoofZ(r,i)||0}catch(t){c=0}const w=t.children.length;if(!0!==((r,c)=>{const w=dwKind(r.k);if(!w)return;const h=DW_SYS[w.sys].c,l=r.p||{},u=Number(r.x)||0,p=Number(r.y)||0;if(!w.cam&&!w.door&&!w.pole&&"function"==typeof dw3MdItem&&dw3MdItem(t,r,e,o,n))return;if(w.rack){const a=.0445*(Number(l.u)||42)+.2,i=(Number(l.w)||600)/1e3,d=(Number(l.d)||1e3)/1e3,c=new s.Mesh(new s.BoxGeometry(d,i,a),n("#2F3A47"));return c.position.set(e(u),o(p),a/2),c.rotation.z=(Number(r.a)||0)*Math.PI/180,c.castShadow=!0,void t.add(c)}if(w.pole&&"function"==typeof dw3PoMesh&&dwPoIs(r)){const a=dw3PoMesh(r,i,n);if(a)return a.position.set(e(u),o(p),0),void t.add(a)}if(w.pole&&"function"==typeof dw3PoMesh&&"undefined"!=typeof DW_PO_TYPES){const a={...r,p:{...l,pt:"tub",ph:Number(l.ph)>0?Number(l.ph):3.3,dt:Number(l.sec)>0?Number(l.sec):114}};let s=null;try{s=dw3PoMesh(a,i,n)}catch(t){s=null}if(s)return s.position.set(e(u),o(p),0),void t.add(s)}if(w.pole){const a=Number(l.ph)>0?Number(l.ph):3.3,i=(Number(l.sec)||100)/1e3,d=new s.Mesh(new s.BoxGeometry(i,i,a),n("#F2F2F0"));return d.position.set(e(u),o(p),a/2),d.castShadow=!0,void t.add(d)}if(w.door){const a="function"==typeof dwDoorSetFit?dwDoorSetFit(r,i):null;if(a&&a.parts.length)return void a.parts.forEach(a=>{const s="function"==typeof dw3MdSmall?dw3MdSmall(a.k,h,n):null;s?(s.position.set(e(a.x),o(a.y),a.z),s.rotation.z=a.rot,t.add(s)):dot(a.x,a.y,a.z-.05,h,.05)});const s=(Number(r.a)||0)*Math.PI/180,c=Math.cos(s),w=Math.sin(s);return void dwDoorParts(r).forEach(a=>{const i=u+d*(a.x*c-a.y*w),r=p+d*(a.x*w+a.y*c),l=DW3_WALL[a.k]||("acs_lock"===a.k?2.1:1.2),m="function"==typeof dw3MdSmall?dw3MdSmall(a.k,h,n):null;m?(m.position.set(e(i),o(r),l),m.rotation.z=s+(a.x<0?Math.PI:0),t.add(m)):dot(i,r,l,h,.06)})}if(w.cam){const d=dwItemCenter(r,i),u=(Number(l.h)>0?Number(l.h):3)+c,p=(Number(r.a)||0)*Math.PI/180,m="function"==typeof dwPoCamOff?dwPoCamOff(r,i):.12;if("function"==typeof dw3MdCam){const a=dw3MdCam(r,w,h,n);a.position.set(e(d[0])+Math.cos(p)*m,o(d[1])+Math.sin(p)*m,u-.06),a.rotation.z=p,t.add(a)}else{const n=new s.Mesh("fixed"===w.cam?new s.BoxGeometry(.26,.1,.1):new s.SphereGeometry(.11,18,12),mOf(h));n.position.set(e(d[0])+Math.cos(p)*m,o(d[1])+Math.sin(p)*m,u-.06),n.rotation.z=p,t.add(n)}if(c>0&&!l.pole&&u-c>.35){const n=u-.12-c,a=mOf("#9AA3AA"),i=new s.Mesh(new s.CylinderGeometry(.035,.045,n,12),a);i.rotation.x=Math.PI/2,i.position.set(e(d[0]),o(d[1]),c+n/2),i.castShadow=!0,t.add(i);const r=new s.Mesh(new s.BoxGeometry(.3,.3,.02),a);if(r.position.set(e(d[0]),o(d[1]),c+.01),t.add(r),m>.02){const n=new s.Mesh(new s.BoxGeometry(m+.04,.04,.04),a);n.position.set(e(d[0])+Math.cos(p)*m/2,o(d[1])+Math.sin(p)*m/2,u-.12),n.rotation.z=p,t.add(n)}}return a.opt.cov&&_dw3Cone(t,r,d,u,e,o),!0}const m=DW3_CEIL.has(r.k)?ceilOf(u,p)-.04:null!=DW3_WALL[r.k]?DW3_WALL[r.k]:null!=DW3_FLOOR[r.k]?DW3_FLOOR[r.k]/2:1.5;if(null!=DW3_FLOOR[r.k]){const n=DW3_FLOOR[r.k],a=new s.Mesh(new s.BoxGeometry(.6,.6,n),mOf(h));return a.position.set(e(u),o(p),n/2),a.castShadow=!0,void t.add(a)}"function"==typeof dw3RtItem&&dw3RtItem(t,r,h,e,o,n,m,ceilOf)||dot(u,p,m,h,DW3_CEIL.has(r.k)?.1:.08)})(r,c)&&c>0)for(let e=w;e<t.children.length;e++)t.children[e].position.z+=c}),"function"==typeof dw3MepTrays&&dw3MepTrays(t,e,o,n),"function"==typeof dw3RtConduit&&dw3RtConduit(t,e,o,n,ceilOf),!1!==a.opt.cab&&"function"==typeof dw3RtCables&&dw3RtCables(t,e,o,n,ceilOf)}function _dw3Cone(t,e,o,n,a,s){const i=THREE,d=_dw3.d,r=dwCoverage(e,d);if(!r.length)return;r.forEach((e,o)=>{const n=e.poly;if(!n||!n.length)return;const d=new i.Shape,r=n[0];d.moveTo(a(r[0]),s(r[1]));for(let t=2;t<r.length;t+=2)d.lineTo(a(r[t]),s(r[t+1]));d.closePath(),n.slice(1).forEach(t=>{const e=new i.Path;e.moveTo(a(t[0]),s(t[1]));for(let o=2;o<t.length;o+=2)e.lineTo(a(t[o]),s(t[o+1]));e.closePath(),d.holes.push(e)});const c=new i.Mesh(new i.ShapeGeometry(d),new i.MeshBasicMaterial({color:new i.Color(e.lvl.c),transparent:!0,opacity:.42,depthWrite:!1,side:i.DoubleSide}));c.position.z=.012+.002*o,c.renderOrder=2,t.add(c)});const c=r[0].poly[0],w=[],h=a(o[0]),l=s(o[1]);for(let t=0;t<c.length;t+=2){const e=(t+2)%c.length;w.push(h,l,n,a(c[t]),s(c[t+1]),.02,a(c[e]),s(c[e+1]),.02)}const u=new i.BufferGeometry;u.setAttribute("position",new i.Float32BufferAttribute(w,3));const p=new i.Mesh(u,new i.MeshBasicMaterial({color:new i.Color(DW_SYS.cctv.c),transparent:!0,opacity:.09,depthWrite:!1,side:i.DoubleSide}));p.renderOrder=3,t.add(p)}function _dw3Labels(t,e,o){const n=THREE,a=_dw3.d,s=Math.max(1.2,Math.min(3.2,_dw3.size/14));dwRoomInfo(a).forEach(a=>{const i=a.r,d=document.createElement("canvas"),r=d.getContext("2d");d.width=512,d.height=160,r.font="700 54px Inter, Arial, sans-serif",r.textAlign="center",r.textBaseline="middle",r.lineWidth=10,r.strokeStyle="rgba(255,255,255,.92)",r.fillStyle="#1A1A2E";const c=String(i.nm||"Room").slice(0,22);r.strokeText(c,256,58),r.fillText(c,256,58);const w=[i.no,a.face&&!a.dup?dwFmtM(a.area)+" m²":""].filter(Boolean).join(" · ");w&&(r.font="500 40px Inter, Arial, sans-serif",r.fillStyle="#4A5565",r.strokeText(w,256,120),r.fillText(w,256,120));const h=new n.CanvasTexture(d),l=new n.Sprite(new n.SpriteMaterial({map:h,depthTest:!1,transparent:!0,fog:!1}));l.scale.set(3.2*s,s,1),l.position.set(e(Number(i.x)),o(Number(i.y)),.5),l.renderOrder=5,t.add(l)})}function _dw3Need(){const t=_dw3;t&&!t.need&&t.R&&(t.need=!0,requestAnimationFrame(()=>{_dw3===t&&(t.need=!1,t.R.render(t.scene,t.cam))}))}function _dw3Apply(){const t=_dw3;if(!t||!t.cam)return;t.ph=Math.max(.012,Math.min(1.5,t.ph)),t.rad=Math.max(.5,Math.min(12*t.size+20,t.rad));const e=Math.sin(t.ph);t.cam.position.set(t.tgt.x+t.rad*e*Math.cos(t.th),t.tgt.y+t.rad*e*Math.sin(t.th),t.tgt.z+t.rad*Math.cos(t.ph)),t.cam.near=Math.max(.02,t.rad/400),t.cam.far=t.rad+30*t.size,t.cam.updateProjectionMatrix(),t.cam.lookAt(t.tgt),_dw3Need()}function _dw3Size(){const t=_dw3;if(!t||!t.R)return;const e=document.getElementById("dw3st");if(!e)return;const o=e.getBoundingClientRect(),n=Math.max(50,o.width),a=Math.max(50,o.height);t.R.setSize(n,a,!1),t.cam.aspect=n/a,t.cam.updateProjectionMatrix(),_dw3Apply()}function _dw3Fit(){const t=_dw3,e=THREE,o=t.bb||{x0:-5,x1:5,y0:-5,y1:5,z1:3},n=Math.sin(t.ph),a=new e.Vector3(-n*Math.cos(t.th),-n*Math.sin(t.th),-Math.cos(t.ph)),s=(new e.Vector3).crossVectors(a,new e.Vector3(0,0,1)).normalize(),i=(new e.Vector3).crossVectors(s,a).normalize(),d=new e.Vector3((o.x0+o.x1)/2,(o.y0+o.y1)/2,o.z1/2),r=[];for(const t of[o.x0,o.x1])for(const n of[o.y0,o.y1])for(const c of[0,o.z1]){const o=new e.Vector3(t,n,c).sub(d);r.push([o.dot(s),o.dot(i),o.dot(a)])}const c=Math.tan(t.cam.fov*Math.PI/360),w=c*(t.cam.aspect||1),span=(t,e,o)=>{let n=-1/0,a=1/0;return r.forEach(s=>{const i=.92*(s[2]+t)*o;n=Math.max(n,s[e]-i),a=Math.min(a,s[e]+i)}),[n,a]},ok=t=>{const e=span(t,0,w),o=span(t,1,c);return e[0]<=e[1]&&o[0]<=o[1]},h=Math.min(...r.map(t=>t[2]));let l=Math.max(.5,.3-h),u=l+10;for(;!ok(u)&&u<1e6;)u*=2;for(let t=0;t<48;t++){const t=(l+u)/2;ok(t)?u=t:l=t}const p=span(u,0,w),m=span(u,1,c),f=(p[0]+p[1])/2,y=(m[0]+m[1])/2;t.tgt.copy(d).addScaledVector(s,f).addScaledVector(i,y),t.rad=u}function _dw3Pan(t,e){const o=_dw3,n=o.rad*Math.tan(o.cam.fov*Math.PI/360)*2/Math.max(200,o.cv.clientHeight),a=-Math.sin(o.th),s=Math.cos(o.th),i=-Math.cos(o.th),d=-Math.sin(o.th);o.tgt.x+=(-t*a+e*i)*n,o.tgt.y+=(-t*s+e*d)*n,_dw3Apply()}function _dw3Down(t){const e=_dw3;if(e){t.preventDefault();try{e.cv.setPointerCapture(t.pointerId)}catch(t){}if(e.ptr.set(t.pointerId,[t.clientX,t.clientY]),e.g={pan:"mouse"===t.pointerType&&(2===t.button||1===t.button||t.shiftKey)},2===e.ptr.size){const[t,o]=[...e.ptr.values()];e.g={pinch:!0,d0:Math.hypot(t[0]-o[0],t[1]-o[1])||1,m0:[(t[0]+o[0])/2,(t[1]+o[1])/2],r0:e.rad}}}}function _dw3Move(t){const e=_dw3;if(!e||!e.ptr.has(t.pointerId))return;const o=e.ptr.get(t.pointerId),n=[t.clientX,t.clientY];e.ptr.set(t.pointerId,n);const a=e.g||{};if(a.pinch&&e.ptr.size>=2){const[t,o]=[...e.ptr.values()],n=Math.hypot(t[0]-o[0],t[1]-o[1])||1,s=[(t[0]+o[0])/2,(t[1]+o[1])/2];return e.rad=a.r0*a.d0/n,_dw3Pan(s[0]-a.m0[0],s[1]-a.m0[1]),void(a.m0=s)}const s=n[0]-o[0],i=n[1]-o[1];a.pan?_dw3Pan(s,i):(e.th-=.0085*s,e.ph-=.0085*i,_dw3Apply())}function _dw3Up(t){const e=_dw3;e&&(e.ptr.delete(t.pointerId),1===e.ptr.size?e.g={}:e.ptr.size||(e.g=null))}function _dw3Wheel(t){const e=_dw3;e&&(t.preventDefault(),e.rad*=Math.exp(t.deltaY*(1===t.deltaMode?.05:.0012)),_dw3Apply())}window.dw3dOpen=async function(){const t=_dwE;if(!t)return;const e=t.d;if(!dwUpm(e))return toast("The 3D view needs a scale — calibrate the drawing first");if(!(e.walls||[]).some(t=>"sep"!==t.ty)&&!(e.items||[]).length)return toast("Draw the walls first — the 3D view builds them up from the plan");if(document.getElementById("dw3d"))return;if(!await needLib("THREE","the 3D view"))return;if(!_dwE||document.getElementById("dw3d"))return;const o=t.canEdit||"function"==typeof hasCap&&hasCap("canExport"),n=document.createElement("div");n.id="dw3d",n.className="dw3",n.innerHTML=`\n  <div class="dw-top">\n    <button type="button" class="dw-ib" aria-label="Back" onclick="dw3dClose()">←</button>\n    <div class="dw-tt"><div class="dw-t1">3D view</div><div class="dw-t2">${_dwEsc(dwTitleOf(e))}</div></div>\n    ${o?'<button type="button" class="dw-save" onclick="typeof dw3dExport === \'function\' ? dw3dExport() : dw3dPng()">⬇ Export</button>':""}\n  </div>\n  <div class="dw3-stage" id="dw3st"><canvas id="dw3cv"></canvas><div class="dw3-msg" id="dw3msg"></div>\n    <div class="dw-zm"><button type="button" aria-label="Zoom in" onclick="dw3dZoom(1/1.35)">+</button><button type="button" aria-label="Zoom out" onclick="dw3dZoom(1.35)">−</button><button type="button" aria-label="Fit" onclick="dw3dView('fit')">⤢</button></div>\n  </div>\n  <div class="dw3-bar" id="dw3bar"></div>`,document.body.appendChild(n);const a=n.querySelector("#dw3cv"),s=THREE;let i;try{i=new s.WebGLRenderer({canvas:a,antialias:!0})}catch(t){document.getElementById("dw3msg").textContent="3D needs WebGL, which this device's browser does not offer.",_dw3={ov:n,d:e,fail:!0};try{history.pushState({dw3d:1},""),_dw3.pushed=!0}catch(t){}return}i.setPixelRatio(Math.min(2,window.devicePixelRatio||1)),i.shadowMap.enabled=!0,i.shadowMap.type=s.PCFSoftShadowMap;const d=new s.Scene;d.background=new s.Color("#E9EEF3");const r=new s.PerspectiveCamera(40,1,.05,5e3);r.up.set(0,0,1),_dw3={E:t,d:e,ov:n,cv:a,R:i,scene:d,cam:r,tgt:new s.Vector3,rad:30,th:.62*-Math.PI,ph:.95,ptr:new Map,need:!1,opt:{dev:!0,cov:!0,lbl:!0,cut:!1,cab:!0,roof:!0}};const c=_dw3;c.hemi=new s.HemisphereLight(16777215,12831699,.92),d.add(c.hemi),c.sun=new s.DirectionalLight(16777215,.34),c.sun.castShadow=!0;const w=Math.min(window.innerWidth,window.innerHeight)>=700;c.sun.shadow.mapSize.set(w?2048:1024,w?2048:1024),c.sun.shadow.bias=-4e-4,d.add(c.sun),d.add(c.sun.target),_dw3Bar(),_dw3Build(),_dw3Size(),dw3dView("iso"),a.addEventListener("pointerdown",_dw3Down),a.addEventListener("pointermove",_dw3Move),a.addEventListener("pointerup",_dw3Up),a.addEventListener("pointercancel",_dw3Up),a.addEventListener("wheel",_dw3Wheel,{passive:!1}),a.addEventListener("contextmenu",t=>t.preventDefault()),c.onResize=()=>_dw3Size(),window.addEventListener("resize",c.onResize);try{history.pushState({dw3d:1},""),c.pushed=!0}catch(t){}},window.dw3dClose=function(t){const e=_dw3;if(e){_dw3=null;try{window.removeEventListener("resize",e.onResize)}catch(t){}try{e.root&&_dw3Dispose(e.root)}catch(t){}try{e.R&&(e.R.dispose(),e.R.forceContextLoss())}catch(t){}try{e.ov.remove()}catch(t){}if(e.pushed&&!t)try{history.state&&history.state.dw3d&&(window._dwSkipPop=!0,setTimeout(()=>{window._dwSkipPop=!1},800),history.back())}catch(t){}}},window.dw3dCutH=function(t){const e=_dw3;if(!e)return;const o=Number(t);o>0&&(e.opt.cutH=Math.round(10*Math.max(.3,Math.min(4,o)))/10,_dw3Bar(),_dw3Build(),_dw3Need())},window.dw3dOpt=function(t){const e=_dw3;e&&(e.opt[t]=!e.opt[t],_dw3Bar(),_dw3Build(),_dw3Need())},window.dw3dView=function(t){const e=_dw3;e&&e.cam&&("top"===t?(e.ph=.012,e.th=-Math.PI/2):"iso"===t?(e.ph=.95,e.th=.62*-Math.PI):"front"===t?(e.ph=1.5,e.th=-Math.PI/2):"back"===t?(e.ph=1.5,e.th=Math.PI/2):"side"===t&&(e.ph=1.5,e.th=e.side?Math.PI:0,e.side=!e.side),_dw3Fit(),_dw3Apply())},window.dw3dZoom=function(t){_dw3&&(_dw3.rad*=t,_dw3Apply())},window.dw3dPng=async function(){const t=_dw3;if(!t||!t.R)return;if(!(t.E.canEdit||"function"==typeof hasCap&&hasCap("canExport")))return toast("Exporting needs the Export or Edit drawings permission");const e=t.cv.clientWidth,o=t.cv.clientHeight,n=t.R.getPixelRatio(),a=Math.min(3,2400/Math.max(e,o,1));let s="";try{t.R.setPixelRatio(1),t.R.setSize(Math.round(e*a),Math.round(o*a),!1),t.R.render(t.scene,t.cam),s=t.R.domElement.toDataURL("image/png")}finally{t.R.setPixelRatio(n),t.R.setSize(e,o,!1),t.R.render(t.scene,t.cam)}const i=_dwUnB64(s.split(",")[1]||"");dwDownload(new Blob([i],{type:"image/png"}),dwFileBase(t.d)+" 3D.png","image/png"),saveToast("3D picture exported ✓")},Object.assign(window,{dw3dOpen,dw3dClose});
+// Girêk — ELV Drawings (v293) · 3D view
+// ═══════════════════════════════════════════════════════════════════════════
+//  THE 3D VIEW
+//  The building stands up from the plan: walls at their height with the doors
+//  and windows cut through them, floors coloured by room, columns, stairs,
+//  lifts, fixtures and furniture — and the ELV design in place: cameras at
+//  their mounting height with what they see drawn as a cone (stopped by the
+//  walls, as on the plan), detectors and speakers on the ceiling, readers and
+//  buttons beside their doors, racks and poles at full size.
+//
+//  One finger turns the model, two fingers zoom and pan; a mouse turns with
+//  the left button, pans with the right one, zooms with the wheel. A frame is
+//  drawn only when something changed, so an idle 3D view costs no battery.
+//  three.js loads on demand (LAZY_LIBS) and is kept on the device for offline.
+// ═══════════════════════════════════════════════════════════════════════════
+let _dw3 = null;
+// Mounting heights (m) for devices that have none of their own.
+const DW3_CEIL = new Set(["fa_smoke", "fa_heat", "pa_ceil", "net_ap", "ids_pir", "ids_dual", "ids_glass", "cam_fish"]);
+const DW3_WALL = {acs_reader:1.2, acs_bio:1.3, acs_rex:1.1, acs_bg:1.2, acs_icom:1.4, ids_kp:1.4, fa_mcp:1.4, pa_wall:2.4, net_tel:0.9, net_dp:0.3,
+  ids_mag:2.05, acs_dc:2.05, acs_lock:2.1, ids_siren:2.6, fa_snd:2.5, ids_beam:0.6, ids_panic:0.9, mon:2.0, pa_mic:1.1};
+const DW3_FLOOR = {dc_crac:2.0, dc_fm200:1.5, acs_turn:1.0, acs_barrier:1.0};
+
+window.dw3dOpen = async function(){
+  const E = _dwE; if(!E) return;
+  const d = E.d;
+  if(!dwUpm(d)) return toast("The 3D view needs a scale — calibrate the drawing first");
+  if(!(d.walls || []).some(w => w.ty !== "sep") && !(d.items || []).length) return toast("Draw the walls first — the 3D view builds them up from the plan");
+  if(document.getElementById("dw3d")) return;
+  if(!await needLib("THREE", "the 3D view")) return;
+  if(!_dwE || document.getElementById("dw3d")) return;
+  const canEx = E.canEdit || (typeof hasCap === "function" && hasCap("canExport"));
+  const ov = document.createElement("div");
+  ov.id = "dw3d"; ov.className = "dw3";
+  ov.innerHTML = `
+  <div class="dw-top">
+    <button type="button" class="dw-ib" aria-label="Back" onclick="dw3dClose()">←</button>
+    <div class="dw-tt"><div class="dw-t1">3D view</div><div class="dw-t2">${_dwEsc(dwTitleOf(d))}</div></div>
+    ${canEx ? `<button type="button" class="dw-save" onclick="typeof dw3dExport === 'function' ? dw3dExport() : dw3dPng()">⬇ Export</button>` : ""}
+  </div>
+  <div class="dw3-stage" id="dw3st"><canvas id="dw3cv"></canvas><div class="dw3-msg" id="dw3msg"></div>
+    <div class="dw-zm"><button type="button" aria-label="Zoom in" onclick="dw3dZoom(1/1.35)">+</button><button type="button" aria-label="Zoom out" onclick="dw3dZoom(1.35)">−</button><button type="button" aria-label="Fit" onclick="dw3dView('fit')">⤢</button></div>
+  </div>
+  <div class="dw3-bar" id="dw3bar"></div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector("#dw3cv"), T = THREE;
+  let R;
+  try{ R = new T.WebGLRenderer({canvas:cv, antialias:true}); }
+  catch(e){ document.getElementById("dw3msg").textContent = "3D needs WebGL, which this device's browser does not offer."; _dw3 = {ov, d, fail:true}; try{ history.pushState({dw3d:1}, ""); _dw3.pushed = true; }catch(_){} return; }
+  R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene();
+  scene.background = new T.Color("#E9EEF3");
+  const cam = new T.PerspectiveCamera(40, 1, 0.05, 5000);
+  cam.up.set(0, 0, 1);
+  _dw3 = {E, d, ov, cv, R, scene, cam, tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), need:false,
+    opt:{dev:true, cov:true, lbl:true, cut:false, cab:true, roof:true}};
+  const S = _dw3;
+  S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); scene.add(S.hemi);
+  S.sun = new T.DirectionalLight(0xffffff, 0.34); S.sun.castShadow = true;
+  const big = Math.min(window.innerWidth, window.innerHeight) >= 700;
+  S.sun.shadow.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024); S.sun.shadow.bias = -0.0004;
+  scene.add(S.sun); scene.add(S.sun.target);
+  _dw3Bar();
+  _dw3Build();
+  _dw3Size();
+  dw3dView("iso");
+  cv.addEventListener("pointerdown", _dw3Down); cv.addEventListener("pointermove", _dw3Move);
+  cv.addEventListener("pointerup", _dw3Up); cv.addEventListener("pointercancel", _dw3Up);
+  cv.addEventListener("wheel", _dw3Wheel, {passive:false});
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  S.onResize = () => _dw3Size(); window.addEventListener("resize", S.onResize);
+  try{ history.pushState({dw3d:1}, ""); S.pushed = true; }catch(e){}
+};
+window.dw3dClose = function(fromBack){
+  const S = _dw3; if(!S) return;
+  _dw3 = null;
+  try{ window.removeEventListener("resize", S.onResize); }catch(e){}
+  try{ if(S.root) _dw3Dispose(S.root); }catch(e){}
+  try{ if(S.R){ S.R.dispose(); S.R.forceContextLoss(); } }catch(e){}
+  try{ S.ov.remove(); }catch(e){}
+  if(S.pushed && !fromBack){ try{ if(history.state && history.state.dw3d){ window._dwSkipPop = true; setTimeout(() => { window._dwSkipPop = false; }, 800); history.back(); } }catch(e){} }
+};
+function _dw3Bar(){
+  const S = _dw3; if(!S) return;
+  const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
+  const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
+  document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${typeof dwHasRoof === "function" && dwHasRoof(S.d) ? b("roof", "Roof") : (S.d.walls || []).length && typeof dw3RoofHow === "function" ? `<button type="button" onclick="dw3RoofHow()">+ Roof</button>` : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
+    <span class="dw3-sep"></span><button type="button" onclick="dw3dView('front')">Front</button><button type="button" onclick="dw3dView('back')">Back</button><button type="button" onclick="dw3dView('side')">Side</button>`;
+}
+// v317: the height the model is cut at (1.2 m unless set with the slider)
+function dw3CutH(){ const S = _dw3; if(!S || !S.opt || !S.opt.cut) return Infinity; const h = Number(S.opt.cutH); return h > 0 ? Math.max(0.3, Math.min(4, h)) : 1.2; }
+window.dw3dCutH = function(v){ const S = _dw3; if(!S) return; const h = Number(v); if(!(h > 0)) return; S.opt.cutH = Math.round(Math.max(0.3, Math.min(4, h)) * 10) / 10; _dw3Bar(); _dw3Build(); _dw3Need(); };
+window.dw3dOpt = function(k){ const S = _dw3; if(!S) return; S.opt[k] = !S.opt[k]; _dw3Bar(); _dw3Build(); _dw3Need(); };
+
+// ── The model ────────────────────────────────────────────────────────────────
+function _dw3Dispose(o){
+  o.traverse(x => {
+    if(x.geometry) x.geometry.dispose();
+    const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : [];
+    ms.forEach(mt => { if(mt.map) mt.map.dispose(); mt.dispose(); });
+  });
+}
+function _dw3Build(){
+  const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, m = dwArchModel(d);
+  if(S.root){ S.scene.remove(S.root); _dw3Dispose(S.root); }
+  const root = new T.Group(); S.root = root; S.scene.add(root);
+  // the middle of what is built (not the grid or the dimension lines), so
+  // coordinates stay small and the view frames the building itself
+  const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity};
+  const add = (x, y) => { if(isFinite(x) && isFinite(y)){ b.x0 = Math.min(b.x0, x); b.y0 = Math.min(b.y0, y); b.x1 = Math.max(b.x1, x); b.y1 = Math.max(b.y1, y); } };
+  const addP = p => { for(let i = 0; i + 1 < (p || []).length; i += 2) add(p[i], p[i + 1]); };
+  m.pieces.forEach(p => addP(p.poly));
+  (d.cols || []).forEach(c => { const r = (Math.max(Number(c.w) || 0.4, Number(c.dp) || 0) / 2) * u; add(Number(c.x) - r, Number(c.y) - r); add(Number(c.x) + r, Number(c.y) + r); });
+  (d.fx || []).forEach(f => { const r = Math.hypot(Number(f.w) || 1, Number(f.dp) || 1) / 2 * u; add(Number(f.x) - r, Number(f.y) - r); add(Number(f.x) + r, Number(f.y) + r); });
+  (d.items || []).forEach(it => { add(Number(it.x), Number(it.y)); if(typeof dwItemReach === "function") dwItemReach(it, u, add); });   // v329: a big site area or carport counts whole
+  if(!isFinite(b.x0)) dwArchPts(d, add);
+  if(!isFinite(b.x0)){ b.x0 = b.y0 = 0; b.x1 = b.y1 = 10 * u; }
+  const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  S.cx = cx; S.cy = cy; S.size = Math.max(4, (b.x1 - b.x0) / u, (b.y1 - b.y0) / u);
+  S.bb = {x0:(b.x0 - cx) / u, x1:(b.x1 - cx) / u, y0:(b.y0 - cy) / u, y1:(b.y1 - cy) / u,
+    z1:Math.min(dw3CutH(), Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)))};
+  const X = x => (x - cx) / u, Y = y => (y - cy) / u;
+  const mat = (c, o) => new T.MeshLambertMaterial(Object.assign({color:new T.Color(c)}, o || {}));
+  const shape = p => { const sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath(); return sh; };
+  const ext = (p, z0, z1, mats, opt) => {
+    if(!(z1 - z0 > 0.002) || !p || p.length < 6) return null;
+    // v328: texture co-ordinates in metres, so each wall finish shows at its real size
+    const eo = {depth:z1 - z0, bevelEnabled:false};
+    if(typeof dw3hWallUV === "function") eo.UVGenerator = dw3hWallUV(z0);
+    const mesh = new T.Mesh(new T.ExtrudeGeometry(shape(p), eo), mats);
+    mesh.position.z = z0; mesh.castShadow = !(opt && opt.noShadow); mesh.receiveShadow = true;
+    root.add(mesh); return mesh;
+  };
+  const cut = dw3CutH();
+  // ground and floors
+  const G = new T.Mesh(new T.PlaneGeometry(S.size * 40, S.size * 40), mat("#C9D1D9"));
+  S.scene.fog = new T.Fog(0xE9EEF3, S.size * 3, S.size * 14);
+  G.receiveShadow = true; G.position.z = -0.002; root.add(G);
+  dwRoomInfo(d).forEach(info => {
+    if(!info.poly || info.dup) return;
+    const sh = shape(info.poly);
+    info.holes.forEach(h => { const pa = new T.Path(); pa.moveTo(X(h[0]), Y(h[1])); for(let i = 2; i < h.length; i += 2) pa.lineTo(X(h[i]), Y(h[i + 1])); pa.closePath(); sh.holes.push(pa); });
+    const f = new T.Mesh(new T.ShapeGeometry(sh), mat(info.r.c || "#F4F0E8"));
+    f.position.z = 0.004; f.receiveShadow = true; root.add(f);
+  });
+  // walls: light sides, dark tops where the model is cut
+  const top = mat("#4A5565"), glass = new T.MeshLambertMaterial({color:new T.Color("#9CCBEB"), transparent:true, opacity:0.32, depthWrite:false, side:T.DoubleSide});
+  const sides = {};
+  // v319: each wall in its own colour, or its type's colour in this drawing (51-dwg-3dplus.js)
+  // v326: steel cladding shows its ribs, sandwich panels their joints (53-dwg-halls.js)
+  // v328: every wall type with its own finish — block courses, plaster, stone, gypsum board, concrete
+  const sideOf = r => { const c = typeof dwWallCol === "function" ? dwWallCol(r.w, d) : ((DW_WALL[r.ty] || DW_WALL.int).c3 || "#F4F1EB");
+    const brick = (r.w.col || (d.wcol && d.wcol[r.ty])) === "brick" && r.ty !== "steel" && r.ty !== "sand", k = r.ty + ":" + c + (brick ? ":brick" : "");
+    if(sides[k]) return sides[k];
+    const sm = (typeof dw3hWallMat === "function" && dw3hWallMat(r.ty, c, brick ? "brick" : "")) || mat(c);
+    if(!sm.name) sm.name = "Wall " + ((DW_WALL[r.ty] || DW_WALL.int).lb);
+    return (sides[k] = sm); };
+  top.name = "Wall tops (cut)"; glass.name = "Glass";
+  const frameMat = mat("#8E979F"); frameMat.name = "Aluminium frames";
+  // a bar along a wall: stations s0..s1 (drawing units), centred v across it, z0..z1 high
+  const bar = (r, s0, s1, v, z0, z1, wd, mt) => {
+    const L = (s1 - s0) / u; if(!(L > 0.005) || !(z1 - z0 > 0.005)) return;
+    const P = _dwaPt(r, (s0 + s1) / 2, v), g = new T.Mesh(new T.BoxGeometry(L, wd, z1 - z0), mt);
+    g.position.set(X(P[0]), Y(P[1]), (z0 + z1) / 2); g.rotation.z = Math.atan2(r.dir[1], r.dir[0]); root.add(g);
+  };
+  const hOf = r => Math.min(cut, Number(r.w.h) > 0 ? Number(r.w.h) : 3);
+  m.pieces.forEach(p => {
+    if(p.r.ty === "glass") ext(p.poly, 0, hOf(p.r), glass, {noShadow:true});
+    else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r)]);
+  });
+  // v328: a glass wall stands in aluminium frames — mullions at most 1.2 m apart,
+  // a head rail and a sill rail (none across its doors)
+  m.recs.forEach(r => {
+    if(r.ty !== "glass") return;
+    const t0 = Number.isFinite(r.ta) ? r.ta : 0, t1 = Number.isFinite(r.tb) ? r.tb : r.len, span = t1 - t0;
+    if(!(span > 0.05 * u)) return;
+    const H = hOf(r), c = (r.L - r.R) / 2, wd = Math.min(0.1, Math.max(0.04, (r.T || 0.1 * u) / u)), mw = 0.05 * u;
+    const doors = [...m.O.values()].filter(oi => oi.r === r && oi.o.k !== "win").map(oi => [oi.s0, oi.s1]).sort((p, q) => p[0] - q[0]);
+    const inDoor = s => doors.some(([a, b2]) => s > a - mw && s < b2 + mw);
+    const n = Math.max(1, Math.ceil(span / u / 1.2)), st = [];
+    for(let i = 0; i <= n; i++){ const s = t0 + span * i / n; if(!inDoor(s)) st.push(s); }
+    doors.forEach(([a, b2]) => st.push(a, b2));
+    st.forEach(s => { const s0 = Math.max(t0, Math.min(t1 - mw, s - mw / 2)); bar(r, s0, s0 + mw, c, 0, H, wd, frameMat); });
+    bar(r, t0, t1, c, H - 0.05, H, wd, frameMat);
+    let lo = t0;
+    doors.forEach(([a, b2]) => { bar(r, lo, a, c, 0, 0.05, wd, frameMat); lo = Math.max(lo, b2); });
+    bar(r, lo, t1, c, 0, 0.05, wd, frameMat);
+  });
+  // above doors, below and above windows; glass in the windows; door leaves
+  const leafMats = {};
+  const leafMat0 = c => leafMats[c] || (leafMats[c] = mat(c));
+  let leafMat = leafMat0("#B98A57");
+  m.O.forEach(oi => {
+    const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r)];
+    const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0;
+    oi.slice.forEach(p => {
+      if(win){ ext(p, 0, Math.min(sill, H), mats); ext(p, Math.min(sill + ht, H), H, mats); if(sill < H) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
+      else ext(p, Math.min(ht, H), H, mats);
+    });
+    if(win){
+      // v328: the window's frame, in the middle of the wall
+      if(sill >= H) return;
+      const c = (r.L - r.R) / 2, wd = Math.min(0.08, Math.max(0.04, (r.T || 0.1 * u) / u)), fw = 0.05 * u, z1 = Math.min(sill + ht, H);
+      bar(r, oi.s0, oi.s0 + fw, c, sill, z1, wd, frameMat); bar(r, oi.s1 - fw, oi.s1, c, sill, z1, wd, frameMat);
+      bar(r, oi.s0, oi.s1, c, sill, sill + 0.05, wd, frameMat); bar(r, oi.s0, oi.s1, c, z1 - 0.05, z1, wd, frameMat);
+      return;
+    }
+    leafMat = leafMat0(typeof dwDoorCol === "function" ? dwDoorCol(o) : "#B98A57");   // v317: the door's own finish
+    const st = o.st || "single", sw = Number(o.sw) === -1 ? -1 : 1, vf = sw > 0 ? r.L : -r.R, lh = Math.min(ht, H);
+    // v320: the leaf turns on its hinge from closed (in the wall, 0°) to fully open (90°)
+    const ang = (typeof dwDoorOpenAng === "function" ? dwDoorOpenAng(o, d) : 90) * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
+    const leaf = (th, k, len) => {
+      const H0 = _dwaPt(r, th + k * 0.02 * u, vf - sw * 0.02 * u);
+      const dir = [k * r.dir[0] * ca + r.nrm[0] * sw * sa, k * r.dir[1] * ca + r.nrm[1] * sw * sa];
+      const g = new T.Mesh(new T.BoxGeometry(len / u, 0.04, lh - 0.01), leafMat);
+      g.position.set(X(H0[0]) + dir[0] * len / u / 2, Y(H0[1]) + dir[1] * len / u / 2, lh / 2);
+      g.rotation.z = Math.atan2(dir[1], dir[0]); g.castShadow = true; root.add(g);
+    };
+    const W = oi.s1 - oi.s0;
+    if(st === "single"){ const hb = o.hg === "b"; leaf(hb ? oi.s1 : oi.s0, hb ? -1 : 1, Math.max(0.1 * u, W - 0.04 * u)); }
+    else if(st === "double"){ const hl = Math.max(0.05 * u, W / 2 - 0.03 * u); leaf(oi.s0, 1, hl); leaf(oi.s1, -1, hl); }
+    else if(st === "slide"){
+      const c = (r.L - r.R) / 2;
+      [[oi.s0, oi.s0 + W * 0.55, c + 0.03 * u], [oi.s1 - W * 0.55, oi.s1, c - 0.03 * u]].forEach(([a, bb, v]) => {
+        const P = _dwaPt(r, (a + bb) / 2, v), g = new T.Mesh(new T.BoxGeometry((bb - a) / u, 0.04, lh - 0.01), glass);
+        g.position.set(X(P[0]), Y(P[1]), lh / 2); g.rotation.z = Math.atan2(r.dir[1], r.dir[0]); root.add(g);
+      });
+    }
+  });
+  // columns
+  const colMat = mat("#C9CDD2"), colH = Math.min(cut, Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)));
+  (d.cols || []).forEach(c => {
+    const w = Number(c.w) || 0.4, dp = Number(c.dp) || w;
+    const g = c.sh === "c" ? new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, colH, 28), colMat) : new T.Mesh(new T.BoxGeometry(w, dp, colH), colMat);
+    if(c.sh === "c") g.rotation.x = Math.PI / 2; else g.rotation.z = (Number(c.a) || 0) * Math.PI / 180;
+    g.position.set(X(Number(c.x)), Y(Number(c.y)), colH / 2); g.castShadow = g.receiveShadow = true; root.add(g);
+  });
+  (d.fx || []).forEach(f => _dw3Fx(f, root, X, Y, mat, cut));
+  // v326: roofs, steel frames and false ceilings (53-dwg-halls.js)
+  if(typeof dw3hRoofs === "function") dw3hRoofs(root, X, Y, mat, d, cut, S.opt.roof !== false);
+  if(S.opt.dev) _dw3Devices(root, X, Y, mat);
+  if(S.opt.lbl) _dw3Labels(root, X, Y);
+  // the sun over the model, its shadow box around it
+  const sz = S.size;
+  S.sun.position.set(-0.45 * sz, -0.75 * sz, 1.4 * sz); S.sun.target.position.set(0, 0, 0);
+  const sc = S.sun.shadow.camera; sc.left = -sz; sc.right = sz; sc.top = sz; sc.bottom = -sz; sc.near = 0.1; sc.far = sz * 4; sc.updateProjectionMatrix();
+  _dw3Need();
+}
+// Stairs, lifts, ramps, fixtures and furniture as simple solids.
+function _dw3Fx(f, root, X, Y, mat, cut){
+  const T = THREE, K = DW_FX[f.k]; if(!K) return;
+  const u = dwUpm(_dw3.d) || 1, w = Number(f.w) > 0 ? Number(f.w) : K.w, dp = Number(f.dp) > 0 ? Number(f.dp) : K.dp, p = f.p || {};
+  const grp = new T.Group();
+  grp.position.set(X(Number(f.x)), Y(Number(f.y)), 0); grp.rotation.z = (Number(f.a) || 0) * Math.PI / 180;
+  if(f.fl) grp.scale.x = -1;
+  const box = (x, y, z, bw, bd, bh, c) => { if(!(bh > 0.001)) return; const g = new T.Mesh(new T.BoxGeometry(bw, bd, bh), typeof c === "string" ? mat(c) : c); g.position.set(x, y, z + bh / 2); g.castShadow = g.receiveShadow = true; grp.add(g); };
+  const wood = "#C49A6C", white = "#F7F7F5", fabric = "#8E99A8";
+  const rise = Math.min(cut, 3), hw = w / 2, hd = dp / 2;
+  switch(f.k){
+    case "stair": { const n = Math.max(3, Math.round(Number(p.n) > 0 ? Number(p.n) : dp / 0.28)); for(let i = 0; i < n; i++){ const h = rise * (i + 1) / n; if(h > cut + 1e-6) break; box(0, -hd + dp * (i + 0.5) / n, 0, w, dp / n, h, "#D8D4CC"); } break; }
+    case "stairU": {
+      const fw = Math.max(0.6, (w - 0.1) / 2), ld = Math.min(fw, dp * 0.45), run = dp - ld, n = Math.max(3, Math.round(Number(p.n) > 0 ? Number(p.n) / 2 : run / 0.28)), mid = rise / 2;
+      for(let i = 0; i < n; i++){ const h = mid * (i + 1) / n; box(-hw + fw / 2, -hd + run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
+      box(0, hd - ld / 2, 0, w, ld, mid, "#D2CEC5");
+      for(let i = 0; i < n; i++){ const h = mid + mid * (i + 1) / n; if(h > cut + 1e-6) break; box(hw - fw / 2, hd - ld - run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
+      break;
+    }
+    case "lift": box(0, 0, 0, w, dp, Math.min(cut, 3), mat("#7D8896", {transparent:true, opacity:0.82})); box(0, -hd + 0.01, 0, Math.min(0.9, w * 0.5), 0.03, Math.min(cut, 2.1), "#AEB6C0"); break;
+    case "ramp": {
+      const r2 = Math.min(Number(p.rise) > 0 ? Number(p.rise) : 0.5, cut), g = new T.BufferGeometry();
+      const A = [-hw, -hd, 0], B = [hw, -hd, 0], C = [hw, hd, 0], D = [-hw, hd, 0], E2 = [-hw, hd, r2], F = [hw, hd, r2];
+      const tri = [A, C, B, A, D, C, A, B, F, A, F, E2, D, E2, F, D, F, C, A, E2, D, B, C, F];
+      g.setAttribute("position", new T.Float32BufferAttribute(tri.flat(), 3)); g.computeVertexNormals();
+      const ms = new T.Mesh(g, mat("#D2CEC5", {side:T.DoubleSide})); ms.castShadow = ms.receiveShadow = true; grp.add(ms);
+      break;
+    }
+    case "chair": box(0, -hd * 0.15, 0, w * 0.9, dp * 0.75, 0.45, fabric); box(0, hd - 0.04, 0, w * 0.9, 0.08, 0.9, fabric); break;
+    case "sofa": box(0, -0.05, 0, w, dp - 0.1, 0.42, fabric); box(0, hd - 0.1, 0, w, 0.2, 0.8, fabric); box(-hw + 0.1, 0, 0, 0.2, dp, 0.6, fabric); box(hw - 0.1, 0, 0, 0.2, dp, 0.6, fabric); break;
+    case "bed": box(0, 0, 0, w, dp, 0.5, "#E9E3D8"); box(0, hd - 0.05, 0, w, 0.1, 1.0, wood); break;
+    case "rtable": { const g = new T.Mesh(new T.CylinderGeometry(hw, hw, 0.04, 32), mat(wood)); g.rotation.x = Math.PI / 2; g.position.z = 0.73; g.castShadow = true; grp.add(g); box(0, 0, 0, 0.1, 0.1, 0.72, "#6B7785"); break; }
+    case "meet": {
+      box(0, 0, 0.7, w, dp, 0.05, wood); box(0, 0, 0, w * 0.6, 0.12, 0.7, "#6B7785");
+      [-hw * 2 / 3, 0, hw * 2 / 3].forEach(x => { box(x, hd + 0.3, 0, 0.45, 0.45, 0.45, fabric); box(x, -hd - 0.3, 0, 0.45, 0.45, 0.45, fabric); });
+      box(hw + 0.3, 0, 0, 0.45, 0.45, 0.45, fabric); box(-hw - 0.3, 0, 0, 0.45, 0.45, 0.45, fabric);
+      break;
+    }
+    case "desk": case "table": box(0, 0, 0.71, w, dp, 0.04, wood); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => box(a * (hw - 0.04), b * (hd - 0.04), 0, 0.05, 0.05, 0.71, "#6B7785")); break;
+    case "cab": box(0, 0, 0, w, dp, Math.min(cut, K.h3), wood); break;
+    case "counter": box(0, 0, 0, w, dp, 1.05, wood); break;
+    case "shower": box(0, 0, 0, w, dp, 0.05, white); break;
+    default: box(0, 0, 0, w, dp, Math.min(cut, K.h3), white);
+  }
+  root.add(grp);
+}
+// The ELV design: devices, racks, poles, and what each camera sees.
+function _dw3Devices(root, X, Y, mat){
+  const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, R = dwSymR(d);
+  // v329: under a carport, the ceiling is its roof (57-dwg-site.js wraps dw3pCeil)
+  const ceilOf = (x, y) => { if(typeof dw3pCeil === "function") return dw3pCeil(d, x, y); const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null; if(r && Number(r.h) > 0) return Number(r.h); const w = dwWallAt(d, x, y, 1e9); return w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : 3; };
+  const mats = {};
+  const mOf = c => mats[c] || (mats[c] = mat(c, {emissive:new T.Color(c), emissiveIntensity:0.25}));
+  const dot = (x, y, z, c, s) => { const g = new T.Mesh(new T.SphereGeometry(s || 0.09, 16, 12), mOf(c)); g.position.set(X(x), Y(y), z); root.add(g); };
+  // v328: a device on the roof (53-dwg-halls.js) is built as usual, then lifted
+  // by the roof's height under it; a camera lifts its body and keeps its view on the ground
+  const one = (it, rz) => {
+    const K = dwKind(it.k); if(!K) return;
+    const col = DW_SYS[K.sys].c, p = it.p || {}, x = Number(it.x) || 0, y = Number(it.y) || 0;
+    // v297: real-size models (34-dwg-models.js) for racks, equipment and wall devices
+    if(!K.cam && !K.door && !K.pole && typeof dw3MdItem === "function" && dw3MdItem(root, it, X, Y, mat)) return;
+    if(K.rack){
+      const h = (Number(p.u) || 42) * 0.0445 + 0.2, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000;
+      const g = new T.Mesh(new T.BoxGeometry(dp, w, h), mat("#2F3A47")); g.position.set(X(x), Y(y), h / 2); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180; g.castShadow = true; root.add(g);
+      return;
+    }
+    if(K.pole && typeof dw3PoMesh === "function" && dwPoIs(it)){      // v310: pole types and towers
+      const g = dw3PoMesh(it, d, mat); if(g){ g.position.set(X(x), Y(y), 0); root.add(g); return; }
+    }
+    if(K.pole && typeof dw3PoMesh === "function" && typeof DW_PO_TYPES !== "undefined"){
+      // v325: a pole with no type chosen is drawn as a real straight tubular
+      // pole of its height and section (base plate, bolts, cap), not a bar
+      const q = {...it, p:{...p, pt:"tub", ph:Number(p.ph) > 0 ? Number(p.ph) : 3.3, dt:Number(p.sec) > 0 ? Number(p.sec) : 114}};
+      let g = null; try{ g = dw3PoMesh(q, d, mat); }catch(e){ g = null; }
+      if(g){ g.position.set(X(x), Y(y), 0); root.add(g); return; }
+    }
+    if(K.pole){
+      const h = Number(p.ph) > 0 ? Number(p.ph) : 3.3, sec = (Number(p.sec) || 100) / 1000;
+      const g = new T.Mesh(new T.BoxGeometry(sec, sec, h), mat("#F2F2F0")); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g);
+      return;
+    }
+    if(K.door){
+      // v319: fitted on the real door (51-dwg-3dplus.js), at installers' heights
+      const fit = typeof dwDoorSetFit === "function" ? dwDoorSetFit(it, d) : null;
+      if(fit && fit.parts.length){
+        fit.parts.forEach(q => {
+          const sm = typeof dw3MdSmall === "function" ? dw3MdSmall(q.k, col, mat) : null;
+          if(sm){ sm.position.set(X(q.x), Y(q.y), q.z); sm.rotation.z = q.rot; root.add(sm); }
+          else dot(q.x, q.y, q.z - 0.05, col, 0.05);
+        });
+        return;
+      }
+      // the set's parts beside the door, at their heights
+      const a = (Number(it.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      dwDoorParts(it).forEach(q => { const px = x + R * (q.x * ca - q.y * sa), py = y + R * (q.x * sa + q.y * ca), z = DW3_WALL[q.k] || (q.k === "acs_lock" ? 2.1 : 1.2);
+        const sm = typeof dw3MdSmall === "function" ? dw3MdSmall(q.k, col, mat) : null;
+        if(sm){ sm.position.set(X(px), Y(py), z); sm.rotation.z = a + (q.x < 0 ? Math.PI : 0); root.add(sm); } else dot(px, py, z, col, 0.06); });
+      return;
+    }
+    if(K.cam){
+      const c = dwItemCenter(it, d), h = (Number(p.h) > 0 ? Number(p.h) : 3) + rz, a = (Number(it.a) || 0) * Math.PI / 180, off = typeof dwPoCamOff === "function" ? dwPoCamOff(it, d) : 0.12;     // v310: at the end of its arm
+      if(typeof dw3MdCam === "function"){ const cg = dw3MdCam(it, K, col, mat); cg.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); cg.rotation.z = a; root.add(cg); }
+      else {
+      const body = new T.Mesh(K.cam === "fixed" ? new T.BoxGeometry(0.26, 0.1, 0.1) : new T.SphereGeometry(0.11, 18, 12), mOf(col));
+      body.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); body.rotation.z = a; root.add(body);
+      }
+      // v329: a camera On the roof stands on a short mast from the roof, not in the air
+      if(rz > 0 && !p.pole && h - rz > 0.35){
+        const L = h - 0.12 - rz, mc = mOf("#9AA3AA"), ms = new T.Mesh(new T.CylinderGeometry(0.035, 0.045, L, 12), mc);
+        ms.rotation.x = Math.PI / 2; ms.position.set(X(c[0]), Y(c[1]), rz + L / 2); ms.castShadow = true; root.add(ms);
+        const bp = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.02), mc); bp.position.set(X(c[0]), Y(c[1]), rz + 0.01); root.add(bp);
+        if(off > 0.02){ const arm = new T.Mesh(new T.BoxGeometry(off + 0.04, 0.04, 0.04), mc); arm.position.set(X(c[0]) + Math.cos(a) * off / 2, Y(c[1]) + Math.sin(a) * off / 2, h - 0.12); arm.rotation.z = a; root.add(arm); }
+      }
+      if(S.opt.cov) _dw3Cone(root, it, c, h, X, Y);
+      return true;
+    }
+    const z = DW3_CEIL.has(it.k) ? ceilOf(x, y) - 0.04 : DW3_WALL[it.k] != null ? DW3_WALL[it.k] : DW3_FLOOR[it.k] != null ? DW3_FLOOR[it.k] / 2 : 1.5;
+    if(DW3_FLOOR[it.k] != null){ const h = DW3_FLOOR[it.k], g = new T.Mesh(new T.BoxGeometry(0.6, 0.6, h), mOf(col)); g.position.set(X(x), Y(y), h / 2); g.castShadow = true; root.add(g); return; }
+    if(typeof dw3RtItem === "function" && dw3RtItem(root, it, col, X, Y, mat, z, ceilOf)) return;   // v314: a model for every symbol
+    dot(x, y, z, col, DW3_CEIL.has(it.k) ? 0.1 : 0.08);
+  };
+  (d.items || []).forEach(it => {
+    let rz = 0; try{ rz = typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) || 0 : 0; }catch(e){ rz = 0; }
+    const n0 = root.children.length;
+    if(one(it, rz) === true || !(rz > 0)) return;
+    for(let i = n0; i < root.children.length; i++) root.children[i].position.z += rz;
+  });
+  if(typeof dw3MepTrays === "function") dw3MepTrays(root, X, Y, mat);
+  if(typeof dw3RtConduit === "function") dw3RtConduit(root, X, Y, mat, ceilOf);                     // v314: round conduits
+  if(S.opt.cab !== false && typeof dw3RtCables === "function") dw3RtCables(root, X, Y, mat, ceilOf);  // v314: cables and gas pipes
+}
+// A camera's view: the coverage bands on the floor, and a light tent from the
+// lens down to the edge of what it sees.
+function _dw3Cone(root, it, c, h, X, Y){
+  const T = THREE, d = _dw3.d, B = dwCoverage(it, d);
+  if(!B.length) return;
+  B.forEach((b, i) => {
+    const subs = b.poly; if(!subs || !subs.length) return;
+    const sh = new T.Shape(), o = subs[0];
+    sh.moveTo(X(o[0]), Y(o[1])); for(let k = 2; k < o.length; k += 2) sh.lineTo(X(o[k]), Y(o[k + 1])); sh.closePath();
+    subs.slice(1).forEach(hh => { const pa = new T.Path(); pa.moveTo(X(hh[0]), Y(hh[1])); for(let k = 2; k < hh.length; k += 2) pa.lineTo(X(hh[k]), Y(hh[k + 1])); pa.closePath(); sh.holes.push(pa); });
+    const g = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({color:new T.Color(b.lvl.c), transparent:true, opacity:0.42, depthWrite:false, side:T.DoubleSide}));
+    g.position.z = 0.012 + i * 0.002; g.renderOrder = 2; root.add(g);
+  });
+  // the tent over the outermost band
+  const o = B[0].poly[0], pos = [], ax = X(c[0]), ay = Y(c[1]);
+  for(let k = 0; k < o.length; k += 2){
+    const j = (k + 2) % o.length;
+    pos.push(ax, ay, h, X(o[k]), Y(o[k + 1]), 0.02, X(o[j]), Y(o[j + 1]), 0.02);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  const mesh = new T.Mesh(g, new T.MeshBasicMaterial({color:new T.Color(DW_SYS.cctv.c), transparent:true, opacity:0.09, depthWrite:false, side:T.DoubleSide}));
+  mesh.renderOrder = 3; root.add(mesh);
+}
+// Room names on the floor, always facing the viewer.
+function _dw3Labels(root, X, Y){
+  const T = THREE, d = _dw3.d, sc = Math.max(1.2, Math.min(3.2, _dw3.size / 14));
+  dwRoomInfo(d).forEach(info => {
+    const r = info.r, cv = document.createElement("canvas"), cx = cv.getContext("2d");
+    cv.width = 512; cv.height = 160;
+    cx.font = "700 54px Inter, Arial, sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
+    cx.lineWidth = 10; cx.strokeStyle = "rgba(255,255,255,.92)"; cx.fillStyle = "#1A1A2E";
+    const nm = String(r.nm || "Room").slice(0, 22);
+    cx.strokeText(nm, 256, 58); cx.fillText(nm, 256, 58);
+    const sub = [r.no, info.face && !info.dup ? dwFmtM(info.area) + " m²" : ""].filter(Boolean).join(" · ");
+    if(sub){ cx.font = "500 40px Inter, Arial, sans-serif"; cx.fillStyle = "#4A5565"; cx.strokeText(sub, 256, 120); cx.fillText(sub, 256, 120); }
+    const tx = new T.CanvasTexture(cv);
+    const sp = new T.Sprite(new T.SpriteMaterial({map:tx, depthTest:false, transparent:true, fog:false}));
+    sp.scale.set(sc * 3.2, sc, 1); sp.position.set(X(Number(r.x)), Y(Number(r.y)), 0.5); sp.renderOrder = 5;
+    root.add(sp);
+  });
+}
+
+// ── Camera, input, drawing ───────────────────────────────────────────────────
+function _dw3Need(){
+  const S = _dw3; if(!S || S.need || !S.R) return;
+  S.need = true;
+  requestAnimationFrame(() => { if(_dw3 !== S) return; S.need = false; S.R.render(S.scene, S.cam); });
+}
+function _dw3Apply(){
+  const S = _dw3; if(!S || !S.cam) return;
+  S.ph = Math.max(0.012, Math.min(1.5, S.ph)); S.rad = Math.max(0.5, Math.min(S.size * 12 + 20, S.rad));
+  const sp = Math.sin(S.ph);
+  S.cam.position.set(S.tgt.x + S.rad * sp * Math.cos(S.th), S.tgt.y + S.rad * sp * Math.sin(S.th), S.tgt.z + S.rad * Math.cos(S.ph));
+  S.cam.near = Math.max(0.02, S.rad / 400); S.cam.far = S.rad + S.size * 30; S.cam.updateProjectionMatrix();
+  S.cam.lookAt(S.tgt);
+  _dw3Need();
+}
+function _dw3Size(){
+  const S = _dw3; if(!S || !S.R) return;
+  const st = document.getElementById("dw3st"); if(!st) return;
+  const r = st.getBoundingClientRect(), w = Math.max(50, r.width), h = Math.max(50, r.height);
+  S.R.setSize(w, h, false); S.cam.aspect = w / h; S.cam.updateProjectionMatrix();
+  _dw3Apply();
+}
+window.dw3dView = function(k){
+  const S = _dw3; if(!S || !S.cam) return;
+  if(k === "top"){ S.ph = 0.012; S.th = -Math.PI / 2; }
+  else if(k === "iso"){ S.ph = 0.95; S.th = -Math.PI * 0.62; }
+  else if(k === "front"){ S.ph = 1.5; S.th = -Math.PI / 2; }                 // v317: elevations
+  else if(k === "back"){ S.ph = 1.5; S.th = Math.PI / 2; }
+  else if(k === "side"){ S.ph = 1.5; S.th = S.side ? Math.PI : 0; S.side = !S.side; }
+  _dw3Fit();
+  _dw3Apply();
+};
+// Frame the building from the current direction: the nearest camera at which
+// all eight corners of its box are inside the picture (8 % margin), aimed so
+// the picture is centred — on an upright phone and a wide screen alike.
+function _dw3Fit(){
+  const S = _dw3, T = THREE, B = S.bb || {x0:-5, x1:5, y0:-5, y1:5, z1:3};
+  const sp = Math.sin(S.ph), f = new T.Vector3(-sp * Math.cos(S.th), -sp * Math.sin(S.th), -Math.cos(S.ph));
+  const r = new T.Vector3().crossVectors(f, new T.Vector3(0, 0, 1)).normalize(), up = new T.Vector3().crossVectors(r, f).normalize();
+  const c0 = new T.Vector3((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, B.z1 / 2);
+  const P = [];
+  for(const x of [B.x0, B.x1]) for(const y of [B.y0, B.y1]) for(const z of [0, B.z1]){ const v = new T.Vector3(x, y, z).sub(c0); P.push([v.dot(r), v.dot(up), v.dot(f)]); }
+  const tv = Math.tan(S.cam.fov * Math.PI / 360), th = tv * (S.cam.aspect || 1), mg = 0.92;
+  const span = (D, i, tn) => { let lo = -Infinity, hi = Infinity; P.forEach(p => { const w = mg * (p[2] + D) * tn; lo = Math.max(lo, p[i] - w); hi = Math.min(hi, p[i] + w); }); return [lo, hi]; };
+  const ok = D => { const a = span(D, 0, th), b = span(D, 1, tv); return a[0] <= a[1] && b[0] <= b[1]; };
+  const zmin = Math.min(...P.map(p => p[2]));
+  let lo = Math.max(0.5, -zmin + 0.3), hi = lo + 10;
+  while(!ok(hi) && hi < 1e6) hi *= 2;
+  for(let i = 0; i < 48; i++){ const mid = (lo + hi) / 2; if(ok(mid)) hi = mid; else lo = mid; }
+  const a = span(hi, 0, th), b = span(hi, 1, tv), ax = (a[0] + a[1]) / 2, by = (b[0] + b[1]) / 2;
+  S.tgt.copy(c0).addScaledVector(r, ax).addScaledVector(up, by);
+  S.rad = hi;
+}
+window.dw3dZoom = function(k){ const S = _dw3; if(!S) return; S.rad *= k; _dw3Apply(); };
+function _dw3Pan(dx, dy){
+  const S = _dw3, k = S.rad * Math.tan(S.cam.fov * Math.PI / 360) * 2 / Math.max(200, S.cv.clientHeight);
+  const rx = -Math.sin(S.th), ry = Math.cos(S.th), fx = -Math.cos(S.th), fy = -Math.sin(S.th);
+  S.tgt.x += (-dx * rx + dy * fx) * k; S.tgt.y += (-dx * ry + dy * fy) * k;
+  _dw3Apply();
+}
+function _dw3Down(ev){
+  const S = _dw3; if(!S) return;
+  ev.preventDefault();
+  try{ S.cv.setPointerCapture(ev.pointerId); }catch(e){}
+  S.ptr.set(ev.pointerId, [ev.clientX, ev.clientY]);
+  S.g = {pan:ev.pointerType === "mouse" && (ev.button === 2 || ev.button === 1 || ev.shiftKey)};
+  if(S.ptr.size === 2){ const [a, b] = [...S.ptr.values()]; S.g = {pinch:true, d0:Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m0:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r0:S.rad}; }
+}
+function _dw3Move(ev){
+  const S = _dw3; if(!S || !S.ptr.has(ev.pointerId)) return;
+  const prev = S.ptr.get(ev.pointerId), cur = [ev.clientX, ev.clientY];
+  S.ptr.set(ev.pointerId, cur);
+  const g = S.g || {};
+  if(g.pinch && S.ptr.size >= 2){
+    const [a, b] = [...S.ptr.values()], dd = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, mm = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    S.rad = g.r0 * g.d0 / dd;
+    _dw3Pan(mm[0] - g.m0[0], mm[1] - g.m0[1]); g.m0 = mm;
+    return;
+  }
+  const dx = cur[0] - prev[0], dy = cur[1] - prev[1];
+  if(g.pan) _dw3Pan(dx, dy);
+  else { S.th -= dx * 0.0085; S.ph -= dy * 0.0085; _dw3Apply(); }
+}
+function _dw3Up(ev){
+  const S = _dw3; if(!S) return;
+  S.ptr.delete(ev.pointerId);
+  if(S.ptr.size === 1){ S.g = {}; } else if(!S.ptr.size) S.g = null;
+}
+function _dw3Wheel(ev){ const S = _dw3; if(!S) return; ev.preventDefault(); S.rad *= Math.exp(ev.deltaY * (ev.deltaMode === 1 ? 0.05 : 0.0012)); _dw3Apply(); }
+// A sharp picture of the view as it is now.
+window.dw3dPng = async function(){
+  const S = _dw3; if(!S || !S.R) return;
+  const E = S.E;
+  if(!(E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting needs the Export or Edit drawings permission");
+  const w0 = S.cv.clientWidth, h0 = S.cv.clientHeight, pr = S.R.getPixelRatio();
+  const k = Math.min(3, 2400 / Math.max(w0, h0, 1));
+  let url = "";
+  try{
+    S.R.setPixelRatio(1); S.R.setSize(Math.round(w0 * k), Math.round(h0 * k), false);
+    S.R.render(S.scene, S.cam);
+    url = S.R.domElement.toDataURL("image/png");
+  } finally { S.R.setPixelRatio(pr); S.R.setSize(w0, h0, false); S.R.render(S.scene, S.cam); }
+  const bytes = _dwUnB64(url.split(",")[1] || "");
+  dwDownload(new Blob([bytes], {type:"image/png"}), dwFileBase(S.d) + " 3D.png", "image/png");
+  saveToast("3D picture exported ✓");
+};
+
+Object.assign(window, {dw3dOpen, dw3dClose});

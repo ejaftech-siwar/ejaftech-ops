@@ -1,2 +1,654 @@
-/*! Girêk v336 · 53-dwg-halls.js · src sha256:d74c11ec052c6138 · built by build-min.js from ../53-dwg-halls.js — edit that file, then rebuild */
-const DW_ROOF_TY={"":{lb:"None (open, as before)"},slab:{lb:"Concrete roof slab",flat:1,t:200,c:"#BFC1BD"},sand:{lb:"Steel roof — sandwich panels",steel:1,t:60,ts:[40,50,60,80,100,120,150],c:"#D7DADB"},sheet:{lb:"Steel roof — profiled sheet",steel:1,t:0,c:"#B4BEC8"}},DW_ROOF_SH={gable:{lb:"Gable — two slopes",p:6},mono:{lb:"Mono-pitch — one slope",p:5},flat:{lb:"Flat — low slope",p:2}},DW_CEIL_TY={"":"None",tile:"Suspended ceiling, 600 × 600 tiles",gyp:"Gypsum board ceiling",metal:"Metal strip ceiling"};function _dwhNum(e,t){const o=Number(e);return null!=e&&""!==e&&isFinite(o)?o:t}function _dwhDistSeg(e,t,o,n,l,r){const i=l-o,s=r-n,a=i*i+s*s,d=a?Math.max(0,Math.min(1,((e-o)*i+(t-n)*s)/a)):0;return Math.hypot(e-o-d*i,t-n-d*s)}function _dwhWallsOf(e,t,o){let n=0,l=0,r="";const i=t.length/2;return(e.walls||[]).forEach(e=>{if(!e||"sep"===e.ty||!e.a||!e.b)return;const s=(Number(e.t)||.2)*o,a=(e.a[0]+e.b[0])/2,d=(e.a[1]+e.b[1])/2;let c=1/0;for(let e=0;e<i;e++){const o=(e+1)%i;c=Math.min(c,_dwhDistSeg(a,d,t[2*e],t[2*e+1],t[2*o],t[2*o+1]))}if(c<=.75*s+.05*o){const t=Number(e.h)>0?Number(e.h):3;t>n&&(n=t),s/o>l&&(l=s/o),r&&"sand"!==e.ty&&"steel"!==e.ty||(r=e.ty)}}),{h:n,t:l,ty:r}}function dwhRect(e,t,o){const n=e.length/2;if(n<3)return null;let l=null;for(let o=0;o<n;o++){const r=(o+1)%n,i=Math.atan2(e[2*r+1]-e[2*o+1],e[2*r]-e[2*o]);if(!isFinite(i))continue;const s=Math.cos(i),a=Math.sin(i);let d=1/0,c=-1/0,f=1/0,h=-1/0;for(let o=0;o<n;o++){const n=e[2*o]/t,l=e[2*o+1]/t,r=n*s+l*a,i=-n*a+l*s;d=Math.min(d,r),c=Math.max(c,r),f=Math.min(f,i),h=Math.max(h,i)}const w=(c-d)*(h-f);(!l||w<l.A-1e-9)&&(l={A:w,ang:i,c:s,s:a,la:c-d,lb:h-f,ma:(d+c)/2,mb:(f+h)/2})}if(!l)return null;const r=l.ma*l.c-l.mb*l.s,i=l.ma*l.s+l.mb*l.c;let s=l.ang,a=l.la,d=l.lb;if(d>a&&(s+=Math.PI/2,a=l.lb,d=l.la),o){s+=Math.PI/2;const e=a;a=d,d=e}return{cx:r,cy:i,ang:s,L:a,W:d,rectArea:l.A}}function dwhRoof(e,t){if(!(t&&(t.rf&&DW_ROOF_TY[t.rf]||t.cl&&DW_CEIL_TY[t.cl])))return null;const o="function"==typeof dwRoomInfo?dwRoomInfo(e).get(t.id):null;if(!o||!o.poly||o.dup)return null;const n=dwUpm(e)||1,l=_dwhWallsOf(e,o.poly,n),r=DW_ROOF_TY[t.rf]||DW_ROOF_TY[""],i=!!r.steel,s="slab"===t.rf,a=i?DW_ROOF_SH[t.rs]?t.rs:"gable":"flat",d=i?Math.max(.5,Math.min(45,_dwhNum(t.rp,DW_ROOF_SH[a].p))):0,c=l.h||(Number(t.h)>0?Number(t.h):3),f=l.t||.2,h=dwhRect(o.poly,n,"x"===t.rdir),w={r:t,info:o,u:n,T:r,steel:i,slab:s,sh:a,pitch:d,eh:c,wallT:f,rc:h,wallTy:l.ty,cl:DW_CEIL_TY[t.cl]&&t.cl?t.cl:""};if(w.th=s?Math.max(100,_dwhNum(t.rt,200))/1e3:"sand"===t.rf?Math.max(30,_dwhNum(t.rt,r.t))/1e3:.035,w.ov=i?Math.max(0,Math.min(3,_dwhNum(t.ov,.3))):0,w.fsp=Math.max(2,Math.min(15,_dwhNum(t.fsp,6))),w.pur=Math.max(.6,Math.min(3,_dwhNum(t.pur,1.5))),w.frames=i&&!t.nofr,w.ch=Number(t.h)>0?Math.min(Number(t.h),c):Math.min(3,c),h&&i){const e=Math.tan(d*Math.PI/180),t=Math.cos(d*Math.PI/180),o=h.W+f,n=h.L+f;w.W=o,w.L=n,w.tan=e,w.cos=t,w.rise="gable"===a?o/2*e:o*e,w.ridge=c+w.rise,w.slopeLen="gable"===a?(o/2+w.ov)/t:(o+2*w.ov)/t,w.roofArea=(n+2*w.ov)*("gable"===a?2*w.slopeLen:w.slopeLen),w.nFr=Math.max(2,Math.ceil(n/w.fsp-1e-6)+1),w.frSp=n/(w.nFr-1),w.nPurSide=Math.max(2,Math.ceil(("gable"===a?o/2/t:o/t)/w.pur-1e-6)+1),w.nPur=w.nPurSide*("gable"===a?2:1),w.purLen=w.nPur*n,w.rafLen=w.nFr*("gable"===a?o/2*2/t:o/t),w.gutter=(n+2*w.ov)*("gable"===a?2:1),w.ridgeLen="gable"===a?n+2*w.ov:0,w.gableArea=o*w.rise/2*2+("mono"===a||"flat"===a?n*w.rise:0)}return s&&(w.roofArea=o.area),w.ceilArea=w.cl?o.area:0,w}function dwhGrow(e,t){const o=e.length/2;if(o<3||!(t>0))return e.slice();let n=0;for(let t=0;t<o;t++){const l=(t+1)%o;n+=e[2*t]*e[2*l+1]-e[2*l]*e[2*t+1]}const l=n>=0?1:-1,r=[];for(let n=0;n<o;n++){const i=(n+o-1)%o,s=(n+1)%o,a=[e[2*n]-e[2*i],e[2*n+1]-e[2*i+1]],d=[e[2*s]-e[2*n],e[2*s+1]-e[2*n+1]],c=Math.hypot(...a)||1,f=Math.hypot(...d)||1,h=[l*a[1]/c,-l*a[0]/c],w=[l*d[1]/f,-l*d[0]/f],u=[h[0]+w[0],h[1]+w[1]],m=Math.hypot(...u);if(m<1e-6){r.push(e[2*n]+h[0]*t,e[2*n+1]+h[1]*t);continue}const p=(u[0]*h[0]+u[1]*h[1])/m,R=t/Math.max(.25,p);r.push(e[2*n]+u[0]/m*R,e[2*n+1]+u[1]/m*R)}return r}function dwRoofQty(e){const t=[];return(e.rooms||[]).forEach(o=>{const n=dwhRoof(e,o);n&&t.push({r:o,R:n,room:[o.no,o.nm].filter(Boolean).join(" ")||"Room"})}),t}function dwRoofHTML(e){const t=_dwE;if(!t||!e)return"";const o=t.d,n=t.canEdit,l=DW_ROOF_TY[e.rf]&&e.rf||"",r=DW_ROOF_TY[l],chip=(e,t,o)=>`<div class="dw-chx">${o.map(o=>`<button type="button" class="${String(o[0])===String(t)?"on":""}" ${n?`onclick="dwRfSet(${jsArg(e)},${jsArg(o[0])})"`:"disabled"}>${_dwEsc(o[1])}</button>`).join("")}</div>`,inp=(e,t,o)=>`<input type="number" inputmode="decimal" step="any" value="${_dwEsc(t??"")}" placeholder="${_dwEsc(o)}" ${n?`onchange="dwRfSet(${jsArg(e)},this.value,1)"`:"disabled"}>`,i=dwhRoof(o,e);let s=chip("rf",l,Object.keys(DW_ROOF_TY).map(e=>[e,DW_ROOF_TY[e].lb]));if(r.steel){const t=DW_ROOF_SH[e.rs]?e.rs:"gable";s+='<div class="dw-sh" style="margin-top:10px">Shape</div>'+chip("rs",t,Object.keys(DW_ROOF_SH).map(e=>[e,DW_ROOF_SH[e].lb])),"sand"===l&&(s+='<div class="dw-sh" style="margin-top:10px">Panel thickness (mm)</div>'+chip("rt",String(_dwhNum(e.rt,r.t)),r.ts.map(e=>[String(e),String(e)]))),s+=`<div class="dw-grid2" style="margin-top:8px">${_dwFld("Pitch (°)",inp("rp",e.rp,String(DW_ROOF_SH[t].p)))}${_dwFld("Eave overhang (m)",inp("ov",e.ov,"0.3"))}\n      ${_dwFld("Frame spacing (m)",inp("fsp",e.fsp,"6"))}${_dwFld("Purlin spacing (m)",inp("pur",e.pur,"1.5"))}</div>\n      <div class="dw-tgs"><label class="dw-tg"><input type="checkbox" ${e.nofr?"":"checked"} ${n?"onchange=\"dwRfSet('nofr',!this.checked)\"":"disabled"}><span>Steel portal frames and purlins</span></label></div>\n      ${n?`<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwRfSet('rdir',${jsArg("x"===e.rdir?"":"x")})">↻ Turn the ridge 90°</button></div>`:""}`}else"slab"===l&&(s+=`<div class="dw-grid2" style="margin-top:8px">${_dwFld("Slab thickness (mm)",inp("rt",e.rt,"200"))}</div>`);if(s+='<div class="dw-sh" style="margin-top:10px">False ceiling</div>'+chip("cl",DW_CEIL_TY[e.cl]&&e.cl||"",Object.keys(DW_CEIL_TY).map(e=>[e,DW_CEIL_TY[e]])),i){const e=[];i.steel&&i.rc?(e.push(["Eave height",dwFmtM(i.eh)+" m"],["Ridge height",dwFmtM(i.ridge)+" m"],["Span × length",dwFmtM(i.W)+" × "+dwFmtM(i.L)+" m"],["Roof sheeting",dwFmtM(i.roofArea)+" m²"]),i.frames&&e.push(["Portal frames",i.nFr+" at "+dwFmtM(i.frSp)+" m"],["Purlins",i.nPur+" × "+dwFmtM(i.L)+" m"]),e.push(["Gutters",dwFmtM(i.gutter)+" m"])):i.slab&&e.push(["Slab",dwFmtM(i.roofArea)+" m² × "+Math.round(1e3*i.th)+" mm"],["Concrete",dwFmtM(i.roofArea*i.th)+" m³"]),i.cl&&e.push(["Ceiling",dwFmtM(i.ceilArea)+" m² at "+dwFmtM(i.ch)+" m"]),e.length&&(s+=`<div class="dw-kv" style="margin-top:8px">${e.map(e=>`<div><span>${_dwEsc(e[0])}</span><b>${_dwEsc(e[1])}</b></div>`).join("")}</div>`)}return s+=`<div class="dw-note">${r.steel?"The eave height is the height of the room's walls. A pitched roof covers the room's rectangle. Steel sizes are typical, for the drawing only — the structural design decides the real members.":"slab"===l?"The slab sits on top of the room's walls.":"Seen in 3D (Roof button) and counted in the Excel export."}${i&&i.cl?" The false ceiling is at the room's ceiling height.":""}</div>`,`<div class="dw-sec"><div class="dw-sh">Roof & ceiling</div>${s}</div>`}if(window.dwRfSet=function(e,t,o){const n=_dwE,l="function"==typeof _dwSelObj?_dwSelObj():null;if(!(n&&n.canEdit&&l&&n.sel&&"room"===n.sel.t))return;if(["rf","rs","rp","rt","ov","fsp","pur","rdir","nofr","cl"].indexOf(e)<0)return;let r=t;if(o)if(r=parseFloat(String(t).replace(",",".")),""===String(t).trim())r=null;else if(!isFinite(r)||r<0)return void dwEdPanel();if(dwEdBegin(),"rf"===e)DW_ROOF_TY[r]||(r=""),r?l.rf=r:delete l.rf,delete l.rt,["rs","rp","ov","fsp","pur","rdir","nofr"].forEach(e=>{DW_ROOF_TY[r]&&DW_ROOF_TY[r].steel||delete l[e]});else if("nofr"===e)r?l.nofr=!0:delete l.nofr;else if("rs"===e)DW_ROOF_SH[r]&&(l.rs=r),delete l.rp;else if("cl"===e)DW_CEIL_TY[r]&&r?l.cl=r:delete l.cl;else if("rdir"===e)"x"===r?l.rdir="x":delete l.rdir;else if("rt"===e){const e=Number(r);e>0?l.rt=e:delete l.rt}else null==r||""===r?delete l[e]:l[e]=r;dwEdChanged(),dwEdPanel()},"function"==typeof dwArchPropsHTML){const e=dwArchPropsHTML;dwArchPropsHTML=function(t){const o=e.apply(this,arguments),n=_dwE;try{if(!n||!n.sel||!t)return o;let e="";if("room"===n.sel.t)e=dwRoofHTML(t);else if("wall"===n.sel.t&&DW_WALL[t.ty]&&"sep"!==t.ty){const o=DW_WALL[t.ty],l=Math.round(1e3*(Number(t.t)||0));e=`<div class="dw-sec"><div class="dw-sh">${_dwEsc(o.lb)}</div><div class="dw-note">${_dwEsc(o.note||"")}</div>${o.ts?`<div class="dw-sh" style="margin-top:8px">Panel thickness (mm)</div><div class="dw-chx">${o.ts.map(e=>`<button type="button" class="${e===l?"on":""}" ${n.canEdit?`onclick="dwASet('tcm',${e/10},1)"`:"disabled"}>${e}</button>`).join("")}</div>`:""}\n          <div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwhWallRoof(${jsArg(t.id)})">⌂ Roof &amp; ceiling of this room</button></div></div>`}if(!e)return o;const l=o.lastIndexOf('<div class="dw-acts">');if(l>=0)return o.slice(0,l)+e+o.slice(l);const r=o.lastIndexOf("</div>");return r>=0?o.slice(0,r)+e+o.slice(r):o+e}catch(e){return o}}}if("function"==typeof dwArchSheets){const e=dwArchSheets;dwArchSheets=function(t,o){e.apply(this,arguments);try{const e=dwRoofQty(t);if(!e.length)return;const n=[];e.forEach(({R:e,room:t})=>{if(e.steel&&e.rc){const o=e.T.lb+("sand"===e.r.rf?` ${Math.round(1e3*e.th)} mm`:"");n.push([t,o,DW_ROOF_SH[e.sh].lb,dwRound(e.pitch,1),dwRound(e.eh,2),dwRound(e.ridge,2),`${dwRound(e.W,2)} × ${dwRound(e.L,2)}`,dwRound(e.roofArea,2),e.ridgeLen?dwRound(e.ridgeLen,2):"",dwRound(e.gutter,2),e.frames?e.nFr:"",e.frames?2*e.nFr:"",e.frames?dwRound(e.rafLen,2):"",e.frames?e.nPur:"",e.frames?dwRound(e.purLen,2):"",e.gableArea?dwRound(e.gableArea,2):""])}else e.slab&&n.push([t,e.T.lb+` ${Math.round(1e3*e.th)} mm`,"Flat","",dwRound(e.eh,2),"","",dwRound(e.roofArea,2),"","","","","","","",""]);e.cl&&n.push([t,DW_CEIL_TY[e.cl],"Ceiling","",dwRound(e.ch,2),"","",dwRound(e.ceilArea,2),"","","","","","","",""])}),o("Roofs","Roofs & ceilings (steel sizes typical — the structural design decides)",["Room","Roof / ceiling","Shape","Pitch (°)","Eave / ceiling height (m)","Ridge height (m)","Span × length (m)","Area (m²)","Ridge (m)","Gutters (m)","Portal frames","Columns","Rafters (m)","Purlins","Purlins (m)","Gable / side infill (m²)"],n)}catch(e){console.warn("roof sheet",e)}}}const DW3H_FIN={block:{w:.8,h:.4},blockp:{w:.8,h:.4},stone:{w:1.2,h:.9},gyp:{w:1.2,h:1.2},conc:{w:1.2,h:.9},brick:{w:.45,h:.15},steel:{w:.25,h:1},sand:{w:1,h:1},tile:{w:.6,h:.6},metal:{w:.1,h:.1}},_dwhCv={};function _dwhRnd(e){let t=e>>>0||1;return()=>(t=1664525*t+1013904223>>>0)/4294967296}function _dwhCanvas(e){if(_dwhCv[e])return _dwhCv[e];const t="tile"===e||"metal"===e?64:256,o=document.createElement("canvas");o.width=t,o.height=t;const n=o.getContext("2d"),l=_dwhRnd(7919*e.length+e.charCodeAt(0));n.fillStyle="#FFFFFF",n.fillRect(0,0,t,t);const r=DW3H_FIN[e]||{w:1,h:1},i=t/r.w,s=t/r.h,Y=e=>t-e*s,grain=(e,o,r,i)=>{for(let s=0;s<e;s++){const e=Math.round(o+l()*(r-o));n.fillStyle=`rgba(${e},${e},${e},${i})`,n.fillRect(l()*t,l()*t,1+2*l(),1+2*l())}};if("steel"===e){const px=e=>e*i;n.fillStyle="#F4F4F4",n.fillRect(0,0,t,t),n.fillStyle="#C9C9C9",n.fillRect(px(.085),0,px(.02),t),n.fillStyle="#FFFFFF",n.fillRect(px(.105),0,px(.04),t),n.fillStyle="#B3B3B3",n.fillRect(px(.145),0,px(.02),t),n.fillStyle="#E4E4E4",n.fillRect(px(.03),0,px(.012),t),n.fillRect(px(.2),0,px(.012),t)}else if("sand"===e){n.fillStyle="#F7F7F7",n.fillRect(0,0,t,t),n.fillStyle="#E6E6E6";for(let e=.1;e<r.h;e+=.1)n.fillRect(0,Y(e),t,1);n.fillStyle="#9E9E9E",n.fillRect(0,t-3,t,3),n.fillStyle="#D8D8D8",n.fillRect(0,t-5,t,2)}else if("block"===e||"blockp"===e){const o="blockp"===e,r=o?"#ECECEC":"#A7A7A7";for(let e=0;e<2;e++){for(let t=-1;t<3;t++){const r=(.4*t+(e?.2:0))*i,a=Y(.2*(e+1)),d=o?255:226+Math.round(26*l());n.fillStyle=`rgb(${d},${d},${d})`,n.fillRect(r,a,.4*i,.2*s)}n.fillStyle=r,n.fillRect(0,Y(.2*(e+1)),t,o?1:3);for(let t=-1;t<3;t++){const l=(.4*t+(e?.2:0))*i;n.fillRect(l,Y(.2*(e+1)),o?1:3,.2*s)}}grain(o?500:1400,o?236:170,o?255:245,o?.25:.35)}else if("brick"===e){n.fillStyle="#B4B4B4",n.fillRect(0,0,t,t);for(let e=0;e<2;e++)for(let t=-1;t<3;t++){const o=(.225*t+(e?.1125:0))*i+3,r=Y(.075*(e+1))+4,a=215+Math.round(40*l());n.fillStyle=`rgb(${a},${a},${a})`,n.fillRect(o,r,.215*i-3,.065*s-3)}grain(1200,170,250,.3)}else if("stone"===e){n.fillStyle="#8F8F8F",n.fillRect(0,0,t,t);let e=0;[.25,.35,.3].forEach(t=>{let o=.3*-l();for(;o<r.w;){const s=.3+.35*l(),a=Math.min(r.w,o+s),d=200+Math.round(55*l()),c=Math.max(0,o)*i+2,f=a*i-2,h=Y(e+t)+2,w=Y(e)-2;f>c&&(n.fillStyle=`rgb(${d},${d-4},${d-10})`,n.fillRect(c,h,f-c,w-h),n.fillStyle="rgba(255,255,255,0.35)",n.fillRect(c,h,f-c,2),n.fillStyle="rgba(0,0,0,0.12)",n.fillRect(c,w-2,f-c,2)),o=a}e+=t}),grain(2200,150,250,.3)}else if("gyp"===e){n.fillStyle="#FDFDFD",n.fillRect(0,0,t,t),n.fillStyle="#DCDCDC",n.fillRect(0,0,2,t),n.fillStyle="#EEEEEE";for(let e=.3;e<r.h;e+=.3)n.fillRect(.5*r.w*i,Y(e),2,2);grain(300,238,255,.2)}else if("conc"===e){n.fillStyle="#F2F2F2",n.fillRect(0,0,t,t),grain(2600,185,255,.28),n.fillStyle="#D2D2D2";for(let e=0;e<r.h;e+=.15)n.fillRect(0,Y(e),t,1);n.fillStyle="#C2C2C2",n.fillRect(0,0,1,t),[[.3,.225],[.9,.225],[.3,.675],[.9,.675]].forEach(([e,t])=>{n.fillStyle="#8A8A8A",n.beginPath(),n.arc(e*i,Y(t),4,0,2*Math.PI),n.fill(),n.fillStyle="#B9B9B9",n.beginPath(),n.arc(e*i+1,Y(t)-1,2,0,2*Math.PI),n.fill()})}else if("tile"===e){n.fillStyle="#C4C7CA",n.fillRect(0,0,64,3),n.fillRect(0,0,3,64),n.fillStyle="#F3F3F1";for(let e=0;e<40;e++)n.fillRect(37*e%60+3,23*e%60+3,1,1)}else"metal"===e&&(n.fillStyle="#CFCFCF",n.fillRect(0,0,64,6));return _dwhCv[e]=o}function _dwhTex(e){const t=THREE,o=new t.CanvasTexture(_dwhCanvas(e));return o.wrapS=o.wrapT=t.RepeatWrapping,o.anisotropy=4,o.name=e,o}function dw3hWallMat(e,t,o){const n="undefined"!=typeof DW_WALL&&DW_WALL[e],l=n&&n.fin&&(DW3H_FIN[o]?o:n.fin);if(!l||"undefined"==typeof THREE)return null;try{const e=_dwhTex(l),o=DW3H_FIN[l];e.repeat.set(1/o.w,1/o.h);const r=new THREE.MeshLambertMaterial({color:new THREE.Color(t),map:e});return r.name="Wall "+n.lb,r}catch(e){return null}}function dw3hWallUV(e){const t=THREE,o=Number(e)||0;return{generateTopUV:(e,o,n,l,r)=>[n,l,r].map(e=>new t.Vector2(o[3*e],o[3*e+1])),generateSideWallUV(e,n,l,r,i,s){let a=n[3*r]-n[3*l],d=n[3*r+1]-n[3*l+1];const c=Math.hypot(a,d)||1;return a/=c,d/=c,(a<-1e-9||Math.abs(a)<=1e-9&&d<0)&&(a=-a,d=-d),[l,r,i,s].map(e=>new t.Vector2(n[3*e]*a+n[3*e+1]*d,n[3*e+2]+o))}}}function _dwhProfile(e,t,o,n,l,r){const i=new e.Shape;i.moveTo(t,0),i.lineTo(o,0);const s=n;if(l>0&&r>0){const e=Math.max(1,Math.round((o-t)/r)),n=(o-t)/e,a=.22*n,d=.08*n;i.lineTo(o,s);for(let o=e-1;o>=0;o--){const e=t+o*n+n/2;i.lineTo(e+a/2+d,s),i.lineTo(e+a/2,s+l),i.lineTo(e-a/2,s+l),i.lineTo(e-a/2-d,s)}i.lineTo(t,s)}else i.lineTo(o,s),i.lineTo(t,s);return i.closePath(),i}function _dwhOn(e,t,o,n,l,r){const i=(new e.Matrix4).makeBasis(new e.Vector3(...o),new e.Vector3(...n),new e.Vector3(...l));return i.setPosition(r[0],r[1],r[2]),t.applyMatrix4(i),t}function _dwhIBeam(e,t,o,n,l,r,i,s){const a=n[0]-o[0],d=n[1]-o[1],c=n[2]-o[2],f=Math.hypot(a,d,c);if(!(f>.01))return;const h=[a/f,d/f,c/f];let w=s||[0,0,1];const u=w[0]*h[0]+w[1]*h[1]+w[2]*h[2];w=[w[0]-u*h[0],w[1]-u*h[1],w[2]-u*h[2]];const m=Math.hypot(...w)||1;w=w.map(e=>e/m);const p=[w[1]*h[2]-w[2]*h[1],w[2]*h[0]-w[0]*h[2],w[0]*h[1]-w[1]*h[0]],R=Math.max(.008,.045*l),b=Math.max(.006,.03*l),part=(n,l,r,s)=>{const a=new e.BoxGeometry(r,s,f);a.translate(n,l,f/2);const d=new e.Mesh(_dwhOn(e,a,p,w,h,o),i);d.castShadow=!0,d.receiveShadow=!0,t.add(d)};part(0,l/2-R/2,r,R),part(0,-l/2+R/2,r,R),part(0,0,b,l-2*R)}function dw3hRoofs(e,t,o,n,l,r,i){if("undefined"==typeof THREE)return;const s=THREE;(l&&l.rooms||[]).forEach(a=>{let d;try{d=dwhRoof(l,a)}catch(e){d=null}if(d)try{_dw3hRoof(s,e,t,o,n,l,d,r,i)}catch(e){console.warn("roof 3D",e)}})}function _dw3hRoof(e,t,o,n,l,r,i,s,a){const d=i.u;if(i.cl&&i.ch<s&&a){const r=i.info.poly,s=new e.Shape;s.moveTo(o(r[0]),n(r[1]));for(let e=2;e<r.length;e+=2)s.lineTo(o(r[e]),n(r[e+1]));s.closePath();const a=new e.ExtrudeGeometry(s,{depth:"gyp"===i.cl?.0125:.02,bevelEnabled:!1});let d;if("gyp"===i.cl)d=l("#F5F5F2");else{const t=_dwhTex(i.cl);t.repeat.set("tile"===i.cl?1/.6:10,"tile"===i.cl?1/.6:10),"metal"===i.cl&&(t.rotation=0),d=new e.MeshLambertMaterial({color:new e.Color("metal"===i.cl?"#E9EBEC":"#F7F7F4"),map:t})}const c=new e.Mesh(a,d);c.position.z=i.ch,c.receiveShadow=!0,t.add(c)}if(!a||!i.r.rf)return;if(i.slab){if(i.eh>=s)return;const r=dwhGrow(i.info.poly,.5*i.wallT*d),a=new e.Shape;a.moveTo(o(r[0]),n(r[1]));for(let e=2;e<r.length;e+=2)a.lineTo(o(r[e]),n(r[e+1]));a.closePath();const c=new e.Mesh(new e.ExtrudeGeometry(a,{depth:i.th,bevelEnabled:!1}),[l("#8E928D"),l(i.T.c)]);return c.position.z=i.eh,c.castShadow=!0,c.receiveShadow=!0,void t.add(c)}if(!i.rc||i.eh>=s)return;const c=new e.Group,f=i.rc;c.position.set(o(f.cx*d),n(f.cy*d),0),c.rotation.z=f.ang,t.add(c);const h=i.L,w=i.W,u=w/2,m=i.ov,p=i.pitch*Math.PI/180,R=Math.cos(p),b=Math.sin(p),_=i.tan,y=i.eh,g="gable"===i.sh,M=i.frames?.2:.06,v=i.frames?Math.max(.3,Math.min(.75,w/40)):0,T=y+M+.5*v,zr=e=>g?T+(u-Math.abs(e))*_:T+(e+u)*_,S="sand"===i.r.rf,F=S?i.th:8e-4,E=S?.03:.035,O=S?.333:.25,W=new e.MeshLambertMaterial({color:new e.Color(i.T.c),side:e.DoubleSide}),D=-h/2-m,A=h/2+m,side=(t,o,n,l)=>{const r=[o[1]*n[2]-o[2]*n[1],o[2]*n[0]-o[0]*n[2],o[0]*n[1]-o[1]*n[0]],i=new e.ExtrudeGeometry(_dwhProfile(e,D,A,F,E,O),{depth:l,bevelEnabled:!1,curveSegments:1}),s=new e.Mesh(_dwhOn(e,i,n,r,o,t),W);s.castShadow=!0,s.receiveShadow=!0,c.add(s)};if(g){side([0,0,zr(0)],[0,-R,-b],[1,0,0],(u+m)/R),side([0,0,zr(0)],[0,R,-b],[-1,0,0],(u+m)/R);const t=new e.Mesh(new e.BoxGeometry(h+2*m,.36,.02),l(i.T.c));t.position.set(0,0,zr(0)+F+E+.012),t.castShadow=!0,c.add(t)}else side([0,u+m,zr(u+m)],[0,-R,-b],[1,0,0],(w+2*m)/R);const x=l("#9AA3AB"),gut=t=>{const o=new e.Mesh(new e.BoxGeometry(h+2*m,.15,.12),x);o.position.set(0,t,zr(t)-.02),o.castShadow=!0,c.add(o)};g?(gut(-u-m-.06),gut(u+m+.06)):gut(-u-m-.06);const L=("function"==typeof dw3hWallMat&&i.wallTy&&DW_WALL[i.wallTy]&&DW_WALL[i.wallTy].fin?dw3hWallMat(i.wallTy,"function"==typeof dwWallCol?dwWallCol({ty:i.wallTy},r):DW_WALL[i.wallTy].c3):null)||l(i.wallTy&&DW_WALL[i.wallTy]&&DW_WALL[i.wallTy].c3||"#E4E6E3"),$=Math.max(.05,Math.min(.3,i.wallT));if([-1,1].forEach(t=>{const o=new e.ExtrudeGeometry((()=>{const t=new e.Shape;return t.moveTo(-u,y),t.lineTo(u,y),t.lineTo(u,zr(u)),g&&t.lineTo(0,zr(0)),t.lineTo(-u,zr(-u)),t.closePath(),t})(),{depth:$,bevelEnabled:!1});_dwhOn(e,o,[0,1,0],[0,0,1],[1,0,0],[t*(h/2)-$/2,0,0]);const n=new e.Mesh(o,[L,l("#4A5565")]);n.castShadow=!0,n.receiveShadow=!0,c.add(n)}),g)T-y>.02&&[-1,1].forEach(t=>{const o=new e.Shape;o.moveTo(-h/2,y),o.lineTo(h/2,y),o.lineTo(h/2,T),o.lineTo(-h/2,T),o.closePath();const n=new e.ExtrudeGeometry(o,{depth:$,bevelEnabled:!1});_dwhOn(e,n,[1,0,0],[0,0,1],[0,-1,0],[0,t*u+$/2,0]),c.add(new e.Mesh(n,[L,l("#4A5565")]))});else{const t=new e.Shape;t.moveTo(-h/2,y),t.lineTo(h/2,y),t.lineTo(h/2,zr(u)),t.lineTo(-h/2,zr(u)),t.closePath();const o=new e.ExtrudeGeometry(t,{depth:$,bevelEnabled:!1});_dwhOn(e,o,[1,0,0],[0,0,1],[0,-1,0],[0,u+$/2,0]);const n=new e.Mesh(o,[L,l("#4A5565")]);if(n.castShadow=!0,c.add(n),zr(-u)-y>.02){const t=new e.Shape;t.moveTo(-h/2,y),t.lineTo(h/2,y),t.lineTo(h/2,zr(-u)),t.lineTo(-h/2,zr(-u)),t.closePath();const o=new e.ExtrudeGeometry(t,{depth:$,bevelEnabled:!1});_dwhOn(e,o,[1,0,0],[0,0,1],[0,-1,0],[0,$/2-u,0]),c.add(new e.Mesh(o,[L,l("#4A5565")]))}}if(!i.frames)return;const C=l("#7B8794"),P=Math.max(.2,Math.min(.6,y/18)),N=Math.max(.15,.5*P),H=u-i.wallT/2-P/2-.02;for(let t=0;t<i.nFr;t++){const o=-h/2+t*i.frSp+(0===t?$+N/2:t===i.nFr-1?-$-N/2:0),raf=e=>zr(e)-M-v/2;[-1,1].forEach(t=>{const n=t*H;_dwhIBeam(e,c,[o,n,0],[o,n,raf(n)+v/2],P,N,C,[0,t,0])}),g?(_dwhIBeam(e,c,[o,-H,raf(-H)],[o,0,raf(0)],v,N,C),_dwhIBeam(e,c,[o,0,raf(0)],[o,H,raf(H)],v,N,C)):_dwhIBeam(e,c,[o,-H,raf(-H)],[o,H,raf(H)],v,N,C)}const k=l("#A9B2BA"),purl=(t,o)=>{const n=zr(t)-M/2,l=new e.Mesh(new e.BoxGeometry(h,.064,.003+M),k);l.position.set(0,t,n),l.rotation.x=o*p,l.castShadow=!0,c.add(l)},I=g?u:w,B=i.nPurSide;for(let e=0;e<B;e++){const t=(e+.5)/B;g?(purl(t*I*.98-u,1),purl(u-t*I*.98,-1)):purl(t*I*.98-u,1)}}function dwhRoofZ(e,t,o){try{const n="function"==typeof dwRoomOfPt?dwRoomOfPt(e,t,o):null;if(!n||!n.rf)return 0;const l=dwhRoof(e,n);if(!l)return 0;if(l.slab)return l.eh+l.th;if(!l.rc)return 0;const r=l.u,i=t/r-l.rc.cx,s=o/r-l.rc.cy,a=-i*Math.sin(l.rc.ang)+s*Math.cos(l.rc.ang),d=l.frames?.2:.06,c=l.frames?Math.max(.3,Math.min(.75,l.W/40)):0,f=l.eh+d+.5*c,h=l.W/2,w=Math.max(-h,Math.min(h,a));return("gable"===l.sh?f+(h-Math.abs(w))*l.tan:f+(w+h)*l.tan)+l.th+.035}catch(e){return 0}}function dwhWallRoomOf(e,t){if(!(e&&t&&Array.isArray(t.a)&&Array.isArray(t.b)&&"function"==typeof dwRoomOfPt))return null;const o=dwUpm(e)||1,n=Number(t.a[0]),l=Number(t.a[1]),r=Number(t.b[0]),i=Number(t.b[1]),s=Math.hypot(r-n,i-l);if(!(s>0))return null;const a=-(i-l)/s,d=(r-n)/s,c=((Number(t.t)||.2)/2+.3)*o;for(const t of[.5,.3,.7,.15,.85]){const o=n+(r-n)*t,s=l+(i-l)*t;for(const t of[1,-1]){const n=dwRoomOfPt(e,o+a*c*t,s+d*c*t);if(n)return n}}return null}function dwHasRoof(e){return(e&&e.rooms||[]).some(e=>e&&(e.rf||e.cl))}function dwOnRoofOk(e){const t=e&&"function"==typeof dwKind&&dwKind(e.k);return!!t&&(!t.door&&"pv_arr"!==e.k&&!/^ugr_/.test(e.k)&&(("undefined"==typeof DW3P_ROOF||!DW3P_ROOF.has(e.k))&&("undefined"==typeof DW3_CEIL||!DW3_CEIL.has(e.k))))}function dwRoofTopAt(e,t,o){try{const n="function"==typeof dwhRoofZ?dwhRoofZ(e,t,o):0;if(n>0)return{z:n,how:"roof"};const l="function"==typeof dwRoomOfPt?dwRoomOfPt(e,t,o):null;if(l){return{z:Number(l.h)>0?Number(l.h):"function"==typeof dw3pCeil?dw3pCeil(e,t,o):3,how:"walls"}}const r=dwUpm(e)||1,i="function"==typeof dwWallAt?dwWallAt(e,t,o,.6*r):null;if(i&&Number(i.r.w.h)>0)return{z:Number(i.r.w.h),how:"walls"}}catch(e){}return{z:0,how:""}}function dwOnRoofZ(e,t){if(!e||!t)return 0;const o=e.p||{};let n=e;if(!o.onRoof){if(!o.pole)return 0;if(n=(t.items||[]).find(e=>e.id===o.pole),!n||!n.p||!n.p.onRoof)return 0}return dwOnRoofOk(n)?dwRoofTopAt(t,Number(n.x)||0,Number(n.y)||0).z:0}function dwOnRoofHTML(e){const t=_dwE;if(!t||!e||!dwOnRoofOk(e))return"";const o=t.d,n=e.p||{};if(n.pole){const t=(o.items||[]).find(e=>e.id===n.pole);return t&&t.p&&t.p.onRoof?`<div class="dw-sec"><div class="dw-note">On ${_dwEsc(t.tag||"its pole")}, which stands on the roof: its heights count from the roof (+${dwRound(dwOnRoofZ(e,o),2)} m).</div></div>`:""}const l=dwRoofTopAt(o,Number(e.x)||0,Number(e.y)||0),r=n.onRoof?"roof"===l.how?`On the roof, ${dwRound(l.z,2)} m above the ground here: its heights count from there.`:"walls"===l.how?`This room has no roof drawn, so its height (${dwRound(l.z,2)} m) is used. Give the room a roof (tap its name, then Roof & ceiling) for the real height.`:"":"Tick it for a device that stands on the roof — a mast, a camera, an antenna, an outdoor box or AC unit, a beacon. Its heights then count from the roof under it.";return`<div class="dw-sec"><div class="dw-sh">Mounting</div><div class="dw-tgs">${_dwChkF("p.onRoof",!!n.onRoof,"On the roof")}</div>\n    ${n.onRoof&&!l.how?'<div class="dw-warn">There is no building under it: move it onto a room with a roof, or untick On the roof.</div>':r?`<div class="dw-note">${r}</div>`:""}</div>`}if(window.dwhWallRoof=function(e){const t=_dwE;if(!t||!t.d)return;const o=(t.d.walls||[]).find(t=>t.id===e),n=dwhWallRoomOf(t.d,o);if(n)return dwASelect("room",n.id),void toast("Roof & ceiling is in this room's panel",4e3);t.canEdit&&"function"==typeof dwSetMode?(dwSetMode("room"),toast("No room beside this wall yet: tap inside the closed space to make one, then Roof & ceiling",6e3)):toast("No room beside this wall yet — a roof belongs to a room",4e3)},window.dw3RoofHow=function(){toast("To add a roof: close 3D, open Build, tap the room's name (or make one with Room), then Roof & ceiling",7e3)},"function"==typeof _dw3RtEndZ){const e=_dw3RtEndZ;_dw3RtEndZ=function(t,o){const n=e(t,o),l="undefined"!=typeof _dw3&&_dw3?_dw3.d:null;return null!=n&&l?n+dwOnRoofZ(t,l):n}}Object.assign(window,{DW_ROOF_TY,DW_ROOF_SH,DW_CEIL_TY,dwhRect,dwhGrow,dwhRoof,dwRoofQty,dwRoofHTML,dw3hWallMat,dw3hWallUV,DW3H_FIN,dw3hRoofs,dwhRoofZ,dwHasRoof,dwhWallRoomOf,dwOnRoofOk,dwRoofTopAt,dwOnRoofZ,dwOnRoofHTML});
+// ════════════════════════════════════════════════════════════════════════════
+//  53 · HALLS, WAREHOUSES, HANGARS AND ROOFS (v326)
+//  Telecom warehouses, hangars and factory halls are rarely brick: their walls
+//  are profiled steel sheet or insulated sandwich panels (30-dwg-arch.js adds
+//  both wall types), and they have a roof. Until v326 a room had only a ceiling
+//  height and the 3D model was open to the sky.
+//  Each room can now have:
+//    • a roof — a concrete slab, or a steel roof of sandwich panels or profiled
+//      sheet, gable (two slopes), mono-pitch or flat, with its pitch, eave
+//      overhang and gutters;
+//    • for steel roofs, the steel portal frames under it (columns and rafters,
+//      I-sections) at their spacing, the Z purlins and the gable ends closed in
+//      the cladding of the walls;
+//    • a false ceiling — 600 × 600 tiles, gypsum board or metal strips — at the
+//      room's ceiling height.
+//  The roof is built in 3D (and the 3D export) as real ribbed sheets, and its
+//  quantities go to a "Roofs & ceilings" sheet in the Excel export.
+//  A pitched roof covers the room's rectangle (the smallest one around it):
+//  right for a hall, approximate for an L-shaped room. Steel sizes are typical
+//  for drawing only — the structural design decides the real members.
+//  Room fields (all optional, nothing changes for a room without them):
+//    rf   roof: "" none · slab · sand · sheet
+//    rs   shape: gable · mono · flat          rp  pitch (°)
+//    rt   slab / panel thickness (mm)         ov  eave overhang (m)
+//    fsp  frame spacing (m)                   pur purlin spacing (m)
+//    rdir "x" turns the ridge 90°             nofr  true: no frames drawn
+//    cl   false ceiling: "" · tile · gyp · metal
+// ════════════════════════════════════════════════════════════════════════════
+const DW_ROOF_TY = {
+  "":   {lb:"None (open, as before)"},
+  slab: {lb:"Concrete roof slab", flat:1, t:200, c:"#BFC1BD"},
+  sand: {lb:"Steel roof — sandwich panels", steel:1, t:60, ts:[40, 50, 60, 80, 100, 120, 150], c:"#D7DADB"},
+  sheet:{lb:"Steel roof — profiled sheet", steel:1, t:0, c:"#B4BEC8"}};
+const DW_ROOF_SH = {gable:{lb:"Gable — two slopes", p:6}, mono:{lb:"Mono-pitch — one slope", p:5}, flat:{lb:"Flat — low slope", p:2}};
+const DW_CEIL_TY = {"":"None", tile:"Suspended ceiling, 600 × 600 tiles", gyp:"Gypsum board ceiling", metal:"Metal strip ceiling"};
+
+function _dwhNum(v, def){ const n = Number(v); return v != null && v !== "" && isFinite(n) ? n : def; }
+function _dwhDistSeg(px, py, ax, ay, bx, by){
+  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+// The walls around a room: the highest one gives the eave, the thickest one how
+// far the roof reaches out over the walls.
+function _dwhWallsOf(d, poly, u){
+  let h = 0, t = 0, ty = "";
+  const n = poly.length / 2;
+  (d.walls || []).forEach(w => {
+    if(!w || w.ty === "sep" || !w.a || !w.b) return;
+    const wt = (Number(w.t) || 0.2) * u, mx = (w.a[0] + w.b[0]) / 2, my = (w.a[1] + w.b[1]) / 2;
+    let best = Infinity;
+    for(let i = 0; i < n; i++){ const j = (i + 1) % n; best = Math.min(best, _dwhDistSeg(mx, my, poly[2 * i], poly[2 * i + 1], poly[2 * j], poly[2 * j + 1])); }
+    if(best <= wt * 0.75 + 0.05 * u){
+      const wh = Number(w.h) > 0 ? Number(w.h) : 3;
+      if(wh > h) h = wh;
+      if(wt / u > t) t = wt / u;
+      if(!ty || w.ty === "sand" || w.ty === "steel") ty = w.ty;
+    }
+  });
+  return {h, t, ty};
+}
+// The smallest rectangle around a polygon (in metres): its centre, angle,
+// length along the ridge (L) and span across it (W).
+function dwhRect(poly, u, turn){
+  const n = poly.length / 2; if(n < 3) return null;
+  let best = null;
+  for(let i = 0; i < n; i++){
+    const j = (i + 1) % n, ang = Math.atan2(poly[2 * j + 1] - poly[2 * i + 1], poly[2 * j] - poly[2 * i]);
+    if(!isFinite(ang)) continue;
+    const c = Math.cos(ang), s = Math.sin(ang);
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for(let k = 0; k < n; k++){ const x = poly[2 * k] / u, y = poly[2 * k + 1] / u, a = x * c + y * s, b = -x * s + y * c; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+    const A = (a1 - a0) * (b1 - b0);
+    if(!best || A < best.A - 1e-9) best = {A, ang, c, s, la:a1 - a0, lb:b1 - b0, ma:(a0 + a1) / 2, mb:(b0 + b1) / 2};
+  }
+  if(!best) return null;
+  const cx = best.ma * best.c - best.mb * best.s, cy = best.ma * best.s + best.mb * best.c;
+  let ang = best.ang, L = best.la, W = best.lb;
+  if(W > L){ ang += Math.PI / 2; L = best.lb; W = best.la; }        // the ridge runs along the long side
+  if(turn){ ang += Math.PI / 2; const t = L; L = W; W = t; }
+  return {cx, cy, ang, L, W, rectArea:best.A};
+}
+// Everything about a room's roof and ceiling, in metres. null: none.
+function dwhRoof(d, r){
+  if(!r || (!(r.rf && DW_ROOF_TY[r.rf]) && !(r.cl && DW_CEIL_TY[r.cl]))) return null;
+  const info = typeof dwRoomInfo === "function" ? dwRoomInfo(d).get(r.id) : null;
+  if(!info || !info.poly || info.dup) return null;
+  const u = dwUpm(d) || 1, Wl = _dwhWallsOf(d, info.poly, u);
+  const T = DW_ROOF_TY[r.rf] || DW_ROOF_TY[""], steel = !!T.steel, slab = r.rf === "slab";
+  const sh = steel ? (DW_ROOF_SH[r.rs] ? r.rs : "gable") : "flat";
+  const pitch = steel ? Math.max(0.5, Math.min(45, _dwhNum(r.rp, DW_ROOF_SH[sh].p))) : 0;
+  const eh = Wl.h || (Number(r.h) > 0 ? Number(r.h) : 3);
+  const wallT = Wl.t || 0.2;
+  const rc = dwhRect(info.poly, u, r.rdir === "x");
+  const R = {r, info, u, T, steel, slab, sh, pitch, eh, wallT, rc, wallTy:Wl.ty, cl:DW_CEIL_TY[r.cl] && r.cl ? r.cl : ""};
+  R.th = slab ? Math.max(100, _dwhNum(r.rt, 200)) / 1000 : r.rf === "sand" ? Math.max(30, _dwhNum(r.rt, T.t)) / 1000 : 0.035;
+  R.ov = steel ? Math.max(0, Math.min(3, _dwhNum(r.ov, 0.3))) : 0;
+  R.fsp = Math.max(2, Math.min(15, _dwhNum(r.fsp, 6)));
+  R.pur = Math.max(0.6, Math.min(3, _dwhNum(r.pur, 1.5)));
+  R.frames = steel && !r.nofr;
+  R.ch = Number(r.h) > 0 ? Math.min(Number(r.h), eh) : Math.min(3, eh);
+  if(rc && steel){
+    const tan = Math.tan(pitch * Math.PI / 180), cos = Math.cos(pitch * Math.PI / 180);
+    const W = rc.W + wallT, L = rc.L + wallT;               // over the walls, centre line to centre line plus half a wall each side
+    R.W = W; R.L = L; R.tan = tan; R.cos = cos;
+    R.rise = sh === "gable" ? W / 2 * tan : W * tan;
+    R.ridge = eh + R.rise;
+    R.slopeLen = sh === "gable" ? (W / 2 + R.ov) / cos : (W + 2 * R.ov) / cos;
+    R.roofArea = (L + 2 * R.ov) * (sh === "gable" ? 2 * R.slopeLen : R.slopeLen);
+    R.nFr = Math.max(2, Math.ceil(L / R.fsp - 1e-6) + 1);
+    R.frSp = L / (R.nFr - 1);
+    R.nPurSide = Math.max(2, Math.ceil((sh === "gable" ? W / 2 / cos : W / cos) / R.pur - 1e-6) + 1);
+    R.nPur = R.nPurSide * (sh === "gable" ? 2 : 1);
+    R.purLen = R.nPur * L;
+    R.rafLen = R.nFr * (sh === "gable" ? 2 * (W / 2) / cos : W / cos);
+    R.gutter = (L + 2 * R.ov) * (sh === "gable" ? 2 : 1);
+    R.ridgeLen = sh === "gable" ? L + 2 * R.ov : 0;
+    R.gableArea = 2 * (sh === "gable" ? W * R.rise / 2 : W * R.rise / 2) + (sh === "mono" || sh === "flat" ? L * R.rise : 0);
+  }
+  if(slab) R.roofArea = info.area;
+  R.ceilArea = R.cl ? info.area : 0;
+  return R;
+}
+// A polygon grown outwards by dist (drawing units): each corner where its two
+// moved edges meet, kept from flying off at a sharp corner.
+function dwhGrow(p, dist){
+  const n = p.length / 2; if(n < 3 || !(dist > 0)) return p.slice();
+  let A = 0; for(let i = 0; i < n; i++){ const j = (i + 1) % n; A += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]; }
+  const sg = A >= 0 ? 1 : -1, out = [];
+  for(let i = 0; i < n; i++){
+    const h = (i + n - 1) % n, j = (i + 1) % n;
+    const e1 = [p[2 * i] - p[2 * h], p[2 * i + 1] - p[2 * h + 1]], e2 = [p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]];
+    const l1 = Math.hypot(...e1) || 1, l2 = Math.hypot(...e2) || 1;
+    const n1 = [sg * e1[1] / l1, -sg * e1[0] / l1], n2 = [sg * e2[1] / l2, -sg * e2[0] / l2];
+    const b = [n1[0] + n2[0], n1[1] + n2[1]], bl = Math.hypot(...b);
+    if(bl < 1e-6){ out.push(p[2 * i] + n1[0] * dist, p[2 * i + 1] + n1[1] * dist); continue; }
+    const cosH = (b[0] * n1[0] + b[1] * n1[1]) / bl, k = dist / Math.max(0.25, cosH);
+    out.push(p[2 * i] + b[0] / bl * k, p[2 * i + 1] + b[1] / bl * k);
+  }
+  return out;
+}
+// Quantities of every roof and ceiling, for the panel and the Excel export.
+function dwRoofQty(d){
+  const out = [];
+  (d.rooms || []).forEach(r => {
+    const R = dwhRoof(d, r); if(!R) return;
+    out.push({r, R, room:[r.no, r.nm].filter(Boolean).join(" ") || "Room"});
+  });
+  return out;
+}
+
+// ── The room panel ─────────────────────────────────────────────────────────
+function dwRoofHTML(obj){
+  const E = _dwE; if(!E || !obj) return "";
+  const d = E.d, ed = E.canEdit, rf = DW_ROOF_TY[obj.rf] ? (obj.rf || "") : "", T = DW_ROOF_TY[rf];
+  const chip = (f, v, opts) => `<div class="dw-chx">${opts.map(o => `<button type="button" class="${String(o[0]) === String(v) ? "on" : ""}" ${ed ? `onclick="dwRfSet(${jsArg(f)},${jsArg(o[0])})"` : "disabled"}>${_dwEsc(o[1])}</button>`).join("")}</div>`;
+  const inp = (f, v, ph) => `<input type="number" inputmode="decimal" step="any" value="${_dwEsc(v == null ? "" : v)}" placeholder="${_dwEsc(ph)}" ${ed ? `onchange="dwRfSet(${jsArg(f)},this.value,1)"` : "disabled"}>`;
+  const R = dwhRoof(d, obj);
+  let body = chip("rf", rf, Object.keys(DW_ROOF_TY).map(k => [k, DW_ROOF_TY[k].lb]));
+  if(T.steel){
+    const sh = DW_ROOF_SH[obj.rs] ? obj.rs : "gable";
+    body += `<div class="dw-sh" style="margin-top:10px">Shape</div>` + chip("rs", sh, Object.keys(DW_ROOF_SH).map(k => [k, DW_ROOF_SH[k].lb]));
+    if(rf === "sand") body += `<div class="dw-sh" style="margin-top:10px">Panel thickness (mm)</div>` + chip("rt", String(_dwhNum(obj.rt, T.t)), T.ts.map(v => [String(v), String(v)]));
+    body += `<div class="dw-grid2" style="margin-top:8px">${_dwFld("Pitch (°)", inp("rp", obj.rp, String(DW_ROOF_SH[sh].p)))}${_dwFld("Eave overhang (m)", inp("ov", obj.ov, "0.3"))}
+      ${_dwFld("Frame spacing (m)", inp("fsp", obj.fsp, "6"))}${_dwFld("Purlin spacing (m)", inp("pur", obj.pur, "1.5"))}</div>
+      <div class="dw-tgs"><label class="dw-tg"><input type="checkbox" ${obj.nofr ? "" : "checked"} ${ed ? `onchange="dwRfSet('nofr',!this.checked)"` : "disabled"}><span>Steel portal frames and purlins</span></label></div>
+      ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwRfSet('rdir',${jsArg(obj.rdir === "x" ? "" : "x")})">↻ Turn the ridge 90°</button></div>` : ""}`;
+  } else if(rf === "slab"){
+    body += `<div class="dw-grid2" style="margin-top:8px">${_dwFld("Slab thickness (mm)", inp("rt", obj.rt, "200"))}</div>`;
+  }
+  body += `<div class="dw-sh" style="margin-top:10px">False ceiling</div>` + chip("cl", DW_CEIL_TY[obj.cl] ? (obj.cl || "") : "", Object.keys(DW_CEIL_TY).map(k => [k, DW_CEIL_TY[k]]));
+  if(R){
+    const kv = [];
+    if(R.steel && R.rc){
+      kv.push(["Eave height", dwFmtM(R.eh) + " m"], ["Ridge height", dwFmtM(R.ridge) + " m"], ["Span × length", dwFmtM(R.W) + " × " + dwFmtM(R.L) + " m"], ["Roof sheeting", dwFmtM(R.roofArea) + " m²"]);
+      if(R.frames) kv.push(["Portal frames", R.nFr + " at " + dwFmtM(R.frSp) + " m"], ["Purlins", R.nPur + " × " + dwFmtM(R.L) + " m"]);
+      kv.push(["Gutters", dwFmtM(R.gutter) + " m"]);
+    } else if(R.slab) kv.push(["Slab", dwFmtM(R.roofArea) + " m² × " + Math.round(R.th * 1000) + " mm"], ["Concrete", dwFmtM(R.roofArea * R.th) + " m³"]);
+    if(R.cl) kv.push(["Ceiling", dwFmtM(R.ceilArea) + " m² at " + dwFmtM(R.ch) + " m"]);
+    if(kv.length) body += `<div class="dw-kv" style="margin-top:8px">${kv.map(x => `<div><span>${_dwEsc(x[0])}</span><b>${_dwEsc(x[1])}</b></div>`).join("")}</div>`;
+  }
+  body += `<div class="dw-note">${T.steel ? "The eave height is the height of the room's walls. A pitched roof covers the room's rectangle. Steel sizes are typical, for the drawing only — the structural design decides the real members." : rf === "slab" ? "The slab sits on top of the room's walls." : "Seen in 3D (Roof button) and counted in the Excel export."}${R && R.cl ? " The false ceiling is at the room's ceiling height." : ""}</div>`;
+  return `<div class="dw-sec"><div class="dw-sh">Roof & ceiling</div>${body}</div>`;
+}
+window.dwRfSet = function(f, v, num){
+  const E = _dwE, obj = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !obj || !E.sel || E.sel.t !== "room") return;
+  const ok = ["rf", "rs", "rp", "rt", "ov", "fsp", "pur", "rdir", "nofr", "cl"];
+  if(ok.indexOf(f) < 0) return;
+  let val = v;
+  if(num){ val = parseFloat(String(v).replace(",", ".")); if(String(v).trim() === "") val = null; else if(!isFinite(val) || val < 0){ dwEdPanel(); return; } }
+  dwEdBegin();
+  if(f === "rf"){
+    if(!DW_ROOF_TY[val]) val = "";
+    if(val) obj.rf = val; else delete obj.rf;
+    delete obj.rt;
+    ["rs", "rp", "ov", "fsp", "pur", "rdir", "nofr"].forEach(k => { if(!DW_ROOF_TY[val] || !DW_ROOF_TY[val].steel) delete obj[k]; });
+  } else if(f === "nofr"){ if(val) obj.nofr = true; else delete obj.nofr; }
+  else if(f === "rs"){ if(DW_ROOF_SH[val]) obj.rs = val; delete obj.rp; }
+  else if(f === "cl"){ if(DW_CEIL_TY[val] && val) obj.cl = val; else delete obj.cl; }
+  else if(f === "rdir"){ if(val === "x") obj.rdir = "x"; else delete obj.rdir; }
+  else if(f === "rt"){ const n = Number(val); if(n > 0) obj.rt = n; else delete obj.rt; }
+  else { if(val == null || val === "") delete obj[f]; else obj[f] = val; }
+  dwEdChanged(); dwEdPanel();
+};
+// The room panel gets its roof section; a steel or sandwich wall its note and
+// panel thicknesses.
+if(typeof dwArchPropsHTML === "function"){
+  const _dwhProps = dwArchPropsHTML;
+  dwArchPropsHTML = function(obj){
+    const h = _dwhProps.apply(this, arguments), E = _dwE;
+    try{
+      if(!E || !E.sel || !obj) return h;
+      let add = "";
+      if(E.sel.t === "room") add = dwRoofHTML(obj);
+      else if(E.sel.t === "wall" && DW_WALL[obj.ty] && obj.ty !== "sep"){
+        // v328: every wall type says what it is built of, and leads to its room's roof
+        const T = DW_WALL[obj.ty], cur = Math.round((Number(obj.t) || 0) * 1000);
+        add = `<div class="dw-sec"><div class="dw-sh">${_dwEsc(T.lb)}</div><div class="dw-note">${_dwEsc(T.note || "")}</div>${T.ts ? `<div class="dw-sh" style="margin-top:8px">Panel thickness (mm)</div><div class="dw-chx">${T.ts.map(v => `<button type="button" class="${v === cur ? "on" : ""}" ${E.canEdit ? `onclick="dwASet('tcm',${v / 10},1)"` : "disabled"}>${v}</button>`).join("")}</div>` : ""}
+          <div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwhWallRoof(${jsArg(obj.id)})">⌂ Roof &amp; ceiling of this room</button></div></div>`;
+      }
+      if(!add) return h;
+      const k = h.lastIndexOf(`<div class="dw-acts">`);
+      if(k >= 0) return h.slice(0, k) + add + h.slice(k);
+      const e = h.lastIndexOf("</div>");
+      return e >= 0 ? h.slice(0, e) + add + h.slice(e) : h + add;
+    }catch(e){ return h; }
+  };
+}
+// Excel: a "Roofs & ceilings" sheet after the walls.
+if(typeof dwArchSheets === "function"){
+  const _dwhSheets = dwArchSheets;
+  dwArchSheets = function(d, sheet){
+    _dwhSheets.apply(this, arguments);
+    try{
+      const q = dwRoofQty(d); if(!q.length) return;
+      const rows = [];
+      q.forEach(({R, room}) => {
+        if(R.steel && R.rc){
+          const lb = R.T.lb + (R.r.rf === "sand" ? ` ${Math.round(R.th * 1000)} mm` : "");
+          rows.push([room, lb, DW_ROOF_SH[R.sh].lb, dwRound(R.pitch, 1), dwRound(R.eh, 2), dwRound(R.ridge, 2), `${dwRound(R.W, 2)} × ${dwRound(R.L, 2)}`, dwRound(R.roofArea, 2), R.ridgeLen ? dwRound(R.ridgeLen, 2) : "", dwRound(R.gutter, 2),
+            R.frames ? R.nFr : "", R.frames ? R.nFr * 2 : "", R.frames ? dwRound(R.rafLen, 2) : "", R.frames ? R.nPur : "", R.frames ? dwRound(R.purLen, 2) : "", R.gableArea ? dwRound(R.gableArea, 2) : ""]);
+        } else if(R.slab) rows.push([room, R.T.lb + ` ${Math.round(R.th * 1000)} mm`, "Flat", "", dwRound(R.eh, 2), "", "", dwRound(R.roofArea, 2), "", "", "", "", "", "", "", ""]);
+        if(R.cl) rows.push([room, DW_CEIL_TY[R.cl], "Ceiling", "", dwRound(R.ch, 2), "", "", dwRound(R.ceilArea, 2), "", "", "", "", "", "", "", ""]);
+      });
+      sheet("Roofs", "Roofs & ceilings (steel sizes typical — the structural design decides)", ["Room", "Roof / ceiling", "Shape", "Pitch (°)", "Eave / ceiling height (m)", "Ridge height (m)", "Span × length (m)", "Area (m²)", "Ridge (m)", "Gutters (m)",
+        "Portal frames", "Columns", "Rafters (m)", "Purlins", "Purlins (m)", "Gable / side infill (m²)"], rows);
+    }catch(e){ console.warn("roof sheet", e); }
+  };
+}
+
+// ── 3D ─────────────────────────────────────────────────────────────────────
+// Grey pictures that the wall colour multiplies: ribs of a trapezoidal sheet,
+// the joints of sandwich panels, false-ceiling tiles and metal strips (v326),
+// and from v328 the face of every wall type — block courses, plaster, natural
+// stone, gypsum board joints and board-formed concrete — so each type is
+// recognisable in 3D, in the 3D picture and in the textured 3D files.
+// Each finish is one tile of known real size (DW3H_FIN, metres). The wall's
+// faces carry real metres as texture co-ordinates (32-dwg-threed.js), so the
+// courses come out at their true size and line up over doors and windows.
+const DW3H_FIN = {
+  block: {w:0.8, h:0.4},   // 400 × 200 blocks, running bond: two courses
+  blockp:{w:0.8, h:0.4},
+  stone: {w:1.2, h:0.9},   // courses of 250, 350 and 300 mm
+  gyp:   {w:1.2, h:1.2},   // board joints 1.2 m apart
+  conc:  {w:1.2, h:0.9},   // 150 mm boards, form-tie holes 600 × 450
+  brick: {w:0.45, h:0.15}, // 215 × 65 bricks, 10 mm joints (a wall coloured "Red brick")
+  steel: {w:0.25, h:1},    // one rib every 250 mm
+  sand:  {w:1, h:1},       // panel joints 1 m apart, fine ribs
+  tile:  {w:0.6, h:0.6}, metal:{w:0.1, h:0.1}};
+const _dwhCv = {};
+function _dwhRnd(seed){ let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+function _dwhCanvas(kind){
+  if(_dwhCv[kind]) return _dwhCv[kind];
+  const N = kind === "tile" || kind === "metal" ? 64 : 256, cv = document.createElement("canvas"); cv.width = N; cv.height = N;
+  const g = cv.getContext("2d"), R = _dwhRnd(kind.length * 7919 + kind.charCodeAt(0));
+  g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, N, N);
+  const F = DW3H_FIN[kind] || {w:1, h:1}, sx = N / F.w, sy = N / F.h;           // px per metre
+  const Y = z => N - z * sy;                                                    // canvas y of a height (bottom up)
+  const grain = (n, lo, hi, a) => { for(let i = 0; i < n; i++){ const v = Math.round(lo + R() * (hi - lo)); g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(R() * N, R() * N, 1 + R() * 2, 1 + R() * 2); } };
+  if(kind === "steel"){
+    // trapezoidal rib: crest, two webs, the pan between ribs
+    const px = m => m * sx;
+    g.fillStyle = "#F4F4F4"; g.fillRect(0, 0, N, N);
+    g.fillStyle = "#C9C9C9"; g.fillRect(px(0.085), 0, px(0.02), N);
+    g.fillStyle = "#FFFFFF"; g.fillRect(px(0.105), 0, px(0.04), N);
+    g.fillStyle = "#B3B3B3"; g.fillRect(px(0.145), 0, px(0.02), N);
+    g.fillStyle = "#E4E4E4"; g.fillRect(px(0.03), 0, px(0.012), N); g.fillRect(px(0.2), 0, px(0.012), N);
+  } else if(kind === "sand"){
+    g.fillStyle = "#F7F7F7"; g.fillRect(0, 0, N, N);
+    g.fillStyle = "#E6E6E6"; for(let z = 0.1; z < F.h; z += 0.1) g.fillRect(0, Y(z), N, 1);   // fine ribs of the skin
+    g.fillStyle = "#9E9E9E"; g.fillRect(0, N - 3, N, 3); g.fillStyle = "#D8D8D8"; g.fillRect(0, N - 5, N, 2);   // panel joint
+  } else if(kind === "block" || kind === "blockp"){
+    const soft = kind === "blockp", J = soft ? "#ECECEC" : "#A7A7A7";
+    for(let c = 0; c < 2; c++){
+      for(let b = -1; b < 3; b++){
+        const x0 = (b * 0.4 + (c ? 0.2 : 0)) * sx, y0 = Y((c + 1) * 0.2);
+        const v = soft ? 255 : 226 + Math.round(R() * 26);
+        g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x0, y0, 0.4 * sx, 0.2 * sy);
+      }
+      g.fillStyle = J; g.fillRect(0, Y((c + 1) * 0.2), N, soft ? 1 : 3);
+      for(let b = -1; b < 3; b++){ const x = (b * 0.4 + (c ? 0.2 : 0)) * sx; g.fillRect(x, Y((c + 1) * 0.2), soft ? 1 : 3, 0.2 * sy); }
+    }
+    grain(soft ? 500 : 1400, soft ? 236 : 170, soft ? 255 : 245, soft ? 0.25 : 0.35);
+  } else if(kind === "brick"){
+    g.fillStyle = "#B4B4B4"; g.fillRect(0, 0, N, N);
+    for(let c = 0; c < 2; c++) for(let b = -1; b < 3; b++){
+      const x0 = (b * 0.225 + (c ? 0.1125 : 0)) * sx + 3, y0 = Y((c + 1) * 0.075) + 4, v = 215 + Math.round(R() * 40);
+      g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x0, y0, 0.215 * sx - 3, 0.065 * sy - 3);
+    }
+    grain(1200, 170, 250, 0.3);
+  } else if(kind === "stone"){
+    g.fillStyle = "#8F8F8F"; g.fillRect(0, 0, N, N);                         // the mortar
+    let z = 0;
+    [0.25, 0.35, 0.30].forEach(h => {
+      let x = -R() * 0.3;
+      while(x < F.w){
+        const w = 0.3 + R() * 0.35, x1 = Math.min(F.w, x + w), v = 200 + Math.round(R() * 55);
+        const X0 = Math.max(0, x) * sx + 2, X1 = x1 * sx - 2, T0 = Y(z + h) + 2, B0 = Y(z) - 2;
+        if(X1 > X0){
+          g.fillStyle = `rgb(${v},${v - 4},${v - 10})`; g.fillRect(X0, T0, X1 - X0, B0 - T0);
+          g.fillStyle = "rgba(255,255,255,0.35)"; g.fillRect(X0, T0, X1 - X0, 2);          // lit top edge
+          g.fillStyle = "rgba(0,0,0,0.12)"; g.fillRect(X0, B0 - 2, X1 - X0, 2);              // shaded bottom edge
+        }
+        x = x1;
+      }
+      z += h;
+    });
+    grain(2200, 150, 250, 0.3);
+  } else if(kind === "gyp"){
+    g.fillStyle = "#FDFDFD"; g.fillRect(0, 0, N, N);
+    g.fillStyle = "#DCDCDC"; g.fillRect(0, 0, 2, N);                          // board joint, taped
+    g.fillStyle = "#EEEEEE"; for(let z = 0.3; z < F.h; z += 0.3) g.fillRect(F.w * 0.5 * sx, Y(z), 2, 2);   // screw heads
+    grain(300, 238, 255, 0.2);
+  } else if(kind === "conc"){
+    g.fillStyle = "#F2F2F2"; g.fillRect(0, 0, N, N);
+    grain(2600, 185, 255, 0.28);
+    g.fillStyle = "#D2D2D2"; for(let z = 0; z < F.h; z += 0.15) g.fillRect(0, Y(z), N, 1);   // board lines
+    g.fillStyle = "#C2C2C2"; g.fillRect(0, 0, 1, N);                                         // form panel joint
+    [[0.3, 0.225], [0.9, 0.225], [0.3, 0.675], [0.9, 0.675]].forEach(([x, zz]) => {          // tie holes
+      g.fillStyle = "#8A8A8A"; g.beginPath(); g.arc(x * sx, Y(zz), 4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "#B9B9B9"; g.beginPath(); g.arc(x * sx + 1, Y(zz) - 1, 2, 0, Math.PI * 2); g.fill();
+    });
+  } else if(kind === "tile"){
+    g.fillStyle = "#C4C7CA"; g.fillRect(0, 0, 64, 3); g.fillRect(0, 0, 3, 64);
+    g.fillStyle = "#F3F3F1"; for(let i = 0; i < 40; i++) g.fillRect((i * 37) % 60 + 3, (i * 23) % 60 + 3, 1, 1);
+  } else if(kind === "metal"){
+    g.fillStyle = "#CFCFCF"; g.fillRect(0, 0, 64, 6);
+  }
+  return (_dwhCv[kind] = cv);
+}
+function _dwhTex(kind){
+  const T = THREE, t = new T.CanvasTexture(_dwhCanvas(kind)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4;
+  t.name = kind;
+  return t;
+}
+// A wall's side material in 3D: the type's finish, multiplied by the wall's colour.
+// Its texture repeats once per tile of real size, on faces whose texture
+// co-ordinates are in metres. Named after the wall type, for the 3D files.
+function dw3hWallMat(ty, col, fin0){
+  const W = typeof DW_WALL !== "undefined" && DW_WALL[ty], fin = W && W.fin && (DW3H_FIN[fin0] ? fin0 : W.fin);
+  if(!fin || typeof THREE === "undefined") return null;
+  try{
+    const tex = _dwhTex(fin), F = DW3H_FIN[fin];
+    tex.repeat.set(1 / F.w, 1 / F.h);
+    const m = new THREE.MeshLambertMaterial({color:new THREE.Color(col), map:tex});
+    m.name = "Wall " + W.lb; return m;
+  }catch(e){ return null; }
+}
+// Texture co-ordinates in metres for an extruded wall piece that starts z0
+// above the floor: across a face, the distance along its edge; up a face, the
+// height above the floor. Pieces of one wall then share one set of courses.
+function dw3hWallUV(z0){
+  const T = THREE, h0 = Number(z0) || 0;
+  return {
+    generateTopUV(geo, v, a, b, c){ return [a, b, c].map(i => new T.Vector2(v[i * 3], v[i * 3 + 1])); },
+    generateSideWallUV(geo, v, a, b, c, dd){
+      let ex = v[b * 3] - v[a * 3], ey = v[b * 3 + 1] - v[a * 3 + 1];
+      const L = Math.hypot(ex, ey) || 1; ex /= L; ey /= L;
+      if(ex < -1e-9 || (Math.abs(ex) <= 1e-9 && ey < 0)){ ex = -ex; ey = -ey; }   // one direction for both faces of a wall
+      return [a, b, c, dd].map(i => new T.Vector2(v[i * 3] * ex + v[i * 3 + 1] * ey, v[i * 3 + 2] + h0));
+    }};
+}
+// A profiled sheet as a solid: a flat underside and a ribbed top, across x,
+// drawn in the shape's (x, y) and extruded along its length.
+function _dwhProfile(T, x0, x1, th, rib, pitch){
+  const sh = new T.Shape(); sh.moveTo(x0, 0); sh.lineTo(x1, 0);
+  const top = th;
+  if(rib > 0 && pitch > 0){
+    const n = Math.max(1, Math.round((x1 - x0) / pitch)), p = (x1 - x0) / n, w = p * 0.22, s = p * 0.08;
+    sh.lineTo(x1, top);
+    for(let i = n - 1; i >= 0; i--){
+      const a = x0 + i * p, m = a + p / 2;
+      sh.lineTo(m + w / 2 + s, top); sh.lineTo(m + w / 2, top + rib); sh.lineTo(m - w / 2, top + rib); sh.lineTo(m - w / 2 - s, top);
+    }
+    sh.lineTo(x0, top);
+  } else { sh.lineTo(x1, top); sh.lineTo(x0, top); }
+  sh.closePath();
+  return sh;
+}
+// Put a geometry on given axes: its x, y and z along ex, ey and ez, from o.
+function _dwhOn(T, geo, ex, ey, ez, o){
+  const M = new T.Matrix4().makeBasis(new T.Vector3(...ex), new T.Vector3(...ey), new T.Vector3(...ez)); M.setPosition(o[0], o[1], o[2]);
+  geo.applyMatrix4(M); return geo;
+}
+// An I-section member from a to b (local metres), web in the plane of up.
+function _dwhIBeam(T, grp, a, b, h, w, mat, up){
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz); if(!(L > 0.01)) return;
+  const ez = [dx / L, dy / L, dz / L];
+  let ey = up || [0, 0, 1];
+  const dot = ey[0] * ez[0] + ey[1] * ez[1] + ey[2] * ez[2];
+  ey = [ey[0] - dot * ez[0], ey[1] - dot * ez[1], ey[2] - dot * ez[2]];
+  const ln = Math.hypot(...ey) || 1; ey = ey.map(v => v / ln);
+  const ex = [ey[1] * ez[2] - ey[2] * ez[1], ey[2] * ez[0] - ey[0] * ez[2], ey[0] * ez[1] - ey[1] * ez[0]];
+  const tf = Math.max(0.008, h * 0.045), tw = Math.max(0.006, h * 0.03);
+  const part = (px, py, sx, sy) => {
+    const g = new T.BoxGeometry(sx, sy, L); g.translate(px, py, L / 2);
+    const m = new T.Mesh(_dwhOn(T, g, ex, ey, ez, a), mat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+  };
+  part(0, h / 2 - tf / 2, w, tf); part(0, -h / 2 + tf / 2, w, tf); part(0, 0, tw, h - 2 * tf);
+}
+// Roofs, frames and ceilings of every room. on: the Roof switch in the 3D bar.
+function dw3hRoofs(root, X, Y, mat, d, cut, on){
+  if(typeof THREE === "undefined") return;
+  const T = THREE, rooms = (d && d.rooms) || [];
+  rooms.forEach(r => {
+    let R; try{ R = dwhRoof(d, r); }catch(e){ R = null; } if(!R) return;
+    try{ _dw3hRoof(T, root, X, Y, mat, d, R, cut, on); }catch(e){ console.warn("roof 3D", e); }
+  });
+}
+function _dw3hRoof(T, root, X, Y, mat, d, R, cut, on){
+  const u = R.u;
+  // the false ceiling, at the room's ceiling height
+  if(R.cl && R.ch < cut && on){
+    const p = R.info.poly, sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath();
+    const geo = new T.ExtrudeGeometry(sh, {depth:R.cl === "gyp" ? 0.0125 : 0.02, bevelEnabled:false});
+    let m2;
+    if(R.cl === "gyp") m2 = mat("#F5F5F2");
+    else { const tex = _dwhTex(R.cl); tex.repeat.set(R.cl === "tile" ? 1 / 0.6 : 1 / 0.1, R.cl === "tile" ? 1 / 0.6 : 1 / 0.1); if(R.cl === "metal") tex.rotation = 0; m2 = new T.MeshLambertMaterial({color:new T.Color(R.cl === "metal" ? "#E9EBEC" : "#F7F7F4"), map:tex}); }
+    const ms = new T.Mesh(geo, m2); ms.position.z = R.ch; ms.receiveShadow = true; root.add(ms);
+  }
+  if(!on || !R.r.rf) return;
+  if(R.slab){
+    if(R.eh >= cut) return;
+    // the slab reaches over the walls: the room outline grown by half a wall
+    const q = dwhGrow(R.info.poly, 0.5 * R.wallT * u), sh = new T.Shape();
+    sh.moveTo(X(q[0]), Y(q[1])); for(let i = 2; i < q.length; i += 2) sh.lineTo(X(q[i]), Y(q[i + 1])); sh.closePath();
+    const ms = new T.Mesh(new T.ExtrudeGeometry(sh, {depth:R.th, bevelEnabled:false}), [mat("#8E928D"), mat(R.T.c)]);
+    ms.position.z = R.eh; ms.castShadow = true; ms.receiveShadow = true; root.add(ms);
+    return;
+  }
+  if(!R.rc || R.eh >= cut) return;
+  const grp = new T.Group(), rc = R.rc;
+  grp.position.set(X(rc.cx * u), Y(rc.cy * u), 0); grp.rotation.z = rc.ang; root.add(grp);
+  const L = R.L, W = R.W, a = W / 2, ov = R.ov, ph = R.pitch * Math.PI / 180, c = Math.cos(ph), s = Math.sin(ph), tan = R.tan;
+  const eh = R.eh, gable = R.sh === "gable";
+  const purD = R.frames ? 0.2 : 0.06, rafD = R.frames ? Math.max(0.3, Math.min(0.75, W / 40)) : 0;
+  const sheetZ = eh + purD + rafD * 0.5;                     // the underside of the roof sheets at the eave line
+  // roof line (underside of the sheets) at t across the span
+  const zr = t => gable ? sheetZ + (a - Math.abs(t)) * tan : sheetZ + (t + a) * tan;
+  const sand = R.r.rf === "sand", th = sand ? R.th : 0.0008;
+  const rib = sand ? 0.03 : 0.035, rp = sand ? 0.333 : 0.25;
+  const roofMat = new T.MeshLambertMaterial({color:new T.Color(R.T.c), side:T.DoubleSide});
+  const x0 = -L / 2 - ov, x1 = L / 2 + ov;
+  const side = (o, ez, ex, len) => {
+    const ey = [ez[1] * ex[2] - ez[2] * ex[1], ez[2] * ex[0] - ez[0] * ex[2], ez[0] * ex[1] - ez[1] * ex[0]];   // ez × ex: up, right-handed
+    const geo = new T.ExtrudeGeometry(_dwhProfile(T, x0, x1, th, rib, rp), {depth:len, bevelEnabled:false, curveSegments:1});
+    // the shape's x runs along the ridge (ex), its y is the sheet's thickness (ey, up), the extrusion runs down the slope (ez)
+    const m = new T.Mesh(_dwhOn(T, geo, ex, ey, ez, o), roofMat); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+  };
+  if(gable){
+    // left: from the ridge down to −t;  right: from the ridge down to +t
+    side([0, 0, zr(0)], [0, -c, -s], [1, 0, 0], (a + ov) / c);
+    side([0, 0, zr(0)], [0, c, -s], [-1, 0, 0], (a + ov) / c);
+    // ridge cap
+    const cap = new T.Mesh(new T.BoxGeometry(L + 2 * ov, 0.36, 0.02), mat(R.T.c)); cap.position.set(0, 0, zr(0) + th + rib + 0.012); cap.castShadow = true; grp.add(cap);
+  } else side([0, a + ov, zr(a + ov)], [0, -c, -s], [1, 0, 0], (W + 2 * ov) / c);
+  // eave gutters
+  const gutMat = mat("#9AA3AB");
+  const gut = t => { const g = new T.Mesh(new T.BoxGeometry(L + 2 * ov, 0.15, 0.12), gutMat); g.position.set(0, t, zr(t) - 0.02); g.castShadow = true; grp.add(g); };
+  if(gable){ gut(-a - ov - 0.06); gut(a + ov + 0.06); } else gut(-a - ov - 0.06);
+  // gable ends and the high side closed in the walls' cladding
+  const clad = typeof dw3hWallMat === "function" && R.wallTy && DW_WALL[R.wallTy] && DW_WALL[R.wallTy].fin ? dw3hWallMat(R.wallTy, typeof dwWallCol === "function" ? dwWallCol({ty:R.wallTy}, d) : DW_WALL[R.wallTy].c3) : null;
+  const infMat = clad || mat(R.wallTy && DW_WALL[R.wallTy] && DW_WALL[R.wallTy].c3 || "#E4E6E3");
+  const wt = Math.max(0.05, Math.min(0.3, R.wallT));
+  const gShape = () => { const shp = new T.Shape(); shp.moveTo(-a, eh); shp.lineTo(a, eh); shp.lineTo(a, zr(a)); if(gable) shp.lineTo(0, zr(0)); shp.lineTo(-a, zr(-a)); shp.closePath(); return shp; };
+  [-1, 1].forEach(k => {
+    const geo = new T.ExtrudeGeometry(gShape(), {depth:wt, bevelEnabled:false});
+    _dwhOn(T, geo, [0, 1, 0], [0, 0, 1], [1, 0, 0], [k * (L / 2) - wt / 2, 0, 0]);
+    const m = new T.Mesh(geo, [infMat, mat("#4A5565")]); m.castShadow = true; m.receiveShadow = true; grp.add(m);
+  });
+  if(!gable){
+    // the high side above the wall: from the eave up to the roof
+    const hi = new T.Shape(); hi.moveTo(-L / 2, eh); hi.lineTo(L / 2, eh); hi.lineTo(L / 2, zr(a)); hi.lineTo(-L / 2, zr(a)); hi.closePath();
+    const geo = new T.ExtrudeGeometry(hi, {depth:wt, bevelEnabled:false});
+    _dwhOn(T, geo, [1, 0, 0], [0, 0, 1], [0, -1, 0], [0, a + wt / 2, 0]);
+    const m = new T.Mesh(geo, [infMat, mat("#4A5565")]); m.castShadow = true; grp.add(m);
+    if(zr(-a) - eh > 0.02){
+      const lo = new T.Shape(); lo.moveTo(-L / 2, eh); lo.lineTo(L / 2, eh); lo.lineTo(L / 2, zr(-a)); lo.lineTo(-L / 2, zr(-a)); lo.closePath();
+      const g2 = new T.ExtrudeGeometry(lo, {depth:wt, bevelEnabled:false});
+      _dwhOn(T, g2, [1, 0, 0], [0, 0, 1], [0, -1, 0], [0, -a + wt / 2, 0]);
+      grp.add(new T.Mesh(g2, [infMat, mat("#4A5565")]));
+    }
+  } else if(sheetZ - eh > 0.02){
+    // the strip between the wall top and the eave of the sheets, along both sides
+    [-1, 1].forEach(k => {
+      const st = new T.Shape(); st.moveTo(-L / 2, eh); st.lineTo(L / 2, eh); st.lineTo(L / 2, sheetZ); st.lineTo(-L / 2, sheetZ); st.closePath();
+      const g2 = new T.ExtrudeGeometry(st, {depth:wt, bevelEnabled:false});
+      _dwhOn(T, g2, [1, 0, 0], [0, 0, 1], [0, -1, 0], [0, k * a + wt / 2, 0]);
+      grp.add(new T.Mesh(g2, [infMat, mat("#4A5565")]));
+    });
+  }
+  if(!R.frames) return;
+  // steel portal frames: columns at the walls, rafters under the purlins
+  const steel = mat("#7B8794");
+  const cH = Math.max(0.2, Math.min(0.6, eh / 18)), cW = Math.max(0.15, cH * 0.5);
+  const tIn = a - R.wallT / 2 - cH / 2 - 0.02;               // the column just inside the wall
+  for(let i = 0; i < R.nFr; i++){
+    const sx = -L / 2 + i * R.frSp + (i === 0 ? wt + cW / 2 : i === R.nFr - 1 ? -wt - cW / 2 : 0);
+    const raf = t => zr(t) - purD - rafD / 2;
+    [-1, 1].forEach(k => { const t = k * tIn; _dwhIBeam(T, grp, [sx, t, 0], [sx, t, raf(t) + rafD / 2], cH, cW, steel, [0, k, 0]); });
+    if(gable){ _dwhIBeam(T, grp, [sx, -tIn, raf(-tIn)], [sx, 0, raf(0)], rafD, cW, steel); _dwhIBeam(T, grp, [sx, 0, raf(0)], [sx, tIn, raf(tIn)], rafD, cW, steel); }
+    else _dwhIBeam(T, grp, [sx, -tIn, raf(-tIn)], [sx, tIn, raf(tIn)], rafD, cW, steel);
+  }
+  // Z purlins along the length, at their spacing up each slope
+  const zMat = mat("#A9B2BA");
+  const purl = (t, slopeSign) => {
+    const z = zr(t) - purD / 2, g = new T.Mesh(new T.BoxGeometry(L, 0.004 + 0.06, 0.003 + purD), zMat);
+    g.position.set(0, t, z); g.rotation.x = slopeSign * ph; g.castShadow = true; grp.add(g);
+  };
+  const slopeW = gable ? a : W, n = R.nPurSide;
+  for(let i = 0; i < n; i++){
+    const f = (i + 0.5) / n;
+    if(gable){ purl(-a + f * slopeW * 0.98, 1); purl(a - f * slopeW * 0.98, -1); }
+    else purl(-a + f * slopeW * 0.98, 1);
+  }
+}
+// The roof of a room, read by the device models (a rod on a pitched roof sits
+// on the ridge). Returns the height of the roof at a point, or 0.
+function dwhRoofZ(d, x, y){
+  try{
+    const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null; if(!r || !r.rf) return 0;
+    const R = dwhRoof(d, r); if(!R) return 0;
+    if(R.slab) return R.eh + R.th;
+    if(!R.rc) return 0;
+    const u = R.u, px = x / u - R.rc.cx, py = y / u - R.rc.cy, t = -px * Math.sin(R.rc.ang) + py * Math.cos(R.rc.ang);
+    const purD = R.frames ? 0.2 : 0.06, rafD = R.frames ? Math.max(0.3, Math.min(0.75, R.W / 40)) : 0, z0 = R.eh + purD + rafD * 0.5, a = R.W / 2;
+    const tt = Math.max(-a, Math.min(a, t));
+    return (R.sh === "gable" ? z0 + (a - Math.abs(tt)) * R.tan : z0 + (tt + a) * R.tan) + R.th + 0.035;
+  }catch(e){ return 0; }
+}
+// v328: the way to a room's roof from one of its walls — the room on either
+// side of the wall's middle opens with its Roof & ceiling section.
+function dwhWallRoomOf(d, w){
+  if(!d || !w || !Array.isArray(w.a) || !Array.isArray(w.b) || typeof dwRoomOfPt !== "function") return null;
+  const u = dwUpm(d) || 1, ax = Number(w.a[0]), ay = Number(w.a[1]), bx = Number(w.b[0]), by = Number(w.b[1]), L = Math.hypot(bx - ax, by - ay);
+  if(!(L > 0)) return null;
+  const nx = -(by - ay) / L, ny = (bx - ax) / L, off = ((Number(w.t) || 0.2) / 2 + 0.3) * u;
+  // the middle first; a wall that another wall meets at its middle is tried along its length
+  for(const t of [0.5, 0.3, 0.7, 0.15, 0.85]){
+    const mx = ax + (bx - ax) * t, my = ay + (by - ay) * t;
+    for(const k of [1, -1]){ const r = dwRoomOfPt(d, mx + nx * off * k, my + ny * off * k); if(r) return r; }
+  }
+  return null;
+}
+window.dwhWallRoof = function(id){
+  const E = _dwE; if(!E || !E.d) return;
+  const w = (E.d.walls || []).find(x => x.id === id), r = dwhWallRoomOf(E.d, w);
+  if(r){ dwASelect("room", r.id); toast("Roof & ceiling is in this room's panel", 4000); return; }
+  if(E.canEdit && typeof dwSetMode === "function"){ dwSetMode("room"); toast("No room beside this wall yet: tap inside the closed space to make one, then Roof & ceiling", 6000); }
+  else toast("No room beside this wall yet — a roof belongs to a room", 4000);
+};
+window.dw3RoofHow = function(){
+  toast("To add a roof: close 3D, open Build, tap the room's name (or make one with Room), then Roof & ceiling", 7000);
+};
+function dwHasRoof(d){ return ((d && d.rooms) || []).some(r => r && (r.rf || r.cl)); }
+
+// ════════════════════════════════════════════════════════════════════════════
+//  v328 · Devices on the roof
+//  Masts, cameras, antennas, outdoor boxes and cabinets, AC outdoor units,
+//  beacons, weather stations — any device of any system can stand on the roof.
+//  "On the roof" (p.onRoof) lifts it by the roof's height under it: the top of
+//  a slab, or the steel roof at that point of its slope. Where the room has no
+//  roof drawn, the top of its walls is used, and the panel says so. A device
+//  fixed on a pole or mast follows its pole. Its height in 3D, in the 3D files,
+//  in the camera schedule, in camera coverage and at its cable ends is then
+//  "the roof + its own height".
+//  Not for ceiling devices, door sets, solar arrays (they find the roof by
+//  themselves) or lightning air terminals (always on the roof since v326).
+// ════════════════════════════════════════════════════════════════════════════
+function dwOnRoofOk(it){
+  const K = it && typeof dwKind === "function" && dwKind(it.k); if(!K) return false;
+  if(K.door || it.k === "pv_arr" || /^ugr_/.test(it.k)) return false;
+  if(typeof DW3P_ROOF !== "undefined" && DW3P_ROOF.has(it.k)) return false;
+  if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)) return false;
+  return true;
+}
+// The top of the building at a point: the roof, else the room's ceiling or
+// its walls' top. {z, how:"roof"|"walls"|""}
+function dwRoofTopAt(d, x, y){
+  try{
+    const z = typeof dwhRoofZ === "function" ? dwhRoofZ(d, x, y) : 0;
+    if(z > 0) return {z, how:"roof"};
+    const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null;
+    if(r){
+      const h = Number(r.h) > 0 ? Number(r.h) : typeof dw3pCeil === "function" ? dw3pCeil(d, x, y) : 3;
+      return {z:h, how:"walls"};
+    }
+    const u = dwUpm(d) || 1, w = typeof dwWallAt === "function" ? dwWallAt(d, x, y, 0.6 * u) : null;
+    if(w && Number(w.r.w.h) > 0) return {z:Number(w.r.w.h), how:"walls"};
+  }catch(e){}
+  return {z:0, how:""};
+}
+// How far a device is lifted because it (or the pole it is on) is on the roof.
+function dwOnRoofZ(it, d){
+  if(!it || !d) return 0;
+  const p = it.p || {};
+  let host = it;
+  if(!p.onRoof){
+    if(!p.pole) return 0;
+    host = (d.items || []).find(x => x.id === p.pole);
+    if(!host || !(host.p && host.p.onRoof)) return 0;
+  }
+  if(!dwOnRoofOk(host)) return 0;
+  return dwRoofTopAt(d, Number(host.x) || 0, Number(host.y) || 0).z;
+}
+// The device panel's "On the roof" box.
+function dwOnRoofHTML(it){
+  const E = _dwE; if(!E || !it || !dwOnRoofOk(it)) return "";
+  const d = E.d, p = it.p || {};
+  if(p.pole){
+    const host = (d.items || []).find(x => x.id === p.pole);
+    return host && host.p && host.p.onRoof ? `<div class="dw-sec"><div class="dw-note">On ${_dwEsc(host.tag || "its pole")}, which stands on the roof: its heights count from the roof (+${dwRound(dwOnRoofZ(it, d), 2)} m).</div></div>` : "";
+  }
+  const T = dwRoofTopAt(d, Number(it.x) || 0, Number(it.y) || 0);
+  const msg = !p.onRoof ? "Tick it for a device that stands on the roof — a mast, a camera, an antenna, an outdoor box or AC unit, a beacon. Its heights then count from the roof under it."
+    : T.how === "roof" ? `On the roof, ${dwRound(T.z, 2)} m above the ground here: its heights count from there.`
+    : T.how === "walls" ? `This room has no roof drawn, so its height (${dwRound(T.z, 2)} m) is used. Give the room a roof (tap its name, then Roof & ceiling) for the real height.`
+    : "";
+  return `<div class="dw-sec"><div class="dw-sh">Mounting</div><div class="dw-tgs">${_dwChkF("p.onRoof", !!p.onRoof, "On the roof")}</div>
+    ${p.onRoof && !T.how ? `<div class="dw-warn">There is no building under it: move it onto a room with a roof, or untick On the roof.</div>` : msg ? `<div class="dw-note">${msg}</div>` : ""}</div>`;
+}
+// Cable ends: on the roof, a cable reaches the device at the roof + its height.
+if(typeof _dw3RtEndZ === "function"){
+  const _dwhEndZ = _dw3RtEndZ;
+  _dw3RtEndZ = function(it, ceilOf){
+    const r = _dwhEndZ(it, ceilOf);
+    const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null;
+    if(r == null || !d) return r;
+    return r + dwOnRoofZ(it, d);
+  };
+}
+
+Object.assign(window, {DW_ROOF_TY, DW_ROOF_SH, DW_CEIL_TY, dwhRect, dwhGrow, dwhRoof, dwRoofQty, dwRoofHTML, dw3hWallMat, dw3hWallUV, DW3H_FIN, dw3hRoofs, dwhRoofZ, dwHasRoof, dwhWallRoomOf, dwOnRoofOk, dwRoofTopAt, dwOnRoofZ, dwOnRoofHTML});

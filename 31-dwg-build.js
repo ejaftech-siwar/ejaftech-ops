@@ -1,2 +1,1337 @@
-/*! Girêk v336 · 31-dwg-build.js · src sha256:02196540e9b9810c · built by build-min.js from ../31-dwg-build.js — edit that file, then rebuild */
-const DW_AMODES=new Set(["wall","door","win","room","dim","grid","obj"]),DW_ASEL=new Set(["wall","open","room","dim","grid","col","fx"]),DW_ATMP=new Set(["wall","wrect","dim","grid"]),DW_AVIEW=[["walls","Walls"],["opens","Doors & windows"],["otag","Door & window marks"],["rooms","Room names & areas"],["rfill","Room colours"],["seps","Room separators"],["dims","Dimensions"],["grid","Structural grid"],["cols","Columns"],["stairs","Stairs & lifts"],["san","Sanitary"],["furn","Furniture"]],_DWI={build:'<path d="M3 20h18M5 20V9l7-5 7 5v11M10 20v-5h4v5"/>',elv:'<rect x="2.5" y="8" width="12" height="8" rx="1.5"/><path d="M14.5 11l6-3v8l-6-3"/>',select:'<path d="M6 3l12.5 8.6-5.4 1.2L10.2 18z" fill="currentColor" stroke="none"/>',wall:'<rect x="2.5" y="8.5" width="19" height="7"/><path d="M5.5 15.5l4-7M10.5 15.5l4-7M15.5 15.5l4-7"/>',door:'<path d="M2.5 20h5M16.5 20h5M7.5 20V6.5"/><path d="M7.5 6.5a13.5 13.5 0 0 1 13.5 13.5" stroke-dasharray="2.2 1.8"/>',win:'<rect x="2.5" y="8.5" width="19" height="7"/><path d="M2.5 12h19"/>',room:'<path d="M4 4h16v16H4z"/><path d="M4 12h6" /><text x="14.5" y="16.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">m²</text>',dim:'<path d="M3 7v10M21 7v10M3 12h18M5.5 13.8l-1-3.6M19.5 13.8l-1-3.6"/>',obj:'<path d="M3 20.5V16h4.5v-4.5H12V7h4.5V2.5H21"/>',more:'<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',grid:'<circle cx="6" cy="6" r="3.2"/><path d="M6 9.2V21M9.2 6H21" stroke-dasharray="3 2"/>',cube:'<path d="M12 2.8l8 4.4v9.6L12 21.2l-8-4.4V7.2z"/><path d="M12 12l8-4.8M12 12v9.2M12 12L4 7.2"/>'};function dwAIcon(d,t){return`<svg viewBox="0 0 24 24" width="${t||22}" height="${t||22}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_DWI[d]||""}</svg>`}function dwArchIsSel(d){return DW_ASEL.has(d)}function dwBuildInit(d){const t=d.d;d.wt={ty:"ext",t:DW_WALL.ext.t,j:"c",shape:"line",h:3},d.ot={door:{st:"single",wd:.9},win:{st:"fixed",wd:1.2,sill:.9}},d.rt={nm:"Office"},d.dimTy="al",d.objCat="str",d.objK="stair",d.colSz={w:.4,dp:.4,sh:"r"},d.view.arch=d.view.arch||{},d.view.tb||(d.view.tb=t.bg||(t.items||[]).length||(t.walls||[]).length?"elv":"arch"),d.tb=d.canEdit?d.view.tb:"elv","cad"===d.tb&&(d.mode="cselect",d.cs=[],d.ct=null)}function dwArchToolsHTML(){const d=_dwE;return`<button type="button" class="dw-tb sw" onclick="dwTbSwitch()" title="Back to the ELV design"><span>${dwAIcon("elv")}</span><b>ELV</b></button>`+("function"==typeof dwCadSwitchHTML?dwCadSwitchHTML():"")+[["select","Select"],["wall","Wall"],["door","Door"],["win","Window"],["room","Room"],["dim","Dims"],["obj","Object"],["more","More"]].map(([t,e])=>`<button type="button" class="dw-tb${d.mode===t||"more"===t&&"grid"===d.mode?" on":""}" onclick="dwSetMode('${t}')"><span>${dwAIcon("obj"===t?"obj":t)}</span><b>${e}</b></button>`).join("")}function dwArchSwitchHTML(){return`<button type="button" class="dw-tb sw" onclick="dwTbSwitch()" title="Draw the building: walls, doors, windows, rooms"><span>${dwAIcon("build")}</span><b>Build</b></button>`}function dwArchTxtBoost(){const d=_dwE,t=d.s*dwTxtH(d.d);return!(t>0)||t>=8?1:[1.5,2,3,4,6,8,12,16,24,32].find(d=>d*t>=8)||32}function dwArchRender(d){const t=_dwE;if(!t||!t.els||!t.els.arch)return;const e=t.d,n=dwWpm(e),o="hatch"===(e.wallFill||"hatch")&&1.6*n*t.s>=3;t.archTb=dwArchTxtBoost();const s=dwArchModel(e).key+"|"+JSON.stringify([e.rooms,e.dims,e.grids,e.cols,e.fx,e.archTone,e.wallFill,e.dimU,e.txt,n,o,t.archTb,t.s*dwTxtH(e)>=4,t.view.arch]);if(d||s!==t._archKey){t._archKey=s;const d=dwOrigin(e);t.els.arch.innerHTML=dwHasArch(e)?dwArchPrims(e,{view:t.view,hatch:o,screen:!0,tb:t.archTb,dimTxt:t.s*dwTxtH(e)>=4}).map(t=>_dwPrimSVG(t,d,2.6)).join(""):""}const a=document.getElementById("dw3dBtn");a&&(a.style.display=(e.walls||[]).some(d=>"sep"!==d.ty)?"":"none")}function dwASnapPts(d){const t=_dwE,e=t.d,n=dwArchModel(e),o=n.key+"|"+JSON.stringify([e.grids,e.cols]);if(!d&&t._snapKey===o)return t._snapPts;const s=[],a=d||null;n.recs.forEach(d=>{a&&a.has(d.id)||(s.push([d.w.a[0],d.w.a[1],"end"],[d.w.b[0],d.w.b[1],"end"],[(d.w.a[0]+d.w.b[0])/2,(d.w.a[1]+d.w.b[1])/2,"mid"]),d.edges.forEach(d=>[d.ia,d.ib].forEach(d=>{s.push([d.lc[0],d.lc[1],"end"],[d.rc[0],d.rc[1],"end"],[d.n.x,d.n.y,"end"])})))}),(e.walls||[]).forEach(d=>{"sep"!==d.ty||a&&a.has(d.id)||s.push([d.a[0],d.a[1],"end"],[d.b[0],d.b[1],"end"])}),n.O.forEach(d=>{if(a&&a.has(d.r.id))return;const t=_dwaPt(d.r,(d.s0+d.s1)/2,(d.r.L-d.r.R)/2);s.push([t[0],t[1],"mid"])});const i=(e.grids||[]).filter(d=>d.a&&d.b);i.forEach(d=>{s.push([d.a[0],d.a[1],"end"],[d.b[0],d.b[1],"end"])});for(let d=0;d<i.length;d++)for(let t=d+1;t<i.length;t++){const e=i[d],n=i[t],o=e.b[0]-e.a[0],a=e.b[1]-e.a[1],l=n.b[0]-n.a[0],w=n.b[1]-n.a[1],r=o*w-a*l;if(Math.abs(r)<1e-12)continue;const c=n.a[0]-e.a[0],p=n.a[1]-e.a[1],h=(c*w-p*l)/r,u=(c*a-p*o)/r;h>=-.01&&h<=1.01&&u>=-.01&&u<=1.01&&s.push([e.a[0]+o*h,e.a[1]+a*h,"int"])}return(e.cols||[]).forEach(d=>{a&&a.has(d.id)||s.push([Number(d.x),Number(d.y),"cen"])}),d||(t._snapKey=o,t._snapPts=s),s}function _dwABgIdx(){const d=_dwE.bg;if(!d||"dxf"!==d.kind)return null;if(d._snapIdx)return d._snapIdx;const t=d.ext||{minX:0,minY:0,maxX:1,maxY:1},e=(Math.max(t.maxX-t.minX,t.maxY-t.minY)||1)/256,n=new Map,o=d.o?d.o[0]:0,s=d.o?d.o[1]:0;let a=0;return d.layers.forEach(d=>d.polys.forEach(d=>{const t=d.p;for(let d=0;d<t.length&&a<4e5;d+=2,a++){const a=t[d]+o,i=t[d+1]+s,l=Math.floor(a/e)+","+Math.floor(i/e);let w=n.get(l);w||(w=[],n.set(l,w)),w.push(a,i)}})),d._snapIdx={cell:e,map:n},d._snapIdx}function dwASnap(d,t){const e=_dwE,n=t||{},o=(n.px||14)/e.s,s=e.d;let a=null,i=1/0;const take=(t,e,n,s)=>{const l=Math.hypot(t-d[0],e-d[1]);l<=o&&l-s*o<i&&(i=l-s*o,a={p:[t,e],k:n})};if((n.pts||dwASnapPts()).forEach(([d,t,e])=>take(d,t,e,"mid"===e?0:.35)),!a||"mid"===a.k){dwArchModel(s).recs.forEach(t=>{n.skip&&n.skip.has(t.id)||[t.L,-t.R].forEach(e=>{const s=Math.max(t.cs,t.ta),a=Math.min(t.ce,t.tb);let i=_dwaTof(t,d);if(n.from){const i=_dwaTof(t,n.from),l=_dwaPt(t,i,e);if(Math.hypot(l[0]-d[0],l[1]-d[1])<=o&&i>s&&i<a)return void take(l[0],l[1],"perp",.1)}if(i<s||i>a)return;const l=_dwaPt(t,i,e);take(l[0],l[1],"face",-.2)})})}if(!a&&!1!==n.bg){const t=_dwABgIdx();if(t){const e=Math.floor(d[0]/t.cell),n=Math.floor(d[1]/t.cell),s=Math.max(1,Math.ceil(o/t.cell));for(let d=-s;d<=s;d++)for(let o=-s;o<=s;o++){const s=t.map.get(e+d+","+(n+o));if(s)for(let d=0;d<s.length;d+=2)take(s[d],s[d+1],"bg",0)}}}return a}function dwAStep(){const d=_dwE,t=dwUpm(d.d)||1,e=d.s*t;return([.001,.005,.01,.05,.1,.25,.5,1].find(d=>d*e>=7)||1)*t}function dwAPick(d,t){const e=_dwE,n=t||{},o=dwASnap(d,{px:n.px,from:n.from,pts:n.pts,skip:n.skip});e.snap=o?{p:o.p,k:o.k}:null;const s="function"==typeof dwAngStep?dwAngStep():0;if(o&&n.from&&s>0&&"end"!==o.k&&"int"!==o.k&&"cen"!==o.k){const d=o.p[0]-n.from[0],t=o.p[1]-n.from[1];if(Math.hypot(d,t)>0){const a=180*Math.atan2(t,d)/Math.PI,i=Math.round(a/s)*s;if(Math.abs(a-i)>1e-6){const s=i*Math.PI/180,a=Math.abs(Math.cos(s))<1e-12?0:Math.cos(s),l=Math.abs(Math.sin(s))<1e-12?0:Math.sin(s),w=d*a+t*l,r=[n.from[0]+a*w,n.from[1]+l*w];return e.snap={p:r.slice(),k:o.k},r}}}if(o)return o.p.slice();const a=dwAStep();if(n.from){let t=d[0]-n.from[0],o=d[1]-n.from[1],i=Math.hypot(t,o);if(!(i>0))return n.from.slice();let l=180*Math.atan2(o,t)/Math.PI;if(s>0)l=Math.round(l/s)*s;else if(e.ortho&&"function"!=typeof dwAngStep){const d=45*Math.round(l/45);Math.abs(l-d)<=7&&(l=d)}i=Math.max(a,Math.round(i/a)*a);const w=l*Math.PI/180,r=Math.abs(Math.cos(w))<1e-12?0:Math.cos(w),c=Math.abs(Math.sin(w))<1e-12?0:Math.sin(w),p=[n.from[0]+r*i,n.from[1]+c*i];if(e.ortho&&Math.abs(l%90)<1e-9){const d=(n.px||14)/e.s;for(const[t,o,s]of n.pts||dwASnapPts())if("mid"!==s){if(Math.abs(l)%180==90&&Math.abs(o-p[1])<=d&&Math.abs(t-p[0])>d){p[1]=o,e.snap={p:p.slice(),k:"track",from:[t,o]};break}if(Math.abs(l)%180==0&&Math.abs(t-p[0])<=d&&Math.abs(o-p[1])>d){p[0]=t,e.snap={p:p.slice(),k:"track",from:[t,o]};break}}}return p}return e.d.bg?d.slice():[Math.round(d[0]/a)*a,Math.round(d[1]/a)*a]}window.dwTbSwitch=function(){const d=_dwE;d&&d.canEdit&&(d.tb=d.view.tb="arch"===d.tb?"elv":"arch",d.tmp=null,d.sel=null,d.mode="select",d.cs=[],d.ct=null,d.cbox=!1,dwEdKeepView(),dwEdTools(),dwEdRenderSel(),dwEdRenderTmp(),dwEdModeHint(),dwEdPanel(),"arch"!==d.tb||dwUpm(d.d)||dwEdHint('<span>Drawing the building needs a scale — calibrate it first.</span><button type="button" onclick="dwSetMode(\'cal\')">Calibrate</button>',6e3))};const DW_SNAP_LB={end:"End",mid:"Middle",int:"Grid crossing",cen:"Centre",face:"On the wall",perp:"Square to the wall",bg:"Plan",track:"In line"};function _dwASnapSVG(d,t,e){if(!d)return"";const n=d.p[0]-t[0],o=d.p[1]-t[1],s=7*e,a="#E65100";let i;i="end"===d.k||"bg"===d.k?`<rect x="${_dwN(n-s)}" y="${_dwN(o-s)}" width="${_dwN(2*s)}" height="${_dwN(2*s)}"`:"mid"===d.k?`<path d="M${_dwN(n)} ${_dwN(o+1.15*s)}L${_dwN(n+s)} ${_dwN(o-.6*s)}L${_dwN(n-s)} ${_dwN(o-.6*s)}Z"`:"int"===d.k?`<path d="M${_dwN(n-s)} ${_dwN(o-s)}L${_dwN(n+s)} ${_dwN(o+s)}M${_dwN(n-s)} ${_dwN(o+s)}L${_dwN(n+s)} ${_dwN(o-s)}"`:"perp"===d.k?`<path d="M${_dwN(n-s)} ${_dwN(o+s)}L${_dwN(n-s)} ${_dwN(o-s)}L${_dwN(n+s)} ${_dwN(o-s)}M${_dwN(n-s)} ${_dwN(o)}L${_dwN(n)} ${_dwN(o)}L${_dwN(n)} ${_dwN(o-s)}"`:`<circle cx="${_dwN(n)}" cy="${_dwN(o)}" r="${_dwN(s)}"`;let l=`${i} fill="none" stroke="${a}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;return"track"===d.k&&d.from&&(l+=`<line x1="${_dwN(d.from[0]-t[0])}" y1="${_dwN(d.from[1]-t[1])}" x2="${_dwN(n)}" y2="${_dwN(o)}" stroke="${a}" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`),l+_dwTextSVG(DW_SNAP_LB[d.k]||"",n+10*e,o-10*e,11*e,0,"l","t",a,!0,!0)}function dwArchOwnsTmp(){const d=_dwE;return!!d&&"arch"===d.tb&&(DW_AMODES.has(d.mode)||d.tmp&&DW_ATMP.has(d.tmp.kind))}function dwArchWantsHover(){const d=_dwE;return!!d&&"arch"===d.tb&&["wall","dim","grid","obj"].includes(d.mode)}function dwDimGeom(d,t,e,n){let o,s;if("h"===n)o=1,s=0;else if("v"===n)o=0,s=1;else{const e=t[0]-d[0],n=t[1]-d[1],a=Math.hypot(e,n);if(!(a>0))return null;o=e/a,s=n/a}const a=-s,i=o,l=(t[0]-d[0])*o+(t[1]-d[1])*s,w=[d[0]+a*e,d[1]+i*e];return{m:[o,s],n:[a,i],len:l,p1:w,p2:[w[0]+o*l,w[1]+s*l]}}function _dwAWallPoly(d,t,e,n){const o=t[0]-d[0],s=t[1]-d[1],a=Math.hypot(o,s);if(!(a>0))return null;const i=-s/a,l=o/a,w=dwWallOff({t:"sep"===e.ty?0:e.t,j:e.j},n);return[d[0]+i*w[0],d[1]+l*w[0],t[0]+i*w[0],t[1]+l*w[0],t[0]-i*w[1],t[1]-l*w[1],d[0]-i*w[1],d[1]-l*w[1]]}function dwArchTmpSVG(){const d=_dwE,t=d.tmp,e=d.d,n=dwOrigin(e),o=1/d.s,s=dwUpm(e)||1,a=[],i="#C62828",P=(d,t)=>`${_dwN(d-n[0])} ${_dwN(t-n[1])}`,label=(d,t,e)=>a.push(_dwTextSVG(d,t-n[0]+10*o,e-n[1]+10*o,14*o,0,"l","b",i,!0,!0)),poly=(d,t)=>{if(!d)return;let e="";for(let t=0;t<d.length;t+=2)e+=(t?"L":"M")+P(d[t],d[t+1]);a.push(`<path d="${e}Z" fill="${t||"rgba(198,40,40,.10)"}" stroke="${i}" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"/>`)},dot=(d,t)=>a.push(`<circle cx="${_dwN(d-n[0])}" cy="${_dwN(t-n[1])}" r="${_dwN(5*o)}" fill="${i}" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`);let l=d.hover;if(t&&"wall"===t.kind&&t.pts.length){const e=[t.pts[t.pts.length-2],t.pts[t.pts.length-1]];if(dot(t.pts[0],t.pts[1]),dot(e[0],e[1]),l){const n=dwAPick(l,{from:e,px:10});poly(_dwAWallPoly(e,n,d.wt,s));const o=Math.hypot(n[0]-e[0],n[1]-e[1])/s,a=180*Math.atan2(n[1]-e[1],n[0]-e[0])/Math.PI,i=dwPolyLen(t.pts)/s+o,w=dwRound((a+360)%360,1);label(`${dwFmtM(o)} m · ${360===w?0:w}°${t.pts.length>=4?` · total ${dwFmtM(i)} m`:""}`,n[0],n[1])}}else if(t&&"wrect"===t.kind&&t.pts.length){const d=[t.pts[0],t.pts[1]];if(dot(d[0],d[1]),l){const t=dwAPick(l,{px:10});poly([d[0],d[1],t[0],d[1],t[0],t[1],d[0],t[1]]),label(`${dwFmtM(Math.abs(t[0]-d[0])/s)} × ${dwFmtM(Math.abs(t[1]-d[1])/s)} m`,t[0],t[1])}}else if(t&&"dim"===t.kind&&t.pts.length){const o=[t.pts[0],t.pts[1]];if(dot(o[0],o[1]),t.pts.length>=4){const s=[t.pts[2],t.pts[3]];dot(s[0],s[1]);const i=l?dwADimOffset(o,s,d.dimTy,l):8*dwWpm(e),w=dwDimPrims(o,s,i,d.dimTy,e,[],{});a.push(w.map(d=>_dwPrimSVG(d,n,2.6)).join(""))}else if(l){const d=dwAPick(l,{from:o,px:10});a.push(`<line x1="${_dwN(o[0]-n[0])}" y1="${_dwN(o[1]-n[1])}" x2="${_dwN(d[0]-n[0])}" y2="${_dwN(d[1]-n[1])}" stroke="${i}" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"/>`),label(`${dwFmtM(Math.hypot(d[0]-o[0],d[1]-o[1])/s)} m`,d[0],d[1])}}else if(t&&"grid"===t.kind&&t.pts.length){const d=[t.pts[0],t.pts[1]];if(dot(d[0],d[1]),l){const t=dwAPick(l,{from:d,px:10});a.push(`<line x1="${_dwN(d[0]-n[0])}" y1="${_dwN(d[1]-n[1])}" x2="${_dwN(t[0]-n[0])}" y2="${_dwN(t[1]-n[1])}" stroke="${i}" stroke-width="2" stroke-dasharray="10 4 2 4" vector-effect="non-scaling-stroke"/>`)}}else if(l&&"obj"===d.mode){const d=_dwAObjAt(l);d&&d.pts&&poly(d.pts,"rgba(198,40,40,.06)")}else!l||"wall"!==d.mode&&"dim"!==d.mode&&"grid"!==d.mode||dwAPick(l,{px:10});return d.snap&&a.push(_dwASnapSVG(d.snap,n,o)),a.join("")}function dwArchModeHint(){const d=_dwE;if(!d||"arch"!==d.tb)return!1;const t=d.tmp,btn=(d,t,e)=>`<button type="button"${e?` class="${e}"`:""} onclick="${t}">${d}</button>`,e="function"==typeof dwAngSel?dwAngSel():btn(d.ortho?"⊞ Square":"∕ Free","_dwE.ortho=!_dwE.ortho;dwEdModeHint()");switch(d.mode){case"select":return!dwHasArch(d.d)&&d.canEdit?dwEdHint(`<span>Start with the walls: choose <b>Wall</b> and tap the corners — or type the lengths.</span>${btn("Walls","dwSetMode('wall')","pri")}${btn("Rectangle room","dwAWallShape('rect',1)")}`):dwEdHint(""),!0;case"wall":if(t&&"wall"===t.kind&&t.pts.length){const d=t.ids.length;dwEdHint(`<span class="dw-num">Length <input id="dwALen" inputmode="decimal" autocomplete="off" placeholder="m" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallBy(null)}"> ∠ <input id="dwAAng" inputmode="decimal" autocomplete="off" placeholder="${dwRound(t.lastAng||0,1)}°" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallBy(null)}"></span>\n          ${btn("→","dwAWallBy(0)")}${btn("↑","dwAWallBy(90)")}${btn("←","dwAWallBy(180)")}${btn("↓","dwAWallBy(270)")}${btn("✓","dwAWallBy(null)","pri")}\n          ${e}${d?btn("↶","dwUndoPoint()"):""}${d>=2?btn("Close","dwAWallClose()"):""}${btn("Done","dwArchFinish()")}`)}else t&&"wrect"===t.kind&&t.pts.length?dwEdHint(`<span class="dw-num">W <input id="dwAW" inputmode="decimal" autocomplete="off" placeholder="m" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallRectBy()}"> × H <input id="dwAH" inputmode="decimal" autocomplete="off" placeholder="m" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallRectBy()}"></span>\n          ${btn("✓","dwAWallRectBy()","pri")}<span>or tap the opposite corner</span>${btn("Cancel","dwEdCancelTmp()")}`):dwEdHint(`<span>${"rect"===d.wt.shape?"Tap one corner of the room":"Tap where the wall starts"}</span>${e}${btn("Done","dwSetMode('select')")}`);return!0;case"door":case"win":{const t=d.ot[d.mode],e="win"===d.mode?DW_WIN_ST:DW_DOOR_ST;return dwEdHint(`<span>Tap a wall to place a <b>${_dwEsc((e[t.st]||{}).lb||"")} ${"win"===d.mode?"window":"door"}, ${dwFmtM(t.wd)} m</b></span>${btn("Done","dwSetMode('select')")}`),!0}case"room":return dwEdHint(`<span>Tap inside a closed space — the room takes the shape of its walls. Its panel then has Roof &amp; ceiling.</span>${btn("Done","dwSetMode('select')")}`),!0;case"dim":{const e=t&&"dim"===t.kind?t.pts.length/2:0;return dwEdHint(`<select onchange="_dwE.dimTy=this.value;dwEdRenderTmp()">${[["al","Aligned"],["h","Horizontal"],["v","Vertical"]].map(([t,e])=>`<option value="${t}" ${t===d.dimTy?"selected":""}>${e}</option>`).join("")}</select>\n        <span>${0===e?"Tap the first point":1===e?"Tap the second point":"Tap where the dimension line goes"}</span>${e>=2?btn("Place","dwArchFinish()","pri"):""}${e?btn("Cancel","dwEdCancelTmp()"):btn("Done","dwSetMode('select')")}`),!0}case"grid":return dwEdHint(`<span>${t&&"grid"===t.kind?"Tap the other end":"Tap the two ends of a grid line"}</span>${e}${btn("Generate…","dwGridGenOpen()")}${btn(t?"Cancel":"Done",t?"dwEdCancelTmp()":"dwSetMode('select')")}`),!0;case"obj":{const t="col"===d.objCat?`column ${"c"===d.colSz.sh?"Ø"+Math.round(100*d.colSz.w):Math.round(100*d.colSz.w)+" × "+Math.round(100*d.colSz.dp)} cm`:((DW_FX[d.objK]||{}).lb||"").toLowerCase();return dwEdHint(`<span>Tap to place <b>${_dwEsc(t)}</b>${"san"===d.objCat||"furn"===d.objCat?" — beside a wall it turns to face the room":""}</span>${btn("Done","dwSetMode('select')")}`),!0}}return!1}function dwArchTap(d,t){const e=_dwE;if(!e.canEdit)return;if(!dwUpm(e.d))return void dwEdHint('<span>The building needs a scale first — tap two points a known distance apart.</span><button type="button" onclick="dwSetMode(\'cal\')">Calibrate</button>',6e3);const n=d.mouse?10:16;switch(e.mode){case"wall":return"rect"===e.wt.shape?dwAWallRectTap(d,n):dwAWallTap(d,t,n);case"door":case"win":return dwAOpenTap(d,e.mode,n);case"room":return dwARoomTap(d);case"dim":return dwADimTap(d,n);case"grid":return dwAGridTap(d,n);case"obj":return dwAObjTap(d,n)}}function dwAWallTap(d,t,e){const n=_dwE,o=n.tmp&&"wall"===n.tmp.kind?n.tmp:null;if(o&&t&&o.ids.length)return dwArchFinish();const s=o&&o.pts.length?[o.pts[o.pts.length-2],o.pts[o.pts.length-1]]:null,a=dwAPick(d.w,{from:s,px:e});if(n.hover=null,!o||!o.pts.length)return n.tmp={kind:"wall",pts:[dwRound(a[0],4),dwRound(a[1],4)],ids:[]},dwEdRenderTmp(),void dwEdModeHint();const i=dwUpm(n.d)||1;Math.hypot(a[0]-s[0],a[1]-s[1])<.01*i||(dwAWallSeg(s,a),o.ids.length>=2&&Math.hypot(a[0]-o.pts[0],a[1]-o.pts[1])<.005*i&&dwArchFinish())}function dwAWallNew(d,t){const e=_dwE.wt,n={id:dwId("w"),a:[dwRound(d[0],4),dwRound(d[1],4)],b:[dwRound(t[0],4),dwRound(t[1],4)],ty:e.ty};return"sep"===e.ty?n.t=0:(n.t=Math.max(.01,Number(e.t)||DW_WALL[e.ty].t),n.h=Math.max(.5,Number(e.h)||3),"c"!==e.j&&(n.j=e.j)),n}function dwAWallSeg(d,t){const e=_dwE,n=e.tmp;dwEdBegin();const o=dwAWallNew(d,t);return e.d.walls.push(o),n&&"wall"===n.kind&&(n.pts.push(o.b[0],o.b[1]),n.ids.push(o.id),n.lastAng=dwRound((180*Math.atan2(t[1]-d[1],t[0]-d[0])/Math.PI+360)%360,3)),dwEdChanged(),dwEdRenderTmp(),dwEdModeHint(),o}function dwAWallRectTap(d,t){const e=_dwE,n=e.tmp&&"wrect"===e.tmp.kind?e.tmp:null,o=dwAPick(d.w,{px:t});if(e.hover=null,!n)return e.tmp={kind:"wrect",pts:[dwRound(o[0],4),dwRound(o[1],4)]},dwEdRenderTmp(),void dwEdModeHint();dwAWallRect([n.pts[0],n.pts[1]],o)}function dwAWallRect(d,t){const e=_dwE,n=dwUpm(e.d)||1;if(Math.abs(t[0]-d[0])<.05*n||Math.abs(t[1]-d[1])<.05*n)return toast("A room needs two different corners");const o=Math.min(d[0],t[0]),s=Math.max(d[0],t[0]),a=Math.min(d[1],t[1]),i=Math.max(d[1],t[1]),l=[[o,a],[s,a],[s,i],[o,i]];dwEdBegin();for(let d=0;d<4;d++)e.d.walls.push(dwAWallNew(l[d],l[(d+1)%4]));e.tmp=null,e.snap=null,dwEdChanged(),dwEdRenderTmp(),dwEdModeHint(),dwEdHint(`Room outline drawn — ${dwFmtM((s-o)/n)} × ${dwFmtM((i-a)/n)} m. Tap <b>Room</b> inside it to name it.`,4e3)}function dwArchFinish(){const d=_dwE,t=d&&d.tmp;if(!t)return;if("dim"===t.kind&&t.pts.length>=4){const e=[t.pts[0],t.pts[1]],n=[t.pts[2],t.pts[3]];return dwADimAdd(e,n,d.hover?dwADimOffset(e,n,d.dimTy,d.hover):8*dwWpm(d.d))}const e="wall"===t.kind?t.ids.length:0;d.tmp=null,d.snap=null,d.hover=null,dwEdRenderTmp(),dwEdModeHint(),e&&dwEdHint(`${e} wall${1===e?"":"s"} drawn — tap to start the next run, or Done`,3e3)}function dwArchUndoPoint(){const d=_dwE,t=d&&d.tmp;t&&("wall"===t.kind&&t.ids.length?(dwUndo(),t.ids.pop(),t.pts.splice(-2,2)):(t.pts.splice(-2,2),t.pts.length||(d.tmp=null)),d.snap=null,dwEdRenderTmp(),dwEdModeHint())}function dwANextTag(d){const t=_dwE.d,e=String(t.lvl||"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,""),n=("win"===d?"W":"D")+"-"+(e?e+"-":"");let o=0;return(t.opens||[]).forEach(d=>{const t=String(d.tag||"");if(0===t.indexOf(n)){const d=parseInt(t.slice(n.length),10);d>o&&(o=d)}}),n+String(o+1).padStart(2,"0")}function dwAOpenFit(d,t,e,n){const o=dwArchModel(_dwE.d),s=o.u||1,a=o.tol,i=d.cs+e/2,l=d.ce-e/2;if(l<i-a)return null;const w=d.block.map(d=>d.slice());o.O.forEach(t=>{t.r===d&&t.o.id!==n&&w.push([t.s0-.05*s,t.s1+.05*s])});const free=d=>d>=i-a&&d<=l+a&&w.every(t=>d+e/2<=t[0]+a||d-e/2>=t[1]-a),r=Math.max(i,Math.min(l,t));if(free(r))return r;let c=null;return w.forEach(d=>[d[0]-e/2,d[1]+e/2].forEach(d=>{free(d)&&(null==c||Math.abs(d-r)<Math.abs(c-r))&&(c=d)})),c}function _dwAOpenRound(d,t,e,n){const o=dwUpm(_dwE.d)||1,s=(d.cs+d.ce)/2;if(Math.abs(t-s)<=n)return s;const a=.05*Math.round((t-e/2-d.cs)/(.05*o))*o;return d.cs+a+e/2}function dwAOpenTap(d,t,e){const n=_dwE,o=n.d,s=dwUpm(o)||1,a=dwWallAt(o,d.w[0],d.w[1],e/n.s);if(!a)return dwEdHint(`Tap on a wall to put the ${"win"===t?"window":"door"} in it`,2500);const i=a.r,l=n.ot[t],w=l.wd*s;let r=dwAOpenFit(i,_dwAOpenRound(i,a.t,w,12/n.s),w,null);if(null==r)return toast(`There is no room for a ${dwFmtM(l.wd)} m ${"win"===t?"window":"door"} on this wall`);dwEdBegin();const c={id:dwId("o"),w:i.id,at:dwRound(r,4),k:t,st:l.st,wd:l.wd,tag:dwANextTag(t)};"win"===t?(c.sill=null!=l.sill?l.sill:.9,c.ht=1.2):(c.ht=2.1,c.sw=a.s>=(i.L-i.R)/2?1:-1),o.opens.push(c),n.sel={t:"open",id:c.id},dwEdChanged(),dwEdHint(`<b>${_dwEsc(c.tag)}</b> placed — tap another wall, or <button type="button" onclick="dwSetMode('select');dwEdPanel()">Done</button>`)}function dwANextRoomNo(){const d=_dwE.d,t=String(d.lvl||"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,""),e=t?t+"-":"";let n=0;return(d.rooms||[]).forEach(d=>{const t=String(d.no||"");if(0===t.indexOf(e)){const d=parseInt(t.slice(e.length),10);d>n&&(n=d)}}),e+String(n+1).padStart(2,"0")}function dwARoomTap(d){const t=_dwE,e=t.d,n=dwRegionAt(e,d.w[0],d.w[1]);if(n.wall)return dwEdHint("That is inside a wall — tap inside the room",2500);if(!n.face)return dwEdHint("This space is not closed — close the walls, or draw a room separator across the gap (More › Room separator)",5e3);for(const[,d]of dwRoomInfo(e))if(d.face===n.face&&!d.dup)return t.sel={t:"room",id:d.r.id},dwSetMode("select"),dwEdHint(`This is ${_dwEsc(dwRoomLabel(d.r))} — edit it below`,2500);dwEdBegin();const o={id:dwId("rm"),x:dwRound(d.w[0],4),y:dwRound(d.w[1],4),nm:t.rt.nm||"Room",no:dwANextRoomNo()};e.rooms.push(o),t.sel={t:"room",id:o.id},dwEdChanged();const s=dwRoomInfo(e).get(o.id);dwEdHint(`<b>${_dwEsc(o.nm)} ${_dwEsc(o.no)}</b> — ${s&&s.face?dwFmtM(s.area)+" m²":""}. Tap the next room, or <button type="button" onclick="dwSetMode('select');dwEdPanel()">Done</button>`)}function dwADimOffset(d,t,e,n){const o=dwDimGeom(d,t,0,e);return o?dwRound((n[0]-d[0])*o.n[0]+(n[1]-d[1])*o.n[1],4):0}function dwADimTap(d,t){const e=_dwE,n=e.tmp&&"dim"===e.tmp.kind?e.tmp:null;if(!n){const n=dwAPick(d.w,{px:t});return e.tmp={kind:"dim",pts:[dwRound(n[0],4),dwRound(n[1],4)]},e.hover=null,dwEdRenderTmp(),void dwEdModeHint()}const o=[n.pts[0],n.pts[1]];if(2===n.pts.length){const s=dwAPick(d.w,{from:o,px:t});if(Math.hypot(s[0]-o[0],s[1]-o[1])<.005*(dwUpm(e.d)||1))return;return n.pts.push(dwRound(s[0],4),dwRound(s[1],4)),e.hover=null,e.snap=null,dwEdRenderTmp(),void dwEdModeHint()}dwADimAdd(o,[n.pts[2],n.pts[3]],dwADimOffset(o,[n.pts[2],n.pts[3]],e.dimTy,d.w))}function dwADimAdd(d,t,e){const n=_dwE;if(!dwDimGeom(d,t,e,n.dimTy)||Math.abs(dwDimGeom(d,t,e,n.dimTy).len)<.001*(dwUpm(n.d)||1))return n.tmp=null,dwEdRenderTmp(),dwEdModeHint(),toast("Those points are the same distance apart in that direction — choose Aligned");dwEdBegin(),n.d.dims.push({id:dwId("dm"),a:d.slice(),b:t.slice(),o:e,ty:n.dimTy}),n.tmp=null,n.snap=null,n.hover=null,dwEdChanged(),dwEdRenderTmp(),dwEdModeHint()}function dwANextGrid(d){const t=new Set((_dwE.d.grids||[]).map(d=>String(d.lb||"").toUpperCase()));if(d){let d=1;for(;t.has(String(d));)d++;return String(d)}const e="ABCDEFGHJKLMNPQRSTUVWXYZ";for(const d of e)if(!t.has(d))return d;for(const d of e)for(const n of e)if(!t.has(d+n))return d+n;return"?"}function dwAGridTap(d,t){const e=_dwE,n=e.tmp&&"grid"===e.tmp.kind?e.tmp:null;if(!n){const n=dwAPick(d.w,{px:t});return e.tmp={kind:"grid",pts:[dwRound(n[0],4),dwRound(n[1],4)]},e.hover=null,dwEdRenderTmp(),void dwEdModeHint()}const o=[n.pts[0],n.pts[1]],s=dwAPick(d.w,{from:o,px:t});if(Math.hypot(s[0]-o[0],s[1]-o[1])<.1*(dwUpm(e.d)||1))return;dwEdBegin();const a={id:dwId("g"),a:o,b:[dwRound(s[0],4),dwRound(s[1],4)],lb:dwANextGrid(Math.abs(s[0]-o[0])<Math.abs(s[1]-o[1])),bb:"ab"};e.d.grids.push(a),e.tmp=null,e.snap=null,e.hover=null,dwEdChanged(),dwEdRenderTmp(),dwEdModeHint()}function dwAFaceNear(d,t){const e=dwArchModel(_dwE.d);let n=null;return e.recs.forEach(e=>{const o=_dwaTof(e,d);if(o<e.cs||o>e.ce)return;const s=(d[0]-e.w.a[0])*e.nrm[0]+(d[1]-e.w.a[1])*e.nrm[1];if(s>e.L){const d=s-e.L;d<=t&&(!n||d<n.dd)&&(n={dd:d,p:_dwaPt(e,o,e.L),n:[e.nrm[0],e.nrm[1]]})}else if(s<-e.R){const d=-e.R-s;d<=t&&(!n||d<n.dd)&&(n={dd:d,p:_dwaPt(e,o,-e.R),n:[-e.nrm[0],-e.nrm[1]]})}}),n&&(n.a=dwRound(180*Math.atan2(n.n[0],-n.n[1])/Math.PI,3)),n}function _dwAObjAt(d){const t=_dwE,e=dwUpm(t.d)||1;if("col"===t.objCat){const n=dwASnap(d,{px:12}),o=n?n.p:d,s=t.colSz.w*e/2,a=("c"===t.colSz.sh?t.colSz.w:t.colSz.dp)*e/2;return t.snap=n?{p:n.p,k:n.k}:null,{x:o[0],y:o[1],a:0,pts:[o[0]-s,o[1]-a,o[0]+s,o[1]-a,o[0]+s,o[1]+a,o[0]-s,o[1]+a]}}const n=DW_FX[t.objK];if(!n)return null;let o=d[0],s=d[1],a=Number(t.objA)||0;const i="san"===n.cat||"furn"===n.cat?dwAFaceNear(d,Math.max(.9,n.dp)*e):null;i&&(a=i.a,o=i.p[0]+i.n[0]*n.dp*e/2,s=i.p[1]+i.n[1]*n.dp*e/2),t.snap=null;const l=Math.cos(a*Math.PI/180),w=Math.sin(a*Math.PI/180),r=n.w*e/2,c=n.dp*e/2,p=[];return[[-r,-c],[r,-c],[r,c],[-r,c]].forEach(([d,t])=>p.push(o+d*l-t*w,s+d*w+t*l)),{x:o,y:s,a,pts:p}}function dwAObjTap(d){const t=_dwE,e=t.d,n=_dwAObjAt(d.w);if(n){if(dwEdBegin(),"col"===t.objCat){const d={id:dwId("cl"),x:dwRound(n.x,4),y:dwRound(n.y,4),w:t.colSz.w,dp:"c"===t.colSz.sh?t.colSz.w:t.colSz.dp,a:0};"c"===t.colSz.sh&&(d.sh="c"),e.cols.push(d),t.sel={t:"col",id:d.id}}else{const d=DW_FX[t.objK],o={id:dwId("fx"),k:t.objK,x:dwRound(n.x,4),y:dwRound(n.y,4),a:dwRound((n.a%360+360)%360,3),w:d.w,dp:d.dp};e.fx.push(o),t.sel={t:"fx",id:o.id}}t.snap=null,dwEdChanged(),dwEdHint('Placed — tap again for another, turn it with the round handle, or <button type="button" onclick="dwSetMode(\'select\');dwEdPanel()">Done</button>')}}function _dwALocal(d,t){const e=-(Number(d.a)||0)*Math.PI/180,n=t[0]-Number(d.x),o=t[1]-Number(d.y);return[n*Math.cos(e)-o*Math.sin(e),n*Math.sin(e)+o*Math.cos(e)]}function dwArchHit(d,t){const e=_dwE,n=e.d,o=(t||14)/e.s,s=dwArchModel(n),a=dwUpm(n)||1,i=e.view.arch||{},on=d=>!1!==i[d];if(!dwHasArch(n))return null;if(on("opens"))for(const t of s.O.values()){const e=t.r,n=_dwaTof(e,d),s=(d[0]-e.w.a[0])*e.nrm[0]+(d[1]-e.w.a[1])*e.nrm[1];if(n>=t.s0-o&&n<=t.s1+o&&s<=e.L+o&&s>=-e.R-o)return{t:"open",id:t.o.id};if("win"!==t.o.k&&"slide"!==(t.o.st||"single")&&n>=t.s0&&n<=t.s1){const d=-1===Number(t.o.sw)?-1:1,n=t.s1-t.s0,o=d>0?s-e.L:-e.R-s;if(o>0&&o<=n*("double"===(t.o.st||"single")?.5:1)*.9)return{t:"open",id:t.o.id}}}if(on("cols"))for(const t of n.cols||[]){const e=_dwALocal(t,d),n=(Number(t.w)||.4)*a/2,s="c"===t.sh?n:(Number(t.dp)||Number(t.w)||.4)*a/2;if("c"===t.sh?Math.hypot(e[0],e[1])<=n+o:Math.abs(e[0])<=n+o&&Math.abs(e[1])<=s+o)return{t:"col",id:t.id}}for(const t of(n.fx||[]).slice().reverse()){const e=DW_FX[t.k];if(!e||!on("str"===e.cat?"stairs":e.cat))continue;const n=_dwALocal(t,d),s=(Number(t.w)||e.w)*a/2,i=(Number(t.dp)||e.dp)*a/2;if(Math.abs(n[0])<=s+o&&Math.abs(n[1])<=i+o)return{t:"fx",id:t.id}}if(on("rooms"))for(const t of n.rooms||[]){const s=dwTxtH(n)*(e.archTb||1),a=Math.max(_dwaEm(t.nm||"Room")*s*1.2,6*s)/2;if(Math.abs(d[0]-Number(t.x))<=a+o&&d[1]<=Number(t.y)+1.5*s+o&&d[1]>=Number(t.y)-1.3*s-o)return{t:"room",id:t.id}}if(on("dims"))for(const t of n.dims||[]){const s=dwDimGeom(t.a,t.b,Number(t.o)||0,t.ty||"al");if(s&&_dwSegDist(d[0],d[1],s.p1[0],s.p1[1],s.p2[0],s.p2[1])<=Math.max(o,dwTxtH(n)*(e.archTb||1)*1.2))return{t:"dim",id:t.id}}if(on("walls")){const t=dwWallAt(n,d[0],d[1],o);if(t)return{t:"wall",id:t.r.id}}if(on("grid"))for(const t of n.grids||[]){if(!t.a||!t.b)continue;const e=Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1])||1,s=(t.b[0]-t.a[0])/e,a=(t.b[1]-t.a[1])/e,i=4*dwWpm(n),l=[t.a[0]-s*i,t.a[1]-a*i],w=[t.b[0]+s*i,t.b[1]+a*i];if(Math.hypot(d[0]-l[0],d[1]-l[1])<=i+o||Math.hypot(d[0]-w[0],d[1]-w[1])<=i+o||_dwSegDist(d[0],d[1],t.a[0],t.a[1],t.b[0],t.b[1])<=o)return{t:"grid",id:t.id}}if(on("seps"))for(const t of n.walls||[])if("sep"===t.ty&&t.a&&t.b&&_dwSegDist(d[0],d[1],t.a[0],t.a[1],t.b[0],t.b[1])<=o)return{t:"wall",id:t.id};return null}function dwArchHitTest(d,t){const e=_dwE;if(e)return"arch"===e.tb?dwArchHit(d,t):void 0}function dwArchHandles(d){const t=_dwE,e=t.sel.t,n=[],o=dwUpm(t.d)||1;if("wall"===e&&d.a&&d.b)n.push({k:"aw0",x:d.a[0],y:d.a[1]},{k:"aw1",x:d.b[0],y:d.b[1]});else if("dim"===e)n.push({k:"ad0",x:d.a[0],y:d.a[1]},{k:"ad1",x:d.b[0],y:d.b[1]});else if("grid"===e&&d.a&&d.b)n.push({k:"ag0",x:d.a[0],y:d.a[1]},{k:"ag1",x:d.b[0],y:d.b[1]});else if("col"===e||"fx"===e){const s="fx"===e&&DW_FX[d.k]||{},a=Math.max(Number(d.w)||s.w||.4,Number(d.dp)||s.dp||.4)*o*.62+18/t.s,i=(Number(d.a)||0)*Math.PI/180;n.push({k:"arot",x:Number(d.x)+a*Math.cos(i),y:Number(d.y)+a*Math.sin(i),cx:Number(d.x),cy:Number(d.y)})}return n}function dwArchSelSVG(d){const t=_dwE,e=t.d,n=t.sel.t,o=dwOrigin(e),s=1/t.s,a=dwUpm(e)||1,i=dwArchModel(e),l=[],w="#C9A84C",path=(d,t)=>{let e="";for(let t=0;t<d.length;t+=2)e+=(t?"L":"M")+_dwN(d[t]-o[0])+" "+_dwN(d[t+1]-o[1]);return e+(t?"Z":"")},outline=(d,t,e)=>l.push(`<path d="${path(d,t)}" fill="rgba(201,168,76,.10)" stroke="${w}" stroke-width="2.5"${e?' stroke-dasharray="7 4"':""} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`),tag=(d,t,e)=>l.push(_dwTextSVG(d,t-o[0],e-o[1],12.5*s,0,"c","m","#8A6D1F",!0,!0));if("wall"===n){const t=i.W.get(d.id);if(t?i.full.filter(d=>d.r===t).forEach(d=>outline(d.poly,!0)):d.a&&d.b&&outline([d.a[0],d.a[1],d.b[0],d.b[1]],!1,!0),d.a&&d.b){const e=Math.hypot(d.b[0]-d.a[0],d.b[1]-d.a[1])/a,n=(d.a[0]+d.b[0])/2,o=(d.a[1]+d.b[1])/2,i=t?Math.max(t.L,t.R)+16*s:16*s,l=t?t.nrm[0]:0,w=t?t.nrm[1]:1;tag(`${dwFmtM(e)} m${"sep"!==d.ty?" · "+Math.round(100*(Number(d.t)||0))+" cm":""}`,n+l*i,o+w*i)}}else if("open"===n){const t=i.O.get(d.id);if(t){const e=t.r,P=(d,t)=>_dwaPt(e,d,t);outline([...P(t.s0,e.L),...P(t.s1,e.L),...P(t.s1,-e.R),...P(t.s0,-e.R)],!0);const n=(-1===Number(d.sw)?1:-1)>0?e.L+14*s:-e.R-14*s,o=(t.s0-e.cs)/a,i=(e.ce-t.s1)/a;if(o>.001){const d=P((e.cs+t.s0)/2,n);tag(dwFmtM(o),d[0],d[1])}if(i>.001){const d=P((t.s1+e.ce)/2,n);tag(dwFmtM(i),d[0],d[1])}l.push(`<path d="${path([...P(e.cs,n),...P(t.s0,n)])}${path([...P(t.s1,n),...P(e.ce,n)])}" fill="none" stroke="${w}" stroke-width="1.5" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`)}}else if("room"===n){const n=dwRoomInfo(e).get(d.id);n&&n.poly&&!n.dup&&(outline(n.poly,!0,!0),n.holes.forEach(d=>outline(d,!0,!0)));const s=dwTxtH(e)*(t.archTb||1),a=Math.max(_dwaEm(d.nm||"Room")*s*1.2,6*s)/2;l.push(`<rect x="${_dwN(Number(d.x)-o[0]-a)}" y="${_dwN(Number(d.y)-o[1]-1.3*s)}" width="${_dwN(2*a)}" height="${_dwN(2.8*s)}" fill="none" stroke="${w}" stroke-width="2" vector-effect="non-scaling-stroke"/>`)}else if("dim"===n){const t=dwDimGeom(d.a,d.b,Number(d.o)||0,d.ty||"al");t&&l.push(`<path d="${path([...t.p1,...t.p2])}" fill="none" stroke="${w}" stroke-width="6" stroke-opacity=".45" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`)}else if("grid"===n&&d.a&&d.b)l.push(`<path d="${path([...d.a,...d.b])}" fill="none" stroke="${w}" stroke-width="6" stroke-opacity=".45" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`);else if("col"===n||"fx"===n){const t="fx"===n&&DW_FX[d.k]||{},e=(Number(d.w)||t.w||.4)*a/2,o=("col"===n&&"c"===d.sh?Number(d.w)||.4:Number(d.dp)||t.dp||Number(d.w)||.4)*a/2,s=(Number(d.a)||0)*Math.PI/180,i=Math.cos(s),l=Math.sin(s),w=[];[[-e,-o],[e,-o],[e,o],[-e,o]].forEach(([t,e])=>w.push(Number(d.x)+t*i-e*l,Number(d.y)+t*l+e*i)),outline(w,!0)}return l.join("")}function _dwANear(d,t,e){return!!d&&!!t&&Math.hypot(d[0]-t[0],d[1]-t[1])<=e}function _dwAWallTies(d,t){const e=2*dwArchModel(d).tol,n=dwUpm(d)||1,o=dwWallOff(t,n),s=[],a=[],i=Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1])||1,l=(t.b[0]-t.a[0])/i,w=(t.b[1]-t.a[1])/i,onBody=d=>{const n=d[0]-t.a[0],s=d[1]-t.a[1],a=n*l+s*w,r=-n*w+s*l;return a>e&&a<i-e&&r<=o[0]+e&&r>=-o[1]-e};(d.walls||[]).forEach(d=>{d!==t&&["a","b"].forEach(n=>{const o=d[n];o&&(_dwANear(o,t.a,e)||_dwANear(o,t.b,e)||"sep"!==d.ty&&"sep"!==t.ty&&onBody(o)||"sep"===d.ty&&onBody(o))&&s.push([d,n,o.slice()])})}),(d.dims||[]).forEach(d=>["a","b"].forEach(n=>{(_dwANear(d[n],t.a,e)||_dwANear(d[n],t.b,e))&&a.push([d,n,d[n].slice()])}));const r=(d.opens||[]).filter(d=>s.some(([t,e])=>"a"===e&&t.id===d.w)).map(d=>[d,Number(d.at)||0]);return{a:t.a.slice(),b:t.b.slice(),ends:s,dims:a,opens:r}}function _dwAWallShift(d,t,e,n){t.a=[dwRound(e.a[0]+n[0],4),dwRound(e.a[1]+n[1],4)],t.b=[dwRound(e.b[0]+n[0],4),dwRound(e.b[1]+n[1],4)],e.ends.forEach(([d,t,e])=>{d[t]=[dwRound(e[0]+n[0],4),dwRound(e[1]+n[1],4)]}),e.dims.forEach(([d,t,e])=>{d[t]=[dwRound(e[0]+n[0],4),dwRound(e[1]+n[1],4)]}),e.opens.forEach(([t,e])=>{const o=(d.walls||[]).find(d=>d.id===t.w);if(!o)return;const s=Math.hypot(o.b[0]-o.a[0],o.b[1]-o.a[1])||1,a=(o.b[0]-o.a[0])/s,i=(o.b[1]-o.a[1])/s;t.at=dwRound(e-(n[0]*a+n[1]*i),4)})}function dwArchDragStart(d){const t=_dwE,e=t.d,n=_dwSelObj();if(!n)return;const o=t.sel.t;if(d.w0=d.w.slice(),"wall"===o&&n.a&&n.b)d.T=_dwAWallTies(e,n);else if("open"===o){const t=dwArchModel(e).O.get(n.id);d.dt=t?_dwaTof(t.r,d.w)-t.at:0}else"room"===o||"col"===o||"fx"===o?d.o0=[Number(n.x),Number(n.y)]:"dim"===o?d.o0=Number(n.o)||0:"grid"===o&&(d.ab=[n.a.slice(),n.b.slice()])}function dwArchDragTo(d,t){const e=_dwE,n=e.d,o=_dwSelObj(),s=dwUpm(n)||1;if(!o)return;const a=e.sel.t,i=t[0]-d.w0[0],l=t[1]-d.w0[1],w=dwAStep();if("wall"===a&&d.T){const t=Math.hypot(d.T.b[0]-d.T.a[0],d.T.b[1]-d.T.a[1])||1,s=-(d.T.b[1]-d.T.a[1])/t,a=(d.T.b[0]-d.T.a[0])/t,r=Math.round((i*s+l*a)/w)*w;_dwAWallShift(n,o,d.T,[s*r,a*r]),e.snap=null}else if("open"===a){let a=dwArchModel(n).O.get(o.id);if(!a)return;const i=dwWallAt(n,t[0],t[1],10/e.s);if(i&&i.r.id!==o.w){o.w=i.r.id,d.dt=0;const t=(Number(o.wd)||.9)*s,e=dwAOpenFit(i.r,i.t,t,o.id);return null!=e?o.at=dwRound(e,4):o.w=a.r.id,void dwEdRenderContent()}const l=a.r,w=(Number(o.wd)||.9)*s,r=dwAOpenFit(l,_dwAOpenRound(l,_dwaTof(l,t)-(d.dt||0),w,12/e.s),w,o.id);null!=r&&(o.at=dwRound(r,4))}else if("room"===a)o.x=dwRound(d.o0[0]+i,4),o.y=dwRound(d.o0[1]+l,4);else if("col"===a){const t=dwASnap([d.o0[0]+i,d.o0[1]+l],{px:12,skip:new Set([o.id])});e.snap=t;const n=t?t.p:[Math.round((d.o0[0]+i)/w)*w,Math.round((d.o0[1]+l)/w)*w];o.x=dwRound(n[0],4),o.y=dwRound(n[1],4)}else if("fx"===a)o.x=dwRound(d.o0[0]+Math.round(i/w)*w,4),o.y=dwRound(d.o0[1]+Math.round(l/w)*w,4);else if("dim"===a){const t=dwDimGeom(o.a,o.b,0,o.ty||"al");t&&(o.o=dwRound(d.o0+i*t.n[0]+l*t.n[1],4))}else if("grid"===a&&d.ab){const t=Math.hypot(d.ab[1][0]-d.ab[0][0],d.ab[1][1]-d.ab[0][1])||1,e=-(d.ab[1][1]-d.ab[0][1])/t,n=(d.ab[1][0]-d.ab[0][0])/t,s=Math.round((i*e+l*n)/w)*w;o.a=[dwRound(d.ab[0][0]+e*s,4),dwRound(d.ab[0][1]+n*s,4)],o.b=[dwRound(d.ab[1][0]+e*s,4),dwRound(d.ab[1][1]+n*s,4)]}dwEdRenderContent()}function dwArchHandleStart(d){const t=_dwE.d,e=_dwSelObj();if(!e)return;const n=d.h.k;if("aw0"===n||"aw1"===n){const o=("aw0"===n?e.a:e.b).slice(),s=2*dwArchModel(t).tol,a=new Set;d.node=[],(t.walls||[]).forEach(t=>["a","b"].forEach(e=>{_dwANear(t[e],o,s)&&(d.node.push([t,e,t[e].slice(),t.a.slice(),t.b.slice()]),a.add(t.id))})),d.dimsAt=[],(t.dims||[]).forEach(t=>["a","b"].forEach(e=>{_dwANear(t[e],o,s)&&d.dimsAt.push([t,e])})),d.op0=(t.opens||[]).filter(t=>d.node.some(([d,e])=>d.id===t.w&&"a"===e)).map(d=>{const e=t.walls.find(t=>t.id===d.w);return[d,Math.hypot(e.b[0]-e.a[0],e.b[1]-e.a[1])-(Number(d.at)||0)]}),d.pts=dwASnapPts(a),d.other=("aw0"===n?e.b:e.a).slice()}}function dwArchHandleTo(d,t){const e=_dwE.d,n=_dwSelObj();if(!n)return;const o=d.h.k;if("aw0"===o||"aw1"===o){const n=dwAPick(t,{from:d.other,pts:d.pts,skip:new Set(d.node.map(d=>d[0].id)),px:12}),o=[dwRound(n[0],4),dwRound(n[1],4)];d.node.forEach(([d,t])=>{d[t]=o.slice()}),d.dimsAt.forEach(([d,t])=>{d[t]=o.slice()}),d.op0.forEach(([d,t])=>{const n=e.walls.find(t=>t.id===d.w);n&&(d.at=dwRound(Math.hypot(n.b[0]-n.a[0],n.b[1]-n.a[1])-t,4))})}else if("ad0"===o||"ad1"===o){const d=dwAPick(t,{px:12});n["ad0"===o?"a":"b"]=[dwRound(d[0],4),dwRound(d[1],4)]}else if("ag0"===o||"ag1"===o){const d=dwAPick(t,{from:"ag0"===o?n.b:n.a,px:12});n["ag0"===o?"a":"b"]=[dwRound(d[0],4),dwRound(d[1],4)]}else"arot"===o&&(n.a=_dwSnapAng(180*Math.atan2(t[1]-Number(n.y),t[0]-Number(n.x))/Math.PI,15));dwEdRenderContent(),dwEdRenderTmp()}function dwArchDragEnd(){const d=_dwE;d&&(d.snap=null,dwEdRenderTmp())}function _dwAInp(d,t,e,n){const o=!_dwE.canEdit;return`<input type="${e||"text"}" value="${_dwEsc(t??"")}"${"number"===e?' inputmode="decimal" step="any"':""} ${o?"disabled":`onchange="dwASet(${jsArg(d)},this.value,${"number"===e?1:0})"`} ${n||""}>`}function _dwASel(d,t,e){return`<select ${!_dwE.canEdit?"disabled":`onchange="dwASet(${jsArg(d)},this.value,0)"`}>${e.map(d=>`<option value="${_dwEsc(d[0])}" ${String(d[0])===String(t??"")?"selected":""}>${_dwEsc(d[1])}</option>`).join("")}</select>`}function _dwAChips(d,t,e,n){const o=!_dwE.canEdit;return`<div class="dw-chx">${e.map(e=>`<button type="button" class="${String(e[0])===String(t)?"on":""}" ${o?"disabled":`onclick="${n||"dwASet"}(${jsArg(d)},${jsArg(e[0])},0)"`}>${e[2]?`<i style="background:${e[2]}"></i>`:""}${_dwEsc(e[1])}</button>`).join("")}</div>`}function dwArchPanelHTML(){const d=_dwE,t=d.mode,head=d=>`<div class="dw-ph"><b>${d}</b><button type="button" class="dw-x sm" aria-label="Close" onclick="dwSetMode('select')">✕</button></div>`;if("wall"===t){const t=d.wt,e="rect"===t.shape;return head("Wall")+`<div class="dw-pb">\n      ${_dwAChips("ty",t.ty,DW_WALL_ORDER.map(d=>[d,DW_WALL[d].lb+(DW_WALL[d].t?" "+Math.round(100*DW_WALL[d].t):"")]),"dwAWt")}\n      ${_dwAChips("shape",t.shape,[["line","Wall by wall"],["rect","Rectangle room"]],"dwAWt")}\n      ${"sep"===t.ty?'<div class="dw-note">A room separator closes a room where there is no wall — an open plan, a gap. It is not printed as a wall.</div>':`\n      ${_dwAChips("j",t.j,e?[["c","Centred on the lines"],["r","Lines are the outside"],["l","Lines are the inside"]]:[["c","Centred"],["r","Wall to the left"],["l","Wall to the right"]],"dwAWt")}\n      <div class="dw-grid2">${_dwFld("Thickness (cm)",`<input type="number" inputmode="decimal" step="any" value="${dwRound(100*t.t,1)}" onchange="dwAWt('tcm',this.value,1)">`)}${_dwFld("Height (m)",`<input type="number" inputmode="decimal" step="any" value="${t.h}" onchange="dwAWt('h',this.value,1)">`)}</div>`}\n      <div class="dw-note">${e?"Tap two opposite corners, or one corner and type the width and depth.":"Tap the corners, or type a length and tap an arrow. Double tap, Done or Close to stop."}</div></div>`}if("door"===t||"win"===t){const e=d.ot[t],n="win"===t?DW_WIN_ST:DW_DOOR_ST,o="win"===t?DW_WIN_W:DW_DOOR_W;return head("win"===t?"Window":"Door")+`<div class="dw-pb">\n      ${_dwAChips("st",e.st,Object.keys(n).map(d=>[d,n[d].lb]),"dwAOt")}\n      ${_dwAChips("wd",e.wd,o.map(d=>[d,dwFmtM(d)+" m"]),"dwAOt")}\n      ${"win"===t?`<div class="dw-grid2">${_dwFld("Sill height (m)",`<input type="number" inputmode="decimal" step="any" value="${e.sill}" onchange="dwAOt('sill',this.value,1)">`)}</div>`:""}\n      <div class="dw-note">${"win"===t?"The window goes in the wall you tap.":"The door opens towards the side of the wall you tap; flip it afterwards in its properties."}</div></div>`}if("room"===t)return head("Room")+`<div class="dw-pb">${_dwAChips("nm",d.rt.nm,DW_ROOM_NAMES.map(d=>[d,d]),"dwARt")}\n      <div class="dw-grid2">${_dwFld("Name",`<input value="${_dwEsc(d.rt.nm)}" onchange="dwARt('nm',this.value)">`)}${_dwFld("Next number",`<input value="${_dwEsc(dwANextRoomNo())}" disabled>`)}</div></div>`;if("obj"===t){const t=[["col","Columns"],["str","Stairs & lifts"],["san","Sanitary"],["furn","Furniture"]];let e;return e="col"===d.objCat?_dwAChips("sh",d.colSz.sh,[["r","Rectangular"],["c","Round"]],"dwACol")+_dwAChips("sz","c"===d.colSz.sh?String(d.colSz.w):d.colSz.w+"x"+d.colSz.dp,"c"===d.colSz.sh?[.3,.4,.5,.6].map(d=>[String(d),"Ø "+Math.round(100*d)+" cm"]):DW_COL_SIZES.map(d=>[d[0]+"x"+d[1],Math.round(100*d[0])+" × "+Math.round(100*d[1])+" cm"]),"dwACol")+'<div class="dw-note">Columns land on grid crossings and wall corners.</div>':`<div class="dw-pal">${Object.keys(DW_FX).filter(t=>DW_FX[t].cat===d.objCat).map(t=>`<button type="button" class="dw-sym${d.objK===t?" on":""}" onclick="dwAObjPick('${t}')">${dwAFxIcon(t,40)}<span>${_dwEsc(DW_FX[t].lb)}</span></button>`).join("")}</div>`,head("Object")+`<div class="dw-pal-tabs">${t.map(([t,e])=>`<button type="button" class="${d.objCat===t?"on":""}" style="--c:#455A64" onclick="dwAObjCat('${t}')">${e}</button>`).join("")}</div><div class="dw-pb">${e}</div>`}return""}function dwAFxIcon(d,t){const e=DW_FX[d];if(!e)return"";const n=Math.max(e.w,e.dp)*("meet"===d?1.45:1.08)/2,o=[];return _dwaFxPrims({k:d,x:0,y:0,a:0,w:e.w,dp:e.dp},{upm:1,scale:50,sym:2,txt:1.5,paper:"A3",items:[],fx:[]},o,dwArchInk(null)),`<svg class="dw-ico" viewBox="${-n} ${-n} ${2*n} ${2*n}" width="${t}" height="${t}" aria-hidden="true"><g transform="scale(1 -1)">${o.filter(d=>"x"!==d.t).map(d=>_dwPrimSVG(d,[0,0],.5)).join("")}</g></svg>`}function dwArchPropsHTML(d){const t=_dwE,e=t.sel.t,n=t.canEdit,o=t.d,s=dwUpm(o)||1,a=dwArchModel(o),i='<button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button>',l=n?'<button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button>':"";if("wall"===e){const t=DW_WALL[d.ty]||DW_WALL.int,e="sep"===d.ty,a=Math.hypot(d.b[0]-d.a[0],d.b[1]-d.a[1])/s,w=dwRound((180*Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0])/Math.PI+360)%360,2),r=(o.opens||[]).filter(t=>t.w===d.id);return`<div class="dw-ph"><span class="dw-wsw ${e?"sep":d.ty}"></span><div class="dw-pht"><b>${_dwEsc(t.lb)}</b><span>${dwFmtM(a)} m${e?"":" · "+Math.round(100*(Number(d.t)||0))+" cm thick"}</span></div>${i}</div>\n    <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">\n      ${_dwFld("Type",_dwASel("ty",d.ty,DW_WALL_ORDER.map(d=>[d,DW_WALL[d].lb])))}\n      ${e?"":_dwFld("Thickness (cm)",_dwAInp("tcm",dwRound(100*(Number(d.t)||0),1),"number"))}\n      ${_dwFld("Length (m)",_dwAInp("len",dwRound(a,3),"number"))}${_dwFld("Angle (°)",_dwAInp("ang",w,"number"))}\n      ${e?"":_dwFld("Height (m)",_dwAInp("h",Number(d.h)>0?d.h:3,"number"))}</div>\n      ${e?"":`<div class="dw-sh" style="margin-top:10px">Drawn line</div>${_dwAChips("j",d.j||"c",[["c","Centre"],["r","Right face"],["l","Left face"]])}\n      <div class="dw-sh" style="margin-top:10px">Dimension chain</div>${_dwAChips("dm",String(Number(d.dm)||0),[["0","None"],["1","Left side"],["-1","Right side"]])}`}</div>\n      ${e||"glass"===d.ty||"function"!=typeof dwWallColHTML?"":dwWallColHTML(d)}\n      ${r.length?`<div class="dw-sec"><div class="dw-sh">In this wall</div><div class="dw-list">${r.map(d=>`<button type="button" class="dw-li" onclick="dwASelect('open',${jsArg(d.id)})"><b>${_dwEsc(d.tag||"")}</b><span>${_dwEsc("win"===d.k?"Window":"Door")} · ${dwFmtM(Number(d.wd)||0)} m</span></button>`).join("")}</div></div>`:""}\n      ${n?`<div class="dw-acts">${e?"":'<button type="button" class="btn btn-sm btn-secondary" onclick="dwAOpenAdd(\'door\')">+ Door</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwAOpenAdd(\'win\')">+ Window</button>'}\n        <button type="button" class="btn btn-sm btn-secondary" onclick="dwAWallSplit()">✂ Split</button>${l}</div>`:""}</div>`}if("open"===e){const t=a.O.get(d.id),e="win"===d.k,w=e?DW_WIN_ST:DW_DOOR_ST,r=e?DW_WIN_W:DW_DOOR_W,c=t?(t.s0-t.r.cs)/s:0,p=t?(t.r.ce-t.s1)/s:0,h=t?dwOpenRooms(o,t):{l:null,r:null},u=d.acs?o.items.find(t=>t.id===d.acs):null,m=Number(d.ht)>0?d.ht:e?1.2:2.1;return`<div class="dw-ph"><span class="dw-wsw ${e?"glass":"door"}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(d.tag||"")}" ${n?"onchange=\"dwASet('tag',this.value)\"":"disabled"} aria-label="Mark"><span>${_dwEsc((w[d.st]||{}).lb||"")} ${e?"window":"door"} · ${dwFmtM(Number(d.wd)||0)} × ${dwFmtM(m)} m</span></div>${i}</div>\n    <div class="dw-pb">${t&&!t.ok?'<div class="dw-warn">It does not fit: it runs into a corner, a joining wall or another opening.</div>':""}\n    <div class="dw-sec">${_dwAChips("k",e?"win":"door",[["door","Door"],["win","Window"]])}${_dwAChips("st",d.st,Object.keys(w).map(d=>[d,w[d].lb]))}\n      <div class="dw-sh" style="margin-top:10px">Width</div>${_dwAChips("wd",Number(d.wd),r.map(d=>[d,dwFmtM(d)]))}\n      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Width (m)",_dwAInp("wd",d.wd,"number"))}${_dwFld("Height (m)",_dwAInp("ht",m,"number"))}\n      ${e?_dwFld("Sill (m)",_dwAInp("sill",null!=d.sill?d.sill:.9,"number")):_dwFld("Fire rating",_dwASel("fr",d.fr||"",DW_FIRE))}</div></div>\n    <div class="dw-sec"><div class="dw-sh">Position</div><div class="dw-grid2">${_dwFld("From the start corner (m)",_dwAInp("g1",dwRound(c,3),"number"))}${_dwFld("To the end corner (m)",_dwAInp("g2",dwRound(p,3),"number"))}</div>\n      ${e?"":'<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip(\'hg\')">⇄ Hinge side</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip(\'sw\')">⇅ Opens the other way</button></div>'}\n      ${h.l||h.r?`<div class="dw-note">Between: ${_dwEsc([h.l,h.r].map(d=>d?dwRoomLabel(d):"outside").join(" / "))}</div>`:""}</div>\n    ${e?"":`<div class="dw-sec"><div class="dw-sh">Access control</div>${u?`<div class="dw-asset"><div><b>${_dwEsc(u.tag||"")}</b> · door set<div class="dw-note">${_dwEsc(Object.entries(dwDoorBom(u)).map(([d,t])=>DW_KINDS[d].lb+(t>1?" ×"+t:"")).join(", "))}</div></div>\n        <div class="dw-asset-b"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsOpen()">Open</button>${n?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsRemove()">Remove</button>':""}</div></div>`:n?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsMake()">🔒 Make it access-controlled</button><div class="dw-note">Adds a door set on this door — reader, lock, exit button and door contact — that moves with it.</div>':'<div class="dw-note">Not access-controlled.</div>'}</div>`}\n    ${n?`<div class="dw-acts">${l}</div>`:""}</div>`}if("room"===e){const t=dwRoomInfo(o).get(d.id)||{},e=!!t.face&&!t.dup,s=dwRoomRows(o).find(t=>t.r.id===d.id)||{};return`<div class="dw-ph"><span class="dw-wsw room" style="--c:${d.c||"#FFFFFF"}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(d.nm||"")}" ${n?"onchange=\"dwASet('nm',this.value)\"":"disabled"} aria-label="Room name"><span>${_dwEsc(d.no||"")}${e?" · "+dwFmtM(t.area)+" m²":""}</span></div>${i}</div>\n    <div class="dw-pb">${e?"":`<div class="dw-warn">${t.dup?"Two room tags are in one space — delete one or move it into its own room.":t.wall?"The tag is inside a wall — drag it into the room.":"This space is not closed: close the walls, or draw a room separator across the gap."}</div>`}\n    <div class="dw-sec">${_dwAChips("nm",d.nm,DW_ROOM_NAMES.map(d=>[d,d]))}\n      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Number",_dwAInp("no",d.no))}${_dwFld("Ceiling height (m)",_dwAInp("h",d.h,"number",'placeholder="3.00"'))}</div>\n      <div class="dw-sh" style="margin-top:10px">Colour on the plan</div>${_dwAChips("c",d.c||"",[["","None","#FFFFFF"]].concat(DW_ROOM_COLS.map((d,t)=>[d,String(t+1),d])))}</div>\n    ${e?`<div class="dw-sec"><div class="dw-kv"><div><span>Area</span><b>${dwFmtM(t.area)} m²</b></div><div><span>Perimeter</span><b>${dwFmtM(t.perim)} m</b></div><div><span>Doors</span><b>${s.doors||0}</b></div><div><span>Devices</span><b>${s.devN||0}</b></div></div>${s.dev?`<div class="dw-note">${_dwEsc(s.dev)}</div>`:""}</div>`:""}\n    ${n?`<div class="dw-acts">${l}</div>`:""}</div>`}if("dim"===e){const t=dwDimGeom(d.a,d.b,Number(d.o)||0,d.ty||"al");return`<div class="dw-ph"><div class="dw-pht"><b>Dimension</b><span>${t?dwDimTxt(Math.abs(t.len)/s,o)+" "+(o.dimU||"mm"):""}</span></div>${i}</div>\n    <div class="dw-pb"><div class="dw-sec">${_dwAChips("ty",d.ty||"al",[["al","Aligned"],["h","Horizontal"],["v","Vertical"]])}\n      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Text instead of the value",_dwAInp("tx",d.tx,"text",'placeholder="e.g. EQ, VARIES"'))}</div></div>\n    ${n?`<div class="dw-acts">${l}</div>`:""}</div>`}if("grid"===e)return`<div class="dw-ph"><div class="dw-pht"><b>Grid line ${_dwEsc(d.lb||"")}</b><span>${dwFmtM(Math.hypot(d.b[0]-d.a[0],d.b[1]-d.a[1])/s)} m</span></div>${i}</div>\n    <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">${_dwFld("Label",_dwAInp("lb",d.lb))}${_dwFld("Bubbles",_dwASel("bb",d.bb||"ab",[["ab","Both ends"],["a","Start only"],["b","End only"]]))}</div></div>\n    ${n?`<div class="dw-acts">${l}</div>`:""}</div>`;if("col"===e)return`<div class="dw-ph"><div class="dw-pht"><b>Column</b><span>${"c"===d.sh?"Ø "+Math.round(100*(Number(d.w)||.4)):Math.round(100*(Number(d.w)||.4))+" × "+Math.round(100*(Number(d.dp)||.4))} cm</span></div>${i}</div>\n    <div class="dw-pb"><div class="dw-sec">${_dwAChips("sh","c"===d.sh?"c":"r",[["r","Rectangular"],["c","Round"]])}\n      <div class="dw-grid2" style="margin-top:8px">${_dwFld("c"===d.sh?"Diameter (cm)":"Width (cm)",_dwAInp("wcm",dwRound(100*(Number(d.w)||.4),1),"number"))}${"c"===d.sh?"":_dwFld("Depth (cm)",_dwAInp("dcm",dwRound(100*(Number(d.dp)||.4),1),"number"))}\n      ${"c"===d.sh?"":_dwFld("Rotation (°)",_dwAInp("a",Number(d.a)||0,"number"))}</div></div>\n    ${n?`<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>${l}</div>`:""}</div>`;if("fx"===e){const t=DW_FX[d.k]||{lb:"Object"},e=d.p||{},o="stair"===d.k||"stairU"===d.k;return`<div class="dw-ph">${dwAFxIcon(d.k,28)}<div class="dw-pht"><b>${_dwEsc(t.lb)}</b><span>${dwFmtM(Number(d.w)||t.w)} × ${dwFmtM(Number(d.dp)||t.dp)} m</span></div>${i}</div>\n    <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">${_dwFld("Width (m)",_dwAInp("w",d.w,"number"))}${_dwFld("Depth (m)",_dwAInp("dp",d.dp,"number"))}\n      ${_dwFld("Rotation (°)",_dwAInp("a",Number(d.a)||0,"number"))}\n      ${o?_dwFld("Treads",_dwAInp("p.n",e.n,"number",`placeholder="${Math.max(3,Math.round((Number(d.dp)||t.dp)/.28))}"`)):""}\n      ${"ramp"===d.k?_dwFld("Rise (m)",_dwAInp("p.rise",e.rise,"number",'placeholder="0.5"')):""}</div>\n      <div class="dw-tgs">${o?`<label class="dw-tg"><input type="checkbox" ${e.dn?"checked":""} ${n?"onchange=\"dwASet('p.dn',this.checked,2)\"":"disabled"}><span>Going down (DN)</span></label>`:""}\n      <label class="dw-tg"><input type="checkbox" ${d.fl?"checked":""} ${n?"onchange=\"dwASet('fl',this.checked,2)\"":"disabled"}><span>Mirror</span></label></div></div>\n    ${n?`<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>${l}</div>`:""}</div>`}return""}function dwAWallResize(d,t,e){const n=_dwE.d,o=2*dwArchModel(n).tol,s=Math.hypot(d.b[0]-d.a[0],d.b[1]-d.a[1])||1,a=Math.atan2(d.b[1]-d.a[1],d.b[0]-d.a[0]),i=null!=t?Math.max(5*o,t):s,l=null!=e?e*Math.PI/180:a,w=[d.a[0]+Math.cos(l)*i,d.a[1]+Math.sin(l)*i],r=[w[0]-d.b[0],w[1]-d.b[1]];if(null==e){const t=(n.walls||[]).filter(t=>t!==d&&"sep"!==t.ty&&(_dwANear(t.a,d.b,o)||_dwANear(t.b,d.b,o)));if(1===t.length){const d=t[0],e=Math.hypot(d.b[0]-d.a[0],d.b[1]-d.a[1])||1;if(Math.abs(((d.b[0]-d.a[0])*Math.cos(a)+(d.b[1]-d.a[1])*Math.sin(a))/e)<.2){return void _dwAWallShift(n,d,_dwAWallTies(n,d),r)}}}const c=d.b.slice();(n.walls||[]).forEach(t=>["a","b"].forEach(e=>{t!==d&&_dwANear(t[e],c,o)&&(t[e]=[dwRound(w[0],4),dwRound(w[1],4)])})),d.b=[dwRound(w[0],4),dwRound(w[1],4)]}function dwArchDelete(){const d=_dwE,t=d.d,e=d.sel.t,n=d.sel.id;if(dwEdBegin(),"wall"===e){(t.opens||[]).filter(d=>d.w===n).forEach(d=>{const e=d.acs&&t.items.find(t=>t.id===d.acs);e&&e.p&&delete e.p.host}),t.opens=(t.opens||[]).filter(d=>d.w!==n),t.walls=t.walls.filter(d=>d.id!==n)}else if("open"===e){const d=t.opens.find(d=>d.id===n),e=d&&d.acs&&t.items.find(t=>t.id===d.acs);e&&e.p&&delete e.p.host,t.opens=t.opens.filter(d=>d.id!==n)}else{const d={room:"rooms",dim:"dims",grid:"grids",col:"cols",fx:"fx"}[e];d&&(t[d]=(t[d]||[]).filter(d=>d.id!==n))}d.sel=null,dwEdChanged(),dwEdPanel(),dwEdHint("Deleted — Undo brings it back",2500)}function dwArchDup(){const d=_dwE,t=_dwSelObj(),e=d.sel.t;if(!t||"col"!==e&&"fx"!==e)return;dwEdBegin();const n=dwUpm(d.d)||1,o=dwClone(t),s="fx"===e&&DW_FX[t.k]||{};o.id=dwId("col"===e?"cl":"fx"),o.x=dwRound(Number(t.x)+(Number(t.w)||s.w||.5)*n+.3*n,4),("col"===e?d.d.cols:d.d.fx).push(o),d.sel={t:e,id:o.id},dwEdChanged(),dwEdPanel()}function dwArchLayersHTML(){const d=_dwE,t=d.d,e=d.view.arch=d.view.arch||{};if(!dwHasArch(t))return"";const n={walls:(t.walls||[]).filter(d=>"sep"!==d.ty).length,opens:(t.opens||[]).length,rooms:(t.rooms||[]).length,seps:(t.walls||[]).filter(d=>"sep"===d.ty).length,dims:(t.dims||[]).length+(t.walls||[]).filter(d=>Number(d.dm)).length,grid:(t.grids||[]).length,cols:(t.cols||[]).length,stairs:(t.fx||[]).filter(d=>"str"===(DW_FX[d.k]||{}).cat).length,san:(t.fx||[]).filter(d=>"san"===(DW_FX[d.k]||{}).cat).length,furn:(t.fx||[]).filter(d=>"furn"===(DW_FX[d.k]||{}).cat).length};return`<div class="dw-sh">Building</div><div class="dw-tgs col">${DW_AVIEW.map(([d,t])=>`<label class="dw-tg"><input type="checkbox" ${!1!==e[d]?"checked":""} onchange="dwArchToggle('${d}')"><span>${t}${n[d]?`<em>${n[d]}</em>`:""}</span></label>`).join("")}</div>`}function dwArchSettingsHTML(d){const opt=(d,t,e)=>`<option value="${d}" ${String(d)===String(t)?"selected":""}>${e}</option>`;return`<div class="dw-sh" style="margin-top:12px">Building</div>\n    <div class="dw-2"><div><label class="dw-lbl">Walls cut by the plan</label><select id="dwSWf">${opt("hatch",d.wallFill||"hatch","Hatched")}${opt("solid",d.wallFill,"Solid grey")}${opt("none",d.wallFill,"Outline only")}</select></div>\n      <div><label class="dw-lbl">Building lines</label><select id="dwSTone">${opt("full",d.archTone||"full","Black")}${opt("half",d.archTone,"Grey — ELV stands out")}</select></div></div>\n    <div class="dw-2"><div><label class="dw-lbl">Dimensions in</label><select id="dwSDimU">${opt("mm",d.dimU||"mm","Millimetres (ISO 129)")}${opt("cm",d.dimU,"Centimetres")}${opt("m",d.dimU,"Metres")}</select></div><div></div></div>`}function dwArchSettingsApply(d){const t=_dwVal("dwSWf"),e=_dwVal("dwSTone"),n=_dwVal("dwSDimU");t&&("hatch"===t?delete d.wallFill:d.wallFill=t),e&&("full"===e?delete d.archTone:d.archTone=e),n&&("mm"===n?delete d.dimU:d.dimU=n)}window.dwAWallBy=function(d){const t=_dwE,e=t&&t.tmp;if(!e||"wall"!==e.kind||!e.pts.length)return;const n=parseFloat(String(_dwVal("dwALen")).replace(",","."));if(!(n>0)){toast("Type the wall's length in metres");const d=document.getElementById("dwALen");return void(d&&d.focus())}let o=d;if(null==o){const d=parseFloat(String(_dwVal("dwAAng")).replace(",","."));o=isFinite(d)?d:e.lastAng||0}const s=dwUpm(t.d)||1,a=o*Math.PI/180,i=[e.pts[e.pts.length-2],e.pts[e.pts.length-1]];dwAWallSeg(i,[i[0]+Math.cos(a)*n*s,i[1]+Math.sin(a)*n*s]),e.lastAng=o,dwEdModeHint(),setTimeout(()=>{const d=document.getElementById("dwALen");d&&d.focus()},30)},window.dwAWallClose=function(){const d=_dwE,t=d&&d.tmp;if(!t||"wall"!==t.kind||t.ids.length<2)return;const e=[t.pts[t.pts.length-2],t.pts[t.pts.length-1]],n=[t.pts[0],t.pts[1]];Math.hypot(n[0]-e[0],n[1]-e[1])>.005*(dwUpm(d.d)||1)&&dwAWallSeg(e,n),dwArchFinish()},window.dwAWallShape=function(d,t){const e=_dwE;e&&(e.wt.shape="rect"===d?"rect":"line",e.tmp=null,t||"wall"!==e.mode?dwSetMode("wall"):(dwEdRenderTmp(),dwEdModeHint(),dwEdPanel()))},window.dwAWallRectBy=function(){const d=_dwE,t=d&&d.tmp;if(!t||"wrect"!==t.kind)return;const e=parseFloat(String(_dwVal("dwAW")).replace(",",".")),n=parseFloat(String(_dwVal("dwAH")).replace(",","."));if(!(e&&n&&isFinite(e)&&isFinite(n)))return toast("Type the width and the depth in metres (a minus goes left or down)");const o=dwUpm(d.d)||1;dwAWallRect([t.pts[0],t.pts[1]],[t.pts[0]+e*o,t.pts[1]+n*o])},window.dwAWt=function(d,t,e){const n=_dwE;if(n){if("ty"===d)n.wt.ty=t,DW_WALL[t]&&DW_WALL[t].t&&(n.wt.t=DW_WALL[t].t);else if("tcm"===d){const d=parseFloat(String(t).replace(",","."));d>0&&(n.wt.t=dwRound(d/100,4))}else if("h"===d){const d=parseFloat(String(t).replace(",","."));d>0&&(n.wt.h=d)}else"shape"===d?(n.wt.shape=t,n.tmp=null,dwEdRenderTmp()):n.wt[d]=e?parseFloat(t):t;dwEdPanel(),dwEdModeHint()}},window.dwAOt=function(d,t,e){const n=_dwE;if(!n||!n.ot[n.mode])return;const o=n.ot[n.mode];if("wd"===d||"sill"===d||e){const e=parseFloat(String(t).replace(",","."));isFinite(e)&&e>=0&&(o[d]=e)}else o[d]=t;if("st"===d){const d="win"===n.mode?DW_WIN_ST:DW_DOOR_ST;d[t]&&(o.wd=d[t].w)}dwEdPanel(),dwEdModeHint()},window.dwARt=function(d,t){const e=_dwE;e&&(e.rt[d]=String(t||"").trim()||"Room",dwEdPanel())},window.dwAObjCat=function(d){const t=_dwE;t&&(t.objCat=d,"col"===d||DW_FX[t.objK]&&DW_FX[t.objK].cat===d||(t.objK=Object.keys(DW_FX).find(t=>DW_FX[t].cat===d)),dwEdPanel(),dwEdModeHint())},window.dwAObjPick=function(d){const t=_dwE;t&&DW_FX[d]&&(t.objK=d,t.objCat=DW_FX[d].cat,"obj"!==t.mode&&(t.mode="obj",dwEdTools()),dwEdPanel(),dwEdModeHint())},window.dwACol=function(d,t){const e=_dwE;if(e){if("sh"===d)e.colSz.sh=t,"c"===t&&(e.colSz.w=.4,e.colSz.dp=.4);else if("sz"===d){const d=String(t).split("x").map(Number);e.colSz.w=d[0]||.4,e.colSz.dp=d[1]||d[0]||.4}dwEdPanel(),dwEdModeHint()}},window.dwASelect=function(d,t){const e=_dwE;e&&(e.sel={t:d,id:t},"select"!==e.mode&&(e.mode="select",dwEdTools()),dwEdRenderSel(),dwEdPanel())},window.dwASet=function(d,t,e){const n=_dwE,o=_dwSelObj();if(!n||!o||!n.canEdit)return;const s=n.sel.t,a=n.d,i=dwUpm(a)||1;let l=t;if(1===e){if(l=parseFloat(String(t).replace(",",".")),!isFinite(l))return void dwEdPanel()}else 2===e?l=!!t:"string"==typeof t&&(l=t.trim());dwEdBegin();if("wall"===s)if("ty"===d)o.ty=l,"sep"===l?(o.t=0,delete o.j,delete o.h,delete o.dm,a.opens=(a.opens||[]).filter(d=>d.w!==o.id)):(o.t=DW_WALL[l].t,Number(o.h)>0||(o.h=3));else if("tcm"===d)l>0&&(o.t=dwRound(l/100,4));else if("h"===d)l>0&&(o.h=l);else if("j"===d)"c"===l?delete o.j:o.j=l;else if("dm"===d){const d=Number(l)||0;d?o.dm=d:delete o.dm}else"len"!==d&&"ang"!==d||dwAWallResize(o,"len"===d?l*i:null,"ang"===d?l:null);else if("open"===s){const t=dwArchModel(a).O.get(o.id);if("k"===d)o.k=l,o.st="win"===l?"fixed":"single","win"===l?(o.sill=.9,o.ht=1.2,delete o.sw,delete o.hg,delete o.fr):(o.ht=2.1,o.sw=1,delete o.sill),o.tag=dwANextTag(l);else if("st"===d)o.st=l;else if("wd"===d){const d=(d=>{const t=parseFloat(String(d).replace(",","."));return isFinite(t)?t:null})(l);if(d>0&&t){const e=dwAOpenFit(t.r,t.at,d*i,o.id);null==e?toast(`A ${dwFmtM(d)} m opening does not fit here`):(o.wd=d,o.at=dwRound(e,4))}}else if("g1"===d||"g2"===d){if(t&&l>=0){const e=t.s1-t.s0,n="g1"===d?t.r.cs+l*i+e/2:t.r.ce-l*i-e/2,s=dwAOpenFit(t.r,n,e,o.id);null==s||Math.abs(s-n)>5e-4*i?toast("It does not fit there"):o.at=dwRound(n,4)}}else"ht"===d||"sill"===d?l>=0&&(o[d]=l):"fr"===d?l?o.fr=l:delete o.fr:"tag"===d&&(o.tag=l,l&&a.opens.some(d=>d!==o&&d.tag===l)&&toast("⚠ Another door or window already has this mark"))}else if("room"===s)"h"===d?l>0?o.h=l:delete o.h:"c"===d?l?o.c=l:delete o.c:o[d]=l;else if("dim"===s){if("tx"===d)l?o.tx=l:delete o.tx;else if("ty"===d){const d=dwDimGeom(o.a,o.b,Number(o.o)||0,o.ty||"al");o.ty=l;const t=dwDimGeom(o.a,o.b,0,l);if(d&&t){const e=[(d.p1[0]+d.p2[0])/2,(d.p1[1]+d.p2[1])/2];o.o=dwRound((e[0]-o.a[0])*t.n[0]+(e[1]-o.a[1])*t.n[1],4)}}}else if("grid"===s)o[d]=l;else if("col"===s)"wcm"===d?l>0&&(o.w=dwRound(l/100,4),"c"===o.sh&&(o.dp=o.w)):"dcm"===d?l>0&&(o.dp=dwRound(l/100,4)):"sh"===d?"c"===l?(o.sh="c",o.dp=o.w):delete o.sh:"a"===d&&(o.a=_dwSnapAng(l,0));else if("fx"===s)if("w"===d||"dp"===d)l>0&&(o[d]=l);else if("a"===d)o.a=_dwSnapAng(l,0);else if("fl"===d)l?o.fl=!0:delete o.fl;else if(0===d.indexOf("p.")){o.p=o.p||{};const t=d.slice(2);""!==l&&null!==l&&!1!==l&&(1!==e||l>0)?o.p[t]=l:delete o.p[t],Object.keys(o.p).length||delete o.p}dwEdChanged(),dwEdPanel()},window.dwAFlip=function(d){const t=_dwE,e=_dwSelObj();t&&e&&"open"===t.sel.t&&(dwEdBegin(),"hg"===d?"b"===e.hg?delete e.hg:e.hg="b":e.sw=-1===Number(e.sw)?1:-1,dwEdChanged(),dwEdPanel())},window.dwAOpenAdd=function(d){const t=_dwE,e=_dwSelObj();if(!t||!e||"wall"!==t.sel.t)return;const n=dwArchModel(t.d).W.get(e.id);if(!n)return;const o=t.ot[d],s=dwUpm(t.d)||1,a=dwAOpenFit(n,(n.cs+n.ce)/2,o.wd*s,null);if(null==a)return toast(`There is no room for a ${dwFmtM(o.wd)} m ${"win"===d?"window":"door"} on this wall`);dwEdBegin();const i={id:dwId("o"),w:e.id,at:dwRound(a,4),k:d,st:o.st,wd:o.wd,tag:dwANextTag(d)};"win"===d?(i.sill=null!=o.sill?o.sill:.9,i.ht=1.2):(i.ht=2.1,i.sw=1),t.d.opens.push(i),t.sel={t:"open",id:i.id},dwEdChanged(),dwEdPanel()},window.dwAWallSplit=function(){const d=_dwE,t=_dwSelObj();if(!d||!t||"wall"!==d.sel.t)return;if(!(Math.hypot(t.b[0]-t.a[0],t.b[1]-t.a[1])>.1*(dwUpm(d.d)||1)))return toast("This wall is too short to split");dwEdBegin();const e=[dwRound((t.a[0]+t.b[0])/2,4),dwRound((t.a[1]+t.b[1])/2,4)],n=dwClone(t);n.id=dwId("w"),n.a=e.slice(),t.b=e.slice();const o=Math.hypot(e[0]-t.a[0],e[1]-t.a[1]);(d.d.opens||[]).forEach(d=>{d.w===t.id&&Number(d.at)>o&&(d.w=n.id,d.at=dwRound(Number(d.at)-o,4))}),d.d.walls.push(n),dwEdChanged(),dwEdPanel(),dwEdHint("Split in two at the middle — drag a corner to move the split",3e3)},window.dwAAcsMake=function(){const d=_dwE,t=_dwSelObj();if(!d||!t||"open"!==d.sel.t||"win"===t.k||t.acs)return;const e=dwArchModel(d.d).O.get(t.id),n=e?dwOpenRooms(d.d,e):{},o=-1===Number(t.sw)?n.r:n.l;dwEdBegin();const s={id:dwId("i"),k:"acs_door",x:0,y:0,a:0,tag:dwNextTag("acs_door",d.d),p:Object.assign(dwDefaultProps("acs_door"),{host:t.id})};o&&o.nm&&(s.p.dname=o.nm),d.d.items.push(s),t.acs=s.id,dwArchSync(d.d),dwEdChanged(),dwEdPanel(),saveToast(`${s.tag}: door set on ${t.tag||"the door"} — reader, lock, exit button, door contact ✓`)},window.dwAAcsRemove=async function(){const d=_dwE,t=_dwSelObj();if(!d||!t||!t.acs)return;const e=d.d.items.find(d=>d.id===t.acs),n=await uiChoose(`${e?e.tag:"The door set"} on ${t.tag||"this door"}`,[{v:"del",label:"Delete the door set",danger:!0},{v:"keep",label:"Keep it as a separate door set"}],{title:"Access control"});n&&_dwE&&(dwEdBegin(),"del"===n?(d.d.items=d.d.items.filter(d=>d.id!==t.acs),d.d.cables.forEach(d=>{d.from===t.acs&&(d.from=""),d.to===t.acs&&(d.to="")})):e&&e.p&&delete e.p.host,delete t.acs,dwEdChanged(),dwEdPanel())},window.dwAAcsOpen=function(){const d=_dwE,t=_dwSelObj();d&&t&&t.acs&&("arch"===d.tb&&(d.tb=d.view.tb="elv",dwEdKeepView(),dwEdTools()),dwEdFocus(t.acs),dwEdModeHint())},window.dwArchMore=async function(){const d=_dwE;if(!d)return;const t=d.d,e=(t.walls||[]).filter(d=>"sep"!==d.ty).length,n=await uiChoose("Build — more tools",[{v:"grid",label:"⊕ Structural grid line"},{v:"gridgen",label:"⊞ Generate a structural grid…"},{v:"sep",label:"┅ Room separator (closes a room without a wall)"},e?{v:"autodim",label:"↔ Dimension the outside walls"}:null,{v:"measure",label:"↦ Measure"},e?{v:"3d",label:"◈ 3D view"}:null,dwHasArch(t)?{v:"sched",label:"☰ Rooms, doors and windows"}:null,{v:"layers",label:"▤ Layers & view"}].filter(Boolean),{title:dwTitleOf(t)});n&&_dwE&&("grid"===n?dwSetMode("grid"):"gridgen"===n?dwGridGenOpen():"sep"===n?(d.wt.ty="sep",d.wt.shape="line",dwSetMode("wall")):"autodim"===n?dwAAutoDim():"measure"===n?dwSetMode("measure"):"3d"===n?"function"==typeof dw3dOpen&&dw3dOpen():"sched"===n?dwArchSchedOpen():"layers"===n&&dwLayersOpen())},window.dwAAutoDim=function(){const d=_dwE;if(!d||!d.canEdit)return;const t=d.d,e=dwArchModel(t),n=e.u||1,o=[],outAt=d=>{const e=dwRegionAt(t,d[0],d[1]);return!e.face&&!e.wall};if(e.recs.forEach(d=>{let t=0,e=0;[.25,.5,.75].forEach(o=>{const s=d.cs+(d.ce-d.cs)*o;outAt(_dwaPt(d,s,d.L+.3*n))&&t++,outAt(_dwaPt(d,s,-d.R-.3*n))&&e++}),t>=2&&0===e?o.push([d.w,1]):e>=2&&0===t&&o.push([d.w,-1])}),!o.length)return toast("No outside walls found — close the building's outline first");dwEdBegin();const s=o.every(([d,t])=>Number(d.dm)===t);o.forEach(([d,t])=>{s?delete d.dm:d.dm=t}),dwEdChanged(),dwEdPanel(),saveToast(s?"Outside dimensions removed":`${o.length} outside wall${1===o.length?"":"s"} dimensioned — openings and overall lengths ✓`)},window.dwGridGenOpen=function(){const d=_dwE;if(!d||!d.canEdit)return;const t=d.d,e=dwUpm(t)||1,n=dwArchModel(t);let o=0,s=0;n.recs.length&&(o=1/0,s=1/0,n.recs.forEach(d=>[d.w.a,d.w.b].forEach(d=>{o=Math.min(o,d[0]),s=Math.min(s,d[1])})));const a=Math.max(.25,...n.recs.map(d=>d.T/e)),i=Math.max(1,Math.ceil(2*(20*dwWpm(t)/e+a))/2);dwSheet(`${dwSheetHead("Structural grid","Lines with bubbles: numbers across, letters up")}\n  <div class="dw-body">\n    <label class="dw-lbl">Spacings across (m) — one per bay</label><input id="dwGgX" value="6, 6, 6" placeholder="e.g. 6, 6, 4.5">\n    <label class="dw-lbl">Spacings up (m)</label><input id="dwGgY" value="5, 5" placeholder="e.g. 5, 5">\n    <div class="dw-2"><div><label class="dw-lbl">First line across at x (m)</label><input id="dwGgX0" type="number" step="any" value="${dwRound(o/e,3)}"></div>\n      <div><label class="dw-lbl">First line up at y (m)</label><input id="dwGgY0" type="number" step="any" value="${dwRound(s/e,3)}"></div></div>\n    <div class="dw-2"><div><label class="dw-lbl">Lines run past the last (m)</label><input id="dwGgE" type="number" step="any" value="${i}"></div>\n      <div><label class="dw-lbl">Labels</label><select id="dwGgL"><option value="nx">1, 2, 3 across · A, B, C up</option><option value="lx">A, B, C across · 1, 2, 3 up</option></select></div></div>\n    ${(t.grids||[]).length?`<label class="dw-chk"><input type="checkbox" id="dwGgR" checked> Replace the ${t.grids.length} grid line${1===t.grids.length?"":"s"} already drawn</label>`:""}\n  </div>\n  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button><button class="btn btn-primary" onclick="dwGridGenGo()">Draw the grid</button></div>`,{sticky:!0})},window.dwGridGenGo=function(){const d=_dwE;if(!d)return;const t=dwUpm(d.d)||1,list=d=>_dwVal(d).split(/[,;\s]+/).map(d=>parseFloat(d.replace(",","."))).filter(d=>d>0),e=list("dwGgX"),n=list("dwGgY");if(!e.length&&!n.length)return toast("Type at least one spacing");if(e.length+n.length>60)return toast("That is more than 60 lines — check the spacings");const o=(parseFloat(_dwVal("dwGgX0"))||0)*t,s=(parseFloat(_dwVal("dwGgY0"))||0)*t,a=Math.max(0,parseFloat(_dwVal("dwGgE"))||0)*t,i=[o],l=[s];e.forEach(d=>i.push(i[i.length-1]+d*t)),n.forEach(d=>l.push(l[l.length-1]+d*t));const w="lx"===_dwVal("dwGgL"),r="ABCDEFGHJKLMNPQRSTUVWXYZ",let_=d=>d<24?r[d]:r[Math.floor(d/24)-1]+r[d%24];dwEdBegin(),_dwChk("dwGgR")&&(d.d.grids=[]);const c=l[0]-a,p=l[l.length-1]+a,h=i[0]-a,u=i[i.length-1]+a;i.forEach((t,e)=>d.d.grids.push({id:dwId("g"),a:[dwRound(t,4),dwRound(c,4)],b:[dwRound(t,4),dwRound(p,4)],lb:w?let_(e):String(e+1),bb:"ab"})),l.forEach((t,e)=>d.d.grids.push({id:dwId("g"),a:[dwRound(h,4),dwRound(t,4)],b:[dwRound(u,4),dwRound(t,4)],lb:w?String(e+1):let_(e),bb:"ab"})),dwSheetClose(),dwEdChanged(),dwEdFit(),dwEdApplyView(),saveToast(`${i.length+l.length} grid lines drawn — columns snap to the crossings ✓`)},window.dwArchSchedOpen=function(){const d=_dwE;if(!d)return;const t=d.d,e=dwRoomRows(t),n=dwOpenRows(t,"door"),o=dwOpenRows(t,"win"),s=dwWallQty(t),a=e.reduce((d,t)=>d+(t.area||0),0);dwSheet(`${dwSheetHead("Rooms, doors and windows",`${e.length} room${1===e.length?"":"s"} · ${dwFmtM(a)} m² net`)}\n  <div class="dw-body">\n    ${e.length?`<div class="dw-sh">Rooms</div><div class="dw-list">${e.map(d=>`<button type="button" class="dw-li" onclick="dwSheetClose();dwAFocus('room',${jsArg(d.r.id)})"><b>${_dwEsc(d.r.no||"")}</b><span>${_dwEsc(d.r.nm||"")}${d.dev?" · "+_dwEsc(d.dev):""}</span><em>${null!=d.area?dwFmtM(d.area)+" m²":"not closed"}</em></button>`).join("")}</div>`:""}\n    ${n.length?`<div class="dw-sh" style="margin-top:12px">Doors</div><div class="dw-list">${n.map(d=>`<button type="button" class="dw-li" onclick="dwSheetClose();dwAFocus('open',${jsArg(d.o.id)})"><b>${_dwEsc(d.tag)}</b><span>${_dwEsc([d.st,d.rooms,d.acs?"🔒 "+d.acs:""].filter(Boolean).join(" · "))}</span><em>${Math.round(1e3*d.wd)} × ${Math.round(1e3*d.ht)}</em></button>`).join("")}</div>`:""}\n    ${o.length?`<div class="dw-sh" style="margin-top:12px">Windows</div><div class="dw-list">${o.map(d=>`<button type="button" class="dw-li" onclick="dwSheetClose();dwAFocus('open',${jsArg(d.o.id)})"><b>${_dwEsc(d.tag)}</b><span>${_dwEsc([d.st,d.rooms].filter(Boolean).join(" · "))}</span><em>${Math.round(1e3*d.wd)} × ${Math.round(1e3*d.ht)}</em></button>`).join("")}</div>`:""}\n    ${s.length?`<div class="dw-sh" style="margin-top:12px">Walls</div><table class="dw-tbl"><thead><tr><th>Type</th><th>mm</th><th>Length</th><th>Net area</th></tr></thead><tbody>${s.map(d=>`<tr><td>${_dwEsc(DW_WALL[d.ty].lb)}</td><td>${Math.round(1e3*d.t)}</td><td>${dwFmtM(d.len)} m</td><td>${dwFmtM(d.net)} m²</td></tr>`).join("")}</tbody></table>`:""}\n    ${e.length||n.length||o.length||s.length?"":'<div class="dw-note">Nothing drawn yet.</div>'}\n  </div>`,{wide:!0})},window.dwAFocus=function(d,t){const e=_dwE;if(!e)return;"arch"!==e.tb&&e.canEdit&&(e.tb=e.view.tb="arch",dwEdKeepView()),e.sel={t:d,id:t},e.mode="select",dwEdTools();const n=_dwSelObj();if(!n)return;dwEdPanel();let o=[Number(n.x),Number(n.y)];if("open"===d){const d=dwArchModel(e.d).O.get(t);d&&(o=_dwaPt(d.r,(d.s0+d.s1)/2,0))}const[s,a]=dwEdSize(),i=dwOrigin(e.d);isFinite(o[0])&&isFinite(o[1])&&(e.tx=s/2-e.s*(o[0]-i[0]),e.ty=a/2+e.s*(o[1]-i[1])),dwEdRenderContent(),dwEdApplyView()},window.dwArchToggle=function(d){const t=_dwE;if(!t)return;const e=t.view.arch=t.view.arch||{};e[d]=!1===e[d],dwEdKeepView(),dwEdRenderContent()},Object.assign(window,{dwBuildInit,dwArchToolsHTML,dwArchSwitchHTML,dwArchRender,dwArchTmpSVG,dwArchModeHint,dwArchTap,dwArchFinish,dwArchUndoPoint,dwArchHit,dwArchHitTest,dwArchHandles,dwArchSelSVG,dwArchDragStart,dwArchDragTo,dwArchHandleStart,dwArchHandleTo,dwArchDragEnd,dwArchPanelHTML,dwArchPropsHTML,dwArchDelete,dwArchDup,dwArchLayersHTML,dwArchSettingsHTML,dwArchSettingsApply,dwArchIsSel,dwArchOwnsTmp,dwArchWantsHover,dwASnap,dwAPick,dwDimGeom,dwAOpenFit,dwAFaceNear,dwAIcon,dwAFxIcon});
+// Girêk — ELV Drawings (v293) · Build tools
+// ═══════════════════════════════════════════════════════════════════════════
+//  THE BUILD TOOLS
+//  The editor's second tool bar draws the building itself: walls (typed to
+//  length and angle, tapped corner to corner, or a whole rectangle at once),
+//  doors and windows that sit in their wall, rooms found by a tap inside,
+//  dimensions, the structural grid, columns, stairs, lifts, sanitary fixtures
+//  and furniture.
+//
+//  Every tool snaps — to wall ends and corners, midpoints, grid crossings,
+//  wall faces and the vertices of an AutoCAD background — and squares to
+//  0° / 45° / 90°, so a building drawn with a thumb on a phone still closes
+//  exactly. Lengths can always be typed instead.
+//
+//  ELV and Build share one drawing, one undo history and one Save. In ELV the
+//  building is a background that cannot be knocked by accident; in Build the
+//  devices are.
+// ═══════════════════════════════════════════════════════════════════════════
+const DW_AMODES = new Set(["wall", "door", "win", "room", "dim", "grid", "obj"]);
+const DW_ASEL = new Set(["wall", "open", "room", "dim", "grid", "col", "fx"]);
+const DW_ATMP = new Set(["wall", "wrect", "dim", "grid"]);
+const DW_AVIEW = [["walls", "Walls"], ["opens", "Doors & windows"], ["otag", "Door & window marks"], ["rooms", "Room names & areas"], ["rfill", "Room colours"],
+  ["seps", "Room separators"], ["dims", "Dimensions"], ["grid", "Structural grid"], ["cols", "Columns"], ["stairs", "Stairs & lifts"], ["san", "Sanitary"], ["furn", "Furniture"]];
+// Tool icons, drawn in the current text colour.
+const _DWI = {
+  build:'<path d="M3 20h18M5 20V9l7-5 7 5v11M10 20v-5h4v5"/>',
+  elv:'<rect x="2.5" y="8" width="12" height="8" rx="1.5"/><path d="M14.5 11l6-3v8l-6-3"/>',
+  select:'<path d="M6 3l12.5 8.6-5.4 1.2L10.2 18z" fill="currentColor" stroke="none"/>',
+  wall:'<rect x="2.5" y="8.5" width="19" height="7"/><path d="M5.5 15.5l4-7M10.5 15.5l4-7M15.5 15.5l4-7"/>',
+  door:'<path d="M2.5 20h5M16.5 20h5M7.5 20V6.5"/><path d="M7.5 6.5a13.5 13.5 0 0 1 13.5 13.5" stroke-dasharray="2.2 1.8"/>',
+  win:'<rect x="2.5" y="8.5" width="19" height="7"/><path d="M2.5 12h19"/>',
+  room:'<path d="M4 4h16v16H4z"/><path d="M4 12h6" /><text x="14.5" y="16.5" font-size="7.5" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">m²</text>',
+  dim:'<path d="M3 7v10M21 7v10M3 12h18M5.5 13.8l-1-3.6M19.5 13.8l-1-3.6"/>',
+  obj:'<path d="M3 20.5V16h4.5v-4.5H12V7h4.5V2.5H21"/>',
+  more:'<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
+  grid:'<circle cx="6" cy="6" r="3.2"/><path d="M6 9.2V21M9.2 6H21" stroke-dasharray="3 2"/>',
+  cube:'<path d="M12 2.8l8 4.4v9.6L12 21.2l-8-4.4V7.2z"/><path d="M12 12l8-4.8M12 12v9.2M12 12L4 7.2"/>'};
+function dwAIcon(k, px){ return `<svg viewBox="0 0 24 24" width="${px || 22}" height="${px || 22}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_DWI[k] || ""}</svg>`; }
+function dwArchIsSel(t){ return DW_ASEL.has(t); }
+
+// ── Setting up an editor session ─────────────────────────────────────────────
+function dwBuildInit(E){
+  const d = E.d;
+  E.wt = {ty:"ext", t:DW_WALL.ext.t, j:"c", shape:"line", h:3};
+  E.ot = {door:{st:"single", wd:0.9}, win:{st:"fixed", wd:1.2, sill:0.9}};
+  E.rt = {nm:"Office"};
+  E.dimTy = "al";
+  E.objCat = "str"; E.objK = "stair";
+  E.colSz = {w:0.4, dp:0.4, sh:"r"};
+  E.view.arch = E.view.arch || {};
+  // a new, empty sheet with no plan behind it starts with the building
+  if(!E.view.tb) E.view.tb = !d.bg && !(d.items || []).length && !(d.walls || []).length ? "arch" : "elv";
+  E.tb = E.canEdit ? E.view.tb : "elv";
+  if(E.tb === "cad"){ E.mode = "cselect"; E.cs = []; E.ct = null; }   // v299: reopens on the CAD bar's pick
+}
+window.dwTbSwitch = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  E.tb = E.view.tb = E.tb === "arch" ? "elv" : "arch";
+  E.tmp = null; E.sel = null; E.mode = "select"; E.cs = []; E.ct = null; E.cbox = false;
+  dwEdKeepView();
+  dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint(); dwEdPanel();
+  if(E.tb === "arch" && !dwUpm(E.d)) dwEdHint(`<span>Drawing the building needs a scale — calibrate it first.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 6000);
+};
+// The Build tool bar.
+function dwArchToolsHTML(){
+  const E = _dwE, T = [["select", "Select"], ["wall", "Wall"], ["door", "Door"], ["win", "Window"], ["room", "Room"], ["dim", "Dims"], ["obj", "Object"], ["more", "More"]];
+  return `<button type="button" class="dw-tb sw" onclick="dwTbSwitch()" title="Back to the ELV design"><span>${dwAIcon("elv")}</span><b>ELV</b></button>` + (typeof dwCadSwitchHTML === "function" ? dwCadSwitchHTML() : "") +
+    T.map(([m, lb]) => `<button type="button" class="dw-tb${E.mode === m || (m === "more" && E.mode === "grid") ? " on" : ""}" onclick="dwSetMode('${m}')"><span>${dwAIcon(m === "obj" ? "obj" : m)}</span><b>${lb}</b></button>`).join("");
+}
+function dwArchSwitchHTML(){ return `<button type="button" class="dw-tb sw" onclick="dwTbSwitch()" title="Draw the building: walls, doors, windows, rooms"><span>${dwAIcon("build")}</span><b>Build</b></button>`; }
+
+// ── Drawing the building on screen ───────────────────────────────────────────
+// Rebuilt only when something it shows has changed: panning costs nothing.
+// Room names, marks and dimension figures stay readable on a phone when the
+// plan is zoomed out (coarse steps, like the ELV labels; never on paper).
+function dwArchTxtBoost(){
+  const E = _dwE, px = E.s * dwTxtH(E.d);
+  if(!(px > 0) || px >= 8) return 1;
+  return [1.5, 2, 3, 4, 6, 8, 12, 16, 24, 32].find(x => x * px >= 8) || 32;
+}
+function dwArchRender(force){
+  const E = _dwE; if(!E || !E.els || !E.els.arch) return;
+  const d = E.d, wpm = dwWpm(d);
+  const hatch = (d.wallFill || "hatch") === "hatch" && 1.6 * wpm * E.s >= 3;
+  E.archTb = dwArchTxtBoost();
+  const key = dwArchModel(d).key + "|" + JSON.stringify([d.rooms, d.dims, d.grids, d.cols, d.fx, d.archTone, d.wallFill, d.dimU, d.txt, wpm, hatch, E.archTb, E.s * dwTxtH(d) >= 4, E.view.arch]);
+  if(force || key !== E._archKey){
+    E._archKey = key;
+    const o = dwOrigin(d);
+    E.els.arch.innerHTML = dwHasArch(d) ? dwArchPrims(d, {view:E.view, hatch, screen:true, tb:E.archTb, dimTxt:E.s * dwTxtH(d) >= 4}).map(P => _dwPrimSVG(P, o, 2.6)).join("") : "";
+  }
+  const b3 = document.getElementById("dw3dBtn");
+  if(b3) b3.style.display = (d.walls || []).some(w => w.ty !== "sep") ? "" : "none";
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  SNAPPING
+// ════════════════════════════════════════════════════════════════════════════
+// Points worth landing on, cached until the building changes.
+function dwASnapPts(skip){
+  const E = _dwE, d = E.d, m = dwArchModel(d);
+  const key = m.key + "|" + JSON.stringify([d.grids, d.cols]);
+  if(!skip && E._snapKey === key) return E._snapPts;
+  const P = [], sk = skip || null;
+  m.recs.forEach(r => {
+    if(sk && sk.has(r.id)) return;
+    P.push([r.w.a[0], r.w.a[1], "end"], [r.w.b[0], r.w.b[1], "end"], [(r.w.a[0] + r.w.b[0]) / 2, (r.w.a[1] + r.w.b[1]) / 2, "mid"]);
+    r.edges.forEach(ed => [ed.ia, ed.ib].forEach(i => { P.push([i.lc[0], i.lc[1], "end"], [i.rc[0], i.rc[1], "end"], [i.n.x, i.n.y, "end"]); }));
+  });
+  (d.walls || []).forEach(w => { if(w.ty === "sep" && !(sk && sk.has(w.id))) P.push([w.a[0], w.a[1], "end"], [w.b[0], w.b[1], "end"]); });
+  m.O.forEach(oi => { if(sk && sk.has(oi.r.id)) return; const c = _dwaPt(oi.r, (oi.s0 + oi.s1) / 2, (oi.r.L - oi.r.R) / 2); P.push([c[0], c[1], "mid"]); });
+  const G = (d.grids || []).filter(g => g.a && g.b);
+  G.forEach(g => { P.push([g.a[0], g.a[1], "end"], [g.b[0], g.b[1], "end"]); });
+  for(let i = 0; i < G.length; i++) for(let j = i + 1; j < G.length; j++){
+    const a = G[i], b = G[j], rx = a.b[0] - a.a[0], ry = a.b[1] - a.a[1], sx = b.b[0] - b.a[0], sy = b.b[1] - b.a[1], den = rx * sy - ry * sx;
+    if(Math.abs(den) < 1e-12) continue;
+    const qx = b.a[0] - a.a[0], qy = b.a[1] - a.a[1], t = (qx * sy - qy * sx) / den, s = (qx * ry - qy * rx) / den;
+    if(t >= -0.01 && t <= 1.01 && s >= -0.01 && s <= 1.01) P.push([a.a[0] + rx * t, a.a[1] + ry * t, "int"]);
+  }
+  (d.cols || []).forEach(c => { if(!(sk && sk.has(c.id))) P.push([Number(c.x), Number(c.y), "cen"]); });
+  if(!skip){ E._snapKey = key; E._snapPts = P; }
+  return P;
+}
+// Background (DXF) vertices, in a grid of cells for quick lookups.
+function _dwABgIdx(){
+  const E = _dwE, bg = E.bg;
+  if(!bg || bg.kind !== "dxf") return null;
+  if(bg._snapIdx) return bg._snapIdx;
+  const e = bg.ext || {minX:0, minY:0, maxX:1, maxY:1}, span = Math.max(e.maxX - e.minX, e.maxY - e.minY) || 1;
+  const cell = span / 256, map = new Map(), ox = bg.o ? bg.o[0] : 0, oy = bg.o ? bg.o[1] : 0;
+  let n = 0;
+  bg.layers.forEach(L => L.polys.forEach(g => {
+    const p = g.p;
+    for(let i = 0; i < p.length && n < 400000; i += 2, n++){
+      const x = p[i] + ox, y = p[i + 1] + oy, k = Math.floor(x / cell) + "," + Math.floor(y / cell);
+      let a = map.get(k); if(!a){ a = []; map.set(k, a); } a.push(x, y);
+    }
+  }));
+  bg._snapIdx = {cell, map};
+  return bg._snapIdx;
+}
+// The best snap within `px` screen pixels: ends, crossings and centres first,
+// then midpoints, then a point on a wall face, then the background.
+function dwASnap(w, opt){
+  const E = _dwE, o = opt || {}, tol = (o.px || 14) / E.s, d = E.d;
+  let best = null, bd = Infinity;
+  const take = (x, y, k, bias) => { const dd = Math.hypot(x - w[0], y - w[1]); if(dd <= tol && dd - bias * tol < bd){ bd = dd - bias * tol; best = {p:[x, y], k}; } };
+  (o.pts || dwASnapPts()).forEach(([x, y, k]) => take(x, y, k, k === "mid" ? 0 : 0.35));
+  if(!best || best.k === "mid"){
+    // on a wall face — or the foot of the perpendicular from the last point
+    const m = dwArchModel(d);
+    m.recs.forEach(r => {
+      if(o.skip && o.skip.has(r.id)) return;
+      [r.L, -r.R].forEach(v => {
+        const t0 = Math.max(r.cs, r.ta), t1 = Math.min(r.ce, r.tb);
+        let t = _dwaTof(r, w);
+        if(o.from){ const tf = _dwaTof(r, o.from), pf = _dwaPt(r, tf, v); if(Math.hypot(pf[0] - w[0], pf[1] - w[1]) <= tol && tf > t0 && tf < t1){ take(pf[0], pf[1], "perp", 0.1); return; } }
+        if(t < t0 || t > t1) return;
+        const p = _dwaPt(r, t, v);
+        take(p[0], p[1], "face", -0.2);
+      });
+    });
+  }
+  if(!best && o.bg !== false){
+    const I = _dwABgIdx();
+    if(I){
+      const cx = Math.floor(w[0] / I.cell), cy = Math.floor(w[1] / I.cell), rr = Math.max(1, Math.ceil(tol / I.cell));
+      for(let i = -rr; i <= rr; i++) for(let j = -rr; j <= rr; j++){
+        const a = I.map.get((cx + i) + "," + (cy + j)); if(!a) continue;
+        for(let k = 0; k < a.length; k += 2) take(a[k], a[k + 1], "bg", 0);
+      }
+    }
+  }
+  return best;
+}
+// A step that suits the zoom: 1 mm close up … 1 m far out.
+function dwAStep(){
+  const E = _dwE, u = dwUpm(E.d) || 1, px = E.s * u;
+  return ([0.001, 0.005, 0.01, 0.05, 0.1, 0.25, 0.5, 1].find(s => s * px >= 7) || 1) * u;
+}
+// Where a tap lands for a drawing tool: snapped, else squared to the last
+// point and rounded to a clean length, else on a clean coordinate.
+function dwAPick(w, opt){
+  const E = _dwE, o = opt || {};
+  const s = dwASnap(w, {px:o.px, from:o.from, pts:o.pts, skip:o.skip});
+  E.snap = s ? {p:s.p, k:s.k} : null;
+  // v319: with the angle lock on, a snap only sets how far the wall runs; the
+  // direction stays locked, so a plan line or a wall face cannot tilt it.
+  // Ends and grid crossings are kept as they are: they are exact points.
+  const step = typeof dwAngStep === "function" ? dwAngStep() : 0;
+  if(s && o.from && step > 0 && s.k !== "end" && s.k !== "int" && s.k !== "cen"){
+    const dx = s.p[0] - o.from[0], dy = s.p[1] - o.from[1], L0 = Math.hypot(dx, dy);
+    if(L0 > 0){
+      const a0 = Math.atan2(dy, dx) * 180 / Math.PI, q = Math.round(a0 / step) * step;
+      if(Math.abs(a0 - q) > 1e-6){
+        const qa = q * Math.PI / 180, c = Math.abs(Math.cos(qa)) < 1e-12 ? 0 : Math.cos(qa), sn = Math.abs(Math.sin(qa)) < 1e-12 ? 0 : Math.sin(qa);
+        const L = dx * c + dy * sn, p = [o.from[0] + c * L, o.from[1] + sn * L];
+        E.snap = {p:p.slice(), k:s.k};
+        return p;
+      }
+    }
+  }
+  if(s) return s.p.slice();
+  const st = dwAStep();
+  if(o.from){
+    let dx = w[0] - o.from[0], dy = w[1] - o.from[1], L = Math.hypot(dx, dy);
+    if(!(L > 0)) return o.from.slice();
+    let a = Math.atan2(dy, dx) * 180 / Math.PI;
+    if(step > 0) a = Math.round(a / step) * step;                       // v319: locked, not just nudged
+    else if(E.ortho && typeof dwAngStep !== "function"){ const q = Math.round(a / 45) * 45; if(Math.abs(a - q) <= 7) a = q; }
+    L = Math.max(st, Math.round(L / st) * st);
+    const ar = a * Math.PI / 180, ca = Math.abs(Math.cos(ar)) < 1e-12 ? 0 : Math.cos(ar), sa = Math.abs(Math.sin(ar)) < 1e-12 ? 0 : Math.sin(ar);
+    const p = [o.from[0] + ca * L, o.from[1] + sa * L];
+    // line up with an existing corner straight across (tracking)
+    if(E.ortho && Math.abs(a % 90) < 1e-9){
+      const tol = (o.px || 14) / E.s;
+      for(const [x, y, k] of (o.pts || dwASnapPts())){
+        if(k === "mid") continue;
+        if(Math.abs(a) % 180 === 90 && Math.abs(y - p[1]) <= tol && Math.abs(x - p[0]) > tol){ p[1] = y; E.snap = {p:p.slice(), k:"track", from:[x, y]}; break; }
+        if(Math.abs(a) % 180 === 0 && Math.abs(x - p[0]) <= tol && Math.abs(y - p[1]) > tol){ p[0] = x; E.snap = {p:p.slice(), k:"track", from:[x, y]}; break; }
+      }
+    }
+    return p;
+  }
+  if(E.d.bg) return w.slice();
+  return [Math.round(w[0] / st) * st, Math.round(w[1] / st) * st];
+}
+const DW_SNAP_LB = {end:"End", mid:"Middle", int:"Grid crossing", cen:"Centre", face:"On the wall", perp:"Square to the wall", bg:"Plan", track:"In line"};
+// The snap marker (screen-size), like AutoCAD's.
+function _dwASnapSVG(s, o, px){
+  if(!s) return "";
+  const x = s.p[0] - o[0], y = s.p[1] - o[1], r = 7 * px, c = "#E65100";
+  let sh;
+  if(s.k === "end" || s.k === "bg") sh = `<rect x="${_dwN(x - r)}" y="${_dwN(y - r)}" width="${_dwN(2 * r)}" height="${_dwN(2 * r)}"`;
+  else if(s.k === "mid") sh = `<path d="M${_dwN(x)} ${_dwN(y + r * 1.15)}L${_dwN(x + r)} ${_dwN(y - r * 0.6)}L${_dwN(x - r)} ${_dwN(y - r * 0.6)}Z"`;
+  else if(s.k === "int") sh = `<path d="M${_dwN(x - r)} ${_dwN(y - r)}L${_dwN(x + r)} ${_dwN(y + r)}M${_dwN(x - r)} ${_dwN(y + r)}L${_dwN(x + r)} ${_dwN(y - r)}"`;
+  else if(s.k === "perp") sh = `<path d="M${_dwN(x - r)} ${_dwN(y + r)}L${_dwN(x - r)} ${_dwN(y - r)}L${_dwN(x + r)} ${_dwN(y - r)}M${_dwN(x - r)} ${_dwN(y)}L${_dwN(x)} ${_dwN(y)}L${_dwN(x)} ${_dwN(y - r)}"`;
+  else sh = `<circle cx="${_dwN(x)}" cy="${_dwN(y)}" r="${_dwN(r)}"`;
+  let out = `${sh} fill="none" stroke="${c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  if(s.k === "track" && s.from) out += `<line x1="${_dwN(s.from[0] - o[0])}" y1="${_dwN(s.from[1] - o[1])}" x2="${_dwN(x)}" y2="${_dwN(y)}" stroke="${c}" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>`;
+  return out + _dwTextSVG(DW_SNAP_LB[s.k] || "", x + 10 * px, y - 10 * px, 11 * px, 0, "l", "t", c, true, true);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  WORK IN PROGRESS ON SCREEN
+// ════════════════════════════════════════════════════════════════════════════
+function dwArchOwnsTmp(){ const E = _dwE; return !!E && E.tb === "arch" && (DW_AMODES.has(E.mode) || (E.tmp && DW_ATMP.has(E.tmp.kind))); }
+function dwArchWantsHover(){ const E = _dwE; return !!E && E.tb === "arch" && ["wall", "dim", "grid", "obj"].includes(E.mode); }
+function dwDimGeom(a, b, o, ty){
+  let mx, my;
+  if(ty === "h"){ mx = 1; my = 0; }
+  else if(ty === "v"){ mx = 0; my = 1; }
+  else { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); if(!(l > 0)) return null; mx = dx / l; my = dy / l; }
+  const nx = -my, ny = mx, len = (b[0] - a[0]) * mx + (b[1] - a[1]) * my;
+  const p1 = [a[0] + nx * o, a[1] + ny * o];
+  return {m:[mx, my], n:[nx, ny], len, p1, p2:[p1[0] + mx * len, p1[1] + my * len]};
+}
+// The outline of a wall about to be drawn from p to q with the tool's settings.
+function _dwAWallPoly(p, q, wt, u){
+  const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy);
+  if(!(l > 0)) return null;
+  const nx = -dy / l, ny = dx / l, off = dwWallOff({t:wt.ty === "sep" ? 0 : wt.t, j:wt.j}, u);
+  return [p[0] + nx * off[0], p[1] + ny * off[0], q[0] + nx * off[0], q[1] + ny * off[0], q[0] - nx * off[1], q[1] - ny * off[1], p[0] - nx * off[1], p[1] - ny * off[1]];
+}
+function dwArchTmpSVG(){
+  const E = _dwE, T = E.tmp, d = E.d, o = dwOrigin(d), px = 1 / E.s, u = dwUpm(d) || 1, parts = [];
+  const C = "#C62828", P = (x, y) => `${_dwN(x - o[0])} ${_dwN(y - o[1])}`;
+  const label = (s, x, y) => parts.push(_dwTextSVG(s, x - o[0] + 10 * px, y - o[1] + 10 * px, 14 * px, 0, "l", "b", C, true, true));
+  const poly = (pts, fill) => { if(!pts) return; let dd = ""; for(let i = 0; i < pts.length; i += 2) dd += (i ? "L" : "M") + P(pts[i], pts[i + 1]); parts.push(`<path d="${dd}Z" fill="${fill || "rgba(198,40,40,.10)"}" stroke="${C}" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"/>`); };
+  const dot = (x, y) => parts.push(`<circle cx="${_dwN(x - o[0])}" cy="${_dwN(y - o[1])}" r="${_dwN(5 * px)}" fill="${C}" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`);
+  let hov = E.hover;
+  if(T && T.kind === "wall" && T.pts.length){
+    const a = [T.pts[T.pts.length - 2], T.pts[T.pts.length - 1]];
+    dot(T.pts[0], T.pts[1]); dot(a[0], a[1]);
+    if(hov){
+      const b = dwAPick(hov, {from:a, px:10});
+      poly(_dwAWallPoly(a, b, E.wt, u));
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) / u, ang = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+      const tot = dwPolyLen(T.pts) / u + L, an = dwRound((ang + 360) % 360, 1);     // v319: and the run so far
+      label(`${dwFmtM(L)} m · ${an === 360 ? 0 : an}°${T.pts.length >= 4 ? ` · total ${dwFmtM(tot)} m` : ""}`, b[0], b[1]);
+    }
+  } else if(T && T.kind === "wrect" && T.pts.length){
+    const a = [T.pts[0], T.pts[1]];
+    dot(a[0], a[1]);
+    if(hov){
+      const b = dwAPick(hov, {px:10});
+      poly([a[0], a[1], b[0], a[1], b[0], b[1], a[0], b[1]]);
+      label(`${dwFmtM(Math.abs(b[0] - a[0]) / u)} × ${dwFmtM(Math.abs(b[1] - a[1]) / u)} m`, b[0], b[1]);
+    }
+  } else if(T && T.kind === "dim" && T.pts.length){
+    const a = [T.pts[0], T.pts[1]];
+    dot(a[0], a[1]);
+    if(T.pts.length >= 4){
+      const b = [T.pts[2], T.pts[3]];
+      dot(b[0], b[1]);
+      const off = hov ? dwADimOffset(a, b, E.dimTy, hov) : 8 * dwWpm(d);
+      const pr = dwDimPrims(a, b, off, E.dimTy, d, [], {});
+      parts.push(pr.map(p => _dwPrimSVG(p, o, 2.6)).join(""));
+    } else if(hov){
+      const b = dwAPick(hov, {from:a, px:10});
+      parts.push(`<line x1="${_dwN(a[0] - o[0])}" y1="${_dwN(a[1] - o[1])}" x2="${_dwN(b[0] - o[0])}" y2="${_dwN(b[1] - o[1])}" stroke="${C}" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"/>`);
+      label(`${dwFmtM(Math.hypot(b[0] - a[0], b[1] - a[1]) / u)} m`, b[0], b[1]);
+    }
+  } else if(T && T.kind === "grid" && T.pts.length){
+    const a = [T.pts[0], T.pts[1]];
+    dot(a[0], a[1]);
+    if(hov){ const b = dwAPick(hov, {from:a, px:10}); parts.push(`<line x1="${_dwN(a[0] - o[0])}" y1="${_dwN(a[1] - o[1])}" x2="${_dwN(b[0] - o[0])}" y2="${_dwN(b[1] - o[1])}" stroke="${C}" stroke-width="2" stroke-dasharray="10 4 2 4" vector-effect="non-scaling-stroke"/>`); }
+  } else if(hov && E.mode === "obj"){
+    // where the object will land
+    const g = _dwAObjAt(hov);
+    if(g && g.pts) poly(g.pts, "rgba(198,40,40,.06)");
+  } else if(hov && (E.mode === "wall" || E.mode === "dim" || E.mode === "grid")) dwAPick(hov, {px:10});
+  if(E.snap) parts.push(_dwASnapSVG(E.snap, o, px));
+  return parts.join("");
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  THE HINT BAR — what to do next, and the typed lengths
+// ════════════════════════════════════════════════════════════════════════════
+function dwArchModeHint(){
+  const E = _dwE; if(!E || E.tb !== "arch") return false;
+  const T = E.tmp, btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
+  const sq = typeof dwAngSel === "function" ? dwAngSel() : btn(E.ortho ? "⊞ Square" : "∕ Free", "_dwE.ortho=!_dwE.ortho;dwEdModeHint()");   // v319: the angle lock
+  switch(E.mode){
+    case "select":
+      if(!dwHasArch(E.d) && E.canEdit) dwEdHint(`<span>Start with the walls: choose <b>Wall</b> and tap the corners — or type the lengths.</span>${btn("Walls", "dwSetMode('wall')", "pri")}${btn("Rectangle room", "dwAWallShape('rect',1)")}`);
+      else dwEdHint("");
+      return true;
+    case "wall": {
+      if(T && T.kind === "wall" && T.pts.length){
+        const n = T.ids.length;
+        dwEdHint(`<span class="dw-num">Length <input id="dwALen" inputmode="decimal" autocomplete="off" placeholder="m" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallBy(null)}"> ∠ <input id="dwAAng" inputmode="decimal" autocomplete="off" placeholder="${dwRound(T.lastAng || 0, 1)}°" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallBy(null)}"></span>
+          ${btn("→", "dwAWallBy(0)")}${btn("↑", "dwAWallBy(90)")}${btn("←", "dwAWallBy(180)")}${btn("↓", "dwAWallBy(270)")}${btn("✓", "dwAWallBy(null)", "pri")}
+          ${sq}${n ? btn("↶", "dwUndoPoint()") : ""}${n >= 2 ? btn("Close", "dwAWallClose()") : ""}${btn("Done", "dwArchFinish()")}`);
+      } else if(T && T.kind === "wrect" && T.pts.length){
+        dwEdHint(`<span class="dw-num">W <input id="dwAW" inputmode="decimal" autocomplete="off" placeholder="m" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallRectBy()}"> × H <input id="dwAH" inputmode="decimal" autocomplete="off" placeholder="m" onkeydown="if(event.key==='Enter'){event.preventDefault();dwAWallRectBy()}"></span>
+          ${btn("✓", "dwAWallRectBy()", "pri")}<span>or tap the opposite corner</span>${btn("Cancel", "dwEdCancelTmp()")}`);
+      } else dwEdHint(`<span>${E.wt.shape === "rect" ? "Tap one corner of the room" : "Tap where the wall starts"}</span>${sq}${btn("Done", "dwSetMode('select')")}`);
+      return true;
+    }
+    case "door": case "win": {
+      const o = E.ot[E.mode], S = E.mode === "win" ? DW_WIN_ST : DW_DOOR_ST;
+      dwEdHint(`<span>Tap a wall to place a <b>${_dwEsc((S[o.st] || {}).lb || "")} ${E.mode === "win" ? "window" : "door"}, ${dwFmtM(o.wd)} m</b></span>${btn("Done", "dwSetMode('select')")}`);
+      return true;
+    }
+    case "room": dwEdHint(`<span>Tap inside a closed space — the room takes the shape of its walls. Its panel then has Roof &amp; ceiling.</span>${btn("Done", "dwSetMode('select')")}`); return true;
+    case "dim": {
+      const n = T && T.kind === "dim" ? T.pts.length / 2 : 0;
+      dwEdHint(`<select onchange="_dwE.dimTy=this.value;dwEdRenderTmp()">${[["al", "Aligned"], ["h", "Horizontal"], ["v", "Vertical"]].map(([k, lb]) => `<option value="${k}" ${k === E.dimTy ? "selected" : ""}>${lb}</option>`).join("")}</select>
+        <span>${n === 0 ? "Tap the first point" : n === 1 ? "Tap the second point" : "Tap where the dimension line goes"}</span>${n >= 2 ? btn("Place", "dwArchFinish()", "pri") : ""}${n ? btn("Cancel", "dwEdCancelTmp()") : btn("Done", "dwSetMode('select')")}`);
+      return true;
+    }
+    case "grid": dwEdHint(`<span>${T && T.kind === "grid" ? "Tap the other end" : "Tap the two ends of a grid line"}</span>${sq}${btn("Generate…", "dwGridGenOpen()")}${btn(T ? "Cancel" : "Done", T ? "dwEdCancelTmp()" : "dwSetMode('select')")}`); return true;
+    case "obj": {
+      const lb = E.objCat === "col" ? `column ${E.colSz.sh === "c" ? "Ø" + Math.round(E.colSz.w * 100) : Math.round(E.colSz.w * 100) + " × " + Math.round(E.colSz.dp * 100)} cm` : ((DW_FX[E.objK] || {}).lb || "").toLowerCase();
+      dwEdHint(`<span>Tap to place <b>${_dwEsc(lb)}</b>${E.objCat === "san" || E.objCat === "furn" ? " — beside a wall it turns to face the room" : ""}</span>${btn("Done", "dwSetMode('select')")}`);
+      return true;
+    }
+  }
+  return false;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  TAPS
+// ════════════════════════════════════════════════════════════════════════════
+function dwArchTap(g, dbl){
+  const E = _dwE;
+  if(!E.canEdit) return;
+  if(!dwUpm(E.d)){ dwEdHint(`<span>The building needs a scale first — tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 6000); return; }
+  const px = g.mouse ? 10 : 16;
+  switch(E.mode){
+    case "wall": return E.wt.shape === "rect" ? dwAWallRectTap(g, px) : dwAWallTap(g, dbl, px);
+    case "door": case "win": return dwAOpenTap(g, E.mode, px);
+    case "room": return dwARoomTap(g);
+    case "dim": return dwADimTap(g, px);
+    case "grid": return dwAGridTap(g, px);
+    case "obj": return dwAObjTap(g, px);
+  }
+}
+// ── Walls ──
+function dwAWallTap(g, dbl, px){
+  const E = _dwE, T = E.tmp && E.tmp.kind === "wall" ? E.tmp : null;
+  if(T && dbl && T.ids.length) return dwArchFinish();
+  const from = T && T.pts.length ? [T.pts[T.pts.length - 2], T.pts[T.pts.length - 1]] : null;
+  const p = dwAPick(g.w, {from, px});
+  E.hover = null;
+  if(!T || !T.pts.length){ E.tmp = {kind:"wall", pts:[dwRound(p[0], 4), dwRound(p[1], 4)], ids:[]}; dwEdRenderTmp(); dwEdModeHint(); return; }
+  const u = dwUpm(E.d) || 1;
+  if(Math.hypot(p[0] - from[0], p[1] - from[1]) < u * 0.01) return;
+  dwAWallSeg(from, p);
+  // back on the first corner: the outline is closed
+  if(T.ids.length >= 2 && Math.hypot(p[0] - T.pts[0], p[1] - T.pts[1]) < u * 0.005) dwArchFinish();
+}
+function dwAWallNew(a, b){
+  const E = _dwE, wt = E.wt;
+  const w = {id:dwId("w"), a:[dwRound(a[0], 4), dwRound(a[1], 4)], b:[dwRound(b[0], 4), dwRound(b[1], 4)], ty:wt.ty};
+  if(wt.ty === "sep") w.t = 0;
+  else { w.t = Math.max(0.01, Number(wt.t) || DW_WALL[wt.ty].t); w.h = Math.max(0.5, Number(wt.h) || 3); if(wt.j !== "c") w.j = wt.j; }
+  return w;
+}
+function dwAWallSeg(a, b){
+  const E = _dwE, T = E.tmp;
+  dwEdBegin();
+  const w = dwAWallNew(a, b);
+  E.d.walls.push(w);
+  if(T && T.kind === "wall"){ T.pts.push(w.b[0], w.b[1]); T.ids.push(w.id); T.lastAng = dwRound((Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI + 360) % 360, 3); }
+  dwEdChanged();
+  dwEdRenderTmp(); dwEdModeHint();
+  return w;
+}
+// A typed length, along an arrow or the typed angle.
+window.dwAWallBy = function(ang){
+  const E = _dwE, T = E && E.tmp;
+  if(!T || T.kind !== "wall" || !T.pts.length) return;
+  const L = parseFloat(String(_dwVal("dwALen")).replace(",", "."));
+  if(!(L > 0)){ toast("Type the wall's length in metres"); const e = document.getElementById("dwALen"); if(e) e.focus(); return; }
+  let a = ang;
+  if(a == null){ const v = parseFloat(String(_dwVal("dwAAng")).replace(",", ".")); a = isFinite(v) ? v : (T.lastAng || 0); }
+  const u = dwUpm(E.d) || 1, r = a * Math.PI / 180, last = [T.pts[T.pts.length - 2], T.pts[T.pts.length - 1]];
+  dwAWallSeg(last, [last[0] + Math.cos(r) * L * u, last[1] + Math.sin(r) * L * u]);
+  T.lastAng = a;
+  dwEdModeHint();
+  setTimeout(() => { const e = document.getElementById("dwALen"); if(e) e.focus(); }, 30);
+};
+window.dwAWallClose = function(){
+  const E = _dwE, T = E && E.tmp;
+  if(!T || T.kind !== "wall" || T.ids.length < 2) return;
+  const a = [T.pts[T.pts.length - 2], T.pts[T.pts.length - 1]], b = [T.pts[0], T.pts[1]];
+  if(Math.hypot(b[0] - a[0], b[1] - a[1]) > (dwUpm(E.d) || 1) * 0.005) dwAWallSeg(a, b);
+  dwArchFinish();
+};
+window.dwAWallShape = function(sh, go){
+  const E = _dwE; if(!E) return;
+  E.wt.shape = sh === "rect" ? "rect" : "line";
+  E.tmp = null;
+  if(go || E.mode !== "wall"){ dwSetMode("wall"); return; }
+  dwEdRenderTmp(); dwEdModeHint(); dwEdPanel();
+};
+function dwAWallRectTap(g, px){
+  const E = _dwE, T = E.tmp && E.tmp.kind === "wrect" ? E.tmp : null;
+  const p = dwAPick(g.w, {px});
+  E.hover = null;
+  if(!T){ E.tmp = {kind:"wrect", pts:[dwRound(p[0], 4), dwRound(p[1], 4)]}; dwEdRenderTmp(); dwEdModeHint(); return; }
+  dwAWallRect([T.pts[0], T.pts[1]], p);
+}
+window.dwAWallRectBy = function(){
+  const E = _dwE, T = E && E.tmp;
+  if(!T || T.kind !== "wrect") return;
+  const W = parseFloat(String(_dwVal("dwAW")).replace(",", ".")), H = parseFloat(String(_dwVal("dwAH")).replace(",", "."));
+  if(!W || !H || !isFinite(W) || !isFinite(H)) return toast("Type the width and the depth in metres (a minus goes left or down)");
+  const u = dwUpm(E.d) || 1;
+  dwAWallRect([T.pts[0], T.pts[1]], [T.pts[0] + W * u, T.pts[1] + H * u]);
+};
+// Four walls, anticlockwise: "Lines are the outside" keeps them inside.
+function dwAWallRect(a, b){
+  const E = _dwE, u = dwUpm(E.d) || 1;
+  if(Math.abs(b[0] - a[0]) < u * 0.05 || Math.abs(b[1] - a[1]) < u * 0.05) return toast("A room needs two different corners");
+  const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+  const cs = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  dwEdBegin();
+  for(let i = 0; i < 4; i++) E.d.walls.push(dwAWallNew(cs[i], cs[(i + 1) % 4]));
+  E.tmp = null; E.snap = null;
+  dwEdChanged(); dwEdRenderTmp(); dwEdModeHint();
+  dwEdHint(`Room outline drawn — ${dwFmtM((x1 - x0) / u)} × ${dwFmtM((y1 - y0) / u)} m. Tap <b>Room</b> inside it to name it.`, 4000);
+}
+// Enter, Finish, double tap: the run of walls (or the dimension) ends here.
+function dwArchFinish(){
+  const E = _dwE, T = E && E.tmp; if(!T) return;
+  if(T.kind === "dim" && T.pts.length >= 4){
+    const a = [T.pts[0], T.pts[1]], b = [T.pts[2], T.pts[3]];
+    return dwADimAdd(a, b, E.hover ? dwADimOffset(a, b, E.dimTy, E.hover) : 8 * dwWpm(E.d));
+  }
+  const n = T.kind === "wall" ? T.ids.length : 0;
+  E.tmp = null; E.snap = null; E.hover = null;
+  dwEdRenderTmp(); dwEdModeHint();
+  if(n) dwEdHint(`${n} wall${n === 1 ? "" : "s"} drawn — tap to start the next run, or Done`, 3000);
+}
+function dwArchUndoPoint(){
+  const E = _dwE, T = E && E.tmp; if(!T) return;
+  if(T.kind === "wall" && T.ids.length){
+    dwUndo();
+    T.ids.pop(); T.pts.splice(-2, 2);
+  } else { T.pts.splice(-2, 2); if(!T.pts.length) E.tmp = null; }
+  E.snap = null;
+  dwEdRenderTmp(); dwEdModeHint();
+}
+// ── Doors and windows ──
+function dwANextTag(k){
+  const d = _dwE.d, lv = String(d.lvl || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, "");
+  const pre = (k === "win" ? "W" : "D") + "-" + (lv ? lv + "-" : "");
+  let n = 0;
+  (d.opens || []).forEach(o => { const t = String(o.tag || ""); if(t.indexOf(pre) === 0){ const v = parseInt(t.slice(pre.length), 10); if(v > n) n = v; } });
+  return pre + String(n + 1).padStart(2, "0");
+}
+// Where an opening of width W can sit on a wall, as near the wish as it can.
+function dwAOpenFit(r, tWish, W, exceptId){
+  const m = dwArchModel(_dwE.d), u = m.u || 1, tol = m.tol;
+  const lo = r.cs + W / 2, hi = r.ce - W / 2;
+  if(hi < lo - tol) return null;
+  const blocks = r.block.map(b => b.slice());
+  m.O.forEach(oi => { if(oi.r === r && oi.o.id !== exceptId) blocks.push([oi.s0 - 0.05 * u, oi.s1 + 0.05 * u]); });
+  const free = c => c >= lo - tol && c <= hi + tol && blocks.every(b => c + W / 2 <= b[0] + tol || c - W / 2 >= b[1] - tol);
+  const t = Math.max(lo, Math.min(hi, tWish));
+  if(free(t)) return t;
+  let best = null;
+  blocks.forEach(b => [b[0] - W / 2, b[1] + W / 2].forEach(c => { if(free(c) && (best == null || Math.abs(c - t) < Math.abs(best - t))) best = c; }));
+  return best;
+}
+// Centred when near the middle, else the gap to the corner in 5 cm steps.
+function _dwAOpenRound(r, t, W, pxTol){
+  const u = dwUpm(_dwE.d) || 1, mid = (r.cs + r.ce) / 2;
+  if(Math.abs(t - mid) <= pxTol) return mid;
+  const gap = Math.round((t - W / 2 - r.cs) / (0.05 * u)) * 0.05 * u;
+  return r.cs + gap + W / 2;
+}
+function dwAOpenTap(g, k, px){
+  const E = _dwE, d = E.d, u = dwUpm(d) || 1;
+  const hit = dwWallAt(d, g.w[0], g.w[1], px / E.s);
+  if(!hit) return dwEdHint(`Tap on a wall to put the ${k === "win" ? "window" : "door"} in it`, 2500);
+  const r = hit.r, set = E.ot[k], W = set.wd * u;
+  let at = dwAOpenFit(r, _dwAOpenRound(r, hit.t, W, 12 / E.s), W, null);
+  if(at == null) return toast(`There is no room for a ${dwFmtM(set.wd)} m ${k === "win" ? "window" : "door"} on this wall`);
+  dwEdBegin();
+  const o = {id:dwId("o"), w:r.id, at:dwRound(at, 4), k, st:set.st, wd:set.wd, tag:dwANextTag(k)};
+  if(k === "win"){ o.sill = set.sill != null ? set.sill : 0.9; o.ht = 1.2; }
+  else { o.ht = 2.1; o.sw = hit.s >= (r.L - r.R) / 2 ? 1 : -1; }
+  d.opens.push(o);
+  E.sel = {t:"open", id:o.id};
+  dwEdChanged();
+  dwEdHint(`<b>${_dwEsc(o.tag)}</b> placed — tap another wall, or <button type="button" onclick="dwSetMode('select');dwEdPanel()">Done</button>`);
+}
+// ── Rooms ──
+function dwANextRoomNo(){
+  const d = _dwE.d, lv = String(d.lvl || "").trim().toUpperCase().replace(/[^A-Z0-9]+/g, ""), pre = lv ? lv + "-" : "";
+  let n = 0;
+  (d.rooms || []).forEach(r => { const t = String(r.no || ""); if(t.indexOf(pre) === 0){ const v = parseInt(t.slice(pre.length), 10); if(v > n) n = v; } });
+  return pre + String(n + 1).padStart(2, "0");
+}
+function dwARoomTap(g){
+  const E = _dwE, d = E.d, R = dwRegionAt(d, g.w[0], g.w[1]);
+  if(R.wall) return dwEdHint("That is inside a wall — tap inside the room", 2500);
+  if(!R.face) return dwEdHint("This space is not closed — close the walls, or draw a room separator across the gap (More › Room separator)", 5000);
+  for(const [, x] of dwRoomInfo(d)){
+    if(x.face === R.face && !x.dup){ E.sel = {t:"room", id:x.r.id}; dwSetMode("select"); return dwEdHint(`This is ${_dwEsc(dwRoomLabel(x.r))} — edit it below`, 2500); }
+  }
+  dwEdBegin();
+  const r = {id:dwId("rm"), x:dwRound(g.w[0], 4), y:dwRound(g.w[1], 4), nm:E.rt.nm || "Room", no:dwANextRoomNo()};
+  d.rooms.push(r);
+  E.sel = {t:"room", id:r.id};
+  dwEdChanged();
+  const i = dwRoomInfo(d).get(r.id);
+  dwEdHint(`<b>${_dwEsc(r.nm)} ${_dwEsc(r.no)}</b> — ${i && i.face ? dwFmtM(i.area) + " m²" : ""}. Tap the next room, or <button type="button" onclick="dwSetMode('select');dwEdPanel()">Done</button>`);
+}
+// ── Dimensions ──
+function dwADimOffset(a, b, ty, p){ const G = dwDimGeom(a, b, 0, ty); return G ? dwRound((p[0] - a[0]) * G.n[0] + (p[1] - a[1]) * G.n[1], 4) : 0; }
+function dwADimTap(g, px){
+  const E = _dwE, T = E.tmp && E.tmp.kind === "dim" ? E.tmp : null;
+  if(!T){ const p = dwAPick(g.w, {px}); E.tmp = {kind:"dim", pts:[dwRound(p[0], 4), dwRound(p[1], 4)]}; E.hover = null; dwEdRenderTmp(); dwEdModeHint(); return; }
+  const a = [T.pts[0], T.pts[1]];
+  if(T.pts.length === 2){
+    const p = dwAPick(g.w, {from:a, px});
+    if(Math.hypot(p[0] - a[0], p[1] - a[1]) < (dwUpm(E.d) || 1) * 0.005) return;
+    T.pts.push(dwRound(p[0], 4), dwRound(p[1], 4)); E.hover = null; E.snap = null;
+    dwEdRenderTmp(); dwEdModeHint(); return;
+  }
+  dwADimAdd(a, [T.pts[2], T.pts[3]], dwADimOffset(a, [T.pts[2], T.pts[3]], E.dimTy, g.w));
+}
+function dwADimAdd(a, b, o){
+  const E = _dwE;
+  if(!dwDimGeom(a, b, o, E.dimTy) || Math.abs(dwDimGeom(a, b, o, E.dimTy).len) < (dwUpm(E.d) || 1) * 0.001){ E.tmp = null; dwEdRenderTmp(); dwEdModeHint(); return toast("Those points are the same distance apart in that direction — choose Aligned"); }
+  dwEdBegin();
+  E.d.dims.push({id:dwId("dm"), a:a.slice(), b:b.slice(), o, ty:E.dimTy});
+  E.tmp = null; E.snap = null; E.hover = null;
+  dwEdChanged(); dwEdRenderTmp(); dwEdModeHint();
+}
+// ── Grid ──
+function dwANextGrid(vertical){
+  const used = new Set((_dwE.d.grids || []).map(g => String(g.lb || "").toUpperCase()));
+  if(vertical){ let n = 1; while(used.has(String(n))) n++; return String(n); }
+  const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";                 // no I or O: they read as 1 and 0
+  for(const c of L) if(!used.has(c)) return c;
+  for(const c of L) for(const e of L) if(!used.has(c + e)) return c + e;
+  return "?";
+}
+function dwAGridTap(g, px){
+  const E = _dwE, T = E.tmp && E.tmp.kind === "grid" ? E.tmp : null;
+  if(!T){ const p = dwAPick(g.w, {px}); E.tmp = {kind:"grid", pts:[dwRound(p[0], 4), dwRound(p[1], 4)]}; E.hover = null; dwEdRenderTmp(); dwEdModeHint(); return; }
+  const a = [T.pts[0], T.pts[1]], b = dwAPick(g.w, {from:a, px});
+  if(Math.hypot(b[0] - a[0], b[1] - a[1]) < (dwUpm(E.d) || 1) * 0.1) return;
+  dwEdBegin();
+  const gl = {id:dwId("g"), a, b:[dwRound(b[0], 4), dwRound(b[1], 4)], lb:dwANextGrid(Math.abs(b[0] - a[0]) < Math.abs(b[1] - a[1])), bb:"ab"};
+  E.d.grids.push(gl);
+  E.tmp = null; E.snap = null; E.hover = null;
+  dwEdChanged(); dwEdRenderTmp(); dwEdModeHint();
+}
+// ── Objects ──
+// The wall face beside a point: an object there backs onto the wall.
+function dwAFaceNear(w, maxD){
+  const m = dwArchModel(_dwE.d);
+  let best = null;
+  m.recs.forEach(r => {
+    const t = _dwaTof(r, w);
+    if(t < r.cs || t > r.ce) return;
+    const s = (w[0] - r.w.a[0]) * r.nrm[0] + (w[1] - r.w.a[1]) * r.nrm[1];
+    if(s > r.L){ const dd = s - r.L; if(dd <= maxD && (!best || dd < best.dd)) best = {dd, p:_dwaPt(r, t, r.L), n:[r.nrm[0], r.nrm[1]]}; }
+    else if(s < -r.R){ const dd = -r.R - s; if(dd <= maxD && (!best || dd < best.dd)) best = {dd, p:_dwaPt(r, t, -r.R), n:[-r.nrm[0], -r.nrm[1]]}; }
+  });
+  if(best) best.a = dwRound(Math.atan2(best.n[0], -best.n[1]) * 180 / Math.PI, 3);
+  return best;
+}
+function _dwAObjAt(w){
+  const E = _dwE, u = dwUpm(E.d) || 1;
+  if(E.objCat === "col"){
+    const s = dwASnap(w, {px:12}), p = s ? s.p : w, hw = E.colSz.w * u / 2, hd = (E.colSz.sh === "c" ? E.colSz.w : E.colSz.dp) * u / 2;
+    E.snap = s ? {p:s.p, k:s.k} : null;
+    return {x:p[0], y:p[1], a:0, pts:[p[0] - hw, p[1] - hd, p[0] + hw, p[1] - hd, p[0] + hw, p[1] + hd, p[0] - hw, p[1] + hd]};
+  }
+  const K = DW_FX[E.objK]; if(!K) return null;
+  let x = w[0], y = w[1], a = Number(E.objA) || 0;
+  const s = (K.cat === "san" || K.cat === "furn") ? dwAFaceNear(w, Math.max(0.9, K.dp) * u) : null;
+  if(s){ a = s.a; x = s.p[0] + s.n[0] * K.dp * u / 2; y = s.p[1] + s.n[1] * K.dp * u / 2; }
+  E.snap = null;
+  const ca = Math.cos(a * Math.PI / 180), sa = Math.sin(a * Math.PI / 180), hw = K.w * u / 2, hd = K.dp * u / 2, pts = [];
+  [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].forEach(([lx, ly]) => pts.push(x + lx * ca - ly * sa, y + lx * sa + ly * ca));
+  return {x, y, a, pts};
+}
+function dwAObjTap(g){
+  const E = _dwE, d = E.d, P = _dwAObjAt(g.w);
+  if(!P) return;
+  dwEdBegin();
+  if(E.objCat === "col"){
+    const c = {id:dwId("cl"), x:dwRound(P.x, 4), y:dwRound(P.y, 4), w:E.colSz.w, dp:E.colSz.sh === "c" ? E.colSz.w : E.colSz.dp, a:0};
+    if(E.colSz.sh === "c") c.sh = "c";
+    d.cols.push(c); E.sel = {t:"col", id:c.id};
+  } else {
+    const K = DW_FX[E.objK];
+    const f = {id:dwId("fx"), k:E.objK, x:dwRound(P.x, 4), y:dwRound(P.y, 4), a:dwRound(((P.a % 360) + 360) % 360, 3), w:K.w, dp:K.dp};
+    d.fx.push(f); E.sel = {t:"fx", id:f.id};
+  }
+  E.snap = null;
+  dwEdChanged();
+  dwEdHint(`Placed — tap again for another, turn it with the round handle, or <button type="button" onclick="dwSetMode('select');dwEdPanel()">Done</button>`);
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  SELECTING AND MOVING
+// ════════════════════════════════════════════════════════════════════════════
+function _dwALocal(c, w){ const a = -(Number(c.a) || 0) * Math.PI / 180, dx = w[0] - Number(c.x), dy = w[1] - Number(c.y); return [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]; }
+// What a tap at w touches, nearest-first by kind.
+function dwArchHit(w, tolPx){
+  const E = _dwE, d = E.d, tol = (tolPx || 14) / E.s, m = dwArchModel(d), u = dwUpm(d) || 1, V = E.view.arch || {}, on = k => V[k] !== false;
+  if(!dwHasArch(d)) return null;
+  if(on("opens")) for(const oi of m.O.values()){
+    const r = oi.r, t = _dwaTof(r, w), s = (w[0] - r.w.a[0]) * r.nrm[0] + (w[1] - r.w.a[1]) * r.nrm[1];
+    if(t >= oi.s0 - tol && t <= oi.s1 + tol && s <= r.L + tol && s >= -r.R - tol) return {t:"open", id:oi.o.id};
+    // the swing of a door belongs to the door
+    if(oi.o.k !== "win" && (oi.o.st || "single") !== "slide" && t >= oi.s0 && t <= oi.s1){
+      const sw = Number(oi.o.sw) === -1 ? -1 : 1, W = oi.s1 - oi.s0, v = sw > 0 ? s - r.L : -r.R - s;
+      if(v > 0 && v <= W * ((oi.o.st || "single") === "double" ? 0.5 : 1) * 0.9) return {t:"open", id:oi.o.id};
+    }
+  }
+  if(on("cols")) for(const c of d.cols || []){
+    const l = _dwALocal(c, w), hw = (Number(c.w) || 0.4) * u / 2, hd = (c.sh === "c" ? hw : (Number(c.dp) || Number(c.w) || 0.4) * u / 2);
+    if(c.sh === "c" ? Math.hypot(l[0], l[1]) <= hw + tol : Math.abs(l[0]) <= hw + tol && Math.abs(l[1]) <= hd + tol) return {t:"col", id:c.id};
+  }
+  for(const f of (d.fx || []).slice().reverse()){
+    const K = DW_FX[f.k]; if(!K || !on(K.cat === "str" ? "stairs" : K.cat)) continue;
+    const l = _dwALocal(f, w), hw = (Number(f.w) || K.w) * u / 2, hd = (Number(f.dp) || K.dp) * u / 2;
+    if(Math.abs(l[0]) <= hw + tol && Math.abs(l[1]) <= hd + tol) return {t:"fx", id:f.id};
+  }
+  if(on("rooms")) for(const r of d.rooms || []){
+    const h = dwTxtH(d) * (E.archTb || 1), wd = Math.max(_dwaEm(r.nm || "Room") * h * 1.2, h * 6) / 2;
+    if(Math.abs(w[0] - Number(r.x)) <= wd + tol && w[1] <= Number(r.y) + h * 1.5 + tol && w[1] >= Number(r.y) - h * 1.3 - tol) return {t:"room", id:r.id};
+  }
+  if(on("dims")) for(const x of d.dims || []){
+    const G = dwDimGeom(x.a, x.b, Number(x.o) || 0, x.ty || "al");
+    if(G && _dwSegDist(w[0], w[1], G.p1[0], G.p1[1], G.p2[0], G.p2[1]) <= Math.max(tol, dwTxtH(d) * (E.archTb || 1) * 1.2)) return {t:"dim", id:x.id};
+  }
+  if(on("walls")){
+    const hit = dwWallAt(d, w[0], w[1], tol);
+    if(hit) return {t:"wall", id:hit.r.id};
+  }
+  if(on("grid")) for(const g of d.grids || []){
+    if(!g.a || !g.b) continue;
+    const l = Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) || 1, ux = (g.b[0] - g.a[0]) / l, uy = (g.b[1] - g.a[1]) / l, R = 4 * dwWpm(d);
+    const ca = [g.a[0] - ux * R, g.a[1] - uy * R], cb = [g.b[0] + ux * R, g.b[1] + uy * R];
+    if(Math.hypot(w[0] - ca[0], w[1] - ca[1]) <= R + tol || Math.hypot(w[0] - cb[0], w[1] - cb[1]) <= R + tol || _dwSegDist(w[0], w[1], g.a[0], g.a[1], g.b[0], g.b[1]) <= tol) return {t:"grid", id:g.id};
+  }
+  if(on("seps")) for(const x of d.walls || []){
+    if(x.ty === "sep" && x.a && x.b && _dwSegDist(w[0], w[1], x.a[0], x.a[1], x.b[0], x.b[1]) <= tol) return {t:"wall", id:x.id};
+  }
+  return null;
+}
+// In Build the building answers taps; in ELV it does not (undefined: ask ELV).
+function dwArchHitTest(w, tolPx){
+  const E = _dwE;
+  if(!E) return undefined;
+  if(E.tb === "arch") return dwArchHit(w, tolPx);
+  return undefined;
+}
+function dwArchHandles(obj){
+  const E = _dwE, t = E.sel.t, out = [], u = dwUpm(E.d) || 1;
+  if(t === "wall" && obj.a && obj.b){ out.push({k:"aw0", x:obj.a[0], y:obj.a[1]}, {k:"aw1", x:obj.b[0], y:obj.b[1]}); }
+  else if(t === "dim"){ out.push({k:"ad0", x:obj.a[0], y:obj.a[1]}, {k:"ad1", x:obj.b[0], y:obj.b[1]}); }
+  else if(t === "grid" && obj.a && obj.b){ out.push({k:"ag0", x:obj.a[0], y:obj.a[1]}, {k:"ag1", x:obj.b[0], y:obj.b[1]}); }
+  else if(t === "col" || t === "fx"){
+    const K = t === "fx" ? DW_FX[obj.k] || {} : {}, ext = Math.max(Number(obj.w) || K.w || 0.4, Number(obj.dp) || K.dp || 0.4) * u * 0.62 + 18 / E.s;
+    const a = (Number(obj.a) || 0) * Math.PI / 180;
+    out.push({k:"arot", x:Number(obj.x) + ext * Math.cos(a), y:Number(obj.y) + ext * Math.sin(a), cx:Number(obj.x), cy:Number(obj.y)});
+  }
+  return out;
+}
+// The highlight of a selection, with the measurements that matter while editing.
+function dwArchSelSVG(obj){
+  const E = _dwE, d = E.d, t = E.sel.t, o = dwOrigin(d), px = 1 / E.s, u = dwUpm(d) || 1, m = dwArchModel(d), parts = [];
+  const G = "#C9A84C", path = (pts, z) => { let dd = ""; for(let i = 0; i < pts.length; i += 2) dd += (i ? "L" : "M") + _dwN(pts[i] - o[0]) + " " + _dwN(pts[i + 1] - o[1]); return dd + (z ? "Z" : ""); };
+  const outline = (pts, z, dash) => parts.push(`<path d="${path(pts, z)}" fill="rgba(201,168,76,.10)" stroke="${G}" stroke-width="2.5"${dash ? ` stroke-dasharray="7 4"` : ""} vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
+  const tag = (s, x, y) => parts.push(_dwTextSVG(s, x - o[0], y - o[1], 12.5 * px, 0, "c", "m", "#8A6D1F", true, true));
+  if(t === "wall"){
+    const r = m.W.get(obj.id);
+    if(r){ m.full.filter(p => p.r === r).forEach(p => outline(p.poly, true)); }
+    else if(obj.a && obj.b) outline([obj.a[0], obj.a[1], obj.b[0], obj.b[1]], false, true);
+    if(obj.a && obj.b){
+      const L = Math.hypot(obj.b[0] - obj.a[0], obj.b[1] - obj.a[1]) / u, mx = (obj.a[0] + obj.b[0]) / 2, my = (obj.a[1] + obj.b[1]) / 2;
+      const k = r ? Math.max(r.L, r.R) + 16 * px : 16 * px, nx = r ? r.nrm[0] : 0, ny = r ? r.nrm[1] : 1;
+      tag(`${dwFmtM(L)} m${obj.ty !== "sep" ? " · " + Math.round((Number(obj.t) || 0) * 100) + " cm" : ""}`, mx + nx * k, my + ny * k);
+    }
+  } else if(t === "open"){
+    const oi = m.O.get(obj.id);
+    if(oi){
+      const r = oi.r, P = (tt, v) => _dwaPt(r, tt, v);
+      outline([...P(oi.s0, r.L), ...P(oi.s1, r.L), ...P(oi.s1, -r.R), ...P(oi.s0, -r.R)], true);
+      // gaps to the corners, the numbers a builder sets out from
+      const side = Number(obj.sw) === -1 ? 1 : -1, v = side > 0 ? r.L + 14 * px : -r.R - 14 * px;
+      const g1 = (oi.s0 - r.cs) / u, g2 = (r.ce - oi.s1) / u;
+      if(g1 > 0.001){ const p = P((r.cs + oi.s0) / 2, v); tag(dwFmtM(g1), p[0], p[1]); }
+      if(g2 > 0.001){ const p = P((oi.s1 + r.ce) / 2, v); tag(dwFmtM(g2), p[0], p[1]); }
+      parts.push(`<path d="${path([...P(r.cs, v), ...P(oi.s0, v)])}${path([...P(oi.s1, v), ...P(r.ce, v)])}" fill="none" stroke="${G}" stroke-width="1.5" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`);
+    }
+  } else if(t === "room"){
+    const i = dwRoomInfo(d).get(obj.id);
+    if(i && i.poly && !i.dup){ outline(i.poly, true, true); i.holes.forEach(h => outline(h, true, true)); }
+    const h = dwTxtH(d) * (E.archTb || 1), wd = Math.max(_dwaEm(obj.nm || "Room") * h * 1.2, h * 6) / 2;
+    parts.push(`<rect x="${_dwN(Number(obj.x) - o[0] - wd)}" y="${_dwN(Number(obj.y) - o[1] - h * 1.3)}" width="${_dwN(wd * 2)}" height="${_dwN(h * 2.8)}" fill="none" stroke="${G}" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+  } else if(t === "dim"){
+    const g = dwDimGeom(obj.a, obj.b, Number(obj.o) || 0, obj.ty || "al");
+    if(g) parts.push(`<path d="${path([...g.p1, ...g.p2])}" fill="none" stroke="${G}" stroke-width="6" stroke-opacity=".45" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`);
+  } else if(t === "grid" && obj.a && obj.b){
+    parts.push(`<path d="${path([...obj.a, ...obj.b])}" fill="none" stroke="${G}" stroke-width="6" stroke-opacity=".45" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`);
+  } else if(t === "col" || t === "fx"){
+    const K = t === "fx" ? DW_FX[obj.k] || {} : {}, hw = (Number(obj.w) || K.w || 0.4) * u / 2, hd = (t === "col" && obj.sh === "c" ? (Number(obj.w) || 0.4) : (Number(obj.dp) || K.dp || Number(obj.w) || 0.4)) * u / 2;
+    const a = (Number(obj.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), pts = [];
+    [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].forEach(([lx, ly]) => pts.push(Number(obj.x) + lx * ca - ly * sa, Number(obj.y) + lx * sa + ly * ca));
+    outline(pts, true);
+  }
+  return parts.join("");
+}
+// ── Dragging ──
+function _dwANear(p, q, tol){ return !!p && !!q && Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol; }
+// Everything that moves with a wall: the ends of walls joined to it, walls
+// that stop against it, dimensions measured from its ends, and the openings
+// of walls whose start moves.
+function _dwAWallTies(d, w){
+  const tol = dwArchModel(d).tol * 2, u = dwUpm(d) || 1, off = dwWallOff(w, u), ends = [], dims = [];
+  const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L;
+  const onBody = p => { const vx = p[0] - w.a[0], vy = p[1] - w.a[1], t = vx * ux + vy * uy, s = -vx * uy + vy * ux; return t > tol && t < L - tol && s <= off[0] + tol && s >= -off[1] - tol; };
+  (d.walls || []).forEach(x => { if(x === w) return; ["a", "b"].forEach(e => { const p = x[e]; if(p && (_dwANear(p, w.a, tol) || _dwANear(p, w.b, tol) || (x.ty !== "sep" && w.ty !== "sep" && onBody(p)) || (x.ty === "sep" && onBody(p)))) ends.push([x, e, p.slice()]); }); });
+  (d.dims || []).forEach(x => ["a", "b"].forEach(e => { if(_dwANear(x[e], w.a, tol) || _dwANear(x[e], w.b, tol)) dims.push([x, e, x[e].slice()]); }));
+  const opens = (d.opens || []).filter(o => ends.some(([x, e]) => e === "a" && x.id === o.w)).map(o => [o, Number(o.at) || 0]);
+  return {a:w.a.slice(), b:w.b.slice(), ends, dims, opens};
+}
+// Move a wall sideways by v, joined walls stretching to follow.
+function _dwAWallShift(d, w, T, v){
+  w.a = [dwRound(T.a[0] + v[0], 4), dwRound(T.a[1] + v[1], 4)]; w.b = [dwRound(T.b[0] + v[0], 4), dwRound(T.b[1] + v[1], 4)];
+  T.ends.forEach(([x, e, p]) => { x[e] = [dwRound(p[0] + v[0], 4), dwRound(p[1] + v[1], 4)]; });
+  T.dims.forEach(([x, e, p]) => { x[e] = [dwRound(p[0] + v[0], 4), dwRound(p[1] + v[1], 4)]; });
+  // an opening keeps its place when the start of its wall moves
+  T.opens.forEach(([o, at0]) => {
+    const x = (d.walls || []).find(q => q.id === o.w); if(!x) return;
+    const L = Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) || 1, ux = (x.b[0] - x.a[0]) / L, uy = (x.b[1] - x.a[1]) / L;
+    o.at = dwRound(at0 - (v[0] * ux + v[1] * uy), 4);
+  });
+}
+function dwArchDragStart(g){
+  const E = _dwE, d = E.d, obj = _dwSelObj(); if(!obj) return;
+  const t = E.sel.t;
+  g.w0 = g.w.slice();
+  if(t === "wall" && obj.a && obj.b) g.T = _dwAWallTies(d, obj);
+  else if(t === "open"){ const oi = dwArchModel(d).O.get(obj.id); g.dt = oi ? _dwaTof(oi.r, g.w) - oi.at : 0; }
+  else if(t === "room" || t === "col" || t === "fx") g.o0 = [Number(obj.x), Number(obj.y)];
+  else if(t === "dim") g.o0 = Number(obj.o) || 0;
+  else if(t === "grid") g.ab = [obj.a.slice(), obj.b.slice()];
+}
+function dwArchDragTo(g, w){
+  const E = _dwE, d = E.d, obj = _dwSelObj(), u = dwUpm(d) || 1; if(!obj) return;
+  const t = E.sel.t, dx = w[0] - g.w0[0], dy = w[1] - g.w0[1], st = dwAStep();
+  if(t === "wall" && g.T){
+    // sideways only, in clean steps
+    const L = Math.hypot(g.T.b[0] - g.T.a[0], g.T.b[1] - g.T.a[1]) || 1, nx = -(g.T.b[1] - g.T.a[1]) / L, ny = (g.T.b[0] - g.T.a[0]) / L;
+    const k = Math.round((dx * nx + dy * ny) / st) * st;
+    _dwAWallShift(d, obj, g.T, [nx * k, ny * k]);
+    E.snap = null;
+  } else if(t === "open"){
+    const m = dwArchModel(d);
+    let oi = m.O.get(obj.id); if(!oi) return;
+    // hop onto another wall when dragged onto it
+    const hit = dwWallAt(d, w[0], w[1], 10 / E.s);
+    if(hit && hit.r.id !== obj.w){ obj.w = hit.r.id; g.dt = 0; const W = (Number(obj.wd) || 0.9) * u, at = dwAOpenFit(hit.r, hit.t, W, obj.id); if(at != null) obj.at = dwRound(at, 4); else obj.w = oi.r.id; dwEdRenderContent(); return; }
+    const r = oi.r, W = (Number(obj.wd) || 0.9) * u;
+    const at = dwAOpenFit(r, _dwAOpenRound(r, _dwaTof(r, w) - (g.dt || 0), W, 12 / E.s), W, obj.id);
+    if(at != null) obj.at = dwRound(at, 4);
+  } else if(t === "room"){ obj.x = dwRound(g.o0[0] + dx, 4); obj.y = dwRound(g.o0[1] + dy, 4); }
+  else if(t === "col"){ const s = dwASnap([g.o0[0] + dx, g.o0[1] + dy], {px:12, skip:new Set([obj.id])}); E.snap = s; const p = s ? s.p : [Math.round((g.o0[0] + dx) / st) * st, Math.round((g.o0[1] + dy) / st) * st]; obj.x = dwRound(p[0], 4); obj.y = dwRound(p[1], 4); }
+  else if(t === "fx"){ obj.x = dwRound(g.o0[0] + Math.round(dx / st) * st, 4); obj.y = dwRound(g.o0[1] + Math.round(dy / st) * st, 4); }
+  else if(t === "dim"){ const G = dwDimGeom(obj.a, obj.b, 0, obj.ty || "al"); if(G) obj.o = dwRound(g.o0 + dx * G.n[0] + dy * G.n[1], 4); }
+  else if(t === "grid" && g.ab){
+    const L = Math.hypot(g.ab[1][0] - g.ab[0][0], g.ab[1][1] - g.ab[0][1]) || 1, nx = -(g.ab[1][1] - g.ab[0][1]) / L, ny = (g.ab[1][0] - g.ab[0][0]) / L;
+    const k = Math.round((dx * nx + dy * ny) / st) * st;
+    obj.a = [dwRound(g.ab[0][0] + nx * k, 4), dwRound(g.ab[0][1] + ny * k, 4)]; obj.b = [dwRound(g.ab[1][0] + nx * k, 4), dwRound(g.ab[1][1] + ny * k, 4)];
+  }
+  dwEdRenderContent();
+}
+function dwArchHandleStart(g){
+  const E = _dwE, d = E.d, obj = _dwSelObj(); if(!obj) return;
+  const k = g.h.k;
+  if(k === "aw0" || k === "aw1"){
+    // the corner moves for every wall that meets there
+    const P = (k === "aw0" ? obj.a : obj.b).slice(), tol = dwArchModel(d).tol * 2, ids = new Set();
+    g.node = [];
+    (d.walls || []).forEach(x => ["a", "b"].forEach(e => { if(_dwANear(x[e], P, tol)){ g.node.push([x, e, x[e].slice(), x.a.slice(), x.b.slice()]); ids.add(x.id); } }));
+    g.dimsAt = [];
+    (d.dims || []).forEach(x => ["a", "b"].forEach(e => { if(_dwANear(x[e], P, tol)) g.dimsAt.push([x, e]); }));
+    g.op0 = (d.opens || []).filter(o => g.node.some(([x, e]) => x.id === o.w && e === "a")).map(o => { const x = d.walls.find(q => q.id === o.w); return [o, Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) - (Number(o.at) || 0)]; });
+    g.pts = dwASnapPts(ids);
+    g.other = (k === "aw0" ? obj.b : obj.a).slice();
+  }
+}
+function dwArchHandleTo(g, w){
+  const E = _dwE, d = E.d, obj = _dwSelObj(); if(!obj) return;
+  const k = g.h.k;
+  if(k === "aw0" || k === "aw1"){
+    const p = dwAPick(w, {from:g.other, pts:g.pts, skip:new Set(g.node.map(n => n[0].id)), px:12}), q = [dwRound(p[0], 4), dwRound(p[1], 4)];
+    g.node.forEach(([x, e]) => { x[e] = q.slice(); });
+    g.dimsAt.forEach(([x, e]) => { x[e] = q.slice(); });
+    // openings stay put measured from the end that does not move
+    g.op0.forEach(([o, fromB]) => { const x = d.walls.find(z => z.id === o.w); if(x) o.at = dwRound(Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) - fromB, 4); });
+  } else if(k === "ad0" || k === "ad1"){
+    const p = dwAPick(w, {px:12});
+    obj[k === "ad0" ? "a" : "b"] = [dwRound(p[0], 4), dwRound(p[1], 4)];
+  } else if(k === "ag0" || k === "ag1"){
+    const p = dwAPick(w, {from:k === "ag0" ? obj.b : obj.a, px:12});
+    obj[k === "ag0" ? "a" : "b"] = [dwRound(p[0], 4), dwRound(p[1], 4)];
+  } else if(k === "arot"){
+    obj.a = _dwSnapAng(Math.atan2(w[1] - Number(obj.y), w[0] - Number(obj.x)) * 180 / Math.PI, 15);
+  }
+  dwEdRenderContent(); dwEdRenderTmp();
+}
+function dwArchDragEnd(){ const E = _dwE; if(E){ E.snap = null; dwEdRenderTmp(); } }
+
+// ════════════════════════════════════════════════════════════════════════════
+//  PANELS
+// ════════════════════════════════════════════════════════════════════════════
+function _dwAInp(f, v, type, extra){
+  const ro = !_dwE.canEdit;
+  return `<input type="${type || "text"}" value="${_dwEsc(v == null ? "" : v)}"${type === "number" ? ` inputmode="decimal" step="any"` : ""} ${ro ? "disabled" : `onchange="dwASet(${jsArg(f)},this.value,${type === "number" ? 1 : 0})"`} ${extra || ""}>`;
+}
+function _dwASel(f, v, opts){
+  const ro = !_dwE.canEdit;
+  return `<select ${ro ? "disabled" : `onchange="dwASet(${jsArg(f)},this.value,0)"`}>${opts.map(o => `<option value="${_dwEsc(o[0])}" ${String(o[0]) === String(v == null ? "" : v) ? "selected" : ""}>${_dwEsc(o[1])}</option>`).join("")}</select>`;
+}
+// A row of choices; the chosen one is lit.
+function _dwAChips(f, v, opts, fn){
+  const ro = !_dwE.canEdit;
+  return `<div class="dw-chx">${opts.map(o => `<button type="button" class="${String(o[0]) === String(v) ? "on" : ""}" ${ro ? "disabled" : `onclick="${fn || "dwASet"}(${jsArg(f)},${jsArg(o[0])},0)"`}>${o[2] ? `<i style="background:${o[2]}"></i>` : ""}${_dwEsc(o[1])}</button>`).join("")}</div>`;
+}
+// The palette under the drawing while a Build tool is on.
+function dwArchPanelHTML(){
+  const E = _dwE, m = E.mode;
+  const head = lb => `<div class="dw-ph"><b>${lb}</b><button type="button" class="dw-x sm" aria-label="Close" onclick="dwSetMode('select')">✕</button></div>`;
+  if(m === "wall"){
+    const wt = E.wt, rect = wt.shape === "rect";
+    return head("Wall") + `<div class="dw-pb">
+      ${_dwAChips("ty", wt.ty, DW_WALL_ORDER.map(k => [k, DW_WALL[k].lb + (DW_WALL[k].t ? " " + Math.round(DW_WALL[k].t * 100) : "")]), "dwAWt")}
+      ${_dwAChips("shape", wt.shape, [["line", "Wall by wall"], ["rect", "Rectangle room"]], "dwAWt")}
+      ${wt.ty === "sep" ? `<div class="dw-note">A room separator closes a room where there is no wall — an open plan, a gap. It is not printed as a wall.</div>` : `
+      ${_dwAChips("j", wt.j, rect ? [["c", "Centred on the lines"], ["r", "Lines are the outside"], ["l", "Lines are the inside"]] : [["c", "Centred"], ["r", "Wall to the left"], ["l", "Wall to the right"]], "dwAWt")}
+      <div class="dw-grid2">${_dwFld("Thickness (cm)", `<input type="number" inputmode="decimal" step="any" value="${dwRound(wt.t * 100, 1)}" onchange="dwAWt('tcm',this.value,1)">`)}${_dwFld("Height (m)", `<input type="number" inputmode="decimal" step="any" value="${wt.h}" onchange="dwAWt('h',this.value,1)">`)}</div>`}
+      <div class="dw-note">${rect ? "Tap two opposite corners, or one corner and type the width and depth." : "Tap the corners, or type a length and tap an arrow. Double tap, Done or Close to stop."}</div></div>`;
+  }
+  if(m === "door" || m === "win"){
+    const o = E.ot[m], S = m === "win" ? DW_WIN_ST : DW_DOOR_ST, Ws = m === "win" ? DW_WIN_W : DW_DOOR_W;
+    return head(m === "win" ? "Window" : "Door") + `<div class="dw-pb">
+      ${_dwAChips("st", o.st, Object.keys(S).map(k => [k, S[k].lb]), "dwAOt")}
+      ${_dwAChips("wd", o.wd, Ws.map(v => [v, dwFmtM(v) + " m"]), "dwAOt")}
+      ${m === "win" ? `<div class="dw-grid2">${_dwFld("Sill height (m)", `<input type="number" inputmode="decimal" step="any" value="${o.sill}" onchange="dwAOt('sill',this.value,1)">`)}</div>` : ""}
+      <div class="dw-note">${m === "win" ? "The window goes in the wall you tap." : "The door opens towards the side of the wall you tap; flip it afterwards in its properties."}</div></div>`;
+  }
+  if(m === "room"){
+    return head("Room") + `<div class="dw-pb">${_dwAChips("nm", E.rt.nm, DW_ROOM_NAMES.map(n => [n, n]), "dwARt")}
+      <div class="dw-grid2">${_dwFld("Name", `<input value="${_dwEsc(E.rt.nm)}" onchange="dwARt('nm',this.value)">`)}${_dwFld("Next number", `<input value="${_dwEsc(dwANextRoomNo())}" disabled>`)}</div></div>`;
+  }
+  if(m === "obj"){
+    const cats = [["col", "Columns"], ["str", "Stairs & lifts"], ["san", "Sanitary"], ["furn", "Furniture"]];
+    let body;
+    if(E.objCat === "col"){
+      body = _dwAChips("sh", E.colSz.sh, [["r", "Rectangular"], ["c", "Round"]], "dwACol") +
+        _dwAChips("sz", E.colSz.sh === "c" ? String(E.colSz.w) : E.colSz.w + "x" + E.colSz.dp, E.colSz.sh === "c" ? [0.3, 0.4, 0.5, 0.6].map(v => [String(v), "Ø " + Math.round(v * 100) + " cm"]) : DW_COL_SIZES.map(s => [s[0] + "x" + s[1], Math.round(s[0] * 100) + " × " + Math.round(s[1] * 100) + " cm"]), "dwACol") +
+        `<div class="dw-note">Columns land on grid crossings and wall corners.</div>`;
+    } else {
+      body = `<div class="dw-pal">${Object.keys(DW_FX).filter(k => DW_FX[k].cat === E.objCat).map(k => `<button type="button" class="dw-sym${E.objK === k ? " on" : ""}" onclick="dwAObjPick('${k}')">${dwAFxIcon(k, 40)}<span>${_dwEsc(DW_FX[k].lb)}</span></button>`).join("")}</div>`;
+    }
+    return head("Object") + `<div class="dw-pal-tabs">${cats.map(([k, lb]) => `<button type="button" class="${E.objCat === k ? "on" : ""}" style="--c:#455A64" onclick="dwAObjCat('${k}')">${lb}</button>`).join("")}</div><div class="dw-pb">${body}</div>`;
+  }
+  return "";
+}
+window.dwAWt = function(f, v, num){
+  const E = _dwE; if(!E) return;
+  if(f === "ty"){ E.wt.ty = v; if(DW_WALL[v] && DW_WALL[v].t) E.wt.t = DW_WALL[v].t; }
+  else if(f === "tcm"){ const n = parseFloat(String(v).replace(",", ".")); if(n > 0) E.wt.t = dwRound(n / 100, 4); }
+  else if(f === "h"){ const n = parseFloat(String(v).replace(",", ".")); if(n > 0) E.wt.h = n; }
+  else if(f === "shape"){ E.wt.shape = v; E.tmp = null; dwEdRenderTmp(); }
+  else E.wt[f] = num ? parseFloat(v) : v;
+  dwEdPanel(); dwEdModeHint();
+};
+window.dwAOt = function(f, v, num){
+  const E = _dwE; if(!E || !E.ot[E.mode]) return;
+  const o = E.ot[E.mode];
+  if(f === "wd" || f === "sill" || num){ const n = parseFloat(String(v).replace(",", ".")); if(isFinite(n) && n >= 0) o[f] = n; }
+  else o[f] = v;
+  if(f === "st"){ const S = E.mode === "win" ? DW_WIN_ST : DW_DOOR_ST; if(S[v]) o.wd = S[v].w; }
+  dwEdPanel(); dwEdModeHint();
+};
+window.dwARt = function(f, v){ const E = _dwE; if(!E) return; E.rt[f] = String(v || "").trim() || "Room"; dwEdPanel(); };
+window.dwAObjCat = function(c){ const E = _dwE; if(!E) return; E.objCat = c; if(c !== "col" && !(DW_FX[E.objK] && DW_FX[E.objK].cat === c)) E.objK = Object.keys(DW_FX).find(k => DW_FX[k].cat === c); dwEdPanel(); dwEdModeHint(); };
+window.dwAObjPick = function(k){ const E = _dwE; if(!E || !DW_FX[k]) return; E.objK = k; E.objCat = DW_FX[k].cat; if(E.mode !== "obj"){ E.mode = "obj"; dwEdTools(); } dwEdPanel(); dwEdModeHint(); };
+window.dwACol = function(f, v){
+  const E = _dwE; if(!E) return;
+  if(f === "sh"){ E.colSz.sh = v; if(v === "c"){ E.colSz.w = 0.4; E.colSz.dp = 0.4; } }
+  else if(f === "sz"){ const p = String(v).split("x").map(Number); E.colSz.w = p[0] || 0.4; E.colSz.dp = p[1] || p[0] || 0.4; }
+  dwEdPanel(); dwEdModeHint();
+};
+// A small picture of a fixture for the palette.
+function dwAFxIcon(k, px){
+  const K = DW_FX[k]; if(!K) return "";
+  const D = {upm:1, scale:50, sym:2, txt:1.5, paper:"A3", items:[], fx:[]}, s = Math.max(K.w, K.dp) * (k === "meet" ? 1.45 : 1.08) / 2;
+  const prims = [];
+  _dwaFxPrims({k, x:0, y:0, a:0, w:K.w, dp:K.dp}, D, prims, dwArchInk(null));
+  return `<svg class="dw-ico" viewBox="${-s} ${-s} ${2 * s} ${2 * s}" width="${px}" height="${px}" aria-hidden="true"><g transform="scale(1 -1)">${prims.filter(P => P.t !== "x").map(P => _dwPrimSVG(P, [0, 0], 0.5)).join("")}</g></svg>`;
+}
+
+// ── Properties of a selected piece of the building ──
+function dwArchPropsHTML(obj){
+  const E = _dwE, t = E.sel.t, ed = E.canEdit, d = E.d, u = dwUpm(d) || 1, m = dwArchModel(d);
+  const close = `<button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button>`;
+  const del = ed ? `<button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button>` : "";
+  if(t === "wall"){
+    const T = DW_WALL[obj.ty] || DW_WALL.int, sep = obj.ty === "sep", L = Math.hypot(obj.b[0] - obj.a[0], obj.b[1] - obj.a[1]) / u;
+    const ang = dwRound((Math.atan2(obj.b[1] - obj.a[1], obj.b[0] - obj.a[0]) * 180 / Math.PI + 360) % 360, 2);
+    const ops = (d.opens || []).filter(o => o.w === obj.id);
+    return `<div class="dw-ph"><span class="dw-wsw ${sep ? "sep" : obj.ty}"></span><div class="dw-pht"><b>${_dwEsc(T.lb)}</b><span>${dwFmtM(L)} m${sep ? "" : " · " + Math.round((Number(obj.t) || 0) * 100) + " cm thick"}</span></div>${close}</div>
+    <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">
+      ${_dwFld("Type", _dwASel("ty", obj.ty, DW_WALL_ORDER.map(k => [k, DW_WALL[k].lb])))}
+      ${sep ? "" : _dwFld("Thickness (cm)", _dwAInp("tcm", dwRound((Number(obj.t) || 0) * 100, 1), "number"))}
+      ${_dwFld("Length (m)", _dwAInp("len", dwRound(L, 3), "number"))}${_dwFld("Angle (°)", _dwAInp("ang", ang, "number"))}
+      ${sep ? "" : _dwFld("Height (m)", _dwAInp("h", Number(obj.h) > 0 ? obj.h : 3, "number"))}</div>
+      ${sep ? "" : `<div class="dw-sh" style="margin-top:10px">Drawn line</div>${_dwAChips("j", obj.j || "c", [["c", "Centre"], ["r", "Right face"], ["l", "Left face"]])}
+      <div class="dw-sh" style="margin-top:10px">Dimension chain</div>${_dwAChips("dm", String(Number(obj.dm) || 0), [["0", "None"], ["1", "Left side"], ["-1", "Right side"]])}`}</div>
+      ${sep || obj.ty === "glass" || typeof dwWallColHTML !== "function" ? "" : dwWallColHTML(obj)}
+      ${ops.length ? `<div class="dw-sec"><div class="dw-sh">In this wall</div><div class="dw-list">${ops.map(o => `<button type="button" class="dw-li" onclick="dwASelect('open',${jsArg(o.id)})"><b>${_dwEsc(o.tag || "")}</b><span>${_dwEsc(o.k === "win" ? "Window" : "Door")} · ${dwFmtM(Number(o.wd) || 0)} m</span></button>`).join("")}</div></div>` : ""}
+      ${ed ? `<div class="dw-acts">${sep ? "" : `<button type="button" class="btn btn-sm btn-secondary" onclick="dwAOpenAdd('door')">+ Door</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwAOpenAdd('win')">+ Window</button>`}
+        <button type="button" class="btn btn-sm btn-secondary" onclick="dwAWallSplit()">✂ Split</button>${del}</div>` : ""}</div>`;
+  }
+  if(t === "open"){
+    const oi = m.O.get(obj.id), win = obj.k === "win", S = win ? DW_WIN_ST : DW_DOOR_ST, Ws = win ? DW_WIN_W : DW_DOOR_W;
+    const g1 = oi ? (oi.s0 - oi.r.cs) / u : 0, g2 = oi ? (oi.r.ce - oi.s1) / u : 0, rooms = oi ? dwOpenRooms(d, oi) : {l:null, r:null};
+    const it = obj.acs ? d.items.find(x => x.id === obj.acs) : null;
+    const ht = Number(obj.ht) > 0 ? obj.ht : win ? 1.2 : 2.1;
+    return `<div class="dw-ph"><span class="dw-wsw ${win ? "glass" : "door"}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(obj.tag || "")}" ${ed ? `onchange="dwASet('tag',this.value)"` : "disabled"} aria-label="Mark"><span>${_dwEsc((S[obj.st] || {}).lb || "")} ${win ? "window" : "door"} · ${dwFmtM(Number(obj.wd) || 0)} × ${dwFmtM(ht)} m</span></div>${close}</div>
+    <div class="dw-pb">${oi && !oi.ok ? `<div class="dw-warn">It does not fit: it runs into a corner, a joining wall or another opening.</div>` : ""}
+    <div class="dw-sec">${_dwAChips("k", win ? "win" : "door", [["door", "Door"], ["win", "Window"]])}${_dwAChips("st", obj.st, Object.keys(S).map(k => [k, S[k].lb]))}
+      <div class="dw-sh" style="margin-top:10px">Width</div>${_dwAChips("wd", Number(obj.wd), Ws.map(v => [v, dwFmtM(v)]))}
+      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Width (m)", _dwAInp("wd", obj.wd, "number"))}${_dwFld("Height (m)", _dwAInp("ht", ht, "number"))}
+      ${win ? _dwFld("Sill (m)", _dwAInp("sill", obj.sill != null ? obj.sill : 0.9, "number")) : _dwFld("Fire rating", _dwASel("fr", obj.fr || "", DW_FIRE))}</div></div>
+    <div class="dw-sec"><div class="dw-sh">Position</div><div class="dw-grid2">${_dwFld("From the start corner (m)", _dwAInp("g1", dwRound(g1, 3), "number"))}${_dwFld("To the end corner (m)", _dwAInp("g2", dwRound(g2, 3), "number"))}</div>
+      ${win ? "" : `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip('hg')">⇄ Hinge side</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip('sw')">⇅ Opens the other way</button></div>`}
+      ${rooms.l || rooms.r ? `<div class="dw-note">Between: ${_dwEsc([rooms.l, rooms.r].map(r => r ? dwRoomLabel(r) : "outside").join(" / "))}</div>` : ""}</div>
+    ${win ? "" : `<div class="dw-sec"><div class="dw-sh">Access control</div>${it ? `<div class="dw-asset"><div><b>${_dwEsc(it.tag || "")}</b> · door set<div class="dw-note">${_dwEsc(Object.entries(dwDoorBom(it)).map(([k, v]) => DW_KINDS[k].lb + (v > 1 ? " ×" + v : "")).join(", "))}</div></div>
+        <div class="dw-asset-b"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsOpen()">Open</button>${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsRemove()">Remove</button>` : ""}</div></div>`
+        : ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsMake()">🔒 Make it access-controlled</button><div class="dw-note">Adds a door set on this door — reader, lock, exit button and door contact — that moves with it.</div>` : `<div class="dw-note">Not access-controlled.</div>`}</div>`}
+    ${ed ? `<div class="dw-acts">${del}</div>` : ""}</div>`;
+  }
+  if(t === "room"){
+    const i = dwRoomInfo(d).get(obj.id) || {}, ok = !!i.face && !i.dup, rr = dwRoomRows(d).find(x => x.r.id === obj.id) || {};
+    return `<div class="dw-ph"><span class="dw-wsw room" style="--c:${obj.c || "#FFFFFF"}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(obj.nm || "")}" ${ed ? `onchange="dwASet('nm',this.value)"` : "disabled"} aria-label="Room name"><span>${_dwEsc(obj.no || "")}${ok ? " · " + dwFmtM(i.area) + " m²" : ""}</span></div>${close}</div>
+    <div class="dw-pb">${!ok ? `<div class="dw-warn">${i.dup ? "Two room tags are in one space — delete one or move it into its own room." : i.wall ? "The tag is inside a wall — drag it into the room." : "This space is not closed: close the walls, or draw a room separator across the gap."}</div>` : ""}
+    <div class="dw-sec">${_dwAChips("nm", obj.nm, DW_ROOM_NAMES.map(n => [n, n]))}
+      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Number", _dwAInp("no", obj.no))}${_dwFld("Ceiling height (m)", _dwAInp("h", obj.h, "number", `placeholder="3.00"`))}</div>
+      <div class="dw-sh" style="margin-top:10px">Colour on the plan</div>${_dwAChips("c", obj.c || "", [["", "None", "#FFFFFF"]].concat(DW_ROOM_COLS.map((c, k) => [c, String(k + 1), c])))}</div>
+    ${ok ? `<div class="dw-sec"><div class="dw-kv"><div><span>Area</span><b>${dwFmtM(i.area)} m²</b></div><div><span>Perimeter</span><b>${dwFmtM(i.perim)} m</b></div><div><span>Doors</span><b>${rr.doors || 0}</b></div><div><span>Devices</span><b>${rr.devN || 0}</b></div></div>${rr.dev ? `<div class="dw-note">${_dwEsc(rr.dev)}</div>` : ""}</div>` : ""}
+    ${ed ? `<div class="dw-acts">${del}</div>` : ""}</div>`;
+  }
+  if(t === "dim"){
+    const G = dwDimGeom(obj.a, obj.b, Number(obj.o) || 0, obj.ty || "al");
+    return `<div class="dw-ph"><div class="dw-pht"><b>Dimension</b><span>${G ? dwDimTxt(Math.abs(G.len) / u, d) + " " + ((d.dimU || "mm")) : ""}</span></div>${close}</div>
+    <div class="dw-pb"><div class="dw-sec">${_dwAChips("ty", obj.ty || "al", [["al", "Aligned"], ["h", "Horizontal"], ["v", "Vertical"]])}
+      <div class="dw-grid2" style="margin-top:8px">${_dwFld("Text instead of the value", _dwAInp("tx", obj.tx, "text", `placeholder="e.g. EQ, VARIES"`))}</div></div>
+    ${ed ? `<div class="dw-acts">${del}</div>` : ""}</div>`;
+  }
+  if(t === "grid"){
+    return `<div class="dw-ph"><div class="dw-pht"><b>Grid line ${_dwEsc(obj.lb || "")}</b><span>${dwFmtM(Math.hypot(obj.b[0] - obj.a[0], obj.b[1] - obj.a[1]) / u)} m</span></div>${close}</div>
+    <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">${_dwFld("Label", _dwAInp("lb", obj.lb))}${_dwFld("Bubbles", _dwASel("bb", obj.bb || "ab", [["ab", "Both ends"], ["a", "Start only"], ["b", "End only"]]))}</div></div>
+    ${ed ? `<div class="dw-acts">${del}</div>` : ""}</div>`;
+  }
+  if(t === "col"){
+    return `<div class="dw-ph"><div class="dw-pht"><b>Column</b><span>${obj.sh === "c" ? "Ø " + Math.round((Number(obj.w) || 0.4) * 100) : Math.round((Number(obj.w) || 0.4) * 100) + " × " + Math.round((Number(obj.dp) || 0.4) * 100)} cm</span></div>${close}</div>
+    <div class="dw-pb"><div class="dw-sec">${_dwAChips("sh", obj.sh === "c" ? "c" : "r", [["r", "Rectangular"], ["c", "Round"]])}
+      <div class="dw-grid2" style="margin-top:8px">${_dwFld(obj.sh === "c" ? "Diameter (cm)" : "Width (cm)", _dwAInp("wcm", dwRound((Number(obj.w) || 0.4) * 100, 1), "number"))}${obj.sh === "c" ? "" : _dwFld("Depth (cm)", _dwAInp("dcm", dwRound((Number(obj.dp) || 0.4) * 100, 1), "number"))}
+      ${obj.sh === "c" ? "" : _dwFld("Rotation (°)", _dwAInp("a", Number(obj.a) || 0, "number"))}</div></div>
+    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>${del}</div>` : ""}</div>`;
+  }
+  if(t === "fx"){
+    const K = DW_FX[obj.k] || {lb:"Object"}, p = obj.p || {}, st = obj.k === "stair" || obj.k === "stairU";
+    return `<div class="dw-ph">${dwAFxIcon(obj.k, 28)}<div class="dw-pht"><b>${_dwEsc(K.lb)}</b><span>${dwFmtM(Number(obj.w) || K.w)} × ${dwFmtM(Number(obj.dp) || K.dp)} m</span></div>${close}</div>
+    <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">${_dwFld("Width (m)", _dwAInp("w", obj.w, "number"))}${_dwFld("Depth (m)", _dwAInp("dp", obj.dp, "number"))}
+      ${_dwFld("Rotation (°)", _dwAInp("a", Number(obj.a) || 0, "number"))}
+      ${st ? _dwFld("Treads", _dwAInp("p.n", p.n, "number", `placeholder="${Math.max(3, Math.round((Number(obj.dp) || K.dp) / 0.28))}"`)) : ""}
+      ${obj.k === "ramp" ? _dwFld("Rise (m)", _dwAInp("p.rise", p.rise, "number", `placeholder="0.5"`)) : ""}</div>
+      <div class="dw-tgs">${st ? `<label class="dw-tg"><input type="checkbox" ${p.dn ? "checked" : ""} ${ed ? `onchange="dwASet('p.dn',this.checked,2)"` : "disabled"}><span>Going down (DN)</span></label>` : ""}
+      <label class="dw-tg"><input type="checkbox" ${obj.fl ? "checked" : ""} ${ed ? `onchange="dwASet('fl',this.checked,2)"` : "disabled"}><span>Mirror</span></label></div></div>
+    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>${del}</div>` : ""}</div>`;
+  }
+  return "";
+}
+window.dwASelect = function(t, id){ const E = _dwE; if(!E) return; E.sel = {t, id}; if(E.mode !== "select"){ E.mode = "select"; dwEdTools(); } dwEdRenderSel(); dwEdPanel(); };
+// Set a field of the selected piece; what depends on it follows.
+window.dwASet = function(f, v, kind){
+  const E = _dwE, obj = _dwSelObj(); if(!E || !obj || !E.canEdit) return;
+  const t = E.sel.t, d = E.d, u = dwUpm(d) || 1;
+  let val = v;
+  if(kind === 1){ val = parseFloat(String(v).replace(",", ".")); if(!isFinite(val)){ dwEdPanel(); return; } }
+  else if(kind === 2) val = !!v;
+  else if(typeof v === "string") val = v.trim();
+  dwEdBegin();
+  const num = x => { const n = parseFloat(String(x).replace(",", ".")); return isFinite(n) ? n : null; };
+  if(t === "wall"){
+    if(f === "ty"){ obj.ty = val; if(val === "sep"){ obj.t = 0; delete obj.j; delete obj.h; delete obj.dm; d.opens = (d.opens || []).filter(o => o.w !== obj.id); } else { obj.t = DW_WALL[val].t; if(!(Number(obj.h) > 0)) obj.h = 3; } }
+    else if(f === "tcm"){ if(val > 0) obj.t = dwRound(val / 100, 4); }
+    else if(f === "h"){ if(val > 0) obj.h = val; }
+    else if(f === "j"){ if(val === "c") delete obj.j; else obj.j = val; }
+    else if(f === "dm"){ const n = Number(val) || 0; if(n) obj.dm = n; else delete obj.dm; }
+    else if(f === "len" || f === "ang") dwAWallResize(obj, f === "len" ? val * u : null, f === "ang" ? val : null);
+  } else if(t === "open"){
+    const oi = dwArchModel(d).O.get(obj.id);
+    if(f === "k"){ obj.k = val; obj.st = val === "win" ? "fixed" : "single"; if(val === "win"){ obj.sill = 0.9; obj.ht = 1.2; delete obj.sw; delete obj.hg; delete obj.fr; } else { obj.ht = 2.1; obj.sw = 1; delete obj.sill; } obj.tag = dwANextTag(val); }
+    else if(f === "st"){ obj.st = val; }
+    else if(f === "wd"){ const n = num(val); if(n > 0 && oi){ const at = dwAOpenFit(oi.r, oi.at, n * u, obj.id); if(at == null){ toast(`A ${dwFmtM(n)} m opening does not fit here`); } else { obj.wd = n; obj.at = dwRound(at, 4); } } }
+    else if(f === "g1" || f === "g2"){
+      if(oi && val >= 0){ const W = oi.s1 - oi.s0, at = f === "g1" ? oi.r.cs + val * u + W / 2 : oi.r.ce - val * u - W / 2, ok = dwAOpenFit(oi.r, at, W, obj.id);
+        if(ok == null || Math.abs(ok - at) > u * 0.0005) toast("It does not fit there"); else obj.at = dwRound(at, 4); }
+    }
+    else if(f === "ht" || f === "sill"){ if(val >= 0) obj[f] = val; }
+    else if(f === "fr"){ if(val) obj.fr = val; else delete obj.fr; }
+    else if(f === "tag"){ obj.tag = val; if(val && d.opens.some(o => o !== obj && o.tag === val)) toast("⚠ Another door or window already has this mark"); }
+  } else if(t === "room"){
+    if(f === "h"){ if(val > 0) obj.h = val; else delete obj.h; }
+    else if(f === "c"){ if(val) obj.c = val; else delete obj.c; }
+    else obj[f] = val;
+  } else if(t === "dim"){
+    if(f === "tx"){ if(val) obj.tx = val; else delete obj.tx; }
+    else if(f === "ty"){ const ox = dwDimGeom(obj.a, obj.b, Number(obj.o) || 0, obj.ty || "al"); obj.ty = val; const G = dwDimGeom(obj.a, obj.b, 0, val); if(ox && G){ const mid = [(ox.p1[0] + ox.p2[0]) / 2, (ox.p1[1] + ox.p2[1]) / 2]; obj.o = dwRound((mid[0] - obj.a[0]) * G.n[0] + (mid[1] - obj.a[1]) * G.n[1], 4); } }
+  } else if(t === "grid"){ obj[f] = val; }
+  else if(t === "col"){
+    if(f === "wcm"){ if(val > 0){ obj.w = dwRound(val / 100, 4); if(obj.sh === "c") obj.dp = obj.w; } }
+    else if(f === "dcm"){ if(val > 0) obj.dp = dwRound(val / 100, 4); }
+    else if(f === "sh"){ if(val === "c"){ obj.sh = "c"; obj.dp = obj.w; } else delete obj.sh; }
+    else if(f === "a") obj.a = _dwSnapAng(val, 0);
+  } else if(t === "fx"){
+    if(f === "w" || f === "dp"){ if(val > 0) obj[f] = val; }
+    else if(f === "a") obj.a = _dwSnapAng(val, 0);
+    else if(f === "fl"){ if(val) obj.fl = true; else delete obj.fl; }
+    else if(f.indexOf("p.") === 0){ obj.p = obj.p || {}; const k = f.slice(2); if(val === "" || val === null || val === false || (kind === 1 && !(val > 0))) delete obj.p[k]; else obj.p[k] = val; if(!Object.keys(obj.p).length) delete obj.p; }
+  }
+  dwEdChanged();
+  dwEdPanel();
+};
+// A wall's length or angle typed: the far end moves. If a wall meets it there
+// square-on, that wall moves with it, so a room grows instead of skewing.
+function dwAWallResize(w, Lw, ang){
+  const E = _dwE, d = E.d, tol = dwArchModel(d).tol * 2;
+  const L0 = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, a0 = Math.atan2(w.b[1] - w.a[1], w.b[0] - w.a[0]);
+  const L = Lw != null ? Math.max(tol * 5, Lw) : L0, a = ang != null ? ang * Math.PI / 180 : a0;
+  const nb = [w.a[0] + Math.cos(a) * L, w.a[1] + Math.sin(a) * L], v = [nb[0] - w.b[0], nb[1] - w.b[1]];
+  if(ang == null){
+    const joined = (d.walls || []).filter(x => x !== w && x.ty !== "sep" && (_dwANear(x.a, w.b, tol) || _dwANear(x.b, w.b, tol)));
+    if(joined.length === 1){
+      const J = joined[0], jl = Math.hypot(J.b[0] - J.a[0], J.b[1] - J.a[1]) || 1;
+      if(Math.abs(((J.b[0] - J.a[0]) * Math.cos(a0) + (J.b[1] - J.a[1]) * Math.sin(a0)) / jl) < 0.2){ const T = _dwAWallTies(d, J); _dwAWallShift(d, J, T, v); return; }
+    }
+  }
+  const P = w.b.slice();
+  (d.walls || []).forEach(x => ["a", "b"].forEach(e => { if(x !== w && _dwANear(x[e], P, tol)) x[e] = [dwRound(nb[0], 4), dwRound(nb[1], 4)]; }));
+  w.b = [dwRound(nb[0], 4), dwRound(nb[1], 4)];
+}
+window.dwAFlip = function(k){
+  const E = _dwE, o = _dwSelObj(); if(!E || !o || E.sel.t !== "open") return;
+  dwEdBegin();
+  if(k === "hg"){ if(o.hg === "b") delete o.hg; else o.hg = "b"; }
+  else o.sw = Number(o.sw) === -1 ? 1 : -1;
+  dwEdChanged(); dwEdPanel();
+};
+// A door or a window in the middle of the selected wall.
+window.dwAOpenAdd = function(k){
+  const E = _dwE, w = _dwSelObj(); if(!E || !w || E.sel.t !== "wall") return;
+  const r = dwArchModel(E.d).W.get(w.id); if(!r) return;
+  const set = E.ot[k], u = dwUpm(E.d) || 1, at = dwAOpenFit(r, (r.cs + r.ce) / 2, set.wd * u, null);
+  if(at == null) return toast(`There is no room for a ${dwFmtM(set.wd)} m ${k === "win" ? "window" : "door"} on this wall`);
+  dwEdBegin();
+  const o = {id:dwId("o"), w:w.id, at:dwRound(at, 4), k, st:set.st, wd:set.wd, tag:dwANextTag(k)};
+  if(k === "win"){ o.sill = set.sill != null ? set.sill : 0.9; o.ht = 1.2; } else { o.ht = 2.1; o.sw = 1; }
+  E.d.opens.push(o);
+  E.sel = {t:"open", id:o.id};
+  dwEdChanged(); dwEdPanel();
+};
+window.dwAWallSplit = function(){
+  const E = _dwE, w = _dwSelObj(); if(!E || !w || E.sel.t !== "wall") return;
+  const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
+  if(!(L > (dwUpm(E.d) || 1) * 0.1)) return toast("This wall is too short to split");
+  dwEdBegin();
+  const mid = [dwRound((w.a[0] + w.b[0]) / 2, 4), dwRound((w.a[1] + w.b[1]) / 2, 4)], w2 = dwClone(w);
+  w2.id = dwId("w"); w2.a = mid.slice(); w.b = mid.slice();
+  const half = Math.hypot(mid[0] - w.a[0], mid[1] - w.a[1]);
+  (E.d.opens || []).forEach(o => { if(o.w === w.id && Number(o.at) > half){ o.w = w2.id; o.at = dwRound(Number(o.at) - half, 4); } });
+  E.d.walls.push(w2);
+  dwEdChanged(); dwEdPanel();
+  dwEdHint("Split in two at the middle — drag a corner to move the split", 3000);
+};
+// ── Access control on a drawn door ──
+window.dwAAcsMake = function(){
+  const E = _dwE, o = _dwSelObj(); if(!E || !o || E.sel.t !== "open" || o.k === "win" || o.acs) return;
+  const oi = dwArchModel(E.d).O.get(o.id), rooms = oi ? dwOpenRooms(E.d, oi) : {};
+  const inside = Number(o.sw) === -1 ? rooms.r : rooms.l;
+  dwEdBegin();
+  const it = {id:dwId("i"), k:"acs_door", x:0, y:0, a:0, tag:dwNextTag("acs_door", E.d), p:Object.assign(dwDefaultProps("acs_door"), {host:o.id})};
+  if(inside && inside.nm) it.p.dname = inside.nm;
+  E.d.items.push(it); o.acs = it.id;
+  dwArchSync(E.d);
+  dwEdChanged(); dwEdPanel();
+  saveToast(`${it.tag}: door set on ${o.tag || "the door"} — reader, lock, exit button, door contact ✓`);
+};
+window.dwAAcsRemove = async function(){
+  const E = _dwE, o = _dwSelObj(); if(!E || !o || !o.acs) return;
+  const it = E.d.items.find(x => x.id === o.acs);
+  const v = await uiChoose(`${it ? it.tag : "The door set"} on ${o.tag || "this door"}`, [{v:"del", label:"Delete the door set", danger:true}, {v:"keep", label:"Keep it as a separate door set"}], {title:"Access control"});
+  if(!v || !_dwE) return;
+  dwEdBegin();
+  if(v === "del"){ E.d.items = E.d.items.filter(x => x.id !== o.acs); E.d.cables.forEach(c => { if(c.from === o.acs) c.from = ""; if(c.to === o.acs) c.to = ""; }); }
+  else if(it && it.p) delete it.p.host;
+  delete o.acs;
+  dwEdChanged(); dwEdPanel();
+};
+window.dwAAcsOpen = function(){
+  const E = _dwE, o = _dwSelObj(); if(!E || !o || !o.acs) return;
+  if(E.tb === "arch"){ E.tb = E.view.tb = "elv"; dwEdKeepView(); dwEdTools(); }
+  dwEdFocus(o.acs); dwEdModeHint();
+};
+// ── Delete and duplicate ──
+function dwArchDelete(){
+  const E = _dwE, d = E.d, t = E.sel.t, id = E.sel.id;
+  dwEdBegin();
+  if(t === "wall"){
+    const gone = (d.opens || []).filter(o => o.w === id);
+    gone.forEach(o => { const it = o.acs && d.items.find(x => x.id === o.acs); if(it && it.p) delete it.p.host; });
+    d.opens = (d.opens || []).filter(o => o.w !== id);
+    d.walls = d.walls.filter(x => x.id !== id);
+  } else if(t === "open"){
+    const o = d.opens.find(x => x.id === id), it = o && o.acs && d.items.find(x => x.id === o.acs);
+    if(it && it.p) delete it.p.host;
+    d.opens = d.opens.filter(x => x.id !== id);
+  } else {
+    const k = {room:"rooms", dim:"dims", grid:"grids", col:"cols", fx:"fx"}[t];
+    if(k) d[k] = (d[k] || []).filter(x => x.id !== id);
+  }
+  E.sel = null;
+  dwEdChanged(); dwEdPanel();
+  dwEdHint("Deleted — Undo brings it back", 2500);
+}
+function dwArchDup(){
+  const E = _dwE, obj = _dwSelObj(), t = E.sel.t; if(!obj || (t !== "col" && t !== "fx")) return;
+  dwEdBegin();
+  const u = dwUpm(E.d) || 1, c = dwClone(obj), K = t === "fx" ? DW_FX[obj.k] || {} : {};
+  c.id = dwId(t === "col" ? "cl" : "fx"); c.x = dwRound(Number(obj.x) + (Number(obj.w) || K.w || 0.5) * u + 0.3 * u, 4);
+  (t === "col" ? E.d.cols : E.d.fx).push(c);
+  E.sel = {t, id:c.id};
+  dwEdChanged(); dwEdPanel();
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  MORE: grid, room separators, automatic dimensions, schedule, 3D
+// ════════════════════════════════════════════════════════════════════════════
+window.dwArchMore = async function(){
+  const E = _dwE; if(!E) return;
+  const d = E.d, walls = (d.walls || []).filter(w => w.ty !== "sep").length;
+  const v = await uiChoose("Build — more tools", [
+    {v:"grid", label:"⊕ Structural grid line"},
+    {v:"gridgen", label:"⊞ Generate a structural grid…"},
+    {v:"sep", label:"┅ Room separator (closes a room without a wall)"},
+    walls ? {v:"autodim", label:"↔ Dimension the outside walls"} : null,
+    {v:"measure", label:"↦ Measure"},
+    walls ? {v:"3d", label:"◈ 3D view"} : null,
+    dwHasArch(d) ? {v:"sched", label:"☰ Rooms, doors and windows"} : null,
+    {v:"layers", label:"▤ Layers & view"}].filter(Boolean), {title:dwTitleOf(d)});
+  if(!v || !_dwE) return;
+  if(v === "grid") dwSetMode("grid");
+  else if(v === "gridgen") dwGridGenOpen();
+  else if(v === "sep"){ E.wt.ty = "sep"; E.wt.shape = "line"; dwSetMode("wall"); }
+  else if(v === "autodim") dwAAutoDim();
+  else if(v === "measure") dwSetMode("measure");
+  else if(v === "3d"){ if(typeof dw3dOpen === "function") dw3dOpen(); }
+  else if(v === "sched") dwArchSchedOpen();
+  else if(v === "layers") dwLayersOpen();
+};
+// The side of each outside wall that faces out gets a dimension chain
+// (ends, openings, overall). Run again to take them away.
+window.dwAAutoDim = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const d = E.d, m = dwArchModel(d), u = m.u || 1, out = [];
+  // a side is outside when no room (and no wall) is just beyond it — asked at
+  // three points along the wall, so a joining wall at the middle cannot fool it
+  const outAt = p => { const R = dwRegionAt(d, p[0], p[1]); return !R.face && !R.wall; };
+  m.recs.forEach(r => {
+    let l = 0, rr = 0;
+    [0.25, 0.5, 0.75].forEach(f => { const t = r.cs + (r.ce - r.cs) * f; if(outAt(_dwaPt(r, t, r.L + 0.3 * u))) l++; if(outAt(_dwaPt(r, t, -r.R - 0.3 * u))) rr++; });
+    if(l >= 2 && rr === 0) out.push([r.w, 1]); else if(rr >= 2 && l === 0) out.push([r.w, -1]);
+  });
+  if(!out.length) return toast("No outside walls found — close the building's outline first");
+  dwEdBegin();
+  const all = out.every(([w, s]) => Number(w.dm) === s);
+  out.forEach(([w, s]) => { if(all) delete w.dm; else w.dm = s; });
+  dwEdChanged(); dwEdPanel();
+  saveToast(all ? "Outside dimensions removed" : `${out.length} outside wall${out.length === 1 ? "" : "s"} dimensioned — openings and overall lengths ✓`);
+};
+// ── Structural grid generator ──
+window.dwGridGenOpen = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const d = E.d, u = dwUpm(d) || 1, m = dwArchModel(d);
+  let x0 = 0, y0 = 0;
+  if(m.recs.length){ x0 = Infinity; y0 = Infinity; m.recs.forEach(r => [r.w.a, r.w.b].forEach(p => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); })); }
+  // bubbles clear of the outside dimension chains (8 and 15 mm off the wall
+  // face on paper): the lines run about 20 mm of paper past the last line
+  const tMax = Math.max(0.25, ...m.recs.map(r => r.T / u));
+  const run = Math.max(1, Math.ceil((20 * dwWpm(d) / u + tMax) * 2) / 2);
+  dwSheet(`${dwSheetHead("Structural grid", "Lines with bubbles: numbers across, letters up")}
+  <div class="dw-body">
+    <label class="dw-lbl">Spacings across (m) — one per bay</label><input id="dwGgX" value="6, 6, 6" placeholder="e.g. 6, 6, 4.5">
+    <label class="dw-lbl">Spacings up (m)</label><input id="dwGgY" value="5, 5" placeholder="e.g. 5, 5">
+    <div class="dw-2"><div><label class="dw-lbl">First line across at x (m)</label><input id="dwGgX0" type="number" step="any" value="${dwRound(x0 / u, 3)}"></div>
+      <div><label class="dw-lbl">First line up at y (m)</label><input id="dwGgY0" type="number" step="any" value="${dwRound(y0 / u, 3)}"></div></div>
+    <div class="dw-2"><div><label class="dw-lbl">Lines run past the last (m)</label><input id="dwGgE" type="number" step="any" value="${run}"></div>
+      <div><label class="dw-lbl">Labels</label><select id="dwGgL"><option value="nx">1, 2, 3 across · A, B, C up</option><option value="lx">A, B, C across · 1, 2, 3 up</option></select></div></div>
+    ${(d.grids || []).length ? `<label class="dw-chk"><input type="checkbox" id="dwGgR" checked> Replace the ${d.grids.length} grid line${d.grids.length === 1 ? "" : "s"} already drawn</label>` : ""}
+  </div>
+  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button><button class="btn btn-primary" onclick="dwGridGenGo()">Draw the grid</button></div>`, {sticky:true});
+};
+window.dwGridGenGo = function(){
+  const E = _dwE; if(!E) return;
+  const u = dwUpm(E.d) || 1, list = id => _dwVal(id).split(/[,;\s]+/).map(s => parseFloat(s.replace(",", "."))).filter(v => v > 0);
+  const sx = list("dwGgX"), sy = list("dwGgY");
+  if(!sx.length && !sy.length) return toast("Type at least one spacing");
+  if(sx.length + sy.length > 60) return toast("That is more than 60 lines — check the spacings");
+  const x0 = (parseFloat(_dwVal("dwGgX0")) || 0) * u, y0 = (parseFloat(_dwVal("dwGgY0")) || 0) * u, ex = Math.max(0, parseFloat(_dwVal("dwGgE")) || 0) * u;
+  const xs = [x0], ys = [y0];
+  sx.forEach(s => xs.push(xs[xs.length - 1] + s * u)); sy.forEach(s => ys.push(ys[ys.length - 1] + s * u));
+  const swap = _dwVal("dwGgL") === "lx", L = "ABCDEFGHJKLMNPQRSTUVWXYZ", let_ = i => i < 24 ? L[i] : L[Math.floor(i / 24) - 1] + L[i % 24];
+  dwEdBegin();
+  if(_dwChk("dwGgR")) E.d.grids = [];
+  const yA = ys[0] - ex, yB = ys[ys.length - 1] + ex, xA = xs[0] - ex, xB = xs[xs.length - 1] + ex;
+  xs.forEach((x, i) => E.d.grids.push({id:dwId("g"), a:[dwRound(x, 4), dwRound(yA, 4)], b:[dwRound(x, 4), dwRound(yB, 4)], lb:swap ? let_(i) : String(i + 1), bb:"ab"}));
+  ys.forEach((y, i) => E.d.grids.push({id:dwId("g"), a:[dwRound(xA, 4), dwRound(y, 4)], b:[dwRound(xB, 4), dwRound(y, 4)], lb:swap ? String(i + 1) : let_(i), bb:"ab"}));
+  dwSheetClose();
+  dwEdChanged(); dwEdFit(); dwEdApplyView();
+  saveToast(`${xs.length + ys.length} grid lines drawn — columns snap to the crossings ✓`);
+};
+// ── Rooms, doors and windows at a glance ──
+window.dwArchSchedOpen = function(){
+  const E = _dwE; if(!E) return;
+  const d = E.d, rr = dwRoomRows(d), dr = dwOpenRows(d, "door"), wr = dwOpenRows(d, "win"), wq = dwWallQty(d);
+  const tot = rr.reduce((s, x) => s + (x.area || 0), 0);
+  dwSheet(`${dwSheetHead("Rooms, doors and windows", `${rr.length} room${rr.length === 1 ? "" : "s"} · ${dwFmtM(tot)} m² net`)}
+  <div class="dw-body">
+    ${rr.length ? `<div class="dw-sh">Rooms</div><div class="dw-list">${rr.map(x => `<button type="button" class="dw-li" onclick="dwSheetClose();dwAFocus('room',${jsArg(x.r.id)})"><b>${_dwEsc(x.r.no || "")}</b><span>${_dwEsc(x.r.nm || "")}${x.dev ? " · " + _dwEsc(x.dev) : ""}</span><em>${x.area != null ? dwFmtM(x.area) + " m²" : "not closed"}</em></button>`).join("")}</div>` : ""}
+    ${dr.length ? `<div class="dw-sh" style="margin-top:12px">Doors</div><div class="dw-list">${dr.map(x => `<button type="button" class="dw-li" onclick="dwSheetClose();dwAFocus('open',${jsArg(x.o.id)})"><b>${_dwEsc(x.tag)}</b><span>${_dwEsc([x.st, x.rooms, x.acs ? "🔒 " + x.acs : ""].filter(Boolean).join(" · "))}</span><em>${Math.round(x.wd * 1000)} × ${Math.round(x.ht * 1000)}</em></button>`).join("")}</div>` : ""}
+    ${wr.length ? `<div class="dw-sh" style="margin-top:12px">Windows</div><div class="dw-list">${wr.map(x => `<button type="button" class="dw-li" onclick="dwSheetClose();dwAFocus('open',${jsArg(x.o.id)})"><b>${_dwEsc(x.tag)}</b><span>${_dwEsc([x.st, x.rooms].filter(Boolean).join(" · "))}</span><em>${Math.round(x.wd * 1000)} × ${Math.round(x.ht * 1000)}</em></button>`).join("")}</div>` : ""}
+    ${wq.length ? `<div class="dw-sh" style="margin-top:12px">Walls</div><table class="dw-tbl"><thead><tr><th>Type</th><th>mm</th><th>Length</th><th>Net area</th></tr></thead><tbody>${wq.map(q => `<tr><td>${_dwEsc(DW_WALL[q.ty].lb)}</td><td>${Math.round(q.t * 1000)}</td><td>${dwFmtM(q.len)} m</td><td>${dwFmtM(q.net)} m²</td></tr>`).join("")}</tbody></table>` : ""}
+    ${!rr.length && !dr.length && !wr.length && !wq.length ? `<div class="dw-note">Nothing drawn yet.</div>` : ""}
+  </div>`, {wide:true});
+};
+window.dwAFocus = function(t, id){
+  const E = _dwE; if(!E) return;
+  if(E.tb !== "arch" && E.canEdit){ E.tb = E.view.tb = "arch"; dwEdKeepView(); }
+  E.sel = {t, id}; E.mode = "select"; dwEdTools();
+  const obj = _dwSelObj(); if(!obj) return;
+  dwEdPanel();
+  let p = [Number(obj.x), Number(obj.y)];
+  if(t === "open"){ const oi = dwArchModel(E.d).O.get(id); if(oi) p = _dwaPt(oi.r, (oi.s0 + oi.s1) / 2, 0); }
+  const [W, H] = dwEdSize(), o = dwOrigin(E.d);
+  if(isFinite(p[0]) && isFinite(p[1])){ E.tx = W / 2 - E.s * (p[0] - o[0]); E.ty = H / 2 + E.s * (p[1] - o[1]); }
+  dwEdRenderContent(); dwEdApplyView();
+};
+
+// ── Layers and settings ──
+function dwArchLayersHTML(){
+  const E = _dwE, d = E.d, V = E.view.arch = E.view.arch || {};
+  if(!dwHasArch(d)) return "";
+  const n = {walls:(d.walls || []).filter(w => w.ty !== "sep").length, opens:(d.opens || []).length, rooms:(d.rooms || []).length, seps:(d.walls || []).filter(w => w.ty === "sep").length,
+    dims:(d.dims || []).length + (d.walls || []).filter(w => Number(w.dm)).length, grid:(d.grids || []).length, cols:(d.cols || []).length,
+    stairs:(d.fx || []).filter(f => (DW_FX[f.k] || {}).cat === "str").length, san:(d.fx || []).filter(f => (DW_FX[f.k] || {}).cat === "san").length, furn:(d.fx || []).filter(f => (DW_FX[f.k] || {}).cat === "furn").length};
+  return `<div class="dw-sh">Building</div><div class="dw-tgs col">${DW_AVIEW.map(([k, lb]) => `<label class="dw-tg"><input type="checkbox" ${V[k] !== false ? "checked" : ""} onchange="dwArchToggle('${k}')"><span>${lb}${n[k] ? `<em>${n[k]}</em>` : ""}</span></label>`).join("")}</div>`;
+}
+window.dwArchToggle = function(k){ const E = _dwE; if(!E) return; const V = E.view.arch = E.view.arch || {}; V[k] = V[k] === false; dwEdKeepView(); dwEdRenderContent(); };
+function dwArchSettingsHTML(d){
+  const opt = (v, cur, lb) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${lb}</option>`;
+  return `<div class="dw-sh" style="margin-top:12px">Building</div>
+    <div class="dw-2"><div><label class="dw-lbl">Walls cut by the plan</label><select id="dwSWf">${opt("hatch", d.wallFill || "hatch", "Hatched")}${opt("solid", d.wallFill, "Solid grey")}${opt("none", d.wallFill, "Outline only")}</select></div>
+      <div><label class="dw-lbl">Building lines</label><select id="dwSTone">${opt("full", d.archTone || "full", "Black")}${opt("half", d.archTone, "Grey — ELV stands out")}</select></div></div>
+    <div class="dw-2"><div><label class="dw-lbl">Dimensions in</label><select id="dwSDimU">${opt("mm", d.dimU || "mm", "Millimetres (ISO 129)")}${opt("cm", d.dimU, "Centimetres")}${opt("m", d.dimU, "Metres")}</select></div><div></div></div>`;
+}
+function dwArchSettingsApply(d){
+  const wf = _dwVal("dwSWf"), tone = _dwVal("dwSTone"), du = _dwVal("dwSDimU");
+  if(wf){ if(wf === "hatch") delete d.wallFill; else d.wallFill = wf; }
+  if(tone){ if(tone === "full") delete d.archTone; else d.archTone = tone; }
+  if(du){ if(du === "mm") delete d.dimU; else d.dimU = du; }
+}
+
+Object.assign(window, {dwBuildInit, dwArchToolsHTML, dwArchSwitchHTML, dwArchRender, dwArchTmpSVG, dwArchModeHint, dwArchTap, dwArchFinish, dwArchUndoPoint,
+  dwArchHit, dwArchHitTest, dwArchHandles, dwArchSelSVG, dwArchDragStart, dwArchDragTo, dwArchHandleStart, dwArchHandleTo, dwArchDragEnd,
+  dwArchPanelHTML, dwArchPropsHTML, dwArchDelete, dwArchDup, dwArchLayersHTML, dwArchSettingsHTML, dwArchSettingsApply, dwArchIsSel,
+  dwArchOwnsTmp, dwArchWantsHover, dwASnap, dwAPick, dwDimGeom, dwAOpenFit, dwAFaceNear, dwAIcon, dwAFxIcon});

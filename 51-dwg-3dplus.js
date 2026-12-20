@@ -1,2 +1,931 @@
-/*! Girêk v336 · 51-dwg-3dplus.js · src sha256:4492b8e5d99e206f · built by build-min.js from ../51-dwg-3dplus.js — edit that file, then rebuild */
-function dw3pCeil(o,t,e){const n="function"==typeof dwRoomOfPt?dwRoomOfPt(o,t,e):null;if(n&&Number(n.h)>0)return Number(n.h);const d="function"==typeof dwWallAt?dwWallAt(o,t,e,1e9):null;return d&&d.r&&d.r.w&&Number(d.r.w.h)>0?Number(d.r.w.h):3}function _dw3pIn(o,t,e){return"function"==typeof _dwmIn?_dwmIn(o,t,e):"function"==typeof _dwInPoly&&_dwInPoly(o,t,e)}function dw3pRfAt(o,t,e){return(o&&o.zones||[]).find(o=>"rf"===o.t&&(o.pts||[]).length>=6&&_dw3pIn(Number(t)||0,Number(e)||0,o.pts))||null}function dw3pVoid(o,t,e){const n=dw3pRfAt(o,t,e);if(n)return(Number(n.fh)||600)/1e3;const d=(o&&o.zones||[]).find(o=>"gas"===o.t&&Number(o.rf)>0&&(o.pts||[]).length>=6&&_dw3pIn(Number(t)||0,Number(e)||0,o.pts));return d?Number(d.rf):0}function dw3pIsUf(o){return!(!o||"uf"!==o.lv)}function dw3pUfZ(o,t,e,n){const d=dw3pVoid(o,t,e)||.3;return n?Math.max(.06,.55*d):Math.max(.05,.3*d)}function _dw3pTyped(o){const t=Number(o.z);return null!=o.z&&""!==o.z&&isFinite(t)&&0!==t?t<0?.03:t:null}function dw3pLvZ(o,t,e,n){const d=_dw3pTyped(o);if(null!=d)return d;const s=!!(DW_CABLES[o.t]||{}).pipe;return dw3pIsUf(o)?dw3pUfZ(t,e,n,s):dw3pCeil(t,e,n)-(s?.25:.15)}const DW_DOOR_COL={7035:["RAL 7035 light grey","#CBD0CC"],1015:["RAL 1015 light ivory (beige)","#E6D2B5"],9016:["RAL 9016 traffic white","#F1F0EA"],wood:["Wood finish","#B98A57"]};function _dw3pHex(o){return/^#[0-9a-fA-F]{6}$/.test(String(o||""))?String(o):""}function _dw3pDoorKey(o){return o&&DW_DOOR_COL[o.col]?o.col:o&&_dw3pHex(o.col)?"custom":o&&o.fr&&"open"!==o.st?"7035":"wood"}function dwDoorCol(o){const t=_dw3pDoorKey(o);return"custom"===t?_dw3pHex(o.col):DW_DOOR_COL[t][1]}function dwDoorColName(o){const t=_dw3pDoorKey(o);return"custom"===t?"colour "+_dw3pHex(o.col).toUpperCase():DW_DOOR_COL[t][0]}function dw3pDoorHTML(o){const t=_dwE;if(!t||!o||"win"===o.k||"open"===o.st)return"";const e=o.col?_dw3pDoorKey(o):"",n=t.canEdit,d=`<select aria-label="Door finish" ${n?'onchange="dw3pDoorCol(this.value)"':"disabled"}>${[["",`Standard (${o.fr?"RAL 7035 light grey":"wood"})`]].concat(Object.keys(DW_DOOR_COL).map(o=>[o,DW_DOOR_COL[o][0]]),[["custom","Other colour…"]]).map(o=>`<option value="${o[0]}" ${o[0]===e?"selected":""}>${_dwEsc(o[1])}</option>`).join("")}</select>`,s="custom"===e?`<input type="color" aria-label="Door colour" value="${_dwEsc(_dw3pHex(o.col)||"#CBD0CC")}" ${n?'onchange="dw3pDoorCol(this.value)"':"disabled"}>`:"";return`<div class="dw-sec"><div class="dw-sh">Door finish</div><div class="dw-grid2">${_dwFld("Colour",d)}${s?_dwFld("Pick",s):""}</div>\n    <div class="dw-note">Seen on the leaf in 3D${o.fr?" and written in the fire door BOQ":""}.</div></div>`}window.dw3pDoorCol=function(o){const t=_dwE,e="function"==typeof _dwSelObj?_dwSelObj():null;if(!(t&&t.canEdit&&e&&t.sel&&"open"===t.sel.t&&"win"!==e.k))return;const n=String(o||"");(""===n||"custom"===n||DW_DOOR_COL[n]||_dw3pHex(n))&&(dwEdBegin(),""===n?delete e.col:e.col="custom"===n?_dw3pHex(e.col)||"#CBD0CC":n,dwEdChanged(),dwEdPanel())};let _dw3pArchProps=null;function _dw3pHook(){_dw3pArchProps||"function"!=typeof dwArchPropsHTML||(_dw3pArchProps=dwArchPropsHTML,dwArchPropsHTML=function(o){const t=_dw3pArchProps(o),e=_dwE;if(!e||!e.sel||"open"!==e.sel.t||!o||"win"===o.k)return t;const n='<div class="dw-sec"><div class="dw-sh">Position</div>',d=dw3pDoorHTML(o)+("function"==typeof dw3pDoorOpHTML?dw3pDoorOpHTML(o):"");return d&&t.includes(n)?t.replace(n,d+n):t})}if(_dw3pHook(),"function"==typeof dwPropsHTML){const o=dwPropsHTML;dwPropsHTML=function(){return _dw3pHook(),o.apply(this,arguments)}}const DW3P_RACKU={nvr:2,net_sw:1,net_odf:1,ftth_olt:1,ftth_odf:2,pa_amp:2,net_ups:2},DW3P_FLOOR=new Set(["bms_ws","tv_head","pw_mot","lt_post","er_pit","pw_fb","dc_tile","lk_spot","lp_down"]),DW3P_ROOF=new Set(["lp_rod","lp_ese"]),DW3P_NOLIFT=/^(sup_cyl|dc_fm200|ugr_|acs_turn|acs_barrier|lk_spot|er_pit|lt_post|lp_)/,DW3P_KINDS=new Set(["nvr","mon","acs_ctrl","ids_pir","ids_dual","ids_mag","ids_glass","ids_panel","ids_siren","ids_beam","ids_panic","ids_atg","fa_smoke","fa_heat","fa_snd","fa_panel","fa_mod","fa_asd","pa_ceil","pa_horn","pa_wall","pa_amp","pa_mic","net_ap","net_dp","net_sw","net_cab","net_odf","net_ups","net_tel","dc_tile","dc_epo","pw_s1","pw_s2","pw_sups","pw_sind","pw_fb","pw_fcu","pw_iso","pw_ac","pw_mot","pw_ev","lt_fit","lt_pan","lt_lin","lt_down","lt_em","lt_exit","lt_flood","lt_post","lt_sw1","lt_sw2","lt_sw2w","lt_dim","lt_os","lt_lcp","tv_sat","tv_ant","tv_head","tv_amp","tv_spl","tv_tap","tv_out","tv_stb","nc_ctrl","nc_desk","nc_bed","nc_pull","nc_light","nc_reset","nc_emg","bms_ws","bms_ddc","bms_io","bms_ts","bms_hs","bms_co2","bms_dp","bms_mtr","bms_vlv","lk_panel","lk_spot","lk_gas","lk_sov","lk_bcn","er_pit","er_met","er_tj","er_bond","er_spd","lp_rod","lp_ese","lp_down","lp_cnt","ftth_olt","ftth_odf","ftth_spl","ftth_fdb","ftth_fat","ftth_clo","ftth_atb","ftth_ont","sup_det"]),DW3P_WH="#F4F4F0",DW3P_GLOW={glow:1};function _dw3pRackUnit(o,t,e,n,d){const s=new THREE.Group,r=e/2,l="net_ups"===t?"#2B3037":"pa_amp"===t?"#30353C":"net_odf"===t||"ftth_odf"===t?"#3A4048":"#22272D";if(o.box(s,0,0,0,e,n,d,l),o.box(s,r+.002,0,0,.004,n+.035,d,"#1A1E23"),"net_sw"===t||"ftth_olt"===t){const t=24,e=Math.min(.014,.7*n/t);for(let l=0;l<t;l++)o.box(s,r+.005,.35*-n+(l+.5)*(.7*n/t),.25*d,.003,.8*e,.4*d,"#0B0D10");o.box(s,r+.005,.42*n,.3*d,.003,.03,.35*d,"#1565C0"),o.box(s,r+.006,.43*-n,.6*d,.003,.006,.006,"#43A047",DW3P_GLOW)}else if("net_odf"===t||"ftth_odf"===t){const e=12*Math.max(1,Math.round(d/.0445));for(let l=0;l<e;l++){const e=l%Math.max(1,Math.round(d/.0445)),c=Math.floor(l/Math.max(1,Math.round(d/.0445)));o.box(s,r+.005,.38*-n+(c+.5)*(.76*n/12),d*(e+.3)/Math.max(1,Math.round(d/.0445)),.004,.012,.012,"ftth_odf"===t?"#43A047":"#1E88E5")}}else if("nvr"===t){for(let t=0;t<4;t++)o.box(s,r+.005,.3*-n+t*n*.14,.15*d,.003,.12*n,.7*d,"#2F363E");o.box(s,r+.006,.35*n,.55*d,.003,.006,.006,"#43A047",DW3P_GLOW),o.box(s,r+.006,.38*n,.55*d,.003,.006,.006,"#1E88E5",DW3P_GLOW)}else if("net_ups"===t)o.box(s,r+.005,.2*-n,.3*d,.003,.16*n,.45*d,"#5FC3F2",DW3P_GLOW),o.slats(s,r+.005,.15*n,.1*d,"x",.5*n,.8*d,4,"#15191E");else if("pa_amp"===t){for(let t=0;t<4;t++)o.cyl(s,r+.012,.25*-n+t*n*.12,.5*d,.012,.016,"#B0B6BC","x");o.box(s,r+.005,.28*n,.35*d,.003,.18*n,.3*d,"#1F2B36"),o.box(s,r+.006,.28*n,.4*d,.003,.14*n,.006,"#66BB6A",DW3P_GLOW)}return s}function dw3pModel(o,t,e){const n=new THREE.Group,wbox=(t,e,d,s,r)=>o.box(n,(r||0)+d/2-.01,0,-e/2,d,t,e,s),face=(t,e,d,s,r,l,c)=>o.box(n,t-.01+.002,e,d,.004,s,r,l,c),plate=(o,t,e)=>wbox(o,t,.012,e||DW3P_WH),rocker=(t,e)=>o.box(n,.004,t,e-.025,.008,.026,.05,"#FAFAF7"),leds=(t,e,d,s)=>s.forEach((s,r)=>o.box(n,t-.006,e+.03*r,d,.006,.012,.012,s,DW3P_GLOW)),panel=(t,e,d,s,r)=>{if(wbox(t,e,d,s),face(d,0,-e/2+.008,t-.016,e-.016,r.door||s),r.disp&&face(d+.003,0,.12*e,.55*t,.16*e,"#1F2B36"),r.disp&&face(d+.005,0,.17*e,.45*t,.008,"#80DEEA",DW3P_GLOW),r.leds&&leds(d+.006,.3*-t,.34*e,r.leds),r.keys)for(let o=0;o<3;o++)for(let n=0;n<4;n++)face(d+.004,.18*-t+n*t*.12,.12*-e-o*e*.08,.08*t,.05*e,"#C9CED3");r.lock&&o.cyl(n,d+.004,.36*t,0,.01,.012,"#B0B6BC","x")},ceilDisc=(t,e)=>o.cyl(n,0,0,.028,t,.012,e||DW3P_WH);switch(t){case"fa_smoke":case"sup_det":ceilDisc(.062),o.cyl(n,0,0,-.016,.05,.044,DW3P_WH),o.cyl(n,0,0,-.004,.052,.014,"#D5D7D3"),o.sph(n,.036,0,-.012,.005,"#E53935","",DW3P_GLOW);break;case"fa_heat":ceilDisc(.062),o.cyl(n,0,0,-.006,.048,.034,DW3P_WH),o.sph(n,0,0,-.006,.02,"#B0BEC5","lo"),o.sph(n,.034,0,-.004,.005,"#E53935","",DW3P_GLOW);break;case"fa_asd":o.cyl(n,0,0,.034,.022,.006,"#E53935"),o.cyl(n,0,0,-.02,.01,.054,"#E53935");break;case"ids_pir":case"ids_dual":case"lt_os":ceilDisc(.052),o.cyl(n,0,0,.012,.045,.016,DW3P_WH),o.sph(n,0,0,.012,"lt_os"===t?.03:.038,"#E8E8E2","lo"),"ids_dual"===t&&o.sph(n,.03,0,.008,.004,"#43A047","",DW3P_GLOW);break;case"ids_glass":case"ids_atg":ceilDisc(.045),o.cyl(n,0,0,.012,.04,.016,DW3P_WH),o.cyl(n,0,0,.008,.02,.004,"#5A5F66");break;case"pa_ceil":o.cyl(n,0,0,.03,.115,.01,DW3P_WH),o.cyl(n,0,0,.026,.098,.004,"#BDBDB8");for(let t=-3;t<=3;t++)o.box(n,0,.024*t,.024,.17-.02*Math.abs(t),.006,.002,"#9E9E9A");break;case"net_ap":o.box(n,0,0,.008,.2,.2,.032,"#F7F7F5"),o.box(n,0,0,.006,.18,.18,.002,"#ECEDEA"),o.sph(n,0,0,.006,.008,"#2196F3","",DW3P_GLOW);break;case"lt_fit":o.box(n,0,0,-.01,1.2,.08,.05,"#ECEDEA"),o.box(n,0,0,-.016,1.18,.06,.008,"#FFFDE7",DW3P_GLOW);break;case"lt_pan":o.box(n,0,0,.012,.6,.6,.028,"#ECEFF1"),o.box(n,0,0,.008,.57,.57,.004,"#FFFDE7",DW3P_GLOW);break;case"lt_lin":o.box(n,0,0,-.03,1.5,.06,.07,"#37474F"),o.box(n,0,0,-.036,1.48,.04,.006,"#FFFDE7",DW3P_GLOW);break;case"lt_down":o.cyl(n,0,0,.032,.09,.008,DW3P_WH),o.cyl(n,0,0,.026,.07,.006,"#FFFDE7","z",DW3P_GLOW);break;case"lt_em":o.box(n,0,0,-.02,.32,.12,.06,DW3P_WH),o.box(n,0,0,-.024,.28,.09,.004,"#FFFDE7",DW3P_GLOW),o.box(n,.13,0,-.026,.01,.01,.004,"#43A047",DW3P_GLOW);break;case"fa_panel":panel(.45,.55,.13,"#C62828",{door:"#D32F2F",disp:1,leds:["#43A047","#FBC02D","#E53935","#E53935"],keys:1,lock:1});break;case"ids_panel":panel(.3,.36,.09,"#ECEFF1",{door:"#F5F5F2",leds:["#43A047","#FBC02D"],lock:1});break;case"acs_ctrl":panel(.35,.4,.1,"#CFD4D8",{door:"#DDE1E4",leds:["#43A047","#1E88E5","#FBC02D"],lock:1});break;case"nc_ctrl":panel(.3,.26,.08,DW3P_WH,{disp:1,leds:["#43A047","#E53935"]});break;case"lk_panel":panel(.25,.3,.08,DW3P_WH,{disp:1,leds:["#43A047","#FBC02D","#E53935"]});break;case"bms_ddc":panel(.4,.5,.15,"#BFC5CA",{door:"#CDD2D6",leds:["#43A047","#1E88E5"],lock:1});break;case"bms_io":panel(.2,.25,.07,"#D5DADE",{leds:["#43A047","#FBC02D"]});break;case"lt_lcp":panel(.5,.7,.15,"#BFC5CA",{door:"#CDD2D6",leds:["#43A047"],lock:1});break;case"er_spd":panel(.3,.35,.12,"#ECEFF1",{leds:["#43A047","#43A047","#43A047"],lock:1});for(let o=0;o<4;o++)face(.125,.045*o-.07,-.04,.036,.09,"#37474F");break;case"fa_mod":wbox(.12,.12,.05,DW3P_WH),face(.05,.03,.03,.01,.01,"#E53935",DW3P_GLOW);break;case"fa_snd":o.cyl(n,.025,0,0,.06,.05,"#C62828","x"),o.cyl(n,.052,0,0,.045,.006,"#7F1D1D","x"),o.sph(n,.03,0,.065,.026,"#FFFFFF","up",DW3P_GLOW);break;case"ids_siren":wbox(.22,.3,.08,DW3P_WH),o.sph(n,.04,0,.15,.04,"#1E88E5","up",DW3P_GLOW);for(let o=0;o<6;o++)face(.08,0,.03*o-.1,.15,.006,"#B0B6BC");break;case"ids_mag":o.box(n,.006,-.035,-.006,.012,.05,.012,DW3P_WH),o.box(n,.006,.035,-.006,.012,.05,.012,DW3P_WH);break;case"ids_beam":wbox(.07,.25,.07,"#263238"),face(.07,0,.02,.05,.08,"#4E342E"),face(.07,0,-.08,.05,.05,"#4E342E");break;case"ids_panic":case"nc_emg":plate(.086,.086,"nc_emg"===t?"#ECEFF1":"#C62828"),o.cyl(n,.014,0,0,.022,.012,"nc_emg"===t?"#C62828":"#ECEFF1","x");break;case"nc_reset":plate(.086,.086),o.cyl(n,.014,0,0,.02,.01,"#43A047","x");break;case"nc_bed":wbox(.26,.15,.04,DW3P_WH),o.cyl(n,.034,-.06,0,.018,.01,"#E53935","x"),o.cyl(n,.034,.03,0,.012,.01,"#43A047","x"),o.rod(n,[.03,.09,-.04],[0,0,-1],.5,.006,"#9E9E9E");break;case"nc_pull":plate(.086,.086),o.rod(n,[.014,0,-.03],[0,0,-1],1,.003,"#E53935"),o.box(n,.014,0,-1.08,.01,.05,.05,"#E53935");break;case"nc_light":wbox(.16,.08,.08,DW3P_WH),["#E53935","#FAFAFA","#43A047"].forEach((t,e)=>o.sph(n,.08,.045*e-.045,0,.02,t,"",DW3P_GLOW));break;case"nc_desk":wbox(.3,.22,.1,"#ECEFF1"),face(.1,-.03,-.02,.18,.12,"#1F2B36"),face(.104,-.03,0,.14,.006,"#80DEEA",DW3P_GLOW),o.box(n,.1,.11,-.07,.04,.05,.16,"#37474F");break;case"dc_epo":wbox(.12,.16,.07,"#FBC02D"),o.cyl(n,.08,0,0,.024,.02,"#C62828","x"),o.box(n,.075,0,-.055,.04,.09,.11,"#E3F2FD",{op:.35});break;case"lk_gas":wbox(.1,.14,.05,DW3P_WH);for(let o=0;o<5;o++)face(.05,0,.016*o-.05,.06,.006,"#9AA1A8");face(.054,.03,.05,.008,.008,"#43A047",DW3P_GLOW);break;case"lk_spot":o.cyl(n,0,0,0,.038,.02,"#ECEFF1"),[-.02,.02].forEach(t=>o.cyl(n,0,t,0,.004,.004,"#B08D57"));break;case"lk_sov":case"bms_vlv":o.cyl(n,.06,0,0,.025,.36,"#9AA1A8","y"),o.sph(n,.06,0,0,.042,"#B08D57"),o.cyl(n,.06,0,.04,.012,.06,"#9AA1A8"),o.box(n,.06,0,.1,.1,.08,.08,"lk_sov"===t?"#1565C0":"#37474F");break;case"lk_bcn":o.cyl(n,.04,0,-.04,.04,.03,"#37474F"),o.cyl(n,.04,0,-.01,.034,.06,"#FFB300","z",DW3P_GLOW);break;case"bms_ts":case"bms_hs":case"bms_co2":wbox(.086,.086,.026,DW3P_WH),"bms_hs"!==t&&face(.026,0,0,.05,.026,"#1F2B36");for(let o=0;o<3;o++)face(.026,0,.008*o-.035,.05,.003,"#C9CED3");break;case"bms_dp":wbox(.1,.12,.06,"#ECEFF1"),[-.025,.025].forEach(t=>o.cyl(n,.03,t,-.09,.005,.03,"#90A4AE")),face(.06,0,.01,.06,.03,"#1F2B36");break;case"bms_mtr":wbox(.1,.15,.07,"#ECEFF1"),face(.07,0,.02,.07,.035,"#1F2B36"),face(.074,0,.03,.05,.006,"#80DEEA",DW3P_GLOW);break;case"er_met":[-.13,.13].forEach(t=>o.box(n,.02,t,-.02,.04,.03,.04,"#C62828")),o.box(n,.05,0,-.02,.01,.34,.04,"#B87333");for(let t=0;t<6;t++)o.cyl(n,.06,.04*t-.1,0,.006,.02,"#9E9E9E","x");break;case"er_tj":wbox(.1,.1,.05,"#9E9E9E"),o.box(n,.05,0,-.01,.01,.06,.02,"#B87333");break;case"er_bond":o.box(n,.01,0,-.02,.02,.05,.04,"#B87333"),o.cyl(n,.03,0,0,.006,.02,"#9E9E9E","x");break;case"er_pit":o.box(n,0,0,0,.36,.36,.04,"#9E9A92"),o.box(n,0,0,.04,.3,.3,.012,"#455A64"),o.cyl(n,0,0,-1.2,.008,1.2,"#B87333");break;case"lp_rod":o.box(n,0,0,0,.12,.12,.03,"#9E9E9E"),o.cyl(n,0,0,.03,.008,1,"#B87333");break;case"lp_ese":o.box(n,0,0,0,.2,.2,.04,"#9E9E9E"),o.cyl(n,0,0,.04,.025,2,"#B0B6BC"),o.cyl(n,0,0,2.04,.04,.22,"#B0B6BC"),o.sph(n,0,0,2.3,.02,"#B87333");break;case"lp_down":o.box(n,.004,0,0,.004,.025,3,"#B87333"),o.box(n,.006,0,.5,.012,.04,.03,"#8D6E63");break;case"lp_cnt":wbox(.12,.15,.06,"#ECEFF1"),face(.06,0,.01,.06,.03,"#1F2B36");break;case"net_dp":case"net_tel":case"tv_out":{plate(.086,.086);const e="net_dp"===t?2:1;for(let d=0;d<e;d++)o.box(n,.012,2===e?.04*d-.02:0,-.008,.002,.016,.014,"tv_out"===t?"#B0B6BC":"#1A1E23");"tv_out"===t&&o.cyl(n,.014,.022,0,.008,.006,"#B0B6BC","x");break}case"pw_s1":case"pw_s2":case"pw_sups":{const e="pw_s2"===t?2:1;plate(2===e?.146:.086,.086,"pw_sups"===t?"#C62828":DW3P_WH);for(let t=0;t<e;t++){const d=2===e?.06*t-.03:0;o.cyl(n,.013,d,0,.022,.004,"#E0E0DA","x"),[-.009,.009].forEach(t=>o.cyl(n,.0152,d+t,0,.003,.002,"#1A1E23","x"))}break}case"pw_sind":wbox(.09,.12,.08,"#1E88E5"),o.box(n,.085,0,-.03,.02,.07,.07,"#1565C0");break;case"pw_fcu":plate(.086,.086),rocker(-.02,0),o.box(n,.014,.022,-.01,.008,.02,.03,"#37474F");break;case"lt_sw1":case"lt_sw2":case"lt_sw2w":case"lt_dim":plate(.086,.086),"lt_dim"===t?o.cyl(n,.016,0,0,.016,.014,"#ECEDEA","x"):"lt_sw1"===t?rocker(0,0):(rocker(-.016,0),rocker(.016,0));break;case"pw_fb":o.box(n,0,0,-.08,.28,.28,.08,"#5A6168"),o.box(n,0,0,0,.3,.3,.012,"#8D949B"),o.box(n,0,0,.012,.26,.26,.002,"#6D747B"),o.box(n,-.128,0,.014,.012,.22,.006,"#4A5057"),[-.06,.06].forEach(t=>{o.box(n,.05,t,.0135,.07,.07,.002,"#E9E9E4"),o.cyl(n,.05,t,.015,.018,.002,"#2B2F36")}),o.box(n,.12,0,.0135,.03,.06,.002,"#3A3F45");break;case"pw_iso":wbox(.12,.15,.1,"#9AA1A8"),face(.1,0,-.04,.09,.09,"#FBC02D"),o.box(n,.1,0,-.025,.02,.025,.07,"#C62828");break;case"pw_ac":wbox(.9,.3,.22,DW3P_WH),o.box(n,.2,0,-.14,.02,.84,.04,"#9AA1A8"),o.box(n,.211,.36,.08,.004,.05,.02,"#43A047",DW3P_GLOW);break;case"pw_ev":wbox(.3,.45,.15,DW3P_WH),face(.15,0,.06,.16,.1,"#1F2B36"),o.box(n,.15,0,.15,.004,.2,.012,"#43A047",{glow:1}),o.cyl(n,.16,0,-.12,.06,.04,"#263238","x");break;case"pw_mot":o.box(n,0,0,0,.42,.28,.06,"#37474F"),o.cyl(n,0,0,.24,.17,.42,"#1565C0","x");for(let t=0;t<5;t++)o.box(n,-.02,0,.07+.065*t,.36,.36,.012,"#1565C0");o.box(n,0,.18,.3,.12,.08,.1,"#0D47A1"),o.cyl(n,.25,0,.24,.025,.08,"#9AA1A8","x");break;case"lt_exit":wbox(.36,.16,.05,DW3P_WH),face(.05,0,-.06,.32,.12,"#2E7D32",DW3P_GLOW),face(.054,-.08,-.04,.05,.08,"#FAFAFA");break;case"lt_flood":o.box(n,.03,0,-.03,.06,.04,.06,"#455A64"),o.box(n,.1,0,-.12,.08,.3,.24,"#37474F"),o.box(n,.142,0,-.105,.004,.26,.2,"#FFFDE7",DW3P_GLOW);break;case"lt_post":o.cyl(n,0,0,0,.1,.8,"#455A64"),o.cyl(n,0,0,.8,.095,.1,"#FFFDE7","z",DW3P_GLOW),o.cyl(n,0,0,.9,.11,.03,"#37474F");break;case"pa_horn":o.box(n,.02,0,-.04,.04,.06,.08,"#9AA1A8"),[.035,.05,.065,.08,.095,.11].forEach((t,e)=>o.cyl(n,.07+.04*e,0,0,t,.04,"#ECEFF1","x"));break;case"pa_wall":wbox(.18,.28,.12,"#37474F"),face(.12,0,-.12,.16,.24,"#263238"),o.cyl(n,.115,0,.02,.06,.006,"#1A1E23","x");break;case"pa_mic":wbox(.2,.08,.15,"#37474F");for(let t=0;t<6;t++)o.box(n,.15,.03*t-.075,.04,.03,.02,.008,"#C9CED3");o.rod(n,[.1,.05,.04],[.3,0,.95],.3,.005,"#1A1E23"),o.sph(n,.19,.05,.33,.015,"#1A1E23");break;case"mon":o.box(n,.01,0,-.3,.02,.3,.2,"#3A3F45"),wbox(1,.6,.05,"#15191E",.02),face(.07,0,-.3,.95,.54,"#0E1013"),face(.072,0,-.3,.93,.52,"#1E3A5F",DW3P_GLOW),face(.074,-.2,-.2,.4,.22,"#2E5A88",DW3P_GLOW),face(.074,.22,-.38,.4,.2,"#35506E",DW3P_GLOW),o.box(n,.072,.44,-.585,.006,.012,.008,"#43A047",DW3P_GLOW);break;case"tv_sat":o.rod(n,[0,0,0],[1,0,0],.35,.02,"#9AA1A8"),o.cyl(n,.38,0,0,.32,.03,"#F2F2EE","x"),o.rod(n,[.38,0,-.25],[.8,0,.6],.45,.008,"#9AA1A8"),o.box(n,.74,0,0,.06,.05,.05,"#37474F");break;case"tv_ant":o.cyl(n,.04,0,-.1,.02,1.2,"#9AA1A8"),o.cyl(n,.04,0,1,.01,.9,"#B0B6BC","y");for(let t=0;t<7;t++)o.cyl(n,.04,.13*t-.4,1,.004,.45-.03*t,"#B0B6BC","x");break;case"tv_amp":case"tv_spl":case"tv_tap":{const e="tv_amp"===t?.18:.12,d="tv_amp"===t?.14:.08;wbox(e,d,.04,"tv_amp"===t?"#455A64":"#B0B6BC");const s="tv_amp"===t?2:"tv_spl"===t?4:3;for(let t=0;t<s;t++)o.cyl(n,.02,-e/2+(t+.5)*e/s,-d/2-.02,.006,.02,"#D4AF37");"tv_amp"===t&&face(.04,0,.03,.01,.01,"#43A047",DW3P_GLOW);break}case"tv_stb":o.box(n,.1,0,-.08,.2,.24,.01,"#9AA1A8"),o.box(n,.1,0,-.07,.16,.2,.04,"#1A1E23"),o.box(n,.181,.06,-.05,.004,.02,.006,"#1E88E5",DW3P_GLOW);break;case"tv_head":if("function"==typeof _dw3MdCab)return _dw3MdCab(o,.6,.6,2,{dark:!0});o.box(n,0,0,0,.6,.6,2,"#2B3037");break;case"net_cab":wbox(.6,.5,.45,"#2B3037"),face(.45,0,-.24,.56,.46,"#30404F",{op:.4});for(let t=0;t<4;t++)o.box(n,.25,0,.09*t-.18,.3,.44,.04,"#1A1E23");o.box(n,.45,.26,-.05,.02,.02,.1,"#B0B6BC");break;case"ftth_spl":wbox(.15,.1,.04,DW3P_WH);for(let t=0;t<4;t++)o.cyl(n,.02,.033*t-.05,-.06,.003,.012,"#43A047");break;case"ftth_fdb":wbox(.3,.4,.1,"#ECEFF1"),face(.1,0,-.18,.28,.36,"#F5F5F2"),o.box(n,.1,.12,0,.01,.02,.05,"#90A4AE");break;case"ftth_fat":wbox(.25,.3,.08,"#ECEFF1");for(let t=0;t<8;t++)o.cyl(n,.04,.028*t-.1,-.16,.006,.02,"#1E88E5");break;case"ftth_clo":o.cyl(n,.11,0,-.22,.1,.42,"#263238"),o.cyl(n,.11,0,-.24,.115,.03,"#1A1E23"),o.sph(n,.11,0,.2,.1,"#263238","up");break;case"ftth_atb":wbox(.1,.12,.03,DW3P_WH),o.box(n,.03,0,-.02,.006,.012,.012,"#43A047");break;case"ftth_ont":wbox(.18,.13,.035,DW3P_WH),leds(.04,-.06,.02,["#43A047","#43A047","#1E88E5","#FBC02D"]),[-.07,.07].forEach(t=>o.rod(n,[.02,t,.065],[0,0,1],.15,.006,"#1A1E23"));break;case"dc_tile":o.box(n,0,0,-.03,.6,.6,.032,"#B7C0C7");for(let t=0;t<5;t++)for(let e=0;e<5;e++)o.box(n,.11*t-.22,.11*e-.22,.002,.08,.08,.001,"#5A646C");break;case"bms_ws":o.box(n,0,0,.71,.7,1.2,.03,"#C49A6C"),[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([t,e])=>o.box(n,.31*t,.56*e,0,.04,.04,.71,"#6B7785")),[-.25,.25].forEach(t=>{o.box(n,-.2,t,.74,.18,.18,.01,"#37474F"),o.box(n,-.2,t,.75,.03,.04,.18,"#37474F"),o.box(n,-.18,t,.9,.03,.5,.3,"#15191E"),o.box(n,-.162,t,.915,.004,.46,.27,"#1E3A5F")}),o.box(n,.1,0,.74,.16,.44,.02,"#2B3037"),o.box(n,0,.45,0,.42,.2,.42,"#2B3037");break;default:return null}return n}const _dw3pSlots=new WeakMap;function _dw3pRackFor(o,t){const e=dwUpm(t)||1,n=Number(o.x)||0,d=Number(o.y)||0,s=2.5*e;let r=null,l=1/0;return(t.items||[]).forEach(t=>{const e=dwKind(t.k);if(!e||!e.rack||t===o)return;if("function"==typeof dwEnIsBox&&dwEnIsBox(t))return;const c=Math.hypot((Number(t.x)||0)-n,(Number(t.y)||0)-d);c<=s&&c<l&&(l=c,r=t)}),r}function _dw3pFreeU(o,t,e){const n=o.p||{},d=Number(n.u)||42,s=new Array(d+2).fill(!1);(n.eq||[]).forEach(o=>{const t=Math.max(1,Number(o.u)||1),e=Math.max(1,Number(o.h)||1);for(let o=t;o<t+e&&o<=d;o++)s[o]=!0}),(t||[]).forEach(o=>{o>=1&&o<=d&&(s[o]=!0)});for(let o=d-1;o-e+1>=1;o--){let t=!0;for(let n=o-e+1;n<=o;n++)if(s[n]){t=!1;break}if(t)return o-e+1}return 0}function dw3pRackPlace(o,t,e,n,d,s){const r=DW3P_RACKU[t.k];if(!r)return!1;const l=_dw3pRackFor(t,e);if(!l)return!1;let c=_dw3pSlots.get(o);c||(c={},_dw3pSlots.set(o,c));const a=c[l.id]||(c[l.id]=[]),i=_dw3pFreeU(l,a,r);if(!i)return!1;for(let o=i;o<i+r;o++)a.push(o);const _=l.p||{},w=(Number(_.w)||600)/1e3,p=(Number(_.d)||1e3)/1e3,f=(Number(l.a)||0)*Math.PI/180,u=Math.max(.2,Math.min(p-.18,.45)),D=p/2-.08-u/2,h=.18+.0445*(i-1)+dw3pLift(l,e),E=_dw3pRackUnit(s,t.k,u,Math.min(.44,w-.12),.0445*r-.002);return E.position.set(n(Number(l.x)||0)+Math.cos(f)*D,d(Number(l.y)||0)+Math.sin(f)*D,h),E.rotation.z=f,o.add(E),!0}function dw3pLift(o,t){if(!o||!t||DW3P_NOLIFT.test(o.k))return 0;const e=dw3pRfAt(t,o.x,o.y);return e?(Number(e.fh)||600)/1e3:0}function _dw3pIsFloorItem(o){const t=dwKind(o.k);if(!t)return!1;if(t.rack)return!("function"==typeof dwEnIsBox&&dwEnIsBox(o));if(DW3P_FLOOR.has(o.k))return!0;const e="function"==typeof dwMdSize?dwMdSize(o):null;return!(!e||e.sym||e.wall)}if("function"==typeof dw3MdItem){const o=dw3MdItem;dw3MdItem=function(t,e,n,d,s){const r="undefined"!=typeof _dw3?_dw3:null,l=r&&r.d;if(!l||"function"!=typeof _dw3MdKit)return o(t,e,n,d,s);const c=_dw3MdKit(s),a=t.children.length;if(DW3P_RACKU[e.k]&&dw3pRackPlace(t,e,l,n,d,c))return!0;if(o(t,e,n,d,s)){const o=dw3pLift(e,l);if(o>0&&t.children.length>a){const e=t.children[t.children.length-1];e&&e.position&&e.position.z<.02&&(e.position.z+=o)}return!0}if(!DW3P_KINDS.has(e.k))return!1;const i=dwKind(e.k);if(!i)return!1;const _=Number(e.x)||0,w=Number(e.y)||0,p=dw3pCeil(l,_,w);if(DW3P_RACKU[e.k]){const o=_dw3pRackUnit(c,e.k,.35,.44,.0445*DW3P_RACKU[e.k]-.002);return c.box(o,-.02,0,-.012,.42,.48,.012,"#9AA1A8"),o.position.set(n(_),d(w),"undefined"!=typeof DW3_WALL&&null!=DW3_WALL[e.k]?DW3_WALL[e.k]:1.5),o.rotation.z=(Number(e.a)||0)*Math.PI/180,t.add(o),!0}const f=dw3pModel(c,e.k,DW_SYS[i.sys]?DW_SYS[i.sys].c:"#90A4AE");if(!f)return!1;let u;if(u=DW3P_FLOOR.has(e.k)?"lk_spot"===e.k||"er_pit"===e.k||"lt_post"===e.k||"lp_down"===e.k?0:dw3pLift(e,l):DW3P_ROOF.has(e.k)?"function"==typeof dwhRoofZ&&dwhRoofZ(l,_,w)||p:"undefined"!=typeof DW3_CEIL&&DW3_CEIL.has(e.k)?p-.04:"undefined"!=typeof DW3_WALL&&null!=DW3_WALL[e.k]?DW3_WALL[e.k]:1.5,"lp_down"===e.k){const o=f.children[0],t=Math.max(.5,p);o&&o.scale&&o.position&&(o.scale.z=t/3,o.position.z=t/2)}return f.position.set(n(_),d(w),u),f.rotation.z=(Number(e.a)||0)*Math.PI/180,t.add(f),!0}}if("function"==typeof _dw3RtEndZ){const o=_dw3RtEndZ;_dw3RtEndZ=function(t,e){const n=o(t,e),d="undefined"!=typeof _dw3&&_dw3?_dw3.d:null;return null!=n&&d&&_dw3pIsFloorItem(t)?n+dw3pLift(t,d):n}}const DW3P_PED_MAX=1200;function dw3pRaisedFloor(o,t,e,n,d,s){if("undefined"==typeof THREE||"function"!=typeof _dw3MdKit||"undefined"==typeof _dw3||!_dw3)return!1;const r=THREE,l=_dw3.d,c=(Number(t.fh)||600)/1e3,a=t.pts,i=_dw3MdKit(d),_="function"==typeof dwMepFloor?dwMepFloor(t,l):null;if(c<=s){const t=new r.Shape;t.moveTo(e(a[0]),n(a[1]));for(let o=2;o<a.length;o+=2)t.lineTo(e(a[o]),n(a[o+1]));t.closePath();const s=new r.Mesh(new r.ExtrudeGeometry(t,{depth:.03,bevelEnabled:!1}),d("#C9D1D6",{transparent:!0,opacity:.5,depthWrite:!1}));s.position.z=c-.03,s.renderOrder=1,o.add(s)}if(!_||_.big)return!0;if(c<=s&&"function"==typeof _dwmClip&&r.LineSegments&&r.BufferGeometry){const t=[],d=c+.002;for(let o=_.ox+Math.ceil((_.b.x0-_.ox)/_.ts)*_.ts;o<_.b.x1;o+=_.ts)_dwmClip(a,!0,o,_.b.y0,_.b.y1).forEach(s=>t.push(e(o),n(s[0]),d,e(o),n(s[1]),d));for(let o=_.oy+Math.ceil((_.b.y0-_.oy)/_.ts)*_.ts;o<_.b.y1;o+=_.ts)_dwmClip(a,!1,o,_.b.x0,_.b.x1).forEach(s=>t.push(e(s[0]),n(o),d,e(s[1]),n(o),d));if(t.length){const e=new r.BufferGeometry;e.setAttribute("position",new r.Float32BufferAttribute(t,3)),o.add(new r.LineSegments(e,new r.LineBasicMaterial({color:new r.Color("#6E7F8A")})))}}const w=_&&Array.isArray(_.nodes)?_.nodes:[],p=Math.max(1,Math.ceil(w.length/1200)),f=Math.min(c,s)-.045;if(f>.02)for(let t=0;t<w.length;t+=p){const d=e(w[t][0]),r=n(w[t][1]);i.box(o,d,r,0,.1,.1,.006,"#78909C"),i.cyl(o,d,r,.006,.011,f-.006,"#90A4AE"),c<=s&&i.box(o,d,r,c-.045,.09,.09,.012,"#78909C")}return!0}if("function"==typeof _dw3RtCabZ){const o=_dw3RtCabZ;_dw3RtCabZ=function(t,e,n,d,s,r){if(dw3pIsUf(t)&&null==_dw3pTyped(t)&&"undefined"!=typeof _dw3&&_dw3&&_dw3.d){const o=t.pts||[];return dw3pUfZ(_dw3.d,o[0],o[1],!(!e||!e.pipe))}return o(t,e,n,d,s,r)}}function dw3pDrops(o,t){if("function"!=typeof dwGpNet||!dwGpIsPipe(o))return[];const e=dwGpNet(t),n=e.ends[o.id]||[],d=[];return n.forEach(n=>{if("run"!==n.kind&&"end"!==n.kind)return;if("end"===n.kind&&!(e.idx[o.id]>e.idx[n.o.id]))return;const s="run"===n.kind?n.at:_dwGpEndPt(n.o,n.oe),r=Math.abs(dw3pLvZ(o,t,s[0],s[1])-dw3pLvZ(n.o,t,s[0],s[1]));r>.05&&d.push({E:n,at:s,dz:r})}),d}if("function"==typeof dwCableLen){const o=dwCableLen;dwCableLen=function(t,e){const n=o(t,e);if(!e||!t||!(DW_CABLES[t.t]||{}).pipe||Number(t.vert)>0||(t.pts||[]).length<4)return n;const d=dw3pDrops(t,e).reduce((o,t)=>o+t.dz,0);return d>0&&(n.drop=Math.round(100*d)/100,n.vert+=n.drop,n.total=(n.plan+n.vert)*(1+n.slack/100)),n}}if("function"==typeof dwGpFit){const o=dwGpFit;dwGpFit=function(t,e,n){o(t,e,n);const d=dw3pDrops(t,e).length;d&&n(`gp90|${dwGpDn(t)}${"function"==typeof _dwGpG?_dwGpG(t):""}`,d)}}if("function"==typeof dwCablePrims){const o=dwCablePrims;dwCablePrims=function(t,e,n){const d=o(t,e,n);if(!d.length||!t)return d;if(dw3pIsUf(t)&&d[0]&&"p"===d[0].t&&(d[0].dash=[2,1.2]),e&&(DW_CABLES[t.t]||{}).pipe){const o=dwSymR(e),s=n&&n.color||DW_CABLES[t.t].c;dw3pDrops(t,e).forEach(t=>{const e=.3*o,n=t.at[0],r=t.at[1];d.push({t:"c",x:n,y:r,r:e,st:s,lw:.35}),d.push({t:"p",pts:[n-.7*e,r-.7*e,n+.7*e,r+.7*e],z:!1,st:s,lw:.35})})}return d}}if("function"==typeof dw3GpFit){const o=dw3GpFit;dw3GpFit=function(t,e,n,d,s){if(o(t,e,n,d,s),"function"!=typeof _dw3MdKit||!_dw3||!_dw3.d)return;const r=_dw3.d,l=dwGpNet(r),c=_dw3MdKit(d),a="function"==typeof dw3CutH?dw3CutH():1/0;l.pipes.forEach(o=>(l.ends[o.id]||[]).forEach(d=>{if("run"!==d.kind&&"end"!==d.kind)return;if("end"===d.kind&&!(l.idx[o.id]>l.idx[d.o.id]))return;const i=_dw3GpZ(o,r,s),_=_dw3GpZ(d.o,r,s),w=Math.min(i,_),p=Math.min(Math.max(i,_),a);if(!(p-w>.05))return;const f="run"===d.kind?d.at:_dwGpEndPt(d.o,d.oe),u=e(f[0]),D=n(f[1]),h=_dw3GpR(o),E=DW_CABLES[o.t].c;c.rod(t,[u,D,w],[0,0,1],p-w,h,E),c.sph(t,u,D,w,1.3*h,E)}))}}if("function"==typeof dwGpNozOpts){const o=dwGpNozOpts;dwGpNozOpts=function(t){const e=o(t);if(t&&t.p&&t.p.or)return e;if(!t||"function"!=typeof dwGpNet)return e;const n="undefined"!=typeof _dwGpMemo?_dwGpMemo:null,d=[n&&n.d,"undefined"!=typeof _dw3&&_dw3?_dw3.d:null,"undefined"!=typeof _dwE&&_dwE?_dwE.d:null];for(const o of d){if(!o||!(o.items||[]).includes(t))continue;const n=dwGpNet(o),d=n&&n.noz?n.noz[t.id]:null;d&&d.it===t&&dw3pIsUf(d.c)&&(e.or="up");break}return e}}if("function"==typeof dwGpNozHTML){const o=dwGpNozHTML;dwGpNozHTML=function(t){return _dwE&&_dwE.d&&dwGpNet(_dwE.d),o(t)}}if("function"==typeof dwGsItemBoq){const o=dwGsItemBoq;dwGsItemBoq=function(t,e,n){return t&&"sup_noz"===t.k&&e&&"function"==typeof dwGpNet&&dwGpNet(e),o(t,e,n)}}if("function"==typeof dwGsOnSet){const o=dwGsOnSet;dwGsOnSet=function(t,e,n){if(o(t,e,n),"p.or"===t&&"pd"===n&&e&&"sup_noz"===e.k&&_dwE&&_dwE.d){const o=dwGpNet(_dwE.d).noz[e.id];o&&dw3pIsUf(o.c)&&(e.p=e.p||{},e.p.or="pd")}}}if("function"==typeof dwRtCableHTML){const o=dwRtCableHTML;dwRtCableHTML=function(t){const e=o(t),n=_dwE;if(!n||!t)return e;const d=!!(DW_CABLES[t.t]||{}).pipe,s=dwCableLen(t,n.d),r=dw3pIsUf(t)?d?"Runs in the floor void, dashed on the plan. Nozzles on it face up unless set otherwise.":"Runs in the floor void, dashed on the plan.":"Under the ceiling or in its tray, as drawn.";return`<div class="dw-sec"><div class="dw-sh">Level</div><div class="dw-grid2">\n      ${_dwFld("Runs",_dwSel("lv",t.lv||"",[["","At the ceiling"],["uf","Under the raised floor"]],!0))}</div>\n      <div class="dw-note">${_dwEsc(r)}${s.drop?` Drop between levels: ${_dwEsc("function"==typeof dwFmtLen?dwFmtLen(s.drop):String(s.drop))} m, added to the length, with an elbow at its foot.`:""}</div></div>`+e}}if("function"==typeof dwRtPaletteHTML){const o=dwRtPaletteHTML;dwRtPaletteHTML=function(t){const e=o(t),n=_dwE;if(!e||!n||!n.canEdit)return e;const b=(o,t,e)=>`<button type="button"${e?` class="${e}"`:""} onclick="${t}">${o}</button>`;let d="";return"sup"===t&&(d=b("↧ Drop pipe into the floor void","dw3pTool('pipe','sup')","red")),"dc"===t&&"function"==typeof dwCbTypesFor&&dwCbTypesFor("dc",n.d).length&&(d=b("〰 Cable under the raised floor","dw3pTool('cable','dc')")),d?e.replace(/<\/div>$/,d+"</div>"):e}}if("function"==typeof window.dwSetMode){const o=window.dwSetMode;window.dwSetMode=function(t){return _dwE&&!_dwE._lvHold&&(_dwE.rtLv=""),o.apply(this,arguments)}}if(window.dw3pTool=function(o,t){const e=_dwE;if(e&&e.canEdit&&"function"==typeof window.dwRtTool){e._lvHold=!0;try{window.dwRtTool(o,t)}finally{e._lvHold=!1}e.rtLv="uf","function"==typeof toast&&toast("pipe"===o?"Draw the drop from the ceiling main into the floor void":"Drawing under the raised floor")}},"function"==typeof dwCbOnNew){const o=dwCbOnNew;dwCbOnNew=function(t,e){const n=o(t,e);return _dwE&&"uf"===_dwE.rtLv&&t&&(t.lv="uf"),n}}function dw3pRfFor(o,t){const e=o.pts||[];if(e.length<6)return null;let n=0,d=0;for(let o=0;o<e.length;o+=2)n+=e[o],d+=e[o+1];return n/=e.length/2,d/=e.length/2,dw3pRfAt(t,n,d)}if("function"==typeof dwGsZoneHTML){const o=dwGsZoneHTML;dwGsZoneHTML=function(t){const e=o(t),n=_dwE;if(!n||!t||"gas"!==t.t)return e;const d=dw3pRfFor(t,n.d);return e+`<div class="dw-sec"><div class="dw-sh">Raised floor</div>${d?`<div class="dw-note">✓ Raised floor drawn, ${_dwEsc(String(d.fh||600))} mm high, ${_dwEsc(String(d.ts||600))} mm tiles. Racks and cooling stand on it in 3D.</div>`:'<div class="dw-note">No raised floor is drawn in this room. Add one to see the tiles, pedestals and floor void in 3D and to run pipes and cables under it.</div>\n         '+(n.canEdit?`<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dw3pAddRf(${jsArg(t.id)})">▦ Add raised floor</button></div>`:"")}</div>`}}window.dw3pAddRf=function(o){const t=_dwE;if(!t||!t.canEdit)return;const e=(t.d.zones||[]).find(t=>t.id===o&&"gas"===t.t);if(!e||(e.pts||[]).length<6)return;if(dw3pRfFor(e,t.d))return toast("This room already has a raised floor");dwEdBegin();const n=Number(e.rf)>0?Math.round(1e3*Number(e.rf)):600,d={id:dwId("z"),t:"rf",pts:e.pts.slice(),ts:600,fh:n,lb:""};t.d.zones.push(d),t.sel={t:"zone",id:d.id},dwEdChanged(),dwEdPanel(),"function"==typeof saveToast&&saveToast("Raised floor added ✓")};const DW_DOOR_FIT={rdr:1.1,rex:1.1,bg:1.2,jamb:.15,step:.15},_DW3P_DH={acs_reader:.12,acs_bio:.17,acs_rex:.086,acs_bg:.086,acs_lock:.03,acs_dc:.08},_DW3P_DD={acs_reader:.02,acs_bio:.04,acs_rex:.02,acs_bg:.03,acs_lock:.04,acs_dc:.012};function dwDoorSetHost(o,t){if(!(o&&t&&"function"==typeof dwArchModel&&dwUpm(t)&&(t.opens||[]).length))return null;const e=dwArchModel(t),n=dwUpm(t),d=o.p||{};if(d.host){const o=e.O.get(d.host);if(o&&"win"!==o.o.k)return o}let s=null,r=1*n;for(const t of e.O.values()){if("win"===t.o.k||t.o.acs&&t.o.acs!==o.id)continue;const e=_dwaPt(t.r,(t.s0+t.s1)/2,(t.r.L-t.r.R)/2),n=Math.hypot(e[0]-o.x,e[1]-o.y);n<=r&&(r=n,s=t)}return s}function dwDoorSetFit(o,t){const e=dwUpm(t);if(!e||!o)return null;const n=dwDoorOpts(o),d=dwDoorSetHost(o,t);let s,r,l,c,a,i,_;if(d)s=d.r,r=d.s0,l=d.s1,c=-1===Number(d.o.sw)?-1:1,a=d.o.hg,i=d.o.st||"single",_=Number(d.o.ht)>0?Number(d.o.ht):2.1;else{const t=(Number(o.a)||0)*Math.PI/180,n=[Math.cos(t),Math.sin(t)],d=[-n[0],-n[1]],w=[d[1],-d[0]],p=.9*e,f=.1*e;s={w:{a:[o.x-w[0]*p/2,o.y-w[1]*p/2]},dir:w,nrm:d,L:f,R:f},r=0,l=p,c=1,a="",i="single",_=2.1}const w="single"!==i||"b"!==a,p=w?l:r,f=w?1:-1,u=c>0?-s.R:s.L,D=c>0?s.L:-s.R,h=c>0?-1:1,ang=o=>Math.atan2(s.nrm[1]*o,s.nrm[0]*o),E=n.bio?"acs_bio":"acs_reader",W=[],put=(o,t,n,d)=>{const r="out"===n?h:-h,l=_dwaPt(s,t,("out"===n?u:D)+r*(_DW3P_DD[o]||.02)/2*e);W.push({k:o,x:l[0],y:l[1],z:d+(_DW3P_DH[o]||.1)/2,rot:ang(r),side:n})},along=o=>p+f*o*e;n.rOut&&put(E,along(DW_DOOR_FIT.jamb),"out",DW_DOOR_FIT.rdr);let A=DW_DOOR_FIT.jamb;if(n.rIn&&(put(E,along(A),"in",DW_DOOR_FIT.rdr),A+=DW_DOOR_FIT.step),n.rex&&(put("acs_rex",along(A),"in",DW_DOOR_FIT.rex),A+=DW_DOOR_FIT.step),n.bg&&put("acs_bg",along(A),"in",DW_DOOR_FIT.bg),n.lock){const o="acs_lock",t=-h,n=_dwaPt(s,p-.15*f*e,D+t*(_DW3P_DD[o]/2)*e);W.push({k:o,x:n[0],y:n[1],z:_-.02,rot:ang(t),side:"in",along:Math.atan2(s.dir[1],s.dir[0])})}if(n.dc){const o="acs_dc",t=_dwaPt(s,p-.08*f*e,(D+u)/2+.3*(D-u));W.push({k:o,x:t[0],y:t[1],z:_,rot:ang(-h),side:"head"})}return{parts:W,host:d?d.o.id:"",ht:_}}function dwDoorSetLinkNear(o,t){if(!o||!t||o.p&&o.p.host)return null;const e=dwDoorSetHost(o,t);return!e||e.o.acs?null:(o.p=o.p||{},o.p.host=e.o.id,e.o.acs=o.id,"function"==typeof dwArchSync&&dwArchSync(t),e.o)}function dw3pDoorSetHTML(o){const t=_dwE,e=o&&dwKind(o.k);if(!(t&&e&&e.door&&dwUpm(t.d)))return"";const n=o.p||{},d=n.host&&(t.d.opens||[]).find(o=>o.id===n.host);if(d)return`<div class="dw-sec"><div class="dw-sh">Door</div><div class="dw-note">Fitted on <b>${_dwEsc(d.tag||"the door")}</b>: entry reader outside on the lock side at 1.1 m, exit devices inside, maglock and contact at the head. It follows the door if the door moves.</div></div>`;const s=dwDoorSetHost(o,t.d);return`<div class="dw-sec"><div class="dw-sh">Door</div><div class="dw-note">${s&&!s.o.acs?`Shown on ${_dwEsc(s.o.tag||"the nearest door")} in 3D.`:"No door drawn here: 3D shows a 0.9 m door around the set."}</div>\n    ${t.canEdit&&s&&!s.o.acs?`<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDoorSetToNearest()">Put on ${_dwEsc(s.o.tag||"the nearest door")}</button></div>`:""}</div>`}window.dwDoorSetToNearest=function(){const o=_dwE;if(!o||!o.canEdit||!o.sel||"item"!==o.sel.t)return;const t=o.d.items.find(t=>t.id===o.sel.id);if(!t)return;const e=dwDoorSetHost(t,o.d);if(!e||e.o.acs)return void toast("No free door within 1 m — move the set next to a door first");dwEdBegin();const n=dwDoorSetLinkNear(t,o.d);dwEdChanged(),dwEdPanel(),n&&saveToast(`On ${n.tag||"the door"} ✓`)};const DW_WALL_COL={9010:["RAL 9010 pure white","#F1ECE1"],9016:["RAL 9016 traffic white","#F1F0EA"],7035:["RAL 7035 light grey","#CBD0CC"],1015:["RAL 1015 light ivory (beige)","#E6D2B5"],1013:["RAL 1013 oyster white","#E3D9C6"],conc:["Fair-faced concrete grey","#A8A9A4"],brick:["Red brick","#A9573F"],block:["Block, unpainted","#BDB8AE"],7016:["RAL 7016 anthracite grey","#383E42"]};function _dwWallColHex(o){return DW_WALL_COL[o]?DW_WALL_COL[o][1]:_dw3pHex(o)}function dwWallCol(o,t){const e=o&&(o.ty||"int"),n=(DW_WALL[e]||DW_WALL.int).c3||"#F4F1EB";return o&&"glass"!==e&&"sep"!==e&&(_dwWallColHex(o.col)||_dwWallColHex(t&&t.wcol&&t.wcol[e]))||n}function _dwWallColName(o){return DW_WALL_COL[o]?DW_WALL_COL[o][0]:_dw3pHex(o)?"colour "+_dw3pHex(o).toUpperCase():""}function dwWallColHTML(o){const t=_dwE;if(!t||!o)return"";const e=t.d,n=o.ty||"int",d=t.canEdit,s=o.col?DW_WALL_COL[o.col]?o.col:"custom":"",r=e.wcol&&e.wcol[n],l=(DW_WALL[n]||DW_WALL.int).lb.toLowerCase(),c=`<select aria-label="Wall colour" ${d?'onchange="dwWallColSet(this.value)"':"disabled"}>${[["",`As the others (${r?_dwWallColName(r)+` (all ${l}s)`:"standard"})`]].concat(Object.keys(DW_WALL_COL).map(o=>[o,DW_WALL_COL[o][0]]),[["custom","Other colour…"]]).map(o=>`<option value="${o[0]}" ${o[0]===s?"selected":""}>${_dwEsc(o[1])}</option>`).join("")}</select>`,a="custom"===s?`<input type="color" aria-label="Wall colour" value="${_dwEsc(_dw3pHex(o.col)||"#E6D2B5")}" ${d?'onchange="dwWallColSet(this.value)"':"disabled"}>`:"";return`<div class="dw-sec"><div class="dw-sh">Colour ${`<span style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #9AA1A8;vertical-align:-2px;background:${dwWallCol(o,e)}"></span>`}</div><div class="dw-grid2">${_dwFld("This wall",c)}${a?_dwFld("Pick",a):""}</div>\n    ${d?`<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwWallColAll()">Use for all ${_dwEsc(l)}s</button>${r?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwWallColAll(1)">Standard for all ${_dwEsc(l)}s</button>`:""}</div>`:""}\n    <div class="dw-note">Seen in 3D and the 3D export. The plan keeps the standard wall hatch.</div></div>`}function _dwDoorAngN(o){if(""===o||null==o)return null;const t=Number(o);return isFinite(t)?Math.max(0,Math.min(90,Math.round(t))):null}function dwDoorAngAll(o){const t="undefined"!=typeof _dw3?_dw3:null;if(t&&t.d===o&&t.opt&&null!=_dwDoorAngN(t.opt.dop))return _dwDoorAngN(t.opt.dop);const e=_dwDoorAngN(o&&o.dop);return null!=e?e:90}function dwDoorOpenAng(o,t){const e=_dwDoorAngN(o&&o.op);return null!=e?e:dwDoorAngAll(t)}function _dw3pHasLeaves(o){return(o.opens||[]).some(o=>"win"!==o.k&&"open"!==(o.st||"single")&&"slide"!==o.st)}function dw3pDoorBarHTML(o){if(!o||!o.d||!_dw3pHasLeaves(o.d))return"";const t=dwDoorAngAll(o.d);return`<button type="button" class="${t>0?"on":""}" onclick="dw3dDoorToggle()" aria-label="Open or close the doors">🚪 ${t>0?"Doors open "+t+"°":"Doors closed"}</button><input type="range" class="dw3-cut" min="0" max="90" step="5" value="${t}" aria-label="Door opening angle" onchange="dw3dDoorAng(this.value)">`}window.dwWallColSet=function(o){const t=_dwE,e="function"==typeof _dwSelObj?_dwSelObj():null;if(!(t&&t.canEdit&&e&&t.sel&&"wall"===t.sel.t))return;const n=String(o||"");(""===n||"custom"===n||DW_WALL_COL[n]||_dw3pHex(n))&&(dwEdBegin(),""===n?delete e.col:e.col="custom"===n?_dwWallColHex(e.col)||"#E6D2B5":n,dwEdChanged(),dwEdPanel())},window.dwWallColAll=function(o){const t=_dwE,e="function"==typeof _dwSelObj?_dwSelObj():null;if(!(t&&t.canEdit&&e&&t.sel&&"wall"===t.sel.t))return;const n=t.d,d=e.ty||"int";if("glass"!==d&&"sep"!==d){if(dwEdBegin(),n.wcol=n.wcol||{},o)delete n.wcol[d];else{const o=e.col||n.wcol[d]||"";o?n.wcol[d]=o:delete n.wcol[d]}(n.walls||[]).forEach(o=>{(o.ty||"int")===d&&delete o.col}),Object.keys(n.wcol).length||delete n.wcol,dwEdChanged(),dwEdPanel(),"function"==typeof saveToast&&saveToast(o?"Standard colour for all of them ✓":"Same colour for all of them ✓")}},window.dw3dDoorAng=function(o){const t="undefined"!=typeof _dw3?_dw3:null;if(!t||!t.d)return;const e=_dwDoorAngN(o);if(null==e)return;const n=t.E;n&&n.canEdit&&n.d===t.d?(dwEdBegin(),90===e?delete t.d.dop:t.d.dop=e,t.opt&&delete t.opt.dop,dwEdChanged()):t.opt.dop=e,e>0&&(t.lastDop=e),_dw3Bar(),_dw3Build(),_dw3Need()},window.dw3dDoorToggle=function(){const o="undefined"!=typeof _dw3?_dw3:null;if(!o||!o.d)return;const t=dwDoorAngAll(o.d);t>0?(o.lastDop=t,window.dw3dDoorAng(0)):window.dw3dDoorAng(o.lastDop>0?o.lastDop:90)};const DW_DOOR_OP=[["","As the drawing"],["0","Closed"],["15","15°"],["30","30°"],["45","45°"],["60","60°"],["75","75°"],["90","Fully open (90°)"]];function dw3pDoorOpHTML(o){const t=_dwE;if(!t||!o||"win"===o.k||"open"===(o.st||"single")||"slide"===o.st)return"";const e=_dwDoorAngN(o.op),n=t.canEdit,d=dwDoorAngAll(t.d),s=DW_DOOR_OP.slice();null==e||s.some(o=>o[0]===String(e))||s.push([String(e),e+"°"]);const r=`<select aria-label="Door open in 3D" ${n?'onchange="dw3pDoorOp(this.value)"':"disabled"}>${s.map(o=>`<option value="${o[0]}" ${o[0]===(null==e?"":String(e))?"selected":""}>${_dwEsc(""===o[0]?o[1]+" ("+(d>0?d+"°":"closed")+")":o[1])}</option>`).join("")}</select>`;return`<div class="dw-sec"><div class="dw-sh">Open in 3D</div>${_dwFld("Leaf",r)}<div class="dw-note">How far the leaf stands open in the 3D view and its pictures and PDF sheets. The plan always shows the full swing.</div></div>`}function _dw3pReady(){return!0}window.dw3pDoorOp=function(o){const t=_dwE,e="function"==typeof _dwSelObj?_dwSelObj():null;if(!(t&&t.canEdit&&e&&t.sel&&"open"===t.sel.t&&"win"!==e.k))return;const n=_dwDoorAngN(o);""!==o&&null==n||(dwEdBegin(),null==n?delete e.op:e.op=n,dwEdChanged(),dwEdPanel())},Object.assign(window,{dw3pDoorCol:window.dw3pDoorCol,dw3pTool:window.dw3pTool,dw3pAddRf:window.dw3pAddRf,dwWallColSet:window.dwWallColSet,dwWallColAll:window.dwWallColAll,dwDoorSetToNearest:window.dwDoorSetToNearest,dw3dDoorAng:window.dw3dDoorAng,dw3dDoorToggle:window.dw3dDoorToggle,dw3pDoorOp:window.dw3pDoorOp});
+// ════════════════════════════════════════════════════════════════════════════
+//  51-dwg-3dplus.js — v317: the 3D view as built
+//  • A real model, at its mounting height, for every device that was still a
+//    plain block: detectors, sounders, panels, speakers, access points, face
+//    plates, lights, earthing, TV, FTTH, BMS and leak detection. Switches,
+//    NVRs, ODFs, OLTs, amplifiers and rack UPSs go into the nearest rack, in
+//    free U above the rack's own equipment.
+//  • The raised floor as built: tile grid, pedestals seen through the deck,
+//    perforated tiles, and racks and cooling standing on it. In a gas room an
+//    "Add raised floor" button draws the floor only when tapped.
+//  • Levels: a cable or discharge pipe runs at the ceiling (as before) or under
+//    the raised floor. A pipe under the floor that joins the ceiling main is a
+//    drop: its vertical length is added, an elbow is counted, it is dashed in
+//    plan with a riser mark, and drawn as a riser in 3D. Nozzles on it face up.
+//  • Door finish: RAL 7035 light grey by default for fire doors, RAL 1015 light
+//    ivory, white, wood or any colour; seen in 3D and in the fire door BOQ.
+//  Loads with Drawings, after 50. Nothing is stored until the user changes an
+//  option; old drawings open and count as before.
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── Small helpers ───────────────────────────────────────────────────────────
+function dw3pCeil(d, x, y){
+  const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null;
+  if(r && Number(r.h) > 0) return Number(r.h);
+  const w = typeof dwWallAt === "function" ? dwWallAt(d, x, y, 1e9) : null;
+  return w && w.r && w.r.w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : 3;
+}
+function _dw3pIn(x, y, p){ return typeof _dwmIn === "function" ? _dwmIn(x, y, p) : typeof _dwInPoly === "function" ? _dwInPoly(x, y, p) : false; }
+// The raised floor under a point, if any.
+function dw3pRfAt(d, x, y){
+  return (d && d.zones || []).find(z => z.t === "rf" && (z.pts || []).length >= 6 && _dw3pIn(Number(x) || 0, Number(y) || 0, z.pts)) || null;
+}
+// The floor void under a point, in metres: a raised floor's height, else a gas
+// room's raised-floor void, else 0.
+function dw3pVoid(d, x, y){
+  const rf = dw3pRfAt(d, x, y); if(rf) return (Number(rf.fh) || 600) / 1000;
+  const g = (d && d.zones || []).find(z => z.t === "gas" && Number(z.rf) > 0 && (z.pts || []).length >= 6 && _dw3pIn(Number(x) || 0, Number(y) || 0, z.pts));
+  return g ? Number(g.rf) : 0;
+}
+function dw3pIsUf(c){ return !!(c && c.lv === "uf"); }
+// Where a cable or pipe under the floor runs: pipes halfway up the void,
+// cables near the slab.
+function dw3pUfZ(d, x, y, pipe){
+  const v = dw3pVoid(d, x, y) || 0.3;
+  return pipe ? Math.max(0.06, v * 0.55) : Math.max(0.05, v * 0.3);
+}
+function _dw3pTyped(c){ const z = Number(c.z); return c.z != null && c.z !== "" && isFinite(z) && z !== 0 ? (z < 0 ? 0.03 : z) : null; }
+// A run's height away from the 3D view (for lengths): typed, under the floor, or
+// under the ceiling.
+function dw3pLvZ(c, d, x, y){
+  const t = _dw3pTyped(c); if(t != null) return t;
+  const pipe = !!(DW_CABLES[c.t] || {}).pipe;
+  if(dw3pIsUf(c)) return dw3pUfZ(d, x, y, pipe);
+  return dw3pCeil(d, x, y) - (pipe ? 0.25 : 0.15);
+}
+
+// ── Door finish ─────────────────────────────────────────────────────────────
+const DW_DOOR_COL = {
+  "7035":["RAL 7035 light grey", "#CBD0CC"],
+  "1015":["RAL 1015 light ivory (beige)", "#E6D2B5"],
+  "9016":["RAL 9016 traffic white", "#F1F0EA"],
+  "wood":["Wood finish", "#B98A57"]};
+function _dw3pHex(v){ return /^#[0-9a-fA-F]{6}$/.test(String(v || "")) ? String(v) : ""; }
+function _dw3pDoorKey(o){
+  if(o && DW_DOOR_COL[o.col]) return o.col;
+  if(o && _dw3pHex(o.col)) return "custom";
+  return o && o.fr && o.st !== "open" ? "7035" : "wood";
+}
+function dwDoorCol(o){ const k = _dw3pDoorKey(o); return k === "custom" ? _dw3pHex(o.col) : DW_DOOR_COL[k][1]; }
+function dwDoorColName(o){ const k = _dw3pDoorKey(o); return k === "custom" ? "colour " + _dw3pHex(o.col).toUpperCase() : DW_DOOR_COL[k][0]; }
+function dw3pDoorHTML(o){
+  const E = _dwE; if(!E || !o || o.k === "win" || o.st === "open") return "";
+  const k = o.col ? _dw3pDoorKey(o) : "", ed = E.canEdit, def = o.fr ? "RAL 7035 light grey" : "wood";
+  const opts = [["", `Standard (${def})`]].concat(Object.keys(DW_DOOR_COL).map(x => [x, DW_DOOR_COL[x][0]]), [["custom", "Other colour…"]]);
+  const sel = `<select aria-label="Door finish" ${ed ? `onchange="dw3pDoorCol(this.value)"` : "disabled"}>${opts.map(x => `<option value="${x[0]}" ${x[0] === k ? "selected" : ""}>${_dwEsc(x[1])}</option>`).join("")}</select>`;
+  const pick = k === "custom" ? `<input type="color" aria-label="Door colour" value="${_dwEsc(_dw3pHex(o.col) || "#CBD0CC")}" ${ed ? `onchange="dw3pDoorCol(this.value)"` : "disabled"}>` : "";
+  return `<div class="dw-sec"><div class="dw-sh">Door finish</div><div class="dw-grid2">${_dwFld("Colour", sel)}${pick ? _dwFld("Pick", pick) : ""}</div>
+    <div class="dw-note">Seen on the leaf in 3D${o.fr ? " and written in the fire door BOQ" : ""}.</div></div>`;
+}
+window.dw3pDoorCol = function(v){
+  const E = _dwE, o = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !o || !E.sel || E.sel.t !== "open" || o.k === "win") return;
+  const s = String(v || "");
+  if(s !== "" && s !== "custom" && !DW_DOOR_COL[s] && !_dw3pHex(s)) return;
+  dwEdBegin();
+  if(s === "") delete o.col;
+  else if(s === "custom") o.col = _dw3pHex(o.col) || "#CBD0CC";
+  else o.col = s;
+  dwEdChanged(); dwEdPanel();
+};
+let _dw3pArchProps = null;
+function _dw3pHook(){
+  if(!_dw3pArchProps && typeof dwArchPropsHTML === "function"){
+    _dw3pArchProps = dwArchPropsHTML;
+    dwArchPropsHTML = function(obj){
+      const h = _dw3pArchProps(obj), E = _dwE;
+      if(!E || !E.sel || E.sel.t !== "open" || !obj || obj.k === "win") return h;
+      const mark = `<div class="dw-sec"><div class="dw-sh">Position</div>`, add = dw3pDoorHTML(obj) + (typeof dw3pDoorOpHTML === "function" ? dw3pDoorOpHTML(obj) : "");
+      return add && h.includes(mark) ? h.replace(mark, add + mark) : h;
+    };
+  }
+}
+_dw3pHook();
+if(typeof dwPropsHTML === "function"){
+  const _dw3pProps = dwPropsHTML;
+  dwPropsHTML = function(){ _dw3pHook(); return _dw3pProps.apply(this, arguments); };
+}
+
+// ── Device models ───────────────────────────────────────────────────────────
+// Rack-mount kinds and their height in U.
+const DW3P_RACKU = {nvr:2, net_sw:1, net_odf:1, ftth_olt:1, ftth_odf:2, pa_amp:2, net_ups:2};
+// Kinds that stand on the floor (their model starts at 0).
+const DW3P_FLOOR = new Set(["bms_ws", "tv_head", "pw_mot", "lt_post", "er_pit", "pw_fb", "dc_tile", "lk_spot", "lp_down"]);
+// Kinds on the roof (their model starts at the ceiling).
+const DW3P_ROOF = new Set(["lp_rod", "lp_ese"]);
+// Floor-standing kinds that do not go up onto a raised floor.
+const DW3P_NOLIFT = /^(sup_cyl|dc_fm200|ugr_|acs_turn|acs_barrier|lk_spot|er_pit|lt_post|lp_)/;
+const DW3P_KINDS = new Set(["nvr", "mon", "acs_ctrl", "ids_pir", "ids_dual", "ids_mag", "ids_glass", "ids_panel", "ids_siren", "ids_beam", "ids_panic", "ids_atg",
+  "fa_smoke", "fa_heat", "fa_snd", "fa_panel", "fa_mod", "fa_asd", "pa_ceil", "pa_horn", "pa_wall", "pa_amp", "pa_mic",
+  "net_ap", "net_dp", "net_sw", "net_cab", "net_odf", "net_ups", "net_tel", "dc_tile", "dc_epo",
+  "pw_s1", "pw_s2", "pw_sups", "pw_sind", "pw_fb", "pw_fcu", "pw_iso", "pw_ac", "pw_mot", "pw_ev",
+  "lt_fit", "lt_pan", "lt_lin", "lt_down", "lt_em", "lt_exit", "lt_flood", "lt_post", "lt_sw1", "lt_sw2", "lt_sw2w", "lt_dim", "lt_os", "lt_lcp",
+  "tv_sat", "tv_ant", "tv_head", "tv_amp", "tv_spl", "tv_tap", "tv_out", "tv_stb",
+  "nc_ctrl", "nc_desk", "nc_bed", "nc_pull", "nc_light", "nc_reset", "nc_emg",
+  "bms_ws", "bms_ddc", "bms_io", "bms_ts", "bms_hs", "bms_co2", "bms_dp", "bms_mtr", "bms_vlv",
+  "lk_panel", "lk_spot", "lk_gas", "lk_sov", "lk_bcn", "er_pit", "er_met", "er_tj", "er_bond", "er_spd", "lp_rod", "lp_ese", "lp_down", "lp_cnt",
+  "ftth_olt", "ftth_odf", "ftth_spl", "ftth_fdb", "ftth_fat", "ftth_clo", "ftth_atb", "ftth_ont", "sup_det"]);
+const DW3P_WH = "#F4F4F0", DW3P_GLOW = {glow:1};
+
+// A unit for a 19-inch rack, its bottom at 0 and its front at +x.
+function _dw3pRackUnit(K, k, D, W, H){
+  const g = new THREE.Group(), fx = D / 2, dark = "#22272D";
+  const body = k === "net_ups" ? "#2B3037" : k === "pa_amp" ? "#30353C" : k === "net_odf" || k === "ftth_odf" ? "#3A4048" : dark;
+  K.box(g, 0, 0, 0, D, W, H, body);
+  K.box(g, fx + 0.002, 0, 0, 0.004, W + 0.035, H, "#1A1E23");                       // the front panel with its ears
+  if(k === "net_sw" || k === "ftth_olt"){
+    const n = 24, pw = Math.min(0.014, (W * 0.7) / n);
+    for(let i = 0; i < n; i++) K.box(g, fx + 0.005, -W * 0.35 + (i + 0.5) * (W * 0.7 / n), H * 0.25, 0.003, pw * 0.8, H * 0.4, "#0B0D10");
+    K.box(g, fx + 0.005, W * 0.42, H * 0.3, 0.003, 0.03, H * 0.35, "#1565C0");       // uplink ports
+    K.box(g, fx + 0.006, -W * 0.43, H * 0.6, 0.003, 0.006, 0.006, "#43A047", DW3P_GLOW);
+  } else if(k === "net_odf" || k === "ftth_odf"){
+    const n = 12 * Math.max(1, Math.round(H / 0.0445));
+    for(let i = 0; i < n; i++){ const row = i % Math.max(1, Math.round(H / 0.0445)), col = Math.floor(i / Math.max(1, Math.round(H / 0.0445)));
+      K.box(g, fx + 0.005, -W * 0.38 + (col + 0.5) * (W * 0.76 / 12), H * (row + 0.3) / Math.max(1, Math.round(H / 0.0445)), 0.004, 0.012, 0.012, k === "ftth_odf" ? "#43A047" : "#1E88E5"); }
+  } else if(k === "nvr"){
+    for(let i = 0; i < 4; i++) K.box(g, fx + 0.005, -W * 0.3 + i * W * 0.14, H * 0.15, 0.003, W * 0.12, H * 0.7, "#2F363E");   // drive bays
+    K.box(g, fx + 0.006, W * 0.35, H * 0.55, 0.003, 0.006, 0.006, "#43A047", DW3P_GLOW);
+    K.box(g, fx + 0.006, W * 0.38, H * 0.55, 0.003, 0.006, 0.006, "#1E88E5", DW3P_GLOW);
+  } else if(k === "net_ups"){
+    K.box(g, fx + 0.005, -W * 0.2, H * 0.3, 0.003, W * 0.16, H * 0.45, "#5FC3F2", DW3P_GLOW);
+    K.slats(g, fx + 0.005, W * 0.15, H * 0.1, "x", W * 0.5, H * 0.8, 4, "#15191E");
+  } else if(k === "pa_amp"){
+    for(let i = 0; i < 4; i++) K.cyl(g, fx + 0.012, -W * 0.25 + i * W * 0.12, H * 0.5, 0.012, 0.016, "#B0B6BC", "x");
+    K.box(g, fx + 0.005, W * 0.28, H * 0.35, 0.003, W * 0.18, H * 0.3, "#1F2B36");
+    K.box(g, fx + 0.006, W * 0.28, H * 0.4, 0.003, W * 0.14, 0.006, "#66BB6A", DW3P_GLOW);
+  }
+  return g;
+}
+// The model of one device. Wall devices face +x with their middle at 0;
+// ceiling devices hang from +0.04 (the ceiling); floor and roof ones start at 0.
+function dw3pModel(K, k, col){
+  const g = new THREE.Group();
+  const wbox = (w, h, dp, c, x0) => K.box(g, (x0 || 0) + dp / 2 - 0.01, 0, -h / 2, dp, w, h, c);   // a box on the wall, its back at -0.01
+  const face = (dp, y, z, w, h, c, o) => K.box(g, dp - 0.01 + 0.002, y, z, 0.004, w, h, c, o);     // a part on the front of a box dp deep
+  const plate = (w, h, c) => wbox(w, h, 0.012, c || DW3P_WH);
+  const rocker = (y, z) => K.box(g, 0.004, y, z - 0.025, 0.008, 0.026, 0.05, "#FAFAF7");
+  const leds = (dp, y0, z, cs) => cs.forEach((c, i) => K.box(g, dp - 0.006, y0 + i * 0.03, z, 0.006, 0.012, 0.012, c, DW3P_GLOW));
+  const panel = (w, h, dp, body, o) => {
+    wbox(w, h, dp, body);
+    face(dp, 0, -h / 2 + 0.008, w - 0.016, h - 0.016, o.door || body);
+    if(o.disp) face(dp + 0.003, 0, h * 0.12, w * 0.55, h * 0.16, "#1F2B36");
+    if(o.disp) face(dp + 0.005, 0, h * 0.17, w * 0.45, 0.008, "#80DEEA", DW3P_GLOW);
+    if(o.leds) leds(dp + 0.006, -w * 0.3, h * 0.34, o.leds);
+    if(o.keys) for(let r = 0; r < 3; r++) for(let c = 0; c < 4; c++) face(dp + 0.004, -w * 0.18 + c * w * 0.12, -h * 0.12 - r * h * 0.08, w * 0.08, h * 0.05, "#C9CED3");
+    if(o.lock) K.cyl(g, dp + 0.004, w * 0.36, 0, 0.01, 0.012, "#B0B6BC", "x");
+  };
+  const ceilDisc = (r, c) => K.cyl(g, 0, 0, 0.028, r, 0.012, c || DW3P_WH);
+  switch(k){
+    // ── ceiling: detectors, speakers, access points, lights ──────────────
+    case "fa_smoke": case "sup_det":
+      ceilDisc(0.062); K.cyl(g, 0, 0, -0.016, 0.05, 0.044, DW3P_WH); K.cyl(g, 0, 0, -0.004, 0.052, 0.014, "#D5D7D3");
+      K.sph(g, 0.036, 0, -0.012, 0.005, k === "sup_det" ? "#E53935" : "#E53935", "", DW3P_GLOW); break;
+    case "fa_heat":
+      ceilDisc(0.062); K.cyl(g, 0, 0, -0.006, 0.048, 0.034, DW3P_WH); K.sph(g, 0, 0, -0.006, 0.02, "#B0BEC5", "lo");
+      K.sph(g, 0.034, 0, -0.004, 0.005, "#E53935", "", DW3P_GLOW); break;
+    case "fa_asd":
+      K.cyl(g, 0, 0, 0.034, 0.022, 0.006, "#E53935"); K.cyl(g, 0, 0, -0.02, 0.01, 0.054, "#E53935"); break;
+    case "ids_pir": case "ids_dual": case "lt_os":
+      ceilDisc(0.052); K.cyl(g, 0, 0, 0.012, 0.045, 0.016, DW3P_WH); K.sph(g, 0, 0, 0.012, k === "lt_os" ? 0.03 : 0.038, "#E8E8E2", "lo");
+      if(k === "ids_dual") K.sph(g, 0.03, 0, 0.008, 0.004, "#43A047", "", DW3P_GLOW); break;
+    case "ids_glass": case "ids_atg":
+      ceilDisc(0.045); K.cyl(g, 0, 0, 0.012, 0.04, 0.016, DW3P_WH); K.cyl(g, 0, 0, 0.008, 0.02, 0.004, "#5A5F66"); break;
+    case "pa_ceil":
+      K.cyl(g, 0, 0, 0.03, 0.115, 0.01, DW3P_WH); K.cyl(g, 0, 0, 0.026, 0.098, 0.004, "#BDBDB8");
+      for(let i = -3; i <= 3; i++) K.box(g, 0, i * 0.024, 0.024, 0.17 - Math.abs(i) * 0.02, 0.006, 0.002, "#9E9E9A"); break;
+    case "net_ap":
+      K.box(g, 0, 0, 0.008, 0.2, 0.2, 0.032, "#F7F7F5"); K.box(g, 0, 0, 0.006, 0.18, 0.18, 0.002, "#ECEDEA");
+      K.sph(g, 0, 0, 0.006, 0.008, "#2196F3", "", DW3P_GLOW); break;
+    case "lt_fit":
+      K.box(g, 0, 0, -0.01, 1.2, 0.08, 0.05, "#ECEDEA"); K.box(g, 0, 0, -0.016, 1.18, 0.06, 0.008, "#FFFDE7", DW3P_GLOW); break;
+    case "lt_pan":
+      K.box(g, 0, 0, 0.012, 0.6, 0.6, 0.028, "#ECEFF1"); K.box(g, 0, 0, 0.008, 0.57, 0.57, 0.004, "#FFFDE7", DW3P_GLOW); break;
+    case "lt_lin":
+      K.box(g, 0, 0, -0.03, 1.5, 0.06, 0.07, "#37474F"); K.box(g, 0, 0, -0.036, 1.48, 0.04, 0.006, "#FFFDE7", DW3P_GLOW); break;
+    case "lt_down":
+      K.cyl(g, 0, 0, 0.032, 0.09, 0.008, DW3P_WH); K.cyl(g, 0, 0, 0.026, 0.07, 0.006, "#FFFDE7", "z", DW3P_GLOW); break;
+    case "lt_em":
+      K.box(g, 0, 0, -0.02, 0.32, 0.12, 0.06, DW3P_WH); K.box(g, 0, 0, -0.024, 0.28, 0.09, 0.004, "#FFFDE7", DW3P_GLOW);
+      K.box(g, 0.13, 0, -0.026, 0.01, 0.01, 0.004, "#43A047", DW3P_GLOW); break;
+    // ── wall: fire alarm, intruder, nurse call, leak ──────────────────────
+    case "fa_panel": panel(0.45, 0.55, 0.13, "#C62828", {door:"#D32F2F", disp:1, leds:["#43A047", "#FBC02D", "#E53935", "#E53935"], keys:1, lock:1}); break;
+    case "ids_panel": panel(0.3, 0.36, 0.09, "#ECEFF1", {door:"#F5F5F2", leds:["#43A047", "#FBC02D"], lock:1}); break;
+    case "acs_ctrl": panel(0.35, 0.4, 0.1, "#CFD4D8", {door:"#DDE1E4", leds:["#43A047", "#1E88E5", "#FBC02D"], lock:1}); break;
+    case "nc_ctrl": panel(0.3, 0.26, 0.08, DW3P_WH, {disp:1, leds:["#43A047", "#E53935"]}); break;
+    case "lk_panel": panel(0.25, 0.3, 0.08, DW3P_WH, {disp:1, leds:["#43A047", "#FBC02D", "#E53935"]}); break;
+    case "bms_ddc": panel(0.4, 0.5, 0.15, "#BFC5CA", {door:"#CDD2D6", leds:["#43A047", "#1E88E5"], lock:1}); break;
+    case "bms_io": panel(0.2, 0.25, 0.07, "#D5DADE", {leds:["#43A047", "#FBC02D"]}); break;
+    case "lt_lcp": panel(0.5, 0.7, 0.15, "#BFC5CA", {door:"#CDD2D6", leds:["#43A047"], lock:1}); break;
+    case "er_spd": panel(0.3, 0.35, 0.12, "#ECEFF1", {leds:["#43A047", "#43A047", "#43A047"], lock:1});
+      for(let i = 0; i < 4; i++) face(0.125, -0.07 + i * 0.045, -0.04, 0.036, 0.09, "#37474F"); break;
+    case "fa_mod": wbox(0.12, 0.12, 0.05, DW3P_WH); face(0.05, 0.03, 0.03, 0.01, 0.01, "#E53935", DW3P_GLOW); break;
+    case "fa_snd":
+      K.cyl(g, 0.025, 0, 0, 0.06, 0.05, "#C62828", "x"); K.cyl(g, 0.052, 0, 0, 0.045, 0.006, "#7F1D1D", "x");
+      K.sph(g, 0.03, 0, 0.065, 0.026, "#FFFFFF", "up", DW3P_GLOW); break;
+    case "ids_siren":
+      wbox(0.22, 0.3, 0.08, DW3P_WH); K.sph(g, 0.04, 0, 0.15, 0.04, "#1E88E5", "up", DW3P_GLOW);
+      for(let i = 0; i < 6; i++) face(0.08, 0, -0.1 + i * 0.03, 0.15, 0.006, "#B0B6BC"); break;
+    case "ids_mag":
+      K.box(g, 0.006, -0.035, -0.006, 0.012, 0.05, 0.012, DW3P_WH); K.box(g, 0.006, 0.035, -0.006, 0.012, 0.05, 0.012, DW3P_WH); break;
+    case "ids_beam":
+      wbox(0.07, 0.25, 0.07, "#263238"); face(0.07, 0, 0.02, 0.05, 0.08, "#4E342E"); face(0.07, 0, -0.08, 0.05, 0.05, "#4E342E"); break;
+    case "ids_panic": case "nc_emg":
+      plate(0.086, 0.086, k === "nc_emg" ? "#ECEFF1" : "#C62828"); K.cyl(g, 0.014, 0, 0, 0.022, 0.012, k === "nc_emg" ? "#C62828" : "#ECEFF1", "x"); break;
+    case "nc_reset":
+      plate(0.086, 0.086); K.cyl(g, 0.014, 0, 0, 0.02, 0.01, "#43A047", "x"); break;
+    case "nc_bed":
+      wbox(0.26, 0.15, 0.04, DW3P_WH); K.cyl(g, 0.034, -0.06, 0, 0.018, 0.01, "#E53935", "x");
+      K.cyl(g, 0.034, 0.03, 0, 0.012, 0.01, "#43A047", "x"); K.rod(g, [0.03, 0.09, -0.04], [0, 0, -1], 0.5, 0.006, "#9E9E9E"); break;
+    case "nc_pull":
+      plate(0.086, 0.086); K.rod(g, [0.014, 0, -0.03], [0, 0, -1], 1.0, 0.003, "#E53935");
+      K.box(g, 0.014, 0, -1.08, 0.01, 0.05, 0.05, "#E53935"); break;
+    case "nc_light":
+      wbox(0.16, 0.08, 0.08, DW3P_WH); ["#E53935", "#FAFAFA", "#43A047"].forEach((c, i) => K.sph(g, 0.08, -0.045 + i * 0.045, 0, 0.02, c, "", DW3P_GLOW)); break;
+    case "nc_desk":
+      wbox(0.3, 0.22, 0.1, "#ECEFF1"); face(0.1, -0.03, -0.02, 0.18, 0.12, "#1F2B36"); face(0.104, -0.03, 0.0, 0.14, 0.006, "#80DEEA", DW3P_GLOW);
+      K.box(g, 0.1, 0.11, -0.07, 0.04, 0.05, 0.16, "#37474F"); break;
+    case "dc_epo":
+      wbox(0.12, 0.16, 0.07, "#FBC02D"); K.cyl(g, 0.08, 0, 0, 0.024, 0.02, "#C62828", "x");
+      K.box(g, 0.075, 0, -0.055, 0.04, 0.09, 0.11, "#E3F2FD", {op:0.35}); break;
+    case "lk_gas": wbox(0.1, 0.14, 0.05, DW3P_WH); for(let i = 0; i < 5; i++) face(0.05, 0, -0.05 + i * 0.016, 0.06, 0.006, "#9AA1A8");
+      face(0.054, 0.03, 0.05, 0.008, 0.008, "#43A047", DW3P_GLOW); break;
+    case "lk_spot": K.cyl(g, 0, 0, 0, 0.038, 0.02, "#ECEFF1"); [-0.02, 0.02].forEach(y => K.cyl(g, 0, y, 0, 0.004, 0.004, "#B08D57")); break;
+    case "lk_sov": case "bms_vlv":
+      K.cyl(g, 0.06, 0, 0, 0.025, 0.36, "#9AA1A8", "y"); K.sph(g, 0.06, 0, 0, 0.042, "#B08D57");
+      K.cyl(g, 0.06, 0, 0.04, 0.012, 0.06, "#9AA1A8"); K.box(g, 0.06, 0, 0.1, 0.1, 0.08, 0.08, k === "lk_sov" ? "#1565C0" : "#37474F"); break;
+    case "lk_bcn": K.cyl(g, 0.04, 0, -0.04, 0.04, 0.03, "#37474F"); K.cyl(g, 0.04, 0, -0.01, 0.034, 0.06, "#FFB300", "z", DW3P_GLOW); break;
+    // ── wall: BMS, earthing, lightning ────────────────────────────────────
+    case "bms_ts": case "bms_hs": case "bms_co2":
+      wbox(0.086, 0.086, 0.026, DW3P_WH); if(k !== "bms_hs") face(0.026, 0, 0.0, 0.05, 0.026, "#1F2B36");
+      for(let i = 0; i < 3; i++) face(0.026, 0, -0.035 + i * 0.008, 0.05, 0.003, "#C9CED3"); break;
+    case "bms_dp": wbox(0.1, 0.12, 0.06, "#ECEFF1"); [-0.025, 0.025].forEach(y => K.cyl(g, 0.03, y, -0.09, 0.005, 0.03, "#90A4AE")); face(0.06, 0, 0.01, 0.06, 0.03, "#1F2B36"); break;
+    case "bms_mtr": wbox(0.1, 0.15, 0.07, "#ECEFF1"); face(0.07, 0, 0.02, 0.07, 0.035, "#1F2B36"); face(0.074, 0, 0.03, 0.05, 0.006, "#80DEEA", DW3P_GLOW); break;
+    case "er_met":
+      [-0.13, 0.13].forEach(y => K.box(g, 0.02, y, -0.02, 0.04, 0.03, 0.04, "#C62828")); K.box(g, 0.05, 0, -0.02, 0.01, 0.34, 0.04, "#B87333");
+      for(let i = 0; i < 6; i++) K.cyl(g, 0.06, -0.1 + i * 0.04, 0, 0.006, 0.02, "#9E9E9E", "x"); break;
+    case "er_tj": wbox(0.1, 0.1, 0.05, "#9E9E9E"); K.box(g, 0.05, 0, -0.01, 0.01, 0.06, 0.02, "#B87333"); break;
+    case "er_bond": K.box(g, 0.01, 0, -0.02, 0.02, 0.05, 0.04, "#B87333"); K.cyl(g, 0.03, 0, 0, 0.006, 0.02, "#9E9E9E", "x"); break;
+    case "er_pit": K.box(g, 0, 0, 0, 0.36, 0.36, 0.04, "#9E9A92"); K.box(g, 0, 0, 0.04, 0.3, 0.3, 0.012, "#455A64"); K.cyl(g, 0, 0, -1.2, 0.008, 1.2, "#B87333"); break;
+    case "lp_rod": K.box(g, 0, 0, 0, 0.12, 0.12, 0.03, "#9E9E9E"); K.cyl(g, 0, 0, 0.03, 0.008, 1.0, "#B87333"); break;
+    case "lp_ese": K.box(g, 0, 0, 0, 0.2, 0.2, 0.04, "#9E9E9E"); K.cyl(g, 0, 0, 0.04, 0.025, 2.0, "#B0B6BC"); K.cyl(g, 0, 0, 2.04, 0.04, 0.22, "#B0B6BC"); K.sph(g, 0, 0, 2.3, 0.02, "#B87333"); break;
+    case "lp_down": K.box(g, 0.004, 0, 0, 0.004, 0.025, 3, "#B87333"); K.box(g, 0.006, 0, 0.5, 0.012, 0.04, 0.03, "#8D6E63"); break;   // tape and a fixing saddle
+    case "lp_cnt": wbox(0.12, 0.15, 0.06, "#ECEFF1"); face(0.06, 0, 0.01, 0.06, 0.03, "#1F2B36"); break;
+    // ── wall: face plates, switches, sockets ──────────────────────────────
+    case "net_dp": case "net_tel": case "tv_out": {
+      plate(0.086, 0.086);
+      const n = k === "net_dp" ? 2 : 1;
+      for(let i = 0; i < n; i++) K.box(g, 0.012, n === 2 ? -0.02 + i * 0.04 : 0, -0.008, 0.002, 0.016, 0.014, k === "tv_out" ? "#B0B6BC" : "#1A1E23");
+      if(k === "tv_out") K.cyl(g, 0.014, 0.022, 0, 0.008, 0.006, "#B0B6BC", "x");
+      break;
+    }
+    case "pw_s1": case "pw_s2": case "pw_sups": {
+      const n = k === "pw_s2" ? 2 : 1, w = n === 2 ? 0.146 : 0.086;
+      plate(w, 0.086, k === "pw_sups" ? "#C62828" : DW3P_WH);
+      for(let i = 0; i < n; i++){ const y = n === 2 ? -0.03 + i * 0.06 : 0;
+        K.cyl(g, 0.013, y, 0, 0.022, 0.004, "#E0E0DA", "x"); [-0.009, 0.009].forEach(dy => K.cyl(g, 0.0152, y + dy, 0, 0.003, 0.002, "#1A1E23", "x")); }
+      break;
+    }
+    case "pw_sind": wbox(0.09, 0.12, 0.08, "#1E88E5"); K.box(g, 0.085, 0, -0.03, 0.02, 0.07, 0.07, "#1565C0"); break;
+    case "pw_fcu": plate(0.086, 0.086); rocker(-0.02, 0.0); K.box(g, 0.014, 0.022, -0.01, 0.008, 0.02, 0.03, "#37474F"); break;
+    case "lt_sw1": case "lt_sw2": case "lt_sw2w": case "lt_dim":
+      plate(0.086, 0.086);
+      if(k === "lt_dim") K.cyl(g, 0.016, 0, 0, 0.016, 0.014, "#ECEDEA", "x");
+      else if(k === "lt_sw1") rocker(0, 0);
+      else { rocker(-0.016, 0); rocker(0.016, 0); }
+      break;
+    case "pw_fb":   // v325: floor box with a lid, hinge and two socket outlets under it
+      K.box(g, 0, 0, -0.08, 0.28, 0.28, 0.08, "#5A6168"); K.box(g, 0, 0, 0, 0.3, 0.3, 0.012, "#8D949B");
+      K.box(g, 0, 0, 0.012, 0.26, 0.26, 0.002, "#6D747B"); K.box(g, -0.128, 0, 0.014, 0.012, 0.22, 0.006, "#4A5057");
+      [-0.06, 0.06].forEach(y => { K.box(g, 0.05, y, 0.0135, 0.07, 0.07, 0.002, "#E9E9E4"); K.cyl(g, 0.05, y, 0.015, 0.018, 0.002, "#2B2F36"); });
+      K.box(g, 0.12, 0, 0.0135, 0.03, 0.06, 0.002, "#3A3F45"); break;
+    case "pw_iso": wbox(0.12, 0.15, 0.1, "#9AA1A8"); face(0.1, 0, -0.04, 0.09, 0.09, "#FBC02D"); K.box(g, 0.1, 0, -0.025, 0.02, 0.025, 0.07, "#C62828"); break;
+    case "pw_ac":
+      wbox(0.9, 0.3, 0.22, DW3P_WH); K.box(g, 0.2, 0, -0.14, 0.02, 0.84, 0.04, "#9AA1A8");
+      K.box(g, 0.211, 0.36, 0.08, 0.004, 0.05, 0.02, "#43A047", DW3P_GLOW); break;
+    case "pw_ev":
+      wbox(0.3, 0.45, 0.15, DW3P_WH); face(0.15, 0, 0.06, 0.16, 0.1, "#1F2B36"); K.box(g, 0.15, 0, 0.15, 0.004, 0.2, 0.012, "#43A047", {glow:1});
+      K.cyl(g, 0.16, 0, -0.12, 0.06, 0.04, "#263238", "x"); break;
+    case "pw_mot":
+      K.box(g, 0, 0, 0, 0.42, 0.28, 0.06, "#37474F"); K.cyl(g, 0, 0, 0.24, 0.17, 0.42, "#1565C0", "x");
+      for(let i = 0; i < 5; i++) K.box(g, -0.02, 0, 0.07 + i * 0.065, 0.36, 0.36, 0.012, "#1565C0");
+      K.box(g, 0, 0.18, 0.3, 0.12, 0.08, 0.1, "#0D47A1"); K.cyl(g, 0.25, 0, 0.24, 0.025, 0.08, "#9AA1A8", "x"); break;
+    // ── lights on the wall and outside ────────────────────────────────────
+    case "lt_exit":
+      wbox(0.36, 0.16, 0.05, DW3P_WH); face(0.05, 0, -0.06, 0.32, 0.12, "#2E7D32", DW3P_GLOW); face(0.054, -0.08, -0.04, 0.05, 0.08, "#FAFAFA"); break;
+    case "lt_flood":
+      K.box(g, 0.03, 0, -0.03, 0.06, 0.04, 0.06, "#455A64"); K.box(g, 0.1, 0, -0.12, 0.08, 0.3, 0.24, "#37474F");
+      K.box(g, 0.142, 0, -0.105, 0.004, 0.26, 0.2, "#FFFDE7", DW3P_GLOW); break;
+    case "lt_post":
+      K.cyl(g, 0, 0, 0, 0.1, 0.8, "#455A64"); K.cyl(g, 0, 0, 0.8, 0.095, 0.1, "#FFFDE7", "z", DW3P_GLOW); K.cyl(g, 0, 0, 0.9, 0.11, 0.03, "#37474F"); break;
+    // ── sound ─────────────────────────────────────────────────────────────
+    case "pa_horn":
+      K.box(g, 0.02, 0, -0.04, 0.04, 0.06, 0.08, "#9AA1A8");
+      [0.035, 0.05, 0.065, 0.08, 0.095, 0.11].forEach((r, i) => K.cyl(g, 0.07 + i * 0.04, 0, 0, r, 0.04, "#ECEFF1", "x")); break;
+    case "pa_wall": wbox(0.18, 0.28, 0.12, "#37474F"); face(0.12, 0, -0.12, 0.16, 0.24, "#263238"); K.cyl(g, 0.115, 0, 0.02, 0.06, 0.006, "#1A1E23", "x"); break;
+    case "pa_mic":
+      wbox(0.2, 0.08, 0.15, "#37474F"); for(let i = 0; i < 6; i++) K.box(g, 0.15, -0.075 + i * 0.03, 0.04, 0.03, 0.02, 0.008, "#C9CED3");
+      K.rod(g, [0.1, 0.05, 0.04], [0.3, 0, 0.95], 0.3, 0.005, "#1A1E23"); K.sph(g, 0.19, 0.05, 0.33, 0.015, "#1A1E23"); break;
+    // ── TV and screens ────────────────────────────────────────────────────
+    case "mon":   // v325: wall monitor with bezel, wall bracket, power LED and a live picture
+      K.box(g, 0.01, 0, -0.3, 0.02, 0.3, 0.2, "#3A3F45"); wbox(1.0, 0.6, 0.05, "#15191E", 0.02);
+      face(0.07, 0, -0.3, 0.95, 0.54, "#0E1013"); face(0.072, 0, -0.3, 0.93, 0.52, "#1E3A5F", DW3P_GLOW);
+      face(0.074, -0.2, -0.2, 0.4, 0.22, "#2E5A88", DW3P_GLOW); face(0.074, 0.22, -0.38, 0.4, 0.2, "#35506E", DW3P_GLOW);
+      K.box(g, 0.072, 0.44, -0.585, 0.006, 0.012, 0.008, "#43A047", DW3P_GLOW); break;
+    case "tv_sat":
+      K.rod(g, [0, 0, 0], [1, 0, 0], 0.35, 0.02, "#9AA1A8"); K.cyl(g, 0.38, 0, 0, 0.32, 0.03, "#F2F2EE", "x");
+      K.rod(g, [0.38, 0, -0.25], [0.8, 0, 0.6], 0.45, 0.008, "#9AA1A8"); K.box(g, 0.74, 0, 0.0, 0.06, 0.05, 0.05, "#37474F"); break;
+    case "tv_ant":
+      K.cyl(g, 0.04, 0, -0.1, 0.02, 1.2, "#9AA1A8"); K.cyl(g, 0.04, 0, 1.0, 0.01, 0.9, "#B0B6BC", "y");
+      for(let i = 0; i < 7; i++) K.cyl(g, 0.04, -0.4 + i * 0.13, 1.0, 0.004, 0.45 - i * 0.03, "#B0B6BC", "x"); break;
+    case "tv_amp": case "tv_spl": case "tv_tap": {
+      const w = k === "tv_amp" ? 0.18 : 0.12, h = k === "tv_amp" ? 0.14 : 0.08;
+      wbox(w, h, 0.04, k === "tv_amp" ? "#455A64" : "#B0B6BC");
+      const n = k === "tv_amp" ? 2 : k === "tv_spl" ? 4 : 3;
+      for(let i = 0; i < n; i++) K.cyl(g, 0.02, -w / 2 + (i + 0.5) * w / n, -h / 2 - 0.02, 0.006, 0.02, "#D4AF37");
+      if(k === "tv_amp") face(0.04, 0, 0.03, 0.01, 0.01, "#43A047", DW3P_GLOW);
+      break;
+    }
+    case "tv_stb":
+      K.box(g, 0.1, 0, -0.08, 0.2, 0.24, 0.01, "#9AA1A8"); K.box(g, 0.1, 0, -0.07, 0.16, 0.2, 0.04, "#1A1E23");
+      K.box(g, 0.181, 0.06, -0.05, 0.004, 0.02, 0.006, "#1E88E5", DW3P_GLOW); break;
+    case "tv_head":
+      if(typeof _dw3MdCab === "function") return _dw3MdCab(K, 0.6, 0.6, 2.0, {dark:true});
+      K.box(g, 0, 0, 0, 0.6, 0.6, 2.0, "#2B3037"); break;
+    // ── networks and FTTH on the wall ─────────────────────────────────────
+    case "net_cab":
+      wbox(0.6, 0.5, 0.45, "#2B3037"); face(0.45, 0, -0.24, 0.56, 0.46, "#30404F", {op:0.4});
+      for(let i = 0; i < 4; i++) K.box(g, 0.25, 0, -0.18 + i * 0.09, 0.3, 0.44, 0.04, "#1A1E23");
+      K.box(g, 0.45, 0.26, -0.05, 0.02, 0.02, 0.1, "#B0B6BC"); break;
+    case "ftth_spl": wbox(0.15, 0.1, 0.04, DW3P_WH); for(let i = 0; i < 4; i++) K.cyl(g, 0.02, -0.05 + i * 0.033, -0.06, 0.003, 0.012, "#43A047"); break;
+    case "ftth_fdb": wbox(0.3, 0.4, 0.1, "#ECEFF1"); face(0.1, 0, -0.18, 0.28, 0.36, "#F5F5F2"); K.box(g, 0.1, 0.12, 0.0, 0.01, 0.02, 0.05, "#90A4AE"); break;
+    case "ftth_fat": wbox(0.25, 0.3, 0.08, "#ECEFF1"); for(let i = 0; i < 8; i++) K.cyl(g, 0.04, -0.1 + i * 0.028, -0.16, 0.006, 0.02, "#1E88E5"); break;
+    case "ftth_clo": K.cyl(g, 0.11, 0, -0.22, 0.1, 0.42, "#263238"); K.cyl(g, 0.11, 0, -0.24, 0.115, 0.03, "#1A1E23"); K.sph(g, 0.11, 0, 0.2, 0.1, "#263238", "up"); break;
+    case "ftth_atb": wbox(0.1, 0.12, 0.03, DW3P_WH); K.box(g, 0.03, 0, -0.02, 0.006, 0.012, 0.012, "#43A047"); break;
+    case "ftth_ont":
+      wbox(0.18, 0.13, 0.035, DW3P_WH); leds(0.04, -0.06, 0.02, ["#43A047", "#43A047", "#1E88E5", "#FBC02D"]);
+      [-0.07, 0.07].forEach(y => K.rod(g, [0.02, y, 0.065], [0, 0, 1], 0.15, 0.006, "#1A1E23")); break;
+    // ── data centre floor ─────────────────────────────────────────────────
+    case "dc_tile":
+      K.box(g, 0, 0, -0.03, 0.6, 0.6, 0.032, "#B7C0C7");
+      for(let i = 0; i < 5; i++) for(let j = 0; j < 5; j++) K.box(g, -0.22 + i * 0.11, -0.22 + j * 0.11, 0.002, 0.08, 0.08, 0.001, "#5A646C");
+      break;
+    case "bms_ws":
+      K.box(g, 0, 0, 0.71, 0.7, 1.2, 0.03, "#C49A6C"); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => K.box(g, a * 0.31, b * 0.56, 0, 0.04, 0.04, 0.71, "#6B7785"));
+      [-0.25, 0.25].forEach(y => { K.box(g, -0.2, y, 0.74, 0.18, 0.18, 0.01, "#37474F"); K.box(g, -0.2, y, 0.75, 0.03, 0.04, 0.18, "#37474F");
+        K.box(g, -0.18, y, 0.9, 0.03, 0.5, 0.3, "#15191E"); K.box(g, -0.162, y, 0.915, 0.004, 0.46, 0.27, "#1E3A5F"); });
+      K.box(g, 0.1, 0, 0.74, 0.16, 0.44, 0.02, "#2B3037"); K.box(g, 0, 0.45, 0, 0.42, 0.2, 0.42, "#2B3037"); break;
+    default: return null;
+  }
+  void col;
+  return g;
+}
+
+// ── Rack-mount devices go into the nearest rack ─────────────────────────────
+const _dw3pSlots = new WeakMap();
+function _dw3pRackFor(it, d){
+  const u = dwUpm(d) || 1, x = Number(it.x) || 0, y = Number(it.y) || 0, reach = 2.5 * u;
+  let best = null, bd = Infinity;
+  (d.items || []).forEach(r => {
+    const K = dwKind(r.k); if(!K || !K.rack || r === it) return;
+    if(typeof dwEnIsBox === "function" && dwEnIsBox(r)) return;
+    const dd = Math.hypot((Number(r.x) || 0) - x, (Number(r.y) || 0) - y);
+    if(dd <= reach && dd < bd){ bd = dd; best = r; }
+  });
+  return best;
+}
+// The highest free run of n U in a rack (its own equipment first).
+function _dw3pFreeU(rack, used, n){
+  const p = rack.p || {}, U = Number(p.u) || 42, busy = new Array(U + 2).fill(false);
+  (p.eq || []).forEach(q => { const u0 = Math.max(1, Number(q.u) || 1), h = Math.max(1, Number(q.h) || 1); for(let i = u0; i < u0 + h && i <= U; i++) busy[i] = true; });
+  (used || []).forEach(i => { if(i >= 1 && i <= U) busy[i] = true; });
+  for(let top = U - 1; top - n + 1 >= 1; top--){          // the top U stays free for cable management
+    let ok = true; for(let i = top - n + 1; i <= top; i++) if(busy[i]){ ok = false; break; }
+    if(ok) return top - n + 1;
+  }
+  return 0;
+}
+function dw3pRackPlace(root, it, d, X, Y, K){
+  const n = DW3P_RACKU[it.k]; if(!n) return false;
+  const rack = _dw3pRackFor(it, d); if(!rack) return false;
+  let m = _dw3pSlots.get(root); if(!m){ m = {}; _dw3pSlots.set(root, m); }
+  const used = m[rack.id] || (m[rack.id] = []);
+  const u0 = _dw3pFreeU(rack, used, n); if(!u0) return false;
+  for(let i = u0; i < u0 + n; i++) used.push(i);
+  const p = rack.p || {}, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000, a = (Number(rack.a) || 0) * Math.PI / 180;
+  const D = Math.max(0.2, Math.min(dp - 0.18, 0.45)), lx = dp / 2 - 0.08 - D / 2, z = 0.1 + 0.08 + (u0 - 1) * 0.0445 + dw3pLift(rack, d);
+  const g = _dw3pRackUnit(K, it.k, D, Math.min(0.44, w - 0.12), n * 0.0445 - 0.002);
+  g.position.set(X(Number(rack.x) || 0) + Math.cos(a) * lx, Y(Number(rack.y) || 0) + Math.sin(a) * lx, z);
+  g.rotation.z = a;
+  root.add(g);
+  return true;
+}
+
+// ── Equipment stands on the raised floor ────────────────────────────────────
+function dw3pLift(it, d){
+  if(!it || !d || DW3P_NOLIFT.test(it.k)) return 0;
+  const rf = dw3pRfAt(d, it.x, it.y);
+  return rf ? (Number(rf.fh) || 600) / 1000 : 0;
+}
+function _dw3pIsFloorItem(it){
+  const K = dwKind(it.k); if(!K) return false;
+  if(K.rack) return !(typeof dwEnIsBox === "function" && dwEnIsBox(it));      // wall and pole boxes stay where they are
+  if(DW3P_FLOOR.has(it.k)) return true;
+  const S = typeof dwMdSize === "function" ? dwMdSize(it) : null;
+  return !!(S && !S.sym && !S.wall);
+}
+
+if(typeof dw3MdItem === "function"){
+  const _dw3pMdItem = dw3MdItem;
+  dw3MdItem = function(root, it, X, Y, mat){
+    const S = typeof _dw3 !== "undefined" ? _dw3 : null, d = S && S.d;
+    if(!d || typeof _dw3MdKit !== "function") return _dw3pMdItem(root, it, X, Y, mat);
+    const K = _dw3MdKit(mat), n0 = root.children.length;
+    if(DW3P_RACKU[it.k] && dw3pRackPlace(root, it, d, X, Y, K)) return true;
+    if(_dw3pMdItem(root, it, X, Y, mat)){
+      const lift = dw3pLift(it, d);
+      if(lift > 0 && root.children.length > n0){
+        const g = root.children[root.children.length - 1];
+        if(g && g.position && g.position.z < 0.02) g.position.z += lift;
+      }
+      return true;
+    }
+    if(!DW3P_KINDS.has(it.k)) return false;
+    const Kd = dwKind(it.k); if(!Kd) return false;
+    const x = Number(it.x) || 0, y = Number(it.y) || 0, ce = dw3pCeil(d, x, y);
+    if(DW3P_RACKU[it.k]){        // no rack near: a unit on a wall shelf
+      const u = _dw3pRackUnit(K, it.k, 0.35, 0.44, DW3P_RACKU[it.k] * 0.0445 - 0.002);
+      K.box(u, -0.02, 0, -0.012, 0.42, 0.48, 0.012, "#9AA1A8");
+      u.position.set(X(x), Y(y), typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.5);
+      u.rotation.z = (Number(it.a) || 0) * Math.PI / 180; root.add(u);
+      return true;
+    }
+    const g = dw3pModel(K, it.k, DW_SYS[Kd.sys] ? DW_SYS[Kd.sys].c : "#90A4AE"); if(!g) return false;
+    let z;
+    if(DW3P_FLOOR.has(it.k)) z = it.k === "lk_spot" || it.k === "er_pit" || it.k === "lt_post" || it.k === "lp_down" ? 0 : dw3pLift(it, d);
+    else if(DW3P_ROOF.has(it.k)) z = (typeof dwhRoofZ === "function" && dwhRoofZ(d, x, y)) || ce;   // v326: on the roof when the room has one
+    else if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)) z = ce - 0.04;
+    else z = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.5;
+    if(it.k === "lp_down"){ const m = g.children[0], h = Math.max(0.5, ce); if(m && m.scale && m.position){ m.scale.z = h / 3; m.position.z = h / 2; } }
+    g.position.set(X(x), Y(y), z); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180;
+    root.add(g);
+    return true;
+  };
+}
+// Cables reach a rack on the raised floor at its top.
+if(typeof _dw3RtEndZ === "function"){
+  const _dw3pEndZ = _dw3RtEndZ;
+  _dw3RtEndZ = function(it, ceilOf){
+    const r = _dw3pEndZ(it, ceilOf);
+    const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null;
+    if(r == null || !d || !_dw3pIsFloorItem(it)) return r;
+    return r + dw3pLift(it, d);
+  };
+}
+
+// ── The raised floor in 3D (called from 33) ─────────────────────────────────
+const DW3P_PED_MAX = 1200;
+function dw3pRaisedFloor(root, z, X, Y, mat, cut){
+  if(typeof THREE === "undefined" || typeof _dw3MdKit !== "function" || typeof _dw3 === "undefined" || !_dw3) return false;
+  const T = THREE, d = _dw3.d, fh = (Number(z.fh) || 600) / 1000, p = z.pts, K = _dw3MdKit(mat);
+  const F = typeof dwMepFloor === "function" ? dwMepFloor(z, d) : null;
+  // the deck, seen through, so the pedestals and what runs below show
+  if(fh <= cut){
+    const sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath();
+    const g = new T.Mesh(new T.ExtrudeGeometry(sh, {depth:0.03, bevelEnabled:false}), mat("#C9D1D6", {transparent:true, opacity:0.5, depthWrite:false}));
+    g.position.z = fh - 0.03; g.renderOrder = 1; root.add(g);
+  }
+  if(!F || F.big) return true;
+  // tile joints on the deck
+  if(fh <= cut && typeof _dwmClip === "function" && T.LineSegments && T.BufferGeometry){
+    const pos = [], zt = fh + 0.002;
+    for(let x = F.ox + Math.ceil((F.b.x0 - F.ox) / F.ts) * F.ts; x < F.b.x1; x += F.ts) _dwmClip(p, true, x, F.b.y0, F.b.y1).forEach(s => pos.push(X(x), Y(s[0]), zt, X(x), Y(s[1]), zt));
+    for(let y = F.oy + Math.ceil((F.b.y0 - F.oy) / F.ts) * F.ts; y < F.b.y1; y += F.ts) _dwmClip(p, false, y, F.b.x0, F.b.x1).forEach(s => pos.push(X(s[0]), Y(y), zt, X(s[1]), Y(y), zt));
+    if(pos.length){
+      const bg = new T.BufferGeometry(); bg.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      root.add(new T.LineSegments(bg, new T.LineBasicMaterial({color:new T.Color("#6E7F8A")})));
+    }
+  }
+  // pedestals where the BOQ counts them (v318: one list, walls included); every second one on a very large floor
+  const nodes = F && Array.isArray(F.nodes) ? F.nodes : [];
+  const step = Math.max(1, Math.ceil(nodes.length / DW3P_PED_MAX)), ph = Math.min(fh, cut) - 0.045;
+  if(ph > 0.02) for(let n = 0; n < nodes.length; n += step){
+    const x = X(nodes[n][0]), y = Y(nodes[n][1]);
+    K.box(root, x, y, 0, 0.1, 0.1, 0.006, "#78909C");
+    K.cyl(root, x, y, 0.006, 0.011, ph - 0.006, "#90A4AE");
+    if(fh <= cut) K.box(root, x, y, fh - 0.045, 0.09, 0.09, 0.012, "#78909C");
+  }
+  return true;
+}
+
+// ── Levels: the 3D height of a run ──────────────────────────────────────────
+if(typeof _dw3RtCabZ === "function"){
+  const _dw3pCabZ = _dw3RtCabZ;
+  _dw3RtCabZ = function(c, T, trays, items, idx, ceilOf){
+    if(dw3pIsUf(c) && _dw3pTyped(c) == null && typeof _dw3 !== "undefined" && _dw3 && _dw3.d){
+      const p = c.pts || [];
+      return dw3pUfZ(_dw3.d, p[0], p[1], !!(T && T.pipe));
+    }
+    return _dw3pCabZ(c, T, trays, items, idx, ceilOf);
+  };
+}
+// The joints where a pipe changes level: [{E, at, dz}]
+function dw3pDrops(c, d){
+  if(typeof dwGpNet !== "function" || !dwGpIsPipe(c)) return [];
+  const N = dwGpNet(d), E2 = N.ends[c.id] || [], out = [];
+  E2.forEach(E => {
+    if(E.kind !== "run" && E.kind !== "end") return;
+    if(E.kind === "end" && !(N.idx[c.id] > N.idx[E.o.id])) return;   // one of the pair counts it
+    const at = E.kind === "run" ? E.at : _dwGpEndPt(E.o, E.oe);
+    const dz = Math.abs(dw3pLvZ(c, d, at[0], at[1]) - dw3pLvZ(E.o, d, at[0], at[1]));
+    if(dz > 0.05) out.push({E, at, dz});
+  });
+  return out;
+}
+// The drop's vertical length goes into the pipe's length (unless a vertical
+// length is typed in, which then wins).
+if(typeof dwCableLen === "function"){
+  const _dw3pLen = dwCableLen;
+  dwCableLen = function(c, d){
+    const L = _dw3pLen(c, d);
+    if(!d || !c || !(DW_CABLES[c.t] || {}).pipe || Number(c.vert) > 0 || (c.pts || []).length < 4) return L;
+    const dr = dw3pDrops(c, d).reduce((a, x) => a + x.dz, 0);
+    if(dr > 0){ L.drop = Math.round(dr * 100) / 100; L.vert += L.drop; L.total = (L.plan + L.vert) * (1 + L.slack / 100); }
+    return L;
+  };
+}
+// An elbow at the foot of each drop.
+if(typeof dwGpFit === "function"){
+  const _dw3pFit = dwGpFit;
+  dwGpFit = function(c, d, put){
+    _dw3pFit(c, d, put);
+    const n = dw3pDrops(c, d).length;
+    if(n) put(`gp90|${dwGpDn(c)}${typeof _dwGpG === "function" ? _dwGpG(c) : ""}`, n);
+  };
+}
+// Plan: dashed under the floor, a riser mark where it changes level.
+if(typeof dwCablePrims === "function"){
+  const _dw3pPrims = dwCablePrims;
+  dwCablePrims = function(c, d, opt){
+    const out = _dw3pPrims(c, d, opt);
+    if(!out.length || !c) return out;
+    if(dw3pIsUf(c) && out[0] && out[0].t === "p") out[0].dash = [2, 1.2];
+    if(d && (DW_CABLES[c.t] || {}).pipe){
+      const R = dwSymR(d), col = (opt && opt.color) || DW_CABLES[c.t].c;
+      dw3pDrops(c, d).forEach(x => {
+        const r = R * 0.3, cx = x.at[0], cy = x.at[1];
+        out.push({t:"c", x:cx, y:cy, r, st:col, lw:0.35});
+        out.push({t:"p", pts:[cx - r * 0.7, cy - r * 0.7, cx + r * 0.7, cy + r * 0.7], z:false, st:col, lw:0.35});
+      });
+    }
+    return out;
+  };
+}
+// 3D: the riser between the two levels.
+if(typeof dw3GpFit === "function"){
+  const _dw3pGpFit = dw3GpFit;
+  dw3GpFit = function(root, X, Y, mat, ceilOf){
+    _dw3pGpFit(root, X, Y, mat, ceilOf);
+    if(typeof _dw3MdKit !== "function" || !_dw3 || !_dw3.d) return;
+    const d = _dw3.d, N = dwGpNet(d), K = _dw3MdKit(mat), cut = typeof dw3CutH === "function" ? dw3CutH() : Infinity;
+    N.pipes.forEach(c => (N.ends[c.id] || []).forEach(E => {
+      if(E.kind !== "run" && E.kind !== "end") return;
+      if(E.kind === "end" && !(N.idx[c.id] > N.idx[E.o.id])) return;
+      const z1 = _dw3GpZ(c, d, ceilOf), z2 = _dw3GpZ(E.o, d, ceilOf), lo = Math.min(z1, z2), hi = Math.min(Math.max(z1, z2), cut);
+      if(!(hi - lo > 0.05)) return;
+      const at = E.kind === "run" ? E.at : _dwGpEndPt(E.o, E.oe), x = X(at[0]), y = Y(at[1]), r = _dw3GpR(c), red = DW_CABLES[c.t].c;
+      K.rod(root, [x, y, lo], [0, 0, 1], hi - lo, r, red);
+      K.sph(root, x, y, lo, r * 1.3, red);
+    }));
+  };
+}
+// Nozzles on a pipe under the floor face up unless set otherwise.
+if(typeof dwGpNozOpts === "function"){
+  const _dw3pNoz = dwGpNozOpts;
+  dwGpNozOpts = function(it){
+    const O = _dw3pNoz(it);
+    if(it && it.p && it.p.or) return O;
+    if(!it || typeof dwGpNet !== "function") return O;
+    // the drawing that holds this nozzle: the one last worked out, the one in 3D, the one open
+    const M = typeof _dwGpMemo !== "undefined" ? _dwGpMemo : null;
+    const ds = [M && M.d, typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null, typeof _dwE !== "undefined" && _dwE ? _dwE.d : null];
+    for(const d of ds){
+      if(!d || !(d.items || []).includes(it)) continue;
+      const N = dwGpNet(d), Z = N && N.noz ? N.noz[it.id] : null;
+      if(Z && Z.it === it && dw3pIsUf(Z.c)) O.or = "up";
+      break;
+    }
+    return O;
+  };
+}
+if(typeof dwGpNozHTML === "function"){
+  const _dw3pNozHTML = dwGpNozHTML;
+  dwGpNozHTML = function(it){ if(_dwE && _dwE.d) dwGpNet(_dwE.d); return _dw3pNozHTML(it); };
+}
+if(typeof dwGsItemBoq === "function"){
+  const _dw3pItemBoq = dwGsItemBoq;
+  dwGsItemBoq = function(it, d, add){ if(it && it.k === "sup_noz" && d && typeof dwGpNet === "function") dwGpNet(d); return _dw3pItemBoq(it, d, add); };
+}
+if(typeof dwGsOnSet === "function"){
+  const _dw3pOnSet = dwGsOnSet;
+  dwGsOnSet = function(f, obj, val){
+    _dw3pOnSet(f, obj, val);
+    // "Pendent" on a pipe under the floor is a choice, not the default: keep it
+    if(f === "p.or" && val === "pd" && obj && obj.k === "sup_noz" && _dwE && _dwE.d){
+      const Z = dwGpNet(_dwE.d).noz[obj.id];
+      if(Z && dw3pIsUf(Z.c)){ obj.p = obj.p || {}; obj.p.or = "pd"; }
+    }
+  };
+}
+
+// ── Editor: level of a run, tools under the floor, raised floor in a gas room
+if(typeof dwRtCableHTML === "function"){
+  const _dw3pCabHTML = dwRtCableHTML;
+  dwRtCableHTML = function(c){
+    const h = _dw3pCabHTML(c), E = _dwE; if(!E || !c) return h;
+    const pipe = !!(DW_CABLES[c.t] || {}).pipe, L = dwCableLen(c, E.d);
+    const note = dw3pIsUf(c) ? (pipe ? "Runs in the floor void, dashed on the plan. Nozzles on it face up unless set otherwise." : "Runs in the floor void, dashed on the plan.")
+      : "Under the ceiling or in its tray, as drawn.";
+    return `<div class="dw-sec"><div class="dw-sh">Level</div><div class="dw-grid2">
+      ${_dwFld("Runs", _dwSel("lv", c.lv || "", [["", "At the ceiling"], ["uf", "Under the raised floor"]], true))}</div>
+      <div class="dw-note">${_dwEsc(note)}${L.drop ? ` Drop between levels: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.drop) : String(L.drop))} m, added to the length, with an elbow at its foot.` : ""}</div></div>` + h;
+  };
+}
+if(typeof dwRtPaletteHTML === "function"){
+  const _dw3pPal = dwRtPaletteHTML;
+  dwRtPaletteHTML = function(sys){
+    const h = _dw3pPal(sys), E = _dwE; if(!h || !E || !E.canEdit) return h;
+    const b = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
+    let add = "";
+    if(sys === "sup") add = b("↧ Drop pipe into the floor void", "dw3pTool('pipe','sup')", "red");
+    if(sys === "dc" && typeof dwCbTypesFor === "function" && dwCbTypesFor("dc", E.d).length) add = b("〰 Cable under the raised floor", "dw3pTool('cable','dc')");
+    return add ? h.replace(/<\/div>$/, add + "</div>") : h;
+  };
+}
+// A tool picked any other way draws at the ceiling.
+if(typeof window.dwSetMode === "function"){
+  const _dw3pSetMode = window.dwSetMode;
+  window.dwSetMode = function(m){ if(_dwE && !_dwE._lvHold) _dwE.rtLv = ""; return _dw3pSetMode.apply(this, arguments); };
+}
+window.dw3pTool = function(kind, sys){
+  const E = _dwE; if(!E || !E.canEdit || typeof window.dwRtTool !== "function") return;
+  E._lvHold = true;
+  try{ window.dwRtTool(kind, sys); } finally { E._lvHold = false; }
+  E.rtLv = "uf";
+  if(typeof toast === "function") toast(kind === "pipe" ? "Draw the drop from the ceiling main into the floor void" : "Drawing under the raised floor");
+};
+if(typeof dwCbOnNew === "function"){
+  const _dw3pOnNew = dwCbOnNew;
+  dwCbOnNew = function(c, d){
+    const r = _dw3pOnNew(c, d);
+    if(_dwE && _dwE.rtLv === "uf" && c) c.lv = "uf";
+    return r;
+  };
+}
+function dw3pRfFor(z, d){
+  const p = z.pts || []; if(p.length < 6) return null;
+  let cx = 0, cy = 0; for(let i = 0; i < p.length; i += 2){ cx += p[i]; cy += p[i + 1]; } cx /= p.length / 2; cy /= p.length / 2;
+  return dw3pRfAt(d, cx, cy);
+}
+if(typeof dwGsZoneHTML === "function"){
+  const _dw3pGsZone = dwGsZoneHTML;
+  dwGsZoneHTML = function(z){
+    const h = _dw3pGsZone(z), E = _dwE;
+    if(!E || !z || z.t !== "gas") return h;
+    const rf = dw3pRfFor(z, E.d);
+    const body = rf ? `<div class="dw-note">✓ Raised floor drawn, ${_dwEsc(String(rf.fh || 600))} mm high, ${_dwEsc(String(rf.ts || 600))} mm tiles. Racks and cooling stand on it in 3D.</div>`
+      : `<div class="dw-note">No raised floor is drawn in this room. Add one to see the tiles, pedestals and floor void in 3D and to run pipes and cables under it.</div>
+         ${E.canEdit ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dw3pAddRf(${jsArg(z.id)})">▦ Add raised floor</button></div>` : ""}`;
+    return h + `<div class="dw-sec"><div class="dw-sh">Raised floor</div>${body}</div>`;
+  };
+}
+window.dw3pAddRf = function(zid){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const z = (E.d.zones || []).find(x => x.id === zid && x.t === "gas"); if(!z || (z.pts || []).length < 6) return;
+  if(dw3pRfFor(z, E.d)) return toast("This room already has a raised floor");
+  dwEdBegin();
+  const fh = Number(z.rf) > 0 ? Math.round(Number(z.rf) * 1000) : 600;
+  const nz = {id:dwId("z"), t:"rf", pts:z.pts.slice(), ts:600, fh, lb:""};
+  E.d.zones.push(nz);
+  E.sel = {t:"zone", id:nz.id};
+  dwEdChanged(); dwEdPanel();
+  if(typeof saveToast === "function") saveToast("Raised floor added ✓");
+};
+
+// ── v319: a door set fitted to its door ─────────────────────────────────────
+// The 3D view puts each part of a door set where an installer would fit it on
+// the real door: the entry reader on the outside face beside the lock side of
+// the frame, the exit reader or exit button inside, the break glass beside it,
+// the maglock and the door contact at the head of the frame. Heights are to
+// the centre of each device. Outside is the side the leaf does not swing to.
+const DW_DOOR_FIT = {rdr:1.1, rex:1.1, bg:1.2, jamb:0.15, step:0.15};
+const _DW3P_DH = {acs_reader:0.12, acs_bio:0.17, acs_rex:0.086, acs_bg:0.086, acs_lock:0.03, acs_dc:0.08};
+const _DW3P_DD = {acs_reader:0.02, acs_bio:0.04, acs_rex:0.02, acs_bg:0.03, acs_lock:0.04, acs_dc:0.012};
+// The door a set belongs to: the one it is linked to, else the nearest free
+// door within 1 m of it.
+function dwDoorSetHost(it, d){
+  if(!it || !d || typeof dwArchModel !== "function" || !dwUpm(d) || !(d.opens || []).length) return null;
+  const m = dwArchModel(d), u = dwUpm(d), p = it.p || {};
+  if(p.host){ const oi = m.O.get(p.host); if(oi && oi.o.k !== "win") return oi; }
+  let best = null, bd = 1.0 * u;
+  for(const oi of m.O.values()){
+    if(oi.o.k === "win" || (oi.o.acs && oi.o.acs !== it.id)) continue;
+    const c = _dwaPt(oi.r, (oi.s0 + oi.s1) / 2, (oi.r.L - oi.r.R) / 2), dd = Math.hypot(c[0] - it.x, c[1] - it.y);
+    if(dd <= bd){ bd = dd; best = oi; }
+  }
+  return best;
+}
+// Every part of a set in world terms: {k, x, y (drawing units), z (m, the
+// model's top), rot (radians, the way its face looks)}.
+function dwDoorSetFit(it, d){
+  const u = dwUpm(d); if(!u || !it) return null;
+  const o = dwDoorOpts(it), oi = dwDoorSetHost(it, d);
+  let r, s0, s1, sw, hg, st, ht;
+  if(oi){ r = oi.r; s0 = oi.s0; s1 = oi.s1; sw = Number(oi.o.sw) === -1 ? -1 : 1; hg = oi.o.hg; st = oi.o.st || "single"; ht = Number(oi.o.ht) > 0 ? Number(oi.o.ht) : 2.1; }
+  else {
+    // no door drawn: a 0.9 m door in a 0.2 m wall, centred on the set
+    const a = (Number(it.a) || 0) * Math.PI / 180, out = [Math.cos(a), Math.sin(a)], nrm = [-out[0], -out[1]], dir = [nrm[1], -nrm[0]];
+    const W = 0.9 * u, h = 0.1 * u;
+    r = {w:{a:[it.x - dir[0] * W / 2, it.y - dir[1] * W / 2]}, dir, nrm, L:h, R:h};
+    s0 = 0; s1 = W; sw = 1; hg = ""; st = "single"; ht = 2.1;
+  }
+  // the lock side: opposite the hinges of a single leaf
+  const latchHi = st === "single" ? hg !== "b" : true, jt = latchHi ? s1 : s0, away = latchHi ? 1 : -1;
+  const vOut = sw > 0 ? -r.R : r.L, vIn = sw > 0 ? r.L : -r.R, nOut = sw > 0 ? -1 : 1;   // along r.nrm
+  const ang = k => Math.atan2(r.nrm[1] * k, r.nrm[0] * k);
+  const rdr = o.bio ? "acs_bio" : "acs_reader", parts = [];
+  const put = (k, t, side, zc) => {
+    const n = side === "out" ? nOut : -nOut, v = (side === "out" ? vOut : vIn) + n * (_DW3P_DD[k] || 0.02) / 2 * u, P = _dwaPt(r, t, v);
+    parts.push({k, x:P[0], y:P[1], z:zc + (_DW3P_DH[k] || 0.1) / 2, rot:ang(n), side});
+  };
+  const along = m => jt + away * m * u;
+  if(o.rOut) put(rdr, along(DW_DOOR_FIT.jamb), "out", DW_DOOR_FIT.rdr);
+  let slot = DW_DOOR_FIT.jamb;
+  if(o.rIn){ put(rdr, along(slot), "in", DW_DOOR_FIT.rdr); slot += DW_DOOR_FIT.step; }
+  if(o.rex){ put("acs_rex", along(slot), "in", DW_DOOR_FIT.rex); slot += DW_DOOR_FIT.step; }
+  if(o.bg) put("acs_bg", along(slot), "in", DW_DOOR_FIT.bg);
+  // the maglock on the inside face at the head, its armature on the leaf's lock side
+  if(o.lock){
+    const k = "acs_lock", n = -nOut, v = vIn + n * (_DW3P_DD[k] / 2) * u, P = _dwaPt(r, jt - away * 0.15 * u, v);
+    parts.push({k, x:P[0], y:P[1], z:ht - 0.02, rot:ang(n), side:"in", along:Math.atan2(r.dir[1], r.dir[0])});
+  }
+  // the door contact in the head of the frame, near the lock side
+  if(o.dc){
+    const k = "acs_dc", P = _dwaPt(r, jt - away * 0.08 * u, (vIn + vOut) / 2 + (vIn - vOut) * 0.3);
+    parts.push({k, x:P[0], y:P[1], z:ht, rot:ang(-nOut), side:"head"});
+  }
+  return {parts, host:oi ? oi.o.id : "", ht};
+}
+// A door set placed by hand near a door joins it (within 1 m).
+function dwDoorSetLinkNear(it, d){
+  if(!it || !d || it.p && it.p.host) return null;
+  const oi = dwDoorSetHost(it, d);
+  if(!oi || oi.o.acs) return null;
+  it.p = it.p || {}; it.p.host = oi.o.id; oi.o.acs = it.id;
+  if(typeof dwArchSync === "function") dwArchSync(d);
+  return oi.o;
+}
+window.dwDoorSetToNearest = function(){
+  const E = _dwE; if(!E || !E.canEdit || !E.sel || E.sel.t !== "item") return;
+  const it = E.d.items.find(x => x.id === E.sel.id); if(!it) return;
+  const oi = dwDoorSetHost(it, E.d);
+  if(!oi || oi.o.acs){ toast("No free door within 1 m — move the set next to a door first"); return; }
+  dwEdBegin();
+  const o = dwDoorSetLinkNear(it, E.d);
+  dwEdChanged(); dwEdPanel();
+  if(o) saveToast(`On ${o.tag || "the door"} ✓`);
+};
+// In a door set's panel: where it sits.
+function dw3pDoorSetHTML(it){
+  const E = _dwE, K = it && dwKind(it.k);
+  if(!E || !K || !K.door || !dwUpm(E.d)) return "";
+  const p = it.p || {}, host = p.host && (E.d.opens || []).find(o => o.id === p.host);
+  if(host) return `<div class="dw-sec"><div class="dw-sh">Door</div><div class="dw-note">Fitted on <b>${_dwEsc(host.tag || "the door")}</b>: entry reader outside on the lock side at 1.1 m, exit devices inside, maglock and contact at the head. It follows the door if the door moves.</div></div>`;
+  const near = dwDoorSetHost(it, E.d);
+  return `<div class="dw-sec"><div class="dw-sh">Door</div><div class="dw-note">${near && !near.o.acs ? `Shown on ${_dwEsc(near.o.tag || "the nearest door")} in 3D.` : "No door drawn here: 3D shows a 0.9 m door around the set."}</div>
+    ${E.canEdit && near && !near.o.acs ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDoorSetToNearest()">Put on ${_dwEsc(near.o.tag || "the nearest door")}</button></div>` : ""}</div>`;
+}
+
+// ── v319: wall colours ──────────────────────────────────────────────────────
+// A colour for each wall, or one for every wall of a type in this drawing.
+// Seen in 3D and in the 3D export; the 2D plan keeps the standard hatch.
+const DW_WALL_COL = {
+  "9010":["RAL 9010 pure white", "#F1ECE1"],
+  "9016":["RAL 9016 traffic white", "#F1F0EA"],
+  "7035":["RAL 7035 light grey", "#CBD0CC"],
+  "1015":["RAL 1015 light ivory (beige)", "#E6D2B5"],
+  "1013":["RAL 1013 oyster white", "#E3D9C6"],
+  "conc":["Fair-faced concrete grey", "#A8A9A4"],
+  "brick":["Red brick", "#A9573F"],
+  "block":["Block, unpainted", "#BDB8AE"],
+  "7016":["RAL 7016 anthracite grey", "#383E42"]};
+function _dwWallColHex(v){
+  if(DW_WALL_COL[v]) return DW_WALL_COL[v][1];
+  return _dw3pHex(v);
+}
+// The colour a wall shows in 3D: its own, else its type's in this drawing,
+// else the standard one.
+function dwWallCol(w, d){
+  const ty = w && (w.ty || "int"), base = (DW_WALL[ty] || DW_WALL.int).c3 || "#F4F1EB";
+  if(!w || ty === "glass" || ty === "sep") return base;
+  return _dwWallColHex(w.col) || _dwWallColHex(d && d.wcol && d.wcol[ty]) || base;
+}
+function _dwWallColName(v){ return DW_WALL_COL[v] ? DW_WALL_COL[v][0] : _dw3pHex(v) ? "colour " + _dw3pHex(v).toUpperCase() : ""; }
+function dwWallColHTML(w){
+  const E = _dwE; if(!E || !w) return "";
+  const d = E.d, ty = w.ty || "int", ed = E.canEdit, own = w.col ? (DW_WALL_COL[w.col] ? w.col : "custom") : "";
+  const tdef = d.wcol && d.wcol[ty], tlb = (DW_WALL[ty] || DW_WALL.int).lb.toLowerCase();
+  const stdName = tdef ? _dwWallColName(tdef) + ` (all ${tlb}s)` : "standard";
+  const opts = [["", `As the others (${stdName})`]].concat(Object.keys(DW_WALL_COL).map(k => [k, DW_WALL_COL[k][0]]), [["custom", "Other colour…"]]);
+  const sel = `<select aria-label="Wall colour" ${ed ? `onchange="dwWallColSet(this.value)"` : "disabled"}>${opts.map(x => `<option value="${x[0]}" ${x[0] === own ? "selected" : ""}>${_dwEsc(x[1])}</option>`).join("")}</select>`;
+  const pick = own === "custom" ? `<input type="color" aria-label="Wall colour" value="${_dwEsc(_dw3pHex(w.col) || "#E6D2B5")}" ${ed ? `onchange="dwWallColSet(this.value)"` : "disabled"}>` : "";
+  const sw = `<span style="display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid #9AA1A8;vertical-align:-2px;background:${dwWallCol(w, d)}"></span>`;
+  return `<div class="dw-sec"><div class="dw-sh">Colour ${sw}</div><div class="dw-grid2">${_dwFld("This wall", sel)}${pick ? _dwFld("Pick", pick) : ""}</div>
+    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwWallColAll()">Use for all ${_dwEsc(tlb)}s</button>${tdef ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwWallColAll(1)">Standard for all ${_dwEsc(tlb)}s</button>` : ""}</div>` : ""}
+    <div class="dw-note">Seen in 3D and the 3D export. The plan keeps the standard wall hatch.</div></div>`;
+}
+window.dwWallColSet = function(v){
+  const E = _dwE, w = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !w || !E.sel || E.sel.t !== "wall") return;
+  const s = String(v || "");
+  if(s !== "" && s !== "custom" && !DW_WALL_COL[s] && !_dw3pHex(s)) return;
+  dwEdBegin();
+  if(s === "") delete w.col;
+  else if(s === "custom") w.col = _dwWallColHex(w.col) || "#E6D2B5";      // the picker starts on the colour it had
+  else w.col = s;
+  dwEdChanged(); dwEdPanel();
+};
+// The selected wall's colour for every wall of its type (or back to standard).
+window.dwWallColAll = function(clear){
+  const E = _dwE, w = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !w || !E.sel || E.sel.t !== "wall") return;
+  const d = E.d, ty = w.ty || "int";
+  if(ty === "glass" || ty === "sep") return;
+  dwEdBegin();
+  d.wcol = d.wcol || {};
+  if(clear){ delete d.wcol[ty]; }
+  else { const c = w.col || (d.wcol[ty]) || ""; if(c) d.wcol[ty] = c; else delete d.wcol[ty]; }
+  (d.walls || []).forEach(x => { if((x.ty || "int") === ty) delete x.col; });
+  if(!Object.keys(d.wcol).length) delete d.wcol;
+  dwEdChanged(); dwEdPanel();
+  if(typeof saveToast === "function") saveToast(clear ? "Standard colour for all of them ✓" : "Same colour for all of them ✓");
+};
+
+// The last function of this file: APP_PARTS waits for it.
+
+// ── v320: doors open or closed in 3D ────────────────────────────────────────
+// o.op: this door's angle (0 closed … 90 fully open); d.dop: the drawing's
+// angle for every door that has none of its own. Neither set = 90°, as before.
+// Someone who may not edit the drawing can still turn the doors in the 3D
+// view (S.opt.dop); that stays in the view and is not saved.
+function _dwDoorAngN(v){ if(v === "" || v == null) return null; const n = Number(v); return isFinite(n) ? Math.max(0, Math.min(90, Math.round(n))) : null; }
+function dwDoorAngAll(d){
+  const S = typeof _dw3 !== "undefined" ? _dw3 : null;
+  if(S && S.d === d && S.opt && _dwDoorAngN(S.opt.dop) != null) return _dwDoorAngN(S.opt.dop);
+  const v = _dwDoorAngN(d && d.dop); return v != null ? v : 90;
+}
+function dwDoorOpenAng(o, d){ const v = _dwDoorAngN(o && o.op); return v != null ? v : dwDoorAngAll(d); }
+function _dw3pHasLeaves(d){ return (d.opens || []).some(o => o.k !== "win" && (o.st || "single") !== "open" && o.st !== "slide"); }
+function dw3pDoorBarHTML(S){
+  if(!S || !S.d || !_dw3pHasLeaves(S.d)) return "";
+  const a = dwDoorAngAll(S.d);
+  return `<button type="button" class="${a > 0 ? "on" : ""}" onclick="dw3dDoorToggle()" aria-label="Open or close the doors">🚪 ${a > 0 ? "Doors open " + a + "°" : "Doors closed"}</button><input type="range" class="dw3-cut" min="0" max="90" step="5" value="${a}" aria-label="Door opening angle" onchange="dw3dDoorAng(this.value)">`;
+}
+window.dw3dDoorAng = function(v){
+  const S = typeof _dw3 !== "undefined" ? _dw3 : null; if(!S || !S.d) return;
+  const n = _dwDoorAngN(v); if(n == null) return;
+  const E = S.E;
+  if(E && E.canEdit && E.d === S.d){
+    dwEdBegin();
+    if(n === 90) delete S.d.dop; else S.d.dop = n;
+    if(S.opt) delete S.opt.dop;
+    dwEdChanged();
+  } else S.opt.dop = n;
+  if(n > 0) S.lastDop = n;
+  _dw3Bar(); _dw3Build(); _dw3Need();
+};
+window.dw3dDoorToggle = function(){
+  const S = typeof _dw3 !== "undefined" ? _dw3 : null; if(!S || !S.d) return;
+  const a = dwDoorAngAll(S.d);
+  if(a > 0){ S.lastDop = a; window.dw3dDoorAng(0); }
+  else window.dw3dDoorAng(S.lastDop > 0 ? S.lastDop : 90);
+};
+const DW_DOOR_OP = [["", "As the drawing"], ["0", "Closed"], ["15", "15°"], ["30", "30°"], ["45", "45°"], ["60", "60°"], ["75", "75°"], ["90", "Fully open (90°)"]];
+function dw3pDoorOpHTML(o){
+  const E = _dwE; if(!E || !o || o.k === "win" || (o.st || "single") === "open" || o.st === "slide") return "";
+  const own = _dwDoorAngN(o.op), ed = E.canEdit, all = dwDoorAngAll(E.d);
+  const opts = DW_DOOR_OP.slice(); if(own != null && !opts.some(x => x[0] === String(own))) opts.push([String(own), own + "°"]);
+  const sel = `<select aria-label="Door open in 3D" ${ed ? `onchange="dw3pDoorOp(this.value)"` : "disabled"}>${opts.map(x => `<option value="${x[0]}" ${x[0] === (own == null ? "" : String(own)) ? "selected" : ""}>${_dwEsc(x[0] === "" ? x[1] + " (" + (all > 0 ? all + "°" : "closed") + ")" : x[1])}</option>`).join("")}</select>`;
+  return `<div class="dw-sec"><div class="dw-sh">Open in 3D</div>${_dwFld("Leaf", sel)}<div class="dw-note">How far the leaf stands open in the 3D view and its pictures and PDF sheets. The plan always shows the full swing.</div></div>`;
+}
+window.dw3pDoorOp = function(v){
+  const E = _dwE, o = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+  if(!E || !E.canEdit || !o || !E.sel || E.sel.t !== "open" || o.k === "win") return;
+  const n = _dwDoorAngN(v);
+  if(v !== "" && n == null) return;
+  dwEdBegin();
+  if(n == null) delete o.op; else o.op = n;
+  dwEdChanged(); dwEdPanel();
+};
+
+function _dw3pReady(){ return true; }
+Object.assign(window, {dw3pDoorCol:window.dw3pDoorCol, dw3pTool:window.dw3pTool, dw3pAddRf:window.dw3pAddRf, dwWallColSet:window.dwWallColSet, dwWallColAll:window.dwWallColAll, dwDoorSetToNearest:window.dwDoorSetToNearest, dw3dDoorAng:window.dw3dDoorAng, dw3dDoorToggle:window.dw3dDoorToggle, dw3pDoorOp:window.dw3pDoorOp});

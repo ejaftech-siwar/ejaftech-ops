@@ -1,2 +1,1946 @@
-/*! Girêk v336 · 35-dwg-cad.js · src sha256:fdbf64b7ee6ac895 · built by build-min.js from ../35-dwg-cad.js — edit that file, then rebuild */
-function _dwCadCore(t,e){var n=(e=e||{}).maxEnts||6e5,a=t;if("string"!=typeof t){for(var d=new Uint8Array(t),o="",r=0;r<Math.min(22,d.length);r++)o+=String.fromCharCode(d[r]);if(0===o.indexOf("AutoCAD Binary DXF"))return{ok:!1,err:"binary"};var s=(a=new TextDecoder("utf-8").decode(d)).slice(0,4e4),c=/\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d+)/.exec(s),l=/\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/i.exec(s);if(c&&c[1]<"AC1021"&&l)try{a=new TextDecoder("windows-"+l[1]).decode(d)}catch(A){}d=null}var i=a.split(/\r\n|\n|\r/);a=null;var w,u=i.length>>1,f=new Int32Array(u),p=new Array(u),h=0;for(w=0;w+1<i.length;w+=2){var g=parseInt(i[w],10);if(g!=g)return{ok:!1,err:"notdxf"};f[h]=g,p[h]=i[w+1],h++}if(i=null,(u=h)<4)return{ok:!1,err:"notdxf"};function vt(t){return p[t].trim()}function fl(t){var e=parseFloat(p[t]);return e==e?e:0}function it(t){return parseInt(p[t],10)||0}for(var b={ins:0,ver:"",cp:""},y=[],C={},v={},E={},m={},k=-1,_=-1,x=0;x<u;)if(0===f[x]&&"SECTION"===vt(x)&&x+1<u&&2===f[x+1]){for(var M=vt(x+1),S=x+2,A=S;A<u&&(0!==f[A]||"ENDSEC"!==vt(A));)A++;"HEADER"===M?readHeader(S,A):"TABLES"===M?readTables(S,A):"BLOCKS"===M?readBlocks(S,A):"ENTITIES"===M&&(k=S,_=A),x=A+1}else x++;if(k<0)return{ok:!1,err:"noentities"};function readHeader(t,e){for(var n="",a=t;a<e;a++)9!==f[a]?"$INSUNITS"===n&&70===f[a]?b.ins=it(a):"$ACADVER"===n&&1===f[a]?b.ver=vt(a):"$DWGCODEPAGE"===n&&3===f[a]?b.cp=vt(a):"$LTSCALE"===n&&40===f[a]&&(b.lts=fl(a)):n=vt(a)}function readTables(t,e){for(var n=t;n<e;n++)if(0===f[n]){var a=vt(n);if("LAYER"===a||"LTYPE"===a||"STYLE"===a){for(var d=n+1,o={},r=[];d<e&&0!==f[d];d++){var s=f[d];49===s?r.push(fl(d)):void 0===o[s]&&(o[s]=p[d])}var c=void 0!==o[2]?String(o[2]).trim():null;if(null!==c&&""!==c)if("LAYER"===a){var l=parseInt(o[62],10);l!=l&&(l=7);var i=parseInt(o[70],10)||0;void 0===C[c]&&(C[c]=y.length,y.push({n:c,c:Math.abs(l)||7,on:l>=0&&!(1&i),lock:!!(4&i),lt:void 0!==o[6]?String(o[6]).trim():"",tc:void 0!==o[420]&&parseInt(o[420],10)||0}))}else"LTYPE"===a?/^(BYLAYER|BYBLOCK|CONTINUOUS)$/i.test(c)||(v[c]={d:void 0!==o[3]?String(o[3]):"",p:r.slice(0,12)}):"STYLE"===a&&(E[c]={f:void 0!==o[3]?String(o[3]).trim():"",w:parseFloat(o[41])||1});n=d-1}}}function readBlocks(t,e){for(var n=t;n<e;)if(0===f[n]&&"BLOCK"===vt(n)){for(var a="",d=0,o=0,r=0,s=n+1;s<e&&0!==f[s];s++)2===f[s]?a=vt(s):10===f[s]?d=fl(s):20===f[s]?o=fl(s):70===f[s]&&(r=it(s));for(var c=s;c<e&&(0!==f[c]||"ENDBLK"!==vt(c));)c++;a&&!/^\*(MODEL|PAPER)_SPACE/i.test(a)&&(m[a]={bx:d,by:o,f:r,s,e:c}),n=c+1}else n++}function recs(t,e){for(var n=[],a=t;a<e;)if(0===f[a]){for(var d=vt(a),o=a+1,r=o;r<e&&0!==f[r];)r++;var s={t:d,a:o,b:r};if(a=r,"POLYLINE"===d||"INSERT"===d&&follows(o,r))for(s.ch=[];a<e&&0===f[a];){var c=vt(a);if("SEQEND"===c){for(var l=a+1;l<e&&0!==f[l];)l++;a=l;break}if("VERTEX"!==c&&"ATTRIB"!==c)break;for(var i=a+1,w=i;w<e&&0!==f[w];)w++;s.ch.push({t:c,a:i,b:w}),a=w}n.push(s)}else a++;return n}function follows(t,e){for(var n=t;n<e;n++)if(66===f[n])return 1===parseInt(p[n],10);return!1}function gv(t,e){for(var n=t.a;n<t.b;n++)if(f[n]===e)return p[n];return null}function gn(t,e,n){var a=gv(t,e);if(null===a)return n;var d=parseFloat(a);return d==d?d:n}function gs(t,e,n){var a=gv(t,e);return null===a?n:a}var $=0,D=!1,O={},L=0,I={};function useLayer(t){void 0===C[t]&&(C[t]=y.length,y.push({n:t,c:7,on:!0,lock:!1,lt:"",tc:0})),I[t]=1}function common(t,e){var n={t:e},a=gv(t,5);n.id=null!==a&&String(a).trim()?String(a).trim():"e"+ ++L;var d=gs(t,8,"0").trim()||"0";n.l=d,useLayer(d);var o=gv(t,62);if(null!==o){var r=parseInt(o,10);256!==r&&r==r&&(n.c=r)}var s=gv(t,420);if(null!==s){var c=parseInt(s,10);c==c&&(n.tc=c)}var l=gv(t,6);null!==l&&String(l).trim()&&!/^BYLAYER$/i.test(String(l).trim())&&(n.lt=String(l).trim());var i=gv(t,370);if(null!==i){var w=parseInt(i,10);w>=0&&(n.lw=w)}var u=gv(t,48);if(null!==u){var f=parseFloat(u);f>0&&1!==f&&(n.ls=f)}return n}function neg(t){return gn(t,230,1)<0}function raw(t){for(var e=[],n=[],a=t.a;a<t.b;a++)e.push(f[a]),n.push(p[a]);return(t.ch||[]).forEach(function(t){e.push(0),n.push(t.t);for(var a=t.a;a<t.b;a++)e.push(f[a]),n.push(p[a])}),{g:e,v:n}}function textOf(t,e,n){var a=gn(t,10,0),d=gn(t,20,0),o=0|gn(t,72,0),r=0|gn(t,n?74:73,0),s=neg(t);e.x=s?-a:a,e.y=d,e.h=gn(t,40,0),e.s=gs(t,1,"");var c=gn(t,50,0);e.r=s?180-c:c,o&&(e.al=o),r&&(e.va=r);var l=gv(t,11),i=gv(t,21);(o||r)&&null!==l&&null!==i&&(e.ax=s?-parseFloat(l):parseFloat(l),e.ay=parseFloat(i));var w=gn(t,41,1);1!==w&&w>0&&(e.wf=w);var u=gn(t,51,0);u&&(e.ob=u);var f=gv(t,7);null!==f&&String(f).trim()&&(e.st=String(f).trim());var p=0|gn(t,71,0);return p&&!n&&(e.gf=p),e}function ent(t){var e,n=t.t;switch(n){case"LINE":(e=common(t,"L")).p=[gn(t,10,0),gn(t,20,0),gn(t,11,0),gn(t,21,0)];break;case"LWPOLYLINE":e=common(t,"P");for(var a=[],d=[],o=!1,r=-1,s=neg(t),c=t.a;c<t.b;c++){var l=f[c];if(10===l)a.push(s?-fl(c):fl(c),0),d.push(0),r=d.length-1;else if(20===l&&r>=0)a[2*r+1]=fl(c);else if(42===l&&r>=0){var i=fl(c);d[r]=s?-i:i,i&&(o=!0)}}if(a.length<4)return null;e.v=a,o&&(e.b=d),1&gn(t,70,0)&&(e.z=1);var w=gn(t,43,0);w>0&&(e.w=w);break;case"POLYLINE":var u=0|gn(t,70,0);if(16&u||64&u)return O["3D mesh"]=(O["3D mesh"]||0)+1,null;e=common(t,"P");var h=[],g=[],b=!1,y=!(8&u)&&neg(t);if((t.ch||[]).forEach(function(t){if("VERTEX"===t.t&&!(16&gn(t,70,0))){var e=gn(t,42,0);h.push(y?-gn(t,10,0):gn(t,10,0),gn(t,20,0)),g.push(y?-e:e),e&&(b=!0)}}),h.length<4)return null;e.v=h,b&&(e.b=g),1&u&&(e.z=1);var C=gn(t,40,0);C>0&&C===gn(t,41,0)&&(e.w=C);break;case"CIRCLE":if((e=common(t,"C")).x=neg(t)?-gn(t,10,0):gn(t,10,0),e.y=gn(t,20,0),e.r=gn(t,40,0),!(e.r>0))return null;break;case"ARC":e=common(t,"A");var v=gn(t,50,0),E=gn(t,51,360);if(neg(t)?(e.x=-gn(t,10,0),e.a0=180-E,e.a1=180-v):(e.x=gn(t,10,0),e.a0=v,e.a1=E),e.y=gn(t,20,0),e.r=gn(t,40,0),!(e.r>0))return null;break;case"ELLIPSE":(e=common(t,"E")).x=gn(t,10,0),e.y=gn(t,20,0),e.mx=gn(t,11,1),e.my=gn(t,21,0),e.ra=gn(t,40,1);var m=gn(t,41,0),k=gn(t,42,2*Math.PI);neg(t)?(e.t0=-k,e.t1=-m):(e.t0=m,e.t1=k);break;case"SPLINE":e=common(t,"S");for(var _=[],x=[],M=[],S=[],A=0,$=0,D=t.a;D<t.b;D++){var L=f[D];40===L?_.push(fl(D)):41===L?M.push(fl(D)):10===L?A=fl(D):20===L?x.push(A,fl(D)):11===L?$=fl(D):21===L&&S.push($,fl(D))}e.dg=0|gn(t,71,3),e.kn=_,e.cp=x,M.length&&(e.wt=M),S.length&&(e.fp=S);var I=0|gn(t,70,0);if(I&&(e.f=I),x.length<4&&S.length<4)return null;break;case"TEXT":if(e=textOf(t,common(t,"T"),!1),!(String(e.s).trim()&&e.h>0))return null;break;case"MTEXT":e=common(t,"M");for(var R=[],N="",B=t.a;B<t.b;B++)3===f[B]?R.push(p[B]):1===f[B]&&(N=p[B]);e.s=R.join("")+N,e.x=gn(t,10,0),e.y=gn(t,20,0),e.h=gn(t,40,0);var H=gn(t,50,0),j=gv(t,11),K=gv(t,21);null!==j&&null!==K&&(parseFloat(j)||parseFloat(K))&&(H=180*Math.atan2(parseFloat(K),parseFloat(j))/Math.PI),e.r=H,e.at=0|gn(t,71,1);var F=gn(t,41,0);F>0&&(e.wd=F);var X=gn(t,44,0);X>0&&1!==X&&(e.lsf=X);var W=gv(t,7);if(null!==W&&String(W).trim()&&(e.st=String(W).trim()),!(String(e.s).trim()&&e.h>0))return null;break;case"INSERT":if((e=common(t,"I")).n=gs(t,2,"").trim(),!e.n)return null;var V=neg(t),z=gn(t,10,0),G=gn(t,41,1),U=gn(t,50,0);e.x=V?-z:z,e.y=gn(t,20,0),e.sx=V?-G:G,e.sy=gn(t,42,1),e.r=V?-U:U;var Y=0|gn(t,70,1),J=0|gn(t,71,1);(Y>1||J>1)&&(e.nc=Math.max(1,Math.min(Y,500)),e.nr=Math.max(1,Math.min(J,500)),e.cs=gn(t,44,0),e.rs=gn(t,45,0));var Q=[];(t.ch||[]).forEach(function(t){if("ATTRIB"===t.t){var n=textOf(t,{},!0);n.tg=gs(t,2,"").trim();var a=gs(t,8,"").trim();a&&a!==e.l&&(n.l=a,useLayer(a));var d=gv(t,62);if(null!==d){var o=parseInt(d,10);256!==o&&o==o&&(n.c=o)}1&gn(t,70,0)&&(n.inv=1),Q.push(n)}}),Q.length&&(e.at=Q);break;case"ATTDEF":(e=textOf(t,common(t,"AD"),!0)).tg=gs(t,2,"").trim(),e.pr=gs(t,3,"");var Z=0|gn(t,70,0);Z&&(e.f=Z);break;case"POINT":(e=common(t,"O")).x=gn(t,10,0),e.y=gn(t,20,0);break;case"SOLID":case"TRACE":case"3DFACE":(e=common(t,"D")).k=n;var q="3DFACE"!==n&&neg(t)?-1:1;e.p=[q*gn(t,10,0),gn(t,20,0),q*gn(t,11,0),gn(t,21,0),q*gn(t,12,0),gn(t,22,0),q*gn(t,13,0),gn(t,23,0)];break;case"LEADER":e=common(t,"R");for(var tt=[],et=0,nt=t.a;nt<t.b;nt++)10===f[nt]?et=fl(nt):20===f[nt]&&tt.push(et,fl(nt));if(tt.length<4)return null;e.v=tt,1==(0|gn(t,71,1))&&(e.ar=1);break;case"DIMENSION":var at=7&gn(t,70,0);if((0===at||1===at||3===at||4===at)&&!neg(t)){(e=common(t,"DM")).k=at;var dt=gs(t,2,"").trim();dt&&(e.bn=dt),e.p10=[gn(t,10,0),gn(t,20,0)],e.p11=[gn(t,11,0),gn(t,21,0)],at<=1?(e.p13=[gn(t,13,0),gn(t,23,0)],e.p14=[gn(t,14,0),gn(t,24,0)],0===at&&(e.ra=gn(t,50,0))):e.p15=[gn(t,15,0),gn(t,25,0)];var ot=gv(t,1);null!==ot&&""!==ot&&(e.s=ot);var rt=gv(t,42);null!==rt&&parseFloat(rt)>0&&(e.m=parseFloat(rt));var st=gv(t,3);null!==st&&String(st).trim()&&(e.ds=String(st).trim());break}(e=common(t,"X")).et=n;var ct=gs(t,2,"").trim();ct&&(e.bn=ct);var lt=raw(t);e.g=lt.g,e.v=lt.v;break;case"HATCH":if(e=function hatchOf(t){var e=t.a,n=t.b,a=[],d=[],o=!1,r=0,s=common(t,"H"),c="",l=0,i=0,w=1,u=!1;function arcPts(t,e,n,a,d,o,r){var s=a,c=d;o?c<s&&(c+=360):(c=-d)>(s=-a)&&(c-=360);for(var l=c-s,i=Math.max(2,Math.min(180,Math.ceil(Math.abs(l)/6))),w=0;w<=i;w++){var u=(s+l*w/i)*Math.PI/180;r.push(t+n*Math.cos(u),e+n*Math.sin(u))}return r}function ellPts(t,e,n,a,d,o,r,s,c){var l=o,i=r;s?i<l&&(i+=360):(i=-r)>(l=-o)&&(i-=360);for(var w=i-l,u=Math.max(4,Math.min(180,Math.ceil(Math.abs(w)/6))),f=0;f<=u;f++){var p=(l+w*f/u)*Math.PI/180,h=Math.cos(p),g=Math.sin(p);c.push(t+n*h-a*d*g,e+a*h+n*d*g)}return c}for(;e<n&&91!==f[e];)2===f[e]?c=vt(e):70===f[e]?l=1&it(e):450===f[e]&&it(e)&&(u=!0),e++;if(e>=n)return null;var p=it(e);e++;for(var h=0;h<p&&e<n;h++){for(;e<n&&92!==f[e];)e++;if(e>=n)break;var g=it(e);e++;var b=[];if(2&g){for(var y,C=0;e<n&&93!==f[e];)72===f[e]&&(C=it(e)),e++;y=it(e),e++;for(var v=[],E=[],m=0;m<y&&e<n;m++){for(;e<n&&10!==f[e];)e++;var k=fl(e);e++;var _=20===f[e]?fl(e):0;e++;var x=0;C&&42===f[e]&&(x=fl(e),e++),v.push(k,_),E.push(x)}for(var M=0;M<E.length;M++){var S=v[2*M],A=v[2*M+1],$=(M+1)%E.length,D=v[2*$],O=v[2*$+1],L=E[M];if(b.push(S,A),L){var I=4*Math.atan(L),R=Math.hypot(D-S,O-A);if(R>1e-12)for(var N=R/(2*Math.sin(Math.abs(I)/2)),B=(S+D)/2,H=(A+O)/2,j=N*Math.cos(I/2),K=L>0?1:-1,F=B-(O-A)/R*j*K,X=H+(D-S)/R*j*K,W=Math.atan2(A-X,S-F),V=Math.max(2,Math.min(90,Math.ceil(180*Math.abs(I)/Math.PI/6))),z=1;z<V;z++){var G=W+I*z/V;b.push(F+Math.abs(N)*Math.cos(G),X+Math.abs(N)*Math.sin(G))}}}}else{for(;e<n&&93!==f[e];)e++;var U=it(e);e++;for(var Y=0;Y<U&&e<n;Y++){for(;e<n&&72!==f[e];)e++;var J=it(e);e++;var Q=[];if(1===J){for(var Z={};e<n&&72!==f[e]&&92!==f[e]&&97!==f[e]&&(Z[f[e]]=fl(e),e++,21!==f[e-1]););Q=[Z[10]||0,Z[20]||0,Z[11]||0,Z[21]||0]}else if(2===J){for(var q={};e<n&&72!==f[e]&&92!==f[e]&&97!==f[e]&&(q[f[e]]=fl(e),e++,73!==f[e-1]););arcPts(q[10]||0,q[20]||0,q[40]||0,q[50]||0,null==q[51]?360:q[51],null==q[73]?1:q[73],Q)}else if(3===J){for(var tt={};e<n&&72!==f[e]&&92!==f[e]&&97!==f[e]&&(tt[f[e]]=fl(e),e++,73!==f[e-1]););ellPts(tt[10]||0,tt[20]||0,tt[11]||1,tt[21]||0,tt[40]||1,tt[50]||0,null==tt[51]?360:tt[51],null==tt[73]?1:tt[73],Q)}else{if(4!==J)break;o=!0;for(var et=[],nt=[],at=0,dt=0;e<n&&72!==f[e]&&92!==f[e]&&97!==f[e];){var ot=f[e];if(10===ot?at=fl(e):20===ot?et.push(at,fl(e)):11===ot?dt=fl(e):21===ot&&nt.push(dt,fl(e)),e++,23===ot)break}Q=nt.length>=4?nt:et}if(!(Q.length<4)){if(b.length){var rt=b[b.length-2],st=b[b.length-1],ct=Math.hypot(Q[0]-rt,Q[1]-st);if(Math.hypot(Q[Q.length-2]-rt,Q[Q.length-1]-st)<ct){for(var lt=[],wt=Q.length-2;wt>=0;wt-=2)lt.push(Q[wt],Q[wt+1]);Q=lt}Math.hypot(Q[0]-rt,Q[1]-st)<1e-9&&(Q=Q.slice(2))}for(var ut=0;ut<Q.length;ut++)b.push(Q[ut])}}b.length>=4&&Math.hypot(b[0]-b[b.length-2],b[1]-b[b.length-1])<1e-9&&(b.length-=2)}b.length>=6&&r+b.length<=4e4&&(a.push(b),r+=b.length)}for(;e<n;){var ft=f[e];if(52===ft)i=fl(e);else if(41===ft)w=fl(e)||1;else if(450===ft&&it(e))u=!0;else if(78===ft){var pt=it(e);e++;for(var ht=0;ht<pt&&e<n;ht++){for(;e<n&&53!==f[e];)e++;if(e>=n)break;var gt={a:fl(e),x:0,y:0,ox:0,oy:0,d:[]};for(e++;e<n&&53!==f[e]&&47!==f[e]&&98!==f[e]&&450!==f[e];){var bt=f[e];43===bt?gt.x=fl(e):44===bt?gt.y=fl(e):45===bt?gt.ox=fl(e):46===bt?gt.oy=fl(e):49===bt&&gt.d.push(fl(e)),e++}d.push(gt)}continue}e++}return a.length?(neg(t)&&(a.forEach(function(t){for(var e=0;e<t.length;e+=2)t[e]=-t[e]}),d.forEach(function(t){t.a=180-t.a,t.x=-t.x,t.ox=-t.ox}),i=180-i),s.lp=a,s.pn=c,s.sf=l||u||/^SOLID$/i.test(c)?1:0,s.ps=w,s.pa=i,d.length&&!s.sf&&(s.fm=d),u&&(s.gr=1),o&&(s.sa=1),s):null}(t),e)break;(e=common(t,"X")).et=n;var wt=raw(t);e.g=wt.g,e.v=wt.v;break;case"ACAD_TABLE":case"MULTILEADER":case"MLINE":case"WIPEOUT":case"REGION":case"IMAGE":(e=common(t,"X")).et=n;var ut="ACAD_TABLE"===n?gs(t,2,"").trim():"";ut&&(e.bn=ut);var ft=raw(t);e.g=ft.g,e.v=ft.v;break;case"SEQEND":case"VERTEX":case"ENDBLK":case"ATTRIB":return null;case"VIEWPORT":return O.viewport=(O.viewport||0)+1,null;default:return O[n]=(O[n]||0)+1,null}return 1===gn(t,60,0)&&(e.inv=1),e}var R=[],N=recs(k,_);for(w=0;w<N.length;w++){var B=N[w];if(1!==gn(B,67,0)){var H=ent(B);if(H&&"AD"!==H.t&&(R.push(H),++$>=n)){D=!0;break}}else O["paper space"]=(O["paper space"]||0)+1}var j={},K=[];function need(t){t&&m[t]&&!j[t]&&K.indexOf(t)<0&&K.push(t)}for(R.forEach(function(t){"I"===t.t?need(t.n):t.bn&&need(t.bn)});K.length;){var F=K.shift(),X=m[F];if(!j[F]){var W=[];if(!(4&X.f))for(var V=recs(X.s,X.e),z=0;z<V.length;z++){var G=ent(V[z]);G&&(W.push(G),"I"===G.t?need(G.n):G.bn&&need(G.bn))}j[F]={bx:X.bx,by:X.by,f:X.f,e:W}}}var U=y.filter(function(t){return I[t.n]});return R.length?{ok:!0,hdr:b,layers:U,ltypes:v,styles:E,blocks:j,ents:R,nEnt:$,cut:D,skipped:O}:{ok:!1,err:"empty"}}function dwCadParse(t,e){return new Promise((n,a)=>{let d=null,o=null;const r=t.slice(0);try{const t="var core="+_dwCadCore.toString()+";self.onmessage=function(e){try{self.postMessage(core(e.data.buf,e.data.opt));}catch(err){self.postMessage({ok:false,err:String(err&&err.message||err)});}};";o=URL.createObjectURL(new Blob([t],{type:"text/javascript"})),d=new Worker(o)}catch(t){d=null}const local=()=>{try{n(_dwCadCore(r,e))}catch(t){a(t)}};if(!d){try{URL.revokeObjectURL(o)}catch(t){}return local()}const done=()=>{try{d.terminate()}catch(t){}try{URL.revokeObjectURL(o)}catch(t){}};d.onmessage=t=>{done(),n(t.data)},d.onerror=t=>{try{t.preventDefault()}catch(t){}done(),local()};try{d.postMessage({buf:t,opt:e},[t])}catch(t){done(),local()}})}function _dwCadR(t){return 0!==t&&isFinite(t)?+t.toPrecision(10):0}function _dwCadJson(t){return JSON.stringify(t,(t,e)=>"number"==typeof e?_dwCadR(e):e)}function dwCadEncode(t,e,n,a){const d=[],o={},addL=e=>{if(void 0!==o[e])return o[e];const n=t.layers.find(t=>t.n===e)||{n:e,c:7,on:!0,lock:!1,lt:"",tc:0};return o[e]=d.length,d.push([n.n,n.c,(!1===n.on?1:0)|(n.lock?4:0),n.lt||"",n.tc||0]),o[e]},inner=t=>"0"===t||!e||e.has(t),r=new Set,pack=(t,e)=>{const n=Object.assign({},t);if(n.l=addL(t.l),e){let e=String(t.id),a=2;for(;r.has(e);)e=t.id+"_"+a++;r.add(e),n.id=e}return"I"===t.t&&Array.isArray(t.at)&&t.at.forEach(t=>{t.l&&addL(t.l)}),n},s=[],c=new Set,l=[],needB=e=>{e&&t.blocks[e]&&!c.has(e)&&(c.add(e),l.push(e))};t.ents.forEach(t=>{var n;(n=t.l,!e||e.has(n))&&(s.push(pack(t,!0)),"I"===t.t?needB(t.n):t.bn&&needB(t.bn))});const i={};for(;l.length;){const e=l.shift(),n=t.blocks[e];i[e]=[n.bx,n.by,n.f,n.e.filter(t=>inner(t.l)).map(t=>("I"===t.t?needB(t.n):t.bn&&needB(t.bn),pack(t,!1)))]}addL("0");const w={},u={};Object.keys(t.ltypes||{}).forEach(e=>{w[e]=t.ltypes[e]}),Object.keys(t.styles||{}).forEach(e=>{u[e]=t.styles[e]});const f=t.hdr||{};return{v:2,o:n,ext:a,ins:f.ins||t.ins||0,ver:f.ver||t.ver||"",lts:f.lts||t.lts||1,L:d,LT:w,ST:u,B:i,E:s}}function dwCadDecode(t){const e=t.L.map(t=>t[0]),un=t=>(t.l=null!=e[t.l]?e[t.l]:"0",t),n={};return Object.keys(t.B||{}).forEach(e=>{const a=t.B[e];n[e]={bx:a[0],by:a[1],f:a[2],e:a[3].map(un)}}),{v:2,o:t.o,ext:t.ext,ins:t.ins||0,ver:t.ver||"",lts:t.lts||1,layers:t.L.map(t=>({n:t[0],c:t[1],on:!(1&t[2]),lock:!!(4&t[2]),lt:t[3]||"",tc:t[4]||0})),ltypes:t.LT||{},styles:t.ST||{},blocks:n,ents:t.E.map(un)}}function dwCadBake(t,e){const n=dwCadEnts(t,e),a=dwCadLayers(t,e),d={};a.forEach(t=>{d[t.k]=t.n});const ren=t=>{const e=d[t.l];if(null==e||e===t.l)return t;return Object.assign({},t,{l:e})},renAt=t=>"I"===t.t&&Array.isArray(t.at)&&t.at.some(t=>t.l&&null!=d[t.l]&&d[t.l]!==t.l)?Object.assign({},t,{at:t.at.map(t=>t.l&&null!=d[t.l]?Object.assign({},t,{l:d[t.l]}):t)}):t,o={};return Object.keys(t.blocks).forEach(e=>{const n=t.blocks[e];o[e]={bx:n.bx,by:n.by,f:n.f,e:n.e.map(t=>renAt(ren(t)))}}),{o:t.o,ext:t.ext,ins:t.ins,ver:t.ver,lts:t.lts,layers:a.map(t=>({n:t.n,c:t.c,on:t.on,lock:t.lock,lt:t.lt,tc:t.tc||0})),ltypes:t.ltypes,styles:t.styles,blocks:o,ents:n.ents.map(t=>renAt(ren(t)))}}function dwCadOf(t){t.cad&&"object"==typeof t.cad||(t.cad={v:1,k:"",del:[],mod:{},add:[],lay:{},nl:[],cur:"0"});const e=t.cad;return Array.isArray(e.del)||(e.del=[]),e.mod&&"object"==typeof e.mod||(e.mod={}),Array.isArray(e.add)||(e.add=[]),e.lay&&"object"==typeof e.lay||(e.lay={}),Array.isArray(e.nl)||(e.nl=[]),e}function _dwCBlocks(t,e){const n=e&&e.bk||{},a=t.blocks||(t.blocks={});Object.keys(a).forEach(t=>{a[t]._u&&!n[t]&&delete a[t]}),Object.keys(n).forEach(t=>{a[t]&&!a[t]._u||(a[t]=Object.assign({},n[t],{_u:1}))})}function dwCadEnts(t,e){_dwCBlocks(t,e);const n=e||{},a=new Set(n.del||[]),d=n.mod||{},o=[],r=new Map;for(const e of t.ents){if(a.has(e.id))continue;const t=d[e.id];o.push(t||e),r.set(e.id,"b")}for(const t of n.add||[])o.push(t),r.set(t.id,"a");return{ents:o,src:r}}function dwCadLayers(t,e){const n=e||{},a=n.lay||{},d=[],one=(t,e)=>{const n=a[t.n]||{};n.gone||d.push({k:t.n,n:n.nm||t.nm||t.n,c:null!=n.c?n.c:t.c,on:!1!==t.on,lock:null!=n.lock?!!n.lock:!!t.lock,lt:null!=n.lt?n.lt:t.lt||"",tc:null!=n.c?0:t.tc||0,isNew:!!e})};return t.layers.forEach(t=>one(t,!1)),(n.nl||[]).forEach(e=>{t.layers.some(t=>t.n===e.n)||one(e,!0)}),d}function _dwCArc(t,e,n,a,d,o){let r=d-a;for(;r<=0;)r+=360;const s=Math.max(2,Math.ceil(r/7.5));for(let d=0;d<=s;d++){const c=(a+r*d/s)*Math.PI/180;o.push(t+n*Math.cos(c),e+n*Math.sin(c))}return o}function _dwCBulge(t,e,n,a,d,o){if(!d||Math.abs(d)<1e-9)return void o.push(n,a);const r=4*Math.atan(d),s=n-t,c=a-e,l=Math.hypot(s,c);if(l<1e-12)return void o.push(n,a);const i=l/(2*Math.sin(r/2)),w=i*Math.cos(r/2),u=(t+n)/2-c/l*w,f=(e+a)/2+s/l*w,p=Math.atan2(e-f,t-u),h=Math.max(2,Math.ceil(Math.abs(r)/(Math.PI/24))),g=Math.abs(i);for(let t=1;t<=h;t++){const e=p+r*t/h;o.push(u+g*Math.cos(e),f+g*Math.sin(e))}}function _dwCPline(t,e,n){const a=t.length/2,d=[t[0],t[1]];for(let n=0;n+1<a;n++)_dwCBulge(t[2*n],t[2*n+1],t[2*n+2],t[2*n+3],e?e[n]:0,d);return n&&e&&e[a-1]&&(_dwCBulge(t[2*a-2],t[2*a-1],t[0],t[1],e[a-1],d),d.length-=2),d}function _dwCDeBoor(t,e,n,a,d){const o=n.length/2;let r=t;for(;r<o-1&&d>=e[r+1];)r++;const s=[];for(let e=0;e<=t;e++){const d=r-t+e,c=a&&a.length===o?a[d]:1;s.push([n[2*d]*c,n[2*d+1]*c,c])}for(let n=1;n<=t;n++)for(let a=t;a>=n;a--){const o=r-t+a,c=e[o+t-n+1]-e[o],l=0===c?0:(d-e[o])/c;s[a]=[(1-l)*s[a-1][0]+l*s[a][0],(1-l)*s[a-1][1]+l*s[a][1],(1-l)*s[a-1][2]+l*s[a][2]]}const c=s[t];return c[2]?[c[0]/c[2],c[1]/c[2]]:[c[0],c[1]]}function _dwCSpline(t){const e=t.dg||3,n=t.kn||[],a=t.cp||[],d=a.length/2;if(d>=2&&e>=1&&n.length===d+e+1){const o=n[e],r=n[d];if(!(r>o))return a.slice();const s=[],c=Math.min(400,Math.max(8,8*d));for(let d=0;d<=c;d++){const l=d===c?r-1e-9*(r-o):o+(r-o)*d/c,i=_dwCDeBoor(e,n,a,t.wt,l);s.push(i[0],i[1])}return s}return t.fp&&t.fp.length>=4?t.fp.slice():a.slice()}function _dwCEllipse(t){const e=t.mx,n=t.my,a=-n*t.ra,d=e*t.ra;let o=t.t0||0,r=null==t.t1?2*Math.PI:t.t1;for(;r<=o;)r+=2*Math.PI;const s=r-o>=2*Math.PI-1e-6,c=Math.max(4,Math.ceil((r-o)/(2*Math.PI)*64)),l=[];for(let i=0;i<=c&&(!s||i!==c);i++){const s=o+(r-o)*i/c;l.push(t.x+Math.cos(s)*e+Math.sin(s)*a,t.y+Math.cos(s)*n+Math.sin(s)*d)}return{p:l,z:s}}function _dwCPct(t){return String(t||"").replace(/%%[cC]/g,"Ø").replace(/%%[dD]/g,"°").replace(/%%[pP]/g,"±").replace(/%%[uUoOkK]/g,"").replace(/%%(\d{3})/g,(t,e)=>String.fromCharCode(+e)).replace(/%%%/g,"%").replace(/\\U\+([0-9A-Fa-f]{4})/g,(t,e)=>String.fromCharCode(parseInt(e,16)))}function dwCadMtextPlain(t){return _dwCPct(t=(t=(t=(t=(t=String(t||"").replace(/\\\\/g,"").replace(/\\\{/g,"").replace(/\\\}/g,"")).replace(/\\P/g,"\n").replace(/\\~/g," ").replace(/\t/g," ")).replace(/\\S([^;]*?)[\^\/#]([^;]*);/g,"$1/$2")).replace(/\\[ACcFfHhQTWp][^;]*;/g,"").replace(/\\[LlOoKkNnX]/g,"")).replace(/[{}]/g,"").replace(/\u0001/g,"\\").replace(/\u0002/g,"{").replace(/\u0003/g,"}"))}const _DWC_AL={0:"l",1:"c",2:"r",3:"c",4:"c",5:"c"},_DWC_VA={0:"b",1:"b",2:"m",3:"t"};function _dwCText(t){let e=t.x,n=t.y;const a=0|t.al,d=0|t.va;return(a||d)&&null!=t.ax&&(3===a||5===a?(e=(e+t.ax)/2,n=(n+t.ay)/2):(e=t.ax,n=t.ay)),{x:e,y:n,h:t.h,r:t.r||0,al:_DWC_AL[a]||"l",va:4===a?"m":_DWC_VA[d]||"b",s:_dwCPct(t.s).trim().slice(0,240)}}function _dwCMtext(t){const e=dwCadMtextPlain(t.s),n=t.h,a=t.r||0,d=t.at||1,o=(d-1)%3,r=Math.floor((d-1)/3),s=e.split("\n").filter(t=>""!==t.trim()).slice(0,60),c=1.66*n*(t.lsf||1),l=(s.length-1)*c+n,i=0===r?-n:1===r?l/2-n:(s.length-1)*c,w=0===o?"l":1===o?"c":"r",u=Math.cos(a*Math.PI/180),f=Math.sin(a*Math.PI/180);return s.map((e,d)=>{const o=i-d*c;return{x:t.x-o*f,y:t.y+o*u,h:n,r:a,al:w,va:"b",s:e.slice(0,240)}})}function _dwCMul(t,e){return[t[0]*e[0]+t[2]*e[1],t[1]*e[0]+t[3]*e[1],t[0]*e[2]+t[2]*e[3],t[1]*e[2]+t[3]*e[3],t[0]*e[4]+t[2]*e[5]+t[4],t[1]*e[4]+t[3]*e[5]+t[5]]}function _dwCInsM(t,e,n,a){const d=(t.r||0)*Math.PI/180,o=Math.cos(d),r=Math.sin(d),s=null==t.sx?1:t.sx,c=null==t.sy?1:t.sy,l=(n||0)*(t.cs||0),i=(a||0)*(t.rs||0);return _dwCMul([o*s,r*s,-r*c,o*c,t.x+l*o-i*r,t.y+l*r+i*o],[1,0,0,1,-(e?e.bx:0),-(e?e.by:0)])}function _dwCApplyP(t,e){const n=new Array(e.length);for(let a=0;a<e.length;a+=2){const d=e[a],o=e[a+1];n[a]=t[0]*d+t[2]*o+t[4],n[a+1]=t[1]*d+t[3]*o+t[5]}return n}function _dwCApplyT(t,e){const n=t[0]*e.x+t[2]*e.y+t[4],a=t[1]*e.x+t[3]*e.y+t[5],d=Math.hypot(t[2],t[3]),o=180*Math.atan2(t[1],t[0])/Math.PI,r=t[0]*t[3]-t[1]*t[2];return Object.assign({},e,{x:n,y:a,h:e.h*d,r:(r<0?-e.r:e.r)+o})}const _dwCTessW=new WeakMap;function dwCadTess(t,e){let n=_dwCTessW.get(t);if(n)return n;const a=[],d=[];_dwCTessInto(t,e,a,d,[1,0,0,1,0,0],[],null,null);let o=1/0,r=1/0,s=-1/0,c=-1/0;for(const t of a){const e=t.p;for(let t=0;t<e.length;t+=2){const n=e[t],a=e[t+1];n<o&&(o=n),n>s&&(s=n),a<r&&(r=a),a>c&&(c=a)}}for(const t of d){const e=.62*t.h*Math.max(1,t.s.length),n=(t.r||0)*Math.PI/180,a=Math.cos(n)*e,d=Math.sin(n)*e;[[t.x,t.y],[t.x+a,t.y+d],[t.x-a,t.y-d],[t.x,t.y+t.h],[t.x,t.y-t.h]].forEach(([t,e])=>{t<o&&(o=t),t>s&&(s=t),e<r&&(r=e),e>c&&(c=e)})}return n={P:a,X:d,bb:isFinite(o)?[o,r,s,c]:null},_dwCTessW.set(t,n),n}function _dwCTessInto(t,e,n,a,d,o,r,s){if(t.inv)return;const c=null!=r&&"0"===t.l?r:null!=r?t.l:null,l=0===t.c?s:null!=t.c?t.c:null!=r&&"0"===t.l?s:null,push=(t,e,a)=>{if(t&&t.length>=4){const o={p:null===d?t:_dwCApplyP(d,t),z:e?1:0,l:c,c:l};a&&(o.f=a),n.push(o)}},pushT=t=>{t&&t.s&&t.h>0&&a.push(Object.assign(_dwCApplyT(d,t),{l:c,c:l}))};switch(t.t){case"L":push(t.p,0);break;case"P":push(_dwCPline(t.v,t.b,t.z),t.z);break;case"C":{const e=_dwCArc(t.x,t.y,t.r,0,360,[]);e.length-=2,push(e,1);break}case"A":push(_dwCArc(t.x,t.y,t.r,t.a0,t.a1,[]),0);break;case"E":{const e=_dwCEllipse(t);push(e.p,e.z);break}case"S":push(_dwCSpline(t),!(1&~t.f));break;case"T":pushT(_dwCText(t));break;case"M":_dwCMtext(t).forEach(pushT);break;case"O":{const a=Math.max(1e-6,e&&e._ptSz||0),o=null===d?[t.x,t.y]:_dwCApplyP(d,[t.x,t.y]);a&&(n.push({p:[o[0]-a,o[1],o[0]+a,o[1]],z:0,l:c,c:l}),n.push({p:[o[0],o[1]-a,o[0],o[1]+a],z:0,l:c,c:l}));break}case"D":{const e=t.p;push("3DFACE"===t.k?e:[e[0],e[1],e[2],e[3],e[6],e[7],e[4],e[5]],1);break}case"R":push(t.v,0);break;case"I":{const r=e&&e.blocks[t.n];if(r&&o.indexOf(t.n)<0&&o.length<12){const s=t.nc||1,i=t.nr||1,w=Math.min(s*i,2500),u=c??t.l,f=null!=t.c?t.c:l;let p=0;for(let c=0;c<i&&p<w;c++)for(let l=0;l<s&&p<w;l++,p++){const s=_dwCMul(d,_dwCInsM(t,r,l,c)),i=o.concat([t.n]);for(const t of r.e)_dwCTessInto(t,e,n,a,s,i,u,f)}}(t.at||[]).forEach(t=>{if(t.inv)return;const e=_dwCText(t),n=t.l&&"0"!==t.l?t.l:c;a.push(Object.assign(_dwCApplyT(d,e),{l:n,c:null!=t.c?t.c:l}))});break}case"DM":"function"==typeof _dwDmTess&&_dwDmTess(t,e,push,pushT,n,a,d,o,c,l);break;case"H":"function"==typeof _dwHTess&&_dwHTess(t,push);break;case"X":{const r=t.bn&&e&&e.blocks[t.bn];if(r&&o.indexOf(t.bn)<0){const s=c??t.l,i=null!=t.c?t.c:l;for(const c of r.e)_dwCTessInto(c,e,n,a,d,o.concat([t.bn]),s,i)}break}}}function dwCadView(t,e){const n=dwCadEnts(t,e),a=dwCadLayers(t,e),d=t.o||[0,0],o=new Map,r=[];a.forEach(t=>{const e={n:t.n,k:t.k,c:t.c,lock:t.lock,lt:t.lt,isNew:t.isNew,polys:[],texts:[],ents:0};o.set(t.k,e),r.push(e)});const getL=t=>{let e=o.get(t);return e||(e={n:t,k:t,c:7,lock:!1,lt:"",polys:[],texts:[],ents:0},o.set(t,e),r.push(e)),e},s=new Map;t.ext&&!t._ptSz&&(t._ptSz=Math.max(t.ext.maxX-t.ext.minX,t.ext.maxY-t.ext.minY)/800);for(const e of n.ents){s.set(e.id,e);const n=dwCadTess(e,t);getL(e.l).ents++;for(const t of n.P){const n=getL(t.l||e.l),a=t.p,o=new Array(a.length);for(let t=0;t<a.length;t+=2)o[t]=a[t]-d[0],o[t+1]=a[t+1]-d[1];const r={z:t.z,p:o,c:t.c,id:e.id};t.f&&(r.f=t.f),n.polys.push(r)}for(const t of n.X){getL(t.l||e.l).texts.push({x:t.x-d[0],y:t.y-d[1],h:t.h,r:t.r,al:t.al,va:t.va,s:t.s,c:t.c,id:e.id})}}return{kind:"dxf",o:d,ext:t.ext,layers:r,cad:{base:t,ents:n.ents,src:n.src,byId:s,lays:a,bks:JSON.stringify(e&&e.bk||null)}}}function dwCadViewOf(t,e){const n=e&&e.cad&&e.cad.k||"";if(t._v&&t._vk===n)return t._v;const a=dwCadView(t,e&&e.cad);return a.cad.k=n,t._v=a,t._vk=n,a}function dwCadSync(){const t=_dwE;if(!t||!t.bg||!t.bg.cad)return;const e=t.d.cad&&t.d.cad.k||"";if(t.bg.cad.k===e)return;const n=t.bg,a=n.cad.base;let d=null;if("function"==typeof dwCadViewPatch&&(!a._v||a._vk!==e)){try{d=dwCadViewPatch(n,a,t.d.cad)}catch(t){d=null}d&&(d.v.cad.k=e,a._v=d.v,a._vk=e)}if(t.bg=d?d.v:dwCadViewOf(a,t.d),t.cs&&(t.cs=t.cs.filter(e=>t.bg.cad.byId.has(e))),d&&"function"==typeof dwSpPatch)try{if(dwSpPatch(n,t.bg,d))return}catch(t){}dwEdRenderBg()}function dwCadTouch(t){t.k=Date.now().toString(36)+Math.random().toString(36).slice(2,7)}function dwCadNewId(){return"n"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}const DW_CAD_BAKE=12e4,DW_CAD_MAXFILE=20971520;function dwCadRenderBg(t,e,n,a){if("function"==typeof dwSpRender)return dwSpRender(t,e,n,a);const d=_dwE,o="color"!==n.bgMode,r=[],s=[],c=d.view.lay||{};for(const t of e.layers){if(!1===c[t.n])continue;const e=o?"#8D99A6":dwAci(t.c),n=new Map,a=new Map;for(const d of t.polys){if(2===d.f)continue;const t=o||null==d.c?e:dwAci(0===d.c?7:d.c),r=1===d.f?a:n;let s=r.get(t);s||(s=[],r.set(t,s));const c=d.p;let l="M"+_dwN(c[0])+" "+_dwN(c[1]);for(let t=2;t<c.length;t+=2)l+="L"+_dwN(c[t])+" "+_dwN(c[t+1]);d.z&&(l+="Z"),s.push(l)}const d=t.lock?' opacity=".5"':"";if(a.forEach((t,e)=>r.push(`<path d="${t.join("")}" fill="${e}" fill-opacity=".55" fill-rule="evenodd" stroke="${e}" stroke-width="0.5" vector-effect="non-scaling-stroke"${d}/>`)),n.forEach((t,e)=>r.push(`<path d="${t.join("")}" fill="none" stroke="${e}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"${d}/>`)),t.texts.length){const n=[];for(const a of t.texts){s.push(a.h);let t=a.r||0,d=a.al;t=(t%360+360)%360,t>90.5&&t<=270.5&&(t-=180,d="l"===d?"r":"r"===d?"l":d),n.push(_dwTextSVG(a.s,a.x,a.y,a.h,t,d,a.va,o?"#6B7785":null!=a.c?dwAci(0===a.c?7:a.c):e,!1))}r.push(`<g class="dw-bgtxt"${d}>${n.join("")}</g>`)}}s.length&&(s.sort((t,e)=>t-e),d.bgTxtH=s[Math.floor(s.length/2)]),t.innerHTML=r.join(""),a&&e.o&&(Math.abs(e.o[0]-a[0])>1e-6||Math.abs(e.o[1]-a[1])>1e-6)?t.setAttribute("transform",`translate(${_dwN(e.o[0]-a[0])} ${_dwN(e.o[1]-a[1])})`):t.removeAttribute("transform"),dwEdApplyView()}function _dwCGrid(t){const e=t.cad;if(e.grid)return e.grid;const n=[];let a=1/0,d=1/0,o=-1/0,r=-1/0;for(const t of e.ents){const s=dwCadTess(t,e.base).bb;s&&(n.push(t.id,s),s[0]<a&&(a=s[0]),s[1]<d&&(d=s[1]),s[2]>o&&(o=s[2]),s[3]>r&&(r=s[3]))}const s=(Math.max(o-a,r-d)||1)/128,c=new Map,l=[];for(let t=0;t<n.length;t+=2){const e=n[t],o=n[t+1],r=Math.floor((o[0]-a)/s),i=Math.floor((o[2]-a)/s),w=Math.floor((o[1]-d)/s),u=Math.floor((o[3]-d)/s);if((i-r+1)*(u-w+1)>256)l.push(e);else for(let t=r;t<=i;t++)for(let n=w;n<=u;n++){const a=4096*t+n;let d=c.get(a);d||(d=[],c.set(a,d)),d.push(e)}}return e.grid={x0:a,y0:d,cell:s,map:c,big:l},e.grid}function _dwCLayOK(t){const e=_dwE.view.lay||{},n=new Map;return t.cad.lays.forEach(t=>n.set(t.k,!1!==e[t.n]&&!t.lock)),t=>!1!==n.get(t)}function _dwCTextBox(t){const e=.62*t.h*Math.max(1,t.s.length),n=t.h;return{xs:"c"===t.al?[-e/2,e/2]:"r"===t.al?[-e,0]:[0,e],ys:"m"===t.va?[-.6*n,.6*n]:"t"===t.va?[-1.2*n,0]:[-.25*n,1.05*n]}}function _dwCTextDist(t,e,n){const a=-(t.r||0)*Math.PI/180,d=e-t.x,o=n-t.y,r=d*Math.cos(a)-o*Math.sin(a),s=d*Math.sin(a)+o*Math.cos(a),c=_dwCTextBox(t),l=r<c.xs[0]?c.xs[0]-r:r>c.xs[1]?r-c.xs[1]:0,i=s<c.ys[0]?c.ys[0]-s:s>c.ys[1]?s-c.ys[1]:0;return Math.hypot(l,i)}function _dwCDist(t,e,n){let a=1/0;for(const d of t.P){const t=d.p,o=t.length;for(let d=2;d<o;d+=2){const o=_dwSegDist(e,n,t[d-2],t[d-1],t[d],t[d+1]);o<a&&(a=o)}if(d.z&&o>=6){const d=_dwSegDist(e,n,t[o-2],t[o-1],t[0],t[1]);d<a&&(a=d)}}for(const d of t.X){const t=_dwCTextDist(d,e,n);t<a&&(a=t)}return a}function dwCadHit(t,e){const n=_dwE,a=n.bg;if(!a||!a.cad)return null;const d=a.cad,o=_dwCGrid(a),r=(e||14)/n.s,s=_dwCLayOK(a),c=new Set(o.big),l=Math.floor((t[0]-r-o.x0)/o.cell),i=Math.floor((t[0]+r-o.x0)/o.cell),w=Math.floor((t[1]-r-o.y0)/o.cell),u=Math.floor((t[1]+r-o.y0)/o.cell);for(let t=l;t<=i;t++)for(let e=w;e<=u;e++){const n=o.map.get(4096*t+e);n&&n.forEach(t=>c.add(t))}let f=null,p=1/0;for(const e of c){const n=d.byId.get(e);if(!n||!s(n.l))continue;const a=dwCadTess(n,d.base),o=a.bb;if(!o||t[0]<o[0]-r||t[0]>o[2]+r||t[1]<o[1]-r||t[1]>o[3]+r)continue;let c=_dwCDist(a,t[0],t[1]);"H"===n.t&&c>.95*r&&"function"==typeof dwHatchInside&&dwHatchInside(n,t[0],t[1])&&(c=.95*r),c<=r&&c<=p&&(p=c,f=e)}return f}function dwCadBoxPick(t,e,n){const a=_dwE.bg;if(!a||!a.cad)return[];const d=a.cad,o=_dwCLayOK(a),r=Math.min(t[0],e[0]),s=Math.max(t[0],e[0]),c=Math.min(t[1],e[1]),l=Math.max(t[1],e[1]),i=[];for(const t of d.ents){if(!o(t.l))continue;const e=dwCadTess(t,d.base),a=e.bb;if(!a)continue;if(a[0]>=r&&a[2]<=s&&a[1]>=c&&a[3]<=l){i.push(t.id);continue}if(!n||a[2]<r||a[0]>s||a[3]<c||a[1]>l)continue;let w=!1;for(const t of e.P){const e=t.p;for(let t=0;t<e.length&&!w;t+=2)e[t]>=r&&e[t]<=s&&e[t+1]>=c&&e[t+1]<=l&&(w=!0);for(let t=2;t<e.length&&!w;t+=2)w=_dwCSegBox(e[t-2],e[t-1],e[t],e[t+1],r,c,s,l);if(w)break}if(!w)for(const t of e.X)if(t.x>=r&&t.x<=s&&t.y>=c&&t.y<=l){w=!0;break}w&&i.push(t.id)}return i}function _dwCSegBox(t,e,n,a,d,o,r,s){let c=0,l=1;const i=n-t,w=a-e,u=[-i,i,-w,w],f=[t-d,r-t,e-o,s-e];for(let t=0;t<4;t++){if(0===u[t]){if(f[t]<0)return!1;continue}const e=f[t]/u[t];if(u[t]<0){if(e>l)return!1;e>c&&(c=e)}else{if(e<c)return!1;e<l&&(l=e)}}return!0}function _dwCMT(t,e){return[1,0,0,1,t,e]}function _dwCMR(t,e,n){const a=n*Math.PI/180,d=Math.cos(a),o=Math.sin(a);return[d,o,-o,d,t-d*t+o*e,e-o*t-d*e]}function _dwCMS(t,e,n){return[n,0,0,n,t-n*t,e-n*e]}function _dwCAng(t){return(t%=360)<0?t+360:t}function dwCadXform(t,e){if("X"===t.t)return null;const n=JSON.parse(JSON.stringify(t));if("DM"===t.t||"H"===t.t)return"function"==typeof dwCadObjXform?dwCadObjXform(n,e):null;const a=Math.hypot(e[0],e[1]),d=180*Math.atan2(e[1],e[0])/Math.PI,P=(t,n)=>[e[0]*t+e[2]*n+e[4],e[1]*t+e[3]*n+e[5]],pts=t=>{for(let e=0;e+1<t.length;e+=2){const n=P(t[e],t[e+1]);t[e]=n[0],t[e+1]=n[1]}},txt=t=>{const e=P(t.x,t.y);if(t.x=e[0],t.y=e[1],null!=t.ax){const e=P(t.ax,t.ay);t.ax=e[0],t.ay=e[1]}t.h*=a,t.r=_dwCAng((t.r||0)+d)};switch(n.t){case"L":case"D":pts(n.p);break;case"P":pts(n.v),n.w&&(n.w*=a);break;case"C":{const t=P(n.x,n.y);n.x=t[0],n.y=t[1],n.r*=a;break}case"A":{const t=P(n.x,n.y);n.x=t[0],n.y=t[1],n.r*=a,n.a0=_dwCAng(n.a0+d),n.a1=_dwCAng(n.a1+d);break}case"E":{const t=P(n.x,n.y);n.x=t[0],n.y=t[1];const a=e[0]*n.mx+e[2]*n.my,d=e[1]*n.mx+e[3]*n.my;n.mx=a,n.my=d;break}case"S":pts(n.cp),n.fp&&pts(n.fp);break;case"T":case"AD":txt(n);break;case"M":{const t=P(n.x,n.y);n.x=t[0],n.y=t[1],n.h*=a,n.wd&&(n.wd*=a),n.r=_dwCAng((n.r||0)+d);break}case"I":{const t=P(n.x,n.y);n.x=t[0],n.y=t[1],n.r=_dwCAng((n.r||0)+d),n.sx=(null==n.sx?1:n.sx)*a,n.sy=(null==n.sy?1:n.sy)*a,n.cs&&(n.cs*=a),n.rs&&(n.rs*=a),(n.at||[]).forEach(txt);break}case"O":{const t=P(n.x,n.y);n.x=t[0],n.y=t[1];break}case"R":pts(n.v);break;default:return null}return n}function _dwCCur(t,e,n){if(t.mod[n])return t.mod[n];if("b"!==e.src.get(n)){const e=t.add.find(t=>t.id===n);if(e)return e}return e.byId.get(n)}function _dwCPut(t,e,n){const a="b"===e.src.get(n.id)?-1:t.add.findIndex(t=>t.id===n.id);a>=0?t.add[a]=n:t.mod[n.id]=n}function dwCadApply(t,e,n){const a=_dwE,d=a.bg.cad,o=dwCadOf(a.d),r=[];let s=0;for(const a of t){const t=_dwCCur(o,d,a);if(!t)continue;const c=dwCadXform(t,e);c?(n?(c.id=dwCadNewId(),o.add.push(c)):_dwCPut(o,d,c),r.push(c.id)):s++}return dwCadTouch(o),{ids:r,kept:s}}function dwCadEraseIds(t){const e=_dwE,n=e.bg.cad,a=dwCadOf(e.d),d=new Set(a.del),o=new Set(t);t.forEach(t=>{"a"!==n.src.get(t)&&(d.add(t),delete a.mod[t])}),a.add=a.add.filter(t=>!o.has(t.id)),a.del=[...d],dwCadTouch(a)}function dwCadEach(t,e){const n=_dwE,a=n.bg.cad,d=dwCadOf(n.d);let o=0;return t.forEach(t=>{const n=_dwCCur(d,a,t);if(!n)return;const r=JSON.parse(JSON.stringify(n));!1!==e(r)&&(_dwCPut(d,a,r),o++)}),dwCadTouch(d),o}const DW_CMODES=new Set(["cselect","cmove","ccopy","crot","cscale"]),_DWC_KIND={L:"Line",P:"Polyline",C:"Circle",A:"Arc",E:"Ellipse",S:"Spline",T:"Text",M:"Multiline text",I:"Block",AD:"Attribute definition",O:"Point",D:"Solid",R:"Leader",DM:"Dimension",H:"Hatch"};function _dwCKind(t){return"X"===t.t?"ACAD_TABLE"===t.et?"Table":t.et.charAt(0)+t.et.slice(1).toLowerCase():"D"===t.t?"3DFACE"===t.k?"3D face":"TRACE"===t.k?"Trace":"Solid":_DWC_KIND[t.t]||t.t}function dwCadReady(){const t=_dwE;return!!(t&&t.bg&&t.bg.cad)}function dwCadSwitchHTML(){const t=_dwE;return t&&t.canEdit&&t.d.bg&&"dxf"===t.d.bg.kind?'<button type="button" class="dw-tb sw" onclick="dwCadSwitch()" title="Edit the AutoCAD drawing: pick, move, copy, turn, layers"><span>✎</span><b>CAD</b></button>':""}function dwCadToolsHTML(){const t=_dwE,e=(t.cs||[]).length,n="function"==typeof dwCadMore,a=n?[["cselect","Select","⬚"],["cline","Line","╱"],["cmove","Move","✥"],["ccopy","Copy","⧉"],["ctrim","Trim","✂"],["coff","Offset","⫽"]]:[["cselect","Select","⬚"],["cmove","Move","✥"],["ccopy","Copy","⧉"],["crot","Rotate","↻"],["cscale","Scale","⤢"]],d=n&&["crot","cscale","cmir","carr","cext","cfil","ccha","ccirc"].includes(t.mode);return'<button type="button" class="dw-tb sw" onclick="dwCadSwitch()" title="Back to the ELV design"><span>⚡</span><b>ELV</b></button>'+a.map(([e,n,a])=>`<button type="button" class="dw-tb${t.mode===e?" on":""}" onclick="dwSetMode('${e}')"><span>${a}</span><b>${n}</b></button>`).join("")+(n?`<button type="button" class="dw-tb${d?" on":""}" onclick="dwCadMore()"><span>⋯</span><b>${d?_dwEsc({crot:"Rotate",cscale:"Scale",cmir:"Mirror",carr:"Array",cext:"Extend",cfil:"Fillet",ccha:"Chamfer",ccirc:"Circle"}[t.mode]):"More"}</b></button>`:`<button type="button" class="dw-tb" onclick="dwCadEraseSel()"${e?"":" disabled"}><span>🗑</span><b>Erase</b></button>`)+'<button type="button" class="dw-tb" onclick="dwCadLayersOpen()"><span>▤</span><b>Layers</b></button>'}function dwCadOnMode(t){const e=_dwE;if(e){if("function"==typeof dwCadKOnMode&&dwCadKOnMode(t),"function"==typeof dwCadOOnMode&&dwCadOOnMode(t),"undefined"!=typeof DW_KMODES&&DW_KMODES.has(t)||"undefined"!=typeof DW_OMODES&&DW_OMODES.has(t))return e.ct=null,void(e.cbox=!1);if(!DW_CMODES.has(t))return e.ct=null,void(e.cbox=!1);e.ct="cselect"===t?null:{k:t,stage:(e.cs||[]).length?"base":"pick"},"cselect"!==t&&(e.cbox=!1)}}function _dwCSnap(t){if("function"==typeof dwCadSnapP)try{const e=dwCadSnapP(t,14,_dwE&&_dwE.ct&&_dwE.ct.base);if(e&&"Nea"!==e.k)return{p:e.p,k:e.k}}catch(t){}if("function"==typeof dwASnap)try{const e=dwASnap(t,{px:14});if(e)return{p:e.p,k:e.k}}catch(t){}return{p:t,k:""}}function _dwCSelBox(){const t=_dwE,e=t.bg.cad;let n=1/0,a=1/0,d=-1/0,o=-1/0;return(t.cs||[]).forEach(t=>{const r=e.byId.get(t),s=r&&dwCadTess(r,e.base).bb;s&&(n=Math.min(n,s[0]),a=Math.min(a,s[1]),d=Math.max(d,s[2]),o=Math.max(o,s[3]))}),isFinite(n)?[n,a,d,o]:null}function _dwCCentre(){const t=_dwCSelBox();return t?[(t[0]+t[2])/2,(t[1]+t[3])/2]:[0,0]}function _dwCPreview(t,e){if(!t||!t.base||!e)return null;const n=t.base;if("cmove"===t.k||"ccopy"===t.k)return _dwCMT(e[0]-n[0],e[1]-n[1]);if("crot"===t.k){const a=180*Math.atan2(e[1]-n[1],e[0]-n[0])/Math.PI;return _dwCMR(n[0],n[1],t.fine?a:15*Math.round(a/15))}return null}function dwCadDown(t,e,n){const a=_dwE;if(!dwCadReady())return;if("cselect"!==a.mode)return;if(a.cbox)return void(t.k="cbox");const d=dwCadHit(n,t.mouse?10:14);d&&((a.cs||[]).includes(d)||t.mouse)&&(t.k="cdrag",t.cid=d)}function dwCadDragStart(t){const e=_dwE;(e.cs||[]).includes(t.cid)||(e.cs=[t.cid],dwEdRenderSel());const n=_dwCSnap(t.w);e.ct={k:"drag",base:t.w,snapK:n.k}}function dwCadDragTo(t,e){const n=_dwE;n.ct&&(n.ct.hover=e,n.ct.M=_dwCMT(e[0]-t.w[0],e[1]-t.w[1]),dwEdRenderTmp())}function dwCadDragEnd(t){const e=_dwE,n=e.ct&&e.ct.M;if(e.ct=null,n&&(n[4]||n[5])){_dwCKeptHint(dwCadApply(e.cs,n,!1).kept)}dwEdRenderTmp()}function dwCadBoxTo(t,e){_dwE.ct={k:"box",a:t.w,b:e},dwEdRenderTmp()}function dwCadBoxEnd(t){const e=_dwE,n=e.ct;if(e.ct=null,n&&"box"===n.k){const t=dwCadBoxPick(n.a,n.b,n.b[0]<n.a[0]),a=new Set(e.cs||[]);t.forEach(t=>a.add(t)),e.cs=[...a]}dwEdRenderTmp(),dwEdRenderSel(),dwEdPanel(),dwEdModeHint(),dwEdTools()}function dwCadWantsHover(){const t=_dwE;return!(!t||"cad"!==t.tb||!(t.ct&&t.ct.base||"function"==typeof dwCadKWantsHover&&dwCadKWantsHover()||"function"==typeof dwCadOWantsHover&&dwCadOWantsHover()))}function dwCadHover(t){const e=_dwE;if("function"==typeof dwCadKWantsHover&&dwCadKWantsHover())return dwCadKHover(t);if("function"==typeof dwCadOWantsHover&&dwCadOWantsHover())return dwCadOHover(t);if(!e.ct)return;const n=_dwCSnap(t);e.ct.hover=n.p,e.ct.snapK=n.k,e.ct.M=_dwCPreview(e.ct,n.p),dwEdRenderTmp()}function _dwCKeptHint(t){t&&dwEdHint(`<span>${t} table or similar object${1===t?"":"s"} kept as AutoCAD wrote ${1===t?"it stayed where it was":"them stayed where they were"} — explode ${1===t?"it":"them"} first to move ${1===t?"it":"them"}</span>`,4500)}function dwCadTap(t,e){const n=_dwE;if(!dwCadReady())return!0;if("function"==typeof dwCadKTap&&dwCadKTap(t,e))return!0;if("function"==typeof dwCadOTap&&dwCadOTap(t,e))return!0;const a=n.ct,d=t.w;if("cselect"===n.mode||!a||"pick"===a.stage)return(()=>{const a=dwCadHit(d,t.mouse?10:14);if(a?(n.cs||[]).includes(a)?n.cs=n.cs.filter(t=>t!==a):n.cs=(n.cs||[]).concat([a]):"cselect"===n.mode&&(n.cs=[]),e&&a){const t=n.bg.cad.byId.get(a);if(t&&("T"===t.t||"M"===t.t))return n.cs=[a],dwEdRenderSel(),dwEdPanel(),void dwCadEditText()}dwEdRenderSel(),dwEdPanel(),dwEdModeHint(),dwEdTools()})(),!0;const o=_dwCSnap(d);if("base"===a.stage)return a.base=o.p,a.stage="cscale"===a.k?"factor":"to",dwEdRenderTmp(),dwEdModeHint(),!0;if("to"===a.stage){const t=_dwCPreview(a,o.p);if(!t)return!0;dwEdBegin();const e=dwCadApply(n.cs,t,"ccopy"===a.k);return dwEdChanged(),dwEdPanel(),_dwCKeptHint(e.kept),"ccopy"===a.k?(a.n=(a.n||0)+e.ids.length,a.hover=null,a.M=null,dwEdRenderTmp(),e.kept||dwEdModeHint()):(n.ct=null,n.mode="cselect",dwEdTools(),dwEdRenderTmp(),e.kept||dwEdModeHint()),!0}return!0}function _dwCNum(t){const e=document.getElementById(t),n=e?parseFloat(String(e.value).replace(",",".")):NaN;return isFinite(n)?n:null}function _dwCUnit(){const t=dwUpm(_dwE.d);return t?{k:t,lb:"m"}:{k:1,lb:_dwE.d.units||"units"}}function dwCadKey(t,e){const n=_dwE;if("cad"!==n.tb)return!1;if("function"==typeof dwCadKKey&&dwCadKKey(t))return t.preventDefault(),!0;if("function"==typeof dwCadOKey&&dwCadOKey(t))return t.preventDefault(),!0;if(e&&"a"===t.key.toLowerCase())return t.preventDefault(),dwCadSelectAll(),!0;if(("Delete"===t.key||"Backspace"===t.key)&&(n.cs||[]).length)return t.preventDefault(),dwCadEraseSel(),!0;if("Escape"===t.key){if(document.getElementById("dwSheet"))return!1;if(n.ct&&"drag"!==n.ct.k)return n.ct=null,n.mode="cselect",dwEdTools(),dwEdRenderTmp(),dwEdModeHint(),!0;if((n.cs||[]).length)return dwCadClear(),!0}return!("Enter"!==t.key||!n.ct||"pick"!==n.ct.stage)&&(t.preventDefault(),dwCadNext(),!0)}function dwCadModeHint(){const t=_dwE,e=(t.cs||[]).length,n=t.ct,a=dwCadReady()?_dwCUnit():{lb:""},btn=(t,e,n)=>`<button type="button"${n?` class="${n}"`:""} onclick="${e}">${t}</button>`,inp=(t,e,n)=>`<label class="dw-num">${n}<input id="${t}" type="text" inputmode="decimal" placeholder="${e}" onkeydown="if(event.key==='Enter')dwCadTyped()"></label>`;if(!dwCadReady())return void dwEdHint(t.bgErr?`<span>⚠ The background did not load: ${_dwEsc(t.bgErr)}</span>`:"<span>Loading the AutoCAD drawing…</span>");if("function"==typeof dwCadKHint&&dwCadKHint())return;if("function"==typeof dwCadOHint&&dwCadOHint())return;const d=e?`<span><b>${e}</b> picked</span>`:"";if("cselect"===t.mode)return void dwEdHint(`${d||`<span>${t.cbox?"Drag across an area: left to right takes what is inside, right to left what it touches":"Tap objects to pick them · double-tap a text to change it"}</span>`}\n      ${btn(t.cbox?"▭ Area: on":"▭ Area","dwCadBoxToggle()",t.cbox?"pri":"")}${e?btn("Clear","dwCadClear()"):btn("All","dwCadSelectAll()")}`);const o={cmove:"Move",ccopy:"Copy",crot:"Rotate",cscale:"Scale"}[t.mode];n&&"pick"!==n.stage?"base"!==n.stage?"to"!==n.stage?"factor"===n.stage&&dwEdHint(`<span><b>Scale:</b> how many times bigger?</span>${inp("dwCfac","2","×")}${btn("Apply","dwCadTyped()","pri")}${btn("Cancel","dwSetMode('cselect')")}`):dwEdHint(`<span><b>${o}:</b> ${"crot"===t.mode?"tap the new direction (steps of 15°)":"ccopy"===t.mode?"tap each place for a copy"+(n.n?` · ${n.n} made`:""):"tap where it goes"}</span>\n      ${"crot"===t.mode?inp("dwCang","90","°"):inp("dwCdx","0","X")+inp("dwCdy","0","Y")+`<span style="flex:0 0 auto;min-width:0">${_dwEsc(a.lb)}</span>`}${btn("Apply","dwCadTyped()")}\n      ${btn("ccopy"===t.mode&&n.n?"Done":"Cancel","dwSetMode('cselect')","ccopy"===t.mode&&n.n?"pri":"")}`):dwEdHint(`<span><b>${o}:</b> tap the ${"crot"===t.mode?"point to turn about":"base point"}</span>${"crot"===t.mode||"cscale"===t.mode?btn("Centre","dwCadCentre()"):""}\n      ${"cmove"===t.mode||"ccopy"===t.mode?inp("dwCdx","0","X")+inp("dwCdy","0","Y")+`<span style="flex:0 0 auto;min-width:0">${_dwEsc(a.lb)}</span>`+btn("Apply","dwCadTyped()"):""}\n      ${"crot"===t.mode?inp("dwCang","90","°")+btn("Apply","dwCadTyped()"):""}${"cscale"===t.mode?inp("dwCfac","2","×")+btn("Apply","dwCadTyped()"):""}\n      ${btn("Cancel","dwSetMode('cselect')")}`):dwEdHint(`<span><b>${o}:</b> ${e?e+" picked — tap more, or Next":"tap the objects to "+o.toLowerCase()}</span>${e?btn("Next","dwCadNext()","pri"):""}${btn("Cancel","dwSetMode('cselect')")}`)}function _dwCPathOf(t,e,n){let a="";for(const d of t.P){const t=e?_dwCApplyP(e,d.p):d.p;a+="M"+_dwN(t[0]-n[0])+" "+_dwN(t[1]-n[1]);for(let e=2;e<t.length;e+=2)a+="L"+_dwN(t[e]-n[0])+" "+_dwN(t[e+1]-n[1]);d.z&&(a+="Z")}return a}function _dwCTextRect(t,e){const n=_dwCTextBox(t);return`<rect x="${_dwN(t.x-e[0]+n.xs[0])}" y="${_dwN(t.y-e[1]+n.ys[0])}" width="${_dwN(n.xs[1]-n.xs[0])}" height="${_dwN(n.ys[1]-n.ys[0])}" transform="rotate(${_dwN(t.r||0)} ${_dwN(t.x-e[0])} ${_dwN(t.y-e[1])})" fill="none"/>`}function dwCadSelSVG(){const t=_dwE;if(!dwCadReady()||!(t.cs||[]).length)return"";const e=t.bg.cad,n=dwOrigin(t.d);let a="",d=0;const o=[];for(const r of t.cs){const t=e.byId.get(r);if(!t)continue;const s=dwCadTess(t,e.base);d<4e3&&(a+=_dwCPathOf(s,null,n),d+=s.P.length),o.length<400&&s.X.forEach(t=>o.push(_dwCTextRect(t,n)))}return`<path d="${a}" fill="none" stroke="#C9A84C" stroke-width="5" stroke-opacity=".55" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`+(o.length?`<g stroke="#C9A84C" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke">${o.join("")}</g>`:"")}function dwCadTmpSVG(){const t=_dwE,e=t.ct,n=(dwCadReady()&&"function"==typeof dwCadKTmpSVG?dwCadKTmpSVG():"")+(dwCadReady()&&"function"==typeof dwCadOTmpSVG?dwCadOTmpSVG():"");if(!e||!dwCadReady())return n;const a=dwOrigin(t.d),d=1/t.s,o=[];if("box"===e.k){const t=e.b[0]<e.a[0],d=Math.min(e.a[0],e.b[0])-a[0],r=Math.min(e.a[1],e.b[1])-a[1];return o.push(`<rect x="${_dwN(d)}" y="${_dwN(r)}" width="${_dwN(Math.abs(e.b[0]-e.a[0]))}" height="${_dwN(Math.abs(e.b[1]-e.a[1]))}" fill="${t?"rgba(46,125,50,.10)":"rgba(21,101,192,.10)"}" stroke="${t?"#2E7D32":"#1565C0"}" stroke-width="1.5"${t?' stroke-dasharray="7 4"':""} vector-effect="non-scaling-stroke"/>`),o.join("")+n}if(e.M){const n=t.bg.cad;let d="",r=0;for(const s of t.cs||[]){const t=n.byId.get(s);if(!t||"X"===t.t)continue;const c=dwCadTess(t,n.base);if(d+=_dwCPathOf(c,e.M,a),c.X.forEach(t=>{const n=_dwCApplyT(e.M,t);r<300&&(o.push(`<g stroke="#C62828" stroke-width="1.5" vector-effect="non-scaling-stroke">${_dwCTextRect(n,a)}</g>`),r++)}),d.length>6e5)break}o.unshift(`<path d="${d}" fill="none" stroke="#C62828" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`)}if(e.base){const t=e.base;o.push(`<circle cx="${_dwN(t[0]-a[0])}" cy="${_dwN(t[1]-a[1])}" r="${_dwN(5*d)}" fill="#C62828" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`),e.hover&&"drag"!==e.k&&o.push(`<line x1="${_dwN(t[0]-a[0])}" y1="${_dwN(t[1]-a[1])}" x2="${_dwN(e.hover[0]-a[0])}" y2="${_dwN(e.hover[1]-a[1])}" stroke="#C62828" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`)}if(e.hover&&e.snapK&&"drag"!==e.k){const t=e.hover,n=7*d,r="function"==typeof _dwKMarkSVG?_dwKMarkSVG(t,e.snapK,a):"";r?o.push(r):o.push(`<rect x="${_dwN(t[0]-a[0]-n)}" y="${_dwN(t[1]-a[1]-n)}" width="${_dwN(2*n)}" height="${_dwN(2*n)}" fill="none" stroke="#2E7D32" stroke-width="2" vector-effect="non-scaling-stroke"/>`)}return o.join("")+n}window.dwCadSwitch=async function(){const t=_dwE;if(t&&t.canEdit){if("cad"===t.tb)return t.tb=t.view.tb="elv",t.cs=[],t.ct=null,t.cbox=!1,t.mode="select",dwEdKeepView(),dwEdTools(),dwEdRenderSel(),dwEdRenderTmp(),dwEdModeHint(),void dwEdPanel();if(!t.d.bg||"dxf"!==t.d.bg.kind)return toast("Import an AutoCAD drawing (DXF) as the background first");if(!t.bg)return toast(t.bgErr?"⚠ The background did not load: "+t.bgErr:"The background is still loading — try again in a moment");if(!t.bg.cad){if(!await uiConfirm("Edit the AutoCAD background\n\nThis background was imported before v299, as outlines only. Make it editable here?\n\nEach outline becomes a polyline and each text a text, on the same layers. Arcs, blocks and dimensions of the original file are not recovered: to get those, import the DXF again (Settings › Replace the background).",{okText:"Make editable",title:"Edit the AutoCAD background",danger:!1})||!await dwCadFromV1())return}t.tb=t.view.tb="cad",t.tmp=null,t.sel=null,t.mode="cselect",t.cs=[],t.ct=null,t.cbox=!1,dwEdKeepView(),dwEdTools(),dwEdRenderSel(),dwEdRenderTmp(),dwEdModeHint(),dwEdPanel()}},window.dwCadTyped=function(){const t=_dwE;if(!t||!dwCadReady()||!(t.cs||[]).length)return;const e=t.ct||{k:"cmove"},n=_dwCUnit();let a=null;if("cmove"===e.k||"ccopy"===e.k){const t=_dwCNum("dwCdx"),e=_dwCNum("dwCdy");if(null===t&&null===e)return toast("Type how far to move");a=_dwCMT((t||0)*n.k,(e||0)*n.k)}else if("crot"===e.k){const t=_dwCNum("dwCang");if(null===t)return toast("Type the angle in degrees (anticlockwise)");const n=e.base||_dwCCentre();a=_dwCMR(n[0],n[1],t)}else if("cscale"===e.k){const t=_dwCNum("dwCfac");if(!(t>0))return toast("Type a factor above 0 (2 doubles, 0.5 halves)");const n=e.base||_dwCCentre();a=_dwCMS(n[0],n[1],t)}if(!a)return;dwEdBegin();const d=dwCadApply(t.cs,a,"ccopy"===e.k);dwEdChanged(),dwEdPanel(),_dwCKeptHint(d.kept),"ccopy"!==e.k&&(t.ct=null,t.mode="cselect",dwEdTools()),dwEdRenderTmp(),d.kept||dwEdModeHint()},window.dwCadNext=function(){const t=_dwE;if(t&&t.ct){if(!(t.cs||[]).length)return toast("Pick at least one object first");t.ct.stage="base",dwEdModeHint()}},window.dwCadCentre=function(){const t=_dwE;t&&t.ct&&(t.ct.base=_dwCCentre(),t.ct.stage="cscale"===t.ct.k?"factor":"to",dwEdRenderTmp(),dwEdModeHint())},window.dwCadBoxToggle=function(){const t=_dwE;t&&(t.cbox=!t.cbox,dwEdModeHint())},window.dwCadClear=function(){const t=_dwE;t&&(t.cs=[],t.ct="cselect"===t.mode?null:{k:t.mode,stage:"pick"},dwEdRenderSel(),dwEdRenderTmp(),dwEdPanel(),dwEdModeHint(),dwEdTools())},window.dwCadSelectAll=function(t){const e=_dwE;if(!e||!dwCadReady())return;const n=e.bg.cad,a=_dwCLayOK(e.bg);e.cs=n.ents.filter(e=>a(e.l)&&(null==t||e.l===t)).map(t=>t.id),"cad"!==e.tb&&(e.tb=e.view.tb="cad",dwEdKeepView()),e.mode="cselect",e.ct=null,dwEdTools(),dwEdRenderSel(),dwEdRenderTmp(),dwEdPanel(),dwEdModeHint()},window.dwCadEraseSel=function(){const t=_dwE;if(!t||!dwCadReady()||!(t.cs||[]).length)return;const e=t.cs.length;dwEdBegin(),dwCadEraseIds(t.cs),t.cs=[],t.ct="cselect"===t.mode?null:{k:t.mode,stage:"pick"},dwEdChanged(),dwEdPanel(),dwEdTools(),dwEdHint(`<span>${e} object${1===e?"":"s"} erased — Undo brings ${1===e?"it":"them"} back</span>`,3e3)};const DW_CAD_COLS=[[256,"By layer"],[0,"By block"],[1,"Red"],[2,"Yellow"],[3,"Green"],[4,"Cyan"],[5,"Blue"],[6,"Magenta"],[7,"White / black"],[8,"Grey"],[9,"Light grey"],[30,"Orange"],[40,"Amber"],[150,"Sky blue"],[250,"Dark grey"]];function _dwCColOpts(t){const e=DW_CAD_COLS.slice();return""===t||null==t||e.some(e=>e[0]===t)||e.push([t,"Colour "+t]),e.map(([e,n])=>`<option value="${e}" ${String(e)===String(t)?"selected":""}>${_dwEsc(n)}</option>`).join("")}function dwCadPanelHTML(){const t=_dwE;if(!dwCadReady()||!(t.cs||[]).length)return"";const e=t.bg.cad,n=t.cs.map(t=>e.byId.get(t)).filter(Boolean);if(!n.length)return"";const a={};n.forEach(t=>{const e="I"===t.t?"Block "+t.n:_dwCKind(t);a[e]=(a[e]||0)+1});const d=Object.keys(a),o=1===n.length?n[0]:null,cv=t=>null==t.c?256:t.c,r=n.every(t=>t.l===n[0].l)?n[0].l:"",s=n.every(t=>cv(t)===cv(n[0]))?cv(n[0]):"",c=n.filter(t=>"X"===t.t).length,l=o?"I"===o.t?"Block "+o.n:_dwCKind(o):n.length+" objects",i=o?"":d.slice(0,4).map(t=>`${a[t]} ${t.toLowerCase()}`).join(" · ")+(d.length>4?" …":"");let w=`<div class="dw-sec"><div class="dw-grid2">\n    ${_dwFld("Layer",`<select onchange="dwCadSetLayer(this.value)">${r?"":'<option value="" selected>— several —</option>'}${e.lays.map(t=>`<option value="${_dwEsc(t.k)}" ${t.k===r?"selected":""}>${_dwEsc(t.n)}${t.lock?" 🔒":""}</option>`).join("")}</select>`)}\n    ${_dwFld("Colour",`<select onchange="dwCadSetColour(this.value)">${""===s?'<option value="" selected>— several —</option>':""}${_dwCColOpts(s)}</select>`)}\n  </div></div>`;if(o&&("T"===o.t||"M"===o.t)){const t=_dwE.d.units||"units";w+=`<div class="dw-sec">${_dwFld("Text",`<textarea id="dwCTxt" rows="${"M"===o.t?4:2}">${_dwEsc("M"===o.t?dwCadMtextPlain(o.s):_dwCPct(o.s))}</textarea>`,"w")}\n      <div class="dw-grid2">${_dwFld("Height ("+_dwEsc(t)+")",`<input id="dwCTh" type="text" inputmode="decimal" value="${dwRound(o.h,4)}">`)}\n      ${_dwFld("Angle (°)",`<input id="dwCTr" type="text" inputmode="decimal" value="${dwRound(o.r||0,2)}">`)}</div>\n      ${"M"===o.t&&/\\[A-Za-z]|[{}]/.test(o.s)?'<div class="dw-note">This text has formatting inside it (fonts, colours, stacking). Changing the words keeps them plain.</div>':""}\n      <div class="dw-acts"><button type="button" class="btn btn-sm btn-primary" onclick="dwCadTextApply()">Apply</button></div></div>`}if(o&&"I"===o.t){const t=e.base.blocks[o.n];w+=`<div class="dw-sec"><div class="dw-note">At ${dwRound(o.x,3)}, ${dwRound(o.y,3)} · turned ${dwRound(o.r||0,2)}° · scale ${dwRound(null==o.sx?1:o.sx,4)}${null!=o.sy&&o.sy!==o.sx?" × "+dwRound(o.sy,4):""}${o.nc>1||o.nr>1?` · array ${o.nc||1} × ${o.nr||1}`:""}${t?"":" · the block's drawing is not in the file (an external reference)"}</div>\n      ${(o.at||[]).length?(o.at||[]).map((t,e)=>_dwFld(_dwEsc(t.tg||"Attribute "+(e+1)),`<input type="text" data-i="${e}" class="dwCAtt" value="${_dwEsc(_dwCPct(t.s))}">`)).join("")+'<div class="dw-acts"><button type="button" class="btn btn-sm btn-primary" onclick="dwCadAttApply()">Apply</button></div>':""}</div>`}!o||"DM"!==o.t&&"H"!==o.t||"function"!=typeof dwCadObjPanel||(w+=dwCadObjPanel(o)),c&&(w+=`<div class="dw-sec"><div class="dw-note">${c===n.length?"This is kept exactly as AutoCAD wrote it":c+" of these are kept exactly as AutoCAD wrote them"} (tables, multileaders, angular and ordinate dimensions and the like). They can be erased, put on another layer, re-coloured, or exploded into lines and texts; they cannot be moved as they are.</div></div>`);const u="function"==typeof dwCadExplode&&n.some(t=>"I"===t.t||"DM"===t.t||"X"===t.t||"H"===t.t&&!t.sf);return w+=`<div class="dw-acts">\n    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cmove')">Move</button>\n    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('ccopy')">Copy</button>\n    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('crot')">Rotate</button>\n    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cscale')">Scale</button>\n    ${"function"==typeof dwCadArrayOpen?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode(\'cmir\')">Mirror</button>\n    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode(\'carr\')">Array</button>':""}\n    ${"function"==typeof dwCadMakeBlock?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadMakeBlock()">Make block</button>':""}\n    ${u?'<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadExplode()">Explode</button>':""}\n    <button type="button" class="btn btn-sm btn-danger" onclick="dwCadEraseSel()">Erase</button></div>`,`<div class="dw-ph"><div class="dw-pht"><b>${_dwEsc(l)}</b>${i?`<span>${_dwEsc(i)}</span>`:""}</div><button type="button" class="dw-x sm" aria-label="Close" onclick="dwCadClear()">✕</button></div>\n    <div class="dw-pb">${w}</div>`}async function dwCadEditText(){const t=_dwE;if(!t||!dwCadReady()||1!==(t.cs||[]).length)return;const e=t.bg.cad.byId.get(t.cs[0]);if(!e||"T"!==e.t&&"M"!==e.t)return;const n="M"===e.t?dwCadMtextPlain(e.s):_dwCPct(e.s);if("M"===e.t&&n.indexOf("\n")>=0)return;const a=await uiPrompt("The words of this text",n,{title:"Change the text",okText:"Apply"});null!=a&&a!==n&&String(a).trim()&&_dwE===t&&(dwEdBegin(),dwCadEach(t.cs,t=>{t.s="M"===t.t?String(a).replace(/\\/g,"\\\\").replace(/\{/g,"\\{").replace(/\}/g,"\\}"):String(a)}),dwEdChanged(),dwEdPanel())}function _dwCLayEdit(t,e){const n=_dwE;if(!n||!n.canEdit||!dwCadReady())return;dwEdBegin();const a=dwCadOf(n.d);a.lay[t]=Object.assign({},a.lay[t]||{}),!1!==e(a.lay[t],a)?(Object.keys(a.lay[t]).length||delete a.lay[t],dwCadTouch(a),dwEdChanged(),dwEdRenderSel(),dwEdPanel(),document.getElementById("dwCLayBox")&&dwCadLayersOpen()):n.undo.pop()}window.dwCadSetLayer=function(t){const e=_dwE;if(!e||!dwCadReady()||!t)return;dwEdBegin();const n=dwCadEach(e.cs,e=>{if(e.l===t)return!1;e.l=t});dwEdChanged(),dwEdPanel();const a=e.bg.cad.lays.find(e=>e.k===t);n&&dwEdHint(`<span>${n} object${1===n?"":"s"} now on ${_dwEsc(a?a.n:t)}</span>`,2500)},window.dwCadSetColour=function(t){const e=_dwE;if(!e||!dwCadReady()||""===t)return;const n=parseInt(t,10);dwEdBegin(),dwCadEach(e.cs,t=>{256===n?delete t.c:t.c=n,delete t.tc}),dwEdChanged(),dwEdPanel()},window.dwCadTextApply=function(){const t=_dwE;if(!t||!dwCadReady()||1!==(t.cs||[]).length)return;const e=document.getElementById("dwCTxt"),n=e?String(e.value):"";if(!n.trim())return toast("A text needs some words — Erase removes it");const a=_dwCNum("dwCTh"),d=_dwCNum("dwCTr");dwEdBegin(),dwCadEach(t.cs,t=>{if("M"===t.t)n!==dwCadMtextPlain(t.s)&&(t.s=n.replace(/\\/g,"\\\\").replace(/\{/g,"\\{").replace(/\}/g,"\\}").replace(/\r?\n/g,"\\P"));else{if("T"!==t.t)return!1;n!==_dwCPct(t.s)&&(t.s=n.replace(/\r?\n/g," "))}a>0&&(t.h=a),null!==d&&(t.r=_dwCAng(d))}),dwEdChanged(),dwEdPanel(),dwEdHint("<span>Text changed</span>",2e3)},window.dwCadAttApply=function(){const t=_dwE;if(!t||!dwCadReady()||1!==(t.cs||[]).length)return;const e={};document.querySelectorAll("#dwPanel .dwCAtt").forEach(t=>{e[t.getAttribute("data-i")]=String(t.value)}),dwEdBegin(),dwCadEach(t.cs,t=>{if("I"!==t.t)return!1;(t.at||[]).forEach((t,n)=>{null!=e[n]&&e[n]!==_dwCPct(t.s)&&(t.s=e[n])})}),dwEdChanged(),dwEdPanel(),dwEdHint("<span>Attributes changed</span>",2e3)},window.dwCadLayersOpen=function(){const t=_dwE;if(!t)return;if(!dwCadReady())return dwLayersOpen();const e=t.bg.cad,n=t.view.lay||{},a={};e.ents.forEach(t=>{a[t.l]=(a[t.l]||0)+1});const d=["",...Object.keys(e.base.ltypes||{})],o=t.canEdit;dwSheet(`${dwSheetHead("AutoCAD layers",e.lays.length+" layer"+(1===e.lays.length?"":"s"))}<div class="dw-body" id="dwCLayBox">\n    <div class="dw-note">Tick to show. 🔒 locks a layer: you see it but cannot pick it. Colour, line type and names are saved with the drawing and go into the DXF.</div>\n    <div class="dw-clays">${e.lays.map(t=>{const e=jsArg(t.k),r=a[t.k]||0;return`<div class="dw-clay">\n        <input type="checkbox" title="Show" ${!1!==n[t.n]?"checked":""} onchange="dwToggleLay(${jsArg(t.n)});dwCadLayersOpen()">\n        <button type="button" class="dw-clk${t.lock?" on":""}" title="${t.lock?"Unlock":"Lock"}" ${o?`onclick="dwCadLayLock(${e})"`:"disabled"}>${t.lock?"🔒":"🔓"}</button>\n        <select title="Colour" class="dw-ccol" style="border-left:6px solid ${dwAci(t.c)}" ${o?`onchange="dwCadLaySet(${e},'c',this.value)"`:"disabled"}>${_dwCColOpts(t.c).replace(/<option value="(256|0)"[^>]*>[^<]*<\/option>/g,"")}</select>\n        <input class="dw-cnm" type="text" value="${_dwEsc(t.n)}" ${o&&"0"!==t.k?`onchange="dwCadLayRename(${e},this.value)"`:"disabled"}>\n        <span class="dw-lc">${r?r.toLocaleString("en-GB"):"empty"}</span>\n        ${d.length>1?`<select title="Line type" class="dw-clt" ${o?`onchange="dwCadLaySet(${e},'lt',this.value)"`:"disabled"}>${d.map(e=>`<option value="${_dwEsc(e)}" ${e===(t.lt||"")||!e&&/^continuous$/i.test(t.lt||"")?"selected":""}>${_dwEsc(e||"Continuous")}</option>`).join("")}</select>`:""}\n        ${r?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwSheetClose();dwCadSelectAll(${e})">Pick all</button>`:""}\n        ${o&&!r&&"0"!==t.k?`<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayDel(${e})">Delete</button>`:""}\n      </div>`}).join("")}</div>\n    ${o?`<div class="dw-acts"><button type="button" class="btn btn-sm btn-primary" onclick="dwCadLayNew()">+ New layer</button>\n      ${(t.cs||[]).length?'<span class="dw-note" style="margin:0">Picked objects go to a layer from their panel.</span>':""}</div>`:""}\n  </div>`,{wide:!0})},window.dwCadLayLock=function(t){const e=_dwE&&dwCadReady()&&_dwE.bg.cad.lays.find(e=>e.k===t);if(!e)return;_dwCLayEdit(t,t=>{t.lock=!e.lock});const n=_dwE;!e.lock&&n.cs&&(n.cs=n.cs.filter(e=>{const a=n.bg.cad.byId.get(e);return a&&a.l!==t})),dwEdRenderSel(),dwEdPanel()},window.dwCadLaySet=function(t,e,n){if("c"===e){const e=parseInt(n,10);if(!(e>=1&&e<=255))return;_dwCLayEdit(t,t=>{t.c=e})}else"lt"===e&&_dwCLayEdit(t,t=>{t.lt=String(n||"")})};const _DWC_BADNAME=/[<>\/\\":;?*|=`]/;function dwCadBaseOf(t){return dwCadDecode("string"==typeof t?JSON.parse(t):t)}async function _dwCPutModel(t,e,n){const a=_dwCadJson(t);n&&n("Compressing…");const d=await dwGzip(a),o=d||a;if(o.length>20971520)return{tooBig:!0,size:o.length};n&&n(`Saving ${(o.length/1048576).toFixed(1)} MB…`);const r=await dwFilePut(o,{did:e,kind:"bg",enc:d?"gz":"txt",onProgress:(t,e)=>n&&n(e>1?`Saving part ${t} of ${e}…`:"Saving…")}),s=dwCadBaseOf(a);return _dwBgCache.set(r.fid,{kind:"cadbase",base:s}),{f:r,base:s}}async function dwCadImportGo(t,e,n){const a=n||{};dwBusy("Importing "+t.name,"Reading each object…"),await new Promise(t=>setTimeout(t,30));try{const n=await dwCadParse(await t.file.arrayBuffer(),{});if(!n||!n.ok)throw new Error({binary:"This is a binary DXF. In AutoCAD save it again as an ASCII DXF.",notdxf:"This file is not a readable DXF.",noentities:"The DXF has no drawing in it.",empty:"Nothing could be read from this DXF's model space."}[n&&n.err]||"The DXF could not be read: "+(n&&n.err||"unknown error"));if(n.cut)return!1;!1===a.texts&&(n.ents=n.ents.filter(t=>"T"!==t.t&&"M"!==t.t));const d=t.ext||t.res.ext,o=[d.minX,d.minY],r=dwCadEncode(n,e,o,{minX:d.minX,minY:d.minY,maxX:d.maxX,maxY:d.maxY});if(!r.E.length)throw new Error("the chosen layers hold nothing to draw");const s=await _dwCPutModel(r,t.did,dwBusyMsg);if(s.tooBig)return!1;const c=s.f,l={kind:"dxf",cad:2,fid:c.fid,parts:c.parts,enc:c.enc,bytes:c.bytes,name:t.name,ext:r.ext,layers:r.L.map(t=>({n:t[0],c:t[1]})),units:t.unit,ver:n.hdr&&n.hdr.ver||"",n:r.E.length,at:dwNow(),by:dwMe()};return await dwApplyBg(t.did,l,{org:o,upm:DW_UNITS[t.unit].upm,units:t.unit,bgMode:t.col}),window._dwImp=null,dwSheetClose(),saveToast(`Background imported ✓ — ${r.E.length.toLocaleString("en-GB")} objects you can edit (CAD in the tool bar)`),!0}catch(t){return dwSheet(`${dwSheetHead("Import failed")}<div class="dw-body"><p class="dw-p">${escapeHtml(t&&t.message||String(t))}</p></div>\n      <div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`),!0}}async function dwCadFromV1(){const t=_dwE,e=t&&t.bg;if(!t||!e||"dxf"!==e.kind||e.cad)return!1;const n=e.o||[0,0],a=[],d=[];let o=0;if(e.layers.forEach(t=>{a.push({n:t.n,c:t.c||7,on:!0,lock:!1,lt:"",tc:0}),t.polys.forEach(e=>{const a=new Array(e.p.length);for(let t=0;t<e.p.length;t++)a[t]=e.p[t]+n[1&t];const r={t:"P",id:"v"+ ++o,l:t.n,v:a};e.z&&(r.z=1),d.push(r)}),t.texts.forEach(e=>{const a={t:"T",id:"v"+ ++o,l:t.n,x:e.x+n[0],y:e.y+n[1],h:e.h,s:e.s,r:e.r||0},r={c:1,r:2}[e.al]||0,s={m:2,t:3}[e.va]||0;r&&(a.al=r),s&&(a.va=s),(r||s)&&(a.ax=a.x,a.ay=a.y),d.push(a)})}),!d.length)return toast("The background has nothing to edit"),!1;dwBusy("Making the background editable","Preparing…");try{const o=dwCadEncode({layers:a,ents:d,blocks:{},ltypes:{},styles:{},hdr:{ins:0,ver:t.d.bg.ver||""}},null,n,e.ext),r=await _dwCPutModel(o,t.id,dwBusyMsg);if(r.tooBig)throw new Error("the background is too large to keep as separate objects");if(_dwE!==t)return!1;const s=t.d.bg;t.d.bg=Object.assign({},s,{cad:2,fid:r.f.fid,parts:r.f.parts,enc:r.f.enc,bytes:r.f.bytes,n:o.E.length,at:dwNow(),by:dwMe()}),delete t.d.cad,t.bg=dwCadViewOf(r.base,t.d),t.undo=[],t.redo=[],t.cadOld={fid:s.fid,parts:s.parts},t.dirty=!0,dwEdSaveState(),dwEdRenderAll(),dwSheetClose();return await dwSave(!0)&&saveToast(`Background is editable ✓ — ${o.E.length.toLocaleString("en-GB")} objects`),!0}catch(t){return dwSheet(`${dwSheetHead("Could not make it editable")}<div class="dw-body"><p class="dw-p">${escapeHtml(t&&t.message||String(t))}</p></div>\n      <div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`),!1}}async function dwCadBeforeSave(t){const e=t.d.cad;if(!e||!t.d.bg||"dxf"!==t.d.bg.kind||!t.bg||!t.bg.cad||t._baking)return!0;if(JSON.stringify(e).length<=12e4)return!0;t._baking=!0;try{dwEdHint("<span>Folding your CAD changes into the drawing file…</span>");const n=t.bg.cad.base,a=dwCadEncode(dwCadBake(n,e),null,n.o,n.ext),d=await _dwCPutModel(a,t.id,t=>dwEdHint(`<span>${_dwEsc(t)}</span>`));if(d.tooBig)return!0;const o=t.d.bg;return t.d.bg=Object.assign({},o,{fid:d.f.fid,parts:d.f.parts,enc:d.f.enc,bytes:d.f.bytes,n:a.E.length,layers:a.L.map(t=>({n:t[0],c:t[1]})),at:dwNow(),by:dwMe()}),delete t.d.cad,t.bg=dwCadViewOf(d.base,t.d),t.cs=[],t.undo=[],t.redo=[],t.cadOld={fid:o.fid,parts:o.parts},dwEdRenderBg(),dwEdRenderSel(),dwEdPanel(),dwEdHint("<span>Changes folded into the file — Undo starts again from here</span>",3500),!0}finally{t._baking=!1}}function dwCadAfterSave(t){const e=t.cadOld;e&&(t.cadOld=null,e.fid&&e.fid!==(t.d.bg&&t.d.bg.fid)&&!dwFileInUse(e.fid,t.id)&&dwFileDel(e.fid,e.parts))}function dwCadDxfInto(t,e,n,a){const d=e.cad,o=d.base,r=DwDxf.g,s=DwDxf.num,T=t=>DwDxf.txt(t),c={},l=new Map,i=new Set,w=new Map,u=new Set(t.blocks.keys()),f=new Map(d.lays.map(t=>[t.k,t])),ltName=e=>{if(!e||/^(continuous|bylayer|byblock)$/i.test(e))return"";const n=o.ltypes&&o.ltypes[e];return n&&n.p&&n.p.length?t.ltype(e,n.p):""},lname=e=>{if(l.has(e))return l.get(e);const n=f.get(e)||{n:e,c:7,lt:"",lock:!1};let d=dwDxfName(n.n),o=2;for(;i.has(d);)d=dwDxfName(n.n).slice(0,27)+"_"+o++;i.add(d),a&&a.add(d);const r=t.layers.has(d)&&"0"!==d,s=t.layer(d,n.c||7,ltName(n.lt)||"CONTINUOUS"),c=t.layers.get(s);return c&&!r&&(c.aci=n.c||7,n.lock&&(c.fl=4)),l.set(e,s),s},head=(t,e,n)=>{r(t,0,e),r(t,8,lname(n.l));const a=n.lt?ltName(n.lt):"";a&&r(t,6,a);const d=(t=>null!=t.c?t.c:t.tc?dwNearestAci("#"+(16777215&t.tc).toString(16).padStart(6,"0")):null)(n);null!=d&&r(t,62,d)},pline=(t,e,n,a,d,o)=>{head(t,"POLYLINE",e),r(t,66,1),r(t,10,"0.0"),r(t,20,"0.0"),r(t,30,"0.0"),r(t,70,a?1:0),o&&(r(t,40,s(o)),r(t,41,s(o)));const c=lname(e.l);for(let e=0,a=0;e+1<n.length;e+=2,a++)r(t,0,"VERTEX"),r(t,8,c),r(t,10,s(n[e])),r(t,20,s(n[e+1])),r(t,30,"0.0"),d&&d[a]&&r(t,42,s(d[a]));r(t,0,"SEQEND"),r(t,8,c)},textBody=(t,e,n)=>{r(t,10,s(e.x)),r(t,20,s(e.y)),r(t,30,"0.0"),r(t,40,s(Math.max(1e-9,e.h)))},textTail=(e,n,a)=>{n.r&&r(e,50,s(n.r)),n.wf&&1!==n.wf&&r(e,41,s(n.wf)),n.ob&&r(e,51,s(n.ob)),r(e,7,(e=>{if(!e||/^standard$/i.test(e))return"STANDARD";const n=dwDxfName(e);return t.styles.has(n)||t.styles.set(n,o.styles&&o.styles[e]||{f:"",w:1}),n})(n.st)),n.gf&&r(e,71,n.gf),n.al&&r(e,72,n.al),(n.al||n.va)&&(r(e,11,s(null!=n.ax?n.ax:n.x)),r(e,21,s(null!=n.ay?n.ay:n.y)),r(e,31,"0.0")),n.va&&r(e,a,n.va)},bname=e=>{if(w.has(e))return w.get(e);let n=dwDxfName(e.replace(/^\*/,"_")),a=2;for(;u.has(n);)n=dwDxfName(e.replace(/^\*/,"_")).slice(0,27)+"_"+a++;u.add(n),w.set(e,n);const d=o.blocks[e],r=[];return t.blocks.set(n,r),d&&(t.bbase.set(n,[d.bx||0,d.by||0]),d.e.some(t=>"AD"===t.t)&&t.bflag.set(n,2),d.e.forEach(t=>one(r,t))),n};function one(e,n){switch(n.t){case"L":return head(e,"LINE",n),r(e,10,s(n.p[0])),r(e,20,s(n.p[1])),r(e,30,"0.0"),r(e,11,s(n.p[2])),r(e,21,s(n.p[3])),r(e,31,"0.0"),!0;case"P":return pline(e,n,n.v,n.z,n.b,n.w),!0;case"C":return head(e,"CIRCLE",n),r(e,10,s(n.x)),r(e,20,s(n.y)),r(e,30,"0.0"),r(e,40,s(n.r)),!0;case"A":return head(e,"ARC",n),r(e,10,s(n.x)),r(e,20,s(n.y)),r(e,30,"0.0"),r(e,40,s(n.r)),r(e,50,s(n.a0)),r(e,51,s(n.a1)),!0;case"E":{const t=_dwCEllipse(n);return pline(e,n,t.p,t.z),!0}case"S":return pline(e,n,_dwCSpline(n),!(1&~n.f)),!0;case"R":return pline(e,n,n.v,!1),!0;case"T":return head(e,"TEXT",n),textBody(e,n),r(e,1,T(n.s)),textTail(e,n,73),!0;case"AD":return head(e,"ATTDEF",n),textBody(e,n),r(e,1,T(n.s)),r(e,3,T(n.pr||n.tg||"")),r(e,2,dwDxfName(n.tg||"TAG")),r(e,70,n.f||0),textTail(e,n,74),!0;case"M":return _dwCMtext(n).forEach(t=>{const a={x:t.x,y:t.y,h:t.h,r:t.r,st:n.st,al:"c"===t.al?1:"r"===t.al?2:0};head(e,"TEXT",n),textBody(e,a),r(e,1,T(t.s)),textTail(e,a,73)}),!0;case"I":{const t=bname(n.n),a=(n.at||[]).filter(t=>t.tg);head(e,"INSERT",n),a.length&&r(e,66,1),r(e,2,t),r(e,10,s(n.x)),r(e,20,s(n.y)),r(e,30,"0.0");const d=null==n.sx?1:n.sx,o=null==n.sy?1:n.sy;return 1!==d&&r(e,41,s(d)),1!==o&&r(e,42,s(o)),n.r&&r(e,50,s(n.r)),((n.nc||1)>1||(n.nr||1)>1)&&(r(e,70,n.nc||1),r(e,71,n.nr||1),r(e,44,s(n.cs||0)),r(e,45,s(n.rs||0))),a.length&&(a.forEach(t=>{r(e,0,"ATTRIB"),r(e,8,lname(t.l||n.l)),null!=t.c&&r(e,62,t.c),textBody(e,t),r(e,1,T(t.s)),r(e,2,dwDxfName(t.tg)),r(e,70,t.inv?1:0),textTail(e,t,74)}),r(e,0,"SEQEND"),r(e,8,lname(n.l))),!0}case"O":return head(e,"POINT",n),r(e,10,s(n.x)),r(e,20,s(n.y)),r(e,30,"0.0"),!0;case"D":head(e,"TRACE"===n.k||"3DFACE"===n.k?n.k:"SOLID",n);for(let t=0;t<4;t++)r(e,10+t,s(n.p[2*t])),r(e,20+t,s(n.p[2*t+1])),r(e,30+t,"0.0");return!0;case"DM":case"H":return!("function"!=typeof dwCadObjDxf||!dwCadObjDxf(e,n,{W:t,g:r,N:s,T,head,one,base:o}))||(c[_dwCKind(n)]=(c[_dwCKind(n)]||0)+1,!1);case"X":return n.bn&&o.blocks[n.bn]?(head(e,"INSERT",n),r(e,2,bname(n.bn)),r(e,10,"0.0"),r(e,20,"0.0"),r(e,30,"0.0"),!0):(c[_dwCKind(n)]=(c[_dwCKind(n)]||0)+1,!1)}return!1}lname("0");for(const e of d.ents){const a=f.get(e.l);if(a&&!1===n[a.n])continue;const d=dwCadTess(e,o).bb,r=[];one(r,e)&&(t.ents.push(t=>{for(let e=0;e<r.length;e++)t.push(r[e])}),d&&(t.grow(d[0],d[1]),t.grow(d[2],d[3])))}return c}window.dwCadLayRename=function(t,e){const n=_dwE;if(!n||!dwCadReady())return;const a=String(e||"").trim(),d=n.bg.cad.lays.find(e=>e.k===t);if(!d)return;if(!a||a.length>255||_DWC_BADNAME.test(a))return toast('A layer name cannot be empty or use < > / \\ " : ; ? * | = `'),dwCadLayersOpen();if(n.bg.cad.lays.some(e=>e.k!==t&&e.n.toLowerCase()===a.toLowerCase()))return toast("There is already a layer called "+a),dwCadLayersOpen();if(a===d.n)return;const o=d.n;_dwCLayEdit(t,t=>{t.nm=a}),n.view.lay&&!1===n.view.lay[o]&&(delete n.view.lay[o],n.view.lay[a]=!1,dwEdKeepView(),dwEdRenderBg())},window.dwCadLayNew=async function(){const t=_dwE;if(!t||!dwCadReady())return;const e=String(await uiPrompt("Name of the new layer","",{title:"New layer",okText:"Create"})||"").trim();if(!e||_dwE!==t)return dwCadLayersOpen();if(e.length>255||_DWC_BADNAME.test(e))return toast('A layer name cannot use < > / \\ " : ; ? * | = `'),dwCadLayersOpen();if(t.bg.cad.lays.some(t=>t.n.toLowerCase()===e.toLowerCase()))return toast("There is already a layer called "+e),dwCadLayersOpen();dwEdBegin();const n=dwCadOf(t.d);let a=e,d=2;for(;t.bg.cad.lays.some(t=>t.k===a);)a=e+"~"+d++;n.nl.push({n:a,c:7,lt:""}),a!==e&&(n.lay[a]={nm:e}),dwCadTouch(n),dwEdChanged(),dwCadLayersOpen()},window.dwCadLayDel=function(t){const e=_dwE;if(!e||!dwCadReady())return;const n=e.bg.cad.base.blocks;if(e.bg.cad.ents.some(e=>e.l===t)||Object.keys(n).some(e=>n[e].e.some(e=>e.l===t)))return toast("Only an empty layer can be deleted (a block may still use it)");const a=dwCadOf(e.d),d=a.nl.some(e=>e.n===t);dwEdBegin(),d?(a.nl=a.nl.filter(e=>e.n!==t),delete a.lay[t]):a.lay[t]=Object.assign({},a.lay[t]||{},{gone:1}),dwCadTouch(a),dwEdChanged(),dwCadLayersOpen()};
+// Girêk — ELV Drawings (v299) · CAD: an imported AutoCAD drawing you can edit
+// ═══════════════════════════════════════════════════════════════════════════
+//  CAD
+//  Until v298 an imported DXF was a locked picture: its lines were flattened
+//  into one outline per layer, good to draw over and nothing more. Here every
+//  line, polyline, arc, circle, ellipse, spline, text, multiline text, point
+//  and block reference stays the object it was in AutoCAD — with its layer,
+//  colour and linetype — so it can be picked, moved, copied, turned, scaled,
+//  deleted, put on another layer or re-coloured, and written back to a DXF
+//  as the same kind of object.
+//
+//  How it is kept: the drawing as imported is one compressed file (the same
+//  chunked store as before); what you change is a short list of edits inside
+//  the drawing itself (d.cad), so a duplicate of the drawing never changes
+//  with it and an edit costs a few bytes, not a re-upload. When the list grows
+//  large, Save folds it into a new copy of the file.
+//
+//  Dimensions, hatches and tables are kept and shown, and can be deleted,
+//  re-layered and re-coloured; turning them into full objects is the next
+//  stage. Nothing here touches the ELV or Build content.
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── The reader ───────────────────────────────────────────────────────────────
+// Self-contained: it runs in a Web Worker built from its own source text, so it
+// must not use anything outside itself. ASCII DXF R12 … 2018, model space.
+function _dwCadCore(input, opt){
+  opt = opt || {};
+  var MAXE = opt.maxEnts || 600000;
+  var text = input;
+  if(typeof input !== "string"){
+    var bytes = new Uint8Array(input), head = "";
+    for(var hi = 0; hi < Math.min(22, bytes.length); hi++) head += String.fromCharCode(bytes[hi]);
+    if(head.indexOf("AutoCAD Binary DXF") === 0) return {ok:false, err:"binary"};
+    text = new TextDecoder("utf-8").decode(bytes);
+    var top = text.slice(0, 40000);
+    var vm = /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d+)/.exec(top), cpm = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/i.exec(top);
+    if(vm && vm[1] < "AC1021" && cpm){ try{ text = new TextDecoder("windows-" + cpm[1]).decode(bytes); }catch(e){} }
+    bytes = null;
+  }
+  var lines = text.split(/\r\n|\n|\r/);
+  text = null;
+  var N = lines.length >> 1, C = new Int32Array(N), V = new Array(N), k = 0, i;
+  for(i = 0; i + 1 < lines.length; i += 2){
+    var code = parseInt(lines[i], 10);
+    if(code !== code) return {ok:false, err:"notdxf"};
+    C[k] = code; V[k] = lines[i + 1]; k++;
+  }
+  N = k; lines = null;
+  if(N < 4) return {ok:false, err:"notdxf"};
+  function vt(x){ return V[x].trim(); }
+  function fl(x){ var f = parseFloat(V[x]); return f === f ? f : 0; }
+  function it(x){ return parseInt(V[x], 10) || 0; }
+
+  var hdr = {ins:0, ver:"", cp:""}, layers = [], lmap = {}, ltypes = {}, styles = {}, blocks = {}, entS = -1, entE = -1;
+  var p = 0;
+  while(p < N){
+    if(C[p] === 0 && vt(p) === "SECTION" && p + 1 < N && C[p + 1] === 2){
+      var sec = vt(p + 1), q = p + 2, e = q;
+      while(e < N && !(C[e] === 0 && vt(e) === "ENDSEC")) e++;
+      if(sec === "HEADER") readHeader(q, e);
+      else if(sec === "TABLES") readTables(q, e);
+      else if(sec === "BLOCKS") readBlocks(q, e);
+      else if(sec === "ENTITIES"){ entS = q; entE = e; }
+      p = e + 1;
+    } else p++;
+  }
+  if(entS < 0) return {ok:false, err:"noentities"};
+
+  function readHeader(s, e){
+    var name = "";
+    for(var x = s; x < e; x++){
+      if(C[x] === 9){ name = vt(x); continue; }
+      if(name === "$INSUNITS" && C[x] === 70) hdr.ins = it(x);
+      else if(name === "$ACADVER" && C[x] === 1) hdr.ver = vt(x);
+      else if(name === "$DWGCODEPAGE" && C[x] === 3) hdr.cp = vt(x);
+      else if(name === "$LTSCALE" && C[x] === 40) hdr.lts = fl(x);
+    }
+  }
+  function readTables(s, e){
+    for(var x = s; x < e; x++){
+      if(C[x] !== 0) continue;
+      var t = vt(x);
+      if(t !== "LAYER" && t !== "LTYPE" && t !== "STYLE") continue;
+      var y = x + 1, R = {};
+      var pat = [];
+      for(; y < e && C[y] !== 0; y++){
+        var c = C[y];
+        if(c === 49) pat.push(fl(y));
+        else if(R[c] === undefined) R[c] = V[y];
+      }
+      var nm = R[2] !== undefined ? String(R[2]).trim() : null;
+      if(nm !== null && nm !== ""){
+        if(t === "LAYER"){
+          var col = parseInt(R[62], 10); if(!(col === col)) col = 7;
+          var f70 = parseInt(R[70], 10) || 0;
+          if(lmap[nm] === undefined){
+            lmap[nm] = layers.length;
+            layers.push({n:nm, c:Math.abs(col) || 7, on:col >= 0 && !(f70 & 1), lock:!!(f70 & 4), lt:R[6] !== undefined ? String(R[6]).trim() : "", tc:R[420] !== undefined ? parseInt(R[420], 10) || 0 : 0});
+          }
+        } else if(t === "LTYPE"){
+          if(!/^(BYLAYER|BYBLOCK|CONTINUOUS)$/i.test(nm)) ltypes[nm] = {d:R[3] !== undefined ? String(R[3]) : "", p:pat.slice(0, 12)};
+        } else if(t === "STYLE"){
+          styles[nm] = {f:R[3] !== undefined ? String(R[3]).trim() : "", w:parseFloat(R[41]) || 1};
+        }
+      }
+      x = y - 1;
+    }
+  }
+  function readBlocks(s, e){
+    var x = s;
+    while(x < e){
+      if(C[x] === 0 && vt(x) === "BLOCK"){
+        var nm = "", bx = 0, by = 0, f = 0, y = x + 1;
+        for(; y < e && C[y] !== 0; y++){
+          if(C[y] === 2) nm = vt(y);
+          else if(C[y] === 10) bx = fl(y);
+          else if(C[y] === 20) by = fl(y);
+          else if(C[y] === 70) f = it(y);
+        }
+        var z = y;
+        while(z < e && !(C[z] === 0 && vt(z) === "ENDBLK")) z++;
+        if(nm && !/^\*(MODEL|PAPER)_SPACE/i.test(nm)) blocks[nm] = {bx:bx, by:by, f:f, s:y, e:z};
+        x = z + 1;
+      } else x++;
+    }
+  }
+  // records; POLYLINE and INSERT carry their VERTEX / ATTRIB children
+  function recs(s, e){
+    var out = [], j = s;
+    while(j < e){
+      if(C[j] !== 0){ j++; continue; }
+      var t = vt(j), a = j + 1, b = a;
+      while(b < e && C[b] !== 0) b++;
+      var r = {t:t, a:a, b:b};
+      j = b;
+      if(t === "POLYLINE" || (t === "INSERT" && follows(a, b))){
+        r.ch = [];
+        while(j < e && C[j] === 0){
+          var t2 = vt(j);
+          if(t2 === "SEQEND"){ var b2 = j + 1; while(b2 < e && C[b2] !== 0) b2++; j = b2; break; }
+          if(t2 !== "VERTEX" && t2 !== "ATTRIB") break;
+          var a2 = j + 1, bb = a2;
+          while(bb < e && C[bb] !== 0) bb++;
+          r.ch.push({t:t2, a:a2, b:bb});
+          j = bb;
+        }
+      }
+      out.push(r);
+    }
+    return out;
+  }
+  function follows(a, b){ for(var x = a; x < b; x++) if(C[x] === 66) return parseInt(V[x], 10) === 1; return false; }
+  function gv(r, c){ for(var x = r.a; x < r.b; x++) if(C[x] === c) return V[x]; return null; }
+  function gn(r, c, d){ var v = gv(r, c); if(v === null) return d; var f = parseFloat(v); return f === f ? f : d; }
+  function gs(r, c, d){ var v = gv(r, c); return v === null ? d : v; }
+
+  var nEnt = 0, cut = false, skipped = {}, seq = 0, used = {};
+  function useLayer(n){
+    if(lmap[n] === undefined){ lmap[n] = layers.length; layers.push({n:n, c:7, on:true, lock:false, lt:"", tc:0}); }
+    used[n] = 1;
+  }
+  // the things every entity carries
+  function common(r, t){
+    var o = {t:t}, h = gv(r, 5);
+    o.id = h !== null && String(h).trim() ? String(h).trim() : "e" + (++seq);
+    var l = gs(r, 8, "0").trim() || "0";
+    o.l = l; useLayer(l);
+    var c = gv(r, 62); if(c !== null){ var ci = parseInt(c, 10); if(ci !== 256 && ci === ci) o.c = ci; }
+    var tc = gv(r, 420); if(tc !== null){ var tci = parseInt(tc, 10); if(tci === tci) o.tc = tci; }
+    var lt = gv(r, 6); if(lt !== null && String(lt).trim() && !/^BYLAYER$/i.test(String(lt).trim())) o.lt = String(lt).trim();
+    var lw = gv(r, 370); if(lw !== null){ var lwi = parseInt(lw, 10); if(lwi >= 0) o.lw = lwi; }
+    var ls = gv(r, 48); if(ls !== null){ var lsf = parseFloat(ls); if(lsf > 0 && lsf !== 1) o.ls = lsf; }
+    return o;
+  }
+  // Object coordinates: a plan entity extruded along −Z (mirrored in AutoCAD)
+  // has its X axis reversed; it is turned into plain world coordinates here.
+  function neg(r){ return gn(r, 230, 1) < 0; }
+  function raw(r){
+    var g = [], v = [];
+    for(var x = r.a; x < r.b; x++){ g.push(C[x]); v.push(V[x]); }
+    (r.ch || []).forEach(function(c){ g.push(0); v.push(c.t); for(var x2 = c.a; x2 < c.b; x2++){ g.push(C[x2]); v.push(V[x2]); } });
+    return {g:g, v:v};
+  }
+  function textOf(r, o, isAttr){
+    var x = gn(r, 10, 0), y = gn(r, 20, 0), al = gn(r, 72, 0) | 0, va = gn(r, isAttr ? 74 : 73, 0) | 0;
+    var nx = neg(r);
+    o.x = nx ? -x : x; o.y = y; o.h = gn(r, 40, 0); o.s = gs(r, 1, "");
+    var rot = gn(r, 50, 0); o.r = nx ? 180 - rot : rot;
+    if(al) o.al = al; if(va) o.va = va;
+    var x2 = gv(r, 11), y2 = gv(r, 21);
+    if((al || va) && x2 !== null && y2 !== null){ o.ax = nx ? -parseFloat(x2) : parseFloat(x2); o.ay = parseFloat(y2); }
+    var wf = gn(r, 41, 1); if(wf !== 1 && wf > 0) o.wf = wf;
+    var ob = gn(r, 51, 0); if(ob) o.ob = ob;
+    var st = gv(r, 7); if(st !== null && String(st).trim()) o.st = String(st).trim();
+    var g71 = gn(r, 71, 0) | 0; if(g71 && !isAttr) o.gf = g71;      // backwards / upside down
+    return o;
+  }
+  // HATCH: its boundary loops (edges joined into closed outlines) and its
+  // pattern lines, which AutoCAD stores already scaled and turned.
+  function hatchOf(r){
+    var x = r.a, b = r.b, lp = [], fm = [], spl = false, MAXP = 20000, tot = 0;
+    var o = common(r, "H");
+    var pn = "", solid = 0, pa = 0, ps = 1, grad = false;
+    function arcPts(cx, cy, rad, a0, a1, ccw, out){
+      var s = a0, e = a1;
+      if(!ccw){ s = -a0; e = -a1; if(e > s) e -= 360; }
+      else if(e < s) e += 360;
+      var sw = e - s, n = Math.max(2, Math.min(180, Math.ceil(Math.abs(sw) / 6)));
+      for(var i = 0; i <= n; i++){ var a = (s + sw * i / n) * Math.PI / 180; out.push(cx + rad * Math.cos(a), cy + rad * Math.sin(a)); }
+      return out;
+    }
+    function ellPts(cx, cy, mx, my, ra, a0, a1, ccw, out){
+      var s = a0, e = a1;
+      if(!ccw){ s = -a0; e = -a1; if(e > s) e -= 360; }
+      else if(e < s) e += 360;
+      var sw = e - s, n = Math.max(4, Math.min(180, Math.ceil(Math.abs(sw) / 6)));
+      for(var i = 0; i <= n; i++){ var a = (s + sw * i / n) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a); out.push(cx + mx * c - my * ra * sn, cy + my * c + mx * ra * sn); }
+      return out;
+    }
+    // walk the groups in order: the same codes mean different things in turn
+    while(x < b && C[x] !== 91){
+      if(C[x] === 2) pn = vt(x); else if(C[x] === 70) solid = it(x) & 1; else if(C[x] === 450 && it(x)) grad = true;
+      x++;
+    }
+    if(x >= b) return null;
+    var nl = it(x); x++;
+    for(var L = 0; L < nl && x < b; L++){
+      while(x < b && C[x] !== 92) x++;
+      if(x >= b) break;
+      var pf = it(x); x++;
+      var pts = [];
+      if(pf & 2){
+        var hb = 0, nv = 0;
+        while(x < b && C[x] !== 93){ if(C[x] === 72) hb = it(x); x++; }
+        nv = it(x); x++;
+        var vx = [], vb = [];
+        for(var k = 0; k < nv && x < b; k++){
+          while(x < b && C[x] !== 10) x++;
+          var px = fl(x); x++;
+          var py = C[x] === 20 ? fl(x) : 0; x++;
+          var bu = 0; if(hb && C[x] === 42){ bu = fl(x); x++; }
+          vx.push(px, py); vb.push(bu);
+        }
+        for(var k2 = 0; k2 < vb.length; k2++){
+          var ax = vx[2 * k2], ay = vx[2 * k2 + 1], j2 = (k2 + 1) % vb.length, bx = vx[2 * j2], by = vx[2 * j2 + 1], bg = vb[k2];
+          pts.push(ax, ay);
+          if(bg){
+            // a bulge: the arc's angle is 4 atan(bulge)
+            var th = 4 * Math.atan(bg), ch = Math.hypot(bx - ax, by - ay);
+            if(ch > 1e-12){
+              var rad = ch / (2 * Math.sin(Math.abs(th) / 2)), mx2 = (ax + bx) / 2, my2 = (ay + by) / 2, dd = rad * Math.cos(th / 2);
+              var ux = (bx - ax) / ch, uy = (by - ay) / ch, sg = bg > 0 ? 1 : -1;
+              var ccx = mx2 - uy * dd * sg, ccy = my2 + ux * dd * sg;
+              var aa0 = Math.atan2(ay - ccy, ax - ccx), n2 = Math.max(2, Math.min(90, Math.ceil(Math.abs(th) * 180 / Math.PI / 6)));
+              for(var q = 1; q < n2; q++){ var aq = aa0 + th * q / n2; pts.push(ccx + Math.abs(rad) * Math.cos(aq), ccy + Math.abs(rad) * Math.sin(aq)); }
+            }
+          }
+        }
+      } else {
+        while(x < b && C[x] !== 93) x++;
+        var ne = it(x); x++;
+        for(var E2 = 0; E2 < ne && x < b; E2++){
+          while(x < b && C[x] !== 72) x++;
+          var et = it(x); x++;
+          var seg = [];
+          if(et === 1){
+            var l = {}; while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){ l[C[x]] = fl(x); x++; if(C[x - 1] === 21) break; }
+            seg = [l[10] || 0, l[20] || 0, l[11] || 0, l[21] || 0];
+          } else if(et === 2){
+            var a = {}; while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){ a[C[x]] = fl(x); x++; if(C[x - 1] === 73) break; }
+            arcPts(a[10] || 0, a[20] || 0, a[40] || 0, a[50] || 0, a[51] == null ? 360 : a[51], a[73] == null ? 1 : a[73], seg);
+          } else if(et === 3){
+            var el = {}; while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){ el[C[x]] = fl(x); x++; if(C[x - 1] === 73) break; }
+            ellPts(el[10] || 0, el[20] || 0, el[11] || 1, el[21] || 0, el[40] || 1, el[50] || 0, el[51] == null ? 360 : el[51], el[73] == null ? 1 : el[73], seg);
+          } else if(et === 4){
+            spl = true;
+            var cpx = [], fpx = [], lx = 0, fxx = 0;
+            while(x < b && C[x] !== 72 && C[x] !== 92 && C[x] !== 97){
+              var cc = C[x];
+              if(cc === 10) lx = fl(x); else if(cc === 20) cpx.push(lx, fl(x));
+              else if(cc === 11) fxx = fl(x); else if(cc === 21) fpx.push(fxx, fl(x));
+              x++;
+              if(cc === 23) break;
+            }
+            seg = fpx.length >= 4 ? fpx : cpx;
+          } else break;
+          if(seg.length < 4) continue;
+          if(pts.length){
+            var ex = pts[pts.length - 2], ey = pts[pts.length - 1];
+            var d0 = Math.hypot(seg[0] - ex, seg[1] - ey), d1 = Math.hypot(seg[seg.length - 2] - ex, seg[seg.length - 1] - ey);
+            if(d1 < d0){ var rv = []; for(var z2 = seg.length - 2; z2 >= 0; z2 -= 2) rv.push(seg[z2], seg[z2 + 1]); seg = rv; }
+            if(Math.hypot(seg[0] - ex, seg[1] - ey) < 1e-9) seg = seg.slice(2);
+          }
+          for(var z3 = 0; z3 < seg.length; z3++) pts.push(seg[z3]);
+        }
+        if(pts.length >= 4 && Math.hypot(pts[0] - pts[pts.length - 2], pts[1] - pts[pts.length - 1]) < 1e-9) pts.length -= 2;
+      }
+      if(pts.length >= 6 && tot + pts.length <= MAXP * 2){ lp.push(pts); tot += pts.length; }
+    }
+    // the pattern
+    while(x < b){
+      var c4 = C[x];
+      if(c4 === 52) pa = fl(x);
+      else if(c4 === 41) ps = fl(x) || 1;
+      else if(c4 === 450 && it(x)) grad = true;
+      else if(c4 === 78){
+        var nf = it(x); x++;
+        for(var f2 = 0; f2 < nf && x < b; f2++){
+          while(x < b && C[x] !== 53) x++;
+          if(x >= b) break;
+          var F = {a:fl(x), x:0, y:0, ox:0, oy:0, d:[]}; x++;
+          while(x < b && C[x] !== 53 && C[x] !== 47 && C[x] !== 98 && C[x] !== 450){
+            var c5 = C[x];
+            if(c5 === 43) F.x = fl(x); else if(c5 === 44) F.y = fl(x); else if(c5 === 45) F.ox = fl(x); else if(c5 === 46) F.oy = fl(x); else if(c5 === 49) F.d.push(fl(x));
+            x++;
+          }
+          fm.push(F);
+        }
+        continue;
+      }
+      x++;
+    }
+    if(!lp.length) return null;
+    if(neg(r)){
+      lp.forEach(function(p){ for(var i = 0; i < p.length; i += 2) p[i] = -p[i]; });
+      fm.forEach(function(F){ F.a = 180 - F.a; F.x = -F.x; F.ox = -F.ox; });
+      pa = 180 - pa;
+    }
+    o.lp = lp; o.pn = pn; o.sf = solid || grad || /^SOLID$/i.test(pn) ? 1 : 0; o.ps = ps; o.pa = pa;
+    if(fm.length && !o.sf) o.fm = fm;
+    if(grad) o.gr = 1;
+    if(spl) o.sa = 1;
+    return o;
+  }
+  function ent(r){
+    var t = r.t, o;
+    switch(t){
+      case "LINE":
+        o = common(r, "L"); o.p = [gn(r, 10, 0), gn(r, 20, 0), gn(r, 11, 0), gn(r, 21, 0)]; break;
+      case "LWPOLYLINE": {
+        o = common(r, "P");
+        var vs = [], bs = [], anyB = false, cur = -1, nx = neg(r);
+        for(var x = r.a; x < r.b; x++){
+          var c = C[x];
+          if(c === 10){ vs.push(nx ? -fl(x) : fl(x), 0); bs.push(0); cur = bs.length - 1; }
+          else if(c === 20 && cur >= 0) vs[2 * cur + 1] = fl(x);
+          else if(c === 42 && cur >= 0){ var bv = fl(x); bs[cur] = nx ? -bv : bv; if(bv) anyB = true; }
+        }
+        if(vs.length < 4) return null;
+        o.v = vs; if(anyB) o.b = bs;
+        if(gn(r, 70, 0) & 1) o.z = 1;
+        var cw = gn(r, 43, 0); if(cw > 0) o.w = cw;
+        break;
+      }
+      case "POLYLINE": {
+        var f = gn(r, 70, 0) | 0;
+        if(f & 16 || f & 64){ skipped["3D mesh"] = (skipped["3D mesh"] || 0) + 1; return null; }
+        o = common(r, "P");
+        var vs2 = [], bs2 = [], anyB2 = false, nx2 = !(f & 8) && neg(r);
+        (r.ch || []).forEach(function(v){
+          if(v.t !== "VERTEX") return;
+          if((gn(v, 70, 0) | 0) & 16) return;          // spline frame control point
+          var b = gn(v, 42, 0);
+          vs2.push(nx2 ? -gn(v, 10, 0) : gn(v, 10, 0), gn(v, 20, 0)); bs2.push(nx2 ? -b : b); if(b) anyB2 = true;
+        });
+        if(vs2.length < 4) return null;
+        o.v = vs2; if(anyB2) o.b = bs2;
+        if(f & 1) o.z = 1;
+        var cw2 = gn(r, 40, 0); if(cw2 > 0 && cw2 === gn(r, 41, 0)) o.w = cw2;
+        break;
+      }
+      case "CIRCLE":
+        o = common(r, "C"); o.x = neg(r) ? -gn(r, 10, 0) : gn(r, 10, 0); o.y = gn(r, 20, 0); o.r = gn(r, 40, 0);
+        if(!(o.r > 0)) return null;
+        break;
+      case "ARC": {
+        o = common(r, "A"); var a0 = gn(r, 50, 0), a1 = gn(r, 51, 360);
+        if(neg(r)){ o.x = -gn(r, 10, 0); o.a0 = 180 - a1; o.a1 = 180 - a0; }
+        else { o.x = gn(r, 10, 0); o.a0 = a0; o.a1 = a1; }
+        o.y = gn(r, 20, 0); o.r = gn(r, 40, 0);
+        if(!(o.r > 0)) return null;
+        break;
+      }
+      case "ELLIPSE": {
+        o = common(r, "E");
+        o.x = gn(r, 10, 0); o.y = gn(r, 20, 0); o.mx = gn(r, 11, 1); o.my = gn(r, 21, 0); o.ra = gn(r, 40, 1);
+        var t0 = gn(r, 41, 0), t1 = gn(r, 42, 2 * Math.PI);
+        if(neg(r)){ o.t0 = -t1; o.t1 = -t0; } else { o.t0 = t0; o.t1 = t1; }
+        break;
+      }
+      case "SPLINE": {
+        o = common(r, "S");
+        var kn = [], cp = [], wt = [], fp = [], cx = 0, fx = 0;
+        for(var x3 = r.a; x3 < r.b; x3++){
+          var c3 = C[x3];
+          if(c3 === 40) kn.push(fl(x3));
+          else if(c3 === 41) wt.push(fl(x3));
+          else if(c3 === 10) cx = fl(x3);
+          else if(c3 === 20) cp.push(cx, fl(x3));
+          else if(c3 === 11) fx = fl(x3);
+          else if(c3 === 21) fp.push(fx, fl(x3));
+        }
+        o.dg = gn(r, 71, 3) | 0; o.kn = kn; o.cp = cp; if(wt.length) o.wt = wt; if(fp.length) o.fp = fp;
+        var sf = gn(r, 70, 0) | 0; if(sf) o.f = sf;
+        if(cp.length < 4 && fp.length < 4) return null;
+        break;
+      }
+      case "TEXT":
+        o = textOf(r, common(r, "T"), false);
+        if(!String(o.s).trim() || !(o.h > 0)) return null;
+        break;
+      case "MTEXT": {
+        o = common(r, "M");
+        var parts = [], last = "";
+        for(var x4 = r.a; x4 < r.b; x4++){ if(C[x4] === 3) parts.push(V[x4]); else if(C[x4] === 1) last = V[x4]; }
+        o.s = parts.join("") + last;
+        o.x = gn(r, 10, 0); o.y = gn(r, 20, 0); o.h = gn(r, 40, 0);
+        var rot = gn(r, 50, 0), dx = gv(r, 11), dy = gv(r, 21);
+        if(dx !== null && dy !== null && (parseFloat(dx) || parseFloat(dy))) rot = Math.atan2(parseFloat(dy), parseFloat(dx)) * 180 / Math.PI;
+        o.r = rot; o.at = gn(r, 71, 1) | 0;
+        var wd = gn(r, 41, 0); if(wd > 0) o.wd = wd;
+        var ls = gn(r, 44, 0); if(ls > 0 && ls !== 1) o.lsf = ls;
+        var st2 = gv(r, 7); if(st2 !== null && String(st2).trim()) o.st = String(st2).trim();
+        if(!String(o.s).trim() || !(o.h > 0)) return null;
+        break;
+      }
+      case "INSERT": {
+        o = common(r, "I");
+        o.n = gs(r, 2, "").trim();
+        if(!o.n) return null;
+        var nx5 = neg(r), ix = gn(r, 10, 0), sx = gn(r, 41, 1), rr = gn(r, 50, 0);
+        o.x = nx5 ? -ix : ix; o.y = gn(r, 20, 0);
+        o.sx = nx5 ? -sx : sx; o.sy = gn(r, 42, 1); o.r = nx5 ? -rr : rr;
+        var nc = gn(r, 70, 1) | 0, nr = gn(r, 71, 1) | 0;
+        if(nc > 1 || nr > 1){ o.nc = Math.max(1, Math.min(nc, 500)); o.nr = Math.max(1, Math.min(nr, 500)); o.cs = gn(r, 44, 0); o.rs = gn(r, 45, 0); }
+        var at = [];
+        (r.ch || []).forEach(function(a){
+          if(a.t !== "ATTRIB") return;
+          var A = textOf(a, {}, true);
+          A.tg = gs(a, 2, "").trim();
+          var al2 = gs(a, 8, "").trim(); if(al2 && al2 !== o.l){ A.l = al2; useLayer(al2); }
+          var ac = gv(a, 62); if(ac !== null){ var aci = parseInt(ac, 10); if(aci !== 256 && aci === aci) A.c = aci; }
+          if((gn(a, 70, 0) | 0) & 1) A.inv = 1;
+          at.push(A);
+        });
+        if(at.length) o.at = at;
+        break;
+      }
+      case "ATTDEF": {
+        o = textOf(r, common(r, "AD"), true);
+        o.tg = gs(r, 2, "").trim(); o.pr = gs(r, 3, "");
+        var af = gn(r, 70, 0) | 0; if(af) o.f = af;
+        break;
+      }
+      case "POINT":
+        o = common(r, "O"); o.x = gn(r, 10, 0); o.y = gn(r, 20, 0); break;
+      case "SOLID": case "TRACE": case "3DFACE": {
+        o = common(r, "D"); o.k = t;
+        var nx6 = t !== "3DFACE" && neg(r), s6 = nx6 ? -1 : 1;
+        o.p = [s6 * gn(r, 10, 0), gn(r, 20, 0), s6 * gn(r, 11, 0), gn(r, 21, 0), s6 * gn(r, 12, 0), gn(r, 22, 0), s6 * gn(r, 13, 0), gn(r, 23, 0)];
+        break;
+      }
+      case "LEADER": {
+        o = common(r, "R"); var lp = [], lx = 0;
+        for(var x7 = r.a; x7 < r.b; x7++){ if(C[x7] === 10) lx = fl(x7); else if(C[x7] === 20) lp.push(lx, fl(x7)); }
+        if(lp.length < 4) return null;
+        o.v = lp; if((gn(r, 71, 1) | 0) === 1) o.ar = 1;
+        break;
+      }
+      case "DIMENSION": {
+        // linear, aligned, radius and diameter become dimensions of their own;
+        // angular and ordinate ones are kept as read (below)
+        var dk = (gn(r, 70, 0) | 0) & 7;
+        if((dk === 0 || dk === 1 || dk === 3 || dk === 4) && !neg(r)){
+          o = common(r, "DM"); o.k = dk;
+          var dbn = gs(r, 2, "").trim(); if(dbn) o.bn = dbn;
+          o.p10 = [gn(r, 10, 0), gn(r, 20, 0)]; o.p11 = [gn(r, 11, 0), gn(r, 21, 0)];
+          if(dk <= 1){ o.p13 = [gn(r, 13, 0), gn(r, 23, 0)]; o.p14 = [gn(r, 14, 0), gn(r, 24, 0)]; if(dk === 0) o.ra = gn(r, 50, 0); }
+          else o.p15 = [gn(r, 15, 0), gn(r, 25, 0)];
+          var dsv = gv(r, 1); if(dsv !== null && dsv !== "") o.s = dsv;
+          var dm = gv(r, 42); if(dm !== null && parseFloat(dm) > 0) o.m = parseFloat(dm);
+          var dds = gv(r, 3); if(dds !== null && String(dds).trim()) o.ds = String(dds).trim();
+          break;
+        }
+        o = common(r, "X"); o.et = t;
+        var bn0 = gs(r, 2, "").trim(); if(bn0) o.bn = bn0;
+        var R1 = raw(r); o.g = R1.g; o.v = R1.v;
+        break;
+      }
+      case "HATCH": {
+        o = hatchOf(r);
+        if(o) break;
+        o = common(r, "X"); o.et = t;
+        var R2 = raw(r); o.g = R2.g; o.v = R2.v;
+        break;
+      }
+      case "ACAD_TABLE": case "MULTILEADER": case "MLINE": case "WIPEOUT": case "REGION": case "IMAGE": {
+        // kept whole; dimensions and tables draw from the block AutoCAD made for them
+        o = common(r, "X"); o.et = t;
+        var bn = t === "ACAD_TABLE" ? gs(r, 2, "").trim() : "";
+        if(bn) o.bn = bn;
+        var R0 = raw(r); o.g = R0.g; o.v = R0.v;
+        break;
+      }
+      case "SEQEND": case "VERTEX": case "ENDBLK": case "ATTRIB": return null;
+      case "VIEWPORT": skipped["viewport"] = (skipped["viewport"] || 0) + 1; return null;
+      default: skipped[t] = (skipped[t] || 0) + 1; return null;
+    }
+    if(gn(r, 60, 0) === 1) o.inv = 1;
+    return o;
+  }
+
+  var ents = [], tops = recs(entS, entE);
+  for(i = 0; i < tops.length; i++){
+    var r0 = tops[i];
+    if(gn(r0, 67, 0) === 1){ skipped["paper space"] = (skipped["paper space"] || 0) + 1; continue; }
+    var o0 = ent(r0);
+    if(!o0) continue;
+    if(o0.t === "AD") continue;
+    ents.push(o0); nEnt++;
+    if(nEnt >= MAXE){ cut = true; break; }
+  }
+  // blocks: only those used, followed through nesting
+  var B = {}, want = [];
+  function need(n){ if(n && blocks[n] && !B[n] && want.indexOf(n) < 0) want.push(n); }
+  ents.forEach(function(o){ if(o.t === "I") need(o.n); else if(o.bn) need(o.bn); });
+  while(want.length){
+    var bn2 = want.shift(), bk = blocks[bn2];
+    if(B[bn2]) continue;
+    var be = [];
+    if(!(bk.f & 4)){                                    // not an external reference
+      var br = recs(bk.s, bk.e);
+      for(var j = 0; j < br.length; j++){
+        var ob = ent(br[j]);
+        if(!ob) continue;
+        be.push(ob);
+        if(ob.t === "I") need(ob.n); else if(ob.bn) need(ob.bn);
+      }
+    }
+    B[bn2] = {bx:bk.bx, by:bk.by, f:bk.f, e:be};
+  }
+  var L = layers.filter(function(l){ return used[l.n]; });
+  if(!ents.length) return {ok:false, err:"empty"};
+  return {ok:true, hdr:hdr, layers:L, ltypes:ltypes, styles:styles, blocks:B, ents:ents, nEnt:nEnt, cut:cut, skipped:skipped};
+}
+
+// Run the reader off the main thread when possible.
+function dwCadParse(buf, opt){
+  return new Promise((resolve, reject) => {
+    let w = null, url = null;
+    const copy = buf.slice(0);
+    try{
+      const src = "var core=" + _dwCadCore.toString() +
+        ";self.onmessage=function(e){try{self.postMessage(core(e.data.buf,e.data.opt));}catch(err){self.postMessage({ok:false,err:String(err&&err.message||err)});}};";
+      url = URL.createObjectURL(new Blob([src], {type:"text/javascript"}));
+      w = new Worker(url);
+    }catch(e){ w = null; }
+    const local = () => { try{ resolve(_dwCadCore(copy, opt)); }catch(e){ reject(e); } };
+    if(!w){ try{ URL.revokeObjectURL(url); }catch(e){} return local(); }
+    const done = () => { try{ w.terminate(); }catch(e){} try{ URL.revokeObjectURL(url); }catch(e){} };
+    w.onmessage = e => { done(); resolve(e.data); };
+    w.onerror = e => { try{ e.preventDefault(); }catch(_){} done(); local(); };
+    try{ w.postMessage({buf, opt}, [buf]); }catch(e){ done(); local(); }
+  });
+}
+
+// ── Storing it ───────────────────────────────────────────────────────────────
+// Ten significant digits: a millimetre on a 1,000 km site grid.
+function _dwCadR(v){ return v === 0 || !isFinite(v) ? 0 : +v.toPrecision(10); }
+function _dwCadJson(o){ return JSON.stringify(o, (k, v) => typeof v === "number" ? _dwCadR(v) : v); }
+// The kept layers only (all when keep is null), the blocks they use, layer
+// names as numbers. An object on layer 0 inside a block takes the layer of the
+// block reference, so layer 0 always stays for blocks.
+function dwCadEncode(m, keep, org, ext){
+  const L = [], li = {};
+  const addL = n => {
+    if(li[n] !== undefined) return li[n];
+    const l = m.layers.find(x => x.n === n) || {n, c:7, on:true, lock:false, lt:"", tc:0};
+    li[n] = L.length; L.push([l.n, l.c, (l.on === false ? 1 : 0) | (l.lock ? 4 : 0), l.lt || "", l.tc || 0]);
+    return li[n];
+  };
+  const top = n => !keep || keep.has(n), inner = n => n === "0" || !keep || keep.has(n);
+  const ids = new Set();
+  const pack = (e, isTop) => {
+    const o = Object.assign({}, e);
+    o.l = addL(e.l);
+    if(isTop){ let id = String(e.id), k = 2; while(ids.has(id)) id = e.id + "_" + (k++); ids.add(id); o.id = id; }
+    if(e.t === "I" && Array.isArray(e.at)) e.at.forEach(a => { if(a.l) addL(a.l); });
+    return o;
+  };
+  const E = [], usedB = new Set(), want = [];
+  const needB = n => { if(n && m.blocks[n] && !usedB.has(n)){ usedB.add(n); want.push(n); } };
+  m.ents.forEach(e => { if(!top(e.l)) return; E.push(pack(e, true)); if(e.t === "I") needB(e.n); else if(e.bn) needB(e.bn); });
+  const B = {};
+  while(want.length){
+    const n = want.shift(), b = m.blocks[n];
+    B[n] = [b.bx, b.by, b.f, b.e.filter(e => inner(e.l)).map(e => { if(e.t === "I") needB(e.n); else if(e.bn) needB(e.bn); return pack(e, false); })];
+  }
+  addL("0");
+  const LT = {}, ST = {};
+  Object.keys(m.ltypes || {}).forEach(n => { LT[n] = m.ltypes[n]; });
+  Object.keys(m.styles || {}).forEach(n => { ST[n] = m.styles[n]; });
+  const h = m.hdr || {};
+  return {v:2, o:org, ext, ins:h.ins || m.ins || 0, ver:h.ver || m.ver || "", lts:h.lts || m.lts || 1, L, LT, ST, B, E};
+}
+function dwCadDecode(enc){
+  const names = enc.L.map(l => l[0]);
+  const un = e => { e.l = names[e.l] != null ? names[e.l] : "0"; return e; };
+  const blocks = {};
+  Object.keys(enc.B || {}).forEach(n => { const b = enc.B[n]; blocks[n] = {bx:b[0], by:b[1], f:b[2], e:b[3].map(un)}; });
+  return {v:2, o:enc.o, ext:enc.ext, ins:enc.ins || 0, ver:enc.ver || "", lts:enc.lts || 1,
+    layers:enc.L.map(l => ({n:l[0], c:l[1], on:!(l[2] & 1), lock:!!(l[2] & 4), lt:l[3] || "", tc:l[4] || 0})),
+    ltypes:enc.LT || {}, styles:enc.ST || {}, blocks, ents:enc.E.map(un)};
+}
+// The edits as they stand, folded into a model of their own (for a new file):
+// renamed layers take their new names everywhere.
+function dwCadBake(base, cad){
+  const V = dwCadEnts(base, cad), lay = dwCadLayers(base, cad), nm = {};
+  lay.forEach(l => { nm[l.k] = l.n; });
+  const ren = e => { const n = nm[e.l]; if(n == null || n === e.l) return e; const o = Object.assign({}, e, {l:n}); return o; };
+  const renAt = e => {
+    if(e.t !== "I" || !Array.isArray(e.at) || !e.at.some(a => a.l && nm[a.l] != null && nm[a.l] !== a.l)) return e;
+    return Object.assign({}, e, {at:e.at.map(a => a.l && nm[a.l] != null ? Object.assign({}, a, {l:nm[a.l]}) : a)});
+  };
+  const blocks = {};
+  Object.keys(base.blocks).forEach(n => { const b = base.blocks[n]; blocks[n] = {bx:b.bx, by:b.by, f:b.f, e:b.e.map(e => renAt(ren(e)))}; });
+  return {o:base.o, ext:base.ext, ins:base.ins, ver:base.ver, lts:base.lts,
+    layers:lay.map(l => ({n:l.n, c:l.c, on:l.on, lock:l.lock, lt:l.lt, tc:l.tc || 0})), ltypes:base.ltypes, styles:base.styles, blocks, ents:V.ents.map(e => renAt(ren(e)))};
+}
+
+// ── Edits on top of the file ─────────────────────────────────────────────────
+function dwCadOf(d){
+  if(!d.cad || typeof d.cad !== "object") d.cad = {v:1, k:"", del:[], mod:{}, add:[], lay:{}, nl:[], cur:"0"};
+  const c = d.cad;
+  if(!Array.isArray(c.del)) c.del = [];
+  if(!c.mod || typeof c.mod !== "object") c.mod = {};
+  if(!Array.isArray(c.add)) c.add = [];
+  if(!c.lay || typeof c.lay !== "object") c.lay = {};
+  if(!Array.isArray(c.nl)) c.nl = [];
+  return c;
+}
+// The entities as they are now: the file, less what was deleted, with what was
+// changed, then what was added.
+// Blocks made in the app live in the edits until Save folds them into the file.
+function _dwCBlocks(base, c){
+  const bk = (c && c.bk) || {}, B = base.blocks || (base.blocks = {});
+  Object.keys(B).forEach(n => { if(B[n]._u && !bk[n]) delete B[n]; });
+  Object.keys(bk).forEach(n => { if(!B[n] || B[n]._u) B[n] = Object.assign({}, bk[n], {_u:1}); });
+}
+function dwCadEnts(base, cad){
+  _dwCBlocks(base, cad);
+  const c = cad || {}, del = new Set(c.del || []), mod = c.mod || {}, out = [], src = new Map();
+  for(const e of base.ents){
+    if(del.has(e.id)) continue;
+    const m = mod[e.id];
+    out.push(m || e); src.set(e.id, "b");
+  }
+  for(const e of (c.add || [])){ out.push(e); src.set(e.id, "a"); }
+  return {ents:out, src};
+}
+// Layers: the file's, then new ones; each with what was changed.
+function dwCadLayers(base, cad){
+  const c = cad || {}, ov = c.lay || {}, out = [];
+  const one = (l, isNew) => {
+    const o = ov[l.n] || {};
+    if(o.gone) return;
+    out.push({k:l.n, n:o.nm || l.nm || l.n, c:o.c != null ? o.c : l.c, on:l.on !== false, lock:o.lock != null ? !!o.lock : !!l.lock, lt:o.lt != null ? o.lt : (l.lt || ""), tc:o.c != null ? 0 : (l.tc || 0), isNew:!!isNew});
+  };
+  base.layers.forEach(l => one(l, false));
+  (c.nl || []).forEach(l => { if(!base.layers.some(x => x.n === l.n)) one(l, true); });
+  return out;
+}
+
+// ── Geometry ─────────────────────────────────────────────────────────────────
+function _dwCArc(cx, cy, r, a0, a1, out){
+  let sw = a1 - a0;
+  while(sw <= 0) sw += 360;
+  const n = Math.max(2, Math.ceil(sw / 7.5));
+  for(let x = 0; x <= n; x++){ const a = (a0 + sw * x / n) * Math.PI / 180; out.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+  return out;
+}
+function _dwCBulge(x1, y1, x2, y2, b, out){
+  if(!b || Math.abs(b) < 1e-9){ out.push(x2, y2); return; }
+  const th = 4 * Math.atan(b), dx = x2 - x1, dy = y2 - y1, c = Math.hypot(dx, dy);
+  if(c < 1e-12){ out.push(x2, y2); return; }
+  const rad = c / (2 * Math.sin(th / 2)), h = rad * Math.cos(th / 2);
+  const cx = (x1 + x2) / 2 - dy / c * h, cy = (y1 + y2) / 2 + dx / c * h;
+  const a1 = Math.atan2(y1 - cy, x1 - cx), n = Math.max(2, Math.ceil(Math.abs(th) / (Math.PI / 24))), R = Math.abs(rad);
+  for(let x = 1; x <= n; x++){ const a = a1 + th * x / n; out.push(cx + R * Math.cos(a), cy + R * Math.sin(a)); }
+}
+function _dwCPline(v, b, z){
+  const n = v.length / 2, pts = [v[0], v[1]];
+  for(let j = 0; j + 1 < n; j++) _dwCBulge(v[2 * j], v[2 * j + 1], v[2 * j + 2], v[2 * j + 3], b ? b[j] : 0, pts);
+  if(z && b && b[n - 1]){ _dwCBulge(v[2 * n - 2], v[2 * n - 1], v[0], v[1], b[n - 1], pts); pts.length -= 2; }
+  return pts;
+}
+function _dwCDeBoor(deg, U, P, W, t){
+  const n = P.length / 2;
+  let kk = deg;
+  while(kk < n - 1 && t >= U[kk + 1]) kk++;
+  const d = [];
+  for(let j = 0; j <= deg; j++){ const ix = kk - deg + j, w = W && W.length === n ? W[ix] : 1; d.push([P[2 * ix] * w, P[2 * ix + 1] * w, w]); }
+  for(let r = 1; r <= deg; r++){
+    for(let j2 = deg; j2 >= r; j2--){
+      const i0 = kk - deg + j2, den = U[i0 + deg - r + 1] - U[i0], al = den === 0 ? 0 : (t - U[i0]) / den;
+      d[j2] = [(1 - al) * d[j2 - 1][0] + al * d[j2][0], (1 - al) * d[j2 - 1][1] + al * d[j2][1], (1 - al) * d[j2 - 1][2] + al * d[j2][2]];
+    }
+  }
+  const q = d[deg];
+  return q[2] ? [q[0] / q[2], q[1] / q[2]] : [q[0], q[1]];
+}
+function _dwCSpline(e){
+  const deg = e.dg || 3, U = e.kn || [], P = e.cp || [], ncp = P.length / 2;
+  if(ncp >= 2 && deg >= 1 && U.length === ncp + deg + 1){
+    const t0 = U[deg], t1 = U[ncp];
+    if(!(t1 > t0)) return P.slice();
+    const out = [], steps = Math.min(400, Math.max(8, ncp * 8));
+    for(let s = 0; s <= steps; s++){
+      const t = s === steps ? t1 - (t1 - t0) * 1e-9 : t0 + (t1 - t0) * s / steps;
+      const pt = _dwCDeBoor(deg, U, P, e.wt, t); out.push(pt[0], pt[1]);
+    }
+    return out;
+  }
+  return (e.fp && e.fp.length >= 4) ? e.fp.slice() : P.slice();
+}
+function _dwCEllipse(e){
+  const mx = e.mx, my = e.my, nx = -my * e.ra, ny = mx * e.ra;
+  let t0 = e.t0 || 0, t1 = e.t1 == null ? 2 * Math.PI : e.t1;
+  while(t1 <= t0) t1 += 2 * Math.PI;
+  const full = t1 - t0 >= 2 * Math.PI - 1e-6, n = Math.max(4, Math.ceil((t1 - t0) / (2 * Math.PI) * 64)), p = [];
+  for(let s = 0; s <= n; s++){ if(full && s === n) break; const t = t0 + (t1 - t0) * s / n; p.push(e.x + Math.cos(t) * mx + Math.sin(t) * nx, e.y + Math.cos(t) * my + Math.sin(t) * ny); }
+  return {p, z:full};
+}
+// Text as AutoCAD lays it out: TEXT by its justification, MTEXT line by line.
+function _dwCPct(s){
+  return String(s || "").replace(/%%[cC]/g, "Ø").replace(/%%[dD]/g, "°").replace(/%%[pP]/g, "±")
+    .replace(/%%[uUoOkK]/g, "").replace(/%%(\d{3})/g, (m, n) => String.fromCharCode(+n)).replace(/%%%/g, "%")
+    .replace(/\\U\+([0-9A-Fa-f]{4})/g, (m, h) => String.fromCharCode(parseInt(h, 16)));
+}
+function dwCadMtextPlain(s){
+  s = String(s || "").replace(/\\\\/g, "\u0001").replace(/\\\{/g, "\u0002").replace(/\\\}/g, "\u0003");
+  s = s.replace(/\\P/g, "\n").replace(/\\~/g, " ").replace(/\t/g, " ");   // v304: a tab stop shows as a space
+  s = s.replace(/\\S([^;]*?)[\^\/#]([^;]*);/g, "$1/$2");
+  s = s.replace(/\\[ACcFfHhQTWp][^;]*;/g, "").replace(/\\[LlOoKkNnX]/g, "");
+  s = s.replace(/[{}]/g, "").replace(/\u0001/g, "\\").replace(/\u0002/g, "{").replace(/\u0003/g, "}");
+  return _dwCPct(s);
+}
+const _DWC_AL = {0:"l", 1:"c", 2:"r", 3:"c", 4:"c", 5:"c"}, _DWC_VA = {0:"b", 1:"b", 2:"m", 3:"t"};
+function _dwCText(e){
+  let x = e.x, y = e.y;
+  const h72 = e.al | 0, v73 = e.va | 0;
+  if((h72 || v73) && e.ax != null){
+    if(h72 === 3 || h72 === 5){ x = (x + e.ax) / 2; y = (y + e.ay) / 2; }
+    else { x = e.ax; y = e.ay; }
+  }
+  return {x, y, h:e.h, r:e.r || 0, al:_DWC_AL[h72] || "l", va:h72 === 4 ? "m" : (_DWC_VA[v73] || "b"), s:_dwCPct(e.s).trim().slice(0, 240)};
+}
+function _dwCMtext(e){
+  const s = dwCadMtextPlain(e.s), h = e.h, rot = e.r || 0, att = e.at || 1, col = (att - 1) % 3, row = Math.floor((att - 1) / 3);
+  const rows = s.split("\n").filter(t => t.trim() !== "").slice(0, 60);
+  const lh = h * 1.66 * (e.lsf || 1), H = (rows.length - 1) * lh + h;
+  const first = row === 0 ? -h : row === 1 ? H / 2 - h : (rows.length - 1) * lh;
+  const al = col === 0 ? "l" : col === 1 ? "c" : "r";
+  const cr = Math.cos(rot * Math.PI / 180), sr = Math.sin(rot * Math.PI / 180);
+  return rows.map((t, j) => { const oy = first - j * lh; return {x:e.x - oy * sr, y:e.y + oy * cr, h, r:rot, al, va:"b", s:t.slice(0, 240)}; });
+}
+// 2D affine matrices [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f
+function _dwCMul(A, B){
+  return [A[0] * B[0] + A[2] * B[1], A[1] * B[0] + A[3] * B[1], A[0] * B[2] + A[2] * B[3], A[1] * B[2] + A[3] * B[3],
+          A[0] * B[4] + A[2] * B[5] + A[4], A[1] * B[4] + A[3] * B[5] + A[5]];
+}
+function _dwCInsM(e, B, cc, rr){
+  const rot = (e.r || 0) * Math.PI / 180, cr = Math.cos(rot), sr = Math.sin(rot), sx = e.sx == null ? 1 : e.sx, sy = e.sy == null ? 1 : e.sy;
+  const ox = (cc || 0) * (e.cs || 0), oy = (rr || 0) * (e.rs || 0);
+  const tx = e.x + ox * cr - oy * sr, ty = e.y + ox * sr + oy * cr;
+  return _dwCMul([cr * sx, sr * sx, -sr * sy, cr * sy, tx, ty], [1, 0, 0, 1, -(B ? B.bx : 0), -(B ? B.by : 0)]);
+}
+function _dwCApplyP(M, pts){
+  const o = new Array(pts.length);
+  for(let i = 0; i < pts.length; i += 2){ const x = pts[i], y = pts[i + 1]; o[i] = M[0] * x + M[2] * y + M[4]; o[i + 1] = M[1] * x + M[3] * y + M[5]; }
+  return o;
+}
+function _dwCApplyT(M, t){
+  const X = M[0] * t.x + M[2] * t.y + M[4], Y = M[1] * t.x + M[3] * t.y + M[5];
+  const sy = Math.hypot(M[2], M[3]), ang = Math.atan2(M[1], M[0]) * 180 / Math.PI, det = M[0] * M[3] - M[1] * M[2];
+  return Object.assign({}, t, {x:X, y:Y, h:t.h * sy, r:(det < 0 ? -t.r : t.r) + ang});
+}
+
+// The shapes one entity draws: polylines and texts, in world units. Parts of a
+// block on layer 0 take the layer of the block reference (l left empty), and
+// BYBLOCK colours take its colour.
+const _dwCTessW = new WeakMap();
+function dwCadTess(e, base){
+  let T = _dwCTessW.get(e);
+  if(T) return T;
+  const P = [], X = [];
+  _dwCTessInto(e, base, P, X, [1, 0, 0, 1, 0, 0], [], null, null);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for(const g of P){ const p = g.p; for(let i = 0; i < p.length; i += 2){ const x = p[i], y = p[i + 1]; if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; } }
+  for(const t of X){
+    const w = t.h * 0.62 * Math.max(1, t.s.length);
+    const r = (t.r || 0) * Math.PI / 180, ex = Math.cos(r) * w, ey = Math.sin(r) * w;
+    [[t.x, t.y], [t.x + ex, t.y + ey], [t.x - ex, t.y - ey], [t.x, t.y + t.h], [t.x, t.y - t.h]].forEach(([x, y]) => { if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; });
+  }
+  T = {P, X, bb:isFinite(x0) ? [x0, y0, x1, y1] : null};
+  _dwCTessW.set(e, T);
+  return T;
+}
+function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
+  if(e.inv) return;
+  // the layer and colour this part shows in
+  const lay = pl != null && e.l === "0" ? pl : (pl != null ? e.l : null);
+  const col = e.c === 0 ? pc : e.c != null ? e.c : (pl != null && e.l === "0" ? pc : null);
+  const push = (pts, z, f) => { if(pts && pts.length >= 4){ const g = {p:M === null ? pts : _dwCApplyP(M, pts), z:z ? 1 : 0, l:lay, c:col}; if(f) g.f = f; P.push(g); } };
+  const pushT = t => { if(t && t.s && t.h > 0) X.push(Object.assign(_dwCApplyT(M, t), {l:lay, c:col})); };
+  switch(e.t){
+    case "L": push(e.p, 0); break;
+    case "P": push(_dwCPline(e.v, e.b, e.z), e.z); break;
+    case "C": { const p = _dwCArc(e.x, e.y, e.r, 0, 360, []); p.length -= 2; push(p, 1); break; }
+    case "A": push(_dwCArc(e.x, e.y, e.r, e.a0, e.a1, []), 0); break;
+    case "E": { const q = _dwCEllipse(e); push(q.p, q.z); break; }
+    case "S": push(_dwCSpline(e), (e.f & 1) === 1); break;
+    case "T": pushT(_dwCText(e)); break;
+    case "M": _dwCMtext(e).forEach(pushT); break;
+    case "O": {
+      // v308: a point is a small cross of one fixed size on the sheet. Only its
+      // centre follows the block it sits in; before, the cross was scaled with the
+      // block too, so a camera symbol placed at 1000x drew crosses kilometres long.
+      const s = Math.max(1e-6, (base && base._ptSz) || 0), q = M === null ? [e.x, e.y] : _dwCApplyP(M, [e.x, e.y]);
+      if(s){ P.push({p:[q[0] - s, q[1], q[0] + s, q[1]], z:0, l:lay, c:col}); P.push({p:[q[0], q[1] - s, q[0], q[1] + s], z:0, l:lay, c:col}); }
+      break;
+    }
+    case "D": { const p = e.p; push(e.k === "3DFACE" ? p : [p[0], p[1], p[2], p[3], p[6], p[7], p[4], p[5]], 1); break; }
+    case "R": push(e.v, 0); break;
+    case "I": {
+      const B = base && base.blocks[e.n];
+      if(B && stack.indexOf(e.n) < 0 && stack.length < 12){
+        const nc = e.nc || 1, nr = e.nr || 1, lim = Math.min(nc * nr, 2500);
+        const myL = lay == null ? e.l : lay, myC = e.c != null ? e.c : col;
+        let n = 0;
+        for(let rr = 0; rr < nr && n < lim; rr++) for(let cc = 0; cc < nc && n < lim; cc++, n++){
+          const Mi = _dwCMul(M, _dwCInsM(e, B, cc, rr)), st = stack.concat([e.n]);
+          for(const s of B.e) _dwCTessInto(s, base, P, X, Mi, st, myL, myC);
+        }
+      }
+      (e.at || []).forEach(a => {
+        if(a.inv) return;
+        const t = _dwCText(a), al = a.l && a.l !== "0" ? a.l : lay;
+        X.push(Object.assign(_dwCApplyT(M, t), {l:al, c:a.c != null ? a.c : col}));
+      });
+      break;
+    }
+    case "DM": if(typeof _dwDmTess === "function") _dwDmTess(e, base, push, pushT, P, X, M, stack, lay, col); break;
+    case "H": if(typeof _dwHTess === "function") _dwHTess(e, push); break;
+    case "X": {
+      const B = e.bn && base && base.blocks[e.bn];
+      if(B && stack.indexOf(e.bn) < 0){
+        const myL = lay == null ? e.l : lay, myC = e.c != null ? e.c : col;
+        for(const s of B.e) _dwCTessInto(s, base, P, X, M, stack.concat([e.bn]), myL, myC);
+      }
+      break;
+    }
+  }
+}
+
+// ── The background as it is drawn ────────────────────────────────────────────
+// The same shape the plain background has (layers of polylines and texts,
+// relative to its origin), so printing, exporting and snapping read it the
+// same way; plus the entities, for picking and editing.
+function dwCadView(base, cad){
+  const V = dwCadEnts(base, cad), lays = dwCadLayers(base, cad), o = base.o || [0, 0];
+  const byK = new Map(), layers = [];
+  lays.forEach(l => { const L = {n:l.n, k:l.k, c:l.c, lock:l.lock, lt:l.lt, isNew:l.isNew, polys:[], texts:[], ents:0}; byK.set(l.k, L); layers.push(L); });
+  const getL = k => { let L = byK.get(k); if(!L){ L = {n:k, k, c:7, lock:false, lt:"", polys:[], texts:[], ents:0}; byK.set(k, L); layers.push(L); } return L; };
+  const byId = new Map();
+  // a point's cross is a small share of the drawing
+  if(base.ext && !base._ptSz) base._ptSz = Math.max(base.ext.maxX - base.ext.minX, base.ext.maxY - base.ext.minY) / 800;
+  for(const e of V.ents){
+    byId.set(e.id, e);
+    const T = dwCadTess(e, base);
+    getL(e.l).ents++;
+    for(const g of T.P){
+      const L = getL(g.l || e.l), p = g.p, q = new Array(p.length);
+      for(let i = 0; i < p.length; i += 2){ q[i] = p[i] - o[0]; q[i + 1] = p[i + 1] - o[1]; }
+      const pg = {z:g.z, p:q, c:g.c, id:e.id}; if(g.f) pg.f = g.f;
+      L.polys.push(pg);
+    }
+    for(const t of T.X){ const L = getL(t.l || e.l); L.texts.push({x:t.x - o[0], y:t.y - o[1], h:t.h, r:t.r, al:t.al, va:t.va, s:t.s, c:t.c, id:e.id}); }
+  }
+  return {kind:"dxf", o, ext:base.ext, layers, cad:{base, ents:V.ents, src:V.src, byId, lays, bks:JSON.stringify((cad && cad.bk) || null)}};
+}
+
+// One view per base file and edit state, shared by the editor, printing and export.
+function dwCadViewOf(base, d){
+  const k = (d && d.cad && d.cad.k) || "";
+  if(base._v && base._vk === k) return base._v;
+  const v = dwCadView(base, d && d.cad);
+  v.cad.k = k;
+  base._v = v; base._vk = k;
+  return v;
+}
+// After an edit, undo or redo the background is drawn again from the edits.
+function dwCadSync(){
+  const E = _dwE; if(!E || !E.bg || !E.bg.cad) return;
+  const k = (E.d.cad && E.d.cad.k) || "";
+  if(E.bg.cad.k === k) return;
+  // v302: after an edit only the changed objects are worked out and drawn again
+  const old = E.bg, base = old.cad.base;
+  let r = null;
+  if(typeof dwCadViewPatch === "function" && !(base._v && base._vk === k)){
+    try{ r = dwCadViewPatch(old, base, E.d.cad); }catch(e){ r = null; }
+    if(r){ r.v.cad.k = k; base._v = r.v; base._vk = k; }
+  }
+  E.bg = r ? r.v : dwCadViewOf(base, E.d);
+  if(E.cs) E.cs = E.cs.filter(id => E.bg.cad.byId.has(id));
+  if(r && typeof dwSpPatch === "function"){ try{ if(dwSpPatch(old, E.bg, r)) return; }catch(e){} }
+  dwEdRenderBg();
+}
+function dwCadTouch(c){ c.k = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function dwCadNewId(){ return "n" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+const DW_CAD_BAKE = 120000;          // edits kept in the drawing before Save folds them into the file
+const DW_CAD_MAXFILE = 20 * 1048576; // larger than this compressed, the import falls back to a plain background
+
+// ── Drawing it on screen ─────────────────────────────────────────────────────
+// One path per layer and colour; texts as AutoCAD places them.
+function dwCadRenderBg(g, bg, d, o){
+  if(typeof dwSpRender === "function") return dwSpRender(g, bg, d, o);   // v302: drawn in tiles
+  const E = _dwE, gray = d.bgMode !== "color", parts = [], hs = [], hid = E.view.lay || {};
+  for(const L of bg.layers){
+    if(hid[L.n] === false) continue;
+    const lc = gray ? "#8D99A6" : dwAci(L.c), by = new Map(), fill = new Map();
+    for(const g2 of L.polys){
+      if(g2.f === 2) continue;            // a hatch's boundary: picked, not drawn
+      const col = gray || g2.c == null ? lc : dwAci(g2.c === 0 ? 7 : g2.c);
+      const tgt = g2.f === 1 ? fill : by;
+      let a = tgt.get(col); if(!a){ a = []; tgt.set(col, a); }
+      const p = g2.p;
+      let s = "M" + _dwN(p[0]) + " " + _dwN(p[1]);
+      for(let j = 2; j < p.length; j += 2) s += "L" + _dwN(p[j]) + " " + _dwN(p[j + 1]);
+      if(g2.z) s += "Z";
+      a.push(s);
+    }
+    const dim = L.lock ? ` opacity=".5"` : "";
+    fill.forEach((a, col) => parts.push(`<path d="${a.join("")}" fill="${col}" fill-opacity=".55" fill-rule="evenodd" stroke="${col}" stroke-width="0.5" vector-effect="non-scaling-stroke"${dim}/>`));
+    by.forEach((a, col) => parts.push(`<path d="${a.join("")}" fill="none" stroke="${col}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"${dim}/>`));
+    if(L.texts.length){
+      const tl = [];
+      for(const t of L.texts){
+        hs.push(t.h);
+        let r = t.r || 0, al = t.al;
+        r = ((r % 360) + 360) % 360;
+        if(r > 90.5 && r <= 270.5){ r -= 180; al = al === "l" ? "r" : al === "r" ? "l" : al; }
+        tl.push(_dwTextSVG(t.s, t.x, t.y, t.h, r, al, t.va, gray ? "#6B7785" : (t.c != null ? dwAci(t.c === 0 ? 7 : t.c) : lc), false));
+      }
+      parts.push(`<g class="dw-bgtxt"${dim}>${tl.join("")}</g>`);
+    }
+  }
+  if(hs.length){ hs.sort((a, b) => a - b); E.bgTxtH = hs[Math.floor(hs.length / 2)]; }
+  g.innerHTML = parts.join("");
+  if(o && bg.o && (Math.abs(bg.o[0] - o[0]) > 1e-6 || Math.abs(bg.o[1] - o[1]) > 1e-6)) g.setAttribute("transform", `translate(${_dwN(bg.o[0] - o[0])} ${_dwN(bg.o[1] - o[1])})`);
+  else g.removeAttribute("transform");
+  dwEdApplyView();
+}
+
+// ── Finding what was tapped ──────────────────────────────────────────────────
+// A coarse grid of each object's box; an object that spans much of the
+// drawing is checked every time instead.
+function _dwCGrid(V){
+  const C = V.cad;
+  if(C.grid) return C.grid;
+  const items = [];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for(const e of C.ents){
+    const bb = dwCadTess(e, C.base).bb;
+    if(!bb) continue;
+    items.push(e.id, bb);
+    if(bb[0] < x0) x0 = bb[0]; if(bb[1] < y0) y0 = bb[1]; if(bb[2] > x1) x1 = bb[2]; if(bb[3] > y1) y1 = bb[3];
+  }
+  const cell = (Math.max(x1 - x0, y1 - y0) || 1) / 128, map = new Map(), big = [];
+  for(let n = 0; n < items.length; n += 2){
+    const id = items[n], bb = items[n + 1];
+    const i0 = Math.floor((bb[0] - x0) / cell), i1 = Math.floor((bb[2] - x0) / cell), j0 = Math.floor((bb[1] - y0) / cell), j1 = Math.floor((bb[3] - y0) / cell);
+    if((i1 - i0 + 1) * (j1 - j0 + 1) > 256){ big.push(id); continue; }
+    for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++){ const key = i * 4096 + j; let a = map.get(key); if(!a){ a = []; map.set(key, a); } a.push(id); }
+  }
+  C.grid = {x0, y0, cell, map, big};
+  return C.grid;
+}
+// Layers whose objects can be picked: shown and not locked.
+function _dwCLayOK(V){
+  const E = _dwE, hid = E.view.lay || {}, ok = new Map();
+  V.cad.lays.forEach(l => ok.set(l.k, hid[l.n] !== false && !l.lock));
+  return k => ok.get(k) !== false;
+}
+function _dwCTextBox(t){
+  const W = t.h * 0.62 * Math.max(1, t.s.length), h = t.h;
+  const xs = t.al === "c" ? [-W / 2, W / 2] : t.al === "r" ? [-W, 0] : [0, W];
+  const ys = t.va === "m" ? [-0.6 * h, 0.6 * h] : t.va === "t" ? [-1.2 * h, 0] : [-0.25 * h, 1.05 * h];
+  return {xs, ys};
+}
+function _dwCTextDist(t, x, y){
+  const r = -(t.r || 0) * Math.PI / 180, dx = x - t.x, dy = y - t.y;
+  const lx = dx * Math.cos(r) - dy * Math.sin(r), ly = dx * Math.sin(r) + dy * Math.cos(r), B = _dwCTextBox(t);
+  const ox = lx < B.xs[0] ? B.xs[0] - lx : lx > B.xs[1] ? lx - B.xs[1] : 0, oy = ly < B.ys[0] ? B.ys[0] - ly : ly > B.ys[1] ? ly - B.ys[1] : 0;
+  return Math.hypot(ox, oy);
+}
+function _dwCDist(T, x, y){
+  let best = Infinity;
+  for(const g of T.P){
+    const p = g.p, n = p.length;
+    for(let i = 2; i < n; i += 2){ const dd = _dwSegDist(x, y, p[i - 2], p[i - 1], p[i], p[i + 1]); if(dd < best) best = dd; }
+    if(g.z && n >= 6){ const dd = _dwSegDist(x, y, p[n - 2], p[n - 1], p[0], p[1]); if(dd < best) best = dd; }
+  }
+  for(const t of T.X){ const dd = _dwCTextDist(t, x, y); if(dd < best) best = dd; }
+  return best;
+}
+// w is a point in drawing (world) coordinates.
+function dwCadHit(w, tolPx){
+  const E = _dwE, V = E.bg;
+  if(!V || !V.cad) return null;
+  const C = V.cad, G = _dwCGrid(V), tol = (tolPx || 14) / E.s, ok = _dwCLayOK(V);
+  const ids = new Set(G.big);
+  const i0 = Math.floor((w[0] - tol - G.x0) / G.cell), i1 = Math.floor((w[0] + tol - G.x0) / G.cell);
+  const j0 = Math.floor((w[1] - tol - G.y0) / G.cell), j1 = Math.floor((w[1] + tol - G.y0) / G.cell);
+  for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++){ const a = G.map.get(i * 4096 + j); if(a) a.forEach(id => ids.add(id)); }
+  let best = null, bd = Infinity;
+  for(const id of ids){
+    const e = C.byId.get(id);
+    if(!e || !ok(e.l)) continue;
+    const T = dwCadTess(e, C.base), bb = T.bb;
+    if(!bb || w[0] < bb[0] - tol || w[0] > bb[2] + tol || w[1] < bb[1] - tol || w[1] > bb[3] + tol) continue;
+    let dd = _dwCDist(T, w[0], w[1]);
+    if(e.t === "H" && dd > tol * 0.95 && typeof dwHatchInside === "function" && dwHatchInside(e, w[0], w[1])) dd = tol * 0.95;
+    if(dd <= tol && dd <= bd){ bd = dd; best = id; }
+  }
+  return best;
+}
+// Window (dragged left to right): what lies wholly inside. Crossing (right to
+// left): whatever it touches.
+function dwCadBoxPick(a, b, crossing){
+  const E = _dwE, V = E.bg;
+  if(!V || !V.cad) return [];
+  const C = V.cad, ok = _dwCLayOK(V), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+  const out = [];
+  for(const e of C.ents){
+    if(!ok(e.l)) continue;
+    const T = dwCadTess(e, C.base), bb = T.bb;
+    if(!bb) continue;
+    if(bb[0] >= x0 && bb[2] <= x1 && bb[1] >= y0 && bb[3] <= y1){ out.push(e.id); continue; }
+    if(!crossing || bb[2] < x0 || bb[0] > x1 || bb[3] < y0 || bb[1] > y1) continue;
+    let hit = false;
+    for(const g of T.P){
+      const p = g.p;
+      for(let i = 0; i < p.length && !hit; i += 2) if(p[i] >= x0 && p[i] <= x1 && p[i + 1] >= y0 && p[i + 1] <= y1) hit = true;
+      for(let i = 2; i < p.length && !hit; i += 2) hit = _dwCSegBox(p[i - 2], p[i - 1], p[i], p[i + 1], x0, y0, x1, y1);
+      if(hit) break;
+    }
+    if(!hit) for(const t of T.X) if(t.x >= x0 && t.x <= x1 && t.y >= y0 && t.y <= y1){ hit = true; break; }
+    if(hit) out.push(e.id);
+  }
+  return out;
+}
+function _dwCSegBox(ax, ay, bx, by, x0, y0, x1, y1){
+  // Liang–Barsky: does the segment reach into the box?
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dy = by - ay, P = [-dx, dx, -dy, dy], Q = [ax - x0, x1 - ax, ay - y0, y1 - ay];
+  for(let i = 0; i < 4; i++){
+    if(P[i] === 0){ if(Q[i] < 0) return false; continue; }
+    const r = Q[i] / P[i];
+    if(P[i] < 0){ if(r > t1) return false; if(r > t0) t0 = r; }
+    else { if(r < t0) return false; if(r < t1) t1 = r; }
+  }
+  return true;
+}
+
+// ── Changing objects ─────────────────────────────────────────────────────────
+// 2D affine matrices as in _dwCMul.
+function _dwCMT(dx, dy){ return [1, 0, 0, 1, dx, dy]; }
+function _dwCMR(cx, cy, deg){ const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [c, s, -s, c, cx - c * cx + s * cy, cy - s * cx - c * cy]; }
+function _dwCMS(cx, cy, k){ return [k, 0, 0, k, cx - k * cx, cy - k * cy]; }
+function _dwCAng(a){ a = a % 360; return a < 0 ? a + 360 : a; }
+// The object moved, turned or scaled as a whole (a new object, same id).
+// Dimensions, hatches and tables (kept as read) do not move yet: null.
+function dwCadXform(e, M){
+  if(e.t === "X") return null;
+  const n = JSON.parse(JSON.stringify(e));
+  if(e.t === "DM" || e.t === "H") return typeof dwCadObjXform === "function" ? dwCadObjXform(n, M) : null;
+  const s = Math.hypot(M[0], M[1]), rot = Math.atan2(M[1], M[0]) * 180 / Math.PI;
+  const P = (x, y) => [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]];
+  const pts = a => { for(let i = 0; i + 1 < a.length; i += 2){ const q = P(a[i], a[i + 1]); a[i] = q[0]; a[i + 1] = q[1]; } };
+  const txt = o => {
+    const q = P(o.x, o.y); o.x = q[0]; o.y = q[1];
+    if(o.ax != null){ const q2 = P(o.ax, o.ay); o.ax = q2[0]; o.ay = q2[1]; }
+    o.h *= s; o.r = _dwCAng((o.r || 0) + rot);
+  };
+  switch(n.t){
+    case "L": pts(n.p); break;
+    case "P": pts(n.v); if(n.w) n.w *= s; break;
+    case "C": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; n.r *= s; break; }
+    case "A": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; n.r *= s; n.a0 = _dwCAng(n.a0 + rot); n.a1 = _dwCAng(n.a1 + rot); break; }
+    case "E": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; const mx = M[0] * n.mx + M[2] * n.my, my = M[1] * n.mx + M[3] * n.my; n.mx = mx; n.my = my; break; }
+    case "S": pts(n.cp); if(n.fp) pts(n.fp); break;
+    case "T": case "AD": txt(n); break;
+    case "M": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; n.h *= s; if(n.wd) n.wd *= s; n.r = _dwCAng((n.r || 0) + rot); break; }
+    case "I": {
+      const q = P(n.x, n.y); n.x = q[0]; n.y = q[1];
+      n.r = _dwCAng((n.r || 0) + rot); n.sx = (n.sx == null ? 1 : n.sx) * s; n.sy = (n.sy == null ? 1 : n.sy) * s;
+      if(n.cs) n.cs *= s; if(n.rs) n.rs *= s;
+      (n.at || []).forEach(txt);
+      break;
+    }
+    case "O": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; break; }
+    case "D": pts(n.p); break;
+    case "R": pts(n.v); break;
+    default: return null;
+  }
+  return n;
+}
+// The object as it stands now: an edit made since the view was last built counts.
+function _dwCCur(c, C, id){
+  if(c.mod[id]) return c.mod[id];
+  if(C.src.get(id) !== "b"){ const x = c.add.find(y => y.id === id); if(x) return x; }
+  return C.byId.get(id);
+}
+function _dwCPut(c, C, n){
+  const i = C.src.get(n.id) === "b" ? -1 : c.add.findIndex(x => x.id === n.id);
+  if(i >= 0) c.add[i] = n; else c.mod[n.id] = n;
+}
+// Move, turn or scale (copy: as new objects). Returns the ids that changed.
+function dwCadApply(ids, M, copy){
+  const E = _dwE, C = E.bg.cad, c = dwCadOf(E.d), out = [];
+  let kept = 0;
+  for(const id of ids){
+    const e = _dwCCur(c, C, id); if(!e) continue;
+    const n = dwCadXform(e, M);
+    if(!n){ kept++; continue; }
+    if(copy){ n.id = dwCadNewId(); c.add.push(n); }
+    else _dwCPut(c, C, n);
+    out.push(n.id);
+  }
+  dwCadTouch(c);
+  return {ids:out, kept};
+}
+function dwCadEraseIds(ids){
+  const E = _dwE, C = E.bg.cad, c = dwCadOf(E.d), del = new Set(c.del), gone = new Set(ids);
+  ids.forEach(id => { if(C.src.get(id) === "a") return; del.add(id); delete c.mod[id]; });
+  c.add = c.add.filter(x => !gone.has(x.id));
+  c.del = [...del];
+  dwCadTouch(c);
+}
+// Change one property of each selected object (layer, colour, text …).
+function dwCadEach(ids, fn){
+  const E = _dwE, C = E.bg.cad, c = dwCadOf(E.d);
+  let n = 0;
+  ids.forEach(id => { const e = _dwCCur(c, C, id); if(!e) return; const x = JSON.parse(JSON.stringify(e)); if(fn(x) !== false){ _dwCPut(c, C, x); n++; } });
+  dwCadTouch(c);
+  return n;
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+//  THE CAD TOOL BAR
+//  Same pattern as Build: the editor asks these hooks when E.tb === "cad".
+//  E.cs  — the ids picked (in order)
+//  E.ct  — the command under way: {k, stage, base, hover, M, …}
+// ════════════════════════════════════════════════════════════════════════════
+const DW_CMODES = new Set(["cselect", "cmove", "ccopy", "crot", "cscale"]);
+const _DWC_KIND = {L:"Line", P:"Polyline", C:"Circle", A:"Arc", E:"Ellipse", S:"Spline", T:"Text", M:"Multiline text", I:"Block",
+  AD:"Attribute definition", O:"Point", D:"Solid", R:"Leader", DM:"Dimension", H:"Hatch"};
+function _dwCKind(e){
+  if(e.t === "X") return e.et === "ACAD_TABLE" ? "Table" : e.et.charAt(0) + e.et.slice(1).toLowerCase();
+  if(e.t === "D") return e.k === "3DFACE" ? "3D face" : e.k === "TRACE" ? "Trace" : "Solid";
+  return _DWC_KIND[e.t] || e.t;
+}
+function dwCadReady(){ const E = _dwE; return !!(E && E.bg && E.bg.cad); }
+function dwCadSwitchHTML(){
+  const E = _dwE;
+  if(!E || !E.canEdit || !E.d.bg || E.d.bg.kind !== "dxf") return "";
+  return `<button type="button" class="dw-tb sw" onclick="dwCadSwitch()" title="Edit the AutoCAD drawing: pick, move, copy, turn, layers"><span>✎</span><b>CAD</b></button>`;
+}
+function dwCadToolsHTML(){
+  const E = _dwE, n = (E.cs || []).length;
+  // v300: the drawing and shape tools join the bar; the rest wait under More
+  const tools = typeof dwCadMore === "function";
+  const T = tools ? [["cselect", "Select", "⬚"], ["cline", "Line", "╱"], ["cmove", "Move", "✥"], ["ccopy", "Copy", "⧉"], ["ctrim", "Trim", "✂"], ["coff", "Offset", "⫽"]]
+    : [["cselect", "Select", "⬚"], ["cmove", "Move", "✥"], ["ccopy", "Copy", "⧉"], ["crot", "Rotate", "↻"], ["cscale", "Scale", "⤢"]];
+  const inMore = tools && ["crot", "cscale", "cmir", "carr", "cext", "cfil", "ccha", "ccirc"].includes(E.mode);
+  return `<button type="button" class="dw-tb sw" onclick="dwCadSwitch()" title="Back to the ELV design"><span>⚡</span><b>ELV</b></button>` +
+    T.map(([m, lb, ic]) => `<button type="button" class="dw-tb${E.mode === m ? " on" : ""}" onclick="dwSetMode('${m}')"><span>${ic}</span><b>${lb}</b></button>`).join("") +
+    (tools ? `<button type="button" class="dw-tb${inMore ? " on" : ""}" onclick="dwCadMore()"><span>⋯</span><b>${inMore ? _dwEsc({crot:"Rotate", cscale:"Scale", cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccha:"Chamfer", ccirc:"Circle"}[E.mode]) : "More"}</b></button>`
+      : `<button type="button" class="dw-tb" onclick="dwCadEraseSel()"${n ? "" : " disabled"}><span>🗑</span><b>Erase</b></button>`) +
+    `<button type="button" class="dw-tb" onclick="dwCadLayersOpen()"><span>▤</span><b>Layers</b></button>`;
+}
+window.dwCadSwitch = async function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  if(E.tb === "cad"){
+    E.tb = E.view.tb = "elv"; E.cs = []; E.ct = null; E.cbox = false; E.mode = "select";
+    dwEdKeepView(); dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint(); dwEdPanel();
+    return;
+  }
+  if(!E.d.bg || E.d.bg.kind !== "dxf") return toast("Import an AutoCAD drawing (DXF) as the background first");
+  if(!E.bg){ return toast(E.bgErr ? "⚠ The background did not load: " + E.bgErr : "The background is still loading — try again in a moment"); }
+  if(!E.bg.cad){
+    const ok = await uiConfirm("Edit the AutoCAD background\n\nThis background was imported before v299, as outlines only. Make it editable here?\n\nEach outline becomes a polyline and each text a text, on the same layers. Arcs, blocks and dimensions of the original file are not recovered: to get those, import the DXF again (Settings › Replace the background).", {okText:"Make editable", title:"Edit the AutoCAD background", danger:false});
+    if(!ok || !await dwCadFromV1()) return;
+  }
+  E.tb = E.view.tb = "cad"; E.tmp = null; E.sel = null; E.mode = "cselect"; E.cs = []; E.ct = null; E.cbox = false;
+  dwEdKeepView(); dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint(); dwEdPanel();
+};
+// A new mode starts its command afresh; a command with nothing picked asks for a pick first.
+function dwCadOnMode(m){
+  const E = _dwE; if(!E) return;
+  if(typeof dwCadKOnMode === "function") dwCadKOnMode(m);   // v300 tools keep their own state
+  if(typeof dwCadOOnMode === "function") dwCadOOnMode(m);   // v301 dimension, hatch and block tools
+  if((typeof DW_KMODES !== "undefined" && DW_KMODES.has(m)) || (typeof DW_OMODES !== "undefined" && DW_OMODES.has(m))){ E.ct = null; E.cbox = false; return; }
+  if(!DW_CMODES.has(m)){ E.ct = null; E.cbox = false; return; }
+  E.ct = m === "cselect" ? null : {k:m, stage:(E.cs || []).length ? "base" : "pick"};
+  if(m !== "cselect") E.cbox = false;
+}
+function _dwCSnap(w){
+  if(typeof dwCadSnapP === "function"){ try{ const s = dwCadSnapP(w, 14, _dwE && _dwE.ct && _dwE.ct.base); if(s && s.k !== "Nea") return {p:s.p, k:s.k}; }catch(e){} }
+  if(typeof dwASnap === "function"){ try{ const s = dwASnap(w, {px:14}); if(s) return {p:s.p, k:s.k}; }catch(e){} }
+  return {p:w, k:""};
+}
+function _dwCSelBox(){
+  const E = _dwE, C = E.bg.cad;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  (E.cs || []).forEach(id => { const e = C.byId.get(id); const bb = e && dwCadTess(e, C.base).bb; if(bb){ x0 = Math.min(x0, bb[0]); y0 = Math.min(y0, bb[1]); x1 = Math.max(x1, bb[2]); y1 = Math.max(y1, bb[3]); } });
+  return isFinite(x0) ? [x0, y0, x1, y1] : null;
+}
+function _dwCCentre(){ const b = _dwCSelBox(); return b ? [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] : [0, 0]; }
+// The matrix the command would apply with the pointer at w.
+function _dwCPreview(ct, w){
+  if(!ct || !ct.base || !w) return null;
+  const b = ct.base;
+  if(ct.k === "cmove" || ct.k === "ccopy") return _dwCMT(w[0] - b[0], w[1] - b[1]);
+  if(ct.k === "crot"){ const a = Math.atan2(w[1] - b[1], w[0] - b[0]) * 180 / Math.PI; return _dwCMR(b[0], b[1], ct.fine ? a : Math.round(a / 15) * 15); }
+  return null;
+}
+
+// ── Pointer hooks ──
+function dwCadDown(g, p, w){
+  const E = _dwE; if(!dwCadReady()) return;
+  if(E.mode !== "cselect") return;
+  if(E.cbox){ g.k = "cbox"; return; }
+  const id = dwCadHit(w, g.mouse ? 10 : 14);
+  if(id && ((E.cs || []).includes(id) || g.mouse)){ g.k = "cdrag"; g.cid = id; }
+}
+function dwCadDragStart(g){
+  const E = _dwE;
+  if(!(E.cs || []).includes(g.cid)){ E.cs = [g.cid]; dwEdRenderSel(); }
+  const s = _dwCSnap(g.w);
+  E.ct = {k:"drag", base:g.w, snapK:s.k};
+}
+function dwCadDragTo(g, w){
+  const E = _dwE; if(!E.ct) return;
+  E.ct.hover = w; E.ct.M = _dwCMT(w[0] - g.w[0], w[1] - g.w[1]);
+  dwEdRenderTmp();
+}
+function dwCadDragEnd(g){
+  const E = _dwE, M = E.ct && E.ct.M;
+  E.ct = null;
+  if(M && (M[4] || M[5])){ const r = dwCadApply(E.cs, M, false); _dwCKeptHint(r.kept); }
+  dwEdRenderTmp();
+}
+function dwCadBoxTo(g, w){ const E = _dwE; E.ct = {k:"box", a:g.w, b:w}; dwEdRenderTmp(); }
+function dwCadBoxEnd(g){
+  const E = _dwE, ct = E.ct;
+  E.ct = null;
+  if(ct && ct.k === "box"){
+    const ids = dwCadBoxPick(ct.a, ct.b, ct.b[0] < ct.a[0]), have = new Set(E.cs || []);
+    ids.forEach(id => have.add(id));
+    E.cs = [...have];
+  }
+  dwEdRenderTmp(); dwEdRenderSel(); dwEdPanel(); dwEdModeHint(); dwEdTools();
+}
+function dwCadWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && ((E.ct && E.ct.base) || (typeof dwCadKWantsHover === "function" && dwCadKWantsHover()) || (typeof dwCadOWantsHover === "function" && dwCadOWantsHover()))); }
+function dwCadHover(w){ const E = _dwE; if(typeof dwCadKWantsHover === "function" && dwCadKWantsHover()) return dwCadKHover(w); if(typeof dwCadOWantsHover === "function" && dwCadOWantsHover()) return dwCadOHover(w); if(!E.ct) return; const s = _dwCSnap(w); E.ct.hover = s.p; E.ct.snapK = s.k; E.ct.M = _dwCPreview(E.ct, s.p); dwEdRenderTmp(); }
+function _dwCKeptHint(kept){
+  if(kept) dwEdHint(`<span>${kept} table or similar object${kept === 1 ? "" : "s"} kept as AutoCAD wrote ${kept === 1 ? "it stayed where it was" : "them stayed where they were"} — explode ${kept === 1 ? "it" : "them"} first to move ${kept === 1 ? "it" : "them"}</span>`, 4500);
+}
+// A tap: pick objects, or the next point of the command.
+function dwCadTap(g, dbl){
+  const E = _dwE;
+  if(!dwCadReady()) return true;
+  if(typeof dwCadKTap === "function" && dwCadKTap(g, dbl)) return true;   // v300
+  if(typeof dwCadOTap === "function" && dwCadOTap(g, dbl)) return true;   // v301
+  const ct = E.ct, w = g.w;
+  const pick = () => {
+    const id = dwCadHit(w, g.mouse ? 10 : 14);
+    if(!id){ if(E.mode === "cselect") E.cs = []; }
+    else if((E.cs || []).includes(id)) E.cs = E.cs.filter(x => x !== id);
+    else E.cs = (E.cs || []).concat([id]);
+    if(dbl && id){
+      const e = E.bg.cad.byId.get(id);
+      if(e && (e.t === "T" || e.t === "M")){ E.cs = [id]; dwEdRenderSel(); dwEdPanel(); dwCadEditText(); return; }
+    }
+    dwEdRenderSel(); dwEdPanel(); dwEdModeHint(); dwEdTools();
+  };
+  if(E.mode === "cselect" || !ct || ct.stage === "pick") return pick(), true;
+  const s = _dwCSnap(w);
+  if(ct.stage === "base"){
+    ct.base = s.p; ct.stage = ct.k === "cscale" ? "factor" : "to";
+    dwEdRenderTmp(); dwEdModeHint();
+    return true;
+  }
+  if(ct.stage === "to"){
+    const M = _dwCPreview(ct, s.p);
+    if(!M) return true;
+    dwEdBegin();
+    const r = dwCadApply(E.cs, M, ct.k === "ccopy");
+    dwEdChanged(); dwEdPanel();
+    _dwCKeptHint(r.kept);
+    if(ct.k === "ccopy"){ ct.n = (ct.n || 0) + r.ids.length; ct.hover = null; ct.M = null; dwEdRenderTmp(); if(!r.kept) dwEdModeHint(); }
+    else { E.ct = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp(); if(!r.kept) dwEdModeHint(); }
+    return true;
+  }
+  return true;
+}
+// Typed values from the hint bar: a distance, an angle, a factor.
+function _dwCNum(id){ const el = document.getElementById(id); const v = el ? parseFloat(String(el.value).replace(",", ".")) : NaN; return isFinite(v) ? v : null; }
+function _dwCUnit(){ const u = dwUpm(_dwE.d); return u ? {k:u, lb:"m"} : {k:1, lb:_dwE.d.units || "units"}; }
+window.dwCadTyped = function(){
+  const E = _dwE; if(!E || !dwCadReady() || !(E.cs || []).length) return;
+  const ct = E.ct || {k:"cmove"}, U = _dwCUnit();
+  let M = null;
+  if(ct.k === "cmove" || ct.k === "ccopy"){
+    const dx = _dwCNum("dwCdx"), dy = _dwCNum("dwCdy");
+    if(dx === null && dy === null) return toast("Type how far to move");
+    M = _dwCMT((dx || 0) * U.k, (dy || 0) * U.k);
+  } else if(ct.k === "crot"){
+    const a = _dwCNum("dwCang"); if(a === null) return toast("Type the angle in degrees (anticlockwise)");
+    const b = ct.base || _dwCCentre(); M = _dwCMR(b[0], b[1], a);
+  } else if(ct.k === "cscale"){
+    const f = _dwCNum("dwCfac"); if(!(f > 0)) return toast("Type a factor above 0 (2 doubles, 0.5 halves)");
+    const b = ct.base || _dwCCentre(); M = _dwCMS(b[0], b[1], f);
+  }
+  if(!M) return;
+  dwEdBegin();
+  const r = dwCadApply(E.cs, M, ct.k === "ccopy");
+  dwEdChanged(); dwEdPanel();
+  _dwCKeptHint(r.kept);
+  if(ct.k !== "ccopy"){ E.ct = null; E.mode = "cselect"; dwEdTools(); }
+  dwEdRenderTmp(); if(!r.kept) dwEdModeHint();
+};
+window.dwCadNext = function(){ const E = _dwE; if(!E || !E.ct) return; if(!(E.cs || []).length) return toast("Pick at least one object first"); E.ct.stage = "base"; dwEdModeHint(); };
+window.dwCadCentre = function(){ const E = _dwE; if(!E || !E.ct) return; E.ct.base = _dwCCentre(); E.ct.stage = E.ct.k === "cscale" ? "factor" : "to"; dwEdRenderTmp(); dwEdModeHint(); };
+window.dwCadBoxToggle = function(){ const E = _dwE; if(!E) return; E.cbox = !E.cbox; dwEdModeHint(); };
+window.dwCadClear = function(){ const E = _dwE; if(!E) return; E.cs = []; E.ct = E.mode === "cselect" ? null : {k:E.mode, stage:"pick"}; dwEdRenderSel(); dwEdRenderTmp(); dwEdPanel(); dwEdModeHint(); dwEdTools(); };
+window.dwCadSelectAll = function(layerKey){
+  const E = _dwE; if(!E || !dwCadReady()) return;
+  const C = E.bg.cad, ok = _dwCLayOK(E.bg);
+  E.cs = C.ents.filter(e => ok(e.l) && (layerKey == null || e.l === layerKey)).map(e => e.id);
+  if(E.tb !== "cad"){ E.tb = E.view.tb = "cad"; dwEdKeepView(); }
+  E.mode = "cselect"; E.ct = null;
+  dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdPanel(); dwEdModeHint();
+};
+window.dwCadEraseSel = function(){
+  const E = _dwE; if(!E || !dwCadReady() || !(E.cs || []).length) return;
+  const n = E.cs.length;
+  dwEdBegin();
+  dwCadEraseIds(E.cs);
+  E.cs = []; E.ct = E.mode === "cselect" ? null : {k:E.mode, stage:"pick"};
+  dwEdChanged(); dwEdPanel(); dwEdTools();
+  dwEdHint(`<span>${n} object${n === 1 ? "" : "s"} erased — Undo brings ${n === 1 ? "it" : "them"} back</span>`, 3000);
+};
+function dwCadKey(ev, mod){
+  const E = _dwE;
+  if(E.tb !== "cad") return false;
+  if(typeof dwCadKKey === "function" && dwCadKKey(ev)) { ev.preventDefault(); return true; }   // v300
+  if(typeof dwCadOKey === "function" && dwCadOKey(ev)) { ev.preventDefault(); return true; }   // v301
+  if(mod && ev.key.toLowerCase() === "a"){ ev.preventDefault(); dwCadSelectAll(); return true; }
+  if((ev.key === "Delete" || ev.key === "Backspace") && (E.cs || []).length){ ev.preventDefault(); dwCadEraseSel(); return true; }
+  if(ev.key === "Escape"){
+    if(document.getElementById("dwSheet")) return false;
+    if(E.ct && E.ct.k !== "drag"){ E.ct = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp(); dwEdModeHint(); return true; }
+    if((E.cs || []).length){ dwCadClear(); return true; }
+  }
+  if(ev.key === "Enter" && E.ct && E.ct.stage === "pick"){ ev.preventDefault(); dwCadNext(); return true; }
+  return false;
+}
+
+// ── What the screen shows of a command ──
+function dwCadModeHint(){
+  const E = _dwE, n = (E.cs || []).length, ct = E.ct, U = dwCadReady() ? _dwCUnit() : {lb:""};
+  const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
+  const inp = (id, ph, lb) => `<label class="dw-num">${lb}<input id="${id}" type="text" inputmode="decimal" placeholder="${ph}" onkeydown="if(event.key==='Enter')dwCadTyped()"></label>`;
+  if(!dwCadReady()){ dwEdHint(E.bgErr ? `<span>⚠ The background did not load: ${_dwEsc(E.bgErr)}</span>` : `<span>Loading the AutoCAD drawing…</span>`); return; }
+  if(typeof dwCadKHint === "function" && dwCadKHint()) return;   // v300
+  if(typeof dwCadOHint === "function" && dwCadOHint()) return;   // v301
+  const picked = n ? `<span><b>${n}</b> picked</span>` : "";
+  if(E.mode === "cselect"){
+    dwEdHint(`${picked || `<span>${E.cbox ? "Drag across an area: left to right takes what is inside, right to left what it touches" : "Tap objects to pick them · double-tap a text to change it"}</span>`}
+      ${btn(E.cbox ? "▭ Area: on" : "▭ Area", "dwCadBoxToggle()", E.cbox ? "pri" : "")}${n ? btn("Clear", "dwCadClear()") : btn("All", "dwCadSelectAll()")}`);
+    return;
+  }
+  const name = {cmove:"Move", ccopy:"Copy", crot:"Rotate", cscale:"Scale"}[E.mode];
+  if(!ct || ct.stage === "pick"){
+    dwEdHint(`<span><b>${name}:</b> ${n ? n + " picked — tap more, or Next" : "tap the objects to " + name.toLowerCase()}</span>${n ? btn("Next", "dwCadNext()", "pri") : ""}${btn("Cancel", "dwSetMode('cselect')")}`);
+    return;
+  }
+  if(ct.stage === "base"){
+    dwEdHint(`<span><b>${name}:</b> tap the ${E.mode === "crot" ? "point to turn about" : "base point"}</span>${E.mode === "crot" || E.mode === "cscale" ? btn("Centre", "dwCadCentre()") : ""}
+      ${E.mode === "cmove" || E.mode === "ccopy" ? inp("dwCdx", "0", "X") + inp("dwCdy", "0", "Y") + `<span style="flex:0 0 auto;min-width:0">${_dwEsc(U.lb)}</span>` + btn("Apply", "dwCadTyped()") : ""}
+      ${E.mode === "crot" ? inp("dwCang", "90", "°") + btn("Apply", "dwCadTyped()") : ""}${E.mode === "cscale" ? inp("dwCfac", "2", "×") + btn("Apply", "dwCadTyped()") : ""}
+      ${btn("Cancel", "dwSetMode('cselect')")}`);
+    return;
+  }
+  if(ct.stage === "to"){
+    dwEdHint(`<span><b>${name}:</b> ${E.mode === "crot" ? "tap the new direction (steps of 15°)" : E.mode === "ccopy" ? `tap each place for a copy${ct.n ? ` · ${ct.n} made` : ""}` : "tap where it goes"}</span>
+      ${E.mode === "crot" ? inp("dwCang", "90", "°") : inp("dwCdx", "0", "X") + inp("dwCdy", "0", "Y") + `<span style="flex:0 0 auto;min-width:0">${_dwEsc(U.lb)}</span>`}${btn("Apply", "dwCadTyped()")}
+      ${btn(E.mode === "ccopy" && ct.n ? "Done" : "Cancel", "dwSetMode('cselect')", E.mode === "ccopy" && ct.n ? "pri" : "")}`);
+    return;
+  }
+  if(ct.stage === "factor") dwEdHint(`<span><b>Scale:</b> how many times bigger?</span>${inp("dwCfac", "2", "×")}${btn("Apply", "dwCadTyped()", "pri")}${btn("Cancel", "dwSetMode('cselect')")}`);
+}
+function _dwCPathOf(T, M, o){
+  let dd = "";
+  for(const g of T.P){
+    const p = M ? _dwCApplyP(M, g.p) : g.p;
+    dd += "M" + _dwN(p[0] - o[0]) + " " + _dwN(p[1] - o[1]);
+    for(let i = 2; i < p.length; i += 2) dd += "L" + _dwN(p[i] - o[0]) + " " + _dwN(p[i + 1] - o[1]);
+    if(g.z) dd += "Z";
+  }
+  return dd;
+}
+function _dwCTextRect(t, o){
+  const B = _dwCTextBox(t);
+  return `<rect x="${_dwN(t.x - o[0] + B.xs[0])}" y="${_dwN(t.y - o[1] + B.ys[0])}" width="${_dwN(B.xs[1] - B.xs[0])}" height="${_dwN(B.ys[1] - B.ys[0])}" transform="rotate(${_dwN(t.r || 0)} ${_dwN(t.x - o[0])} ${_dwN(t.y - o[1])})" fill="none"/>`;
+}
+// Picked objects stand out in gold.
+function dwCadSelSVG(){
+  const E = _dwE;
+  if(!dwCadReady() || !(E.cs || []).length) return "";
+  const C = E.bg.cad, o = dwOrigin(E.d);
+  let dd = "", n = 0;
+  const rects = [];
+  for(const id of E.cs){
+    const e = C.byId.get(id); if(!e) continue;
+    const T = dwCadTess(e, C.base);
+    if(n < 4000){ dd += _dwCPathOf(T, null, o); n += T.P.length; }
+    if(rects.length < 400) T.X.forEach(t => rects.push(_dwCTextRect(t, o)));
+  }
+  return `<path d="${dd}" fill="none" stroke="#C9A84C" stroke-width="5" stroke-opacity=".55" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` +
+    (rects.length ? `<g stroke="#C9A84C" stroke-width="2" stroke-dasharray="5 3" vector-effect="non-scaling-stroke">${rects.join("")}</g>` : "");
+}
+// The command as it would land: a ghost of the picked objects, the base
+// point, the snap, the area being dragged.
+function dwCadTmpSVG(){
+  const E = _dwE, ct = E.ct;
+  const kt = (dwCadReady() && typeof dwCadKTmpSVG === "function" ? dwCadKTmpSVG() : "") + (dwCadReady() && typeof dwCadOTmpSVG === "function" ? dwCadOTmpSVG() : "");   // v300, v301
+  if(!ct || !dwCadReady()) return kt;
+  const o = dwOrigin(E.d), px = 1 / E.s, parts = [];
+  if(ct.k === "box"){
+    const cr = ct.b[0] < ct.a[0], x = Math.min(ct.a[0], ct.b[0]) - o[0], y = Math.min(ct.a[1], ct.b[1]) - o[1];
+    parts.push(`<rect x="${_dwN(x)}" y="${_dwN(y)}" width="${_dwN(Math.abs(ct.b[0] - ct.a[0]))}" height="${_dwN(Math.abs(ct.b[1] - ct.a[1]))}" fill="${cr ? "rgba(46,125,50,.10)" : "rgba(21,101,192,.10)"}" stroke="${cr ? "#2E7D32" : "#1565C0"}" stroke-width="1.5"${cr ? ` stroke-dasharray="7 4"` : ""} vector-effect="non-scaling-stroke"/>`);
+    return parts.join("") + kt;
+  }
+  if(ct.M){
+    const C = E.bg.cad;
+    let dd = "", n = 0;
+    for(const id of E.cs || []){ const e = C.byId.get(id); if(!e || e.t === "X") continue; const T = dwCadTess(e, C.base); dd += _dwCPathOf(T, ct.M, o); T.X.forEach(t => { const q = _dwCApplyT(ct.M, t); if(n < 300){ parts.push(`<g stroke="#C62828" stroke-width="1.5" vector-effect="non-scaling-stroke">${_dwCTextRect(q, o)}</g>`); n++; } }); if(dd.length > 600000) break; }
+    parts.unshift(`<path d="${dd}" fill="none" stroke="#C62828" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
+  }
+  if(ct.base){
+    const b = ct.base;
+    parts.push(`<circle cx="${_dwN(b[0] - o[0])}" cy="${_dwN(b[1] - o[1])}" r="${_dwN(5 * px)}" fill="#C62828" stroke="#FFFFFF" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`);
+    if(ct.hover && ct.k !== "drag") parts.push(`<line x1="${_dwN(b[0] - o[0])}" y1="${_dwN(b[1] - o[1])}" x2="${_dwN(ct.hover[0] - o[0])}" y2="${_dwN(ct.hover[1] - o[1])}" stroke="#C62828" stroke-width="1" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`);
+  }
+  if(ct.hover && ct.snapK && ct.k !== "drag"){
+    const h = ct.hover, r = 7 * px;
+    const mk = typeof _dwKMarkSVG === "function" ? _dwKMarkSVG(h, ct.snapK, o) : "";
+    if(mk) parts.push(mk);
+    else parts.push(`<rect x="${_dwN(h[0] - o[0] - r)}" y="${_dwN(h[1] - o[1] - r)}" width="${_dwN(2 * r)}" height="${_dwN(2 * r)}" fill="none" stroke="#2E7D32" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+  }
+  return parts.join("") + kt;
+}
+
+// ── The panel for what is picked ──
+const DW_CAD_COLS = [[256, "By layer"], [0, "By block"], [1, "Red"], [2, "Yellow"], [3, "Green"], [4, "Cyan"], [5, "Blue"], [6, "Magenta"],
+  [7, "White / black"], [8, "Grey"], [9, "Light grey"], [30, "Orange"], [40, "Amber"], [150, "Sky blue"], [250, "Dark grey"]];
+function _dwCColOpts(cur){
+  const list = DW_CAD_COLS.slice();
+  if(cur !== "" && cur != null && !list.some(c => c[0] === cur)) list.push([cur, "Colour " + cur]);
+  return list.map(([v, lb]) => `<option value="${v}" ${String(v) === String(cur) ? "selected" : ""}>${_dwEsc(lb)}</option>`).join("");
+}
+function dwCadPanelHTML(){
+  const E = _dwE;
+  if(!dwCadReady() || !(E.cs || []).length) return "";
+  const C = E.bg.cad, sel = E.cs.map(id => C.byId.get(id)).filter(Boolean);
+  if(!sel.length) return "";
+  const kinds = {};
+  sel.forEach(e => { const k = e.t === "I" ? "Block " + e.n : _dwCKind(e); kinds[k] = (kinds[k] || 0) + 1; });
+  const ks = Object.keys(kinds), one = sel.length === 1 ? sel[0] : null;
+  const cv = e => e.c == null ? 256 : e.c;
+  const sameL = sel.every(e => e.l === sel[0].l) ? sel[0].l : "";
+  const sameC = sel.every(e => cv(e) === cv(sel[0])) ? cv(sel[0]) : "";
+  const kept = sel.filter(e => e.t === "X").length;
+  const title = one ? (one.t === "I" ? "Block " + one.n : _dwCKind(one)) : sel.length + " objects";
+  const sub = one ? "" : ks.slice(0, 4).map(k => `${kinds[k]} ${k.toLowerCase()}`).join(" · ") + (ks.length > 4 ? " …" : "");
+  let body = `<div class="dw-sec"><div class="dw-grid2">
+    ${_dwFld("Layer", `<select onchange="dwCadSetLayer(this.value)">${sameL ? "" : `<option value="" selected>— several —</option>`}${C.lays.map(l => `<option value="${_dwEsc(l.k)}" ${l.k === sameL ? "selected" : ""}>${_dwEsc(l.n)}${l.lock ? " 🔒" : ""}</option>`).join("")}</select>`)}
+    ${_dwFld("Colour", `<select onchange="dwCadSetColour(this.value)">${sameC === "" ? `<option value="" selected>— several —</option>` : ""}${_dwCColOpts(sameC)}</select>`)}
+  </div></div>`;
+  if(one && (one.t === "T" || one.t === "M")){
+    const U = _dwE.d.units || "units";
+    body += `<div class="dw-sec">${_dwFld("Text", `<textarea id="dwCTxt" rows="${one.t === "M" ? 4 : 2}">${_dwEsc(one.t === "M" ? dwCadMtextPlain(one.s) : _dwCPct(one.s))}</textarea>`, "w")}
+      <div class="dw-grid2">${_dwFld("Height (" + _dwEsc(U) + ")", `<input id="dwCTh" type="text" inputmode="decimal" value="${dwRound(one.h, 4)}">`)}
+      ${_dwFld("Angle (°)", `<input id="dwCTr" type="text" inputmode="decimal" value="${dwRound(one.r || 0, 2)}">`)}</div>
+      ${one.t === "M" && /\\[A-Za-z]|[{}]/.test(one.s) ? `<div class="dw-note">This text has formatting inside it (fonts, colours, stacking). Changing the words keeps them plain.</div>` : ""}
+      <div class="dw-acts"><button type="button" class="btn btn-sm btn-primary" onclick="dwCadTextApply()">Apply</button></div></div>`;
+  }
+  if(one && one.t === "I"){
+    const B = C.base.blocks[one.n];
+    body += `<div class="dw-sec"><div class="dw-note">At ${dwRound(one.x, 3)}, ${dwRound(one.y, 3)} · turned ${dwRound(one.r || 0, 2)}° · scale ${dwRound(one.sx == null ? 1 : one.sx, 4)}${(one.sy != null && one.sy !== one.sx) ? " × " + dwRound(one.sy, 4) : ""}${one.nc > 1 || one.nr > 1 ? ` · array ${one.nc || 1} × ${one.nr || 1}` : ""}${B ? "" : " · the block's drawing is not in the file (an external reference)"}</div>
+      ${(one.at || []).length ? (one.at || []).map((a, i) => _dwFld(_dwEsc(a.tg || "Attribute " + (i + 1)), `<input type="text" data-i="${i}" class="dwCAtt" value="${_dwEsc(_dwCPct(a.s))}">`)).join("") +
+        `<div class="dw-acts"><button type="button" class="btn btn-sm btn-primary" onclick="dwCadAttApply()">Apply</button></div>` : ""}</div>`;
+  }
+  if(one && (one.t === "DM" || one.t === "H") && typeof dwCadObjPanel === "function") body += dwCadObjPanel(one);
+  if(kept) body += `<div class="dw-sec"><div class="dw-note">${kept === sel.length ? "This is kept exactly as AutoCAD wrote it" : kept + " of these are kept exactly as AutoCAD wrote them"} (tables, multileaders, angular and ordinate dimensions and the like). They can be erased, put on another layer, re-coloured, or exploded into lines and texts; they cannot be moved as they are.</div></div>`;
+  const canX = typeof dwCadExplode === "function" && sel.some(e => e.t === "I" || e.t === "DM" || e.t === "X" || (e.t === "H" && !e.sf));
+  body += `<div class="dw-acts">
+    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cmove')">Move</button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('ccopy')">Copy</button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('crot')">Rotate</button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cscale')">Scale</button>
+    ${typeof dwCadArrayOpen === "function" ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('cmir')">Mirror</button>
+    <button type="button" class="btn btn-sm btn-secondary" onclick="dwSetMode('carr')">Array</button>` : ""}
+    ${typeof dwCadMakeBlock === "function" ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadMakeBlock()">Make block</button>` : ""}
+    ${canX ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadExplode()">Explode</button>` : ""}
+    <button type="button" class="btn btn-sm btn-danger" onclick="dwCadEraseSel()">Erase</button></div>`;
+  return `<div class="dw-ph"><div class="dw-pht"><b>${_dwEsc(title)}</b>${sub ? `<span>${_dwEsc(sub)}</span>` : ""}</div><button type="button" class="dw-x sm" aria-label="Close" onclick="dwCadClear()">✕</button></div>
+    <div class="dw-pb">${body}</div>`;
+}
+window.dwCadSetLayer = function(k){
+  const E = _dwE; if(!E || !dwCadReady() || !k) return;
+  dwEdBegin();
+  const n = dwCadEach(E.cs, x => { if(x.l === k) return false; x.l = k; });
+  dwEdChanged(); dwEdPanel();
+  const L = E.bg.cad.lays.find(l => l.k === k);
+  if(n) dwEdHint(`<span>${n} object${n === 1 ? "" : "s"} now on ${_dwEsc(L ? L.n : k)}</span>`, 2500);
+};
+window.dwCadSetColour = function(v){
+  const E = _dwE; if(!E || !dwCadReady() || v === "") return;
+  const c = parseInt(v, 10);
+  dwEdBegin();
+  dwCadEach(E.cs, x => { if(c === 256) delete x.c; else x.c = c; delete x.tc; });
+  dwEdChanged(); dwEdPanel();
+};
+window.dwCadTextApply = function(){
+  const E = _dwE; if(!E || !dwCadReady() || (E.cs || []).length !== 1) return;
+  const el = document.getElementById("dwCTxt"), s = el ? String(el.value) : "";
+  if(!s.trim()) return toast("A text needs some words — Erase removes it");
+  const h = _dwCNum("dwCTh"), r = _dwCNum("dwCTr");
+  dwEdBegin();
+  dwCadEach(E.cs, x => {
+    if(x.t === "M"){ if(s !== dwCadMtextPlain(x.s)) x.s = s.replace(/\\/g, "\\\\").replace(/\{/g, "\\{").replace(/\}/g, "\\}").replace(/\r?\n/g, "\\P"); }
+    else if(x.t === "T"){ if(s !== _dwCPct(x.s)) x.s = s.replace(/\r?\n/g, " "); }
+    else return false;
+    if(h > 0) x.h = h;
+    if(r !== null){ x.r = _dwCAng(r); }
+  });
+  dwEdChanged(); dwEdPanel();
+  dwEdHint("<span>Text changed</span>", 2000);
+};
+window.dwCadAttApply = function(){
+  const E = _dwE; if(!E || !dwCadReady() || (E.cs || []).length !== 1) return;
+  const vals = {};
+  document.querySelectorAll("#dwPanel .dwCAtt").forEach(i => { vals[i.getAttribute("data-i")] = String(i.value); });
+  dwEdBegin();
+  dwCadEach(E.cs, x => { if(x.t !== "I") return false; (x.at || []).forEach((a, i) => { if(vals[i] != null && vals[i] !== _dwCPct(a.s)) a.s = vals[i]; }); });
+  dwEdChanged(); dwEdPanel();
+  dwEdHint("<span>Attributes changed</span>", 2000);
+};
+// Double-tap on a text: change its words straight away.
+async function dwCadEditText(){
+  const E = _dwE; if(!E || !dwCadReady() || (E.cs || []).length !== 1) return;
+  const e = E.bg.cad.byId.get(E.cs[0]); if(!e || (e.t !== "T" && e.t !== "M")) return;
+  const cur = e.t === "M" ? dwCadMtextPlain(e.s) : _dwCPct(e.s);
+  if(e.t === "M" && cur.indexOf("\n") >= 0) return;          // several lines: the panel's box
+  const v = await uiPrompt("The words of this text", cur, {title:"Change the text", okText:"Apply"});
+  if(v == null || v === cur || !String(v).trim() || _dwE !== E) return;
+  dwEdBegin();
+  dwCadEach(E.cs, x => { x.s = x.t === "M" ? String(v).replace(/\\/g, "\\\\").replace(/\{/g, "\\{").replace(/\}/g, "\\}") : String(v); });
+  dwEdChanged(); dwEdPanel();
+}
+
+// ── Layers ───────────────────────────────────────────────────────────────────
+// Shown or hidden is how this device looks at the drawing (it also decides
+// what an export includes). Colour, lock, line type, name and new layers are
+// part of the drawing and are saved with it.
+window.dwCadLayersOpen = function(){
+  const E = _dwE; if(!E) return;
+  if(!dwCadReady()) return dwLayersOpen();
+  const C = E.bg.cad, hid = E.view.lay || {}, cnt = {};
+  C.ents.forEach(e => { cnt[e.l] = (cnt[e.l] || 0) + 1; });
+  const lts = ["", ...Object.keys(C.base.ltypes || {})];
+  const ed = E.canEdit;
+  dwSheet(`${dwSheetHead("AutoCAD layers", C.lays.length + " layer" + (C.lays.length === 1 ? "" : "s"))}<div class="dw-body" id="dwCLayBox">
+    <div class="dw-note">Tick to show. 🔒 locks a layer: you see it but cannot pick it. Colour, line type and names are saved with the drawing and go into the DXF.</div>
+    <div class="dw-clays">${C.lays.map(l => {
+      const kk = jsArg(l.k), n = cnt[l.k] || 0;
+      return `<div class="dw-clay">
+        <input type="checkbox" title="Show" ${hid[l.n] !== false ? "checked" : ""} onchange="dwToggleLay(${jsArg(l.n)});dwCadLayersOpen()">
+        <button type="button" class="dw-clk${l.lock ? " on" : ""}" title="${l.lock ? "Unlock" : "Lock"}" ${ed ? `onclick="dwCadLayLock(${kk})"` : "disabled"}>${l.lock ? "🔒" : "🔓"}</button>
+        <select title="Colour" class="dw-ccol" style="border-left:6px solid ${dwAci(l.c)}" ${ed ? `onchange="dwCadLaySet(${kk},'c',this.value)"` : "disabled"}>${_dwCColOpts(l.c).replace(/<option value="(256|0)"[^>]*>[^<]*<\/option>/g, "")}</select>
+        <input class="dw-cnm" type="text" value="${_dwEsc(l.n)}" ${ed && l.k !== "0" ? `onchange="dwCadLayRename(${kk},this.value)"` : "disabled"}>
+        <span class="dw-lc">${n ? n.toLocaleString("en-GB") : "empty"}</span>
+        ${lts.length > 1 ? `<select title="Line type" class="dw-clt" ${ed ? `onchange="dwCadLaySet(${kk},'lt',this.value)"` : "disabled"}>${lts.map(t => `<option value="${_dwEsc(t)}" ${t === (l.lt || "") || (!t && /^continuous$/i.test(l.lt || "")) ? "selected" : ""}>${_dwEsc(t || "Continuous")}</option>`).join("")}</select>` : ""}
+        ${n ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwSheetClose();dwCadSelectAll(${kk})">Pick all</button>` : ""}
+        ${ed && !n && l.k !== "0" ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayDel(${kk})">Delete</button>` : ""}
+      </div>`; }).join("")}</div>
+    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-primary" onclick="dwCadLayNew()">+ New layer</button>
+      ${(E.cs || []).length ? `<span class="dw-note" style="margin:0">Picked objects go to a layer from their panel.</span>` : ""}</div>` : ""}
+  </div>`, {wide:true});
+};
+function _dwCLayEdit(k, fn){
+  const E = _dwE; if(!E || !E.canEdit || !dwCadReady()) return;
+  dwEdBegin();
+  const c = dwCadOf(E.d);
+  c.lay[k] = Object.assign({}, c.lay[k] || {});
+  if(fn(c.lay[k], c) === false){ E.undo.pop(); return; }
+  if(!Object.keys(c.lay[k]).length) delete c.lay[k];
+  dwCadTouch(c);
+  dwEdChanged(); dwEdRenderSel(); dwEdPanel();
+  if(document.getElementById("dwCLayBox")) dwCadLayersOpen();
+}
+window.dwCadLayLock = function(k){
+  const L = _dwE && dwCadReady() && _dwE.bg.cad.lays.find(l => l.k === k); if(!L) return;
+  _dwCLayEdit(k, o => { o.lock = !L.lock; });
+  const E = _dwE;
+  if(!L.lock && E.cs) E.cs = E.cs.filter(id => { const e = E.bg.cad.byId.get(id); return e && e.l !== k; });
+  dwEdRenderSel(); dwEdPanel();
+};
+window.dwCadLaySet = function(k, f, v){
+  if(f === "c"){ const c = parseInt(v, 10); if(!(c >= 1 && c <= 255)) return; _dwCLayEdit(k, o => { o.c = c; }); }
+  else if(f === "lt") _dwCLayEdit(k, o => { o.lt = String(v || ""); });
+};
+const _DWC_BADNAME = /[<>\/\\":;?*|=`]/;
+window.dwCadLayRename = function(k, v){
+  const E = _dwE; if(!E || !dwCadReady()) return;
+  const nm = String(v || "").trim(), L = E.bg.cad.lays.find(l => l.k === k);
+  if(!L) return;
+  if(!nm || nm.length > 255 || _DWC_BADNAME.test(nm)){ toast("A layer name cannot be empty or use < > / \\ \" : ; ? * | = `"); return dwCadLayersOpen(); }
+  if(E.bg.cad.lays.some(l => l.k !== k && l.n.toLowerCase() === nm.toLowerCase())){ toast("There is already a layer called " + nm); return dwCadLayersOpen(); }
+  if(nm === L.n) return;
+  const was = L.n;
+  _dwCLayEdit(k, o => { o.nm = nm; });
+  // shown or hidden follows the layer to its new name
+  if(E.view.lay && E.view.lay[was] === false){ delete E.view.lay[was]; E.view.lay[nm] = false; dwEdKeepView(); dwEdRenderBg(); }
+};
+window.dwCadLayNew = async function(){
+  const E = _dwE; if(!E || !dwCadReady()) return;
+  const nm = String(await uiPrompt("Name of the new layer", "", {title:"New layer", okText:"Create"}) || "").trim();
+  if(!nm || _dwE !== E) return dwCadLayersOpen();
+  if(nm.length > 255 || _DWC_BADNAME.test(nm)){ toast("A layer name cannot use < > / \\ \" : ; ? * | = `"); return dwCadLayersOpen(); }
+  if(E.bg.cad.lays.some(l => l.n.toLowerCase() === nm.toLowerCase())){ toast("There is already a layer called " + nm); return dwCadLayersOpen(); }
+  dwEdBegin();
+  const c = dwCadOf(E.d);
+  let key = nm, i = 2;
+  while(E.bg.cad.lays.some(l => l.k === key)) key = nm + "~" + (i++);
+  c.nl.push({n:key, c:7, lt:""});
+  if(key !== nm) c.lay[key] = {nm};
+  dwCadTouch(c);
+  dwEdChanged();
+  dwCadLayersOpen();
+};
+window.dwCadLayDel = function(k){
+  const E = _dwE; if(!E || !dwCadReady()) return;
+  const B = E.bg.cad.base.blocks;
+  if(E.bg.cad.ents.some(e => e.l === k) || Object.keys(B).some(n => B[n].e.some(e => e.l === k))) return toast("Only an empty layer can be deleted (a block may still use it)");
+  const c = dwCadOf(E.d), isNew = c.nl.some(l => l.n === k);
+  dwEdBegin();
+  if(isNew){ c.nl = c.nl.filter(l => l.n !== k); delete c.lay[k]; }
+  else { c.lay[k] = Object.assign({}, c.lay[k] || {}, {gone:1}); }
+  dwCadTouch(c);
+  dwEdChanged();
+  dwCadLayersOpen();
+};
+
+// ════════════════════════════════════════════════════════════════════════════
+//  IMPORT, SAVE
+// ════════════════════════════════════════════════════════════════════════════
+// The base model of a stored v2 background, from the file's JSON.
+function dwCadBaseOf(json){ return dwCadDecode(typeof json === "string" ? JSON.parse(json) : json); }
+async function _dwCPutModel(enc, did, onMsg){
+  const json = _dwCadJson(enc);
+  if(onMsg) onMsg("Compressing…");
+  const gz = await dwGzip(json), data = gz || json;
+  if(data.length > DW_CAD_MAXFILE) return {tooBig:true, size:data.length};
+  if(onMsg) onMsg(`Saving ${(data.length / 1048576).toFixed(1)} MB…`);
+  const f = await dwFilePut(data, {did, kind:"bg", enc:gz ? "gz" : "txt", onProgress:(a, n) => onMsg && onMsg(n > 1 ? `Saving part ${a} of ${n}…` : "Saving…")});
+  const base = dwCadBaseOf(json);
+  _dwBgCache.set(f.fid, {kind:"cadbase", base});
+  return {f, base};
+}
+// The import panel's "Editable in CAD": read the file again, object by object.
+// Returns false when the drawing is too large to keep as objects (the caller
+// then imports it as a plain background).
+async function dwCadImportGo(I, keep, opt){
+  const o = opt || {};
+  dwBusy("Importing " + I.name, "Reading each object…");
+  await new Promise(r => setTimeout(r, 30));
+  try{
+    const m = await dwCadParse(await I.file.arrayBuffer(), {});
+    if(!m || !m.ok) throw new Error({binary:"This is a binary DXF. In AutoCAD save it again as an ASCII DXF.", notdxf:"This file is not a readable DXF.",
+      noentities:"The DXF has no drawing in it.", empty:"Nothing could be read from this DXF's model space."}[m && m.err] || ("The DXF could not be read: " + ((m && m.err) || "unknown error")));
+    if(m.cut) return false;
+    if(o.texts === false) m.ents = m.ents.filter(e => e.t !== "T" && e.t !== "M");
+    const ext = I.ext || I.res.ext, org = [ext.minX, ext.minY];
+    const enc = dwCadEncode(m, keep, org, {minX:ext.minX, minY:ext.minY, maxX:ext.maxX, maxY:ext.maxY});
+    if(!enc.E.length) throw new Error("the chosen layers hold nothing to draw");
+    const put = await _dwCPutModel(enc, I.did, dwBusyMsg);
+    if(put.tooBig) return false;
+    const f = put.f;
+    const bg = {kind:"dxf", cad:2, fid:f.fid, parts:f.parts, enc:f.enc, bytes:f.bytes, name:I.name, ext:enc.ext,
+      layers:enc.L.map(l => ({n:l[0], c:l[1]})), units:I.unit, ver:(m.hdr && m.hdr.ver) || "", n:enc.E.length, at:dwNow(), by:dwMe()};
+    await dwApplyBg(I.did, bg, {org, upm:DW_UNITS[I.unit].upm, units:I.unit, bgMode:I.col});
+    window._dwImp = null;
+    dwSheetClose();
+    saveToast(`Background imported ✓ — ${enc.E.length.toLocaleString("en-GB")} objects you can edit (CAD in the tool bar)`);
+    return true;
+  }catch(e){
+    dwSheet(`${dwSheetHead("Import failed")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || String(e))}</p></div>
+      <div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);
+    return true;
+  }
+}
+// A background imported before v299 (outlines only) made editable.
+async function dwCadFromV1(){
+  const E = _dwE, bg = E && E.bg;
+  if(!E || !bg || bg.kind !== "dxf" || bg.cad) return false;
+  const o = bg.o || [0, 0], layers = [], ents = [];
+  let n = 0;
+  bg.layers.forEach(L => {
+    layers.push({n:L.n, c:L.c || 7, on:true, lock:false, lt:"", tc:0});
+    L.polys.forEach(g => { const v = new Array(g.p.length); for(let i = 0; i < g.p.length; i++) v[i] = g.p[i] + o[i & 1]; const e = {t:"P", id:"v" + (++n), l:L.n, v}; if(g.z) e.z = 1; ents.push(e); });
+    L.texts.forEach(t => {
+      const e = {t:"T", id:"v" + (++n), l:L.n, x:t.x + o[0], y:t.y + o[1], h:t.h, s:t.s, r:t.r || 0};
+      const al = {c:1, r:2}[t.al] || 0, va = {m:2, t:3}[t.va] || 0;
+      if(al) e.al = al; if(va) e.va = va; if(al || va){ e.ax = e.x; e.ay = e.y; }
+      ents.push(e);
+    });
+  });
+  if(!ents.length){ toast("The background has nothing to edit"); return false; }
+  dwBusy("Making the background editable", "Preparing…");
+  try{
+    const enc = dwCadEncode({layers, ents, blocks:{}, ltypes:{}, styles:{}, hdr:{ins:0, ver:E.d.bg.ver || ""}}, null, o, bg.ext);
+    const put = await _dwCPutModel(enc, E.id, dwBusyMsg);
+    if(put.tooBig) throw new Error("the background is too large to keep as separate objects");
+    if(_dwE !== E) return false;
+    const old = E.d.bg;
+    E.d.bg = Object.assign({}, old, {cad:2, fid:put.f.fid, parts:put.f.parts, enc:put.f.enc, bytes:put.f.bytes, n:enc.E.length, at:dwNow(), by:dwMe()});
+    delete E.d.cad;
+    E.bg = dwCadViewOf(put.base, E.d);
+    E.undo = []; E.redo = [];       // undo must not lead back to the file this replaces
+    E.cadOld = {fid:old.fid, parts:old.parts};
+    E.dirty = true;
+    dwEdSaveState(); dwEdRenderAll();
+    dwSheetClose();
+    const ok = await dwSave(true);
+    if(ok) saveToast(`Background is editable ✓ — ${enc.E.length.toLocaleString("en-GB")} objects`);
+    return true;
+  }catch(e){
+    dwSheet(`${dwSheetHead("Could not make it editable")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || String(e))}</p></div>
+      <div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);
+    return false;
+  }
+}
+// Before a save: when the edits have grown large, fold them into a new copy
+// of the file, so the drawing itself stays small.
+async function dwCadBeforeSave(E){
+  const c = E.d.cad;
+  if(!c || !E.d.bg || E.d.bg.kind !== "dxf" || !E.bg || !E.bg.cad || E._baking) return true;
+  if(JSON.stringify(c).length <= DW_CAD_BAKE) return true;
+  E._baking = true;
+  try{
+    dwEdHint("<span>Folding your CAD changes into the drawing file…</span>");
+    const base = E.bg.cad.base, m = dwCadBake(base, c);
+    const enc = dwCadEncode(m, null, base.o, base.ext);
+    const put = await _dwCPutModel(enc, E.id, msg => dwEdHint(`<span>${_dwEsc(msg)}</span>`));
+    if(put.tooBig) return true;                         // the size check that follows explains
+    const old = E.d.bg;
+    E.d.bg = Object.assign({}, old, {fid:put.f.fid, parts:put.f.parts, enc:put.f.enc, bytes:put.f.bytes, n:enc.E.length,
+      layers:enc.L.map(l => ({n:l[0], c:l[1]})), at:dwNow(), by:dwMe()});
+    delete E.d.cad;
+    E.bg = dwCadViewOf(put.base, E.d);
+    E.cs = [];
+    E.undo = []; E.redo = [];
+    E.cadOld = {fid:old.fid, parts:old.parts};
+    dwEdRenderBg(); dwEdRenderSel(); dwEdPanel();
+    dwEdHint("<span>Changes folded into the file — Undo starts again from here</span>", 3500);
+    return true;
+  } finally { E._baking = false; }
+}
+function dwCadAfterSave(E){
+  const o = E.cadOld;
+  if(!o) return;
+  E.cadOld = null;
+  if(o.fid && o.fid !== (E.d.bg && E.d.bg.fid) && !dwFileInUse(o.fid, E.id)) dwFileDel(o.fid, o.parts);
+}
+// ════════════════════════════════════════════════════════════════════════════
+//  BACK TO DXF
+//  Each object goes back as the same kind of object, on its layer, with its
+//  colour, line type and text style, and blocks go back as blocks (with their
+//  attributes). The file is R12, which every CAD program opens; what R12 has
+//  no object for goes as the nearest one it has: ellipses, splines and
+//  leaders as polylines, multiline text as lines of text, dimensions and
+//  tables as the block AutoCAD drew them with. Hatches wait for the next
+//  update. Returns what could not be written.
+// ════════════════════════════════════════════════════════════════════════════
+function dwCadDxfInto(W, V, hid, names){
+  const C = V.cad, base = C.base, g = DwDxf.g, N = DwDxf.num, T = s => DwDxf.txt(s);
+  const left = {}, LN = new Map(), taken = new Set(), BN = new Map(), bTaken = new Set(W.blocks.keys());
+  const layOf = new Map(C.lays.map(l => [l.k, l]));
+  const ltName = lt => {
+    if(!lt || /^(continuous|bylayer|byblock)$/i.test(lt)) return "";
+    const L = base.ltypes && base.ltypes[lt];
+    if(!L || !L.p || !L.p.length) return "";
+    return W.ltype(lt, L.p);
+  };
+  const lname = key => {
+    if(LN.has(key)) return LN.get(key);
+    const L = layOf.get(key) || {n:key, c:7, lt:"", lock:false};
+    let s = dwDxfName(L.n), i = 2;
+    while(taken.has(s)) s = dwDxfName(L.n).slice(0, 27) + "_" + (i++);
+    taken.add(s);
+    if(names) names.add(s);
+    const had = W.layers.has(s) && s !== "0";
+    const got = W.layer(s, L.c || 7, ltName(L.lt) || "CONTINUOUS");
+    const rec = W.layers.get(got);
+    if(rec && !had){ rec.aci = L.c || 7; if(L.lock) rec.fl = 4; }
+    LN.set(key, got);
+    return got;
+  };
+  const stName = st => {
+    if(!st || /^standard$/i.test(st)) return "STANDARD";
+    const s = dwDxfName(st);
+    if(!W.styles.has(s)) W.styles.set(s, (base.styles && base.styles[st]) || {f:"", w:1});
+    return s;
+  };
+  const colOf = e => e.c != null ? e.c : (e.tc ? dwNearestAci("#" + (e.tc & 0xFFFFFF).toString(16).padStart(6, "0")) : null);
+  const head = (a, type, e) => {
+    g(a, 0, type); g(a, 8, lname(e.l));
+    const lt = e.lt ? ltName(e.lt) : ""; if(lt) g(a, 6, lt);
+    const c = colOf(e); if(c != null) g(a, 62, c);
+  };
+  const pline = (a, e, pts, closed, bul, wd) => {
+    head(a, "POLYLINE", e); g(a, 66, 1); g(a, 10, "0.0"); g(a, 20, "0.0"); g(a, 30, "0.0"); g(a, 70, closed ? 1 : 0);
+    if(wd){ g(a, 40, N(wd)); g(a, 41, N(wd)); }
+    const L = lname(e.l);
+    for(let i = 0, j = 0; i + 1 < pts.length; i += 2, j++){
+      g(a, 0, "VERTEX"); g(a, 8, L); g(a, 10, N(pts[i])); g(a, 20, N(pts[i + 1])); g(a, 30, "0.0");
+      if(bul && bul[j]) g(a, 42, N(bul[j]));
+    }
+    g(a, 0, "SEQEND"); g(a, 8, L);
+  };
+  const textBody = (a, o, isAttr) => {
+    g(a, 10, N(o.x)); g(a, 20, N(o.y)); g(a, 30, "0.0"); g(a, 40, N(Math.max(1e-9, o.h)));
+  };
+  const textTail = (a, o, vcode) => {
+    if(o.r) g(a, 50, N(o.r));
+    if(o.wf && o.wf !== 1) g(a, 41, N(o.wf));
+    if(o.ob) g(a, 51, N(o.ob));
+    g(a, 7, stName(o.st));
+    if(o.gf) g(a, 71, o.gf);
+    if(o.al) g(a, 72, o.al);
+    if(o.al || o.va){ g(a, 11, N(o.ax != null ? o.ax : o.x)); g(a, 21, N(o.ay != null ? o.ay : o.y)); g(a, 31, "0.0"); }
+    if(o.va) g(a, vcode, o.va);
+  };
+  const bname = n => {
+    if(BN.has(n)) return BN.get(n);
+    let s = dwDxfName(n.replace(/^\*/, "_")), i = 2;
+    while(bTaken.has(s)) s = dwDxfName(n.replace(/^\*/, "_")).slice(0, 27) + "_" + (i++);
+    bTaken.add(s); BN.set(n, s);
+    const B = base.blocks[n], body = [];
+    W.blocks.set(s, body);                               // before its contents: a block that refers to itself stops here
+    if(B){
+      W.bbase.set(s, [B.bx || 0, B.by || 0]);
+      if(B.e.some(e => e.t === "AD")) W.bflag.set(s, 2);
+      B.e.forEach(e => one(body, e));
+    }
+    return s;
+  };
+  function one(a, e){
+    switch(e.t){
+      case "L": head(a, "LINE", e); g(a, 10, N(e.p[0])); g(a, 20, N(e.p[1])); g(a, 30, "0.0"); g(a, 11, N(e.p[2])); g(a, 21, N(e.p[3])); g(a, 31, "0.0"); return true;
+      case "P": pline(a, e, e.v, e.z, e.b, e.w); return true;
+      case "C": head(a, "CIRCLE", e); g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0"); g(a, 40, N(e.r)); return true;
+      case "A": head(a, "ARC", e); g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0"); g(a, 40, N(e.r)); g(a, 50, N(e.a0)); g(a, 51, N(e.a1)); return true;
+      case "E": { const q = _dwCEllipse(e); pline(a, e, q.p, q.z); return true; }
+      case "S": pline(a, e, _dwCSpline(e), (e.f & 1) === 1); return true;
+      case "R": pline(a, e, e.v, false); return true;
+      case "T": head(a, "TEXT", e); textBody(a, e); g(a, 1, T(e.s)); textTail(a, e, 73); return true;
+      case "AD":
+        head(a, "ATTDEF", e); textBody(a, e); g(a, 1, T(e.s)); g(a, 3, T(e.pr || e.tg || "")); g(a, 2, dwDxfName(e.tg || "TAG")); g(a, 70, e.f || 0);
+        textTail(a, e, 74); return true;
+      case "M":
+        _dwCMtext(e).forEach(t => {
+          const o = {x:t.x, y:t.y, h:t.h, r:t.r, st:e.st, al:t.al === "c" ? 1 : t.al === "r" ? 2 : 0};
+          head(a, "TEXT", e); textBody(a, o); g(a, 1, T(t.s)); textTail(a, o, 73);
+        });
+        return true;
+      case "I": {
+        const bn = bname(e.n), at = (e.at || []).filter(x => x.tg);
+        head(a, "INSERT", e); if(at.length) g(a, 66, 1); g(a, 2, bn);
+        g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0");
+        const sx = e.sx == null ? 1 : e.sx, sy = e.sy == null ? 1 : e.sy;
+        if(sx !== 1) g(a, 41, N(sx)); if(sy !== 1) g(a, 42, N(sy));
+        if(e.r) g(a, 50, N(e.r));
+        if((e.nc || 1) > 1 || (e.nr || 1) > 1){ g(a, 70, e.nc || 1); g(a, 71, e.nr || 1); g(a, 44, N(e.cs || 0)); g(a, 45, N(e.rs || 0)); }
+        if(at.length){
+          at.forEach(x => {
+            g(a, 0, "ATTRIB"); g(a, 8, lname(x.l || e.l)); if(x.c != null) g(a, 62, x.c);
+            textBody(a, x); g(a, 1, T(x.s)); g(a, 2, dwDxfName(x.tg)); g(a, 70, x.inv ? 1 : 0);
+            textTail(a, x, 74);
+          });
+          g(a, 0, "SEQEND"); g(a, 8, lname(e.l));
+        }
+        return true;
+      }
+      case "O": head(a, "POINT", e); g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0"); return true;
+      case "D": head(a, e.k === "TRACE" || e.k === "3DFACE" ? e.k : "SOLID", e); for(let k = 0; k < 4; k++){ g(a, 10 + k, N(e.p[2 * k])); g(a, 20 + k, N(e.p[2 * k + 1])); g(a, 30 + k, "0.0"); } return true;
+      case "DM": case "H":
+        if(typeof dwCadObjDxf === "function" && dwCadObjDxf(a, e, {W, g, N, T, head, one, base})) return true;
+        left[_dwCKind(e)] = (left[_dwCKind(e)] || 0) + 1;
+        return false;
+      case "X":
+        if(e.bn && base.blocks[e.bn]){ head(a, "INSERT", e); g(a, 2, bname(e.bn)); g(a, 10, "0.0"); g(a, 20, "0.0"); g(a, 30, "0.0"); return true; }
+        left[_dwCKind(e)] = (left[_dwCKind(e)] || 0) + 1;
+        return false;
+    }
+    return false;
+  }
+  lname("0");
+  for(const e of C.ents){
+    const L = layOf.get(e.l);
+    if(L && hid[L.n] === false) continue;
+    const bb = dwCadTess(e, base).bb;
+    // written now, so its layers, line types, styles and blocks are in the tables written before it
+    const buf = [];
+    if(!one(buf, e)) continue;
+    W.ents.push(a => { for(let i = 0; i < buf.length; i++) a.push(buf[i]); });
+    if(bb){ W.grow(bb[0], bb[1]); W.grow(bb[2], bb[3]); }
+  }
+  return left;
+}
