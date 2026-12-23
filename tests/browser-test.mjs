@@ -1,4 +1,4 @@
-// Girêk — browser test (v339, v340). Run from the package folder:
+// Girêk — browser test (v339, v340, v341). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -11,7 +11,10 @@
 //   3. the Drawings, Clients, Risks, Vehicles, Export and QHSE parts load on
 //      demand with no error;
 //   4. the service worker installs, and offline-check.html still opens;
-//   5. light, dark and every accent colour paint the sign-in screen.
+//   5. light, dark and every accent colour paint the sign-in screen;
+//   6. (v341) the light update wrote down what it installed, the colours follow
+//      the sun, a photo splits into a small and a full one, and the plan view,
+//      "What if it fails?" and the installation film draw on a canvas.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -94,6 +97,28 @@ const v340 = await page.evaluate(async () => {
 });
 ok(!v340.fns.length && !v340.err && v340.pdf, "v340: the rack PDF sheet is built" + (v340.err ? " — " + v340.err : "") + (v340.fns.length ? " (missing: " + v340.fns.join(", ") + ")" : ""));
 ok(v340.glb === true || typeof v340.glb === "string", "v340: the rack GLB is built (" + (v340.glb === true ? "ok" : v340.glb) + ")" + (v340.gl ? ", WebGL here" : ", no WebGL here"));
+// v341
+const v341 = await page.evaluate(async () => {
+  const out = {fns:["dwEyeOpen", "dwOnsOpen", "dwWfOpen", "dwFilmOpen", "phSplitForm", "plFind", "prjIdent", "sunTick"].filter(n => typeof window[n] !== "function")};
+  try{
+    const k = (await caches.keys()).find(x => x === "ejaftech-" + APP_BUILD), r = k && await (await caches.open(k)).match("./girek-update.json"); out.upd = r ? await r.json() : null;
+    // a photo of noise: 1400 x 1000, so the small copy really is smaller
+    const c = document.createElement("canvas"); c.width = 1400; c.height = 1000; const g = c.getContext("2d"), im = g.createImageData(1400, 1000); for(let i = 0; i < im.data.length; i++) im.data[i] = i % 4 === 3 ? 255 : Math.random() * 255; g.putImageData(im, 0, 0);
+    const big = c.toDataURL("image/jpeg", 0.6), small = await phThumb(big); out.photo = [Math.round(big.length / 1024), Math.round(small.length / 1024)];
+    const it = (id, k, tag, x, y, p) => ({id, k, tag, x, y, a:0, p:p || {}});
+    const d = {id:"t", title:"Test", paper:"A3", upm:1, sym:6, txt:2.2, org:[0, 0], items:[it("u", "dc_ups", "UPS-01", 2, 2), it("r", "dc_rack", "RK-01", 5, 2, {u:42, w:600, d:1000, db:"u", eq:[{id:"s", u:40, h:1, t:"switch", n:"SW1", ports:24, w:100}]}), it("c", "cam_dome", "CAM-01", 12, 8, {sw:"RK-01-SW1", port:"1"})],
+      walls:[], cables:[], zones:[], notes:[], rooms:[], opens:[]};
+    const W = dwWfModel(d), R = dwWfRun(W, {fail:["I:u"]}); out.wf = R.G.off.map(n => n.name).sort().join();
+    const M = dwFilmModel(d, [{did:"t", iid:"c", st:"installed", at:"2026-11-10T08:00:00Z", hist:[{st:"cabled", at:"2026-11-02T08:00:00Z"}, {st:"installed", at:"2026-11-10T08:00:00Z"}]}]); out.film = M.ev.length === 2 && dwFilmAt(M, 1).n.installed === 1;
+    const kit = dwPvKit({d, items:d.items, paint:() => {}}), q = document.createElement("canvas"); q.width = 400; q.height = 300; kit.paintBase(q.getContext("2d"), 1, 20, 8, 5, 400, 300, 0); out.plan = q.toDataURL().length > 1000;
+    const was = localStorage.getItem("girek-theme"); setThemePref("sun"); out.sun = /^(day|warm|night)$/.test(document.documentElement.getAttribute("data-phase") || ""); setThemePref(was || "auto");
+  }catch(e){ out.err = String(e && e.message || e); }
+  return out;
+});
+ok(!v341.fns.length && !v341.err, "v341: the new tools are in" + (v341.err ? " \u2014 " + v341.err : "") + (v341.fns.length ? " (missing: " + v341.fns.join(", ") + ")" : ""));
+ok(v341.upd && !v341.upd.refused && !v341.upd.old.length && v341.upd.files > 80, `v341: the install is whole (${v341.upd ? v341.upd.files + " files, " + v341.upd.got + " downloaded, " + v341.upd.kept + " kept" : "no note"})`);
+ok(v341.photo && v341.photo[1] < v341.photo[0] / 4, `v341: a photo of ${v341.photo && v341.photo[0]} KB leaves ${v341.photo && v341.photo[1]} KB in the entry`);
+ok(v341.wf === "CAM-01,RK-01-SW1" && v341.film && v341.plan && v341.sun, `v341: failure, film, plan view and sun colours work (${v341.wf}, ${v341.film}, ${v341.plan}, ${v341.sun})`);
 for(const mode of ["light", "dark"]){
   const acc = await page.evaluate(m => { document.documentElement.setAttribute("data-theme", m); return typeof ACCENTS !== "undefined" ? ACCENTS.map(a => a.hex) : []; }, mode);
   for(const a of acc){ await page.evaluate(h => { localStorage.setItem("girek-accent", h); if(typeof applyAccent === "function") applyAccent(); }, a).catch(e => errors.push("accent: " + e.message)); }
