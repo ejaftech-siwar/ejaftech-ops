@@ -256,6 +256,18 @@ function _r360Person(name){
           type:hist || (t.type === "external" ? "External / outsource" : ""),
           left:(typeof empLeftOn === "function") ? empLeftOn(n) : ""};
 }
+function _r360ApprNote(d){   // v342: entries sent back are in the hours too, so the page says so
+  const t = [d.pending ? `${d.pending} still awaiting approval` : "", d.returned ? `${d.returned} returned to the employee and not approved` : ""].filter(Boolean);
+  return t.length ? _r360Note(`Of these entries, ${t.join(" and ")}.`) : "";
+}
+// v342: [project, its share of the hours]. An entry shared by two projects was
+// listed as a third project called "A, B".
+function _r360Projects(r){
+  const ps = projectNamesIn([r]);
+  return ps.length < 2 ? [[ps[0] || String(r.project || "").trim() || "—", Number(r.duration || 0)]]
+                       : ps.map(p => [p, projectShare(r, p, "duration")]);
+}
+const _r360LvType = t => ((typeof LEAVE_TYPES !== "undefined" && LEAVE_TYPES.find(x => x.id === t)) || {}).label || String(t || "Leave");
 function empReportData(name, rg){
   const n = String(name || "").trim();
   const eq = v => String(v || "").trim() === n;
@@ -271,15 +283,14 @@ function empReportData(name, rg){
   const advs   = (state.advances || []).filter(a => eq(a.employee) && _r360In(a.date, rg)).sort(byDate);
   const claims = (state.expenseReports || []).filter(r => eq(r.employee) && _r360In(r.date, rg)).sort(byDate);
   const evals  = (typeof evForEmployee === "function") ? evForEmployee(n, rg) : [];   // v288
-  const tasks  = (state.tasks || []).filter(t => (eq(t.assignedTo) || eq(t.assignee)) && _r360In(String(t.createdAt || "").slice(0,10), rg))
+  const tasks  = (state.tasks || []).filter(t => (eq(t.assignedTo) || eq(t.assignee)) && _r360In(tsDay(t.createdAt), rg))
                  .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")));
 
   const hours = _r360Sum(daily, r => r.duration);
   const proj = {}, loc = {};
   let multiLoc = 0;
   daily.forEach(r => {
-    const p = String(r.project || "").trim() || "—";
-    (proj[p] = proj[p] || {hours:0, entries:0}); proj[p].hours += Number(r.duration || 0); proj[p].entries++;
+    _r360Projects(r).forEach(([p, h]) => { (proj[p] = proj[p] || {hours:0, entries:0}); proj[p].hours += h; proj[p].entries++; });
     const ls = placeList(r, "location").length ? placeList(r, "location") : (r.location ? [String(r.location)] : []);
     if(ls.length > 1) multiLoc++;
     ls.forEach(l => { (loc[l] = loc[l] || {hours:0, entries:0}); loc[l].hours += Number(r.duration || 0); loc[l].entries++; });
@@ -299,6 +310,7 @@ function empReportData(name, rg){
     person:_r360Person(n), rg, daily, ot, travel, leave, advRows, claimRows, tasks, evals,
     hours, entries:daily.length, days:new Set(daily.map(r => r.date)).size,
     pending:daily.filter(r => typeof isPendingAppr === "function" && isPendingAppr(r)).length,
+    returned:daily.filter(r => typeof isRejectedAppr === "function" && isRejectedAppr(r)).length,
     byProject:Object.entries(proj).sort((a, b) => b[1].hours - a[1].hours),
     byLocation:Object.entries(loc).sort((a, b) => b[1].hours - a[1].hours), multiLoc,
     otHours:_r360Sum(ot, r => r.hours),
@@ -336,7 +348,7 @@ function _empReportBody(d){
       (d.adv.oUsd || d.adv.oIqd) ? {l:"Not yet settled", v:_r360KMoney(d.adv.oUsd, d.adv.oIqd), s:"outstanding today", cls:"krd"} : null,
       d.claimRows.length ? {l:"Expense reports", v:_r360KMoney(d.claims.usd, d.claims.iqd), s:`${d.claimRows.length} report${d.claimRows.length === 1 ? "" : "s"}`, cls:"kp"} : null,
     ])}
-    ${d.pending ? _r360Note(`${d.pending} of these entries are still awaiting approval.`) : ""}`;
+    ${_r360ApprNote(d)}`;
   if(d.byProject.length){
     // v282: the same split as a chart, and the hours across the period
     const bp = d.byProject.map(([p, v]) => ({label:p, value:v.hours}));
@@ -389,7 +401,7 @@ function _empReportBody(d){
     if(chg) h += S("Charged to — Project › Code") + chg; }
   if(d.leave.length){
     h += S("Leave") + _r360Table(["Type", "From", "To", "Amount", "Notes"],
-      d.leave.map(r => [escapeHtml(String(r.type || "Leave")) + (r.kind && r.kind !== "full" ? ` <span style="color:#6B7B8F">(${escapeHtml(r.kind === "half" ? "half day" : r.kind === "hourly" ? `${r.startTime || ""}–${r.endTime || ""}` : r.kind)})</span>` : ""),
+      d.leave.map(r => [escapeHtml(_r360LvType(r.type)) + (r.kind && r.kind !== "full" ? ` <span style="color:#6B7B8F">(${escapeHtml(r.kind === "half" ? "half day" : r.kind === "hourly" ? `${r.startTime || ""}–${r.endTime || ""}` : r.kind)})</span>` : ""),
                         escapeHtml(fmtDate(r.from)), escapeHtml(fmtDate(r.to || r.from)), escapeHtml(fmtDays(num(r.days))), escapeHtml(r.notes || "")]),
       ["l", "l", "l", "r", "l"], ["Total", "", "", fmtDays(d.lvDays) + " d", ""]);
   }
@@ -407,7 +419,7 @@ function _empReportBody(d){
   }
   if(d.tasks.length){
     h += S("Tasks") + _r360Table(["Given", "Task", "Client", "Status"],
-      d.tasks.map(t => [escapeHtml(fmtDate(String(t.createdAt || "").slice(0,10))), escapeHtml(t.title || ""), escapeHtml(t.clientName || ""),
+      d.tasks.map(t => [escapeHtml(fmtDate(tsDay(t.createdAt))), escapeHtml(t.title || ""), escapeHtml(t.clientName || ""),
                         escapeHtml((typeof taskFlowOf === "function") ? taskFlowOf(t).lb : String(t.status || ""))]),
       ["l", "l", "l", "l"]);
   }
@@ -430,7 +442,7 @@ window.empReportPDF = async function(){
   if(!P || P.kind !== "employee") return;
   if(!_r360CanPerson(P.id)) return toast("Access denied");
   const d = empReportData(P.id, r360Resolve(window._p360));
-  await _r360OpenPDF("EMPLOYEE_REPORT", escapeHtml(d.rg.label), _empReportBody(d), {});
+  await _r360OpenPDF("EMPLOYEE_REPORT", d.rg.label, _empReportBody(d), {});
   toast("Employee report ready ✓");
 };
 window.empReportExcel = async function(){
@@ -466,6 +478,7 @@ window.empReportExcel = async function(){
     if(d.adv.oUsd) pre.push(["Not yet settled (USD)", d.adv.oUsd]);
     if(d.adv.oIqd) pre.push(["Not yet settled (IQD)", Math.round(d.adv.oIqd)]);
     if(d.pending) pre.push(["Awaiting approval", d.pending]);
+    if(d.returned) pre.push(["Returned, not approved", d.returned]);
     const blocks = [];
     if(d.byProject.length) blocks.push({section:"Time by project", head:["Project", "Entries", "Hours", "Share %"],
       rows:d.byProject.map(([p, v]) => [p, v.entries, _r360H2(v.hours), d.hours ? Math.round(v.hours / d.hours * 100) : 0]),
@@ -506,7 +519,7 @@ window.empReportExcel = async function(){
     }
     if(d.leave.length) sheets.push({name:"Leave", ws:_r360Ws({title:T + " — Leave", sub, cols:[14, 10, 12, 12, 10, 36],
       blocks:[{head:["Type", "Kind", "From", "To", "Days", "Notes"],
-        rows:d.leave.map(r => [r.type || "Leave", r.kind || "full", r.from || "", r.to || r.from || "", num(r.days), r.notes || ""]),
+        rows:d.leave.map(r => [_r360LvType(r.type), r.kind || "full", r.from || "", r.to || r.from || "", num(r.days), r.notes || ""]),
         styles:[null, null, "date", "date", "num", null], total:["Total", "", "", "", d.lvDays, ""]}]})});
     if(d.advRows.length) sheets.push({name:"Advances", ws:_r360Ws({title:T + " — Advances", sub, cols:[12, 14, 30, 14, 16, 16, 18, 16],
       blocks:[{head:["Date", "Ref", "Purpose", "Issued USD", "Issued IQD", "Unsettled USD", "Unsettled IQD", "Status"],
@@ -519,7 +532,7 @@ window.empReportExcel = async function(){
         styles:[null, "date", null, "usd", "iqd"], total:["Total", "", "", d.claims.usd, Math.round(d.claims.iqd)]}]})});
     if(d.tasks.length) sheets.push({name:"Tasks", ws:_r360Ws({title:T + " — Tasks", sub, cols:[12, 36, 22, 16],
       blocks:[{head:["Given", "Task", "Client", "Status"],
-        rows:d.tasks.map(t => [String(t.createdAt || "").slice(0,10), t.title || "", t.clientName || "", (typeof taskFlowOf === "function") ? taskFlowOf(t).lb : String(t.status || "")]),
+        rows:d.tasks.map(t => [tsDay(t.createdAt), t.title || "", t.clientName || "", (typeof taskFlowOf === "function") ? taskFlowOf(t).lb : String(t.status || "")]),
         styles:["date", null, null, null]}]})});
     if(d.evals && d.evals.length) sheets.push({name:"Evaluations", ws:_r360Ws({title:T + " \u2014 Performance evaluations", sub, cols:[24, 30, 12, 12, 20, 22, 9, 13, 11, 9, 22, 12],
       blocks:[{head:EV_SHEET_HEAD, rows:evSheetRows(d.evals), styles:[null, null, "date", "date", null, null, "num", "num", "num", "num", null, null]}]})});   // v288
@@ -554,20 +567,20 @@ function locReportData(name, rg){
   const hours = _r360Sum(rows, r => r.duration);
   const tally = (key) => {
     const m = {};
-    rows.forEach(r => {
-      const k = key(r) || "—";
+    rows.forEach(r => (key === _r360Projects ? key(r) : [[key(r) || "—", Number(r.duration || 0)]]).forEach(([k, h]) => {
       (m[k] = m[k] || {hours:0, entries:0, days:new Set()});
-      m[k].hours += Number(r.duration || 0); m[k].entries++; m[k].days.add(r.date);
-    });
+      m[k].hours += h; m[k].entries++; m[k].days.add(r.date);
+    }));
     return Object.entries(m).map(([k, v]) => [k, {hours:v.hours, entries:v.entries, days:v.days.size}]).sort((a, b) => b[1].hours - a[1].hours);
   };
   const place = r => [placeList(r, "area").join(", ") || r.area || "", placeList(r, "site").join(", ") || r.site || ""].filter(Boolean).join(" › ");
   return {name:L, rg, rows, hours, entries:rows.length,
-    people:tally(r => String(r.employee || "").trim()), projects:tally(r => String(r.project || "").trim()),
+    people:tally(r => String(r.employee || "").trim()), projects:tally(_r360Projects),
     places:rows.some(r => place(r)) ? tally(place) : [], cats:rows.some(r => _r360Cat(r)) ? tally(_r360Cat) : [],
     days:new Set(rows.map(r => r.date)).size,
     multi:rows.filter(r => placeList(r, "location").length > 1).length,
-    pending:rows.filter(r => typeof isPendingAppr === "function" && isPendingAppr(r)).length};
+    pending:rows.filter(r => typeof isPendingAppr === "function" && isPendingAppr(r)).length,
+    returned:rows.filter(r => typeof isRejectedAppr === "function" && isRejectedAppr(r)).length};
 }
 function renderLocReportPanel(){
   const st = window._loc360;
@@ -635,7 +648,7 @@ function _locReportBody(d){
       {l:"Work days", v:String(d.days), s:"days with work here", cls:"kp"},
     ])}
     ${d.multi ? _r360Note(`${d.multi} entr${d.multi === 1 ? "y covers" : "ies cover"} more than one location and ${d.multi === 1 ? "is" : "are"} counted in full under each.`) : ""}
-    ${d.pending ? _r360Note(`${d.pending} of these entries are still awaiting approval.`) : ""}`;
+    ${_r360ApprNote(d)}`;
   if(d.projects.length) h += S("By Project") + _r360Table(["Project", "Entries", "Days", "Hours", "Share"],
     d.projects.map(([p, v]) => [escapeHtml(p), String(v.entries), String(v.days), fmtHM(v.hours), d.hours ? Math.round(v.hours / d.hours * 100) + "%" : "—"]),
     ["l", "r", "r", "r", "r"], ["Total", String(d.entries), String(d.days), fmtHM(d.hours), "100%"]);
@@ -664,7 +677,7 @@ window.locReportPDF = async function(){
   if(!canSeeReports()) return toast("Access denied");
   const d = locReportData(st.name, r360Resolve(st));
   if(!d.rows.length) return toast("Nothing to report for this range");
-  await _r360OpenPDF("LOCATION_REPORT", escapeHtml(d.rg.label), _locReportBody(d), {});
+  await _r360OpenPDF("LOCATION_REPORT", d.rg.label, _locReportBody(d), {});
   toast("Location report ready ✓");
 };
 window.locReportExcel = async function(){
@@ -682,6 +695,7 @@ window.locReportExcel = async function(){
                  ["People", d.people.length], ["Projects", d.projects.length], ["Work days", d.days]];
     if(d.multi) pre.push(["Entries also counted at another location", d.multi]);
     if(d.pending) pre.push(["Awaiting approval", d.pending]);
+    if(d.returned) pre.push(["Returned, not approved", d.returned]);
     const blocks = [
       {section:"By project", head:["Project", "Entries", "Days", "Hours", "Share %"],
        rows:d.projects.map(([p, v]) => [p, v.entries, v.days, _r360H2(v.hours), d.hours ? Math.round(v.hours / d.hours * 100) : 0]),

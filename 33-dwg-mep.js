@@ -257,7 +257,7 @@ function dwMepPanels(d){ return (d.items || []).filter(dwMepIsPanel); }
 // the sum of its equipment; a cooling unit its cooling kW over a COP of 3.
 function dwMepLoadW(it){
   const K = dwKind(it.k) || {}, p = it.p || {};
-  const w = _dwmNum(p.w);
+  const w = K.rack ? null : _dwmNum(p.w);                             // v342: a rack's p.w is its width in mm, not watts
   if(w != null) return Math.max(0, w);
   if(K.rack){ const kw = _dwmNum(p.kw); return kw != null ? kw * 1000 : (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0); }
   if(K.cool){ const kw = _dwmNum(p.kw); if(kw != null) return Math.round(kw * 1000 / 3); }
@@ -281,8 +281,12 @@ function dwMepModel(d){
   items.forEach(it => {
     if(dwMepIsPanel(it)) return;
     const p = it.p || {};
-    if(p.db && M.by[p.db]) M.by[p.db].loads.push({it, w:p.db2 && M.by[p.db2] ? dwMepLoadW(it) / 2 : dwMepLoadW(it)});
-    if(p.db2 && M.by[p.db2] && p.db2 !== p.db) M.by[p.db2].loads.push({it, w:dwMepLoadW(it) / 2, b:1});
+    // v342: the load is shared only between two boards that are both there. One
+    // feed (only B set, or board A deleted) or the same board twice carries it all.
+    // f: the whole load, which either feed must carry when the other one fails.
+    const a = p.db && M.by[p.db], b = p.db2 && p.db2 !== p.db && M.by[p.db2], f = a || b ? dwMepLoadW(it) : 0, w = a && b ? f / 2 : f;
+    if(a) a.loads.push({it, w, f});
+    if(b) b.loads.push({it, w, f, b:1});
   });
   const busy = new Set(), done = new Set();
   const calc = B => {
@@ -294,14 +298,14 @@ function dwMepModel(d){
     B.loads.forEach(L => {
       const key = String((L.b ? (L.it.p || {}).cct2 : (L.it.p || {}).cct) || "").trim();
       const k = key || "\u0000" + L.it.id;                         // no circuit yet: a row of its own
-      if(!groups[k]){ groups[k] = {key, loads:[], w:0, un:!key}; order.push(k); }
-      groups[k].loads.push(L.it); groups[k].w += L.w;
+      if(!groups[k]){ groups[k] = {key, loads:[], w:0, f:0, un:!key}; order.push(k); }
+      groups[k].loads.push(L.it); groups[k].w += L.w; groups[k].f += L.f;
     });
     const ccts = order.map(k => groups[k]);
     B.kids.forEach(Kd => {
       calc(Kd);
       const kp = Kd.it.p || {}, key = String(kp.fcct || "").trim() || Kd.tag;
-      ccts.push({key, kid:Kd, loads:[Kd.it], w:Kd.dem || 0, feeder:true});
+      ccts.push({key, kid:Kd, loads:[Kd.it], w:Kd.dem || 0, f:Kd.dem || 0, feeder:true});
     });
     // phase of each circuit
     ccts.forEach(c => {
@@ -322,13 +326,23 @@ function dwMepModel(d){
     } else {
       const sp = p.sph === "L2" || p.sph === "L3" ? p.sph : "L1";
       ccts.forEach(c => { if(c.auto || !c.ph) c.ph = sp; });
+      B.ph1 = sp;
       L[0] = L[1] = L[2] = 0; L[Number(sp[1]) - 1] = ccts.reduce((a, c) => a + c.w, 0);
     }
+    // v342: a 1-phase board with no phase chosen hangs on the one worked out here,
+    // so its own schedule says the same phase as this one
+    const onPh = (Kd, ph) => {
+      if(!Kd || Kd.three || Kd.cycle || (Kd.it.p || {}).sph || Kd.ph1 === ph || !/^L[123]$/.test(ph)) return;
+      const old = Kd.ph1 || "L1"; Kd.ph1 = ph; Kd.L = [0, 0, 0]; Kd.L[Number(ph[1]) - 1] = Kd.con;
+      Kd.ccts.forEach(q => { if(q.ph === old){ q.ph = ph; onPh(q.kid, ph); } });
+    };
+    ccts.forEach(c => onPh(c.kid, c.ph));
     // current, breaker, cable
     ccts.forEach(c => {
       const o = cc[c.key] || {}, lit = c.loads.length && c.loads.every(it => (dwKind(it.k) || {}).sys === "lit");
       c.I = _dwmAmps(c.w, c.ph === "3", pf);
-      c.cbAuto = dwMepBreaker(c.I, lit ? 10 : 16);
+      c.ab = c.f > c.w + 1e-6;                                            // v342: one of two feeds: its breaker is for the whole load
+      c.cbAuto = dwMepBreaker(_dwmAmps(c.f, c.ph === "3", pf), lit ? 10 : 16);
       if(c.kid){ const fb = _dwmNum((c.kid.it.p || {}).fb); if(fb) c.cbAuto = fb; else c.cbAuto = Math.max(c.cbAuto, c.kid.inc || 0); }
       c.cb = _dwmNum(o.cb) || c.cbAuto;
       c.cab = o.cab || (c.kid && (c.kid.it.p || {}).fcab) || dwMepCableFor(c.cb);
@@ -559,9 +573,9 @@ function dwMepTrayParts(t, d){
       if(!onEnd && _dwmPolyD(e[0], e[1], p) <= tol) tees++;
     });
   });
-  const pieces = L.ok ? Math.max(1, Math.ceil(L.total / T.piece)) : 0;
+  const pieces = L.ok ? Math.max(1, Math.ceil(dwRound(L.total, 3) / T.piece)) : 0;
   const drops = Number(t.vert) > 0 ? 2 : 0;
-  return {len:L.total, ok:L.ok, pieces, couplers:Math.max(0, pieces - 1), bends:bends + drops, tees, supports:L.ok ? Math.ceil(L.plan / T.sup) + 1 : 0, covers:t.t === "trunk" || t.lid ? pieces : 0};
+  return {len:L.total, ok:L.ok, pieces, couplers:Math.max(0, pieces - 1), bends:bends + drops, tees, supports:L.ok ? Math.ceil(dwRound(L.plan, 3) / T.sup) + 1 : 0, covers:t.t === "trunk" || t.lid ? pieces : 0};
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -600,9 +614,10 @@ function dwMepFloor(z, d){
   const i0 = Math.floor((b.x0 - ox) / ts), i1 = Math.ceil((b.x1 - ox) / ts), j0 = Math.floor((b.y0 - oy) / ts), j1 = Math.ceil((b.y1 - oy) / ts);
   if((i1 - i0) * (j1 - j0) > 40000) return {big:true, ts, ox, oy, b};
   let full = 0, cut = 0, ped = 0;
+  const e = ts * 0.004;                          // v342: a corner on the edge counts as inside (6 × 3 m is 50 full tiles, not 40 and 10 cut)
   for(let i = i0; i < i1; i++) for(let j = j0; j < j1; j++){
     const x = ox + i * ts, y = oy + j * ts;
-    const c = [_dwmIn(x, y, p), _dwmIn(x + ts, y, p), _dwmIn(x + ts, y + ts, p), _dwmIn(x, y + ts, p)], k = c.filter(Boolean).length;
+    const c = [_dwmIn(x + e, y + e, p), _dwmIn(x + ts - e, y + e, p), _dwmIn(x + ts - e, y + ts - e, p), _dwmIn(x + e, y + ts - e, p)], k = c.filter(Boolean).length;
     if(k === 4) full++; else if(k || _dwmIn(x + ts / 2, y + ts / 2, p)) cut++;
   }
   const nodes = dwMepPedNodes(p, ox, oy, ts, i0, i1, j0, j1); ped = nodes.length;     // v318: the wall row too
@@ -696,7 +711,7 @@ function dwMepLoadRows(d, only){
     rows.push({sec:[B.tag, B.K.lb, B.three ? "3-phase 400 V" : "1-phase 230 V", fed ? "fed from " + fed : ""].filter(Boolean).join(" · ")});
     rows.push({hd:["CCT", "DESCRIPTION", "PTS", "LOAD (W)", "PHASE", "CURRENT (A)", "BREAKER (A)", "CABLE", "NOTE"]});
     B.ccts.forEach(c => rows.push([c.un ? "—" : c.key, c.d, c.n, _dwmFmt(c.w), c.ph === "3" ? "3-ph" : c.ph, _dwmFmt(c.I, 1), c.cb, c.cab,
-      c.un ? "no circuit yet" : c.feeder ? "feeder" : ""]));
+      c.un ? "no circuit yet" : c.feeder ? "feeder" : c.ab ? "A + B: full-load breaker" : ""]));
     rows.push(["L1 / L2 / L3", `${_dwmFmt(B.L[0])} / ${_dwmFmt(B.L[1])} / ${_dwmFmt(B.L[2])} W${B.three ? " · imbalance " + B.imb + "%" : ""}`, "", _dwmFmt(B.con), "", "", "", "", "connected"]);
     rows.push(["DEMAND", `${B.df}% of connected · pf ${B.pf}${B.rating ? " · rating " + _dwmFmt(B.rating, 1) + " kVA (" + B.use + "%)" : ""}`, "", _dwmFmt(B.dem), B.three ? "3-ph" : "", _dwmFmt(B.I, 1),
       B.inc + " incomer", "", _dwmFmt(B.kva, 1) + " kVA"]);
@@ -1094,7 +1109,7 @@ function dwMepSheets(d, sheet){
       B.rating || "", B.use != null ? B.use : "", Math.round(B.L[0]), Math.round(B.L[1]), Math.round(B.L[2]), B.three ? B.imb : "", B.warn.join("; ")]));
   const lr = [];
   M.list.forEach(B => B.ccts.forEach(c => lr.push([B.tag, c.un ? "" : c.key, c.d, c.n, Math.round(c.w), c.ph === "3" ? "3-phase" : c.ph, dwRound(c.I, 1), c.cb, c.cab,
-    c.loads.filter(() => !c.kid).map(it => it.tag || "").filter(Boolean).join(", "), c.un ? "No circuit number yet" : c.feeder ? "Feeder" : ""])));
+    c.loads.filter(() => !c.kid).map(it => it.tag || "").filter(Boolean).join(", "), [c.un ? "No circuit number yet" : c.feeder ? "Feeder" : "", c.ab ? "One of two feeds: breaker and cable for the whole load" : ""].filter(Boolean).join(". ")])));
   sheet("Load schedules", "Load schedules (breakers and cables are indicative)", ["Board", "Circuit", "Description", "Points", "Load (W)", "Phase", "Current (A)", "Breaker (A)", "Cable", "Tags", "Note"], lr);
   const T = dwMepTrayRows(d).rows.filter(plain);
   sheet("Containment", "Containment: runs and fill", ["Run", "Type", "Size (mm)", "Length (m)", "Level (m)", "Service", "Cables", "Fill", "Limit", "Check"], T);
@@ -1132,9 +1147,11 @@ function dwMepBoq(d, add){
     add("cb|" + k, ["", `${lb} ${a} A ${ph === "TP" ? "triple pole" : "single pole"} (indicative)`, "", DW_SYS.pwr.lb, "No.", cb[k]]);
   });
   if(!dwUpm(d)) return;
+  const run = {};                                // v342: whole metres of all the runs of a size together, as the legend, not each run rounded up
   (d.trays || []).forEach(t => {
-    const T = DW_TRAY[t.t] || DW_TRAY.tray, sz = dwMepTraySize(t), Q = dwMepTrayParts(t, d), sys = "Containment";
-    add("tr|" + t.t + "|" + sz, ["", t.t === "conduit" && typeof dwRtCondBoqLb === "function" ? dwRtCondBoqLb(t) : `${T.lb} ${sz} mm`, "", sys, "m", Math.ceil(Q.len)]);
+    const T = DW_TRAY[t.t] || DW_TRAY.tray, sz = dwMepTraySize(t), Q = dwMepTrayParts(t, d), sys = "Containment", rk = t.t + "|" + sz;
+    if(!run[rk]){ run[rk] = {len:0, row:["", t.t === "conduit" && typeof dwRtCondBoqLb === "function" ? dwRtCondBoqLb(t) : `${T.lb} ${sz} mm`, "", sys, "m", 0]}; add("tr|" + rk, run[rk].row); }
+    run[rk].len += Q.len; run[rk].row[5] = dwCeilM(run[rk].len);
     if(Q.bends) add("trb|" + t.t + "|" + sz, ["", `${T.lb} bend ${sz} mm (estimate)`, "", sys, "No.", Q.bends]);
     if(Q.tees) add("trt|" + t.t + "|" + sz, ["", `${T.lb} tee ${sz} mm (estimate)`, "", sys, "No.", Q.tees]);
     if(Q.couplers && t.t !== "conduit") add("trc|" + t.t + "|" + sz, ["", `${T.lb} coupler set ${sz} mm (estimate)`, "", sys, "No.", Q.couplers]);
@@ -1155,7 +1172,7 @@ function dwMepLegend(d, rows, o){
   const seen = {};
   (d.trays || []).forEach(t => { const k = t.t + "|" + dwMepTraySize(t); if(!seen[k]){ seen[k] = {t:"tray", k:t.t, lb:`${(DW_TRAY[t.t] || DW_TRAY.tray).lb} ${dwMepTraySize(t)}`, len:0, c:t.t === "conduit" && typeof dwRtCondCol === "function" ? dwRtCondCol(t) : ""}; rows.push(seen[k]); }
     seen[k].len += dwMepTrayLen(t, d).total; });
-  Object.values(seen).forEach(r => { r.n = dwUpm(d) ? Math.ceil(r.len) + " m" : ""; });
+  Object.values(seen).forEach(r => { r.n = dwUpm(d) ? dwCeilM(r.len) + " m" : ""; });
 }
 function dwMepLegendSym(P, r, x, cy, f){
   const T = DW_TRAY[r.k] || DW_TRAY.tray, h = 1.2 * f;
@@ -1270,7 +1287,7 @@ function dwMepItemHTML(it){
     g.push(_dwFld("Fed from", _dwSel("p.fed", p.fed || "", _dwmBoardOpts(d, it.id, "— (source / other floor)"), true)));
     if(!p.fed) g.push(_dwFld("Or a board on another floor", _dwInp("p.fedTag", p.fedTag, "text", `placeholder="e.g. SMDB-B1-01"`)));
     g.push(_dwFld("Phases", _dwSel("p.ph", p.ph || "3", [["3", "3-phase 400 V"], ["1", "1-phase 230 V"]], true)));
-    if(p.ph === "1") g.push(_dwFld("On phase", _dwSel("p.sph", p.sph || "L1", [["L1", "L1"], ["L2", "L2"], ["L3", "L3"]])));
+    if(p.ph === "1") g.push(_dwFld("On phase", _dwSel("p.sph", p.sph || "", [["", B && B.ph1 && !p.sph ? `Auto (${B.ph1})` : "Auto"], ["L1", "L1"], ["L2", "L2"], ["L3", "L3"]], true)));
     g.push(_dwFld("Incomer (A)", _dwInp("p.inc", p.inc, "number", B ? `placeholder="${B.incAuto} (from the load)"` : "")));
     g.push(_dwFld("Ways", _dwInp("p.way", p.way, "number", `placeholder="e.g. 12"`)));
     g.push(_dwFld("Demand factor (%)", _dwInp("p.df", p.df, "number", `placeholder="100"`)));
@@ -1280,7 +1297,7 @@ function dwMepItemHTML(it){
     if(p.fed || p.fedTag){ g.push(_dwFld("Feeder breaker (A)", _dwInp("p.fb", p.fb, "number"))); g.push(_dwFld("Feeder cable", _dwInp("p.fcab", p.fcab, "text", `placeholder="e.g. 4C × 35 mm² XLPE/SWA"`))); }
     if(p.fed) g.push(_dwFld("Way on that board", _dwInp("p.fcct", p.fcct, "text", `placeholder="${_dwEsc(it.tag || "")}"`)));
     const kv = B ? `<div class="dw-kv"><div><span>Connected</span><b>${_dwmFmt(B.con / 1000, 1)} kW</b></div><div><span>Demand</span><b>${_dwmFmt(B.dem / 1000, 1)} kW</b></div>
-      <div><span>Current</span><b>${_dwmFmt(B.I, 1)} A</b></div><div><span>${B.three ? "Imbalance" : "Phase"}</span><b>${B.three ? B.imb + "%" : (p.sph || "L1")}</b></div></div>
+      <div><span>Current</span><b>${_dwmFmt(B.I, 1)} A</b></div><div><span>${B.three ? "Imbalance" : "Phase"}</span><b>${B.three ? B.imb + "%" : (B.ph1 || p.sph || "L1")}</b></div></div>
       <div class="dw-note">${B.ccts.length} circuit${B.ccts.length === 1 ? "" : "s"} · ${B.three ? `L1 ${_dwmFmt(B.L[0])} W · L2 ${_dwmFmt(B.L[1])} W · L3 ${_dwmFmt(B.L[2])} W` : _dwmFmt(B.con) + " W"} · ${_dwmFmt(B.kva, 1)} kVA</div>` : "";
     parts.push(`<div class="dw-sec"><div class="dw-sh">Board</div>${kv}${B && B.warn.length ? `<div class="dw-warn">${B.warn.map(_dwEsc).join("<br>")}</div>` : ""}
       <div class="dw-grid2">${g.join("")}</div>
@@ -1454,7 +1471,7 @@ window.dwMepDbOpen = function(pid){
       <td>${ed ? `<input value="${_dwEsc(o.cab || "")}" placeholder="${_dwEsc(c.cabAuto ? c.cab : dwMepCableFor(c.cb))}" onchange="dwMepCcSet(${jsArg(pid)},${jsArg(c.key)},'cab',this.value)">` : _dwEsc(c.cab)}</td>
       <td class="n">${c.n}</td></tr>`;
   }).join("");
-  const sub = [B.K ? B.K.lb : "", B.three ? "3-phase 400 V" : "1-phase 230 V on " + ((B.it.p || {}).sph || "L1"), _dwmFedOf(B, M) ? "fed from " + _dwmFedOf(B, M) : ""].filter(Boolean).join(" · ");
+  const sub = [B.K ? B.K.lb : "", B.three ? "3-phase 400 V" : "1-phase 230 V on " + (B.ph1 || "L1"), _dwmFedOf(B, M) ? "fed from " + _dwmFedOf(B, M) : ""].filter(Boolean).join(" · ");
   dwSheet(`${dwSheetHead("Load schedule — " + (B.tag || "board"), sub)}
   <div class="dw-body">
     <div class="dw-kv"><div><span>Connected</span><b>${_dwmFmt(B.con / 1000, 2)} kW</b></div><div><span>Demand (${B.df}%)</span><b>${_dwmFmt(B.dem / 1000, 2)} kW</b></div>

@@ -131,7 +131,7 @@ function dwRtLegendCab(d, ct, rows){
   const ord = s => { const i = DW_SYS_ORDER.indexOf(s); return i < 0 ? 99 : i; };
   Object.keys(ct).sort((a, b) => ord(sysOf[a]) - ord(sysOf[b])).forEach(t => {
     const S = DW_SYS[sysOf[t]];
-    rows.push({t:"cab", c:t, lb:`${(DW_CABLES[t] || DW_CABLES.cat6).lb}${S ? " · " + S.lb : ""}`, n:dwUpm(d) ? Math.ceil(ct[t]) + " m" : ""});
+    rows.push({t:"cab", c:t, lb:`${(DW_CABLES[t] || DW_CABLES.cat6).lb}${S ? " · " + S.lb : ""}`, n:dwUpm(d) ? dwCeilM(ct[t]) + " m" : ""});
   });
 }
 window.dwRtToggleCabTy = function(){

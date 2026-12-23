@@ -139,13 +139,15 @@ if(typeof DW_MEP_SHEETS !== "undefined"){
 
 // ── Cable lengths: end allowance and vertical rise ─────────────────────────
 // Height of a device above the floor (m), to work out the rise from the cable
-// route. A camera has its mount height; otherwise a typed "p.mh", or the usual
-// height of that kind of device. Ceiling devices sit at the route.
+// route. A camera has its mount height; otherwise the usual height of that kind
+// of device. Ceiling devices sit at the route.
+// v342: "p.mh" is the height in mm of a device given its own size (34), so a
+// 1900 mm UPS counted as 1900 m up. It is the top of the unit, in metres now.
 const DW_DG_H_LOW = /^(acs_reader|acs_bio|acs_rex|acs_bg|acs_icom|fa_mcp|ids_kp|ids_panic|net_tel)$/;
 const DW_DG_H_PANEL = /^(acs_ctrl|fa_panel|ids_panel|pa_amp|nvr|net_sw|net_cab|net_odf|net_ups|mon)$/;
 function dwDgEndH(it, d){
   const p = it.p || {}, K = dwKind(it.k) || {}, rH = dwDgRouteH(d);
-  if(Number(p.mh) > 0) return Number(p.mh);
+  if(p.sz === "c" && Number(p.mh) > 0) return Math.min(rH, Number(p.mh) / 1000);
   if(K.cam) return dwCamParams(it).h + (typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) : 0);
   if(K.rack) return 2.0;
   if(K.door || DW_DG_H_LOW.test(it.k)) return 1.2;
@@ -155,6 +157,10 @@ function dwDgEndH(it, d){
 }
 function dwDgRouteH(d){ const h = Number(d && d.routeH); return h > 0 ? h : 3; }
 function dwDgEndA(d){ const v = Number(d && d.endA); return v > 0 ? v : 0; }
+// v342: every cable drawn starts with 3 m of vertical runs, and that counted as "typed on
+// the cable", so the rise was never worked out. Only a length somebody typed (c.vt, or any
+// other than those 3 m) wins over it.
+function dwDgAutoV(c){ const v = Number(c && c.vert) || 0; return !(v > 0) || (v === 3 && !c.vt); }
 if(typeof dwCableLen === "function"){
   const _dwDgLen = dwCableLen;
   dwCableLen = function(c, d){
@@ -163,9 +169,11 @@ if(typeof dwCableLen === "function"){
       if(!d || !c || L.byHand || (DW_CABLES[c.t] || {}).pipe) return L;
       const ends = [c.from, c.to].map(id => (d.items || []).find(x => x.id === id)).filter(Boolean);
       let add = 0;
-      if(d.autoRise && !(Number(c.vert) > 0) && ends.length){
-        const rH = dwDgRouteH(d), rise = ends.reduce((s, it) => s + Math.abs(rH - dwDgEndH(it, d)), 0);
-        if(rise > 0){ L.rise = Math.round(rise * 100) / 100; L.vert += L.rise; }
+      if(d.autoRise && dwDgAutoV(c) && ends.length){
+        const rH = dwDgRouteH(d), rise = ends.reduce((s, it) => s + Math.abs(rH - dwDgEndH(it, d)), 0), v0 = L.vert;
+        L.vert = 0;
+        if(rise > 0){ L.rise = Math.round(rise * 100) / 100; L.vert = L.rise; }
+        if(L.vert !== v0) L.total = (L.plan + L.vert) * (1 + L.slack / 100);
       }
       const ea = dwDgEndA(d);
       if(ea > 0 && ends.length){ L.ends = Math.round(ea * ends.length * 100) / 100; add += L.ends; }
@@ -178,7 +186,9 @@ if(typeof dwCableLen === "function"){
 if(typeof dwPropsCableHTML === "function"){
   const _dwDgCabP = dwPropsCableHTML;
   dwPropsCableHTML = function(c){
-    let h = _dwDgCabP(c);
+    // v342: with the automatic rise the box is empty until a length is typed there
+    const auto = _dwE.d.autoRise && dwDgAutoV(c) && Number(c.vert) > 0 && [c.from, c.to].some(id => _dwE.d.items.some(x => x.id === id));
+    let h = _dwDgCabP(auto ? Object.assign({}, c, {vert:null}) : c);
     try{
       const L = dwCableLen(c, _dwE.d), bits = [];
       if(L.rise) bits.push(`vertical rise ${dwFmtLen(L.rise)} m (route at ${dwRound(dwDgRouteH(_dwE.d), 2)} m to each device)`);
@@ -232,7 +242,9 @@ function dwBwGrey(hex, kind){
   const n = parseInt(m[1], 16), lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
   const Y = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
   let g = Y <= 0.0031308 ? 12.92 * Y : 1.055 * Math.pow(Y, 1 / 2.4) - 0.055;
-  if(kind === "ink") g = Math.min(g, 0.3);                  // lines and text: dark enough to print
+  // lines and text: dark enough to print. v342: white stays white — it is the lettering
+  // on a filled symbol (FACP, MDB, UPS…) or the gap round a text, and came out dark on dark
+  if(kind === "ink") g = g > 0.93 ? g : Math.min(g, 0.3);
   const v = Math.round(Math.max(0, Math.min(1, g)) * 255).toString(16).padStart(2, "0");
   return "#" + v + v + v;
 }
@@ -299,7 +311,53 @@ if(typeof dwBuildExport === "function"){
   };
 }
 
+// ── v342: the figures in the panel follow what is typed ─────────────────────
+// A number typed in the panel (room height, load, slack, target distance…) was
+// kept, but the results under it still showed the old value until the item was
+// opened again. The panel is brought up to date piece by piece, not built again,
+// so the box tapped next keeps its cursor and the keyboard stays up.
+function _dwDgSync(a, b){                                   // a: on the screen, b: how it should read now
+  if(a.nodeType !== b.nodeType || a.nodeName !== b.nodeName){ a.replaceWith(b); return; }
+  if(a.nodeType !== 1){ if(a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  if(a === document.activeElement || (a.nodeName === "IMG" && a.getAttribute("data-fid") === b.getAttribute("data-fid"))) return;
+  Array.from(b.attributes).forEach(t => { if(a.getAttribute(t.name) !== t.value) a.setAttribute(t.name, t.value); });
+  Array.from(a.attributes).forEach(t => { if(!b.hasAttribute(t.name) && !(a.nodeName === "DETAILS" && t.name === "open")) a.removeAttribute(t.name); });
+  const A = Array.from(a.childNodes), B = Array.from(b.childNodes), same = (x, y) => x.nodeName === y.nodeName && x.className === y.className;
+  let i = 0, j = 0;                                         // how many match from the start and from the end
+  if(A.length === B.length) i = A.length;
+  else {
+    while(i < A.length && i < B.length && same(A[i], B[i])) i++;
+    while(j < A.length - i && j < B.length - i && same(A[A.length - 1 - j], B[B.length - 1 - j])) j++;
+  }
+  for(let k = 0; k < i; k++) _dwDgSync(A[k], B[k]);
+  const at = j ? A[A.length - j] : null;
+  A.slice(i, A.length - j).forEach(x => x.remove());
+  B.slice(i, B.length - j).forEach(x => a.insertBefore(x, at));
+  for(let k = 1; k <= j; k++) _dwDgSync(A[A.length - k], B[B.length - k]);
+  if(a.nodeName === "INPUT" && a.type === "checkbox"){ if(a.checked !== b.checked) a.checked = b.checked; }
+  else if(/^(INPUT|SELECT|TEXTAREA)$/.test(a.nodeName) && a.type !== "file" && a.value !== b.value) a.value = b.value;
+}
+function dwPanelFresh(id){
+  const E = _dwE; if(!E || !E.els || !E.els.panel || E.tb === "cad" || E.mode !== "select" || !E.sel || E.sel.id !== id || !_dwSelObj()) return;
+  const t = document.createElement("div");
+  t.innerHTML = dwPropsHTML();
+  const el = E.els.panel, y = el.scrollTop;
+  if(!el.childNodes.length) return dwEdPanel();
+  const w = el.cloneNode(false); while(t.firstChild) w.appendChild(t.firstChild);
+  _dwDgSync(el, w);
+  if(el.scrollTop !== y) el.scrollTop = y;
+  if(el.querySelector("img[data-fid]:not([src])") && typeof dwEdPanelAfter === "function") dwEdPanelAfter();
+}
+if(typeof window.dwSetP === "function"){
+  const _dwDgSetP = window.dwSetP;
+  window.dwSetP = function(f, v, kind, rerender){
+    const r = _dwDgSetP(f, v, kind, rerender), id = _dwE && _dwE.sel && _dwE.sel.id;
+    if(!rerender && f !== "tag" && id) setTimeout(() => dwPanelFresh(id), 0);
+    return r;
+  };
+}
+
 // Answers when this file has loaded.
 function _dwDesignReady(){ return true; }
 Object.assign(window, {DW_SENSORS, dwSensorW, dwLensFov, dwDoriLevels, dwDoriAt, dwDoriCheck, dwDoriText, dwDoriRows,
-  dwDgDark, dwDgEndH, dwDgRouteH, dwDgEndA, dwRclOpen, dwRclRev, dwBwGrey, dwBwRamp, _dwDesignReady});
+  dwDgDark, dwDgAutoV, dwDgEndH, dwDgRouteH, dwDgEndA, dwRclOpen, dwRclRev, dwBwGrey, dwBwRamp, dwPanelFresh, _dwDesignReady});

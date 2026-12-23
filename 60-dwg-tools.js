@@ -167,7 +167,9 @@ function mrSubscribe(){
       const items = []; snap.forEach(x => items.push({id:x.id, ...x.data()}));
       state.matReqs = items; window._mrDenied = false;
       if(document.getElementById("mrList")) mrPaintList();
-      if(document.getElementById("mrDetail") && window._mrOpenId) mrDetail(window._mrOpenId, true);
+      // v342: only when this very request changed: news of another one wiped the quantities being typed here
+      if(document.getElementById("mrDetail") && window._mrOpenId && JSON.stringify(mrGet(window._mrOpenId)) !== window._mrShown) mrDetail(window._mrOpenId, true);
+      if(window._mrWant && mrGet(window._mrWant)){ const w = window._mrWant; window._mrWant = ""; if(document.getElementById("dwBusyMsg")) mrDetail(w); }
     }, err => {
       window._mrDenied = /permission|insufficient/i.test((err && (err.code || err.message)) || "");
       if(!Array.isArray(state.matReqs)) state.matReqs = [];
@@ -208,8 +210,17 @@ function _mrNotify(uids, title, body, id){
 function mrTotals(r){
   const L = r.lines || [];
   const q = L.reduce((a, l) => a + (Number(l.appr != null ? l.appr : l.qty) || 0), 0), got = L.reduce((a, l) => a + (Number(l.rec) || 0), 0);
-  return {q, got, pct:q ? Math.min(100, Math.round(got * 100 / q)) : 0};
+  // v342: what the screen shows is counted by line (n, full, share). Metres of cable
+  // and pieces were added together ("305 of 341 received"), so a drum of cable hid
+  // the cameras still missing.
+  const K = L.map(l => [Number(l.appr != null ? l.appr : l.qty) || 0, Number(l.rec) || 0]).filter(x => x[0] > 0 || x[1] > 0);
+  const full = K.filter(x => x[1] >= x[0] - 1e-6).length, sum = K.reduce((a, x) => a + (x[0] > 0 ? Math.min(1, x[1] / x[0]) : 1), 0);
+  return {q, got, pct:q ? Math.min(100, Math.round(got * 100 / q)) : 0,
+    n:K.length, full, share:!K.length ? 0 : full === K.length ? 100 : Math.min(99, Math.round(sum * 100 / K.length))};
 }
+// v342: the times are kept in UTC; people read them in their own time
+function _mrDay(iso){ const t = new Date(iso); return isNaN(t) ? String(iso || "").slice(0, 10) : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; }
+function _mrAt(iso){ const t = new Date(iso); return isNaN(t) ? String(iso || "") : `${fmtDate(_mrDay(iso))}, ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; }
 // ── From the BOQ of the open drawing ────────────────────────────────────────
 window.mrFromBoq = function(){
   const E = _dwE; if(!E) return;
@@ -257,7 +268,7 @@ window.mrNewSave = async function(){
     state.matReqs = mrList().filter(x => x.id !== rec.id).concat([rec]);
     _mrNotify(mrApproverUids(), `📦 Material request ${no}`, `${rec.by} asks for ${lines.length} line${lines.length === 1 ? "" : "s"} ${N.src === "store" ? "from the store" : "to purchase"} — ${rec.project || rec.drawing}`, rec.id);
     window._mrNew = null;
-    saveToast(`Request ${no} sent ✓${how === "local" ? " — it goes out when the phone is online" : ""}`);
+    saveToast(`Request ${no} sent ✓`);          // v342: saveToast says itself when it still has to go out
     mrSubscribe(); mrDetail(rec.id);
   }catch(e){ console.error(e); toast("⚠ Could not send the request: " + ((e && e.message) || e)); }
   finally{ if(window._mrNew) window._mrNew.busy = false; }
@@ -267,13 +278,23 @@ window._mrF = window._mrF || {st:"open", project:""};
 window.mrOpen = function(id){
   if(!mrIsStaff()) return toast("Material requests are for staff accounts");
   mrSubscribe();
-  if(id && typeof id === "string") return mrDetail(id);
+  if(id && typeof id === "string"){
+    // v342: opened from a notification, the requests are only just being fetched:
+    // it said "not on this phone yet" and stopped there
+    if(!mrGet(id) && !window._mrDenied){
+      dwBusy("📦 Material request", "Opening the request…");
+      window._mrWant = id;
+      setTimeout(() => { if(window._mrWant !== id) return; window._mrWant = ""; if(document.getElementById("dwBusyMsg")){ dwSheetClose(); mrDetail(id); } }, isOffline() ? 1500 : 8000);
+      return;
+    }
+    return mrDetail(id);
+  }
   window._mrOpenId = null;
-  const F = window._mrF, projects = [...new Set(mrList().map(r => r.project).filter(Boolean))].sort();
+  const F = window._mrF;
   dwSheet(`${dwSheetHead("📦 Material requests", "From the drawings' BOQ to the store or purchase, followed to receipt")}
   <div class="dw-body">
     <div class="dw-2"><div><label class="dw-lbl">Show</label><select onchange="window._mrF.st=this.value;mrPaintList()">${[["open", "Open"], ["mine", "Mine"], ["all", "All"]].concat(Object.keys(MR_ST).map(k => [k, MR_ST[k].lb])).map(([k, lb]) => `<option value="${k}" ${F.st === k ? "selected" : ""}>${lb}</option>`).join("")}</select></div>
-      <div><label class="dw-lbl">Project</label><select onchange="window._mrF.project=this.value;mrPaintList()"><option value="">All projects</option>${projects.map(p => `<option ${p === F.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("")}</select></div></div>
+      <div><label class="dw-lbl">Project</label><select id="mrFProj" onchange="window._mrF.project=this.value;mrPaintList()"></select></div></div>
     <div id="mrList"></div>
     <div class="dw-note">A new request starts from a drawing: open it, then ⋯ › 📦 Request materials from the BOQ.</div>
   </div>
@@ -285,6 +306,12 @@ window.mrPaintList = function(){
   const box = document.getElementById("mrList"); if(!box) return;
   const F = window._mrF, me = mrUid();
   if(window._mrDenied){ box.innerHTML = `<div class="dw-warn">⚠ Material requests are blocked by the Firestore rules. Publish <b>firestore-rules-v72</b> in the Firebase console.</div>`; return; }
+  // v342: the projects are listed as the requests arrive (the first time the list
+  // was opened the box held none), and a project no longer there is let go
+  const projects = [...new Set(mrList().map(r => r.project).filter(Boolean))].sort(), sel = document.getElementById("mrFProj");
+  if(F.project && mrList().length && !projects.includes(F.project)) F.project = "";
+  const opts = `<option value="">All projects</option>` + projects.map(p => `<option ${p === F.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("");
+  if(sel && sel._o !== opts){ sel.innerHTML = opts; sel._o = opts; }
   const L = mrList().filter(r => !F.project || r.project === F.project)
     .filter(r => F.st === "all" ? true : F.st === "open" ? MR_OPEN.includes(r.status) : F.st === "mine" ? r.byUid === me : r.status === F.st)
     .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
@@ -292,14 +319,14 @@ window.mrPaintList = function(){
     return `<button type="button" class="mr-row" onclick="mrDetail(${jsArg(r.id)})"><span class="mr-r1"><b>${_dwEsc(r.no || "MR")}</b>${mrChip(r.status)}${r.pri === "urgent" ? `<span class="mr-urg">Urgent</span>` : ""}</span>
       <span class="mr-r2">${_dwEsc([r.project, r.drawing].filter(Boolean).join(" · "))}</span>
       <span class="mr-r3">${_dwEsc(MR_SRC[r.src] || "")} · ${(r.lines || []).length} line${(r.lines || []).length === 1 ? "" : "s"} · ${_dwEsc(r.by || "")}${r.need ? ` · <span${late ? ' class="mr-late"' : ""}>needed ${_dwEsc(fmtDate(r.need))}</span>` : ""}</span>
-      ${T.got ? `<span class="mr-bar"><i style="width:${T.pct}%"></i></span>` : ""}</button>`; }).join("")
+      ${T.got ? `<span class="mr-bar"><i style="width:${T.share}%"></i></span>` : ""}</button>`; }).join("")
     : `<div class="dw-note">${mrList().length ? "No request fits these filters." : "No material requests yet."}</div>`;
 };
 // ── One request ─────────────────────────────────────────────────────────────
 window.mrDetail = function(id, quiet){
   const r = mrGet(id);
-  if(!r){ if(!quiet) toast("This request is not on this phone yet — it may still be syncing"); return; }
-  window._mrOpenId = id;
+  if(!r){ if(!quiet) toast(isOffline() ? "This request is not on this phone yet — connect once to load it" : "This request could not be found — it may have been deleted"); return; }
+  window._mrOpenId = id; window._mrShown = JSON.stringify(r);
   const ap = mrCanApprove(), mine = r.byUid && r.byUid === mrUid(), st = r.status || "requested";
   const recv = (ap || mine) && ["approved", "ordered", "partial"].includes(st);
   const editAppr = ap && st === "requested";
@@ -308,7 +335,7 @@ window.mrDetail = function(id, quiet){
     <td class="n">${_dwEsc(l.qty)} ${_dwEsc(l.unit || "")}</td>
     <td class="n">${editAppr ? `<input type="number" min="0" step="any" inputmode="decimal" id="mrAp${i}" value="${_dwEsc(l.appr != null ? l.appr : l.qty)}">` : _dwEsc(l.appr != null ? l.appr : st === "requested" ? "—" : l.qty)}</td>
     <td class="n">${_dwEsc(Number(l.rec) || 0)}${recv ? `<input type="number" min="0" step="any" inputmode="decimal" id="mrRc${i}" placeholder="+ now" aria-label="Received now">` : ""}</td></tr>`).join("");
-  const hist = (r.hist || []).slice().reverse().map(h => `<li><b>${_dwEsc((MR_ST[h.act] || {}).lb || h.act)}</b> · ${_dwEsc(h.by || "")} · ${_dwEsc(String(h.at || "").slice(0, 16).replace("T", " "))}${h.note ? ` — ${_dwEsc(h.note)}` : ""}</li>`).join("");
+  const hist = (r.hist || []).slice().reverse().map(h => `<li><b>${_dwEsc((MR_ST[h.act] || {}).lb || h.act)}</b> · ${_dwEsc(h.by || "")} · ${_dwEsc(_mrAt(h.at))}${h.note ? ` — ${_dwEsc(h.note)}` : ""}</li>`).join("");
   const acts = [];
   if(ap && st === "requested"){ acts.push(`<button class="btn btn-secondary" onclick="mrAct('rejected')">Reject…</button>`, `<button class="btn btn-primary" onclick="mrAct('approved')">Approve</button>`); }
   if(ap && st === "approved" && r.src === "purchase") acts.push(`<button class="btn btn-primary" onclick="mrAct('ordered')">Mark ordered…</button>`);
@@ -316,8 +343,8 @@ window.mrDetail = function(id, quiet){
   if((mine && st === "requested") || (ap && MR_OPEN.includes(st))) acts.unshift(`<button class="btn btn-secondary" onclick="mrAct('cancelled')">Cancel request…</button>`);
   dwSheet(`${dwSheetHead("📦 " + (r.no || "Material request"), [r.project, r.drawing].filter(Boolean).join(" · "))}
   <div class="dw-body" id="mrDetail">
-    <div class="mr-head">${mrChip(st)} <span>${_dwEsc(MR_SRC[r.src] || "")}</span>${r.pri === "urgent" ? `<span class="mr-urg">Urgent</span>` : ""}${T.q ? `<span>${T.got} of ${T.q} received (${T.pct}%)</span>` : ""}</div>
-    <div class="mr-kv">${[["Requested by", r.by], ["On", String(r.createdAt || "").slice(0, 10)], ["Needed by", r.need ? fmtDate(r.need) : "—"], ["Site", [r.area, r.site].filter(Boolean).join(" › ") || "—"],
+    <div class="mr-head">${mrChip(st)} <span>${_dwEsc(MR_SRC[r.src] || "")}</span>${r.pri === "urgent" ? `<span class="mr-urg">Urgent</span>` : ""}${T.q ? `<span>${T.full} of ${T.n} line${T.n === 1 ? "" : "s"} received in full (${T.share}%)</span>` : ""}</div>
+    <div class="mr-kv">${[["Requested by", r.by], ["On", fmtDate(_mrDay(r.createdAt))], ["Needed by", r.need ? fmtDate(r.need) : "—"], ["Site", [r.area, r.site].filter(Boolean).join(" › ") || "—"],
       r.po ? ["PO / order", r.po] : null, r.sup ? ["Supplier", r.sup] : null, r.eta ? ["Expected", fmtDate(r.eta)] : null, r.notes ? ["Notes", r.notes] : null].filter(Boolean).map(([k, v]) => `<div><span>${_dwEsc(k)}</span><b>${_dwEsc(v || "—")}</b></div>`).join("")}</div>
     <div class="mr-tw"><table class="mr-t"><thead><tr><th>Item</th><th class="n">Asked</th><th class="n">Approved</th><th class="n">Received</th></tr></thead><tbody>${lines}</tbody></table></div>
     ${hist ? `<div class="dw-sh" style="margin-top:10px">History</div><ul class="mr-hist">${hist}</ul>` : ""}
@@ -354,7 +381,8 @@ window.mrAct = async function(act){
     if(!ap) return toast("Only an admin or a manager marks an order");
     const po = await uiPrompt("PO or order reference", r.po || "", {title:r.no}); if(po === null) return;
     const sup = await uiPrompt("Supplier", r.sup || "", {title:r.no}); if(sup === null) return;
-    const eta = await uiPrompt("Expected delivery date (YYYY-MM-DD, optional)", r.eta || "", {title:r.no}); if(eta === null) return;
+    let eta = await uiPrompt("Expected delivery date (YYYY-MM-DD, optional)", r.eta || "", {title:r.no}); if(eta === null) return;
+    eta = _digitsAscii(eta);                     // v342: a date in Arabic digits counts too
     const etaOk = /^\d{4}-\d{2}-\d{2}$/.test(String(eta).trim()) ? String(eta).trim() : "";
     if(String(eta).trim() && !etaOk) toast("The date was not YYYY-MM-DD, so it was left out");
     next = await _mrSave(r, "ordered", [po, sup].filter(Boolean).join(" · "), {status:"ordered", po:String(po).trim(), sup:String(sup).trim(), eta:etaOk});
@@ -366,7 +394,7 @@ window.mrAct = async function(act){
       const e = document.getElementById("mrRc" + i), v = e && String(e.value).trim() !== "" ? Number(e.value) : 0;
       if(!(isFinite(v) && v > 0)) return Object.assign({}, l);
       any = true;
-      const cap = Number(l.appr != null ? l.appr : l.qty) || 0, rec = (Number(l.rec) || 0) + v;
+      const cap = Number(l.appr != null ? l.appr : l.qty) || 0, rec = dwRound((Number(l.rec) || 0) + v, 3);   // v342: 33.3 + 11.8 m of 45.1 came to 45.09999… and never closed
       if(rec > cap) over = true;
       return Object.assign({}, l, {rec});
     });
@@ -394,7 +422,7 @@ window.mrPdf = async function(id){
       P.text(r.no || "", W - M, y - 12, {size:3.4, bold:true, al:"r"});
       y -= 18; P.style({stroke:DW_NAVY, lw:0.5}); P.path([[M, y, W - M, y]], false); y -= 6;
       if(page === 1){
-        const kv = [["Project", r.project], ["Drawing", r.drawing], ["Requested by", r.by], ["Date", String(r.createdAt || "").slice(0, 10)], ["Request to", MR_SRC[r.src] || ""], ["Needed by", r.need || "—"],
+        const kv = [["Project", r.project], ["Drawing", r.drawing], ["Requested by", r.by], ["Date", fmtDate(_mrDay(r.createdAt))], ["Request to", MR_SRC[r.src] || ""], ["Needed by", r.need || "—"],
           ["Status", (MR_ST[r.status] || {}).lb || ""], ["Priority", r.pri === "urgent" ? "Urgent" : "Normal"], ["PO / order", r.po || "—"], ["Supplier", r.sup || "—"]];
         for(let i = 0; i < kv.length; i += 2){
           [kv[i], kv[i + 1]].forEach((m, j) => { if(!m) return; const x = M + j * (W - 2 * M) / 2; P.text(m[0], x, y, {size:2.4, color:DW_MUTE}); P.text(dwFitText(String(m[1] || "—"), (W - 2 * M) / 2 - 28, 3, true), x + 26, y, {size:3, bold:true}); });
@@ -468,7 +496,7 @@ window._map = window._map || {project:"", tiles:null, z:0, cx:0, cy:0, sel:-1};
 window.sitesMapOpen = function(project){
   if(typeof getUserRole === "function" && getUserRole() === "client") return toast("The sites map is for staff accounts");
   const M = window._map;
-  if(typeof project === "string") M.project = project;
+  if(typeof project === "string"){ M.project = project; M.fit = true; }   // v342: opened again for one project, the map stayed where it was last left and showed none of its sites
   if(M.tiles == null) M.tiles = navigator.onLine !== false;
   const projects = [...new Set(mapSites().map(s => s.project).filter(Boolean))].sort();
   if(M.project && !projects.includes(M.project)) M.project = "";

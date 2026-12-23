@@ -1489,7 +1489,7 @@ head("10t. UPDATE NOW ALWAYS SHOWS (v333)");
 {
   const ex = read("12-exports.js"), sw = read("sw.js"), css = read("app.css");
   check(/function follow\(w\)/.test(ex) && /follow\(reg\.installing\);/.test(ex) && /UPD_EVERY_MS=15\*60\*1000/.test(ex) && /UPD_SKIP_MS=2\*60\*60\*1000/.test(ex)
-        && /window\.addEventListener\('online'/.test(ex) && /function checkStale\(\)/.test(ex) && /window\._girekUpdAsked \|\| !hadController/.test(ex),
+        && /window\.addEventListener\('online'/.test(ex) && /function checkStale\(\)/.test(ex) && /if\(window\._girekUpdAsked\)\{\s*refreshing = true;/.test(ex),
         "the page follows a worker already installing, looks again every 15 minutes, on return, focus and reconnect, and Later lasts 2 hours (v333)", "a v333 update-bar change is missing");
   check(/#updBar\{[^}]*z-index:198/.test(css) && /body\.dw-lock #updBar/.test(css),
         "the update bar sits above the Drawings editor, its 3D view and dialogs (v333)", "the update bar can be hidden under the Drawings editor");
@@ -2524,6 +2524,13 @@ head("11. FEATURE PRESERVATION");
         "a REJECTED feature has come back", back.join(", "));
 }
 
+/* ── 12. v342 ──────────────────────────────────────────────────────────────
+   The faults corrected in the full review, one check each, kept in a file of
+   their own. Some of them wait for an answer, so the verdict comes after them. */
+(async () => {
+if(exists("tests/checks-v342.cjs")) await require(path.resolve("tests/checks-v342.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v342.cjs is missing", "the regression checks of v342 did not run");
+
 /* ── VERDICT ────────────────────────────────────────────────────────────── */
 console.log(`\n${B}${"═".repeat(66)}${Z}`);
 console.log(`${B}  GIRÊK ${VERSION || "(version unknown)"} — ${PASS} passed, ${FAIL} failed, ${WARN} to look at${Z}`);
@@ -2545,3 +2552,4 @@ console.log(`\n${B}  What this audit CANNOT see${Z} — these still need a real 
 ].forEach(x => console.log(`    · ${x}`));
 console.log("");
 process.exit(FAIL ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

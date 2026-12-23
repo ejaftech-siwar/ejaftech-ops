@@ -25,7 +25,11 @@ function qhIssuesOf(r){
   if(!r) return out;
   const openActs = (rows.acts || []).filter(a => a.st !== "done");
   const late = openActs.filter(a => a.due && a.due < td);
-  if(r.kind === "cal"){ const s = qhCalStatus(r); if(s.k === "expired") out.push("Calibration expired " + t(f.due)); else if(s.k === "due") out.push("Calibration due " + t(f.due)); }
+  // v342: an instrument sent back to the laboratory gets a new entry; the old
+  // certificate is then history, not an open point for ever.
+  const sn = v => String((v.f || {}).serial || "").trim().toLowerCase();
+  const renewed = r.kind === "cal" && sn(r) && qhRecords().some(x => x.kind === "cal" && x.id !== r.id && x.status !== "draft" && sn(x) === sn(r) && String((x.f || {}).due || "") > String(f.due || ""));
+  if(r.kind === "cal" && !renewed){ const s = qhCalStatus(r); if(s.k === "expired") out.push("Calibration expired " + t(f.due)); else if(s.k === "due") out.push("Calibration due " + t(f.due)); }
   ["inst"].forEach(k => {
     if(!f[k]) return;
     const c = qhRecords().find(x => x.id === f[k]);
@@ -44,7 +48,9 @@ function qhIssuesOf(r){
     if(fails) out.push(fails + " failed " + (fails === 1 ? "item" : "items") + " to retest");
   }
   if(r.kind === "insp" && f.next && f.next < td){
-    const newer = qhRecords().some(x => x.kind === "insp" && x.id !== r.id && (x.f || {}).itype === f.itype
+    // v342: of the same equipment — a check of the next extinguisher is not a check of this one
+    const tag = x => String((x.f || {}).tag || "").trim().toLowerCase();
+    const newer = qhRecords().some(x => x.kind === "insp" && x.id !== r.id && x.status !== "draft" && (x.f || {}).itype === f.itype && tag(x) === tag(r)
       && String(x.site || "") === String(r.site || "") && String(x.project || "") === String(r.project || "") && String(x.date || "") > String(r.date || ""));
     if(!newer) out.push("Next inspection was due " + t(f.next));
   }
@@ -71,7 +77,7 @@ function qhScope(project, from, to, withDrafts){
 // One auditor item: status, reason, and the records behind it.
 function qhItemState(item, recs){
   const mine = recs.filter(r => item.kinds.includes(r.kind));
-  const stm = recs.filter(r => r.kind === "nas" && (r.f || {}).item === item.k && r.status === "approved");
+  const stmAll = recs.filter(r => r.kind === "nas" && (r.f || {}).item === item.k), stm = stmAll.filter(r => r.status === "approved");
   const issues = [];
   mine.forEach(r => qhIssuesOf(r).forEach(i => issues.push((r.ref || r.title) + ": " + i)));
   const approved = mine.filter(r => r.status === "approved");
@@ -82,7 +88,7 @@ function qhItemState(item, recs){
   if(!mine.length){
     const hint = item.k === "H6" ? "No incident records. If there were none, approve a “nothing to report” statement for the period."
       : "No records yet. Record the evidence, or approve a “not applicable” statement if this does not apply.";
-    return {k:"red", lb:"Missing", why:hint, recs:[], issues:[]};
+    return {k:"red", lb:"Missing", why:stmAll.length ? "A statement is recorded but not approved yet." : hint, recs:[], stm:stmAll, issues:[]};
   }
   // What is missing inside the item: Testing needs instruments on the
   // calibration register; Equipment needs both receipt and installation.
@@ -94,9 +100,9 @@ function qhItemState(item, recs){
   if(!approved.length || issues.length || missing.length){
     const why = [missing.length ? missing.join(", ") : "", !approved.length ? "nothing approved yet" : (unappr ? unappr + " waiting for approval" : ""),
                  issues.length ? issues.length + (issues.length === 1 ? " open point" : " open points") : ""].filter(Boolean).join(" · ");
-    return {k:"amber", lb:"Needs attention", why, recs:mine, issues};
+    return {k:"amber", lb:"Needs attention", why, recs:mine, stm:stmAll, issues};
   }
-  return {k:"green", lb:"Ready", why:approved.length + " approved " + (approved.length === 1 ? "record" : "records") + (unappr ? " · " + unappr + " more waiting" : ""), recs:mine, issues:[]};
+  return {k:"green", lb:"Ready", why:approved.length + " approved " + (approved.length === 1 ? "record" : "records") + (unappr ? " · " + unappr + " more waiting" : ""), recs:mine, stm:stmAll, issues:[]};
 }
 const QH_RAG = {
   green:{bg:"#E8F5E9", fg:"#2E7D32", ic:"\u{1F7E2}"}, amber:{bg:"#FFF3E0", fg:"#E65100", ic:"\u{1F7E0}"},
@@ -153,6 +159,8 @@ window.qhDashOpen = function(itemK){
   const it = QH_ITEMS.find(x => x.k === itemK); if(!it) return;
   const f = window._qh.filter;
   f.kind = it.kinds.length === 1 ? it.kinds[0] : (it.g === "qc" ? "_qc" : "_hse");
+  const p = window._qhPack, s = qhItemState(it, qhScope(p.project, p.from, p.to, false));
+  if(s.recs.length && s.recs.every(r => r.kind === "nas")) f.kind = "nas";      // v342: only a statement stands behind it — the list came up empty
   f.project = window._qhPack.project || ""; f.status = ""; f.q = "";
   qhGo("list");
 };
@@ -219,17 +227,20 @@ function qhPackBlocks(recs, p){
   B.push({t:"kv", rows:[["Project", p.project || "All projects"], ["Period", period], ["Records", String(recs.length)], ["Prepared by", qhMe()], ["Prepared on", qhFmtDate(qhToday())]]});
   B.push({t:"h", text:"Readiness against the auditor's list", lvl:2});
   const states = QH_ITEMS.map(it => ({it, s:qhItemState(it, recs)}));
+  // v342: a statement next to other records of its item was counted in the pack
+  // but left out of the index and never printed.
+  const inPack = s => s.recs.concat(s.stm || []);
   B.push({t:"tbl", head:["Item", "Evidence", "Status", "Notes"], rows:states.map(({it, s}) => [it.k + " · " + it.lb, String(s.recs.length), s.lb, s.why])});
   const issues = [].concat(...states.map(x => x.s.issues));
   if(issues.length){ B.push({t:"h", text:"Open points", lvl:3}); B.push({t:"tbl", head:["Point"], rows:issues.map(i => [i])}); }
   B.push({t:"h", text:"Index of records", lvl:2});
   B.push({t:"tbl", head:["Item", "Number", "Date", "Record", "Title", "Status"], rows:[].concat(...states.map(({it, s}) =>
-    s.recs.map(r => [it.k, r.ref || "", qhFmtDate(r.date), (qhKind(r.kind) || {}).lb || r.kind, r.title || "", qhStatusLb(r)])))});
+    inPack(s).map(r => [it.k, r.ref || "", qhFmtDate(r.date), (qhKind(r.kind) || {}).lb || r.kind, r.title || "", qhStatusLb(r)])))});
   states.forEach(({it, s}) => {
-    if(!s.recs.length) return;
+    if(!inPack(s).length) return;
     B.push({t:"pb"});
     B.push({t:"h", text:it.k + " · " + it.lb, lvl:1});
-    s.recs.slice().sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || String(a.date || "").localeCompare(String(b.date || ""))).forEach((r, i) => {
+    inPack(s).sort((a, b) => String(a.kind).localeCompare(String(b.kind)) || String(a.date || "").localeCompare(String(b.date || ""))).forEach((r, i) => {
       if(i) B.push({t:"p", text:" "});
       qhRecordBlocks(r, {heading:true, photos:p.photos}).forEach(b => B.push(b));
     });
@@ -265,6 +276,8 @@ async function qhPackExcel(refNo, recs, p, period){
     if(aoa.length > head + 1) ws["!girek"] = {head, last:aoa.length - 1};
     XLSX.utils.book_append_sheet(wb, ws, n);
   };
+  // v342: a quantity or a length is a number in the sheet, not text that will not add up
+  const num = (C, v) => (C.t === "num" && v !== "" && isFinite(Number(v))) ? Number(v) : v;
   const top = [["ISO audit pack · " + refNo], ["Project: " + (p.project || "All projects") + " · Period: " + period], []];
   add("Summary", top.concat([["Item", "Requirement", "Records", "Status", "Notes"]],
     QH_ITEMS.map(it => { const s = qhItemState(it, recs); return [it.k, it.lb, s.recs.length, s.lb, s.why]; })), 3);
@@ -280,13 +293,13 @@ async function qhPackExcel(refNo, recs, p, period){
     const rows = list.sort((a, b) => String(a.date || "").localeCompare(String(b.date || ""))).map(r => {
       const rec = Object.assign({f:{}}, r);
       return [r.ref || "", r.date || "", r.project || "Company-wide", r.site || "", r.title || "", qhStatusLb(r), r.byName || "", r.apprBy || ""]
-        .concat(fields.map(F => qhFieldText(F, rec)), [qhIssuesOf(r).join("; ")]);
+        .concat(fields.map(F => num(F, qhFieldText(F, rec))), [qhIssuesOf(r).join("; ")]);
     });
     add(K.pre + " · " + K.lb.split(" (")[0], top.concat([head], rows), 3);
     // The table rows of each record, as one more sheet, where the record type has them.
     (K.tb || []).forEach(T => {
       const lines = [];
-      list.forEach(r => ((r.rows || {})[T.k] || []).forEach(row => lines.push([r.ref || ""].concat(T.cols.map(C => qhCellText(C, row, r))))));
+      list.forEach(r => ((r.rows || {})[T.k] || []).forEach(row => lines.push([r.ref || ""].concat(T.cols.map(C => num(C, qhCellText(C, row, r)))))));
       if(lines.length) add(K.pre + " rows · " + T.lb.split(" (")[0].trim(), top.concat([["Record"].concat(T.cols.map(C => C.lb))], lines), 3);
     });
   });
@@ -384,7 +397,7 @@ function qhDocxBuild(doc){
   const para = (text, o) => {
     const opt = o || {}, rtl = _QH_RTL.test(String(text || ""));
     const ppr = (opt.style ? `<w:pStyle w:val="${opt.style}"/>` : "") + (opt.keep ? "<w:keepNext/>" : "") + (opt.pb ? "<w:pageBreakBefore/>" : "")
-      + (opt.sp != null ? `<w:spacing w:before="0" w:after="${opt.sp}"/>` : "") + (rtl ? "<w:bidi/>" : "") + (opt.jc ? `<w:jc w:val="${opt.jc}"/>` : "");
+      + (rtl ? "<w:bidi/>" : "") + (opt.sp != null ? `<w:spacing w:before="0" w:after="${opt.sp}"/>` : "") + (opt.jc ? `<w:jc w:val="${opt.jc}"/>` : "");
     return `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${run(text, opt)}</w:p>`;
   };
   const image = (data, maxW, maxH) => {

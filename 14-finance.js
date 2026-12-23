@@ -41,7 +41,9 @@ function curRate(){
 // Anything that is not a finite number counts as zero.
 function num(v){
   if(v===null || v===undefined || v==="") return 0;
-  const n = Number((typeof _digitsAscii==="function" ? _digitsAscii(String(v)) : String(v)).replace(/,/g,"").trim());   // v330: Arabic-Indic digits too
+  let s = (typeof _digitsAscii==="function" ? _digitsAscii(String(v)) : String(v)).trim();   // v330: Arabic-Indic digits too
+  if(/^-?\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");   // v342: "12,50" is twelve and a half, not 1250; "12,500" stays twelve thousand five hundred
+  const n = Number(s.replace(/,/g,""));
   return isFinite(n) ? n : 0;
 }
 function curRateUpdated(){ return curDoc().rateAt || ""; }
@@ -58,12 +60,60 @@ function curConvert(amount, from, to, rate){
   return null;
 }
 
+// v342: rounded to what the currency can hold — whole dinars, dollars and cents.
+function curRound(v, code){
+  const i = CUR_INFO[CUR_CODES.includes(code) ? code : curBase()] || {dp:0}, p = Math.pow(10, i.dp);
+  const x = num(v), r = Math.round((Math.abs(x) + 1e-9) * p) / p;
+  return x < 0 ? (r ? -r : 0) : r;
+}
+// v342: a save writes the whole record. A form opened before another phone
+// changed the same record used to put the old values back: a receipt, an
+// approval, an advance closed by hand. What was not touched in this form is
+// now taken from the record as it is at the moment of saving.
+const _formWas = {};
+function formOpened(key, form){ try{ _formWas[key] = JSON.stringify(form); }catch(e){ _formWas[key] = "{}"; } }
+function formMerge(key, form, live){
+  if(!live) return form;
+  let was = {}; try{ was = JSON.parse(_formWas[key] || "{}"); }catch(e){}
+  const js = x => JSON.stringify(x === undefined ? null : x), out = {...form};
+  for(const k in live) if(k !== "id" && (!(k in form) || js(form[k]) === js(was[k]))) out[k] = live[k];
+  return out;
+}
+// v342: the client of a project. The link is kept on the client (its list of
+// projects); a client name on the project itself is not a field of the form.
+function projectClientName(project){
+  const n = String(project || "").trim(); if(!n) return "";
+  const p = (state.projects||[]).find(x=>(x.name||"").trim()===n);
+  if(p && String(p.client||"").trim()) return String(p.client).trim();
+  const c = (state.clients||[]).find(x=>(x.projects||[]).some(y=>String(y||"").trim()===n));
+  return c ? String(c.name||"").trim() : "";
+}
+// v342: put a catalogue part on a priced line (quotation, variation, invoice).
+// Catalogue prices are in the base currency, so on a document in the other
+// currency they are converted at its own rate; and picking another part
+// replaces the price that came from the first one, never a price typed by hand.
+function linePartPick(l, code, cur, rate){
+  const priceOf = p => { if(!p) return null; const v = curConvert(num(p.unitCost), curBase(), CUR_CODES.includes(cur)?cur:curBase(), rate); return v===null ? null : +v.toFixed(2); };
+  const was = (typeof partByCode==="function" && l.code) ? partByCode(l.code) : null;
+  const p = (typeof partByCode==="function") ? partByCode(code) : null;
+  const fromList = !num(l.unitPrice) || (was && Math.abs(num(l.unitPrice) - num(priceOf(was))) < 0.005);
+  l.code = code||"";
+  if(!p) return;
+  l.desc=p.name||""; l.unit=p.unit||"";
+  if(!fromList) return;
+  const v = priceOf(p);
+  if(v===null) toast(`\u26a0 No exchange rate \u2014 enter the price in ${cur}`);
+  l.unitPrice = v===null ? 0 : v;
+}
+Object.assign(window,{curRound, formOpened, formMerge, projectClientName, linePartPick});
+
 function curFmt(amount, code){
   const c = CUR_CODES.includes(code) ? code : curBase();
   const i = CUR_INFO[c] || {sym:c, dp:0};
   const n = num(amount);
-  const s = n.toLocaleString(undefined,{minimumFractionDigits:i.dp, maximumFractionDigits:i.dp});
-  return c==="USD" ? `$${s}` : `${s} ${i.sym}`;
+  const s = Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:i.dp, maximumFractionDigits:i.dp});
+  const m = n<0 && /[1-9]/.test(s) ? "-" : "";          // v342: -$1,000.00, not $-1,000.00
+  return c==="USD" ? `${m}$${s}` : `${m}${s} ${i.sym}`;
 }
 // Primary amount plus its counterpart at the document's own rate.
 function curDual(amount, code, rate){
@@ -86,8 +136,8 @@ Object.assign(window,{num, CUR_CODES, CUR_INFO, curDoc, curBase, curSecondary, c
 window._curForm = window._curForm || null;
 window.curSetRate = async function(v){
   if(!isAdmin()) return toast("Admin only");
-  const r = Number(String(v||"").replace(/,/g,"").trim());
-  if(!isFinite(r) || r<=0) return toast("\u26a0 Enter the rate as a positive number");
+  const r = num(v);
+  if(r<=0) return toast("\u26a0 Enter the rate as a positive number");
   if(r > 100000) return toast("\u26a0 That rate looks wrong \u2014 check it");
   const d = curDoc();
   const docs = state.settingsDocs || (state.settingsDocs=[]);
@@ -96,20 +146,19 @@ window.curSetRate = async function(v){
                 rate:r, rateAt:new Date().toISOString()};
   if(cur) Object.assign(cur,next); else docs.push(next);
   render();
-  try{ await fbSave("settings", next); saveToast("Exchange rate updated \u2713"); }
-  catch(e){ toast("\u26a0 Could not save the rate"); }
+  if(await fbSave("settings", next)) saveToast("Exchange rate updated \u2713");   // v342: fbSave has said why when it failed
 };
 window.curSetPair = async function(which, code){
   if(!isAdmin()) return toast("Admin only");
   if(!CUR_CODES.includes(code)) return;
   const d = curDoc();
   const next = {...d, id:"currency", base:curBase(), secondary:curSecondary(), [which]:code};
-  if(next.base===next.secondary) return toast("\u26a0 The two currencies must differ");
+  if(next.base===next.secondary) return toast("\u26a0 The pair stays IQD and USD: amounts recorded without a currency are read in "+curBase());
   const docs = state.settingsDocs || (state.settingsDocs=[]);
   const cur = docs.find(x=>x.id==="currency");
   if(cur) Object.assign(cur,next); else docs.push(next);
   render();
-  try{ await fbSave("settings", next); }catch(e){ toast("\u26a0 Could not save"); }
+  await fbSave("settings", next);
 };
 
 function renderCurrency(){
@@ -181,7 +230,7 @@ window._quoView= window._quoView|| "list";
 function quoteEffectiveStatus(q){
   if(!q) return "draft";
   if(q.status==="accepted" || q.status==="declined") return q.status;
-  const days = Number(q.validDays||0);
+  const days = Math.min(3660, num(q.validDays));
   if(q.status==="sent" && q.date && days>0){
     const due = new Date(String(q.date)+"T00:00:00Z");
     due.setUTCDate(due.getUTCDate()+days);
@@ -191,7 +240,7 @@ function quoteEffectiveStatus(q){
   return q.status||"draft";
 }
 function quoteValidUntil(q){
-  const days=Number(q&&q.validDays||0);
+  const days=Math.min(3660, num(q&&q.validDays));
   if(!q||!q.date||!days) return "";
   const d=new Date(String(q.date)+"T00:00:00Z");
   d.setUTCDate(d.getUTCDate()+days);
@@ -252,9 +301,7 @@ window.quoLineSet = function(i,k,v){
 };
 window.quoLinePick = function(i, code){
   const l=window._quo.lines[i]; if(!l) return;
-  const p = (typeof partByCode==="function") ? partByCode(code) : null;
-  l.code = code||"";
-  if(p){ l.desc=p.name||""; l.unit=p.unit||""; if(!Number(l.unitPrice)) l.unitPrice=Number(p.unitCost||0); }
+  linePartPick(l, code, window._quo.currency, window._quo.rate);
   render();
 };
 // Totals are recomputed in place: rebuilding the whole screen on every
@@ -267,6 +314,8 @@ function quoRefreshTotals(){
   set("quoTax",  t.tax?curFmt(t.tax,q.currency):"\u2014");
   set("quoTotal",curDual(t.total,q.currency,q.rate));
   set("quoHours",t.hours?fmtHM(t.hours):"\u2014");
+  const vu=quoteValidUntil(q);
+  set("quoValid",vu?`Valid until <strong>${escapeHtml(fmtDate(vu))}</strong>`:"");      // v342: in place; a rebuild took away the box just tapped
   (window._quo.lines||[]).forEach((l,i)=>{
     const e=document.getElementById("quoLine"+i);
     if(e) e.textContent = curFmt(lineNet(l), q.currency);
@@ -284,6 +333,7 @@ window.quoEdit = function(id){
   const q=(state.quotes||[]).find(x=>x.id===id);
   if(!q) return toast("Quotation not found");
   window._quo = {...quoteBlank(), ...q, lines:(q.lines||[]).map(l=>({...l}))};
+  formOpened("quo", window._quo);
   window._quoId = id;
   window._quoView = "edit";
   render();
@@ -292,7 +342,8 @@ window.quoCancel = function(){ window._quoView="list"; window._quoId=null; rende
 
 window.quoSave = async function(){
   if(!isAdmin()) return toast("Admin only");
-  const q=window._quo;
+  const priorQ = window._quoId ? (state.quotes||[]).find(x=>x.id===window._quoId) : null;
+  const q=formMerge("quo", window._quo, priorQ);
   if(!String(q.client||"").trim())  return toast("\u26a0 Choose the client");
   if(!String(q.title||"").trim())   return toast("\u26a0 Give the quotation a title");
   if(!(q.lines||[]).length)         return toast("\u26a0 Add at least one line");
@@ -300,6 +351,7 @@ window.quoSave = async function(){
   if(bad>=0) return toast(`\u26a0 Line ${bad+1} has no description`);
   const t=quoteTotals(q);
   const payload={
+    ...(priorQ||{}),
     // A quotation drafted from maintenance recommendations carries its id from
     // the start, so the recommendations can point at it once it is saved.
     id: window._quoId||q._newId||undefined,
@@ -311,21 +363,21 @@ window.quoSave = async function(){
     // possible later without touching any existing document.
     clientId: ((state.clients||[]).find(x=>(x.name||"").trim()===String(q.client||"").trim())||{}).id || "",
     project:String(q.project||"").trim(),
-    title:String(q.title).trim(), date:q.date||"", validDays:Number(q.validDays||0),
+    title:String(q.title).trim(), date:q.date||"", validDays:num(q.validDays),
     currency: CUR_CODES.includes(q.currency)?q.currency:curBase(),
-    rate: Number(q.rate||0),
-    taxPct:Number(q.taxPct||0), discountPct:Number(q.discountPct||0),
+    // v342: num(), as the totals on screen read them: "1,500,000" was saved as no number at all
+    rate: num(q.rate),
+    taxPct:num(q.taxPct), discountPct:num(q.discountPct),
     status:q.status||"draft", terms:String(q.terms||""), notes:String(q.notes||""),
     lines:(q.lines||[]).map(l=>({kind:l.kind||"other", code:String(l.code||""),
-      desc:String(l.desc||""), unit:String(l.unit||""), qty:Number(l.qty||0),
-      unitPrice:Number(l.unitPrice||0), discountPct:Number(l.discountPct||0)})),
+      desc:String(l.desc||""), unit:String(l.unit||""), qty:num(l.qty),
+      unitPrice:num(l.unitPrice), discountPct:num(l.discountPct)})),
     total:t.total, net:t.net, hours:t.hours,
     updatedAt:new Date().toISOString(),
     ...(window._quoId?{}:{createdAt:new Date().toISOString(),
         createdBy:(state.profile&&(state.profile.name||state.profile.email))||""}),
   };
   // An accepted quotation's number has been quoted to the client, so it freezes.
-  const priorQ = window._quoId ? (state.quotes||[]).find(x=>x.id===window._quoId) : null;
   if(priorQ && priorQ.status==="accepted" && priorQ.ref &&
      String(q.ref||"").trim() !== String(priorQ.ref).trim())
     return toast(`\u26a0 ${priorQ.ref} is accepted \u2014 its number can no longer be changed`);
@@ -351,14 +403,13 @@ window.quoDel = async function(id){
   if(quoteEffectiveStatus(q)==="accepted" &&
      !await uiConfirm(`"${q.title}" was accepted by the client and may back a live contract value.\n\nDelete it anyway?`)) return;
   else if(quoteEffectiveStatus(q)!=="accepted" && !await uiConfirm("Delete this quotation?")) return;
-  await fbDelete("quotes", id);
-  toast("Quotation deleted");
+  if(await fbDelete("quotes", id)) toast("Quotation deleted");
 };
 window.quoStatus = async function(id, next){
   if(!isAdmin()) return toast("Admin only");
   const q=(state.quotes||[]).find(x=>x.id===id); if(!q) return;
-  await fbSave("quotes", {...q, status:next, statusAt:new Date().toISOString(),
-    statusBy:(state.profile&&(state.profile.name||state.profile.email))||""});
+  if(!await fbSave("quotes", {...q, status:next, statusAt:new Date().toISOString(),
+    statusBy:(state.profile&&(state.profile.name||state.profile.email))||""})) return;
   saveToast(`Marked ${(QUO_STATUS[next]||{lb:next}).lb} \u2713`);
 };
 
@@ -392,28 +443,36 @@ window.quoAccept = async function(id){
     if(pick==="only") return quoStatus(id,"accepted");
     if(pick==="var") return _quoAcceptAsVariation(q, proj, t);
     // "replace": already chosen deliberately, nothing more to confirm.
-    await fbSave("quotes", {...q, status:"accepted", statusAt:new Date().toISOString(),
-      statusBy:(state.profile&&(state.profile.name||state.profile.email))||""});
-    await fbSave("projects", {...proj, contractValue: t.total, contractCurrency: q.currency,
-      contractRate: Number(q.rate||0), contractQuoteRef: q.ref||"",
-      ...(t.hours && !Number(proj.estimatedHours) ? {estimatedHours:t.hours} : {})});
+    if(!await fbSave("projects", {...proj, ..._quoContract(q, proj, t)})) return;
+    if(!await fbSave("quotes", {...q, status:"accepted", statusAt:new Date().toISOString(),
+      statusBy:(state.profile&&(state.profile.name||state.profile.email))||""})) return;
     return saveToast(`Accepted \u2014 contract value of ${proj.name} replaced \u2713`);
   }
   const msg = prev
     ? `Accept "${q.title}"?\n\nProject "${proj.name}" already carries a contract value of ${curDualPlain(prev, q.currency, q.rate)}.\nIt will be REPLACED by ${curDualPlain(t.total, q.currency, q.rate)}.\n\nUse a variation instead if this is additional work.`
     : `Accept "${q.title}"?\n\nContract value ${curDualPlain(t.total, q.currency, q.rate)} will be written to project "${proj.name}"${t.hours?`, and ${fmtHM(t.hours)} of quoted labour recorded`:""}.`;
   if(!await uiConfirm(msg)) return;
-  await fbSave("quotes", {...q, status:"accepted", statusAt:new Date().toISOString(),
-    statusBy:(state.profile&&(state.profile.name||state.profile.email))||""});
-  await fbSave("projects", {...proj,
-    contractValue: t.total,
-    contractCurrency: q.currency,
-    contractRate: Number(q.rate||0),
-    contractQuoteRef: q.ref||"",
-    ...(t.hours && !Number(proj.estimatedHours) ? {estimatedHours:t.hours} : {}),
-  });
+  if(!await fbSave("projects", {...proj, ..._quoContract(q, proj, t)})) return;
+  if(!await fbSave("quotes", {...q, status:"accepted", statusAt:new Date().toISOString(),
+    statusBy:(state.profile&&(state.profile.name||state.profile.email))||""})) return;
   saveToast(`Accepted \u2014 contract value written to ${proj.name} \u2713`);
 };
+// What an accepted quotation writes on its project. v342: the project's cost
+// per hour is in the contract's currency, so when the quotation is in the
+// other one it is carried over at the quotation's rate \u2014 15,000 dinars an
+// hour used to become 15,000 dollars an hour.
+function _quoContract(q, proj, t){
+  const to = CUR_CODES.includes(q.currency)?q.currency:curBase();
+  const was = CUR_CODES.includes(proj.contractCurrency)?proj.contractCurrency:curBase();
+  const out = {contractValue:t.total, contractCurrency:to, contractRate:num(q.rate), contractQuoteRef:q.ref||"",
+    ...(t.hours && !Number(proj.estimatedHours) ? {estimatedHours:t.hours} : {})};
+  if(to!==was && num(proj.hourlyCost)){
+    const h = curConvert(proj.hourlyCost, was, to, q.rate);
+    out.hourlyCost = h===null ? 0 : +h.toFixed(2);     // no rate: left empty, and the P&L says so
+  }
+  return out;
+}
+window._quoContract=_quoContract;
 
 // Accepting a quotation as additional work: it becomes an approved variation
 // on the project, so the revised contract value grows by exactly its total.
@@ -423,7 +482,7 @@ async function _quoAcceptAsVariation(q, proj, t){
   const now=new Date().toISOString();
   const by=(state.profile&&(state.profile.name||state.profile.email))||"";
   const lines=(q.lines||[]).map(l=>({kind:l.kind||"other", code:String(l.code||""), desc:String(l.desc||""),
-    unit:String(l.unit||""), qty:Number(l.qty||0), unitPrice:Number(l.unitPrice||0), discountPct:Number(l.discountPct||0)}));
+    unit:String(l.unit||""), qty:num(l.qty), unitPrice:num(l.unitPrice), discountPct:num(l.discountPct)}));
   if(t.disc) lines.push({kind:"other", code:"", desc:`Quotation discount ${t.discPct}%`, unit:"", qty:1, unitPrice:-t.disc, discountPct:0});
   if(t.tax)  lines.push({kind:"other", code:"", desc:`Tax ${t.taxPct}%`, unit:"", qty:1, unitPrice:t.tax, discountPct:0});
   const vt=varTotals({lines});
@@ -438,7 +497,7 @@ async function _quoAcceptAsVariation(q, proj, t){
     lines, total:vt.total, hours:vt.hours, updatedAt:now, createdAt:now, createdBy:by,
   });
   if(!how) return;
-  await fbSave("quotes", {...q, status:"accepted", statusAt:now, statusBy:by});
+  if(!await fbSave("quotes", {...q, status:"accepted", statusAt:now, statusBy:by})) return;
   saveToast(`Accepted \u2014 added to ${proj.name} as variation${ref?" "+ref:""} \u2713`);
 }
 window._quoAcceptAsVariation=_quoAcceptAsVariation;
@@ -479,19 +538,33 @@ function variationsFor(projectName, onlyApproved){
     .filter(v=>!onlyApproved || v.status==="approved")
     .slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||"")));
 }
+// v342: a variation's value in the contract's currency, at the rate stored on
+// the variation (or the contract's own). A $1,000 variation on a dinar
+// contract used to add 1,000 dinars. null when neither carries a rate.
+function varInContract(v, p){
+  const from = CUR_CODES.includes(v && v.currency) ? v.currency : curBase();
+  const to = (p && CUR_CODES.includes(p.contractCurrency)) ? p.contractCurrency : curBase();
+  const t = varTotals(v).total;
+  if(from===to) return t;
+  const r = num(v.rate) || num(p && p.contractRate);
+  return r ? curConvert(t, from, to, r) : null;
+}
+function _projByName(n){ return (state.projects||[]).find(x=>(x.name||"").trim()===String(n||"").trim()); }
 function variationsValue(projectName){
-  return variationsFor(projectName,true).reduce((s,v)=>s+varTotals(v).total,0);
+  const p=_projByName(projectName);
+  return variationsFor(projectName,true).reduce((s,v)=>s+num(varInContract(v,p)),0);
 }
 function variationsHours(projectName){
   return variationsFor(projectName,true).reduce((s,v)=>s+varTotals(v).hours,0);
 }
-Object.assign(window,{VAR_STATUS, varBlank, varTotals, variationsFor, variationsValue, variationsHours});
+Object.assign(window,{VAR_STATUS, varBlank, varTotals, variationsFor, variationsValue, variationsHours, varInContract});
 
 window.varNew  = function(){ window._var=varBlank(); window._varId=null; window._varView="edit"; render(); };
 window.varEdit = function(id){
   const v=(state.variations||[]).find(x=>x.id===id);
   if(!v) return toast("Variation not found");
   window._var={...varBlank(), ...v, lines:(v.lines||[]).map(l=>({...l}))};
+  formOpened("var", window._var);
   window._varId=id; window._varView="edit"; render();
 };
 window.varCancel  = function(){ window._varView="list"; window._varId=null; render(); };
@@ -507,35 +580,34 @@ window.varLineSet = function(i,k,val){
 };
 window.varLinePick = function(i,code){
   const l=window._var.lines[i]; if(!l) return;
-  const p=(typeof partByCode==="function")?partByCode(code):null;
-  l.code=code||"";
-  if(p){ l.desc=p.name||""; l.unit=p.unit||""; if(!Number(l.unitPrice)) l.unitPrice=Number(p.unitCost||0); }
+  linePartPick(l, code, window._var.currency, window._var.rate);
   render();
 };
 window.varSave = async function(){
   if(!isAdmin()) return toast("Admin only");
-  const v=window._var;
+  const priorV = window._varId ? (state.variations||[]).find(x=>x.id===window._varId) : null;
+  const v=formMerge("var", window._var, priorV);
   if(!String(v.project||"").trim()) return toast("\u26a0 Choose the project this varies");
   if(!String(v.title||"").trim())   return toast("\u26a0 Give the variation a title");
   if(!String(v.reason||"").trim())  return toast("\u26a0 State the reason \u2014 this is what the client approves");
   if(!(v.lines||[]).length)         return toast("\u26a0 Add at least one line");
   const t=varTotals(v);
   const payload={
+    ...(priorV||{}),
     id: window._varId||undefined,
     ref: v.ref||"",
     project:String(v.project).trim(), title:String(v.title).trim(),
     reason:String(v.reason).trim(), date:v.date||"",
     currency: CUR_CODES.includes(v.currency)?v.currency:curBase(),
-    rate:Number(v.rate||0), status:v.status||"draft", notes:String(v.notes||""),
+    rate:num(v.rate), status:v.status||"draft", notes:String(v.notes||""),
     lines:(v.lines||[]).map(l=>({kind:l.kind||"other", code:String(l.code||""),
-      desc:String(l.desc||""), unit:String(l.unit||""), qty:Number(l.qty||0),
-      unitPrice:Number(l.unitPrice||0), discountPct:Number(l.discountPct||0)})),
+      desc:String(l.desc||""), unit:String(l.unit||""), qty:num(l.qty),
+      unitPrice:num(l.unitPrice), discountPct:num(l.discountPct)})),
     total:t.total, hours:t.hours,
     updatedAt:new Date().toISOString(),
     ...(window._varId?{}:{createdAt:new Date().toISOString(),
         createdBy:(state.profile&&(state.profile.name||state.profile.email))||""}),
   };
-  const priorV = window._varId ? (state.variations||[]).find(x=>x.id===window._varId) : null;
   if(priorV && priorV.status==="approved" && priorV.ref &&
      String(v.ref||"").trim() !== String(priorV.ref).trim())
     return toast(`\u26a0 ${priorV.ref} is approved \u2014 its number can no longer be changed`);
@@ -543,7 +615,7 @@ window.varSave = async function(){
   if(!payload.ref){
     try{ payload.ref = await generateRefNo("VARIATION", {project:payload.project}); }catch(e){ payload.ref=""; }
   }
-  await fbSave("variations", payload);
+  if(!await fbSave("variations", payload)) return;     // the form stays as typed
   window._varView="list"; window._varId=null;
   saveToast("Variation saved \u2713");
   render();
@@ -553,11 +625,14 @@ window.varStatus = async function(id,next){
   const v=(state.variations||[]).find(x=>x.id===id); if(!v) return;
   const t=varTotals(v);
   if(next==="approved"){
+    const p=_projByName(v.project), pc=(p&&CUR_CODES.includes(p.contractCurrency))?p.contractCurrency:curBase();
+    if(p && varInContract(v,p)===null)
+      return toast(`\u26a0 The contract is in ${pc} and this variation in ${v.currency} with no exchange rate \u2014 enter its rate first`);
     const cur=variationsValue(v.project);
-    if(!await uiConfirm(`Approve "${v.title}"?\n\n${curDualPlain(t.total, v.currency, v.rate)} will be added to the revised contract value of "${v.project}".\nApproved variations there currently total ${curDualPlain(cur, v.currency, v.rate)}.`)) return;
+    if(!await uiConfirm(`Approve "${v.title}"?\n\n${curDualPlain(t.total, v.currency, v.rate)} will be added to the revised contract value of "${v.project}".\nApproved variations there currently total ${curDualPlain(cur, pc, p&&p.contractRate)}.`)) return;
   }
-  await fbSave("variations", {...v, status:next, statusAt:new Date().toISOString(),
-    statusBy:(state.profile&&(state.profile.name||state.profile.email))||""});
+  if(!await fbSave("variations", {...v, status:next, statusAt:new Date().toISOString(),
+    statusBy:(state.profile&&(state.profile.name||state.profile.email))||""})) return;
   saveToast(`Variation ${(VAR_STATUS[next]||{lb:next}).lb.toLowerCase()} \u2713`);
 };
 window.varDel = async function(id){
@@ -565,8 +640,7 @@ window.varDel = async function(id){
   const v=(state.variations||[]).find(x=>x.id===id); if(!v) return;
   const extra = v.status==="approved" ? "\n\nIt is APPROVED and currently counts towards the revised contract value." : "";
   if(!await uiConfirm(`Delete "${v.title}"?${extra}`)) return;
-  await fbDelete("variations", id);
-  toast("Variation deleted");
+  if(await fbDelete("variations", id)) toast("Variation deleted");
 };
 
 // ╔═════════════════════════════════════════════════════════════════════════╗
@@ -607,8 +681,7 @@ window.setOtMultFor = async function(type, v){
   const next={...(cur||{}), id:"finance", [type==="weekend"?"otMultWeekend":"otMultHoliday"]:m};
   if(cur) Object.assign(cur,next); else docs.push(next);
   render();
-  try{ await fbSave("settings", next); saveToast(`Overtime rate for ${type==="weekend"?"weekends":"holidays"} saved \u2713`); }
-  catch(e){ toast("\u26a0 Could not save"); }
+  if(await fbSave("settings", next)) saveToast(`Overtime rate for ${type==="weekend"?"weekends":"holidays"} saved \u2713`);
 };
 window.setOtMultiplier = async function(v){
   if(!isAdmin()) return toast("Admin only");
@@ -621,8 +694,7 @@ window.setOtMultiplier = async function(v){
   const next={...d, id:"finance", otMultiplier:m};
   if(cur) Object.assign(cur,next); else docs.push(next);
   render();
-  try{ await fbSave("settings", next); saveToast("Overtime multiplier saved \u2713"); }
-  catch(e){ toast("\u26a0 Could not save"); }
+  if(await fbSave("settings", next)) saveToast("Overtime multiplier saved \u2713");
 };
 
 // ── Monthly cost ──────────────────────────────────────────────────────────
@@ -635,28 +707,36 @@ function projectMonthly(name){
   const p=(state.projects||[]).find(x=>(x.name||"").trim()===n);
   const rate=num(p&&p.hourlyCost);
   const otx=otMultiplier();
+  // v342: the same rules as projectFinance() \u2014 a shared entry gives this project
+  // its share only (it used to be left out altogether), and per diem (dinars)
+  // and parts (base currency) are carried over to the contract's currency.
+  const pcur=(p&&CUR_CODES.includes(p.contractCurrency))?p.contractCurrency:curBase();
+  const crate=num(p&&p.contractRate)||curRate();
+  const toCur=(amt,from)=>amt ? num(curConvert(amt, from, pcur, crate)) : 0;
   const M={};
   const touch=(m)=>{ if(!m) return null;
     if(!M[m]) M[m]={month:m, hours:0, otHours:0, labour:0, otCost:0, perDiem:0, material:0, expenses:0, byCat:{}, entries:0};
     return M[m]; };
-  (state.daily||[]).forEach(r=>{
-    if((r.project||"").trim()!==n) return;
+  if(!n) return {rows:[], total:{hours:0,otHours:0,labour:0,otCost:0,perDiem:0,material:0,expenses:0,cost:0,entries:0}, rate, otx, currency:pcur};
+  projectRows(state.daily||[], n).forEach(r=>{
+    const k=projectRatio(r,n);
+    // a night shift over the end of a month gives each month its own hours, as
+    // the cost report for a period does; its parts stay with the day it began
+    daySegments(r,"duration").forEach(sg=>{ const m=touch(_ym(sg.date)); if(m) m.hours += num(sg.hours)*k; });
     const b=touch(_ym(r.date)); if(!b) return;
-    b.hours += num(r.duration); b.entries++;
-    b.material += (typeof partsEntryCost==="function") ? num(partsEntryCost(r)) : 0;
+    b.entries++;
+    b.material += (typeof partsEntryCost==="function") ? toCur(num(partsEntryCost(r))*k, curBase()) : 0;
   });
-  (state.overtime||[]).forEach(o=>{
-    if((o.project||"").trim()!==n) return;
-    const b=touch(_ym(o.date)); if(!b) return;
-    b.otHours += num(o.hours);
-    b.otPaid = (b.otPaid||0) + num(o.hours)*otMultOf(o);   // v285: at the day's own rate
+  projectRows(state.overtime||[], n).forEach(o=>{
+    const k=projectRatio(o,n), mult=otMultOf(o);             // v285: at the day's own rate
+    daySegments(o,"hours").forEach(sg=>{ const b=touch(_ym(sg.date)); if(!b) return;
+      b.otHours += num(sg.hours)*k;
+      b.otPaid = (b.otPaid||0) + num(sg.hours)*k*mult; });
   });
-  (state.travel||[]).forEach(t=>{
-    if((t.project||"").trim()!==n) return;
+  projectRows(state.travel||[], n).forEach(t=>{
     const b=touch(_ym(t.from||t.date)); if(!b) return;
-    b.perDiem += num(t.perDiem);
+    b.perDiem += toCur(num(t.perDiem)*projectRatio(t,n), "IQD");
   });
-  const pcur=(p&&CUR_CODES.includes(p.contractCurrency))?p.contractCurrency:curBase();
   (state.expenses||[]).forEach(e=>{
     if((e.project||"").trim()!==n) return;
     const b=touch(_ym(e.date)); if(!b) return;
@@ -665,14 +745,21 @@ function projectMonthly(name){
     b.expenses += v;
     b.byCat[e.category||"other"] = (b.byCat[e.category||"other"]||0) + v;
   });
+  // v342: what employees spent on this project and an approved claim accounts for
+  if(typeof exrProjectLines==="function") exrProjectLines(n, pcur).forEach(l=>{
+    const b=touch(_ym(l.date)); if(!b || l.v===null) return;
+    b.expenses += l.v;
+  });
   const rows=Object.values(M).sort((a,b)=>a.month.localeCompare(b.month));
   rows.forEach(b=>{
     b.labour = b.hours*rate;
     b.otCost = (b.otPaid||0)*rate;   // v285: was otHours × one multiplier
-    b.cost   = Math.round(b.labour + b.otCost + b.perDiem + b.material + b.expenses);
-    b.expenses = Math.round(b.expenses);
-    b.labour = Math.round(b.labour); b.otCost = Math.round(b.otCost);
-    b.perDiem= Math.round(b.perDiem); b.material=Math.round(b.material);
+    b.exact = {labour:b.labour, otCost:b.otCost, perDiem:b.perDiem, material:b.material, expenses:b.expenses,
+      cost:b.labour + b.otCost + b.perDiem + b.material + b.expenses};     // before rounding, for companyMonthly()
+    b.cost   = curRound(b.labour + b.otCost + b.perDiem + b.material + b.expenses, pcur);
+    b.expenses = curRound(b.expenses, pcur);
+    b.labour = curRound(b.labour, pcur); b.otCost = curRound(b.otCost, pcur);
+    b.perDiem= curRound(b.perDiem, pcur); b.material=curRound(b.material, pcur);
     b.hours=+b.hours.toFixed(1); b.otHours=+b.otHours.toFixed(1);
   });
   const tot=rows.reduce((a,b)=>({hours:a.hours+b.hours, otHours:a.otHours+b.otHours,
@@ -680,7 +767,7 @@ function projectMonthly(name){
     material:a.material+b.material, expenses:a.expenses+b.expenses,
     cost:a.cost+b.cost, entries:a.entries+b.entries}),
     {hours:0,otHours:0,labour:0,otCost:0,perDiem:0,material:0,expenses:0,cost:0,entries:0});
-  return {rows, total:tot, rate, otx};
+  return {rows, total:tot, rate, otx, currency:pcur, contractRate:crate};
 }
 // The same, across every project, so the company's monthly burn is visible.
 function companyMonthly(){
@@ -689,13 +776,22 @@ function companyMonthly(){
   // would have their cost counted twice over. Names are meant to be unique, but
   // the company total must not silently double if one ever slips through.
   const names=[...new Set((state.projects||[]).map(p=>String(p.name||"").trim()).filter(Boolean))];
+  // v342: each project is brought to the base currency at its contract's rate
+  // first \u2014 dollars used to be added to dinars as they stood. A project that
+  // cannot be converted is left out and counted (out.skipped).
+  const base=curBase(); let skipped=0;
   names.forEach(nm=>{
-    projectMonthly(nm).rows.forEach(b=>{
+    const pm=projectMonthly(nm);
+    if(pm.rows.length && curConvert(1, pm.currency, base, pm.contractRate)===null){ skipped++; return; }
+    pm.rows.forEach(b=>{
       if(!M[b.month]) M[b.month]={month:b.month, hours:0, otHours:0, labour:0, otCost:0, perDiem:0, material:0, expenses:0, cost:0, entries:0};
-      ["hours","otHours","labour","otCost","perDiem","material","expenses","cost","entries"].forEach(k=>M[b.month][k]+=b[k]);
+      ["hours","otHours","entries"].forEach(k=>M[b.month][k]+=b[k]);
+      ["labour","otCost","perDiem","material","expenses","cost"].forEach(k=>M[b.month][k]+=curRound(curConvert(b.exact[k], pm.currency, base, pm.contractRate), base));
     });
   });
-  return Object.values(M).sort((a,b)=>a.month.localeCompare(b.month));
+  const out=Object.values(M).sort((a,b)=>a.month.localeCompare(b.month));
+  out.skipped=skipped;
+  return out;
 }
 const monthLabel=(ym)=>{
   const [y,m]=String(ym||"").split("-");
@@ -713,16 +809,18 @@ function projectFinance(name){
 
   const base   = Number(p.contractValue||0);
   const varVal = variationsValue(n);
+  const varUnconverted = variationsFor(n,true).filter(v=>varInContract(v,p)===null).length;
   const revenue= base + varVal;
 
   // Cost: labour and per-diems come from the existing engine so the two screens
   // can never disagree; materials are added from recorded consumption.
   const econ = (typeof projectEconomics==="function") ? projectEconomics(n) : null;
-  const hours   = econ ? Number(econ.hours||0)
-                       : projectRows(state.daily||[], n)
+  // v342: the exact hours; projectEconomics() rounds them to a tenth for its
+  // own display, and 7:20 costed as 7.3 hours made this differ from the report.
+  const hours   = projectRows(state.daily||[], n)
                            .reduce((s,r)=>s+projectShare(r,n,"duration"),0);
   const hourly  = Number(p.hourlyCost||0);
-  const labour  = econ ? (hours*hourly) : hours*hourly;
+  const labour  = hours*hourly;
   const perDiemIQD = econ ? Number(econ.perDiem||0)
                        : projectRows(state.travel||[], n)
                            .reduce((s,t)=>s+projectShare(t,n,"perDiem"),0);
@@ -749,7 +847,12 @@ function projectFinance(name){
   // Ledger expenses: subcontractors, fuel, purchases and the rest. They never
   // overlap the derived streams above, so nothing is counted twice.
   const exp     = expenseTotals(n, cur);
-  const cost    = labour + otCost + perDiem + material + exp.total;
+  // v342: approved expense claims charged to this project (16-advances.js). The
+  // claim form says its lines are charged to their projects, but no screen ever
+  // added them. They are what an employee spent; the ledger above is what the
+  // company paid itself, so the two never hold the same receipt.
+  const clm     = (typeof exrProjectCost==="function") ? exrProjectCost(n, cur) : {total:0, unconverted:0, count:0};
+  const cost    = labour + otCost + perDiem + material + exp.total + clm.total;
 
   const quotes = (state.quotes||[]).filter(q=>String(q.project||"").trim()===n);
   const margin = revenue>0 ? revenue-cost : null;
@@ -757,19 +860,20 @@ function projectFinance(name){
   // portfolio can add projects up without mixing dollars and dinars.
   const _b=curBase(), _rb=curConvert(revenue, cur, _b, rate), _cb=curConvert(cost, cur, _b, rate);
   const inBase = (_rb===null || _cb===null) ? null
-    : {currency:_b, revenue:Math.round(_rb), cost:Math.round(_cb), margin:Math.round(_rb-_cb)};
+    : {currency:_b, revenue:curRound(_rb,_b), cost:curRound(_cb,_b), margin:curRound(_rb-_cb,_b)};
   return {
     inBase, costUnconverted,
     project:p, currency:cur, rate,
-    base, variations:varVal, variationCount:variationsFor(n,true).length,
+    base, variations:varVal, variationCount:variationsFor(n,true).length, varUnconverted,
     pendingVariations:(state.variations||[]).filter(v=>String(v.project||"").trim()===n && v.status==="submitted").length,
     revenue,
-    hours:+hours.toFixed(1), hourly, labour:Math.round(labour),
-    otHours:+otHours.toFixed(1), otCost:Math.round(otCost), otx:otMultiplier(),
+    hours:+hours.toFixed(1), hourly, labour:curRound(labour,cur),
+    otHours:+otHours.toFixed(1), otCost:curRound(otCost,cur), otx:otMultiplier(),
+    claims:curRound(clm.total,cur), claimLines:clm.count, claimsUnconverted:clm.unconverted,
     expenses:exp.total, expenseCount:exp.count, expensesByCat:exp.byCat,
     expensesUnpaid:exp.unpaid, expensesUnconverted:exp.unconverted,
-    perDiem:Math.round(perDiem), material:Math.round(material), cost:Math.round(cost),
-    margin: margin===null?null:Math.round(margin),
+    perDiem:curRound(perDiem,cur), material:curRound(material,cur), cost:curRound(cost,cur),
+    margin: margin===null?null:curRound(margin,cur),
     marginPct: revenue>0 ? Math.round((revenue-cost)/revenue*100) : null,
     level: revenue<=0 ? "unknown" : cost>revenue ? "loss" : cost>revenue*0.85 ? "tight" : "healthy",
     quotedHours: variationsHours(n) + quotes.filter(q=>q.status==="accepted").reduce((s,q)=>s+Number(q.hours||0),0),
@@ -858,6 +962,7 @@ function projectFinanceCard(name){
       ${f.material?financeRow("Material consumed", curFmt(f.material,f.currency)):""}
       ${Object.entries(f.expensesByCat||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>
         financeRow(`${EXP_CAT(k).ic} ${EXP_CAT(k).lb}`, curFmt(v,f.currency))).join("")}
+      ${f.claims?financeRow("\u{1F9FE} Employee claims (approved)", curFmt(f.claims,f.currency)):""}
       ${financeRow("Cost", curDual(f.cost,f.currency,f.rate), true)}
       ${financeRow("Margin", f.margin===null?'<span style="color:var(--muted)">\u2014</span>'
         :`<span style="color:${L.fg}">${curDual(f.margin,f.currency,f.rate)}</span>`, true)}
@@ -866,6 +971,7 @@ function projectFinanceCard(name){
     ${!f.hourly?`<div style="font-size:10px;color:#E65100;margin-top:8px;line-height:1.6">\u26a0 No hourly cost set for this project, so labour counts as zero. Set it in <strong>Projects \u2192 edit</strong>.</div>`:""}
     ${f.expensesUnpaid?`<div style="font-size:10px;color:#E65100;margin-top:8px;line-height:1.6">\u{1F4B8} ${curFmt(f.expensesUnpaid,f.currency)} of these expenses is still unpaid \u2014 committed, not yet out the door.</div>`:""}
     ${f.expensesUnconverted?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 ${f.expensesUnconverted} expense(s) are in another currency with no rate recorded, so they are NOT in the total above. Fix them in the ledger.</div>`:""}
+    ${f.varUnconverted?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 ${f.varUnconverted} approved variation(s) are in another currency with no rate, so they are NOT in the revenue above. Enter the rate on the variation.</div>`:""}
     ${f.pendingVariations?`<div style="font-size:10px;color:#8F6E22;margin-top:8px;line-height:1.6">\u23F3 ${f.pendingVariations} variation(s) submitted and not yet approved \u2014 not counted above.</div>`:""}
     ${f.revenue<=0?`<div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6">No contract value yet. Accept a quotation, or set it directly in <strong>Projects \u2192 edit</strong>.</div>`:""}
     <button class="btn btn-sm btn-secondary" style="margin-top:10px;width:100%" onclick="finToggleMonthly(${jsArg(name)})">
@@ -939,7 +1045,7 @@ function renderQuotes(){
         <div class="field" style="grid-column:1/-1"><label>Title <span class="req">*</span></label>
           <input value="${escapeHtml(q.title||"")}" oninput="quoSet('title',this.value)" placeholder="e.g. CCTV expansion \u2014 north gate"></div>
         <div class="field"><label>Date</label><input type="date" value="${escapeHtml(q.date||"")}" onchange="quoSet('date',this.value);render()"></div>
-        <div class="field"><label>Valid for (days)</label><input value="${escapeHtml(String(q.validDays||""))}" oninput="quoSet('validDays',this.value)" inputmode="numeric" onchange="render()"></div>
+        <div class="field"><label>Valid for (days)</label><input value="${escapeHtml(String(q.validDays||""))}" oninput="quoSet('validDays',this.value)" inputmode="numeric"></div>
         <div class="field"><label>Currency</label>
           <select onchange="quoSet('currency',this.value)">${CUR_CODES.map(c=>`<option ${q.currency===c?"selected":""}>${c}</option>`).join("")}</select></div>
         <div class="field"><label>Rate applied</label>
@@ -955,7 +1061,7 @@ function renderQuotes(){
           </div>
         </div>
       </div>
-      ${vu?`<div style="font-size:11px;color:var(--muted);margin-top:8px">Valid until <strong>${escapeHtml(fmtDate(vu))}</strong></div>`:""}
+      <div style="font-size:11px;color:var(--muted);margin-top:8px" id="quoValid">${vu?`Valid until <strong>${escapeHtml(fmtDate(vu))}</strong>`:""}</div>
     </div>
 
     <div class="card">
@@ -1089,6 +1195,7 @@ function renderVariations(){
       <button class="btn btn-primary" onclick="varNew()">+ New variation</button>
       <span style="font-size:11px;color:var(--muted);margin-left:auto">${rows.length} variation(s)</span>
     </div>
+    ${rows.length?`<div style="margin-top:10px">${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${typeof rptFormatToggle==="function"?rptFormatToggle():""}</div>`:""}
   </div>
   ${!rows.length?`<div class="card"><div class="empty">No variations yet.</div></div>`:rows.map(v=>{
     const S=VAR_STATUS[v.status||"draft"]||VAR_STATUS.draft, t=varTotals(v);
@@ -1105,6 +1212,7 @@ function renderVariations(){
       <div style="font-size:15px;font-weight:700;margin-top:8px;color:${t.total<0?"#C62828":"inherit"}">${t.total<0?"- ":""}${curDual(Math.abs(t.total),v.currency,v.rate)}</div>
       <div style="display:flex;gap:5px;margin-top:10px;flex-wrap:wrap">
         <button class="btn btn-sm btn-secondary" onclick="varEdit('${v.id}')">\u270e Edit</button>
+        <button class="btn btn-sm btn-secondary" onclick="varPDF('${v.id}')">${window._rptFormat==="word"?"\u{1F4DD} Word":"\u{1F4C4} PDF"}</button>
         ${v.status==="draft"?`<button class="btn btn-sm btn-secondary" onclick="varStatus('${v.id}','submitted')">Submit</button>`:""}
         ${v.status==="submitted"?`<button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" onclick="varStatus('${v.id}','approved')">\u2713 Approve</button>
           <button class="btn btn-sm btn-secondary" onclick="varStatus('${v.id}','rejected')">Reject</button>`:""}
@@ -1167,6 +1275,7 @@ function renderFinance(){
           : `\u00d7${otMultiplier()}${otMultiplier()===1?" (no premium set)":""}`}.
       </p>
       ${monthlyTable(cm, curBase())}
+      ${cm.skipped?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 ${cm.skipped} project${cm.skipped>1?"s are":" is"} in another currency with no exchange rate and left out of this table \u2014 set the rate under Currency.</div>`:""}
       ${worst?`<div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6">Heaviest month so far: <strong>${escapeHtml(monthLabel(worst.month))}</strong> at ${curFmt(worst.cost,curBase())}.</div>`:""}
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
         <div class="field" style="flex:1;min-width:110px"><label>Overtime \u00d7 working days</label>
@@ -1190,6 +1299,8 @@ Object.assign(window,{renderFinance, renderQuotes, renderVariations});
 function renderFinanceReport(){
   if(!(isAdmin()||hasCap("canAnalytics")||isEmployee()))
     return `<div class="card"><div class="empty">No access.</div></div>`;
+  // v342: someone who opens this only for their own claims sees only those.
+  if(!(isAdmin()||hasCap("canAnalytics"))) return renderExpenseClaims();
   const h=_pills('_finRepView',[{id:"claims",   ic:"\u{1F9FE}",lb:"Expense Reports"},
                                 {id:"advances", ic:"\u{1F4B3}",lb:"Advances"},
                                 {id:"cost",     ic:"\u{1F4CA}",lb:"Cost Report"},
@@ -1269,10 +1380,75 @@ window.quotePDF = async function(id){
     ${sigBlockHTML("quo_cli", "", "For the client", q.client||"")}
   </tr></table>`;
   await openReportPDF("QUOTATION", `${q.client||""} \u00b7 ${q.title||""}`, body,
-    {project:q.project||"", client:q.client||""});
+    {project:q.project||"", client:q.client||"", ref:q.ref||""});   // v342: printed under its own number
   toast("Quotation ready!");
 };
 Object.assign(window,{quotePDF});
+
+// ── Variation order ──────────────────────────────────────────────────────
+// v342: the form asks for the reason "the client approves", and the number
+// series and the document name were there, but nothing could be given to the
+// client to sign. The same document as the quotation, with what it does to the
+// contract: value now, this change, value after it.
+window.varPDF = async function(id){
+  const v=(state.variations||[]).find(x=>x.id===id);
+  if(!v) return toast("Variation not found");
+  const t=varTotals(v), cur=CUR_CODES.includes(v.currency)?v.currency:curBase(), p=_projByName(v.project), client=projectClientName(v.project);
+  const TH='padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left';
+  const TD='padding:6px 9px;border:1px solid #D6E4F0';
+  const row=(l,x,strong)=>`<tr>
+    <td style="padding:6px 10px;border:1px solid #D6E4F0;${strong?"font-weight:700":""};width:60%">${l}</td>
+    <td style="padding:6px 10px;border:1px solid #D6E4F0;text-align:right;${strong?"font-weight:700;font-size:13px":""}">${x}</td></tr>`;
+  const pc=(p&&CUR_CODES.includes(p.contractCurrency))?p.contractCurrency:curBase(), mine=varInContract(v,p);
+  const before=num(p&&p.contractValue)+variationsFor(v.project,true).filter(x=>x.id!==v.id).reduce((s,x)=>s+num(varInContract(x,p)),0);
+  const body=`
+  <div class="ksec"><span class="kbad">01</span><h3>Variation order</h3></div>
+  <table style="border-collapse:collapse;width:100%">
+    ${client?row("Client", escapeHtml(client)):""}
+    ${row("Project", escapeHtml(v.project||""))}
+    ${row("Title", escapeHtml(v.title||""))}
+    ${v.date?row("Date", escapeHtml(fmtDate(v.date))):""}
+    ${row("Currency", escapeHtml(cur)+(num(v.rate)?` \u00b7 rate applied ${escapeHtml(String(v.rate))} ${escapeHtml(curBase())} per 1 ${escapeHtml(curSecondary())}`:""))}
+    ${row("Status", escapeHtml((VAR_STATUS[v.status||"draft"]||{lb:v.status}).lb))}
+  </table>
+  ${v.reason?`<div style="margin-top:12px"><div style="font-weight:700;font-size:12px;color:#03308B;margin-bottom:5px">Reason for the change</div>
+    <div style="font-size:11px;line-height:1.8;white-space:pre-wrap">${escapeHtml(v.reason)}</div></div>`:""}
+
+  <div class="ksec" style="page-break-inside:avoid"><span class="kbad">02</span><h3>Priced changes</h3></div>
+  <table style="border-collapse:collapse;width:100%">
+    <thead><tr>
+      <th style="${TH};width:34px;text-align:center">#</th><th style="${TH}">Description</th>
+      <th style="${TH};width:60px;text-align:right">Qty</th><th style="${TH};width:52px">Unit</th>
+      <th style="${TH};width:92px;text-align:right">Unit price</th><th style="${TH};width:56px;text-align:right">Disc</th>
+      <th style="${TH};width:104px;text-align:right">Amount</th>
+    </tr></thead>
+    <tbody>${(v.lines||[]).map((l,i)=>`<tr>
+      <td style="${TD};text-align:center">${String(i+1).padStart(2,"0")}</td>
+      <td style="${TD}"><strong>${escapeHtml(l.desc||l.code||"")}</strong>${l.code&&l.desc?`<br><span style="font-size:9px;color:#6B7B8F">${escapeHtml(l.code)}</span>`:""}</td>
+      <td style="${TD};text-align:right">${escapeHtml(String(num(l.qty)))}</td>
+      <td style="${TD};font-size:10px">${escapeHtml(l.unit||"")}</td>
+      <td style="${TD};text-align:right">${curFmt(l.unitPrice,cur)}</td>
+      <td style="${TD};text-align:right">${num(l.discountPct)?escapeHtml(String(num(l.discountPct)))+"%":""}</td>
+      <td style="${TD};text-align:right;font-weight:700">${curFmt(lineNet(l),cur)}</td>
+    </tr>`).join("")}</tbody>
+  </table>
+
+  <div class="ksec" style="page-break-inside:avoid"><span class="kbad">03</span><h3>Effect on the contract</h3></div>
+  <table style="border-collapse:collapse;width:100%">
+    ${row(t.total<0?"Reduction":"Addition", curDualPlain(t.total,cur,v.rate), true)}
+    ${(before>0&&mine!==null)?row("Contract value before this variation", curFmt(before,pc))
+      +row(v.status==="approved"?"Revised contract value":"Contract value once approved", curFmt(before+mine,pc), true):""}
+    ${t.hours?row("Labour included", fmtHM(t.hours)):""}
+  </table>
+
+  <div class="ksec" style="page-break-inside:avoid"><span class="kbad">04</span><h3>Approval</h3></div>
+  <table style="border-collapse:collapse;width:100%"><tr>
+    ${sigBlockHTML("var_eng", (state.profile&&(state.profile.name||state.profile.employeeName))||"", "For EJAF Technology", "EJAF Technology")}
+    ${sigBlockHTML("var_cli", "", "For the client", client)}
+  </tr></table>`;
+  await openReportPDF("VARIATION", `${v.project||""} \u00b7 ${v.title||""}`, body, {project:v.project||"", client, ref:v.ref||""});
+  toast("Variation order ready!");
+};
 
 // ╔═════════════════════════════════════════════════════════════════════════╗
 // ║  E.  EXPENSE LEDGER                                                    ║
@@ -1349,7 +1525,7 @@ function expenseTotals(projectName, targetCur, from, to){
     total+=v;
     if(!e.paid) unpaid+=v;
   });
-  return {rows, byCat, total:Math.round(total), unconverted, unpaid:Math.round(unpaid), count:rows.length};
+  return {rows, byCat, total:curRound(total,targetCur), unconverted, unpaid:curRound(unpaid,targetCur), count:rows.length};
 }
 Object.assign(window,{EXP_CATS, EXP_CAT, PAY_STATUS, expBlank, expInBase, expensesFor, expenseTotals});
 
@@ -1358,20 +1534,22 @@ window.expNew  = function(){ window._exp=expBlank(); window._expId=null; window.
 window.expEdit = function(id){
   const e=(state.expenses||[]).find(x=>x.id===id);
   if(!e) return toast("Expense not found");
-  window._exp={...expBlank(), ...e}; window._expId=id; window._expView="edit"; render();
+  window._exp={...expBlank(), ...e}; formOpened("exp", window._exp); window._expId=id; window._expView="edit"; render();
 };
 window.expCancel=function(){ window._expView="list"; window._expId=null; render(); };
 window.expFilter=function(k,v){ window._expFilter[k]=v; render(); };
 
 window.expSave = async function(){
   if(!isAdmin()) return toast("Admin only");
-  const e=window._exp;
+  const priorE = window._expId ? (state.expenses||[]).find(x=>x.id===window._expId) : null;
+  const e=formMerge("exp", window._exp, priorE);
   if(!String(e.project||"").trim()) return toast("\u26a0 Choose the project this belongs to");
   if(!String(e.desc||"").trim())    return toast("\u26a0 Describe what was spent");
   const amt=num(e.amount);
   if(amt<=0) return toast("\u26a0 Enter an amount greater than zero");
   if(e.paid && !String(e.paidDate||"").trim()) return toast("\u26a0 A paid expense needs its payment date");
-  await fbSave("expenses",{
+  if(!await fbSave("expenses",{
+    ...(priorE||{}),
     id: window._expId||undefined,
     project:String(e.project).trim(), date:e.date||"",
     category: EXP_CATS.some(c=>c.k===e.category)?e.category:"other",
@@ -1383,7 +1561,7 @@ window.expSave = async function(){
     updatedAt:new Date().toISOString(),
     ...(window._expId?{}:{createdAt:new Date().toISOString(),
       createdBy:(state.profile&&(state.profile.name||state.profile.email))||""}),
-  });
+  })) return;                          // fbSave has said why; the form stays as typed
   window._expView="list"; window._expId=null;
   saveToast("Expense saved \u2713"); render();
 };
@@ -1391,15 +1569,14 @@ window.expDel = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const e=(state.expenses||[]).find(x=>x.id===id); if(!e) return;
   if(!await uiConfirm(`Delete "${e.desc}" (${curFmt(num(e.amount), e.currency)})?`)) return;
-  await fbDelete("expenses", id);
-  toast("Expense deleted");
+  if(await fbDelete("expenses", id)) toast("Expense deleted");
 };
 window.expTogglePaid = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const e=(state.expenses||[]).find(x=>x.id===id); if(!e) return;
   const now=!e.paid;
-  await fbSave("expenses",{...e, paid:now,
-    paidDate: now ? (e.paidDate || (typeof todayStr==="function"?todayStr():"")) : ""});
+  if(!await fbSave("expenses",{...e, paid:now,
+    paidDate: now ? (e.paidDate || (typeof todayStr==="function"?todayStr():"")) : ""})) return;
   saveToast(now?"Marked paid \u2713":"Marked unpaid");
 };
 
@@ -1521,33 +1698,49 @@ function crStreams(){
   const from=m.from||"", to=m.to||"";
   const inR=(d)=>{ if(!d) return false; if(from&&d<from) return false; if(to&&d>to) return false; return true; };
   const p=f.project, rate=num(p.hourlyCost), cur=f.currency;
+  // v342: parts are priced in the base currency and per diem is paid in dinars.
+  // On a contract in dollars they were added as they stood \u2014 80,000 dinars of
+  // per diem printed as $80,000. They are carried over at the contract's rate,
+  // exactly as the P&L does, and left out with a note when there is none.
+  const noRate=[];
+  const toCur=(amt, from, label)=>{ if(!amt) return 0; const v=curConvert(amt, from, cur, f.rate); if(v===null){ noRate.push(label); return 0; } return v; };
 
   // Labour cost for a period is the hours WORKED in it: a night shift at the
   // edge of the period is charged only for its side of midnight.
   const dRows=((!from&&!to) ? (state.daily||[]) : rowsInRange(state.daily||[], from, to)).filter(r=>hasProject(r,n));
   const hours=dRows.reduce((s,r)=>s+num(r.duration)*projectRatio(r,n),0);
   // Parts used on a shared entry are divided the same way as its hours.
-  const material=dRows.reduce((s,r)=>s+((typeof partsEntryCost==="function")?num(partsEntryCost(r)):0)*projectRatio(r,n),0);
-  const otH=((!from&&!to) ? (state.overtime||[]) : rowsInRange(state.overtime||[], from, to)).filter(o=>hasProject(o,n))
-              .reduce((s,o)=>s+num(o.hours)*projectRatio(o,n),0);
+  // v342: a night shift cut by the end of the period carries its parts once, on
+  // the day it began; they were counted in both periods.
+  const pRows=dRows.filter(r=>r._dayPart!==2 && (r.partsUsed||[]).length);
+  const material=pRows.reduce((s,r)=>s+((typeof partsEntryCost==="function")?num(partsEntryCost(r)):0)*projectRatio(r,n),0);
+  const otRows=((!from&&!to) ? (state.overtime||[]) : rowsInRange(state.overtime||[], from, to)).filter(o=>hasProject(o,n));
+  const otH=otRows.reduce((s,o)=>s+num(o.hours)*projectRatio(o,n),0);
+  // v342: each hour at its day's rate (working day, weekend, holiday), as in the P&L
+  const otPaid=otRows.reduce((s,o)=>s+num(o.hours)*projectRatio(o,n)*otMultOf(o),0);
   const pd=(state.travel||[]).filter(t=>hasProject(t,n) && (!from&&!to ? true : inR(t.from||t.date)))
               .reduce((s,t)=>s+num(t.perDiem)*projectRatio(t,n),0);
   const exp=expenseTotals(n, cur, from, to);
+  const clm=(typeof exrProjectCost==="function") ? exrProjectCost(n, cur, from, to) : {total:0, unconverted:0, count:0};
 
   const cost=[
-    {k:"labour",   lb:"Labour",            note:`${fmtHM(hours)} at ${curFmt(rate,cur)}/h`, v:Math.round(hours*rate)},
-    {k:"overtime", lb:"Overtime",          note:`${fmtHM(otH)} at \u00d7${otMultiplier()}`, v:Math.round(otH*rate*otMultiplier())},
-    {k:"material", lb:"Material consumed", note:`from ${dRows.filter(r=>(r.partsUsed||[]).length).length} work entr${dRows.filter(r=>(r.partsUsed||[]).length).length===1?"y":"ies"}`, v:Math.round(material)},
-    {k:"perdiem",  lb:"Travel per-diem",   note:"", v:Math.round(pd)},
-  ].concat(EXP_CATS.map(cc=>({k:"exp_"+cc.k, lb:cc.lb, note:"expense ledger", v:Math.round(exp.byCat[cc.k]||0)})));
+    {k:"labour",   lb:"Labour",            note:`${fmtHM(hours)} at ${curFmt(rate,cur)}/h`, v:curRound(hours*rate,cur)},
+    {k:"overtime", lb:"Overtime",          note:`${fmtHM(otH)} at ${otRatesDiffer()?"the day's rate":`\u00d7${otMultiplier()}`}`, v:curRound(otPaid*rate,cur)},
+    {k:"material", lb:"Material consumed", note:`from ${pRows.length} work entr${pRows.length===1?"y":"ies"}`, v:curRound(toCur(material, curBase(), "material"),cur)},
+    {k:"perdiem",  lb:"Travel per-diem",   note:"", v:curRound(toCur(pd, "IQD", "per diem"),cur)},
+  ].concat(EXP_CATS.map(cc=>({k:"exp_"+cc.k, lb:cc.lb, note:"expense ledger", v:curRound(exp.byCat[cc.k]||0,cur)})))
+   .concat([{k:"claims", lb:"Employee expense claims", note:`${clm.count} line${clm.count===1?"":"s"} of approved claims`, v:curRound(clm.total,cur)}]);
 
   const varRows=variationsFor(n,true).filter(v=>!from&&!to ? true : inR(v.date));
+  if(varRows.some(v=>varInContract(v,p)===null)) noRate.push("some variations");
   const revenue=[
-    {k:"contract", lb:"Contract value", note:p.contractQuoteRef?`per ${p.contractQuoteRef}`:"", v:Math.round(num(p.contractValue))},
-    ...varRows.map(v=>({k:"var_"+v.id, lb:`Variation: ${v.title||""}`, note:v.ref||"", v:Math.round(varTotals(v).total)})),
+    {k:"contract", lb:"Contract value", note:p.contractQuoteRef?`per ${p.contractQuoteRef}`:"", v:curRound(p.contractValue,cur)},
+    ...varRows.filter(v=>varInContract(v,p)!==null).map(v=>({k:"var_"+v.id, lb:`Variation: ${v.title||""}`,
+      note:[v.ref, (CUR_CODES.includes(v.currency)&&v.currency!==cur)?curFmt(varTotals(v).total,v.currency):""].filter(Boolean).join(" \u00b7 "),
+      v:curRound(varInContract(v,p),cur)})),
   ];
   return {f, cur, cost:cost.filter(x=>x.v!==0), revenue, exp, hours, otH, from, to,
-          allCost:cost, unconverted:exp.unconverted};
+          allCost:cost, unconverted:exp.unconverted+clm.unconverted, noRate:[...new Set(noRate)]};
 }
 // A line's final value: the override when one exists, otherwise the computed one.
 function crVal(line){
@@ -1560,10 +1753,15 @@ function crTotals(){
            + window._cr.extra.filter(x=>x.side==="cost").reduce((s,x)=>s+num(x.v),0);
   const rev =S.revenue.reduce((s,l)=>s+crVal(l),0)
            + window._cr.extra.filter(x=>x.side==="revenue").reduce((s,x)=>s+num(x.v),0);
-  return {cost:Math.round(cost), revenue:Math.round(rev), margin:Math.round(rev-cost),
+  return {cost:curRound(cost,S.cur), revenue:curRound(rev,S.cur), margin:curRound(rev-cost,S.cur),
           pct: rev>0 ? Math.round((rev-cost)/rev*100) : null, cur:S.cur, S};
 }
-window.crSet      = function(k,v){ window._cr[k]=v; if(k==="project"||k==="from"||k==="to") render(); };
+window.crSet      = function(k,v){
+  // v342: figures typed over one project's lines belong to that project. They
+  // used to stay for the next one picked, whose report then printed them.
+  if(k==="project" && v!==window._cr.project){ window._cr.overrides={}; window._cr.extra=[]; }
+  window._cr[k]=v; if(k==="project"||k==="from"||k==="to") render();
+};
 window.crOverride = function(k,v){
   if(String(v||"").trim()==="") delete window._cr.overrides[k]; else window._cr.overrides[k]=num(v);
   crRefresh();
@@ -1646,6 +1844,7 @@ function renderCostReport(){
     </div>`).join("")}
     <button class="btn btn-sm btn-secondary" style="margin-top:8px" onclick="crExtraAdd('cost')">+ Add a cost line</button>
     ${S.unconverted?`<div style="background:#FDECEA;border:1px solid #EF9A9A;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#C62828;line-height:1.6">\u26a0 ${S.unconverted} expense(s) have no exchange rate recorded and are excluded from every figure here.</div>`:""}
+    ${S.noRate.length?`<div style="background:#FDECEA;border:1px solid #EF9A9A;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#C62828;line-height:1.6">\u26a0 This contract is in ${escapeHtml(S.cur)} and has no exchange rate, so ${escapeHtml(S.noRate.join(" and "))} in the other currency are left out. Set the rate in <strong>Finance \u2192 Currency</strong>.</div>`:""}
   </div>
 
   <div class="card" style="border:2px solid ${T.margin<0?"#C62828":"#2E7D32"}">
@@ -1670,7 +1869,7 @@ window.costReportDoc = async function(){
   const S=crStreams(), T=crTotals();
   if(!S||!T) return toast("\u26a0 Nothing to report");
   const cur=T.cur, p=S.f.project;
-  const period=(m.from||m.to)?`${m.from?fmtDate(m.from):"start"} \u2192 ${m.to?fmtDate(m.to):"date"}`:"Whole project to date";
+  const period=(m.from||m.to)?`${m.from?fmtDate(m.from):"start"} \u2192 ${m.to?fmtDate(m.to):"today"}`:"Whole project to date";
   const TH='padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left';
   const TD='padding:6px 9px;border:1px solid #D6E4F0';
   const R2=(l,v,strong)=>`<tr><td style="${TD};${strong?"font-weight:700":""};width:62%">${l}</td>
@@ -1696,11 +1895,11 @@ window.costReportDoc = async function(){
   <div class="ksec"><span class="kbad">01</span><h3>Project</h3></div>
   <table style="border-collapse:collapse;width:100%">
     ${R2("Project", escapeHtml(p.name||"\u2014"))}
-    ${R2("Client", escapeHtml(p.client||"\u2014"))}
+    ${projectClientName(p.name)?R2("Client", escapeHtml(projectClientName(p.name))):""}
     ${R2("Period covered", escapeHtml(period))}
     ${R2("Currency", escapeHtml(cur) + (S.f.rate?` \u00b7 rate ${escapeHtml(String(S.f.rate))} ${escapeHtml(curBase())} per 1 ${escapeHtml(curSecondary())}`:""))}
     ${m.preparedBy?R2("Prepared by", escapeHtml(m.preparedBy)):""}
-    ${R2("Status", escapeHtml(p.status||"\u2014"))}
+    ${p.status?R2("Status", escapeHtml(p.status)):""}
   </table>
 
   <div class="ksec" style="page-break-inside:avoid"><span class="kbad">02</span><h3>Revenue</h3></div>
@@ -1709,6 +1908,7 @@ window.costReportDoc = async function(){
   <div class="ksec" style="page-break-inside:avoid"><span class="kbad">03</span><h3>Cost</h3></div>
   ${secTable(S.cost, m.extra.filter(x=>x.side==="cost"))}
   ${S.unconverted?`<div style="margin-top:8px;font-size:10px;color:#C62828;line-height:1.6">${S.unconverted} expense(s) carry no exchange rate and are excluded from every figure above.</div>`:""}
+  ${S.noRate.length?`<div style="margin-top:8px;font-size:10px;color:#C62828;line-height:1.6">The contract is in ${escapeHtml(cur)} and carries no exchange rate: ${escapeHtml(S.noRate.join(" and "))} in the other currency are left out of the figures above.</div>`:""}
 
   <div class="ksec" style="page-break-inside:avoid"><span class="kbad">04</span><h3>Result</h3></div>
   <table style="border-collapse:collapse;width:100%">
@@ -1771,7 +1971,7 @@ window.costReportDoc = async function(){
 
   await openReportPDF("COST_REPORT",
     `${p.name} \u00b7 ${period}${m.title?" \u00b7 "+m.title:""}`, body,
-    {project:p.name, client:p.client||""});
+    {project:p.name, client:projectClientName(p.name)});
   toast("Cost report ready!");
 };
 Object.assign(window,{renderCostReport, costReportDoc});

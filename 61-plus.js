@@ -408,7 +408,7 @@ const PL_OFF = "girek-place-off", PL_EVERY = 4 * 60 * 1000;
 const _pl = {at:0, busy:false, here:null, near:null, ask:false, acc:0};
 function plOff(){ try{ return localStorage.getItem(PL_OFF) === "1"; }catch(e){ return false; } }
 function plSet(on){ try{ if(on) localStorage.removeItem(PL_OFF); else localStorage.setItem(PL_OFF, "1"); }catch(e){} _pl.here = _pl.near = null; _pl.at = 0; if(on) plLook(true); render(); }
-function plReady(){ return !!(state.profile && typeof _dlFences === "function" && getUserRole() !== "client" && _dlFences().length); }
+function plReady(){ return !!(state.profile && typeof _dlFences === "function" && _plCan("Daily Log") && _dlFences().length); }   // v342: not for IT, who has no Daily Log: every button of the card led nowhere
 // The site around a position. A weak fix may stand a little outside the circle:
 // half its own error is allowed, up to 100 m.
 function plFind(lat, lng, acc, fences){

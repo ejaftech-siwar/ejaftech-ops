@@ -233,7 +233,7 @@ function _evQuality(name, from, to){
   if(!rows.length) return {na:true, text:"No entries in the period"};
   const bad = new Set();
   try{ (dataHealthIssues({from, to, employee:name}) || []).forEach(x => { if(x.sev !== "info") bad.add(x.kind + ":" + x.id); }); }catch(e){}
-  (state.daily || []).forEach(r => { if(r.employee === name && _evIn(r.date, from, to) && String(r.approval || "") === "returned") bad.add("daily:" + r.id); });
+  (state.daily || []).forEach(r => { if(r.employee === name && _evIn(r.date, from, to) && String(r.approval || "") === "rejected") bad.add("daily:" + r.id); });
   const ok = rows.filter(k => !bad.has(k)).length;
   return {pct:ok / rows.length * 100, n:ok, d:rows.length, text:`${ok} of ${rows.length} entries with no issue`};
 }
@@ -338,6 +338,14 @@ function evStatusChip(st){
 function subscribeEvaluations(){
   try{
     state.evaluations = []; state.evalSelf = [];
+    // v342: a phone two people share — the next one was met by the panel, and the
+    // half-written evaluation, that the last one had left open.
+    if(window._evWho && window._evWho !== _evUid()){
+      clearTimeout(_evSaveTimer); clearTimeout(_evSelfTimer);
+      ["_evOpen", "_evNew", "_evForm", "_evBase", "_evAck", "_evSelfOpen", "_evSelfForm", "_evTpl"].forEach(k => { window[k] = null; });
+      window._evDirty = window._evSelfDirty = window._evTplOpen = false;
+    }
+    window._evWho = _evUid();
     const f = window.__fb || {};
     if(!f.onSnapshot || !f.collection || getUserRole() === "client") return;
     const bucket = {evaluations:{}, evalSelf:{}};
@@ -393,6 +401,7 @@ async function _evNotify(name, title, body, ref){
 window.evNew = function(name){
   if(!(isHR() || _evIsSup())) return toast("Only HR or a supervisor can start an evaluation");
   if(!evMyName()) return toast("Your account has no employee name — ask the admin to set it in Users");
+  _evKeep();
   const kind = "annual", rg = evDefaultRange(kind);
   window._evNew = {employee:name || "", kind, from:rg.from, to:rg.to, evaluator:_evDefaultEvaluator(name || ""), self:evTemplate().selfDefault};
   window._evOpen = null; window._evSelfOpen = null; window._evForm = null; window._evScrollY = 0;
@@ -444,8 +453,8 @@ let _evSaveTimer = null;
 function _evF(){
   const id = window._evOpen; if(!id) return null;
   const ev = evGet(id); if(!ev) return null;
-  if(!window._evForm || window._evForm.id !== id || (!window._evDirty && window._evForm.updatedAt !== ev.updatedAt)){
-    window._evForm = _evClone(ev); window._evDirty = false;
+  if(!window._evForm || window._evForm.id !== id || (!window._evDirty && !window._evSaving && window._evForm.updatedAt !== ev.updatedAt)){
+    window._evForm = _evClone(ev); window._evBase = _evClone(ev); window._evDirty = false;
   }
   return window._evForm;
 }
@@ -525,12 +534,34 @@ window.evSaveDraft = async function(quiet){
   const cur = evGet(f.id); if(!cur || !evCanEdit(cur)) return false;
   if(quiet && !window._evDirty) return true;
   const now = new Date().toISOString();
-  const rec = _evClone(f); rec.updatedAt = now; rec.updatedBy = _evUid();
-  if(!await _evWrite(rec)) return false;
-  f.updatedAt = now; window._evDirty = false;
+  const rec = _evMerged(f, cur); rec.updatedAt = now; rec.updatedBy = _evUid();
+  // v342: "saved" is marked before the write goes out. Marked after it, what was
+  // typed while a slow line was still writing counted as saved and was lost.
+  const was = f.updatedAt, base = window._evBase;
+  f.updatedAt = now; window._evDirty = false; window._evBase = _evClone(rec);
+  window._evSaving = true;
+  const ok = await _evWrite(rec);
+  window._evSaving = false;
+  if(!ok){
+    if(window._evForm === f){ f.updatedAt = was; window._evBase = base; window._evDirty = true; }
+    return false;
+  }
   if(!quiet) saveToast("Draft saved ✓");
   return true;
 };
+// v342: what is written is the evaluation as it is now, with only what was
+// changed in this form. HR and the evaluator can both have it open: the whole
+// form used to be written, so the second save wiped the first one's ratings.
+function _evMerged(f, cur){
+  const b = (window._evBase && window._evBase.id === f.id) ? window._evBase : cur, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const rec = _evClone(cur);
+  ["goals", "plan", "strengths", "improve"].forEach(k => { if(!same(f[k], b[k])) rec[k] = f[k]; });
+  rec.comp = rec.comp || {};
+  Object.keys(f.comp || {}).forEach(id => { if(!same(f.comp[id], (b.comp || {})[id])) rec.comp[id] = f.comp[id]; });
+  // the form shows what the other person changed as well
+  ["goals", "plan", "strengths", "improve", "comp"].forEach(k => { f[k] = _evClone({v:rec[k]}).v; });
+  return _evClone(rec);
+}
 window.evSubmit = async function(){
   const f = _evF(), cur = f && evGet(f.id);
   if(!cur || !evCanEdit(cur)) return;
@@ -541,6 +572,11 @@ window.evSubmit = async function(){
   if(gs.some(x => !(Number(x.weight) > 0))) return toast("Give every objective a weight");
   const W = gs.reduce((a, x) => a + (Number(x.weight) || 0), 0);
   if(gs.length && Math.round(W) !== 100) return toast(`The objectives' weights add up to ${W}% — make them 100%`);
+  clearTimeout(_evSaveTimer);
+  if(window._evDirty && !await window.evSaveDraft(true)) return;
+  // v342: an objective or an action left blank is not part of the evaluation;
+  // it was approved and signed as an empty "0% · 0%" line.
+  f.goals = gs; f.plan = (f.plan || []).filter(x => String(x.need || "").trim());
   const k = evKpis(f, true), sc = evScore(f, k);
   if(sc.total === null) return toast("There is nothing to score yet");
   if(!await uiConfirm(`Submit ${f.employee}'s evaluation for approval?\n\nScore ${sc.total.toFixed(2)} — ${sc.band.lb}.\n\nIt cannot be edited after this unless the approver returns it.`, {okText:"Submit"})) return;
@@ -657,16 +693,52 @@ window.evDelete = async function(){
   if(ok) state.evaluations = evAll().filter(x => x.id !== id);
   render();
 };
-window.evOpen = function(id){ window._evOpen = id; window._evForm = null; window._evAck = null; window._evNew = null; window._evSelfOpen = null; window._evScrollY = 0; render(); };
+// v342: whatever is open and not saved yet is written first (a notice can open
+// another evaluation over the one being filled in).
+function _evKeep(){
+  try{
+    if(window._evDirty && window._evForm) window.evSaveDraft(true);
+    if(window._evSelfDirty && window._evSelfForm) _evSelfStore(window._evSelfForm);
+  }catch(e){ console.warn("evaluation autosave:", e); }
+}
+window.evOpen = function(id){ _evKeep(); window._evOpen = id; window._evForm = null; window._evAck = null; window._evNew = null; window._evSelfOpen = null; window._evScrollY = 0; render(); };
 window.evClose = async function(){
-  if(window._evDirty) await window.evSaveDraft(true);
+  // v342: a refused save keeps the panel open once, so nothing goes without a word
+  const kept = (window._evDirty && window._evForm) ? await window.evSaveDraft(true) || !_evEditable()
+             : (window._evSelfDirty && window._evSelfForm) ? await _evSelfStore(window._evSelfForm) : true;
+  if(!kept && window._evCloseTold !== (window._evOpen || window._evSelfOpen)){
+    window._evCloseTold = window._evOpen || window._evSelfOpen;
+    return toast("⚠ Your last changes could not be saved — tap ✕ again to close without them");
+  }
+  window._evCloseTold = null; window._evDirty = false; window._evSelfDirty = false;
   window._evOpen = null; window._evForm = null; window._evNew = null; window._evSelfOpen = null; window._evSelfForm = null; window._evAck = null;
   window._evScrollY = 0;
   render();
 };
 
 // ── Self-assessment ────────────────────────────────────────────────────────
-window.evSelfOpen = function(id){ window._evSelfOpen = id; window._evSelfForm = null; window._evOpen = null; window._evNew = null; window._evScrollY = 0; render(); };
+// v342: the self-assessment is kept as it is filled, as the evaluation itself is.
+// Only "Save" stored it, so a tap outside the panel or on ✕ lost every rating.
+let _evSelfTimer = null;
+function _evSelfTouch(){
+  window._evSelfDirty = true;
+  clearTimeout(_evSelfTimer);
+  _evSelfTimer = setTimeout(() => { if(window._evSelfDirty && window._evSelfForm) _evSelfStore(window._evSelfForm); }, 1500);
+}
+async function _evSelfStore(f){
+  clearTimeout(_evSelfTimer);
+  const cur = f && evSelfOf(f.id);
+  window._evSelfDirty = false;
+  if(!cur || cur.status !== "open" || !_evSelfMine(cur)) return true;     // closed meanwhile: nothing left to keep
+  const patch = _evClone({comp:f.comp || {}, note:String(f.note || ""), updatedAt:new Date().toISOString()});
+  try{
+    const {db, doc, updateDoc} = window.__fb;
+    await _ackWrite(updateDoc(doc(db, "evalSelf", cur.id), patch));
+  }catch(e){ if(window._evSelfForm === f) window._evSelfDirty = true; toast("Could not save: " + ((e && e.message) || e)); return false; }
+  Object.assign(cur, patch);
+  return true;
+}
+window.evSelfOpen = function(id){ _evKeep(); window._evSelfOpen = id; window._evSelfForm = null; window._evOpen = null; window._evNew = null; window._evScrollY = 0; render(); };
 function _evSF(){
   const id = window._evSelfOpen; if(!id) return null;
   const s = evSelfOf(id); if(!s) return null;
@@ -677,12 +749,15 @@ function _evSelfMine(s){ return !!s && String(s.employee || "").trim() === Strin
 window.evSelfRate = function(cid, v){
   const f = _evSF(); if(!f || f.status !== "open" || !_evSelfMine(f)) return;
   f.comp = f.comp || {}; f.comp[cid] = {s:v === "na" ? "na" : Math.max(1, Math.min(5, Number(v) || 0))};
-  _evKeepScroll(); render();
+  _evSelfTouch(); _evKeepScroll(); render();
 };
-window.evSelfNote = function(v){ const f = _evSF(); if(f && f.status === "open") f.note = String(v || ""); };
+window.evSelfNote = function(v){ const f = _evSF(); if(f && f.status === "open"){ f.note = String(v || ""); _evSelfTouch(); } };
 window.evSelfSave = async function(send){
   const f = _evSF(), cur = f && evSelfOf(f.id);
-  if(!cur || cur.status !== "open") return;
+  if(!cur || cur.status !== "open"){       // v342: the button used to do nothing
+    window._evSelfForm = null; window._evSelfDirty = false; render();
+    return toast("This self-assessment was closed — the evaluation went ahead without it");
+  }
   if(!_evSelfMine(cur)) return toast(`Only ${cur.employee} fills this`);
   if(send){
     const miss = (f.comps || []).filter(c => { const s = ((f.comp || {})[c.id] || {}).s; return !(s === "na" || (s >= 1 && s <= 5)); });
@@ -690,12 +765,14 @@ window.evSelfSave = async function(send){
     if(!await uiConfirm("Send your self-assessment to your evaluator?\n\nYou cannot change it after this.", {okText:"Send"})) return;
   }
   const now = new Date().toISOString();
+  clearTimeout(_evSelfTimer);
   const patch = {comp:_evClone(f.comp || {}), note:String(f.note || ""), updatedAt:now};
+  window._evSelfDirty = false;
   if(send){ patch.status = "submitted"; patch.submittedAt = now; }
   try{
     const {db, doc, updateDoc} = window.__fb;
     await _ackWrite(updateDoc(doc(db, "evalSelf", cur.id), patch));
-  }catch(e){ return toast("Could not save: " + ((e && e.message) || e)); }
+  }catch(e){ window._evSelfDirty = true; return toast("Could not save: " + ((e && e.message) || e)); }
   Object.assign(cur, patch);
   if(send){
     window._evSelfOpen = null; window._evSelfForm = null;
@@ -783,7 +860,7 @@ function _evEditorHTML(){
   b += _evScoreCard(f, sc);
   const kt = _evKpiTable(f, K);
   if(kt) b += `<div class="ev-sec"><div class="ev-h">A · Measured by Girêk</div>
-      <div class="ev-hint">${(f.kpiSnap && !ed) ? `Frozen on ${escapeHtml(fmtDate(String(f.kpiAt || f.submittedAt || "").slice(0, 10)))}.` : "Live from the app — frozen when the evaluation is submitted."}</div>${kt}</div>`;
+      <div class="ev-hint">${(f.kpiSnap && !ed) ? `Frozen on ${escapeHtml(fmtDate(tsDay(f.kpiAt || f.submittedAt)))}.` : "Live from the app — frozen when the evaluation is submitted."}</div>${kt}</div>`;
   b += `<div class="ev-sec"><div class="ev-h">B · Competencies</div>${(f.comps || []).map(c => {
       const v = ((f.comp || {})[c.id] || {}), sv = selfOK ? (((self.comp || {})[c.id] || {}).s || "") : "";
       return `<div class="ev-comp"><div class="ev-cn">${escapeHtml(c.name)}${c.desc ? `<span>${escapeHtml(c.desc)}</span>` : ""}</div>
@@ -818,7 +895,7 @@ function _evEditorHTML(){
       ${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="evPlanAdd()">+ Add action</button>` : ""}` : ""}</div>`;
   // the person's signature
   if(f.ack) b += `<div class="ev-sec"><div class="ev-h">Employee's signature</div>
-      <div class="ev-note ${f.ack.agree ? "" : "ev-warn"}">${f.ack.agree ? "✔ Agrees with this evaluation" : "✖ Does not agree with this evaluation"} · signed ${escapeHtml(fmtDate(String(f.ack.at || "").slice(0, 10)))}</div>
+      <div class="ev-note ${f.ack.agree ? "" : "ev-warn"}">${f.ack.agree ? "✔ Agrees with this evaluation" : "✖ Does not agree with this evaluation"} · signed ${escapeHtml(fmtDate(tsDay(f.ack.at)))}</div>
       ${f.ack.comment ? `<div class="ev-ev">“${escapeHtml(f.ack.comment)}”</div>` : ""}</div>`;
   else if(f.status === "approved" && evIsSubject(cur)){
     const a = window._evAck || {};
@@ -828,7 +905,7 @@ function _evEditorHTML(){
         <label class="ev-chk"><input type="radio" name="evAgree" ${a.agree === false ? "checked" : ""} onchange="evAckSet('agree',false)"> I do not agree</label></div>
       <textarea rows="3" placeholder="Comment${a.agree === false ? " (required)" : " (optional)"}" oninput="evAckSet('comment',this.value)">${escapeHtml(a.comment || "")}</textarea></div>`;
   }
-  if(done && f.approvedByName) b += `<div class="ev-hint" style="margin-top:6px">Approved by ${escapeHtml(f.approvedByName)} on ${escapeHtml(fmtDate(String(f.approvedAt || "").slice(0, 10)))}.</div>`;
+  if(done && f.approvedByName) b += `<div class="ev-hint" style="margin-top:6px">Approved by ${escapeHtml(f.approvedByName)} on ${escapeHtml(fmtDate(tsDay(f.approvedAt)))}.</div>`;
   const btns = [];
   if(ed){ btns.push(`<button class="btn btn-ghost" onclick="evSaveDraft()">Save draft</button>`); btns.push(`<button class="btn btn-primary" onclick="evSubmit()">Submit for approval</button>`); }
   if(evCanApprove(cur)){ btns.push(`<button class="btn btn-danger" onclick="evReturn()">Return</button>`); btns.push(`<button class="btn btn-primary" onclick="evApprove()">Approve</button>`); }
@@ -1134,7 +1211,7 @@ window.evPDF = async function(id){
   const plan = (e.plan || []).filter(p => String(p.need || "").trim());
   if(plan.length) h += S("Development plan") + _r360Table(["Action", "By", "Done"], plan.map(p => [escapeHtml(p.need), escapeHtml(p.by ? fmtDate(p.by) : ""), p.done ? "✔" : ""]), ["l", "l", "c"]);
   if(e.ack) h += S("Employee's comment") + _r360Info([["Signature", e.ack.agree ? "Agrees with this evaluation" : "Does not agree with this evaluation"],
-      ["Signed on", escapeHtml(fmtDate(String(e.ack.at || "").slice(0, 10)))], e.ack.comment && ["Comment", escapeHtml(e.ack.comment)]].filter(Boolean));
+      ["Signed on", escapeHtml(fmtDate(tsDay(e.ack.at)))], e.ack.comment && ["Comment", escapeHtml(e.ack.comment)]].filter(Boolean));
   h += `<div style="font-size:8pt;color:#6B7B8F;margin:10px 0 0">Rating scale: 5 Outstanding · 4 Exceeds expectations · 3 Meets expectations · 2 Needs improvement · 1 Unsatisfactory.
       Basis: ISO 9001:2026 clause 7.2 (competence) and ISO 10667 (assessment of people at work).</div>`;
   h += evSignoffHTML(e) + `<script>setTimeout(()=>window.print(),500)<\/script>`;
@@ -1155,9 +1232,9 @@ function evSignoffHTML(e){
       <div style="font-size:8pt;color:#6B7B8F">${escapeHtml([title, org].filter(Boolean).join(" · "))}</div>
       <div style="margin-top:26px;border-top:1px solid #9AA7B8;padding-top:3px;font-size:7.5pt;color:#8A97A8">Signature · Date${when ? " · " + escapeHtml(when) : ""}</div></td>`;
   return `<table class="sgn-t" data-keep-cols style="width:100%;border-collapse:separate;border-spacing:8px 0;margin:22px 0 6px;page-break-inside:avoid"><tbody><tr>
-    ${cell("Employee", e.employee, P.title || "", e.ack ? fmtDate(String(e.ack.at || "").slice(0, 10)) : "")}
-    ${cell("Evaluator", e.evaluator, eu.jobTitle || "", e.submittedAt ? fmtDate(String(e.submittedAt).slice(0, 10)) : "")}
-    ${cell("Approved by", apName, apTitle, e.approvedAt ? fmtDate(String(e.approvedAt).slice(0, 10)) : "")}</tr></tbody></table>`;
+    ${cell("Employee", e.employee, P.title || "", e.ack ? fmtDate(tsDay(e.ack.at)) : "")}
+    ${cell("Evaluator", e.evaluator, eu.jobTitle || "", e.submittedAt ? fmtDate(tsDay(e.submittedAt)) : "")}
+    ${cell("Approved by", apName, apTitle, e.approvedAt ? fmtDate(tsDay(e.approvedAt)) : "")}</tr></tbody></table>`;
 }
 
 // ── The period's evaluations as a PDF and a workbook ───────────────────────

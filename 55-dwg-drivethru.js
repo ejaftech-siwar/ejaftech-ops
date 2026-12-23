@@ -135,6 +135,7 @@ Object.assign(DW_CABLES, {
 });
 if(typeof DW_CB_BYSYS !== "undefined") DW_CB_BYSYS.dt = ["dtaud", "dtlp", "cat6", "cat6o", "spk", "rs485", "pw4", "pw6", "e16"].filter(k => DW_CABLES[k]);
 DW_CABLE_BY_SYS.dt = "dtaud";
+if(typeof DW_RT_SHORT !== "undefined") Object.assign(DW_RT_SHORT, {dtaud:"Audio 2P 18AWG", dtlp:"Loop 18AWG"});     // v342: whole on the plan's label
 
 // ════════════════════════════════════════════════════════════════════════════
 //  The lane and the loop
@@ -551,7 +552,11 @@ function _dw3DtBox(K, D, W, H, k, o){
     const fr = "#B0B6BC", t = 0.05;
     K.box(g, 0, 0, 0, D, W, t, fr); K.box(g, 0, 0, H - t, D, W, t, fr);
     K.box(g, 0, -W / 2 + t / 2, 0, D, t, H, fr); K.box(g, 0, W / 2 - t / 2, 0, D, t, H, fr);
-    if(o.bi){
+    if(D > 0.14){                                                                                      // v342: as deep as its wall: dark behind the glass, on both faces
+      [-1, 1].forEach(s => { K.box(g, s * (fx - 0.02), 0, t, 0.006, W - 2 * t, H - 2 * t, "#26343E");
+        K.box(g, s * (fx - 0.012), -W / 4, t, 0.006, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.45}); K.box(g, s * (fx - 0.004), W / 4 - (o.bi ? 0 : 0.1), t, 0.006, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.45});
+        K.box(g, s * (fx - 0.006), 0, t, 0.02, 0.035, H - 2 * t, fr); });
+    } else if(o.bi){
       K.box(g, 0.02, -W / 4, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35});
       K.box(g, 0.035, W / 4, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35});
       K.box(g, 0.028, 0, t, 0.03, 0.03, H - 2 * t, fr);
@@ -608,19 +613,33 @@ function _dw3DtModel(K, it){
     default: return _dw3DtBox(K, D, W, H, it.k, o);
   }
 }
+// v342: a service window sits in its wall. Its symbol lies along the wall on the plan, but
+// in 3D the model stood across it; and one drawn right was hidden inside the wall. Now it
+// takes the wall's line and thickness, its ledge on the side that has no room.
+function _dwtWinFit(it, d){
+  const u = d && typeof dwUpm === "function" ? dwUpm(d) : 0; if(!u || typeof dwWallAt !== "function" || typeof _dwaPt !== "function") return null;
+  const w = dwWallAt(d, Number(it.x) || 0, Number(it.y) || 0, 0.35 * u); if(!w) return null;
+  const r = w.r, T = (r.L + r.R) / u, P = _dwaPt(r, w.t, (r.L - r.R) / 2), base = Math.atan2(r.nrm[1], r.nrm[0]) * 180 / Math.PI;
+  const room = k => typeof dwRoomOfPt === "function" && !!dwRoomOfPt(d, P[0] + r.nrm[0] * k * (T / 2 + 0.4) * u, P[1] + r.nrm[1] * k * (T / 2 + 0.4) * u);
+  const a = room(1), b = room(-1), own = (Number(it.a) || 0) + (dwMdSize(it).wall ? 90 : 0);
+  const k = a !== b ? (a ? -1 : 1) : Math.cos((own - base) * Math.PI / 180) >= 0 ? 1 : -1;
+  return {x:P[0], y:P[1], T, rot:base + (k < 0 ? 180 : 0)};
+}
 if(typeof dw3MdItem === "function"){
   const _dwtMdItem = dw3MdItem;
   dw3MdItem = function(root, it, X, Y, mat){
     if(!it || !/^dt_/.test(it.k) || typeof _dw3MdKit !== "function" || typeof THREE === "undefined") return _dwtMdItem(root, it, X, Y, mat);
     const S = dwMdSize(it); if(!S || S.sym) return _dwtMdItem(root, it, X, Y, mat);
     const K = _dw3MdKit(mat);
-    let g = null, z = 0;
+    let g = null, z = 0, fit = null;
     try{
-      g = _dw3DtModel(K, it);
-      if(S.wall) z = DW_DT_WALLZ[it.k] != null ? DW_DT_WALLZ[it.k] : 1.2;
+      if(it.k === "dt_win") fit = _dwtWinFit(it, typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null);
+      g = fit ? _dw3DtBox(K, Math.max(S.D / 1000, fit.T + 0.06), S.W / 1000, S.H / 1000, it.k, S.o || {}) : _dw3DtModel(K, it);
+      if(S.wall || (S.custom && S.o.wall)) z = DW_DT_WALLZ[it.k] != null ? DW_DT_WALLZ[it.k] : 1.2;    // v342: a custom size still hangs on the wall
     }catch(e){ console.warn("dt 3d", e); g = null; }
     if(!g) return _dwtMdItem(root, it, X, Y, mat);
-    g.position.set(X(Number(it.x) || 0), Y(Number(it.y) || 0), z); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180;
+    const rot = fit ? fit.rot : (Number(it.a) || 0) + (it.k === "dt_win" && S.wall ? 90 : 0);
+    g.position.set(X(fit ? fit.x : Number(it.x) || 0), Y(fit ? fit.y : Number(it.y) || 0), z); g.rotation.z = rot * Math.PI / 180;
     root.add(g);
     return true;
   };

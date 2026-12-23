@@ -329,7 +329,7 @@ if(typeof dwMdFoot === "function"){
 }
 if(typeof dwMdBoqNote === "function"){
   const _dwsBoqNote = dwMdBoqNote;
-  dwMdBoqNote = function(it){ return it && /^(site_|pk_)/.test(it.k) ? "" : _dwsBoqNote(it); };
+  dwMdBoqNote = function(it){ return it && (/^(site_|pk_)/.test(it.k) || it.k === "lt_pole") ? "" : _dwsBoqNote(it); };   // v342: the pole's size and weight were written on its lamp and its footing too
 }
 // A light pole's load: its heads.
 if(typeof dwMepLoadW === "function"){
@@ -401,7 +401,8 @@ if(typeof dwMdPrims === "function"){
           // a few marks of the ground, spread over it
           const n = Math.min(60, Math.max(4, Math.round(A.area / 25))), c = dwHexMix(T.c, -0.45);
           for(let i = 0; i < n; i++){
-            const fx = ((i * 0.618034) % 1) * 2 - 1, fy = ((i * 0.381966 + 0.25) % 1) * 2 - 1, cx = fx * hd * 0.9, cy = fy * hw * 0.9, s = 0.25 * u;
+            const fx = ((i * 0.754878 + 0.5) % 1) * 2 - 1, fy = ((i * 0.569840 + 0.5) % 1) * 2 - 1,   // v342: the old pair added up to 1, so all marks stood on two diagonal lines
+              cx = fx * hd * 0.9, cy = fy * hw * 0.9, s = 0.25 * u;
             if(A.ty === "grass" || A.ty === "soil"){ seg(cx - s, cy - s * 0.6, cx, cy, c, 0.1); seg(cx, cy, cx + s * 0.6, cy - s, c, 0.1); }
             else out.push({t:"c", x:X(cx, cy), y:Y(cx, cy), r:0.08 * u, st:c, lw:0.08});
           }
@@ -461,8 +462,8 @@ if(typeof dwMdPrims === "function"){
       if(g === "slide"){ seg(0, -hw, 0, hw, col, 0.45); seg(-0.25 * u, hw, -0.25 * u, hw + 2 * hw * 0.9, col, 0.2, [2, 1]); }
       else if(g === "swing"){
         [-1, 1].forEach(sg => { const by = sg * hw, L = hw; seg(0, by, L * 0.7, by - sg * L * 0.7, col, 0.3);
-          const pts = []; for(let i = 0; i <= 12; i++){ const a = -sg * (i / 12) * Math.PI / 2; pts.push([L * Math.sin(-a * sg) * 1, by - sg * L * (1 - Math.cos(a))]); }
-          out.push({t:"p", pts:poly(pts.map(q => [q[0] * sg * sg, q[1]])), z:false, st:col, lw:0.12, dash:[1, 0.8]}); });
+          const pts = []; for(let i = 0; i <= 12; i++){ const a = (i / 12) * Math.PI / 2; pts.push([L * Math.sin(a), by - sg * L * Math.cos(a)]); }   // v342: round its hinge, from closed to open
+          out.push({t:"p", pts:poly(pts), z:false, st:col, lw:0.12, dash:[1, 0.8]}); });
       } else { seg(0, -hw, hw * 1.6, -hw + hw * 1.2, col, 0.3); }
     } else if(k === "pk_bays"){
       const B = F.S.site, bd = B.bd * u;
@@ -474,7 +475,12 @@ if(typeof dwMdPrims === "function"){
           const y0 = -hw + b.y0 * u, y1 = -hw + b.y1 * u;
           seg(x0, y0, x1, y0, "#37474F", 0.25);
           if(b.t === "acc"){ const yh = y1 - 1.2 * u; seg(x0, yh, x1, yh, "#1565C0", 0.2); for(let q = 0; q < 6; q++){ const xx = x0 + (q + 0.5) * bd / 6; seg(xx - 0.3 * u, yh, xx + 0.3 * u, y1, "#1565C0", 0.1); }
-            out.push({t:"x", s:"♿", x:X((x0 + x1) / 2, (y0 + yh) / 2), y:Y((x0 + x1) / 2, (y0 + yh) / 2), h:Math.min(1.2 * u, th * 1.4), r:0, al:"c", va:"m", co:"#1565C0", b:true}); }
+            // v342: the wheelchair drawn in lines (the ♿ letter is not in the font of the DXF, where it came out as a box)
+            const wx = X((x0 + x1) / 2, (y0 + yh) / 2), wy = Y((x0 + x1) / 2, (y0 + yh) / 2), s = Math.min(1.2 * u, th * 1.4), wh = [];
+            for(let q = 0; q <= 14; q++){ const a = (100 + q * 230 / 14) * Math.PI / 180; wh.push(wx + s * (-0.02 + 0.28 * Math.cos(a)), wy + s * (-0.14 + 0.28 * Math.sin(a))); }
+            out.push({t:"c", x:wx - 0.05 * s, y:wy + 0.42 * s, r:0.09 * s, st:"#1565C0", fi:"#1565C0", lw:0.1});
+            out.push({t:"p", pts:[wx - 0.05 * s, wy + 0.3 * s, wx - 0.05 * s, wy, wx + 0.22 * s, wy, wx + 0.34 * s, wy - 0.3 * s], z:false, st:"#1565C0", lw:0.35});
+            out.push({t:"p", pts:wh, z:false, st:"#1565C0", lw:0.35}); }
           if(b.t === "ev") out.push({t:"x", s:"EV", x:X((x0 + x1) / 2, (y0 + y1) / 2), y:Y((x0 + x1) / 2, (y0 + y1) / 2), h:Math.min(0.9 * u, th * 1.2), r:0, al:"c", va:"m", co:"#2E7D32", b:true});
           if(B.ws){ const wx = front === x1 ? x0 + 0.8 * u : x1 - 0.8 * u, wy = (y0 + y1) / 2; out.push({t:"p", pts:rect(wx - 0.08 * u, wy - 0.9 * u, wx + 0.08 * u, wy + 0.9 * u), z:true, st:"#F9A825", fi:"#FFF59D", lw:0.08}); }
         });
@@ -752,10 +758,10 @@ if(typeof dwOnRoofHTML === "function"){
       const near = !p.onRoof && K && !(K.rack || K.door) ? _dwsNearCol(d, it, 1.5) : null;
       if(near){
         const top = near.q.top, cam = !!K.cam, hNow = Number(p.h) > 0 ? Number(p.h) : null;
-        const want = dwRound(Math.max(2.2, top - 0.3), 2);
+        const want = dwRound(Math.max(2.2, top - 0.3), 2), fixed = p.cpcol === near.cp.id + ":" + near.q.k && near.dist <= 0.6;
         h += `<div class="dw-sec"><div class="dw-sh">On a carport column</div>
-          <div class="dw-note">Next to column ${near.q.k + 1} of carport ${_dwEsc(near.cp.tag || "")} (${dwRound(near.dist, 2)} m away). The column is ${dwRound(top, 2)} m high to its beam${cam ? `; a camera fixed to it sits best about ${want} m up, under the beam` : ""}.</div>
-          ${E.canEdit ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwPkFixToCol()">Fix to the column</button>` : ""}
+          <div class="dw-note">${fixed ? `Fixed to column ${near.q.k + 1} of carport ${_dwEsc(near.cp.tag || "")}: it moves with the carport.` : `Next to column ${near.q.k + 1} of carport ${_dwEsc(near.cp.tag || "")} (${dwRound(near.dist, 2)} m away).`} The column is ${dwRound(top, 2)} m high to its beam${cam ? `; a camera fixed to it sits best about ${want} m up, under the beam` : ""}.</div>
+          ${E.canEdit && !fixed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwPkFixToCol()">Fix to the column</button>` : ""}
           ${cam && hNow != null && hNow > top ? `<div class="dw-warn">At ${dwRound(hNow, 2)} m it is above the column, inside the roof: lower it, or tick On the roof.</div>` : ""}</div>`;
       }
     }catch(e){}
@@ -780,15 +786,89 @@ window.dwPkFixToCol = function(){
   it.p = it.p || {};
   it.p.h = dwRound(K.cam ? Math.max(2.2, q.top - 0.3) : Math.min(2.5, q.top - 0.3), 2);
   it.p.cpcol = near.cp.id + ":" + q.k;
+  _dwsCableEnds(E.d, it);                             // v342: its cable stayed where the device had been
   dwEdChanged(); dwEdPanel();
   toast(`On column ${q.k + 1} of ${near.cp.tag || "the carport"}, ${it.p.h} m up`);
 };
 
+// v342: "Fix to the column" wrote the link (p.cpcol) and nothing read it, so a
+// carport that was moved, turned or changed left its cameras in the air. They
+// now follow their column, with the cables that end on them. A device dragged
+// off its column is free again.
+function _dwsColLinks(d, cp){
+  const u = dwUpm(d) || 1, cols = cp && cp.k === "pk_cp" ? dwPkColPts(cp, d) : [], a = (Number(cp && cp.a) || 0) * Math.PI / 180, out = [];
+  if(cols.length) (d.items || []).forEach(x => {
+    const m = /^(.*):(\d+)$/.exec(String((x.p || {}).cpcol || "")); if(!m || m[1] !== cp.id) return;
+    const q = cols[Number(m[2])], dx = q ? (Number(x.x) || 0) - q.x : 0, dy = q ? (Number(x.y) || 0) - q.y : 0;
+    if(!q || Math.hypot(dx, dy) > 0.6 * u){ delete x.p.cpcol; return; }
+    out.push({x, k:q.k, qx:q.x, qy:q.y, ox:dx * Math.cos(a) + dy * Math.sin(a), oy:-dx * Math.sin(a) + dy * Math.cos(a), da:(Number(x.a) || 0) - (Number(cp.a) || 0), top:q.top});
+  });
+  return out;
+}
+function _dwsColFollow(d, cp, L, near){
+  if(!L.length) return;
+  const cols = dwPkColPts(cp, d), a = (Number(cp.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+  L.forEach(l => {
+    // after a change of the carport's size its columns are counted anew: the one nearest to where it was
+    const q = near ? cols.slice().sort((p, r) => Math.hypot(p.x - l.qx, p.y - l.qy) - Math.hypot(r.x - l.qx, r.y - l.qy))[0] : cols[l.k];
+    if(!q) return;
+    const x = l.x;
+    x.x = dwRound(q.x + l.ox * ca - l.oy * sa, 4); x.y = dwRound(q.y + l.ox * sa + l.oy * ca, 4);
+    x.a = _dwSnapAng(l.da + (Number(cp.a) || 0), 0);
+    x.p.cpcol = cp.id + ":" + q.k;
+    if(Math.abs(q.top - l.top) > 1e-6 && Number(x.p.h) > 0) x.p.h = dwRound(Math.max(0.3, Number(x.p.h) + q.top - l.top), 2);
+    _dwsCableEnds(d, x);
+  });
+}
+// The cables joined to a device that was moved end on it again.
+function _dwsCableEnds(d, x){
+  (d.cables || []).forEach(c => {
+    const n = (c.pts || []).length; if(n < 4) return;
+    if(c.from === x.id){ c.pts[0] = x.x; c.pts[1] = x.y; }
+    if(c.to === x.id){ c.pts[n - 2] = x.x; c.pts[n - 1] = x.y; }
+  });
+}
+// Runs a change of the carport and takes its devices along.
+function _dwsColWith(id, near, run){
+  const E = _dwE, cp = E && E.d && (E.d.items || []).find(x => x.id === id), L = cp && cp.k === "pk_cp" ? _dwsColLinks(E.d, cp) : [];
+  const r = run();
+  const now = L.length ? (E.d.items || []).find(x => x.id === id) : null;
+  if(now){ _dwsColFollow(E.d, now, L, near); dwEdRenderContent(); }
+  return r;
+}
+if(typeof _dwDragTo === "function"){
+  const _dwsDragTo = _dwDragTo;
+  _dwDragTo = function(g, w){ const a = arguments; return _dwsColWith(g && g.hit && g.hit.t === "item" ? g.hit.id : "", false, () => _dwsDragTo.apply(this, a)); };
+}
+if(typeof _dwRotateTo === "function"){
+  const _dwsRotateTo = _dwRotateTo;
+  _dwRotateTo = function(){ const E = _dwE, a = arguments; return _dwsColWith(E && E.sel && E.sel.t === "item" ? E.sel.id : "", false, () => _dwsRotateTo.apply(this, a)); };
+}
+if(typeof window.dwSetP === "function"){
+  const _dwsSetP = window.dwSetP;
+  window.dwSetP = function(f){ const E = _dwE, a = arguments; return _dwsColWith(E && E.canEdit && E.sel && E.sel.t === "item" ? E.sel.id : "", f !== "a", () => _dwsSetP.apply(this, a)); };
+}
+if(typeof dwCbOnItemDelete === "function"){
+  const _dwsOnDelete = dwCbOnItemDelete;
+  dwCbOnItemDelete = function(d, id){ _dwsOnDelete(d, id); (d.items || []).forEach(x => { if(x.p && String(x.p.cpcol || "").indexOf(id + ":") === 0) delete x.p.cpcol; }); };
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 //  BOQ
 // ════════════════════════════════════════════════════════════════════════════
-function dwSiteBoq(it, d, add){
+// The name of a sized item: the catalogue's, or with a custom size the same kind with its own size (v342).
+function _dwsLb(S){
+  if(!S || !S.o) return "";
+  if(!S.custom) return S.o.lb || "";
+  const kind = String(S.o.lb || "").replace(/,?\s*(?:about )?(?:Ø\s*)?\d[\d.]*(?:\s*×\s*\d[\d.]*)?\s*m\b(?: opening)?/g, "").replace(/^[\s,]+/, "");
+  return `${kind}${kind ? ", " : ""}${dwMdDims(S)} mm`;
+}
+function dwSiteBoq(it, d, add0){
   const sys = DW_SYS[it.k === "lt_pole" ? "lit" : /^pk_/.test(it.k) ? "pk" : "site"].lb, p = it.p || {}, k = it.k;
+  // v342: a line is added up only with lines that say the same. The keys below name the kind of work,
+  // so a 25 × 12 m pool was counted as a second 10 × 5 m one, 3 m bays as 2.5 m ones, and a clear
+  // height, a hedge plant, a row spacing or a model was taken from the first item. No line for none.
+  const add = (key, r) => { if(r[5] > 0) add0("site|" + r[1] + "|" + r[2] + "|" + r[4], r); };
   if(k === "site_area"){
     const A = dwSiteArea(it), T = A.T;
     if(A.ty === "bnd"){ add("sbnd", ["", "Site boundary (setting out, pegs at the corners)", "", sys, "m", dwRound(A.per, 1)]); return true; }
@@ -809,17 +889,17 @@ function dwSiteBoq(it, d, add){
     if(S.o.tt === "palm" || S.o.tt === "fan") add("spalmsup", ["", "Palm support (timber props) for the first year", "", sys, "set", n]);
     return true;
   }
-  if(k === "site_shrub"){ const S = dwMdSize(it); add("sshrub|" + S.o.id, ["", `Shrub, ${S.o.lb}`, p.m || "", sys, "No.", 1]); return true; }
+  if(k === "site_shrub"){ const S = dwMdSize(it); add("sshrub|" + S.o.id, ["", `Shrub, ${_dwsLb(S)}`, p.m || "", sys, "No.", 1]); return true; }
   if(k === "site_hedge"){
     const H = dwSiteHedge(it);
     add("shedge|" + H.hk, ["", `Hedge, ${H.T.lb}${p.sp ? " (" + p.sp + ")" : ""}, ${dwRound(H.per, 1)} plants per m`, "", sys, "m", dwRound(H.len, 1)]);
     add("shedgep", ["", "Hedge plants", "", sys, "No.", H.plants]);
     return true;
   }
-  if(k === "site_planter"){ const S = dwMdSize(it); add("splant|" + S.o.id, ["", `Planter, ${S.o.lb}, with soil and drainage layer`, p.m || "", sys, "No.", 1]); return true; }
+  if(k === "site_planter"){ const S = dwMdSize(it); add("splant|" + S.o.id, ["", `Planter, ${_dwsLb(S)}, with soil and drainage layer`, p.m || "", sys, "No.", 1]); return true; }
   if(k === "site_fountain"){
     const S = dwMdSize(it), ft = S.o.ft;
-    add("sfount|" + S.o.id, ["", `Fountain, ${S.o.lb}`, p.m || "", sys, "No.", 1]);
+    add("sfount|" + S.o.id, ["", `Fountain, ${_dwsLb(S)}`, p.m || "", sys, "No.", 1]);
     add("sfpump|" + (ft === "wall" ? "s" : "b"), ["", ft === "wall" ? "Fountain pump, submersible, about 0.25 kW" : "Fountain pump with filter, about 0.75 kW", "", sys, "No.", 1]);
     if(ft !== "wall") add("sflight", ["", "Underwater LED light, 12 V, IP68", "", sys, "No.", ft === "tier" ? 4 : 8]);
     if(ft === "jet" || ft === "sq") add("sfjet", ["", "Fountain jet nozzle", "", sys, "No.", 12]);
@@ -836,7 +916,7 @@ function dwSiteBoq(it, d, add){
   if(k === "site_fence"){
     const Fn = dwSiteFence(it), T = Fn.T;
     add("sfence|" + Fn.ft + "|" + dwRound(Fn.H, 2), ["", `${T.lb}, ${dwRound(Fn.H, 2)} m high`, "", sys, "m", dwRound(Fn.len, 1)]);
-    add("sfpost|" + Fn.ft + "|" + dwRound(Fn.H, 2), ["", T.wall ? `Pier, ${T.post}, ${dwRound(Fn.H, 2)} m` : `Post, ${T.post}, ${dwRound(Fn.H + 0.6, 2)} m long (0.6 m in concrete)`, "", sys, "No.", Fn.posts]);
+    add("sfpost|" + Fn.ft + "|" + dwRound(Fn.H, 2), ["", T.wall ? `Pier, ${T.post.replace(/^pier /, "")}, ${dwRound(Fn.H, 2)} m` : `Post, ${T.post}, ${dwRound(Fn.H + 0.6, 2)} m long (0.6 m in concrete)`, "", sys, "No.", Fn.posts]);
     if(T.wall){
       add("sfblock", ["", "Concrete block 400 × 200 × 200 mm", "", sys, "No.", Fn.blocks]);
       add("sfcope", ["", "Wall coping, precast concrete", "", sys, "m", dwRound(Fn.len, 1)]);
@@ -848,7 +928,7 @@ function dwSiteBoq(it, d, add){
   }
   if(k === "site_gate"){
     const S = dwMdSize(it);
-    add("sgate|" + S.o.id, ["", S.o.lb, p.m || "", sys, "No.", 1]);
+    add("sgate|" + S.o.id, ["", _dwsLb(S), p.m || "", sys, "No.", 1]);
     if(S.o.gt === "slide"){ add("sgmotor", ["", "Sliding gate motor with photocells, safety edge and remote", "", sys, "set", 1]); add("sgtrack", ["", "Gate track (V-rail) on a concrete beam", "", sys, "m", dwRound(S.W / 1000 * 2, 1)]); }
     if(S.o.gt === "swing") add("sgsw", ["", "Swing gate operators (pair) with photocells", "", sys, "set", 1]);
     return true;
@@ -865,7 +945,7 @@ function dwSiteBoq(it, d, add){
   }
   if(k === "pk_cp"){
     const C = dwPkCp(it);
-    add("pkcp|" + C.ty + "|" + C.rf, ["", `Carport, ${DW_PK_CP[C.ty].lb}, ${DW_PK_ROOF[C.rf].toLowerCase()} roof, clear ${dwRound(C.ch, 2)} m (design by the structural engineer)`, p.m || "", sys, "bays", C.bays]);
+    add("pkcp|" + C.ty + "|" + C.rf, ["", `Carport, ${DW_PK_CP[C.ty].lb}, ${{sheet:"steel sheet roof (trapezoidal 0.5 mm)", memb:"shade membrane roof (HDPE / PVC)", solar:"solar module roof"}[C.rf]}, clear ${dwRound(C.ch, 2)} m (design by the structural engineer)`, p.m || "", sys, "bays", C.bays]);
     add("pkcpcol|" + Math.round(C.sec * 1000), ["", `Carport column, SHS ${Math.round(C.sec * 1000)} mm, with base plate and anchor bolts`, "", sys, "No.", C.cols.length]);
     add("pkcpfdn|" + C.ty, ["", `Carport footing, ${C.fdn.map(v => dwRound(v, 1)).join(" × ")} m, with a 0.3 m pedestal`, "", sys, "No.", C.cols.length]);
     add("pkcpraf", ["", "Carport rafter (main beam)", "", sys, "m", dwRound(C.nf * C.rs, 1)]);
@@ -883,7 +963,7 @@ function dwSiteBoq(it, d, add){
   }
   if(k === "lt_pole"){
     const S = dwMdSize(it), o = S.o, w = Number(p.hw) > 0 ? Number(p.hw) : o.w;
-    add("ltpole|" + o.id + "|" + w, ["", `Light pole, ${o.lb}, galvanised, with base plate`, p.m || "", sys, "No.", 1]);
+    add("ltpole|" + o.id + "|" + w, ["", `Light pole, ${_dwsLb(S)}, galvanised, with base plate`, p.m || "", sys, "No.", 1]);
     add("lthead|" + (o.mast ? "f" : "s") + "|" + w, ["", o.mast ? `LED floodlight ${w} W, IP66` : `LED street / area light ${w} W, IP66`, "", sys, "No.", o.n || 1]);
     add("ltfdn|" + Math.round(S.H / 1000), ["", `Light pole footing for ${Math.round(S.H / 1000)} m, concrete with anchor bolts`, "", sys, "No.", 1]);
     return true;
@@ -1017,6 +1097,16 @@ if(typeof dwClashes === "function"){
   };
 }
 
+// v342: the legend counts a row of trees by its trees, as the BOQ does.
+if(typeof dwLegendRows === "function"){
+  const _dwsLegend = dwLegendRows;
+  dwLegendRows = function(d){
+    const R = _dwsLegend.apply(this, arguments);
+    R.forEach(r => { if(r.t === "sym" && r.k === "site_tree") r.n = (d.items || []).reduce((n, it) => n + (it.k === "site_tree" ? dwSiteTreeRow(it).n : 0), 0); });
+    return R;
+  };
+}
+
 // ── Excel: "Site & car park" ────────────────────────────────────────────────
 if(typeof dwArchSheets === "function"){
   const _dwsSheets = dwArchSheets;
@@ -1026,13 +1116,13 @@ if(typeof dwArchSheets === "function"){
       const I = (d.items || []), rows = [];
       I.filter(it => it.k === "site_area").forEach(it => { const A = dwSiteArea(it);
         rows.push(["Ground", it.tag || "", A.T.lb, A.ty === "bnd" ? `${dwRound(A.per, 1)} m` : `${dwRound(A.len, 1)} × ${dwRound(A.wd, 1)} m = ${dwRound(A.area, 1)} m²`,
-          A.T.trees ? `${A.nTrees} × ${DW_SITE_TREE[A.tt].lb}` : A.T.rows ? `${A.nRows} rows${A.crop ? ", " + A.crop : ""}` : A.kerb ? "kerb all round" : "", DW_SITE_IRR[A.irr] || ""]); });
+          [A.T.trees ? `${A.nTrees} × ${DW_SITE_TREE[A.tt].lb}` : A.T.rows ? `${A.nRows} rows${A.crop ? ", " + A.crop : ""}` : A.kerb ? "kerb all round" : "", A.irr ? DW_SITE_IRR[A.irr].toLowerCase() : ""].filter(Boolean).join("; "), ""]); });   // v342: "No irrigation" stood in the Check column, on asphalt too
       const tc = {};
       I.filter(it => it.k === "site_tree").forEach(it => { const S = dwMdSize(it), k = S.o.tt || "olive"; tc[k] = (tc[k] || 0) + dwSiteTreeRow(it).n; });
       Object.keys(tc).forEach(k => rows.push(["Trees", "", DW_SITE_TREE[k].lb, `${tc[k]} No.`, `about ${DW_SITE_TREE[k].H} m, ${DW_SITE_TREE[k].W} m crown`, ""]));
       I.filter(it => it.k === "site_hedge").forEach(it => { const H = dwSiteHedge(it); rows.push(["Hedge", it.tag || "", H.T.lb, `${dwRound(H.len, 1)} m`, `${H.plants} plants`, ""]); });
       I.filter(it => it.k === "site_fence").forEach(it => { const F = dwSiteFence(it); rows.push(["Fence", it.tag || "", F.T.lb, `${dwRound(F.len, 1)} m × ${dwRound(F.H, 2)} m`, `${F.posts} ${F.wall ? "piers" : "posts"}${F.rz ? ", razor wire" : ""}`, ""]); });
-      I.filter(it => it.k === "site_gate" || it.k === "site_fountain" || it.k === "site_planter").forEach(it => rows.push([DW_KINDS[it.k].lb.split(" (")[0], it.tag || "", (dwMdSize(it).o || {}).lb || "", "1 No.", "", ""]));
+      I.filter(it => it.k === "site_gate" || it.k === "site_fountain" || it.k === "site_planter").forEach(it => rows.push([DW_KINDS[it.k].lb.split(" (")[0], it.tag || "", _dwsLb(dwMdSize(it)), "1 No.", "", ""]));
       I.filter(it => it.k === "site_pool").forEach(it => { const P = dwSitePool(it); rows.push(["Pool", it.tag || "", P.T.lb, `${dwRound(P.area, 1)} m²`, `${dwRound(P.vol, 1)} m³, ${dwRound(P.dp, 2)} m deep`, ""]); });
       let nb = 0;
       I.filter(it => it.k === "pk_bays").forEach(it => { const B = dwPkBays(it); nb += B.total;
@@ -1040,7 +1130,7 @@ if(typeof dwArchSheets === "function"){
       let cb = 0, kw = 0;
       I.filter(it => it.k === "pk_cp").forEach(it => { const C = dwPkCp(it); cb += C.bays; kw += C.kwp || 0;
         rows.push(["Carport", it.tag || "", `${DW_PK_CP[C.ty].lb}, ${DW_PK_ROOF[C.rf]}`, `${C.bays} bays, ${dwRound(C.roofArea, 1)} m²`, `clear ${dwRound(C.ch, 2)} m, ${C.cols.length} columns` + (C.rf === "solar" ? `, ${dwRound(C.kwp, 2)} kWp` : ""), C.ch < 2.2 ? "check" : ""]); });
-      I.filter(it => it.k === "lt_pole").forEach(it => { const o = dwMdSize(it).o; rows.push(["Light pole", it.tag || "", o.lb, `${dwMepLoadW(it)} W`, "", ""]); });
+      I.filter(it => it.k === "lt_pole").forEach(it => { rows.push(["Light pole", it.tag || "", _dwsLb(dwMdSize(it)), `${dwMepLoadW(it)} W`, "", ""]); });
       if(!rows.length) return;
       if(nb || cb) rows.push(["In all", "", "", `${nb} bays drawn, ${cb} under carports`, kw ? `${dwRound(kw, 2)} kWp on carports` : "", ""]);
       dwSiteChecks(d).forEach(c => rows.push(["Check", "", c.t, "", c.m, "check"]));
@@ -1129,7 +1219,7 @@ function _dw3sTree(K, tt, H, W, simple, seed){
   if(tt === "pine"){
     _dwsCone(K, g, 0, 0, 0, T.t / 2, T.t / 4, H * 0.92, bark);
     const n = simple ? 2 : 4;
-    for(let i = 0; i < n; i++){ const z0 = H * (0.3 + 0.17 * i), rr = r * (1 - 0.2 * i); _dwsCone(K, g, 0, 0, z0, rr, rr * 0.15, H * 0.3, i % 2 ? leaf : dwHexMix(leaf, 0.08), null, 10); }
+    for(let i = 0; i < n; i++){ const z0 = H * (0.3 + 0.17 * i), rr = r * (1 - 0.2 * i); _dwsCone(K, g, 0, 0, z0, rr, rr * 0.15, Math.min(H * 0.3, H - z0), i % 2 ? leaf : dwHexMix(leaf, 0.08), null, 10); }
     return g;
   }
   // broadleaf trees: a trunk that forks, and clumps of leaves

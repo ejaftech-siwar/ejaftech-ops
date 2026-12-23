@@ -19,6 +19,146 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v342 — 2026-12-23
+A review of the whole app, screen by screen and tool by tool, with the faults
+it found corrected and the half-finished functions completed. Built on v341.
+**No new Firestore rules** (v72 stays for material requests; v71 keeps working
+for everything else). No new module and no new APK (manifest.json and icons/
+unchanged since v335).
+
+### Why
+William asked for the whole app to be reviewed so that it is free of errors and
+gaps. Every module was read, and the app was run in a test browser for nine
+accounts (admin, HR, manager, support, supervisor, IT, employee, an Arabic
+name, client), on two phones at once, offline, and with writes refused by the
+rules. Most of what was found needs two people, a weak signal, a night shift, a
+second currency or a role other than admin to show itself.
+
+### Faults fixed — records lost or saved wrongly
+1. **Two people with the same record open**: the second Save wiped what the
+   first had just saved. A form now writes only what was changed in it (Daily
+   Log, Overtime, Travel, Leaves, devices, incidents, maintenance, clients,
+   projects, users, instructions, quotations, invoices, claims, advances,
+   risks, vehicles, evaluations, QHSE, drawings on a PC and a phone) (01 and the
+   module of each form).
+2. **Editing an earlier Overtime moved it to today's date** (03). Records
+   edited before this version may carry the wrong date; they cannot be told
+   apart by the app.
+3. "Saved ✓" was shown, and the form cleared, after a write the server had
+   refused. Every save, approval, delete and move now looks at the answer.
+4. A first start on a weak signal could write the default departments and
+   statuses over the company's own (01).
+5. Importing assets, projects or a CSV over existing records emptied the
+   fields the file did not carry (GPS, code, contract, estimated hours, SLA,
+   IP, stack) and made some devices twice (05, 13).
+6. The Backup left out material requests, counters, the report log and the
+   guide's pages, and older entries when a read had failed (07, 11, 20).
+7. An incident with several photos passed 1 MB and was refused; photos added
+   while others were still being prepared were lost or went to the wrong
+   project; two quick photos kept one (03, 05, 27).
+8. Drawings: the background plan was lost after Undo then Save; a drawing saved
+   offline and refused later was dropped; a tag typed for one device was saved
+   on the next one tapped; one tap beside a question deleted a draft (27, 28).
+9. The self-assessment of an evaluation was lost on closing the panel (26).
+   Saving the Reference Guide could lose pages, and text in Excel cells (20).
+10. Two phones could give two entries the same number; the later one is now
+    renumbered by itself (last seven days) (01).
+
+### Faults fixed — money
+1. Dinars were added to dollars as they stood: per diem and parts in the cost
+   report, variations in the contract value, overdue invoices in the alerts.
+2. "1,500,000" typed in a quotation, a variation or a part was saved as nothing.
+3. A receipt recorded on another phone was wiped by a form opened before it, and
+   a second tap recorded the payment twice (15).
+4. Cash returned by an employee was deducted twice; two claims could use the
+   same advance; correcting an advance closed by hand opened it again (16).
+5. Approved employee claims were in no project's cost. They now are (14).
+6. Printing a quotation, invoice or claim again gave it a new number (02).
+
+### Faults fixed — reports and e-mail
+1. **No e-mail left the app**: every sender stopped because the mail library,
+   which loads on first use since v312, was not loaded yet (03, 09, 10).
+2. The settings of Scheduled Reports were never saved, and leaves were always 0
+   in the summary (10).
+3. With no period chosen, reports and the Dashboard named the current month but
+   counted everything. They now say "All time" (01, 02).
+4. A project filter took the whole of an entry shared between projects. Reports,
+   hours, parts, trips and costs now count the project's share.
+5. The signature given for one client stayed on the next report. The client and
+   the warranty were empty in the Handover Dossier (12).
+6. An evening half of a night shift added an empty 0:00 line to the next day.
+   Work done between 00:00 and 03:00 was dated the day before in several lists.
+7. Word: pictures of signatures and drawings had the wrong size or were missing;
+   Excel: long texts, merged cells and sheet ranges (02, 12, 44).
+
+### Faults fixed — accounts and permissions
+1. The search and the record pages showed contract values, margins and other
+   clients' names to employees and to client accounts (01).
+2. On a shared phone the next person met the previous one's drafts and filters.
+   A deleted account stayed open until the next start.
+3. The Analytics, Assets and Maintenance switches in Users › Permissions opened
+   no tab. The IT role could not open This Device.
+4. Change Password: the button never became active (11). A mistyped admin
+   password left a half-made account (06).
+5. A Location or Department with an Arabic name only was refused (06).
+6. On a phone's very first visit the app reloaded by itself once its offline
+   copy was ready, and took away the sign-in or entry being typed (12).
+
+### Faults fixed — drawings and calculations (numbers on existing drawings change)
+1. Voltage drop follows IEC 60364-5-52 Annex G in full (45). A rack's width in
+   mm was read as its watts, and racks with two feeds were loaded wrongly (33).
+2. The vertical rise of a cable was left out unless typed; heights in mm were
+   read as metres; 50 m + 10 % was ordered as 56 m instead of 55 (45, 47, 58).
+3. Moving a pole left its cables and boxes behind; clamp diameters, the moment
+   of a wall mast (43).
+4. FM-200 could print "Infinity"; gas pipe tees and elbows were miscounted (46,
+   50). Panels on a sloping roof lay flat (54).
+5. "Custom size" turned an object into another kind of object. One already set
+   to Custom in v341 needs its size chosen once more (34).
+6. Calculators kept old device counts and read "1,500" as 1.5 (52).
+7. The site BOQ merged different items into one line (57). What if it fails?
+   left out boards fed from each other (64).
+8. DXF files with blank lines, MTEXT or Arabic layer names; mirrored and offset
+   objects; the message when the DWG reader's file is missing (35, 36, 40).
+9. A drawing of 1,500 devices redraws in less than half the time, and a drag
+   draws only what moves (28).
+
+### Half-finished functions, now complete
+- An employee's own expense claims: the form, the sending and the notices
+  existed, but no tab led there. Finance Report now shows an employee only
+  their own claims.
+- Variation Order as PDF and Word, for the client's signature.
+- A returned claim, entry or drawing says why it was returned.
+- A manager can follow material requests; the person named for the scheduled
+  reports has their card; HR and Support can open the Handover Dossier.
+- A warning when the same overtime, trip or leave is entered twice.
+- Vehicle reminders for each kind of work, by date or by odometer.
+- Cooling of a rack (fan units, open frame), an Auto phase for a one-phase
+  board, "Fix to the column" for a camera or box on a carport.
+- The signatures of a Reference Guide are kept with it.
+
+### Files
+Changed: 01 to 22, 24 to 29, 31, 33 to 36, 40 to 50, 52 to 55, 57 to 62, 64,
+sw.js, audit-package.js, tests/browser-test.mjs, README.md, CHANGELOG.md, min/.
+New: tests/checks-v342.cjs (one check for each corrected fault;
+audit-package.js runs it).
+
+### Known limits
+- Not tested on a phone, or with the real data and Firebase. Checked by the
+  audit, the browser test, and journeys in headless Chromium against a stand-in
+  for Firestore that applies the rules of v72.
+- E-mails were followed up to the sending service; their delivery was not.
+- Word and Excel files were opened with LibreOffice, not Microsoft Office. No
+  DWG made by AutoCAD was at hand.
+- "Automatic sending" of the scheduled reports needs a program on a server. The
+  switch is saved, but nothing sends until that exists; Send Summary Now works.
+- An approved claim now counts in its project's cost. The same amount typed in
+  Finance › Expenses as well is counted twice.
+- An employee can still change the hours of an entry that was approved. Leave
+  days include Friday and Saturday. Using a part does not lower its stock.
+
+---
+
 ## v341 — 2026-12-23
 Nine new ideas: an update that downloads only what changed, photos kept apart
 from the entries, colours that follow the sun, a Dashboard that opens on the

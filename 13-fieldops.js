@@ -228,6 +228,12 @@ function annoPaint(){
   const A = window._anno; if(!A) return;
   const cv = document.getElementById("annoCanvas"); if(!cv) return;
   const img = document.getElementById("annoImg");   if(!img || !img.complete) return;
+  // v342: the drawing surface takes the photo's own shape. It was always 4:3, so
+  // a photo taken upright was squeezed flat while marking it.
+  if(!cv._sized && img.naturalWidth && img.naturalHeight){
+    cv.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+    cv.style.width = `min(92vw, 720px, ${(66*img.naturalWidth/img.naturalHeight).toFixed(2)}vh)`;
+  }
   const box = cv.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio||1, 2);
   if(!cv._sized){
@@ -392,10 +398,17 @@ function partByCode(code){
 // Total material value on one entry. Falls back to the catalogue price when the
 // line does not carry its own, but a line's own price always wins so history is
 // not rewritten by a later price change.
+// v342: a quantity or price as people type it: "12,500" is twelve thousand five
+// hundred and "3,5" is three and a half. Number() read both as nothing, so the
+// price was saved as 0 and a line without a readable quantity was dropped.
+function puNum(v){
+  const s = _digitsAscii(String(v==null?"":v)).trim();
+  return num(/^\d+,\d{1,2}$/.test(s) ? s.replace(",", ".") : s);
+}
 function partsLineCost(line){
-  const unit = (line.unitCost!=null && line.unitCost!=="") ? Number(line.unitCost)
+  const unit = (line.unitCost!=null && line.unitCost!=="") ? puNum(line.unitCost)
              : Number((partByCode(line.code)||{}).unitCost||0);
-  return (Number(line.qty||0) * (isFinite(unit)?unit:0));
+  return (puNum(line.qty) * (isFinite(unit)?unit:0));
 }
 function partsEntryCost(entry){
   return ((entry&&entry.partsUsed)||[]).reduce((s,l)=>s+partsLineCost(l),0);
@@ -403,7 +416,10 @@ function partsEntryCost(entry){
 // Consumption across a project / period, aggregated per part.
 function partsConsumption(projectName, from, to){
   const _pn=String(projectName||"").trim();
-  const _src=_pn ? _rowsBy(state.daily||[], "project1", r=>[String(r.project||"").trim()], _pn) : (state.daily||[]);
+  // v342: an entry shared between projects gives each its share of the parts, as
+  // it does of the hours. Matched on the joined name, it gave them to none.
+  const _src=projectRows(state.daily||[], _pn);
+  const _k=r=>_pn ? projectRatio(r,_pn) : 1;
   const rows=_src.filter(r=>{
     if(from && (r.date||"")<from) return false;
     if(to   && (r.date||"")>to)   return false;
@@ -413,13 +429,14 @@ function partsConsumption(projectName, from, to){
   rows.forEach(r=>(r.partsUsed||[]).forEach(l=>{
     const k=String(l.code||l.name||"?").trim();
     if(!agg[k]) agg[k]={code:l.code||"", name:l.name||k, unit:l.unit||"", qty:0, cost:0};
-    agg[k].qty  += Number(l.qty||0);
-    agg[k].cost += partsLineCost(l);
+    agg[k].qty  += num(l.qty)*_k(r);
+    agg[k].cost += partsLineCost(l)*_k(r);
   }));
   const lines=Object.values(agg).sort((a,b)=>b.cost-a.cost);
   return {lines, totalCost:lines.reduce((s,l)=>s+l.cost,0), entries:rows.length};
 }
 Object.assign(window,{partsList, partByCode, partsLineCost, partsEntryCost, partsConsumption, PART_UNITS});
+
 
 // ── Catalogue admin ──
 window.partSet = function(k,v){ window._partForm[k]=v; };
@@ -440,13 +457,15 @@ window.partSave = async function(){
   const clash=(state.parts||[]).find(p=>p.id!==window._partEdit &&
       String(p.code||"").trim().toLowerCase()===code.toLowerCase());
   if(clash) return toast(`\u26a0 Code "${code}" already exists`);
-  await fbSave("parts",{
+  const prior = window._partEdit ? (state.parts||[]).find(p=>p.id===window._partEdit) : null;
+  if(!await fbSave("parts",{
+    ...(prior||{}),
     id: window._partEdit||undefined,
     code, name,
     unit: f.unit||"pcs",
-    unitCost: f.unitCost===""?0:Number(f.unitCost||0),
-    stock:    f.stock===""?null:Number(f.stock||0),
-  });
+    unitCost: puNum(f.unitCost),         // v342: "250,000" was saved as no price at all
+    stock:    String(f.stock==null?"":f.stock).trim()===""?null:puNum(f.stock),
+  })) return;                          // fbSave has said why; the form stays as typed
   const editing=!!window._partEdit;
   window._partEdit=null;
   window._partForm={code:"",name:"",unit:"pcs",unitCost:"",stock:""};
@@ -464,8 +483,7 @@ window.partDel = async function(id){
     ? `Delete "${p.name}"?\n\n${used} work entr${used>1?"ies":"y"} already recorded it. Those records keep their own description and price \u2014 only the catalogue entry goes.`
     : `Delete "${p.name}"?`;
   if(!await uiConfirm(msg)) return;
-  await fbDelete("parts", id);
-  toast("Part deleted");
+  if(await fbDelete("parts", id)) toast("Part deleted");
 };
 
 // ── Consumption lines on a work entry ──
@@ -533,8 +551,11 @@ function renderSpareParts(){
   const f=window._partForm, cat=partsList();
   const used = (code)=>(state.daily||[]).reduce((s,r)=>s+((r.partsUsed||[]).filter(l=>
       String(l.code||"").toLowerCase()===String(code||"").toLowerCase())
-      .reduce((q,l)=>q+Number(l.qty||0),0)),0);
-  return `<div class="card">
+      .reduce((q,l)=>q+puNum(l.qty),0)),0);
+  // v342: only the admin may add, price or delete a part (the rules too), so
+  // someone else with the Assets switch sees the list without the form.
+  const adm=isAdmin();
+  return `${!adm?"":`<div class="card">
     <div class="sec-hdr">\u{1F527} ${window._partEdit?"Edit part":"Add a part"}</div>
     <div class="form-grid">
       <div class="field"><label>Code <span class="req">*</span></label><input value="${escapeHtml(f.code||"")}" oninput="partSet('code',this.value)" placeholder="e.g. CBL-CAT6-305"></div>
@@ -548,7 +569,7 @@ function renderSpareParts(){
       <button class="btn btn-primary" onclick="partSave()">${window._partEdit?"Save changes":"Add part"}</button>
       ${window._partEdit?`<button class="btn btn-secondary" onclick="partEditCancel()">Cancel</button>`:""}
     </div>
-  </div>
+  </div>`}
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">Catalogue <span style="font-size:10px;color:var(--muted);font-weight:500">(${cat.length})</span></div>
     ${!cat.length?emptyState({icon:"\u{1F527}",title:"The spare-parts catalogue is empty",
@@ -564,8 +585,8 @@ function renderSpareParts(){
         </div>
         ${q?`<span style="background:#EFEBE9;color:#6D4C41;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700">used ${q}</span>`:""}
         ${low?`<span style="background:#FDECEA;color:#C62828;padding:2px 8px;border-radius:10px;font-size:10px;font-weight:700">out of stock</span>`:""}
-        <button class="btn btn-sm btn-secondary" onclick="partEditStart('${p.id}')">\u270e</button>
-        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="partDel('${p.id}')">\u00d7</button>
+        ${adm?`<button class="btn btn-sm btn-secondary" onclick="partEditStart('${p.id}')">\u270e</button>
+        <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="partDel('${p.id}')">\u00d7</button>`:""}
       </div>`;}).join("")}
   </div>`;
 }
@@ -614,26 +635,28 @@ const CSV_TARGETS = {
     label:"Assets / devices", col:"devices",
     fields:[
       {k:"deviceName",   lb:"Device name",  req:true},
-      {k:"serialNumber", lb:"Serial number", key:true},
+      {k:"serialNumber", lb:"Serial number", key:true, al:["serialno","serial","sn"]},   // v342: unmatched, every row became a second device
+      {k:"deviceCode",   lb:"Device code"},
       {k:"model",        lb:"Model"},
-      {k:"brand",        lb:"Brand"},
+      {k:"vendor",       lb:"Vendor", al:["brand","make","manufacturer"]},   // v342: the names the Assets form uses
+      {k:"ipAddress",    lb:"IP address", al:["ip"]},
       {k:"system",       lb:"System"},
       {k:"project",      lb:"Project", req:true},
       {k:"area",         lb:"Area"},
       {k:"site",         lb:"Site"},
       {k:"status",       lb:"Status"},
       {k:"installDate",  lb:"Install date", norm:"date"},
-      {k:"warrantyEnd",  lb:"Warranty end", norm:"date"},
+      {k:"warrantyExp",  lb:"Warranty end", norm:"date", al:["warrantyend","warranty","warrantyuntil"]},
     ],
   },
   parts:{
     label:"Spare parts catalogue", col:"parts",
     fields:[
-      {k:"code",     lb:"Code", req:true, key:true},
-      {k:"name",     lb:"Name", req:true},
+      {k:"code",     lb:"Code", req:true, key:true, al:["partno","partnumber","partcode","itemcode"]},
+      {k:"name",     lb:"Name", req:true, al:["partname","description","item"]},
       {k:"unit",     lb:"Unit"},
-      {k:"unitCost", lb:"Unit cost", norm:"num"},
-      {k:"stock",    lb:"Stock",     norm:"num"},
+      {k:"unitCost", lb:"Unit cost", norm:"num", al:["price","unitprice","cost"]},
+      {k:"stock",    lb:"Stock",     norm:"num", al:["qty","quantity","onhand"]},
     ],
   },
 };
@@ -642,7 +665,7 @@ window._csv = window._csv || {target:"devices", raw:"", rows:null, header:[], ma
 // Accepts 2026-07-26, 26/07/2026, 26-07-2026, 07/26/2026 is NOT assumed —
 // ambiguity is refused rather than guessed at.
 function csvNormDate(v){
-  const s=String(v==null?"":v).trim();
+  const s=_digitsAscii(v==null?"":v).trim();
   if(!s) return {ok:true, value:""};
   let m=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s);
   if(m) return {ok:true, value:`${m[1]}-${String(m[2]).padStart(2,"0")}-${String(m[3]).padStart(2,"0")}`};
@@ -656,7 +679,7 @@ function csvNormDate(v){
   return {ok:false, why:`"${s}" is not a recognised date \u2014 use YYYY-MM-DD`};
 }
 function csvNormNum(v){
-  const s=String(v==null?"":v).trim().replace(/,/g,"");
+  const s=_digitsAscii(v==null?"":v).trim().replace(/,/g,"");   // v342: Arabic digits too
   if(!s) return {ok:true, value:0};
   const n=Number(s);
   if(!isFinite(n)) return {ok:false, why:`"${v}" is not a number`};
@@ -670,7 +693,7 @@ function csvAutoMap(header, target){
   header.forEach((h,idx)=>{
     const hn=norm(h);
     if(!hn) return;
-    let hit=T.fields.find(f=>norm(f.k)===hn) || T.fields.find(f=>norm(f.lb)===hn);
+    let hit=T.fields.find(f=>norm(f.k)===hn) || T.fields.find(f=>norm(f.lb)===hn) || T.fields.find(f=>(f.al||[]).includes(hn));
     if(!hit) hit=T.fields.find(f=>hn.includes(norm(f.k)) || norm(f.lb).includes(hn));
     if(hit && !Object.values(map).includes(hit.k)) map[idx]=hit.k;
   });
@@ -695,12 +718,13 @@ function csvDryRun(){
   for(let i=1;i<C.rows.length;i++){
     const raw=C.rows[i];
     if(!raw.length || raw.every(x=>String(x).trim()==="")) continue;
-    const rec={}; const errs=[];
+    const rec={}; const errs=[], blank=[];
     mapped.forEach(([idx,fk])=>{
       const f=T.fields.find(x=>x.k===fk); if(!f) return;
       const cell=raw[+idx];
+      if(!String(cell==null?"":cell).trim()){ blank.push(fk); rec[fk]=(f.norm==="num" && fk!=="stock")?0:""; return; }   // v342: a blank stock means "not tracked", not 0
       if(f.norm==="date"){ const r=csvNormDate(cell); r.ok?rec[fk]=r.value:errs.push(`${f.lb}: ${r.why}`); }
-      else if(f.norm==="num"){ const r=csvNormNum(cell); r.ok?rec[fk]=r.value:errs.push(`${f.lb}: ${r.why}`); }
+      else if(f.norm==="num"){ const r=csvNormNum(cell); r.ok?rec[fk]=(String(cell==null?"":cell).trim()===""?"":r.value):errs.push(`${f.lb}: ${r.why}`); }
       else rec[fk]=String(cell==null?"":cell).trim();
     });
     T.fields.filter(f=>f.req).forEach(f=>{
@@ -716,7 +740,7 @@ function csvDryRun(){
       const k=String(rec[keyField.k]||"").trim().toLowerCase();
       if(k && seen.has(k)){ dupes.push({line:i+1, rec, why:`${keyField.lb} repeated in this file (line ${seen.get(k)})`}); continue; }
       if(k) seen.set(k, i+1);
-      if(k && existing.has(k)){ updates.push({line:i+1, rec, id:existing.get(k).id}); continue; }
+      if(k && existing.has(k)){ updates.push({line:i+1, rec, id:existing.get(k).id, blank}); continue; }
       // No key means no way to match this row against anything, now or later:
       // importing the same file twice would create it twice. Allowed, but said.
       if(!k) nokey.push({line:i+1, rec});
@@ -762,6 +786,13 @@ window.csvClear = function(){
   render();
 };
 
+// v342: a new record starts with every field its own form would give it.
+function csvNewRecord(target, rec){
+  const base = target==="parts" ? {unit:"pcs", unitCost:0, stock:null} : {...(typeof blankDevice==="function" ? blankDevice() : {}), createdAt:new Date().toISOString()};
+  const o = {...base};
+  Object.keys(rec).forEach(k=>{ if(rec[k]!=="" || !(k in base)) o[k]=rec[k]; });
+  return o;
+}
 window.csvCommit = async function(){
   if(!isAdmin()) return toast("Admin only");
   const C=window._csv, T=CSV_TARGETS[C.target];
@@ -774,10 +805,14 @@ window.csvCommit = async function(){
   let created=0, updated=0, failed=0;
   try{
     for(const r of dry.ok){
-      try{ if(await fbSave(T.col, {...r.rec})) created++; else failed++; }catch(e){ failed++; }   // v339: fbSave returns nothing on failure
+      try{ if(await fbSave(T.col, csvNewRecord(C.target, r.rec))) created++; else failed++; }catch(e){ failed++; }   // v339: fbSave returns nothing on failure
     }
     for(const r of dry.updates){
-      try{ if(await fbSave(T.col, {...r.rec, id:r.id})) updated++; else failed++; }catch(e){ failed++; }
+      // v342: the stored record with the file's filled cells on top. It used to be
+      // replaced by the file's columns alone, losing its IP, code, stack, system…
+      const cur=(state[T.col]||[]).find(x=>x.id===r.id)||{}, chg={};
+      Object.keys(r.rec).forEach(k=>{ if(!r.blank.includes(k)) chg[k]=r.rec[k]; });
+      try{ if(await fbSave(T.col, {...cur, ...chg, id:r.id})) updated++; else failed++; }catch(e){ failed++; }
     }
   } finally {
     C.busy=false;
@@ -837,7 +872,7 @@ function renderCsvImport(){
           <div style="font-size:10px;color:var(--muted)">${l}</div></div>`).join("")}
     </div>
     ${dry.nokey.length?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">\u26a0 ${dry.nokey.length} row(s) carry no ${escapeHtml((T.fields.find(f=>f.key)||{}).lb||"key")}. They will be created, but nothing can match them later \u2014 importing this file again would duplicate them.</div>`:""}
-    ${dry.updates.length?`<div style="background:#E3F2FD;border:1px solid #90CAF9;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#0D47A1;line-height:1.6">\u2139 ${dry.updates.length} row(s) match an existing record on its key and will be <strong>overwritten</strong>, not duplicated.</div>`:""}
+    ${dry.updates.length?`<div style="background:#E3F2FD;border:1px solid #90CAF9;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#0D47A1;line-height:1.6">\u2139 ${dry.updates.length} row(s) match an existing record on its key and will be <strong>updated</strong>, not duplicated. A blank cell keeps what is stored.</div>`:""}
     ${dry.bad.length?`<div style="margin-top:10px">
       <div style="font-size:11px;font-weight:700;color:#C62828;margin-bottom:5px">Rows that will be skipped</div>
       ${dry.bad.slice(0,12).map(b=>`<div style="font-size:11px;padding:5px 8px;background:#FDECEA;border-radius:6px;margin-bottom:4px;line-height:1.5">
@@ -892,7 +927,7 @@ window.dspSetWeekStart = function(v){
   const cur = docs.find(x=>x.id==="dispatch");
   if(cur) cur.weekStartsOn=Number(v); else docs.push({id:"dispatch", weekStartsOn:Number(v)});
   Promise.resolve(fbSave("settings",{...d, id:"dispatch", weekStartsOn:Number(v),
-    people:(d.people||[]).slice()})).catch(()=>toast("\u26a0 Could not save"));
+    people:(d.people||[]).slice()}));
   window._dsp.weekStart = dspWeekBegin(window._dsp.weekStart || _dspLocalToday());
   render();
 };
@@ -969,8 +1004,8 @@ function _dspPersist(list){
   const docs = state.settingsDocs || (state.settingsDocs=[]);
   const d = docs.find(x=>x.id==="dispatch");
   if(d) d.people = list.slice(); else docs.push({id:"dispatch", people:list.slice()});
-  Promise.resolve(fbSave("settings",{id:"dispatch", people:list.slice()}))
-    .catch(()=>toast("⚠ Could not save the selection"));
+  // v342: with the rest of the record \u2014 choosing people put a Monday week back to Sunday
+  Promise.resolve(fbSave("settings",{...((state.settingsDocs||[]).find(x=>x.id==="dispatch")||{}), id:"dispatch", people:list.slice()}));
 }
 window.dspToggleTracked = function(name, el){
   if(!isAdmin()) return toast("Admin only");
@@ -1007,6 +1042,7 @@ window.dspPickerToggle = function(){
 function dspLoad(){
   const days=dspWeek(), proj=(window._dsp.project||"").trim();
   const okProj=(p)=>!proj || String(p||"").trim()===proj;
+  const okRow =(r)=>!proj || hasProject(r, proj);      // v342: an entry shared between projects is on each one's board
   const cells={};   // "name|date" -> {logged:[], tasks:[], leave:[]}
   const touch=(who,day)=>{
     const k=who+"|"+day;
@@ -1026,7 +1062,7 @@ function dspLoad(){
   const rows   = (typeof apprFilter==="function")  ? apprFilter(scoped) : scoped;
   let hiddenByPeriod = 0;
   rows.forEach(r=>{
-    if(!days.includes(r.date) || !okProj(r.project)) return;
+    if(!days.includes(r.date) || !okRow(r)) return;
     const who=(r.employee||"").trim(); if(!who) return;
     if(typeof inActivePeriod==="function" && !inActivePeriod(r.date)) hiddenByPeriod++;
     touch(who,r.date).logged.push(r);
@@ -1034,11 +1070,18 @@ function dspLoad(){
   // How many records the approval gate removed from this week, so the figure is
   // explainable rather than mysterious.
   const pendingThisWeek = (scoped||[]).filter(r=>
-      days.includes(r.date) && okProj(r.project) && !rows.includes(r)).length;
+      days.includes(r.date) && okRow(r) && !rows.includes(r)).length;
+  // v342: a task has no due date and names its person in assignedTo. The board
+  // read t.due and t.assignee, which no task ever had, so none was ever shown.
+  // It now stands on the day it was given, until it is done.
   (state.tasks||[]).forEach(t=>{
-    const day=String(t.due||"").slice(0,10);
-    if(!days.includes(day) || !okProj(t.project)) return;
-    const who=(t.assignee||"").trim(); if(!who) return;
+    if((typeof taskStatusOf==="function" ? taskStatusOf(t) : t.status)==="done") return;
+    const at=new Date(t.createdAt||""), p2=x=>String(x).padStart(2,"0");
+    if(isNaN(at)) return;
+    const day=`${at.getFullYear()}-${p2(at.getMonth()+1)}-${p2(at.getDate())}`;
+    const rq=(proj && t.requestId) ? (state.clientRequests||[]).find(r=>r.id===t.requestId) : null;
+    if(!days.includes(day) || !okProj(rq && rq.project)) return;
+    const who=(t.assignedTo||"").trim(); if(!who) return;
     touch(who,day).tasks.push(t);
   });
   (state.leaves||[]).forEach(l=>{
@@ -1151,7 +1194,7 @@ function renderDispatch(){
     </table></div>`}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:9px;font-size:10px;color:var(--muted)">
       <span><span style="display:inline-block;width:10px;height:10px;background:#E8F5E9;border:1px solid var(--line)"></span> hours logged</span>
-      <span><span style="display:inline-block;width:10px;height:10px;background:#FFF8E1;border:1px solid var(--line)"></span> task due</span>
+      <span><span style="display:inline-block;width:10px;height:10px;background:#FFF8E1;border:1px solid var(--line)"></span> open task given that day</span>
       <span><span style="display:inline-block;width:10px;height:10px;background:#ECEFF1;border:1px solid var(--line)"></span> on leave</span>
     </div>
   </div>
@@ -1170,9 +1213,9 @@ function renderDispatch(){
           ${(r.gpsLat!=null||r.gpsDenied)?`<br>${geoBadge(r)}`:""}
           ${(r.partsUsed&&r.partsUsed.length)?`<br><span style="font-size:10px;color:#6D4C41">\u{1F527} ${r.partsUsed.length} part(s) \u00b7 ${fmtMoney(partsEntryCost(r))}</span>`:""}
         </div>`).join("")}`:""}
-      ${c.tasks.length?`<div style="font-weight:700;font-size:11px;color:#8F6E22;margin-top:10px">Tasks due</div>
+      ${c.tasks.length?`<div style="font-weight:700;font-size:11px;color:#8F6E22;margin-top:10px">Open tasks given that day</div>
         ${c.tasks.map(t=>`<div style="font-size:11px;padding:5px 0;border-bottom:1px solid var(--line)">
-          ${escapeHtml(t.title||"\u2014")} <span style="color:var(--muted)">\u00b7 ${escapeHtml(t.status||"")}</span></div>`).join("")}`:""}
+          ${escapeHtml(t.title||"\u2014")} <span style="color:var(--muted)">\u00b7 ${escapeHtml(((typeof TASK_FLOW!=="undefined"&&TASK_FLOW.find(x=>x.v===taskStatusOf(t)))||{lb:t.status||""}).lb)}</span></div>`).join("")}`:""}
       ${(!c.logged.length&&!c.tasks.length&&!c.leave.length)?`<div class="empty">Nothing scheduled or logged.</div>`:""}
     </div>`;})():""}`;
 }

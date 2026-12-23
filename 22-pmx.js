@@ -193,7 +193,7 @@ window.pmxRow = function(i, list, j, k, v){
   s[list][j][k] = v;
   _pmxDirty();
   if(list === "equip" && (k === "qty" || k === "ok" || k === "faulty")){
-    const t = document.getElementById("pmxt_" + s.id);
+    const t = document.getElementById("pmxq_" + s.id);      // v342: "pmxt_" is the system's own title, which became "Totals — …"
     if(t) t.innerHTML = _pmxEqTotHTML(s);
   }
 };
@@ -450,7 +450,7 @@ function _pmxEquipHTML(s, i){
       </div>
       <input value="${escapeHtml(r.remark || "")}" placeholder="Remarks" oninput="pmxRow(${i},'equip',${j},'remark',this.value)">
     </div>`).join("")
-    + (s.equip.length ? `<div class="pmx-tot" id="pmxt_${escapeHtml(s.id)}">${_pmxEqTotHTML(s)}</div>` : "")
+    + (s.equip.length ? `<div class="pmx-tot" id="pmxq_${escapeHtml(s.id)}">${_pmxEqTotHTML(s)}</div>` : "")
     + `<button type="button" class="btn btn-sm btn-secondary" onclick="pmxAddRow(${i},'equip')">+ Add item</button>`;
 }
 function _pmxChecksHTML(s, i){
@@ -542,6 +542,14 @@ function _pmxSystemCard(s, i, n){
   </div>`;
 }
 
+// v342: whether a system goes into the document — asked here by the list below
+// and by the printer. A system with no name and only photographs was listed as
+// included, and left out with its photographs.
+function _pmxPrints(s){
+  const f = rptFilled;
+  return f(s.name) || f(s.desc) || s.issues.some(x => f(x.d)) || s.recs.some(x => f(x.d)) || s.checks.some(x => f(x.d))
+    || s.equip.some(x => f(x.item)) || s.extra.some(x => f(x.body)) || (window._pmxPhotos || []).some(p => p.sys === s.id);
+}
 // Same tests the printer applies, so this list and the document agree.
 function pmxWillPrint(){
   _pmxNorm();
@@ -561,7 +569,7 @@ function pmxWillPrint(){
     const ne = s.equip.filter(x => f(x.item)).length; if(ne) parts.push(`${ne} equipment line${ne === 1 ? "" : "s"}`);
     const nx = s.extra.filter(x => f(x.body)).length; if(nx) parts.push(`${nx} extra section${nx === 1 ? "" : "s"}`);
     const np = (window._pmxPhotos || []).filter(p => p.sys === s.id).length; if(np) parts.push(`${np} photo${np === 1 ? "" : "s"}`);
-    out.push({n:`${i + 1}. ${s.name || "Untitled system"}`, on:true, sub:parts.join(" · ") || "name and status only"});
+    out.push({n:`${i + 1}. ${s.name || "Untitled system"}`, on:_pmxPrints(s), sub:parts.join(" · ") || (_pmxPrints(s) ? "name and status only" : ""), why:"nothing written"});
   });
   out.push({n:"Action Register", on:!P.noRegister && (openIss + recs) > 0,
     why:P.noRegister ? "switched off below" : "no open issues or recommendations"});
@@ -726,8 +734,7 @@ window.generatePmxReport = async function(){
   _pmxNorm();
   const P = window._pmx, f = rptFilled;
   if(!(f(P.client) || f(P.project))) return toast("⚠ Enter at least the client or project");
-  const S = window._pmxSystems.filter(s => f(s.name) || f(s.desc) || s.issues.some(x => f(x.d)) || s.recs.some(x => f(x.d))
-    || s.checks.some(x => f(x.d)) || s.equip.some(x => f(x.item)) || s.extra.some(x => f(x.body)));
+  const S = window._pmxSystems.filter(_pmxPrints);
   if(!S.length) return toast("⚠ Add at least one system to the report");
 
   const esc = v => escapeHtml(String(v == null ? "" : v));
@@ -794,10 +801,10 @@ window.generatePmxReport = async function(){
       <div class="kc krd"><div class="kl">Out of service</div><div class="kv">${cnt("Out of service")}</div><div class="ks">systems down</div></div>
       <div class="kc kp"><div class="kl">Open issues</div><div class="kv">${openIss}</div><div class="ks">${allRec} recommendation${allRec === 1 ? "" : "s"}</div></div>
     </div>` + rptGrid(["No.", "System", "Location", "Status", "Checks", "Issues", "Recommendations"], S.map((s, i) => {
-      const nc = s.checks.filter(x => f(x.d)), fails = nc.filter(x => x.s === "Fail").length, passes = nc.filter(x => x.s === "Pass").length;
+      const nc = s.checks.filter(x => f(x.d)), fails = nc.filter(x => x.s === "Fail").length, passes = nc.filter(x => x.s === "Pass").length, app = fails + passes;
       const ni = s.issues.filter(x => f(x.d)).length, oi = _pmxOpenIssues(s).length, nr = s.recs.filter(x => f(x.d)).length;
       return [String(i + 1).padStart(2, "0"), nameOf(s, i), s.location, cchip(s.status || "Operational", PMX_STATUS),
-        nc.length ? {html:`<span style="color:${fails ? "#C62828" : "#2E7D32"};font-weight:700">${passes}/${nc.length} passed</span>`, toString:() => "x"} : "",
+        app ? {html:`<span style="color:${fails ? "#C62828" : "#2E7D32"};font-weight:700">${passes}/${app} passed</span>`, toString:() => "x"} : "",
         ni ? {html:oi ? `<span style="color:#C62828;font-weight:700">${oi} open</span> of ${ni}` : `${ni} — all fixed`, toString:() => "x"} : "",
         nr ? String(nr) : ""];
     }), "#03308B");
@@ -827,7 +834,9 @@ window.generatePmxReport = async function(){
 
     const ck = s.checks.filter(x => f(x.d));
     if(ck.length){
-      const fails = ck.filter(x => x.s === "Fail").length;
+      const fails = ck.filter(x => x.s === "Fail").length, na = ck.filter(x => x.s !== "Fail" && x.s !== "Pass").length;
+      // v342: an item marked N/A did not pass; "All 5 items passed" counted it
+      const passed = na === ck.length ? "No item of this checklist applies" : na ? `${ck.length - na} item${ck.length - na === 1 ? "" : "s"} passed ✓ · ${na} not applicable` : `All ${ck.length} items passed ✓`;
       const res = v => ({Pass:["#E8F5E9", "#2E7D32", "PASS"], Fail:["#FDECEA", "#C62828", "FAIL"]}[v] || ["#ECEFF1", "#5B6C86", "N/A"]);
       body += sub("Inspection Checklist") + rptGrid(["No.", "Check", "Result", "Remarks"], ck.map((c, j) => {
         const r = res(c.s);
@@ -835,7 +844,7 @@ window.generatePmxReport = async function(){
           {html:`<span style="display:inline-block;background:${r[0]};color:${r[1]};font-weight:700;padding:1px 8px;border-radius:6px;font-size:8.5pt">${r[2]}</span>`, toString:() => r[2]},
           c.r];
       }), "#1B3A6B")
-        + `<div style="font-size:9.5pt;font-weight:700;color:${fails ? "#C62828" : "#2E7D32"};margin:2px 0 4px">${fails ? `${fails} of ${ck.length} items failed — corrective action required` : `All ${ck.length} items passed ✓`}</div>`
+        + `<div style="font-size:9.5pt;font-weight:700;color:${fails ? "#C62828" : "#2E7D32"};margin:2px 0 4px">${fails ? `${fails} of ${ck.length} items failed — corrective action required` : passed}</div>`
         + (!P.noStd && _pmxStdRef(s.type) ? `<div style="font-size:8pt;color:#666;font-style:italic;margin-bottom:6px">Reference standards: ${esc(_pmxStdRef(s.type))}</div>` : "");
     }
 

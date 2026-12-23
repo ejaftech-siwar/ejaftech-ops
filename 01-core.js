@@ -618,7 +618,7 @@ function _wiFinish(it){
     if(s!==prev){ tl.push({date:r.date,status:s,by:r.employee||"",entryNo:r.entryNo||null}); prev=s; }
     for(const m of wiMovesOf(r)){                       // board moves sit after the visit they follow
       const ms=String(m.to);
-      if(ms!==prev){ tl.push({date:String(m.at||"").slice(0,10)||r.date,status:ms,by:m.by||"",entryNo:null,manual:true}); prev=ms; }
+      if(ms!==prev){ tl.push({date:(_slaTs(m.at)!==null?today(new Date(m.at)):"")||r.date,status:ms,by:m.by||"",entryNo:null,manual:true}); prev=ms; }
     }
   }
   it.timeline=tl;
@@ -826,13 +826,14 @@ function uiConfirm(message, opts){
   const parts = txt.split(/\n\n+/);
   const isDel = verb === "delete" || (!verb && /\bdelete/i.test(txt));
   const title = o.title || (parts.length>1 ? parts[0] : (danger && isDel ? "Confirm deletion" : "Please confirm"));
-  const body  = (parts.length>1 ? parts.slice(1).join("<br><br>") : txt).replace(/\n/g,"<br>");
+  // v342: with a title of its own the first paragraph stays in the text (it was dropped: who saved, and when)
+  const body  = (parts.length>1 && (!o.title || parts[0]===o.title) ? parts.slice(1).join("<br><br>") : parts.join("<br><br>")).replace(/\n/g,"<br>");
   const okAuto = danger
     ? (verb === "move" && /recycle bin/i.test(txt) ? "Move to bin" : verb ? _UI_VERBS[verb]
        : (/delete|remove|purge|discard|recycle bin/i.test(txt) ? "Delete" : "Continue"))
     : (_UI_SAFE.has(verb) ? _UI_VERBS[verb] : "Confirm");
   return _uiSheet({ title, message: escapeHtml(body).replace(/&lt;br&gt;/g,"<br>"),
-    okText: o.okText || okAuto, cancelText:"Cancel", danger });
+    okText: o.okText || okAuto, cancelText: o.cancelText || "Cancel", danger });   // v342: the caller's own word for "no"
 }
 function uiPrompt(message, defaultValue, opts){
   const o = opts || {};
@@ -935,7 +936,7 @@ function noteSyncState(key, hasPending){
   window._syncPending = Object.values(window._syncFlags).filter(Boolean).length;
   if(before>0 && window._syncPending===0){
     window._syncLastOk = new Date();
-    if(!isOffline()) toast("☁️ All changes synced");
+    if(!isOffline() && !_justFailed(4000)) toast("☁️ All changes synced");   // v342: not over the message that one was refused
   }
   paintSyncPill();
 }
@@ -1090,8 +1091,13 @@ async function setApproval(id, next, note){
   if(!r) return false;
   if(!canApprove(r)){ toast("You cannot review your own entries"); return false; }
   const by=(state.profile&&(state.profile.name||state.profile.employeeName))||"";
-  await fbSave("daily",{...r, approval:next, approvalNote:note||"",
-    approvalBy:by, approvalAt:new Date().toISOString()});
+  // v342: only the review fields are written (a whole-record write put back what
+  // the employee had corrected meanwhile), and a refused write is not "approved".
+  const patch={approval:next, approvalNote:note||"", approvalBy:by, approvalAt:new Date().toISOString()};
+  try{
+    const {db, doc, updateDoc} = window.__fb;
+    window._lastWriteLocalOnly = (await _ackWrite(updateDoc(doc(db,"daily",id), patch))) === "local";
+  }catch(e){ console.error(e); toast("⚠ Not saved: "+((e&&e.message)||e)); return false; }
   return true;
 }
 window.approveEntry = async function(id){
@@ -1214,7 +1220,7 @@ window.approveAllFor = async function(emp){
 window.toggleApprEnforce = async function(on){
   if(!isAdmin()) return toast("Admin only");
   const d=(state.settingsDocs||[]).find(x=>x.id==="approval")||{};
-  await fbSave("settings",{...d, id:"approval", enforce:!!on});
+  if(!(await fbSave("settings",{...d, id:"approval", enforce:!!on}))) return render();   // v342: fbSave has said why
   toast(on ? "🔒 Reports now count approved entries only" : "🔓 Reports count all entries again");
   render();
 };
@@ -1360,7 +1366,20 @@ window._lastKnownDay = window._lastKnownDay || today();
 setInterval(_checkDayRollover, 60000);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) _checkDayRollover(); });
 window.addEventListener('focus', ()=>_checkDayRollover());
-const fmtDate=(d)=>d?new Date(d).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"2-digit"}):"—";
+// v342: a plain date ("2026-12-23") is that day everywhere. new Date() reads it
+// as midnight in Greenwich, so on a phone set to a zone west of it every date in
+// the app, and the weekday of a rest day, showed the day before.
+const _dayOf=(d)=>(typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) ? new Date(d+"T00:00:00") : new Date(d);
+const fmtDate=(d)=>d?_dayOf(d).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"2-digit"}):"—";
+// v342: the working day a stored moment belongs to. Moments are kept in UTC, and
+// cutting their text gave the day before for anything done between 00:00 and
+// 03:00 in Iraq. A plain date passes through as it is.
+function tsDay(v){
+  const s = String(v==null?"":v);
+  if(!/^\d{4}-\d{2}-\d{2}T/.test(s)) return s.slice(0,10);
+  const t = new Date(s); return isNaN(t) ? s.slice(0,10) : today(t);
+}
+window.tsDay = tsDay;
 const fmtMoney=(n)=>n==null||n===""?"—":Math.round(Number(n)||0).toLocaleString();
 const fmtHM=(hrs)=>{
   if(!hrs||isNaN(hrs))return "0:00";
@@ -1452,6 +1471,10 @@ function daySegments(r, field){
   // before. A typed duration with no times must not silently move.
   if(s == null || e == null || !(total > 0)) return [{date, hours:total, part:false}];
   if(e > s) return [{date, hours:total, part:false}];
+  // v342: ending at 00:00 is all one day. The evening half of every night shift
+  // is stored that way, and it put an extra "0:00" line on the next day, so a
+  // report for January opened with an empty entry from 31 December.
+  if(e === 0) return [{date, hours:total, part:false}];
   const first  = (_MIN_DAY - s)/60;          // start \u2192 midnight
   const second = e/60;                       // midnight \u2192 end
   // The two parts are scaled to the STORED figure, so they always add up to
@@ -1760,6 +1783,28 @@ function projectRatio(r, name){
 function projectShare(r, name, field){
   return (Number(r && r[field]) || 0) * projectRatio(r, name);
 }
+// v342: the part of a shared entry that belongs to one project — a copy with
+// that project's share of the hours, days and per diem, dated and timed as the
+// entry is (like trimToRange, the id still reaches the real record). A report
+// narrowed to one project used to take the WHOLE of a shared trip, so its days
+// and per diem were counted in full under each project, while "Charged to" in
+// the same report divided them.
+function projectPart(r, name){
+  const want = String(name||"").trim();
+  if(!r || !want || projectList(r).length < 2) return r;
+  const k = projectRatio(r, want);
+  const p = Object.assign({}, r, {project:want, projects:[want], projectAlloc:{},
+    projectCode:recCodeOf(r, want), projectCodes:{}, _projPart:k});
+  ["duration","hours","days","perDiem"].forEach(f => { if(Number(r[f]) > 0) p[f] = +(Number(r[f]) * k).toFixed(4); });
+  return p;
+}
+// v342: the names a project filter can offer: each project by itself, never the
+// joined "A, B" of a shared entry, which matched nothing.
+function projectNamesIn(){
+  const s = new Set();
+  Array.from(arguments).forEach(rows => (rows||[]).forEach(r => projectList(r).forEach(p => s.add(p))));
+  return [...s].sort();
+}
 // Write the list and the readable joined copy together, and keep only
 // allocations for projects still on the list.
 function setProjects(obj, list){
@@ -1995,9 +2040,9 @@ function openStatusFor(finalStatus){
 Object.assign(window,{dailyPieces, openStatusFor});
 
 Object.assign(window,{allocNum, projectList, hasProject, projectRatio, projectShare, setProjects, projectAllocError,
-  projDeptsText, projectTimeSlices, _min2hm});
+  projDeptsText, projectTimeSlices, _min2hm, projectPart, projectNamesIn});
 
-const dayName=(d)=>d?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][new Date(d).getDay()]:"";
+const dayName=(d)=>d?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][_dayOf(d).getDay()]:"";
 
 // ═══ v285 · WORK CALENDAR — weekends, holidays and overtime by day ════════
 // Overtime is paid differently on a working day, on the weekly rest days and
@@ -2140,7 +2185,7 @@ function otDayTag(date, emp){
 function otEntitlementError(f){
   if(!f || !f.employee || !f.date) return "";
   const days = [f.date];
-  try{ if(isOvernight(f)) days.push(_dateAdd(f.date, 1)); }catch(e){}
+  try{ if(isOvernight(f) && _hm2min(f.end)>0) days.push(_dateAdd(f.date, 1)); }catch(e){}   // v342: ending at 00:00 leaves nothing on the next day
   for(const d of days){
     const t = dayTypeOf(d, f.employee);
     if(!otEntitled(f.employee, t.type)){
@@ -2192,7 +2237,6 @@ function empChangeRows(emps){
   const grp = () => G || (G = {
     D:rowsByEmployee(apprFilter(applyReportFilters(state.daily))), O:rowsByEmployee(applyReportFilters(state.overtime)),
     T:rowsByEmployee(applyReportFilters(state.travel)), L:rowsByEmployee(applyReportFilters(state.leaves, "from"))});
-  const depts = new Set((typeof deptNames === "function") ? deptNames() : []);
   (emps || []).forEach(e => {
     const segs = empTypeSegments(e);
     if(segs.some((x, i) => i > 0 && inP(x.from))){
@@ -2203,8 +2247,8 @@ function empChangeRows(emps){
         const sum = (rows, f) => rows.filter(r => inSeg(r.date)).reduce((a, r) => a + (Number(r[f]) || 0), 0);
         out.parts.push({employee:e, type:x.type,
           from:(x.from && (!pf || x.from > pf)) ? x.from : pf, to:(x.to && (!pt || x.to < pt)) ? x.to : pt,
-          // hours as the Staff Work Summary counts them: entries in a department
-          hours:D.filter(r => depts.has(r.dept) && inSeg(r.date)).reduce((a, r) => a + (Number(r.duration) || 0), 0),
+          // hours as the Staff Work Summary counts them (v342: with or without a department)
+          hours:D.filter(r => inSeg(r.date)).reduce((a, r) => a + (Number(r.duration) || 0), 0),
           ot:sum(O, "hours"), tDays:sum(T, "days"), pd:sum(T, "perDiem"),
           lvDays:L.filter(r => inSeg(r.from)).reduce((a, r) => a + _leaveDaysOf(r), 0)});
       });
@@ -2928,11 +2972,15 @@ window.toggleMoreSheet=function(force){
   }catch(e){}
 };
 
+function _justFailed(ms){ return Date.now() - (window._saveFailAt || 0) < ms; }
 function toast(msg, ms){
   const t=$("toast");
   if(!t)return;
   const s=String(msg||"");
   const type=/error|failed|denied|✗/i.test(s)?"err":(/⚠|required|invalid|already|only|missing/i.test(s)?"warn":(/✓|saved|added|updated|sent|ready|deleted|downloaded/i.test(s)?"ok":"info"));
+  // v342: a save that was just refused has said so; the "Saved ✓" of a screen
+  // that did not look at the answer must not cover it a moment later.
+  if(type==="ok" && _justFailed(1200)) return;
   t.setAttribute("data-type",type);
   if(type==="ok"){ try{ navigator.vibrate && navigator.vibrate(14); }catch(e){} }
   t.textContent=s;t.classList.add("show");
@@ -3025,9 +3073,12 @@ function linkedClientLabel(c){
 }
 function getMyClientRecord(){
   if(!isClient()) return null;
+  // v342: an empty e-mail is no match. An account whose profile carries none was
+  // given the first client that has no sign-in linked, and saw that company's work.
+  const em = (state.profile?.email||"").toLowerCase(), uid = state.profile?.uid || "";
   return (state.clients||[]).find(c => 
-    (c.linkedUserEmail||"").toLowerCase() === (state.profile?.email||"").toLowerCase() ||
-    c.linkedUserUid === state.profile?.uid
+    (em && (c.linkedUserEmail||"").toLowerCase() === em) ||
+    (uid && c.linkedUserUid === uid)
   ) || null;
 }
 // Projects visible to the current client
@@ -3301,14 +3352,16 @@ function applyEmployeeFilter(rows){
 // dateField defaults to "date" (use "from" for leaves).
 // Project/location filters are skipped for records that don't carry those fields
 // (e.g. leaves have no project/location), so they don't vanish unexpectedly.
-function applyReportFilters(rows, dateField="date"){
-  let out = filterByPeriod(rows, dateField);          // 1. date range
+// v342: allDates leaves the date range out — the Dashboard compares the period
+// with the one before it, which must pass the very same other filters.
+function applyReportFilters(rows, dateField="date", allDates){
+  let out = allDates ? (rows||[]) : filterByPeriod(rows, dateField);          // 1. date range
   const sel = state.globalEmployeeFilter || [];
   if(sel.length > 0) out = out.filter(r => sel.includes(r.employee)); // 2. employee
   const pf = state.globalProjectFilter || "";
   // The joined string "A, B" would never equal "A", so a shared entry would
   // vanish from both projects' reports. Match against the list instead.
-  if(pf) out = out.filter(r => !("project" in r || "projects" in r) || hasProject(r, pf)); // 3. project
+  if(pf) out = out.filter(r => !("project" in r || "projects" in r) || hasProject(r, pf)).map(r => projectPart(r, pf)); // 3. project (v342: its share of a shared entry)
   const lf = state.globalLocationFilter || "";
   // A day split across three sites must appear under EACH of them, so the
   // match is against the list rather than the joined string. This is the one
@@ -3397,8 +3450,8 @@ function renderEmployeeFilterUI(label){
   const statusF = state.globalTaskStatusFilter || "";
   const categoryF = state.globalCategoryFilter || "";
   const subcatF = state.globalSubcategoryFilter || "";
-  const allProjects = [...new Set([...state.daily,...state.overtime,...state.travel].map(r=>r.project).filter(Boolean))].sort();
-  const allLocations = [...new Set([...state.daily,...state.overtime,...state.travel].map(r=>r.location).filter(Boolean))].sort();
+  const allProjects = projectNamesIn(state.daily, state.overtime, state.travel);   // v342: one by one, also for shared entries
+  const allLocations = [...new Set([...state.daily,...state.overtime,...state.travel].flatMap(r=>placeList(r,"location")))].sort();
   const allBranches = (state.branches||[]).map(b=>b.name).filter(Boolean).sort();
   const allEmpDepts = state.departments.map(d=>d.name).filter(Boolean).sort();
   const allTaskDepts = state.departments.map(d=>d.name).filter(Boolean).sort();
@@ -3732,7 +3785,7 @@ function _shareGone(){
 }
 function renderShareView(d){
   const P=d.projects||[];
-  const fmtD=(x)=>x?new Date(x).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"—";
+  const fmtD=(x)=>x?_dayOf(x).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"—";
   const stC={};["Open","#C62828","In Progress","#E65100","new","#C62828","done","#2E7D32","Resolved","#2E7D32","Closed","#5B6C86"].forEach((v,i,a)=>{if(i%2===0)stC[v]=a[i+1];});
   renderRoot(`
   <div style="min-height:100vh;background:linear-gradient(160deg,#0E1E3C 0%,#1B3A6B 100%);padding:0 0 40px">
@@ -3925,13 +3978,19 @@ function _myLeftOn(){
   return p.employeeName ? empLeftOn(p.employeeName) : "";
 }
 function accessEnded(){ const l = _myLeftOn(); return !!l && today() > l; }
-function renderAccessEnded(){
-  const d = _accessEndedInfo && _accessEndedInfo.date;
-  // The bottom bar, the + button and its sheet, the More sheet, the alerts
-  // panel, the Undo bar and any toast live outside #root: take them away too.
-  try{ const bn = document.getElementById("bottomNav"); if(bn) bn.style.display = "none"; document.body.classList.remove("has-bnav", "fab-open"); }catch(e){}
+// The bottom bar, the + button and its sheet, the More sheet, the alerts
+// panel, the Undo bar and any toast live outside #root: a screen shown to
+// someone who is not (or no longer) in the app takes them away too. v342: the
+// sign-in, "Signed Out", "Active on Another Device" and "Not Configured"
+// screens as well — the bar stayed under them and every tap on it failed.
+function _outsideOff(){
+  try{ const bn = document.getElementById("bottomNav"); if(bn) bn.style.display = "none"; document.body.classList.remove("has-bnav", "fab-open", "has-savebar", "has-formbar"); }catch(e){}
   try{ ["fab", "fabSheet", "moreSheet", "moreScrim", "alertsPanel"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
   try{ if(typeof hideUndoBar === "function") hideUndoBar(); const t = document.getElementById("toast"); if(t) t.classList.remove("show"); }catch(e){}
+}
+function renderAccessEnded(){
+  const d = _accessEndedInfo && _accessEndedInfo.date;
+  _outsideOff();
   renderRoot(`<div class="login-bg"><div class="login-card" style="text-align:center">
     <div style="font-size:34px">\u{1F6AA}</div>
     <h2 style="margin-top:10px">Access ended</h2>
@@ -3939,7 +3998,7 @@ function renderAccessEnded(){
     <button class="login-btn" onclick="window._accessEndedBack()" style="margin-top:18px">Back to sign in</button>
   </div></div>`);
 }
-window._accessEndedBack = function(){ _accessEndedInfo = null; renderLogin(); };
+window._accessEndedBack = function(){ _accessEndedInfo = null; renderLogin(); _freshStart(); };
 async function endAccess(){
   if(_accessEndedInfo){ renderAccessEnded(); return; }
   _accessEndedInfo = {date:_myLeftOn()};
@@ -3952,11 +4011,17 @@ async function endAccess(){
 Object.assign(window, {accessEnded, endAccess});
 
 async function forceLogoutElsewhere(label){
+  // v342: this phone also forgets the saved session. It was kept, so a start
+  // without a connection could open the whole app again (where Firebase stays
+  // silent, see watchAuth) on a phone that had just been told "Signed Out".
+  _forcedOut = true;
+  try{ clearLocalSession(); }catch(e){}
   try{
     const {auth, signOut} = window.__fb;
     cleanupSubs();
     await signOut(auth);
   }catch(e){}
+  _outsideOff();
   renderRoot(`<div class="login-bg"><div class="login-card" style="text-align:center">
     <div class="login-logo"><img src="data:image/png;base64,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" alt="EJAF Technology" style="width:100%;height:100%;object-fit:cover;border-radius:16px"></div>
     <div style="font-size:28px;margin:14px 0">🔒</div>
@@ -3967,10 +4032,20 @@ async function forceLogoutElsewhere(label){
 }
 
 let _elsewhereShown = false;   // v338: keep this screen up when sign-out then fires
+let _forcedOut = false;        // v342: likewise for "Signed Out — opened on another device"
+// v342: after a sign-out the page starts again. The forms, filters and open
+// panels of the person who left were still in memory, so the next person to sign
+// in on the same phone found their half-written entry, their filters and even an
+// open project page with its contract value.
+function _freshStart(){ try{ setTimeout(()=>{ try{ location.reload(); }catch(e){} }, 0); }catch(e){} }
+// A half-written Daily Log entry is kept as THEIR draft while it is still known
+// whose it is; saved a moment later it would be offered to the next person.
+function _keepDraft(){ try{ if(state.profile && typeof saveDailyDraft==="function") saveDailyDraft(); }catch(e){} window._draftSuspend = true; }
 // v338: the two "cannot open" screens, shared by the normal sign-in and the
 // background check that runs after a fast start.
 function renderActiveElsewhere(){
   _elsewhereShown = true;
+  if(typeof _outsideOff === "function") _outsideOff();
   renderRoot(`<div class="login-bg"><div class="login-card" style="text-align:center">
     <div class="login-logo"><img src="data:image/png;base64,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" alt="EJAF Technology" style="width:100%;height:100%;object-fit:cover;border-radius:16px"></div>
     <div style="font-size:28px;margin:14px 0">🔒</div>
@@ -3979,7 +4054,31 @@ function renderActiveElsewhere(){
     <button class="login-btn" onclick="location.reload()" style="margin-top:18px">Try Again</button>
   </div></div>`);
 }
+// v342: the account was removed while the app was open (or since the last
+// start): everything that listens stops and the saved session goes with it.
+function closeNoProfile(){
+  try{ clearLocalSession(); }catch(e){}
+  try{ if(state._sessionUnsub){ state._sessionUnsub(); state._sessionUnsub=null; } }catch(e){}
+  try{ cleanupSubs(); }catch(e){}
+  state.profile = null;
+  renderNoProfile();
+}
+let _goneBusy = false;
+async function _checkAccountGone(){
+  const u = state.user; if(_goneBusy || !u || !state.profile) return;
+  _goneBusy = true;
+  try{ const r = await _readProfileDoc(u.uid); if(r.status==="missing" && state.user===u && state.profile) closeNoProfile(); }
+  finally{ _goneBusy = false; }
+}
+// v342: what the account may read. When an admin changes a role or ticks a
+// permission while the app is open, the data that belongs to it is loaded (or
+// dropped) at once; the tab used to appear with nothing in it until a restart.
+function _accessSig(p){
+  return p ? [String(p.role||"").toLowerCase().trim(), p.employeeName||"", !!p.canDrawings, !!p.canDrawEdit, !!p.canQhse, !!p.canQhseApprove,
+    !!p.canViewReports, !!p.canAnalytics, !!p.canAssets, !!p.canMaintenance].join("|") : "";
+}
 function renderNoProfile(){
+  if(typeof _outsideOff === "function") _outsideOff();
   const uid = state.user ? state.user.uid : "";
   const email = state.user ? (state.user.email||"") : "";
   renderRoot(`<div class="login-bg"><div class="login-card">
@@ -4027,13 +4126,7 @@ async function _bgVerifyAccount(user){
     r = await bootRace(_readProfileDoc(user.uid), 15000, {status:"error"});
   }
   if(!still()) return;
-  if(r.status==="missing"){
-    try{ clearLocalSession(); }catch(e){}
-    try{ cleanupSubs(); }catch(e){}
-    state.profile = null;
-    renderNoProfile();
-    return;
-  }
+  if(r.status==="missing"){ closeNoProfile(); return; }
   const before = JSON.stringify(state.profile||{});
   if(r.status==="ok") state.profile = r.profile;
   if(state.profile && accessEnded()){ await endAccess(); return; }
@@ -4126,6 +4219,7 @@ function watchAuth(){
     try{ clearTimeout(_fastOffline); }catch(e){}
     if(user){
       state.user=user;
+      state.offlineSession=false;      // v342: a real session again; the "Local session" chip stayed until the next start
       // v338: fast start from the saved profile (see _bgVerifyAccount)
       const _snap = readLocalSession();
       if(_snap && _snap.uid === user.uid && _snap.profile){
@@ -4140,6 +4234,9 @@ function watchAuth(){
       // 12s, and on timeout we RETRY in the background rather than concluding
       // the account does not exist.
       const _pOk = await bootRace(loadProfile().then(()=>"ok"), 12000, "timeout");
+      // v342: adding a user signs in as the new account for a moment and then
+      // back as the admin; a late answer for the first must not touch the second.
+      if(!state.user || state.user.uid!==user.uid) return;
       if(!state.profile && _pOk==="timeout"){
         renderRoot(`<div class="login-bg"><div class="login-card" style="text-align:center">
           <div style="font-size:34px">📡</div>
@@ -4182,17 +4279,23 @@ function watchAuth(){
         renderNoProfile();
       }
     } else {
+      const had = !!state.profile && !state.offlineSession;
+      if(had) _keepDraft();
       state.user=null; state.profile=null;
       cleanupSubs();
+      if(_forcedOut) return;                                  // forceLogoutElsewhere() draws its own screen
       if(_accessEndedInfo) renderAccessEnded(); else if(_elsewhereShown) renderActiveElsewhere(); else renderLogin();
+      if(had && !_accessEndedInfo && !_elsewhereShown) _freshStart();
     }
   });
 }
 
 async function loadProfile(){
+  const uid=state.user.uid;
   try{
     const{db,doc,getDoc}=window.__fb;
-    const snap=await getDoc(doc(db,"users",state.user.uid));
+    const snap=await getDoc(doc(db,"users",uid));
+    if(!state.user || state.user.uid!==uid) return;      // v342: someone else is signed in by now
     if(snap.exists()){
       state.profile={uid:state.user.uid,...snap.data()};
     } else {
@@ -4200,7 +4303,7 @@ async function loadProfile(){
     }
   } catch(e){
     console.error("Load profile error:",e);
-    state.profile=null;
+    if(state.user && state.user.uid===uid) state.profile=null;
   }
   // One-time cleanup: remove OLD shared (non-per-user) date-range keys so a
   // previously-set global filter can't leak between accounts on this device.
@@ -4315,7 +4418,10 @@ function _winFullKey(col){
 }
 function winLastFull(col){ try{ return Number(localStorage.getItem(_winFullKey(col))) || 0; }catch(e){ return 0; } }
 // TRUE once every windowed collection holds its full history on this phone.
-function winAllLoaded(){ return WIN_COLS.every(c => !_win[c] || _win[c].baseReady); }
+// v342: "full" is a promise, not a guess. After a first sign-in on a weak link the
+// full read can fail; the app then showed the last 120 days and called that
+// everything, and a backup taken there was missing all the older work.
+function winAllLoaded(){ return WIN_COLS.every(c => !_win[c] || _win[c].full); }
 function _winSubscribe(col, handle, onErr){
   const F = window.__fb, {db, collection, onSnapshot, query, where, getDocsFromCache, getDocsFromServer, doc, getDoc} = F;
   // Every write path (fbSave, fbDelete, cascades that call updateDoc…) goes
@@ -4332,7 +4438,7 @@ function _winSubscribe(col, handle, onErr){
     });
   }
   const W = _win[col] = { base:new Map(), recent:new Map(), baseReady:false, recentReady:false,
-                          pending:false, cutoff:winCutoff(), busy:null, timer:null, stopped:false };
+                          pending:false, cutoff:winCutoff(), busy:null, timer:null, stopped:false, full:false, retry:null };
   // The app waits for the full history before the first paint of these
   // lists, so totals never jump from "last 120 days" to "all time"; if the
   // phone's copy is slow to answer, the live window shows after 4 seconds.
@@ -4348,11 +4454,14 @@ function _winSubscribe(col, handle, onErr){
   // The whole collection from the server; marks the day so it runs once a day.
   W.fromServer = () => {
     if(W.busy) return W.busy;
+    clearTimeout(W.retry);
     W.busy = getDocsFromServer(collection(db, col)).then(snap => {
-      W.base = fill(snap); W.baseReady = true;
+      W.base = fill(snap); W.baseReady = true; W.full = true;
       try{ localStorage.setItem(_winFullKey(col), String(Date.now())); }catch(e){}
       publish(); return true;
-    }).catch(e => { console.warn("Girêk: full read of " + col + " failed", e); return false; })
+    }).catch(e => { console.warn("Girêk: full read of " + col + " failed", e);
+      if(!W.full && !W.stopped) W.retry = setTimeout(() => { if(!W.stopped) W.fromServer(); }, 60000);   // v342: until it has the older records once
+      return false; })
       .finally(() => { W.busy = null; });
     return W.busy;
   };
@@ -4362,8 +4471,9 @@ function _winSubscribe(col, handle, onErr){
   });
   W.fromCache().then(n => {
     const stale = Date.now() - winLastFull(col) > WIN_FULL_EVERY_MS;
+    if(n && winLastFull(col)) W.full = true;      // this phone had the whole list once and keeps it
     if(!n) return W.fromServer().then(ok => { if(!ok){ W.baseReady = true; publish(); } });
-    if(stale) setTimeout(() => { if(!W.stopped && navigator.onLine !== false) W.fromServer(); }, 9000 + Math.random()*6000);
+    if(stale) setTimeout(() => { if(!W.stopped && (navigator.onLine !== false || !W.full)) W.fromServer(); }, 9000 + Math.random()*6000);
   }).catch(() => W.fromServer().then(ok => { if(!ok){ W.baseReady = true; publish(); } }));
   const unsub = onSnapshot(query(collection(db, col), where("date", ">=", W.cutoff)), {includeMetadataChanges:true}, snap => {
     W.recent = fill(snap);
@@ -4381,7 +4491,7 @@ function _winSubscribe(col, handle, onErr){
     });
     publish();
   }, onErr);
-  return () => { W.stopped = true; clearTimeout(W.timer); try{ unsub(); }catch(e){} };
+  return () => { W.stopped = true; clearTimeout(W.timer); clearTimeout(W.retry); try{ unsub(); }catch(e){} };
 }
 // After this phone writes to a windowed collection, re-read its own copy
 // (no network): an edit or delete of a record older than the window has no
@@ -4405,6 +4515,7 @@ Object.assign(window,{SYNC_SUBS, SYNC_COLLECTIONS});
 
 async function subscribeData(){
   cleanupSubs();
+  try{ window._accSig = _accessSig(state.profile); }catch(e){}
   const{db,collection,onSnapshot,doc}=window.__fb;
   state.initialized=false;
   renderRoot(`<div class="skel-page"><div class="skel-header"></div><div class="skel-body"><div class="skel skel-bar"></div><div class="skel skel-card"></div><div class="skel skel-card"></div><div class="skel skel-card tall"></div></div></div>`);
@@ -4428,7 +4539,7 @@ async function subscribeData(){
   // whatever has arrived. Late collections still stream in normally afterwards.
   clearTimeout(window._gateTimer);
   window._gateTimer = setTimeout(()=>{
-    if(!state.initialized){
+    if(!state.initialized && state.profile){
       console.warn(`Girêk: opening with ${firstSeen.size}/${subs.length} collections — the rest will stream in.`);
       state.initialized=true;
       try{ renderApp(); }catch(e){ console.error(e); }
@@ -4459,7 +4570,7 @@ async function subscribeData(){
   // Safety net: if collections haven't all loaded within 8 seconds (e.g. a missing
   // Firestore rule blocks one), show the app anyway so it never freezes on loading.
   setTimeout(()=>{
-    if(!state.initialized){
+    if(!state.initialized && state.profile){
       console.warn("Init timeout — showing app with partial data");
       state.initialized=true;
       renderApp();
@@ -4489,13 +4600,26 @@ async function subscribeData(){
       }
       state[key]=items;
       if(col==="notifications") updateNotifBell();
-      if(col==="users" && state.user){ const me=items.find(x=>x.id===state.user.uid); if(me) state.profile={uid:state.user.uid,...me}; if(state.profile && accessEnded()){ endAccess(); return; } }
+      if(col==="daily" && typeof _entryNoCheck==="function") _entryNoCheck();   // v342
+      if(col==="users" && state.user){
+        const me=items.find(x=>x.id===state.user.uid);
+        if(me) state.profile={uid:state.user.uid,...me};
+        if(state.profile && accessEnded()){ endAccess(); return; }
+        if(!me && items.length) _checkAccountGone();                    // v342: asks the server before it closes anything
+        if(me && window._accSig!=null && window._accSig!==_accessSig(state.profile)){   // v342: role or permissions changed
+          window._accSig = null;
+          try{ saveLocalSession(state.user, state.profile); }catch(e){}
+          setTimeout(()=>{ if(state.user && state.profile) subscribeData(); }, 0);
+          return;
+        }
+      }
 
       // Seed defaults on first run (admin only, if projects empty)
-      if(col==="projects" && items.length===0 && isAdmin() && !state._seeded){
-        state._seeded=true;
-        await seedDefaults();
-      }
+      // v342: an empty list is not proof of a first run. With a weak link Firestore
+      // reports "nothing here" before the server has answered, and on a phone with
+      // no copy yet the defaults were then written OVER the company's departments,
+      // statuses and categories. seedIfFirstRun() asks the server first.
+      if(col==="projects" && items.length===0 && isAdmin() && !state._seeded) seedIfFirstRun();
 
       firstSeen.add(col); firstCount=firstSeen.size;
       window._loadedCols = firstSeen;
@@ -4603,8 +4727,27 @@ async function subscribeData(){
   state.unsubs.push(techRepUnsub);
 }
 
+// v342: the defaults are written only when the SERVER says that there are no
+// projects and no departments. No answer (offline, weak link): nothing is written.
+async function seedIfFirstRun(){
+  if(state._seeded) return false;
+  state._seeded=true;
+  try{
+    const{db,collection,getDocsFromServer}=window.__fb;
+    for(const c of ["projects","departments"]){
+      if((await getDocsFromServer(collection(db,c))).size>0) return false;
+    }
+  }catch(e){ state._seeded=false; return false; }       // asked again on the next empty answer
+  await seedDefaults();
+  return true;
+}
 async function seedDefaults(){
-  const{db,doc,setDoc}=window.__fb;
+  const{db,doc,setDoc,collection,getDocsFromServer}=window.__fb;
+  // v342: "no projects" must come from the server. With a weak connection
+  // Firestore answers from an empty phone copy first; the starter lists were then
+  // written over the company's own projects, departments and classifications.
+  try{ if(typeof getDocsFromServer!=="function" || (await getDocsFromServer(collection(db,"projects"))).size){ return; } }
+  catch(e){ state._seeded=false; return; }
   try{
     // Seed default departments
     const DEFAULT_DEPTS = [
@@ -4666,7 +4809,7 @@ function _ackWrite(p){
     (e)=>{
       // A failure that lands AFTER the caller moved on has nobody left to
       // report it, so surface it here.
-      if(raced) toast("⚠ A queued change could not sync: " + ((e&&e.message)||e));
+      if(raced){ window._saveFailAt = Date.now(); toast("⚠ A queued change could not sync: " + ((e&&e.message)||e)); }
       throw e;
     });
   tracked.catch(()=>{});   // late rejections are handled above, never "unhandled"
@@ -4719,8 +4862,28 @@ async function fbSave(col,item){
     const how = await _ackWrite(setDoc(doc(db,col,id),data));
     window._lastWriteLocalOnly = (how === "local");
     return how;
-  }catch(e){console.error(e);toast("Save failed: "+e.message);}
+  }catch(e){console.error(e);window._saveFailAt=Date.now();toast("Save failed: "+e.message);}
 }
+
+// v342: two people with the same record open. A form holds the record as it was
+// when it was opened, and saving wrote all of it back: what the other person had
+// changed meanwhile (a new IP, a closed incident, a finished PM round) was lost
+// without a word. editOpened() keeps that first copy; editMerge() gives the
+// fields nobody changed in this form their present value. A field changed on
+// both sides keeps the value saved last. `shown` = the form's copy where it
+// differs from the stored record.
+const _edWas = {};
+function editOpened(col, rec, shown){ _edWas[col] = JSON.parse(JSON.stringify({raw:rec||{}, shown:shown||rec||{}})); }
+function editMerge(col, item){
+  const w = _edWas[col], cur = item.id && (state[col]||[]).find(x=>x.id===item.id);
+  if(!w || !cur || w.raw.id !== item.id) return item;
+  const v = x => x ? JSON.stringify(x) : "", out = {...item};
+  Object.keys(item).forEach(k=>{
+    if(v(cur[k]) !== v(w.raw[k]) && (v(item[k]) === v(w.shown[k]) || v(item[k]) === v(w.raw[k]))) out[k] = cur[k];
+  });
+  return out;
+}
+Object.assign(window,{editOpened, editMerge});
 
 // ═══ v284 · Delete with Undo ═══════════════════════════════════════════
 // Every delete already leaves a copy in the Recycle Bin for 30 days, so the
@@ -4791,6 +4954,7 @@ window.undoLastDelete = async function(){
 Object.assign(window,{deleteWithUndo, hideUndoBar});
 
 async function fbDelete(col,id){
+  let binId=null;
   try{
     const{db,doc,deleteDoc,getDoc,setDoc}=window.__fb;
     // ── Recycle Bin: every delete is recoverable for 30 days ──
@@ -4805,14 +4969,19 @@ async function fbDelete(col,id){
             deletedBy:(state.profile&&state.profile.uid)||"",
             deletedByName:(state.profile&&(state.profile.name||state.profile.email))||"",
           }));
-          window._lastTrashId = _tid;            // v284: lets "Undo" remove this bin copy
+          window._lastTrashId = binId = _tid;    // v284: lets "Undo" remove this bin copy
         }
       }catch(e){ console.warn("trash copy failed",e); }
     }
     const how = await _ackWrite(deleteDoc(doc(db,col,id)));
     window._lastWriteLocalOnly = (how === "local");
     return how;
-  }catch(e){console.error(e);toast("Delete failed");}
+  }catch(e){
+    console.error(e);window._saveFailAt=Date.now();toast("Delete failed: "+((e&&e.message)||e));   // v342: with the reason, as a save gives it
+    // v342: the record is still there, so its copy leaves the Recycle Bin again
+    // (emptying the bin would have removed a living drawing's files with it).
+    if(binId){ try{ const{db,doc,deleteDoc}=window.__fb; _ackWrite(deleteDoc(doc(db,"trash",binId))).catch(()=>{}); }catch(_){} window._lastTrashId=null; }
+  }
 }
 
 async function doSignIn(email,password){
@@ -4830,6 +4999,14 @@ async function doSignIn(email,password){
 }
 
 async function doSignOut(){
+  // v342: without a connection a sign-out costs more than people expect.
+  if(isOffline()){
+    const p=state.profile||{}, r=String(p.role||"").toLowerCase();
+    const one=!!state.profile && r!=="admin" && r!=="owner" && p.allowMultiDevice!==true;
+    if(!await uiConfirm("Sign out without a connection?\n\nNobody can sign in on this phone again until it is online."
+      + (one ? "\n\nYour account also stays tied to this phone until you sign in here once more, so another phone will say \u201cActive on Another Device\u201d. An admin can free it in Users." : ""),
+      {okText:"Sign out", danger:true})) return;
+  }
   clearLocalSession();
   try{
     const{auth,signOut}=window.__fb;
@@ -4837,8 +5014,13 @@ async function doSignOut(){
     await bootRace(releaseSession(), 4000, null);  // v339: freeing the claim never blocks the sign-out (offline)
     if(state._sessionUnsub){ try{state._sessionUnsub();}catch(e){} state._sessionUnsub=null; }
     cleanupSubs();
-    await signOut(auth);
+    await bootRace(signOut(auth), 6000, null);
   }catch(e){console.error(e);}
+  // v342: also when Firebase says nothing (a session opened from this phone's copy)
+  _keepDraft();
+  state.user=null; state.profile=null;
+  renderLogin();
+  _freshStart();
 }
 window.doSignOut=doSignOut;
 
@@ -4859,6 +5041,7 @@ function showSetupNeeded(){
 }
 
 function renderLogin(){
+  _outsideOff();
   renderRoot(`
     <div class="login-bg">
       <div class="login-card">
@@ -4932,9 +5115,9 @@ function renderApp(){
           <h1>Girêk</h1>
           ${`<p><span id="periodLabelInline" onclick="editPeriod(event)" style="cursor:pointer;white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;font-size:10px;${(getPeriodFrom()||getPeriodTo())?'background:#C9A84C;color:#03308B;padding:2px 10px;border-radius:12px;font-weight:700':'text-decoration:underline dotted;opacity:0.9'}">${(getPeriodFrom()||getPeriodTo())?'📅 ':''}${escapeHtml(shortPeriod())}${(getPeriodFrom()||getPeriodTo())?' ✕':''}</span></p>`}
         </div>
-        <button class="gs-btn" onclick="gsToggle()" title="Search anything" aria-label="Search">
+        ${isClient()?"":`<button class="gs-btn" onclick="gsToggle()" title="Search anything" aria-label="Search">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        </button><span id="syncPill" class="sync-pill ok" onclick="paintSyncPill()"></span>${state.offlineSession?`<span class="sync-pill off" title="Opened from the session saved on this device. It will re-authenticate the moment you reconnect." style="margin-left:4px">📴 Local session</span>`:""}<span id="netDot" title="You are offline — changes will sync when back online" style="display:${(typeof navigator!=='undefined'&&navigator.onLine===false)?'inline-flex':'none'};align-items:center;gap:5px;background:#7A1F1F;color:#FFD9D9;font-size:10px;font-weight:700;padding:4px 9px;border-radius:12px;margin-right:4px">📴 OFFLINE</span><button id="themeBtn" onclick="toggleTheme()" title="Light / Dark mode" style="background:rgba(255,255,255,0.14);border:none;border-radius:8px;width:32px;height:32px;font-size:14px;cursor:pointer;margin-right:2px;line-height:1">${document.documentElement.getAttribute('data-theme')==='dark'?ICON_SUN:ICON_MOON}</button><span id="notifBell" onclick="openNotifPanel()" style="position:relative;cursor:pointer;font-size:18px;padding:4px 6px;margin-right:2px;user-select:none" class="bell-btn ${bellCount()>0?'ring':''}">${ICON_BELL}<span id="notifBellBadge" style="position:absolute;top:0;right:-2px;background:#C62828;color:#fff;font-size:9px;font-weight:700;min-width:15px;height:15px;border-radius:8px;display:${bellCount()>0?'flex':'none'};align-items:center;justify-content:center;padding:0 3px">${bellCount()>99?'99+':bellCount()}</span></span>
+        </button>`}<span id="syncPill" class="sync-pill ok" onclick="paintSyncPill()"></span>${state.offlineSession?`<span class="sync-pill off" title="Opened from the session saved on this device. It will re-authenticate the moment you reconnect." style="margin-left:4px">📴 Local session</span>`:""}<span id="netDot" title="You are offline — changes will sync when back online" style="display:${(typeof navigator!=='undefined'&&navigator.onLine===false)?'inline-flex':'none'};align-items:center;gap:5px;background:#7A1F1F;color:#FFD9D9;font-size:10px;font-weight:700;padding:4px 9px;border-radius:12px;margin-right:4px">📴 OFFLINE</span><button id="themeBtn" onclick="toggleTheme()" title="Light / Dark mode" style="background:rgba(255,255,255,0.14);border:none;border-radius:8px;width:32px;height:32px;font-size:14px;cursor:pointer;margin-right:2px;line-height:1">${document.documentElement.getAttribute('data-theme')==='dark'?ICON_SUN:ICON_MOON}</button><span id="notifBell" onclick="openNotifPanel()" style="position:relative;cursor:pointer;font-size:18px;padding:4px 6px;margin-right:2px;user-select:none" class="bell-btn ${bellCount()>0?'ring':''}">${ICON_BELL}<span id="notifBellBadge" style="position:absolute;top:0;right:-2px;background:#C62828;color:#fff;font-size:9px;font-weight:700;min-width:15px;height:15px;border-radius:8px;display:${bellCount()>0?'flex':'none'};align-items:center;justify-content:center;padding:0 3px">${bellCount()>99?'99+':bellCount()}</span></span>
         <button onclick="switchTab('Profile')" title="My Profile" style="width:40px;height:40px;border-radius:50%;padding:0;border:2px solid var(--brand-acc);background:var(--navy);color:var(--brand-acc);font-weight:700;font-size:14px;cursor:pointer;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.25)">${(state.profile&&state.profile.photoData)?`<img src="${state.profile.photoData}" alt="" style="width:100%;height:100%;object-fit:cover">`:escapeHtml(((state.profile&&(state.profile.name||state.profile.employeeName||state.profile.email))||"?").charAt(0).toUpperCase())}</button>
       </div>
       ${(()=>{
@@ -5016,6 +5199,7 @@ function getTabs(){
   // IT role: highly restricted — only Dashboard, Work Instructions, Profile
   if(role === "it"){
     const base = ["Dashboard","Work Instructions","Profile","This Device"];
+    _capTabs(base, "Work Instructions");
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
@@ -5025,17 +5209,22 @@ function getTabs(){
     if(state.profile && state.profile.canViewReports){
       base.splice(base.indexOf("Work Instructions"), 0, "HR Report","Daily Log Report","Reports","Technical Report");
     }
+    // v342: their own expense claims. The form, the submit and resubmit steps, the
+    // notices and the rules were all written for the employee, who had no way in.
+    base.splice(base.indexOf("Work Instructions"), 0, "Finance Report");
     if(_dwTabOK()) base.splice(base.indexOf("Work Instructions"), 0, "Drawings");   // v292
     if(qhseTabOK()) base.splice(base.indexOf("Work Instructions"), 0, "QHSE");     // v315
+    _capTabs(base, "Work Instructions");
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
   // HR: full ops but no Users/Share/Clients
   if(role === "hr"){
     const base = ["Dashboard","Filters","Daily Log","Board","Approvals","Overtime","Travel","Leaves","My Tasks","Work Instructions",
-                  "HR Report","Daily Log Report","Technical Report","Reports","Analytics","Requests","Projects","Locations","Departments","Profile","This Device"];
+                  "HR Report","Daily Log Report","Technical Report","Reports","Analytics","Requests","Projects","Assets","Locations","Departments","Profile","This Device"];   // v342: Assets, as Permissions says of the HR role
     if(_dwTabOK()) base.splice(base.indexOf("Locations"), 0, "Drawings");   // v292
     if(qhseTabOK()) base.splice(base.indexOf("Locations"), 0, "QHSE");     // v315
+    _capTabs(base, "Locations");
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
@@ -5045,6 +5234,7 @@ function getTabs(){
                   "HR Report","Daily Log Report","Technical Report","Reports","Requests","Projects","Locations","Departments","Profile","This Device"];
     if(_dwTabOK()) base.splice(base.indexOf("Locations"), 0, "Drawings");   // v292
     if(qhseTabOK()) base.splice(base.indexOf("Locations"), 0, "QHSE");     // v315
+    _capTabs(base, "Locations");
     if(!base.includes(state.tab)) state.tab = base[0];
     return base;
   }
@@ -5053,6 +5243,22 @@ function getTabs(){
                 "HR Report","Daily Log Report","Technical Report","Reports","Finance Report","Analytics","Executive","Requests","Clients","Projects","Assets","Drawings","Maintenance","Finance","Dispatch","Incidents","Risks","QHSE","Vehicles","Locations","Departments","Branches","Users","WhatsApp","Email","Share","Profile","This Device","Technical Classifications","Date & Time","Company & Reports","Entry Manage","Recycle Bin","My Tasks"];
   if(!base.includes(state.tab)) state.tab = base[0];
   return base;
+}
+// v342: the switches in Users › Permissions. Assets, Maintenance and Analytics
+// were saved on the person but opened nothing: no tab was ever added for them
+// (nor for HR, whose matrix row says Assets is built in), and for the IT role
+// not even Reports, Drawings and QHSE were. Also: whoever the admin named to
+// manage the scheduled reports gets the Email tab, which shows them only that.
+function schedTabOK(){ return !isAdmin() && typeof canManageScheduledReports==="function" && canManageScheduledReports(); }
+function _capTabs(base, before){
+  const add = (t, ok) => { if(ok && !base.includes(t)) base.splice(Math.max(0, base.indexOf(before)), 0, t); };
+  if(canSeeReports()) ["HR Report","Daily Log Report","Reports","Technical Report"].forEach(t => add(t, true));
+  add("Analytics",   hasCap("canAnalytics"));
+  add("Assets",      getUserRole()==="hr" || hasCap("canAssets"));
+  add("Drawings",    _dwTabOK());
+  add("Maintenance", hasCap("canMaintenance"));
+  add("QHSE",        qhseTabOK());
+  if(schedTabOK()) base.push("Email");
 }
 // v292: the Drawings tab — admin always; anyone else given access in Users › Permissions.
 function _dwTabOK(){ return typeof dwCanView === "function" && dwCanView(); }
@@ -5073,16 +5279,34 @@ function renderQhseTab(){
 }
 window.qhseTabOK = qhseTabOK;
 
+// v342: whose project this is. The link is kept on the client (Clients › assigned
+// projects); reports, invoices and drawings asked the project for it, where no
+// screen writes it, and printed a dash.
+function projClientOf(p){
+  const n = String((p && p.name) || "").trim();
+  if(!n) return "";
+  if(p.client) return String(p.client);
+  const c = (state.clients||[]).find(x => (x.projects||[]).some(q => String(q||"").trim()===n));
+  return c ? String(c.name||"") : "";
+}
+window.projClientOf = projClientOf;
+// v342: "new" is whatever the company's first request status is called; with an
+// own status list the red count and the bell never saw a new request.
+function reqIsNew(r){ const s=String((r&&r.status)||"new"); return s==="new" || (typeof reqInitialStatus==="function" && s===reqInitialStatus()); }
 // Pending request count for notification badge
 function pendingRequestCount(){
   if(isClient()){
     // Client sees count of their requests with status changes? Keep simple: no badge for client
     return 0;
   }
-  return (state.clientRequests||[]).filter(r=>r.status==="new").length;
+  return (state.clientRequests||[]).filter(reqIsNew).length;
 }
 
 window.switchTab=function(t){
+  // v342: a card, an alert or a link can point at a screen this account does not
+  // have (HR sees the maintenance alert, not the Maintenance tab). The tap landed
+  // on the Dashboard without a word; it now stays where it is and says why.
+  if(state.profile && !getTabs().includes(t)) return toast(`\u26a0 ${t} is not part of your access \u2014 ask an admin`);
   window.__navFade=true;
   if(t==="Dashboard") window._dashAnimated=false;   // re-run the KPI count-up on entry
   document.body.classList.remove('fab-open');
@@ -5484,17 +5708,18 @@ function renderTab(){
     // Client: only portal tabs
     if(!["My Project","Requests","Profile"].includes(state.tab)) state.tab="My Project";
   } else if(role === "it"){
-    // IT: only dashboard, work instructions, profile
-    if(!["Dashboard","Work Instructions","Profile"].includes(state.tab)) state.tab="Dashboard";
+    // IT: the tabs of its own list. v342: "This Device" was shown but sent them back to the Dashboard
+    if(!getTabs().includes(state.tab)) state.tab="Dashboard";
   } else if(role === "employee"){
     // Employee: no admin tabs. Report tabs ARE allowed when admin granted View Reports.
     const _repTabs = ["HR Report","Daily Log Report","Technical Report","Reports"];
     const _blocked = ["Requests","Clients","Projects","Assets","Locations","Departments","Branches","Users","Share","WhatsApp","Email","Entry Manage","Executive","Permissions"];
     if(hasCap("canAssets")){ const _ai=_blocked.indexOf("Assets"); if(_ai>-1)_blocked.splice(_ai,1); }
+    if(schedTabOK()) _blocked.splice(_blocked.indexOf("Email"),1);
     if(_blocked.includes(state.tab) || (!(state.profile&&state.profile.canViewReports) && _repTabs.includes(state.tab))) state.tab="Dashboard";
   } else if(role === "support" || role === "hr"){
     // Support/HR: no Users, Share, or Clients management
-    if(["Users","Share","Clients","WhatsApp","Email","Entry Manage"].includes(state.tab)) state.tab="Dashboard";
+    if(["Users","Share","Clients","WhatsApp","Email","Entry Manage"].includes(state.tab) && !(state.tab==="Email" && schedTabOK())) state.tab="Dashboard";
   }
 
   // A same-tab data repaint must not move. A tab change or a sub-tab switch
@@ -5632,15 +5857,11 @@ function setPeriodRange(from, to){
 // Human-readable label for the header and reports
 function getPeriod(){
   const f = getPeriodFrom(), t = getPeriodTo();
-  if(!f && !t) return defaultPeriod();
+  if(!f && !t) return "All time";      // v342: it named the current month while nothing was filtered, so a year of hours was issued as "December 2026"
   const fmt = (s)=>{ if(!s) return "…"; const d=new Date(s+"T00:00:00"); return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}); };
   if(f && t) return `${fmt(f)} → ${fmt(t)}`;
   if(f) return `From ${fmt(f)}`;
   return `Until ${fmt(t)}`;
-}
-function defaultPeriod(){
-  const d=new Date();
-  return d.toLocaleDateString("en-US",{month:"long",year:"numeric"});
 }
 // Legacy setter kept for compatibility (no-op text path)
 function setPeriod(v){ /* replaced by setPeriodRange */ }
@@ -5810,12 +6031,13 @@ function getEmpPermissions(employeeName){
 }
 async function saveEmpPermissions(employeeName, perms){
   if(!isAdmin()) return toast("Admin only");
+  try{
   const {db, doc, setDoc} = window.__fb;
   // v286: start from the stored document so fields kept beside the
   // permissions (the person's own schedule) are never wiped by a toggle.
   const _raw = (state.employeePermissions||[]).find(x=>x.id===employeeName || x.employee===employeeName) || {};
   const {id:_rid, ..._keep} = _raw;
-  await setDoc(doc(db, "employeePermissions", employeeName), {
+  window._lastWriteLocalOnly = (await _ackWrite(setDoc(doc(db, "employeePermissions", employeeName), {
     ..._keep,
     employee: employeeName,
     gpsRequired:        !!perms.gpsRequired,
@@ -5828,8 +6050,9 @@ async function saveEmpPermissions(employeeName, perms){
     otHoliday:          perms.otHoliday !== false,
     updatedBy: state.profile.uid,
     updatedAt: new Date().toISOString(),
-  });
+  }))) === "local";
   saveToast(`Permissions updated for ${employeeName} ✓`);
+  }catch(e){ console.error(e); toast("⚠ Not saved: "+((e&&e.message)||e)); render(); }   // v342: a refused or offline save used to say nothing at all
 }
 // v286 — a person's own working schedule (admin). sched: {own, start, end,
 // restDays:[0-6], periods:[{id,name,from,to,start,end}]}. own:false returns
@@ -5882,7 +6105,8 @@ function getClientPermissions(clientId){
 async function saveClientPermissions(clientId, perms){
   if(!isAdmin()) return toast("Admin only");
   const {db, doc, setDoc} = window.__fb;
-  await setDoc(doc(db, "clientPermissions", clientId), {
+  try{
+  window._lastWriteLocalOnly = (await _ackWrite(setDoc(doc(db, "clientPermissions", clientId), {
     clientId: clientId,
     projectDetails:    !!perms.projectDetails,
     deviceEditSuggest: !!perms.deviceEditSuggest,
@@ -5894,8 +6118,9 @@ async function saveClientPermissions(clientId, perms){
     repRequests: perms.repRequests !== false,
     updatedBy: state.profile.uid,
     updatedAt: new Date().toISOString(),
-  });
+  }))) === "local";
   saveToast("Client permissions updated ✓");
+  }catch(e){ console.error(e); toast("⚠ Not saved: "+((e&&e.message)||e)); render(); }
 }
 window.toggleClientPerm = async function(clientId, field){
   const cur = getClientPermissions(clientId);
@@ -5926,25 +6151,45 @@ function formatEntryNo(n){
 // Assign entry numbers to existing entries that don't have one
 // Called once by admin from Profile — sorts by date then assigns 001,002...
 async function assignEntryNumbersToExisting(){
-  const {db, doc, setDoc} = window.__fb;
+  const {db, doc, updateDoc} = window.__fb;
   if(!db) return toast("Database not ready");
   const sorted = [...state.daily].sort((a,b)=>{
     const d = (a.date||"").localeCompare(b.date||"");
     if(d !== 0) return d;
     return (a.start||"").localeCompare(b.start||"");
   });
-  let count = 0;
-  for(let i = 0; i < sorted.length; i++){
-    const r = sorted[i];
-    if(!r.entryNo){
-      const data = {...r};
-      const id = data.id; delete data.id;
-      data.entryNo = i + 1;
-      await setDoc(doc(db, "daily", id), data, {merge: true});
-      count++;
-    }
-  }
-  toast(`Assigned numbers to ${count} entries ✓`);
+  // v342: after the highest number in use, never the row's own position: with
+  // some entries numbered already, the position was usually another entry's
+  // number. Only the number is written, not a whole older copy of the entry.
+  let n = sorted.reduce((m, r) => Math.max(m, parseInt(r.entryNo) || 0), 0);
+  const jobs = sorted.filter(r => !r.entryNo).map(r => ({id:r.id, no:++n}));
+  const res = await runBulk("entry-no", jobs, j => _ackWrite(updateDoc(doc(db, "daily", j.id), {entryNo:j.no})), "Numbering");
+  if(res) toast(`Assigned numbers to ${res.done} entries ✓` + (res.failed ? ` — ${res.failed} not saved, run it again` : ""));
+}
+// v342: every entry has its own number, also when two phones took the same next
+// one (both offline, or saved in the same moment). Once both have arrived, the
+// later of the two (a record's id begins with the time it was made) gets the
+// next free number, on the phone of whoever wrote it, or on an admin's.
+let _entryNoT = null;
+function _entryNoCheck(){
+  clearTimeout(_entryNoT);
+  _entryNoT = setTimeout(async () => {
+    try{
+      const me = state.profile && state.profile.uid;
+      if(!me || isClient() || isOffline() || window._syncPending || !winAllLoaded()) return;
+      const from = _dateAdd(today(), -7), by = new Map(), late = [];
+      (state.daily||[]).forEach(r => { const k = Number(r.entryNo) || 0; if(k){ const L = by.get(k); if(L) L.push(r); else by.set(k, [r]); } });
+      by.forEach(L => {
+        if(L.length < 2) return;
+        L.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        L.slice(1).forEach(r => { if(String(r.date||"") >= from && (r.createdBy === me || isAdmin())) late.push(r); });
+      });
+      if(!late.length) return;
+      const {db, doc, updateDoc} = window.__fb;
+      let n = getNextDailyEntryNo();
+      for(const r of late.slice(0, 20)) await _ackWrite(updateDoc(doc(db, "daily", r.id), {entryNo:n++}));
+    }catch(e){ console.warn("entry numbers:", e); }
+  }, 4000 + Math.random() * 4000);
 }
 
 // Reset daily entry counter (sets all entries to re-number from 1 on next assignEntryNumbers call)
@@ -5956,14 +6201,8 @@ async function resetDailyEntryCounter(){
     toast("Update function not available — please refresh");
     return;
   }
-  let count = 0;
-  for(const r of state.daily){
-    if(r.entryNo){
-      await updateDoc(doc(db, "daily", r.id), { entryNo: deleteField() });
-      count++;
-    }
-  }
-  toast(`Numbers removed from ${count} entries ✓ — use Assign Numbers to re-number`);
+  const res = await runBulk("entry-no", state.daily.filter(r => r.entryNo), r => _ackWrite(updateDoc(doc(db, "daily", r.id), { entryNo: deleteField() })), "Removing numbers");   // v342: with progress, and offline too
+  if(res) toast(`Numbers removed from ${res.done} entries ✓ — use Assign Numbers to re-number` + (res.failed ? ` (${res.failed} not saved, run it again)` : ""));
 }
 
 
@@ -6172,13 +6411,12 @@ function computeAlerts(){
 
   // 1) Warranty: expired + expiring within 30 days
   let expired=0, soon=0;
-  devices.forEach(d=>{ const s=toDateStr(d.warrantyExp); const w=s?new Date(s):null;
-    if(w&&!isNaN(w)){ const diff=(w-now)/864e5; if(diff<0)expired++; else if(diff<=30)soon++; } });
+  devices.forEach(d=>{ const n=devWarrantyLeft(d); if(n!==null){ if(n<0)expired++; else if(n<=30)soon++; } });   // v342: covered through its last day
   if(expired>0) out.push({sev:"high",icon:"🛡️",title:`${expired} device${expired>1?'s':''} out of warranty`,meta:"Review renewals / replacements",go:()=>{window.assetFilterWarranty="expired";window.assetFilterProject="";window.assetFilterStatus="";switchTab("Assets");}});
-  if(soon>0)    out.push({sev:"med",icon:"⏳",title:`${soon} warranty${soon>1?'ies':'y'} expiring ≤ 30 days`,meta:"Plan ahead",go:()=>{window.assetFilterWarranty="soon30";window.assetFilterProject="";window.assetFilterStatus="";switchTab("Assets");}});
+  if(soon>0)    out.push({sev:"med",icon:"⏳",title:`${soon} ${soon>1?'warranties':'warranty'} expiring ≤ 30 days`,meta:"Plan ahead",go:()=>{window.assetFilterWarranty="soon30";window.assetFilterProject="";window.assetFilterStatus="";switchTab("Assets");}});
 
   // 2) Project health: over budget / near budget (needs estimatedHours)
-  const projHrs={}; daily.forEach(r=>{const p=(r.project||"").trim(); if(p)projHrs[p]=(projHrs[p]||0)+Number(r.duration||0);});
+  const projHrs={}; daily.forEach(r=>projectList(r).forEach(p=>{ projHrs[p]=(projHrs[p]||0)+projectShare(r,p,"duration"); }));   // v342: an entry shared between projects counts for each one's share
   projects.filter(p=>Number(p.estimatedHours||0)>0).forEach(p=>{
     if(REQ_FINAL_RE.test(p.status||"")) return;   // completed/closed projects need no budget watching
     const est=Number(p.estimatedHours), used=projHrs[(p.name||"").trim()]||0, pct=Math.round(used/est*100);   // HOURS on both sides
@@ -6187,7 +6425,7 @@ function computeAlerts(){
   });
 
   // 3) Idle tracked employees: no entry in 3+ days
-  const tracked={}; (state.users||[]).forEach(u=>{ if(u.isTrackedEmployee && u.employeeName) tracked[u.employeeName]=null; });
+  const tracked={}; (state.users||[]).forEach(u=>{ if(u.isTrackedEmployee && u.employeeName && empOnRoll(u.employeeName)) tracked[u.employeeName]=null; });   // v342: not someone past their last working day
   daily.forEach(r=>{ if(r.employee && (r.employee in tracked)){ if(!tracked[r.employee]||r.date>tracked[r.employee]) tracked[r.employee]=r.date; } });
   const d3=dstr(3);
   Object.entries(tracked).forEach(([e,last])=>{
@@ -6196,7 +6434,7 @@ function computeAlerts(){
   });
 
   // 4) Pending client requests (new/unfinished) & device-edit suggestions
-  const openReq=reqs.filter(r=>r.status==="new").length;
+  const openReq=pendingRequestCount();
   if(openReq>0) out.push({sev:"med",icon:"📨",title:`${openReq} new client request${openReq>1?'s':''} awaiting review`,meta:"Requests tab",go:()=>switchTab("Requests")});
 
   // 4b) SLA breaches / at-risk on open client requests
@@ -6240,6 +6478,8 @@ function computeAlerts(){
     };
 
     // ── Money in ──
+    // One figure per currency: dollars and dinars are never added together (v342).
+    const _byCur=L=>{ const m={}; L.forEach(v=>{ const k=v.currency||curBase(); m[k]=(m[k]||0)+invTotals(v).outstanding; }); return curSumText(m); };
     if(typeof invoicesFor==="function" && typeof invTotals==="function" && typeof invStatus==="function"){
       const live=invoicesFor("").filter(v=>{
         const st=invStatus(v);
@@ -6248,24 +6488,24 @@ function computeAlerts(){
       const overdue=live.filter(v=>invStatus(v)==="overdue");
       if(overdue.length){
         const worst=overdue.map(v=>daysPastDue(v)).sort((a,b)=>b-a)[0];
-        const amt=overdue.reduce((s,v)=>s+invTotals(v).outstanding,0);
+        const amt=_byCur(overdue);
         out.push({sev:"high", icon:"\u23F0",
           title:`${overdue.length} invoice${overdue.length>1?"s are":" is"} overdue`,
-          meta:`${curFmt(amt, curBase())} outstanding \u00b7 the oldest by ${worst} day${worst>1?"s":""}`,
+          meta:`${amt} outstanding \u00b7 the oldest by ${worst} day${worst>1?"s":""}`,
           go:()=>{ window._finView="invoices"; switchTab("Finance"); }});
       }
       // Due within a week: the window in which a reminder still prevents the
       // problem rather than reporting it.
       const soon=live.filter(v=>{
         if(invStatus(v)==="overdue") return false;
-        const d=_days(_today, invDueDate(v));
+        const d=_days(_today, invDueNow(v));
         return d!=null && d>=0 && d<=7;
       });
       if(soon.length){
-        const amt=soon.reduce((s,v)=>s+invTotals(v).outstanding,0);
+        const amt=_byCur(soon);
         out.push({sev:"med", icon:"\u{1F4C5}",
           title:`${soon.length} invoice${soon.length>1?"s fall":" falls"} due within 7 days`,
-          meta:`${curFmt(amt, curBase())} \u00b7 chase before, not after`,
+          meta:`${amt} \u00b7 chase before, not after`,
           go:()=>{ window._finView="invoices"; switchTab("Finance"); }});
       }
     }
@@ -6546,7 +6786,7 @@ window.sigEnd=function(e,key){
     // Trim the transparent margin so the signature sits tight in the PDF cell.
     let img=null;
     try{ img=_sigTrim(cv); }catch(_){ img=cv.toDataURL("image/png"); }
-    if(img) window._sigStore[key]=img;   // a blank pad is never recorded as signed
+    if(img){ window._sigStore[key]=img; (window._sigAt=window._sigAt||{})[key]=today(); }   // a blank pad is never recorded as signed; v342: and the day it was signed
     else    cv._dirty=false;
   }
 };
@@ -6569,7 +6809,7 @@ function _sigTrim(cv){
   return out.toDataURL("image/png");
 }
 window.sigClear=function(key){
-  delete window._sigStore[key];
+  delete window._sigStore[key]; if(window._sigAt) delete window._sigAt[key];
   const cv=document.getElementById("sig_"+key);
   if(cv){ const c=cv.getContext("2d"); c.clearRect(0,0,cv.width,cv.height); cv._dirty=false; cv._ready=false; }
   render();
@@ -6579,9 +6819,9 @@ window.sigClear=function(key){
 function sigBlockHTML(key, name, title, org){
   const img = window._sigStore[key];
   return `<td style="border:1px solid #ccc;padding:14px;width:50%;vertical-align:top;font-size:12px">
-    <strong>${escapeHtml(name||"—")}</strong><br>${escapeHtml(title||"")}<br>${escapeHtml(org||"")}
+    ${[name?`<strong>${escapeHtml(name)}</strong>`:"",escapeHtml(title||""),escapeHtml(org||"")].filter(Boolean).join("<br>")}
     ${img ? `<div style="margin-top:10px"><img src="${img}" style="max-height:52px;max-width:190px"></div>
-             <div style="border-top:1px solid #999;margin-top:2px;padding-top:3px;color:#666;font-size:9.5px">Signed electronically · ${fmtDate(today())}</div>`
+             <div style="border-top:1px solid #999;margin-top:2px;padding-top:3px;color:#666;font-size:9.5px">Signed electronically · ${fmtDate((window._sigAt||{})[key]||today())}</div>`
           : `<div style="height:46px"></div><div style="border-top:1px solid #999;padding-top:3px;color:#888;font-size:10.5px">Date &amp; Signature</div>`}
   </td>`;
 }
@@ -6831,12 +7071,12 @@ const GS_SOURCES = [
    open:"editProj",
    profile:r=>["project", r.name]},
   {key:"devices",    ic:"\u{1F5A5}\uFE0F", lb:"Device",    tab:"Assets",
-   fields:["deviceName","serialNumber","deviceCode","model","brand","system","project","site"],
+   fields:["deviceName","serialNumber","deviceCode","model","vendor","brand","ipAddress","system","project","site"],
    title:r=>r.deviceName||r.serialNumber, sub:r=>[r.serialNumber,r.model,r.project].filter(Boolean).join(" \u00b7 "),
    open:"editDevice",
    profile:r=>["device", r.id]},
   {key:"clients",    ic:"\u{1F464}", lb:"Client",    tab:"Clients",
-   fields:["name","contact","email","phone"], title:r=>r.name, sub:r=>[r.contact,r.phone].filter(Boolean).join(" \u00b7 "),
+   fields:["name","linkedUserEmail","notes"], title:r=>r.name, sub:r=>[r.linkedUserEmail,(r.projects||[]).length?`${r.projects.length} project${r.projects.length===1?"":"s"}`:""].filter(Boolean).join(" \u00b7 "),   // v342: contact, phone and email were never fields of a client
    open:"editClient",
    profile:r=>["client", r.name]},
   {key:"incidents",  ic:"\u{1F6A8}", lb:"Incident",  tab:"Incidents",
@@ -6846,9 +7086,9 @@ const GS_SOURCES = [
   {key:"pmSchedules",ic:"\u{1F6E0}\uFE0F", lb:"Maintenance", tab:"Maintenance",
    fields:["title","project","system"], title:r=>r.title, sub:r=>[r.project,r.system].filter(Boolean).join(" \u00b7 ")},
   {key:"tasks",      ic:"\u2705", lb:"Task",      tab:"My Tasks",
-   fields:["title","assignee","project","status"], title:r=>r.title, sub:r=>[r.assignee,r.status].filter(Boolean).join(" \u00b7 ")},
+   fields:["title","assignedTo","assignedBy","clientName","status"], title:r=>r.title, sub:r=>[r.assignedTo,r.status].filter(Boolean).join(" \u00b7 ")},   // v342: the names a task really carries
   {key:"clientRequests",ic:"\u{1F4E8}", lb:"Request", tab:"Requests",
-   fields:["title","project","client","status","ref"], title:r=>r.title, sub:r=>[r.client,r.status].filter(Boolean).join(" \u00b7 ")},
+   fields:["title","project","clientName","site","status"], title:r=>r.title, sub:r=>[r.clientName,r.project,r.status].filter(Boolean).join(" \u00b7 ")},
   {key:"quotes",     ic:"\u{1F4B0}", lb:"Quotation", tab:"Finance", view:["_finView","quotes"],
    fields:["ref","title","client","project"], title:r=>r.title||r.ref, sub:r=>[r.ref,r.client].filter(Boolean).join(" \u00b7 "),
    open:"quoEdit"},
@@ -6884,16 +7124,43 @@ const GS_SOURCES = [
    profile:r=>["employee", r.name]},
 ];
 
+// v342: search and the record pages answer to the same permissions as the
+// screens. Until now anyone signed in, a client account included, could type a
+// project, a colleague or a quotation here and read contract values, margins,
+// hours and other clients' names that no screen of theirs shows.
+function pfMoney(){ return isHR() || hasCap("canAnalytics"); }            // contract values, costs, invoices (the Projects form shows them to HR and Support too)
+function pfPerson(name){                                                   // someone's hours, leave and advances
+  const n=String(name||"").trim();
+  return !isClient() && !!n && (canSeeReports() || (!!state.profile && n===String(state.profile.employeeName||"").trim()) || (isSupervisor() && myTeamEmployees().includes(n)));
+}
+function pfAllowed(kind, id){
+  if(isClient()) return false;                                             // their portal is set per client in Clients
+  if(kind==="employee") return pfPerson(id);
+  if(kind==="client")   return getTabs().includes("Clients");
+  return true;                                                             // projects and devices: the work log names them anyway
+}
+function gsSources(){
+  if(isClient()) return [];
+  const tabs=getTabs();
+  return GS_SOURCES.filter(S=> ["projects","devices","users","nametagEmployees"].includes(S.key) || tabs.includes(S.tab));
+}
+function _gsRowOK(S, r){
+  if(S.key==="users" || S.key==="nametagEmployees") return pfPerson(S.title(r));
+  if(S.key==="tasks" && !isHR()){ const u=state.profile&&state.profile.uid; return r.assignedToUid===u || r.assignedByUid===u; }   // as My Tasks lists them
+  return true;
+}
 // Ranked, not merely filtered: an exact match on a reference number should beat
 // a stray word buried in a description, or the result list is noise.
 function gsSearch(q, limit){
   const needle=String(q||"").trim().toLowerCase();
   if(needle.length<2) return [];
   const out=[];
-  GS_SOURCES.forEach(S=>{
-    const rows=state[S.key];
+  gsSources().forEach(S=>{
+    let rows=state[S.key];
     if(!Array.isArray(rows)) return;
+    if(S.key==="expenseReports" && typeof _exrOwnOnly==="function" && _exrOwnOnly()) rows=rows.filter(r=>_exrIsMine(r));
     rows.forEach(r=>{
+      if(!_gsRowOK(S, r)) return;
       let best=0;
       for(const f of S.fields){
         const v=String(r[f]==null?"":r[f]).toLowerCase();
@@ -6978,7 +7245,9 @@ window.gsHighlight = function(id){
 function gsResultsHTML(){
   const q=window._gsQ||"";
   if(String(q).trim().length<2)
-    return `<div class="gs-hint">Type at least two characters. Searches projects, devices, clients, incidents, maintenance, tasks, requests and every financial document \u2014 including reference numbers.</div>`;
+    return `<div class="gs-hint">Type at least two characters. ${isAdmin()
+      ? "Searches projects, devices, clients, incidents, maintenance, tasks, requests and every financial document \u2014 including reference numbers."
+      : "Searches "+[...new Set(gsSources().map(S=>S.lb.toLowerCase()).map(x=>x==="user"?"employee":x))].join(", ")+"."}</div>`;
   const hits=gsSearch(q, 30);
   if(!hits.length)
     return `<div class="gs-hint">Nothing matches \u201c${escapeHtml(q)}\u201d. Reference numbers, serial numbers and client names all work here.</div>`;
@@ -6996,7 +7265,7 @@ function gsResultsHTML(){
   }).join("");
 }
 function renderGlobalSearch(){
-  if(!window._gsOpen) return "";
+  if(!window._gsOpen || isClient()) return "";
   return `<div class="gs-ov" onclick="if(event.target===this)gsToggle()">
     <div class="gs-box">
       <div class="gs-hd">
@@ -7063,11 +7332,16 @@ function _pfStat(label, value, colour){
 // v280: it follows the date range chosen above it (All time unless changed)
 // and is built from the same data as the Employee Report, so the PDF and the
 // workbook print exactly this — complete.
+// v342: money on a profile \u2014 contract value, cost, margin, invoices, a person's
+// advances \u2014 is for those who manage it. Anyone who opened the page saw it.
+function pfMoneyOK(){ return pfMoney(); }
+window.pfMoneyOK = pfMoneyOK;
 function profileEmployee(name){
   const n=String(name||"").trim();
   if(typeof empReportData!=="function") return `<div class="pf-none">Could not assemble this profile.</div>`;
   const rg=(typeof r360Resolve==="function")?r360Resolve(window._p360):{from:"",to:"",label:"All time"};
-  const D=empReportData(n, rg);
+  const D={...empReportData(n, rg)};
+  if(!pfMoneyOK() && n!==String((state.profile&&state.profile.employeeName)||"").trim()){ D.advRows=[]; D.claimRows=[]; }
   const newest=(list)=>list.slice().reverse();
   const openAdv=D.advRows.filter(x=>x.oUsd>0.005||x.oIqd>0);
   const any=D.daily.length||D.ot.length||D.travel.length||D.leave.length||D.advRows.length||D.claimRows.length||D.tasks.length;
@@ -7096,7 +7370,7 @@ function profileEmployee(name){
       fmtHM(Number(r.hours||0)))):""}
   ${D.tasks.length?_pfBlock("Tasks","✅",newest(D.tasks),t=>_pfRow(
       escapeHtml(t.title||"—"),
-      `${_pfDate(String(t.createdAt||"").slice(0,10))}${t.clientName?" · "+escapeHtml(t.clientName):""}`,
+      `${_pfDate(t.createdAt)}${t.clientName?" · "+escapeHtml(t.clientName):""}`,
       escapeHtml((typeof taskFlowOf==="function")?taskFlowOf(t).lb:String(t.status||"")))):""}
   ${D.advRows.length?_pfBlock("Advances","\u{1F4B3}",newest(D.advRows),x=>_pfRow(
       escapeHtml(x.a.purpose||"Advance"),
@@ -7120,19 +7394,20 @@ function profileEmployee(name){
 function profileProject(name){
   const n=String(name||"").trim();
   const eq=(v)=>String(v||"").trim()===n;
-  const p=(state.projects||[]).find(x=>eq(x.name))||{};
-  const daily=(state.daily||[]).filter(r=>eq(r.project)).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+  const money=pfMoney();                      // v342: contract values and documents: not for employees, IT or clients
+  const share=r=>projectShare(r, n, "duration");   // v342: an entry shared between projects counts here for its share
+  const daily=projectRows(state.daily||[], n).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
   const devices=(state.devices||[]).filter(r=>eq(r.project));
   const inc=(state.incidents||[]).filter(r=>eq(r.project));
   const pms=(state.pmSchedules||[]).filter(r=>eq(r.project));
-  const invs=(state.invoices||[]).filter(r=>eq(r.project));
-  const quotes=(state.quotes||[]).filter(r=>eq(r.project));
-  const vars=(state.variations||[]).filter(r=>eq(r.project));
-  const exps=(state.expenses||[]).filter(r=>eq(r.project));
-  const hours=_pfSum(daily,r=>r.duration);
-  const fin=(typeof projectFinance==="function")?projectFinance(n):null;
+  const invs=!money?[]:(state.invoices||[]).filter(r=>eq(r.project));
+  const quotes=!money?[]:(state.quotes||[]).filter(r=>eq(r.project));
+  const vars=!money?[]:(state.variations||[]).filter(r=>eq(r.project));
+  const exps=!money?[]:(state.expenses||[]).filter(r=>eq(r.project));
+  const hours=_pfSum(daily,share);
+  const fin=(money && typeof projectFinance==="function")?projectFinance(n):null;
   const people={};
-  daily.forEach(r=>{ const e=(r.employee||"\u2014").trim(); people[e]=(people[e]||0)+Number(r.duration||0); });
+  daily.forEach(r=>{ const e=(r.employee||"\u2014").trim(); people[e]=(people[e]||0)+share(r); });
   const byPerson=Object.entries(people).sort((a,b)=>b[1]-a[1]);
   const openInc=inc.filter(i=>String(i.status||"").toLowerCase()!=="closed");
 
@@ -7148,12 +7423,12 @@ function profileProject(name){
   ${fin&&fin.revenue>0?`<div class="pf-block">
     <div class="pf-bh">\u{1F4CA} Money</div>
     ${_pfRow("Revenue","contract + approved variations", curFmt(fin.revenue,fin.currency))}
-    ${_pfRow("Cost","labour, overtime, travel, material, expenses", curFmt(fin.cost,fin.currency))}
+    ${_pfRow("Cost","labour, overtime, travel, material, expenses, employee claims", curFmt(fin.cost,fin.currency))}
     ${_pfRow("<strong>Margin</strong>","", `<strong style="color:${fin.margin<0?"#C62828":"#2E7D32"}">${curFmt(fin.margin,fin.currency)}</strong>`)}
   </div>`:""}
-  ${typeof evmCard==="function"?evmCard(name):""}
+  ${money&&typeof evmCard==="function"?evmCard(name):""}
   ${typeof footprintCard==="function"?footprintCard(name):""}
-  ${byPerson.length?`<div class="pf-block">
+  ${byPerson.length && canSeeReports()?`<div class="pf-block">
     <div class="pf-bh">\u{1F465} Who worked on it <span class="pf-count">${byPerson.length}</span></div>
     ${byPerson.slice(0,8).map(([e,h])=>_pfRow(escapeHtml(e),
         `${hours?Math.round(h/hours*100):0}% of the hours`, fmtHM(h))).join("")}
@@ -7185,10 +7460,10 @@ function profileProject(name){
       escapeHtml(e.desc||"\u2014"),
       `${_pfDate(e.date)}${e.payee?" \u00b7 "+escapeHtml(e.payee):""}`,
       curFmt(num(e.amount), e.currency))):""}
-  ${_pfBlock("Recent work","\u23F1\uFE0F",daily,r=>_pfRow(
+  ${_pfBlock(canSeeReports()?"Recent work":"Your recent work","\u23F1\uFE0F",canSeeReports()?daily:daily.filter(r=>pfPerson(r.employee)),r=>_pfRow(
       escapeHtml(r.employee||"\u2014"),
       `${_pfDate(r.date)}${r.taskCategory?" \u00b7 "+escapeHtml(r.taskCategory):""}`,
-      fmtHM(Number(r.duration||0))))}`;
+      fmtHM(share(r))))}`;
 }
 
 // ── Device profile: its history, not its form ────────────────────────────
@@ -7197,17 +7472,24 @@ function profileDevice(id){
   const sn=String(d.serialNumber||"").trim().toLowerCase();
   const nm=String(d.deviceName||"").trim().toLowerCase();
   const inc=(state.incidents||[]).filter(i=>{
+    // v342: the device picked on the incident form is kept in deviceSerial, which
+    // was not looked at; and "Camera 1" no longer collects what is said of Camera 12.
+    if(sn && String(i.deviceSerial||"").trim().toLowerCase()===sn) return true;
     const blob=[i.title,(typeof rteText==="function"?rteText(i.description):i.description),i.deviceName,i.serialNumber,i.deviceId].map(x=>String(x||"").toLowerCase()).join(" ");
-    return (sn&&blob.includes(sn)) || String(i.deviceId||"")===String(d.id) || (nm&&blob.includes(nm));
+    const says=w=>{ let k=-1; while((k=blob.indexOf(w,k+1))>-1){ if(!/[\p{L}\p{N}]/u.test(blob[k-1]||" ") && !/[\p{L}\p{N}]/u.test(blob[k+w.length]||" ")) return true; } return false; };
+    return (sn&&says(sn)) || (!!d.id && String(i.deviceId||"")===String(d.id)) || (nm&&says(nm));
   });
-  const pms=(state.pmSchedules||[]).filter(s=>String(s.project||"").trim()===String(d.project||"").trim());
+  // v342: only what covers this device's place, not every schedule of the project
+  const pms=(state.pmSchedules||[]).filter(s=>typeof _pmScopeMatch==="function"
+    ? s.active!==false && _pmScopeMatch(s,{project:d.project,area:d.area,site:d.site,deviceSerial:d.serialNumber})
+    : String(s.project||"").trim()===String(d.project||"").trim());
   const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().slice(0,10);
-  const warrantyLeft = d.warrantyEnd ? (String(d.warrantyEnd)>=today) : null;
+  const wEnd = devWarranty(d), warrantyLeft = wEnd ? (wEnd>=today) : null;   // v342: the date typed in Assets
   return `
   <div class="pf-stats">
     ${_pfStat("Incidents", String(inc.length), inc.length?"#C62828":"")}
     ${d.installDate?_pfStat("Installed", _pfDate(d.installDate)):""}
-    ${d.warrantyEnd?_pfStat(warrantyLeft?"In warranty":"Warranty expired", _pfDate(d.warrantyEnd),
+    ${wEnd?_pfStat(warrantyLeft?"In warranty until":"Warranty expired", _pfDate(wEnd),
        warrantyLeft?"#2E7D32":"#C62828"):""}
     ${_pfStat("Status", escapeHtml(d.status||"\u2014"))}
   </div>
@@ -7215,7 +7497,7 @@ function profileDevice(id){
     <div class="pf-bh">\u{1F5A5}\uFE0F Identity</div>
     ${_pfRow("Serial", "", escapeHtml(d.serialNumber||"\u2014"))}
     ${d.deviceCode?_pfRow("Code","",escapeHtml(d.deviceCode)):""}
-    ${_pfRow("Model", escapeHtml(d.brand||""), escapeHtml(d.model||"\u2014"))}
+    ${_pfRow("Model", escapeHtml(devVendor(d)), escapeHtml(d.model||"\u2014"))}
     ${_pfRow("System","",escapeHtml(d.system||"\u2014"))}
     ${_pfRow("Location", escapeHtml(d.area||""), escapeHtml(d.site||d.project||"\u2014"))}
   </div>
@@ -7237,25 +7519,33 @@ function profileDevice(id){
 // ── Client profile ───────────────────────────────────────────────────────
 function profileClient(name){
   const n=String(name||"").trim();
+  const money=pfMoney();
   const eq=(v)=>String(v||"").trim()===n;
-  const projects=(state.projects||[]).filter(p=>eq(p.client));
+  // v342: a client's projects are the list kept on the client (Clients), and a
+  // request carries clientId and clientName. Both were looked up by a "client"
+  // field neither has, so this page always said 0 projects and no requests.
+  const c=(state.clients||[]).find(x=>eq(x.name))||{};
+  const own=(c.projects||[]).map(x=>String(x||"").trim());
+  const projects=(state.projects||[]).filter(p=>own.includes(String(p.name||"").trim())||eq(p.client));
   const quotes=(state.quotes||[]).filter(q=>eq(q.client));
   const invs=(state.invoices||[]).filter(v=>eq(v.client));
-  const reqs=(state.clientRequests||[]).filter(r=>eq(r.client));
-  let billed=0, due=0;
-  invs.forEach(v=>{ const t=(typeof invTotals==="function")?invTotals(v):{total:0,outstanding:0};
-    billed+=t.total; due+=t.outstanding; });
-  const openReq=reqs.filter(r=>String(r.status||"").toLowerCase()!=="closed");
+  const reqs=(state.clientRequests||[]).filter(r=>(c.id && r.clientId===c.id)||eq(r.clientName));
+  // One figure per currency: dollars and dinars are never added together. A
+  // draft is not invoiced yet and a cancelled one is owed by nobody.
+  const billed={}, due={};
+  invs.filter(v=>v.status!=="draft" && v.status!=="cancelled").forEach(v=>{ const t=(typeof invTotals==="function")?invTotals(v):{total:0,outstanding:0}, k=v.currency||curBase();
+    billed[k]=(billed[k]||0)+t.total; if(t.outstanding>0) due[k]=(due[k]||0)+t.outstanding; });
+  const openReq=reqs.filter(r=>!REQ_FINAL_RE.test(String(r.status||"")));
   return `
   <div class="pf-stats">
     ${_pfStat("Projects", String(projects.length))}
-    ${_pfStat("Invoiced", curFmt(billed, curBase()))}
-    ${_pfStat("Outstanding", curFmt(due, curBase()), due?"#C62828":"#2E7D32")}
+    ${_pfStat("Invoiced", curSumText(billed))}
+    ${_pfStat("Outstanding", curSumText(due), Object.keys(due).length?"#C62828":"#2E7D32")}
     ${openReq.length?_pfStat("Open requests", String(openReq.length), "#E65100"):""}
   </div>
   ${_pfBlock("Projects","\u{1F3D7}\uFE0F",projects,p=>_pfRow(
       escapeHtml(p.name||"\u2014"), escapeHtml(p.status||""),
-      p.contractValue?curFmt(p.contractValue, p.contractCurrency||curBase()):""))}
+      (money&&p.contractValue)?curFmt(p.contractValue, p.contractCurrency||curBase()):""))}
   ${invs.length?_pfBlock("Invoices","\u{1F9FE}",invs,v=>{
       const t=(typeof invTotals==="function")?invTotals(v):{total:0,outstanding:0};
       return _pfRow(escapeHtml(v.ref||v.title||"Invoice"), _pfDate(v.date),
@@ -7264,10 +7554,15 @@ function profileClient(name){
   ${quotes.length?_pfBlock("Quotations","\u{1F4B0}",quotes,q=>_pfRow(
       escapeHtml(q.title||q.ref||"\u2014"), _pfDate(q.date), escapeHtml(String(q.status||"")))):""}
   ${openReq.length?_pfBlock("Open requests","\u{1F4E8}",openReq,r=>_pfRow(
-      escapeHtml(r.title||"\u2014"), _pfDate(String(r.createdAt||"").slice(0,10)),
+      escapeHtml(r.title||"\u2014"), _pfDate(r.createdAt),
       escapeHtml(r.status||""))):""}`;
 }
 
+// v342: {USD:…, IQD:…} as "$1,000.00 + 2,500,000 IQD"; zero in the base currency when empty.
+function curSumText(byCur){
+  const k=Object.keys(byCur||{}).filter(c=>byCur[c]).sort();
+  return k.length ? k.map(c=>curFmt(byCur[c], c)).join(" + ") : curFmt(0, curBase());
+}
 // ── The panel ────────────────────────────────────────────────────────────
 const PROFILE_KINDS = {
   employee: {ic:"\u{1F464}", lb:"Employee", body:(id)=>profileEmployee(id), edit:null},
@@ -7300,6 +7595,7 @@ function _pfTitle(P){
 function renderProfilePanel(){
   const P=window._profile; if(!P) return "";
   const K=PROFILE_KINDS[P.kind]; if(!K) return "";
+  if(!pfAllowed(P.kind, P.id)) return "";                    // v342
   // A new profile opens on All time with every list folded again (v280).
   const _pk=P.kind+"|"+P.id;
   if(!window._p360 || window._p360.for!==_pk){ window._p360={preset:"all", for:_pk}; window._pfAll={}; }
@@ -7307,13 +7603,15 @@ function renderProfilePanel(){
   const _rg=_emp?r360Resolve(window._p360):null;
   let body="";
   try{ body=K.body(P.id); }catch(e){ body=`<div class="pf-none">Could not assemble this profile.</div>`; }
+  let _spec=null; try{ _spec=K.edit?K.edit(P.id):null; }catch(e){}
+  const _canEdit=!!_spec && getTabs().includes(_spec[2]);     // v342: Edit only where its screen opens for this person
   return `<div class="pf-ov" onclick="if(event.target===this)closeProfile()">
     <div class="pf-box">
       <div class="pf-hd">
         <span class="pf-hic">${K.ic}</span>
         <span class="pf-htxt"><span class="pf-hn">${escapeHtml(String(_pfTitle(P)))}</span>
           <span class="pf-hk">${escapeHtml(K.lb)}${_rg?" \u00b7 "+escapeHtml(_rg.label):""}</span></span>
-        ${K.edit?`<button class="btn btn-sm btn-secondary" onclick="profileEdit()">\u270e Edit</button>`:""}
+        ${_canEdit?`<button class="btn btn-sm btn-secondary" onclick="profileEdit()">\u270e Edit</button>`:""}
         <button class="btn btn-sm btn-secondary" onclick="closeProfile()">Close</button>
       </div>
       ${_emp?r360Bar("_p360","empReportPDF","empReportExcel", typeof _r360CanPerson==="function" && _r360CanPerson(P.id)):""}

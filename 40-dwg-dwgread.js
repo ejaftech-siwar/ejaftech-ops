@@ -123,9 +123,9 @@ async function dwImportDwg(did, file){
 function _dwDwgWhy(r, ver){
   const m = String((r && r.msg) || "");
   if(DW_DWG_MEM.test(m)) return "This device ran out of memory while reading the DWG. Close other apps and try again, or open it on a computer. In AutoCAD you can also purge unused items, or save only the floor you need.";
-  if(r && r.err === "load"){
+  if(r && r.err === "load"){      // v342: a missing or cut .wasm says "CompileError: WebAssembly.instantiate()…", without the word wasm
     if(navigator.onLine === false) return "The DWG reader is not on this device yet. Connect to the internet once and open the DWG again; after that it works offline.";
-    if(/wasm/i.test(m)) return "The DWG reader's main file (libredwg-web.wasm, about 8 MB) could not be loaded from " + DW_DWG_DIR + ". Check that it was uploaded whole, then open the DWG again.";
+    if(/wasm|WebAssembly\.|CompileError/i.test(m)) return "The DWG reader's main file (libredwg-web.wasm, about 8 MB) could not be loaded from " + DW_DWG_DIR + ". Check that it was uploaded whole, then open the DWG again.";
     return "The DWG reader could not start in this browser" + (m ? " (" + m.slice(0, 140) + ")" : "") + ".";
   }
   if(ver && ver.newer) return "This DWG was saved by an AutoCAD newer than the 2018 format, which the reader does not know yet.";

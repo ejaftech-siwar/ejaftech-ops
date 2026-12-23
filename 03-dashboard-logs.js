@@ -49,12 +49,17 @@ function summary(){
     const lv=gL[emp]||[];
     // Build per-department hours object dynamically
     const byDept = {};
-    let total = 0;
+    let inDepts = 0;
     depts.forEach(dn => {
       const h = d.filter(r=>r.dept===dn).reduce((s,r)=>s+Number(r.duration||0),0);
       byDept[dn] = h;
-      total += h;
+      inDepts += h;
     });
+    // v342: every hour counts in the total. Work on a project without a
+    // department (or whose department was deleted) was left out of "Total
+    // Hours" and the HR summary, while the HR export and the log counted it.
+    const total = d.reduce((s,r)=>s+Number(r.duration||0),0);
+    const noDept = Math.max(0, +(total - inDepts).toFixed(4));
     // legacy fields for backwards compatibility
     const ent = byDept["Enterprise"] || 0;
     const sec = byDept["Security"] || 0;
@@ -86,7 +91,7 @@ function summary(){
         return sum + computeLeaveAmount(r).days;
       }, 0);
     });
-    return{emp,byDept,ent,sec,eja,total,ot,tDays,pd,sessions:d.length,leaveDays,leaveBreakdown};
+    return{emp,byDept,noDept,ent,sec,eja,total,ot,tDays,pd,sessions:d.length,leaveDays,leaveBreakdown};
   });
 }
 
@@ -137,6 +142,7 @@ function _prevRange(){
   const R=_dashRange();
   if(R.unbounded) return null;          // nothing honest to compare against
   const {from,to}=R;
+  if(from.startsWith("0000")) return null;   // v342: "until …" has no window before it
   const a=new Date(from+"T00:00:00"), b=new Date(to+"T00:00:00");
   const days=Math.round((b-a)/864e5)+1;
   const pb=new Date(a); pb.setDate(pb.getDate()-1);
@@ -825,7 +831,12 @@ function _dailySeries(rows,field,r){
     const segs = (field==="duration"||field==="hours") ? daySegments(x, field) : [{date:x.date, hours:Number(x[field]||0)}];
     segs.forEach(sg=>{ if(_inRange(sg.date,win)) map[sg.date]=(map[sg.date]||0)+sg.hours; });
   });
-  const out=[]; const a=new Date(win.from+"T00:00:00"), b=new Date(win.to+"T00:00:00");
+  const out=[]; const b=new Date(win.to+"T00:00:00");
+  // v342: only the last 60 days are drawn, so only they are walked. A period
+  // with no first day ("until …") walked every day since the year 0 and froze
+  // the Dashboard for seconds on each repaint.
+  const lim=new Date(b); lim.setDate(lim.getDate()-60);
+  const a0=new Date(win.from+"T00:00:00"), a=a0>lim?a0:lim;
   for(let d=new Date(a); d<=b; d.setDate(d.getDate()+1)){
     const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
     out.push(map[k]||0);
@@ -854,7 +865,7 @@ function dashAlerts(){
   try{   // did I log my own work today?
     const me=(state.profile&&(state.profile.employeeName||state.profile.name))||"";
     // v285: not on a weekend or holiday — nobody is expected to log a day off.
-    if(me && (isEmployee()||isAdmin()) && dayTypeOf(today(), me).type==="work"){
+    if(me && (isEmployee()||isAdmin()) && dayTypeOf(today(), me).type==="work" && !onFullLeave(me, today())){
       const mine=(state.daily||[]).some(r=>r.employee===me && r.date===today());
       if(!mine) out.push({ic:"📝",t:"No work entry logged today",m:"Record today's work before you finish",go:"Daily Log",c:"#2E5FA3"});
     }
@@ -862,6 +873,11 @@ function dashAlerts(){
   return out;
 }
 
+// A full day of leave on this date (a half day or a few hours is still a day to
+// log), the rule the evaluations already follow.
+function onFullLeave(emp, date){
+  return (state.leaves||[]).some(l => l && l.employee===emp && (!l.kind || l.kind==="full") && l.from && l.from<=date && (l.to||l.from)>=date);
+}
 // ── 4 · today's field picture ─────────────────────────────────────────
 function dashFieldToday(){
   const t=today();
@@ -883,7 +899,7 @@ function dashFieldToday(){
   const _dt=dayTypeOf(t), _off=_dt.type!=="work";
   // v286: each person's own rest days count — someone whose day off it is
   // is never "not logged yet", and someone who works today still is.
-  const silent=roster.filter(e=>!active[e] && dayTypeOf(t, e).type==="work");
+  const silent=roster.filter(e=>!active[e] && dayTypeOf(t, e).type==="work" && !onFullLeave(e, t));   // v342: nor someone on leave
   if(!list.length && !silent.length) return "";
   return `<div class="card">
     <div class="dsh-head"><span class="dsh-h1">📍 Today in the field</span></div>
@@ -914,7 +930,7 @@ function dashProjectHealth(){
   const rowsAll=state.daily||[];
   const cards=projects.map(p=>{
     const nm=(p.name||"").trim();
-    const mine=projectRows(rowsAll,nm);
+    const mine=projectRows(rowsAll,nm).map(x=>projectPart(x,nm));   // v342: an entry shared between projects counts for its share
     const hrs=hoursInRange(mine, r.from, r.to);
     const totalHrs=mine.reduce((s,x)=>s+Number(x.duration||0),0);
     const est=Number(p.estimatedHours||0);
@@ -998,7 +1014,7 @@ function dashProblemDevices(){
     <div style="display:grid;gap:7px;margin-top:8px">
       ${top.map(d=>{
         const dev=(state.devices||[]).find(x=>x.serialNumber===d.sn);
-        return `<button class="dsh-row" onclick="window.incProjFilter=${jsArg(d.project||"")};switchTab('Incidents')">
+        return `<button class="dsh-row" onclick="if(_dashNoTab('Incidents'))return;window.incProjFilter=${jsArg(d.project||"")};switchTab('Incidents')">
           <span class="dsh-dot" style="background:#C62828"></span>
           <span style="flex:1;min-width:0">
             <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(dev?(dev.deviceName||dev.model||d.sn):d.sn)}</span>
@@ -1028,7 +1044,7 @@ function dashMyDay(){
   const rangeHrs=mineRange.reduce((s,x)=>s+Number(x.duration||0),0);   // trimmed at midnight
   let open=0;
   try{ if(typeof buildWorkItems==="function")
-    open=buildWorkItems((state.daily||[]).filter(x=>x.employee===me)).filter(w=>!w.closed).length; }catch(e){}
+    open=buildWorkItems((state.daily||[]).filter(x=>x.employee===me)).filter(w=>!w.closed && !w.unclassified).length; }catch(e){}   // v342: as the Board counts them
   const uid=state.profile&&state.profile.uid;
   const tasks=(state.tasks||[]).filter(x=>x.assignedToUid===uid&&x.status==="pending").length;
   return `<div class="card" style="border-left:4px solid #2E5FA3">
@@ -1047,13 +1063,20 @@ Object.assign(window,{dashAlerts,dashFieldToday,dashProjectHealth,dashProblemDev
 // entries list, not the blank "add entry" form.
 // Open ONE work item: filter the log to exactly the entries that make up that
 // job, so tapping a stalled row lands on the job itself, not a generic list.
+// v342: does this role have that screen? Rows and figures that open the Daily Log
+// say so instead of doing nothing for a role without it (IT).
+function _dashTabOK(t){ try{ return getTabs().includes(t); }catch(e){ return true; } }
+function _dashNoTab(t){ if(_dashTabOK(t)) return false; toast(`Your role does not have the ${t} screen`); return true; }
 // Clear every jump-filter so a plain navigation never lands on a stale view
 window.dashClearJumps=function(){
   window._logEmpFilter=""; window._logProjFilter=""; window._logWiIds=null; window._logWiLabel="";
+  dailyEntryNo="";                  // v342: the "# Entry" box too, or the next jump finds nothing
 };
 window.dashOpenWorkItem=function(key){
   const w=(window._staleWI||[]).find(x=>x.key===key);
+  if(_dashNoTab("Daily Log")) return;
   if(!w) return switchTab("Daily Log");
+  dashClearJumps();
   window._logWiIds   = w.entries.map(e=>e.id).filter(Boolean);
   window._logWiLabel = [w.title,w.scopeLabel].filter(Boolean).join(" · ");
   window._logEmpFilter=""; window._logProjFilter="";
@@ -1062,6 +1085,8 @@ window.dashOpenWorkItem=function(key){
     if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); },300);
 };
 window.dashOpenProject=function(name){
+  if(_dashNoTab("Daily Log")) return;
+  dashClearJumps();
   window._logWiIds=null;
   window._logProjFilter=name;
   window._logEmpFilter="";
@@ -1070,6 +1095,8 @@ window.dashOpenProject=function(name){
     if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); },300);
 };
 window.dashOpenEmployee=function(name){
+  if(_dashNoTab("Daily Log")) return;
+  dashClearJumps();
   window._logEmpFilter=name;
   window._logProjFilter=""; window._logWiIds=null;          // the Daily Log's own jump-filter (has its own banner + Clear)
   switchTab("Daily Log");
@@ -1084,9 +1111,11 @@ window.dashDrill = function(kind){
   const tab = (kind === "overtime") ? "Overtime"
             : (kind === "travel" || kind === "perdiem") ? "Travel"
             : "Daily Log";
+  if(_dashNoTab(tab)) return;
   // Per diem is recorded ON travel entries, so the Travel tab is where it is
   // read; the flag lets that screen lead with the per-diem column.
   window._trvFocusPerDiem = (kind === "perdiem");
+  dashClearJumps();     // v342: a project or person opened earlier stayed on and the list no longer added up to the figure
   switchTab(tab);
   setTimeout(()=>{
     const el = document.getElementById(
@@ -1118,7 +1147,7 @@ window.closeWorkItem = async function(key){
   if(!await uiConfirm(
       `Close this work item?\n\n${w.title}\n${w.scopeLabel||""}\n\nAll ${w.entries.length} entr${w.entries.length===1?"y":"ies"} in this job are covered — its latest entry (#${last.entryNo||"—"}, ${fmtDate(last.date)}) will be set to "${closer}".`,
       {danger:false, okText:"Close job", title:"Close work item"})) return;
-  await fbSave("daily",{...last, taskStatus:closer});
+  if(!(await fbSave("daily",{...last, taskStatus:closer}))) return;   // v342: refused — it is still open, fbSave has said why
   saveToast(`Work item closed — ${w.entries.length} entr${w.entries.length===1?"y":"ies"} ✓`);
   render();
 };
@@ -1126,6 +1155,7 @@ window.closeWorkItem = async function(key){
 function dashStalledPanel(){
   if(!window._showStalled) return "";
   const list=window._staleWI||[];
+  const _me=(state.profile&&(state.profile.employeeName||state.profile.name))||"";   // v342: who may close a job is who may move it on the Board
   const t=today();
   const days=d=>Math.round((new Date(t)-new Date(d))/864e5);
   return `<div class="card" id="stalledPanel" style="border-left:4px solid #E65100">
@@ -1142,7 +1172,7 @@ function dashStalledPanel(){
           <span style="display:block;font-size:var(--f-sm);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(w.scopeLabel||"—")} · ${escapeHtml(w.status)}</span>
           <span style="display:block;font-size:var(--f-2xs);color:var(--muted);margin-top:2px">${w.entries.length} entr${w.entries.length===1?"y":"ies"} · idle ${days(w.lastDate)}d · last ${fmtDate(w.lastDate)}</span>
         </span>
-        <button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700;white-space:nowrap;flex:0 0 auto" onclick="closeWorkItem(${jsArg(w.key)})">✓ Close job</button>
+        ${(isHR()||(w.employees||[]).includes(_me))?`<button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700;white-space:nowrap;flex:0 0 auto" onclick="closeWorkItem(${jsArg(w.key)})">✓ Close job</button>`:""}
       </div>`).join("")}
     </div>${list.length>25?`<div style="font-size:11px;color:var(--muted);margin-top:7px">Showing the 25 longest-idle of ${list.length}.</div>`:""}`
     :`<div class="empty empty2" style="margin-top:8px"><span class="e-ic">✅</span><div class="e-t">Nothing stalled</div><div class="e-m">Every open job has been visited recently</div></div>`}
@@ -1156,7 +1186,7 @@ function renderFiltersTab(){
       <div style="font-size:11px;opacity:.85">Applies across the Dashboard, Logs, Reports and Analytics</div>
     </div>` + renderEmployeeFilterUI("Filters");
 }
-Object.assign(window,{renderFiltersTab,dashStalledPanel});
+Object.assign(window,{renderFiltersTab,dashStalledPanel,_dashTabOK,_dashNoTab});
 
 function renderDashboard(){
   const s=summary();
@@ -1213,8 +1243,12 @@ function renderDashboard(){
       <div class="dh-date">${new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}</div></div>
       <div class="dh-badge ${_acts.length?"warm":"calm"}">${_acts.length?`<span class="cnt" data-v="${_acts.length}" data-fmt="int">0</span> need${_acts.length===1?"s":""} you`:"✅ All clear"}</div>
     </div>
-    ${_acts.length?`<div class="dh-acts">${_acts.map(a=>`<button class="dh-act" style="border-left-color:${a.c}" onclick="${a.fn?a.fn:`switchTab('${a.go}')`}">
-      <span class="dh-ic">${a.ic}</span><span class="dh-body"><span class="dh-t">${a.t}</span><span class="dh-m">${a.m}</span></span><span class="dh-go">›</span></button>`).join("")}</div>`
+    ${_acts.length?`<div class="dh-acts">${_acts.map(a=>{
+      // v342: a notice whose screen this role does not have is said, not offered
+      // as a button that did nothing when tapped (critical incidents for HR).
+      const can=a.fn||_dashTabOK(a.go);
+      return `<${can?"button":"div"} class="dh-act" style="border-left-color:${a.c}${can?"":";cursor:default"}"${can?` onclick="${a.fn?a.fn:`switchTab('${a.go}')`}"`:""}>
+      <span class="dh-ic">${a.ic}</span><span class="dh-body"><span class="dh-t">${a.t}</span><span class="dh-m">${a.m}</span></span>${can?`<span class="dh-go">›</span>`:""}</${can?"button":"div"}>`;}).join("")}</div>`
     :`<div class="dh-clear">Nothing is waiting on you right now — enjoy the calm ${_gIcon}</div>`}
   </div>`;
 
@@ -1233,10 +1267,14 @@ const _sum=(rows,f,rg)=>{
   if((f === "duration" || f === "hours") && typeof hoursInRange === "function") return hoursInRange(mine, rg.from, rg.to, f);
   return mine.filter(x=>_inRange(x.date,rg)).reduce((s,x)=>s+Number(x[f]||0),0);
 };
-  const _pHrs=_sum(state.daily,"duration",_P);
-  const _pOT =_sum(state.overtime,"hours",_P)||_sum(state.overtime,"duration",_P);
-  const _pTr =_sum(state.travel,"days",_P);
-  const _pPD =_sum(state.travel,"perDiem",_P);
+  // v342: the period before and the small charts pass the same filters as the
+  // figure they stand beside (project, department, approval…). They counted
+  // everything, so with a filter on, the trend compared one project with all.
+  const _aD=apprFilter(applyReportFilters(state.daily,"date",true)), _aO=applyReportFilters(state.overtime,"date",true), _aT=applyReportFilters(state.travel,"date",true);
+  const _pHrs=_sum(_aD,"duration",_P);
+  const _pOT =_sum(_aO,"hours",_P)||_sum(_aO,"duration",_P);
+  const _pTr =_sum(_aT,"days",_P);
+  const _pPD =_sum(_aT,"perDiem",_P);
   // Each headline figure opens the records behind it. A number a manager cannot
   // drill into is a number they must take on trust, and "447 hours" raises the
   // question "whose, and on what" every single time.
@@ -1249,12 +1287,15 @@ const _sum=(rows,f,rg)=>{
       ${_sparkline(series,accent)}
     </div>`;
   let h = (typeof partialDataNotice==="function"?partialDataNotice():"") + (typeof placeCardHTML==="function"?placeCardHTML():"") + hero + exportBar + (isEmployee()&&typeof dashMyDay==="function"?dashMyDay():"") + `<div class="kpi-grid">
-    ${_kpi(dataColor("hours"),"Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(state.daily),"duration",_R),'daily')}
-    ${_kpi(dataColor("ot"),"Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(state.overtime),"hours",_R),'overtime')}
-    ${_kpi(dataColor("travel"),"Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(state.travel),"days",_R),'travel')}
-    ${_kpi(dataColor("perdiem"),"Per Diem",tPD,"money","IQD total",_pPD,tPD,_dailySeries(_mine(state.travel),"perDiem",_R),'perdiem')}
+    ${_kpi(dataColor("hours"),"Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(_aD),"duration",_R),'daily')}
+    ${_kpi(dataColor("ot"),"Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(_aO),"hours",_R),'overtime')}
+    ${_kpi(dataColor("travel"),"Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(_aT),"days",_R),'travel')}
+    ${_kpi(dataColor("perdiem"),"Per Diem",tPD,"money","IQD total",_pPD,tPD,_dailySeries(_mine(_aT),"perDiem",_R),'perdiem')}
   </div>`;
   // ── the operational picture, above the historical charts ──
+  // v342: an employee given the operational alerts is told "tap to review", and
+  // the list the tap opens was never drawn for them.
+  if(isEmployee() && canSeeOpsAlerts()) h += dashStalledPanel();
   if(!isEmployee()){
     try{ // Health sits high on the page on purpose: "can we pay the wages" outranks
   // "how many hours were logged", and a figure nobody scrolls to is a figure
@@ -1263,8 +1304,9 @@ const _sum=(rows,f,rg)=>{
   // first question an owner asks and it should not be scrolled to.
   // Every block is built exactly as before; only the sequence is chosen.
   const B={
-    money  : (typeof renderHealthCard==="function"?renderHealthCard():"")
-           + (typeof renderHealth==="function"?renderHealth():""),
+    // v342: one card. renderHealthCard() showed the same figures a second time
+    // above this one, and its tiles did nothing although it said to tap them.
+    money  : (typeof renderHealth==="function"?renderHealth():""),
     stalled: dashStalledPanel(),
     field  : dashFieldToday(),
     projects: dashProjectHealth(),
@@ -1298,14 +1340,17 @@ const _sum=(rows,f,rg)=>{
   if(allDepts.length === 0){
     h+=`<div class="empty">No departments configured. ${isHR()?'<br>Go to <strong>Departments</strong> tab to add departments.':''}</div>`;
   } else {
-    allDepts.forEach(dept=>{
-      const tot = s.reduce((acc,r)=>acc+(r.byDept[dept.name]||0), 0);
-      const mx = Math.max(...s.map(r=>r.byDept[dept.name]||0), 0.01);
+    // v342: hours filed under no department get a block of their own, so the
+    // blocks add up to Total Hours. Shown only when there are any.
+    const _hOf = (r,dept) => dept._none ? (r.noDept||0) : (r.byDept[dept.name]||0);
+    allDepts.concat(s.some(r=>r.noDept>0) ? [{name:"No department", _none:true}] : []).forEach(dept=>{
+      const tot = s.reduce((acc,r)=>acc+_hOf(r,dept), 0);
+      const mx = Math.max(...s.map(r=>_hOf(r,dept)), 0.01);
       h+=`<div class="dept-block" style="border:1px solid var(--line)">
         <div class="dept-head" style="background:linear-gradient(135deg,${deptColor(dept.name)},${deptColor(dept.name)}DD)"><h3>${escapeHtml(dept.name)}</h3><span class="total">${fmtHM(tot)}</span></div>
         <div class="dept-body">
           ${s.map(r=>{
-            const hrs = r.byDept[dept.name] || 0;
+            const hrs = _hOf(r,dept);
             const pct = tot>0 ? (hrs/tot*100) : 0;
             const bw = hrs/mx*100;
             return `<div class="dept-row">
@@ -1344,8 +1389,25 @@ function _dlDraftNoImages(o){
   }
   return rest;
 }
+// v342: on a phone two people share, the one who signed in next found the last
+// person's half-written entry, overtime, trip and leave on the forms (and an
+// overtime saved from it went under the wrong name). Each person starts clean;
+// the drafts stay on the phone and are offered to their own writer only.
+let _formsUid = "";
+function _formsMine(){
+  const me = (state.profile && state.profile.uid) || "";
+  if(!me || _formsUid === me) return;
+  if(_formsUid){
+    clearTimeout(_draftTimer); _draftTimer = null;
+    dailyForm = null; dailyEditId = null; otForm = null; otEditId = null; trForm = null; trEditId = null; leaveForm = null; leaveEditId = null;
+    window._devEdit = null; window._dailyPrefill = null;
+    window._dlParked = false; window._dlDraftMine = false; window._fdParked_ot = false; window._fdParked_tr = false;
+  }
+  _formsUid = me;
+}
 function saveDailyDraft(){
   try{
+    _formsMine();
     if(window._draftSuspend) return;
     if(state.tab!=="Daily Log" || !dailyForm || dailyEditId) return;
     _dlParkDraft();                       // an older draft is set aside before this one is written
@@ -1406,9 +1468,14 @@ function _dlParkDraft(){
 }
 // Set the form on screen aside (kept, and offered back) — used when another
 // screen opens a fresh entry for a job.
+const _dlAside = new WeakSet();   // v342: forms already set aside, so they are not kept a second time
 function _dlSetAside(f){
   if(!f || !_dlFormHasContent(f)) return false;
-  return _dlStorePending({...f, _draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""});
+  if(!_dlStorePending({...f, _draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""})) return false;
+  _dlAside.add(f);
+  clearTimeout(_draftTimer); _draftTimer=null;
+  try{ localStorage.removeItem(DAILY_DRAFT_KEY); }catch(e){}
+  return true;
 }
 // Anything worth keeping on the form? The date and (for an employee) their own
 // name are filled by the app itself, so they do not count.
@@ -1474,10 +1541,13 @@ window.dlClearForm = async function(){
   render();
   window.scrollTo({top:0, behavior:'smooth'});
 };
-function clearDailyDraft(){
+// v342: `keep` after an EDIT is saved: the kept draft is the new entry the person
+// was writing before they opened the older one, so it must not go with the edit.
+function clearDailyDraft(keep){
   clearTimeout(_draftTimer); _draftTimer=null;   // cancel any pending write (race fix)
   window._draftSuspend=true;                     // ignore input/change events fired by the re-render
   setTimeout(()=>{window._draftSuspend=false;},900);
+  if(keep) return;
   try{ localStorage.removeItem(DAILY_DRAFT_KEY); }catch(e){}
 }
 document.addEventListener('input',  ()=>{ if(state.tab==="Daily Log" && !window._draftSuspend) scheduleDailyDraft(); });
@@ -2512,6 +2582,7 @@ function renderDailyLog(){
           ${isAdmin()?`<button class="btn btn-sm" style="background:#E65100;color:#fff;border:none;font-weight:700" onclick="clearManualDT()">⚡ Back to automatic</button>`:`<span style="font-size:11px;font-weight:700;color:#BF360C">Ask an admin to switch it back</span>`}
         </div>
       </div>` : "";
+  _formsMine();
   _dlParkDraft();
   if(!dailyForm){
     // Only a draft written in THIS session refills the form (after cancelling
@@ -2741,7 +2812,7 @@ function renderDailyLog(){
           <td><strong style="color:#2E7D32">${fmtHM(r.duration)}</strong>${
             // An entry saved before v274 that still runs past midnight is ONE
             // record on one day. Say so, and say how to fix it: Update cuts it.
-            (!r.splitGroup && typeof isOvernight==="function" && isOvernight(r))
+            (!r.splitGroup && typeof isOvernight==="function" && isOvernight(r) && daySegments(r).length > 1)
               ? `<div style="font-size:10px;color:#1565C0;font-weight:700;white-space:nowrap" title="Open with \u270F\uFE0F and press Update to record each day separately">\u{1F319} ${daySegments(r).map(s=>fmtHM(s.hours)+" "+fmtDate(s.date).slice(0,6)).join(" + ")} \u2014 Update to split</div>`
               : (r.splitGroup && r.splitOf > 1 ? `<div style="font-size:10px;color:var(--muted)">\u{1F517} ${r.splitIndex}/${r.splitOf}</div>` : "")
           }</td>
@@ -2769,6 +2840,26 @@ function renderDailyLog(){
 // photos stored once, and the job closes once — at the time it really did.
 // v332: the records are built first (_dailyPieceRecords, no writes), then
 // written one by one, so what will be saved can be checked without saving it.
+// Material lines as they are stored: blank lines out, numbers as numbers.
+function _dlCleanParts(arr){
+  return (Array.isArray(arr) ? arr : [])
+    .filter(l => String((l&&(l.name||l.code))||"").trim() && puNum(l.qty) > 0)
+    .map(l => ({code:String(l.code||"").trim(), name:String(l.name||"").trim(), unit:String(l.unit||"").trim(),
+                qty:puNum(l.qty), unitCost:puNum(l.unitCost)}));
+}
+// v342: a material line that names a part but has no quantity used to vanish on
+// Save without a word. Save now says which one, on the tab that holds it.
+function _dlPartsErr(f){
+  const u = resUnits(f), tabs = u.list.length > 1 ? u.list : [null];
+  for(const t of tabs){
+    const L = (t == null ? f : resFor(f, t)).partsUsed;
+    const bad = (Array.isArray(L) ? L : []).find(l => l && String(l.name||l.code||"").trim() && !(puNum(l.qty) > 0));
+    if(!bad) continue;
+    if(t != null && t !== f.resProj){ resStash(f); resLoad(f, t); render(); }
+    return `\u26a0 ${t == null ? "" : (u.mode === "code" ? t : dlpKeyLabel(t)) + ": "}Spare part \u201c${String(bad.name||bad.code).trim()}\u201d has no quantity \u2014 enter it or remove the line`;
+  }
+  return "";
+}
 async function _writeDailyPieces(f, gpsData, editId){
   const built = _dailyPieceRecords(f, gpsData, editId);
   if(!built) return null;
@@ -2813,12 +2904,6 @@ function _dailyPieceRecords(f, gpsData, editId){
   if(!pieces){ toast("⚠ Enter a start and end time so the hours can be placed on the right day"); return null; }
   const chosenAreas = placeList(f,"area"), chosenSites = placeList(f,"site");
   const group = "sg_" + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
-  const cleanParts = arr => Array.isArray(arr)
-    ? arr.filter(l => String((l&&(l.name||l.code))||"").trim() && Number((l&&l.qty)||0) > 0)
-         .map(l => ({code:String(l.code||"").trim(), name:String(l.name||"").trim(),
-                     unit:String(l.unit||"").trim(), qty:Number(l.qty||0),
-                     unitCost:(l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}))
-    : [];
   const prevRow = editId ? (state.daily||[]).find(x=>x.id===editId) : null;
   const selfRev = (isAdmin()||isHR()) && !canApprove({employee: f.employee});
   // The project a work-item thread and a request / task link belong to: the
@@ -2859,7 +2944,7 @@ function _dailyPieceRecords(f, gpsData, editId){
     rec.date = pc.dayOffset ? _dateAdd(f.date, pc.dayOffset) : f.date;
     rec.duration = +timeToHrs(pc.start, pc.end).toFixed(4);
     rec.dept = projDept(p);
-    rec.partsUsed = cleanParts(rec.partsUsed);
+    rec.partsUsed = _dlCleanParts(rec.partsUsed);
     // The "final log of this maintenance round" mark belongs to the
     // Preventive Maintenance code only, not to the other codes' parts.
     if((codeSplit || !single) && String(pc.code||"").trim().toLowerCase() !== "preventive maintenance") rec.pmFinal = false;
@@ -2875,7 +2960,9 @@ function _dailyPieceRecords(f, gpsData, editId){
       rec.pmFinal = false;
     }
     if(pieces.length > 1){ rec.splitGroup = group; rec.splitIndex = i + 1; rec.splitOf = pieces.length; }
-    else { delete rec.splitGroup; delete rec.splitIndex; delete rec.splitOf; }
+    // v342: a part being edited stays linked to the other parts of its visit
+    // (the evening half ends at 00:00 and comes through here too).
+    else if(!(prevRow && prevRow.splitGroup && prevRow.splitOf > 1)){ delete rec.splitGroup; delete rec.splitIndex; delete rec.splitOf; }
     // A thread and a link name ONE job on ONE project. Another project's
     // piece drops them; the same project's next-day piece (a night shift) is
     // the same visit and keeps them, so the job closes where it really did.
@@ -2922,16 +3009,17 @@ async function saveDailyMulti(gpsData){
   const lastPm = saved.filter(r => String(r.projectCode||"").trim().toLowerCase()==="preventive maintenance").pop();
   if(lastPm && typeof window.pmOnDailySaved==="function") window.pmOnDailySaved(lastPm, !!f.pmFinal, wasNew);
   await _dailyDeviceSync();
-  clearDailyDraft();
-  window._draftToastShown = false;
+  clearDailyDraft(!wasNew);          // v342: see clearDailyDraft
+  window._draftToastShown = !wasNew;
   dailyForm = null; dailyEditId = null;
   render();
+  const _back = _dlDraftBack(wasNew);
   window.scrollTo({top:0, behavior:'smooth'});
   const days = new Set(saved.map(r=>r.date)).size;
   const projects = new Set(saved.map(r=>r.project)).size;
   const codes = new Set(saved.map(r=>String(r.projectCode||"").trim()).filter(Boolean)).size;
-  saveToast(saved.length === 1 ? "Saved \u2713"
-    : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${codes>1?codes+" codes, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`);
+  saveToast((saved.length === 1 ? "Saved \u2713"
+    : `Saved \u2713 \u2014 ${projects>1?projects+" projects, ":""}${codes>1?codes+" codes, ":""}${days>1?"each day counted separately: ":""}${_piecesSummary(saved)}`) + _back);
   if(typeof dailyLinkSync === "function" && _dlLinkChanged(prevRow, f)) dailyLinkSync(saved);
   if(wasNew && (emailGetSettings().triggers||[]).includes("daily")){
     saved.forEach(r => _emailBuffer.push(r));
@@ -2961,12 +3049,19 @@ async function _otSaveSplit(isEdit){
     if(sl.dayOffset) rec.date = _dateAdd(otForm.date, sl.dayOffset);   // after midnight = next day
     rec.hours = +timeToHrs(sl.start, sl.end).toFixed(4);
     rec.splitGroup = group; rec.splitIndex = i + 1; rec.splitOf = slices.length;
-    await fbSave("overtime", {
+    const _ok = await fbSave("overtime", {
       ...rec,
       dept: projDept(sl.project), day: dayName(rec.date),
       createdBy: state.profile.uid,
       id: (isEdit && i === 0) ? otEditId : undefined,   // LAST
     });
+    // v342: a refused write stops here, as in the Daily Log. Nothing saved: the
+    // form stays (null). Some parts saved: they are kept, the rest is named.
+    if(!_ok){
+      if(!i) return null;
+      setTimeout(() => toast("\u26a0 " + (slices.length - i) + " of " + slices.length + " parts were NOT saved \u2014 add them again"), 1600);
+      return true;
+    }
   }
   return true;
 }
@@ -2975,32 +3070,31 @@ window._otSaveSplit = _otSaveSplit;
 // Device sync after a daily save, shared by the single and the split path.
 async function _dailyDeviceSync(){
   // ── Central device sync: if a device was selected and edited, update the devices collection ──
-  if(dailyForm.deviceSerial && window._devEdit){
+  // v342: only the fields changed on this form are written. The whole buffer used
+  // to go out, so an entry left open put back the status, address or model the
+  // device had when the form was opened, over what someone set meanwhile.
+  const _tch = (window._devEdit && window._devEdit._touched) || {};
+  if(dailyForm.deviceSerial && window._devEdit && Object.keys(_tch).length){
     const dev = (state.devices||[]).find(d=>d.serialNumber===dailyForm.deviceSerial);
     if(dev){
       const perms2 = getEmpPermissions(dailyForm.employee||state.profile.employeeName||"");
       const canFull = isAdmin() || perms2.fullDeviceEdit;
       // Basic fields everyone with tracking can update
       const patch = {
-        status: window._devEdit.status ?? dev.status,
-        installDate: window._devEdit.installDate ?? dev.installDate,
         updatedAt: new Date().toISOString(),
         updatedFrom: "daily-log",
         updatedByName: dailyForm.employee||state.profile.employeeName||"",
       };
       // Full-edit fields only if permitted
-      if(canFull){
-        if(window._devEdit.ipAddress !== undefined) patch.ipAddress = window._devEdit.ipAddress;
-        if(window._devEdit.model !== undefined) patch.model = window._devEdit.model;
-        if(window._devEdit.vendor !== undefined) patch.vendor = window._devEdit.vendor;
-        if(window._devEdit.warrantyExp !== undefined) patch.warrantyExp = window._devEdit.warrantyExp;
-        if(window._devEdit.stack !== undefined) patch.stack = window._devEdit.stack;
-      }
+      ["status","installDate"].concat(canFull ? ["ipAddress","model","vendor","warrantyExp","stack"] : [])
+        .forEach(k => { if(_tch[k] && window._devEdit[k] !== undefined) patch[k] = window._devEdit[k]; });
       try{
         const {db, doc, setDoc} = window.__fb;
         await _ackWrite(setDoc(doc(db,"devices",dev.id), patch, {merge:true}));   // v339: offline the write is queued, never awaited
         saveToast("📟 Device updated centrally ✓");
-      }catch(e){ /* device sync is best-effort; entry already saved */ }
+      }catch(e){ // best-effort; the entry is already saved — but say so (v342)
+        setTimeout(() => toast("\u26a0 The entry is saved, but the device was NOT updated: " + ((e && e.message) || e)), 1700);
+      }
     }
   }
   window._devEdit = null;
@@ -3012,7 +3106,10 @@ let _dlSaveBusy = false;
 async function _dlOneSave(fn){
   if(_dlSaveBusy){ toast("Saving\u2026 please wait"); return; }
   _dlSaveBusy = true;
-  try{ return await fn(); } finally { _dlSaveBusy = false; }
+  try{
+    if(_dlPhotoJob){ toast("Preparing the photos\u2026"); await _dlPhotoJob.catch(()=>{}); if(!dailyForm) return; }   // v342
+    return await fn();
+  } finally { _dlSaveBusy = false; }
 }
 function saveDaily(){ return _dlOneSave(_saveDailyRun); }
 function saveDailyAndNext(){ return _dlOneSave(_saveDailyAndNextRun); }
@@ -3021,6 +3118,7 @@ async function _saveDailyRun(){
   if(isEmployee() && !state.profile.employeeName){
     return toast("⚠ Your account has no employee profile — contact your admin");
   }
+  if(dailyEditId) editRebase("daily", dailyForm, dailyEditId);      // v342: another person's changes stay
   if(!dailyForm.employee) return toast("⚠ Employee field is empty");
   if(!dailyForm.date)     return toast("⚠ Date is required");
   if(!projectList(dailyForm).length)  return toast("⚠ Please select a Project");
@@ -3079,6 +3177,7 @@ async function _saveDailyRun(){
     }
   }
 
+  { const _pe = _dlPartsErr(dailyForm); if(_pe) return toast(_pe); }   // v342
   // Area/Site requirement: if admin enabled it for this employee AND the project has areas,
   // the employee must pick an area and a site.
   if(!isAdmin() && perms.equipmentRequired && dlpMulti(dailyForm)){
@@ -3152,13 +3251,7 @@ async function _saveDailyRun(){
     // Material consumption, sanitised: the spread above would persist blank
     // lines and string quantities. Each line keeps its OWN price so a later
     // catalogue change never rewrites a historical job cost.
-    partsUsed: Array.isArray(dailyForm.partsUsed)
-      ? dailyForm.partsUsed
-          .filter(l => String((l&&(l.name||l.code))||"").trim() && Number((l&&l.qty)||0) > 0)
-          .map(l => ({code:String(l.code||"").trim(), name:String(l.name||"").trim(),
-                      unit:String(l.unit||"").trim(), qty:Number(l.qty||0),
-                      unitCost: (l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}))
-      : [],
+    partsUsed: _dlCleanParts(dailyForm.partsUsed),
   };
   ["_wiStamp","codeList","codeAlloc","_codeTyped","projBlocks"].forEach(k => delete savedRecord[k]);   // v321: form state, not data
   const isNewDailyEntry = !dailyEditId;
@@ -3188,12 +3281,12 @@ async function _saveDailyRun(){
 
   await _dailyDeviceSync();
 
-  clearDailyDraft();                 // MUST run BEFORE render(): otherwise the
-  window._draftToastShown=false;     // re-render finds the old draft and restores it
+  clearDailyDraft(!isNewDailyEntry); // MUST run BEFORE render(): otherwise the
+  window._draftToastShown=!isNewDailyEntry;     // re-render finds the old draft and restores it
   dailyForm=null;dailyEditId=null;
   render();
   window.scrollTo({top:0, behavior:'smooth'});   // fresh blank form, back at Employee
-  saveToast("Saved ✓");
+  saveToast("Saved ✓" + _dlDraftBack(isNewDailyEntry));
   // WhatsApp stays manual (📲 button per row).
   // Email logic:
   //  - If a "Save & Add" sequence is in progress, this entry is the FINAL one:
@@ -3238,6 +3331,7 @@ async function _saveDailyAndNextRun(){
     }
   }
   if(isEmployee()) return toast("Use Save for single entry");
+  { const _pe = _dlPartsErr(dailyForm); if(_pe) return toast(_pe); }   // v342
   // v334: an entry on several projects is saved one record per project (and
   // per code), exactly as Save does it, and the projects, their blocks and the
   // hours stay on the form for the next person.
@@ -3272,8 +3366,8 @@ async function _saveDailyAndNextRun(){
     if(typeof dailyLinkSync === "function") dailyLinkSync(saved);
     if((emailGetSettings().triggers||[]).includes("daily")) saved.forEach(r => bufferTaskEmail(r));
     const savedEmp = dailyForm.employee;
-    window._devEdit = null;
-    dailyForm = { ...dailyForm, employee: "" };
+    await _dlNextSync(saved);
+    dailyForm = { ...dailyForm, employee: "", pmFinal: false };
     saveDailyDraft();
     render();
     window.scrollTo({top:0, behavior:'smooth'});
@@ -3294,10 +3388,7 @@ async function _saveDailyAndNextRun(){
   };
   ["_wiStamp","codeList","codeAlloc","_codeTyped","projBlocks"].forEach(k => delete recordForEmail[k]);   // v321
   // v341: blank material lines and typed quantities, cleaned as Save does
-  recordForEmail.partsUsed = (Array.isArray(dailyForm.partsUsed) ? dailyForm.partsUsed : [])
-    .filter(l => String((l&&(l.name||l.code))||"").trim() && Number((l&&l.qty)||0) > 0)
-    .map(l => ({code:String(l.code||"").trim(), name:String(l.name||"").trim(), unit:String(l.unit||"").trim(), qty:Number(l.qty||0),
-                unitCost:(l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}));
+  recordForEmail.partsUsed = _dlCleanParts(dailyForm.partsUsed);
   // v341: a refused write keeps the form and the person's name on it, as Save
   // does; it used to say "Saved" and clear the name all the same.
   if(!(await fbSave("daily",{
@@ -3317,8 +3408,8 @@ async function _saveDailyAndNextRun(){
   // Resolution (work type, status, category, subcategory, text, photos)
   // and notes. Only the employee is cleared for the next person.
   const savedEmp = dailyForm.employee;
-  window._devEdit = null;        // device-edit buffer applies to the saved entry only
-  dailyForm = { ...dailyForm, employee: "" };
+  await _dlNextSync([recordForEmail]);   // device-edit buffer applies to the saved entry only
+  dailyForm = { ...dailyForm, employee: "", pmFinal: false };
   saveDailyDraft();   // carried task survives even a sudden reload
   render();
   // Scroll back to the top of the form so the user clearly sees the fresh entry
@@ -3326,19 +3417,31 @@ async function _saveDailyAndNextRun(){
   saveToast(`Saved for ${savedEmp} ✓ — same task ready for next employee`);
 }
 
+// v342: "Save & next person" did not send the device changes typed on the form
+// (it threw them away although the form says they are sent), nor close the
+// maintenance round when "Final log" was ticked. Both now happen with the first
+// person of the crew, once: the tick is not carried to the next person.
+async function _dlNextSync(recs){
+  const pm = recs.filter(r => String(r.projectCode||"").trim().toLowerCase()==="preventive maintenance").pop();
+  if(pm && dailyForm.pmFinal && typeof window.pmOnDailySaved==="function") window.pmOnDailySaved(pm, true, true);
+  await _dailyDeviceSync();
+}
+
 // ── Combined email buffer for "Save & Add for Another Employee" ──
 // Collects entries, then sends ONE email listing all employees after a pause.
 let _emailBuffer = [];
 let _emailBufferTimer = null;
 function bufferTaskEmail(record){
+  const _es = emailGetSettings();
+  if(!_es.enabled || !_es.autoSend) return;      // v342: nothing is queued (or promised) while e-mail is off
   _emailBuffer.push(record);
   if(_emailBufferTimer) clearTimeout(_emailBufferTimer);
-  // Fallback: if the user never clicks the final "Add Work Entry", send the
+  // Fallback: if the user never presses the final "Add Entry", send the
   // combined email automatically 60s after the last "Save & Add".
   _emailBufferTimer = setTimeout(flushTaskEmailBuffer, 60000);
   // v324: a split entry is several records of one person; count people
   const _ppl = new Set(_emailBuffer.map(e => e.employee).filter(Boolean)).size;
-  toast(`📧 ${_ppl} employee(s) queued — click "Add Work Entry" for the last one to send the combined email`);
+  toast(`📧 ${_ppl} employee(s) queued — press "Add Entry" for the last one to send the combined email`);
 }
 async function flushTaskEmailBuffer(){
   if(_emailBuffer.length === 0) return;
@@ -3349,7 +3452,7 @@ async function flushTaskEmailBuffer(){
   const s = emailGetSettings();
   if(!s.enabled || !s.autoSend) return;
   if(!s.serviceId || !s.templateId || !s.publicKey) return;
-  if(typeof emailjs === "undefined") return;
+  // v342: the e-mail library loads on first use (below); stopping here because it is not loaded yet meant no e-mail ever left.
   const recipients = resolveEmailRecipients();
   if(recipients.length === 0) return;
 
@@ -3396,9 +3499,18 @@ async function flushTaskEmailBuffer(){
 window.flushTaskEmailBuffer = flushTaskEmailBuffer;
 
 // ═══ RESOLUTION IMAGE HANDLERS ═══
-async function handleResolutionImages(fileList){
+// v342: preparing photos takes seconds on a phone. They go to the project (or
+// code) tab they were picked on, even if another tab is open by then, and Save
+// waits for them (_dlOneSave) instead of saving the entry without them.
+let _dlPhotoJob = null;
+function handleResolutionImages(fileList){
+  const p = _dlAddPhotos(fileList).finally(() => { if(_dlPhotoJob === p) _dlPhotoJob = null; });
+  return (_dlPhotoJob = p);
+}
+async function _dlAddPhotos(fileList){
   if(!fileList || fileList.length === 0) return;
-  const current = dailyForm.resolutionImages || [];
+  const form = dailyForm, tab = form.resProj || "";
+  const current = (form.resolutionImages || []).slice(), had = current.length;
   const remaining = 3 - current.length;
   if(remaining <= 0){
     toast("Maximum 3 images reached. Remove one first.");
@@ -3419,11 +3531,17 @@ async function handleResolutionImages(fileList){
       }
       current.push({ data: base64, sizeKB, addedAt: new Date().toISOString() });
     }
-    dailyForm.resolutionImages = current;
+    if(dailyForm !== form) return toast("\u26a0 The photos were not added \u2014 the entry they were for is no longer on the form");
+    const fresh = current.slice(had);
+    const put = o => { o.resolutionImages = (o.resolutionImages || []).concat(fresh).slice(0, 3); };
+    if((form.resProj || "") === tab) put(form);
+    else if(form.projRes && form.projRes[tab]) put(form.projRes[tab]);
+    else put(form);                                   // that project or code was removed meanwhile
     // Clear file input
     const inp = document.getElementById('resImageInput');
     if(inp) inp.value = '';
     render();
+    scheduleDailyDraft();                             // the draft was written before they were ready
     // v326: the new thumbnails can land under the pinned Save bar; bring the
     // photo box fully into view above it.
     try{ setTimeout(()=>{ const ph = document.querySelector("#content .rs-sec.k-photos"); if(ph && typeof sbReveal==="function") sbReveal(ph); }, 60); }catch(_){}
@@ -3574,15 +3692,64 @@ async function purgeResolutionImagesCustom(){
   toast(`✓ Cleaned ${r.done} record(s) — space freed` + (r.failed ? ` · ${r.failed} failed, try again` : ""));
 }
 window.purgeResolutionImagesCustom = purgeResolutionImagesCustom;
+// ═══ TWO PEOPLE, ONE ENTRY (v342) ═════════════════════════════════════════
+// A save writes the whole record. An entry left open on one phone while HR
+// corrected or priced it on another therefore wiped the other person's change
+// without a word. The form now remembers the record as it was opened: what this
+// person did not touch, and somebody else changed meanwhile, is taken from the
+// record as it stands before the save. Fields that only make sense together
+// (project with its places and code, the date with its times) go together;
+// where both changed the same thing, the last save wins as before.
+const EDIT_GROUPS = [
+  ["project","projects","projectAlloc","projectCode","projectCodes","dept","area","areas","site","sites","deviceSerial","pmFinal"],
+  ["date","dateTo","start","end","duration","hours","day","days","perDiem","type","kind","from","to","halfPart","startTime","endTime"],
+  ["location","locations"], ["taskCategory","taskSubcategory"], ["threadId","requestId","taskId"], ["splitGroup","splitIndex","splitOf"]];
+const _editBase = {};
+const _ebStr = v => JSON.stringify(v === undefined ? null : v);
+// Called once the form is on screen: rendering fills in a few defaults itself.
+function rowOpened(col, rec, form){
+  if(rec && form) _editBase[col] = {id:rec.id, rec:JSON.parse(JSON.stringify(rec)), form:JSON.parse(JSON.stringify(form))};
+}
+// Brings other people's changes into the form. Returns how many fields came in.
+function editRebase(col, form, id){
+  const b = _editBase[col], cur = (state[col]||[]).find(x => x.id === id);
+  if(!form || !id || !b || b.id !== id || !cur) return 0;
+  const skip = new Set(["id","approval","approvalNote","createdBy","projRes","resProj","resMode","projBlocks","_allocTyped"]);
+  if(form.resProj) RES_FIELDS.forEach(k => skip.add(k));        // an old shared entry: its resolutions are in tabs
+  const grouped = new Set([].concat(...EDIT_GROUPS));
+  const keys = new Set(Object.keys(cur).concat(Object.keys(b.rec)).filter(k => !grouped.has(k)));
+  let n = 0;
+  EDIT_GROUPS.concat([...keys].map(k => [k])).forEach(g => {
+    const ks = g.filter(k => !skip.has(k));
+    const theirs = ks.filter(k => _ebStr(cur[k]) !== _ebStr(b.rec[k]));
+    if(!theirs.length || ks.some(k => _ebStr(form[k]) !== _ebStr(b.form[k]))) return;
+    theirs.forEach(k => {
+      if(cur[k] === undefined) delete form[k]; else form[k] = JSON.parse(JSON.stringify(cur[k]));
+      b.rec[k] = cur[k]; b.form[k] = form[k]; n++;
+    });
+  });
+  return n;
+}
+Object.assign(window, {rowOpened, editRebase});
+// After an edit is saved the new entry that was being written is on the form
+// again: the message says so. Empty text when there was none.
+function _dlDraftBack(wasNew){
+  window._draftToastShown = false;
+  return (!wasNew && dailyForm && !dailyEditId && _dlFormHasContent(dailyForm)) ? " \u2014 the new entry you were writing is back on the form" : "";
+}
 function editDaily(id){
   const r=state.daily.find(x=>x.id===id);
   if(r){
+    // v342: a new entry half written is kept as it is now; it comes back on the
+    // form when this edit is saved or cancelled. It used to be lost on Update.
+    if(!dailyEditId && dailyForm && !_dlAside.has(dailyForm) && _dlFormHasContent(dailyForm)){ clearTimeout(_draftTimer); saveDailyDraft(); }
     dailyForm={
       ...r,
       location:r.location||"",
       resolutionText:r.resolutionText||"",
       resolutionImages:(r.resolutionImages||[]).slice(),   // v341: a copy — removing a photo on the form changed the saved entry on screen before Save
       deviceSerial:r.deviceSerial||"",
+      dateAuto:false,          // v342: a saved entry's date is never "today by default" (see editOT)
     };
     dailyEditId=id;
     // An entry saved before resolutions were per project holds ONE resolution
@@ -3597,6 +3764,7 @@ function editDaily(id){
     // Pre-load the device edit buffer if this entry references a device
     if(r.deviceSerial){ window._loadDeviceEdit(r.deviceSerial); } else { window._devEdit = null; }
     render();
+    rowOpened("daily", r, dailyForm);
     window.scrollTo(0,0);
   }
 }
@@ -3659,6 +3827,17 @@ function _fdClear(kind){
   clearTimeout(_fdTimers[kind]);
   try{ localStorage.removeItem(D.key); }catch(e){}
 }
+// v342: a new entry half written when an older one is opened for editing is set
+// aside and offered back at the top of the form; it used to be overwritten.
+function _fdAside(kind){
+  const D=FORM_DRAFTS[kind], f=D.get();
+  if(D.editing() || !_fdHasContent(kind, f)) return;
+  _fdPark(kind); clearTimeout(_fdTimers[kind]);
+  try{
+    localStorage.setItem(D.pend, JSON.stringify({..._withoutId(f), _draftAt:Date.now(), _draftUid:(state.profile&&state.profile.uid)||""}));
+    localStorage.removeItem(D.key);
+  }catch(e){}
+}
 function _fdOnEdit(){
   const kind = state.tab==="Overtime" ? "ot" : state.tab==="Travel" ? "tr" : null;
   if(!kind || window._draftSuspend) return;
@@ -3714,6 +3893,7 @@ window.fdDiscard = function(kind){
 //  OVERTIME
 // ═══════════════════════════════════════════════════════════════════════
 function renderOvertime(){
+  _formsMine();
   rollAutoDate(window.otForm);
   if(!otForm){
     otForm={date:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",hours:"",start:"",end:"",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
@@ -3777,6 +3957,7 @@ function renderOvertime(){
   </div>`;
 }
 async function saveOT(){
+  if(otEditId) editRebase("overtime", otForm, otEditId);   // v342
   if(!otForm.employee||!otForm.date) return toast("Required: Employee and Date");
   if(!otForm.start||!otForm.end) return toast("Required: Start Time and End Time");
   const computed = timeToHrs(otForm.start, otForm.end);
@@ -3790,22 +3971,25 @@ async function saveOT(){
     if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
     otForm.employee = state.profile.employeeName;
   }
+  if(!(await _hrTwiceGate("overtime", otForm, otEditId))) return;   // v342
   if(projectList(otForm).length > 1 || isOvernight(otForm)){
-    if(!(await _otSaveSplit(!!otEditId))) return toast("\u26a0 Enter a start and end time to divide the overtime");
+    const _sp = await _otSaveSplit(!!otEditId);
+    if(_sp === null) return;               // v342: refused, fbSave has said why; the form stays
+    if(!_sp) return toast("\u26a0 Enter a start and end time to divide the overtime");
   } else {
-  await fbSave("overtime",{
+  if(!(await fbSave("overtime",{
     id:otEditId||undefined,
     ..._withoutId(otForm),hours:+otForm.hours,
     ...hrCodesOut(otForm),
     dept:projDept(otForm.project),day:dayName(otForm.date),
     createdBy:state.profile.uid,
-  });
+  }))) return;   // v342: a refused write keeps the form
   }
   const _wasEditOT=!!otEditId;
   if(!_wasEditOT) _fdClear("ot");        // v284: the kept draft is now saved
   otForm=null;otEditId=null;
   render(); window.scrollTo({top:0,behavior:'smooth'});   // fresh blank form (missing render() left dead inputs)
-  toast(_wasEditOT?"Updated ✓":"Saved ✓");
+  saveToast(_wasEditOT?"Updated ✓":"Saved ✓");
 }
 async function saveOTAndNext(){
   if(!otForm.employee||!otForm.date)return toast("Required: Employee and Date");
@@ -3817,16 +4001,19 @@ async function saveOTAndNext(){
   { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
   { const _cm = codeMissingFor(otForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   { const _oe = otEntitlementError(otForm); if(_oe) return toast("\u26d4 " + _oe); }   // v285
+  if(!(await _hrTwiceGate("overtime", otForm, null))) return;       // v342
   if(projectList(otForm).length > 1 || isOvernight(otForm)){
-    if(!(await _otSaveSplit(false))) return toast("\u26a0 Enter a start and end time to divide the overtime");
+    const _sp = await _otSaveSplit(false);
+    if(_sp === null) return;               // v342: see saveOT
+    if(!_sp) return toast("\u26a0 Enter a start and end time to divide the overtime");
   } else {
-  await fbSave("overtime",{
+  if(!(await fbSave("overtime",{
     id:undefined,
     ..._withoutId(otForm),hours:+otForm.hours,
     ...hrCodesOut(otForm),
     dept:projDept(otForm.project),day:dayName(otForm.date),
     createdBy:state.profile.uid,
-  });
+  }))) return;   // v342: a refused write keeps the form and the person's name on it
   }
   const savedEmp = otForm.employee;
   _fdClear("ot");
@@ -3834,7 +4021,40 @@ async function saveOTAndNext(){
   render();
   saveToast(`Saved for ${savedEmp} ✓ — Select next employee`);
 }
-function editOT(id){const r=state.overtime.find(x=>x.id===id);if(r){otForm={...r,hours:String(r.hours||""),start:r.start||"",end:r.end||""};otEditId=id;render();window.scrollTo(0,0);}}
+// v342: the same overtime, trip or day of leave entered twice was counted (and
+// paid) twice without a word. As the Daily Log does for its hours since v277,
+// the person is told what is already there and decides.
+function _hrTwice(col, f, editId){
+  const emp = String((f && f.employee) || "").trim(); if(!emp) return [];
+  const mine = (state[col]||[]).filter(r => r && r.id !== editId && (r.employee||"") === emp);
+  if(col === "overtime"){
+    const a = _dlSpan(f, f.date); if(!a) return [];
+    return mine.filter(r => { const b = _dlSpan(r, f.date); return b && b[0] < a[1] && a[0] < b[1]; })
+      .map(r => `${fmtDate(r.date)} ${r.start}\u2013${r.end}${r.project ? " \u00b7 " + r.project : ""}`);
+  }
+  const from = col === "leaves" ? "from" : "date", to = col === "leaves" ? "to" : "dateTo";
+  const end = r => (col === "travel" ? trEnd(r) : r[to]) || r[from];
+  const span = r => col !== "leaves" || (r.kind||"full") === "full" ? [0, 1440]          // part of the day a leave takes
+    : r.kind === "half" ? (r.halfPart === "second" ? [780, 1050] : [510, 780]) : [_hm2min(r.startTime) || 0, _hm2min(r.endTime) || 0];
+  const a = span(f);
+  return mine.filter(r => { if(!r[from] || r[from] > end(f) || end(r) < f[from]) return false; const b = span(r); return b[0] < a[1] && a[0] < b[1]; })
+    .map(r => (r[from] === end(r) ? fmtDate(r[from]) : `${fmtDate(r[from])} \u2192 ${fmtDate(end(r))}`)
+      + (col === "leaves" ? ` \u00b7 ${leaveTypeInfo(r.type).label}${(r.kind||"full") === "full" ? "" : r.kind === "half" ? " (half day)" : ` ${r.startTime}\u2013${r.endTime}`}` : r.project ? " \u00b7 " + r.project : ""));
+}
+async function _hrTwiceGate(col, f, editId){
+  // an edit that leaves the person and the time as they were asks nothing
+  const was = editId ? (state[col]||[]).find(r => r.id === editId) : null;
+  if(was && ["employee","date","dateTo","start","end","from","to","kind","halfPart","startTime","endTime"].every(k => !was[k] || String(was[k]) === String(f[k]||""))) return true;
+  const hit = _hrTwice(col, f, editId);
+  if(!hit.length) return true;
+  const what = {overtime:"overtime in these hours", travel:"a trip on these days", leaves:"leave in this time"}[col];
+  return !!(await uiConfirm(`Already entered\n\n${f.employee} already has ${what}:\n${hit.slice(0,4).map(x => "\u2022 " + x).join("\n")}${hit.length > 4 ? `\n\u2026and ${hit.length - 4} more` : ""}\n\nSaved as well, the shared time counts twice${col === "travel" ? ", per diem too" : ""}. Save anyway?`,
+    {okText:"Save anyway", danger:false}));
+}
+Object.assign(window, {_hrTwice});
+// v342: dateAuto was saved with the entry, so opening an earlier day's overtime
+// moved its date to today, and Update wrote it there.
+function editOT(id){const r=state.overtime.find(x=>x.id===id);if(r){_fdAside("ot");otForm={...r,dateAuto:false,hours:String(r.hours||""),start:r.start||"",end:r.end||""};otEditId=id;render();rowOpened("overtime",r,otForm);window.scrollTo(0,0);}}
 async function delOT(id){ await deleteWithUndo("overtime", id, "Overtime deleted"); }
 function cancelOT(){otForm=null;otEditId=null;render();}
 Object.assign(window,{saveOT,saveOTAndNext,editOT,delOT,cancelOT});
@@ -3869,6 +4089,7 @@ function trSyncDays(){
 Object.assign(window,{trDaysBetween,trSyncDays});
 
 function renderTravel(){
+  _formsMine();
   rollAutoDate(window.trForm);
   if(!trForm){
     trForm={date:today(),dateTo:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",days:"1",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
@@ -3927,6 +4148,7 @@ function renderTravel(){
   </div>`;
 }
 async function saveTr(){
+  if(trEditId) editRebase("travel", trForm, trEditId);     // v342
   if(!trForm.employee||!trForm.date||!trForm.dateTo)return toast("Required: Employee, From and To dates");
   if(trForm.dateTo<trForm.date) return toast("⚠ 'To' date cannot be before 'From'");
   trSyncDays();
@@ -3938,7 +4160,8 @@ async function saveTr(){
     if(!state.profile.employeeName) return toast("Your account has no employee profile. Contact admin.");
     trForm.employee = state.profile.employeeName;
   }
-  await fbSave("travel",{
+  if(!(await _hrTwiceGate("travel", trForm, trEditId))) return;     // v342
+  if(!(await fbSave("travel",{
     id:trEditId||undefined,
     ..._withoutId(trForm),days:+trForm.days,
     ...hrCodesOut(trForm),
@@ -3947,12 +4170,12 @@ async function saveTr(){
     perDiem:+trForm.days*PER_DIEM_RATE,
     perDiemStatus: trForm.perDiemStatus||"received",
     createdBy:state.profile.uid,
-  });
+  }))) return;   // v342: a refused write keeps the form
   const _wasEditTr=!!trEditId;
   if(!_wasEditTr) _fdClear("tr");        // v284: the kept draft is now saved
   trForm=null;trEditId=null;
   render(); window.scrollTo({top:0,behavior:'smooth'});
-  toast(_wasEditTr?"Updated ✓":"Saved ✓");
+  saveToast(_wasEditTr?"Updated ✓":"Saved ✓");
 }
 async function saveTrAndNext(){
   if(!trForm.employee||!trForm.date||!trForm.dateTo)return toast("Required: Employee, From and To dates");
@@ -3962,7 +4185,8 @@ async function saveTrAndNext(){
   { const _e = projectAllocError(trForm, Number(trForm.days), "days"); if(_e) return toast("⚠ " + _e); }
   { const _cm = codeMissingFor(trForm); if(_cm) return toast(`\u26a0 ${_cm} requires a project code \u2014 choose it under Project Code`); }   // v282
   if(isEmployee()) return toast("Use Save for single entry");
-  await fbSave("travel",{
+  if(!(await _hrTwiceGate("travel", trForm, null))) return;         // v342
+  if(!(await fbSave("travel",{
     id:undefined,
     ..._withoutId(trForm),days:+trForm.days,
     ...hrCodesOut(trForm),
@@ -3971,7 +4195,7 @@ async function saveTrAndNext(){
     perDiem:+trForm.days*PER_DIEM_RATE,
     perDiemStatus: trForm.perDiemStatus||"received",
     createdBy:state.profile.uid,
-  });
+  }))) return;   // v342
   const savedEmp = trForm.employee;
   _fdClear("tr");
   trForm = {...trForm, employee:""};
@@ -3981,6 +4205,7 @@ async function saveTrAndNext(){
 function editTr(id){
   const r=state.travel.find(x=>x.id===id);
   if(!r) return;
+  _fdAside("tr");
   // Legacy rows stored only a start date + a day count — derive the end date
   // so the range picker shows something meaningful.
   let to=r.dateTo;
@@ -3990,7 +4215,7 @@ function editTr(id){
     to=`${d0.getFullYear()}-${String(d0.getMonth()+1).padStart(2,"0")}-${String(d0.getDate()).padStart(2,"0")}`;
   }
   trForm={...r,days:String(r.days),dateTo:to||r.date,dateAuto:false};
-  trEditId=id; render(); window.scrollTo(0,0);
+  trEditId=id; render(); rowOpened("travel", r, trForm); window.scrollTo(0,0);
 }
 async function delTr(id){ await deleteWithUndo("travel", id, "Travel deleted"); }
 function cancelTr(){trForm=null;trEditId=null;render();}
@@ -4065,8 +4290,13 @@ function leaveKindBadge(kind){
 }
 
 function renderLeaves(){
+  _formsMine();
+  // v342: an untouched form left open over midnight starts on the new day, as the
+  // Daily Log, Overtime and Travel do.
+  if(leaveForm && leaveForm.dateAuto && !leaveEditId && leaveForm.from !== today()) leaveForm.from = leaveForm.to = today();
   if(!leaveForm){
     leaveForm = {
+      dateAuto: true,
       employee: isEmployee() ? state.profile.employeeName : "",
       type: "annual",
       kind: "full",
@@ -4138,12 +4368,12 @@ function renderLeaves(){
 
       ${leaveForm.kind === "full" ? `
         <div class="field"><label>From <span class="req">*</span></label>
-          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;render()"></div>
+          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;window.leaveForm.dateAuto=false;render()"></div>
         <div class="field"><label>To <span class="req">*</span></label>
-          <input type="date" value="${leaveForm.to}" onchange="window.leaveForm.to=this.value;render()"></div>
+          <input type="date" value="${leaveForm.to}" onchange="window.leaveForm.to=this.value;window.leaveForm.dateAuto=false;render()"></div>
       ` : `
         <div class="field"><label>Date <span class="req">*</span></label>
-          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;window.leaveForm.to=this.value;render()"></div>
+          <input type="date" value="${leaveForm.from}" onchange="window.leaveForm.from=this.value;window.leaveForm.to=this.value;window.leaveForm.dateAuto=false;render()"></div>
       `}
 
       ${leaveForm.kind === "half" ? `
@@ -4198,7 +4428,7 @@ function renderLeaves(){
 
   <div class="card">
     <div class="card-title">Leave Log · ${visibleLeaves.length}</div>
-    ${visibleLeaves.length===0?`<div class="empty empty2"><span class="e-ic">🌴</span><div class="e-t">No leaves recorded</div><div class="e-m">Approved leaves will show up here</div></div>`:`
+    ${visibleLeaves.length===0?`<div class="empty empty2"><span class="e-ic">🌴</span><div class="e-t">No leaves recorded</div><div class="e-m">Leaves you add will show up here</div></div>`:`
     <div class="tbl-wrap"><table class="tbl">
       <thead><tr>
         <th>Employee</th><th>Type</th><th>Kind</th><th>Date</th><th>Detail</th><th>Hours</th><th>Days Eq.</th><th>Notes</th><th></th>
@@ -4235,6 +4465,7 @@ function renderLeaves(){
 }
 
 async function saveLeave(){
+  if(leaveEditId) editRebase("leaves", leaveForm, leaveEditId);   // v342
   if(!leaveForm.employee)return toast("Employee required");
   // Strict employee guard: force own name on save
   if(isEmployee()){
@@ -4256,17 +4487,18 @@ async function saveLeave(){
     leaveForm.to = leaveForm.from;
   }
   const amount = computeLeaveAmount(leaveForm);
-  await fbSave("leaves", {
+  if(!(await _hrTwiceGate("leaves", leaveForm, leaveEditId))) return;   // v342
+  if(!(await fbSave("leaves", {
     id: leaveEditId || undefined,
     ..._withoutId(leaveForm),
     hours: amount.hours,
     days: amount.days,
     createdBy: state.profile.uid,
-  });
+  }))) return;   // v342: a refused write keeps the form
   const _wasEditLv = !!leaveEditId;
   leaveForm = null; leaveEditId = null;
   render(); window.scrollTo({top:0,behavior:'smooth'});
-  toast(_wasEditLv ? "Updated ✓" : "Added ✓");
+  saveToast(_wasEditLv ? "Updated ✓" : "Added ✓");
 }
 async function saveLeaveAndNext(){
   if(!leaveForm.employee)return toast("Employee required");
@@ -4285,13 +4517,14 @@ async function saveLeaveAndNext(){
     leaveForm.to = leaveForm.from;
   }
   const amount = computeLeaveAmount(leaveForm);
-  await fbSave("leaves", {
+  if(!(await _hrTwiceGate("leaves", leaveForm, null))) return;          // v342
+  if(!(await fbSave("leaves", {
     id: undefined,
     ..._withoutId(leaveForm),
     hours: amount.hours,
     days: amount.days,
     createdBy: state.profile.uid,
-  });
+  }))) return;   // v342
   const savedEmp = leaveForm.employee;
   leaveForm = {...leaveForm, employee:""};
   render();
@@ -4301,13 +4534,14 @@ function editLeave(id){
   const r = state.leaves.find(x=>x.id===id);
   if(r){
     // Ensure backward compatibility - older entries won't have kind/hours
-    const leave = {...r, kind: r.kind || "full"};
+    const leave = {...r, kind: r.kind || "full", dateAuto: false};
     if(!leave.startTime) leave.startTime = "10:00";
     if(!leave.endTime) leave.endTime = "12:00";
     if(!leave.halfPart) leave.halfPart = "first";
     leaveForm = leave;
     leaveEditId = id;
     render();
+    rowOpened("leaves", r, leaveForm);
     window.scrollTo(0,0);
   }
 }
@@ -4329,6 +4563,7 @@ window.exportTechPDF = async function(){
     const d=(a.date||"").localeCompare(b.date||"");
     return d!==0?d:(a.entryNo||0)-(b.entryNo||0);
   });
+  if(!rows.length) return toast("Nothing to report for this period and these filters");   // v342
   const cols = activeTechCols();
   const colDefs = TECH_COLUMNS.filter(c=>cols.includes(c.key));
   const period = getPeriod();
@@ -4385,6 +4620,7 @@ window.exportTechExcel = async function(){
       const d=(a.date||"").localeCompare(b.date||"");
       return d!==0?d:(a.entryNo||0)-(b.entryNo||0);
     });
+    if(!rows.length) return toast("Nothing to report for this period and these filters");   // v342
     const cols = activeTechCols();
     const colDefs = TECH_COLUMNS.filter(c=>cols.includes(c.key));
     const wb = XLSX.utils.book_new();
@@ -4546,7 +4782,7 @@ function renderApprovals(){
         ${r.resolutionText?`<div style="font-size:var(--f-sm);color:var(--muted);margin-top:3px;line-height:1.5">${escapeHtml(String(r.resolutionText).slice(0,140))}${String(r.resolutionText).length>140?"…":""}</div>`:""}
       </div>
       <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-        <button class="btn btn-sm btn-secondary" onclick="editDaily('${r.id}')" title="Open the full entry">${ICN.edit}</button>
+        <button class="btn btn-sm btn-secondary" onclick="dhEdit('daily','${r.id}')" title="Open the full entry">${ICN.edit}</button>
         ${mine?`<span style="font-size:var(--f-2xs);color:var(--muted);max-width:96px;line-height:1.4">your own entry</span>`
         :`<button class="btn btn-sm" style="background:var(--ok);color:#fff;border:none;font-weight:700" onclick="approveEntry('${r.id}')">✓ Approve</button>
           <button class="btn btn-sm" style="background:var(--danger-bg);color:var(--danger);border:none;font-weight:700" onclick="rejectEntry('${r.id}')">↩ Return</button>`}
@@ -4643,16 +4879,16 @@ function dashForecast(){
   try{
     if(typeof invoicesFor==="function" && typeof invStatus==="function" && typeof invTotals==="function"){
       const live=invoicesFor("").filter(v=>{ const s=invStatus(v); return s!=="draft" && s!=="cancelled" && s!=="paid"; });
-      const soon=live.filter(v=>{ const d=daysTo(invDueDate(v)); return d!=null && d>=0 && d<=7; });
-      const late=live.filter(v=>{ const d=daysTo(invDueDate(v)); return d!=null && d<0; });
+      const soon=live.filter(v=>{ const d=daysTo(invDueNow(v)); return d!=null && d>=0 && d<=7; });
+      const late=live.filter(v=>{ const d=daysTo(invDueNow(v)); return d!=null && d<0; });
       if(soon.length){
-        const amt=soon.reduce((s,v)=>s+invTotals(v).outstanding,0);
+        const amt=invOpenSum(soon, curBase());   // v342: each at its own rate, never dollars added to dinars
         out.push({ic:"\u{1F4C5}", t:`${soon.length} invoice${soon.length>1?"s":""} due within 7 days`,
           m:`${curFmt(amt, curBase())} expected \u2014 chase before it becomes overdue`, go:"Finance", c:statusColor("pending")});
       }
       if(late.length){
-        const amt=late.reduce((s,v)=>s+invTotals(v).outstanding,0);
-        const worst=late.reduce((w,v)=>{ const d=-daysTo(invDueDate(v)); return d>w?d:w; },0);
+        const amt=invOpenSum(late, curBase());
+        const worst=late.reduce((w,v)=>{ const d=-daysTo(invDueNow(v)); return d>w?d:w; },0);
         out.push({ic:"\u23F0", t:`${curFmt(amt, curBase())} overdue`,
           m:`${late.length} invoice${late.length>1?"s":""}, the oldest by ${worst} days`, go:"Finance", c:"#C62828"});
       }
@@ -4699,7 +4935,7 @@ function dashForecast(){
 
   // ── Warranties: the window to claim closes silently ──
   try{
-    const soon=(state.devices||[]).filter(d=>{ const n=daysTo(d.warrantyEnd); return n!=null && n>=0 && n<=45; });
+    const soon=(state.devices||[]).filter(d=>{ const n=daysTo(devWarranty(d)); return n!=null && n>=0 && n<=45; });
     if(soon.length)
       out.push({ic:"\u{1F6E1}\uFE0F", t:`${soon.length} warrant${soon.length>1?"ies":"y"} expiring within 45 days`,
         m:"Raise any outstanding claim while the cover still stands", go:"Assets", c:"#8F6E22"});
@@ -4899,7 +5135,9 @@ function renderHealth(){
       ${tight.map(x=>`<button class="hl-flag warn" onclick="openProfile('project',${jsArg(x.n)})">
         \u26A0 ${escapeHtml(x.n)} <span>${x.f.marginPct}%</span></button>`).join("")}
     </div>`:""}
-    ${age&&age.unconverted?`<div class="hl-note">\u26a0 ${age.unconverted} invoice(s) in another currency carry no rate and are excluded from these figures.</div>`:""}
+    ${overdueAmt?`<div class="hl-note">\u23F0 The oldest unpaid money is ${({d90p:"over 90 days", d90:"61\u201390 days", d60:"31\u201360 days", d30:"1\u201330 days"})[["d90p","d90","d60","d30"].find(k=>age.buckets[k].amount>0)]} past due.</div>`:""}
+    ${cash&&cash.unconverted?`<div class="hl-note">\u26a0 ${cash.unconverted} document(s) in another currency carry no exchange rate and are excluded from these figures.</div>`
+     :age&&age.unconverted?`<div class="hl-note">\u26a0 ${age.unconverted} invoice(s) in another currency carry no rate and are excluded from these figures.</div>`:""}
   </div>`;
 }
 Object.assign(window,{renderHealth});

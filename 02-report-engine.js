@@ -16,6 +16,7 @@ const REF_PREFIX = {
   PERFORMANCE_EVALUATION:"PEV", EVAL_SUMMARY:"EVS",
   DRAWING:"DWG",   // v292: ELV drawings
   QHSE_RECORD:"QHS", QHSE_REGISTER:"QHR", QHSE_AUDIT_PACK:"QAP",   // v315: QHSE / ISO
+  EXCEL_HR:"HR", EXCEL_DAILY:"DL", EXCEL_PERIOD:"RPT",   // v342: the Excel of a report is numbered in that report's own series
 };
 const REF_TYPE_LABEL = {
   HR:"HR Report", DL:"Daily Log Report", TR:"Technical Report", RPT:"Flexible Report",
@@ -39,15 +40,33 @@ window.REF_PREFIX=REF_PREFIX; window.REF_TYPE_LABEL=REF_TYPE_LABEL;
 // document trail could never be reconstructed.
 async function generateRefNo(reportType="GENERAL", meta){
   const prefix = REF_PREFIX[reportType] || "RPT";
+  const _log = refNo => {
+    const {db, collection, addDoc} = window.__fb;
+    // Log silently — never block export
+    addDoc(collection(db, "reportLog"), {
+      refNo, reportType, prefix,
+      exportedBy:     state.user?.email || "",
+      exportedByName: state.profile?.name || state.profile?.employeeName || "",
+      period:         getPeriod(),
+      project:        (meta && meta.project) ? String(meta.project).trim() : "",
+      client:         (meta && meta.client)  ? String(meta.client).trim()  : "",
+      at:             new Date().toISOString()
+    }).catch(()=>{});
+  };
   try{
-    const {db, doc, getDoc, setDoc, runTransaction, collection, addDoc} = window.__fb;
+    const {db, doc, runTransaction} = window.__fb;
     if(!db) throw new Error("db not ready");
+    // v342: the counter lives on the server. With no signal the database retried
+    // five times, with growing waits, before giving up, and only then was the
+    // report drawn; now it takes a temporary number (T…) at once, and after 8 s
+    // on a weak link.
+    if(isOffline()) throw new Error("offline");
 
     const year = new Date().getFullYear();
     const counterRef = doc(db, "reportCounters", `${year}_${prefix}`);
 
     // Use transaction to safely increment this type's own sequence
-    const n = await runTransaction(db, async(tx) => {
+    const n = await bootRace(runTransaction(db, async(tx) => {
       const snap = await tx.get(counterRef);
       const stored = snap.exists() ? snap.data() : {};
       const storedYear = stored.year || 0;
@@ -55,26 +74,18 @@ async function generateRefNo(reportType="GENERAL", meta){
       const next = current + 1;
       tx.set(counterRef, { count: next, year: year, prefix: prefix });
       return next;
-    });
+    }), 8000, 0);
+    if(!n) throw new Error("no answer from the counter");
 
     const refNo = `${prefix}-${year}-${String(n).padStart(4,"0")}`;
-
-    // Log silently — never block export
-    addDoc(collection(db, "reportLog"), {
-      refNo, reportType, prefix,
-      exportedBy:     state.user?.email,
-      exportedByName: state.profile?.name || state.profile?.employeeName,
-      period:         getPeriod(),
-      project:        (meta && meta.project) ? String(meta.project).trim() : "",
-      client:         (meta && meta.client)  ? String(meta.client).trim()  : "",
-      at:             new Date().toISOString()
-    }).catch(()=>{});
-
+    _log(refNo);
     return refNo;
 
   } catch(e) {
-    console.error("generateRefNo failed:", e.message);
-    return `${prefix}-${new Date().getFullYear()}-T${Date.now().toString().slice(-5)}`;
+    console.warn("generateRefNo: temporary number,", e.message);
+    const refNo = `${prefix}-${new Date().getFullYear()}-T${Date.now().toString().slice(-5)}`;
+    try{ _log(refNo); }catch(_){}   // v342: a document issued offline is listed too, once back online
+    return refNo;
   }
 }
 
@@ -423,17 +434,25 @@ function rptOverTimeBox(rows, field, what, color, from, to){
 Object.assign(window, {rptBarsSVG, rptColsSVG, rptBuckets, rptChartBox, rptChartRow, rptProjectHoursBox, rptOverTimeBox});
 
 // v341: `ident` = the one project this report is about, whose colour and logo it carries
+// v342: the period line carries client, project and report names as they were
+// typed: "Mall <b>" lost its end there, and markup in a name ran in the report.
+// Some callers escape it already, so it is read back to plain text first.
+function _rptPeriodHTML(v){
+  return escapeHtml(String(v == null ? "" : v).replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&amp;/g,"&"));
+}
 function buildReportHTML(refNo, reportType, periodLabel, bodyHTML, ident){
   const now=new Date();
   const dt=now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
   const tm=now.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
-  const user=state.profile?.name||state.profile?.employeeName||state.user?.email||"System";
+  const user=escapeHtml(state.profile?.name||state.profile?.employeeName||state.user?.email||"System");   // v342: escaped
   // v282 — PAGE NUMBERS. Page 1 keeps no margin, so its banner stays flush and,
   // as Chrome documents, the browser's own header and footer then stay off for
   // the whole document (no clash with ours). Every later page gets a top and a
   // bottom margin, and the bottom one carries "Brand · Ref · Page N of M".
   // Chrome/Edge 131+ draw it; other browsers just leave the margin blank.
-  const _cssTxt = v => String(v==null?"":v).replace(/[\\"\r\n]/g," ").trim();
+  // v342: refNo arrives escaped for HTML; a company number such as EJ\\EBL\\04
+  // keeps its backslashes in the page footer (they were printed as spaces).
+  const _cssTxt = v => _xlText(v).replace(/\\/g,"\\\\").replace(/"/g,'\\"').replace(/</g,"\\3C ").trim();
   const _pgFoot = `${_cssTxt(reportBrandName())} \u00b7 ${_cssTxt(refNo)} \u00b7 Page `;
   const css=`
     @page{size:A4;margin:11mm 0 13mm 0;
@@ -586,7 +605,9 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML, ident){
   const watermark = `<div class="wm"><img src="${EJAF_LOGO_IMG}" alt=""
     style="width:70%;height:auto;opacity:0.07;transform:rotate(-30deg);
            -webkit-print-color-adjust:exact;print-color-adjust:exact"/></div>`;
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>${css}</style></head><body>
+  // v342: a title, so "Save as PDF" offers the document's own number as its file name.
+  const title = [refNo, String(reportType||"").replace(/_/g," "), ident ? escapeHtml(ident) : ""].filter(Boolean).join(" ");
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${title}</title><style>${css}</style></head><body>
 ${watermark}
 <div class="rh">
   <div class="rlrow">
@@ -600,7 +621,7 @@ ${watermark}
   </div>
   <div class="rr">
     <div class="rn">${refNo}</div>
-    <div class="rm">Exported: ${dt} · ${tm}<br>Period: ${periodLabel}<br>Generated by: ${user}</div>
+    <div class="rm">Exported: ${dt} · ${tm}<br>Period: ${_rptPeriodHTML(periodLabel)}<br>Generated by: ${user}</div>
   </div>
 </div>
 <div class="rd"></div>
@@ -687,7 +708,28 @@ function refOverrideField(){
 }
 window.refOverrideField = refOverrideField;
 
+// v342: screens whose button says PDF and nothing else, and screens that offer
+// PDF or Word only. The format is one setting for the whole app, so after Excel
+// or Word was chosen on another screen "Export PDF" here gave that file instead.
+const RPT_PDF_ONLY = ["HR_REPORT","DAILY_LOG","PERIOD_REPORT","DASHBOARD","ASSET_REPORT","CLIENT_REPORT","ADVANCES_REGISTER"];
+const RPT_NO_EXCEL = ["QUOTATION","VARIATION","INVOICE","COST_REPORT","TECHNICAL_REPORT"];
+function _rptFormatFor(reportType){
+  const f = window._rptFormat || "pdf";
+  return RPT_PDF_ONLY.includes(reportType) || (f === "excel" && RPT_NO_EXCEL.includes(reportType)) ? "pdf" : f;
+}
 async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
+  const fmt = _rptFormatFor(reportType);
+  // v342: the window opens now, while the tap still counts. A browser allows a
+  // new window only for a few seconds after it, and the number below can take
+  // longer than that on a weak signal: the report was then blocked, with its
+  // number already used.
+  let win = null;
+  if(fmt === "pdf"){
+    win = window.open("","_blank");
+    if(!win){alert("Please allow pop-ups to export PDF");return;}
+    try{ win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Report</title></head><body style="font:15px sans-serif;padding:28px;color:#03308B">Preparing the report\u2026</body></html>'); }catch(e){}
+  }
+  try{
   // A hand-typed number is used verbatim and does NOT consume the automatic
   // sequence, so overriding one document never leaves a gap in the app's own
   // numbering. It is still logged, so the document remains traceable.
@@ -709,20 +751,42 @@ async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
         at:new Date().toISOString(),
       }).catch(()=>{});
     }catch(e){}
+  }else if(meta && String(meta.ref||"").trim()){
+    // v342: a quotation, an invoice, a variation or a claim already has its own
+    // number. Printing it used to take the next one of the series, so invoice
+    // INV-2026-0001 came out as INV-2026-0002, and again as 0003 on a reprint.
+    refNo = String(meta.ref).trim();
+    try{
+      const {db, collection, addDoc} = window.__fb;
+      addDoc(collection(db,"reportLog"), {
+        refNo, reportType, prefix:(window.REF_PREFIX&&window.REF_PREFIX[reportType])||"", reprint:true,
+        exportedBy:(state.user&&state.user.email)||"",
+        exportedByName:(state.profile&&(state.profile.name||state.profile.employeeName))||"",
+        period:(typeof getPeriod==="function")?getPeriod():"",
+        project:String(meta.project||"").trim(), client:String(meta.client||"").trim(),
+        at:new Date().toISOString(),
+      }).catch(()=>{});
+    }catch(e){}
   }else{
     refNo = await generateRefNo(reportType, meta);
   }
   // v282: nothing empty prints — empty columns leave every format (PDF, Word, Excel).
   bodyHTML = reportPruneCols(bodyHTML);
   const ident = (meta && (meta.ident || meta.project)) ? String(meta.ident || meta.project).trim() : "";   // v341
-  const html=buildReportHTML(refNo,reportType,periodLabel,bodyHTML,ident);
-  if(window._rptFormat==="word")  return downloadReportWord(refNo,reportType,html,periodLabel,ident);
-  if(window._rptFormat==="excel") return downloadReportExcel(refNo,reportType,bodyHTML,periodLabel);
-  const win=window.open("","_blank");
-  if(!win){alert("Please allow pop-ups to export PDF");return;}
+  // v342: printing is asked for once, below. Most bodies also carried their own
+  // print script, so the print dialog came up a second time after it was closed.
+  bodyHTML = bodyHTML.replace(/<script\b[^>]*>(?:(?!<\/script>)[\s\S])*?window\.print\(\)(?:(?!<\/script>)[\s\S])*?<\/script>/gi, "");
+  const html=buildReportHTML(escapeHtml(refNo),reportType,escapeHtml(periodLabel||""),bodyHTML,ident);
+  if(fmt==="word")  return downloadReportWord(refNo,reportType,html,periodLabel,ident);
+  if(fmt==="excel") return await downloadReportExcel(refNo,reportType,bodyHTML,periodLabel);
+  win.document.open();
   win.document.write(html);
   win.document.close();
-  win.onload=()=>setTimeout(()=>win.print(),300);
+  let asked=false;
+  const print=()=>{ if(asked) return; asked=true; win.setTimeout(()=>{ try{ win.focus(); win.print(); }catch(e){} },300); };
+  win.onload=print;
+  if(win.document.readyState==="complete") print();
+  }catch(e){ if(win) try{ win.close(); }catch(_){} throw e; }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -744,7 +808,8 @@ function _xlText(html){
     .replace(/<[^>]+>/g, "")
     .replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'").replace(/&#8209;|\u2011/g, "-").replace(/\s+/g, " ").trim();
+    .replace(/&#8209;|\u2011/g, "-").replace(/&#x([0-9a-f]+);/gi, (m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g, (m,d)=>String.fromCodePoint(+d))
+    .replace(/\s+/g, " ").trim();
 }
 
 // Pull every <table> out of a report body, as arrays of rows of plain text.
@@ -880,6 +945,63 @@ function xlSave(wb, filename){
 }
 Object.assign(window, {xlSave});
 
+// v342: a report body as spreadsheet rows, in document order:
+// {k:"section"|"subsection"|"header"|"row"|"text"|"gap", cells}.
+function _xlDocRows(html){
+  const root=new DOMParser().parseFromString("<div id='_x'>"+String(html||"")+"</div>","text/html").getElementById("_x");
+  const out=[]; if(!root) return out;
+  root.querySelectorAll("script,style,svg,.no-print").forEach(n=>n.remove());
+  // A picture cannot go into the sheet, so its frame and its "Photo 3" go too.
+  root.querySelectorAll("img").forEach(im=>{ const b=im.closest("td,th") ? null : im.closest("div");
+    if(b && b!==root && !b.querySelector("table") && b.textContent.trim().length<160) b.remove(); else im.remove(); });
+  root.querySelectorAll("br").forEach(b=>b.replaceWith("\n"));
+  // Blocks inside a cell and the parts of a flex line stand apart on paper; "Area" over "Tower A" read "AreaTower A" here.
+  root.querySelectorAll("td>div,td>p,th>div,[style*='display:flex']>span").forEach(n=>n.after("\n"));
+  const clean=t=>String(t||"").replace(/\u2011/g,"-").replace(/[ \t\u00a0]+/g," ").replace(/ *\n */g,"\n").replace(/\n{2,}/g,"\n").trim();
+  const one=n=>clean(n.textContent).replace(/\n/g," ");
+  const BLOCK=/^(DIV|P|H[1-6]|UL|OL|LI|TABLE|BLOCKQUOTE|SECTION|HR|PRE)$/;
+  const add=(k,cells)=>{ if(cells.some(c=>c!=="")) out.push({k,cells}); };
+  // A coloured band with a short line in it is a heading in every generator.
+  const band=el=>{ const s=el.style; return !!(s && s.background && /^(#fff(fff)?|white|rgb\(255, ?255, ?255\))$/i.test(s.color||"") && one(el).length<90); };
+  const table=t=>{
+    [...t.rows].forEach(tr=>{                       // its own rows only; a table inside a cell stays text in that cell
+      const cells=[];
+      [...tr.cells].forEach(td=>{ cells.push(td.querySelector("table") ? [...td.querySelectorAll("tr")].map(r=>[...r.cells].map(one).filter(Boolean).join(" \u00b7 ")).filter(Boolean).join("; ") : one(td));
+        for(let k=1;k<(td.colSpan||1);k++) cells.push(""); });
+      add(tr.querySelector("th") ? "header" : "row", cells);
+    });
+    out.push({k:"gap",cells:[]});
+  };
+  const walk=el=>{
+    let buf="";
+    const flush=()=>{ const t=clean(buf); buf=""; if(t) add("text",[t]); };
+    el.childNodes.forEach(n=>{
+      if(n.nodeType===3){ buf+=n.nodeValue; return; }
+      if(n.nodeType!==1) return;
+      const c=n.classList;
+      if(n.tagName==="TABLE"){ flush(); table(n); return; }
+      if(c.contains("ksec")){ flush(); add("section",[one(n.querySelector("h3")||n)]); return; }
+      if(c.contains("ksub")){ flush(); add("subsection",[one(n)]); return; }
+      if(c.contains("kr") || c.contains("kpi-grid")){
+        flush();
+        n.querySelectorAll(".kc,.kpi").forEach(k=>add("row",[".kl,.kpi-label",".kv,.kpi-val",".ks,.kpi-sub"].map(q=>{ const x=k.querySelector(q); return x?one(x):""; })));
+        out.push({k:"gap",cells:[]}); return;
+      }
+      if(n.tagName==="LI"){ flush(); if(n.querySelector("table,li")) walk(n); else add("text",["\u2022 "+one(n)]); return; }
+      if(BLOCK.test(n.tagName) || n.querySelector("table,.ksec,div,p,li")){
+        flush();
+        if(band(n)) add("section",[one(n)]);
+        else if(/^H[1-6]$/.test(n.tagName)) add("subsection",[one(n)]);
+        else walk(n);
+        return;
+      }
+      buf+=n.textContent;
+    });
+    flush();
+  };
+  walk(root);
+  return out;
+}
 async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
   if(!await needLib("XLSX","Excel export")) return;
   if(typeof XLSX==="undefined") return toast("Spreadsheet engine not loaded \u2014 reconnect and try again");
@@ -891,36 +1013,18 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
     A.push([`${refNo||""}${periodLabel?"  \u00b7  "+periodLabel:""}`]); rowMap[2]="subtitle";
     A.push([]);
 
-    // Section headings carry the same numbered badges as the printed document,
-    // so a reader can match a sheet row to a page. Each table is filed under
-    // the heading (and sub-heading) that comes BEFORE it in the document:
-    // pairing the n-th heading with the n-th table shifted every label after
-    // a section that had no table, or had more than one.
-    const src=String(bodyHTML||"");
-    const marks=[];
-    for(const m of src.matchAll(/<div class="ksec"[\s\S]*?<h3>([\s\S]*?)<\/h3>/gi)) marks.push({at:m.index, kind:"section", text:_xlText(m[1])});
-    for(const m of src.matchAll(/<div class="ksub"[^>]*>([\s\S]*?)<\/div>/gi)) marks.push({at:m.index, kind:"subsection", text:_xlText(m[1])});
-    marks.sort((a,b)=>a.at-b.at);
-    let mi=0, nTables=0;
-    for(const tm of src.matchAll(/<table[\s\S]*?<\/table>/gi)){
-      const rows=_xlRowsOf(tm[0]);
-      if(!rows.length) continue;
-      let sec=null, sub=null;
-      while(mi<marks.length && marks[mi].at<tm.index){
-        const mk=marks[mi++];
-        if(mk.kind==="section"){ sec=mk; sub=null; } else sub=mk;
-      }
-      if(sec && sec.text){ rowMap[A.length]="section"; A.push([sec.text]); }
-      if(sub && sub.text){ rowMap[A.length]="subsection"; A.push([sub.text]); }
-      rows.forEach(r=>{
-        if(r.head) rowMap[A.length]="header";
-        A.push(r.cells);
-      });
-      A.push([]);
-      nTables++;
-    }
-
-    if(!nTables){
+    // v342: everything the document says goes across in its own order — headings,
+    // written sections, figures and tables. Only the tables used to, so a Project
+    // or Progress report opened in Excel without its headings or a word of its
+    // written sections, and a table inside a cell lost the rows that followed it.
+    const text={};                                   // row -> written text, laid across the sheet below
+    _xlDocRows(bodyHTML).forEach(x=>{
+      if(x.k==="gap"){ if(A[A.length-1].length) A.push([]); return; }
+      if(x.k!=="row") rowMap[A.length]=x.k==="text"?"cell":x.k;
+      if(x.k==="text") text[A.length]=1;
+      A.push(x.cells);
+    });
+    if(A.length<5){
       A.push(["This report has no tabular section \u2014 the PDF carries its full layout."]);
       rowMap[A.length-1]="note";
     }
@@ -929,8 +1033,13 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
     const ws=XLSX.utils.aoa_to_sheet(A);
     ws["!cols"]=Array.from({length:widest},(_,i)=>({wch:i===0?34:16}));
     ws["!merges"]=[0,1,2].map(r=>({s:{r,c:0},e:{r,c:Math.max(widest-1,1)}}));
-    if(typeof xlDress==="function") xlDress(ws,{rows:rowMap, cells:cellMap,
-      rowsHt:[{hpt:26},{hpt:18},{hpt:16}]});
+    // Written text runs across the table's width, in a row high enough to read it.
+    const ht=[{hpt:26},{hpt:18},{hpt:16}], across=34+16*(Math.max(widest,2)-1);
+    Object.keys(text).forEach(k=>{ const r=+k;
+      ws["!merges"].push({s:{r,c:0},e:{r,c:Math.max(widest-1,1)}});
+      ht[r]={hpt:Math.min(400, 14*String(A[r][0]).split("\n").reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/across)),0)+4)}; });
+    for(let r=0;r<ht.length;r++) if(!ht[r]) ht[r]={};
+    if(typeof xlDress==="function") xlDress(ws,{rows:rowMap, cells:cellMap, rowsHt:ht});
 
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Report");
@@ -939,7 +1048,7 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
     toast("Excel exported \u2713");
   }catch(e){ console.error(e); toast("Excel export failed: "+e.message); }
 }
-Object.assign(window,{downloadReportExcel, _xlTablesFrom, _xlRowsOf, _xlText});
+Object.assign(window,{downloadReportExcel, _xlDocRows, _xlTablesFrom, _xlRowsOf, _xlText});
 
 // ═══════════════════════════════════════════════════════════════════════
 //  WORD EXPORT — a document built FOR Word, not a print page shoved into it.
@@ -954,6 +1063,20 @@ const W_NAVY="#03308B", W_GOLD="#C9A84C", W_INK="#1B2A44", W_MUTE="#6B7B8F", W_L
 // Translate the shared body markup into constructs Word actually honours.
 // Done on a real DOM, not with regexes — nested <div> structures cannot be
 // matched reliably by pattern, and a half-converted card is worse than none.
+// Width and height of an embedded PNG or JPEG, read from its first bytes.
+function _imgDims(src){
+  try{
+    const b=atob(String(src||"").split(",")[1].slice(0,87380)), at=i=>b.charCodeAt(i), u2=i=>at(i)*256+at(i+1);
+    if(at(0)===0x89) return [u2(16)*65536+u2(18), u2(20)*65536+u2(22)];
+    if(at(0)!==0xFF || at(1)!==0xD8) return null;
+    for(let i=2; i<b.length-9; i+=2+u2(i+2)){
+      if(at(i)!==0xFF) return null;
+      const m=at(i+1);
+      if(m>=0xC0 && m<=0xCF && m!==0xC4 && m!==0xC8 && m!==0xCC) return [u2(i+7), u2(i+5)];
+    }
+  }catch(e){}
+  return null;
+}
 function _wordifyBody(html){
   const doc = new DOMParser().parseFromString("<div id='_wroot'>"+html+"</div>", "text/html");
   const root = doc.getElementById("_wroot");
@@ -980,9 +1103,9 @@ function _wordifyBody(html){
     if(!cards.length){ row.remove(); return; }
     const w=Math.floor(100/cards.length);
     const cells=cards.map(c=>`<td width="${w}%" style="border:1px solid ${W_LINE};padding:9pt;vertical-align:top">
-        <div style="font:bold 7.5pt Calibri;color:${W_MUTE};text-transform:uppercase;letter-spacing:.5pt">${txt(c,"kl")}</div>
-        <div style="font:bold 18pt Calibri;color:${W_NAVY};margin:3pt 0 1pt">${txt(c,"kv")}</div>
-        <div style="font:8pt Calibri;color:${W_MUTE}">${txt(c,"ks")}</div></td>`).join("");
+        <div style="font:bold 7.5pt Calibri;color:${W_MUTE};text-transform:uppercase;letter-spacing:.5pt">${escapeHtml(txt(c,"kl"))}</div>
+        <div style="font:bold 18pt Calibri;color:${W_NAVY};margin:3pt 0 1pt">${escapeHtml(txt(c,"kv"))}</div>
+        <div style="font:8pt Calibri;color:${W_MUTE}">${escapeHtml(txt(c,"ks"))}</div></td>`).join("");
     const t=doc.createElement("table");
     t.setAttribute("width","100%"); t.setAttribute("cellpadding","0"); t.setAttribute("cellspacing","0");
     t.setAttribute("style","margin:6pt 0;border-collapse:collapse");
@@ -1011,6 +1134,15 @@ function _wordifyBody(html){
     // height follows the picture's own proportions.
     const m=/(?:^|;)\s*width\s*:\s*(\d+(?:\.\d+)?)px/i.exec(im.getAttribute("style")||"");
     if(m && !im.getAttribute("width")) im.setAttribute("width", String(Math.min(Math.round(+m[1]), 640)));
+    // v342: a signature and a drawing are sized by max-width / max-height only, so
+    // a signature drawn on a phone came out wider than the page. Same limits, in
+    // the attributes Word reads.
+    if(!im.getAttribute("width")){
+      const lim=k=>{ const x=new RegExp("max-"+k+"\\s*:\\s*(\\d+(?:\\.\\d+)?)px","i").exec(im.getAttribute("style")||""); return x?+x[1]:0; };
+      const d=_imgDims(im.getAttribute("src")), W=Math.min(lim("width")||640, 640), H=lim("height")||900;
+      if(d){ const k=Math.min(1, W/d[0], H/d[1]); im.setAttribute("width",String(Math.max(1,Math.round(d[0]*k)))); im.setAttribute("height",String(Math.max(1,Math.round(d[1]*k)))); }
+      else if(lim("width")) im.setAttribute("width",String(W));
+    }
     im.setAttribute("style","max-width:225px;border:1px solid "+W_LINE+";margin:4pt 6pt 4pt 0");
   });
   // neutralise anything Word cannot lay out
@@ -1023,7 +1155,9 @@ function _wordifyBody(html){
 function downloadReportWord(refNo, reportType, html, periodLabel, ident){
   try{
     const body = _wordifyBody((html.match(/<div class="rb">([\s\S]*)<\/div>\s*<div class="rf">/i)||[,""])[1] || html);
-    const user = (state.profile && (state.profile.name||state.profile.employeeName)) || (state.user&&state.user.email) || "";
+    const user = escapeHtml((state.profile && (state.profile.name||state.profile.employeeName)) || (state.user&&state.user.email) || "");
+    const file = `EJAF_${reportType}_${String(refNo).replace(/[\\\/:*?"<>|]+/g,"-")}.doc`;   // v342: a typed number may hold \ or /
+    refNo = escapeHtml(refNo); periodLabel = escapeHtml(periodLabel||"");
     const now  = new Date();
     const dt   = now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
     const title= reportType.replace(/_/g," ");
@@ -1035,11 +1169,11 @@ function downloadReportWord(refNo, reportType, html, periodLabel, ident){
         </td>
         <td style="background:${W_NAVY};padding:10pt 12pt;vertical-align:middle">
           <div style="font:bold 15pt Calibri;color:#FFFFFF;letter-spacing:.6pt;text-transform:uppercase">${title}</div>
-          <div style="font:8.5pt Calibri;color:#B9C9E6;margin-top:3pt">Gir&#xEA;k &#183; Operations Management System</div>
+          ${xlBrandSubtitle() ? `<div style="font:8.5pt Calibri;color:#B9C9E6;margin-top:3pt">${escapeHtml(xlBrandSubtitle())}</div>` : ""}
         </td>
         <td width="215" style="background:${W_NAVY};padding:10pt 12pt;text-align:right;vertical-align:middle">
           <div style="font:bold 11pt Calibri;color:${W_GOLD}">${refNo}</div>
-          <div style="font:8pt Calibri;color:#B9C9E6;margin-top:3pt">Issued: ${dt}<br/>Period: ${periodLabel||"&#8212;"}<br/>By: ${user}</div>
+          <div style="font:8pt Calibri;color:#B9C9E6;margin-top:3pt">Issued: ${dt}<br/>Period: ${_rptPeriodHTML(periodLabel)||"&#8212;"}<br/>By: ${user}</div>
         </td>
       </tr>
       <tr><td colspan="3" style="background:${W_GOLD};font-size:0;line-height:0;height:3pt">&nbsp;</td></tr>
@@ -1073,7 +1207,7 @@ function downloadReportWord(refNo, reportType, html, periodLabel, ident){
     const blob=new Blob(["\ufeff",doc],{type:"application/msword"});
     const url=URL.createObjectURL(blob);
     const a=document.createElement("a");
-    a.href=url; a.download=`EJAF_${reportType}_${refNo}.doc`;
+    a.href=url; a.download=file;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),4000);
     toast("📝 Word file downloaded ✓");
@@ -1122,7 +1256,7 @@ function workItemsReportHTML(rows,badge){
   const open=wis.filter(w=>!w.closed).length;
   return `<div class="ksec"><span class="kbad">${badge||"WI"}</span><h3>Work Items — ${wis.length} job(s), ${open} still open</h3></div>
   <table><thead><tr><th>Work item</th><th>Scope</th><th>Status journey</th><th>Current</th><th>Visits</th><th>Hours</th></tr></thead>
-  <tbody>${wis.slice(0,60).map(w=>`<tr>
+  <tbody>${wis.map(w=>`<tr>
     <td><strong>${escapeHtml(w.title)}</strong><br><span style="font-size:8pt;color:#888">${fmtDate(w.firstDate)}${w.visits>1?` → ${fmtDate(w.lastDate)}`:""}</span></td>
     <td style="font-size:8.5pt">${escapeHtml(w.scopeLabel)}</td>
     <td style="font-size:8.5pt">${w.timeline.map(t=>escapeHtml(t.status)).join(" → ")}</td>
@@ -1164,6 +1298,7 @@ async function exportDailyPDF(){
       const d = (a.date||"").localeCompare(b.date||"");
       return d !== 0 ? d : (a.entryNo||0) - (b.entryNo||0);
     });
+  if(!rows.length) return toast("Nothing to report for this period and these filters");   // v342: an empty report took a number and printed empty tables
 
   const totalHrs = rows.reduce((s,r)=>s+Number(r.duration||0),0);
   const depts    = [...new Set(rows.map(r=>r.dept).filter(Boolean))];
@@ -1236,7 +1371,6 @@ async function exportDailyExcel(){
   if(typeof XLSX === 'undefined') return toast('Excel library not loaded');
   try{
     const {db, doc, setDoc} = window.__fb;
-    const refNo = await generateRefNo('EXCEL_DAILY');
     const period = getPeriod();
     const filterENo = dailyEntryNo ? Number(dailyEntryNo) : null;
     const rows = apprFilter(applyReportFilters(visibleRows(state.daily)))
@@ -1248,6 +1382,8 @@ async function exportDailyExcel(){
         const d=(a.date||"").localeCompare(b.date||"");
         return d!==0?d:(a.entryNo||0)-(b.entryNo||0);
       });
+    if(!rows.length) return toast("Nothing to report for this period and these filters");   // v342
+    const refNo = await generateRefNo('EXCEL_DAILY');
 
     const wb = XLSX.utils.book_new();
     const COLORS = {
@@ -1303,15 +1439,17 @@ async function exportDailyExcel(){
     const ws2={};
     setC(ws2,'A1','Department Summary',titleSt); setM(ws2,{s:{r:0,c:0},e:{r:0,c:2}});
     setC(ws2,'A3','Department',hdSt); setC(ws2,'B3','Hours',hdSt); setC(ws2,'C3','Entries',hdSt);
-    state.departments.forEach((d,i)=>{
+    let _dn=0;   // v342: the sheet had no range, so it opened empty
+    state.departments.forEach(d=>{
       const dh=rows.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
       const dc=rows.filter(r=>r.dept===d.name).length;
       if(!dh&&!dc) return;
-      const row=4+i;
+      const row=4+_dn++;
       setC(ws2,`A${row}`,d.name,{font:{bold:true,sz:10,color:{rgb:deptColor(d.name).replace('#','')}}}); 
       setC(ws2,`B${row}`,fmtHM(dh),{font:{sz:10,bold:true,color:{rgb:"2E7D32"}}});
       setC(ws2,`C${row}`,dc,{font:{sz:10}});
     });
+    ws2['!ref']=`A1:C${3+_dn}`;
     ws2['!cols']=[{wch:22},{wch:12},{wch:10}];
     XLSX.utils.book_append_sheet(wb,ws2,'By Department');
 
@@ -1454,7 +1592,7 @@ async function exportPDF(){
 
   // KPI Cards
   const kpiCards=`<div class="kr">
-    <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tot("total"))}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>
+    <div class="kc kh"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tot("total"))}</div><div class="ks">${apprFilter(applyReportFilters(state.daily)).length} sessions</div></div>
     <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(tot("ot"))}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>
     <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(tot("tDays"))}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>
     <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(tot("pd"))}</div><div class="ks">IQD total</div></div>
@@ -1512,7 +1650,7 @@ async function exportPDF(){
   // OT blocks
   const otBlocks=emps.map(emp=>{
     const my=(_gO[emp]||[]);
-    if(!my.length&&!isEmployee())return '';
+    if(!my.length) return '';
     const sub=my.reduce((a,r)=>a+Number(r.hours||0),0);
     return `<div class="emp-block ot">
       <div class="emp-head"><span>▶ ${employeeBadge(emp)}</span><span class="emp-head-tag">${my.length} entries</span></div>
@@ -1525,7 +1663,7 @@ async function exportPDF(){
   // Travel blocks
   const trBlocks=emps.map(emp=>{
     const my=(_gT[emp]||[]);
-    if(!my.length&&!isEmployee())return '';
+    if(!my.length) return '';
     const sd=my.reduce((a,r)=>a+Number(r.days||0),0);
     const sp=my.reduce((a,r)=>a+Number(r.perDiem||0),0);
     const pb=perDiemBreakdown(my);
@@ -1548,7 +1686,7 @@ async function exportPDF(){
       <div class="emp-sub" style="background:${_pdTeam.pending>0?"#FDECEA":"#F5F5F5"};color:${_pdTeam.pending>0?"#B71C1C":"#777"}"><span>\u23F3 Not received</span><span>${fmtMoney(_pdTeam.pending)} IQD \u00b7 ${_pdTeam.pendingTrips} trips</span></div>
     </div>` : "";
 
-  const sn=state.leaves.length>0;
+  const sn=!!lvBlocks;          // v342: leaves in this report, not anywhere in the database
   // v282: two small charts under the KPIs \u2014 where the hours went, and how
   // overtime moved across the period. The tables below keep every number.
   const _empSet = new Set(emps);
@@ -1561,6 +1699,7 @@ async function exportPDF(){
     emps.flatMap(emp=>(_gO[emp]||[])),
     emps.flatMap(emp=>(_gT[emp]||[])),
     {byEmp:true, project:state.globalProjectFilter||""});
+  let _hn=2; const HS=t=>`<div class="ksec"><span class="kbad">${String(++_hn).padStart(2,"0")}</span><h3>${t}</h3></div>`;   // v342: counted, so a part with nothing in it is left out
   const bodyHTML=`
     <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
       📄 In the print dialog, choose <strong>"Save as PDF"</strong>
@@ -1576,17 +1715,15 @@ async function exportPDF(){
     ${(()=>{ const _ec = empChangeHTML(empChangeRows(emps), false);   // v287
       return _ec ? `<div style="font-size:10pt;font-weight:700;color:#03308B;margin:12px 0 2px">Employment changes in this period</div>
       <div style="font-size:8.5pt;color:#6B7B8F;margin:0 0 4px">Each part counts only the entries dated inside it.</div>${_ec}` : ""; })()}
-    ${sn?`<div class="ksec"><span class="kbad">03</span><h3>Employee Leaves</h3></div>
+    ${sn?`${HS("Employee Leaves")}
     ${leaveTypeSummary?`<div class="kr" style="flex-wrap:wrap">${leaveTypeSummary}</div>`:''}
     ${lvBlocks}`:''}
-    <div class="ksec"><span class="kbad">${sn?'04':'03'}</span><h3>Overtime by Employee</h3></div>
+    ${otBlocks?HS("Overtime by Employee"):""}
     ${(()=>{ const _bd=otByDayRows(emps, _gO); return _bd.rows.length&&(_bd.tot.weekend||_bd.tot.holiday||otMultFor("work")!==1)
       ? `<div style="font-size:8.5pt;color:#6B7B8F;margin:2px 0 4px">By kind of day${(otRatesDiffer()||otMultFor("work")!==1)?" \u2014 paid hours = each hour \u00d7 its day\u2019s rate":""}.</div>${otByDayTableHTML(_bd,false)}` : ""; })()}
-    ${otBlocks||'<div class="empty">No overtime entries</div>'}
-    <div class="ksec"><span class="kbad">${sn?'05':'04'}</span><h3>Travel by Employee</h3></div>
-    ${trBlocks||'<div class="empty">No travel entries</div>'}
-    ${trGrand}
-    ${_chargeHTML?`<div class="ksec"><span class="kbad">${sn?'06':'05'}</span><h3>Charged to \u2014 Project \u203a Code</h3></div>
+    ${otBlocks}
+    ${trBlocks?HS("Travel by Employee")+trBlocks+trGrand:""}
+    ${_chargeHTML?`${HS("Charged to \u2014 Project \u203a Code")}
     ${_chargeHTML}`:''}
     ${typeof evPdfBlock==="function" ? evPdfBlock(emps) : ""}
     ${reportSignoffHTML()}
@@ -2030,21 +2167,24 @@ function rptGrid(headers, rows, headBg){
 Object.assign(window,{RPT_DASH, rptFilled, rptRow, rptTable, rptSect, rptGrid});
 
 function _xlSheetRows(ws){
-  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:"", blankrows:false, raw:false});
-  const merges = ws["!merges"] || [];
-  merges.forEach(m=>{
-    const v = (rows[m.s.r]||[])[m.s.c];
-    if(v==null || v==="") return;
-    for(let r=m.s.r; r<=m.e.r; r++){
-      for(let c=m.s.c; c<=m.e.c; c++){
-        if(r===m.s.r && c===m.s.c) continue;
-        if(!rows[r]) rows[r]=[];
+  // v342: the covered cells are cleared in the sheet itself, by its own addresses,
+  // before it becomes rows. They used to be cleared in the finished rows, where a
+  // blank line (left out) or a table starting in B2 had moved everything: a merged
+  // "Zone B" line further down then emptied the item under it.
+  const w = Object.assign({}, ws), E = XLSX.utils;
+  const R = ws["!ref"] ? E.decode_range(ws["!ref"]) : {s:{r:0,c:0}, e:{r:0,c:0}};
+  (ws["!merges"] || []).forEach(m=>{
+    const v = w[E.encode_cell(m.s)];
+    if(!v || v.v==null || v.v==="") return;
+    for(let r=m.s.r; r<=Math.min(m.e.r, R.e.r); r++){
+      for(let c=m.s.c; c<=Math.min(m.e.c, R.e.c); c++){
         // Only the anchor keeps the text; the rest stay blank so the value is
         // not repeated eight times across a merged title.
-        rows[r][c]="";
+        if(r!==m.s.r || c!==m.s.c) delete w[E.encode_cell({r,c})];
       }
     }
   });
+  const rows = E.sheet_to_json(w, {header:1, defval:"", blankrows:false, raw:false});
   // Trim trailing empty columns: an Excel sheet often reports more columns
   // than it actually uses, and they would print as empty table columns.
   let width=0;

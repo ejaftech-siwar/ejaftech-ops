@@ -184,7 +184,9 @@ function dwCbFib(c, d){
   const pol = c.pol === "APC" || c.pol === "UPC" ? c.pol : (con === "drop" || (sm && sys === "ftth") ? "APC" : "UPC");
   const cn2 = DW_CB_CONN.indexOf(c.cn2) >= 0 ? c.cn2 : (con === "drop" ? "SC" : "LC");
   const pol2 = c.pol2 === "APC" || c.pol2 === "UPC" ? c.pol2 : (con === "drop" ? "APC" : "UPC");
-  const app = DW_CB_APP[c.app] ? c.app : con === "drop" || sys === "ftth" ? "pon" : sm ? "10glr" : "10gsr";
+  // v342: an application chosen before the cable was changed between multimode and
+  // single mode does not suit it any more: its budget was dropped without a word
+  const A0 = DW_CB_APP[c.app], app = A0 && !(A0.mm && sm) && !(A0.sm && !sm) ? c.app : con === "drop" || sys === "ftth" ? "pon" : sm ? "10glr" : "10gsr";
   return {T, m:F.m, sm, con, n, u, cn, pol, cn2, pol2, app, clo:Math.max(0, Math.round(_dwCbN(c.clo, 0))), dup:n >= 2};
 }
 function _dwCbCoreLb(n){ return n === 1 ? "1-core (simplex)" : n === 2 ? "2-core (duplex)" : n + "-core"; }
@@ -343,7 +345,9 @@ function dwCbVd(c, d){
   }
   if(!(W > 0)) return {ok:true, none:true, V};
   const I = three ? W / (Math.sqrt(3) * V * pf) : W / (V * pf), rho = 0.0225, len = L.plan + L.vert;
-  const dv = (three ? Math.sqrt(3) : 2) * len * I * rho / P[0], pct = dv / V * 100;
+  // v342: the whole formula of IEC 60364-5-52 Annex G, b·(ρ/S·cosφ + λ·sinφ)·L·I with
+  // λ = 0.08 mΩ/m: without cosφ a small cable read too high, without λ a large one too low
+  const dv = (three ? Math.sqrt(3) : 2) * len * I * (rho / P[0] * pf + 0.00008 * Math.sqrt(1 - pf * pf)), pct = dv / V * 100;
   const lit = [c.from, c.to].some(id => { const it = (d.items || []).find(x => x.id === id); return it && dwSysOf(it) === "lit"; });
   const lim = _dwCbN(c.vlim, lit ? 3 : dwCbPar(d, "vlim"));
   return {ok:true, V, W, I, dv, pct, lim, len, three, src};
@@ -360,7 +364,7 @@ function dwCbChecks(c, d){
     if(X && X.ok && X.max != null && X.db > X.max) out.push({t:`Fibre loss about ${X.db.toFixed(2)} dB — over the ${X.max} dB budget of ${DW_CB_APP[X.F.app].lb}.`, std:"IEEE 802.3, TIA-568.3-D"});
     if(X && X.ok && X.len != null && X.m > X.len) out.push({t:`${dwFmtLen(X.m)} m of ${X.F.m} — longer than the ${X.len} m reach of ${DW_CB_APP[X.F.app].lb}.`, std:"IEEE 802.3"});
     const F = X && X.F;
-    if(F && F.u > F.n) out.push({t:"More cores in use than the cable has.", std:""});
+    if(F && _dwCbN(c.fu, 0) > F.n) out.push({t:"More cores in use than the cable has.", std:""});
   }
   if(fam === "pwr"){
     const V = dwCbVd(c, d);
@@ -469,7 +473,7 @@ function dwCbSchedRows(d){
   const sorted = (d.cables || []).slice().sort((a, b) => String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
   sorted.forEach(c => {
     const L = dwCableLen(c, d), W = dwCbChecks(c, d), A = det ? dwCbAcc(c, d).rows.filter(r => r.q > 0) : [];
-    rows.push([c.tag || "", dwCbLabel(c), c.m || _dwCbModel(d, dwCbBoqKey(c)), tg(c.from), tg(c.to), L.ok ? Math.ceil(L.total) : "",
+    rows.push([c.tag || "", dwCbLabel(c), c.m || _dwCbModel(d, dwCbBoqKey(c)), tg(c.from), tg(c.to), L.ok ? dwCeilM(L.total) : "",
       A.map(r => `${dwCbAccLb(r.k, d)} ×${r.q}`).join("; "), W.length ? "⚠ " + W.map(x => x.t).join(" ") : "OK"]);
   });
   const S = dwCbAccAll(d);
@@ -558,7 +562,7 @@ function dwCbSheets(d, sheet){
   const R = dwCbCoreRows(d).rows.filter(r => Array.isArray(r));
   sheet("Fibre cores", "Fibre cores, splicing and patching (TIA-598 colours)", ["Cable", "Core", "Tube", "Fibre", "From", "Port", "To", "Port", "Use", "Service"], R);
   const pw = (d.cables || []).filter(c => DW_CB_PWR[c.t]);
-  sheet("Voltage drop", "Voltage drop (IEC 60364-5-52, copper at 70 °C, reactance left out)", ["Cable", "Type", "From", "To", "Length (m)", "Load (W)", "Voltage", "Current (A)", "Drop (V)", "Drop %", "Limit %"],
+  sheet("Voltage drop", "Voltage drop (IEC 60364-5-52, copper at 70 °C, reactance 0.08 mΩ/m)", ["Cable", "Type", "From", "To", "Length (m)", "Load (W)", "Voltage", "Current (A)", "Drop (V)", "Drop %", "Limit %"],
     pw.map(c => { const V = dwCbVd(c, d); return V && V.ok && !V.none ? [c.tag || "", DW_CABLES[c.t].lb, tg(c.from), tg(c.to), dwRound(V.len, 1), Math.round(V.W), V.V, dwRound(V.I, 2), dwRound(V.dv, 2), dwRound(V.pct, 2), V.lim] : null; }).filter(Boolean));
   const P = dwCbPon(d);
   sheet("PON budget", "PON loss budget, OLT to ONT", ["OLT", "ONT", "Path", "Cables", "km", "Fibre dB", "Connector pairs", "Splices", "Split", "Splitter dB", "Total dB", "Margin dB", "Class", "Min dB", "Max dB", "Check"],
@@ -727,6 +731,10 @@ function dwCbOnSet(f, obj, val){
       delete obj._fam; void was;
     }
   }
+  // v342: a vertical length typed by hand (3 m is what a new cable starts with), and a
+  // switch or port typed over the one written from the patching
+  if(obj && obj.pts && f === "vert"){ if(obj.vert != null) obj.vt = 1; else delete obj.vt; }
+  if(obj && obj.p && (f === "p.sw" || f === "p.port")) delete obj.p.swa;
   if(obj && obj.acc && /^acc\./.test(f) && !Object.keys(obj.acc).length) delete obj.acc;
   if(obj && obj.pts && f === "fu" && obj.fu != null && obj.fu < 0) delete obj.fu;
   if(typeof dwGsOnSet === "function") dwGsOnSet(f, obj, val);
@@ -779,7 +787,7 @@ window.dwCbCatSet = function(k, f, v){
     if(X){ if(f === "xlb") X.lb = s || "My item"; else X.u = s || "No."; }
   } else if(/^cx\|/.test(k)){
     const X = (d.cbX || []).find(q => q.id === k.slice(3));
-    if(X){ if(f === "od"){ const n = Number(s); if(n > 0 && n < 200) X.od = n; else delete X.od; } else if(s) X[f] = s; else delete X[f]; dwCbReg(d); }
+    if(X){ if(f === "od"){ const n = parseFloat(_digitsAscii(s).replace(",", ".")); if(n > 0 && n < 200) X.od = n; else delete X.od; } else if(s) X[f] = s; else delete X[f]; dwCbReg(d); }
   } else {
     d.cat = d.cat || {};
     const o = d.cat[k] = d.cat[k] || {};
@@ -806,7 +814,7 @@ window.dwCbCatDel = function(kind, id){
   if(kind === "x"){ d.catX = (d.catX || []).filter(q => q.id !== id); if(!d.catX.length) delete d.catX; if(d.cat) delete d.cat["x|" + id]; }
   else {
     const used = (d.cables || []).some(c => c.t === "x_" + id);
-    if(used){ toast("A cable on the drawing uses this type — change that cable first"); return dwCbCatOpen(); }
+    if(used){ E.undo.pop(); toast("A cable on the drawing uses this type — change that cable first"); return dwCbCatOpen(); }
     d.cbX = (d.cbX || []).filter(q => q.id !== id); if(!d.cbX.length) delete d.cbX;
   }
   dwEdChanged();

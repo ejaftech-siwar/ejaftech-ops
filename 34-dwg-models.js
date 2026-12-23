@@ -91,6 +91,7 @@ function dwMdSize(it){
   const M = it && DW_MODEL[it.k]; if(!M) return null;
   const p = it.p || {}, sz = p.sz || "";
   let o = sz && sz !== "c" && sz !== "sym" ? M.ops.find(x => x.id === sz) : null;
+  if(!o && sz === "c" && p.szo) o = M.ops.find(x => x.id === p.szo);      // v342: the kind a custom size was opened from
   if(!o && M.by){
     const v = Number(p[M.by]);
     if(v > 0) o = M.ops.find(x => x[M.by] >= v) || M.ops[M.ops.length - 1];

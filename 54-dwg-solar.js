@@ -170,6 +170,12 @@ Object.assign(DW_CABLES, {
 if(typeof DW_CB_BYSYS !== "undefined") DW_CB_BYSYS.pv = ["pv4", "pv6", "pv10", "pvb35", "pvb50", "pvb70", "pvb95", "pvb120", "pw4", "pw6", "pw10", "pw16", "pw25", "pw35", "pw50", "pw70", "pw95", "pw120", "e16", "rs485", "cat6"]
   .filter(k => DW_CABLES[k]);
 DW_CABLE_BY_SYS.pv = "pv4";
+// v342: their own standard (the BOQ gave H1Z2Z2-K the one of mains power cable), and
+// their size on the plan's label, which was cut off ("Solar DC pair, 2 …").
+if(typeof DW_RT_STD !== "undefined") Object.assign(DW_RT_STD, {pv4:"EN 50618, 1.5 kV DC", pv6:"EN 50618, 1.5 kV DC", pv10:"EN 50618, 1.5 kV DC",
+  pvb35:"IEC 60228 class 5", pvb50:"IEC 60228 class 5", pvb70:"IEC 60228 class 5", pvb95:"IEC 60228 class 5", pvb120:"IEC 60228 class 5"});
+if(typeof DW_RT_SHORT !== "undefined") Object.assign(DW_RT_SHORT, {pv4:"PV DC 2×4", pv6:"PV DC 2×6", pv10:"PV DC 2×10",
+  pvb35:"Batt DC 2×35", pvb50:"Batt DC 2×50", pvb70:"Batt DC 2×70", pvb95:"Batt DC 2×95", pvb120:"Batt DC 2×120"});
 
 // ════════════════════════════════════════════════════════════════════════════
 //  The array's layout
@@ -379,13 +385,30 @@ window.dwPvOnSlope = function(){
   toast(s.a == null ? "The roof is flat here: tilt set to 0°" : `On the slope: ${dwRound(s.tilt, 1)}°, facing down the roof`);
 };
 
+// v342: an array placed on a pitched roof or a carport turns to face down the slope,
+// the only way it can lie flush on it (it can still be turned by hand).
+if(typeof dwPlaceAt === "function"){
+  const _dwpPlaceAt = dwPlaceAt;
+  dwPlaceAt = function(w){
+    const r = _dwpPlaceAt.apply(this, arguments), E = _dwE;
+    try{
+      const it = E && E.sel && E.sel.t === "item" && E.place && E.place.k === "pv_arr" ? (E.d.items || []).find(x => x.id === E.sel.id) : null;
+      if(it && it.k === "pv_arr" && dwPvLay(it, E.d).mo === "flush"){
+        const s = dwPvSlope(E.d, Number(it.x) || 0, Number(it.y) || 0);
+        if(s && s.a != null){ it.a = dwRound(((s.a % 360) + 360) % 360, 1); dwEdChanged(); }
+      }
+    }catch(e){}
+    return r;
+  };
+}
+
 // ── BOQ: what one array is made of ──────────────────────────────────────────
 function dwPvArrBoq(it, d, add){
   const L = dwPvLay(it, d), sys = DW_SYS.pv.lb, M = L.M, p = it.p || {};
   add("pvmod|" + L.mt + "|" + (p.m || ""), ["", `PV module ${M.lb}, ${M.L} × ${M.W} × ${M.T} mm`, p.m || "", sys, "No.", L.n]);
   const rail = L.mo === "flush" ? "Aluminium rail for roof mounting" : "Aluminium / galvanised steel rail (purlin)";
   add("pvrail|" + L.mo, ["", rail, "", sys, "m", dwRound(L.railLen, 1)]);
-  add("pvmid", ["", "Mid clamp (between modules)", "", sys, "No.", L.midC * L.rw]);
+  if(L.midC > 0) add("pvmid", ["", "Mid clamp (between modules)", "", sys, "No.", L.midC * L.rw]);   // v342: no line of 0 for one module a row
   add("pvend", ["", "End clamp", "", sys, "No.", L.endC * L.rw]);
   if(L.mo === "flush"){
     add("pvfoot|" + L.fd, ["", DW_PV_FDN[L.fd].lb, "", sys, "No.", L.feet]);
@@ -454,7 +477,8 @@ function dwPvCalc(V){
   const kwpNeed = psh * pr > 0 ? load / (psh * pr) : 0;
   const bkwh = night * aut / (dod * beff), bah = bkwh * 1000 / bv;
   return {M, kwp, mods, day, year, vocMax, vmpMin, sMax, sMin, strings, ok:sMax >= sMin && sMax > 0, iacLo:kwp / 1.3, iacHi:kwp / 1.05,
-    kwpNeed, modsNeed:Math.ceil(kwpNeed * 1000 / M.P - 1e-9), bkwh, bah, isc:M.Isc * 1.25};
+    kwpNeed, modsNeed:Math.ceil(kwpNeed * 1000 / M.P - 1e-9), bkwh, bah, isc:M.Isc * 1.25,
+    psh, loss:(1 - pr) * 100, tmin, tmax, vmax, vmin, load, night, aut, dod:dod * 100, beff:beff * 100, bv};     // v342: the figures used, for the sheet
 }
 function dwPvCalcBody(V, inp, sel){
   return `<div class="dw-2">${sel("pv", "mt", "Module", V.mt, Object.keys(DW_PV_MOD).map(k => [k, DW_PV_MOD[k].lb]))}${inp("pv", "kwp", "Array size (kWp)", V.kwp)}</div>
@@ -472,20 +496,20 @@ function dwPvCalcResult(V, li){
     + li("Modules per string", R.ok ? `${R.sMin} to ${R.sMax}` : "no length fits") + li("Strings at the longest length", R.strings ? String(R.strings) : "—")
     + li("Inverter AC size", `${_dwcFmt(R.iacLo, 1)} – ${_dwcFmt(R.iacHi, 1)} kW`)
     + (R.kwpNeed > 0 ? li("Array for the daily use", `${_dwcFmt(R.kwpNeed, 2)} kWp (${R.modsNeed} modules)`) : "")
-    + (R.bkwh > 0 ? li("Battery", `${_dwcFmt(R.bkwh, 1)} kWh = ${_dwcFmt(R.bah, 0)} Ah at ${_dwcFmt(Number(V.bv) || 51.2, 1)} V`) : "")
+    + (R.bkwh > 0 ? li("Battery", `${_dwcFmt(R.bkwh, 1)} kWh = ${_dwcFmt(R.bah, 0)} Ah at ${_dwcFmt(R.bv, 1)} V`) : "")
     + (R.ok ? "" : `<div class="dw-warn">The cold-morning voltage of one module and the inverter's limits leave no string length that works: check the inverter.</div>`);
 }
 function dwPvCalcRows(V, rows){
-  const R = dwPvCalc(V);
+  const R = dwPvCalc(V), f = _dwcFmt;
   rows.push({sec:"Solar PV"}, {hd:["ITEM", "VALUE", "BASIS"]});
   rows.push(["Module", R.M.lb, `Voc ${R.M.Voc} V, Vmp ${R.M.Vmp} V, Isc ${R.M.Isc} A (typical data sheet)`]);
   rows.push(["Array", `${_dwcFmt(R.kwp, 2)} kWp, ${R.mods} modules`, "Arrays on this drawing, or entered"]);
-  rows.push(["Energy", `≈ ${_dwcFmt(R.day, 1)} kWh a day, ≈ ${_dwcFmt(R.year / 1000, 1)} MWh a year`, `${V.psh} peak sun hours, ${V.loss} % losses — estimate, confirm with PVGIS`]);
-  rows.push(["String length", R.ok ? `${R.sMin} to ${R.sMax} modules` : "none fits", `Voc at ${V.tmin} °C = ${_dwcFmt(R.vocMax, 1)} V ≤ ${V.vmax} V; Vmp at ${V.tmax} °C = ${_dwcFmt(R.vmpMin, 1)} V ≥ ${V.vmin} V`]);
+  rows.push(["Energy", `≈ ${_dwcFmt(R.day, 1)} kWh a day, ≈ ${_dwcFmt(R.year / 1000, 1)} MWh a year`, `${f(R.psh)} peak sun hours, ${f(R.loss)} % losses — estimate, confirm with PVGIS`]);
+  rows.push(["String length", R.ok ? `${R.sMin} to ${R.sMax} modules` : "none fits", `Voc at ${f(R.tmin)} °C = ${f(R.vocMax, 1)} V a module, ${f(R.vmax)} V at most; Vmp at ${f(R.tmax)} °C = ${f(R.vmpMin, 1)} V a module, ${f(R.vmin)} V at least`]);
   rows.push(["Strings", R.strings ? String(R.strings) : "—", `String fuse and cable for ≥ ${_dwcFmt(R.isc, 1)} A (1.25 × Isc)`]);
   rows.push(["Inverter AC", `${_dwcFmt(R.iacLo, 1)} – ${_dwcFmt(R.iacHi, 1)} kW`, "DC/AC ratio 1.05–1.3"]);
-  if(R.kwpNeed > 0) rows.push(["Array for the daily use", `${_dwcFmt(R.kwpNeed, 2)} kWp`, `${V.load} kWh a day`]);
-  if(R.bkwh > 0) rows.push(["Battery", `${_dwcFmt(R.bkwh, 1)} kWh, ${_dwcFmt(R.bah, 0)} Ah at ${V.bv} V`, `${V.night} kWh at night × ${V.aut} day(s) ÷ (${V.dod} % × ${V.beff} %)`]);
+  if(R.kwpNeed > 0) rows.push(["Array for the daily use", `${_dwcFmt(R.kwpNeed, 2)} kWp`, `${f(R.load)} kWh a day`]);
+  if(R.bkwh > 0) rows.push(["Battery", `${_dwcFmt(R.bkwh, 1)} kWh, ${_dwcFmt(R.bah, 0)} Ah at ${f(R.bv)} V`, `${f(R.night)} kWh at night × ${f(R.aut)} day(s) ÷ (${f(R.dod)} % × ${f(R.beff)} %)`]);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -817,6 +841,15 @@ function dwPvOverlap(it, d, L0){
       m:"Give the room a roof (tap its name, then Roof & ceiling), or move the array onto a roof."};
     if(roofOn && noRoof) return {x:F.x, y:F.y, t:`${tag} hangs past the edge of the roof.`,
       m:"Move it fully onto the roof, or make it smaller."};
+    // v342: a flush array turned across the slope went half into the roof in 3D, without a word
+    if(L.mo === "flush"){
+      const s = dwPvSlope(d, Number(it.x) || 0, Number(it.y) || 0);
+      if(s && s.a != null && s.tilt > 2){
+        let da = Math.abs((Number(it.a) || 0) - s.a) % 360; if(da > 180) da = 360 - da;
+        if(da > 5) return {x:F.x, y:F.y, t:`${tag} does not face down the roof's slope.`,
+          m:"In 3D a side of it stands off the roof or goes into it. Use Lay it on the roof slope in its panel."};
+      }
+    }
   }catch(e){}
   return null;
 }
@@ -864,7 +897,8 @@ if(typeof dw3MdItem === "function"){
       if(it.k === "pv_arr"){ g = _dw3PvArray(K, it, d); z = dwPvBaseZ(it, d); }
       else {
         g = _dw3PvModel(K, it);
-        if(S.wall) z = DW_PV_WALLZ[it.k] != null ? DW_PV_WALLZ[it.k] : 1.2;
+        // v342: wall equipment with a custom size still hangs on its wall (it dropped to the floor)
+        if(S.wall || (S.custom && S.o.wall && S.H <= 1300)) z = DW_PV_WALLZ[it.k] != null ? DW_PV_WALLZ[it.k] : 1.2;
         else z = typeof dw3pLift === "function" ? dw3pLift(it, d) : 0;
       }
     }catch(e){ console.warn("pv 3d", e); g = null; }

@@ -83,9 +83,14 @@ function vehTotals(jobs){
     return t;
   }, {usd:0, iqd:0, count:0});
 }
+// v342: dollars keep their cents when they have any; $12.50 was printed as 13.
+function vehUsd(n){
+  const v = Math.round(vehNum(n) * 100) / 100;
+  return v.toLocaleString(undefined, {minimumFractionDigits:Number.isInteger(v) ? 0 : 2, maximumFractionDigits:2});
+}
 function vehMoney(usd, iqd){
   const bits = [];
-  if(usd) bits.push("USD " + Math.round(usd).toLocaleString());
+  if(usd) bits.push("USD " + vehUsd(usd));
   if(iqd) bits.push("IQD " + Math.round(iqd).toLocaleString());
   return bits.join("  +  ");
 }
@@ -104,8 +109,10 @@ function vehDaysUntil(dateStr){
 function vehOil(v){
   const interval = vehNum(v.oilIntervalKm) || 5000;
   const last = vehNum(v.oilLastKm);
-  const now  = vehNum(v.odometer);
-  if(!last && !now) return {due:null, remaining:null, interval, nextAtKm:null};
+  // v342: with no reading at the last change there is nothing to count from. It
+  // was taken as 0 km, so a van added at 85,000 km was "overdue by 80,000 km".
+  if(String(v.oilLastKm == null ? "" : v.oilLastKm).trim() === "") return {due:null, remaining:null, interval, nextAtKm:null};
+  const now  = Math.max(vehNum(v.odometer), last);      // an older or missing odometer reading
   const nextAtKm = last + interval;
   const remaining = nextAtKm - now;
   return {
@@ -114,20 +121,49 @@ function vehOil(v){
   };
 }
 
+// Is this job an oil change? The word itself, not a part of another one: an
+// "Ignition coil" used to move the oil baseline too. Arabic and Kurdish count.
+function vehIsOil(t){ return /\boil\b|\u0632[\u064A\u06CC]\u062A|[\u0695\u0631]\u06C6\u0646/i.test(String(t || "")); }
+
+// v342: when each kind of work comes round again, from the latest job of that
+// kind. The form promises a reminder by date or by odometer, whichever comes
+// first; the distance was saved and never looked at, and each new job replaced
+// the reminder of the one before it, whatever the work was. Recording the work
+// again without a new date or distance clears it.
+function vehJobDues(v){
+  const seen = Object.create(null), out = [];
+  vehJobsFor(v.id).forEach(j => {
+    const label = String(j.jobType || "").trim() || "Service", k = vehIsOil(label) ? "oil" : label.toLowerCase();
+    if(seen[k]) return; seen[k] = 1;
+    if(j.nextDueDate || vehNum(j.nextDueKm)) out.push({label, date:String(j.nextDueDate || ""), km:vehNum(j.nextDueKm)});
+  });
+  return out;
+}
+
 // Everything falling due on one vehicle, worst first, so a list can show the
 // single most urgent thing without the reader assembling it themselves.
 function vehAlerts(v){
   const out = [];
-  const dateItem = (label, dateStr) => {
+  const dateItem = (label, dateStr, work) => {
     const d = vehDaysUntil(dateStr);
     if(d == null) return;
-    if(d < 0)               out.push({sev:"over", label, text:`${label} expired ${Math.abs(d)} day${Math.abs(d)===1?"":"s"} ago`, days:d});
-    else if(d <= VEH_DUE_DAYS) out.push({sev:"soon", label, text:`${label} due in ${d} day${d===1?"":"s"}`, days:d});
+    const n = Math.abs(d), days = `${n} day${n===1?"":"s"}`;
+    if(d < 0)               out.push({sev:"over", label, text:work ? `${label} overdue by ${days}` : `${label} expired ${days} ago`, days:d});
+    else if(d <= VEH_DUE_DAYS) out.push({sev:"soon", label, text:d ? `${label} due in ${days}` : `${label} due today`, days:d});
   };
   dateItem("Licence",        v.licenceExpiry);
   dateItem("Registration",   v.registrationExpiry);
   dateItem("Insurance",      v.insuranceExpiry);
-  dateItem("Service",        v.nextServiceDate);
+  const booked = String(v.nextServiceNote || "").trim() || "Service";
+  dateItem(booked,           v.nextServiceDate, true);
+  const odo = vehNum(v.odometer);
+  vehJobDues(v).forEach(x => {
+    if(!(v.nextServiceDate && x.label.toLowerCase() === booked.toLowerCase())) dateItem(x.label, x.date, true);     // the booking on the vehicle has the last word
+    if(!x.km || !odo) return;
+    const left = x.km - odo;
+    if(left <= 0)               out.push({sev:"over", label:x.label, text:left ? `${x.label} overdue by ${Math.abs(Math.round(left)).toLocaleString()} km` : `${x.label} due now, at ${x.km.toLocaleString()} km`, days:-1});
+    else if(left <= VEH_DUE_KM) out.push({sev:"soon", label:x.label, text:`${x.label} due in ${Math.round(left).toLocaleString()} km`, days:1});
+  });
 
   const oil = vehOil(v);
   if(oil.due === "over")      out.push({sev:"over", label:"Oil change", text:`Oil change overdue by ${Math.abs(Math.round(oil.remaining)).toLocaleString()} km`, days:-1});
@@ -146,6 +182,9 @@ function vehLabel(v){
   return [v.name, v.plate].filter(Boolean).join(" \u00b7 ") || v.plate || v.name || "Vehicle";
 }
 
+// A disposed vehicle owes nothing: no badge, no place among the overdue.
+function vehLiveAlerts(v){ return v && v.status === "sold" ? [] : vehAlerts(v); }
+
 // Fleet-wide, for the dashboard strip and the report header.
 function vehFleetAlerts(){
   const out = [];
@@ -157,7 +196,7 @@ function vehFleetAlerts(){
 }
 
 Object.assign(window, {VEH_STATUS, VEH_JOB_TYPES, VEH_DUE_DAYS, VEH_DUE_KM,
-  vehBlank, vehJobBlank, vehNum, vehJobCost, vehTotals, vehMoney,
+  vehBlank, vehJobBlank, vehUsd, vehIsOil, vehJobDues, vehLiveAlerts, vehNum, vehJobCost, vehTotals, vehMoney,
   vehDaysUntil, vehOil, vehAlerts, vehJobsFor, vehById, vehLabel, vehFleetAlerts});
 
 // ═══ EDITING ═══════════════════════════════════════════════════════════════
@@ -173,12 +212,14 @@ window.vehNew = function(){ window._veh = vehBlank(); window._vehId = null; wind
 window.vehEdit = function(id){
   const v = vehById(id); if(!v) return;
   window._veh = Object.assign(vehBlank(), v);
+  formOpened("veh", window._veh);
   window._vehId = id; window._vehView = "edit"; render();
 };
 window.vehCancel = function(){ window._vehView = "list"; window._vehId = null; render(); };
 
 window.vehSave = async function(){
-  const v = window._veh;
+  // v342: an oil change recorded on another phone while this form was open stays
+  const v = formMerge("veh", window._veh, window._vehId ? vehById(window._vehId) : null);
   if(!String(v.name || "").trim() && !String(v.plate || "").trim())
     return toast("\u26a0 Give the vehicle a name or a plate number");
   const rec = Object.assign({}, v);
@@ -186,7 +227,7 @@ window.vehSave = async function(){
   try{
     if(!(await fbSave("vehicles", rec))) return;
     window._vehView = "list"; window._vehId = null; window._veh = vehBlank();
-    render(); toast("Vehicle saved \u2713");
+    render(); saveToast("Vehicle saved \u2713");
   }catch(e){ toast("Could not save the vehicle"); }
 };
 
@@ -194,12 +235,21 @@ window.vehDelete = async function(id){
   const v = vehById(id); if(!v) return;
   const n = vehJobsFor(id).length;
   if(!confirm(`Delete ${vehLabel(v)}?${n ? `\n\n${n} maintenance record${n===1?"":"s"} will be kept, but will no longer name a vehicle.` : ""}`)) return;
-  try{ await fbDelete("vehicles", id); render(); toast("Vehicle deleted"); }
-  catch(e){ toast("Could not delete that vehicle"); }
+  if(await fbDelete("vehicles", id)){ render(); toast("Vehicle deleted"); }
 };
 
 // ── maintenance jobs ────────────────────────────────────────────────────
-window.vehJobSet = function(k, v){ window._vehJob[k] = v; };
+window.vehJobSet = function(k, v){ window._vehJob[k] = v; if(/^labour/.test(k)) vehJobRefresh(); };
+// v342: the total is repainted alone. Rebuilding the form after each amount took
+// away the box just tapped, so the next amount had to be tapped twice.
+function vehJobTotHTML(){
+  const c = vehJobCost(window._vehJob);
+  return (c.usd||c.iqd) ? `<div style="margin-top:9px;padding:9px 12px;border-radius:10px;background:rgba(46,125,50,.08);border:1px solid #2E7D32;font-size:13px;font-weight:800;color:#2E7D32">
+      Total: ${escapeHtml(vehMoney(c.usd, c.iqd))}
+    </div>
+    <div style="font-size:10.5px;color:var(--muted);margin-top:4px">USD and IQD are kept apart. There is no blended figure, because there is no honest rate to blend with.</div>` : "";
+}
+function vehJobRefresh(){ const el = document.getElementById("vehJobTot"); if(el) el.innerHTML = vehJobTotHTML(); }
 window.vehJobNew = function(vehicleId){
   window._vehJob = vehJobBlank();
   window._vehJob.vehicleId = vehicleId || "";
@@ -211,18 +261,24 @@ window.vehJobNew = function(vehicleId){
 window.vehJobEdit = function(id){
   const j = (state.vehicleJobs || []).find(x => x.id === id); if(!j) return;
   window._vehJob = Object.assign(vehJobBlank(), j, {parts:(j.parts || []).map(p => Object.assign({}, p))});
+  formOpened("vehJob", window._vehJob);
   window._vehJobId = id; window._vehView = "job"; render();
 };
 window.vehJobCancel = function(){ window._vehView = window._vehFocus ? "jobs" : "list"; window._vehJobId = null; render(); };
 
 window.vehPartAdd = function(){ window._vehJob.parts.push({name:"", qty:"1", unitPrice:"", currency:"USD"}); render(); };
 window.vehPartDel = function(i){ window._vehJob.parts.splice(i, 1); render(); };
-window.vehPartSet = function(i, k, v){ if(window._vehJob.parts[i]) window._vehJob.parts[i][k] = v; };
+window.vehPartSet = function(i, k, v){ if(window._vehJob.parts[i]){ window._vehJob.parts[i][k] = v; vehJobRefresh(); } };
 
 window.vehJobSave = async function(){
-  const j = window._vehJob;
+  const prev = window._vehJobId ? (state.vehicleJobs || []).find(x => x.id === window._vehJobId) : null;
+  const j = formMerge("vehJob", window._vehJob, prev);
   if(!j.vehicleId) return toast("\u26a0 Choose the vehicle");
   if(!j.date)      return toast("\u26a0 Enter the date of the work");
+  // v342: a priced part with no name was left out without a word, so the record
+  // cost less than the total just shown on this form.
+  const bare = (j.parts || []).findIndex(p => !String(p.name || "").trim() && vehNum(p.unitPrice));
+  if(bare >= 0) return toast(`\u26a0 Part ${bare + 1} has a price but no name`);
   const rec = Object.assign({}, j, {parts:(j.parts || []).filter(p => String(p.name || "").trim())});
   if(window._vehJobId) rec.id = window._vehJobId;
   try{
@@ -234,25 +290,38 @@ window.vehJobSave = async function(){
     if(veh){
       const upd = Object.assign({}, veh);
       let touched = false;
-      if(vehNum(j.odometer) > vehNum(veh.odometer)){
+      // v342: only the latest work of its kind moves the vehicle. Correcting last
+      // year's record, or adding an old oil change, used to take the oil baseline
+      // and the next service back with it.
+      const others = vehJobsFor(j.vehicleId).filter(x => x.id !== window._vehJobId);
+      const latest = like => !others.some(x => like(x) && String(x.date || "") > String(j.date || ""));
+      const odo = vehNum(j.odometer);
+      if(odo > vehNum(veh.odometer)){
         upd.odometer = j.odometer; upd.odometerDate = j.date; touched = true;
+      } else if(prev && odo && odo < vehNum(prev.odometer) && vehNum(prev.odometer) === vehNum(veh.odometer) && prev.date === veh.odometerDate){
+        upd.odometer = String(Math.max(odo, ...others.map(x => vehNum(x.odometer)))); touched = true;     // the reading came from this record and was mistyped
       }
-      if(/oil/i.test(j.jobType || "") && vehNum(j.odometer)){
+      if(vehIsOil(j.jobType) && odo && latest(x => vehIsOil(x.jobType) && vehNum(x.odometer))
+         && (!veh.oilLastDate || j.date >= veh.oilLastDate || (prev && prev.date === veh.oilLastDate))){
         upd.oilLastKm = j.odometer; upd.oilLastDate = j.date; touched = true;
       }
-      if(j.nextDueDate){ upd.nextServiceDate = j.nextDueDate; upd.nextServiceNote = j.jobType || ""; touched = true; }
-      if(touched){ try{ await fbSave("vehicles", upd); }catch(e){} }
+      // The booked service has been done (this month, or after its date); from here
+      // its own record says when it is next.
+      const kind = String(j.jobType || "").trim().toLowerCase(), wait = vehDaysUntil(veh.nextServiceDate), done = vehDaysUntil(j.date);
+      if(!prev && kind && wait != null && done != null && wait - done <= 31 && kind === String(veh.nextServiceNote || "").trim().toLowerCase()){
+        upd.nextServiceDate = ""; upd.nextServiceNote = ""; touched = true;
+      }
+      if(touched) await fbSave("vehicles", upd);
     }
     window._vehJobId = null; window._vehJob = vehJobBlank();
     window._vehView = window._vehFocus ? "jobs" : "list";
-    render(); toast("Maintenance record saved \u2713");
+    render(); saveToast("Maintenance record saved \u2713");
   }catch(e){ toast("Could not save that record"); }
 };
 
 window.vehJobDelete = async function(id){
-  if(!confirm("Delete this maintenance record? This cannot be undone.")) return;
-  try{ await fbDelete("vehicleJobs", id); render(); toast("Record deleted"); }
-  catch(e){ toast("Could not delete that record"); }
+  if(!confirm("Delete this maintenance record?")) return;
+  if(await fbDelete("vehicleJobs", id)){ render(); toast("Record deleted"); }
 };
 
 window.vehOpenJobs = function(id){ window._vehFocus = id; window._vehView = "jobs"; render(); };
@@ -305,7 +374,7 @@ function vehVisible(){
       if(f === "all") return true;
       if(f === "active")   return (v.status||"active") === "active";
       if(f === "inactive") return (v.status||"active") !== "active";
-      const al = vehAlerts(v);
+      const al = vehLiveAlerts(v);
       if(f === "over") return al.some(a => a.sev === "over");
       if(f === "due")  return al.length > 0;
       return true;
@@ -313,7 +382,7 @@ function vehVisible(){
     .sort((a,b) => {
       // Anything overdue rises to the top: the list should answer "what needs
       // me today" before it answers "what do we own".
-      const sev = x => { const al = vehAlerts(x);
+      const sev = x => { const al = vehLiveAlerts(x);
         return al.some(a=>a.sev==="over") ? 0 : al.length ? 1 : 2; };
       const d = sev(a) - sev(b);
       if(d) return d;
@@ -328,8 +397,13 @@ function vehFleetSummary(){
   let usd = 0, iqd = 0;
   jobs.forEach(j => { const c = vehJobCost(j); usd += c.usd || 0; iqd += c.iqd || 0; });
   const alerts = vehFleetAlerts();
+  const live = all.map(vehLiveAlerts);
   return {
     count: all.length,
+    // v342: vehicles, for the filter buttons; they counted reminders, so one
+    // van with three expired papers read "Overdue (3)" over a single card.
+    overVeh: live.filter(l => l.some(a => a.sev === "over")).length,
+    dueVeh: live.filter(l => l.length).length,
     active: all.filter(v => (v.status||"active") === "active").length,
     over: alerts.filter(a => a.sev === "over").length,
     soon: alerts.filter(a => a.sev === "soon").length,
@@ -345,8 +419,8 @@ function vehFilterPills(){
     style="background:${f===k?(colour||"#1B3A6B"):"var(--card)"};color:${f===k?(ink||"#fff"):"var(--fg)"};border:1px solid ${f===k?(colour||"#1B3A6B"):"var(--line)"};font-weight:${f===k?"700":"400"}">${escapeHtml(label)}${n!=null?` (${n})`:""}</button>`;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
     ${pill("all","All", s.count)}
-    ${s.over ? pill("over","Overdue", s.over, statusColor("overdue"), "var(--card,#fff)") : ""}
-    ${(s.over+s.soon) ? pill("due","Needs attention", s.over+s.soon, "#E65100") : ""}
+    ${s.overVeh ? pill("over","Overdue", s.overVeh, statusColor("overdue"), "var(--card,#fff)") : ""}
+    ${s.dueVeh ? pill("due","Needs attention", s.dueVeh, "#E65100") : ""}
     ${pill("active","In service", s.active)}
     ${s.count-s.active ? pill("inactive","Off road", s.count-s.active, "#5E5E5E") : ""}
   </div>`;
@@ -400,7 +474,7 @@ function vehListBodyHTML(){
   return `${`<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       ${rows.map(v => {
         const st = VEH_STATUS.find(s => s.k === v.status) || VEH_STATUS[0];
-        const al = vehAlerts(v);
+        const al = vehLiveAlerts(v);
         const oil = vehOil(v);
         const jobs = vehJobsFor(v.id);
         const tot = vehTotals(jobs);
@@ -496,7 +570,7 @@ function renderVehicleEdit(){
       ${oil.remaining > 0
         ? `Next oil change at ${Math.round(oil.nextAtKm).toLocaleString()} km \u2014 ${Math.round(oil.remaining).toLocaleString()} km to go`
         : `Oil change overdue by ${Math.abs(Math.round(oil.remaining)).toLocaleString()} km`}
-    </div>` : ""}
+    </div>` : `<div style="margin-top:8px;font-size:11px;color:var(--muted);line-height:1.6">The oil reminder starts once the odometer at the last oil change is entered.</div>`}
   </div>
 
   <div class="card">
@@ -522,7 +596,7 @@ function renderVehicleJobs(){
   if(!v){ window._vehView = "list"; return renderVehicleList(); }
   const jobs = vehJobsFor(v.id);
   const tot = vehTotals(jobs);
-  const al = vehAlerts(v);
+  const al = vehLiveAlerts(v);
 
   const oil = vehOil(v);
   const last = jobs.length ? jobs[0] : null;
@@ -605,7 +679,6 @@ function renderVehicleJobs(){
 
 function renderVehicleJobEdit(){
   const j = window._vehJob;
-  const c = vehJobCost(j);
   const vehicles = (state.vehicles || []);
   return `${_rptHero("\u{1F527}", window._vehJobId ? "Edit maintenance record" : "Record maintenance",
       "What was done, what it cost, and when it comes round again",
@@ -644,24 +717,21 @@ function renderVehicleJobEdit(){
     ${(j.parts||[]).length ? `<div style="overflow-x:auto"><table class="tbl" style="min-width:520px">
       <thead><tr><th>Part</th><th>Qty</th><th>Unit price</th><th>Currency</th><th></th></tr></thead>
       <tbody>${j.parts.map((p,i) => `<tr>
-        <td><input class="input" value="${escapeHtml(p.name||"")}" onchange="vehPartSet(${i},'name',this.value)"></td>
-        <td><input class="input" inputmode="decimal" value="${escapeHtml(String(p.qty||""))}" onchange="vehPartSet(${i},'qty',this.value);render()"></td>
-        <td><input class="input" inputmode="decimal" value="${escapeHtml(String(p.unitPrice||""))}" onchange="vehPartSet(${i},'unitPrice',this.value);render()"></td>
-        <td><select class="input" onchange="vehPartSet(${i},'currency',this.value);render()">
+        <td><input class="input" value="${escapeHtml(p.name||"")}" oninput="vehPartSet(${i},'name',this.value)"></td>
+        <td><input class="input" inputmode="decimal" value="${escapeHtml(String(p.qty||""))}" oninput="vehPartSet(${i},'qty',this.value)"></td>
+        <td><input class="input" inputmode="decimal" value="${escapeHtml(String(p.unitPrice||""))}" oninput="vehPartSet(${i},'unitPrice',this.value)"></td>
+        <td><select class="input" onchange="vehPartSet(${i},'currency',this.value)">
           ${["USD","IQD"].map(cu => `<option ${String(p.currency||"USD")===cu?"selected":""}>${cu}</option>`).join("")}</select></td>
         <td><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="vehPartDel(${i})">\u00d7</button></td>
       </tr>`).join("")}</tbody></table></div>`
       : `<div style="color:var(--muted);font-size:13px">No parts recorded.</div>`}
     <div class="grid2" style="margin-top:10px">
       <div class="field"><label>Labour (USD)</label>
-        <input class="input" inputmode="decimal" value="${escapeHtml(j.labourUsd||"")}" oninput="vehJobSet('labourUsd',this.value)" onchange="render()"></div>
+        <input class="input" inputmode="decimal" value="${escapeHtml(j.labourUsd||"")}" oninput="vehJobSet('labourUsd',this.value)"></div>
       <div class="field"><label>Labour (IQD)</label>
-        <input class="input" inputmode="decimal" value="${escapeHtml(j.labourIqd||"")}" oninput="vehJobSet('labourIqd',this.value)" onchange="render()"></div>
+        <input class="input" inputmode="decimal" value="${escapeHtml(j.labourIqd||"")}" oninput="vehJobSet('labourIqd',this.value)"></div>
     </div>
-    ${(c.usd||c.iqd) ? `<div style="margin-top:9px;padding:9px 12px;border-radius:10px;background:rgba(46,125,50,.08);border:1px solid #2E7D32;font-size:13px;font-weight:800;color:#2E7D32">
-      Total: ${escapeHtml(vehMoney(c.usd, c.iqd))}
-    </div>
-    <div style="font-size:10.5px;color:var(--muted);margin-top:4px">USD and IQD are kept apart. There is no blended figure, because there is no honest rate to blend with.</div>` : ""}
+    <div id="vehJobTot">${vehJobTotHTML()}</div>
   </div>
 
   <div class="card">
@@ -788,7 +858,7 @@ function renderVehicleReport(){
         const v = vehById(k);
         return `<tr><td><strong>${escapeHtml(v ? vehLabel(v) : "Unassigned")}</strong></td>
           <td>${g.jobs.length}</td>
-          <td>${g.usd ? Math.round(g.usd).toLocaleString() : ""}</td>
+          <td>${g.usd ? vehUsd(g.usd) : ""}</td>
           <td>${g.iqd ? Math.round(g.iqd).toLocaleString() : ""}</td></tr>`;
       }).join("")}</tbody></table></div>`
       : `<div style="color:var(--muted);font-size:13px;margin-top:6px">No maintenance falls in this period.</div>`}
@@ -814,7 +884,7 @@ window.generateVehicleReport = async function(){
   const esc = v => escapeHtml(String(v==null?"":v));
   const K = (()=>{ let n=0; return ()=>String(++n).padStart(2,"0"); })();
   const head = t => `<div style="margin:16px 0 6px;padding:5px 9px;background:#12324F;color:#fff;font-weight:700;font-size:12px;border-radius:3px">${K()}. ${esc(t)}</div>`;
-  const period = [f.from?fmtDate(f.from):"", f.to?fmtDate(f.to):""].filter(Boolean).join(" \u2014 ");
+  const period = f.from && f.to ? `${fmtDate(f.from)} \u2014 ${fmtDate(f.to)}` : f.from ? `From ${fmtDate(f.from)}` : f.to ? `Up to ${fmtDate(f.to)}` : "";
   const tot = vehTotals(jobs);
   let body = "";
 
@@ -841,7 +911,7 @@ window.generateVehicleReport = async function(){
       const v = vehById(k);
       return [ v ? (v.name || v.plate || "Vehicle") : "Unassigned", v ? v.plate : "",
                String(g.jobs.length),
-               g.usd ? Math.round(g.usd).toLocaleString() : "",
+               g.usd ? vehUsd(g.usd) : "",
                g.iqd ? Math.round(g.iqd).toLocaleString() : "" ];
     }), "#12324F"));
 
@@ -872,7 +942,7 @@ window.generateVehicleReport = async function(){
   // 4. The two currencies, side by side and never added
   body += head("Total") + rptTable(`
     ${rptRow("Jobs", String(tot.count))}
-    ${rptRow("Total USD", tot.usd ? "USD " + Math.round(tot.usd).toLocaleString() : "")}
+    ${rptRow("Total USD", tot.usd ? "USD " + vehUsd(tot.usd) : "")}
     ${rptRow("Total IQD", tot.iqd ? "IQD " + Math.round(tot.iqd).toLocaleString() : "")}`)
     + `<div style="font-size:9.5px;color:#777;margin-top:4px">Currencies are reported separately as they were paid.</div>`;
 

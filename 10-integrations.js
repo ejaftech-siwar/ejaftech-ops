@@ -120,7 +120,9 @@ async function saveWaContact(){
   if(!name) return toast("Name is required");
   if(!value) return toast(waContactForm.type==="group"?"Group link required":"Phone number required");
   if(waContactForm.type==="number"){
-    const clean = value.replace(/[^0-9]/g,"");
+    // v342: Arabic digits count, and a local number (0750\u2026) gets the country code:
+    // WhatsApp opens "this number is not valid" without it.
+    const clean = _digitsAscii(value).replace(/[^0-9]/g,"").replace(/^00/,"").replace(/^0?(7\d{9})$/,"964$1");
     if(clean.length < 8) return toast("Invalid phone number");
     waContactForm.value = clean;
   } else {
@@ -140,8 +142,7 @@ function editWaContact(id){
 }
 async function delWaContact(id){
   if(!await uiConfirm("Delete this contact?"))return;
-  await fbDelete("waContacts",id);
-  toast("Deleted");
+  if(await fbDelete("waContacts",id)) toast("Deleted");
 }
 function cancelWaContact(){ waContactForm=null; waContactEditId=null; render(); }
 Object.assign(window,{saveWaContact,editWaContact,delWaContact,cancelWaContact});
@@ -153,7 +154,7 @@ async function waSaveSettings(patch){
   const {db, doc, setDoc} = window.__fb;
   const cur = waGetSettings();
   const next = {...cur, ...patch};
-  await setDoc(doc(db,"settings","whatsapp"), next, {merge:true});
+  await _ackWrite(setDoc(doc(db,"settings","whatsapp"), next, {merge:true}));   // v342: without a connection the switch gave no answer
 }
 window.toggleWaField = async function(fid){
   const s = waGetSettings();
@@ -358,11 +359,14 @@ function canManageScheduledReports(){
   return allowed.includes(state.profile.employeeName) || allowed.includes(state.profile.uid);
 }
 
-async function schedSave(patch){
+// v342: this was named schedSave, and so is the Save of a person's own schedule
+// (11-settings.js, loaded later): it took this one's place, so every setting on
+// the Scheduled Reports card said "Saved" and none was kept.
+async function schedRepSave(patch){
   if(!canManageScheduledReports()) return;
   const {db, doc, setDoc} = window.__fb;
   const next = {...schedGetSettings(), ...patch};
-  await setDoc(doc(db,"settings","scheduledReports"), next, {merge:true});
+  await _ackWrite(setDoc(doc(db,"settings","scheduledReports"), next, {merge:true}));
 }
 
 function renderScheduledReportsCard(){
@@ -383,7 +387,7 @@ function renderScheduledReportsCard(){
         <span style="font-size:22px">📅</span>
         <div>
           <div style="font-size:14px;font-weight:700;color:#1B3A6B">Automatic Scheduled Reports</div>
-          <div style="font-size:11px;color:${s.enabled?'#2E7D32':'#999'};font-weight:600">${s.enabled?'● Automatic sending ENABLED (runs on server)':'○ Automatic sending OFF — manual button only'}</div>
+          <div style="font-size:11px;color:${s.enabled?'#2E7D32':'#999'};font-weight:600">${s.enabled?'● Automatic sending ON — needs a program on a server; without one, use Send Summary Now':'○ Automatic sending OFF — manual button only'}</div>
         </div>
       </div>
       <div onclick="toggleSchedEnabled()" style="width:52px;height:28px;background:${s.enabled?'#2E7D32':'#ccc'};border-radius:16px;position:relative;cursor:pointer;transition:background 0.3s">
@@ -538,10 +542,10 @@ function renderSchedManagersBlock(){
 // ── Settings updates ──
 window.toggleSchedEnabled = async function(){
   const s = schedGetSettings();
-  await schedSave({enabled: !s.enabled});
-  toast(!s.enabled ? "Automatic sending ENABLED — activates on server ✓" : "Automatic sending OFF — manual button still works");
+  await schedRepSave({enabled: !s.enabled});
+  toast(!s.enabled ? "Automatic sending ON ✓ It needs a program on a server; until then use Send Summary Now" : "Automatic sending OFF — manual button still works");
 };
-window.setSchedField = async function(field, val){ await schedSave({[field]: val}); saveToast("Saved ✓"); };
+window.setSchedField = async function(field, val){ await schedRepSave({[field]: val}); saveToast("Saved ✓"); };
 
 // ── Group management ──
 window.addSchedGroup = async function(){
@@ -555,7 +559,7 @@ window.addSchedGroup = async function(){
     subject: "EJAF Operations — Periodic Reports",
     message: "Please find attached the operations reports for the specified period.",
   });
-  await schedSave({groups});
+  await schedRepSave({groups});
   saveToast("Group added ✓");
 };
 window.delSchedGroup = async function(gi){
@@ -563,7 +567,7 @@ window.delSchedGroup = async function(gi){
   const groups = [...(s.groups||[])];
   if(!await uiConfirm(`Remove group "${groups[gi]?.name||''}"?`)) return;
   groups.splice(gi,1);
-  await schedSave({groups});
+  await schedRepSave({groups});
   toast("Group removed");
 };
 window.setSchedGroupField = async function(gi, field, val){
@@ -571,7 +575,7 @@ window.setSchedGroupField = async function(gi, field, val){
   const groups = [...(s.groups||[])];
   if(!groups[gi]) return;
   groups[gi] = {...groups[gi], [field]: val};
-  await schedSave({groups});
+  await schedRepSave({groups});
   saveToast("Saved ✓");
 };
 window.toggleSchedGroupReport = async function(gi, id){
@@ -581,7 +585,7 @@ window.toggleSchedGroupReport = async function(gi, id){
   const arr = [...(groups[gi].reports||[])];
   const i = arr.indexOf(id); if(i>=0) arr.splice(i,1); else arr.push(id);
   groups[gi] = {...groups[gi], reports: arr};
-  await schedSave({groups});
+  await schedRepSave({groups});
 };
 window.addSchedGroupRecipient = async function(gi){
   const inp = document.getElementById("schedGroupEmail_"+gi);
@@ -594,7 +598,7 @@ window.addSchedGroupRecipient = async function(gi){
   if(list.map(e=>e.toLowerCase()).includes(email.toLowerCase())) return saveToast("Already added");
   list.push(email);
   groups[gi] = {...groups[gi], recipients: list};
-  await schedSave({groups});
+  await schedRepSave({groups});
   saveToast("Recipient added ✓");
 };
 window.removeSchedGroupRecipient = async function(gi, ri){
@@ -604,7 +608,7 @@ window.removeSchedGroupRecipient = async function(gi, ri){
   const list = [...(groups[gi].recipients||[])];
   list.splice(ri,1);
   groups[gi] = {...groups[gi], recipients: list};
-  await schedSave({groups});
+  await schedRepSave({groups});
   toast("Removed");
 };
 
@@ -615,7 +619,7 @@ window.toggleSchedManager = async function(emp){
   const cur = (state.scheduledReports && state.scheduledReports.managers) || [];
   const arr = [...cur];
   const i = arr.indexOf(emp); if(i>=0) arr.splice(i,1); else arr.push(emp);
-  await setDoc(doc(db,"settings","scheduledReports"), {managers: arr}, {merge:true});
+  await _ackWrite(setDoc(doc(db,"settings","scheduledReports"), {managers: arr}, {merge:true}));
   saveToast("Updated ✓");
 };
 
@@ -646,10 +650,12 @@ function buildScheduledSummary(group){
 
   // The payroll period (25th \u2192 24th) cuts through night shifts at both ends;
   // each side of midnight is counted in the period it was worked.
-  const daily  = rowsInRange(state.daily||[], from, to).filter(r=>keep(r));
+  const daily  = apprFilter(rowsInRange(state.daily||[], from, to)).filter(r=>keep(r));   // v342: the hours of the HR report, approved only where that is on
   const ot     = rowsInRange(state.overtime||[], from, to).filter(r=>keep(r));
   const travel = (state.travel||[]).filter(r=>inRange(r.date) && keep(r));
-  const leaves = (state.leaves||[]).filter(r=>inRange(r.fromDate||r.date) && branchOK(r));
+  // v342: a leave is kept with `from` and `to`; `fromDate` never existed on it,
+  // so this line always read 0. A leave counts when any of its days is inside.
+  const leaves = (state.leaves||[]).filter(r=>{ const a=r.from||r.date||"", b=r.to||a; return a && (!from||b>=from) && (!to||a<=to) && branchOK(r); });
 
   const totDailyHrs = daily.reduce((a,r)=>a+Number(r.duration||0),0);
   const totOtHrs = ot.reduce((a,r)=>a+Number(r.hours||0),0);
@@ -729,8 +735,6 @@ window.sendScheduledReportsNow = async function(){
   }
   const groups = (s.groups||[]).filter(g=>(g.recipients||[]).length>0);
   if(groups.length===0) return toast("Add at least one group with a recipient");
-  if(typeof emailjs==="undefined") return toast("EmailJS not loaded");
-
   toast(`Sending ${groups.length} group email(s) for ${period.from} → ${period.to}...`);
   try{
     if(typeof emailjs==="undefined") await loadLib("emailjs");
@@ -748,7 +752,7 @@ window.sendScheduledReportsNow = async function(){
       }
     }
     const stamp = new Date().toLocaleString('en-GB');
-    await schedSave({lastSent: stamp});
+    await schedRepSave({lastSent: stamp});
     toast(`📧 Sent ${sent} email(s) across ${groups.length} group(s)`);
   }catch(e){
     toast("Send failed: " + (e.text||e.message||"check setup"));
@@ -757,7 +761,8 @@ window.sendScheduledReportsNow = async function(){
 
 
 function renderEmailTab(){
-  if(!isAdmin()) return `<div class="card"><div class="empty">Access denied — Admin only</div></div>`;
+  // v342: someone the admin named for the scheduled reports gets that card, no more
+  if(!isAdmin()) return canManageScheduledReports() ? renderScheduledReportsCard() : `<div class="card"><div class="empty">Access denied — Admin only</div></div>`;
   if(!emailContactForm) emailContactForm = {name:"", email:""};
   const s = emailGetSettings();
   const contacts = state.emailContacts || [];
@@ -973,8 +978,7 @@ function editEmailContact(id){
 }
 async function delEmailContact(id){
   if(!await uiConfirm("Delete this recipient?"))return;
-  await fbDelete("emailContacts",id);
-  toast("Deleted");
+  if(await fbDelete("emailContacts",id)) toast("Deleted");
 }
 function cancelEmailContact(){ emailContactForm=null; emailContactEditId=null; render(); }
 Object.assign(window,{saveEmailContact,editEmailContact,delEmailContact,cancelEmailContact});
@@ -985,7 +989,7 @@ async function emailSaveSettings(patch){
   if(!isAdmin()) return;
   const {db, doc, setDoc} = window.__fb;
   const next = {...emailGetSettings(), ...patch};
-  await setDoc(doc(db,"settings","email"), next, {merge:true});
+  await _ackWrite(setDoc(doc(db,"settings","email"), next, {merge:true}));
 }
 window.toggleEmailEnabled = async function(){
   const s = emailGetSettings();
@@ -1097,7 +1101,7 @@ window.sendTestEmail = async function(){
   if(!s.serviceId||!s.templateId||!s.publicKey) return toast("Configure keys first");
   const contacts = state.emailContacts||[];
   if(contacts.length===0) return toast("Add at least one recipient first");
-  if(typeof emailjs==="undefined") return toast("EmailJS not loaded — check connection");
+  // v342: the e-mail library loads on first use (below); stopping here because it is not loaded yet meant no e-mail ever left.
   toast("Sending test...");
   try{
     if(typeof emailjs==="undefined") await loadLib("emailjs");
@@ -1135,7 +1139,7 @@ function openEmailShare(record){
           ${contacts.length===0
             ? `<div style="text-align:center;padding:20px;color:#999;font-size:13px">No recipients saved.<br>Add some in the Email tab.</div>`
             : `<div style="display:flex;flex-direction:column;gap:7px;margin-bottom:12px">
-                <button onclick="sendEmailToAll()" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:#03308B;color:#C9A84C;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:14px">📨 Send to All (${contacts.length})</button>
+                <button onclick="sendEmailToAll()" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:#03308B;color:#C9A84C;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:14px">📨 Send to All (${resolveEmailRecipients().length})</button>
                 <div style="text-align:center;font-size:11px;color:#999">— or pick one —</div>
                 ${contacts.map(c=>`<button onclick="sendEmailToOne('${c.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 13px;background:#F7FAF8;border:1px solid #D7E8DD;border-radius:8px;cursor:pointer;text-align:left;width:100%">
                   <span style="font-size:18px">✉️</span>
@@ -1158,7 +1162,6 @@ window.openEmailShareById = function(id){
 
 async function doSendEmail(recipients){
   const s = emailGetSettings();
-  if(typeof emailjs==="undefined") return toast("EmailJS not loaded");
   const body = window.__emailBody || "";
   toast(`Sending to ${recipients.length}...`);
   try{
@@ -1191,7 +1194,6 @@ async function autoSendTaskEmail(record){
   const s = emailGetSettings();
   if(!s.enabled || !s.autoSend) return;                    // master / auto off
   if(!s.serviceId || !s.templateId || !s.publicKey) return; // not configured
-  if(typeof emailjs === "undefined") return;                // SDK missing
   const recipients = resolveEmailRecipients();
   if(recipients.length === 0) return;                       // no one to send to
   const body = buildEmailBodyAuto(record);

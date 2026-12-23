@@ -1,11 +1,16 @@
+// v342: the rows of the first sheet. A CSV is read as text: the reader took its
+// Arabic for another alphabet and turned 05/02/2028 into 2 May.
+async function _sheetRows(file){
+  const csv = /\.csv$/i.test(file.name||"");
+  const wb = csv ? XLSX.read((await file.text()).replace(/^\uFEFF/, ""), {type:"string", raw:true})
+                 : XLSX.read(await file.arrayBuffer(), {type:"array"});
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:""});
+}
 async function parseImportFile(file, deptName){
   if(!await needLib("XLSX","the spreadsheet reader")) return;
   toast("Reading file...");
   try{
-    const data = await file.arrayBuffer();
-    const wb = XLSX.read(data, {type:'array'});
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:""});
+    const rows = await _sheetRows(file);
     if(rows.length < 2) return toast("File looks empty");
 
     // Detect columns from the header row (flexible naming, English + Arabic)
@@ -51,11 +56,12 @@ function buildImportMap(rows, ci){
     const row = rows[r];
     const pName = String(row[ci.project]||"").trim();
     if(!pName) continue;
-    const aName = ci.area>=0 ? String(row[ci.area]||"").trim() : "General";
+    const aName = ci.area>=0 ? String(row[ci.area]||"").trim() : "";
     const sName = ci.site>=0 ? String(row[ci.site]||"").trim() : "";
     const active = ci.status>=0 ? parseStatusActive(row[ci.status]) : true;
-    const areaKey = aName || "General";
     if(!map[pName]) map[pName] = {};
+    if(!aName && !sName) continue;                 // v342: a row with only a project adds no empty "General" area
+    const areaKey = aName || "General";
     if(!map[pName][areaKey]) map[pName][areaKey] = {active:true, sites:{}};
     if(sName){
       map[pName][areaKey].sites[sName] = active;
@@ -125,8 +131,7 @@ window.applyColumnMapping = async function(){
 
 async function mergeImport(map, deptName){
   toast("Importing...");
-  const {db, doc, setDoc, collection, addDoc} = window.__fb;
-  let created=0, updated=0, lastProjId=null;
+  let created=0, updated=0, failed=0, lastProjId=null;
 
   for(const pName of Object.keys(map)){
     // Find existing project by name (case-insensitive)
@@ -150,22 +155,21 @@ async function mergeImport(map, deptName){
       }
     }
 
+    // v342: only the areas change. The whole project used to be written again
+    // with four fields, which wiped its codes, status, contract, SLA and cost.
     if(existing){
-      await setDoc(doc(db,"projects",existing.id), {
-        name: existing.name, dept: existing.dept||deptName,
-        estimatedHours: Number(existing.estimatedHours||0), areas,
-      });
+      if(!(await projSaveMerged(existing, {dept: existing.dept||deptName, areas}))){ failed++; continue; }
       lastProjId = existing.id;
       updated++;
     } else {
-      const ref = await addDoc(collection(db,"projects"), {
-        name: pName, dept: deptName, estimatedHours: 0, areas,
-      });
-      lastProjId = ref.id;
+      const id = Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      if(!(await fbSave("projects", {id, name: pName, dept: deptName, estimatedHours: 0, areas}))){ failed++; continue; }
+      lastProjId = id;
       created++;
     }
   }
-  saveToast(`✓ Import done: ${created} new, ${updated} updated`);
+  if(failed) toast(`⚠ Import finished: ${created} new, ${updated} updated, ${failed} failed, try again`);
+  else saveToast(`✓ Import done: ${created} new, ${updated} updated`);
 
   // Auto-open the Areas/Sites editor for review (if a single project was imported)
   if(lastProjId && Object.keys(map).length===1){
@@ -453,15 +457,31 @@ window._loadDeviceEdit = function(serial){
   const d = (state.devices||[]).find(x=>x.serialNumber===serial);
   window._devEdit = d ? {
     status: d.status||"Active", installDate: d.installDate||"",
-    ipAddress: d.ipAddress||"", model: d.model||"", vendor: d.vendor||"",
-    warrantyExp: d.warrantyExp||"", stack: d.stack||""
+    ipAddress: d.ipAddress||"", model: d.model||"", vendor: devVendor(d),
+    warrantyExp: devWarranty(d), stack: d.stack||""
   } : null;
 };
 window._setDevEdit = function(field, val){
   if(!window._devEdit) window._devEdit = {};
   window._devEdit[field] = val;
+  (window._devEdit._touched = window._devEdit._touched || {})[field] = true;   // v342: only these are written with the entry
 };
 
+// v342: the Assets form writes warrantyExp and vendor, while Assets › Import CSV
+// wrote warrantyEnd and brand, and half the screens read one name, half the
+// other: the Handover Dossier's warranty register was empty for every device
+// typed in. Everything reads through these two; the import now writes the form's names.
+function devWarranty(d){ return toDateStr((d && (d.warrantyExp || d.warrantyEnd)) || ""); }
+function devVendor(d){ return String((d && (d.vendor || d.brand)) || ""); }
+// Whole days of cover left, counted from the business day: 0 on the last day
+// (still covered), negative once it has passed, null without a date.
+function devWarrantyLeft(d){
+  const a = Date.parse(devWarranty(d)+"T00:00:00Z"), b = Date.parse(today()+"T00:00:00Z");
+  return (isNaN(a) || isNaN(b)) ? null : Math.round((a-b)/864e5);
+}
+Object.assign(window,{devWarranty, devVendor, devWarrantyLeft});
+// v342: who manages devices: HR, or whoever has the Assets switch in Users › Permissions
+function canManageAssets(){ return isHR() || hasCap("canAssets"); }
 const DEVICE_STATUSES = ["Active","Inactive","Faulty","Under Repair","Decommissioned","Spare"];
 
 function blankDevice(){
@@ -485,7 +505,8 @@ let _assetImportRows = null;  // cached rows for column-mapper fallback
 
 window.importAssets = function(){
   if(!isHR()) return toast("HR/Admin only");
-  if(typeof XLSX==="undefined") return toast("Spreadsheet engine not loaded \u2014 reconnect and try again");
+  // v342: parseAssetFile loads the spreadsheet reader; it loads on first use,
+  // so asking for it here refused every import until some export had run.
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.csv,.xlsx,.xls';
@@ -514,43 +535,45 @@ async function parseAssetFile(file){
   if(!await needLib("XLSX","the spreadsheet reader")) return;
   toast("Reading file...");
   try{
-    const data = await file.arrayBuffer();
-    const wb = XLSX.read(data, {type:'array'});
-    const ws = wb.Sheets[wb.SheetNames[0]];
-    const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:""});
+    const rows = await _sheetRows(file);
     if(rows.length < 2) return toast("File looks empty");
 
     const header = rows[0].map(h=>String(h||"").trim());
     const headerLow = header.map(h=>h.toLowerCase());
-    const find = (...names)=>{ for(const n of names){ const i=headerLow.findIndex(h=>h.includes(n)); if(i>=0) return i; } return -1; };
-
-    const ci = {
-      project:    find("project name","project"),
-      projectCode:find("project code","code"),
-      area:       find("area"),
-      siteStatus: find("site status"),
-      site:       find("site name","site"),
-      device:     find("device name","device "),
-      deviceCode: find("device code"),
-      serial:     find("serial"),
-      ip:         find("ip"),
-      vendor:     find("vendor"),
-      model:      find("model"),
-      install:    find("install"),
-      warranty:   find("warranty"),
-      stack:      find("stack"),
-      deviceStatus:find("device status"),
+    // v342: the exact heading first, then a loose match, each column once. "Device"
+    // used to be read from "Device Code" and an "ip" was found inside "Description".
+    const used = new Set();
+    const find = (exact, loose)=>{
+      let i=headerLow.findIndex((h,k)=>!used.has(k) && exact.includes(h));
+      if(i<0 && loose) i=headerLow.findIndex((h,k)=>!used.has(k) && loose.test(h));
+      if(i>=0) used.add(i);
+      return i;
     };
-    // Fallbacks for ambiguous "project" / "site" / "status" matches
-    if(ci.project<0) ci.project = find("project");
-    if(ci.site<0) ci.site = find("site");
+    const ci = {
+      projectCode: find(["project code","contract code"], /project.*code/),
+      deviceCode:  find(["device code"], /(device|asset|equipment).*code/),
+      siteStatus:  find(["site status"], /site.*status/),
+      deviceStatus:find(["device status","status"], /(device|asset).*status/),
+      serial:      find(["serial number","serial","s/n","sn"], /serial/),
+      ip:          find(["ip address","ip"], /\bip\b/),
+      vendor:      find(["vendor name","vendor","brand"], /vendor|brand|manufactur/),
+      model:       find(["model"], /model/),
+      install:     find(["installation date","install date"], /install/),
+      warranty:    find(["warranty expiration date","warranty exp"], /warranty/),
+      stack:       find(["stack"], /stack/),
+      project:     find(["project","project name"], /project/),
+      area:        find(["area name","area"], /area/),
+      site:        find(["site name","site"], /site/),
+      device:      find(["device","device name"], /device|equipment/),
+    };
+    if(ci.projectCode<0) ci.projectCode = find(["code"]);
 
     if(ci.project < 0){
       _assetImportRows = rows;
       showAssetColumnMapper(rows, header);
       return;
     }
-    processAssetImport(rows, ci);
+    await processAssetImport(rows, ci);
   }catch(err){
     console.error(err);
     toast("Import failed: "+(err.message||"bad file"));
@@ -585,18 +608,16 @@ function toDateStr(v){
 
 async function processAssetImport(rows, ci){
   toast("Processing...");
-  const {db, doc, setDoc, collection, addDoc} = window.__fb;
+  const low = v => String(v||"").trim().toLowerCase();
 
-  // Build an in-memory project map from current state (deep-ish copy)
-  const projByName = {}; // lowerName -> {ref, name, dept, codes:Set, areas: Map(name->{active,sites:Map(name->active)})}
+  // v342: the import only adds. It used to write EVERY project back from a
+  // short copy: estimated hours became 0 and the sites lost their GPS position,
+  // for projects that were not even in the file. Now the stored areas and sites
+  // are kept whole and only the projects the file changes are written.
+  const projByName = {}; // lowerName -> {id, name, codes:[], areas:[{…stored, sites:[{…stored}]}], dirty}
   state.projects.forEach(p=>{
-    const areas = new Map();
-    getProjectAreas(p).forEach(a=>{
-      const sites = new Map();
-      (a.sites||[]).forEach(s=>sites.set(s.name, s.active!==false));
-      areas.set(a.name, {active:a.active!==false, sites});
-    });
-    projByName[(p.name||"").toLowerCase()] = { id:p.id, name:p.name, dept:p.dept||"", codes:new Set(p.codes||[]), areas };
+    projByName[low(p.name)] = { id:p.id, name:p.name, codes:(p.codes||[]).slice(), dirty:false,
+      areas:getProjectAreas(p).map(a=>({...a, sites:(a.sites||[]).map(x=>({...x}))})) };
   });
 
   // Existing devices — indexed by serial (primary key) and by a composite
@@ -604,94 +625,100 @@ async function processAssetImport(rows, ci){
   // instead of creating duplicates.
   const devBySerial = {};
   const devByComposite = {};
+  const devByTag = {};   // v342: no serial yet (made from a drawing): project + device code
   const compositeKey = (proj, site, name, code, model) =>
-    [proj, site, name, code, model].map(x=>String(x||"").trim().toLowerCase()).join("|");
+    [proj, site, name, code, model].map(low).join("|");
   (state.devices||[]).forEach(d=>{
-    if(d.serialNumber) devBySerial[d.serialNumber.toLowerCase()] = d;
-    else devByComposite[compositeKey(d.project, d.site, d.deviceName, d.deviceCode, d.model)] = d;
+    if(d.serialNumber) devBySerial[low(d.serialNumber)] = {id:d.id};
+    else {
+      devByComposite[compositeKey(d.project, d.site, d.deviceName, d.deviceCode, d.model)] = {id:d.id};
+      if(d.deviceCode) devByTag[low(d.project)+"|"+low(d.deviceCode)] = {id:d.id};
+    }
   });
 
   const deviceWrites = []; // {id?, data}
-  let newProjects=0, newDevices=0, updDevices=0, newSites=0;
+  let newProjects=0, newDevices=0, updDevices=0, newSites=0, badDates=0;
+  // A date no one can read for certain (05/02/2028) is left out and counted.
+  const dateOf = v => { const d = csvNormDate(toDateStr(v)); if(!d.ok) badDates++; return d.ok ? d.value : ""; };
 
   for(let r=1; r<rows.length; r++){
     const row = rows[r];
-    const get = (k)=> ci[k]>=0 ? String(row[ci[k]]||"").trim() : "";
+    const get = (k)=> ci[k]>=0 ? String(row[ci[k]]??"").trim() : "";
     const pName = get("project");
     if(!pName) continue;
-    const key = pName.toLowerCase();
+    const key = low(pName);
     if(!projByName[key]){
-      projByName[key] = { id:null, name:pName, dept:"", codes:new Set(), areas:new Map() };
+      projByName[key] = { id:null, name:pName, codes:[], areas:[], dirty:true };
       newProjects++;
     }
     const proj = projByName[key];
     const code = get("projectCode");
-    if(code) proj.codes.add(code);
-    const aName = get("area") || "General";
-    if(!proj.areas.has(aName)) proj.areas.set(aName, {active:true, sites:new Map()});
-    const area = proj.areas.get(aName);
-    const sName = get("site");
-    if(sName){
-      if(!area.sites.has(sName)) newSites++;
-      area.sites.set(sName, statusToActive(get("siteStatus"), true));
+    if(code && !proj.codes.some(c=>low(c)===low(code))){ proj.codes.push(code); proj.dirty = true; }
+    const aCell = get("area"), sCell = get("site");
+    let area = null, site = null;
+    if(aCell || sCell){
+      const want = aCell || (proj.areas.find(a=>(a.sites||[]).some(x=>low(x.name)===low(sCell)))||{}).name || "General";
+      area = proj.areas.find(a=>low(a.name)===low(want));
+      if(!area){ area = {name:want, active:true, sites:[]}; proj.areas.push(area); proj.dirty = true; }
+    }
+    if(sCell){
+      site = area.sites.find(x=>low(x.name)===low(sCell));
+      if(!site){ site = {name:sCell, active:true}; area.sites.push(site); newSites++; proj.dirty = true; }
+      const on = statusToActive(get("siteStatus"), site.active!==false);
+      if(on !== (site.active!==false)){ site.active = on; proj.dirty = true; }
     }
 
     // Device — created when Serial is present OR any device attribute is filled.
     // Devices WITHOUT a serial are matched by a composite key (Project | Site |
     // Device Name | Device Code | Model) so re-imports update them, not duplicate.
     const serial = get("serial");
-    const dData = {
-      serialNumber: serial,
-      deviceName: get("device"),
-      deviceCode: get("deviceCode"),
-      project: pName, projectCode: code, area: aName, site: sName,
-      ipAddress: get("ip"), vendor: get("vendor"), model: get("model"),
-      installDate: toDateStr(get("install")), warrantyExp: toDateStr(get("warranty")),
-      stack: get("stack"), status: get("deviceStatus") || "Active",
-      updatedAt: new Date().toISOString(),
-    };
+    // v342: only what the row carries. A blank cell or a column the file does
+    // not have used to erase the stored IP, model, vendor… of the device.
+    const dData = { project: proj.name };
+    const put = (k, v)=>{ if(v) dData[k] = v; };
+    put("serialNumber", serial); put("deviceName", get("device")); put("deviceCode", get("deviceCode"));
+    put("projectCode", code); put("area", area&&area.name); put("site", site&&site.name);
+    put("ipAddress", get("ip")); put("vendor", get("vendor")); put("model", get("model"));
+    put("installDate", dateOf(get("install"))); put("warrantyExp", dateOf(get("warranty")));
+    put("stack", get("stack")); put("status", DEVICE_STATUSES.find(x=>low(x)===low(get("deviceStatus"))) || get("deviceStatus"));
     const hasDeviceData = serial || dData.deviceName || dData.deviceCode ||
                           dData.model || dData.vendor || dData.ipAddress;
     if(hasDeviceData){
-      if(serial){
-        const ex = devBySerial[serial.toLowerCase()];
-        if(ex){ deviceWrites.push({id:ex.id, data:dData}); updDevices++; }
-        else { deviceWrites.push({id:null, data:dData}); devBySerial[serial.toLowerCase()]={id:null,...dData}; newDevices++; }
-      } else {
-        const ck = compositeKey(pName, sName, dData.deviceName, dData.deviceCode, dData.model);
-        const ex = devByComposite[ck];
-        if(ex){ deviceWrites.push({id:ex.id, data:dData}); updDevices++; }
-        else { deviceWrites.push({id:null, data:dData}); devByComposite[ck]={id:null,...dData}; newDevices++; }
+      const ck = compositeKey(proj.name, dData.site, dData.deviceName, dData.deviceCode, dData.model);
+      const tag = low(proj.name)+"|"+low(dData.deviceCode);
+      const ex = serial ? (devBySerial[low(serial)] || (dData.deviceCode ? devByTag[tag] : null))
+                        : devByComposite[ck];
+      if(ex && ex.write){ Object.assign(ex.write.data, dData); }           // the same device twice in this file: one record
+      else if(ex){ ex.write = {id:ex.id, data:dData}; deviceWrites.push(ex.write); updDevices++; }
+      else {
+        const w = {id:null, data:dData}; deviceWrites.push(w); newDevices++;
+        if(serial) devBySerial[low(serial)] = {id:null, write:w}; else devByComposite[ck] = {id:null, write:w};
       }
+      if(serial && ex){ devBySerial[low(serial)] = ex; delete devByTag[tag]; }
     }
   }
 
-  if(newProjects===0 && newDevices===0 && updDevices===0 && newSites===0){
+  const projWrites = Object.keys(projByName).map(k=>projByName[k]).filter(p=>p.dirty);
+  if(projWrites.length===0 && newDevices===0 && updDevices===0){
     return toast("Nothing to import (no valid rows)");
   }
-  if(!await uiConfirm(`Import summary:\n\n• ${newProjects} new project(s)\n• ${newSites} new site(s)\n• ${newDevices} new device(s)\n• ${updDevices} device(s) updated\n\nProceed? (merge — nothing deleted)`)) return;
+  if(!await uiConfirm(`Import summary:\n\n• ${newProjects} new project(s)\n• ${newSites} new site(s)\n• ${newDevices} new device(s)\n• ${updDevices} device(s) updated${badDates?`\n\n⚠ ${badDates} date(s) can be read two ways or are not dates; they are left out. Write them as YYYY-MM-DD.`:""}\n\nProceed? (merge — nothing deleted; a blank cell keeps what is stored)`)) return;
 
   toast("Importing...");
-  // 1. Write projects (with merged codes + areas)
-  for(const key of Object.keys(projByName)){
-    const p = projByName[key];
-    const areasArr = [];
-    p.areas.forEach((a, name)=>{
-      const sitesArr = [];
-      a.sites.forEach((active, sname)=>sitesArr.push({name:sname, active}));
-      areasArr.push({name, active:a.active, sites:sitesArr});
-    });
-    const payload = { name:p.name, dept:p.dept, estimatedHours:0, areas:areasArr, codes:Array.from(p.codes) };
-    if(p.id){ await setDoc(doc(db,"projects",p.id), payload, {merge:true}); }
-    else { await addDoc(collection(db,"projects"), payload); }
-  }
-  // 2. Write devices
-  for(const w of deviceWrites){
-    if(w.id){ await setDoc(doc(db,"devices",w.id), w.data, {merge:true}); }
-    else { await addDoc(collection(db,"devices"), w.data); }
-  }
-
-  saveToast(`✓ Import done: ${newDevices} new + ${updDevices} updated devices`);
+  const {db, doc, setDoc} = window.__fb;
+  // 1. The projects the file changes (codes, areas and sites), 2. the devices
+  const jobs = projWrites.map(p=>()=> p.id
+      ? _ackWrite(setDoc(doc(db,"projects",p.id), {areas:p.areas, codes:p.codes}, {merge:true}))
+      : bulkMust(fbSave("projects", {name:p.name, dept:"", estimatedHours:0, areas:p.areas, codes:p.codes})))
+    .concat(deviceWrites.map(w=>()=>{
+      const now = new Date().toISOString();
+      return w.id ? _ackWrite(setDoc(doc(db,"devices",w.id), {...w.data, updatedAt:now}, {merge:true}))
+                  : bulkMust(fbSave("devices", {...blankDevice(), ...w.data, createdAt:now, updatedAt:now}));
+    }));
+  const res = await runBulk("asset-import", jobs, f=>f(), "Importing");
+  if(!res) return;
+  if(res.failed) toast(`⚠ Import finished, but ${res.failed} of ${jobs.length} record(s) were not saved. Import the file again to complete it.`);
+  else saveToast(`✓ Import done: ${newDevices} new + ${updDevices} updated devices`);
 }
 
 // ── Column mapper fallback ──
@@ -755,10 +782,8 @@ function _filteredDevices(){
   if(assetFilterProject) shown = shown.filter(d=>d.project===assetFilterProject);
   if(assetFilterStatus) shown = shown.filter(d=>(d.status||"")===assetFilterStatus);
   if(assetFilterWarranty) shown = shown.filter(d=>{
-    const s=toDateStr(d.warrantyExp), w=s?new Date(s):null;
-    if(!w||isNaN(w)) return false;
-    const diff=(w-new Date())/864e5;
-    return assetFilterWarranty==="expired" ? diff<0 : (diff>=0 && diff<=30);
+    const left=devWarrantyLeft(d); if(left===null) return false;
+    return assetFilterWarranty==="expired" ? left<0 : (left>=0 && left<=30);
   });
   if(assetSearch){
     const q = assetSearch.toLowerCase();
@@ -804,10 +829,10 @@ window.exportAssetPDF = async function(){
         <td>${escapeHtml(d.area||'')}</td>
         <td>${escapeHtml(d.site||'')}</td>
         <td>${escapeHtml(d.ipAddress||'')}</td>
-        <td>${escapeHtml(d.vendor||'')}</td>
+        <td>${escapeHtml(devVendor(d))}</td>
         <td>${escapeHtml(d.model||'')}</td>
         <td>${escapeHtml(toDateStr(d.installDate))}</td>
-        <td>${escapeHtml(toDateStr(d.warrantyExp))}</td>
+        <td>${escapeHtml(devWarranty(d))}</td>
         <td>${escapeHtml(d.stack||'')}</td>
         <td>${deviceStatusBadge(d.status)}</td>
       </tr>`).join("")}
@@ -837,7 +862,7 @@ window.exportAssetExcel = async function(){
     ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:cols.length-1}}];
     cols.forEach((c,i)=>setC(ws,`${colL(i)}2`,c,hd));
     devices.forEach((d,ri)=>{
-      keys.forEach((k,ci)=>{ const cv=(k==="installDate"||k==="warrantyExp")?toDateStr(d[k]):(d[k]||""); setC(ws,`${colL(ci)}${ri+3}`,cv,{font:{sz:10},fill:{fgColor:{rgb:ri%2?"F0F4FF":WHITE}}}); });
+      keys.forEach((k,ci)=>{ const cv=k==="installDate"?toDateStr(d[k]):k==="warrantyExp"?devWarranty(d):k==="vendor"?devVendor(d):(d[k]||""); setC(ws,`${colL(ci)}${ri+3}`,cv,{font:{sz:10},fill:{fgColor:{rgb:ri%2?"F0F4FF":WHITE}}}); });
     });
     ws['!ref']=`A1:${lastCol}${devices.length+2}`;
     ws['!cols']=cols.map(()=>({wch:15}));
@@ -869,10 +894,8 @@ function renderAssets(){
   if(assetFilterProject) shown = shown.filter(d=>d.project===assetFilterProject);
   if(assetFilterStatus) shown = shown.filter(d=>(d.status||"")===assetFilterStatus);
   if(assetFilterWarranty) shown = shown.filter(d=>{
-    const s=toDateStr(d.warrantyExp), w=s?new Date(s):null;
-    if(!w||isNaN(w)) return false;
-    const diff=(w-new Date())/864e5;
-    return assetFilterWarranty==="expired" ? diff<0 : (diff>=0 && diff<=30);
+    const left=devWarrantyLeft(d); if(left===null) return false;
+    return assetFilterWarranty==="expired" ? left<0 : (left>=0 && left<=30);
   });
   if(assetSearch){
     const q = assetSearch.toLowerCase();
@@ -895,7 +918,8 @@ function renderAssets(){
   const areaSites = selArea?.sites || [];
 
   const av = window._assetView || "devices";
-  let h = _pills('_assetView',[{id:"devices",ic:"📦",lb:"Devices"},{id:"summary",ic:"📊",lb:"Summary"},{id:"manage",ic:"➕",lb:"Manage"},{id:"parts",ic:"🔧",lb:"Spare Parts"},{id:"import",ic:"📥",lb:"Import CSV"}]);
+  let h = _pills('_assetView',[{id:"devices",ic:"📦",lb:"Devices"},{id:"summary",ic:"📊",lb:"Summary"},{id:"manage",ic:"➕",lb:"Manage"},
+    hasCap("canAssets")&&{id:"parts",ic:"🔧",lb:"Spare Parts"},isAdmin()&&{id:"import",ic:"📥",lb:"Import CSV"}].filter(Boolean));   // v342: only the screens this person may open
   // Two self-contained screens from 13-fieldops.js; they return early because
   // neither needs the device list, filters or forms built below.
   if(av==="parts")  return h + renderSpareParts();
@@ -907,30 +931,29 @@ function renderAssets(){
         <p style="font-size:12px;color:var(--muted);margin:4px 0 0">Central device registry. Serial Number is the unique key — no duplicates. ${devices.length} device(s) total.</p>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700" onclick="importAssets()" title="Import projects, sites & devices from CSV/Excel">📥 Import</button>
+        ${isHR()?`<button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700" onclick="importAssets()" title="Import projects, sites & devices from CSV/Excel">📥 Import</button>
         <button class="btn btn-sm" style="background:#0F2347;color:#C9A84C;border:none;font-weight:700" onclick="downloadAssetTemplate()">⬇ Template</button>
         <button class="btn btn-sm" style="background:#C9A84C;color:#0F2347;border:none;font-weight:700" onclick="exportAssetPDF()" title="Full inventory report (PDF)">📄 Report</button>
-        <button class="btn btn-sm" style="background:#2E7D32;color:white;border:none;font-weight:700" onclick="exportAssetExcel()" title="Full inventory (Excel)">📊 Excel</button>
+        <button class="btn btn-sm" style="background:#2E7D32;color:white;border:none;font-weight:700" onclick="exportAssetExcel()" title="Full inventory (Excel)">📊 Excel</button>`:""}
       </div>
     </div>
   </div>
 
-  <div class="card" style="background:#E0F2F1;border:1px solid #80CBC4">
+  ${isHR()?`<div class="card" style="background:#E0F2F1;border:1px solid #80CBC4">
     <p style="font-size:12px;color:#004D40;margin:0;line-height:1.6">
       <strong>📥 Bulk Import:</strong> Upload a file to build the full hierarchy at once — Projects, Project Codes, Areas, Sites, and Devices. Serial Number is the unique key (existing devices are updated, not duplicated). 15 columns: Project · Project Code · Area Name · Site Status · Site Name · Device · Device Code · Serial Number · IP Address · Vendor · Model · Installation Date · Warranty Expiration · Stack · Device Status.
     </p>
-  </div>`+``;
+  </div>`:""}`+``;
   if(av==="summary") h += `
 
   ${(()=>{
     // ── Inventory summary ──
     if(devices.length===0) return "";
     const byStatus = {}; devices.forEach(d=>{const s=d.status||"(none)";byStatus[s]=(byStatus[s]||0)+1;});
-    const byVendor = {}; devices.forEach(d=>{const v=d.vendor||"(none)";byVendor[v]=(byVendor[v]||0)+1;});
+    const byVendor = {}; devices.forEach(d=>{const v=devVendor(d)||"(none)";byVendor[v]=(byVendor[v]||0)+1;});
     // Warranty expiring within 90 days
-    const now = new Date(); const soon = new Date(now.getTime()+90*864e5);
-    const expiring = devices.filter(d=>{ if(!d.warrantyExp) return false; const w=new Date(toDateStr(d.warrantyExp)); return !isNaN(w) && w>=now && w<=soon; });
-    const expired = devices.filter(d=>{ if(!d.warrantyExp) return false; const w=new Date(toDateStr(d.warrantyExp)); return !isNaN(w) && w < now; });
+    const expiring = devices.filter(d=>{ const n=devWarrantyLeft(d); return n!==null && n>=0 && n<=90; });
+    const expired = devices.filter(d=>{ const n=devWarrantyLeft(d); return n!==null && n<0; });
     const topVendors = Object.keys(byVendor).sort((a,b)=>byVendor[b]-byVendor[a]).slice(0,6);
     return `<div class="card">
       <div class="card-title">📊 Inventory Summary</div>
@@ -954,7 +977,7 @@ function renderAssets(){
   })()}`+`
     <div class="form-grid">
       <div class="field"><label>Serial Number <span class="req">*</span></label>
-        <div style="display:flex;gap:6px"><input style="flex:1" value="${escapeHtml(deviceForm.serialNumber)}" oninput="window.deviceForm.serialNumber=this.value" placeholder="e.g. FOC1234X5YZ" ${deviceEditId?'disabled style="background:#f0f0f0"':''}>${deviceEditId?'':'<button type="button" onclick="openScanner(v=>{window.deviceForm.serialNumber=v;render();})" title="Scan barcode" style="background:#03308B;color:#C9A84C;border:none;border-radius:8px;width:42px;cursor:pointer;font-size:18px">📷</button>'}</div></div>
+        <div style="display:flex;gap:6px"><input style="flex:1" value="${escapeHtml(deviceForm.serialNumber)}" oninput="window.deviceForm.serialNumber=this.value" placeholder="e.g. FOC1234X5YZ" ${_devSerialSet()?'disabled style="background:#f0f0f0"':''}>${_devSerialSet()?'':'<button type="button" onclick="openScanner(v=>{window.deviceForm.serialNumber=v;render();})" title="Scan barcode" style="background:#03308B;color:#C9A84C;border:none;border-radius:8px;width:42px;cursor:pointer;font-size:18px">📷</button>'}</div></div>
       <div class="field"><label>Device Name</label>
         <input value="${escapeHtml(deviceForm.deviceName)}" oninput="window.deviceForm.deviceName=this.value" placeholder="e.g. Core Switch"></div>
       <div class="field"><label>Device Code</label>
@@ -1095,13 +1118,21 @@ function deviceStatusBadge(status){
   return `<span style="background:${bg};color:${fg};padding:3px 8px;border-radius:12px;font-size:10px;font-weight:700;white-space:nowrap">${escapeHtml(status||"—")}</span>`;
 }
 
+// v342: a device made from a drawing has no serial until it is installed. The
+// box was locked for every existing device, so that serial could never be
+// typed, and "Serial Number is required" then refused every other change too.
+function _devSerialSet(){
+  const d = deviceEditId && (state.devices||[]).find(x=>x.id===deviceEditId);
+  return !!(d && String(d.serialNumber||"").trim());
+}
 async function saveDevice(){
-  if(!isHR()) return toast("HR/Admin only");
+  if(!canManageAssets()) return toast("You need the Assets permission for this");
   const serial = (deviceForm.serialNumber||"").trim();
-  if(!serial) return toast("Serial Number is required");
+  const stored = deviceEditId ? (state.devices||[]).find(d=>d.id===deviceEditId) : null;
+  if(!serial && (!stored || _devSerialSet())) return toast("Serial Number is required");
 
   // Uniqueness check: no two devices with the same serial (except self when editing)
-  const dup = (state.devices||[]).find(d=>(d.serialNumber||"").toLowerCase()===serial.toLowerCase() && d.id!==deviceEditId);
+  const dup = serial && (state.devices||[]).find(d=>(d.serialNumber||"").toLowerCase()===serial.toLowerCase() && d.id!==deviceEditId);
   if(dup) return toast("⚠ A device with this Serial Number already exists");
 
   const data = {
@@ -1124,7 +1155,9 @@ async function saveDevice(){
   };
 
   const wasEdit = !!deviceEditId;
-  if(!(await fbSave("devices", {id: deviceEditId||undefined, ..._withoutId(data)}))) return;
+  // v342: keep what this form does not show (the link to its drawing, when it was added)
+  const {brand, warrantyEnd, ...keep} = _withoutId(stored) || {createdAt: data.updatedAt};
+  if(!(await fbSave("devices", editMerge("devices", {...keep, ...data, id: deviceEditId||undefined})))) return;
   toast(wasEdit?"Device updated ✓":"Device added ✓");
   if(wasEdit) window._assetView = "devices";   // finished editing — back to the list
   deviceForm = blankDevice();
@@ -1133,18 +1166,17 @@ async function saveDevice(){
 function editDevice(id){
   const d = (state.devices||[]).find(x=>x.id===id);
   if(d){
-    deviceForm = {...blankDevice(), ...d, installDate: toDateStr(d.installDate), warrantyExp: toDateStr(d.warrantyExp)};
-    deviceEditId = id;
+    deviceForm = {...blankDevice(), ...d, vendor: devVendor(d), installDate: toDateStr(d.installDate), warrantyExp: devWarranty(d)};
+    deviceEditId = id; editOpened("devices", d, deviceForm);
     window._assetView = "summary";  // ← the device form actually lives in this segment (v114 aimed at "manage" by mistake)
     render(); window.scrollTo(0,0);
   }
 }
 async function delDevice(id){
-  if(!isHR()) return toast("HR/Admin only");
+  if(!canManageAssets()) return toast("You need the Assets permission for this");
   const d = (state.devices||[]).find(x=>x.id===id);
   if(!await uiConfirm(`Delete device "${d?.serialNumber||''}"?`)) return;
-  await fbDelete("devices", id);
-  toast("Device deleted");
+  if(await fbDelete("devices", id)) toast("Device deleted");
 }
 function cancelDevice(){ deviceForm = blankDevice(); deviceEditId = null; window._assetView = "devices"; render(); }
 
@@ -1155,10 +1187,8 @@ function _shownDevices(){
   if(assetFilterProject) shown = shown.filter(d=>d.project===assetFilterProject);
   if(assetFilterStatus) shown = shown.filter(d=>(d.status||"")===assetFilterStatus);
   if(assetFilterWarranty) shown = shown.filter(d=>{
-    const s=toDateStr(d.warrantyExp), w=s?new Date(s):null;
-    if(!w||isNaN(w)) return false;
-    const diff=(w-new Date())/864e5;
-    return assetFilterWarranty==="expired" ? diff<0 : (diff>=0 && diff<=30);
+    const left=devWarrantyLeft(d); if(left===null) return false;
+    return assetFilterWarranty==="expired" ? left<0 : (left>=0 && left<=30);
   });
   if(assetSearch){
     const q = assetSearch.toLowerCase();
@@ -1185,11 +1215,11 @@ window.toggleSelectAllDevices = function(checked){
 window.clearDeviceSelection = function(){ selectedDevices.clear(); render(); };
 
 async function _bulkDeleteDevices(ids, label){
-  if(!isHR()) return toast("HR/Admin only");
+  if(!canManageAssets()) return toast("You need the Assets permission for this");
   if(ids.length===0) return toast("Nothing selected");
   if(bulkBusy("devices-delete")) return toast("Already working on it, please wait");
   // Strong confirmation: must type the exact count to proceed
-  const typed = await uiPrompt(`⚠ You are about to permanently delete ${ids.length} device(s) — ${label}.\n\nThis cannot be undone.\n\nType the number ${ids.length} to confirm:`);
+  const typed = await uiPrompt(`⚠ You are about to delete ${ids.length} device(s) — ${label}.\n\nThey stay in the Recycle Bin for 30 days.\n\nType the number ${ids.length} to confirm:`);
   if(typed === null) return;                       // cancelled
   if(String(typed).trim() !== String(ids.length)){ return toast("Confirmation did not match — nothing deleted"); }
   toast(`Deleting ${ids.length} device(s)...`);
@@ -1205,7 +1235,7 @@ window.deleteSelectedDevices = function(){
 };
 window.deleteAllShownDevices = function(){
   const ids = _shownDevices().map(d=>d.id);
-  const scope = (assetFilterProject||assetFilterStatus||assetSearch) ? "all devices matching the current filters" : "ALL devices";
+  const scope = (assetFilterProject||assetFilterStatus||assetFilterWarranty||assetSearch) ? "all devices matching the current filters" : "ALL devices";
   _bulkDeleteDevices(ids, scope);
 };
 
@@ -1805,12 +1835,17 @@ function _isPMCode(c){ return String(c||"").trim().toLowerCase()==="preventive m
 // Legacy schedules with single `area`/`site` strings read as one-element arrays.
 function _pmAreasOf(s){ return (Array.isArray(s.areas)&&s.areas.length)?s.areas:(s.area?[s.area]:[]); }
 function _pmSitesOf(s){ return (Array.isArray(s.sites)&&s.sites.length)?s.sites:(s.site?[s.site]:[]); }
+function _pmPlaces(r,f){ const l=placeList(r,f), one=String((r&&r[f])||"").trim(); return l.length?l:(one?[one]:[]); }
 function _pmScopeMatch(s,r){
-  if((s.project||"").trim()!==(r.project||"").trim()) return false;
+  // v342: a visit to several areas or sites keeps them in a list; the text
+  // field reads "Tower A, Tower B", which matched no schedule, so one visit to
+  // both never closed the round it was made for.
+  const want=(s.project||"").trim();
+  if(want ? !hasProject(r,want) : !!(r.project||"").trim()) return false;
   if(s.deviceSerial && r.deviceSerial!==s.deviceSerial) return false;
-  const A=_pmAreasOf(s), S=_pmSitesOf(s);
-  if(S.length && !S.includes(r.site)) return false;
-  if(A.length && !A.includes(r.area)) return false;
+  const A=_pmAreasOf(s), S=_pmSitesOf(s), rA=_pmPlaces(r,"area"), rS=_pmPlaces(r,"site");
+  if(S.length && !S.some(x=>rS.includes(x))) return false;
+  if(A.length && !A.some(x=>rA.includes(x))) return false;
   return true;
 }
 // Sessions logged since the round started (after lastDone)
@@ -1820,7 +1855,7 @@ function pmOpenSessions(s){
 // The "units" a round must cover before the due date renews:
 // sites if the schedule targets sites, else areas, else a single implicit unit.
 function _pmUnitsOf(s){ const S=_pmSitesOf(s); if(S.length) return S; const A=_pmAreasOf(s); if(A.length) return A; return []; }
-function _pmUnitOfRec(s,rec){ return _pmSitesOf(s).length ? (rec.site||"") : (rec.area||""); }
+function _pmUnitsOfRec(s,rec){ const u=_pmUnitsOf(s); return _pmPlaces(rec, _pmSitesOf(s).length ? "site" : "area").filter(x=>u.includes(x)); }
 function _pmRoundDone(s){ const u=_pmUnitsOf(s); return (s.roundDone||[]).filter(x=>u.includes(x)); }
 
 // Called from Daily Log after saving a PM-coded entry
@@ -1830,20 +1865,34 @@ window.pmOnDailySaved=function(rec,isFinal,isNew){
     if(!cands.length){ if(isFinal) setTimeout(()=>toast("⚠ No matching maintenance schedule for this scope"),400); return; }
     const score=s=>(s.deviceSerial?8:0)+(_pmSitesOf(s).length?4:0)+(_pmAreasOf(s).length?2:0)+1;    // most specific wins
     const s=cands.sort((x,y)=>score(y)-score(x)||pmNextDue(x).localeCompare(pmNextDue(y)))[0];
+    if(!isFinal && s.lastDone && String(rec.date||"")<=String(s.lastDone)) return;   // v342: a crew mate's entry of a round already closed starts nothing
     let sessions=pmOpenSessions(s).length; if(sessions<1) sessions=1;   // local snapshot may lag by one
+    // v342: work dated on or before the day the last round closed belongs to
+    // that round. Re-saving an old final entry (a typo fixed) moved the due date
+    // back by months, and logging the entry offered after "Done" ticked the
+    // first site of the NEXT round. It is kept in the history, nothing else moves.
+    if(isFinal && s.lastDone && String(rec.date||today())<=String(s.lastDone)){
+      const d=rec.date||today(), h=s.history||[];
+      if(isNew && !h.some(x=>x.date===d)){
+        const by=(state.profile&&(state.profile.name||state.profile.email))||"";
+        fbSave("pmSchedules",{...s, history:[...h,{date:d,by,sessions:1}].sort((x,y)=>String(y.date).localeCompare(String(x.date))).slice(0,20)});
+      }
+      if(isNew) setTimeout(()=>toast(`🛠 ${s.title}: this round was closed on ${fmtDate(s.lastDone)} — next due stays ${fmtDate(pmNextDue(s))}`),400);
+      return;
+    }
     if(isFinal){
       const units=_pmUnitsOf(s);
       if(units.length>1){
         // MULTI-SITE round: this final entry completes ONE unit only.
         // The due date renews ONLY when every unit is complete.
-        const u=_pmUnitOfRec(s,rec);
-        const done=[...new Set([..._pmRoundDone(s), u].filter(Boolean))];
+        const u=_pmUnitsOfRec(s,rec);
+        const done=[...new Set([..._pmRoundDone(s), ...u])];
         if(done.length>=units.length){
           _pmCloseRound(s, rec.date||today(), sessions, units);
         } else {
           fbSave("pmSchedules",{...s, roundDone:done});
           const left=units.filter(x=>!done.includes(x));
-          setTimeout(()=>toast(`📍 ${u} complete — ${done.length}/${units.length} sites done. Remaining: ${left.join(", ")}. Due date renews when ALL are complete.`),400);
+          setTimeout(()=>toast(`📍 ${u.join(", ")} complete — ${done.length}/${units.length} sites done. Remaining: ${left.join(", ")}. Due date renews when ALL are complete.`),400);
         }
       } else {
         _pmCloseRound(s, rec.date||today(), sessions);
@@ -1858,7 +1907,7 @@ async function _pmCloseRound(s,endDate,sessions,units){
   const by=(state.profile&&(state.profile.name||state.profile.email))||"";
   const entry={date:endDate,by,sessions,...(units&&units.length?{sites:units}:{})};
   const history=[entry,...(s.history||[])].slice(0,20);
-  await fbSave("pmSchedules",{...s,lastDone:endDate,history,roundDone:[]});
+  if(!(await fbSave("pmSchedules",{...s,lastDone:endDate,history,roundDone:[]}))) return;
   const scope=units&&units.length>1?` · all ${units.length} sites`:"";
   setTimeout(()=>toast(`🏁 Round closed${scope} — ${sessions} session(s) · next due ${fmtDate(_pmAddDays(endDate,s.freqDays))}`),400);
 }
@@ -1964,9 +2013,9 @@ function renderMaintenance(){
       <td data-l="Next due" style="font-weight:700;color:${col}">${fmtDate(pmNextDue(s))}${off?' (paused)':dl<0?` · ${Math.abs(dl)}d late`:''}</td>
       <td class="rsp-actions">
         <button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" title="Mark done today" onclick="markPMDone('${s.id}')">${ICN.check}</button>
-        <button class="btn btn-sm btn-secondary" onclick="editPM('${s.id}')">${ICN.edit}</button>
+        ${!isAdmin()?"":`<button class="btn btn-sm btn-secondary" onclick="editPM('${s.id}')">${ICN.edit}</button>
         <button class="btn btn-sm" style="background:${off?'#2E5FA3':'#8496AC'};color:#fff;border:none" title="${off?'Resume':'Pause'}" onclick="togglePM('${s.id}')">${off?ICN.play:ICN.pause}</button>
-        <button class="btn btn-sm btn-danger" onclick="delPM('${s.id}')">${ICN.del}</button>
+        <button class="btn btn-sm btn-danger" onclick="delPM('${s.id}')">${ICN.del}</button>`}
       </td></tr>`;}).join("");
   let tableBody;
   if(pmProjFilter){
@@ -2010,13 +2059,13 @@ function renderMaintenance(){
     <div class="card-title">⏰ Due now${pmProjFilter?` — ${escapeHtml(pmProjFilter)}`:""}</div>${overdue.map(dueRow).join("")}${soon.map(dueRow).join("")}
   </div>`:''}
 
-  <div class="card">
+  ${!isAdmin()?"":`<div class="card">
     <div class="sec-hdr">${pmEditId?"Edit":"Add"} Maintenance Schedule</div>
     <div class="form-grid">
       <div class="field" style="grid-column:1/-1"><label>Title <span class="req">*</span></label>
         <input value="${escapeHtml(pmForm.title)}" oninput="window.pmForm.title=this.value" placeholder="e.g. CCTV cameras cleaning & focus check"></div>
       <div class="field"><label>📁 Project <span style="font-size:10px;color:var(--muted)">(empty = general task)</span></label>
-        <select onchange="window.pmForm.project=this.value;window.pmForm.area='';window.pmForm.site='';window.pmForm.deviceSerial='';render()">
+        <select onchange="window.pmForm.project=this.value;window.pmForm.areas=[];window.pmForm.sites=[];window.pmForm.deviceSerial='';render()">
           <option value="">— General / company-wide —</option>
           ${projSel.map(p=>{const n=(p.name||"").trim();return `<option value="${escapeHtml(n)}" ${n===(pmForm.project||"").trim()?"selected":""}>${escapeHtml(n)}</option>`}).join("")}
         </select></div>
@@ -2075,17 +2124,18 @@ function renderMaintenance(){
       <button class="btn btn-primary" onclick="savePM()">${pmEditId?"Update":"Add"} Schedule</button>
       ${pmEditId?`<button class="btn btn-ghost" onclick="window.pmEditId=null;window.pmForm=null;render()">Cancel</button>`:""}
     </div>
-  </div>
+  </div>`}
 
   <div class="card">
     <div class="card-title">📋 ${pmProjFilter?`Schedules — ${escapeHtml(pmProjFilter)}`:"All Schedules"} (${list.length})</div>
-    ${list.length===0?`<div class="empty empty2"><span class="e-ic">🛠️</span><div class="e-t">No maintenance schedules${pmProjFilter?" for this project":""}</div><div class="e-m">Create the first one in the form above — never miss a service again</div></div>`:`
+    ${list.length===0?`<div class="empty empty2"><span class="e-ic">🛠️</span><div class="e-t">No maintenance schedules${pmProjFilter?" for this project":""}</div><div class="e-m">${isAdmin()?"Create the first one in the form above — never miss a service again":"The admin adds them here"}</div></div>`:`
     <div class="tbl-wrap"><table class="tbl rsp">
       <thead><tr><th>Title</th><th>Target</th><th>Every</th><th>Last done</th><th>Next due</th><th></th></tr></thead>
       <tbody>${tableBody}</tbody></table></div>`}
   </div>`;
 }
 async function savePM(){
+  if(!isAdmin()) return toast("Admin only");
   if(!String(pmForm.title||"").trim()) return toast("⚠ Title is required");   // v330: edit now keeps the System too
   if(!Number(pmForm.freqDays)) return toast("⚠ Repeat interval is required");
   const item={ ...(pmEditId?{id:pmEditId}:{}) , title:pmForm.title.trim(),
@@ -2106,7 +2156,7 @@ async function savePM(){
       item.roundDone=(old.roundDone||[]).filter(u=>_pmUnitsOf(item).includes(u));   // keep in-flight progress across edits
       if(pmForm.dateMode==="due" && old.lastDone) item.lastDone=null;   // explicit reset to first-due
     } }
-  await fbSave("pmSchedules", item);
+  if(!(await fbSave("pmSchedules", editMerge("pmSchedules", item)))) return;   // v342: a refused save keeps the form
   // Sync: "Preventive Maintenance" becomes a project CODE under this project,
   // so Daily Log / reports can tag work against it like any other code.
   if(item.project){
@@ -2156,11 +2206,13 @@ window.pmToggleSite=function(name){
   pmForm.deviceSerial=""; render();
 };
 function editPM(id){ const s=(state.pmSchedules||[]).find(x=>x.id===id); if(!s)return;
+  editOpened("pmSchedules", s);
   const _mode = s.lastDone ? "done" : "due";
   pmEditId=id; pmForm={title:s.title||"",project:s.project||"",areas:_pmAreasOf(s).slice(),sites:_pmSitesOf(s).slice(),deviceSerial:s.deviceSerial||"",system:s.system||"",freqDays:s.freqDays,freqCustom:![7,14,30,60,90,120,180,365].includes(Number(s.freqDays)),startDate:(_mode==="done"?s.lastDone:(s.startDate||today())),dateMode:_mode,notes:s.notes||""};
   render(); window.scrollTo({top:0,behavior:'smooth'}); }
-async function delPM(id){ if(!await uiConfirm("Delete this maintenance schedule?"))return;
-  await fbDelete("pmSchedules", id); toast("Deleted"); render(); }
+async function delPM(id){ if(!isAdmin()) return toast("Admin only");
+  if(!await uiConfirm("Delete this maintenance schedule?"))return;
+  if(await fbDelete("pmSchedules", id)) toast("Deleted"); render(); }
 async function togglePM(id){ const s=(state.pmSchedules||[]).find(x=>x.id===id); if(!s)return;
   await fbSave("pmSchedules",{...s, active: s.active===false}); render(); }
 async function markPMDone(id){
@@ -2172,15 +2224,17 @@ async function markPMDone(id){
   }
   const by=(state.profile&&(state.profile.name||state.profile.email))||"";
   const history=[{date:today(),by,...(units.length>1?{sites:units}:{})},...(s.history||[])].slice(0,20);
-  await fbSave("pmSchedules",{...s,lastDone:today(),history,roundDone:[]});
+  if(!(await fbSave("pmSchedules",{...s,lastDone:today(),history,roundDone:[]}))) return;
   toast(`✔ ${s.title} — done today. Next due ${fmtDate(_pmAddDays(today(),s.freqDays))}`);
   // Bridge to Daily Log: offer a prefilled work entry tagged with the PM code
   if(await uiConfirm("Log a Daily Log work entry for this maintenance now?")){
     const dv=(state.devices||[]).find(x=>x.serialNumber===s.deviceSerial);
     window._draftSuspend=true; setTimeout(()=>{window._draftSuspend=false;},900);
+    const _A=_pmAreasOf(s), _S=_pmSitesOf(s);   // v342: every area and site of the round, not only the first
     window.dailyForm={date:today(),employee:isEmployee()?state.profile.employeeName:"",
       project:s.project||(dv?dv.project:"")||"", projectCode:"Preventive Maintenance",
-      area:_pmAreasOf(s)[0]||(dv?dv.area:"")||"", site:_pmSitesOf(s)[0]||(dv?dv.site:"")||"",
+      area:placeText(_A)||(dv?dv.area:"")||"", site:placeText(_S)||(dv?dv.site:"")||"",
+      ...(_A.length>1?{areas:_A.slice()}:{}), ...(_S.length>1?{sites:_S.slice()}:{}),
       equipment:"", deviceSerial:s.deviceSerial||"", start:"", end:"", location:"",
       workType:"", taskStatus:"", taskCategory:"", taskSubcategory:"",
       resolutionText:`${s.title} — preventive maintenance completed`, resolutionImages:[], notes:s.notes||""};
@@ -2200,14 +2254,14 @@ window.openDeviceTimeline=function(id){
   const d=(state.devices||[]).find(x=>x.id===id); if(!d)return;
   const ev=[];
   const inst=toDateStr(d.installDate); if(inst) ev.push({date:inst,icon:"📦",t:"Installed",m:[d.site,d.project].filter(Boolean).join(" · ")});
-  const wexp=toDateStr(d.warrantyExp);
-  if(wexp) ev.push({date:wexp,icon:"🛡️",t:new Date(wexp)<new Date()?"Warranty expired":"Warranty expires",m:wexp,future:new Date(wexp)>=new Date()});
+  const wexp=devWarranty(d);
+  if(wexp) ev.push({date:wexp,icon:"🛡️",t:devWarrantyLeft(d)<0?"Warranty expired":"Warranty expires",m:wexp,future:devWarrantyLeft(d)>=0});
   (state.daily||[]).filter(r=>r.deviceSerial && d.serialNumber && r.deviceSerial===d.serialNumber).forEach(r=>{
     ev.push({date:r.date,icon:"🔧",t:`Work entry ${r.entryNo?("#"+String(r.entryNo).padStart(3,"0")):""} — ${r.employee||""}`,
       m:[r.workType,r.taskStatus,(r.resolutionText||"").slice(0,70)].filter(Boolean).join(" · ")});
   });
   (state.deviceEditSuggestions||[]).filter(s=>s.deviceId===d.id).forEach(s=>{
-    ev.push({date:String(s.createdAt||"").slice(0,10),icon:"✏️",t:`Edit suggestion (${s.status||"pending"})`,m:s.clientName||""});
+    ev.push({date:tsDay(s.createdAt),icon:"✏️",t:`Edit suggestion (${s.status||"pending"})`,m:s.clientName||""});
   });
   (state.pmSchedules||[]).filter(p=>p.deviceSerial===d.serialNumber).forEach(p=>{
     (p.history||[]).forEach(h=>ev.push({date:h.date,icon:"🛠️",t:`Maintenance done — ${p.title}`,m:[h.by,(h.sessions?`${h.sessions} session(s)`:"")].filter(Boolean).join(" · ")}));
@@ -2248,6 +2302,7 @@ function _blankIncident(){
     description:"", actionTaken:"", startDate:today(), endDate:"", photos:[], notes:"" };
 }
 
+const INC_PHOTO_CHARS=900000;   // of the 1,048,576 bytes one record may hold
 window.incAddPhotos=async function(input){
   try{
     const files=Array.from(input.files||[]); input.value="";
@@ -2255,10 +2310,18 @@ window.incAddPhotos=async function(input){
     incForm.photos=incForm.photos||[];
     for(const f of files){
       if(incForm.photos.length>=6){ toast("Max 6 photos per incident"); break; }
-      const b64=await compressImage(f,1024,0.6);
-      const kb=base64SizeKB(b64);
-      if(kb>500){ toast(`Image too large after compression (${kb} KB). Skipped.`); continue; }
-      incForm.photos.push({data:b64,sizeKB:kb,addedAt:new Date().toISOString()});
+      // v342: the photos live inside the incident, and Firestore takes 1 MB per
+      // record. Six ordinary site photos passed that and the save was refused, so
+      // each photo is fitted into its share of what is left, smaller if it must be.
+      const used=incForm.photos.reduce((n,p)=>n+String(p.data||"").length,0);
+      const room=Math.max((INC_PHOTO_CHARS-used)/(6-incForm.photos.length), INC_PHOTO_CHARS/12);
+      let b64="";
+      for(const [w,q] of [[1024,0.6],[900,0.5],[760,0.45],[600,0.4]]){
+        b64=await compressImage(f,w,q);
+        if(b64.length<=room) break;
+      }
+      if(used+b64.length>INC_PHOTO_CHARS){ toast("⚠ This incident has no room for more photos (about 0.9 MB in all). Remove one first."); break; }
+      incForm.photos.push({data:b64,sizeKB:base64SizeKB(b64),addedAt:new Date().toISOString()});
     }
     render();
   }catch(e){ toast("Photo error: "+(e.message||"failed")); }
@@ -2269,24 +2332,26 @@ window.saveIncident=async function(){
   if(!incForm.title)   return toast("⚠ Title is required");
   if(!incForm.project) return toast("⚠ Project is required");
   if(!incForm.date)    return toast("⚠ Incident date is required");
+  // Told here, with the way out: offline the refusal came only later, at sync.
+  if(new Blob([JSON.stringify(incForm)]).size > 1030000) return toast("⚠ The photos are too large to save together. Remove one and try again.", 6000);
   const by=(state.profile&&(state.profile.name||state.profile.email))||"";
   const item={ ...incForm, id:incEditId||undefined,
     reportedBy: incEditId ? (((state.incidents||[]).find(x=>x.id===incEditId)||{}).reportedBy||by) : by,
     createdAt: incEditId ? (((state.incidents||[]).find(x=>x.id===incEditId)||{}).createdAt||new Date().toISOString()) : new Date().toISOString(),
     updatedAt:new Date().toISOString() };
-  if(!(await fbSave("incidents",item))) return;
+  if(!(await fbSave("incidents",editMerge("incidents",item)))) return;
   toast(incEditId?"🚨 Incident updated ✓":"🚨 Incident logged ✓");
   window.incForm=null; window.incEditId=null; render(); window.scrollTo(0,0);
 };
 window.editIncident=function(id){
   const x=(state.incidents||[]).find(i=>i.id===id); if(!x)return;
-  window.incEditId=id;
+  window.incEditId=id; editOpened("incidents",x);
   window.incForm={..._blankIncident(),...x,photos:(x.photos||[]).slice()};
   render(); window.scrollTo(0,0);
 };
 window.deleteIncident=async function(id){
   if(!await uiConfirm("Move this incident to the Recycle Bin?"))return;
-  await fbDelete("incidents",id);
+  if(!(await fbDelete("incidents",id))) return;
   toast("Moved to Recycle Bin ✓");
   if(incEditId===id){ window.incForm=null; window.incEditId=null; }
   render();
@@ -2475,7 +2540,7 @@ window.printDeviceLabels = async function(which){
     const img=await _qrDataURL(devLabelLink(d.id));
     if(!img) qrFail++;
     const name=d.deviceName||d.model||"Device";
-    const line2=[d.brand,d.model].filter(Boolean).join(" ");
+    const line2=[devVendor(d),d.model].filter(Boolean).join(" ");   // v342: the vendor was read under a name no form writes
     const place=[d.site,d.project].filter(Boolean).join(" · ");
     cells.push(`<div class="lb">
       ${img?`<img src="${img}" alt="">`:`<div class="noqr">QR</div>`}

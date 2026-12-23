@@ -61,7 +61,7 @@ function renderProjects(){
         const col = f.level==="loss"?"var(--danger)":f.level==="tight"?"var(--warn)":"var(--ok)";
         const m = v => curFmt(v, f.currency);
         const parts = [`labour ${m(f.labour)}`, f.otCost?`overtime ${m(f.otCost)}`:"", f.perDiem?`per diem ${m(f.perDiem)}`:"",
-                       f.material?`material ${m(f.material)}`:"", f.expenses?`expenses ${m(f.expenses)}`:""].filter(Boolean).join(" + ");
+                       f.material?`material ${m(f.material)}`:"", f.expenses?`expenses ${m(f.expenses)}`:"", f.claims?`employee claims ${m(f.claims)}`:""].filter(Boolean).join(" + ");
         return `<div class="field" style="grid-column:1/-1">
           <div style="border:1px solid var(--line);border-left:4px solid ${col};border-radius:var(--r-md);padding:var(--s-3)">
             <div style="font-size:var(--f-sm);color:var(--muted);font-weight:700">COST SO FAR — SAME AS THE FINANCE P&amp;L</div>
@@ -147,12 +147,13 @@ async function saveProj(){
   const _oldName = existing ? String(existing.name||"").trim() : "";
   if(_oldName && _oldName !== cleanName){
     const _cols = ["daily","overtime","travel","clientRequests","tasks","devices","incidents","pmSchedules",
-                   "quotes","invoices","expenses","variations","risks","drawings"];
-    const _n = _cols.reduce((a,c)=>a+(state[c]||[]).filter(r=>{ try{ return projectList(r).includes(_oldName); }catch(e){ return r && r.project===_oldName; } }).length,0)
+                   "quotes","invoices","expenses","variations","risks","drawings",
+                   "advances","expenseReports","savedReports","qhse","matReqs"];   // v342: these file under the name too
+    const _n = _cols.reduce((a,c)=>a+(state[c]||[]).filter(r=>{ try{ return projectList(r).includes(_oldName) || (r.lines||[]).some(l=>l&&l.project===_oldName); }catch(e){ return r && r.project===_oldName; } }).length,0)
              + (state.clients||[]).filter(c=>(c.projects||[]).includes(_oldName)||c.project===_oldName).length;
     if(_n) return toast(`\u26a0 ${_n} record(s) are filed under "${_oldName}". Renaming would separate them from the project, so the name was kept.`);
   }
-  await fbSave("projects",{
+  if(!(await fbSave("projects",editMerge("projects",{
     ...(existing || {}),
     id: projEditId||undefined,
     name: cleanName,
@@ -166,12 +167,12 @@ async function saveProj(){
     color: typeof prjHex==="function" ? prjHex(projForm.color) : (projForm.color||""),   // v341: its own identity
     logo:  projForm.logo||"", logoW: projForm.logo?Number(projForm.logoW||0):0, logoH: projForm.logo?Number(projForm.logoH||0):0,
     areas, codes,
-  });
+  })))) return;   // v342: a refused save keeps the form (fbSave has said why)
   toast(projEditId?"Project updated ✓":"Project added ✓");
   projForm=null; projEditId=null; window._projView='list'; render();
 }
-function editProj(id){const r=state.projects.find(p=>p.id===id);if(r){projForm={...r};projEditId=id;window._projView='add';render();window.scrollTo(0,0);}}
-async function delProj(id){if(await uiConfirm("Delete?")){await fbDelete("projects",id);toast("Deleted");}}
+function editProj(id){const r=state.projects.find(p=>p.id===id);if(r){projForm={...r};projEditId=id;editOpened("projects",r);window._projView='add';render();window.scrollTo(0,0);}}
+async function delProj(id){if(await uiConfirm("Delete?")){if(await fbDelete("projects",id)) toast("Deleted");}}
 // v330: "+ Add the first project" in an empty department opens the Add Project
 // form with that department already chosen.
 window.projNew = function(dept){
@@ -204,12 +205,19 @@ function renderLocations(){
       <button class="btn btn-sm btn-danger" onclick="delLoc('${l.id}')" style="padding:2px 6px">${ICN.del}</button></span>`).join("")}</div>
   </div>`;
 }
+// v342: the id of a new location or department came from its Latin letters
+// alone: a name in Arabic or Kurdish was refused as "Invalid name", and
+// after a rename (Erbil → Hawler) adding "Erbil" again wrote over the renamed
+// one, which kept the id. Now a taken or empty id gets a new one.
+function _listId(list, name, max){
+  const s = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,max);
+  return (s && !(list||[]).some(x=>x.id===s)) ? s : Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+}
 async function saveLoc(){
   const name=(locForm||"").trim();
   if(!name)return toast("City name required");
-  if(!locEditId&&state.locations.find(l=>(l.name||"").trim()===name))return toast("Already exists");
-  const id=locEditId||name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
-  if(!id)return toast("Invalid name");
+  if(state.locations.find(l=>(l.name||"").trim().toLowerCase()===name.toLowerCase()&&l.id!==locEditId))return toast("Already exists");
+  const id=locEditId||_listId(state.locations,name,40);
 
   // ── Cascade rename if name changed (Admin only) ──
   let oldName = null;
@@ -229,14 +237,14 @@ async function saveLoc(){
 
   if(oldName){
     const synced = await cascadeRenameLocation(oldName, name);
-    toast(`✓ Renamed & synced ${synced} record(s)`);
+    if(!window._cascadeFailed) toast(`✓ Renamed & synced ${synced} record(s)`);
   } else {
     saveToast("Saved ✓");
   }
   locForm="";locEditId=null;
 }
 function editLoc(id){const r=state.locations.find(l=>l.id===id);if(r){locForm=r.name;locEditId=id;render();window.scrollTo(0,0);}}
-async function delLoc(id){if(await uiConfirm("Delete?")){await fbDelete("locations",id);toast("Deleted");}}
+async function delLoc(id){if(await uiConfirm("Delete?")){if(await fbDelete("locations",id)) toast("Deleted");}}
 function cancelLoc(){locForm="";locEditId=null;render();}
 Object.assign(window,{saveLoc,editLoc,delLoc,cancelLoc});
 Object.defineProperty(window,'locForm',{get:()=>locForm,set:v=>locForm=v});
@@ -535,7 +543,8 @@ async function saveUser(){
     // Update existing user profile (not auth account)
     try{
       const{db,doc,setDoc}=window.__fb;
-      await setDoc(doc(db,"users",userEditId), userData, {merge:true});
+      const {id:_uid, ...uData} = editMerge("users", {...userData, id:userEditId});
+      await _ackWrite(setDoc(doc(db,"users",userEditId), uData, {merge:true}));   // v342: offline it is queued, never awaited
       if(renameFrom){
         const n = await cascadeRenameEmployee(renameFrom, newTracked);
         if(!window._cascadeFailed) toast(`✓ Renamed & synced ${n} record(s): ${renameFrom} → ${newTracked}`);
@@ -551,9 +560,16 @@ async function saveUser(){
   if(!userForm.adminPassword||userForm.adminPassword.length<6)return toast("Enter YOUR (admin) password to confirm");
 
   try{
-    const{auth,createUserWithEmailAndPassword,signInWithEmailAndPassword,db,doc,setDoc}=window.__fb;
-    const adminEmail = state.profile.email;
+    const{auth,createUserWithEmailAndPassword,signInWithEmailAndPassword,db,doc,setDoc,reauthenticateWithCredential,EmailAuthProvider}=window.__fb;
+    if(isOffline()) return toast("⚠ Creating a user needs the internet");
+    // The sign-in email, not the profile's: the profile email can be edited
+    const adminEmail = (auth.currentUser && auth.currentUser.email) || state.profile.email;
     const adminPassword = userForm.adminPassword;
+    // v342: your own password is checked BEFORE the account is made. A typo used
+    // to create the account, sign you out into it, and leave its email "already
+    // registered" with no profile, so that person could never be added.
+    if(reauthenticateWithCredential && EmailAuthProvider && auth.currentUser)
+      await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(adminEmail, adminPassword));
 
     // Step 1: Create the new auth user (auto-signs us in as the new user)
     const cred = await createUserWithEmailAndPassword(auth, userForm.email, userForm.password);
@@ -572,7 +588,10 @@ async function saveUser(){
     let msg="Create failed";
     if(e.code==="auth/email-already-in-use")msg="Email already registered";
     if(e.code==="auth/weak-password")msg="Password too weak (need 6+ chars)";
-    if(e.code==="auth/wrong-password"||e.code==="auth/invalid-credential")msg="Wrong admin password";
+    if(e.code==="auth/wrong-password"||e.code==="auth/invalid-credential")msg="Wrong admin password \u2014 no account was created";
+    if(e.code==="auth/invalid-email")msg="Invalid email";
+    if(e.code==="auth/too-many-requests")msg="Too many attempts. Try again later.";
+    if(e.code==="auth/network-request-failed")msg="No connection. Try again online.";
     toast(msg);
   }
 }
@@ -580,13 +599,12 @@ async function saveUser(){
 function editUser(id){
   window._usersView="add"; window.scrollTo(0,0);
   const u=state.users.find(x=>x.id===id);
-  if(u){userForm={name:u.name||"",email:u.email||"",password:"",role:u.role||"employee",employeeName:u.employeeName||"",branch:u.branch||"",userDept:u.userDept||"",jobTitle:u.jobTitle||"",supervisorName:u.supervisorName||"",isSupervisor:!!u.isSupervisor,isTrackedEmployee:!!u.isTrackedEmployee,leftOn:u.leftOn||""};userEditId=id;render();window.scrollTo(0,0);}
+  if(u){editOpened("users",u);userForm={name:u.name||"",email:u.email||"",password:"",role:u.role||"employee",employeeName:u.employeeName||"",branch:u.branch||"",userDept:u.userDept||"",jobTitle:u.jobTitle||"",supervisorName:u.supervisorName||"",isSupervisor:!!u.isSupervisor,isTrackedEmployee:!!u.isTrackedEmployee,leftOn:u.leftOn||""};userEditId=id;render();window.scrollTo(0,0);}
 }
 
 async function delUser(id){
   if(!await uiConfirm("Delete this user profile? (Note: this only removes the Firestore profile, not the auth account. Delete the auth account from Firebase Console separately.)"))return;
-  await fbDelete("users",id);
-  toast("Profile deleted");
+  if(await fbDelete("users",id)) toast("Profile deleted");
 }
 
 function cancelUser(){userForm=null;userEditId=null;render();}
@@ -601,7 +619,7 @@ window.toggleMultiDevice = async function(userId){
   const newVal = !(u.allowMultiDevice === true);
   try{
     const {db, doc, updateDoc} = window.__fb;
-    await updateDoc(doc(db,"users",userId),{ allowMultiDevice: newVal });
+    await _ackWrite(updateDoc(doc(db,"users",userId),{ allowMultiDevice: newVal }));   // v342: answers without a connection too (and below)
     toast(newVal ? `${u.name||"User"}: multiple devices allowed ✓` : `${u.name||"User"}: single device only ✓`);
   }catch(e){ toast("Error: "+e.message); }
 };
@@ -613,7 +631,7 @@ window.toggleShowLastSeen = async function(userId){
   const newVal = !(u.showLastSeen !== false);   // default true → toggling first time turns it off
   try{
     const {db, doc, updateDoc} = window.__fb;
-    await updateDoc(doc(db,"users",userId),{ showLastSeen: newVal });
+    await _ackWrite(updateDoc(doc(db,"users",userId),{ showLastSeen: newVal }));
     toast(newVal ? `${u.name||"User"}: last seen shown ✓` : `${u.name||"User"}: last seen hidden`);
   }catch(e){ toast("Error: "+e.message); }
 };
@@ -653,7 +671,7 @@ window.uploadProfilePhoto = async function(input){
     toast("Compressing photo…");
     const dataUrl = await compressImageToDataURL(file, 256, 0.72);
     const {db, doc, updateDoc} = window.__fb;
-    await updateDoc(doc(db,"users",state.profile.uid), { photoData: dataUrl });
+    await _ackWrite(updateDoc(doc(db,"users",state.profile.uid), { photoData: dataUrl }));
     state.profile.photoData = dataUrl;
     const me = (state.users||[]).find(x=>x.id===state.profile.uid); if(me) me.photoData = dataUrl;
     const kb = Math.round(dataUrl.length * 3 / 4 / 1024);
@@ -668,7 +686,7 @@ window.removeProfilePhoto = async function(){
   if(!await uiConfirm("Remove your profile photo?")) return;
   try{
     const {db, doc, updateDoc} = window.__fb;
-    await updateDoc(doc(db,"users",state.profile.uid), { photoData: "" });
+    await _ackWrite(updateDoc(doc(db,"users",state.profile.uid), { photoData: "" }));
     state.profile.photoData = "";
     const me = (state.users||[]).find(x=>x.id===state.profile.uid); if(me) me.photoData = "";
     toast("Photo removed");
@@ -683,7 +701,7 @@ window.resetUserSession = async function(userId){
   if(!await uiConfirm(`Reset active session for ${u.name||"this user"}?\n\nThey will be signed out on their current device and can sign in again anywhere.`)) return;
   try{
     const {db, doc, updateDoc} = window.__fb;
-    await updateDoc(doc(db,"users",userId),{ activeSession: "" });
+    await _ackWrite(updateDoc(doc(db,"users",userId),{ activeSession: "" }));
     toast("Session reset ✓ — user can now sign in on any device");
   }catch(e){ toast("Error: "+e.message); }
 };
@@ -870,17 +888,19 @@ async function migrateDefaultEmployees(){
     return toast("All default employees are already editable ✓");
   }
   if(!await uiConfirm(`Make ${toMigrate.length} default employee(s) editable?\n\n${toMigrate.join(", ")}\n\nAfter this, you can edit their names with full data sync.`)) return;
+  let done = 0;
   for(const name of toMigrate){
-    await fbSave("nametagEmployees", {
+    if(await fbSave("nametagEmployees", {
       id: undefined,
       name,
       type: "internal",
       addedBy: state.profile.uid,
       addedAt: new Date().toISOString(),
       migratedFromDefault: true,
-    });
+    })) done++;
   }
-  toast(`✓ ${toMigrate.length} employee(s) are now editable`);
+  if(done === toMigrate.length) toast(`✓ ${done} employee(s) are now editable`);
+  else toast(`⚠ ${done} of ${toMigrate.length} employees are now editable; the rest were not saved, try again`);   // v342
 }
 window.migrateDefaultEmployees = migrateDefaultEmployees;
 
@@ -1061,7 +1081,7 @@ window.addTechItem = async function(col, inputId, count){
   const exists = (state[col]||[]).some(x=>(x.name||"").toLowerCase()===name.toLowerCase());
   if(exists) return toast("Already exists");
   const {db, collection, addDoc} = window.__fb;
-  await addDoc(collection(db, col), {name, order: count});
+  await _ackWrite(addDoc(collection(db, col), {name, order: count}));
   saveToast("Added ✓");
 };
 
@@ -1084,8 +1104,8 @@ window.renameTechItem = async function(col, id, use){
   if(users.length && !await uiConfirm(
       `Rename "${oldName}" to "${name}"?\n\n${users.length} ${use.label}${users.length>1?"s":""} ${users.length>1?"currently use":"currently uses"} it and will be updated to match.`, {okText:"Rename", danger:false})) return;
   const {db, doc, updateDoc} = window.__fb;
-  await updateDoc(doc(db, col, id), {name});
-  for(const r of users) await updateDoc(doc(db, use.col, r.id), {[use.field]: name});
+  await _ackWrite(updateDoc(doc(db, col, id), {name}));
+  for(const r of users) await _ackWrite(updateDoc(doc(db, use.col, r.id), {[use.field]: name}));
   saveToast(users.length ? `Renamed \u2713 \u2014 ${users.length} record(s) migrated` : "Renamed \u2713");
 };
 
@@ -1101,9 +1121,7 @@ window.delTechItem = async function(col, id, use){
     if(users.length) msg = `Delete "${oldName}"?\n\n${users.length} ${use.label}${users.length>1?"s":""} still ${users.length>1?"use":"uses"} it. They keep the value, but it will no longer appear in the picker \u2014 rename instead if you want them updated.`;
   }
   if(!await uiConfirm(msg)) return;
-  const {db, doc, deleteDoc} = window.__fb;
-  await deleteDoc(doc(db, col, id));
-  toast("Deleted");
+  if(await fbDelete(col, id)) toast("Deleted");   // v342: through the Recycle Bin like every delete (a category holds its subcategories)
 };
 
 window.addTechCategory = async function(count){
@@ -1114,7 +1132,7 @@ window.addTechCategory = async function(count){
   const exists = (state.techCategories||[]).some(c=>(c.name||"").toLowerCase()===name.toLowerCase());
   if(exists) return toast("Category already exists");
   const {db, collection, addDoc} = window.__fb;
-  await addDoc(collection(db, "techCategories"), {name, subcategories: [], order: count});
+  await _ackWrite(addDoc(collection(db, "techCategories"), {name, subcategories: [], order: count}));
   saveToast("Category added ✓");
 };
 
@@ -1129,7 +1147,7 @@ window.addSubcategory = async function(catId){
   if(subs.some(s=>s.toLowerCase()===sub.toLowerCase())) return toast("Subcategory already exists");
   subs.push(sub);
   const {db, doc, setDoc} = window.__fb;
-  await setDoc(doc(db, "techCategories", catId), {name: cat.name, subcategories: subs, order: cat.order||0});
+  await _ackWrite(setDoc(doc(db, "techCategories", catId), {name: cat.name, subcategories: subs, order: cat.order||0}));
   saveToast("Subcategory added ✓");
 };
 
@@ -1140,7 +1158,7 @@ window.delSubcategory = async function(catId, subIndex){
   const subs = [...(cat.subcategories||[])];
   subs.splice(subIndex, 1);
   const {db, doc, setDoc} = window.__fb;
-  await setDoc(doc(db, "techCategories", catId), {name: cat.name, subcategories: subs, order: cat.order||0});
+  await _ackWrite(setDoc(doc(db, "techCategories", catId), {name: cat.name, subcategories: subs, order: cat.order||0}));
   toast("Subcategory removed");
 };
 
@@ -1154,10 +1172,10 @@ window.bulkAssignBranch = async function(branchName){
   const {db, doc, setDoc} = window.__fb;
   let done=0;
   for(const u of userTargets){
-    try{ await setDoc(doc(db,"users",u.id), {branch:branchName}, {merge:true}); done++; }catch(e){}
+    try{ await _ackWrite(setDoc(doc(db,"users",u.id), {branch:branchName}, {merge:true})); done++; }catch(e){}
   }
   for(const n of tagTargets){
-    try{ await setDoc(doc(db,"nametagEmployees",n.id), {branch:branchName}, {merge:true}); done++; }catch(e){}
+    try{ await _ackWrite(setDoc(doc(db,"nametagEmployees",n.id), {branch:branchName}, {merge:true})); done++; }catch(e){}
   }
   toast(`✓ ${done} member(s) assigned to ${branchName}`);
 };
@@ -1169,8 +1187,16 @@ async function saveBranch(){
   // Prevent duplicates
   const exists=(state.branches||[]).some(b=>(b.name||"").toLowerCase()===name.toLowerCase() && b.id!==branchEditId);
   if(exists) return toast("Branch already exists");
-  if(!(await fbSave("branches",{id:branchEditId||undefined, name}))) return;
-  toast(branchEditId?"Branch updated ✓":"Branch added ✓");
+  // v342: people, nametags and vehicles carry the branch by name. Renaming only
+  // the branch left everyone in the old one: 0 employees, empty branch reports.
+  const _b = branchEditId ? (state.branches||[]).find(b=>b.id===branchEditId) : null;
+  const oldName = _b && String(_b.name||"")!==name ? String(_b.name||"") : "";
+  const n = oldName ? branchRenameJobs(oldName, name).length : 0;
+  if(n && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${n} record(s): the people and vehicles of this branch.`, {okText:"Rename", danger:false})) return;
+  if(!(await fbSave("branches",{..._withoutId(_b||{}), id:branchEditId||undefined, name}))) return;
+  if(n){ const k = await _renameRun(branchRenameJobs(oldName, name)); if(!window._cascadeFailed) toast(`✓ Branch renamed, ${k} record(s) updated`); }
+  else toast(branchEditId?"Branch updated ✓":"Branch added ✓");
+  if(oldName && state.globalBranchFilter===oldName) state.globalBranchFilter = name;
   branchForm=null; branchEditId=null;
 }
 function editBranch(id){
@@ -1179,8 +1205,7 @@ function editBranch(id){
 }
 async function delBranch(id){
   if(!await uiConfirm("Delete this branch? Employees assigned to it will show no branch until reassigned."))return;
-  await fbDelete("branches",id);
-  toast("Branch deleted");
+  if(await fbDelete("branches",id)) toast("Branch deleted");
 }
 function cancelBranch(){ branchForm=null; branchEditId=null; render(); }
 Object.assign(window,{saveBranch,editBranch,delBranch,cancelBranch});
@@ -1259,9 +1284,8 @@ function renderDepartments(){
 async function saveDept(){
   const name = (deptForm.name||"").trim();
   if(!name) return toast("Name required");
-  if(!deptEditId && state.departments.find(d=>(d.name||"").trim()===name)) return toast("Department already exists");
-  const id = deptEditId || name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30);
-  if(!id) return toast("Invalid name");
+  if(state.departments.find(d=>(d.name||"").trim().toLowerCase()===name.toLowerCase() && d.id!==deptEditId)) return toast("Department already exists");
+  const id = deptEditId || _listId(state.departments, name, 30);
 
   // ── Cascade rename if name changed (Admin only) ──
   let oldName = null;
@@ -1271,18 +1295,15 @@ async function saveDept(){
   }
   if(oldName && !isAdmin()) return toast("Only Admin can rename departments");
   if(oldName){
-    const affected = state.daily.filter(r=>r.dept===oldName).length
-      + state.overtime.filter(r=>r.dept===oldName).length
-      + state.travel.filter(r=>r.dept===oldName).length
-      + state.projects.filter(p=>p.dept===oldName).length;
-    if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s) including projects assigned to this department.\n\nThis cannot be undone.`, {okText:"Rename", danger:false})) return;
+    const affected = deptRenameJobs(oldName, name).length;   // v342: counts exactly what will move
+    if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s): work entries, the projects of this department and the people and vehicles in it.\n\nThis cannot be undone.`, {okText:"Rename", danger:false})) return;
   }
 
   if(!(await fbSave("departments",{id, name, color:deptForm.color}))) return;
 
   if(oldName){
     const synced = await cascadeRenameDepartment(oldName, name);
-    toast(`✓ Renamed & synced ${synced} record(s)`);
+    if(!window._cascadeFailed) toast(`✓ Renamed & synced ${synced} record(s)`);
   } else {
     saveToast("Saved ✓");
   }
@@ -1298,8 +1319,7 @@ async function delDept(id){
   const usedBy = state.projects.filter(p=>p.dept===d.name).length;
   const msg = usedBy>0 ? `This department has ${usedBy} project(s) assigned. Delete anyway?` : "Delete this department?";
   if(await uiConfirm(msg)){
-    await fbDelete("departments",id);
-    toast("Deleted");
+    if(await fbDelete("departments",id)) toast("Deleted");
   }
 }
 function cancelDept(){ deptForm=null; deptEditId=null; render(); }

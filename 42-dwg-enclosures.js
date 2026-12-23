@@ -106,6 +106,7 @@ function dwEnPlTag(it, dv){
 // mounted (DIN VDE 0660-500 / IEC TR 60890).
 function dwEnHeat(it){
   const G = dwEnGeo(it), p = it.p || {};
+  if(G.rt === "open2" || G.rt === "open4") return null;      // v342: an open frame has no walls to hold the heat
   const Qv = G.T.u19 ? (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0)
     : (p.pl || []).reduce((a, q) => a + (q.hw != null && q.hw !== "" ? Number(q.hw) || 0 : (DW_EN_PL[q.t] || DW_EN_PL.other).W), 0);
   if(!G.out && !Qv) return null;
@@ -273,7 +274,7 @@ function dwEnViews(it, d, compact){
   else V.push({name:"FRONT VIEW (door removed)", bx:ro, by:0, w:G.W + 2 * ro, h:G.H + rh, dimL:2, dimR:1, back:0, paint:(P, ox, oy, s, f) => _dwEnFrontBox(P, it, G, ox, oy, s, f)});
   const sx = Math.max(back, ro, slab), sr = Math.max(ro, slab);
   // v336: units on the rear rails get a rear view of their own (full sheet only)
-  const rearV = G.T.u19 && !compact && (p.eq || []).some(q => q.sd === "r") ? {name:"REAR VIEW" + (G.rt === "open2" || G.rt === "open4" ? "" : " (door removed)"), bx:fx, by:under, w:G.W + 2 * fx, h:G.H + rh + under, dimL:2, dimR:1, back:0,
+  const rearV = G.T.u19 && !compact && (p.eq || []).some(q => q.sd === "r") ? {name:"REAR VIEW" + (G.rt === "open2" || G.rt === "open4" ? "" : " (door removed)"), bx:fx, by:under, w:G.W + 2 * fx, h:G.H + rh + under, dimL:2, dimR:1, back:0, rear:true,
     paint:(P, ox, oy, s, f) => _dwEnFront19(P, it, d, G, ox, oy, s, f, "r")} : null;
   V.push({name:"SIDE VIEW", bx:sx, by:under + padY, w:sx + G.D + sr, h:G.H + rh + under + 2 * padY, dimL:1, dimR:0, back,
     paint:(P, ox, oy, s, f) => _dwEnSide(P, it, G, ox, oy, s, f, back)});
@@ -404,7 +405,7 @@ function _dwEnSide(P, it, G, ox0, oy0, s, f, back){
       if(L.length) P.path(L, false);
     }
   }
-  const n = Math.max(0, Math.min(4, Math.round(Number(p.fans) || 0)));
+  const n = G.out ? Math.max(0, Math.min(4, Math.round(Number(p.fans) || 0))) : 0;      // v342: an indoor cabinet has them in its roof
   if(n){
     const fs = G.rt === "box" ? 92 : 120, gap = 14, tw = n * fs + (n - 1) * gap;
     if(tw < D - 30){
@@ -455,7 +456,7 @@ function _dwEnBottom(P, it, G, ox0, oy0, s, f){
 function _dwEnDims(P, it, v, k, ox, oy, s, f){
   const G = dwEnGeo(it), m = Math.round, o1 = 7 * f, o2 = 13 * f;
   const bx = ox + v.bx * s, by = oy + v.by * s;          // body origin on the sheet
-  if(k === 0){
+  if(k === 0 || v.rear){      // v342: the rear view is an elevation too (it was dimensioned like the plan: the depth as its height)
     _dwEnDim(P, bx, oy, bx + G.W * s, oy, -o1, String(G.W), f);
     _dwEnDim(P, ox, by, ox, by + G.H * s, -o1, String(m(G.H)), f);
     if(G.roof) _dwEnDim(P, ox, by, ox, by + (G.H + G.roofH) * s, -o2, String(m(G.H + G.roofH)), f);
@@ -548,6 +549,7 @@ function dwEnPlan(d, chunk, G){
     // ISO 128 detail view: the front view again at a larger standard scale
     // when the main views leave the lower part of the page empty
     let DT = null;
+    const DL = String.fromCharCode(65 + V.length);      // v342: the letter after the last view (a rear view takes C)
     if(useA && N){
       const dw = R.w - tw - 6 * f, dh = R.h - _dwEnRowSize(V, 1 / N, f).h - 4 * f;
       const nD = dh > 40 * f ? _dwEnPickScale([V[0]], dw, dh, f) : 0;
@@ -558,9 +560,9 @@ function dwEnPlan(d, chunk, G){
       P.text(dwFitText(`${it.tag || "Rack"} — ${dwEnType(it) === "box" ? "enclosure" : "rack"} ${dwEnSizeText(it)}`, R.w * 0.6, 3.2 * f, true), R.x, A.y + A.h - 7 - 5.5 * f, {size:3.2 * f, bold:true, color:DW_INK});
       if(useA){ let y = R.y + R.h; T.forEach((t, i) => { y -= _dwEnTable(P, R.x + R.w - tw, y, tw, t.t, t.r, f, t.cols) + 4 * f; }); }
       else { const n = T.length, w = (R.w - (n - 1) * 5 * f) / n; T.forEach((t, i) => _dwEnTable(P, R.x + i * (w + 5 * f), R.y + thB, w, t.t, t.r, f, t.cols)); }
-      if(DT) _dwEnPaintRow(P, it, [V[0]], DT.n, R.x, R.y, DT.w, DT.h, f, false, false, `D  DETAIL — ${dwEnIsBox(it) ? "MOUNTING PLATE" : "FRONT ELEVATION"} (1 : ${DT.n})`);
+      if(DT) _dwEnPaintRow(P, it, [V[0]], DT.n, R.x, R.y, DT.w, DT.h, f, false, false, `${DL}  DETAIL — ${dwEnIsBox(it) ? "MOUNTING PLATE" : "FRONT ELEVATION"} (1 : ${DT.n})`);
       const G2 = dwEnGeo(it);
-      const notes = ["Dimensions in mm (ISO 129-1)", "General tolerances ISO 2768-mK", N ? "Scale 1 : " + N + (DT ? ", detail D 1 : " + DT.n : "") + " (ISO 5455)" : "Not to scale", "Views labelled (ISO 128-30)", "Line widths ISO 128-20"].concat(G2.warn.map(w => "⚠ " + w));
+      const notes = ["Dimensions in mm (ISO 129-1)", "General tolerances ISO 2768-mK", N ? "Scale 1 : " + N + (DT ? `, detail ${DL} 1 : ` + DT.n : "") + " (ISO 5455)" : "Not to scale", "Views labelled (ISO 128-30)", "Line widths ISO 128-20"].concat(G2.warn.map(w => "⚠ " + w));
       P.text(dwFitText(notes.join(" · "), A.w - 8, 1.7 * f, false), R.x, A.y + 2.5 * f, {size:1.7 * f, color:G2.warn.length ? "#C62828" : DW_MUTE});
       return s;
     }};
@@ -570,7 +572,7 @@ function dwEnPlan(d, chunk, G){
     const cw = R.w / 2, ch = R.h / 2;
     chunk.forEach((it, i) => {
       const cx = R.x + (i % 2) * cw, cy = R.y + (1 - Math.floor(i / 2)) * ch, V = dwEnViews(it, d, true);
-      const spec = dwEnSpecRows(it).filter(r => /^(External size|Protection|Mounting|Usable height)$/.test(r[0])).map(r => r[0] + ": " + r[1]);
+      const spec = dwEnSpecRows(it).filter(r => /^(External size.*|Protection|Mounting|Usable height)$/.test(r[0])).map(r => r[0] + ": " + r[1]);
       const lh = 3 * f, top = cy + ch - 2 * f;
       P.style({stroke:"#D5DCE4", lw:0.1}); P.path([[cx + 1, cy + 1, cx + cw - 1, cy + 1, cx + cw - 1, cy + ch - 1, cx + 1, cy + ch - 1]], true);
       P.text(dwFitText(`${it.tag || "Rack"} — ${DW_EN_TYPES[dwEnType(it)].lb}`, cw - 6 * f, 2.8 * f, true), cx + 3 * f, top - 3 * f, {size:2.8 * f, bold:true, color:DW_NAVY});
@@ -631,6 +633,15 @@ function dwEnRackSecHTML(it){
       ${_dwFld("Inside max (°C)", _dwEnNum("p.tmax", p.tmax, rt === "box" ? "60" : "45"))}</div>
     <div class="dw-tgs">${_dwChkF("p.roof", p.roof, "Rain canopy")}${_dwChkF("p.thermo", p.thermo, "Thermostat")}${_dwChkF("p.filter", p.filter, "Filter louvre")}${_dwChkF("p.heater", p.heater, "Heater")}${_dwChkF("p.sun", p.sun !== false, "In the sun")}</div>`);
   }
+  // v342: the heat check of an indoor cabinet said "no fan is fitted" with no place to enter one
+  if(rt === "floor" || rt === "wall"){
+    parts.push(`<div class="dw-sh">Cooling</div>
+    <div class="dw-grid2">${_dwFld("Fans", _dwEnNum("p.fans", p.fans, "0"))}
+      ${_dwFld("Airflow per fan (m³/h)", _dwEnNum("p.fanm3", p.fanm3, "160"))}</div>
+    <div class="dw-grid2">${_dwFld("Room max (°C)", _dwEnNum("p.tamb", p.tamb, "25"))}
+      ${_dwFld("Inside max (°C)", _dwEnNum("p.tmax", p.tmax, "35"))}</div>
+    <div class="dw-grid2">${_dwFld("Air conditioner (W)", _dwEnNum("p.ac", p.ac, "0"))}</div>`);
+  }
   if(G.out && G.mount === "pole" && typeof dwPoBoxFld === "function") parts.push(dwPoBoxFld(it));      // v310: on a drawn pole
   const R = dwEnHeat(it);
   const heat = R ? `<div class="dw-note"${R.res === "ok" ? "" : ` style="color:var(--danger)"`}>Heat: ${_dwEsc(R.msg)}</div>` : "";
@@ -664,6 +675,8 @@ function dwEnOnSet(f, obj, val){
   }
   if(f === "p.u" && p.u != null) p.u = Math.max(1, Math.min(60, Math.round(Number(p.u)) || 42));
   ["p.w", "p.d", "p.hmm", "p.pole"].forEach(k => { if(f === k){ const key = k.slice(2); if(p[key] != null){ const n = Number(p[key]); if(!(n >= 20 && n <= 5000)){ delete p[key]; toast("Enter a size between 20 and 5000 mm"); } else p[key] = Math.round(n); } } });
+  // v342: a box taken off its pole mounting (or made another type) leaves the drawn pole
+  if((f === "p.mount" || f === "p.rt") && p.onpole && dwEnGeo(obj).mount !== "pole"){ delete p.onpole; delete p.bh; delete p.pole; }
   if(f === "p.fans" && p.fans != null) p.fans = Math.max(0, Math.min(8, Math.round(Number(p.fans)) || 0));
   if(f === "p.gls" && p.gls != null) p.gls = Math.max(0, Math.min(40, Math.round(Number(p.gls)) || 0));
 }
@@ -672,7 +685,7 @@ window.dwEnBoxOpen = function(id){
   const E = _dwE, it = E && E.d.items.find(x => x.id === id); if(!it) return;
   E.boxId = id;
   const d = E.d, boxes = d.items.filter(x => dwKind(x.k) && dwKind(x.k).rack && dwEnIsBox(x)), ed = E.canEdit;
-  dwSheet(`${dwSheetHead("Box layout", `${it.tag} · ${dwEnSizeText(it)}`)}
+  dwSheet(`${dwSheetHead("Box layout", `${it.tag || "Box"} · ${dwEnSizeText(it)}`)}
   <div class="dw-body dw-rack">
     ${boxes.length > 1 ? `<select onchange="dwEnBoxOpen(this.value)">${boxes.map(r => `<option value="${_dwEsc(r.id)}" ${r.id === id ? "selected" : ""}>${_dwEsc(r.tag)}</option>`).join("")}</select>` : ""}
     <div class="dw-rack-w"><div class="dw-rack-v" id="dwEnV"></div>

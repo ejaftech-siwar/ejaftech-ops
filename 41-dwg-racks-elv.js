@@ -165,7 +165,9 @@ function dwRkTrace(M, itemId){
 function dwRkDevSw(M, it){
   const T = dwRkTrace(M, it.id), p = it.p || {};
   if(T.sw) return {sw:M.sws.find(s => s.E === T.sw.E) || null, name:T.sw.E.name, port:T.sw.port, src:"patch", T};
-  const nm = _dwrkNorm(p.sw);
+  // v342: a switch and port written here from the patching (p.swa) go with it:
+  // an unpatched device no longer counts on that switch
+  const nm = p.swa ? "" : _dwrkNorm(p.sw);
   if(nm) return {sw:M.sws.find(s => s.alias.indexOf(nm) >= 0) || null, name:String(p.sw), port:p.port || "", src:"field", T};
   return {sw:null, name:"", port:"", src:"", T};
 }
@@ -494,7 +496,7 @@ function dwRkPatchRows(d){
       const chk = [].concat(bad[D.ep] || [], bad[X.ep] || []);
       rows.push([X.ok ? X.label : "", D.label, D.it ? (dwKind(D.it.k) || {}).lb || "" : "", D.it ? _dwrkRoom(d, D.it) : "", X.label,
         T.sw && T.sw !== X ? T.sw.label : X.E && (X.E.q.t === "switch" || X.E.q.t === "router") ? "(straight to the switch)" : "",
-        C ? (DW_CABLES[C.t] || DW_CABLES.cat6).lb : "", L && L.ok ? Math.ceil(L.total) : "", chk.join("; ") || (T.sw ? "OK" : "no switch port yet")]);
+        C ? (DW_CABLES[C.t] || DW_CABLES.cat6).lb : "", L && L.ok ? dwCeilM(L.total) : "", chk.join("; ") || (T.sw ? "OK" : "no switch port yet")]);
     });
   }
   if(cords.length){
@@ -577,7 +579,7 @@ function dwRkNetRows(d){
     rows.push({hd:["TAG", "TYPE", "IP ADDRESS", "VLAN", "SWITCH", "PORT", "POE (W)", "NVR / CH", "CHECK"]});
     shown.sort((a, b) => (a.ip ? 0 : 1) - (b.ip ? 0 : 1) || _dwrkIpSort(a.ip).localeCompare(_dwrkIpSort(b.ip)) || _dwrkCmp(a.tag, b.tag)).forEach(D => rows.push([D.tag, D.lb, D.ip, D.vlan,
       D.S.name, D.S.port, D.poe.w ? _dwrkFmt(D.poe.w, 1) + (D.poe.est ? "*" : "") : "", D.nv && D.nv.N ? D.nv.N.name + (D.ch ? " / " + D.ch : "") : D.ch ? "ch " + D.ch : "", D.warn.join("; ") || (D.ip ? "OK" : "")]));
-    if(shown.some(D => D.poe.est)) rows.push(["", "* the IEEE 802.3 class maximum for the device type, until its own figure is typed", "", "", "", "", "", "", ""]);
+    if(shown.some(D => D.poe.est)) rows.push(["NOTE", "* the IEEE 802.3 class maximum for the device type, until its own figure is typed", "", "", "", "", "", "", ""]);
   }
   const sw = N.sws.filter(X => X.devs.length || X.s.poe != null);
   if(sw.length){
@@ -683,7 +685,7 @@ function dwElvTrees(d){
     racks.filter(r => !upOf(r)).sort(byTag).forEach(root => {
       const kids = racks.filter(r => upOf(r) === root).sort(byTag);
       const below = r => { const out = [], seen = new Set([root]); const walk = (x, depth) => racks.filter(y => upOf(y) === x && !seen.has(y)).forEach(y => { seen.add(y); out.push("↳ " + y.tag + (depth ? " (via " + x.tag + ")" : "")); walk(y, depth + 1); }); walk(r, 0); return out; };
-      const groups = [{lb:root.tag + " (this rack)", sub:"Core", leaves:swLine(root).map(s => ({lb:s}))}].concat(kids.map(r => ({lb:r.tag, sub:(DW_CABLES[(r.p || {}).upc] || {}).lb || "uplink",
+      const groups = [{lb:(root.tag || "Rack") + " (this rack)", sub:"Core", leaves:swLine(root).map(s => ({lb:s}))}].concat(kids.map(r => ({lb:r.tag, sub:(DW_CABLES[(r.p || {}).upc] || {}).lb || "uplink",
         leaves:swLine(r).map(s => ({lb:s})).concat(below(r).map(s => ({lb:s})))})));
       trees.push({sys:"net", c:sysC("net"), title:"Network", root:{lb:root.tag || "Rack", sub:`${kids.length} rack${kids.length === 1 ? "" : "s"} fed from it`}, groups});
     });
@@ -836,7 +838,7 @@ function dwRkSheets(d, sheet){
   M.links.forEach(l => {
     const A = dwRkEp(M, l.a), B = dwRkEp(M, l.b), D = A.t === "D" ? A : B.t === "D" ? B : null, X = D === A ? B : D === B ? A : null;
     if(D){ const T = D.it ? dwRkTrace(M, D.it.id) : {}, C = D.it && X.E ? _dwrkCable(d, D.it, X.E.rack) : null, L = C && typeof dwCableLen === "function" ? dwCableLen(C, d) : null;
-      pr.push([X.ok ? X.label : "", D.label, D.it ? (dwKind(D.it.k) || {}).lb : "", D.it ? _dwrkRoom(d, D.it) : "", X.label, T.sw ? T.sw.E.name : "", T.sw ? T.sw.port : "", C ? (DW_CABLES[C.t] || DW_CABLES.cat6).lb : "", L && L.ok ? Math.ceil(L.total) : "", [].concat(bad[D.ep] || [], bad[X.ep] || []).join("; ")]); }
+      pr.push([X.ok ? X.label : "", D.label, D.it ? (dwKind(D.it.k) || {}).lb : "", D.it ? _dwrkRoom(d, D.it) : "", X.label, T.sw ? T.sw.E.name : "", T.sw ? T.sw.port : "", C ? (DW_CABLES[C.t] || DW_CABLES.cat6).lb : "", L && L.ok ? dwCeilM(L.total) : "", [].concat(bad[D.ep] || [], bad[X.ep] || []).join("; ")]); }
     else pr.push(["", "", "Patch cord / trunk", "", A.label + " ↔ " + B.label, "", "", "", "", [].concat(bad[A.ep] || [], bad[B.ep] || []).join("; ")]);
   });
   sheet("Patching", "Patching: horizontal links (cable ID = panel port) and patch cords", ["Cable ID", "Device", "Type", "Room", "Panel port", "Switch", "Switch port", "Cable", "Length (m)", "Check"], pr.sort((a, b) => _dwrkCmp(a[0] || a[4], b[0] || b[4])));
@@ -959,14 +961,17 @@ function dwRkEqMoreHTML(it, q, i, ed){
   if(t !== "blank" && t !== "cm" && t !== "shelf" && t !== "patch" && t !== "odf") f.push(`<label>PSU feed<select ${ed ? `onchange="dwRkEqSet(${i},'pf',this.value,0)"` : "disabled"}>${[["", "Not set"], ["A", "PDU A"], ["B", "PDU B"], ["AB", "A + B (dual)"]].map(o => `<option value="${o[0]}" ${String(q.pf || "") === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select></label>`);
   const ports = dwRkPatchable(q) ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPortsOpen(${jsArg(it.id)},${i})">⇄ Ports</button>` : "";
   if(!f.length && !ports) return "";
-  return `<details class="dw-eq-m"><summary>More</summary><div class="dw-eq-a">${f.join("")}</div></details>${ports}`;
+  // v342: stays open while its fields are filled in (each change paints the list again)
+  const ok = q.id || "#" + i, op = _dwE && _dwE.eqOpen && _dwE.eqOpen[ok];
+  return `<details class="dw-eq-m"${op ? " open" : ""} ontoggle="dwRkEqOpen(${jsArg(ok)},this.open)"><summary>More</summary><div class="dw-eq-a">${f.join("")}</div></details>${ports}`;
 }
+window.dwRkEqOpen = function(k, on){ const E = _dwE; if(E){ E.eqOpen = E.eqOpen || {}; E.eqOpen[k] = !!on; } };
 window.dwRkEqSet = function(i, k, v, num){
   const it = _dwrkRack(); if(!it || !_dwE.canEdit || !it.p || !it.p.eq || !it.p.eq[i]) return;
   dwEdBegin();
   const q = it.p.eq[i];
   if(num){ const n = _dwrkNum(v); if(n == null || n < 0) delete q[k]; else q[k] = n; }
-  else { const s = String(v || "").trim(); if(s) q[k] = s; else delete q[k]; }
+  else { const s = (k === "ip" ? _digitsAscii(v || "") : String(v || "")).trim(); if(s) q[k] = s; else delete q[k]; }      // v342: an address typed in Arabic digits
   dwEdChanged({noRender:true}); dwRackPaint();
 };
 window.dwRkBlank = function(){
@@ -1088,7 +1093,29 @@ function dwRkLink(d, a, b){
   L.push({id:dwId("l"), a, b});
   return true;
 }
-function dwRkUnlinkEp(d, ep){ const L = _dwrkLinks(d), n = L.length; d.plinks = L.filter(l => l.a !== ep && l.b !== ep); return n - d.plinks.length; }
+function dwRkUnlinkEp(d, ep){ const L = _dwrkLinks(d), n = L.length; d.plinks = L.filter(l => l.a !== ep && l.b !== ep); if(n > d.plinks.length) _dwrkSwaSync(d); return n - d.plinks.length; }
+// v342: after links go, the switch and port that "Write switch and port" put
+// into the devices follow the patching: moved on, or taken out again. What a
+// person typed (no p.swa) is never touched.
+function _dwrkSwaSync(d){
+  if(!(d.items || []).some(it => it.p && it.p.swa)) return;
+  const M = dwRkModel(d);
+  M.items.forEach(it => {
+    const p = it.p; if(!p || !p.swa) return;
+    const T = dwRkTrace(M, it.id);
+    if(T.sw){ p.sw = T.sw.E.name; p.port = T.sw.port; } else { delete p.sw; delete p.port; delete p.swa; }
+  });
+}
+// v342: a copy of a patched device is not patched, so it starts without the
+// switch and port that were written from the patching.
+if(typeof window.dwDupSel === "function"){
+  const _dwRkDup = window.dwDupSel;
+  window.dwDupSel = function(){
+    const r = _dwRkDup.apply(this, arguments), c = typeof _dwSelObj === "function" ? _dwSelObj() : null;
+    if(c && c.p && c.p.swa){ delete c.p.sw; delete c.p.port; delete c.p.swa; dwEdPanel(); }
+    return r;
+  };
+}
 // Port map of one unit: what each port goes to, connect and disconnect.
 window.dwRkPortsOpen = function(rackId, i){
   const E = _dwE, rack = E && E.d.items.find(x => x.id === rackId); if(!rack || !rack.p || !rack.p.eq || !rack.p.eq[i]) return;
@@ -1247,7 +1274,7 @@ window.dwRkFillIp = async function(){
   const list = want.filter(it => which === "_all" || dwSysOf(it) === which).sort((a, b) => _dwrkCmp(a.tag, b.tag));
   const first = await uiPrompt(`First address for ${list.length} device${list.length === 1 ? "" : "s"} (the ones in use are skipped)`, "", {title:"Fill IP addresses", placeholder:"10.0.20.11"});
   if(first == null) return;
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(String(first).trim());
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(_digitsAscii(first).trim());
   if(!m || [1, 2, 3, 4].some(i => Number(m[i]) > 255)) return toast("Type an address like 10.0.20.11");
   const taken = new Set();
   M.items.forEach(it => { if((it.p || {}).ip) taken.add(_dwrkIpHost(it.p.ip)); });
@@ -1308,6 +1335,7 @@ function dwRkOnItemDelete(d, id){
     ["ctrl", "pnl", "amp"].forEach(k => { if(p[k] === id) delete p[k]; });
     if(p.nvr === "I:" + id || String(p.nvr || "").indexOf("Q:" + id + ":") === 0){ delete p.nvr; }
   });
+  _dwrkSwaSync(d);      // v342
 }
 // When a unit leaves a rack: its links, and cameras recorded on it.
 function dwRkOnEqDelete(d, rackId, q){
@@ -1315,4 +1343,5 @@ function dwRkOnEqDelete(d, rackId, q){
   const pre = "E:" + rackId + ":" + q.id + ":";
   if(Array.isArray(d.plinks)) d.plinks = d.plinks.filter(l => String(l.a).indexOf(pre) !== 0 && String(l.b).indexOf(pre) !== 0);
   (d.items || []).forEach(x => { if(x.p && x.p.nvr === "Q:" + rackId + ":" + q.id) delete x.p.nvr; });
+  _dwrkSwaSync(d);      // v342
 }

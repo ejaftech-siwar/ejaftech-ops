@@ -46,19 +46,23 @@ function _chargeCostCols(ws, chg, o){
 }
 window._chargeCostCols = _chargeCostCols;
 
+// v342: an entry shared between projects, as one part per project (its share of
+// the hours), so a breakdown never lists "A, B" as if it were a project.
+function _projParts(r){ const l = projectList(r); return l.length > 1 ? l.map(p => projectPart(r, p)) : [r]; }
+
 async function exportFilteredExcel(){
   if(!await needLib("XLSX","Excel export")) return;
   if(typeof XLSX === 'undefined') return toast('Excel library not loaded');
   try{
-    const refNo = await generateRefNo('EXCEL_PERIOD');
     const f = state.reportFilter;
     const inRange = (r) => !r.date ? false : (!(f.from && r.date < f.from) && !(f.to && r.date > f.to));
     const leaveInRange = (l) => !l.from ? false : (!(f.from && l.from < f.from) && !(f.to && l.from > f.to));
     const projF = f.project || "";
     // v287: the roster plus everyone with entries in the range
-    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+    // v342: for one project, its share of a shared entry
+    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
     const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
     let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
     const _selX = state.globalEmployeeFilter || [];
@@ -69,6 +73,8 @@ async function exportFilteredExcel(){
     const or = _oR.filter(r=>_aS.has(r.employee));
     const tr = _tR.filter(r=>_aS.has(r.employee));
     const lv = _lR.filter(r=>_aS.has(r.employee));
+    if(!dr.length && !or.length && !tr.length && !lv.length) return toast("Nothing to report for this period and these filters");   // v342
+    const refNo = await generateRefNo('EXCEL_PERIOD');
 
     const wb = XLSX.utils.book_new();
     const periodStr = `${f.from || 'start'}_to_${f.to || 'end'}`;
@@ -277,10 +283,10 @@ async function exportFilteredExcel(){
     // Grouped from the entries, so work booked to a project that was later
     // renamed still appears rather than dropping out of the totals.
     const _pm={};
-    dr.forEach(r=>{ const k=String(r.project||'').trim()||'— Unassigned';
+    dr.flatMap(_projParts).forEach(r=>{ const k=String(r.project||'').trim()||'— Unassigned';
       if(!_pm[k]) _pm[k]={h:0,n:0,ot:0,emps:new Set()};
       _pm[k].h+=Number(r.duration||0); _pm[k].n++; _pm[k].emps.add(r.employee); });
-    or.forEach(r=>{ const k=String(r.project||'').trim()||'— Unassigned';
+    or.flatMap(_projParts).forEach(r=>{ const k=String(r.project||'').trim()||'— Unassigned';
       if(!_pm[k]) _pm[k]={h:0,n:0,ot:0,emps:new Set()};
       _pm[k].ot+=Number(r.hours||0); });
     const _pk=Object.keys(_pm).sort((a,b)=>{
@@ -355,9 +361,10 @@ async function exportFilteredPDF(){
     const leaveInRange = (l) => !l.from ? false : (!(f.from && l.from < f.from) && !(f.to && l.from > f.to));
     const projF = f.project || "";
     // v287: the roster plus everyone with entries in the range
-    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
-    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+    // v342: for one project, its share of a shared entry
+    const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+    const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
     const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
     let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
     const _selX = state.globalEmployeeFilter || [];
@@ -368,6 +375,7 @@ async function exportFilteredPDF(){
     const or = _oR.filter(r=>_aS.has(r.employee));
     const tr = _tR.filter(r=>_aS.has(r.employee));
     const lv = _lR.filter(r=>_aS.has(r.employee));
+    if(!dr.length && !or.length && !tr.length && !lv.length) return toast("Nothing to report for this period and these filters");   // v342
 
     const totH = dr.reduce((s,r)=>s+Number(r.duration||0),0);
     const totOT = or.reduce((s,r)=>s+Number(r.hours||0),0);
@@ -420,8 +428,8 @@ async function exportFilteredPDF(){
     const addTo=(map,key,h,ot,n)=>{ const k=String(key||"").trim()||"\u2014 Unassigned";
       if(!map[k]) map[k]={hours:0,ot:0,count:0,emps:new Set()};
       map[k].hours+=h; map[k].ot+=ot; map[k].count+=n; return map[k]; };
-    dr.forEach(r=>{ addTo(projMap, r.project, Number(r.duration||0), 0, 1).emps.add(r.employee); });
-    or.forEach(r=>{ addTo(projMap, r.project, 0, Number(r.hours||0), 0); });
+    dr.flatMap(_projParts).forEach(r=>{ addTo(projMap, r.project, Number(r.duration||0), 0, 1).emps.add(r.employee); });   // v342: a shared entry by its shares
+    or.flatMap(_projParts).forEach(r=>{ addTo(projMap, r.project, 0, Number(r.hours||0), 0); });
     const projStats=Object.keys(projMap).sort((a,b)=>{
       if(a.startsWith("\u2014")) return 1; if(b.startsWith("\u2014")) return -1;
       return projMap[b].hours-projMap[a].hours;
@@ -789,7 +797,7 @@ async function exportExcel(){
     };
 
     // Daily
-    const dRows = applyReportFilters(isHR() ? state.daily : state.daily.filter(r=>r.employee===state.profile.employeeName));
+    const dRows = apprFilter(applyReportFilters(isHR() ? state.daily : state.daily.filter(r=>r.employee===state.profile.employeeName)));   // v342: the entries the Summary sheet counts
     const dailyData = dRows.map(r=>[r.date||'', r.employee||'', r.project||'', r.projectCode||'', r.dept||'', r.location||'', r.start||'', r.end||'', fmtHM(r.duration), r.notes||'']);
     const ws2 = buildDetailSheet('Daily Work Log', ['Date','Employee','Project','Project Code','Department','Location','Start','End','Duration','Notes'], dailyData, '#'+COLORS.navy);
     ws2['!cols']=[{wch:12},{wch:22},{wch:26},{wch:20},{wch:14},{wch:16},{wch:8},{wch:8},{wch:11},{wch:30}];
@@ -881,7 +889,7 @@ async function exportExcel(){
         const r = 3+idx;
         const alt = idx%2===1;
         const pc = state.projects.filter(p=>p.dept===d.name).length;
-        const hr = filterByPeriod(state.daily).filter(x=>x.dept===d.name).reduce((s,x)=>s+Number(x.duration||0),0);
+        const hr = dRows.filter(x=>x.dept===d.name).reduce((s,x)=>s+Number(x.duration||0),0);
         setCell(ws5,`A${r}`,d.name,{...empNameStyle(alt),font:{bold:true,sz:11,color:{rgb:deptColor(d.name).replace('#','')}}});
         setCell(ws5,`B${r}`,'',{...cellStyle(alt),fill:{fgColor:{rgb:deptColor(d.name).replace('#','')}}});
         setCell(ws5,`C${r}`,pc,numStyle(alt));
@@ -1007,8 +1015,8 @@ async function exportDashboardPDF(){
     const dailyAll = state.daily||[];
     const phStats = (state.projects||[]).filter(p=>String(p.name||'').trim()).map(p=>{
       const nm=String(p.name).trim();
-      const mine=dailyAll.filter(x=>String(x.project||'').trim()===nm);
-      const logged=mine.reduce((a,x)=>a+Number(x.duration||0),0);
+      const mine=projectRows(dailyAll, nm);                                          // v342: shared entries too, by their share
+      const logged=mine.reduce((a,x)=>a+projectShare(x, nm, "duration"),0);
       const est=Number(p.estimatedHours||0);
       const pct=est>0?Math.round(logged/est*100):null;
       const last=mine.reduce((m,x)=>String(x.date||'')>m?String(x.date||''):m,'');
@@ -1056,7 +1064,7 @@ async function exportDashboardPDF(){
       <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.hours};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Total Hours</div>
         <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.hours};font-weight:700">${fmtHM(tHrs)}</div>
-        <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.daily).length} sessions</div>
+        <div style="font-size:9px;color:#6B7B8F">${apprFilter(applyReportFilters(state.daily)).length} sessions</div>
       </div>
       <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.ot};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Overtime</div>
@@ -1092,7 +1100,7 @@ async function exportDashboardPDF(){
       </div>
       <div class="ksec"><span class="kbad">${KD()}</span><h3>Executive Summary</h3></div>
       <div class="kr">
-        <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tHrs)}</div><div class="ks">${applyReportFilters(state.daily).length} sessions</div></div>
+        <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tHrs)}</div><div class="ks">${apprFilter(applyReportFilters(state.daily)).length} sessions</div></div>
         <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(tOT)}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>
         <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${tTr}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>
         <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(tPD)}</div><div class="ks">IQD total</div></div>
@@ -1190,7 +1198,7 @@ window.generatePMReport=async function(){
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
-  const period=(from||to)?`${from||"start"} → ${to||"today"}`:"All time";
+  const period=(from||to)?`${from?fmtDate(from):"start"} → ${to?fmtDate(to):"today"}`:"All time";
   await openReportPDF("PREVENTIVE_MAINTENANCE", [period,proj,sys].filter(Boolean).join(" · "), bodyHTML,{project:proj||""});
   toast("PM Report ready!");
 };
@@ -1205,7 +1213,6 @@ window.generateIncidentReport=async function(){
   const st={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]}[i.status]||["#EEE","#555"];
   const dev=i.deviceSerial?(state.devices||[]).find(d=>d.serialNumber===i.deviceSerial):null;
 
-  const cell=(l,v)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${l}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${v||"—"}</div></td>`;
   const bodyHTML=`
     <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
       📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>
@@ -1215,15 +1222,10 @@ window.generateIncidentReport=async function(){
     <div class="ksec"><span class="kbad">01</span><h3>Incident Overview</h3></div>
     <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B;margin:4px 0 8px">${escapeHtml(i.title)}</div>
     <div style="margin-bottom:10px">${_rptBadge(i.severity,sev[0],sev[1])} &nbsp; ${_rptBadge(i.status,st[0],st[1])}</div>
-    <table style="border-collapse:collapse;width:100%"><tbody>
-      <tr>${cell("Incident date",fmtDate(i.date)+(i.time?" · "+i.time:""))}${cell("Project",escapeHtml(i.project))}${cell("System",escapeHtml(i.system||"Whole project"))}</tr>
-      <tr>${cell("Area",escapeHtml(i.area))}${cell("Site",escapeHtml(i.site))}${cell("Device",dev?escapeHtml([dev.deviceName,dev.model,dev.serialNumber].filter(Boolean).join(" · ")):escapeHtml(i.deviceSerial||"—"))}</tr>
-      <tr>${cell("Work started",i.startDate?fmtDate(i.startDate):"")}${cell("Work finished",i.endDate?fmtDate(i.endDate):"—")}${cell("Reported by",escapeHtml(i.reportedBy||"—"))}</tr>
-    </tbody></table>
-    <div class="ksec"><span class="kbad">02</span><h3>Description</h3></div>
-    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.description):escapeHtml(i.description||"—")}</div>
-    <div class="ksec"><span class="kbad">03</span><h3>Action Taken</h3></div>
-    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.actionTaken):escapeHtml(i.actionTaken||"—")}</div>
+    ${_rptInfoGrid([["Incident date",[i.date?fmtDate(i.date):"",i.time||""].filter(Boolean).join(" · ")],["Project",i.project],["System",i.system||"Whole project"],
+      ["Area",i.area],["Site",i.site],["Device",dev?[dev.deviceName,dev.model,dev.serialNumber].filter(Boolean).join(" · "):i.deviceSerial],
+      ["Work started",i.startDate?fmtDate(i.startDate):""],["Work finished",i.endDate?fmtDate(i.endDate):""],["Reported by",i.reportedBy]])}
+    ${_rptIncText(i)}
     ${_rptPhotoGrid(i.photos,"Incident Photos")}
     ${i.notes?`<div class="ksec"><span class="kbad">📝</span><h3>Notes</h3></div><div style="font-size:12px;line-height:1.7;white-space:pre-wrap">${escapeHtml(i.notes)}</div>`:""}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
@@ -1500,19 +1502,19 @@ async function _generatePMManual(){
     </div>
     <div class="ksec"><span class="kbad">01</span><h3>Summary — ${escapeHtml(m.project)}${m.system?` · ${escapeHtml(m.system)}`:""}</h3></div>
     <div class="kr">
-      <div class="kc kb"><div class="kl">Project</div><div class="kv" style="font-size:14px">${escapeHtml(m.project)}</div><div class="ks">${escapeHtml(m.system||"—")}</div></div>
-      <div class="kc kg"><div class="kl">Works Performed</div><div class="kv">${items.length}</div><div class="ks">maintenance items</div></div>
-      <div class="kc ko"><div class="kl">Period</div><div class="kv" style="font-size:13px">${m.from||"—"}</div><div class="ks">→ ${m.to||"—"}</div></div>
+      <div class="kc kb"><div class="kl">Project</div><div class="kv" style="font-size:14px">${escapeHtml(m.project)}</div>${m.system?`<div class="ks">${escapeHtml(m.system)}</div>`:""}</div>
+      ${items.length?`<div class="kc kg"><div class="kl">Works Performed</div><div class="kv">${items.length}</div><div class="ks">maintenance items</div></div>`:""}
+      ${m.from||m.to?`<div class="kc ko"><div class="kl">Period</div><div class="kv" style="font-size:13px">${m.from?fmtDate(m.from):"until"}</div><div class="ks">${m.to?(m.from?"→ ":"")+fmtDate(m.to):"onwards"}</div></div>`:""}
     </div>
     ${items.length?`<div class="ksec"><span class="kbad">02</span><h3>Maintenance Works</h3></div>
     <table><thead><tr><th>Date</th><th>Work performed</th><th>By</th></tr></thead>
     <tbody>${items.map(it=>`<tr><td style="white-space:nowrap">${it.date?fmtDate(it.date):"—"}</td><td>${escapeHtml(it.text)}</td><td>${escapeHtml(it.by||"—")}</td></tr>`).join("")}</tbody></table>`:""}
-    ${rptFilled(m.desc)?`<div class="ksec"><span class="kbad">03</span><h3>Description</h3></div>
+    ${rptFilled(m.desc)?`<div class="ksec"><span class="kbad">${items.length?"03":"02"}</span><h3>Description</h3></div>
     <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.desc,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.desc.trim())}</div>`}</div>`:""}
     ${_rptPhotoGrid(window._pmRptPhotos,"Maintenance Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._pmRptPlans,"Site Plans"):""}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
-  const period=(m.from||m.to)?`${m.from||"start"} → ${m.to||"today"}`:"Manual";
+  const period=(m.from||m.to)?`${m.from?fmtDate(m.from):"start"} → ${m.to?fmtDate(m.to):"today"}`:"Manual";
   await openReportPDF("PREVENTIVE_MAINTENANCE",[period,m.project,m.system].filter(Boolean).join(" · "),bodyHTML,{project:m.project||""});
   toast("PM Report ready!");
 }
@@ -1523,7 +1525,6 @@ async function _generateIncManual(){
   const i={...m, deviceSerial:"", photos:window._incManPhotos, notes:""};
   const sev={Low:["#E8F5E9","#2E7D32"],Medium:["#FFF3E0","#E65100"],High:["#FDECEA","#C62828"],Critical:["#F3E5F5","#7B1FA2"]}[i.severity]||["#EEE","#555"];
   const st={Open:["#FDECEA","#C62828"],Investigating:["#FFF3E0","#E65100"],Resolved:["#E8F5E9","#2E7D32"],Closed:["#ECEFF1","#5B6C86"]}[i.status]||["#EEE","#555"];
-  const cell=(l,v)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${l}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${v||"—"}</div></td>`;
   const bodyHTML=`
     <div class="actions no-print" style="padding:10px;background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;margin-bottom:14px;text-align:center;font-size:13px;color:#7F6000">
       📄 Choose <strong>"Save as PDF"</strong> in the print dialog<br><br>
@@ -1533,27 +1534,37 @@ async function _generateIncManual(){
     <div class="ksec"><span class="kbad">01</span><h3>Incident Overview</h3></div>
     <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#03308B;margin:4px 0 8px">${escapeHtml(i.title)}</div>
     <div style="margin-bottom:10px">${_rptBadge(i.severity,sev[0],sev[1])} &nbsp; ${_rptBadge(i.status,st[0],st[1])}</div>
-    <table style="border-collapse:collapse;width:100%"><tbody>
-      <tr>${cell("Incident date",(i.date?fmtDate(i.date):"—")+(i.time?" · "+i.time:""))}${cell("Project",escapeHtml(i.project))}${cell("System",escapeHtml(i.system||"Whole project"))}</tr>
-      <tr>${cell("Area",escapeHtml(i.area))}${cell("Site",escapeHtml(i.site))}${cell("Device",escapeHtml(i.device||"—"))}</tr>
-      <tr>${cell("Work started",i.startDate?fmtDate(i.startDate):"")}${cell("Work finished",i.endDate?fmtDate(i.endDate):"—")}${cell("Reported by",escapeHtml(i.reportedBy||"—"))}</tr>
-    </tbody></table>
-    <div class="ksec"><span class="kbad">02</span><h3>Description</h3></div>
-    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.description):escapeHtml(i.description||"—")}</div>
-    <div class="ksec"><span class="kbad">03</span><h3>Action Taken</h3></div>
-    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(i.actionTaken):escapeHtml(i.actionTaken||"—")}</div>
+    ${_rptInfoGrid([["Incident date",[i.date?fmtDate(i.date):"",i.time||""].filter(Boolean).join(" · ")],["Project",i.project],["System",i.system||"Whole project"],
+      ["Area",i.area],["Site",i.site],["Device",i.device],
+      ["Work started",i.startDate?fmtDate(i.startDate):""],["Work finished",i.endDate?fmtDate(i.endDate):""],["Reported by",i.reportedBy]])}
+    ${_rptIncText(i)}
     ${_rptPhotoGrid(i.photos,"Incident Photos")}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
   await openReportPDF("INCIDENT",[i.date?fmtDate(i.date):"Manual",i.project,i.system].filter(Boolean).join(" · "),bodyHTML,{project:i.project||""});
   toast("Incident Report ready!");
 }
 
+// v342: label over value, three to a row, and only the filled ones: the incident
+// and FM-200 reports printed a "—" box for everything left blank.
+function _rptInfoGrid(pairs){
+  const on=pairs.filter(p=>rptFilled(p[1])), rows=[];
+  for(let i=0;i<on.length;i+=3) rows.push(on.slice(i,i+3));
+  return rows.length?`<table style="border-collapse:collapse;width:100%"><tbody>${rows.map(r=>`<tr>${r.map(([l,v],c)=>`<td${c===r.length-1&&r.length<3&&rows.length>1?` colspan="${4-r.length}"`:""} style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${escapeHtml(l)}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${escapeHtml(v)}</div></td>`).join("")}</tr>`).join("")}</tbody></table>`:"";
+}
+// The incident's written parts, each with its heading only when it was written.
+function _rptIncText(i){
+  let n=1;
+  return [["Description",i.description],["Action Taken",i.actionTaken]].filter(x=>rptFilled(x[1])).map(([t,v])=>`<div class="ksec"><span class="kbad">${String(++n).padStart(2,"0")}</span><h3>${t}</h3></div>
+    <div style="font-size:12px;line-height:1.7">${typeof textWithTablesHTML==="function"?textWithTablesHTML(v,{dash:false}):escapeHtml(v)}</div>`).join("");
+}
+// v342: "All 16 items PASSED" was printed also when some were marked N/A.
+// `rows` hold the state; "" when every one of them passed.
+function _rptNaLine(states, what){
+  const na=states.filter(s=>s==="N/A").length;
+  return !na?"":na===states.length?"Not applicable":`${states.length-na} of ${states.length} ${what} passed \u2713 \u00b7 ${na} not applicable`;
+}
 function _fmInfoGrid(m){
-  const cell=(l,v)=>`<td style="border:1px solid #ddd;padding:7px 10px"><div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.6px;font-weight:700">${l}</div><div style="font-size:12px;font-weight:600;color:#1B3A6B">${v||"—"}</div></td>`;
-  return `<table style="border-collapse:collapse;width:100%"><tbody>
-    <tr>${cell("Client",escapeHtml(m.client))}${cell("Project / Facility",escapeHtml(m.project))}${cell("Site / Room",escapeHtml(m.site))}</tr>
-    <tr>${cell("Date",m.date?fmtDate(m.date):"—")}${cell("System",escapeHtml(m.system))}${cell("Technician",escapeHtml(m.technician))}</tr>
-  </tbody></table>`;
+  return _rptInfoGrid([["Client",m.client],["Project / Facility",m.project],["Site / Room",m.site],["Date",m.date?fmtDate(m.date):""],["System",m.system],["Technician",m.technician]]);
 }
 function _fmCylsTable(){
   const cyls=window._fmCyls.filter(c=>(c.serial||c.type||c.gross));
@@ -1600,6 +1611,7 @@ window.generateFM200Test=async function(){
     </tr>`;
   }).join("");
   const fails=FM_CHK_ITEMS.filter(([k])=>window._fmChk[k].s==="Fail").length;
+  const K=(()=>{let n=0;return()=>String(++n).padStart(2,"0");})();   // v342: counted, so an empty section leaves no gap
   // Self-hiding: a label with nothing beside it used to print an empty ruled
   // strip, which reads to a client as a question the engineer failed to answer.
   const infoRow=(l,v)=> rptFilled(v) ? `<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${l}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${v}</td></tr>` : "";
@@ -1611,36 +1623,36 @@ window.generateFM200Test=async function(){
       </div>
       <table style="border-collapse:collapse;font-size:11px">
         ${m.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(m.reference)}</td></tr>`:""}
-        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${m.date?fmtDate(m.date):"—"}</td></tr>
-        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${m.time||"—"}</td></tr>
+        ${m.date?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${fmtDate(m.date)}</td></tr>`:""}
+        ${m.time?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${escapeHtml(m.time)}</td></tr>`:""}
       </table>
     </div>
-    <div class="ksec"><span class="kbad">01</span><h3>Client Information</h3></div>
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Client Information</h3></div>
     <table style="border-collapse:collapse;width:100%">
       ${infoRow("Company",escapeHtml(m.client))}
       ${infoRow("Location",escapeHtml(m.site||m.project))}
       ${infoRow("Representative",escapeHtml(m.representative))}
     </table>
-    <div class="ksec"><span class="kbad">02</span><h3>System Information</h3></div>
+    ${[m.panelMfr,m.panelModel,m.cylModel,m.agentWt,m.installDate].some(rptFilled)?`<div class="ksec"><span class="kbad">${K()}</span><h3>System Information</h3></div>
     <table style="border-collapse:collapse;width:100%">
       ${infoRow("Panel Manufacturer",escapeHtml(m.panelMfr))}
       ${infoRow("Model",escapeHtml(m.panelModel))}
       ${infoRow("Cylinder Model",escapeHtml(m.cylModel))}
       ${infoRow("FM200 Clean Agent Weight",escapeHtml(m.agentWt))}
       ${infoRow("Installation Date",m.installDate?fmtDate(m.installDate):"")}
-    </table>
-    <div class="ksec"><span class="kbad">03</span><h3>Check List Report</h3></div>
+    </table>`:""}
+    <div class="ksec"><span class="kbad">${K()}</span><h3>Check List Report</h3></div>
     <table><thead><tr><th style="width:34px">No.</th><th>Description</th><th style="width:60px">PASS</th><th style="width:60px">FAIL</th></tr></thead>
     <tbody>${chkRows}</tbody></table>
     <div style="margin-top:6px;font-size:11px;font-weight:700;color:${fails?'#C62828':'#2E7D32'}">${fails?fails+" item(s) FAILED — corrective action required":"All 12 items PASSED \u2713"}</div>
-    <div class="ksec"><span class="kbad">04</span><h3>Result of Test</h3></div>
-    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:64px">${rptFilled(m.resultText) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
+    ${rptFilled(m.resultText)?`<div class="ksec"><span class="kbad">${K()}</span><h3>Result of Test</h3></div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`}</div>`:""}
     ${rptFilled(m.notes)?`<div class="ksec"><span class="kbad">＋</span><h3>Notes &amp; Recommendations</h3></div>
     <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8">${textWithTablesHTML(m.notes,{dash:false})}</div>`:""}
     ${cylsBlock()}
     ${_rptPhotoGrid(window._fmPhotos,"Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._fmPlans,"Site Plans"):""}
-    ${sigAny(["fm_eng","fm_rep"])?`<div class="ksec"><span class="kbad">05</span><h3>Report Approval</h3></div>
+    ${sigAny(["fm_eng","fm_rep"])?`<div class="ksec"><span class="kbad">${K()}</span><h3>Report Approval</h3></div>
     ${sigRow([["fm_eng", m.engName||"Eng.", "Technical Engineer", "EJAF Technology"],
               ["fm_rep", m.repName||"Mr.", m.repTitle||"", m.client||""]])}`:""}
     <div style="margin-top:14px;border:1px solid #ddd;border-radius:8px;padding:10px 12px;display:flex;gap:14px;align-items:center">
@@ -1668,7 +1680,8 @@ window.generateSystemReport=async function(){
   if(tpl.multi) devs=devs.slice().sort((a,b)=>subOrder.indexOf(a.sub)-subOrder.indexOf(b.sub));
   const devFail=devs.filter(d=>d.result==="Fail").length;
   const chkFail=blocks.reduce((t,bk)=>t+bk.items.filter((_,i)=>_srChkState(bk.key,i).s==="Fail").length,0);
-  const chkTotal=blocks.reduce((t,bk)=>t+bk.items.length,0);
+  // v342: an item marked N/A was not assessed
+  const chkTotal=blocks.reduce((t,bk)=>t+bk.items.filter((_,i)=>_srChkState(bk.key,i).s!=="N/A").length,0);
   const ifaces=tpl.multi?elvInterfaces(window._srSubs):[];
   const intRows=tpl.multi
     ? ifaces.map(x=>{const st=_srIntState(x.a+">"+x.b), Ax=elvSub(x.a), Bx=elvSub(x.b);
@@ -1690,8 +1703,8 @@ window.generateSystemReport=async function(){
       </div>
       <table style="border-collapse:collapse;font-size:11px">
         ${m.reference?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Reference</td><td style="padding:2px 8px">${escapeHtml(m.reference)}</td></tr>`:""}
-        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${m.date?fmtDate(m.date):"—"}</td></tr>
-        <tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${m.time||"—"}</td></tr>
+        ${m.date?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Date of Report</td><td style="padding:2px 8px">${fmtDate(m.date)}</td></tr>`:""}
+        ${m.time?`<tr><td style="padding:2px 8px;font-weight:700;color:#555">Test Time</td><td style="padding:2px 8px">${escapeHtml(m.time)}</td></tr>`:""}
       </table>
     </div>
     <div class="ksec"><span class="kbad">${K()}</span><h3>Client Information</h3></div>
@@ -1700,7 +1713,7 @@ window.generateSystemReport=async function(){
       ${infoRow("Location",escapeHtml([m.project,m.site].filter(Boolean).join(" — ")))}
       ${infoRow("Representative",escapeHtml(m.representative))}
     </table>
-    ${tpl.fields.length?`<div class="ksec"><span class="kbad">${K()}</span><h3>${tpl.multi?"Integration Platform":"System Information"}</h3></div>
+    ${tpl.fields.some(f=>rptFilled((m.fields||{})[f.k]))?`<div class="ksec"><span class="kbad">${K()}</span><h3>${tpl.multi?"Integration Platform":"System Information"}</h3></div>
     <table style="border-collapse:collapse;width:100%">
       ${tpl.fields.map(f=>infoRow(escapeHtml(f.l),escapeHtml((m.fields||{})[f.k]||""))).join("")}
     </table>`:""}
@@ -1723,7 +1736,7 @@ window.generateSystemReport=async function(){
       <td style="text-align:center;font-size:14px">${d.result==="Pass"?tick:box}</td>
       <td style="text-align:center;font-size:14px">${d.result==="Fail"?tick:box}</td>
       <td style="font-size:10px">${escapeHtml(d.remark||(d.result==="N/A"?"N/A":""))}</td></tr>`).join("")}</tbody></table>
-    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${devFail?"#C62828":"#2E7D32"}">${devFail?`${devFail} device(s) FAILED`:`All ${devs.length} device(s) passed \u2713`}</div>`:""}
+    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${devFail?"#C62828":"#2E7D32"}">${devFail?`${devFail} device(s) FAILED`:(_rptNaLine(devs.map(d=>d.result),"devices")||`All ${devs.length} device(s) passed \u2713`)}</div>`:""}
     ${blocks.map(bk=>{const bFail=bk.items.filter((_,i)=>_srChkState(bk.key,i).s==="Fail").length;
       return `<div class="ksec"><span class="kbad">${K()}</span><h3>${tpl.multi?escapeHtml(bk.name)+" — Check List":"Inspection Check List"}</h3></div>
     ${tpl.multi?`<div style="font-size:9px;color:#555;font-style:italic;margin:-2px 0 6px;line-height:1.5">${escapeHtml(chkGroup(bk.key).standards||"")}</div>`:""}
@@ -1734,7 +1747,7 @@ window.generateSystemReport=async function(){
         <td style="text-align:center;font-size:14px">${st.s==="Pass"?tick:box}</td>
         <td style="text-align:center;font-size:14px">${st.s==="Fail"?tick:box}</td>
         <td style="font-size:10px">${escapeHtml(st.r||(st.s==="N/A"?"N/A":""))}</td></tr>`;}).join("")}</tbody></table>
-    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${bFail?"#C62828":"#2E7D32"}">${bFail?`${bFail} of ${bk.items.length} item(s) FAILED — corrective action required`:`all ${bk.items.length} items PASSED \u2713`}</div>`;}).join("")}
+    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${bFail?"#C62828":"#2E7D32"}">${bFail?`${bFail} of ${bk.items.length} item(s) FAILED — corrective action required`:(_rptNaLine(bk.items.map((_,i)=>_srChkState(bk.key,i).s),"items")||`all ${bk.items.length} items PASSED \u2713`)}</div>`;}).join("")}
     ${tpl.multi?`<div class="ksec"><span class="kbad">${K()}</span><h3>Integration Verification Matrix</h3></div>
     <table><thead><tr><th style="width:32px">No.</th><th style="width:150px">Interface</th><th>Verified function</th><th style="width:48px">PASS</th><th style="width:48px">FAIL</th><th>Remarks</th></tr></thead>
     <tbody>${intRows.length?intRows.map((r,i)=>`<tr>
@@ -1745,19 +1758,19 @@ window.generateSystemReport=async function(){
       <td style="text-align:center;font-size:14px">${r.s==="Fail"?tick:box}</td>
       <td style="font-size:10px">${escapeHtml(r.r||(r.s==="N/A"?"N/A":""))}</td></tr>`).join("")
       :`<tr><td colspan="6" style="text-align:center;font-size:11px">No cross-system interfaces within the reported scope</td></tr>`}</tbody></table>
-    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${intFail?"#C62828":"#2E7D32"}">${intFail?`${intFail} interface(s) FAILED — cause &amp; effect requires correction`:intRows.length?`all ${intRows.length} interfaces verified \u2713`:"Not applicable"}</div>
+    <div style="margin-top:5px;font-size:11px;font-weight:700;color:${intFail?"#C62828":"#2E7D32"}">${intFail?`${intFail} interface(s) FAILED — cause &amp; effect requires correction`:intRows.length?(_rptNaLine(intRows.map(r=>r.s),"interfaces")||`all ${intRows.length} interfaces verified \u2713`):"Not applicable"}</div>
     <div class="ksec"><span class="kbad">${K()}</span><h3>Consolidated Result</h3></div>
     <table style="border-collapse:collapse;width:100%">
       ${infoRow("Sub-systems inspected",String(subsAll.length))}
       ${infoRow("Check items assessed",String(chkTotal))}
       ${infoRow("Items failed",`<span style="font-weight:700;color:${chkFail?"#C62828":"#2E7D32"}">${chkFail}</span>`)}
-      ${infoRow("Devices assessed",String(devs.length))}
+      ${infoRow("Devices assessed",String(devs.filter(d=>d.result!=="N/A").length))}
       ${infoRow("Devices failed",`<span style="font-weight:700;color:${devFail?"#C62828":"#2E7D32"}">${devFail}</span>`)}
-      ${infoRow("Interfaces verified",String(intRows.length))}
+      ${infoRow("Interfaces verified",String(intRows.filter(r=>r.s==="Pass").length))}
       ${infoRow("Interfaces failed",`<span style="font-weight:700;color:${intFail?"#C62828":"#2E7D32"}">${intFail}</span>`)}
     </table>`:""}
-    <div class="ksec"><span class="kbad">${K()}</span><h3>Result of Test</h3></div>
-    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8;min-height:60px">${rptFilled(m.resultText) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`) : "&nbsp;"}</div>
+    ${rptFilled(m.resultText)?`<div class="ksec"><span class="kbad">${K()}</span><h3>Result of Test</h3></div>
+    <div style="border:1px solid #ccc;border-radius:8px;padding:12px;font-size:12px;line-height:1.8">${typeof textWithTablesHTML==="function"?textWithTablesHTML(m.resultText,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(m.resultText.trim())}</div>`}</div>`:""}
     ${_rptPhotoGrid(window._srPhotos,"Photos")}
     ${typeof _rptPlanSheets==="function"?_rptPlanSheets(window._srPlans,"Site Plans"):""}
     ${sigAny(["sr_eng","sr_rep"])?`<div class="ksec"><span class="kbad">${K()}</span><h3>Report Approval</h3></div>
@@ -1787,7 +1800,7 @@ function _hdSlaCell(r){
   return `<strong style="color:${ok?"#2E7D32":"#C62828"}">${ok?"\u2714 met":"\u2716 breached"}</strong>${e.completion.hrs!=null?` \u00b7 ${e.completion.hrs} h`:""}`;
 }
 function _hdRow(l,v){
-  return `<tr><td style="padding:6px 10px;border:1px solid #D6E4F0;background:#F5F8FC;font-weight:700;width:36%">${l}</td>
+  return !rptFilled(v)?"":`<tr><td style="padding:6px 10px;border:1px solid #D6E4F0;background:#F5F8FC;font-weight:700;width:36%">${l}</td>
               <td style="padding:6px 10px;border:1px solid #D6E4F0">${v}</td></tr>`;
 }
 // Every numbered section opens a new page, so the cover and contents keep
@@ -1812,7 +1825,7 @@ function buildHandoverBody(){
   body += `<div style="border:2px solid #03308B;border-radius:10px;padding:22px;margin-bottom:16px;text-align:center">
     <div style="font-size:11px;letter-spacing:3px;color:#6B7B8F;font-weight:700">PROJECT HANDOVER DOSSIER</div>
     <div style="font-size:22px;font-weight:700;color:#03308B;margin:10px 0 4px">${_hdDash(D.pname)}</div>
-    <div style="font-size:13px;color:#1B2A44">${_hdDash(D.proj&&D.proj.client)}</div>
+    ${D.client?`<div style="font-size:13px;color:#1B2A44">${_hdEsc(D.client)}</div>`:""}
     <div style="margin-top:14px;font-size:11px;color:#6B7B8F;line-height:1.9">
       Period covered: <strong style="color:#1B2A44">${escapeHtml(period)}</strong><br>
       ${m.contractRef?`Contract reference: <strong style="color:#1B2A44">${_hdEsc(m.contractRef)}</strong><br>`:""}
@@ -1835,7 +1848,7 @@ function buildHandoverBody(){
     const s=S("particulars");
     const pct = D.est ? Math.round(D.hours/D.est*100) : null;
     body += _hdHead(s.no,s.title) + `<table style="border-collapse:collapse;width:100%">
-      ${_hdRow("Client",           _hdDash(D.proj&&D.proj.client))}
+      ${_hdRow("Client",           _hdDash(D.client))}
       ${_hdRow("Project",          _hdDash(D.pname))}
       ${_hdRow("Department",       _hdDash(D.proj&&D.proj.dept))}
       ${_hdRow("Current status",   _hdDash(D.proj&&D.proj.status))}
@@ -1923,7 +1936,7 @@ function buildHandoverBody(){
           return `<tr>
             <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
             <td style="padding:6px 9px;border:1px solid #D6E4F0"><strong>${_hdDash(p.title)}</strong></td>
-            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(p.system)}</td>
+            <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(typeof _pmSysOf==="function"?_pmSysOf(p):p.system)}</td>
             <td style="padding:6px 9px;border:1px solid #D6E4F0">${p.freqDays?escapeHtml(p.freqDays+" days"):"\u2014"}</td>
             <td style="padding:6px 9px;border:1px solid #D6E4F0">${p.lastDone?escapeHtml(fmtDate(p.lastDone)):"\u2014"}</td>
             <td style="padding:6px 9px;border:1px solid #D6E4F0">${due?escapeHtml(fmtDate(due)):"\u2014"}</td>
@@ -1938,7 +1951,7 @@ function buildHandoverBody(){
     body += _hdHead(s.no,s.title);
     if(!D.incidents.length){ body += _hdEmpty("incidents"); }
     else {
-      const open=D.incidents.filter(i=>String(i.status||"").toLowerCase()!=="closed").length;
+      const open=D.incidents.filter(i=>!["resolved","closed"].includes(String(i.status||"Open").toLowerCase())).length;   // v342: a resolved incident is not open, as on the dashboard
       body += `<table style="border-collapse:collapse;width:100%">
         <thead><tr>
           <th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">#</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">Date</th><th style="padding:6px 9px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:left">System</th>
@@ -1951,7 +1964,7 @@ function buildHandoverBody(){
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(x.title)}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(x.severity)}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(x.status)}</td></tr>`).join("")}</tbody></table>
-      <div style="margin-top:6px;font-size:11px;font-weight:700;color:${open?"#C62828":"#2E7D32"}">${open?`${open} incident(s) remain open at the date of this dossier.`:"All recorded incidents are closed."}</div>`;
+      <div style="margin-top:6px;font-size:11px;font-weight:700;color:${open?"#C62828":"#2E7D32"}">${open?`${open} incident(s) remain open at the date of this dossier.`:"All recorded incidents are resolved or closed."}</div>`;
     }
   }
 
@@ -2006,7 +2019,7 @@ function buildHandoverBody(){
         </tr></thead>
         <tbody>${D.requests.map((r,i)=>`<tr>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${String(i+1).padStart(2,"0")}</td>
-          <td style="padding:6px 9px;border:1px solid #D6E4F0">${r.createdAt?escapeHtml(fmtDate(String(r.createdAt).slice(0,10))):"\u2014"}</td>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0">${r.createdAt?escapeHtml(fmtDate(tsDay(r.createdAt))):"\u2014"}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(r.title)}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(r.status)}</td>${D.requests.some(x=>_hdSlaCell(x))?`<td style="padding:6px 9px;border:1px solid #D6E4F0;white-space:nowrap">${_hdSlaCell(r)||"\u2014"}</td>`:""}</tr>`).join("")}</tbody></table>`;
     }
@@ -2029,7 +2042,7 @@ function buildHandoverBody(){
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(d.deviceName)}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${_hdDash(d.serialNumber)}</td>
           <td style="padding:6px 9px;border:1px solid #D6E4F0">${escapeHtml(fmtDate(d.warrantyEnd))}</td>
-          <td style="padding:6px 9px;border:1px solid #D6E4F0";color:${d.expired?"#C62828":"#2E7D32"};font-weight:700">${d.expired?"Expired":"In warranty"}</td></tr>`).join("")}</tbody></table>
+          <td style="padding:6px 9px;border:1px solid #D6E4F0;color:${d.expired?"#C62828":"#2E7D32"};font-weight:700">${d.expired?"Expired":"In warranty"}</td></tr>`).join("")}</tbody></table>
       <div style="margin-top:6px;font-size:11px;font-weight:700;color:${exp?"#C62828":"#2E7D32"}">${exp?`${exp} device(s) are outside warranty at the date of this dossier.`:"All listed devices remain within warranty."}</div>`;
     }
   }
@@ -2060,7 +2073,7 @@ function buildHandoverBody(){
           <td style="${TD9};font-weight:700;color:#03308B">${_hdDash(r.refNo)}</td>
           <td style="${TD9}">${escapeHtml((window.REF_TYPE_LABEL&&window.REF_TYPE_LABEL[r.prefix])||r.reportType||"\u2014")}</td>
           <td style="${TD9};font-size:10px">${_hdDash(r.period)}</td>
-          <td style="${TD9}">${r.at?escapeHtml(fmtDate(String(r.at).slice(0,10))):"\u2014"}</td>
+          <td style="${TD9}">${r.at?escapeHtml(fmtDate(tsDay(r.at))):"\u2014"}</td>
           <td style="${TD9};font-size:10px">${_hdDash(r.exportedByName||r.exportedBy)}</td>
         </tr>`).join("")}</tbody></table>`;
     }
@@ -2074,7 +2087,7 @@ function buildHandoverBody(){
     This dossier was compiled from the live operational record on the date of issue shown in the document header.
   </p>
   ${sigRow([["hd_eng", m.engName, m.engTitle, "EJAF Technology"],
-            ["hd_rep", m.repName, m.repTitle, m.repOrg || (D.proj&&D.proj.client) || ""]])}`;
+            ["hd_rep", m.repName, m.repTitle, m.repOrg || D.client || ""]])}`;
 
   return {D, secs, body};
 }
@@ -2084,8 +2097,8 @@ window.generateHandoverDossier = async function(){
   if(!window._hd.project) return toast("\u26a0 Pick the project first");
   const {D, secs, body} = buildHandoverBody();
   if(!secs.length) return toast("\u26a0 Every section is unticked \u2014 nothing to print");
-  const period = (D.from||D.to) ? `${D.from||"start"} \u2192 ${D.to||"date"}` : "Full history";
-  await openReportPDF("HANDOVER_DOSSIER", `${D.pname} \u2014 ${period}`, body, {project:D.pname, client:(D.proj&&D.proj.client)||""});
+  const period = (D.from||D.to) ? `${D.from?fmtDate(D.from):"start"} \u2192 ${D.to?fmtDate(D.to):"date"}` : "Full history";
+  await openReportPDF("HANDOVER_DOSSIER", `${D.pname} \u2014 ${period}`, body, {project:D.pname, client:D.client||""});
   toast("Handover dossier ready!");
 };
 
@@ -2105,8 +2118,12 @@ window.generateProgressReport = async function(kind){
   // Self-hiding: a label with nothing beside it used to print an empty ruled
   // strip, which reads to a client as a question the engineer failed to answer.
   const infoRow=(l,v)=> rptFilled(v) ? `<tr><td style="border:1px solid #ccc;background:#F0F4FA;padding:6px 10px;font-weight:700;font-size:11px;width:42%">${l}</td><td style="border:1px solid #ccc;padding:6px 10px;font-size:12px">${v}</td></tr>` : "";
-  const block=(t)=>`<div style="border:1px solid #ccc;border-radius:8px;padding:11px;font-size:12px;line-height:1.8;min-height:44px">${rptFilled(t) ? (typeof textWithTablesHTML==="function"?textWithTablesHTML(t,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(String(t).trim())}</div>`) : "&nbsp;"}</div>`;
+  const block=(t)=>`<div style="border:1px solid #ccc;border-radius:8px;padding:11px;font-size:12px;line-height:1.8">${typeof textWithTablesHTML==="function"?textWithTablesHTML(t,{dash:false}):`<div style="white-space:pre-wrap">${escapeHtml(String(t).trim())}</div>`}</div>`;
   let n=0; const K=()=>String(++n).padStart(2,"0");
+  // v342: a part nobody wrote is left out; it printed its heading over an empty box
+  const part=(title,t)=>rptFilled(t)?`<div class="ksec"><span class="kbad">${K()}</span><h3>${title}</h3></div>
+    ${block(t)}`:"";
+  const has=v=>v!=null&&String(v).trim()!=="", hasP=has(m.plannedPct), hasA=has(m.actualPct);
 
   const bodyHTML=`${_fmPrintBar}
     <div style="border:1.5px solid #1B3A6B;border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -2132,8 +2149,7 @@ window.generateProgressReport = async function(kind){
       ${m.representative?infoRow("Client representative",escapeHtml(m.representative)):""}
     </table>
 
-    <div class="ksec"><span class="kbad">${K()}</span><h3>Scope of Work</h3></div>
-    ${block(m.scope)}
+    ${part("Scope of Work",m.scope)}
 
     ${!daily?`<div class="ksec"><span class="kbad">${K()}</span><h3>Status &amp; Progress</h3></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:stretch;margin-bottom:10px">
@@ -2142,13 +2158,13 @@ window.generateProgressReport = async function(kind){
         <div style="font-family:'DM Serif Display',serif;font-size:18px;color:${rag[1]}">${escapeHtml(m.rag)}</div>
         <div style="font-size:10px;color:#666">${rag[2]}</div>
       </div>
-      ${(m.plannedPct!==""||m.actualPct!=="")?`
+      ${(hasP||hasA)?`
       <div style="flex:2;min-width:200px;border:1px solid #ccc;border-radius:8px;padding:10px">
-        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>PLANNED</span><span>${m.plannedPct||0}%</span></div>
-        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 8px"><div style="height:100%;width:${Math.min(100,Number(m.plannedPct)||0)}%;background:#8FA8CC;border-radius:4px"></div></div>
-        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>ACTUAL</span><span>${m.actualPct||0}%</span></div>
-        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 6px"><div style="height:100%;width:${Math.min(100,Number(m.actualPct)||0)}%;background:linear-gradient(90deg,#C9A84C,#E9CC7A);border-radius:4px"></div></div>
-        <div style="font-size:10px;font-weight:700;color:${(Number(m.actualPct)-Number(m.plannedPct))>=0?"#2E7D32":"#C62828"}">Variance: ${(Number(m.actualPct)-Number(m.plannedPct))>=0?"+":""}${(Number(m.actualPct)||0)-(Number(m.plannedPct)||0)}%</div>
+        ${hasP?`<div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>PLANNED</span><span>${m.plannedPct||0}%</span></div>
+        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 8px"><div style="height:100%;width:${Math.min(100,Number(m.plannedPct)||0)}%;background:#8FA8CC;border-radius:4px"></div></div>`:""}
+        ${hasA?`<div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>ACTUAL</span><span>${m.actualPct||0}%</span></div>
+        <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 6px"><div style="height:100%;width:${Math.min(100,Number(m.actualPct)||0)}%;background:linear-gradient(90deg,#C9A84C,#E9CC7A);border-radius:4px"></div></div>`:""}
+        ${hasP&&hasA?`<div style="font-size:10px;font-weight:700;color:${(Number(m.actualPct)-Number(m.plannedPct))>=0?"#2E7D32":"#C62828"}">Variance: ${(Number(m.actualPct)-Number(m.plannedPct))>=0?"+":""}${(Number(m.actualPct)||0)-(Number(m.plannedPct)||0)}%</div>`:""}
       </div>`:""}
     </div>`:""}
     ${rptFilled(m.summary)?`<div class="ksec"><span class="kbad">${K()}</span><h3>Executive Summary</h3></div>
@@ -2173,11 +2189,9 @@ window.generateProgressReport = async function(kind){
       <tr><td colspan="3" style="text-align:right;font-weight:700">Total man-hours</td><td style="text-align:right;font-weight:700">${fmtHM(manH)}</td></tr>
     </tbody></table>`:""}
 
-    <div class="ksec"><span class="kbad">${K()}</span><h3>Issues, Delays &amp; Risks</h3></div>
-    ${block(m.issues)}
+    ${part("Issues, Delays &amp; Risks",m.issues)}
 
-    <div class="ksec"><span class="kbad">${K()}</span><h3>${daily?"Plan for Tomorrow":"Plan for Next Week"}</h3></div>
-    ${block(m.nextPlan)}
+    ${part(daily?"Plan for Tomorrow":"Plan for Next Week",m.nextPlan)}
 
     ${rptFilled(m.hse)?`<div class="ksec"><span class="kbad">${K()}</span><h3>HSE / Safety</h3></div>${block(m.hse)}`:""}
     ${_rptPhotoGrid(window._prPhotos,"Site Photos")}

@@ -161,6 +161,7 @@ function _trgStyles(xml){
       r:_trgRunProps(_trgKid(s, "w:rPr")),
       jc:jc ? _trgAttr(jc, "w:val") : null,
       num:pPr ? _trgKid(pPr, "w:numPr") : null,
+      bidi:pPr ? _trgKid(pPr, "w:bidi") : null,
     };
   });
   const dd = _trgDesc(root, "w:rPrDefault")[0];
@@ -177,6 +178,7 @@ function _trgStyles(xml){
       return p;
     },
     jcFor(pStyle){ let jc = null; chain(pStyle).forEach(s => { if(s.jc) jc = s.jc; }); return jc; },
+    bidiFor(pStyle){ let b = null; chain(pStyle).forEach(s => { if(s.bidi) b = s.bidi; }); return !!_trgOn(b); },
     numFor(pStyle){ let n = null; chain(pStyle).forEach(s => { if(s.num) n = s.num; }); return n; },
     headingLevel(pStyle){
       for(const s of chain(pStyle).reverse()){
@@ -203,7 +205,7 @@ function trgDocxHtml(parts){
   const num = (typeof _docxNumbering === "function") ? _docxNumbering(parts.numbering || "") : {fmt:()=>null};
   const media = parts.media || {};
   const out = [];
-  let blankRun = 0;
+  let blankRun = 0, rtlTable = false;
 
   const mediaFor = rid => {
     const r = rel[rid]; if(!r || r.external) return null;
@@ -324,7 +326,12 @@ function trgDocxHtml(parts){
     let content = inline(p, ps, fld);
     const jcEl = pPr ? _trgKid(pPr, "w:jc") : null;
     const jc = (jcEl && _trgAttr(jcEl, "w:val")) || st.jcFor(ps);
-    const align = jc === "center" ? "center" : (jc === "right" || jc === "end") ? "right" : jc === "both" ? "justify" : "";
+    // v342: an Arabic or Kurdish paragraph (Word marks it "bidi") reads from the
+    // right. It was set left to right: aligned left, its full stop and brackets on
+    // the wrong side. In such a paragraph Word's "right" means the far, left edge.
+    const bdEl = pPr ? _trgKid(pPr, "w:bidi") : null, rtl = bdEl ? !!_trgOn(bdEl) : st.bidiFor(ps);
+    const align = jc === "center" ? "center" : jc === "both" ? "justify"
+      : rtl ? ((jc === "right" || jc === "end") ? "left" : "right") : (jc === "right" || jc === "end") ? "right" : rtlTable ? "left" : "";
     const level = ps ? st.headingLevel(ps) : 0;
     // numbering: direct first, then from the paragraph style
     let numPr = pPr ? _trgKid(pPr, "w:numPr") : null;
@@ -346,12 +353,12 @@ function trgDocxHtml(parts){
       html = blankRun++ ? "" : `<div style="height:.55em"></div>`;
     } else {
       blankRun = 0;
-      const al = align ? `text-align:${align};` : "";
+      const al = (rtl ? "direction:rtl;" : rtlTable ? "direction:ltr;" : "") + (align ? `text-align:${align};` : "");
       if(level){
         const sz = ({1:15, 2:13.5, 3:12.5, 4:11.5, 5:11, 6:11})[level] || 12;
         html = `<div style="${al}font-weight:800;font-size:${sz}pt;color:#1B3A6B;margin:${level<=2?12:9}px 0 5px;line-height:1.35">${marker ? _trgEsc(marker) + " " : ""}${content}</div>`;
       } else if(marker){
-        html = `<div style="${al}display:flex;gap:6px;margin:2px 0 2px ${14 + indent * 18}px;line-height:1.6"><span style="flex:0 0 auto;min-width:1.2em">${_trgEsc(marker)}</span><span style="flex:1">${content}</span></div>`;
+        html = `<div style="${al}display:flex;gap:6px;margin:${rtl ? `2px ${14 + indent * 18}px 2px 0` : `2px 0 2px ${14 + indent * 18}px`};line-height:1.6"><span style="flex:0 0 auto;min-width:1.2em">${_trgEsc(marker)}</span><span style="flex:1">${content}</span></div>`;
       } else {
         html = `<div style="${al}margin:0 0 5px;line-height:1.6">${content}</div>`;
       }
@@ -406,8 +413,13 @@ function trgDocxHtml(parts){
       return `<td${c.span > 1 ? ` colspan="${c.span}"` : ""}${c.rowspan > 1 ? ` rowspan="${c.rowspan}"` : ""} style="${css}">${inner}</td>`;
     }).join("")}</tr>`;
     const head = rows.filter(r => r.header), bodyRows = rows.filter(r => !r.header);
-    return `<table style="width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:10.5pt;table-layout:fixed">${colgroup}${
-      head.length ? `<thead>${head.map(rowHtml).join("")}</thead>` : ""}<tbody>${bodyRows.map(rowHtml).join("")}</tbody></table>`;
+    const wasRtl = rtlTable, bv = tblPr ? _trgKid(tblPr, "w:bidiVisual") : null;     // v342: its columns run from the right
+    rtlTable = !!(bv && _trgOn(bv));
+    const html = _tableHtml();
+    rtlTable = wasRtl;
+    return html;
+    function _tableHtml(){ return `<table style="${rtlTable ? "direction:rtl;" : wasRtl ? "direction:ltr;" : ""}width:100%;border-collapse:collapse;margin:6px 0 10px;font-size:10.5pt;table-layout:fixed">${colgroup}${
+      head.length ? `<thead>${head.map(rowHtml).join("")}</thead>` : ""}<tbody>${bodyRows.map(rowHtml).join("")}</tbody></table>`; }
   }
 
   function blocks(container){
@@ -547,7 +559,10 @@ const TRG_XL_MAX_ROWS = 400, TRG_XL_MAX_COLS = 30;
 function trgXlsxHtml(parts){
   const theme = _trgTheme(parts.theme || "");
   // shared strings (rich text keeps its words; its formatting is not carried)
-  const sst = _trgKids(_trgXml(parts.sharedStrings || "").c[0] || {c:[]}, "si")
+  // v342: Excel and LibreOffice put a line break after the XML declaration, so the
+  // first thing in the part is that break, not the table: every text cell of a
+  // real workbook came out empty and only its numbers were shown.
+  const sst = _trgKids(_trgDesc(_trgXml(parts.sharedStrings || ""), "sst")[0], "si")
     .map(si => _trgDesc(si, "t").map(_trgText).join(""));
   // styles
   const sroot = _trgXml(parts.styles || "");
@@ -596,6 +611,8 @@ function trgXlsxHtml(parts){
         const w = Number(_trgAttr(c, "width")); if(w > 0) colW[k] = Math.round(w * 7 + 5);
       }
     });
+    // v342: an Arabic or Kurdish sheet runs from right to left, as it does in Excel
+    const rtlSheet = _trgDesc(ws, "sheetView").some(v => /^(1|true)$/.test(_trgAttr(v, "rightToLeft") || ""));
     const cells = {}; const hiddenRows = new Set();
     let maxR = -1, maxC = -1;
     _trgDesc(ws, "row").forEach(row => {
@@ -644,7 +661,7 @@ function trgXlsxHtml(parts){
         const css = ["border:1px solid " + (borders[xf.border] ? "#7F7F7F" : "#D9D9D9"), "padding:3px 6px",
           fill ? "background:" + fill : "", font.b ? "font-weight:700" : "", font.i ? "font-style:italic" : "",
           font.u ? "text-decoration:underline" : "", font.color && font.color !== "#000000" ? "color:" + font.color : "",
-          "text-align:" + (xf.h === "center" || xf.h === "centerContinuous" ? "center" : xf.h === "right" ? "right" : xf.h === "left" ? "left" : (cell && cell.num ? "right" : "left")),
+          "text-align:" + (xf.h === "center" || xf.h === "centerContinuous" ? "center" : xf.h === "right" ? "right" : xf.h === "left" ? "left" : (cell && cell.num) ? (rtlSheet ? "left" : "right") : (rtlSheet ? "right" : "left")),
           "vertical-align:" + (xf.v === "center" ? "middle" : xf.v === "top" ? "top" : "bottom"),
           xf.wrap ? "white-space:pre-wrap" : "white-space:nowrap"].filter(Boolean).join(";");
         tr += `<td${mg && mg.cs > 1 ? ` colspan="${Math.min(mg.cs, C - c)}"` : ""}${mg && mg.rs > 1 ? ` rowspan="${mg.rs}"` : ""} style="${css}">${cell ? _trgEsc(cell.val) : ""}</td>`;
@@ -655,7 +672,7 @@ function trgXlsxHtml(parts){
     const truncated = maxR + 1 > TRG_XL_MAX_ROWS || maxC + 1 > TRG_XL_MAX_COLS;
     result.push({
       name:sh.name, rows:R, cols:colsShown.length, truncated,
-      html:`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:9.5pt;margin:4px 0 8px">${colgroup}<tbody>${body}</tbody></table></div>` +
+      html:`<div style="overflow-x:auto"><table style="${rtlSheet ? "direction:rtl;" : ""}border-collapse:collapse;font-size:9.5pt;margin:4px 0 8px">${colgroup}<tbody>${body}</tbody></table></div>` +
            (truncated ? `<div style="font-size:9pt;color:#E65100">Showing the first ${TRG_XL_MAX_ROWS} rows and ${TRG_XL_MAX_COLS} columns of this sheet.</div>` : ""),
     });
   }
@@ -694,7 +711,9 @@ function _trgSanitize(html){
     if(m[1] === "/") return `</${tag}>`;
     const keep = [];
     String(attrs).replace(/([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*("([^"]*)"|'([^']*)')/g, (mm, name, _q, v1, v2) => {
-      name = name.toLowerCase(); const v = v1 != null ? v1 : v2;
+      // v342: a value written in '…' can hold a ", which closed the rebuilt "…" early
+      // and let what followed it in as an attribute of its own (onmouseover="…").
+      name = name.toLowerCase(); const v = String(v1 != null ? v1 : v2).replace(/"/g, "&quot;");
       if(name === "style"){ if(!/expression\s*\(|url\s*\(|javascript:/i.test(v)) keep.push(`style="${v}"`); }
       else if(name === "colspan" || name === "rowspan"){ if(/^\d{1,3}$/.test(v)) keep.push(`${name}="${v}"`); }
       else if(name === "src" && tag === "img"){ if(/^data:image\/(png|jpe?g|gif|webp|bmp|svg\+xml);base64,[A-Za-z0-9+/=\s]*$/i.test(v)) keep.push(`src="${v}"`); }
@@ -703,7 +722,7 @@ function _trgSanitize(html){
       return "";
     });
     return `<${tag}${keep.length ? " " + keep.join(" ") : ""}>`;
-  });
+  }).replace(/<[^>]*$/, "");          // v342: a tag left open at the end would swallow what the screen writes after it
 }
 
 // ─── Import: files → sections ──────────────────────────────────────────────
@@ -1060,61 +1079,122 @@ async function _trgAssetIds(reportId){
   const out = []; snap.forEach(d => out.push({id:d.id, ...d.data()}));
   return out;
 }
+// v342: a page goes without a copy in the Recycle Bin. Every save of a guide used
+// to put all its old pages there (a 40-page guide, 40 pictures each time), and
+// every admin's phone downloaded them.
+async function _trgDropPage(pageId){
+  const fb = window.__fb;
+  try{ await _ackWrite(fb.deleteDoc(fb.doc(fb.db, "reportAssets", pageId))); return true; }catch(e){ return false; }
+}
 async function _trgDeleteAssets(reportId){
   let list = [];
   try{ list = await _trgAssetIds(reportId); }catch(e){ return false; }
-  for(const a of list) await fbDelete("reportAssets", a.id);
+  for(const a of list) await _trgDropPage(a.id);
   return true;
+}
+// v342: what a record leaves in a store of its own goes when the record leaves the
+// Recycle Bin for good: the pages of a guide, the attachments of a QHSE record.
+// Until then they stay, so restoring the record brings them back with it.
+async function trashFilesPurge(t){
+  const fb = window.__fb, d = t && t.data;
+  if(!fb || !fb.db || !d) return;
+  const trg = t.origCol === "savedReports" && d.kind === "trg", files = t.origCol === "qhse" ? (d.files || []) : [];
+  if(!trg && !files.length) return;
+  try{
+    if((state.trash || []).some(x => x.id !== t.id && x.origCol === t.origCol && x.origId === t.origId)) return;   // another copy still needs them
+    const cur = await fb.getDoc(fb.doc(fb.db, t.origCol, t.origId));
+    if(cur.exists()) return;                                                   // restored meanwhile
+    if(trg) return void await _trgDeleteAssets(t.origId);
+    for(const f of files) for(let i = 0; i < Math.max(1, Number(f.parts) || 1); i++){
+      try{ await _ackWrite(fb.deleteDoc(fb.doc(fb.db, "qhseFiles", f.fid + "_" + i))); }catch(e){}
+    }
+  }catch(e){ console.warn("purge files:", e); }
 }
 window.trgSave = async function(){
   const m = window._trg, S = m.sections || [];
   if(!String(m.title || "").trim()) return toast("\u26A0 Give the guide a title before saving");
   const fb = window.__fb;
   if(!fb || !fb.db) return toast("\u26A0 Saving needs the database \u2014 sign in and try again");
-  const id = window._srEditId || ("trg_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  // v342: only a saved GUIDE is updated. With another kind of saved report still
+  // open in its own form, the guide took that report's place in the database.
+  const open = (state.savedReports || []).find(r => r.id === window._srEditId && r.kind === "trg");
+  const id = open ? open.id : ("trg_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const total = S.reduce((a, s) => a + (s.kind === "pdf" ? (s.pages || []).length : _trgChunks(s.html).length), 0);
+  // v342: the new pages are written beside the old ones, the guide is then pointed
+  // at them, and only after that do the old ones go. They used to go first, and a
+  // refused write was not noticed: a line that dropped half way left the saved
+  // guide without its pages, and the form was cleared with "saved ✓".
+  const gen = Date.now().toString(36), written = [];
+  const put = async rec => { if(!await fbSave("reportAssets", rec)) throw new Error("a page could not be written"); written.push(rec.id); };
   let done = 0;
   try{
-    // Replacing a saved guide: its old pages go first, or a page removed in
-    // this edit would reappear the next time it is opened.
-    if(window._srEditId) await _trgDeleteAssets(id);
     const index = [];
     for(const s of S){
-      const entry = {sid:s.sid, kind:s.kind, title:s.title || "", note:s.note || "", file:s.file || {}, parts:0};
+      const entry = {sid:s.sid, kind:s.kind, title:s.title || "", note:s.note || "", file:s.file || {}, parts:0, gen};
       if(s.kind === "pdf"){
         for(let pi = 0; pi < (s.pages || []).length; pi++){
           const pg = s.pages[pi];
           let data = pg.data;
-          if(data.length > 900000 && typeof _srShrink === "function") data = (await _srShrink(data, 1400, 0.72)) || data;
-          await fbSave("reportAssets", {id:`${id}__${s.sid}__p${pi}`, reportId:id, sid:s.sid, type:"page", seq:pi,
-                                        data, w:pg.w || 0, h:pg.h || 0, page:pg.page || pi + 1});
+          for(const [w, q] of [[1400, 0.72], [1200, 0.6], [1000, 0.5]]){
+            if(data.length <= 900000 || typeof _srShrink !== "function") break;
+            data = (await _srShrink(pg.data, w, q)) || data;
+          }
+          await put({id:`${id}__${gen}_${s.sid}__p${pi}`, reportId:id, gen, sid:s.sid, type:"page", seq:pi,
+                     data, w:pg.w || 0, h:pg.h || 0, page:pg.page || pi + 1});
           entry.parts++; done++; toast(`Saving\u2026 ${done} of ${total}`);
         }
       } else {
         const chunks = _trgChunks(s.html);
         for(let ci = 0; ci < chunks.length; ci++){
-          await fbSave("reportAssets", {id:`${id}__${s.sid}__h${ci}`, reportId:id, sid:s.sid, type:"html", seq:ci, data:chunks[ci]});
+          await put({id:`${id}__${gen}_${s.sid}__h${ci}`, reportId:id, gen, sid:s.sid, type:"html", seq:ci, data:chunks[ci]});
           entry.parts++; done++; toast(`Saving\u2026 ${done} of ${total}`);
         }
       }
       index.push(entry);
     }
     const meta = {...m}; delete meta.sections;
-    await fbSave("savedReports", {id, kind:"trg", kindLabel:"Technical Reference Guide",
+    // v342: the signatures are kept with the guide they were given for
+    const signs = (typeof window._srSigsTake === "function") ? window._srSigsTake("trg") : _trgSigsTake();
+    if(!await fbSave("savedReports", {id, kind:"trg", kindLabel:"Technical Reference Guide",
       title:[m.title, m.revision].filter(Boolean).join(" \u2014 "), state:{_trg:meta}, trgIndex:index,
-      photos:[], plans:[], photosDropped:0,
+      photos:[], plans:[], photosDropped:0, signs,
       savedBy:(state.profile && (state.profile.employeeName || state.profile.email)) || "",
-      savedAt:new Date().toISOString(), date:m.date || todayStr()});
+      savedAt:new Date().toISOString(), date:m.date || todayStr()})) throw new Error("the guide could not be written");
   }catch(e){
-    return toast("\u26A0 Save did not finish \u2014 " + (e && e.message || "check the connection") + ". Nothing already saved was lost.");
+    for(const pid of written) await _trgDropPage(pid);
+    return toast("\u26A0 Not saved \u2014 " + (e && e.message || "check the connection") + "." + (open ? " The saved copy is unchanged;" : "") + " your guide is still here, try again.");
   }
-  window._srEditId = null;
+  const local = window._lastWriteLocalOnly;
+  if(open){
+    const was = new Set((open.trgIndex || []).map(ix => ix.gen || ""));
+    try{ for(const a of await _trgAssetIds(id)) if(was.has(a.gen || "")) await _trgDropPage(a.id); }catch(e){ console.warn("old pages:", e); }
+  }
+  if(open) window._srEditId = null;
   if(typeof srClearDirty === "function") srClearDirty();
   srNewReport("trg");
   window._trg.sections = [];
+  _trgSigsSet({});
   render();
-  toast(`Reference guide saved \u2713 \u2014 ${S.length} section${S.length === 1 ? "" : "s"}`);
+  window._lastWriteLocalOnly = local;
+  saveToast(`Reference guide saved \u2713 \u2014 ${S.length} section${S.length === 1 ? "" : "s"}`);
 };
+// The pads of this form: one guide's signatures never stay for the next. Kept as
+// signs:{pad:{img, at}}, the way every saved report keeps them.
+const TRG_SIGS = ["trg_prep", "trg_appr"];
+const _trgSigOK = x => !!x && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(x.img || "");
+function _trgSigsTake(){
+  const out = {};
+  TRG_SIGS.forEach(k => { const x = {img:(window._sigStore || {})[k] || "", at:todayStr()}; if(_trgSigOK(x)) out[k] = x; });
+  return out;
+}
+function _trgSigsSet(signs){
+  const ok = {}; TRG_SIGS.forEach(k => { if(_trgSigOK((signs || {})[k])) ok[k] = signs[k]; });
+  if(typeof window._srSigsPut === "function") return window._srSigsPut("trg", ok);
+  TRG_SIGS.forEach(k => {
+    if(ok[k]) window._sigStore[k] = ok[k].img; else delete window._sigStore[k];
+    if(window._sigOpen) delete window._sigOpen[k];
+  });
+}
 window.trgOpen = async function(r){
   const fb = window.__fb;
   if(!fb || !fb.db) return toast("\u26A0 Opening a guide needs the database");
@@ -1123,7 +1203,7 @@ window.trgOpen = async function(r){
   try{ assets = await _trgAssetIds(r.id); }
   catch(e){ return toast("\u26A0 Could not load this guide's pages \u2014 connect and try again"); }
   const sections = (r.trgIndex || []).map(ix => {
-    const mine = assets.filter(a => a.sid === ix.sid).sort((a, b) => a.seq - b.seq);
+    const mine = assets.filter(a => a.sid === ix.sid && (a.gen || "") === (ix.gen || "")).sort((a, b) => a.seq - b.seq);
     const s = {sid:ix.sid, kind:ix.kind, title:ix.title, note:ix.note, file:ix.file || {}};
     if(ix.kind === "pdf") s.pages = mine.filter(a => a.type === "page").map(a => ({data:a.data, w:a.w, h:a.h, page:a.page}));
     else s.html = mine.filter(a => a.type === "html").map(a => a.data).join("");
@@ -1136,6 +1216,7 @@ window.trgOpen = async function(r){
     project:"", projectOther:false, site:"", siteOther:false, preparedBy:"", preparedByOther:false,
     approvedBy:"", approvedByOther:false, scope:""}, (r.state && r.state._trg) || {}, {sections});
   window._srEditId = r.id;
+  _trgSigsSet(r.signs);
   if(typeof srClearDirty === "function") srClearDirty();
   render();
   try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){}
@@ -1144,4 +1225,4 @@ window.trgOpen = async function(r){
 };
 
 Object.assign(window, {_trgSanitize, _trgUnzip, _trgImportDocx, _trgImportXlsx, _trgImportPdf, _trgRenderPages,
-  _trgAddSection, renderTechRefGuide, _trgChunks, _trgAssetIds, _trgDeleteAssets});
+  _trgAddSection, renderTechRefGuide, _trgChunks, _trgAssetIds, _trgDeleteAssets, trashFilesPurge});

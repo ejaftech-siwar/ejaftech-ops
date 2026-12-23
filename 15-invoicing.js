@@ -47,8 +47,36 @@ function invDueDate(v){
   d.setUTCDate(d.getUTCDate()+Math.max(0, num(v.termDays)));
   return d.toISOString().slice(0,10);
 }
-function daysPastDue(v){
-  const due=invDueDate(v);
+// v342: what is still to be collected, each part with its own due date. Released
+// retention is due from the day it is released \u2014 the release says it "joins the
+// ageing from today" \u2014 but it used to appear at once as months overdue, counted
+// from the invoice's own due date. Receipts pay the invoice first, then it.
+function invOpenParts(v){
+  const t=invTotals(v), due=invDueDate(v), out=[];
+  if(t.outstanding<=0) return out;
+  const ret = t.retentionReleased ? Math.min(t.outstanding, t.retention) : 0, main = +(t.outstanding-ret).toFixed(2);
+  const rel = String(v.retentionReleasedDate||"");
+  if(main>0.005) out.push({amt:main, due});
+  if(ret>0.005)  out.push({amt:+ret.toFixed(2), due:rel>due?rel:due});
+  return out;
+}
+// The date the oldest unpaid part falls due (the invoice's own when all is paid).
+function invDueNow(v){
+  const p=invOpenParts(v);
+  return p.length ? p.map(x=>x.due).sort()[0] : invDueDate(v);
+}
+// v342: the open amount of several invoices in one currency, each at its own
+// rate. The reminders added dollars to dinars: $1,000 overdue read "1,000 IQD".
+function invOpenSum(list, targetCur, field){
+  const cur = CUR_CODES.includes(targetCur) ? targetCur : curBase();
+  return (list||[]).reduce((s,v)=>{
+    const from = CUR_CODES.includes(v.currency)?v.currency:curBase(), a=invTotals(v)[field||"outstanding"];
+    if(from===cur) return s+a;
+    const r=num(v.rate); return r ? s+num(curConvert(a, from, cur, r)) : s;
+  },0);
+}
+function daysPastDue(v, dueDate){
+  const due=dueDate===undefined ? invDueNow(v) : dueDate;
   if(!due) return 0;
   const a=new Date(due+"T00:00:00Z"), b=new Date(_invToday()+"T00:00:00Z");
   return Math.round((b-a)/86400000);
@@ -125,16 +153,17 @@ function invAgeing(projectName, targetCur){
       if(rc!==null) retentionHeld+=rc;
     }
     if(t.outstanding<=0) return;
-    const amt=conv(t.outstanding);
-    if(amt===null){ unconverted++; return; }
-    const d=daysPastDue(v);
-    const b=AGE_BUCKETS.find(x=>d>=x.lo && d<=x.hi) || AGE_BUCKETS[0];
-    out[b.k].amount+=amt; out[b.k].count++;
-    total+=amt;
+    if(conv(t.outstanding)===null){ unconverted++; return; }
+    invOpenParts(v).forEach(p=>{
+      const amt=conv(p.amt), d=daysPastDue(v, p.due);
+      const b=AGE_BUCKETS.find(x=>d>=x.lo && d<=x.hi) || AGE_BUCKETS[0];
+      out[b.k].amount+=amt; out[b.k].count++;
+      total+=amt;
+    });
   });
-  AGE_BUCKETS.forEach(b=>out[b.k].amount=Math.round(out[b.k].amount));
-  return {buckets:out, total:Math.round(total), unconverted,
-          retentionHeld:Math.round(retentionHeld), currency:cur};
+  AGE_BUCKETS.forEach(b=>out[b.k].amount=curRound(out[b.k].amount,cur));
+  return {buckets:out, total:curRound(total,cur), unconverted,
+          retentionHeld:curRound(retentionHeld,cur), currency:cur};
 }
 
 // Billed against earned, so under- and over-billing are both visible.
@@ -154,8 +183,8 @@ function invBillingPosition(projectName){
     billed+=b; collected+=p;
   });
   const earned=f.revenue;
-  return {currency:cur, earned, billed:Math.round(billed), collected:Math.round(collected),
-          unbilled:Math.round(earned-billed), uncollected:Math.round(billed-collected),
+  return {currency:cur, earned, billed:curRound(billed,cur), collected:curRound(collected,cur),
+          unbilled:curRound(earned-billed,cur), uncollected:curRound(billed-collected,cur),
           unconverted,
           pctBilled: earned>0 ? Math.round(billed/earned*100) : null,
           pctCollected: billed>0 ? Math.round(collected/billed*100) : null};
@@ -172,26 +201,32 @@ function cashPosition(targetCur){
     if(v===null){ payUnconverted++; return; }
     payable+=v;
   });
-  return {currency:cur, receivable:age.total, payable:Math.round(payable),
-          net:Math.round(age.total-payable), retentionHeld:age.retentionHeld,
+  return {currency:cur, receivable:age.total, payable:curRound(payable,cur),
+          net:curRound(age.total-payable,cur), retentionHeld:age.retentionHeld,
           unconverted:age.unconverted+payUnconverted, ageing:age};
 }
 Object.assign(window,{INV_STATUS, INV_TERMS, invBlank, invDueDate, daysPastDue, invTotals,
-  invStatus, invoicesFor, AGE_BUCKETS, invAgeing, invBillingPosition, cashPosition});
+  invStatus, invoicesFor, invOpenParts, invDueNow, invOpenSum, AGE_BUCKETS, invAgeing, invBillingPosition, cashPosition});
 
 // ── Editing ──────────────────────────────────────────────────────────────
 window.invSet = function(k,v){
   window._inv[k]=v;
   if(k==="currency"){ window._inv.rate=curRate(); return render(); }
   if(k==="project"){
-    // Carry the client across so the invoice header fills itself.
-    const p=(state.projects||[]).find(x=>(x.name||"").trim()===String(v||"").trim());
-    if(p && p.client){
-      window._inv.client=p.client;
-      const c=(state.clients||[]).find(x=>(x.name||"").trim()===String(p.client).trim());
+    // Carry the client across so the invoice header fills itself. v342: the link
+    // is on the client (its projects); a project has no client field, so this
+    // never filled anything.
+    const nm=projectClientName(v);
+    if(nm){
+      window._inv.client=nm;
+      const c=(state.clients||[]).find(x=>(x.name||"").trim()===nm);
       window._inv.clientId=c?c.id:"";
     }
     return render();
+  }
+  if(k==="client"){      // v342: the id follows the name; it kept the first client's
+    const c=(state.clients||[]).find(x=>(x.name||"").trim()===String(v||"").trim());
+    window._inv.clientId=c?c.id:"";
   }
   if(k==="date"||k==="termDays") return render();
   invRefresh();
@@ -207,9 +242,7 @@ window.invLineSet = function(i,k,v){
 };
 window.invLinePick = function(i,code){
   const l=window._inv.lines[i]; if(!l) return;
-  const p=(typeof partByCode==="function")?partByCode(code):null;
-  l.code=code||"";
-  if(p){ l.desc=p.name||""; l.unit=p.unit||""; if(!num(l.unitPrice)) l.unitPrice=num(p.unitCost); }
+  linePartPick(l, code, window._inv.currency, window._inv.rate);
   render();
 };
 function invRefresh(){
@@ -236,8 +269,12 @@ window.invFromContract = function(pct){
   const f=(typeof projectFinance==="function")?projectFinance(p.name):null;
   const base=f?f.revenue:num(p.contractValue);
   if(base<=0) return toast("\u26a0 This project has no contract value yet");
-  const share=Math.round(base*num(pct)/100);
-  v.currency = CUR_CODES.includes(p.contractCurrency)?p.contractCurrency:curBase();
+  const cc = CUR_CODES.includes(p.contractCurrency)?p.contractCurrency:curBase();
+  // v342: whole dinars, but dollars keep their cents ($1,234.56 at 100% was billed as $1,235)
+  const share=curRound(base*num(pct)/100, cc);
+  if(cc!==v.currency && (v.lines||[]).some(l=>lineNet(l)))
+    return toast(`\u26a0 The contract is in ${cc} and this invoice already has lines in ${v.currency} \u2014 use one currency on an invoice`);
+  v.currency = cc;
   v.rate     = num(p.contractRate)||curRate();
   v.lines.push({kind:"other", code:"", unit:"",
     desc:`${pct}% of contract value \u2014 ${p.name}`, qty:1, unitPrice:share, discountPct:0});
@@ -250,13 +287,15 @@ window.invEdit = function(id){
   if(!v) return toast("Invoice not found");
   window._inv={...invBlank(), ...v, lines:(v.lines||[]).map(l=>({...l})),
                payments:(v.payments||[]).map(p=>({...p}))};
+  formOpened("inv", window._inv);
   window._invId=id; window._invView="edit"; render();
 };
 window.invCancelEdit=function(){ window._invView="list"; window._invId=null; render(); };
 
 window.invSave = async function(){
   if(!isAdmin()) return toast("Admin only");
-  const v=window._inv;
+  const priorI = window._invId ? (state.invoices||[]).find(x=>x.id===window._invId) : null;
+  const v=formMerge("inv", window._inv, priorI);        // v342: a receipt recorded meanwhile stays
   if(!String(v.project||"").trim()) return toast("\u26a0 Choose the project");
   if(!String(v.client||"").trim())  return toast("\u26a0 The invoice needs a client");
   if(!(v.lines||[]).length)         return toast("\u26a0 Add at least one line");
@@ -265,6 +304,7 @@ window.invSave = async function(){
   const t=invTotals(v);
   if(t.total<=0) return toast("\u26a0 The invoice total must be greater than zero");
   const payload={
+    ...(priorI||{}),
     id: window._invId||undefined,
     ref: v.ref||"",
     project:String(v.project).trim(), client:String(v.client).trim(),
@@ -286,7 +326,6 @@ window.invSave = async function(){
       createdBy:(state.profile&&(state.profile.name||state.profile.email))||""}),
   };
   // Once issued, the number is on a document the client holds.
-  const priorI = window._invId ? (state.invoices||[]).find(x=>x.id===window._invId) : null;
   if(priorI && priorI.status && priorI.status!=="draft" && priorI.ref &&
      String(v.ref||"").trim() !== String(priorI.ref).trim())
     return toast(`\u26a0 ${priorI.ref} has been issued \u2014 its number can no longer be changed`);
@@ -295,17 +334,19 @@ window.invSave = async function(){
     try{ payload.ref = await generateRefNo("INVOICE", {project:payload.project, client:payload.client}); }
     catch(e){ payload.ref=""; }
   }
-  await fbSave("invoices", payload);
+  if(!await fbSave("invoices", payload)) return;       // fbSave has said why; the form stays as typed
   window._invView="list"; window._invId=null;
   saveToast("Invoice saved \u2713"); render();
 };
+// v342: the invoice as it is now, after a question was answered: another phone may
+// have recorded a receipt while the question was on screen.
+const _invLive = v => (state.invoices||[]).find(x=>x.id===v.id) || v;
 window.invIssue = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const v=(state.invoices||[]).find(x=>x.id===id); if(!v) return;
   const t=invTotals(v);
   if(!await uiConfirm(`Issue invoice ${v.ref||""} for ${curDualPlain(t.total,v.currency,v.rate)}?\n\nDue ${invDueDate(v)?fmtDate(invDueDate(v)):"on receipt"}.${t.retention?`\n${curFmt(t.retention,v.currency)} retention is withheld, leaving ${curFmt(t.claimable,v.currency)} collectable now.`:""}`)) return;
-  await fbSave("invoices", {...v, status:"issued", issuedAt:new Date().toISOString()});
-  saveToast("Invoice issued \u2713");
+  if(await fbSave("invoices", {..._invLive(v), status:"issued", issuedAt:new Date().toISOString()})) saveToast("Invoice issued \u2713");
 };
 window.invCancel = async function(id){
   if(!isAdmin()) return toast("Admin only");
@@ -313,8 +354,7 @@ window.invCancel = async function(id){
   const t=invTotals(v);
   if(t.paid>0 && !await uiConfirm(`${curFmt(t.paid,v.currency)} has already been received against ${v.ref||"this invoice"}.\n\nCancel it anyway? The receipts stay on record.`)) return;
   if(t.paid<=0 && !await uiConfirm(`Cancel invoice ${v.ref||""}?`)) return;
-  await fbSave("invoices", {...v, status:"cancelled"});
-  toast("Invoice cancelled");
+  if(await fbSave("invoices", {..._invLive(v), status:"cancelled"})) toast("Invoice cancelled");
 };
 window.invDel = async function(id){
   if(!isAdmin()) return toast("Admin only");
@@ -322,8 +362,7 @@ window.invDel = async function(id){
   const t=invTotals(v);
   const warn = t.paid>0 ? `\n\n\u26a0 ${curFmt(t.paid,v.currency)} of receipts is recorded against it and will be deleted too.` : "";
   if(!await uiConfirm(`Delete invoice ${v.ref||""}?${warn}`)) return;
-  await fbDelete("invoices", id);
-  toast("Invoice deleted");
+  if(await fbDelete("invoices", id)) toast("Invoice deleted");
 };
 window.invReleaseRetention = async function(id){
   if(!isAdmin()) return toast("Admin only");
@@ -332,8 +371,7 @@ window.invReleaseRetention = async function(id){
   if(!t.retention) return toast("No retention was withheld on this invoice");
   if(t.retentionReleased) return toast("Retention is already released");
   if(!await uiConfirm(`Release ${curFmt(t.retention,v.currency)} of retention on ${v.ref||"this invoice"}?\n\nIt becomes collectable and joins the ageing from today.`)) return;
-  await fbSave("invoices", {...v, retentionReleased:true, retentionReleasedDate:_invToday()});
-  saveToast("Retention released \u2713");
+  if(await fbSave("invoices", {..._invLive(v), retentionReleased:true, retentionReleasedDate:_invToday()})) saveToast("Retention released \u2713");
 };
 
 // ── Payments ─────────────────────────────────────────────────────────────
@@ -357,10 +395,11 @@ window.payAdd   = async function(){
   const t=invTotals(v);
   if(amt > t.outstanding + 0.005 &&
      !await uiConfirm(`${curFmt(amt,v.currency)} is more than the ${curFmt(t.outstanding,v.currency)} outstanding.\n\nRecord it anyway? The excess will show as overpaid.`)) return;
-  const payments=[...(v.payments||[]), {date:f.date, amount:amt,
+  const live=_invLive(v);
+  const payments=[...(live.payments||[]), {date:f.date, amount:amt,
     method:String(f.method||"").trim(), ref:String(f.ref||"").trim()}];
-  await fbSave("invoices", {...v, payments});
-  window._invPay=null;
+  if(!await fbSave("invoices", {...live, payments})) return;
+  window._invPay=null; render();
   saveToast(`Receipt of ${curFmt(amt,v.currency)} recorded \u2713`);
 };
 window.payDel = async function(id, idx){
@@ -368,9 +407,11 @@ window.payDel = async function(id, idx){
   const v=(state.invoices||[]).find(x=>x.id===id); if(!v) return;
   const p=(v.payments||[])[idx]; if(!p) return;
   if(!await uiConfirm(`Remove the receipt of ${curFmt(num(p.amount),v.currency)} dated ${p.date?fmtDate(p.date):"\u2014"}?`)) return;
-  const payments=(v.payments||[]).filter((_,i)=>i!==idx);
-  await fbSave("invoices", {...v, payments});
-  toast("Receipt removed");
+  const live=_invLive(v), L=(live.payments||[]);
+  // the same receipt, wherever it now stands in the list
+  const at=JSON.stringify(L[idx])===JSON.stringify(p) ? idx : L.findIndex(x=>JSON.stringify(x)===JSON.stringify(p));
+  if(at<0) return toast("That receipt has already been removed");
+  if(await fbSave("invoices", {...live, payments:L.filter((_,i)=>i!==at)})) toast("Receipt removed");
 };
 
 // ── Screens ──────────────────────────────────────────────────────────────
@@ -531,7 +572,7 @@ function renderInvoices(){
       action:{label:"+ New invoice", onclick:"invNew()"},
       hint:"Retention is withheld until you release it, so it never inflates what the client currently owes."})+`</div>`:rows.map(v=>{
     const st=invStatus(v), S=INV_STATUS[st]||INV_STATUS.draft, t=invTotals(v);
-    const d=daysPastDue(v), due=invDueDate(v);
+    const d=daysPastDue(v), due=invDueNow(v);
     return `<div class="card" style="border-left:4px solid ${S.fg}">
       <div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap">
         <div style="flex:1;min-width:150px">
@@ -578,7 +619,7 @@ function renderInvoices(){
         <button class="btn btn-sm btn-secondary" onclick="invoiceDoc('${v.id}')">${window._rptFormat==="word"?"\u{1F4DD} Word":"\u{1F4C4} PDF"}</button>
         ${st==="draft"?`<button class="btn btn-sm" style="background:#1565C0;color:#fff;border:none" onclick="invIssue('${v.id}')">Issue</button>`:""}
         ${(st==="issued"||st==="part"||st==="overdue")?`<button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" onclick="payOpen('${v.id}')">\u{1F4B5} Receipt</button>`:""}
-        ${(t.retention&&!t.retentionReleased&&st!=="draft")?`<button class="btn btn-sm btn-secondary" onclick="invReleaseRetention('${v.id}')">Release retention</button>`:""}
+        ${(t.retention&&!t.retentionReleased&&st!=="draft"&&st!=="cancelled")?`<button class="btn btn-sm btn-secondary" onclick="invReleaseRetention('${v.id}')">Release retention</button>`:""}
         ${st!=="cancelled"&&st!=="draft"?`<button class="btn btn-sm btn-secondary" onclick="invCancel('${v.id}')">Cancel</button>`:""}
         <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none;margin-left:auto" onclick="invDel('${v.id}')">\u00d7</button>
       </div>
@@ -663,7 +704,7 @@ window.invoiceDoc = async function(id){
     ${sigBlockHTML("inv_rec", "", "Received by", v.client||"")}
   </tr></table>`;
   await openReportPDF("INVOICE", `${v.client||""} \u00b7 ${v.ref||v.title||""}`, body,
-    {project:v.project||"", client:v.client||""});
+    {project:v.project||"", client:v.client||"", ref:v.ref||""});   // v342: printed under its own number
   toast("Invoice ready!");
 };
 
@@ -693,3 +734,4 @@ function projectBillingCard(name){
 Object.assign(window,{invoiceDoc, projectBillingCard});
 // v324: one save at a time (see oneSaveWrap in 01-core.js)
 oneSaveWrap(["invSave"]);
+oneSaveWrap(["payAdd"]);      // v342: a second tap on Record stored the receipt twice

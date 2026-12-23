@@ -374,12 +374,19 @@ async function saveWICategory(){
   if(!name) return toast("Category name is required");
   const dup=(state.workCategories||[]).find(c=>(c.name||"").trim().toLowerCase()===name.toLowerCase() && c.id!==wiCategoryEditId);
   if(dup) return toast("⚠ A category with this name already exists");
-  await fbSave("workCategories",{
+  const _old = wiCategoryEditId ? (state.workCategories||[]).find(c=>c.id===wiCategoryEditId) : null;
+  if(!(await fbSave("workCategories",{
     id: wiCategoryEditId||undefined,
     name,
     icon: wiCategoryForm.icon||"📁",
     color: wiCategoryForm.color||"#2E5FA3",
-  });
+  }))) return;
+  // v342: a task names its category. Renaming only the category left its tasks
+  // under a name no button shows: they were gone from the screen.
+  if(_old && _old.name !== name){
+    await _renameRun((state.workTasks||[]).filter(t=>t.category===_old.name).map(t=>({col:"workTasks", id:t.id, patch:{category:name}})));
+    if(wiActiveCategory === _old.name) wiActiveCategory = name;
+  }
   toast(wiCategoryEditId?"Category updated ✓":"Category added ✓");
   wiCategoryForm=null; wiCategoryEditId=null; render();
 }
@@ -399,9 +406,9 @@ async function delWICategory(id){
   if(!await uiConfirm(msg)) return;
   // Delete all tasks in this category first
   for(const t of state.workTasks.filter(t => t.category === c.name)){
-    await fbDelete("workTasks", t.id);
+    if(!(await fbDelete("workTasks", t.id))) return;      // v342: not deleted: the category stays with what is left in it
   }
-  await fbDelete("workCategories", id);
+  if(!(await fbDelete("workCategories", id))) return;
   if(wiActiveCategory === c.name) wiActiveCategory = "";
   toast(`Deleted category + ${taskCount} task(s)`);
 }
@@ -422,15 +429,15 @@ async function saveWITask(){
   if(link && !/^https?:\/\//i.test(link)){
     return toast("Document link must start with http:// or https://");
   }
-  await fbSave("workTasks", {
+  if(!(await fbSave("workTasks", editMerge("workTasks", {
     id: wiTaskEditId || undefined,
     name,
     category: wiTaskForm.category,
     fileLink: link,
     fileName: (wiTaskForm.fileName||"").trim(),
     description: desc,
-    createdBy: state.profile.uid,
-  });
+    createdBy: ((state.workTasks||[]).find(t=>t.id===wiTaskEditId)||{}).createdBy || state.profile.uid,
+  })))) return;
   wiTaskForm = null;
   wiTaskEditId = null;
   saveToast("Task saved ✓");
@@ -441,7 +448,7 @@ function editWITask(id){
   const t = state.workTasks.find(x => x.id === id);
   if(t){
     wiTaskForm = {...t};
-    wiTaskEditId = id;
+    wiTaskEditId = id; editOpened("workTasks", t);
     wiActiveCategory = t.category;
     render();
     window.scrollTo(0,0);
@@ -451,8 +458,7 @@ function editWITask(id){
 async function delWITask(id){
   if(!isAdmin()) return toast("Only Admin can delete tasks");
   if(!await uiConfirm("Delete this task? This cannot be undone.")) return;
-  await fbDelete("workTasks", id);
-  toast("Task deleted");
+  if(await fbDelete("workTasks", id)) toast("Task deleted");
 }
 
 async function removeWITaskFile(id){
@@ -460,8 +466,7 @@ async function removeWITaskFile(id){
   const t = state.workTasks.find(x => x.id === id);
   if(!t) return;
   if(!await uiConfirm(`Remove the document link from task "${t.name}"?\n\nThe task itself will be kept, only the file link is removed.`)) return;
-  await fbSave("workTasks", { ...t, id, fileLink:"", fileName:"" });
-  toast("File link removed");
+  if(await fbSave("workTasks", { ...t, id, fileLink:"", fileName:"" })) toast("File link removed");
 }
 
 function cancelWITask(){ wiTaskForm = null; wiTaskEditId = null; render(); }
@@ -489,9 +494,13 @@ Object.defineProperty(window,'wiActiveCategory',{get:()=>wiActiveCategory,set:v=
 // most of the business. Both routines now walk SYNC_COLLECTIONS, the same list
 // the live listeners use, which means a collection added tomorrow is protected
 // the day it is added rather than the day someone discovers it was not.
+// v342: records no list on screen keeps whole. Material requests were in no
+// backup at all; without the counters every report started again at 0001 after a
+// restore; without the log the Handover Dossier lost its list of documents.
+const BK_EXTRA = ["materialRequests", "reportCounters", "reportLog"];
 function backupCollections(){
   return (window.SYNC_COLLECTIONS && window.SYNC_COLLECTIONS.length)
-    ? window.SYNC_COLLECTIONS.slice()
+    ? window.SYNC_COLLECTIONS.concat(BK_EXTRA.filter(c => !window.SYNC_COLLECTIONS.includes(c)))
     : Object.keys(state).filter(k=>Array.isArray(state[k]));
 }
 
@@ -502,6 +511,15 @@ function _bkRows(c){
   const m = (typeof SYNC_SUBS !== "undefined" ? SYNC_SUBS : []).find(x => x[0] === c);
   const v = state[m ? m[1] : c];
   return Array.isArray(v) ? v : [];
+}
+// v342: collections without an always-on listener (QHSE loads with its screen,
+// a material request with Drawings) are read for the backup itself. A backup taken
+// before those screens had loaded said 0 QHSE records and no one was told.
+async function _bkRead(c, field, vals){
+  const {db, collection, getDocs, query, where} = window.__fb;
+  const ref = collection(db, c), out = [];
+  (await getDocs(field ? query(ref, where(field, "in", vals)) : ref)).forEach(d => out.push({id:d.id, ...d.data()}));
+  return out;
 }
 async function exportBackup(){
   // v325: the work logs' older records load in the background on a first
@@ -527,12 +545,16 @@ async function exportBackup(){
       if(miss && !await uiConfirm(`${miss} of ${ph.size} full photos could not be read${isOffline() ? " (no connection)" : ""}. Their small copies are in the backup.\n\nDownload the backup without them?`, {okText:"Download", danger:false, title:"Backup"})) return false;
     }
     const cols = backupCollections();
-    const data = {}, counts = {};
+    const data = {}, counts = {}, live = new Set(SYNC_SUBS.map(x => x[0])), missed = [];
     let total = 0;
-    cols.forEach(c=>{
-      const rows = _bkRows(c);
+    for(const c of cols){
+      let rows = _bkRows(c);
+      if(!live.has(c)) try{ rows = await _bkRead(c); }catch(e){ console.warn("backup", c, e); missed.push(c); }
       data[c] = rows; counts[c] = rows.length; total += rows.length;
-    });
+    }
+    // The pages of the Technical Reference Guides, saved beside the reports
+    if(withPh || !ph.size) try{ photos = photos.concat(await _bkRead("reportAssets", "type", ["page", "html"])); }catch(e){ missed.push("guide pages"); }
+    if(missed.length && !await uiConfirm(`These could not be read: ${missed.join(", ")}.\n\nDownload the backup without them?`, {okText:"Download", danger:false, title:"Backup"})) return false;
     const head = {
       version: "2.1",
       exportedAt: new Date().toISOString(),
@@ -556,7 +578,7 @@ async function exportBackup(){
     setTimeout(()=>URL.revokeObjectURL(url), 20000);
     // v341: either button counts as the backup the bell asks for
     if(isAdmin() && typeof _backupCfg === "function") await fbSave("settings", {id:"backup", intervalDays:_backupCfg().intervalDays, lastBackupAt:new Date().toISOString()});
-    toast(`\u2713 Backup: ${total} record(s) across ${cols.length} collection(s)` + (photos.length ? ` and ${photos.length} full photo(s)` : ""));
+    toast(`\u2713 Backup: ${total} record(s) across ${cols.length} collection(s)` + (photos.length ? ` and ${photos.length} full photo(s) and guide page(s)` : ""));
     return true;
   }catch(e){
     console.error(e);
@@ -565,6 +587,16 @@ async function exportBackup(){
   }
 }
 
+// v342: writes a record back under its own id (backup, Recycle Bin). Rules v72
+// let a material request be CREATED only as "requested" by the person signed in,
+// so one made by someone else is put back in two steps: created, then set.
+async function putBack(col, id, data){
+  const {db, doc, setDoc, getDoc} = window.__fb, ref = doc(db, col, id);
+  if(col === "materialRequests" && !(await getDoc(ref)).exists())
+    await setDoc(ref, {...data, status:"requested", byUid:(state.profile && state.profile.uid) || ""});
+  return setDoc(ref, data);
+}
+window.putBack = putBack;
 async function importBackup(file){
   if(!file) return;
   if(!isAdmin()) return toast("Only admin can restore backups");
@@ -580,7 +612,8 @@ async function importBackup(file){
   }
   if(!backup || !backup.data) return toast("Invalid backup file");
   if(isOffline()) return toast("Connect to the internet first \u2014 a restore writes to the server");
-  const photos = (Array.isArray(backup.photos) ? backup.photos : []).filter(p => p && /^ph_[a-z0-9]+$/i.test(p.id || "") && /^data:image\//.test(p.data || ""));
+  const photos = (Array.isArray(backup.photos) ? backup.photos : []).filter(p => p && ((/^ph_[a-z0-9]+$/i.test(p.id || "") && /^data:image\//.test(p.data || ""))
+    || (/^[\w-]+$/.test(p.id || "") && p.reportId && (p.type === "page" || p.type === "html"))));   // v342: guide pages too
 
   // Restore whatever the FILE holds, intersected with what the app knows about.
   // An old v1.1 file still restores its 11 collections; a v2.0 file restores all.
@@ -599,20 +632,27 @@ async function importBackup(file){
       (skipped.length?`\n\nIgnored (unknown to this version): ${skipped.join(", ")}`:""),
       {danger:true, okText:"Restore", title:"Restore backup"})) return;
 
-  const {db, doc, setDoc} = window.__fb;
+  const {db, doc, setDoc, getDoc} = window.__fb;
   let done=0, failed=0;
   for(const p of photos){   // the photos first, so an entry never points at one that is not there yet
     const {id, ...rest} = p;
     try{ await setDoc(doc(db, "reportAssets", id), rest); }catch(e){ failed++; }
   }
-  for(const col of cols){
-    for(const item of backup.data[col]){
-      const {id, ...rest} = item || {};
-      if(!id){ failed++; continue; }
-      try{ await setDoc(doc(db, col, id), rest); done++; }
-      catch(e){ failed++; }
-    }
-  }
+  // v342: ten at a time with a running count. One by one, with nothing on
+  // screen, a year of records took minutes and looked as if nothing happened.
+  const items = [];
+  cols.forEach(col => backup.data[col].forEach(item => items.push([col, item])));
+  const r = await runBulk("restore", items, async ([col, item]) => {
+    const {id, ...rest} = item || {};
+    if(!id) throw new Error("no id");
+    // a report number is never given twice: a counter only goes up
+    if(col === "reportCounters"){ const s = await getDoc(doc(db, col, id)); if(s.exists() && Number(s.data().count||0) >= Number(rest.count||0)) return; }
+    // …and nobody is signed out because the file remembers an older phone
+    if(col === "users"){ const u = (state.users||[]).find(x => x.id === id); if(u) ["activeSession","activeSessionLabel","activeSessionAt"].forEach(k => { if(u[k] !== undefined) rest[k] = u[k]; else delete rest[k]; }); }
+    await putBack(col, id, rest);
+  }, "Restoring");
+  if(!r) return;
+  done = r.done; failed += r.failed;
   if(failed) toast(`\u26a0 Restored ${done}, failed ${failed} \u2014 check the console`);
   else saveToast(`Restored ${done} record(s) across ${cols.length} collection(s) \u2713`);
 }
@@ -636,7 +676,14 @@ window.addSysCheck=async function(tpl,order){
   const el=document.getElementById("newSysCheck");
   const name=(el&&el.value||"").trim();
   if(!name) return toast("⚠ Type the check item first");
-  await fbSave("systemChecks",{template:tpl,name,order:order||0});
+  // v342: one own item replaces the whole standard list, so adding to an
+  // untouched list copies the standards first; 16 checks became 1 before.
+  if(!(state.systemChecks||[]).some(x=>x.template===tpl)){
+    const defs=chkGroup(tpl).checks||[];
+    for(let i=0;i<defs.length;i++) if(!(await fbSave("systemChecks",{template:tpl,name:defs[i],order:i}))) return;
+    order=defs.length;
+  }
+  if(!(await fbSave("systemChecks",{template:tpl,name,order:order||0}))) return;
   if(el) el.value="";
   saveToast("✓ Check item added");
   render();
@@ -708,7 +755,7 @@ window.brandSave = async function(){
   state.settingsDocs=[...(state.settingsDocs||[]).filter(x=>x.id!=="branding"), doc];
   window._brandDraft=null;
   render();
-  try{ await fbSave("settings", doc); saveToast("Document branding saved \u2713"); }
+  try{ if(await fbSave("settings", doc)) saveToast("Document branding saved \u2713"); }
   catch(e){ toast("Could not save: "+(e&&e.message||e)); }
 };
 window.brandDiscard = function(){
@@ -739,7 +786,7 @@ window.brandReset = async function(){
   const doc={id:"branding", ...BRAND_DEFAULTS};
   state.settingsDocs=[...(state.settingsDocs||[]).filter(x=>x.id!=="branding"), doc];
   render();
-  try{ await fbSave("settings", doc); saveToast("Branding reset \u2713"); }
+  try{ if(await fbSave("settings", doc)) saveToast("Branding reset \u2713"); }
   catch(e){ toast("Could not save: "+(e&&e.message||e)); }
 };
 
@@ -1004,3 +1051,4 @@ Object.assign(window,{thisDeviceBody});
 oneSaveWrap(["saveWITask"]);
 oneSaveWrap(["saveWICategory"]);
 oneSaveWrap(["brandSave"]);
+oneSaveWrap(["addSysCheck"]);

@@ -2,7 +2,7 @@
 //  50 · GAS DISCHARGE PIPE NETWORK: FITTINGS, ACCESSORIES, NOZZLES (v316)
 //       and FIRE-RATED DOORS for data centres and gas-protected rooms
 //  Fittings come from the shape of the pipe: a 90° or 45° elbow at each
-//  corner, a tee where a pipe ends on another, a reducing tee or a reducer
+//  corner, a tee where a pipe ends on another or three ends meet, a reducing tee or a reducer
 //  where sizes change, a coupling where two pipes meet end to end or every
 //  6 m of stock pipe, a cap on an open end, a union (flange above DN50) at
 //  the cylinder. Every count can be changed on the pipe.
@@ -81,6 +81,16 @@ function dwGpNet(d){
       return {kind:"open", pt};
     });
   });
+  // v342: ends that meet at one point are one joint. Two make a coupling, or an
+  // elbow where the pipe turns; three make a tee (the usual way to draw a main that
+  // splits into two branches), which was counted as two couplings or reducers.
+  const par2 = {}, key = (c, e) => c.id + "|" + e, root = k => { while(par2[k] != null && par2[k] !== k) k = par2[k]; return k; }, joints = {};
+  pipes.forEach(c => ends[c.id].forEach((E, e) => { if(E.kind === "end"){ const a = root(key(c, e)), b = root(key(E.o, E.oe)); par2[a] = b; par2[b] = b; } }));
+  pipes.forEach((c, i) => [0, 1].forEach(e => {
+    const k = key(c, e); if(par2[k] == null) return;
+    const r = root(k), p = c.pts, n = p.length, dx = e ? p[n - 4] - p[n - 2] : p[2] - p[0], dy = e ? p[n - 3] - p[n - 1] : p[3] - p[1];
+    (joints[r] = joints[r] || []).push({c, i, dn:dwGpDn(c), a:Math.atan2(dy, dx)});
+  }));
   // nozzles: by a pipe end first, then on a run
   nodes.filter(it => it.k === "sup_noz").forEach(it => {
     const J = [];
@@ -106,7 +116,7 @@ function dwGpNet(d){
     if(cylinders && !hasCyl[find(i)]) warn.push({c, t:`${tag} is not joined to a cylinder through the pipe.`});
   });
   nodes.filter(it => it.k === "sup_noz" && !noz[it.id]).forEach(it => warn.push({c:null, it, t:`${it.tag || "Nozzle"} is not joined to a discharge pipe.`}));
-  const net = {pipes, ends, noz, warn, idx, tol};
+  const net = {pipes, ends, noz, warn, idx, tol, joints:Object.keys(joints).map(k => joints[k]).filter(J => J.length > 1)};
   _dwGpMemo = {d, sig, net};
   return net;
 }
@@ -137,9 +147,21 @@ function dwGpFit(c, d, put){
     } else if(E.kind === "run"){
       const on = dwGpDn(E.o);
       put(on === dn ? `gpt|${dn}${g}` : `gprt|${on}|${dn}${g}`, 1);
-    } else if(E.kind === "end"){
-      if(i0 > N.idx[E.o.id]){ const on = dwGpDn(E.o); put(on === dn ? `gpcp|${dn}${g}` : `gprd|${Math.max(on, dn)}|${Math.min(on, dn)}${g}`, 1); }
     } else if(E.kind === "open") put(`gpcap|${dn}${g}`, 1);
+  });
+  // joints of pipe ends, counted once, on the last pipe drawn to each
+  (N.joints || []).forEach(J => {
+    if(Math.max.apply(null, J.map(j => j.i)) !== i0) return;
+    const S = J.map(j => j.dn).sort((a, b) => b - a), n = S.length;
+    if(n === 2){
+      let t = Math.abs(J[0].a - J[1].a) * 180 / Math.PI; if(t > 180) t = 360 - t;
+      const turn = 180 - t;                                      // 0: straight on
+      if(turn >= 10) put(`gp${turn <= 60 ? 45 : 90}|${S[0]}${g}`, 1);
+      if(S[0] !== S[1]) put(`gprd|${S[0]}|${S[1]}${g}`, 1); else if(turn < 10) put(`gpcp|${S[0]}${g}`, 1);
+      return;
+    }
+    for(let k = 2; k < n; k++) put(S[k] === S[0] ? `gpt|${S[0]}${g}` : `gprt|${S[0]}|${S[k]}${g}`, 1);
+    if(S[1] !== S[0] && S[1] !== S[n - 1]) put(`gprd|${S[0]}|${S[1]}${g}`, 1);
   });
   // nozzles this pipe carries
   let nzHere = 0;

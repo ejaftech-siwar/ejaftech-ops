@@ -32,7 +32,7 @@ function _reportRowOK(r){
   const tdf = state.globalTaskDeptFilter || "";
   if(tdf && ("dept" in r) && r.dept!==tdf) return false;
   const lf = state.globalLocationFilter || "";
-  if(lf && ("location" in r) && r.location!==lf) return false;
+  if(lf && ("location" in r || "locations" in r) && !hasPlace(r,"location",lf)) return false;   // v342: a day at two sites counts at each, as in every other report
   return true;
 }
 
@@ -72,9 +72,10 @@ function renderFlexReports(){
   const projF = f.project || ""; // project filter
   // v287: rows in range first, so the people the report covers are the roster
   // plus everyone with entries in it — someone who left keeps their results.
-  const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
-  const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF)));
-  const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF)));
+  // v342: for one project, its share of a shared entry
+  const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+  const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+  const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
   const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
   const allowedEmpsBase = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
   // Apply global employee filter (multi-select)
@@ -167,7 +168,7 @@ function renderFlexReports(){
       <label>Filter by Project</label>
       <select onchange="state.reportFilter.project=this.value;render()" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px">
         <option value="">All Projects</option>
-        ${[...new Set([...state.daily,...state.overtime,...state.travel].map(r=>r.project).filter(Boolean))].sort().map(p=>`<option value="${escapeHtml(p)}" ${p===f.project?"selected":""}>${escapeHtml(p)}</option>`).join("")}
+        ${projectNamesIn(state.daily,state.overtime,state.travel).map(p=>`<option value="${escapeHtml(p)}" ${p===f.project?"selected":""}>${escapeHtml(p)}</option>`).join("")}
       </select>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
@@ -430,7 +431,6 @@ if('serviceWorker' in navigator){
   window._girekUpd={infos:updInfos, saved:updSaved, size:mb, list:fileList};
   window._girekUpdAsked=false;      // set only by a tap on Update now / forceUpdate
   window._girekUpdReady='';         // build waiting to be applied, shown on This Device
-  var hadController=!!navigator.serviceWorker.controller;
   // The page's own build. Read when the page has loaded: APP_BUILD is a const
   // further down this file, and touching it here (even with typeof) would throw.
   var myCache='';
@@ -712,21 +712,22 @@ if('serviceWorker' in navigator){
       var refreshing = false;
       navigator.serviceWorker.addEventListener('controllerchange', function(){
         if(refreshing) return;
-        // Reload only when the user asked for it, or on the very first install
-        // (no worker before: nothing is open to lose). Anything else must not
-        // throw away what is on the screen (case e).
-        if(window._girekUpdAsked || !hadController){
+        // Reload only when the user asked for it. Anything else must not throw
+        // away what is on the screen (case e). v342: nor on the very first
+        // install: on a slow line it ends minutes after the page opened, and the
+        // reload took away the sign-in or the entry being typed by then. The
+        // page and its first worker are the same build, so nothing is gained.
+        if(window._girekUpdAsked){
           refreshing = true;
           window.location.reload();
           return;
         }
-        hadController=true;
         checkStale();
       });
      }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v341';"
+      var swCode = "const CACHE='ejaftech-v342';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -1814,14 +1815,55 @@ const SR_PLAN_REF_W = 900;          // a drawing kept only as a reference
 const SR_PLAN_REF_Q = 0.55;
 const SR_KINDS = {
   pm:    {label:"PM Report",        state:["_pmMan","_pmManItems"],            photos:"_pmRptPhotos", plans:"_pmRptPlans"},
-  fm200: {label:"FM-200 Test",      state:["_fm","_fmCyls","_fmChk"],          photos:"_fmPhotos",    plans:"_fmPlans"},
-  tech:  {label:"Technical Report", state:["_sr","_srDevs","_srChk","_srSubs","_srInt"], photos:"_srPhotos", plans:"_srPlans"},
-  prog:  {label:"Progress Report",  state:["_pr","_prTasks","_prPeople"],      photos:"_prPhotos", plans:"_prPlans"},
-  project:{label:"Project Report", state:["_prj","_prjMilestones","_prjRisks"], photos:"_prjPhotos", plans:"_prjPlans"},
-  ppr:   {label:"Project Progress Report", state:["_ppr","_pprSystems","_pprDelays"], photos:"_pprPhotos", plans:"_pprPlans"},
-  trg:   {label:"Technical Reference Guide", state:["_trg"], photos:"_trgNoPhotos", plans:"_trgNoPlans"},
-  pmx:   {label:"Multi-System Maintenance Report", state:["_pmx","_pmxSystems"], photos:"_pmxPhotos", plans:"_pmxPlans"},
+  // v342: which report it was travels with it (_srTpl: CCTV, Fire Alarm… / Daily, Weekly; _fmView: Refilling, Test),
+  // and so do its own interfaces (_srIntX). `sigs` are the signatures it was signed with.
+  fm200: {label:"FM-200 Test",      state:["_fm","_fmCyls","_fmChk","_fmView"], photos:"_fmPhotos",   plans:"_fmPlans", sigs:["fm_eng","fm_rep"]},
+  tech:  {label:"Technical Report", state:["_sr","_srDevs","_srChk","_srSubs","_srInt","_srIntX","_srTpl","_srMode"], photos:"_srPhotos", plans:"_srPlans", sigs:["sr_eng","sr_rep"]},
+  prog:  {label:"Progress Report",  state:["_pr","_prTasks","_prPeople","_srTpl"], photos:"_prPhotos", plans:"_prPlans", sigs:["pr_eng","pr_rep"]},
+  project:{label:"Project Report", state:["_prj","_prjMilestones","_prjRisks"], photos:"_prjPhotos", plans:"_prjPlans", sigs:["prj_prep","prj_appr","prj_client"]},
+  ppr:   {label:"Project Progress Report", state:["_ppr","_pprSystems","_pprDelays"], photos:"_pprPhotos", plans:"_pprPlans", sigs:["ppr_prep","ppr_appr","ppr_client"]},
+  trg:   {label:"Technical Reference Guide", state:["_trg"], photos:"_trgNoPhotos", plans:"_trgNoPlans", sigs:["trg_prep","trg_appr"]},
+  pmx:   {label:"Multi-System Maintenance Report", state:["_pmx","_pmxSystems"], photos:"_pmxPhotos", plans:"_pmxPlans", sigs:["pmx_prep","pmx_appr","pmx_client"]},
 };
+// v342: the saved report open in THIS form, or "" — _srEditId is shared by every
+// form, so a PM report left open made "Update report" on the FM-200 (or any
+// other) form write over that PM report.
+function srEditing(kind){
+  const id = window._srEditId;
+  if(!id) return "";
+  const r = (state.savedReports||[]).find(x=>x.id===id);
+  return (r && r.kind === kind) ? id : "";
+}
+// v342: signatures belong to the report they were given for. They are saved with
+// it, come back with it, and leave the form with it — the next client's report
+// used to print the previous client's signature.
+function _srSigsTake(kind){
+  const out = {};
+  ((SR_KINDS[kind]||{}).sigs||[]).forEach(k=>{ const img = (window._sigStore||{})[k];
+    if(img && img.length < 90*1024) out[k] = {img, at:(window._sigAt||{})[k] || today()}; });
+  return out;
+}
+function _srSigsPut(kind, signs){
+  ((SR_KINDS[kind]||{}).sigs||[]).forEach(k=>{
+    const s = signs && signs[k];
+    if(!window._sigAt) window._sigAt = {};
+    if(s && s.img){ window._sigStore[k] = s.img; window._sigAt[k] = s.at || ""; }
+    else { delete window._sigStore[k]; delete window._sigAt[k]; }
+    if(window._sigOpen) delete window._sigOpen[k];
+  });
+}
+// Real bytes, as the database counts them: an Arabic letter is two, not one.
+function _srBytes(v){ try{ return new Blob([typeof v === "string" ? v : JSON.stringify(v)]).size; }catch(e){ return 0; } }
+// Which report a saved one is, for its line in the list ("CCTV", "Weekly", "Refilling").
+function _srVariant(r){
+  const st = (r && r.state) || {};
+  if(r.kind === "fm200") return st._fmView ? (st._fmView === "test" ? "Test" : "Refilling") : "";
+  if(r.kind === "prog")  return st._srTpl === "daily" ? "Daily" : st._srTpl === "weekly" ? "Weekly" : "";
+  if(r.kind === "tech" && st._srTpl){ const t = (typeof SYS_TEMPLATES !== "undefined" ? SYS_TEMPLATES : []).find(x=>x.id===st._srTpl); return t ? t.short : ""; }
+  return "";
+}
+
+const _srBlank = {};   // v342: filled at the end of this file
 
 // Re-encode a stored photo small enough that a whole report fits in one
 // document. Returns null when it cannot be shrunk, so the caller drops it
@@ -1906,21 +1948,31 @@ window.srSaveReport = async function(kind, withPhotos){
   // its own. The saved copy is there to say WHICH drawing this report used and
   // to let someone recognise it; the print-quality original lives in the file
   // that was exported.
-  let plans = [];
+  let plans = [], plansDropped = 0;
   const planSrc = (window[k.plans] || []);
-  for(const pl of planSrc){
-    let ref = await _srShrink(pl.data, SR_PLAN_REF_W, SR_PLAN_REF_Q);
-    if(ref && ref.length > 160*1024) ref = await _srShrink(pl.data, 640, 0.4);
-    if(!ref) continue;
-    plans.push({data:ref, page:pl.page, name:pl.name||"", caption:pl.caption||"", reference:true,
-                fullW:pl.w||0, fullH:pl.h||0});
-  }
   let photos = [], dropped = 0;
   // The written part of a report counts against the same 1 MB document. With
   // formatted descriptions and imported tables it is no longer negligible, so
   // the photo allowance is what is left after the text, not a fixed share.
-  const stateBytes = (()=>{ try{ return JSON.stringify(state0).length; }catch(e){ return 0; } })();
+  const signs = _srSigsTake(kind);
+  const stateBytes = _srBytes(state0) + _srBytes(signs);   // v342: bytes, not letters
   if(stateBytes > 900*1024){ toast("\u26a0 This report's text is too large to save \u2014 shorten the longest descriptions or imported tables"); return; }
+  // v342: the drawings share what the text leaves. Eight of them at up to 160 KB
+  // each went past the 1 MB limit, and the save was refused.
+  const planRoom = Math.min(620*1024, 960*1024 - stateBytes);
+  const planCap = Math.min(160*1024, Math.floor(planRoom / Math.max(1, planSrc.length)));
+  let planUsed = 0;
+  for(const pl of planSrc){
+    let ref = null;
+    for(const [w, q] of [[SR_PLAN_REF_W, SR_PLAN_REF_Q], [640, 0.4], [460, 0.32]]){
+      ref = await _srShrink(pl.data, w, q);
+      if(!ref || ref.length <= planCap) break;
+    }
+    if(!ref || planUsed + ref.length > planRoom){ plansDropped++; continue; }
+    planUsed += ref.length;
+    plans.push({data:ref, page:pl.page, name:pl.name||"", caption:pl.caption||"", reference:true,
+                fullW:pl.w||0, fullH:pl.h||0});
+  }
   if(withPhotos !== false){
     const planBytes = plans.reduce((s,p)=>s+(p.data?p.data.length:0), 0);
     const packed = await _srPackPhotos(window[k.photos], Math.max(0, Math.min(Math.max(80*1024, SR_DOC_BUDGET - planBytes), 940*1024 - planBytes - stateBytes)));
@@ -1928,26 +1980,29 @@ window.srSaveReport = async function(kind, withPhotos){
   }else{
     dropped = (window[k.photos]||[]).length;
   }
+  const editing = srEditing(kind);   // v342
   const rec = {
-    id: window._srEditId || undefined,
+    id: editing || undefined,
     plans, plansAreReference: plans.length > 0,
     kind, kindLabel: k.label,
     title: _srTitleOf(kind),
     state: state0,
+    signs,
     photos,
     photosDropped: dropped,
     savedBy: (state.profile && (state.profile.employeeName || state.profile.email)) || "",
     savedAt: new Date().toISOString(),
     date: (window[k.state[0]]||{}).date || todayStr(),
   };
-  try{
-    await fbSave("savedReports", rec);
-  }catch(e){ toast("Save failed \u2014 nothing was changed"); return; }
-  window._srEditId = null;
+  // v342: fbSave says why a save failed and returns nothing; it does not throw.
+  // This went on as if it had worked: the form was emptied and "Report saved"
+  // shown over a report that was never stored. The form now stays as it is.
+  if(!(await fbSave("savedReports", rec))) return;
+  if(editing) window._srEditId = null;
   srClearDirty();
   srNewReport(kind);
-  toast(dropped ? `Report saved \u2713 \u2014 ${dropped} photo${dropped>1?"s":""} not stored`
-                : "Report saved \u2713");
+  const left = [dropped ? `${dropped} photo${dropped>1?"s":""}` : "", plansDropped ? `${plansDropped} drawing${plansDropped>1?"s":""}` : ""].filter(Boolean).join(" and ");
+  saveToast(left ? `Report saved \u2713 \u2014 ${left} not stored` : "Report saved \u2713");
 };
 
 // Clear the form and go back to the top, ready for the next one.
@@ -1955,7 +2010,10 @@ window.srNewReport = function(kind){
   const k = SR_KINDS[kind]; if(!k) return;
   k.state.forEach(name=>{
     const cur = window[name];
-    if(Array.isArray(cur)) window[name] = [];
+    // v342: back to the form as it opens — emptying every value also took the
+    // checklist's Pass marks, the currency and the default system with it.
+    if(cur && typeof cur === "object" && _srBlank[name]) window[name] = JSON.parse(_srBlank[name]);
+    else if(Array.isArray(cur)) window[name] = [];
     else if(cur && typeof cur === "object"){
       // Keep the shape, empty the values \u2014 a field the form expects to exist
       // must not vanish, or the next render reads undefined.
@@ -1969,7 +2027,8 @@ window.srNewReport = function(kind){
   });
   window[k.photos] = [];
   if(k.plans) window[k.plans] = [];
-  window._srEditId = null;
+  _srSigsPut(kind, null);                                    // v342
+  if(srEditing(kind)) window._srEditId = null;               // v342: only this form's own report
   render();
   try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){ try{ window.scrollTo(0,0); }catch(_){} }
 };
@@ -1984,6 +2043,7 @@ window.srOpenReport = function(id){
   k.state.forEach(name=>{
     const v = r.state && r.state[name];
     if(v !== undefined && v !== null){ try{ window[name] = JSON.parse(JSON.stringify(v)); }catch(e){} }
+    else if(_srBlank[name]) window[name] = JSON.parse(_srBlank[name]);   // v342: not what the last report left here
   });
   window[k.photos] = (r.photos||[]).map(p=>{
     const o = {data:p.data, note:p.note||""};
@@ -1991,6 +2051,7 @@ window.srOpenReport = function(id){
     if(p.caption) o.caption = p.caption;
     return o;
   });
+  _srSigsPut(r.kind, r.signs);   // v342: signed as it was, or not signed at all
   srClearDirty();          // freshly opened: what is on screen is what is stored
   // The stored drawings are reference copies. They reopen so the report is
   // complete and recognisable, flagged so nobody mistakes them for the
@@ -2004,20 +2065,21 @@ window.srOpenReport = function(id){
 };
 
 window.srDeleteReport = async function(id){
-  // A guide's pages are separate documents; deleting only the report would
-  // leave them in the database forever, unreachable and still paid for.
+  // A guide's pages are separate documents. v342: they stay until the guide
+  // leaves the Recycle Bin for good (trashFilesPurge), so restoring it brings
+  // back a whole guide - it came back without a single page before.
   { const _r = (state.savedReports||[]).find(x=>x.id===id);
     if(_r && _r.kind === "trg" && typeof _trgDeleteAssets === "function"){
-      if(!confirm(`Delete "${_r.title||"this guide"}" and all its pages? This cannot be undone.`)) return;
-      try{ await _trgDeleteAssets(id); await fbDelete("savedReports", id);
-           if(window._srEditId===id) window._srEditId=null; render(); toast("Guide deleted"); }
-      catch(e){ toast("Could not delete that guide"); }
+      if(!confirm(`Delete "${_r.title||"this guide"}" and all its pages? An admin can restore it from the Recycle Bin for 30 days.`)) return;
+      if(!await fbDelete("savedReports", id)) return;          // fbDelete has said why
+      if(window._srEditId===id) window._srEditId=null;
+      render(); toast("Guide deleted");
       return;
     } }
   const r = (state.savedReports||[]).find(x=>x.id===id);
   if(!r) return;
   if(!confirm(`Delete "${r.title||r.kindLabel}"? This cannot be undone.`)) return;
-  try{ await fbDelete("savedReports", id); if(window._srEditId===id) window._srEditId=null; render(); toast("Report deleted"); }
+  try{ if(!(await fbDelete("savedReports", id))) return; if(window._srEditId===id) window._srEditId=null; render(); toast("Report deleted"); }
   catch(e){ toast("Could not delete that report"); }
 };
 
@@ -2025,25 +2087,26 @@ window.srDeleteReport = async function(id){
 function srSavedList(kind){
   const rows = (state.savedReports||[]).filter(r=>r.kind===kind)
     .slice().sort((a,b)=>String(b.savedAt||"").localeCompare(String(a.savedAt||"")));
-  const editing = window._srEditId;
+  const editing = srEditing(kind);
+  const when = iso => { const d = new Date(iso||""); return isNaN(d) ? "" : d.toLocaleString("en-GB",{day:"2-digit",month:"short",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };   // v342: local time, not UTC
   return `<div class="card">
     <div class="card-title">\u{1F4BE} Saved ${escapeHtml(SR_KINDS[kind].label)}s ${rows.length?`<span style="font-weight:400;color:var(--muted)">(${rows.length})</span>`:""}</div>
-    ${rows.length ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${rows.slice(0,40).map(r=>`
+    ${rows.length ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${listCapped("sr_"+kind, rows, 40).map(r=>`
       <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid ${editing===r.id?"#C9A84C":"var(--line)"};border-radius:10px;background:${editing===r.id?"rgba(201,168,76,.10)":"transparent"}">
         <div style="flex:1;min-width:0">
           <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(r.title||SR_KINDS[kind].label)}</div>
-          <div style="font-size:11px;color:var(--muted)">${escapeHtml(String(r.savedAt||"").slice(0,16).replace("T"," "))}${r.savedBy?" \u00b7 "+escapeHtml(r.savedBy):""}${(r.photos&&r.photos.length)?" \u00b7 \u{1F4F7} "+r.photos.length:""}${r.photosDropped?` \u00b7 <span style="color:#E65100">${r.photosDropped} not stored</span>`:""}</div>
+          <div style="font-size:11px;color:var(--muted)">${_srVariant(r)?`<strong>${escapeHtml(_srVariant(r))}</strong> \u00b7 `:""}${escapeHtml(when(r.savedAt))}${r.savedBy?" \u00b7 "+escapeHtml(r.savedBy):""}${(r.photos&&r.photos.length)?" \u00b7 \u{1F4F7} "+r.photos.length:""}${r.photosDropped?` \u00b7 <span style="color:#E65100">${r.photosDropped} not stored</span>`:""}</div>
         </div>
         <button class="btn btn-sm btn-secondary" onclick="srOpenReport(${jsArg(r.id)})">Open</button>
         <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="srDeleteReport(${jsArg(r.id)})">\u00d7</button>
-      </div>`).join("")}</div>`
+      </div>`).join("")}</div>${listMoreBtn("sr_"+kind, rows.length, 40)}`
     : `<div style="color:var(--muted);font-size:13px;margin-top:6px">Nothing saved yet. Fill the form above and press Save.</div>`}
   </div>`;
 }
 
 // The Save bar that goes at the bottom of each generator.
 function srSaveBar(kind){
-  const editing = window._srEditId;
+  const editing = srEditing(kind);
   const n = (window[SR_KINDS[kind].photos]||[]).length;
   return `<div class="card">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -2060,7 +2123,7 @@ function srSaveBar(kind){
     </div>
   </div>`;
 }
-Object.assign(window,{SR_KINDS, srSavedList, srSaveBar, _srPackPhotos, _srSnapshot});
+Object.assign(window,{SR_KINDS, srSavedList, srSaveBar, _srPackPhotos, _srSnapshot, srEditing});
 
 function renderPMReportTab(){
   if(!(isAdmin()||isHR()||hasCap("canExport"))) return `<div class="card"><div class="empty">No access.</div></div>`;
@@ -2959,7 +3022,8 @@ function hdCollect(){
   const pms       = (state.pmSchedules||[]).filter(s=>(s.project||"").trim()===pname);
   const incidents = (state.incidents||[]).filter(i=>(i.project||"").trim()===pname && (!i.date || inRange(i.date)));
   // Trimmed to the period, so a night shift at its edge counts only the part worked inside it.
-  const entries   = rowsInRange(state.daily||[], from, to).filter(r=>hasProject(r, pname));
+  // v342: only this project's share of a shared entry, and no entry that still waits for approval where that is required.
+  const entries   = apprFilter(rowsInRange(state.daily||[], from, to)).filter(r=>hasProject(r, pname)).map(r=>projectPart(r, pname));
   const requests  = (state.clientRequests||[]).filter(r=>(r.project||"").trim()===pname);
 
   const hours = entries.reduce((s,r)=>s+Number(r.duration||0),0);
@@ -2971,10 +3035,14 @@ function hdCollect(){
   entries.forEach(r=>{ const k=(r.employee||"—"); byEmp[k]=(byEmp[k]||0)+Number(r.duration||0); });
 
   const today = (typeof todayStr==="function") ? todayStr() : new Date().toISOString().slice(0,10);
+  // v342: a device keeps its warranty in warrantyExp (warrantyEnd only on a CSV
+  // import), so this register was empty for every project.
   const warranty = devices
-    .filter(d=>d.warrantyEnd)
+    .map(d=>({...d, warrantyEnd: devWarranty(d)})).filter(d=>d.warrantyEnd)   // v342: the date typed in Assets
     .map(d=>({...d, expired: String(d.warrantyEnd) < today}))
     .sort((a,b)=>String(a.warrantyEnd).localeCompare(String(b.warrantyEnd)));
+  // v342: the client is linked from the client's record (its projects), not from the project.
+  const client = String((proj && proj.client) || ((state.clients||[]).find(c=>(c.projects||[]).some(x=>String((x&&x.name)||x||"").trim()===pname))||{}).name || "").trim();
 
   const areas = proj ? (typeof getProjectAreas==="function" ? getProjectAreas(proj) : (proj.areas||[])) : [];
   const sla   = (typeof slaCompliance==="function") ? slaCompliance(pname) : null;
@@ -2983,13 +3051,13 @@ function hdCollect(){
   // previously selected project must never be printed against another.
   const trail = (window._hdDocs && window._hdDocs.project===pname) ? window._hdDocs : null;
   const docs  = trail ? trail.rows.filter(r=>{
-    const d = String(r.at||"").slice(0,10);
+    const d = tsDay(r.at);
     if(!d) return true;
     if(from && d<from) return false;
     if(to   && d>to)   return false;
     return true;
   }) : [];
-  return {m, proj, pname, from, to, devices, subs, pms, incidents, entries,
+  return {m, proj, pname, client, from, to, devices, subs, pms, incidents, entries,
           requests, hours, est, byCat, byEmp, warranty, areas, sla,
           docs, docsError: trail ? (trail.error||null) : null, docsLoaded: !!trail};
 }
@@ -3024,6 +3092,14 @@ window.hdSections = hdSections;
 window.hdSet = function(k,v){ window._hd[k]=v; };
 window.hdToggle = function(k){ window._hdSec[k]=!window._hdSec[k]; render(); };
 window.hdPickProject = function(v){
+  // v342: what the last project filled in by itself, and the signatures given for
+  // it, do not follow to the next one: B's dossier carried A's contract code.
+  const was = (state.projects||[]).find(x=>(x.name||"").trim()===String(window._hd.project||"").trim());
+  if(was && String(v||"").trim() !== (was.name||"").trim()){
+    window._hd.contractRef = "";
+    if(was.startDate && window._hd.from === was.startDate) window._hd.from = "";
+    ["hd_eng","hd_rep"].forEach(k=>{ delete window._sigStore[k]; if(window._sigAt) delete window._sigAt[k]; if(window._sigOpen) delete window._sigOpen[k]; });
+  }
   window._hd.project = v;
   // Default the period to the project's own dates the first time one is picked.
   const p = (state.projects||[]).find(x=>(x.name||"").trim()===String(v||"").trim());
@@ -3048,7 +3124,8 @@ const HD_SECTIONS = [
 ];
 
 function renderHandoverDossier(){
-  if(!(isAdmin()||hasCap("canViewReports"))) return `<div class="card"><div class="empty">Admin only.</div></div>`;
+  // v342: HR and Support see every other report and had this button too, but it opened on "Admin only."
+  if(!canSeeReports()) return `<div class="card"><div class="empty">Admin only.</div></div>`;
   const m = window._hd;
   const projects = (state.projects||[]).map(p=>p.name).filter(Boolean).sort();
   const D = m.project ? hdCollect() : null;
@@ -3198,17 +3275,19 @@ window.prLoadFromRecords = function(kind){
   const from = kind==="daily" ? (m.date||today()) : (m.from||"");
   const to   = kind==="daily" ? (m.date||today()) : (m.to||"");
   if(!from||!to) return toast("⚠ Set the report date / period first");
-  const rows=(state.daily||[]).filter(r=>
-    (r.project||"").trim()===proj &&
-    String(r.date||"")>=from && String(r.date||"")<=to &&
-    (!m.site || [r.site,r.area,[r.area,r.site].filter(Boolean).join(" › ")].includes(m.site)));
+  // v342: the same rows every report counts — a night shift's hours on the days
+  // they were worked, this project's share of a shared entry (it was left out),
+  // and only approved entries where approval is required.
+  const rows=apprFilter(rowsInRange(state.daily||[], from, to)).filter(r=>hasProject(r,proj) &&
+    (!m.site || [r.site,r.area,[r.area,r.site].filter(Boolean).join(" › ")].includes(m.site) || hasPlace(r,"site",m.site) || hasPlace(r,"area",m.site)))
+    .map(r=>projectPart(r,proj));
   if(!rows.length) return toast("No work entries found for this project in that period");
   rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.entryNo||0)-(b.entryNo||0));
   window._prTasks = rows.map(r=>({
     date:r.date||"",
     desc:(r.resolutionText||"").trim() || [r.taskCategory,r.taskSubcategory].filter(Boolean).join(" › ") || (r.workType||"") || (r.notes||""),
     location:[r.area,r.site].filter(Boolean).join(" › ") || (r.location||""),
-    by:r.employee||"", hours:r.duration||"", status:r.taskStatus||"Completed"
+    by:r.employee||"", hours:Number(r.duration) ? +Number(r.duration).toFixed(2) : "", status:r.taskStatus||"Completed"
   }));
   // manpower roll-up for the period
   const byEmp={};
@@ -3446,8 +3525,11 @@ window.girekUpdInfoHTML = function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v341";
+const APP_BUILD = "v342";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
+// v342: every saved-report form as it is before anyone types in it, for "start a new one".
+Object.values(SR_KINDS).forEach(k => k.state.forEach(n => {
+  if(window[n] && typeof window[n] === "object") try{ _srBlank[n] = JSON.stringify(window[n]); }catch(e){} }));
 // v324: one save at a time (see oneSaveWrap in 01-core.js)
 oneSaveWrap(["srSaveReport"]);

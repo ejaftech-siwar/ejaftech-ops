@@ -302,7 +302,15 @@ function dwNearestAci(hex){
   DW_DXF_ACI.forEach(([i, h]) => { const q = _dwRgb(h); const d = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 + (q[2] - c[2]) ** 2; if(d < bd){ bd = d; best = i; } });
   return best;
 }
-function dwDxfName(s){ return String(s || "0").toUpperCase().replace(/[^A-Z0-9_\-$]+/g, "_").slice(0, 31) || "0"; }
+// v342: DXF R12 names hold only A-Z, 0-9, _ - $. Arabic and Kurdish letters are
+// written in Latin ones, so a layer keeps a name of its own (it became "_").
+const _DW_LAT = {"ا":"A","أ":"A","إ":"I","آ":"AA","ء":"","ؤ":"O","ئ":"E","ب":"B","ت":"T","ث":"TH","ج":"J","ح":"H","خ":"KH","د":"D","ذ":"DH","ر":"R","ز":"Z","س":"S","ش":"SH","ص":"S","ض":"D","ط":"T","ظ":"Z","ع":"A","غ":"GH","ف":"F","ق":"Q","ك":"K","ل":"L","م":"M","ن":"N","ه":"H","و":"W","ي":"Y","ى":"A","ة":"A",
+  "پ":"P","چ":"CH","ڕ":"R","ژ":"ZH","ڤ":"V","ک":"K","گ":"G","ڵ":"L","ۆ":"O","ێ":"E","ی":"Y","ە":"E","ھ":"H","ۀ":"E"};
+function _dwLatin(s){
+  return String(s).normalize("NFC").replace(/[\u064B-\u0652\u0640\u200B-\u200F]/g, "").replace(/[\u0621-\u06FF]/g, c => _DW_LAT[c] != null ? _DW_LAT[c] : /[\u0660-\u0669]/.test(c) ? String(c.charCodeAt(0) - 0x660) : /[\u06F0-\u06F9]/.test(c) ? String(c.charCodeAt(0) - 0x6F0) : c)
+    .replace(/[\u00C0-\u024F]/g, c => c.normalize("NFD").replace(/[\u0300-\u036F]/g, ""));
+}
+function dwDxfName(s){ s = _dwLatin(s || "0"); return String(s || "0").toUpperCase().replace(/[^A-Z0-9_\-$]+/g, "_").slice(0, 31) || "0"; }
 class DwDxf {
   constructor(){ this.layers = new Map([["0", {aci:7, lt:"CONTINUOUS"}]]); this.lts = new Map(); this.blocks = new Map(); this.ents = []; this.ext = [Infinity, Infinity, -Infinity, -Infinity]; this.kind = "dxf"; this.st = {}; this.styles = new Map(); this.bbase = new Map(); this.bflag = new Map(); }
   layer(n, aci, lt){ n = dwDxfName(n); if(!this.layers.has(n)) this.layers.set(n, {aci:aci || 7, lt:lt || "CONTINUOUS"}); return n; }
@@ -565,7 +573,7 @@ function dwLegendRows(d, opt){
     const ct = {};
     (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total; });
     if(typeof dwRtLegendCab === "function") dwRtLegendCab(d, ct, rows);       // v314: by system, with the standard
-    else Object.keys(ct).forEach(t => rows.push({t:"cab", c:t, lb:(DW_CABLES[t] || DW_CABLES.cat6).lb, n:dwUpm(d) ? Math.ceil(ct[t]) + " m" : ""}));
+    else Object.keys(ct).forEach(t => rows.push({t:"cab", c:t, lb:(DW_CABLES[t] || DW_CABLES.cat6).lb, n:dwUpm(d) ? dwCeilM(ct[t]) + " m" : ""}));
   }
   if(typeof dwMepLegend === "function" && V.tray !== false) dwMepLegend(d, rows, o);
   const zk = {};
@@ -961,8 +969,10 @@ function dwDxfModel(d, bg, opt){
     if(bg.cad && typeof dwCadDxfInto === "function") o.cadLeft = dwCadDxfInto(W, bg, hid, bgNames);
     else bg.layers.forEach(Lr => {
       if(hid[Lr.n] === false) return;                              // hidden in the editor: left out
-      bgNames.add(Lr.n);
-      const L = W.layer(Lr.n, Lr.c || 7);
+      // v342: two names that shorten to the same 31 letters stay two layers
+      let nm = dwDxfName(Lr.n), k2 = 2; while(bgNames.has(nm)) nm = dwDxfName(Lr.n).slice(0, 27) + "_" + (k2++);
+      bgNames.add(nm);
+      const L = W.layer(nm, Lr.c || 7);
       Lr.polys.forEach(g => { const p = new Array(g.p.length); for(let i = 0; i < g.p.length; i += 2){ p[i] = g.p[i] + ox; p[i + 1] = g.p[i + 1] + oy; } W.poly(p, !!g.z, L); });
       Lr.texts.forEach(t => W.text(t.s, t.x + ox, t.y + oy, t.h, t.r || 0, t.al, t.va, L));   // v299: the drawing's own text height (it was shrunk)
     });
@@ -1017,6 +1027,8 @@ class DwDxfPages extends DwDxfSheet {
 // ════════════════════════════════════════════════════════════════════════════
 //  EXCEL — schedules, BOQ, IP plan, cables, racks, labels
 // ════════════════════════════════════════════════════════════════════════════
+// v342: whole metres to order. 50 m and 10% is 55 m; the raw sum (55.00000000000001) was rounded up to 56.
+function dwCeilM(m){ return Math.ceil(dwRound(Number(m) || 0, 3)); }
 function dwBoqRows(d){
   if(typeof dwCbReg === "function") dwCbReg(d);              // v313: the drawing's own cable types
   const out = [], kinds = {};
@@ -1055,7 +1067,7 @@ function dwBoqRows(d){
     clb[k] = typeof dwRtCabBoqLb === "function" ? dwRtCabBoqLb(c, d) : typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb;   // v314: with its standard
     if(c.m && !cm[k]) cm[k] = c.m;
   });
-  Object.keys(ct).forEach(k => out.push(["", clb[k], cm[k] || ((d.cat || {})[k] || {}).m || "", "Cabling", "m", Math.ceil(ct[k])]));
+  Object.keys(ct).forEach(k => out.push(["", clb[k], cm[k] || ((d.cat || {})[k] || {}).m || "", "Cabling", "m", dwCeilM(ct[k])]));
   if(typeof dwMepBoq === "function") dwMepBoq(d, add);
   if(typeof dwCbBoq === "function") dwCbBoq(d, add);         // v313: accessories counted per link
   // v329: quantities added up from several items keep 3 decimals (no 405.20000000000005)
@@ -1097,7 +1109,7 @@ async function dwExcel(d, fname){
   sheet("BOQ", "Bill of quantities", ["Item", "Description", "Model", "System", "Unit", "Qty"], dwBoqRows(d));
   if(dwUpm(d)) sheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Ends (m)", "Slack %", "To order (m)"],
     (d.cables || []).map(c => { const L = dwCableLen(c, d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag : ""; };
-      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), L.ends ? dwRound(L.ends, 1) : "", dwRound(L.slack, 1), Math.ceil(L.total)]; }));   // v339: end allowance (58)
+      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), L.ends ? dwRound(L.ends, 1) : "", dwRound(L.slack, 1), dwCeilM(L.total)]; }));   // v339: end allowance (58)
   sheet("IP plan", "IP address plan", ["Tag", "Type", "IP address", "VLAN", "Switch", "Port", "Model"],
     items.filter(it => (it.p || {}).ip).map(it => { const p = it.p || {}; return [it.tag || "", dwKind(it.k).lb, p.ip, p.vlan || "", p.sw || "", p.port || "", p.m || ""]; })
       .sort((a, b) => String(a[2]).split(".").map(x => x.padStart(3, "0")).join(".").localeCompare(String(b[2]).split(".").map(x => x.padStart(3, "0")).join("."))));
@@ -1213,7 +1225,7 @@ function dwExportOpts(){
     ${d.bg && d.bg.kind === "dxf" ? `<div class="dw-tgs col">
       <label class="dw-tg"><input type="radio" name="dwDxfBg" ${X.dxfBg !== false ? "checked" : ""} onchange="window._dwEx.dxfBg=true;dwExportOpen()"><span>The whole drawing<em>your DXF, on its own layers, with what you added</em></span></label>
       <label class="dw-tg"><input type="radio" name="dwDxfBg" ${X.dxfBg === false ? "checked" : ""} onchange="window._dwEx.dxfBg=false;dwExportOpen()"><span>Only what you added<em>to paste into the original</em></span></label></div>` : ""}
-    <div class="dw-note">${arch ? "Walls, doors, windows, rooms, dimensions, grid, columns, stairs and fixtures go on the US National CAD Standard layers (A-WALL, A-DOOR, A-GLAZ, A-AREA, S-GRID …). " : ""}${d.bg && d.bg.kind === "dxf" ? (X.dxfBg !== false ? "Same coordinates and layer names as your DXF; background layers you hid are left out. Blocks and dimensions of the original come back as plain lines and texts; hatches are not carried. " : "Same coordinates as your DXF: paste it into the original drawing with <b>Paste to original coordinates</b>, or attach it as an Xref at 0,0. ") : "Coordinates are " + (d.bg ? "the picture's pixels" : "metres") + ". "}DXF R12 — opens in every AutoCAD version, BricsCAD and LibreCAD. For a DWG, open it in AutoCAD and use <b>Save As → DWG</b>.</div>` : ""}`;
+    <div class="dw-note">${arch ? "Walls, doors, windows, rooms, dimensions, grid, columns, stairs and fixtures go on the US National CAD Standard layers (A-WALL, A-DOOR, A-GLAZ, A-AREA, S-GRID …). " : ""}${d.bg && d.bg.kind === "dxf" ? (X.dxfBg !== false ? "Same coordinates and layers as your DXF (R12 writes layer names in capitals, up to 31 letters, Arabic ones in Latin letters); background layers you hid are left out. Blocks and dimensions of the original come back as plain lines and texts; hatches are not carried. " : "Same coordinates as your DXF: paste it into the original drawing with <b>Paste to original coordinates</b>, or attach it as an Xref at 0,0. ") : "Coordinates are " + (d.bg ? "the picture's pixels" : "metres") + ". "}DXF R12 — opens in every AutoCAD version, BricsCAD and LibreCAD. For a DWG, open it in AutoCAD and use <b>Save As → DWG</b>.</div>` : ""}`;
   return `<div class="dw-note">One workbook: device schedule, bill of quantities, cable schedule, IP plan, camera coverage, racks and their contents, patch-panel labels, intrusion zones${arch ? ", rooms, doors, windows, wall quantities and building items" : ""} and revisions. Empty sheets and columns are left out.</div>`;
 }
 window.dwExportPx = function(){

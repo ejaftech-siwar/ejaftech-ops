@@ -524,15 +524,21 @@ function _dwRk3Table(P, rows, x, yTop, w, rh, th, f, cols){
   const C = cols || DW_RK3_COLS, num = cols ? -1 : 6, sz = Math.max(1.6, Math.min(2.3, rh * 0.52));
   P.style({fill:"#EEF3FB", stroke:null}); P.path([[x, yTop - th, x + w, yTop - th, x + w, yTop, x, yTop]], true);
   let cx = x;
-  C.forEach(c => { P.text(c[0], cx + 1, yTop - th + 1.8 * f, {size:Math.max(1.5, 1.8 * f), bold:true, color:DW_NAVY}); cx += c[1] * w; });
+  // v342: on a small sheet a text is drawn a little smaller before it is cut: "100%" read "10…",
+  // and every tag "RK-01-…"
+  const fitZ = (s, m, z, b) => { const e = dwTextEm(String(s), b); return e > 0 ? Math.max(z * 0.68, Math.min(z, m / e)) : z; };
+  C.forEach(c => { P.text(c[0], cx + 1, yTop - th + 1.8 * f, {size:fitZ(c[0], c[1] * w - 1.4, Math.max(1.5, 1.8 * f), true), bold:true, color:DW_NAVY}); cx += c[1] * w; });
   let y = yTop - th;
   rows.forEach((r, i) => {
     if(i % 2){ P.style({fill:"#F7F9FC", stroke:null}); P.path([[x, y - rh, x + w, y - rh, x + w, y, x, y]], true); }
     let xx = x;
     r.forEach((v, k) => {
       const cw = C[k][1] * w, al = num >= 0 && k >= num ? "r" : "l", bold = cols ? k === 0 : k === 2;
+      // v342: a text runs on over the empty cells after it (a CHECK was cut to one narrow column, its unit's name lost)
+      let tw = cw; if(cols && k) for(let j = k + 1; j < r.length && (r[j] == null || r[j] === ""); j++) tw += C[j][1] * w;
       const bad = /⚠/.test(String(v)) || (cols && /^(CHECK)$/.test(String(r[0]))) || (cols && k === r.length - 1 && v && !/^OK$/.test(String(v)) && !/^rough/.test(String(v)));
-      P.text(dwFitText(String(v == null ? "" : v), cw - 2, sz, bold), al === "r" ? xx + cw - 1 : xx + 1, y - rh + (rh - sz) / 2 + 0.25 * sz, {size:sz, bold, al, color:bad ? "#C62828" : DW_INK});
+      const s = String(v == null ? "" : v), z = fitZ(s, tw - 2, sz, bold);
+      P.text(dwFitText(s, tw - 1.98, z, bold), al === "r" ? xx + cw - 1 : xx + 1, y - rh + (rh - sz) / 2 + 0.25 * sz, {size:z, bold, al, color:bad ? "#C62828" : DW_INK});
       xx += cw;
     });
     y -= rh;

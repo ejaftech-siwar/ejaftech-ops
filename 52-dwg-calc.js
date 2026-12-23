@@ -72,7 +72,7 @@ dwZonePrims = function(z, d){ return z && z.t === "rcl" ? dwRcPrims(z, d) : _dwR
 // things (host door or pole, rack, circuit, switch port, recorder channel,
 // loop address) and its identity (address, name).
 const DW_MATCH_KEEP = new Set(["pole", "host", "onpole", "eq", "ip", "mac", "sn", "serial", "asset", "assetId", "db", "cct", "db2", "cct2",
-  "fed", "fed2", "fcct", "sw", "swa", "port", "ports", "nvr", "ch", "chn", "zn", "zone", "z", "tap", "addr", "dname", "upc", "link"]);
+  "fed", "fed2", "fcct", "sw", "swa", "port", "ports", "nvr", "ch", "chn", "zn", "zone", "z", "tap", "addr", "dname", "upc", "link", "cpcol"]);
 function dwMatchBtn(it){
   const d = _dwE && _dwE.d; if(!d) return "";
   const n = (d.items || []).filter(x => x.k === it.k && x.id !== it.id).length;
@@ -131,7 +131,12 @@ window.dwMatchRun = function(){
 // sheet gives the real figure for a scene.
 const DW_CALC_MBPS = [[1920, 2], [2560, 3], [2592, 3], [3072, 4], [3840, 6], [4000, 8]];
 const DW_CALC_BATT = [1.2, 2.1, 3.2, 7, 12, 17, 18, 24, 26, 33, 38, 40, 45, 55, 65, 75, 100, 120, 150, 200];
-function _dwcN(v, def){ const x = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(x) ? x : def; }
+// v342: "1,500" (as the app itself writes it) and "1 500" are fifteen hundred; "4,5" is still four and a half.
+function _dwcN(v, def){
+  let s = String(v == null ? "" : v).replace(/\s+/g, "");
+  s = /^-?[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s) ? s.replace(/,/g, "") : s.replace(",", ".");
+  const x = parseFloat(s); return isFinite(x) ? x : def;
+}
 function _dwcFmt(v, dp){ return isFinite(v) ? Number(v).toLocaleString("en-GB", {maximumFractionDigits:dp == null ? 1 : dp}) : "—"; }
 // What the drawing suggests, before anyone types.
 function dwCalcDefaults(d){
@@ -167,12 +172,25 @@ function dwCalcDefaults(d){
     fa:{rows, t1:24, t2:0.5},
     ups:{w:Math.round(W) || 1000, v:12, n:4, ah:9, str:1, eff:92, dod:80, age:80, want:30}};
 }
+// v342: "Keep on the drawing" also froze what comes from the drawing: with ten detectors or cameras more,
+// the sheet still printed the old count as "Placed on this drawing". A box typed by hand is kept as text,
+// one never touched as a number, so the untouched ones follow the drawing again.
+function _dwcKept(D, C, keys){
+  const o = Object.assign({}, D, C || {});
+  keys.forEach(k => { if(typeof o[k] === "number" && D[k] != null) o[k] = D[k]; });
+  return o;
+}
 function dwCalcState(d){
   const D = dwCalcDefaults(d), C = d.calc || {};
-  const out = {nvr:Object.assign({}, D.nvr, C.nvr || {}), ups:Object.assign({}, D.ups, C.ups || {}), fa:Object.assign({}, D.fa, C.fa || {})};
+  const out = {nvr:_dwcKept(D.nvr, C.nvr, ["cams", "mbps"]), ups:_dwcKept(D.ups, C.ups, ["w"]), fa:Object.assign({}, D.fa, C.fa || {})};
   if(!(C.fa && Array.isArray(C.fa.rows))) out.fa.rows = D.fa.rows;
-  if(typeof dwPvCalcDefaults === "function") out.pv = Object.assign({}, dwPvCalcDefaults(d), C.pv || {});        // v326: solar PV
-  if(typeof dwDtCalcDefaults === "function") out.dt = Object.assign({}, dwDtCalcDefaults(d), C.dt || {});        // v327: drive-thru
+  else {
+    const now = {}; D.fa.rows.forEach(r => { if(r.k) now[r.k] = r; });
+    out.fa.rows = C.fa.rows.map(r => r && r.k && typeof r.q === "number" ? Object.assign({}, r, {q:now[r.k] ? now[r.k].q : 0}) : r)
+      .filter(r => r && !(r.k && r.q === 0)).concat(D.fa.rows.filter(r => r.k && !C.fa.rows.some(x => x && x.k === r.k)));
+  }
+  if(typeof dwPvCalcDefaults === "function") out.pv = _dwcKept(dwPvCalcDefaults(d), C.pv, ["kwp"]);               // v326: solar PV
+  if(typeof dwDtCalcDefaults === "function") out.dt = _dwcKept(dwDtCalcDefaults(d), C.dt, ["ln", "sp", "av"]);    // v327: drive-thru
   return out;
 }
 // The sums, plain numbers in, plain numbers out (also used by the tests).
@@ -187,7 +205,8 @@ function dwCalcNvr(N){
   if(N.raid === "r5") disks = Math.max(3, disks);
   if(N.raid === "r6") disks = Math.max(4, disks);
   if(!(need > 0)) disks = 0;
-  return {tb, need, disks, raw:disks * disk, inMbps:cams * mbps, perDayGB:cams * mbps * 3600 * hrs * act / 8 / 1000};
+  return {tb, need, disks, raw:disks * disk, inMbps:cams * mbps, perDayGB:cams * mbps * 3600 * hrs * act / 8 / 1000,
+    cams, mbps, hrs, days, act:act * 100, disk, spare:spare * 100};          // v342: the figures used, for the sheet
 }
 function dwCalcFa(F){
   const rows = (F.rows || []).map(r => ({...r, q:Math.max(0, _dwcN(r.q, 0)), sb:Math.max(0, _dwcN(r.sb, 0)), al:Math.max(0, _dwcN(r.al, 0))}));
@@ -200,12 +219,13 @@ function dwCalcFa(F){
   return {rows, I1, I2, T1, T2, C, batt, chg, noPanel:!!panel && !(panel.sb > 0)};
 }
 function dwCalcUps(U){
-  const w = Math.max(0, _dwcN(U.w, 0)), V = Math.max(0, _dwcN(U.v, 12)) * Math.max(1, _dwcN(U.n, 1)), ah = Math.max(0, _dwcN(U.ah, 0)), str = Math.max(1, _dwcN(U.str, 1));
-  const k = Math.max(0, _dwcN(U.eff, 92)) / 100 * Math.max(0, _dwcN(U.dod, 80)) / 100 * Math.max(0, _dwcN(U.age, 80)) / 100;
+  const v = Math.max(0, _dwcN(U.v, 12)), n = Math.max(1, _dwcN(U.n, 1)), eff = Math.max(0, _dwcN(U.eff, 92)), dod = Math.max(0, _dwcN(U.dod, 80)), age = Math.max(0, _dwcN(U.age, 80));
+  const w = Math.max(0, _dwcN(U.w, 0)), V = v * n, ah = Math.max(0, _dwcN(U.ah, 0)), str = Math.max(1, _dwcN(U.str, 1));
+  const k = eff / 100 * dod / 100 * age / 100;
   const wh = V * ah * str, usable = wh * k;
   const hrs = w > 0 ? usable / w : 0, want = Math.max(0, _dwcN(U.want, 0)) / 60;
   const ahNeed = V > 0 && k > 0 ? w * want / (V * k * str) : 0;
-  return {w, V, wh, usable, min:hrs * 60, ahNeed, va:w / 0.9, vaRec:w / 0.9 * 1.25};
+  return {w, V, wh, usable, min:hrs * 60, ahNeed, va:w / 0.9, vaRec:w / 0.9 * 1.25, v, n, ah, str, eff, dod, age, want:want * 60};
 }
 // The rows of the "ELV calculations" sheet.
 function dwCalcRows(d){
@@ -213,12 +233,13 @@ function dwCalcRows(d){
   if(C.nvr){
     const N = S.nvr, R = dwCalcNvr(N);
     rows.push({sec:"NVR storage"}, {hd:["ITEM", "VALUE", "BASIS"]});
-    rows.push(["Cameras", String(N.cams), "Placed on this drawing, or entered"]);
-    rows.push(["Average bitrate", `${_dwcFmt(N.mbps)} Mbps per camera`, "H.265, 25 fps, from the data sheet or the recorder's calculator"]);
-    rows.push(["Recording", `${_dwcFmt(N.hrs)} h a day, ${_dwcFmt(N.act, 0)} % of the time, kept ${_dwcFmt(N.days, 0)} days`, ""]);
+    // v342: the sheet writes the figures the sum used: an emptied box printed "kept 0 days", "4,5" printed "—"
+    rows.push(["Cameras", _dwcFmt(R.cams, 0), "Placed on this drawing, or entered"]);
+    rows.push(["Average bitrate", `${_dwcFmt(R.mbps)} Mbps per camera`, "H.265, 25 fps, from the data sheet or the recorder's calculator"]);
+    rows.push(["Recording", `${_dwcFmt(R.hrs)} h a day, ${_dwcFmt(R.act, 0)} % of the time, kept ${_dwcFmt(R.days, 0)} days`, ""]);
     rows.push(["Recorded per day", `${_dwcFmt(R.perDayGB, 0)} GB`, "Cameras × bitrate × hours ÷ 8"]);
-    rows.push(["Storage needed", `${_dwcFmt(R.tb, 2)} TB (${_dwcFmt(R.need, 2)} TB with ${_dwcFmt(N.spare, 0)} % spare)`, "Decimal TB, as disks are sold"]);
-    rows.push(["Disks", `${R.disks} × ${_dwcFmt(N.disk, 0)} TB (${{none:"no RAID", r1:"RAID 1", r5:"RAID 5", r6:"RAID 6", r10:"RAID 10"}[N.raid] || "RAID 5"})`, `Recorder bandwidth in: ${_dwcFmt(R.inMbps, 0)} Mbps`]);
+    rows.push(["Storage needed", `${_dwcFmt(R.tb, 2)} TB (${_dwcFmt(R.need, 2)} TB with ${_dwcFmt(R.spare, 0)} % spare)`, "Decimal TB, as disks are sold"]);
+    rows.push(["Disks", `${R.disks} × ${_dwcFmt(R.disk, 2)} TB (${{none:"no RAID", r1:"RAID 1", r5:"RAID 5", r6:"RAID 6", r10:"RAID 10"}[N.raid] || "RAID 5"})`, `Recorder bandwidth in: ${_dwcFmt(R.inMbps, 0)} Mbps`]);
   }
   if(C.fa){
     const R = dwCalcFa(S.fa);
@@ -229,15 +250,17 @@ function dwCalcRows(d){
     rows.push(["Battery needed", `${_dwcFmt(R.C, 2)} Ah`, "C = 1.25 × (T1·I1 + 1.75 × T2·I2), BS 5839-1"]);
     rows.push(["Battery to fit", R.batt ? `${R.batt} Ah (2 × 12 V in series)` : "Larger than 200 Ah: split the load", "Next standard size"]);
     rows.push(["Charger", `at least ${_dwcFmt(R.chg, 2)} A`, "EN 54-4: 80 % of capacity back within 24 h"]);
+    // v342: the screen warned of this, the printed sheet did not
+    if(R.noPanel) rows.push(["Still open", "The panel's own standby and alarm current is not in the sum: the battery must be larger than this", "Its data sheet"]);
   }
   if(C.ups){
-    const U = S.ups, R = dwCalcUps(U);
+    const R = dwCalcUps(S.ups), f = _dwcFmt;
     rows.push({sec:"UPS backup time"}, {hd:["ITEM", "VALUE", "BASIS"]});
     rows.push(["Load", `${_dwcFmt(R.w, 0)} W`, "Racks on this drawing, or entered"]);
-    rows.push(["Battery bank", `${U.n} × ${U.v} V ${U.ah} Ah × ${U.str} string${Number(U.str) === 1 ? "" : "s"} = ${_dwcFmt(R.wh / 1000, 2)} kWh`, ""]);
-    rows.push(["Usable", `${_dwcFmt(R.usable / 1000, 2)} kWh`, `Inverter ${U.eff} %, depth of discharge ${U.dod} %, ageing ${U.age} %`]);
+    rows.push(["Battery bank", `${f(R.n)} × ${f(R.v)} V ${f(R.ah)} Ah × ${f(R.str)} string${R.str === 1 ? "" : "s"} = ${f(R.wh / 1000, 2)} kWh`, ""]);
+    rows.push(["Usable", `${_dwcFmt(R.usable / 1000, 2)} kWh`, `Inverter ${f(R.eff)} %, depth of discharge ${f(R.dod)} %, ageing ${f(R.age)} %`]);
     rows.push(["Backup time", `${_dwcFmt(R.min, 0)} min`, "Estimate: the UPS maker's runtime chart governs, above all under 1 hour"]);
-    if(Number(U.want) > 0) rows.push([`For ${U.want} min`, `${_dwcFmt(R.ahNeed, 1)} Ah per string`, "Same bank voltage and factors"]);
+    if(R.want > 0) rows.push([`For ${f(R.want)} min`, `${_dwcFmt(R.ahNeed, 1)} Ah per string`, "Same bank voltage and factors"]);
     rows.push(["UPS size", `at least ${_dwcFmt(R.va / 1000, 2)} kVA, ${_dwcFmt(R.vaRec / 1000, 2)} kVA with 25 % room`, "Power factor 0.9"]);
   }
   if(C.pv && S.pv && typeof dwPvCalcRows === "function") dwPvCalcRows(S.pv, rows);                                 // v326: solar PV
@@ -246,7 +269,9 @@ function dwCalcRows(d){
 }
 window.dwCalcOpen = function(tab){
   const E = _dwE; if(!E) return;
-  const d = E.d, S = window._dwCalcS = dwCalcState(d), T = window._dwCalcTab = tab || window._dwCalcTab || "nvr";
+  // v342: going to another tab of the open calculators keeps what was typed in this one
+  const d = E.d, S = tab && window._dwCalcS && window._dwCalcD === d && document.getElementById("dwCalcR") ? window._dwCalcS : dwCalcState(d), T = window._dwCalcTab = tab || window._dwCalcTab || "nvr";
+  window._dwCalcS = S; window._dwCalcD = d;
   const inp = (grp, k, lb, v, extra) => `<div><label class="dw-lbl">${lb}</label><input type="text" inputmode="decimal" value="${_dwEsc(String(v == null ? "" : v))}" oninput="dwCalcSet('${grp}','${k}',this.value)"${extra || ""}></div>`;
   const sel = (grp, k, lb, v, opts) => `<div><label class="dw-lbl">${lb}</label><select onchange="dwCalcSet('${grp}','${k}',this.value)">${opts.map(o => `<option value="${o[0]}" ${String(o[0]) === String(v) ? "selected" : ""}>${o[1]}</option>`).join("")}</select></div>`;
   let body = "";
@@ -288,8 +313,8 @@ function dwCalcResultHTML(T){
   const li = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
   if(T === "nvr"){
     const R = dwCalcNvr(S.nvr);
-    return li("Recorded per day", _dwcFmt(R.perDayGB, 0) + " GB") + li("Storage needed", `${_dwcFmt(R.tb, 2)} TB`) + li(`With ${_dwcFmt(S.nvr.spare, 0)} % spare`, `${_dwcFmt(R.need, 2)} TB`)
-      + li("Disks", R.disks ? `${R.disks} × ${_dwcFmt(S.nvr.disk, 0)} TB` : "—") + li("Recorder bandwidth in", `${_dwcFmt(R.inMbps, 0)} Mbps`);
+    return li("Recorded per day", _dwcFmt(R.perDayGB, 0) + " GB") + li("Storage needed", `${_dwcFmt(R.tb, 2)} TB`) + li(`With ${_dwcFmt(R.spare, 0)} % spare`, `${_dwcFmt(R.need, 2)} TB`)
+      + li("Disks", R.disks ? `${R.disks} × ${_dwcFmt(R.disk, 2)} TB` : "—") + li("Recorder bandwidth in", `${_dwcFmt(R.inMbps, 0)} Mbps`);
   }
   if(T === "fa"){
     const R = dwCalcFa(S.fa);
@@ -301,7 +326,7 @@ function dwCalcResultHTML(T){
   if(T === "dt" && S.dt && typeof dwDtCalcResult === "function") return dwDtCalcResult(S.dt, li);                // v327: drive-thru
   const R = dwCalcUps(S.ups);
   return li("Battery energy", `${_dwcFmt(R.wh / 1000, 2)} kWh`) + li("Usable", `${_dwcFmt(R.usable / 1000, 2)} kWh`) + li("Backup time", `${_dwcFmt(R.min, 0)} min`)
-    + (Number(S.ups.want) > 0 ? li(`For ${S.ups.want} min`, `${_dwcFmt(R.ahNeed, 1)} Ah per string`) : "") + li("UPS size", `≥ ${_dwcFmt(R.vaRec / 1000, 2)} kVA`);
+    + (R.want > 0 ? li(`For ${_dwcFmt(R.want)} min`, `${_dwcFmt(R.ahNeed, 1)} Ah per string`) : "") + li("UPS size", `≥ ${_dwcFmt(R.vaRec / 1000, 2)} kVA`);
 }
 window.dwCalcSet = function(g, k, v){
   const S = window._dwCalcS; if(!S || !S[g]) return;
@@ -339,7 +364,7 @@ dwGsPaint = function(P, d, kind, chunk, A, f){
 // ── Drawing register and transmittal ────────────────────────────────────────
 function _dwRegRev(d){
   const R = (d.revs || []).slice(), cur = R.filter(r => r.r === d.rev).pop() || R[R.length - 1];
-  return {rev:d.rev || (cur && cur.r) || "0", date:(cur && cur.d) || String(d.updatedAt || "").slice(0, 10), desc:(cur && cur.desc) || ""};
+  return {rev:d.rev || (cur && cur.r) || "0", date:(cur && cur.d) || tsDay(d.updatedAt), desc:(cur && cur.desc) || ""};
 }
 function dwRegList(project){
   return (state.drawings || []).filter(d => !project || (d.project || "") === project)

@@ -704,9 +704,9 @@ function dwArchHandles(obj){
   else if(t === "dim"){ out.push({k:"ad0", x:obj.a[0], y:obj.a[1]}, {k:"ad1", x:obj.b[0], y:obj.b[1]}); }
   else if(t === "grid" && obj.a && obj.b){ out.push({k:"ag0", x:obj.a[0], y:obj.a[1]}, {k:"ag1", x:obj.b[0], y:obj.b[1]}); }
   else if(t === "col" || t === "fx"){
-    const K = t === "fx" ? DW_FX[obj.k] || {} : {}, ext = Math.max(Number(obj.w) || K.w || 0.4, Number(obj.dp) || K.dp || 0.4) * u * 0.62 + 18 / E.s;
+    const K = t === "fx" ? DW_FX[obj.k] || {} : {}, ext = Math.max(Number(obj.w) || K.w || 0.4, Number(obj.dp) || K.dp || 0.4) * u * 0.62 + 18 / E.s, far = Math.max(ext, 40 / E.s);      // v342: clear of a small column when zoomed out
     const a = (Number(obj.a) || 0) * Math.PI / 180;
-    out.push({k:"arot", x:Number(obj.x) + ext * Math.cos(a), y:Number(obj.y) + ext * Math.sin(a), cx:Number(obj.x), cy:Number(obj.y)});
+    out.push({k:"arot", x:Number(obj.x) + far * Math.cos(a), y:Number(obj.y) + far * Math.sin(a), cx:Number(obj.x), cy:Number(obj.y)});
   }
   return out;
 }
@@ -1081,7 +1081,7 @@ window.dwASet = function(f, v, kind){
     else if(f.indexOf("p.") === 0){ obj.p = obj.p || {}; const k = f.slice(2); if(val === "" || val === null || val === false || (kind === 1 && !(val > 0))) delete obj.p[k]; else obj.p[k] = val; if(!Object.keys(obj.p).length) delete obj.p; }
   }
   dwEdChanged();
-  dwEdPanel();
+  dwEdPanelSoon();                              // v342
 };
 // A wall's length or angle typed: the far end moves. If a wall meets it there
 // square-on, that wall moves with it, so a room grows instead of skewing.
@@ -1263,7 +1263,7 @@ window.dwGridGenOpen = function(){
 };
 window.dwGridGenGo = function(){
   const E = _dwE; if(!E) return;
-  const u = dwUpm(E.d) || 1, list = id => _dwVal(id).split(/[,;\s]+/).map(s => parseFloat(s.replace(",", "."))).filter(v => v > 0);
+  const u = dwUpm(E.d) || 1, list = id => _digitsAscii(_dwVal(id)).split(/[,;\u060C\s]+/).map(s => parseFloat(s.replace(",", "."))).filter(v => v > 0);
   const sx = list("dwGgX"), sy = list("dwGgY");
   if(!sx.length && !sy.length) return toast("Type at least one spacing");
   if(sx.length + sy.length > 60) return toast("That is more than 60 lines — check the spacings");

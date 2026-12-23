@@ -28,8 +28,7 @@ const TZ_GROUPS=[
   ]],
 ];
 window.saveAppTZ=async function(tz){
-  await fbSave("settings",{..._dtDoc(),id:"dateTime",tz});   // merge: keep manual mode/offset
-  saveToast("🌍 Timezone updated ✓");
+  if(await fbSave("settings",{..._dtDoc(),id:"dateTime",tz})) saveToast("🌍 Timezone updated ✓");   // merge: keep manual mode/offset
 };
 window.applyManualDT=async function(){
   const el=document.getElementById("dtManual");
@@ -62,7 +61,7 @@ async function _wcSave(patch){
   if(cur) docs.splice(docs.indexOf(cur), 1, next); else docs.push(next);
   _wcCache = {src:null, cal:null};
   render();
-  try{ await fbSave("settings", next); saveToast("Work calendar saved \u2713"); }
+  try{ if(await fbSave("settings", next)) saveToast("Work calendar saved \u2713"); }
   catch(e){ toast("\u26a0 Could not save the work calendar"); }
 }
 window.wcToggleWeekend = function(dow){
@@ -245,6 +244,10 @@ window.pwSet = function(k, v){
   const f = window.profileForm;
   const s = document.getElementById("pwStrength");
   if(s) s.innerHTML = f.newPass ? passwordStrengthBar(f.newPass) : "";
+  // v342: the button was drawn disabled and nothing switched it on while typing,
+  // so a password could not be changed from here at all.
+  const g = document.getElementById("pwGo");
+  if(g) g.disabled = !f.current || !f.newPass || f.newPass!==f.confirm || f.newPass.length<6;
   const m = document.getElementById("pwMatch");
   if(m){
     const both = f.newPass && f.confirm;
@@ -329,7 +332,7 @@ function renderProfile(){
     <div class="form-grid">
       <div class="field full"><label>Current Password <span class="req">*</span></label>
         <div style="position:relative">
-          <input type="${profileForm.showOldPass?'text':'password'}" id="profCurrent" value="${escapeHtml(profileForm.current)}" oninput="window.profileForm.current=this.value" placeholder="Enter your current password" autocomplete="current-password" style="padding-right:42px">
+          <input type="${profileForm.showOldPass?'text':'password'}" id="profCurrent" value="${escapeHtml(profileForm.current)}" oninput="pwSet('current',this.value)" placeholder="Enter your current password" autocomplete="current-password" style="padding-right:42px">
           <button type="button" onclick="window.profileForm.showOldPass=!window.profileForm.showOldPass;render()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:none;cursor:pointer;font-size:16px;color:var(--muted)">${profileForm.showOldPass?'🙈':'👁'}</button>
         </div>
       </div>
@@ -348,7 +351,7 @@ function renderProfile(){
       </div>` : ''}</div>
     </div>
     <div class="btn-row" style="margin-top:14px">
-      <button class="btn btn-primary" onclick="changeMyPassword()" ${(!profileForm.current||!profileForm.newPass||profileForm.newPass!==profileForm.confirm||profileForm.newPass.length<6)?'disabled':''}>🔐 Update Password</button>
+      <button class="btn btn-primary" id="pwGo" onclick="changeMyPassword()" ${(!profileForm.current||!profileForm.newPass||profileForm.newPass!==profileForm.confirm||profileForm.newPass.length<6)?'disabled':''}>🔐 Update Password</button>
       <button class="btn btn-ghost" onclick="window.profileForm={current:'',newPass:'',confirm:'',showOldPass:false,showNewPass:false};render()">Clear</button>
     </div>
   </div>
@@ -845,7 +848,7 @@ window.assignDailyNumbers = async function(){
   if(!isAdmin()) return;
   const count = state.daily.filter(r=>!r.entryNo).length;
   if(count === 0){ toast("All entries already have numbers ✓"); return; }
-  if(!await uiConfirm(`Assign sequential numbers to ${count} existing entries?\n\nEntries will be numbered by date order (oldest = 001).`)) return;
+  if(!await uiConfirm(`Assign sequential numbers to ${count} existing entries?\n\n${count === state.daily.length ? "Entries will be numbered by date order (oldest = 001)." : "They continue after the highest number in use, oldest first."}`)) return;
   await assignEntryNumbersToExisting();
 };
 
@@ -1024,7 +1027,7 @@ function renderRecycleBin(){
       <div style="flex:1;min-width:220px">
         <div style="font-weight:700;font-size:14px;color:var(--text)">🗄️ Auto-Backup</div>
         <div style="font-size:11px;color:var(--muted);margin-top:3px">
-          ${bk.lastBackupAt?`Last backup: <strong>${fmtDate(bk.lastBackupAt.slice(0,10))}</strong> (${lastD}d ago)`:"<strong>No backup taken yet</strong>"}
+          ${bk.lastBackupAt?`Last backup: <strong>${fmtDate(tsDay(bk.lastBackupAt))}</strong> (${lastD}d ago)`:"<strong>No backup taken yet</strong>"}
           · target every <select onchange="saveBackupInterval(this.value)" style="padding:2px 6px;border:1px solid var(--line);border-radius:8px;font-size:11px;font-weight:700">
             ${[7,14,30].map(v=>`<option value="${v}" ${bk.intervalDays===v?"selected":""}>${v}</option>`).join("")}
           </select> days.
@@ -1052,7 +1055,7 @@ function renderRecycleBin(){
             <div style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(_trTitle(t))}</div>
             <div style="font-size:10px;color:var(--muted)">
               <span style="background:#F0F4FF;color:#03308B;padding:1px 7px;border-radius:8px;font-weight:700;font-size:9px">${escapeHtml(t.origCol)}</span>
-              · deleted ${fmtDate(String(t.deletedAt||"").slice(0,10))} by ${escapeHtml(t.deletedByName||"—")}
+              · deleted ${fmtDate(tsDay(t.deletedAt))} by ${escapeHtml(t.deletedByName||"—")}
               · <span style="color:${leftD<=5?'#C62828':'var(--muted)'};font-weight:700">${leftD}d left</span>
             </div>
           </div>
@@ -1064,19 +1067,25 @@ function renderRecycleBin(){
 }
 window.restoreTrash=async function(id){
   const t=(state.trash||[]).find(x=>x.id===id); if(!t)return;
-  const {db,doc,setDoc}=window.__fb;
   // v341: with no connection setDoc never answers, so the bin copy stayed and
   // nothing was said; and a refused restore must keep the bin copy.
-  try{ await _ackWrite(setDoc(doc(db,t.origCol,t.origId), t.data)); }
+  try{ await _ackWrite(putBack(t.origCol, t.origId, t.data)); }
   catch(e){ return toast("⚠ Could not restore: "+((e&&e.message)||e)); }
   await fbDelete("trash", id);
-  toast(`♻ Restored to ${t.origCol} ✓`);
+  // v342: a project, department or branch renamed or deleted while the record was
+  // in the bin: it comes back under the old name and is counted nowhere, so say so.
+  const d=t.data||{}, has=(l,n)=>(state[l]||[]).some(x=>String(x.name||"").trim()===n);
+  const old=t.origCol==="projects" ? [] : projectList(d).filter(p=>!has("projects",p));
+  if(d.dept && !has("departments",String(d.dept).trim())) old.push(d.dept);
+  if(d.branch && !has("branches",String(d.branch).trim())) old.push(d.branch);
+  if(old.length) toast(`⚠ Restored, but “${[...new Set(old)].join("”, “")}” is not in your lists any more (renamed or deleted since). Open the record and choose the present name.`, 10000);
+  else toast(`♻ Restored to ${t.origCol} ✓`);
   render();
 };
 window.purgeTrashItem=async function(id){
   if(!await uiConfirm("Delete FOREVER? This cannot be undone."))return;
   const t=(state.trash||[]).find(x=>x.id===id);
-  await fbDelete("trash", id);
+  if(!(await fbDelete("trash", id))) return;
   // v292: a drawing purged for good takes its background and photos with it
   if(t && typeof dwAfterPurge==="function") dwAfterPurge(t);
   toast("Purged"); render();
@@ -1101,8 +1110,7 @@ window.emptyTrash=async function(){
 })();
 window.saveBackupInterval=async function(v){
   const b=_backupCfg();
-  await fbSave("settings",{id:"backup",intervalDays:Number(v)||7,lastBackupAt:b.lastBackupAt||""});
-  saveToast("Backup interval saved ✓");
+  if(await fbSave("settings",{id:"backup",intervalDays:Number(v)||7,lastBackupAt:b.lastBackupAt||""})) saveToast("Backup interval saved ✓");
 };
 // v341: one backup for both buttons. This one used to write its own hand-made
 // list (invoices, quotes, expenses, risks, vehicles, QHSE and more were missing)

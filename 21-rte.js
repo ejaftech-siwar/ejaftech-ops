@@ -972,7 +972,14 @@ function _rteCount(area){
 // so the editor keeps its own: a snapshot before every command and after
 // every pause in typing. Kept per FIELD, not per element, so it survives the
 // element being rebuilt.
-function _rteH(path){ return _rteHist[path] || (_rteHist[path] = {s:[], i:-1}); }
+// v342: and per report. The next report uses the same field names, so Undo in a new
+// report brought back the last one's text — another client's. The history belongs
+// to the object the field lives in, which is a new one for every report opened.
+function _rteH(path){
+  const f = (typeof _resolveField === "function") ? _resolveField(path) : null, obj = f ? f.obj : null;
+  const H = _rteHist[path];
+  return (H && H.obj === obj) ? H : (_rteHist[path] = {s:[], i:-1, obj});
+}
 function _rteCaretOff(area){
   const sel = window.getSelection();
   if(!sel || !sel.rangeCount) return -1;
@@ -1078,6 +1085,10 @@ function _rteSync(area){
   return val;
 }
 function _rteSettle(area){
+  // v342: an element whose field has moved on (another report opened) has no
+  // business in the history either — its text was the first thing Undo brought.
+  const f0 = (typeof _resolveField === "function") ? _resolveField(area.dataset.rtePath) : null;
+  if(f0 && area._rteLast !== undefined && f0.obj[f0.key] !== area._rteLast) return;
   _rteSnap(area);
   _rteCount(area);
   // Only ever write back what THIS element wrote last. If the field changed

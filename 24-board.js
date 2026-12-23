@@ -89,7 +89,7 @@ function _bdReq(){
   const cards = (state.clientRequests || []).map(r => {
     const e = slaEval(r);
     const ts = tIdx[r.id] || [], vs = vIdx[r.id] || [];
-    const made = String(r.createdAt || "").slice(0, 10);
+    const made = tsDay(r.createdAt);
     return {src:"req", id:r.id, col:String(r.status || init), title:r.title || "Request",
       sub:[r.clientName, r.project, r.site].filter(Boolean).join(" › "),
       project:String(r.project || "").trim(), people:[...new Set(ts.map(t => t.assignedTo).filter(Boolean))],
@@ -110,13 +110,13 @@ function _bdTask(){
   const cards = all.map(t => {
     const st = taskStatusOf(t), r = t.requestId ? rq[t.requestId] : null;
     const vs = vIdx[t.id] || [];
-    const age = _bdAge(String(t.startedAt || t.confirmedAt || t.createdAt || "").slice(0, 10));
+    const age = _bdAge(tsDay(t.startedAt || t.confirmedAt || t.createdAt));
     const e = r ? slaEval(r) : null;
     return {src:"task", id:t.id, col:st, title:t.title || "Task",
       sub:[t.clientName, t.assignedTo ? "→ " + t.assignedTo : ""].filter(Boolean).join(" · "),
       project:r ? String(r.project || "").trim() : "", people:[t.assignedTo].filter(Boolean),
       mine:t.assignedToUid === uid, hours:_bdSum(vs), visits:vs.length,
-      date:String(t.createdAt || "").slice(0, 10), age,
+      date:tsDay(t.createdAt), age,
       stalled:st !== "done" && age !== null && age >= BD_STALL_DAYS,
       overdue:!!(st !== "done" && e && e.open && e.level === "breached"), risk:false, moved:false, raw:t};
   });
@@ -337,7 +337,7 @@ async function bdMove(c, to){
   if(!_bdTargets(c).some(x => x.key === to)) return toast("⚠ This card can't be moved there by you");
   if(c.src === "task") return taskSetStatus(c.id, to);
   if(c.src === "req"){
-    await updateRequestStatus(c.id, to);
+    if(!(await updateRequestStatus(c.id, to))) return;   // v342: refused — the card stays where it is
     const r = (state.clientRequests || []).find(x => x.id === c.id);
     if(r) r.status = to;                       // shown now; the snapshot confirms it
     render();
@@ -376,6 +376,7 @@ function _bdLogVisit(c){
 function _bdOpenRecord(c){
   if(c.src === "work"){
     const w = c.raw;
+    if(typeof dashClearJumps === "function") dashClearJumps();
     window._logWiIds = w.entries.map(e => e.id).filter(Boolean);
     window._logWiLabel = [w.title, w.scopeLabel].filter(Boolean).join(" · ");
     window._logEmpFilter = ""; window._logProjFilter = "";

@@ -129,7 +129,10 @@ function advApplied(advId){
         return a.i-b.i;
       });
 
-    let poolUSD=t.subUSD, poolIQD=t.subIQD;   // what this claim justifies
+    // What this claim justifies: the expenses, and (v342) the cash that came
+    // back to the company when the claim was settled.
+    const back=r.status==="paid";
+    let poolUSD=t.subUSD+(back?num(r.returnedUSD):0), poolIQD=t.subIQD+(back?num(r.returnedIQD):0);
     order.forEach(o=>{
       const takeUSD=Math.min(num(o.x.usd), Math.max(0,poolUSD));
       const takeIQD=Math.min(num(o.x.iqd), Math.max(0,poolIQD));
@@ -208,10 +211,7 @@ window.advReopen = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const a=(state.advances||[]).find(x=>x.id===id); if(!a) return;
   if(typeof uiConfirm==="function" && !(await uiConfirm("Reopen this advance? It goes back into outstanding."))) return;
-  try{
-    await fbSave("advances", {...a, closedManually:false, closedReason:"", closedBy:"", closedAt:""});
-    toast("Advance reopened");
-  }catch(e){ toast("Failed: "+e.message); }
+  if(await fbSave("advances", {...a, closedManually:false, closedReason:"", closedBy:"", closedAt:""})) toast("Advance reopened");
 };
 Object.assign(window,{advCloseManual, advReopen});
 
@@ -253,20 +253,23 @@ window.advEdit  = function(id){
   if(!a) return toast("Advance not found");
   window._adv={...advBlank(), ...a, projects:advProjectsOf(a),
                usd:String(a.usd||""), iqd:String(a.iqd||"")};
+  formOpened("adv", window._adv);
   window._advProjDraft="";
   window._advId=id; window._advView="edit"; render();
 };
 window.advCancel=function(){ window._advView="list"; window._advId=null; render(); };
 window.advSave  = async function(){
   if(!isAdmin()) return toast("Admin only");
-  const a=window._adv;
+  const priorA = window._advId ? (state.advances||[]).find(x=>x.id===window._advId) : null;
+  const a=formMerge("adv", window._adv, priorA);
   if(!String(a.employee||"").trim()) return toast("\u26a0 Who is the advance for?");
   const usd=num(a.usd), iqd=num(a.iqd);
   if(usd<=0 && iqd<=0) return toast("\u26a0 Enter an amount in USD, IQD, or both");
   const advProjList=Array.from(new Set((a.projects||[])
     .map(p=>String(p||"").trim()).filter(Boolean)));
   if(!String(a.purpose||"").trim()) return toast("\u26a0 State what the advance is for");
-  await fbSave("advances",{
+  if(!await fbSave("advances",{
+    ...(priorA||{}),                   // v342: correcting an advance closed by hand used to open it again
     id: window._advId||undefined,
     employee:String(a.employee).trim(),
     projects: advProjList,
@@ -280,7 +283,7 @@ window.advSave  = async function(){
     updatedAt:new Date().toISOString(),
     ...(window._advId?{}:{createdAt:new Date().toISOString(),
       createdBy:(state.profile&&(state.profile.name||state.profile.email))||""}),
-  });
+  })) return;                          // fbSave has said why; the form stays as typed
   window._advView="list"; window._advId=null;
   saveToast("Advance recorded \u2713"); render();
 };
@@ -289,11 +292,10 @@ window.advDel = async function(id){
   const a=(state.advances||[]).find(x=>x.id===id); if(!a) return;
   const ap=advApplied(id);
   const warn=(ap.usd>0||ap.iqd>0)
-    ? `\n\n\u26a0 An approved claim has already been set against it (${ap.usd?"$"+ap.usd:""}${ap.usd&&ap.iqd?" + ":""}${ap.iqd?ap.iqd+" IQD":""}). Deleting it will leave that claim unmatched.`
+    ? `\n\n\u26a0 An approved claim has already been set against it (${ap.usd?_usd(ap.usd):""}${ap.usd&&ap.iqd?" + ":""}${ap.iqd?ap.iqd+" IQD":""}). Deleting it will leave that claim unmatched.`
     : "";
   if(!await uiConfirm(`Delete the advance to ${a.employee}?${warn}`)) return;
-  await fbDelete("advances", id);
-  toast("Advance deleted");
+  if(await fbDelete("advances", id)) toast("Advance deleted");
 };
 
 // ╔═══════════════════════════════════════════════════════════════════════╗
@@ -369,40 +371,46 @@ function exrTotals(r){
 }
 // What an approved claim contributes to a project's cost, converted to the
 // project's own currency at the rate stored on the report.
-function exrProjectCost(projectName, targetCur, from, to){
-  const n=String(projectName||"").trim();
+// v342: one row per claim line, dated by the line itself (a claim filed in
+// January may hold December's taxi), so the P&L, the cost report and the monthly
+// table all place it in the same period. noRate marks a line whose other-currency
+// part could not be converted; v then holds only the part that needed no rate.
+function exrProjectLines(projectName, targetCur){
+  const n=String(projectName||"").trim(), out=[];
+  if(!n) return out;
   const cur=CUR_CODES.includes(targetCur)?targetCur:curBase();
-  let total=0, unconverted=0, count=0;
   (state.expenseReports||[]).forEach(r=>{
     if(!["approved","paid"].includes(r.status)) return;
-    const d=String(r.date||"");
-    if(from && d && d<from) return;
-    if(to   && d && d>to)   return;
     const rate=num(r.rate)||curRate();
     ((r.lines)||[]).forEach(l=>{
       if(String(l.project||"").trim()!==n) return;
       let usd=0, iqd=0;
       EXR_GROUPS.forEach(g=>{ usd+=num(l[g.k+"USD"]); iqd+=num(l[g.k+"IQD"]); });
       if(!usd && !iqd) return;
-      count++;
-      if(cur==="IQD"){
-        if(usd && !rate){ unconverted++; total+=iqd; return; }
-        total += iqd + (usd?usd*rate:0);
-      } else {
-        if(iqd && !rate){ unconverted++; total+=usd; return; }
-        total += usd + (iqd?iqd/rate:0);
-      }
+      const own=cur==="IQD"?iqd:usd, other=cur==="IQD"?usd:iqd, noRate=!!other && !rate;
+      out.push({date:String(l.date||r.date||""), noRate,
+        v:own + (other&&rate ? (cur==="IQD"?other*rate:other/rate) : 0)});
     });
+  });
+  return out;
+}
+function exrProjectCost(projectName, targetCur, from, to){
+  const cur=CUR_CODES.includes(targetCur)?targetCur:curBase();
+  let total=0, unconverted=0, count=0;
+  exrProjectLines(projectName, cur).forEach(l=>{
+    if(from && l.date && l.date<from) return;
+    if(to   && l.date && l.date>to)   return;
+    count++; total+=l.v; if(l.noRate) unconverted++;
   });
   return {total: cur==="IQD"?Math.round(total):+total.toFixed(2), unconverted, count};
 }
-Object.assign(window,{exrLineBlank, exrBlank, exrTotals, exrProjectCost});
+Object.assign(window,{exrLineBlank, exrBlank, exrTotals, exrProjectLines, exrProjectCost});
 
 // What the next auto-issued reference would look like, shown as a placeholder
 // so the person can see the house format before deciding to override it.
 function _exrRefHint(){
   const y=new Date().getFullYear();
-  return `EXP-${y}-0001`;
+  return `EXP-${y}-\u2026`;            // v342: the next number is known only once it is issued
 }
 window._exrRefHint=_exrRefHint;
 window.exrSet     = function(k,v){ window._exr[k]=v; if(k==="employee") render(); };
@@ -460,22 +468,26 @@ function exrRefresh(){
   const t=exrTotals(window._exr);
   const set=(id,html)=>{ const e=document.getElementById(id); if(e) e.innerHTML=html; };
   EXR_GROUPS.forEach(g=>{
-    set("exrG_"+g.k+"_usd", t.byGroup[g.k].usd?("$"+t.byGroup[g.k].usd.toLocaleString()):"\u2014");
+    set("exrG_"+g.k+"_usd", t.byGroup[g.k].usd?_usd(t.byGroup[g.k].usd):"\u2014");
     set("exrG_"+g.k+"_iqd", t.byGroup[g.k].iqd?t.byGroup[g.k].iqd.toLocaleString():"\u2014");
   });
   set("exrProjBody", exrProjectRowsHTML(t));
   set("exrMemo", exrMemoHTML(window._exr, t));
   set("exrAdvSumUSD", _usd(t.advUSD));
   set("exrAdvSumIQD", t.advIQD.toLocaleString()+" IQD");
-  set("exrSubUSD", "$"+t.subUSD.toLocaleString());
+  set("exrSubUSD", _usd(t.subUSD));
   set("exrSubIQD", t.subIQD.toLocaleString()+" IQD");
-  set("exrAdvUSD", t.advUSD?("- $"+t.advUSD.toLocaleString()):"\u2014");
+  set("exrAdvUSD", t.advUSD?("- "+_usd(t.advUSD)):"\u2014");
   set("exrAdvIQD", t.advIQD?("- "+t.advIQD.toLocaleString()+" IQD"):"\u2014");
-  set("exrDueUSD", `<span style="color:${t.dueUSD<0?"#C62828":"#2E7D32"}">${t.dueUSD<0?"-":""}$${Math.abs(t.dueUSD).toLocaleString()}</span>`);
+  set("exrDueUSD", `<span style="color:${t.dueUSD<0?"#C62828":"#2E7D32"}">${t.dueUSD<0?"-":""}${_usd(Math.abs(t.dueUSD))}</span>`);
   set("exrDueIQD", `<span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"-":""}${Math.abs(t.dueIQD).toLocaleString()} IQD</span>`);
-  const lbl=document.getElementById("exrDueLabel");
-  if(lbl) lbl.textContent = t.owedByEmployee ? "To be returned by the employee" : "Reimbursement due to the employee";
+  set("exrDueLabel",    _exrDueLb(t.dueUSD));
+  set("exrDueLabelIQD", _exrDueLb(t.dueIQD));
 }
+// v342: each currency says its own direction. One label served both, so a claim
+// owing the employee 150,000 dinars against a $100 advance read "to be returned
+// by the employee" over the dinars too.
+function _exrDueLb(v){ return v<0 ? "To be returned by the employee" : "Reimbursement due to the employee"; }
 Object.assign(window,{exrRefresh});
 
 // Pull the employee's open advances onto the claim, so the deduction is never
@@ -538,26 +550,41 @@ window.exrAdvSet = function(i,k,v){
   a[k]=num(v); exrRefresh();
 };
 
+// v342: once approved, a claim is what was signed; the person it pays can no
+// longer change it (the rules allow the write, since the status stays the same).
+function _exrLocked(r){ return !isAdmin() && !!r && ["approved","paid"].includes(r.status); }
+function _exrMe(){ return (state.profile&&(state.profile.employeeName||state.profile.name))||""; }
+// Someone without the finance screens files only their own claims.
+function _exrOwnOnly(){ return !(isAdmin()||hasCap("canAnalytics")); }
+function _exrIsMine(r){ return String((r&&r.employee)||"").trim()===_exrMe().trim(); }
 window.exrNew  = function(){
   window._exr=exrBlank(); window._exrId=null; window._exrView="edit";
-  const me=(state.profile&&(state.profile.employeeName||state.profile.name))||"";
+  const me=_exrMe();
   if(me) window._exr.completedBy=me;
+  if(me && _exrOwnOnly()){ window._exr.employee=me; window._exr.department=String((state.profile&&state.profile.userDept)||""); }
   render();
 };
 window.exrEdit = function(id){
   const r=(state.expenseReports||[]).find(x=>x.id===id);
   if(!r) return toast("Report not found");
+  if(_exrOwnOnly() && !_exrIsMine(r)) return toast("That claim belongs to someone else");
+  if(_exrLocked(r)) return toast(`${r.ref||"This claim"} is approved \u2014 only an administrator can change it`);
   window._exr={...exrBlank(), ...r,
     projects:Array.isArray(r.projects)?r.projects.slice():[],
     lines:(r.lines||[]).map(l=>({...l})),
     advanceIds:(r.advanceIds||[]).map(a=>({...a}))};
   if(!window._exr.lines.length) window._exr.lines=[exrLineBlank()];
+  formOpened("exr", window._exr);
   window._exrId=id; window._exrView="edit"; render();
 };
 window.exrCancel=function(){ window._exrView="list"; window._exrId=null; render(); };
 
 window.exrSave = async function(){
-  const r=window._exr;
+  // v342: the claim as it is now. One opened before it was approved or returned
+  // went back to "submitted" when it was saved, and the approval was lost.
+  const prior = window._exrId ? (state.expenseReports||[]).find(x=>x.id===window._exrId) : null;
+  if(_exrLocked(prior)) return toast(`\u26a0 ${prior.ref||"This claim"} has been approved meanwhile \u2014 only an administrator can change it`);
+  const r=formMerge("exr", window._exr, prior);
   if(!String(r.employee||"").trim()) return toast("\u26a0 Whose claim is this?");
   const t=exrTotals(r);
   if(!t.filled) return toast("\u26a0 Add at least one expense line");
@@ -567,11 +594,11 @@ window.exrSave = async function(){
   });
   if(bad>=0) return toast(`\u26a0 Line ${bad+1} has an amount but no description`);
   // Once approved the number has been quoted to finance, so it is frozen.
-  const prior = window._exrId ? (state.expenseReports||[]).find(x=>x.id===window._exrId) : null;
   const locked = prior && ["approved","paid"].includes(prior.status) && prior.ref;
   if(locked && String(r.ref||"").trim() !== String(prior.ref).trim())
     return toast(`\u26a0 ${prior.ref} is approved \u2014 its number can no longer be changed`);
   const payload={
+    ...(prior||{}),
     id: window._exrId||undefined,
     ref: (locked ? prior.ref : String(r.ref||"").trim()),
     employee:String(r.employee).trim(), title:String(r.title||"").trim(),
@@ -605,21 +632,67 @@ window.exrSave = async function(){
   if(!payload.ref){
     try{ payload.ref = await generateRefNo("EXPENSE_CLAIM", {project:""}); }catch(e){ payload.ref=""; }
   }
-  await fbSave("expenseReports", payload);
+  if(!await fbSave("expenseReports", payload)) return;   // fbSave has said why; the form stays as typed
   window._exrView="list"; window._exrId=null;
   saveToast("Claim saved \u2713"); render();
 };
+// v342: what each advance on a claim still holds at the moment of approval. Two
+// claims prepared side by side both carried the same $500, and approving the
+// second one told the employee to return money already spent on the first.
+function _exrFitAdvances(r){
+  const notes=[], list=[];
+  (r.advanceIds||[]).forEach(x=>{
+    const a=(state.advances||[]).find(y=>y&&y.id===(x&&x.id));
+    if(!a){ if(x) list.push(x); return; }
+    const o=advManuallyClosed(a) ? {usd:0, iqd:0} : advOutstanding(a);
+    const usd=Math.min(num(x.usd), o.usd), iqd=Math.min(num(x.iqd), o.iqd);
+    if(usd<num(x.usd)-0.005 || iqd<num(x.iqd)-0.5){
+      const m=(u,q)=>[u?_usd(u):"", q?_iqd(q):""].filter(Boolean).join(" + ")||"nothing";
+      notes.push(`"${x.ref||"Advance"}" has ${m(o.usd,o.iqd)} left, not ${m(num(x.usd),num(x.iqd))}`);
+      if(usd>0||iqd>0) list.push({...x, usd:+usd.toFixed(2), iqd:Math.round(iqd)});
+    } else list.push(x);
+  });
+  return {r:notes.length?{...r, advanceIds:list}:r, notes};
+}
 window.exrStatus = async function(id, next){
-  const r=(state.expenseReports||[]).find(x=>x.id===id); if(!r) return;
+  let r=(state.expenseReports||[]).find(x=>x.id===id); if(!r) return;
   if(next!=="submitted" && !isAdmin()) return toast("Only a manager can approve or settle a claim");
-  const t=exrTotals(r);
+  const undo = next==="approved" && r.status==="paid";     // "Unsettle"
+  let fitNotes=[];
+  if(next==="approved" && !undo){ const fit=_exrFitAdvances(r); r=fit.r; fitNotes=fit.notes; }
+  const t=exrTotals(r), extra={};
+  if(undo){
+    if(!await uiConfirm(`Undo the settled mark on ${r.ref||"this claim"}?\n\nIt goes back to Approved${(num(r.returnedUSD)||num(r.returnedIQD))?", and the cash recorded as returned becomes outstanding again":""}.`)) return;
+    extra.returnedUSD=0; extra.returnedIQD=0;
+  }
+  // v342: a returned claim says what is wrong with it.
+  if(next==="rejected"){
+    const why=await uiPrompt(`Return ${r.ref||"this claim"} to ${r.employee}?\n\nWhat should be corrected?`, "", {title:"Return claim", okText:"Return", placeholder:"e.g. The taxi receipt of 12 December is missing"});
+    if(why===null || why===false) return;
+    extra.returnNote=String(why||"").trim();
+  }
+  if(next==="submitted" || (next==="approved" && !undo)) extra.returnNote="";
+  // v342: settling a claim that leaves company cash with the employee asks what
+  // became of it. The amount stayed "still outstanding" for good after it had
+  // been handed back, and the next claim deducted it a second time.
+  if(next==="paid" && (t.dueUSD<0 || t.dueIQD<0)){
+    const back=[t.dueUSD<0?_usd(-t.dueUSD):"", t.dueIQD<0?_iqd(-t.dueIQD):""].filter(Boolean).join(" + ");
+    const pay =[t.dueUSD>0?_usd(t.dueUSD):"", t.dueIQD>0?_iqd(t.dueIQD):""].filter(Boolean).join(" + ");
+    const pick=await uiChoose(`${r.employee} holds ${back} of the advance that this claim did not use.${pay?`\nThe company pays them ${pay}.`:""}\n\nWhat became of the ${back}?`, [
+      {v:"back", label:`It came back \u2014 ${back} returned to the company, the advance is closed`, primary:true},
+      {v:"keep", label:"They keep it \u2014 it stays outstanding for their next claim"},
+    ], {title:`Settle ${r.ref||"claim"}`});
+    if(!pick) return;
+    extra.returnedUSD=(pick==="back"&&t.dueUSD<0)?+(-t.dueUSD).toFixed(2):0;
+    extra.returnedIQD=(pick==="back"&&t.dueIQD<0)?Math.round(-t.dueIQD):0;
+  }
   // Approving straight from Returned skips the resubmit step, so say so plainly
   // rather than letting an administrator do it without noticing.
   if(next==="approved" && r.status==="rejected"){
     if(!await uiConfirm(`${r.ref||"This claim"} was returned to ${r.employee}.\n\nApprove it anyway, without waiting for a corrected version?`)) return;
   }
-  if(next==="approved"){
-    const nUSD=(v)=>"$"+Math.abs(v).toLocaleString(undefined,{maximumFractionDigits:2});
+  if(next==="approved" && !undo){
+    const nUSD=(v)=>_usd(Math.abs(v));
     const nIQD=(v)=>Math.abs(v).toLocaleString()+" IQD";
     // Show a currency only if it appears anywhere in this claim, so a dinar-only
     // claim is not padded with rows of "$0.00".
@@ -650,6 +723,7 @@ window.exrStatus = async function(id, next){
 
     const applied=(r.advanceIds||[]).length;
     const msg = `Approve ${r.ref||"this claim"}?\n\n`
+      + (fitNotes.length?`\u26a0 Corrected to what is still held: ${fitNotes.join("; ")}.\n`:"")
       + rows.join("\n") + "\n" + "\u2500".repeat(28) + "\n"
       + verdict + "\n\n"
       + (applied
@@ -657,14 +731,15 @@ window.exrStatus = async function(id, next){
           : `\u26a0 No advance is applied to this claim, so nothing will be settled against ${r.employee}.`);
     if(!await uiConfirm(msg)) return;
   }
-  await fbSave("expenseReports", {...r, status:next, statusAt:new Date().toISOString(),
+  if(!await fbSave("expenseReports", {...r, ...extra, status:next, statusAt:new Date().toISOString(),
     statusBy:(state.profile&&(state.profile.name||state.profile.email))||"",
-    ...(next==="approved"?{approvedBy:(state.profile&&(state.profile.name||state.profile.email))||r.approvedBy||""}:{})});
+    ...(fitNotes.length?{advUSD:t.advUSD, advIQD:t.advIQD, dueUSD:t.dueUSD, dueIQD:t.dueIQD}:{}),
+    ...((next==="approved"&&!undo)?{approvedBy:(state.profile&&(state.profile.name||state.profile.email))||r.approvedBy||""}:{})})) return;
   saveToast(`Claim ${(EXR_STATUS[next]||{lb:next}).lb.toLowerCase()} \u2713`);
   // v339: the employee hears when a claim is approved, returned or settled
-  if(["approved","rejected","paid"].includes(next) && typeof notifyEmployee==="function"){
+  if(["approved","rejected","paid"].includes(next) && !undo && typeof notifyEmployee==="function"){
     const lb=(EXR_STATUS[next]||{lb:next}).lb;
-    notifyEmployee(r.employee, "claim_"+next, (next==="rejected"?"\u21A9 ":"\u2705 ")+"Expense claim "+lb.toLowerCase(), `${r.ref||"Your claim"} was ${lb.toLowerCase()}.`, id);
+    notifyEmployee(r.employee, "claim_"+next, (next==="rejected"?"\u21A9 ":"\u2705 ")+"Expense claim "+lb.toLowerCase(), `${r.ref||"Your claim"} was ${lb.toLowerCase()}${extra.returnNote?": "+extra.returnNote:""}.`, id);
   }
 };
 window.exrDel = async function(id){
@@ -673,8 +748,7 @@ window.exrDel = async function(id){
   const extra=["approved","paid"].includes(r.status)
     ? "\n\n\u26a0 It is approved, so the advances it settles will become outstanding again." : "";
   if(!await uiConfirm(`Delete claim ${r.ref||""}?${extra}`)) return;
-  await fbDelete("expenseReports", id);
-  toast("Claim deleted");
+  if(await fbDelete("expenseReports", id)) toast("Claim deleted");
 };
 
 // ── Screens ──────────────────────────────────────────────────────────────
@@ -682,7 +756,11 @@ function _advRow(l,v,strong){
   return `<tr><td style="padding:5px 8px;border-bottom:1px solid var(--line);font-size:11px;${strong?"font-weight:700":"color:var(--muted)"}">${l}</td>
     <td style="padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:${strong?"13px":"12px"};${strong?"font-weight:700":""}">${v}</td></tr>`;
 }
-const _usd=(n)=>"$"+(num(n)).toLocaleString(undefined,{maximumFractionDigits:2});
+const _usd=(n)=>{ const v=Math.round(num(n)*100)/100;      // v342: $45.50, not $45.5
+  return "$"+v.toLocaleString(undefined,{minimumFractionDigits:Number.isInteger(v)?0:2, maximumFractionDigits:2}); };
+// v342: a formula with its result beside it. Without one, a phone or mail preview
+// (which does not calculate) showed every total of the sheet as empty.
+const _xf=(f,v)=>({t:"n", f, v:Math.round(num(v)*100)/100});
 const _iqd=(n)=>Math.round(num(n)).toLocaleString()+" IQD";
 
 function renderAdvances(){
@@ -794,7 +872,7 @@ function renderAdvances(){
           `<span style="color:#E65100">${o.usd>0?_usd(o.usd):""}${o.usd>0&&o.iqd>0?" + ":""}${o.iqd>0?_iqd(o.iqd):""}</span>`, true):""}
       </table>
       ${advManuallyClosed(a)?`<div style="background:#ECEFF1;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:10px;color:#37474F;line-height:1.7">
-        <strong>Closed by hand</strong> \u00b7 ${escapeHtml(a.closedBy||"\u2014")}${a.closedAt?" \u00b7 "+escapeHtml(fmtDate(String(a.closedAt).slice(0,10))):""}
+        <strong>Closed by hand</strong> \u00b7 ${escapeHtml(a.closedBy||"\u2014")}${a.closedAt?" \u00b7 "+escapeHtml(fmtDate(tsDay(a.closedAt))):""}
         ${a.closedReason?`<br>${escapeHtml(a.closedReason)}`:""}
       </div>`:""}
       <div style="display:flex;gap:5px;margin-top:10px;flex-wrap:wrap">
@@ -1034,7 +1112,7 @@ window.advRegisterPDF = async function(){
       <th style="${TH};width:62px">Status</th>
     </tr></thead>
     <tbody>${rows.map(r=>{const S=ADV_STATUS[r.st]||ADV_STATUS.open; const ps=advProjectsOf(r.a);
-      const m=(u,q)=>`${u?"$"+u.toLocaleString():""}${u&&q?"<br>":""}${q?q.toLocaleString()+" IQD":""}`||"\u2014";
+      const m=(u,q)=>`${u?_usd(u):""}${u&&q?"<br>":""}${q?q.toLocaleString()+" IQD":""}`||"\u2014";
       return `<tr>
       <td style="${TD}">${escapeHtml(r.a.employee||"\u2014")}</td>
       <td style="${TD};text-align:center">${r.a.date?escapeHtml(fmtDate(r.a.date)):"\u2014"}</td>
@@ -1048,9 +1126,9 @@ window.advRegisterPDF = async function(){
     </tr>`;}).join("")}
     <tr>
       <td style="${TD};font-weight:700;background:#F5F8FC" colspan="5">Totals \u00b7 ${T.count} advance(s)</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.usd?"$"+T.usd.toLocaleString():""}${T.usd&&T.iqd?"<br>":""}${T.iqd?T.iqd.toLocaleString()+" IQD":""}</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.apUSD?"$"+T.apUSD.toLocaleString():""}${T.apUSD&&T.apIQD?"<br>":""}${T.apIQD?T.apIQD.toLocaleString()+" IQD":""}</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.outUSD?"$"+T.outUSD.toLocaleString():""}${T.outUSD&&T.outIQD?"<br>":""}${T.outIQD?T.outIQD.toLocaleString()+" IQD":""}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.usd?_usd(T.usd):""}${T.usd&&T.iqd?"<br>":""}${T.iqd?T.iqd.toLocaleString()+" IQD":""}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.apUSD?_usd(T.apUSD):""}${T.apUSD&&T.apIQD?"<br>":""}${T.apIQD?T.apIQD.toLocaleString()+" IQD":""}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.outUSD?_usd(T.outUSD):""}${T.outUSD&&T.outIQD?"<br>":""}${T.outIQD?T.outIQD.toLocaleString()+" IQD":""}</td>
       <td style="${TD};background:#F5F8FC"></td>
     </tr></tbody>
   </table>
@@ -1069,8 +1147,8 @@ window.advRegisterPDF = async function(){
     <tbody>${T.empRows.map(e=>`<tr>
       <td style="${TD}">${escapeHtml(e.name)}</td>
       <td style="${TD};text-align:center">${e.n}</td>
-      <td style="${NUM}">${e.usd?"$"+e.usd.toLocaleString():""}${e.usd&&e.iqd?"<br>":""}${e.iqd?e.iqd.toLocaleString()+" IQD":""}</td>
-      <td style="${NUM};font-weight:700">${(e.outUSD||e.outIQD)?`${e.outUSD?"$"+e.outUSD.toLocaleString():""}${e.outUSD&&e.outIQD?"<br>":""}${e.outIQD?e.outIQD.toLocaleString()+" IQD":""}`:"clear"}</td>
+      <td style="${NUM}">${e.usd?_usd(e.usd):""}${e.usd&&e.iqd?"<br>":""}${e.iqd?e.iqd.toLocaleString()+" IQD":""}</td>
+      <td style="${NUM};font-weight:700">${(e.outUSD||e.outIQD)?`${e.outUSD?_usd(e.outUSD):""}${e.outUSD&&e.outIQD?"<br>":""}${e.outIQD?e.outIQD.toLocaleString()+" IQD":""}`:"clear"}</td>
     </tr>`).join("")}</tbody>
   </table>
 
@@ -1080,9 +1158,9 @@ window.advRegisterPDF = async function(){
     responsibility of the named employee until accounted for by an approved expense claim or returned to the company.
   </p>
   <table style="border-collapse:collapse;width:100%"><tr>
-    ${sigBlockHTML("advreg_prep", (state.profile&&(state.profile.name||state.profile.employeeName))||"", "Prepared by", "EJAF Technology")}
-    ${sigBlockHTML("advreg_acc", "", "Accountant", "EJAF Technology")}
-    ${sigBlockHTML("advreg_apr", "", "Approved by", "EJAF Technology")}
+    ${sigBlockHTML("advreg_prep", (state.profile&&(state.profile.name||state.profile.employeeName))||"", "Prepared by", "EJAF Technology").replace("width:50%","width:33%")}
+    ${sigBlockHTML("advreg_acc", "", "Accountant", "EJAF Technology").replace("width:50%","width:33%")}
+    ${sigBlockHTML("advreg_apr", "", "Approved by", "EJAF Technology").replace("width:50%","width:34%")}
   </tr></table>`;
 
   await openReportPDF("ADVANCES_REGISTER", per, body, {project:"", client:""});
@@ -1121,15 +1199,17 @@ window.advRegisterExcel = async function(){
             advProjectsOf(r.a).join(" \u00b7 "), r.a.issuedBy||"",
             r.usd||0, r.iqd||0, r.apUSD||0, r.apIQD||0,
             // Live: correct an accounted figure and the balance re-computes.
-            {f:`MAX(0,G${rn}-I${rn})`}, {f:`MAX(0,H${rn}-J${rn})`},
+            // v342: closed by hand, nothing is held any more \u2014 the sheet showed the
+            // written-off balance as outstanding, unlike the screen and the PDF.
+            r.closed?0:_xf(`MAX(0,G${rn}-I${rn})`, r.outUSD), r.closed?0:_xf(`MAX(0,H${rn}-J${rn})`, r.outIQD),
             (ADV_STATUS[r.st]||{lb:""}).lb]);
   });
   const LAST=A.length;
   const TOTROW=A.length;                       // 0-based index of the total row
   A.push([`TOTAL \u00b7 ${T.count} advance(s)`,"","","","","",
-    {f:`SUM(G${FIRST}:G${LAST})`},{f:`SUM(H${FIRST}:H${LAST})`},
-    {f:`SUM(I${FIRST}:I${LAST})`},{f:`SUM(J${FIRST}:J${LAST})`},
-    {f:`SUM(K${FIRST}:K${LAST})`},{f:`SUM(L${FIRST}:L${LAST})`},""]);
+    _xf(`SUM(G${FIRST}:G${LAST})`,T.usd),_xf(`SUM(H${FIRST}:H${LAST})`,T.iqd),
+    _xf(`SUM(I${FIRST}:I${LAST})`,T.apUSD),_xf(`SUM(J${FIRST}:J${LAST})`,T.apIQD),
+    _xf(`SUM(K${FIRST}:K${LAST})`,T.outUSD),_xf(`SUM(L${FIRST}:L${LAST})`,T.outIQD),""]);
   A.push([]);
   A.push(["US dollars and Iraqi dinars are held in separate columns and are never added together. Outstanding balances are live formulas."]);
 
@@ -1159,15 +1239,15 @@ window.advRegisterExcel = async function(){
   T.empRows.forEach(e=>{
     const nm=`"${String(e.name).replace(/"/g,'""')}"`;
     B.push([e.name,
-      {f:`COUNTIF(Advances!$A$${FIRST}:$A$${LAST},${nm})`},
-      {f:`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$G$${FIRST}:$G$${LAST})`},
-      {f:`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$H$${FIRST}:$H$${LAST})`},
-      {f:`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$K$${FIRST}:$K$${LAST})`},
-      {f:`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$L$${FIRST}:$L$${LAST})`}]);
+      _xf(`COUNTIF(Advances!$A$${FIRST}:$A$${LAST},${nm})`, e.n),
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$G$${FIRST}:$G$${LAST})`, e.usd),
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$H$${FIRST}:$H$${LAST})`, e.iqd),
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$K$${FIRST}:$K$${LAST})`, e.outUSD),
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$L$${FIRST}:$L$${LAST})`, e.outIQD)]);
   });
   const EL=B.length, BTOT=B.length;
-  B.push(["TOTAL",{f:`SUM(B${EF}:B${EL})`},{f:`SUM(C${EF}:C${EL})`},
-          {f:`SUM(D${EF}:D${EL})`},{f:`SUM(E${EF}:E${EL})`},{f:`SUM(F${EF}:F${EL})`}]);
+  B.push(["TOTAL",_xf(`SUM(B${EF}:B${EL})`,T.count),_xf(`SUM(C${EF}:C${EL})`,T.usd),
+          _xf(`SUM(D${EF}:D${EL})`,T.iqd),_xf(`SUM(E${EF}:E${EL})`,T.outUSD),_xf(`SUM(F${EF}:F${EL})`,T.outIQD)]);
   B.push([]);
   B.push(["Every figure here is pulled from the Advances sheet by formula, so the two can never disagree."]);
   const ws2=XLSX.utils.aoa_to_sheet(B);
@@ -1192,7 +1272,7 @@ Object.assign(window,{advRegisterPDF, advRegisterExcel});
 
 function renderExpenseClaims(){
   if(!(isAdmin()||hasCap("canAnalytics")||isEmployee())) return `<div class="card"><div class="empty">No access.</div></div>`;
-  const people=(typeof allEmployees==="function")?allEmployees().slice().sort():[];
+  const people=_exrOwnOnly() ? [_exrMe()].filter(Boolean) : ((typeof allEmployees==="function")?allEmployees().slice().sort():[]);
   const projects=(state.projects||[]).map(p=>p.name).filter(Boolean).sort();
 
   if(window._exrView==="edit"){
@@ -1369,9 +1449,9 @@ function renderExpenseClaims(){
         ${_advRow("Subtotal IQD", `<span id="exrSubIQD">${t.subIQD.toLocaleString()} IQD</span>`)}
         ${_advRow("Advances USD", `<span id="exrAdvUSD">${t.advUSD?("- "+_usd(t.advUSD)):"\u2014"}</span>`)}
         ${_advRow("Advances IQD", `<span id="exrAdvIQD">${t.advIQD?("- "+t.advIQD.toLocaleString()+" IQD"):"\u2014"}</span>`)}
-        ${_advRow(`<span id="exrDueLabel">${t.owedByEmployee?"To be returned by the employee":"Reimbursement due to the employee"}</span> \u00b7 USD`,
+        ${_advRow(`<span id="exrDueLabel">${_exrDueLb(t.dueUSD)}</span> \u00b7 USD`,
           `<span id="exrDueUSD"><span style="color:${t.dueUSD<0?"#C62828":"#2E7D32"}">${t.dueUSD<0?"-":""}${_usd(Math.abs(t.dueUSD))}</span></span>`, true)}
-        ${_advRow("\u00b7 IQD", `<span id="exrDueIQD"><span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"-":""}${Math.abs(t.dueIQD).toLocaleString()} IQD</span></span>`, true)}
+        ${_advRow(`<span id="exrDueLabelIQD">${_exrDueLb(t.dueIQD)}</span> \u00b7 IQD`, `<span id="exrDueIQD"><span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"-":""}${Math.abs(t.dueIQD).toLocaleString()} IQD</span></span>`, true)}
       </table>
       <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.7">Each currency is settled against its own advance. A negative figure means the advance exceeded the spend and the balance comes back to the company.</div>
       <div id="exrMemo">${exrMemoHTML(r,t)}</div>
@@ -1385,8 +1465,7 @@ function renderExpenseClaims(){
   }
 
   const all=(state.expenseReports||[]).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
-  const mine=isAdmin()||hasCap("canAnalytics") ? all
-    : all.filter(r=>String(r.employee||"")===((state.profile&&(state.profile.employeeName||state.profile.name))||""));
+  const mine=_exrOwnOnly() ? all.filter(_exrIsMine) : all;
   return `<div class="card">
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="exrNew()">+ New claim</button>
@@ -1424,11 +1503,15 @@ function renderExpenseClaims(){
         ${t.subIQD?_advRow("Expenses IQD", _iqd(t.subIQD)):""}
         ${t.advUSD?_advRow("Less advance USD", "- "+_usd(t.advUSD)):""}
         ${t.advIQD?_advRow("Less advance IQD", "- "+_iqd(t.advIQD)):""}
-        ${_advRow(t.owedByEmployee?"Employee returns":"Reimburse employee",
-          `<span style="color:${t.owedByEmployee?"#C62828":"#2E7D32"}">${t.dueUSD?(t.dueUSD<0?"-":"")+_usd(Math.abs(t.dueUSD)):""}${t.dueUSD&&t.dueIQD?" + ":""}${t.dueIQD?(t.dueIQD<0?"-":"")+_iqd(Math.abs(t.dueIQD)):""}</span>`, true)}
+        ${[[t.dueUSD,_usd],[t.dueIQD,_iqd]].filter(x=>x[0]).map(([v,fmt])=>_advRow(v<0?"Employee returns":"Reimburse employee",
+          `<span style="color:${v<0?"#C62828":"#2E7D32"}">${fmt(Math.abs(v))}</span>`, true)).join("")
+          || _advRow("Balance", "nothing owed either way", true)}
+        ${(num(r.returnedUSD)||num(r.returnedIQD))?_advRow("Returned to the company",
+          [num(r.returnedUSD)?_usd(r.returnedUSD):"", num(r.returnedIQD)?_iqd(r.returnedIQD):""].filter(Boolean).join(" + ")):""}
       </table>
+      ${(r.status==="rejected"&&r.returnNote)?`<div style="background:${S.bg};color:${S.fg};border-radius:8px;padding:8px 10px;margin-top:8px;font-size:11px;line-height:1.7"><strong>Returned:</strong> ${escapeHtml(r.returnNote)}</div>`:""}
       <div style="display:flex;gap:5px;margin-top:10px;flex-wrap:wrap">
-        <button class="btn btn-sm btn-secondary" onclick="exrEdit('${r.id}')">\u270e Edit</button>
+        ${_exrLocked(r)?"":`<button class="btn btn-sm btn-secondary" onclick="exrEdit('${r.id}')">\u270e Edit</button>`}
         <button class="btn btn-sm btn-secondary" onclick="expenseClaimOut('${r.id}')">${window._rptFormat==="excel"?"\u{1F4CA} Excel":window._rptFormat==="word"?"\u{1F4DD} Word":"\u{1F4C4} PDF"}</button>
         ${r.status==="draft"?`<button class="btn btn-sm btn-secondary" onclick="exrStatus('${r.id}','submitted')">Submit</button>`:""}
         ${r.status==="rejected"?`<button class="btn btn-sm btn-secondary" onclick="exrStatus('${r.id}','submitted')">\u21ba Resubmit</button>`:""}
@@ -1456,8 +1539,7 @@ window.expenseClaimDoc = async function(id){
   const NUM=TD+';text-align:right';
   const R=(l,v,strong)=>`<tr><td style="padding:6px 10px;border:1px solid #D6E4F0;${strong?"font-weight:700":""};width:62%">${l}</td>
     <td style="padding:6px 10px;border:1px solid #D6E4F0;text-align:right;${strong?"font-weight:700;font-size:13px":""}">${v}</td></tr>`;
-  const period=(r.periodFrom||r.periodTo)
-    ? `${r.periodFrom?fmtDate(r.periodFrom):"\u2014"} \u2192 ${r.periodTo?fmtDate(r.periodTo):"\u2014"}` : "\u2014";
+  const period=[r.periodFrom?fmtDate(r.periodFrom):"", r.periodTo?fmtDate(r.periodTo):""].filter(Boolean).join(" \u2192 ");
   const lines=(r.lines||[]).filter(l=>String(l.desc||"").trim() ||
     EXR_GROUPS.some(g=>num(l[g.k+"USD"])||num(l[g.k+"IQD"])));
 
@@ -1474,8 +1556,8 @@ window.expenseClaimDoc = async function(id){
     ${r.title?R("Title", escapeHtml(r.title)):""}
     ${r.department?R("Department", escapeHtml(r.department)):""}
     ${r.manager?R("Manager", escapeHtml(r.manager)):""}
-    ${R("Date", r.date?escapeHtml(fmtDate(r.date)):"\u2014")}
-    ${R("Period", escapeHtml(period))}
+    ${r.date?R("Date", escapeHtml(fmtDate(r.date))):""}
+    ${period?R("Period", escapeHtml(period)):""}
     ${R("Status", escapeHtml((EXR_STATUS[r.status||"draft"]||{lb:"Draft"}).lb))}
     ${scope.length?R("Projects covered", scope.map(p=>escapeHtml(p)).join(" \u00b7 ")):""}
     ${(num(r.rate))?R("Exchange rate applied", "1 USD = "+escapeHtml(String(num(r.rate)))+" IQD"):""}
@@ -1496,8 +1578,8 @@ window.expenseClaimDoc = async function(id){
     <tbody>${lines.map(l=>`<tr>
       <td style="${TD}">${l.date?escapeHtml(fmtDate(l.date)):"\u2014"}</td>
       <td style="${TD}">${escapeHtml(l.desc||"\u2014")}</td>
-      <td style="${TD};text-align:center">${escapeHtml(l.invoiceNo||"\u2014")}</td>
-      <td style="${TD};font-size:9px">${escapeHtml(l.project||"\u2014")}</td>
+      <td style="${TD};text-align:center">${escapeHtml(l.invoiceNo||"")}</td>
+      <td style="${TD};font-size:9px">${escapeHtml(l.project||"")}</td>
       ${EXR_GROUPS.map(g=>`
         <td style="${NUM}">${num(l[g.k+"USD"])?escapeHtml(num(l[g.k+"USD"]).toLocaleString()):""}</td>
         <td style="${NUM}">${num(l[g.k+"IQD"])?escapeHtml(num(l[g.k+"IQD"]).toLocaleString()):""}</td>`).join("")}
@@ -1541,14 +1623,14 @@ window.expenseClaimDoc = async function(id){
 
   <div class="ksec" style="page-break-inside:avoid"><span class="kbad">${K()}</span><h3>Settlement</h3></div>
   <table style="border-collapse:collapse;width:100%">
-    ${R("Subtotal \u00b7 USD", "$"+t.subUSD.toLocaleString(), true)}
-    ${R("Subtotal \u00b7 IQD", t.subIQD.toLocaleString()+" IQD", true)}
-    ${R("Advances \u00b7 USD", t.advUSD?("- $"+t.advUSD.toLocaleString()):"\u2014")}
-    ${R("Advances \u00b7 IQD", t.advIQD?("- "+t.advIQD.toLocaleString()+" IQD"):"\u2014")}
-    ${R(`<strong>${t.owedByEmployee?"TO BE RETURNED BY THE EMPLOYEE":"TOTAL REIMBURSEMENT DUE"}</strong> \u00b7 USD`,
-        `<span style="color:${t.dueUSD<0?"#C62828":"#2E7D32"}">${t.dueUSD<0?"- ":""}$${Math.abs(t.dueUSD).toLocaleString()}</span>`, true)}
-    ${R("\u00b7 IQD",
-        `<span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"- ":""}${Math.abs(t.dueIQD).toLocaleString()} IQD</span>`, true)}
+    ${/* v342: a currency the claim never used is left out, and each one says its own direction */
+      [["USD", t.subUSD, t.advUSD, t.dueUSD, _usd, r.returnedUSD], ["IQD", t.subIQD, t.advIQD, t.dueIQD, _iqd, r.returnedIQD]]
+      .filter(x=>x[1]||x[2]).map(([c,sub,adv,due,fmt,back])=>
+        R(`Subtotal \u00b7 ${c}`, fmt(sub), true)
+        + (adv?R(`Advances \u00b7 ${c}`, "- "+fmt(adv)):"")
+        + R(`<strong>${due<0?"TO BE RETURNED BY THE EMPLOYEE":"TOTAL REIMBURSEMENT DUE"}</strong> \u00b7 ${c}`,
+            `<span style="color:${due<0?"#C62828":"#2E7D32"}">${fmt(Math.abs(due))}</span>`, true)
+        + (num(back)?R(`Returned to the company \u00b7 ${c}`, fmt(back)):"")).join("")}
   </table>
   ${(r.advanceIds||[]).length?`<div style="margin-top:10px">
     <div style="font-weight:700;font-size:11px;color:#03308B;margin-bottom:4px">Advances applied</div>
@@ -1574,7 +1656,7 @@ window.expenseClaimDoc = async function(id){
   </tr></table>`;
 
   await openReportPDF("EXPENSE_CLAIM",
-    `${r.employee||""}${period!=="\u2014"?" \u00b7 "+period:""}`, body, {project:"", client:""});
+    `${r.employee||""}${period?" \u00b7 "+period:""}`, body, {project:"", client:"", ref:r.ref||""});   // v342: printed under its own number
   toast("Expense report ready!");
 };
 Object.assign(window,{expenseClaimDoc});
@@ -1634,8 +1716,8 @@ window.expenseClaimExcel = async function(id){
     const totals=["Totals","","",""];
     EXR_GROUPS.forEach((g,gi)=>{
       const cU=col(4+gi*2), cI=col(5+gi*2);
-      totals.push(lines.length?{f:`SUM(${cU}${FIRST}:${cU}${LAST})`}:0);
-      totals.push(lines.length?{f:`SUM(${cI}${FIRST}:${cI}${LAST})`}:0);
+      totals.push(lines.length?_xf(`SUM(${cU}${FIRST}:${cU}${LAST})`, t.byGroup[g.k].usd):0);
+      totals.push(lines.length?_xf(`SUM(${cI}${FIRST}:${cI}${LAST})`, t.byGroup[g.k].iqd):0);
     });
     A.push(totals);
     const TOT=A.length;                     // 1-based row of the totals line
@@ -1659,16 +1741,17 @@ window.expenseClaimExcel = async function(id){
     A.push(pad("", "USD", "IQD"));
     const SET_HDR=A.length-1;               // 0-based, for the header styling
     A.push(pad("Subtotal",
-      lines.length?{f:`SUM(${usdCells})`}:0,
-      lines.length?{f:`SUM(${iqdCells})`}:0));
+      lines.length?_xf(`SUM(${usdCells})`, t.subUSD):0,
+      lines.length?_xf(`SUM(${iqdCells})`, t.subIQD):0));
     const SUB=A.length;                     // 1-based row of the subtotal line
     const SUB_R=A.length-1;                 // 0-based, for the styling pass
     A.push(pad("Less advances applied", t.advUSD||0, t.advIQD||0));
     const ADV=A.length;
     const ADV_R=A.length-1;                 // 0-based
-    A.push(pad(t.owedByEmployee?"TO BE RETURNED BY THE EMPLOYEE":"TOTAL REIMBURSEMENT DUE",
-      {f:`${cUSD}${SUB}-${cUSD}${ADV}`},
-      {f:`${cIQD}${SUB}-${cIQD}${ADV}`}));
+    A.push(pad((t.dueUSD<0&&t.dueIQD>0)||(t.dueUSD>0&&t.dueIQD<0) ? "BALANCE \u2014 plus: due to the employee \u00b7 minus: returned by the employee"
+             : t.owedByEmployee?"TO BE RETURNED BY THE EMPLOYEE":"TOTAL REIMBURSEMENT DUE",
+      _xf(`${cUSD}${SUB}-${cUSD}${ADV}`, t.dueUSD),
+      _xf(`${cIQD}${SUB}-${cIQD}${ADV}`, t.dueIQD)));
     const SET_TOT=A.length-1;               // 0-based, for the total styling
     // ── Cost by project, as live formulas ──────────────────────────────
     // The project column is D. Each currency is summed across its own four
@@ -1696,7 +1779,7 @@ window.expenseClaimExcel = async function(id){
         const crit=`"${String(nm).replace(/"/g,'""')}"`;
         const sums=(off)=>EXR_GROUPS.map((_,gi)=>
           `SUMIF($D$${FIRST}:$D$${LAST},${crit},${col(4+gi*2+off)}$${FIRST}:${col(4+gi*2+off)}$${LAST})`).join("+");
-        A.push(pad(nm, {f:sums(0)}, {f:sums(1)}));
+        A.push(pad(nm, _xf(sums(0), _spent[nm].usd), _xf(sums(1), _spent[nm].iqd)));
       });
       const NLAST=A.length;                 // last named-project row
       if(hasUnassigned){
@@ -1706,13 +1789,13 @@ window.expenseClaimExcel = async function(id){
         const usdCellsT=EXR_GROUPS.map((_,gi)=>`${col(4+gi*2)}${TOT}`).join(",");
         const iqdCellsT=EXR_GROUPS.map((_,gi)=>`${col(5+gi*2)}${TOT}`).join(",");
         A.push(pad("\u2014 Unassigned",
-                {f:`SUM(${usdCellsT})${nc}`},
-                {f:`SUM(${iqdCellsT})${nd}`}));
+                _xf(`SUM(${usdCellsT})${nc}`, _spent["\u2014 Unassigned"].usd),
+                _xf(`SUM(${iqdCellsT})${nd}`, _spent["\u2014 Unassigned"].iqd)));
       }
       const PLAST=A.length;
       A.push(pad("All projects",
-              {f:`SUM(${cUSD}${PFIRST}:${cUSD}${PLAST})`},
-              {f:`SUM(${cIQD}${PFIRST}:${cIQD}${PLAST})`}));
+              _xf(`SUM(${cUSD}${PFIRST}:${cUSD}${PLAST})`, t.subUSD),
+              _xf(`SUM(${cIQD}${PFIRST}:${cIQD}${PLAST})`, t.subIQD)));
       const PTOT=A.length-1;                // 0-based, for total styling
       A.push(["These project rows re-total themselves from the table above, and must add back to the claim subtotals."]);
       _proj={hdr:PHDR, tot:PTOT};
@@ -1731,8 +1814,8 @@ window.expenseClaimExcel = async function(id){
       });
       const ALAST=A.length;
       A.push(pad("Total advances applied",
-        {f:`SUM(${cUSD}${AHDR+2}:${cUSD}${ALAST})`},
-        {f:`SUM(${cIQD}${AHDR+2}:${cIQD}${ALAST})`}));
+        _xf(`SUM(${cUSD}${AHDR+2}:${cUSD}${ALAST})`, t.advUSD),
+        _xf(`SUM(${cIQD}${AHDR+2}:${cIQD}${ALAST})`, t.advIQD)));
       _adv={hdr:AHDR, tot:A.length-1};
     }
     if(r.notes){ A.push([]); A.push(["Notes"]); A.push([r.notes]); }

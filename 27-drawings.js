@@ -285,6 +285,9 @@ function dwMe(){ const p = state.profile || {}; return String(p.employeeName || 
 function dwId(p){ return (p || "") + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function dwNow(){ return new Date().toISOString(); }
 function dwToday(){ try{ return today(); }catch(e){ return new Date().toISOString().slice(0, 10); } }
+// v342: the day of a stored (UTC) time as people here read it: work saved after
+// midnight showed the day before.
+function dwDayOf(iso){ const t = new Date(iso); return isNaN(t) ? String(iso || "").slice(0, 10) : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; }
 function dwClone(o){ return JSON.parse(JSON.stringify(o === undefined ? null : o)); }
 function dwRound(v, d){ const k = Math.pow(10, d == null ? 3 : d); return Math.round(v * k) / k; }
 function dwKind(k){ return DW_KINDS[k] || null; }
@@ -375,7 +378,17 @@ function dwRefExt(d){
   return f;
 }
 // World units per paper millimetre at the sheet's plot scale.
+// v342: while one picture is drawn the scale is worked out once (dwHoldScale).
+// Every symbol asked for it, and on a sheet without a plan each answer goes
+// through all the items: 1500 devices took over half a second a frame.
+let _dwHeld = null;
+function dwHoldScale(ds, fn){
+  const was = _dwHeld;
+  _dwHeld = null;
+  try{ _dwHeld = {ds, v:dwWpm(ds[0])}; return fn(); }finally{ _dwHeld = was; }
+}
 function dwWpm(d){
+  if(_dwHeld && _dwHeld.ds.indexOf(d) >= 0) return _dwHeld.v;
   const N = Number(d && d.scale) || 0, u = dwUpm(d);
   if(N > 0 && u > 0) return u * N / 1000;
   const e = dwRefExt(d), A = dwSheetArea((d && d.paper) || "A1");
@@ -885,6 +898,7 @@ function _dwDxfCore(input, opt){
     var code = parseInt(lines[i], 10);
     if(code !== code) return {ok:false, err:"notdxf"};
     C[k] = code; V[k] = lines[i + 1]; k++;
+    if(code === 0 && lines[i + 1].trim() === "EOF") break;       // v342: blank lines or a Ctrl-Z after the end do not make it unreadable
   }
   N = k; lines = null;
   if(N < 4) return {ok:false, err:"notdxf"};
@@ -1103,7 +1117,15 @@ function _dwDxfCore(input, opt){
     var rot = gn(r, 50, 0), dx = gv(r, 11), dy = gv(r, 21);
     if(dx !== null && dy !== null && (parseFloat(dx) || parseFloat(dy))) rot = Math.atan2(parseFloat(dy), parseFloat(dx)) * 180 / Math.PI;
     var att = gn(r, 71, 1) | 0, col = (att - 1) % 3, row = Math.floor((att - 1) / 3);
-    var rows = s.split("\n").filter(function(t){ return t.trim() !== ""; }).slice(0, 40);
+    // v342: a paragraph wraps at its box's width, as in AutoCAD (it was one endless line, cut at 240 letters)
+    var bw = gn(r, 41, 0), mc = bw > 0 ? Math.max(4, Math.floor(bw * 1.1 / (h * 0.7))) : 200, rows = [];
+    s.split("\n").forEach(function(t){
+      if(t.trim() === "") return;
+      var ln2 = "";
+      t.split(/\s+/).forEach(function(q){ if(ln2 && ln2.length + 1 + q.length > mc){ rows.push(ln2); ln2 = q; } else ln2 = ln2 ? ln2 + " " + q : q; });
+      if(ln2) rows.push(ln2);
+    });
+    rows = rows.slice(0, 200);
     var lh = h * 1.66, H = (rows.length - 1) * lh + h;
     var first = row === 0 ? -h : row === 1 ? H / 2 - h : (rows.length - 1) * lh;
     var al = col === 0 ? "l" : col === 1 ? "c" : "r";
@@ -1711,12 +1733,15 @@ function renderDrawings(){
   const F = window._dwF, edit = dwCanEdit();
   const denied = window._syncDenied && window._syncDenied.drawings;
   const all = (state.drawings || []).slice();
+  // v342: a filter on a project whose last drawing is gone is let go: the box said
+  // "All projects" and the list stayed empty
+  const projects = [...new Set(all.map(d => d.project).filter(Boolean))].sort();
+  if(F.project && !projects.includes(F.project)) F.project = "";
   const q = F.q.toLowerCase();
   const list = all.filter(d => (!F.project || d.project === F.project) && (!F.st || (d.status || "draft") === F.st) &&
       (!F.sys || (d.items || []).some(it => dwSysOf(it) === F.sys)) &&
       (!q || [d.title, d.sheetNo, d.project, d.area, d.site, d.lvl].join(" ").toLowerCase().includes(q)))
     .sort((a, b) => String(a.project || "").localeCompare(String(b.project || "")) || String(a.sheetNo || "").localeCompare(String(b.sheetNo || ""), undefined, {numeric:true}));
-  const projects = [...new Set(all.map(d => d.project).filter(Boolean))].sort();
   const groups = {};
   list.forEach(d => { (groups[d.project || "No project"] = groups[d.project || "No project"] || []).push(d); });
   const tot = all.reduce((a, d) => a + (d.items || []).filter(dwCountable).length, 0);
@@ -1731,7 +1756,7 @@ function renderDrawings(){
       <button class="btn btn-secondary" onclick="mrOpen()">\u{1F4E6} Material requests</button>
       ${edit ? `<button class="btn btn-primary" onclick="dwNewOpen()">+ New drawing</button>` : ""}
     </div>
-    ${denied ? `<div class="dw-warn" style="margin-top:10px">⚠ Drawings are blocked by the Firestore rules. Publish <b>firestore-rules-v69</b> in the Firebase console.</div>` : ""}
+    ${denied ? `<div class="dw-warn" style="margin-top:10px">⚠ Drawings are blocked by the Firestore rules. Publish the newest rules file (<b>firestore-rules-v72</b> or later) in the Firebase console.</div>` : ""}
   </div>
   ${all.length ? `<div class="dw-filt">
     <input type="search" placeholder="Search drawings…" value="${escapeHtml(F.q)}" oninput="dwSearchSet(this.value)">
@@ -1761,8 +1786,8 @@ function dwCardHTML(d){
     ${where || d.lvl ? `<div class="dw-card-m">${escapeHtml([where, d.lvl ? "Level " + d.lvl : ""].filter(Boolean).join(" · "))}</div>` : ""}
     ${sys || bld ? `<div class="dw-chips">${bld}${sys}</div>` : `<div class="dw-card-m" style="font-style:italic">No devices yet</div>`}
     ${pr.n ? `<div class="dw-prog" title="${pr.by.commissioned} of ${pr.n} commissioned"><div style="width:${pr.pct}%"></div></div>
-      <div class="dw-card-f"><span>${pr.pct}% installed · ${pr.by.commissioned}/${pr.n} commissioned</span></div>` : ""}
-    <div class="dw-card-f"><span>${bgLb ? bgLb + " · " : ""}${d.updatedAt ? "Updated " + fmtDate(String(d.updatedAt).slice(0, 10)) : ""}${d.updatedBy ? " · " + escapeHtml(d.updatedBy) : ""}</span></div>
+      <div class="dw-card-f"><span>${pr.pct}% done on site · ${pr.by.commissioned}/${pr.n} commissioned</span></div>` : ""}
+    <div class="dw-card-f"><span>${bgLb ? bgLb + " · " : ""}${d.updatedAt ? "Updated " + fmtDate(dwDayOf(d.updatedAt)) : ""}${d.updatedBy ? " · " + escapeHtml(d.updatedBy) : ""}</span></div>
   </div>`;
 }
 window.dwCardMenu = async function(id){
@@ -1897,9 +1922,9 @@ async function _dwNewCreate(){
   const proj = _dwVal("dwNProj"), p = (state.projects || []).find(x => x.name === proj);
   const d = {
     id:dwId("dwg"), v:1, title, sheetNo:_dwVal("dwNNo"), rev:"0", status:"draft",
-    project:proj, client:(p && p.client) || "", area:_dwVal("dwNArea"), site:_dwVal("dwNSite"),
+    project:proj, client:projClientOf(p), area:_dwVal("dwNArea"), site:_dwVal("dwNSite"),
     lvl:_dwVal("dwNLvl").toUpperCase(), paper:_dwVal("dwNPaper") || "A1", scale:-1, sym:6, txt:2.2, north:0,
-    upm:file ? 0 : 1, units:file ? "" : "m", org:[0, 0], bg:null,
+    upm:1, units:"m", org:[0, 0], bg:null,         // v342: metres from the start (a plan sets its own): with the import cancelled or failed the blank sheet had no scale
     covStd:"iec2025", covShow:DW_COV_STD.iec2025.def.slice(), covTh:1.6, slack:10, bgMode:"gray",
     items:[], cables:[], zones:[], notes:[], revs:[],
     createdAt:dwNow(), createdBy:dwMe(), updatedAt:dwNow(), updatedBy:dwMe()};
@@ -1926,11 +1951,18 @@ async function dwSetMark(did, iid, st, note){
   const id = did + "_" + iid, cur = dwMarkOf(did, iid) || {};
   const hist = (cur.hist || []).concat([{st, by:dwMe(), at:dwNow(), note:note || ""}]).slice(-20);
   const rec = {id, did, iid, st, note:note != null ? String(note) : String(cur.note || ""), ph:cur.ph || [], by:dwMe(), at:dwNow(), hist};
-  const how = await fbSave("drawingMarks", rec);
-  if(!how) return false;
+  // v342: this device knows the new mark at once. A note is stored as its box is
+  // left, by the very tap that sets the status: the status was then written with
+  // the old note, and the note just typed was gone.
   const L = state.drawingMarks = state.drawingMarks || [];
-  const i = L.findIndex(m => m.id === id);
-  if(i >= 0) L[i] = rec; else L.push(rec);
+  const i0 = L.findIndex(m => m.id === id), was = i0 >= 0 ? L[i0] : null;
+  dwStatePut("drawingMarks", rec);
+  const how = await fbSave("drawingMarks", rec);
+  if(!how){
+    const M = state.drawingMarks || [], i = M.indexOf(rec);
+    if(i >= 0){ if(was) M[i] = was; else M.splice(i, 1); }
+    return false;
+  }
   return true;
 }
 async function dwAddMarkPhoto(did, iid, file){
@@ -1940,12 +1972,13 @@ async function dwAddMarkPhoto(did, iid, file){
   try{ url = await compressImage(file, 1280, 0.7); }catch(e){ toast("That picture could not be opened"); return false; }
   try{
     const f = await dwFilePut(url, {did, kind:"photo", enc:"url"});
-    const rec = {...dwClone(cur), id:did + "_" + iid, did, iid, st:cur.st || "planned",
-      ph:(cur.ph || []).concat([{fid:f.fid, parts:f.parts, at:dwNow(), by:dwMe()}]), by:dwMe(), at:dwNow()};
-    if(!await fbSave("drawingMarks", rec)) return false;
-    const L = state.drawingMarks = state.drawingMarks || [];
-    const i = L.findIndex(m => m.id === rec.id);
-    if(i >= 0) L[i] = rec; else L.push(rec);
+    // v342: the photo joins the mark as it is now, not as it was before the
+    // upload: a status or a second photo set meanwhile was written back
+    const m = dwMarkOf(did, iid) || {st:"planned"};
+    const rec = {...dwClone(m), id:did + "_" + iid, did, iid, st:m.st || "planned",
+      ph:(m.ph || []).concat([{fid:f.fid, parts:f.parts, at:dwNow(), by:dwMe()}]), by:dwMe(), at:dwNow()};
+    dwStatePut("drawingMarks", rec);
+    if(!await fbSave("drawingMarks", rec)){ if(dwMarkOf(did, iid) === rec) dwStatePut("drawingMarks", {...m, id:rec.id, did, iid}); return false; }
     return true;
   }catch(e){ toast("⚠ Photo not saved — " + ((e && e.message) || "")); return false; }
 }
@@ -1961,6 +1994,7 @@ async function dwDelMarkPhoto(did, iid, idx){
 // A drawing that leaves the Recycle Bin for good takes its files with it.
 async function dwAfterPurge(t){
   try{
+    if(typeof trashFilesPurge === "function") await trashFilesPurge(t);      // v342: a guide's pages, a QHSE record's attachments
     if(!t || t.origCol !== "drawings" || !t.data) return;
     const d = t.data, did = t.origId;
     if(d.bg && d.bg.fid && !dwFileInUse(d.bg.fid, did)) await dwFileDel(d.bg.fid, d.bg.parts);

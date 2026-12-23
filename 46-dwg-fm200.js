@@ -74,6 +74,9 @@ const DW_GS_ALT = [[0, 1.00], [305, 0.96], [610, 0.93], [914, 0.89], [1219, 0.86
 const DW_GS_CYL = [8, 16, 32, 52, 106, 147, 180, 343];
 
 function _dwGsN(v, def){ const n = Number(v); return v !== "" && v != null && isFinite(n) ? n : def; }
+// v342: a fill density, nozzle area or concentration of 0 (or 100% and more) would
+// divide by nothing: the usual value is used instead of an endless number of cylinders
+function _dwGsPos(v, def, max){ const n = _dwGsN(v, def); return n > 0 && (max == null || n < max) ? n : def; }
 function dwGsAltF(m){
   const a = Math.max(0, Number(m) || 0);
   for(let i = 1; i < DW_GS_ALT.length; i++) if(a <= DW_GS_ALT[i][0]){
@@ -96,17 +99,17 @@ function dwGsCalc(z, d){
   const area = u ? _dwArea(z.pts || []) / (u * u) : _dwGsN(z.ar, 0);
   const rh = _dwGsN(z.rh, 3), rf = Math.max(0, _dwGsN(z.rf, 0)), cv = Math.max(0, _dwGsN(z.cv, 0));
   const vR = area * rh, vF = area * rf, vC = area * cv, V = vR + vF + vC;
-  const C = _dwGsN(z.dc, A.dc), tmin = _dwGsN(z.tmin, 20), tmax = _dwGsN(z.tmax, 30), alt = _dwGsN(z.alt, 0);
+  const C = _dwGsPos(z.dc, A.dc, 100), tmin = _dwGsN(z.tmin, 20), tmax = _dwGsN(z.tmax, 30), alt = _dwGsN(z.alt, 0);
   const S = A.k1 + A.k2 * tmin, Smax = A.k1 + A.k2 * tmax, af = dwGsAltF(alt);
-  const W = V > 0 ? V / S * C / (100 - C) * af : 0;
-  const fd = _dwGsN(z.fd, A.fd), litres = W / fd;
+  const W = V > 0 && S > 0 ? V / S * C / (100 - C) * af : 0;
+  const fd = _dwGsPos(z.fd, A.fd), litres = W / fd;
   let cyl = _dwGsN(z.cyl, 0), ncyl;
   if(cyl > 0) ncyl = Math.ceil(litres / cyl);
   else { cyl = DW_GS_CYL.find(s => s >= litres) || DW_GS_CYL[DW_GS_CYL.length - 1]; ncyl = Math.ceil(litres / cyl); }
   if(!(W > 0)) ncyl = 0;
   // the highest concentration: the agent in the room at its warmest
   const r = V > 0 ? W / af * Smax / V : 0, cmax = r > 0 ? 100 * r / (1 + r) : 0;
-  const nca = _dwGsN(z.nca, 95), tiers = Math.max(1, Math.ceil(rh / 4.88));
+  const nca = _dwGsPos(z.nca, 95), tiers = Math.max(1, Math.ceil(rh / 4.88));
   const nR = area > 0 ? Math.ceil(area / nca) * tiers : 0, nF = rf > 0 ? Math.ceil(area / nca) : 0, nC = cv > 0 ? Math.ceil(area / nca) : 0;
   const items = (d.items || []).filter(it => /^sup_|^dc_fm200$/.test(it.k) && dwGsInRoom(it, z, d));
   const has = k => items.filter(it => it.k === k).length;
@@ -125,7 +128,7 @@ function dwGsCalc(z, d){
   if(!has("sup_snd")) warn.push("No sounder / beacon inside the room.");
   if(!has("sup_sgn")) warn.push("No \"gas discharged — do not enter\" sign outside the door.");
   if(!has("sup_prv")) warn.push("No pressure relief vent (sized by the maker for the room's leakage).");
-  return {z, ag, A, area, rh, rf, cv, vR, vF, vC, V, C, tmin, tmax, alt, S, af, W, fd, litres, cyl, ncyl, cmax, nR, nF, nC, items, dA, dB, cylDrawn, nozDrawn, warn};
+  return {z, ag, A, area, rh, rf, cv, vR, vF, vC, V, C, tmin, tmax, alt, S, af, W, fd, nca, litres, cyl, ncyl, cmax, nR, nF, nC, items, dA, dB, cylDrawn, nozDrawn, warn};
 }
 function dwGsRooms(d){ return (d.zones || []).filter(z => z.t === "gas"); }
 
@@ -245,7 +248,7 @@ function dwGsRows(d){
     rows.push(["Agent", `${f1(G.W)} kg`, `W = V / S × C / (100 − C) × altitude factor (${G.A.std})`]);
     rows.push(["Cylinders", `${G.ncyl} × ${G.cyl} L at ${G.fd} kg/L (${f1(G.litres)} L)`, "Sizes and fill by the maker"]);
     rows.push(["Highest concentration", `${f1(G.cmax)}% at ${G.tmax} °C`, `NOAEL ${G.A.noael}%${z.occ === false ? " (room normally unoccupied)" : ""}`]);
-    rows.push(["Nozzles", `${G.nR + G.nF + G.nC} (room ${G.nR}${G.nF ? ", floor void " + G.nF : ""}${G.nC ? ", ceiling void " + G.nC : ""})`, `About ${_dwGsN(z.nca, 95)} m² and 4.9 m height per nozzle`]);
+    rows.push(["Nozzles", `${G.nR + G.nF + G.nC} (room ${G.nR}${G.nF ? ", floor void " + G.nF : ""}${G.nC ? ", ceiling void " + G.nC : ""})`, `About ${G.nca} m² and 4.9 m height per nozzle`]);
     rows.push(["Discharge / hold", "10 s / 10 min", "NFPA 2001, ISO 14520-1"]);
     rows.push(["Drawn in the room", `${G.cylDrawn} cylinders, ${G.nozDrawn} nozzles, ${G.dA} + ${G.dB} detectors (A + B)`, "Symbols inside the room, or set to this room"]);
     G.warn.forEach(w => rows.push(["CHECK", w, ""]));
@@ -315,6 +318,10 @@ function dwGsOnSet(f, obj, val){
   // v319: only a mantrap has these boxes on by default; a door set keeps its tick
   if(obj && obj.p && obj.k === "acs_mantrap" && /^p\.(lt|bg|fa)$/.test(f) && val === true) delete obj.p[f.slice(2)];
   if(obj && obj.pts && obj.t === "gas" && f === "occ" && val === true) delete obj.occ;
+  // v342
+  if(obj && obj.pts && obj.t === "gas" && (f === "fd" || f === "nca" || f === "dc") && obj[f] != null && _dwGsPos(obj[f], null, f === "dc" ? 100 : null) == null){
+    delete obj[f]; toast(f === "dc" ? "Enter a concentration between 0 and 100%" : "Enter a value above 0");
+  }
   if(obj && obj.pts && f === "t" && obj.t !== "gas") ["ag", "dc", "rh", "rf", "cv", "ar", "tmin", "tmax", "alt", "cyl", "fd", "nca", "occ"].forEach(k => delete obj[k]);
 }
 function dwGsOnItemDelete(d, id){

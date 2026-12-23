@@ -142,7 +142,19 @@ function dwWfModel(d){
   if(!mid.size) M.racks.forEach(r => { if(!(r.p || {}).up && M.racks.some(x => _dwrkNorm((x.p || {}).up) === _dwrkNorm(r.tag) && x !== r)) rackSw(r.id).forEach(x => mid.add(x)); });
   W.mid = mid;
   W.parts = list.filter(n => !n.hide && /^(ups|board|gen|sw|nvr|rack|pdu|head)$/.test(n.role) || n.role === "unit" && n.core);
+  // v342: boards set as fed from each other had no power at all, and what hangs
+  // on them was left out without a word. One of them counts as fed from outside.
+  for(let k = 0; k < 50; k++){
+    const v = dwWfLevels(W, {dead:true}).v, seen = []; let n = list.find(x => !v[x.id] && x.src.length); if(!n) break;
+    while(n && !seen.includes(n)){ seen.push(n); n = N[n.src[0]]; } if(!n) break;
+    const L = seen.slice(seen.indexOf(n)), t = L.find(x => x.role === "board") || L.find(x => !x.hide) || n, nm = L.filter(x => !x.hide && x !== t).map(x => x.name);
+    t.src = []; t.ext = true; if(t.role === "rack") t.ext = false;
+    W.notes.push(nm.length ? `${t.name} and ${nm.join(", ")} are set as fed from each other, so ${t.name} is taken as fed from the city power. Correct "Fed from".` : `${t.name} is set as fed from itself, so it is taken as fed from the city power. Correct "Fed from".`);
+  }
   W.base = dwWfLevels(W, {}); W.unk = list.filter(n => n.unk); W.ownB = own;
+  // v342: what gets its power only through something with an unknown supply is unknown too, not "keeps working"
+  { const v = dwWfLevels(W, {dead:true, unk0:true}).v; list.forEach(n => { if(!n.unk && !n.free && !v[n.id]) n.unkUp = true; }); }
+  W.unkUp = list.filter(n => n.unkUp && !n.hide && n.role !== "rack");
   return W;
 }
 // ── One failure ─────────────────────────────────────────────────────────────
@@ -154,7 +166,7 @@ function dwWfLevels(W, sc){
     ch = false;
     for(const n of L){
       if(F.has(n.id) || (n.rack && F.has(n.rack))) continue;
-      let x = 0; if(n.src.length){ for(const s of n.src) if(v[s] > x) x = v[s]; } else if(n.free || n.unk || (n.ext && !sc.city)) x = 2;
+      let x = 0; if(n.src.length){ for(const s of n.src) if(v[s] > x) x = v[s]; } else if(n.free || (n.unk && !sc.unk0) || (n.ext && !sc.city)) x = 2;
       if(!x && n.batt && !sc.dead) x = 1;
       if(x > v[n.id]){ v[n.id] = x; ch = true; }
     }
@@ -183,7 +195,7 @@ function dwWfRun(W, sc){
       if(!rv && B.v[n.rec]){ st[id] = "rec"; why[id] = `${rn.name} is off`; return; }
       if(rn.net.length && n.net.length && _dwWfMeet(B, n.net, rn.net) && !_dwWfMeet(R, n.net, rn.net)){ st[id] = "rec"; why[id] = `the way to ${rn.name} is cut`; return; }
     }
-    st[id] = v === 1 && !n.free ? "batt" : n.unk ? "unk" : "ok";
+    st[id] = v === 1 && !n.free ? "batt" : n.unk || n.unkUp ? "unk" : "ok";
   });
   // a rack is only as well as what is in it
   W.list.forEach(n => {
@@ -362,7 +374,7 @@ function _wfCtl(){
 }
 function _wfNoteList(V){
   const W = V.W, out = [], U = W.unk;
-  if(U.length) out.push(`${U.length} device${U.length === 1 ? " has" : "s have"} no supply on the drawing, so ${U.length === 1 ? "it is" : "they are"} left out: ${U.slice(0, 10).map(n => n.name).join(", ")}${U.length > 10 ? " and " + (U.length - 10) + " more" : ""}. Set "Fed from", patch ${U.length === 1 ? "it" : "them"} to a switch or draw a power cable.`);
+  if(U.length) out.push(`${U.length} device${U.length === 1 ? " has" : "s have"} no supply on the drawing, so ${U.length === 1 ? "it is" : "they are"} left out: ${U.slice(0, 10).map(n => n.name).join(", ")}${U.length > 10 ? " and " + (U.length - 10) + " more" : ""}. Set "Fed from", patch ${U.length === 1 ? "it" : "them"} to a switch or draw a power cable.${(W.unkUp || []).length ? ` What gets its power through ${U.length === 1 ? "it" : "them"} is not known either: ${W.unkUp.slice(0, 10).map(n => n.name).join(", ")}${W.unkUp.length > 10 ? " and " + (W.unkUp.length - 10) + " more" : ""}.` : ""}`);
   const ex = W.list.filter(n => n.role === "rack" && n.ext).map(n => n.name); if(ex.length) out.push(`${ex.join(", ")}: the board that feeds ${ex.length === 1 ? "it" : "them"} is not set, so ${ex.length === 1 ? "it counts" : "they count"} as fed straight from the city power.`);
   return out.concat(W.notes, ["A failed UPS gives nothing out, not even through its bypass. How long a battery lasts is not worked out here."]);
 }

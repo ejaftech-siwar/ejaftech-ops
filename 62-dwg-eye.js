@@ -147,7 +147,7 @@ function dwEyePpm(it, d, D, F){
 // Where the site is: its own GPS position, else the phone's last one, else Erbil
 function dwEyePlace(d){
   let F = null; try{ F = typeof geoFenceFor === "function" ? geoFenceFor(d.project, d.area && d.site ? `${d.area} \u203a ${d.site}` : d.site) || geoFenceFor(d.project, d.site) : null; }catch(e){}
-  if(F) return {lat:F.lat, lng:F.lng, lb:`position of ${F.site}`};
+  if(F) return {lat:F.lat, lng:F.lng, lb:`the position of ${F.site}`};
   const p = sunPos(); return {lat:p.lat, lng:p.lng, lb:p.own ? "this phone's last position (the site has none)" : "Erbil (the site has no GPS position)"};
 }
 
@@ -207,6 +207,7 @@ function _eyeScene(V){
   S.sun.castShadow = true; S.sun.shadow.mapSize.set(2048, 2048); S.sun.shadow.bias = -0.0005; S.sun.shadow.normalBias = 0.02;
   if(V.R){ V.R.shadowMap.enabled = true; V.R.shadowMap.type = T.PCFSoftShadowMap; }
   V.fog = new T.Fog(0x05070A, 1, 30);
+  S.root.updateMatrixWorld(true);        // v342: the ceilings just added are in place before the first look for the sun (an indoor camera said "sun in the lens")
 }
 // A person 1.75 m tall, in work clothes
 function _eyeMan(){
@@ -227,7 +228,14 @@ function dwEyePick(id){
   V.hid = S.root.children.find(o => Math.hypot(o.position.x - ex - Math.cos(A) * V.M.off, o.position.y - ey - Math.sin(A) * V.M.off) < 0.02 && Math.abs(o.position.z - (V.M.h - 0.06)) < 0.05) || (V.hidId === id ? V.hid : null) || null;     // (turned and saved: the model still stands as it was built)
   V.hidId = id; if(V.hid) V.hid.visible = false;
   V.eye = [ex + Math.cos(A) * (V.M.off + 0.16), ey + Math.sin(A) * (V.M.off + 0.16), V.M.h - 0.06];
-  V.inside = !!(typeof dwRoomOfPt === "function" && dwRoomOfPt(V.d, V.M.c[0] + Math.cos(A) * 0.3 * V.M.u, V.M.c[1] + Math.sin(A) * 0.3 * V.M.u));
+  const rm = typeof dwRoomOfPt === "function" ? dwRoomOfPt(V.d, V.M.c[0] + Math.cos(A) * 0.3 * V.M.u, V.M.c[1] + Math.sin(A) * 0.3 * V.M.u) : null;
+  V.inside = !!rm;
+  // v342: a camera left at 3 m in a room with a 2.8 m ceiling looked at the top of the ceiling, a white sheet: it looks from just under it
+  V.low = 0;
+  if(rm && !(typeof dwOnRoofZ === "function" && dwOnRoofZ(it, V.d) > 0)){
+    let z = Infinity; try{ const Rf = (rm.cl || rm.rf) && typeof dwhRoof === "function" ? dwhRoof(V.d, rm) : null; z = Rf ? (Rf.cl ? Rf.ch : Rf.slab ? Rf.eh : Infinity) : dw3pCeil(V.d, rm.x, rm.y); }catch(e){}
+    if(V.eye[2] > z - 0.05 && z > 1){ V.low = z; V.eye[2] = z - 0.1; }
+  }
   const sub = document.getElementById("dwxSub"); if(sub) sub.textContent = [it.tag, dwKind(it.k).lb].filter(Boolean).join(" \u00B7 ");
   _eyeCtl(); _eyeSize();
 }
@@ -269,7 +277,7 @@ function _eyeCtl(){
     <div class="dwx-btns"><button type="button" class="btn btn-sm btn-primary" id="eyeSave" onclick="dwEyeSave()" style="display:none">Save this direction on the drawing</button>
       <button type="button" class="btn btn-sm btn-ghost" id="eyeBack" onclick="dwEyeReset()" style="display:none">Undo the turn</button></div>
     <div class="dwx-h">Sun in the lens through the year</div><div id="eyeYear"></div>
-    <div class="dwx-n">${F.fish ? "A fisheye camera sees all around; this is a 100\u00B0 part of it. " : F.wide ? `The lens is ${dwRound(dwCamParams(it).hfov, 0)}\u00B0 wide; the picture shows the middle ${DW_EYE_MAXF}\u00B0. ` : ""}Sun worked out for the ${_dwEsc(V.P.lb)}, by this device's clock.${Number(d.north) ? "" : " North is taken as straight up the sheet: set it in Drawing settings if it is not."} Trees, terrain and buildings that are not on the drawing are not in the picture.</div>`;
+    <div class="dwx-n">${V.low ? `Its height, ${dwRound(V.M.h, 2)} m, is above this room's ceiling (${dwRound(V.low, 2)} m), so the picture is from just under the ceiling. ` : ""}${F.fish ? "A fisheye camera sees all around; this is a 100\u00B0 part of it. " : F.wide ? `The lens is ${dwRound(dwCamParams(it).hfov, 0)}\u00B0 wide; the picture shows the middle ${DW_EYE_MAXF}\u00B0. ` : ""}Sun worked out for ${_dwEsc(V.P.lb)}, by this device's clock.${Number(d.north) ? "" : " North is taken as straight up the sheet: set it in Drawing settings if it is not."} Trees, terrain and buildings that are not on the drawing are not in the picture.</div>`;
   _eyeText(); clearTimeout(V.yt); V.yt = setTimeout(_eyeYearPaint, 60);
 }
 function _eyeText(){
@@ -357,6 +365,7 @@ function _eyeDraw(V){
 // The picture with a caption, as a PNG
 async function dwEyePng(){
   const V = _eye; if(!V || !V.R) return toast("There is no picture to save on this device");
+  if(!(V.E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting needs the Export or Edit drawings permission");   // v342: as every other export
   _eyeDraw(V); const src = V.R.domElement, W = 1600, H = Math.round(W / V.asp), c = document.createElement("canvas"), x = c.getContext("2d"), cap = 150;
   c.width = W; c.height = H + cap; x.fillStyle = "#fff"; x.fillRect(0, 0, W, H + cap); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, W, H);
   if(V.s.alt <= -4){ x.globalCompositeOperation = "saturation"; x.fillStyle = "#808080"; x.fillRect(0, 0, W, H); x.globalCompositeOperation = "source-over"; }
@@ -366,7 +375,7 @@ async function dwEyePng(){
   const F = dwEyeFov(V.it, V.asp), C = V.M.C, ln = [
     [`${V.it.tag || "Camera"} \u00B7 ${dwKind(V.it.k).lb}`, "700 30px", "#1B3A6B"],
     [[V.d.project, V.d.site || V.d.area, V.d.sheetNo ? `${V.d.sheetNo} Rev ${V.d.rev || "0"}` : ""].filter(Boolean).join(" \u00B7 "), "500 23px", "#1A1A2E"],
-    [`${F.fish ? "fisheye, 100\u00B0 part shown" : `${dwRound(C.hfov, 1)}\u00B0 field of view`} \u00B7 ${dwRound(V.M.h, 2)} m high \u00B7 tilt ${V.tilt}\u00B0 \u00B7 person 1.75 m at ${V.D} m, ${Math.round(dwEyePpm(V.it, V.d, V.D, F))} px/m${V.W ? ` \u00B7 sun in the lens about ${Math.max(1, Math.round(V.G.inH))} h a year` : V.G ? " \u00B7 no direct sun in the lens" : ""}`, "500 21px", "#5F6E82"]];
+    [`${F.fish ? "fisheye, 100\u00B0 part shown" : `${dwRound(C.hfov, 1)}\u00B0 field of view`} \u00B7 ${dwRound(V.low ? V.low - 0.1 : V.M.h, 2)} m high \u00B7 tilt ${V.tilt}\u00B0 \u00B7 person 1.75 m at ${V.D} m, ${Math.round(dwEyePpm(V.it, V.d, V.D, F))} px/m${V.W ? ` \u00B7 sun in the lens about ${Math.max(1, Math.round(V.G.inH))} h a year` : V.G ? " \u00B7 no direct sun in the lens" : ""}`, "500 21px", "#5F6E82"]];
   let y = H + 20; ln.forEach(([t, f, col]) => { if(!t) return; let sz = +/(\d+)px/.exec(f)[1]; x.fillStyle = col; do{ x.font = f.replace(/\d+px/, sz + "px") + " Inter, 'IBM Plex Sans Arabic', Arial, sans-serif"; sz--; }while(x.measureText(t).width > W - 48 && sz > 12); x.fillText(t, 24, y); y += 40; });
   c.toBlob(b => { if(!b) return toast("The picture could not be saved"); dwDownload(b, `${dwFileBase(V.d)} ${V.it.tag || "camera"} view.png`.replace(/[\\/:*?"<>|]+/g, "-"), "image/png"); saveToast("Picture saved \u2713"); }, "image/png");
 }

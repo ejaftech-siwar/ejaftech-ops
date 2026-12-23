@@ -633,6 +633,12 @@ function _dwKOffset(id, w, d){
     else { const inside = Math.hypot(w[0] - s.cx, w[1] - s.cy) < s.r; left = s.th > 0 ? inside : !inside; }
     const q = _dwKOffsetP(e, left ? d : -d);
     if(!q) return toast("The distance is too large for the arcs in this polyline");
+    // v342: more than half of a closed shape's width turned it inside out: a wrong, smaller shape was drawn
+    if(e.z && !q.b && _dwInPoly(w[0], w[1], e.v)){
+      const m = e.v.length, far = (x, y) => { for(let i = 0; i < m; i += 2){ const j = (i + 2) % m; if(_dwSegDist(x, y, e.v[i], e.v[i + 1], e.v[j], e.v[j + 1]) < d * 0.999) return false; } return true; };
+      let fit = false; for(let i = 0; i < q.v.length && !fit; i += 2) fit = _dwInPoly(q.v[i], q.v[i + 1], e.v) && far(q.v[i], q.v[i + 1]);
+      if(!fit) return toast("The distance is too large for this shape");
+    }
     n = _dwKClone(e); n.v = q.v; if(q.b) n.b = q.b; else delete n.b;
   }
   if(!n) return;
@@ -694,7 +700,7 @@ function _dwKMirrorEnt(e, a, b){
     case "T": case "AD": case "M": txt(n); break;
     case "I": {
       const q = P(n.x, n.y); n.x = q[0]; n.y = q[1];
-      n.r = _dwKNorm(deg - (n.r || 0)); n.sy = -(n.sy == null ? 1 : n.sy);
+      n.r = _dwKNorm(deg - (n.r || 0)); n.sy = -(n.sy == null ? 1 : n.sy); if(n.rs) n.rs = -n.rs;   // v342: an array's rows are mirrored too
       (n.at || []).forEach(txt);
       break;
     }

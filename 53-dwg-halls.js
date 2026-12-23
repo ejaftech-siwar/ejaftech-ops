@@ -611,16 +611,18 @@ function dwRoofTopAt(d, x, y){
   }catch(e){}
   return {z:0, how:""};
 }
+// The pole a device is fixed on: a camera's p.pole, a box's p.onpole (its p.pole is a diameter in mm).
+// v342: a box on a roof mast stayed on the ground, and a device on a pole now goes by its pole
+// also when it had been ticked On the roof before.
+function _dwhPoleOf(it, d){
+  const p = (it && it.p) || {}, id = p.onpole || p.pole;
+  return id ? (d.items || []).find(x => x.id === id && x !== it) || null : null;
+}
 // How far a device is lifted because it (or the pole it is on) is on the roof.
 function dwOnRoofZ(it, d){
   if(!it || !d) return 0;
-  const p = it.p || {};
-  let host = it;
-  if(!p.onRoof){
-    if(!p.pole) return 0;
-    host = (d.items || []).find(x => x.id === p.pole);
-    if(!host || !(host.p && host.p.onRoof)) return 0;
-  }
+  const host = _dwhPoleOf(it, d) || it;
+  if(!(host.p && host.p.onRoof)) return 0;
   if(!dwOnRoofOk(host)) return 0;
   return dwRoofTopAt(d, Number(host.x) || 0, Number(host.y) || 0).z;
 }
@@ -628,9 +630,9 @@ function dwOnRoofZ(it, d){
 function dwOnRoofHTML(it){
   const E = _dwE; if(!E || !it || !dwOnRoofOk(it)) return "";
   const d = E.d, p = it.p || {};
-  if(p.pole){
-    const host = (d.items || []).find(x => x.id === p.pole);
-    return host && host.p && host.p.onRoof ? `<div class="dw-sec"><div class="dw-note">On ${_dwEsc(host.tag || "its pole")}, which stands on the roof: its heights count from the roof (+${dwRound(dwOnRoofZ(it, d), 2)} m).</div></div>` : "";
+  const host = _dwhPoleOf(it, d);
+  if(host){
+    return host.p && host.p.onRoof ? `<div class="dw-sec"><div class="dw-note">On ${_dwEsc(host.tag || "its pole")}, which stands on the roof: its heights count from the roof (+${dwRound(dwOnRoofZ(it, d), 2)} m).</div></div>` : "";
   }
   const T = dwRoofTopAt(d, Number(it.x) || 0, Number(it.y) || 0);
   const msg = !p.onRoof ? "Tick it for a device that stands on the roof — a mast, a camera, an antenna, an outdoor box or AC unit, a beacon. Its heights then count from the roof under it."

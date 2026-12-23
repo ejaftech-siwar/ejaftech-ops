@@ -338,7 +338,7 @@ function qhFieldText(F, rec){
 function qhCellText(C, row, rec){
   if(C.t === "calc") return C.fn ? (C.fn(row || {}, rec) || "") : "";
   const v = row ? row[C.k] : "";
-  if(v == null || v === "") return "";
+  if(v == null || v === "") return C.o === QH_ACT_ST ? "Open" : "";      // v342: it counts as open everywhere; the document left it blank
   if(C.t === "sel") return qhOptLb(C.o, v);
   if(C.t === "date") return qhFmtDate(v);
   return String(v);
@@ -366,6 +366,11 @@ function subscribeQhse(){
   try{
     const f = window.__fb || {};
     if(!f.onSnapshot || !f.collection || !f.db) return;
+    // v342: the next person on this phone starts from their own page, not in the
+    // record the last one was writing.
+    const who = (state.profile || {}).uid || "";
+    if(window._qhWho && window._qhWho !== who) window._qh = {view:"home", kind:"", id:null, rec:null, filter:{project:"", status:"", kind:"", q:""}};
+    window._qhWho = who;
     if(!qhCanEdit()){ state.qhse = []; return; }
     if(window._qhSub && (state.unsubs || []).includes(window._qhSub)) return;   // already listening
     const unsub = f.onSnapshot(f.collection(f.db, "qhse"), snap => {
@@ -424,7 +429,7 @@ async function qhFilePut(dataUrl, rid){
       done++;
     }
   }catch(e){
-    for(let i = 0; i < done; i++){ try{ await fb.deleteDoc(fb.doc(fb.db, "qhseFiles", fid + "_" + i)); }catch(_){} }
+    for(let i = 0; i < done; i++){ try{ await _ackWrite(fb.deleteDoc(fb.doc(fb.db, "qhseFiles", fid + "_" + i))); }catch(_){} }
     throw e;
   }
   _qhFileMem.set(fid, dataUrl);
@@ -447,8 +452,16 @@ async function qhFileDel(fid, parts){
   const fb = window.__fb;
   if(!fid || !fb || !fb.deleteDoc) return;
   const n = Math.max(1, Number(parts) || 1);
-  for(let i = 0; i < n; i++){ try{ await fb.deleteDoc(fb.doc(fb.db, "qhseFiles", fid + "_" + i)); }catch(e){} }
+  // v342: through _ackWrite — offline the first delete never answered, so the rest was never asked for
+  for(let i = 0; i < n; i++){ try{ await _ackWrite(fb.deleteDoc(fb.doc(fb.db, "qhseFiles", fid + "_" + i))); }catch(e){} }
   _qhFileMem.delete(fid);
+}
+// v342: a file attached to a record that is then cancelled goes from the store
+// again; it stayed there with nothing pointing at it.
+function qhDropUploads(rec){
+  if(!rec || !(rec.files || []).length) return;
+  const saved = (qhRecords().find(r => r.id === rec._id) || {}).files || [];
+  rec.files.filter(x => !saved.some(f => f.fid === x.fid)).forEach(x => qhFileDel(x.fid, x.parts));
 }
 function qhDataUrlBlob(dataUrl){
   const m = /^data:([^;,]*)(;base64)?,(.*)$/s.exec(String(dataUrl || ""));
@@ -495,8 +508,13 @@ function qhPreset(T, rec){
   }
   return null;
 }
-function qhRowsUntouched(rows){
-  return !(rows || []).some(r => Object.keys(r || {}).some(k => k !== "item" && String(r[k] || "") !== ""));
+// v342: nor may a check typed by hand be among them — choosing the type after
+// typing it replaced it with the standard list.
+function qhRowsUntouched(rows, T){
+  const L = !T ? [] : T.preset === "ptw" ? Object.values(QH_PTW_TYPES).map(x => x.pre) : T.preset === "insp" ? Object.values(QH_INSP_TYPES).map(x => x.pre)
+    : typeof SYS_TEMPLATES !== "undefined" ? SYS_TEMPLATES.map(t => t.checks || []) : [];
+  const std = new Set([].concat(...L));
+  return !(rows || []).some(r => Object.keys(r || {}).some(k => String(r[k] || "").trim() !== "" && (k !== "item" || !std.has(r[k]))));
 }
 
 // ── Editing ────────────────────────────────────────────────────────────────
@@ -542,6 +560,7 @@ window.qhEdit = function(id){
 };
 window.qhBack = function(){
   const q = window._qh;
+  if(q.view === "edit") qhDropUploads(q.rec);
   q.view = (q.view === "edit" && q.id) ? "view" : "list";
   q.rec = null;
   if(q.view === "list") q.id = null;
@@ -575,7 +594,7 @@ window.qhSetF = function(k, v, re){
   // were already filled in by hand.
   if(k === "ptype" || k === "itype" || k === "system"){
     (K.tb || []).filter(T => ["ptw", "insp", "sys"].includes(T.preset)).forEach(T => {
-      if(qhRowsUntouched(rec.rows[T.k])) rec.rows[T.k] = qhPreset(T, rec) || [];
+      if(qhRowsUntouched(rec.rows[T.k], T)) rec.rows[T.k] = qhPreset(T, rec) || [];
     });
   }
   if(re) render();
@@ -669,13 +688,16 @@ window.qhFileAdd = async function(inp){
   if(file.size > QH_MAX_FILE_MB * 1024 * 1024) return toast(`⚠ ${file.name} is over ${QH_MAX_FILE_MB} MB — attach a smaller copy`);
   if((rec.files || []).length >= 10) return toast("Up to 10 files on one record");
   toast("Attaching " + file.name + "…");
+  window._qhUploading = (window._qhUploading || 0) + 1;
   try{
     const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result || "")); r.onerror = () => rej(new Error("the file could not be read")); r.readAsDataURL(file); });
     const put = await qhFilePut(data, rec._id || "");
+    if(window._qh.rec !== rec) return void qhFileDel(put.fid, put.parts);      // v342: cancelled meanwhile
     rec.files.push({fid:put.fid, parts:put.parts, name:String(file.name || "file"), type:String(file.type || ""), size:file.size, at:qhNow(), by:qhMe()});
     saveToast("Attached " + file.name + " ✓ — save the record to keep it");
     render();
   }catch(e){ toast("⚠ Could not attach the file: " + ((e && e.message) || e)); }
+  finally{ window._qhUploading = Math.max(0, (window._qhUploading || 1) - 1); }
 };
 window.qhFileRemove = async function(i){
   const rec = window._qh.rec; if(!rec || !rec.files[i]) return;
@@ -689,8 +711,9 @@ window.qhFileRemove = async function(i){
   render();
 };
 window.qhFileOpen = async function(rid, fid){
-  const r = qhRecords().find(x => x.id === rid) || window._qh.rec || {};
-  const x = (r.files || []).find(f => f.fid === fid);
+  const r = qhRecords().find(x => x.id === rid) || {};
+  // v342: one just attached to a saved record is only on the form until it is saved
+  const x = (r.files || []).concat((window._qh.rec || {}).files || []).find(f => f.fid === fid);
   if(!x) return toast("File not found");
   try{
     toast("Opening " + x.name + "…");
@@ -774,6 +797,22 @@ function qhClean(rec){
   };
 }
 
+// v342: two people can have the same record open. The second save replaced the
+// first one's answers, and a draft saved over a record approved meanwhile took
+// the approval away. Same question as for a drawing (dwSave).
+async function qhStillMine(rec){
+  if(!window._qh.id) return true;                       // a new record: nobody else has it
+  const cur = qhRecords().find(r => r.id === window._qh.id);
+  if(!cur) return uiConfirm("This record was deleted while you had it open.\n\nSave it again?", {title:"Deleted by someone else", okText:"Save it again"});
+  if(String(cur.upd || "") === String(rec.upd || "")) return true;
+  const who = cur.updBy || "Someone";
+  if(cur.status === "approved" && rec.status !== "approved"){
+    toast(`⚠ ${who} ${qhStatusLb(cur).toLowerCase()} this record while you had it open, so your changes were not saved. It has to be reopened first.`);
+    return false;
+  }
+  return uiConfirm(`${who} saved this record at ${qhFmtDT(cur.upd)}, after you opened it.\n\nReplace their version with yours?`, {title:"Saved by someone else", okText:"Replace with mine", danger:true});
+}
+
 // Save as draft, submit, or (approver) approve / close.
 window.qhSave = async function(toStatus){
   const rec = window._qh.rec; if(!rec) return;
@@ -782,6 +821,8 @@ window.qhSave = async function(toStatus){
   if(want === "approved" && !qhCanApprove()) return toast("Only a QHSE approver can approve or close a record");
   const err = qhCheck(rec, want);
   if(err) return toast("⚠ " + err);
+  if(window._qhUploading) return toast("⏳ A file is still being attached — save when it is done");   // v342: the record was saved without it
+  if(!await qhStillMine(rec)) return;
   const doc = qhClean(rec);
   doc.status = want;
   if(want === "approved"){ doc.apprBy = qhMe(); doc.apprAt = qhNow(); }
@@ -790,14 +831,16 @@ window.qhSave = async function(toStatus){
   if(window._qhSaving) return;
   window._qhSaving = true;
   try{
-    if(!doc.ref) doc.ref = await qhNextRef((qhKind(rec.kind) || {}).pre || "QHS");
+    if(!doc.ref) doc.ref = rec.ref = await qhNextRef((qhKind(rec.kind) || {}).pre || "QHS");     // v342: kept, so a retry does not use up the next number
     const id = window._qh.id || rec._id || qhId();
     doc.id = id;
+    // v342: read before the save — the live list already holds the new record
+    // after it, so a file taken off was never removed from the store.
+    const before = (qhRecords().find(r => r.id === id) || {}).files || [];
     const how = await fbSave("qhse", doc);
     if(!how) return;
     // A file taken off a saved record goes from the store once the record no
     // longer points at it.
-    const before = (qhRecords().find(r => r.id === id) || {}).files || [];
     before.filter(x => !doc.files.some(f => f.fid === x.fid)).forEach(x => qhFileDel(x.fid, x.parts));
     (qhKind(rec.kind).sg || []).forEach(([slot]) => delete window._sigStore[qhSigKey(slot)]);
     window._qh.id = id; window._qh.rec = null; window._qh.view = "view";
@@ -983,7 +1026,7 @@ function _qhEditHTML(){
     <button type="button" class="btn btn-secondary" onclick="qhSave('draft')">Save draft</button>
     ${st !== "approved" ? `<button type="button" class="btn" onclick="qhSave('submitted')">${rec.kind === "ptw" ? "Issue the permit" : "Submit for approval"}</button>` : ""}
     ${appr ? `<button type="button" class="btn" style="background:#2E7D32;color:#fff;border:none" onclick="qhSave('approved')">${qhEsc(((K.st || {}).approved || "Approved").replace(/^Closed out$/, "Close out").replace(/^Closed$/, "Close").replace(/^Approved$/, "Approve"))}</button>` : ""}
-    <div style="flex-basis:100%;font-size:10.5px;color:var(--muted);line-height:1.6">A draft is only yours to finish. Submitted records wait for a QHSE approver; once approved they are read-only.</div>
+    <div style="flex-basis:100%;font-size:10.5px;color:var(--muted);line-height:1.6">A draft is not counted until it is submitted. Submitted records wait for a QHSE approver; once approved they are read-only.</div>
   </div>`;
 }
 
@@ -1162,14 +1205,14 @@ function qhBlocksHTML(blocks){
   return (blocks || []).map(b => {
     if(b.t === "h"){
       if((b.lvl || 1) <= 2){ n++; return `<div class="ksec"><span class="kbad">${String(n).padStart(2, "0")}</span><h3>${t(b.text)}</h3></div>`; }
-      return `<h4 style="font-size:11pt;color:#03308B;margin:14px 0 4px;page-break-after:avoid">${t(b.text)}</h4>`;
+      return `<div class="ksub" style="font-size:11pt;font-weight:700;color:#03308B;margin:14px 0 4px;page-break-after:avoid">${t(b.text)}</div>`;   // v342: "ksub" — the Excel export names each table by it
     }
     if(b.t === "p") return `<p style="margin:6px 0;${b.small ? "font-size:9pt;color:#6B7B8F" : ""}">${t(b.text)}</p>`;
     if(b.t === "pb") return `<div style="page-break-after:always;break-after:page"></div>`;
     if(b.t === "kv") return `<table><tbody>${(b.rows || []).map(r => `<tr><td style="width:32%;font-weight:700;color:#03308B">${t(r[0])}</td><td>${t(r[1])}</td></tr>`).join("")}</tbody></table>`;
     if(b.t === "tbl") return `<table><thead><tr>${(b.head || []).map(h => `<th>${t(h)}</th>`).join("")}</tr></thead><tbody>${(b.rows || []).map(r => `<tr>${r.map(c => `<td>${t(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
     if(b.t === "img") return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${(b.items || []).filter(i => /^data:image\//.test(String(i.data || ""))).map(i => `<div style="width:48%;page-break-inside:avoid"><img src="${qhEsc(i.data)}" style="width:100%;max-height:90mm;object-fit:contain;border:1px solid #E3E9F2;border-radius:6px">${i.cap ? `<div style="font-size:8.5pt;color:#6B7B8F">${t(i.cap)}</div>` : ""}</div>`).join("")}</div>`;
-    if(b.t === "sig") return `<table style="page-break-inside:avoid"><tbody><tr>${(b.items || []).map(s => `<td style="vertical-align:top;border:1px solid #ccc;padding:10px"><div style="font-size:8.5pt;color:#6B7B8F">${t(s.label)}</div><strong>${t(s.name)}</strong>
+    if(b.t === "sig") return `<table style="page-break-inside:avoid"><tbody><tr>${(b.items || []).map(s => `<td style="vertical-align:top;border:1px solid #ccc;padding:10px"><div style="font-size:8.5pt;color:#6B7B8F">${t(s.label)}</div> <strong>${t(s.name)}</strong>
       ${/^data:image\//.test(String(s.img || "")) ? `<div><img src="${qhEsc(s.img)}" style="max-height:50px;max-width:180px"></div>` : `<div style="height:40px"></div>`}
       <div style="border-top:1px solid #999;font-size:8.5pt;color:#666">${s.at ? "Signed " + t(s.at) : "Date &amp; signature"}</div></td>`).join("")}</tr></tbody></table>`;
     return "";

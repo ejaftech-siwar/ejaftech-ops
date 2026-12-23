@@ -83,9 +83,21 @@ function _dwPoBolts(G){
   const pts = []; for(let i = 0; i < n; i++){ const a = (a0 + i * 360 / n) * Math.PI / 180; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
   return {hole, pcd:2 * r, cc:n === 4 ? r * Math.SQRT2 : 0, tight:rmin > rmax, pts};
 }
+function _dwPoLc(s){ return String(s).replace(/\b[A-Z][a-z]+/g, w => w.toLowerCase()); }      // v342: "PTZ camera" stays PTZ, "Bullet camera" → "bullet camera"
 function _dwPoCamKind(c){
   const K = dwKind(c.k) || {};
   return K.cam === "ptz" ? "ptz" : c.k === "cam_dome" ? "dome" : c.k === "cam_anpr" ? "anpr" : K.cam === "fish" ? "fish" : "bullet";
+}
+// v342: a box is on a drawn pole only while its mounting is still "Pole" (one
+// changed to a wall or another type stayed on the pole's sheet and materials).
+function _dwPoBoxOn(x, id){
+  return !!(x.p && x.p.onpole === id && dwKind(x.k) && dwKind(x.k).rack && (typeof dwEnGeo !== "function" || dwEnGeo(x).mount === "pole"));
+}
+// v342: the Ø a box's clamps go round: the shaft at its height, a tower's leg
+// (not the width of the whole tower). Kept in step when the pole changes.
+function _dwPoBoxD(P, bh){ const G = dwPoGeo(P); return Math.round(G.lat ? G.leg : G.dAt(_dwEnN(bh, 1.2))); }
+function _dwPoBoxSync(P, items){
+  if(dwPoIs(P)) items.forEach(x => { if(_dwPoBoxOn(x, P.id)) x.p.pole = _dwPoBoxD(P, x.p.bh); });
 }
 // What is on the pole: cameras (linked by p.pole) and boxes (linked by p.onpole).
 function dwPoMounts(it, d){
@@ -97,7 +109,7 @@ function dwPoMounts(it, d){
     const a = Number(c.a) || 0;
     return {it:c, kind, W, h, arm, a, side:Math.cos(a * Math.PI / 180) >= -0.01 ? 1 : -1, sensor:DW_PO_SENSOR[q.thermal] ? q.thermal : "", fov:Number(q.fov) || 0};
   }).sort((a, b) => b.h - a.h);
-  const boxes = items.filter(x => x.p && x.p.onpole === it.id && dwKind(x.k) && dwKind(x.k).rack).map(b => {
+  const boxes = items.filter(x => _dwPoBoxOn(x, it.id)).map(b => {
     const E = typeof dwEnGeo === "function" ? dwEnGeo(b) : {W:300, H:400, D:200};
     return {it:b, W:E.W, H:Math.round(E.H), D:E.D, h:_dwEnN((b.p || {}).bh, 1.2), ipr:(b.p || {}).ipr || "", a:Number(b.a) || 0};
   });
@@ -110,7 +122,7 @@ function _dwPoSizeText(G){
   if(G.wall) return `wall mast ${G.ml.toFixed(2)} m, Ø ${G.dt} mm`;
   return `${G.ph.toFixed(2)} m, Ø ${G.dt}${G.taper ? "–" + G.db : ""} mm`;
 }
-function dwPoTitle(it){ const G = dwPoGeo(it); return (G.lat ? "lattice tower " : G.wall ? "" : DW_PO_TYPES[G.pt].lb.split(" (")[0].toLowerCase() + " ") + _dwPoSizeText(G); }
+function dwPoTitle(it){ const G = dwPoGeo(it); return (G.lat ? "lattice tower " : G.wall ? "" : DW_PO_TYPES[G.pt].lb.replace(/ \([^)]*\)/, "").toLowerCase() + " ") + _dwPoSizeText(G); }
 
 // ── Loads and weights: an estimate for information only ─────────────────────
 // q = 0.613 v² (basic velocity pressure, no terrain or height factors), F = q·Cf·A
@@ -131,10 +143,13 @@ function dwPoLoads(it, d, M0){
   if(G.lr) parts.push({lb:"Lightning rod", A:0.016 * G.lr, Cf:1.2, z:G.ph + G.lr / 2, kg:2});
   M.cams.forEach(c => { const kg = c.W.kg + (c.sensor ? 2 : 0) + 3 + 4 * c.arm; eq += kg; parts.push({lb:c.W.lb, A:c.W.A + 0.05 * c.arm, Cf:1.2, z:c.h, kg}); });
   M.boxes.forEach(b => { const kg = 2 * (b.W * b.H + b.W * b.D + b.H * b.D) / 1e6 * 0.0015 * 7850 + 5; eq += kg; parts.push({lb:"Box", A:b.W * b.H / 1e6, Cf:1.2, z:b.h, kg}); });
+  // v342: a wall mast is held by its two brackets, not at the ground: its moment
+  // is the one at the upper bracket (from the part above it), not force × height
   let V = 0, Mo = 0;
-  parts.forEach(x => { const F = q * x.Cf * x.A; V += F; Mo += F * x.z; });
+  const zf = G.wall ? G.z0 + G.ml * 0.55 : 0, up = G.ph - zf;
+  parts.forEach(x => { const F = q * x.Cf * x.A; V += F; Mo += !G.wall ? F * x.z : x.lb === "Shaft" ? F * up / (G.ph - G.z0) * up / 2 : F * Math.max(0, x.z - zf); });
   const steelKg = G.kg != null ? G.kg : G.lat ? null : steel;
-  return {v, q, V:V / 1000, M:Mo / 1000, steel:steelKg, eq, conc:G.mount === "fdn" ? G.fw * G.fl * G.fd / 1e9 : 0, Aeq:parts.filter(x => x.lb !== "Shaft" && x.lb !== "Tower").reduce((a, x) => a + x.A, 0), parts};
+  return {v, q, wall:!!G.wall, V:V / 1000, M:Mo / 1000, steel:steelKg, eq, conc:G.mount === "fdn" ? G.fw * G.fl * G.fd / 1e9 : 0, Aeq:parts.filter(x => x.lb !== "Shaft" && x.lb !== "Tower").reduce((a, x) => a + x.A, 0), parts};
 }
 
 // ── Tables ──────────────────────────────────────────────────────────────────
@@ -142,7 +157,7 @@ function dwPoSpecRows(it, d, M0){
   const M = M0 || dwPoMounts(it, d), G = M.G, p = it.p || {}, B = _dwPoBolts(G), rows = [];
   rows.push(["Type", G.T.lb]);
   rows.push(["Height", `${G.ph.toFixed(2)} m above N.G.L.${G.lr ? `, air terminal tip +${(G.ph + G.lr).toFixed(2)} m` : ""}`]);
-  if(G.lat) rows.push(["Tower", `${G.lat} legs Ø ${G.leg} mm, face width ${G.wt} mm at the top to ${G.wb} mm at the base, K-bracing`]);
+  if(G.lat) rows.push(["Tower", `${G.lat} legs Ø ${G.leg} mm, face width ${G.wt} mm at the top to ${G.wb} mm at the base, X-bracing`]);      // v342: as it is drawn
   else if(G.wall) rows.push(["Mast", `Ø ${G.dt} × ${G.t} mm, ${G.ml.toFixed(2)} m long, on 2 wall brackets, bottom at +${G.z0.toFixed(2)} m`]);
   else rows.push(["Shaft", `${G.sh === "oct" ? "Octagonal" : "Round"}, ${G.taper ? `Ø ${G.dt} mm at the top to Ø ${G.db} mm at the base${G.sh === "oct" ? " (across flats)" : ""}` : `Ø ${G.dt} mm`}, wall ${G.t} mm`]);
   rows.push(["Steel", `${G.st} (EN 10025-2)`]);
@@ -153,7 +168,7 @@ function dwPoSpecRows(it, d, M0){
   if(G.steps) rows.push(["Climbing", "Removable climbing steps from +2.50 m"]);
   if(G.climb) rows.push(["Climbing", "Climbing ladder with fall-arrest rail (EN 353-1)"]);
   if(G.ladder) rows.push(["Cables", "Cable ladder 300 mm on one face"]);
-  M.cams.forEach(c => rows.push([c.it.tag || "Camera", `${c.sensor ? DW_PO_SENSOR[c.sensor] + " " : ""}${c.W.lb.toLowerCase()} at +${c.h.toFixed(2)} m on a ${Math.round(c.arm * 1000)} mm arm, facing ${Math.round(((c.a % 360) + 360) % 360)}°`]));
+  M.cams.forEach(c => rows.push([c.it.tag || "Camera", `${c.sensor ? DW_PO_SENSOR[c.sensor] + " " : ""}${_dwPoLc(c.W.lb)} at +${c.h.toFixed(2)} m on a ${Math.round(c.arm * 1000)} mm arm, facing ${Math.round(((c.a % 360) + 360) % 360)}°`]));
   M.boxes.forEach(b => rows.push([b.it ? b.it.tag || "Box" : "Junction box", `${b.W} × ${b.H} × ${b.D} mm${b.ipr ? ", " + b.ipr : ""}, centre +${b.h.toFixed(2)} m, 2 band clamps`]));
   if(!G.wall){
     const bolts = `${G.nb} × ${G.bsz} × ${G.bl} mm ${G.mount === "fdn" ? "J-bolts" : "chemical anchors"}`;
@@ -166,11 +181,11 @@ function dwPoSpecRows(it, d, M0){
   return rows;
 }
 function dwPoLoadRows(it, d, M0){
-  const L = dwPoLoads(it, d, M0), f1 = v => (Math.round(v * 10) / 10).toLocaleString("en-GB"), rows = [];
+  const L = dwPoLoads(it, d, M0), f1 = v => v < 1 ? v.toFixed(2) : (Math.round(v * 10) / 10).toLocaleString("en-GB"), rows = [];
   rows.push(["Basic wind speed", `${L.v} m/s (q = ${Math.round(L.q)} Pa)`]);
   rows.push(["Equipment wind area", L.Aeq.toFixed(2) + " m²"]);
-  rows.push(["Base shear (estimate)", (Math.round(L.V * 100) / 100).toFixed(2) + " kN"]);
-  rows.push(["Base moment (estimate)", f1(L.M) + " kN·m"]);
+  rows.push([L.wall ? "Wind force (estimate)" : "Base shear (estimate)", (Math.round(L.V * 100) / 100).toFixed(2) + " kN"]);
+  rows.push([L.wall ? "Moment at the upper bracket (estimate)" : "Base moment (estimate)", f1(L.M) + " kN·m"]);
   if(L.steel != null) rows.push(["Steel weight (estimate)", Math.round(L.steel) + " kg"]);
   rows.push(["Equipment weight", Math.round(L.eq) + " kg"]);
   if(L.conc) rows.push(["Concrete", L.conc.toFixed(2) + " m³"]);
@@ -181,14 +196,14 @@ function dwPoLoadRows(it, d, M0){
 // cameras and linked boxes (they have their own lines in the drawing's BOQ).
 function dwPoBomRows(it, d, withDev, M0){
   const M = M0 || dwPoMounts(it, d), G = M.G, p = it.p || {}, rows = [], legs = G.lat || 1;
-  rows.push([G.T.lb.split(" (")[0] + ", " + _dwPoSizeText(G) + (G.lat ? "" : `, ${G.t} mm wall`) + `, ${G.st}, hot-dip galvanised${G.fin ? ", " + G.fin : ""}`, p.model || "", 1]);
+  rows.push([G.T.lb.replace(/ \([^)]*\)/, "") + ", " + _dwPoSizeText(G) + (G.lat ? "" : `, ${G.t} mm wall`) + `, ${G.st}, hot-dip galvanised${G.fin ? ", " + G.fin : ""}`, p.model || "", 1]);
   if(G.lr) rows.push([`Lightning air terminal Ø 16 × ${Math.round(G.lr * 1000)} mm with base clamp`, "", 1]);
   const arms = new Map();
   M.cams.forEach(c => { if(c.arm > 0){ const k = Math.round(c.arm * 1000); arms.set(k, (arms.get(k) || 0) + 1); } });
   [...arms.keys()].sort((a, b) => b - a).forEach(k => rows.push([`Camera arm ${k} mm with ${G.lat ? "leg" : "pole"} clamp and camera adapter`, "", arms.get(k)]));
   if(withDev){
     const cm = new Map();
-    M.cams.forEach(c => { const lb = (c.sensor ? DW_PO_SENSOR[c.sensor] + " " : "") + c.W.lb.toLowerCase(), m = (c.it.p || {}).m || "", k = lb + "|" + m, r = cm.get(k);
+    M.cams.forEach(c => { const lb = (c.sensor ? DW_PO_SENSOR[c.sensor] + " " : "") + _dwPoLc(c.W.lb), m = (c.it.p || {}).m || "", k = lb + "|" + m, r = cm.get(k);
       if(r){ r[2]++; r[3].push(c.it.tag); } else cm.set(k, [lb, m, 1, [c.it.tag]]); });
     cm.forEach(r => rows.push([r[0].charAt(0).toUpperCase() + r[0].slice(1) + " (" + r[3].filter(Boolean).join(", ") + ")", r[1], r[2]]));
   }
@@ -519,7 +534,7 @@ function _dwPoPaintFdn(P, it, M, x, y, w, h, s, f, label){
     _dwPoBox(P, X(-wx), Z(-r - 40), X(-wx + 10), Z(r + 40), {stroke:DW_INK, lw:0.35, fill:_DW_PO_STEELC});
     _dwPoBox(P, X(-wx + 10), Z(-30), X(-r), Z(30), {stroke:DW_INK, lw:0.25, fill:_DW_PO_STEELC});
     _dwPoCircle(P, X(0), Z(0), r * s, {stroke:DW_INK, lw:0.5, fill:_DW_PO_FILL}); _dwPoCircle(P, X(0), Z(0), (r - G.t) * s, thn);
-    P.style({stroke:DW_INK, lw:0.25}); P.path([_dwPoSemi(X(0), Z(0), (r + 12) * s, false).concat(_dwPoSemi(X(0), Z(0), (r + 12) * s, true).reverse())], false);
+    _dwPoCircle(P, X(0), Z(0), (r + 12) * s, thn);      // v342: the U-bolt (its two halves were joined with x and y swapped: a line right across the sheet)
     [-r - 25, r + 25].forEach(v => { P.style(_DW_PO_HID); P.path([[X(-wx - 120), Z(v), X(-wx + 10), Z(v)]], false); });
     _dwEnDim(P, X(-wx), Z(-r - 40), X(-r), Z(-r - 40), -4 * f, String(G.wgap), f);
     _dwEnDim(P, X(-r), Z(r + 12), X(r), Z(r + 12), 3.5 * f, "Ø" + G.dt, f);
@@ -591,15 +606,17 @@ function dwPoPlan(d, chunk, G){
     // the loads table goes under the elevation when the elevation leaves room for it
     const lw = EW - 6 * f, lh = _dwEnTabH(T[1], lw, f), left = R.h - _dwPoElevSize(E, sE, f).h - 4 * f >= lh;
     const lay = left ? [[0], [2]] : a1 <= a2 ? [[0], [1, 2]] : [[0, 1], [2]], TH = left ? Math.max(th[0], th[2]) : Math.min(a1, a2), VH = Math.max(30 * f, R.h - TH - 6 * f), vw = RW / 2;
-    const NB = _dwPoN(M, "top", vw, VH / 2, f), NC = _dwPoN(M, "plate", vw, VH / 2, f), ND = _dwPoN(M, "fdn", vw, VH, f);
-    const ns = [NE, NB, NC, ND].filter(Boolean), same = ns.length === 4 && ns.every(n => n === ns[0]);
+    // v342: a wall mast has no base plate (none in its specification or materials), so none is drawn
+    const pl = !M.G.wall, TV = pl ? VH / 2 : VH;
+    const NB = _dwPoN(M, "top", vw, TV, f), NC = pl ? _dwPoN(M, "plate", vw, VH / 2, f) : 0, ND = _dwPoN(M, "fdn", vw, VH, f);
+    const ns = [NE, NB, NC, ND].filter(Boolean), same = ns.length === (pl ? 4 : 3) && ns.every(n => n === ns[0]);
     return {title:"Pole detail", scaleText:same ? "1 : " + ns[0] : "AS SHOWN", paint:(P) => {
       const sc = n => n ? ` (1 : ${n})` : " (NTS)";
       _dwPoPaintElev(P, it, d, M, R.x, R.y, EW, R.h, sE, f, `A  ELEVATION${sc(NE)}`, true);
       const vy = R.y + TH + 6 * f;
-      _dwPoPaintTop(P, it, d, M, RX, vy + VH / 2, vw, VH / 2, _dwPoS(M, "top", vw, VH / 2, f, NB), f, `B  TOP VIEW${sc(NB)}`);
-      _dwPoPaintPlate(P, it, M, RX, vy, vw, VH / 2, _dwPoS(M, "plate", vw, VH / 2, f, NC), f, `C  ${M.G.lat ? "LEG PLATE" : "BASE PLATE"}${sc(NC)}`);
-      _dwPoPaintFdn(P, it, M, RX + vw, vy, vw, VH, _dwPoS(M, "fdn", vw, VH, f, ND), f, `D  ${M.G.wall ? "WALL BRACKET" : M.G.mount === "fdn" ? "FOUNDATION SECTION" : "BASE ON SLAB"}${sc(ND)}`);
+      _dwPoPaintTop(P, it, d, M, RX, vy + VH - TV, vw, TV, _dwPoS(M, "top", vw, TV, f, NB), f, `B  TOP VIEW${sc(NB)}`);
+      if(pl) _dwPoPaintPlate(P, it, M, RX, vy, vw, VH / 2, _dwPoS(M, "plate", vw, VH / 2, f, NC), f, `C  ${M.G.lat ? "LEG PLATE" : "BASE PLATE"}${sc(NC)}`);
+      _dwPoPaintFdn(P, it, M, RX + vw, vy, vw, VH, _dwPoS(M, "fdn", vw, VH, f, ND), f, `${pl ? "D" : "C"}  ${M.G.wall ? "WALL BRACKET" : M.G.mount === "fdn" ? "FOUNDATION SECTION" : "BASE ON SLAB"}${sc(ND)}`);
       lay.forEach((col, j) => { let yy = R.y + TH; col.forEach(i => { yy -= _dwEnTable(P, RX + j * (tw + 4 * f), yy, tw, T[i].t, T[i].r, f, T[i].cols) + 4 * f; }); });
       if(left) _dwEnTable(P, R.x + 2 * f, R.y + lh, lw, T[1].t, T[1].r, f, T[1].cols);
       P.text(dwFitText(`${it.tag || "Pole"} — ${dwPoTitle(it)}`, R.w * 0.6, 3.2 * f, true), R.x, A.y + A.h - 7 - 5.5 * f, {size:3.2 * f, bold:true, color:DW_INK});
@@ -650,7 +667,7 @@ const _DW_PO_KEYS = ["sec", "head", "plate", "plateT", "bolts", "gus", "fdn", "m
 // The Pole section of the properties panel (replaces the pre-v310 one).
 function dwPoSecHTML(it){
   const E = _dwE, d = E.d, p = it.p || {}, typed = dwPoIs(it);
-  const cams = d.items.filter(x => x.p && x.p.pole === it.id), boxes = d.items.filter(x => x.p && x.p.onpole === it.id);
+  const cams = d.items.filter(x => x.p && x.p.pole === it.id), boxes = d.items.filter(x => _dwPoBoxOn(x, it.id));
   const typeSel = _dwFld("Type", _dwSel("p.pt", typed ? p.pt : "", [["", "Square steel pole (as before)"]].concat(Object.keys(DW_PO_TYPES).map(k => [k, DW_PO_TYPES[k].lb])), true));
   const list = `<div class="dw-note">${cams.length ? cams.length + " camera" + (cams.length === 1 ? "" : "s") + ": " + cams.map(c => _dwEsc(c.tag)).join(", ") : "No camera on this pole yet — add a camera and drop it on the pole."}${boxes.length ? ` · box${boxes.length === 1 ? "" : "es"}: ${boxes.map(b => _dwEsc(b.tag)).join(", ")}` : ""}</div>`;
   const btn = `<button type="button" class="btn btn-sm btn-secondary" onclick="dwPoleOpen(${jsArg(it.id)})">↕ Pole detail</button>`;
@@ -678,7 +695,7 @@ function dwPoSecHTML(it){
   }
   if(G.earth) parts.push(`<div class="dw-grid2">${_dwFld("Earth rods × length (m)", `<div class="dw-2">${n("p.rods", p.rods, 1)}${n("p.rodl", p.rodl, 2.4)}</div>`)}${_dwFld("Earth resistance ≤ (Ω)", n("p.ohm", p.ohm, 4))}</div>`);
   parts.push(`<div class="dw-sh">Loads — information only</div><div class="dw-grid2">${_dwFld("Basic wind speed (m/s)", n("p.wind", p.wind, 33))}${_dwFld("Weight from the maker (kg)", n("p.kg", p.kg, L.steel != null ? Math.round(L.steel) : ""))}</div>
-    <div class="dw-note">Base shear about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment about ${(Math.round(L.M * 10) / 10)} kN·m. Not a structural design: the pole, plate, bolts and foundation are for a structural engineer to confirm.</div>
+    <div class="dw-note">${L.wall ? "Wind force" : "Base shear"} about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment ${L.wall ? "at the upper bracket " : ""}about ${(Math.round(L.M * 10) / 10)} kN·m. Not a structural design: the pole, plate, bolts and foundation are for a structural engineer to confirm.</div>
     <div class="dw-grid2">${_dwFld("Model / part no.", _dwInp("p.model", p.model, "text"))}</div>`);
   const warn = G.warn.length ? `<div class="dw-note" style="color:var(--danger)">⚠ ${_dwEsc(G.warn.join("; "))}</div>` : "";
   return `<div class="dw-sec"><div class="dw-sh">${G.lat ? "Tower" : "Pole"}</div>${parts.join("")}${list}${warn}${btn}</div>`;
@@ -697,6 +714,7 @@ function dwPoOnSet(f, obj, val){
       p.ph = T.def.ph; if(p.lr == null) p.lr = 0.5;
       if(!T.lat && !T.wall && p.jb == null) p.jb = true;
       items.forEach(x => { if(x.p && x.p.pole === obj.id) x.p.h = p.ph; });
+      _dwPoBoxSync(obj, items);      // v342
       if(typeof toast === "function") toast("Sizes set to the usual ones for this height — change any of them below");
       return;
     }
@@ -706,15 +724,43 @@ function dwPoOnSet(f, obj, val){
     ["dt", "db", "wt", "wb", "leg", "plate", "fw", "fl", "fd", "bl", "condd", "jbw", "jbhh", "jbd"].forEach(k => rng(k, 20, 20000, "Enter a size between 20 and 20000 mm"));
     rng("t", 1, 40); rng("plateT", 4, 80); rng("lr", 0, 3); rng("ml", 0.5, 20); rng("hinge", 0.3, 10); rng("wind", 10, 80); rng("rods", 1, 6); rng("rodl", 0.5, 12); rng("ohm", 0.5, 100); rng("cond", 0, 8); rng("jbh", 0.3, 20); rng("kg", 1, 100000);
     if(f === "p.ph"){ const top = dwPoGeo(obj).ph; items.forEach(x => { if(x.p && x.p.pole === obj.id && !(Number(x.p.h) <= top)) x.p.h = top; }); }
+    _dwPoBoxSync(obj, items);      // v342: the clamps of a box follow a change of the pole's size
   }
   if(K.rack){
     if(f === "p.onpole"){
       const P = items.find(x => x.id === val && dwKind(x.k) && dwKind(x.k).pole);
-      if(P){ p.mount = "pole"; if(p.bh == null) p.bh = 1.2; const u = dwUpm(d) || 1; obj.x = Number(P.x) + 0.8 * u; obj.y = Number(P.y); if(dwPoIs(P)) p.pole = Math.round(dwPoGeo(P).dAt(_dwEnN(p.bh, 1.2))); }
+      if(P){ p.mount = "pole"; if(p.bh == null) p.bh = 1.2; const u = dwUpm(d) || 1; obj.x = Number(P.x) + 0.8 * u; obj.y = Number(P.y); if(dwPoIs(P)) p.pole = _dwPoBoxD(P, p.bh); }
       else delete p.onpole;
     }
-    if(f === "p.bh" && p.onpole){ const P = items.find(x => x.id === p.onpole); if(p.bh != null && !(Number(p.bh) >= 0.2 && Number(p.bh) <= 60)) delete p.bh; if(P && dwPoIs(P)) p.pole = Math.round(dwPoGeo(P).dAt(_dwEnN(p.bh, 1.2))); }
+    if(f === "p.bh" && p.onpole){ const P = items.find(x => x.id === p.onpole); if(p.bh != null && !(Number(p.bh) >= 0.2 && Number(p.bh) <= 60)) delete p.bh; if(P && dwPoIs(P)) p.pole = _dwPoBoxD(P, p.bh); }
+    if(f === "p.rt" && p.onpole){ const P = items.find(x => x.id === p.onpole); if(P && dwPoIs(P)) p.pole = _dwPoBoxD(P, p.bh); }      // v342
   }
+}
+// v342: what is on a pole moves with it. An outdoor box on the pole, with its
+// cables, stayed behind, so their lengths in the bill of quantities were wrong.
+// The pole's cameras and their cables are moved in _dwDragTo itself (28).
+if(typeof _dwDragTo === "function"){
+  const _dwPoDrag = _dwDragTo;
+  _dwDragTo = function(g, w){
+    const d = _dwE && _dwE.d, it = d && g && g.hit && g.hit.t === "item" ? d.items.find(x => x.id === g.hit.id) : null;
+    if(!it || !(dwKind(it.k) || {}).pole) return _dwPoDrag(g, w);
+    const x0 = Number(it.x) || 0, y0 = Number(it.y) || 0;
+    _dwPoDrag(g, w);
+    const dx = it.x - x0, dy = it.y - y0;
+    if(!dx && !dy) return;
+    const mv = d.items.filter(x => x !== it && !(x.p && x.p.pole === it.id) && _dwPoBoxOn(x, it.id));
+    if(!mv.length) return;
+    mv.forEach(x => {
+      x.x = dwRound((Number(x.x) || 0) + dx, 4); x.y = dwRound((Number(x.y) || 0) + dy, 4);
+      (d.cables || []).forEach(c => {
+        const p = c.pts; if(!p || p.length < 4) return;
+        const n = p.length;
+        if(c.from === x.id){ p[0] = dwRound(p[0] + dx, 4); p[1] = dwRound(p[1] + dy, 4); }
+        if(c.to === x.id){ p[n - 2] = dwRound(p[n - 2] + dx, 4); p[n - 1] = dwRound(p[n - 1] + dy, 4); }
+      });
+    });
+    dwEdRenderContent();
+  };
 }
 // Camera on a v310 pole: arm length and sensor (added to the Camera section).
 function dwPoCamFld(it){
@@ -734,7 +780,7 @@ window.dwPoOpen = function(id){
   const E = _dwE, it = E && E.d.items.find(x => x.id === id); if(!it) return;
   E.poleId = id;
   const d = E.d, poles = d.items.filter(x => dwKind(x.k) && dwKind(x.k).pole);
-  dwSheet(`${dwSheetHead("Pole detail", `${it.tag} · ${dwPoTitle(it)}`)}
+  dwSheet(`${dwSheetHead("Pole detail", `${it.tag || "Pole"} · ${dwPoTitle(it)}`)}
   <div class="dw-body dw-rack">
     ${poles.length > 1 ? `<select onchange="dwPoleOpen(this.value)">${poles.map(r => `<option value="${_dwEsc(r.id)}" ${r.id === id ? "selected" : ""}>${_dwEsc(r.tag)}</option>`).join("")}</select>` : ""}
     <div class="dw-rack-w"><div class="dw-rack-v" id="dwPoleV"></div>
@@ -748,12 +794,12 @@ function dwPoPaint(){
   const d = E.d, M = dwPoMounts(it, d), L = dwPoLoads(it, d, M), ed = E.canEdit;
   const v = document.getElementById("dwPoleV"); if(v) v.innerHTML = dwPoSVG(it, d, {w:300});
   const sum = document.getElementById("dwPoSum");
-  if(sum) sum.innerHTML = `${_dwEsc(dwPoTitle(it))} · base shear about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment about ${Math.round(L.M * 10) / 10} kN·m (information only)`
+  if(sum) sum.innerHTML = `${_dwEsc(dwPoTitle(it))} · ${L.wall ? "wind force" : "base shear"} about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment ${L.wall ? "at the upper bracket " : ""}about ${Math.round(L.M * 10) / 10} kN·m (information only)`
     + (M.G.warn.length ? `<br><b style="color:var(--danger)">⚠ ${_dwEsc(M.G.warn.join("; "))}</b>` : "");
   const inp = (x, k, val, lb, ph) => `<label>${lb}<input type="number" step="any" value="${_dwEsc(val == null ? "" : val)}"${ph != null ? ` placeholder="${_dwEsc(ph)}"` : ""} ${ed ? `onchange="dwPoMSet(${jsArg(x.id)},${jsArg(k)},this.value)"` : "disabled"}></label>`;
   const rows = document.getElementById("dwPoRows");
   if(rows) rows.innerHTML = M.cams.map(c => `<div class="dw-eq"><div class="dw-eq-a">${inp(c.it, "h", c.it.p.h, "Height m")}${inp(c.it, "arm", c.it.p.arm, "Arm m", c.W.arm)}${inp(c.it, "a", Number(c.it.a) || 0, "Bearing °")}</div>
-    <div class="dw-eq-b"><b>${_dwEsc(c.it.tag || "")}</b> ${_dwEsc((c.sensor ? DW_PO_SENSOR[c.sensor] + " " : "") + c.W.lb.toLowerCase())}</div></div>`).join("")
+    <div class="dw-eq-b"><b>${_dwEsc(c.it.tag || "")}</b> ${_dwEsc((c.sensor ? DW_PO_SENSOR[c.sensor] + " " : "") + _dwPoLc(c.W.lb))}</div></div>`).join("")
     + M.boxes.filter(b => b.it).map(b => `<div class="dw-eq"><div class="dw-eq-a">${inp(b.it, "bh", b.it.p.bh, "Centre m", 1.2)}</div><div class="dw-eq-b"><b>${_dwEsc(b.it.tag || "")}</b> box ${b.W} × ${b.H} × ${b.D} mm</div></div>`).join("")
     || `<div class="dw-note">Nothing mounted yet.</div>`;
 }
@@ -765,7 +811,7 @@ window.dwPoMSet = function(id, k, v){
   if(k === "a"){ if(isFinite(n)) x.a = Math.round((((n % 360) + 360) % 360) * 10) / 10; }
   else if(s === "") delete x.p[k];
   else if(isFinite(n) && n >= 0) x.p[k] = Math.round(n * 1000) / 1000;
-  if(k === "bh" && x.p.onpole){ const P = E.d.items.find(q => q.id === x.p.onpole); if(dwPoIs(P)) x.p.pole = Math.round(dwPoGeo(P).dAt(_dwEnN(x.p.bh, 1.2))); }
+  if(k === "bh" && x.p.onpole){ const P = E.d.items.find(q => q.id === x.p.onpole); if(dwPoIs(P)) x.p.pole = _dwPoBoxD(P, x.p.bh); }
   dwEdChanged(); dwPoPaint();
 };
 

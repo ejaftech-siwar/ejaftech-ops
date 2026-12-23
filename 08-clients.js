@@ -11,7 +11,7 @@ function renderClients(){
       <div class="field"><label>Client / Company Name <span class="req">*</span></label>
         <input value="${escapeHtml(clientForm.name||"")}" oninput="window.clientForm.name=this.value" placeholder="e.g., National Security Co."></div>
       <div class="field"><label>Linked User Account</label>
-        <select onchange="window.clientForm.linkedUserUid=this.value">
+        <select onchange="window.clientForm.linkedUserUid=this.value;window.clientForm.linkedUserEmail=''">
           <option value="">— No login account —</option>
           ${clientUsers.map(u=>{const sel=(u.id===clientForm.linkedUserUid)||(!clientForm.linkedUserUid&&u.email&&u.email===clientForm.linkedUserEmail);return `<option value="${escapeHtml(u.id)}" ${sel?"selected":""}>${escapeHtml(u.name||u.email||"Unnamed")}${u.email?` (${escapeHtml(u.email)})`:" (no email)"}</option>`;}).join("")}
         </select>
@@ -127,9 +127,13 @@ async function saveClient(){
     if(!u){ linkedUid=""; } else { linkedEmail = u.email||""; }
   } else if(clientForm.linkedUserEmail){
     const u = state.users.find(x=>(x.email||"").toLowerCase()===clientForm.linkedUserEmail.toLowerCase());
-    if(u){ linkedUid = u.id; linkedEmail = u.email||""; }
+    if(u){ linkedUid = u.id; linkedEmail = u.email||""; } else linkedEmail = clientForm.linkedUserEmail;
   }
-  await fbSave("clients", {
+  // v342: choosing "No login account" clears the email too (above); the old email
+  // used to link the same account again, so a login could never be taken off.
+  const {id:_x, ...keep} = (clientEditId && (state.clients||[]).find(c=>c.id===clientEditId)) || {};
+  if(!(await fbSave("clients", editMerge("clients", {
+    ...keep,
     id: clientEditId||undefined,
     name,
     linkedUserEmail: linkedEmail,
@@ -137,17 +141,22 @@ async function saveClient(){
     projects: clientForm.projects||[],
     notes: clientForm.notes||"",
     updatedAt: new Date().toISOString(),
-  });
+  })))) return;
   toast(clientEditId?"Client updated ✓":"Client added ✓");
   clientForm=null; clientEditId=null;
 }
 function editClient(id){
   const c=(state.clients||[]).find(x=>x.id===id);
-  if(c){ clientForm={name:c.name,linkedUserEmail:c.linkedUserEmail||"",linkedUserUid:c.linkedUserUid||"",projects:[...(c.projects||[])],notes:c.notes||""}; clientEditId=id; render(); window.scrollTo(0,0); }
+  if(c){ clientForm={name:c.name,linkedUserEmail:c.linkedUserEmail||"",linkedUserUid:c.linkedUserUid||"",projects:[...(c.projects||[])],notes:c.notes||""}; clientEditId=id; editOpened("clients",c); render(); window.scrollTo(0,0); }
 }
 async function delClient(id){
-  if(!await uiConfirm("Delete this client? Their requests will remain."))return;
-  await fbDelete("clients",id);
+  // v342: the public link went on showing the client's page with no button left
+  // to stop it, because the button sits on the client's card.
+  const links=(state.publicSharesMeta||[]).filter(s=>s.clientId===id&&!s.revoked);
+  if(!await uiConfirm("Delete this client? Their requests will remain."+(links.length?" Their live share link stops working.":"")))return;
+  if(!(await fbDelete("clients",id))) return;
+  const {db,doc,updateDoc}=window.__fb;
+  for(const s of links){ try{ await _ackWrite(updateDoc(doc(db,"publicShares",s.id),{revoked:true})); }catch(e){ return toast("\u26a0 Client deleted, but the share link could not be stopped: "+((e&&e.message)||e)); } }
   toast("Client deleted");
 }
 window.clientNew = function(){
@@ -162,6 +171,25 @@ Object.defineProperty(window,'clientForm',{get:()=>clientForm,set:v=>clientForm=
 // ═══════════════════════════════════════════════════════════════════════
 //  CLIENT PORTAL — "My Project" tab for client role
 // ═══════════════════════════════════════════════════════════════════════
+// v342: the client's part of the work log. An entry shared between projects
+// holds "A, B" as its project, so it matched neither and its hours were missing
+// here while the admin's card counted them. Now it shows with this client's
+// share of the hours, and never the name of another client's project.
+function _clientDaily(mine, F){
+  // the device and model filters pick the visits made to those devices
+  const sns = F && (F.device || F.model) ? new Set((state.devices||[]).filter(d => mine.includes(d.project)
+    && (!F.device || (d.deviceName||"")===F.device) && (!F.model || (d.model||"").toLowerCase().includes(F.model.toLowerCase())))
+    .flatMap(d => [d.serialNumber, "id:"+d.id]).filter(Boolean)) : null;
+  return (state.daily||[]).reduce((out, r) => {
+    const ps = projectList(r).filter(p => mine.includes(p) && (!F || !F.project || p===F.project));
+    if(!ps.length || !inActivePeriod(r.date)) return out;
+    if(sns && !sns.has(r.deviceSerial)) return out;
+    if(F && ((F.area && !hasPlace(r,"area",F.area)) || (F.site && !hasPlace(r,"site",F.site))
+      || (F.serial && !(r.deviceSerial||"").toLowerCase().includes(F.serial.toLowerCase())))) return out;
+    out.push(projectList(r).length>1 ? {...r, project:ps.join(", "), projects:ps, duration:ps.reduce((a,p)=>a+projectShare(r,p,"duration"),0)} : r);
+    return out;
+  }, []);
+}
 function renderClientPortal(){
   const c = getMyClientRecord();
   if(!c) return `<div class="card"><div class="empty">⚠ Your account is not linked to any client yet.<br>Please contact the administrator.</div></div>`;
@@ -183,15 +211,7 @@ function renderClientPortal(){
     (!F.model   || (d.model||"").toLowerCase().includes(F.model.toLowerCase()));
   const myDevices = fActive ? myDevicesAll.filter(devMatch) : myDevicesAll;
 
-  const myDaily = state.daily
-    .filter(r=>myProjects.includes(r.project))
-    .filter(r=>inActivePeriod(r.date))
-    .filter(r=>!fActive || (
-      (!F.project || r.project===F.project) &&
-      (!F.area    || (r.area||"")===F.area) &&
-      (!F.site    || (r.site||"")===F.site) &&
-      (!F.serial  || (r.deviceSerial||"").toLowerCase().includes(F.serial.toLowerCase()))
-    ))
+  const myDaily = _clientDaily(myProjects, fActive ? F : null)
     .sort((a,b)=>{
       const an=Number(a.entryNo||0), bn=Number(b.entryNo||0);
       if(an&&bn)return an-bn;
@@ -207,7 +227,7 @@ function renderClientPortal(){
 
   // Per-project breakdown
   const perProject = myProjects.map(pn=>{
-    const rows = state.daily.filter(r=>r.project===pn && inActivePeriod(r.date));
+    const rows = _clientDaily([pn]);
     const hrs = rows.reduce((s,r)=>s+Number(r.duration||0),0);
     const p = state.projects.find(x=>(x.name||"").trim()===pn);
     const est = Number(p?.estimatedHours||0);
@@ -264,7 +284,7 @@ function renderClientPortal(){
         <option value="">📁 All Projects</option>
         ${myProjects.map(p=>`<option value="${escapeHtml(p)}" ${p===F.project?"selected":""}>${escapeHtml(p)}</option>`).join("")}
       </select>
-      <input value="${escapeHtml((state.projects||[]).find(p=>p.name===F.project)?.code||"")}" disabled placeholder="🔌 Project Code" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;background:#F5F7FA">
+      <input value="${escapeHtml(((state.projects||[]).find(p=>p.name===F.project)?.codes||[]).join(", "))}" disabled placeholder="🔌 Project Code" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;background:#F5F7FA">
       <select onchange="window._cpf.area=this.value;window._cpf.site='';render()" ${!F.project?"disabled":""} style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
         <option value="">🗺️ All Areas</option>
         ${(((state.projects||[]).find(p=>p.name===F.project)||{}).areas||[]).map(a=>`<option value="${escapeHtml(a.name)}" ${a.name===F.area?"selected":""}>${escapeHtml(a.name)}</option>`).join("")}
@@ -355,7 +375,7 @@ function renderDeviceSuggestForm(c){
       <div class="field"><label>Vendor</label><input value="${escapeHtml(s.vendor)}" oninput="window._devSuggestFor.vendor=this.value"></div>
       <div class="field"><label>Status</label>
         <select onchange="window._devSuggestFor.status=this.value">
-          ${["Active","Inactive","Maintenance","Faulty","Spare","Retired"].map(st=>`<option ${st===s.status?"selected":""}>${st}</option>`).join("")}
+          ${[...new Set([s.status, ...DEVICE_STATUSES])].map(st=>`<option ${st===s.status?"selected":""}>${escapeHtml(st)}</option>`).join("")}
         </select></div>
       <div class="field full"><label>Reason / Note</label><textarea rows="2" oninput="window._devSuggestFor.note=this.value" placeholder="Why this change?">${escapeHtml(s.note)}</textarea></div>
     </div>
@@ -375,7 +395,7 @@ window.submitDeviceSuggestion = async function(){
     if((s[k]||"")!==(d[k]||"")) changes[k]={from:d[k]||"", to:s[k]||""};
   });
   if(Object.keys(changes).length===0) return toast("No changes made");
-  await fbSave("deviceEditSuggestions",{
+  if(!(await fbSave("deviceEditSuggestions",{
     id: undefined,
     deviceId: d.id,
     deviceSerial: d.serialNumber||"",
@@ -388,7 +408,10 @@ window.submitDeviceSuggestion = async function(){
     status: "pending",
     createdAt: new Date().toISOString(),
     createdBy: state.profile.uid,
-  });
+  }))) return;
+  // v342: the team was promised a review and never told there was one waiting
+  for(const u of (state.users||[]).filter(u=>["admin","owner"].includes(String(u.role||"").toLowerCase().trim())))
+    pushNotification(u.id,"new_request","✏️ Device Edit Suggested",`${c.name} suggests a change to ${d.deviceName||d.serialNumber||"a device"}${d.project?` — ${d.project}`:""}`,"");
   window._devSuggestFor=null;
   toast("Suggestion sent ✓ — the team will review it");
   render();
@@ -409,7 +432,7 @@ function renderDeviceSuggestionsAdmin(){
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">
           <div style="flex:1;min-width:200px">
             <div style="font-weight:700;font-size:13px;color:#1A202C">📟 ${escapeHtml(s.deviceLabel||"Device")} <span style="font-weight:400;color:#888;font-size:11px">${s.deviceSerial?("SN: "+escapeHtml(s.deviceSerial)):""}</span></div>
-            <div style="font-size:11px;color:var(--muted);margin-top:2px">🏢 ${escapeHtml(s.clientName||"")} · 📁 ${escapeHtml(s.project||"")} · ${fmtDate((s.createdAt||"").slice(0,10))}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">🏢 ${escapeHtml(s.clientName||"")} · 📁 ${escapeHtml(s.project||"")} · ${fmtDate(tsDay(s.createdAt))}</div>
             <table style="font-size:11px;margin-top:8px;border-collapse:collapse">
               ${Object.entries(s.changes||{}).map(([k,ch])=>`<tr>
                 <td style="padding:3px 10px 3px 0;color:#555;font-weight:600">${escapeHtml(prettyStatus(k))}</td>
@@ -435,15 +458,14 @@ window.approveDeviceSuggestion = async function(id){
   const d=(state.devices||[]).find(x=>x.id===s.deviceId);
   if(!d){ toast("Device no longer exists"); return; }
   const applied={}; Object.entries(s.changes||{}).forEach(([k,ch])=>{applied[k]=ch.to||"";});
-  await fbSave("devices",{...d, ...applied, updatedAt:new Date().toISOString()});
+  if(!(await fbSave("devices",{...d, ...applied, updatedAt:new Date().toISOString()}))) return;
   await fbSave("deviceEditSuggestions",{...s, id, status:"approved", reviewedAt:new Date().toISOString(), reviewedBy:state.profile.uid});
   saveToast("Suggestion approved — device updated ✓");
 };
 window.rejectDeviceSuggestion = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const s=(state.deviceEditSuggestions||[]).find(x=>x.id===id); if(!s) return;
-  await fbSave("deviceEditSuggestions",{...s, id, status:"rejected", reviewedAt:new Date().toISOString(), reviewedBy:state.profile.uid});
-  toast("Suggestion rejected");
+  if(await fbSave("deviceEditSuggestions",{...s, id, status:"rejected", reviewedAt:new Date().toISOString(), reviewedBy:state.profile.uid})) toast("Suggestion rejected");
 };
 
 // ── CLIENT REPORTS (PDF / Excel) — content controlled by the admin ──
@@ -453,10 +475,7 @@ function clientReportData(){
   const myProjects=c.projects||[];
   const F=window._cpf||{project:"",area:"",site:"",device:"",serial:"",model:""};
   const fActive=perms.portalFilters&&(F.project||F.area||F.site||F.device||F.serial||F.model);
-  const daily=state.daily
-    .filter(r=>myProjects.includes(r.project))
-    .filter(r=>inActivePeriod(r.date))
-    .filter(r=>!fActive||((!F.project||r.project===F.project)&&(!F.area||(r.area||"")===F.area)&&(!F.site||(r.site||"")===F.site)&&(!F.serial||(r.deviceSerial||"").toLowerCase().includes(F.serial.toLowerCase()))))
+  const daily=_clientDaily(myProjects, fActive ? F : null)
     .sort((a,b)=>(a.date||"").localeCompare(b.date||""));
   const devices=(state.devices||[]).filter(d=>myProjects.includes(d.project))
     .filter(d=>!fActive||((!F.project||d.project===F.project)&&(!F.area||d.area===F.area)&&(!F.site||d.site===F.site)&&(!F.device||(d.deviceName||"")===F.device)&&(!F.serial||(d.serialNumber||"").toLowerCase().includes(F.serial.toLowerCase()))&&(!F.model||(d.model||"").toLowerCase().includes(F.model.toLowerCase()))));
@@ -465,6 +484,8 @@ function clientReportData(){
   const totalHrs=daily.reduce((s,r)=>s+Number(r.duration||0),0);
   return {c,perms,myProjects,daily,devices,requests,totalHrs};
 }
+// v342: a long text ends with "…"; the client's report stopped in the middle of a word
+const _clCut=(t,n)=>{ const s=String(t||""); return s.length>n ? s.slice(0,n).trimEnd()+"…" : s; };
 window.exportClientPDF = async function(){
   const D=clientReportData(); if(!D) return toast("Not linked to a client");
   const {c,perms,myProjects,daily,devices,requests,totalHrs}=D;
@@ -483,20 +504,20 @@ window.exportClientPDF = async function(){
       <div class="kc kg"><div class="kl">Work Entries</div><div class="kv">${daily.length}</div><div class="ks">entries</div></div>
     </div>`;
   }
-  if(perms.repWorkLog){
+  if(perms.repWorkLog && daily.length){          // v342: a list with nothing in it is left out
     body+=`<div class="ksec"><span class="kbad">0${n++}</span><h3>Work Log (${daily.length})</h3></div>
     <table><thead><tr><th>#</th><th>Date</th><th>Project</th><th>Hours</th><th>Resolution</th></tr></thead>
-    <tbody>${daily.map(r=>`<tr><td>${r.entryNo?formatEntryNo(r.entryNo):"—"}</td><td>${fmtDate(r.date)}</td><td>${escapeHtml(r.project||"")}</td><td>${fmtHM(r.duration)}</td><td>${escapeHtml((r.resolutionText||"").slice(0,140))}</td></tr>`).join("")}</tbody></table>`;
+    <tbody>${daily.map(r=>`<tr><td>${r.entryNo?formatEntryNo(r.entryNo):"—"}</td><td>${fmtDate(r.date)}</td><td>${escapeHtml(r.project||"")}</td><td>${fmtHM(r.duration)}</td><td>${escapeHtml(_clCut(r.resolutionText,300))}</td></tr>`).join("")}</tbody></table>`;
   }
-  if(perms.repDevices){
+  if(perms.repDevices && devices.length){
     body+=`<div class="ksec"><span class="kbad">0${n++}</span><h3>Devices (${devices.length})</h3></div>
     <table><thead><tr><th>Device</th><th>Serial</th><th>Model</th><th>Site</th><th>Status</th></tr></thead>
     <tbody>${devices.map(d=>`<tr><td>${escapeHtml(d.deviceName||"—")}</td><td>${escapeHtml(d.serialNumber||"—")}</td><td>${escapeHtml(d.model||"—")}</td><td>${escapeHtml(d.site||"—")}</td><td>${deviceStatusBadge(d.status)}</td></tr>`).join("")}</tbody></table>`;
   }
-  if(perms.repRequests){
+  if(perms.repRequests && requests.length){
     body+=`<div class="ksec"><span class="kbad">0${n++}</span><h3>Requests (${requests.length})</h3></div>
     <table><thead><tr><th>Date</th><th>Title</th><th>Project</th><th>Status</th></tr></thead>
-    <tbody>${requests.map(r=>`<tr><td>${fmtDate((r.createdAt||"").slice(0,10))}</td><td>${escapeHtml(r.title||"")}</td><td>${escapeHtml(r.project||"")}</td><td>${escapeHtml(prettyStatus(r.status))}</td></tr>`).join("")}</tbody></table>`;
+    <tbody>${requests.map(r=>`<tr><td>${fmtDate(tsDay(r.createdAt))}</td><td>${escapeHtml(r.title||"")}</td><td>${escapeHtml(r.project||"")}</td><td>${escapeHtml(prettyStatus(r.status))}</td></tr>`).join("")}</tbody></table>`;
   }
   body+=`<script>setTimeout(()=>window.print(),500)<\/script>`;
   await openReportPDF("CLIENT_REPORT", getPeriod(), body, {ident:myProjects.length===1?String(myProjects[0].name||myProjects[0]||""):""});
@@ -524,7 +545,7 @@ window.exportClientExcel = async function(){
   if(perms.repWorkLog){
     const ws={}; const cols=["#","Date","Project","Hours","Resolution"];
     cols.forEach((cl,i)=>setC(ws,`${colL(i)}1`,cl,hd));
-    daily.forEach((r,ri)=>{[r.entryNo?formatEntryNo(r.entryNo):"—",fmtDate(r.date),r.project||"",fmtHM(r.duration),(r.resolutionText||"").slice(0,180)].forEach((v,ci)=>setC(ws,`${colL(ci)}${ri+2}`,v));});
+    daily.forEach((r,ri)=>{[r.entryNo?formatEntryNo(r.entryNo):"—",fmtDate(r.date),r.project||"",fmtHM(r.duration),_clCut(r.resolutionText,32000)].forEach((v,ci)=>setC(ws,`${colL(ci)}${ri+2}`,v));});
     ws['!ref']=`A1:E${daily.length+1}`; ws['!cols']=[{wch:8},{wch:12},{wch:22},{wch:9},{wch:50}];
     XLSX.utils.book_append_sheet(wb,ws,"Work Log");
   }
@@ -538,12 +559,12 @@ window.exportClientExcel = async function(){
   if(perms.repRequests){
     const ws={}; const cols=["Date","Title","Project","Status"];
     cols.forEach((cl,i)=>setC(ws,`${colL(i)}1`,cl,hd));
-    requests.forEach((r,ri)=>{[fmtDate((r.createdAt||"").slice(0,10)),r.title||"",r.project||"",prettyStatus(r.status)].forEach((v,ci)=>setC(ws,`${colL(ci)}${ri+2}`,v));});
+    requests.forEach((r,ri)=>{[fmtDate(tsDay(r.createdAt)),r.title||"",r.project||"",prettyStatus(r.status)].forEach((v,ci)=>setC(ws,`${colL(ci)}${ri+2}`,v));});
     ws['!ref']=`A1:D${requests.length+1}`; ws['!cols']=[{wch:12},{wch:34},{wch:20},{wch:14}];
     XLSX.utils.book_append_sheet(wb,ws,"Requests");
   }
   if(wb.SheetNames.length===0) return toast("Nothing enabled for your report — ask the admin");
-  xlSave(wb,`Client_Report_${c.name.replace(/[^a-z0-9]/gi,"_")}_${todayStr()}.xlsx`);
+  xlSave(wb,`Client_Report_${c.name.replace(/[^\p{L}\p{N}]+/gu,"_")}_${todayStr()}.xlsx`);
   toast("Excel report downloaded ✓");
 };
 
@@ -577,8 +598,8 @@ function _buildSharePayload(client){
   const projList=client.projects||[];
   const projects=projList.map(pn=>{
     const p=(state.projects||[]).find(x=>(x.name||"").trim()===pn)||{};
-    const entries=(state.daily||[]).filter(r=>(r.project||"").trim()===pn);
-    const hours=entries.reduce((s,r)=>s+Number(r.duration||0),0);
+    const entries=projectRows(state.daily||[], pn);
+    const hours=entries.reduce((s,r)=>s+projectShare(r,pn,"duration"),0);
     const est=Number(p.estimatedHours||0);
     const devices=(state.devices||[]).filter(d=>(d.project||"").trim()===pn).length;
     let pmDone=0;
@@ -586,16 +607,17 @@ function _buildSharePayload(client){
       pmDone+=(s.history||[]).filter(x=>!x.initial).length;
     });
     const reqs=(state.clientRequests||[]).filter(r=>r.clientId===client.id&&(!r.project||(r.project||"").trim()===pn));
-    const openReq=reqs.filter(r=>!["done","Resolved","Closed","closed"].includes(r.status||"new")).length;
+    // v342: "completed" (the built-in last status) was counted as open for ever
+    const openReq=reqs.filter(r=>!REQ_FINAL_RE.test(String(r.status||"new"))&&!isClosedStatus(r.status)).length;
     // recent activity: request status changes + PM completions (titles only — no internal notes)
     const recent=[
-      ...reqs.slice(-6).map(r=>({date:r.createdAt||"",text:"Request: "+(r.title||"—"),status:r.status||"new"})),
+      ...reqs.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,6).map(r=>({date:r.createdAt||"",text:"Request: "+(r.title||"—"),status:/_/.test(r.status||"")?prettyStatus(r.status):(r.status||"new")})),
       ...(state.pmSchedules||[]).filter(s=>(s.project||"").trim()===pn).flatMap(s=>(s.history||[]).filter(x=>!x.initial).slice(-3).map(x=>({date:x.date,text:"Preventive maintenance completed — "+s.title,status:"done"})))
     ].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);
     // work hours per location (from daily entries)
     const locMap={};
     entries.forEach(r=>{ const L=(r.location||"").trim(); if(!L)return;
-      (locMap[L]=locMap[L]||{name:L,hours:0,sessions:0}); locMap[L].hours+=Number(r.duration||0); locMap[L].sessions++; });
+      (locMap[L]=locMap[L]||{name:L,hours:0,sessions:0}); locMap[L].hours+=projectShare(r,pn,"duration"); locMap[L].sessions++; });
     const locations=Object.values(locMap).map(l=>({...l,hours:+l.hours.toFixed(1)}))
       .sort((a,b)=>b.hours-a.hours).slice(0,8);
     // field sites map (from device records: area › site · device count)
@@ -642,7 +664,10 @@ window.copyShareLink=async function(token){
 window.revokeShareLink=async function(token){
   if(!await uiConfirm("Revoke this link? The client's page will stop working immediately."))return;
   const{db,doc,updateDoc}=window.__fb;
-  try{ await updateDoc(doc(db,"publicShares",token),{revoked:true}); toast("Link revoked ✓"); }
+  try{
+    const how = await _ackWrite(updateDoc(doc(db,"publicShares",token),{revoked:true}));
+    toast(how==="local" ? "Saved on this device \u2014 the link stops as soon as it is online" : "Link revoked \u2713");
+  }
   catch(e){ toast("Revoke failed: "+e.message); }
   render();
 };

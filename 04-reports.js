@@ -216,7 +216,10 @@ window.toggleTechCol = async function(key){
 
 function renderDailyLogReport(){
   if(!canSeeReports()) return `<div class="card"><div class="empty">Access requires report permission.</div></div>`;
-  const rows = (typeof applyReportFilters==="function") ? applyReportFilters(state.daily,"date") : (state.daily||[]);
+  // v342: exactly the rows the two buttons export — approved only where that is
+  // required, and the entry number still set in the Daily Log.
+  const _eno = (typeof dailyEntryNo!=="undefined" && dailyEntryNo) ? Number(dailyEntryNo) : null;
+  const rows = apprFilter(applyReportFilters(visibleRows(state.daily||[]))).filter(r => _eno === null || Number(r.entryNo||0) === _eno);
   const period = getPeriodFrom() ? `${fmtDate(getPeriodFrom())} → ${fmtDate(getPeriodTo())}` : "All time — no period set";
   return `<div class="card" style="border-left:4px solid #03308B">
     <div class="sec-hdr">📋 Daily Log Report</div>
@@ -230,7 +233,7 @@ function renderDailyLogReport(){
         <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#03308B;margin-top:2px">${rows.length}</div>
       </div>
     </div>
-    <p style="font-size:11px;color:var(--muted);margin:0 0 14px;line-height:1.6">This report follows the header <strong>period</strong> and all <strong>global filters</strong> (branch, employee, project, work type…). Adjust them, then export.</p>
+    <p style="font-size:11px;color:var(--muted);margin:0 0 14px;line-height:1.6">This report follows the header <strong>period</strong> and all <strong>global filters</strong> (branch, employee, project, work type…). Adjust them, then export.${_eno!==null?` It is also narrowed to <strong>entry #${String(_eno).padStart(3,"0")}</strong>, set in the Daily Log. <button class="btn btn-sm btn-secondary" onclick="dailyEntryNo='';render()">Show all entries</button>`:""}</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button onclick="exportDailyPDF()" style="flex:1;min-width:150px;background:#03308B;color:#C9A84C;border:none;padding:14px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(27,58,107,0.22)">📄 Export PDF</button>
       <button onclick="exportDailyExcel()" style="flex:1;min-width:150px;background:#1B5E20;color:#fff;border:none;padding:14px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(27,94,32,0.22)">📊 Export Excel</button>
@@ -316,7 +319,7 @@ function dataHealthIssues(opt){
     project:projectList(r).join(", "), issue, sev, rec:DH_REC[kind]}, extra || {}));
   const gap = (r, daily) => {
     const list = projectList(r);
-    if(daily && list.length !== 1) return null;
+    if(daily && (list.length !== 1 || r._projPart)) return null;
     const miss = list.filter(p => projCodeList(p).length && !recCodeOf(r, p));
     return miss.length ? miss : null;
   };
@@ -464,7 +467,7 @@ function renderHRReport(){
       <div style="border:1px solid var(--line);border-left:4px solid var(--c-hours);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Total Hours</div>
         <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-hours);margin-top:2px">${fmtHM(tot("total"))}</div>
-        <div style="font-size:10px;color:var(--muted)">${applyReportFilters(state.daily).length} sessions</div>
+        <div style="font-size:10px;color:var(--muted)">${apprFilter(applyReportFilters(state.daily)).length} sessions</div>
       </div>
       <div style="border:1px solid var(--line);border-left:4px solid var(--c-ot);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Overtime</div>
@@ -659,7 +662,7 @@ function renderHRReport(){
 // Trigger a hidden file picker for a given department
 window.importProjectsForDept = function(deptName){
   if(!isAdmin()) return toast("Admin only");
-  if(typeof XLSX==="undefined") return toast("Spreadsheet engine not loaded \u2014 reconnect and try again");
+  // v342: parseImportFile loads the spreadsheet reader itself (it loads on first use)
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.csv,.xlsx,.xls';
@@ -767,7 +770,7 @@ function renderAnalytics(){
   const topType=(e)=>{const t=Object.entries(empType[e]||{}).sort((a,b)=>b[1]-a[1]);return t.length?t[0][0]:"";};
 
   // 5) Project health
-  const projHrs={}; daily.forEach(r=>{const p=(r.project||"").trim(); if(p)projHrs[p]=(projHrs[p]||0)+Number(r.duration||0);});
+  const projHrs={}; daily.forEach(r=>projectList(r).forEach(p=>{projHrs[p]=(projHrs[p]||0)+projectShare(r,p,"duration");}));   // v342: a shared entry by its shares
   const health=projects.filter(p=>Number(p.estimatedHours||0)>0).map(p=>{
     const est=Number(p.estimatedHours), used=projHrs[(p.name||"").trim()]||0;   // both in HOURS (duration is hours; fmtHM expects hours)
     return {name:p.name,used,est,pct:Math.round(used/est*100),status:p.status||"",fin:REQ_FINAL_RE.test(p.status||"")};
@@ -794,13 +797,16 @@ function renderAnalytics(){
 
   // ── GitHub-style team activity heatmap (last 12 weeks) ──
   const _hmMap={}; let _hmTot=0,_hmMax=0;
+  // v342: only the twelve weeks drawn below — the total said "in 12 weeks" but added every entry ever logged.
+  const _hmFrom=(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-(d.getDay()+77));
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;})(), _hmTo=todayStr();
   // Each entry contributes to the day (or two days) it actually covered, so a
   // night shift lights up both squares in the proportion worked. The running
   // total is added per SEGMENT, not per entry, or a split shift would be
   // counted twice.
   visibleRows(state.daily).forEach(x=>{
     daySegments(x).forEach(sg=>{
-      if(!sg.date) return;
+      if(!sg.date || sg.date<_hmFrom || sg.date>_hmTo) return;
       const v=(_hmMap[sg.date]=(_hmMap[sg.date]||0)+sg.hours);
       _hmTot+=sg.hours;
       if(v>_hmMax)_hmMax=v;
@@ -985,10 +991,10 @@ function renderExecutive(){
   const alerts=(typeof computeAlerts==="function")?computeAlerts().slice(0,6):[];
   // portfolio: active projects with monthly hours + budget pct
   const projHrsAll={}, projHrsM={};
-  daily.forEach(r=>{const k=(r.project||"").trim();if(!k)return;
-    projHrsAll[k]=(projHrsAll[k]||0)+Number(r.duration||0);
-    const _m=hoursInRange([r], mNow+"-01", mNow+"-31");            // this month's side of midnight only
-    if(_m) projHrsM[k]=(projHrsM[k]||0)+_m;});
+  daily.forEach(r=>{const _m=hoursInRange([r], mNow+"-01", mNow+"-31");            // this month's side of midnight only
+    projectList(r).forEach(k=>{const q=projectRatio(r,k);                            // v342: a shared entry by its shares
+      projHrsAll[k]=(projHrsAll[k]||0)+Number(r.duration||0)*q;
+      if(_m) projHrsM[k]=(projHrsM[k]||0)+_m*q;});});
   const port=projActive.map(p=>{const n=(p.name||"").trim();
     const est=Number(p.estimatedHours||0), used=projHrsAll[n]||0;
     return {n, code:(Array.isArray(p.codes)&&p.codes[0])||"", st:p.status||"", est, used,

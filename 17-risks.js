@@ -141,6 +141,7 @@ window.riskEdit = function(id){
   const r=(state.risks||[]).find(x=>x.id===id);
   if(!r) return toast("Risk not found");
   window._risk={...riskBlank(), ...r};
+  formOpened("risk", window._risk);
   window._riskId=id; window._riskView="edit"; render();
 };
 window.riskCancel=function(){ window._riskView="list"; window._riskId=null; render(); };
@@ -148,7 +149,8 @@ window.riskFilter=function(k,v){ window._riskFilter[k]=v; render(); };
 
 window.riskSave = async function(){
   if(!(isAdmin()||hasCap("canAnalytics"))) return toast("You cannot edit the risk register");
-  const r=window._risk;
+  const prior = window._riskId ? (state.risks||[]).find(x=>x.id===window._riskId) : null;
+  const r=formMerge("risk", window._risk, prior);      // v342: a status changed meanwhile stays
   if(!String(r.title||"").trim())   return toast("\u26a0 Describe the risk in one line");
   if(!String(r.project||"").trim()) return toast("\u26a0 Which project does it threaten?");
   // A risk without an owner is a risk nobody is watching. High and extreme
@@ -158,7 +160,8 @@ window.riskSave = async function(){
     return toast("\u26a0 A high or extreme risk needs a named owner");
   if((band==="high"||band==="extreme") && r.response!=="accept" && !String(r.responsePlan||"").trim())
     return toast("\u26a0 State what will be done about it");
-  await fbSave("risks", {
+  if(!await fbSave("risks", {
+    ...(prior||{}),
     id: window._riskId||undefined,
     title:String(r.title).trim(), project:String(r.project).trim(),
     category:String(r.category||"technical"),
@@ -174,7 +177,7 @@ window.riskSave = async function(){
     updatedAt:new Date().toISOString(),
     ...(window._riskId?{}:{createdAt:new Date().toISOString(),
       createdBy:(state.profile&&(state.profile.name||state.profile.employeeName))||""}),
-  });
+  })) return;                          // fbSave has said why; the form stays as typed
   window._riskView="list"; window._riskId=null;
   saveToast("Risk saved \u2713"); render();
 };
@@ -182,15 +185,14 @@ window.riskStatus = async function(id, next){
   const r=(state.risks||[]).find(x=>x.id===id); if(!r) return;
   if(!(isAdmin()||hasCap("canAnalytics"))) return toast("You cannot change this");
   if(next==="closed" && !await uiConfirm(`Close "${r.title}"?\n\nIt stays on the register as a closed entry \u2014 a risk that was managed is worth keeping on record.`)) return;
-  await fbSave("risks", {...r, status:next, statusAt:new Date().toISOString()});
+  if(!await fbSave("risks", {...r, status:next, statusAt:new Date().toISOString()})) return;
   saveToast(`Marked ${(RISK_STATUS[next]||{lb:next}).lb.toLowerCase()} \u2713`);
 };
 window.riskDel = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const r=(state.risks||[]).find(x=>x.id===id); if(!r) return;
   if(!await uiConfirm(`Delete "${r.title}" from the register?\n\nIf it was managed rather than mistaken, close it instead \u2014 a closed risk is evidence that the project was run properly.`)) return;
-  await fbDelete("risks", id);
-  toast("Risk deleted");
+  if(await fbDelete("risks", id)) toast("Risk deleted");
 };
 
 // The join that keeps the register alive: a risk that happens becomes an
@@ -199,7 +201,7 @@ window.riskDel = async function(id){
 window.riskToIncident = async function(id){
   const r=(state.risks||[]).find(x=>x.id===id); if(!r) return;
   if(!await uiConfirm(`"${r.title}" has occurred?\n\nAn incident will be opened with what you already recorded, and the risk will be marked as occurred.`)) return;
-  await fbSave("risks", {...r, status:"occurred", occurredAt:new Date().toISOString()});
+  if(!await fbSave("risks", {...r, status:"occurred", occurredAt:new Date().toISOString()})) return;
   const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().slice(0,10);
   window.incForm={
     ...(typeof _blankIncident==="function" ? _blankIncident() : {date:today(), severity:"Medium", status:"Open", photos:[]}),   // v330: was incBlank, which never existed

@@ -65,6 +65,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `node audit-package.js` and opens the app in Chromium (results under Actions). The test
   also runs by hand: `npm i playwright && npx playwright install chromium`, then
   `node tests/browser-test.mjs`.
+- `tests/checks-v342.cjs` — one check for each fault corrected in the review of v342. `node audit-package.js`
+  runs it, so upload it together with the audit.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)

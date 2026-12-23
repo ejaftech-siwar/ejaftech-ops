@@ -72,17 +72,17 @@ window.baselineSet = async function(projectName){
   if(!hours && !value) return toast("\u26a0 Set estimated hours or a contract value first \u2014 there is nothing to baseline");
   const existing=baselineOf(p.name);
   if(existing && !await uiConfirm(
-      `This project already has a baseline from ${existing.setAt?fmtDate(existing.setAt.slice(0,10)):"earlier"}.\n\n` +
+      `This project already has a baseline from ${existing.setAt?fmtDate(tsDay(existing.setAt)):"earlier"}.\n\n` +
       `Replacing it resets every variance figure to zero, so past performance disappears from the record. ` +
       `A change of scope is normally handled with a variation order instead \u2014 that keeps the history.\n\nReplace it anyway?`,
       {danger:true, okText:"Replace baseline"})) return;
-  await fbSave("projects", {...p, baseline:{
+  if(!(await fbSave("projects", {...p, baseline:{
     hours, value, currency:(f?f.currency:curBase()),
     start:String(p.startDate||""), end:String(p.endDate||""),
     setAt:new Date().toISOString(),
     setBy:(state.profile&&(state.profile.name||state.profile.employeeName))||"",
     note:"",
-  }});
+  }}))) return;   // v342
   saveToast("Baseline set \u2713");
 };
 window.baselineClear = async function(projectName){
@@ -91,7 +91,7 @@ window.baselineClear = async function(projectName){
   if(!p) return;
   if(!await uiConfirm(`Remove the baseline from ${p.name}?\n\nEarned-value figures stop being available for this project.`)) return;
   const {baseline, ...rest}=p;
-  await fbSave("projects", {...rest, baseline:null});
+  if(!(await fbSave("projects", {...rest, baseline:null}))) return;   // v342
   toast("Baseline removed");
 };
 Object.assign(window,{baselineOf, hasBaseline});
@@ -117,10 +117,10 @@ function evmFor(projectName, asOf){
   // Hours are the measure of progress: they are recorded daily, approved, and
   // exist for every project. A percent-complete typed by hand would be an
   // opinion; hours are a record.
-  const doneHours = (state.daily||[])
-    .filter(r=>String(r.project||"").trim()===String(projectName||"").trim())
+  // v342: an entry shared between projects gives each its own share, as in Finance.
+  const doneHours = projectRows(state.daily, projectName)
     .filter(r=>!r.date || String(r.date)<=today)
-    .reduce((s,r)=>s+Number(r.duration||0),0);
+    .reduce((s,r)=>s+projectShare(r, projectName, "duration"),0);
 
   const bac = b.value;                        // budget at completion
   const pctComplete = b.hours>0 ? Math.min(1, doneHours/b.hours) : 0;
@@ -211,11 +211,15 @@ function footprintFor(projectName, from, to){
   // 3) Travel days, where no fuel receipt exists but distance was covered.
   let travelDays=0;
   (state.travel||[]).forEach(t=>{
-    if(!matches(t.project)) return;
+    // v342: a trip shared between projects is one record on "A, B": it matched
+    // neither, so its distance was in no project's footprint.
+    const share = projectName ? projectRatio(t, projectName) : 1;
+    if(!(share>0)) return;
     const d=String(t.from||t.date||"");
     if(!inRange(d)) return;
-    travelDays += num(t.days) || 1;
+    travelDays += (num(t.days) || 1) * share;
   });
+  travelDays = Math.round(travelDays*100)/100;
   const travelKm  = travelDays * num(cfg.kmPerTravelDay);
   const travelCo2 = travelKm * num(cfg.co2PerKm);
 
@@ -238,7 +242,9 @@ function footprintFor(projectName, from, to){
     // A total on its own is not actionable; intensity lets one project be
     // compared with another regardless of size.
     perHour:(function(){
-      const h=hoursInRange((state.daily||[]).filter(r=>matches(r.project)), from, to);   // night shifts split at midnight
+      const rows=(state.daily||[]).filter(r=>!projectName || hasProject(r, projectName))
+        .map(r=>projectName && projectList(r).length>1 ? {...r, duration:projectShare(r, projectName, "duration")} : r);
+      const h=hoursInRange(rows, from, to);   // night shifts split at midnight
       return h>0 ? Math.round(total/h*100)/100 : null;
     })(),
     cfg,
@@ -287,7 +293,7 @@ function evmCard(projectName){
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
       \u{1F4D0} Earned value
       <span style="margin-left:auto;font-size:10px;color:var(--muted);font-weight:500">
-        baseline ${v.baseline.setAt?escapeHtml(fmtDate(v.baseline.setAt.slice(0,10))):"\u2014"}</span>
+        baseline ${v.baseline.setAt?escapeHtml(fmtDate(tsDay(v.baseline.setAt))):"\u2014"}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px">
       <div style="background:${cpi.bg};color:${cpi.fg};border-radius:8px;padding:10px;text-align:center">

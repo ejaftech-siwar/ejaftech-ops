@@ -44,6 +44,7 @@ function _dwCadCore(input, opt){
     var code = parseInt(lines[i], 10);
     if(code !== code) return {ok:false, err:"notdxf"};
     C[k] = code; V[k] = lines[i + 1]; k++;
+    if(code === 0 && lines[i + 1].trim() === "EOF") break;       // v342: blank lines or a Ctrl-Z after the end do not make it unreadable
   }
   N = k; lines = null;
   if(N < 4) return {ok:false, err:"notdxf"};
@@ -757,12 +758,27 @@ function _dwCText(e){
 }
 function _dwCMtext(e){
   const s = dwCadMtextPlain(e.s), h = e.h, rot = e.r || 0, att = e.at || 1, col = (att - 1) % 3, row = Math.floor((att - 1) / 3);
-  const rows = s.split("\n").filter(t => t.trim() !== "").slice(0, 60);
+  const rows = _dwCWrap(s, h, e.wd).slice(0, 300);
   const lh = h * 1.66 * (e.lsf || 1), H = (rows.length - 1) * lh + h;
   const first = row === 0 ? -h : row === 1 ? H / 2 - h : (rows.length - 1) * lh;
   const al = col === 0 ? "l" : col === 1 ? "c" : "r";
   const cr = Math.cos(rot * Math.PI / 180), sr = Math.sin(rot * Math.PI / 180);
-  return rows.map((t, j) => { const oy = first - j * lh; return {x:e.x - oy * sr, y:e.y + oy * cr, h, r:rot, al, va:"b", s:t.slice(0, 240)}; });
+  return rows.map((t, j) => { const oy = first - j * lh; return {x:e.x - oy * sr, y:e.y + oy * cr, h, r:rot, al, va:"b", s:t}; });
+}
+// v342: AutoCAD wraps a multiline text at its box's width (wd). It was drawn, and
+// written back to DXF, as one endless line cut at 240 letters. Letter widths are
+// Arial's; a line is only broken when it is clearly wider than the box, because
+// the drawing's own font may be narrower.
+function _dwCWrap(s, h, wd){
+  const out = [], em = h / 0.72, W = t => typeof dwTextEm === "function" ? dwTextEm(t, false) * em : t.length * h * 0.7, max = wd > 0 ? wd * 1.1 : 0;
+  s.split("\n").forEach(t => {
+    if(t.trim() === "") return;
+    if(!(max ? W(t) > max * 1.05 : t.length > 240)){ out.push(t); return; }
+    let ln = "";
+    t.split(/\s+/).filter(Boolean).forEach(q => { const n = ln ? ln + " " + q : q; if(ln && (max ? W(n) > max : n.length > 240)){ out.push(ln); ln = q; } else ln = n; });
+    if(ln) out.push(ln);
+  });
+  return out;
 }
 // 2D affine matrices [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f
 function _dwCMul(A, B){
