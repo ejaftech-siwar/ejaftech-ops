@@ -19,6 +19,131 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v341 — 2026-12-23
+Nine new ideas: an update that downloads only what changed, photos kept apart
+from the entries, colours that follow the sun, a Dashboard that opens on the
+site around you, a colour and logo for each project, the picture a camera
+sees, a pole or rack on a site photo, what stops when something fails, and a
+film of the installation. Plus the faults found by a full review. Built on
+v340. **No new Firestore rules** (v72 stays for material requests; v71 keeps
+working for everything else). Adds five modules (61 to 65). No new APK is
+needed (manifest.json and icons/ unchanged since v335).
+
+### Why
+William asked for ideas that do not exist elsewhere in the app (looks,
+additions, speed), and chose all nine. The code of v340 was read for each one
+first: none of them existed. What was there and close to them: a manual
+Outdoor mode, geofences used only for hours, a 3D view with a free camera, the
+dates of every status change (drawingMarks, field `hist`) that no screen used.
+
+### What changed — speed
+1. **Light update** (sw.js, build-min.js, 12-exports.js). build-min.js writes a
+   fingerprint (SHA-256) of every program file into sw.js. A new version moves
+   the files whose fingerprint has not changed from the version on the phone
+   and downloads only the others. From v340 to v341: 68 of 91 files stay, about
+   1.9 MB is downloaded instead of 4.8 MB (from v339: 3.7 MB). Later versions
+   with few changes will take less. A file on the server that is not this version's is refused by
+   name and the running version stays (this replaces v333's size checks with an
+   exact one: the message names the old file). Settings › This Device says what
+   the last update took. build-min.js no longer rewrites unchanged min/ files.
+2. **Photos apart from the entry** (61-plus.js, 03). A Daily Log entry keeps a
+   small picture (320 px); the full one is a document of its own (`ph_…` in
+   reportAssets, readable by signed-in users and written by staff since rules
+   v66, so no new rules). A tap opens it full size, to enlarge, save or share. A
+   photo under 60 KB stays inside the entry. Works offline: a photo taken with
+   no signal is kept on the phone (IndexedDB) and sent later. Reports, the
+   backup and restore, the Recycle Bin, Undo and the client pages were checked
+   with both kinds. An entry saved before v341 keeps showing its photos as they
+   are; Admin can move those out in Entry Manage › Photo storage (optional).
+
+### What changed — the look
+3. **Colours that follow the sun** (01, 61, index.html): Settings › This Device
+   › Light or dark › Sun. Outdoor colours by day, Sand while the sun is low, Dark after
+   sunset. The times are worked out on the phone for the last place the app was
+   used in (Erbil until then); no service is asked.
+4. **You are at…** (61, 03): when the phone is inside the circle of a site with
+   a GPS position, the Dashboard opens on that site: open jobs there, its
+   devices and the faulty ones, the last visit, its drawings, and "Start an
+   entry here" with project, area and site filled in. The position is read only
+   if location is already allowed for the app, and is never sent; the phone
+   keeps it to about 1 km for the sun's times (3).
+5. **A project's identity** (61, 02, 06, 27, 29): 12 colours (or one
+   of its own) and a logo, in the project's form. They show on its cards, entries, drawings, the title block
+   of its sheets, and at the top of the PDF and Word reports that concern that
+   project alone. "Give each project a colour" sets them all in one tap.
+
+### What changed — Drawings (62 to 65, loaded with the other drawing modules)
+6. **What a camera sees** (62): the drawing's 3D model from that camera's lens,
+   height, direction and tilt, with a person 1.75 m tall at any distance and
+   the pixels per metre there (IEC 62676-4 names). The sun is where it is for
+   the site, date and hour; a chart of the year gives the hours when it shines
+   into the lens. Infrared picture after dark. Direction and tilt can be saved
+   to the drawing; the picture saves as PNG.
+7. **On a site photo** (63): take or choose a photo, mark one thing whose height
+   is known, and the pole (with its cameras and boxes), rack or enclosure from
+   the drawing stands in it at true size. Move it nearer or farther and its
+   size follows. Saved as PNG; the photo never leaves the phone.
+8. **What if it fails?** (64): choose a UPS, board, switch, recorder, rack,
+   controller or the city power: red stops, orange is powered but cut off or
+   not recorded, blue runs on a battery. Every single failure is tried in turn
+   and listed worst first. Reads what the drawing already has (Fed from, Feed
+   A / B, PDUs, patching, the Switch field, drawn cables). PDF for the client.
+9. **Installation film** (65): the plan fills day by day from the dates each
+   device was marked, with the progress bar, the project's colour and logo and
+   the site photos of the day. Wide, tall or square, 6 to 60 seconds, saved or
+   shared as a video (MP4 where the phone can record it, otherwise WebM).
+
+### Faults found by the full review, and fixed
+1. A backup made by Recycle Bin › Backup now was refused by Restore, and left
+   out several kinds of records; Settings › Backup wrote two of them empty.
+   Both buttons now write the same complete file, and Restore reads the older
+   files too (07, 11).
+2. Tapping a photo in an entry opened an empty tab in Chrome (03).
+3. "Save & next person" cleared the form even when the save was refused, and
+   kept blank material lines (03).
+4. Three large photos in one entry could pass Firestore's 1 MB limit, and the
+   save was refused (03, 61).
+5. Removing a photo while editing changed the saved entry on the screen before
+   Save, so Cancel did not bring it back (03).
+6. Restoring from the Recycle Bin or from a backup with no connection stopped
+   without a message (07, 11).
+7. The last-resort update ("Clear and reload") also deleted the 8 MB DWG
+   reader from the phone (12).
+8. A department with no colour of its own had an invisible heading on the
+   Dashboard and stopped the Daily Log Excel export (02, 03, 04, 06).
+9. The asset report printed a Copy button beside every serial number, and gave
+   Active and Faulty the wrong colours (green on Faulty) (05).
+10. Texts too pale to read, most of them in the dark theme: green and gold
+    buttons, role badges, Storage Cleanup, QHSE counts, Analytics, Executive,
+    the drawing palette and system chips, Date & Time (app.css and others).
+
+### Files
+New: 61-plus.js, 62-dwg-eye.js, 63-dwg-onsite.js, 64-dwg-whatif.js,
+65-dwg-replay.js. Changed: 01, 02, 03, 04, 05, 06, 07, 08, 10, 11, 12, 27, 28,
+29, 48, app.css, firebase-init.js, index.html, sw.js, build-min.js,
+audit-package.js (10zc), tests/browser-test.mjs, README.md, CHANGELOG.md, min/.
+
+### Known limits
+- Not tested on a phone or signed in with real data. Checked by node --check,
+  the audit (10zc), the browser test, and headless Chromium runs with sample
+  data in place of Firebase: every tab as admin, in light and dark, and as HR;
+  35 drawing tools; the device panel of 204 kinds; the reports and exports; the
+  real service worker from v340 and from v339 to v341, with a half upload too.
+- The numbers of a "what if" are as good as the links on the drawing: a device
+  whose supply is not drawn or typed is listed as not known, not as safe. How
+  long a battery lasts is not worked out.
+- The film uses the day a status was set in the app, and drawingMarks keeps the
+  last 20 changes of a device. A job marked in one day gives a one-day film.
+- On a site photo is right on roughly level ground; it does not measure slopes,
+  and the marked thing must stand on the same ground as the pole.
+- What a camera sees shows what is drawn: furniture, trees or cars that are not
+  on the drawing are not in the picture.
+- Once older photos are moved out of their entries, a phone with no connection
+  shows the small picture of those it has not opened before.
+- Photos of incidents, QHSE records and drawing marks are stored as before.
+
+---
+
 ## v340 — 2026-12-20
 One rack on its own in 3D, a drawing set as one PDF, material requests from
 the BOQ followed to receipt, a map of every site with GPS, and the faults

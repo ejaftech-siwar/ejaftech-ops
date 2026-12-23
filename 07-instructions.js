@@ -495,39 +495,73 @@ function backupCollections(){
     : Object.keys(state).filter(k=>Array.isArray(state[k]));
 }
 
-function exportBackup(){
+// v341: where the app holds a collection's rows. Two carry another name in the
+// app (settings, publicShares); they were looked up by collection name and
+// every backup saved them empty.
+function _bkRows(c){
+  const m = (typeof SYNC_SUBS !== "undefined" ? SYNC_SUBS : []).find(x => x[0] === c);
+  const v = state[m ? m[1] : c];
+  return Array.isArray(v) ? v : [];
+}
+async function exportBackup(){
   // v325: the work logs' older records load in the background on a first
   // sign-in; a backup taken before they arrive would miss them.
-  if(typeof winAllLoaded === "function" && !winAllLoaded()) return toast("\u26a0 Older records are still loading \u2014 try the backup again in a moment");
+  if(typeof winAllLoaded === "function" && !winAllLoaded()){ toast("\u26a0 Older records are still loading \u2014 try the backup again in a moment"); return false; }
   try{
+    // v341: the full photos of the Daily Log are kept apart from the entries;
+    // they go into the backup file too, unless a light one is asked for.
+    let withPh = false, photos = [], miss = 0;
+    const ph = typeof phBackupList === "function" ? phBackupList() : new Map();
+    if(ph.size){
+      const mb = [...ph.values()].reduce((a, x) => a + (x || 200), 0) * 1.34 / 1024;
+      const v = await uiChoose("Backup", [
+        {v:"all", label:`With the full photos \u2014 ${ph.size} photo${ph.size === 1 ? "" : "s"}, about ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`, primary:true},
+        {v:"small", label:"Small photos only \u2014 a light file, quick to download"}], {title:"What should the backup hold?"});
+      if(!v) return false;
+      withPh = v === "all";
+    }
+    if(withPh){
+      toast("Reading the photos\u2026");
+      const r = await phBackupRows((n, t) => toast(`Reading the photos ${n} of ${t}\u2026`));
+      photos = r.rows; miss = r.miss;
+      if(miss && !await uiConfirm(`${miss} of ${ph.size} full photos could not be read${isOffline() ? " (no connection)" : ""}. Their small copies are in the backup.\n\nDownload the backup without them?`, {okText:"Download", danger:false, title:"Backup"})) return false;
+    }
     const cols = backupCollections();
     const data = {}, counts = {};
-    let total = 0, empty = [];
+    let total = 0;
     cols.forEach(c=>{
-      const rows = Array.isArray(state[c]) ? state[c] : [];
+      const rows = _bkRows(c);
       data[c] = rows; counts[c] = rows.length; total += rows.length;
-      if(!rows.length) empty.push(c);
     });
-    const backup = {
-      version: "2.0",
+    const head = {
+      version: "2.1",
       exportedAt: new Date().toISOString(),
       exportedBy: (state.profile && state.profile.email) || "",
       projectId: "ejaftech-hr",
       appVersion: (typeof APP_BUILD!=="undefined") ? APP_BUILD : "",   // v330: APP_VER never existed, so backups carried no version
-      collections: cols,
-      data, counts, total,
+      collections: cols, counts, total, photoCount: photos.length,
     };
-    const blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json"});
+    // Written in pieces: one text of everything can pass what a phone can hold
+    const part = [JSON.stringify(head, null, 1).replace(/\n\}$/, ""), ',\n "data": {'];
+    cols.forEach((c, i) => part.push((i ? "," : "") + "\n  " + JSON.stringify(c) + ": " + JSON.stringify(data[c], null, 1)));
+    part.push('\n },\n "photos": [');
+    photos.forEach((p, i) => part.push((i ? "," : "") + "\n  " + JSON.stringify(p)));
+    part.push("\n ]\n}\n");
+    const blob = new Blob(part, {type:"application/json"});
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement("a");
     a.href = url;
     a.download = `girek-backup-${todayStr()}.json`;
     document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url), 4000);
-    toast(`\u2713 Backup: ${total} record(s) across ${cols.length} collection(s)`);
+    setTimeout(()=>URL.revokeObjectURL(url), 20000);
+    // v341: either button counts as the backup the bell asks for
+    if(isAdmin() && typeof _backupCfg === "function") await fbSave("settings", {id:"backup", intervalDays:_backupCfg().intervalDays, lastBackupAt:new Date().toISOString()});
+    toast(`\u2713 Backup: ${total} record(s) across ${cols.length} collection(s)` + (photos.length ? ` and ${photos.length} full photo(s)` : ""));
+    return true;
   }catch(e){
     console.error(e);
     toast("Backup failed: " + e.message);
+    return false;
   }
 }
 
@@ -538,7 +572,15 @@ async function importBackup(file){
   try{
     backup = JSON.parse(await file.text());
   }catch(e){ return toast("That file is not valid JSON"); }
+  // v341: files made by Recycle Bin \u203a Backup now up to v340 carry their rows
+  // under "collections", two of them under the app's own names
+  if(backup && !backup.data && backup.collections && !Array.isArray(backup.collections)){
+    const own = {}; SYNC_SUBS.forEach(x => { own[x[1]] = x[0]; });
+    backup.data = {}; Object.keys(backup.collections).forEach(k => { backup.data[own[k] || k] = backup.collections[k]; });
+  }
   if(!backup || !backup.data) return toast("Invalid backup file");
+  if(isOffline()) return toast("Connect to the internet first \u2014 a restore writes to the server");
+  const photos = (Array.isArray(backup.photos) ? backup.photos : []).filter(p => p && /^ph_[a-z0-9]+$/i.test(p.id || "") && /^data:image\//.test(p.data || ""));
 
   // Restore whatever the FILE holds, intersected with what the app knows about.
   // An old v1.1 file still restores its 11 collections; a v2.0 file restores all.
@@ -552,13 +594,17 @@ async function importBackup(file){
     .map(c=>`  ${c}: ${backup.data[c].length}`).join("\n");
   if(!await uiConfirm(
       `Restore the backup taken on ${String(backup.exportedAt||"").slice(0,10)}?\n\n` +
-      `${total} record(s) across ${cols.length} collection(s):\n${detail}\n\n` +
+      `${total} record(s) across ${cols.length} collection(s)${photos.length ? ` and ${photos.length} full photo(s)` : ""}:\n${detail}\n\n` +
       `Records with the same id are OVERWRITTEN; anything not in the file is left alone.` +
       (skipped.length?`\n\nIgnored (unknown to this version): ${skipped.join(", ")}`:""),
       {danger:true, okText:"Restore", title:"Restore backup"})) return;
 
   const {db, doc, setDoc} = window.__fb;
   let done=0, failed=0;
+  for(const p of photos){   // the photos first, so an entry never points at one that is not there yet
+    const {id, ...rest} = p;
+    try{ await setDoc(doc(db, "reportAssets", id), rest); }catch(e){ failed++; }
+  }
   for(const col of cols){
     for(const item of backup.data[col]){
       const {id, ...rest} = item || {};
@@ -845,9 +891,10 @@ function thisDeviceBody(){
         <button class="btn btn-sm btn-secondary" style="margin-left:auto" onclick="girekCheckUpdates()">Check for updates</button>
         <button class="btn btn-sm btn-primary" onclick="forceUpdate()">Update now</button>
       </div>
+      <div id="updInfo" style="font-size:11.5px;color:var(--muted);line-height:1.65;margin-top:8px">${typeof girekUpdInfoHTML==="function"?girekUpdInfoHTML():""}</div>
       ${window._girekUpdReady ? `<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FFF8E1;border:1px solid #C9A84C;font-size:12px;font-weight:700;color:#5D4300">\u{1F680} A new version is ready${window._girekUpdReady!=="new"?" ("+escapeHtml(window._girekUpdReady)+")":""} \u2014 tap Update now.</div>` : ""}
       <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.7">
-        <b>Check for updates</b> reads the version published on the server and shows the update bar when it is newer (v337). <b>Update now</b>: use this whenever the update banner does not appear. It clears the cached program files and reloads, so it works even when the automatic check has failed. Your records are stored separately and are never touched.
+        <b>Check for updates</b> reads the version published on the server and shows the update bar when it is newer (v337). An update downloads only the files that changed (v341). <b>Update now</b>: use this whenever the update banner does not appear. It clears the cached program files and downloads all of them again, so it works even when the automatic check has failed. Your records are stored separately and are never touched.
       </div>
     </div>
 
@@ -864,24 +911,18 @@ function thisDeviceBody(){
     </p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${PALETTES.map(p=>{const on=currentPalette()===p.id;
-        return `<button onclick="setPalette('${p.id}')" title="${escapeHtml(p.note)}"
-          style="flex:1;min-width:98px;text-align:right;background:${p.sw};border:${on?"2px solid var(--navy)":"1px solid var(--line)"};
-                 border-radius:var(--r-md);padding:10px;cursor:pointer">
-          <div style="display:flex;gap:5px;margin-bottom:6px">
-            <span style="width:16px;height:16px;border-radius:4px;background:#1B3A6B"></span>
-            <span style="width:16px;height:16px;border-radius:4px;background:var(--brand-acc,#C9A84C)"></span>
-            <span style="width:16px;height:16px;border-radius:4px;background:#fff;border:1px solid rgba(0,0,0,.12)"></span>
-          </div>
-          <div style="font-size:11px;font-weight:700;color:#1A1A2E">${on?"\u2713 ":""}${escapeHtml(p.lb)}</div>
-          <div style="font-size:9px;color:#6B7B8F;line-height:1.5;margin-top:2px">${escapeHtml(p.note)}</div>
+        return `<button type="button" class="pal-tile${on?" on":""}" onclick="setPalette('${p.id}')" title="${escapeHtml(p.note)}" aria-pressed="${on}" style="--sw:${p.sw}">
+          <i><u class="n"></u><u class="a"></u><u class="w"></u></i>
+          <b>${on?"\u2713 ":""}${escapeHtml(p.lb)}</b><span>${escapeHtml(p.note)}</span>
         </button>`;}).join("")}
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap">
       <span style="font-size:11px;color:var(--muted)">Light or dark</span>
       ${(()=>{ const tp=(typeof themePref==="function")?themePref():"auto";
         const B=(id,ic,lb)=>`<button type="button" class="btn btn-sm ${tp===id?"btn-primary":"btn-ghost"}" aria-pressed="${tp===id}" onclick="setThemePref('${id}');render()">${tp===id?"\u2713 ":""}${ic} ${lb}</button>`;
-        return `<span role="group" aria-label="Light or dark" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B("light","\u2600\uFE0F","Light")}${B("dark","\u{1F319}","Dark")}${B("auto","\u{1F4F1}","Auto")}</span>`; })()}
-      <span style="font-size:10px;color:var(--muted)">Auto follows your phone's setting. Dark overrides the palette while it is on.</span>
+        return `<span role="group" aria-label="Light or dark" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B("light","\u2600\uFE0F","Light")}${B("dark","\u{1F319}","Dark")}${B("auto","\u{1F4F1}","Auto")}${B("sun","\u{1F305}","Sun")}</span>`; })()}
+      <span style="font-size:10px;color:var(--muted)">Auto follows your phone's setting. <b>Sun</b> follows the sun: Outdoor by day, warm around sunset, Dark at night. Dark overrides the palette while it is on.</span>
+      ${typeof themePref==="function"&&themePref()==="sun"&&typeof sunThemeNote==="function"?`<span style="flex-basis:100%;font-size:11.5px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--surface-2,rgba(0,0,0,.04));color:var(--text)">\u{1F305} ${escapeHtml(sunThemeNote())}</span>`:""}
     </div>
     ${accentPickerHTML()}
   </div>
@@ -890,7 +931,8 @@ function thisDeviceBody(){
     <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
       For reading the phone in direct sun: a white page, black text, darker greys and firm edges. It works with Light (Dark keeps its own look). Text size enlarges every screen under the header; a screen with a signature or photo marking stays at normal size so your finger lands where it draws. Both are kept on this device only.
     </p>
-    ${(()=>{ const on=(typeof sunMode==="function")&&sunMode();
+    ${(()=>{ if(typeof sunLook==="function"&&sunLook()) return `<span style="font-size:11.5px;color:var(--muted)">Outdoor is following the sun (Light or dark is on Sun above).</span>`;
+      const on=(typeof sunMode==="function")&&sunMode();
       const B=(v,lb)=>`<button type="button" class="btn btn-sm ${on===v?"btn-primary":"btn-ghost"}" aria-pressed="${on===v}" onclick="setSunMode(${v})">${on===v?"\u2713 ":""}${lb}</button>`;
       return `<span role="group" aria-label="Outdoor mode" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B(false,"Normal")}${B(true,"\u2600\uFE0F Outdoor")}</span>`; })()}
     <div style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap">
@@ -899,6 +941,15 @@ function thisDeviceBody(){
         return `<span role="group" aria-label="Text size" style="display:inline-flex;gap:6px;flex-wrap:wrap">${(window.TEXT_SIZES||[]).map(t=>`<button type="button" class="btn btn-sm ${cur===t.id?"btn-primary":"btn-ghost"}" aria-pressed="${cur===t.id}" onclick="setTextSize('${t.id}')" style="font-size:${Math.round(12*t.z)}px">${cur===t.id?"\u2713 ":""}A ${t.lb}</button>`).join("")}</span>`; })()}
     </div>
   </div>
+  ${typeof plSet==="function" && getUserRole()!=="client" ? `<div class="card">
+    <div class="sec-hdr">\u{1F4CD} Open on the site you are at</div>
+    <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
+      When this phone is inside a registered site, the Dashboard opens with that site: its open jobs, maintenance, drawings and devices, and an entry form that already knows the place. ${typeof _dlFences==="function"&&!_dlFences().length?`<b>No site has a position yet</b> \u2014 add them in Projects, Sites. `:""}Your position is compared on this phone and is not stored or sent.
+    </p>
+    ${(()=>{ const on=!plOff();
+      const B=(v,lb)=>`<button type="button" class="btn btn-sm ${on===v?"btn-primary":"btn-ghost"}" aria-pressed="${on===v}" onclick="plSet(${v})">${on===v?"\u2713 ":""}${lb}</button>`;
+      return `<span role="group" aria-label="Open on the site you are at" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B(true,"On")}${B(false,"Off")}</span>`; })()}
+  </div>` : ""}
   ${(typeof winSyncFor==="function" && (window.WIN_COLS||[]).some(c=>winSyncFor(c)))?(()=>{
     const last=Math.min(...window.WIN_COLS.map(c=>winLastFull(c)||0));
     const when=last?new Date(last).toLocaleString():"not yet";

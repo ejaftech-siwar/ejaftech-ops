@@ -1079,7 +1079,7 @@ function _qhHomeHTML(){
   const waiting = recs.filter(r => r.status === "submitted").length;
   const tile = k => { const K = QH_KINDS[k]; return `<button type="button" class="btn btn-secondary" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px;text-align:left;height:auto;white-space:normal" onclick="qhNew('${k}')">
       <span style="font-size:18px">${K.ic}</span><span style="font-weight:700;font-size:12px;line-height:1.3">${qhEsc(K.lb)}</span>
-      <span style="font-size:10px;color:var(--muted)">${cnt(k)} on record</span></button>`; };
+      <span style="font-size:10px;opacity:.88">${cnt(k)} on record</span></button>`; };
   const group = g => `<div class="card"><div class="sec-hdr">${qhEsc((QH_GROUPS.find(x => x[0] === g) || [g, g])[1])} · new record</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${Object.keys(QH_KINDS).filter(k => QH_KINDS[k].g === g).map(tile).join("")}</div></div>`;
   const denied = window._syncDenied && window._syncDenied.qhse;
@@ -1188,7 +1188,7 @@ async function qhExportDoc(refNo, title, periodLabel, blocks, meta){
   }
   const body = qhBlocksHTML(blocks);
   if(fmt === "excel") return downloadReportExcel(refNo, title, body, periodLabel);
-  const html = buildReportHTML(qhEsc(refNo), qhEsc(title), qhEsc(periodLabel), body);
+  const html = buildReportHTML(qhEsc(refNo), qhEsc(title), qhEsc(periodLabel), body, (meta && meta.project) || "");
   const win = window.open("", "_blank");
   if(!win){ alert("Please allow pop-ups to export PDF"); return; }
   win.document.write(html); win.document.close();

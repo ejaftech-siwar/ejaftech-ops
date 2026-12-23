@@ -1742,7 +1742,7 @@ function renderDrawings(){
   ${!all.length ? `<div class="card"><div class="empty empty2"><span class="e-ic">\u{1F4D0}</span><div class="e-t">No drawings yet</div>
       <div class="e-m">${edit ? "Start one from an AutoCAD DXF, a PDF plan or a picture — or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
     : !list.length ? `<div class="card"><div class="empty">No drawing matches these filters.</div></div>`
-    : Object.keys(groups).map(g => `<div class="dw-grp"><div class="dw-grp-h">${escapeHtml(g)} <span>${groups[g].length}</span></div>
+    : Object.keys(groups).map(g => `<div class="dw-grp"><div class="dw-grp-h">${typeof prjMark === "function" ? prjMark(g, 16) : ""}${escapeHtml(g)} <span>${groups[g].length}</span></div>
         <div class="dw-grid">${groups[g].map(dwCardHTML).join("")}</div></div>`).join("")}`;
 }
 function dwCardHTML(d){
@@ -1752,7 +1752,8 @@ function dwCardHTML(d){
   const bgLb = d.bg && d.bg.kind ? ({dxf:"DXF", pdf:"PDF", img:"Picture"}[d.bg.kind] || "") : "";
   const nw = (d.walls || []).filter(w => w.ty !== "sep").length, nr = (d.rooms || []).length;
   const bld = nw || nr ? `<span class="dw-chip" style="--c:#5F6E82"><i></i>Building${nr ? ` · ${nr} room${nr === 1 ? "" : "s"}` : ` · ${nw} wall${nw === 1 ? "" : "s"}`}</span>` : "";
-  return `<div class="dw-card" role="button" tabindex="0" onclick="dwOpen(${jsArg(d.id)})" onkeydown="if(event.key==='Enter')dwOpen(${jsArg(d.id)})">
+  const pI = typeof prjIdent === "function" ? prjIdent(d.project) : null;                 // v341
+  return `<div class="dw-card"${pI ? ` style="border-top:3px solid ${pI.color}"` : ""} role="button" tabindex="0" onclick="dwOpen(${jsArg(d.id)})" onkeydown="if(event.key==='Enter')dwOpen(${jsArg(d.id)})">
     <div class="dw-card-top"><span class="dw-no">${escapeHtml(d.sheetNo || "—")}</span>${d.rev ? `<span class="dw-rev">Rev ${escapeHtml(d.rev)}</span>` : ""}
       <span class="dw-stp" style="--c:${st.c}">${st.lb}</span>
       <button type="button" class="dw-more" aria-label="More" onclick="event.stopPropagation();dwCardMenu(${jsArg(d.id)})">⋯</button></div>

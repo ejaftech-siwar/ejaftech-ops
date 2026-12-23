@@ -101,7 +101,7 @@ try {
     getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
     CACHE_SIZE_UNLIMITED,
     collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where,
-    getDocs, addDoc, runTransaction, deleteField, getDocsFromCache, getDocsFromServer
+    getDocs, addDoc, runTransaction, deleteField, getDocsFromCache, getDocsFromServer, getDocFromCache
   } = fsMod;
 
   const app  = initializeApp(firebaseConfig);
@@ -152,7 +152,7 @@ try {
     signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword,
     updatePassword, sendPasswordResetEmail, reauthenticateWithCredential, EmailAuthProvider,
     collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where,
-    getDocs, addDoc, runTransaction, deleteField, getDocsFromCache, getDocsFromServer
+    getDocs, addDoc, runTransaction, deleteField, getDocsFromCache, getDocsFromServer, getDocFromCache
   };
   console.log("Girêk: Firebase SDK loaded via " + source);
 

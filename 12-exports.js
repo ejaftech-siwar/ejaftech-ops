@@ -411,6 +411,23 @@ if('serviceWorker' in navigator){
         .catch(function(){ return ''; });
     }catch(e){ return Promise.resolve(''); }
   }
+  // v341: what the worker wrote about its last install (UPD_INFO in sw.js):
+  // how many files were already here, what was downloaded, and which files the
+  // server still has in an older form. One entry per build, newest first.
+  function updInfos(){
+    if(typeof caches==='undefined' || !caches.keys) return Promise.resolve([]);
+    return caches.keys().then(function(ks){
+      return Promise.all(ks.filter(function(k){ return /^ejaftech-v\d+$/.test(k); }).map(function(k){
+        return caches.open(k).then(function(c){ return c.match('./girek-update.json'); })
+          .then(function(r){ return r ? r.json() : null; }).catch(function(){ return null; });
+      }));
+    }).then(function(L){ return L.filter(Boolean).sort(function(a,b){ return buildNo(b.build)-buildNo(a.build); }); })
+      .catch(function(){ return []; });
+  }
+  function mb(n){ return n>=1048576 ? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB'; }
+  function updSaved(i){ return i && i.kept && i.got<i.files ? i.got+' of '+i.files+' files downloaded, '+mb(i.bytes)+' instead of '+mb(i.all) : ''; }
+  function fileList(L){ return L.slice(0,6).join(', ')+(L.length>6?' and '+(L.length-6)+' more':''); }
+  window._girekUpd={infos:updInfos, saved:updSaved, size:mb, list:fileList};
   window._girekUpdAsked=false;      // set only by a tap on Update now / forceUpdate
   window._girekUpdReady='';         // build waiting to be applied, shown on This Device
   var hadController=!!navigator.serviceWorker.controller;
@@ -458,7 +475,10 @@ if('serviceWorker' in navigator){
         if(triedB && Date.now()-triedT<10*60*1000 && buildNo(triedB)>buildNo(nowB)){
           setTimeout(function(){ try{ if(typeof toast==='function') toast('The server has sw.js '+triedB+' but older program files ('+nowB+'). Upload ALL files again, the min/ folder too, then Update now.'); }catch(e){} }, 1500);
         } else if(lastB && lastB!==nowB && buildNo(nowB)>buildNo(lastB)){
-          setTimeout(function(){ try{ if(typeof toast==='function') toast('\u2705 Girêk updated to '+nowB); }catch(e){} }, 1500);
+          setTimeout(function(){ updInfos().then(function(L){                  // v341: and how little it took
+            var i=L.filter(function(x){ return x.build===nowB; })[0], s=updSaved(i);
+            try{ if(typeof toast==='function') toast('\u2705 Girêk updated to '+nowB+(s?' \u2014 '+s:'')); }catch(e){}
+          }); }, 1500);
         }
         localStorage.setItem(UPD_LAST_KEY, nowB);
       }
@@ -499,9 +519,20 @@ if('serviceWorker' in navigator){
                 btn.textContent='Downloading…';
                 try{ localStorage.setItem(UPD_TRY_KEY, (label||'?')+'|'+Date.now()); }catch(e){}
                 navigator.serviceWorker.addEventListener('controllerchange', go);
-                var n=0;
+                var n=0, t0=Date.now();
+                // v341: the worker refuses a build whose files are not all on the
+                // server. Then waiting, or a reload, would only bring a mix of two
+                // versions: stop and name the files.
+                var why=function(){ updInfos().then(function(L){
+                  var i=L.filter(function(x){ return x.build===label && x.refused && x.at>t0-20000; })[0];
+                  if(!i || fired || !i.old || !i.old.length) return;
+                  fired=true; window._girekUpdAsked=false;
+                  try{ localStorage.removeItem(UPD_TRY_KEY); btn.textContent='\u21bb Try again'; btn.disabled=false; }catch(e){}
+                  try{ if(typeof toast==='function') toast('The server still has older copies of '+i.old.length+' file'+(i.old.length===1?'':'s')+': '+fileList(i.old)+'. Upload them again, then try again.'); }catch(e){}
+                }); };
                 (function step(){
                   if(fired) return;
+                  if(n>=4 && n%4===0) why();
                   try{
                     var w=reg.waiting;
                     if(w && w.state==='installed'){ w.postMessage('SKIP_WAITING'); setTimeout(function(){ if(!fired) go(); }, 6000); return; }
@@ -555,8 +586,9 @@ if('serviceWorker' in navigator){
               // every file fresh (the worker is cache-first, so the wipe is what forces it).
               setTimeout(function(){
                 if(fired)return;
+                // v341: only the app's own files; the DWG reader (8 MB) and the engine copy stay
                 var wipe=(typeof caches!=='undefined'&&caches.keys)?caches.keys().then(function(ks){
-                  return Promise.all(ks.map(function(k){ return caches.delete(k); }));
+                  return Promise.all(ks.filter(function(k){ return /^ejaftech-v\d+$/.test(k); }).map(function(k){ return caches.delete(k); }));
                 }):Promise.resolve();
                 wipe.catch(function(){}).then(go);
               },5000);
@@ -694,7 +726,7 @@ if('serviceWorker' in navigator){
      }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v340';"
+      var swCode = "const CACHE='ejaftech-v341';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -3394,10 +3426,27 @@ window.girekCheckUpdates = async function(){
   } else toast("\u2705 You have the latest version (" + APP_BUILD + ")");
   try{ if(typeof render === "function" && state && (state.tab === "Settings" || state.tab === "This Device")) render(); /* v339: the screen is This Device */ }catch(e){}
 };
+// v341: the line under the version on This Device — what the last update took,
+// and, when a newer build could not install, which files the server lacks.
+window.girekUpdInfoHTML = function(){
+  const U = window._girekUpd; if(!U) return "";
+  if(!window._girekUpdText) setTimeout(async () => {
+    const L = await U.infos(), n = v => +((/v(\d+)/.exec(String(v || "")) || [0, 0])[1]), out = [];
+    const me = L.find(i => i.build === APP_BUILD), nw = L.find(i => i.refused && n(i.build) > n(APP_BUILD));
+    if(nw && nw.old.length) out.push(`<b style="color:var(--danger)">${escapeHtml(nw.build)} is not complete on the server.</b> Still older there: ${escapeHtml(U.list(nw.old))}. Upload ${nw.old.length === 1 ? "it" : "them"} again, then Check for updates.`);
+    else if(nw) out.push(`${escapeHtml(nw.build)}: ${nw.miss.length} file${nw.miss.length === 1 ? "" : "s"} did not arrive (${escapeHtml(U.list(nw.miss))}). The rest is kept and the next look asks only for ${nw.miss.length === 1 ? "it" : "them"}.`);
+    if(me) out.push(U.saved(me) ? `Last update: ${U.saved(me)}.` : `${me.files} files on this device, ${U.size(me.all)}.`);
+    if(me && me.other.length) out.push(`Changed by hand on the server: ${escapeHtml(U.list(me.other))}.`);
+    window._girekUpdText = out.join("<br>") || " ";
+    const el = document.getElementById("updInfo"); if(el) el.innerHTML = window._girekUpdText;
+    setTimeout(() => { window._girekUpdText = ""; }, 20000);
+  }, 50);
+  return window._girekUpdText || "";
+};
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v340";
+const APP_BUILD = "v341";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
 // v324: one save at a time (see oneSaveWrap in 01-core.js)

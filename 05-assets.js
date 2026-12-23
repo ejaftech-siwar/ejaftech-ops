@@ -789,14 +789,14 @@ window.exportAssetPDF = async function(){
     <div class="ksec"><span class="kbad">01</span><h3>Asset Summary</h3></div>
     <div class="kr" style="flex-wrap:wrap">
       <div class="kc kb"><div class="kl">Total Devices</div><div class="kv">${devices.length}</div><div class="ks">assets</div></div>
-      ${Object.keys(byStatus).sort((a,b)=>byStatus[b]-byStatus[a]).map((s,i)=>{const cls=["ko","kg","kp","krd"][i%4];return `<div class="kc ${cls}"><div class="kl">${escapeHtml(s)}</div><div class="kv">${byStatus[s]}</div><div class="ks">devices</div></div>`;}).join("")}
+      ${Object.keys(byStatus).sort((a,b)=>byStatus[b]-byStatus[a]).map((s,i)=>{const cls=/^active$|working|installed/i.test(s)?"kg":/faulty|fail|broken/i.test(s)?"krd":/repair|maint|warranty/i.test(s)?"ko":"kp";return `<div class="kc ${cls}"><div class="kl">${escapeHtml(s)}</div><div class="kv">${byStatus[s]}</div><div class="ks">devices</div></div>`;}).join("")}
     </div>
     <div class="ksec"><span class="kbad">02</span><h3>Device Inventory (${devices.length})</h3></div>
     <table><thead><tr>
       <th>Serial</th><th>Device</th><th>Code</th><th>Project</th><th>Code</th><th>Area</th><th>Site</th><th>IP</th><th>Vendor</th><th>Model</th><th>Install</th><th>Warranty</th><th>Stack</th><th>Status</th>
     </tr></thead><tbody>
       ${devices.map(d=>`<tr>
-        <td><strong>${typeof copyable==="function"?copyable(d.serialNumber,"Serial"):escapeHtml(d.serialNumber||'')}</strong></td>
+        <td><strong>${escapeHtml(d.serialNumber||'')}</strong></td>
         <td>${escapeHtml(d.deviceName||'')}</td>
         <td>${escapeHtml(d.deviceCode||'')}</td>
         <td>${escapeHtml(d.project||'')}</td>
@@ -814,7 +814,7 @@ window.exportAssetPDF = async function(){
     </tbody></table>
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
-  await openReportPDF("ASSET_REPORT", filterLbl||"All devices", bodyHTML);
+  await openReportPDF("ASSET_REPORT", filterLbl||"All devices", bodyHTML, {ident:assetFilterProject||""});
   toast("PDF export ready!");
 };
 

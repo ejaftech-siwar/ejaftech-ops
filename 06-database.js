@@ -70,6 +70,7 @@ function renderProjects(){
               ${f.margin!==null?`<br><strong style="color:${col}">Margin: ${m(f.margin)} (${f.marginPct}%)</strong>`:""}
               ${(f.costUnconverted||[]).length?`<br><span style="font-size:var(--f-sm);color:var(--danger)">⚠ ${escapeHtml(f.costUnconverted.join(" and "))} left out — no exchange rate</span>`:""}
             </div></div></div>`; })()}
+      ${typeof prjFormHTML==="function"?prjFormHTML():""}
       <div class="field"><label>Department</label><select onchange="window.projForm.dept=this.value;render()">
         ${allDepts.map(d=>`<option ${projForm.dept===d?"selected":""}>${escapeHtml(d)}</option>`).join("")}
       </select></div>
@@ -106,7 +107,7 @@ function renderProjects(){
     </div>
   </div>`;
   if(pv==="list") h += `
-  <div style="display:flex;justify-content:flex-end;margin:0 0 8px"><button class="btn btn-sm btn-secondary" onclick="sitesMapOpen('')" title="Every site with a GPS position, on one map">\u{1F5FA} Sites map</button></div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px">${isAdmin()&&typeof prjColorAll==="function"&&(state.projects||[]).some(p=>!prjHex(p.color))?`<button class="btn btn-sm btn-secondary" onclick="prjColorAll()" title="A colour for every project that has none">\u{1F3A8} Project colours</button>`:""}<button class="btn btn-sm btn-secondary" onclick="sitesMapOpen('')" title="Every site with a GPS position, on one map">\u{1F5FA} Sites map</button></div>
   ${Object.keys(g).filter(d=>g[d].length>0 || allDepts.includes(d)).map(d=>{
     const isUncategorized = d === "(uncategorized)";
     const color = isUncategorized ? "#6B7B8F" : deptColor(d);
@@ -119,7 +120,7 @@ function renderProjects(){
       why:"A project is what every hour, report, cost and invoice attaches to. Nothing else in the app can be recorded until one exists.",
       steps:["Give it a name the client would recognise","Add the areas and sites you will visit","Set the estimated hours and the hourly cost so profitability works"],
       action:{label:"+ Add the first project", onclick:`projNew(${JSON.stringify(d)})`},   // v330: projNew did not exist, so the button did nothing
-      hint:"You can add areas and sites later \u2014 the name alone is enough to start."}):`<div class="proj-chips">${g[d].map(p=>{const areaCount=(p.areas&&p.areas.length)?p.areas.length:((p.sites&&p.sites.length)?1:0);return `<span class="proj-chip" style="border-left:3px solid ${color}"><span style="cursor:pointer" title="Tap to edit" onclick="editProj('${p.id}')">${escapeHtml(p.name)}</span>${areaCount>0?`<span style="font-size:9px;background:#1565C0;color:white;padding:1px 5px;border-radius:8px;margin-left:4px">${areaCount} 🗺️</span>`:''}
+      hint:"You can add areas and sites later \u2014 the name alone is enough to start."}):`<div class="proj-chips">${g[d].map(p=>{const areaCount=(p.areas&&p.areas.length)?p.areas.length:((p.sites&&p.sites.length)?1:0);const pI=typeof prjIdent==="function"?prjIdent(p.name):null;return `<span class="proj-chip" style="border-left:${pI?5:3}px solid ${pI?pI.color:color}"><span style="cursor:pointer" title="Tap to edit" onclick="editProj('${p.id}')">${pI&&pI.logo?prjMark(p.name):""}${escapeHtml(p.name)}</span>${areaCount>0?`<span style="font-size:9px;background:#1565C0;color:white;padding:1px 5px;border-radius:8px;margin-left:4px">${areaCount} 🗺️</span>`:''}
         <button class="btn btn-sm" style="padding:2px 6px;background:#1565C0;color:white;border:none" onclick="openSitesModal('${p.id}')" title="Manage areas & sites">${ICN.pin}</button>
         <button class="btn btn-sm btn-secondary" onclick="editProj('${p.id}')" style="padding:2px 6px">${ICN.edit}</button>
         <button class="btn btn-sm btn-danger" onclick="delProj('${p.id}')" style="padding:2px 6px">${ICN.del}</button></span>`}).join("")}</div>`}
@@ -162,6 +163,8 @@ async function saveProj(){
     slaResolveHrs:  Number(projForm.slaResolveHrs||0),
     contractValue:  Number(projForm.contractValue||0),
     hourlyCost:     Number(projForm.hourlyCost||0),
+    color: typeof prjHex==="function" ? prjHex(projForm.color) : (projForm.color||""),   // v341: its own identity
+    logo:  projForm.logo||"", logoW: projForm.logo?Number(projForm.logoW||0):0, logoH: projForm.logo?Number(projForm.logoH||0):0,
     areas, codes,
   });
   toast(projEditId?"Project updated ✓":"Project added ✓");
@@ -1229,10 +1232,10 @@ function renderDepartments(){
     ${state.departments.length===0?`<div class="empty">No departments yet. Add your first one above.</div>`:`
     <div style="display:grid;gap:10px">
       ${stats.map(d=>`
-        <div style="border:1px solid var(--line);border-left:5px solid ${d.color};border-radius:12px;padding:12px 14px;background:var(--card)">
+        <div style="border:1px solid var(--line);border-left:5px solid ${deptColor(d.name)};border-radius:12px;padding:12px 14px;background:var(--card)">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <div style="flex:1;min-width:0">
-              <div style="font-weight:700;color:${d.color};font-size:14px">${escapeHtml(d.name)}</div>
+              <div style="font-weight:700;color:${deptColor(d.name)};font-size:14px">${escapeHtml(d.name)}</div>
               <div style="font-size:11px;color:var(--muted);margin-top:4px">
                 ${d.projCount} project${d.projCount===1?'':'s'} · ${d.dailyCount} entr${d.dailyCount===1?'y':'ies'} · ${fmtHM(d.hours)} hrs
               </div>

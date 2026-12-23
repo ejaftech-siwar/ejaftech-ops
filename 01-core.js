@@ -2433,11 +2433,12 @@ const APP_PARTS = {
     render:["renderClients","renderClientPortal","renderDeviceSuggestionsAdmin"], files:["08-clients.js"]},
   risks:{lb:"Risks", last:"_rkReady", entry:[], render:["renderRisks"], files:["17-risks.js"]},
   vehicles:{lb:"Vehicles", last:"_vhReady", entry:[], render:["renderVehicleReport","renderVehicles"], files:["19-vehicles.js"]},
-  drawings:{lb:"Drawings", last:"_dwToolsReady", entry:["dwOpen","dwRegOpen","mrOpen","sitesMapOpen"],
+  drawings:{lb:"Drawings", last:"_dwReplayReady", entry:["dwOpen","dwRegOpen","mrOpen","sitesMapOpen"],
     files:["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js",
       "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
       "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js",
-      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js"]},
+      "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js",
+      "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -5761,6 +5762,7 @@ function captureGPS(){
     }
     navigator.geolocation.getCurrentPosition(
       (pos)=>{
+        if(typeof window.sunPosSet==="function") window.sunPosSet(pos.coords.latitude, pos.coords.longitude);   // v341: for the sun's times, to about 1 km
         resolve({
           lat: +pos.coords.latitude.toFixed(6),
           lng: +pos.coords.longitude.toFixed(6),
@@ -5988,7 +5990,7 @@ function applyPalette(id){
 window.setPalette = function(id){
   if(!PALETTES.some(p=>p.id===id)) return;
   try{ localStorage.setItem("girek-palette", id); }catch(e){}
-  applyPalette(id);
+  applyThemePref();                                // v341: Sand stays while the sun is low
   render();
 };
 Object.assign(window,{PALETTES, currentPalette, applyPalette});
@@ -6000,24 +6002,34 @@ Object.assign(window,{PALETTES, currentPalette, applyPalette});
 // same rule before the first paint so the app never flashes the wrong theme.
 const _mqDark = (typeof window.matchMedia==="function") ? window.matchMedia("(prefers-color-scheme: dark)") : null;
 function themePref(){
-  try{ const t=localStorage.getItem('girek-theme'); return (t==="dark"||t==="light") ? t : "auto"; }catch(e){ return "auto"; }
+  try{ const t=localStorage.getItem('girek-theme'); return (t==="dark"||t==="light"||t==="sun") ? t : "auto"; }catch(e){ return "auto"; }
+}
+// v341: "sun": the look follows the sun (61-plus.js): "day", "warm" or "night"; "" when not chosen
+function sunLook(){
+  if(themePref()!=="sun") return "";
+  return typeof window.sunPhaseNow==="function" ? window.sunPhaseNow() : (document.documentElement.getAttribute("data-phase") || "day");
 }
 function applyThemePref(){
   const pref = themePref();
-  const dark = pref==="dark" || (pref==="auto" && !!(_mqDark && _mqDark.matches));
+  const look = sunLook();
+  const dark = pref==="dark" || look==="night" || (pref==="auto" && !!(_mqDark && _mqDark.matches));
   const r = document.documentElement;
+  if(look) r.setAttribute("data-phase", look); else r.removeAttribute("data-phase");
+  applyPalette(look==="warm" ? "sand" : currentPalette());
   if(dark) r.setAttribute('data-theme','dark'); else r.removeAttribute('data-theme');
   const b = document.getElementById('themeBtn'); if(b) b.innerHTML = dark ? ICON_SUN : ICON_MOON;
   return dark;
 }
 function setThemePref(p){
-  try{ if(p==="dark"||p==="light") localStorage.setItem('girek-theme', p); else localStorage.removeItem('girek-theme'); }catch(e){}
-  applyThemePref();
+  try{ if(p==="dark"||p==="light"||p==="sun") localStorage.setItem('girek-theme', p); else localStorage.removeItem('girek-theme'); }catch(e){}
+  applyThemePref(); applyDisplayPrefs();
+  if(p==="sun" && typeof window.sunTick==="function") window.sunTick();
 }
 // The header button flips what is on screen now, and that becomes a choice.
 function toggleTheme(){
-  const dark = document.documentElement.getAttribute('data-theme')==='dark';
+  const dark = document.documentElement.getAttribute('data-theme')==='dark', sun = themePref()==="sun";
   setThemePref(dark ? 'light' : 'dark');
+  if(sun) toast("Colours no longer follow the sun \u2014 choose Sun again in Settings, This Device");
 }
 if(_mqDark && !window._mqDarkWired){
   window._mqDarkWired = true;
@@ -6029,7 +6041,7 @@ if(_mqDark && !window._mqDarkWired){
   try{ _mqDark.addEventListener("change", _onSysTheme); }
   catch(e){ try{ _mqDark.addListener(_onSysTheme); }catch(_){} }
 }
-Object.assign(window,{toggleTheme, setThemePref, themePref, applyThemePref});
+Object.assign(window,{toggleTheme, setThemePref, themePref, applyThemePref, sunLook});
 
 // ═══ v325 · Outdoor (sun) mode and text size — per device ═══════════════
 // Outdoor: white page, black text, darker greys and firm card edges, for a
@@ -6044,7 +6056,8 @@ function textSize(){ try{ const v = localStorage.getItem("girek-textsize"); retu
 function applyDisplayPrefs(){
   try{
     const r = document.documentElement;
-    if(sunMode()) r.setAttribute("data-sun", "1"); else r.removeAttribute("data-sun");
+    const look = sunLook();                    // v341: Outdoor by day when the look follows the sun
+    if(look ? look==="day" : sunMode()) r.setAttribute("data-sun", "1"); else r.removeAttribute("data-sun");
     const t = textSize();
     if(t === "n") r.removeAttribute("data-ts"); else r.setAttribute("data-ts", t);
   }catch(e){}

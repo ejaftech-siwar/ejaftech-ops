@@ -38,6 +38,16 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `60-dwg-tools.js` — Drawings: drawing set PDF, material requests from the BOQ (rules v72) and
   the map of every site with GPS (since v340). `firestore-rules-v72.rules` adds the
   `materialRequests` collection; v71 stays as the rollback.
+- `61-plus.js` — loaded at start-up (since v341): Daily Log photos kept apart from the entry
+  (small picture in the entry, full one in `reportAssets`), colours that follow the sun, the
+  Dashboard's "You are at" card, and each project's colour and logo.
+- `62-dwg-eye.js`, `63-dwg-onsite.js`, `64-dwg-whatif.js`, `65-dwg-replay.js` — Drawings: what a
+  camera sees and when the sun shines into it, a pole or rack on a site photo at true size,
+  what stops when something fails, and the installation film (since v341).
+- Light update (since v341): `build-min.js` writes the fingerprint of every program file into
+  `sw.js`, and a phone downloads only the files that changed. So **always run `node build-min.js`
+  last**, after any change, and upload every file it wrote: a file that does not match its
+  fingerprint is refused, by name, and the phone stays on its running version.
 - `57-dwg-site.js` — Drawings: site & landscape and car parks / carports (since v329),
   loaded with the other drawing modules.
 - `48-qhse.js`, `49-qhse-pack.js` — QHSE / ISO records, dashboard and audit pack

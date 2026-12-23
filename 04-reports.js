@@ -498,10 +498,10 @@ function renderHRReport(){
   if(hv==="daily") h+=`<div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Staff Work Summary</div>
     <div class="tbl-wrap"><table class="tbl m-cards">
-      <thead><tr style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white"><th style="color:white">Employee</th>${state.departments.map(d=>`<th style="color:white;border-bottom:3px solid ${d.color}">${escapeHtml(d.name.slice(0,8))}</th>`).join("")}<th style="color:white">Total</th><th style="color:white">OT</th><th style="color:white">Travel</th><th style="color:white">Per Diem</th><th style="color:white">Leave</th></tr></thead>
+      <thead><tr style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white"><th style="color:white">Employee</th>${state.departments.map(d=>`<th style="color:white;border-bottom:3px solid ${deptColor(d.name)}">${escapeHtml(d.name.slice(0,8))}</th>`).join("")}<th style="color:white">Total</th><th style="color:white">OT</th><th style="color:white">Travel</th><th style="color:white">Per Diem</th><th style="color:white">Leave</th></tr></thead>
       <tbody>${s.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}">
         <td><strong style="color:#1B3A6B">${escapeHtml(r.emp)}</strong></td>
-        ${state.departments.map(d=>`<td style="color:${d.color};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join("")}
+        ${state.departments.map(d=>`<td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join("")}
         <td><strong style="color:#1B3A6B">${fmtHM(r.total)}</strong></td>
         <td style="color:#E65100;font-weight:600">${fmtHM(r.ot)}</td>
         <td style="color:#2E7D32;font-weight:600">${r.tDays||0}</td>
@@ -842,7 +842,7 @@ function renderAnalytics(){
       <div><div style="font-size:16px;font-weight:700">📊 Smart Analytics</div>
       <div style="font-size:11px;opacity:.75;margin-top:2px">All-time & recent trends · independent of the period filter · works offline</div></div>
       <div style="text-align:right"><div style="font-size:22px;font-weight:700;color:#C9A84C">${fmtHM(curM)}</div>
-      <div style="font-size:10px;opacity:.8">this month ${_anDelta(curM,prevM)}</div></div>
+      <div class="an-dark" style="font-size:10px;opacity:.9">this month ${_anDelta(curM,prevM)}</div></div>
     </div>
   </div>
   <div class="card">
@@ -996,7 +996,7 @@ function renderExecutive(){
   }).sort((x,y)=>(y.pct||0)-(x.pct||0));
   const by={}; daily.forEach(r=>{ if(!r.employee) return; const _m=hoursInRange([r], mNow+"-01", mNow+"-31"); if(_m) by[r.employee]=(by[r.employee]||0)+_m; });
   const top3=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const kpi=(v,l,c2,sub)=>`<div class="ex-k" style="border-top:3px solid ${c2}"><div class="ex-kv" style="color:${c2}">${v}</div><div class="ex-kl">${l}</div>${sub?`<div class="ex-ks">${sub}</div>`:""}</div>`;
+  const kpi=(v,l,c2,sub)=>`<div class="ex-k" style="border-top:3px solid ${c2}"><div class="ex-kv" style="color:${c2 === "#C9A84C" ? "var(--ex-gold)" : c2}">${v}</div><div class="ex-kl">${l}</div>${sub?`<div class="ex-ks">${sub}</div>`:""}</div>`;
   const sevc={high:"#C62828",med:"#E65100",low:"#2E5FA3"};
   return (typeof execSLAPanel==="function"?execSLAPanel():"") + `
   <div class="card" style="background:linear-gradient(135deg,#101F3C,#1B3A6B);border:1px solid #C9A84C;color:#fff">

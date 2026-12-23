@@ -37,7 +37,7 @@ function renderWhatsApp(){
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px">
-      <button class="btn btn-primary" style="background:#25D366;border-color:#25D366" onclick="saveWaContact()">${waContactEditId?"Update":"Add Contact"}</button>
+      <button class="btn btn-primary" style="background:#25D366;border-color:#25D366;color:#0B3B1C" onclick="saveWaContact()">${waContactEditId?"Update":"Add Contact"}</button>
       ${waContactEditId?`<button class="btn btn-ghost" onclick="cancelWaContact()">Cancel</button>`:""}
     </div>
   </div>
@@ -820,7 +820,7 @@ function renderEmailTab(){
         <input type="email" value="${escapeHtml(emailContactForm.email||"")}" oninput="window.emailContactForm.email=this.value" placeholder="manager@ejaftech.iq"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px">
-      <button class="btn btn-primary" style="background:#25D366;border-color:#25D366" onclick="saveEmailContact()">${emailContactEditId?"Update":"Add Recipient"}</button>
+      <button class="btn btn-primary" style="background:#25D366;border-color:#25D366;color:#0B3B1C" onclick="saveEmailContact()">${emailContactEditId?"Update":"Add Recipient"}</button>
       ${emailContactEditId?`<button class="btn btn-ghost" onclick="cancelEmailContact()">Cancel</button>`:""}
     </div>
   </div>

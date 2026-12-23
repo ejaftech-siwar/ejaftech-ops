@@ -674,6 +674,7 @@ function dwEdDestroy(fromBack){
 window.addEventListener("popstate", () => {
   // the 3D view closing itself steps back over its own history entry
   if(window._dwSkipPop){ window._dwSkipPop = false; return; }
+  if(typeof dwLayPop === "function" && dwLayPop()) return;      // v341: a full-screen tool over the editor
   const E = _dwE; if(!E) return;
   if(document.getElementById("dw3d")){ if(typeof dw3dClose === "function") dw3dClose(true); return; }
   if(document.getElementById("dwSheet")){ dwSheetClose(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }

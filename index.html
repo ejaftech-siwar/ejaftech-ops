@@ -22,8 +22,11 @@
      jsPDF and jspdf-autotable were removed outright: ~400 KB fetched and
      executed on every launch for a global nothing in this app ever called. -->
 
-<script>try{var _t=localStorage.getItem('girek-theme');if(_t==='dark'||(_t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark')}catch(e){};try{var _p=localStorage.getItem('girek-palette');if(_p&&_p!=='light')document.documentElement.setAttribute('data-palette',_p)}catch(e){}</script>
-<script>try{if(localStorage.getItem('girek-sun')==='1')document.documentElement.setAttribute('data-sun','1');var _z=localStorage.getItem('girek-textsize');if(_z==='l'||_z==='xl')document.documentElement.setAttribute('data-ts',_z);}catch(e){}</script>
+<!-- v341: "Sun" — the look follows the sun. The same sums as sunAt() in 61-plus.js (the audit compares them), for the first paint. -->
+<script>window.__sunAlt=function(w,la,lo){var R=Math.PI/180,n=w/864e5-10957.5,g=(357.528+.9856003*n)*R,l=(280.46+.9856474*n+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,e=(23.439-4e-7*n)*R,a=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l)),d=Math.asin(Math.sin(e)*Math.sin(l)),H=((6.697375+.0657098242*n+(w/36e5%24+24)%24)*15+lo)*R-a,h=Math.asin(Math.sin(la*R)*Math.sin(d)+Math.cos(la*R)*Math.cos(d)*Math.cos(H))/R;return h>-1?h+1.02/Math.tan((h+10.3/(h+5.11))*R)/60:h};
+try{if(localStorage.getItem('girek-theme')==='sun'){var _q=null;try{_q=JSON.parse(localStorage.getItem('girek-sunpos')||'null')}catch(e){}var _h=__sunAlt(Date.now(),_q?+_q.lat:36.191,_q?+_q.lng:44.009),_f=_h>=8?'day':_h>=-4?'warm':'night';window.__sunLook=_f;document.documentElement.setAttribute('data-phase',_f)}}catch(e){}</script>
+<script>try{var _t=localStorage.getItem('girek-theme');if(_t==='sun'){if(window.__sunLook==='night')document.documentElement.setAttribute('data-theme','dark')}else if(_t==='dark'||(_t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark')}catch(e){};try{var _p=window.__sunLook==='warm'?'sand':localStorage.getItem('girek-palette');if(_p&&_p!=='light')document.documentElement.setAttribute('data-palette',_p)}catch(e){}</script>
+<script>try{if(window.__sunLook?window.__sunLook==='day':localStorage.getItem('girek-sun')==='1')document.documentElement.setAttribute('data-sun','1');var _z=localStorage.getItem('girek-textsize');if(_z==='l'||_z==='xl')document.documentElement.setAttribute('data-ts',_z);}catch(e){}</script>
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="app.css">
 <script src="pwa-manifest.js"></script>
@@ -65,6 +68,7 @@
 <script src="min/25-screen-reports.js"></script>
 <script src="min/26-evaluations.js"></script>
 <script src="min/27-drawings.js"></script>
+<script src="min/61-plus.js"></script>
 <!-- v312: Drawings (28–43) and the export generators (44) load on first use and in the
      background once the app is up — APP_PARTS in 01-core.js lists them. sw.js precaches them. -->
 </body>

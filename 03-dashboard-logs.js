@@ -787,7 +787,7 @@ function resolutionSectionHTML(){
           </label>
           ${imgs.length ? `<div class="rs-thumbs">
             ${imgs.map((img,idx)=>`<div class="rs-th">
-                <img src="${img.data}" alt="Resolution ${idx+1}">
+                <img src="${img.data}" alt="Resolution ${idx+1}" style="cursor:pointer" onclick="phOpenForm(${idx})">
                 <span class="rs-th-kb">${img.sizeKB || base64SizeKB(img.data)} KB</span>
                 ${isAdmin() ? `<button type="button" class="rs-th-x" onclick="removeResolutionImage(${idx})" title="Remove (Admin only)" aria-label="Remove photo ${idx+1}">\u00D7</button>` : ""}
               </div>`).join("")}
@@ -960,7 +960,7 @@ function dashProjectHealth(){
     <div style="display:grid;gap:8px;margin-top:8px">
       ${shown.map(c=>`<button class="dsh-proj" style="border-left-color:${RC[c.rag]}" onclick="dashOpenProject(${jsArg(c.nm)})">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(c.nm)}</span>
+          <span style="font-weight:700;font-size:13px;color:var(--text)">${typeof prjMark==="function"?prjMark(c.nm):""}${escapeHtml(c.nm)}</span>
           <span style="font-size:12px;font-weight:700;color:${RC[c.rag]}">${fmtHM(c.hrs)}</span>
         </div>
         ${c.pct!==null?`<div style="margin-top:6px">
@@ -1248,7 +1248,7 @@ const _sum=(rows,f,rg)=>{
       <div class="kpi-sub">${sub} ${_trendChip(cur,prev)}</div>
       ${_sparkline(series,accent)}
     </div>`;
-  let h = (typeof partialDataNotice==="function"?partialDataNotice():"") + hero + exportBar + (isEmployee()&&typeof dashMyDay==="function"?dashMyDay():"") + `<div class="kpi-grid">
+  let h = (typeof partialDataNotice==="function"?partialDataNotice():"") + (typeof placeCardHTML==="function"?placeCardHTML():"") + hero + exportBar + (isEmployee()&&typeof dashMyDay==="function"?dashMyDay():"") + `<div class="kpi-grid">
     ${_kpi(dataColor("hours"),"Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(state.daily),"duration",_R),'daily')}
     ${_kpi(dataColor("ot"),"Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(state.overtime),"hours",_R),'overtime')}
     ${_kpi(dataColor("travel"),"Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(state.travel),"days",_R),'travel')}
@@ -1302,7 +1302,7 @@ const _sum=(rows,f,rg)=>{
       const tot = s.reduce((acc,r)=>acc+(r.byDept[dept.name]||0), 0);
       const mx = Math.max(...s.map(r=>r.byDept[dept.name]||0), 0.01);
       h+=`<div class="dept-block" style="border:1px solid var(--line)">
-        <div class="dept-head" style="background:linear-gradient(135deg,${dept.color},${dept.color}DD)"><h3>${escapeHtml(dept.name)}</h3><span class="total">${fmtHM(tot)}</span></div>
+        <div class="dept-head" style="background:linear-gradient(135deg,${deptColor(dept.name)},${deptColor(dept.name)}DD)"><h3>${escapeHtml(dept.name)}</h3><span class="total">${fmtHM(tot)}</span></div>
         <div class="dept-body">
           ${s.map(r=>{
             const hrs = r.byDept[dept.name] || 0;
@@ -1312,7 +1312,7 @@ const _sum=(rows,f,rg)=>{
               <span class="name">${escapeHtml(r.emp)}</span>
               <span class="hrs">${fmtHM(hrs)}</span>
               <span class="pct">${pct.toFixed(1)}%</span>
-              <div class="bar-container"><div class="bar-fill" style="width:${bw}%;background:${dept.color}"></div></div></div>`;
+              <div class="bar-container"><div class="bar-fill" style="width:${bw}%;background:${deptColor(dept.name)}"></div></div></div>`;
           }).join("")}
         </div></div>`;
     });
@@ -1852,6 +1852,14 @@ function _dlApplyPrefill(f, pre){
     if(t && t.assignedTo) pre = {...pre, employee:t.assignedTo};
   }
   if(pre.employee && !isEmployee()) f.employee = pre.employee;
+  if(pre.place){                                   // v341: from the Dashboard's "You are at" card
+    const L = pre.place;
+    if(L.project && (state.projects||[]).some(p => (p.name||"").trim() === L.project)) _dlSetSingleProject(f, L.project);
+    if(L.area) setPlaces(f, "area", [L.area]);
+    if(L.site) setPlaces(f, "site", [L.site]);
+    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    return;
+  }
   if(pre.taskId && dlLinkApply(f, "t", pre.taskId)) return;
   if(pre.requestId && dlLinkApply(f, "r", pre.requestId)) return;
   // v325: from a device's page or its QR label — its project, area, site and serial.
@@ -2727,7 +2735,7 @@ function renderDailyLog(){
               ? `<div style="font-size:var(--f-2xs);color:var(--danger);margin-top:3px;line-height:1.45;max-width:150px;white-space:normal">↩ ${escapeHtml(r.approvalNote)}</div>` : "";
             return `<div style="margin-top:4px">${b}${note}</div>`; })()}</td>
           ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
-          <td>${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}${(r.requestId||r.taskId)?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${r.requestId?"a client request":"a task"}">\u{1F517} ${escapeHtml(_dlLinkLabel(r))}</div>`:''}</td>
+          <td>${typeof prjMark==="function"?prjMark(r.project):""}${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}${(r.requestId||r.taskId)?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${r.requestId?"a client request":"a task"}">\u{1F517} ${escapeHtml(_dlLinkLabel(r))}</div>`:''}</td>
           <td>${deptBadge(r.dept)}</td>
           <td>${r.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">📍 ${escapeHtml(r.location)}</span>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'} ${gpsBadgeHTML(r)}</td>
           <td><strong style="color:#2E7D32">${fmtHM(r.duration)}</strong>${
@@ -2906,8 +2914,10 @@ async function saveDailyMulti(gpsData){
   const f = dailyForm;
   const wasNew = !dailyEditId;
   const prevRow = dailyEditId ? (state.daily||[]).find(x=>x.id===dailyEditId) : null;
+  if(typeof phSplitForm === "function") await phSplitForm(f);   // v341: full photos go to their own place, the entry keeps small ones
   const saved = await _writeDailyPieces(f, gpsData, dailyEditId);
   if(!saved) return;
+  if(prevRow && typeof phAfterEdit === "function") phAfterEdit(prevRow, saved);
   // PM sync runs ONCE, on the piece that carries the final status.
   const lastPm = saved.filter(r => String(r.projectCode||"").trim().toLowerCase()==="preventive maintenance").pop();
   if(lastPm && typeof window.pmOnDailySaved==="function") window.pmOnDailySaved(lastPm, !!f.pmFinal, wasNew);
@@ -3131,6 +3141,7 @@ async function _saveDailyRun(){
   // path below is left exactly as it has always been.
   if(projectList(dailyForm).length > 1 || isOvernight(dailyForm) || dlCodeSplitOn(dailyForm)) return await saveDailyMulti(gpsData);
 
+  if(typeof phSplitForm === "function") await phSplitForm(dailyForm);   // v341: see saveDailyMulti
   // Auto-assign entry number for new entries only
   const entryNoToSave = dailyEditId ? undefined : getNextDailyEntryNo();
   const savedRecord = {
@@ -3167,6 +3178,7 @@ async function _saveDailyRun(){
     createdBy:state.profile.uid,
     ...gpsData,
   }))) return;   // v339: a refused write keeps the form (fbSave has said why)
+  if(_prevRow && typeof phAfterEdit === "function") phAfterEdit(_prevRow, [savedRecord]);
 
   // ── PM sync: a "Preventive Maintenance"-coded entry advances the Maintenance tab ──
   if(String(savedRecord.projectCode||"").trim().toLowerCase()==="preventive maintenance"
@@ -3254,6 +3266,7 @@ async function _saveDailyAndNextRun(){
   // split between project codes takes the same path (v324).
   if(isOvernight(dailyForm) || dlCodeSplitOn(dailyForm) || projectList(dailyForm).length > 1){
     if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
+    if(typeof phSplitForm === "function") await phSplitForm(dailyForm);   // v341: the next person's entry points to the same photos
     const saved = await _writeDailyPieces(dailyForm, {}, null);
     if(!saved) return;
     if(typeof dailyLinkSync === "function") dailyLinkSync(saved);
@@ -3271,6 +3284,7 @@ async function _saveDailyAndNextRun(){
   }
   // Save first
   if(dailyForm._wiStamp && dailyForm._wiStamp.length) await _dlStampThread(dailyForm.threadId, dailyForm._wiStamp);
+  if(typeof phSplitForm === "function") await phSplitForm(dailyForm);   // v341
   const entryNoNext = getNextDailyEntryNo();
   const recordForEmail = {
     ...dailyForm,
@@ -3278,13 +3292,20 @@ async function _saveDailyAndNextRun(){
     dept:projDept(dailyForm.project),
     entryNo: entryNoNext,
   };
-  ["_wiStamp","codeList","codeAlloc","_codeTyped"].forEach(k => delete recordForEmail[k]);   // v321
-  await fbSave("daily",{
+  ["_wiStamp","codeList","codeAlloc","_codeTyped","projBlocks"].forEach(k => delete recordForEmail[k]);   // v321
+  // v341: blank material lines and typed quantities, cleaned as Save does
+  recordForEmail.partsUsed = (Array.isArray(dailyForm.partsUsed) ? dailyForm.partsUsed : [])
+    .filter(l => String((l&&(l.name||l.code))||"").trim() && Number((l&&l.qty)||0) > 0)
+    .map(l => ({code:String(l.code||"").trim(), name:String(l.name||"").trim(), unit:String(l.unit||"").trim(), qty:Number(l.qty||0),
+                unitCost:(l.unitCost===""||l.unitCost==null) ? 0 : Number(l.unitCost||0)}));
+  // v341: a refused write keeps the form and the person's name on it, as Save
+  // does; it used to say "Saved" and clear the name all the same.
+  if(!(await fbSave("daily",{
     id:undefined,
     ..._withoutId(recordForEmail),
     approval: ((isAdmin()||isHR()) && !canApprove({employee: recordForEmail.employee})) ? APPR.APPROVED : APPR.SUBMITTED,
     createdBy:state.profile.uid,
-  });
+  }))) return;
   if(typeof dailyLinkSync === "function") dailyLinkSync([recordForEmail]);
   // Accumulate this entry for a SINGLE combined email (all employees on the task).
   // A debounce timer fires the email a few seconds after the last "Save & Add".
@@ -3436,8 +3457,9 @@ async function deleteResolutionImageFromRecord(recordId, imageIndex){
   const rec = state.daily.find(r => r.id === recordId);
   if(!rec) return toast("Record not found");
   const imgs = (rec.resolutionImages || []).slice();
-  imgs.splice(imageIndex, 1);
-  await fbSave("daily", { ...rec, id: recordId, resolutionImages: imgs });
+  const [cut] = imgs.splice(imageIndex, 1);
+  if(!(await fbSave("daily", { ...rec, id: recordId, resolutionImages: imgs }))) return;
+  if(cut && cut.pid && typeof phDrop === "function") phDrop([cut.pid], imgs.some(x => x && x.pid === cut.pid) ? [] : [recordId]);   // v341
   toast(`Image removed. Record now has ${imgs.length} image(s).`);
 }
 
@@ -3504,7 +3526,7 @@ function viewResolution(recordId){
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
               ${imgs.map((img,idx)=>`
                 <div style="border:2px solid #E0E6ED;border-radius:8px;overflow:hidden;background:#F7FAFC">
-                  <img src="${img.data}" style="width:100%;height:auto;display:block;cursor:pointer" onclick="window.open('${img.data}','_blank')" alt="Photo ${idx+1}">
+                  <img src="${img.data}" style="width:100%;height:auto;display:block;cursor:pointer" onclick="phOpenDaily(${jsArg(recordId)},${idx})" alt="Photo ${idx+1}">
                   <div style="padding:5px 8px;background:#1B3A6B;color:white;font-size:10px;font-weight:600;display:flex;justify-content:space-between;align-items:center">
                     <span>📷 ${idx+1} · ${img.sizeKB||base64SizeKB(img.data)} KB</span>
                     ${isAdmin() ? `<button onclick="uiConfirm('Delete this image from this record?').then(ok=>{if(ok)deleteResolutionImageFromRecord('${recordId}',${idx});this.closest('div[style*=position]').remove()})" style="background:#C53030;color:white;border:none;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:700" title="Admin: Delete">×</button>` : ''}
@@ -3545,8 +3567,10 @@ async function purgeResolutionImagesCustom(){
     proj ? `Project: ${proj}` : ""
   ].filter(Boolean).join("\n");
   if(!await uiConfirm(`Purge images from ${candidates.length} record(s)?\n${desc}\n\nText descriptions will be kept.\nThis cannot be undone.`)) return;
-  const r = await runBulk("purge-images", candidates, rec => bulkMust(fbSave("daily", { ...rec, id: rec.id, resolutionImages: [] })), "Cleaning");
+  const cleaned = [];   // v341: their full photos go too, unless another entry shows them
+  const r = await runBulk("purge-images", candidates, async rec => { await bulkMust(fbSave("daily", { ...rec, id: rec.id, resolutionImages: [] })); cleaned.push(rec); }, "Cleaning");
   if(!r) return;
+  if(typeof phDrop === "function") await phDrop([].concat(...cleaned.map(phPidsOf)), cleaned.map(x => x.id));
   toast(`✓ Cleaned ${r.done} record(s) — space freed` + (r.failed ? ` · ${r.failed} failed, try again` : ""));
 }
 window.purgeResolutionImagesCustom = purgeResolutionImagesCustom;
@@ -3557,7 +3581,7 @@ function editDaily(id){
       ...r,
       location:r.location||"",
       resolutionText:r.resolutionText||"",
-      resolutionImages:r.resolutionImages||[],
+      resolutionImages:(r.resolutionImages||[]).slice(),   // v341: a copy — removing a photo on the form changed the saved entry on screen before Save
       deviceSerial:r.deviceSerial||"",
     };
     dailyEditId=id;
@@ -4349,7 +4373,7 @@ window.exportTechPDF = async function(){
     <tbody>${rows.map(r=>`<tr>${colDefs.map(c=>`<td>${cellVal(r,c.key)}</td>`).join("")}</tr>`).join("")}</tbody></table>
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
-  await openReportPDF("TECHNICAL_REPORT", period, bodyHTML);
+  await openReportPDF("TECHNICAL_REPORT", period, bodyHTML, {ident:typeof prjOnly==="function"?prjOnly(rows):""});
   toast("PDF export ready!");
 };
 

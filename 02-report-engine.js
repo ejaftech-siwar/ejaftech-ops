@@ -422,7 +422,8 @@ function rptOverTimeBox(rows, field, what, color, from, to){
 }
 Object.assign(window, {rptBarsSVG, rptColsSVG, rptBuckets, rptChartBox, rptChartRow, rptProjectHoursBox, rptOverTimeBox});
 
-function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
+// v341: `ident` = the one project this report is about, whose colour and logo it carries
+function buildReportHTML(refNo, reportType, periodLabel, bodyHTML, ident){
   const now=new Date();
   const dt=now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
   const tm=now.toLocaleTimeString("en-US",{hour:"2-digit",minute:"2-digit"});
@@ -465,6 +466,13 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML){
 
     /* BODY */
     .rb{padding:18px 26px}
+    /* v341: the project's own identity, under the EJAF header */
+    .rpj{display:flex;align-items:center;gap:12px;margin:14px 26px 0;padding:8px 12px;border-left:6px solid #1B3A6B;background:#F7F9FC;border-radius:0 8px 8px 0;position:relative;z-index:1;
+        page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .rpjl{background:#fff;border:1px solid #E3E9F2;border-radius:6px;padding:4px;line-height:0}
+    .rpjl img{max-height:40px;max-width:150px;object-fit:contain}
+    .rpjt small{display:block;font-size:7.5pt;letter-spacing:1px;text-transform:uppercase;color:#6B7B8F}
+    .rpjt b{font-size:12.5pt;color:#1A1A2E}
     /* v282: later pages now keep a top and bottom margin, so a full-width
        drawing or photo is held to what one page can show \u2014 never sliced. */
     .rb img{max-height:236mm}
@@ -596,6 +604,7 @@ ${watermark}
   </div>
 </div>
 <div class="rd"></div>
+${ident && typeof prjReportBar==="function" ? prjReportBar(ident) : ""}
 <div class="rb">${bodyHTML}</div>
 <div class="rf">
   <div class="rfl">${brandFooterLeft()}</div>
@@ -705,8 +714,9 @@ async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
   }
   // v282: nothing empty prints — empty columns leave every format (PDF, Word, Excel).
   bodyHTML = reportPruneCols(bodyHTML);
-  const html=buildReportHTML(refNo,reportType,periodLabel,bodyHTML);
-  if(window._rptFormat==="word")  return downloadReportWord(refNo,reportType,html,periodLabel);
+  const ident = (meta && (meta.ident || meta.project)) ? String(meta.ident || meta.project).trim() : "";   // v341
+  const html=buildReportHTML(refNo,reportType,periodLabel,bodyHTML,ident);
+  if(window._rptFormat==="word")  return downloadReportWord(refNo,reportType,html,periodLabel,ident);
   if(window._rptFormat==="excel") return downloadReportExcel(refNo,reportType,bodyHTML,periodLabel);
   const win=window.open("","_blank");
   if(!win){alert("Please allow pop-ups to export PDF");return;}
@@ -1010,7 +1020,7 @@ function _wordifyBody(html){
   return root.innerHTML;
 }
 
-function downloadReportWord(refNo, reportType, html, periodLabel){
+function downloadReportWord(refNo, reportType, html, periodLabel, ident){
   try{
     const body = _wordifyBody((html.match(/<div class="rb">([\s\S]*)<\/div>\s*<div class="rf">/i)||[,""])[1] || html);
     const user = (state.profile && (state.profile.name||state.profile.employeeName)) || (state.user&&state.user.email) || "";
@@ -1033,7 +1043,10 @@ function downloadReportWord(refNo, reportType, html, periodLabel){
         </td>
       </tr>
       <tr><td colspan="3" style="background:${W_GOLD};font-size:0;line-height:0;height:3pt">&nbsp;</td></tr>
-    </table>`;
+    </table>${(() => { const I = ident && typeof prjIdent === "function" ? prjIdent(ident) : null; if(!I) return "";   // v341
+      return `<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:8pt"><tr>
+        <td width="6" style="background:${I.color}">&nbsp;</td>${I.logo ? `<td width="62" style="padding:4pt 6pt;vertical-align:middle"><img src="${I.logo}" height="40" alt=""/></td>` : ""}
+        <td style="padding:4pt 8pt;vertical-align:middle"><div style="font:7.5pt Calibri;color:${W_MUTE}">PROJECT</div><div style="font:bold 12pt Calibri;color:${W_INK}">${escapeHtml(I.name)}</div></td></tr></table>`; })()}`;
 
     const footer = `<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:20pt;border-top:1px solid ${W_LINE}">
       <tr>
@@ -1161,8 +1174,8 @@ async function exportDailyPDF(){
     const dh = rows.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
     const dc = rows.filter(r=>r.dept===d.name).length;
     if(!dh && !dc) return '';
-    return `<tr><td><span style="background:${d.color}22;color:${d.color};padding:2px 8px;border-radius:12px;font-weight:700;font-size:8.5pt">${escapeHtml(d.name)}</span></td>
-      <td style="color:${d.color};font-weight:700">${fmtHM(dh)}</td><td>${dc}</td></tr>`;
+    return `<tr><td><span style="background:${deptColor(d.name)}22;color:${deptColor(d.name)};padding:2px 8px;border-radius:12px;font-weight:700;font-size:8.5pt">${escapeHtml(d.name)}</span></td>
+      <td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(dh)}</td><td>${dc}</td></tr>`;
   }).filter(Boolean).join('');
 
   // Emp summary
@@ -1180,7 +1193,7 @@ async function exportDailyPDF(){
     <td style="font-size:8.5pt;color:#555;white-space:nowrap">${r.start&&r.end?`${r.start}–${r.end}`:'—'}</td>
     <td><strong style="color:#03308B">${escapeHtml(r.employee||'')}</strong></td>
     <td>${escapeHtml(r.project||'')}${(r.area||r.site)?`<br><span style="font-size:8pt;color:#1565C0">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</span>`:''}${(r.taskCategory||r.taskStatus||r.workType)?`<br><span style="font-size:8pt;color:#6A1B9A">${r.taskCategory?escapeHtml(r.taskCategory):''}${r.taskSubcategory?'›'+escapeHtml(r.taskSubcategory):''}${r.taskStatus?` · ${escapeHtml(r.taskStatus)}`:''}${r.workType?` · ${escapeHtml(r.workType)}`:''}</span>`:''}</td>
-    <td><span style="background:${(state.departments.find(d=>d.name===r.dept)||{color:'#888'}).color}22;color:${(state.departments.find(d=>d.name===r.dept)||{color:'#888'}).color};padding:2px 7px;border-radius:8px;font-size:8.5pt;font-weight:700">${escapeHtml(r.dept||'')}</span></td>
+    <td><span style="background:${deptColor(r.dept)}22;color:${deptColor(r.dept)};padding:2px 7px;border-radius:8px;font-size:8.5pt;font-weight:700">${escapeHtml(r.dept||'')}</span></td>
     <td>${r.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 7px;border-radius:8px;font-size:8.5pt">📍 ${escapeHtml(r.location)}</span>`:'—'}${r.gpsLat?` <a href="${gpsMapLink(r.gpsLat,r.gpsLng)}" style="font-size:8pt;color:#2E7D32;font-weight:700;text-decoration:none">🛰️ Map</a>`:r.gpsDenied?` <span style="font-size:8pt;color:#C62828">🚫 GPS</span>`:''}</td>
     <td style="color:#2E7D32;font-weight:700">${fmtHM(r.duration)}</td>
     <td style="font-size:8.5pt;color:#555;max-width:120px;word-break:break-word">${escapeHtml((r.resolutionText||'').slice(0,80))}${(r.resolutionText||'').length>80?'…':''}</td>
@@ -1212,7 +1225,7 @@ async function exportDailyPDF(){
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
   const activeFilters = [reportFilterLabel(), filterENo ? `Entry #${String(filterENo).padStart(3,'0')}` : ""].filter(Boolean).join(" · ");
-  await openReportPDF("DAILY_LOG", activeFilters ? `${period} · ${activeFilters}` : period, bodyHTML);
+  await openReportPDF("DAILY_LOG", activeFilters ? `${period} · ${activeFilters}` : period, bodyHTML, {ident:typeof prjOnly==="function"?prjOnly(rows):""});
   toast("Daily Log PDF ready!");
 }
 window.exportDailyPDF = exportDailyPDF;
@@ -1295,7 +1308,7 @@ async function exportDailyExcel(){
       const dc=rows.filter(r=>r.dept===d.name).length;
       if(!dh&&!dc) return;
       const row=4+i;
-      setC(ws2,`A${row}`,d.name,{font:{bold:true,sz:10,color:{rgb:d.color.replace('#','')}}}); 
+      setC(ws2,`A${row}`,d.name,{font:{bold:true,sz:10,color:{rgb:deptColor(d.name).replace('#','')}}}); 
       setC(ws2,`B${row}`,fmtHM(dh),{font:{sz:10,bold:true,color:{rgb:"2E7D32"}}});
       setC(ws2,`C${row}`,dc,{font:{sz:10}});
     });
@@ -1452,7 +1465,7 @@ async function exportPDF(){
   const deptHeaders=depts.map(d=>`<th>${escapeHtml(d.name.slice(0,10))}</th>`).join('');
   const summaryRows=s.map(r=>`<tr>
     <td><strong style="color:#03308B">${employeeBadge(r.emp)}</strong></td>
-    ${depts.map(d=>`<td style="color:${d.color};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join('')}
+    ${depts.map(d=>`<td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join('')}
     <td><strong>${fmtHM(r.total)}</strong></td>
     <td style="color:#E65100;font-weight:600">${fmtHM(r.ot)}</td>
     <td style="color:#2e7d32;font-weight:600">${r.tDays||0}</td>

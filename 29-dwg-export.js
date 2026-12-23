@@ -416,6 +416,7 @@ class DwDxfSheet {
   }
   circle(cx, cy, r){ if(this.st.stroke || this.st.fill) this.w.circ(cx, cy, r, this.layerNow()); }
   text(s, x, y, o){ const O = o || {}; const aci = dwNearestAci(O.color || "#000000"); this.w.text(s, x, y, (O.size || 2.5) * 0.72, O.rot || 0, O.al, O.va, this.w.layer("SHEET-TEXT-" + aci, aci)); }
+  get noImage(){ return true; }
   image(){}
   clip(){} unclip(){}
   end(){ return this.w.toString(); }
@@ -630,6 +631,12 @@ function dwFrame(P, d, G, o){
     P.text(dwFitText(v || "—", w - 2 * pad, 2.7 * f, true), x0 + pad, yy - hh + 2.2 * f, {size:2.7 * f, bold:true, color:DW_INK});
   };
   const rowH = 9.5 * f;
+  const pI = typeof prjIdent === "function" ? prjIdent(d.project) : null;                 // v341: the project's own logo and colour
+  if(pI && pI.logo && !P.noImage){                                                      // a DXF holds no pictures: no empty box there
+    const lh = 15 * f, k = Math.min((w - 2 * pad) / pI.w, (lh - 3 * f) / pI.h);
+    P.image({url:pI.logo, w:pI.w, h:pI.h}, x0 + (w - pI.w * k) / 2, y - lh + (lh - pI.h * k) / 2, pI.w * k, pI.h * k); y -= lh; _dwHL(P, x0, x1, y);
+  }
+  if(pI && pI.own){ P.style({stroke:null, fill:pI.color, lw:0}); P.path([[x0, y, x0 + 1.4 * f, y, x0 + 1.4 * f, y - rowH, x0, y - rowH]], true); }
   kv("PROJECT", d.project, y, rowH); y -= rowH; _dwHL(P, x0, x1, y);
   if(d.client){ kv("CLIENT", d.client, y, rowH); y -= rowH; _dwHL(P, x0, x1, y); }
   const loc = [d.area, d.site, d.lvl ? "Level " + d.lvl : ""].filter(Boolean).join(" · ");

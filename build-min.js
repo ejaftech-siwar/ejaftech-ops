@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 /* ═══════════════════════════════════════════════════════════
-   GIRÊK MINIFIED BUILD  (v284)
+   GIRÊK MINIFIED BUILD  (v284, light update v341)
    Run from inside the package folder:   node build-min.js
    Needs terser once:                    npm i --no-save terser@5
 
-   The 25 modules are written to be read: long comments explain why each
+   v341: a module whose source did not change since its min file was made keeps
+   that file, byte for byte (its banner names the build that made it), so the
+   phones do not download it again. Then the fingerprint and size of every file
+   the app keeps offline are written into sw.js (FILES): run this script LAST,
+   after any change to index.html, the styles, sdk/, fonts/ or icons/ too.
+   node build-min.js --all  makes every min file again (after a change here).
+
+   The modules are written to be read: long comments explain why each
    decision was made. That text is for the people who maintain the app, not
    for the phones that run it, so index.html loads min/NN-name.js — the same
    code with comments and spacing removed and local names shortened.
@@ -33,9 +40,10 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","61-plus.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 
 const srcHash = (src) => crypto.createHash("sha256").update(src, "utf8").digest("hex").slice(0, 16);
+const ALL = process.argv.includes("--all");
 const VERSION = (/const APP_BUILD = "(v\d+)"/.exec(fs.readFileSync("12-exports.js", "utf8")) || [])[1] || "v?";
 
 (async () => {
@@ -45,9 +53,16 @@ const VERSION = (/const APP_BUILD = "(v\d+)"/.exec(fs.readFileSync("12-exports.j
   fs.readdirSync("min").filter(f => f.endsWith(".js") && !MODULES.includes(f))
     .forEach(f => { fs.unlinkSync(path.join("min", f)); console.log(`  removed stale min/${f}`); });
 
-  let inBytes = 0, outBytes = 0;
+  let inBytes = 0, outBytes = 0, made = 0, kept = 0;
   for (const f of MODULES) {
-    const src = fs.readFileSync(f, "utf8");
+    const src = fs.readFileSync(f, "utf8"), twin = path.join("min", f);
+    if (!ALL && fs.existsSync(twin)) {
+      const now = fs.readFileSync(twin, "utf8"), b = /^\/\*! Gir\u00eak v\d+ \u00b7 (\S+) \u00b7 src sha256:([0-9a-f]{16}) /.exec(now);
+      if (b && b[1] === f && b[2] === srcHash(src) && now.length > src.length / 20) {
+        kept++; inBytes += Buffer.byteLength(src, "utf8"); outBytes += Buffer.byteLength(now, "utf8"); continue;
+      }
+    }
+    made++;
     const r = await terser.minify({ [f]: src }, {
       ecma: 2020,
       module: false,
@@ -65,5 +80,17 @@ const VERSION = (/const APP_BUILD = "(v\d+)"/.exec(fs.readFileSync("12-exports.j
     inBytes += Buffer.byteLength(src, "utf8"); outBytes += Buffer.byteLength(out, "utf8");
     console.log(`  ${f.padEnd(24)} ${(Buffer.byteLength(src) / 1024).toFixed(0).padStart(5)} KB → ${(Buffer.byteLength(out) / 1024).toFixed(0).padStart(5)} KB`);
   }
+  // ── sw.js: the fingerprints of the files the app keeps offline (v341) ──
+  let sw = fs.readFileSync("sw.js", "utf8");
+  const shell = (sw.match(/const SHELL = \[[\s\S]*?\n\];/) || [""])[0];
+  const own = [...shell.matchAll(/'\.\/([^']+)'/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i);
+  const gone = own.filter(f => !fs.existsSync(f));
+  if (gone.length) throw new Error("sw.js lists files that are not here: " + gone.join(", "));
+  const rows = own.map(f => { const b = fs.readFileSync(f); return `  "${f}":["${crypto.createHash("sha256").update(b).digest("hex").slice(0, 32)}",${b.length}]`; });
+  const next = sw.replace(/\/\*files\*\/[\s\S]*?\/\*end files\*\//, () => `/*files*/{\n${rows.join(",\n")}\n}/*end files*/`);
+  if (!/\/\*files\*\//.test(next)) throw new Error("the FILES block is missing in sw.js");
+  if (next !== sw) fs.writeFileSync("sw.js", next, "utf8");
+  console.log(`\n  sw.js: ${own.length} fingerprints ${next !== sw ? "written" : "already right"}`);
+  console.log(`  ${made} module(s) made, ${kept} unchanged`);
   console.log(`\n  ${MODULES.length} modules: ${(inBytes / 1024).toFixed(0)} KB → ${(outBytes / 1024).toFixed(0)} KB (${Math.round(100 - outBytes * 100 / inBytes)}% smaller)`);
 })().catch(e => { console.error("BUILD FAILED:", e && e.message || e); process.exit(1); });

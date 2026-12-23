@@ -244,7 +244,7 @@ function renderClientPortal(){
         ${p.status?`<span style="float:right;background:${statusBg(p.status)};color:${statusColor(p.status)};border:1px solid currentColor;padding:2px 10px;border-radius:12px;font-size:10px;font-weight:700">${escapeHtml(p.status)}</span>`:""}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
           <div style="font-weight:700;color:#03308B;font-size:14px">${escapeHtml(p.name)}</div>
-          <div style="font-size:12px;color:var(--muted)">${fmtHM(p.hrs)}${p.est?` / ${p.est}h est.`:""} · ${p.count} entries</div>
+          <div style="font-size:12px;color:var(--muted);margin-left:auto;padding:0 8px">${fmtHM(p.hrs)}${p.est?` / ${p.est}h est.`:""} · ${p.count} entries</div>
         </div>
         ${p.pct!==null?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px">
           <div style="flex:1;height:7px;background:#E2E8F0;border-radius:4px;overflow:hidden">
@@ -299,7 +299,7 @@ function renderClientPortal(){
         <td style="max-width:280px">
           ${r.resolutionText?`<div style="font-size:12px;color:#444;line-height:1.5">${escapeHtml(r.resolutionText)}</div>`:'<span style="color:#bbb">—</span>'}
           ${(r.resolutionImages||[]).length?`<div style="display:flex;gap:4px;margin-top:5px;flex-wrap:wrap">
-            ${r.resolutionImages.map((img,i)=>{const src=img.data||img;return `<img src="${src}" onclick="window.open(this.src,'_blank')" style="width:44px;height:44px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #ddd">`;}).join("")}
+            ${r.resolutionImages.map((img,i)=>{const src=img.data||img;return `<img src="${src}" alt="Photo ${i+1}" onclick="phOpenDaily(${jsArg(r.id)},${i})" style="width:44px;height:44px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #ddd">`;}).join("")}
           </div>`:""}
         </td>
       </tr>`).join("")}</tbody>
@@ -499,7 +499,7 @@ window.exportClientPDF = async function(){
     <tbody>${requests.map(r=>`<tr><td>${fmtDate((r.createdAt||"").slice(0,10))}</td><td>${escapeHtml(r.title||"")}</td><td>${escapeHtml(r.project||"")}</td><td>${escapeHtml(prettyStatus(r.status))}</td></tr>`).join("")}</tbody></table>`;
   }
   body+=`<script>setTimeout(()=>window.print(),500)<\/script>`;
-  await openReportPDF("CLIENT_REPORT", getPeriod(), body);
+  await openReportPDF("CLIENT_REPORT", getPeriod(), body, {ident:myProjects.length===1?String(myProjects[0].name||myProjects[0]||""):""});
   toast("PDF report ready!");
 };
 window.exportClientExcel = async function(){

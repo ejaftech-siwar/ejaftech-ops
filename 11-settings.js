@@ -215,7 +215,7 @@ function renderDateTime(){
         <div style="display:grid;gap:6px">
           ${list.map(([v,l])=>`<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid ${tz===v?'#C9A84C':'var(--line)'};border-radius:8px;cursor:pointer;background:${tz===v?'#FFF8E1':'transparent'}">
             <input type="radio" name="dtTz" value="${v}" ${tz===v?"checked":""} onchange="saveAppTZ(this.value)" style="width:16px;height:16px;accent-color:#C9A84C;flex:0 0 auto">
-            <span style="font-size:13px;font-weight:${tz===v?'800':'500'};color:${tz===v?'#7A5A00':'var(--text)'}">${l}</span>
+            <span style="font-size:13px;font-weight:${tz===v?'800':'500'};color:${tz===v?'var(--ink-brand)':'var(--text)'}">${l}</span>
           </label>`).join("")}
         </div>
       </div>`).join("")}
@@ -259,7 +259,7 @@ function renderProfile(){
   const p = state.profile || {};
   const u = state.user || {};
   const role = (p.role || 'employee').toUpperCase();
-  const roleColor = role === 'ADMIN' ? '#C9A84C' : role === 'HR' ? '#2E5FA3' : '#2E7D32';
+  const roleColor = role === 'ADMIN' ? '#7A5D12' : role === 'HR' ? '#2E5FA3' : '#2E7D32';
 
   // Last sign-in info
   const lastSignIn = u.metadata?.lastSignInTime ? new Date(u.metadata.lastSignInTime).toLocaleString('en-GB') : 'Unknown';
@@ -281,7 +281,7 @@ function renderProfile(){
         <h2 style="font-family:'DM Serif Display',serif;font-size:22px;color:white;margin:0;line-height:1.2">${escapeHtml(p.name || 'User')}</h2>
         <div style="font-size:12px;color:#B8CFE8;margin-top:4px">${escapeHtml(p.email || '')}</div>
         <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <span style="background:${roleColor};color:#1B3A6B;font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700;letter-spacing:0.5px">${role}</span>
+          <span class="role-b" style="--rc:${roleColor}">${role}</span>
           ${p.photoData
             ? `<button onclick="removeProfilePhoto()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:inherit">Remove photo</button>`
             : `<button onclick="document.getElementById('profilePhotoInput').click()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:inherit">📷 Add photo</button>`}
@@ -309,7 +309,7 @@ function renderProfile(){
       </div>` : ''}
       <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Role</span>
-        <span style="background:${roleColor}22;color:${roleColor};font-size:11px;padding:3px 10px;border-radius:12px;font-weight:700">${role}</span>
+        <span class="role-b" style="--rc:${roleColor}">${role}</span>
       </div>
       <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Last Sign In</span>
@@ -513,8 +513,9 @@ function renderEntryManage(){
     </div>
   </div>
 
+  ${typeof phStorageHTML==="function"?phStorageHTML():""}
   <div class="card" style="border-left:4px solid #C9A84C;background:#FEF3C7">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;color:#7F6000">
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
       <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🧹</span>
       Storage Cleanup
     </div>
@@ -1064,7 +1065,10 @@ function renderRecycleBin(){
 window.restoreTrash=async function(id){
   const t=(state.trash||[]).find(x=>x.id===id); if(!t)return;
   const {db,doc,setDoc}=window.__fb;
-  await setDoc(doc(db,t.origCol,t.origId), t.data);
+  // v341: with no connection setDoc never answers, so the bin copy stayed and
+  // nothing was said; and a refused restore must keep the bin copy.
+  try{ await _ackWrite(setDoc(doc(db,t.origCol,t.origId), t.data)); }
+  catch(e){ return toast("⚠ Could not restore: "+((e&&e.message)||e)); }
   await fbDelete("trash", id);
   toast(`♻ Restored to ${t.origCol} ✓`);
   render();
@@ -1100,19 +1104,7 @@ window.saveBackupInterval=async function(v){
   await fbSave("settings",{id:"backup",intervalDays:Number(v)||7,lastBackupAt:b.lastBackupAt||""});
   saveToast("Backup interval saved ✓");
 };
-window.runFullBackup=async function(){
-  try{
-    const cols=["daily","overtime","travel","leaves","projects","devices","clients","clientRequests","tasks","pmSchedules","nametagEmployees","locations","branches","departments","workCategories","workTasks","techWorkTypes","techStatuses","techCategories","requestStatuses","projectStatuses","clientPermissions","deviceEditSuggestions","incidents","systemTypes","systemChecks","publicShares","waContacts","emailContacts","settingsDocs","notifications","users","drawings","drawingMarks"];
-    const payload={app:"Girêk — EJAF Technology",exportedAt:new Date().toISOString(),by:(state.profile&&(state.profile.name||state.profile.email))||"",collections:{}};
-    let total=0;
-    cols.forEach(k=>{ const v=state[k]; if(Array.isArray(v)){ payload.collections[k]=v; total+=v.length; } });
-    const blob=new Blob([JSON.stringify(payload,null,1)],{type:"application/json"});
-    const a=document.createElement("a");
-    a.href=URL.createObjectURL(blob);
-    a.download=`girek-backup-${today()}.json`;
-    document.body.appendChild(a); a.click(); a.remove();
-    await fbSave("settings",{id:"backup",intervalDays:_backupCfg().intervalDays,lastBackupAt:new Date().toISOString()});
-    toast(`🗄️ Backup downloaded — ${total} records ✓`);
-    render();
-  }catch(e){ toast("⚠ Backup failed: "+e.message); }
-};
+// v341: one backup for both buttons. This one used to write its own hand-made
+// list (invoices, quotes, expenses, risks, vehicles, QHSE and more were missing)
+// in a form that Restore refused as "Invalid backup file".
+window.runFullBackup=async function(){ if(await exportBackup()) render(); };

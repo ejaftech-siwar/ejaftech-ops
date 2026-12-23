@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","61-plus.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -174,13 +174,15 @@ head("4b. MINIFIED BUILD");
       const m = read(path.join("min", f));
       const b = /^\/\*! Gir\u00eak (v\d+|v\?) \u00b7 (\S+) \u00b7 src sha256:([0-9a-f]{16}) /.exec(m);
       if(!b || b[2] !== f || b[3] !== h(read(f))) stale.push(f);
-      if(b && VERSION && b[1] !== VERSION) wrongVer.push(`${f} (${b[1]})`);
+      // v341: a module that did not change keeps the file the older build made,
+      // so phones do not download it again. Never a build newer than this one.
+      if(b && VERSION && !(parseInt(b[1].slice(1), 10) <= parseInt(VERSION.slice(1), 10))) wrongVer.push(`${f} (${b[1]})`);
       try { execFileSync(process.execPath, ["--check", path.join("min", f)], { stdio: "pipe" }); }
       catch(e){ broken.push(f); }
     });
     check(!stale.length, "every min/ file was built from the current readable module",
           `${stale.length} min/ file(s) are STALE — run "node build-min.js"`, stale.join(", "));
-    check(!wrongVer.length, `min/ banners say ${VERSION}`, "min/ was built under another version — rebuild", wrongVer.join(", "));
+    check(!wrongVer.length, `min/ banners say ${VERSION} or the older build whose file did not change`, "min/ holds a file of a newer build — rebuild", wrongVer.join(", "));
     check(!broken.length, "every min/ file parses", `${broken.length} min/ file(s) have SYNTAX ERRORS`, broken.join(", "));
     const extra = exists("min") ? fs.readdirSync("min").filter(f => !MODULES.includes(f)) : [];
     check(!extra.length, "min/ holds nothing else", "min/ holds files no page loads", extra.join(", "));
@@ -961,7 +963,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // length / loss / voltage drop / cable type, FTTH with the PON budget, the
     // fibre core schedule, FM-200 / Novec 1230 rooms and the mantrap.
     const cb13 = read("45-dwg-cabling.js"), gs13 = read("46-dwg-fm200.js"), ed13 = read("28-dwg-editor.js"), ex13 = read("29-dwg-export.js"), rk13 = read("41-dwg-racks-elv.js"), core13 = read("01-core.js"), sw13 = read("sw.js"), idx13 = read("index.html");
-    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
+    check(LAZY.includes("45-dwg-cabling.js") && LAZY.includes("46-dwg-fm200.js") && /last:"_dw(Gs|Rt|Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools|Replay)Ready"/.test(core13) && /function _dwGsReady\(/.test(gs13)
           && sw13.includes("'./min/45-dwg-cabling.js'") && sw13.includes("'./min/46-dwg-fm200.js'") && !idx13.includes("min/45-") && !idx13.includes("min/46-"),
           "the cabling and gas files load with Drawings and are kept offline (v313)", "45 / 46 are not registered with Drawings");
     check(/function dwCbTypesFor\(/.test(cb13) && /function dwCbHintSel\(/.test(cb13) && /dwCbOnStart\(s && E\.d\.items/.test(ed13) && /dwCbTypeSel\(c\)/.test(ed13) && /dwCbCableHTML\(c\)/.test(ed13) && /dwCbOnSet\(String\(f\), obj, val\)/.test(ed13),
@@ -983,7 +985,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     // v314: red discharge pipes, one gas cylinder, cable types on labels,
     // ELV conduits by material, manholes, 3D models, a colour per system.
     const rt14 = read("47-dwg-routes.js"), th14 = read("32-dwg-threed.js"), cb14 = read("45-dwg-cabling.js"), gs14 = read("46-dwg-fm200.js"), mep14 = read("33-dwg-mep.js"), dw14 = read("27-drawings.js"), core14 = read("01-core.js"), sw14 = read("sw.js"), idx14 = read("index.html");
-    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
+    check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools|Replay)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
           "the routes file loads with Drawings and is kept offline (v314)", "47 is not registered with Drawings");
     check(/\[100, 114\.3\]/.test(gs14) && /"#D32F2F"/.test(gs14) && /Discharge pipe \(red\)/.test(rt14) && /function dwRtPipe\(/.test(rt14) && /DW_KINDS\.dc_fm200\.hide = ?1/.test(rt14) && /!DW_KINDS\[k\]\.hide/.test(read("28-dwg-editor.js")),
           "red discharge pipes are drawn from the cylinder and there is one gas cylinder in the palette (v314)", "the discharge pipe or the single cylinder is missing");
@@ -999,7 +1001,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
   {
     // v316: gas pipe fittings, connection accessories, nozzles joined to the pipe.
     const gp16 = read("50-dwg-gaspipe.js"), rt16 = read("47-dwg-routes.js"), core16 = read("01-core.js"), sw16 = read("sw.js"), idx16 = read("index.html");
-    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
+    check(LAZY.includes("50-dwg-gaspipe.js") && /last:"_dw(Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools|Replay)Ready"/.test(core16) && /function _dwGpReady\(/.test(gp16) && sw16.includes("'./min/50-dwg-gaspipe.js'") && !idx16.includes("min/50-") &&
           LAZY.indexOf("50-dwg-gaspipe.js") > LAZY.indexOf("47-dwg-routes.js"),
           "the gas pipe file loads with Drawings, after the routes file, and is kept offline (v316)", "50 is not registered with Drawings");
     check(/function dwGpNet\(/.test(gp16) && /dwGsAcc = function/.test(gp16) && /gprt\|/.test(gp16) && /gprd\|/.test(gp16) && /gpcap\|/.test(gp16) && /case "gpfl"/.test(gp16) && /case "gp45"/.test(gp16) && /case "gptn"/.test(gp16) && /case "gpun"/.test(gp16) && /ASME B16\.11/.test(gp16),
@@ -1186,7 +1188,7 @@ head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
   check(/function sbReveal\(/.test(core) && /function _sbAfterRender\(/.test(core) && /_sbAfterRender\(\)/.test(core) && /kb-up #bottomNav/.test(css)
         && (logs.match(/sbPinBtn\(\)/g) || []).length >= 3 && !/form-savebar[^`]*sbPinBtn/.test(logs),
         "the save bar keeps the field being filled in view, and its pin sits in the form's header (v326)", "a v326 save-bar part is missing");
-  check(/"53-dwg-halls\.js","54-dwg-solar\.js"[,\]]/.test(core) && /last:"_dw(Solar|Env|Site|Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("./min/53-dwg-halls.js") && sw.includes("./min/54-dwg-solar.js"),
+  check(/"53-dwg-halls\.js","54-dwg-solar\.js"[,\]]/.test(core) && /last:"_dw(Solar|Env|Site|Design|Rack3d|Tools|Replay)Ready"/.test(core) && sw.includes("./min/53-dwg-halls.js") && sw.includes("./min/54-dwg-solar.js"),
         "the halls and solar modules load with Drawings and are kept offline (v326)", "53 or 54 is not registered");
   if(ctx && vm.runInContext("typeof dwhRoof", ctx) === "function" && vm.runInContext("typeof dwPvLay", ctx) === "function"){
     try {
@@ -1223,7 +1225,7 @@ head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
 head("10n. DRIVE-THRU · ENVIRONMENT MONITORING (v327)");
 {
   const core = read("01-core.js"), sw = read("sw.js"), dt = read("55-dwg-drivethru.js"), env = read("56-dwg-envmon.js"), calc = read("52-dwg-calc.js");
-  check(/"54-dwg-solar\.js","55-dwg-drivethru\.js","56-dwg-envmon\.js"[,\]]/.test(core) && /last:"_dw(Env|Site|Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("./min/55-dwg-drivethru.js") && sw.includes("./min/56-dwg-envmon.js")
+  check(/"54-dwg-solar\.js","55-dwg-drivethru\.js","56-dwg-envmon\.js"[,\]]/.test(core) && /last:"_dw(Env|Site|Design|Rack3d|Tools|Replay)Ready"/.test(core) && sw.includes("./min/55-dwg-drivethru.js") && sw.includes("./min/56-dwg-envmon.js")
         && /function _dwDtReady\(/.test(dt) && /function _dwEnvReady\(/.test(env),
         "the drive-thru and environment monitoring files load with Drawings, last, and are kept offline (v327)", "55 or 56 is not registered");
   check([dt, env].every(t => t.includes("_dwEsc(") && t.includes("jsArg(") && !/firebase|fbSave\(/.test(t)) && /dwDtCalcBody\(S\.dt/.test(calc) && /\["dt", "Drive-thru"\]/.test(calc),
@@ -1332,7 +1334,7 @@ head("10o. WALL FINISHES · ROOFS · ON-ROOF DEVICES (v328)");
 head("10p. OPEN SITES · CAR PARKS · CARPORTS (v329)");
 {
   const core = read("01-core.js"), sw = read("sw.js"), site = read("57-dwg-site.js"), ed = read("28-dwg-editor.js"), ex = read("29-dwg-export.js"), th = read("32-dwg-threed.js");
-  check(/"56-dwg-envmon\.js","57-dwg-site\.js"(,"58-dwg-design\.js")?(,"59-dwg-rack3d\.js")?(,"60-dwg-tools\.js")?\]/.test(core) && /last:"_dw(Site|Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("./min/57-dwg-site.js") && /function _dwSiteReady\(/.test(site),
+  check(/"56-dwg-envmon\.js","57-dwg-site\.js"(,"58-dwg-design\.js")?(,"59-dwg-rack3d\.js")?(,"60-dwg-tools\.js")?[,\]]/.test(core) && /last:"_dw(Site|Design|Rack3d|Tools|Replay)Ready"/.test(core) && sw.includes("./min/57-dwg-site.js") && /function _dwSiteReady\(/.test(site),
         "the site, car park and carport file loads with Drawings, last, and is kept offline (v329)", "57 is not registered");
   check(site.includes("_dwEsc(") && site.includes("jsArg(") && !/firebase|fbSave\(/.test(site) && /id="dwUnder"/.test(ed) && /filter\(under\)\.forEach\(paintItem\)/.test(ex) && /dwItemReach\(it, u, add\)/.test(th) && /a camera On the roof stands on a short mast/.test(th),
         "ground areas draw under walls, cables and devices on screen and in the PDF; big items count whole in the 3D view; the new file saves only inside the drawing (v329)", "a v329 wiring is missing");
@@ -1491,8 +1493,8 @@ head("10t. UPDATE NOW ALWAYS SHOWS (v333)");
         "the page follows a worker already installing, looks again every 15 minutes, on return, focus and reconnect, and Later lasts 2 hours (v333)", "a v333 update-bar change is missing");
   check(/#updBar\{[^}]*z-index:198/.test(css) && /body\.dw-lock #updBar/.test(css),
         "the update bar sits above the Drawings editor, its 3D view and dialogs (v333)", "the update bar can be hidden under the Drawings editor");
-  check(/'b=' \+ CACHE/.test(sw) && /throw new Error\('server still sends the previous build'\)/.test(sw) && /await caches\.delete\(CACHE\)/.test(sw),
-        "a new worker fetches its files past the edge cache and refuses to install an older build's files (v333)", "the v333 install check is missing");
+  check(/\?b=' \+ CACHE \+ '-'/.test(sw) && /cache:'reload'/.test(sw) && /throw new Error\('server still sends the previous build'\)/.test(sw) && /const FILES = \/\*files\*\/\{/.test(sw),
+        "a new worker fetches its files past the edge cache and refuses to install an older build's files (v333, by fingerprint since v341)", "the v333 install check is missing");
   // Behaviour, with fake service-worker objects. The fakes run on timers, so
   // they run in a child process and report back (the audit itself stays plain
   // synchronous CommonJS).
@@ -1502,17 +1504,13 @@ head("10t. UPDATE NOW ALWAYS SHOWS (v333)");
     if(v.err) throw new Error(v.err);
     check(v.r.length === 6 && v.r.every(Boolean), "the bar shows for a waiting build, a build installing before the page listened, one found by the 15-minute look, after an old Later; no reload unasked; the same build is applied quietly (v333)",
           "the update bar still misses a case", JSON.stringify(v.r));
-    check(v.good && !v.old && v.oldKept === false && v.bust,
-          "the new worker installs fresh files of its own build and refuses a server still on the previous build (v333)",
-          "the worker can still install an older build's files", JSON.stringify(v));
   } catch(e){ bad("the v333 update checks could not run", e.message); }
 }
 // Runs in a child process (see 10t). Self-contained: it reads the two files itself.
 async function __v333UpdSim(){
   const fs = require("fs"), vm = require("vm");
   try {
-    const ex = fs.readFileSync("12-exports.js", "utf8"), swSrc = fs.readFileSync("sw.js", "utf8");
-    const V = (/const CACHE = 'ejaftech-(v\d+)'/.exec(swSrc) || [])[1] || "v0";
+    const ex = fs.readFileSync("12-exports.js", "utf8");
     const a = ex.indexOf("if('serviceWorker' in navigator){");
     const b = ex.indexOf("// ═══", ex.indexOf("navigator.serviceWorker.register(URL.createObjectURL(blob))"));
     if(a < 0 || b < a) throw new Error("update block not found in 12-exports.js");
@@ -1560,17 +1558,7 @@ async function __v333UpdSim(){
     t = await sim({ controller: "ejaftech-v1", page: "v1" }); t.sw.controller = t.W("ejaftech-v2", "activated"); t.swl.fire("controllerchange"); await sleep(60);
     r.push(t.env.reloads === 0 && !!t.env.bar());
     t = await sim({ controller: "ejaftech-v2", waiting: "ejaftech-v2", page: "v2" }); await sleep(40); r.push(!t.env.bar() && t.env.reloads === 0);
-    const run = async (txt) => { const st = {}, h = {}, got = [];
-      const c = { self: { addEventListener: (k, f) => { (h[k] = h[k] || []).push(f); }, skipWaiting: async () => {}, clients: { matchAll: async () => [1] }, location: { origin: "https://a" } },
-        caches: { open: async (n) => ({ put: async (k, v) => { (st[n] = st[n] || {})[k] = v; }, match: async (k) => (st[n] || {})[k] }), delete: async (n) => { delete st[n]; return true; } },
-        fetch: async (u) => { got.push(u); return { ok: true, type: "basic", clone(){ return this; }, text: async () => (/12-exports/.test(u) ? txt : "") }; },
-        Response: function(){}, console, Promise, Date };
-      vm.createContext(c); vm.runInContext(swSrc, c); const ws = []; h.install.forEach(f => f({ waitUntil: (p) => ws.push(p) }));
-      const res = await Promise.allSettled(ws); return { ok: res.every(x => x.status === "fulfilled"), st, got }; };
-    const P = "v" + (parseInt(V.slice(1), 10) - 1);
-    const good = await run('const APP_BUILD="' + V + '";'), old = await run('const APP_BUILD="' + P + '";');
-    console.log(JSON.stringify({ r, good: good.ok, old: old.ok, oldKept: !!old.st["ejaftech-" + V],
-      bust: good.got.filter(u => !/^http/.test(u)).every(u => u.includes("b=ejaftech-" + V)) }));
+    console.log(JSON.stringify({ r }));
   } catch(e){ console.log(JSON.stringify({ err: String(e && e.message || e) })); }
 }
 
@@ -2115,7 +2103,7 @@ head("10za. v339 · DORI AT THE TARGET, CABLE ALLOWANCES, PUSH, BROWSER CHECK");
 {
   const core = read("01-core.js"), sw = read("sw.js"), dg = read("58-dwg-design.js"), ex = read("29-dwg-export.js"), ed = read("28-dwg-editor.js"),
         tk = read("09-tasks-requests.js"), ins = read("07-instructions.js"), dl = read("03-dashboard-logs.js"), db = read("06-database.js"), dw = read("27-drawings.js");
-  check(/"57-dwg-site\.js","58-dwg-design\.js"(,"59-dwg-rack3d\.js")?(,"60-dwg-tools\.js")?\]/.test(core) && /last:"_dw(Design|Rack3d|Tools)Ready"/.test(core) && sw.includes("'./min/58-dwg-design.js'") && /function _dwDesignReady\(/.test(dg) && !read("index.html").includes("min/58-"),
+  check(/"57-dwg-site\.js","58-dwg-design\.js"(,"59-dwg-rack3d\.js")?(,"60-dwg-tools\.js")?[,\]]/.test(core) && /last:"_dw(Design|Rack3d|Tools|Replay)Ready"/.test(core) && sw.includes("'./min/58-dwg-design.js'") && /function _dwDesignReady\(/.test(dg) && !read("index.html").includes("min/58-"),
         "the design-check file loads with Drawings and is kept offline", "58 is not registered with Drawings");
   check(/function dwDoriCheck\(/.test(dg) && /DW_MEP_SHEETS\.dori/.test(dg) && /sheet\("DORI check"/.test(ex) && /dwCamHTML = function/.test(dg) && /dwCovPrims = function/.test(dg),
         "DORI check at each camera's target: panel, mark on the plan, PDF sheet and Excel", "a part of the DORI check is missing");
@@ -2196,10 +2184,10 @@ head("10zb. v340 · RACK IN 3D, DRAWING SET, MATERIAL REQUESTS, SITES MAP");
 {
   const core = read("01-core.js"), sw = read("sw.js"), r3 = read("59-dwg-rack3d.js"), tl = read("60-dwg-tools.js"), md = read("34-dwg-models.js"),
         pv = read("54-dwg-solar.js"), tk = read("09-tasks-requests.js"), dw = read("27-drawings.js"), db = read("06-database.js"), as = read("05-assets.js");
-  check(/"58-dwg-design\.js","59-dwg-rack3d\.js","60-dwg-tools\.js"\]/.test(core) && /last:"_dwToolsReady"/.test(core) && /entry:\["dwOpen","dwRegOpen","mrOpen","sitesMapOpen"\]/.test(core)
+  check(/"58-dwg-design\.js","59-dwg-rack3d\.js","60-dwg-tools\.js"[,\]]/.test(core) && /last:"_dw(Tools|Replay)Ready"/.test(core) && /entry:\["dwOpen","dwRegOpen","mrOpen","sitesMapOpen"\]/.test(core)
         && sw.includes("'./min/59-dwg-rack3d.js'") && sw.includes("'./min/60-dwg-tools.js'") && /function _dwRack3dReady\(/.test(r3) && /function _dwToolsReady\(/.test(tl)
         && !read("index.html").includes("min/59-") && !read("index.html").includes("min/60-"),
-        "the rack 3D and tools files load with Drawings (tools last) and are kept offline", "59 or 60 is not registered with Drawings");
+        "the rack 3D and tools files load with Drawings and are kept offline", "59 or 60 is not registered with Drawings");
   check(/function dwRk3Model\(/.test(r3) && /function dwRk3FaceCanvas\(/.test(r3) && /dwRkFace\(P, R\.q/.test(r3) && /dw3xGlb\(M, /.test(r3) && /dw3xObj\(M, /.test(r3)
         && /function dwRk3Pdf\(/.test(r3) && /dwRk3Elev\(P, it, d, sd/.test(r3) && /DW_MEP_SHEETS\.rk3/.test(r3) && /dwComposeExtra = function/.test(r3) && /dwBuildExport = async function/.test(r3),
         "one rack in 3D: faces from the 2D painter, PNG, GLB, OBJ, its PDF sheet, and the sheet in the drawing's PDF", "a part of the rack 3D export is missing");
@@ -2252,6 +2240,136 @@ head("10zb. v340 · RACK IN 3D, DRAWING SET, MATERIAL REQUESTS, SITES MAP");
     check(out && out.mr.q === 310 && out.mr.got === 4 && out.mr.pct === 1 && out.x === 163112 && Math.abs(out.y - 102940) <= 2 && out.lat === 36.19,
           "material request totals use the approved quantity; the map's Web Mercator maths round-trips", "the request totals or the map maths are wrong", JSON.stringify(out));
   }
+}
+
+/* ── 10zc. v341 · NINE NEW IDEAS ──────────────────────────────────────── */
+// v341: a light update (only the changed files, each checked by fingerprint),
+// Daily Log photos kept apart from the entry, colours that follow the sun, the
+// Dashboard opening on the site around the phone, a project's own colour and
+// logo, the camera's eye with its sun, a pole or rack on a site photo, "What if
+// it fails?" and the installation film.
+head("10zc. v341 · LIGHT UPDATE, PHOTOS, SUN, PLACE, IDENTITY, EYE, SITE PHOTO, WHAT IF, FILM");
+{
+  const core = read("01-core.js"), sw = read("sw.js"), html = read("index.html"), pl = read("61-plus.js"), dl = read("03-dashboard-logs.js"), ex = read("12-exports.js"),
+        ins = read("07-instructions.js"), eye = read("62-dwg-eye.js"), ons = read("63-dwg-onsite.js"), wf = read("64-dwg-whatif.js"), fl = read("65-dwg-replay.js"), eng = read("02-report-engine.js"), css = read("app.css");
+  check(/"60-dwg-tools\.js",\s*"62-dwg-eye\.js","63-dwg-onsite\.js","64-dwg-whatif\.js","65-dwg-replay\.js"\]/.test(core) && /last:"_dwReplayReady"/.test(core) && /function _dwReplayReady\(/.test(fl) && /min\/61-plus\.js/.test(html) && !/min\/6[2-5]-/.test(html),
+        "61 loads at the start, 62 to 65 with Drawings (the film last)", "a v341 module is not registered");
+  // the table of fingerprints is this package's own
+  const crypto = require("crypto"), T = (() => { try { return JSON.parse((/const FILES = \/\*files\*\/(\{[\s\S]*?\})\/\*end files\*\//.exec(sw) || [])[1]); } catch(e){ return {}; } })();
+  const shell = [...(/const SHELL = \[([\s\S]*?)\n\];/.exec(sw) || ["", ""])[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]);
+  const off = Object.keys(T).filter(f => { if(!exists(f)) return true; const b = fs.readFileSync(f); return b.length !== T[f][1] || crypto.createHash("sha256").update(b).digest("hex").slice(0, 32) !== T[f][0]; });
+  const noFp = shell.filter(f => !T[f]);
+  check(Object.keys(T).length > 80 && !off.length && !noFp.length, `sw.js knows the fingerprint and size of all ${Object.keys(T).length} files it keeps offline, and they are this package's`,
+        "sw.js FILES does not match the package — run \"node build-min.js\" last", off.concat(noFp.map(f => f + " (none)")).join(", "));
+  try {
+    const v = JSON.parse(execFileSync(process.execPath, ["-e", "(" + __v341InstallSim.toString() + ")()"], { stdio: "pipe", timeout: 120000 }).toString().trim().split("\n").pop());
+    if(v.err) throw new Error(v.err);
+    check(v.first.ok && v.first.all && v.first.page, "first install: every file arrives, checked, and the page answers at ./ too", "a first install is not complete", JSON.stringify(v.first));
+    check(v.light.ok && v.light.got === 2 && v.light.kept === v.n - 2 && v.light.all, `an update with 2 changed files downloads 2 files and moves the other ${v.n - 2} over`, "an update downloads more than what changed", JSON.stringify(v.light));
+    check(!v.stale.ok && v.stale.running && !v.stale.stored && v.stale.named && v.stale.then.ok && v.stale.then.got === 1, "a program file still in its previous form stops the update, is never stored, is named, and the next try asks for that file only", "a mix of two builds could be installed", JSON.stringify(v.stale));
+    check(!v.miss.ok && v.edge.ok && v.edge.tries === 2 && v.firstMiss.ok, "a missing program file stops an update but not a first install; a wrong answer from a cache on the way is asked for once more", "the install does not handle a missing or stale answer", JSON.stringify([v.miss, v.edge, v.firstMiss]));
+    check(v.bust && v.cdn, "every download carries the build and the file's fingerprint in its address; the library files from outside are carried over", "a download could be answered by an old cache", JSON.stringify([v.bust, v.cdn]));
+  } catch(e){ bad("the v341 install simulation could not run", e.message); }
+  check((dl.match(/phSplitForm\(/g) || []).length >= 3 && /phAfterEdit\(/.test(dl) && /phOpenDaily\(/.test(dl) && /getDocFromCache/.test(read("firebase-init.js")) && /ph_" \+ pid/.test(pl) && /"photos": \[/.test(ins) && /phBackupRows\(/.test(ins),
+        "Daily Log photos: split before every save, dropped with the entry, opened in the viewer, and taken into the backup", "a v341 photo hook is missing");
+  check(/id="phStoreCard"/.test(pl) && /phStorageHTML\(\)/.test(read("11-settings.js")) && /placeCardHTML\(\)/.test(dl) && /prjFormHTML\(/.test(read("06-database.js")) && /\.rpj/.test(eng) && /prjIdent/.test(eng + read("29-dwg-export.js")),
+        "photo storage, the place card and the project identity are on their screens, reports and sheets", "a v341 screen is not wired in");
+  check(/"collections"|\.collections/.test(ins) && /version:"2\.1"|version: ?"2\.1"/.test(ins) && !/publicShares:\[\]/.test(ins), "Restore reads both kinds of backup file (the Recycle Bin's older one too)", "Restore refuses the older backup file");
+  check(/v341_eye/.test(wf) && /v341_ons/.test(wf) && /v341_wf/.test(wf) && /v341_film/.test(wf) && /dwEyeOpen\(\$\{jsArg/.test(eye) && /dwOnsOpen\(\$\{jsArg/.test(ons) && /dwWfOpen\(\$\{jsArg/.test(wf),
+        "the four drawing tools open from the device's panel and Drawings ⋯", "a v341 drawing tool cannot be reached");
+  check(/_filmMayExport\(V\)/.test(fl) && /canExport/.test(wf) && !/fetch\(|XMLHttpRequest|setDoc|fbSave/.test(fl + wf + ons), "the film, the failure sheet and the site photo send nothing anywhere, and files need the Export or Edit permission", "a v341 drawing tool writes or sends data");
+  check(/\.pal-tile/.test(css) && /pal-tile/.test(ins) && /\.field label\.btn-secondary/.test(css) && !/sec-hdr" style="display:flex;align-items:center;gap:8px;color:#7F6000/.test(read("11-settings.js")), "the contrast faults found in the v341 review stay fixed", "a v341 contrast fix is gone");
+  if(ctx){
+    try {
+      const v = vm.runInContext(`(() => {
+        const o = {}, W = (y, m, d, h, mi) => Date.UTC(y, m - 1, d, h - 3, mi || 0), near = (a, b, t) => Math.abs(a - b) <= t;
+        // Erbil: published times 21 June 2026 sunrise 04:47, sunset 19:25; noon height on 21 December 90 - 36.19 - 23.44 = 30.4
+        const s1 = sunAt(W(2026, 6, 21, 4, 47), 36.191, 44.009).alt, s2 = sunAt(W(2026, 6, 21, 19, 25), 36.191, 44.009).alt, n = sunAt(W(2026, 12, 21, 12, 2), 36.191, 44.009);
+        o.sun = near(s1, 0, 1) && near(s2, 0, 1) && near(n.alt, 30.4, 0.15) && near(n.az, 180, 1.5);
+        o.phase = sunPhaseOf(30) === "day" && sunPhaseOf(3) === "warm" && sunPhaseOf(-2) === "warm" && sunPhaseOf(-9) === "night";
+        const F = [{project:"A", area:"N", site:"S1", lat:36.19, lng:44, radius:150}, {project:"A", area:"N", site:"S2", lat:36.2, lng:44, radius:100}];
+        const i = plFind(36.1905, 44, 10, F), out = plFind(36.195, 44, 20, F); o.place = i.inside && i.site === "S1" && near(i.m, 56, 3) && !out.inside;
+        const keep = {p:state.projects, d:state.daily, pr:state.profile}; state.projects = [{id:"1", name:"P1", color:"#7b1e3a"}, {id:"2", name:"P2"}];
+        const I = prjIdent("P1"); o.ident = I && I.color === "#7B1E3A" && I.own && prjIdent("P2") === null && prjMark("P2") === "" && prjHex("red") === "";
+        state.projects = keep.p;
+        o.pids = phPidsOf({resolutionImages:[{pid:"a"}, {data:"x"}, {pid:"b"}]}).join() === "a,b" && !phIsPic('data:image/png;base64,AA" onerror="x') && phIsPic("data:image/jpeg;base64,AAAA");
+        // the camera's eye: straight ahead is in the picture, 50 degrees aside in a 90 degree lens is flare, behind is nothing
+        const B = dwEyeBasis(0, 0), G = {hf:90, vf:58}, dir = (a, e) => { const r = Math.PI / 180; return [Math.cos(a * r) * Math.cos(e * r), Math.sin(a * r) * Math.cos(e * r), Math.sin(e * r)]; };
+        o.eye = dwEyeHit(B, G, dir(0, 0)) === 2 && dwEyeHit(B, G, dir(40, 10)) === 2 && dwEyeHit(B, G, dir(50, 5)) === 1 && dwEyeHit(B, G, dir(80, 0)) === 0 && dwEyeHit(B, G, dir(180, 0)) === 0;
+        const north = dwEyeSunVec({north:0}, 0, 0), east = dwEyeSunVec({north:0}, 0, 90); o.sunDir = near(north[1], 1, 1e-9) && near(east[0], 1, 1e-9);
+        const Y = dwEyeYear({north:0}, 36.191, 44.009, 2026), west = dwEyeGlare(Y, 180, 5, G), nth = dwEyeGlare(Y, 90, 25, {hf:60, vf:35}); o.glare = west.inH > 300 && nth.inH === 0;
+        // on a site photo: 2.1 m over 300 px is 142.9 px a metre, and the eye 1.5 m up stands 214 px over the foot
+        const R0 = {x0:0, y0:800, x1:0, y1:500, len:2.1}; o.ons = near(dwOnsEyeY(R0, 1.5), 585.7, 0.2) && near(dwOnsScale(R0, dwOnsEyeY(R0, 1.5)).ppm, 142.86, 0.1);
+        // what if it fails
+        const it = (id, k, tag, p) => ({id, k, tag, x:0, y:0, a:0, p:p || {}});
+        const d = {id:"d", upm:1, items:[it("m", "pw_mdb", "MDB"), it("g", "pw_gen", "GEN"), it("a", "pw_ats", "ATS", {fed:"m", fed2:"g"}), it("u", "dc_ups", "UPS", {fed:"a"}),
+          it("r1", "dc_rack", "R1", {u:42, db:"u", db2:"a", eq:[{id:"s", u:40, h:1, t:"switch", n:"SW", ports:24, w:100, pf:"A"}, {id:"n", u:38, h:2, t:"nvr", n:"NVR", w:100, pf:"AB"}, {id:"pa", u:1, h:1, t:"pdu", n:"PA", pf:"A"}, {id:"pb", u:2, h:1, t:"pdu", n:"PB", pf:"B"}]}),
+          it("r2", "dc_rack", "R2", {u:12, up:"R1", eq:[{id:"s", u:12, h:1, t:"switch", n:"SW", ports:24, w:100}, {id:"q", u:1, h:2, t:"ups", n:"UPS"}]}),
+          it("c1", "cam_dome", "C1", {sw:"R1-SW", port:"1"}), it("c2", "cam_dome", "C2", {sw:"R2-SW", port:"1"}), it("c3", "cam_dome", "C3"), it("f", "fa_panel", "FP", {db:"a"}), it("sd", "fa_smoke", "SD")], cables:[]};
+        const M = dwWfModel(d), id = n => M.list.find(x => x.name === n).id, st = (sc, L) => { const r = dwWfRun(M, sc); return L.map(n => r.st[id(n)]).join(); };
+        o.wf1 = st({}, ["C1", "C2", "C3", "R1-NVR", "FP"]) === "ok,ok,unk,ok,ok";
+        o.wf2 = st({fail:[id("UPS")]}, ["R1-SW", "R1-NVR", "C1", "C2"]) === "off,cut,off,rec";                 // feed B keeps the recorder on, but its switch had feed A only
+        o.wf3 = st({fail:[id("MDB")]}, ["ATS", "UPS", "C1", "FP"]) === "ok,ok,ok,ok";                            // the generator takes over
+        o.wf4 = st({fail:[id("ATS")]}, ["UPS", "R1-SW", "C1", "FP", "SD", "R1-NVR"]) === "batt,batt,batt,batt,batt,batt";
+        o.wf5 = st({city:true}, ["MDB", "ATS", "R2-UPS", "C2"]) === "off,ok,batt,batt" && st({city:true, dead:true}, ["R2-SW", "C2", "C1"]) === "off,off,ok";
+        o.wf6 = st({fail:[id("R1-NVR")]}, ["C1", "C2"]) === "rec,rec" && st({fail:[id("FP")]}, ["SD"]) === "off" && st({fail:[id("R1")]}, ["R1-SW", "C1"]) === "off,off";
+        const rk = dwWfRank(M); o.wf7 = rk.length > 4 && rk[0].score >= rk[1].score && M.unk.map(x => x.name).join() === "C3";
+        // the film: three days with work, a gap between them, the end equals today's progress
+        const at = (dd, h) => "2026-11-" + dd + "T" + h + ":00.000Z", mk = (iid, L) => ({did:"d", iid, st:L[L.length - 1][0], at:L[L.length - 1][1], hist:L.map(x => ({st:x[0], at:x[1]}))});
+        const Fm = dwFilmModel(d, [mk("c1", [["cabled", at("02", "09:00")], ["installed", at("10", "09:00")]]), mk("c2", [["cabled", at("02", "10:00")], ["commissioned", at("11", "09:00")]]), {did:"d", iid:"f", st:"installed", at:at("10", "12:00")}, {did:"other", iid:"c3", st:"installed", at:at("10", "12:00")}]);
+        const e = dwFilmAt(Fm, 1), m0 = dwFilmAt(Fm, 0), mid = dwFilmAt(Fm, Fm.days[0].b);
+        o.film = Fm.ev.length === 5 && Fm.work === 3 && Fm.marked === 3 && Fm.days.map(x => x.day ? "d" : "g" + x.gap).join() === "d,g7,d,d" && e.n.commissioned === 1 && e.n.installed === 2 && m0.n.planned === Fm.items.length && mid.n.cabled === 2 && near(Fm.days[Fm.days.length - 1].b, 1, 1e-9);
+        return JSON.stringify(o);
+      })()`, ctx);
+      const o = JSON.parse(v), no = Object.keys(o).filter(k => o[k] !== true);
+      check(!no.length, `sums and rules of the new tools are right (${Object.keys(o).length} checks: sun, place, identity, photos, lens, site photo, failures, film)`, "a v341 sum is wrong", no.join(", "));
+      // the page's first paint uses its own copy of the sun sums
+      const src = (/window\.__sunAlt\s*=\s*(function[\s\S]*?\n?\s*\});?\s*(?:\n|$)/.exec(html) || [])[1];
+      const fn = src ? vm.runInNewContext("(" + src.replace(/;\s*$/, "") + ")") : null;
+      const dif = fn ? Math.max(...[1, 6, 10, 13, 16, 21].flatMap(h => [0, 3, 6, 9].map(m => { const t = Date.UTC(2026, m, 15, h); return Math.abs(fn(t, 36.191, 44.009) - vm.runInContext(`sunAt(${t}, 36.191, 44.009).alt`, ctx)); }))) : 9;
+      check(dif < 0.01, "the sun sums in index.html and 61-plus.js agree", "the first paint and the app disagree about the sun", src ? String(dif) : "not found in index.html");
+    } catch(e){ bad("the v341 checks could not run", e.message); }
+  }
+}
+// Runs in a child process: the new sw.js installs against fake caches and a
+// fake server that sends this package's own files (or old, or none).
+async function __v341InstallSim(){
+  const fs = require("fs"), vm = require("vm");
+  try {
+    const src = fs.readFileSync("sw.js", "utf8"), CACHE = /const CACHE\s*=\s*'([^']+)'/.exec(src)[1], prev = "ejaftech-v" + (parseInt(CACHE.replace(/\D/g, ""), 10) - 1);
+    const own = [...(/const SHELL = \[([\s\S]*?)\n\];/.exec(src))[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]), n = own.length;
+    const enc = t => new TextEncoder().encode(t);
+    const Rs = (b, status) => ({ ok: (status || 200) < 300, status: status || 200, type: "basic", b, clone(){ return Rs(b, status); }, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), json: async () => JSON.parse(new TextDecoder().decode(b)), text: async () => new TextDecoder().decode(b) });
+    const real = f => new Uint8Array(fs.readFileSync(f));
+    const world = () => ({ st: {}, got: [], server: f => real(f) });
+    const run = async w => {
+      w.got = []; const h = {};
+      const c = { self: { addEventListener: (k, f) => { (h[k] = h[k] || []).push(f); }, skipWaiting: async () => {}, crypto: globalThis.crypto, clients: { matchAll: async () => [1] }, location: { origin: "https://a" } }, crypto: globalThis.crypto,
+        caches: { keys: async () => Object.keys(w.st), open: async k => { const s = w.st[k] = w.st[k] || {}; return { put: async (u, r) => { s[u] = r; }, match: async u => s[u] && s[u].clone() }; }, delete: async k => { delete w.st[k]; return true; } },
+        fetch: async u => { w.got.push(u); if(/^http/.test(u)) return Rs(enc("lib")); const f = u.replace(/^\.\//, "").split("?")[0], b = w.server(f, u); return b ? Rs(b) : Rs(enc("no"), 404); },
+        Response: function(t){ return Rs(enc(t)); }, console: { log(){}, warn(){} }, Promise, Date, Uint8Array, setTimeout };
+      vm.createContext(c); vm.runInContext(src, c); const ws = []; h.install.forEach(f => f({ waitUntil: p => ws.push(p) }));
+      const ok = (await Promise.allSettled(ws)).every(x => x.status === "fulfilled"), S = w.st[CACHE] || {}, inf = S["./girek-update.json"] ? await S["./girek-update.json"].json() : {};
+      return { ok, inf, S, own: w.got.filter(u => !/^http/.test(u)) };
+    };
+    const full = S => own.every(f => S["./" + f] || /^vendor\//.test(f));
+    // 1 · first install
+    let w = world(), r = await run(w); const first = { ok: r.ok, all: full(r.S), page: !!r.S["./"], got: r.inf.got };
+    const bust = r.own.length > 0 && r.own.every(u => u.includes("?b=" + CACHE + "-"));
+    // 2 · from the previous version, two files changed
+    const older = () => { const x = world(), s = x.st[prev] = {}; own.forEach(f => { s["./" + f] = Rs(real(f)); }); s["https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"] = Rs(enc("lib")); s["./min/03-dashboard-logs.js"] = Rs(enc("old 03")); s["./app.css"] = Rs(enc("old css")); return x; };
+    w = older(); r = await run(w); const light = { ok: r.ok, got: r.own.length, kept: r.inf.kept, all: full(r.S) }, cdn = !!r.S["https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"] && !w.got.some(u => /three@/.test(u));
+    // 3 · the server still has the old program file, then the right one
+    w = older(); w.server = f => f === "min/03-dashboard-logs.js" ? enc("old 03") : real(f); r = await run(w);
+    const stale = { ok: r.ok, running: !!w.st[prev], stored: !!r.S["./min/03-dashboard-logs.js"], named: (r.inf.old || []).join() === "min/03-dashboard-logs.js" };
+    w.server = f => real(f); r = await run(w); stale.then = { ok: r.ok, got: r.own.length };
+    // 4 · a file is missing on the server
+    w = older(); w.server = f => f === "min/03-dashboard-logs.js" ? null : real(f); r = await run(w); const miss = { ok: r.ok };
+    w = world(); w.server = f => f === "min/03-dashboard-logs.js" ? null : real(f); r = await run(w); const firstMiss = { ok: r.ok };
+    // 5 · a cache on the way answers with the old file once
+    w = older(); let k = 0; w.server = f => f === "min/03-dashboard-logs.js" && !k++ ? enc("old 03") : real(f); r = await run(w); const edge = { ok: r.ok, tries: r.own.filter(u => /03-dash/.test(u)).length };
+    console.log(JSON.stringify({ n, first, light, stale, miss, firstMiss, edge, bust, cdn }));
+  } catch(e){ console.log(JSON.stringify({ err: String(e && e.stack || e) })); }
 }
 
 /* ── 11. NOTHING LOST ───────────────────────────────────────────────────── */
