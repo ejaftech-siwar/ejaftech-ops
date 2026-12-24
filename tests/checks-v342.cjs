@@ -271,9 +271,9 @@ head("v342 · REPORTS AND EXPORTS");
       ok(/if\(isOffline\(\)\) throw/.test(e) && /bootRace\(runTransaction/.test(e), "no waiting for the counter without a signal");
       ok(/EXCEL_HR:"HR", EXCEL_DAILY:"DL", EXCEL_PERIOD:"RPT"/.test(e), "Excel prefixes"); }
     return E.length ? E.join("; ") : true; });
-  await T("One print dialog, window opened at the tap, a title, names escaped", () => { const E = []; const ok = (v, m) => { if(!v) E.push(m || "no"); };
+  await T("One print dialog, shown before the number is taken, a title, names escaped", () => { const E = []; const ok = (v, m) => { if(!v) E.push(m || "no"); };
     { const o = fnOf("02-report-engine.js","async function openReportPDF(");
-      ok(o.indexOf('window.open("","_blank")') > 0 && o.indexOf('window.open("","_blank")') < o.indexOf("await generateRefNo("), "the window opens before the number is waited for");
+      ok(o.indexOf("docOpen(") > 0 && o.indexOf("docOpen(") < o.indexOf("await generateRefNo("), "the document's place opens before the number is waited for");   // v344: in the app, no window
       ok(/window\\\.print\\\(\\\)/.test(o), "the body's own print script is removed");
       ok(/<title>\$\{title\}<\/title>/.test(S("02-report-engine.js")), "the document has a title"); }
     return E.length ? E.join("; ") : true; });

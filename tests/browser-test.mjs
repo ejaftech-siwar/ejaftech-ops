@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v343). Run from the package folder:
+// Girêk — browser test (v339 to v344). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -14,7 +14,9 @@
 //   5. light, dark and every accent colour paint the sign-in screen;
 //   6. (v341) the light update wrote down what it installed, the colours follow
 //      the sun, a photo splits into a small and a full one, and the plan view,
-//      "What if it fails?" and the installation film draw on a canvas.
+//      "What if it fails?" and the installation film draw on a canvas;
+//   7. (v344) a document opens over the app with no new window, asks for the
+//      print once, Back closes it, and report.html shows it on its own address.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -119,6 +121,26 @@ ok(!v341.fns.length && !v341.err, "v341: the new tools are in" + (v341.err ? " \
 ok(v341.upd && !v341.upd.refused && !v341.upd.old.length && v341.upd.files > 80, `v341: the install is whole (${v341.upd ? v341.upd.files + " files, " + v341.upd.got + " downloaded, " + v341.upd.kept + " kept" : "no note"})`);
 ok(v341.photo && v341.photo[1] < v341.photo[0] / 4, `v341: a photo of ${v341.photo && v341.photo[0]} KB leaves ${v341.photo && v341.photo[1]} KB in the entry`);
 ok(v341.wf === "CAM-01,RK-01-SW1" && v341.film && v341.plan && v341.sun, `v341: failure, film, plan view and sun colours work (${v341.wf}, ${v341.film}, ${v341.plan}, ${v341.sun})`);
+// v344
+{
+  await page.evaluate(() => { window.__prints = []; });
+  const before = ctx.pages().length;
+  await page.evaluate(() => {
+    docShow(docOpen("TEST"), '<!DOCTYPE html><html><head><title>RPT-1 TEST</title></head><body><h1>Document</h1><p id="far" style="margin-top:3000px">end</p></body></html>');
+    const f = document.querySelector(".dv-f"); f.addEventListener("load", () => { _dv.print = () => __prints.push(document.title); });
+  });
+  await page.waitForTimeout(900);
+  const a = await page.evaluate(() => ({on:!!document.querySelector(".dv-f"), title:document.title, text:document.querySelector(".dv-f").contentDocument.body.innerText.slice(0, 8), prints:__prints}));
+  ok(a.on && a.text === "Document" && a.title === "RPT-1 TEST" && ctx.pages().length === before, "v344: a document opens over the app, with no new window");
+  ok(a.prints.length === 1 && a.prints[0] === "RPT-1 TEST", `v344: the print is asked for once (${a.prints.length})`);
+  const [own] = await Promise.all([ctx.waitForEvent("page"), page.evaluate(() => docPage())]);
+  await own.waitForFunction(() => document.title === "RPT-1 TEST", null, {timeout:10000}).catch(() => {});
+  ok(new URL(own.url()).pathname.endsWith("/report.html") && await own.title() === "RPT-1 TEST", "v344: \u2197 shows it on Gir\u00eak's own address (report.html)");
+  await own.close();
+  await page.goBack().catch(() => {}); await page.waitForTimeout(500);
+  const b = await page.evaluate(() => ({on:!!document.querySelector(".dv"), title:document.title, app:!!document.getElementById("loginEmail")}));
+  ok(!b.on && b.app && b.title === "Gir\u00eak", "v344: Back closes the document and the app is underneath");
+}
 for(const mode of ["light", "dark"]){
   const acc = await page.evaluate(m => { document.documentElement.setAttribute("data-theme", m); return typeof ACCENTS !== "undefined" ? ACCENTS.map(a => a.hex) : []; }, mode);
   for(const a of acc){ await page.evaluate(h => { localStorage.setItem("girek-accent", h); if(typeof applyAccent === "function") applyAccent(); }, a).catch(e => errors.push("accent: " + e.message)); }
