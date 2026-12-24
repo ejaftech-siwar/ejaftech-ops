@@ -107,7 +107,7 @@ function renderProjects(){
     </div>
   </div>`;
   if(pv==="list") h += `
-  <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px">${isAdmin()&&typeof prjColorAll==="function"&&(state.projects||[]).some(p=>!prjHex(p.color))?`<button class="btn btn-sm btn-secondary" onclick="prjColorAll()" title="A colour for every project that has none">\u{1F3A8} Project colours</button>`:""}<button class="btn btn-sm btn-secondary" onclick="sitesMapOpen('')" title="Every site with a GPS position, on one map">\u{1F5FA} Sites map</button></div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px">${isAdmin()&&typeof prjColorAll==="function"&&(state.projects||[]).some(p=>!prjHex(p.color))?`<button class="btn btn-sm btn-secondary" onclick="prjColorAll()" title="A colour for every project that has none">\u{1F3A8} Project colours</button>`:""}<button class="btn btn-sm btn-secondary" onclick="sitesMapOpen('')" title="Every site with a GPS position, on one map">\u{1F5FA} Sites map</button>${typeof galCan==="function"&&galCan()?`<button class="btn btn-sm btn-secondary" onclick="galOpen({})" title="Every photo of a site, by date">\u{1F4F7} Site photos</button>`:""}</div>
   ${Object.keys(g).filter(d=>g[d].length>0 || allDepts.includes(d)).map(d=>{
     const isUncategorized = d === "(uncategorized)";
     const color = isUncategorized ? "#6B7B8F" : deptColor(d);

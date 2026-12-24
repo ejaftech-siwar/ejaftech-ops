@@ -541,6 +541,7 @@ window.qhNew = function(kind){
 window.qhOpen = function(id){
   const r = qhRecords().find(x => x.id === id);
   if(!r) return toast("Record not found");
+  if(typeof seenAdd === "function") seenAdd("qhse", id);          // v343: Last opened
   window._qh.id = id; window._qh.kind = r.kind; window._qh.view = "view"; window._qh.rec = null;
   render();
 };

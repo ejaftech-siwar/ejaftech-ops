@@ -592,6 +592,7 @@ async function exportBackup(){
 // so one made by someone else is put back in two steps: created, then set.
 async function putBack(col, id, data){
   const {db, doc, setDoc, getDoc} = window.__fb, ref = doc(db, col, id);
+  if(typeof placeOnPutBack === "function") data = placeOnPutBack(col, id, data);   // v343: areas and sites renamed since then keep their present name
   if(col === "materialRequests" && !(await getDoc(ref)).exists())
     await setDoc(ref, {...data, status:"requested", byUid:(state.profile && state.profile.uid) || ""});
   return setDoc(ref, data);
@@ -950,6 +951,7 @@ function thisDeviceBody(){
         Everything on this tab applies to <strong>this device only</strong>. It is stored on the phone or computer you are using, not on your account, so changing it here affects nobody else and does not follow you to another device.
       </div>
     </div>
+  ${typeof homeSettingsHTML==="function" ? homeSettingsHTML() : ""}
   <div class="card">
     <div class="sec-hdr">\u{1F3A8} Appearance</div>
     <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">

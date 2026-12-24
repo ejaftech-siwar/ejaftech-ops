@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v342';
+const CACHE = 'ejaftech-v343';
+// v343: areas and sites renamed with their records; What's new, site photos, last opened, own bottom bar and Dashboard order
 // v341: light update — only files that changed are downloaded, the rest move over from the previous version
 // v340: one rack in 3D (pictures, PDF sheet, GLB, OBJ), drawing set PDF, material requests, sites map
 // v339: DORI at the target, cable allowances, push notifications, accent and status colours, offline fixes
@@ -33,7 +34,7 @@ const SHELL = [
   './min/21-rte.js','./min/22-pmx.js','./min/23-recs.js','./min/24-board.js',
   './min/25-screen-reports.js','./min/26-evaluations.js',
   // v292: ELV drawings — core, editor, export
-  './min/27-drawings.js','./min/61-plus.js','./min/28-dwg-editor.js','./min/29-dwg-export.js',
+  './min/27-drawings.js','./min/61-plus.js','./min/66-places.js','./min/67-home.js','./min/28-dwg-editor.js','./min/29-dwg-export.js',
   // v293: the building (walls, doors, rooms…), the Build tools, the 3D view
   './min/30-dwg-arch.js','./min/31-dwg-build.js','./min/32-dwg-threed.js',
   // v294: MEP — power and lighting, containment, data centre, single-line and riser
@@ -113,10 +114,10 @@ const SHELL = [
 //  · The files that did arrive stay, so the next try only asks for the rest.
 //  · Offline start is unchanged: an installed version is complete in its cache.
 const FILES = /*files*/{
-  "index.html":["e912a648a2acc7efa2eea1c14473f3a9",5084],
+  "index.html":["eeb0efd7318dcba95980a20997aab49c",5164],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["04137d4a07a1130ec7cda0ec1246da20",11638],
-  "app.css":["3a11e4709468836d6ccabcf48f328216",230240],
+  "app.css":["03833354fb24350077de82b78aba669b",241727],
   "firebase-init.js":["0b58d0c857ef26b224994da120cc5d75",7938],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -124,20 +125,20 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["f8b9dde7b3078c2ef1946b46574c637a",329528],
+  "min/01-core.js":["4bbb936d03c3f077be2ae3789bfcfd0a",331286],
   "min/02-report-engine.js":["92b906c50d16a09f249e84b84e5fd36b",114780],
-  "min/03-dashboard-logs.js":["88c99128da0ee8a32d12396788967aff",222313],
+  "min/03-dashboard-logs.js":["37657ccde90e2fd482eb9e1b88632628",222929],
   "min/04-reports.js":["86e07769a2a9d292e97979ddae10d8e5",62408],
-  "min/05-assets.js":["feb26c25823950bc8743f0ab75b52917",116093],
-  "min/06-database.js":["cd6a4af2837c5a08a194b2529ba254e3",67064],
-  "min/07-instructions.js":["f886321552e38ecafe6f28d22fe2d9d2",59581],
-  "min/08-clients.js":["60e58acc22a9c0ab6348479665ab2f9e",39825],
-  "min/09-tasks-requests.js":["0863544ed64bfae4324484948a4c65e4",64068],
+  "min/05-assets.js":["634fb15297aec0f6550acb738f64b7cc",117617],
+  "min/06-database.js":["dcad006a20b90121061882637860d2e4",67235],
+  "min/07-instructions.js":["5d2e44aabe85d37c286cde5bd8f5ddcc",59706],
+  "min/08-clients.js":["bb2589d638e2a86517ab72613c284ada",40097],
+  "min/09-tasks-requests.js":["ef70d7f32aa9314a22238d3fbe9461c7",64107],
   "min/10-integrations.js":["d168d74a42486a5c6afe68f4bfd138b7",59378],
   "min/11-settings.js":["017f9b2f9c716528a8efc32036661411",70893],
-  "min/12-exports.js":["e8c46f6816b447e4b35edd2710516735",180949],
-  "min/13-fieldops.js":["9d3e6e78ab236f195bb85af2dec0dd9a",51178],
-  "min/14-finance.js":["e20a5e63215ae7fac9572be4746b20ee",105429],
+  "min/12-exports.js":["4838dcaf236ae840fc4133da6aea07cc",181050],
+  "min/13-fieldops.js":["cdcb77733304f3b7d88da58ef330c95a",51259],
+  "min/14-finance.js":["388b40b88f7bee173f7b402d0fb5af19",105482],
   "min/15-invoicing.js":["53a081e1724d394da9e92e0b82db2365",38838],
   "min/16-advances.js":["7d7a58852349329482e338d039987f45",92306],
   "min/17-risks.js":["ff49dcec5e78d167cb71813e0b0fb71c",21176],
@@ -151,8 +152,10 @@ const FILES = /*files*/{
   "min/25-screen-reports.js":["e153dd3673278b4207d7aad827ff878a",37311],
   "min/26-evaluations.js":["e1b9ddfdd9e49709dd35b142c72e1da6",73996],
   "min/27-drawings.js":["0cfa5b319d5a2a378ddf238fddfa478d",77504],
-  "min/61-plus.js":["7d73afbf1ba9510f3ce323143d9ec0b8",31761],
-  "min/28-dwg-editor.js":["ddd35f67f7f43520aa535b42fb03c428",116337],
+  "min/61-plus.js":["78d60b6143c1a570244213508701b342",32268],
+  "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
+  "min/67-home.js":["afa7f1bf31c34d8b41e5805db745eef8",44191],
+  "min/28-dwg-editor.js":["e453b08410303dd335f5bb46599e38b9",116387],
   "min/29-dwg-export.js":["caefc9d2004b9ed23998c0571080c942",71877],
   "min/30-dwg-arch.js":["975ddca5a1c9e8922ef76898d5ae9ac3",40564],
   "min/31-dwg-build.js":["da500bfe0bc46c8d25fc4d6153b83b53",71372],
@@ -187,8 +190,8 @@ const FILES = /*files*/{
   "min/63-dwg-onsite.js":["8ffbc9d9cf6476fb8230d5a4b48a4e29",18173],
   "min/64-dwg-whatif.js":["f1d2e3004becaaf9103d351ad2b4f921",32823],
   "min/65-dwg-replay.js":["9067fc0b0a46844ba667c6920def1c8e",17891],
-  "min/48-qhse.js":["cf9a2a7881b62837cb54c0fc413e0b9c",74130],
-  "min/49-qhse-pack.js":["086deab545d2c4190a3c1332af08a501",32073],
+  "min/48-qhse.js":["989b8e8b3bff38e81d5f004aa3f4a809",74176],
+  "min/49-qhse-pack.js":["9a93060e401f9192dd74e5e8ffdf7797",32089],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
   "vendor/libredwg/dwg-tidy.js":["20746efa66fd9da54f7647f96c24128e",4709],
   "fonts/fonts.css":["31cf9ec6ac97517b5a42f20ab4b6dca9",5561],

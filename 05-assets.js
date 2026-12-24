@@ -143,13 +143,13 @@ async function mergeImport(map, deptName){
 
     for(const aName of Object.keys(incomingAreas)){
       const incoming = incomingAreas[aName];
-      let area = areas.find(a=>(a.name||"").toLowerCase()===aName.toLowerCase());
+      let area = placeFind(areas, aName);   // v343: a file with a former name finds the renamed area
       if(!area){ area = {name:aName, active:incoming.active!==false, sites:[]}; areas.push(area); }
       else if(incoming.active===false){ area.active = false; }  // status update from file
       // Merge sites
       for(const sName of Object.keys(incoming.sites)){
         const sActive = incoming.sites[sName];
-        let site = area.sites.find(s=>(s.name||"").toLowerCase()===sName.toLowerCase());
+        let site = placeFind(area.sites, sName);
         if(!site){ area.sites.push({name:sName, active:sActive}); }
         else { site.active = sActive; }  // status update
       }
@@ -205,14 +205,14 @@ window.closeSitesModal = function(){
 // Build and (re)inject the modal overlay into the DOM
 function showSitesModal(){
   const existing = document.getElementById('sitesOverlay');
-  if(existing) existing.remove();
-  if(!sitesModalProjId) return;
-  const html = renderSitesModal();
-  if(!html) return;
-  const wrap = document.createElement('div');
+  const at = existing && existing.querySelector('#sitesBody') ? existing.querySelector('#sitesBody').scrollTop : 0;   // v343: a change in a long list stays in view
+  const html = sitesModalProjId ? renderSitesModal() : "";
+  if(!html){ if(existing) existing.remove(); return; }
+  const wrap = existing || document.createElement('div');   // v343: filled again in place, so it never covers a question that is open
   wrap.id = 'sitesOverlay';
   wrap.innerHTML = html;
-  document.body.appendChild(wrap);
+  if(!existing) document.body.appendChild(wrap);
+  if(at){ const b = document.getElementById('sitesBody'); if(b) b.scrollTop = at; }
 }
 
 // Migrate a project's old structure (sites[] with equipment) to new areas[] if needed
@@ -230,6 +230,7 @@ function renderSitesModal(){
   const proj = state.projects.find(p=>p.id===sitesModalProjId);
   if(!proj) { sitesModalProjId=null; return ""; }
   const areas = getProjectAreas(proj);
+  placeListShown(proj);   // v343: what the buttons below stand for
 
   const statusPill = (active, onToggle)=>`
     <button onclick="${onToggle}" style="background:${active?'#E0F2F1':'#FFEBEE'};border:1px solid ${active?'#26A69A':'#EF9A9A'};color:${active?'#00897B':'#C62828'};padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">
@@ -246,8 +247,8 @@ function renderSitesModal(){
         <span style="display:flex;gap:6px;align-items:center"><button onclick="closeSitesModal();sitesMapOpen(${jsArg(proj.name)})" title="This project's sites on a map" style="background:rgba(255,255,255,0.2);border:none;color:white;height:32px;padding:0 10px;border-radius:16px;cursor:pointer;font-size:12px;font-weight:700">\u{1F5FA} Map</button>
         <button onclick="closeSitesModal()" style="background:rgba(255,255,255,0.2);border:none;color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button></span>
       </div>
-      <div style="padding:20px;max-height:70vh;overflow-y:auto">
-
+      <div id="sitesBody" style="padding:20px;max-height:70vh;overflow-y:auto">
+        ${placeLeftBar(proj)}
         <!-- Project Codes -->
         <div style="background:#FFF8E1;border:1px solid #FFE082;border-radius:12px;padding:12px;margin-bottom:16px">
           <div style="font-weight:700;color:#F57F17;font-size:13px;margin-bottom:8px">🔖 Project Codes</div>
@@ -280,7 +281,8 @@ function renderSitesModal(){
           : areas.map((a,ai)=>`
             <div style="border:1px solid #CBD5E1;border-radius:12px;padding:14px;margin-bottom:12px;background:#F8FAFC">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-                <div style="font-weight:700;color:#03308B;font-size:14px;flex:1;min-width:120px">🗺️ ${escapeHtml(a.name)}</div>
+                <div style="font-weight:700;color:#03308B;font-size:14px;flex:1;min-width:120px">🗺️ ${escapeHtml(a.name)}${placeWasNote(a)}</div>
+                <button class="btn btn-sm btn-secondary plc-ed" onclick="renamePlace(${ai})" title="Edit the name" aria-label="${escapeHtml(`Edit the name of ${a.name}`)}">${ICN.edit}</button>
                 ${statusPill(a.active!==false, `toggleAreaStatus(${ai})`)}
                 <button class="btn btn-sm btn-danger" onclick="delArea(${ai})">${ICN.del}</button>
               </div>
@@ -290,9 +292,10 @@ function renderSitesModal(){
                 ? `<div style="font-size:12px;color:#94A3B8;padding:6px 0">No sites yet.</div>`
                 : `<div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
                     ${(a.sites||[]).map((s,si)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid #E2E8F0;border-radius:8px;padding:7px 10px">
-                      <span style="font-size:12px;color:#1E293B;font-weight:600;flex:1">📍 ${escapeHtml(s.name)}</span>
+                      <span style="font-size:12px;color:#1E293B;font-weight:600;flex:1;min-width:0;overflow-wrap:anywhere">📍 ${escapeHtml(s.name)}${placeWasNote(s)}</span>
+                      <button class="btn btn-sm btn-secondary plc-ed" onclick="renamePlace(${ai},${si})" title="Edit the name" aria-label="${escapeHtml(`Edit the name of ${s.name}`)}">${ICN.edit}</button>
                       ${statusPill(s.active!==false, `toggleSiteStatus(${ai},${si})`)}
-                      <button onclick="delSite(${ai},${si})" style="background:#FEE2E2;border:none;color:#DC2626;width:22px;height:22px;border-radius:4px;cursor:pointer;font-weight:700">×</button>
+                      <button class="plc-x" onclick="delSite(${ai},${si})" title="Delete this site" aria-label="${escapeHtml(`Delete ${s.name}`)}">×</button>
                     </div>${typeof geoSiteRow==="function"?geoSiteRow(ai,si,s):""}`).join("")}
                   </div>`}
               <!-- Add site -->
@@ -304,7 +307,7 @@ function renderSitesModal(){
           `).join("")}
 
         <div style="background:#E3F2FD;border-radius:8px;padding:10px 12px;font-size:11px;color:#0D47A1;line-height:1.6;margin-top:8px">
-          ℹ️ When an employee logs work, they pick this project, then an area, then a site. Inactive areas/sites are hidden from their dropdowns.
+          ℹ️ When an employee logs work, they pick this project, then an area, then a site. Inactive areas/sites are hidden from their dropdowns. ✎ changes a name, and the records filed under it follow.
         </div>
       </div>
     </div>
@@ -332,6 +335,7 @@ window.addProjectCode = async function(){
 };
 window.delProjectCode = async function(ci){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;
   const proj = state.projects.find(p=>p.id===sitesModalProjId);
   if(!proj) return;
   const codes = [...(proj.codes||[])];
@@ -372,7 +376,9 @@ window.addArea = async function(){
   if(!name) return toast("Enter an area name");
   const areas = getProjectAreas(proj).map(a=>({...a}));
   if(areas.some(a=>(a.name||"").toLowerCase()===name.toLowerCase())) return toast("Area already exists");
+  { const was=placeFind(areas, name); if(was && !await uiConfirm(`\u201c\u2068${name}\u2069\u201d is the former name of \u201c\u2068${was.name}\u2069\u201d.\n\nAdd it as a separate area? Records that still arrive with this name will then belong to the new one.`, {okText:"Add", danger:false})) return; }
   areas.push({name, active:true, sites:[]});
+  placeTidy(areas);
   await saveAreasToProject(proj, areas);
   newAreaName = "";
   showSitesModal();
@@ -380,17 +386,20 @@ window.addArea = async function(){
 };
 window.delArea = async function(ai){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;
   const proj = state.projects.find(p=>p.id===sitesModalProjId);
   if(!proj) return;
-  const areas = getProjectAreas(proj).map(a=>({...a}));
-  if(!await uiConfirm(`Delete area "${areas[ai]?.name}" and its sites?`)) return;
-  areas.splice(ai,1);
-  await saveAreasToProject(proj, areas);
+  const a = getProjectAreas(proj)[ai];
+  if(!a || !await placeAskDelete(proj, a)) return;   // v343: says how many records carry it
+  const at = placeAt(a.name); if(!at) return;        // the list as it is after the answer
+  at.areas.splice(at.ai,1);
+  await saveAreasToProject(at.proj, at.areas);
   showSitesModal();
   toast("Area deleted");
 };
 window.toggleAreaStatus = async function(ai){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;   // v343: the numbers on the buttons still mean the same places
   const proj = state.projects.find(p=>p.id===sitesModalProjId);
   if(!proj) return;
   const areas = getProjectAreas(proj).map(a=>({...a}));
@@ -400,6 +409,7 @@ window.toggleAreaStatus = async function(ai){
 };
 window.addSite = async function(ai){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;
   const proj = state.projects.find(p=>p.id===sitesModalProjId);
   if(!proj) return;
   const val = (newSiteInputs[ai]||"").trim();
@@ -407,8 +417,10 @@ window.addSite = async function(ai){
   const areas = getProjectAreas(proj).map(a=>({...a}));
   const sites = [...(areas[ai].sites||[])];
   if(sites.some(s=>(s.name||"").toLowerCase()===val.toLowerCase())) return toast("Site already exists");
+  { const was=placeFind(sites, val); if(was && !await uiConfirm(`\u201c\u2068${val}\u2069\u201d is the former name of \u201c\u2068${was.name}\u2069\u201d.\n\nAdd it as a separate site? Records that still arrive with this name will then belong to the new one.`, {okText:"Add", danger:false})) return; }
   sites.push({name:val, active:true});
   areas[ai] = {...areas[ai], sites};
+  placeTidy(areas);
   await saveAreasToProject(proj, areas);
   newSiteInputs[ai] = "";
   showSitesModal();
@@ -416,18 +428,21 @@ window.addSite = async function(ai){
 };
 window.delSite = async function(ai, si){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;
   const proj = state.projects.find(p=>p.id===sitesModalProjId);
   if(!proj) return;
-  const areas = getProjectAreas(proj).map(a=>({...a}));
-  const sites = [...(areas[ai].sites||[])];
-  sites.splice(si,1);
-  areas[ai] = {...areas[ai], sites};
-  await saveAreasToProject(proj, areas);
+  // v343: a site used to go at the first tap, with its GPS position, no question asked
+  const a = getProjectAreas(proj)[ai], s = a && (a.sites||[])[si];
+  if(!s || !await placeAskDelete(proj, a, s)) return;
+  const at = placeAt(a.name, s.name); if(!at) return;
+  at.areas[at.ai].sites.splice(at.si,1);
+  await saveAreasToProject(at.proj, at.areas);
   showSitesModal();
   toast("Site removed");
 };
 window.toggleSiteStatus = async function(ai, si){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;
   const proj = state.projects.find(p=>p.id===sitesModalProjId);
   if(!proj) return;
   const areas = getProjectAreas(proj).map(a=>({...a}));
@@ -657,12 +672,12 @@ async function processAssetImport(rows, ci){
     const aCell = get("area"), sCell = get("site");
     let area = null, site = null;
     if(aCell || sCell){
-      const want = aCell || (proj.areas.find(a=>(a.sites||[]).some(x=>low(x.name)===low(sCell)))||{}).name || "General";
-      area = proj.areas.find(a=>low(a.name)===low(want));
+      const want = aCell || (proj.areas.find(a=>(a.sites||[]).some(x=>low(x.name)===low(sCell))) || proj.areas.find(a=>placeFind(a.sites, sCell)) || {}).name || "General";
+      area = placeFind(proj.areas, want);   // v343: a file with a former name finds the renamed area or site
       if(!area){ area = {name:want, active:true, sites:[]}; proj.areas.push(area); proj.dirty = true; }
     }
     if(sCell){
-      site = area.sites.find(x=>low(x.name)===low(sCell));
+      site = placeFind(area.sites, sCell);
       if(!site){ site = {name:sCell, active:true}; area.sites.push(site); newSites++; proj.dirty = true; }
       const on = statusToActive(get("siteStatus"), site.active!==false);
       if(on !== (site.active!==false)){ site.active = on; proj.dirty = true; }
@@ -885,6 +900,7 @@ window.assetSearchSet = function(v){
 };
 
 function renderAssets(){
+  if(deviceForm) placeFixEdit("devices", deviceForm);   // v343: a renamed area or site
   if(!(isHR()||hasCap("canAssets"))) return `<div class="card"><div class="empty">Access denied — HR/Admin only</div></div>`;
   if(!deviceForm) deviceForm = blankDevice();
 
@@ -1959,6 +1975,7 @@ function _pmTargetLabel(s){
   return parts.length?parts.join(" › "):"General";
 }
 function renderMaintenance(){
+  if(pmForm) placeFixEdit("pmSchedules", pmForm);   // v343
   if(!(isAdmin()||hasCap("canMaintenance"))) return `<div class="card"><div class="empty">Admin only.</div></div>`;
   if(!pmForm) pmForm={title:"",project:"",areas:[],sites:[],deviceSerial:"",system:"",freqDays:90,startDate:today(),dateMode:"done",notes:""};
   const all=(state.pmSchedules||[]).slice().sort((a,b)=>pmNextDue(a).localeCompare(pmNextDue(b)));
@@ -2358,6 +2375,7 @@ window.deleteIncident=async function(id){
 };
 
 function renderIncidents(){
+  if(incForm) placeFixEdit("incidents", incForm);   // v343
   if(!(isAdmin()||isHR()||hasCap("canMaintenance"))) return `<div class="card"><div class="empty">No access.</div></div>`;
   if(!incForm) window.incForm=_blankIncident();
   const systems=(state.systemTypes||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));

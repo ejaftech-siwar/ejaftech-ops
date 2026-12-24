@@ -118,6 +118,7 @@ function _geoApplyLocal(proj, areas){
 }
 window.geoSetSiteCoord = async function(ai, si, field, value){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;   // v343: the row on screen is still that site
   const proj = (state.projects||[]).find(p=>p.id===sitesModalProjId);
   if(!proj) return toast("\u26a0 No project is open");
   const areas = getProjectAreas(proj).map(a=>({...a, sites:(a.sites||[]).map(s=>({...s}))}));
@@ -143,6 +144,7 @@ window.geoSetSiteCoord = async function(ai, si, field, value){
 // stand at the door and press the button.
 window.geoStampSite = async function(ai, si){
   if(!isAdmin()) return toast("Admin only");
+  if(placeListStale()) return;
   toast("\u{1F4E1} Reading current position\u2026");
   // captureGPS already passes timeout:10000, but a device that never calls back
   // at all would leave the message on screen indefinitely. Bound it here too.
@@ -157,6 +159,7 @@ window.geoStampSite = async function(ai, si){
   if(fix.lat==null || fix.lng==null) return toast("⚠ No usable position was returned");
   const proj = (state.projects||[]).find(p=>p.id===sitesModalProjId);
   if(!proj) return toast("\u26a0 No project is open");
+  if(placeListStale()) return;   // v343: it may have changed while the position was being read
   const areas = getProjectAreas(proj).map(a=>({...a, sites:(a.sites||[]).map(s=>({...s}))}));
   const site = areas[ai] && areas[ai].sites && areas[ai].sites[si];
   if(!site) return toast("\u26a0 Site not found");

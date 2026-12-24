@@ -2747,14 +2747,18 @@ function renderBottomNav(){
       try{ el._bnavRO = new ResizeObserver(()=>{ try{ document.body.style.setProperty("--bnav-h", (el.offsetHeight||0)+"px"); }catch(e){} }); el._bnavRO.observe(el); }catch(e){}
     }
     const cur=groupOfTab(state.tab);
-    const main=all.slice(0,4), rest=all.slice(4);
-    const moreOn = rest.some(g=>g.id===cur);
-    el.innerHTML = main.map(g=>`<button class="bnav-it ${g.id===cur?'on':''}" onclick="switchGroup('${g.id}')">${NAV_ICONS[g.id]||''}<span>${g.label}</span></button>`).join('')
+    // v343: the four places the person chose (67-home.js); by default the first four sections
+    const _P=(typeof navPick==="function")?navPick(all):{main:all.slice(0,4).map(g=>({k:"g:"+g.id, lb:g.label, g:g.id, sec:true, svg:NAV_ICONS[g.id]||""})), rest:all.slice(4)};
+    const main=_P.main, rest=_P.rest;
+    const _on=(typeof navOn==="function")?navOn(main):"g:"+cur;
+    const moreOn = !main.some(x=>x.k===_on);
+    el.innerHTML = main.map(x=>`<button class="bnav-it ${x.k===_on?'on':''}" data-nav="${x.k}" onclick="${x.sec?`switchGroup('${x.g}')`:`navGo('${x.k}')`}">${x.svg}<span>${x.lb}</span></button>`).join('')
       + (rest.length?`<button class="bnav-it ${moreOn?'on':''}" id="bnavMore" aria-haspopup="true" aria-expanded="false" aria-controls="moreSheet" onclick="toggleMoreSheet()">${_svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>')}<span>More</span></button>`:'');
     // "More" sheet (hidden until toggled)
     let sh=document.getElementById('moreSheet');
     if(!sh){ sh=document.createElement('div'); sh.id='moreSheet'; document.body.appendChild(sh); }
-    sh.innerHTML = rest.map(g=>`<button class="msheet-it ${g.id===cur?'on':''}" onclick="switchGroup('${g.id}');toggleMoreSheet(false)">${NAV_ICONS[g.id]||''}<span>${g.label}</span></button>`).join('');
+    sh.innerHTML = rest.map(g=>`<button class="msheet-it ${g.id===cur?'on':''}" onclick="switchGroup('${g.id}');toggleMoreSheet(false)">${NAV_ICONS[g.id]||''}<span>${g.label}</span></button>`).join('')
+      + (typeof navEdit==="function" ? `<div class="ms-foot"><button type="button" onclick="toggleMoreSheet(false);navEdit()">Choose this bar</button><button type="button" onclick="toggleMoreSheet(false);newsOpen()">What's new</button></div>` : "");   // v343
     if(!moreOnKeepOpen()) sh.classList.remove('open');
 
     // ── Floating Action Button: the day's most common actions, one thumb away ──
@@ -3987,6 +3991,7 @@ function _outsideOff(){
   try{ const bn = document.getElementById("bottomNav"); if(bn) bn.style.display = "none"; document.body.classList.remove("has-bnav", "fab-open", "has-savebar", "has-formbar"); }catch(e){}
   try{ ["fab", "fabSheet", "moreSheet", "moreScrim", "alertsPanel"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
   try{ if(typeof hideUndoBar === "function") hideUndoBar(); const t = document.getElementById("toast"); if(t) t.classList.remove("show"); }catch(e){}
+  try{ if(typeof phClose === "function") phClose(); if(typeof homeClose === "function") homeClose(null, true); if(typeof closeSitesModal === "function") closeSitesModal(); }catch(e){}   // v343: a window open over the app does not stay over the sign-in screen
 }
 function renderAccessEnded(){
   const d = _accessEndedInfo && _accessEndedInfo.date;
@@ -4601,6 +4606,7 @@ async function subscribeData(){
       state[key]=items;
       if(col==="notifications") updateNotifBell();
       if(col==="daily" && typeof _entryNoCheck==="function") _entryNoCheck();   // v342
+      if(col==="projects" && typeof placeOnProjects==="function") placeOnProjects();   // v343: an open Areas & Sites list follows
       if(col==="users" && state.user){
         const me=items.find(x=>x.id===state.user.uid);
         if(me) state.profile={uid:state.user.uid,...me};
@@ -4858,7 +4864,8 @@ async function fbSave(col,item){
   try{
     const{db,doc,setDoc}=window.__fb;
     const id=item.id||(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
-    const data=_fsClean({...item});delete data.id;
+    let data=_fsClean({...item});delete data.id;
+    if(typeof placeOnSave==="function") data=placeOnSave(col,data);   // v343: a former area or site name never goes back in
     const how = await _ackWrite(setDoc(doc(db,col,id),data));
     window._lastWriteLocalOnly = (how === "local");
     return how;
@@ -4873,7 +4880,9 @@ async function fbSave(col,item){
 // both sides keeps the value saved last. `shown` = the form's copy where it
 // differs from the stored record.
 const _edWas = {};
-function editOpened(col, rec, shown){ _edWas[col] = JSON.parse(JSON.stringify({raw:rec||{}, shown:shown||rec||{}})); }
+function editOpened(col, rec, shown){
+  if(rec && rec.id && typeof seenAdd==="function"){ if(col==="users") seenProfile("employee", rec.employeeName||rec.name); else seenAdd(col, rec.id); }   // v343: Last opened
+  _edWas[col] = JSON.parse(JSON.stringify({raw:rec||{}, shown:shown||rec||{}})); }
 function editMerge(col, item){
   const w = _edWas[col], cur = item.id && (state[col]||[]).find(x=>x.id===item.id);
   if(!w || !cur || w.raw.id !== item.id) return item;
@@ -5327,6 +5336,7 @@ window.switchTab=function(t){
     });
   }
   renderTab();
+  if(typeof navMark==="function") navMark();                  // v343: one screen can stand on the bottom bar by itself
   window.scrollTo(0,0);
   positionTabIndicator();
   if(bar){
@@ -6456,6 +6466,11 @@ function computeAlerts(){
     }
   }catch(e){}
 
+  // 4d) v343: records sent in with a former area or site name after a rename
+  try{
+    if(typeof placeLeft==="function" && !_plcBusy) placeLeft().forEach(x=>out.push({sev:"low",icon:"🗺️",title:`${x.n} record${x.n>1?'s':''} in ${x.p.name} still ${x.n>1?'carry':'carries'} a former area or site name`,meta:"Open the list and tap Update them",go:()=>{switchTab("Projects");openSitesModal(x.p.id);}}));
+  }catch(e){}
+
   // 5) Preventive maintenance due
   if(typeof pmStatusCounts==="function"){
     try{
@@ -7193,6 +7208,7 @@ window.gsGo = function(key, id){
   const S=GS_SOURCES.find(x=>x.key===key);
   if(!S) return;
   const row=(state[S.key]||[]).find(r=>String(r.id)===String(id));
+  if(row && typeof seenAdd==="function"){ if(key==="users"||key==="nametagEmployees") seenProfile("employee", S.title(row)); else seenAdd(key, id); }   // v343: Last opened
   window._gsOpen=false; window._gsQ="";
   // Where a profile exists, that is the answer to "show me this". Opening an
   // edit form instead answers a question nobody asked: someone searching for a
@@ -7245,7 +7261,7 @@ window.gsHighlight = function(id){
 function gsResultsHTML(){
   const q=window._gsQ||"";
   if(String(q).trim().length<2)
-    return `<div class="gs-hint">Type at least two characters. ${isAdmin()
+    return (String(q).trim()==="" && typeof seenHTML==="function" ? seenHTML() : "") + `<div class="gs-hint">Type at least two characters. ${isAdmin()
       ? "Searches projects, devices, clients, incidents, maintenance, tasks, requests and every financial document \u2014 including reference numbers."
       : "Searches "+[...new Set(gsSources().map(S=>S.lb.toLowerCase()).map(x=>x==="user"?"employee":x))].join(", ")+"."}</div>`;
   const hits=gsSearch(q, 30);
@@ -7288,6 +7304,7 @@ Object.assign(window,{gsSearch, renderGlobalSearch, gsResultsHTML, GS_SOURCES});
 window._profile = window._profile || null;   // {kind, id}
 
 window.openProfile = function(kind, id){
+  if(pfAllowed(kind, id) && typeof seenProfile==="function") seenProfile(kind, id);   // v343: Last opened
   window._profile = {kind, id};
   window._gsOpen = false; window._gsQ = "";
   render();
@@ -7428,6 +7445,8 @@ function profileProject(name){
   </div>`:""}
   ${money&&typeof evmCard==="function"?evmCard(name):""}
   ${typeof footprintCard==="function"?footprintCard(name):""}
+  ${(()=>{ const c=typeof galCount==="function"?galCount(n):0;               // v343
+    return c?`<div class="pf-block"><div class="pf-bh">\u{1F4F7} Site photos <span class="pf-count">${c}</span></div><button type="button" class="pf-more pf-more-b" onclick="galOpen({project:${jsArg(n)}})">See them by site and date</button></div>`:""; })()}
   ${byPerson.length && canSeeReports()?`<div class="pf-block">
     <div class="pf-bh">\u{1F465} Who worked on it <span class="pf-count">${byPerson.length}</span></div>
     ${byPerson.slice(0,8).map(([e,h])=>_pfRow(escapeHtml(e),

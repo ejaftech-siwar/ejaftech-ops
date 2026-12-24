@@ -195,6 +195,7 @@ function renderClientPortal(){
   if(!c) return `<div class="card"><div class="empty">⚠ Your account is not linked to any client yet.<br>Please contact the administrator.</div></div>`;
   const perms = getClientPermissions(c.id);
   if(!window._cpf) window._cpf = {project:"",area:"",site:"",device:"",serial:"",model:""};
+  placeFixForm(window._cpf);   // v343: a renamed area or site
   const F = window._cpf;
 
   const myProjects = c.projects||[];
@@ -307,6 +308,7 @@ function renderClientPortal(){
     <div class="filter-row">
       <span class="card-title" style="margin:0">📋 Work Log — Your Projects</span>
       <span class="count-pill">${myDaily.length}</span>
+      ${typeof galCan==="function"&&galCan()&&galRows().length?`<button type="button" class="btn btn-sm btn-secondary" style="margin-left:auto" onclick="galOpen({project:window._cpf.project,site:window._cpf.site})">📷 Site photos</button>`:""}
     </div>
     ${myDaily.length===0?`<div class="empty">No work entries yet for your projects</div>`:
     `<div class="tbl-wrap"><table class="tbl">

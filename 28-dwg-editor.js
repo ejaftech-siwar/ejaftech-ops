@@ -61,6 +61,7 @@ window.dwOpen = async function(id, opt){
   if(!dwCanView()) return toast("You do not have access to drawings");
   const src = (state.drawings || []).find(d => d.id === id);
   if(!src) return toast("That drawing is no longer available");
+  if(typeof seenAdd === "function") seenAdd("drawings", id);      // v343: Last opened
   if(_dwE){
     if(_dwE.id === id){ if(o.focus) dwEdFocus(o.focus); return; }
     if(!await dwCloseAsk()) return;

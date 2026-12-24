@@ -41,6 +41,12 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `61-plus.js` — loaded at start-up (since v341): Daily Log photos kept apart from the entry
   (small picture in the entry, full one in `reportAssets`), colours that follow the sun, the
   Dashboard's "You are at" card, and each project's colour and logo.
+- `66-places.js` — loaded at start-up (since v343): editing the name of an area or a site. The project keeps the former
+  names (`areas[].was`, `areas[].sites[].was`), every record that carries one is changed, and one that arrives later
+  with a former name is given the present one as it is saved.
+- `67-home.js` — loaded at start-up (since v343): What's new after an update (`HOME_NEWS`, add the lines of each new
+  version at its top; the audit fails when the version is missing), site photos with before and after, Last opened
+  in Search, the person's own bottom bar and Dashboard order. All of it is kept on the phone, nothing in Firebase.
 - `62-dwg-eye.js`, `63-dwg-onsite.js`, `64-dwg-whatif.js`, `65-dwg-replay.js` — Drawings: what a
   camera sees and when the sun shines into it, a pole or rack on a site photo at true size,
   what stops when something fails, and the installation film (since v341).
@@ -66,7 +72,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   also runs by hand: `npm i playwright && npx playwright install chromium`, then
   `node tests/browser-test.mjs`.
 - `tests/checks-v342.cjs` — one check for each fault corrected in the review of v342. `node audit-package.js`
-  runs it, so upload it together with the audit.
+  runs it, so upload it together with the audit. `tests/checks-v343.cjs` does the same for what v343 added.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)

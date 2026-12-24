@@ -71,7 +71,8 @@ function curRound(v, code){
 // approval, an advance closed by hand. What was not touched in this form is
 // now taken from the record as it is at the moment of saving.
 const _formWas = {};
-function formOpened(key, form){ try{ _formWas[key] = JSON.stringify(form); }catch(e){ _formWas[key] = "{}"; } }
+function formOpened(key, form){ if(form && form.id && typeof seenAdd==="function") seenAdd(key, form.id);   // v343: Last opened
+  try{ _formWas[key] = JSON.stringify(form); }catch(e){ _formWas[key] = "{}"; } }
 function formMerge(key, form, live){
   if(!live) return form;
   let was = {}; try{ was = JSON.parse(_formWas[key] || "{}"); }catch(e){}

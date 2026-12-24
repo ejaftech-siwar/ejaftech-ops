@@ -184,7 +184,7 @@ function phClose(){
   if(V.back && V.back.focus) try{ V.back.focus(); }catch(e){}
 }
 function phOpen(imgs, i, o){
-  const list = (imgs || []).map(x => typeof x === "string" ? {data:x} : x).filter(x => phSrc(x));
+  const list = (imgs || []).map(x => typeof x === "string" ? {data:x} : x).filter(x => phSrc(x) || (x && x.get));     // v343: or one that is fetched when it is opened
   if(!list.length) return toast("This photo could not be read");
   phClose();
   const el = document.createElement("div");
@@ -221,24 +221,25 @@ function phOpen(imgs, i, o){
 function _phGo(d){ const V = _phV; if(!V || V.list.length < 2) return; V.i = (V.i + d + V.list.length) % V.list.length; _phPaint(); }
 async function _phPaint(){
   const V = _phV; if(!V) return;
-  const im = V.list[V.i], q = s => V.el.querySelector(s), pic = q(".phv-mid img"), n = V.i;
-  pic.className = ""; pic.src = V.src = phSrc(im); V.full = !im.pid;
+  const im = V.list[V.i], q = s => V.el.querySelector(s), pic = q(".phv-mid img"), n = V.i, C = im.cap || V.o, out = im.pid || im.get;    // v343: photos of several records, each with its own words
+  pic.className = ""; V.src = phSrc(im); V.full = !out; if(V.src) pic.src = V.src; else pic.removeAttribute("src");
   pic.alt = `Photo ${n + 1} of ${V.list.length}`;
-  q(".phv-t b").textContent = V.o.title || "Photo";
+  q(".phv-t b").textContent = C.title || "Photo";
   q(".phv-n").textContent = V.list.length > 1 ? `${n + 1} / ${V.list.length}` : "";
   V.el.classList.toggle("one", V.list.length < 2);
   const say = t => { q(".phv-t span").textContent = t; };
   const kb = im.sizeKB ? `${im.sizeKB} KB` : "";
-  if(!im.pid){ say([V.o.sub, kb].filter(Boolean).join(" \u00B7 ")); return; }
+  if(!out){ say([C.sub, kb].filter(Boolean).join(" \u00B7 ")); return; }
   say("Loading the full photo\u2026"); pic.classList.add("wait");
   let full = "";
-  try{ full = await phFull(im); }catch(e){}
+  try{ full = im.get ? await im.get() : await phFull(im); }catch(e){}
   if(_phV !== V || V.i !== n) return;
   pic.classList.remove("wait");
-  if(full){ pic.src = V.src = full; V.full = true; say([V.o.sub, kb].filter(Boolean).join(" \u00B7 ")); }
+  if(full){ pic.src = V.src = full; V.full = true; say([C.sub, kb].filter(Boolean).join(" \u00B7 ")); }
+  else if(!V.src) say(isOffline() ? "This phone has not opened this photo yet; it opens when you are online" : "This photo could not be read");
   else say(isOffline() ? "Small copy \u2014 this phone has not opened the full photo yet; it opens when you are online" : "Small copy \u2014 the full photo is not on the server");
 }
-function _phName(){ const V = _phV; return String((V.o.file || "girek-photo") + (V.list.length > 1 ? "-" + (V.i + 1) : "")).replace(/[^\w.\-]+/g, "_").slice(0, 80) + ".jpg"; }
+function _phName(){ const V = _phV; return String(((V.list[V.i].cap || V.o).file || "girek-photo") + (V.list.length > 1 ? "-" + (V.i + 1) : "")).replace(/[^\w.\-]+/g, "_").slice(0, 80) + ".jpg"; }
 function _phBlob(src){ const m = /^data:([^;,]+);base64,(.*)$/.exec(src || ""); if(!m) return null; const b = atob(m[2]), u = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], {type:m[1]}); }
 function _phSave(){
   const V = _phV; if(!V) return; const b = _phBlob(V.src); if(!b) return toast("This photo could not be saved");
@@ -504,13 +505,15 @@ function placeCardHTML(){
   const dws = G.draws.slice(0, 3).map(d => row("\u{1F4D0}", dwTitleOf(d), [d.sheetNo, d.lvl ? "Level " + d.lvl : "", d.rev ? "Rev " + d.rev : ""].filter(Boolean).join(" \u00B7 "), `dwOpen(${jsArg(d.id)})`)).join("")
     + (G.draws.length > 3 ? row("\u22EF", `All ${G.draws.length} drawings`, "", "plDrawings()") : "");
   const devs = G.devs.length ? row("\u{1F4DF}", `${G.devs.length} device${G.devs.length === 1 ? "" : "s"} here`, G.bad.length ? `${G.bad.length} not working: ${G.bad.slice(0, 3).map(d => d.deviceName || d.serialNumber || "device").join(", ")}` : "none marked faulty", "plDevices()", G.bad.length ? "var(--danger)" : "") : "";
-  const any = jobs || reqs || pm || dws || devs;
+  const nPh = typeof galCount === "function" ? galCount(H.project, H.site) : 0;     // v343
+  const pics = nPh ? row("\u{1F4F7}", `${nPh} photo${nPh === 1 ? "" : "s"} of this site`, nPh > 1 ? "by date, before and after" : "", "plPhotos()") : "";
+  const any = jobs || reqs || pm || dws || devs || pics;
   return `<div class="card pl-card"${I ? ` style="--pc:${I.color}"` : ""}>
     <div class="pl-top">${I && I.logo ? `<img class="pl-logo" src="${I.logo}" alt="">` : `<span class="pl-ic" aria-hidden="true">\u{1F4CD}</span>`}
       <div class="pl-h"><span>You are at</span><b>${escapeHtml(H.site)}</b><em>${escapeHtml([H.project, H.area].filter(Boolean).join(" \u203A "))}</em></div>
       <button type="button" class="pl-x" onclick="plHide()" aria-label="Hide for now">\u2715</button></div>
     <button type="button" class="btn btn-primary pl-start" onclick="plStart()">\uFF0B Start an entry here</button>
-    ${any ? `<div class="pl-body">${sec("Open jobs", G.jobs.length, jobs)}${sec("Requests", G.reqs.length, reqs)}${sec("Maintenance", G.pm.length, pm)}${sec("Drawings", G.draws.length, dws)}${sec("Devices", 0, devs)}</div>`
+    ${any ? `<div class="pl-body">${sec("Open jobs", G.jobs.length, jobs)}${sec("Requests", G.reqs.length, reqs)}${sec("Maintenance", G.pm.length, pm)}${sec("Drawings", G.draws.length, dws)}${sec("Devices", 0, devs)}${sec("Photos", 0, pics)}</div>`
       : `<div class="pl-none">Nothing is recorded for this site yet.</div>`}
     ${G.last ? `<div class="pl-last">Last visit ${fmtDate(G.last.date)}${getUserRole() !== "employee" && G.last.employee ? ` \u00B7 ${escapeHtml(G.last.employee)}` : ""}</div>` : ""}
   </div>`;
@@ -523,6 +526,7 @@ function plJob(i){
   dailyStartFrom({entryId:last.id, threadId:String(w.key).indexOf("sig:") === 0 ? "" : w.key});
 }
 function plDrawings(){ const H = _pl.here; if(!H) return; window._dwF = Object.assign({q:"", project:"", sys:"", st:""}, window._dwF || {}, {project:H.project, q:"", sys:"", st:""}); switchTab("Drawings"); }
+function plPhotos(){ const H = _pl.here; if(H) galOpen({project:H.project, site:H.site}); }
 function plDevices(){
   const H = _pl.here; if(!H) return;
   if(_plCan("Assets")){ window.assetFilterProject = H.project; window.assetSearch = H.site; return switchTab("Assets"); }
@@ -530,7 +534,7 @@ function plDevices(){
   uiChoose("Tap a device to start an entry on it", plGather(H).devs.slice(0, 80).map(d => ({v:d.id, label:`${d.deviceName || d.model || "Device"} \u2014 ${[d.serialNumber, d.status || "Active"].filter(Boolean).join(" \u00B7 ")}`})), {title:`Devices at ${H.site}`})
     .then(id => { if(id) dailyStartFrom({deviceId:id}); });
 }
-Object.assign(window, {plLook, plSet, plOff, plFind, plHide, plStart, plJob, plDrawings, plDevices, placeCardHTML, plGather, _pl});
+Object.assign(window, {plLook, plSet, plOff, plFind, plHide, plStart, plJob, plDrawings, plDevices, plPhotos, placeCardHTML, plGather, _pl});
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  4 · A PROJECT'S OWN IDENTITY

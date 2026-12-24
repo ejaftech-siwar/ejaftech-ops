@@ -1286,43 +1286,47 @@ const _sum=(rows,f,rg)=>{
       <div class="kpi-sub">${sub} ${_trendChip(cur,prev)}</div>
       ${_sparkline(series,accent)}
     </div>`;
-  let h = (typeof partialDataNotice==="function"?partialDataNotice():"") + (typeof placeCardHTML==="function"?placeCardHTML():"") + hero + exportBar + (isEmployee()&&typeof dashMyDay==="function"?dashMyDay():"") + `<div class="kpi-grid">
+  // v343: every card is a block of its own, put together at the end in the
+  // person's own order (dashCompose in 67-home.js). A card put away is not worked out.
+  const D={
+    place:()=>typeof placeCardHTML==="function"?placeCardHTML():"",
+    hero:()=>hero + exportBar,
+    myday:()=>isEmployee()&&typeof dashMyDay==="function"?dashMyDay():"",
+    kpi:()=>`<div class="kpi-grid">
     ${_kpi(dataColor("hours"),"Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(_aD),"duration",_R),'daily')}
     ${_kpi(dataColor("ot"),"Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(_aO),"hours",_R),'overtime')}
     ${_kpi(dataColor("travel"),"Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(_aT),"days",_R),'travel')}
     ${_kpi(dataColor("perdiem"),"Per Diem",tPD,"money","IQD total",_pPD,tPD,_dailySeries(_mine(_aT),"perDiem",_R),'perdiem')}
-  </div>`;
+  </div>`
+  };
   // ── the operational picture, above the historical charts ──
   // v342: an employee given the operational alerts is told "tap to review", and
   // the list the tap opens was never drawn for them.
-  if(isEmployee() && canSeeOpsAlerts()) h += dashStalledPanel();
+  let MID=[];
+  if(isEmployee() && canSeeOpsAlerts()){ D.stalled=()=>dashStalledPanel(); MID=["stalled"]; }
   if(!isEmployee()){
-    try{ // Health sits high on the page on purpose: "can we pay the wages" outranks
+  // Health sits high on the page on purpose: "can we pay the wages" outranks
   // "how many hours were logged", and a figure nobody scrolls to is a figure
   // nobody acts on.
   // Directly after the greeting, before the operational panels: money is the
   // first question an owner asks and it should not be scrolled to.
   // Every block is built exactly as before; only the sequence is chosen.
-  const B={
+  Object.assign(D,{
     // v342: one card. renderHealthCard() showed the same figures a second time
     // above this one, and its tiles did nothing although it said to tap them.
-    money  : (typeof renderHealth==="function"?renderHealth():""),
-    stalled: dashStalledPanel(),
-    field  : dashFieldToday(),
-    projects: dashProjectHealth(),
-    devices: dashProblemDevices()
-  };
+    money  : ()=>(typeof renderHealth==="function"?renderHealth():""),
+    stalled: ()=>dashStalledPanel(),
+    field  : ()=>dashFieldToday(),
+    projects: ()=>dashProjectHealth(),
+    devices: ()=>dashProblemDevices()
+  });
   // Ordered by the first question each role actually asks on opening the app.
-  const ORDER = isAdmin()               ? ["money","stalled","field","projects","devices"]
+  MID = isAdmin()               ? ["money","stalled","field","projects","devices"]
               : (typeof isHR==="function" && isHR())
                                         ? ["field","stalled","money","projects","devices"]
               : isSupport()             ? ["stalled","field","projects","devices","money"]
               :                           ["field","stalled","projects","devices","money"];
-  h += ORDER.map(k=>B[k]||"").join(""); }catch(e){ console.error("dash blocks",e); }
-  }
-
-  if(!isEmployee()){
-    h+=`<div class="card"><div class="card-title">Employee Hours Distribution</div>
+  D.hours=()=>`<div class="card"><div class="card-title">Employee Hours Distribution</div>
       <div class="donut-container">
         ${donutSVG(s.map((r,i)=>({label:r.emp.split(" ")[0],value:r.total,color:EMP_COLORS[i%EMP_COLORS.length]})),tHrs)}
         <div class="donut-legend">
@@ -1335,7 +1339,8 @@ const _sum=(rows,f,rg)=>{
         </div></div></div>`;
   }
 
-  h+=`<div class="card"><div class="card-title">Department Performance</div>`;
+  D.depts=()=>{
+  let h=`<div class="card"><div class="card-title">Department Performance</div>`;
   const allDepts = state.departments;
   if(allDepts.length === 0){
     h+=`<div class="empty">No departments configured. ${isHR()?'<br>Go to <strong>Departments</strong> tab to add departments.':''}</div>`;
@@ -1362,12 +1367,15 @@ const _sum=(rows,f,rg)=>{
         </div></div>`;
     });
   }
-  h+=`</div>`;
+  return h+`</div>`;
+  };
 
   // "Export Data" card removed — all exports are in Reports / HR Report tabs
   // (employees see them only when granted 📊 View Reports by the admin).
 
-  return h;
+  const _def=["place","hero"].concat(isEmployee()?["myday"]:[], ["kpi"], MID, isEmployee()?[]:["hours"], ["depts"]);
+  return (typeof partialDataNotice==="function"?partialDataNotice():"") + (typeof newsCardHTML==="function"?newsCardHTML():"")
+    + (typeof dashCompose==="function"?dashCompose(D,_def):_def.map(k=>D[k]()).join(""));
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -1439,7 +1447,7 @@ function _dlPendingDraft(){
     const d=JSON.parse(s);
     const me=(state.profile&&state.profile.uid)||"";
     if(d && d._draftUid && me && d._draftUid!==me) return null;   // another person's, on a shared device
-    return d;
+    return placeFixForm(d);
   }catch(e){ return null; }
 }
 function _dlDropPending(){ try{ localStorage.removeItem(DAILY_DRAFT_PENDING_KEY); }catch(e){} }
@@ -2572,6 +2580,7 @@ function _dlMoreBlock(){
 }
 
 function renderDailyLog(){
+  if(dailyForm) placeFixEdit("daily", dailyForm);   // v343: a renamed area or site, also on a draft
   // A forgotten MANUAL date/time override silently shifts every date in the
   // app — never let it hide. Shown wherever dates actually matter.
   const _mo=(typeof _dtDoc==="function")&&_dtDoc().mode==="manual"
@@ -2781,6 +2790,7 @@ function renderDailyLog(){
       <span class="card-title" style="margin:0">Work Log</span>
       <span class="count-pill">${rows.length}</span>
       <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center">
+        ${typeof galCan==="function"&&galCan()?`<button type="button" class="btn btn-sm btn-secondary" onclick="galOpen({})" title="Every photo of a site, by date">\u{1F4F7} Site photos</button>`:""}
         <div style="display:flex;align-items:center;gap:3px;background:#f5f7ff;border:1px solid var(--line);border-radius:8px;padding:0 6px">
           <span style="font-size:10px;color:#888;white-space:nowrap"># Entry</span>
           <input type="number" min="1" placeholder="e.g. 12" value="${dailyEntryNo}"
@@ -3585,6 +3595,7 @@ async function deleteResolutionImageFromRecord(recordId, imageIndex){
 function viewResolution(recordId){
   const r = state.daily.find(x => x.id === recordId);
   if(!r) return toast("Record not found");
+  if(typeof seenAdd==="function") seenAdd("daily", recordId);   // v343: Last opened
   const imgs = r.resolutionImages || [];
   const txt = r.resolutionText || "";
   const overlay = document.createElement('div');
@@ -3708,6 +3719,7 @@ const _editBase = {};
 const _ebStr = v => JSON.stringify(v === undefined ? null : v);
 // Called once the form is on screen: rendering fills in a few defaults itself.
 function rowOpened(col, rec, form){
+  if(rec && rec.id && typeof seenAdd==="function") seenAdd(col, rec.id);   // v343: Last opened
   if(rec && form) _editBase[col] = {id:rec.id, rec:JSON.parse(JSON.stringify(rec)), form:JSON.parse(JSON.stringify(form))};
 }
 // Brings other people's changes into the form. Returns how many fields came in.

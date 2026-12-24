@@ -531,6 +531,7 @@ function slaChip(r){
   try{ return (typeof slaChipHTML==="function") ? slaChipHTML(r) : ""; }catch(e){ return ""; }
 }
 function renderRequests(){
+  if(requestForm) placeFixForm(requestForm);   // v343: a renamed area or site
   // CLIENT VIEW: submit + track own requests
   if(isClient()){
     const c = getMyClientRecord();

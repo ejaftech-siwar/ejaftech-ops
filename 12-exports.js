@@ -727,7 +727,7 @@ if('serviceWorker' in navigator){
      }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v342';"
+      var swCode = "const CACHE='ejaftech-v343';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -2288,6 +2288,7 @@ function _syncSel(label,opts,path,flagPath,val,isOther,ph,extraOnChange){
   return `<div class="field"><label>${label}</label>
     <select onchange="if(this.value==='__other'){${flagPath}=true;${path}='';}else{${path}=this.value;}${oc}render()">
       <option value="">— Select —</option>
+      ${val && !opts.includes(val) ? `<option value="${escapeHtml(val)}" selected>${escapeHtml(val)}</option>` : ""}
       ${opts.map(o=>`<option value="${escapeHtml(o)}" ${val===o?"selected":""}>${escapeHtml(o)}</option>`).join("")}
       <option value="__other">✍️ Other — type manually…</option>
     </select></div>`;
@@ -3525,7 +3526,7 @@ window.girekUpdInfoHTML = function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v342";
+const APP_BUILD = "v343";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
 // v342: every saved-report form as it is before anyone types in it, for "start a new one".

@@ -51,7 +51,7 @@ function qhIssuesOf(r){
     // v342: of the same equipment — a check of the next extinguisher is not a check of this one
     const tag = x => String((x.f || {}).tag || "").trim().toLowerCase();
     const newer = qhRecords().some(x => x.kind === "insp" && x.id !== r.id && x.status !== "draft" && (x.f || {}).itype === f.itype && tag(x) === tag(r)
-      && String(x.site || "") === String(r.site || "") && String(x.project || "") === String(r.project || "") && String(x.date || "") > String(r.date || ""));
+      && placeNow(x.project, x.site) === placeNow(r.project, r.site) && String(x.project || "") === String(r.project || "") && String(x.date || "") > String(r.date || ""));
     if(!newer) out.push("Next inspection was due " + t(f.next));
   }
   if(r.kind === "erp" && f.review && f.review < td) out.push("Plan review was due " + t(f.review));

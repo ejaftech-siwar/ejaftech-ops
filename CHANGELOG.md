@@ -19,6 +19,95 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v343 — 2026-12-24
+Areas and sites can be renamed, and five ideas for how the app opens. Built on
+v342. **No new Firestore rules** (v72 stays for material requests; v71 keeps
+working for everything else) and no new APK (manifest.json and icons/ unchanged
+since v335). Two new modules, both loaded at start-up: `66-places.js` and
+`67-home.js`.
+
+### Why
+William asked whether an area and a site have an edit button. They had none: a
+name could only be added, switched off or deleted, and a site was deleted at the
+first tap, its GPS position with it. He then chose all five of the interface
+ideas offered to him, each checked in the v342 code first: none existed.
+
+### New — the name of an area or a site (66, 05)
+1. **Projects › Areas & Sites: ✎ beside every area and every site** (admin,
+   online). Before anything is written it says how many records will change, by
+   kind. The project keeps the GPS position, the radius and the status.
+2. Every record of that project that carries the old name gets the new one:
+   Daily Log, Assets, Maintenance (rounds and history too), Client requests,
+   Incidents, Drawings, Material requests and QHSE drafts. Only the area and
+   site fields are written.
+3. **Documents already issued keep the name they were issued with**: saved
+   reports, and QHSE records that were submitted or approved. The question says
+   so.
+4. The project remembers the former names. An entry written on a phone that was
+   offline, a draft, an import, a backup or the Recycle Bin that still brings a
+   former name is given the present one as it is saved.
+5. A rename cut short is not lost: the list says how many records still carry a
+   former name, with **Update them**, and so does the admin's bell.
+6. A name that already exists in the same place asks whether to **join** the
+   two. They cannot be separated again, and it says so.
+7. Deleting an area or a site now asks first, says how many records name it and
+   that its GPS position goes with it, and offers Inactive instead.
+
+### New — how the app opens (67)
+8. **What's new**: after an update the Dashboard shows what the version brought,
+   each line opening its place. A person sees only what their screens hold.
+   Versions missed are counted too. Later: More › What's new, or Settings ›
+   This Device. It holds v339 to v343.
+9. **Site photos**: every photo of a site on one screen by month and day (Work
+   Log, Incidents, Drawings, QHSE), from Daily Log, Projects, a project's page,
+   the "You are at" card and the client's portal. **Before and after**: a slider
+   or side by side, saved or shared as one dated picture. The list shows the
+   small copies; a full photo is fetched only when it is opened. Photos taken on
+   a drawing have no small copy and wait for a tap. Nothing is copied or stored.
+   Employees see the photos of their own entries, clients those of their own
+   projects and without names, as before.
+10. **Last opened**: Search with nothing typed shows the last ten records and
+    drawings. Only a kind and an id are kept, so a deleted record, or one no
+    longer open to the person, is not listed.
+11. **Your own bottom bar**: More › Choose this bar. Four places, each a section
+    or a single screen. What is not on the bar stays under More.
+12. **Arrange this screen** at the foot of the Dashboard: move its cards and put
+    away the ones not needed. The greeting stays, because it holds the alerts.
+    Default order brings the old one back.
+13. 10 to 12 and "Got it" are kept on the phone, per account: two people on one
+    phone each have their own.
+
+### Faults found on the way, corrected
+- Messages ("Saved", "Refused"…) were hidden behind the Areas & Sites window and
+  other windows of that kind (app.css).
+- With the Areas & Sites list open on two phones, a button of the older list
+  could act on the wrong line after the other changed it (05, 13).
+- A saved report opened with an empty Site when that site had been removed from
+  the project; its own site is now kept in the list (12).
+- Search results stood on the right side of their line, away from their icon
+  (app.css).
+
+### Files
+New: 66-places.js, 67-home.js, tests/checks-v343.cjs. Changed: 01, 03, 05, 06,
+07, 08, 09, 12, 13, 14, 28, 48, 49, 61, app.css, index.html, sw.js,
+build-min.js, audit-package.js, README.md, tests/browser-test.mjs, and min/.
+
+### Checked
+- audit-package.js, with 16 new checks in tests/checks-v343.cjs.
+- In a test browser with rules v72 enforced: a rename over all eight kinds of
+  record; capitals only, back to the first name, joining two sites and two
+  areas; two admins at once; a form open on another phone; a phone that was
+  offline; writes that fail half way; Recycle Bin, backup and CSV with former
+  names. The five ideas for nine accounts, offline, in light and dark, at the
+  width of a phone, with Arabic and Kurdish names, and with two people on one
+  phone.
+- The service worker from v342 to v343.
+
+### Known limits
+- Not tried on a real phone or with the company's own data.
+- A record that names two areas which both once had a site of the same name is
+  left as written: nobody can say which one was meant. It is counted and said.
+
 ## v342 — 2026-12-23
 A review of the whole app, screen by screen and tool by tool, with the faults
 it found corrected and the half-finished functions completed. Built on v341.
