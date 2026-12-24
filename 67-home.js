@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:344, L:[
+    {ic:"\u{1F4C4}", t:"Reports and labels open inside Gir\u00eak", d:"No second window and no address bar over it. The phone\u2019s Back closes the document and leaves you where you were.", tab:"Daily Log", find:"Work Log"},
+    {ic:"\u2197\uFE0F", t:"A report on a page of its own", d:"Tap \u2197 above an open report to keep it beside the app on a computer.", tab:"Daily Log", at:"Open a report, then \u2197 at the top"}]},
   {v:343, L:[
     {ic:"\u270F\uFE0F", t:"Edit the name of an area or a site", d:"The old records get the new name too, and a site is no longer deleted without a question.", tab:"Projects", can:() => isAdmin(), go:() => newsSites()},
     {ic:"\u{1F4F7}", t:"All the photos of a site", d:"On one screen, by date, with before and after side by side.", tab:"Daily Log", go:() => galOpen({})},

@@ -47,6 +47,9 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `67-home.js` — loaded at start-up (since v343): What's new after an update (`HOME_NEWS`, add the lines of each new
   version at its top; the audit fails when the version is missing), site photos with before and after, Last opened
   in Search, the person's own bottom bar and Dashboard order. All of it is kept on the phone, nothing in Firebase.
+- `report.html` — one document on a page of its own (since v344), opened with ↗ from the document viewer
+  (`docOpen`, `docShow` in `02-report-engine.js`). Reports, QHSE documents and labels open inside the app: never use
+  `window.open` with an empty address again, because the Android app shows Chrome's address bar over such a page.
 - `62-dwg-eye.js`, `63-dwg-onsite.js`, `64-dwg-whatif.js`, `65-dwg-replay.js` — Drawings: what a
   camera sees and when the sun shines into it, a pole or rack on a site photo at true size,
   what stops when something fails, and the installation film (since v341).
@@ -72,7 +75,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   also runs by hand: `npm i playwright && npx playwright install chromium`, then
   `node tests/browser-test.mjs`.
 - `tests/checks-v342.cjs` — one check for each fault corrected in the review of v342. `node audit-package.js`
-  runs it, so upload it together with the audit. `tests/checks-v343.cjs` does the same for what v343 added.
+  runs it, so upload it together with the audit. `tests/checks-v343.cjs` and
+  `tests/checks-v344.cjs` do the same for what those versions added.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)

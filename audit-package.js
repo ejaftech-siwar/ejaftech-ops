@@ -2510,7 +2510,7 @@ head("11. FEATURE PRESERVATION");
     ["single-line diagram","function dwMepPaintSld"], ["riser diagram","function dwMepPaintRiser"],
     ["AIA / NCS layer names","function dwMepNcs"], ["load schedule sheet","window.dwMepDbOpen"],
     ["one save, one record in the list","function dwStatePut"], ["tool names fit the bar, never cut","function dwTbFit"], ["MEP sheets only when they hold something","function dwMepRiserCols"], ["real-size equipment and 3D models","function dwMdSize"], ["DXF export with the whole drawing","bgNames.add"],
-    ["DORI check at the target","function dwDoriCheck("], ["push notifications","function pushRegister("], ["shared status colours","function statusColor("], ["accent colour","function accentDerive("],
+    ["DORI check at the target","function dwDoriCheck("], ["push notifications","function pushRegister("], ["shared status colours","function statusColor("], ["accent colour","function accentDerive("], ["documents open inside the app","function docOpen("],
     ["QHSE / ISO records","function renderQhse("], ["QHSE readiness dashboard","function qhItemState("], ["ISO audit pack","function qhPackBlocks("], ["Word (.docx) writer","function qhDocxBuild("],
   ];
   const lost = MARKERS.filter(([, m]) => !all.includes(m)).map(([n]) => n);
@@ -2533,6 +2533,9 @@ else bad("tests/checks-v342.cjs is missing", "the regression checks of v342 did 
 /* ── 13. v343 ── areas and sites renamed, and the five ideas of 67-home.js ── */
 if(exists("tests/checks-v343.cjs")) await require(path.resolve("tests/checks-v343.cjs"))({vm, ctx, read, exists, check, head});
 else bad("tests/checks-v343.cjs is missing", "the checks of v343 did not run");
+/* ── 14. v344 ── documents open inside the app, no empty window ── */
+if(exists("tests/checks-v344.cjs")) await require(path.resolve("tests/checks-v344.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v344.cjs is missing", "the checks of v344 did not run");
 
 /* ── VERDICT ────────────────────────────────────────────────────────────── */
 console.log(`\n${B}${"═".repeat(66)}${Z}`);

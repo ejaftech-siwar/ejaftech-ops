@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Girêk document</title>
+<!-- v344: one document on a page of its own, opened from the viewer (docPage in
+     02-report-engine.js). It has Girêk's own address, never an empty one, so the
+     Android app shows no address bar over it. The document comes from the window
+     that opened it; without one (the phone closed the browser and started again)
+     this page has nothing to show, and opens Girêk itself. -->
+</head>
+<body style="font:15px sans-serif;padding:28px;color:#03308B;background:#fff">Opening the document…
+<script>
+window.addEventListener("load", function(){ setTimeout(function(){
+  var h = "";
+  try{ var o = window.opener; h = (o && o.docPageHTML && o.docPageHTML(location.hash.slice(1))) || ""; }catch(e){}
+  if(!h){ location.replace("./"); return; }
+  document.open(); document.write(h); document.close();
+  var n = 0;
+  (function ready(){                              // printing is asked for once, when the pictures are in
+    if(document.readyState !== "complete" && ++n < 200) return setTimeout(ready, 100);
+    setTimeout(function(){ try{ window.focus(); window.print(); }catch(e){} }, 300);
+  })();
+}, 0); });
+</script>
+</body>
+</html>

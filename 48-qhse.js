@@ -907,7 +907,7 @@ function _qhFieldHTML(F, rec, ro){
     ctl = `<input type="${type}" value="${qhEsc(v)}" ${ev}="${on}" placeholder="${qhEsc(F.ph || "")}"${type === "text" && QH_PERSON_KEYS.includes(F.k) ? ' list="qhPeople"' : ""}>`;
   }
   if(ro) ctl = `<div style="padding:6px 0;white-space:pre-wrap;line-height:1.6">${qhEsc(qhFieldText(F, rec)) || '<span style="color:var(--muted)">—</span>'}</div>`;
-  return `<div class="field"${full}><label>${qhEsc(F.lb)}${req}</label>${ctl}${note}</div>`;
+  return `<div class="field${F.t === "dt" ? " dt-w" : ""}"${full}><label>${qhEsc(F.lb)}${req}</label>${ctl}${note}</div>`;   // v344: a date with its time takes the whole row on a phone
 }
 function _qhTableHTML(T, rec){
   const rows = rec.rows[T.k] || [];
@@ -1233,10 +1233,7 @@ async function qhExportDoc(refNo, title, periodLabel, blocks, meta){
   const body = qhBlocksHTML(blocks);
   if(fmt === "excel") return downloadReportExcel(refNo, title, body, periodLabel);
   const html = buildReportHTML(qhEsc(refNo), qhEsc(title), qhEsc(periodLabel), body, (meta && meta.project) || "");
-  const win = window.open("", "_blank");
-  if(!win){ alert("Please allow pop-ups to export PDF"); return; }
-  win.document.write(html); win.document.close();
-  win.onload = () => setTimeout(() => win.print(), 300);
+  docShow(docOpen(title, "Preparing the document\u2026"), html);   // v344: inside the app, no window to be blocked
 }
 function qhLogExport(refNo, reportType, meta){
   try{

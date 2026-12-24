@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v343';
+const CACHE = 'ejaftech-v344';
+// v344: reports, QHSE documents and labels open inside the app; report.html for one on its own page; quicker look-ups in the cache
 // v343: areas and sites renamed with their records; What's new, site photos, last opened, own bottom bar and Dashboard order
 // v341: light update — only files that changed are downloaded, the rest move over from the previous version
 // v340: one rack in 3D (pictures, PDF sheet, GLB, OBJ), drawing set PDF, material requests, sites map
@@ -20,7 +21,7 @@ const DWG_CACHE = 'girek-libredwg-0.9.11';
 // immutable, version-pinned URLs — caching them is what makes offline launch
 // possible at all; without them the module imports fail and nothing boots.
 const SHELL = [
-  './', './index.html', './manifest.json', './theme.css', './app.css', './firebase-init.js', './pwa-manifest.js',
+  './', './index.html', './report.html', './manifest.json', './theme.css', './app.css', './firebase-init.js', './pwa-manifest.js',
   // v335: the app icons are real files (Android app / PWABuilder need them), precached for offline
   './icons/girek-192.png', './icons/girek-512.png', './icons/girek-maskable-192.png', './icons/girek-maskable-512.png', './icons/girek-180.png',
   // v284: index.html loads the MINIFIED modules from min/ (build-min.js makes
@@ -115,9 +116,10 @@ const SHELL = [
 //  · Offline start is unchanged: an installed version is complete in its cache.
 const FILES = /*files*/{
   "index.html":["eeb0efd7318dcba95980a20997aab49c",5164],
+  "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["04137d4a07a1130ec7cda0ec1246da20",11638],
-  "app.css":["03833354fb24350077de82b78aba669b",241727],
+  "app.css":["a422f0c6d7f9c2bbd54216ae9db06674",245970],
   "firebase-init.js":["0b58d0c857ef26b224994da120cc5d75",7938],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -125,18 +127,18 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["4bbb936d03c3f077be2ae3789bfcfd0a",331286],
-  "min/02-report-engine.js":["92b906c50d16a09f249e84b84e5fd36b",114780],
-  "min/03-dashboard-logs.js":["37657ccde90e2fd482eb9e1b88632628",222929],
+  "min/01-core.js":["6444014bb3356c8beb851ec413947012",331328],
+  "min/02-report-engine.js":["b7f4af91916891ebc8264eee6ff3edf8",121149],
+  "min/03-dashboard-logs.js":["7a99087c0fa34250350588ce43094cb6",222924],
   "min/04-reports.js":["86e07769a2a9d292e97979ddae10d8e5",62408],
-  "min/05-assets.js":["634fb15297aec0f6550acb738f64b7cc",117617],
+  "min/05-assets.js":["326f18a8cd3a367c2b4063495e9cbeec",117464],
   "min/06-database.js":["dcad006a20b90121061882637860d2e4",67235],
   "min/07-instructions.js":["5d2e44aabe85d37c286cde5bd8f5ddcc",59706],
   "min/08-clients.js":["bb2589d638e2a86517ab72613c284ada",40097],
   "min/09-tasks-requests.js":["ef70d7f32aa9314a22238d3fbe9461c7",64107],
   "min/10-integrations.js":["d168d74a42486a5c6afe68f4bfd138b7",59378],
   "min/11-settings.js":["017f9b2f9c716528a8efc32036661411",70893],
-  "min/12-exports.js":["4838dcaf236ae840fc4133da6aea07cc",181050],
+  "min/12-exports.js":["9ca04df8debd417b7dbc57ecf534ca04",181127],
   "min/13-fieldops.js":["cdcb77733304f3b7d88da58ef330c95a",51259],
   "min/14-finance.js":["388b40b88f7bee173f7b402d0fb5af19",105482],
   "min/15-invoicing.js":["53a081e1724d394da9e92e0b82db2365",38838],
@@ -154,7 +156,7 @@ const FILES = /*files*/{
   "min/27-drawings.js":["0cfa5b319d5a2a378ddf238fddfa478d",77504],
   "min/61-plus.js":["78d60b6143c1a570244213508701b342",32268],
   "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
-  "min/67-home.js":["afa7f1bf31c34d8b41e5805db745eef8",44191],
+  "min/67-home.js":["d2d29257aa63c5bf0bbd34971ddc99ca",44586],
   "min/28-dwg-editor.js":["e453b08410303dd335f5bb46599e38b9",116387],
   "min/29-dwg-export.js":["caefc9d2004b9ed23998c0571080c942",71877],
   "min/30-dwg-arch.js":["975ddca5a1c9e8922ef76898d5ae9ac3",40564],
@@ -190,7 +192,7 @@ const FILES = /*files*/{
   "min/63-dwg-onsite.js":["8ffbc9d9cf6476fb8230d5a4b48a4e29",18173],
   "min/64-dwg-whatif.js":["f1d2e3004becaaf9103d351ad2b4f921",32823],
   "min/65-dwg-replay.js":["9067fc0b0a46844ba667c6920def1c8e",17891],
-  "min/48-qhse.js":["989b8e8b3bff38e81d5f004aa3f4a809",74176],
+  "min/48-qhse.js":["dd82b19e46e474e679431a5590414d07",74093],
   "min/49-qhse-pack.js":["9a93060e401f9192dd74e5e8ffdf7797",32089],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
   "vendor/libredwg/dwg-tidy.js":["20746efa66fd9da54f7647f96c24128e",4709],
@@ -238,7 +240,7 @@ async function ownFile(u, want) {
   }
   return last;
 }
-async function lightInstall() {
+async function lightInstall(refill) {
   const c = await caches.open(CACHE), check = canCheck();
   let keys = [];
   try { keys = (await caches.keys()).filter(k => /^ejaftech-v\d+$/.test(k)); } catch (_) {}
@@ -273,17 +275,36 @@ async function lightInstall() {
     if (x.ok) { await put(x.r, x.name); info.got++; info.bytes += x.size; return; }
     // Not this build's file. Program files and anything still in its previous
     // form are "old"; a style or font changed by hand on the server is used.
-    if (prog || (start && seen.includes(x.h))) { info.old.push(name); return; }
+    if (refill || prog || (start && seen.includes(x.h))) { info.old.push(name); return; }
     await put(x.r, x.name); info.got++; info.bytes += x.size; info.other.push(name);
   }));
   const need = info.miss.filter(n => n.startsWith('min/') || START_FILES.includes('./' + n));
   // On a phone that already runs a version, a file that did not arrive also
   // stops the install (it is asked for again at the next look). A first
   // install goes on: there is nothing older to keep running.
+  if (refill && (info.old.length || info.miss.length)) return;      // asked for again at the next start
   info.refused = !!(info.old.length || (need.length && olds.length));
   try { await c.put(UPD_INFO, new Response(JSON.stringify(info), {headers:{'Content-Type':'application/json'}})); } catch (_) {}
   if (info.old.length) throw new Error('server still sends the previous build');
   if (info.refused) throw new Error('some files did not arrive');
+}
+
+// v344 · "Update now", when the new version is slow to take over, and "Force
+// update" empty this cache and start again from the server. Only what that
+// start asked for came back into it, about forty of the hundred files: Drawings,
+// QHSE and the exports then missed on a phone that went offline. The note of the
+// install (UPD_INFO) goes with the rest, so when it is missing the whole set is
+// brought back, a little after the start, this build's own files and no others.
+let topUp = null;
+function fillAgain() {
+  return topUp || (topUp = (async () => {
+    try {
+      const c = await caches.open(CACHE);
+      if (await c.match(UPD_INFO)) return;
+      await new Promise(r => setTimeout(r, 3000));
+      await lightInstall(true);
+    } catch (_) {}
+  })());
 }
 
 self.addEventListener('install', (e) => {
@@ -443,13 +464,17 @@ self.addEventListener('fetch', (e) => {
       url.endsWith('/') ||
       url.includes('index.html') ||
       isAppAsset) {
+    if (e.request.mode === 'navigate') e.waitUntil(fillAgain());
     e.respondWith((async () => {
       const isNav = e.request.mode === 'navigate' || e.request.destination === 'document';
       let c = null;
       try { c = await caches.open(CACHE); } catch (_) {}
       const appNav = isNav && /\/(index\.html)?$/.test(new URL(url).pathname);   // v339: other pages (offline-check.html) are not the app
-      const hit = c && (await c.match(e.request, {ignoreSearch:true})
-                     || (appNav ? (await c.match('./index.html', {ignoreSearch:true})) || (await c.match('./', {ignoreSearch:true})) : null));
+      // v344: by the exact address first. A look-up that ignores what follows "?"
+      // reads every entry of the cache (about a hundred files), and one was made
+      // for the page and for each of its scripts at every start.
+      const find = async (q) => (await c.match(q)) || (await c.match(q, {ignoreSearch:true}));
+      const hit = c && (appNav ? (await find('./index.html')) || (await find('./')) : await find(e.request));
       if (hit) return hit;
       try {
         // A navigation Request may not be rebuilt with init options (v153).

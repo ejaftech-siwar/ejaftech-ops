@@ -586,11 +586,17 @@ if('serviceWorker' in navigator){
               // every file fresh (the worker is cache-first, so the wipe is what forces it).
               setTimeout(function(){
                 if(fired)return;
+                // v344: the new version has taken over, only its word did not arrive
+                // (a slow phone): a reload is enough, and its files stay
+                versionOf(reg.active).then(function(v){
+                if(fired)return;
+                if(buildNo(v)>buildNo(myCache)){ go(); return; }
                 // v341: only the app's own files; the DWG reader (8 MB) and the engine copy stay
                 var wipe=(typeof caches!=='undefined'&&caches.keys)?caches.keys().then(function(ks){
                   return Promise.all(ks.filter(function(k){ return /^ejaftech-v\d+$/.test(k); }).map(function(k){ return caches.delete(k); }));
                 }):Promise.resolve();
                 wipe.catch(function(){}).then(go);
+                });
               },5000);
             }catch(err){ window.location.reload(); }
           });
@@ -727,7 +733,7 @@ if('serviceWorker' in navigator){
      }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v343';"
+      var swCode = "const CACHE='ejaftech-v344';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -3526,7 +3532,7 @@ window.girekUpdInfoHTML = function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v343";
+const APP_BUILD = "v344";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
 // v342: every saved-report form as it is before anyone types in it, for "start a new one".

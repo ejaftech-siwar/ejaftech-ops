@@ -2540,7 +2540,7 @@ async function _qrDataURL(text){
   finally{ box.remove(); }
 }
 // Prints one A4 sheet per 21 devices (3 × 7, the common 63.5 × 38.1 mm label
-// sheet). The window opens first, inside the tap, so pop-up blockers allow it.
+// sheet). v344: shown inside the app, no window to be blocked.
 window.printDeviceLabels = async function(which){
   const all=state.devices||[];
   let list;
@@ -2549,12 +2549,12 @@ window.printDeviceLabels = async function(which){
   else list=(window._assetShown||[]).map(id=>all.find(d=>d.id===id)).filter(Boolean);
   if(!list.length){ toast("No devices to print — adjust the filters or select devices first"); return; }
   if(list.length>500 && !await uiConfirm(`Print ${list.length} labels (${Math.ceil(list.length/21)} sheets)?`)) return;
-  const win=window.open("","_blank");
-  if(!win){ alert("Please allow pop-ups to print labels"); return; }
-  win.document.write(`<p style="font:14px sans-serif;padding:20px">Preparing ${list.length} label(s)…</p>`);
+  const dv=docOpen("Device labels", `Preparing ${list.length} label${list.length===1?"":"s"}\u2026`);
+  try{
   const cells=[];
   let qrFail=0;
   for(const d of list){
+    if(dv!==_dv) return;                         // closed while the codes were being drawn
     const img=await _qrDataURL(devLabelLink(d.id));
     if(!img) qrFail++;
     const name=d.deviceName||d.model||"Device";
@@ -2573,8 +2573,7 @@ window.printDeviceLabels = async function(which){
   }
   const pages=[];
   for(let i=0;i<cells.length;i+=21) pages.push(`<div class="pg">${cells.slice(i,i+21).join("")}</div>`);
-  win.document.open();
-  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Device labels (${list.length})</title>
+  docShow(dv, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Device labels (${list.length})</title>
 <style>
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
@@ -2592,9 +2591,8 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000}
 .ft{font-size:6pt;margin-top:1mm;color:#444}
 @media print{.lb{border-color:transparent}}
 </style></head><body>${pages.join("")}</body></html>`);
-  win.document.close();
-  setTimeout(()=>{ try{ win.focus(); win.print(); }catch(e){} }, 400);
   if(qrFail) toast(`⚠ ${qrFail} QR code(s) could not be drawn — the QR library needs the internet the first time`);
+  }catch(e){ if(dv===_dv) docClose(); throw e; }
 };
 // "Log work on this device" from its page or a scanned label. Goes through
 // dailyStartFrom, so an entry being edited or written is never lost.

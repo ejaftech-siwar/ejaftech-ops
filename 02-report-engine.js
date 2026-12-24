@@ -708,6 +708,174 @@ function refOverrideField(){
 }
 window.refOverrideField = refOverrideField;
 
+// ═══ THE DOCUMENT VIEWER (v344) ═══════════════════════════════
+// Reports, QHSE documents and device labels used to open in a new, empty window
+// (window.open("","_blank")). In the Android app that window is a page called
+// about:blank, which is not Girêk's own address, so Chrome shows its address bar
+// over it. And when the phone closed Chrome while it was open, the next start
+// brought back that empty page, black, with Girêk hidden underneath.
+//
+// A document now opens over the app itself, in a frame: no window, no address
+// bar, nothing left behind. The phone's Back, ← and Escape close it. Printing is
+// asked of the frame, so the browser prints the document alone, with its own
+// page size, margins and page numbers, the same document as before.
+//
+// ↗ opens it on a page of its own (report.html, on Girêk's own address, never an
+// empty one): to keep a report beside the app on a computer, and for the
+// browsers that cannot print a frame (Chrome, Edge and Firefox on an iPhone).
+let _dv = null, _dvSkip = 0;
+const _dvDocs = new Map();                      // what report.html asks for, by number: the last four
+let _dvN = 0;
+function docPageHTML(n){ return _dvDocs.get(String(n)) || ""; }
+// A frame cannot be printed alone where the browser's app has put its own print
+// in place of the engine's (it prints the whole screen).
+function docFramePrints(w){
+  if(/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\//.test(navigator.userAgent)) return false;
+  try{ return typeof w.print === "function" && /\[native code\]/.test(Function.prototype.toString.call(w.print)); }catch(e){ return false; }
+}
+function docOpen(title, note){
+  let pushed = false;
+  if(_dv){ pushed = _dv.pushed; _dvDrop(); }    // one document at a time: the newer takes its place
+  const el = document.createElement("div");
+  el.className = "dv"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", title || "Document");
+  el.innerHTML = `<div class="dv-top"><button type="button" class="dv-ib" onclick="docClose()" aria-label="Close">\u2190</button>
+      <div class="dv-t" id="dvT">${escapeHtml(title || "Document")}</div>
+      <button type="button" class="dv-ib" id="dvPage" onclick="docPage()" title="Open on its own page" aria-label="Open on its own page" disabled>\u2197</button>
+      <button type="button" class="dv-pr" id="dvPr" onclick="docPrint()" disabled>\u{1F5A8}\uFE0F Print / PDF</button></div>
+    <div class="dv-st" id="dvSt"><div class="dv-wait" role="status"><i class="loader-spin"></i>${escapeHtml(note || "Preparing the document\u2026")}</div></div>
+    <div class="dv-zm" id="dvZm" hidden><button type="button" onclick="docZoom(1/1.35)" aria-label="Smaller">\u2212</button><button type="button" onclick="docZoom(0)" aria-label="Fit the width">\u2922</button><button type="button" onclick="docZoom(1.35)" aria-label="Larger">+</button></div>`;
+  const V = _dv = {el, st:el.querySelector("#dvSt"), prev:document.activeElement, title0:document.title, pushed, w:800, z:0, html:"", f:null, print:null, asked:false};
+  // what is under it cannot be reached by a tap, the keyboard or a screen reader
+  V.under = [...document.body.children].filter(x => x.id !== "toast" && x.tagName !== "SCRIPT" && !x.classList.contains("ui-dlg-wrap") && !x.inert);
+  V.under.forEach(x => { x.inert = true; });
+  document.body.appendChild(el); document.body.classList.add("dv-lock");
+  if(!V.pushed) try{ history.pushState({dv:1}, ""); V.pushed = true; }catch(e){}
+  try{ el.querySelector(".dv-ib").focus({preventScroll:true}); }catch(e){}
+  return V;
+}
+// The finished document. `V` is what docOpen gave: closed meanwhile, nothing shows.
+function docShow(V, html, o){
+  if(!V || V !== _dv) return false;
+  const q = o || {};
+  if(q.w) V.w = q.w;
+  V.html = html;
+  const m = /<title>([\s\S]*?)<\/title>/i.exec(html), name = m ? _xlText(m[1]) : "";
+  if(name){
+    // the phone and the computer offer the page's title as the PDF's file name
+    try{ document.title = name; }catch(e){}
+    V.el.querySelector("#dvT").textContent = name; V.el.setAttribute("aria-label", name);
+  }
+  const f = V.f = document.createElement("iframe");
+  f.className = "dv-f"; f.title = name || "Document"; f.srcdoc = html;
+  f.addEventListener("load", () => _dvReady(V));
+  V.st.appendChild(f);
+  _dvFit(V);
+  return true;
+}
+function _dvReady(V){
+  if(V !== _dv || V.ready) return;
+  const w = V.f.contentWindow, d = V.f.contentDocument;
+  if(!w || !d || d.URL === "about:blank") return;          // the empty frame before the document is in
+  V.ready = true;
+  try{ V.print = w.print.bind(w); V.frame = docFramePrints(w); }catch(e){ V.print = null; V.frame = false; }
+  // The document's own Print and Close buttons (they stay on report.html) act as the viewer's.
+  try{ w.print = () => docPrint(); w.close = () => docClose(); }catch(e){}
+  // For the screen only, so the paper is not touched: the width it is read at.
+  try{ const s = d.createElement("style"); s.media = "screen"; s.textContent = `html{min-width:${V.w}px;background:#fff}.actions button,.actions br{display:none}`; d.head.appendChild(s); }catch(e){}
+  try{
+    d.addEventListener("keydown", _dvKey, true);
+    d.addEventListener("click", e => {
+      const a = e.target && e.target.closest && e.target.closest("a[href]"); if(!a) return;
+      const h = a.getAttribute("href");
+      if(h[0] === "#"){ e.preventDefault(); const t = h.length > 1 && (d.getElementById(h.slice(1)) || d.getElementsByName(h.slice(1))[0]); if(t) t.scrollIntoView(); }
+      else if(/^https?:/i.test(h)){ e.preventDefault(); window.open(h, "_blank", "noopener"); }
+    }, true);
+    _dvPinch(V, w, d);
+  }catch(e){}
+  const wait = V.st.querySelector(".dv-wait"); if(wait) wait.remove();
+  ["dvPage", "dvPr"].forEach(id => { const b = V.el.querySelector("#" + id); if(b) b.disabled = false; });
+  _dvFit(V);
+  // Printing is asked for once by itself; the button asks again.
+  if(V.frame && !V.asked){ V.asked = true; setTimeout(() => { if(V === _dv) docPrint(); }, 300); }
+}
+function docPrint(){
+  const V = _dv; if(!V || !V.ready) return;
+  if(!V.frame || !V.print) return docPage();
+  try{ V.f.contentWindow.focus(); V.print(); }catch(e){ docPage(); }
+}
+function docPage(){
+  const V = _dv; if(!V || !V.html) return;
+  _dvDocs.set(String(++_dvN), V.html);
+  while(_dvDocs.size > 4) _dvDocs.delete(_dvDocs.keys().next().value);
+  if(!window.open("report.html#" + _dvN, "_blank")) toast("\u26A0 The browser blocked the page \u2014 allow pop-ups for Gir\u00EAk, then tap \u2197 again", 6000);
+}
+function _dvDrop(){
+  const V = _dv; if(!V) return; _dv = null;
+  try{ document.title = V.title0; }catch(e){}
+  V.under.forEach(x => { x.inert = false; });
+  V.el.remove(); document.body.classList.remove("dv-lock");
+  try{ if(V.prev && V.prev !== document.body && document.contains(V.prev)) V.prev.focus({preventScroll:true}); }catch(e){}
+}
+function docClose(fromBack){
+  const V = _dv; if(!V) return;
+  _dvDrop();
+  if(V.pushed && fromBack !== true){ try{ if(history.state && history.state.dv){ const n = _dvSkip = Date.now(); setTimeout(() => { if(_dvSkip === n) _dvSkip = 0; }, 900); history.back(); } }catch(e){} }
+}
+// Loaded before the drawing editor and the sheets of 67-home.js, so this one
+// hears Back first: with a document open, Back closes the document and no more.
+window.addEventListener("popstate", e => {
+  if(_dvSkip){ _dvSkip = 0; e.stopImmediatePropagation(); return; }
+  if(!_dv) return;
+  e.stopImmediatePropagation(); docClose(true);
+});
+function _dvKey(e){
+  if(!_dv || document.querySelector(".ui-dlg-wrap.in")) return;
+  if(e.key === "Escape"){ e.preventDefault(); docClose(); }
+  // The browser's own Ctrl+P would print the app with a piece of the document in it.
+  else if((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === "p"){ e.preventDefault(); docPrint(); }
+  e.stopPropagation();                          // never a shortcut of the screen underneath
+}
+window.addEventListener("keydown", _dvKey, true);
+window.addEventListener("resize", () => { if(_dv && _dv.f) _dvFit(_dv, _dv.own ? _dv.z : 0); });
+// The frame is laid out V.w wide (about the paper's width) and drawn smaller on a
+// phone, as the browser did with the old window. z = 0 fits it to the screen.
+function _dvFit(V, z){
+  const W = V.st.clientWidth || innerWidth, H = V.st.clientHeight || innerHeight, fit = Math.min(1, W / V.w);
+  V.own = !!z && z > fit * 1.01;                // the reader's own size, kept when the screen turns
+  V.z = V.own ? Math.min(3, z) : fit;
+  const s = V.f.style; s.width = W / V.z + "px"; s.height = H / V.z + "px"; s.transform = V.z === 1 ? "" : `scale(${V.z})`;
+  const b = V.el.querySelector("#dvZm"); if(b) b.hidden = fit >= 1 || !V.ready;
+}
+function docZoom(k, at){
+  const V = _dv; if(!V || !V.ready) return;
+  const w = V.f.contentWindow, z0 = V.z, p = at || {x:V.st.clientWidth / 2, y:V.st.clientHeight / 2}, x = w.scrollX + p.x / z0, y = w.scrollY + p.y / z0;
+  _dvFit(V, k ? z0 * k : 0);
+  w.scrollTo(x - p.x / V.z, y - p.y / V.z);
+}
+// Two fingers on the document: the page itself does not zoom in this app.
+function _dvPinch(V, w, d){
+  let P = null;
+  const two = e => { const a = e.touches[0], b = e.touches[1]; return {d:Math.hypot(a.screenX - b.screenX, a.screenY - b.screenY) || 1, x:(a.screenX + b.screenX) / 2, y:(a.screenY + b.screenY) / 2, cx:(a.clientX + b.clientX) / 2, cy:(a.clientY + b.clientY) / 2}; };
+  d.addEventListener("touchstart", e => { if(e.touches.length !== 2){ P = null; return; } const t = two(e); P = {t, z:V.z, x:w.scrollX + t.cx, y:w.scrollY + t.cy, px:t.cx * V.z, py:t.cy * V.z}; }, {passive:true});
+  d.addEventListener("touchmove", e => {
+    if(!P || e.touches.length !== 2 || V !== _dv) return;
+    if(e.cancelable) e.preventDefault();
+    const t = two(e); _dvFit(V, P.z * t.d / P.t.d);
+    w.scrollTo(P.x - (P.px + t.x - P.t.x) / V.z, P.y - (P.py + t.y - P.t.y) / V.z);
+  }, {passive:false});
+  d.addEventListener("touchend", e => { if(e.touches.length < 2) P = null; }, {passive:true});
+}
+Object.assign(window, {docOpen, docShow, docClose, docPrint, docPage, docPageHTML, docZoom});
+// The phone closed the browser with a document open: Girêk starts again without
+// it, so its step in the history goes too, or the next Back would do nothing.
+window.addEventListener("load", () => setTimeout(() => { try{ if(!_dv && history.state && history.state.dv) history.back(); }catch(e){} }, 0));
+// A link to another site, in a note or a description, opens beside Girêk. In
+// place of it, it took the app away and left Chrome's address bar in its stead.
+document.addEventListener("click", e => {
+  const a = !e.defaultPrevented && e.target && e.target.closest && e.target.closest("a[href]");
+  if(a && !a.target && !a.hasAttribute("download") && !a.isContentEditable && /^https?:$/.test(a.protocol) && a.origin !== location.origin){ a.target = "_blank"; a.rel = "noopener"; }
+});
+
 // v342: screens whose button says PDF and nothing else, and screens that offer
 // PDF or Word only. The format is one setting for the whole app, so after Excel
 // or Word was chosen on another screen "Export PDF" here gave that file instead.
@@ -719,16 +887,10 @@ function _rptFormatFor(reportType){
 }
 async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
   const fmt = _rptFormatFor(reportType);
-  // v342: the window opens now, while the tap still counts. A browser allows a
-  // new window only for a few seconds after it, and the number below can take
-  // longer than that on a weak signal: the report was then blocked, with its
-  // number already used.
-  let win = null;
-  if(fmt === "pdf"){
-    win = window.open("","_blank");
-    if(!win){alert("Please allow pop-ups to export PDF");return;}
-    try{ win.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Report</title></head><body style="font:15px sans-serif;padding:28px;color:#03308B">Preparing the report\u2026</body></html>'); }catch(e){}
-  }
+  // v344: the document opens inside the app, before its number is taken. (v342
+  // opened a window here for the same reason: a blocked one had already used the
+  // number.) The viewer cannot be blocked, so there is nothing left to refuse.
+  const dv = fmt === "pdf" ? docOpen(String(reportType||"Report").replace(/_/g," "), "Preparing the report\u2026") : null;
   try{
   // A hand-typed number is used verbatim and does NOT consume the automatic
   // sequence, so overriding one document never leaves a gap in the app's own
@@ -779,14 +941,8 @@ async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
   const html=buildReportHTML(escapeHtml(refNo),reportType,escapeHtml(periodLabel||""),bodyHTML,ident);
   if(fmt==="word")  return downloadReportWord(refNo,reportType,html,periodLabel,ident);
   if(fmt==="excel") return await downloadReportExcel(refNo,reportType,bodyHTML,periodLabel);
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  let asked=false;
-  const print=()=>{ if(asked) return; asked=true; win.setTimeout(()=>{ try{ win.focus(); win.print(); }catch(e){} },300); };
-  win.onload=print;
-  if(win.document.readyState==="complete") print();
-  }catch(e){ if(win) try{ win.close(); }catch(_){} throw e; }
+  docShow(dv, html);                                          // v344: printing is asked for once, there
+  }catch(e){ if(dv && dv === _dv) docClose(); throw e; }
 }
 
 // ═══════════════════════════════════════════════════════════════════════

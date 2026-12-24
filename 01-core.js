@@ -3991,7 +3991,7 @@ function _outsideOff(){
   try{ const bn = document.getElementById("bottomNav"); if(bn) bn.style.display = "none"; document.body.classList.remove("has-bnav", "fab-open", "has-savebar", "has-formbar"); }catch(e){}
   try{ ["fab", "fabSheet", "moreSheet", "moreScrim", "alertsPanel"].forEach(id => { const x = document.getElementById(id); if(x) x.remove(); }); }catch(e){}
   try{ if(typeof hideUndoBar === "function") hideUndoBar(); const t = document.getElementById("toast"); if(t) t.classList.remove("show"); }catch(e){}
-  try{ if(typeof phClose === "function") phClose(); if(typeof homeClose === "function") homeClose(null, true); if(typeof closeSitesModal === "function") closeSitesModal(); }catch(e){}   // v343: a window open over the app does not stay over the sign-in screen
+  try{ if(typeof docClose === "function") docClose(true); if(typeof phClose === "function") phClose(); if(typeof homeClose === "function") homeClose(null, true); if(typeof closeSitesModal === "function") closeSitesModal(); }catch(e){}   // v343: a window open over the app does not stay over the sign-in screen
 }
 function renderAccessEnded(){
   const d = _accessEndedInfo && _accessEndedInfo.date;

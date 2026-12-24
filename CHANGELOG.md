@@ -19,6 +19,124 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v344 — 2026-12-24
+Reports, QHSE documents and device labels open inside the app instead of a new
+window. Built on v343. **No new Firestore rules** (v72 stays) and no new APK
+(manifest.json and icons/ unchanged since v335). One new file: `report.html`.
+
+### Why
+William sent a picture of the Android app showing Chrome's address bar with
+`about:blank` over a black page, at most openings. Pressing Back once brought
+Girêk up from underneath. In Chrome's own source (stable 160) the bar of an app
+of this kind hides only over a page of the app's verified address, and an empty
+page has none; and when the phone has closed Chrome, the next start brings back
+the tab that was on top. Girêk opened an empty window in three places
+(`window.open("", "_blank")`: reports, QHSE documents, labels), and each one
+stayed on top until it was closed by hand. The link file of the APK
+(assetlinks.json) is right and was not the cause.
+
+### Changed
+1. **The document viewer** (`docOpen`, `docShow`, `docClose` in 02): every report
+   that becomes a PDF, every QHSE document and the sheet of labels open over the
+   screen, in a frame. ← , the phone's Back and Escape close it and nothing under
+   it. − ⤢ + and two fingers change its size on a phone.
+2. **Printing** is asked of the frame, once by itself and again with Print / PDF,
+   so the paper is the same as v343: the document's HTML is unchanged. The page
+   takes the document's title while it is open, because the phone offers it as
+   the name of the PDF. Ctrl+P prints the document, not the app behind it.
+3. **↗ opens the document on a page of its own**, `report.html`, on Girêk's own
+   address. Chrome, Edge and Firefox on an iPhone cannot print a frame alone, so
+   there Print / PDF uses that page. Started again without its document, it
+   opens Girêk.
+4. A number is taken only once the viewer is open, as in v342; no pop-up can be
+   blocked any more, so the "Please allow pop-ups" messages are gone.
+5. If the phone closes the app with a document open, Girêk starts on its own
+   address, and the step the document left in the history is removed.
+6. **A link to another website inside a note** opens beside Girêk. It used to
+   replace the app in its own window, with Chrome's bar over it.
+7. **Quicker start** (sw.js): the page and each program file are looked up in the
+   phone's copy by their exact address first. The old look-up, which ignores what
+   follows "?", read every entry of the cache, once for the page and once for
+   each of the start-up files.
+8. What's new holds two lines for v344.
+
+### Looked at and left as it is
+- **Static routing of the service worker** (`event.addRoutes`, cache first with
+  no worker started). It would save the start of the worker, but on a miss it
+  goes straight to the network: no fallback to the stored index.html offline and
+  no check of the file against its fingerprint. "Update now" and "Force update"
+  empty the cache on purpose and count on the worker to fill it again, so the
+  app could have lost its offline start, or mixed two versions.
+- WhatsApp, Google Maps and file links still open a new tab. When another app
+  takes the link, Chrome closes that tab by itself; when a website opens, its bar
+  shows because it is another website, and Back closes it.
+
+### Review
+William asked for the whole app to be reviewed for faults. Each fault below was
+seen in v343, corrected, and has a check in tests/checks-v344.cjs.
+
+**Working faults**
+1. **"Update now" on a slow phone, and "Force update", left the app incomplete
+   offline.** Both empty the phone's copy of the app; only the 38 or so files
+   that the next start asks for came back, out of about 96, so Drawings, QHSE and
+   the exports did not open without a signal. The whole set now comes back a few
+   seconds after the start (`fillAgain` in sw.js), this version's own files only.
+   And Update now no longer empties the copy when the new version has already
+   taken over and only its message was late.
+2. **The × of the Daily Log entry window did nothing** (the window that the 📷
+   button in the list opens): it looked for its window by the text of its style,
+   which the browser rewrites.
+3. **Deleting a photo in that window** asked twice, and Cancel closed the window.
+4. A link to another website in a note replaced the app (6 above).
+
+**Layout faults on a phone** (measured at 360 px, a usual width for an Android phone)
+5. **Forms ran past the card.** A column written `1fr` is never narrower than
+   what stands in it, and a date box is wide: the right-hand column of the Permit
+   to work stood 151 px outside the screen, and Leaves, Travel, Incidents,
+   Expenses, the calibration register and most From/To filters ran 7 px over
+   their card. In QHSE a date with its time now takes the whole row on a phone.
+6. **ELV calculators:** the result lines had no style, so each name stood against
+   its number ("Storage needed6.8 TB"). All five calculators.
+7. **Design checks:** the clash list showed as plain grey buttons. **Executive,
+   Top performers:** the name stood against the hours.
+8. **Stalled work items:** "Close job" was partly or wholly outside the card.
+9. Grey words on the dark section bars ("no rows", "0 of 8") could hardly be read.
+10. With the Larger text size: the Board's switch, Analytics, the save bar and a
+    few boxes with a button beside them ran past the screen.
+
+### Files
+New: report.html, tests/checks-v344.cjs. Changed: 01, 02, 03, 05, 12, 48, 67 and
+their min/ files, app.css, sw.js, audit-package.js, README.md, CHANGELOG.md,
+tests/checks-v342.cjs, tests/browser-test.mjs.
+
+### Checked
+- `node audit-package.js`: 541 checks passed, 0 failed (v343: 514). The new ones are in
+  tests/checks-v344.cjs, one or more for each fault above; one of them finds any
+  class written on a screen that has no style, the fault behind 6 and 7.
+- `tests/browser-test.mjs` passed, with four new checks for the viewer.
+- The 221 journeys of the earlier reviews were run on this version and on v343
+  side by side; no difference but numbers, times and the changes above.
+- Every report's page (18 kinds) is the same as v343 word for word, and six of
+  them were printed to PDF in both versions: the same picture on every page.
+- The viewer: 24 + 18 + 11 checks (Back, Escape, sizes, two fingers, number not
+  used up when a report fails, sign-out with a document open, the app started
+  again with a document open, report.html, links in notes, client and employee).
+- Service worker: update from v343 to v344, offline start, a half-finished
+  upload refused, Update now and Force update on a slow phone.
+- Random taps in all nine roles, about 8,000 taps over 12 runs: no script error,
+  no refused write, no broken text. Every tab and all 22 QHSE forms were
+  measured at 360 px and 1280 px, and every tab with the Larger text size:
+  nothing past the screen or its card.
+- William's repository was compared with v343: every file the same.
+
+### Known limits
+- Not tried on a phone. Chrome itself may still show the bar for a moment at a
+  cold start; that is not in Girêk's hands.
+- A blank page already on top from v343 stays until it is closed once with Back.
+- Printing from the frame was read in Chrome's source for Android and in
+  WebKit's for Safari; the print window itself cannot be opened in the test
+  browser.
+
 ## v343 — 2026-12-24
 Areas and sites can be renamed, and five ideas for how the app opens. Built on
 v342. **No new Firestore rules** (v72 stays for material requests; v71 keeps

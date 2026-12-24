@@ -1164,7 +1164,7 @@ function dashStalledPanel(){
       <button class="btn btn-sm btn-secondary" onclick="window._showStalled=false;render()">Hide</button>
     </div>
     <div class="dsh-h2">Open jobs with no visit for 14+ days. Entries group into one job by project · area · site · device · category — closing a job covers every entry inside it. Rows that differ in any of those are separate jobs.</div>
-    ${list.length?`<div style="display:grid;gap:7px;margin-top:9px">
+    ${list.length?`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin-top:9px">
       ${list.slice(0,25).map(w=>`<div class="dsh-row" style="cursor:default">
         <span class="dsh-dot" style="background:var(--warn)"></span>
         <span style="flex:1;min-width:0;cursor:pointer" onclick="dashOpenWorkItem(${jsArg(w.key)})">
@@ -3589,6 +3589,7 @@ async function deleteResolutionImageFromRecord(recordId, imageIndex){
   if(!(await fbSave("daily", { ...rec, id: recordId, resolutionImages: imgs }))) return;
   if(cut && cut.pid && typeof phDrop === "function") phDrop([cut.pid], imgs.some(x => x && x.pid === cut.pid) ? [] : [recordId]);   // v341
   toast(`Image removed. Record now has ${imgs.length} image(s).`);
+  return true;   // v344: the entry's window closes only when the photo is gone (Cancel closed it too, and the question came twice)
 }
 
 // View resolution details in a modal overlay
@@ -3598,7 +3599,7 @@ function viewResolution(recordId){
   if(typeof seenAdd==="function") seenAdd("daily", recordId);   // v343: Last opened
   const imgs = r.resolutionImages || [];
   const txt = r.resolutionText || "";
-  const overlay = document.createElement('div');
+  const overlay = document.createElement('div'); overlay.className = "res-ov";   // v344: × looked for this window by its style text, which the browser rewrites, so it did nothing
   overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,35,71,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
   overlay.onclick = (e) => { if(e.target === overlay) overlay.remove(); };
   overlay.innerHTML = `
@@ -3609,7 +3610,7 @@ function viewResolution(recordId){
           <div style="font-size:16px;font-weight:700;margin-top:2px">${escapeHtml(r.employee||"")} · ${fmtDate(r.date)}</div>
           <div style="font-size:12px;opacity:0.85;margin-top:2px">${escapeHtml(r.project||"")}</div>
         </div>
-        <button onclick="this.closest('div[style*=\\'position:fixed\\']').remove()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button>
+        <button onclick="this.closest('.res-ov').remove()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button>
       </div>
       <div style="padding:20px">
         ${(r.workType||r.taskStatus||r.taskCategory||r.taskSubcategory||r.area||r.site) ? `
@@ -3658,7 +3659,7 @@ function viewResolution(recordId){
                   <img src="${img.data}" style="width:100%;height:auto;display:block;cursor:pointer" onclick="phOpenDaily(${jsArg(recordId)},${idx})" alt="Photo ${idx+1}">
                   <div style="padding:5px 8px;background:#1B3A6B;color:white;font-size:10px;font-weight:600;display:flex;justify-content:space-between;align-items:center">
                     <span>📷 ${idx+1} · ${img.sizeKB||base64SizeKB(img.data)} KB</span>
-                    ${isAdmin() ? `<button onclick="uiConfirm('Delete this image from this record?').then(ok=>{if(ok)deleteResolutionImageFromRecord('${recordId}',${idx});this.closest('div[style*=position]').remove()})" style="background:#C53030;color:white;border:none;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:700" title="Admin: Delete">×</button>` : ''}
+                    ${isAdmin() ? `<button onclick="deleteResolutionImageFromRecord(${jsArg(recordId)},${idx}).then(ok=>{ if(ok) this.closest('.res-ov').remove(); })" style="background:#C53030;color:white;border:none;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:700" title="Admin: Delete">×</button>` : ''}
                   </div>
                 </div>
               `).join("")}
