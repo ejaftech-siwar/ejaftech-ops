@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v344). Run from the package folder:
+// Girêk — browser test (v339 to v345). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -17,6 +17,8 @@
 //      "What if it fails?" and the installation film draw on a canvas;
 //   7. (v344) a document opens over the app with no new window, asks for the
 //      print once, Back closes it, and report.html shows it on its own address.
+//   8. (v345) every kind of ready-made plan is drawn from its length and width,
+//      and a building of several floors makes its PDF set and a DXF section.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -141,6 +143,24 @@ ok(v341.wf === "CAM-01,RK-01-SW1" && v341.film && v341.plan && v341.sun, `v341: 
   const b = await page.evaluate(() => ({on:!!document.querySelector(".dv"), title:document.title, app:!!document.getElementById("loginEmail")}));
   ok(!b.on && b.app && b.title === "Gir\u00eak", "v344: Back closes the document and the app is underneath");
 }
+// v345
+const v345 = await page.evaluate(async () => {
+  const o = {types:0, bad:[]};
+  try{
+    if(!await loadPart("drawings")) return {err:"the drawings part did not load"};
+    for(const ty of DW_TPL_ORDER){ const T = DW_TPL[ty], R = dwTplFloors({ty, L:T.L, W:T.W}); if(R.floors.length && R.floors[0].walls.length > 3 && R.floors.every(f => f.walls.every(w => w.a.concat(w.b).every(isFinite)))) o.types++; else o.bad.push(ty); }
+    const R = dwTplFloors({ty:"off", L:30, W:18, nf:3, nb:1, rf:true}), F = _dwTpDocs(R, {nm:"Test building", no:"DWG-1", paper:"A1", project:"P"}), was = state.drawings;
+    F.forEach(d => { _dwDefaults(d); delete d._ok; }); state.drawings = F;
+    try{
+      o.floors = F.map(d => d.bld.lb).join(); o.levels = dwBldLevels(F).join();
+      const r = await dwBldExport(F, {...window._dwBx, f:"pdf", v3d:false}, () => {}); o.pages = r.pages; o.kb = Math.round((r.data.size || r.data.length || 0) / 1024);
+      const x = await dwBldExport(F, {...window._dwBx, f:"dxf", dxf:"sec"}, () => {}); o.dxf = !!(x && x.data);
+    }finally{ state.drawings = was; }
+  }catch(e){ o.err = String(e && e.message || e); }
+  return o;
+});
+ok(!v345.err && v345.types === 10, `v345: ten kinds of plan are drawn from length and width${v345.err ? " \u2014 " + v345.err : ""}${v345.bad && v345.bad.length ? " (not: " + v345.bad.join() + ")" : ""}`);
+ok(v345.floors === "B1,GF,1F,2F,RF" && v345.pages >= 9 && v345.dxf, `v345: a building of ${v345.floors} makes a PDF set of ${v345.pages} sheets and a DXF section`);
 for(const mode of ["light", "dark"]){
   const acc = await page.evaluate(m => { document.documentElement.setAttribute("data-theme", m); return typeof ACCENTS !== "undefined" ? ACCENTS.map(a => a.hex) : []; }, mode);
   for(const a of acc){ await page.evaluate(h => { localStorage.setItem("girek-accent", h); if(typeof applyAccent === "function") applyAccent(); }, a).catch(e => errors.push("accent: " + e.message)); }
