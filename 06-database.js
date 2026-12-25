@@ -549,7 +549,7 @@ async function saveUser(){
         const n = await cascadeRenameEmployee(renameFrom, newTracked);
         if(!window._cascadeFailed) toast(`✓ Renamed & synced ${n} record(s): ${renameFrom} → ${newTracked}`);
       }
-      userForm=null;userEditId=null;
+      userForm=null;userEditId=null; render();
       if(!renameFrom) saveToast("Updated ✓");
     }catch(e){console.error(e);toast("Update failed");}
     return;
@@ -582,7 +582,7 @@ async function saveUser(){
     await setDoc(doc(db,"users",newUid), userData);
 
     toast(`✓ User created successfully`);
-    userForm=null;
+    userForm=null; render();
   }catch(e){
     console.error(e);
     let msg="Create failed";
@@ -1197,7 +1197,7 @@ async function saveBranch(){
   if(n){ const k = await _renameRun(branchRenameJobs(oldName, name)); if(!window._cascadeFailed) toast(`✓ Branch renamed, ${k} record(s) updated`); }
   else toast(branchEditId?"Branch updated ✓":"Branch added ✓");
   if(oldName && state.globalBranchFilter===oldName) state.globalBranchFilter = name;
-  branchForm=null; branchEditId=null;
+  branchForm=null; branchEditId=null; render();
 }
 function editBranch(id){
   const b=(state.branches||[]).find(x=>x.id===id);
@@ -1307,7 +1307,7 @@ async function saveDept(){
   } else {
     saveToast("Saved ✓");
   }
-  deptForm = null; deptEditId = null;
+  deptForm = null; deptEditId = null; render();
 }
 function editDept(id){
   const d = state.departments.find(x=>x.id===id);

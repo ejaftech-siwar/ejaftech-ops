@@ -520,6 +520,7 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf));
   if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf); });
   (d.items || []).filter(it => !under(it)).forEach(paintItem);
+  if(o.cab !== false && typeof dwBldInPrims === "function") dwPaintPrims(P, dwBldInPrims(d, V, {label:o.lbl !== false}), xf);      // v345: cables that come from other floors
   if(V.notes !== false) (d.notes || []).forEach(n => dwPaintPrims(P, dwNotePrims(n, d), xf));
   P.unclip();
 }
@@ -727,7 +728,12 @@ function dwComposeSheet(P, d, bg, opt){
   dwNorthArrow(P, G.area.x + G.area.w - 12 * f, G.area.y + G.area.h - 14 * f, 7 * f, d.north);
   dwScaleBar(P, dd, xf, G.area.x + 6, G.area.y + 6, Math.min(70, G.area.w * 0.3));
   // legend
-  const rows = dwLegendRows(dd, o);
+  dwPaintLegend(P, dd, dwLegendRows(dd, o), F, G);
+  return G;
+}
+// The legend in the title strip, between F.legendTop and F.legendBottom.
+function dwPaintLegend(P, dd, rows, F, G){
+  const f = G.f;
   if(rows.length){
     const x = F.x0 + 2.5 * f, w = G.strip - 5 * f;
     let top = F.legendTop - 1.5 * f;
@@ -745,7 +751,6 @@ function dwComposeSheet(P, d, bg, opt){
     });
     if(rows.length > shown.length) P.text(`+ ${rows.length - shown.length} more — see the device schedule`, x, F.legendBottom + 2 * f, {size:1.8 * f, color:DW_MUTE});
   }
-  return G;
 }
 // Further sheets share the frame and the title block.
 function dwComposeExtra(P, d, kind, chunk, opt){
@@ -954,7 +959,7 @@ function _dwPrimDxf(W, P, L, lt){
   else if(P.t === "x") W.text(P.s, P.x, P.y, P.h * 0.72, P.r || 0, P.al, P.va, L);
 }
 function dwDxfModel(d, bg, opt){
-  const o = opt || {}, W = new DwDxf(), R = dwSymR(d), th = dwTxtH(d), wpm = dwWpm(d);
+  const o = opt || {}, W = o.W || new DwDxf(), R = dwSymR(d), th = dwTxtH(d), wpm = dwWpm(d);
   // AIA / NCS layer names when asked (the building already uses them)
   // v297: the background keeps its own layer names, so the file reads as the original plus what was added
   const bgNames = new Set();
@@ -1012,8 +1017,9 @@ function dwDxfModel(d, bg, opt){
     W.insert(name, x, y, R, a, L);
     if(it.tag && o.lbl !== false){ const LP = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br; W.text(it.tag, x + LP[0] * R, y + LP[1] * R, th * 0.72, 0, LP[2], LP[3], LT); }
   });
+  if(o.cab !== false && typeof dwBldInPrims === "function") dwBldInPrims(d, {}, {label:o.lbl !== false}).forEach(P => { const L = W.layer("ELV-CABLE-RISER", 8); _dwPrimDxf(W, P, L); });      // v345
   (d.notes || []).forEach(n => { const L = W.layer("ELV-TEXT", 7); dwNotePrims(n, d).forEach(P => _dwPrimDxf(W, P, L)); });
-  return W.toString();
+  return o.W ? W : W.toString();
 }
 // Pole details / rack elevations as a DXF in millimetres (one sheet after another).
 class DwDxfPages extends DwDxfSheet {

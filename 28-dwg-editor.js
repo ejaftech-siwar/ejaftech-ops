@@ -63,24 +63,27 @@ window.dwOpen = async function(id, opt){
   if(!src) return toast("That drawing is no longer available");
   if(typeof seenAdd === "function") seenAdd("drawings", id);      // v343: Last opened
   if(_dwE){
-    if(_dwE.id === id){ if(o.focus) dwEdFocus(o.focus); return; }
+    if(_dwE.id === id && !o.fresh){ if(o.focus) dwEdFocus(o.focus); return; }
     if(!await dwCloseAsk()) return;
     try{ window.removeEventListener("resize", _dwE._resize); }catch(e){}
   }
-  const d = _dwDefaults(dwClone(src));
+  const d = _dwDefaults(dwClone(src)), was = _dwE;
   let view = {};
   try{ view = JSON.parse(localStorage.getItem(_dwViewKey(id)) || "{}"); }catch(e){}
   _dwE = {id, d, baseAt:src.updatedAt || "", baseBg:(src.bg && src.bg.fid) || "", dirty:false, mode:"select", place:null, sel:null, tmp:null, hover:null,
     undo:[], redo:[], s:1, tx:0, ty:0, ptr:new Map(), g:null, bg:null, bgErr:"", lastTap:null,
     canEdit:dwCanEdit(), ortho:true, zoneShape:"poly", zoneType:"zone", cableType:"", angLock:"90", dragPlace:true,
     view:Object.assign({sheet:true, cov:true, cab:true, tray:true, lbl:true, status:false, bg:true, zones:true, notes:true, det:false, clash:false, sys:{}, lay:{}, arch:{}}, view)};
+  // v345: from one floor of a building to another, what is shown stays the same
+  if(o.view) Object.assign(_dwE.view, o.view);
   dwPrefsLoad(_dwE);                             // v319: angle lock and drag-to-place, kept on this device
   if(typeof dwBuildInit === "function") dwBuildInit(_dwE);
+  if(o.tb && o.tb !== "cad") _dwE.tb = _dwE.view.tb = o.tb;
   document.body.classList.add("dw-lock");
   dwEdBuild();
   dwEdFit();
   dwEdRenderAll();
-  try{ history.pushState({dwEd:id}, ""); _dwE.pushed = true; }catch(e){}
+  try{ if(was && was.pushed && history.state && history.state.dwEd) history.replaceState({dwEd:id}, ""); else history.pushState({dwEd:id}, ""); _dwE.pushed = true; }catch(e){}      // v345: one step back however many drawings were opened in it
   // Unsaved work from a session that ended before saving
   try{
     const dr = JSON.parse(localStorage.getItem(_dwDraftKey(id)) || "null");
@@ -147,7 +150,7 @@ function dwEdBuild(){
   <div class="dw-stage" id="dwStage">
     <svg id="dwSvg" xmlns="${DW_SVGNS}" class="dw-svg">
       <g id="dwV">
-        <g id="dwPaper"></g><g id="dwBg"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
+        <g id="dwPaper"></g><g id="dwBg"></g><g id="dwBlw"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
       </g>
     </svg>
     <div class="dw-hint" id="dwHint" aria-live="polite"></div>
@@ -163,7 +166,7 @@ function dwEdBuild(){
   <div class="dw-tools" id="dwTools"></div>`;
   document.body.appendChild(el);
   const svg = el.querySelector("#dwSvg");
-  E.els = {root:el, svg, v:el.querySelector("#dwV"), paper:el.querySelector("#dwPaper"), bg:el.querySelector("#dwBg"), arch:el.querySelector("#dwArch"), under:el.querySelector("#dwUnder"), zones:el.querySelector("#dwZones"),
+  E.els = {root:el, svg, v:el.querySelector("#dwV"), paper:el.querySelector("#dwPaper"), bg:el.querySelector("#dwBg"), blw:el.querySelector("#dwBlw"), arch:el.querySelector("#dwArch"), under:el.querySelector("#dwUnder"), zones:el.querySelector("#dwZones"),
     cov:el.querySelector("#dwCov"), tray:el.querySelector("#dwTray"), cab:el.querySelector("#dwCab"), items:el.querySelector("#dwItems"), notes:el.querySelector("#dwNotes"),
     sel:el.querySelector("#dwSel"), tmp:el.querySelector("#dwTmp"), panel:el.querySelector("#dwPanel"), tools:el.querySelector("#dwTools"),
     hint:el.querySelector("#dwHint"), sbar:el.querySelector("#dwSbar"), stage:el.querySelector("#dwStage")};
@@ -183,6 +186,7 @@ function dwEdBuild(){
   dwEdTitle();
   dwEdTools();
   dwEdSaveState();
+  if(typeof dwBldEdBar === "function") dwBldEdBar();       // v345: the floors of its building
 }
 function dwEdTitle(){
   const E = _dwE; if(!E) return;
@@ -261,7 +265,7 @@ function dwEdKeepView(){
   const E = _dwE; if(!E) return;
   clearTimeout(E._vt);
   E._vt = setTimeout(() => { try{ localStorage.setItem(_dwViewKey(E.id), JSON.stringify({cov:E.view.cov, cab:E.view.cab, lbl:E.view.lbl,
-    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb, sheet:E.view.sheet})); }catch(e){} }, 400);
+    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb, sheet:E.view.sheet, blw:E.view.blw || ""})); }catch(e){} }, 400);
 }
 function dwEdScaleBar(){
   const E = _dwE; if(!E) return;
@@ -434,7 +438,7 @@ function dwEdRenderContent(){
   E.els.zones.innerHTML = V.zones ? d.zones.map(z => dwZonePrims(z, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
   E.els.cov.innerHTML = V.cov && dwUpm(d) ? _dwCovHTML(d, o) : "";
   if(E.els.tray) E.els.tray.innerHTML = V.tray !== false && typeof dwMepTrayPrims === "function" ? (d.trays || []).map(t => `<g data-t="${_dwEsc(t.id)}">${dwMepTrayPrims(t, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
-  E.els.cab.innerHTML = V.cab ? d.cables.filter(c => dwCabOn(c, d, V)).map(c => `<g data-c="${_dwEsc(c.id)}">${dwCablePrims(c, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
+  E.els.cab.innerHTML = V.cab ? d.cables.filter(c => dwCabOn(c, d, V)).map(c => `<g data-c="${_dwEsc(c.id)}">${dwCablePrims(c, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") + (typeof dwBldInPrims === "function" ? dwBldInPrims(d, V, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("") : "") : "";
   // v329: ground areas, pools and parking bays lie under the walls, cables and devices
   const _under = it => { const Kd = dwKind(it.k); return !!(Kd && Kd.under); };
   const _itemSvg = it => {
@@ -448,6 +452,7 @@ function dwEdRenderContent(){
   });
   if((V.det || V.clash) && typeof dwCkRender === "function"){ try{ dwCkRender(); }catch(e){ console.warn("checks", e); } }   // v325
   if(typeof dwArchRender === "function") dwArchRender();
+  if(typeof dwBldRenderBelow === "function") dwBldRenderBelow();        // v345
   dwEdRenderSel();
 }
 // The drawn position of an item (a camera on a pole sits beside it).
@@ -666,6 +671,7 @@ window.dwSave = async function(silent){
   }
   // v299: many CAD edits are folded into the background file before they outgrow the drawing
   if(typeof dwCadBeforeSave === "function") await dwCadBeforeSave(E);
+  if(E.d.bld && E.d.lvl) E.d.bld.lb = E.d.lvl;      // v345: the floor's code in its building is the drawing's Level
   const rec = dwClone(E.d);
   rec.id = E.id; rec.updatedAt = dwNow(); rec.updatedBy = dwMe();
   const size = dwDocBytes(rec);                  // v342
@@ -725,6 +731,7 @@ function dwEdDestroy(fromBack){
 window.addEventListener("popstate", () => {
   // the 3D view closing itself steps back over its own history entry
   if(window._dwSkipPop){ window._dwSkipPop = false; return; }
+  if(typeof _dw3 !== "undefined" && _dw3 && _dw3.bl && document.getElementById("dw3d")){ dw3dClose(true); return; }      // v345: the building in 3D lies over its window
   if(typeof dwLayPop === "function" && dwLayPop()) return;      // v341: a full-screen tool over the editor
   const E = _dwE; if(!E) return;
   if(document.getElementById("dw3d")){ if(typeof dw3dClose === "function") dw3dClose(true); return; }
@@ -1769,6 +1776,7 @@ function dwPropsItemHTML(it){
   if(sys === "pa"){ dev.push(_dwFld("PA zone", _dwInp("p.zone", p.zone, "text"))); if(/^pa_(ceil|horn|wall)$/.test(it.k)) dev.push(_dwFld("Tap (W)", _dwInp("p.tap", p.tap, "number"))); }
   if(dev.length) parts.push(`<div class="dw-sec"><div class="dw-sh">Device</div><div class="dw-grid2">${dev.join("")}</div></div>`);
   if(typeof dwMepItemHTML === "function") parts.push(dwMepItemHTML(it));
+  if(typeof dwBldItemHTML === "function") parts.push(dwBldItemHTML(it));      // v345: cables to other floors
   if(typeof dwRkItemHTML === "function") parts.push(dwRkItemHTML(it));      // v307: patching, recorder, panel, PoE
   if(typeof dwCbItemHTML === "function") parts.push(dwCbItemHTML(it));      // v313: FTTH, camera mounting, gas, mantrap
   if(typeof dwCkItemHTML === "function") parts.push(dwCkItemHTML(it));      // v325: detector coverage
@@ -1926,7 +1934,7 @@ window.dwAssetCreate = async function(ids){
 function dwPropsCableHTML(c){
   const E = _dwE, d = E.d, L = dwCableLen(c, d), ed = E.canEdit;
   const tagOf = id => { const it = d.items.find(x => x.id === id); return it ? it.tag : "—"; };
-  return `<div class="dw-ph"><span class="dw-cabsw" style="--c:${(DW_CABLES[c.t] || DW_CABLES.cat6).c}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(c.tag || "")}" ${ed ? `onchange="dwSetP('tag',this.value)"` : "disabled"} aria-label="Cable tag"><span>Cable · ${_dwEsc(tagOf(c.from))} → ${_dwEsc(tagOf(c.to))}</span></div>
+  return `<div class="dw-ph"><span class="dw-cabsw" style="--c:${(DW_CABLES[c.t] || DW_CABLES.cat6).c}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(c.tag || "")}" ${ed ? `onchange="dwSetP('tag',this.value)"` : "disabled"} aria-label="Cable tag"><span>Cable · ${_dwEsc(tagOf(c.from))} → ${_dwEsc(c.xf && typeof dwBldXfTo === "function" ? dwBldXfTo(c, d) : tagOf(c.to))}</span></div>
     <button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button></div>
   <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">
     ${_dwFld("Type", typeof dwCbTypeSel === "function" ? dwCbTypeSel(c) : _dwSel("t", c.t, Object.keys(DW_CABLES).map(k => [k, DW_CABLES[k].lb]), true))}
@@ -1935,7 +1943,7 @@ function dwPropsCableHTML(c){
     ${L.ok ? `<div class="dw-kv"><div><span>Route</span><b>${dwFmtLen(L.plan)} m</b></div><div><span>Vertical</span><b>${dwFmtLen(L.vert)} m</b></div><div><span>Slack</span><b>${dwRound(L.slack, 1)}%</b></div><div><span>To order</span><b>${dwFmtLen(L.total)} m</b></div></div>`
            : `<div class="dw-note">Lengths need a scale — calibrate the drawing.</div>`}
     <div class="dw-note">Drag a point to move it, the small + to add a bend, tap a point to remove it.</div></div>
-  ${typeof dwMepCableHTML === "function" ? dwMepCableHTML(c) : ""}
+  ${typeof dwBldCableHTML === "function" ? dwBldCableHTML(c) : ""}${typeof dwMepCableHTML === "function" ? dwMepCableHTML(c) : ""}
   ${typeof dwCbCableHTML === "function" ? dwCbCableHTML(c) : ""}
   ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCableReverse()">⇄ Reverse</button><button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button></div>` : ""}</div>`;
 }
@@ -2030,6 +2038,7 @@ window.dwMenu = async function(){
     {v:"revs", label:"✎ Revisions"},
     racks ? {v:"racks", label:`▤ Rack elevations (${racks})`} : null,
     poles ? {v:"poles", label:`↕ Pole details (${poles})`} : null,
+    ...(typeof dwBldMenuItems === "function" ? dwBldMenuItems(d, ed) : []),
     ...(typeof dwMepMenuItems === "function" ? dwMepMenuItems(d, ed) : []),
     ...(typeof dwRkMenuItems === "function" ? dwRkMenuItems(d, ed) : []),
     ...(typeof dwCbMenuItems === "function" ? dwCbMenuItems(d, ed) : []),
@@ -2039,6 +2048,7 @@ window.dwMenu = async function(){
     ed ? {v:"renum", label:"# Renumber tags"} : null,
     ed && unl ? {v:"assets", label:`+ Create ${unl} device${unl === 1 ? "" : "s"} in Assets`} : null,
     {v:"close", label:"Close the drawing"}].filter(Boolean), {title:d.sheetNo || "Drawing"});
+  if(typeof dwBldMenuDo === "function" && dwBldMenuDo(v)) return;
   if(typeof dwMepMenuDo === "function" && dwMepMenuDo(v)) return;
   if(typeof dwRkMenuDo === "function" && dwRkMenuDo(v)) return;
   if(typeof dwCbMenuDo === "function" && dwCbMenuDo(v)) return;
@@ -2154,7 +2164,7 @@ window.dwLayersOpen = function(){
       ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}
       ${E.canEdit && d.cables.length ? tg(d.cabTy !== false, "dwRtToggleCabTy()", "Cable type on cable labels") : ""}</div>
     ${V.status ? `<div class="dw-legend">${DW_MARK_ORDER.map(s => `<span><i class="dw-dot" style="background:${DW_MARK[s].c}"></i>${DW_MARK[s].lb}</span>`).join("")}</div>` : ""}
-    ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}
+    ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}${typeof dwBldLayersHTML === "function" ? dwBldLayersHTML() : ""}
     ${bgl.length && E.bg.cad && E.canEdit && typeof dwCadLayersOpen === "function" ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayersOpen()">▤ AutoCAD layers — colour, lock, rename, new</button></div>` : ""}
     ${bgl.length ? `<div class="dw-sh">Background layers (${bgl.length})</div><div class="dw-tgs col">${bgl.map(L => tg(V.lay[L.n] !== false, `dwToggleLay(${jsArg(L.n)})`, `<i class="dw-dot" style="background:${dwAci(L.c)}"></i>${_dwEsc(L.n)}`, L.polys.length ? String(L.polys.length) : "")).join("")}</div>` : ""}
   </div>`, {wide:true});

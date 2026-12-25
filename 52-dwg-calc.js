@@ -367,8 +367,10 @@ function _dwRegRev(d){
   return {rev:d.rev || (cur && cur.r) || "0", date:(cur && cur.d) || tsDay(d.updatedAt), desc:(cur && cur.desc) || ""};
 }
 function dwRegList(project){
+  const no = d => String(d.bld && d.bld.no || d.sheetNo || "");
   return (state.drawings || []).filter(d => !project || (d.project || "") === project)
-    .slice().sort((a, b) => String(a.sheetNo || "").localeCompare(String(b.sheetNo || ""), undefined, {numeric:true}) || dwTitleOf(a).localeCompare(dwTitleOf(b)));
+    .slice().sort((a, b) => a.bld && b.bld && a.bld.id === b.bld.id ? (Number(a.bld.i) || 0) - (Number(b.bld.i) || 0)          // v345: a building's floors from the bottom up
+      : no(a).localeCompare(no(b), undefined, {numeric:true}) || dwTitleOf(a).localeCompare(dwTitleOf(b)));
 }
 window._dwReg = window._dwReg || {project:"", pick:null, to:"", attn:"", purpose:"For approval", fmt:"PDF", copies:"1", no:"", notes:""};
 window.dwRegOpen = function(){

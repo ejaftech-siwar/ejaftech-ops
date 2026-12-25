@@ -106,6 +106,12 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:345, L:[
+    {ic:"\u{1F4D0}", t:"A plan from its length and width", d:"Pick data centre, hospital, factory, offices, telecom or bank and type two numbers. It is drawn with its rooms, doors and stairs, and everything on it can be changed.", tab:"Drawings", can:() => dwCanEdit(), go:() => { switchTab("Drawings"); dwTplOpen(); }},
+    {ic:"\u{1F3E2}", t:"Buildings of several floors", d:"A plan for each floor and one for all of them, with the basement, stairs, light wells, roofs, sections, facades, 3D and quantities.", tab:"Drawings", at:"Drawings, then the card of a building"},
+    {ic:"\u21C5", t:"Cables from floor to floor", d:"The length counts the height between the floors.", tab:"Drawings", can:() => dwCanEdit(), at:"In a building: tap a device, then Cable to another floor"},
+    {ic:"\u2B07\uFE0F", t:"Export a whole building", d:"One PDF set, DXF, Excel with a column for each floor, pictures and 3D.", tab:"Drawings", at:"Open a building, then Export"},
+    {ic:"\u{1F446}", t:"Swipe between tabs", d:"The screen follows your finger, and a short flick is enough."}]},
   {v:344, L:[
     {ic:"\u{1F4C4}", t:"Reports and labels open inside Gir\u00eak", d:"No second window and no address bar over it. The phone\u2019s Back closes the document and leaves you where you were.", tab:"Daily Log", find:"Work Log"},
     {ic:"\u2197\uFE0F", t:"A report on a page of its own", d:"Tap \u2197 above an open report to keep it beside the app on a computer.", tab:"Daily Log", at:"Open a report, then \u2197 at the top"}]},

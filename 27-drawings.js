@@ -652,7 +652,7 @@ function dwItemPrims(it, d, opt){
     out.push({t:"p", pts:c4.flatMap(q => [X(q[0], q[1]), Y(q[0], q[1])]), z:true, st:col, fi:dwHexMix(col, 0.86), lw:0.3});
     // front edge, heavier, and the door swing direction
     out.push({t:"p", pts:[X(dp / 2, -w / 2), Y(dp / 2, -w / 2), X(dp / 2, w / 2), Y(dp / 2, w / 2)], z:false, st:col, lw:0.7});
-    out.push({t:"x", s:it.tag || "", x, y, h:Math.min(w * 0.28, dwTxtH(d) * 1.1), r:0, al:"c", va:"m", co:col, b:true});
+    out.push({t:"x", s:it.tag || "", x, y, h:Math.min(w * 0.28, dwTxtH(d) * 1.1), r:it.lr ? 90 : 0, al:"c", va:"m", co:col, b:true});   // v345: lr, a rack in a row has its tag along its depth
     return out;
   } else if(typeof dwMdPrims === "function" && dwMdPrims(it, d, o, col, out)){
     return out;                                                    // v297: drawn at its real size
@@ -1747,14 +1747,14 @@ function renderDrawings(){
   const tot = all.reduce((a, d) => a + (d.items || []).filter(dwCountable).length, 0);
   return `
   <div class="card dw-head">
-    <div class="dw-head-r">
+    <div class="dw-head-r dw-head-g">
       <div style="flex:1;min-width:200px">
         <div class="card-title" style="margin:0">\u{1F4D0} ELV Drawings <span class="count-pill">${all.length}</span></div>
         <div class="dw-sub">Cameras, doors, detectors, speakers, network, racks and poles on the building plan — linked to Assets, followed on site, exported to PDF, DXF, pictures and Excel.${tot ? ` ${tot.toLocaleString("en-GB")} devices placed.` : ""}</div>
       </div>
       ${all.length ? `<button class="btn btn-secondary" onclick="dwRegOpen()">☰ Register &amp; transmittal</button>` : ""}
       <button class="btn btn-secondary" onclick="mrOpen()">\u{1F4E6} Material requests</button>
-      ${edit ? `<button class="btn btn-primary" onclick="dwNewOpen()">+ New drawing</button>` : ""}
+      ${edit ? `<button class="btn btn-secondary" onclick="dwTplOpen()">\u{1F3E2} Ready-made plan</button><button class="btn btn-primary" onclick="dwNewOpen()">+ New drawing</button>` : ""}
     </div>
     ${denied ? `<div class="dw-warn" style="margin-top:10px">⚠ Drawings are blocked by the Firestore rules. Publish the newest rules file (<b>firestore-rules-v72</b> or later) in the Firebase console.</div>` : ""}
   </div>
@@ -1765,10 +1765,10 @@ function renderDrawings(){
     <select onchange="window._dwF.st=this.value;render()"><option value="">Any status</option>${Object.keys(DW_STATUS).map(s => `<option value="${s}" ${s === F.st ? "selected" : ""}>${DW_STATUS[s].lb}</option>`).join("")}</select>
   </div>` : ""}
   ${!all.length ? `<div class="card"><div class="empty empty2"><span class="e-ic">\u{1F4D0}</span><div class="e-t">No drawings yet</div>
-      <div class="e-m">${edit ? "Start one from an AutoCAD DXF, a PDF plan or a picture — or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
+      <div class="e-m">${edit ? "Start from a ready-made plan (length and width only), an AutoCAD DXF, a PDF plan, a picture or a blank sheet." : "Drawings shared with you will appear here."}</div></div></div>`
     : !list.length ? `<div class="card"><div class="empty">No drawing matches these filters.</div></div>`
     : Object.keys(groups).map(g => `<div class="dw-grp"><div class="dw-grp-h">${typeof prjMark === "function" ? prjMark(g, 16) : ""}${escapeHtml(g)} <span>${groups[g].length}</span></div>
-        <div class="dw-grid">${groups[g].map(dwCardHTML).join("")}</div></div>`).join("")}`;
+        <div class="dw-grid">${typeof dwBldCards === "function" ? dwBldCards(groups[g]) : groups[g].map(dwCardHTML).join("")}</div></div>`).join("")}`;
 }
 function dwCardHTML(d){
   const st = DW_STATUS[d.status || "draft"] || DW_STATUS.draft, sc = dwSystemsOf(d), pr = dwProgress(d);
@@ -1797,10 +1797,12 @@ window.dwCardMenu = async function(id){
     {v:"open", label:"Open", primary:true},
     {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, PDF or picture" : "📐 Add a plan — DWG, DXF, PDF or picture", disabled:!edit, note:edit ? "" : "Needs edit rights"},
     {v:"dup", label:"Duplicate", disabled:!edit, note:edit ? "" : "Needs edit rights"},
+    typeof dwBldPut === "function" && !(d.bld && d.bld.id) ? {v:"bld", label:"\u{1F3E2} Put in a building of several floors\u2026", disabled:!edit, note:edit ? "" : "Needs edit rights"} : null,
     {v:"del", label:"Delete", danger:true, disabled:!edit, note:edit ? "" : "Needs edit rights"}], {title:d.sheetNo || "Drawing"});
   if(v === "open") dwOpen(id);
   else if(v === "plan") dwPickPlan(async f => { await dwOpen(id); if(_dwE && _dwE.id === id) dwPlanChosen(f); });
   else if(v === "dup") dwDuplicate(id);
+  else if(v === "bld") dwBldPut(id);
   else if(v === "del") dwDelete(id);
 };
 // v306: add or replace a drawing's plan after it was made. The file picker is
@@ -1827,6 +1829,7 @@ window.dwDuplicate = async function(id){
   c.sheetNo = ""; c.rev = "0"; c.status = "draft"; c.revs = [];
   // the copy is a new design: links to real devices stay with the original
   (c.items || []).forEach(it => { delete it.dev; });
+  delete c.bld; (c.cables || []).forEach(q => { delete q.xf; });                      // v345: a drawing of its own, not a second floor of the building
   c.createdAt = c.updatedAt = dwNow(); c.createdBy = c.updatedBy = dwMe();
   c.sheetNo = await dwAutoNumber(c);
   if(!await fbSave("drawings", c)) return;
@@ -1857,6 +1860,7 @@ window.dwNewOpen = function(){
   window._dwNewFile = null;
   dwSheet(`${dwSheetHead("New drawing", "One sheet: a floor, an area or an outdoor site")}
   <div class="dw-body">
+    <button type="button" class="tp-go" onclick="dwNewToTpl()"><i aria-hidden="true">\u{1F3E2}</i><span><b>Ready-made plan or building</b><em>Data centre, hospital, factory, offices, telecom, bank… from its length and width, one floor or many</em></span><u aria-hidden="true">›</u></button>
     <label class="dw-lbl">Kind of drawing</label>
     <select id="dwNKind" onchange="dwNewKind(this.value)"><option value="">Plan — a floor, an area or an outdoor site</option><option value="rk">Racks & boxes only — detail sheets, no plan</option><option value="po">Poles only — pole detail sheets, no plan</option></select>
     <label class="dw-lbl">Title <i>*</i></label>
@@ -1882,6 +1886,8 @@ window.dwNewOpen = function(){
     <button class="btn btn-primary" id="dwNGo" onclick="dwNewCreate()">Create</button></div>`, {sticky:true});
   setTimeout(() => { const e = document.getElementById("dwNTitle"); if(e) e.focus(); }, 60);
 };
+// v345: to the ready-made plans (68), with what is typed already
+window.dwNewToTpl = function(){ const v = {title:_dwVal("dwNTitle"), no:_dwVal("dwNNo"), project:_dwVal("dwNProj"), area:_dwVal("dwNArea"), site:_dwVal("dwNSite")}; if(typeof dwTplOpen === "function") dwTplOpen(v); };
 // v309: racks and boxes only — A3 by default, no background, the PDF skips the plan
 window.dwNewKind = function(v){
   const rk = v === "rk" || v === "po", pp = document.getElementById("dwNPaper"), bg = document.getElementById("dwNBgW"), t = document.getElementById("dwNTitle");

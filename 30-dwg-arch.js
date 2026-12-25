@@ -74,6 +74,11 @@ const DW_FX = {
   stairU:{cat:"str",  lb:"Stair — U-turn",          w:2.60, dp:3.60, h3:3.0},
   lift:  {cat:"str",  lb:"Lift",                    w:2.00, dp:2.20, h3:3.0},
   ramp:  {cat:"str",  lb:"Ramp",                    w:1.50, dp:6.00, h3:0.5},
+  // v345: openings through the floors and what hangs outside the wall
+  shaft: {cat:"str",  lb:"Service shaft (pipes, ducts, cables)", w:1.20, dp:0.80, h3:0, hole:1},
+  well:  {cat:"str",  lb:"Light well (open to the sky)", w:3.00, dp:3.00, h3:0, hole:1},
+  void:  {cat:"str",  lb:"Opening in the floor",    w:2.00, dp:2.00, h3:0, hole:1},
+  balcony:{cat:"str", lb:"Balcony",                 w:3.00, dp:1.40, h3:1.1},
   wc:    {cat:"san",  lb:"WC",                      w:0.40, dp:0.70, h3:0.42},
   basin: {cat:"san",  lb:"Washbasin",               w:0.55, dp:0.45, h3:0.85},
   urinal:{cat:"san",  lb:"Urinal",                  w:0.40, dp:0.35, h3:0.65},
@@ -89,7 +94,7 @@ const DW_FX = {
   bed:   {cat:"furn", lb:"Bed",                     w:1.60, dp:2.00, h3:0.50},
   cab:   {cat:"furn", lb:"Cabinet / wardrobe",      w:1.20, dp:0.60, h3:2.00},
   counter:{cat:"furn",lb:"Counter / reception desk",w:2.40, dp:0.70, h3:1.05}};
-const DW_FX_CAT = {col:{lb:"Columns"}, str:{lb:"Stairs & lifts"}, san:{lb:"Sanitary"}, furn:{lb:"Furniture"}};
+const DW_FX_CAT = {col:{lb:"Columns"}, str:{lb:"Stairs, lifts & shafts"}, san:{lb:"Sanitary"}, furn:{lb:"Furniture"}};
 const DW_COL_SIZES = [[0.3, 0.3], [0.4, 0.4], [0.5, 0.5], [0.6, 0.6], [0.3, 0.6], [0.4, 0.8]];
 const DW_ROOM_NAMES = ["Office", "Open office", "Meeting room", "Reception", "Lobby", "Corridor", "Server room", "Electrical room",
   "Control room", "Security room", "Store", "Kitchen", "WC", "Prayer room", "Stairs", "Lift lobby", "Plant room", "Parking"];
@@ -97,7 +102,7 @@ const DW_ROOM_COLS = ["#DCEBFA", "#DFF2E1", "#FFF1CC", "#FADDE8", "#E6E0F5", "#D
 // AIA / US National CAD Standard layers and their AutoCAD colours.
 const DW_ALAY = {"A-WALL":7, "A-WALL-PATT":8, "A-GLAZ":4, "A-GLAZ-IDEN":4, "A-DOOR":2, "A-DOOR-IDEN":2, "A-AREA":8,
   "A-AREA-BNDY":8, "A-AREA-IDEN":7, "A-AREA-PATT":254, "A-ANNO-DIMS":3, "S-GRID":8, "S-GRID-IDEN":7, "S-COLS":7,
-  "A-FLOR-STRS":6, "A-FLOR-EVTR":6, "P-SANR-FIXT":5, "I-FURN":30};
+  "A-FLOR-STRS":6, "A-FLOR-EVTR":6, "A-FLOR-SHFT":6, "A-FLOR-BALC":7, "P-SANR-FIXT":5, "I-FURN":30};
 
 // ── Small helpers ────────────────────────────────────────────────────────────
 function dwHasArch(d){ return !!d && ["walls", "opens", "rooms", "dims", "grids", "cols", "fx"].some(k => Array.isArray(d[k]) && d[k].length); }
@@ -755,7 +760,7 @@ function _dwaColPrims(c, d, out, C){
   out.push({t:"p", pts, z:true, st:C.ink, fi:C.col, lw:0.35, L:"S-COLS", solid:true});
 }
 // Stairs, lifts, sanitary fixtures and furniture, at their real size.
-function dwFxLayer(k){ const K = DW_FX[k] || {}; return K.cat === "str" ? (k === "lift" ? "A-FLOR-EVTR" : "A-FLOR-STRS") : K.cat === "san" ? "P-SANR-FIXT" : "I-FURN"; }
+function dwFxLayer(k){ const K = DW_FX[k] || {}; return K.cat === "str" ? (k === "lift" ? "A-FLOR-EVTR" : K.hole ? "A-FLOR-SHFT" : k === "balcony" ? "A-FLOR-BALC" : "A-FLOR-STRS") : K.cat === "san" ? "P-SANR-FIXT" : "I-FURN"; }
 function _dwaFxPrims(f, d, out, C){
   const K = DW_FX[f.k]; if(!K) return;
   const u = dwUpm(d) || 1, w = Number(f.w) > 0 ? Number(f.w) : K.w, dp = Number(f.dp) > 0 ? Number(f.dp) : K.dp, hw = w / 2, hd = dp / 2;
@@ -805,7 +810,24 @@ function _dwaFxPrims(f, d, out, C){
       rect(-hw, -hd, hw, hd, W, 0.25);
       arrow(0, -hd + 0.3, 0, hd - 0.2);
       const rise = Number(p.rise) > 0 ? Number(p.rise) : 0.5;
-      text("RAMP 1:" + Math.max(1, Math.round(dp / rise)), hw * 0.5, -hd + 0.4, 0.2);
+      text((p.dn ? "DN 1:" : "RAMP 1:") + Math.max(1, Math.round(dp / rise)), hw * 0.5, -hd + 0.4, 0.2);
+      break;
+    }
+    // v345: an opening through the floor: its edge and the crossed lines of an
+    // empty space (dashed where a floor or a roof closes it above)
+    case "shaft": case "void": case "well": {
+      rect(-hw, -hd, hw, hd, f.k === "well" ? "#EEF6FC" : W, 0.25);
+      const o1 = X(-hw, -hd), o2 = X(hw, hd), o3 = X(-hw, hd), o4 = X(hw, -hd);
+      out.push({t:"l", segs:[...o1, ...o2, ...o3, ...o4], st:col, lw:0.13, dash:f.k === "well" ? null : [2, 1.2], L});
+      if(f.k === "well" && w >= 1.6 && dp >= 1.6) text("OPEN TO SKY", 0, Math.min(-0.35, -hd * 0.45), 0.2);
+      if(f.k === "void" && w >= 1.6 && dp >= 1.6) text("OPEN TO BELOW", 0, 0, 0.2);
+      break;
+    }
+    // a balcony: its slab and the railing on its three free sides
+    case "balcony": {
+      const g = 0.06;
+      rect(-hw, -hd, hw, hd, W, 0.25);
+      line(-hw + g, hd, -hw + g, -hd + g); line(-hw + g, -hd + g, hw - g, -hd + g); line(hw - g, -hd + g, hw - g, hd);
       break;
     }
     case "wc": rect(-hw, hd - 0.18, hw, hd, W); ell(0, (-hd + hd - 0.18) / 2, hw * 0.85, (dp - 0.18) / 2, W); break;
@@ -869,12 +891,22 @@ function _dwaGridPrims(g, d, out, C, tb){
   });
 }
 function _dwaRoomTag(info, d, out, C, screen, tb){
-  const r = info.r, h = dwTxtH(d) * (tb || 1), x = Number(r.x) || 0, y = Number(r.y) || 0;
+  const r = info.r, x = Number(r.x) || 0, y = Number(r.y) || 0;
+  let h = dwTxtH(d) * (tb || 1), two = true;
   const name = String(r.nm || "").trim() || "Room", ok = !!info.face && !info.dup;
+  // v345: a ready-made plan or a building has many rooms: zoomed out on the
+  // screen, a name is drawn no larger than its room, and left out when that
+  // would be too small to read (zooming in brings it back). Paper is not touched.
+  if(screen && tb > 1 && ok && info.poly && (d.tp || d.bld)){
+    let a = Infinity, b = -Infinity, c = Infinity, e = -Infinity; for(let i = 0; i < info.poly.length; i += 2){ a = Math.min(a, info.poly[i]); b = Math.max(b, info.poly[i]); c = Math.min(c, info.poly[i + 1]); e = Math.max(e, info.poly[i + 1]); }
+    const w = 2 * Math.min(x - a, b - x) * 0.96, hh = 2 * Math.min(y - c, e - y) * 0.96, s = Math.min(1, w / (h * 1.2 * Math.max(0.5, dwTextEm(name, true))), hh / (h * 1.25));
+    if(s < 0.5) return;
+    h *= s; two = s > 0.85 && hh > h * 2.5;
+  }
   const col = !ok && screen ? "#E65100" : C.txt;
   out.push({t:"x", s:name, x, y:y + h * 0.15, h:h * 1.2, r:0, al:"c", va:"b", co:col, b:true, L:"A-AREA-IDEN"});
   const line2 = [r.no, ok ? dwFmtM(info.area) + " m²" : screen ? (info.dup ? "two rooms in one space" : "not closed") : ""].filter(Boolean).join(" · ");
-  if(line2) out.push({t:"x", s:line2, x, y:y - h * 0.15, h:h * 0.92, r:0, al:"c", va:"t", co:!ok && screen ? col : C.sub, b:false, L:"A-AREA-IDEN"});
+  if(line2 && two) out.push({t:"x", s:line2, x, y:y - h * 0.15, h:h * 0.92, r:0, al:"c", va:"t", co:!ok && screen ? col : C.sub, b:false, L:"A-AREA-IDEN"});
 }
 // Everything of the building, in drawing order, as world-space primitives.
 //   opt.view.arch  layer switches (walls, opens, otag, rooms, rfill, seps,
@@ -910,7 +942,7 @@ function dwArchPrims(d, opt){
     if(m.lines.length) out.push({t:"l", segs:m.lines, st:C.ink, lw:0.5, L:"A-WALL"});
   }
   if(on("seps") && m.seps.length) out.push({t:"l", segs:m.seps, st:C.arc, lw:0.18, dash:[2.5, 1.5], L:"A-AREA-BNDY"});
-  if(on("opens")) m.O.forEach(oi => _dwaOpenPrims(oi, d, out, C, on("otag") ? (o.tb || 1) : 0));
+  if(on("opens")) m.O.forEach(oi => _dwaOpenPrims(oi, d, out, C, on("otag") && !(o.screen && o.tb > 1.5 && (d.tp || d.bld)) ? (o.tb || 1) : 0));
   if(on("cols")) (d.cols || []).forEach(c => _dwaColPrims(c, d, out, C));
   (d.fx || []).forEach(f => { const K = DW_FX[f.k]; if(K && on(K.cat === "str" ? "stairs" : K.cat)) _dwaFxPrims(f, d, out, C); });
   if(on("grid")) (d.grids || []).forEach(g => _dwaGridPrims(g, d, out, C, o.screen ? Math.min(2.5, Number(o.tb) || 1) : 1));
@@ -920,7 +952,7 @@ function dwArchPrims(d, opt){
     m.recs.forEach(r => { if(Number(r.w.dm)) _dwaChainPrims(r, m, d, out, C); });
     if(o.dimTxt === false) for(let i = out.length - 1; i >= n0; i--) if(out[i].t === "x") out.splice(i, 1);
   }
-  if(on("rooms")) dwRoomInfo(d).forEach(info => _dwaRoomTag(info, d, out, C, !!o.screen, o.tb));
+  if(on("rooms") && on("rtag")) dwRoomInfo(d).forEach(info => _dwaRoomTag(info, d, out, C, !!o.screen, o.tb));
   return out;
 }
 
@@ -964,7 +996,9 @@ function dwArchPts(d, add){
   if(!d) return;
   (d.walls || []).concat(d.grids || [], d.dims || []).forEach(w => { if(Array.isArray(w.a)) add(Number(w.a[0]), Number(w.a[1])); if(Array.isArray(w.b)) add(Number(w.b[0]), Number(w.b[1])); });
   const u = dwUpm(d) || 1;
-  (d.cols || []).concat(d.fx || []).forEach(c => { const r = Math.max(Number(c.w) || 0.5, Number(c.dp) || 0.5) * u * 0.75; add(Number(c.x) - r, Number(c.y) - r); add(Number(c.x) + r, Number(c.y) + r); });
+  // v345: in a drawing made from a template a long ramp counts at its real outline
+  if(d.tp) (d.cols || []).concat(d.fx || []).forEach(c => { const a = (Number(c.a) || 0) * Math.PI / 180, w = (Number(c.w) || 0.5) * u / 2, h = (Number(c.dp) || Number(c.w) || 0.5) * u / 2, rx = Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a)), ry = Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a)); add(Number(c.x) - rx, Number(c.y) - ry); add(Number(c.x) + rx, Number(c.y) + ry); });
+  else (d.cols || []).concat(d.fx || []).forEach(c => { const r = Math.max(Number(c.w) || 0.5, Number(c.dp) || 0.5) * u * 0.75; add(Number(c.x) - r, Number(c.y) - r); add(Number(c.x) + r, Number(c.y) + r); });
   (d.rooms || []).forEach(r => add(Number(r.x), Number(r.y)));
 }
 

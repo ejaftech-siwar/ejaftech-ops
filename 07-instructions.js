@@ -439,7 +439,7 @@ async function saveWITask(){
     createdBy: ((state.workTasks||[]).find(t=>t.id===wiTaskEditId)||{}).createdBy || state.profile.uid,
   })))) return;
   wiTaskForm = null;
-  wiTaskEditId = null;
+  wiTaskEditId = null; render();
   saveToast("Task saved ✓");
 }
 

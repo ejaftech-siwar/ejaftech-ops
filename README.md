@@ -53,6 +53,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `62-dwg-eye.js`, `63-dwg-onsite.js`, `64-dwg-whatif.js`, `65-dwg-replay.js` — Drawings: what a
   camera sees and when the sun shines into it, a pole or rack on a site photo at true size,
   what stops when something fails, and the installation film (since v341).
+- `68-dwg-templates.js`, `69-dwg-building.js`, `70-dwg-stack.js`, `71-dwg-stack-out.js` — Drawings: plans drawn from
+  their length and width, and buildings of several floors (since v345). A floor is one drawing, as before; the small
+  note `d.bld` on it (id, name, order, short code, height, slab, offset) ties the floors together. 68 writes the plan,
+  69 holds the building's window and the floor switch, 70 draws all floors, sections, elevations, riser and quantities
+  from the floors' own plans, 71 the cables between floors (`c.xf`), the building in 3D and its exports.
 - Light update (since v341): `build-min.js` writes the fingerprint of every program file into
   `sw.js`, and a phone downloads only the files that changed. So **always run `node build-min.js`
   last**, after any change, and upload every file it wrote: a file that does not match its
@@ -75,8 +80,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   also runs by hand: `npm i playwright && npx playwright install chromium`, then
   `node tests/browser-test.mjs`.
 - `tests/checks-v342.cjs` — one check for each fault corrected in the review of v342. `node audit-package.js`
-  runs it, so upload it together with the audit. `tests/checks-v343.cjs` and
-  `tests/checks-v344.cjs` do the same for what those versions added.
+  runs it, so upload it together with the audit. `tests/checks-v343.cjs`,
+  `tests/checks-v344.cjs` and `tests/checks-v345.cjs` do the same for what those versions added.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)

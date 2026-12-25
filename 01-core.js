@@ -1317,9 +1317,18 @@ function appNow(){
   return new Date(Date.now()+off);
 }
 window.appNow=appNow;
+// v345: one formatter for the time zone, and today's date worked out once a
+// second. Building the formatter anew for every device made a tap on another
+// group take a second or two on a phone with some hundreds of devices.
+let _tdFmt=null, _tdTz="", _tdSec=-1, _tdStr="";
 const today=(d)=>{
   try{
-    return new Intl.DateTimeFormat('en-CA',{timeZone:getAppTZ(),year:'numeric',month:'2-digit',day:'2-digit'}).format(d||appNow());
+    const tz=getAppTZ(), x=d||appNow();
+    if(!_tdFmt || _tdTz!==tz){ _tdFmt=null; _tdFmt=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}); _tdTz=tz; _tdSec=-1; }
+    if(d) return _tdFmt.format(x);
+    const s=Math.floor(x.getTime()/1000);
+    if(s!==_tdSec){ _tdStr=_tdFmt.format(x); _tdSec=s; }
+    return _tdStr;
   }catch(e){
     const x=d||appNow();
     return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
@@ -2477,12 +2486,12 @@ const APP_PARTS = {
     render:["renderClients","renderClientPortal","renderDeviceSuggestionsAdmin"], files:["08-clients.js"]},
   risks:{lb:"Risks", last:"_rkReady", entry:[], render:["renderRisks"], files:["17-risks.js"]},
   vehicles:{lb:"Vehicles", last:"_vhReady", entry:[], render:["renderVehicleReport","renderVehicles"], files:["19-vehicles.js"]},
-  drawings:{lb:"Drawings", last:"_dwReplayReady", entry:["dwOpen","dwRegOpen","mrOpen","sitesMapOpen"],
+  drawings:{lb:"Drawings", last:"_dwStackReady", entry:["dwOpen","dwRegOpen","mrOpen","sitesMapOpen","dwTplOpen","dwBldOpen"],
     files:["28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js",
       "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
       "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js",
       "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js",
-      "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js"]},
+      "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -5432,51 +5441,139 @@ window.positionGroupIndicator = positionGroupIndicator;
 window.addEventListener("resize", ()=>{ positionTabIndicator(); positionGroupIndicator(); });
 
 // ─────────────────────────────────────────────────────────────────────
-// SWIPE NAVIGATION between tabs (mobile)
-//   - Works only inside the content area (below the tab bar)
-//   - Ignores horizontal swipes that start on a horizontally-scrollable
-//     element (wide tables, Assets list, dropdowns) so they keep working
-//   - Requires a clear horizontal swipe (> threshold, and mostly horizontal)
-//   - Shows a brief hint with the next tab's name
+// SWIPE NAVIGATION between tabs (mobile) — v345
+//   The screen moves with the finger from the first 10 px, the next tab's name
+//   shows at the edge, and a short flick is enough: before, nothing moved until
+//   the finger had gone 80 px and been lifted. The page slides on the phone's
+//   compositor, so it stays smooth while the next screen is being built.
+//   - Works only inside the content area (below the tab bar), one group's tabs
+//   - Leaves alone: anything that scrolls or draws sideways (wide tables, the
+//     board, signature pads, the editor), the field being typed in, open
+//     windows, selected text and a zoomed page
 // ─────────────────────────────────────────────────────────────────────
-let _swipeStartX = 0, _swipeStartY = 0, _swipeActive = false, _swipeEl = null;
-const SWIPE_THRESHOLD = 80;   // px of horizontal travel required (clear swipe)
-const SWIPE_MAX_VERT = 60;    // if vertical travel exceeds this, treat as scroll (ignore)
+const SWIPE_CLAIM = 10;       // px sideways before the screen starts to move
+const SWIPE_FLICK = 0.32;     // px/ms: a quick flick needs only SWIPE_MIN px
+const SWIPE_MIN = 24;
+let _sw = null;               // the gesture under way
 
-// Does the touch start inside something that scrolls horizontally itself?
+// Does the touch start inside something that has a sideways gesture of its own?
+// Runs once per gesture, only when the finger has clearly gone sideways.
 function _startsOnHorizontalScroller(el){
-  // Lightweight check — NO getComputedStyle (it forces layout and makes
-  // touch scrolling sluggish). We only walk a few levels up and use cheap
-  // property checks: tag names, a marker class, and scrollWidth overflow.
-  let node = el, depth = 0;
-  while(node && node !== document.body && depth < 12){
-    if(node.nodeType === 1){
-      const tag = node.tagName;
-      if(tag === "SELECT" || tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return true;
-      // A drawing surface owns its horizontal gestures. A signature IS a sideways
-      // stroke, so swipe-to-change-tab was firing mid-signature and throwing the
-      // user out of the report form. CSS touch-action:none stops the BROWSER's
-      // gestures, not this app's own touch listeners on #content.
-      if(tag === "CANVAS") return true;
-      if(node.id === "tabBar") return true;
-      const cl = node.classList;
-      if(cl){
-        if(cl.contains("data-table")) return true;
-        if(cl.contains("no-swipe")) return true;
-        if(cl.contains("sig-wrap") || cl.contains("sig-canvas")) return true;
-        if(cl.contains("table-scroll")) return true;
-      }
-      // Cheap overflow check: only when the element is actually wider than its box.
-      // (scrollWidth/clientWidth are fast reads; we skip the costly style lookup.)
-      if(node.scrollWidth > node.clientWidth + 8 && node.clientWidth > 0){
-        // Treat as a horizontal scroller only if it's a TABLE or a wrapping DIV
-        if(tag === "TABLE" || tag === "DIV") return true;
-      }
-    }
-    node = node.parentNode;
-    depth++;
+  const top = document.getElementById("content");
+  for(let node = el, n = 0; node && node !== top && node !== document.body && n < 40; node = node.parentNode, n++){
+    if(node.nodeType !== 1) continue;
+    const tag = node.tagName;
+    // A signature IS a sideways stroke: drawing surfaces own their gestures.
+    // A field being typed in keeps its caret; one that is only under the finger
+    // does not stop the swipe (a form can fill the whole phone screen).
+    if((tag === "INPUT" || tag === "TEXTAREA") && (node === document.activeElement || /^(range|color)$/.test(node.type))) return true;
+    if(tag === "CANVAS" || tag === "VIDEO" || node.isContentEditable || node.id === "tabBar") return true;
+    const cl = node.classList;
+    if(cl && (cl.contains("no-swipe") || cl.contains("sig-wrap") || cl.contains("sig-canvas") || cl.contains("table-scroll"))) return true;
+    const st = getComputedStyle(node);
+    if(st.position === "fixed" || st.touchAction === "none") return true;                        // an open window, or a surface with its own touch handling
+    if(node.scrollWidth > node.clientWidth + 4 && node.clientWidth > 0 && /auto|scroll/.test(st.overflowX)) return true;
   }
   return false;
+}
+// The tab next to this one in its group ("" at the end of the group).
+function _swNext(dir){
+  const groups = getVisibleGroups(), g = groups && groups.find(x => x.id === groupOfTab(state.tab)), L = groups ? (g ? g.children : []) : getTabs();
+  const i = L.indexOf(state.tab);
+  return i < 0 ? "" : L[i + dir] || "";
+}
+const _swCalm = () => { try{ return matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){ return false; } };
+function _swPeek(t, dir, k){
+  let el = document.getElementById("swPeek");
+  if(!t){ if(el) el.className = ""; return; }
+  if(!el){ el = document.createElement("div"); el.id = "swPeek"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
+  if(el._t !== t + dir){ el._t = t + dir; el.textContent = dir > 0 ? t + " \u203A" : "\u2039 " + t; }
+  el.className = "on " + (dir > 0 ? "r" : "l") + (k >= 1 ? " go" : "");
+  el.style.opacity = Math.min(1, 0.25 + k * 0.75);
+}
+// A long list shows its first rows with the slide and the rest right after it:
+// laying out some hundreds of rows is what made the screen arrive late.
+function _swLate(c){ c.querySelectorAll("tbody,div,ul").forEach(el => { if(el.childElementCount > 24) el.classList.add("sw-late"); }); }
+function _swAll(){ document.querySelectorAll(".sw-late").forEach(el => { el.classList.remove("sw-late"); if(!el.getAttribute("class")) el.removeAttribute("class"); }); }
+function _swRest(c){ _swAll(); if(!c) return; c.style.transition = c.style.transform = c.style.opacity = ""; c.classList.remove("sw-on"); document.documentElement.classList.remove("sw-clip"); }
+function _swBack(c){                                      // let go too early: the screen goes back
+  _swPeek("");
+  if(!c || !c.classList.contains("sw-on")) return;
+  c.style.transition = "transform .18s cubic-bezier(.2,.8,.2,1)"; c.style.transform = "translate3d(0,0,0)";
+  clearTimeout(c._swT); c._swT = setTimeout(() => { if(!_sw || !_sw.on) _swRest(c); }, 200);
+}
+function _swGo(c, dir, t){
+  const W = window.innerWidth || 360;
+  // the bar answers at once, before the screen is built
+  const bar = document.getElementById("tabBar");
+  if(bar) bar.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.getAttribute("data-tab") === t));
+  c.style.transition = "transform .13s ease-out,opacity .13s ease-out";
+  c.style.transform = `translate3d(${-dir * Math.round(W * 0.55)}px,0,0)`; c.style.opacity = "0";
+  const show = () => {
+    clearTimeout(c._swT);
+    window._swipeNav = true;
+    try{ switchTab(t); }finally{ window._swipeNav = false; }
+    _swPeek("");
+    const n = document.getElementById("content"); if(!n) return;
+    n.classList.add("sw-on"); n.style.transition = "none"; n.style.transform = `translate3d(${dir * Math.round(W * 0.16)}px,0,0)`; n.style.opacity = "0.2";
+    void n.offsetWidth;
+    n.style.transition = "transform .17s cubic-bezier(.2,.8,.2,1),opacity .12s ease-out"; n.style.transform = "translate3d(0,0,0)"; n.style.opacity = "1";
+    clearTimeout(n._swT); n._swT = setTimeout(() => { if(!_sw || !_sw.on) _swRest(n); }, 190);
+  };
+  // one frame for the slide to reach the compositor, then the work starts under it
+  requestAnimationFrame(() => setTimeout(show, 0));
+}
+function setupSwipeNavigation(){
+  const content = document.getElementById("content");
+  if(!content || content._swipeBound) return;
+  content._swipeBound = true;
+
+  content.addEventListener("touchstart", e => {
+    // Ultra-light: just record the start point, so that normal vertical
+    // scrolling stays perfectly smooth.
+    if(content.querySelector(".sw-late")) _swAll();
+    if(e.touches.length !== 1){ if(_sw && _sw.on) _swBack(content); _sw = null; return; }
+    const t = e.touches[0];
+    _sw = {el:e.target, x:t.clientX, x0:t.clientX, y:t.clientY, on:false, dx:0, P:[[t.clientX, e.timeStamp]]};
+  }, {passive:true});
+
+  content.addEventListener("touchmove", e => {
+    const g = _sw; if(!g) return;
+    if(e.touches.length !== 1){ if(g.on) _swBack(content); _sw = null; return; }
+    const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if(!g.on){
+      if(Math.abs(dx) < SWIPE_CLAIM && Math.abs(dy) < SWIPE_CLAIM) return;
+      // Up or down: an ordinary scroll, and nothing more is done for this touch.
+      if(Math.abs(dx) < Math.abs(dy) * 1.3){ _sw = null; return; }
+      if(Math.abs(dx) < SWIPE_CLAIM) return;
+      let busy = Date.now() - (window._sigLastDraw || 0) < 700 || document.body.classList.contains("kb-up") || (window.visualViewport && window.visualViewport.scale > 1.05) || _startsOnHorizontalScroller(g.el);
+      try{ const s = window.getSelection(); if(s && !s.isCollapsed && String(s).trim()) busy = true; }catch(_){}
+      if(busy){ _sw = null; return; }
+      g.on = true; g.x = t.clientX; g.dx = 0; g.W = window.innerWidth || 360; g.next = _swNext(1); g.prev = _swNext(-1); g.calm = _swCalm(); g.P = [[t.clientX, e.timeStamp]];
+      clearTimeout(content._swT); content.classList.add("sw-on"); document.documentElement.classList.add("sw-clip"); content.style.transition = "none"; content.style.opacity = "";
+      return;
+    }
+    g.dx = dx; g.P.push([t.clientX, e.timeStamp]); while(g.P.length > 2 && e.timeStamp - g.P[0][1] > 90) g.P.shift();
+    if(g.raf || g.calm) return;
+    g.raf = requestAnimationFrame(() => {
+      g.raf = 0; if(_sw !== g) return;
+      const dir = g.dx < 0 ? 1 : -1, to = dir > 0 ? g.next : g.prev, a = Math.abs(g.dx), m = to ? a : 26 * (1 - Math.exp(-a / 90));       // past the last tab it only gives a little
+      content.style.transform = `translate3d(${-dir * m}px,0,0)`;
+      _swPeek(to, dir, a / Math.min(g.W * 0.24, 90));
+    });
+  }, {passive:true});
+
+  const end = (e, off) => {
+    const g = _sw; _sw = null; if(!g || !g.on) return;
+    if(g.raf) cancelAnimationFrame(g.raf);
+    const dir = g.dx < 0 ? 1 : -1, to = dir > 0 ? g.next : g.prev, p = g.P[0], q = g.P[g.P.length - 1], a = Math.max(0, (g.x0 - q[0]) * dir);      // the whole way, from where the finger came down
+    const v = q[1] > p[1] && e.timeStamp - q[1] < 80 ? (q[0] - p[0]) / (q[1] - p[1]) * -dir : 0;                // speed in the direction of the swipe
+    if(off || !to || !(a >= Math.min(g.W * 0.24, 90) && v > -0.15 || (a >= SWIPE_MIN && v > SWIPE_FLICK))) return _swBack(content);
+    if(g.calm){ _swRest(content); return switchTab(to); }
+    _swGo(content, dir, to);
+  };
+  content.addEventListener("touchend", e => end(e, false), {passive:true});
+  content.addEventListener("touchcancel", e => end(e, true), {passive:true});
 }
 
 // ── Orientation support (v168) ──────────────────────────────────────────
@@ -5527,53 +5624,6 @@ function setupOrientation(){
   window.addEventListener("resize", onChange);
 }
 Object.assign(window,{setupOrientation,_sigRebindOnResize});
-
-function setupSwipeNavigation(){
-  const content = document.getElementById("content");
-  if(!content || content._swipeBound) return;
-  content._swipeBound = true;
-
-  content.addEventListener("touchstart", (e)=>{
-    // Ultra-light: just record the start point. NO DOM walking here so that
-    // normal vertical scrolling stays perfectly smooth.
-    if(e.touches.length !== 1) { _swipeActive = false; return; }
-    const t = e.touches[0];
-    _swipeEl = e.target;
-    _swipeStartX = t.clientX;
-    _swipeStartY = t.clientY;
-    _swipeActive = true;
-  }, {passive:true});
-
-  content.addEventListener("touchend", (e)=>{
-    if(!_swipeActive) return;
-    _swipeActive = false;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - _swipeStartX;
-    const dy = t.clientY - _swipeStartY;
-    // Must be a clear, mostly-horizontal swipe — cheap math checks FIRST.
-    if(Math.abs(dx) < SWIPE_THRESHOLD) return;
-    if(Math.abs(dy) > SWIPE_MAX_VERT) return;
-    if(Math.abs(dx) < Math.abs(dy) * 1.5) return;   // horizontal must dominate
-    // Only NOW (confirmed horizontal swipe) do the heavier element check,
-    // so it never runs during ordinary scrolling.
-    if(_startsOnHorizontalScroller(_swipeEl)) return;
-    // Pointer and touch events fire in a browser-dependent order, and
-    // pointerleave/pointercancel can end a stroke with no matching touchend
-    // target. A recency stamp closes that gap whatever the ordering.
-    if(Date.now() - (window._sigLastDraw||0) < 700) return;
-
-    const tabs = getTabs();
-    const i = tabs.indexOf(state.tab);
-    if(i < 0) return;
-    // Swipe LEFT (dx<0) → next tab; swipe RIGHT (dx>0) → previous tab.
-    // No visual hint — switch instantly for the fastest possible response.
-    if(dx < 0 && i < tabs.length - 1){
-      switchTabByDirection(+1);
-    } else if(dx > 0 && i > 0){
-      switchTabByDirection(-1);
-    }
-  }, {passive:true});
-}
 
 // ════════════════════════════════════════════════════════════════════════
 //  FORM STABILITY (v164)
@@ -5752,6 +5802,7 @@ function renderTab(){
   }[state.tab]||(isClient()?renderClientPortal:renderDashboard);
   try{
     c.innerHTML=fn();
+    if(window._swipeNav) _swLate(c);
     try{ c.classList.toggle("tz-off", !!c.querySelector("canvas")); }catch(e){}   // v325: text size skips drawing surfaces
     if(window._pendingDev) _openPendingDev();
     // ── polish hooks: animated count-ups + soft view transition ──
@@ -5762,10 +5813,10 @@ function renderTab(){
     try{
       if(window._lastViewTab!==state.tab){
         window._lastViewTab=state.tab;
-        c.classList.remove("view-in"); void c.offsetWidth; c.classList.add("view-in");
+        c.classList.remove("view-in"); if(!window._swipeNav){ void c.offsetWidth; c.classList.add("view-in"); }       // v345: a swipe brings its own slide
         // Open the animation gate for this view change only. Any re-render
         // caused by incoming data lands after it has closed, so nothing replays.
-        if(window._bootSettled){
+        if(window._bootSettled && !window._swipeNav){
           document.body.classList.add("anim-in");
           clearTimeout(window._animGate);
           window._animGate = setTimeout(()=>document.body.classList.remove("anim-in"), 800);
@@ -5818,7 +5869,7 @@ function renderTab(){
   }
   if(window.__navFade){
     window.__navFade=false;
-    c.classList.remove("content-fade"); void c.offsetWidth; c.classList.add("content-fade");
+    c.classList.remove("content-fade"); if(!window._swipeNav){ void c.offsetWidth; c.classList.add("content-fade"); }
   }
   // Navigation lands at the top; without this the document keeps the offset of
   // the view you just left and the new form opens half-way down.
@@ -6701,11 +6752,12 @@ window._alertGo=function(i){ const a=window._alertsCache[i];
 function bellCount(){
   let n=0;
   try{ n+=unreadNotifCount()||0; }catch(e){}
-  try{ n+=(computeAlerts()||[]).length; }catch(e){}
+  try{ n+=(window._alertsNow=computeAlerts()||[]).length; }catch(e){}
   return n;
 }
 
-function refreshAlertBadge(){ try{ window._alertsCache=computeAlerts(); }catch(e){} }
+// v345: the shell has just counted them for the bell, in the same breath
+function refreshAlertBadge(){ try{ window._alertsCache=window._alertsNow||computeAlerts(); }catch(e){} window._alertsNow=null; }
 
 // ═══════════════════════════════════════════════════════════════════════
 //  ELECTRONIC SIGNATURE (v160)

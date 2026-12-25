@@ -19,6 +19,113 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v345 — 2026-12-25
+Plans drawn from their length and width, buildings of several floors, a faster
+swipe between tabs, and a review. Built on v344. **No new Firestore rules** (v72
+stays) and no new APK (manifest.json and icons/ unchanged since v335). Four new
+modules, all part of Drawings and loaded with it: `68-dwg-templates.js`,
+`69-dwg-building.js`, `70-dwg-stack.js`, `71-dwg-stack-out.js`.
+
+### Why
+William asked for ready-made plans where only the length and the width are typed
+and the plan is then edited as usual; for buildings of four floors and more, with
+stairs, light wells and a basement, where each floor has its plan and one drawing
+covers them all, in drawing, additions, views, printing, export and reports; for a
+quicker and smoother swipe between tabs; and for a review of the whole app. The
+kinds he draws most: data centres, hospitals, factories, offices, telecom
+companies and banks. Everything had to stay editable.
+
+### Changed
+1. **Ready-made plan** (68; the button in Drawings, also in the + New drawing
+   window). Ten kinds: data centre, hospital, factory, offices, telecom
+   company, bank, apartments, warehouse, equipment room / shelter, empty building.
+   Length and width are enough; floors, basements, roof, stairs, lifts, light
+   wells, corridors, column spacing, furniture and dimensions can be set, and the
+   preview follows. What is drawn is ordinary walls, doors, windows, rooms,
+   columns and objects, so each line is edited like one drawn by hand.
+2. **A building of several floors** (69). A floor is still one drawing with its own
+   number, revision and sheet; `d.bld` ties the floors together (id, name, order,
+   short code, height floor to floor, slab, offset). One card in the list. Its
+   window adds a floor (empty, a copy of the walls, or a copy of all), copies,
+   moves, renames, lines the floors up, and takes an existing drawing in or out.
+   In the editor: the floor switch, the plan of the floor under it as a pale
+   guide, and Copy to other floors for what is selected.
+3. **One drawing for all floors** (70), read from the floors' plans and never drawn
+   twice: all plans at one scale, ceilings and roofs, sections (stairs, lifts,
+   light wells, shafts, basement, ceilings, devices at their height), the four
+   elevations, the riser diagram, quantities with a column for each floor.
+4. **Cables from floor to floor** (71): `c.xf` on the floor the cable starts from.
+   The length counts the height between the floors and the way to the device; the
+   other floor shows it dashed; it is counted once.
+5. **The building in 3D** (71), with the slabs open at stairs, lifts and light
+   wells: spread the floors, show one floor, turn it, save pictures.
+6. **Export of the building** (71): PDF set with cover and index, one sheet, DXF
+   (plans, sections, elevations, riser, or a ZIP of all), Excel, pictures, GLB,
+   OBJ and 3D DXF, for all floors or the ticked ones.
+7. **Swipe between tabs** (01). Up to v344 nothing moved until the finger was
+   lifted, and 80 px were needed. Now the screen follows the finger from 10 px on,
+   a flick of 24 px is enough, and the next tab slides in. It leaves alone what
+   scrolls sideways, signatures, drawings, open windows and the field being typed
+   in; it now works over lists, buttons and boxes that are not in use.
+8. In the register and the drawing set the floors of a building stand from the
+   bottom up.
+
+### Review
+1. **Switching between groups of tabs was slow with many devices.** `today()` built
+   a new date formatter at every call, several times for each device, and the bell
+   and alert counts were worked out two or three times at each switch. With 700
+   devices a switch took 230 to 420 ms on the test machine, now about 50 ms.
+2. **Daily Log, Overtime and Travel forms:** a box that waits for its value (Project
+   Code, Department and others) showed the picture of the empty-list card in it.
+3. **Swiping over a list, a button or a box did nothing** in v344.
+4. **Share and Print labels:** the QR code held the screen still while it was drawn,
+   about 0.15 s for each label and over a second in Share on the test machine. Now
+   a few thousandths. The code is square for square the same, sharper when
+   downloaded, and stands on a white border, so it can be scanned in the dark theme.
+5. **After saving, eight forms kept the old words on the screen** until something else
+   redrew it: a client's request, Clients, Branches, Departments, Users, tasks of
+   the Work Instructions, WhatsApp and Email contacts. The form behind was already
+   empty, so typing on in those boxes was lost and Submit did nothing.
+
+### Files
+New: 68, 69, 70, 71, tests/checks-v345.cjs. Changed: 01, 05, 06, 07, 08, 09, 10, 11, 12, 27, 28, 29, 30, 32,
+33, 37, 52, 67 and their min/ files, app.css, sw.js, audit-package.js,
+build-min.js, README.md, CHANGELOG.md.
+
+### Checked
+- `node audit-package.js`: 567 checks passed, 0 failed (v344: 541). The new ones are in
+  tests/checks-v345.cjs. `tests/browser-test.mjs` passed, with two new checks.
+- Templates: about 2,000 floors in more than 400 sizes and settings of all ten
+  kinds: every wall joined, every room closed, named and with a door, no door or
+  window off its wall. One floor (telecom, 72 x 8 m) kept a leftover space of 1 m².
+- Buildings on a phone and a computer: make, add, copy, move, rename, change a
+  height, take out, put back, delete, undo, duplicate, line up, some floors only,
+  offline and synced later, an editor who is not an admin, a viewer, the Recycle
+  Bin, backup and restore, the register, the drawing set and the search.
+- Exports opened and looked at: PDF (colour, black and white, A1 and A3), pictures,
+  DXF (read by another program with no error), Excel, GLB, OBJ, 3D DXF.
+- Drawings with no building and no template, as v344 makes them: 8 test drawings drawn on
+  the sheet, on the screen, in DXF, 3D and the BOQ by v344 and v345: the same.
+- Swipe: 22 checks (what must not swipe, what must). On a machine slowed 4 times the
+  screen starts to move 0.11 to 0.13 s after the touch; v344 waited for the lift.
+- The 226 journeys of the earlier reviews on v345; those that did not finish were
+  run on v344 too: no difference but numbers, times and the changes above.
+- Random taps in all nine roles, about 10,000 taps, and 1,200 more in the building
+  windows. Every tab, all 22 QHSE forms and 25 screens of the building measured at
+  360 px: nothing past the screen.
+- Service worker: update from v344 to v345, a half-finished upload refused, offline start.
+
+### Known limits
+- Not tried on a phone, nor with real data.
+- A template is a first plan with usual sizes. It is not a design by an architect
+  or a structural engineer, and follows no single building code: check escape
+  stairs, fire doors and hospital rooms against the local rules.
+- Walls are straight. A curved or slanted outline is drawn by hand as before.
+- A building in 3D of many furnished floors is heavy for an old phone; "This
+  floor only" shows one at a time.
+- A floor on v344 or older opens as an ordinary drawing: that version does not know
+  of buildings. Saving it there keeps `d.bld`.
+
 ## v344 — 2026-12-24
 Reports, QHSE documents and device labels open inside the app instead of a new
 window. Built on v343. **No new Firestore rules** (v72 stays) and no new APK

@@ -134,7 +134,7 @@ async function saveWaContact(){
     createdBy: state.profile.uid,
   }))) return;
   toast(waContactEditId?"Contact updated ✓":"Contact added ✓");
-  waContactForm=null; waContactEditId=null;
+  waContactForm=null; waContactEditId=null; render();
 }
 function editWaContact(id){
   const c=(state.waContacts||[]).find(x=>x.id===id);
@@ -969,7 +969,7 @@ async function saveEmailContact(){
     name, email, createdBy: state.profile.uid,
   }))) return;
   toast(emailContactEditId?"Recipient updated ✓":"Recipient added ✓");
-  emailContactForm=null; emailContactEditId=null;
+  emailContactForm=null; emailContactEditId=null; render();
 }
 function editEmailContact(id){
   window._emailView="recipients";

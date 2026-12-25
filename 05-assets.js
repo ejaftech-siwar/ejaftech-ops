@@ -491,8 +491,9 @@ function devVendor(d){ return String((d && (d.vendor || d.brand)) || ""); }
 // Whole days of cover left, counted from the business day: 0 on the last day
 // (still covered), negative once it has passed, null without a date.
 function devWarrantyLeft(d){
-  const a = Date.parse(devWarranty(d)+"T00:00:00Z"), b = Date.parse(today()+"T00:00:00Z");
-  return (isNaN(a) || isNaN(b)) ? null : Math.round((a-b)/864e5);
+  const a = Date.parse(devWarranty(d)+"T00:00:00Z"); if(isNaN(a)) return null;
+  const b = Date.parse(today()+"T00:00:00Z");
+  return isNaN(b) ? null : Math.round((a-b)/864e5);
 }
 Object.assign(window,{devWarranty, devVendor, devWarrantyLeft});
 // v342: who manages devices: HR, or whoever has the Assets switch in Users › Permissions
@@ -2523,15 +2524,31 @@ function devIdFromText(t){
   try{ return decodeURIComponent(m[1]); }catch(e){ return m[1]; }
 }
 function _lblEsc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-async function _qrDataURL(text){
+// v345: the library draws each square on its own and then reads the picture back
+// from the graphics chip, which held the screen still. Its squares are now drawn
+// in one stroke on a canvas made for reading.
+function _qrPic(text, o){
+  const q=new QRCode(document.createElement("div"),{width:16, height:16, correctLevel:QRCode.CorrectLevel[o.level]});
+  q._oDrawing={draw(){}}; q.makeCode(text);
+  const m=q._oQRCode, n=m.getModuleCount(), k=Math.max(2,Math.ceil(o.px/n)), cv=document.createElement("canvas");
+  cv.width=cv.height=n*k;
+  const g=cv.getContext("2d",{willReadFrequently:true});
+  g.fillStyle="#ffffff"; g.fillRect(0,0,n*k,n*k); g.fillStyle=o.dark; g.beginPath();
+  for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(m.isDark(r,c)) g.rect(c*k,r*k,k,k);
+  g.fill();
+  return cv.toDataURL("image/png");
+}
+async function _qrDataURL(text, o){
+  o={px:240, level:"M", dark:"#000000", ...o};
   if(typeof QRCode==="undefined"){ try{ await loadLib("QRCode"); }catch(e){} }
   if(typeof QRCode==="undefined") return "";
+  try{ return _qrPic(text, o); }catch(e){ console.warn("qr", e); }
   const box=document.createElement("div");
   box.style.cssText="position:fixed;left:-9999px;top:0";
   document.body.appendChild(box);
   try{
-    new QRCode(box,{text, width:240, height:240, colorDark:"#000000", colorLight:"#ffffff",
-                    correctLevel:QRCode.CorrectLevel.M});
+    new QRCode(box,{text, width:o.px, height:o.px, colorDark:o.dark, colorLight:"#ffffff",
+                    correctLevel:QRCode.CorrectLevel[o.level]});
     const cv=box.querySelector("canvas");
     if(cv) return cv.toDataURL("image/png");
     const im=box.querySelector("img");

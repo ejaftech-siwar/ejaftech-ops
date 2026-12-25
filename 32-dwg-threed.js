@@ -20,14 +20,14 @@ const DW3_WALL = {acs_reader:1.2, acs_bio:1.3, acs_rex:1.1, acs_bg:1.2, acs_icom
   ids_mag:2.05, acs_dc:2.05, acs_lock:2.1, ids_siren:2.6, fa_snd:2.5, ids_beam:0.6, ids_panic:0.9, mon:2.0, pa_mic:1.1};
 const DW3_FLOOR = {dc_crac:2.0, dc_fm200:1.5, acs_turn:1.0, acs_barrier:1.0};
 
-window.dw3dOpen = async function(){
-  const E = _dwE; if(!E) return;
+window.dw3dOpen = async function(bl){                         // v345: bl — a whole building (71-dwg-stack-out.js)
+  const E = bl || _dwE; if(!E) return;
   const d = E.d;
   if(!dwUpm(d)) return toast("The 3D view needs a scale — calibrate the drawing first");
-  if(!(d.walls || []).some(w => w.ty !== "sep") && !(d.items || []).length) return toast("Draw the walls first — the 3D view builds them up from the plan");
+  if(!bl && !(d.walls || []).some(w => w.ty !== "sep") && !(d.items || []).length) return toast("Draw the walls first — the 3D view builds them up from the plan");
   if(document.getElementById("dw3d")) return;
   if(!await needLib("THREE", "the 3D view")) return;
-  if(!_dwE || document.getElementById("dw3d")) return;
+  if((!bl && !_dwE) || document.getElementById("dw3d")) return;
   const canEx = E.canEdit || (typeof hasCap === "function" && hasCap("canExport"));
   const ov = document.createElement("div");
   ov.id = "dw3d"; ov.className = "dw3";
@@ -45,7 +45,7 @@ window.dw3dOpen = async function(){
   const cv = ov.querySelector("#dw3cv"), T = THREE;
   let R;
   try{ R = new T.WebGLRenderer({canvas:cv, antialias:true}); }
-  catch(e){ document.getElementById("dw3msg").textContent = "3D needs WebGL, which this device's browser does not offer."; _dw3 = {ov, d, fail:true}; try{ history.pushState({dw3d:1}, ""); _dw3.pushed = true; }catch(_){} return; }
+  catch(e){ document.getElementById("dw3msg").textContent = "3D needs WebGL, which this device's browser does not offer."; _dw3 = {ov, d, bl, fail:true}; try{ history.pushState({dw3d:1}, ""); _dw3.pushed = true; }catch(_){} return; }
   R.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene();
@@ -54,6 +54,7 @@ window.dw3dOpen = async function(){
   cam.up.set(0, 0, 1);
   _dw3 = {E, d, ov, cv, R, scene, cam, tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), need:false,
     opt:{dev:true, cov:true, lbl:true, cut:false, cab:true, roof:true}};
+  if(bl){ _dw3.bl = bl; _dw3.opt = {dev:true, slab:true, ex:false, fl:null, only:false}; }
   const S = _dw3;
   S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); scene.add(S.hemi);
   S.sun = new T.DirectionalLight(0xffffff, 0.34); S.sun.castShadow = true;
@@ -82,6 +83,7 @@ window.dw3dClose = function(fromBack){
 };
 function _dw3Bar(){
   const S = _dw3; if(!S) return;
+  if(S.bl) return dwBld3Bar(S);
   const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
   const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
   document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
@@ -91,7 +93,7 @@ function _dw3Bar(){
 // v317: the height the model is cut at (1.2 m unless set with the slider)
 function dw3CutH(){ const S = _dw3; if(!S || !S.opt || !S.opt.cut) return Infinity; const h = Number(S.opt.cutH); return h > 0 ? Math.max(0.3, Math.min(4, h)) : 1.2; }
 window.dw3dCutH = function(v){ const S = _dw3; if(!S) return; const h = Number(v); if(!(h > 0)) return; S.opt.cutH = Math.round(Math.max(0.3, Math.min(4, h)) * 10) / 10; _dw3Bar(); _dw3Build(); _dw3Need(); };
-window.dw3dOpt = function(k){ const S = _dw3; if(!S) return; S.opt[k] = !S.opt[k]; _dw3Bar(); _dw3Build(); _dw3Need(); };
+window.dw3dOpt = function(k){ const S = _dw3; if(!S) return; S.opt[k] = !S.opt[k]; _dw3Bar(); _dw3Build(); if(S.bl && (k === "ex" || k === "only")) dw3dView("fit"); _dw3Need(); };
 
 // ── The model ────────────────────────────────────────────────────────────────
 function _dw3Dispose(o){
@@ -102,6 +104,7 @@ function _dw3Dispose(o){
   });
 }
 function _dw3Build(){
+  if(_dw3 && _dw3.bl) return dwBld3Build(_dw3);
   const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, m = dwArchModel(d);
   if(S.root){ S.scene.remove(S.root); _dw3Dispose(S.root); }
   const root = new T.Group(); S.root = root; S.scene.add(root);
@@ -138,7 +141,7 @@ function _dw3Build(){
   S.scene.fog = new T.Fog(0xE9EEF3, S.size * 3, S.size * 14);
   G.receiveShadow = true; G.position.z = -0.002; root.add(G);
   dwRoomInfo(d).forEach(info => {
-    if(!info.poly || info.dup) return;
+    if(!info.poly || info.dup || (S.opt.noFloor && S.opt.noFloor.has(info.r.id))) return;      // v345: no floor where a slab is open
     const sh = shape(info.poly);
     info.holes.forEach(h => { const pa = new T.Path(); pa.moveTo(X(h[0]), Y(h[1])); for(let i = 2; i < h.length; i += 2) pa.lineTo(X(h[i]), Y(h[i + 1])); pa.closePath(); sh.holes.push(pa); });
     const f = new T.Mesh(new T.ShapeGeometry(sh), mat(info.r.c || "#F4F0E8"));
@@ -231,7 +234,7 @@ function _dw3Build(){
   // columns
   const colMat = mat("#C9CDD2"), colH = Math.min(cut, Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)));
   (d.cols || []).forEach(c => {
-    const w = Number(c.w) || 0.4, dp = Number(c.dp) || w;
+    const sk = d.bld || d.tp ? 0.012 : 0, w = (Number(c.w) || 0.4) - sk, dp = (Number(c.dp) || Number(c.w) || 0.4) - sk;      // v345: a hair inside a wall it is flush with
     const g = c.sh === "c" ? new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, colH, 28), colMat) : new T.Mesh(new T.BoxGeometry(w, dp, colH), colMat);
     if(c.sh === "c") g.rotation.x = Math.PI / 2; else g.rotation.z = (Number(c.a) || 0) * Math.PI / 180;
     g.position.set(X(Number(c.x)), Y(Number(c.y)), colH / 2); g.castShadow = g.receiveShadow = true; root.add(g);
@@ -256,7 +259,8 @@ function _dw3Fx(f, root, X, Y, mat, cut){
   if(f.fl) grp.scale.x = -1;
   const box = (x, y, z, bw, bd, bh, c) => { if(!(bh > 0.001)) return; const g = new T.Mesh(new T.BoxGeometry(bw, bd, bh), typeof c === "string" ? mat(c) : c); g.position.set(x, y, z + bh / 2); g.castShadow = g.receiveShadow = true; grp.add(g); };
   const wood = "#C49A6C", white = "#F7F7F5", fabric = "#8E99A8";
-  const rise = Math.min(cut, 3), hw = w / 2, hd = dp / 2;
+  const flH = _dw3.d.bld && typeof dwBldHt === "function" ? dwBldHt(_dw3.d) : 3;      // v345: stairs and lifts reach the next floor of their building
+  const rise = Math.min(cut, flH), hw = w / 2, hd = dp / 2;
   switch(f.k){
     case "stair": { const n = Math.max(3, Math.round(Number(p.n) > 0 ? Number(p.n) : dp / 0.28)); for(let i = 0; i < n; i++){ const h = rise * (i + 1) / n; if(h > cut + 1e-6) break; box(0, -hd + dp * (i + 0.5) / n, 0, w, dp / n, h, "#D8D4CC"); } break; }
     case "stairU": {
@@ -266,13 +270,21 @@ function _dw3Fx(f, root, X, Y, mat, cut){
       for(let i = 0; i < n; i++){ const h = mid + mid * (i + 1) / n; if(h > cut + 1e-6) break; box(hw - fw / 2, hd - ld - run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
       break;
     }
-    case "lift": box(0, 0, 0, w, dp, Math.min(cut, 3), mat("#7D8896", {transparent:true, opacity:0.82})); box(0, -hd + 0.01, 0, Math.min(0.9, w * 0.5), 0.03, Math.min(cut, 2.1), "#AEB6C0"); break;
+    case "lift": box(0, 0, 0, w, dp, Math.min(cut, flH - (flH === 3 ? 0 : 0.3)), mat("#7D8896", {transparent:true, opacity:0.82})); box(0, -hd + 0.01, 0, Math.min(0.9, w * 0.5), 0.03, Math.min(cut, 2.1), "#AEB6C0"); break;
     case "ramp": {
       const r2 = Math.min(Number(p.rise) > 0 ? Number(p.rise) : 0.5, cut), g = new T.BufferGeometry();
       const A = [-hw, -hd, 0], B = [hw, -hd, 0], C = [hw, hd, 0], D = [-hw, hd, 0], E2 = [-hw, hd, r2], F = [hw, hd, r2];
       const tri = [A, C, B, A, D, C, A, B, F, A, F, E2, D, E2, F, D, F, C, A, E2, D, B, C, F];
       g.setAttribute("position", new T.Float32BufferAttribute(tri.flat(), 3)); g.computeVertexNormals();
       const ms = new T.Mesh(g, mat("#D2CEC5", {side:T.DoubleSide})); ms.castShadow = ms.receiveShadow = true; grp.add(ms);
+      break;
+    }
+    // v345: shafts, light wells and openings show as a dark floor; a balcony has its slab and railing
+    case "shaft": case "well": case "void": { const g = new T.Mesh(new T.PlaneGeometry(w, dp), mat(f.k === "well" ? "#BFD9EA" : "#5B6675")); g.geometry.type = "ShapeGeometry"; g.position.z = 0.008; if(!(_dw3.opt && _dw3.opt.noFloor)) grp.add(g); break; }
+    case "balcony": {
+      box(0, 0, -0.15, w, dp, 0.15, "#C9CED4"); const rl = Math.min(cut, 1.05), gl = mat("#BFD9EA", {transparent:true, opacity:0.4});
+      if(rl > 0.3){ box(0, -hd + 0.03, 0.08, w, 0.02, rl - 0.14, gl); box(-hw + 0.03, 0, 0.08, 0.02, dp, rl - 0.14, gl); box(hw - 0.03, 0, 0.08, 0.02, dp, rl - 0.14, gl);
+        box(0, -hd + 0.03, rl - 0.05, w, 0.05, 0.05, "#6B7785"); box(-hw + 0.03, 0, rl - 0.05, 0.05, dp, 0.05, "#6B7785"); box(hw - 0.03, 0, rl - 0.05, 0.05, dp, 0.05, "#6B7785"); }
       break;
     }
     case "chair": box(0, -hd * 0.15, 0, w * 0.9, dp * 0.75, 0.45, fabric); box(0, hd - 0.04, 0, w * 0.9, 0.08, 0.9, fabric); break;
@@ -457,12 +469,12 @@ window.dw3dView = function(k){
 // all eight corners of its box are inside the picture (8 % margin), aimed so
 // the picture is centred — on an upright phone and a wide screen alike.
 function _dw3Fit(){
-  const S = _dw3, T = THREE, B = S.bb || {x0:-5, x1:5, y0:-5, y1:5, z1:3};
+  const S = _dw3, T = THREE, B = S.bb || {x0:-5, x1:5, y0:-5, y1:5, z1:3}, zb = Number(B.z0) || 0;      // v345: a basement counts
   const sp = Math.sin(S.ph), f = new T.Vector3(-sp * Math.cos(S.th), -sp * Math.sin(S.th), -Math.cos(S.ph));
   const r = new T.Vector3().crossVectors(f, new T.Vector3(0, 0, 1)).normalize(), up = new T.Vector3().crossVectors(r, f).normalize();
-  const c0 = new T.Vector3((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, B.z1 / 2);
+  const c0 = new T.Vector3((B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2, (zb + B.z1) / 2);
   const P = [];
-  for(const x of [B.x0, B.x1]) for(const y of [B.y0, B.y1]) for(const z of [0, B.z1]){ const v = new T.Vector3(x, y, z).sub(c0); P.push([v.dot(r), v.dot(up), v.dot(f)]); }
+  for(const x of [B.x0, B.x1]) for(const y of [B.y0, B.y1]) for(const z of [zb, B.z1]){ const v = new T.Vector3(x, y, z).sub(c0); P.push([v.dot(r), v.dot(up), v.dot(f)]); }
   const tv = Math.tan(S.cam.fov * Math.PI / 360), th = tv * (S.cam.aspect || 1), mg = 0.92;
   const span = (D, i, tn) => { let lo = -Infinity, hi = Infinity; P.forEach(p => { const w = mg * (p[2] + D) * tn; lo = Math.max(lo, p[i] - w); hi = Math.min(hi, p[i] + w); }); return [lo, hi]; };
   const ok = D => { const a = span(D, 0, th), b = span(D, 1, tv); return a[0] <= a[1] && b[0] <= b[1]; };

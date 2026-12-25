@@ -866,25 +866,15 @@ function renderShare(){
     // The QR library now loads on demand. Fetching it BEFORE looking the
     // element up matters: an await can span a re-render, and a node captured
     // beforehand would be the detached one from the previous paint.
-    if(typeof QRCode === 'undefined'){ try{ await loadLib("QRCode"); }catch(e){} }
+    const pic = await _qrDataURL(url, {px:660, level:"H", dark:"#1B3A6B"});
     const qrDiv = document.getElementById('qrcode-display');
     if(qrDiv && typeof QRCode === 'undefined'){
       qrDiv.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px">The QR generator is not on this device yet \u2014 connect once and it is saved for good. The link below works either way.</div>';
     }
     if(qrDiv && typeof QRCode !== 'undefined'){
-      qrDiv.innerHTML = '';
-      try{
-        new QRCode(qrDiv, {
-          text: url,
-          width: 220,
-          height: 220,
-          colorDark: "#1B3A6B",
-          colorLight: "#ffffff",
-          correctLevel: QRCode.CorrectLevel.H
-        });
-      }catch(e){
-        qrDiv.innerHTML = '<div style="color:var(--muted);text-align:center;padding:20px">QR generation failed. Use the link below.</div>';
-      }
+      qrDiv.innerHTML = pic
+        ? `<img src="${pic}" alt="QR code of the app's link" width="220" height="220" style="display:block;box-sizing:content-box;border:10px solid #fff;border-radius:6px">`
+        : '<div style="color:var(--muted);text-align:center;padding:20px">QR generation failed. Use the link below.</div>';
     }
   }, 100);
 

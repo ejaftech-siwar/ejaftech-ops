@@ -143,7 +143,7 @@ async function saveClient(){
     updatedAt: new Date().toISOString(),
   })))) return;
   toast(clientEditId?"Client updated ✓":"Client added ✓");
-  clientForm=null; clientEditId=null;
+  clientForm=null; clientEditId=null; render();
 }
 function editClient(id){
   const c=(state.clients||[]).find(x=>x.id===id);

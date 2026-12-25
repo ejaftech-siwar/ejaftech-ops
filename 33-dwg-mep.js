@@ -929,6 +929,11 @@ function dwMepLevelKey(lv){
   return m ? Number(m[1]) : 50;
 }
 function dwMepFloors(d){
+  // v345: a floor of a building stands with the floors of that building only
+  if(d.bld && d.bld.id && typeof dwBldFloors === "function"){
+    const F = dwBldFloors(d.bld.id).map(x => x.id === d.id ? d : x);
+    if(F.length) return F.map((x, i) => ({d:x, key:i, lb:dwBldLb(x)})).reverse();
+  }
   const all = (state.drawings || []).filter(x => !x.del && !x.deleted);
   const same = d.project ? all.filter(x => x.project === d.project) : [];
   const list = [d].concat(same.filter(x => x.id !== d.id));

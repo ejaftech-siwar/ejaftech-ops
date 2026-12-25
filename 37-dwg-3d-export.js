@@ -21,6 +21,10 @@ async function _dw3xBuild(d, opt){
   if(!dwUpm(d)) { toast("The 3D export needs a scale — calibrate the drawing first"); return null; }
   if(!(d.walls || []).some(w => w.ty !== "sep") && !(d.items || []).length){ toast("Draw the walls first — the 3D export builds them up from the plan"); return null; }
   if(!await needLib("THREE", "the 3D export")) return null;
+  return _dw3xScene(d, opt);
+}
+// v345: the same without waiting, for the floors of a building (three.js is loaded by then).
+function _dw3xScene(d, opt){
   const T = THREE;
   const S = {E:_dwE, d, scene:new T.Scene(), opt:Object.assign({dev:true, cov:false, lbl:false, cut:false}, opt || {}),
     tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), headless:true};
@@ -404,6 +408,7 @@ function dw3xCan(d){ return !!(dwUpm(d) && ((d.walls || []).some(w => w.ty !== "
 // From the 3D view's own Export button.
 window.dw3dExport = async function(){
   const S = _dw3; if(!S) return;
+  if(S.bl){ const q = await uiChoose("Export the building in 3D", [{v:"view", label:"🖼 Picture of this view (PNG)"}, {v:"more", label:"◈ 3D model — GLB, OBJ, DXF", note:"every floor, with its slabs"}], {title:"3D export"}); if(q === "view") return dw3dPng(); if(q === "more"){ window._dwBx.f = "3d"; dwBldExportOpen(S.bl.id); } return; }
   const v = await uiChoose("Export the 3D model", [
     {v:"view", label:"🖼 Picture of this view (PNG)"},
     {v:"glb", label:"◈ 3D model (GLB)", note:"Windows 3D Viewer, Blender, Android and web viewers"},

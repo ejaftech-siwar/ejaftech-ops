@@ -759,7 +759,7 @@ async function submitClientRequest(){
     ..._withoutId(savedRequest),
     createdBy: state.profile.uid,
   }))) return;
-  requestForm=null;
+  requestForm=null; render();   // v345: the sent words stayed in the boxes, and typing in them did nothing
   toast("Request submitted ✓ — our team will review it");
   // Bell 🔔 notification to everyone who can access the Requests tab.
   notifyRequestStaff(savedRequest);
