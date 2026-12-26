@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v345). Run from the package folder:
+// Girêk — browser test (v339 to v347). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -19,6 +19,10 @@
 //      print once, Back closes it, and report.html shows it on its own address.
 //   8. (v345) every kind of ready-made plan is drawn from its length and width,
 //      and a building of several floors makes its PDF set and a DXF section.
+//   9. (v346) the ten colour sets, main colours picked by hand, one tap back, the
+//      colour there before the first paint, and the heights of cameras.
+//  10. (v347) a newer version on the server waits for a tap, and an e-mail with
+//      no signal is not reported as sent.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -28,8 +32,10 @@ const require = createRequire(import.meta.url);
 const ROOT = path.resolve(process.argv[2] || ".");
 const TYPES = {".html":"text/html", ".js":"text/javascript", ".mjs":"text/javascript", ".css":"text/css", ".json":"application/json",
   ".png":"image/png", ".woff2":"font/woff2", ".wasm":"application/wasm", ".svg":"image/svg+xml", ".txt":"text/plain", ".md":"text/plain"};
+let newer = false;                              // v347: the server offers a build one number up
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  if(newer && u === "/sw.js"){ res.writeHead(200, {"Content-Type":"text/javascript", "Cache-Control":"no-store"}); return res.end(fs.readFileSync(path.join(ROOT, "sw.js"), "utf8").replace(/(const CACHE = 'ejaftech-v)(\d+)/, (m, a, n) => a + (Number(n) + 1))); }
   let f = path.join(ROOT, u.endsWith("/") ? u + "index.html" : u);
   if(!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()){ res.writeHead(404); return res.end("not found"); }
   res.writeHead(200, {"Content-Type":TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control":"no-store"});
@@ -161,12 +167,62 @@ const v345 = await page.evaluate(async () => {
 });
 ok(!v345.err && v345.types === 10, `v345: ten kinds of plan are drawn from length and width${v345.err ? " \u2014 " + v345.err : ""}${v345.bad && v345.bad.length ? " (not: " + v345.bad.join() + ")" : ""}`);
 ok(v345.floors === "B1,GF,1F,2F,RF" && v345.pages >= 9 && v345.dxf, `v345: a building of ${v345.floors} makes a PDF set of ${v345.pages} sheets and a DXF section`);
+// v346
+const v346 = await page.evaluate(async () => {
+  const o = {bad:[], n:0};
+  const root = document.documentElement, val = k => getComputedStyle(root).getPropertyValue(k).trim(), top = () => document.querySelector('meta[name="theme-color"]').content;
+  const lum = h => _accLum(_accRgb(h)), cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  try{
+    const first = [val("--primary"), top()];
+    for(const s of LOOK_SETS){ setLook(s.id); const m = s.main === "#1B3A6B" ? "" : s.main; if((localStorage.getItem("girek-main") || "") !== m || lookOf() !== s.id || (m && val("--t1B3A6B").toUpperCase() !== m) || (m && top() !== m)) o.bad.push(s.id); else o.n++; }
+    for(const h of ["#FFFF00", "#000000", "#FF5722", "#FFFFFF"]){ setMain(h); const c = val("--t1B3A6B"); if(!(cr("#FFFFFF", c) >= 7)) o.bad.push(h + " " + c); }
+    setLook("ejaf"); o.back = !document.getElementById("lookCss") && !localStorage.getItem("girek-main") && !localStorage.getItem("girek-look") && val("--primary") === first[0] && top() === first[1];
+    setLook("emerald");                                   // kept for the next opening
+  }catch(e){ o.err = String(e && e.message || e); }
+  return o;
+});
+ok(!v346.err && v346.n === 10 && !v346.bad.length && v346.back, `v346: ten colour sets, any main colour, and one tap back to EJAF Blue${v346.err ? " \u2014 " + v346.err : ""}${v346.bad && v346.bad.length ? " (not: " + v346.bad.join() + ")" : ""}`);
+{
+  // the colour is on the page before the first style sheet and any module
+  const p2 = await ctx.newPage();
+  await p2.addInitScript(() => { new MutationObserver(() => { if(window.__early || !document.querySelector('link[href*="theme.css"]')) return;
+    window.__early = [document.getElementById("lookCss") ? (/--t1B3A6B:(#[0-9A-F]{6})/.exec(document.getElementById("lookCss").textContent) || [])[1] : "none", document.querySelector('meta[name="theme-color"]').content, typeof lookApply, document.body ? "body" : "head"]; }).observe(document, {childList:true, subtree:true}); });
+  await p2.goto(page.url(), {waitUntil:"domcontentloaded"}).catch(() => {});
+  const early = await p2.evaluate(() => window.__early || ["nothing"]).catch(e => [String(e)]), want = await page.evaluate(() => LOOK_SETS.find(s => s.id === "emerald").main);
+  ok(early[0] === want && early[1] === want && early[2] === "undefined" && early[3] === "head", `v346: the chosen colour is there before the first paint (${early.join(", ")})`);
+  await p2.close(); await page.evaluate(() => { setLook("ejaf"); });
+}
+const cam346 = await page.evaluate(async () => {
+  try{
+    if(!await loadPart("drawings")) return {err:"the drawings part did not load"};
+    const R = dwTplFloors({ty:"wh", L:40, W:24, nf:1, nb:0}), d = _dwDefaults(_dwTpDocs(R, {nm:"Hall", no:"DWG-1", paper:"A1", project:"P"})[0]), hi = Math.max(...d.walls.map(w => w.h || 0)), w = d.walls.filter(x => x.h === hi).sort((a, b) => Math.hypot(b.b[0] - b.a[0], b.b[1] - b.a[1]) - Math.hypot(a.b[0] - a.a[0], a.b[1] - a.a[1]))[0];
+    const c = {id:"c1", k:"cam_bullet", x:(w.a[0] + w.b[0]) / 2, y:(w.a[1] + w.b[1]) / 2, a:90, tag:"CAM-1", p:dwDefaultProps("cam_bullet")}; dwCamHNew(c, d); d.items.push(c, {id:"c2", k:"cam_dome", x:20, y:12, a:0, tag:"CAM-2", p:dwDefaultProps("cam_dome")});
+    return {hi, h:c.p.h, free:d.items[1].p.h, all:dwCamHPlan(d, {by:"one", h:5, also:{}}).map(r => r.h).join()};
+  }catch(e){ return {err:String(e && e.message || e)}; }
+});
+ok(!cam346.err && Math.abs(cam346.h - (cam346.hi - 0.3)) < 0.03 && cam346.free === 3 && cam346.all === "5,5", `v346: a camera on the ${cam346.hi} m wall starts at ${cam346.h} m, and all of them take one height${cam346.err ? " \u2014 " + cam346.err : ""}`);
 for(const mode of ["light", "dark"]){
   const acc = await page.evaluate(m => { document.documentElement.setAttribute("data-theme", m); return typeof ACCENTS !== "undefined" ? ACCENTS.map(a => a.hex) : []; }, mode);
   for(const a of acc){ await page.evaluate(h => { localStorage.setItem("girek-accent", h); if(typeof applyAccent === "function") applyAccent(); }, a).catch(e => errors.push("accent: " + e.message)); }
   await page.evaluate(() => { localStorage.removeItem("girek-accent"); if(typeof applyAccent === "function") applyAccent(); }).catch(() => {});
 }
 ok(true, "light and dark with every accent colour painted");
+// v347
+newer = true;
+const waits = await page.evaluate(async () => {
+  const r = await navigator.serviceWorker.getRegistration(), before = navigator.serviceWorker.controller; if(!r || !before) return "no version in charge";
+  let took = false; navigator.serviceWorker.addEventListener("controllerchange", () => { took = true; });
+  await r.update().catch(() => {});
+  for(let i = 0; i < 60 && !r.waiting && !took; i++) await new Promise(x => setTimeout(x, 250));
+  for(let i = 0; i < 16 && !took; i++) await new Promise(x => setTimeout(x, 500));   // long enough for it to step in by itself
+  return took || navigator.serviceWorker.controller !== before ? "took over" : r.waiting ? "waiting" : "nothing came";
+}).catch(e => String(e && e.message || e));
+ok(waits === "waiting", `v347: a newer version waits for Update now (${waits})`);
+newer = false;
+await ctx.setOffline(true);
+const mail = await page.evaluate(async () => { try{ const r = await fetch("https://api.emailjs.com/api/v1.0/email/send", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"}); return "answered " + r.status; }catch(e){ return "failed"; } }).catch(e => String(e));
+ok(mail === "failed", `v347: with no signal an e-mail fails, and is not answered from the phone (${mail})`);
+await ctx.setOffline(false);
 ok(!errors.length, "no JavaScript errors" + (errors.length ? ":\n      " + errors.slice(0, 12).join("\n      ") : ""));
 await browser.close(); server.close();
 console.log(fails.length ? `\n${fails.length} check(s) failed` : "\nAll browser checks passed");
