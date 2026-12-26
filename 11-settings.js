@@ -36,11 +36,13 @@ window.applyManualDT=async function(){
   const chosen=new Date(el.value);
   if(isNaN(chosen)) return toast("⚠ Invalid date/time");
   if(!(await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"manual",offsetMs:chosen.getTime()-Date.now()}))) return;
+  window._dtMan=false;
   toast("🕐 Manual date & time applied ✓");
 };
 window.clearManualDT=async function(){
   if(!isAdmin()) return toast("Only an admin can change the app clock");
   if(!(await fbSave("settings",{..._dtDoc(),id:"dateTime",mode:"auto",offsetMs:0}))) return;
+  window._dtMan=false; render();
   toast("🕐 Back to automatic time ✓");
 };
 // ── Dedicated Date & Time tab (Settings) ──────────────────────────────
@@ -185,9 +187,9 @@ function renderDateTime(){
   if(!isAdmin()) return `<div class="card"><div class="empty">Admin only.</div></div>`;
   const tz=getAppTZ();
   return `
-  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;text-align:center;padding:28px 16px">
+  <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);color:#fff;text-align:center;padding:28px 16px">
     <div style="font-size:10px;letter-spacing:1.5px;opacity:.75;text-transform:uppercase">Business Time</div>
-    <div id="dtClock" style="font-family:'DM Serif Display',serif;font-size:28px;font-weight:700;color:#C9A84C;margin:8px 0 4px;letter-spacing:1px;line-height:1">--:--:--</div>
+    <div id="dtClock" style="font-family:'DM Serif Display',serif;font-size:28px;font-weight:700;color:var(--acc,#C9A84C);margin:8px 0 4px;letter-spacing:1px;line-height:1">--:--:--</div>
     <div id="dtDate" style="font-size:13px;opacity:.9">—</div>
     <div style="font-size:10px;opacity:.65;margin-top:8px">${escapeHtml(tz)}${_dtDoc().mode==="manual"?' · <span style="color:#F0D68A;font-weight:700">MANUAL</span>':''}</div>
   </div>
@@ -196,9 +198,9 @@ function renderDateTime(){
     <div class="card-title">🕐 Set Date & Time</div>
     <div style="display:flex;gap:6px;margin:10px 0 12px">
       <button class="btn ${_dtDoc().mode!=="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="clearManualDT()">⚡ Automatic</button>
-      <button class="btn ${_dtDoc().mode==="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="(function(){const x=document.getElementById('dtManualRow');if(x)x.style.display='flex';})()">✍️ Manual</button>
+      <button class="btn ${_dtDoc().mode==="manual"?"btn-primary":"btn-secondary"}" style="flex:1" onclick="window._dtMan=true;render()">✍️ Manual</button>
     </div>
-    <div id="dtManualRow" style="display:${_dtDoc().mode==="manual"?"flex":"none"};gap:8px;flex-wrap:wrap;align-items:center">
+    <div id="dtManualRow" style="display:${_dtDoc().mode==="manual"||window._dtMan/* v347: kept when the screen is drawn again */?"flex":"none"};gap:8px;flex-wrap:wrap;align-items:center">
       <input type="datetime-local" id="dtManual" value="${(()=>{const n=appNow();return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,"0")}-${String(n.getDate()).padStart(2,"0")}T${String(n.getHours()).padStart(2,"0")}:${String(n.getMinutes()).padStart(2,"0")}`})()}" style="flex:1;min-width:190px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:13px;background:var(--card,#fff);color:var(--text)">
       <button class="btn btn-primary" onclick="applyManualDT()">Apply</button>
     </div>
@@ -213,7 +215,7 @@ function renderDateTime(){
         <div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.6px;text-transform:uppercase;margin-bottom:7px">${region}</div>
         <div style="display:grid;gap:6px">
           ${list.map(([v,l])=>`<label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid ${tz===v?'#C9A84C':'var(--line)'};border-radius:8px;cursor:pointer;background:${tz===v?'#FFF8E1':'transparent'}">
-            <input type="radio" name="dtTz" value="${v}" ${tz===v?"checked":""} onchange="saveAppTZ(this.value)" style="width:16px;height:16px;accent-color:#C9A84C;flex:0 0 auto">
+            <input type="radio" name="dtTz" value="${v}" ${tz===v?"checked":""} onchange="saveAppTZ(this.value)" style="width:16px;height:16px;accent-color:var(--acc,#C9A84C);flex:0 0 auto">
             <span style="font-size:13px;font-weight:${tz===v?'800':'500'};color:${tz===v?'var(--ink-brand)':'var(--text)'}">${l}</span>
           </label>`).join("")}
         </div>
@@ -273,16 +275,16 @@ function renderProfile(){
   const _sn=(typeof sysNotifEnabled==="function")&&sysNotifEnabled();
   return `
 
-<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C">
+<div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);color:white;border:2px solid var(--acc,#C9A84C)">
     <div style="display:flex;align-items:center;gap:14px">
-      <div onclick="document.getElementById('profilePhotoInput').click()" title="Tap to change photo" style="position:relative;width:64px;height:64px;border:2px solid #C9A84C;border-radius:12px;display:flex;align-items:center;justify-content:center;background:#1B3A6B;flex-shrink:0;cursor:pointer;overflow:hidden">
-        ${p.photoData?`<img src="${p.photoData}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover">`:`<span style="font-family:'DM Serif Display',serif;font-size:18px;color:#C9A84C;font-weight:700">${escapeHtml((p.name||'?').charAt(0).toUpperCase())}</span>`}
-        <span style="position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;background:#C9A84C;color:#1B3A6B;border-radius:12px 0 10px 0;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 0 2px #1B3A6B">📷</span>
+      <div onclick="document.getElementById('profilePhotoInput').click()" title="Tap to change photo" style="position:relative;width:64px;height:64px;border:2px solid var(--acc,#C9A84C);border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--t1B3A6B,#1B3A6B);flex-shrink:0;cursor:pointer;overflow:hidden">
+        ${p.photoData?`<img src="${p.photoData}" alt="Profile photo" style="width:100%;height:100%;object-fit:cover">`:`<span style="font-family:'DM Serif Display',serif;font-size:18px;color:var(--acc,#C9A84C);font-weight:700">${escapeHtml((p.name||'?').charAt(0).toUpperCase())}</span>`}
+        <span style="position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);border-radius:12px 0 10px 0;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 0 2px var(--t1B3A6B,#1B3A6B)">📷</span>
       </div>
       <input type="file" id="profilePhotoInput" accept="image/*" onchange="uploadProfilePhoto(this)" style="display:none">
       <div style="flex:1;min-width:0">
         <h2 style="font-family:'DM Serif Display',serif;font-size:22px;color:white;margin:0;line-height:1.2">${escapeHtml(p.name || 'User')}</h2>
-        <div style="font-size:12px;color:#B8CFE8;margin-top:4px">${escapeHtml(p.email || '')}</div>
+        <div style="font-size:12px;color:var(--tB8CFE8,#B8CFE8);margin-top:4px">${escapeHtml(p.email || '')}</div>
         <div style="margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <span class="role-b" style="--rc:${roleColor}">${role}</span>
           ${p.photoData
@@ -296,19 +298,19 @@ function renderProfile(){
   ${typeof evProfileCard==="function" ? evProfileCard() : ""}
 
   <div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Account Information</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Account Information</div>
     <div style="display:grid;gap:10px;margin-top:10px">
       <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Email</span>
-        <strong style="color:#1B3A6B">${escapeHtml(p.email || 'N/A')}</strong>
+        <strong style="color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(p.email || 'N/A')}</strong>
       </div>
       <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Full Name</span>
-        <strong style="color:#1B3A6B">${escapeHtml(p.name || 'N/A')}</strong>
+        <strong style="color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(p.name || 'N/A')}</strong>
       </div>
       ${p.employeeName ? `<div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Tracked As</span>
-        <strong style="color:#1B3A6B">${escapeHtml(p.employeeName)}</strong>
+        <strong style="color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(p.employeeName)}</strong>
       </div>` : ''}
       <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Role</span>
@@ -316,17 +318,17 @@ function renderProfile(){
       </div>
       <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Last Sign In</span>
-        <span style="color:#1B3A6B;font-size:12px">${lastSignIn}</span>
+        <span style="color:var(--t1B3A6B,#1B3A6B);font-size:12px">${lastSignIn}</span>
       </div>
       <div style="display:flex;justify-content:space-between;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card)">
         <span style="color:var(--muted);font-size:12px">Account Created</span>
-        <span style="color:#1B3A6B;font-size:12px">${accountCreated}</span>
+        <span style="color:var(--t1B3A6B,#1B3A6B);font-size:12px">${accountCreated}</span>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> 🔒 Change Password</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> 🔒 Change Password</div>
     <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Keep your account safe by using a strong password. Minimum 6 characters.</p>
 
     <div class="form-grid">
@@ -357,21 +359,21 @@ function renderProfile(){
   </div>
 
   <div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> 🔑 Forgot Password?</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> 🔑 Forgot Password?</div>
     <p style="font-size:12px;color:var(--muted);margin:0 0 12px">If you can't remember your current password, click below to receive a reset link via email.</p>
     <button class="btn btn-ghost" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000" onclick="requestPasswordReset()">📧 Send Reset Link to ${escapeHtml(p.email || '')}</button>
   </div>
 
   <div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> 🚪 Sign Out</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> 🚪 Sign Out</div>
     <p style="font-size:12px;color:var(--muted);margin:0 0 12px">Sign out from this device. You'll need to enter your credentials again to sign back in.</p>
     <button class="btn btn-danger" onclick="uiConfirm('Sign out from this device?').then(ok=>{if(ok)doSignOut()})">Sign Out</button>
   </div>
 
 
-  <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">
+  <div class="card" style="background:var(--tF5F8FC,#F5F8FC);border:1px dashed var(--line)">
     <div style="font-size:12px;color:var(--muted);text-align:center;line-height:1.6">
-      <strong style="color:#1B3A6B">EjafTech Girêk</strong><br>
+      <strong style="color:var(--t1B3A6B,#1B3A6B)">EjafTech Girêk</strong><br>
       Account managed via Firebase Authentication · Your data is encrypted and secure<br><span style="font-size:10px;font-style:italic;letter-spacing:0.6px;color:var(--muted)">Powered by Siwar</span>
     </div>
   </div>`;
@@ -391,7 +393,7 @@ function _schedSummary(emp){
 }
 function schedRowHTML(emp){
   const open = window._schedEdit === emp;
-  const head = `<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">
+  const head = `<div style="flex-basis:100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--tE2E8F0,#E2E8F0);padding-top:8px">
     <span style="font-size:12px;font-weight:700;color:var(--c-hours)">\u{1F552} Schedule</span>
     <span style="font-size:12px;flex:1;min-width:160px">${escapeHtml(_schedSummary(emp))}</span>
     <button type="button" class="btn btn-sm ${open?"btn-ghost":"btn-secondary"}" onclick="schedEditOpen(${jsArg(emp)})">${open?"Close":"Edit"}</button></div>`;
@@ -464,18 +466,40 @@ window.schedDraftAddPeriod = function(){
 window.schedDraftDelPeriod = function(i){ const d = window._schedDraft; if(!d) return; d.periods.splice(i,1); render(); };
 window.schedSave = async function(emp){
   const d = window._schedDraft; if(!d) return;
+  // v347: a period filled in without "+ Add period" was left out, under "Schedule saved ✓"
+  if(d.own && ["spName","spFrom","spStart","spEnd"].some(id => { const el = document.getElementById(id); return el && el.value; })){
+    const n = (d.periods||[]).length; window.schedDraftAddPeriod(); if((d.periods||[]).length === n) return;
+  }
   if(await saveEmpSchedule(emp, d)){ window._schedEdit = null; window._schedDraft = null; render(); }
 };
 
+// v347: the counters and the report log vanished from the screen each time a
+// record came in from another phone; they stay until they are closed or the
+// person leaves the screen.
+function _emBox(id, html){
+  (window._emBoxes = window._emBoxes || {})[id] = html;
+  const el = document.getElementById(id);
+  if(el){ el.style.display = html ? "block" : "none"; el.innerHTML = html; }
+}
+function _emBoxHTML(id){ const h = (window._emBoxes||{})[id] || ""; return `<div id="${id}" style="margin-top:10px;font-size:12px;display:${h?"block":"none"}">${h}</div>`; }
+// v347: without a connection these two lists are not on the phone: "No counters
+// yet" and "No reports logged yet" were not true.
+async function _emDocs(col){
+  if(isOffline()) throw new Error("this needs an internet connection");
+  const {db, collection, getDocs} = window.__fb, snap = await getDocs(collection(db, col));
+  if(snap.metadata && snap.metadata.fromCache) throw new Error("the server did not answer, try again on a better signal");
+  return snap;
+}
 function renderEntryManage(){
+  if(window._lastViewTab!==state.tab || window.__navFade) window._emBoxes = {};
   if(!isAdmin()) return `<div class="card"><p style="text-align:center;color:var(--muted);padding:20px">Admin only.</p></div>`;
   const projects = [...new Set(state.daily.map(r=>r.project).filter(Boolean))].sort();
   const emv = window._emView || "counters";
   let h = _pills('_emView',[{id:"counters",ic:"🔢",lb:"Counters"},{id:"employees",ic:"👷",lb:"Employees"},{id:"clients",ic:"🤝",lb:"Clients"},{id:"requests",ic:"📨",lb:"Requests"}]);
   if(emv==="counters") h += `
-  <div class="card" style="border-left:4px solid #C9A84C">
+  <div class="card" style="border-left:4px solid var(--acc,#C9A84C)">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">⚙</span>
+      <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">⚙</span>
       Report Counter Management
     </div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
@@ -487,8 +511,8 @@ function renderEntryManage(){
       <button class="btn btn-danger" onclick="resetReportCounter()" style="font-size:12px">🔄 Reset ALL to 0001</button>
       <button class="btn btn-secondary" onclick="viewReportLog()" style="font-size:12px">📜 Report Log</button>
     </div>
-    <div id="counterStatus" style="margin-top:10px;font-size:12px;color:#2E7D32;display:none"></div>
-    <div id="reportLogBox" style="margin-top:10px;display:none"></div>
+    ${_emBoxHTML("counterStatus")}
+    ${_emBoxHTML("reportLogBox")}
   </div>
 
   <div class="card" style="border-left:4px solid #2E7D32">
@@ -517,9 +541,9 @@ function renderEntryManage(){
   </div>
 
   ${typeof phStorageHTML==="function"?phStorageHTML():""}
-  <div class="card" style="border-left:4px solid #C9A84C;background:#FEF3C7">
+  <div class="card" style="border-left:4px solid var(--acc,#C9A84C);background:#FEF3C7">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🧹</span>
+      <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🧹</span>
       Storage Cleanup
     </div>
     <p style="font-size:12px;color:#7F6000;margin-bottom:12px;line-height:1.6">
@@ -528,15 +552,15 @@ function renderEntryManage(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
       <div>
         <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">From Date</label>
-        <input type="date" id="purgeFrom" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px">
+        <input type="date" id="purgeFrom" style="padding:6px 10px;border:1px solid var(--acc,#C9A84C);border-radius:8px;font-size:12px">
       </div>
       <div>
         <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">To Date</label>
-        <input type="date" id="purgeTo" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px">
+        <input type="date" id="purgeTo" style="padding:6px 10px;border:1px solid var(--acc,#C9A84C);border-radius:8px;font-size:12px">
       </div>
       <div>
         <label style="font-size:10px;color:#7F6000;display:block;margin-bottom:2px">Project</label>
-        <select id="purgeProject" style="padding:6px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;max-width:170px">
+        <select id="purgeProject" style="padding:6px 10px;border:1px solid var(--acc,#C9A84C);border-radius:8px;font-size:12px;max-width:170px">
           <option value="">All Projects</option>
           ${projects.map(p=>`<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("")}
         </select>
@@ -545,9 +569,9 @@ function renderEntryManage(){
     </div>
   </div>`;
   if(emv==="employees") h += `  <!-- ═══ PER-EMPLOYEE ENTRY PERMISSIONS (Admin) ═══ -->
-  <div class="card" style="border-left:4px solid #0277BD">
+  <div class="card" style="border-left:4px solid var(--s0277BD,#0277BD)">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#0277BD;color:white;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🔐</span>
+      <span style="background:var(--s0277BD,#0277BD);color:white;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🔐</span>
       Entry Permissions per Employee
     </div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
@@ -563,8 +587,8 @@ function renderEntryManage(){
     <div style="display:flex;flex-direction:column;gap:6px">
       ${allEmployees().map(emp => {
         const p = getEmpPermissions(emp);
-        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#F7FAFC;border:1px solid #E2E8F0;border-radius:8px;gap:10px;flex-wrap:wrap">
-          <div style="font-weight:700;color:#1A202C;font-size:13px;min-width:140px">${employeeBadge(emp)}${empStatusLine(emp)?`<div class="emp-left-tag">${escapeHtml(empStatusLine(emp))}</div>`:""}</div>
+        return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:var(--tF7FAFC,#F7FAFC);border:1px solid var(--tE2E8F0,#E2E8F0);border-radius:8px;gap:10px;flex-wrap:wrap">
+          <div style="font-weight:700;color:var(--t1A202C,#1A202C);font-size:13px;min-width:140px">${employeeBadge(emp)}${empStatusLine(emp)?`<div class="emp-left-tag">${escapeHtml(empStatusLine(emp))}</div>`:""}</div>
           <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
               <input type="checkbox" ${p.gpsRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'gpsRequired')" style="width:16px;height:16px;cursor:pointer">
@@ -572,7 +596,7 @@ function renderEntryManage(){
             </label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
               <input type="checkbox" ${p.resolutionRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'resolutionRequired')" style="width:16px;height:16px;cursor:pointer">
-              <span style="color:${p.resolutionRequired?'#03308B':'#999'};font-weight:600">📸 Resolution Required</span>
+              <span style="color:${p.resolutionRequired?'var(--t03308B,#03308B)':'#999'};font-weight:600">📸 Resolution Required</span>
             </label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
               <input type="checkbox" ${p.equipmentRequired?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'equipmentRequired')" style="width:16px;height:16px;cursor:pointer">
@@ -587,7 +611,7 @@ function renderEntryManage(){
               <span style="color:${p.fullDeviceEdit?'#E65100':'#999'};font-weight:600">🔧 Full Device Edit</span>
             </label>
           </div>
-          <div style="flex-basis:100%;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px dashed #E2E8F0;padding-top:8px">
+          <div style="flex-basis:100%;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-top:1px dashed var(--tE2E8F0,#E2E8F0);padding-top:8px">
             <span style="font-size:12px;font-weight:700;color:var(--c-ot)">\u23F1 Overtime on</span>
             ${[["otWork","Working days"],["otWeekend","Weekends"],["otHoliday","Holidays"]].map(([k,lb])=>`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
               <input type="checkbox" ${p[k]?"checked":""} onchange="toggleEmpPerm(${jsArg(emp)},'${k}')" style="width:16px;height:16px;cursor:pointer">
@@ -599,9 +623,9 @@ function renderEntryManage(){
     </div>
   </div>`;
   if(emv==="clients") h += `  <!-- ═══ ENTRY PERMISSION PER CLIENT (Admin) ═══ -->
-  <div class="card" style="border-left:4px solid #C9A84C">
+  <div class="card" style="border-left:4px solid var(--acc,#C9A84C)">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🤝</span>
+      <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">🤝</span>
       Entry Permission per Client
     </div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.6">
@@ -618,13 +642,13 @@ function renderEntryManage(){
         const linked = !!(c.linkedUserEmail || c.linkedUserUid);
         return `<div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:#FFFDF5;border:1px solid #EADFC0;border-radius:8px;gap:10px;flex-wrap:wrap">
           <div style="min-width:150px">
-            <div style="font-weight:700;color:#1A202C;font-size:13px">🤝 ${escapeHtml(c.name)}</div>
+            <div style="font-weight:700;color:var(--t1A202C,#1A202C);font-size:13px">🤝 ${escapeHtml(c.name)}</div>
             <div style="font-size:10px;color:${linked?'#2E7D32':'#C62828'}">${linked?`👤 ${escapeHtml(linkedClientLabel(c)||'linked')}`:'No login linked'}</div>
           </div>
           <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
               <input type="checkbox" ${p.projectDetails?"checked":""} onchange="toggleClientPerm('${escapeHtml(c.id)}','projectDetails')" style="width:16px;height:16px;cursor:pointer">
-              <span style="color:${p.projectDetails?'#03308B':'#999'};font-weight:600">🗂️ Project Details</span>
+              <span style="color:${p.projectDetails?'var(--t03308B,#03308B)':'#999'};font-weight:600">🗂️ Project Details</span>
             </label>
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
               <input type="checkbox" ${p.deviceEditSuggest?"checked":""} onchange="toggleClientPerm('${escapeHtml(c.id)}','deviceEditSuggest')" style="width:16px;height:16px;cursor:pointer">
@@ -655,7 +679,7 @@ function renderEntryManage(){
     const rss=(state.requestStatuses||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
     const pss=(state.projectStatuses||[]).slice().sort((a,b)=>(a.order||0)-(b.order||0));
     h += `
-    <div class="card" style="border:2px solid #C9A84C">
+    <div class="card" style="border:2px solid var(--acc,#C9A84C)">
       <div class="card-title" style="color:#7F6000">📨 Client Request Entry</div>
       <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6">
         Options used in the client <strong>Requests</strong> workflow. Leave a list empty to keep the built-in defaults.<br>
@@ -767,10 +791,9 @@ Object.defineProperty(window,'profileForm',{get:()=>profileForm,set:v=>profileFo
 window.viewReportCounter = async function(){
   if(!isAdmin()) return;
   try{
-    const {db, collection, getDocs} = window.__fb;
-    if(!db) return toast("Database not ready");
+    if(!window.__fb.db) return toast("Database not ready");
     const year = new Date().getFullYear();
-    const snap = await getDocs(collection(db, "reportCounters"));
+    const snap = await _emDocs("reportCounters");
     const rows=[];
     snap.forEach(d=>{
       const x=d.data();
@@ -778,12 +801,9 @@ window.viewReportCounter = async function(){
       if(!x.prefix){ rows.push({p:"RPT (legacy shared)",c:x.count||0,next:`RPT-${year}-${String((x.count||0)+1).padStart(4,"0")}`}); return; }
       rows.push({p:`${x.prefix} — ${(window.REF_TYPE_LABEL||{})[x.prefix]||x.prefix}`,c:x.count||0,next:`${x.prefix}-${year}-${String((x.count||0)+1).padStart(4,"0")}`});
     });
-    const el = document.getElementById("counterStatus");
-    if(!el) return;
-    el.style.display = "block"; el.style.color = "#1B3A6B";
-    el.innerHTML = rows.length
+    _emBox("counterStatus", `<div style="color:var(--t1B3A6B,#1B3A6B)">` + (rows.length
       ? `<strong>Sequences for ${year}:</strong><br>`+rows.sort((a,b)=>a.p.localeCompare(b.p)).map(r=>`• ${r.p}: <strong>${r.c}</strong> → next <strong>${r.next}</strong>`).join("<br>")
-      : `✅ No counters yet for ${year} — each family starts at its own 0001 (e.g. PM-${year}-0001, INC-${year}-0001).`;
+      : `✅ No counters yet for ${year} — each family starts at its own 0001 (e.g. PM-${year}-0001, INC-${year}-0001).`) + `</div>`);
   } catch(e){ toast("Error reading counters: " + e.message); }
 };
 
@@ -792,9 +812,9 @@ window.resetReportCounter = async function(){
   const year = new Date().getFullYear();
   if(!await uiConfirm(`Reset ALL report sequences for ${year} to 0?\n\nEvery family (HR, DL, TR, RPT, PM, INC, FMR, FMT, …) will restart from 0001.\n\nThis does not delete any existing reports or the log.`)) return;
   try{
-    const {db, doc, setDoc, collection, getDocs} = window.__fb;
+    const {db, doc, setDoc} = window.__fb;
     if(!db) return toast("Database not ready");
-    const snap = await getDocs(collection(db, "reportCounters"));
+    const snap = await _emDocs("reportCounters");
     let n=0;
     for(const d of snap.docs){
       const x=d.data();
@@ -804,9 +824,7 @@ window.resetReportCounter = async function(){
     }
     // legacy shared doc too, in case it exists
     await setDoc(doc(db, "reportCounters", String(year)), { count: 0, year: year });
-    const el = document.getElementById("counterStatus");
-    if(el){ el.style.display="block"; el.style.color="#2E7D32";
-      el.innerHTML=`✅ All sequences reset (${n} counter${n===1?"":"s"}) — every family's next report is its own <strong>0001</strong>.`; }
+    _emBox("counterStatus", `<div style="color:#2E7D32">✅ All sequences reset (${n} counter${n===1?"":"s"}) — every family's next report is its own <strong>0001</strong>.</div>`);
     toast(`All report sequences reset ✓`);
   } catch(e){ toast("Error resetting: " + e.message); }
 };
@@ -814,19 +832,15 @@ window.resetReportCounter = async function(){
 // ── Report Log: full register of every generated report number ──
 window.viewReportLog = async function(){
   if(!isAdmin()) return;
-  const box=document.getElementById("reportLogBox");
-  if(!box) return;
-  if(box.style.display==="block"){ box.style.display="none"; return; }
-  box.style.display="block";
-  box.innerHTML=`<div style="font-size:12px;color:var(--muted)">Loading log…</div>`;
+  if((window._emBoxes||{}).reportLogBox) return _emBox("reportLogBox", "");
+  _emBox("reportLogBox", `<div style="font-size:12px;color:var(--muted)">Loading log…</div>`);
   try{
-    const {db, collection, getDocs} = window.__fb;
-    const snap = await getDocs(collection(db, "reportLog"));
+    const snap = await _emDocs("reportLog");
     const rows=[];
     snap.forEach(d=>rows.push(d.data()));
     rows.sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")));
     const show=rows.slice(0,150);
-    box.innerHTML = rows.length===0
+    _emBox("reportLogBox", rows.length===0
       ? `<div class="empty empty2"><span class="e-ic">📜</span><div class="e-t">No reports logged yet</div><div class="e-m">Every generated report number will appear here</div></div>`
       : `<div style="font-size:11px;color:var(--muted);margin-bottom:6px">📜 <strong>${rows.length}</strong> reports logged${rows.length>150?" — showing latest 150":""}</div>
         <div class="tbl-wrap" style="max-height:340px;overflow:auto"><table class="tbl">
@@ -834,13 +848,13 @@ window.viewReportLog = async function(){
         <tbody>${show.map(r=>{
           const pfx=r.prefix||String(r.refNo||"").split("-")[0];
           return `<tr>
-            <td style="font-weight:700;color:#03308B;white-space:nowrap">${escapeHtml(r.refNo||"—")}</td>
-            <td><span style="font-size:9px;background:#F0F4FF;color:#03308B;padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml((window.REF_TYPE_LABEL||{})[pfx]||r.reportType||"—")}</span></td>
+            <td style="font-weight:700;color:var(--t03308B,#03308B);white-space:nowrap">${escapeHtml(r.refNo||"—")}</td>
+            <td><span style="font-size:9px;background:var(--tF0F4FF,#F0F4FF);color:var(--t03308B,#03308B);padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml((window.REF_TYPE_LABEL||{})[pfx]||r.reportType||"—")}</span></td>
             <td style="font-size:11px">${escapeHtml(r.exportedByName||r.exportedBy||"—")}</td>
             <td style="font-size:11px">${escapeHtml(r.period||"—")}</td>
             <td style="font-size:11px;white-space:nowrap">${r.at?new Date(r.at).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—"}</td>
-          </tr>`;}).join("")}</tbody></table></div>`;
-  }catch(e){ box.innerHTML=`<div style="color:#C62828;font-size:12px">Error loading log: ${escapeHtml(e.message)}</div>`; }
+          </tr>`;}).join("")}</tbody></table></div>`);
+  }catch(e){ _emBox("reportLogBox", `<div style="color:#C62828;font-size:12px">Error loading log: ${escapeHtml(e.message)}</div>`); }
 };
 
 // Daily Entry Numbering tools (exposed for Profile buttons)
@@ -901,9 +915,9 @@ function renderShare(){
     </div>
   </div>
 
-  <div class="card" style="background:#E3F2FD;border:1px solid #90CAF9">
-    <div class="card-title" style="color:#1565C0">📱 How Employees Install the App</div>
-    <ol style="font-size:13px;color:#0D47A1;line-height:1.8;padding-left:18px;margin:0">
+  <div class="card" style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9)">
+    <div class="card-title" style="color:var(--s1565C0,#1565C0)">📱 How Employees Install the App</div>
+    <ol style="font-size:13px;color:var(--s0D47A1,#0D47A1);line-height:1.8;padding-left:18px;margin:0">
       <li>Open the link in <strong>Chrome browser</strong></li>
       <li>Sign in with their email and password</li>
       <li>Tap menu <strong>⋮</strong> → <strong>"Add to Home screen"</strong></li>
@@ -919,22 +933,22 @@ function renderShare(){
     </p>
   </div>
 
-  <div class="card" style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white">
-    <div class="card-title" style="color:#C9A84C">🔒 Backup & Restore</div>
-    <p style="font-size:13px;color:#B8CFE8;line-height:1.6;margin-bottom:14px">
+  <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));color:white">
+    <div class="card-title" style="color:var(--acc,#C9A84C)">🔒 Backup & Restore</div>
+    <p style="font-size:13px;color:var(--tB8CFE8,#B8CFE8);line-height:1.6;margin-bottom:14px">
       Download a complete backup of all your data as JSON. Keep it safe — if anything happens, you can restore it instantly.
     </p>
-    <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:#B8CFE8">
+    <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--tB8CFE8,#B8CFE8)">
       Current data: ${state.daily.length} daily logs · ${state.overtime.length} overtime · ${state.travel.length} travel · ${state.leaves.length} leaves · ${state.departments.length} departments · ${state.projects.length} projects · ${state.users.length} users
     </div>
     <div class="btn-row">
-      <button class="btn btn-sm" style="background:#C9A84C;color:#1B3A6B" onclick="exportBackup()">⬇ Download Backup</button>
-      <label class="btn btn-sm btn-ghost" style="background:transparent;color:white;border:1px solid #C9A84C;cursor:pointer;margin:0">
+      <button class="btn btn-sm" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B)" onclick="exportBackup()">⬇ Download Backup</button>
+      <label class="btn btn-sm btn-ghost" style="background:transparent;color:white;border:1px solid var(--acc,#C9A84C);cursor:pointer;margin:0">
         ⬆ Restore Backup
         <input type="file" accept=".json" onchange="importBackup(this.files[0]);this.value=''" style="display:none">
       </label>
     </div>
-    <p style="font-size:11px;color:#8AA8C8;margin-top:12px;line-height:1.5;font-style:italic">
+    <p style="font-size:11px;color:var(--t8AA8C8,#8AA8C8);margin-top:12px;line-height:1.5;font-style:italic">
       💡 Tip: Save a backup every month. Store it in Google Drive or email it to yourself.
     </p>
   </div>`;
@@ -998,7 +1012,9 @@ const _trIcons={drawings:"📐",drawingMarks:"📐",daily:"🔧",overtime:"⏰",
 function _trTitle(t){
   const d=t.data||{};
   if(t.origCol==="drawings") return [d.sheetNo,d.title].filter(Boolean).join(" · ")||t.origId;   // v292
-  return d.name||d.title||d.deviceName||d.clientName||[d.employee,d.date].filter(Boolean).join(" · ")||d.serialNumber||t.origId;
+  // v347: an expense showed its date alone, a vehicle without a name a code
+  const what=d.desc||d.plate||d.jobType||d.serialNumber||d.ref||d.code||"";
+  return d.name||d.title||d.deviceName||d.clientName||[d.employee||what,d.date||d.from].filter(Boolean).join(" · ")||t.origId;
 }
 function _backupCfg(){
   const b=(state.settingsDocs||[]).find(x=>x.id==="backup")||{};
@@ -1025,7 +1041,7 @@ function renderRecycleBin(){
         </div>
         <div style="font-size:10px;color:var(--muted);margin-top:4px">Downloads a full JSON snapshot of ALL data (entries, projects, assets, clients, requests, maintenance…). Keep it in Drive/OneDrive. The bell reminds you when a backup is due.</div>
       </div>
-      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none" onclick="runFullBackup()">⬇ Backup now</button>
+      <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700;border:none" onclick="runFullBackup()">⬇ Backup now</button>
     </div>
   </div>
   <div class="card">
@@ -1044,7 +1060,7 @@ function renderRecycleBin(){
           <div style="flex:1;min-width:180px">
             <div style="font-weight:700;font-size:13px;color:var(--text)">${escapeHtml(_trTitle(t))}</div>
             <div style="font-size:10px;color:var(--muted)">
-              <span style="background:#F0F4FF;color:#03308B;padding:1px 7px;border-radius:8px;font-weight:700;font-size:9px">${escapeHtml(t.origCol)}</span>
+              <span style="background:var(--tF0F4FF,#F0F4FF);color:var(--t03308B,#03308B);padding:1px 7px;border-radius:8px;font-weight:700;font-size:9px">${escapeHtml(t.origCol)}</span>
               · deleted ${fmtDate(tsDay(t.deletedAt))} by ${escapeHtml(t.deletedByName||"—")}
               · <span style="color:${leftD<=5?'#C62828':'var(--muted)'};font-weight:700">${leftD}d left</span>
             </div>

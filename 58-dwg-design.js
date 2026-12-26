@@ -14,11 +14,199 @@
 //   • Revisions: issuing a revision marks the revision clouds that carry no
 //     revision yet with it; the PDF can show only the clouds of the latest
 //     revision.
+//   • v346: heights of cameras — a new one starts near the top of its wall, and
+//     one button changes the height of all of them.
 //   • Black & white sheets (PDF, SVG, PNG, JPG) for monochrome printers, with
 //     the coverage bands as an ordered grey ramp.
 //  Loads with Drawings, after 57. Old drawings open and count as before:
 //  every new setting starts off or at zero.
 // ════════════════════════════════════════════════════════════════════════════
+
+// ── v346 · Heights of cameras ───────────────────────────────────────────────
+// A camera on or near a wall starts near the top of that wall (0.3 m under it,
+// or under the ceiling of the room it hangs in when that is lower), instead of
+// 3 m for every wall. A camera that is already on a drawing never moves by
+// itself. p.hw marks a height taken from the wall: such a camera, dragged to
+// another wall, takes the new wall's height until its height is typed by hand.
+// On a pole, on a carport's column and on the roof a camera keeps their own
+// rules, and a fisheye (ceiling) keeps its own. Heights count from the floor
+// of the drawing, so each floor of a building has its own.
+const DW_CAM_DROP = 0.3, DW_CAM_LOWWALL = 2.4;
+const _dwCamHN = v => String(dwRound(Number(v) || 0, 2));
+function _dwCamWallOk(it){ const K = it && dwKind(it.k), p = (it && it.p) || {}; return !!(K && K.cam && K.cam !== "fish" && !p.pole && !p.cpcol && !p.onRoof); }
+// The wall a camera hangs on: {h, top, ceil} in metres, or null when there is
+// no scale, no wall within reach, or only a low one (a parapet, a fence).
+function dwCamWallH(d, it){
+  try{
+    const u = dwUpm(d) || 0; if(!(u > 0) || !(d.walls || []).length || typeof dwArchModel !== "function") return null;
+    const x = Number(it.x) || 0, y = Number(it.y) || 0, tol = Math.max(0.6 * u, Math.min(1.5 * u, dwSymR(d) * 1.2));
+    let best = null;
+    dwArchModel(d).recs.forEach(r => {
+      const wh = Number(r.w.h) > 0 ? Number(r.w.h) : 3; if(wh < DW_CAM_LOWWALL) return;
+      const vx = x - r.w.a[0], vy = y - r.w.a[1], t = vx * r.dir[0] + vy * r.dir[1], s = vx * r.nrm[0] + vy * r.nrm[1];
+      const dd = Math.hypot(s > r.L ? s - r.L : s < -r.R ? -r.R - s : 0, t < r.ta ? r.ta - t : t > r.tb ? t - r.tb : 0);
+      if(dd > tol) return;
+      // in a corner both walls are as near: the higher one carries it
+      if(!best || dd < best.dd - 0.15 * u || (dd < best.dd + 0.15 * u && wh > best.wh)) best = {dd, wh, r};
+    });
+    if(!best) return null;
+    let top = best.wh, ceil = false;
+    // drawn on the wall itself: the room is on the side it looks at
+    const a = (Number(it.a) || 0) * Math.PI / 180, off = best.dd > 0 ? 0 : best.r.T + 0.3 * u;
+    const rm = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x + Math.cos(a) * off, y + Math.sin(a) * off) : null, rh = rm ? Number(rm.h) : 0;
+    if(rh > 0 && rh < top - 0.01){ top = rh; ceil = true; }
+    if(top < DW_CAM_LOWWALL) return null;
+    return {h:dwRound(Math.max(2.2, Math.round((top - DW_CAM_DROP) * 20) / 20), 2), top:dwRound(top, 2), ceil};
+  }catch(e){ console.warn("camera height", e); return null; }
+}
+const _dwCamHWhy = W => W.ceil ? `under the ${_dwCamHN(W.top)} m ceiling` : `near the top of the ${_dwCamHN(W.top)} m wall`;
+// A new camera; the words for the hint, or "".
+function dwCamHNew(it, d){
+  if(!_dwCamWallOk(it)) return "";
+  const W = dwCamWallH(d, it); if(!W) return "";
+  it.p.h = W.h; it.p.hw = 1;
+  return ` at ${_dwCamHN(W.h)} m, ${_dwCamHWhy(W)}`;
+}
+// Dragged: one whose height came from a wall takes it from the wall it is on now.
+function dwCamHMoved(it, d){
+  if(!it || !it.p || !it.p.hw || !_dwCamWallOk(it)) return;
+  const W = dwCamWallH(d, it); if(!W || Math.abs(W.h - Number(it.p.h)) < 0.005) return;
+  it.p.h = W.h; toast(`${it.tag || "Camera"}: ${_dwCamHN(W.h)} m, ${_dwCamHWhy(W)}`);
+}
+// Typed by hand: it is theirs from now on. Ticked On the roof: heights count
+// from the roof there, so a height taken from the wall under it would be wrong.
+function dwCamHSet(f, it, val){
+  if(!it || !it.p || !it.p.hw) return;
+  if(f === "p.h" || f === "p.pole") delete it.p.hw;
+  else if(f === "p.onRoof" && val){ it.p.h = 3; delete it.p.hw; }
+}
+// A floor copied with walls of another height: its copies follow its walls.
+function dwCamHRefit(d){ (d.items || []).forEach(it => { if(it.p && it.p.hw && _dwCamWallOk(it)){ const W = dwCamWallH(d, it); if(W) it.p.h = W.h; } }); }
+// The levels shown on this drawing that a camera cannot reach any more, even
+// right under it, because it hangs too high above the target.
+function dwCamTooHigh(it, d){
+  const K = dwKind(it.k); if(!K || !K.cam) return [];
+  return dwCovLevels(d).levels.filter(l => !(dwCovDist(it, l.ppm, d).plan > 0) && dwCovDist(it, l.ppm, Object.assign({}, d, {covTh:1e6})).plan > 0);
+}
+// Where each camera is fixed: what the button changes and what it leaves.
+function _dwCamAt(it, d){
+  const p = it.p || {};
+  if(p.pole && (d.items || []).some(x => x.id === p.pole)) return "pole";
+  if(p.cpcol) return "col";
+  if(p.onRoof) return "roof";
+  return "wall";
+}
+const DW_CAM_AT = {pole:["on a pole", "on poles"], col:["on a carport column", "on carport columns"], roof:["on the roof", "on the roof"]};
+function _dwCamsOf(d){ return (d.items || []).filter(it => { const K = dwKind(it.k); return K && K.cam; }).sort((a, b) => String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true})); }
+// What the button would do: one row per camera, {it, at, was, h, why, bad}
+function dwCamHPlan(d, o){
+  return _dwCamsOf(d).map(it => {
+    const at = _dwCamAt(it, d), was = dwCamParams(it).h, R = {it, at, was, h:was, why:"", bad:""};
+    if(at !== "wall" && !(o.also || {})[at]){ R.why = `${DW_CAM_AT[at][0]}: left as it is`; R.skip = true; return R; }
+    if(o.by === "wall"){
+      if(at !== "wall"){ R.why = "not on a wall: left as it is"; R.skip = true; return R; }
+      if(dwKind(it.k).cam === "fish"){
+        const rm = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, Number(it.x) || 0, Number(it.y) || 0) : null, rh = rm ? Number(rm.h) > 0 ? Number(rm.h) : typeof dw3pCeil === "function" ? dw3pCeil(d, Number(it.x) || 0, Number(it.y) || 0) : 0 : 0;
+        if(rh > 0){ R.h = dwRound(rh, 2); R.why = `on the ${_dwCamHN(rh)} m ceiling`; } else { R.why = "no ceiling height here: left as it is"; R.skip = true; }
+        return R;
+      }
+      const W = dwCamWallH(d, it);
+      if(W){ R.h = W.h; R.hw = 1; R.why = _dwCamHWhy(W); } else { R.why = "no wall beside it: left as it is"; R.skip = true; }
+      return R;
+    }
+    if(!(o.h > 0)){ R.skip = true; return R; }
+    R.h = o.h;
+    if(at === "pole"){
+      const P = d.items.find(x => x.id === it.p.pole), ph = typeof dwPoGeo === "function" && P.p && P.p.pt ? dwPoGeo(P).ph : Number((P.p || {}).ph) || 3.3;
+      if(R.h > ph + 1e-6){ R.h = dwRound(ph, 2); R.why = `the top of ${P.tag || "its pole"}`; }
+    } else if(at === "col"){
+      const m = /^(.*):(\d+)$/.exec(String(it.p.cpcol)), C = m && d.items.find(x => x.id === m[1]), q = C && typeof dwPkColPts === "function" ? dwPkColPts(C, d)[Number(m[2])] : null;
+      if(q && R.h > q.top + 1e-6){ R.h = dwRound(q.top, 2); R.why = `the top of its column`; }
+    } else if(at === "wall"){
+      const W = dwCamWallH(d, it), rm = !W && typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, Number(it.x) || 0, Number(it.y) || 0) : null, top = W ? W.top : rm ? Number(rm.h) : 0;
+      if(top > 0 && R.h > top + 1e-6) R.bad = W && !W.ceil ? `above its ${_dwCamHN(top)} m wall` : `above the ${_dwCamHN(top)} m ceiling`;
+    }
+    return R;
+  });
+}
+let _dwCamH = null;
+window.dwCamHOpen = function(){
+  const E = _dwE; if(!E || !E.canEdit) return;
+  const d = E.d, L = _dwCamsOf(d); if(!L.length) return toast("There is no camera on this drawing yet");
+  const n = {}, at = {}; L.forEach(it => { const a = _dwCamAt(it, d); at[a] = (at[a] || 0) + 1; if(a === "wall"){ const h = _dwCamHN(dwCamParams(it).h); n[h] = (n[h] || 0) + 1; } });
+  const most = Object.keys(n).sort((a, b) => n[b] - n[a])[0] || "3";
+  _dwCamH = {by:"one", v:most, also:{}, at};
+  const tk = Object.keys(DW_CAM_AT).filter(k => at[k]);
+  if(!at.wall && tk.length === 1) _dwCamH.also[tk[0]] = true;
+  dwSheet(`${dwSheetHead("Height of all cameras", `${L.length} camera${L.length === 1 ? "" : "s"} on this drawing${d.bld ? ` \u00B7 this floor only, from its own floor` : ""}`)}
+  <div class="dw-body">
+    <div class="dw-tgs col">
+      <label class="dw-tg"><input type="radio" name="dwCamHBy" checked onchange="dwCamHBy('one')"><span>One height for all</span></label>
+      <div class="dw-camh-n" id="dwCamHOne"><input id="dwCamHV" type="text" inputmode="decimal" value="${_dwEsc(most)}" aria-label="Height in metres" oninput="dwCamHPaint()"><span>m</span></div>
+      <label class="dw-tg"><input type="radio" name="dwCamHBy" onchange="dwCamHBy('wall')"><span>Each from its own wall, ${_dwCamHN(DW_CAM_DROP)} m under the top</span></label>
+    </div>
+    ${tk.length ? `<div class="dw-tgs col" id="dwCamHAlso">${tk.map(k => `<label class="dw-tg"><input type="checkbox" ${_dwCamH.also[k] ? "checked" : ""} onchange="dwCamHAlso('${k}',this.checked)"><span>${at[k] === 1 ? "Also the camera " + DW_CAM_AT[k][0] : `Also the ${at[k]} cameras ${DW_CAM_AT[k][1]}`}</span></label>`).join("")}</div>` : ""}
+    <div id="dwCamHWarn"></div>
+    <div class="dw-camh" id="dwCamHList"></div>
+    <div class="dw-note">Only the height changes: resolution, field of view, direction and names stay as they are.</div>
+  </div>
+  <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button><button class="btn btn-primary" id="dwCamHGo" onclick="dwCamHRun()">Set the height</button></div>`, {wide:true});
+  dwCamHPaint();
+};
+window.dwCamHBy = function(v){ if(!_dwCamH) return; _dwCamH.by = v; const o = document.getElementById("dwCamHOne"), a = document.getElementById("dwCamHAlso"); if(o) o.style.display = v === "one" ? "" : "none"; if(a) a.style.display = v === "one" ? "" : "none"; dwCamHPaint(); };
+window.dwCamHAlso = function(k, on){ if(!_dwCamH) return; _dwCamH.also[k] = !!on; dwCamHPaint(); };
+function _dwCamHNow(){
+  const S = _dwCamH, i = document.getElementById("dwCamHV"); if(i) S.v = i.value;
+  const m = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*m?\s*$/i.exec(_digitsAscii(String(S.v || "")).replace(/[\u066B,]/g, ".")), h = m ? Number(m[1]) : 0;
+  return {by:S.by, also:S.also, h:h > 0 && h <= 100 ? dwRound(h, 2) : 0};
+}
+window.dwCamHPaint = function(){
+  const E = _dwE, el = document.getElementById("dwCamHList"); if(!E || !_dwCamH || !el) return;
+  const d = E.d, o = _dwCamHNow(), L = dwCamHPlan(d, o), ch = L.filter(r => !r.skip && Math.abs(r.h - r.was) > 0.004);
+  el.innerHTML = L.map(r => { const go = !r.skip && Math.abs(r.h - r.was) > 0.004;
+    return `<div class="${go ? "on" : ""}"><b>${_dwEsc(r.it.tag || dwKind(r.it.k).lb)}</b><span>${go ? `${_dwCamHN(r.was)} \u2192 <b>${_dwCamHN(r.h)} m</b>` : `${_dwCamHN(r.was)} m`}</span><em class="${r.bad ? "bad" : ""}">${_dwEsc(r.bad || r.why)}</em></div>`; }).join("");
+  // what the new heights cost: levels a camera cannot reach any more
+  const lost = new Map(); let nl = 0;
+  ch.forEach(r => { const t = Object.assign({}, r.it, {p:Object.assign({}, r.it.p, {h:r.h})}), was = new Set(dwCamTooHigh(r.it, d).map(l => l.k)), f = dwUpm(d) ? dwCamTooHigh(t, d).filter(l => !was.has(l.k)) : []; if(f.length) nl++; f.forEach(l => lost.set(l.k, l)); });
+  const bad = ch.filter(r => r.bad).length, W = [];
+  if(o.by === "one" && !o.h) W.push("Type a height in metres, up to 100.");
+  if(bad) W.push(`${bad} camera${bad === 1 ? " would be" : "s would be"} above the wall or the ceiling where ${bad === 1 ? "it hangs" : "they hang"}.`);
+  if(nl) W.push(`So high, ${nl} camera${nl === 1 ? "" : "s"} can no longer reach ${[...lost.values()].map(l => `${_dwEsc(l.lb)} (${l.ppm} px/m)`).join(", ")}, even right below. More pixels or a narrower field of view gets it back.`);
+  document.getElementById("dwCamHWarn").innerHTML = W.map(x => `<div class="dw-warn">${x}</div>`).join("");
+  const b = document.getElementById("dwCamHGo"); b.disabled = !ch.length; b.textContent = ch.length ? `Set ${ch.length} camera${ch.length === 1 ? "" : "s"}` : "Nothing to change";
+};
+window.dwCamHRun = function(){
+  const E = _dwE; if(!E || !E.canEdit || !_dwCamH) return;
+  const o = _dwCamHNow(), ch = dwCamHPlan(E.d, o).filter(r => !r.skip && Math.abs(r.h - r.was) > 0.004); if(!ch.length) return;
+  dwEdBegin();
+  ch.forEach(r => { r.it.p = r.it.p || {}; r.it.p.h = r.h; if(r.hw) r.it.p.hw = 1; else delete r.it.p.hw; });
+  _dwCamH = null; dwSheetClose(); dwEdChanged(); dwEdPanel();
+  toast(`${ch.length} camera${ch.length === 1 ? "" : "s"} ${o.by === "wall" ? "set from their walls" : `set to ${_dwCamHN(o.h)} m`} \u2014 \u21B6 takes it back`, 5000);
+};
+// One camera to the top of its wall, from its panel.
+window.dwCamHToWall = function(){
+  const E = _dwE, it = _dwSelObj(); if(!E || !E.canEdit || !it || !_dwCamWallOk(it)) return;
+  const W = dwCamWallH(E.d, it); if(!W) return;
+  dwEdBegin(); it.p = it.p || {}; it.p.h = W.h; it.p.hw = 1; dwEdChanged(); dwEdPanel();
+};
+if(typeof dwCamHTML === "function"){
+  const _dwHCam = dwCamHTML;
+  dwCamHTML = function(it){
+    const base = _dwHCam(it);
+    try{
+      const E = _dwE, d = E.d, p = it.p || {}, C = dwCamParams(it), W = _dwCamWallOk(it) ? dwCamWallH(d, it) : null, n = _dwCamsOf(d).length;
+      const over = W && C.h > W.top + 1e-6, lost = dwUpm(d) ? dwCamTooHigh(it, d) : [], bt = [];
+      if(E.canEdit && W && Math.abs(W.h - C.h) > 0.004) bt.push(`<button type="button" class="btn btn-sm btn-secondary" onclick="dwCamHToWall()">\u21A5 To the top of its wall, ${_dwCamHN(W.h)} m</button>`);
+      if(E.canEdit && n > 1) bt.push(`<button type="button" class="btn btn-sm btn-secondary" onclick="dwCamHOpen()">\u2195 Height of all ${n} cameras</button>`);
+      const note = W && Math.abs(W.h - C.h) <= 0.004 ? `<div class="dw-note">Mount height: ${_dwCamHWhy(W)}.</div>` : "";
+      const w1 = over ? `<div class="dw-warn">At ${_dwCamHN(C.h)} m it is above ${W.ceil ? `the ${_dwCamHN(W.top)} m ceiling of its room` : `its ${_dwCamHN(W.top)} m wall`}.</div>` : "";
+      const w2 = lost.length ? `<div class="dw-warn">Too high for ${lost.map(l => `${_dwEsc(l.lb)} (${l.ppm} px/m)`).join(", ")}, even right below it: it hangs ${_dwCamHN(C.h + (typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) || 0 : 0) - (Number(d.covTh) >= 0 ? Number(d.covTh) : 1.6))} m above the target. More pixels, a narrower field of view or a lower height gets it back.</div>` : "";
+      if(!note && !w1 && !w2 && !bt.length) return base;
+      return base + `<div class="dw-camh-p">${note}${w1}${w2}${bt.length ? `<div class="dw-acts">${bt.join("")}</div>` : ""}</div>`;
+    }catch(e){ console.warn("camera height panel", e); return base; }
+  };
+}
+Object.assign(window, {dwCamWallH, dwCamHNew, dwCamHMoved, dwCamHSet, dwCamHRefit, dwCamTooHigh, dwCamHPlan});
 
 // ── DORI at a target ────────────────────────────────────────────────────────
 // Typical active widths of the usual sensor formats (mm). A datasheet's own
@@ -36,7 +224,7 @@ function dwDoriAt(it, d, D){
   const rz = d && typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) : 0;
   const dh = Math.max(0, C.h + rz - th), slant = Math.hypot(Math.max(0, Number(D) || 0), dh);
   if(!(slant > 0)) return null;
-  const ppm = C.type === "fish" ? C.circ / (Math.PI * slant) : C.hpx / (2 * slant * Math.tan(Math.min(179, C.hfov) * Math.PI / 360));
+  const ppm = C.type === "fish" ? C.circ / (Math.PI * slant) : C.hpx / (slant * dwFovW(C.hfov));
   const L = dwDoriLevels(d);
   let lvl = null; L.forEach(l => { if(ppm >= l.ppm) lvl = l; });
   return {ppm, slant, lvl, beyond:C.rng > 0 && D > C.rng};
@@ -160,7 +348,8 @@ function dwDgEndA(d){ const v = Number(d && d.endA); return v > 0 ? v : 0; }
 // v342: every cable drawn starts with 3 m of vertical runs, and that counted as "typed on
 // the cable", so the rise was never worked out. Only a length somebody typed (c.vt, or any
 // other than those 3 m) wins over it.
-function dwDgAutoV(c){ const v = Number(c && c.vert) || 0; return !(v > 0) || (v === 3 && !c.vt); }
+// v347: a 0 somebody typed is a length too (a cable that stays at one height)
+function dwDgAutoV(c){ if(c && c.vt && c.vert != null) return false; const v = Number(c && c.vert) || 0; return !(v > 0) || v === 3; }
 if(typeof dwCableLen === "function"){
   const _dwDgLen = dwCableLen;
   dwCableLen = function(c, d){

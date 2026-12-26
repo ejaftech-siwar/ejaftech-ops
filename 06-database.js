@@ -34,10 +34,13 @@ function renderProjects(){
     </div>`;
   }
 
-  const pv = window._projView || "list";
-  let h = _pills('_projView',[{id:"list",ic:"📁",lb:"Projects"},{id:"add",ic:"➕",lb:"Add Project"}]);
+  // v347: only an admin saves a project. HR and Support were offered the whole
+  // form (and Import) and told "Admin only" at the last step; they now read it.
+  const can = isAdmin(), pv = (can || projEditId) ? (window._projView || "list") : "list";
+  let h = can ? _pills('_projView',[{id:"list",ic:"📁",lb:"Projects"},{id:"add",ic:"➕",lb:"Add Project"}]) : "";
   if(pv==="add")  h += `<div class="card">
-    <div class="sec-hdr">${projEditId?"Edit":"Add"} Project</div>
+    <div class="sec-hdr">${projEditId?(can?"Edit":"View"):"Add"} Project</div>
+    ${can?"":`<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Only an admin can change a project.</p><fieldset disabled style="border:0;padding:0;margin:0;min-width:0">`}
     <div class="form-grid">
       <div class="field"><label>Name <span class="req">*</span></label><input value="${escapeHtml(projForm.name)}" oninput="window.projForm.name=this.value" placeholder="e.g. New Project"></div>
       <div class="field"><label>Estimated Hours <span style="font-size:10px;color:var(--muted)">(for % progress)</span></label>
@@ -91,13 +94,14 @@ function renderProjects(){
         ? `<div style="font-size:10px;color:#E65100;margin-top:4px;line-height:1.5">\u26a0 "${escapeHtml(projForm.status)}" is no longer in the status list \u2014 kept so it is not lost. Re-add or rename it in <strong>Settings \u2192 Entry Manage \u2192 Requests</strong>.</div>`
         : ""}</div>
     </div>
+    ${can?"":`</fieldset>`}
     <div class="btn-row">
-      <button class="btn btn-primary" onclick="saveProj()">${projEditId?"Update":"Add"}</button>
-      ${projEditId?`<button class="btn btn-ghost" onclick="cancelProj()">Cancel</button>`:""}
+      ${can?`<button class="btn btn-primary" onclick="saveProj()">${projEditId?"Update":"Add"}</button>`:""}
+      ${projEditId?`<button class="btn btn-ghost" onclick="cancelProj()">${can?"Cancel":"Back"}</button>`:""}
     </div>
   </div>
 
-  <div class="card" style="background:#E0F2F1;border:1px solid #80CBC4">
+  ${can?`<div class="card" style="background:#E0F2F1;border:1px solid #80CBC4">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <div style="flex:1;min-width:200px">
         <div style="font-weight:700;color:#00695C;font-size:14px">📥 Bulk Import</div>
@@ -105,7 +109,7 @@ function renderProjects(){
       </div>
       <button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700" onclick="downloadImportTemplate()">⬇ Template</button>
     </div>
-  </div>`;
+  </div>`:""}`;
   if(pv==="list") h += `
   <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px">${isAdmin()&&typeof prjColorAll==="function"&&(state.projects||[]).some(p=>!prjHex(p.color))?`<button class="btn btn-sm btn-secondary" onclick="prjColorAll()" title="A colour for every project that has none">\u{1F3A8} Project colours</button>`:""}<button class="btn btn-sm btn-secondary" onclick="sitesMapOpen('')" title="Every site with a GPS position, on one map">\u{1F5FA} Sites map</button>${typeof galCan==="function"&&galCan()?`<button class="btn btn-sm btn-secondary" onclick="galOpen({})" title="Every photo of a site, by date">\u{1F4F7} Site photos</button>`:""}</div>
   ${Object.keys(g).filter(d=>g[d].length>0 || allDepts.includes(d)).map(d=>{
@@ -113,15 +117,15 @@ function renderProjects(){
     const color = isUncategorized ? "#6B7B8F" : deptColor(d);
     return `<div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div class="card-title" style="margin:0">${isUncategorized?`<span style="color:#6B7B8F">${d}</span>`:deptBadgeDyn(d)} · ${g[d].length} projects</div>
-        ${!isUncategorized?`<button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700;font-size:11px" onclick="importProjectsForDept(${jsArg(d)})" title="Import projects/sites/equipment from CSV or Excel">📥 Import</button>`:''}
+        <div class="card-title" style="margin:0">${isUncategorized?`<span style="color:var(--t6B7B8F,#6B7B8F)">${d}</span>`:deptBadgeDyn(d)} · ${g[d].length} project${g[d].length===1?"":"s"}</div>
+        ${!isUncategorized&&can?`<button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700;font-size:11px" onclick="importProjectsForDept(${jsArg(d)})" title="Import projects/sites/equipment from CSV or Excel">📥 Import</button>`:''}
       </div>
       ${g[d].length===0?emptyState({icon:"\u{1F3D7}\uFE0F",title:"No projects in this department",
       why:"A project is what every hour, report, cost and invoice attaches to. Nothing else in the app can be recorded until one exists.",
       steps:["Give it a name the client would recognise","Add the areas and sites you will visit","Set the estimated hours and the hourly cost so profitability works"],
-      action:{label:"+ Add the first project", onclick:`projNew(${JSON.stringify(d)})`},   // v330: projNew did not exist, so the button did nothing
-      hint:"You can add areas and sites later \u2014 the name alone is enough to start."}):`<div class="proj-chips">${g[d].map(p=>{const areaCount=(p.areas&&p.areas.length)?p.areas.length:((p.sites&&p.sites.length)?1:0);const pI=typeof prjIdent==="function"?prjIdent(p.name):null;return `<span class="proj-chip" style="border-left:${pI?5:3}px solid ${pI?pI.color:color}"><span style="cursor:pointer" title="Tap to edit" onclick="editProj('${p.id}')">${pI&&pI.logo?prjMark(p.name):""}${escapeHtml(p.name)}</span>${areaCount>0?`<span style="font-size:9px;background:#1565C0;color:white;padding:1px 5px;border-radius:8px;margin-left:4px">${areaCount} 🗺️</span>`:''}
-        <button class="btn btn-sm" style="padding:2px 6px;background:#1565C0;color:white;border:none" onclick="openSitesModal('${p.id}')" title="Manage areas & sites">${ICN.pin}</button>
+      action:can&&{label:"+ Add the first project", onclick:`projNew(${JSON.stringify(d)})`},   // v330: projNew did not exist, so the button did nothing
+      hint:can?"You can add areas and sites later \u2014 the name alone is enough to start.":"Only an admin can add one."}):`<div class="proj-chips">${g[d].map(p=>{const areaCount=(p.areas&&p.areas.length)?p.areas.length:((p.sites&&p.sites.length)?1:0);const pI=typeof prjIdent==="function"?prjIdent(p.name):null;return `<span class="proj-chip" style="border-left:${pI?5:3}px solid ${pI?pI.color:color}"><span style="cursor:pointer" title="Tap to edit" onclick="editProj('${p.id}')">${pI&&pI.logo?prjMark(p.name):""}${escapeHtml(p.name)}</span>${areaCount>0?`<span style="font-size:9px;background:var(--s1565C0,#1565C0);color:white;padding:1px 5px;border-radius:8px;margin-left:4px">${areaCount} 🗺️</span>`:''}
+        <button class="btn btn-sm" style="padding:2px 6px;background:var(--s1565C0,#1565C0);color:white;border:none" onclick="openSitesModal('${p.id}')" title="Manage areas & sites">${ICN.pin}</button>
         <button class="btn btn-sm btn-secondary" onclick="editProj('${p.id}')" style="padding:2px 6px">${ICN.edit}</button>
         <button class="btn btn-sm btn-danger" onclick="delProj('${p.id}')" style="padding:2px 6px">${ICN.del}</button></span>`}).join("")}</div>`}
     </div>`;
@@ -241,7 +245,7 @@ async function saveLoc(){
   } else {
     saveToast("Saved ✓");
   }
-  locForm="";locEditId=null;
+  locForm="";locEditId=null; render();   // v347: the box kept the saved name when there was no signal
 }
 function editLoc(id){const r=state.locations.find(l=>l.id===id);if(r){locForm=r.name;locEditId=id;render();window.scrollTo(0,0);}}
 async function delLoc(id){if(await uiConfirm("Delete?")){if(await fbDelete("locations",id)) toast("Deleted");}}
@@ -256,7 +260,7 @@ function renderUsers(){
   if(!isAdmin())return `<div class="card"><div class="empty">Access denied — Admin only</div></div>`;
   if(!userForm)userForm={name:"",email:"",password:"",role:"employee",employeeName:"",branch:"",userDept:"",jobTitle:"",supervisorName:"",isSupervisor:false};
   const uv = window._usersView || "team";
-  const _up=(id,ic,lb)=>`<button onclick="window._usersView='${id}';window.__navFade=true;render()" style="flex:1;padding:10px 6px;border:none;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;background:${uv===id?'#03308B':'#E8EEF7'};color:${uv===id?'#C9A84C':'#1B3A6B'}">${ic} ${lb}</button>`;
+  const _up=(id,ic,lb)=>`<button onclick="window._usersView='${id}';window.__navFade=true;render()" style="flex:1;padding:10px 6px;border:none;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;background:${uv===id?'var(--t03308B,#03308B)':'var(--tE8EEF7,#E8EEF7)'};color:${uv===id?'var(--acc,#C9A84C)':'var(--t1B3A6B,#1B3A6B)'}">${ic} ${lb}</button>`;
   let h = `<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${_up("team","👥","Team Members")}${_up("add","➕","Add User")}${_up("tags","🏷️","Nametags")}${_up("perms","🔐","Permissions")}</div>`;
   if(uv==="add")  h += `<div class="card">
     <div class="sec-hdr">${userEditId?"Edit":"Add"} User</div>
@@ -285,6 +289,7 @@ function renderUsers(){
           </optgroup>
           <optgroup label="Operations">
             <option value="hr"       ${userForm.role==="hr"      ?"selected":""}>📋 HR / Manager</option>
+            ${userForm.role==="manager"?`<option value="manager" selected>📋 Manager</option>`:""/* v347: an account with this role was shown as "Admin" here */}
             <option value="it"       ${userForm.role==="it"      ?"selected":""}>💻 IT — Dashboard + Work Instructions</option>
             <option value="employee" ${userForm.role==="employee"?"selected":""}>👤 Employee — Own data only</option>
           </optgroup>
@@ -326,14 +331,14 @@ function renderUsers(){
       ${userForm.role==="employee"?`<div class="field"><label>Tracked Name <span class="req">*</span></label>
         <input value="${escapeHtml(userForm.employeeName)}" oninput="window.userForm.employeeName=this.value" placeholder="Name in Daily Log lists">
         <p style="font-size:11px;color:var(--muted);margin-top:4px;line-height:1.4">This name appears in Daily/Overtime/Travel employee dropdowns</p></div>`:`
-      <div class="field full" style="background:#E3F2FD;border:1px solid #90CAF9;border-radius:8px;padding:10px">
-        <label style="color:#1565C0;font-size:13px">
+      <div class="field full" style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9);border-radius:8px;padding:10px">
+        <label style="color:var(--s1565C0,#1565C0);font-size:13px">
           <input type="checkbox" ${userForm.isTrackedEmployee?'checked':''} onchange="window.userForm.isTrackedEmployee=this.checked;render()" style="margin-right:6px">
           Also track this ${userForm.role} as an employee
         </label>
-        <p style="font-size:11px;color:#0D47A1;margin:6px 0 0;line-height:1.5">By default, ${userForm.role.toUpperCase()}s don't appear in employee tracking lists. Check this only if they also do regular work to be logged.</p>
+        <p style="font-size:11px;color:var(--s0D47A1,#0D47A1);margin:6px 0 0;line-height:1.5">By default, ${userForm.role.toUpperCase()}s don't appear in employee tracking lists. Check this only if they also do regular work to be logged.</p>
         ${userForm.isTrackedEmployee?`<div style="margin-top:8px">
-          <label style="font-size:12px;color:#0D47A1">Tracked Name</label>
+          <label style="font-size:12px;color:var(--s0D47A1,#0D47A1)">Tracked Name</label>
           <input value="${escapeHtml(userForm.employeeName)}" oninput="window.userForm.employeeName=this.value" placeholder="Name to use in tracking">
         </div>`:''}
       </div>`}
@@ -357,7 +362,7 @@ function renderUsers(){
           <div class="name">${escapeHtml(u.name||"(no name)")} <span class="badge badge-${roleCls}">${(u.role||"").toUpperCase()}</span></div>
           <div class="email">${escapeHtml(u.email||"")} ${u.employeeName?`· ${escapeHtml(u.employeeName)}`:""}</div>
           ${hasActiveSession?`<div style="font-size:10px;color:#2E7D32;margin-top:3px">🟢 Active on: ${escapeHtml(u.activeSessionLabel||"a device")}</div>`:`<div style="font-size:10px;color:#999;margin-top:3px">⚪ Not signed in</div>`}
-          ${(u.showLastSeen!==false && u.activeSessionAt)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">🕐 Last seen: ${escapeHtml(fmtLastSeen(u.activeSessionAt))}</div>`:''}
+          ${(u.showLastSeen!==false && u.activeSessionAt)?`<div style="font-size:10px;color:var(--s1565C0,#1565C0);margin-top:2px">🕐 Last seen: ${escapeHtml(fmtLastSeen(u.activeSessionAt))}</div>`:''}
           ${_YMD_RE.test(String(u.leftOn||""))?`<div class="emp-left-tag">\u{1F6AA} Last working day ${escapeHtml(fmtDate(u.leftOn))}${today()>u.leftOn?" \u00b7 access ended":""}</div>`:''}
         </div>
         ${u.id!==state.profile.uid?`<button class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">${ICN.edit}</button>
@@ -371,7 +376,7 @@ function renderUsers(){
               </label>`}
           <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
             <input type="checkbox" ${u.showLastSeen!==false?"checked":""} onchange="toggleShowLastSeen('${u.id}')" style="width:16px;height:16px;cursor:pointer">
-            <span style="color:${u.showLastSeen!==false?'#1565C0':'#666'};font-weight:600">🕐 Show Last Seen</span>
+            <span style="color:${u.showLastSeen!==false?'var(--s1565C0,#1565C0)':'#666'};font-weight:600">🕐 Show Last Seen</span>
           </label>
           ${(u.role||"")!=="client"?`<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;user-select:none">
             <input type="checkbox" ${u.canAssignTasks?"checked":""} onchange="toggleCanAssign('${u.id}')" style="width:16px;height:16px;cursor:pointer">
@@ -397,7 +402,7 @@ function renderUsers(){
       <div>
         <div class="card-title" style="margin-bottom:2px">👤 Nametag Employees · ${(state.nametagEmployees||[]).length}</div>
         ${defaultNamesInUse().length?`
-          <button class="btn btn-sm" onclick="migrateDefaultEmployees()" style="background:#E3F2FD;border:1px solid #1565C0;color:#1565C0;font-size:11px;margin-top:4px">⬆ Make Default Employees Editable</button>`:""}
+          <button class="btn btn-sm" onclick="migrateDefaultEmployees()" style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--s1565C0,#1565C0);color:var(--s1565C0,#1565C0);font-size:11px;margin-top:4px">⬆ Make Default Employees Editable</button>`:""}
         <div style="font-size:12px;color:var(--muted)">Registered in tracking lists only — no login account required</div>
       </div>
     </div>
@@ -448,7 +453,7 @@ function renderUsers(){
         ${(nametagForm||{}).type==="external" ? '🔶 This employee will appear with <strong>[EXT]</strong> orange badge across all reports.' : '🏢 This employee will appear as a regular internal team member.'}
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary" style="background:#D4AF37;color:#1B3A6B" onclick="saveNametagEmp()">${nametagEditId?"Update":"Add Employee"}</button>
+        <button class="btn btn-primary" style="background:var(--acc,#D4AF37);color:var(--acc-on,#1B3A6B)" onclick="saveNametagEmp()">${nametagEditId?"Update":"Add Employee"}</button>
         ${nametagEditId?`<button class="btn btn-ghost" onclick="cancelNametagEmp()">Cancel</button>`:""}
       </div>
     </div>
@@ -459,13 +464,13 @@ function renderUsers(){
       : `<div style="display:flex;flex-direction:column;gap:8px">
           ${(state.nametagEmployees||[]).map(e => {
             const isExt = e.type === "external";
-            return `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:${isExt ? "linear-gradient(135deg,#FFF3E0 0%,#FFF8E1 100%)" : "#F7FAFC"};border:1px solid ${isExt ? "#FF9800" : "#CBD5E0"};border-radius:8px;gap:10px">
+            return `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:${isExt ? "linear-gradient(135deg,#FFF3E0 0%,#FFF8E1 100%)" : "var(--tF7FAFC,#F7FAFC)"};border:1px solid ${isExt ? "#FF9800" : "var(--tCBD5E0,#CBD5E0)"};border-radius:8px;gap:10px">
               <div style="display:flex;align-items:center;gap:10px;flex:1">
-                <div style="width:36px;height:36px;background:${isExt ? "linear-gradient(135deg,#FF9800 0%,#FFB74D 100%)" : "#1B3A6B"};color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">
+                <div style="width:36px;height:36px;background:${isExt ? "linear-gradient(135deg,#FF9800 0%,#FFB74D 100%)" : "var(--t1B3A6B,#1B3A6B)"};color:white;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0">
                   ${(e.name||"?").charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <div style="font-weight:700;color:#1A202C;font-size:14px">${escapeHtml(e.name||"")}
+                  <div style="font-weight:700;color:var(--t1A202C,#1A202C);font-size:14px">${escapeHtml(e.name||"")}
                     ${isExt ? `<span style="display:inline-block;margin-left:6px;padding:1px 7px;background:linear-gradient(135deg,#FF9800,#FFB74D);color:#7F4A00;border-radius:12px;font-size:10px;font-weight:700">EXT</span>` : `<span style="display:inline-block;margin-left:6px;padding:1px 7px;background:#E8F5E9;color:#2F855A;border-radius:12px;font-size:10px;font-weight:700">INTERNAL</span>`}
                   </div>
                   <div style="font-size:11px;color:var(--muted)">${isExt ? "External / Outsource" : "Internal employee"} · Nametag only</div>
@@ -505,6 +510,10 @@ async function saveUser(){
   const leftOn = String(userForm.leftOn||"").trim();
   if(leftOn && !_YMD_RE.test(leftOn)) return toast("Last working day: pick a date");
   if(leftOn && userEditId && userEditId===state.profile.uid) return toast("You cannot set a last working day on your own account");
+
+  // v347: a phone's keyboard leaves a space after a name. The tracked name went in
+  // with it, and that person then saw none of their own entries.
+  ["name","email","employeeName","jobTitle"].forEach(k=>{ userForm[k]=String(userForm[k]||"").trim(); });
 
   // Build user data with proper isTrackedEmployee handling
   const role = userForm.role;
@@ -852,7 +861,7 @@ async function saveNametagEmp(){
     if(oldName) rec.formerNames = _withFormer(existingRec && existingRec.formerNames, oldName);   // v291
     if(typeHist.length > 1) rec.typeHistory = typeHist;
     else if(existingRec && existingRec.typeHistory) rec.typeHistory = [];
-    if(!(await fbSave("nametagEmployees", rec))) return;
+    if(!(await fbSave("nametagEmployees", editMerge("nametagEmployees", rec)))) return;   // v347: what another admin changed meanwhile stays (a last working day was wiped)
 
     // Cascade the rename to every record and setting that carries the name
     if(oldName){
@@ -863,7 +872,7 @@ async function saveNametagEmp(){
     }
 
     nametagForm = {name:"", type:"internal", branch:"", dept:""};
-    nametagEditId = null;
+    nametagEditId = null; render();   // v347: the box kept the saved name when there was no signal
   } catch(e){ console.error(e); toast("Error: "+e.message); }
 }
 
@@ -876,7 +885,7 @@ function editNametagEmp(id){
   if(e){ nametagForm = {name: e.name, type: e.type||"internal", branch: e.branch||"", dept: e.dept||"", leftOn: e.leftOn||"",
                         typeHistory: _typeHist(e), typeFrom: ""};
          if(typeof e.isTrackedEmployee === "boolean") nametagForm.isTrackedEmployee = e.isTrackedEmployee;
-         nametagEditId=id; render(); window.scrollTo(0,0); }
+         nametagEditId=id; editOpened("nametagEmployees", e); render(); window.scrollTo(0,0); }
 }
 
 // Migrate hardcoded default employees into editable nametag records
@@ -1015,10 +1024,10 @@ function renderBranches(){
     ${(state.branches||[]).length===0?`<div class="empty">No branches yet. Add your first city above (e.g. Erbil).</div>`:`
     <div style="display:grid;gap:10px">
       ${stats.map(b=>`
-        <div style="border:1px solid var(--line);border-left:5px solid #1565C0;border-radius:12px;padding:12px 14px;background:var(--card)">
+        <div style="border:1px solid var(--line);border-left:5px solid var(--s1565C0,#1565C0);border-radius:12px;padding:12px 14px;background:var(--card)">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <div style="flex:1;min-width:0">
-              <div style="font-weight:700;color:#1565C0;font-size:14px">🏙️ ${escapeHtml(b.name)}</div>
+              <div style="font-weight:700;color:var(--s1565C0,#1565C0);font-size:14px">🏙️ ${escapeHtml(b.name)}</div>
               <div style="font-size:11px;color:var(--muted);margin-top:4px">
                 ${b.empCount} employee${b.empCount===1?'':'s'} · ${b.dailyCount} work entr${b.dailyCount===1?'y':'ies'}
               </div>
@@ -1031,15 +1040,15 @@ function renderBranches(){
     </div>`}
   </div>
 
-  <div class="card" style="background:#E3F2FD;border:1px solid #90CAF9">
-    <p style="font-size:12px;color:#0D47A1;margin:0 0 10px;line-height:1.6">
+  <div class="card" style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9)">
+    <p style="font-size:12px;color:var(--s0D47A1,#0D47A1);margin:0 0 10px;line-height:1.6">
       <strong>ℹ️ How branches work:</strong> Each branch is a city (Erbil, Baghdad, Basra…). When you add an employee in the Users tab, you assign them to a branch and a department. Reports can then be filtered by branch, so you can generate a separate monthly report for each city.
     </p>
     ${(state.branches||[]).length>0 && (state.users.some(u=>!u.branch && (u.role||'')!=='client') || (state.nametagEmployees||[]).some(n=>!n.branch))?`
-    <div style="border-top:1px solid #90CAF9;padding-top:10px;margin-top:6px">
-      <p style="font-size:12px;color:#0D47A1;margin:0 0 8px"><strong>Quick setup:</strong> ${state.users.filter(u=>!u.branch && (u.role||'')!=='client').length + (state.nametagEmployees||[]).filter(n=>!n.branch).length} member(s) have no branch yet. Assign them all to:</p>
+    <div style="border-top:1px solid var(--t90CAF9,#90CAF9);padding-top:10px;margin-top:6px">
+      <p style="font-size:12px;color:var(--s0D47A1,#0D47A1);margin:0 0 8px"><strong>Quick setup:</strong> ${state.users.filter(u=>!u.branch && (u.role||'')!=='client').length + (state.nametagEmployees||[]).filter(n=>!n.branch).length} member(s) have no branch yet. Assign them all to:</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        ${(state.branches||[]).map(b=>`<button class="btn btn-sm" style="background:#1565C0;color:white;border:none" onclick="bulkAssignBranch(${jsArg(b.name)})">→ ${escapeHtml(b.name)}</button>`).join("")}
+        ${(state.branches||[]).map(b=>`<button class="btn btn-sm" style="background:var(--s1565C0,#1565C0);color:white;border:none" onclick="bulkAssignBranch(${jsArg(b.name)})">→ ${escapeHtml(b.name)}</button>`).join("")}
       </div>
     </div>`:''}
   </div>`;
@@ -1098,7 +1107,7 @@ window.renameTechItem = async function(col, id, use){
   const name = String(typed).trim();
   if(!name) return toast("Enter a value");
   if(name === oldName) return;
-  if((state[col]||[]).some(x=>x.id!==id && (x.name||"").toLowerCase()===name.toLowerCase()))
+  if((state[col]||[]).some(x=>x.id!==id && (x.name||"").toLowerCase()===name.toLowerCase() && (col!=="systemChecks" || x.template===rec.template)))   // v347: two check lists may hold the same item
     return toast("Already exists");
   const users = use ? (state[use.col]||[]).filter(r=>(r[use.field]||"")===oldName) : [];
   if(users.length && !await uiConfirm(
@@ -1235,7 +1244,7 @@ function renderDepartments(){
         <input value="${escapeHtml(deptForm.name)}" oninput="window.deptForm.name=this.value" placeholder="e.g. Maintenance, Training, Logistics"></div>
       <div class="field full"><label>Color</label>
         <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">
-          ${presetColors.map(c=>`<div onclick="window.deptForm.color='${c}';render()" style="width:32px;height:32px;border-radius:50%;background:${c};cursor:pointer;border:${deptForm.color===c?'3px solid #1B3A6B':'2px solid #ddd'};box-shadow:${deptForm.color===c?'0 0 0 2px white inset':'none'}"></div>`).join("")}
+          ${presetColors.map(c=>`<div onclick="window.deptForm.color='${c}';render()" style="width:32px;height:32px;border-radius:50%;background:${c};cursor:pointer;border:${deptForm.color===c?'3px solid var(--t1B3A6B,#1B3A6B)':'2px solid #ddd'};box-shadow:${deptForm.color===c?'0 0 0 2px white inset':'none'}"></div>`).join("")}
           <input type="color" value="${deptForm.color}" onchange="window.deptForm.color=this.value;render()" style="width:42px;height:42px;border:2px solid var(--line);border-radius:50%;padding:0;cursor:pointer">
         </div>
       </div>
@@ -1307,11 +1316,13 @@ async function saveDept(){
   } else {
     saveToast("Saved ✓");
   }
+  if(deptEditId) window._deptView = "list";
   deptForm = null; deptEditId = null; render();
 }
 function editDept(id){
   const d = state.departments.find(x=>x.id===id);
-  if(d){ deptForm={...d}; deptEditId=id; render(); window.scrollTo(0,0); }
+  // v347: the form is under "Add": without opening it, ✎ in the list did nothing one could see
+  if(d){ deptForm={...d, color:d.color||deptColor(d.name)}; deptEditId=id; window._deptView="add"; render(); window.scrollTo(0,0); }
 }
 async function delDept(id){
   const d = state.departments.find(x=>x.id===id);
@@ -1322,7 +1333,7 @@ async function delDept(id){
     if(await fbDelete("departments",id)) toast("Deleted");
   }
 }
-function cancelDept(){ deptForm=null; deptEditId=null; render(); }
+function cancelDept(){ if(deptEditId) window._deptView="list"; deptForm=null; deptEditId=null; render(); }
 Object.assign(window, {saveDept, editDept, delDept, cancelDept});
 Object.defineProperty(window,'deptForm',{get:()=>deptForm,set:v=>deptForm=v,configurable:true});
 

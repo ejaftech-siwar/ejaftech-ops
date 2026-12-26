@@ -110,6 +110,11 @@ async function dwOnsAdd(id){
 }
 function dwOnsDel(){ const V = _ons; if(!V || V.sel < 0) return; const o = V.objs.splice(V.sel, 1)[0]; try{ _dw3xFree(o.S); }catch(e){} V.sel = V.objs.length - 1; _onsCtl(); _onsNeed(); }
 const _onsName = it => it.tag || (dwKind(it.k) || {}).lb || "Object";
+// v347: a pole's own height, and its air terminal apart: "Pole 6 m, 6.5 m high" stood under the client's picture
+function _onsHigh(o){
+  const z = dwRound(o.M.z1, 2); let G = null; try{ G = dwKind(o.it.k).pole && typeof dwPoGeo === "function" ? dwPoGeo(o.it) : null; }catch(e){}
+  return G && G.lr > 0 && Math.abs(G.ph + G.lr - o.M.z1) < 0.06 ? `${dwRound(G.ph, 2)} m high (${z} m with its air terminal)` : `${z} m high`;
+}
 function _onsCtl(){
   const V = _ons; if(!V) return; const o = V.objs[V.sel];
   if(!V.img){ V.L.ctl.innerHTML = `<div class="dwx-n">The pole, rack or box from this drawing is placed in the photo at its true size, with the cameras and boxes mounted on it. The photo stays on this phone.</div>`; return; }
@@ -138,7 +143,7 @@ function _onsCtl(){
 function _onsInfo(){
   const V = _ons, el = document.getElementById("onsInfo"), o = V && V.objs[V.sel]; if(!el || !o) return;
   const S = dwOnsScale(V.ref, V.eye), k = dwOnsPpm(S, o.y), Z = k > 0 ? DW_ONS_F * Math.max(V.W, V.H) / k : 0;
-  el.innerHTML = k > 0 ? `<b>${_dwEsc(_onsName(o.it))}</b>: ${dwRound(o.M.z1, 2)} m high${o.M.z0 > 0.25 ? `, from ${dwRound(o.M.z0, 2)} m` : ""}, about ${Z < 10 ? dwRound(Z, 1) : Math.round(Z)} m from the phone${o.M.kids ? `, with ${o.M.kids} device${o.M.kids === 1 ? "" : "s"} on it` : ""}. Drag it to its place.`
+  el.innerHTML = k > 0 ? `<b>${_dwEsc(_onsName(o.it))}</b>: ${_onsHigh(o)}${o.M.z0 > 0.25 ? `, from ${dwRound(o.M.z0, 2)} m` : ""}, about ${Z < 10 ? dwRound(Z, 1) : Math.round(Z)} m from the phone${o.M.kids ? `, with ${o.M.kids} device${o.M.kids === 1 ? "" : "s"} on it` : ""}. Drag it to its place.`
     : `<span style="color:var(--danger)">Its foot is above the eye line. Drag it down onto the ground.</span>`;
 }
 function dwOnsRef(v){ const V = _ons, n = Number(String(v).replace(",", ".")); if(!V || !(n > 0)) return; V.ref.len = n; V.eye = dwOnsEyeY(V.ref, V.eyeH); _onsCtl(); _onsNeed(); }
@@ -220,7 +225,7 @@ async function dwOnsSave(){
   const t = document.createElement("canvas"); t.width = V.W; t.height = V.H; _onsPaint(V, t.getContext("2d"), 1, false); V.before = was;
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(t, 0, 0);
   const say = (s, w, z, col, y) => { let q = z * f; do{ g.font = `${w} ${q}px Inter, 'IBM Plex Sans Arabic', Arial, sans-serif`; q -= f; }while(g.measureText(s).width > V.W - 48 * f && q > 9 * f); g.fillStyle = col; g.textBaseline = "top"; g.fillText(s, 24 * f, V.H + y * f); };
-  say(V.objs.map(o => `${_onsName(o.it)}, ${dwRound(o.M.z1, 2)} m high`).join("  \u00B7  "), 700, 30, "#1B3A6B", 20);
+  say(V.objs.map(o => `${_onsName(o.it)}, ${_onsHigh(o)}`).join("  \u00B7  "), 700, 30, "#1B3A6B", 20);
   say([V.d.project, V.d.site || V.d.area, `shown to scale from one known height of ${dwRound(V.ref.len, 2)} m on level ground`].filter(Boolean).join(" \u00B7 "), 500, 22, "#5F6E82", 66);
   c.toBlob(b => { if(!b) return toast("The picture could not be saved"); dwDownload(b, `${dwFileBase(V.d)} on site.jpg`, "image/jpeg"); saveToast("Picture saved \u2713"); }, "image/jpeg", 0.92);
   _onsNeed();

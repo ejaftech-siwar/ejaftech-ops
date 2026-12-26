@@ -16,8 +16,13 @@ async function parseImportFile(file, deptName){
     // Detect columns from the header row (flexible naming, English + Arabic)
     const header = rows[0].map(h=>String(h||"").trim());
     const headerLow = header.map(h=>h.toLowerCase());
+    // v347: a heading that is the name comes first, and "Site Status" or "Project
+    // Code" is never the site or the project: a file made for Assets gave every
+    // project one site called "Active".
     const findCol = (...names)=>{
-      for(const n of names){ const i = headerLow.findIndex(h=>h.includes(n)); if(i>=0) return i; }
+      for(const n of names){ const i = headerLow.findIndex(h=>h===n || h===n+" name"); if(i>=0) return i; }
+      const other = names[0]==="status" ? /(device|asset).*status/ : /status|code|حالة/;
+      for(const n of names){ const i = headerLow.findIndex(h=>h.includes(n) && !other.test(h)); if(i>=0) return i; }
       return -1;
     };
     const ci = {
@@ -58,14 +63,17 @@ function buildImportMap(rows, ci){
     if(!pName) continue;
     const aName = ci.area>=0 ? String(row[ci.area]||"").trim() : "";
     const sName = ci.site>=0 ? String(row[ci.site]||"").trim() : "";
-    const active = ci.status>=0 ? parseStatusActive(row[ci.status]) : true;
+    // v347: no Status column, or an empty cell, says nothing: a stored place keeps
+    // its status. It was read as "Active" and switched every inactive site on again.
+    const said = ci.status>=0 && String(row[ci.status]==null?"":row[ci.status]).trim()!=="";
+    const active = said ? parseStatusActive(row[ci.status]) : null;
     if(!map[pName]) map[pName] = {};
     if(!aName && !sName) continue;                 // v342: a row with only a project adds no empty "General" area
     const areaKey = aName || "General";
     if(!map[pName][areaKey]) map[pName][areaKey] = {active:true, sites:{}};
     if(sName){
-      map[pName][areaKey].sites[sName] = active;
-    } else {
+      if(said || !(sName in map[pName][areaKey].sites)) map[pName][areaKey].sites[sName] = active;
+    } else if(said){
       // row defines just an area (its status applies to the area)
       map[pName][areaKey].active = active;
     }
@@ -150,8 +158,8 @@ async function mergeImport(map, deptName){
       for(const sName of Object.keys(incoming.sites)){
         const sActive = incoming.sites[sName];
         let site = placeFind(area.sites, sName);
-        if(!site){ area.sites.push({name:sName, active:sActive}); }
-        else { site.active = sActive; }  // status update
+        if(!site){ area.sites.push({name:sName, active:sActive!==false}); }
+        else if(sActive!==null){ site.active = sActive; }  // status update
       }
     }
 
@@ -239,7 +247,7 @@ function renderSitesModal(){
 
   return `<div onclick="if(event.target===this)closeSitesModal()" style="position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto">
     <div style="background:var(--card);border-radius:16px;max-width:580px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,0.4);margin-top:20px">
-      <div style="background:#03308B;color:white;padding:16px 20px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between">
+      <div style="background:var(--t03308B,#03308B);color:white;padding:16px 20px;border-radius:16px 16px 0 0;display:flex;align-items:center;justify-content:space-between">
         <div>
           <div style="font-size:16px;font-weight:700">🗺️ Areas & Sites</div>
           <div style="font-size:12px;opacity:0.85">${escapeHtml(proj.name)}</div>
@@ -269,30 +277,30 @@ function renderSitesModal(){
         </div>
 
         <!-- Add new area -->
-        <div style="font-weight:700;color:#03308B;font-size:13px;margin-bottom:8px">🗺️ Areas</div>
+        <div style="font-weight:700;color:var(--t03308B,#03308B);font-size:13px;margin-bottom:8px">🗺️ Areas</div>
         <!-- Add new area -->
         <div style="display:flex;gap:6px;margin-bottom:16px">
           <input value="${escapeHtml(newAreaName)}" oninput="window._setNewAreaName(this.value)" placeholder="New area name (e.g. Erbil Area, North Zone)" style="flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px">
-          <button class="btn" style="background:#1565C0;color:white;border:none;font-weight:700" onclick="addArea()">+ Area</button>
+          <button class="btn" style="background:var(--s1565C0,#1565C0);color:white;border:none;font-weight:700" onclick="addArea()">+ Area</button>
         </div>
 
         ${areas.length===0
           ? `<div style="padding:20px;text-align:center;color:#888;background:#F7F7F7;border-radius:12px;font-size:13px">No areas yet. Add the first area above.</div>`
           : areas.map((a,ai)=>`
-            <div style="border:1px solid #CBD5E1;border-radius:12px;padding:14px;margin-bottom:12px;background:#F8FAFC">
+            <div style="border:1px solid var(--tCBD5E1,#CBD5E1);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--tF8FAFC,#F8FAFC)">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
-                <div style="font-weight:700;color:#03308B;font-size:14px;flex:1;min-width:120px">🗺️ ${escapeHtml(a.name)}${placeWasNote(a)}</div>
+                <div style="font-weight:700;color:var(--t03308B,#03308B);font-size:14px;flex:1;min-width:120px">🗺️ ${escapeHtml(a.name)}${placeWasNote(a)}</div>
                 <button class="btn btn-sm btn-secondary plc-ed" onclick="renamePlace(${ai})" title="Edit the name" aria-label="${escapeHtml(`Edit the name of ${a.name}`)}">${ICN.edit}</button>
                 ${statusPill(a.active!==false, `toggleAreaStatus(${ai})`)}
                 <button class="btn btn-sm btn-danger" onclick="delArea(${ai})">${ICN.del}</button>
               </div>
               <!-- Sites list -->
-              <div style="font-size:11px;font-weight:700;color:#64748B;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px">Sites</div>
+              <div style="font-size:11px;font-weight:700;color:var(--t64748B,#64748B);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px">Sites</div>
               ${(a.sites||[]).length===0
-                ? `<div style="font-size:12px;color:#94A3B8;padding:6px 0">No sites yet.</div>`
+                ? `<div style="font-size:12px;color:var(--muted);padding:6px 0">No sites yet.</div>`
                 : `<div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px">
-                    ${(a.sites||[]).map((s,si)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid #E2E8F0;border-radius:8px;padding:7px 10px">
-                      <span style="font-size:12px;color:#1E293B;font-weight:600;flex:1;min-width:0;overflow-wrap:anywhere">📍 ${escapeHtml(s.name)}${placeWasNote(s)}</span>
+                    ${(a.sites||[]).map((s,si)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--tE2E8F0,#E2E8F0);border-radius:8px;padding:7px 10px">
+                      <span style="font-size:12px;color:var(--t1E293B,#1E293B);font-weight:600;flex:1;min-width:0;overflow-wrap:anywhere">📍 ${escapeHtml(s.name)}${placeWasNote(s)}</span>
                       <button class="btn btn-sm btn-secondary plc-ed" onclick="renamePlace(${ai},${si})" title="Edit the name" aria-label="${escapeHtml(`Edit the name of ${s.name}`)}">${ICN.edit}</button>
                       ${statusPill(s.active!==false, `toggleSiteStatus(${ai},${si})`)}
                       <button class="plc-x" onclick="delSite(${ai},${si})" title="Delete this site" aria-label="${escapeHtml(`Delete ${s.name}`)}">×</button>
@@ -306,7 +314,7 @@ function renderSitesModal(){
             </div>
           `).join("")}
 
-        <div style="background:#E3F2FD;border-radius:8px;padding:10px 12px;font-size:11px;color:#0D47A1;line-height:1.6;margin-top:8px">
+        <div style="background:var(--tE3F2FD,#E3F2FD);border-radius:8px;padding:10px 12px;font-size:11px;color:var(--s0D47A1,#0D47A1);line-height:1.6;margin-top:8px">
           ℹ️ When an employee logs work, they pick this project, then an area, then a site. Inactive areas/sites are hidden from their dropdowns. ✎ changes a name, and the records filed under it follow.
         </div>
       </div>
@@ -328,7 +336,7 @@ window.addProjectCode = async function(){
   const codes = [...(proj.codes||[])];
   if(codes.some(c=>c.toLowerCase()===code.toLowerCase())) return toast("Code already exists");
   codes.push(code);
-  await projSaveMerged(proj, {areas:getProjectAreas(proj), codes});
+  if(!(await projSaveMerged(proj, {areas:getProjectAreas(proj), codes}))) return;   // v347: refused: the name typed stays (and below)
   newCodeName = "";
   showSitesModal();
   saveToast("Code added ✓");
@@ -340,13 +348,13 @@ window.delProjectCode = async function(ci){
   if(!proj) return;
   const codes = [...(proj.codes||[])];
   codes.splice(ci,1);
-  await projSaveMerged(proj, {areas:getProjectAreas(proj), codes});
+  if(!(await projSaveMerged(proj, {areas:getProjectAreas(proj), codes}))) return;
   showSitesModal();
   toast("Code removed");
 };
 
 async function saveAreasToProject(proj, areas){
-  await projSaveMerged(proj, {areas, codes: proj.codes || []});
+  return projSaveMerged(proj, {areas, codes: proj.codes || []});
 }
 // v282: a project document holds more than any one screen edits \u2014 contract
 // value and currency, hourly cost, SLA targets, the code rule, the baseline.
@@ -362,9 +370,10 @@ window.setProjCodeRequired = async function(on){
   if(!isAdmin()) return toast("Admin only");
   const proj = state.projects.find(p => p.id === sitesModalProjId);
   if(!proj) return;
+  const was = proj.codeRequired;
   proj.codeRequired = !!on;
   render();
-  await projSaveMerged(proj, {codeRequired:!!on});
+  if(!(await projSaveMerged(proj, {codeRequired:!!on}))){ proj.codeRequired = was; showSitesModal(); return; }   // v347: it said "now required" after a refused save
   toast(on ? "Project code is now required \u2713" : "Project code is optional again \u2713");
 };
 
@@ -379,7 +388,7 @@ window.addArea = async function(){
   { const was=placeFind(areas, name); if(was && !await uiConfirm(`\u201c\u2068${name}\u2069\u201d is the former name of \u201c\u2068${was.name}\u2069\u201d.\n\nAdd it as a separate area? Records that still arrive with this name will then belong to the new one.`, {okText:"Add", danger:false})) return; }
   areas.push({name, active:true, sites:[]});
   placeTidy(areas);
-  await saveAreasToProject(proj, areas);
+  if(!(await saveAreasToProject(proj, areas))) return;
   newAreaName = "";
   showSitesModal();
   saveToast("Area added ✓");
@@ -393,7 +402,7 @@ window.delArea = async function(ai){
   if(!a || !await placeAskDelete(proj, a)) return;   // v343: says how many records carry it
   const at = placeAt(a.name); if(!at) return;        // the list as it is after the answer
   at.areas.splice(at.ai,1);
-  await saveAreasToProject(at.proj, at.areas);
+  if(!(await saveAreasToProject(at.proj, at.areas))) return;
   showSitesModal();
   toast("Area deleted");
 };
@@ -421,7 +430,7 @@ window.addSite = async function(ai){
   sites.push({name:val, active:true});
   areas[ai] = {...areas[ai], sites};
   placeTidy(areas);
-  await saveAreasToProject(proj, areas);
+  if(!(await saveAreasToProject(proj, areas))) return;
   newSiteInputs[ai] = "";
   showSitesModal();
   saveToast("Site added ✓");
@@ -436,7 +445,7 @@ window.delSite = async function(ai, si){
   if(!s || !await placeAskDelete(proj, a, s)) return;
   const at = placeAt(a.name, s.name); if(!at) return;
   at.areas[at.ai].sites.splice(at.si,1);
-  await saveAreasToProject(at.proj, at.areas);
+  if(!(await saveAreasToProject(at.proj, at.areas))) return;
   showSitesModal();
   toast("Site removed");
 };
@@ -614,7 +623,7 @@ function toDateStr(v){
   const s = String(v).trim();
   if(/^\d+(\.\d+)?$/.test(s)){                 // pure number → Excel serial date
     const n = Number(s);
-    if(n > 0 && n < 100000){
+    if(n > 0 && n < 100000 && !/^(19|20)\d\d$/.test(s)){   // v347: "2027" is a year, not the 2027th day: it was stored as 19 July 1905
       const d = new Date(Math.round((n - 25569) * 86400000));  // 25569 = 1899-12-30 → 1970-01-01
       if(!isNaN(d)) return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}-${String(d.getUTCDate()).padStart(2,"0")}`;
     }
@@ -949,8 +958,8 @@ function renderAssets(){
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         ${isHR()?`<button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700" onclick="importAssets()" title="Import projects, sites & devices from CSV/Excel">📥 Import</button>
-        <button class="btn btn-sm" style="background:#0F2347;color:#C9A84C;border:none;font-weight:700" onclick="downloadAssetTemplate()">⬇ Template</button>
-        <button class="btn btn-sm" style="background:#C9A84C;color:#0F2347;border:none;font-weight:700" onclick="exportAssetPDF()" title="Full inventory report (PDF)">📄 Report</button>
+        <button class="btn btn-sm" style="background:var(--t0F2347,#0F2347);color:var(--acc,#C9A84C);border:none;font-weight:700" onclick="downloadAssetTemplate()">⬇ Template</button>
+        <button class="btn btn-sm" style="background:var(--acc,#C9A84C);color:var(--acc-on,#0F2347);border:none;font-weight:700" onclick="exportAssetPDF()" title="Full inventory report (PDF)">📄 Report</button>
         <button class="btn btn-sm" style="background:#2E7D32;color:white;border:none;font-weight:700" onclick="exportAssetExcel()" title="Full inventory (Excel)">📊 Excel</button>`:""}
       </div>
     </div>
@@ -975,14 +984,14 @@ function renderAssets(){
     return `<div class="card">
       <div class="card-title">📊 Inventory Summary</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:14px">
-        <div style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">TOTAL DEVICES</div><div style="font-size:22px;font-weight:700">${devices.length}</div></div>
+        <div style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">TOTAL DEVICES</div><div style="font-size:22px;font-weight:700">${devices.length}</div></div>
         <div style="background:linear-gradient(135deg,#2E7D32,#43A047);color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">ACTIVE</div><div style="font-size:22px;font-weight:700">${byStatus["Active"]||0}</div></div>
         <div style="background:linear-gradient(135deg,#E65100,#FB8C00);color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">WARRANTY ≤90d</div><div style="font-size:22px;font-weight:700">${expiring.length}</div></div>
         <div style="background:linear-gradient(135deg,#C62828,#E53935);color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">EXPIRED</div><div style="font-size:22px;font-weight:700">${expired.length}</div></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
         <div>
-          <div style="font-size:12px;font-weight:700;color:#03308B;margin-bottom:6px">By Status</div>
+          <div style="font-size:12px;font-weight:700;color:var(--t03308B,#03308B);margin-bottom:6px">By Status</div>
           ${Object.keys(byStatus).sort((a,b)=>byStatus[b]-byStatus[a]).map(s=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f0f0f0;font-size:12px"><span>${deviceStatusBadge(s)}</span><strong>${byStatus[s]}</strong></div>`).join("")}
         </div>
         <div>
@@ -994,7 +1003,7 @@ function renderAssets(){
   })()}`+`
     <div class="form-grid">
       <div class="field"><label>Serial Number <span class="req">*</span></label>
-        <div style="display:flex;gap:6px"><input style="flex:1" value="${escapeHtml(deviceForm.serialNumber)}" oninput="window.deviceForm.serialNumber=this.value" placeholder="e.g. FOC1234X5YZ" ${_devSerialSet()?'disabled style="background:#f0f0f0"':''}>${_devSerialSet()?'':'<button type="button" onclick="openScanner(v=>{window.deviceForm.serialNumber=v;render();})" title="Scan barcode" style="background:#03308B;color:#C9A84C;border:none;border-radius:8px;width:42px;cursor:pointer;font-size:18px">📷</button>'}</div></div>
+        <div style="display:flex;gap:6px"><input style="flex:1" value="${escapeHtml(deviceForm.serialNumber)}" oninput="window.deviceForm.serialNumber=this.value" placeholder="e.g. FOC1234X5YZ" ${_devSerialSet()?'disabled style="background:#f0f0f0"':''}>${_devSerialSet()?'':'<button type="button" onclick="openScanner(v=>{window.deviceForm.serialNumber=v;render();})" title="Scan barcode" style="background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;border-radius:8px;width:42px;cursor:pointer;font-size:18px">📷</button>'}</div></div>
       <div class="field"><label>Device Name</label>
         <input value="${escapeHtml(deviceForm.deviceName)}" oninput="window.deviceForm.deviceName=this.value" placeholder="e.g. Core Switch"></div>
       <div class="field"><label>Device Code</label>
@@ -1092,7 +1101,7 @@ function renderAssets(){
     <div style="display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-bottom:8px">
       <button class="btn btn-sm btn-secondary" style="font-weight:700;font-size:11px" onclick="scanDeviceLabel()" title="Scan a device's QR label to open it">\u{1F4F7} Scan label</button>
       ${(()=>{ const nSel=shown.filter(d=>selectedDevices.has(d.id)).length;
-        return `<button class="btn btn-sm" style="background:#0F2347;color:#C9A84C;border:none;font-weight:700;font-size:11px" onclick="printDeviceLabels('${nSel?"selected":"shown"}')" title="Print QR stickers (A4, 21 per sheet) for the selected devices, or for all the devices shown">\u{1F3F7}️ QR labels (${nSel||shown.length})</button>`; })()}
+        return `<button class="btn btn-sm" style="background:var(--t0F2347,#0F2347);color:var(--acc,#C9A84C);border:none;font-weight:700;font-size:11px" onclick="printDeviceLabels('${nSel?"selected":"shown"}')" title="Print QR stickers (A4, 21 per sheet) for the selected devices, or for all the devices shown">\u{1F3F7}️ QR labels (${nSel||shown.length})</button>`; })()}
       <button class="btn btn-sm" style="background:#FFEBEE;border:1px solid #EF9A9A;color:#C62828;font-weight:700;font-size:11px" onclick="deleteAllShownDevices()" title="Delete all devices currently shown by the filters">${ICN.del} Delete All Shown (${shown.length})</button>
     </div>
     <div style="overflow-x:auto">
@@ -1104,7 +1113,7 @@ function renderAssets(){
         <tbody>
           ${listSlice("assets",shown).map(d=>`<tr style="${selectedDevices.has(d.id)?'background:#FFF8E1':''}">
             <td class="rsp-check" style="text-align:center"><input type="checkbox" ${selectedDevices.has(d.id)?'checked':''} onchange="toggleDeviceSelect('${d.id}')" style="cursor:pointer;width:16px;height:16px"></td>
-            <td data-l="Serial" style="font-weight:700;color:#03308B;font-size:12px">${escapeHtml(d.serialNumber||"—")}</td>
+            <td data-l="Serial" style="font-weight:700;color:var(--t03308B,#03308B);font-size:12px">${escapeHtml(d.serialNumber||"—")}</td>
             <td data-l="Name" style="font-size:12px">${escapeHtml(d.deviceName||"—")}</td>
             <td data-l="Project" style="font-size:12px">${escapeHtml(d.project||"—")}${d.projectCode?`<br><span style="font-size:9px;color:#888">${escapeHtml(d.projectCode)}</span>`:''}</td>
             <td data-l="Site" style="font-size:12px">${escapeHtml(d.site||"—")}${d.area?`<br><span style="font-size:9px;color:#888">${escapeHtml(d.area)}</span>`:''}</td>
@@ -1178,7 +1187,7 @@ async function saveDevice(){
   toast(wasEdit?"Device updated ✓":"Device added ✓");
   if(wasEdit) window._assetView = "devices";   // finished editing — back to the list
   deviceForm = blankDevice();
-  deviceEditId = null;
+  deviceEditId = null; render();   // v347: with no or a weak signal nothing else redrew it: the old words stayed on the screen over an empty form
 }
 function editDevice(id){
   const d = (state.devices||[]).find(x=>x.id===id);
@@ -1238,7 +1247,7 @@ async function _bulkDeleteDevices(ids, label){
   // Strong confirmation: must type the exact count to proceed
   const typed = await uiPrompt(`⚠ You are about to delete ${ids.length} device(s) — ${label}.\n\nThey stay in the Recycle Bin for 30 days.\n\nType the number ${ids.length} to confirm:`);
   if(typed === null) return;                       // cancelled
-  if(String(typed).trim() !== String(ids.length)){ return toast("Confirmation did not match — nothing deleted"); }
+  if(_digitsAscii(typed).trim() !== String(ids.length)){ return toast("Confirmation did not match — nothing deleted"); }       // v347: typed in Arabic digits too
   toast(`Deleting ${ids.length} device(s)...`);
   const r = await runBulk("devices-delete", ids, id => bulkMust(fbDelete("devices", id)), "Deleting");
   if(!r) return;
@@ -1360,6 +1369,7 @@ function _zxTryRotations(canvas){
   return out;
 }
 
+let _scanRun=0;   // v347: closed while the camera was still opening, it stayed on behind the closed window
 window.openScanner=function(targetSetter){
   window._scanTarget=targetSetter;
   _zxLast=""; _zxHits=0;
@@ -1372,24 +1382,26 @@ window.openScanner=function(targetSetter){
     <div style="display:flex;gap:6px;padding:8px 14px 0;flex-wrap:wrap">
       <button class="btn btn-sm btn-secondary" id="scanTorch" onclick="scanToggleTorch()" style="display:none">\u{1F526} Light</button>
       <button class="btn btn-sm btn-secondary" id="scanSwap"  onclick="scanSwapCamera()" style="display:none">\u{1F504} Camera</button>
-      <input type="range" id="scanZoom" oninput="scanSetZoom(this.value)" style="display:none;flex:1;min-width:110px;accent-color:#C9A84C" title="Zoom">
+      <input type="range" id="scanZoom" oninput="scanSetZoom(this.value)" style="display:none;flex:1;min-width:110px;accent-color:var(--acc,#C9A84C)" title="Zoom">
       <label class="btn btn-sm btn-secondary" style="margin-right:auto;cursor:pointer">
         \u{1F5BC}\uFE0F From photo
         <input type="file" accept="image/*" style="display:none" onchange="scanFromImage(this)">
       </label>
     </div>
-    <div class="scan-ft"><input id="scanManual" placeholder="\u2026or type it manually"><button class="btn btn-sm" style="background:#03308B;color:#C9A84C;border:none;font-weight:700" onclick="scanManualApply()">Use</button></div>
+    <div class="scan-ft"><input id="scanManual" placeholder="\u2026or type it manually"><button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;font-weight:700" onclick="scanManualApply()">Use</button></div>
   </div>`;
   ov.classList.add('open');
   startScan();
 };
 
 async function startScan(){
+  const run=++_scanRun, gone=()=>run!==_scanRun;
   const hint=document.getElementById('scanHint');
   const say=(m,c)=>{ if(hint){ hint.textContent=m; hint.style.color=c||""; } };
   if(typeof ZXing==="undefined"){
     say("Preparing the scanner\u2026");
     try{ await loadLib("ZXing"); }catch(e){}
+    if(gone()) return;
   }
   if(typeof ZXing==="undefined"){
     say("Scanner library not on this device yet \u2014 connect once, or use \u{1F5BC}\uFE0F From photo / type the code below.", "#C62828");
@@ -1412,6 +1424,7 @@ async function startScan(){
       if(sw && _zxDevices.length>1) sw.style.display="";
     }catch(e){ /* enumeration can fail before permission is granted */ }
 
+    if(gone()) return;
     const constraints={ video: deviceId
       ? { deviceId:{exact:deviceId}, width:{ideal:1920}, height:{ideal:1080},
           focusMode:"continuous", advanced:[{focusMode:"continuous"}] }
@@ -1424,13 +1437,16 @@ async function startScan(){
     // decoded the raw centre of the frame anyway — which is what our sweep
     // replaces. One decoder, one source of truth.
     const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    if(gone()){ stream.getTracks().forEach(t=>t.stop()); return; }
     const vid = document.getElementById('scanVid');
     vid.srcObject = stream;
     vid.setAttribute('playsinline','true');
     try{ await vid.play(); }catch(e){}
+    if(gone()) return;                      // closing it has stopped the tracks
     _zxControls = {stop:()=>{ try{ stream.getTracks().forEach(t=>t.stop()); }catch(e){} }};
     _zxAfterStart(say);
   }catch(e){
+    if(gone()) return;
     // Older builds lack decodeFromConstraints; fall back to the device API.
     try{
       _zxControls = await _zxReader.decodeFromVideoDevice(
@@ -1817,6 +1833,7 @@ function applyScan(txt, how, fmt){
 
 window.scanManualApply=function(){ const v=(document.getElementById('scanManual')||{}).value; if(v&&v.trim()) applyScan(v.trim()); };
 window.closeScanner=function(){
+  _scanRun++;
   // Release everything the scanner opened. A camera track left running keeps
   // the phone's indicator lit and drains the battery long after the sheet has
   // gone, and the torch stays on.
@@ -1929,9 +1946,9 @@ async function _pmCloseRound(s,endDate,sessions,units){
   setTimeout(()=>toast(`🏁 Round closed${scope} — ${sessions} session(s) · next due ${fmtDate(_pmAddDays(endDate,s.freqDays))}`),400);
 }
 const _pmProgBadge=(s)=>{const n=pmOpenSessions(s).length;
-  let h=n?` <span style="font-size:9px;background:#1B2C45;color:#8FB4E8;padding:1px 7px;border-radius:8px;font-weight:700;vertical-align:1px">⏳ IN PROGRESS · ${n}</span>`:"";
+  let h=n?` <span style="font-size:9px;background:var(--t1B2C45,#1B2C45);color:var(--t8FB4E8,#8FB4E8);padding:1px 7px;border-radius:8px;font-weight:700;vertical-align:1px">⏳ IN PROGRESS · ${n}</span>`:"";
   const units=_pmUnitsOf(s), done=_pmRoundDone(s);
-  if(units.length>1&&done.length) h+=` <span title="${done.join(", ")} complete — remaining: ${units.filter(x=>!done.includes(x)).join(", ")}" style="font-size:9px;background:#E8F5E9;color:#2E7D32;padding:1px 7px;border-radius:8px;font-weight:700;vertical-align:1px">📍 ${done.length}/${units.length} SITES</span>`;
+  if(units.length>1&&done.length) h+=` <span title="${escapeHtml(`${done.join(", ")} complete — remaining: ${units.filter(x=>!done.includes(x)).join(", ")}`)}" style="font-size:9px;background:#E8F5E9;color:#2E7D32;padding:1px 7px;border-radius:8px;font-weight:700;vertical-align:1px">📍 ${done.length}/${units.length} SITES</span>`;
   return h;};
 
 // A YYYY-MM-DD string is a calendar date, not an instant. new Date(ds) parses it
@@ -1997,7 +2014,9 @@ function renderMaintenance(){
   if((pmForm.sites||[]).length) devPool=devPool.filter(d=>(pmForm.sites||[]).includes(d.site||""));
   else if((pmForm.areas||[]).length) devPool=devPool.filter(d=>(pmForm.areas||[]).includes(d.area||""));
   devPool=devPool.slice().sort((a,b)=>(a.serialNumber||"").localeCompare(b.serialNumber||""));
-  const devOpts=devPool.map(d=>`<option value="${escapeHtml(d.serialNumber||"")}" ${pmForm.deviceSerial===(d.serialNumber||"")?"selected":""}>${escapeHtml(_pmDevLabel(d))}${!pmForm.project?` — ${escapeHtml(d.project||"")}`:""}</option>`).join("");
+  // v347: a device with no serial yet (made from a drawing) cannot be named on a
+  // schedule or an incident: it stood as chosen in place of "No specific device".
+  const devOpts=devPool.map(d=>!d.serialNumber?`<option value="" disabled>${escapeHtml(_pmDevLabel(d))} (add its serial first)</option>`:`<option value="${escapeHtml(d.serialNumber||"")}" ${pmForm.deviceSerial===(d.serialNumber||"")?"selected":""}>${escapeHtml(_pmDevLabel(d))}${!pmForm.project?` — ${escapeHtml(d.project||"")}`:""}</option>`).join("");
 
   // ── project filter options (projects that have schedules) ──
   const projsWithPM=[...new Set(all.map(s=>s.project).filter(Boolean))].sort();
@@ -2032,7 +2051,7 @@ function renderMaintenance(){
       <td class="rsp-actions">
         <button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" title="Mark done today" onclick="markPMDone('${s.id}')">${ICN.check}</button>
         ${!isAdmin()?"":`<button class="btn btn-sm btn-secondary" onclick="editPM('${s.id}')">${ICN.edit}</button>
-        <button class="btn btn-sm" style="background:${off?'#2E5FA3':'#8496AC'};color:#fff;border:none" title="${off?'Resume':'Pause'}" onclick="togglePM('${s.id}')">${off?ICN.play:ICN.pause}</button>
+        <button class="btn btn-sm" style="background:${off?'var(--t2E5FA3,#2E5FA3)':'var(--t8496AC,#8496AC)'};color:#fff;border:none" title="${off?'Resume':'Pause'}" onclick="togglePM('${s.id}')">${off?ICN.play:ICN.pause}</button>
         <button class="btn btn-sm btn-danger" onclick="delPM('${s.id}')">${ICN.del}</button>`}
       </td></tr>`;}).join("");
   let tableBody;
@@ -2045,12 +2064,12 @@ function renderMaintenance(){
   } else tableBody=tableRows(list);
 
   return `
-  <div class="card" style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);border:none;color:#fff">
+  <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));border:none;color:#fff">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
       <div><div style="font-size:16px;font-weight:700">🛠️ Preventive Maintenance</div>
       <div style="font-size:11px;opacity:.75;margin-top:2px">Project › Area › Site › Device — schedule at any level</div></div>
       <div style="display:flex;gap:14px;text-align:center">
-        <div><div style="font-size:18px;font-weight:700;color:${gc.overdue?'#FF9B9B':'#C9A84C'}">${gc.overdue}</div><div style="font-size:9px;opacity:.8">OVERDUE</div></div>
+        <div><div style="font-size:18px;font-weight:700;color:${gc.overdue?'#FF9B9B':'var(--acc,#C9A84C)'}">${gc.overdue}</div><div style="font-size:9px;opacity:.8">OVERDUE</div></div>
         <div><div style="font-size:18px;font-weight:700;color:#F0D68A">${gc.soon}</div><div style="font-size:9px;opacity:.8">≤ 7 DAYS</div></div>
         <div><div style="font-size:18px;font-weight:700">${gc.total}</div><div style="font-size:9px;opacity:.8">ACTIVE</div></div>
       </div>
@@ -2060,13 +2079,13 @@ function renderMaintenance(){
   ${projsWithPM.length?`<div class="card" style="padding:12px 16px">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <span style="font-size:12px;font-weight:700;color:var(--muted)">🔎 PROJECT FILTER</span>
-      <select onchange="window.pmProjFilter=this.value;render()" style="flex:1;min-width:180px;padding:8px 12px;border:1.5px solid ${pmProjFilter?'#C9A84C':'var(--line)'};border-radius:8px;font-weight:${pmProjFilter?'800':'400'}">
+      <select onchange="window.pmProjFilter=this.value;render()" style="flex:1;min-width:180px;padding:8px 12px;border:1.5px solid ${pmProjFilter?'var(--acc,#C9A84C)':'var(--line)'};border-radius:8px;font-weight:${pmProjFilter?'800':'400'}">
         <option value="">— All projects —</option>
         ${projsWithPM.map(p=>`<option value="${escapeHtml(p)}" ${pmProjFilter===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
       </select>
       ${pmProjFilter?`<button class="btn btn-sm" style="background:#C62828;color:#fff;border:none;font-weight:700" onclick="window.pmProjFilter='';render()">${ICN.x} Clear</button>`:""}
     </div>
-    ${pmProjFilter?`<div style="margin-top:10px;padding:10px 14px;background:linear-gradient(135deg,#1B3A6B,#2E5FA3);border-radius:12px;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    ${pmProjFilter?`<div style="margin-top:10px;padding:10px 14px;background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));border-radius:12px;color:#fff;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
       <div><div style="font-weight:700;font-size:14px">📁 ${escapeHtml(pmProjFilter)}</div>
 </div>
       <div style="font-size:11px;opacity:.85">${list.length} schedule(s) · ${overdue.length} overdue · ${(state.devices||[]).filter(d=>(d.project||"").trim()===pmProjFilter).length} devices in project</div>
@@ -2097,12 +2116,12 @@ function renderMaintenance(){
       ${pmForm.project&&areas.length?`<div class="field" style="grid-column:1/-1"><label>🗺️ Areas <span style="font-size:10px;color:var(--muted)">(tap to select several — none = whole project)</span></label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
           ${areas.map(ar=>{const on=(pmForm.areas||[]).includes(ar.name);
-            return `<button type="button" class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?"background:#1B3A6B;color:#F0D68A;border:none;":""}font-weight:700" onclick="pmToggleArea(${jsArg(ar.name)})">${on?"✓ ":""}${escapeHtml(ar.name)}</button>`;}).join("")}
+            return `<button type="button" class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?"background:var(--t1B3A6B,#1B3A6B);color:#F0D68A;border:none;":""}font-weight:700" onclick="pmToggleArea(${jsArg(ar.name)})">${on?"✓ ":""}${escapeHtml(ar.name)}</button>`;}).join("")}
         </div></div>`:""}
       ${(pmForm.areas||[]).length&&sites.length?`<div class="field" style="grid-column:1/-1"><label>📍 Sites <span style="font-size:10px;color:var(--muted)">(tap to select several — none = whole selected areas)</span></label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">
           ${sites.map(x=>{const on=(pmForm.sites||[]).includes(x.name);
-            return `<button type="button" class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?"background:#2E5FA3;color:#fff;border:none;":""}font-weight:700" onclick="pmToggleSite(${jsArg(x.name)})" title="${escapeHtml(x._area)}">${on?"✓ ":""}${escapeHtml(x.name)}</button>`;}).join("")}
+            return `<button type="button" class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?"background:var(--t2E5FA3,#2E5FA3);color:#fff;border:none;":""}font-weight:700" onclick="pmToggleSite(${jsArg(x.name)})" title="${escapeHtml(x._area)}">${on?"✓ ":""}${escapeHtml(x.name)}</button>`;}).join("")}
         </div></div>`:""}
       <div class="field" style="grid-column:1/-1"><label>📟 Device <span style="font-size:10px;color:var(--muted)">(optional — identified by Serial + Model${pmForm.project?`, ${devPool.length} in scope`:""})</span></label>
         <select onchange="window.pmForm.deviceSerial=this.value">
@@ -2120,7 +2139,7 @@ function renderMaintenance(){
           ${customOn?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px">
             <input type="number" min="1" max="1095" value="${Number(pmForm.freqDays)||""}" placeholder="e.g. 120"
               oninput="window.pmForm.freqDays=Number(this.value)||0" onchange="render()"
-              style="width:100px;padding:8px 10px;border:1.5px solid #C9A84C;border-radius:8px;font-weight:700;font-size:14px">
+              style="width:100px;padding:8px 10px;border:1.5px solid var(--acc,#C9A84C);border-radius:8px;font-weight:700;font-size:14px">
             <span style="font-size:12px;font-weight:700">days</span>
             <span style="font-size:10px;color:var(--muted)">${Number(pmForm.freqDays)>0?`≈ ${(Math.round(Number(pmForm.freqDays)/30*10)/10)} month(s)`:"enter contract interval"}</span>
           </div>`:""}`;
@@ -2193,14 +2212,14 @@ window.pmToggleUnitDone=async function(id,unit){
   const units=_pmUnitsOf(s); if(units.length<2) return;
   const done=_pmRoundDone(s);
   if(done.includes(unit)){
-    await fbSave("pmSchedules",{...s, roundDone:done.filter(x=>x!==unit)});
+    if(!(await fbSave("pmSchedules",{...s, roundDone:done.filter(x=>x!==unit)}))) return;   // v347: refused: fbSave has said why
     toast(`↩ ${unit} reopened`);
   } else {
     const next=[...done,unit];
     if(next.length>=units.length){
       await _pmCloseRound(s, today(), Math.max(1,pmOpenSessions(s).length), units);
     } else {
-      await fbSave("pmSchedules",{...s, roundDone:next});
+      if(!(await fbSave("pmSchedules",{...s, roundDone:next}))) return;
       toast(`📍 ${unit} complete — ${next.length}/${units.length} · remaining: ${units.filter(x=>!next.includes(x)).join(", ")}`);
     }
   }
@@ -2246,7 +2265,16 @@ async function markPMDone(id){
   toast(`✔ ${s.title} — done today. Next due ${fmtDate(_pmAddDays(today(),s.freqDays))}`);
   // Bridge to Daily Log: offer a prefilled work entry tagged with the PM code
   if(await uiConfirm("Log a Daily Log work entry for this maintenance now?")){
-    const dv=(state.devices||[]).find(x=>x.serialNumber===s.deviceSerial);
+    // v347: an entry open for editing was filled with this one, and Update wrote it
+    // over that entry; one being written was lost. Now as dailyStartFrom does it.
+    _dlParkDraft();
+    if(dailyEditId){
+      if(!(await uiConfirm("Leave the entry you are editing?\n\nIts changes have not been saved.", {okText:"Leave it", danger:false}))) return render();
+      dailyEditId=null;
+    } else if(dailyForm && _dlSetAside(dailyForm)) setTimeout(()=>toast("\u{1F4DD} Your unsaved entry is kept \u2014 Restore it from the top of the form"),900);
+    clearDailyDraft(); window._draftToastShown=true; window._dailyPrefill=null;
+    const dv=s.deviceSerial?(state.devices||[]).find(x=>x.serialNumber===s.deviceSerial):null;
+    window._loadDeviceEdit(s.deviceSerial||"");
     window._draftSuspend=true; setTimeout(()=>{window._draftSuspend=false;},900);
     const _A=_pmAreasOf(s), _S=_pmSitesOf(s);   // v342: every area and site of the round, not only the first
     window.dailyForm={date:today(),employee:isEmployee()?state.profile.employeeName:"",
@@ -2281,7 +2309,7 @@ window.openDeviceTimeline=function(id){
   (state.deviceEditSuggestions||[]).filter(s=>s.deviceId===d.id).forEach(s=>{
     ev.push({date:tsDay(s.createdAt),icon:"✏️",t:`Edit suggestion (${s.status||"pending"})`,m:s.clientName||""});
   });
-  (state.pmSchedules||[]).filter(p=>p.deviceSerial===d.serialNumber).forEach(p=>{
+  (state.pmSchedules||[]).filter(p=>d.serialNumber && p.deviceSerial===d.serialNumber).forEach(p=>{
     (p.history||[]).forEach(h=>ev.push({date:h.date,icon:"🛠️",t:`Maintenance done — ${p.title}`,m:[h.by,(h.sessions?`${h.sessions} session(s)`:"")].filter(Boolean).join(" · ")}));
     if(p.active!==false) ev.push({date:pmNextDue(p),icon:"⏳",t:`Next maintenance — ${p.title}`,m:`every ${p.freqDays}d`,future:true});
   });
@@ -2321,35 +2349,45 @@ function _blankIncident(){
 }
 
 const INC_PHOTO_CHARS=900000;   // of the 1,048,576 bytes one record may hold
-window.incAddPhotos=async function(input){
+// v347: preparing photos takes seconds on a phone. Save waits for them, as in the
+// Daily Log; it used to log the incident without the ones not ready yet, and
+// those turned up on the next incident's form.
+let _incPhotoJob=null;
+window.incAddPhotos=function(input){
+  const files=Array.from(input.files||[]), form=incForm; input.value="";
+  const p=Promise.resolve(_incPhotoJob).then(()=>_incAddPhotos(files,form)).finally(()=>{ if(_incPhotoJob===p) _incPhotoJob=null; });
+  return (_incPhotoJob=p);
+};
+async function _incAddPhotos(files,form){
   try{
-    const files=Array.from(input.files||[]); input.value="";
-    if(!files.length) return;
-    incForm.photos=incForm.photos||[];
+    if(!files.length || incForm!==form) return;
+    form.photos=form.photos||[];
     for(const f of files){
-      if(incForm.photos.length>=6){ toast("Max 6 photos per incident"); break; }
+      if(form.photos.length>=6){ toast("Max 6 photos per incident"); break; }
       // v342: the photos live inside the incident, and Firestore takes 1 MB per
       // record. Six ordinary site photos passed that and the save was refused, so
       // each photo is fitted into its share of what is left, smaller if it must be.
-      const used=incForm.photos.reduce((n,p)=>n+String(p.data||"").length,0);
-      const room=Math.max((INC_PHOTO_CHARS-used)/(6-incForm.photos.length), INC_PHOTO_CHARS/12);
+      const used=form.photos.reduce((n,p)=>n+String(p.data||"").length,0);
+      const room=Math.max((INC_PHOTO_CHARS-used)/(6-form.photos.length), INC_PHOTO_CHARS/12);
       let b64="";
       for(const [w,q] of [[1024,0.6],[900,0.5],[760,0.45],[600,0.4]]){
         b64=await compressImage(f,w,q);
         if(b64.length<=room) break;
       }
+      if(incForm!==form) return toast("⚠ The photos were not added — the incident they were for is no longer on the form");
       if(used+b64.length>INC_PHOTO_CHARS){ toast("⚠ This incident has no room for more photos (about 0.9 MB in all). Remove one first."); break; }
-      incForm.photos.push({data:b64,sizeKB:base64SizeKB(b64),addedAt:new Date().toISOString()});
+      form.photos.push({data:b64,sizeKB:base64SizeKB(b64),addedAt:new Date().toISOString()});
     }
     render();
   }catch(e){ toast("Photo error: "+(e.message||"failed")); }
-};
+}
 window.incDelPhoto=function(i){ (incForm.photos||[]).splice(i,1); render(); };
 
 window.saveIncident=async function(){
   if(!incForm.title)   return toast("⚠ Title is required");
   if(!incForm.project) return toast("⚠ Project is required");
   if(!incForm.date)    return toast("⚠ Incident date is required");
+  if(_incPhotoJob){ const f=incForm; toast("Preparing the photos\u2026"); while(_incPhotoJob) await _incPhotoJob; if(incForm!==f) return; }
   // Told here, with the way out: offline the refusal came only later, at sync.
   if(new Blob([JSON.stringify(incForm)]).size > 1030000) return toast("⚠ The photos are too large to save together. Remove one and try again.", 6000);
   const by=(state.profile&&(state.profile.name||state.profile.email))||"";
@@ -2441,7 +2479,7 @@ function renderIncidents(){
       <div class="field" style="grid-column:1/-1"><label>📟 Device <span style="font-size:10px;color:var(--muted)">(optional${incForm.project?`, ${devPool.length} in scope`:""})</span></label>
         <select onchange="window.incForm.deviceSerial=this.value">
           <option value="">— No specific device —</option>
-          ${devPool.map(d=>`<option value="${escapeHtml(d.serialNumber||"")}" ${incForm.deviceSerial===d.serialNumber?"selected":""}>${escapeHtml([d.deviceName,d.model,d.serialNumber].filter(Boolean).join(" · "))}</option>`).join("")}
+          ${devPool.map(d=>!d.serialNumber?`<option value="" disabled>${escapeHtml([d.deviceName,d.model].filter(Boolean).join(" · ")||"Device")} (add its serial first)</option>`:`<option value="${escapeHtml(d.serialNumber||"")}" ${incForm.deviceSerial===d.serialNumber?"selected":""}>${escapeHtml([d.deviceName,d.model,d.serialNumber].filter(Boolean).join(" · "))}</option>`).join("")}
         </select></div>
       <div class="field"><label>⚠️ Severity</label>
         <select onchange="window.incForm.severity=this.value">${INC_SEVERITIES.map(s=>`<option ${incForm.severity===s?"selected":""}>${s}</option>`).join("")}</select></div>
@@ -2471,11 +2509,11 @@ function renderIncidents(){
   ${projsWithInc.length?`<div class="card" style="padding:12px 16px">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
       <span style="font-size:12px;font-weight:700;color:var(--muted)">🔎 FILTER</span>
-      <select onchange="window.incProjFilter=this.value;render()" style="flex:1;min-width:150px;padding:8px 12px;border:1.5px solid ${incProjFilter?'#C9A84C':'var(--line)'};border-radius:8px">
+      <select onchange="window.incProjFilter=this.value;render()" style="flex:1;min-width:150px;padding:8px 12px;border:1.5px solid ${incProjFilter?'var(--acc,#C9A84C)':'var(--line)'};border-radius:8px">
         <option value="">— All projects —</option>
         ${projsWithInc.map(p=>`<option value="${escapeHtml(p)}" ${incProjFilter===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}
       </select>
-      <select onchange="window.incStatusFilter=this.value;render()" style="min-width:130px;padding:8px 12px;border:1.5px solid ${incStatusFilter?'#C9A84C':'var(--line)'};border-radius:8px">
+      <select onchange="window.incStatusFilter=this.value;render()" style="min-width:130px;padding:8px 12px;border:1.5px solid ${incStatusFilter?'var(--acc,#C9A84C)':'var(--line)'};border-radius:8px">
         <option value="">— All statuses —</option>
         ${INC_STATUSES.map(s=>`<option ${incStatusFilter===s?"selected":""}>${s}</option>`).join("")}
       </select>
@@ -2561,7 +2599,7 @@ async function _qrDataURL(text, o){
 window.printDeviceLabels = async function(which){
   const all=state.devices||[];
   let list;
-  if(which==="selected") list=all.filter(d=>selectedDevices.has(d.id));
+  if(which==="selected") list=all.filter(d=>selectedDevices.has(d.id) && (window._assetShown||[]).includes(d.id));   // v347: as many as the button says; ones ticked under another filter were printed too
   else if(Array.isArray(which)) list=all.filter(d=>which.includes(d.id));
   else list=(window._assetShown||[]).map(id=>all.find(d=>d.id===id)).filter(Boolean);
   if(!list.length){ toast("No devices to print — adjust the filters or select devices first"); return; }

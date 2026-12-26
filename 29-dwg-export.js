@@ -40,6 +40,14 @@ function dwWinAnsi(s){
   }
   return out;
 }
+// v347: a line that begins in Arabic or Kurdish reads from right to left as a whole.
+// Drawn as an English line, an English word or a model in it moved to the wrong
+// end: "Cat6A" stood before the sentence that ends with it. The two marks round
+// it are invisible and say its direction.
+function _dwBidi(s){
+  s = String(s == null ? "" : s); const m = /\p{L}/u.exec(s);
+  return m && /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/.test(m[0]) ? "\u202B" + s + "\u202C" : s;
+}
 // Width of a text in em (Helvetica metrics); estimated for other scripts.
 function dwTextEm(s, bold){
   const codes = dwWinAnsi(s);
@@ -155,7 +163,7 @@ class DwPdf {
     if(!codes){
       // a picture of the text, placed when the file is finished
       const n = this.txi.length;
-      this.txi.push({s, size, bold:O.bold, color:O.color, al:O.al, va:O.va, rot:O.rot, x, y, n});
+      this.txi.push({s:_dwBidi(s), size, bold:O.bold, color:O.color, al:O.al, va:O.va, rot:O.rot, x, y, n});
       this.cur.ops.push(`%%TX${n}%%`);
       return;
     }
@@ -278,7 +286,7 @@ class DwSvg {
     const X = _dwF3(x), Y = _dwF3(this.H - y);
     const anc = O.al === "c" ? "middle" : O.al === "r" ? "end" : "start";
     const dy = O.va === "m" ? 0.36 * O.size : O.va === "t" ? 0.74 * O.size : 0;
-    this.out.push(`<text x="${X}" y="${Y}"${dy ? ` dy="${_dwF3(dy)}"` : ""}${O.rot ? ` transform="rotate(${_dwF3(-O.rot)} ${X} ${Y})"` : ""} font-size="${_dwF3(Math.max(0.3, O.size))}" font-family="Helvetica, Arial, 'IBM Plex Sans Arabic', sans-serif"${O.bold ? ` font-weight="700"` : ""} text-anchor="${anc}" fill="${O.color}"${O.halo ? ` stroke="#FFFFFF" stroke-width="${_dwF3(O.size * 0.22)}" paint-order="stroke"` : ""}>${_dwEsc(s)}</text>`);
+    this.out.push(`<text x="${X}" y="${Y}"${dy ? ` dy="${_dwF3(dy)}"` : ""}${O.rot ? ` transform="rotate(${_dwF3(-O.rot)} ${X} ${Y})"` : ""} font-size="${_dwF3(Math.max(0.3, O.size))}" font-family="Helvetica, Arial, 'IBM Plex Sans Arabic', sans-serif"${O.bold ? ` font-weight="700"` : ""} text-anchor="${anc}" fill="${O.color}"${O.halo ? ` stroke="#FFFFFF" stroke-width="${_dwF3(O.size * 0.22)}" paint-order="stroke"` : ""}>${_dwEsc(_dwBidi(s))}</text>`);
   }
   image(src, x, y, w, h){ if(src && src.url) this.out.push(`<image href="${src.url}" x="${_dwF3(x)}" y="${_dwF3(this.H - y - h)}" width="${_dwF3(w)}" height="${_dwF3(h)}" preserveAspectRatio="none"/>`); }
   clip(x, y, w, h){ const id = "dwc" + (++this.n); this.defs.push(`<clipPath id="${id}"><rect x="${_dwF3(x)}" y="${_dwF3(this.H - y - h)}" width="${_dwF3(w)}" height="${_dwF3(h)}"/></clipPath>`); this.out.push(`<g clip-path="url(#${id})">`); }
@@ -573,14 +581,15 @@ function dwLegendRows(d, opt){
   if(o.cab !== false){
     const ct = {};
     (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total; });
-    if(typeof dwRtLegendCab === "function") dwRtLegendCab(d, ct, rows);       // v314: by system, with the standard
+    if(typeof dwRtLegendCab === "function") dwRtLegendCab(d, ct, rows, V);       // v314: by system, with the standard
     else Object.keys(ct).forEach(t => rows.push({t:"cab", c:t, lb:(DW_CABLES[t] || DW_CABLES.cat6).lb, n:dwUpm(d) ? dwCeilM(ct[t]) + " m" : ""}));
   }
   if(typeof dwMepLegend === "function" && V.tray !== false) dwMepLegend(d, rows, o);
   const zk = {};
-  (d.zones || []).forEach(z => { zk[z.t] = (zk[z.t] || 0) + 1; });
+  if(V.zones !== false) (d.zones || []).forEach(z => { if(z.t === "rcl" && window._dwRclLast && typeof dwRclRev === "function" && dwRclRev(z, d) !== String(d.rev || "")) return; zk[z.t] = (zk[z.t] || 0) + 1; });      // v347: areas switched off, and the older clouds left out, are not on the sheet
   Object.keys(zk).forEach(t => rows.push({t:"zone", z:t, lb:(DW_ZONE_KIND[t] || DW_ZONE_KIND.zone).lb, n:zk[t]}));
-  if(o.cov !== false && dwUpm(d) && (d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam && !(it.p && it.p.nocov))){
+  // v347: only where the cameras are shown: the fire alarm sheet of "one sheet per system" explained camera coverage
+  if(o.cov !== false && dwUpm(d) && !(V.sys && V.sys.cctv === false) && (d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam && !(it.p && it.p.nocov))){
     const L = dwCovLevels(d);
     rows.push({t:"head", lb:L.std === DW_COV_STD.dori ? "Coverage — IEC 62676-4:2014 (DORI)" : "Coverage — IEC 62676-4:2025"});
     L.levels.slice().sort((a, b) => a.ppm - b.ppm).forEach(l => rows.push({t:"cov", c:l.c, lb:`${l.lb} ≥ ${l.ppm} px/m`}));
@@ -793,7 +802,7 @@ function dwPaintScheduleRows(P, d, rows, A, f){
   y -= rh;
   rows.forEach((it, i) => {
     const p = it.p || {}, K = dwKind(it.k), st = dwStatusOf(d.id, it.id);
-    const c0 = dwItemCenter(it, d), room = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, c0[0], c0[1]) : null;
+    const room = typeof dwRoomOfItem === "function" ? dwRoomOfItem(it, d) : null;      // v347: also one drawn on a wall
     const cells = [it.tag, DW_SYS[K.sys].lb, K.lb, p.m, p.ip || (p.addr ? [p.loop, p.addr].filter(Boolean).join("/") : ""),
       p.z || p.zone || (room ? dwRoomLabel(room) : "") || [d.area, d.site].filter(Boolean).join(" · "), DW_MARK[st].lb];
     if(i % 2){ P.style({fill:"#F7F9FC", stroke:null}); P.path([[x0, y - rh, x0 + w, y - rh, x0 + w, y, x0, y]], true); }
@@ -1104,18 +1113,21 @@ async function dwExcel(d, fname){
   };
   const items = (d.items || []).slice().sort((a, b) => DW_SYS_ORDER.indexOf(dwSysOf(a)) - DW_SYS_ORDER.indexOf(dwSysOf(b)) || String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
   const devOf = it => it.dev ? (state.devices || []).find(x => x.id === it.dev) : null;
-  const roomOf = it => { if(typeof dwRoomOfPt !== "function") return ""; const c = dwItemCenter(it, d), r = dwRoomOfPt(d, c[0], c[1]); return r ? dwRoomLabel(r) : ""; };
+  const roomOf = it => { const r = typeof dwRoomOfItem === "function" ? dwRoomOfItem(it, d) : null; return r ? dwRoomLabel(r) : ""; };      // v347
   sheet("Devices", "Device schedule", ["Tag", "System", "Type", "Model", "IP address", "Switch", "Port", "VLAN", "Zone", "Loop / address", "Board / circuit", "Load (W)", "Mount height (m)", "Size (mm)", "Weight (kg)", "Room", "Location", "Asset serial", "Status on site", "Notes"],
     items.map(it => { const p = it.p || {}, K = dwKind(it.k), dv = devOf(it);
       return [it.tag || "", DW_SYS[K.sys].lb, K.lb + (K.door ? ` (${Object.entries(dwDoorBom(it)).map(([k, v]) => DW_KINDS[k].lb + (v > 1 ? " ×" + v : "")).join(", ")})` : ""),
         p.m || "", p.ip || "", p.sw || "", p.port || "", p.vlan || "", p.z || p.zone || "", [p.loop, p.addr].filter(Boolean).join(" / "),
-        typeof dwMepCctOf === "function" ? dwMepCctOf(it, d) : "", p.db && typeof dwMepLoadW === "function" ? dwMepLoadW(it) : "",
+        typeof dwMepCctOf === "function" ? dwMepCctOf(it, d) : "", p.db && typeof dwMepLoadW === "function" ? Math.round(_dwmLoadOf(it, K.rack ? _dwmPoe(d) : null)) : "",
         K.cam && p.h != null ? Number(p.h) : "", ...(S3 => [S3 ? dwMdDims(S3) : "", S3 && S3.kg ? Math.round(S3.kg) : ""])(typeof dwMdSize === "function" ? dwMdSize(it) : null), roomOf(it), [d.area, d.site].filter(Boolean).join(" · "), dv ? (dv.serialNumber || "") : "",
         DW_MARK[dwStatusOf(d.id, it.id)].lb, p.note || (p.dname ? "Door: " + p.dname : "")]; }));
   sheet("BOQ", "Bill of quantities", ["Item", "Description", "Model", "System", "Unit", "Qty"], dwBoqRows(d));
-  if(dwUpm(d)) sheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Ends (m)", "Slack %", "To order (m)"],
+  // v347: also on a drawing with no scale, as the PDF's schedule: a length typed by hand
+  // counts in the BOQ, and its cable was in no list. Metres only where they are known.
+  const cabSheet = (n, t, C, R) => sheet(n, t, C, R.map((r, i) => dwCableLen(d.cables[i], d).ok ? r : r.slice(0, 4).concat(C.slice(4).map(() => ""))));
+  cabSheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Ends (m)", "Slack %", "To order (m)"],
     (d.cables || []).map(c => { const L = dwCableLen(c, d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag : ""; };
-      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), L.ends ? dwRound(L.ends, 1) : "", dwRound(L.slack, 1), dwCeilM(L.total)]; }));   // v339: end allowance (58)
+      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), typeof _dwCbTo === "function" ? _dwCbTo(c, d, tg) : tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), L.ends ? dwRound(L.ends, 1) : "", dwRound(L.slack, 1), dwCeilM(L.total)]; }));   // v339: end allowance (58)
   sheet("IP plan", "IP address plan", ["Tag", "Type", "IP address", "VLAN", "Switch", "Port", "Model"],
     items.filter(it => (it.p || {}).ip).map(it => { const p = it.p || {}; return [it.tag || "", dwKind(it.k).lb, p.ip, p.vlan || "", p.sw || "", p.port || "", p.m || ""]; })
       .sort((a, b) => String(a[2]).split(".").map(x => x.padStart(3, "0")).join(".").localeCompare(String(b[2]).split(".").map(x => x.padStart(3, "0")).join("."))));
@@ -1335,22 +1347,31 @@ async function dwBuildExport(d, bg, X){
   }
   return null;
 }
+// v347: the background plan is read from the server when the editor does not hold it.
+// When that failed, the sheets went out with the devices on empty paper and "exported ✓".
+let _dwBgMiss = [];
+async function dwBgOr(d){ try{ return await dwBgLoad(d); }catch(e){ console.warn("background:", e); _dwBgMiss.push(d.sheetNo || dwTitleOf(d)); return null; } }
+function dwBgMissNote(){ const m = _dwBgMiss; _dwBgMiss = []; return m.length ? ` ⚠ Without the background plan of ${m.slice(0, 4).join(", ")}${m.length > 4 ? ` and ${m.length - 4} more` : ""}: it could not be read. Export again with a better connection` : ""; }
 window.dwExportRun = async function(){
   const E = _dwE; if(!E) return;
   const X = window._dwEx, d = E.d;
   X.view = E.view;
-  if(X.f === "xlsx"){ dwSheetClose(); if(await dwExcel(d, dwFileBase(d) + ".xlsx")) saveToast("Excel exported ✓"); return; }
+  if(X.f === "xlsx"){ dwSheetClose(); if(await dwExcel(d, dwFileBase(d) + ".xlsx")) toast("Excel exported ✓"); return; }      // v347: a file made on the phone is not "uploaded automatically" later
   if(X.f === "3d" && typeof dw3xRun === "function") return dw3xRun();
   dwBusy("Export", "Preparing…");
   try{
     let bg = E.bg;
-    if(!bg && d.bg && d.bg.fid && (X.bg || X.dxfBg)){ try{ bg = await dwBgLoad(d); }catch(e){ bg = null; } }
+    let whyBg = "";
+    if(!bg && d.bg && d.bg.fid && (X.bg || X.dxfBg)){ try{ bg = await dwBgLoad(d); }catch(e){ bg = null; whyBg = (e && e.message) || ""; } }
+    // v347: without its plan (not on this phone yet, or its file is gone) the sheet came out empty behind the devices, with a ✓
+    if(!bg && d.bg && d.bg.fid && (X.f === "dxf" ? X.dxfBg && X.dxf !== "poles" && X.dxf !== "racks" : X.bg !== false)
+      && !await uiConfirm(`The building plan could not be loaded${whyBg ? ": " + whyBg : ""}.\n\nExport the drawing without it?`, {okText:"Export without the plan", danger:false})) return dwSheetClose();
     await new Promise(r => setTimeout(r, 30));
     const out = await dwBuildExport(d, bg, X);
     if(!out) throw new Error("unknown format");
     dwDownload(out.data, out.name, out.mime);
     dwSheetClose();
-    saveToast(`${out.name.split(".").pop().toUpperCase()} exported ✓${out.pages > 1 ? " — " + out.pages + " sheets" : ""}`);
+    toast(`${out.name.split(".").pop().toUpperCase()} exported ✓${out.pages > 1 ? " — " + out.pages + " sheets" : ""}`);
   }catch(e){
     console.error(e);
     dwSheet(`${dwSheetHead("Export failed")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || String(e))}</p></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);
@@ -1358,4 +1379,4 @@ window.dwExportRun = async function(){
 };
 
 Object.assign(window, {DwPdf, DwSvg, DwDxf, dwComposeSheet, dwComposeExtra, dwDxfModel, dwExcel, dwBuildExport, dwRackSVG, dwPoleSVG,
-  dwWinAnsi, dwTextEm, dwBoqRows, dwDownload, dwFileBase});
+  dwWinAnsi, dwTextEm, dwBoqRows, dwDownload, dwFileBase, dwBgOr, dwBgMissNote});

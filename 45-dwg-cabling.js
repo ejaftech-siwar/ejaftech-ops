@@ -146,6 +146,9 @@ function dwCbFam(t){
   if(T.pipe) return "pipe";
   return "oth";
 }
+// v347: every cable type of this drawing: the ones kept in other drawings opened today were offered as well, and turned
+// into "Cat6" the next time
+function _dwCbAllTypes(d){ const mine = new Set(((d && d.cbX) || []).map(x => "x_" + x.id)); return Object.keys(DW_CABLES).filter(k => !DW_CABLES[k].own || mine.has(k)); }
 // Which cables a system offers first.
 function dwCbTypesFor(sys, d){
   let L = DW_CB_BYSYS[sys];
@@ -211,6 +214,10 @@ function _dwCbEnd(c, d, id){
   const role = K.rack || _DW_CB_PANEL.has(it.k) ? "panel" : K.pole || _DW_CB_BOX.has(it.k) ? "box" : it.k === "net_dp" ? "outlet" : "dev";
   return {it, K, role};
 }
+// v347: a cable that ends on another floor (c.xf): "GF · RK-01" where its To was left empty in the schedules,
+// and the device there, so that the plugs, pigtails or glands of that end are counted (only one end was)
+function _dwCbTo(c, d, tg){ return c.xf && d && d.bld && typeof dwBldXfTo === "function" ? dwBldXfTo(c, d) : tg(c.to); }
+function _dwCbFar(c, d){ const q = c.xf && !c.to && typeof dwBldXfOf === "function" ? dwBldXfOf(c, d) : null; return q && q.it && q.o ? Object.assign(_dwCbEnd(c, q.o, q.it.id), {far:1}) : _dwCbEnd(c, d, c.to); }
 // The accessory key's words.
 function dwCbAccLb(k, d){
   const own = _dwCbLbOv(d, k); if(own) return own;
@@ -249,15 +256,15 @@ function dwCbAccUnit(k, d){
 // The accessories of one link, counted from its ends, then what was changed
 // by hand. rows: [{k, q, auto}]; panels are summed per rack in dwCbAccAll.
 function dwCbAcc(c, d){
-  const auto = {}, ports = [], fam = dwCbFam(c.t), T = DW_CABLES[c.t] || {};
+  const auto = {}, ports = [], farPorts = [], fam = dwCbFam(c.t), T = DW_CABLES[c.t] || {};
   const put = (k, n) => { if(n > 0) auto[k] = (auto[k] || 0) + n; };
-  const ends = [_dwCbEnd(c, d, c.from), _dwCbEnd(c, d, c.to)];
+  const ends = [_dwCbEnd(c, d, c.from), _dwCbFar(c, d)], port = (E, o) => { (E.far ? farPorts : ports).push(o); };      // the panel in a rack on another floor goes to that floor's list (dwCbAccAll)
   if(fam === "cu"){
     const cat = T.cu, s = T.sh ? "s" : "u";
     ends.forEach(E => {
       if(E.role === "none") return;
-      if(E.role === "panel"){ ports.push({id:E.it.id, f:"cu", cat, n:1}); put(`pc|${cat}|r`, 1); }
-      else if(E.role === "outlet"){ put(`ks|${cat}|${s}`, 1); ports.push({id:E.it.id, f:"fp", n:1}); put(`pc|${cat}|u`, 1); }
+      if(E.role === "panel"){ port(E, {id:E.it.id, f:"cu", cat, n:1}); put(`pc|${cat}|r`, 1); }
+      else if(E.role === "outlet"){ put(`ks|${cat}|${s}`, 1); port(E, {id:E.it.id, f:"fp", n:1}); put(`pc|${cat}|u`, 1); }
       else {
         put(`rj45|${cat}|${s}`, 1);
         if(T.out){ put("spd", 1); if(E.K.cam) put("jb", 1); }
@@ -268,13 +275,15 @@ function dwCbAcc(c, d){
     ends.forEach(E => {
       if(E.role === "none") return;
       if(F.con === "mpo"){ put(`mpoc|${F.m}`, Math.ceil(F.n / 12)); if(F.u) put(`fpc|${F.m}|LC/${F.pol}-${F.cn2}/${F.pol2}|d`, Math.ceil(F.u / 2)); return; }
+      // v347: in a splice closure the cores of two cables are spliced together: a sleeve for each pair, no pigtails, adapters or cords
+      if(E.it.k === "ftth_clo"){ put("slv", Math.ceil(F.n / 2)); return; }
       if(F.con === "drop" && E.role === "dev"){ put(`fcon|${F.cn}|${F.pol}`, F.n); return; }
       put(`pig|${F.m}|${F.cn}|${F.pol}`, F.n);
       put(`slv`, F.n);
       put(`tray`, Math.ceil(F.n / 12));
       if(F.cn === "LC") put(`adp|LC|${F.pol}|d`, Math.ceil(F.n / 2)); else put(`adp|${F.cn}|${F.pol}|s`, F.n);
       if(F.u) put(`fpc|${F.m}|${F.cn}/${F.pol}-${F.cn2}/${F.pol2}|${F.u >= 2 ? "d" : "s"}`, F.u >= 2 ? Math.ceil(F.u / 2) : F.u);
-      if(E.role === "panel"){ if(!/^(net_odf|ftth_odf)$/.test(E.it.k)) ports.push({id:E.it.id, f:"fib", cn:F.cn, n:F.n}); }
+      if(E.role === "panel"){ if(!/^(net_odf|ftth_odf)$/.test(E.it.k)) port(E, {id:E.it.id, f:"fib", cn:F.cn, n:F.n}); }
       else if(E.role === "dev") put(`ftb|${[2, 4, 8, 12, 24, 48].find(v => v >= F.n) || 48}`, 1);
     });
     if(F.clo){ put("clo", F.clo); put("slv", F.n * F.clo); }
@@ -289,17 +298,18 @@ function dwCbAcc(c, d){
   const ov = c.acc || {}, rows = [];
   Object.keys(auto).forEach(k => rows.push({k, q:ov[k] != null ? Number(ov[k]) || 0 : auto[k], auto:auto[k], set:ov[k] != null}));
   Object.keys(ov).forEach(k => { if(auto[k] == null) rows.push({k, q:Number(ov[k]) || 0, auto:0, set:true}); });
-  return {rows, ports, ends};
+  return {rows, ports, farPorts, ends};
 }
 // Patch panels and faceplates, summed for each rack, switch or outlet.
 function dwCbAccAll(d){
-  const tot = {}, per = [], P = {};
+  const tot = {}, per = [], P = {}, panel = p => { const key = p.id + "|" + p.f + "|" + (p.cat || p.cn || ""); P[key] = P[key] || Object.assign({}, p, {n:0}); P[key].n += p.n; };
   (d.cables || []).forEach(c => {
     const A = dwCbAcc(c, d);
     A.rows.forEach(r => { if(r.q > 0) tot[r.k] = (tot[r.k] || 0) + r.q; });
     per.push({c, rows:A.rows});
-    A.ports.forEach(p => { const key = p.id + "|" + p.f + "|" + (p.cat || p.cn || ""); P[key] = P[key] || Object.assign({}, p, {n:0}); P[key].n += p.n; });
+    A.ports.forEach(panel);
   });
+  if(d.bld && typeof dwBldIncoming === "function") dwBldIncoming(d).forEach(({c, from}) => dwCbAcc(c, from).farPorts.forEach(panel));      // v347: the ports of cables that come from other floors
   const hasEq = (id, t) => { const it = (d.items || []).find(x => x.id === id); return !!(it && ((it.p || {}).eq || []).some(q => q.t === t)); };
   const note = [];
   Object.keys(P).forEach(key => {
@@ -316,7 +326,7 @@ function dwCbAccAll(d){
   });
   const order = ["rj45", "ks", "fp", "pc", "pp", "spd", "jb", "pig", "adp", "fpc", "slv", "tray", "odfp", "ftb", "mpoc", "fcon", "clo", "gland", "lug", "clip", "opt", "x"];
   const keys = Object.keys(tot).filter(k => tot[k] > 0).sort((a, b) => (order.indexOf(a.split("|")[0]) - order.indexOf(b.split("|")[0])) || a.localeCompare(b));
-  return {tot, keys, per, note};
+  return {tot, keys, per, note:note.filter((n, i) => note.indexOf(n) === i)};      // v347: once for each rack, not for each category
 }
 
 // ── Checks while drawing (warnings, never a block) ──────────────────────────
@@ -339,9 +349,11 @@ function dwCbVd(c, d){
   const three = P[2] === 3, V = _dwCbN(c.v, three ? 400 : 230), pf = Math.min(1, Math.max(0.5, _dwCbN(c.pf, 0.9)));
   let W = _dwCbN(c.ld, null), src = "";
   if(W == null && typeof dwMepLoadW === "function"){
-    const it = (d.items || []).find(x => x.id === c.to) || (d.items || []).find(x => x.id === c.from);
-    const K = it && dwKind(it.k);
-    if(it && K && !K.panel){ W = dwMepLoadW(it); src = it.tag || ""; }
+    // v347: the load is the end that is not the board, whichever way the cable was drawn: from the device to its board it was
+    // not worked out at all. A device fed from a rack is the load, not the whole rack (a socket or an isolator feeds the rack)
+    const E2 = [c.to, c.from].map(id => (d.items || []).find(x => x.id === id)).filter(x => { const K = x && dwKind(x.k); return K && !K.panel; });
+    const it = E2.length === 2 && dwKind(E2[0].k).rack && !dwKind(E2[1].k).rack && dwKind(E2[1].k).sys !== "pwr" ? E2[1] : E2.length === 2 && dwKind(E2[1].k).rack && dwKind(E2[0].k).sys === "pwr" ? E2[1] : E2[0];
+    if(it){ W = typeof _dwmLoadOf === "function" ? _dwmLoadOf(it, dwKind(it.k).rack ? _dwmPoe(d) : null) : dwMepLoadW(it); src = it.tag || ""; }
   }
   if(!(W > 0)) return {ok:true, none:true, V};
   const I = three ? W / (Math.sqrt(3) * V * pf) : W / (V * pf), rho = 0.0225, len = L.plan + L.vert;
@@ -450,19 +462,20 @@ function dwCbCoreRows(d){
   const rows = [], w = [0.08, 0.05, 0.08, 0.08, 0.14, 0.07, 0.14, 0.07, 0.12, 0.17];
   fib.forEach(c => {
     const F = dwCbFib(c, d), A = port(c.from), B = port(c.to), per = F.n > 12 ? 12 : F.n, tubes = Math.ceil(F.n / per);
-    rows.push({sec:`${c.tag || "—"} · ${dwCbLabel(c)} · ${F.cn}/${F.pol}${F.con === "mpo" ? "" : " pigtails"} · ${tg(c.from)} → ${tg(c.to)}`});
+    rows.push({sec:`${c.tag || "—"} · ${dwCbLabel(c)} · ${F.cn}/${F.pol}${F.con === "mpo" ? "" : " pigtails"} · ${tg(c.from)} → ${_dwCbTo(c, d, tg)}`});
     rows.push({hd:["CABLE", "CORE", "TUBE", "FIBRE", "FROM", "PORT", "TO", "PORT", "USE", "SERVICE"]});
     for(let i = 0; i < F.u; i++){
       const tube = Math.floor(i / per);
-      rows.push([c.tag || "", i + 1, tubes > 1 ? DW_CB_COL[tube % 12] : "—", DW_CB_COL[i % 12], tg(c.from), c.from ? A(1) : "", tg(c.to), c.to ? B(1) : "", "In use", i === 0 ? (c.svc || "") : ""]);
+      rows.push([c.tag || "", i + 1, tubes > 1 ? DW_CB_COL[tube % 12] : "—", DW_CB_COL[i % 12], tg(c.from), c.from ? A(1) : "", _dwCbTo(c, d, tg), c.to ? B(1) : "", "In use", i === 0 ? (c.svc || "") : ""]);
     }
     for(let t = 0; t < tubes; t++){
       const a = Math.max(F.u, t * per), b = Math.min(F.n, (t + 1) * per);
       if(b <= a) continue;
       const n = b - a;
-      rows.push([c.tag || "", `${a + 1}–${b}`, tubes > 1 ? DW_CB_COL[t % 12] : "—", n === 12 ? "All 12" : `${DW_CB_COL[a % 12]}–${DW_CB_COL[(b - 1) % 12]}`, tg(c.from), c.from ? A(n) : "", tg(c.to), c.to ? B(n) : "", "Spare", ""]);
+      rows.push([c.tag || "", `${a + 1}–${b}`, tubes > 1 ? DW_CB_COL[t % 12] : "—", n === 12 ? "All 12" : `${DW_CB_COL[a % 12]}–${DW_CB_COL[(b - 1) % 12]}`, tg(c.from), c.from ? A(n) : "", _dwCbTo(c, d, tg), c.to ? B(n) : "", "Spare", ""]);
     }
   });
+  rows.forEach(r => { const m = Array.isArray(r) && /^(\d+)–\1$/.exec(r[1]); if(m){ r[1] = m[1]; r[3] = String(r[3]).split("–")[0]; } });      // v347: one spare core read 24–24, Aqua–Aqua
   return {w, rows};
 }
 
@@ -473,7 +486,7 @@ function dwCbSchedRows(d){
   const sorted = (d.cables || []).slice().sort((a, b) => String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
   sorted.forEach(c => {
     const L = dwCableLen(c, d), W = dwCbChecks(c, d), A = det ? dwCbAcc(c, d).rows.filter(r => r.q > 0) : [];
-    rows.push([c.tag || "", dwCbLabel(c), c.m || _dwCbModel(d, dwCbBoqKey(c)), tg(c.from), tg(c.to), L.ok ? dwCeilM(L.total) : "",
+    rows.push([c.tag || "", dwCbLabel(c), c.m || _dwCbModel(d, dwCbBoqKey(c)), tg(c.from), _dwCbTo(c, d, tg), L.ok ? dwCeilM(L.total) : "",
       A.map(r => `${dwCbAccLb(r.k, d)} ×${r.q}`).join("; "), W.length ? "⚠ " + W.map(x => x.t).join(" ") : "OK"]);
   });
   const S = dwCbAccAll(d);
@@ -488,7 +501,7 @@ function dwCbSchedRows(d){
 function dwCbCheckRows(d){
   const all = dwCbAllChecks(d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag || "" : ""; };
   const rows = all.length ? [{hd:["CABLE", "TYPE", "FROM → TO", "WARNING", "STANDARD"]}] : [];
-  all.forEach(x => rows.push([x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? `${tg(x.c.from)} → ${tg(x.c.to)}` : "", x.w.t, x.w.std || ""]));
+  all.forEach(x => rows.push([x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? `${tg(x.c.from)} → ${_dwCbTo(x.c, d, tg)}` : "", x.w.t, x.w.std || ""]));
   return {w:[0.08, 0.2, 0.12, 0.44, 0.16], rows};
 }
 function dwCbPonRows(d){
@@ -555,20 +568,20 @@ function dwCbSheets(d, sheet){
   sheet("Accessories", "Cabling accessories (counted from each link's ends)", ["Item", "Description", "Model", "Unit", "Qty"],
     S.keys.map((k, i) => [i + 1, dwCbAccLb(k, d), _dwCbModel(d, k), dwCbAccUnit(k, d), S.tot[k]]).concat(S.note.map(n => ["", n, "", "", ""])));
   if(d.cbDet) sheet("Accessories per link", "Accessories of each link (changed by hand where marked)", ["Cable", "Type", "From", "To", "Item", "Qty", "Counted", "Changed by hand"],
-    [].concat(...S.per.map(x => x.rows.filter(r => r.q > 0 || r.set).map(r => [x.c.tag || "", dwCbLabel(x.c), tg(x.c.from), tg(x.c.to), dwCbAccLb(r.k, d), r.q, r.auto || "", r.set ? "Yes" : ""]))));
+    [].concat(...S.per.map(x => x.rows.filter(r => r.q > 0 || r.set).map(r => [x.c.tag || "", dwCbLabel(x.c), tg(x.c.from), _dwCbTo(x.c, d, tg), dwCbAccLb(r.k, d), r.q, r.auto || "", r.set ? "Yes" : ""]))));
   const fib = (d.cables || []).filter(c => dwCbFam(c.t) === "fib");
   sheet("Fibre links", "Fibre links: cores, connectors and loss", ["Cable", "Type", "Cores", "In use", "Connector", "Equipment side", "From", "To", "Length (m)", "Loss (dB)", "Budget (dB)", "Application", "Joints", "Service"],
-    fib.map(c => { const X = dwCbLoss(c, d), F = X.F; return [c.tag || "", DW_CABLES[c.t].lb, F.n, F.u, `${F.cn}/${F.pol}`, `${F.cn2}/${F.pol2}`, tg(c.from), tg(c.to), X.ok ? Math.ceil(X.m) : "", X.ok ? dwRound(X.db, 2) : "", X.max != null ? X.max : "", DW_CB_APP[F.app].lb, F.clo || "", c.svc || ""]; }));
+    fib.map(c => { const X = dwCbLoss(c, d), F = X.F; return [c.tag || "", DW_CABLES[c.t].lb, F.n, F.u, `${F.cn}/${F.pol}`, `${F.cn2}/${F.pol2}`, tg(c.from), _dwCbTo(c, d, tg), X.ok ? Math.ceil(X.m) : "", X.ok ? dwRound(X.db, 2) : "", X.max != null ? X.max : "", DW_CB_APP[F.app].lb, F.clo || "", c.svc || ""]; }));
   const R = dwCbCoreRows(d).rows.filter(r => Array.isArray(r));
   sheet("Fibre cores", "Fibre cores, splicing and patching (TIA-598 colours)", ["Cable", "Core", "Tube", "Fibre", "From", "Port", "To", "Port", "Use", "Service"], R);
   const pw = (d.cables || []).filter(c => DW_CB_PWR[c.t]);
   sheet("Voltage drop", "Voltage drop (IEC 60364-5-52, copper at 70 °C, reactance 0.08 mΩ/m)", ["Cable", "Type", "From", "To", "Length (m)", "Load (W)", "Voltage", "Current (A)", "Drop (V)", "Drop %", "Limit %"],
-    pw.map(c => { const V = dwCbVd(c, d); return V && V.ok && !V.none ? [c.tag || "", DW_CABLES[c.t].lb, tg(c.from), tg(c.to), dwRound(V.len, 1), Math.round(V.W), V.V, dwRound(V.I, 2), dwRound(V.dv, 2), dwRound(V.pct, 2), V.lim] : null; }).filter(Boolean));
+    pw.map(c => { const V = dwCbVd(c, d); return V && V.ok && !V.none ? [c.tag || "", DW_CABLES[c.t].lb, tg(c.from), _dwCbTo(c, d, tg), dwRound(V.len, 1), Math.round(V.W), V.V, dwRound(V.I, 2), dwRound(V.dv, 2), dwRound(V.pct, 2), V.lim] : null; }).filter(Boolean));
   const P = dwCbPon(d);
   sheet("PON budget", "PON loss budget, OLT to ONT", ["OLT", "ONT", "Path", "Cables", "km", "Fibre dB", "Connector pairs", "Splices", "Split", "Splitter dB", "Total dB", "Margin dB", "Class", "Min dB", "Max dB", "Check"],
     P.rows.map(r => [r.olt, r.ont, r.path, r.cabs, dwRound(r.km, 3), dwRound(r.fdb, 2), r.pairs, r.spl, "1:" + r.split, dwRound(r.sdb, 1), dwRound(r.tot, 2), r.mg, r.cls, r.min, r.max, r.warn.join("; ") || "OK"]));
   const W = dwCbAllChecks(d);
-  sheet("Cable checks", "Cable checks (warnings only)", ["Cable", "Type", "From", "To", "Warning", "Standard"], W.map(x => [x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? tg(x.c.from) : "", x.c ? tg(x.c.to) : "", x.w.t, x.w.std || ""]));
+  sheet("Cable checks", "Cable checks (warnings only)", ["Cable", "Type", "From", "To", "Warning", "Standard"], W.map(x => [x.c ? x.c.tag || "" : x.lb || "PON", x.c ? dwCbLabel(x.c) : "", x.c ? tg(x.c.from) : "", x.c ? _dwCbTo(x.c, d, tg) : "", x.w.t, x.w.std || ""]));
   if(typeof dwGsSheets === "function") dwGsSheets(d, sheet);
 }
 
@@ -612,7 +625,7 @@ function dwCbBoq(d, add){
 function dwCbHintSel(){
   const E = _dwE, d = E.d;
   if(!E.cbSys || !DW_SYS[E.cbSys]) E.cbSys = E.palSys && dwCbTypesFor(E.palSys, d).length ? E.palSys : "net";
-  let L = E.cbAll ? Object.keys(DW_CABLES) : dwCbTypesFor(E.cbSys, d);
+  let L = E.cbAll ? _dwCbAllTypes(d) : dwCbTypesFor(E.cbSys, d);
   if(!E.cableType || !DW_CABLES[E.cableType]) E.cableType = _dwCbDefFor(E.cbSys, d);
   if(L.indexOf(E.cableType) < 0) L = [E.cableType].concat(L);
   const sys = DW_SYS_ORDER.filter(s => dwCbTypesFor(s, d).length);
@@ -652,7 +665,7 @@ function dwCbOnNew(c, d){
 // Cable type list in the properties.
 function dwCbTypeSel(c){
   const E = _dwE, d = E.d, sys = dwCbSysOf(c, d);
-  let L = E.cbAllP ? Object.keys(DW_CABLES) : dwCbTypesFor(sys, d);
+  let L = E.cbAllP ? _dwCbAllTypes(d) : dwCbTypesFor(sys, d);
   if(L.indexOf(c.t) < 0) L = [c.t].concat(L);
   if(!E.canEdit) return `<select disabled><option>${_dwEsc((DW_CABLES[c.t] || DW_CABLES.cat6).lb)}</option></select>`;
   return `<select onchange="if(this.value==='_all'){_dwE.cbAllP=true;dwEdPanel();}else dwSetP('t',this.value,0,1)">${L.filter(k => DW_CABLES[k]).map(k => `<option value="${_dwEsc(k)}" ${k === c.t ? "selected" : ""}>${_dwEsc(DW_CABLES[k].lb)}</option>`).join("")}${E.cbAllP ? "" : `<option value="_all">All cables…</option>`}</select>`;
@@ -737,6 +750,17 @@ function dwCbOnSet(f, obj, val){
   if(obj && obj.p && (f === "p.sw" || f === "p.port")) delete obj.p.swa;
   if(obj && obj.acc && /^acc\./.test(f) && !Object.keys(obj.acc).length) delete obj.acc;
   if(obj && obj.pts && f === "fu" && obj.fu != null && obj.fu < 0) delete obj.fu;
+  // v347: a circuit typed in small letters is the same circuit ("l1" and "L1" were two); a board fed from one here is not
+  // fed from another floor too (the warning stayed and its field was gone)
+  if(obj && obj.p && /^p\.(cct2?|fcct)$/.test(f)){ const k = f.slice(2); if(typeof obj.p[k] === "string") obj.p[k] = obj.p[k].toUpperCase(); }
+  if(obj && obj.p && f === "p.fed" && val) delete obj.p.fedTag;
+  if(obj && obj.p && f === "p.nvr" && /^Q:[^:]+:#/.test(val || "") && _dwE && typeof _dwrkIds === "function") _dwrkIds(_dwE.d, String(val).split(":")[1]);      // a recorder of a rack from before v307: by its id, not its place
+  // and a run made another kind of containment takes a size of that kind (a 150 mm tray became a conduit of 150 mm)
+  if(obj && obj.pts && f === "t" && typeof DW_TRAY !== "undefined" && DW_TRAY[obj.t]){
+    const T = DW_TRAY[obj.t], cd = obj.t === "conduit";
+    if(!(cd ? T.D : T.W).includes(Number(obj.w) || 0)) obj.w = T.dw;
+    if(cd) delete obj.h; else if(!T.H.includes(Number(obj.h) || 0)) obj.h = T.dh;
+  }
   if(typeof dwGsOnSet === "function") dwGsOnSet(f, obj, val);
 }
 function dwCbOnItemDelete(d, id){ if(typeof dwGsOnItemDelete === "function") dwGsOnItemDelete(d, id); }
@@ -811,7 +835,8 @@ window.dwCbCatDel = function(kind, id){
   const E = _dwE; if(!E || !E.canEdit) return;
   const d = E.d;
   dwEdBegin();
-  if(kind === "x"){ d.catX = (d.catX || []).filter(q => q.id !== id); if(!d.catX.length) delete d.catX; if(d.cat) delete d.cat["x|" + id]; }
+  if(kind === "x"){ d.catX = (d.catX || []).filter(q => q.id !== id); if(!d.catX.length) delete d.catX; if(d.cat) delete d.cat["x|" + id];
+    (d.cables || []).forEach(c => { if(c.acc && c.acc["x|" + id] != null){ delete c.acc["x|" + id]; if(!Object.keys(c.acc).length) delete c.acc; } }); }      // v347: "My item (removed)" stayed in the bill of quantities
   else {
     const used = (d.cables || []).some(c => c.t === "x_" + id);
     if(used){ E.undo.pop(); toast("A cable on the drawing uses this type — change that cable first"); return dwCbCatOpen(); }

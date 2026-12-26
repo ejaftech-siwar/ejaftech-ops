@@ -399,7 +399,7 @@ function _bdOpenRecord(c){
 
 // ── Drag and drop (desktop pointers only) ────────────────────────────────
 window.bdDrag = function(ev, i){
-  window._bdDragI = i;
+  window._bdDragC = (window._bdIdx || [])[i];   // v347: the card itself: a redraw during the drag gives its number to another card
   try{ ev.dataTransfer.setData("text/plain", String(i)); ev.dataTransfer.effectAllowed = "move"; }catch(e){}
 };
 window.bdOver = function(ev){
@@ -413,8 +413,8 @@ window.bdLeave = function(ev){
 window.bdDrop = async function(ev, j){
   ev.preventDefault();
   ev.currentTarget.classList.remove("bd-over");
-  const c = (window._bdIdx || [])[window._bdDragI];
-  window._bdDragI = null;
+  const c = window._bdDragC;
+  window._bdDragC = null;
   const col = (window._bdColIdx || [])[j];
   if(!c || !col || col.key === c.col) return;
   await bdMove(c, col.key);

@@ -184,7 +184,8 @@ function phClose(){
   if(V.back && V.back.focus) try{ V.back.focus(); }catch(e){}
 }
 function phOpen(imgs, i, o){
-  const list = (imgs || []).map(x => typeof x === "string" ? {data:x} : x).filter(x => phSrc(x) || (x && x.get));     // v343: or one that is fetched when it is opened
+  const all = (imgs || []).map(x => typeof x === "string" ? {data:x} : x), list = all.filter(x => phSrc(x) || (x && x.get));     // v343: or one that is fetched when it is opened
+  i = Math.max(0, list.indexOf(all[Number(i) || 0]));               // v347: the photo that was tapped, also when an unreadable one before it is left out
   if(!list.length) return toast("This photo could not be read");
   phClose();
   const el = document.createElement("div");
@@ -477,8 +478,10 @@ function _plGather(H){
   const draws = !dwOK ? [] : (state.drawings || []).map(d => ({d, k:rank(d)})).filter(x => x.k).sort((a, b) => b.k - a.k || String(a.d.sheetNo || "").localeCompare(String(b.d.sheetNo || ""), undefined, {numeric:true})).map(x => x.d);
   const devs = (state.devices || []).filter(d => same(d.project, H.project) && same(d.site, H.site) && (!d.area || same(d.area, H.area)));
   const bad = devs.filter(d => /faulty|repair|inactive/i.test(String(d.status || "")));
+  // v347: this very site. "Room 1" also took the requests of "Room 10", and those of a site of the same name in another area.
+  const atSite = t => same(t, H.site) || String(t || "").split(/[,\u203a]/).some(x => same(x, H.site));
   const role = getUserRole(), seeReq = role !== "employee" && role !== "it";
-  const reqs = !seeReq ? [] : (state.clientRequests || []).filter(r => same(r.project, H.project) && (same(r.site, H.site) || (r.site || "").includes(H.site)) && !(typeof REQ_FINAL_RE !== "undefined" && REQ_FINAL_RE.test(String(r.status || ""))));
+  const reqs = !seeReq ? [] : (state.clientRequests || []).filter(r => same(r.project, H.project) && atSite(r.site) && (!r.area || same(r.area, H.area)) && !(typeof REQ_FINAL_RE !== "undefined" && REQ_FINAL_RE.test(String(r.status || ""))));
   let pm = [];
   try{ pm = (state.pmSchedules || []).filter(s => s.active !== false && same(s.project, H.project) && _pmScopeMatch(s, {project:s.project, area:H.area, site:H.site, deviceSerial:s.deviceSerial}))
     .map(s => ({s, n:pmDaysLeft(s)})).filter(x => x.n <= 14).sort((a, b) => a.n - b.n); }catch(e){}
@@ -505,7 +508,7 @@ function placeCardHTML(){
   const dws = G.draws.slice(0, 3).map(d => row("\u{1F4D0}", dwTitleOf(d), [d.sheetNo, d.lvl ? "Level " + d.lvl : "", d.rev ? "Rev " + d.rev : ""].filter(Boolean).join(" \u00B7 "), `dwOpen(${jsArg(d.id)})`)).join("")
     + (G.draws.length > 3 ? row("\u22EF", `All ${G.draws.length} drawings`, "", "plDrawings()") : "");
   const devs = G.devs.length ? row("\u{1F4DF}", `${G.devs.length} device${G.devs.length === 1 ? "" : "s"} here`, G.bad.length ? `${G.bad.length} not working: ${G.bad.slice(0, 3).map(d => d.deviceName || d.serialNumber || "device").join(", ")}` : "none marked faulty", "plDevices()", G.bad.length ? "var(--danger)" : "") : "";
-  const nPh = typeof galCount === "function" ? galCount(H.project, H.site) : 0;     // v343
+  const nPh = typeof galCount === "function" ? galCount(H.project, H.site, _plTwinArea(H)) : 0;     // v343
   const pics = nPh ? row("\u{1F4F7}", `${nPh} photo${nPh === 1 ? "" : "s"} of this site`, nPh > 1 ? "by date, before and after" : "", "plPhotos()") : "";
   const any = jobs || reqs || pm || dws || devs || pics;
   return `<div class="card pl-card"${I ? ` style="--pc:${I.color}"` : ""}>
@@ -526,7 +529,13 @@ function plJob(i){
   dailyStartFrom({entryId:last.id, threadId:String(w.key).indexOf("sig:") === 0 ? "" : w.key});
 }
 function plDrawings(){ const H = _pl.here; if(!H) return; window._dwF = Object.assign({q:"", project:"", sys:"", st:""}, window._dwF || {}, {project:H.project, q:"", sys:"", st:""}); switchTab("Drawings"); }
-function plPhotos(){ const H = _pl.here; if(H) galOpen({project:H.project, site:H.site}); }
+// v347: the area of this site when another area of the project has a site of the
+// same name ("Server Room" in each tower), else "": the photos of both were one.
+function _plTwinArea(H){
+  const n = v => String(v || "").trim(), p = (state.projects || []).find(x => n(x.name) === n(H.project));
+  return p && getProjectAreas(p).some(a => n(a.name) !== n(H.area) && (a.sites || []).some(s => n(s.name) === n(H.site))) ? H.area : "";
+}
+function plPhotos(){ const H = _pl.here; if(H) galOpen({project:H.project, area:_plTwinArea(H), site:H.site}); }
 function plDevices(){
   const H = _pl.here; if(!H) return;
   if(_plCan("Assets")){ window.assetFilterProject = H.project; window.assetSearch = H.site; return switchTab("Assets"); }

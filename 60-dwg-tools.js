@@ -57,7 +57,7 @@ function _dwSetCover(P, list, R, total, setNo){
   P.text(dwFitText(proj, W - 2 * M - 28, 10, true), M + 14, H / 2 + 6, {size:10, bold:true, color:DW_INK});
   const client = [...new Set(list.map(d => d.client).filter(Boolean))].join(", ");
   const rows = [["Set No.", setNo], ["Date", dwToday()], ["Client", client || "—"], ["Drawings", String(list.length)], ["Pages", String(total)],
-    ["Issued for", R.purpose || "—"], ["To", R.to || "—"], ["Issued by", dwMe() || "—"]];
+    ["Issued for", R.purpose || "—"], ["To", R.to || "—"], ["Issued by", dwMe() || "—"]].filter(r => r[1] !== "—");      // v347: nothing empty on the cover (Client, Issued for, To)
   rows.forEach((r, i) => {
     const x = M + 14 + (i % 2) * 190, y = H / 2 - 14 - Math.floor(i / 2) * 11;
     P.text(r[0], x, y, {size:3.6, color:DW_MUTE}); P.text(dwFitText(r[1], 140, 4.4, true), x + 34, y, {size:4.4, bold:true, color:DW_INK});
@@ -101,12 +101,13 @@ window.dwSetPdf = async function(){
     const P = new DwPdf();
     _dwSetCover(P, list, R, total, setNo); _dwSetStamp(P, 420, `${setNo} · set page 1 / ${total}`);
     _dwSetIndex(P, plan, R, setNo, total);
+    const noBg = [];                               // v347: a plan that could not be loaded left its sheet without the building, and the set said ✓
     for(let i = 0; i < plan.length; i++){
       const p = plan[i], d = p.d, X = _dwSetX(d, R);
       dwBusyMsg(`${i + 1} / ${plan.length} · ${d.sheetNo || dwTitleOf(d)}`);
       await new Promise(r => setTimeout(r, 0));
       let bg = null;
-      if(X.bg && d.bg && d.bg.fid && typeof dwBgLoad === "function"){ try{ bg = await dwBgLoad(d); }catch(e){ bg = null; } }
+      if(X.bg && d.bg && d.bg.fid && typeof dwBgLoad === "function"){ try{ bg = await dwBgLoad(d); }catch(e){ bg = null; } if(!bg) noBg.push(d.sheetNo || dwTitleOf(d)); }
       const opt = {paper:X.paper, scale:0, bg:X.bg, cov:true, cab:true, lbl:true, status:false, view:{}, arch:true};
       p.pages.forEach((pg, k) => {
         const sheet = `${k + 1} / ${p.pages.length}`;
@@ -117,6 +118,7 @@ window.dwSetPdf = async function(){
       });
     }
     dwBusyMsg("Writing the PDF…");
+    if(noBg.length && !await uiConfirm(`The building plan could not be loaded for ${noBg.length === 1 ? "this drawing" : `these ${noBg.length} drawings`}: ${noBg.join(", ")}.\n\n${isOffline() ? "It is not on this device yet: connect once and try again." : "Open the drawing to see why."} Make the set without ${noBg.length === 1 ? "it" : "them"}?`, {okText:"Make it without", danger:false})) return dwRegOpen();
     const data = await P.end({title:"Drawing set " + setNo, author:dwMe(), subject:R.project || ""});
     dwDownload(data, ("Drawing set " + setNo + (R.project ? " " + R.project : "")).replace(/[\\/:*?"<>|]+/g, "-").trim() + ".pdf", "application/pdf");
     dwRegOpen();
@@ -310,7 +312,7 @@ window.mrPaintList = function(){
   // was opened the box held none), and a project no longer there is let go
   const projects = [...new Set(mrList().map(r => r.project).filter(Boolean))].sort(), sel = document.getElementById("mrFProj");
   if(F.project && mrList().length && !projects.includes(F.project)) F.project = "";
-  const opts = `<option value="">All projects</option>` + projects.map(p => `<option ${p === F.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("");
+  const opts = `<option value="">All projects</option>` + projects.map(p => `<option value="${_dwEsc(p)}" ${p === F.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("");      // v347: the exact name (two spaces in it chose nothing)
   if(sel && sel._o !== opts){ sel.innerHTML = opts; sel._o = opts; }
   const L = mrList().filter(r => !F.project || r.project === F.project)
     .filter(r => F.st === "all" ? true : F.st === "open" ? MR_OPEN.includes(r.status) : F.st === "mine" ? r.byUid === me : r.status === F.st)
@@ -351,6 +353,15 @@ window.mrDetail = function(id, quiet){
   </div>
   <div class="dw-ft dw-ft-wrap"><button class="btn btn-secondary" onclick="mrOpen()">‹ All requests</button><button class="btn btn-secondary" onclick="mrPdf(${jsArg(r.id)})">⬇ PDF</button>${acts.join("")}</div>`, {wide:true});
 };
+// v347: a question (why, which PO) may stay open while someone else goes on with the request: the request was
+// then written back as it was before the question, and what had arrived meanwhile was gone. It is read again
+// here, and a step it has passed is not taken.
+function _mrStill(r, from){
+  const now = mrGet(r.id);
+  if(!now){ toast("This request is no longer there"); return null; }
+  if(now.status !== r.status && !from.includes(now.status)){ toast(`${now.no}: it is ${((MR_ST[now.status] || {}).lb || now.status).toLowerCase()} by now, so nothing was changed`, 6000); mrDetail(now.id); return null; }
+  return now;
+}
 async function _mrSave(r, act, note, extra){
   const now = new Date().toISOString(), next = Object.assign({}, r, extra || {}, {updatedAt:now});
   next.hist = (r.hist || []).concat([{at:now, by:mrMe(), act, note:note || ""}]);
@@ -360,7 +371,12 @@ async function _mrSave(r, act, note, extra){
   return next;
 }
 window.mrAct = async function(act){
-  const r = mrGet(window._mrOpenId); if(!r) return;
+  if(window._mrActing) return;                    // v347: a second tap on a weak signal wrote the step, and told people, twice
+  window._mrActing = true;
+  try{ await _mrActRun(act); }finally{ window._mrActing = false; }
+};
+async function _mrActRun(act){
+  let r = mrGet(window._mrOpenId); if(!r) return;
   const ap = mrCanApprove(), mine = r.byUid && r.byUid === mrUid();
   let next = null;
   if(act === "approved"){
@@ -375,6 +391,7 @@ window.mrAct = async function(act){
     const why = await uiPrompt(act === "rejected" ? "Why is it rejected?" : "Why is it cancelled? (optional)", "", {title:r.no});
     if(why === null) return;
     if(act === "rejected" && !String(why).trim()) return toast("Write the reason for the requester");
+    r = _mrStill(r, act === "rejected" ? [] : ap ? MR_OPEN : []); if(!r) return;
     next = await _mrSave(r, act, String(why || "").trim(), {status:act});
     if(next) _mrNotify(act === "rejected" || !mine ? [r.byUid] : mrApproverUids(), `📦 ${r.no} ${act}`, `${mrMe()}: ${String(why || "").trim() || act}`, r.id);
   } else if(act === "ordered"){
@@ -385,6 +402,7 @@ window.mrAct = async function(act){
     eta = _digitsAscii(eta);                     // v342: a date in Arabic digits counts too
     const etaOk = /^\d{4}-\d{2}-\d{2}$/.test(String(eta).trim()) ? String(eta).trim() : "";
     if(String(eta).trim() && !etaOk) toast("The date was not YYYY-MM-DD, so it was left out");
+    r = _mrStill(r, []); if(!r) return;
     next = await _mrSave(r, "ordered", [po, sup].filter(Boolean).join(" · "), {status:"ordered", po:String(po).trim(), sup:String(sup).trim(), eta:etaOk});
     if(next) _mrNotify([r.byUid], `📦 ${r.no} ordered`, `Ordered${sup ? " from " + sup : ""}${etaOk ? ", expected " + etaOk : ""}`, r.id);
   } else if(act === "receive"){
@@ -399,13 +417,18 @@ window.mrAct = async function(act){
       return Object.assign({}, l, {rec});
     });
     if(!any) return toast("Type the quantity received now on at least one line");
-    if(over && !await uiConfirm("More than approved on a line. Save it anyway?")) return;
+    if(over){
+      if(!await uiConfirm("More than approved on a line. Save it anyway?")) return;
+      const t = _mrStill(r, []); if(!t) return;
+      if(JSON.stringify(t.lines) !== JSON.stringify(r.lines)){ toast("Someone else recorded what arrived meanwhile. Check the quantities and save again", 6000); return mrDetail(t.id); }
+      r = t;
+    }
     const all = lines.every(l => (Number(l.rec) || 0) >= (Number(l.appr != null ? l.appr : l.qty) || 0));
     next = await _mrSave(r, all ? "received" : "partial", "", {status:all ? "received" : "partial", lines, recAt:new Date().toISOString()});
     if(next) _mrNotify(mine ? mrApproverUids() : [r.byUid], `📦 ${r.no} ${all ? "received" : "partly received"}`, `${mrMe()} recorded what arrived`, r.id);
   }
   if(next){ saveToast(`${r.no}: ${(MR_ST[next.status] || {}).lb || "saved"} ✓`); mrDetail(r.id); }
-};
+}
 // ── The request as a PDF (A4, with signature boxes) ─────────────────────────
 window.mrPdf = async function(id){
   const r = mrGet(id); if(!r) return;
@@ -422,8 +445,8 @@ window.mrPdf = async function(id){
       P.text(r.no || "", W - M, y - 12, {size:3.4, bold:true, al:"r"});
       y -= 18; P.style({stroke:DW_NAVY, lw:0.5}); P.path([[M, y, W - M, y]], false); y -= 6;
       if(page === 1){
-        const kv = [["Project", r.project], ["Drawing", r.drawing], ["Requested by", r.by], ["Date", fmtDate(_mrDay(r.createdAt))], ["Request to", MR_SRC[r.src] || ""], ["Needed by", r.need || "—"],
-          ["Status", (MR_ST[r.status] || {}).lb || ""], ["Priority", r.pri === "urgent" ? "Urgent" : "Normal"], ["PO / order", r.po || "—"], ["Supplier", r.sup || "—"]];
+        const kv = [["Project", r.project], ["Drawing", r.drawing], ["Requested by", r.by], ["Date", fmtDate(_mrDay(r.createdAt))], ["Request to", MR_SRC[r.src] || ""], ["Needed by", r.need ? fmtDate(r.need) : ""],
+          ["Status", (MR_ST[r.status] || {}).lb || ""], ["Priority", r.pri === "urgent" ? "Urgent" : "Normal"], ["PO / order", r.po], ["Supplier", r.sup]].filter(m => String(m[1] || "").trim());      // v347: nothing empty prints; the date as elsewhere
         for(let i = 0; i < kv.length; i += 2){
           [kv[i], kv[i + 1]].forEach((m, j) => { if(!m) return; const x = M + j * (W - 2 * M) / 2; P.text(m[0], x, y, {size:2.4, color:DW_MUTE}); P.text(dwFitText(String(m[1] || "—"), (W - 2 * M) / 2 - 28, 3, true), x + 26, y, {size:3, bold:true}); });
           y -= 6;
@@ -503,7 +526,7 @@ window.sitesMapOpen = function(project){
   const S = mapSites(M.project);
   dwSheet(`${dwSheetHead("🗺 Sites map", `${S.length} site${S.length === 1 ? "" : "s"} with GPS${M.project ? " · " + M.project : ""}`)}
   <div class="dw-body">
-    <div class="dw-2"><div><label class="dw-lbl">Project</label><select onchange="window._map.project=this.value;window._map.fit=true;sitesMapOpen()"><option value="">All projects</option>${projects.map(p => `<option ${p === M.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("")}</select></div>
+    <div class="dw-2"><div><label class="dw-lbl">Project</label><select onchange="window._map.project=this.value;window._map.fit=true;sitesMapOpen()"><option value="">All projects</option>${projects.map(p => `<option value="${_dwEsc(p)}" ${p === M.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("")}</select></div>
       <div><label class="dw-lbl">Map under the sites</label><select onchange="window._map.tiles=this.value==='osm';mapPaint()"><option value="osm" ${M.tiles ? "selected" : ""}>OpenStreetMap (needs a connection)</option><option value="none" ${M.tiles ? "" : "selected"}>None — grid only (offline)</option></select></div></div>
     ${S.length ? `<div class="map-w" id="mapW"><div class="map-in" id="mapIn"></div>
       <div class="map-zm"><button type="button" onclick="mapZoom(1)" aria-label="Zoom in">+</button><button type="button" onclick="mapZoom(-1)" aria-label="Zoom out">−</button><button type="button" onclick="mapFit()" aria-label="Show all sites">⤢</button></div>

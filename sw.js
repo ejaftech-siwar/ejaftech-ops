@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v345';
+const CACHE = 'ejaftech-v347';
+// v347: the whole of v346 read again and its faults corrected (an e-mail without a signal, the update, lost work)
 // v345: plans from their length and width, buildings of several floors (68 to 71, load with the drawing editor), swipe that follows the finger
 // v344: reports, QHSE documents and labels open inside the app; report.html for one on its own page; quicker look-ups in the cache
 // v343: areas and sites renamed with their records; What's new, site photos, last opened, own bottom bar and Dashboard order
@@ -117,11 +118,11 @@ const SHELL = [
 //  · The files that did arrive stay, so the next try only asks for the rest.
 //  · Offline start is unchanged: an installed version is complete in its cache.
 const FILES = /*files*/{
-  "index.html":["eeb0efd7318dcba95980a20997aab49c",5164],
+  "index.html":["17b9325ebba376794daaf86eb9f0701e",5627],
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
-  "theme.css":["04137d4a07a1130ec7cda0ec1246da20",11638],
-  "app.css":["e94aef68ec5b60ba66f4a44ea1b86d75",256402],
+  "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
+  "app.css":["11a6a51a3702391e7497e73a303df402",271227],
   "firebase-init.js":["0b58d0c857ef26b224994da120cc5d75",7938],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -129,77 +130,77 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["37abdc190c6f229688fe923e42d27832",335490],
-  "min/02-report-engine.js":["b7f4af91916891ebc8264eee6ff3edf8",121149],
-  "min/03-dashboard-logs.js":["7a99087c0fa34250350588ce43094cb6",222924],
-  "min/04-reports.js":["86e07769a2a9d292e97979ddae10d8e5",62408],
-  "min/05-assets.js":["2736b3185534d792561cbac9cc114e69",118131],
-  "min/06-database.js":["3ea305042d84eb2e7da516ed24ce65e9",67271],
-  "min/07-instructions.js":["b710b17d73578302817a181aa21eae8e",59715],
-  "min/08-clients.js":["4a019211a90ee9100d42d953954f805f",40106],
-  "min/09-tasks-requests.js":["7c52bd536b33198b0d8e89c7919541bf",64116],
-  "min/10-integrations.js":["44c5a038d4587d901cac1639808d5613",59396],
-  "min/11-settings.js":["705d3feb92879f2d8418632fe9fe6bab",70894],
-  "min/12-exports.js":["3b75c53b9a37b3d1955536068b15164f",181127],
-  "min/13-fieldops.js":["cdcb77733304f3b7d88da58ef330c95a",51259],
-  "min/14-finance.js":["388b40b88f7bee173f7b402d0fb5af19",105482],
-  "min/15-invoicing.js":["53a081e1724d394da9e92e0b82db2365",38838],
-  "min/16-advances.js":["7d7a58852349329482e338d039987f45",92306],
-  "min/17-risks.js":["ff49dcec5e78d167cb71813e0b0fb71c",21176],
-  "min/18-performance.js":["6f00f25e2725943ab09da3433c7e28b1",13754],
-  "min/19-vehicles.js":["065122e07eb9f3dbeb1630b176f25f1b",40945],
-  "min/20-refguide.js":["620b039af180530baf735ab2ecb0d82a",47736],
-  "min/21-rte.js":["db1a3c9003f41e60c2a55b40fb3bae2a",58947],
-  "min/22-pmx.js":["2a17a6fb4c3a2e8cc8d383a7da21336a",48970],
-  "min/23-recs.js":["7b26ed23c190aec125ef23c88ee900ed",13199],
-  "min/24-board.js":["adf7196e17683d20696c514a5879c555",17450],
-  "min/25-screen-reports.js":["e153dd3673278b4207d7aad827ff878a",37311],
-  "min/26-evaluations.js":["e1b9ddfdd9e49709dd35b142c72e1da6",73996],
-  "min/27-drawings.js":["49ab07293257b759e0b2bde5819fb95d",78407],
-  "min/61-plus.js":["78d60b6143c1a570244213508701b342",32268],
+  "min/01-core.js":["45f45990338c7c564cd5925d531cb8c7",348177],
+  "min/02-report-engine.js":["670fadd7d3ed9e633b6ba773ebe08656",123978],
+  "min/03-dashboard-logs.js":["78cb0968b9e50eb93a95f97ff3191ca7",226813],
+  "min/04-reports.js":["148091ffc65d3d34c38622b2220588d4",63749],
+  "min/05-assets.js":["a5465e61c6215052b0f08ff7c1eb0a22",120552],
+  "min/06-database.js":["8df4b313a73ae2b1c9d30fac6b6618a5",68553],
+  "min/07-instructions.js":["e1fa2a06e8a66a06f4da8ac285e27908",62451],
+  "min/08-clients.js":["61a1efe37ce2e2a2af134c6236a060dd",41553],
+  "min/09-tasks-requests.js":["4b1a2ee80a23641edb079e735d0b385e",65203],
+  "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
+  "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
+  "min/12-exports.js":["1dc54501c449cbb63f811430a39c9f2b",189870],
+  "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
+  "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
+  "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
+  "min/16-advances.js":["8e17ec0a56ae54fb637ce67782a61ed3",93099],
+  "min/17-risks.js":["99422bb833b0be2456230e5cfaf7005c",21254],
+  "min/18-performance.js":["d478464d3fe93090eaad2d43d5668112",14467],
+  "min/19-vehicles.js":["e7a1ff1ea08e41566c6a2d8db163f712",42535],
+  "min/20-refguide.js":["342d88afc90c670879071a1fb8017345",52912],
+  "min/21-rte.js":["f067c147a87c34ae4e587d668505bc72",60399],
+  "min/22-pmx.js":["371cf8bfddd10b0459b2c64d1bc4aeb3",49210],
+  "min/23-recs.js":["1f24c518e0a2cecf533ffa5e296f6882",13457],
+  "min/24-board.js":["93ff6077faa95f22634e39ef4a4ddff4",17450],
+  "min/25-screen-reports.js":["3f21515fd629e40c46150188a782598b",37493],
+  "min/26-evaluations.js":["85a0a2cfa63cb8925666b262161b24f0",74615],
+  "min/27-drawings.js":["81b1982300dcb7620664a431dc1d24ba",79673],
+  "min/61-plus.js":["b19c25350912c3511402247e4e9abe6a",32655],
   "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
-  "min/67-home.js":["a596b390d5d7cdbf27d33129a590c540",45592],
-  "min/28-dwg-editor.js":["d4252372c0d0c78ae49d4168e2e19e08",117317],
-  "min/29-dwg-export.js":["b2e28393dabfb4b455323e2c185617c6",72202],
-  "min/30-dwg-arch.js":["930f25f96feff981645dd366c73de15b",42161],
-  "min/31-dwg-build.js":["da500bfe0bc46c8d25fc4d6153b83b53",71372],
-  "min/32-dwg-threed.js":["3c3644391ff07c1c4f244c7175e28032",25809],
-  "min/33-dwg-mep.js":["a10c9a6430d5f83127ecb84f9ead60f2",77371],
-  "min/34-dwg-models.js":["792f55e02d90e36f490e8c550890bc41",22907],
-  "min/35-dwg-cad.js":["9b0f119eb80956af2d39509807e166e1",71002],
-  "min/36-dwg-cad-tools.js":["8dd8c29cf42d182d291dd4056d107ca6",48585],
-  "min/37-dwg-3d-export.js":["ba04cc7facdca33cffe25c24c40dbdbb",17658],
-  "min/38-dwg-cad-objects.js":["deee42a7658f82e156ea9491805d9b6c",26683],
+  "min/67-home.js":["a4da3478e2b9fd8e0552c24db36b6275",47525],
+  "min/28-dwg-editor.js":["72cc04d46fd552213c30437b98f34f30",119956],
+  "min/29-dwg-export.js":["464477cf05011ef98775fb82d4b0edeb",73342],
+  "min/30-dwg-arch.js":["69e8a4c8800ea877e26837fd5a8e8e45",42822],
+  "min/31-dwg-build.js":["15127fe8e29bab1611ac82ed67e3d95c",74876],
+  "min/32-dwg-threed.js":["de1a0f503e7c963e9d6fcdd1ba2bd90c",26385],
+  "min/33-dwg-mep.js":["fb7448db7427cdb19c2a4aded025c6c9",81698],
+  "min/34-dwg-models.js":["ce3d60a3139b13c7496033dfd9aab116",22942],
+  "min/35-dwg-cad.js":["e54dc332626fea2bf7c98621ab587fce",73096],
+  "min/36-dwg-cad-tools.js":["01a45a42dd96ed2ee153b811be4efc2a",52492],
+  "min/37-dwg-3d-export.js":["c4dffa3d16e796ba0d4e7184a8d5004d",17719],
+  "min/38-dwg-cad-objects.js":["a814969fa35de14b80711667a40467e5",26746],
   "min/39-dwg-cad-speed.js":["6173461c09cecc336554c415f4cf6701",8145],
   "min/40-dwg-dwgread.js":["81fdf9c270cf72d4a6b5815d322058b0",5323],
-  "min/41-dwg-racks-elv.js":["90a26d06e56e28b9c7c9b4fedfaac3fa",69743],
-  "min/42-dwg-enclosures.js":["800d86c7bc84bb098b45e847446ae6ed",40191],
-  "min/43-dwg-poles.js":["d48a5c8f060622a7cfc6a367d57ad6e9",53405],
-  "min/44-exports-gen.js":["1419a668eae7470409faa3e6ac4ef683",122799],
-  "min/45-dwg-cabling.js":["e3f02e85e628fcf11857ede88eaa3a18",44466],
-  "min/46-dwg-fm200.js":["b698d67f02b274f9b17673d360f1467e",19614],
-  "min/47-dwg-routes.js":["ae577bd4fa979424872325badda5829a",24370],
-  "min/50-dwg-gaspipe.js":["d0140da376d1f21f4c7006d612000044",29834],
-  "min/51-dwg-3dplus.js":["73797a83867d865e9413bd16f2896124",40274],
-  "min/52-dwg-calc.js":["72dfa8d4c00ca75d985be04155440dd1",37679],
-  "min/53-dwg-halls.js":["5a68c4ce345caeb6e41eb60d5e5c83fe",24853],
-  "min/54-dwg-solar.js":["8337bf409e06cf68d406fa37e53c0eff",41837],
-  "min/55-dwg-drivethru.js":["b720582a70aaa8ad2f5ed3771628ac05",30124],
+  "min/41-dwg-racks-elv.js":["a4f5ed9efe07c7ed98d3ef3a03516afd",71232],
+  "min/42-dwg-enclosures.js":["f066513cba92a08a8484e8c545aa3c87",40571],
+  "min/43-dwg-poles.js":["ebae71dd55957a3911a3b28c9ff89006",54191],
+  "min/44-exports-gen.js":["6a6435923bc6726abe92d61074f256cd",124372],
+  "min/45-dwg-cabling.js":["22cfa02d2a2d3e4d87229f26239e6906",46162],
+  "min/46-dwg-fm200.js":["86ada1e4b347cf728ca95b25a9036f64",20189],
+  "min/47-dwg-routes.js":["25dd96184621fa12aa83031e6b4ffa99",24765],
+  "min/50-dwg-gaspipe.js":["8853edae9f9183d31441d32f567f6e0a",30039],
+  "min/51-dwg-3dplus.js":["22f5436dc568c29a61bd5ceb5adb38c3",40852],
+  "min/52-dwg-calc.js":["2d1be63ab5203154145a6615220403c0",38212],
+  "min/53-dwg-halls.js":["16e3f192e87dda471b3a8a739ebc208b",25182],
+  "min/54-dwg-solar.js":["731eeb597118390efb54297292f4c269",41846],
+  "min/55-dwg-drivethru.js":["1aa1a3f6509f850680dc543015eda2e8",30832],
   "min/56-dwg-envmon.js":["3025e2faf6508bff0ac5a2509d98bfbd",16147],
-  "min/57-dwg-site.js":["7a71dc4a936ee817dc4755551229bcdb",77009],
-  "min/58-dwg-design.js":["812f8c0d4455707c90ce49182870f255",14427],
+  "min/57-dwg-site.js":["bb8800599a64c4e3bc9c2abdfd528f92",80118],
+  "min/58-dwg-design.js":["2793bd56c547e6f43c51287bb69c39d1",24636],
   "min/59-dwg-rack3d.js":["ed4eaa9570837522ec3d1d7de8916db0",33517],
-  "min/60-dwg-tools.js":["a4c3b1a2947d665fe3a0b96b083f778c",38326],
-  "min/62-dwg-eye.js":["fb4a758f83b110ace47a4bd3a19066cf",26487],
-  "min/63-dwg-onsite.js":["8ffbc9d9cf6476fb8230d5a4b48a4e29",18173],
-  "min/64-dwg-whatif.js":["f1d2e3004becaaf9103d351ad2b4f921",32823],
-  "min/65-dwg-replay.js":["9067fc0b0a46844ba667c6920def1c8e",17891],
-  "min/68-dwg-templates.js":["e4ee17c62c72f30db2c8a32e92005170",72654],
-  "min/69-dwg-building.js":["7dd059a54b612a2798280271a5084e25",53710],
-  "min/70-dwg-stack.js":["1e8bf4df7a2988cc2aa46af03d2eba18",56597],
-  "min/71-dwg-stack-out.js":["6b4c18cfe820e56102840b2e0687667b",41976],
-  "min/48-qhse.js":["dd82b19e46e474e679431a5590414d07",74093],
-  "min/49-qhse-pack.js":["9a93060e401f9192dd74e5e8ffdf7797",32089],
+  "min/60-dwg-tools.js":["5d357c846272bbbfe4e851a7bfc80da8",39541],
+  "min/62-dwg-eye.js":["748dc499a814aecedfa16469322d4df6",26616],
+  "min/63-dwg-onsite.js":["8d9f16847c7e22bf68102cad261327a2",18410],
+  "min/64-dwg-whatif.js":["0f055921ac898674d59e3a3e6ac99e23",33250],
+  "min/65-dwg-replay.js":["d714da802d167a310a9186ca61b48c78",17943],
+  "min/68-dwg-templates.js":["2a8b06689abe646fae438d8e1e94a5dc",74543],
+  "min/69-dwg-building.js":["e0086acfce2378b41e883bd1f3f883f4",55294],
+  "min/70-dwg-stack.js":["bde9ed0d5bd18bdbae6a7e6fb1eac9b5",56726],
+  "min/71-dwg-stack-out.js":["8582d4645ecfef8cf0324f4164b4c82b",42082],
+  "min/48-qhse.js":["c190ba652854ad3d9334169f27273ace",75758],
+  "min/49-qhse-pack.js":["e8e4a392d3be1f27cf7d0a2215ec036b",33181],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
   "vendor/libredwg/dwg-tidy.js":["20746efa66fd9da54f7647f96c24128e",4709],
   "fonts/fonts.css":["31cf9ec6ac97517b5a42f20ab4b6dca9",5561],
@@ -322,10 +323,12 @@ self.addEventListener('install', (e) => {
   // cached and the offline cold start kept failing even though the folder was
   // deployed correctly. When there is no controller yet (a genuinely fresh
   // install) there is no work to interrupt, so we take over at once.
-  e.waitUntil((async () => {
-    const clients = await self.clients.matchAll();
-    if (!clients.length) { try { await self.skipWaiting(); } catch (_) {} }
-  })());
+  // v347: "no version in charge yet" is asked of the registration. clients.matchAll()
+  // names only the windows of THIS worker, which an installing one never has, so every
+  // new version took over at once: an open page of the old one then got its Drawings,
+  // QHSE and exports from the new, and Update now emptied the cache and downloaded
+  // everything again instead of the files that changed.
+  if (!(self.registration && self.registration.active)) e.waitUntil(self.skipWaiting().catch(() => {}));
   e.waitUntil(lightInstall());
 });
 
@@ -506,11 +509,14 @@ self.addEventListener('fetch', (e) => {
     })());
     return;
   }
-  // CACHE-FIRST for other assets (fonts, CDN libraries)
+  // v347: other servers are left to the browser. With no signal the app's own page was
+  // given as their answer, with "200 OK": an e-mail that never left read "sent ✓".
+  if (!sameOrigin || e.request.method !== 'GET') return;
+  // CACHE-FIRST for other assets (fonts, icons)
   e.respondWith(
     caches.match(e.request).then(r =>
       r || fetch(e.request).then(resp => {
-        if (sameOrigin) {
+        if (resp.ok) {
           const c = resp.clone();
           caches.open(CACHE).then(ca => ca.put(e.request, c));
         }

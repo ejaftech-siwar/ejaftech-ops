@@ -94,7 +94,7 @@ function _filmLayer(V, A){
   const db = V.kit.dbOf(V.S), xf = V.kit.xf(V.S, V.cx, V.cy, V.pw, V.ph);
   if(!V.base){ const c = V.base = document.createElement("canvas"); c.width = V.pw; c.height = V.ph; V.kit.paintBase(c.getContext("2d"), 1, V.S, V.cx, V.cy, V.pw, V.ph, 0.5); V.lay = null; }
   const cab = (P, id) => (V.d.cables || []).forEach(c => { if(c.from !== id && c.to !== id) return; const o = c.from === id ? c.to : c.from, so = A.st[o] || "planned", K = dwKind((V.M.items.find(x => x.id === o) || {}).k); if(so === "planned" && !(K && (K.rack || K.panel))) return; try{ dwPaintPrims(P, dwCablePrims(c, db, {label:false}), xf); }catch(e){} });
-  if(!V.lay || V.layK > A.k){                                   // from the start, or scrubbed back
+  if(!V.lay || V.layK > A.k || V.M.ev.slice(V.layK, A.k).some(e => e.st === "planned")){      // from the start, or scrubbed back (v347: or a device put back to Planned, which kept its coloured ring)
     const c = V.lay = V.lay || document.createElement("canvas"); c.width = V.pw; c.height = V.ph; const g = c.getContext("2d"); g.drawImage(V.base, 0, 0);
     const P = new DwPvPaint(g, 1, V.ph); V.M.items.filter(it => A.st[it.id] && A.st[it.id] !== "planned").forEach(it => cab(P, it.id)); V.M.items.forEach(it => _filmDev(V, P, db, xf, it, A.st[it.id] || "planned"));
   } else if(V.layK < A.k){

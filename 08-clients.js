@@ -3,9 +3,11 @@ function renderClients(){
   if(!clientForm) clientForm={name:"", linkedUserEmail:"", linkedUserUid:"", projects:[], notes:""};
 
   const allProjects = state.projects.map(p=>(p.name||"").trim()).filter(Boolean);
+  // v347: a deleted project stayed on the client (and in the client's portal) with no box to untick
+  const gone = (clientForm.projects||[]).filter(p=>!allProjects.includes(p));
   const clientUsers = state.users.filter(u=>(u.role||"").toLowerCase()==="client");
 
-  let h = `<div class="card" style="border-left:4px solid #C9A84C">
+  let h = `<div class="card" style="border-left:4px solid var(--acc,#C9A84C)">
     <div class="card-title">${clientEditId ? "✎ Edit Client" : "🏢 Add Client"}</div>
     <div class="form-grid">
       <div class="field"><label>Client / Company Name <span class="req">*</span></label>
@@ -20,12 +22,12 @@ function renderClients(){
     </div>
     <div class="field" style="margin-top:8px"><label>Assigned Projects <span class="req">*</span></label>
       <div style="display:flex;flex-direction:column;gap:5px;max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:10px">
-        ${allProjects.length===0?'<span style="font-size:12px;color:var(--muted)">No projects yet — add projects first</span>':
-          allProjects.map(p=>`<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+        ${allProjects.length+gone.length===0?'<span style="font-size:12px;color:var(--muted)">No projects yet — add projects first</span>':
+          [...gone,...allProjects].map(p=>`<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
             <input type="checkbox" ${(clientForm.projects||[]).includes(p)?"checked":""}
               onchange="window.toggleClientProject(${jsArg(p)})"
               style="width:15px;height:15px;cursor:pointer">
-            ${escapeHtml(p)}
+            ${escapeHtml(p)}${gone.includes(p)?' <span style="font-size:10px;color:#C62828">no longer in Projects</span>':""}
           </label>`).join("")}
       </div>
     </div>
@@ -60,25 +62,25 @@ function renderClients(){
             return s + Number(p?.estimatedHours||0);
           },0);
           const pct = estHrs>0 ? Math.min(100, Math.round(totalHrs/estHrs*100)) : null;
-          return `<div style="border:1px solid var(--line);border-left:4px solid #C9A84C;border-radius:12px;padding:14px">
+          return `<div style="border:1px solid var(--line);border-left:4px solid var(--acc,#C9A84C);border-radius:12px;padding:14px">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
               <div style="flex:1;min-width:200px">
-                <div style="font-weight:700;font-size:14px;color:#03308B">🏢 ${escapeHtml(c.name)}</div>
+                <div style="font-weight:700;font-size:14px;color:var(--t03308B,#03308B)">🏢 ${escapeHtml(c.name)}</div>
                 <div style="font-size:11px;color:var(--muted);margin-top:2px">
                   ${linkedClientLabel(c)?`👤 ${escapeHtml(linkedClientLabel(c))}`:'<span style="color:#C62828">No login linked</span>'}
                   ${c.notes?` · ${escapeHtml(c.notes)}`:''}
                 </div>
                 <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px">
-                  ${projList.map(p=>`<span style="background:#E8F0FE;color:#03308B;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600">${escapeHtml(p)}</span>`).join("")}
+                  ${projList.map(p=>`<span style="background:var(--tE8F0FE,#E8F0FE);color:var(--t03308B,#03308B);padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600">${escapeHtml(p)}</span>`).join("")}
                 </div>
               </div>
               <div style="text-align:right;min-width:120px">
                 <div style="font-size:11px;color:var(--muted)">Total Hours</div>
-                <div style="font-size:18px;font-weight:700;color:#03308B">${fmtHM(totalHrs)}</div>
+                <div style="font-size:18px;font-weight:700;color:var(--t03308B,#03308B)">${fmtHM(totalHrs)}</div>
                 ${pct!==null?`<div style="margin-top:6px">
-                  <div style="font-size:10px;color:var(--muted)">Progress: <strong style="color:${pct>=100?'#2E7D32':'#C9A84C'}">${pct}%</strong></div>
-                  <div style="height:6px;background:#E2E8F0;border-radius:4px;margin-top:3px;overflow:hidden">
-                    <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#C9A84C,#03308B);border-radius:4px"></div>
+                  <div style="font-size:10px;color:var(--muted)">Progress: <strong style="color:${pct>=100?'#2E7D32':'var(--acc-line-s,#C9A84C)'}">${pct}%</strong></div>
+                  <div style="height:6px;background:var(--tE2E8F0,#E2E8F0);border-radius:4px;margin-top:3px;overflow:hidden">
+                    <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--acc,#C9A84C),var(--t03308B,#03308B));border-radius:4px"></div>
                   </div>
                 </div>`:'<div style="font-size:10px;color:#999;margin-top:4px">Set estimated hours in Projects to track %</div>'}
               </div>
@@ -111,7 +113,7 @@ window.toggleClientProject = function(projName){
   const i = clientForm.projects.indexOf(projName);
   if(i>=0) clientForm.projects.splice(i,1);
   else clientForm.projects.push(projName);
-  render();
+  // v347: the box shows its own tick; drawing the screen again took a long list back to its top at every tick
 };
 
 async function saveClient(){
@@ -132,6 +134,12 @@ async function saveClient(){
   // v342: choosing "No login account" clears the email too (above); the old email
   // used to link the same account again, so a login could never be taken off.
   const {id:_x, ...keep} = (clientEditId && (state.clients||[]).find(c=>c.id===clientEditId)) || {};
+  // v347: a login opens one client only (the first that names it). Linked to a second one it
+  // changed company without a word, and the first client's people lost their own page.
+  const lower = v => String(v||"").toLowerCase();
+  const opens = c => !!linkedUid && (c.linkedUserUid===linkedUid || (!!linkedEmail && lower(c.linkedUserEmail)===lower(linkedEmail)));
+  const other = !opens(keep) && (state.clients||[]).find(c=>c.id!==clientEditId && opens(c));
+  if(other) return toast(`\u26a0 This login already opens "${other.name}", and a login shows one client only. Choose another login, or add the projects to "${other.name}".`, 8000);
   if(!(await fbSave("clients", editMerge("clients", {
     ...keep,
     id: clientEditId||undefined,
@@ -236,25 +244,25 @@ function renderClientPortal(){
     return {name:pn, hrs, est, pct:ppct, count:rows.length, status:p?.status||""};
   });
 
-  return `<div class="card" style="background:linear-gradient(135deg,#03308B,#1a4db5);border:none;color:white">
+  return `<div class="card" style="background:linear-gradient(135deg,var(--t03308B,#03308B),var(--t1A4DB5,#1a4db5));border:none;color:white">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
       <div>
         <div style="font-size:11px;opacity:0.6;text-transform:uppercase;letter-spacing:1px">Client Portal</div>
-        <div style="font-size:18px;font-weight:700;color:#C9A84C;margin-top:2px">🏢 ${escapeHtml(c.name)}</div>
+        <div style="font-size:18px;font-weight:700;color:var(--acc,#C9A84C);margin-top:2px">🏢 ${escapeHtml(c.name)}</div>
         <div style="font-size:12px;opacity:0.7;margin-top:2px">${myProjects.length} project(s) · ${myDaily.length} work entries</div>
         ${perms.reportsExport?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
-          <button onclick="exportClientPDF()" style="background:#C9A84C;color:#03308B;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📄 PDF Report</button>
+          <button onclick="exportClientPDF()" style="background:var(--acc,#C9A84C);color:var(--acc-on,#03308B);border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📄 PDF Report</button>
           <button onclick="exportClientExcel()" style="background:rgba(255,255,255,0.15);color:white;border:1px solid rgba(201,168,76,0.6);padding:7px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer">📊 Excel Report</button>
         </div>`:""}
       </div>
       <div style="text-align:right">
         <div style="font-size:11px;opacity:0.6">Total Hours Delivered</div>
-        <div style="font-size:28px;font-weight:700;color:#C9A84C">${fmtHM(totalHrs)}</div>
+        <div style="font-size:28px;font-weight:700;color:var(--acc,#C9A84C)">${fmtHM(totalHrs)}</div>
         ${pct!==null?`<div style="font-size:13px;font-weight:700;margin-top:2px">${pct}% Complete</div>`:""}
       </div>
     </div>
     ${pct!==null?`<div style="height:8px;background:rgba(255,255,255,0.15);border-radius:4px;margin-top:14px;overflow:hidden">
-      <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,#C9A84C,#f0d080);border-radius:4px"></div>
+      <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--acc,#C9A84C),var(--acc-hi,#f0d080));border-radius:4px"></div>
     </div>`:""}
   </div>
 
@@ -264,14 +272,14 @@ function renderClientPortal(){
       ${perProject.map(p=>`<div style="border:1px solid var(--line);border-radius:8px;padding:12px">
         ${p.status?`<span style="float:right;background:${statusBg(p.status)};color:${statusColor(p.status)};border:1px solid currentColor;padding:2px 10px;border-radius:12px;font-size:10px;font-weight:700">${escapeHtml(p.status)}</span>`:""}
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-          <div style="font-weight:700;color:#03308B;font-size:14px">${escapeHtml(p.name)}</div>
+          <div style="font-weight:700;color:var(--t03308B,#03308B);font-size:14px">${escapeHtml(p.name)}</div>
           <div style="font-size:12px;color:var(--muted);margin-left:auto;padding:0 8px">${fmtHM(p.hrs)}${p.est?` / ${p.est}h est.`:""} · ${p.count} entries</div>
         </div>
         ${p.pct!==null?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-          <div style="flex:1;height:7px;background:#E2E8F0;border-radius:4px;overflow:hidden">
-            <div style="height:100%;width:${p.pct}%;background:linear-gradient(90deg,${p.pct>=100?'#2E7D32,#66BB6A':'#C9A84C,#03308B'});border-radius:4px"></div>
+          <div style="flex:1;height:7px;background:var(--tE2E8F0,#E2E8F0);border-radius:4px;overflow:hidden">
+            <div style="height:100%;width:${p.pct}%;background:linear-gradient(90deg,${p.pct>=100?'#2E7D32,#66BB6A':'var(--acc,#C9A84C),var(--t03308B,#03308B)'});border-radius:4px"></div>
           </div>
-          <span style="font-size:12px;font-weight:700;color:${p.pct>=100?'#2E7D32':'#03308B'}">${p.pct}%</span>
+          <span style="font-size:12px;font-weight:700;color:${p.pct>=100?'#2E7D32':'var(--t03308B,#03308B)'}">${p.pct}%</span>
         </div>`:`<div style="font-size:11px;color:#999;margin-top:4px;font-style:italic">Progress tracking not configured</div>`}
       </div>`).join("")}
     </div>
@@ -285,7 +293,7 @@ function renderClientPortal(){
         <option value="">📁 All Projects</option>
         ${myProjects.map(p=>`<option value="${escapeHtml(p)}" ${p===F.project?"selected":""}>${escapeHtml(p)}</option>`).join("")}
       </select>
-      <input value="${escapeHtml(((state.projects||[]).find(p=>p.name===F.project)?.codes||[]).join(", "))}" disabled placeholder="🔌 Project Code" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;background:#F5F7FA">
+      <input value="${escapeHtml(((state.projects||[]).find(p=>p.name===F.project)?.codes||[]).join(", "))}" disabled placeholder="🔌 Project Code" style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;font-size:12px;background:var(--tF5F7FA,#F5F7FA)">
       <select onchange="window._cpf.area=this.value;window._cpf.site='';render()" ${!F.project?"disabled":""} style="flex:1;min-width:110px;padding:7px 10px;border:1px solid #6A1B9A;border-radius:8px;font-size:12px">
         <option value="">🗺️ All Areas</option>
         ${(((state.projects||[]).find(p=>p.name===F.project)||{}).areas||[]).map(a=>`<option value="${escapeHtml(a.name)}" ${a.name===F.area?"selected":""}>${escapeHtml(a.name)}</option>`).join("")}
@@ -314,7 +322,7 @@ function renderClientPortal(){
     `<div class="tbl-wrap"><table class="tbl">
       <thead><tr><th style="width:44px;text-align:center">#</th><th>Date</th><th>Project</th><th>Hours</th><th>Resolution</th></tr></thead>
       <tbody>${myDaily.map(r=>`<tr>
-        <td style="text-align:center;font-weight:700;color:#03308B;background:#f0f4ff">${r.entryNo?formatEntryNo(r.entryNo):'—'}</td>
+        <td style="text-align:center;font-weight:700;color:var(--t03308B,#03308B);background:var(--tF0F4FF,#f0f4ff)">${r.entryNo?formatEntryNo(r.entryNo):'—'}</td>
         <td>${fmtDate(r.date)}</td>
         <td><strong>${escapeHtml(r.project||"")}</strong></td>
         <td style="color:#2E7D32;font-weight:700">${fmtHM(r.duration)}</td>
@@ -347,7 +355,7 @@ function renderClientPortal(){
         <td>${deviceStatusBadge(d.status)}</td>
         ${perms.deviceEditSuggest?`<td style="text-align:right">${pending
           ?`<span style="font-size:10px;color:${statusColor("pending")};font-weight:700">⏳ Pending review</span>`
-          :`<button onclick="openDeviceSuggest('${d.id}')" style="background:#03308B;color:#C9A84C;border:none;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Suggest edit</button>`}</td>`:""}
+          :`<button onclick="openDeviceSuggest('${d.id}')" style="background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">✏️ Suggest edit</button>`}</td>`:""}
       </tr>`;}).join("")}</tbody>
     </table></div>`}
   </div>
@@ -433,7 +441,7 @@ function renderDeviceSuggestionsAdmin(){
       ${pending.map(s=>`<div style="border:1px solid #FFE0B2;background:#FFFDF7;border-radius:8px;padding:12px">
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:flex-start">
           <div style="flex:1;min-width:200px">
-            <div style="font-weight:700;font-size:13px;color:#1A202C">📟 ${escapeHtml(s.deviceLabel||"Device")} <span style="font-weight:400;color:#888;font-size:11px">${s.deviceSerial?("SN: "+escapeHtml(s.deviceSerial)):""}</span></div>
+            <div style="font-weight:700;font-size:13px;color:var(--t1A202C,#1A202C)">📟 ${escapeHtml(s.deviceLabel||"Device")} <span style="font-weight:400;color:#888;font-size:11px">${s.deviceSerial?("SN: "+escapeHtml(s.deviceSerial)):""}</span></div>
             <div style="font-size:11px;color:var(--muted);margin-top:2px">🏢 ${escapeHtml(s.clientName||"")} · 📁 ${escapeHtml(s.project||"")} · ${fmtDate(tsDay(s.createdAt))}</div>
             <table style="font-size:11px;margin-top:8px;border-collapse:collapse">
               ${Object.entries(s.changes||{}).map(([k,ch])=>`<tr>
@@ -631,7 +639,9 @@ function _buildSharePayload(client){
     // Work items: one entry per JOB with its status journey (never raw internal notes)
     let workItems=[], openJobs=0;
     try{
-      const wis=(typeof buildWorkItems==="function")?buildWorkItems(entries):[];
+      // v347: old entries with no Task Status are no job (the Board and the Dashboard leave
+      // them out); the client saw them as one open work item with the status "(none)".
+      const wis=(typeof buildWorkItems==="function")?buildWorkItems(entries).filter(w=>!w.unclassified):[];
       openJobs=wis.filter(w=>!w.closed).length;
       workItems=wis.slice(0,8).map(w=>({
         title:w.title, scope:[w.area,w.site].filter(Boolean).join(" › "),
@@ -649,8 +659,17 @@ function _buildSharePayload(client){
     updatedLabel:new Date().toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) };
 }
 
+// v347: the client's page is written from the lists on this phone, so it waits until they
+// are all here. On a first sign-in with a weak link only the last 120 days had arrived, and
+// the page went from 222 hours to 75 until another admin's phone put it right.
+function _shareListsReady(){
+  const seen=window._loadedCols;
+  return !(typeof winAllLoaded==="function" && !winAllLoaded())
+    && (!seen || ["projects","clients","daily","devices","pmSchedules","clientRequests"].every(c=>seen.has(c)));
+}
 window.createShareLink=async function(clientId){
   if(!isAdmin()) return toast("Admin only");
+  if(!_shareListsReady()) return toast("\u26a0 This phone is still loading the records \u2014 try again in a moment");
   const client=(state.clients||[]).find(c=>c.id===clientId); if(!client) return;
   const token=_shareToken();
   const payload=_buildSharePayload(client);
@@ -678,7 +697,10 @@ window.refreshShareNow=async function(){ await _refreshAllShares(true); };
 // staff-side auto-refresher: rewrites every active share snapshot (debounced)
 let _shareRefreshBusy=false;
 async function _refreshAllShares(manual){
-  if(_shareRefreshBusy) return; _shareRefreshBusy=true;
+  if(_shareRefreshBusy) return;
+  if(!_shareListsReady()){ if(manual) toast("\u26a0 This phone is still loading the records \u2014 try again in a moment"); return; }
+  if(!manual && isOffline()) return;        // v347: nothing is queued for later: by then it would be old
+  _shareRefreshBusy=true;
   try{
     const links=(state.publicSharesMeta||[]).filter(s=>!s.revoked);
     let failed=0;   // v325: a refused write is counted, never reported as refreshed
@@ -688,7 +710,10 @@ async function _refreshAllShares(manual){
       const payload=_buildSharePayload(client);
       // skip write when nothing visible changed — keeps Firestore writes minimal
       if(!manual && JSON.stringify(sl.projects||[])===JSON.stringify(payload.projects)) continue;
-      if(!(await fbSave("publicShares",{id:sl.id,..._withoutId(sl),...payload}))) failed++;
+      // v347: only the content. The whole record was written, "revoked: false" with it: a phone
+      // that was offline when the link was revoked opened it to the public again.
+      try{ const {db,doc,updateDoc}=window.__fb; await _ackWrite(updateDoc(doc(db,"publicShares",sl.id), _fsClean(payload))); }
+      catch(e){ console.error(e); failed++; }
     }
     if(manual) toast(failed ? `\u26a0 ${failed} live view(s) could not be refreshed` : "↻ Live view refreshed ✓");
   }catch(e){ console.error(e); }

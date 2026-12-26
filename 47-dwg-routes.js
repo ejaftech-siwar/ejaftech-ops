@@ -125,13 +125,16 @@ function dwRtCabBoqLb(c, d){
   return s ? `${lb} (${s})` : lb;
 }
 // The legend: by system, so the same colour never hides two systems.
-function dwRtLegendCab(d, ct, rows){
-  const sysOf = {};
-  (d.cables || []).forEach(c => { if(!sysOf[c.t]) sysOf[c.t] = typeof dwCbSysOf === "function" ? dwCbSysOf(c, d) : "net"; });
+function dwRtLegendCab(d, ct, rows, V){
+  // v347: every system the type serves on this sheet. It was the one of the first
+  // cable in the drawing: the data points' cable read "Cat6A · CCTV" on the Network sheet.
+  const all = {}, sysOf = {};
+  (d.cables || []).forEach(c => { if(typeof dwCabOn === "function" && !dwCabOn(c, d, V)) return; (all[c.t] = all[c.t] || new Set()).add(typeof dwCbSysOf === "function" ? dwCbSysOf(c, d) : "net"); });
   const ord = s => { const i = DW_SYS_ORDER.indexOf(s); return i < 0 ? 99 : i; };
-  Object.keys(ct).sort((a, b) => ord(sysOf[a]) - ord(sysOf[b])).forEach(t => {
-    const S = DW_SYS[sysOf[t]];
-    rows.push({t:"cab", c:t, lb:`${(DW_CABLES[t] || DW_CABLES.cat6).lb}${S ? " · " + S.lb : ""}`, n:dwUpm(d) ? dwCeilM(ct[t]) + " m" : ""});
+  Object.keys(ct).forEach(t => { sysOf[t] = [...(all[t] || [])].filter(s => DW_SYS[s]).sort((a, b) => ord(a) - ord(b)); });
+  Object.keys(ct).sort((a, b) => ord(sysOf[a][0]) - ord(sysOf[b][0])).forEach(t => {
+    const nm = (DW_CABLES[t] || DW_CABLES.cat6).lb, sy = sysOf[t].map(s => DW_SYS[s].lb);
+    rows.push({t:"cab", c:t, nm, sy, lb:nm + (sy.length ? " · " + sy.join(", ") : ""), n:dwUpm(d) ? dwCeilM(ct[t]) + " m" : ""});
   });
 }
 window.dwRtToggleCabTy = function(){
@@ -219,21 +222,21 @@ function dwRtCondShort(t){ const M = DW_RT_CMAT[t && t.mat]; return M ? M.sh + "
 function dwRtCondCol(t){ const M = DW_RT_CMAT[t && t.mat]; return M ? M.c : DW_TRAY.conduit.c; }
 function dwRtCondBoqLb(t){
   const M = DW_RT_CMAT[t.mat], w = Number(t.w) || DW_TRAY.conduit.dw;
-  return M ? `Conduit Ø${w} mm, ${M.lb.toLowerCase()} (${M.std})` : `${DW_TRAY.conduit.lb} ${dwMepTraySize(t)} mm`;
+  return M ? `Conduit Ø${w} mm, ${_dwPoLc(M.lb)} (${M.std})` : `${DW_TRAY.conduit.lb} ${dwMepTraySize(t)} mm`;
 }
 // Only a conduit with a material counts these, so older drawings stay as they were.
 function dwRtCondBoq(t, Q, sz, add){
   const M = DW_RT_CMAT[t.mat]; if(!M || !Q.ok) return;
-  const w = Number(t.w) || DW_TRAY.conduit.dw, sys = "Containment";
-  if(Q.couplers) add("trc|conduit|" + sz, ["", `${t.mat === "hdpe" ? "HDPE duct push-fit coupler" : "Conduit coupler"} Ø${w} mm (estimate)`, "", sys, "No.", Q.couplers]);
+  const w = Number(t.w) || DW_TRAY.conduit.dw, sys = "Containment";      // v347: the coupler says its material; pull boxes and draw wire add up (the same words stood on several lines)
+  if(Q.couplers) add("trc|conduit|" + sz, ["", `${t.mat === "hdpe" ? "HDPE duct push-fit coupler" : "Conduit coupler " + M.sh} Ø${w} mm (estimate)`, "", sys, "No.", Q.couplers]);
   if(t.mat === "hdpe"){
     add("rtw|" + sz, ["", "Warning tape, \"Caution: cables below\", 150 mm wide", "", sys, "m", Math.ceil(Q.len)]);
     add("rtd|" + sz, ["", `Duct end seal / plug Ø${w} mm`, "", sys, "No.", 2]);
   } else {
     const pb = Math.max(0, Math.ceil(Q.len / 30) - 1) + Math.floor(Q.bends / 2);
-    if(pb) add("rtp|" + sz, ["", `Pull box / inspection box for Ø${w} mm (every 30 m or two bends, estimate)`, "", sys, "No.", pb]);
+    if(pb) add("rtp|" + w, ["", `Pull box / inspection box for Ø${w} mm (every 30 m or two bends, estimate)`, "", sys, "No.", pb]);
   }
-  add("rtr|" + t.mat, ["", "Draw wire / pull rope in conduit", "", sys, "m", Math.ceil(Q.len)]);
+  add("rtr", ["", "Draw wire / pull rope in conduit", "", sys, "m", Math.ceil(Q.len)]);
 }
 function dwRtCondHTML(t){
   return _dwFld("Material", _dwSel("mat", t.mat || "", [["", "— not set"]].concat(Object.keys(DW_RT_CMAT).map(k => [k, `${DW_RT_CMAT[k].lb} (${DW_RT_CMAT[k].std})`])), true));
@@ -301,9 +304,10 @@ function dwRtMhRows(d){
   rows.push({hd:["TAG", "TYPE", "SIZE L × W × D (mm)", "COVER", "EN 124", "DUCTS AND CABLES IN"]});
   list.forEach(it => {
     const S = dwMdSize(it), o = dwRtMhOpts(it), I = dwRtMhIn(it, d), f = v => Math.round(v).toLocaleString("en-GB");
-    rows.push([it.tag || "", DW_KINDS[it.k].lb, `${f(S.D)} × ${f(S.W)} × ${f(S.H)}`, `${DW_RT_COVER[o.cv].lb} (${DW_RT_COVER[o.cv].std})`, o.cl,
-      [I.duct.length ? `${I.duct.length} duct${I.duct.length === 1 ? "" : "s"}: ${I.duct.map(t => t.tag || "").filter(Boolean).join(", ")}` : "",
-       I.cab.length ? `${I.cab.length} cable${I.cab.length === 1 ? "" : "s"}: ${I.cab.map(c => c.tag || "").filter(Boolean).join(", ")}` : ""].filter(Boolean).join("; ") || "—"]);
+    // v347: a long list goes on in the next rows: on paper it was cut after four or five ducts, and the cables were lost
+    const inn = [I.duct.length ? `${I.duct.length} duct${I.duct.length === 1 ? "" : "s"}: ${I.duct.map(t => t.tag || "").filter(Boolean).join(", ")}` : "",
+       I.cab.length ? `${I.cab.length} cable${I.cab.length === 1 ? "" : "s"}: ${I.cab.map(c => c.tag || "").filter(Boolean).join(", ")}` : ""].filter(Boolean).join("; ") || "—";
+    _dwCbLines(inn, 52).forEach((t, i) => rows.push(i ? ["", "", "", "", "", t] : [it.tag || "", DW_KINDS[it.k].lb, `${f(S.D)} × ${f(S.W)} × ${f(S.H)}`, `${DW_RT_COVER[o.cv].lb} (${DW_RT_COVER[o.cv].std})`, o.cl, t]));
   });
   _dwCbLines("Typical precast sizes. Check the operator's or the municipality's standard, the ground water level and the load class of the road before ordering.").forEach(t => rows.push(["NOTE", t, "", "", "", ""]));
   return {w:[0.1, 0.12, 0.2, 0.2, 0.1, 0.28], rows};
@@ -507,7 +511,8 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
   (d.cables || []).forEach(c => {
     const T = DW_CABLES[c.t] || DW_CABLES.cat6, p = c.pts || [];
     if(p.length < 4 || segs > 6000) return;
-    const z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf);
+    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf);
+    if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p);      // v347: under the asphalt of a site it was not to be seen
     if(z > cut) return;
     const od = Number(c.od) > 0 ? Number(c.od) : T.od || 6;
     const r = Math.max(od / 2000, T.pipe ? 0.02 : 0.018), col = T.c;                 // v317: thicker, easier to see
@@ -536,7 +541,7 @@ function dw3RtConduit(root, X, Y, mat, ceilOf){
   (d.trays || []).forEach(t => {
     if(t.t !== "conduit" || (t.pts || []).length < 4) return;
     const p = t.pts, r = (Number(t.w) || DW_TRAY.conduit.dw) / 2000, col = dwRtCondCol(t);
-    const z = Number(t.z) > 0 ? Number(t.z) : Number(t.z) < 0 ? 0.03 + r : 2.7;
+    const z = Number(t.z) > 0 ? Number(t.z) : Number(t.z) < 0 ? 0.03 + r + (typeof dwSiteGroundTop === "function" ? dwSiteGroundTop(d, p) : 0) : 2.7;      // v347
     if(z > cut) return;
     for(let i = 2; i < p.length; i += 2){
       const ax = X(p[i - 2]), ay = Y(p[i - 1]), bx = X(p[i]), by = Y(p[i + 1]), L = Math.hypot(bx - ax, by - ay);

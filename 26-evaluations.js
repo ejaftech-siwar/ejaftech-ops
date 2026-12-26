@@ -190,7 +190,9 @@ function evLabel(kind, from, to){
   if(kind === "annual" && y && from.slice(5) === "01-01" && to.slice(5) === "12-31") return `${k} ${y === y2 ? y : y + "–" + y2}`;
   return `${k} · ${fmtDate(from)} – ${fmtDate(to)}`;
 }
-function _evIn(d, from, to){ const v = String(d || "").slice(0, 10); return !!v && (!from || v >= from) && (!to || v <= to); }
+// v347: a stored moment counts on its day in Iraq: a task given at 01:00 on
+// 1 January was counted in the year before (moments are kept in UTC).
+function _evIn(d, from, to){ const v = (typeof tsDay === "function") ? tsDay(d) : String(d || "").slice(0, 10); return !!v && (!from || v >= from) && (!to || v <= to); }
 
 // ── KPIs from Girêk ────────────────────────────────────────────────────────
 function _evBand(pct, b){ return pct >= b[0] ? 5 : pct >= b[1] ? 4 : pct >= b[2] ? 3 : pct >= b[3] ? 2 : 1; }
@@ -222,6 +224,7 @@ function _evLogging(name, from0, to){
   for(let d = from, i = 0; d <= to && i < 800; d = _dateAdd(d, 1), i++){
     if(!empOnRoll(name, d) || off.has(d)) continue;
     if(typeof dayTypeOf === "function" && dayTypeOf(d, name).type !== "work") continue;
+    if(d === today() && !logged.has(d)) continue;          // v347: today is not over: in the morning it stood as a missing day
     need++; if(logged.has(d)) hit++;
   }
   if(!need) return {na:true, text:"No working days to count"};
@@ -525,8 +528,16 @@ window.evPlanDone = async function(i){
   const p = (cur.plan || [])[i]; if(!p) return;
   const now = new Date().toISOString();
   const next = _evClone(cur); next.plan[i].done = !p.done; next.plan[i].doneAt = next.plan[i].done ? now : "";
-  next.updatedAt = now; next.updatedBy = _evUid();
-  if(await _evWrite(next)){ window._evForm = null; _evKeepScroll(); render(); }
+  // v347: only the plan is written. The whole evaluation went back as this phone
+  // had it: ticked on a phone without signal, it took away the signature the
+  // employee had given meanwhile.
+  const patch = {plan:next.plan, updatedAt:now, updatedBy:_evUid()};
+  try{
+    const {db, doc, updateDoc} = window.__fb;
+    await _ackWrite(updateDoc(doc(db, "evaluations", cur.id), patch));
+  }catch(e){ return toast("Could not save: " + ((e && e.message) || e)); }
+  Object.assign(cur, patch);
+  window._evForm = null; _evKeepScroll(); render();
 };
 window.evSaveDraft = async function(quiet){
   clearTimeout(_evSaveTimer);
@@ -573,6 +584,10 @@ window.evSubmit = async function(){
   const W = gs.reduce((a, x) => a + (Number(x.weight) || 0), 0);
   if(gs.length && Math.round(W) !== 100) return toast(`The objectives' weights add up to ${W}% — make them 100%`);
   clearTimeout(_evSaveTimer);
+  // v347: a phone that signed in a moment ago holds the last 120 days until the
+  // older work has come. The KPIs are frozen here: a year was measured on four months.
+  if((f.kpis || []).length && typeof winAllLoaded === "function" && !winAllLoaded() && String(f.from) < winCutoff())
+    return toast("\u26a0 The older work logs have not reached this phone yet \u2014 connect, wait a moment and submit again");
   if(window._evDirty && !await window.evSaveDraft(true)) return;
   // v342: an objective or an action left blank is not part of the evaluation;
   // it was approved and signed as an empty "0% · 0%" line.
@@ -831,13 +846,13 @@ function _evNewHTML(){
     <div class="ev-body" id="evBody" onscroll="window._evScrollY=this.scrollTop"><div class="form-grid">
       <div class="field full"><label>Employee <span class="req">*</span></label>
         <select onchange="evNewSet('employee',this.value)"><option value="">— Select —</option>
-          ${people.map(e => `<option ${e === f.employee ? "selected" : ""}>${escapeHtml(e)}</option>`).join("")}</select>
+          ${people.map(e => `<option value="${escapeHtml(e)}" ${e === f.employee ? "selected" : ""}>${escapeHtml(e)}</option>`).join("")}</select>
         ${people.length ? "" : `<p class="ev-hint">Nobody to evaluate: HR evaluates everyone; a supervisor evaluates their team.</p>`}</div>
       <div class="field"><label>Review <span class="req">*</span></label>
         <select onchange="evNewSet('kind',this.value)">${Object.keys(EV_KINDS).map(k => `<option value="${k}" ${k === f.kind ? "selected" : ""}>${EV_KINDS[k]}</option>`).join("")}</select></div>
       ${isHR() ? `<div class="field"><label>Evaluator <span class="req">*</span></label>
         <select onchange="evNewSet('evaluator',this.value)">${(f.evaluator && !_evEvaluators().includes(f.evaluator) ? [f.evaluator] : []).concat(_evEvaluators())
-          .map(e => `<option ${e === f.evaluator ? "selected" : ""}>${escapeHtml(e)}</option>`).join("")}</select></div>` : ""}
+          .map(e => `<option value="${escapeHtml(e)}" ${e === f.evaluator ? "selected" : ""}>${escapeHtml(e)}</option>`).join("")}</select></div>` : ""}
       <div class="field"><label>From <span class="req">*</span></label><input type="date" value="${escapeHtml(f.from)}" onchange="evNewSet('from',this.value)"></div>
       <div class="field"><label>To <span class="req">*</span></label><input type="date" value="${escapeHtml(f.to)}" onchange="evNewSet('to',this.value)"></div>
       <div class="field full"><label class="ev-chk"><input type="checkbox" ${f.self ? "checked" : ""} onchange="evNewSet('self',this.checked)"> Ask for a self-assessment first</label>
@@ -954,7 +969,11 @@ function _evPrev(ev){
 // What the HR Report shows for the period: every evaluation that overlaps it,
 // the competency averages of the approved ones, and who has none yet.
 function evPeriodData(){
-  const list = evAll().filter(e => _evInPeriod(e) && evCanView(e)).sort((a, b) => a.employee.localeCompare(b.employee) || String(b.from).localeCompare(String(a.from)));
+  const all = evAll().filter(e => _evInPeriod(e) && evCanView(e));
+  // v347: the employees, branch and department chosen at the top of the report
+  // narrowed only "Not evaluated"; the list, the average and the exports kept everybody.
+  const vis = (isHR() && typeof visibleEmployees === "function") ? new Set(visibleEmployees(all.map(e => e.employee))) : null;
+  const list = all.filter(e => !vis || vis.has(e.employee)).sort((a, b) => a.employee.localeCompare(b.employee) || String(b.from).localeCompare(String(a.from)));
   const done = list.filter(evDone);
   const totals = done.map(e => evTotalOf(e)).filter(v => typeof v === "number");
   const dist = EV_BANDS.map(bd => ({lb:bd.lb, c:bd.c, n:done.filter(e => { const t = evTotalOf(e); return typeof t === "number" && evBandOf(t).lb === bd.lb; }).length}));
@@ -1166,7 +1185,8 @@ function evPdfBlock(emps){
 // The rows of an "Evaluations" sheet: one per evaluation.
 function evSheetRows(L){
   return L.map(e => {
-    const s = evScore(e, e.kpiSnap || evKpisFor(e)), t = evTotalOf(e), f2 = v => (v === null || v === undefined) ? "" : Math.round(v * 100) / 100;
+    // v347: a returned one is measured live again, like its score; the KPI column kept the frozen figure
+    const s = evScore(e, evKpisFor(e)), t = evTotalOf(e), f2 = v => (v === null || v === undefined) ? "" : Math.round(v * 100) / 100;
     return [e.employee, e.label || "", e.from || "", e.to || "", e.evaluator || "", (EV_STATUS[e.status] || {}).lb || "",
             f2(s.parts.kpi), f2(s.parts.comp), f2(s.parts.goals), typeof t === "number" ? f2(t) : "", typeof t === "number" ? evBandOf(t).lb : "",
             e.ack ? (e.ack.agree ? "Agrees" : "Disagrees") : ""];

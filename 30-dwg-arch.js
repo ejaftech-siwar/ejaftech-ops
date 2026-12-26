@@ -230,19 +230,23 @@ function _dwaBuild(walls, opens, u){
   });
   const recs = m.recs;
   const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
-  const isFree = (r, e) => { const P = e ? r.w.b : r.w.a; return !recs.some(q => q !== r && (near(P, q.w.a) || near(P, q.w.b))); };
+  const endsAt = (q, P) => near(P, q.w.a) || near(P, q.w.b);
+  const isFree = (r, e) => { const P = e ? r.w.b : r.w.a; return !recs.some(q => q !== r && endsAt(q, P)); };
   // ── 1. ends that stop inside another wall join it ──
   const moves = [];
   recs.forEach(r => [0, 1].forEach(e => {
-    if(!isFree(r, e)) return;
-    const P = e ? r.w.b : r.w.a;
+    const P = e ? r.w.b : r.w.a, free = isFree(r, e);
+    // v347: partitions on both sides of a wall that end at one point of it also join
+    // it: each kept the other from being "free", and the wall ran on through them
+    const line = !free && recs.every(q => q === r || !endsAt(q, P) || Math.abs(r.dir[0] * q.dir[0] + r.dir[1] * q.dir[1]) > 0.985);
     let best = null;
     for(const h of recs){
-      if(h === r) continue;
+      if(h === r || (!free && endsAt(h, P))) continue;
       if(Math.abs(r.dir[0] * h.dir[0] + r.dir[1] * h.dir[1]) > 0.985) continue;     // parallel walls do not join
       const vx = P[0] - h.w.a[0], vy = P[1] - h.w.a[1];
       const s = vx * h.nrm[0] + vy * h.nrm[1];
       if(s > h.L + tol || s < -h.R - tol) continue;                               // not within its thickness
+      if(!free && !line && Math.abs(s) > tol) continue;
       const den = r.dir[0] * h.nrm[0] + r.dir[1] * h.nrm[1];
       if(Math.abs(den) < 1e-9) continue;
       const k = -s / den, ext = Math.max(r.T, h.T) + tol;
@@ -255,6 +259,7 @@ function _dwaBuild(walls, opens, u){
     if(!best) return;
     const h = best.h, endTol = Math.max(h.L, h.R, r.T) + tol;
     if(best.tx > endTol && best.tx < h.len - endTol){ moves.push([r, e, best.X]); h.cuts.push(best.tx); return; }
+    if(!free) return;
     // near the host's end: an L corner where the two axes cross
     const he = best.tx <= endTol ? 0 : 1;
     moves.push([r, e, best.X]);
@@ -559,6 +564,20 @@ function dwRoomOfPt(d, x, y){
   if(!R.face) return null;
   for(const [, info] of dwRoomInfo(d)) if(info.face === R.face && !info.dup) return info.r;
   return null;
+}
+// v347: the room of a device. One drawn on the wall that carries it is in the room it
+// looks into (a camera), else in the room on its side of the wall: the schedules left
+// it without a room.
+function dwRoomOfItem(it, d){
+  const c = dwItemCenter(it, d), r0 = dwRoomOfPt(d, c[0], c[1]);
+  if(r0 || !(d && d.rooms && d.rooms.length) || (it.p && it.p.pole)) return r0;
+  const h = dwWallAt(d, c[0], c[1], 0); if(!h) return null;
+  const r = h.r, u = dwUpm(d) || 1, K = dwKind(it.k) || {}, a = (Number(it.a) || 0) * Math.PI / 180;
+  const side = v => { const p = _dwaPt(r, h.t, v > 0 ? r.L + 0.1 * u : -r.R - 0.1 * u); return dwRoomOfPt(d, p[0], p[1]); };
+  const look = Math.cos(a) * r.nrm[0] + Math.sin(a) * r.nrm[1];
+  if(K.cam && K.cam !== "ptz" && Math.abs(look) > 0.05) return side(look);
+  const near = h.s >= (r.L - r.R) / 2 ? 1 : -1;
+  return side(near) || side(-near);
 }
 function dwRoomLabel(r){ return r ? [r.no, r.nm].filter(Boolean).join(" ") : ""; }
 
@@ -1016,7 +1035,7 @@ function dwRoomRows(d){
   const info = dwRoomInfo(d), dev = new Map(), doors = new Map();
   (d.items || []).forEach(it => {
     const K = dwKind(it.k); if(!K) return;
-    const c = dwItemCenter(it, d), r = dwRoomOfPt(d, c[0], c[1]); if(!r) return;
+    const r = dwRoomOfItem(it, d); if(!r) return;
     const L = dev.get(r.id) || {}; L[K.sys] = (L[K.sys] || 0) + 1; dev.set(r.id, L);
   });
   dwArchModel(d).O.forEach(oi => {
@@ -1145,5 +1164,5 @@ function dwPaintTable(P, cols0, rows, A, f){
 }
 
 Object.assign(window, {dwSightBands, dwContentExt, DW_WALL, DW_WALL_ORDER, DW_DOOR_ST, DW_WIN_ST, DW_FX, DW_FX_CAT, DW_ROOM_NAMES, DW_ROOM_COLS, DW_ALAY,
-  dwHasArch, dwArchModel, dwArchFaces, dwRegionAt, dwRoomInfo, dwRoomOfPt, dwArchPrims, dwDimPrims, dwDimTxt, dwArchSync, dwArchPts,
+  dwHasArch, dwArchModel, dwArchFaces, dwRegionAt, dwRoomInfo, dwRoomOfPt, dwRoomOfItem, dwArchPrims, dwDimPrims, dwDimTxt, dwArchSync, dwArchPts,
   dwRoomRows, dwOpenRows, dwWallQty, dwFxQty, dwArchDxf, dwArchSheets, dwArchSchedRows, dwPaintTable, dwWallAt, dwHatchSegs, dwTriangulate, dwWallOff});

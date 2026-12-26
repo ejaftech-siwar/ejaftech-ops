@@ -19,6 +19,270 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v347 — 2026-12-26
+All the code of v346 was read again, from the first line of each file to its last,
+and the faults found were corrected. Nothing new was built. Built on v346; an
+app on v345 can go straight to it. **The app works with the rules it has (v72).** `firestore-rules-v73.rules` is an extra step for
+privacy, described below. No new APK, no new module.
+
+### Why
+William asked: "review the code of v346 completely". The last read of all the code was
+in v342. Each fault below was first shown to happen on v346 (in a browser with a copy
+of the database and its rules, or by running the function), then corrected, then
+shown not to happen. The few found only by reading say so.
+
+### Corrected: work that was lost
+1. **An e-mail sent without a signal was reported as sent.** The service worker answered
+   for the mail server with the app's own page. Other servers are left alone now (sw.js).
+2. **What was being typed vanished when somebody else's record arrived**, or the caret
+   jumped into the middle. A redraw now keeps the words, the caret and the opened
+   sections, and waits while a box, a form or a signature is half entered (01).
+3. **"Log a Daily Log entry" in Maintenance wrote over an older entry** that was open for
+   editing (05).
+4. **Linking a request, Detect site or a scan removed the other projects** of an entry
+   made for several (03).
+5. **Two people on one saved thing:** a report or guide (12, 20), a claim, quotation,
+   variation, advance or risk (14, 16, 17), a drawing's settings (27, 28), a material
+   request (60), a QHSE record (48), a floor of a building (69), a nametag (06), a
+   signature on an evaluation (26). The later save wiped the earlier one. Now the newer
+   data is kept, or the app asks.
+6. **Photos still being prepared were left out** when Save was tapped: incidents, QHSE,
+   saved reports (05, 12, 48). Save waits for them.
+7. A guide opened with pages missing on a weak signal and saved lost those pages (20).
+8. Opening a saved report, a QHSE record from Search or "Start a new one" threw away a
+   half-written form without a word (12, 48).
+9. Drawings: a restored copy pointed at a plan that had been deleted; a plan was deleted
+   while a drawing in the Recycle Bin used it; Delete in a rack's window deleted the rack;
+   drawing while Save folds a large CAD file (27, 28, 35).
+10. Lists and settings kept the old words on the screen after a refused or a late save
+    (05, 06, 07, 11).
+
+### Corrected: wrong records and figures
+1. **"✓ Close job" recorded the job as Cancelled** (03).
+2. **A night shift, or an evening entry saved after midnight, moved to the next day** (01).
+3. **Start with no End was saved as 0:00 hours** with "Saved ✓". It asks now (03).
+4. **Money** (14, 15, 16): invoices in dinars that could not be closed or read as overpaid;
+   a quotation accepted twice; a loss without its minus on a phone set to Arabic;
+   1،500،000 and 1.500.000 read as 0; the cost report of part of a month; a renamed
+   client's page saying nothing is owed. Declined quotations and rejected variations can
+   be reopened.
+5. **Decimals:** 3.15 stored as 315 in the carbon factors, "3,5" litres as 35, "45,5" as
+   455% (03, 07, 12, 13, 19). Arabic digits typed in number boxes no longer disappear.
+6. **A space after a tracked name hid all of that person's entries from them** (06, 01).
+   Names with two spaces were saved as another name (many lists).
+7. **GPS:** "km away" where two areas have a site of the same name (13, 61).
+8. **Requests and SLA:** with the company's own statuses a new request counted as answered;
+   deleting a finished task turned "met" into "breached" (01, 09).
+9. **Reports:** departments that did not add up to the total, filters not named on the
+   PDF, shared trips and old leaves, warranty ending today, CSV with Arabic, the PM
+   report with the last project's words and photos, Excel in guides (1,234,567.50, 36:00,
+   00125, 1 1/4), the handover dossier with "Documents Issued (0)", Arabic with English
+   words in Word files (02, 04, 12, 20, 25, 44, 49).
+10. **QHSE:** the activities of an approved inspection plan stood in Open actions with no way
+    to close them; times printed in UTC; lighting under its minimum read "Over limit" (48, 49).
+11. **Imports:** projects without a Status column switched sites on again; "2027" as a date
+    became 1905 (05).
+12. Copying the ready check list of seven systems copied the CCTV one (07).
+
+### Corrected: drawings
+1. **Gas** (46, 50, 51): a room with no typed height was taken as 3 m; cylinders outside the
+   rooms were ordered twice; pipe risers and check valves.
+2. **Solar rows** (54): the space for "no shade at noon on 21 December" was worked out for
+   33° N. Erbil is 36.2° N: 7.55 m from row to row for the usual table, not 7.16 m.
+3. **Poles** (43): anchors longer than the slab; an earth rod ordered where the building's
+   bar is used; holes of a tower with 6 or 8 bolts a leg; sheets with words cut off.
+4. **Power** (33): the incomer is chosen for the phase that carries most and for the load
+   left when one of two feeds fails; standby generators are on the single line and
+   checked; PoE counts; numbering gives 3-phase loads and racks their own circuits;
+   schedules that ran off the sheet.
+5. **Racks, boxes, cabling** (41, 42, 45): renaming a switch, a rack or a board reaches
+   everything that points at it; units of different heights are separate lines; fans and
+   the air conditioner of a rack; splices in a closure; voltage drop; own cable types.
+6. **Ready-made plans and buildings** (68 to 71): data halls and banking halls that were
+   missing in some sizes; stairs nobody could climb; two roofs at the wrong height; what
+   was asked for and does not fit is said; copies between floors; cables between floors in
+   the schedules and the materials.
+7. **AutoCAD files** (35, 36, 38): slanted notes, tables drawn at 0,0, trim and offset on arcs,
+   mirrored texts, hidden parts and line types when written back.
+8. **Walls and 3D** (30, 31, 32, 37, 53, 57): partitions follow a wall that is made thinner,
+   dimensions follow what they measure, room names of the elevation sheet, asphalt that
+   hid bay lines, 3D that stayed empty after the phone took its memory back.
+9. **Export** (29, 60, 71): a drawing whose plan could not be read was exported on empty paper
+   with "exported ✓". It asks first. The cable schedule of a drawing with no scale.
+10. **Calculators** (52, 55, 62, 64): storage of a camera with no width typed, RAID 10, the
+    drive-thru check with cars going left, what fails when a board is fed from another floor.
+
+### Corrected: the app itself
+1. **A new version took over without "Update now"** and Update now then downloaded all
+   5.4 MB again. It waits now, and only what changed is downloaded (sw.js).
+2. **Force update without a signal left the phone with no app** (12).
+3. The screen stayed pushed aside after a swipe when data arrived (01).
+4. Enter on Cancel answered Yes (01).
+5. **An admin on a phone could not remove a photo of a Resolution:** its × was under the
+   picture (app.css). The list of AutoCAD layers was white on white in Dark (app.css).
+6. **A client's live page that was revoked opened again**; a client's phone kept a copy of
+   the other clients' pages; a login linked to a second client took the first one's page
+   away (01, 08).
+7. Messages sent twice and numbers taken twice by a second tap (10, 02, 48); staff who had
+   left still in "All staff" (01, 09); snoozed alerts that came back or hid from the next
+   person on the phone (01).
+8. The editor: tables with merged cells, pasted lists, text moved with tracked changes (21).
+9. The Dashboard on a site with many old photos: 235 ms at each redraw, now 1 ms (67).
+10. HR and Support see a project as a page to read; they were offered a form that was then
+    refused (06).
+11. The audit fails on a repository where the DWG reader stands in Vendor/, as it does on
+    GitHub, so the check there (Actions) could not turn green. The app finds the reader
+    there, and the audit does now too.
+
+### Rules v73 (optional, for privacy)
+`publicShares` allowed `read` to everybody. In Firestore that is two rights: opening one
+page by its link, which clients need, and asking for the list of all of them, which
+nobody outside needs. v73 leaves the first and keeps the second for admins. One rule
+changes. v347 is ready for it; v346 and older ask for the list on every staff account,
+so publish v73 once the phones run v347. Rollback: v72.
+
+### Look at your own data once
+- Jobs closed with "✓ Close job" before v347 may say Cancelled.
+- Sustainability factors such as 315 or 268 (3.15, 2.68); devices with a date in 1905.
+- Check lists of UPS, BMS, Public Address, Intercom, Barriers, Nurse Call and Clocks that
+  hold CCTV items: "Restore defaults" puts the right ones back.
+- Sites that an import of projects switched on again.
+- **Drawings already issued:** quantities of gas, cylinders, gas pipe, check valves, pole
+  anchors and earthing, breakers of boards, and the space between solar rows (where it
+  was not typed) can differ from the sheets printed before. Open and compare before
+  ordering.
+
+### Left for William to decide
+- A trip or leave over the end of a month counts whole in the month it starts, and in
+  both months in the Employee Report.
+- HR and Support can delete a project but not add or edit one.
+- An accepted quotation or an approved variation can still be edited.
+- A system without a scope value hardly counts in the overall % of a progress report.
+- The role "manager" can be given only in the Firebase Console.
+- "Duplicate" of a single drawing keeps the IP, MAC and serial numbers of its devices (a
+  duplicated building does not).
+
+### Files
+Changed: every module but 39, 40, 56, 59 and 66, their min/ files, app.css, sw.js,
+audit-package.js, tests/browser-test.mjs, README.md, CHANGELOG.md. New:
+tests/checks-v347.cjs, firestore-rules-v73.rules.
+
+### Checked
+- `node audit-package.js`: 934 checks passed, 0 failed (v346: 595). The 339 new ones are in
+  tests/checks-v347.cjs: one for each fault that could be shown, and each was seen to fail
+  on v346 (but one guard for the first start). `tests/browser-test.mjs` passed, with two
+  new checks.
+- The browser tests written in the review (about 200: two phones on one record, weak
+  and lost signal, swipes and typing while data arrives, exports opened and read) were
+  run again on the version with everything in it, not only on the part they were
+  written for.
+- The 113 test journeys of the earlier reviews, each on v346 and on v347: the same but for
+  what was corrected. The differences were gone through one by one.
+- About 6,900 random taps in the nine roles: no script error, no refused write, no broken
+  text.
+- Update from v345, laid out as it is on GitHub (Vendor/), and from v346: the new version
+  waits, Update now brings it, a half-finished upload is refused, the app starts offline.
+- Rules v73 against v72 for a visitor, an employee, a client and an admin: only the list
+  of the live pages differs.
+- The packages were unpacked and compared with this folder, file by file, and the audit
+  was run inside.
+
+### Known limits
+- Not tried on a phone, nor with the real data.
+- A review like this lowers the number of faults. It does not prove that none is left.
+- An edit saved offline still writes the whole record when it goes out: what somebody
+  else changed in the same record meanwhile can be lost.
+- Firestore's own clock, push messages and real mail servers were not part of the tests.
+
+---
+
+## v346 — 2026-12-26
+The main blue of the app can be changed, with ten ready colour sets, and the
+heights of cameras in Drawings. Built on v345. **No new Firestore rules** (v72
+stays), no new APK, no new module and nothing new in Firebase.
+
+### Why
+William asked for a way to change the app's main blue, with sets of colours that
+look better together, and for the texts, lines and letters to stay matched when
+they change. Then for two things about cameras: in a warehouse with walls of 8 m a
+new camera hung at 3 m and looked low, so a new one should start near the top of
+its wall, and one button should change the height of all cameras.
+
+### Changed
+1. **Colour sets** (01, 07; Settings › This Device › Appearance). EJAF Blue (the
+   original), Royal, Indigo, Petrol, Emerald, Olive, Copper, Burgundy, Plum and
+   Graphite. One tap changes the header, tabs, bottom bar, buttons, table heads,
+   headings, cards, lines, greys, backgrounds, charts and the bars of Drawings,
+   with an accent that fits. "Back to EJAF Blue" is one tap too.
+2. **Main colour** of one's own, beside the accent. A colour on which white cannot
+   be read is made darker, and the card says so.
+3. **How it stays readable.** Each of the 188 blues of the screens has a name now and
+   gets a colour of the set with the same brightness as the blue it stands for, so
+   each text keeps the contrast it had. With nothing chosen the blues themselves
+   show: the first look is v345's.
+4. Kept on the device, like the accent. index.html puts it on the page before the
+   first paint, so the old blue does not flash. The phone's status bar follows. An
+   accent or a surface chosen before stays until a set is tapped.
+5. **What keeps its colour:** the logo and the icon, everything printed or exported,
+   the paper of a drawing, and colours with a meaning (status, warnings, hours,
+   projects, departments, drawing systems).
+6. **A new camera starts near the top of its wall** (58, 28): 0.3 m under the wall's
+   top, or under the room's ceiling when that is lower. In a corner the higher wall
+   counts. Dragged to another wall it takes that wall's height, until its height is
+   typed by hand. In the open, beside a parapet or a fence, for a fisheye and on a
+   drawing with no scale it is 3 m as before. On a pole, a carport column or the
+   roof it keeps their rules. Cameras already on a drawing do not move.
+7. **Height of all cameras** (58): in the ⋯ menu and on a camera's panel. One height
+   for all, or each from its own wall. It shows each camera's height before and
+   after, says when one would be above its wall or ceiling, and is one step of
+   undo. Cameras on poles, carport columns and the roof are left out unless they
+   are ticked. Nothing but the height changes.
+8. A camera's panel says when it hangs too high for a level of the coverage, even
+   right below it.
+
+### Review
+Faults of v345 found on the way, all corrected:
+1. The number of a document on the cards of HR and PM reports could not be read.
+2. The Template button beside a section's title was there and could not be seen.
+3. Outdoor: words on the section bars, some chips and the SLA note were dark on dark.
+4. Dark: the symbol on a device's panel in Drawings, the ring of a figure on the
+   Dashboard and the label over Quick add could hardly be seen; the last row
+   of the HR report (GRAND TOTAL) was pale blue on gold.
+5. The distances and the DORI check on a camera's panel kept the old numbers after
+   its height, lens or pixels were changed, until it was opened again.
+
+### Files
+Changed: 01 to 16, 19, 20, 22, 23, 28, 48, 57, 58, 67, 69 and their min/ files, app.css,
+theme.css, index.html, sw.js, audit-package.js, tests/browser-test.mjs,
+README.md, CHANGELOG.md. New: tests/checks-v346.cjs.
+
+### Checked
+- `node audit-package.js`: 595 checks passed, 0 failed (v345: 567). The new ones are in
+  tests/checks-v346.cjs. `tests/browser-test.mjs` passed, with three new checks.
+- **Contrast measured, not judged by eye:** about 270 screens, windows and forms, in
+  Light, Dark, Outdoor and every surface, on a phone and on a computer, with the ten
+  sets and with main colours as hard as yellow and black. No text reads worse than it
+  did in blue. A search for blue left behind found only what keeps its colour on
+  purpose.
+- With EJAF Blue, the colours of every element on those screens were compared with
+  v345: the same, apart from the corrections under Review.
+- Cameras: placed by finger and by mouse, dragged, undone; beside high, low and
+  shared walls, in corners, in offices inside a hall, on poles, carports and roofs, on
+  the floors of a building; coverage, DORI, What it sees, 3D and the copy of a floor
+  follow the height.
+- Update from v345, offline start and a half-finished upload.
+- The 226 journeys of the earlier reviews: the same results as v345. About 8,500 random
+  taps in the nine roles, more than half with another colour on: no fault. Going from tab to tab takes as long as in v345.
+
+### Known limits
+- The strip under Android's own buttons is a colour written in the APK. A page cannot
+  change it; a new APK can.
+- While the installed app opens, Android shows the icon on EJAF's blue: that is in the
+  manifest and the APK, one for everybody.
+- Not tried on a phone, nor with the real data.
+
+---
+
 ## v345 — 2026-12-25
 Plans drawn from their length and width, buildings of several floors, a faster
 swipe between tabs, and a review. Built on v344. **No new Firestore rules** (v72

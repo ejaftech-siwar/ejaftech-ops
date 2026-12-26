@@ -43,7 +43,7 @@ function _dwCadCore(input, opt){
   for(i = 0; i + 1 < lines.length; i += 2){
     var code = parseInt(lines[i], 10);
     if(code !== code) return {ok:false, err:"notdxf"};
-    C[k] = code; V[k] = lines[i + 1]; k++;
+    C[k] = code; V[k] = (code === 8 || code === 2 || code === 6) && lines[i + 1].indexOf("\\U+") >= 0 ? lines[i + 1].replace(/\\U\+([0-9A-Fa-f]{4})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); }) : lines[i + 1]; k++;      // v347: as in 27
     if(code === 0 && lines[i + 1].trim() === "EOF") break;       // v342: blank lines or a Ctrl-Z after the end do not make it unreadable
   }
   N = k; lines = null;
@@ -333,6 +333,15 @@ function _dwCadCore(input, opt){
     if(spl) o.sa = 1;
     return o;
   }
+  // v347: a polyline whose width changes along it (AutoCAD's arrows and north signs)
+  // keeps the width at the start and end of each piece; the DXF written back had lost
+  // it, and the arrow heads with it
+  function widths(o, W){
+    var any = false, same = true;
+    for(var i = 0; i < W.length; i++){ if(W[i] > 0) any = true; if(W[i] !== W[0]) same = false; }
+    if(!any) return;
+    if(same) o.w = W[0]; else { delete o.w; o.ww = W; }
+  }
   function ent(r){
     var t = r.t, o;
     switch(t){
@@ -340,34 +349,36 @@ function _dwCadCore(input, opt){
         o = common(r, "L"); o.p = [gn(r, 10, 0), gn(r, 20, 0), gn(r, 11, 0), gn(r, 21, 0)]; break;
       case "LWPOLYLINE": {
         o = common(r, "P");
-        var vs = [], bs = [], anyB = false, cur = -1, nx = neg(r);
+        var vs = [], bs = [], anyB = false, cur = -1, nx = neg(r), ws = [], cw = gn(r, 43, 0);
         for(var x = r.a; x < r.b; x++){
           var c = C[x];
-          if(c === 10){ vs.push(nx ? -fl(x) : fl(x), 0); bs.push(0); cur = bs.length - 1; }
+          if(c === 10){ vs.push(nx ? -fl(x) : fl(x), 0); bs.push(0); ws.push(cw, cw); cur = bs.length - 1; }
           else if(c === 20 && cur >= 0) vs[2 * cur + 1] = fl(x);
+          else if((c === 40 || c === 41) && cur >= 0) ws[2 * cur + c - 40] = fl(x);
           else if(c === 42 && cur >= 0){ var bv = fl(x); bs[cur] = nx ? -bv : bv; if(bv) anyB = true; }
         }
         if(vs.length < 4) return null;
         o.v = vs; if(anyB) o.b = bs;
         if(gn(r, 70, 0) & 1) o.z = 1;
-        var cw = gn(r, 43, 0); if(cw > 0) o.w = cw;
+        widths(o, ws);
         break;
       }
       case "POLYLINE": {
         var f = gn(r, 70, 0) | 0;
         if(f & 16 || f & 64){ skipped["3D mesh"] = (skipped["3D mesh"] || 0) + 1; return null; }
         o = common(r, "P");
-        var vs2 = [], bs2 = [], anyB2 = false, nx2 = !(f & 8) && neg(r);
+        var vs2 = [], bs2 = [], anyB2 = false, nx2 = !(f & 8) && neg(r), ws2 = [], cs = gn(r, 40, 0), ce = gn(r, 41, 0);
         (r.ch || []).forEach(function(v){
           if(v.t !== "VERTEX") return;
           if((gn(v, 70, 0) | 0) & 16) return;          // spline frame control point
           var b = gn(v, 42, 0);
           vs2.push(nx2 ? -gn(v, 10, 0) : gn(v, 10, 0), gn(v, 20, 0)); bs2.push(nx2 ? -b : b); if(b) anyB2 = true;
+          ws2.push(gn(v, 40, cs), gn(v, 41, ce));
         });
         if(vs2.length < 4) return null;
         o.v = vs2; if(anyB2) o.b = bs2;
         if(f & 1) o.z = 1;
-        var cw2 = gn(r, 40, 0); if(cw2 > 0 && cw2 === gn(r, 41, 0)) o.w = cw2;
+        widths(o, ws2);
         break;
       }
       case "CIRCLE":
@@ -412,6 +423,10 @@ function _dwCadCore(input, opt){
         break;
       case "MTEXT": {
         o = common(r, "M");
+        // v347: AutoCAD 2018 and later put the text's columns after the text itself, in an
+        // "Embedded Object" whose codes mean other things: its insertion point was read as
+        // the text's direction, and notes stood at a slant
+        for(var x5 = r.a; x5 < r.b; x5++) if(C[x5] === 101){ r = {t:r.t, a:r.a, b:x5}; break; }
         var parts = [], last = "";
         for(var x4 = r.a; x4 < r.b; x4++){ if(C[x4] === 3) parts.push(V[x4]); else if(C[x4] === 1) last = V[x4]; }
         o.s = parts.join("") + last;
@@ -743,6 +758,7 @@ function dwCadMtextPlain(s){
   s = s.replace(/\\P/g, "\n").replace(/\\~/g, " ").replace(/\t/g, " ");   // v304: a tab stop shows as a space
   s = s.replace(/\\S([^;]*?)[\^\/#]([^;]*);/g, "$1/$2");
   s = s.replace(/\\[ACcFfHhQTWp][^;]*;/g, "").replace(/\\[LlOoKkNnX]/g, "");
+  s = s.replace(/\^[IM]/g, " ").replace(/\^J/g, "\n").replace(/\^ /g, "^");   // v347: "^I" is how AutoCAD writes a tab (numbered notes read "1.^ICABLES")
   s = s.replace(/[{}]/g, "").replace(/\u0001/g, "\\").replace(/\u0002/g, "{").replace(/\u0003/g, "}");
   return _dwCPct(s);
 }
@@ -770,14 +786,16 @@ function _dwCMtext(e){
 // Arial's; a line is only broken when it is clearly wider than the box, because
 // the drawing's own font may be narrower.
 function _dwCWrap(s, h, wd){
+  // v347: an empty line keeps its place, as in AutoCAD: what followed it moved up
   const out = [], em = h / 0.72, W = t => typeof dwTextEm === "function" ? dwTextEm(t, false) * em : t.length * h * 0.7, max = wd > 0 ? wd * 1.1 : 0;
   s.split("\n").forEach(t => {
-    if(t.trim() === "") return;
+    if(t.trim() === ""){ out.push(""); return; }
     if(!(max ? W(t) > max * 1.05 : t.length > 240)){ out.push(t); return; }
     let ln = "";
     t.split(/\s+/).filter(Boolean).forEach(q => { const n = ln ? ln + " " + q : q; if(ln && (max ? W(n) > max : n.length > 240)){ out.push(ln); ln = q; } else ln = n; });
     if(ln) out.push(ln);
   });
+  while(out.length && !out[out.length - 1]) out.pop();
   return out;
 }
 // 2D affine matrices [a b c d e f]: x' = a x + c y + e, y' = b x + d y + f
@@ -800,6 +818,33 @@ function _dwCApplyT(M, t){
   const X = M[0] * t.x + M[2] * t.y + M[4], Y = M[1] * t.x + M[3] * t.y + M[5];
   const sy = Math.hypot(M[2], M[3]), ang = Math.atan2(M[1], M[0]) * 180 / Math.PI, det = M[0] * M[3] - M[1] * M[2];
   return Object.assign({}, t, {x:X, y:Y, h:t.h * sy, r:(det < 0 ? -t.r : t.r) + ang});
+}
+// v347: lettering that ends up upside down is turned to be read, about its own box: its
+// top and bottom change over too (they did not, and the words of a block turned by 180°
+// or mirrored top to bottom stood one text height from their place). mir: M mirrors.
+function _dwCRead(t, mir){
+  let r = (((t.r || 0) % 360) + 360) % 360, al = t.al, va = t.va;
+  const tb = () => { va = va === "b" ? "t" : va === "t" ? "b" : va; };
+  if(mir) tb();
+  if(r > 90.5 && r <= 270.5){ r = (r + 180) % 360; al = al === "l" ? "r" : al === "r" ? "l" : al; tb(); }
+  return Object.assign(t, {r, al, va});
+}
+// The lines of a paragraph turned like that, from the top down again.
+function _dwCRows(X, n0){
+  const n = X.length - n0; if(n < 2) return;
+  const a = X[n0], b = X[X.length - 1], r = (a.r || 0) * Math.PI / 180;
+  if((b.y - a.y) * Math.cos(r) - (b.x - a.x) * Math.sin(r) > 1e-9){ const S = X.slice(n0).map(t => t.s).reverse(); for(let i = 0; i < n; i++) X[n0 + i].s = S[i]; }
+}
+// A table is a block reference: AutoCAD keeps its lines and words in a block drawn
+// from 0,0, and the table says where that stands (read again from what was kept, so
+// drawings imported before v347 are right too).
+function _dwCTabAt(e){
+  if(e.et !== "ACAD_TABLE") return null;
+  if(e._at) return e._at;
+  const g = e.g || [], one = c => { const i = g.indexOf(c); return i < 0 ? 0 : parseFloat(e.v[i]) || 0; }, dx = one(11), dy = one(21);
+  const at = {x:one(10), y:one(20), r:dx || dy ? Math.atan2(dy, dx) * 180 / Math.PI : 0};
+  Object.defineProperty(e, "_at", {value:at, configurable:true});
+  return at;
 }
 
 // The shapes one entity draws: polylines and texts, in world units. Parts of a
@@ -828,7 +873,8 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
   const lay = pl != null && e.l === "0" ? pl : (pl != null ? e.l : null);
   const col = e.c === 0 ? pc : e.c != null ? e.c : (pl != null && e.l === "0" ? pc : null);
   const push = (pts, z, f) => { if(pts && pts.length >= 4){ const g = {p:M === null ? pts : _dwCApplyP(M, pts), z:z ? 1 : 0, l:lay, c:col}; if(f) g.f = f; P.push(g); } };
-  const pushT = t => { if(t && t.s && t.h > 0) X.push(Object.assign(_dwCApplyT(M, t), {l:lay, c:col})); };
+  const mir = !!M && M[0] * M[3] - M[1] * M[2] < 0;      // v347
+  const pushT = t => { if(t && t.s && t.h > 0) X.push(Object.assign(_dwCRead(_dwCApplyT(M, t), mir), {l:lay, c:col})); };
   switch(e.t){
     case "L": push(e.p, 0); break;
     case "P": push(_dwCPline(e.v, e.b, e.z), e.z); break;
@@ -837,7 +883,7 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
     case "E": { const q = _dwCEllipse(e); push(q.p, q.z); break; }
     case "S": push(_dwCSpline(e), (e.f & 1) === 1); break;
     case "T": pushT(_dwCText(e)); break;
-    case "M": _dwCMtext(e).forEach(pushT); break;
+    case "M": { const n0 = X.length; _dwCMtext(e).forEach(pushT); _dwCRows(X, n0); break; }
     case "O": {
       // v308: a point is a small cross of one fixed size on the sheet. Only its
       // centre follows the block it sits in; before, the cross was scaled with the
@@ -862,7 +908,7 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
       (e.at || []).forEach(a => {
         if(a.inv) return;
         const t = _dwCText(a), al = a.l && a.l !== "0" ? a.l : lay;
-        X.push(Object.assign(_dwCApplyT(M, t), {l:al, c:a.c != null ? a.c : col}));
+        X.push(Object.assign(_dwCRead(_dwCApplyT(M, t), mir), {l:al, c:a.c != null ? a.c : col}));
       });
       break;
     }
@@ -871,8 +917,8 @@ function _dwCTessInto(e, base, P, X, M, stack, pl, pc){
     case "X": {
       const B = e.bn && base && base.blocks[e.bn];
       if(B && stack.indexOf(e.bn) < 0){
-        const myL = lay == null ? e.l : lay, myC = e.c != null ? e.c : col;
-        for(const s of B.e) _dwCTessInto(s, base, P, X, M, stack.concat([e.bn]), myL, myC);
+        const myL = lay == null ? e.l : lay, myC = e.c != null ? e.c : col, at = _dwCTabAt(e), Mt = at ? _dwCMul(M, _dwCInsM(at, B)) : M;      // v347
+        for(const s of B.e) _dwCTessInto(s, base, P, X, Mt, stack.concat([e.bn]), myL, myC);
       }
       break;
     }
@@ -1111,7 +1157,7 @@ function dwCadXform(e, M){
   };
   switch(n.t){
     case "L": pts(n.p); break;
-    case "P": pts(n.v); if(n.w) n.w *= s; break;
+    case "P": pts(n.v); if(n.w) n.w *= s; if(n.ww) n.ww = n.ww.map(x => x * s); break;
     case "C": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; n.r *= s; break; }
     case "A": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; n.r *= s; n.a0 = _dwCAng(n.a0 + rot); n.a1 = _dwCAng(n.a1 + rot); break; }
     case "E": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; const mx = M[0] * n.mx + M[2] * n.my, my = M[1] * n.mx + M[3] * n.my; n.mx = mx; n.my = my; break; }
@@ -1234,7 +1280,7 @@ function dwCadOnMode(m){
 }
 function _dwCSnap(w){
   if(typeof dwCadSnapP === "function"){ try{ const s = dwCadSnapP(w, 14, _dwE && _dwE.ct && _dwE.ct.base); if(s && s.k !== "Nea") return {p:s.p, k:s.k}; }catch(e){} }
-  if(typeof dwASnap === "function"){ try{ const s = dwASnap(w, {px:14}); if(s) return {p:s.p, k:s.k}; }catch(e){} }
+  if(typeof dwASnap === "function"){ try{ const s = dwASnap(w, {px:14, bg:false}); if(s) return {p:s.p, k:s.k}; }catch(e){} }      // v347: bg:false: the drawing's own points are found above; a list of all of them was made anew after every edit
   return {p:w, k:""};
 }
 function _dwCSelBox(){
@@ -1327,7 +1373,7 @@ function dwCadTap(g, dbl){
     dwEdChanged(); dwEdPanel();
     _dwCKeptHint(r.kept);
     if(ct.k === "ccopy"){ ct.n = (ct.n || 0) + r.ids.length; ct.hover = null; ct.M = null; dwEdRenderTmp(); if(!r.kept) dwEdModeHint(); }
-    else { E.ct = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp(); if(!r.kept) dwEdModeHint(); }
+    else { E.ct = null; E.mode = "cselect"; dwEdTools(); dwEdPanel(); dwEdRenderTmp(); if(!r.kept) dwEdModeHint(); }
     return true;
   }
   return true;
@@ -1355,7 +1401,7 @@ window.dwCadTyped = function(){
   const r = dwCadApply(E.cs, M, ct.k === "ccopy");
   dwEdChanged(); dwEdPanel();
   _dwCKeptHint(r.kept);
-  if(ct.k !== "ccopy"){ E.ct = null; E.mode = "cselect"; dwEdTools(); }
+  if(ct.k !== "ccopy"){ E.ct = null; E.mode = "cselect"; dwEdTools(); dwEdPanel(); }
   dwEdRenderTmp(); if(!r.kept) dwEdModeHint();
 };
 window.dwCadNext = function(){ const E = _dwE; if(!E || !E.ct) return; if(!(E.cs || []).length) return toast("Pick at least one object first"); E.ct.stage = "base"; dwEdModeHint(); };
@@ -1388,7 +1434,7 @@ function dwCadKey(ev, mod){
   if((ev.key === "Delete" || ev.key === "Backspace") && (E.cs || []).length){ ev.preventDefault(); dwCadEraseSel(); return true; }
   if(ev.key === "Escape"){
     if(document.getElementById("dwSheet")) return false;
-    if(E.ct && E.ct.k !== "drag"){ E.ct = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp(); dwEdModeHint(); return true; }
+    if(E.ct && E.ct.k !== "drag"){ E.ct = null; E.mode = "cselect"; dwEdTools(); dwEdPanel(); dwEdRenderTmp(); dwEdModeHint(); return true; }
     if((E.cs || []).length){ dwCadClear(); return true; }
   }
   if(ev.key === "Enter" && E.ct && E.ct.stage === "pick"){ ev.preventDefault(); dwCadNext(); return true; }
@@ -1474,7 +1520,7 @@ function dwCadTmpSVG(){
   if(ct.M){
     const C = E.bg.cad;
     let dd = "", n = 0;
-    for(const id of E.cs || []){ const e = C.byId.get(id); if(!e || e.t === "X") continue; const T = dwCadTess(e, C.base); dd += _dwCPathOf(T, ct.M, o); T.X.forEach(t => { const q = _dwCApplyT(ct.M, t); if(n < 300){ parts.push(`<g stroke="#C62828" stroke-width="1.5" vector-effect="non-scaling-stroke">${_dwCTextRect(q, o)}</g>`); n++; } }); if(dd.length > 600000) break; }
+    for(const id of E.cs || []){ const e = C.byId.get(id); if(!e || e.t === "X") continue; const T = dwCadTess(e, C.base); dd += _dwCPathOf(T, ct.M, o); T.X.forEach(t => { const q = _dwCRead(_dwCApplyT(ct.M, t)); if(n < 300){ parts.push(`<g stroke="#C62828" stroke-width="1.5" vector-effect="non-scaling-stroke">${_dwCTextRect(q, o)}</g>`); n++; } }); if(dd.length > 600000) break; }
     parts.unshift(`<path d="${dd}" fill="none" stroke="#C62828" stroke-width="1.5" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
   }
   if(ct.base){
@@ -1501,7 +1547,9 @@ function _dwCColOpts(cur){
 }
 function dwCadPanelHTML(){
   const E = _dwE;
-  if(!dwCadReady() || !(E.cs || []).length) return "";
+  // v347: only while picking: under a command it lay over the hint's own buttons (Keep
+  // originals, Apply, Done) and over the place to tap, and its ✕ dropped what was picked
+  if(!dwCadReady() || !(E.cs || []).length || E.mode !== "cselect") return "";
   const C = E.bg.cad, sel = E.cs.map(id => C.byId.get(id)).filter(Boolean);
   if(!sel.length) return "";
   const kinds = {};
@@ -1672,6 +1720,15 @@ window.dwCadLayNew = async function(){
   if(E.bg.cad.lays.some(l => l.n.toLowerCase() === nm.toLowerCase())){ toast("There is already a layer called " + nm); return dwCadLayersOpen(); }
   dwEdBegin();
   const c = dwCadOf(E.d);
+  // v347: a layer of the file that was deleted here comes back under its name; "Create" did nothing
+  const was = E.bg.cad.base.layers.find(l => l.n.toLowerCase() === nm.toLowerCase());
+  if(was && (c.lay[was.n] || {}).gone){
+    c.lay[was.n] = nm === was.n ? {} : {nm};
+    dwCadTouch(c);
+    dwEdChanged();
+    dwCadLayersOpen();
+    return;
+  }
   let key = nm, i = 2;
   while(E.bg.cad.lays.some(l => l.k === key)) key = nm + "~" + (i++);
   c.nl.push({n:key, c:7, lt:""});
@@ -1791,10 +1848,13 @@ async function dwCadBeforeSave(E){
   E._baking = true;
   try{
     dwEdHint("<span>Folding your CAD changes into the drawing file…</span>");
-    const base = E.bg.cad.base, m = dwCadBake(base, c);
+    const base = E.bg.cad.base, m = dwCadBake(base, c), at0 = JSON.stringify(c);
     const enc = dwCadEncode(m, null, base.o, base.ext);
     const put = await _dwCPutModel(enc, E.id, msg => dwEdHint(`<span>${_dwEsc(msg)}</span>`));
     if(put.tooBig) return true;                         // the size check that follows explains
+    // v347: what was drawn while the file was on its way is not in it, and was thrown
+    // away with the list: the list is saved as it stands, and folded at the next save
+    if(JSON.stringify(E.d.cad || null) !== at0){ dwFileDel(put.f.fid, put.f.parts); return true; }
     const old = E.d.bg;
     E.d.bg = Object.assign({}, old, {fid:put.f.fid, parts:put.f.parts, enc:put.f.enc, bytes:put.f.bytes, n:enc.E.length,
       layers:enc.L.map(l => ({n:l[0], c:l[1]})), at:dwNow(), by:dwMe()});
@@ -1832,7 +1892,10 @@ function dwCadDxfInto(W, V, hid, names){
     if(!lt || /^(continuous|bylayer|byblock)$/i.test(lt)) return "";
     const L = base.ltypes && base.ltypes[lt];
     if(!L || !L.p || !L.p.length) return "";
-    return W.ltype(lt, L.p);
+    // v347: the file is written with a line type scale of 1, so the original's goes into
+    // the dashes: in a drawing in mm they came out too small to see, as full lines
+    const k = Number(base.lts) > 0 ? Number(base.lts) : 1;
+    return W.ltype(lt, L.p.map(v => v * k));
   };
   const lname = key => {
     if(LN.has(key)) return LN.get(key);
@@ -1860,12 +1923,13 @@ function dwCadDxfInto(W, V, hid, names){
     const lt = e.lt ? ltName(e.lt) : ""; if(lt) g(a, 6, lt);
     const c = colOf(e); if(c != null) g(a, 62, c);
   };
-  const pline = (a, e, pts, closed, bul, wd) => {
+  const pline = (a, e, pts, closed, bul, wd, ww) => {
     head(a, "POLYLINE", e); g(a, 66, 1); g(a, 10, "0.0"); g(a, 20, "0.0"); g(a, 30, "0.0"); g(a, 70, closed ? 1 : 0);
     if(wd){ g(a, 40, N(wd)); g(a, 41, N(wd)); }
     const L = lname(e.l);
     for(let i = 0, j = 0; i + 1 < pts.length; i += 2, j++){
       g(a, 0, "VERTEX"); g(a, 8, L); g(a, 10, N(pts[i])); g(a, 20, N(pts[i + 1])); g(a, 30, "0.0");
+      if(ww && ww.length === pts.length && (ww[i] || ww[i + 1])){ g(a, 40, N(ww[i])); g(a, 41, N(ww[i + 1])); }
       if(bul && bul[j]) g(a, 42, N(bul[j]));
     }
     g(a, 0, "SEQEND"); g(a, 8, L);
@@ -1898,9 +1962,10 @@ function dwCadDxfInto(W, V, hid, names){
     return s;
   };
   function one(a, e){
+    if(e.inv) return false;      // v347: what AutoCAD hides (a dynamic block's other states) is not on the screen, and came out visible in the DXF
     switch(e.t){
       case "L": head(a, "LINE", e); g(a, 10, N(e.p[0])); g(a, 20, N(e.p[1])); g(a, 30, "0.0"); g(a, 11, N(e.p[2])); g(a, 21, N(e.p[3])); g(a, 31, "0.0"); return true;
-      case "P": pline(a, e, e.v, e.z, e.b, e.w); return true;
+      case "P": pline(a, e, e.v, e.z, e.b, e.w, e.ww); return true;
       case "C": head(a, "CIRCLE", e); g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0"); g(a, 40, N(e.r)); return true;
       case "A": head(a, "ARC", e); g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0"); g(a, 40, N(e.r)); g(a, 50, N(e.a0)); g(a, 51, N(e.a1)); return true;
       case "E": { const q = _dwCEllipse(e); pline(a, e, q.p, q.z); return true; }
@@ -1912,6 +1977,7 @@ function dwCadDxfInto(W, V, hid, names){
         textTail(a, e, 74); return true;
       case "M":
         _dwCMtext(e).forEach(t => {
+          if(!t.s) return;
           const o = {x:t.x, y:t.y, h:t.h, r:t.r, st:e.st, al:t.al === "c" ? 1 : t.al === "r" ? 2 : 0};
           head(a, "TEXT", e); textBody(a, o); g(a, 1, T(t.s)); textTail(a, o, 73);
         });
@@ -1941,7 +2007,7 @@ function dwCadDxfInto(W, V, hid, names){
         left[_dwCKind(e)] = (left[_dwCKind(e)] || 0) + 1;
         return false;
       case "X":
-        if(e.bn && base.blocks[e.bn]){ head(a, "INSERT", e); g(a, 2, bname(e.bn)); g(a, 10, "0.0"); g(a, 20, "0.0"); g(a, 30, "0.0"); return true; }
+        if(e.bn && base.blocks[e.bn]){ const at = _dwCTabAt(e) || {x:0, y:0, r:0}; head(a, "INSERT", e); g(a, 2, bname(e.bn)); g(a, 10, N(at.x)); g(a, 20, N(at.y)); g(a, 30, "0.0"); if(at.r) g(a, 50, N(at.r)); return true; }
         left[_dwCKind(e)] = (left[_dwCKind(e)] || 0) + 1;
         return false;
     }

@@ -314,7 +314,7 @@ function dw3xZip(files){
 // kind: "png" | "glb" | "obj" | "dxf". Returns {data, name, mime} or null.
 async function dw3xMake(d, kind, X){
   const o = X || {};
-  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false, cut:!!o.cut, roof:o.roof !== false});
+  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false});
   if(!S) return null;
   const base = dwFileBase(d) + " 3D";
   try{
@@ -342,7 +342,8 @@ async function dw3xMake(d, kind, X){
 async function dw3xImages(d, X){
   // v326: the elevations show the roof; the iso and top views look inside
   const elev = Array.isArray(X.views) && X.views.length && X.views.every(v => v !== "iso" && v !== "top");
-  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:true, cut:false, roof:!!elev});
+  // v347: and no room names there: they showed through the outside walls, one over the other
+  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:!elev, cut:false, roof:!!elev});
   if(!S) return [];
   try{
     const out = [];
@@ -362,7 +363,7 @@ function dw3xPaint(P, ims, A, f){
   ims.forEach((im, i) => {
     const c = i % cols, r = Math.floor(i / cols);
     const k = Math.min(cw / im.w, chH / im.h), w = im.w * k, h = im.h * k;
-    const cx = A.x + 4 + c * (cw + gap) + cw / 2, x = cx - w / 2, y = y0 + r * (chH + gap + lbH) + (chH - h) / 2;
+    const cx = A.x + 4 + c * (cw + gap) + cw / 2, x = cx - w / 2, y = y0 + (rows - 1 - r) * (chH + gap + lbH) + (chH - h) / 2;      // v347: the first ones on top (the back stood above the front)
     P.image({url:im.url}, x, y, w, h);
     P.style({stroke:"#C5CED8", fill:null, lw:0.15}); P.path([[x, y, x + w, y, x + w, y + h, x, y + h]], true);
     P.text(im.lb.toUpperCase(), cx, y + h + 2.2 * f, {size:2.6 * f, bold:true, color:DW_NAVY, al:"c"});

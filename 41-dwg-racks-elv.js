@@ -368,6 +368,13 @@ function dwRkBudget(rack, d, N){
   const X = _dwrkPlan(rack, eq, S, W, kg, warn, note);
   return Object.assign({S, W, wA, wB, wAB, wN, needA, needB, kw, pa, pb, btu:W * 3.412, kg, noKg, maxkg, deep, rd, warn, note, poe}, X);
 }
+// v347: the watts the PoE of a rack's switches adds to what is typed for them, by rack (33 needs it for the load schedules)
+function dwRkPoeExtra(d){
+  const out = {};
+  if(!(d.items || []).some(it => (dwKind(it.k) || {}).rack && ((it.p || {}).eq || []).some(q => q.t === "switch" || q.t === "router"))) return out;
+  dwRkNet(d).sws.forEach(X => { const E = X.s.E; if(!E || !(X.load > 0)) return; const x = X.load / 0.88 - (Number(E.q.w) || 0); if(x > 0) out[E.rack.id] = (out[E.rack.id] || 0) + x; });
+  return out;
+}
 // v336: the rack planner checks (ideas from RackArchitect MCP, MIT).
 function _dwrkNm(q){ return q.n || (DW_EQ[q.t] || DW_EQ.other).lb; }
 function _dwrkRt(rack){ try{ return typeof dwEnType === "function" ? dwEnType(rack) : "floor"; }catch(e){ return "floor"; } }
@@ -473,8 +480,8 @@ function dwRkChecks(M){
   return epBad;
 }
 function _dwrkRoom(d, it){
-  if(typeof dwRoomOfPt !== "function" || typeof dwItemCenter !== "function") return "";
-  try{ const c = dwItemCenter(it, d), r = dwRoomOfPt(d, c[0], c[1]); return r ? dwRoomLabel(r) : ""; }catch(e){ return ""; }
+  if(typeof dwRoomOfItem !== "function") return "";
+  try{ const r = dwRoomOfItem(it, d); return r ? dwRoomLabel(r) : ""; }catch(e){ return ""; }
 }
 // The drawn cable between a device and a rack, if there is one.
 function _dwrkCable(d, it, rack){
@@ -622,7 +629,8 @@ function dwElvTrees(d){
     if(none.length) heads.push({N:null, list:none, warn:[]});
     heads.forEach(H => trees.push({sys:"cctv", c:sysC("cctv"), title:"CCTV",
       root:{lb:H.N ? H.N.name : "No recorder set", sub:H.N ? `Recorder${H.N.chn ? " · " + H.N.chn + " ch" : ""} · ${H.list.length} camera${H.list.length === 1 ? "" : "s"}` : "Choose the NVR in each camera", warn:H.warn.join("; ")},
-      groups:grp(H.list, D => D.S.name || "~", (k, L) => k === "~" ? "Switch not set" : k).map(G => {
+      // v347: by the switch found, not by the words typed: "SW-01" and "RK-01-SW-01" were two boxes, one without its ports, PoE and warnings
+      groups:grp(H.list, D => (D.S.sw || D.S).name || "~", (k, L) => k === "~" ? "Switch not set" : k).map(G => {
         const X = N.sws.find(x => x.s.name === G.k);
         return {lb:G.lb, sub:X ? [X.s.ports ? X.devs.length + " / " + X.s.ports + " ports" : "", X.load ? "PoE " + _dwrkFmt(X.load) + (X.s.poe ? " / " + X.s.poe : "") + " W" : ""].filter(Boolean).join(" · ") : "", warn:X ? X.warn.join("; ") : "",
           leaves:G.list.sort((a, b) => _dwrkCmp(a.tag, b.tag)).map(D => ({lb:[D.tag, D.ch ? "ch " + D.ch : "", D.ip, D.S.port ? "p " + D.S.port : ""].filter(Boolean).join(" · "), warn:D.warn.length > 0}))};
@@ -682,8 +690,11 @@ function dwElvTrees(d){
   if(racks.length >= 2 || (racks.length && M.sws.some(s => s.E))){
     const tagN = r => _dwrkNorm(r.tag), upOf = r => { const u = _dwrkNorm((r.p || {}).up); return u ? racks.find(x => x !== r && tagN(x) === u) : null; };
     const swLine = r => M.sws.filter(s => s.E && s.E.rack === r).map(s => s.name + (s.ports ? ` (${s.ports} ports)` : ""));
-    racks.filter(r => !upOf(r)).sort(byTag).forEach(root => {
-      const kids = racks.filter(r => upOf(r) === root).sort(byTag);
+    // v347: racks that name each other as uplink were on no diagram: the first of them stands as the root
+    const roots = racks.filter(r => !upOf(r)), met = new Set(), mark = r => { if(met.has(r)) return; met.add(r); racks.filter(y => upOf(y) === r).forEach(mark); };
+    roots.forEach(mark); racks.slice().sort(byTag).forEach(r => { if(!met.has(r)){ roots.push(r); mark(r); } });
+    roots.sort(byTag).forEach(root => {
+      const kids = racks.filter(r => upOf(r) === root && r !== root).sort(byTag);
       const below = r => { const out = [], seen = new Set([root]); const walk = (x, depth) => racks.filter(y => upOf(y) === x && !seen.has(y)).forEach(y => { seen.add(y); out.push("↳ " + y.tag + (depth ? " (via " + x.tag + ")" : "")); walk(y, depth + 1); }); walk(r, 0); return out; };
       const groups = [{lb:(root.tag || "Rack") + " (this rack)", sub:"Core", leaves:swLine(root).map(s => ({lb:s}))}].concat(kids.map(r => ({lb:r.tag, sub:(DW_CABLES[(r.p || {}).upc] || {}).lb || "uplink",
         leaves:swLine(r).map(s => ({lb:s})).concat(below(r).map(s => ({lb:s})))})));
@@ -716,7 +727,7 @@ function dwElvPages(d, per){
 function dwElvPaint(P, d, chunk, A, f){
   const units = chunk.reduce((a, s, i) => a + s.cols.length + (i ? 1 : 0), 0);
   const colW = Math.min(44 * f, (A.w - 8) / Math.max(units, 1)), bw = colW * 0.88, x0 = A.x + 4;
-  const top = A.y + A.h - 16 * f, rbh = 9 * f, gbh = 8.5 * f, lp = 5.2 * f, lh = 4.2 * f, sz = Math.min(1.9 * f, bw / 14);
+  const top = A.y + A.h - 10 - 6 * f, rbh = 9 * f, gbh = 8.5 * f, lp = 5.2 * f, lh = 4.2 * f, sz = Math.min(1.9 * f, bw / 14);
   const box = (x, y, w, h, c, fill, lb, sub, warn, bold) => {
     P.style({stroke:c, fill, lw:0.3}); P.path([[x, y - h, x + w, y - h, x + w, y, x, y]], true);
     P.text(dwFitText(lb || "", w - 2, sz * (bold ? 1.12 : 1), true), x + w / 2, y - h * (sub || warn ? 0.36 : 0.52), {size:sz * (bold ? 1.12 : 1), bold:true, al:"c", va:"m", color:DW_INK});
@@ -733,7 +744,8 @@ function dwElvPaint(P, d, chunk, A, f){
     const cxs = seg.cols.map((c, i) => sx + i * colW + bw / 2);
     P.style({stroke:T.c, lw:0.35});
     P.path([[rx + rw / 2, top - rbh, rx + rw / 2, busY]], false);
-    if(cxs.length > 1) P.path([[cxs[0], busY, cxs[cxs.length - 1], busY]], false);
+    const bx0 = Math.min(rx + rw / 2, ...cxs), bx1 = Math.max(rx + rw / 2, ...cxs);      // v347: with one group too: its line stopped beside the head end's
+    if(bx1 > bx0 && !seg.cols[0].empty) P.path([[bx0, busY, bx1, busY]], false);
     seg.cols.forEach((C, i) => {
       const gx = sx + i * colW;
       if(C.empty) return;
@@ -1052,7 +1064,9 @@ window.dwRkCatAdd = async function(){
   q.u = u;
   dwEdBegin();
   it.p = it.p || {}; it.p.eq = it.p.eq || [];
+  const was = _dwrkNames(_dwE.d);
   it.p.eq.push(q);
+  _dwrkNamesTo(_dwE.d, was);
   dwEdChanged({noRender:true}); dwRackPaint();
   saveToast(`${c.lb} added at U${u}${q.h > 1 ? "–" + (u + q.h - 1) : ""} ✓`);
 };
@@ -1106,6 +1120,29 @@ function _dwrkSwaSync(d){
     if(T.sw){ p.sw = T.sw.E.name; p.port = T.sw.port; } else { delete p.sw; delete p.port; delete p.swa; }
   });
 }
+// v347: devices name their switch by "rack-unit". A unit renamed, moved or added above another (the unnamed
+// ones are numbered from the top) takes its new name into them: they stayed on a switch that was not there.
+// Units of racks drawn before v307 have no id: what is patched to them, or recorded on them, went by their place in the
+// list, and by the place of another unit once one above them was removed.
+function _dwrkIds(d, rackId){
+  const r = (d.items || []).find(x => x.id === rackId);
+  ((r && r.p && r.p.eq) || []).forEach((q, i) => {
+    if(q.id) return; q.id = dwId("q");
+    const old = rackId + ":#" + i, now = rackId + ":" + q.id;
+    (d.items || []).forEach(x => { if(x.p && x.p.nvr === "Q:" + old) x.p.nvr = "Q:" + now; });
+    (Array.isArray(d.plinks) ? d.plinks : []).forEach(l => ["a", "b"].forEach(k => { if(String(l[k]).indexOf("E:" + old + ":") === 0) l[k] = "E:" + now + l[k].slice(old.length + 2); }));
+  });
+}
+function _dwrkNames(d){ const o = {}; dwRkModel(d).eqList.forEach(E => { if(E.q.id && (E.q.t === "switch" || E.q.t === "router")) o[E.key] = E.name; }); return o; }
+function _dwrkNamesTo(d, was){
+  const now = _dwrkNames(d), pairs = Object.keys(now).filter(k => was[k] && was[k] !== now[k]).map(k => [was[k], now[k]]);
+  if(!pairs.length || !(d.items || []).some(it => it.p && it.p.sw)) return;
+  dwTagsMoved(d, pairs);
+}
+["dwRackAdd", "dwRackSet", "dwRackDel"].forEach(k => {
+  const f = window[k]; if(typeof f !== "function") return;
+  window[k] = function(){ const E = _dwE; if(E && E.canEdit) _dwrkIds(E.d, E.rackId); const was = E && E.canEdit ? _dwrkNames(E.d) : null, r = f.apply(this, arguments); if(was) _dwrkNamesTo(E.d, was); return r; };
+});
 // v342: a copy of a patched device is not patched, so it starts without the
 // switch and port that were written from the patching.
 if(typeof window.dwDupSel === "function"){

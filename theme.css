@@ -1,5 +1,5 @@
 /* Girêk — design tokens: colors, fonts, radius, shadows */
-:root{--navy:#1B3A6B;--navy-2:#2E5FA3;--gold:#C9A84C;--gold-2:#B58E2E;--bg:#F5F8FC;--card:#FFFFFF;--line:#D6E4F0;--text:#1A1A2E;--muted:#5F6E82;--green:#2E7D32;--green-bg:#E8F2E8;--orange:#E65100;--orange-bg:#FCEAE0;--purple:#6A1B9A;--purple-bg:#F0E8F7;--yellow:#FFF2CC;--yellow-text:#7F6000;--red:#C0392B;--shadow:0 2px 12px rgba(27,58,107,0.08);--shadow-lg:0 8px 28px rgba(27,58,107,0.15);--radius:14px;--radius-sm:8px;--shadow-sm:0 1px 4px rgba(27,58,107,0.06);
+:root{--navy:var(--t1B3A6B,#1B3A6B);--navy-2:var(--t2E5FA3,#2E5FA3);--gold:var(--acc,#C9A84C);--gold-2:var(--acc-line-s,#B58E2E);--bg:var(--tF5F8FC,#F5F8FC);--card:#FFFFFF;--line:var(--tD6E4F0,#D6E4F0);--text:var(--t1A1A2E,#1A1A2E);--muted:var(--t5F6E82,#5F6E82);--green:#2E7D32;--green-bg:#E8F2E8;--orange:#E65100;--orange-bg:#FCEAE0;--purple:#6A1B9A;--purple-bg:#F0E8F7;--yellow:#FFF2CC;--yellow-text:#7F6000;--red:#C0392B;--shadow:0 2px 12px rgba(var(--r1B3A6B,27,58,107),0.08);--shadow-lg:0 8px 28px rgba(var(--r1B3A6B,27,58,107),0.15);--radius:14px;--radius-sm:8px;--shadow-sm:0 1px 4px rgba(var(--r1B3A6B,27,58,107),0.06);
 
   /* ═══ SCALES (v141) ═══════════════════════════════════════════════════
      Measured from the codebase, not invented: 145 distinct font sizes and
@@ -16,12 +16,12 @@
   --ok:#2E7D32;      --ok-bg:#E8F5E9;      --ok-ink:#1B5E20;
   --warn:#E65100;    --warn-bg:#FFF3E0;    --warn-ink:#BF360C;
   --danger:#C62828;  --danger-bg:#FDECEA;  --danger-ink:#8E1B1B;
-  --info:#2E5FA3;    --info-bg:#EEF4FF;    --info-ink:#03308B;
+  --info:var(--s2E5FA3,#2E5FA3);    --info-bg:var(--tEEF4FF,#EEF4FF);    --info-ink:var(--s03308B,#03308B);
   --accent:#6A1B9A;  --accent-bg:#F3E8FF;
   --teal:#00695C;    --teal-bg:#E0F2F1;
-  --surface-2:#F5F8FC;   /* subtle raised panel — flips in dark mode  */
+  --surface-2:var(--tF5F8FC,#F5F8FC);   /* subtle raised panel — flips in dark mode  */
   --on-brand:#FFFFFF;    /* text that sits on navy/gold brand fills   */
-  --ink-brand:#1B3A6B;   /* brand-coloured TEXT printed on a card     */
+  --ink-brand:var(--t1B3A6B,#1B3A6B);   /* brand-coloured TEXT printed on a card     */
 }
 
 
@@ -78,13 +78,13 @@
      The surfaces are lifted off black and the ink pulled back from white, so
      everything now lands between 5.7 and 12.4 — comfortably legible without
      the two extremes fighting each other. */
-  --bg:#141C2B; --card:#1E293D; --line:#33425E;
-  --text:#D3DCEA; --muted:#93A3BC;
+  --bg:var(--t141C2B,#141C2B); --card:var(--t1E293D,#1E293D); --line:var(--t33425E,#33425E);
+  --text:var(--tD3DCEA,#D3DCEA); --muted:var(--t93A3BC,#93A3BC);
   /* Brand fills sit close to the card so they read as surfaces rather than
      glowing patches; brand ink is lifted so headings stay legible on a card. */
-  --navy:#2A3F63; --navy-2:#35507E;
-  --ink-brand:#93BAEA;
-  --on-brand:#EDF2FA;
+  --navy:var(--t2A3F63,#2A3F63); --navy-2:var(--t35507E,#35507E);
+  --ink-brand:var(--t93BAEA,#93BAEA);
+  --on-brand:var(--tEDF2FA,#EDF2FA);
   /* Semantic colours are desaturated a step: full-strength hues on a dark
      ground fluoresce, which is the other half of the eye strain. */
   --green:#6FCB80; --green-bg:#20362A;
@@ -101,10 +101,10 @@
   --ok:#6FCB80;      --ok-bg:#20362A;      --ok-ink:#96DCA2;
   --warn:#F0955E;    --warn-bg:#3C3020;    --warn-ink:#F5B98E;
   --danger:#F08585;  --danger-bg:#3C2323;  --danger-ink:#F2A6A6;
-  --info:#78A6EE;    --info-bg:#1B2C45;    --info-ink:#9DC0F0;
+  --info:var(--t78A6EE,#78A6EE);    --info-bg:var(--t1B2C45,#1B2C45);    --info-ink:var(--t9DC0F0,#9DC0F0);
   --accent:#BE87D6;  --accent-bg:#312544;
   --teal:#5AC4B7;    --teal-bg:#173430;
-  --surface-2:#182135;
+  --surface-2:var(--t182135,#182135);
 }
 html{transition:background-color .25s ease}
 

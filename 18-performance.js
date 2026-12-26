@@ -124,8 +124,12 @@ function evmFor(projectName, asOf){
 
   const bac = b.value;                        // budget at completion
   const pctComplete = b.hours>0 ? Math.min(1, doneHours/b.hours) : 0;
-  const ev  = bac * pctComplete;              // earned value
-  const ac  = f.cost;                         // actual cost
+  // v347: earned value needs both the planned hours and the agreed value. A
+  // baseline with only one of them earned 0 for ever and read "Off plan".
+  const measured = bac>0 && b.hours>0;
+  const ev  = measured ? bac * pctComplete : null;   // earned value
+  // v347: in the currency of the baseline, when the contract's changed since
+  const ac  = f.currency===b.currency ? f.cost : curConvert(f.cost, f.currency, b.currency, f.rate);   // actual cost
 
   // Planned value needs the schedule. Without dates the time question cannot be
   // answered at all, and inventing a straight line would be a fabrication.
@@ -138,8 +142,8 @@ function evmFor(projectName, asOf){
       pv=bac*schedulePct;
     }
   }
-  const cpi = ac>0 ? ev/ac : null;            // cost performance
-  const spi = (pv!=null && pv>0) ? ev/pv : null;  // schedule performance
+  const cpi = (ev!=null && ac>0) ? ev/ac : null;            // cost performance
+  const spi = (ev!=null && pv!=null && pv>0) ? ev/pv : null;  // schedule performance
   const eac = (cpi && cpi>0) ? bac/cpi : null;    // estimate at completion
   const etc = (eac!=null) ? Math.max(0, eac-ac) : null;
   const vac = (eac!=null) ? bac-eac : null;       // variance at completion
@@ -149,8 +153,8 @@ function evmFor(projectName, asOf){
     bac:Math.round(bac), hoursPlanned:b.hours, hoursDone:Math.round(doneHours*100)/100,
     pctComplete:Math.round(pctComplete*1000)/10,
     schedulePct: schedulePct==null?null:Math.round(schedulePct*1000)/10,
-    pv: pv==null?null:Math.round(pv), ev:Math.round(ev), ac:Math.round(ac),
-    cv: Math.round(ev-ac), sv: pv==null?null:Math.round(ev-pv),
+    pv: (pv==null||!measured)?null:Math.round(pv), ev:ev==null?null:Math.round(ev), ac:ac==null?null:Math.round(ac),
+    cv: (ev==null||ac==null)?null:Math.round(ev-ac), sv: (pv==null||ev==null)?null:Math.round(ev-pv),
     cpi: cpi==null?null:Math.round(cpi*100)/100,
     spi: spi==null?null:Math.round(spi*100)/100,
     eac: eac==null?null:Math.round(eac),
@@ -254,7 +258,7 @@ window.co2Set = async function(key, value){
   if(!isAdmin()) return toast("Admin only");
   if(!Object.prototype.hasOwnProperty.call(CO2_DEFAULTS, key)) return;
   const cur=(state.settingsDocs||[]).find(x=>x.id==="sustainability")||{};
-  const v=(key==="fuelType") ? String(value||"diesel") : num(value);
+  const v=(key==="fuelType") ? String(value||"diesel") : String(value==null?"":value).trim()==="" ? "" : num(value);   // v347: an emptied box goes back to the default
   const doc={...cur, id:"sustainability", [key]:v};
   state.settingsDocs=[...(state.settingsDocs||[]).filter(x=>x.id!=="sustainability"), doc];
   render();
@@ -308,15 +312,17 @@ function evmCard(projectName){
       </div>
     </div>
     <table style="border-collapse:collapse;width:100%">
-      ${_pfKV("Progress", `${v.pctComplete}%`, `${fmtHM(v.hoursDone)} of ${fmtHM(v.hoursPlanned)} planned`)}
+      ${v.hoursPlanned>0?_pfKV("Progress", `${v.pctComplete}%`, `${fmtHM(v.hoursDone)} of ${fmtHM(v.hoursPlanned)} planned`):_pfKV("Hours worked", fmtHM(v.hoursDone), "no planned hours on the baseline")}
       ${v.schedulePct!=null?_pfKV("Time elapsed", `${v.schedulePct}%`, "of the baseline period"):""}
-      ${_pfKV("Budget at completion", curFmt(v.bac,cur), "the agreed value")}
+      ${v.bac>0?_pfKV("Budget at completion", curFmt(v.bac,cur), "the agreed value"):""}
       ${v.pv!=null?_pfKV("Planned value", curFmt(v.pv,cur), "what should have been earned by now"):""}
-      ${_pfKV("Earned value", curFmt(v.ev,cur), "progress valued at the baseline rate")}
-      ${_pfKV("Actual cost", curFmt(v.ac,cur), "what it has cost so far")}
-      ${_pfKV("Cost variance", `${v.cv>=0?"+":""}${curFmt(v.cv,cur)}`, "earned minus spent", v.cv<0?"#C62828":"#2E7D32")}
+      ${v.ev!=null?_pfKV("Earned value", curFmt(v.ev,cur), "progress valued at the baseline rate"):""}
+      ${v.ac!=null?_pfKV("Actual cost", curFmt(v.ac,cur), "what it has cost so far"):""}
+      ${v.cv!=null?_pfKV("Cost variance", `${v.cv>=0?"+":""}${curFmt(v.cv,cur)}`, "earned minus spent", v.cv<0?"#C62828":"#2E7D32"):""}
       ${v.sv!=null?_pfKV("Schedule variance", `${v.sv>=0?"+":""}${curFmt(v.sv,cur)}`, "earned minus planned", v.sv<0?"#C62828":"#2E7D32"):""}
     </table>
+    ${v.ev==null?`<div style="font-size:11px;color:var(--muted);line-height:1.7;margin-top:8px">Earned value compares hours with money, so the baseline needs both.
+      ${v.hoursPlanned>0?"This one has no agreed value: enter the project's contract value":"This one has no planned hours: enter the project's estimated hours"}, then press Re-baseline.</div>`:""}
     ${v.eac!=null?`<div style="background:${v.vac<0?"#FDECEA":"#E8F5E9"};border-radius:var(--r-md);padding:10px 12px;margin-top:10px">
       <div style="font-size:12px;font-weight:700;color:${v.vac<0?"#C62828":"#2E7D32"}">
         Forecast final cost: ${curFmt(v.eac,cur)}</div>

@@ -106,6 +106,16 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:347, L:[
+    {ic:"\u2328\uFE0F", t:"What you are typing stays", d:"Words half written no longer disappear when somebody else\u2019s record arrives, and an evening entry finished after midnight keeps its day."},
+    {ic:"\u2705", t:"Close job closes it as Closed", d:"Before this version the Dashboard button could write Cancelled. Look once in the Work Log at the entries that say so.", tab:"Daily Log", can:() => isAdmin(), find:"Work Log"},
+    {ic:"\u{1F4D0}", t:"Some quantities are worked out again", d:"Gas and its cylinders and pipe, pole anchors and earthing, and the space between solar rows. Open such a drawing before you order from an older sheet.", tab:"Drawings", can:() => dwCanEdit(), at:"Open the drawing, then its quantities"},
+    {ic:"\u21A9\uFE0F", t:"Reopen a quotation or a variation", d:"One that was declined or rejected goes back to Draft and can be changed.", tab:"Finance", go:() => { window._finView = "quotes"; switchTab("Finance"); }},
+    {ic:"\u270E", t:"Reword an item of a check list", d:"The pencil beside it. What was already filled in stays.", tab:"Technical Classifications", can:() => isAdmin(), go:() => { window._techView = "checks"; switchTab("Technical Classifications"); }}]},
+  {v:346, L:[
+    {ic:"\u{1F3A8}", t:"Colour sets", d:"Ten ready sets, or a main colour of your own. Texts, buttons and lines are matched to it in Light, Dark and Outdoor.", tab:"This Device", find:"Colour set"},
+    {ic:"\u{1F4F9}", t:"A new camera hangs near the top of its wall", d:"On an 8 m wall it starts at 7.7 m, and its height can still be typed.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then Add and place a camera beside a wall"},
+    {ic:"\u2195\uFE0F", t:"The height of all cameras at once", d:"One height for all of them, or each from its own wall.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then \u22EF and Height of all cameras"}]},
   {v:345, L:[
     {ic:"\u{1F4D0}", t:"A plan from its length and width", d:"Pick data centre, hospital, factory, offices, telecom or bank and type two numbers. It is drawn with its rooms, doors and stairs, and everything on it can be changed.", tab:"Drawings", can:() => dwCanEdit(), go:() => { switchTab("Drawings"); dwTplOpen(); }},
     {ic:"\u{1F3E2}", t:"Buildings of several floors", d:"A plan for each floor and one for all of them, with the basement, stairs, light wells, roofs, sections, facades, 3D and quantities.", tab:"Drawings", at:"Drawings, then the card of a building"},
@@ -228,20 +238,26 @@ const GAL_PAGE = 60;
 const GAL_KIND = {daily:"Work Log", incidents:"Incidents", drawings:"Drawings", qhse:"QHSE"};
 function galCan(){ return isClient() ? _homeCan("My Project") : _homeCan("Daily Log"); }
 const _galCut = (s, n) => { const t = String(s || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "\u2026" : t; };
+// v347: is there a picture? Only its first letters are read. Reading each one to
+// its end (phSrc does, before it is shown) went through every full photo kept
+// inside the old entries at every repaint of the Dashboard, a project's page and
+// the client's portal.
+function _galPic(x){ const s = x && x.data; return typeof s === "string" && /^(data:image\/(jpeg|jpg|png|webp|gif|avif|bmp|heic);base64,|https:|blob:)/i.test(s.slice(0, 40)); }
 function galRows(){
   const out = [], cl = isClient(), mine = cl ? getMyClientProjects().map(p => String(p || "").trim()) : null;
-  const put = (k, id, i, img, ps, areas, sites, date, by, text) => out.push({k, id, i, img, ps, areas, sites, date:String(date || "").slice(0, 10), by:by || "", text:_galCut(text, 110)});
+  // v347: tsDay, not the text cut short: a photo taken on a drawing carries the moment in UTC, and one of 01:30 stood on the day before
+  const put = (k, id, i, img, ps, areas, sites, date, by, text) => out.push({k, id, i, img, ps, areas, sites, date:tsDay(date), by:by || "", text:_galCut(text, 110)});
   // Work Log: what this person's list shows; a client's photos carry no name, as in their portal
   (cl ? state.daily || [] : visibleRows(state.daily || [])).forEach(r => {
     const im = r.resolutionImages || []; if(!im.length) return;
     let ps = projectList(r);
     if(cl){ ps = ps.filter(p => mine.includes(p)); if(!ps.length) return; }
     const areas = placeList(r, "area"), sites = placeList(r, "site");
-    im.forEach((x, i) => { const img = typeof x === "string" ? {data:x} : x; if(phSrc(img)) put("daily", r.id, i, img, ps, areas, sites, r.date, cl ? "" : r.employee, r.resolutionText); });
+    im.forEach((x, i) => { const img = typeof x === "string" ? {data:x} : x; if(_galPic(img)) put("daily", r.id, i, img, ps, areas, sites, r.date, cl ? "" : r.employee, r.resolutionText); });
   });
   if(cl) return _galSort(out);
   if(_homeCan("Incidents")) (state.incidents || []).forEach(r => (r.photos || []).forEach((x, i) => {
-    if(phSrc(x)) put("incidents", r.id, i, x, projectList(r), placeList(r, "area"), placeList(r, "site"), r.date || r.startDate, "", r.title); }));
+    if(_galPic(x)) put("incidents", r.id, i, x, projectList(r), placeList(r, "area"), placeList(r, "site"), r.date || r.startDate, "", r.title); }));
   // The photos taken on a drawing's devices. They have no small copy: only a
   // picture this phone has already opened is shown before it is tapped.
   if(_homeCan("Drawings") && typeof dwCanView === "function" && dwCanView()){
@@ -258,7 +274,7 @@ function galRows(){
     const bits = String(typeof placeNow === "function" ? placeNow(r.project, r.site) : r.site || "").split("\u203A").map(x => x.trim()).filter(Boolean);
     const p = (state.projects || []).find(x => String(x.name || "").trim() === String(r.project || "").trim()), A = p ? getProjectAreas(p) : [];
     const areas = bits.length > 1 ? [bits[0]] : bits.filter(b => A.some(a => String(a.name).trim() === b)), sites = bits.length > 1 ? bits.slice(1) : bits.filter(b => !areas.includes(b));
-    r.photos.forEach((x, i) => { if(phSrc(x)) put("qhse", r.id, i, x, projectList(r), areas, sites, r.date, r.byName || r.by || "", [r.ref, x.cap].filter(Boolean).join(" \u00B7 ")); });
+    r.photos.forEach((x, i) => { if(_galPic(x)) put("qhse", r.id, i, x, projectList(r), areas, sites, r.date, r.byName || r.by || "", [r.ref, x.cap].filter(Boolean).join(" \u00B7 ")); });
   });
   return _galSort(out);
 }
@@ -351,7 +367,7 @@ async function _galThumb(r, full){
 }
 async function galQhse(btn){
   if(btn) btn.disabled = true;
-  if(typeof needPart === "function" && !await needPart("qhse")) return;
+  if(typeof needPart === "function" && !await needPart("qhse")){ if(btn) btn.disabled = false; return; }   // v347: it can be tapped again
   if(typeof subscribeQhse === "function") subscribeQhse();
   for(let i = 0; i < 40 && !Array.isArray(state.qhse); i++) await new Promise(r => setTimeout(r, 250));
   if(!Array.isArray(state.qhse)) toast("QHSE records could not be read now");

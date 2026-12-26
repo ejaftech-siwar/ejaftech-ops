@@ -65,7 +65,8 @@ function vehJobBlank(){
 // Every total is a PAIR. There is no blended figure anywhere in this module,
 // because there is no honest exchange rate to blend with.
 function vehNum(v){
-  const x = Number(String(v == null ? "" : v).replace(/[^0-9.\-]/g, ""));
+  const s = _digitsAscii(String(v == null ? "" : v)).trim().replace(/^(-?\d+),(\d{1,2})$/, "$1.$2");   // v347: "3,5" litres is three and a half, not 35 (as num() since v342)
+  const x = Number(s.replace(/[^0-9.\-]/g, ""));
   return isFinite(x) ? x : 0;
 }
 function vehJobCost(job){
@@ -215,7 +216,9 @@ window.vehEdit = function(id){
   formOpened("veh", window._veh);
   window._vehId = id; window._vehView = "edit"; render();
 };
-window.vehCancel = function(){ window._vehView = "list"; window._vehId = null; render(); };
+// v347: the list has no vehicle open. The one whose history was open before Edit
+// stayed so, and work recorded next on another vehicle came back to its page.
+window.vehCancel = function(){ window._vehView = "list"; window._vehFocus = null; window._vehId = null; render(); };
 
 window.vehSave = async function(){
   // v342: an oil change recorded on another phone while this form was open stays
@@ -226,7 +229,7 @@ window.vehSave = async function(){
   if(window._vehId) rec.id = window._vehId;
   try{
     if(!(await fbSave("vehicles", rec))) return;
-    window._vehView = "list"; window._vehId = null; window._veh = vehBlank();
+    window._vehView = "list"; window._vehFocus = null; window._vehId = null; window._veh = vehBlank();
     render(); saveToast("Vehicle saved \u2713");
   }catch(e){ toast("Could not save the vehicle"); }
 };
@@ -281,11 +284,13 @@ window.vehJobSave = async function(){
   if(bare >= 0) return toast(`\u26a0 Part ${bare + 1} has a price but no name`);
   const rec = Object.assign({}, j, {parts:(j.parts || []).filter(p => String(p.name || "").trim())});
   if(window._vehJobId) rec.id = window._vehJobId;
+  if(vehNum(rec.odometer)) rec.odometer = String(vehNum(rec.odometer));      // v347: "85,000" went on to the vehicle, whose own box then stood empty
   try{
     if(!(await fbSave("vehicleJobs", rec))) return;
     // Recording an oil change moves the vehicle's oil baseline forward. Doing
     // it here rather than asking again is the whole point of recording it: the
     // next reminder is computed from what was actually done.
+    if(prev && (prev.vehicleId !== j.vehicleId || (vehIsOil(prev.jobType) && !vehIsOil(j.jobType)))) await vehJobTakeBack(prev);
     const veh = vehById(j.vehicleId);
     if(veh){
       const upd = Object.assign({}, veh);
@@ -297,13 +302,13 @@ window.vehJobSave = async function(){
       const latest = like => !others.some(x => like(x) && String(x.date || "") > String(j.date || ""));
       const odo = vehNum(j.odometer);
       if(odo > vehNum(veh.odometer)){
-        upd.odometer = j.odometer; upd.odometerDate = j.date; touched = true;
+        upd.odometer = rec.odometer; upd.odometerDate = j.date; touched = true;
       } else if(prev && odo && odo < vehNum(prev.odometer) && vehNum(prev.odometer) === vehNum(veh.odometer) && prev.date === veh.odometerDate){
         upd.odometer = String(Math.max(odo, ...others.map(x => vehNum(x.odometer)))); touched = true;     // the reading came from this record and was mistyped
       }
       if(vehIsOil(j.jobType) && odo && latest(x => vehIsOil(x.jobType) && vehNum(x.odometer))
          && (!veh.oilLastDate || j.date >= veh.oilLastDate || (prev && prev.date === veh.oilLastDate))){
-        upd.oilLastKm = j.odometer; upd.oilLastDate = j.date; touched = true;
+        upd.oilLastKm = rec.odometer; upd.oilLastDate = j.date; touched = true;
       }
       // The booked service has been done (this month, or after its date); from here
       // its own record says when it is next.
@@ -319,9 +324,29 @@ window.vehJobSave = async function(){
   }catch(e){ toast("Could not save that record"); }
 };
 
+// v347: a record deleted, or moved to another vehicle, takes back the odometer and
+// the oil change it had put on its vehicle. They stayed: an oil change recorded on
+// the wrong van put its next one thousands of kilometres off. What the other
+// records say counts again; where they say nothing the boxes are empty, not wrong.
+async function vehJobTakeBack(job){
+  const veh = vehById(job.vehicleId), km = vehNum(job.odometer);
+  if(!veh || !km) return "";
+  const rest = vehJobsFor(veh.id).filter(x => x.id !== job.id && vehNum(x.odometer)), upd = Object.assign({}, veh);
+  if(vehIsOil(job.jobType) && veh.oilLastDate === job.date && vehNum(veh.oilLastKm) === km){
+    const o = rest.find(x => vehIsOil(x.jobType));
+    upd.oilLastKm = o ? String(vehNum(o.odometer)) : ""; upd.oilLastDate = o ? o.date : "";
+  }
+  if(veh.odometerDate === job.date && vehNum(veh.odometer) === km && !rest.some(x => vehNum(x.odometer) >= km)){
+    const top = rest.slice().sort((a,b) => vehNum(b.odometer) - vehNum(a.odometer))[0];
+    upd.odometer = top ? String(vehNum(top.odometer)) : ""; upd.odometerDate = top ? top.date : "";
+  }
+  if(upd.oilLastKm === veh.oilLastKm && upd.odometer === veh.odometer) return "";
+  return (await fbSave("vehicles", upd)) ? ` \u2014 check the odometer and the last oil change of ${vehLabel(veh)}` : "";
+}
 window.vehJobDelete = async function(id){
   if(!confirm("Delete this maintenance record?")) return;
-  if(await fbDelete("vehicleJobs", id)){ render(); toast("Record deleted"); }
+  const job = (state.vehicleJobs || []).find(x => x.id === id);
+  if(await fbDelete("vehicleJobs", id)){ const say = job ? await vehJobTakeBack(job) : ""; render(); toast("Record deleted" + say, say ? 6000 : 0); }
 };
 
 window.vehOpenJobs = function(id){ window._vehFocus = id; window._vehView = "jobs"; render(); };
@@ -416,7 +441,7 @@ function vehFilterPills(){
   const f = window._vehFilter || "all";
   const pill = (k, label, n, colour, ink) => `<button type="button" class="btn btn-sm"
     onclick="vehSetFilter(${jsArg(k)})"
-    style="background:${f===k?(colour||"#1B3A6B"):"var(--card)"};color:${f===k?(ink||"#fff"):"var(--fg)"};border:1px solid ${f===k?(colour||"#1B3A6B"):"var(--line)"};font-weight:${f===k?"700":"400"}">${escapeHtml(label)}${n!=null?` (${n})`:""}</button>`;
+    style="background:${f===k?(colour||"var(--t1B3A6B,#1B3A6B)"):"var(--card)"};color:${f===k?(ink||"#fff"):"var(--fg)"};border:1px solid ${f===k?(colour||"var(--t1B3A6B,#1B3A6B)"):"var(--line)"};font-weight:${f===k?"700":"400"}">${escapeHtml(label)}${n!=null?` (${n})`:""}</button>`;
   return `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
     ${pill("all","All", s.count)}
     ${s.overVeh ? pill("over","Overdue", s.overVeh, statusColor("overdue"), "var(--card,#fff)") : ""}
@@ -433,7 +458,7 @@ function renderVehicleList(){
   const soon = fleet.filter(a => a.sev === "soon").length;
 
   return `${_rptHero("\u{1F697}","Vehicles","Fleet register, maintenance history and what is falling due",
-      "linear-gradient(135deg,#12324F 0%,#1B4F72 60%,#2874A6 100%)")}
+      "linear-gradient(135deg,var(--t12324F,#12324F) 0%,var(--t1B4F72,#1B4F72) 60%,var(--t2874A6,#2874A6) 100%)")}
 
   ${fleet.length ? `<div class="card" style="border:2px solid ${over?statusColor("overdue"):"#E65100"}">
     <div class="card-title">\u23F0 Falling due ${over?`<span style="color:${statusColor("overdue")}">\u00b7 ${over} overdue</span>`:""}${soon?`<span style="color:#E65100"> \u00b7 ${soon} soon</span>`:""}</div>
@@ -450,7 +475,7 @@ function renderVehicleList(){
   <div class="card">
     <div class="card-title" style="display:flex;align-items:center;gap:8px">
       \u{1F697} Fleet <span style="font-weight:400;color:var(--muted)">(${sum.count})</span>
-      <button class="btn btn-sm btn-primary" style="margin-inline-start:auto;background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="vehNew()">+ Add vehicle</button>
+      <button class="btn btn-sm btn-primary" style="margin-inline-start:auto;background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700" onclick="vehNew()">+ Add vehicle</button>
     </div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:4px">
       <span>\u{1F527} ${sum.jobs} job${sum.jobs===1?"":"s"} recorded</span>
@@ -514,12 +539,12 @@ function renderVehicleEdit(){
   const oil = vehOil(v);
   const F = (label, key, type, ph) => `<div class="field"><label>${escapeHtml(label)}</label>
     <input class="input" ${type?`type="${type}"`:""} ${type==="number"?'inputmode="numeric"':""}
-      value="${escapeHtml(v[key]||"")}" oninput="vehSet(${jsArg(key)},this.value)"
+      value="${escapeHtml(type==="number" && v[key] ? String(vehNum(v[key])) : v[key]||"")}" oninput="vehSet(${jsArg(key)},this.value)"
       ${ph?`placeholder="${escapeHtml(ph)}"`:""}></div>`;
 
   return `${_rptHero("\u{1F697}", window._vehId ? "Edit vehicle" : "New vehicle",
       "Identity, papers, and the two clocks that drive its reminders",
-      "linear-gradient(135deg,#12324F 0%,#1B4F72 60%,#2874A6 100%)")}
+      "linear-gradient(135deg,var(--t12324F,#12324F) 0%,var(--t1B4F72,#1B4F72) 60%,var(--t2874A6,#2874A6) 100%)")}
 
   <div class="card">
     <div class="card-title">Identity</div>
@@ -611,12 +636,12 @@ function renderVehicleJobs(){
   const perKm = kmSpan > 0 && tot.usd ? (tot.usd / kmSpan) : 0;
 
   return `${_rptHero("\u{1F527}", vehLabel(v), "Maintenance history",
-      "linear-gradient(135deg,#12324F 0%,#1B4F72 60%,#2874A6 100%)")}
+      "linear-gradient(135deg,var(--t12324F,#12324F) 0%,var(--t1B4F72,#1B4F72) 60%,var(--t2874A6,#2874A6) 100%)")}
 
   <div class="card">
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
       <button class="btn btn-sm btn-secondary" onclick="vehBackToList()">\u2190 Fleet</button>
-      <button class="btn btn-sm btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="vehJobNew(${jsArg(v.id)})">+ Record work</button>
+      <button class="btn btn-sm btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700" onclick="vehJobNew(${jsArg(v.id)})">+ Record work</button>
       <button class="btn btn-sm btn-secondary" onclick="vehEdit(${jsArg(v.id)})">Edit vehicle</button>
     </div>
     ${al.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px">${al.map(_vehAlertPill).join("")}</div>` : ""}
@@ -682,7 +707,7 @@ function renderVehicleJobEdit(){
   const vehicles = (state.vehicles || []);
   return `${_rptHero("\u{1F527}", window._vehJobId ? "Edit maintenance record" : "Record maintenance",
       "What was done, what it cost, and when it comes round again",
-      "linear-gradient(135deg,#12324F 0%,#1B4F72 60%,#2874A6 100%)")}
+      "linear-gradient(135deg,var(--t12324F,#12324F) 0%,var(--t1B4F72,#1B4F72) 60%,var(--t2874A6,#2874A6) 100%)")}
 
   <div class="card">
     <div class="card-title">The job</div>
@@ -813,7 +838,7 @@ function renderVehicleReport(){
 
   return `${_rptHero("\u{1F697}","Vehicle Maintenance Report",
       "What was done to the fleet, on what, and what it cost",
-      "linear-gradient(135deg,#12324F 0%,#1B4F72 60%,#2874A6 100%)")}
+      "linear-gradient(135deg,var(--t12324F,#12324F) 0%,var(--t1B4F72,#1B4F72) 60%,var(--t2874A6,#2874A6) 100%)")}
 
   <div class="card">
     <div class="card-title">Period & filters</div>
@@ -870,9 +895,9 @@ function renderVehicleReport(){
     ${typeof signaturePad==="function"?signaturePad("vr_appr","Approved by","EJAF approval"):""}
   </div>
 
-  <div class="card" style="background:linear-gradient(135deg,#12324F 0%,#1B4F72 100%);border:2px solid #C9A84C">
+  <div class="card" style="background:linear-gradient(135deg,var(--t12324F,#12324F) 0%,var(--t1B4F72,#1B4F72) 100%);border:2px solid var(--acc,#C9A84C)">
     ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${typeof rptFormatToggle==="function"?rptFormatToggle(true):""}
-    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%"
+    <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700;border:none;width:100%"
       onclick="generateVehicleReport()">${_fmtIcon()} Generate Vehicle Maintenance Report (${_fmtName()})</button>
   </div>`;
 }
@@ -963,5 +988,6 @@ Object.assign(window, {renderVehicleReport, generateVehicleReport, vrJobs});
 // v324: one save at a time (see oneSaveWrap in 01-core.js)
 oneSaveWrap(["vehSave"]);
 oneSaveWrap(["vehJobSave"]);
+oneReportWrap(["generateVehicleReport"]);   // v347
 // v338: this file loads on first use (APP_PARTS in 01-core.js); this marks it in.
 window._vhReady = function(){ return true; };

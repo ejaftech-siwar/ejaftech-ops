@@ -42,9 +42,11 @@ function _dwhDistSeg(px, py, ax, ay, bx, by){
 }
 // The walls around a room: the highest one gives the eave, the thickest one how
 // far the roof reaches out over the walls.
-function _dwhWallsOf(d, poly, u){
-  let h = 0, t = 0, ty = "";
-  const n = poly.length / 2;
+// v347: slab: the room has a concrete roof. A wall it shares with a hall under a steel roof goes on up to
+// the hall's roof and does not carry the slab: it stood 4 m over an office block along a hall of 8 m.
+function _dwhWallsOf(d, poly, u, slab){
+  let h = 0, t = 0, ty = "", own = 0;
+  const n = poly.length / 2, halls = slab ? (d.rooms || []).filter(q => (DW_ROOF_TY[q.rf] || {}).steel).map(q => (dwRoomInfo(d).get(q.id) || {}).poly).filter(Boolean) : [];
   (d.walls || []).forEach(w => {
     if(!w || w.ty === "sep" || !w.a || !w.b) return;
     const wt = (Number(w.t) || 0.2) * u, mx = (w.a[0] + w.b[0]) / 2, my = (w.a[1] + w.b[1]) / 2;
@@ -53,11 +55,15 @@ function _dwhWallsOf(d, poly, u){
     if(best <= wt * 0.75 + 0.05 * u){
       const wh = Number(w.h) > 0 ? Number(w.h) : 3;
       if(wh > h) h = wh;
+      if(halls.length && wh > own){
+        const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, e = (wt / 2 + 0.1 * u) / L, nx = -(w.b[1] - w.a[1]) * e, ny = (w.b[0] - w.a[0]) * e;
+        if(!halls.some(p => _dwaInPoly(mx + nx, my + ny, p) || _dwaInPoly(mx - nx, my - ny, p))) own = wh;
+      }
       if(wt / u > t) t = wt / u;
       if(!ty || w.ty === "sand" || w.ty === "steel") ty = w.ty;
     }
   });
-  return {h, t, ty};
+  return {h:own || h, t, ty};
 }
 // The smallest rectangle around a polygon (in metres): its centre, angle,
 // length along the ridge (L) and span across it (W).
@@ -85,7 +91,7 @@ function dwhRoof(d, r){
   if(!r || (!(r.rf && DW_ROOF_TY[r.rf]) && !(r.cl && DW_CEIL_TY[r.cl]))) return null;
   const info = typeof dwRoomInfo === "function" ? dwRoomInfo(d).get(r.id) : null;
   if(!info || !info.poly || info.dup) return null;
-  const u = dwUpm(d) || 1, Wl = _dwhWallsOf(d, info.poly, u);
+  const u = dwUpm(d) || 1, Wl = _dwhWallsOf(d, info.poly, u, r.rf === "slab");
   const T = DW_ROOF_TY[r.rf] || DW_ROOF_TY[""], steel = !!T.steel, slab = r.rf === "slab";
   const sh = steel ? (DW_ROOF_SH[r.rs] ? r.rs : "gable") : "flat";
   const pitch = steel ? Math.max(0.5, Math.min(45, _dwhNum(r.rp, DW_ROOF_SH[sh].p))) : 0;

@@ -87,22 +87,26 @@ function daysPastDue(v, dueDate){
 // overstate what the client actually owes today.
 function invTotals(v){
   const lines=(v&&v.lines)||[];
+  // v347: in whole dinars (cents for dollars), as they are shown and paid. 5 % of
+  // 1,234,567 left 1,172,838.65 to collect: receiving the 1,172,839 on the screen was
+  // "more than the outstanding", and 0.35 of a dinar short stayed overdue for good.
+  const rd = x => curRound(x, v&&v.currency);
   const sub  = lines.reduce((s,l)=>s+lineNet(l),0);
   const tPct = Math.max(0, num(v&&v.taxPct));
-  const tax  = sub*tPct/100;
-  const total= sub+tax;
+  const raw  = sub + sub*tPct/100, total = rd(raw);
   const rPct = Math.min(100, Math.max(0, num(v&&v.retentionPct)));
-  const retention = total*rPct/100;
+  const net  = Math.min(total, rd(raw - raw*rPct/100)), retention = rd(total - net);
   const released  = !!(v&&v.retentionReleased);
-  const claimable = released ? total : (total - retention);
-  const paid = ((v&&v.payments)||[]).reduce((s,p)=>s+num(p&&p.amount),0);
-  const outstanding = Math.max(0, claimable - paid);
+  const claimable = released ? total : net;
+  const got  = ((v&&v.payments)||[]).reduce((s,p)=>s+num(p&&p.amount),0), paid = rd(got);
+  // a receipt entered before v347 with the exact fraction closes the invoice as it did
+  const even = got>0 && Math.abs((released ? raw : raw - raw*rPct/100) - got) < 0.0051;
   return {
-    sub:+sub.toFixed(2), taxPct:tPct, tax:+tax.toFixed(2), total:+total.toFixed(2),
-    retentionPct:rPct, retention:+retention.toFixed(2), retentionReleased:released,
-    claimable:+claimable.toFixed(2), paid:+paid.toFixed(2),
-    outstanding:+outstanding.toFixed(2), count:lines.length,
-    overpaid: +Math.max(0, paid - claimable).toFixed(2),
+    sub:rd(sub), taxPct:tPct, tax:rd(total - rd(sub)), total,
+    retentionPct:rPct, retention, retentionReleased:released,
+    claimable, paid,
+    outstanding: even ? 0 : rd(Math.max(0, claimable - paid)), count:lines.length,
+    overpaid: even ? 0 : rd(Math.max(0, paid - claimable)),
   };
 }
 // The status shown is derived, never trusted from the stored field alone: an
@@ -437,10 +441,10 @@ function renderInvoices(){
       <div class="form-grid">
         <div class="field"><label>Project <span class="req">*</span></label>
           <select onchange="invSet('project',this.value)"><option value="">\u2014 select \u2014</option>
-            ${projects.map(p=>`<option ${v.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
+            ${_optKeep(projects,v.project).map(p=>`<option ${v.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
         <div class="field"><label>Client <span class="req">*</span></label>
           <select onchange="invSet('client',this.value)"><option value="">\u2014 select \u2014</option>
-            ${clients.map(c=>`<option ${v.client===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}</select></div>
+            ${_optKeep(clients,v.client).map(c=>`<option ${v.client===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}</select></div>
         <div class="field" style="grid-column:1/-1"><label>Title</label>
           <input value="${escapeHtml(v.title||"")}" oninput="invSet('title',this.value)" placeholder="e.g. Progress claim 2 \u2014 CCTV expansion"></div>
         <div class="field"><label>Invoice date</label><input type="date" value="${escapeHtml(v.date||"")}" onchange="invSet('date',this.value)"></div>
@@ -537,7 +541,7 @@ function renderInvoices(){
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px">
       ${[["Receivable",curFmt(cash.receivable,cur),"#2E7D32"],
          ["Payable",curFmt(cash.payable,cur),"#C62828"],
-         ["Net",curFmt(cash.net,cur),cash.net<0?"#C62828":"#03308B"],
+         ["Net",curFmt(cash.net,cur),cash.net<0?"#C62828":"var(--t03308B,#03308B)"],
          ["Retention held",curFmt(cash.retentionHeld,cur),"#8F6E22"]]
         .map(([l,val,c])=>`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;text-align:center">
           <div style="font-size:14px;font-weight:700;color:${c}">${val}</div>
@@ -617,7 +621,7 @@ function renderInvoices(){
       <div style="display:flex;gap:5px;margin-top:10px;flex-wrap:wrap">
         <button class="btn btn-sm btn-secondary" onclick="invEdit('${v.id}')">\u270e Edit</button>
         <button class="btn btn-sm btn-secondary" onclick="invoiceDoc('${v.id}')">${window._rptFormat==="word"?"\u{1F4DD} Word":"\u{1F4C4} PDF"}</button>
-        ${st==="draft"?`<button class="btn btn-sm" style="background:#1565C0;color:#fff;border:none" onclick="invIssue('${v.id}')">Issue</button>`:""}
+        ${st==="draft"?`<button class="btn btn-sm" style="background:var(--s1565C0,#1565C0);color:#fff;border:none" onclick="invIssue('${v.id}')">Issue</button>`:""}
         ${(st==="issued"||st==="part"||st==="overdue")?`<button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" onclick="payOpen('${v.id}')">\u{1F4B5} Receipt</button>`:""}
         ${(t.retention&&!t.retentionReleased&&st!=="draft"&&st!=="cancelled")?`<button class="btn btn-sm btn-secondary" onclick="invReleaseRetention('${v.id}')">Release retention</button>`:""}
         ${st!=="cancelled"&&st!=="draft"?`<button class="btn btn-sm btn-secondary" onclick="invCancel('${v.id}')">Cancel</button>`:""}
@@ -694,7 +698,7 @@ window.invoiceDoc = async function(id){
   ${v.terms?`<div style="margin-top:12px"><div style="font-weight:700;font-size:12px;color:#03308B;margin-bottom:5px">Payment terms</div>
     <div style="font-size:11px;line-height:1.8;white-space:pre-wrap">${escapeHtml(v.terms)}</div></div>`:""}
   <div style="margin-top:10px;font-size:10px;font-style:italic;color:#555;line-height:1.7">
-    Amounts are stated in ${escapeHtml(cur)} at the exchange rate recorded on this invoice; a later change in the market rate does not alter the sum due.
+    Amounts are stated in ${escapeHtml(cur)}${num(v.rate)?" at the exchange rate recorded on this invoice; a later change in the market rate does not alter the sum due":""}.
     ${t.retention&&!t.retentionReleased?` Retention of ${escapeHtml(curFmt(t.retention,cur))} is withheld and becomes payable on release.`:""}
   </div>
 
@@ -715,9 +719,9 @@ function projectBillingCard(name){
   const cur=b.currency;
   const row=(l,v,c)=>`<tr><td style="padding:5px 8px;border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)">${l}</td>
     <td style="padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:12px;font-weight:700${c?`;color:${c}`:""}">${v}</td></tr>`;
-  return `<div class="card" style="border-left:4px solid #1565C0">
+  return `<div class="card" style="border-left:4px solid var(--s1565C0,#1565C0)">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">\u{1F4B0} Billing \u2014 ${escapeHtml(name)}
-      ${b.pctBilled!=null?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 9px;border-radius:10px;font-size:10px;font-weight:700">${b.pctBilled}% billed</span>`:""}
+      ${b.pctBilled!=null?`<span style="background:var(--tE3F2FD,#E3F2FD);color:var(--s1565C0,#1565C0);padding:2px 9px;border-radius:10px;font-size:10px;font-weight:700">${b.pctBilled}% billed</span>`:""}
       ${b.pctCollected!=null?`<span style="background:#E8F5E9;color:#2E7D32;padding:2px 9px;border-radius:10px;font-size:10px;font-weight:700">${b.pctCollected}% collected</span>`:""}
     </div>
     <table style="border-collapse:collapse;width:100%">

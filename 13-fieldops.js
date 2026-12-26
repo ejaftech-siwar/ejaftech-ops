@@ -34,13 +34,16 @@ function geoDistanceM(lat1, lng1, lat2, lng2){
 }
 
 // Find the fence for an entry's "Area › Site" string.
-function geoFenceFor(projectName, siteLabel){
+// v347: the areas of the entry are looked in first. With a "Server Room" in each
+// tower the first one was taken, and someone on site was shown as km away.
+function geoFenceFor(projectName, siteLabel, inAreas){
   const proj = (state.projects||[]).find(p=>(p.name||"").trim()===String(projectName||"").trim());
   if(!proj) return null;
   const areas = (typeof getProjectAreas==="function") ? getProjectAreas(proj) : (proj.areas||[]);
   const label = String(siteLabel||"").trim();
   if(!label) return null;
-  for(const a of areas){
+  const near = a => (inAreas||[]).includes(String(a.name||"").trim()) ? 0 : 1;
+  for(const a of areas.slice().sort((x,y)=>near(x)-near(y))){
     for(const s of (a.sites||[])){
       const full = [a.name, s.name].filter(Boolean).join(" \u203a ");
       if(full===label || s.name===label){
@@ -53,6 +56,17 @@ function geoFenceFor(projectName, siteLabel){
   return null;
 }
 
+// v347: an entry keeps its areas and its sites in two lists. The fence was looked
+// up by the site's name alone, so a "Server Room" in Tower B was measured from the
+// one in Tower A, and a day at two sites read "No fence set".
+function geoFencesOf(entry){
+  const areas = placeList(entry, "area");
+  return placeList(entry, "site").flatMap(s => {
+    const own = areas.length && !s.includes("\u203a") ? areas.map(a => geoFenceFor(entry.project, `${a} \u203a ${s}`)).filter(Boolean) : [];
+    return own.length ? own : [geoFenceFor(entry.project, s, areas)].filter(Boolean);
+  });
+}
+
 // The verdict for one entry. Never guesses: an absent fence or an absent fix
 // is reported as such, not as a pass.
 function geoCheck(entry){
@@ -60,9 +74,10 @@ function geoCheck(entry){
   if(entry.gpsDenied)               return {state:"denied",  label:"GPS denied", note:String(entry.gpsDenied)};
   if(entry.gpsLat==null || entry.gpsLng==null)
                                     return {state:"no-gps",  label:"No fix"};
-  const fence = geoFenceFor(entry.project, entry.site);
-  if(!fence)                        return {state:"no-fence",label:"No fence set"};
-  const m = geoDistanceM(Number(entry.gpsLat), Number(entry.gpsLng), fence.lat, fence.lng);
+  const near = geoFencesOf(entry).map(f => ({f, m:geoDistanceM(Number(entry.gpsLat), Number(entry.gpsLng), f.lat, f.lng)}))
+    .sort((a, b) => (a.m - a.f.radius) - (b.m - b.f.radius))[0];      // the site they were at, or came nearest to
+  if(!near)                         return {state:"no-fence",label:"No fence set"};
+  const {f:fence, m} = near;
   const inside = m <= fence.radius;
   return {state: inside?"inside":"outside", metres:m, fence,
           label: inside ? `On site (${m} m)` : `${m} m away`};
@@ -250,6 +265,7 @@ function annoPaint(){
   c.clearRect(0,0,box.width,box.height);
   c.drawImage(img, 0, 0, box.width, box.height);
   A.strokes.forEach(s=>_annoDraw(c, s, box.width, box.height));
+  const n = document.getElementById("annoCount"); if(n) n.textContent = `${A.strokes.length} mark${A.strokes.length===1?"":"s"}`;   // v347: it stayed at 0
 }
 function _annoDraw(c, s, W, H){
   const x1=s.x1*W, y1=s.y1*H, x2=s.x2*W, y2=s.y2*H;
@@ -347,10 +363,10 @@ window.annoSave = async function(){
 
 function renderAnnoEditor(){
   const A=window._anno; if(!A) return "";
-  return `<div class="no-swipe" style="position:fixed;inset:0;z-index:9000;background:rgba(10,18,32,.94);display:flex;flex-direction:column">
-    <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:#0F2347;color:#fff;flex-wrap:wrap">
+  return `<div class="no-swipe" style="position:fixed;inset:0;z-index:9000;background:rgba(var(--r0A1220,10,18,32),.94);display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--t0F2347,#0F2347);color:#fff;flex-wrap:wrap">
       <strong style="font-size:13px">\u{1F58D} Annotate photo</strong>
-      <span style="font-size:10px;opacity:.75">${A.strokes.length} mark${A.strokes.length===1?"":"s"}</span>
+      <span id="annoCount" style="font-size:10px;opacity:.75">${A.strokes.length} mark${A.strokes.length===1?"":"s"}</span>
       <div style="margin-left:auto;display:flex;gap:6px">
         <button class="btn btn-sm btn-secondary" onclick="annoUndo()">Undo</button>
         <button class="btn btn-sm btn-secondary" onclick="annoReset()">Clear</button>
@@ -367,14 +383,14 @@ function renderAnnoEditor(){
           onpointerup="annoUp(event)" onpointerleave="annoUp(event)" onpointercancel="annoUp(event)"></canvas>
       </div>
     </div>
-    <div style="padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:#0F2347">
+    <div style="padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--t0F2347,#0F2347)">
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">
-        ${ANNO_TOOLS.map(t=>`<button class="btn btn-sm ${A.tool===t.id?"":"btn-secondary"}" style="${A.tool===t.id?"background:#C9A84C;color:#1B3A6B;border:none;":""}font-weight:700;font-size:11px" onclick="annoTool('${t.id}')">${t.ic} ${t.lb}</button>`).join("")}
+        ${ANNO_TOOLS.map(t=>`<button class="btn btn-sm ${A.tool===t.id?"":"btn-secondary"}" style="${A.tool===t.id?"background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);border:none;":""}font-weight:700;font-size:11px" onclick="annoTool('${t.id}')">${t.ic} ${t.lb}</button>`).join("")}
       </div>
       <div style="display:flex;gap:7px;justify-content:center;margin-top:9px">
-        ${ANNO_COLOURS.map(c=>`<button onclick="annoColour('${c}')" title="${c}" style="width:26px;height:26px;border-radius:50%;background:${c};border:${A.colour===c?"3px solid #C9A84C":"2px solid rgba(255,255,255,.4)"};cursor:pointer"></button>`).join("")}
+        ${ANNO_COLOURS.map(c=>`<button onclick="annoColour('${c}')" title="${c}" style="width:26px;height:26px;border-radius:50%;background:${c};border:${A.colour===c?"3px solid var(--acc,#C9A84C)":"2px solid rgba(255,255,255,.4)"};cursor:pointer"></button>`).join("")}
       </div>
-      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%;margin-top:10px" onclick="annoSave()">\u2713 Apply to photo</button>
+      <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700;border:none;width:100%;margin-top:10px" onclick="annoSave()">\u2713 Apply to photo</button>
     </div>
   </div>`;
 }
@@ -448,12 +464,14 @@ window.partEditStart = function(id){
   window._partEdit=id;
   window._partForm={code:p.code||"", name:p.name||"", unit:p.unit||"pcs",
                     unitCost:p.unitCost!=null?String(p.unitCost):"", stock:p.stock!=null?String(p.stock):""};
+  formOpened("parts", window._partForm);
   render();
 };
 window.partEditCancel = function(){ window._partEdit=null; window._partForm={code:"",name:"",unit:"pcs",unitCost:"",stock:""}; render(); };
 window.partSave = async function(){
   if(!isAdmin()) return toast("Admin only");
-  const f=window._partForm;
+  // v347: a price another admin changed while this form was open is not put back
+  const f=formMerge("parts", window._partForm, window._partEdit ? (state.parts||[]).find(p=>p.id===window._partEdit) : null);
   const name=String(f.name||"").trim(), code=String(f.code||"").trim();
   if(!name) return toast("\u26a0 Part name is required");
   if(!code) return toast("\u26a0 Part code is required");
@@ -544,7 +562,7 @@ function renderSpareParts(){
     return `<div class="card" style="background:#FFF8E1;border:1px solid #FFE082">
       <div class="card-title" style="color:#7F6000">⚠ Firestore rule missing for "parts"</div>
       <p style="font-size:12px;color:#7F6000;line-height:1.8">The spare-parts catalogue is a new collection, so your security rules do not allow it yet. Add this beside the other collections, publish, then reload:</p>
-      <pre style="background:#1B2A44;color:#E8F0FE;padding:10px 12px;border-radius:8px;font-size:11px;overflow-x:auto;line-height:1.7">match /parts/{id} {
+      <pre style="background:var(--t1B2A44,#1B2A44);color:var(--tE8F0FE,#E8F0FE);padding:10px 12px;border-radius:8px;font-size:11px;overflow-x:auto;line-height:1.7">match /parts/{id} {
   allow read:  if request.auth != null;
   allow write: if request.auth != null;
 }</pre>
@@ -670,19 +688,22 @@ window._csv = window._csv || {target:"devices", raw:"", rows:null, header:[], ma
 function csvNormDate(v){
   const s=_digitsAscii(v==null?"":v).trim();
   if(!s) return {ok:true, value:""};
+  // v347: "2026-13-05" and "31/02/2026" are no days; they were stored as typed
+  const real=(y,mo,d)=>{ const t=new Date(Date.UTC(+y,mo-1,+d)); return t.getUTCMonth()===mo-1 && t.getUTCDate()===+d; }, not={ok:false, why:`"${s}" is not a valid date`};
   let m=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(s);
-  if(m) return {ok:true, value:`${m[1]}-${String(m[2]).padStart(2,"0")}-${String(m[3]).padStart(2,"0")}`};
+  if(m) return !real(m[1],m[2],m[3]) ? not : {ok:true, value:`${m[1]}-${String(m[2]).padStart(2,"0")}-${String(m[3]).padStart(2,"0")}`};
   m=/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/.exec(s);
   if(m){
     const d=+m[1], mo=+m[2];
-    if(d>31||mo>12) return {ok:false, why:`"${s}" is not a valid date`};
+    if(!real(m[3],mo,d) && !real(m[3],d,mo)) return not;
+    if(mo>12) return {ok:false, why:`"${s}" has the month first \u2014 use YYYY-MM-DD`};
     if(d<=12 && mo<=12 && d!==mo) return {ok:false, why:`"${s}" is ambiguous \u2014 use YYYY-MM-DD`};
     return {ok:true, value:`${m[3]}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`};
   }
   return {ok:false, why:`"${s}" is not a recognised date \u2014 use YYYY-MM-DD`};
 }
 function csvNormNum(v){
-  const s=_digitsAscii(v==null?"":v).trim().replace(/,/g,"");   // v342: Arabic digits too
+  const s=_digitsAscii(v==null?"":v).trim().replace(/^(-?\d+),(\d{1,2})$/,"$1.$2").replace(/,/g,"");   // v342: Arabic digits too; v347: "12,50" is twelve and a half, as in every price box
   if(!s) return {ok:true, value:0};
   const n=Number(s);
   if(!isFinite(n)) return {ok:false, why:`"${v}" is not a number`};
@@ -693,13 +714,13 @@ function csvNormNum(v){
 function csvAutoMap(header, target){
   const T=CSV_TARGETS[target]; const map={};
   const norm=x=>String(x||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  header.forEach((h,idx)=>{
-    const hn=norm(h);
-    if(!hn) return;
-    let hit=T.fields.find(f=>norm(f.k)===hn) || T.fields.find(f=>norm(f.lb)===hn) || T.fields.find(f=>(f.al||[]).includes(hn));
-    if(!hit) hit=T.fields.find(f=>hn.includes(norm(f.k)) || norm(f.lb).includes(hn));
+  // v347: exact names first, for every column. "Project code" standing before
+  // "Project" took the project, and every row was refused.
+  [hn=>T.fields.find(f=>norm(f.k)===hn) || T.fields.find(f=>norm(f.lb)===hn) || T.fields.find(f=>(f.al||[]).includes(hn)),
+   hn=>T.fields.find(f=>hn.includes(norm(f.k)) || norm(f.lb).includes(hn))].forEach(find=>header.forEach((h,idx)=>{
+    const hn=norm(h), hit=hn && !map[idx] && find(hn);
     if(hit && !Object.values(map).includes(hit.k)) map[idx]=hit.k;
-  });
+  }));
   return map;
 }
 
@@ -729,6 +750,7 @@ function csvDryRun(){
       if(f.norm==="date"){ const r=csvNormDate(cell); r.ok?rec[fk]=r.value:errs.push(`${f.lb}: ${r.why}`); }
       else if(f.norm==="num"){ const r=csvNormNum(cell); r.ok?rec[fk]=(String(cell==null?"":cell).trim()===""?"":r.value):errs.push(`${f.lb}: ${r.why}`); }
       else rec[fk]=String(cell==null?"":cell).trim();
+      if(fk==="status") rec[fk]=DEVICE_STATUSES.find(x=>x.toLowerCase()===rec[fk].toLowerCase())||rec[fk];   // v347: "active" is Active, as in the Excel import
     });
     T.fields.filter(f=>f.req).forEach(f=>{
       if(!String(rec[f.k]||"").trim()) errs.push(`${f.lb} is required`);
@@ -834,7 +856,7 @@ function renderCsvImport(){
   return `<div class="card">
     <div class="sec-hdr">\u{1F4E5} What are you importing?</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      ${Object.entries(CSV_TARGETS).map(([k,v])=>`<button class="btn btn-sm ${C.target===k?"":"btn-secondary"}" style="${C.target===k?"background:#03308B;color:#fff;border:none;":""}font-weight:700;font-size:11px" onclick="csvPickTarget('${k}')">${escapeHtml(v.label)}</button>`).join("")}
+      ${Object.entries(CSV_TARGETS).map(([k,v])=>`<button class="btn btn-sm ${C.target===k?"":"btn-secondary"}" style="${C.target===k?"background:var(--t03308B,#03308B);color:#fff;border:none;":""}font-weight:700;font-size:11px" onclick="csvPickTarget('${k}')">${escapeHtml(v.label)}</button>`).join("")}
     </div>
     <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.7">
       Expected columns: ${T.fields.map(f=>`<strong>${escapeHtml(f.lb)}</strong>${f.req?"*":""}`).join(" \u00b7 ")}<br>
@@ -875,7 +897,7 @@ function renderCsvImport(){
           <div style="font-size:10px;color:var(--muted)">${l}</div></div>`).join("")}
     </div>
     ${dry.nokey.length?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">\u26a0 ${dry.nokey.length} row(s) carry no ${escapeHtml((T.fields.find(f=>f.key)||{}).lb||"key")}. They will be created, but nothing can match them later \u2014 importing this file again would duplicate them.</div>`:""}
-    ${dry.updates.length?`<div style="background:#E3F2FD;border:1px solid #90CAF9;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#0D47A1;line-height:1.6">\u2139 ${dry.updates.length} row(s) match an existing record on its key and will be <strong>updated</strong>, not duplicated. A blank cell keeps what is stored.</div>`:""}
+    ${dry.updates.length?`<div style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9);border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:var(--s0D47A1,#0D47A1);line-height:1.6">\u2139 ${dry.updates.length} row(s) match an existing record on its key and will be <strong>updated</strong>, not duplicated. A blank cell keeps what is stored.</div>`:""}
     ${dry.bad.length?`<div style="margin-top:10px">
       <div style="font-size:11px;font-weight:700;color:#C62828;margin-bottom:5px">Rows that will be skipped</div>
       ${dry.bad.slice(0,12).map(b=>`<div style="font-size:11px;padding:5px 8px;background:#FDECEA;border-radius:6px;margin-bottom:4px;line-height:1.5">
@@ -979,13 +1001,16 @@ window.dspCell    = function(who,day){
 };
 
 // Every name the app has ever seen. This is the CANDIDATE list, not the board.
+// v347: under the name their entries carry. An account whose own name differs
+// stood on the board twice, once always idle; so did people who have left.
 function dspCandidates(){
   const set=new Set();
-  (state.users||[]).forEach(u=>{ const n=(u.name||u.employeeName||"").trim(); if(n && (u.role!=="client")) set.add(n); });
+  (state.users||[]).forEach(u=>{ const n=(u.employeeName||u.name||"").trim(); if(n && (u.role!=="client")) set.add(n); });
   (state.nametagEmployees||[]).forEach(e=>{ const n=(e.name||"").trim(); if(n) set.add(n); });
   (state.daily||[]).forEach(r=>{ const n=(r.employee||"").trim(); if(n) set.add(n); });
-  return [...set].sort((a,b)=>a.localeCompare(b));
+  return [...set].filter(_dspHere).sort((a,b)=>a.localeCompare(b));
 }
+function _dspHere(n){ return empOnRoll(n, dspWeek()[0]); }
 // Which of them the board tracks. Stored in settings/dispatch so the choice
 // follows the account, not the device. An empty selection means "not chosen
 // yet" and shows everyone, so the board is never blank on first use.
@@ -998,7 +1023,7 @@ function dspPeople(){
   if(!tracked.length) return dspCandidates();
   // A tracked name is kept even with no records yet, so a new hire appears on
   // the board before their first entry.
-  return [...new Set(tracked)].filter(Boolean).sort((a,b)=>a.localeCompare(b));
+  return [...new Set(tracked)].filter(_dspHere).sort((a,b)=>a.localeCompare(b));
 }
 // Persist without making the user wait. The local copy is updated at once and
 // the write follows in the background, so the snapshot that arrives later
@@ -1022,7 +1047,7 @@ window.dspToggleTracked = function(name, el){
   // every tap — that is what made the picker feel slow and jumpy.
   if(el && el.classList){
     el.className = "btn btn-sm" + (on ? "" : " btn-secondary");
-    el.setAttribute("style", (on ? "background:#03308B;color:#fff;border:none;" : "") + "font-size:11px;font-weight:700");
+    el.setAttribute("style", (on ? "background:var(--t03308B,#03308B);color:#fff;border:none;" : "") + "font-size:11px;font-weight:700");
     el.textContent = (on ? "✓ " : "") + name;
     const cnt=document.getElementById("dspTrackCount");
     if(cnt) cnt.textContent = String(dspTracked().length || "all");
@@ -1068,7 +1093,7 @@ function dspLoad(){
     if(!days.includes(r.date) || !okRow(r)) return;
     const who=(r.employee||"").trim(); if(!who) return;
     if(typeof inActivePeriod==="function" && !inActivePeriod(r.date)) hiddenByPeriod++;
-    touch(who,r.date).logged.push(r);
+    touch(who,r.date).logged.push(proj ? projectPart(r, proj) : r);      // v347: this project's share of the hours, as the Daily Log counts them
   });
   // How many records the approval gate removed from this week, so the figure is
   // explainable rather than mysterious.
@@ -1093,7 +1118,7 @@ function dspLoad(){
   });
   // Unassigned PM work is a week-level warning, not a person-day.
   const pmDue=(state.pmSchedules||[]).filter(s=>{
-    if(!okProj(s.project)) return false;
+    if(s.active===false || !okProj(s.project)) return false;             // v347: a paused schedule is no visit
     const due=(typeof pmNextDue==="function")?pmNextDue(s):"";
     return due && days.includes(due);
   });
@@ -1119,7 +1144,7 @@ function renderDispatch(){
   const idle = people.filter(p=>days.every(d=>{
     const c=cells[p+"|"+d];
     return !c || (!c.logged.length && !c.tasks.length);
-  }));
+  }) && days.some(d=>!((cells[p+"|"+d]||{leave:[]}).leave.length || restDaysFor(p).includes(new Date(d+"T00:00:00Z").getUTCDay()))));   // v347: on leave all week is not idle
 
   return `
   <div class="card">
@@ -1138,18 +1163,18 @@ function renderDispatch(){
       ${[["Employees",people.length],["Logged hours",fmtHM(weekHours)],
          ["Busiest",busiest&&busiest.h?busiest.p.split(" ")[0]:"\u2014"],["Idle all week",idle.length]]
         .map(([l,v])=>`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center">
-          <div style="font-size:15px;font-weight:700;color:#03308B">${escapeHtml(String(v))}</div>
+          <div style="font-size:15px;font-weight:700;color:var(--t03308B,#03308B)">${escapeHtml(String(v))}</div>
           <div style="font-size:10px;color:var(--muted)">${l}</div></div>`).join("")}
     </div>
-    ${(pendingThisWeek||hiddenByPeriod)?`<div style="background:#F5F8FC;border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:var(--muted);line-height:1.7">
+    ${(pendingThisWeek||hiddenByPeriod)?`<div style="background:var(--tF5F8FC,#F5F8FC);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:var(--muted);line-height:1.7">
       \u2139 This board shows the same records as the Daily Log.
       ${pendingThisWeek?`<br><strong>${pendingThisWeek}</strong> entr${pendingThisWeek===1?"y":"ies"} this week ${pendingThisWeek===1?"is":"are"} not approved yet, so ${pendingThisWeek===1?"it is":"they are"} excluded here too.`:""}
       ${hiddenByPeriod?`<br><strong>${hiddenByPeriod}</strong> of the entries below fall outside the period selected in the header, so the Daily Log will not list ${hiddenByPeriod===1?"it":"them"} until you widen that period.`:""}
     </div>`:""}
     <div style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap">
       <span style="font-size:11px;color:var(--muted)">Week starts</span>
-      <button class="btn btn-sm ${dspWeekStartsOn()===0?"":"btn-secondary"}" style="${dspWeekStartsOn()===0?"background:#03308B;color:#fff;border:none;":""}font-size:11px;font-weight:700" onclick="dspSetWeekStart(0)">Sunday</button>
-      <button class="btn btn-sm ${dspWeekStartsOn()===1?"":"btn-secondary"}" style="${dspWeekStartsOn()===1?"background:#03308B;color:#fff;border:none;":""}font-size:11px;font-weight:700" onclick="dspSetWeekStart(1)">Monday</button>
+      <button class="btn btn-sm ${dspWeekStartsOn()===0?"":"btn-secondary"}" style="${dspWeekStartsOn()===0?"background:var(--t03308B,#03308B);color:#fff;border:none;":""}font-size:11px;font-weight:700" onclick="dspSetWeekStart(0)">Sunday</button>
+      <button class="btn btn-sm ${dspWeekStartsOn()===1?"":"btn-secondary"}" style="${dspWeekStartsOn()===1?"background:var(--t03308B,#03308B);color:#fff;border:none;":""}font-size:11px;font-weight:700" onclick="dspSetWeekStart(1)">Monday</button>
     </div>
     <div style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap">
       <button class="btn btn-sm btn-secondary" onclick="dspPickerToggle()">👥 Company roster (<span id="dspTrackCount">${dspTracked().length?dspTracked().length:"all"}</span>)</button>
@@ -1158,13 +1183,13 @@ function renderDispatch(){
     ${window._dsp.picker?`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px">
       <div style="font-size:11px;color:var(--muted);line-height:1.6;margin-bottom:8px">Tick only the people this board should follow. Subcontractors and one-off names can stay off it.</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">
-        ${dspCandidates().map(n=>{const on=dspPeople().includes(n);
-          return `<button class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?"background:#03308B;color:#fff;border:none;":""}font-size:11px;font-weight:700" onclick="dspToggleTracked(${jsArg(n)},this)">${on?"✓ ":""}${escapeHtml(n)}</button>`;}).join("")}
+        ${[...new Set(dspCandidates().concat(dspTracked()))].map(n=>{const on=dspPeople().includes(n);
+          return `<button class="btn btn-sm ${on?"":"btn-secondary"}" style="${on?"background:var(--t03308B,#03308B);color:#fff;border:none;":""}font-size:11px;font-weight:700" onclick="dspToggleTracked(${jsArg(n)},this)">${on?"✓ ":""}${escapeHtml(n)}</button>`;}).join("")}
       </div>
       <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap;align-items:center">
         <button class="btn btn-sm btn-secondary" onclick="dspTrackAll(true)">Select all</button>
         <button class="btn btn-sm btn-secondary" onclick="dspTrackAll(false)">Reset to all</button>
-        <button class="btn btn-sm" style="background:#03308B;color:#fff;border:none;font-weight:700;margin-left:auto" onclick="dspPickerToggle()">Done</button>
+        <button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:#fff;border:none;font-weight:700;margin-left:auto" onclick="dspPickerToggle()">Done</button>
       </div>
     </div>`:""}
     ${pmDue.length?`<div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:9px 11px;margin-top:10px;font-size:11px;color:#E65100;line-height:1.6">\u{1F6E0}\uFE0F ${pmDue.length} preventive maintenance visit(s) fall in this week and are not assigned to anyone: ${pmDue.slice(0,4).map(s=>escapeHtml(s.title||s.system||"PM")).join(", ")}${pmDue.length>4?"\u2026":""}</div>`:""}
@@ -1175,8 +1200,8 @@ function renderDispatch(){
     ${!people.length?`<div class="empty">No employees selected yet.</div>`:`
     <div class="tbl-wrap"><table class="data-table" style="border-collapse:collapse;min-width:640px;width:100%">
       <thead><tr>
-        <th style="position:sticky;left:0;background:#03308B;color:#fff;padding:6px 9px;text-align:left;font-size:11px;z-index:1">Employee</th>
-        ${days.map((d,i)=>`<th style="background:${d===today?"#C9A84C":"#03308B"};color:${d===today?"#1B3A6B":"#fff"};padding:6px 4px;font-size:10px;min-width:74px">
+        <th style="position:sticky;left:0;background:var(--t03308B,#03308B);color:#fff;padding:6px 9px;text-align:left;font-size:11px;z-index:1">Employee</th>
+        ${days.map((d,i)=>`<th style="background:${d===today?"var(--acc,#C9A84C)":"var(--t03308B,#03308B)"};color:${d===today?"var(--acc-on,#1B3A6B)":"#fff"};padding:6px 4px;font-size:10px;min-width:74px">
           ${DOW[i]}<br><span style="font-weight:400">${escapeHtml(d.slice(8)+"/"+d.slice(5,7))}</span></th>`).join("")}
       </tr></thead>
       <tbody>${people.map(who=>`<tr>
@@ -1186,8 +1211,8 @@ function renderDispatch(){
           const h=hoursOf(c), t=(c?c.tasks.length:0), lv=(c?c.leave.length:0);
           const bg = lv ? "#ECEFF1" : h ? "#E8F5E9" : t ? "#FFF8E1" : "transparent";
           return `<td onclick="dspCell(${jsArg(who)},'${d}')"
-            style="border:1px solid var(--line);padding:4px;text-align:center;cursor:pointer;background:${bg};${openCell===k?"outline:2px solid #03308B;":""}">
-            ${lv?`<div style="font-size:9px;color:#546E7A;font-weight:700">leave</div>`:""}
+            style="border:1px solid var(--line);padding:4px;text-align:center;cursor:pointer;background:${bg};${openCell===k?"outline:2px solid var(--t03308B,#03308B);":""}">
+            ${lv?`<div style="font-size:9px;color:var(--t546E7A,#546E7A);font-weight:700">leave</div>`:""}
             ${h?`<div style="font-size:11px;font-weight:700;color:#2E7D32">${fmtHM(h)}</div>`:""}
             ${t?`<div style="font-size:9px;color:#8F6E22;font-weight:700">${t} task${t>1?"s":""}</div>`:""}
             ${(!h&&!t&&!lv)?`<span style="color:var(--line)">\u00b7</span>`:""}
@@ -1198,17 +1223,17 @@ function renderDispatch(){
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:9px;font-size:10px;color:var(--muted)">
       <span><span style="display:inline-block;width:10px;height:10px;background:#E8F5E9;border:1px solid var(--line)"></span> hours logged</span>
       <span><span style="display:inline-block;width:10px;height:10px;background:#FFF8E1;border:1px solid var(--line)"></span> open task given that day</span>
-      <span><span style="display:inline-block;width:10px;height:10px;background:#ECEFF1;border:1px solid var(--line)"></span> on leave</span>
+      <span><span style="display:inline-block;width:10px;height:10px;background:var(--tECEFF1,#ECEFF1);border:1px solid var(--line)"></span> on leave</span>
     </div>
   </div>
 
   ${openCell?(()=>{
     const [who,d]=openCell.split("|");
     const c=cells[openCell]||{logged:[],tasks:[],leave:[]};
-    return `<div class="card" style="border:2px solid #03308B">
+    return `<div class="card" style="border:2px solid var(--t03308B,#03308B)">
       <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${escapeHtml(who)} \u00b7 ${escapeHtml(fmtDate(d))}
         <button class="btn btn-sm btn-secondary" style="margin-left:auto" onclick="dspCell(${jsArg(who)},'${d}')">Close</button></div>
-      ${c.leave.length?`<div style="font-size:11px;color:#546E7A;padding:6px 0"><strong>On leave</strong> \u2014 ${c.leave.map(l=>escapeHtml(l.type||"leave")).join(", ")}</div>`:""}
+      ${c.leave.length?`<div style="font-size:11px;color:var(--t546E7A,#546E7A);padding:6px 0"><strong>On leave</strong> \u2014 ${c.leave.map(l=>escapeHtml(l.type||"leave")).join(", ")}</div>`:""}
       ${c.logged.length?`<div style="font-weight:700;font-size:11px;color:#2E7D32;margin-top:6px">Work logged</div>
         ${c.logged.map(r=>`<div style="font-size:11px;padding:5px 0;border-bottom:1px solid var(--line);line-height:1.6">
           <strong>${fmtHM(Number(r.duration||0))}</strong> \u00b7 ${escapeHtml(r.project||"\u2014")}${r.site?" \u00b7 "+escapeHtml(r.site):""}

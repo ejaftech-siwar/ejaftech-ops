@@ -201,7 +201,7 @@ window.advCloseManual = async function(id){
   const reason=String(why||"").trim();
   if(!reason) return toast("\u26a0 A reason is required to close an advance");
   try{
-    if(!(await fbSave("advances", {...a, closedManually:true, closedReason:reason,
+    if(!(await fbSave("advances", {...(recLive("advances", id)||a), closedManually:true, closedReason:reason,
       closedBy:(state.profile&&(state.profile.name||state.profile.employeeName))||"Admin",
       closedAt:new Date().toISOString()}))) return;
     toast("\u2713 Advance closed \u2014 removed from outstanding");
@@ -211,7 +211,7 @@ window.advReopen = async function(id){
   if(!isAdmin()) return toast("Admin only");
   const a=(state.advances||[]).find(x=>x.id===id); if(!a) return;
   if(typeof uiConfirm==="function" && !(await uiConfirm("Reopen this advance? It goes back into outstanding."))) return;
-  if(await fbSave("advances", {...a, closedManually:false, closedReason:"", closedBy:"", closedAt:""})) toast("Advance reopened");
+  if(await fbSave("advances", {...(recLive("advances", id)||a), closedManually:false, closedReason:"", closedBy:"", closedAt:""})) toast("Advance reopened");
 };
 Object.assign(window,{advCloseManual, advReopen});
 
@@ -434,13 +434,13 @@ function exrProjectRowsHTML(t){
     <td style="${TD}">${escapeHtml(p.name)}</td>
     <td style="${TD};text-align:center;color:var(--muted)">${p.lines}</td>
     <td style="${TD};text-align:right">${p.usd?_usd(p.usd):"\u2014"}</td>
-    <td style="${TD};text-align:right">${p.iqd?p.iqd.toLocaleString():"\u2014"}</td></tr>`).join("");
+    <td style="${TD};text-align:right">${p.iqd?p.iqd.toLocaleString("en-US"):"\u2014"}</td></tr>`).join("");
   // The check row exists so a reader can see the parts add back to the whole.
   return body + `<tr>
     <td style="${TD};font-weight:700">All projects</td>
     <td style="${TD};text-align:center;color:var(--muted)">${rows.reduce((s,p)=>s+p.lines,0)}</td>
     <td style="${TD};text-align:right;font-weight:700">${_usd(t.subUSD)}</td>
-    <td style="${TD};text-align:right;font-weight:700">${t.subIQD.toLocaleString()}</td></tr>`;
+    <td style="${TD};text-align:right;font-weight:700">${t.subIQD.toLocaleString("en-US")}</td></tr>`;
 }
 Object.assign(window,{exrProjectRowsHTML});
 
@@ -456,8 +456,8 @@ function exrMemoHTML(r,t){
     <div style="font-size:10px;font-weight:700;color:var(--muted);letter-spacing:.4px;margin-bottom:5px">MEMORANDUM ONLY \u00b7 NOT PAYABLE</div>
     <div style="font-size:11px;line-height:1.8">
       At <strong>1 USD = ${escapeHtml(String(rate))} IQD</strong>, the whole settlement is worth about
-      <strong>${eqUSD<0?"-":""}$${Math.abs(eqUSD).toLocaleString(undefined,{maximumFractionDigits:2})}</strong>
-      or <strong>${eqIQD<0?"-":""}${Math.abs(Math.round(eqIQD)).toLocaleString()} IQD</strong>.
+      <strong>${eqUSD<0?"-":""}$${Math.abs(eqUSD).toLocaleString("en-US",{maximumFractionDigits:2})}</strong>
+      or <strong>${eqIQD<0?"-":""}${Math.abs(Math.round(eqIQD)).toLocaleString("en-US")} IQD</strong>.
     </div>
     <div style="font-size:10px;color:var(--muted);margin-top:5px;line-height:1.7">A single figure for budgeting only. Payment is made in each currency separately, from the two lines above.</div>
   </div>`;
@@ -469,18 +469,18 @@ function exrRefresh(){
   const set=(id,html)=>{ const e=document.getElementById(id); if(e) e.innerHTML=html; };
   EXR_GROUPS.forEach(g=>{
     set("exrG_"+g.k+"_usd", t.byGroup[g.k].usd?_usd(t.byGroup[g.k].usd):"\u2014");
-    set("exrG_"+g.k+"_iqd", t.byGroup[g.k].iqd?t.byGroup[g.k].iqd.toLocaleString():"\u2014");
+    set("exrG_"+g.k+"_iqd", t.byGroup[g.k].iqd?t.byGroup[g.k].iqd.toLocaleString("en-US"):"\u2014");
   });
   set("exrProjBody", exrProjectRowsHTML(t));
   set("exrMemo", exrMemoHTML(window._exr, t));
   set("exrAdvSumUSD", _usd(t.advUSD));
-  set("exrAdvSumIQD", t.advIQD.toLocaleString()+" IQD");
+  set("exrAdvSumIQD", t.advIQD.toLocaleString("en-US")+" IQD");
   set("exrSubUSD", _usd(t.subUSD));
-  set("exrSubIQD", t.subIQD.toLocaleString()+" IQD");
+  set("exrSubIQD", t.subIQD.toLocaleString("en-US")+" IQD");
   set("exrAdvUSD", t.advUSD?("- "+_usd(t.advUSD)):"\u2014");
-  set("exrAdvIQD", t.advIQD?("- "+t.advIQD.toLocaleString()+" IQD"):"\u2014");
+  set("exrAdvIQD", t.advIQD?("- "+t.advIQD.toLocaleString("en-US")+" IQD"):"\u2014");
   set("exrDueUSD", `<span style="color:${t.dueUSD<0?"#C62828":"#2E7D32"}">${t.dueUSD<0?"-":""}${_usd(Math.abs(t.dueUSD))}</span>`);
-  set("exrDueIQD", `<span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"-":""}${Math.abs(t.dueIQD).toLocaleString()} IQD</span>`);
+  set("exrDueIQD", `<span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"-":""}${Math.abs(t.dueIQD).toLocaleString("en-US")} IQD</span>`);
   set("exrDueLabel",    _exrDueLb(t.dueUSD));
   set("exrDueLabelIQD", _exrDueLb(t.dueIQD));
 }
@@ -656,6 +656,7 @@ function _exrFitAdvances(r){
 }
 window.exrStatus = async function(id, next){
   let r=(state.expenseReports||[]).find(x=>x.id===id); if(!r) return;
+  const asked=r;
   if(next!=="submitted" && !isAdmin()) return toast("Only a manager can approve or settle a claim");
   const undo = next==="approved" && r.status==="paid";     // "Unsettle"
   let fitNotes=[];
@@ -675,16 +676,22 @@ window.exrStatus = async function(id, next){
   // v342: settling a claim that leaves company cash with the employee asks what
   // became of it. The amount stayed "still outstanding" for good after it had
   // been handed back, and the next claim deducted it a second time.
-  if(next==="paid" && (t.dueUSD<0 || t.dueIQD<0)){
-    const back=[t.dueUSD<0?_usd(-t.dueUSD):"", t.dueIQD<0?_iqd(-t.dueIQD):""].filter(Boolean).join(" + ");
+  // v347: only what is still in the employee's hands. The rest may have gone into a later
+  // claim, or the advance closed by hand: the question then asked for money already
+  // accounted for, and the claim printed it as returned.
+  const held=(k,due)=>due<0 ? Math.min(-due, (r.advanceIds||[]).reduce((s,x)=>{ const a=x&&recLive("advances", x.id);
+    return s+(!a ? num(x&&x[k]) : advManuallyClosed(a) ? 0 : advOutstanding(a)[k]); },0)) : 0;
+  const hUSD=next==="paid"?held("usd",t.dueUSD):0, hIQD=next==="paid"?held("iqd",t.dueIQD):0;
+  if(hUSD>0.005 || hIQD>0.5){
+    const back=[hUSD>0.005?_usd(hUSD):"", hIQD>0.5?_iqd(hIQD):""].filter(Boolean).join(" + ");
     const pay =[t.dueUSD>0?_usd(t.dueUSD):"", t.dueIQD>0?_iqd(t.dueIQD):""].filter(Boolean).join(" + ");
     const pick=await uiChoose(`${r.employee} holds ${back} of the advance that this claim did not use.${pay?`\nThe company pays them ${pay}.`:""}\n\nWhat became of the ${back}?`, [
       {v:"back", label:`It came back \u2014 ${back} returned to the company, the advance is closed`, primary:true},
       {v:"keep", label:"They keep it \u2014 it stays outstanding for their next claim"},
     ], {title:`Settle ${r.ref||"claim"}`});
     if(!pick) return;
-    extra.returnedUSD=(pick==="back"&&t.dueUSD<0)?+(-t.dueUSD).toFixed(2):0;
-    extra.returnedIQD=(pick==="back"&&t.dueIQD<0)?Math.round(-t.dueIQD):0;
+    extra.returnedUSD=pick==="back"?+hUSD.toFixed(2):0;
+    extra.returnedIQD=pick==="back"?Math.round(hIQD):0;
   }
   // Approving straight from Returned skips the resubmit step, so say so plainly
   // rather than letting an administrator do it without noticing.
@@ -693,7 +700,7 @@ window.exrStatus = async function(id, next){
   }
   if(next==="approved" && !undo){
     const nUSD=(v)=>_usd(Math.abs(v));
-    const nIQD=(v)=>Math.abs(v).toLocaleString()+" IQD";
+    const nIQD=(v)=>Math.abs(v).toLocaleString("en-US")+" IQD";
     // Show a currency only if it appears anywhere in this claim, so a dinar-only
     // claim is not padded with rows of "$0.00".
     const hasUSD = t.subUSD>0 || t.advUSD>0;
@@ -731,6 +738,7 @@ window.exrStatus = async function(id, next){
           : `\u26a0 No advance is applied to this claim, so nothing will be settled against ${r.employee}.`);
     if(!await uiConfirm(msg)) return;
   }
+  if(recChanged("expenseReports", asked)) return;      // v347: a line the employee added meanwhile is neither lost nor approved unseen
   if(!await fbSave("expenseReports", {...r, ...extra, status:next, statusAt:new Date().toISOString(),
     statusBy:(state.profile&&(state.profile.name||state.profile.email))||"",
     ...(fitNotes.length?{advUSD:t.advUSD, advIQD:t.advIQD, dueUSD:t.dueUSD, dueIQD:t.dueIQD}:{}),
@@ -757,11 +765,12 @@ function _advRow(l,v,strong){
     <td style="padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;font-size:${strong?"13px":"12px"};${strong?"font-weight:700":""}">${v}</td></tr>`;
 }
 const _usd=(n)=>{ const v=Math.round(num(n)*100)/100;      // v342: $45.50, not $45.5
-  return "$"+v.toLocaleString(undefined,{minimumFractionDigits:Number.isInteger(v)?0:2, maximumFractionDigits:2}); };
+  return "$"+v.toLocaleString("en-US",{minimumFractionDigits:Number.isInteger(v)?0:2, maximumFractionDigits:2}); };
 // v342: a formula with its result beside it. Without one, a phone or mail preview
 // (which does not calculate) showed every total of the sheet as empty.
 const _xf=(f,v)=>({t:"n", f, v:Math.round(num(v)*100)/100});
-const _iqd=(n)=>Math.round(num(n)).toLocaleString()+" IQD";
+// v347: "en-US" everywhere here, as curFmt() does: not Arabic digits on an Arabic phone and Latin ones on the next
+const _iqd=(n)=>Math.round(num(n)).toLocaleString("en-US")+" IQD";
 
 function renderAdvances(){
   if(!(isAdmin()||hasCap("canAnalytics"))) return `<div class="card"><div class="empty">No access.</div></div>`;
@@ -784,18 +793,18 @@ function renderAdvances(){
       <div class="form-grid">
         <div class="field"><label>Employee <span class="req">*</span></label>
           <select onchange="advSet('employee',this.value)"><option value="">\u2014 select \u2014</option>
-            ${people.map(p=>`<option ${a.employee===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
+            ${_optKeep(people,a.employee).map(p=>`<option ${a.employee===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
         <div class="field" style="grid-column:1/-1"><label>Projects
           <span style="font-weight:500;color:var(--muted);font-size:10px">\u2014 optional, choose as many as this advance funds</span></label>
           ${chosen.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px">
-            ${chosen.map((p,i)=>`<span style="display:inline-flex;align-items:center;gap:6px;background:#03308B;color:#C9A84C;border-radius:16px;padding:6px 8px 6px 11px;font-size:11px;font-weight:700">
+            ${chosen.map((p,i)=>`<span style="display:inline-flex;align-items:center;gap:6px;background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border-radius:16px;padding:6px 8px 6px 11px;font-size:11px;font-weight:700">
               ${escapeHtml(p)}
               <button type="button" onclick="advProjDel(${i})" style="background:rgba(255,255,255,.18);color:#fff;border:none;border-radius:50%;width:17px;height:17px;line-height:1;font-size:11px;cursor:pointer;padding:0">\u00d7</button>
             </span>`).join("")}
           </div>`:`<div style="font-size:11px;color:var(--muted);margin-bottom:7px;line-height:1.6">No project yet \u2014 the advance is recorded against the employee only.</div>`}
           ${known.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
             ${known.map(p=>{ const on=chosen.some(x=>x===p);
-              return `<button type="button" onclick="advProjToggle(${jsArg(p)})" style="padding:6px 10px;border-radius:16px;border:1.5px solid ${on?"#03308B":"var(--line)"};background:${on?"#03308B":"var(--card)"};color:${on?"#C9A84C":"var(--navy)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":"+ "}${escapeHtml(p)}</button>`;
+              return `<button type="button" onclick="advProjToggle(${jsArg(p)})" style="padding:6px 10px;border-radius:16px;border:1.5px solid ${on?"var(--t03308B,#03308B)":"var(--line)"};background:${on?"var(--t03308B,#03308B)":"var(--card)"};color:${on?"var(--acc,#C9A84C)":"var(--navy)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":"+ "}${escapeHtml(p)}</button>`;
             }).join("")}
           </div>`:""}
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -871,7 +880,7 @@ function renderAdvances(){
         ${(o.usd>0||o.iqd>0)?_advRow("Still outstanding",
           `<span style="color:#E65100">${o.usd>0?_usd(o.usd):""}${o.usd>0&&o.iqd>0?" + ":""}${o.iqd>0?_iqd(o.iqd):""}</span>`, true):""}
       </table>
-      ${advManuallyClosed(a)?`<div style="background:#ECEFF1;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:10px;color:#37474F;line-height:1.7">
+      ${advManuallyClosed(a)?`<div style="background:var(--tECEFF1,#ECEFF1);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:10px;color:var(--t37474F,#37474F);line-height:1.7">
         <strong>Closed by hand</strong> \u00b7 ${escapeHtml(a.closedBy||"\u2014")}${a.closedAt?" \u00b7 "+escapeHtml(fmtDate(tsDay(a.closedAt))):""}
         ${a.closedReason?`<br>${escapeHtml(a.closedReason)}`:""}
       </div>`:""}
@@ -961,11 +970,12 @@ function renderAdvancesRegister(){
   if(!(isAdmin()||hasCap("canAnalytics")))
     return `<div class="card"><div class="empty">No access.</div></div>`;
   const f=window._advRep;
-  const people=(typeof allEmployees==="function")?allEmployees().slice().sort():[];
+  // v347: someone who has left and still holds an advance can be picked too
+  const people=[...new Set([...((typeof allEmployees==="function")?allEmployees():[]), ...(state.advances||[]).map(a=>String((a&&a.employee)||"").trim())])].filter(Boolean).sort();
   const rows=advRegRows(), T=advRegTotals(rows);
   const TD='padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px';
   const NM=TD+';text-align:right;white-space:nowrap';
-  const money=(u,q)=>`${u?_usd(u):"\u2014"}${q?`<br><span style="color:var(--muted)">${q.toLocaleString()} IQD</span>`:""}`;
+  const money=(u,q)=>`${u?_usd(u):"\u2014"}${q?`<br><span style="color:var(--muted)">${q.toLocaleString("en-US")} IQD</span>`:""}`;
   // Pin the name column: with ten columns on a phone you would otherwise reach
   // "Outstanding" with no way to see whose balance it is.
   const STICK_H='position:sticky;left:0;z-index:2;background:var(--navy)';
@@ -1112,7 +1122,7 @@ window.advRegisterPDF = async function(){
       <th style="${TH};width:62px">Status</th>
     </tr></thead>
     <tbody>${rows.map(r=>{const S=ADV_STATUS[r.st]||ADV_STATUS.open; const ps=advProjectsOf(r.a);
-      const m=(u,q)=>`${u?_usd(u):""}${u&&q?"<br>":""}${q?q.toLocaleString()+" IQD":""}`||"\u2014";
+      const m=(u,q)=>`${u?_usd(u):""}${u&&q?"<br>":""}${q?q.toLocaleString("en-US")+" IQD":""}`||"\u2014";
       return `<tr>
       <td style="${TD}">${escapeHtml(r.a.employee||"\u2014")}</td>
       <td style="${TD};text-align:center">${r.a.date?escapeHtml(fmtDate(r.a.date)):"\u2014"}</td>
@@ -1126,9 +1136,9 @@ window.advRegisterPDF = async function(){
     </tr>`;}).join("")}
     <tr>
       <td style="${TD};font-weight:700;background:#F5F8FC" colspan="5">Totals \u00b7 ${T.count} advance(s)</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.usd?_usd(T.usd):""}${T.usd&&T.iqd?"<br>":""}${T.iqd?T.iqd.toLocaleString()+" IQD":""}</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.apUSD?_usd(T.apUSD):""}${T.apUSD&&T.apIQD?"<br>":""}${T.apIQD?T.apIQD.toLocaleString()+" IQD":""}</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.outUSD?_usd(T.outUSD):""}${T.outUSD&&T.outIQD?"<br>":""}${T.outIQD?T.outIQD.toLocaleString()+" IQD":""}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.usd?_usd(T.usd):""}${T.usd&&T.iqd?"<br>":""}${T.iqd?T.iqd.toLocaleString("en-US")+" IQD":""}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.apUSD?_usd(T.apUSD):""}${T.apUSD&&T.apIQD?"<br>":""}${T.apIQD?T.apIQD.toLocaleString("en-US")+" IQD":""}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${T.outUSD?_usd(T.outUSD):""}${T.outUSD&&T.outIQD?"<br>":""}${T.outIQD?T.outIQD.toLocaleString("en-US")+" IQD":""}</td>
       <td style="${TD};background:#F5F8FC"></td>
     </tr></tbody>
   </table>
@@ -1147,8 +1157,8 @@ window.advRegisterPDF = async function(){
     <tbody>${T.empRows.map(e=>`<tr>
       <td style="${TD}">${escapeHtml(e.name)}</td>
       <td style="${TD};text-align:center">${e.n}</td>
-      <td style="${NUM}">${e.usd?_usd(e.usd):""}${e.usd&&e.iqd?"<br>":""}${e.iqd?e.iqd.toLocaleString()+" IQD":""}</td>
-      <td style="${NUM};font-weight:700">${(e.outUSD||e.outIQD)?`${e.outUSD?_usd(e.outUSD):""}${e.outUSD&&e.outIQD?"<br>":""}${e.outIQD?e.outIQD.toLocaleString()+" IQD":""}`:"clear"}</td>
+      <td style="${NUM}">${e.usd?_usd(e.usd):""}${e.usd&&e.iqd?"<br>":""}${e.iqd?e.iqd.toLocaleString("en-US")+" IQD":""}</td>
+      <td style="${NUM};font-weight:700">${(e.outUSD||e.outIQD)?`${e.outUSD?_usd(e.outUSD):""}${e.outUSD&&e.outIQD?"<br>":""}${e.outIQD?e.outIQD.toLocaleString("en-US")+" IQD":""}`:"clear"}</td>
     </tr>`).join("")}</tbody>
   </table>
 
@@ -1299,7 +1309,7 @@ function renderExpenseClaims(){
       <div class="form-grid">
         <div class="field"><label>Employee name <span class="req">*</span></label>
           <select onchange="exrSet('employee',this.value)"><option value="">\u2014 select \u2014</option>
-            ${people.map(p=>`<option ${r.employee===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
+            ${_optKeep(people,r.employee).map(p=>`<option ${r.employee===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
         <div class="field"><label>Title</label><input value="${escapeHtml(r.title||"")}" oninput="exrSet('title',this.value)"></div>
         <div class="field"><label>Department</label><input value="${escapeHtml(r.department||"")}" oninput="exrSet('department',this.value)"></div>
         <div class="field"><label>Manager <span style="font-weight:500;color:var(--muted);font-size:10px">\u2014 prints on the "Approved by" signature</span></label>
@@ -1312,7 +1322,7 @@ function renderExpenseClaims(){
           <input value="${escapeHtml(String(r.rate||curRate()||""))}" oninput="exrSet('rate',this.value);exrRefresh()" inputmode="decimal" placeholder="${escapeHtml(String(curRate()||"e.g. 1320"))}">
           <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">
             The rate this claim was settled at, stored on the document so it stays true even when the company rate moves later.
-            ${curRate()?`Company rate today is <strong>${escapeHtml(String(curRate()))}</strong> \u2014 <button type="button" onclick="exrSet('rate',String(curRate()));render()" style="background:none;border:none;color:#03308B;font-weight:700;font-size:10px;cursor:pointer;padding:0;text-decoration:underline">use it</button>.`
+            ${curRate()?`Company rate today is <strong>${escapeHtml(String(curRate()))}</strong> \u2014 <button type="button" onclick="exrSet('rate',String(curRate()));render()" style="background:none;border:none;color:var(--t03308B,#03308B);font-weight:700;font-size:10px;cursor:pointer;padding:0;text-decoration:underline">use it</button>.`
                        :`No company rate is set yet \u2014 you can set one under <strong>Finance \u2192 Currency</strong>.`}
             It charges expenses to each project's own currency. <strong>It never merges the two settlement totals.</strong>
           </div></div>
@@ -1340,7 +1350,7 @@ function renderExpenseClaims(){
       ${!projects.length?`<div style="font-size:11px;color:#E65100;line-height:1.7">No projects on file yet. Add them under <strong>Database \u2192 Projects</strong>.</div>`
       :`<div style="display:flex;gap:6px;flex-wrap:wrap">
         ${projects.map(p=>{ const on=scope.includes(p);
-          return `<button onclick="exrProjToggle(${jsArg(p)})" style="padding:7px 11px;border-radius:16px;border:1.5px solid ${on?"#03308B":"var(--line)"};background:${on?"#03308B":"var(--card)"};color:${on?"#C9A84C":"var(--navy)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":""}${escapeHtml(p)}</button>`;
+          return `<button onclick="exrProjToggle(${jsArg(p)})" style="padding:7px 11px;border-radius:16px;border:1.5px solid ${on?"var(--t03308B,#03308B)":"var(--line)"};background:${on?"var(--t03308B,#03308B)":"var(--card)"};color:${on?"var(--acc,#C9A84C)":"var(--navy)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":""}${escapeHtml(p)}</button>`;
         }).join("")}
       </div>`}
       ${scope.length?`<div style="font-size:10px;color:var(--muted);margin-top:9px;line-height:1.7">
@@ -1375,7 +1385,7 @@ function renderExpenseClaims(){
         <tr><td colspan="4" style="padding:6px 8px;border:1px solid var(--line);font-weight:700;font-size:11px;text-align:left">Totals</td>
           ${EXR_GROUPS.map(g=>`
             <td style="padding:6px;border:1px solid var(--line);text-align:right;font-weight:700;font-size:11px" id="exrG_${g.k}_usd">${t.byGroup[g.k].usd?_usd(t.byGroup[g.k].usd):"\u2014"}</td>
-            <td style="padding:6px;border:1px solid var(--line);text-align:right;font-weight:700;font-size:11px" id="exrG_${g.k}_iqd">${t.byGroup[g.k].iqd?t.byGroup[g.k].iqd.toLocaleString():"\u2014"}</td>`).join("")}
+            <td style="padding:6px;border:1px solid var(--line);text-align:right;font-weight:700;font-size:11px" id="exrG_${g.k}_iqd">${t.byGroup[g.k].iqd?t.byGroup[g.k].iqd.toLocaleString("en-US"):"\u2014"}</td>`).join("")}
           <td style="border:1px solid var(--line)"></td></tr>
         </tbody>
       </table></div>
@@ -1418,7 +1428,7 @@ function renderExpenseClaims(){
       ${(r.advanceIds||[]).length?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:9px 0 0;font-size:11px;font-weight:700">
         <span style="flex:1;min-width:120px">Total advances \u00b7 ${(r.advanceIds||[]).length} applied</span>
         <span id="exrAdvSumUSD" style="width:90px;text-align:right">${_usd(t.advUSD)}</span>
-        <span id="exrAdvSumIQD" style="width:110px;text-align:right">${t.advIQD.toLocaleString()} IQD</span>
+        <span id="exrAdvSumIQD" style="width:110px;text-align:right">${t.advIQD.toLocaleString("en-US")} IQD</span>
         <span style="width:26px"></span>
       </div>
       <div style="font-size:10px;color:var(--muted);margin-top:6px;line-height:1.7">Each currency is summed on its own. Reduce an amount if this claim only settles part of an advance \u2014 the remainder stays outstanding against the employee.</div>`:""}
@@ -1446,12 +1456,12 @@ function renderExpenseClaims(){
       <div class="sec-hdr">Settlement</div>
       <table style="border-collapse:collapse;width:100%">
         ${_advRow("Subtotal USD", `<span id="exrSubUSD">${_usd(t.subUSD)}</span>`)}
-        ${_advRow("Subtotal IQD", `<span id="exrSubIQD">${t.subIQD.toLocaleString()} IQD</span>`)}
+        ${_advRow("Subtotal IQD", `<span id="exrSubIQD">${t.subIQD.toLocaleString("en-US")} IQD</span>`)}
         ${_advRow("Advances USD", `<span id="exrAdvUSD">${t.advUSD?("- "+_usd(t.advUSD)):"\u2014"}</span>`)}
-        ${_advRow("Advances IQD", `<span id="exrAdvIQD">${t.advIQD?("- "+t.advIQD.toLocaleString()+" IQD"):"\u2014"}</span>`)}
+        ${_advRow("Advances IQD", `<span id="exrAdvIQD">${t.advIQD?("- "+t.advIQD.toLocaleString("en-US")+" IQD"):"\u2014"}</span>`)}
         ${_advRow(`<span id="exrDueLabel">${_exrDueLb(t.dueUSD)}</span> \u00b7 USD`,
           `<span id="exrDueUSD"><span style="color:${t.dueUSD<0?"#C62828":"#2E7D32"}">${t.dueUSD<0?"-":""}${_usd(Math.abs(t.dueUSD))}</span></span>`, true)}
-        ${_advRow(`<span id="exrDueLabelIQD">${_exrDueLb(t.dueIQD)}</span> \u00b7 IQD`, `<span id="exrDueIQD"><span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"-":""}${Math.abs(t.dueIQD).toLocaleString()} IQD</span></span>`, true)}
+        ${_advRow(`<span id="exrDueLabelIQD">${_exrDueLb(t.dueIQD)}</span> \u00b7 IQD`, `<span id="exrDueIQD"><span style="color:${t.dueIQD<0?"#C62828":"#2E7D32"}">${t.dueIQD<0?"-":""}${Math.abs(t.dueIQD).toLocaleString("en-US")} IQD</span></span>`, true)}
       </table>
       <div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.7">Each currency is settled against its own advance. A negative figure means the advance exceeded the spend and the balance comes back to the company.</div>
       <div id="exrMemo">${exrMemoHTML(r,t)}</div>
@@ -1492,7 +1502,7 @@ function renderExpenseClaims(){
             ${r.department?" \u00b7 "+escapeHtml(r.department):""}
             ${(()=>{ const ps=(t.projectRows||[]).filter(p=>!String(p.name).startsWith("\u2014"));
                      if(!ps.length) return "";
-                     return `<br><span style="color:#03308B;font-weight:700">${ps.map(p=>escapeHtml(p.name)).join(" \u00b7 ")}</span>`; })()}
+                     return `<br><span style="color:var(--t03308B,#03308B);font-weight:700">${ps.map(p=>escapeHtml(p.name)).join(" \u00b7 ")}</span>`; })()}
             ${(r.advanceIds||[]).length?`<br>${(r.advanceIds||[]).length} advance(s) applied`:""}
           </div>
         </div>
@@ -1515,7 +1525,7 @@ function renderExpenseClaims(){
         <button class="btn btn-sm btn-secondary" onclick="expenseClaimOut('${r.id}')">${window._rptFormat==="excel"?"\u{1F4CA} Excel":window._rptFormat==="word"?"\u{1F4DD} Word":"\u{1F4C4} PDF"}</button>
         ${r.status==="draft"?`<button class="btn btn-sm btn-secondary" onclick="exrStatus('${r.id}','submitted')">Submit</button>`:""}
         ${r.status==="rejected"?`<button class="btn btn-sm btn-secondary" onclick="exrStatus('${r.id}','submitted')">\u21ba Resubmit</button>`:""}
-        ${((r.status==="submitted"||r.status==="rejected")&&isAdmin())?`<button class="btn btn-sm" style="background:#1565C0;color:#fff;border:none" onclick="exrStatus('${r.id}','approved')">\u2713 Approve</button>`:""}
+        ${((r.status==="submitted"||r.status==="rejected")&&isAdmin())?`<button class="btn btn-sm" style="background:var(--s1565C0,#1565C0);color:#fff;border:none" onclick="exrStatus('${r.id}','approved')">\u2713 Approve</button>`:""}
         ${(r.status==="submitted"&&isAdmin())?`<button class="btn btn-sm btn-secondary" onclick="exrStatus('${r.id}','rejected')">Return</button>`:""}
         ${(r.status==="approved"&&isAdmin())?`<button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" onclick="exrStatus('${r.id}','paid')">\u{1F4B5} Settled</button>`:""}
         ${(r.status==="paid"&&isAdmin())?`<button class="btn btn-sm btn-secondary" onclick="exrStatus('${r.id}','approved')" title="Undo the settled mark">\u21ba Unsettle</button>`:""}
@@ -1581,14 +1591,14 @@ window.expenseClaimDoc = async function(id){
       <td style="${TD};text-align:center">${escapeHtml(l.invoiceNo||"")}</td>
       <td style="${TD};font-size:9px">${escapeHtml(l.project||"")}</td>
       ${EXR_GROUPS.map(g=>`
-        <td style="${NUM}">${num(l[g.k+"USD"])?escapeHtml(num(l[g.k+"USD"]).toLocaleString()):""}</td>
-        <td style="${NUM}">${num(l[g.k+"IQD"])?escapeHtml(num(l[g.k+"IQD"]).toLocaleString()):""}</td>`).join("")}
+        <td style="${NUM}">${num(l[g.k+"USD"])?escapeHtml(num(l[g.k+"USD"]).toLocaleString("en-US")):""}</td>
+        <td style="${NUM}">${num(l[g.k+"IQD"])?escapeHtml(num(l[g.k+"IQD"]).toLocaleString("en-US")):""}</td>`).join("")}
     </tr>`).join("")}
     <tr>
       <td colspan="4" style="${TD};font-weight:700;background:#F5F8FC">Totals</td>
       ${EXR_GROUPS.map(g=>`
-        <td style="${NUM};font-weight:700;background:#F5F8FC">${t.byGroup[g.k].usd?escapeHtml(t.byGroup[g.k].usd.toLocaleString()):"\u2014"}</td>
-        <td style="${NUM};font-weight:700;background:#F5F8FC">${t.byGroup[g.k].iqd?escapeHtml(t.byGroup[g.k].iqd.toLocaleString()):"\u2014"}</td>`).join("")}
+        <td style="${NUM};font-weight:700;background:#F5F8FC">${t.byGroup[g.k].usd?escapeHtml(t.byGroup[g.k].usd.toLocaleString("en-US")):"\u2014"}</td>
+        <td style="${NUM};font-weight:700;background:#F5F8FC">${t.byGroup[g.k].iqd?escapeHtml(t.byGroup[g.k].iqd.toLocaleString("en-US")):"\u2014"}</td>`).join("")}
     </tr>
     </tbody>
   </table>
@@ -1607,14 +1617,14 @@ window.expenseClaimDoc = async function(id){
     <tbody>${pr.map(p=>`<tr>
       <td style="${TD}">${escapeHtml(p.name)}</td>
       <td style="${TD};text-align:center">${p.lines}</td>
-      <td style="${NUM}">${p.usd?escapeHtml(p.usd.toLocaleString()):"\u2014"}</td>
-      <td style="${NUM}">${p.iqd?escapeHtml(p.iqd.toLocaleString()):"\u2014"}</td>
+      <td style="${NUM}">${p.usd?escapeHtml(p.usd.toLocaleString("en-US")):"\u2014"}</td>
+      <td style="${NUM}">${p.iqd?escapeHtml(p.iqd.toLocaleString("en-US")):"\u2014"}</td>
     </tr>`).join("")}
     <tr>
       <td style="${TD};font-weight:700;background:#F5F8FC">All projects</td>
       <td style="${TD};text-align:center;font-weight:700;background:#F5F8FC">${pr.reduce((s,p)=>s+p.lines,0)}</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${escapeHtml(t.subUSD.toLocaleString())}</td>
-      <td style="${NUM};font-weight:700;background:#F5F8FC">${escapeHtml(t.subIQD.toLocaleString())}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${escapeHtml(t.subUSD.toLocaleString("en-US"))}</td>
+      <td style="${NUM};font-weight:700;background:#F5F8FC">${escapeHtml(t.subIQD.toLocaleString("en-US"))}</td>
     </tr></tbody>
   </table>
   <div style="margin-top:6px;font-size:9px;font-style:italic;color:#555;line-height:1.6">
@@ -1640,8 +1650,8 @@ window.expenseClaimDoc = async function(id){
       <tbody>${(r.advanceIds||[]).map(a=>`<tr>
         <td style="${TD}">${escapeHtml(a.ref||"Advance")}</td>
         <td style="${TD};text-align:center">${a.date?escapeHtml(fmtDate(a.date)):"\u2014"}</td>
-        <td style="${NUM}">${num(a.usd)?escapeHtml(num(a.usd).toLocaleString()):"\u2014"}</td>
-        <td style="${NUM}">${num(a.iqd)?escapeHtml(num(a.iqd).toLocaleString()):"\u2014"}</td>
+        <td style="${NUM}">${num(a.usd)?escapeHtml(num(a.usd).toLocaleString("en-US")):"\u2014"}</td>
+        <td style="${NUM}">${num(a.iqd)?escapeHtml(num(a.iqd).toLocaleString("en-US")):"\u2014"}</td>
       </tr>`).join("")}</tbody></table></div>`:""}
   ${r.notes?`<div style="margin-top:10px"><div style="font-weight:700;font-size:11px;color:#03308B;margin-bottom:4px">Notes</div>
     <div style="font-size:10.5px;line-height:1.8;white-space:pre-wrap">${escapeHtml(r.notes)}</div></div>`:""}

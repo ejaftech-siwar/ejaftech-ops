@@ -211,7 +211,10 @@ function dwEnBoq(it, add){
   const p = it.p || {};
   if(!p.rt){
     add("rack|" + (p.u || 42) + "|" + (p.w || 600) + "x" + (p.d || 1000), ["", `Rack ${p.u || 42} U, ${p.w || 600} × ${p.d || 1000} mm`, "", DW_SYS.dc.lb, "No.", 1]);
-    (p.eq || []).forEach(q => add("eq|" + q.t + "|" + (q.m || "") + "|" + (q.ports || ""), ["", (DW_EQ[q.t] || DW_EQ.other).lb + (q.ports ? ` ${q.ports}-port` : "") + (Number(q.h) > 1 ? ` (${q.h} U)` : ""), q.m || "", DW_SYS.dc.lb, "No.", 1]));
+    // v347: units of different heights are different lines (blanking panels of 5, 1 and 3 U were three of 5 U), and
+    // the fans and the air conditioner given to the cabinet are bought too
+    (p.eq || []).forEach(q => add("eq|" + q.t + "|" + (q.m || "") + "|" + (q.ports || "") + "|" + Math.max(1, Number(q.h) || 1), ["", (DW_EQ[q.t] || DW_EQ.other).lb + (q.ports ? ` ${q.ports}-port` : "") + (Number(q.h) > 1 ? ` (${q.h} U)` : ""), q.m || "", DW_SYS.dc.lb, "No.", 1]));
+    if(Number(p.fans) > 0 || Number(p.ac) > 0) dwEnBomRows(it).filter(r => /^(Cooling fan|Enclosure air conditioner)/.test(r[0])).forEach(r => add("encp|" + r[0] + "|" + r[1], ["", r[0], r[1], DW_SYS.dc.lb, "No.", r[2]]));
     return;
   }
   dwEnBomRows(it).forEach((r, i) => {
@@ -604,7 +607,7 @@ function _dwEnNum(f, v, ph, extra){
 // The Rack section of the properties panel (replaces the pre-v309 one).
 function dwEnRackSecHTML(it){
   const p = it.p || {}, G = dwEnGeo(it), rt = G.rt, T = G.T;
-  const used = (p.eq || []).reduce((a, q) => a + (Number(q.h) || 0), 0), w = (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0);
+  const used = typeof dwRkSpace === "function" ? dwRkSpace(it).used : (p.eq || []).reduce((a, q) => a + (Number(q.h) || 0), 0), w = (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0);
   const sizes = DW_EN_SIZES[rt] || [];
   const cur = T.u19 ? `${G.W}x${G.D}` : `${G.W}x${Math.round(G.H)}x${G.D}`;
   const sizeOpts = [["", "Choose…"]].concat(sizes.map(s => [s.join("x"), s.join(" × ")]));
@@ -661,6 +664,10 @@ function dwEnOnSet(f, obj, val){
     if(T.u19) p.u = T.def.u; else { p.hmm = T.def.hmm; delete p.u; }
     p.w = T.def.w; p.d = T.def.d;
     if(!T.u19 && !Array.isArray(p.pl)) p.pl = [];
+    // v347: the units of a rack made a box step aside, and come back with a 19" type: a box has no U, but they stayed
+    // on its load, its budget sheet and its labels
+    if(!T.u19 && (p.eq || []).length){ p.eqx = p.eq; p.eq = []; }
+    else if(T.u19 && p.eqx){ if(!(p.eq || []).length) p.eq = p.eqx; delete p.eqx; }
     const O = DW_EN_OUTDEF[val];
     if(O) Object.keys(O).forEach(k => { p[k] = O[k]; });
     else if(val === "wall") p.mount = "wall";

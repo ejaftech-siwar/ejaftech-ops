@@ -282,6 +282,8 @@ function trgDocxHtml(parts){
             else if(y.n === "w:pict" || y.n === "w:object"){
               const im = _trgDesc(y, "v:imagedata")[0];
               if(im) txt += imgHtml(_trgAttr(im, "r:id"), 0, 0);
+              else _trgDesc(y, "w:txbxContent").forEach(b => { const t = blocks(b).join("");      // v347: an older file's text box
+                if(t.replace(/<[^>]+>/g, "").trim()) txt += `<div style="border:1px solid #9E9E9E;padding:6px 8px;margin:4px 0">${t}</div>`; });
             }
             else if(y.n === "mc:AlternateContent"){
               const ch = _trgKid(y, "mc:Choice"), fb = _trgKid(y, "mc:Fallback");
@@ -290,6 +292,9 @@ function trgDocxHtml(parts){
                 const d = _trgDesc(pick, "w:drawing")[0];
                 const im = _trgDesc(pick, "v:imagedata")[0];
                 if(d) txt += drawingHtml(d); else if(im) txt += imgHtml(_trgAttr(im, "r:id"), 0, 0);
+                // v347: the words in a text box were left out without a mark
+                else _trgDesc(pick, "w:txbxContent").forEach(b => { const t = blocks(b).join("");
+                  if(t.replace(/<[^>]+>/g, "").trim() || /<img /.test(t)) txt += `<div style="border:1px solid #9E9E9E;padding:6px 8px;margin:4px 0">${t}</div>`; });
               }
             }
           }
@@ -381,7 +386,9 @@ function trgDocxHtml(parts){
     const rows = _trgKids(tbl, "w:tr").map(tr => {
       const trPr = _trgKid(tr, "w:trPr");
       const header = !!(trPr && _trgKid(trPr, "w:tblHeader"));
-      let col = 0;
+      // v347: a row that starts further in (Word: gridBefore) stood under the wrong columns
+      const skip = Math.max(0, +(trPr && _trgAttr(_trgKid(trPr, "w:gridBefore"), "w:val")) || 0);
+      let col = skip;
       const cells = _trgKids(tr, "w:tc").map(tc => {
         const tcPr = _trgKid(tc, "w:tcPr");
         const span = Math.max(1, +(_trgAttr(_trgKid(tcPr, "w:gridSpan"), "w:val") || 1));
@@ -394,6 +401,7 @@ function trgDocxHtml(parts){
         col += span;
         return c;
       });
+      if(skip) cells.unshift({col:0, span:skip, vm:null, fill:"", va:null, el:{c:[]}});
       return {header, cells};
     });
     rows.forEach((r, ri) => r.cells.forEach(c => {
@@ -480,30 +488,43 @@ function _trgXlColor(el, theme){
 const _TRG_NUMFMT = {0:"General",1:"0",2:"0.00",3:"#,##0",4:"#,##0.00",9:"0%",10:"0.00%",11:"0.00E+00",
   12:"# ?/?",13:"# ??/??",14:"dd/mm/yyyy",15:"d-mmm-yy",16:"d-mmm",17:"mmm-yy",18:"h:mm AM/PM",
   19:"h:mm:ss AM/PM",20:"h:mm",21:"h:mm:ss",22:"dd/mm/yyyy h:mm",37:"#,##0 ;(#,##0)",38:"#,##0 ;(#,##0)",
-  39:"#,##0.00;(#,##0.00)",40:"#,##0.00;(#,##0.00)",44:"#,##0.00",45:"mm:ss",46:"[h]:mm:ss",47:"mm:ss.0",
+  39:"#,##0.00;(#,##0.00)",40:"#,##0.00;(#,##0.00)",
+  // v347: the "," and currency buttons of Excel (accounting formats): 1,234,567.50 came out as 1234567.5
+  5:"#,##0",6:"#,##0",7:"#,##0.00",8:"#,##0.00",41:'#,##0;(#,##0);"-"',42:'#,##0;(#,##0);"-"',43:'#,##0.00;(#,##0.00);"-"',44:'#,##0.00;(#,##0.00);"-"',45:"mm:ss",46:"[h]:mm:ss",47:"mm:ss.0",
   48:"##0.0E+0",49:"@"};
 const _TRG_MON = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 // Render a number the way its cell format asks. Covers what engineering and
 // finance sheets actually use; anything unrecognised falls back to the plain
 // number rather than to a wrong-looking one.
-function _trgFmtNum(v, code){
+function _trgFmtNum(v, code, d1904){
   if(typeof v !== "number" || !isFinite(v)) return String(v == null ? "" : v);
   code = String(code || "General");
-  if(/^general$/i.test(code) || code === "@"){
-    if(Number.isInteger(v)) return String(v);
-    return String(+v.toPrecision(10));
-  }
-  const secs = code.split(";");
+  const general = x => Number.isInteger(x) ? String(x) : String(+x.toPrecision(10));
+  if(/^general$/i.test(code) || code === "@") return general(v);
+  const secs = code.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/);
   let sec = secs[0];
   if(v < 0 && secs[1] != null){ sec = secs[1]; v = -v; }
   else if(v === 0 && secs[2] != null && secs[2].trim()) sec = secs[2];
-  const clean = sec.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "").replace(/\\./g, "");
+  // v347: hours, minutes or seconds that run past the day: 36 hours is "36:00". It came out as "2".
+  const big = /\[(h+|m+|s+)\]/i.exec(sec.replace(/"[^"]*"/g, ""));
+  if(big){
+    const T = Math.round(Math.abs(v) * 86400), u = big[1][0].toLowerCase(), pad = (x, t) => t.length > 1 ? String(x).padStart(2, "0") : String(x);
+    return (v < 0 ? "-" : "") + sec.replace(/"([^"]*)"|\\(.)|\[(h+|m+|s+)\]|\[[^\]]*\]|_.|\*.|hh?|mm?|ss?/gi, (t, q, e, b) => {
+      if(q != null) return q; if(e != null) return e;
+      if(b) return pad(u === "h" ? Math.floor(T / 3600) : u === "m" ? Math.floor(T / 60) : T, b);
+      if(/^m/i.test(t)) return pad(Math.floor(T / 60) % 60, t);
+      if(/^s/i.test(t)) return pad(T % 60, t);
+      return /^h/i.test(t) ? pad(Math.floor(T / 3600) % 24, t) : "";
+    }).trim();
+  }
+  const clean = sec.replace(/"[^"]*"/g, "").replace(/\[[^\]]*\]/g, "").replace(/\\./g, "").replace(/_.|\*./g, "");
   // Literal text around the number: quoted strings, [$SYM-409], $ \u20AC \u00A3 etc.
   const lit = s => s.replace(/\[\$([^\]-]*)-?[^\]]*\]/g, "$1").replace(/"([^"]*)"/g, "$1")
                     .replace(/\\(.)/g, "$1").replace(/\[[^\]]*\]/g, "").replace(/_./g, " ").replace(/\*./g, "");
+  if(/general/i.test(clean)) return (v < 0 ? "-" : "") + lit(sec).replace(/general/i, general(Math.abs(v))).trim();   // v347: General" m" rounded 2.5 to 3
   // Dates and times
   if(/[dy]/i.test(clean) || /h/i.test(clean) || (/m/i.test(clean) && /s/i.test(clean))){
-    const ms = Math.round((v - 25569) * 86400000);
+    const ms = Math.round((v + (d1904 ? 1462 : 0) - 25569) * 86400000);
     const d = new Date(ms);
     if(isNaN(d)) return String(v);
     const Y = d.getUTCFullYear(), M = d.getUTCMonth(), D = d.getUTCDate();
@@ -532,23 +553,46 @@ function _trgFmtNum(v, code){
     });
     return f.replace(/\u0001/g, H < 12 ? "AM" : "PM").trim();
   }
+  // v347: a text of its own for this case ("none" for 0) is that text, not the number
+  if(!/[0#?]/.test(clean)) return lit(sec).trim() || general(v);
+  const neg = v < 0 ? "-" : ""; v = Math.abs(v);
+  // v347: fractions: 1 1/4 came out as "1/??"
+  const fr = /([0#?]\s+)?[0#?]+\s*\/\s*([0#?]+|\d+)/.exec(clean);
+  if(fr){
+    let w = fr[1] ? Math.floor(v) : 0; const x = v - w, fix = /^\d+$/.test(fr[2]) && +fr[2] > 0 ? +fr[2] : 0;
+    let best = [0, 1], err = Infinity;
+    for(let d = fix || 1, to = fix || Math.min(999, Math.pow(10, fr[2].length) - 1); d <= to; d++){ const n = Math.round(x * d), e = Math.abs(x - n / d); if(e < err - 1e-9){ best = [n, d]; err = e; } }
+    if(fr[1] && best[0] === best[1]){ w++; best[0] = 0; }
+    return neg + (best[0] ? (w ? w + " " : "") + best[0] + "/" + best[1] : String(w));
+  }
   const pct = /%/.test(clean);
   if(pct) v = v * 100;
+  const kilo = /[0#?](,+)(?![0#?,])/.exec(clean);          // v347: 0.0,,"M" is in millions
+  if(kilo) v = v / Math.pow(1000, kilo[1].length);
   const sci = /E[+-]/i.test(clean);
   const dotIx = clean.indexOf(".");
-  const dec = dotIx >= 0 ? (clean.slice(dotIx + 1).match(/[0#?]/g) || []).length : 0;
+  const decs = dotIx >= 0 ? (clean.slice(dotIx + 1).match(/[0#?]/g) || []) : [], dec = decs.length;
+  const ints = (dotIx >= 0 ? clean.slice(0, dotIx) : clean).match(/0/g) || [];
+  const litSec = lit(sec);
+  // v347: the blank before a unit stays ("5 days" was "5days"); the number ends at its last place
+  const m = /[0#?](?:[0#?,.\s-]*[0#?.,])?(E[+-][0#]+)?(\s*%)?/i.exec(litSec);
   let num;
   if(sci) num = v.toExponential(dec).replace("e", "E").replace(/E([+-])(\d)$/, "E$10$2");
+  else if(m && !dec && /[0#?][\s-]+[0#?]/.test(m[0]) && v < 1e15){   // v347: 0000 000 0000, a phone or part number
+    const ds = String(Math.round(v)).split("");
+    num = m[0].replace(/\s*%$/, "").split("").reverse().map(ch => /[0#?]/.test(ch) ? (ds.length ? ds.pop() : ch === "0" ? "0" : "") : ch).reverse().join("").replace(/^[\s-]+/, "");
+    num = ds.join("") + num;
+  }
+  else if(v === 0 && !/0/.test(clean)) num = "";                     // v347: the zero of an accounting column is "-", not "-0"
   else {
     const thousands = /[0#?],[0#?]/.test(clean);
-    num = v.toLocaleString("en-US", {minimumFractionDigits:dec, maximumFractionDigits:dec, useGrouping:thousands});
+    num = v.toLocaleString("en-US", {minimumIntegerDigits:Math.min(21, Math.max(1, ints.length)),   // v347: 00125 lost its zeros
+      minimumFractionDigits:decs.filter(c => c === "0").length, maximumFractionDigits:dec, useGrouping:thousands});
   }
   // Put the number where its placeholder stood, keeping any literal text.
-  const litSec = lit(sec);
-  const m = /[0#?][0#?,.\s]*(E[+-][0#]+)?%?/i.exec(litSec);
-  let res = m ? litSec.slice(0, m.index) + num + (pct ? "%" : "") + litSec.slice(m.index + m[0].length) : num;
-  if(!m && pct) res += "%";
-  return res.replace(/\s+/g, " ").trim();
+  let res = m ? litSec.slice(0, m.index) + num + (m[2] || "") + litSec.slice(m.index + m[0].length) : num;
+  if(pct && !/%/.test(res)) res += "%";
+  return neg + res.replace(/\s+/g, " ").trim();
 }
 function _trgColIx(ref){ let n = 0; for(const ch of ref){ n = n * 26 + (ch.charCodeAt(0) - 64); } return n - 1; }
 function _trgRef(ref){ const m = /^([A-Z]+)(\d+)$/.exec(String(ref || "").replace(/\$/g, "")); return m ? {c:_trgColIx(m[1]), r:+m[2] - 1} : null; }
@@ -598,6 +642,7 @@ function trgXlsxHtml(parts){
       t = t.replace(/^\/+/, ""); if(!/^xl\//.test(t)) t = "xl/" + t;
       return {name:_trgAttr(s, "name") || "Sheet", path:t};
     });
+  const d1904 = /^(1|true)$/.test(_trgAttr(_trgDesc(_trgXml(parts.workbook || ""), "workbookPr")[0], "date1904") || "");   // v347: a workbook from a Mac: its dates were four years early
   const result = [];
   for(const sh of sheets){
     const xml = (parts.sheets || {})[sh.path];
@@ -628,7 +673,7 @@ function trgXlsxHtml(parts){
         else if(t === "str" || t === "e") val = raw;
         else if(t === "b") val = raw === "1" ? "TRUE" : "FALSE";
         else if(t === "d") val = raw;
-        else if(raw !== ""){ const xf = xfs[s] || {num:0}; val = _trgFmtNum(Number(raw), fmts[xf.num] || _TRG_NUMFMT[xf.num] || "General"); }
+        else if(raw !== ""){ const xf = xfs[s] || {num:0}; val = _trgFmtNum(Number(raw), fmts[xf.num] || _TRG_NUMFMT[xf.num] || "General", d1904); }
         const xf = xfs[s] || {};
         const styled = !!(fills[xf.fill]);
         if(val === "" && !styled) return;
@@ -648,6 +693,18 @@ function trgXlsxHtml(parts){
     });
     const R = Math.min(maxR + 1, TRG_XL_MAX_ROWS), C = Math.min(maxC + 1, TRG_XL_MAX_COLS);
     const colsShown = []; for(let c = 0; c < C; c++) if(!hiddenCols.has(c)) colsShown.push(c);
+    // v347: a merged cell counts the rows and columns that are shown. One that runs over
+    // a hidden column pushed the rest of its row to the right, one over a hidden row did
+    // that to the row below it, and one that began in a hidden column lost its text.
+    const from = {};
+    Object.keys(merges).forEach(k => {
+      const [r0, c0] = k.split(":").map(Number), mg = merges[k], rr = [], cc = [];
+      for(let r = r0; r < Math.min(r0 + mg.rs, R); r++) if(!hiddenRows.has(r)) rr.push(r);
+      for(let c = c0; c < Math.min(c0 + mg.cs, C); c++) if(!hiddenCols.has(c)) cc.push(c);
+      delete merges[k]; if(!rr.length || !cc.length) return;
+      const at = rr[0] + ":" + cc[0];
+      covered.delete(at); from[at] = k; merges[at] = {rs:rr.length, cs:cc.length};
+    });
     let body = "";
     for(let r = 0; r < R; r++){
       if(hiddenRows.has(r)) continue;
@@ -655,7 +712,7 @@ function trgXlsxHtml(parts){
       for(const c of colsShown){
         const key = r + ":" + c;
         if(covered.has(key)) continue;
-        const cell = cells[key], mg = merges[key];
+        const cell = cells[from[key] || key], mg = merges[key];
         const xf = cell ? (xfs[cell.s] || {}) : {};
         const font = fonts[xf.font] || {}, fill = fills[xf.fill] || "";
         const css = ["border:1px solid " + (borders[xf.border] ? "#7F7F7F" : "#D9D9D9"), "padding:3px 6px",
@@ -664,7 +721,7 @@ function trgXlsxHtml(parts){
           "text-align:" + (xf.h === "center" || xf.h === "centerContinuous" ? "center" : xf.h === "right" ? "right" : xf.h === "left" ? "left" : (cell && cell.num) ? (rtlSheet ? "left" : "right") : (rtlSheet ? "right" : "left")),
           "vertical-align:" + (xf.v === "center" ? "middle" : xf.v === "top" ? "top" : "bottom"),
           xf.wrap ? "white-space:pre-wrap" : "white-space:nowrap"].filter(Boolean).join(";");
-        tr += `<td${mg && mg.cs > 1 ? ` colspan="${Math.min(mg.cs, C - c)}"` : ""}${mg && mg.rs > 1 ? ` rowspan="${mg.rs}"` : ""} style="${css}">${cell ? _trgEsc(cell.val) : ""}</td>`;
+        tr += `<td${mg && mg.cs > 1 ? ` colspan="${mg.cs}"` : ""}${mg && mg.rs > 1 ? ` rowspan="${mg.rs}"` : ""} style="${css}">${cell ? _trgEsc(cell.val) : ""}</td>`;
       }
       body += `<tr>${tr}</tr>`;
     }
@@ -682,19 +739,24 @@ function trgXlsxHtml(parts){
 function trgCsvHtml(text){
   const rows = []; let row = [], cur = "", q = false;
   const s = String(text || "").replace(/^\uFEFF/, "");
+  // v347: Excel set to Arabic or to a European language separates with ";", a copied
+  // table with a tab: everything stood in one column.
+  const l1 = (s.split(/\r?\n/).find(x => x.trim()) || "").replace(/"[^"]*"/g, ""), cnt = d => l1.split(d).length - 1;
+  const sep = cnt(";") > cnt(",") ? ";" : cnt("\t") > cnt(",") ? "\t" : ",";
   for(let i = 0; i < s.length; i++){
     const ch = s[i];
     if(q){ if(ch === '"'){ if(s[i+1] === '"'){ cur += '"'; i++; } else q = false; } else cur += ch; continue; }
     if(ch === '"') q = true;
-    else if(ch === ","){ row.push(cur); cur = ""; }
+    else if(ch === sep){ row.push(cur); cur = ""; }
     else if(ch === "\n" || ch === "\r"){ if(ch === "\r" && s[i+1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
     else cur += ch;
   }
   if(cur !== "" || row.length){ row.push(cur); rows.push(row); }
-  const kept = rows.filter(r => r.some(v => String(v).trim() !== "")).slice(0, TRG_XL_MAX_ROWS);
+  const full = rows.filter(r => r.some(v => String(v).trim() !== "")), kept = full.slice(0, TRG_XL_MAX_ROWS);
+  const cut = full.length > TRG_XL_MAX_ROWS || full.some(r => r.length > TRG_XL_MAX_COLS);   // v347: said, as for an Excel sheet
   return `<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:9.5pt;margin:4px 0 8px"><tbody>${
     kept.map((r, i) => `<tr>${r.slice(0, TRG_XL_MAX_COLS).map(v => `<td style="border:1px solid #D9D9D9;padding:3px 6px;${i === 0 ? "font-weight:700;background:#F2F2F2" : ""}">${_trgEsc(v)}</td>`).join("")}</tr>`).join("")
-  }</tbody></table></div>`;
+  }</tbody></table></div>${cut ? `<div style="font-size:9pt;color:#E65100">Showing the first ${TRG_XL_MAX_ROWS} rows and ${TRG_XL_MAX_COLS} columns of this file.</div>` : ""}`;
 }
 Object.assign(window, {_trgTheme, _trgXlColor, _trgFmtNum, trgXlsxHtml, trgCsvHtml});
 
@@ -837,6 +899,14 @@ function _trgAddSection(res, name, size, suffix){
   render();
   toast(res.kind === "pdf" ? `Added ${res.pages.length} page${res.pages.length === 1 ? "" : "s"} \u2713` : "Document added \u2713");
 }
+// v347: a CSV saved by Excel without "UTF-8" is in the Windows Arabic code page;
+// read as UTF-8 its Arabic was rubbish.
+function _trgText8(buf){
+  const u = new Uint8Array(buf);
+  if(u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder("utf-16le").decode(u);
+  try{ return new TextDecoder("utf-8", {fatal:true}).decode(u); }catch(e){}
+  try{ return new TextDecoder("windows-1256").decode(u); }catch(e){ return new TextDecoder("utf-8").decode(u); }
+}
 window.trgImport = async function(input){
   const f = input && input.files && input.files[0];
   if(input) input.value = "";
@@ -848,7 +918,7 @@ window.trgImport = async function(input){
     toast("Reading " + f.name + "\u2026");
     let res = null;
     if(ext === "pdf") res = await _trgImportPdf(f);
-    else if(ext === "csv") res = {kind:"csv", html:trgCsvHtml(await f.text())};
+    else if(ext === "csv") res = {kind:"csv", html:trgCsvHtml(_trgText8(await f.arrayBuffer()))};
     else {
       if(!await needLib("XLSX", "the document reader")) return;
       if(ext === "docx") res = await _trgImportDocx(f);
@@ -932,11 +1002,11 @@ function renderTechRefGuide(){
   const pages = S.reduce((a, s) => a + (s.pages ? s.pages.length : 0), 0);
   return `${_rptHero("\u{1F4D8}", "Technical Reference Guide",
       "Word, PDF and Excel documents bound into one EJAF report",
-      "linear-gradient(135deg,#1A237E 0%,#283593 55%,#3949AB 100%)")}
+      "linear-gradient(135deg,var(--t1A237E,#1A237E) 0%,var(--t283593,#283593) 55%,var(--t3949AB,#3949AB) 100%)")}
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">01</span>
+      <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">01</span>
       <b>Document details</b>
     </div>
     <div class="grid2">
@@ -958,7 +1028,7 @@ function renderTechRefGuide(){
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">02</span>
+      <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">02</span>
       <b>Purpose &amp; scope</b>
     </div>
     ${typeof narrField==="function"?narrField("_trg.scope",{ph:"What this guide covers and who it is for",label:"Purpose & scope",dirty:true}):""}
@@ -966,11 +1036,11 @@ function renderTechRefGuide(){
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">03</span>
+      <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">03</span>
       <b>Documents</b>
       ${S.length ? `<span style="font-weight:400;color:var(--muted);font-size:12px">${S.length} section${S.length === 1 ? "" : "s"}${pages ? ` \u00b7 ${pages} PDF page${pages === 1 ? "" : "s"}` : ""}</span>` : ""}
     </div>
-    <label class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:#C9A84C;color:#1B3A6B;font-weight:800;margin-top:8px">
+    <label class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:800;margin-top:8px">
       \u{1F4E5} Import Word \u00b7 PDF \u00b7 Excel
       <input type="file" accept=".docx,.pdf,.xlsx,.xlsm,.csv,application/pdf" style="display:none" onchange="trgImport(this)">
     </label>
@@ -982,7 +1052,7 @@ function renderTechRefGuide(){
     </div>
   </div>
 
-  ${pick ? `<div class="card" style="border:2px solid #C9A84C">
+  ${pick ? `<div class="card" style="border:2px solid var(--acc,#C9A84C)">
     <div class="card-title">\u{1F4C4} ${escapeHtml(pick.name)} \u2014 ${pick.pages} pages</div>
     <div style="font-size:12px;color:var(--muted);margin:4px 0 8px">Up to ${TRG_PDF_MAX} pages at a time. Choose the range for this section.</div>
     <div class="grid2">
@@ -990,7 +1060,7 @@ function renderTechRefGuide(){
       <div class="field"><label>To page</label><input class="input" inputmode="numeric" value="${escapeHtml(String(pick.to))}" oninput="window._trgPdfPick.to=this.value"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:6px">
-      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="trgPdfRange()">Import these pages</button>
+      <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700" onclick="trgPdfRange()">Import these pages</button>
       <button class="btn btn-secondary" onclick="trgPdfRangeCancel()">Cancel</button>
     </div>
   </div>` : ""}
@@ -999,20 +1069,36 @@ function renderTechRefGuide(){
 
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">
-      <span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u270D\uFE0F</span>
+      <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">\u270D\uFE0F</span>
       <b>Signatures</b>
     </div>
     ${typeof signaturePad === "function" ? signaturePad("trg_prep", "Prepared by", "The author signs here") : ""}
     ${typeof signaturePad === "function" ? signaturePad("trg_appr", "Approved by", "EJAF approval") : ""}
   </div>
 
-  <div class="card" style="background:linear-gradient(135deg,#1A237E 0%,#3949AB 100%);border:2px solid #C9A84C">
+  <div class="card" style="background:linear-gradient(135deg,var(--t1A237E,#1A237E) 0%,var(--t3949AB,#3949AB) 100%);border:2px solid var(--acc,#C9A84C)">
     ${typeof refOverrideField === "function" ? refOverrideField() : ""}${typeof brandLink === "function" ? brandLink() : ""}${typeof rptFormatToggle === "function" ? rptFormatToggle(true) : ""}
-    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%"
+    <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700;border:none;width:100%"
       onclick="generateTechRefGuide()">${_fmtIcon()} Generate Reference Guide (${_fmtName()})</button>
   </div>
   ${typeof srSaveBar === "function" ? srSaveBar("trg") : ""}
   ${typeof srSavedList === "function" ? srSavedList("trg") : ""}`;
+}
+
+// v347: a sheet wider than the page was cut at the margin: of 22 columns, 7 were
+// printed. On paper it is set to the page: narrower letters, and cells that wrap.
+function _trgFitSheets(html){
+  return String(html || "").replace(/<div style="overflow-x:auto">(<table\b[^>]*>)([\s\S]*?<\/table>)<\/div>/g, (m, open, rest) => {
+    const w = [...rest.matchAll(/<col style="width:(\d+)px">/g)].map(x => +x[1]);
+    const n = w.length || (/<tr>([\s\S]*?)<\/tr>/.exec(rest) || ["", ""])[1].split("<td").length - 1;
+    const tot = w.length ? w.reduce((a, b) => a + b, 0) : n * 85, wide = tot > 690;
+    rest = rest.replace(/white-space:nowrap/g, "white-space:normal;overflow-wrap:anywhere");
+    if(wide){
+      open = open.replace(/font-size:[\d.]+pt/, `font-size:${Math.max(4.5, 9.5 * 690 / tot).toFixed(1)}pt;width:100%;table-layout:fixed`);
+      rest = rest.replace(/<col style="width:(\d+)px">/g, (_, x) => `<col style="width:${(x / tot * 100).toFixed(2)}%">`).replace(/padding:3px 6px/g, "padding:2px 3px;overflow-wrap:anywhere");
+    }
+    return `<div>${open}${rest}</div>`;
+  });
 }
 
 // ─── The finished document ────────────────────────────────────────────────
@@ -1048,7 +1134,7 @@ window.generateTechRefGuide = async function(){
           <div style="font-size:8.5pt;color:#888;margin-top:2px">${escapeHtml(s.file && s.file.name || "")} \u2014 page ${escapeHtml(String(p.page))}</div>
         </div>`).join("");
     } else {
-      body += `<div style="font-size:10.5pt;color:#1a1a1a">${_trgSanitize(s.html)}</div>`;
+      body += `<div style="font-size:10.5pt;color:#1a1a1a">${_trgFitSheets(_trgSanitize(s.html))}</div>`;
     }
   }
   if(typeof sigAny === "function" && sigAny(["trg_prep", "trg_appr"])){
@@ -1117,14 +1203,19 @@ window.trgSave = async function(){
   if(!fb || !fb.db) return toast("\u26A0 Saving needs the database \u2014 sign in and try again");
   // v342: only a saved GUIDE is updated. With another kind of saved report still
   // open in its own form, the guide took that report's place in the database.
-  const open = (state.savedReports || []).find(r => r.id === window._srEditId && r.kind === "trg");
+  let open = (state.savedReports || []).find(r => r.id === window._srEditId && r.kind === "trg");
+  // v347: opened with pages missing (no signal), saving would have replaced the
+  // whole guide by what had arrived.
+  if(open && m._short) return toast("\u26A0 Some pages of this guide have not arrived on this device \u2014 connect, open it again, then save");
+  if(open && typeof _srClash === "function"){ const c = await _srClash(open.id); if(c === null || c === undefined) return; if(!c) open = null; }   // v347
+  const form0 = window._trg, was0 = JSON.stringify([{...m, sections:null}, S.map(s => [s.sid, s.title, s.note, (s.pages || []).length])]);
   const id = open ? open.id : ("trg_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const total = S.reduce((a, s) => a + (s.kind === "pdf" ? (s.pages || []).length : _trgChunks(s.html).length), 0);
   // v342: the new pages are written beside the old ones, the guide is then pointed
   // at them, and only after that do the old ones go. They used to go first, and a
   // refused write was not noticed: a line that dropped half way left the saved
   // guide without its pages, and the form was cleared with "saved ✓".
-  const gen = Date.now().toString(36), written = [];
+  const gen = Date.now().toString(36), written = [], savedAt = new Date().toISOString();
   const put = async rec => { if(!await fbSave("reportAssets", rec)) throw new Error("a page could not be written"); written.push(rec.id); };
   let done = 0;
   try{
@@ -1152,14 +1243,14 @@ window.trgSave = async function(){
       }
       index.push(entry);
     }
-    const meta = {...m}; delete meta.sections;
+    const meta = {...m}; delete meta.sections; delete meta._short;
     // v342: the signatures are kept with the guide they were given for
     const signs = (typeof window._srSigsTake === "function") ? window._srSigsTake("trg") : _trgSigsTake();
     if(!await fbSave("savedReports", {id, kind:"trg", kindLabel:"Technical Reference Guide",
       title:[m.title, m.revision].filter(Boolean).join(" \u2014 "), state:{_trg:meta}, trgIndex:index,
       photos:[], plans:[], photosDropped:0, signs,
       savedBy:(state.profile && (state.profile.employeeName || state.profile.email)) || "",
-      savedAt:new Date().toISOString(), date:m.date || todayStr()})) throw new Error("the guide could not be written");
+      savedAt, date:m.date || todayStr()})) throw new Error("the guide could not be written");
   }catch(e){
     for(const pid of written) await _trgDropPage(pid);
     return toast("\u26A0 Not saved \u2014 " + (e && e.message || "check the connection") + "." + (open ? " The saved copy is unchanged;" : "") + " your guide is still here, try again.");
@@ -1169,11 +1260,18 @@ window.trgSave = async function(){
     const was = new Set((open.trgIndex || []).map(ix => ix.gen || ""));
     try{ for(const a of await _trgAssetIds(id)) if(was.has(a.gen || "")) await _trgDropPage(a.id); }catch(e){ console.warn("old pages:", e); }
   }
+  // v347: a guide of many pages takes a while to save; what was typed or added
+  // meanwhile was emptied with the form
+  if(window._trg === form0 && JSON.stringify([{...m, sections:null}, (m.sections || []).map(s => [s.sid, s.title, s.note, (s.pages || []).length])]) !== was0){
+    window._srEditId = id; window._srEditAt = savedAt; render(); window._lastWriteLocalOnly = local;
+    return saveToast("Reference guide saved \u2713 \u2014 what you changed since is still in the form: save again");
+  }
   if(open) window._srEditId = null;
   if(typeof srClearDirty === "function") srClearDirty();
   srNewReport("trg");
   window._trg.sections = [];
   _trgSigsSet({});
+  if(typeof _srMark === "function") _srMark("trg");
   render();
   window._lastWriteLocalOnly = local;
   saveToast(`Reference guide saved \u2713 \u2014 ${S.length} section${S.length === 1 ? "" : "s"}`);
@@ -1215,8 +1313,10 @@ window.trgOpen = async function(r){
   window._trg = Object.assign({title:"", subtitle:"", revision:"", date:"", client:"", clientOther:false,
     project:"", projectOther:false, site:"", siteOther:false, preparedBy:"", preparedByOther:false,
     approvedBy:"", approvedByOther:false, scope:""}, (r.state && r.state._trg) || {}, {sections});
-  window._srEditId = r.id;
+  if(broken) window._trg._short = true;                       // v347: not to be saved over the whole one
+  window._srEditId = r.id; window._srEditAt = r.savedAt || "";
   _trgSigsSet(r.signs);
+  if(typeof _srMark === "function") _srMark("trg");
   if(typeof srClearDirty === "function") srClearDirty();
   render();
   try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){}

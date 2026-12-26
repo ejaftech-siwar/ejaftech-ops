@@ -428,11 +428,14 @@ function dwCamParams(it){
     h:Number(p.h) > 0 ? Number(p.h) : 3,
     rng:Number(p.rng) > 0 ? Number(p.rng) : 0};
 }
+// Width of the scene at 1 m for a horizontal field of view. v347: a panoramic camera of 180° or more has no flat
+// picture plane (tan 90° is infinite: its reach came out as 0.1 m): its pixels are spread over the arc, as a fisheye's are.
+function dwFovW(f){ return f >= 179 ? f * Math.PI / 180 : 2 * Math.tan(f * Math.PI / 360); }
 function dwCovDist(it, ppm, d){
   const C = dwCamParams(it);
   let slant;
   if(C.type === "fish") slant = C.circ / (Math.PI * ppm);
-  else slant = C.hpx / (2 * ppm * Math.tan(Math.min(179, C.hfov) * Math.PI / 360));
+  else slant = C.hpx / (ppm * dwFovW(C.hfov));
   const th = Number(d && d.covTh) >= 0 ? Number(d.covTh) : 1.6;
   // v328: a camera on the roof (or on a pole on the roof) is that much higher
   const rz = d && typeof dwOnRoofZ === "function" ? dwOnRoofZ(it, d) : 0;
@@ -862,6 +865,9 @@ async function dwFileDel(fid, parts){
 function dwFileInUse(fid, exceptId){
   if(!fid) return false;
   if((state.drawings || []).some(d => d.id !== exceptId && d.bg && d.bg.fid === fid)) return true;
+  // v347: only an admin sees the Recycle Bin. When someone else replaced a plan, its file went although a
+  // drawing in the bin still needed it, and that drawing came back without its plan. The file stays then.
+  if(typeof isAdmin === "function" && !isAdmin()) return true;
   return (state.trash || []).some(t => t.origCol === "drawings" && t.data && t.data.bg && t.data.bg.fid === fid);
 }
 
@@ -897,7 +903,7 @@ function _dwDxfCore(input, opt){
   for(i = 0; i + 1 < lines.length; i += 2){
     var code = parseInt(lines[i], 10);
     if(code !== code) return {ok:false, err:"notdxf"};
-    C[k] = code; V[k] = lines[i + 1]; k++;
+    C[k] = code; V[k] = (code === 8 || code === 2 || code === 6) && lines[i + 1].indexOf("\\U+") >= 0 ? lines[i + 1].replace(/\\U\+([0-9A-Fa-f]{4})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); }) : lines[i + 1]; k++;      // v347: Arabic names of layers and blocks come as \U+0643… in DXF older than 2007, and were listed that way
     if(code === 0 && lines[i + 1].trim() === "EOF") break;       // v342: blank lines or a Ctrl-Z after the end do not make it unreadable
   }
   N = k; lines = null;
@@ -1064,6 +1070,7 @@ function _dwDxfCore(input, opt){
     s = s.replace(/\\P/g, "\n").replace(/\\~/g, " ").replace(/\t/g, " ");   // v304: a tab stop shows as a space
     s = s.replace(/\\S([^;]*?)[\^\/#]([^;]*);/g, "$1/$2");
     s = s.replace(/\\[ACcFfHhQTWp][^;]*;/g, "").replace(/\\[LlOoKkNnX]/g, "");
+    s = s.replace(/\^[IM]/g, " ").replace(/\^J/g, "\n").replace(/\^ /g, "^");   // v347: AutoCAD's tab
     s = s.replace(/[{}]/g, "").replace(/\u0001/g, "\\").replace(/\u0002/g, "{").replace(/\u0003/g, "}");
     return pct(s);
   }
@@ -1092,7 +1099,11 @@ function _dwDxfCore(input, opt){
     if(!s || !(h > 0)) return;
     var X = M[0] * x + M[2] * y + M[4], Y = M[1] * x + M[3] * y + M[5];
     var sy = Math.hypot(M[2], M[3]), ang = Math.atan2(M[1], M[0]) * 180 / Math.PI, det = M[0] * M[3] - M[1] * M[2];
-    T.push({l:li, x:X, y:Y, h:h * sy, r:(det < 0 ? -rot : rot) + ang, al:al, va:va, s:s.slice(0, 240)});
+    // v347: lettering that would stand upside down is turned to be read, about its own box (as _dwCRead in 35)
+    var R = ((((det < 0 ? -rot : rot) + ang) % 360) + 360) % 360, tb = det < 0;
+    if(R > 90.5 && R <= 270.5){ R = (R + 180) % 360; al = al === "l" ? "r" : al === "r" ? "l" : al; tb = !tb; }
+    if(tb) va = va === "b" ? "t" : va === "t" ? "b" : va;
+    T.push({l:li, x:X, y:Y, h:h * sy, r:R, al:al, va:va, s:s.slice(0, 240)});
   }
   var AL = {0:"l", 1:"c", 2:"r", 3:"c", 4:"c", 5:"c"}, VA = {0:"b", 1:"b", 2:"m", 3:"t"};
   function textEnt(r, M, ln){
@@ -1110,6 +1121,7 @@ function _dwDxfCore(input, opt){
     emitText(lay(ln), pct(gs(r, 1, "")), x, y, gn(r, 40, 0), gn(r, 50, 0), AL[h72] || "l", va, ocs(r, M));
   }
   function mtextEnt(r, M, ln){
+    for(var x1 = r.a; x1 < r.b; x1++) if(C[x1] === 101){ r = {t:r.t, a:r.a, b:x1}; break; }      // v347: see 35: the "Embedded Object" of AutoCAD 2018+ is not the text's direction
     var parts = [], last = "";
     for(var x = r.a; x < r.b; x++){ if(C[x] === 3) parts.push(V[x]); else if(C[x] === 1) last = V[x]; }
     var s = cleanM(parts.join("") + last), h = gn(r, 40, 0);
@@ -1120,19 +1132,26 @@ function _dwDxfCore(input, opt){
     // v342: a paragraph wraps at its box's width, as in AutoCAD (it was one endless line, cut at 240 letters)
     var bw = gn(r, 41, 0), mc = bw > 0 ? Math.max(4, Math.floor(bw * 1.1 / (h * 0.7))) : 200, rows = [];
     s.split("\n").forEach(function(t){
-      if(t.trim() === "") return;
+      if(t.trim() === ""){ rows.push(""); return; }      // v347: an empty line keeps its place
       var ln2 = "";
       t.split(/\s+/).forEach(function(q){ if(ln2 && ln2.length + 1 + q.length > mc){ rows.push(ln2); ln2 = q; } else ln2 = ln2 ? ln2 + " " + q : q; });
       if(ln2) rows.push(ln2);
     });
+    while(rows.length && !rows[rows.length - 1]) rows.pop();
     rows = rows.slice(0, 200);
     var lh = h * 1.66, H = (rows.length - 1) * lh + h;
     var first = row === 0 ? -h : row === 1 ? H / 2 - h : (rows.length - 1) * lh;
     var al = col === 0 ? "l" : col === 1 ? "c" : "r";
     var cr = Math.cos(rot * Math.PI / 180), sr = Math.sin(rot * Math.PI / 180), x0 = gn(r, 10, 0), y0 = gn(r, 20, 0);
+    var n0 = T.length;
     for(var j = 0; j < rows.length; j++){
       var oy = first - j * lh;
       emitText(lay(ln), rows[j], x0 - oy * sr, y0 + oy * cr, h, rot, al, "b", M);
+    }
+    // v347: a paragraph turned like that reads from the top down again
+    if(T.length - n0 > 1){
+      var A = T[n0], Z = T[T.length - 1], ra = A.r * Math.PI / 180;
+      if((Z.y - A.y) * Math.cos(ra) - (Z.x - A.x) * Math.sin(ra) > 1e-9){ var S = T.slice(n0).map(function(t){ return t.s; }).reverse(); for(var k = 0; k < S.length; k++) T[n0 + k].s = S[k]; }
     }
   }
   function lwpoly(r, M, li){
@@ -1229,6 +1248,15 @@ function _dwDxfCore(input, opt){
       case "MTEXT": li = lay(ln); mtextEnt(r, M, ln); break;
       case "INSERT": li = lay(ln); insert(r, M, ln, stack); break;
       case "DIMENSION": { li = lay(ln); var bn = gs(r, 2, "").trim(); if(bn) block(bn, M, ln, stack); break; }
+      // v347: a table is a block reference that stands at its own point (35 draws it there):
+      // left out here, it was also left out of the sheet's extent
+      case "ACAD_TABLE": {
+        li = lay(ln); var tn = gs(r, 2, "").trim(), TB = blocks[tn];
+        if(!TB){ skipped[t] = (skipped[t] || 0) + 1; nEnt--; return; }
+        var ta = Math.atan2(gn(r, 21, 0), gn(r, 11, 1)), tc = Math.cos(ta), ts = Math.sin(ta);
+        block(tn, mul(M, mul([tc, ts, -ts, tc, gn(r, 10, 0), gn(r, 20, 0)], [1, 0, 0, 1, -TB.bx, -TB.by])), ln, stack);
+        break;
+      }
       case "LEADER": {
         li = lay(ln); var lp = [], lx = 0;
         for(var x = r.a; x < r.b; x++){ if(C[x] === 10) lx = parseFloat(V[x]) || 0; else if(C[x] === 20) lp.push(lx, parseFloat(V[x]) || 0); }
@@ -1437,7 +1465,13 @@ function dwSheet(html, opt){
   requestAnimationFrame(() => ov.classList.add("in"));
   return ov;
 }
-function dwSheetClose(){ const o = document.getElementById("dwSheet"); if(o) o.remove(); }
+function dwSheetClose(){
+  const o = document.getElementById("dwSheet"); if(!o) return;
+  o.remove();
+  // v347: what someone else saved meanwhile waited for the window to close (dwOnData, 28)
+  const E = typeof _dwE !== "undefined" ? _dwE : null;
+  if(E && E.wait) setTimeout(() => { if(_dwE === E && E.wait){ E.wait = false; dwOnData("drawings"); } }, 0);
+}
 function dwSheetHead(title, sub){
   return `<div class="dw-hd"><div><div class="dw-ht">${escapeHtml(title)}</div>${sub ? `<div class="dw-hs">${escapeHtml(sub)}</div>` : ""}</div>
     <button type="button" class="dw-x" aria-label="Close" onclick="dwSheetClose()">✕</button></div>`;
@@ -1760,7 +1794,7 @@ function renderDrawings(){
   </div>
   ${all.length ? `<div class="dw-filt">
     <input type="search" placeholder="Search drawings…" value="${escapeHtml(F.q)}" oninput="dwSearchSet(this.value)">
-    <select onchange="window._dwF.project=this.value;render()"><option value="">All projects</option>${projects.map(p => `<option ${p === F.project ? "selected" : ""}>${escapeHtml(p)}</option>`).join("")}</select>
+    <select onchange="window._dwF.project=this.value;render()"><option value="">All projects</option>${projects.map(p => `<option value="${escapeHtml(p)}" ${p === F.project ? "selected" : ""}>${escapeHtml(p)}</option>`).join("")}</select>
     <select onchange="window._dwF.sys=this.value;render()"><option value="">All systems</option>${DW_SYS_ORDER.map(s => `<option value="${s}" ${s === F.sys ? "selected" : ""}>${DW_SYS[s].lb}</option>`).join("")}</select>
     <select onchange="window._dwF.st=this.value;render()"><option value="">Any status</option>${Object.keys(DW_STATUS).map(s => `<option value="${s}" ${s === F.st ? "selected" : ""}>${DW_STATUS[s].lb}</option>`).join("")}</select>
   </div>` : ""}
@@ -1858,6 +1892,7 @@ window.dwNewOpen = function(){
   if(typeof partReady === "function" && !partReady("drawings")){ needPart("drawings").then(ok => { if(ok) dwNewOpen(); }); return; }   // v312
   const projects = (state.projects || []).map(p => p.name).filter(Boolean).sort();
   window._dwNewFile = null;
+  // v347: each choice carries its exact name: a project written with two spaces was saved with one, and lost its areas and its client
   dwSheet(`${dwSheetHead("New drawing", "One sheet: a floor, an area or an outdoor site")}
   <div class="dw-body">
     <button type="button" class="tp-go" onclick="dwNewToTpl()"><i aria-hidden="true">\u{1F3E2}</i><span><b>Ready-made plan or building</b><em>Data centre, hospital, factory, offices, telecom, bank… from its length and width, one floor or many</em></span><u aria-hidden="true">›</u></button>
@@ -1870,7 +1905,7 @@ window.dwNewOpen = function(){
       <div><label class="dw-lbl">Level code</label><input id="dwNLvl" placeholder="e.g. GF, B1, RF" maxlength="8"></div>
     </div>
     <label class="dw-lbl">Project</label>
-    <select id="dwNProj" onchange="dwNewAreas()"><option value="">—</option>${projects.map(p => `<option>${escapeHtml(p)}</option>`).join("")}</select>
+    <select id="dwNProj" onchange="dwNewAreas()"><option value="">—</option>${projects.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("")}</select>
     <div class="dw-2">
       <div><label class="dw-lbl">Area</label><select id="dwNArea" onchange="dwNewSites()"><option value="">—</option></select></div>
       <div><label class="dw-lbl">Site</label><select id="dwNSite"><option value="">—</option></select></div>
@@ -1905,13 +1940,13 @@ window.dwNewFile = function(input){
 function _dwProjAreas(name){ const p = (state.projects || []).find(x => x.name === name); return (p && Array.isArray(p.areas)) ? p.areas : []; }
 window.dwNewAreas = function(){
   const sel = document.getElementById("dwNArea"); if(!sel) return;
-  sel.innerHTML = `<option value="">—</option>` + _dwProjAreas(_dwVal("dwNProj")).map(a => `<option>${escapeHtml(a.name || "")}</option>`).join("");
+  sel.innerHTML = `<option value="">—</option>` + _dwProjAreas(_dwVal("dwNProj")).map(a => `<option value="${escapeHtml(a.name || "")}">${escapeHtml(a.name || "")}</option>`).join("");
   dwNewSites();
 };
 window.dwNewSites = function(){
   const sel = document.getElementById("dwNSite"); if(!sel) return;
   const a = _dwProjAreas(_dwVal("dwNProj")).find(x => x.name === _dwVal("dwNArea"));
-  sel.innerHTML = `<option value="">—</option>` + ((a && a.sites) || []).map(s => `<option>${escapeHtml(s.name || "")}</option>`).join("");
+  sel.innerHTML = `<option value="">—</option>` + ((a && a.sites) || []).map(s => `<option value="${escapeHtml(s.name || "")}">${escapeHtml(s.name || "")}</option>`).join("");
 };
 window.dwNewCreate = async function(){
   // v296: a second tap while the first is still saving makes no second drawing

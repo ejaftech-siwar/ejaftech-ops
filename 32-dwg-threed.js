@@ -69,6 +69,9 @@ window.dw3dOpen = async function(bl){                         // v345: bl — a 
   cv.addEventListener("pointerup", _dw3Up); cv.addEventListener("pointercancel", _dw3Up);
   cv.addEventListener("wheel", _dw3Wheel, {passive:false});
   cv.addEventListener("contextmenu", e => e.preventDefault());
+  // v347: Android takes the picture's memory back while the app is behind another one: on
+  // return the view stayed empty until it was touched, since a frame is drawn only on a change
+  cv.addEventListener("webglcontextrestored", () => _dw3Need());
   S.onResize = () => _dw3Size(); window.addEventListener("resize", S.onResize);
   try{ history.pushState({dw3d:1}, ""); S.pushed = true; }catch(e){}
 };
@@ -102,6 +105,15 @@ function _dw3Dispose(o){
     const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : [];
     ms.forEach(mt => { if(mt.map) mt.map.dispose(); mt.dispose(); });
   });
+}
+// How high a column stands: up to the walls it touches, or those of its room. v347: every column was as high
+// as the highest wall of the plan, and those of an office block beside a hall of 8 m came out of its roof.
+function dw3ColH(d, m, c, top){
+  if(typeof _dwhDistSeg !== "function" || m.recs.every(r => (Number(r.w.h) || 3) === top)) return top;
+  const x = Number(c.x), y = Number(c.y), hw = Math.max(Number(c.w) || 0.4, Number(c.dp) || 0) / 2; let h = 0;
+  m.recs.forEach(r => { const q = Number(r.w.h) || 3; if(q > h && _dwhDistSeg(x, y, r.w.a[0], r.w.a[1], r.w.b[0], r.w.b[1]) <= (hw + (Number(r.w.t) || 0.2) / 2 + 0.02) * m.u) h = q; });
+  if(h < 2.2){ const r = dwRoomOfPt(d, x, y), q = r && dwRoomInfo(d).get(r.id); h = q && q.poly ? _dwhWallsOf(d, q.poly, m.u, true).h : 0; }
+  return h >= 2.2 ? h : top;
 }
 function _dw3Build(){
   if(_dw3 && _dw3.bl) return dwBld3Build(_dw3);
@@ -232,8 +244,9 @@ function _dw3Build(){
     }
   });
   // columns
-  const colMat = mat("#C9CDD2"), colH = Math.min(cut, Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3)));
+  const colMat = mat("#C9CDD2"), colH0 = Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3));
   (d.cols || []).forEach(c => {
+    const colH = Math.min(cut, dw3ColH(d, m, c, colH0));
     const sk = d.bld || d.tp ? 0.012 : 0, w = (Number(c.w) || 0.4) - sk, dp = (Number(c.dp) || Number(c.w) || 0.4) - sk;      // v345: a hair inside a wall it is flush with
     const g = c.sh === "c" ? new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, colH, 28), colMat) : new T.Mesh(new T.BoxGeometry(w, dp, colH), colMat);
     if(c.sh === "c") g.rotation.x = Math.PI / 2; else g.rotation.z = (Number(c.a) || 0) * Math.PI / 180;
@@ -260,13 +273,13 @@ function _dw3Fx(f, root, X, Y, mat, cut){
   const box = (x, y, z, bw, bd, bh, c) => { if(!(bh > 0.001)) return; const g = new T.Mesh(new T.BoxGeometry(bw, bd, bh), typeof c === "string" ? mat(c) : c); g.position.set(x, y, z + bh / 2); g.castShadow = g.receiveShadow = true; grp.add(g); };
   const wood = "#C49A6C", white = "#F7F7F5", fabric = "#8E99A8";
   const flH = _dw3.d.bld && typeof dwBldHt === "function" ? dwBldHt(_dw3.d) : 3;      // v345: stairs and lifts reach the next floor of their building
-  const rise = Math.min(cut, flH), hw = w / 2, hd = dp / 2;
+  const rise = flH, hw = w / 2, hd = dp / 2;      // v347: cut like the walls: with Cut on, the whole stair was pressed down to the height of the cut
   switch(f.k){
     case "stair": { const n = Math.max(3, Math.round(Number(p.n) > 0 ? Number(p.n) : dp / 0.28)); for(let i = 0; i < n; i++){ const h = rise * (i + 1) / n; if(h > cut + 1e-6) break; box(0, -hd + dp * (i + 0.5) / n, 0, w, dp / n, h, "#D8D4CC"); } break; }
     case "stairU": {
       const fw = Math.max(0.6, (w - 0.1) / 2), ld = Math.min(fw, dp * 0.45), run = dp - ld, n = Math.max(3, Math.round(Number(p.n) > 0 ? Number(p.n) / 2 : run / 0.28)), mid = rise / 2;
-      for(let i = 0; i < n; i++){ const h = mid * (i + 1) / n; box(-hw + fw / 2, -hd + run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
-      box(0, hd - ld / 2, 0, w, ld, mid, "#D2CEC5");
+      for(let i = 0; i < n; i++){ const h = mid * (i + 1) / n; if(h > cut + 1e-6) break; box(-hw + fw / 2, -hd + run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
+      if(mid <= cut + 1e-6) box(0, hd - ld / 2, 0, w, ld, mid, "#D2CEC5");
       for(let i = 0; i < n; i++){ const h = mid + mid * (i + 1) / n; if(h > cut + 1e-6) break; box(hw - fw / 2, hd - ld - run * (i + 0.5) / n, 0, fw, run / n, h, "#D8D4CC"); }
       break;
     }

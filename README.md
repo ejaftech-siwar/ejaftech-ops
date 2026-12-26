@@ -12,7 +12,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   data centre power and cooling, single-line and riser diagrams, since v294).
 - `CHANGELOG.md` — what each version changed, the files it touched and its known limits
   (since v295). Read its top entry before changing anything; add yours with every version.
-- `min/` — the same 33 modules minified. **This is what `index.html` loads** (since v284).
+- `min/` — the same modules minified. **This is what `index.html` loads** (since v284).
   The 3D view loads three.js (r149) from jsDelivr only when it is first opened.
 - `fonts/` — the app's three typefaces (Inter, IBM Plex Sans Arabic, DM Serif Display;
   SIL Open Font License 1.1), precached by `sw.js` so the app looks right offline.
@@ -26,9 +26,9 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `min/` included**: a new `sw.js` with old `min/` files cannot install, and the app says so.
 - `icons/` — the app icons as files (since v335; the Android app and the manifest use them).
   `girek-maskable-*.png` keep the logo inside Android's round mask.
-- `firestore-rules-v70.rules` — the security rules this version expects (since v315)
-  (paste into Firebase console › Firestore › Rules). `firestore-rules-v69.rules` stays
-  as the rollback: with v69 only the QHSE / ISO tab stops working.
+- `firestore-rules-v72.rules` — the security rules this version expects (since v340)
+  (paste into Firebase console › Firestore › Rules). The older files stay as rollbacks:
+  with v71 only material requests stop working, with v70 push messages, with v69 the QHSE / ISO tab.
 - `41-dwg-racks-elv.js` — Drawings: racks and their checks. Since v336 also front and rear
   rails, PoE, UPS backup, balance, airflow, labels to print and a catalogue of typical
   units (ideas from RackArchitect MCP, MIT licence; no code copied).
@@ -58,6 +58,13 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   note `d.bld` on it (id, name, order, short code, height, slab, offset) ties the floors together. 68 writes the plan,
   69 holds the building's window and the floor switch, 70 draws all floors, sections, elevations, riser and quantities
   from the floors' own plans, 71 the cables between floors (`c.xf`), the building in 3D and its exports.
+- Colours of the screens (since v346): never write a brand blue as it is on a screen. Write `var(--t1B3A6B,#1B3A6B)`
+  (a colour), `rgba(var(--r1B3A6B,27,58,107),.2)` (with transparency) or `var(--s1565C0,#1565C0)` (a quiet one, for
+  notes and links), and add a new name to `LOOK_T` in `01-core.js`. The spare after the comma is EJAF's own colour and
+  shows while no other main colour is chosen. Gold is `var(--acc,#C9A84C)` and the text on it `var(--acc-on,…)`.
+  Colours with a meaning (status, warnings, hours, projects, drawing systems) and everything that is printed or
+  exported stay plain colours: documents are pages of their own and keep EJAF's look. The audit checks all of it.
+- Heights of cameras (since v346, in `58-dwg-design.js`): `p.hw` on a camera means its height was taken from its wall.
 - Light update (since v341): `build-min.js` writes the fingerprint of every program file into
   `sw.js`, and a phone downloads only the files that changed. So **always run `node build-min.js`
   last**, after any change, and upload every file it wrote: a file that does not match its
@@ -81,7 +88,10 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `node tests/browser-test.mjs`.
 - `tests/checks-v342.cjs` — one check for each fault corrected in the review of v342. `node audit-package.js`
   runs it, so upload it together with the audit. `tests/checks-v343.cjs`,
-  `tests/checks-v344.cjs` and `tests/checks-v345.cjs` do the same for what those versions added.
+  `tests/checks-v344.cjs`, `tests/checks-v345.cjs` and `tests/checks-v346.cjs` do the same for what those versions added.
+  `tests/checks-v347.cjs` has one check for each fault corrected when all of v346 was read again.
+- `firestore-rules-v73.rules` — optional (since v347): v72 with one rule changed, so that the list of the clients' live
+  pages is for admins only (each page still opens by its own link). Publish it once the phones run v347; v72 is the rollback.
 
 ## After editing a module
 1. `npm i --no-save terser@5` (once per machine)

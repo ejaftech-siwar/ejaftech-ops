@@ -22,6 +22,8 @@ const DW_PO_TYPES = {
 };
 const DW_PO_STEEL = ["S235JR", "S275JR", "S355JR"];
 const DW_PO_BOLT = {M16:16, M20:20, M24:24, M27:27, M30:30, M36:36};
+// v347: a chemical anchor's rod is far shorter than a cast-in J-bolt: 4 × M24 × 700 mm "chemical anchors" went through a 250 mm slab
+const DW_PO_CHEM = {M16:190, M20:240, M24:290, M27:340, M30:380, M36:460};
 const DW_PO_MOUNT = {fdn:"RCC foundation with J-bolts", slab:"Base plate on slab / roof (chemical anchors)"};
 // camera on an arm: usual arm (m), weight (kg), wind area (m²), drawn width (mm)
 const DW_PO_CAM = {
@@ -53,13 +55,13 @@ function dwPoGeo(it){
   const ml = wall ? _dwPoClamp(_dwEnN(p.ml, T.def.ml), 0.5, ph) : 0, z0 = wall ? ph - ml : 0;
   const plate = _dwEnN(p.plate, lat ? (leg <= 89 ? 250 : 300) : Y.plate), plateT = _dwEnN(p.plateT, lat ? 20 : Y.plateT);
   const nb = [4, 6, 8].includes(Number(p.bolts)) ? Number(p.bolts) : 4, bsz = DW_PO_BOLT[p.bsz] ? p.bsz : (lat ? "M24" : Y.bsz), bd = DW_PO_BOLT[bsz];
-  const bl = _dwEnN(p.bl, lat ? Math.max(800, Y.bl) : Y.bl);
+  const bl = _dwEnN(p.bl, mount === "slab" ? DW_PO_CHEM[bsz] : lat ? Math.max(800, Y.bl) : Y.bl);
   const fdef = lat ? [_dwPoR(wb + 500, 100), _dwPoR(wb + 500, 100), _dwPoR(1000 + ph * 60, 100)] : Y.fdn;
   const fw = _dwEnN(p.fw, fdef[0]), fl = _dwEnN(p.fl, _dwEnN(p.fw, fdef[1])), fd = _dwEnN(p.fd, fdef[2]);
   const G = {pt, T, ph, lat, wall, sh:T.sh || "lat", taper:!!T.taper, tilt:!!T.tilt, dt, db, t, wt, wb, leg, lr, mount, ml, z0, plate, plateT, nb, bsz, bd, bl, grout:30,
     fw, fl, fd, st:DW_PO_STEEL.includes(p.st) ? p.st : "S355JR", fin:String(p.fin || "").trim(),
     door:!lat && !wall && p.door !== false, steps:!lat && !!p.steps, ladder:lat ? p.ladder !== false : false, climb:lat ? p.climb !== false : false,
-    earth:p.earth !== false, rods:Math.max(1, Math.min(6, Math.round(_dwEnN(p.rods, 1)))), rodl:_dwEnN(p.rodl, 2.4), ohm:_dwEnN(p.ohm, 4),
+    earth:p.earth !== false, bar:mount !== "fdn" && p.rods == null, rods:Math.max(1, Math.min(6, Math.round(_dwEnN(p.rods, 1)))), rodl:_dwEnN(p.rodl, 2.4), ohm:_dwEnN(p.ohm, 4),
     cond:_dwPoNum(p.cond) == null ? 2 : Math.max(0, Math.min(8, Math.round(Number(p.cond)))), condd:_dwEnN(p.condd, 50), conc:String(p.conc || "").trim() || "C30/37",
     wind:_dwEnN(p.wind, 33), kg:_dwPoNum(p.kg), wgap:wall ? 120 : 0, hinge:T.tilt ? _dwPoClamp(_dwEnN(p.hinge, 1), 0.5, ph / 2) : 0, warn};
   G.dAt = z => lat ? wb - (wb - wt) * _dwPoClamp(z / ph, 0, 1) : db - (db - dt) * _dwPoClamp((z - z0) / Math.max(0.01, ph - z0), 0, 1);   // z in m → mm
@@ -76,7 +78,8 @@ function dwPoGeo(it){
 // Anchor bolt positions on the plate (mm from the plate centre).
 function _dwPoBolts(G){
   const hole = G.bd + 6, edge = 1.5 * G.bd + 5;
-  if(G.lat){ const c = Math.max(G.plate / 2 - edge, G.leg / 2 + G.bd); return {hole, pcd:0, cc:2 * c, tight:c > G.plate / 2 - G.bd, pts:[[-c, -c], [c, -c], [c, c], [-c, c]]}; }
+  if(G.lat){ const c = Math.max(G.plate / 2 - edge, G.leg / 2 + G.bd); return {hole, pcd:0, cc:2 * c, tight:c > G.plate / 2 - G.bd,
+    pts:[[-c, -c], [c, -c], [c, c], [-c, c]].concat(G.nb > 4 ? [[-c, 0], [c, 0]] : [], G.nb > 6 ? [[0, -c], [0, c]] : [])}; }      // v347: 6 or 8 bolts per leg were written and ordered, 4 were drawn
   const n = G.nb, rmin = G.db / 2 + 1.2 * G.bd + 10;
   const rmax = n === 4 ? (G.plate / 2 - edge) * Math.SQRT2 : G.plate / 2 - edge;
   const r = Math.min(Math.max(rmin, G.plate * 0.36), Math.max(rmin, rmax)), a0 = n === 4 ? 45 : 180 / n;
@@ -172,14 +175,17 @@ function dwPoSpecRows(it, d, M0){
   M.boxes.forEach(b => rows.push([b.it ? b.it.tag || "Box" : "Junction box", `${b.W} × ${b.H} × ${b.D} mm${b.ipr ? ", " + b.ipr : ""}, centre +${b.h.toFixed(2)} m, 2 band clamps`]));
   if(!G.wall){
     const bolts = `${G.nb} × ${G.bsz} × ${G.bl} mm ${G.mount === "fdn" ? "J-bolts" : "chemical anchors"}`;
-    rows.push(["Base", `${G.lat ? G.lat + " leg plates" : "Base plate"} ${G.plate} × ${G.plate} × ${G.plateT} mm, ${bolts}${G.lat ? " per leg" : ""}, ${B.pcd ? "PCD " + Math.round(B.pcd) : Math.round(B.cc) + " mm c/c"}, grout 30 mm`]);
+    rows.push(["Base", `${G.lat ? G.lat + " leg plates" : "Base plate"} ${G.plate} × ${G.plate} × ${G.plateT} mm, ${bolts}${G.lat ? " per leg" : ""}, ${B.pcd ? "PCD " + Math.round(B.pcd) : Math.round(B.cc) + (G.nb > 4 ? " mm between the outer bolts" : " mm c/c")}, grout 30 mm`]);
   }
   if(G.mount === "fdn") rows.push(["Foundation", `RCC ${G.fw} × ${G.fl} × ${G.fd} mm, concrete ${G.conc}, 50 mm blinding; reinforcement to the structural design`]);
-  if(G.earth) rows.push(["Earthing", `${G.rods} × copper-bonded earth rod Ø 16 × ${G.rodl} m, 16 mm² Cu to the earth stud, R ≤ ${G.ohm} Ω (IEC 62305)`]);
-  if(G.cond && !G.wall) rows.push(["Cable entry", `${G.cond} × Ø ${G.condd} mm conduit${G.cond === 1 ? "" : "s"} through the foundation into the ${G.lat ? "tower" : "shaft"}`]);
+  // v347: on a slab, a roof or a wall it is bonded to the building's earth, as the elevation says (the specification and the materials had an earth rod and its pit)
+  if(G.earth && G.bar) rows.push(["Earthing", "Bonded to the building earth bar, 16 mm² Cu (IEC 62305)"]);
+  else if(G.earth) rows.push(["Earthing", `${G.rods} × copper-bonded earth rod Ø 16 × ${G.rodl} m, 16 mm² Cu to the earth stud, R ≤ ${G.ohm} Ω (IEC 62305)`]);
+  if(G.cond && !G.wall) rows.push(["Cable entry", `${G.cond} × Ø ${G.condd} mm conduit${G.cond === 1 ? "" : "s"} through the ${G.mount === "fdn" ? "foundation" : "slab"} into the ${G.lat ? "tower" : "shaft"}`]);
   if(p.model) rows.push(["Model / part no.", String(p.model)]);
   return rows;
 }
+function _dwPoKnm(v){ return v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10; }      // v347: a small mast's moment showed as 0 kN·m
 function dwPoLoadRows(it, d, M0){
   const L = dwPoLoads(it, d, M0), f1 = v => v < 1 ? v.toFixed(2) : (Math.round(v * 10) / 10).toLocaleString("en-GB"), rows = [];
   rows.push(["Basic wind speed", `${L.v} m/s (q = ${Math.round(L.q)} Pa)`]);
@@ -222,7 +228,8 @@ function dwPoBomRows(it, d, withDev, M0){
   }
   if(G.mount === "fdn") rows.push([`RCC foundation ${G.fw} × ${G.fl} × ${G.fd} mm, ${G.conc} (${(G.fw * G.fl * G.fd / 1e9).toFixed(2)} m³)`, "", 1]);
   if(G.cond && !G.wall) rows.push([`Conduit Ø ${G.condd} mm uPVC with long bend into the ${G.lat ? "tower" : "pole"}`, "", G.cond]);
-  if(G.earth){
+  if(G.earth && G.bar) rows.push(["Earth conductor 16 mm² Cu (green/yellow) with lugs, to the building earth bar", "", 1]);
+  else if(G.earth){
     rows.push([`Copper-bonded earth rod Ø 16 × ${G.rodl} m with clamp`, "", G.rods]);
     rows.push(["Earth conductor 16 mm² Cu (green/yellow) with lugs", "", 1]);
     rows.push(["Earth inspection pit with test link", "", 1]);
@@ -248,7 +255,7 @@ function dwPoXlsx(d, items, sheet){
     poles.map(it => { const M = dwPoMounts(it, d), G = M.G, L = dwPoLoads(it, d, M);
       return [it.tag || "", G.T.lb, G.ph, G.lat ? G.wt : G.dt, G.lat ? G.wb : G.db, G.lat ? "" : G.t, G.st, G.wall ? "Wall brackets" : DW_PO_MOUNT[G.mount],
         G.wall ? "" : `${G.plate} × ${G.plate} × ${G.plateT}`, G.wall ? "" : `${G.nb * (G.lat || 1)} × ${G.bsz} × ${G.bl}`, G.mount === "fdn" ? `${G.fw} × ${G.fl} × ${G.fd}` : "",
-        M.cams.map(c => `${c.it.tag || ""} +${c.h.toFixed(2)}`).join(", "), M.boxes.map(b => b.it ? b.it.tag || "" : "JB").join(", "), G.wind, Math.round(L.V * 100) / 100, Math.round(L.M * 10) / 10]; }));
+        M.cams.map(c => `${c.it.tag || ""} +${c.h.toFixed(2)}`).join(", "), M.boxes.map(b => b.it ? b.it.tag || "" : "JB").join(", "), G.wind, Math.round(L.V * 100) / 100, _dwPoKnm(L.M)]; }));
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -313,7 +320,7 @@ function _dwPoPaintElev(P, it, d, M, x, y, w, h, s, f, label, top){
       _dwPoBox(P, X(xx - G.bd * 0.85), Z(zb), X(xx + G.bd * 0.85), Z(zb + G.bd * 0.9), {stroke:DW_INK, lw:0.13, fill:"#9AA3AD"});
       _dwPoBox(P, X(xx - G.bd / 2), Z(zb + G.bd * 0.9), X(xx + G.bd / 2), Z(zb + G.bd * 1.4), thn);
       P.style(_DW_PO_HID);
-      const zl = zb + G.bd * 1.4 - (G.mount === "fdn" ? G.bl : Math.min(G.bl, 220));
+      const zl = G.mount === "fdn" ? zb + G.bd * 1.4 - G.bl : Math.max(-215, zb + G.bd * 1.4 - G.bl);
       if(G.mount === "fdn") P.path([[X(xx), Z(0), X(xx), Z(zl + G.bd), X(xx + out * 3 * G.bd), Z(zl)]], false); else P.path([[X(xx), Z(0), X(xx), Z(zl)]], false);
     });
   });
@@ -411,16 +418,17 @@ function _dwPoPaintElev(P, it, d, M, x, y, w, h, s, f, label, top){
     P.style({stroke:DW_INK, lw:0.4}); P.path([[X(xr), Z(-300), X(xr), Z(ze)]], false);
     if(-300 - rl < ze){ P.style({stroke:DW_INK, lw:0.18}); P.path([[X(xr) - 1.2 * f, Z(ze) - 0.4 * f, X(xr) - 0.3 * f, Z(ze) + 0.4 * f, X(xr) + 0.3 * f, Z(ze) - 0.4 * f, X(xr) + 1.2 * f, Z(ze) + 0.4 * f]], false); }
     co.push({x:xr, z:-300 - Math.min(rl, 300), t:`${G.rods} × EARTH ROD Ø16 × ${G.rodl} m, 16 mm² Cu, R ≤ ${G.ohm} Ω (IEC 62305)`});
-  } else if(G.earth) co.push({x:G.wall ? R(G.z0 * 1000 + 100) : G.plate / 2, z:G.wall ? G.z0 * 1000 + 100 : zb, t:"BOND TO THE BUILDING EARTH BAR, 16 mm² Cu (IEC 62305)"});
+  } else if(G.earth) co.push({x:G.wall ? R(G.z0 * 1000 + 100) : G.plate / 2, z:G.wall ? G.z0 * 1000 + 100 : zb, t:G.bar ? "BOND TO THE BUILDING EARTH BAR, 16 mm² Cu (IEC 62305)" : `${G.rods} × EARTH ROD Ø16 × ${G.rodl} m, 16 mm² Cu, R ≤ ${G.ohm} Ω (IEC 62305)`});
   // levels: on the left, from N.G.L.
   const xl = X(-E.l) - 3 * f, seen = new Set(), L = lv.filter(q => { const k = Math.round(q.z); if(seen.has(k)) return false; seen.add(k); return true; }).sort((a, b) => b.z - a.z);
   let prev = Infinity;
   L.forEach(q => {
     const yy = Z(q.z), ty = Math.min(yy, prev - 2.6 * f); prev = ty;
-    P.style({stroke:DW_INK, lw:0.13}); P.path([[xl - 10 * f, ty, xl - 2.4 * f, ty, xl, yy, xl + 1.2 * f, yy]], false);
+    const tl = xl - (q.t ? 12.6 : 10) * f;      // v347: room for "N.G.L." (the level mark stood on it)
+    P.style({stroke:DW_INK, lw:0.13}); P.path([[tl, ty, xl - 2.4 * f, ty, xl, yy, xl + 1.2 * f, yy]], false);
     if(q.z){ P.style({stroke:DW_MUTE, lw:0.08, dash:[0.8, 0.8]}); P.path([[xl + 1.2 * f, yy, X(-Math.min(E.l, Math.max(0, q.z > 0 && q.z <= ztop + 1 ? R(Math.max(zb, q.z)) : 0))), yy]], false); }
     P.style({stroke:DW_INK, fill:DW_INK, lw:0.05}); P.path([[xl, yy, xl - 0.8 * f, yy + 1.4 * f, xl + 0.8 * f, yy + 1.4 * f]], true);
-    P.text(_dwPoLvl(q.z) + (q.t || ""), xl - 10 * f, ty + 0.5 * f, {size:1.7 * f, color:DW_INK});
+    P.text(_dwPoLvl(q.z) + (q.t || ""), tl, ty + 0.5 * f, {size:1.7 * f, color:DW_INK});
   });
   // callouts: on the right, in order of height, never overlapping
   const cx0 = X(E.r) + 4 * f, cw = (_DW_PO_RM - 6) * f, ts = 1.7 * f, lh = 2.2 * f;
@@ -577,7 +585,7 @@ function _dwPoPaintFdn(P, it, M, x, y, w, h, s, f, label){
     const r = G.lat ? G.leg / 2 : G.rAt((zb + 200) / 1000), z1 = zb + 380;
     P.style({stroke:DW_INK, lw:0.5, fill:_DW_PO_FILL}); P.path([[X(cx - r), Z(zb), X(cx - r), Z(z1), X(cx - r / 3), Z(z1 + 30), X(cx + r / 3), Z(z1 - 30), X(cx + r), Z(z1), X(cx + r), Z(zb)]], false);
     [...new Set(B.pts.map(q => Math.round(q[0])))].forEach(bx => {
-      const xx = cx + bx, out = Math.sign(bx) || 1, zl = zb + G.bd * 1.4 - (G.mount === "fdn" ? G.bl : Math.min(G.bl, 220));
+      const xx = cx + bx, out = Math.sign(bx) || 1, zl = G.mount === "fdn" ? zb + G.bd * 1.4 - G.bl : Math.max(-215, zb + G.bd * 1.4 - G.bl);
       _dwPoBox(P, X(xx - G.bd * 0.85), Z(zb), X(xx + G.bd * 0.85), Z(zb + G.bd * 0.9), {stroke:DW_INK, lw:0.13, fill:"#9AA3AD"});
       _dwPoBox(P, X(xx - G.bd * 0.85), Z(G.grout - G.bd * 0.9), X(xx + G.bd * 0.85), Z(G.grout), {stroke:DW_INK, lw:0.13, fill:"#9AA3AD"});
       P.style({stroke:DW_INK, lw:0.35});
@@ -585,7 +593,7 @@ function _dwPoPaintFdn(P, it, M, x, y, w, h, s, f, label){
     });
   });
   const note = G.mount === "fdn" ? `${G.conc} · BLINDING 50 · GROUT 30 · ${G.nb * (G.lat || 1)} × ${G.bsz} × ${G.bl} J-BOLTS` : `ON SLAB · GROUT 30 · ${G.nb * (G.lat || 1)} × ${G.bsz} × ${G.bl} CHEMICAL ANCHORS · CHECK THE SLAB`;
-  P.text(dwFitText(note, S.w, 1.7 * f, false), x0 + S.w / 2, y0 + 4.2 * f, {size:1.7 * f, al:"c", color:DW_INK});
+  P.text(dwFitText(note, Math.max(S.w, w || 0), 1.7 * f, false), x0 + S.w / 2, y0 + 4.2 * f, {size:1.7 * f, al:"c", color:DW_INK});
   if(label) P.text(dwFitText(label, S.w, 2.2 * f, true), x0 + S.w / 2, y0 + 1.2 * f, {size:2.2 * f, bold:true, al:"c", color:DW_NAVY});
   return S;
 }
@@ -620,8 +628,9 @@ function dwPoPlan(d, chunk, G){
       lay.forEach((col, j) => { let yy = R.y + TH; col.forEach(i => { yy -= _dwEnTable(P, RX + j * (tw + 4 * f), yy, tw, T[i].t, T[i].r, f, T[i].cols) + 4 * f; }); });
       if(left) _dwEnTable(P, R.x + 2 * f, R.y + lh, lw, T[1].t, T[1].r, f, T[1].cols);
       P.text(dwFitText(`${it.tag || "Pole"} — ${dwPoTitle(it)}`, R.w * 0.6, 3.2 * f, true), R.x, A.y + A.h - 7 - 5.5 * f, {size:3.2 * f, bold:true, color:DW_INK});
-      const notes = _DW_PO_NOTES.concat(M.G.warn.map(w => "⚠ " + w));
-      P.text(dwFitText(notes.join(" · "), A.w - 8, 1.6 * f, false), R.x, A.y + 2.5 * f, {size:1.6 * f, color:M.G.warn.length ? "#C62828" : DW_MUTE});
+      P.text(dwFitText(_DW_PO_NOTES.join(" · "), A.w - 8, 1.6 * f, false), R.x, A.y + 2.5 * f, {size:1.6 * f, color:DW_MUTE});
+      // v347: the warnings have their own lines: they stood after the notes in one line, and the end of it was cut off
+      if(M.G.warn.length){ const W = dwWrap(M.G.warn.map(w => "⚠ " + w).join(" · "), A.w - 8, 1.6 * f, false, 3); W.forEach((t, i) => P.text(t, R.x, A.y + (2.5 + 2.2 * (W.length - i)) * f, {size:1.6 * f, color:"#C62828"})); }
     }};
   }
   // two to a page: elevations side by side at one scale, a short spec under each
@@ -638,7 +647,7 @@ function dwPoPlan(d, chunk, G){
       _dwPoPaintElev(P, it, d, M, x + 2 * f, yi, cw - 4 * f, _dwPoElevSize(Ei, s, f).h, s, f, `${String.fromCharCode(65 + i)}  ${it.tag || "POLE"} — ELEVATION${N ? ` (1 : ${N})` : ""}`, true);
       const spec = dwPoSpecRows(it, d, M).filter(r => /^(Type|Height|Shaft|Tower|Mast|Base|Foundation|Earthing)$/.test(r[0])).slice(0, 6);
       spec.forEach((r, j) => P.text(dwFitText(`${r[0]}: ${r[1]}`, cw - 6 * f, 1.8 * f, false), x + 3 * f, R.y + infoH - 4 * f - j * 3 * f, {size:1.8 * f, color:DW_INK}));
-      if(G2.warn.length) P.text(dwFitText("⚠ " + G2.warn.join("; "), cw - 6 * f, 1.7 * f, false), x + 3 * f, R.y + 1 * f, {size:1.7 * f, color:"#C62828"});
+      if(G2.warn.length) dwWrap("⚠ " + G2.warn.join("; "), cw - 6 * f, 1.7 * f, false, 3).forEach((t, k) => P.text(t, x + 3 * f, R.y + (1 - 2.2 * k) * f, {size:1.7 * f, color:"#C62828"}));      // v347: all of them
     });
     P.text(dwFitText(_DW_PO_NOTES.join(" · "), A.w - 8, 1.6 * f, false), R.x, A.y + 2.5 * f, {size:1.6 * f, color:DW_MUTE});
   }};
@@ -693,9 +702,9 @@ function dwPoSecHTML(it){
     if(G.mount === "fdn") parts.push(`<div class="dw-grid2">${_dwFld("Foundation W × L (mm)", `<div class="dw-2">${n("p.fw", p.fw, G.fw)}${n("p.fl", p.fl, G.fl)}</div>`)}${_dwFld("Foundation depth (mm)", n("p.fd", p.fd, G.fd))}</div>
     <div class="dw-grid2">${_dwFld("Concrete", _dwInp("p.conc", p.conc, "text", `placeholder="C30/37"`))}${_dwFld("Conduits × Ø (mm)", `<div class="dw-2">${n("p.cond", p.cond, 2)}${n("p.condd", p.condd, 50)}</div>`)}</div>`);
   }
-  if(G.earth) parts.push(`<div class="dw-grid2">${_dwFld("Earth rods × length (m)", `<div class="dw-2">${n("p.rods", p.rods, 1)}${n("p.rodl", p.rodl, 2.4)}</div>`)}${_dwFld("Earth resistance ≤ (Ω)", n("p.ohm", p.ohm, 4))}</div>`);
+  if(G.earth) parts.push(`<div class="dw-grid2">${_dwFld("Earth rods × length (m)", `<div class="dw-2">${n("p.rods", p.rods, G.bar ? 0 : 1)}${n("p.rodl", p.rodl, 2.4)}</div>`)}${_dwFld("Earth resistance ≤ (Ω)", n("p.ohm", p.ohm, 4))}</div>`);
   parts.push(`<div class="dw-sh">Loads — information only</div><div class="dw-grid2">${_dwFld("Basic wind speed (m/s)", n("p.wind", p.wind, 33))}${_dwFld("Weight from the maker (kg)", n("p.kg", p.kg, L.steel != null ? Math.round(L.steel) : ""))}</div>
-    <div class="dw-note">${L.wall ? "Wind force" : "Base shear"} about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment ${L.wall ? "at the upper bracket " : ""}about ${(Math.round(L.M * 10) / 10)} kN·m. Not a structural design: the pole, plate, bolts and foundation are for a structural engineer to confirm.</div>
+    <div class="dw-note">${L.wall ? "Wind force" : "Base shear"} about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment ${L.wall ? "at the upper bracket " : ""}about ${_dwPoKnm(L.M)} kN·m. Not a structural design: the pole, plate, bolts and foundation are for a structural engineer to confirm.</div>
     <div class="dw-grid2">${_dwFld("Model / part no.", _dwInp("p.model", p.model, "text"))}</div>`);
   const warn = G.warn.length ? `<div class="dw-note" style="color:var(--danger)">⚠ ${_dwEsc(G.warn.join("; "))}</div>` : "";
   return `<div class="dw-sec"><div class="dw-sh">${G.lat ? "Tower" : "Pole"}</div>${parts.join("")}${list}${warn}${btn}</div>`;
@@ -794,7 +803,7 @@ function dwPoPaint(){
   const d = E.d, M = dwPoMounts(it, d), L = dwPoLoads(it, d, M), ed = E.canEdit;
   const v = document.getElementById("dwPoleV"); if(v) v.innerHTML = dwPoSVG(it, d, {w:300});
   const sum = document.getElementById("dwPoSum");
-  if(sum) sum.innerHTML = `${_dwEsc(dwPoTitle(it))} · ${L.wall ? "wind force" : "base shear"} about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment ${L.wall ? "at the upper bracket " : ""}about ${Math.round(L.M * 10) / 10} kN·m (information only)`
+  if(sum) sum.innerHTML = `${_dwEsc(dwPoTitle(it))} · ${L.wall ? "wind force" : "base shear"} about ${(Math.round(L.V * 100) / 100).toFixed(2)} kN, moment ${L.wall ? "at the upper bracket " : ""}about ${_dwPoKnm(L.M)} kN·m (information only)`
     + (M.G.warn.length ? `<br><b style="color:var(--danger)">⚠ ${_dwEsc(M.G.warn.join("; "))}</b>` : "");
   const inp = (x, k, val, lb, ph) => `<label>${lb}<input type="number" step="any" value="${_dwEsc(val == null ? "" : val)}"${ph != null ? ` placeholder="${_dwEsc(ph)}"` : ""} ${ed ? `onchange="dwPoMSet(${jsArg(x.id)},${jsArg(k)},this.value)"` : "disabled"}></label>`;
   const rows = document.getElementById("dwPoRows");

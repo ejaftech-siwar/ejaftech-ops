@@ -331,11 +331,11 @@ function dwWfOpen(id){
 }
 function _wfSc(V){ const f = [V.a, V.two ? V.b : ""].filter(Boolean); return {fail:f.filter(x => x !== DW_WF_CITY), city:f.includes(DW_WF_CITY), dead:V.dead}; }
 function _wfGo(){ const V = _wf; if(!V) return; V.X = dwWfRun(V.W, _wfSc(V)); _wfCtl(); V.pv.need(); }
-function dwWfSet(k, v){ const V = _wf; if(!V) return; V[k] = v; if(k === "a") V.dead = false; V.hit = null; _wfGo(); }
+function dwWfSet(k, v){ const V = _wf; if(!V) return; V[k] = v; if(k === "a") V.dead = false; V.hit = null; V.say = ""; _wfGo(); }      // v347: the line about the device tapped before stayed, with its state from the failure before
 function dwWfOne(id){ const V = _wf; if(!V) return; V.two = false; dwWfSet("a", id); }
 function dwWfZoom(f){ const V = _wf; if(!V) return; if(f) V.pv.zoom(f); else V.pv.fit(); }
 function dwWfMore(k){ const V = _wf; if(!V) return; V.open[k] = !V.open[k]; _wfCtl(); }
-function dwWfFind(id){ const V = _wf, n = V && V.W.N[id]; if(!n || !n.it) return; V.hit = n.it.id; V.pv.go(n.it, 2.5); }
+function dwWfFind(id){ const V = _wf, n = V && V.W.N[id]; if(!n || !n.it) return; V.hit = n.it.id; V.say = _wfSay(V, n); const e = document.getElementById("wfSay"); if(e){ e.innerHTML = V.say; e.style.display = ""; } V.pv.go(n.it, 2.5); }
 function _wfTap(it){ const V = _wf; if(!V) return; V.hit = it ? it.id : null; const n = it && V.W.N["I:" + it.id]; V.say = n ? _wfSay(V, n) : ""; const e = document.getElementById("wfSay"); if(e){ e.innerHTML = V.say; e.style.display = V.say ? "" : "none"; } V.pv.need(); }
 function _wfSay(V, n){
   const s = V.X.st[n.id], can = V.W.parts.includes(n) && s !== "fail";
@@ -376,6 +376,8 @@ function _wfNoteList(V){
   const W = V.W, out = [], U = W.unk;
   if(U.length) out.push(`${U.length} device${U.length === 1 ? " has" : "s have"} no supply on the drawing, so ${U.length === 1 ? "it is" : "they are"} left out: ${U.slice(0, 10).map(n => n.name).join(", ")}${U.length > 10 ? " and " + (U.length - 10) + " more" : ""}. Set "Fed from", patch ${U.length === 1 ? "it" : "them"} to a switch or draw a power cable.${(W.unkUp || []).length ? ` What gets its power through ${U.length === 1 ? "it" : "them"} is not known either: ${W.unkUp.slice(0, 10).map(n => n.name).join(", ")}${W.unkUp.length > 10 ? " and " + (W.unkUp.length - 10) + " more" : ""}.` : ""}`);
   const ex = W.list.filter(n => n.role === "rack" && n.ext).map(n => n.name); if(ex.length) out.push(`${ex.join(", ")}: the board that feeds ${ex.length === 1 ? "it" : "them"} is not set, so ${ex.length === 1 ? "it counts" : "they count"} as fed straight from the city power.`);
+  // v347: a board fed from another floor was taken as fed from the city power without a word, even when a UPS there feeds it
+  const fl = W.list.filter(n => n.ext && n.it && !n.E && n.role !== "rack" && !(n.it.p || {}).fed && (n.it.p || {}).fedTag); if(fl.length) out.push(`${fl.map(n => `${n.name} is fed from ${n.it.p.fedTag}`).join(", ")} on another floor, which is not on this plan, so ${fl.length === 1 ? "it counts" : "they count"} as fed from the city power here.`);
   return out.concat(W.notes, ["A failed UPS gives nothing out, not even through its bypass. How long a battery lasts is not worked out here."]);
 }
 function _wfNotes(V){ return `<details class="wf-n"><summary>What this rests on</summary><ul>${_wfNoteList(V).map(t => `<li>${_dwEsc(t)}</li>`).join("")}</ul></details>`; }

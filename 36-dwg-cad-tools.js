@@ -48,15 +48,42 @@ function _dwKIdsNear(V, x0, y0, x1, y1){
   return ids;
 }
 // Straight pieces of an object as drawn (curves in short chords), world coordinates.
-function _dwKSegs(e, base, out){
-  const T = dwCadTess(e, base);
+// v347: cir, when asked for, gets the true circle [x, y, r] behind each chord (null
+// for a straight piece). What was trimmed or extended to a curve stopped at the
+// chord, up to 0.2 % of the radius from it (10 mm at 5 m); _dwKOnLine and
+// _dwKOnCirc put the crossing on the curve itself.
+function _dwKSegs(e, base, out, cir){
+  const T = dwCadTess(e, base), n0 = out.length;
   for(const g of T.P){
     if(e.t === "H" && g.f !== 2 && g.f !== 1) continue;    // a hatch snaps to its outline, not its pattern
     const p = g.p, n = p.length;
     for(let i = 2; i < n; i += 2) out.push(p[i - 2], p[i - 1], p[i], p[i + 1]);
     if(g.z && n >= 6) out.push(p[n - 2], p[n - 1], p[0], p[1]);
   }
+  if(cir){
+    const m = (out.length - n0) / 4, L = [];
+    if(e.t === "C" || e.t === "A") for(let i = 0; i < m; i++) L.push([e.x, e.y, e.r]);
+    else if(e.t === "P" && e.b) for(let i = 0, ns = _dwKPN(e); i < ns; i++){
+      const s = _dwKPSeg(e, i), c = s.b && Math.abs(s.b) >= 1e-9 ? [s.cx, s.cy, s.r] : null;
+      for(let k = c ? Math.max(2, Math.ceil(Math.abs(s.th) / (Math.PI / 24))) : 1; k > 0; k--) L.push(c);
+    }
+    for(let i = 0; i < m; i++) cir.push(L.length === m ? L[i] : null);
+  }
   return out;
+}
+// The crossing at t along a→b, moved from the chord onto its circle.
+function _dwKOnLine(ax, ay, bx, by, t, c){
+  if(!c) return t;
+  let best = t, bd = 0.05 * c[2] / (Math.hypot(bx - ax, by - ay) || 1);
+  _dwKCircSeg(c[0], c[1], c[2], ax, ay, bx, by).forEach(u => { if(Math.abs(u - t) < bd){ bd = Math.abs(u - t); best = u; } });
+  return best;
+}
+// The same for a crossing [x, y] of the circle x, y, r with another circle's chord.
+function _dwKOnCirc(x, y, r, p, c){
+  if(!c) return p;
+  let best = p, bd = 0.05 * Math.min(r, c[2]);
+  _dwKCircCirc([x, y], r, [c[0], c[1]], c[2]).forEach(q => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); if(d < bd){ bd = d; best = q; } });
+  return best;
 }
 function _dwKNew(t, props){
   const S = _dwKS();
@@ -158,22 +185,28 @@ function _dwKPProj(e, w){
   }
   return best;
 }
+// v347: how far off a point may be: the drawing is kept with ten digits (1 mm on a
+// site grid), so a slanted line that ends on another one missed it by less than
+// that, was not seen as a cut, and Trim took away the whole line. As a share of a
+// piece x0,y0→x1,y1, and never under the old 1e-9.
+function _dwKFuzz(bb){ return Math.max(Math.abs(bb[0]), Math.abs(bb[1]), Math.abs(bb[2]), Math.abs(bb[3])) * 1e-9; }
+function _dwKTol(fz, x0, y0, x1, y1){ return Math.max(1e-9, Math.min(0.01, fz / (Math.hypot(x1 - x0, y1 - y0) || 1))); }
 // Where an object is crossed by the others near it, as parameters along it:
 // a line 0…1, an arc 0…sweep (degrees from its start), a circle 0…360, a
 // polyline 0…segments.
 function _dwKCuts(S, e, self){
   const base = S.C.base, vis = _dwKVisible(S.V), T = dwCadTess(e, base), bb = T.bb;
   if(!bb) return [];
-  const pad = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 1e-6 + 1e-9;
+  const fz = _dwKFuzz(bb), pad = Math.max(bb[2] - bb[0], bb[3] - bb[1]) * 1e-6 + 1e-9 + fz;
   const ids = _dwKIdsNear(S.V, bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad);
-  const segs = [];
+  const segs = [], cir = [];
   for(const id of ids){
     if(id === self) continue;
     const o = S.C.byId.get(id);
     if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
     const ob = dwCadTess(o, base).bb;
     if(!ob || ob[2] < bb[0] - pad || ob[0] > bb[2] + pad || ob[3] < bb[1] - pad || ob[1] > bb[3] + pad) continue;
-    _dwKSegs(o, base, segs);
+    _dwKSegs(o, base, segs, cir);
   }
   // a polyline also stops at itself where it crosses itself
   if(e.t === "P"){
@@ -181,21 +214,21 @@ function _dwKCuts(S, e, self){
     for(let i = 0; i < ns; i++){ const s = _dwKPSeg(e, i); if(!s.b) segs.push(s.x0, s.y0, s.x1, s.y1, i); }
   }
   const out = [];
-  const inU = u => u >= -1e-9 && u <= 1 + 1e-9;
+  const inU = (u, k) => { const m = _dwKTol(fz, segs[k], segs[k + 1], segs[k + 2], segs[k + 3]); return u >= -m && u <= 1 + m; };
   if(e.t === "L"){
-    const p = e.p;
+    const p = e.p, me = _dwKTol(fz, p[0], p[1], p[2], p[3]);
     for(let k = 0; k + 3 < segs.length; k += 4){
       const r = _dwKSegX(p[0], p[1], p[2], p[3], segs[k], segs[k + 1], segs[k + 2], segs[k + 3]);
-      if(r && inU(r[1]) && r[0] > _DWK_EPS && r[0] < 1 - _DWK_EPS) out.push(r[0]);
+      if(r && inU(r[1], k) && r[0] > me && r[0] < 1 - me) out.push(Math.max(0, Math.min(1, _dwKOnLine(p[0], p[1], p[2], p[3], r[0], cir[k >> 2]))));
     }
   } else if(e.t === "C" || e.t === "A"){
-    const sw = e.t === "A" ? _dwKNorm(e.a1 - e.a0) || 360 : 360;
+    const sw = e.t === "A" ? _dwKNorm(e.a1 - e.a0) || 360 : 360, me = Math.max(1e-7, Math.min(1, fz / e.r * 60));
     for(let k = 0; k + 3 < segs.length; k += 4){
       for(const u of _dwKCircSeg(e.x, e.y, e.r, segs[k], segs[k + 1], segs[k + 2], segs[k + 3])){
-        if(!inU(u)) continue;
-        const x = segs[k] + (segs[k + 2] - segs[k]) * u, y = segs[k + 1] + (segs[k + 3] - segs[k + 1]) * u;
+        if(!inU(u, k)) continue;
+        const [x, y] = _dwKOnCirc(e.x, e.y, e.r, [segs[k] + (segs[k + 2] - segs[k]) * u, segs[k + 1] + (segs[k + 3] - segs[k + 1]) * u], cir[k >> 2]);
         const a = e.t === "A" ? _dwKNorm(_dwKDeg(x - e.x, y - e.y) - e.a0) : _dwKDeg(x - e.x, y - e.y);
-        if(e.t === "C" || (a > 1e-7 && a < sw - 1e-7)) out.push(a);
+        if(e.t === "C" || (a > me && a < sw - me)) out.push(a);
       }
     }
   } else if(e.t === "P"){
@@ -208,30 +241,34 @@ function _dwKCuts(S, e, self){
     for(k = ownStart; k + 4 < segs.length + 1 && k < segs.length; k += 5) own.push(segs.slice(k, k + 5));
     for(let i = 0; i < ns; i++){
       const s = _dwKPSeg(e, i);
-      const test = (cx, cy, dx, dy) => {
+      const me = _dwKTol(fz, s.x0, s.y0, s.x1, s.y1);
+      const test = (cx, cy, dx, dy, cc) => {
+        const mc = _dwKTol(fz, cx, cy, dx, dy);
         if(!s.b){
           const r = _dwKSegX(s.x0, s.y0, s.x1, s.y1, cx, cy, dx, dy);
-          if(r && r[1] >= -1e-9 && r[1] <= 1 + 1e-9 && r[0] > -1e-9 && r[0] < 1 + 1e-9) out.push(i + Math.min(1, Math.max(0, r[0])));
+          if(r && r[1] >= -mc && r[1] <= 1 + mc && r[0] > -me && r[0] < 1 + me) out.push(i + Math.min(1, Math.max(0, _dwKOnLine(s.x0, s.y0, s.x1, s.y1, r[0], cc))));
         } else {
           for(const u of _dwKCircSeg(s.cx, s.cy, s.r, cx, cy, dx, dy)){
-            if(u < -1e-9 || u > 1 + 1e-9) continue;
-            const x = cx + (dx - cx) * u, y = cy + (dy - cy) * u;
+            if(u < -mc || u > 1 + mc) continue;
+            const [x, y] = _dwKOnCirc(s.cx, s.cy, s.r, [cx + (dx - cx) * u, cy + (dy - cy) * u], cc);
             let a = Math.atan2(y - s.cy, x - s.cx) - s.a0;
             if(s.th > 0){ while(a < 0) a += 2 * Math.PI; } else { while(a > 0) a -= 2 * Math.PI; }
             const f = a / s.th;
-            if(f > -1e-9 && f < 1 + 1e-9) out.push(i + Math.min(1, Math.max(0, f)));
+            if(f > -me && f < 1 + me) out.push(i + Math.min(1, Math.max(0, f)));
           }
         }
       };
-      for(let q = 0; q + 3 < others.length; q += 4) test(others[q], others[q + 1], others[q + 2], others[q + 3]);
+      for(let q = 0; q + 3 < others.length; q += 4) test(others[q], others[q + 1], others[q + 2], others[q + 3], cir[q >> 2]);
       for(const o of own){ if(Math.abs(o[4] - i) <= 1 || (e.z && Math.abs(o[4] - i) === ns - 1)) continue; test(o[0], o[1], o[2], o[3]); }
     }
     // a vertex is not a cut by itself; the ends of an open polyline are not cuts
-    for(let q = out.length - 1; q >= 0; q--) if(!e.z && (out[q] < 1e-7 || out[q] > ns - 1e-7)) out.splice(q, 1);
+    const m0 = _dwKTol(fz, e.v[0], e.v[1], e.v[2], e.v[3]), m1 = _dwKTol(fz, ...e.v.slice(-4));
+    for(let q = out.length - 1; q >= 0; q--) if(!e.z && (out[q] < Math.max(1e-7, m0) || out[q] > ns - Math.max(1e-7, m1))) out.splice(q, 1);
   }
   out.sort((a, b) => a - b);
   const uniq = [];
-  out.forEach(t => { if(!uniq.length || t - uniq[uniq.length - 1] > 1e-7) uniq.push(t); });
+  const gap = e.t === "P" ? 1e-7 : e.t === "L" ? _dwKTol(fz, ...e.p) : Math.max(1e-7, Math.min(1, fz / e.r * 60));
+  out.forEach(t => { if(!uniq.length || t - uniq[uniq.length - 1] > gap) uniq.push(t); });
   return uniq;
 }
 
@@ -276,20 +313,22 @@ function dwCadSnapP(w, px, from){
       for(const g of T.P){ for(let i = 0; i + 1 < g.p.length && m < 3000; i += 2, m++) add(g.p[i], g.p[i + 1], "End"); }
     }
     // the pieces close to the pointer: for crossings, perpendiculars and nearest
-    const sg = [];
-    _dwKSegs(e, base, sg);
+    const sg = [], cc = [];
+    _dwKSegs(e, base, sg, cc);
     for(let k = 0; k + 3 < sg.length; k += 4){
       const d = _dwSegDist(w[0], w[1], sg[k], sg[k + 1], sg[k + 2], sg[k + 3]);
-      if(d <= tol && near.length < 800) near.push([sg[k], sg[k + 1], sg[k + 2], sg[k + 3], d, id]);
+      if(d <= tol && near.length < 800) near.push([sg[k], sg[k + 1], sg[k + 2], sg[k + 3], d, id, cc[k >> 2]]);
     }
   }
   for(let i = 0; i < near.length; i++) for(let j = i + 1; j < near.length; j++){
     const a = near[i], b = near[j];
     const r = _dwKSegX(a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]);
     if(!r || r[0] < -1e-9 || r[0] > 1 + 1e-9 || r[1] < -1e-9 || r[1] > 1 + 1e-9) continue;
-    const x = a[0] + (a[2] - a[0]) * r[0], y = a[1] + (a[3] - a[1]) * r[0];
+    let x = a[0] + (a[2] - a[0]) * r[0], y = a[1] + (a[3] - a[1]) * r[0];
     // two chords of one curve meet at their shared point: that is not a crossing
     if(a[5] === b[5] && ((Math.hypot(x - a[0], y - a[1]) < 1e-9 || Math.hypot(x - a[2], y - a[3]) < 1e-9))) continue;
+    if(a[6] && b[6]) [x, y] = _dwKOnCirc(a[6][0], a[6][1], a[6][2], [x, y], b[6]);      // v347: on the curves, not on their chords
+    else if(a[6] || b[6]){ const s = a[6] ? b : a, t = a[6] ? r[1] : r[0], u = _dwKOnLine(s[0], s[1], s[2], s[3], t, a[6] || b[6]); x = s[0] + (s[2] - s[0]) * u; y = s[1] + (s[3] - s[1]) * u; }
     add(x, y, "Int");
   }
   if(cands.length){
@@ -301,8 +340,15 @@ function dwCadSnapP(w, px, from){
     const c = strong || c0;
     return {p:[c[0], c[1]], k:c[2]};
   }
+  // v347: square to, or nearest on, a curve: on its circle
+  const onC = (c, q) => { const dx = q[0] - c[0], dy = q[1] - c[1], L = Math.hypot(dx, dy); return L > 1e-12 ? [c[0] + dx / L * c[2], c[1] + dy / L * c[2]] : q; };
   if(from && near.length){
     for(const s of near){
+      if(s[6]){
+        const c = s[6], p1 = onC(c, from), p = [p1, [2 * c[0] - p1[0], 2 * c[1] - p1[1]]].find(q => Math.hypot(q[0] - w[0], q[1] - w[1]) <= tol && _dwSegDist(q[0], q[1], s[0], s[1], s[2], s[3]) <= c[2] * 0.003);
+        if(p) return {p, k:"Per"};
+        continue;
+      }
       const dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy; if(!L2) continue;
       const t = ((from[0] - s[0]) * dx + (from[1] - s[1]) * dy) / L2;
       if(t < 0 || t > 1) continue;
@@ -314,7 +360,7 @@ function dwCadSnapP(w, px, from){
     near.sort((a, b) => a[4] - b[4]);
     const s = near[0], dx = s[2] - s[0], dy = s[3] - s[1], L2 = dx * dx + dy * dy;
     const t = L2 ? Math.max(0, Math.min(1, ((w[0] - s[0]) * dx + (w[1] - s[1]) * dy) / L2)) : 0;
-    return {p:[s[0] + dx * t, s[1] + dy * t], k:"Nea"};
+    return {p:s[6] ? onC(s[6], [s[0] + dx * t, s[1] + dy * t]) : [s[0] + dx * t, s[1] + dy * t], k:"Nea"};
   }
   return null;
 }
@@ -326,7 +372,7 @@ function _dwKOrtho(base, p){
 // The point a tap means in a tool: snapped, then held square if Ortho is on.
 function _dwKPoint(w, from, lock){
   const E = _dwE;
-  const s = dwCadSnapP(w, 14, from) || (typeof dwASnap === "function" ? (() => { try{ const r = dwASnap(w, {px:14}); return r ? {p:r.p, k:r.k ? "End" : ""} : null; }catch(e){ return null; } })() : null);
+  const s = dwCadSnapP(w, 14, from) || (typeof dwASnap === "function" ? (() => { try{ const r = dwASnap(w, {px:14, bg:false}); return r ? {p:r.p, k:r.k ? "End" : ""} : null; }catch(e){ return null; } })() : null);
   if(s && s.k && s.k !== "Nea") return {p:s.p, k:s.k};
   // v319: the Line tool follows the drawing's angle lock (0°/90° by default)
   if(from && lock && typeof dwAngStep === "function" && dwAngStep() > 0) return {p:dwAngSnap(from, w), k:""};
@@ -570,15 +616,20 @@ function _dwKExtend(id, w){
     const far = Math.hypot(ext.maxX - ext.minX, ext.maxY - ext.minY) * 2 + L;
     const fx = bx + dx / L * far, fy = by + dy / L * far;
     const ids = _dwKIdsNear(S.V, Math.min(bx, fx), Math.min(by, fy), Math.max(bx, fx), Math.max(by, fy));
+    const fz = _dwKFuzz([ax, ay, bx, by]), min = Math.max(1e-7 * L, fz);      // v347
     let best = Infinity;
     for(const oid of ids){
       if(oid === id) continue;
       const o = S.C.byId.get(oid);
       if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
-      const sg = _dwKSegs(o, base, []);
+      const cc = [], sg = _dwKSegs(o, base, [], cc);
       for(let k = 0; k + 3 < sg.length; k += 4){
         const r = _dwKSegX(bx, by, fx, fy, sg[k], sg[k + 1], sg[k + 2], sg[k + 3]);
-        if(r && r[1] >= -1e-9 && r[1] <= 1 + 1e-9 && r[0] * far > 1e-7 * L && r[0] < best) best = r[0];
+        if(!r || !(r[0] * far > min)) continue;
+        const mc = _dwKTol(fz, sg[k], sg[k + 1], sg[k + 2], sg[k + 3]);
+        if(r[1] < -mc || r[1] > 1 + mc) continue;
+        const t = _dwKOnLine(bx, by, fx, fy, r[0], cc[k >> 2]);      // v347
+        if(t * far > min && t < best) best = t;
       }
     }
     if(!isFinite(best)) return toast("Nothing in that direction to extend to");
@@ -595,11 +646,12 @@ function _dwKExtend(id, w){
       if(oid === id) continue;
       const o = S.C.byId.get(oid);
       if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
-      const sg = _dwKSegs(o, base, []);
+      const cc = [], sg = _dwKSegs(o, base, [], cc);
       for(let k = 0; k + 3 < sg.length; k += 4){
         for(const u of _dwKCircSeg(e.x, e.y, e.r, sg[k], sg[k + 1], sg[k + 2], sg[k + 3])){
           if(u < -1e-9 || u > 1 + 1e-9) continue;
-          const a = _dwKDeg(sg[k] + (sg[k + 2] - sg[k]) * u - e.x, sg[k + 1] + (sg[k + 3] - sg[k + 1]) * u - e.y);
+          const q = _dwKOnCirc(e.x, e.y, e.r, [sg[k] + (sg[k + 2] - sg[k]) * u, sg[k + 1] + (sg[k + 3] - sg[k + 1]) * u], cc[k >> 2]);
+          const a = _dwKDeg(q[0] - e.x, q[1] - e.y);
           const gap = atEnd ? _dwKNorm(a - e.a1) : _dwKNorm(e.a0 - a);
           if(gap > 1e-7 && gap < 360 - sw - 1e-7 && gap < best) best = gap;
         }
@@ -657,7 +709,7 @@ function _dwKOffsetP(e, d){
       const r = s.r - (s.th > 0 ? d : -d);
       if(r <= 1e-9) return null;
       const a1 = s.a0 + s.th;
-      segs.push({x0:s.cx + r * Math.cos(s.a0), y0:s.cy + r * Math.sin(s.a0), x1:s.cx + r * Math.cos(a1), y1:s.cy + r * Math.sin(a1), b:s.b});
+      segs.push({x0:s.cx + r * Math.cos(s.a0), y0:s.cy + r * Math.sin(s.a0), x1:s.cx + r * Math.cos(a1), y1:s.cy + r * Math.sin(a1), b:s.b, c:[s.cx, s.cy], r, th:s.th});
     }
   }
   const joint = (A, B) => {
@@ -665,17 +717,39 @@ function _dwKOffsetP(e, d){
       const r = _dwKSegX(A.x0, A.y0, A.x1, A.y1, B.x0, B.y0, B.x1, B.y1);
       if(r) return [A.x0 + (A.x1 - A.x0) * r[0], A.y0 + (A.y1 - A.y0) * r[0]];
     }
-    return [(A.x1 + B.x0) / 2, (A.y1 + B.y0) / 2];
+    const M = [(A.x1 + B.x0) / 2, (A.y1 + B.y0) / 2];
+    if((!A.b && !B.b) || Math.hypot(A.x1 - B.x0, A.y1 - B.y0) <= Math.abs(d) * 1e-6) return M;
+    // v347: an arc that meets the next piece at an angle: where the two offset pieces
+    // cross. The point half way was used, and the arc drawn through it lay nearer than
+    // the distance typed (a D shape offset by 1 m: 0 m at the top of its arc)
+    const X = A.b && B.b ? _dwKCircCirc(A.c, A.r, B.c, B.r) : A.b ? _dwKLineCirc([B.x0, B.y0], [B.x1, B.y1], A.c, A.r) : _dwKLineCirc([A.x0, A.y0], [A.x1, A.y1], B.c, B.r);
+    X.sort((p, q) => Math.hypot(p[0] - M[0], p[1] - M[1]) - Math.hypot(q[0] - M[0], q[1] - M[1]));
+    if(X[0]) return X[0];
+    // they do not reach each other: too far on the inner side of the corner; on the
+    // outer side a short straight piece closes the gap
+    const dir = (S, end) => { if(!S.b) return [S.x1 - S.x0, S.y1 - S.y0]; const x = (end ? S.x1 : S.x0) - S.c[0], y = (end ? S.y1 : S.y0) - S.c[1]; return S.th > 0 ? [-y, x] : [y, -x]; }, p = dir(A, 1), q = dir(B, 0);
+    return (p[0] * q[1] - p[1] * q[0]) * d > 0 ? null : [A.x1, A.y1, B.x0, B.y0];
   };
-  const v = [], b = [];
+  const v = [], b = [], J = [];
   for(let i = 0; i < n; i++){
     let p;
     if(e.z) p = joint(segs[(i - 1 + ns) % ns], segs[i]);
     else if(i === 0) p = [segs[0].x0, segs[0].y0];
     else if(i === n - 1) p = [segs[ns - 1].x1, segs[ns - 1].y1];
     else p = joint(segs[i - 1], segs[i]);
+    if(!p) return null;
+    J.push(p);
+  }
+  for(let i = 0; i < n; i++){
+    if(J[i].length > 2){ v.push(J[i][0], J[i][1]); b.push(0); }
+    const p = J[i].slice(-2), g = segs[i];
     v.push(p[0], p[1]);
-    b.push(i < ns ? segs[i].b : 0);
+    if(i >= ns || !g.b){ b.push(0); continue; }
+    // v347: each arc keeps its own centre between its new ends
+    const q = J[(i + 1) % n], a0 = Math.atan2(p[1] - g.c[1], p[0] - g.c[0]), a1 = Math.atan2(q[1] - g.c[1], q[0] - g.c[0]);
+    let th = a1 - a0; if(g.th > 0){ while(th <= 0) th += 2 * Math.PI; } else { while(th >= 0) th -= 2 * Math.PI; }
+    if(Math.abs(th) - Math.abs(g.th) > Math.PI) return null;           // nothing is left of the arc
+    b.push(Math.abs(th - g.th) > 1e-9 ? Math.tan(th / 4) : g.b);
   }
   return {v, b:b.some(x => x) ? b : null};
 }
@@ -685,8 +759,24 @@ function _dwKMirrorEnt(e, a, b){
   const P = (x, y) => { const dx = x - a[0], dy = y - a[1]; return [a[0] + c2 * dx + s2 * dy, a[1] + s2 * dx - c2 * dy]; };
   const pts = v => { for(let i = 0; i + 1 < v.length; i += 2){ const q = P(v[i], v[i + 1]); v[i] = q[0]; v[i + 1] = q[1]; } };
   const n = _dwKClone(e);
-  // texts stay readable, as AutoCAD does by default (MIRRTEXT 0): only where they stand moves
-  const txt = o => { const q = P(o.x, o.y); o.x = q[0]; o.y = q[1]; if(o.ax != null){ const q2 = P(o.ax, o.ay); o.ax = q2[0]; o.ay = q2[1]; } };
+  // texts stay readable, as AutoCAD does by default (MIRRTEXT 0)
+  // v347: in the mirrored place: the reading line is mirrored too, and what stood to the
+  // right of its point stands to the left (or above, below). They kept their angle and
+  // justification, so a room's name ran out of the mirrored room, and a name along a
+  // slanted wall crossed it. Returns true: left and right changed over; false: top and bottom.
+  const turn = o => { const r1 = _dwKNorm(deg - (o.r || 0)), back = r1 > 90.5 && r1 <= 270.5; o.r = _dwKNorm(back ? r1 - 180 : r1); if(o.r > 359.999999) o.r = 0; return back; };
+  const txt = o => {
+    const q = P(o.x, o.y); o.x = q[0]; o.y = q[1]; if(o.ax != null){ const q2 = P(o.ax, o.ay); o.ax = q2[0]; o.ay = q2[1]; }
+    let al = o.al | 0, va = o.va | 0;
+    const back = turn(o);
+    if((al === 3 || al === 5) && o.ax != null){ if(back) [o.x, o.y, o.ax, o.ay] = [o.ax, o.ay, o.x, o.y]; return; }      // set between two points
+    const A = (al || va) && o.ax != null ? [o.ax, o.ay] : [o.x, o.y];
+    if(back) al = al === 0 ? 2 : al === 2 ? 0 : al; else if(al !== 4) va = va === 3 ? 0 : va === 2 ? 2 : 3;
+    delete o.al; delete o.va; delete o.ax; delete o.ay;
+    if(al) o.al = al; if(va) o.va = va;
+    o.x = A[0]; o.y = A[1]; if(al || va){ o.ax = A[0]; o.ay = A[1]; }
+  };
+  const mtxt = o => { const q = P(o.x, o.y), at = o.at || 1, c = (at - 1) % 3, w = Math.floor((at - 1) / 3); o.x = q[0]; o.y = q[1]; o.at = turn(o) ? w * 3 + (2 - c) + 1 : (2 - w) * 3 + c + 1; };
   switch(n.t){
     case "L": pts(n.p); break;
     case "P": pts(n.v); if(n.b) n.b = n.b.map(x => -x); break;
@@ -697,7 +787,8 @@ function _dwKMirrorEnt(e, a, b){
     case "R": pts(n.v); break;
     case "D": pts(n.p); break;
     case "O": { const q = P(n.x, n.y); n.x = q[0]; n.y = q[1]; break; }
-    case "T": case "AD": case "M": txt(n); break;
+    case "T": case "AD": txt(n); break;
+    case "M": mtxt(n); break;
     case "I": {
       const q = P(n.x, n.y); n.x = q[0]; n.y = q[1];
       n.r = _dwKNorm(deg - (n.r || 0)); n.sy = -(n.sy == null ? 1 : n.sy); if(n.rs) n.rs = -n.rs;   // v342: an array's rows are mirrored too
@@ -761,7 +852,7 @@ window.dwCadArrayGo = function(){
       const res = dwCadApply(E.cs, _dwCMT(j * A.dc, i * A.dr), true); n += res.ids.length; kept = res.kept;
     }
     _dwKCommit();
-    E.kt = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp();
+    E.kt = null; E.mode = "cselect"; dwEdTools(); dwEdPanel(); dwEdRenderTmp();
     if(kept) _dwCKeptHint(kept); else dwEdHint(`<span>${n} copies made</span>`, 2500);
     return;
   }
@@ -781,7 +872,7 @@ function _dwKArrayPolar(){
   let m = 0, kept = 0;
   for(let i = 1; i < A.n; i++){ const r = dwCadApply(E.cs, _dwCMR(c[0], c[1], step * i), true); m += r.ids.length; kept = r.kept; }
   _dwKCommit();
-  E.kt = null; E.mode = "cselect"; dwEdTools(); dwEdRenderTmp();
+  E.kt = null; E.mode = "cselect"; dwEdTools(); dwEdPanel(); dwEdRenderTmp();
   if(kept) _dwCKeptHint(kept); else dwEdHint(`<span>${m} copies made</span>`, 2500);
 }
 // Fillet: two lines meet at their corner, or round it with an arc.
@@ -1049,11 +1140,12 @@ function _dwKExtendPArc(S, e, id, atEnd){
     if(oid === id) continue;
     const o = S.C.byId.get(oid);
     if(!o || !vis(o.l) || o.t === "T" || o.t === "M" || o.t === "AD" || o.t === "X" || o.t === "DM" || o.t === "H") continue;
-    const sg = _dwKSegs(o, base, []);
+    const cc = [], sg = _dwKSegs(o, base, [], cc);
     for(let k = 0; k + 3 < sg.length; k += 4){
       for(const u of _dwKCircSeg(s.cx, s.cy, s.r, sg[k], sg[k + 1], sg[k + 2], sg[k + 3])){
         if(u < -1e-9 || u > 1 + 1e-9) continue;
-        const a = Math.atan2(sg[k + 1] + (sg[k + 3] - sg[k + 1]) * u - s.cy, sg[k] + (sg[k + 2] - sg[k]) * u - s.cx);
+        const q = _dwKOnCirc(s.cx, s.cy, s.r, [sg[k] + (sg[k + 2] - sg[k]) * u, sg[k + 1] + (sg[k + 3] - sg[k + 1]) * u], cc[k >> 2]);
+        const a = Math.atan2(q[1] - s.cy, q[0] - s.cx);
         // how far past the free end, going on in the arc's own direction (backwards at the start)
         let g = (a - aEnd) * (atEnd ? dir : -dir);
         g = ((g % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);

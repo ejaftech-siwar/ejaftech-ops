@@ -36,9 +36,12 @@ async function pushNotification(toUid, type, title, body, refId){
 function updateNotifBell(){
   const b=document.getElementById("notifBellBadge");
   if(!b) return;
-  const n=unreadNotifCount();
+  // v347: notices and alerts, as the shell counts them. With the notices alone, 15 became
+  // 1, or the badge went away, each time a notice came or was read.
+  const n=typeof bellCount==="function"?bellCount():unreadNotifCount();
   if(n>0){ b.style.display="flex"; b.textContent=n>99?"99+":String(n); }
   else{ b.style.display="none"; }
+  const bell=document.getElementById("notifBell"); if(bell) bell.classList.toggle("ring", n>0);
 }
 
 // ── Notifications panel (bell click) ──
@@ -50,16 +53,16 @@ window.openNotifPanel=function(){
   ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:9990;display:flex;align-items:flex-start;justify-content:center;padding:60px 12px 12px";
   ov.onclick=(e)=>{ if(e.target===ov) closeNotifPanel(); };
   const items = list.length ? list.map(n=>`
-    <div onclick="openNotif('${n.id}')" style="padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;background:${n.read?'#fff':'#EEF4FF'}">
+    <div onclick="openNotif('${n.id}')" style="padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer;background:${n.read?'#fff':'var(--tEEF4FF,#EEF4FF)'}">
       <div style="display:flex;justify-content:space-between;gap:8px">
-        <strong style="font-size:12px;color:#03308B">${n.read?'':'🔵 '}${escapeHtml(n.title||'')}</strong>
+        <strong style="font-size:12px;color:var(--t03308B,#03308B)">${n.read?'':'🔵 '}${escapeHtml(n.title||'')}</strong>
         <span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span style="font-size:10px;color:#999">${escapeHtml(fmtLastSeen(n.createdAt)||'')}</span><button onclick="event.stopPropagation();deleteNotif('${n.id}')" title="Delete" style="background:#FFEBEE;color:#C62828;border:none;width:18px;height:18px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer;line-height:1">${ICN.x}</button></span>
       </div>
       <div style="font-size:11px;color:#444;margin-top:3px;line-height:1.5">${escapeHtml(n.body||'')}</div>
 
     </div>`).join("") : `<div style="padding:26px;text-align:center;color:#999;font-style:italic;font-size:12px">No notifications yet</div>`;
   ov.innerHTML=`<div style="background:var(--card);border-radius:12px;max-width:420px;width:100%;max-height:75vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.3)">
-    <div style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+    <div style="background:linear-gradient(135deg,var(--t03308B,#03308B),var(--t2E5FA3,#2E5FA3));color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
       <strong style="font-size:14px">🔔 Notifications & Alerts${unreadNotifCount()?` <span style="background:#C62828;padding:1px 8px;border-radius:12px;font-size:11px">${unreadNotifCount()}</span>`:''}</strong>
       <div style="display:flex;gap:6px">
         ${unreadNotifCount()?`<button onclick="markAllNotifsRead()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer">Mark all read</button>`:''}
@@ -168,7 +171,7 @@ function _empDirectory(){
       branch:((u.branch||(tag&&tag.branch))||"").trim(),
       dept:((u.userDept||(tag&&tag.dept))||"").trim(),
     };
-  }).filter(e=>e.name);
+  }).filter(e=>e.name && (typeof empOnRoll!=="function" || empOnRoll(e.name)));   // v347: not someone past their last working day
 }
 
 // ── Assign-task modal (cascading Branch → Department → Employee) ──
@@ -198,13 +201,13 @@ function _renderAssignModal(){
   ov.onclick=(e)=>{ if(e.target===ov) closeAssignModal(); };
   const inp="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;background:var(--card);box-sizing:border-box";
   ov.innerHTML=`<div style="background:var(--card);border-radius:12px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.3)">
-    <div style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-radius:12px 12px 0 0">
+    <div style="background:linear-gradient(135deg,var(--t03308B,#03308B),var(--t2E5FA3,#2E5FA3));color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-radius:12px 12px 0 0">
       <strong style="font-size:14px">👤 Assign Task</strong>
       <button onclick="closeAssignModal()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>
     </div>
     <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
       ${req
-        ? `<div style="background:#F0F4FF;border:1px solid #B8CCE0;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.5"><strong style="color:#03308B">🤝 ${escapeHtml(req.clientName||"")}</strong> — ${escapeHtml(req.title||"")}</div>`
+        ? `<div style="background:var(--tF0F4FF,#F0F4FF);border:1px solid var(--tB8CCE0,#B8CCE0);border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.5"><strong style="color:var(--t03308B,#03308B)">🤝 ${escapeHtml(req.clientName||"")}</strong> — ${escapeHtml(req.title||"")}</div>`
         : `<div><label style="font-size:11px;font-weight:700;color:#555">📌 Task Title *</label><input value="${escapeHtml(c.title||"")}" oninput="window._assignCtx.title=this.value" placeholder="e.g. Check Gate 3 camera" style="${inp}"></div>`}
       <div><label style="font-size:11px;font-weight:700;color:#555">🏢 Branch</label>
         <select onchange="_assignSet('branch',this.value)" style="${inp}">
@@ -223,7 +226,7 @@ function _renderAssignModal(){
         </select></div>
       <div><label style="font-size:11px;font-weight:700;color:#555">📝 Task Description *</label>
         <textarea oninput="window._assignCtx.desc=this.value" rows="3" placeholder="Describe what the employee should do..." style="${inp};resize:vertical">${escapeHtml(c.desc||"")}</textarea></div>
-      <button onclick="confirmAssignTask()" style="background:#03308B;color:#C9A84C;border:none;padding:11px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer">👤 Assign Task</button>
+      <button onclick="confirmAssignTask()" style="background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;padding:11px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer">👤 Assign Task</button>
     </div>
   </div>`;
 }
@@ -298,6 +301,14 @@ window.deleteTask=async function(id){
   const uid=state.profile&&state.profile.uid;
   if(!(isAdmin()||t.assignedByUid===uid)) return toast("Only the assigner or an admin can delete this task");
   if(!await uiConfirm(`Delete task "${t.title}"?`)) return;
+  // v347: the request was answered when an engineer took this task. The SLA read
+  // that from the task alone, so tidying away a finished one turned "SLA met"
+  // into "response late"; the request now keeps the time itself.
+  const rq = t.requestId && t.createdAt && taskStatusOf(t)!=="pending" ? (state.clientRequests||[]).find(x=>x.id===t.requestId) : null;
+  if(rq && !(rq.respondedAt && rq.respondedAt <= t.createdAt)){
+    try{ const {db,doc,updateDoc} = window.__fb; await _ackWrite(updateDoc(doc(db,"clientRequests",rq.id), {respondedAt:t.createdAt})); }
+    catch(e){ return toast("Delete failed: "+((e&&e.message)||e)); }
+  }
   if(!(await fbDelete("tasks", id))) return;
   const myName=(state.profile&&(state.profile.name||state.profile.employeeName))||"";
   if(t.assignedToUid && t.assignedToUid!==uid){
@@ -402,7 +413,10 @@ window.finishTask = (id)=>taskSetStatus(id,"done");
 window.reopenTask = (id)=>taskSetStatus(id,"in_progress");
 // Visits logged against a task, for the card: how much work it has had.
 function taskVisits(t){
-  return (state.daily||[]).filter(e=>e.taskId===t.id || (t.requestId && e.requestId===t.requestId && e.employee===t.assignedTo));
+  // v347: from the index of visits. Reading the whole log for every card took a
+  // third of a second at each redraw with some hundreds of tasks.
+  const own = _visitIdx("taskId")[t.id] || [];
+  return !t.requestId ? own : own.concat((_visitIdx("requestId")[t.requestId]||[]).filter(e=>e.employee===t.assignedTo && e.taskId!==t.id));
 }
 function taskAssignBlockHTML(r){
   const t=(state.tasks||[]).find(x=>x.requestId===r.id);
@@ -411,7 +425,7 @@ function taskAssignBlockHTML(r){
       <span>👤 Assigned to <strong>${escapeHtml(t.assignedTo||"")}</strong> · by ${escapeHtml(t.assignedBy||"")}</span><span style="display:flex;gap:5px;align-items:center">${taskStatusChip(t)}${(isAdmin()||t.assignedByUid===(state.profile&&state.profile.uid))?`<button onclick="deleteTask('${t.id}')" title="Delete task" style="background:#FFEBEE;color:#C62828;border:none;width:22px;height:22px;border-radius:12px;font-weight:700;cursor:pointer;font-size:11px">${ICN.del}</button>`:""}</span></div>`;
   }
   if(canAssignTasks()){
-    return `<div style="margin-top:8px"><button onclick="openAssignTask('${r.id}')" style="background:#03308B;color:#C9A84C;border:none;padding:7px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer">👤 Assign Task</button></div>`;
+    return `<div style="margin-top:8px"><button onclick="openAssignTask('${r.id}')" style="background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;padding:7px 14px;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer">👤 Assign Task</button></div>`;
   }
   return "";
 }
@@ -471,18 +485,18 @@ function _taskCard(t, mineView){
   const _life = [
     (_st==="confirmed" && taskCanMove(t,"in_progress")) ? _b("startTask","\u25B6 Start","#E65100","#fff") : "",
     ((_st==="in_progress" || (_st==="confirmed" && _boss && !mineView)) && taskCanMove(t,"done")) ? _b("finishTask","\u{1F3C1} Done","#1565C0","#fff") : "",
-    (_st==="done" && taskCanMove(t,"in_progress")) ? _b("reopenTask","\u21A9 Reopen","var(--card)","#1565C0","1px solid #90CAF9") : "",
+    (_st==="done" && taskCanMove(t,"in_progress")) ? _b("reopenTask","\u21A9 Reopen","var(--card)","#1565C0","1px solid var(--t90CAF9,#90CAF9)") : "",
     (_st!=="done" && (mineView || isHR()) && typeof dailyStartFrom==="function") ? `<button onclick="dailyStartFrom({taskId:'${t.id}'})" title="Open the Daily Log with this task linked" style="background:#FFF8E1;color:#7F6000;border:1px solid #C9A84C;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">\u{1F527} Log visit</button>` : "",
   ].join("");
   return `<div class="card" style="border-left:4px solid ${_fl.bar};padding:12px 14px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
-      <strong style="font-size:13px;color:#03308B">${escapeHtml(t.title||"")}</strong>
+      <strong style="font-size:13px;color:var(--t03308B,#03308B)">${escapeHtml(t.title||"")}</strong>
       ${taskStatusChip(t)}
     </div>
     ${t.clientName
       ? `<div style="font-size:11px;color:#6A1B9A;font-weight:700;margin-top:3px">🤝 ${escapeHtml(t.clientName)}${t.source==="request"?" · from client request":""}</div>`
       : (t.source==="manual" ? `<div style="font-size:10px;color:#888;margin-top:3px">✍️ Manual task</div>` : "")}
-    <div style="font-size:12px;color:#333;margin-top:6px;line-height:1.6;background:#F8FAFF;border:1px solid #E3ECF7;border-radius:8px;padding:8px 10px">${escapeHtml(t.description||"")}</div>
+    <div style="font-size:12px;color:#333;margin-top:6px;line-height:1.6;background:var(--tF8FAFF,#F8FAFF);border:1px solid var(--tE3ECF7,#E3ECF7);border-radius:8px;padding:8px 10px">${escapeHtml(t.description||"")}</div>
     ${_taskDwChip(t)}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;flex-wrap:wrap;gap:6px">
       <span style="font-size:10px;color:#666">${mineView
@@ -507,13 +521,13 @@ function renderMyTasks(){
   const runMine=mine.filter(t=>taskStatusOf(t)==="in_progress").length;
   const pendBy=byMe.filter(t=>t.status==="pending").length;
   const mv=canAsg?(window._myTasksView||"inbox"):"inbox";
-  let h=`<div class="card" style="background:linear-gradient(135deg,#03308B,#2E5FA3);color:#fff;padding:14px 16px">
+  let h=`<div class="card" style="background:linear-gradient(135deg,var(--t03308B,#03308B),var(--t2E5FA3,#2E5FA3));color:#fff;padding:14px 16px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <div><strong style="font-size:14px">📋 My Tasks</strong>
         <div style="font-size:11px;opacity:0.85;margin-top:2px">${mv==="assigned"
           ? `${byMe.length} assigned by you${pendBy?` · ${pendBy} awaiting confirmation`:""}`
           : `${mine.length} task(s)${pend?` · ${pend} awaiting your confirmation`:""}${runMine?` · ${runMine} in progress`:""}`}</div></div>
-      ${canAsg?`<button onclick="openAssignTask('')" style="background:#C9A84C;color:#03308B;border:none;padding:9px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">➕ New Task</button>`:""}
+      ${canAsg?`<button onclick="openAssignTask('')" style="background:var(--acc,#C9A84C);color:var(--acc-on,#03308B);border:none;padding:9px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">➕ New Task</button>`:""}
     </div></div>`;
   if(canAsg) h += _pills('_myTasksView',[{id:"inbox",ic:"📥",lb:`Inbox${pend?` (${pend})`:""}`},{id:"assigned",ic:"📤",lb:`Assigned by Me${pendBy?` (${pendBy})`:""}`}]);
   if(mv==="inbox"){
@@ -547,7 +561,7 @@ function renderRequests(){
     if(perms.projectDetails){
       const proj = (state.projects||[]).find(p=>p.name===requestForm.project);
       const pCodes = proj ? (proj.codes||[]) : [];   // projects store an ARRAY of codes
-      const areas = proj ? (proj.areas||[]) : [];
+      const areas = proj ? (proj.areas||[]).filter(a=>a.active!==false) : [];   // v347: an area switched off was still offered
       const areaObj = areas.find(a=>a.name===requestForm.area);
       const sites = areaObj ? (areaObj.sites||[]).filter(s=>s.active!==false) : [];
       const devices = (state.devices||[]).filter(d=>
@@ -562,7 +576,7 @@ function renderRequests(){
                 <option value="">${pCodes.length>1?"— Select —":"— Optional —"}</option>
                 ${pCodes.map(code=>`<option value="${escapeHtml(code)}" ${code===requestForm.projectCode?"selected":""}>${escapeHtml(code)}</option>`).join("")}
               </select>`
-            : `<input value="" disabled placeholder="No codes for this project" style="background:#F5F7FA;color:#999">`}
+            : `<input value="" disabled placeholder="No codes for this project" style="background:var(--tF5F7FA,#F5F7FA);color:#999">`}
         </div>
         <div class="field"><label>🗺️ Area</label>
           <select onchange="window.requestForm.area=this.value;window.requestForm.site='';window.requestForm.deviceSerial='';render()">
@@ -581,7 +595,7 @@ function renderRequests(){
           </select></div>`;
     }
 
-    return `<div class="card" style="border-left:4px solid #C9A84C">
+    return `<div class="card" style="border-left:4px solid var(--acc,#C9A84C)">
       <div class="card-title">📨 Request New Task</div>
       <div class="form-grid">
         <div class="field full"><label>Task Title <span class="req">*</span></label>
@@ -604,9 +618,9 @@ function renderRequests(){
         ${myReqs.map(r=>`<div style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(r.status)};border-radius:8px;padding:12px">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
             <div style="flex:1;min-width:180px">
-              <div style="font-weight:700;font-size:14px;color:#1A202C">${escapeHtml(r.title)}</div>
+              <div style="font-weight:700;font-size:14px;color:var(--t1A202C,#1A202C)">${escapeHtml(r.title)}</div>
               <div style="font-size:11px;color:var(--muted);margin-top:2px">${escapeHtml(r.project||"")} · ${fmtDate(tsDay(r.createdAt))}</div>
-              ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:#03308B;margin-top:3px">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
+              ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:var(--t03308B,#03308B);margin-top:3px">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
               <div style="font-size:12px;color:#555;margin-top:6px;line-height:1.5">${escapeHtml(r.description||"")}</div>
               ${reqVisitLine(r, false)}
             </div>
@@ -620,17 +634,17 @@ function renderRequests(){
   // ADMIN/HR/SUPPORT VIEW: manage all requests
   if(!canSeeReports()) return `<div class="card"><div class="empty">Access denied</div></div>`;
   const reqs = (state.clientRequests||[]).sort((a,b)=>(b.createdAt||"").localeCompare(a.createdAt||""));
-  const newCount = reqs.filter(r=>r.status==="new"||r.status===reqInitialStatus()).length;
+  const newCount = reqs.filter(reqIsNew).length;
 
   const _sla=getSLA();
-  return `${renderDeviceSuggestionsAdmin()}${isAdmin()?`<div class="card" style="border-left:4px solid #C9A84C">
+  return `${renderDeviceSuggestionsAdmin()}${isAdmin()?`<div class="card" style="border-left:4px solid var(--acc,#C9A84C)">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
       <span style="font-size:14px;font-weight:700;color:var(--text)">⏱ Service-Level Targets (SLA)</span>
       <span style="font-size:10px;color:var(--muted)">— your time promise to clients</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:8px">
       <div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px">
-        <div style="font-weight:700;font-size:12px;color:#1565C0">🫱 First Response</div>
+        <div style="font-weight:700;font-size:12px;color:var(--s1565C0,#1565C0)">🫱 First Response</div>
         <div style="font-size:10px;color:var(--muted);margin:3px 0 8px;line-height:1.45">Max time to REACT to a new request: its status leaves "New", or an engineer is assigned to it. Answers the client's "did they even see it?"</div>
         <div style="display:flex;align-items:center;gap:8px">
           <input type="number" min="1" value="${_sla.responseHrs}" style="width:76px;padding:7px 9px;border:1.5px solid var(--line);border-radius:8px;font-weight:700;font-size:14px" onchange="saveSLA('responseHrs',this.value)">
@@ -666,11 +680,11 @@ function renderRequests(){
         return `<div id="rq_${escapeHtml(r.id)}" style="border:1px solid var(--line);border-left:4px solid ${reqStatusColor(r.status)};border-radius:12px;padding:14px">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
             <div style="flex:1;min-width:200px">
-              <div style="font-weight:700;font-size:14px;color:#1A202C">${escapeHtml(r.title)}</div>
+              <div style="font-weight:700;font-size:14px;color:var(--t1A202C,#1A202C)">${escapeHtml(r.title)}</div>
               <div style="font-size:11px;color:var(--muted);margin-top:3px">
                 🏢 ${escapeHtml(client?.name||"Unknown client")} · 📁 ${escapeHtml(r.project||"—")} · ${fmtDate(tsDay(r.createdAt))}
               </div>
-              ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:#03308B;margin-top:3px;font-weight:600">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
+              ${(r.projectCode||r.area||r.site||r.deviceSerial)?`<div style="font-size:11px;color:var(--t03308B,#03308B);margin-top:3px;font-weight:600">${[r.projectCode&&`🔌 ${escapeHtml(r.projectCode)}`,r.area&&`🗺️ ${escapeHtml(r.area)}`,r.site&&`📍 ${escapeHtml(r.site)}`,r.deviceSerial&&`📟 ${escapeHtml(r.deviceSerial)}`].filter(Boolean).join(" · ")}</div>`:""}
               ${r.deviceSerial&&typeof dwDeviceChip==="function"?dwDeviceChip(r.deviceSerial):""}
               <div style="font-size:13px;color:#444;margin-top:8px;line-height:1.6">${escapeHtml(r.description||"")}</div>
               ${taskAssignBlockHTML(r)}
@@ -682,7 +696,7 @@ function renderRequests(){
                 ${(()=>{const opts=getReqStatusList();const has=opts.some(o=>o.value===r.status);const all=has?opts:[{value:r.status,label:prettyStatus(r.status)},...opts];return all.map(o=>`<option value="${escapeHtml(o.value)}" ${r.status===o.value?"selected":""}>${escapeHtml(o.label)}</option>`).join("");})()}
               </select>`:""}
               ${isAdmin()?`<button class="btn btn-sm btn-danger" onclick="delRequest('${r.id}')">${ICN.del}</button>`:""}
-              ${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700" onclick='openWaShare(${escapeHtml(JSON.stringify({employee:r.clientName,project:r.project,date:tsDay(r.createdAt),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#03308B;color:white;border:none;font-weight:700" onclick='openEmailShare(${escapeHtml(JSON.stringify({employee:r.clientName,project:r.project,date:tsDay(r.createdAt),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📧</button>`:""}
+              ${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700" onclick='openWaShare(${escapeHtml(JSON.stringify({client:r.clientName,site:[r.area,r.site].filter(Boolean).join(" › "),project:r.project,date:tsDay(r.createdAt),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:white;border:none;font-weight:700" onclick='openEmailShare(${escapeHtml(JSON.stringify({client:r.clientName,site:[r.area,r.site].filter(Boolean).join(" › "),project:r.project,date:tsDay(r.createdAt),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📧</button>`:""}
             </div>
           </div>
         </div>`;
@@ -693,15 +707,16 @@ function renderRequests(){
 
 // The work done on a request (v277): visits logged against it, and when an
 // engineer first arrived. A client sees the arrival only; staff see the work.
-let _reqVisMemo = null;
-function _reqVisitIdx(){
-  const src = state.daily || [];
-  if(_reqVisMemo && _reqVisMemo.src === src) return _reqVisMemo.idx;
+let _reqVisMemo = {};
+function _visitIdx(key){                      // v347: by request or by task
+  const src = state.daily || [], m = _reqVisMemo[key];
+  if(m && m.src === src && m.n === src.length) return m.idx;
   const idx = Object.create(null);
-  src.forEach(e => { if(e && e.requestId) (idx[e.requestId] = idx[e.requestId] || []).push(e); });
-  _reqVisMemo = {src, idx};
+  src.forEach(e => { if(e && e[key]) (idx[e[key]] = idx[e[key]] || []).push(e); });
+  _reqVisMemo[key] = {src, n:src.length, idx};
   return idx;
 }
+function _reqVisitIdx(){ return _visitIdx("requestId"); }
 function reqVisitLine(r, staff){
   if(!r) return "";
   const arr = r.arrivedAt ? new Date(r.arrivedAt) : null;
@@ -831,8 +846,7 @@ async function updateRequestStatus(id, status){
   if(!r) return;
   const patch={...r, id, status, statusUpdatedAt:new Date().toISOString(), statusUpdatedBy:state.profile.uid};
   // SLA milestones (stamped once)
-  const _init=(typeof reqInitialStatus==="function")?reqInitialStatus():"new";
-  if(!r.respondedAt && (r.status||_init)===_init && status!==_init) patch.respondedAt=new Date().toISOString();
+  if(!r.respondedAt && reqIsNew(r) && !reqIsNew({status})) patch.respondedAt=new Date().toISOString();
   if(REQ_FINAL_RE.test(status||"") && !r.completedAt) patch.completedAt=new Date().toISOString();
   // v342: reopened: the next completion gets its own time, not the first one's
   if(!REQ_FINAL_RE.test(status||"") && r.completedAt) patch.completedAt="";
@@ -900,7 +914,7 @@ async function reqSyncFromVisits(reqId, first, last){
   const r = (state.clientRequests||[]).find(x=>x.id===reqId);
   if(!r) return null;
   const init = reqInitialStatus();
-  const cur = String(r.status || init);
+  const cur = reqIsNew(r) ? init : String(r.status);      // v347: "new" from before the company's own list is its first status
   if(REQ_FINAL_RE.test(cur)) return null;                // closed or void: left alone
   const created = Date.parse(r.createdAt || "");
   const now = Date.now();

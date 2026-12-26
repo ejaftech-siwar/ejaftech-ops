@@ -50,7 +50,7 @@ function renderWhatsApp(){
         <div style="display:flex;align-items:center;gap:10px;min-width:0">
           <span style="font-size:18px">${c.type==="group"?"👥":"📱"}</span>
           <div style="min-width:0">
-            <div style="font-weight:700;font-size:13px;color:#1B3A6B">${escapeHtml(c.name)}</div>
+            <div style="font-weight:700;font-size:13px;color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(c.name)}</div>
             <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.type==="group"?"Group link":escapeHtml(c.value)}</div>
           </div>
         </div>
@@ -64,7 +64,7 @@ function renderWhatsApp(){
 `;
   if(wv==="options")  h += `
 
-  <div class="card" style="border-left:4px solid #03308B">
+  <div class="card" style="border-left:4px solid var(--t03308B,#03308B)">
     <div class="card-title">⚙️ Message Content — Fields to Include</div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Choose which details appear in the WhatsApp message.</p>
     <div style="display:flex;flex-direction:column;gap:6px">
@@ -113,6 +113,12 @@ function renderWhatsApp(){
   return h;
 }
 
+// The number as WhatsApp takes it: digits only, with the country code.
+// v347: also "+964 0770\u2026" (the 0 stayed in), and for numbers saved before v342.
+function waPhone(v){ return _digitsAscii(v).replace(/[^0-9]/g,"").replace(/^00/,"").replace(/^(?:964)?0?(7\d{9})$/,"964$1"); }
+// v347: WhatsApp's own "Share link" text holds the address inside a sentence, and
+// a link pasted without https:// opened a page of Girêk that does not exist.
+function waGroupLink(v){ const m = /chat\.whatsapp\.com\/[\w\-\/?=&%]+/i.exec(String(v||"")); return m ? "https://" + m[0] : ""; }
 async function saveWaContact(){
   if(!isAdmin()) return toast("Admin only");
   const name=(waContactForm.name||"").trim();
@@ -122,11 +128,12 @@ async function saveWaContact(){
   if(waContactForm.type==="number"){
     // v342: Arabic digits count, and a local number (0750\u2026) gets the country code:
     // WhatsApp opens "this number is not valid" without it.
-    const clean = _digitsAscii(value).replace(/[^0-9]/g,"").replace(/^00/,"").replace(/^0?(7\d{9})$/,"964$1");
+    const clean = waPhone(_digitsAscii(value).replace(/[^0-9]/g,"").replace(/^00/,"").replace(/^0?(7\d{9})$/,"964$1"));
     if(clean.length < 8) return toast("Invalid phone number");
     waContactForm.value = clean;
   } else {
-    if(!value.includes("chat.whatsapp.com")) return toast("Invalid group invite link");
+    if(!waGroupLink(value)) return toast("Invalid group invite link");
+    waContactForm.value = waGroupLink(value);
   }
   if(!(await fbSave("waContacts",{
     id: waContactEditId||undefined,
@@ -189,11 +196,11 @@ function buildWaMessage(record){
   const lines = [s.messageHeader || "🔔 New Task — EJAF Operations", ""];
   const fieldMap = {
     entryNo:        ()=> record.entryNo ? `#️⃣ Entry: ${formatEntryNo(record.entryNo)}` : "",
-    employee:       ()=> record.employee ? `👤 Employee: ${record.employee}` : "",
+    employee:       ()=> record.employee ? `👤 Employee: ${record.employee}` : record.client ? `🤝 Client: ${record.client}` : "",   // v347: a request named the client as "Employee"
     date:           ()=> record.date ? `📅 Date: ${fmtDate(record.date)}` : "",
     project:        ()=> record.project ? `📁 Project: ${record.project}` : "",
     dept:           ()=> record.dept ? `🏢 Dept: ${record.dept}` : "",
-    location:       ()=> record.location ? `📍 Location: ${record.location}` : "",
+    location:       ()=> record.location ? `📍 Location: ${record.location}` : (record.client && record.site) ? `📍 Site: ${record.site}` : "",
     duration:       ()=> (record.duration||record.hours) ? `⏱️ Duration: ${fmtHM(record.duration||record.hours)}` : "",
     resolutionText: ()=> record.resolutionText ? `📝 ${record.resolutionText}` : (record.description ? `📝 ${record.description}` : ""),
     notes:          ()=> record.notes ? `🗒️ Notes: ${record.notes}` : "",
@@ -218,21 +225,21 @@ function openWaShare(record){
   if(existing) existing.remove();
 
   const html = `
-    <div id="waShareDialog" style="position:fixed;inset:0;background:rgba(10,22,46,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)this.remove()">
+    <div id="waShareDialog" style="position:fixed;inset:0;background:rgba(var(--r0A162E,10,22,46),0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)this.remove()">
       <div style="background:var(--card);border-radius:16px;max-width:400px;width:100%;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.3);max-height:85vh;display:flex;flex-direction:column">
         <div style="background:#25D366;padding:16px 20px;color:white;display:flex;align-items:center;gap:10px">
           <span style="font-size:22px">📲</span>
           <div><div style="font-size:16px;font-weight:700">Share to WhatsApp</div><div style="font-size:11px;opacity:0.9">Choose a contact or group</div></div>
         </div>
         <div style="padding:14px 18px;overflow-y:auto">
-          <div style="background:#F0F4FA;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;color:#475569;white-space:pre-wrap;max-height:120px;overflow-y:auto;border:1px solid #E2E8F0">${escapeHtml(msg)}</div>
+          <div style="background:var(--tF0F4FA,#F0F4FA);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;color:var(--t475569,#475569);white-space:pre-wrap;max-height:120px;overflow-y:auto;border:1px solid var(--tE2E8F0,#E2E8F0)">${escapeHtml(msg)}</div>
           ${contacts.length===0
             ? `<div style="text-align:center;padding:20px;color:#999;font-size:13px">No contacts saved yet.<br>Add some in the WhatsApp tab.</div>`
             : `<div style="display:flex;flex-direction:column;gap:7px">
                 ${contacts.map(c=>`<button onclick="sendToWa('${c.id}')" style="display:flex;align-items:center;gap:10px;padding:11px 13px;background:#F7FAF8;border:1px solid #D7E8DD;border-radius:8px;cursor:pointer;text-align:left;width:100%">
                   <span style="font-size:18px">${c.type==="group"?"👥":"📱"}</span>
                   <div style="flex:1;min-width:0">
-                    <div style="font-weight:700;font-size:13px;color:#1B3A6B">${escapeHtml(c.name)}</div>
+                    <div style="font-weight:700;font-size:13px;color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(c.name)}</div>
                     <div style="font-size:10px;color:#888">${c.type==="group"?"Group — copy & paste":"Number — opens ready to send"}</div>
                   </div>
                   <span style="color:#25D366;font-weight:700;font-size:18px">→</span>
@@ -240,7 +247,7 @@ function openWaShare(record){
               </div>`}
         </div>
         <div style="padding:10px 18px;border-top:1px solid #eee">
-          <button onclick="document.getElementById('waShareDialog').remove()" style="width:100%;padding:10px;background:none;border:none;color:#94A3B8;font-size:13px;cursor:pointer">Close</button>
+          <button onclick="document.getElementById('waShareDialog').remove()" style="width:100%;padding:10px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">Close</button>
         </div>
       </div>
     </div>`;
@@ -261,7 +268,7 @@ window.sendToWa = async function(contactId){
   const msg = window.__waMsg || "";
   if(c.type==="number"){
     // Personal number — opens chat with message ready
-    const url = `https://wa.me/${c.value}?text=${encodeURIComponent(msg)}`;
+    const url = `https://wa.me/${waPhone(c.value)}?text=${encodeURIComponent(msg)}`;
     window.open(url, "_blank");
   } else {
     // Group — copy message to clipboard, then open the group link
@@ -271,7 +278,7 @@ window.sendToWa = async function(contactId){
     }catch(e){
       toast("Copy failed — message shown below, copy manually");
     }
-    setTimeout(()=>{ window.open(c.value, "_blank"); }, 600);
+    setTimeout(()=>{ window.open(waGroupLink(c.value)||c.value, "_blank"); }, 600);
   }
   document.getElementById("waShareDialog")?.remove();
 };
@@ -381,12 +388,12 @@ function renderScheduledReportsCard(){
   const depts = deptNames();
 
   return `
-  <div class="card" style="border-left:4px solid #1565C0">
+  <div class="card" style="border-left:4px solid var(--s1565C0,#1565C0)">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px">
       <div style="display:flex;align-items:center;gap:10px">
         <span style="font-size:22px">📅</span>
         <div>
-          <div style="font-size:14px;font-weight:700;color:#1B3A6B">Automatic Scheduled Reports</div>
+          <div style="font-size:14px;font-weight:700;color:var(--t1B3A6B,#1B3A6B)">Automatic Scheduled Reports</div>
           <div style="font-size:11px;color:${s.enabled?'#2E7D32':'#999'};font-weight:600">${s.enabled?'● Automatic sending ON — needs a program on a server; without one, use Send Summary Now':'○ Automatic sending OFF — manual button only'}</div>
         </div>
       </div>
@@ -395,7 +402,7 @@ function renderScheduledReportsCard(){
       </div>
     </div>
 
-    <div style="padding:10px 12px;background:#E3F2FD;border-radius:8px;font-size:11px;color:#0D47A1;line-height:1.7;margin-bottom:12px">
+    <div style="padding:10px 12px;background:var(--tE3F2FD,#E3F2FD);border-radius:8px;font-size:11px;color:var(--s0D47A1,#0D47A1);line-height:1.7;margin-bottom:12px">
       ℹ️ <strong>How it works:</strong> Create one or more <strong>recipient groups</strong> below. Each group can target a specific branch and/or department and choose its own reports — so each manager receives only what concerns them. On the chosen day each month, the server generates each group's filtered reports as PDF and emails them automatically.
     </div>
 
@@ -405,15 +412,15 @@ function renderScheduledReportsCard(){
       const p = computeSchedPeriod();   // current computed period for preview
       return `
       <div style="margin-bottom:12px">
-        <label style="font-size:12px;font-weight:700;color:#1B3A6B;display:block;margin-bottom:6px">Reporting Period</label>
+        <label style="font-size:12px;font-weight:700;color:var(--t1B3A6B,#1B3A6B);display:block;margin-bottom:6px">Reporting Period</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
           <label style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;padding:9px 12px;background:${isAuto?'#E8F5E9':'#F7F7F7'};border:2px solid ${isAuto?'#66BB6A':'#ddd'};border-radius:8px">
             <input type="radio" name="periodType" ${isAuto?'checked':''} onchange="setSchedField('periodType','auto')" style="width:16px;height:16px;cursor:pointer">
             <div><div style="font-weight:700;color:${isAuto?'#2E7D32':'#666'}">🔄 Automatic (monthly cycle)</div><div style="font-size:10px;color:#777;margin-top:1px">25th of prev month → 24th of current</div></div>
           </label>
-          <label style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;padding:9px 12px;background:${!isAuto?'#E3F2FD':'#F7F7F7'};border:2px solid ${!isAuto?'#42A5F5':'#ddd'};border-radius:8px">
+          <label style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;padding:9px 12px;background:${!isAuto?'var(--tE3F2FD,#E3F2FD)':'#F7F7F7'};border:2px solid ${!isAuto?'var(--s42A5F5,#42A5F5)':'#ddd'};border-radius:8px">
             <input type="radio" name="periodType" ${!isAuto?'checked':''} onchange="setSchedField('periodType','manual')" style="width:16px;height:16px;cursor:pointer">
-            <div><div style="font-weight:700;color:${!isAuto?'#1565C0':'#666'}">📅 Manual (fixed dates)</div><div style="font-size:10px;color:#777;margin-top:1px">You set From / To yourself</div></div>
+            <div><div style="font-weight:700;color:${!isAuto?'var(--s1565C0,#1565C0)':'#666'}">📅 Manual (fixed dates)</div><div style="font-size:10px;color:#777;margin-top:1px">You set From / To yourself</div></div>
           </label>
         </div>
         ${isAuto
@@ -446,29 +453,29 @@ function renderScheduledReportsCard(){
 
     <!-- Recipient Groups -->
     <div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between">
-      <div style="font-size:13px;font-weight:700;color:#1B3A6B">📬 Recipient Groups (${(s.groups||[]).length})</div>
+      <div style="font-size:13px;font-weight:700;color:var(--t1B3A6B,#1B3A6B)">📬 Recipient Groups (${(s.groups||[]).length})</div>
       <button class="btn btn-sm" style="background:#2E7D32;color:white;border:none;font-weight:700" onclick="addSchedGroup()">+ Add Group</button>
     </div>
 
     ${(s.groups||[]).map((g,gi)=>`
-      <div style="border:1px solid #B3D4FF;border-radius:12px;padding:14px;margin-top:10px;background:#F7FAFF">
+      <div style="border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:12px;padding:14px;margin-top:10px;background:var(--tF7FAFF,#F7FAFF)">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
-          <input value="${escapeHtml(g.name||'')}" onchange="setSchedGroupField(${gi},'name',this.value)" placeholder="Group name (e.g. Erbil Branch Manager)" style="flex:1;font-weight:700;color:#03308B;padding:7px 10px;border:1px solid #B3D4FF;border-radius:8px;font-size:13px">
+          <input value="${escapeHtml(g.name||'')}" onchange="setSchedGroupField(${gi},'name',this.value)" placeholder="Group name (e.g. Erbil Branch Manager)" style="flex:1;font-weight:700;color:var(--t03308B,#03308B);padding:7px 10px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:13px">
           <button class="btn btn-sm btn-danger" onclick="delSchedGroup(${gi})" title="Remove group">${ICN.del}</button>
         </div>
 
         <!-- Filters for this group -->
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
           <div>
-            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">🏙️ Branch filter</label>
-            <select onchange="setSchedGroupField(${gi},'branch',this.value)" style="width:100%;padding:7px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px;background:var(--card)">
+            <label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">🏙️ Branch filter</label>
+            <select onchange="setSchedGroupField(${gi},'branch',this.value)" style="width:100%;padding:7px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px;background:var(--card)">
               <option value="">All Branches</option>
               ${branches.map(b=>`<option value="${escapeHtml(b)}" ${b===(g.branch||'')?'selected':''}>${escapeHtml(b)}</option>`).join('')}
             </select>
           </div>
           <div>
-            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">🗂️ Department filter</label>
-            <select onchange="setSchedGroupField(${gi},'dept',this.value)" style="width:100%;padding:7px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px;background:var(--card)">
+            <label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">🗂️ Department filter</label>
+            <select onchange="setSchedGroupField(${gi},'dept',this.value)" style="width:100%;padding:7px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px;background:var(--card)">
               <option value="">All Departments</option>
               ${depts.map(d=>`<option value="${escapeHtml(d)}" ${d===(g.dept||'')?'selected':''}>${escapeHtml(d)}</option>`).join('')}
             </select>
@@ -476,35 +483,35 @@ function renderScheduledReportsCard(){
         </div>
 
         <!-- Reports for this group -->
-        <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:5px">Reports for this group:</label>
+        <label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:5px">Reports for this group:</label>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
           ${REPORT_OPTS.map(([id,lbl])=>{
             const on = (g.reports||[]).includes(id);
-            return `<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:11px;padding:5px 9px;background:${on?'#E3F2FD':'#fff'};border:1px solid ${on?'#90CAF9':'#ddd'};border-radius:12px">
+            return `<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:11px;padding:5px 9px;background:${on?'var(--tE3F2FD,#E3F2FD)':'#fff'};border:1px solid ${on?'var(--t90CAF9,#90CAF9)':'#ddd'};border-radius:12px">
               <input type="checkbox" ${on?"checked":""} onchange="toggleSchedGroupReport(${gi},'${id}')" style="width:14px;height:14px;cursor:pointer">
-              <span style="font-weight:600;color:${on?'#1565C0':'#777'}">${lbl}</span>
+              <span style="font-weight:600;color:${on?'var(--s1565C0,#1565C0)':'#777'}">${lbl}</span>
             </label>`;
           }).join("")}
         </div>
 
         <!-- Subject + message for this group -->
         <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px">
-          <input value="${escapeHtml(g.subject||'')}" onchange="setSchedGroupField(${gi},'subject',this.value)" placeholder="Email subject" style="padding:7px 10px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px">
-          <textarea onchange="setSchedGroupField(${gi},'message',this.value)" rows="2" placeholder="Message for this group..." style="padding:7px 10px;border:1px solid #B3D4FF;border-radius:8px;font-family:inherit;font-size:12px;resize:vertical">${escapeHtml(g.message||'')}</textarea>
+          <input value="${escapeHtml(g.subject||'')}" onchange="setSchedGroupField(${gi},'subject',this.value)" placeholder="Email subject" style="padding:7px 10px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px">
+          <textarea onchange="setSchedGroupField(${gi},'message',this.value)" rows="2" placeholder="Message for this group..." style="padding:7px 10px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-family:inherit;font-size:12px;resize:vertical">${escapeHtml(g.message||'')}</textarea>
         </div>
 
         <!-- Recipients for this group -->
-        <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:5px">Recipients (${(g.recipients||[]).length}):</label>
+        <label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:5px">Recipients (${(g.recipients||[]).length}):</label>
         <div style="display:flex;gap:6px;margin-bottom:6px">
-          <input id="schedGroupEmail_${gi}" type="email" placeholder="director@ejaftech.iq" style="flex:1;padding:7px 10px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px">
-          <button class="btn btn-sm" style="background:#1565C0;color:white;border:none;font-weight:700" onclick="addSchedGroupRecipient(${gi})">Add</button>
+          <input id="schedGroupEmail_${gi}" type="email" placeholder="director@ejaftech.iq" style="flex:1;padding:7px 10px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px">
+          <button class="btn btn-sm" style="background:var(--s1565C0,#1565C0);color:white;border:none;font-weight:700" onclick="addSchedGroupRecipient(${gi})">Add</button>
         </div>
         ${(g.recipients||[]).length===0
           ? `<div style="padding:7px 10px;background:#FFF3E0;border-radius:8px;font-size:11px;color:#E65100">No recipients yet — add at least one.</div>`
           : `<div style="display:flex;flex-wrap:wrap;gap:5px">
-              ${(g.recipients||[]).map((em,ri)=>`<span style="display:inline-flex;align-items:center;gap:5px;background:#E3F2FD;border:1px solid #90CAF9;color:#0D47A1;padding:4px 8px 4px 10px;border-radius:12px;font-size:11px;font-weight:600">
+              ${(g.recipients||[]).map((em,ri)=>`<span style="display:inline-flex;align-items:center;gap:5px;background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9);color:var(--s0D47A1,#0D47A1);padding:4px 8px 4px 10px;border-radius:12px;font-size:11px;font-weight:600">
                 ✉️ ${escapeHtml(em)}
-                <button onclick="removeSchedGroupRecipient(${gi},${ri})" style="background:#BBDEFB;border:none;color:#0D47A1;width:16px;height:16px;border-radius:50%;cursor:pointer;font-weight:700;font-size:10px">×</button>
+                <button onclick="removeSchedGroupRecipient(${gi},${ri})" style="background:var(--tBBDEFB,#BBDEFB);border:none;color:var(--s0D47A1,#0D47A1);width:16px;height:16px;border-radius:50%;cursor:pointer;font-weight:700;font-size:10px">×</button>
               </span>`).join("")}
             </div>`}
       </div>
@@ -513,7 +520,7 @@ function renderScheduledReportsCard(){
     ${isAdmin()?renderSchedManagersBlock():''}
 
     <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn" style="background:#1565C0;color:white;border:none;font-weight:700" onclick="sendScheduledReportsNow()">📨 Send Summary Now</button>
+      <button class="btn" style="background:var(--s1565C0,#1565C0);color:white;border:none;font-weight:700" onclick="sendScheduledReportsNow()">📨 Send Summary Now</button>
       ${s.lastSent?`<span style="font-size:11px;color:var(--muted);align-self:center">Last sent: ${escapeHtml(s.lastSent)}</span>`:''}
     </div>
   </div>`;
@@ -769,7 +776,7 @@ function renderEmailTab(){
   const configured = s.serviceId && s.templateId && s.publicKey;
 
   const ev = window._emailView || "setup";
-  const _ep=(id,ic,lb)=>`<button onclick="window._emailView='${id}';window.__navFade=true;render()" style="flex:1;padding:10px 4px;border:none;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;background:${ev===id?'#03308B':'#E8EEF7'};color:${ev===id?'#C9A84C':'#1B3A6B'}">${ic} ${lb}</button>`;
+  const _ep=(id,ic,lb)=>`<button onclick="window._emailView='${id}';window.__navFade=true;render()" style="flex:1;padding:10px 4px;border:none;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;background:${ev===id?'var(--t03308B,#03308B)':'var(--tE8EEF7,#E8EEF7)'};color:${ev===id?'var(--acc,#C9A84C)':'var(--t1B3A6B,#1B3A6B)'}">${ic} ${lb}</button>`;
   let h = `<div style="display:flex;gap:6px;margin-bottom:14px">${_ep("setup","🔑","Setup")}${_ep("recipients","👥","Recipients")}${_ep("options","🧩","Options")}${_ep("scheduled","⏰","Scheduled")}</div>`;
   if(ev==="setup")      h += `
   <!-- MASTER SWITCH -->
@@ -778,7 +785,7 @@ function renderEmailTab(){
       <div style="display:flex;align-items:center;gap:12px">
         <span style="font-size:28px">${s.enabled?'📧':'📭'}</span>
         <div>
-          <div style="font-size:16px;font-weight:700;color:#1B3A6B">Email Notifications</div>
+          <div style="font-size:16px;font-weight:700;color:var(--t1B3A6B,#1B3A6B)">Email Notifications</div>
           <div style="font-size:12px;color:${s.enabled?'#2E7D32':'#999'};font-weight:600">${s.enabled?'● Service ACTIVE':'○ Service OFF (saving budget)'}</div>
         </div>
       </div>
@@ -795,7 +802,7 @@ function renderEmailTab(){
   </div>
 
   <!-- EMAILJS KEYS -->
-  <div class="card" style="border-left:4px solid #03308B">
+  <div class="card" style="border-left:4px solid var(--t03308B,#03308B)">
     <div class="card-title">🔑 EmailJS Configuration ${configured?'<span style="color:#2E7D32;font-size:11px">✓ Configured</span>':'<span style="color:#C53030;font-size:11px">⚠ Not configured</span>'}</div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:12px">Get these from your free <strong>emailjs.com</strong> account (Dashboard → Account / Email Services / Email Templates).</p>
     <div class="field" style="margin-bottom:8px"><label>Service ID</label>
@@ -804,14 +811,14 @@ function renderEmailTab(){
       <input value="${escapeHtml(s.templateId||"")}" onchange="setEmailKey('templateId',this.value)" placeholder="template_xxxxxxx"></div>
     <div class="field" style="margin-bottom:8px"><label>Public Key</label>
       <input value="${escapeHtml(s.publicKey||"")}" onchange="setEmailKey('publicKey',this.value)" placeholder="xxxxxxxxxxxxxxxx"></div>
-    <div style="padding:10px 12px;background:#E8F0FE;border-radius:8px;font-size:11px;color:#1B3A6B;line-height:1.7;margin-top:8px">
+    <div style="padding:10px 12px;background:var(--tE8F0FE,#E8F0FE);border-radius:8px;font-size:11px;color:var(--t1B3A6B,#1B3A6B);line-height:1.7;margin-top:8px">
       📌 <strong>Your EmailJS template must include these variables:</strong><br>
       <code style="background:var(--card);padding:1px 5px;border-radius:4px">{{subject}}</code>
       <code style="background:var(--card);padding:1px 5px;border-radius:4px">{{message}}</code>
       <code style="background:var(--card);padding:1px 5px;border-radius:4px">{{to_email}}</code><br>
       Set the template's "To Email" field to <code style="background:var(--card);padding:1px 5px;border-radius:4px">{{to_email}}</code>
     </div>
-    ${configured?`<button class="btn btn-sm" style="background:#03308B;color:#C9A84C;margin-top:10px" onclick="sendTestEmail()">📨 Send Test Email</button>`:''}
+    ${configured?`<button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);margin-top:10px" onclick="sendTestEmail()">📨 Send Test Email</button>`:''}
   </div>`;
   if(ev==="recipients") h += `
 
@@ -838,7 +845,7 @@ function renderEmailTab(){
         <div style="display:flex;align-items:center;gap:10px;min-width:0">
           <span style="font-size:18px">✉️</span>
           <div style="min-width:0">
-            <div style="font-weight:700;font-size:13px;color:#1B3A6B">${escapeHtml(c.name)}</div>
+            <div style="font-weight:700;font-size:13px;color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(c.name)}</div>
             <div style="font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c.email)}</div>
           </div>
         </div>
@@ -856,7 +863,7 @@ function renderEmailTab(){
       <div style="display:flex;align-items:center;gap:10px">
         <span style="font-size:22px">${s.autoSend?'⚡':'✋'}</span>
         <div>
-          <div style="font-size:14px;font-weight:700;color:#1B3A6B">Automatic Sending</div>
+          <div style="font-size:14px;font-weight:700;color:var(--t1B3A6B,#1B3A6B)">Automatic Sending</div>
           <div style="font-size:11px;color:${s.autoSend?'#2E7D32':'#999'};font-weight:600">${s.autoSend?'● Sends instantly on each new task':'○ Manual only (📧 button)'}</div>
         </div>
       </div>
@@ -883,7 +890,7 @@ function renderEmailTab(){
       <span style="font-size:14px">🏢</span>
       <span style="font-weight:600;color:${s.includeClients?'#00838F':'#666'}">All Clients</span>
     </label>
-    <div style="margin-top:10px;padding:8px 11px;background:#F0F4FA;border-radius:8px;font-size:11px;color:#475569">
+    <div style="margin-top:10px;padding:8px 11px;background:var(--tF0F4FA,#F0F4FA);border-radius:8px;font-size:11px;color:var(--t475569,#475569)">
       📊 Current recipients: <strong>${resolveEmailRecipients().length}</strong> total (manual + selected sources)
     </div>
   </div>
@@ -927,15 +934,15 @@ function renderEmailTab(){
   </div>
 
   <!-- WHO CAN SEE -->
-  <div class="card" style="border-left:4px solid #0277BD">
+  <div class="card" style="border-left:4px solid var(--s0277BD,#0277BD)">
     <div class="card-title">👁️ Who Can Send Emails</div>
     <p style="font-size:12px;color:var(--muted);margin-bottom:10px">Admin always can. Select other roles (only works while service is ON).</p>
     <div style="display:flex;flex-direction:column;gap:6px">
       ${[["hr","📋 HR / Manager"],["support","🛠 Support"],["it","💻 IT"],["employee","👤 Employee"]].map(([role,lbl])=>{
         const on = (s.allowedRoles||["admin"]).includes(role);
-        return `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;padding:7px 10px;background:${on?'#E1F5FE':'#F7F7F7'};border-radius:8px">
+        return `<label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;padding:7px 10px;background:${on?'var(--tE1F5FE,#E1F5FE)':'#F7F7F7'};border-radius:8px">
           <input type="checkbox" ${on?"checked":""} onchange="toggleEmailRole('${role}')" style="width:16px;height:16px;cursor:pointer">
-          <span style="font-weight:600;color:${on?'#0277BD':'#666'}">${lbl}</span>
+          <span style="font-weight:600;color:${on?'var(--s0277BD,#0277BD)':'#666'}">${lbl}</span>
         </label>`;
       }).join("")}
     </div>
@@ -1055,12 +1062,12 @@ function buildEmailBody(record){
   const lines = [];
   const map = {
     entryNo:        ()=> record.entryNo ? `Entry #: ${formatEntryNo(record.entryNo)}` : "",
-    employee:       ()=> record.employee ? `Employee: ${record.employee}` : "",
+    employee:       ()=> record.employee ? `Employee: ${record.employee}` : record.client ? `Client: ${record.client}` : "",   // v347
     date:           ()=> record.date ? `Date: ${fmtDate(record.date)}` : "",
     time:           ()=> (record.start&&record.end) ? `Time: ${record.start}–${record.end}` : "",
     project:        ()=> record.project ? `Project: ${record.project}` : "",
     dept:           ()=> record.dept ? `Department: ${record.dept}` : "",
-    location:       ()=> record.location ? `Location: ${record.location}` : "",
+    location:       ()=> record.location ? `Location: ${record.location}` : (record.client && record.site) ? `Site: ${record.site}` : "",
     duration:       ()=> (record.duration||record.hours) ? `Duration: ${fmtHM(record.duration||record.hours)}` : "",
     resolutionText: ()=> record.resolutionText ? `Description: ${record.resolutionText}` : (record.description?`Description: ${record.description}`:""),
     notes:          ()=> record.notes ? `Notes: ${record.notes}` : "",
@@ -1082,12 +1089,12 @@ function buildEmailBodyAuto(record){
   }
   const map = {
     entryNo:        ()=> record.entryNo ? `Entry #: ${formatEntryNo(record.entryNo)}` : "",
-    employee:       ()=> record.employee ? `Employee: ${record.employee}` : "",
+    employee:       ()=> record.employee ? `Employee: ${record.employee}` : record.client ? `Client: ${record.client}` : "",   // v347
     date:           ()=> record.date ? `Date: ${fmtDate(record.date)}` : "",
     time:           ()=> (record.start&&record.end) ? `Time: ${record.start}–${record.end}` : "",
     project:        ()=> record.project ? `Project: ${record.project}` : "",
     dept:           ()=> record.dept ? `Department: ${record.dept}` : "",
-    location:       ()=> record.location ? `Location: ${record.location}` : "",
+    location:       ()=> record.location ? `Location: ${record.location}` : (record.client && record.site) ? `Site: ${record.site}` : "",
     duration:       ()=> (record.duration||record.hours) ? `Duration: ${fmtHM(record.duration||record.hours)}` : "",
     resolutionText: ()=> record.resolutionText ? `Description: ${record.resolutionText}` : (record.description?`Description: ${record.description}`:""),
     notes:          ()=> record.notes ? `Notes: ${record.notes}` : "",
@@ -1128,27 +1135,27 @@ function openEmailShare(record){
   if(existing) existing.remove();
 
   const html = `
-    <div id="emailShareDialog" style="position:fixed;inset:0;background:rgba(10,22,46,0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)this.remove()">
+    <div id="emailShareDialog" style="position:fixed;inset:0;background:rgba(var(--r0A162E,10,22,46),0.6);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px" onclick="if(event.target===this)this.remove()">
       <div style="background:var(--card);border-radius:16px;max-width:400px;width:100%;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.3);max-height:85vh;display:flex;flex-direction:column">
-        <div style="background:#03308B;padding:16px 20px;color:white;display:flex;align-items:center;gap:10px">
+        <div style="background:var(--t03308B,#03308B);padding:16px 20px;color:white;display:flex;align-items:center;gap:10px">
           <span style="font-size:22px">📧</span>
           <div><div style="font-size:16px;font-weight:700">Send Email Notification</div><div style="font-size:11px;opacity:0.9">Select recipients</div></div>
         </div>
         <div style="padding:14px 18px;overflow-y:auto">
-          <div style="background:#F0F4FA;border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;color:#475569;white-space:pre-wrap;max-height:120px;overflow-y:auto;border:1px solid #E2E8F0">${escapeHtml(body)}</div>
+          <div style="background:var(--tF0F4FA,#F0F4FA);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:11px;color:var(--t475569,#475569);white-space:pre-wrap;max-height:120px;overflow-y:auto;border:1px solid var(--tE2E8F0,#E2E8F0)">${escapeHtml(body)}</div>
           ${contacts.length===0
             ? `<div style="text-align:center;padding:20px;color:#999;font-size:13px">No recipients saved.<br>Add some in the Email tab.</div>`
             : `<div style="display:flex;flex-direction:column;gap:7px;margin-bottom:12px">
-                <button onclick="sendEmailToAll()" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:#03308B;color:#C9A84C;border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:14px">📨 Send to All (${resolveEmailRecipients().length})</button>
+                <button onclick="sendEmailToAll()" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;border-radius:8px;cursor:pointer;font-weight:700;font-size:14px">📨 Send to All (${resolveEmailRecipients().length})</button>
                 <div style="text-align:center;font-size:11px;color:#999">— or pick one —</div>
                 ${contacts.map(c=>`<button onclick="sendEmailToOne('${c.id}')" style="display:flex;align-items:center;gap:10px;padding:10px 13px;background:#F7FAF8;border:1px solid #D7E8DD;border-radius:8px;cursor:pointer;text-align:left;width:100%">
                   <span style="font-size:18px">✉️</span>
-                  <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px;color:#1B3A6B">${escapeHtml(c.name)}</div><div style="font-size:10px;color:#888;overflow:hidden;text-overflow:ellipsis">${escapeHtml(c.email)}</div></div>
+                  <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px;color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(c.name)}</div><div style="font-size:10px;color:#888;overflow:hidden;text-overflow:ellipsis">${escapeHtml(c.email)}</div></div>
                 </button>`).join("")}
               </div>`}
         </div>
         <div style="padding:10px 18px;border-top:1px solid #eee">
-          <button onclick="document.getElementById('emailShareDialog').remove()" style="width:100%;padding:10px;background:none;border:none;color:#94A3B8;font-size:13px;cursor:pointer">Close</button>
+          <button onclick="document.getElementById('emailShareDialog').remove()" style="width:100%;padding:10px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">Close</button>
         </div>
       </div>
     </div>`;
@@ -1182,10 +1189,10 @@ async function doSendEmail(recipients){
   }
   document.getElementById("emailShareDialog")?.remove();
 }
-window.sendEmailToAll = function(){ doSendEmail(resolveEmailRecipients()); };
+window.sendEmailToAll = function(){ return doSendEmail(resolveEmailRecipients()); };
 window.sendEmailToOne = function(id){
   const c=(state.emailContacts||[]).find(x=>x.id===id);
-  if(c) doSendEmail([c]);
+  if(c) return doSendEmail([c]);
 };
 
 // Silent automatic email for a new task — sends to ALL resolved recipients,
@@ -1218,3 +1225,7 @@ window.autoSendTaskEmail = autoSendTaskEmail;
 // v324: one save at a time (see oneSaveWrap in 01-core.js)
 oneSaveWrap(["saveWaContact"]);
 oneSaveWrap(["saveEmailContact"]);
+// v347: the window stays open while the mail service answers, and a second tap sent every message twice
+oneSaveWrap(["sendEmailToAll","sendEmailToOne"], "sendEmail");
+oneSaveWrap(["sendScheduledReportsNow"]);
+oneSaveWrap(["sendTestEmail"]);

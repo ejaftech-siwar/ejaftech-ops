@@ -532,7 +532,8 @@ function dw3MdItem(root, it, X, Y, mat){
         : st === "mh" && typeof dw3RtMh === "function" ? dw3RtMh(K, D, W, H, it)
         : st === "cyl" ? _dw3MdCyl(K, D, W, H) : st === "turn" ? _dw3MdTurn(K, D, W, H, S.o.v) : st === "bar" ? _dw3MdBar(K, D, W, H, S.o.boom)
         : S.wall || st === "db" && S.o.wall ? _dw3MdDb(K, D, W, H) : _dw3MdCab(K, D, W, H, {dark:S.M.dark, ups:st === "ups", sw:st === "ups" ? 0.6 : 0.8});
-      if(S.wall){ const c = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.6; z0 = Math.max(0.3, c - H / 2); }
+      // v347: a wall board with its own size typed stays on the wall: it stood on the floor
+      if(S.wall || (S.custom && S.o.wall && H <= 1.2 && D <= 0.4)){ const c = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.6; z0 = Math.max(0.3, c - H / 2); }
     } else {
       const sm = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? dw3MdSmall(it.k, DW_SYS[Kd.sys].c, mat) : null;
       if(sm){ g = sm; z0 = DW3_WALL[it.k]; }

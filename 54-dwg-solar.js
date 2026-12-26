@@ -57,8 +57,10 @@ const DW_PV_FDN = {
   clamp:{lb:"Clamps on the steel sheet ribs (no holes)", m:["flush"]},
   cpad: {lb:"Column footing 800 × 800 × 900 mm", m:["cp"], vol:0.8 * 0.8 * 0.9}
 };
-// Sun height at noon on the shortest day, for row spacing (Iraq ≈ 33° N).
-const DW_PV_LAT = 33;
+// Sun height at noon on the shortest day, for row spacing.
+// v347: Erbil is at 36.2° N. With 33° (the middle of Iraq) the rows stood too close for Erbil: "no shade at
+// noon on 21 Dec" was not so there, the front edge of every row but the first was shaded. Farther south it is on the safe side.
+const DW_PV_LAT = 36.2;
 
 // ── Symbols ────────────────────────────────────────────────────────────────
 Object.assign(DW_KINDS, {

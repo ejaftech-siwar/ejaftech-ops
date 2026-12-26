@@ -316,11 +316,17 @@ function qhMonEval(row, rec){
   const P = QH_MON_PARAMS[(rec && rec.f && rec.f.param) || ""], lim = Number(rec && rec.f && rec.f.limit), v = Number(row && row.val);
   if(!P || !isFinite(lim) || rec.f.limit === "" || row.val === "" || row.val == null || !isFinite(v)) return "";
   const ok = P.dir === "min" ? v >= lim : v <= lim;
-  return ok ? "Within limit" : "Over limit";
+  return ok ? "Within limit" : P.dir === "min" ? "Below limit" : "Over limit";   // v347: 150 lux where 300 is the least said "Over limit"
 }
 function qhFmtDate(d){ try{ return d ? fmtDate(String(d).slice(0, 10)) : ""; }catch(e){ return String(d || ""); } }
 function qhFmtDT(v){
   const s = String(v || ""); if(!s) return "";
+  // v347: a moment (approved, signed, attached) is kept in UTC and was printed as
+  // it stands: three hours early, and after midnight with the day before.
+  if(/T.*Z$/.test(s) && !isNaN(new Date(s))){
+    let t = ""; try{ t = new Date(s).toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit", timeZone:getAppTZ()}); }catch(e){ t = new Date(s).toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit"}); }
+    return qhFmtDate(tsDay(s)) + " " + t;
+  }
   const d = s.slice(0, 10), t = s.length > 10 ? s.slice(11, 16) : "";
   return qhFmtDate(d) + (t ? " " + t : "");
 }
@@ -396,15 +402,18 @@ async function qhNextRef(prefix){
   const year = new Date().getFullYear();
   try{
     const {db, doc, runTransaction} = window.__fb || {};
-    if(!db || !runTransaction) throw new Error("offline");
+    if(!db || !runTransaction || isOffline()) throw new Error("offline");
     const ref = doc(db, "reportCounters", `${year}_${prefix}`);
-    const n = await runTransaction(db, async tx => {
+    // v347: as every other number since v342: on a weak link the counter may never
+    // answer, and Save then did nothing, tap after tap.
+    const n = await bootRace(runTransaction(db, async tx => {
       const s = await tx.get(ref);
       const d = s.exists() ? s.data() : {};
       const next = ((d.year === year) ? (d.count || 0) : 0) + 1;
       tx.set(ref, {count:next, year, prefix});
       return next;
-    });
+    }), 8000, 0);
+    if(!n) throw new Error("no answer from the counter");
     return `${prefix}-${year}-${String(n).padStart(4, "0")}`;
   }catch(e){
     // Without the server the sequence cannot be read; a time-based number is
@@ -531,16 +540,25 @@ window.qhNew = function(kind){
   if(!qhCanEdit()) return toast("You do not have QHSE access");
   if(!qhKind(kind)) return toast("Choose a record type");
   const rec = qhBlank(kind);
-  const f = window._qh.filter || {};
-  if(f.project && f.project !== "__co") rec.project = f.project;
+  // v347: from Audit readiness, the project chosen there. It took the one the list of
+  // records was last filtered by: a permit for one project opened with another's name.
+  const pj = window._qh.view === "dash" ? (window._qhPack || {}).project : (window._qh.filter || {}).project;
+  if(pj && pj !== "__co") rec.project = pj;
   rec._id = qhId();
-  window._qh.rec = rec; window._qh.id = null; window._qh.kind = kind; window._qh.view = "edit";
+  window._qh.rec = rec; window._qh.id = null; window._qh.kind = kind; window._qh.view = "edit"; window._qh.was = JSON.stringify(rec);
   qhLoadSigs(rec);
   render();
 };
-window.qhOpen = function(id){
+window.qhOpen = async function(id){
   const r = qhRecords().find(x => x.id === id);
   if(!r) return toast("Record not found");
+  // v347: opened from Search (Last opened) while another record was being written:
+  // what had been typed was gone without a word.
+  const q = window._qh;
+  if(q.view === "edit" && q.rec && JSON.stringify(q.rec) !== q.was){
+    if(!await uiConfirm(`“${q.rec.title || (qhKind(q.rec.kind) || {}).lb || "A record"}” is open and not saved.\n\nLeave it and lose what was typed?`, {title:"Not saved", okText:"Leave it", danger:true})) return void render();
+    qhDropUploads(q.rec);
+  }
   if(typeof seenAdd === "function") seenAdd("qhse", id);          // v343: Last opened
   window._qh.id = id; window._qh.kind = r.kind; window._qh.view = "view"; window._qh.rec = null;
   render();
@@ -555,7 +573,7 @@ window.qhEdit = function(id){
   (K.f || []).forEach(F => { if(rec.f[F.k] == null) rec.f[F.k] = ""; });
   (K.tb || []).forEach(T => { if(!Array.isArray(rec.rows[T.k])) rec.rows[T.k] = []; });
   rec._id = id;
-  window._qh.rec = rec; window._qh.id = id; window._qh.kind = rec.kind; window._qh.view = "edit";
+  window._qh.rec = rec; window._qh.id = id; window._qh.kind = rec.kind; window._qh.view = "edit"; window._qh.was = JSON.stringify(rec);
   qhLoadSigs(rec);
   render();
 };
@@ -571,12 +589,13 @@ window.qhGo = function(view, kind){
   const q = window._qh;
   q.view = view || "home"; q.rec = null; q.id = null;
   if(kind != null) q.filter.kind = kind;
+  if(kind != null || q.view !== "list") delete q.filter.only;      // v347: see qhDashOpen
   render();
 };
-window.qhShowWaiting = function(){ window._qh.filter.status = "submitted"; window._qh.filter.kind = ""; qhGo("list"); };
-window.qhFilter = function(k, v){ window._qh.filter[k] = v; render(); };
+window.qhShowWaiting = function(){ window._qh.filter.status = "submitted"; window._qh.filter.kind = ""; delete window._qh.filter.only; qhGo("list"); };
+window.qhFilter = function(k, v){ window._qh.filter[k] = v; delete window._qh.filter.only; render(); };
 window.qhSearch = function(v){
-  window._qh.filter.q = v;
+  window._qh.filter.q = v; delete window._qh.filter.only;
   clearTimeout(window._qhSearchT);
   window._qhSearchT = setTimeout(() => render(), 350);   // typing must not repaint on every key
 };
@@ -668,13 +687,18 @@ function qhRefreshCalc(){
 window.qhPhotoAdd = async function(inp){
   const rec = window._qh.rec; if(!rec || !inp || !inp.files) return;
   const files = Array.from(inp.files);
-  for(const file of files){
-    if((rec.photos || []).length >= QH_MAX_PHOTOS){ toast(`Up to ${QH_MAX_PHOTOS} photos on one record`); break; }
-    try{
-      const data = await compressImage(file, 1024, 0.6);
-      rec.photos.push({data, sizeKB:base64SizeKB(data), cap:"", at:qhNow()});
-    }catch(e){ toast("⚠ " + (file.name || "That file") + " is not a picture"); }
-  }
+  // v347: counted like a file being attached — a record saved while its photos were
+  // still being prepared was saved without them, and nothing said so.
+  window._qhUploading = (window._qhUploading || 0) + 1;
+  try{
+    for(const file of files){
+      if((rec.photos || []).length >= QH_MAX_PHOTOS){ toast(`Up to ${QH_MAX_PHOTOS} photos on one record`); break; }
+      try{
+        const data = await compressImage(file, 1024, 0.6);
+        rec.photos.push({data, sizeKB:base64SizeKB(data), cap:"", at:qhNow()});
+      }catch(e){ toast("⚠ " + (file.name || "That file") + " is not a picture"); }
+    }
+  }finally{ window._qhUploading = Math.max(0, (window._qhUploading || 1) - 1); }
   try{ inp.value = ""; }catch(e){}
   render();
 };
@@ -751,14 +775,15 @@ function qhCheck(rec, toStatus){
   if(rec.kind === "ptw" && rec.f.start && rec.f.end && rec.f.end <= rec.f.start) return "The permit must end after it starts";
   if(rec.kind === "cal" && rec.f.cdate && rec.f.due && rec.f.due <= rec.f.cdate) return "The next due date must be after the calibration date";
   if(toStatus !== "approved") return "";
+  const filled = L => (L || []).filter(a => Object.values(a || {}).some(v => String(v == null ? "" : v).trim() !== ""));   // v347: a line added and left empty is not saved, so it is no open action
   // Approval / close-out: what an auditor would look for before it closes.
   if(rec.kind === "ptw" && !(String(rec.f.closeby || "").trim() && rec.f.closeat)) return "Fill in who closed the permit out and when";
   if(rec.kind === "ptw" && (rec.rows.prec || []).some(r => r.res === "no")) return "A precaution is marked not in place — a permit cannot be closed out on that record";
   if(rec.kind === "ncr" && !rec.f.disp) return "Choose the disposition before closing";
   if(rec.kind === "ncr" && !String(rec.f.corr || "").trim()) return "Record the correction before closing";
   if(rec.kind === "hinc" && !String(rec.f.cause || "").trim()) return "Record the root cause before closing";
-  if(["hinc", "drl"].includes(rec.kind) && (rec.rows.acts || []).some(a => a.st !== "done")) return "Every action must be done before closing";
-  if(rec.kind === "snag" && (rec.rows.items || []).some(a => a.st !== "done")) return "Every punch-list item must be done before closing";
+  if(["hinc", "drl"].includes(rec.kind) && filled(rec.rows.acts).some(a => a.st !== "done")) return "Every action must be done before closing";
+  if(rec.kind === "snag" && filled(rec.rows.items).some(a => a.st !== "done")) return "Every punch-list item must be done before closing";
   if(rec.kind === "chg" && rec.f.dec === "pending") return "Record the client's decision before approving";
   if(["sat", "cbt", "ins"].includes(rec.kind)){
     const fails = []
@@ -822,7 +847,7 @@ window.qhSave = async function(toStatus){
   if(want === "approved" && !qhCanApprove()) return toast("Only a QHSE approver can approve or close a record");
   const err = qhCheck(rec, want);
   if(err) return toast("⚠ " + err);
-  if(window._qhUploading) return toast("⏳ A file is still being attached — save when it is done");   // v342: the record was saved without it
+  if(window._qhUploading) return toast("⏳ A file or photo is still being attached — save when it is done");   // v342: the record was saved without it
   if(!await qhStillMine(rec)) return;
   const doc = qhClean(rec);
   doc.status = want;
@@ -849,6 +874,16 @@ window.qhSave = async function(toStatus){
     render();
   }finally{ window._qhSaving = false; }
 };
+// v347: the record as it is now, once the question was answered. Approve and
+// Reopen wrote the copy read before it, so a change saved by somebody else while
+// the question stood there was taken back, and the record closed over it.
+function qhSame(r){
+  const cur = qhRecords().find(x => x.id === r.id);
+  if(cur && String(cur.upd || "") === String(r.upd || "") && cur.status === r.status) return true;
+  toast(cur ? `⚠ ${cur.updBy || "Someone"} saved ${r.ref || "this record"} just now — read it again first` : "⚠ This record was deleted meanwhile");
+  render();
+  return false;
+}
 // Approve or close straight from the record view.
 window.qhApprove = async function(id){
   if(!qhCanApprove()) return toast("Only a QHSE approver can do that");
@@ -858,6 +893,7 @@ window.qhApprove = async function(id){
   if(err){ toast("⚠ " + err); return; }
   const label = ((qhKind(r.kind) || {}).st || {}).approved || "Approve";
   if(!await uiConfirm(`${label === "Approve" ? "Approve" : label} ${r.ref}?\n\nIt becomes read-only. An approver can reopen it if it has to change.`, {okText:label === "Approve" ? "Approve" : label.replace(/^Closed/, "Close")})) return;
+  if(!qhSame(r)) return;
   const how = await fbSave("qhse", Object.assign({}, r, {status:"approved", apprBy:qhMe(), apprAt:qhNow(), upd:qhNow(), updBy:qhMe()}));
   if(how) saveToast(`${r.ref} ${qhStatusLb({kind:r.kind, status:"approved"}).toLowerCase()} ✓`);
 };
@@ -865,6 +901,7 @@ window.qhReopen = async function(id){
   if(!qhCanApprove()) return toast("Only a QHSE approver can reopen a record");
   const r = qhRecords().find(x => x.id === id); if(!r) return;
   if(!await uiConfirm(`Reopen ${r.ref}?\n\nIt goes back to submitted so it can be corrected, then approved again.`, {okText:"Reopen"})) return;
+  if(!qhSame(r)) return;
   const how = await fbSave("qhse", Object.assign({}, r, {status:"submitted", apprBy:"", apprAt:"", reopenedBy:qhMe(), reopenedAt:qhNow(), upd:qhNow(), updBy:qhMe()}));
   if(how) saveToast(`${r.ref} reopened ✓`);
 };
@@ -1012,8 +1049,8 @@ function _qhEditHTML(){
       <div class="field"><label>Project${K.co ? "" : ' <span class="req">*</span>'}</label>
         <select onchange="qhSet('project',this.value)">
           <option value="">${K.co ? "Company-wide / office" : "— select —"}</option>
-          ${projects.map(p => `<option ${rec.project === p ? "selected" : ""}>${qhEsc(p)}</option>`).join("")}
-          ${rec.project && !projects.includes(rec.project) ? `<option selected>${qhEsc(rec.project)}</option>` : ""}</select></div>
+          ${projects.map(p => `<option value="${qhEsc(p)}" ${rec.project === p ? "selected" : ""}>${qhEsc(p)}</option>`).join("")}
+          ${rec.project && !projects.includes(rec.project) ? `<option value="${qhEsc(rec.project)}" selected>${qhEsc(rec.project)}</option>` : ""}</select></div>
       <div class="field"><label>Site / area</label><input value="${qhEsc(rec.site)}" oninput="qhSet('site',this.value)" placeholder="e.g. Building A, Level 2"></div>
       <div class="field"><label>Date <span class="req">*</span></label><input type="date" value="${qhEsc(rec.date)}" onchange="qhSet('date',this.value)"></div>
     </div>
@@ -1065,7 +1102,7 @@ function _qhViewHTML(){
       <thead><tr>${T.cols.map(C => `<th style="text-align:left">${qhEsc(C.lb)}</th>`).join("")}</tr></thead>
       <tbody>${rows.map(row => `<tr>${T.cols.map(C => {
         const t = qhCellText(C, row, rec);
-        const col = /^(Fail|No|Over limit|Open)$/.test(t) ? "color:#C62828;font-weight:700" : /^(Pass|Yes|Within limit|Done)$/.test(t) ? "color:#2E7D32;font-weight:700" : "";
+        const col = /^(Fail|No|Over limit|Below limit|Open)$/.test(t) ? "color:#C62828;font-weight:700" : /^(Pass|Yes|Within limit|Done)$/.test(t) ? "color:#2E7D32;font-weight:700" : "";
         return `<td style="${col}">${qhEsc(t)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div></div>`;
   }).join("")}
   ${K.ph ? _qhPhotosHTML(rec, true) : ""}
@@ -1077,6 +1114,7 @@ function qhFiltered(){
   const f = window._qh.filter || {};
   const q = String(f.q || "").trim().toLowerCase();
   return qhRecords().filter(r => {
+    if(f.only) return f.only.includes(r.id);                       // v347: the records behind one item of Audit readiness
     if(f.kind && r.kind !== f.kind && !(f.kind === "_qc" && (qhKind(r.kind) || {}).g === "qc") && !(f.kind === "_hse" && (qhKind(r.kind) || {}).g === "hse")) return false;
     if(f.project === "__co" && r.project) return false;
     if(f.project && f.project !== "__co" && r.project !== f.project) return false;
@@ -1127,14 +1165,14 @@ function _qhHomeHTML(){
   const group = g => `<div class="card"><div class="sec-hdr">${qhEsc((QH_GROUPS.find(x => x[0] === g) || [g, g])[1])} · new record</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px">${Object.keys(QH_KINDS).filter(k => QH_KINDS[k].g === g).map(tile).join("")}</div></div>`;
   const denied = window._syncDenied && window._syncDenied.qhse;
-  return `${typeof _rptHero === "function" ? _rptHero("\u{1F9BA}", "QHSE / ISO records", "The evidence an ISO 9001, 14001 and 45001 auditor asks for, recorded as the work happens", "linear-gradient(135deg,#1B5E20,#03308B)") : ""}
+  return `${typeof _rptHero === "function" ? _rptHero("\u{1F9BA}", "QHSE / ISO records", "The evidence an ISO 9001, 14001 and 45001 auditor asks for, recorded as the work happens", "linear-gradient(135deg,#1B5E20,var(--t03308B,#03308B))") : ""}
   ${denied ? `<div class="card" style="background:#FDECEA;color:#C62828">The database refused the QHSE records. The Firestore rules v70 have to be published before this section works.</div>` : ""}
   <div class="card" style="display:flex;gap:8px;flex-wrap:wrap">
     <button type="button" class="btn" style="flex:1;min-width:150px" onclick="qhGo('dash')">\u{1F6A6} Audit readiness</button>
     <button type="button" class="btn btn-secondary" style="flex:1;min-width:150px" onclick="qhGo('list','')">\u{1F4DA} All records (${recs.length})</button>
     <button type="button" class="btn btn-secondary" style="flex:1;min-width:150px" onclick="qhGo('actions')">\u{1F4CC} Open actions</button>
     <button type="button" class="btn btn-secondary" style="flex:1;min-width:150px" onclick="qhGo('pack')">\u{1F4E6} Audit pack</button>
-    ${waiting ? `<div style="flex-basis:100%;font-size:12px;color:#1565C0">${waiting} ${waiting === 1 ? "record waits" : "records wait"} for approval. <a href="#" onclick="qhShowWaiting();return false">Show them</a></div>` : ""}
+    ${waiting ? `<div style="flex-basis:100%;font-size:12px;color:var(--s1565C0,#1565C0)">${waiting} ${waiting === 1 ? "record waits" : "records wait"} for approval. <a href="#" onclick="qhShowWaiting();return false">Show them</a></div>` : ""}
   </div>
   ${group("qc")}${group("hse")}${group("gen")}`;
 }
@@ -1174,7 +1212,7 @@ function qhRecordBlocks(r, opts){
     ["Record", K.lb], ["Number", r.ref || ""], ["Title", r.title || ""],
     ["Project", r.project || "Company-wide / office"], ["Site / area", r.site || ""], ["Date", qhFmtDate(r.date)],
     ["Status", qhStatusLb(r)], ["Prepared by", r.byName || r.by || ""],
-    [qhStatusLb({kind:r.kind, status:"approved"}) + " by", r.apprBy ? r.apprBy + " · " + qhFmtDT(r.apprAt) : ""],
+    [qhStatusLb({kind:r.kind, status:"approved"}) + " by", r.apprBy ? r.apprBy + " · \u200E" + qhFmtDT(r.apprAt) : ""],      // v347: \u200E keeps the date together after an Arabic name
     ["Standard", K.clause || ""],
   ].filter(x => String(x[1] || "") !== "")});
   const fr = (K.f || []).map(F => [F.lb, qhFieldText(F, rec)]).filter(x => x[1] !== "");
@@ -1227,7 +1265,7 @@ async function qhExportDoc(refNo, title, periodLabel, blocks, meta){
     if(typeof qhDocxBuild !== "function") return toast("⚠ The Word writer is still loading — try again in a moment");
     const blob = qhDocxBuild({refNo, title, period:periodLabel, blocks, project:(meta && meta.project) || ""});
     qhDownload(blob, qhSafeName(refNo + " " + title) + ".docx");
-    saveToast(refNo + " ✓ Word document saved");
+    toast(refNo + " ✓ Word document saved");
     return;
   }
   const body = qhBlocksHTML(blocks);
@@ -1282,4 +1320,6 @@ Object.assign(window, {QH_ITEMS, QH_KINDS, QH_STATUS, QH_GROUPS, qhKind, qhRecor
 // The part may load after sign-in has already set up the listeners.
 try{ if(state && state.initialized && state.profile) subscribeQhse(); }catch(e){}
 // v324: one save at a time (see oneSaveWrap in 01-core.js)
-oneSaveWrap(["qhSave"]);
+oneSaveWrap(["qhSave", "qhApprove", "qhReopen"]);
+// v347: a second tap while the number was awaited took another number and made a second file
+oneSaveWrap(["qhExportRegister"]);

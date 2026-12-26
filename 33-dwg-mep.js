@@ -263,6 +263,10 @@ function dwMepLoadW(it){
   if(K.cool){ const kw = _dwmNum(p.kw); if(kw != null) return Math.round(kw * 1000 / 3); }
   return Number(K.w) || 0;
 }
+// v347: a rack without a design kW also carries the PoE its switches give (as its own budget sheet counts it):
+// its circuit, its board and its UPS were worked out on the watts typed for the switch alone
+function _dwmLoadOf(it, px){ return dwMepLoadW(it) + (px && px[it.id] && _dwmNum((it.p || {}).kw) == null ? px[it.id] : 0); }
+function _dwmPoe(d){ try{ return typeof dwRkPoeExtra === "function" ? dwRkPoeExtra(d) : null; }catch(e){ return null; } }
 function dwMepBreaker(I, min){ const need = Math.max(min || 0, I * 1.25); return DW_MEP_CB.find(v => v >= need - 1e-9) || DW_MEP_CB[DW_MEP_CB.length - 1]; }
 function dwMepCableFor(cb){ const r = DW_MEP_CAB.find(x => cb <= x[0]); return r ? r[1] + " mm²" : "Busbar"; }
 function _dwmAmps(W, three, pf){ return three ? W / (Math.sqrt(3) * 400 * pf) : W / (230 * pf); }
@@ -275,7 +279,7 @@ function _dwmDesc(loads){
 // The power model of a drawing. Built fresh each time (it is cheap) so it can
 // never disagree with what is drawn.
 function dwMepModel(d){
-  const items = d.items || [], M = {by:{}, list:[], roots:[], warn:[]};
+  const items = d.items || [], M = {by:{}, list:[], roots:[], warn:[]}, px = _dwmPoe(d);
   dwMepPanels(d).forEach(it => { M.by[it.id] = {it, id:it.id, tag:it.tag || "", K:dwKind(it.k), kids:[], loads:[], ccts:[]}; M.list.push(M.by[it.id]); });
   M.list.forEach(B => { const f = (B.it.p || {}).fed; if(f && M.by[f] && f !== B.id) M.by[f].kids.push(B); });
   items.forEach(it => {
@@ -284,7 +288,7 @@ function dwMepModel(d){
     // v342: the load is shared only between two boards that are both there. One
     // feed (only B set, or board A deleted) or the same board twice carries it all.
     // f: the whole load, which either feed must carry when the other one fails.
-    const a = p.db && M.by[p.db], b = p.db2 && p.db2 !== p.db && M.by[p.db2], f = a || b ? dwMepLoadW(it) : 0, w = a && b ? f / 2 : f;
+    const a = p.db && M.by[p.db], b = p.db2 && p.db2 !== p.db && M.by[p.db2], f = a || b ? _dwmLoadOf(it, px) : 0, w = a && b ? f / 2 : f;
     if(a) a.loads.push({it, w, f});
     if(b) b.loads.push({it, w, f, b:1});
   });
@@ -337,10 +341,14 @@ function dwMepModel(d){
       Kd.ccts.forEach(q => { if(q.ph === old){ q.ph = ph; onPh(q.kid, ph); } });
     };
     ccts.forEach(c => onPh(c.kid, c.ph));
+    // v347: a 3-phase board fed from here puts its own phases on this one (they were spread evenly,
+    // so a board out of balance did not show on the board that feeds it). A UPS takes the same from each phase.
+    const own = Q => !!(Q && Q.it.k !== "dc_ups" && Q.L && !Q.cycle);
+    if(three) ccts.forEach(c => { const Q = c.kid; if(own(Q) && c.ph === "3" && Q.three) for(let i = 0; i < 3; i++) L[i] += Q.L[i] * Q.df / 100 - c.w / 3; });
     // current, breaker, cable
     ccts.forEach(c => {
       const o = cc[c.key] || {}, lit = c.loads.length && c.loads.every(it => (dwKind(it.k) || {}).sys === "lit");
-      c.I = _dwmAmps(c.w, c.ph === "3", pf);
+      c.I = own(c.kid) && !!c.kid.three === (c.ph === "3") ? c.kid.I : _dwmAmps(c.w, c.ph === "3", pf);      // v347: a feeder carries the current of its board
       c.ab = c.f > c.w + 1e-6;                                            // v342: one of two feeds: its breaker is for the whole load
       c.cbAuto = dwMepBreaker(_dwmAmps(c.f, c.ph === "3", pf), lit ? 10 : 16);
       if(c.kid){ const fb = _dwmNum((c.kid.it.p || {}).fb); if(fb) c.cbAuto = fb; else c.cbAuto = Math.max(c.cbAuto, c.kid.inc || 0); }
@@ -356,7 +364,9 @@ function dwMepModel(d){
     B.con = ccts.reduce((a, c) => a + c.w, 0);
     B.df = Math.min(100, Math.max(10, _dwmNum(p.df) || 100));
     B.dem = B.con * B.df / 100;
-    B.I = _dwmAmps(B.dem, three, pf);
+    // v347: the current of the phase that carries most. The incomer was chosen on the average of the
+    // three: 18 kW on L1 alone gave a 40 A incomer for 87 A
+    B.I = three ? Math.max(_dwmAmps(B.dem, true, pf), Math.max(...L) * B.df / 100 * Math.sqrt(3) / (400 * pf)) : _dwmAmps(B.dem, false, pf);
     B.kva = B.dem / pf / 1000;
     const big = Math.max(0, ...ccts.map(c => c.cb));
     B.incAuto = Math.max(dwMepBreaker(B.I, 32), big);
@@ -379,6 +389,31 @@ function dwMepModel(d){
     return B;
   };
   M.list.forEach(calc);
+  // v347: what a board carries when another one fails: the second source of an ATS, STS or UPS (a standby generator read
+  // 0 kVA, 0% whatever its size), and the whole of the loads fed from A and B. Those had a breaker for the whole load, but
+  // the incomer, the feeder and the rating of their boards were for half of it: they tripped just when they were needed
+  const up = B => { const o = [], s = new Set([B.id]); let x = M.by[(B.it.p || {}).fed]; while(x && !s.has(x.id)){ s.add(x.id); o.push(x); x = M.by[(x.it.p || {}).fed]; } return o; };
+  const takes = (S, other, W) => { const has = new Set([other].concat(up(other))); let w = W; [S].concat(up(S)).some(x => { if(has.has(x)) return true; w = w * x.df / 100; x.sb = (x.sb || 0) + w; return false; }); };
+  M.list.forEach(B => {
+    B.loads.forEach(L => { const A = L.b && M.by[(L.it.p || {}).db]; if(A){ takes(A, B, L.f / 2); takes(B, A, L.f / 2); } });
+    const S = M.by[(B.it.p || {}).fed2]; if(!S || S === B || S.id === (B.it.p || {}).fed) return;
+    (S.alt = S.alt || []).push(B); takes(S, B, B.dem);
+  });
+  if(M.list.some(B => B.sb)){
+    const ok = new Set(), size = B => {
+      if(ok.has(B)) return; ok.add(B); B.kids.forEach(size);
+      const p = B.it.p || {}, cc = p.cc || {};
+      B.ccts.forEach(c => { if(!c.kid || _dwmNum((c.kid.it.p || {}).fb) || !(c.kid.inc > c.cbAuto)) return; c.cbAuto = c.kid.inc; if(!_dwmNum((cc[c.key] || {}).cb)){ c.cb = c.cbAuto; if(c.cabAuto) c.cab = dwMepCableFor(c.cb); } });
+      const I = B.sb ? (B.dem > 0 ? B.I * (B.dem + B.sb) / B.dem : _dwmAmps(B.sb, B.three, B.pf)) : B.I;
+      B.incAuto = Math.max(B.incAuto, dwMepBreaker(I, 32), ...B.ccts.map(c => c.cb)); B.inc = _dwmNum(p.inc) || B.incAuto;
+      if(!B.sb) return;
+      const when = B.alt ? "when it takes over " + B.alt.map(x => x.tag).join(", ") : "when the other feed fails";
+      B.sbKva = (B.dem + B.sb) / B.pf / 1000; B.sbUse = B.rating ? Math.round(B.sbKva * 100 / B.rating) : null; B.sbSay = when;
+      if(B.sbUse > 80 && !(B.use > 80 && B.sbUse <= 100)) B.warn.push(`${_dwmFmt(B.sbKva, 1)} kVA ${when}: ${B.sbUse}% of its ${_dwmFmt(B.rating, 1)} kVA rating (keep under 80%)`);
+      if(B.inc < I && B.inc >= B.I) B.warn.push(`Incomer ${B.inc} A is below the ${_dwmFmt(I, 1)} A it carries ${when}`);
+    };
+    M.list.forEach(size);
+  }
   M.roots = M.list.filter(B => { const f = (B.it.p || {}).fed; return !(f && M.by[f]) || B.cycle; });
   // order: sources first, then by tag
   const rank = B => B.K && B.K.src ? 0 : /mdb|ats/.test(B.it.k) ? 1 : /smdb|ups|sts/.test(B.it.k) ? 2 : 3;
@@ -396,6 +431,9 @@ function dwMepAutoCircuits(d, pid){
   const next = pre => { let n = 1; while(used.has(pre + n)) n++; used.add(pre + n); return pre + n; };
   const cls = it => { const K = dwKind(it.k) || {}; return K.sys === "lit" ? "L" : it.k === "pw_sups" ? "U" : /^pw_(s1|s2|fb|fcu)$/.test(it.k) ? "S" : "E"; };
   const lim = {L:[10, 1500], S:[8, 2400], U:[6, 1800], E:[4, 1500]};
+  // v347: a 3-phase load and a rack have a circuit of their own, and loads set to different phases do not share one
+  // (a 3-phase motor and a 1-phase one came out on one 3-phase circuit)
+  const phOf = it => (it.p || {}).ph || (dwKind(it.k) || {}).ph || "", own = it => phOf(it) === "3" || !!(dwKind(it.k) || {}).rack;
   const free = B.ccts.filter(c => c.un).map(c => c.loads[0]);
   let n = 0;
   ["L", "S", "U", "E"].forEach(g => {
@@ -404,14 +442,15 @@ function dwMepAutoCircuits(d, pid){
       // start from the left-most, then walk to the nearest
       pool.sort((a, b) => (Number(a.x) || 0) - (Number(b.x) || 0));
       const c = [pool.shift()];
-      let w = dwMepLoadW(c[0]);
-      const solo = w > lim[g][1];
+      let w = dwMepLoadW(c[0]), ph = phOf(c[0]);
+      const solo = w > lim[g][1] || own(c[0]);
       while(!solo && pool.length && c.length < lim[g][0]){
         const last = c[c.length - 1];
         pool.sort((a, b) => Math.hypot(a.x - last.x, a.y - last.y) - Math.hypot(b.x - last.x, b.y - last.y));
-        const w2 = dwMepLoadW(pool[0]);
+        const i = pool.findIndex(it => !own(it) && (!ph || !phOf(it) || phOf(it) === ph)); if(i < 0) break;
+        const w2 = dwMepLoadW(pool[i]);
         if(w + w2 > lim[g][1]) break;
-        w += w2; c.push(pool.shift());
+        w += w2; ph = ph || phOf(pool[i]); c.push(pool.splice(i, 1)[0]);
       }
       const key = next(g);
       c.forEach(it => { it.p = it.p || {}; if(it.p.db === pid) it.p.cct = key; else it.p.cct2 = key; n++; });
@@ -660,10 +699,10 @@ function _dwmRackEnds(it, d){
   return {front:[x + ca * r, y + sa * r], back:[x - ca * r, y - sa * r]};
 }
 function dwMepDc(d){
-  const items = d.items || [], M = dwMepModel(d), zones = d.zones || [];
+  const items = d.items || [], M = dwMepModel(d), zones = d.zones || [], px = _dwmPoe(d);
   const aisle = (pt, t) => zones.find(z => z.t === t && (z.pts || []).length >= 6 && _dwmIn(pt[0], pt[1], z.pts));
   const racks = items.filter(it => (dwKind(it.k) || {}).rack).map(it => {
-    const p = it.p || {}, eqW = (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0);
+    const p = it.p || {}, eqW = (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0) + ((px && px[it.id]) || 0);      // v347: with its PoE
     const kw = _dwmNum(p.kw) != null ? _dwmNum(p.kw) : eqW / 1000;
     const A = _dwmNum(p.pdua), B = _dwmNum(p.pdub);
     const R = {it, tag:it.tag || "", kw, eqW, A, B, feedA:p.db && M.by[p.db] ? M.by[p.db].tag : "", feedB:p.db2 && M.by[p.db2] ? M.by[p.db2].tag : "", warn:[]};
@@ -753,7 +792,8 @@ function dwMepDcRows(d){
   }
   D.ups.forEach((B, i) => {
     if(!i){ rows.push({sec:"UPS, generators and transformers"}); rows.push({hd:["UNIT", "TYPE", "RATING KVA", "LOAD KVA", "LOAD %", "", "FEEDS", "", "CHECK"]}); }
-    rows.push([B.tag, B.K.lb, B.rating ? _dwmFmt(B.rating, 1) : "", _dwmFmt(B.kva, 1), B.use != null ? B.use + "%" : "", "", B.kids.map(k => k.tag).join(", "), "", B.warn.join("; ")]);
+    rows.push([B.tag, B.K.lb, B.rating ? _dwmFmt(B.rating, 1) : "", _dwmFmt(B.kva, 1), B.use != null ? B.use + "%" : "", "", B.kids.map(k => k.tag).concat((B.alt || []).map(k => k.tag + " (second source)")).join(", "), "",
+      B.warn.concat(B.sbKva && !(B.sbUse > 80) ? [`${_dwmFmt(B.sbKva, 1)} kVA${B.sbUse != null ? ", " + B.sbUse + "%," : ""} ${B.sbSay}`] : []).join("; ")]);
   });
   D.floors.forEach((x, i) => {
     if(!i){ rows.push({sec:"Raised floor"}); rows.push({hd:["AREA", "AREA M²", "TILE MM", "FULL TILES", "CUT TILES", "PEDESTALS", "PERFORATED", "FLOOR HEIGHT MM", ""]}); }
@@ -806,10 +846,11 @@ function dwMepTable(P, w0, rows, A, f){
 // Split rows over pages, repeating the heading and titles of a table that
 // carries on.
 function dwMepChunks(rows, per){
-  const out = [];
-  let cur = [], sec = null, hd = null;
+  const out = [], hOf = r => r.sec != null ? 1.3 : 1;      // v347: a heading line takes 6.7 mm, not 5.2: 30 drop cables ran off the sheet
+  let cur = [], sec = null, hd = null, h = 0;
   rows.forEach(r => {
-    if(cur.length >= per){ out.push(cur); cur = []; if(r.sec == null){ if(sec) cur.push({sec:sec.sec + " (continued)"}); if(hd && !r.hd) cur.push(hd); } }
+    if(cur.length && h + (r.sec != null ? 3.3 : r.hd ? 2 : 1) > per + 1e-9){ out.push(cur); cur = []; if(r.sec == null){ if(sec) cur.push({sec:sec.sec + " (continued)"}); if(hd && !r.hd) cur.push(hd); } h = cur.reduce((a, x) => a + hOf(x), 0); }
+    h += hOf(r);
     if(r.sec != null){ sec = r; hd = null; }
     if(r.hd) hd = r;
     cur.push(r);
@@ -879,8 +920,9 @@ function dwMepPaintSld(P, d, roots, A, f){
     // the board
     P.style({stroke:col, fill:dwHexMix(col, 0.88), lw:0.45}); P.path([[X(bx - bw / 2), Y(y0), X(bx + bw / 2), Y(y0), X(bx + bw / 2), Y(y0 + bh), X(bx - bw / 2), Y(y0 + bh)]], true);
     P.text(dwFitText(B.tag || "", bw * s - 2, ts(2.6), true), X(bx), Y(y0 + 3.6), {size:ts(2.6), bold:true, al:"c", va:"m", color:DW_INK});
-    P.text(dwFitText(`${B.three ? "3-ph" : "1-ph"} · ${B.inc} A · ${_dwmFmt(B.kva, 1)} kVA`, bw * s - 2, ts(1.8), false), X(bx), Y(y0 + 7.8), {size:ts(1.8), al:"c", va:"m", color:DW_MUTE});
-    if(B.K.src){ P.style({stroke:col, lw:0.3}); P.circle(X(bx - 2.2), Y(y0 - 3.5), 2.4 * s); P.circle(X(bx + 2.2), Y(y0 - 3.5), 2.4 * s); }
+    P.text(dwFitText(B.alt && !B.ccts.length ? `second source · ${_dwmFmt(B.sbKva, 1)} kVA` : `${B.three ? "3-ph" : "1-ph"} · ${B.inc} A · ${_dwmFmt(B.kva, 1)} kVA`, bw * s - 2, ts(1.8), false), X(bx), Y(y0 + 7.8), {size:ts(1.8), al:"c", va:"m", color:DW_MUTE});
+    if(B.it.k === "pw_gen"){ P.style({stroke:col, lw:0.3}); P.circle(X(bx), Y(y0 - 3.5), 2.8 * s); P.text("G", X(bx), Y(y0 - 3.5), {size:ts(2.6), bold:true, al:"c", va:"m", color:col}); }      // v347: a generator had the transformer's symbol
+    else if(B.K.src){ P.style({stroke:col, lw:0.3}); P.circle(X(bx - 2.2), Y(y0 - 3.5), 2.4 * s); P.circle(X(bx + 2.2), Y(y0 - 3.5), 2.4 * s); }
     const ways = B._ways || [];
     if(!ways.length) return;
     // busbar
@@ -920,11 +962,16 @@ function dwMepPaintSld(P, d, roots, A, f){
 function dwMepLevelKey(lv){
   const s = String(lv || "").trim().toUpperCase().replace(/\s+/g, "");
   if(!s) return 50;
-  if(/^(RF|ROOF|R)$/.test(s)) return 99;
+  if(/^(RF|ROOF.*|R)$/.test(s)) return 99;
   let m = /^B(\d*)$/.exec(s) || /^(?:BASEMENT|LG)(\d*)$/.exec(s);
   if(m) return -(Number(m[1]) || 1);
-  if(/^(GF|G|GROUND|0|00|L0)$/.test(s)) return 0;
+  if(/^(GF|G|GROUND.*|0|00|L0)$/.test(s)) return 0;
   if(/^(M|MZ|MEZ|MEZZ)/.test(s)) return 0.5;
+  // v347: FF, SF and TF, and a basement written -1, stood in the wrong order in the riser
+  m = /^(FF|FIRST|SF|SECOND|TF|THIRD|FOURTH|FIFTH|SIXTH)/.exec(s);
+  if(m) return {FF:1, FIRST:1, SF:2, SECOND:2, TF:3, THIRD:3, FOURTH:4, FIFTH:5, SIXTH:6}[m[1]];
+  m = /^L?[-\u2212](\d+)$/.exec(s);
+  if(m) return -Number(m[1]);
   m = /(\d+)/.exec(s);
   return m ? Number(m[1]) : 50;
 }
@@ -953,7 +1000,12 @@ function dwMepPaintRiser(P, d, chunk, A, f){
   const C = dwMepRiserCols(d);
   const lw = W * 0.12, pw = C.p ? W * 0.44 : 0, iw = C.r ? W * (C.p ? 0.24 : 0.44) : 0, sw = W - lw - pw - iw;
   const xl = x0, xp = x0 + lw, xi = xp + pw, xs = xi + iw;
-  const bh = Math.min(42, (top - bot) / floors.length), sz = Math.max(1.4, Math.min(2.2, bh / 7)) * Math.min(1, f + 0.2);
+  // v347: more boards or racks than fit in one line go in several lines, on a taller floor where the sheet has room
+  // (60 racks were slivers nobody could read)
+  const perOf = (n, w, mn) => (w - 4) / Math.max(1, n) - 2 >= mn ? Math.max(1, n) : Math.max(1, Math.floor((w - 4) / (mn + 2)));
+  const need = Math.max(0, ...floors.map(F => { const nB = dwMepPanels(F.d).length, nR = (F.d.items || []).filter(it => (dwKind(it.k) || {}).rack).length, R = Math.ceil(nB / perOf(nB, pw, 11)), Q = Math.ceil(nR / perOf(nR, iw, 9));
+    return Math.max(R > 1 ? 3 + R * 12 : 0, Q > 1 ? 3 + Q * 7 : 0); }));
+  const bh = Math.min(Math.max(42, need), (top - bot) / floors.length), sz = Math.max(1.4, Math.min(2.2, bh / 7)) * Math.min(1, f + 0.2);
   P.text("FLOOR", xl + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
   if(C.p) P.text("POWER - boards and feeders", xp + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
   if(C.r) P.text("IT / ELV - racks and backbone", xi + 2, top + 3, {size:1.9 * f, bold:true, color:DW_NAVY});
@@ -961,8 +1013,9 @@ function dwMepPaintRiser(P, d, chunk, A, f){
   const box = {}, tags = {};
   const put = (key, x, y, w, h, col, t1, t2) => {
     P.style({stroke:col, fill:dwHexMix(col, 0.88), lw:0.35}); P.path([[x, y, x + w, y, x + w, y + h, x, y + h]], true);
-    P.text(dwFitText(t1, w - 1.5, sz, true), x + w / 2, y + h * 0.62, {size:sz, bold:true, al:"c", va:"m", color:DW_INK});
-    if(t2) P.text(dwFitText(t2, w - 1.5, sz * 0.8, false), x + w / 2, y + h * 0.26, {size:sz * 0.8, al:"c", va:"m", color:DW_MUTE});
+    const z = Math.min(sz, h * 0.42);
+    P.text(dwFitText(t1, w - 1.5, z, true), x + w / 2, y + h * 0.62, {size:z, bold:true, al:"c", va:"m", color:DW_INK});
+    if(t2) P.text(dwFitText(t2, w - 1.5, z * 0.8, false), x + w / 2, y + h * 0.26, {size:z * 0.8, al:"c", va:"m", color:DW_MUTE});
     box[key] = {x, y, w, h};
   };
   floors.forEach((F, i) => {
@@ -972,19 +1025,21 @@ function dwMepPaintRiser(P, d, chunk, A, f){
     [C.p ? xp : null, C.r ? xi : null, xs].filter(x => x != null).forEach(x => { P.style({stroke:"#D5DCE4", lw:0.15}); P.path([[x, yb, x, yt]], false); });
     P.text(dwFitText(String(F.lb), lw - 3, sz * 1.15, true), xl + 2, yb + bh / 2 + sz * 0.5, {size:sz * 1.15, bold:true, va:"m", color:DW_INK});
     if(fd.id === d.id) P.text("this drawing", xl + 2, yb + bh / 2 - sz * 0.9, {size:sz * 0.75, va:"m", color:DW_MUTE});
-    const M = dwMepModel(fd), boards = M.list, racks = (fd.items || []).filter(it => (dwKind(it.k) || {}).rack);
-    const bw = Math.min(26, (pw - 4) / Math.max(1, boards.length) - 2), bhh = Math.min(bh * 0.42, 11);
+    const M = dwMepModel(fd), boards = M.list, racks = (fd.items || []).filter(it => (dwKind(it.k) || {}).rack), px = _dwmPoe(fd);
+    const rowsOf = (n, w, mx, mn, g) => { const per = perOf(n, w, mn), R = Math.ceil(Math.max(1, n) / per), h = Math.min(bh * 0.42, 11, R > 1 ? (bh - 3) / R - g : 11), st = (bh - 3) / R;
+      return {w:Math.min(mx, (w - 4) / per - 2), h, at:k => [k % per, R < 2 ? yb + (bh - h) / 2 : yt - 1.5 - h - Math.floor(k / per) * st]}; };
+    const RB = rowsOf(boards.length, pw, 26, 11, 4), bw = RB.w, bhh = RB.h;
     boards.forEach((B, k) => {
-      const x = xp + 2 + k * (bw + 2), y = yb + (bh - bhh) / 2;
+      const [c, y] = RB.at(k), x = xp + 2 + c * (bw + 2);
       put(fd.id + "|" + B.id, x, y, bw, bhh, DW_SYS[B.K.sys].c, B.tag, `${_dwmFmt(B.kva, 1)} kVA`);
       tags[(fd.id === d.id ? "" : fd.id + "|") + B.tag] = fd.id + "|" + B.id;
       tags["*|" + B.tag] = tags["*|" + B.tag] || fd.id + "|" + B.id;
     });
-    const rw = Math.min(20, (iw - 4) / Math.max(1, racks.length) - 2);
+    const RR = rowsOf(racks.length, iw, 20, 9, 1.6), rw = RR.w;
     racks.forEach((it, k) => {
-      const x = xi + 2 + k * (rw + 2), y = yb + (bh - bhh) / 2, p = it.p || {};
-      const kw = _dwmNum(p.kw) != null ? _dwmNum(p.kw) : (p.eq || []).reduce((a, q) => a + (Number(q.w) || 0), 0) / 1000;
-      put(fd.id + "|" + it.id, x, y, rw, bhh, DW_SYS.dc.c, it.tag || "Rack", kw ? _dwmFmt(kw, 1) + " kW" : "");
+      const [c, y] = RR.at(k), x = xi + 2 + c * (rw + 2);
+      const kw = _dwmLoadOf(it, px) / 1000;
+      put(fd.id + "|" + it.id, x, y, rw, RR.h, DW_SYS.dc.c, it.tag || "Rack", kw ? _dwmFmt(kw, 1) + " kW" : "");
       tags["R*|" + (it.tag || "")] = tags["R*|" + (it.tag || "")] || fd.id + "|" + it.id;
     });
     // what is on the floor, by system
@@ -995,14 +1050,19 @@ function dwMepPaintRiser(P, d, chunk, A, f){
     lines.slice(0, per).forEach((t, k) => P.text(dwFitText(k === per - 1 && lines.length > per ? `+ ${lines.length - per + 1} more systems` : t, sw - 4, sz * 0.85, false), xs + 2, yt - 2 - (k + 0.8) * sz * 1.25, {size:sz * 0.85, color:DW_INK}));
   });
   // links: same-floor feeders, cross-floor feeders, rack uplinks
+  const lanes = {};
   const link = (a, b, col, dash, label) => {
     const A1 = box[a], B1 = box[b]; if(!A1 || !B1) return;
     const ax = A1.x + A1.w / 2, bx = B1.x + B1.w / 2;
     const up = A1.y > B1.y, ay = up ? A1.y : A1.y + A1.h, by = up ? B1.y + B1.h : B1.y;
     const my = (ay + by) / 2;
     P.style({stroke:col, lw:0.35, dash:dash || null});
-    if(Math.abs(ay - by) < 0.5 || A1.y === B1.y){
-      const yy = A1.y + A1.h / 2; P.path([[A1.x + A1.w, yy, B1.x, yy]], false);
+    if(a.split("|")[0] === b.split("|")[0]){
+      // v347: on one floor the line goes under the boxes, and between them to another row. It ran through the ones
+      // between, over their names, and read as one board feeding the next
+      const n = lanes[a] = lanes[a] || (lanes.n = (lanes.n || 0) + 1), yy = A1.y - 1.2 - (n - 1) % 4 * 0.8, s = bx > ax ? 0.6 : -0.6, gx = B1.x - 1;
+      if(Math.abs(A1.y - B1.y) < 0.5) P.path([[ax + s, A1.y, ax + s, yy, bx - s, yy, bx - s, B1.y]], false);
+      else { const e = B1.y < A1.y ? B1.y + B1.h : B1.y, e2 = B1.y < A1.y ? e + 0.6 : e - 0.6; P.path([[ax, A1.y, ax, yy, gx, yy, gx, e2, bx, e2, bx, e]], false); }
     } else P.path([[ax, ay, ax, my, bx, my, bx, by]], false);
     if(label) P.text(dwFitText(label, 30, sz * 0.72, false), bx + 0.8, my + 0.6, {size:sz * 0.72, color:col});
   };
@@ -1046,10 +1106,13 @@ function dwMepSheetPages(d, kind, per){
   if(kind === "sld"){
     const M = dwMepModel(d), roots = M.roots.filter(B => B.ccts.length || B.kids.length);
     if(!roots.length) return [];
+    // v347: a source that only stands by (the generator of an ATS) was left out: it goes beside the tree it backs up
+    const topOf = B => { let x = B, n = 0; while(n++ < 60){ const u = M.by[(x.it.p || {}).fed]; if(!u) break; x = u; } return x; };
+    const stand = M.roots.filter(B => B.alt && roots.indexOf(B) < 0);
     // trees side by side while they fit, one big tree a page
     const pages = [];
     let cur = [], w = 0;
-    roots.forEach(B => { const L = _dwmSldLayout(M, [B], true); if(cur.length && w + L.W > 520){ pages.push(cur); cur = []; w = 0; } cur.push(B.id); w += L.W + 8; });
+    roots.forEach(R => { const T = [R].concat(stand.filter(S => topOf(S.alt[0]) === R)), L = _dwmSldLayout(M, T, true); if(cur.length && w + L.W > 520){ pages.push(cur); cur = []; w = 0; } T.forEach(B => cur.push(B.id)); w += L.W + 8; });
     if(cur.length) pages.push(cur);
     return pages;
   }
@@ -1554,6 +1617,19 @@ function dwMepOnItemDelete(d, id){
     if(p.fed2 === id) delete p.fed2;
   });
   if(_dwE && _dwE.mepFeed === id) _dwE.mepFeed = "";
+}
+// v347: a board or rack given another tag (called by dwTagsMoved): the rack above in the racks below it, and what was
+// typed for its feeder (breaker, cable, words) on the board that feeds it, went by the old tag and were lost
+function dwMepTagsMoved(d, pairs){
+  const n = s => String(s == null ? "" : s).trim().toUpperCase().replace(/\s+/g, ""), to = {}, was = {};
+  pairs.forEach(([a, b]) => { if(!a || !b || a === b) return; if(!(n(a) in to)) to[n(a)] = b; was[b] = a; });
+  if(!Object.keys(to).length) return;
+  (d.items || []).forEach(x => { const p = x.p; if(p && p.up && to[n(p.up)] != null) p.up = to[n(p.up)]; });
+  (d.items || []).forEach(B => {
+    const cc = B.p && B.p.cc; if(!cc) return;
+    const mv = (d.items || []).filter(k => k.p && k.p.fed === B.id && !String(k.p.fcct || "").trim() && was[k.tag] != null && cc[was[k.tag]]).map(k => [was[k.tag], k.tag, cc[was[k.tag]]]);
+    mv.forEach(m => { delete cc[m[0]]; }); mv.forEach(m => { cc[m[1]] = m[2]; });
+  });
 }
 function dwMepOnTrayDelete(d, id){
   (d.cables || []).forEach(c => { if(c.tr){ c.tr = c.tr.filter(x => x !== id); if(!c.tr.length) delete c.tr; } });

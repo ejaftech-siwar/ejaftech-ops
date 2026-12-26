@@ -41,6 +41,9 @@ const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
 
 const read = f => fs.readFileSync(f, "utf8");
 const exists = f => fs.existsSync(f);
+// v347: the DWG reader where the app itself looks for it (dwDwgFindDir in 40, placesOf in sw.js). In a
+// repository filled by hand it is in Vendor/, and there this audit failed for that alone.
+const libAt = f => f.startsWith("vendor/libredwg/") ? ["vendor/libredwg/", "Vendor/libredwg/", "vendor/", "Vendor/"].map(d => d + f.split("/").pop()).find(q => fs.existsSync(q) && fs.statSync(q).isFile()) || f : f;
 // v312: modules the page loads on first use (APP_PARTS in 01-core.js), not at startup.
 const LAZY = (() => { try{ const b = (read("01-core.js").match(/const APP_PARTS = \{[\s\S]*?\n\};/) || [""])[0];
   return [...b.matchAll(/"(\d\d-[a-z0-9-]+\.js)"/g)].map(m => m[1]); }catch(e){ return []; } })();
@@ -873,7 +876,7 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
 } else bad("the v303 DWG module is missing", "dwDwgVersion or dwImportDwg is not defined");
 {
   const crypto = require("crypto");
-  const V = "vendor/libredwg/", sha = f => crypto.createHash("sha256").update(fs.readFileSync(V + f)).digest("hex");
+  const V = libAt("vendor/libredwg/libredwg-web.js").replace(/[^/]+$/, ""), sha = f => crypto.createHash("sha256").update(fs.readFileSync(V + f)).digest("hex");
   const have = ["libredwg-web.js", "libredwg-web.wasm", "dwg-worker.js", "dwg-tidy.js", "COPYING", "SOURCE.md"].every(f => exists(V + f));
   check(have, "the DWG reader, its worker, its licence and its source notice are all in vendor/libredwg/", "a file is missing from vendor/libredwg/");
   if(have){
@@ -1159,7 +1162,7 @@ if(ctx && vm.runInContext("typeof renderQhse === 'function' && typeof renderQhse
     const need = ["[Content_Types].xml", "_rels/.rels", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels", "word/footer1.xml"];
     check(r && r.type && /wordprocessingml/.test(r.type) && need.every(n => names.includes(n)) && crcOk.every(Boolean) && names.some(n => /^word\/media\//.test(n)),
           `the Word export is a real .docx (${names.length} parts, every checksum right, picture inside)`, "the Word (.docx) file is not valid", names.join(", "));
-    check(/<w:bidi\/>|<w:rtl\/>/.test(docXml) && docXml.includes("&lt;b&gt;&amp;") && /PAGE/.test(buf.toString("latin1")),
+    check(/<w:bidi\/>|<w:rtl\/>/.test(docXml) && docXml.replace(/<\/?w:[^>]*>/g, "").includes("&lt;b&gt;&amp;") && /PAGE/.test(buf.toString("latin1")),
           "Word: Arabic runs right to left, text is escaped, pages are numbered", "the .docx misses RTL, escaping or page numbers");
   } catch(e){ bad("the Word export check could not run", e.message); }
 } else bad("the v315 QHSE modules are missing", "renderQhse, renderQhseDash or qhDocxBuild is not defined");
@@ -1210,8 +1213,8 @@ head("10m. SAVE BAR · HALLS & ROOFS · SOLAR PV (v326)");
       })()`, ctx);
       check(r.wall && r.R && r.R[0] === "gable" && r.R[1] === 10 && r.R[2] === 7 && r.up && r.roofSheet,
             "a 30 × 20 m hall of steel and sandwich walls gets a 10° gable roof on 7 portal frames, higher at the ridge, with its Roofs sheet (v326)", "the hall roof is wrong", JSON.stringify(r));
-      check(r.n === 60 && Math.abs(r.kwp - 34.8) < 1e-9 && r.foot && r.foot[1] === 11.52 && r.pitch === 7.16 && r.boq && r.solarSheet,
-            "a 3-row PV field of 2 × 10 modules: 60 × 580 W = 34.8 kWp, 11.52 m long, rows 7.16 m apart, modules, clamps and footings in the BOQ (v326)", "the PV array is wrong", JSON.stringify(r));
+      check(r.n === 60 && Math.abs(r.kwp - 34.8) < 1e-9 && r.foot && r.foot[1] === 11.52 && r.pitch === 7.55 && r.boq && r.solarSheet,
+            "a 3-row PV field of 2 × 10 modules: 60 × 580 W = 34.8 kWp, 11.52 m long, rows 7.55 m apart for the winter sun of Erbil (v347), modules, clamps and footings in the BOQ (v326)", "the PV array is wrong", JSON.stringify(r));
       check(r.C[0] === 6 && r.C[1] === 19 && r.C[2] === 60 && r.C[3] === 55889 && r.slope && r.slope[0] === 10 && r.slope[1] === -90 && r.cables && r.kinds === 14,
             "the PV calculator gives 6–19 modules a string and ≈ 55.9 MWh a year; an array lies on the roof slope; solar cables and 14 kinds are in place (v326)", "a PV sum or part is wrong", JSON.stringify(r));
     } catch(e){ bad("the v326 drawings check could not run", e.message); }
@@ -2006,7 +2009,7 @@ head("10z. v339 · UI colours and touch targets");
     "an accent colour is not readable after accentDerive()", accWhy);
 
   // 3. Settings control
-  check(/function accentPickerHTML\(\)/.test(ins) && /type="color"/.test(ins) && /onclick="setAccent\(/.test(ins) && /role="radiogroup" aria-label="Accent colour"/.test(ins)
+  check(/function accentPickerHTML\(\)/.test(ins) && /type="color"/.test(ins) && /(onclick="setAccent\(|_lookSwatches\(ACCENTS, cur, "setAccent")/.test(ins) && /role="radiogroup" aria-label="Accent colour"/.test(ins)
     && /\$\{accentPickerHTML\(\)\}/.test(ins.slice(ins.indexOf("function thisDeviceBody(")))
     && /function setAccent\(v\)[\s\S]{0,400}localStorage\.(setItem|removeItem)\("girek-accent"/.test(core),
     "Settings › This Device › Appearance has an Accent colour choice (swatches + custom colour), saved per device (v339)",
@@ -2257,7 +2260,7 @@ head("10zc. v341 · LIGHT UPDATE, PHOTOS, SUN, PLACE, IDENTITY, EYE, SITE PHOTO,
   // the table of fingerprints is this package's own
   const crypto = require("crypto"), T = (() => { try { return JSON.parse((/const FILES = \/\*files\*\/(\{[\s\S]*?\})\/\*end files\*\//.exec(sw) || [])[1]); } catch(e){ return {}; } })();
   const shell = [...(/const SHELL = \[([\s\S]*?)\n\];/.exec(sw) || ["", ""])[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]);
-  const off = Object.keys(T).filter(f => { if(!exists(f)) return true; const b = fs.readFileSync(f); return b.length !== T[f][1] || crypto.createHash("sha256").update(b).digest("hex").slice(0, 32) !== T[f][0]; });
+  const off = Object.keys(T).filter(f => { if(!exists(libAt(f))) return true; const b = fs.readFileSync(libAt(f)); return b.length !== T[f][1] || crypto.createHash("sha256").update(b).digest("hex").slice(0, 32) !== T[f][0]; });
   const noFp = shell.filter(f => !T[f]);
   check(Object.keys(T).length > 80 && !off.length && !noFp.length, `sw.js knows the fingerprint and size of all ${Object.keys(T).length} files it keeps offline, and they are this package's`,
         "sw.js FILES does not match the package — run \"node build-min.js\" last", off.concat(noFp.map(f => f + " (none)")).join(", "));
@@ -2340,7 +2343,8 @@ async function __v341InstallSim(){
     const own = [...(/const SHELL = \[([\s\S]*?)\n\];/.exec(src))[1].matchAll(/'\.\/([^']+)'/g)].map(m => m[1]), n = own.length;
     const enc = t => new TextEncoder().encode(t);
     const Rs = (b, status) => ({ ok: (status || 200) < 300, status: status || 200, type: "basic", b, clone(){ return Rs(b, status); }, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), json: async () => JSON.parse(new TextDecoder().decode(b)), text: async () => new TextDecoder().decode(b) });
-    const real = f => new Uint8Array(fs.readFileSync(f));
+    const at = f => /^vendor\/libredwg\//.test(f) ? ["vendor/libredwg/", "Vendor/libredwg/", "vendor/", "Vendor/"].map(d => d + f.split("/").pop()).find(q => fs.existsSync(q)) || f : f;      // v347: as libAt
+    const real = f => new Uint8Array(fs.readFileSync(at(f)));
     const world = () => ({ st: {}, got: [], server: f => real(f) });
     const run = async w => {
       w.got = []; const h = {};
@@ -2539,6 +2543,13 @@ else bad("tests/checks-v344.cjs is missing", "the checks of v344 did not run");
 /* ── 15. v345 ── plans from their length and width, buildings of several floors, the swipe ── */
 if(exists("tests/checks-v345.cjs")) await require(path.resolve("tests/checks-v345.cjs"))({vm, ctx, read, exists, check, head});
 else bad("tests/checks-v345.cjs is missing", "the checks of v345 did not run");
+/* ── 16. v346 ── colour sets and one's own main colour, heights of cameras ── */
+if(exists("tests/checks-v346.cjs")) await require(path.resolve("tests/checks-v346.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v346.cjs is missing", "the checks of v346 did not run");
+
+/* ── 17. v347 ── v346 read from its first line to its last: one check for each fault corrected ── */
+if(exists("tests/checks-v347.cjs")) await require(path.resolve("tests/checks-v347.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v347.cjs is missing", "the checks of v347 did not run");
 
 /* ── VERDICT ────────────────────────────────────────────────────────────── */
 console.log(`\n${B}${"═".repeat(66)}${Z}`);

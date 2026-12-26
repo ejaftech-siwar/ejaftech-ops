@@ -18,7 +18,10 @@
 // ── A full-screen layer over the editor, with its own Back ──────────────────
 let _dwLay = null, _dwLaySkip = false;
 function dwLayOpen(id, title, sub, o){
-  dwLayClose();
+  // v347: one tool opened over another (What it sees tapped twice while the scene was built) takes over its place in the
+  // history. Going back and forward at once left the history a step short: the phone's next Back closed the app.
+  const kept = !!(_dwLay && _dwLay.pushed && history.state && history.state.dwx);
+  dwLayClose(kept);
   const opt = o || {}, ov = document.createElement("div");
   ov.id = id; ov.className = "dwx" + (opt.cls ? " " + opt.cls : ""); ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", title);
   ov.innerHTML = `<div class="dw-top"><button type="button" class="dw-ib" aria-label="Back" onclick="dwLayClose()">\u2190</button>
@@ -26,7 +29,7 @@ function dwLayOpen(id, title, sub, o){
     <div class="dwx-in"><div class="dwx-stage" id="dwxStage">${opt.stage || ""}</div><div class="dwx-ctl" id="dwxCtl"></div></div>`;
   document.body.appendChild(ov);
   const L = _dwLay = {id, ov, stage:ov.querySelector("#dwxStage"), ctl:ov.querySelector("#dwxCtl"), onClose:opt.onClose || null, onSize:opt.onSize || null, pushed:false};
-  try{ history.pushState({dwx:id}, ""); L.pushed = true; }catch(e){}
+  try{ if(kept) history.replaceState({dwx:id}, ""); else history.pushState({dwx:id}, ""); L.pushed = true; }catch(e){}
   return L;
 }
 function dwLayClose(fromBack){
@@ -142,7 +145,7 @@ function dwEyeBetter(Y, a, tilt, F){
 }
 function dwEyePpm(it, d, D, F){
   const C = dwCamParams(it), M = dwEyeMount(it, d), th = Number(d.covTh) >= 0 ? Number(d.covTh) : 1.6, sl = Math.hypot(D, Math.max(0, M.h - th));
-  return C.type === "fish" ? C.circ / (Math.PI * sl) : C.hpx / (2 * sl * Math.tan(Math.min(179, C.hfov) * _dwRad / 2));
+  return C.type === "fish" ? C.circ / (Math.PI * sl) : C.hpx / (sl * dwFovW(C.hfov));
 }
 // Where the site is: its own GPS position, else the phone's last one, else Erbil
 function dwEyePlace(d){
@@ -366,8 +369,9 @@ function _eyeDraw(V){
 async function dwEyePng(){
   const V = _eye; if(!V || !V.R) return toast("There is no picture to save on this device");
   if(!(V.E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting needs the Export or Edit drawings permission");   // v342: as every other export
-  _eyeDraw(V); const src = V.R.domElement, W = 1600, H = Math.round(W / V.asp), c = document.createElement("canvas"), x = c.getContext("2d"), cap = 150;
-  c.width = W; c.height = H + cap; x.fillStyle = "#fff"; x.fillRect(0, 0, W, H + cap); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, W, H);
+  const src = V.R.domElement, W = 1600, H = Math.round(W / V.asp), c = document.createElement("canvas"), x = c.getContext("2d"), cap = 150;
+  V.R.setPixelRatio(1); V.R.setSize(W, H, false); _eyeDraw(V);      // v347: drawn at the picture's own size: a phone's small screen was blown up to it, blurred
+  c.width = W; c.height = H + cap; x.fillStyle = "#fff"; x.fillRect(0, 0, W, H + cap); x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, W, H); _eyeSize();
   if(V.s.alt <= -4){ x.globalCompositeOperation = "saturation"; x.fillStyle = "#808080"; x.fillRect(0, 0, W, H); x.globalCompositeOperation = "source-over"; }
   if(V.hit){ const p = new THREE.Vector3(V.eye[0] + V.v[0] * 50, V.eye[1] + V.v[1] * 50, V.eye[2] + V.v[2] * 50).project(V.cam), gx = (p.x + 1) / 2 * W, gy = (1 - p.y) / 2 * H, g = x.createRadialGradient(gx, gy, 0, gx, gy, W), k = V.hit === 2 ? 1 : 0.45;
     g.addColorStop(0, `rgba(255,252,235,${0.92 * k})`); g.addColorStop(0.14, `rgba(255,246,214,${0.6 * k})`); g.addColorStop(1, `rgba(255,240,200,${0.12 * k})`); x.fillStyle = g; x.save(); x.beginPath(); x.rect(0, 0, W, H); x.clip(); x.fillRect(0, 0, W, H); x.restore(); }

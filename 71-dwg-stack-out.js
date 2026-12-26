@@ -141,8 +141,11 @@ window.dwBldRiserGo = function(){
 // One floor's model as coloured triangles in the building's metres, its own
 // floor at 0. Kept until the floor or the options change.
 const _dwB3Mem = new Map();
+// v347: the plan itself, not its length and the count of steps back: after 60 steps (the most that are kept) a
+// device moved on the open floor stayed at its old place in 3D
+function _dwB3Hash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return s.length + ":" + h; }
 function _dwB3Floor(F, k, o){
-  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), key = [d.id, d.updatedAt, _dwE && _dwE.id === d.id ? JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols]).length + ":" + (_dwE.undo || []).length : "", o.dev, o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0);
+  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), key = [d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0);
   const c = _dwB3Mem.get(mk); if(c && c.key === key) return c.M;
   // the floor covering stays out where the slab is open
   const holes = dwBldHoles(lo, d), X = dwBldXf(d), skip = new Set(), open = d.bld.rf ? dwBldOpenFaces(d) : new Set();
@@ -267,7 +270,7 @@ window.dwBldExportOpen = function(id){
 };
 function _dwBFile(F){ const b = F[0].bld; return String([b.no, b.nm].filter(Boolean).join(" ")).replace(/[^\p{L}\p{N} ._-]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "Building"; }
 const _dwBOpt = X => ({paper:X.paper, dev:X.dev !== false, cab:X.cab !== false && X.dev !== false, lbl:X.lbl !== false, cov:!!X.cov && X.dev !== false, names:true, furn:true, view:X.view || {}});
-async function _dwBBgs(F){ const M = new Map(); for(const d of F) if(d.bg && d.bg.fid){ try{ M.set(d.id, await dwBgLoad(d)); }catch(e){} } return M; }
+async function _dwBBgs(F){ const M = new Map(); for(const d of F) if(d.bg && d.bg.fid){ const g = await dwBgOr(d); if(g) M.set(d.id, g); } return M; }
 // Builds one export of the floors F: {data, name, mime, pages}. say(text) reports progress.
 async function dwBldExport(F, X, say){
   const base = _dwBFile(F), msg = say || (() => {}), o = _dwBOpt(X), B = _dwB && _dwB.id === F[0].bld.id ? _dwB : null, rest = () => new Promise(r => setTimeout(r, 0));
@@ -281,7 +284,7 @@ async function dwBldExport(F, X, say){
     [...new Set(post.map(p => p.k))].forEach(k => push(k, post.filter(p => p.k === k), _dwBHead(F, DW_BSH[k][0], DW_BSH[k][1], X)));
     if(!L.length) throw new Error("Tick at least one sheet");
     const idx = X.cover ? 1 + Math.ceil(L.length / 26) : 0; let n = idx; L.forEach(q => { q.first = n + 1; n += q.pages.length; q.last = n; }); const total = n, setNo = F[0].bld.no || base, P = new DwPdf();
-    if(X.cover){ const R = {project:F[0].project || F[0].bld.nm, purpose:F[0].bld.nm}; _dwSetCover(P, L.map(q => q.d), R, total, setNo); _dwSetStamp(P, 420, `${setNo} \u00B7 page 1 / ${total}`); _dwSetIndex(P, L, R, setNo, total); }
+    if(X.cover){ const R = {project:[F[0].project, F[0].bld.nm].filter(Boolean).join(" \u2014 ")}; /* v347: the building's name stood after "Issued for" */ _dwSetCover(P, L.map(q => q.d), R, total, setNo); _dwSetStamp(P, 420, `${setNo} \u00B7 page 1 / ${total}`); _dwSetIndex(P, L, R, setNo, total); }
     for(const q of L){
       msg(`${q.first} / ${total} \u00B7 ${q.k === "floor" ? dwBldLb(q.d) : DW_BSH[q.k][0]}`); await rest();
       q.pages.forEach((pg, i) => {
@@ -326,7 +329,7 @@ window.dwBldExportRun = async function(id){
   try{
     await new Promise(r => setTimeout(r, 30)); if(X.f === "pdf" && X.bw) window._dwBW = true;
     const out = await dwBldExport(F, X, dwBusyMsg); dwSheetClose(); if(!out) return;
-    dwDownload(out.data, out.name, out.mime); saveToast(`${out.name.split(".").pop().toUpperCase()} exported \u2713${out.pages > 1 ? ` \u2014 ${out.pages} pages` : ""}`);
+    const ms = dwBgMissNote(); dwDownload(out.data, out.name, out.mime); toast(`${out.name.split(".").pop().toUpperCase()} exported \u2713${out.pages > 1 ? ` \u2014 ${out.pages} pages` : ""}${ms}`, ms ? 10000 : 0);
   }catch(e){ console.error(e); dwSheet(`${dwSheetHead("Export failed")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || String(e))}</p></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwBldExportOpen(${jsArg(id)})">OK</button></div>`); }
   finally{ window._dwBW = bw; }
 };
@@ -408,7 +411,7 @@ function dwBldBook(F){
     XLSX.utils.book_append_sheet(wb, ws, name); n++;
   };
   F.forEach(d => { if(typeof dwPvBind === "function") dwPvBind(d); if(typeof dwCbReg === "function") dwCbReg(d); });
-  const T = dwBldFacts(F), lb = F.map(dwBldLb), each = fn => [].concat(...F.map((d, k) => fn(d, lb[k]))), rm = (d, it) => { const c = dwItemCenter(it, d), r = dwRoomOfPt(d, c[0], c[1]); return r ? dwRoomLabel(r) : ""; }, tag = (d, i) => { const it = (d.items || []).find(x => x.id === i); return it ? it.tag || "" : ""; };
+  const T = dwBldFacts(F), lb = F.map(dwBldLb), each = fn => [].concat(...F.map((d, k) => fn(d, lb[k]))), rm = (d, it) => { const r = dwRoomOfItem(it, d); return r ? dwRoomLabel(r) : ""; }, tag = (d, i) => { const it = (d.items || []).find(x => x.id === i); return it ? it.tag || "" : ""; };
   const rows = T.slice().reverse().map(q => [q.lb, q.nm, q.no, q.rev, q.st, q.z, q.h, q.area ? dwRound(q.area, 2) : "", q.rooms || "", q.dev || "", q.dev ? q.pct : ""]); if(T.length > 1) rows.push(["Total", "", "", "", "", "", "", dwRound(T.reduce((a, q) => a + q.area, 0), 2), T.reduce((a, q) => a + q.rooms, 0), T.reduce((a, q) => a + q.dev, 0), ""]);
   sheet("Floors", "Floors of the building", ["Floor", "Name", "Drawing No.", "Rev", "Status", "Level (m)", "Height (m)", "Area (m\u00B2)", "Rooms", "Devices", "Done on site (%)"], rows);
   sheet("BOQ by floor", "Bill of quantities by floor", ["Item", "Description", "Model", "System", "Unit"].concat(lb, ["Total"]), dwBldBoq(F).map((q, i) => [i + 1, q.lb, q.m, q.sys, q.u].concat(q.n.map(v => v || ""), [q.t])));

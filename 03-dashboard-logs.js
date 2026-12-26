@@ -98,8 +98,8 @@ function summary(){
 function donutSVG(slices,total){
   if(total===0){
     return `<svg class="donut-svg" viewBox="0 0 200 200">
-      <circle cx="100" cy="100" r="80" fill="none" stroke="#E0E8F0" stroke-width="32"/>
-      <text x="100" y="105" text-anchor="middle" font-family="DM Serif Display" font-size="22" fill="#6B7B8F">No Data</text></svg>`;
+      <circle cx="100" cy="100" r="80" fill="none" stroke="var(--tE0E8F0,#E0E8F0)" stroke-width="32"/>
+      <text x="100" y="105" text-anchor="middle" font-family="DM Serif Display" font-size="22" fill="var(--t6B7B8F,#6B7B8F)">No Data</text></svg>`;
   }
   const r=80,cx=100,cy=100;
   let cum=-Math.PI/2;
@@ -109,12 +109,15 @@ function donutSVG(slices,total){
     cum+=a;
     const x2=cx+r*Math.cos(cum),y2=cy+r*Math.sin(cum);
     const large=a>Math.PI?1:0;
+    // v347: one person with all the hours is a full ring. An arc that ends where
+    // it starts draws nothing, so the chart was empty around the total.
+    if(a > Math.PI*2 - 1e-6) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${s.color}" stroke="white" stroke-width="2"/>`;
     return `<path d="M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2} Z" fill="${s.color}" stroke="white" stroke-width="2"/>`;
   }).join("");
   return `<svg class="donut-svg" viewBox="0 0 200 200">${segs}
     <circle cx="${cx}" cy="${cy}" r="48" fill="white"/>
-    <text x="100" y="95" text-anchor="middle" font-family="DM Serif Display" font-size="20" fill="#1B3A6B" font-weight="700">${fmtHM(total)}</text>
-    <text x="100" y="115" text-anchor="middle" font-family="Inter" font-size="10" fill="#6B7B8F" letter-spacing="1">TOTAL HOURS</text></svg>`;
+    <text x="100" y="95" text-anchor="middle" font-family="DM Serif Display" font-size="20" fill="var(--t1B3A6B,#1B3A6B)" font-weight="700">${fmtHM(total)}</text>
+    <text x="100" y="115" text-anchor="middle" font-family="Inter" font-size="10" fill="var(--t6B7B8F,#6B7B8F)" letter-spacing="1">TOTAL HOURS</text></svg>`;
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -197,9 +200,9 @@ function placePicker(formName, field, options, label){
   const left = opts.filter(o=>!chosen.includes(o));
   return `<div id="pick_${escapeHtml(formName)}_${escapeHtml(field)}" class="field full">
     <label>${escapeHtml(label || (field.charAt(0).toUpperCase()+field.slice(1)))}
-      ${chosen.length>1?`<span style="color:#1565C0;font-weight:700"> \u00b7 ${chosen.length} selected</span>`:""}</label>
+      ${chosen.length>1?`<span style="color:var(--s1565C0,#1565C0);font-weight:700"> \u00b7 ${chosen.length} selected</span>`:""}</label>
     ${chosen.length?`<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px">
-      ${chosen.map(c=>`<span style="display:inline-flex;align-items:center;gap:6px;background:#1B3A6B;color:#fff;border-radius:16px;padding:4px 6px 4px 11px;font-size:12px;font-weight:600">
+      ${chosen.map(c=>`<span style="display:inline-flex;align-items:center;gap:6px;background:var(--t1B3A6B,#1B3A6B);color:#fff;border-radius:16px;padding:4px 6px 4px 11px;font-size:12px;font-weight:600">
         ${escapeHtml(c)}
         <button type="button" onclick="placeToggle(${jsArg(formName)},${jsArg(field)},${jsArg(c)})"
           style="background:rgba(255,255,255,.22);color:#fff;border:none;border-radius:50%;width:19px;height:19px;line-height:1;padding:0;cursor:pointer;font-size:12px">\u00d7</button>
@@ -360,6 +363,19 @@ window.projAlloc = function(formName, name, v){
   // codes re-fills its last untyped code from its new share.
   if(formName === "dailyForm"){ list.forEach(p => _dlpFill(form, p)); dlpRefresh(form); }
 }
+// v347: the same when the whole changes. The times stand below the project and
+// code boxes, so the hours of the first project are often typed before the end
+// time is: the last one then stayed empty although the form says that it fills
+// itself, and an end time corrected later left the old remainder in it.
+function _allocRest(alloc, typed, list, total){
+  if(!alloc || !typed || !(total > 0)) return;
+  const un = list.filter(p => !typed[p]);
+  if(un.length !== 1) return;
+  let used = 0;
+  list.forEach(p => { if(p !== un[0]) used += Math.max(0, allocNum(alloc[p]) || 0); });
+  const rest = total - used;
+  if(rest > 0.0001) alloc[un[0]] = +rest.toFixed(6);
+}
 // How a stored share appears in its box: what the person typed, or a tidy
 // two-decimal number when the app filled it in.
 function _allocShow(v, unit){
@@ -392,11 +408,12 @@ function projectPicker(formName, options, total, unit, label){
   const chosen = projectList(form);
   window["_projAllocSpec_" + formName] = {total: Number(total)||0, unit};
   const left = (options||[]).map(o=>String(o||"").trim()).filter(o=>o && !chosen.includes(o));
+  if(chosen.length > 1) _allocRest(form.projectAlloc, form._allocTyped, chosen, Number(total)||0);   // v347
   const alloc = form.projectAlloc || {};
   return `<div class="field full" id="projpick_${escapeHtml(formName)}">
-    <label>${escapeHtml(label||"Project *")}${chosen.length>1?` <span style="color:#1565C0;font-weight:700">\u00b7 ${chosen.length} projects</span>`:""}</label>
+    <label>${escapeHtml(label||"Project *")}${chosen.length>1?` <span style="color:var(--s1565C0,#1565C0);font-weight:700">\u00b7 ${chosen.length} projects</span>`:""}</label>
     ${chosen.length?`<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px">
-      ${chosen.map((c,ci)=>`<div style="display:flex;align-items:center;gap:8px;background:rgba(27,58,107,.06);border:1px solid var(--line);border-radius:10px;padding:5px 6px 5px 11px">
+      ${chosen.map((c,ci)=>`<div style="display:flex;align-items:center;gap:8px;background:rgba(var(--r1B3A6B,27,58,107),.06);border:1px solid var(--line);border-radius:10px;padding:5px 6px 5px 11px">
         <span style="flex:1;min-width:0;overflow:hidden">
           <span style="display:block;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(c)}</span>
           ${chosen.length>1?`<span id="alloc_hint_${escapeHtml(formName)}_${ci}" style="display:block;font-size:11px;color:#2E7D32;font-weight:700">${escapeHtml(_allocHint(alloc[c], unit))}</span>`:""}
@@ -957,10 +974,14 @@ function dashProjectHealth(){
       roundDone+=done.length; roundTotal+=units.length;
     });
     // RAG: overdue PM or open incidents or budget overrun or gone quiet
+    // v347: a project whose status is Completed or Closed is not "gone quiet" and
+    // its budget is history (the bell and Executive already leave it out). With
+    // no period set, every finished project stood first, as needing attention.
     let rag="Green";
-    const quiet = last && ((new Date(today())-new Date(last))/864e5)>14;
-    if(inc||od||quiet||(pct!==null&&pct>100)) rag="Amber";
-    if(inc>2||od>1||(pct!==null&&pct>115)) rag="Red";
+    const fin = REQ_FINAL_RE.test(p.status||"");
+    const quiet = !fin && last && ((new Date(today())-new Date(last))/864e5)>14, over = fin ? null : pct;
+    if(inc||od||quiet||(over!==null&&over>100)) rag="Amber";
+    if(inc>2||od>1||(over!==null&&over>115)) rag="Red";
     return {nm,hrs,totalHrs,est,pct,last,inc,od,compliance,onTime,pmCount:pms.length,
             roundDone,roundTotal,roundsOpen,rag,active:hrs>0};
   }).filter(x=>x.active||x.inc||x.od)
@@ -981,11 +1002,11 @@ function dashProjectHealth(){
         </div>
         ${c.pct!==null?`<div style="margin-top:6px">
           <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-weight:700"><span>BUDGET</span><span>${fmtHM(c.totalHrs)} / ${c.est}h · ${c.pct}%</span></div>
-          <div style="height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:3px"><div style="height:100%;width:${Math.min(100,c.pct)}%;background:${c.pct>100?"#C62828":"linear-gradient(90deg,#C9A84C,#E9CC7A)"};border-radius:4px"></div></div>
+          <div style="height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:3px"><div style="height:100%;width:${Math.min(100,c.pct)}%;background:${c.pct>100?"#C62828":"linear-gradient(90deg,var(--acc,#C9A84C),var(--acc-hi,#E9CC7A))"};border-radius:4px"></div></div>
         </div>`:""}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">
           ${c.compliance!==null?`<span class="dsh-chip" style="background:${c.od?"#FFF3E0":"#E8F5E9"};color:${c.od?"#E65100":"#2E7D32"}" title="Maintenance schedules that are not past their due date \u2014 not a measure of work completed">PM ${c.onTime}/${c.pmCount} on schedule</span>`:""}
-          ${c.roundsOpen?`<span class="dsh-chip" style="background:#E3F2FD;color:#1565C0" title="A multi-site round has started but not every site is done">round ${c.roundDone}/${c.roundTotal} sites</span>`:""}
+          ${c.roundsOpen?`<span class="dsh-chip" style="background:var(--tE3F2FD,#E3F2FD);color:var(--s1565C0,#1565C0)" title="A multi-site round has started but not every site is done">round ${c.roundDone}/${c.roundTotal} sites</span>`:""}
           ${c.od?`<span class="dsh-chip" style="background:${statusBg("overdue")};color:${statusColor("overdue")}">${c.od} overdue</span>`:""}
           ${c.inc?`<span class="dsh-chip" style="background:#FDECEA;color:#C62828">${c.inc} incident${c.inc>1?"s":""}</span>`:""}
           ${c.last?`<span class="dsh-chip" style="background:var(--line);color:var(--muted)">last ${fmtDate(c.last)}</span>`:""}
@@ -1047,11 +1068,11 @@ function dashMyDay(){
     open=buildWorkItems((state.daily||[]).filter(x=>x.employee===me)).filter(w=>!w.closed && !w.unclassified).length; }catch(e){}   // v342: as the Board counts them
   const uid=state.profile&&state.profile.uid;
   const tasks=(state.tasks||[]).filter(x=>x.assignedToUid===uid&&x.status==="pending").length;
-  return `<div class="card" style="border-left:4px solid #2E5FA3">
+  return `<div class="card" style="border-left:4px solid var(--t2E5FA3,#2E5FA3)">
     <div class="card-title">🎯 My day</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">
       <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:${hrs?"#2E7D32":"#C62828"}">${fmtHM(hrs)}</span><span class="dsh-ml">logged today</span></button>
-      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:#2E5FA3">${fmtHM(rangeHrs)}</span><span class="dsh-ml">this period</span></button>
+      <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:var(--t2E5FA3,#2E5FA3)">${fmtHM(rangeHrs)}</span><span class="dsh-ml">this period</span></button>
       <button class="dsh-mini" onclick="dashClearJumps();switchTab('Daily Log')"><span class="dsh-mv" style="color:${open?"#E65100":"#2E7D32"}">${open}</span><span class="dsh-ml">open work items</span></button>
       <button class="dsh-mini" onclick="switchTab('My Tasks')"><span class="dsh-mv" style="color:${statusColor(tasks?"pending":"done")}">${tasks}</span><span class="dsh-ml">tasks pending</span></button>
     </div>
@@ -1139,14 +1160,22 @@ window.dashShowStalled=function(){
 window.closeWorkItem = async function(key){
   const w=(window._staleWI||[]).find(x=>x.key===key);
   if(!w) return;
-  const last=w.entries[w.entries.length-1];
+  let last=w.entries[w.entries.length-1];
   if(!last) return;
   // Prefer one of the statuses this company actually configured
-  const configured=(state.techStatuses||[]).map(s=>s.name).filter(Boolean);
-  const closer=configured.find(s=>isClosedStatus(s)) || "Closed";
+  // v347: in memory the statuses stand by name, so the first finished one was
+  // "Cancelled" and every job closed here was recorded as cancelled.
+  const configured=getTaskStatuses().filter(s=>isClosedStatus(s) && !/cancel/i.test(s));
+  const closer=configured.find(s=>/clos/i.test(s)) || configured[0] || "Closed";
   if(!await uiConfirm(
       `Close this work item?\n\n${w.title}\n${w.scopeLabel||""}\n\nAll ${w.entries.length} entr${w.entries.length===1?"y":"ies"} in this job are covered — its latest entry (#${last.entryNo||"—"}, ${fmtDate(last.date)}) will be set to "${closer}".`,
       {danger:false, okText:"Close job", title:"Close work item"})) return;
+  last={...((state.daily||[]).find(r=>r.id===last.id)||last)};
+  // v347: a job closed by its visit and reopened on the Board stayed open: the
+  // Board's move was made over this very status, and it is the later word.
+  const mv=wiMovesOf({...last, taskStatus:closer});
+  if(mv.length) last.wiMoves=mv.concat([{to:closer, from:w.status, base:closer, at:appNow().toISOString(),
+    by:(state.profile&&(state.profile.name||state.profile.employeeName))||"", byUid:(state.profile&&state.profile.uid)||""}]).slice(-20);
   if(!(await fbSave("daily",{...last, taskStatus:closer}))) return;   // v342: refused — it is still open, fbSave has said why
   saveToast(`Work item closed — ${w.entries.length} entr${w.entries.length===1?"y":"ies"} ✓`);
   render();
@@ -1154,7 +1183,7 @@ window.closeWorkItem = async function(key){
 
 function dashStalledPanel(){
   if(!window._showStalled) return "";
-  const list=window._staleWI||[];
+  const list=(window._staleWI||[]).slice().sort((a,b)=>String(a.lastDate).localeCompare(String(b.lastDate)));   // v347: the longest idle first, as it says below; the 25 shown were the most recent
   const _me=(state.profile&&(state.profile.employeeName||state.profile.name))||"";   // v342: who may close a job is who may move it on the Board
   const t=today();
   const days=d=>Math.round((new Date(t)-new Date(d))/864e5);
@@ -1181,7 +1210,7 @@ function dashStalledPanel(){
 // ① Filters now lives in Logs as its own tab
 function renderFiltersTab(){
   if(isEmployee()) return `<div class="card"><div class="empty">Filters are managed by your administrator.</div></div>`;
-  return `<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;padding:16px">
+  return `<div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);color:#fff;padding:16px">
       <div style="font-family:'DM Serif Display',serif;font-size:18px">🔎 Filters</div>
       <div style="font-size:11px;opacity:.85">Applies across the Dashboard, Logs, Reports and Analytics</div>
     </div>` + renderEmployeeFilterUI("Filters");
@@ -1295,7 +1324,7 @@ const _sum=(rows,f,rg)=>{
     kpi:()=>`<div class="kpi-grid">
     ${_kpi(dataColor("hours"),"Total Hours",tHrs,"hm",isEmployee()?"your hours":apprFilter(applyReportFilters(visibleRows(state.daily))).length+" sessions",_pHrs,tHrs,_dailySeries(_mine(_aD),"duration",_R),'daily')}
     ${_kpi(dataColor("ot"),"Overtime",tOT,"hm",applyReportFilters(visibleRows(state.overtime)).length+" entries",_pOT,tOT,_dailySeries(_mine(_aO),"hours",_R),'overtime')}
-    ${_kpi(dataColor("travel"),"Travel Days",tTr,"int",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(_aT),"days",_R),'travel')}
+    ${_kpi(dataColor("travel"),"Travel Days",tTr,"days",applyReportFilters(visibleRows(state.travel)).length+" trips",_pTr,tTr,_dailySeries(_mine(_aT),"days",_R),'travel')}
     ${_kpi(dataColor("perdiem"),"Per Diem",tPD,"money","IQD total",_pPD,tPD,_dailySeries(_mine(_aT),"perDiem",_R),'perdiem')}
   </div>`
   };
@@ -1525,6 +1554,7 @@ window.dlDraftRestore = async function(){
      !(await uiConfirm("Restore the unsaved entry?\n\nIt replaces what is on the form now.", {okText:"Restore", danger:false}))) return;
   const dropped=!!d._imagesDropped; delete d._imagesDropped;
   dailyForm=_dlDraftMeta(d);
+  window._devEdit=null;      // v347: device changes typed on the form it replaces are not this entry's
   _dlDropPending();
   window._draftToastShown=true;
   saveDailyDraft();
@@ -1753,7 +1783,7 @@ function _dlFences(){
 // see or clear would ride along silently into the entry and the device record.
 function _dlSetDevice(f, serial){
   serial = String(serial || "").trim();
-  const dp = _dlDevPlace(f), site = dp.site;
+  const dp = _dlDevPlace(f, serial), site = dp.site;
   const perms = getEmpPermissions(f.employee || (state.profile && state.profile.employeeName) || "");
   const ok = !!serial && !!site && (isAdmin() || perms.deviceTracking) &&
     (state.devices||[]).some(d => (d.project||"") === dp.project && (d.site||"") === site && d.serialNumber === serial);
@@ -1780,12 +1810,28 @@ window.dlDetectSite = async function(){
   });
   if(!best) return;
   if(best.m > best.radius) return toast(`\u{1F4CD} No registered site here — nearest is ${best.site} (${_dlDist(best.m)} away)`);
-  _dlSetSingleProject(f, best.project);
-  setPlaces(f, "area", [best.area]);
-  setPlaces(f, "site", [best.site]);
+  if(dlpMulti(f)){
+    if(!_dlPlaceInBlock(f, best.project, best.area, best.site)) return toast(`\u{1F4CD} You are at ${best.project} › ${best.site} — add that project to this entry first`);
+  } else {
+    _dlSetSingleProject(f, best.project);
+    setPlaces(f, "area", [best.area]);
+    setPlaces(f, "site", [best.site]);
+  }
   saveDailyDraft(); render();
   saveToast(`\u{1F4CD} ${best.project} › ${best.area} › ${best.site} (${best.m} m)`);
 };
+// v347: the place of ONE project of an entry on several. "Detect site", a scanned
+// device and a linked request made their project the only one, and the other
+// projects went with their hours, texts, photos and parts, without a word.
+// False when that project is not on the entry.
+function _dlPlaceInBlock(f, project, area, site){
+  dlpSync(f);
+  const b = f.projBlocks && f.projBlocks[project];
+  if(!b) return false;
+  if(area){ b.areas = [area]; b.sites = site ? [site] : []; }
+  dlpSync(f);
+  return true;
+}
 // One project, chosen programmatically, with what hung off the old choice
 // dropped — the same cleanup the project picker does by hand.
 function _dlSetSingleProject(f, name){
@@ -1845,7 +1891,14 @@ function _dlLinkRequest(f, reqId){
   if(!r) return false;
   f.requestId = r.id;
   const pn = String(r.project || "").trim();
-  if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+  if(dlpMulti(f)){                                 // v347: the other projects of the entry stay
+    if(_dlPlaceInBlock(f, pn, r.area, r.site)){
+      const b = f.projBlocks[pn];
+      if(r.projectCode && !b.codes.length && projCodeList(pn).includes(r.projectCode)) b.codes = [r.projectCode];
+      if(r.deviceSerial && !f.deviceSerial && !/^id:/.test(r.deviceSerial)) _dlSetDevice(f, r.deviceSerial);
+    }
+  }
+  else if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
   if(pn && projectList(f).length === 1 && projectList(f)[0] === pn){
     const proj = (state.projects||[]).find(p => (p.name||"").trim() === pn);
     if(r.projectCode && proj && Array.isArray(proj.codes) && proj.codes.includes(r.projectCode)) f.projectCode = r.projectCode;
@@ -1976,10 +2029,14 @@ window.dlScanDevice = function(){
       String(x.serialNumber||"").trim().toLowerCase() === k || String(x.deviceCode||"").trim().toLowerCase() === k);
     if(!d) return;
     const pn = String(d.project||"").trim();
-    if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
-    if(d.area) setPlaces(f, "area", [d.area]);
-    if(d.site) setPlaces(f, "site", [d.site]);
-    if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    if(dlpMulti(f)){                               // v347: see _dlPlaceInBlock
+      if(!_dlPlaceInBlock(f, pn, d.area, d.site)) return void setTimeout(()=>toast(`⚠ This device belongs to ${pn||"no project"} — add that project to this entry first`), 300);
+    } else {
+      if(pn && (state.projects||[]).some(p => (p.name||"").trim() === pn)) _dlSetSingleProject(f, pn);
+      if(d.area) setPlaces(f, "area", [d.area]);
+      if(d.site) setPlaces(f, "site", [d.site]);
+      if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    }
     if(!_dlSetDevice(f, d.serialNumber)) setTimeout(()=>toast("⚠ This device cannot be linked here (check the project, site or your device permission)"), 300);
     saveDailyDraft(); render();
   });
@@ -2038,6 +2095,15 @@ async function _dlOverlapGate(f, editId){
   await uiChoose(msg, [{v:"ok", label:"Change the times", primary:true}], {title:"Hours overlap"});
   return false;
 }
+// v347: a start without its end (End forgotten) was saved as 0:00 hours with
+// "Saved \u2713". The person is told and decides; an edit that leaves the times as
+// they were asks nothing.
+async function _dlTimeGate(f, editId){
+  if(!f.start === !f.end) return true;
+  const was = editId ? (state.daily||[]).find(r => r.id === editId) : null;
+  if(was && (was.start||"") === (f.start||"") && (was.end||"") === (f.end||"")) return true;
+  return !!(await uiConfirm(`The ${f.start ? "end" : "start"} time is missing\n\nThis entry would count 0:00 hours. Save it anyway?`, {okText:"Save anyway", danger:false}));
+}
 Object.assign(window,{dailyOverlaps, dlLinkOptions, dlLinkApply, _dlLastEntryOf, _dlFences, _dlApplyPrefill});
 
 // ── The optional blocks, as named pieces so a phone can fold them away ──
@@ -2059,7 +2125,7 @@ function _dlCodeBlock(){
             <option value="">➕ Add another code…</option>
             ${_left.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("")}
           </select>` : "";
-        const _head = `<label>🔖 Project Code${_req} <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span>${_split ? ` <span style="color:#1565C0;font-weight:700">· ${_list.length} codes</span>` : ""}</label>`;
+        const _head = `<label>🔖 Project Code${_req} <span style="font-size:10px;color:var(--muted)">(which work stream / contract)</span>${_split ? ` <span style="color:var(--s1565C0,#1565C0);font-weight:700">· ${_list.length} codes</span>` : ""}</label>`;
         const _pmBox = _isPM&&isAdmin()?`<label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:9px 12px;background:#FFF3E0;border:1px solid #EAD3AE;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;color:#7A4A00">
           <input type="checkbox" ${dailyForm.pmFinal?"checked":""} onchange="window.dailyForm.pmFinal=this.checked" style="width:16px;height:16px;accent-color:#E65100">
           🏁 Final log of this maintenance round — closes it & sets the next due date from THIS entry's date
@@ -2068,8 +2134,8 @@ function _dlCodeBlock(){
           return `<div class="field full" id="dlCodeBox">${_head}
           <select onchange="dlCodePick(this.value)">
             <option value="">— None —</option>
-            ${_codes.map(c=>`<option ${dailyForm.projectCode===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
-            ${dailyForm.projectCode && !_codes.includes(dailyForm.projectCode) ? `<option selected>${escapeHtml(dailyForm.projectCode)}</option>` : ""}
+            ${_codes.map(c=>`<option value="${escapeHtml(c)}" ${dailyForm.projectCode===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+            ${dailyForm.projectCode && !_codes.includes(dailyForm.projectCode) ? `<option value="${escapeHtml(dailyForm.projectCode)}" selected>${escapeHtml(dailyForm.projectCode)}</option>` : ""}
           </select>
           ${_add ? `<div style="margin-top:7px">${_add}</div>
           <div style="font-size:11px;color:var(--muted);margin-top:5px">Worked under more than one code? Add the other code and split the hours — each code then shows its own hours in the reports.</div>` : ""}
@@ -2077,6 +2143,7 @@ function _dlCodeBlock(){
           </div>`;
         }
         const tot = dlCodeTotal(dailyForm);
+        _allocRest(dailyForm.codeAlloc, dailyForm._codeTyped, _list, tot);   // v347
         const al = dailyForm.codeAlloc || {};
         return `<div class="field full" id="dlCodeBox">${_head}
           <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:7px">
@@ -2396,6 +2463,7 @@ function dlpBlocksHTML(){
   dlpSync(f);
   const siteReq = !isAdmin() && getEmpPermissions(f.employee || (state.profile && state.profile.employeeName) || "").equipmentRequired;
   const list = projectList(f);
+  list.forEach(p => { const b = f.projBlocks[p]; if(b.codes.length > 1) _allocRest(b.codeAlloc, b.codeTyped, b.codes, _dlpShare(f, p)); });   // v347
   return `<div class="field full dlpb-wrap">
     <div class="dlpb-intro">Each project keeps its own area, site and project code. One Save stores each project as its own part.</div>
     ${list.map((p, i) => {
@@ -2495,9 +2563,13 @@ window.dlpCodeHours = function(p, c, v){
   dlpRefresh(f);
 };
 // Where the device picker looks: with several projects, the first project
-// that has a site chosen, at that site.
-function _dlDevPlace(f){
+// that has a site chosen, at that site. v347: or the project of the device
+// already chosen (or being chosen), when its site is on the entry.
+function _dlDevPlace(f, serial){
   if(dlpMulti(f)){
+    const want = serial || f.deviceSerial, d = want ? (state.devices||[]).find(x => x.serialNumber === want) : null;
+    const dp = d ? String(d.project||"").trim() : "";
+    if(dp && projectList(f).includes(dp) && dlpBlock(f, dp).sites.includes(d.site||"")) return {project:dp, site:d.site};
     for(const p of projectList(f)){ const b = dlpBlock(f, p); if(b.sites[0]) return {project:p, site:b.sites[0]}; }
     return {project:"", site:""};
   }
@@ -2531,35 +2603,35 @@ function _dlDeviceBlock(){
           ${siteDevices.map(d=>`<option value="${escapeHtml(d.serialNumber)}" ${d.serialNumber===(dailyForm.deviceSerial||"")?"selected":""}>${escapeHtml(d.deviceName||d.serialNumber)}${d.ipAddress?' · '+escapeHtml(d.ipAddress):''}</option>`).join("")}
         </select></div>
       ${selDev ? `
-      <div class="field full" style="background:#F0F7FF;border:1px solid #B3D4FF;border-radius:12px;padding:12px;margin-top:2px">
-        <div style="font-size:12px;font-weight:700;color:#03308B;margin-bottom:8px">🔧 Update device: ${escapeHtml(selDev.deviceName||selDev.serialNumber)}
-          <span style="font-size:10px;font-weight:600;color:#1565C0;background:#E3F2FD;padding:1px 7px;border-radius:8px;margin-left:4px">syncs centrally</span>
+      <div class="field full" style="background:var(--tF0F7FF,#F0F7FF);border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:12px;padding:12px;margin-top:2px">
+        <div style="font-size:12px;font-weight:700;color:var(--t03308B,#03308B);margin-bottom:8px">🔧 Update device: ${escapeHtml(selDev.deviceName||selDev.serialNumber)}
+          <span style="font-size:10px;font-weight:600;color:var(--s1565C0,#1565C0);background:var(--tE3F2FD,#E3F2FD);padding:1px 7px;border-radius:8px;margin-left:4px">syncs centrally</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div>
-            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Status</label>
-            <select onchange="window._setDevEdit('status',this.value)" style="width:100%;padding:7px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px;background:var(--card)">
+            <label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">Status</label>
+            <select onchange="window._setDevEdit('status',this.value)" style="width:100%;padding:7px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px;background:var(--card)">
               ${DEVICE_STATUSES.map(s=>`<option value="${escapeHtml(s)}" ${s===(window._devEdit?.status ?? selDev.status)?"selected":""}>${escapeHtml(s)}</option>`).join("")}
             </select>
           </div>
           <div>
-            <label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Install Date</label>
-            <input type="date" value="${escapeHtml(window._devEdit?.installDate ?? selDev.installDate ?? '')}" onchange="window._setDevEdit('installDate',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px">
+            <label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">Install Date</label>
+            <input type="date" value="${escapeHtml(window._devEdit?.installDate ?? selDev.installDate ?? '')}" onchange="window._setDevEdit('installDate',this.value)" style="width:100%;padding:6px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px">
           </div>
           ${canFull ? `
-          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">IP Address</label>
-            <input value="${escapeHtml(window._devEdit?.ipAddress ?? selDev.ipAddress ?? '')}" onchange="window._setDevEdit('ipAddress',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
-          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Model</label>
-            <input value="${escapeHtml(window._devEdit?.model ?? selDev.model ?? '')}" onchange="window._setDevEdit('model',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
-          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Vendor</label>
-            <input value="${escapeHtml(window._devEdit?.vendor ?? selDev.vendor ?? '')}" onchange="window._setDevEdit('vendor',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
-          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Warranty Exp.</label>
-            <input type="date" value="${escapeHtml(window._devEdit?.warrantyExp ?? selDev.warrantyExp ?? '')}" onchange="window._setDevEdit('warrantyExp',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
-          <div><label style="font-size:11px;font-weight:700;color:#475569;display:block;margin-bottom:3px">Stack</label>
-            <input value="${escapeHtml(window._devEdit?.stack ?? selDev.stack ?? '')}" onchange="window._setDevEdit('stack',this.value)" style="width:100%;padding:6px 8px;border:1px solid #B3D4FF;border-radius:8px;font-size:12px"></div>
-          ` : `<div style="grid-column:1/3;font-size:10px;color:#94A3B8">Only Status & Install Date are editable. Full edit needs admin permission.</div>`}
+          <div><label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">IP Address</label>
+            <input value="${escapeHtml(window._devEdit?.ipAddress ?? selDev.ipAddress ?? '')}" onchange="window._setDevEdit('ipAddress',this.value)" style="width:100%;padding:6px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">Model</label>
+            <input value="${escapeHtml(window._devEdit?.model ?? selDev.model ?? '')}" onchange="window._setDevEdit('model',this.value)" style="width:100%;padding:6px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">Vendor</label>
+            <input value="${escapeHtml(window._devEdit?.vendor ?? selDev.vendor ?? '')}" onchange="window._setDevEdit('vendor',this.value)" style="width:100%;padding:6px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">Warranty Exp.</label>
+            <input type="date" value="${escapeHtml(window._devEdit?.warrantyExp ?? selDev.warrantyExp ?? '')}" onchange="window._setDevEdit('warrantyExp',this.value)" style="width:100%;padding:6px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px"></div>
+          <div><label style="font-size:11px;font-weight:700;color:var(--t475569,#475569);display:block;margin-bottom:3px">Stack</label>
+            <input value="${escapeHtml(window._devEdit?.stack ?? selDev.stack ?? '')}" onchange="window._setDevEdit('stack',this.value)" style="width:100%;padding:6px 8px;border:1px solid var(--tB3D4FF,#B3D4FF);border-radius:8px;font-size:12px"></div>
+          ` : `<div style="grid-column:1/3;font-size:10px;color:var(--muted)">Only Status & Install Date are editable. Full edit needs admin permission.</div>`}
         </div>
-        <div style="font-size:10px;color:#64748B;margin-top:6px">Saving this entry will update the device in the central registry.</div>
+        <div style="font-size:10px;color:var(--t64748B,#64748B);margin-top:6px">Saving this entry will update the device in the central registry.</div>
       </div>` : ''}`;
 }
 function _dlNotesBlock(){
@@ -2630,7 +2702,7 @@ function renderDailyLog(){
     if(dailyForm.dateAuto===undefined) dailyForm.dateAuto = true;   // legacy draft
     const _was=dailyForm.date;
     if(rollAutoDate(dailyForm) && _was){
-      setTimeout(()=>saveToast(`📅 Draft was from ${fmtDate(_was)} — date updated to today`),700);
+      setTimeout(()=>toast(`📅 Draft was from ${fmtDate(_was)} — date updated to today`),700);
     }
   }
   // Ensure fields exist (backward compat for edit)
@@ -2683,7 +2755,7 @@ function renderDailyLog(){
     </div>` : "";
   // Project options for filter
   const projOptions = [...new Set(state.daily.map(r=>r.project).filter(Boolean))].sort();
-  const empOptions=allEmployees();
+  const empOptions=allEmployees();   // v347: each option below carries its value; without one the browser shortens double spaces, and the entry was saved under a name nobody has
   // Location stats (hours by location) — respect active period
   const locStats = state.locations.map(l=>{
     const items = filterByPeriod(visibleRows(state.daily)).filter(r=>hasPlace(r,"location",l.name));
@@ -2708,7 +2780,7 @@ function renderDailyLog(){
                 ⚠ Your account has no employee profile linked.<br>
                 <span style="font-weight:400">Ask your administrator to set your "Employee Name" in the Users tab.</span>
               </div>`)
-          :`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(isSupervisor()&&!isHR()?myTeamEmployees():empOptions, dailyForm.employee, dailyForm.date).map(e=>`<option ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>
+          :`<select onchange="window.dailyForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(isSupervisor()&&!isHR()?myTeamEmployees():empOptions, dailyForm.employee, dailyForm.date).map(e=>`<option value="${escapeHtml(e)}" ${e===dailyForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>
           ${isSupervisor()&&!isHR()?`<p style="font-size:11px;color:#6A1B9A;margin-top:4px">👔 You can log for your team members.</p>`:''}`}
       </div>
       ${_dlLinkBlock()}
@@ -2749,14 +2821,14 @@ function renderDailyLog(){
       <div class="field"><label>Duration</label>
         <div class="auto green ${dur>0?"":"empty"}">${dur>0?fmtHM(dur):"—"}</div></div>
         ${_ovn && _seg && _seg.length > 1 ? `<div class="field full" style="margin-top:-4px">
-          <div style="background:rgba(21,101,192,.10);border:1px solid #1565C0;color:#1565C0;border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.6">
+          <div style="background:rgba(var(--r1565C0,21,101,192),.10);border:1px solid var(--s1565C0,#1565C0);color:var(--s1565C0,#1565C0);border-radius:8px;padding:7px 10px;font-size:11.5px;line-height:1.6">
             \u{1F319} <b>Overnight shift</b> \u2014 ends ${escapeHtml(fmtDate(shiftEndDate(dailyForm)))}.
             It is saved as one entry for each day, so every day shows exactly the hours worked on it:
             <b>${escapeHtml(fmtHM(_seg[0].hours))}</b> on ${escapeHtml(fmtDate(_seg[0].date))},
             <b>${escapeHtml(fmtHM(_seg[1].hours))}</b> on ${escapeHtml(fmtDate(_seg[1].date))}.
           </div></div>` : ""}
       <div class="field"><label>Dept (auto)</label>
-        <div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
+        <div class="auto purple ${dept?"":"empty"}">${dept?escapeHtml(dept):"—"}</div></div>
       ${_dlCompact ? "" : _dlNotesBlock()}
 
       <!-- ═══ RESOLUTION SECTION (MANDATORY) — v289: resolutionSectionHTML() ═══ -->
@@ -2775,9 +2847,9 @@ function renderDailyLog(){
       ${locStats.map(l=>`
         <div class="loc-card" role="button" tabindex="0" title="Open every activity at ${escapeHtml(l.name)} \u2014 filter by date, export PDF or Excel"
              onclick="openLocReport(${jsArg(l.name)})" onkeydown="if(event.key==='Enter'){event.preventDefault();openLocReport(${jsArg(l.name)})}"
-             style="border:1px solid var(--line);border-left:4px solid #2E5FA3;border-radius:8px;padding:10px 12px;background:var(--card)">
+             style="border:1px solid var(--line);border-left:4px solid var(--t2E5FA3,#2E5FA3);border-radius:8px;padding:10px 12px;background:var(--card)">
           <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:0.5px">📍 ${escapeHtml(l.name)}</div>
-          <div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E5FA3;margin-top:2px">${fmtHM(l.hours)}</div>
+          <div style="font-family:'DM Serif Display',serif;font-size:18px;color:var(--t2E5FA3,#2E5FA3);margin-top:2px">${fmtHM(l.hours)}</div>
           <div style="font-size:10px;color:var(--muted)">${l.count} ${l.count===1?'entry':'entries'}</div>
           <div class="loc-card-go">Activities &amp; report \u203A</div>
         </div>
@@ -2791,7 +2863,7 @@ function renderDailyLog(){
       <span class="count-pill">${rows.length}</span>
       <div style="display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;align-items:center">
         ${typeof galCan==="function"&&galCan()?`<button type="button" class="btn btn-sm btn-secondary" onclick="galOpen({})" title="Every photo of a site, by date">\u{1F4F7} Site photos</button>`:""}
-        <div style="display:flex;align-items:center;gap:3px;background:#f5f7ff;border:1px solid var(--line);border-radius:8px;padding:0 6px">
+        <div style="display:flex;align-items:center;gap:3px;background:var(--tF5F7FF,#f5f7ff);border:1px solid var(--line);border-radius:8px;padding:0 6px">
           <span style="font-size:10px;color:#888;white-space:nowrap"># Entry</span>
           <input type="number" min="1" placeholder="e.g. 12" value="${dailyEntryNo}"
             onchange="window.dailyEntryNo=this.value;render()"
@@ -2810,28 +2882,28 @@ function renderDailyLog(){
         const imgs = (r.resolutionImages||[]);
         const hasRes = imgs.length > 0 || (r.resolutionText||"").length > 0;
         return `<tr>
-          <td style="text-align:center;font-size:11px;font-weight:700;color:#03308B;background:#f0f4ff;white-space:nowrap">${r.entryNo ? formatEntryNo(r.entryNo) : '<span style="color:#bbb">—</span>'}</td>
+          <td style="text-align:center;font-size:11px;font-weight:700;color:var(--t03308B,#03308B);background:var(--tF0F4FF,#f0f4ff);white-space:nowrap">${r.entryNo ? formatEntryNo(r.entryNo) : '<span style="color:#bbb">—</span>'}</td>
           <td>${fmtDate(r.date)}${(()=>{ const b=apprBadge(r); if(!b) return "";
             const note = isRejectedAppr(r)&&r.approvalNote
               ? `<div style="font-size:var(--f-2xs);color:var(--danger);margin-top:3px;line-height:1.45;max-width:150px;white-space:normal">↩ ${escapeHtml(r.approvalNote)}</div>` : "";
             return `<div style="margin-top:4px">${b}${note}</div>`; })()}</td>
           ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
-          <td>${typeof prjMark==="function"?prjMark(r.project):""}${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:#1565C0;margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}${(r.requestId||r.taskId)?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${r.requestId?"a client request":"a task"}">\u{1F517} ${escapeHtml(_dlLinkLabel(r))}</div>`:''}</td>
+          <td>${typeof prjMark==="function"?prjMark(r.project):""}${escapeHtml(r.project||"")}${r.projectCode?` <span style="font-size:9px;background:#FFF3E0;color:#E65100;border:1px solid #EAD3AE;padding:1px 6px;border-radius:8px;font-weight:700">${escapeHtml(r.projectCode)}</span>`:""}${(r.area||r.site)?`<div style="font-size:10px;color:var(--s1565C0,#1565C0);margin-top:2px">${r.area?`🗺️ ${escapeHtml(r.area)}`:''}${r.site?` · 📍 ${escapeHtml(r.site)}`:''}</div>`:''}${(r.requestId||r.taskId)?`<div style="font-size:10px;color:#6A1B9A;margin-top:2px;font-weight:700" title="Logged against ${r.requestId?"a client request":"a task"}">\u{1F517} ${escapeHtml(_dlLinkLabel(r))}</div>`:''}</td>
           <td>${deptBadge(r.dept)}</td>
-          <td>${r.location?`<span style="background:#E3F2FD;color:#1565C0;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">📍 ${escapeHtml(r.location)}</span>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'} ${gpsBadgeHTML(r)}</td>
+          <td>${r.location?`<span style="background:var(--tE3F2FD,#E3F2FD);color:var(--s1565C0,#1565C0);padding:2px 8px;border-radius:12px;font-size:11px;font-weight:600">📍 ${escapeHtml(r.location)}</span>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'} ${gpsBadgeHTML(r)}</td>
           <td><strong style="color:#2E7D32">${fmtHM(r.duration)}</strong>${
             // An entry saved before v274 that still runs past midnight is ONE
             // record on one day. Say so, and say how to fix it: Update cuts it.
             (!r.splitGroup && typeof isOvernight==="function" && isOvernight(r) && daySegments(r).length > 1)
-              ? `<div style="font-size:10px;color:#1565C0;font-weight:700;white-space:nowrap" title="Open with \u270F\uFE0F and press Update to record each day separately">\u{1F319} ${daySegments(r).map(s=>fmtHM(s.hours)+" "+fmtDate(s.date).slice(0,6)).join(" + ")} \u2014 Update to split</div>`
+              ? `<div style="font-size:10px;color:var(--s1565C0,#1565C0);font-weight:700;white-space:nowrap" title="Open with \u270F\uFE0F and press Update to record each day separately">\u{1F319} ${daySegments(r).map(s=>fmtHM(s.hours)+" "+fmtDate(s.date).slice(0,6)).join(" + ")} \u2014 Update to split</div>`
               : (r.splitGroup && r.splitOf > 1 ? `<div style="font-size:10px;color:var(--muted)">\u{1F517} ${r.splitIndex}/${r.splitOf}</div>` : "")
           }</td>
           <td>${hasRes?`<button class="btn btn-sm" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000;font-weight:700" onclick="viewResolution('${r.id}')" title="View resolution">📷 ${imgs.length}</button>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'}</td>
           <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editDaily('${r.id}')">${ICN.edit}</button>
-              <button class="btn btn-sm btn-danger" onclick="delDaily('${r.id}')">${ICN.del}</button>`:""}${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700;margin-left:4px" onclick="openWaShareById('${r.id}')" title="Share to WhatsApp">📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#03308B;color:white;border:none;font-weight:700;margin-left:4px" onclick="openEmailShareById('${r.id}')" title="Send Email">📧</button>`:""}</td>
+              <button class="btn btn-sm btn-danger" onclick="delDaily('${r.id}')">${ICN.del}</button>`:""}${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700;margin-left:4px" onclick="openWaShareById('${r.id}')" title="Share to WhatsApp">📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:white;border:none;font-weight:700;margin-left:4px" onclick="openEmailShareById('${r.id}')" title="Send Email">📧</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
     </table></div>
-    ${rows.length>50 && !window._dailyShowAll?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#E3F2FD;border:1px solid #90CAF9;color:#1565C0;font-weight:700" onclick="window._dailyShowAll=true;render()">▲ Show all ${rows.length} entries (showing the latest 50)</button></div>`:''}
+    ${rows.length>50 && !window._dailyShowAll?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9);color:var(--s1565C0,#1565C0);font-weight:700" onclick="window._dailyShowAll=true;render()">▲ Show all ${rows.length} entries (showing the latest 50)</button></div>`:''}
     ${window._dailyShowAll && rows.length>50?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#F5F5F5;border:1px solid #ccc;color:#666;font-weight:600" onclick="window._dailyShowAll=false;render()">▼ Show less (latest 50)</button></div>`:''}
   </div>`;
 }
@@ -3123,6 +3195,21 @@ async function _dlOneSave(fn){
 }
 function saveDaily(){ return _dlOneSave(_saveDailyRun); }
 function saveDailyAndNext(){ return _dlOneSave(_saveDailyAndNextRun); }
+// What a new entry's resolution still lacks, or null.
+function _dlResErr(r, perms){
+  const txt = (r.resolutionText||"").trim();
+  if(isAdmin()){
+    if(txt.length > 0 && txt.length < 10) return "Resolution description too short (min 10 chars)";
+  } else if(perms.resolutionRequired){
+    if(txt.length < 10) return "Resolution description required (min 10 chars)";
+    if(!r.resolutionImages || r.resolutionImages.length < 1) return "At least 1 resolution photo is required";
+    if(!r.workType) return "⚠ Please select a Work Type";
+    if(!r.taskStatus) return "⚠ Please select a Task Status";
+    if(!r.taskCategory) return "⚠ Please select a Category";
+    if(!r.taskSubcategory) return "⚠ Please select a Subcategory";
+  }
+  return null;
+}
 async function _saveDailyRun(){
   // Specific validation messages — tell the user exactly what's missing
   if(isEmployee() && !state.profile.employeeName){
@@ -3157,20 +3244,7 @@ async function _saveDailyRun(){
   // resolution is held to the same rules, and a failure opens that project's
   // tab so the person sees exactly which piece of work is incomplete.
   if(!dailyEditId){
-    const _resErr = (r) => {
-      const txt = (r.resolutionText||"").trim();
-      if(isAdmin()){
-        if(txt.length > 0 && txt.length < 10) return "Resolution description too short (min 10 chars)";
-      } else if(perms.resolutionRequired){
-        if(txt.length < 10) return "Resolution description required (min 10 chars)";
-        if(!r.resolutionImages || r.resolutionImages.length < 1) return "At least 1 resolution photo is required";
-        if(!r.workType) return "⚠ Please select a Work Type";
-        if(!r.taskStatus) return "⚠ Please select a Task Status";
-        if(!r.taskCategory) return "⚠ Please select a Category";
-        if(!r.taskSubcategory) return "⚠ Please select a Subcategory";
-      }
-      return null;
-    };
+    const _resErr = r => _dlResErr(r, perms);
     // v332: the same holds for each project code of a split entry.
     resSyncProjects(dailyForm);
     const _units = resUnits(dailyForm);
@@ -3222,6 +3296,7 @@ async function _saveDailyRun(){
     }
   }
 
+  if(!(await _dlTimeGate(dailyForm, dailyEditId))) return;               // v347
   // ── The same person cannot be in two places at once (v277) ──
   if(!(await _dlOverlapGate(dailyForm, dailyEditId))) return;
 
@@ -3336,8 +3411,10 @@ async function _saveDailyAndNextRun(){
       const _r = _c == null ? dailyForm : resFor(dailyForm, _c);
       const _pre = _c == null ? "" : (_u.mode === "code" ? "\u{1F516} " + _c : dlpKeyLabel(_c)) + ": ";
       const _open = () => { if(_c != null && _c !== dailyForm.resProj){ resLoad(dailyForm, _c); render(); } };
-      if(String(_r.resolutionText||"").trim().length < 10){ _open(); return toast(_pre + "Resolution description required (min 10 chars)"); }
-      if(!isAdmin() && (!_r.resolutionImages || _r.resolutionImages.length < 1)){ _open(); return toast(_pre + "At least 1 resolution photo is required"); }
+      // v347: the same rule as Add Entry. This button asked for a text and a photo
+      // also where the form itself says "Optional", and let a missing status through.
+      const _re = _dlResErr(_r, getEmpPermissions(dailyForm.employee));
+      if(_re){ _open(); return toast(_pre + _re); }
     }
   }
   if(isEmployee()) return toast("Use Save for single entry");
@@ -3364,6 +3441,7 @@ async function _saveDailyAndNextRun(){
     const _pb = dlpCheck(dailyForm, !isAdmin() && getEmpPermissions(dailyForm.employee).equipmentRequired);
     if(_pb){ dlpShow(_pb.p); return toast("⚠ " + _pb.msg); }
   }
+  if(!(await _dlTimeGate(dailyForm, null))) return;                      // v347
   if(!(await _dlOverlapGate(dailyForm, null))) return;
   // A night shift is saved one day at a time here too, so a crew entered with
   // Save & Next is counted exactly like a person entered with Save. An entry
@@ -3600,13 +3678,13 @@ function viewResolution(recordId){
   const imgs = r.resolutionImages || [];
   const txt = r.resolutionText || "";
   const overlay = document.createElement('div'); overlay.className = "res-ov";   // v344: × looked for this window by its style text, which the browser rewrites, so it did nothing
-  overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,35,71,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(var(--r0F2347,15,35,71),0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
   overlay.onclick = (e) => { if(e.target === overlay) overlay.remove(); };
   overlay.innerHTML = `
     <div style="background:var(--card);border-radius:16px;max-width:700px;width:100%;max-height:90vh;overflow-y:auto;padding:0;box-shadow:0 24px 64px rgba(0,0,0,0.4)">
-      <div style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;padding:16px 20px;border-radius:16px 14px 0 0;display:flex;justify-content:space-between;align-items:center">
+      <div style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);color:white;padding:16px 20px;border-radius:16px 14px 0 0;display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div style="font-size:11px;letter-spacing:2px;color:#C9A84C;font-weight:700">RESOLUTION</div>
+          <div style="font-size:11px;letter-spacing:2px;color:var(--acc,#C9A84C);font-weight:700">RESOLUTION</div>
           <div style="font-size:16px;font-weight:700;margin-top:2px">${escapeHtml(r.employee||"")} · ${fmtDate(r.date)}</div>
           <div style="font-size:12px;opacity:0.85;margin-top:2px">${escapeHtml(r.project||"")}</div>
         </div>
@@ -3615,11 +3693,11 @@ function viewResolution(recordId){
       <div style="padding:20px">
         ${(r.workType||r.taskStatus||r.taskCategory||r.taskSubcategory||r.area||r.site) ? `
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px">
-            ${r.workType?`<span style="background:#E8EAF6;color:#3949AB;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🧭 ${escapeHtml(r.workType)}</span>`:''}
+            ${r.workType?`<span style="background:var(--tE8EAF6,#E8EAF6);color:var(--t3949AB,#3949AB);padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🧭 ${escapeHtml(r.workType)}</span>`:''}
             ${r.taskStatus?`<span style="background:${statusBg(r.taskStatus)};color:${statusColor(r.taskStatus)};padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">📊 ${escapeHtml(r.taskStatus)}</span>`:''}
             ${r.taskCategory?`<span style="background:#FCE4EC;color:#C2185B;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🗂️ ${escapeHtml(r.taskCategory)}${r.taskSubcategory?' › '+escapeHtml(r.taskSubcategory):''}</span>`:''}
             ${r.area?`<span style="background:#E8F5E9;color:#2E7D32;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">🗺️ ${escapeHtml(r.area)}</span>`:''}
-            ${r.site?`<span style="background:#E3F2FD;color:#1565C0;padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">📍 ${escapeHtml(r.site)}</span>`:''}
+            ${r.site?`<span style="background:var(--tE3F2FD,#E3F2FD);color:var(--s1565C0,#1565C0);padding:4px 10px;border-radius:12px;font-size:11px;font-weight:700">📍 ${escapeHtml(r.site)}</span>`:''}
           </div>
         ` : ''}
         ${(()=>{ const b=apprBadge(r); if(!b) return "";
@@ -3632,14 +3710,14 @@ function viewResolution(recordId){
             const w=buildWorkItems(all).find(x=>x.entries.some(e=>e.id===r.id));
             if(!w||w.visits<2) return "";
             const idx=w.entries.findIndex(e=>e.id===r.id)+1;
-            return `<div style="margin:0 0 14px;background:#F7F9FF;border:1px solid #DCE6F7;border-radius:8px;padding:10px 12px">
+            return `<div style="margin:0 0 14px;background:var(--tF7F9FF,#F7F9FF);border:1px solid var(--tDCE6F7,#DCE6F7);border-radius:8px;padding:10px 12px">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-                <span style="font-size:10px;font-weight:700;color:#1B3A6B;letter-spacing:.4px">🧵 WORK ITEM · VISIT ${idx}/${w.visits}</span>
+                <span style="font-size:10px;font-weight:700;color:var(--t1B3A6B,#1B3A6B);letter-spacing:.4px">🧵 WORK ITEM · VISIT ${idx}/${w.visits}</span>
                 <span style="font-size:10px;background:${statusBg(w.closed?"done":w.status)};color:${statusColor(w.closed?"done":w.status)};padding:2px 9px;border-radius:8px;font-weight:700">${escapeHtml(w.status)}</span>
-                <span style="font-size:10px;color:#7A8AA0">${fmtHM(w.hours)} total</span>
+                <span style="font-size:10px;color:var(--t7A8AA0,#7A8AA0)">${fmtHM(w.hours)} total</span>
               </div>
               <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap">
-                ${w.timeline.map((t,i)=>`${i?`<span style="color:#B8C6DC;margin:0 5px;font-size:11px">→</span>`:""}<span title="${escapeHtml(t.by)}" style="font-size:10px;background:var(--card);border:1px solid #DCE6F7;color:#1B3A6B;padding:3px 9px;border-radius:8px;font-weight:700">${escapeHtml(t.status)} <span style="color:#8A9AB0;font-weight:500">${fmtDate(t.date)}</span></span>`).join("")}
+                ${w.timeline.map((t,i)=>`${i?`<span style="color:var(--tB8C6DC,#B8C6DC);margin:0 5px;font-size:11px">→</span>`:""}<span title="${escapeHtml(t.by)}" style="font-size:10px;background:var(--card);border:1px solid var(--tDCE6F7,#DCE6F7);color:var(--t1B3A6B,#1B3A6B);padding:3px 9px;border-radius:8px;font-weight:700">${escapeHtml(t.status)} <span style="color:var(--t8A9AB0,#8A9AB0);font-weight:500">${fmtDate(t.date)}</span></span>`).join("")}
               </div>
             </div>`;
           }catch(e){ return ""; }
@@ -3647,17 +3725,17 @@ function viewResolution(recordId){
         ${txt ? `
           <div style="margin-bottom:16px">
             <div style="font-size:11px;color:#7F6000;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:6px">📋 Description</div>
-            <div style="background:#FFFEF7;border-left:3px solid #C9A84C;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.7;color:#1A202C;white-space:pre-wrap">${escapeHtml(txt)}</div>
+            <div style="background:#FFFEF7;border-left:3px solid #C9A84C;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.7;color:var(--t1A202C,#1A202C);white-space:pre-wrap">${escapeHtml(txt)}</div>
           </div>
         ` : ''}
         ${imgs.length > 0 ? `
           <div>
-            <div style="font-size:11px;color:#1B3A6B;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">📷 Photos (${imgs.length})</div>
+            <div style="font-size:11px;color:var(--t1B3A6B,#1B3A6B);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">📷 Photos (${imgs.length})</div>
             <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
               ${imgs.map((img,idx)=>`
-                <div style="border:2px solid #E0E6ED;border-radius:8px;overflow:hidden;background:#F7FAFC">
+                <div style="border:2px solid var(--tE0E6ED,#E0E6ED);border-radius:8px;overflow:hidden;background:var(--tF7FAFC,#F7FAFC)">
                   <img src="${img.data}" style="width:100%;height:auto;display:block;cursor:pointer" onclick="phOpenDaily(${jsArg(recordId)},${idx})" alt="Photo ${idx+1}">
-                  <div style="padding:5px 8px;background:#1B3A6B;color:white;font-size:10px;font-weight:600;display:flex;justify-content:space-between;align-items:center">
+                  <div style="padding:5px 8px;background:var(--t1B3A6B,#1B3A6B);color:white;font-size:10px;font-weight:600;display:flex;justify-content:space-between;align-items:center">
                     <span>📷 ${idx+1} · ${img.sizeKB||base64SizeKB(img.data)} KB</span>
                     ${isAdmin() ? `<button onclick="deleteResolutionImageFromRecord(${jsArg(recordId)},${idx}).then(ok=>{ if(ok) this.closest('.res-ov').remove(); })" style="background:#C53030;color:white;border:none;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:700" title="Admin: Delete">×</button>` : ''}
                   </div>
@@ -3782,7 +3860,9 @@ function editDaily(id){
   }
 }
 async function delDaily(id){ await deleteWithUndo("daily", id, "Entry deleted"); }
-function cancelDaily(){dailyForm=null;dailyEditId=null;render();}
+// v347: with the device box emptied too. A status set on the cancelled form was
+// sent to the device of the entry that came back on the form.
+function cancelDaily(){dailyForm=null;dailyEditId=null;window._devEdit=null;render();}
 Object.assign(window,{
   saveDaily,saveDailyAndNext,editDaily,delDaily,cancelDaily,
   handleResolutionImages, removeResolutionImage,
@@ -3911,7 +3991,7 @@ function renderOvertime(){
   if(!otForm){
     otForm={date:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",hours:"",start:"",end:"",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
   }
-  const dept=projDept(otForm.project),day=dayName(otForm.date);
+  const dept=projDeptsText(otForm),day=dayName(otForm.date);   // v347: the departments of every project, as Travel saves them
   const rows=applyReportFilters(visibleRows(state.overtime));
   const empOptions=allEmployees();
 
@@ -3920,7 +4000,7 @@ function renderOvertime(){
     ${_fdBanner("ot")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
-        ${isEmployee()?`<select onchange="window.otForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.otForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, otForm.employee, otForm.date).map(e=>`<option ${e===otForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
+        ${isEmployee()?`<select onchange="window.otForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.otForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, otForm.employee, otForm.date).map(e=>`<option value="${escapeHtml(e)}" ${e===otForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
       <div class="field"><label>Date <span class="req">*</span></label><input type="date" value="${otForm.date}" onchange="window.otForm.date=this.value;window.otForm.dateAuto=false;render()"></div>
       <div class="field"><label>Start Time <span class="req">*</span></label>
         <input type="time" value="${otForm.start||''}" onchange="window.otForm.start=this.value;window.updateOTDuration();render()"></div>
@@ -3939,7 +4019,7 @@ function renderOvertime(){
           : `Overtime is the time outside them.`}</div></div>`; })()}
       ${projectPicker("otForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),Number(otForm.hours)||timeToHrs(otForm.start,otForm.end)||0,"hours","Project")}
       ${hrCodeBlock("otForm")}
-      <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
+      <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept?escapeHtml(dept):"—"}</div></div>
       ${placePicker("otForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
       <div class="field full"><label>Notes</label><input value="${escapeHtml(otForm.notes||"")}" oninput="window.otForm.notes=this.value" placeholder="Optional"></div>
     </div>
@@ -4107,7 +4187,7 @@ function renderTravel(){
   if(!trForm){
     trForm={date:today(),dateTo:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",days:"1",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
   }
-  const dept=projDept(trForm.project),pd=trForm.days?Number(trForm.days)*PER_DIEM_RATE:0;
+  const dept=projDeptsText(trForm),pd=trForm.days?Number(trForm.days)*PER_DIEM_RATE:0;
   const rows=applyReportFilters(visibleRows(state.travel));
   const empOptions=allEmployees();
 
@@ -4116,14 +4196,14 @@ function renderTravel(){
     ${_fdBanner("tr")}
     <div class="form-grid">
       <div class="field"><label>Employee <span class="req">*</span></label>
-        ${isEmployee()?`<select onchange="window.trForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.trForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, trForm.employee, trForm.date).map(e=>`<option ${e===trForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
+        ${isEmployee()?`<select onchange="window.trForm.employee=this.value;render()"><option value="${escapeHtml(state.profile.employeeName||"")}" selected>${escapeHtml(state.profile.employeeName||"")}</option></select>`:`<select onchange="window.trForm.employee=this.value;render()"><option value="">— Select —</option>${empPickList(empOptions, trForm.employee, trForm.date).map(e=>`<option value="${escapeHtml(e)}" ${e===trForm.employee?"selected":""}>${escapeHtml(e)}</option>`).join("")}</select>`}</div>
       <div class="field"><label>From <span class="req">*</span></label><input type="date" value="${trForm.date}" onchange="window.trForm.date=this.value;window.trForm.dateAuto=false;if(!window.trForm.dateTo||window.trForm.dateTo<this.value)window.trForm.dateTo=this.value;trSyncDays()"></div>
       <div class="field"><label>To <span class="req">*</span></label><input type="date" min="${trForm.date||""}" value="${trForm.dateTo||""}" onchange="window.trForm.dateTo=this.value;window.trForm.dateAuto=false;trSyncDays()"></div>
       <div class="field"><label>Days (auto)</label><div class="auto green ${Number(trForm.days)>0?"":"empty"}">${Number(trForm.days)>0?trForm.days+(Number(trForm.days)===1?" day":" days"):"—"}</div></div>
       <div class="field"><label>Per Diem (auto)</label><div class="auto yellow ${pd>0?"":"empty"}">${pd>0?fmtMoney(pd)+" IQD":"—"}</div></div>
       ${projectPicker("trForm",(state.projects||[]).map(p=>(p.name||"").trim()).filter(Boolean),Number(trForm.days)||0,"days","Project")}
       ${hrCodeBlock("trForm")}
-      <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept||"—"}</div></div>
+      <div class="field"><label>Dept (auto)</label><div class="auto purple ${dept?"":"empty"}">${dept?escapeHtml(dept):"—"}</div></div>
       ${placePicker("trForm","location",(state.locations||[]).map(l=>(l.name||"").trim()).filter(Boolean),"Location")}
       <div class="field"><label>Per Diem Status</label><select onchange="window.trForm.perDiemStatus=this.value;render()">
         <option value="received" ${(trForm.perDiemStatus||"received")==="received"?"selected":""}>✅ Received</option>
@@ -4149,7 +4229,7 @@ function renderTravel(){
         const pdRec=(r.perDiemStatus||"received")==="received";
         return `<tr>
           ${!isEmployee()?`<td>${employeeBadge(r.employee, r.date)}${(r.gpsLat!=null||r.gpsDenied)&&typeof geoBadge==="function"?`<br>${geoBadge(r)}`:""}</td>`:""}
-          <td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:#9AA7B8">—</span>';})()}</td><td>${fmtDays(r.days)}</td>
+          <td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'<span style="color:var(--t9AA7B8,#9AA7B8)">—</span>';})()}</td><td>${fmtDays(r.days)}</td>
           <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
           <td><strong style="color:#7F6000">${fmtMoney(r.perDiem)}</strong></td>
           <td><span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;background:${pdRec?'#E8F5E9':'#FFEBEE'};color:${pdRec?'#2E7D32':'#C62828'}">${pdRec?'✅ Received':'❌ Not Received'}</span></td>
@@ -4408,7 +4488,7 @@ function renderLeaves(){
       <div class="field"><label>Duration (auto)</label>
         <input value="${formAmount.label}" disabled style="background:#E8F2E8;color:#2E7D32;font-weight:700"></div>
       <div class="field"><label>Equivalent</label>
-        <input value="${formAmount.hours.toFixed(2)}h = ${fmtDays(formAmount.days)} day${formAmount.days===1?'':'s'}" disabled style="background:#F0F4FA;color:#1B3A6B;font-weight:700;font-family:Georgia,serif"></div>
+        <input value="${formAmount.hours.toFixed(2)}h = ${fmtDays(formAmount.days)} day${formAmount.days===1?'':'s'}" disabled style="background:var(--tF0F4FA,#F0F4FA);color:var(--t1B3A6B,#1B3A6B);font-weight:700;font-family:Georgia,serif"></div>
       <div class="field full"><label>Preview</label>
         <div style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;flex-wrap:wrap">${leaveTypeBadge(leaveForm.type)} ${leaveKindBadge(leaveForm.kind)}</div></div>
       <div class="field full"><label>Notes</label>
@@ -4432,7 +4512,7 @@ function renderLeaves(){
         </div>
       `).join("") || '<div class="empty">No leaves recorded yet</div>'}
     </div>
-    <div style="margin-top:10px;padding:8px 12px;background:#F0F4FA;border-radius:8px;font-size:11px;color:var(--muted);font-style:italic">
+    <div style="margin-top:10px;padding:8px 12px;background:var(--tF0F4FA,#F0F4FA);border-radius:8px;font-size:11px;color:var(--muted);font-style:italic">
       💡 Equivalent days = total hours ÷ ${WORK_HOURS_PER_DAY} (work day length)
     </div>
   </div>` : ""}
@@ -4463,7 +4543,7 @@ function renderLeaves(){
             <td>${leaveKindBadge(lk)}</td>
             <td style="font-size:12px">${escapeHtml(dateStr)}</td>
             <td style="font-size:12px;color:var(--muted)">${detail}</td>
-            <td style="font-weight:700;color:#1B3A6B">${amt.hours.toFixed(2)}h</td>
+            <td style="font-weight:700;color:var(--t1B3A6B,#1B3A6B)">${amt.hours.toFixed(2)}h</td>
             <td style="font-weight:700;color:${leaveTypeInfo(l.type).color}">${fmtDays(amt.days)}</td>
             <td style="font-size:11px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(l.notes||'')}</td>
             <td>
@@ -4728,6 +4808,7 @@ function _cntFmt(el,v){
   const f=el.dataset.fmt||"int";
   if(f==="hm") return fmtHM(t);
   if(f==="money") return fmtMoney(Math.round(t));
+  if(f==="days" && !Number.isInteger(Number(el.dataset.v)||0)) return String(+t.toFixed(1));   // v347: half of a trip shared by two projects is 1.5 days, not 2
   return String(Math.round(t));
 }
 
@@ -4804,7 +4885,7 @@ function renderApprovals(){
   };
 
   return `
-  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:#fff;padding:16px">
+  <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);color:#fff;padding:16px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
       <div>
         <div style="font-family:'DM Serif Display',serif;font-size:var(--f-4xl)">✅ Approvals</div>
@@ -5046,7 +5127,7 @@ function dashHealth(){
           margin<0?"#C62828":"#2E7D32","Finance"):""}
       ${cash?card("\u{1F4B0}","Owed to us", curFmt(cash.receivable, curBase()),
           overdue?`<span style="color:${statusColor("overdue")}">${curFmt(overdue, curBase())} overdue</span>`:"all within terms",
-          "#03308B","Finance"):""}
+          "var(--t03308B,#03308B)","Finance"):""}
       ${cash?card("\u{1F4B8}","Owed by us", curFmt(cash.payable, curBase()),
           "unpaid expenses", cash.payable?"#E65100":"#2E7D32","Finance"):""}
       ${cash?card("\u2696\uFE0F","Net position", curFmt(cash.net, curBase()),
@@ -5131,7 +5212,7 @@ function renderHealth(){
           overdueAmt?money(overdueAmt)+" overdue":"all within terms"):""}
       ${cash?tile("Payable", money(cash.payable), cash.payable?"#C62828":"#2E7D32",
           "window._finView='expenses';switchTab('Finance')", "expenses not yet paid"):""}
-      ${cash?tile("Net position", money(cash.net), cash.net<0?"#C62828":"#03308B",
+      ${cash?tile("Net position", money(cash.net), cash.net<0?"#C62828":"var(--t03308B,#03308B)",
           "window._finView='invoices';switchTab('Finance')",
           cash.net<0?"more owed out than in":"in your favour"):""}
       ${unbilled>0?tile("Not yet invoiced", money(unbilled), "#E65100",
@@ -5213,7 +5294,7 @@ function renderHealthCard(){
           `${curFmt(margin,cur)}${marginPct!=null?` <span style="font-size:11px;opacity:.75">(${marginPct}%)</span>`:""}`,
           margin<0?"#C62828":"#2E7D32",
           `on ${curFmt(rev,cur)} of contracted work`):""}
-      ${tile("Owed to us", curFmt(cash.receivable,cur), cash.receivable?"#1565C0":"var(--muted)",
+      ${tile("Owed to us", curFmt(cash.receivable,cur), cash.receivable?"var(--s1565C0,#1565C0)":"var(--muted)",
           overdue?`<span style="color:${statusColor("overdue")}">${curFmt(overdue,cur)} overdue</span>`:"all within terms")}
       ${tile("Owed by us", curFmt(cash.payable,cur), cash.payable?"#E65100":"var(--muted)",
           "unpaid expenses")}

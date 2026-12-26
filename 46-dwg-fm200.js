@@ -93,11 +93,24 @@ function dwGsInRoom(it, z, d){
   const c = dwItemCenter(it, d);
   return _dwInPoly(c[0], c[1], z.pts || []);
 }
+// v347: with no height typed in, the drawn room gives it (its ceiling, less the
+// raised floor): 3 m was taken for every room, so a 4.2 m data hall was short of
+// more than a quarter of its agent. No room drawn there: 3 m, as before.
+function dwGsRoomH(z, d){
+  try{
+    const p = z.pts || [], n = p.length / 2; if(n < 3 || !dwUpm(d) || typeof dwRoomOfPt !== "function") return 3;
+    let x = 0, y = 0; for(let i = 0; i < p.length; i += 2){ x += p[i] / n; y += p[i + 1] / n; }
+    const r = dwRoomOfPt(d, x, y); if(!r) return 3;
+    const h = typeof dw3pCeil === "function" ? dw3pCeil(d, x, y) : Number(r.h) || 3, F = typeof dw3pRfAt === "function" ? dw3pRfAt(d, x, y) : null;
+    const v = F ? (Number(F.fh) || 600) / 1000 : Math.max(0, _dwGsN(z.rf, 0));
+    return dwRound(h - v > 1.5 ? h - v : h, 2);
+  }catch(e){ return 3; }
+}
 // Everything about one protected room.
 function dwGsCalc(z, d){
   const u = dwUpm(d), ag = dwGsAgentOf(z), A = DW_GS_AGENT[ag];
   const area = u ? _dwArea(z.pts || []) / (u * u) : _dwGsN(z.ar, 0);
-  const rh = _dwGsN(z.rh, 3), rf = Math.max(0, _dwGsN(z.rf, 0)), cv = Math.max(0, _dwGsN(z.cv, 0));
+  const rh = _dwGsN(z.rh, dwGsRoomH(z, d)), rf = Math.max(0, _dwGsN(z.rf, 0)), cv = Math.max(0, _dwGsN(z.cv, 0));
   const vR = area * rh, vF = area * rf, vC = area * cv, V = vR + vF + vC;
   const C = _dwGsPos(z.dc, A.dc, 100), tmin = _dwGsN(z.tmin, 20), tmax = _dwGsN(z.tmax, 30), alt = _dwGsN(z.alt, 0);
   const S = A.k1 + A.k2 * tmin, Smax = A.k1 + A.k2 * tmax, af = dwGsAltF(alt);
@@ -209,11 +222,13 @@ function dwGsItemBoq(it, d, add){
   return false;
 }
 function dwGsBoq(d, add){
-  dwGsRooms(d).forEach(z => {
+  // v347: cylinders drawn outside the rooms are the bank that serves them: the ones worked out for each room were ordered on top
+  const rooms = dwGsRooms(d), bank = (d.items || []).some(it => (it.k === "sup_cyl" || it.k === "dc_fm200") && !rooms.some(z => dwGsInRoom(it, z, d)));
+  rooms.forEach(z => {
     const G = dwGsCalc(z, d); if(!(G.W > 0)) return;
     const nm = z.lb || "protected room";
     add("gs|agent|" + G.ag + "|" + z.id, ["", `${G.A.lb} agent for ${nm} (${G.C}% design)`, "", DW_SYS.sup.lb, "kg", Math.ceil(G.W)]);
-    if(!G.cylDrawn) add("gs|cyl|" + G.cyl, ["", `Agent cylinder ${G.cyl} L with valve, bracket and pressure gauge`, "", DW_SYS.sup.lb, "No.", G.ncyl]);
+    if(!G.cylDrawn && !bank) add("gs|cyl|" + G.cyl, ["", `Agent cylinder ${G.cyl} L with valve, bracket and pressure gauge`, "", DW_SYS.sup.lb, "No.", G.ncyl]);
   });
 }
 function dwGsSheetPages(d, kind, per){
@@ -280,7 +295,7 @@ function dwGsZoneHTML(z){
   const num = (f, v, ph) => _dwInp(f, v, "number", `placeholder="${_dwEsc(ph)}"`);
   return `<div class="dw-sec"><div class="dw-sh">Gas suppression</div><div class="dw-grid2">
     ${_dwFld("Agent", _dwSel("ag", G.ag, Object.keys(DW_GS_AGENT).map(k => [k, DW_GS_AGENT[k].lb]), true))}${_dwFld("Design concentration (%)", num("dc", z.dc, A.dc))}
-    ${_dwFld("Room height (m)", num("rh", z.rh, 3))}${_dwFld("Raised-floor void (m)", num("rf", z.rf, "0 = none"))}
+    ${_dwFld("Room height (m)", num("rh", z.rh, dwGsRoomH(z, d)))}${_dwFld("Raised-floor void (m)", num("rf", z.rf, "0 = none"))}
     ${_dwFld("Ceiling void (m)", num("cv", z.cv, "0 = none"))}${dwUpm(d) ? "" : _dwFld("Floor area (m²)", num("ar", z.ar, ""))}
     ${_dwFld("Lowest room temperature (°C)", num("tmin", z.tmin, 20))}${_dwFld("Highest room temperature (°C)", num("tmax", z.tmax, 30))}
     ${_dwFld("Height above sea level (m)", num("alt", z.alt, "Erbil about 420"))}${_dwFld("Cylinder size (L)", _dwSel("cyl", z.cyl || "", [["", "Pick for me"]].concat(DW_GS_CYL.map(s => [s, s + " L"])), true))}

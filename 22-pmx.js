@@ -305,11 +305,14 @@ window.pmxSection = function(j, k, v){ const x = window._pmx.sections[j]; if(x){
 // system it belongs to ("" = general) and an optional caption.
 window.pmxAddPhotos = async function(input, sysId){
   try{
-    const files = Array.from((input && input.files) || []);
+    const files = Array.from((input && input.files) || []), rep = window._pmx;
     input.value = "";
     for(const f of files){
       if(window._pmxPhotos.length >= photoMax()){ toast(`Up to ${photoMax()} photos per report`); break; }
       const b64 = await compressImage(f, 1024, 0.6);
+      // v347: another report was opened, or the system removed, while the photo was
+      // being prepared: it went into that report, unseen, and used up its allowance.
+      if(window._pmx !== rep || (sysId && !(window._pmxSystems || []).some(s => s.id === sysId))) return;
       const kb = base64SizeKB(b64);
       if(kb > 500){ toast(`Image too large (${kb} KB). Skipped.`); continue; }
       window._pmxPhotos.push({data:b64, sizeKB:kb, sys:String(sysId || ""), caption:""});
@@ -368,7 +371,7 @@ window.pmxGoto = function(id){
 };
 
 // ─── Form ──────────────────────────────────────────────────────────────────
-function _pmxBadge(t){ return `<span style="background:#C9A84C;color:#1B3A6B;font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">${t}</span>`; }
+function _pmxBadge(t){ return `<span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:800;border-radius:8px;padding:2px 8px;font-size:12px">${t}</span>`; }
 function _pmxSub(key, icon, title, count, body, defOpen){
   const so = window._secOpen || {};
   const open = Object.prototype.hasOwnProperty.call(so, key) ? so[key] : !!defOpen;
@@ -420,7 +423,8 @@ function _pmxRecsHTML(s, i){
   }).join("") + `<button type="button" class="btn btn-sm btn-secondary" onclick="pmxAddRow(${i},'recs')">+ Add recommendation</button>`
     + (s.recs.length ? `<div style="font-size:10.5px;color:var(--muted);margin-top:6px;line-height:1.5">\u{1F4CC} Once the report is saved, its recommendations appear in <b>Follow-up</b>, ready to be priced into a quotation.</div>` : "");
 }
-function _pmxNum(v){ const x = Number(String(v == null ? "" : v).replace(/[^0-9.\-]/g, "")); return isFinite(x) ? x : 0; }
+// v347: a count saved in Arabic digits (reports kept from before v330) was left out of the totals.
+function _pmxNum(v){ const x = Number(_digitsAscii(String(v == null ? "" : v)).replace(/[^0-9.\-]/g, "")); return isFinite(x) ? x : 0; }
 // Totals line under the equipment rows: only the counts that were entered,
 // and a warning when a line reports more working + faulty than installed.
 function _pmxEqTotHTML(s){
@@ -457,7 +461,7 @@ function _pmxChecksHTML(s, i){
   const std = _pmxStdChecks(s.type).length;
   const ref = _pmxStdRef(s.type);
   return `<div class="pmx-tools">
-      ${std ? `<button type="button" class="btn btn-sm" style="background:#2E5FA3;color:#fff;border:none" onclick="pmxLoadChecks(${i})">⬇ Load standard checklist (${std})</button>` : ""}
+      ${std ? `<button type="button" class="btn btn-sm" style="background:var(--t2E5FA3,#2E5FA3);color:#fff;border:none" onclick="pmxLoadChecks(${i})">⬇ Load standard checklist (${std})</button>` : ""}
       ${s.checks.length ? `<button type="button" class="btn btn-sm btn-secondary" onclick="pmxChkAll(${i},'Pass')">✓ All pass</button>` : ""}
     </div>
     ${s.checks.map((c, j) => `<div class="pmx-chk">
@@ -584,7 +588,7 @@ function pmxWillPrint(){
 function pmxPreviewCard(){
   const rows = pmxWillPrint();
   const inc = rows.filter(r => r.on).length;
-  return `<div class="card" style="border:2px solid #C9A84C">
+  return `<div class="card" style="border:2px solid var(--acc,#C9A84C)">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px">${_pmxBadge("\u{1F441}️")}<b>What the report will contain</b></div>
     <div style="font-size:11px;color:var(--muted);margin:6px 0 10px">Anything left blank is left OUT of the finished document, in PDF, Word and Excel alike. <b>${inc} in, ${rows.length - inc} left out.</b></div>
     <div style="display:flex;flex-direction:column;gap:3px">
@@ -664,7 +668,7 @@ function renderPmxForm(){
     <div style="font-size:11px;color:var(--muted);margin:2px 0 6px">Tap a system to add it to the report. Each one gets its own status, description, issues and recommendations.</div>
     <div class="pmx-add">${_pmxTypes().map(t => `<button type="button" class="pmx-addb" onclick="pmxAddSystem('${t.id}')"><span>${t.icon}</span>${escapeHtml(_pmxShort(t))}</button>`).join("")}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-      <button type="button" class="btn btn-sm" style="background:#2E5FA3;color:#fff;border:none" onclick="pmxFromAssets()">⬇ Systems &amp; equipment from Assets</button>
+      <button type="button" class="btn btn-sm" style="background:var(--t2E5FA3,#2E5FA3);color:#fff;border:none" onclick="pmxFromAssets()">⬇ Systems &amp; equipment from Assets</button>
       ${S.length > 1 ? `<button type="button" class="btn btn-sm btn-secondary" onclick="pmxFoldAll(true)">Expand all</button>
         <button type="button" class="btn btn-sm btn-secondary" onclick="pmxFoldAll(false)">Collapse all</button>` : ""}
     </div>
@@ -721,9 +725,9 @@ function renderPmxForm(){
 
   ${pmxPreviewCard()}
 
-  <div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);border:2px solid #C9A84C">
+  <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);border:2px solid var(--acc,#C9A84C)">
     ${typeof refOverrideField === "function" ? refOverrideField() : ""}${typeof brandLink === "function" ? brandLink() : ""}${rptFormatToggle(true)}
-    <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none;width:100%" onclick="generatePMReport()">${_fmtIcon()} Generate Maintenance Report (${_fmtName()})</button>
+    <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700;border:none;width:100%" onclick="generatePMReport()">${_fmtIcon()} Generate Maintenance Report (${_fmtName()})</button>
   </div>
   ${typeof srSaveBar === "function" ? srSaveBar("pmx") : ""}
   ${typeof srSavedList === "function" ? srSavedList("pmx") : ""}`;

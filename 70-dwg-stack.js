@@ -423,7 +423,7 @@ function dwBldFacePaint(P, D, xf, o){
 function _dwBHead(F, title, sfx, o){
   const g = F.find(d => (Number(d.bld.i) || 0) === 0) || F[0], b = g.bld, L = F.map(d => String(d.rev || "0")), one = L.every(r => r === L[0]) ? L[0] : L.slice().sort((p, q) => q.localeCompare(p, undefined, {numeric:true}))[0], st = F.every(d => (d.status || "draft") === (F[0].status || "draft")) ? F[0].status || "draft" : "draft";
   const last = F.slice().sort((p, q) => String(q.updatedAt || "").localeCompare(String(p.updatedAt || "")))[0] || g;
-  return {id:"", title:`${b.nm || "Building"} \u2014 ${title}`, sheetNo:[b.no, sfx].filter(Boolean).join("-"), rev:one, status:st, project:g.project || "", client:g.client || "", area:g.area || "", site:g.site || "", lvl:"", paper:(o && o.paper) || g.paper || "A1", scale:0, upm:1, north:g.north || 0, sym:6, txt:2.2, items:[], cables:[], zones:[], notes:[], walls:[], opens:[], rooms:[], cols:[], grids:[], dims:[], fx:[], trays:[], revs:[], updatedBy:last.updatedBy || "", createdBy:g.createdBy || ""};
+  return {id:"", title:`${b.nm || "Building"} \u2014 ${title}`, sheetNo:[b.no, sfx].filter(Boolean).join("-"), rev:one, status:st, project:g.project || "", client:g.client || "", area:g.area || "", site:g.site || "", lvl:"", paper:(o && o.paper) || g.paper || "A1", scale:0, upm:1, north:g.north || 0, sym:6, txt:2.2, items:[], cables:[], zones:[], notes:[], walls:[], opens:[], rooms:[], cols:[], grids:[], dims:[], fx:[], trays:[], revs:[], updatedBy:last.updatedBy || "", updatedAt:last.updatedAt || "", createdBy:g.createdBy || ""};
 }
 // Every floor at one scale in cells of the same size, the lowest first; the
 // plans lie in their cells exactly as they lie over each other in the building.
@@ -483,7 +483,8 @@ function dwBldCeilPaint(P, d, xf, f){
 function dwBldLegend(F, o){
   const M = new Map();
   F.forEach(d => dwLegendRows(d, o).forEach(r => {
-    const k = [r.t, r.k || r.c || r.z || "", r.lb].join("|"), q = M.get(k); if(!q){ M.set(k, Object.assign({}, r)); return; }
+    const k = [r.t, r.k || r.c || r.z || "", r.sy ? "" : r.lb].join("|"), q = M.get(k); if(!q){ M.set(k, Object.assign({}, r)); return; }
+    if(r.sy){ q.sy = [...new Set(q.sy.concat(r.sy))]; q.lb = q.nm + (q.sy.length ? " \u00B7 " + q.sy.join(", ") : ""); }      // v347: one line for a cable type, with its systems on all the floors
     const a = parseFloat(String(q.n).replace(/,/g, "")), b = parseFloat(String(r.n).replace(/,/g, "")); if(isFinite(a) && isFinite(b)) q.n = typeof q.n === "string" ? String(q.n).replace(/^[\d.,]+/, String(dwRound(a + b, 1))) : a + b;
   }));
   const ord = {sym:0, cab:1, tray:2, zone:3, head:4, cov:5}; return [...M.values()].map((r, i) => [r, i]).sort((a, b) => (ord[a[0].t] || 0) - (ord[b[0].t] || 0) || a[1] - b[1]).map(q => q[0]);

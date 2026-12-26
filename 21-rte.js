@@ -196,11 +196,23 @@ function _rteStyle(src, tag){
 }
 function _rteAddStyle(st, k, v){ return (st ? st + "; " : "") + k + ": " + v; }
 
-function _rteWalk(src, out, od, parentTag){
+// v347: `pre` = line breaks inside the text count, as in a message copied from
+// WhatsApp or Slack in a browser (white-space:pre-wrap) or a <pre>. They were
+// dropped, and a message of ten lines became one.
+const _rteIsBlk = n => !!n && n.nodeType === 1 && !_RTE_INLINE.has(_RTE_TAG[n.tagName]);
+function _rteWalk(src, out, od, parentTag, pre){
   for(let n = src.firstChild; n; n = n.nextSibling){
     if(n.nodeType === 3){
       if(_RTE_SCAFFOLD.has(parentTag) && !/\S/.test(n.nodeValue)) continue;
       const t = n.nodeValue.replace(/[\u200B\uFEFF]/g, "");
+      if(pre && /\n/.test(t)){
+        if(!/\S/.test(t) && (_rteIsBlk(n.previousSibling) || _rteIsBlk(n.nextSibling))) continue;
+        t.replace(n.nextSibling ? "" : /\r?\n$/, "").split(/\r?\n/).forEach((x, i) => {
+          if(i) out.appendChild(od.createElement("br"));
+          if(x) out.appendChild(od.createTextNode(x));
+        });
+        continue;
+      }
       if(t) out.appendChild(od.createTextNode(t));
       continue;
     }
@@ -208,11 +220,13 @@ function _rteWalk(src, out, od, parentTag){
     const T = String(n.tagName || "").toUpperCase();
     if(_RTE_DROP.has(T)) continue;
     let tag = _RTE_TAG[T];
-    if(!tag){ _rteWalk(n, out, od, parentTag); continue; }   // unknown wrapper: keep its content
     const st0 = n.getAttribute("style") || "";
+    const ws = /white-space(?:-collapse)?\s*:\s*([a-z-]+)/i.exec(st0);
+    const pre1 = T === "PRE" || (ws ? /^(pre|preserve|break-spaces)/i.test(ws[1]) : !!pre);
+    if(!tag){ _rteWalk(n, out, od, parentTag, pre1); continue; }   // unknown wrapper: keep its content
     // Google Docs wraps a whole paste in <b style="font-weight:normal">.
     if((T === "B" || T === "STRONG") && /font-weight\s*:\s*(normal|400|lighter)/i.test(st0)){
-      _rteWalk(n, out, od, parentTag); continue;
+      _rteWalk(n, out, od, parentTag, pre1); continue;
     }
     if(tag === "li" && parentTag !== "ul" && parentTag !== "ol") tag = "p";
     const el = od.createElement(tag);
@@ -249,7 +263,7 @@ function _rteWalk(src, out, od, parentTag){
       if(/^(https?:|mailto:|tel:)/i.test(h)) el.setAttribute("href", h);
     }
     if(tag === "br" || tag === "hr"){ out.appendChild(el); continue; }
-    _rteWalk(n, el, od, tag);
+    _rteWalk(n, el, od, tag, pre1);
     if((tag === "a" && !el.hasAttribute("href")) || (tag === "span" && !el.attributes.length)){
       while(el.firstChild) out.appendChild(el.firstChild);
       continue;
@@ -501,7 +515,13 @@ function _rteWordLists(html){
     const ig = Array.from(p.querySelectorAll("span")).find(s => /mso-list\s*:\s*ignore/i.test(s.getAttribute("style") || ""));
     const marker = ig ? ig.textContent.replace(/[\s\u00A0]+/g, "") : "";
     if(ig) ig.remove();
-    p.setAttribute("data-li", /^[0-9a-zA-Z]{1,4}[.)]$/.test(marker) ? "ol" : "ul");
+    // v347: the number Word shows is kept: a list that goes on after a paragraph goes
+    // on counting (it began at 1 again), and "1.1", "a)" or "iv." — which a browser
+    // list cannot draw — stays as text, as it does when a .docx is imported.
+    const num = /^\(?(\d{1,3})[.)]?$/.exec(marker);
+    if(!num && marker !== "o" && /[\p{L}\p{N}]/u.test(marker)){ p.insertBefore(d.createTextNode(marker + " "), p.firstChild); return; }
+    p.setAttribute("data-li", num ? "ol" : "ul");
+    if(num) p.setAttribute("data-n", num[1]);
     p.setAttribute("data-lvl", String(Math.max(1, +((/level(\d+)/i.exec(st) || [])[1] || 1))));
   });
   const parents = new Set(items.map(p => p.parentNode));
@@ -517,27 +537,28 @@ function _rteWordLists(html){
         if(n.nodeType === 1 && n.hasAttribute && n.hasAttribute("data-li")){ run.push(n); i++; continue; }
         break;
       }
-      const top = d.createElement(run[0].getAttribute("data-li"));
-      const stack = [{lvl:+run[0].getAttribute("data-lvl"), list:top}];
+      const tops = [], stack = [];
       run.forEach(p => {
-        const lvl = +p.getAttribute("data-lvl"), type = p.getAttribute("data-li");
-        while(stack.length > 1 && stack[stack.length - 1].lvl > lvl) stack.pop();
+        const lvl = +p.getAttribute("data-lvl"), type = p.getAttribute("data-li"), n = +(p.getAttribute("data-n") || 0);
+        while(stack.length && stack[stack.length - 1].lvl > lvl) stack.pop();
         let cur = stack[stack.length - 1];
-        if(lvl > cur.lvl){
-          const host = cur.list.lastElementChild || cur.list.appendChild(d.createElement("li"));
-          const sub = d.createElement(type);
-          host.appendChild(sub);
-          cur = {lvl, list:sub};
-          stack.push(cur);
+        if(!cur || cur.lvl < lvl || cur.type !== type || (n && n !== cur.n + 1)){       // deeper, bullets after numbers, or a number that does not follow
+          const list = d.createElement(type);
+          if(n > 1) list.setAttribute("start", String(n));
+          if(cur && cur.lvl === lvl) stack.pop();
+          const up = stack[stack.length - 1];
+          if(up) (up.list.lastElementChild || up.list.appendChild(d.createElement("li"))).appendChild(list);
+          else tops.push(list);
+          stack.push(cur = {lvl, type, list, n:n ? n - 1 : 0});
         }
         const li = d.createElement("li");
         while(p.firstChild) li.appendChild(p.firstChild);
-        cur.list.appendChild(li);
+        cur.list.appendChild(li); cur.n++;
       });
-      par.insertBefore(top, run[0]);
+      tops.forEach(t => par.insertBefore(t, run[0]));
       run.forEach(p => p.remove());
       kids = Array.from(par.childNodes);
-      i = kids.indexOf(top) + 1;
+      i = kids.indexOf(tops[tops.length - 1]) + 1;
     }
   });
   return d.body.innerHTML;
@@ -613,7 +634,7 @@ function rteDocxHtml(parts){
           h += (r && r.external && /^https?:/i.test(r.target)) ? `<a href="${E(r.target)}">${inner}</a>` : inner;
           break;
         }
-        case "w:ins": case "w:smartTag": case "w:customXml": case "w:fldSimple":
+        case "w:ins": case "w:moveTo": case "w:smartTag": case "w:customXml": case "w:fldSimple":
         case "w:sdtContent": case "w:dir": case "w:bdo":
           h += runs(x, ps, fld); break;
         case "w:sdt": { const c = K(x, "w:sdtContent"); if(c) h += runs(c, ps, fld); break; }
@@ -1279,28 +1300,27 @@ function _rteInsertTable(area, rows, cols){
   const t = nodes.find(n => n.nodeType === 1 && n.tagName === "TABLE");
   if(t) _rteCaretIn(t.querySelector("th,td"));
 }
-// Column positions are counted in grid units, so a merged cell is crossed in
-// one step and the new cell still lines up with the column it was asked for.
-function _rteGridIndex(cell){
-  let i = 0;
-  for(let c = cell.parentNode.firstElementChild; c && c !== cell; c = c.nextElementSibling) i += (c.colSpan || 1);
-  return i;
-}
-function _rteCellAtGrid(tr, idx){
-  let i = 0;
-  for(let c = tr.firstElementChild; c; c = c.nextElementSibling){
-    const span = c.colSpan || 1;
-    if(idx < i + span) return c;
-    i += span;
-  }
-  return null;
-}
-function _rteColCount(table){
-  let n = 0;
-  Array.from(table.rows).forEach(tr => {
-    let w = 0; Array.from(tr.cells).forEach(c => w += (c.colSpan || 1)); n = Math.max(n, w);
+// The table as a grid: which cell covers each place, row by row. v347: with the
+// cells merged DOWNWARDS too (Word and Excel tables have them). Only those merged
+// sideways were counted, so in the rows beside such a cell "− Col" took away the
+// cell of the next column, and "− Row" the text that stood for several rows.
+function _rteGrid(table){
+  const rows = Array.from(table.rows), G = rows.map(() => []);
+  rows.forEach((tr, r) => {
+    const left = tr.parentNode.rows ? tr.parentNode.rows.length - Array.from(tr.parentNode.rows).indexOf(tr) : 1;   // a merge ends with its part of the table
+    let c = 0;
+    Array.from(tr.cells).forEach(x => {
+      while(G[r][c]) c++;
+      for(let i = 0; i < Math.min(x.rowSpan || 1, left) && G[r + i]; i++) for(let k = 0; k < (x.colSpan || 1); k++) G[r + i][c + k] = x;
+      c += (x.colSpan || 1);
+    });
   });
-  return n;
+  return G;
+}
+// Where a cell of this row goes so that it stands at grid column c or after it.
+function _rteRefAt(G, r, tr, c){
+  for(let k = c; k < G[r].length; k++) if(G[r][k] && G[r][k].parentNode === tr) return G[r][k];
+  return null;
 }
 function _rteNewRow(cols, tag){
   const tr = document.createElement("tr");
@@ -1312,53 +1332,70 @@ function _rteTableOp(area, op, arg){
   if(!cell){ if(typeof toast === "function") toast("Put the cursor inside the table first"); return; }
   const tr = cell.parentNode, table = cell.closest("table");
   const sect = tr.parentNode, inHead = sect.tagName === "THEAD";
-  const cols = _rteColCount(table);
-  const gi = _rteGridIndex(cell);
+  const G = _rteGrid(table), all = Array.from(table.rows), ri = all.indexOf(tr);
+  const cols = Math.max(...G.map(r => r.length));
+  const gi = G[ri].indexOf(cell), seen = new Set();
+  const once = x => x && !seen.has(x) && !!seen.add(x);
   let focus = null;
   switch(op){
     case "rowAbove": case "rowBelow": {
-      if(inHead){
+      if(inHead && op === "rowBelow"){
         let tb = table.tBodies[0];
         if(!tb){ tb = document.createElement("tbody"); table.appendChild(tb); }
-        const nr = _rteNewRow(cols, op === "rowAbove" ? "th" : "td");
-        if(op === "rowAbove") sect.insertBefore(nr, tr); else tb.insertBefore(nr, tb.firstChild);
+        const nr = _rteNewRow(cols, "td");
+        tb.insertBefore(nr, tb.firstChild);
         focus = nr.cells[0];
       }else{
-        const nr = _rteNewRow(cols, "td");
-        sect.insertBefore(nr, op === "rowBelow" ? tr.nextSibling : tr);
+        // A cell merged across the new line grows by it; the others get a cell.
+        const at = op === "rowAbove" ? ri : ri + G.slice(ri).filter(r => r.includes(cell)).length;
+        let n = 0;
+        for(let c = 0; c < cols; c++){
+          const x = at > 0 && G[at] && G[at][c];
+          if(x && x === G[at - 1][c]){ if(once(x)) x.rowSpan++; } else n++;
+        }
+        const nr = _rteNewRow(n, inHead ? "th" : "td");
+        sect.insertBefore(nr, all[at] && all[at].parentNode === sect ? all[at] : null);
         focus = nr.cells[0];
       }
       break;
     }
     case "colLeft": case "colRight": {
       if(cols >= 12){ if(typeof toast === "function") toast("12 columns is the most a printed page can hold"); return; }
-      Array.from(table.rows).forEach(row => {
-        const ref = _rteCellAtGrid(row, gi);
+      const at = op === "colLeft" ? gi : gi + (cell.colSpan || 1);
+      all.forEach((row, r) => {
+        const x = at > 0 && G[r][at];
+        if(x && x === G[r][at - 1]){ if(once(x)) x.colSpan++; return; }           // merged across the new line: it grows
         const n = document.createElement(row.parentNode.tagName === "THEAD" ? "th" : "td");
         n.innerHTML = "<br>";
-        if(!ref) row.appendChild(n);
-        else row.insertBefore(n, op === "colLeft" ? ref : ref.nextSibling);
+        row.insertBefore(n, _rteRefAt(G, r, row, at));
         if(row === tr) focus = n;
       });
       break;
     }
     case "rowDel": {
       const next = tr.nextElementSibling || tr.previousElementSibling;
+      for(let c = 0; c < cols; c++){
+        const x = G[ri][c];
+        if(!once(x)) continue;
+        const goesOn = !!G[ri + 1] && G[ri + 1][c] === x;
+        if(x.rowSpan > 1) x.rowSpan--;
+        if(goesOn && x.parentNode === tr) all[ri + 1].insertBefore(x, _rteRefAt(G, ri + 1, all[ri + 1], c + (x.colSpan || 1)));      // it stands for the rows below too
+      }
       tr.remove();
       if(!sect.rows.length) sect.remove();
       if(!table.rows.length){ _rteRemoveTable(area, table); return; }
-      focus = next ? next.cells[Math.min(next.cells.length - 1, 0)] : table.rows[0].cells[0];
+      focus = (next && next.cells[0]) || table.rows[0].cells[0];
       break;
     }
     case "colDel": {
-      Array.from(table.rows).forEach(row => {
-        const c = _rteCellAtGrid(row, gi);
-        if(!c) return;
-        if((c.colSpan || 1) > 1) c.colSpan = c.colSpan - 1; else c.remove();
+      G.forEach(row => {
+        const x = row[gi];
+        if(!once(x)) return;
+        if((x.colSpan || 1) > 1) x.colSpan = x.colSpan - 1; else x.remove();
       });
-      Array.from(table.rows).forEach(row => { if(!row.cells.length) row.remove(); });
+      all.forEach((row, r) => { if(!row.cells.length){ new Set(G[r]).forEach(x => { if(x && x.isConnected && x.rowSpan > 1) x.rowSpan--; }); row.remove(); } });
       if(!table.rows.length){ _rteRemoveTable(area, table); return; }
-      focus = _rteCellAtGrid(table.rows[0], Math.max(0, gi - 1)) || table.rows[0].cells[0];
+      focus = _rteGrid(table)[0][Math.max(0, gi - 1)] || table.rows[0].cells[0];
       break;
     }
     case "headToggle": {
@@ -1375,8 +1412,10 @@ function _rteTableOp(area, op, arg){
         const first = table.rows[0];
         if(!first) return;
         const nh = document.createElement("thead");
-        Array.from(first.cells).forEach(c => { const d = document.createElement("th"); _rteMoveCell(c, d); });
-        nh.appendChild(first);
+        all.slice(0, Math.max(...Array.from(first.cells).map(c => c.rowSpan || 1))).forEach(row => {      // all the rows its merged cells stand for
+          Array.from(row.cells).forEach(c => { const d = document.createElement("th"); _rteMoveCell(c, d); });
+          nh.appendChild(row);
+        });
         table.insertBefore(nh, table.firstChild);
       }
       focus = table.rows[0] && table.rows[0].cells[0];
@@ -1676,6 +1715,7 @@ function _rteInsertFromTransfer(area, dt){
     const one = /^<(p|div)>([\s\S]*)<\/\1>$/.exec(clean);
     if(one && !/<(p|div|table|ul|ol|h\d|blockquote|hr)\b/i.test(one[2])) clean = one[2];
     if(clean) _rteInsertBlock(area, clean);
+    else if(!text && typeof toast === "function") toast("Pictures belong in the Photos section of the report");   // v347: a picture copied from a page did nothing, without a word
   }else if(!/\n/.test(text) && !(typeof _rtIsRow === "function" && _rtIsRow(text))){
     _rteExec("insertText", text);
   }else{

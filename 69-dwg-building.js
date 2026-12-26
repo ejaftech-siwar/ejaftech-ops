@@ -144,8 +144,17 @@ async function dwBldPatch(list, word){
     if(!how){ bad++; was.pop(); continue; }
     dwStatePut("drawings", rec);
     if(E && _dwE === E){
-      if(q.touch) dwEdBegin();
-      q.mut(E.d); E.prevAt = E.baseAt; E.baseAt = rec.updatedAt; E.d.updatedAt = rec.updatedAt; E.d.updatedBy = rec.updatedBy;
+      E.pasted = "";
+      if(q.touch){ dwEdBegin(); E.pasted = E.undo[E.undo.length - 1]; }
+      // v347: a name, a height or the place of a floor is no step of the drawing's Undo: the next Undo in
+      // the drawing put the old one back (a floor taken out came back into the building)
+      else ["undo", "redo"].forEach(k => { E[k] = (E[k] || []).map(t => { try{ const x = JSON.parse(t); q.mut(x); return JSON.stringify(x); }catch(e){ return t; } }); });
+      q.mut(E.d);
+      // v347: someone else saved this floor while it has unsaved work here: Save must still ask before it
+      // replaces theirs (the question was skipped and their work was lost)
+      if(!E.dirty || String(raw.updatedAt || "") === String(E.baseAt || "")){ E.prevAt = E.baseAt; E.baseAt = rec.updatedAt; }
+      else E.late = {by:raw.updatedBy, updatedAt:raw.updatedAt, now:rec.updatedAt};
+      E.d.updatedAt = rec.updatedAt; E.d.updatedBy = rec.updatedBy;
       if(E.dirty) dwEdChanged(); else dwEdRenderContent();
       dwEdTitle();
     }
@@ -160,7 +169,11 @@ function _dwBUndo(was, msg){
   if(!was.length || typeof showUndoBar !== "function") return;
   const at = () => Object.assign({}, {updatedAt:dwNow(), updatedBy:dwMe()});
   const first = Object.assign(dwClone(was[0]), at()), rest = was.slice(1);
-  const back = async rec => { dwStatePut("drawings", rec); const E = _dwE; if(E && E.id === rec.id && !E.dirty) await dwOpen(rec.id, {fresh:true}); };
+  const back = async rec => { dwStatePut("drawings", rec); const E = _dwE; if(!E || E.id !== rec.id) return; if(!E.dirty){ await dwOpen(rec.id, {fresh:true}); return; }
+    // v347: also on the open floor when it has unsaved work, which stays: what was copied to it is taken back, or its place in the building given back
+    if(E.pasted){ if(E.undo[E.undo.length - 1] === E.pasted) dwUndo(); }
+    else { const put = d => { if(rec.bld) d.bld = dwClone(rec.bld); else delete d.bld; d.lvl = rec.lvl || ""; }; put(E.d); ["undo", "redo"].forEach(k => { E[k] = E[k].map(t => { const x = JSON.parse(t); put(x); return JSON.stringify(x); }); }); dwEdChanged(); dwBldEdBar(); }
+    E.pasted = ""; if(!E.late) E.baseAt = rec.updatedAt; };
   _undoBuf = {col:"drawings", id:first.id, data:_withoutId(Object.assign({}, first)), trashId:null, onUndo:async () => {
     await back(first);
     for(const r of rest){ const q = Object.assign(dwClone(r), at()); if(await fbSave("drawings", q)) await back(q); }
@@ -234,9 +247,19 @@ window.dwBldOpen = function(id, tab){
 window.dwBldTab = function(t){ if(!_dwB) return; if(t === "3d") return dwBld3dOpen(_dwB.id); _dwB.tab = t; dwBldDraw(); };
 // Draws the window again when it is open (a floor saved, added, renamed …).
 function _dwBldAgain(){ if(_dwB && document.getElementById("dwBld")){ if(!dwBldRaw(_dwB.id).length) dwLayClose(); else dwBldDraw(true); } }
+// v347: the window follows what arrives while it is open: a floor another person changed, added or
+// deleted, and a floor that Undo brought back (it stayed out of the list until the window was opened again).
+const _dwBSig = id => dwBldRaw(id).map(d => d.id + d.updatedAt).join("|");
+let _dwBoT = 0;
+function dwBldOnData(){
+  if(!(_dwB && document.getElementById("dwBld")) && !(_dwE && dwBldOf(_dwE.d))) return;
+  clearTimeout(_dwBoT);
+  _dwBoT = setTimeout(() => { if(_dwB && document.getElementById("dwBld") && _dwB.sig !== _dwBSig(_dwB.id)) _dwBldAgain(); if(_dwE && dwBldOf(_dwE.d)) dwBldEdBar(); }, 300);
+}
 function dwBldDraw(keep){
   const B = _dwB, ov = document.getElementById("dwBld"); if(!B || !ov) return;
   const F = dwBldFloors(B.id); if(!F.length) return dwLayClose();
+  B.sig = _dwBSig(B.id);
   const b = F[0].bld, bar = document.getElementById("blTabs"), ctl = document.getElementById("dwxCtl"), sub = document.getElementById("dwxSub");
   const t1 = ov.querySelector(".dw-t1"); if(t1) t1.textContent = [b.no, `${F.length} floor${F.length === 1 ? "" : "s"}`, F[0].project].filter(Boolean).join(" \u00B7 ");
   if(sub) sub.textContent = b.nm || "Building";
@@ -351,7 +374,8 @@ window.dwBldFloorSave = async function(){
     Object.assign(q.bld, {lb, h, st}); q.lvl = lb; q.title = t; q.sheetNo = no;
     if(rf) q.bld.rf = 1; else delete q.bld.rf;
     if(ox) q.bld.ox = ox; else delete q.bld.ox; if(oy) q.bld.oy = oy; else delete q.bld.oy;
-    if(w){ const a = h0 - s0, n = dwRound(h - st, 3); (q.walls || []).forEach(x => { if(Math.abs((Number(x.h) || 3) - a) < 0.06) x.h = n; }); (q.rooms || []).forEach(x => { if(Math.abs((Number(x.h) || 0) - a) < 0.06) x.h = n; }); }
+    if(w){ const a = h0 - s0, n = dwRound(h - st, 3); (q.walls || []).forEach(x => { if(Math.abs((Number(x.h) || 3) - a) < 0.06) x.h = n; }); (q.rooms || []).forEach(x => { if(Math.abs((Number(x.h) || 0) - a) < 0.06) x.h = n; });
+      if(typeof dwCamHRefit === "function") dwCamHRefit(q); }      // v347: cameras hung from their wall come along, as in a copy: a lower floor left them at the old height
   }}]);
   if(!r.bad) saveToast("Floor saved \u2713");
   _dwBldAgain(); if(_dwE && _dwE.id === did) dwBldEdBar();
@@ -433,7 +457,8 @@ window.dwBldDup = async function(id){
   const name = String(nm).trim() || `${b.nm} (copy)`, bid = dwId("bl"), now = dwNow(), me = dwMe();
   const no = await dwAutoNumber({project:F[0].project || ""}), ids = new Map(F.map(d => [d.id, dwId("dwg")]));
   const docs = F.map(d => { const c = dwClone(d); c.id = ids.get(d.id); c.bld = Object.assign({}, c.bld, {id:bid, nm:name, no}); c.title = String(d.title || "").startsWith(b.nm || "\u0000") ? name + String(d.title).slice(b.nm.length) : `${name} \u2014 ${dwBldLb(d)}`; c.sheetNo = `${no}-${dwBldLb(d)}`; c.rev = "0"; c.status = "draft"; c.revs = [];
-    (c.items || []).forEach(it => { delete it.dev; }); (c.cables || []).forEach(q => { if(q.xf){ if(ids.has(q.xf.d)) q.xf.d = ids.get(q.xf.d); else delete q.xf; } });
+    (c.items || []).forEach(it => { delete it.dev; if(it.p){ delete it.p.ip; delete it.p.mac; delete it.p.sn; } });      // v347: the addresses too, as in a copy of one floor
+    (c.cables || []).forEach(q => { if(q.xf){ if(ids.has(q.xf.d)) q.xf.d = ids.get(q.xf.d); else delete q.xf; } });
     c.createdAt = c.updatedAt = now; c.createdBy = c.updatedBy = me; return c; });
   dwBusy("Duplicate the building", "Saving\u2026");
   const bad = await _dwTpSave(docs); docs.forEach(d => { delete d._ok; }); dwSheetClose();
@@ -547,6 +572,7 @@ window.dwBldAdd = async function(){
       const g = src.bld || {}; if(A.what !== "none"){ if(Number(g.ox)) bld.ox = Number(g.ox); if(Number(g.oy)) bld.oy = Number(g.oy); }
       const T = dwBldTake(src, A.what, lb, {roof:!!p.rf}), dh = dwRound(h - bld.st, 3), h0 = dwRound(dwBldHt(src) - dwBldSlab(src), 3);
       (T.walls || []).forEach(w => { if(Math.abs((Number(w.h) || 3) - h0) < 0.06) w.h = dh; }); (T.rooms || []).forEach(w => { if(Math.abs((Number(w.h) || 0) - h0) < 0.06) w.h = dh; });
+      if(typeof dwCamHRefit === "function") dwCamHRefit(T);                          // v346: cameras placed from the wall follow the copy's walls
       const d = Object.assign({id:dwId("dwg"), v:1}, T, {title:`${b0.nm} \u2014 ${nm}`, sheetNo:b0.no ? `${b0.no}-${lb}` : "", rev:"0", status:"draft", revs:[], lvl:lb, bld,
         project:F[0].project || "", client:F[0].client || "", area:F[0].area || "", site:F[0].site || "", createdAt:now, createdBy:dwMe(), updatedAt:now, updatedBy:dwMe()});
       if(!d.sheetNo) d.sheetNo = await dwAutoNumber(d);
@@ -738,12 +764,18 @@ function dwBldPaste(q, T0, src, rep, A){
     }
     T[k].forEach(o => { if(!o._x) L(k).push(o); });
   });
-  T.trays.forEach(t => { mp(t.pts || []); if(L("trays").some(z => (z.pts || []).length === (t.pts || []).length && (z.pts || []).length && near(z.pts[0], z.pts[1], t.pts[0], t.pts[1]) && near(z.pts[z.pts.length - 2], z.pts[z.pts.length - 1], t.pts[t.pts.length - 2], t.pts[t.pts.length - 1]))){ added.skip++; return; } nid(t, "t"); if(t.tag) t.tag = dwBldRetag(t.tag, la, lb); L("trays").push(t); added.n++; });
-  T.cables.forEach(c => { mp(c.pts || []); c.from = id.get(c.from) || ""; c.to = id.get(c.to) || ""; const xf = c.xf; delete c.xf; { const f = c.from, t = c.to; _dwBRelink(c, id, srcIds); c.from = f; c.to = t; }
-    if(xf && xf.d !== q.id){ delete xf.dz; c.xf = xf; }                // a riser goes to the same place from here, its length counted again
+  // v347: cables and trays get a number of their own too: a floor had two cables C-GF-01 after a copy
+  const own = k => { const S = new Set(L(k).map(z => z.tag)); return tg => { let o = tg; if(o && S.has(o)){ const m = /^(.*?)(\d*)$/.exec(String(o)), w = (m[2] || "001").length; let n = 1; while(S.has(m[1] + String(n).padStart(w, "0"))) n++; o = m[1] + String(n).padStart(w, "0"); } S.add(o); return o; }; }, tTag = own("trays"), cTag = own("cables");
+  T.trays.forEach(t => { mp(t.pts || []); if(L("trays").some(z => (z.pts || []).length === (t.pts || []).length && (z.pts || []).length && near(z.pts[0], z.pts[1], t.pts[0], t.pts[1]) && near(z.pts[z.pts.length - 2], z.pts[z.pts.length - 1], t.pts[t.pts.length - 2], t.pts[t.pts.length - 1]))){ added.skip++; return; } nid(t, "t"); if(t.tag) t.tag = tTag(dwBldRetag(t.tag, la, lb)); L("trays").push(t); added.n++; });
+  T.cables.forEach(c => { if(c.xf && c.xf.d === q.id) return;           // v347: a cable that comes to this very floor is not drawn on it a second time, going nowhere
+    mp(c.pts || []); c.from = id.get(c.from) || ""; c.to = id.get(c.to) || ""; const xf = c.xf; delete c.xf; { const f = c.from, t = c.to; _dwBRelink(c, id, srcIds); c.from = f; c.to = t; }
+    if(xf){ delete xf.dz; c.xf = xf; }                // a riser goes to the same place from here, its length counted again
     if(L("cables").some(z => z.t === c.t && (z.pts || []).length === (c.pts || []).length && (z.pts || []).length && near(z.pts[0], z.pts[1], c.pts[0], c.pts[1]) && near(z.pts[z.pts.length - 2], z.pts[z.pts.length - 1], c.pts[c.pts.length - 2], c.pts[c.pts.length - 1]))){ added.skip++; return; }
-    nid(c, "k"); if(c.tag) c.tag = dwBldRetag(c.tag, la, lb); L("cables").push(c); added.n++; });
-  T.zones.forEach(z => { mp(z.pts || []); nid(z, "z"); if(z.lb) z.lb = dwBldRetag(z.lb, la, lb); L("zones").push(z); added.n++; });
+    nid(c, "k"); if(c.tag) c.tag = cTag(dwBldRetag(c.tag, la, lb)); L("cables").push(c); added.n++; });
+  T.zones.forEach(z => { mp(z.pts || []);
+    // v347: an area already there is not doubled either (copied twice, a raised floor counted twice)
+    if(L("zones").some(y => { const a = y.pts || [], c = z.pts || []; return y.t === z.t && a.length === c.length && a.length && a.every((v, i) => Math.abs(v - c[i]) < eps); })){ added.skip++; return; }
+    nid(z, "z"); if(z.lb) z.lb = dwBldRetag(z.lb, la, lb); L("zones").push(z); added.n++; });
   T.notes.forEach(n => { n.x = X(n.x); n.y = Y(n.y); if(L("notes").some(z => z.s === n.s && near(z.x, z.y, n.x, n.y))){ added.skip++; return; } nid(n, "n"); L("notes").push(n); added.n++; });
   return added;
 }

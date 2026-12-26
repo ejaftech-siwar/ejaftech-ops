@@ -315,7 +315,7 @@ function empReportData(name, rg){
     byLocation:Object.entries(loc).sort((a, b) => b[1].hours - a[1].hours), multiLoc,
     otHours:_r360Sum(ot, r => r.hours),
     trDays:_r360Sum(travel, r => num(r.days)), perDiem:_r360Sum(travel, r => num(r.perDiem)),
-    lvDays:_r360Sum(leave, r => num(r.days)),
+    lvDays:_r360Sum(leave, _leaveDaysOf),   // v347: an older leave saved without its days counts as in the HR report
     adv:{usd:_r360Sum(advRows, x => x.usd), iqd:_r360Sum(advRows, x => x.iqd),
          oUsd:_r360Sum(advRows, x => x.oUsd), oIqd:_r360Sum(advRows, x => x.oIqd)},
     claims:{usd:_r360Sum(claimRows, x => x.usd), iqd:_r360Sum(claimRows, x => x.iqd)},
@@ -342,8 +342,8 @@ function _empReportBody(d){
       {l:"Work days", v:String(d.days), s:"days with logged work", cls:"kg"},
       {l:"Projects", v:String(d.byProject.length), s:"worked on", cls:"kb"},
       d.ot.length ? {l:"Overtime", v:fmtHM(d.otHours), s:`${d.ot.length} record${d.ot.length === 1 ? "" : "s"}`, cls:"ko"} : null,
-      d.travel.length ? {l:"Travel", v:`${fmtDays(d.trDays)} d`, s:d.perDiem ? `per diem ${_r360Iqd(d.perDiem)}` : "", cls:"kg"} : null,
-      d.leave.length ? {l:"Leave", v:`${fmtDays(d.lvDays)} d`, s:`${d.leave.length} request${d.leave.length === 1 ? "" : "s"}`, cls:"kp"} : null,
+      d.travel.length ? {l:"Travel", v:daysWord(d.trDays), s:d.perDiem ? `per diem ${_r360Iqd(d.perDiem)}` : "", cls:"kg"} : null,
+      d.leave.length ? {l:"Leave", v:daysWord(d.lvDays), s:`${d.leave.length} request${d.leave.length === 1 ? "" : "s"}`, cls:"kp"} : null,
       d.advRows.length ? {l:"Advances issued", v:_r360KMoney(d.adv.usd, d.adv.iqd), s:`${d.advRows.length} advance${d.advRows.length === 1 ? "" : "s"}`, cls:"ko"} : null,
       (d.adv.oUsd || d.adv.oIqd) ? {l:"Not yet settled", v:_r360KMoney(d.adv.oUsd, d.adv.oIqd), s:"outstanding today", cls:"krd"} : null,
       d.claimRows.length ? {l:"Expense reports", v:_r360KMoney(d.claims.usd, d.claims.iqd), s:`${d.claimRows.length} report${d.claimRows.length === 1 ? "" : "s"}`, cls:"kp"} : null,
@@ -402,8 +402,8 @@ function _empReportBody(d){
   if(d.leave.length){
     h += S("Leave") + _r360Table(["Type", "From", "To", "Amount", "Notes"],
       d.leave.map(r => [escapeHtml(_r360LvType(r.type)) + (r.kind && r.kind !== "full" ? ` <span style="color:#6B7B8F">(${escapeHtml(r.kind === "half" ? "half day" : r.kind === "hourly" ? `${r.startTime || ""}–${r.endTime || ""}` : r.kind)})</span>` : ""),
-                        escapeHtml(fmtDate(r.from)), escapeHtml(fmtDate(r.to || r.from)), escapeHtml(fmtDays(num(r.days))), escapeHtml(r.notes || "")]),
-      ["l", "l", "l", "r", "l"], ["Total", "", "", fmtDays(d.lvDays) + " d", ""]);
+                        escapeHtml(fmtDate(r.from)), escapeHtml(fmtDate(r.to || r.from)), escapeHtml(fmtDays(_leaveDaysOf(r))), escapeHtml(r.notes || "")]),
+      ["l", "l", "l", "r", "l"], ["Total", "", "", daysWord(d.lvDays), ""]);
   }
   if(d.advRows.length){
     h += S("Advances") + _r360Table(["Date", "Ref", "Purpose", "Issued", "Not yet settled", "Status"],
@@ -452,7 +452,7 @@ window.empReportExcel = async function(){
   if(!await needLib("XLSX", "Excel export")) return;
   try{
     const d = empReportData(P.id, r360Resolve(window._p360));
-    const ref = await generateRefNo("EMPLOYEE_REPORT");
+    const ref = await generateRefNo("EMPLOYEE_REPORT", {period:d.rg.label});
     const P2 = d.person;
     const T = `Employee Report — ${P2.name}`;
     const sub = `${ref}  ·  ${d.rg.label}  ·  generated ${new Date().toLocaleString("en-GB")}`;
@@ -472,7 +472,7 @@ window.empReportExcel = async function(){
     if(d.ot.length) pre.push(["Overtime hours", _r360H2(d.otHours), fmtHM(d.otHours)]);
     if(d.travel.length) pre.push(["Travel days", d.trDays]);
     if(d.perDiem) pre.push(["Per diem (IQD)", Math.round(d.perDiem)]);
-    if(d.leave.length) pre.push(["Leave days", d.lvDays]);
+    if(d.leave.length) pre.push(["Leave days", daysNum(d.lvDays)]);
     if(d.adv.usd) pre.push(["Advances issued (USD)", d.adv.usd]);
     if(d.adv.iqd) pre.push(["Advances issued (IQD)", Math.round(d.adv.iqd)]);
     if(d.adv.oUsd) pre.push(["Not yet settled (USD)", d.adv.oUsd]);
@@ -519,8 +519,8 @@ window.empReportExcel = async function(){
     }
     if(d.leave.length) sheets.push({name:"Leave", ws:_r360Ws({title:T + " — Leave", sub, cols:[14, 10, 12, 12, 10, 36],
       blocks:[{head:["Type", "Kind", "From", "To", "Days", "Notes"],
-        rows:d.leave.map(r => [_r360LvType(r.type), r.kind || "full", r.from || "", r.to || r.from || "", num(r.days), r.notes || ""]),
-        styles:[null, null, "date", "date", "num", null], total:["Total", "", "", "", d.lvDays, ""]}]})});
+        rows:d.leave.map(r => [_r360LvType(r.type), r.kind || "full", r.from || "", r.to || r.from || "", daysNum(_leaveDaysOf(r)), r.notes || ""]),
+        styles:[null, null, "date", "date", "num", null], total:["Total", "", "", "", daysNum(d.lvDays), ""]}]})});
     if(d.advRows.length) sheets.push({name:"Advances", ws:_r360Ws({title:T + " — Advances", sub, cols:[12, 14, 30, 14, 16, 16, 18, 16],
       blocks:[{head:["Date", "Ref", "Purpose", "Issued USD", "Issued IQD", "Unsettled USD", "Unsettled IQD", "Status"],
         rows:d.advRows.map(x => [x.a.date || "", x.a.ref || "", x.a.purpose || "", x.usd, Math.round(x.iqd), x.oUsd, Math.round(x.oIqd), x.status]),
@@ -688,7 +688,7 @@ window.locReportExcel = async function(){
   try{
     const d = locReportData(st.name, r360Resolve(st));
     if(!d.rows.length) return toast("Nothing to report for this range");
-    const ref = await generateRefNo("LOCATION_REPORT");
+    const ref = await generateRefNo("LOCATION_REPORT", {period:d.rg.label});
     const T = `Location Report — ${d.name}`;
     const sub = `${ref}  ·  ${d.rg.label}  ·  generated ${new Date().toLocaleString("en-GB")}`;
     const pre = [["Location", d.name], ["Period", d.rg.label], ["Hours", _r360H2(d.hours), fmtHM(d.hours)], ["Entries", d.entries],
@@ -721,4 +721,6 @@ window.locReportExcel = async function(){
   }catch(e){ console.error(e); toast("Excel export failed: " + ((e && e.message) || e)); }
 };
 
+// v347: exports that take a number: one at a time (oneReportWrap in 02).
+oneReportWrap(["exportDailyExcel", "exportTechPDF", "costReportDoc", "generateTechRefGuide", "empReportExcel", "locReportExcel"]);
 Object.assign(window, {r360Resolve, r360Label, r360Bar, empReportData, locReportData, renderLocReportPanel, R360_PRESETS});

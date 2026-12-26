@@ -541,6 +541,17 @@ function dw3pDrops(c, d){
   });
   return out;
 }
+// v347: the riser from a cylinder up to its pipe (or down to one under the floor),
+// after the 0.45 m hose: 3D draws it and its elbow was counted, its length was not.
+function dw3pRise(c, d){
+  if(typeof dwGpNet !== "function" || !dwGpIsPipe(c)) return 0;
+  return (dwGpNet(d).ends[c.id] || []).reduce((a, E) => {
+    if(E.kind !== "item" || E.it.k === "sup_noz") return a;
+    const ez = _dw3RtEndZ(E.it, () => 3); if(ez == null) return a;
+    const dz = dw3pLvZ(c, d, Number(E.it.x) || 0, Number(E.it.y) || 0) - ez;
+    return a + (dz > 0 ? Math.max(0, dz - 0.45) : -dz);
+  }, 0);
+}
 // The drop's vertical length goes into the pipe's length (unless a vertical
 // length is typed in, which then wins).
 if(typeof dwCableLen === "function"){
@@ -550,6 +561,8 @@ if(typeof dwCableLen === "function"){
     if(!d || !c || !(DW_CABLES[c.t] || {}).pipe || Number(c.vert) > 0 || (c.pts || []).length < 4) return L;
     const dr = dw3pDrops(c, d).reduce((a, x) => a + x.dz, 0);
     if(dr > 0){ L.drop = Math.round(dr * 100) / 100; L.vert += L.drop; L.total = (L.plan + L.vert) * (1 + L.slack / 100); }
+    const up = L.byHand ? 0 : dw3pRise(c, d);
+    if(up > 0.05){ L.riser = Math.round(up * 100) / 100; L.vert += L.riser; L.total = (L.plan + L.vert) * (1 + L.slack / 100); }
     return L;
   };
 }
@@ -647,7 +660,7 @@ if(typeof dwRtCableHTML === "function"){
       : "Under the ceiling or in its tray, as drawn.";
     return `<div class="dw-sec"><div class="dw-sh">Level</div><div class="dw-grid2">
       ${_dwFld("Runs", _dwSel("lv", c.lv || "", [["", "At the ceiling"], ["uf", "Under the raised floor"]], true))}</div>
-      <div class="dw-note">${_dwEsc(note)}${L.drop ? ` Drop between levels: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.drop) : String(L.drop))} m, added to the length, with an elbow at its foot.` : ""}</div></div>` + h;
+      <div class="dw-note">${_dwEsc(note)}${L.drop ? ` Drop between levels: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.drop) : String(L.drop))} m, added to the length, with an elbow at its foot.` : ""}${L.riser ? ` Riser at the cylinder: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.riser) : String(L.riser))} m, added to the length.` : ""}</div></div>` + h;
   };
 }
 if(typeof dwRtPaletteHTML === "function"){

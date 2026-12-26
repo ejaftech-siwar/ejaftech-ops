@@ -785,7 +785,7 @@ window.dwPkFixToCol = function(){
   it.x = dwRound(q.x + dirX * off, 3); it.y = dwRound(q.y + dirY * off, 3);
   it.p = it.p || {};
   it.p.h = dwRound(K.cam ? Math.max(2.2, q.top - 0.3) : Math.min(2.5, q.top - 0.3), 2);
-  it.p.cpcol = near.cp.id + ":" + q.k;
+  it.p.cpcol = near.cp.id + ":" + q.k; delete it.p.hw;
   _dwsCableEnds(E.d, it);                             // v342: its cable stayed where the device had been
   dwEdChanged(); dwEdPanel();
   toast(`On column ${q.k + 1} of ${near.cp.tag || "the carport"}, ${it.p.h} m up`);
@@ -840,6 +840,21 @@ if(typeof _dwDragTo === "function"){
   const _dwsDragTo = _dwDragTo;
   _dwDragTo = function(g, w){ const a = arguments; return _dwsColWith(g && g.hit && g.hit.t === "item" ? g.hit.id : "", false, () => _dwsDragTo.apply(this, a)); };
 }
+// v347: a camera taken off its column, or a copy of one, is on no column: it kept the link, so
+// "Height of all cameras" left it alone and a wall it was moved to never gave it its height.
+function _dwsColFree(it, d){
+  const m = /^(.*):(\d+)$/.exec(String((it && it.p || {}).cpcol || "")); if(!m) return;
+  const cp = (d.items || []).find(x => x.id === m[1] && x.k === "pk_cp"), q = cp ? dwPkColPts(cp, d)[Number(m[2])] : null;
+  if(!q || Math.hypot((Number(it.x) || 0) - q.x, (Number(it.y) || 0) - q.y) > 0.6 * (dwUpm(d) || 1)) delete it.p.cpcol;
+}
+if(typeof _dwDragDone === "function"){
+  const _dwsDragDone = _dwDragDone;
+  _dwDragDone = function(g){ const E = _dwE; if(E && g && g.k === "drag" && g.hit && g.hit.t === "item") _dwsColFree(E.d.items.find(x => x.id === g.hit.id), E.d); return _dwsDragDone.apply(this, arguments); };
+}
+if(typeof window.dwDupSel === "function"){
+  const _dwsDup = window.dwDupSel;
+  window.dwDupSel = function(){ const E = _dwE, n = E && E.d.items.length, r = _dwsDup.apply(this, arguments); if(E && E.d.items.length > n) _dwsColFree(E.d.items[E.d.items.length - 1], E.d); return r; };
+}
 if(typeof _dwRotateTo === "function"){
   const _dwsRotateTo = _dwRotateTo;
   _dwRotateTo = function(){ const E = _dwE, a = arguments; return _dwsColWith(E && E.sel && E.sel.t === "item" ? E.sel.id : "", false, () => _dwsRotateTo.apply(this, a)); };
@@ -862,6 +877,18 @@ function _dwsLb(S){
   if(!S.custom) return S.o.lb || "";
   const kind = String(S.o.lb || "").replace(/,?\s*(?:about )?(?:Ø\s*)?\d[\d.]*(?:\s*×\s*\d[\d.]*)?\s*m\b(?: opening)?/g, "").replace(/^[\s,]+/, "");
   return `${kind}${kind ? ", " : ""}${dwMdDims(S)} mm`;
+}
+// v347: how many of a carport's rows of bays are not already marked by a row of parking bays drawn
+// there: the lines of bays under a carport were ordered twice.
+function dwPkMarkRows(it, d, C){
+  const u = d && dwUpm(d), bd = Math.min(5, C.rd / C.rows), a = (Number(it.a) || 0) * Math.PI / 180; if(!u) return C.rows;
+  let n = 0;
+  for(let r = 0; r < C.rows; r++){
+    const lx = (C.rows === 2 ? (r === 0 ? bd / 2 : -bd / 2) : C.rd / 2 - bd / 2) * u, x = (Number(it.x) || 0) + lx * Math.cos(a), y = (Number(it.y) || 0) + lx * Math.sin(a);
+    if(!(d.items || []).some(b => { if(b.k !== "pk_bays") return false; const B = dwPkBays(b), t = (Number(b.a) || 0) * Math.PI / 180, dx = (x - (Number(b.x) || 0)) / u, dy = (y - (Number(b.y) || 0)) / u;
+      return Math.abs(dx * Math.cos(t) + dy * Math.sin(t)) <= B.D / 2 && Math.abs(-dx * Math.sin(t) + dy * Math.cos(t)) <= B.W / 2; })) n++;
+  }
+  return n;
 }
 function dwSiteBoq(it, d, add0){
   const sys = DW_SYS[it.k === "lt_pole" ? "lit" : /^pk_/.test(it.k) ? "pk" : "site"].lb, p = it.p || {}, k = it.k;
@@ -958,7 +985,7 @@ function dwSiteBoq(it, d, add0){
     }
     if(C.rf !== "memb"){ add("pkcpgut", ["", "Gutter along the low edge", "", sys, "m", dwRound(C.W, 1)]); add("pkcpdp", ["", "Downpipe Ø 100 mm", "", sys, "No.", C.ty === "four" ? C.nf : 2]); }
     add("pkcpst", ["", "Structural steel for carports (estimate)", "", sys, "t", dwRound(C.steelKg / 1000, 2)]);
-    if(C.marks) add("pkline", ["", "Bay line marking, white 100 mm (thermoplastic)", "", sys, "m", dwRound(C.rows * (C.n + 1) * Math.min(5, C.rd / C.rows), 0)]);
+    if(C.marks) add("pkline", ["", "Bay line marking, white 100 mm (thermoplastic)", "", sys, "m", dwRound(dwPkMarkRows(it, d, C) * (C.n + 1) * Math.min(5, C.rd / C.rows), 0)]);
     return true;
   }
   if(k === "lt_pole"){
@@ -1118,8 +1145,11 @@ if(typeof dwArchSheets === "function"){
         rows.push(["Ground", it.tag || "", A.T.lb, A.ty === "bnd" ? `${dwRound(A.per, 1)} m` : `${dwRound(A.len, 1)} × ${dwRound(A.wd, 1)} m = ${dwRound(A.area, 1)} m²`,
           [A.T.trees ? `${A.nTrees} × ${DW_SITE_TREE[A.tt].lb}` : A.T.rows ? `${A.nRows} rows${A.crop ? ", " + A.crop : ""}` : A.kerb ? "kerb all round" : "", A.irr ? DW_SITE_IRR[A.irr].toLowerCase() : ""].filter(Boolean).join("; "), ""]); });   // v342: "No irrigation" stood in the Check column, on asphalt too
       const tc = {};
-      I.filter(it => it.k === "site_tree").forEach(it => { const S = dwMdSize(it), k = S.o.tt || "olive"; tc[k] = (tc[k] || 0) + dwSiteTreeRow(it).n; });
-      Object.keys(tc).forEach(k => rows.push(["Trees", "", DW_SITE_TREE[k].lb, `${tc[k]} No.`, `about ${DW_SITE_TREE[k].H} m, ${DW_SITE_TREE[k].W} m crown`, ""]));
+      // v347: with their own size (one typed in was written as the catalogue's), and the shrubs, which were left out
+      I.filter(it => it.k === "site_tree").forEach(it => { const R = dwSiteTreeRow(it), k = [DW_SITE_TREE[R.tt].lb, `about ${dwRound(R.H, 1)} m, ${dwRound(R.cw, 1)} m crown`].join("|"); tc[k] = (tc[k] || 0) + R.n; });
+      Object.keys(tc).forEach(k => rows.push(["Trees", "", k.split("|")[0], `${tc[k]} No.`, k.split("|")[1], ""]));
+      const sc = {}; I.filter(it => it.k === "site_shrub").forEach(it => { const k = _dwsLb(dwMdSize(it)); sc[k] = (sc[k] || 0) + 1; });
+      Object.keys(sc).forEach(k => rows.push(["Shrubs", "", k, `${sc[k]} No.`, "", ""]));
       I.filter(it => it.k === "site_hedge").forEach(it => { const H = dwSiteHedge(it); rows.push(["Hedge", it.tag || "", H.T.lb, `${dwRound(H.len, 1)} m`, `${H.plants} plants`, ""]); });
       I.filter(it => it.k === "site_fence").forEach(it => { const F = dwSiteFence(it); rows.push(["Fence", it.tag || "", F.T.lb, `${dwRound(F.len, 1)} m × ${dwRound(F.H, 2)} m`, `${F.posts} ${F.wall ? "piers" : "posts"}${F.rz ? ", razor wire" : ""}`, ""]); });
       I.filter(it => it.k === "site_gate" || it.k === "site_fountain" || it.k === "site_planter").forEach(it => rows.push([DW_KINDS[it.k].lb.split(" (")[0], it.tag || "", _dwsLb(dwMdSize(it)), "1 No.", "", ""]));
@@ -1249,6 +1279,34 @@ function _dw3sShrub(K, W, H, c){
   _dwsEll(K, g, -r * 0.3, -r * 0.25, H * 0.38, r * 0.55, r * 0.5, H * 0.36, dwHexMix(c, -0.08));
   return g;
 }
+// v347: what lies on what. The plan draws an area over the ones before it, but in 3D each stood on the
+// bare ground with its own thickness, so the asphalt hid the lines of the parking bays on it, a lawn or
+// a planting bed in it, and the covers of the manholes. The height of the ground under an item:
+let _dwsGrM = {sig:"", L:[]};
+function _dwsGrIn(G, x, y){ const a = G.a * Math.PI / 180, dx = x - G.x, dy = y - G.y; return Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) <= G.hd && Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) <= G.hw; }
+function _dwsGrOver(L, F){
+  const a = F.a * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a); let z = 0;
+  L.forEach(G => { if(G.top > z && [-0.9, 0, 0.9].some(i => [-0.9, 0, 0.9].some(j => _dwsGrIn(G, F.x + ca * i * F.hd - sa * j * F.hw, F.y + sa * i * F.hd + ca * j * F.hw)))) z = G.top; });
+  return z;
+}
+function dwSiteGroundZ(it, d){
+  if(!it || !d || !Array.isArray(d.items)) return 0;
+  const A = d.items.filter(x => x.k === "site_area" && (x.p || {}).ty !== "bnd" && (x.p || {}).sz !== "sym"); if(!A.length) return 0;
+  const sig = dwUpm(d) + "|" + A.map(x => { const p = x.p || {}; return [x.id, x.x, x.y, x.a, p.ty, p.len, p.wd].join(); }).join("|");
+  if(_dwsGrM.sig !== sig){
+    const L = [];
+    A.forEach(x => { const F = dwMdFoot(x, d); if(F) L.push({id:x.id, x:F.x, y:F.y, a:F.a, hd:F.hd, hw:F.hw, z:_dwsGrOver(L, F), top:0}); const G = L[L.length - 1]; if(F) G.top = G.z + 0.007 + dwSiteArea(x).T.h; });
+    _dwsGrM = {sig, L};
+  }
+  const own = _dwsGrM.L.find(G => G.id === it.id); if(own) return own.z;
+  return _dwsGrOver(_dwsGrM.L, dwMdFoot(it, d) || {x:Number(it.x) || 0, y:Number(it.y) || 0, a:0, hd:0, hw:0});
+}
+// The highest ground along a buried duct or cable: it is shown lying on it.
+function dwSiteGroundTop(d, p){
+  let z = 0; if(!d || !(d.items || []).some(x => x.k === "site_area")) return 0;
+  for(let i = 2; i < (p || []).length; i += 2) for(let k = 0; k <= 8; k++) z = Math.max(z, dwSiteGroundZ({x:p[i - 2] + (p[i] - p[i - 2]) * k / 8, y:p[i - 1] + (p[i + 1] - p[i - 1]) * k / 8}, d));
+  return z;
+}
 // ── Ground areas ──
 function _dw3sArea(K, it, d){
   const A = dwSiteArea(it), T = A.T, g = new THREE.Group(), L = A.len, W = A.wd;
@@ -1265,7 +1323,7 @@ function _dw3sArea(K, it, d){
   const top = z0 + T.h;
   if(A.ty === "grass"){
     const n = Math.min(40, Math.floor(L / 1.5));                                                  // mowing stripes
-    for(let i = 0; i < n; i += 2) K.box(g, -L / 2 + (i + 0.5) * L / n, 0, top, L / n, W, 0.002, "#7CAF50");
+    for(let i = 0; i < n; i += 2) K.box(g, -L / 2 + (i + 0.5) * L / n, 0, top, L / n, W, 0.006, "#7CAF50");
   }
   if(T.rows){
     const step = Math.max(1, Math.ceil(A.nRows / 150));
@@ -1465,7 +1523,7 @@ function _dw3sBayRow(K, g, x0, bd, front, lines, n, bw, acc, ev, ws, cars, occ, 
 }
 function _dw3sBays(K, it){
   const B = dwPkBays(it), g = new THREE.Group(), sc = {asph:"#45484C", pave:"#B49C7E", grav:"#B3ABA0"}[B.surf];
-  const zt = sc ? 0.05 : 0.065;
+  const zt = sc ? 0.056 : 0.065;      // v347: above its surface (0.053): the green of an EV bay lay in it and flickered
   if(sc) K.box(g, 0, 0, 0.003, B.D, B.W, 0.05, sc);
   for(let r = 0; r < B.rows; r++){
     const x0 = B.rows === 2 ? (r === 0 ? 0 : -B.bd) : -B.bd / 2, front = B.rows === 2 ? (r === 0 ? 1 : -1) : 1;
@@ -1474,7 +1532,7 @@ function _dw3sBays(K, it){
   if(B.rows === 2) K.box(g, 0, 0, zt + 0.001, 0.1, B.W, 0.003, "#F5F5F0");
   return g;
 }
-function _dw3sCarport(K, it){
+function _dw3sCarport(K, it, gz){
   const C = dwPkCp(it), g = new THREE.Group(), steel = "#8C969E", dark = "#5B656D", xf = C.rd / 2, W = C.W;
   // footings (pedestals) and columns
   C.cols.forEach((c, k) => {
@@ -1517,7 +1575,7 @@ function _dw3sCarport(K, it){
     for(let r = 0; r < C.pvR; r++) for(let c = 0; c < C.pvC; c++){
       const sx = x0 - r * (C.Lm + C.g) - C.Lm / 2, sy = y0 + c * (C.Wm + C.g) + C.Wm / 2;
       K.box(R, sx, sy, zc + 0.01, C.Lm, C.Wm, 0.035, "#B0B6BC");
-      K.box(R, sx, sy, zc + 0.045, C.Lm - 0.03, C.Wm - 0.03, 0.002, "#1D3557");
+      K.box(R, sx, sy, zc + 0.03, C.Lm - 0.03, C.Wm - 0.03, 0.027, "#1D3557");      // v347: 12 mm above its frame: at 2 mm a carport seen from afar was patched with white
     }
   }
   if(C.rf !== "memb"){
@@ -1535,7 +1593,7 @@ function _dw3sCarport(K, it){
     const bd = Math.min(5, C.rd / C.rows);
     for(let r = 0; r < C.rows; r++){
       const x0 = C.rows === 2 ? (r === 0 ? 0 : -bd) : xf - bd, front = C.rows === 2 ? (r === 0 ? 1 : -1) : 1;
-      _dw3sBayRow(K, g, x0, bd, front, C.marks, C.n, C.bw, 0, 0, false, C.cars, 70, r * 37 + C.n, 0.005);
+      _dw3sBayRow(K, g, x0, bd, front, C.marks, C.n, C.bw, 0, 0, false, C.cars, 70, r * 37 + C.n, 0.005 + (gz || 0));
     }
   }
   return g;
@@ -1581,7 +1639,7 @@ function _dw3sModel(K, it, d){
     case "site_fence": return _dw3sFence(K, it);
     case "site_gate": return _dw3sGate(K, S);
     case "pk_bays": return _dw3sBays(K, it);
-    case "pk_cp": return _dw3sCarport(K, it);
+    case "pk_cp": return _dw3sCarport(K, it, dwSiteGroundZ(it, d));
     case "lt_pole": return _dw3sLightPole(K, S);
   }
   return null;
@@ -1589,13 +1647,18 @@ function _dw3sModel(K, it, d){
 if(typeof dw3MdItem === "function"){
   const _dwsMdItem = dw3MdItem;
   dw3MdItem = function(root, it, X, Y, mat){
-    if(!it || !(/^(site_|pk_)/.test(it.k) || it.k === "lt_pole") || typeof _dw3MdKit !== "function" || typeof THREE === "undefined") return _dwsMdItem(root, it, X, Y, mat);
+    const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null;
+    if(!it || !(/^(site_|pk_)/.test(it.k) || it.k === "lt_pole") || typeof _dw3MdKit !== "function" || typeof THREE === "undefined"){
+      const n0 = root.children.length, r = _dwsMdItem(root, it, X, Y, mat);
+      if(r && it && root.children.length > n0 && /^(ugr_mh|ugr_hh|er_pit|dt_lane|dt_loop)$/.test(it.k)) root.children[root.children.length - 1].position.z += dwSiteGroundZ(it, d);      // v347
+      return r;
+    }
     const S = dwMdSize(it); if(!S || S.sym) return _dwsMdItem(root, it, X, Y, mat);
-    const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null, K = _dw3MdKit(mat);
+    const K = _dw3MdKit(mat);
     let g = null;
     try{ g = _dw3sModel(K, it, d); }catch(e){ console.warn("site 3d", e); g = null; }
     if(!g) return _dwsMdItem(root, it, X, Y, mat);
-    g.position.set(X(Number(it.x) || 0), Y(Number(it.y) || 0), 0); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180;
+    g.position.set(X(Number(it.x) || 0), Y(Number(it.y) || 0), /^(site_area|site_pool|site_gate|pk_bays)$/.test(it.k) ? dwSiteGroundZ(it, d) : 0); g.rotation.z = (Number(it.a) || 0) * Math.PI / 180;
     root.add(g);
     return true;
   };

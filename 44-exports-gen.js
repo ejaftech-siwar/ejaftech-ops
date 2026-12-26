@@ -49,6 +49,19 @@ window._chargeCostCols = _chargeCostCols;
 // v342: an entry shared between projects, as one part per project (its share of
 // the hours), so a breakdown never lists "A, B" as if it were a project.
 function _projParts(r){ const l = projectList(r); return l.length > 1 ? l.map(p => projectPart(r, p)) : [r]; }
+// v347: the departments of a period report: those of the list, then a deleted one
+// by its old name, then the hours that carry none. Only the list's own were
+// counted, so the breakdown did not add up to the total printed above it.
+const _NO_DEPT = "No dept.";
+function _deptKey(r){ return (state.departments || []).some(d => d.name === r.dept) ? r.dept : (String(r.dept || "").trim() || _NO_DEPT); }
+function _deptSums(daily, ot){
+  const by = new Map((state.departments || []).map(d => [d.name, {hours:0, count:0, otHours:0}]));
+  const at = k => { if(!by.has(k)) by.set(k, {hours:0, count:0, otHours:0}); return by.get(k); };
+  [...new Set([...daily, ...ot].map(_deptKey))].sort((a, b) => (a === _NO_DEPT) - (b === _NO_DEPT) || a.localeCompare(b)).forEach(at);
+  daily.forEach(r => { const x = at(_deptKey(r)); x.hours += Number(r.duration || 0); x.count++; });
+  ot.forEach(r => { at(_deptKey(r)).otHours += Number(r.hours || 0); });
+  return [...by].map(([name, v]) => ({name, ...v}));
+}
 
 async function exportFilteredExcel(){
   if(!await needLib("XLSX","Excel export")) return;
@@ -62,7 +75,7 @@ async function exportFilteredExcel(){
     // v342: for one project, its share of a shared entry
     const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
     const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
-    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF)).map(r=>deptPart(r,state.globalTaskDeptFilter)).filter(Boolean);   // v347: and its share of a trip shared between departments
     const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
     let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
     const _selX = state.globalEmployeeFilter || [];
@@ -74,7 +87,7 @@ async function exportFilteredExcel(){
     const tr = _tR.filter(r=>_aS.has(r.employee));
     const lv = _lR.filter(r=>_aS.has(r.employee));
     if(!dr.length && !or.length && !tr.length && !lv.length) return toast("Nothing to report for this period and these filters");   // v342
-    const refNo = await generateRefNo('EXCEL_PERIOD');
+    const refNo = await generateRefNo('EXCEL_PERIOD', {period:`${f.from||"Start"} → ${f.to||"Today"}${projF?" · Project: "+projF:""}`});
 
     const wb = XLSX.utils.book_new();
     const periodStr = `${f.from || 'start'}_to_${f.to || 'end'}`;
@@ -149,12 +162,12 @@ async function exportFilteredExcel(){
     const totPD = tr.reduce((s,r)=>s+Number(r.perDiem||0),0);
     const _pdAll = perDiemBreakdown(tr);                 // every employee in the export
     const totPDR = _pdAll.received, totPDP = _pdAll.pending;
-    const totLv = lv.reduce((s,r)=>s+Number(r.days||0),0);
+    const totLv = lv.reduce((s,r)=>s+_leaveDaysOf(r),0);   // v347: also an older leave saved without its days
     setCell(ws1,'A6',fmtHM(totH),numStyle(false,COLORS.navyLight));
     setCell(ws1,'B6',fmtHM(totOT),numStyle(false,COLORS.orange));
     setCell(ws1,'C6',totTr,numStyle(false,COLORS.green));
     setCell(ws1,'D6',totPD,numStyle(false,COLORS.purple));
-    setCell(ws1,'E6',totLv,numStyle(false,COLORS.red));
+    setCell(ws1,'E6',daysNum(totLv),numStyle(false,COLORS.red));
     setCell(ws1,'F6',dr.length,numStyle(false));
     setCell(ws1,'G6',or.length,numStyle(false));
     setCell(ws1,'H6',tr.length,numStyle(false));
@@ -168,12 +181,11 @@ async function exportFilteredExcel(){
     setCell(ws1,'B9','Hours',headerStyle);
     setCell(ws1,'C9','Entries',headerStyle);
     setCell(ws1,'D9','OT Hours',headerStyle);
-    state.departments.forEach((d,idx)=>{
+    const deptSums = _deptSums(dr, or);   // v347
+    deptSums.forEach((d,idx)=>{
       const row = 10+idx;
       const alt = idx%2===1;
-      const dh = dr.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
-      const dc = dr.filter(r=>r.dept===d.name).length;
-      const oh = or.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.hours||0),0);
+      const dh = d.hours, dc = d.count, oh = d.otHours;
       setCell(ws1,`A${row}`,d.name,{...empNameStyle(alt),font:{bold:true,sz:11,color:{rgb:deptColor(d.name).replace('#','')}}});
       setCell(ws1,`B${row}`,fmtHM(dh),numStyle(alt));
       setCell(ws1,`C${row}`,dc,numStyle(alt));
@@ -181,7 +193,7 @@ async function exportFilteredExcel(){
     });
 
     // Employee totals
-    const empRowStart = 11 + state.departments.length;
+    const empRowStart = 11 + deptSums.length;
     setCell(ws1,`A${empRowStart}`,'EMPLOYEE TOTALS',{...headerStyle,fill:{fgColor:{rgb:COLORS.green}}});
     setMerge(ws1,{s:{r:empRowStart-1,c:0},e:{r:empRowStart-1,c:8}});
     const empHeadRow = empRowStart + 1;
@@ -203,7 +215,7 @@ async function exportFilteredExcel(){
       const td = tr.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.days||0),0);
       const pd = tr.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.perDiem||0),0);
       const pdB = perDiemBreakdown(tr.filter(r=>r.employee===e));
-      const lvd = lv.filter(r=>r.employee===e).reduce((s,r)=>s+Number(r.days||0),0);
+      const lvd = lv.filter(r=>r.employee===e).reduce((s,r)=>s+_leaveDaysOf(r),0);
       setCell(ws1,`A${row}`,e,empNameStyle(alt));
       setCell(ws1,`B${row}`,fmtHM(eh),numStyle(alt,COLORS.navyLight));
       setCell(ws1,`C${row}`,es,numStyle(alt));
@@ -212,7 +224,7 @@ async function exportFilteredExcel(){
       setCell(ws1,`F${row}`,pd,numStyle(alt,COLORS.purple));
       setCell(ws1,`G${row}`,pdB.received,numStyle(alt,COLORS.green));
       setCell(ws1,`H${row}`,pdB.pending,numStyle(alt,COLORS.red));
-      setCell(ws1,`I${row}`,lvd,numStyle(alt,COLORS.red));
+      setCell(ws1,`I${row}`,daysNum(lvd),numStyle(alt,COLORS.red));
     });
     const grandRow = empHeadRow + 1 + allowedEmps.length;
     setCell(ws1,`A${grandRow}`,'GRAND TOTAL',totalRowStyle);
@@ -223,7 +235,7 @@ async function exportFilteredExcel(){
     setCell(ws1,`F${grandRow}`,totPD,totalRowStyle);
     setCell(ws1,`G${grandRow}`,totPDR,totalRowStyle);
     setCell(ws1,`H${grandRow}`,totPDP,totalRowStyle);
-    setCell(ws1,`I${grandRow}`,totLv,totalRowStyle);
+    setCell(ws1,`I${grandRow}`,daysNum(totLv),totalRowStyle);
 
     ws1['!ref'] = `A1:J${grandRow}`;
     ws1['!cols'] = [{wch:24},{wch:14},{wch:12},{wch:14},{wch:12},{wch:14},{wch:14},{wch:16},{wch:18},{wch:20}];
@@ -364,7 +376,7 @@ async function exportFilteredPDF(){
     // v342: for one project, its share of a shared entry
     const _dR = apprFilter(rowsInRange(state.daily, f.from, f.to)).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
     const _oR = rowsInRange(state.overtime, f.from, f.to).filter(r=>_reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
-    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF));
+    const _tR = state.travel.filter(r=>inRange(r) && _reportRowOK(r) && (!projF || hasProject(r,projF))).map(r=>projectPart(r,projF)).map(r=>deptPart(r,state.globalTaskDeptFilter)).filter(Boolean);   // v347: and its share of a trip shared between departments
     const _lR = state.leaves.filter(r=>leaveInRange(r) && _reportRowOK(r));
     let allowedEmps = isEmployee() ? [state.profile.employeeName] : _rosterFor(f.from, [_dR, _oR, _tR, _lR]);
     const _selX = state.globalEmployeeFilter || [];
@@ -383,16 +395,11 @@ async function exportFilteredPDF(){
     const totPD = tr.reduce((s,r)=>s+Number(r.perDiem||0),0);
     const _pdAll = perDiemBreakdown(tr);                 // every employee in the export
     const totPDR = _pdAll.received, totPDP = _pdAll.pending;
-    const totLv = lv.reduce((s,r)=>s+Number(r.days||0),0);
+    const totLv = lv.reduce((s,r)=>s+_leaveDaysOf(r),0);   // v347: also an older leave saved without its days
     const todayStr = new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
 
     // Department breakdown
-    const deptStats = state.departments.map(d=>{
-      const dh = dr.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);
-      const dc = dr.filter(r=>r.dept===d.name).length;
-      const oh = or.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.hours||0),0);
-      return {...d, hours:dh, count:dc, otHours:oh};
-    });
+    const deptStats = _deptSums(dr, or);   // v347
 
     // Employee summary
     const empStats = allowedEmps.map(emp=>{
@@ -415,7 +422,7 @@ async function exportFilteredPDF(){
         if(r.hours !== undefined && r.hours !== null && !isNaN(Number(r.hours))) return sum + (Number(r.hours) / WORK_HOURS_PER_DAY);
         return sum + computeLeaveAmount(r).days;
       }, 0),
-        byDept: state.departments.reduce((acc,d)=>{acc[d.name]=eDaily.filter(r=>r.dept===d.name).reduce((s,r)=>s+Number(r.duration||0),0);return acc;},{}),
+        byDept: eDaily.reduce((acc,r)=>{const k=_deptKey(r);acc[k]=(acc[k]||0)+Number(r.duration||0);return acc;},{}),
       };
     });
 
@@ -476,10 +483,11 @@ async function exportFilteredPDF(){
     }).join('');
 
     // Employee summary table
-    const deptHeaders = state.departments.map(d=>`<th style="border-bottom:3px solid ${deptColor(d.name)}">${escapeHtml(d.name.slice(0,10))}</th>`).join('');
+    const deptCols = deptStats.filter(d=>d.hours || (state.departments||[]).some(x=>x.name===d.name));
+    const deptHeaders = deptCols.map(d=>`<th style="border-bottom:3px solid ${deptColor(d.name)}">${escapeHtml(d.name.slice(0,10))}</th>`).join('');
     const empRows = empStats.map(r=>`<tr>
       <td><strong style="color:#1B3A6B">${escapeHtml(r.emp)}</strong></td>
-      ${state.departments.map(d=>`<td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join('')}
+      ${deptCols.map(d=>`<td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join('')}
       <td><strong style="color:#1B3A6B">${fmtHM(r.hours)}</strong></td>
       <td style="color:#E65100;font-weight:600">${fmtHM(r.ot)}</td>
       <td style="color:#2E7D32;font-weight:600">${fmtDays(r.travelDays)}</td>
@@ -490,7 +498,7 @@ async function exportFilteredPDF(){
     </tr>`).join("");
     const grandRow = !isEmployee()?`<tr class="grand">
       <td>GRAND TOTAL</td>
-      ${state.departments.map(d=>`<td>${fmtHM(empStats.reduce((s,e)=>s+(e.byDept[d.name]||0),0))}</td>`).join('')}
+      ${deptCols.map(d=>`<td>${fmtHM(empStats.reduce((s,e)=>s+(e.byDept[d.name]||0),0))}</td>`).join('')}
       <td>${fmtHM(totH)}</td><td>${fmtHM(totOT)}</td><td>${fmtDays(totTr)}</td><td>${fmtMoney(totPD)}</td><td>${fmtMoney(totPDR)}</td><td>${fmtMoney(totPDP)}</td><td>${fmtDays(totLv)}</td>
     </tr>`:'';
 
@@ -588,7 +596,7 @@ async function exportExcel(){
     const period = (typeof getPeriod==='function' ? getPeriod() : 'Report');
     const periodSafe = period.replace(/[^a-z0-9]+/gi,'_');
     const todayStr = (typeof window.todayStr === 'function') ? window.todayStr() : new Date().toISOString().split('T')[0];   // v325: business day
-    const refNo = await generateRefNo('EXCEL_HR');
+    const refNo = await generateRefNo('EXCEL_HR', {period:rptPeriodLabel()});
     const wb = XLSX.utils.book_new();
     const s = summary();
     const tot = k => s.reduce((a,b)=>a+b[k],0);
@@ -674,7 +682,7 @@ async function exportExcel(){
     // SHEET 1: SUMMARY (with full styling)
     // ═════════════════════════════════════════════════════
     const ws1 = {};
-    const depts = state.departments;
+    const depts = hrDeptCols(s);   // v347: with a column for the hours of no department
     const numCols = 6 + depts.length; // Employee + depts + Total + OT + Travel + PerDiem + Leave
     const lastColLetter = XLSX.utils.encode_col(numCols - 1);
 
@@ -683,7 +691,7 @@ async function exportExcel(){
     setMerge(ws1, {s:{r:0,c:0},e:{r:0,c:numCols-1}});
 
     // Subtitle (row 2)
-    setCell(ws1, 'A2', `Period: ${period}  |  Ref: ${refNo}  |  Generated: ${new Date().toLocaleString('en-GB')}  |  By: ${state.profile.name||state.profile.email}`, subtitleStyle);
+    setCell(ws1, 'A2', `Period: ${rptPeriodLabel()}  |  Ref: ${refNo}  |  Generated: ${new Date().toLocaleString('en-GB')}  |  By: ${state.profile.name||state.profile.email}`, subtitleStyle);
     setMerge(ws1, {s:{r:1,c:0},e:{r:1,c:numCols-1}});
 
     // Empty row 3, then headers row 4
@@ -936,7 +944,6 @@ window.exportExcel = exportExcel;
 // ═══════════════════════════════════════════════════════════════════════
 async function exportDashboardPDF(){
   try{
-    const period = (typeof getPeriod==='function' ? getPeriod() : 'Report');
     const s = summary();
     const tHrs = s.reduce((a,b)=>a+b.total,0);
     const tOT = s.reduce((a,b)=>a+b.ot,0);
@@ -950,8 +957,13 @@ async function exportDashboardPDF(){
     if(tHrs > 0){
       const r=80, cx=100, cy=100;
       let cum = -Math.PI/2;
-      const segs = s.filter(x=>x.total>0).map((x,i)=>{
+      // v347: each slice has the colour of its line in the list beside it (an
+      // employee without hours higher up moved them all by one), and one person
+      // with all the hours is a full ring: such an arc drew nothing.
+      const segs = s.map((x,i)=>{
+        if(!(x.total>0)) return '';
         const a = (x.total/tHrs)*Math.PI*2;
+        if(a > Math.PI*2 - 1e-6) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${empColors[i%empColors.length]}" stroke="white" stroke-width="2"/>`;
         const x1=cx+r*Math.cos(cum), y1=cy+r*Math.sin(cum);
         cum += a;
         const x2=cx+r*Math.cos(cum), y2=cy+r*Math.sin(cum);
@@ -979,11 +991,14 @@ async function exportDashboardPDF(){
     }).join('');
 
     // Department performance blocks
-    const deptBlocks = state.departments.map(d=>{
-      const tot = s.reduce((acc,r)=>acc+(r.byDept[d.name]||0), 0);
-      const mx = Math.max(...s.map(r=>r.byDept[d.name]||0), 0.01);
+    // v347: with the hours of no (or a deleted) department, as on the screen: the
+    // blocks did not add up to the total above them.
+    const _hOf = (r,d) => d._none ? (r.noDept||0) : (r.byDept[d.name]||0);
+    const deptBlocks = state.departments.concat(s.some(r=>r.noDept>0) ? [{name:"No department", _none:true}] : []).map(d=>{
+      const tot = s.reduce((acc,r)=>acc+_hOf(r,d), 0);
+      const mx = Math.max(...s.map(r=>_hOf(r,d)), 0.01);
       const rows = s.map(r=>{
-        const hrs = r.byDept[d.name] || 0;
+        const hrs = _hOf(r,d);
         const pct = tot>0 ? (hrs/tot*100).toFixed(1) : '0.0';
         const bw = (hrs/mx*100).toFixed(1);
         return `<div style="padding:6px 12px;border-bottom:1px solid #E0E8F0;font-size:11px">
@@ -1073,7 +1088,7 @@ async function exportDashboardPDF(){
       </div>
       <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.travel};border-radius:8px;padding:10px 11px">
         <div style="font-size:9px;color:#6B7B8F;text-transform:uppercase;letter-spacing:0.8px;font-weight:600">Travel</div>
-        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.travel};font-weight:700">${tTr}</div>
+        <div style="font-family:Georgia,serif;font-size:16px;color:${DATA_COLORS.travel};font-weight:700">${fmtDays(tTr)}</div>
         <div style="font-size:9px;color:#6B7B8F">${applyReportFilters(state.travel).length} trips</div>
       </div>
       <div style="background:#FFFFFF;border-left:4px solid ${DATA_COLORS.perdiem};border-radius:8px;padding:10px 11px">
@@ -1102,7 +1117,7 @@ async function exportDashboardPDF(){
       <div class="kr">
         <div class="kc kb"><div class="kl">Total Hours</div><div class="kv">${fmtHM(tHrs)}</div><div class="ks">${apprFilter(applyReportFilters(state.daily)).length} sessions</div></div>
         <div class="kc ko"><div class="kl">Overtime</div><div class="kv">${fmtHM(tOT)}</div><div class="ks">${applyReportFilters(state.overtime).length} entries</div></div>
-        <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${tTr}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>
+        <div class="kc kg"><div class="kl">Travel Days</div><div class="kv">${fmtDays(tTr)}</div><div class="ks">${applyReportFilters(state.travel).length} trips</div></div>
         <div class="kc kp"><div class="kl">Per Diem</div><div class="kv">${fmtMoney(tPD)}</div><div class="ks">IQD total</div></div>
         <div class="kc krd"><div class="kl">Leave Days</div><div class="kv">${fmtDays(totalLeaveDays)}</div><div class="ks">${applyReportFilters(state.leaves,"from").length} entries</div></div>
       </div>
@@ -1125,7 +1140,7 @@ async function exportDashboardPDF(){
         <th style="text-align:right">Last entry</th></tr></thead>
       <tbody>${phRows}</tbody></table>`:''}
       <script>window.onload=function(){setTimeout(function(){window.print();},600);};<\/script>`;
-    await openReportPDF("DASHBOARD", period, dashBodyHTML);
+    await openReportPDF("DASHBOARD", rptPeriodLabel(), dashBodyHTML);   // v347: with the filters it was narrowed by
     toast('PDF export ready!');
   } catch(e){
     console.error(e);
@@ -1254,8 +1269,8 @@ window.generateProjectProgressReport = async function(){
     return `<table style="border-collapse:collapse;width:100%;font-size:11px"><thead><tr>${th}</tr></thead><tbody>${tb}</tbody></table>`;
   };
   const cur = esc(m.currency||"USD");
-  const n = v => { const x=Number(String(v==null?"":v).replace(/[^0-9.\-]/g,"")); return isFinite(x)?x:0; };
-  const money = v => filled(v) ? cur+" "+Math.round(n(v)).toLocaleString() : "";
+  const n = _rptNum;                                        // v347: "45,5" is 45.5 (12)
+  const money = v => filled(v) ? cur+" "+Math.round(n(v)).toLocaleString("en-US") : "";
   const period = [m.from?fmtDate(m.from):"", m.to?fmtDate(m.to):""].filter(Boolean).join(" \u2014 ");
   let body = "";
 
@@ -1270,7 +1285,7 @@ window.generateProjectProgressReport = async function(){
     ${row("Commencement", m.commencement?fmtDate(m.commencement):"")}
     ${row("Contract completion", m.contractCompletion?fmtDate(m.contractCompletion):"")}
     ${row("Forecast completion", m.forecastCompletion?fmtDate(m.forecastCompletion):"")}
-    ${row("Extension of time granted", filled(m.eotDays)? m.eotDays+" days":"")}`));
+    ${row("Extension of time granted", filled(m.eotDays)? (/^[\d.,\s]+$/.test(m.eotDays) ? String(m.eotDays).trim()+" days" : m.eotDays):"")}`));
 
   const oPlan = filled(m.overallPlanned) ? n(m.overallPlanned) : pg.planned;
   const oAct  = filled(m.overallActual)  ? n(m.overallActual)  : pg.actual;
@@ -1389,7 +1404,7 @@ window.generateProjectReport = async function(){
   const head = (no,t) => `<div style="margin:16px 0 6px;padding:5px 9px;background:#1B3A6B;color:#fff;font-weight:700;font-size:12px;border-radius:3px">${no}. ${esc(t)}</div>`;
   const period = [m.from?fmtDate(m.from):"", m.to?fmtDate(m.to):""].filter(Boolean).join(" \u2014 ") || "\u2014";
   const cur = esc(m.currency||"USD");
-  const money = v => v==null ? "\u2014" : (v<0?"-":"") + cur + " " + Math.abs(Math.round(v)).toLocaleString();
+  const money = v => v==null ? "\u2014" : (v<0?"-":"") + cur + " " + Math.abs(Math.round(v)).toLocaleString("en-US");
   const ix = (v,label) => { const L=_prjIndexLabel(v);
     return `<strong style="color:${L.c}">${L.t}</strong> <span style="color:#777;font-size:10px">(${esc(L.note)})</span>`; };
 
@@ -1419,14 +1434,14 @@ window.generateProjectReport = async function(){
       </div>
     </div>
     ${table(`
-      ${row("Planned complete", filled(m.pctPlanned) ? m.pctPlanned+"%" : "")}
-      ${row("Actual complete",  filled(m.pctActual)  ? m.pctActual+"%"  : "")}`)}`;
+      ${row("Planned complete", _rptPct(m.pctPlanned))}
+      ${row("Actual complete",  _rptPct(m.pctActual))}`)}`;
 
   // 3. Earned value \u2014 printed only when the inputs exist
   if(ev.pv || ev.ev || ev.ac){
     const evTable = table(`
       ${row("Planned Value (PV)", ev.pv ? money(ev.pv) : "")}
-      ${row("Earned Value (EV)",  ev.ev ? money(ev.ev) : "")}
+      ${row("Earned Value (EV)",  ev.evSet ? money(ev.ev) : "")}
       ${row("Actual Cost (AC)",   ev.ac ? money(ev.ac) : "")}
       ${rawRow("Schedule Performance Index (SPI)", ev.spi, ix(ev.spi))}
       ${rawRow("Cost Performance Index (CPI)",     ev.cpi, ix(ev.cpi))}
@@ -1566,11 +1581,19 @@ function _rptNaLine(states, what){
 function _fmInfoGrid(m){
   return _rptInfoGrid([["Client",m.client],["Project / Facility",m.project],["Site / Room",m.site],["Date",m.date?fmtDate(m.date):""],["System",m.system],["Technician",m.technician]]);
 }
+// v347: a cylinder with any of its boxes filled counts (one with only a weight or a
+// pressure was left out), and a column nobody filled is left out. The manufacturing
+// date was asked for and never printed.
+function _fmCylsUsed(){ return (window._fmCyls||[]).filter(c=>["serial","type","capL","tare","gross","press","mfg","hydro"].some(k=>rptFilled(c[k]))); }
 function _fmCylsTable(){
-  const cyls=window._fmCyls.filter(c=>(c.serial||c.type||c.gross));
+  const cyls=_fmCylsUsed();
   if(!cyls.length) return "";
-  return `<table><thead><tr><th>#</th><th>Serial</th><th>Type</th><th>Cap. (L)</th><th>Tare (kg)</th><th>Gross (kg)</th><th>Net agent (kg)</th><th>Fill density (kg/L)</th><th>Press. @20°C (bar)</th><th>Hydro test</th><th>Result</th></tr></thead>
-  <tbody>${cyls.map((c,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(c.serial||"—")}</td><td>${escapeHtml(c.type||"—")}</td><td>${c.capL||"—"}</td><td>${c.tare||"—"}</td><td>${c.gross||"—"}</td><td><strong>${_fmNet(c)||"—"}</strong></td><td>${_fmDens(c)||"—"}</td><td>${c.press||"—"}</td><td>${c.hydro?fmtDate(c.hydro):"—"}</td><td>${_rptBadge(c.result,"#E8F5E9","#2E7D32")}</td></tr>`).join("")}</tbody></table>`;
+  const C=[["Serial",c=>escapeHtml(c.serial||"")],["Type",c=>escapeHtml(c.type||"")],["Cap. (L)",c=>c.capL],["Tare (kg)",c=>c.tare],["Gross (kg)",c=>c.gross],
+    ["Net agent (kg)",c=>{const v=_fmNet(c);return v===""?"":`<strong>${v}</strong>`;}],["Fill density (kg/L)",c=>_fmDens(c)],["Press. @20\u00b0C (bar)",c=>c.press],
+    ["Mfg date",c=>c.mfg?fmtDate(c.mfg):""],["Hydro test",c=>c.hydro?fmtDate(c.hydro):""],["Result",c=>_rptBadge(c.result,"#E8F5E9","#2E7D32")]]
+    .filter(([,f])=>cyls.some(c=>rptFilled(f(c))));
+  return `<table><thead><tr><th>#</th>${C.map(([h])=>`<th>${h}</th>`).join("")}</tr></thead>
+  <tbody>${cyls.map((c,i)=>`<tr><td>${i+1}</td>${C.map(([,f])=>{const v=f(c);return `<td>${rptFilled(v)?v:"\u2014"}</td>`;}).join("")}</tr>`).join("")}</tbody></table>`;
 }
 const _fmStdBanner=`<div style="background:#FDECEA;border:1px solid #F5C6C0;border-radius:8px;padding:8px 12px;margin:10px 0;font-size:10px;color:#7F1D1D">
   <strong>Standards:</strong> Serviced in accordance with <strong>NFPA 2001</strong> (Standard on Clean Agent Fire Extinguishing Systems) and <strong>ISO 14520</strong>. Acceptance criteria: agent net weight within <strong>−5%</strong> and pressure within <strong>−10%</strong> (temperature-adjusted) of nameplate values — containers outside limits are refilled or replaced.
@@ -1579,7 +1602,7 @@ const _fmStdBanner=`<div style="background:#FDECEA;border:1px solid #F5C6C0;bord
 window.generateFM200Refill=async function(){
   const m=window._fm;
   if(!(m.project||m.client)) return toast("⚠ Enter at least the client or project");
-  const cyls=window._fmCyls.filter(c=>(c.serial||c.type||c.gross));
+  const cyls=_fmCylsUsed();
   const bodyHTML=`${_fmPrintBar}
     <div class="ksec"><span class="kbad">01</span><h3>FM-200 Refilling Report</h3></div>
     ${_fmInfoGrid(m)} ${_fmStdBanner}
@@ -1630,7 +1653,7 @@ window.generateFM200Test=async function(){
     <div class="ksec"><span class="kbad">${K()}</span><h3>Client Information</h3></div>
     <table style="border-collapse:collapse;width:100%">
       ${infoRow("Company",escapeHtml(m.client))}
-      ${infoRow("Location",escapeHtml(m.site||m.project))}
+      ${infoRow("Location",escapeHtml([m.project,m.site].filter(Boolean).join(" \u2014 ")))}${""/* v347: the project too, as in the other test reports */}
       ${infoRow("Representative",escapeHtml(m.representative))}
     </table>
     ${[m.panelMfr,m.panelModel,m.cylModel,m.agentWt,m.installDate].some(rptFilled)?`<div class="ksec"><span class="kbad">${K()}</span><h3>System Information</h3></div>
@@ -1661,7 +1684,7 @@ window.generateFM200Test=async function(){
     </div>
     <script>setTimeout(()=>window.print(),500)<\/script>`;
   function cylsBlock(){
-    const cyls=window._fmCyls.filter(c=>(c.serial||c.type||c.gross));
+    const cyls=_fmCylsUsed();
     return cyls.length?`<div class="ksec"><span class="kbad">＋</span><h3>Cylinder Weight &amp; Pressure Verification (${cyls.length})</h3></div>${_fmCylsTable()}`:"";
   }
   await openReportPDF("FM200_TEST",[m.date?fmtDate(m.date):"",m.client].filter(Boolean).join(" · ")||"Manual",bodyHTML,{project:m.project||"",client:m.client||""});
@@ -1799,6 +1822,8 @@ function _hdSlaCell(r){
   const ok=e.level!=="breached";
   return `<strong style="color:${ok?"#2E7D32":"#C62828"}">${ok?"\u2714 met":"\u2716 breached"}</strong>${e.completion.hrs!=null?` \u00b7 ${e.completion.hrs} h`:""}`;
 }
+// v347: fmtDays gives a part of a day its unit already: "24d 6h days", "44d 4h day equivalent".
+function _hdDays(n){ const t=fmtDays(n); return /^[\d.]+\u00bd?$/.test(t) ? t+(t==="1"?" day":" days") : t; }
 function _hdRow(l,v){
   return !rptFilled(v)?"":`<tr><td style="padding:6px 10px;border:1px solid #D6E4F0;background:#F5F8FC;font-weight:700;width:36%">${l}</td>
               <td style="padding:6px 10px;border:1px solid #D6E4F0">${v}</td></tr>`;
@@ -1857,7 +1882,7 @@ function buildHandoverBody(){
       ${_hdRow("Areas &amp; sites", D.areas.length
           ? D.areas.map(a=>`<strong>${escapeHtml(a.name)}</strong>${(a.sites||[]).length?" \u2014 "+(a.sites||[]).map(x=>escapeHtml(x.name)).join(", "):""}`).join("<br>")
           : "\u2014")}
-      ${_hdRow("Estimated man-hours", D.est?`${fmtHM(D.est)} (${fmtDays(D.est/9)} day equivalent)`:"\u2014")}
+      ${_hdRow("Estimated man-hours", D.est?`${fmtHM(D.est)} (${_hdDays(D.est/9)} at 9 man-hours a day)`:"\u2014")}
       ${_hdRow("Recorded man-hours",  `${fmtHM(D.hours)}${pct!=null?` \u2014 <strong style="color:${pct>100?"#C62828":"#2E7D32"}">${pct}% of estimate</strong>`:""}`)}
       ${_hdRow("Work entries",     String(D.entries.length))}
       ${_hdRow("Devices on register", String(D.devices.length))}
@@ -1979,7 +2004,7 @@ function buildHandoverBody(){
       body += `<table style="border-collapse:collapse;width:100%;margin-bottom:12px">
         ${_hdRow("Entries in period", String(D.entries.length))}
         ${_hdRow("Total man-hours",   fmtHM(D.hours))}
-        ${_hdRow("Day equivalent",    fmtDays(D.hours/9)+" days at 9 man-hours")}
+        ${_hdRow("Day equivalent",    _hdDays(D.hours/9)+" at 9 man-hours a day")}
         ${_hdRow("Engineers involved",String(emps.length))}
       </table>
       <div style="font-weight:700;color:#03308B;font-size:12px;margin:10px 0 5px">By work category</div>
@@ -2052,10 +2077,8 @@ function buildHandoverBody(){
   if(S("docs")){
     const s=S("docs");
     body += _hdHead(s.no,s.title);
-    if(!D.docsLoaded){
-      body += _hdEmpty("document trail (not loaded)");
-    } else if(D.docsError){
-      body += `<div style="padding:12px;border:1px solid #FFB74D;background:#FFF8E1;border-radius:8px;font-size:11px;color:#7F6000;line-height:1.7">The document register could not be read (${escapeHtml(D.docsError)}). Every report issued from Gir\u00eak carries its own reference number, which remains valid independently of this index.</div>`;
+    if(!D.docsLoaded || D.docsError){
+      body += `<div style="padding:12px;border:1px solid #FFB74D;background:#FFF8E1;border-radius:8px;font-size:11px;color:#7F6000;line-height:1.7">The document register could not be read (${escapeHtml(D.docsError||"no answer from the server")}). Every report issued from Gir\u00eak carries its own reference number, which remains valid independently of this index.</div>`;
     } else if(!D.docs.length){
       body += `<div style="padding:12px;border:1px dashed #C9D3E4;border-radius:8px;color:#6B7B8F;font-size:11px;line-height:1.7">No referenced documents are on record against this project for the stated period.<br><em>Documents issued before the project reference was introduced are not indexed here; their reference numbers remain valid.</em></div>`;
     } else {
@@ -2093,8 +2116,23 @@ function buildHandoverBody(){
 }
 window.buildHandoverBody = buildHandoverBody;
 
+// v347: the list of issued documents is read when the project is picked. Printed
+// before it arrived, or after a second project was picked meanwhile (the list
+// of that one was never asked for), the client's dossier said "Documents
+// Issued (0)". It is waited for now, up to a few seconds.
+async function _hdDocsWait(){
+  if(!window._hdSec || !window._hdSec.docs || typeof hdLoadDocs !== "function") return;
+  const p = String(window._hd.project).trim(), has = () => window._hdDocs && window._hdDocs.project === p, end = Date.now() + 9000;
+  if(has()) return;
+  toast("Reading the documents issued for this project\u2026");
+  while(!has() && Date.now() < end){
+    if(!window._hdDocsBusy) hdLoadDocs(p);
+    await new Promise(r => setTimeout(r, 150));
+  }
+}
 window.generateHandoverDossier = async function(){
   if(!window._hd.project) return toast("\u26a0 Pick the project first");
+  await _hdDocsWait();
   const {D, secs, body} = buildHandoverBody();
   if(!secs.length) return toast("\u26a0 Every section is unticked \u2014 nothing to print");
   const period = (D.from||D.to) ? `${D.from?fmtDate(D.from):"start"} \u2192 ${D.to?fmtDate(D.to):"date"}` : "Full history";
@@ -2164,7 +2202,7 @@ window.generateProgressReport = async function(kind){
         <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 8px"><div style="height:100%;width:${Math.min(100,Number(m.plannedPct)||0)}%;background:#8FA8CC;border-radius:4px"></div></div>`:""}
         ${hasA?`<div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;color:#666"><span>ACTUAL</span><span>${m.actualPct||0}%</span></div>
         <div style="height:8px;background:#E8EDF5;border-radius:4px;margin:3px 0 6px"><div style="height:100%;width:${Math.min(100,Number(m.actualPct)||0)}%;background:linear-gradient(90deg,#C9A84C,#E9CC7A);border-radius:4px"></div></div>`:""}
-        ${hasP&&hasA?`<div style="font-size:10px;font-weight:700;color:${(Number(m.actualPct)-Number(m.plannedPct))>=0?"#2E7D32":"#C62828"}">Variance: ${(Number(m.actualPct)-Number(m.plannedPct))>=0?"+":""}${(Number(m.actualPct)||0)-(Number(m.plannedPct)||0)}%</div>`:""}
+        ${hasP&&hasA?`<div style="font-size:10px;font-weight:700;color:${(Number(m.actualPct)-Number(m.plannedPct))>=0?"#2E7D32":"#C62828"}">Variance: ${(Number(m.actualPct)-Number(m.plannedPct))>=0?"+":""}${Math.round(((Number(m.actualPct)||0)-(Number(m.plannedPct)||0))*100)/100}%</div>`:""}
       </div>`:""}
     </div>`:""}
     ${rptFilled(m.summary)?`<div class="ksec"><span class="kbad">${K()}</span><h3>Executive Summary</h3></div>
@@ -2212,6 +2250,9 @@ window.generateProgressReport = async function(kind){
 };
 
 Object.assign(window,{_generatePMManual, _generateIncManual, buildHandoverBody});
+// v347: a second tap while Word or Excel waits for its number took another number.
+oneReportWrap(["exportExcel", "exportFilteredExcel", "generateSystemReport", "generateProgressReport", "generateProjectReport", "generateProjectProgressReport",
+  "generatePMReport", "generateIncidentReport", "generateFM200Test", "generateFM200Refill", "generateHandoverDossier"]);
 // Marks this part as loaded (APP_PARTS.exports.last).
 function _xgReady(){ return true; }
 window._xgReady = _xgReady;

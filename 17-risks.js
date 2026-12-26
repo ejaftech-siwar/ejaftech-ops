@@ -185,7 +185,7 @@ window.riskStatus = async function(id, next){
   const r=(state.risks||[]).find(x=>x.id===id); if(!r) return;
   if(!(isAdmin()||hasCap("canAnalytics"))) return toast("You cannot change this");
   if(next==="closed" && !await uiConfirm(`Close "${r.title}"?\n\nIt stays on the register as a closed entry \u2014 a risk that was managed is worth keeping on record.`)) return;
-  if(!await fbSave("risks", {...r, status:next, statusAt:new Date().toISOString()})) return;
+  if(!await fbSave("risks", {...(recLive("risks", id)||r), status:next, statusAt:new Date().toISOString()})) return;
   saveToast(`Marked ${(RISK_STATUS[next]||{lb:next}).lb.toLowerCase()} \u2713`);
 };
 window.riskDel = async function(id){
@@ -201,7 +201,7 @@ window.riskDel = async function(id){
 window.riskToIncident = async function(id){
   const r=(state.risks||[]).find(x=>x.id===id); if(!r) return;
   if(!await uiConfirm(`"${r.title}" has occurred?\n\nAn incident will be opened with what you already recorded, and the risk will be marked as occurred.`)) return;
-  if(!await fbSave("risks", {...r, status:"occurred", occurredAt:new Date().toISOString()})) return;
+  if(!await fbSave("risks", {...(recLive("risks", id)||r), status:"occurred", occurredAt:new Date().toISOString()})) return;
   const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().slice(0,10);
   window.incForm={
     ...(typeof _blankIncident==="function" ? _blankIncident() : {date:today(), severity:"Medium", status:"Open", photos:[]}),   // v330: was incBlank, which never existed
@@ -255,7 +255,7 @@ function renderRisks(){
           </div></div>
         <div class="field"><label>Project <span class="req">*</span></label>
           <select onchange="riskSet('project',this.value)"><option value="">\u2014 select \u2014</option>
-            ${projects.map(p=>`<option ${r.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
+            ${_optKeep(projects,r.project).map(p=>`<option ${r.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
         ${_rkSel("Category", r.category, RISK_CATEGORY, "riskSet('category',this.value)")}
         <div class="field" style="grid-column:1/-1"><label>Cause</label>
           <input value="${escapeHtml(r.cause||"")}" oninput="riskSet('cause',this.value)"
@@ -288,7 +288,7 @@ function renderRisks(){
         ${_rkSel("Approach", r.response, RISK_RESPONSE, "riskSet('response',this.value)", cur.note)}
         <div class="field"><label>Owner${["high","extreme"].includes(b.k)?' <span class="req">*</span>':""}</label>
           <select onchange="riskSet('owner',this.value)"><option value="">\u2014 nobody yet \u2014</option>
-            ${people.map(p=>`<option ${r.owner===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select>
+            ${_optKeep(people,r.owner).map(p=>`<option ${r.owner===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select>
           <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">A risk nobody owns is a risk nobody is watching.</div></div>
         <div class="field" style="grid-column:1/-1"><label>What will be done${["high","extreme"].includes(b.k)&&r.response!=="accept"?' <span class="req">*</span>':""}</label>
           <textarea rows="2" oninput="riskSet('responsePlan',this.value)"

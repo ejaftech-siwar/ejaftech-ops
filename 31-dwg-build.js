@@ -781,10 +781,68 @@ function _dwAWallShift(d, w, T, v){
     o.at = dwRound(at0 - (v[0] * ux + v[1] * uy), 4);
   });
 }
+// v347: a wall made thinner, or drawn on its other face, takes with it the walls that end
+// on it: they stayed at the old face, off the new one, and the rooms on both sides ran
+// into one. T: its ties before the change.
+function _dwAWallRefit(d, w, T){
+  const off = dwWallOff(w, dwUpm(d) || 1), tol = dwArchModel(d).tol * 2, L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L;
+  T.ends.forEach(([x, e, p]) => {
+    if(_dwANear(p, w.a, tol) || _dwANear(p, w.b, tol)) return;
+    const s = (p[1] - w.a[1]) * ux - (p[0] - w.a[0]) * uy, k = s > off[0] ? off[0] - s : s < -off[1] ? -off[1] - s : 0;
+    if(!k) return;
+    const o = e === "a" ? x.b : x.a, l0 = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1, dx = (p[0] - o[0]) / l0, dy = (p[1] - o[1]) / l0, dn = dy * ux - dx * uy;
+    const q = Math.abs(dn) > 0.2 ? [p[0] + dx * k / dn, p[1] + dy * k / dn] : [p[0] - uy * k, p[1] + ux * k];      // along its own line
+    x[e] = [dwRound(q[0], 4), dwRound(q[1], 4)];
+    if(e === "a") T.opens.forEach(([op, at0]) => { if(op.w === x.id) op.at = dwRound(Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) - l0 + at0, 4); });
+  });
+}
+// v347: a dimension follows what it measures. Only one set on the ends of a wall's drawn
+// line did: set on its corners or faces, where the finger mostly lands, or on a grid
+// line, a column or a door, it stayed behind with the old figure. Held before a
+// change (sel: what is changed), put back on the changed piece after it.
+function _dwADimHold(d, sel){
+  const out = [], t = sel && sel.t;
+  if(!(d.dims || []).length || !["wall", "open", "col", "grid"].includes(t)) return out;
+  const m = dwArchModel(d), tol = m.tol * 2, o = t === "open" ? m.O.get(sel.id) : (d[{wall:"walls", col:"cols", grid:"grids"}[t]] || []).find(x => x.id === sel.id);
+  if(!o) return out;
+  d.dims.forEach(x => ["a", "b"].forEach(e => {
+    const p = x[e]; if(!p) return;
+    if(t === "open"){ if(_dwANear(p, _dwaPt(o.r, (o.s0 + o.s1) / 2, (o.r.L - o.r.R) / 2), tol)) out.push([x, e, "o", sel.id]); return; }
+    if(t === "col"){ if(_dwANear(p, [Number(o.x), Number(o.y)], tol)) out.push([x, e, "c", o]); return; }
+    if(t === "grid"){ if(_dwSegDist(p[0], p[1], o.a[0], o.a[1], o.b[0], o.b[1]) <= tol) out.push([x, e, "g", o, [p[0] - o.a[0], p[1] - o.a[1]]]); return; }
+    for(const w of d.walls) for(const k of ["a", "b"]) if(_dwANear(p, w[k], tol)){ out.push([x, e, "e", w, k]); return; }
+    for(const r of m.recs){
+      if(!r.edges.length) continue;
+      for(const k of ["ia", "ib"]) for(const c of ["lc", "rc"]) if(_dwANear(p, r.edges[k === "ia" ? 0 : r.edges.length - 1][k][c], tol)){ out.push([x, e, "k", r.w, k, c]); return; }
+    }
+    for(const r of m.recs){
+      const at = _dwaTof(r, p), s = (p[0] - r.w.a[0]) * r.nrm[0] + (p[1] - r.w.a[1]) * r.nrm[1], v = [[1, r.L], [-1, -r.R], [0, 0]].find(q => Math.abs(s - q[1]) <= tol);
+      if(v && at > 0 && at < r.len){ out.push([x, e, "f", r.w, v[0], at, r.len - at, r.w.a.slice(), r.w.b.slice()]); return; }
+    }
+  }));
+  return out;
+}
+function _dwADimFollow(d, H){
+  if(!H || !H.length) return;
+  const m = dwArchModel(d);
+  H.forEach(([x, e, k, o, a, b, c, a0, b0]) => {
+    let p = null;
+    if(k === "o"){ const q = m.O.get(o); if(q) p = _dwaPt(q.r, (q.s0 + q.s1) / 2, (q.r.L - q.r.R) / 2); }
+    else if(k === "c") p = [Number(o.x), Number(o.y)];
+    else if(k === "g") p = [o.a[0] + a[0], o.a[1] + a[1]];
+    else if(k === "e") p = o[a];
+    else {
+      const r = m.W.get(o.id); if(!r || !r.edges.length) return;
+      if(k === "k") p = r.edges[a === "ia" ? 0 : r.edges.length - 1][a][b];
+      else p = _dwaPt(r, _dwANear(b0, o.b, m.tol) && !_dwANear(a0, o.a, m.tol) ? r.len - c : b, a > 0 ? r.L : a < 0 ? -r.R : 0);      // measured from the end that stayed
+    }
+    if(p) x[e] = [dwRound(p[0], 4), dwRound(p[1], 4)];
+  });
+}
 function dwArchDragStart(g){
   const E = _dwE, d = E.d, obj = _dwSelObj(); if(!obj) return;
   const t = E.sel.t;
-  g.w0 = g.w.slice();
+  g.w0 = g.w.slice(); g.dh = _dwADimHold(d, E.sel);
   if(t === "wall" && obj.a && obj.b) g.T = _dwAWallTies(d, obj);
   else if(t === "open"){ const oi = dwArchModel(d).O.get(obj.id); g.dt = oi ? _dwaTof(oi.r, g.w) - oi.at : 0; }
   else if(t === "room" || t === "col" || t === "fx") g.o0 = [Number(obj.x), Number(obj.y)];
@@ -805,7 +863,7 @@ function dwArchDragTo(g, w){
     let oi = m.O.get(obj.id); if(!oi) return;
     // hop onto another wall when dragged onto it
     const hit = dwWallAt(d, w[0], w[1], 10 / E.s);
-    if(hit && hit.r.id !== obj.w){ obj.w = hit.r.id; g.dt = 0; const W = (Number(obj.wd) || 0.9) * u, at = dwAOpenFit(hit.r, hit.t, W, obj.id); if(at != null) obj.at = dwRound(at, 4); else obj.w = oi.r.id; dwEdRenderContent(); return; }
+    if(hit && hit.r.id !== obj.w){ obj.w = hit.r.id; g.dt = 0; const W = (Number(obj.wd) || 0.9) * u, at = dwAOpenFit(hit.r, hit.t, W, obj.id); if(at != null) obj.at = dwRound(at, 4); else obj.w = oi.r.id; _dwADimFollow(d, g.dh); dwEdRenderContent(); return; }
     const r = oi.r, W = (Number(obj.wd) || 0.9) * u;
     const at = dwAOpenFit(r, _dwAOpenRound(r, _dwaTof(r, w) - (g.dt || 0), W, 12 / E.s), W, obj.id);
     if(at != null) obj.at = dwRound(at, 4);
@@ -818,6 +876,7 @@ function dwArchDragTo(g, w){
     const k = Math.round((dx * nx + dy * ny) / st) * st;
     obj.a = [dwRound(g.ab[0][0] + nx * k, 4), dwRound(g.ab[0][1] + ny * k, 4)]; obj.b = [dwRound(g.ab[1][0] + nx * k, 4), dwRound(g.ab[1][1] + ny * k, 4)];
   }
+  _dwADimFollow(d, g.dh);
   dwEdRenderContent();
 }
 function dwArchHandleStart(g){
@@ -831,7 +890,7 @@ function dwArchHandleStart(g){
     g.dimsAt = [];
     (d.dims || []).forEach(x => ["a", "b"].forEach(e => { if(_dwANear(x[e], P, tol)) g.dimsAt.push([x, e]); }));
     g.op0 = (d.opens || []).filter(o => g.node.some(([x, e]) => x.id === o.w && e === "a")).map(o => { const x = d.walls.find(q => q.id === o.w); return [o, Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) - (Number(o.at) || 0)]; });
-    g.pts = dwASnapPts(ids);
+    g.pts = dwASnapPts(ids); g.dh = _dwADimHold(d, E.sel);
     g.other = (k === "aw0" ? obj.b : obj.a).slice();
   }
 }
@@ -844,6 +903,7 @@ function dwArchHandleTo(g, w){
     g.dimsAt.forEach(([x, e]) => { x[e] = q.slice(); });
     // openings stay put measured from the end that does not move
     g.op0.forEach(([o, fromB]) => { const x = d.walls.find(z => z.id === o.w); if(x) o.at = dwRound(Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]) - fromB, 4); });
+    _dwADimFollow(d, g.dh);
   } else if(k === "ad0" || k === "ad1"){
     const p = dwAPick(w, {px:12});
     obj[k === "ad0" ? "a" : "b"] = [dwRound(p[0], 4), dwRound(p[1], 4)];
@@ -1037,11 +1097,14 @@ window.dwASet = function(f, v, kind){
   const E = _dwE, obj = _dwSelObj(); if(!E || !obj || !E.canEdit) return;
   const t = E.sel.t, d = E.d, u = dwUpm(d) || 1;
   let val = v;
-  if(kind === 1){ val = parseFloat(String(v).replace(",", ".")); if(!isFinite(val)){ dwEdPanel(); return; } }
+  // v347: a ceiling height, a number of treads or a rise can be emptied again (the grey
+  // figure in the box is then used); the old number came back
+  if(kind === 1){ val = parseFloat(String(v).replace(",", ".")); if(!isFinite(val) && String(v).trim() === "" && ((t === "room" && f === "h") || (t === "fx" && f.indexOf("p.") === 0))) val = 0; if(!isFinite(val)){ dwEdPanel(); return; } }
   else if(kind === 2) val = !!v;
   else if(typeof v === "string") val = v.trim();
   dwEdBegin();
   const num = x => { const n = parseFloat(String(x).replace(",", ".")); return isFinite(n) ? n : null; };
+  const dh = _dwADimHold(d, E.sel), tie = t === "wall" && obj.ty !== "sep" && (f === "ty" || f === "tcm" || f === "j") ? _dwAWallTies(d, obj) : null;      // v347
   if(t === "wall"){
     if(f === "ty"){ obj.ty = val; if(val === "sep"){ obj.t = 0; delete obj.j; delete obj.h; delete obj.dm; d.opens = (d.opens || []).filter(o => o.w !== obj.id); } else { obj.t = DW_WALL[val].t; if(!(Number(obj.h) > 0)) obj.h = 3; } }
     else if(f === "tcm"){ if(val > 0) obj.t = dwRound(val / 100, 4); }
@@ -1051,7 +1114,8 @@ window.dwASet = function(f, v, kind){
     else if(f === "len" || f === "ang") dwAWallResize(obj, f === "len" ? val * u : null, f === "ang" ? val : null);
   } else if(t === "open"){
     const oi = dwArchModel(d).O.get(obj.id);
-    if(f === "k"){ obj.k = val; obj.st = val === "win" ? "fixed" : "single"; if(val === "win"){ obj.sill = 0.9; obj.ht = 1.2; delete obj.sw; delete obj.hg; delete obj.fr; } else { obj.ht = 2.1; obj.sw = 1; delete obj.sill; } obj.tag = dwANextTag(val); }
+    if(f === "k"){ if(val === "win") delete obj.acs;      // v347: a window has no door set: it stays as a set of its own (dwArchSync lets it go)
+      obj.k = val; obj.st = val === "win" ? "fixed" : "single"; if(val === "win"){ obj.sill = 0.9; obj.ht = 1.2; delete obj.sw; delete obj.hg; delete obj.fr; } else { obj.ht = 2.1; obj.sw = 1; delete obj.sill; } obj.tag = dwANextTag(val); }
     else if(f === "st"){ obj.st = val; }
     else if(f === "wd"){ const n = num(val); if(n > 0 && oi){ const at = dwAOpenFit(oi.r, oi.at, n * u, obj.id); if(at == null){ toast(`A ${dwFmtM(n)} m opening does not fit here`); } else { obj.wd = n; obj.at = dwRound(at, 4); } } }
     else if(f === "g1" || f === "g2"){
@@ -1080,6 +1144,8 @@ window.dwASet = function(f, v, kind){
     else if(f === "fl"){ if(val) obj.fl = true; else delete obj.fl; }
     else if(f.indexOf("p.") === 0){ obj.p = obj.p || {}; const k = f.slice(2); if(val === "" || val === null || val === false || (kind === 1 && !(val > 0))) delete obj.p[k]; else obj.p[k] = val; if(!Object.keys(obj.p).length) delete obj.p; }
   }
+  if(tie && obj.ty !== "sep") _dwAWallRefit(d, obj, tie);
+  _dwADimFollow(d, dh);
   dwEdChanged();
   dwEdPanelSoon();                              // v342
 };
@@ -1097,9 +1163,12 @@ function dwAWallResize(w, Lw, ang){
       if(Math.abs(((J.b[0] - J.a[0]) * Math.cos(a0) + (J.b[1] - J.a[1]) * Math.sin(a0)) / jl) < 0.2){ const T = _dwAWallTies(d, J); _dwAWallShift(d, J, T, v); return; }
     }
   }
-  const P = w.b.slice();
+  // v347: the openings of a wall that starts there stay put, measured from its other end (one could end up past the end of its wall)
+  const P = w.b.slice(), len = x => Math.hypot(x.b[0] - x.a[0], x.b[1] - x.a[1]);
+  const op = (d.opens || []).map(o => [o, (d.walls || []).find(x => x.id === o.w)]).filter(([, x]) => x && x !== w && _dwANear(x.a, P, tol)).map(([o, x]) => [o, x, len(x) - (Number(o.at) || 0)]);
   (d.walls || []).forEach(x => ["a", "b"].forEach(e => { if(x !== w && _dwANear(x[e], P, tol)) x[e] = [dwRound(nb[0], 4), dwRound(nb[1], 4)]; }));
   w.b = [dwRound(nb[0], 4), dwRound(nb[1], 4)];
+  op.forEach(([o, x, fromB]) => { o.at = dwRound(len(x) - fromB, 4); });
 }
 window.dwAFlip = function(k){
   const E = _dwE, o = _dwSelObj(); if(!E || !o || E.sel.t !== "open") return;
@@ -1125,14 +1194,19 @@ window.dwAWallSplit = function(){
   const E = _dwE, w = _dwSelObj(); if(!E || !w || E.sel.t !== "wall") return;
   const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]);
   if(!(L > (dwUpm(E.d) || 1) * 0.1)) return toast("This wall is too short to split");
+  // v347: never through a door or a window (one in the middle lost its half and turned
+  // red): beside it, on the side nearer the middle
+  const u = dwUpm(E.d) || 1, cut = (E.d.opens || []).filter(o => o.w === w.id).map(o => { const h = Math.max(0.05, Number(o.wd) || 0.9) * u / 2, c = isFinite(Number(o.at)) ? Number(o.at) : L / 2; return [c - h, c + h]; });
+  const at = [L / 2].concat(...cut).filter(t => t > u * 0.05 && t < L - u * 0.05 && cut.every(c => t <= c[0] + u * 0.0005 || t >= c[1] - u * 0.0005)).sort((a, b) => Math.abs(a - L / 2) - Math.abs(b - L / 2))[0];
+  if(at == null) return toast("There is no free place on this wall to split it");
   dwEdBegin();
-  const mid = [dwRound((w.a[0] + w.b[0]) / 2, 4), dwRound((w.a[1] + w.b[1]) / 2, 4)], w2 = dwClone(w);
+  const f = at / L, mid = [dwRound(w.a[0] + (w.b[0] - w.a[0]) * f, 4), dwRound(w.a[1] + (w.b[1] - w.a[1]) * f, 4)], w2 = dwClone(w);
   w2.id = dwId("w"); w2.a = mid.slice(); w.b = mid.slice();
   const half = Math.hypot(mid[0] - w.a[0], mid[1] - w.a[1]);
   (E.d.opens || []).forEach(o => { if(o.w === w.id && Number(o.at) > half){ o.w = w2.id; o.at = dwRound(Number(o.at) - half, 4); } });
   E.d.walls.push(w2);
   dwEdChanged(); dwEdPanel();
-  dwEdHint("Split in two at the middle — drag a corner to move the split", 3000);
+  dwEdHint(`Split in two ${Math.abs(f - 0.5) < 1e-6 ? "at the middle" : "beside the opening"} — drag a corner to move the split`, 3000);
 };
 // ── Access control on a drawn door ──
 window.dwAAcsMake = function(){

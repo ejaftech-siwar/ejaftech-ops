@@ -437,9 +437,12 @@ function dwCadOWantsHover(){ const E = _dwE; return !!(E && E.tb === "cad" && E.
 function dwCadOHover(w){
   const E = _dwE, ot = E.cot; if(!ot) return;
   if(ot.k === "chat" || (ot.k === "crad" && !ot.c)){ ot.hover = w; ot.snap = null; }
-  else { const s = _dwKPoint(w, ot.pts[ot.pts.length - 1]); ot.hover = s.p; ot.snap = s.k; }
+  else { const s = _dwKPoint(w, _dwOFrom(ot)); ot.hover = s.p; ot.snap = s.k; }
   dwEdRenderTmp();
 }
+// v347: with Linear on, a tap is squared to the point before it. That is right for the second point; the place of the
+// dimension line was squared to it too, and landed on the measured wall itself unless tapped steeply above or below its end.
+function _dwOFrom(ot){ return ot.k === "cdim" && ot.pts.length > 1 ? null : ot.pts[ot.pts.length - 1]; }
 // The dimension that the taps so far, and p (the pointer), would make.
 function _dwONewDim(ot, p){
   const D = _dwODefaults();
@@ -499,7 +502,7 @@ function dwCadOTap(g, dbl){
   const w = g.w;
   switch(ot.k){
     case "cdim": {
-      const p = _dwKPoint(w, ot.pts[ot.pts.length - 1]).p;
+      const p = _dwKPoint(w, _dwOFrom(ot)).p;
       if(ot.pts.length < 2){ ot.pts.push(p); dwEdRenderTmp(); dwEdModeHint(); return true; }
       const d = _dwONewDim(ot, p);
       if(d && _dwDmLen(d) > 1e-9){ dwEdBegin(); _dwKAdd(Object.assign(_dwKNew("DM", {}), d)); _dwKCommit(); }

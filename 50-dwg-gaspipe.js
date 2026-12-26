@@ -7,7 +7,7 @@
 //  6 m of stock pipe, a cap on an open end, a union (flange above DN50) at
 //  the cylinder. Every count can be changed on the pipe.
 //  Accessories: a flexible discharge hose for each cylinder; with two or
-//  more, a check valve each and the manifold; selector valves where one
+//  more in a bank, a check valve each and its manifold; selector valves where one
 //  bank serves several rooms; hangers by size and next to each nozzle.
 //  Nozzles: joined to the pipe end or to a run (with its tee), pendent,
 //  upright or sidewall, 180° or 360°, with its drop nipple, in the plan and
@@ -217,10 +217,14 @@ dwCbAccLb = function(k, d){
 // ── Accessories at the cylinders (the whole drawing) ───────────────────────
 function dwGpCyls(d){ return (d.items || []).filter(it => it.k === "sup_cyl" || it.k === "dc_fm200"); }
 function dwGpSysAuto(d){
-  const n = dwGpCyls(d).length, rooms = typeof dwGsRooms === "function" ? dwGsRooms(d) : [];
+  const C = dwGpCyls(d), n = C.length, rooms = typeof dwGsRooms === "function" ? dwGsRooms(d) : [];
   if(!n) return {hose:0, cv:0, man:0, sel:0, n:0};
-  const roomsWithCyl = rooms.filter(z => dwGpCyls(d).some(it => dwGsInRoom(it, z, d))).length;
-  return {hose:n, cv:n >= 2 ? n : 0, man:n >= 2 ? 1 : 0, sel:rooms.length >= 2 && roomsWithCyl < rooms.length ? rooms.length : 0, n};
+  // v347: a bank is the cylinders of one room, or those that stand outside the rooms. Two
+  // rooms with a cylinder each were given a manifold and two check valves they do not have.
+  const bank = {};
+  C.forEach(it => { const z = rooms.find(r => dwGsInRoom(it, r, d)), k = z ? z.id : ""; bank[k] = (bank[k] || 0) + 1; });
+  const B = Object.keys(bank).map(k => bank[k]).filter(v => v > 1), none = rooms.filter(z => !bank[z.id]).length;
+  return {hose:n, cv:B.reduce((a, v) => a + v, 0), man:B.length, sel:!none || rooms.length < 2 ? 0 : !bank[""] ? rooms.length : none > 1 ? none : 0, n};
 }
 function dwGpSys(d){
   const A = dwGpSysAuto(d), X = d.gpX || {}, o = {};
@@ -380,7 +384,7 @@ function dwGpCylHTML(it){
   void it;
   return `<div class="dw-sec"><div class="dw-sh">Connection to the pipe (all cylinders)</div><div class="dw-grid2">
     ${f("hose", "Discharge hoses")}${f("cv", "Check valves")}${f("man", "Manifolds")}${f("sel", "Selector valves")}</div>
-    <div class="dw-note">Worked out from ${S.n} cylinder${S.n === 1 ? "" : "s"}: a hose each; with two or more, a check valve each and one manifold; a selector valve per room when one bank serves several rooms. Type a number to change it, clear it to go back.</div></div>`;
+    <div class="dw-note">Worked out from ${S.n} cylinder${S.n === 1 ? "" : "s"}: a hose each; where two or more stand together for a room, a check valve each and a manifold; a selector valve per room when one bank serves several rooms. Type a number to change it, clear it to go back.</div></div>`;
 }
 const _dwGpItemHTML = dwGsItemHTML;
 dwGsItemHTML = function(it){
@@ -550,13 +554,15 @@ function dwFdRating(o){
   return o.fs === "ul" ? `${DW_FD_UL[o.fr] || o.fr + " min"}, UL 10C` : `EI ${o.fr}`;
 }
 // The gas-protected room a door opens into, if any.
-function dwFdGasRoom(o, d, oi){
-  if(typeof dwGsRooms !== "function") return null;
-  const rooms = dwGsRooms(d); if(!rooms.length) return null;
-  oi = oi || dwArchModel(d).O.get(o.id); if(!oi) return null;
+function dwFdGasRoom(o, d, oi){ return dwFdGasRooms(o, d, oi)[0] || null; }
+// v347: both of them for a door between two such rooms: only the first was told that it is not fire-rated
+function dwFdGasRooms(o, d, oi){
+  if(typeof dwGsRooms !== "function") return [];
+  const rooms = dwGsRooms(d); if(!rooms.length) return [];
+  oi = oi || dwArchModel(d).O.get(o.id); if(!oi) return [];
   const r = oi.r, u = dwUpm(d) || 1, off = 0.3 * u;
   const pts = [_dwaPt(r, oi.at, r.L + off), _dwaPt(r, oi.at, -r.R - off)];
-  return rooms.find(z => pts.some(p => _dwInPoly(p[0], p[1], z.pts || []))) || null;
+  return rooms.filter(z => pts.some(p => _dwInPoly(p[0], p[1], z.pts || [])));
 }
 function dwFdOpts(o, d, oi){
   const st = o.st || "single", swing = st === "single" || st === "double", leaves = st === "double" ? 2 : 1;
@@ -678,7 +684,7 @@ dwGsCalc = function(z, d){
   (d.opens || []).forEach(o => {
     if(o.k === "win" || o.st === "open") return;
     const oi = m.O.get(o.id); if(!oi) return;
-    const g = dwFdGasRoom(o, d, oi); if(!g || g.id !== z.id) return;
+    if(!dwFdGasRooms(o, d, oi).some(g => g.id === z.id)) return;
     const tag = o.tag || "A door";
     if(!o.fr) G.warn.push(`${tag} into this room is not fire-rated.`);
     else if(!dwFdOpts(o, d, oi).ds) G.warn.push(`${tag} has no drop seal: the room has to hold the agent (room integrity test, NFPA 2001 / ISO 14520).`);

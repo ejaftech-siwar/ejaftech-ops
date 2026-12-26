@@ -44,7 +44,9 @@ function techDeviceValue(row, key){
   if(!d) return "";
   const field = key.replace("dev_","");
   const val = d[field] || "";
-  if(field === "installDate" || field === "warrantyExp") return toDateStr(val);
+  if(field === "warrantyExp") return devWarranty(d);   // v347: also the names an earlier import wrote (as Assets reads them)
+  if(field === "vendor") return devVendor(d);
+  if(field === "installDate") return toDateStr(val);
   return val;
 }
 
@@ -93,14 +95,14 @@ function renderTechReport(){
 
   const _wis = (typeof buildWorkItems==="function") ? buildWorkItems(rows) : [];
   const _wiOpen = _wis.filter(w=>!w.closed).length;
-  let h = hub + (typeof apprNotice==="function"?apprNotice():"") + (_wis.length?`<div class="card" style="border-left:4px solid #2E5FA3">
+  let h = hub + (typeof apprNotice==="function"?apprNotice():"") + (_wis.length?`<div class="card" style="border-left:4px solid var(--t2E5FA3,#2E5FA3)">
     <div class="card-title">🧵 Work Items <span style="font-size:11px;font-weight:500;color:var(--muted)">— ${_wis.length} job${_wis.length>1?"s":""} across ${rows.length} entr${rows.length>1?"ies":"y"} · ${_wiOpen} still open</span></div>
     <div class="tbl-wrap"><table class="tbl m-cards">
       <thead><tr><th>Work item</th><th>Scope</th><th>Journey</th><th>Status</th><th>Visits</th><th>Hours</th></tr></thead>
       <tbody>${_wis.slice(0,80).map(w=>`<tr>
         <td style="font-weight:700">${escapeHtml(w.title)}<br><span style="font-size:10px;color:var(--muted)">${fmtDate(w.firstDate)}${w.visits>1?` → ${fmtDate(w.lastDate)}`:""}</span></td>
         <td style="font-size:11px">${escapeHtml(w.scopeLabel)}</td>
-        <td style="font-size:10px;color:#456">${w.timeline.map(t=>escapeHtml(t.status)).join(" → ")}</td>
+        <td style="font-size:10px;color:var(--t445566,#456)">${w.timeline.map(t=>escapeHtml(t.status)).join(" → ")}</td>
         <td><span style="font-size:10px;background:${w.closed?'#E8F5E9':'#FFF3E0'};color:${w.closed?'#2E7D32':'#E65100'};padding:2px 8px;border-radius:8px;font-weight:700">${escapeHtml(w.status)}</span></td>
         <td>${w.visits}</td><td>${fmtHM(w.hours)}</td>
       </tr>`).join("")}</tbody>
@@ -116,12 +118,12 @@ function renderTechReport(){
 
   // ── Export buttons ──
   if(canSeeReports()){
-    h += `<div class="card" style="background:#0F2347">
+    h += `<div class="card" style="background:var(--t0F2347,#0F2347)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-        <div style="color:#C9A84C;font-weight:700;font-size:14px">📤 Export Technical Report</div>
+        <div style="color:var(--acc,#C9A84C);font-weight:700;font-size:14px">📤 Export Technical Report</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn" style="background:#C9A84C;color:#0F2347;border:none;font-weight:700" onclick="window._rptFormat='pdf';exportTechPDF()">📄 PDF</button>
-          <button class="btn" style="background:#2E5FA3;color:white;border:none;font-weight:700" onclick="window._rptFormat='word';exportTechPDF()">📝 Word</button>
+          <button class="btn" style="background:var(--acc,#C9A84C);color:var(--acc-on,#0F2347);border:none;font-weight:700" onclick="window._rptFormat='pdf';exportTechPDF()">📄 PDF</button>
+          <button class="btn" style="background:var(--t2E5FA3,#2E5FA3);color:white;border:none;font-weight:700" onclick="window._rptFormat='word';exportTechPDF()">📝 Word</button>
           <button class="btn" style="background:#2E7D32;color:white;border:none;font-weight:700" onclick="exportTechExcel()">📊 Excel</button>
         </div>
       </div>
@@ -132,7 +134,7 @@ function renderTechReport(){
   h += `<div class="card">
     <div class="card-title">📊 Summary</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px">
-      <div style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">TOTAL TASKS</div><div style="font-size:22px;font-weight:700">${totalTasks}</div></div>
+      <div style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">TOTAL TASKS</div><div style="font-size:22px;font-weight:700">${totalTasks}</div></div>
       <div style="background:linear-gradient(135deg,#2E7D32,#43A047);color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">TOTAL HOURS</div><div style="font-size:22px;font-weight:700">${fmtHM(totalHours)}</div></div>
       <div style="background:linear-gradient(135deg,#6A1B9A,#8E24AA);color:white;border-radius:12px;padding:12px"><div style="font-size:11px;opacity:0.8">WORK DAYS</div><div style="font-size:22px;font-weight:700">${workDays}</div></div>
     </div>
@@ -220,22 +222,23 @@ function renderDailyLogReport(){
   // required, and the entry number still set in the Daily Log.
   const _eno = (typeof dailyEntryNo!=="undefined" && dailyEntryNo) ? Number(dailyEntryNo) : null;
   const rows = apprFilter(applyReportFilters(visibleRows(state.daily||[]))).filter(r => _eno === null || Number(r.entryNo||0) === _eno);
-  const period = getPeriodFrom() ? `${fmtDate(getPeriodFrom())} → ${fmtDate(getPeriodTo())}` : "All time — no period set";
-  return `<div class="card" style="border-left:4px solid #03308B">
+  const _pf = getPeriodFrom(), _pt = getPeriodTo();   // v347: with only the "To" date set it said "All time" over the narrowed list
+  const period = (_pf && _pt) ? `${fmtDate(_pf)} → ${fmtDate(_pt)}` : (_pf || _pt) ? escapeHtml(getPeriod()) : "All time — no period set";
+  return `<div class="card" style="border-left:4px solid var(--t03308B,#03308B)">
     <div class="sec-hdr">📋 Daily Log Report</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px">
-      <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:#F8FAFD">
+      <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--tF8FAFD,#F8FAFD)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Period</div>
-        <div style="font-weight:700;color:#03308B;margin-top:3px;font-size:13px">📅 ${period}</div>
+        <div style="font-weight:700;color:var(--t03308B,#03308B);margin-top:3px;font-size:13px">📅 ${period}</div>
       </div>
-      <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:#F8FAFD">
+      <div style="border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--tF8FAFD,#F8FAFD)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Entries in report</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:#03308B;margin-top:2px">${rows.length}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--t03308B,#03308B);margin-top:2px">${rows.length}</div>
       </div>
     </div>
     <p style="font-size:11px;color:var(--muted);margin:0 0 14px;line-height:1.6">This report follows the header <strong>period</strong> and all <strong>global filters</strong> (branch, employee, project, work type…). Adjust them, then export.${_eno!==null?` It is also narrowed to <strong>entry #${String(_eno).padStart(3,"0")}</strong>, set in the Daily Log. <button class="btn btn-sm btn-secondary" onclick="dailyEntryNo='';render()">Show all entries</button>`:""}</p>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
-      <button onclick="exportDailyPDF()" style="flex:1;min-width:150px;background:#03308B;color:#C9A84C;border:none;padding:14px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(27,58,107,0.22)">📄 Export PDF</button>
+      <button onclick="exportDailyPDF()" style="flex:1;min-width:150px;background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;padding:14px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(var(--r1B3A6B,27,58,107),0.22)">📄 Export PDF</button>
       <button onclick="exportDailyExcel()" style="flex:1;min-width:150px;background:#1B5E20;color:#fff;border:none;padding:14px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(27,94,32,0.22)">📊 Export Excel</button>
     </div>
   </div>`;
@@ -427,23 +430,23 @@ function renderHRReport(){
   const totalLeaveDays = s.reduce((a,b)=>a+(b.leaveDays||0),0);
 
   // ═══════ HEADER (Unified Brand Style) ═══════
-  let h=`<div class="card" style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;border:2px solid #C9A84C;position:relative;overflow:hidden">
-    <div style="position:absolute;top:0;right:0;width:120px;height:120px;background:radial-gradient(circle,#C9A84C22,transparent);border-radius:50%"></div>
+  let h=`<div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);color:white;border:2px solid var(--acc,#C9A84C);position:relative;overflow:hidden">
+    <div style="position:absolute;top:0;right:0;width:120px;height:120px;background:radial-gradient(circle,rgba(var(--acc-rgb,201,168,76),.133),transparent);border-radius:50%"></div>
     <div style="display:flex;align-items:center;gap:14px;position:relative">
-      <div style="width:56px;height:56px;border:2px solid #C9A84C;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:#1B3A6B">
-        <span style="font-family:'DM Serif Display',serif;font-size:18px;color:#C9A84C;font-weight:700">EJAF</span>
+      <div style="width:56px;height:56px;border:2px solid var(--acc,#C9A84C);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:var(--t1B3A6B,#1B3A6B)">
+        <span style="font-family:'DM Serif Display',serif;font-size:18px;color:var(--acc,#C9A84C);font-weight:700">EJAF</span>
       </div>
       <div style="flex:1;min-width:0">
         <h2 style="font-family:'DM Serif Display',serif;font-size:22px;color:white;margin:0;line-height:1.2">HR Comprehensive Report</h2>
-        <div style="font-size:11px;color:#C9A84C;margin-top:4px;text-transform:uppercase;letter-spacing:1px">Girêk</div>
-        <div style="font-size:11px;color:#B8CFE8;margin-top:6px">Period: <strong>${escapeHtml(getPeriod())}</strong> · Issued: ${td}</div>
-        <div style="font-size:10px;color:#8AA8C8;margin-top:2px;font-style:italic">By: ${escapeHtml(state.profile.name||state.profile.email)}</div>
+        <div style="font-size:11px;color:var(--acc,#C9A84C);margin-top:4px;text-transform:uppercase;letter-spacing:1px">Girêk</div>
+        <div style="font-size:11px;color:var(--tB8CFE8,#B8CFE8);margin-top:6px">Period: <strong>${escapeHtml(getPeriod())}</strong> · Issued: ${td}</div>
+        <div style="font-size:10px;color:var(--t8AA8C8,#8AA8C8);margin-top:2px;font-style:italic">By: ${escapeHtml(state.profile.name||state.profile.email)}</div>
       </div>
     </div>
     <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;position:relative">
-      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="exportExcel()">📊 Export Excel</button>
-      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="exportPDF()">📄 Export PDF</button>
-      <button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700" onclick="exportDashboardPDF()">📈 Dashboard PDF</button>
+      <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700" onclick="exportExcel()">📊 Export Excel</button>
+      <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700" onclick="exportPDF()">📄 Export PDF</button>
+      <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700" onclick="exportDashboardPDF()">📈 Dashboard PDF</button>
     </div>
   </div>`;
 
@@ -462,7 +465,7 @@ function renderHRReport(){
   if(hv==="eval") h += evHRView();
   if(hv==="health") h += _dhView(_dh);
   if(hv==="summary") h+=`<div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Executive Summary</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Executive Summary</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:10px">
       <div style="border:1px solid var(--line);border-left:4px solid var(--c-hours);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Total Hours</div>
@@ -476,7 +479,7 @@ function renderHRReport(){
       </div>
       <div style="border:1px solid var(--line);border-left:4px solid var(--c-travel);border-radius:8px;padding:12px;background:var(--card)">
         <div style="font-size:10px;color:var(--muted);text-transform:uppercase;font-weight:700;letter-spacing:1px">Travel Days</div>
-        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-travel);margin-top:2px">${tot("tDays")}</div>
+        <div style="font-family:'DM Serif Display',serif;font-size:22px;color:var(--c-travel);margin-top:2px">${fmtDays(tot("tDays"))}</div>
         <div style="font-size:10px;color:var(--muted)">${applyReportFilters(state.travel).length} trips</div>
       </div>
       <div style="border:1px solid var(--line);border-left:4px solid var(--c-perdiem);border-radius:8px;padding:12px;background:var(--card)">
@@ -498,25 +501,26 @@ function renderHRReport(){
   </div>`;
 
   // ═══════ STAFF WORK SUMMARY (Section 2) ═══════
+  const _depts = hv==="daily" ? hrDeptCols(s) : [];   // v347: with a column for the hours of no department
   if(hv==="daily") h+=`<div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Staff Work Summary</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">02</span> Staff Work Summary</div>
     <div class="tbl-wrap"><table class="tbl m-cards">
-      <thead><tr style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white"><th style="color:white">Employee</th>${state.departments.map(d=>`<th style="color:white;border-bottom:3px solid ${deptColor(d.name)}">${escapeHtml(d.name.slice(0,8))}</th>`).join("")}<th style="color:white">Total</th><th style="color:white">OT</th><th style="color:white">Travel</th><th style="color:white">Per Diem</th><th style="color:white">Leave</th></tr></thead>
-      <tbody>${s.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}">
-        <td><strong style="color:#1B3A6B">${escapeHtml(r.emp)}</strong></td>
-        ${state.departments.map(d=>`<td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join("")}
-        <td><strong style="color:#1B3A6B">${fmtHM(r.total)}</strong></td>
+      <thead><tr style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));color:white"><th style="color:white">Employee</th>${_depts.map(d=>`<th style="color:white;border-bottom:3px solid ${deptColor(d.name)}">${escapeHtml(d.name.slice(0,8))}</th>`).join("")}<th style="color:white">Total</th><th style="color:white">OT</th><th style="color:white">Travel</th><th style="color:white">Per Diem</th><th style="color:white">Leave</th></tr></thead>
+      <tbody>${s.map((r,idx)=>`<tr style="background:${idx%2?'var(--tF5F8FC,#F5F8FC)':'white'}">
+        <td><strong style="color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(r.emp)}</strong></td>
+        ${_depts.map(d=>`<td style="color:${deptColor(d.name)};font-weight:700">${fmtHM(r.byDept[d.name]||0)}</td>`).join("")}
+        <td><strong style="color:var(--t1B3A6B,#1B3A6B)">${fmtHM(r.total)}</strong></td>
         <td style="color:#E65100;font-weight:600">${fmtHM(r.ot)}</td>
-        <td style="color:#2E7D32;font-weight:600">${r.tDays||0}</td>
+        <td style="color:#2E7D32;font-weight:600">${fmtDays(r.tDays)}</td>
         <td style="color:#6A1B9A;font-weight:600">${fmtMoney(r.pd)}</td>
         <td style="color:#C62828;font-weight:600">${(Number(r.leaveDays)||0).toFixed(2)}</td>
       </tr>`).join("")}
-      ${!isEmployee()?`<tr style="background:linear-gradient(135deg,#C9A84C,#B58E2E);color:#1B3A6B">
+      ${!isEmployee()?`<tr style="background:linear-gradient(135deg,var(--acc,#C9A84C),var(--acc-2,#B58E2E));color:var(--acc-on,#1B3A6B)">
         <td><strong>GRAND TOTAL</strong></td>
-        ${state.departments.map(d=>`<td><strong>${fmtHM(s.reduce((acc,r)=>acc+(r.byDept[d.name]||0),0))}</strong></td>`).join("")}
+        ${_depts.map(d=>`<td><strong>${fmtHM(s.reduce((acc,r)=>acc+(r.byDept[d.name]||0),0))}</strong></td>`).join("")}
         <td><strong>${fmtHM(tot("total"))}</strong></td>
         <td><strong>${fmtHM(tot("ot"))}</strong></td>
-        <td><strong>${tot("tDays")}</strong></td>
+        <td><strong>${fmtDays(tot("tDays"))}</strong></td>
         <td><strong>${fmtMoney(tot("pd"))}</strong></td>
         <td><strong>${totalLeaveDays.toFixed(2)}</strong></td></tr>`:""}
       </tbody></table></div>
@@ -531,7 +535,7 @@ function renderHRReport(){
   // ═══════ LEAVES SECTION (Section 3) — NEW ═══════
   if(hv==="leaves"){
   h+=`<div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Employee Leaves</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Employee Leaves</div>
     ${state.leaves.length===0?`<div class="empty">No leaves recorded</div>`:`
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:14px">
       ${LEAVE_TYPES.map(lt=>{
@@ -549,11 +553,11 @@ function renderHRReport(){
   emps.forEach(emp=>{
     const my=(grp("L", state.leaves, "from")[emp]||[]);
     if(my.length===0) return;
-    const sub=my.reduce((a,r)=>a+Number(r.days||0),0);
+    const sub=my.reduce((a,r)=>a+_leaveDaysOf(r),0);   // v347: as the summary counts an older leave saved without its days
     h+=`<div class="card" style="border-left:4px solid #C62828">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0">
-        <strong style="color:#1B3A6B">📅 ${employeeBadge(emp)}</strong>
-        <span style="background:#C62828;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${fmtDays(sub)} days</span>
+        <strong style="color:var(--t1B3A6B,#1B3A6B)">📅 ${employeeBadge(emp)}</strong>
+        <span style="background:#C62828;color:white;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700">${daysWord(sub)}</span>
       </div>
       <div class="tbl-wrap"><table class="tbl m-cards">
         <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Notes</th></tr></thead>
@@ -561,7 +565,7 @@ function renderHRReport(){
           <td>${leaveTypeBadge(r.type)}</td>
           <td>${escapeHtml(r.from||'')}</td>
           <td>${escapeHtml(r.to||'')}</td>
-          <td><strong style="color:${leaveTypeInfo(r.type).color}">${fmtDays(r.days||0)}</strong></td>
+          <td><strong style="color:${leaveTypeInfo(r.type).color}">${fmtDays(_leaveDaysOf(r))}</strong></td>
           <td style="font-size:12px;color:var(--muted)">${escapeHtml(r.notes||'—')}</td>
         </tr>`).join("")}</tbody>
       </table></div>
@@ -578,18 +582,18 @@ function renderHRReport(){
       <p style="font-size:11px;color:var(--muted);margin:4px 0 10px;line-height:1.6">Weekends and holidays come from Settings \u203a Date &amp; Time; their rates from Finance.${(otRatesDiffer()||otMultFor("work")!==1)?" Paid hours = each hour \u00d7 its day\u2019s rate.":""}</p>
       ${otByDayTableHTML(_bd, true)}</div>`; }
   h+=`<div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Overtime by Employee</div>`;
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Overtime by Employee</div>`;
   emps.forEach(emp=>{
     const my=(grp("O", state.overtime)[emp]||[]);
     const sub=my.reduce((a,r)=>a+Number(r.hours||0),0);
     h+=`<div style="border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden;border-left:4px solid #E65100">
-      <div style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;align-items:center">
+      <div style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;align-items:center">
         <span>▶ ${employeeBadge(emp)}</span>
-        <span style="background:#C9A84C;color:#1B3A6B;padding:2px 10px;border-radius:12px;font-size:11px">${my.length} entries</span>
+        <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);padding:2px 10px;border-radius:12px;font-size:11px">${my.length} entries</span>
       </div>
       ${my.length===0?`<div class="empty">No overtime</div>`:`<div class="tbl-wrap"><table class="tbl m-cards">
         <thead><tr><th>Date</th><th>Day</th><th>Hrs</th><th>Project</th><th>Location</th></tr></thead>
-        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${r.day||""}${otDayTag(r.date, r.employee)?" "+otDayTag(r.date, r.employee):""}</td><td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td></tr>`).join("")}</tbody></table></div>`}
+        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'var(--tF5F8FC,#F5F8FC)':'white'}"><td>${fmtDate(r.date)}</td><td>${r.day||""}${otDayTag(r.date, r.employee)?" "+otDayTag(r.date, r.employee):""}</td><td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td></tr>`).join("")}</tbody></table></div>`}
       <div style="background:linear-gradient(135deg,#E65100,#BF360C);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between"><span>Subtotal</span><span>${fmtHM(sub)}</span></div>
     </div>`;
   });
@@ -600,25 +604,25 @@ function renderHRReport(){
   // ═══════ TRAVEL (Section 5) ═══════
   if(hv==="travel"){
   h+=`<div class="card">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> Travel by Employee</div>`;
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> Travel by Employee</div>`;
   emps.forEach(emp=>{
     const my=(grp("T", state.travel)[emp]||[]);
     const sd=my.reduce((a,r)=>a+Number(r.days||0),0);
     const sp=my.reduce((a,r)=>a+Number(r.perDiem||0),0);
     const pdb=perDiemBreakdown(my);   // total / received / outstanding
     h+=`<div style="border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden;border-left:4px solid #2E7D32">
-      <div style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;align-items:center">
+      <div style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between;align-items:center">
         <span>▶ ${employeeBadge(emp)}</span>
-        <span style="background:#C9A84C;color:#1B3A6B;padding:2px 10px;border-radius:12px;font-size:11px">${my.length} trips</span>
+        <span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);padding:2px 10px;border-radius:12px;font-size:11px">${my.length} trips</span>
       </div>
       ${my.length===0?`<div class="empty">No travel</div>`:`<div class="tbl-wrap"><table class="tbl m-cards">
         <thead><tr><th>From</th><th>To</th><th>Days</th><th>Project</th><th>Location</th><th>Per Diem</th><th>Status</th></tr></thead>
-        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'#F5F8FC':'white'}"><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'—';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td><td><strong style="color:#6A1B9A">${fmtMoney(r.perDiem)}</strong></td><td>${Number(r.perDiem||0)>0
+        <tbody>${my.map((r,idx)=>`<tr style="background:${idx%2?'var(--tF5F8FC,#F5F8FC)':'white'}"><td>${fmtDate(r.date)}</td><td>${(()=>{const t=trEnd(r);return (t&&t!==r.date)?fmtDate(t):'—';})()}</td><td><strong>${fmtDays(r.days)}</strong></td><td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td><td><strong style="color:#6A1B9A">${fmtMoney(r.perDiem)}</strong></td><td>${Number(r.perDiem||0)>0
             ? (pdIsReceived(r)
                 ? `<span style="color:#2E7D32;font-weight:700">\u2713 Received</span>`
                 : `<span style="color:#C62828;font-weight:700">\u23F3 Not received</span>`)
             : ""}</td></tr>`).join("")}</tbody></table></div>`}
-      <div style="background:linear-gradient(135deg,#2E7D32,#1B5E20);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between"><span>Subtotal</span><span>${sd} days · ${fmtMoney(sp)} IQD</span></div>
+      <div style="background:linear-gradient(135deg,#2E7D32,#1B5E20);color:white;padding:8px 12px;font-weight:700;font-size:12px;display:flex;justify-content:space-between"><span>Subtotal</span><span>${daysWord(sd)} · ${fmtMoney(sp)} IQD</span></div>
       ${pdb.total>0?`<div style="display:flex;gap:0;border-top:1px solid var(--line)">
         <div style="flex:1;padding:8px 12px;border-inline-end:1px solid var(--line)">
           <div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:700">Per diem total</div>
@@ -642,8 +646,8 @@ function renderHRReport(){
 
   // Footer
   }
-  if(hv==="travel") h+=`<div class="card" style="background:#F5F8FC;text-align:center;padding:14px;font-size:11px;color:var(--muted);border:1px dashed var(--line)">
-    <strong style="color:#1B3A6B">EjafTech Operations</strong> · Confidential HR Document · Generated by Girêk
+  if(hv==="travel") h+=`<div class="card" style="background:var(--tF5F8FC,#F5F8FC);text-align:center;padding:14px;font-size:11px;color:var(--muted);border:1px dashed var(--line)">
+    <strong style="color:var(--t1B3A6B,#1B3A6B)">EjafTech Operations</strong> · Confidential HR Document · Generated by Girêk
   </div>`;
 
   return h;
@@ -747,15 +751,17 @@ function renderAnalytics(){
   const locMax=locTop.length?locTop[0][1]:0, locTotal=Object.values(locAll).reduce((s,v)=>s+v,0);
 
   // 3) Warranty forecast
-  const parsed=devices.map(d=>{const s=toDateStr(d.warrantyExp);const t=s?new Date(s):null;
-    return {d,w:(t&&!isNaN(t))?t:null};}).filter(x=>x.w);
-  const expired=parsed.filter(x=>x.w<now);
-  const in30=parsed.filter(x=>{const diff=(x.w-now)/864e5;return diff>=0&&diff<=30;});
+  // v347: counted as Assets counts it (v342): covered through its last day, and the
+  // devices of an earlier import, whose date has another name, are not left out.
+  const parsed=devices.map(d=>{const s=devWarranty(d);const t=s?new Date(s):null;
+    return {d,w:(t&&!isNaN(t))?t:null,left:devWarrantyLeft(d)};}).filter(x=>x.w&&x.left!==null);
+  const expired=parsed.filter(x=>x.left<0);
+  const in30=parsed.filter(x=>x.left>=0&&x.left<=30);
   const fut={}; parsed.forEach(x=>{const k=x.w.toISOString().slice(0,7); fut[k]=(fut[k]||0)+1;});
   const futMonths=(()=>{const o=[];for(let i=0;i<6;i++){const x=new Date(now.getFullYear(),now.getMonth()+i,1);
     o.push(`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}`);}return o;})();
   const futMax=Math.max(...futMonths.map(k=>fut[k]||0),1);
-  const soonest=parsed.filter(x=>x.w>=now).sort((a,b)=>a.w-b.w).slice(0,8);
+  const soonest=parsed.filter(x=>x.left>=0).sort((a,b)=>a.w-b.w).slice(0,8);
 
   // 4) Team (last 90d)
   const D=(n)=>_dateAdd(todayStr(), -n);   // v324: days back from the business day, not from UTC
@@ -780,7 +786,7 @@ function renderAnalytics(){
   const _RC=2*Math.PI*52;
   const _ring=(p)=>{
     const cap=Math.min(Math.max(p.pct,0),100), dash=(cap/100)*_RC;
-    const col=p.fin?"#8496AC":(p.pct>100?"#C62828":p.pct>=80?"#E65100":"#2E7D32");
+    const col=p.fin?"var(--t8496AC,#8496AC)":(p.pct>100?"#C62828":p.pct>=80?"#E65100":"#2E7D32");
     const flag=p.fin?"✓ Closed":(p.pct>100?"⚠ Over":p.pct>=80?"Watch":"On track");
     return `<div class="ringc"${p.fin?' style="opacity:.62"':''}>
       <svg viewBox="0 0 120 120" class="ring-svg">
@@ -828,8 +834,8 @@ function renderAnalytics(){
   }
 
   // 6) Requests
-  const rCur=reqs.filter(r=>String(r.createdAt||"").slice(0,7)===todayK).length;
-  const rPrev=reqs.filter(r=>String(r.createdAt||"").slice(0,7)===prevK).length;
+  const rCur=reqs.filter(r=>tsDay(r.createdAt).slice(0,7)===todayK).length;
+  const rPrev=reqs.filter(r=>tsDay(r.createdAt).slice(0,7)===prevK).length;
   const byStatus={}; reqs.forEach(r=>{const s=r.status||"—";byStatus[s]=(byStatus[s]||0)+1;});
   const byClient={}; reqs.forEach(r=>{const cn=r.clientName||"—";byClient[cn]=(byClient[cn]||0)+1;});
   const clTop=Object.entries(byClient).sort((a,b)=>b[1]-a[1]).slice(0,5);
@@ -843,17 +849,17 @@ function renderAnalytics(){
   const pretty=(s)=>String(s||"").replace(/_/g," ").replace(/\b\w/g,ch=>ch.toUpperCase());
 
   return `
-  <div class="card" style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);border:none;color:white">
+  <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));border:none;color:white">
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
       <div><div style="font-size:16px;font-weight:700">📊 Smart Analytics</div>
       <div style="font-size:11px;opacity:.75;margin-top:2px">All-time & recent trends · independent of the period filter · works offline</div></div>
-      <div style="text-align:right"><div style="font-size:22px;font-weight:700;color:#C9A84C">${fmtHM(curM)}</div>
+      <div style="text-align:right"><div style="font-size:22px;font-weight:700;color:var(--acc,#C9A84C)">${fmtHM(curM)}</div>
       <div class="an-dark" style="font-size:10px;opacity:.9">this month ${_anDelta(curM,prevM)}</div></div>
     </div>
   </div>
   <div class="card">
     <div class="card-title">📈 Monthly Hours — last 12 months</div>
-    ${daily.length?_anSpark(series,"#C9A84C"):'<div class="empty">No work entries yet</div>'}
+    ${daily.length?_anSpark(series,"var(--acc,#C9A84C)"):'<div class="empty">No work entries yet</div>'}
     <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:4px">
       <span>${_anMLabel(months[0])}</span><span>${_anMLabel(months[6])}</span><span>${_anMLabel(months[11])}</span>
     </div>
@@ -861,7 +867,7 @@ function renderAnalytics(){
   <div class="an-grid">
     <div class="card">
       <div class="card-title">📍 Top Locations — hours share</div>
-      ${locTop.length?locTop.map(([L,v])=>_anBar(L,v,locMax,"#2E5FA3",
+      ${locTop.length?locTop.map(([L,v])=>_anBar(L,v,locMax,"var(--t2E5FA3,#2E5FA3)",
         `${fmtHM(v)} · ${locTotal?Math.round(v/locTotal*100):0}% ${_anDelta(locCur[L]||0,locPrev[L]||0)}`)).join(""):'<div class="empty">No data</div>'}
     </div>
     <div class="card">
@@ -873,7 +879,7 @@ function renderAnalytics(){
       </div>
       ${futMonths.map(k=>_anBar(_anMLabel(k),fut[k]||0,futMax,"#E65100",`${fut[k]||0} device(s)`)).join("")}
       ${soonest.length?`<div style="font-size:11px;color:var(--muted);margin:10px 0 4px;font-weight:700">Soonest to expire:</div>`+
-        soonest.map(x=>`<div style="font-size:11px;padding:3px 0;border-bottom:1px solid var(--line)">📟 ${escapeHtml(x.d.deviceName||x.d.model||"Device")} <span style="color:var(--muted)">· ${escapeHtml(x.d.serialNumber||"")} · ${escapeHtml(x.d.site||"")} · <strong>${toDateStr(x.d.warrantyExp)}</strong></span></div>`).join(""):""}
+        soonest.map(x=>`<div style="font-size:11px;padding:3px 0;border-bottom:1px solid var(--line)">📟 ${escapeHtml(x.d.deviceName||x.d.model||"Device")} <span style="color:var(--muted)">· ${escapeHtml(x.d.serialNumber||"")} · ${escapeHtml(x.d.site||"")} · <strong>${devWarranty(x.d)}</strong></span></div>`).join(""):""}
     </div>
     <div class="card">
       <div class="card-title">👥 Team Productivity — last 90 days</div>
@@ -894,13 +900,13 @@ function renderAnalytics(){
     <div class="card">
       <div class="card-title">📨 Client Requests</div>
       <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap">
-        <div class="an-kpi" style="border-color:#03308B"><div class="an-kv" style="color:#03308B">${rCur}</div><div class="an-kl">this month ${_anDelta(rCur,rPrev)}</div></div>
+        <div class="an-kpi" style="border-color:var(--t03308B,#03308B)"><div class="an-kv" style="color:var(--t03308B,#03308B)">${rCur}</div><div class="an-kl">this month ${_anDelta(rCur,rPrev)}</div></div>
         <div class="an-kpi" style="border-color:#00897B"><div class="an-kv" style="color:#00897B">${avgDays!==null?avgDays+"d":"—"}</div><div class="an-kl">avg completion</div></div>
-        <div class="an-kpi" style="border-color:${slaPct===null?'#8496AC':slaPct>=80?'#2E7D32':'#C62828'}"><div class="an-kv" style="color:${slaPct===null?'#8496AC':slaPct>=80?'#2E7D32':'#C62828'}">${slaPct!==null?slaPct+"%":"—"}</div><div class="an-kl">SLA compliance</div></div>
-        <div class="an-kpi" style="border-color:#1565C0"><div class="an-kv" style="color:#1565C0">${avgResp!==null?avgResp+"h":"—"}</div><div class="an-kl">avg first response</div></div>
+        <div class="an-kpi" style="border-color:${slaPct===null?'var(--t8496AC,#8496AC)':slaPct>=80?'#2E7D32':'#C62828'}"><div class="an-kv" style="color:${slaPct===null?'var(--t8496AC,#8496AC)':slaPct>=80?'#2E7D32':'#C62828'}">${slaPct!==null?slaPct+"%":"—"}</div><div class="an-kl">SLA compliance</div></div>
+        <div class="an-kpi" style="border-color:var(--s1565C0,#1565C0)"><div class="an-kv" style="color:var(--s1565C0,#1565C0)">${avgResp!==null?avgResp+"h":"—"}</div><div class="an-kl">avg first response</div></div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-        ${Object.entries(byStatus).map(([s,n])=>`<span style="font-size:11px;font-weight:700;background:#F0F4FF;color:#03308B;padding:4px 10px;border-radius:12px">${escapeHtml(pretty(s))} · ${n}</span>`).join("")||'<span class="empty">No requests yet</span>'}
+        ${Object.entries(byStatus).map(([s,n])=>`<span style="font-size:11px;font-weight:700;background:var(--tF0F4FF,#F0F4FF);color:var(--t03308B,#03308B);padding:4px 10px;border-radius:12px">${escapeHtml(pretty(s))} · ${n}</span>`).join("")||'<span class="empty">No requests yet</span>'}
       </div>
       ${clTop.length?`<div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px">Most active clients:</div>`+
         clTop.map(([cn,n])=>_anBar(cn,n,clTop[0][1],"#00897B",`${n} request(s)`)).join(""):""}
@@ -1002,28 +1008,28 @@ function renderExecutive(){
   }).sort((x,y)=>(y.pct||0)-(x.pct||0));
   const by={}; daily.forEach(r=>{ if(!r.employee) return; const _m=hoursInRange([r], mNow+"-01", mNow+"-31"); if(_m) by[r.employee]=(by[r.employee]||0)+_m; });
   const top3=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const kpi=(v,l,c2,sub)=>`<div class="ex-k" style="border-top:3px solid ${c2}"><div class="ex-kv" style="color:${c2 === "#C9A84C" ? "var(--ex-gold)" : c2}">${v}</div><div class="ex-kl">${l}</div>${sub?`<div class="ex-ks">${sub}</div>`:""}</div>`;
+  const kpi=(v,l,c2,sub)=>`<div class="ex-k" style="border-top:3px solid ${c2}"><div class="ex-kv" style="color:${c2 === "var(--acc,#C9A84C)" ? "var(--ex-gold)" : c2}">${v}</div><div class="ex-kl">${l}</div>${sub?`<div class="ex-ks">${sub}</div>`:""}</div>`;
   const sevc={high:"#C62828",med:"#E65100",low:"#2E5FA3"};
   return (typeof execSLAPanel==="function"?execSLAPanel():"") + `
-  <div class="card" style="background:linear-gradient(135deg,#101F3C,#1B3A6B);border:1px solid #C9A84C;color:#fff">
+  <div class="card" style="background:linear-gradient(135deg,var(--t101F3C,#101F3C),var(--t1B3A6B,#1B3A6B));border:1px solid var(--acc,#C9A84C);color:#fff">
     <div style="font-size:16px;font-weight:700">👑 Executive View</div>
     <div style="font-size:11px;opacity:.72;margin-top:2px">${now.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})} · live company snapshot</div>
   </div>
   <div class="ex-grid">
-    ${kpi(projActive.length,"Active projects","#2E5FA3",projClosed?`+ ${projClosed} closed`:"")}
-    ${kpi(fmtHM(hNow),"Man-hours this month","#C9A84C",delta===null?"":`<span style="color:${delta>=0?'#7BD98A':'#FF9B9B'}">${delta>=0?"▲":"▼"} ${Math.abs(delta)}%</span> vs last`)}
+    ${kpi(projActive.length,"Active projects","var(--t2E5FA3,#2E5FA3)",projClosed?`+ ${projClosed} closed`:"")}
+    ${kpi(fmtHM(hNow),"Man-hours this month","var(--acc,#C9A84C)",delta===null?"":`<span style="color:${delta>=0?'var(--ok)':'var(--danger)'}">${delta>=0?"▲":"▼"} ${Math.abs(delta)}%</span> vs last`)}
     ${kpi(activeStaff,"Active staff","#1F8C86","logged this month")}
     ${kpi(openReq,"Open requests","#6A1B9A",`${reqs.filter(r=>(r.status||init)===init).length} new`)}
-    ${kpi(slaPct===null?"—":slaPct+"%","SLA compliance",slaPct===null?"#8496AC":slaPct>=80?"#2E7D32":"#C62828","completed on promise")}
+    ${kpi(slaPct===null?"—":slaPct+"%","SLA compliance",slaPct===null?"var(--t8496AC,#8496AC)":slaPct>=80?"#2E7D32":"#C62828","completed on promise")}
     ${kpi(pc.overdue,"Maintenance overdue",pc.overdue?"#C62828":"#2E7D32",`${pc.soon} due ≤7d`)}
   </div>
-  ${alerts.length?`<div class="card" style="border-left:4px solid #C9A84C">
+  ${alerts.length?`<div class="card" style="border-left:4px solid var(--acc,#C9A84C)">
     <div class="card-title">⚡ Needs leadership attention</div>
     ${alerts.map((al,i)=>`<button class="ex-al" onclick="(window._alertsCache=computeAlerts())&&_alertGo(${i})">
       <span style="width:7px;height:7px;border-radius:4px;background:${sevc[al.sev]};flex:0 0 auto"></span>
       <span style="font-size:14px">${al.icon}</span>
       <span style="flex:1;text-align:left"><span style="font-weight:700;font-size:12px;display:block">${escapeHtml(al.title)}</span><span style="font-size:10px;color:var(--muted)">${escapeHtml(al.meta||"")}</span></span>
-      <span style="color:#C9A84C;font-weight:700">›</span></button>`).join("")}
+      <span style="color:var(--acc,#C9A84C);font-weight:700">›</span></button>`).join("")}
   </div>`:`<div class="card"><div class="empty empty2"><span class="e-ic">✅</span><div class="e-t">All clear</div><div class="e-m">Nothing needs leadership intervention right now</div></div></div>`}
   <div class="card">
     <div class="card-title">🏗️ Portfolio — active projects</div>
@@ -1073,7 +1079,7 @@ function permsMatrixHTML(){
   const _nm=u=>u.employeeName||u.name||u.email||"";
   const users=(state.users||[]).slice().sort((a,b)=>((_RO[a.role||"employee"]??3)-(_RO[b.role||"employee"]??3))||_nm(a).localeCompare(_nm(b)));
   return `
-  <div class="card" style="border-left:4px solid #C9A84C">
+  <div class="card" style="border-left:4px solid var(--acc,#C9A84C)">
     <div class="card-title">🔐 Permissions</div>
     <p style="font-size:11px;color:var(--muted);margin:4px 0 0;line-height:1.6">Grant extra capabilities to specific people without changing their role. Admins always have everything; HR keeps its built-in access. Changes apply the moment the person's app refreshes.</p>
   </div>
@@ -1082,7 +1088,7 @@ function permsMatrixHTML(){
       <thead><tr><th>User</th><th>Role</th>${CAPS.map(c=>`<th title="${c[2]}" style="text-align:center">${c[1]}</th>`).join("")}</tr></thead>
       <tbody>${users.map(u=>{
         const role=u.role||"employee";
-        const badge=`<span style="font-size:9px;background:${role==="admin"?"#FFF3D6":role==="client"?"#F3E8FF":"#F0F4FF"};color:${role==="admin"?"#8F6E22":role==="client"?"#6A1B9A":"#03308B"};padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml(role)}</span>`;
+        const badge=`<span style="font-size:9px;background:${role==="admin"?"#FFF3D6":role==="client"?"#F3E8FF":"var(--tF0F4FF,#F0F4FF)"};color:${role==="admin"?"#8F6E22":role==="client"?"#6A1B9A":"var(--t03308B,#03308B)"};padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml(role)}</span>`;
         let cells;
         if(role==="admin"){
           cells=CAPS.map(()=>`<td style="text-align:center"><span title="Built into the Admin role — full access always" style="color:#2E7D32;font-weight:700">✓</span></td>`).join("");
@@ -1094,7 +1100,7 @@ function permsMatrixHTML(){
             const on=hrAuto||!!u[c[0]];
             return `<td style="text-align:center">${hrAuto
               ?`<span title="Built into the HR role" style="color:#2E7D32;font-weight:700">✓</span>`
-              :`<input type="checkbox" ${on?"checked":""} style="width:17px;height:17px;accent-color:#C9A84C;cursor:pointer" onchange="setCap('${u.id}','${c[0]}',this.checked)">`}</td>`;
+              :`<input type="checkbox" ${on?"checked":""} style="width:17px;height:17px;accent-color:var(--acc,#C9A84C);cursor:pointer" onchange="setCap('${u.id}','${c[0]}',this.checked)">`}</td>`;
           }).join("");
         }
         return `<tr><td style="font-weight:700">${escapeHtml(_nm(u)||"—")}</td><td>${badge}</td>${cells}</tr>`;

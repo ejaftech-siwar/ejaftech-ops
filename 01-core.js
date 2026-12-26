@@ -1,11 +1,10 @@
 // ═════════════════════════════════════════════════════════════════════════
 //  v339 · BRAND ACCENT — per device, applied before anything is drawn
-//  The navy stays the primary; the accent (EJAF gold unless this phone chose
-//  otherwise) marks the active tab and bottom-bar item, the + button, the gold
+//  The accent (EJAF gold unless this phone chose otherwise) marks the active tab and bottom-bar item, the + button, the gold
 //  text on navy buttons and the focus rings. This block is the first code the
 //  app runs, so the saved accent is on <html> before the first screen is
-//  built (the only thing painted earlier is the loading spinner, which is
-//  navy). A colour picked by hand is never used raw: accentDerive() moves it
+//  built (the only thing painted earlier is the loading spinner, which is the
+//  main colour). A colour picked by hand is never used raw: accentDerive() moves it
 //  until it reads on the navy bars and as a ring on the card in Light, Dark
 //  and Outdoor. theme.css documents the tokens (--brand-acc*). Print, PDF and
 //  report colours never read them.
@@ -22,7 +21,8 @@ const ACCENTS = Object.freeze([
   {id:"lavender", lb:"Lavender",  hex:"#B6A1DC"},
 ]);
 // The surfaces the accent must read on: the navy bars (light theme navy, the
-// lighter dark-theme navy, the bottom bar), the white card, the dark card.
+// lighter dark-theme navy, the bottom bar), the white card, the dark card. With
+// a main colour chosen (v346) they are that colour's own (tintNow, below).
 const _ACC_ON = Object.freeze({navy:["#1B3A6B", "#2A3F63", "#142442"], card:"#FFFFFF", dcard:"#1E293D", ink:"#13284A"});
 function accentNorm(v){
   const s = String(v == null ? "" : v).trim().replace(/^#?/, "#").toUpperCase();
@@ -52,9 +52,9 @@ function _accReach(h, toward, against, ratio){
 }
 // Every variant the screens use, from one picked colour.
 function accentDerive(hex){
-  const base = accentNorm(hex) || ACCENT_DEFAULT;
-  const acc = _accReach(base, "#FFFFFF", _ACC_ON.navy, 4.5);
-  const on = accentContrast(acc, _ACC_ON.ink) >= accentContrast(acc, "#FFFFFF") ? _ACC_ON.ink : "#FFFFFF";
+  const base = accentNorm(hex) || ACCENT_DEFAULT, ink = tintNow(_ACC_ON.ink);
+  const acc = _accReach(base, "#FFFFFF", _ACC_ON.navy.map(tintNow), 4.5);
+  const on = accentContrast(acc, ink) >= accentContrast(acc, "#FFFFFF") ? ink : "#FFFFFF";
   return {
     acc, on,
     acc2: _accMix(acc, "#000000", 0.18),
@@ -62,17 +62,22 @@ function accentDerive(hex){
     rgb: _accRgb(acc).join(","),
     lineL: _accReach(acc, "#000000", [_ACC_ON.card], 3.2),
     lineS: _accReach(acc, "#000000", [_ACC_ON.card], 4.6),
-    lineD: _accReach(acc, "#FFFFFF", [_ACC_ON.dcard], 3.2),
+    lineD: _accReach(acc, "#FFFFFF", [tintNow(_ACC_ON.dcard)], 3.2),
+    bg: _accMix(acc, "#FFFFFF", 0.88),
   };
 }
 function accentPref(){ try{ return accentNorm(localStorage.getItem("girek-accent")); }catch(e){ return ""; } }
 function applyAccent(){
   try{
     const st = document.documentElement.style, hex = accentPref();
-    const KEYS = ["--acc", "--acc-2", "--acc-hi", "--acc-rgb", "--acc-on", "--acc-line-l", "--acc-line-s", "--acc-line-d"];
-    if(!hex || hex === ACCENT_DEFAULT){ KEYS.forEach(k => st.removeProperty(k)); return; }
+    const KEYS = ["--acc", "--acc-2", "--acc-hi", "--acc-rgb", "--acc-on", "--acc-line-l", "--acc-line-s", "--acc-line-d", "--acc-bg"];
+    if(!hex || hex === ACCENT_DEFAULT){
+      KEYS.forEach(k => st.removeProperty(k));
+      if(lookPref()) st.setProperty("--acc-on", tintNow(_ACC_ON.ink));   // v346: words on the gold are written in the main colour chosen
+      return;
+    }
     const d = accentDerive(hex);
-    [d.acc, d.acc2, d.hi, d.rgb, d.on, d.lineL, d.lineS, d.lineD].forEach((v, i) => st.setProperty(KEYS[i], v));
+    [d.acc, d.acc2, d.hi, d.rgb, d.on, d.lineL, d.lineS, d.lineD, d.bg].forEach((v, i) => st.setProperty(KEYS[i], v));
   }catch(e){}
 }
 function setAccent(v){
@@ -82,8 +87,128 @@ function setAccent(v){
   applyAccent();
   try{ render(); }catch(e){}
 }
+
+// ═════════════════════════════════════════════════════════════════════════
+//  v346 · MAIN COLOUR AND COLOUR SETS — per device, before anything is drawn
+//  Every blue of the screens is written var(--tRRGGBB,#RRGGBB), or
+//  rgba(var(--rRRGGBB,r,g,b),a): with nothing chosen no --t… exists and the
+//  blue itself shows, so the first look is EJAF's, to the pixel. A main colour
+//  gives each of them (LOOK_T) its own value in that colour, with the SAME
+//  brightness as the blue it stands for. Contrast is a matter of brightness
+//  only, so what was readable on the blue stays readable on every colour. The
+//  main colour itself is held at the brightness of the navy or below, and its
+//  second tone at that of #2E5FA3 or below: white and the accent always read
+//  on them. Colours with a meaning (--st-*, --c-*, drawing systems, projects)
+//  are not written this way and never change. Documents, prints and exports
+//  are pages of their own without these values, so they keep EJAF's colours.
+//  The result is kept as text in girek-look: index.html puts it on the page
+//  before the first paint, and lookApply() makes it again after an update.
+// ═════════════════════════════════════════════════════════════════════════
+const LOOK_NAVY = "#1B3A6B", LOOK_BLUE = "#2E5FA3";
+const LOOK_SETS = Object.freeze([
+  {id:"ejaf",     lb:"EJAF Blue", main:"#1B3A6B", acc:"#C9A84C", note:"The original"},
+  {id:"royal",    lb:"Royal",     main:"#03308B", acc:"#FFB74D", note:"The blue of the EJAF logo"},
+  {id:"indigo",   lb:"Indigo",    main:"#35307A", acc:"#4FC3F7", note:"Blue leaning to violet"},
+  {id:"petrol",   lb:"Petrol",    main:"#03414B", acc:"#FFB74D", note:"Deep blue-green"},
+  {id:"emerald",  lb:"Emerald",   main:"#03432E", acc:"#C9A84C", note:"Dark green and gold"},
+  {id:"olive",    lb:"Olive",     main:"#363E1A", acc:"#AED581", note:"Field green"},
+  {id:"copper",   lb:"Copper",    main:"#5E2C13", acc:"#FFB74D", note:"Warm brown"},
+  {id:"burgundy", lb:"Burgundy",  main:"#6B1B35", acc:"#C9A84C", note:"Wine red and gold"},
+  {id:"plum",     lb:"Plum",      main:"#4D296A", acc:"#B6A1DC", note:"Quiet violet"},
+  {id:"graphite", lb:"Graphite",  main:"#2F353D", acc:"#5BBCB3", note:"Grey, no colour cast"},
+]);
+const _lkSrgb = v => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+function _lkLch(h){
+  const [r, g, b] = _accRgb(h).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  const l = Math.cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b), m = Math.cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b), s = Math.cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b);
+  const A = 1.9779984951*l - 2.4285922050*m + 0.4505937099*s, B = 0.0259040371*l + 0.7827717662*m - 0.8086757660*s;
+  return [0.2104542553*l + 0.7936177850*m - 0.0040720468*s, Math.hypot(A, B), Math.atan2(B, A)];
+}
+function _lkRgb(L, C, H){          // the colour, with as much of C as a screen can show
+  for(let k = 0; k < 40; k++, C *= 0.94){
+    const A = C * Math.cos(H), B = C * Math.sin(H), l = (L + 0.3963377774*A + 0.2158037573*B) ** 3, m = (L - 0.1055613458*A - 0.0638541728*B) ** 3, s = (L - 0.0894841775*A - 1.2914855480*B) ** 3;
+    const c = [4.0767416621*l - 3.3077115913*m + 0.2309699292*s, -1.2684380046*l + 2.6097574011*m - 0.3413193965*s, -0.0041960863*l - 0.7034186147*m + 1.7076147010*s];
+    if(k === 39 || c.every(v => v > -0.0006 && v < 1.0006)) return c.map(v => 255 * _lkSrgb(Math.max(0, Math.min(1, v))));
+  }
+}
+function _lkAt(Y, C, H){           // the colour of that hue whose brightness is Y
+  let a = 0, b = 1; const at = L => _accHexOf(_lkRgb(L, C, H)), lum = h => _accLum(_accRgb(h));
+  for(let i = 0; i < 20; i++){ const L = (a + b) / 2; if(_accLum(_lkRgb(L, C, H)) < Y) a = L; else b = L; }
+  // a screen has 256 steps: of the nearest ones, take the side that adds contrast
+  const dark = Y < 0.18; let L = dark ? a : b, c = at(L);
+  for(let i = 0; i < 12 && (dark ? lum(c) > Y : lum(c) < Y); i++){ L += dark ? -0.001 : 0.001; c = at(Math.max(0, Math.min(1, L))); }
+  return c;
+}
+// The main colour and its second tone, from any colour picked.
+function lookPair(hex){
+  const p = accentNorm(hex) || LOOK_NAVY;
+  if(p === LOOK_NAVY) return [LOOK_NAVY, LOOK_BLUE];
+  const Y = _accLum(_accRgb(p)), Y1 = _accLum(_accRgb(LOOK_NAVY)), Y2 = _accLum(_accRgb(LOOK_BLUE)), [, C, H] = _lkLch(p);
+  return [Y <= Y1 ? p : _lkAt(Y1, C, H), Y > Y1 * 1.7 && Y <= Y2 ? p : _lkAt(Y2 * 0.97, Math.min(C * 1.25, 0.19), H)];
+}
+// What one blue becomes. Strong blues keep their strength; pale ones and greys
+// take only a breath of a colour that could be taken for red, amber or green
+// (danger, warning, done).
+function _lkTint(hex, m1, m2, soft){
+  const [, C1, H] = _lkLch(m1), c2 = _lkLch(m2)[1], C0 = _lkLch(LOOK_NAVY)[1], [, C] = _lkLch(hex), Y = _accLum(_accRgb(hex));
+  const d = ((H * 180 / Math.PI) + 360) % 360, near = d < 50 || d > 350 ? 0.5 : d < 110 ? 0.6 : d < 170 ? 0.65 : 1, k = Math.min(1.1, C1 / C0);
+  const strong = !soft && Y < 0.15 && C > 0.05;
+  return _lkAt(Y, strong ? Math.min(C * k, (Y < 0.06 ? C1 : Math.max(C1, c2)) * 1.1) : C * k * near, H);
+}
+// The blues of the screens. A name used in the styles or the modules and
+// missing here (or the other way round) stops the audit.
+const LOOK_T = "r0055AA r031432 r080E1C r081020 r0A1220 r0A1222 r0A1428 r0A162E r0B1830 r0F172A r0F1E3C r0F2347 r10203C r13284A r142442 r142850 r152238 r1565C0 r1B3A6B r2E5FA3 rC8D7EB s0277BD s03308B s0D47A1 s1565C0 s2E5FA3 s42A5F5 t0055AA t03308B t070C15 t070E1C t0B111B t0B1424 t0B2550 t0E1E3C t0F2347 t101B2E t101F3C t12324F t13284A t132A52 t141C2B t142442 t16305A t182135 t18223A t18233A t1A1A2E t1A202C t1A237E t1A4DB5 t1B2740 t1B2A33 t1B2A44 t1B2A45 t1B2C45 t1B2C47 t1B3A6B t1B4F72 t1C2430 t1E293B t1E293D t1E2E4A t1F2A37 t1F2C45 t202B3E t232C36 t243758 t24518F t283593 t2874A6 t2A3D5C t2A3F63 t2B4570 t2E3F60 t2E5FA3 t334155 t33425E t35507E t37474F t3949AB t3D4A5C t3E5A85 t445566 t475569 t4A5565 t4A5568 t546E7A t59677A t5A6B80 t5B6675 t5B6C86 t5B8BD6 t5E9BFF t5F6E82 t64748B t6B7B8F t7285A0 t78A6EE t7A8AA0 t7FB2F0 t7FB3F0 t8296AD t8496AC t8899AA t8A97AB t8A9AB0 t8AA8C8 t8FA1B8 t8FB4E8 t8FB4FF t90CAF9 t93A3BC t93BAEA t94A3B8 t9AA7B8 t9AAABF t9DC0F0 t9FA8DA t9FB0C6 t9FB6D2 t9FC0FF tA7B7CD tA9B4FF tA9C4F0 tB3D4FF tB8C6DC tB8CCE0 tB8CFE8 tB9C6DA tBBDEFB tBFD3F2 tBFD3FF tC4D0E0 tC5CAE9 tC6D2E2 tC9D5E6 tC9DAF5 tCBD5E0 tCBD5E1 tD3DCEA tD5DCE4 tD5DCE6 tD6E0F5 tD6E4F0 tD9E0E8 tDCE6F7 tE0E6ED tE0E8F0 tE0F0FF tE1F5FE tE2E8F0 tE3E8EE tE3ECF7 tE3F2FD tE7EFF7 tE8EAF6 tE8EDF5 tE8EEF7 tE8F0F9 tE8F0FE tE8F4FD tE9EEF3 tECEFF1 tEDF1F7 tEDF2FA tEEF2F6 tEEF3FB tEEF4FF tF0F2F7 tF0F4FA tF0F4FF tF0F7FF tF1F5F9 tF2F4F7 tF5F7FA tF5F7FF tF5F8FC tF6F8FB tF6FAFE tF7F9FC tF7F9FF tF7FAFC tF7FAFF tF8FAFC tF8FAFD tF8FAFF tFBFDFF".split(" ");
+const LOOK_V = 1;                       // raised when the sums above change, so a kept girek-look is made again
+let _lkMap = null;                      // blue -> its colour now; null while the first look is on
+function tintNow(hex){ return (_lkMap && _lkMap[String(hex).slice(1).toUpperCase()]) || hex; }
+function lookPref(){ try{ return accentNorm(localStorage.getItem("girek-main")); }catch(e){ return ""; } }
+function _lkMake(main){                 // t…: a colour, r…: its three numbers, s…: a note's or a link's colour, always quiet
+  const [m1, m2] = lookPair(main), map = {}, out = [];
+  LOOK_T.forEach(k => { const h = "#" + k.slice(1), v = h === LOOK_NAVY ? m1 : h === LOOK_BLUE && k[0] !== "s" ? m2 : _lkTint(h, m1, m2, k[0] === "s");
+    if(k[0] === "t") map[k.slice(1)] = v; out.push("--" + k + ":" + (k[0] === "r" ? _accRgb(v).join(",") : v)); });
+  out.push("--lkPin:0,0,0", "--lkWarm:#FFEBD9");                       // two marks that lie on the second tone
+  return {map, css:out.join(";") + ";"};
+}
+function lookApply(){
+  const m = lookPref(), main = m === LOOK_NAVY ? "" : m; let css = "";
+  if(main){
+    const tag = `--lk:${lookPair(main)[0]},${LOOK_V},${LOOK_T.length},${main};`; let was = "";
+    try{ was = localStorage.getItem("girek-look") || ""; }catch(e){}
+    if(was.startsWith(tag)){ css = was; _lkMap = {}; css.replace(/--t([0-9A-F]{6}):(#[0-9A-F]{6})/g, (x, k, v) => { _lkMap[k] = v; }); }
+    else{ const L = _lkMake(main); _lkMap = L.map; css = tag + L.css; }
+  }else _lkMap = null;
+  try{ if(css) localStorage.setItem("girek-look", css); else localStorage.removeItem("girek-look"); }catch(e){}
+  try{
+    let s = document.getElementById("lookCss");
+    if(css){ if(!s){ s = document.createElement("style"); s.id = "lookCss"; document.head.appendChild(s); } s.textContent = ":root{" + css + "}"; }
+    else if(s) s.remove();
+    const q = document.querySelector('meta[name="theme-color"]');        // the phone's status bar
+    if(q) q.setAttribute("content", main ? lookPair(main)[0] : "#03308B");
+  }catch(e){}
+}
+// Which ready set is on: "" when the colours are the person's own mix.
+function lookOf(){
+  const m = lookPref() || LOOK_NAVY, a = accentPref() || ACCENT_DEFAULT; let p = "light"; try{ p = currentPalette(); }catch(e){}
+  const s = LOOK_SETS.find(x => x.main === m && x.acc === a); return s && p === "light" ? s.id : "";
+}
+function _lkKeep(key, v){ try{ if(v) localStorage.setItem(key, v); else localStorage.removeItem(key); }catch(e){} }
+function setLook(id){                   // a set brings its main colour, its accent and the surface that goes with them
+  const s = LOOK_SETS.find(x => x.id === id); if(!s) return;
+  _lkKeep("girek-main", s.main === LOOK_NAVY ? "" : s.main); _lkKeep("girek-accent", s.acc === ACCENT_DEFAULT ? "" : s.acc); _lkKeep("girek-palette", "");
+  lookApply(); applyAccent(); try{ applyThemePref(); }catch(e){}
+  try{ render(); }catch(e){}
+}
+function setMain(v){                    // the main colour alone; the accent and the surface stay as they are
+  const hex = accentNorm(v);
+  if(v && !hex){ try{ toast("⚠ Not a colour — use #RRGGBB"); }catch(e){} return; }
+  _lkKeep("girek-main", hex === LOOK_NAVY ? "" : hex);
+  lookApply(); applyAccent();
+  try{ render(); }catch(e){}
+}
+lookApply();
 applyAccent();
-Object.assign(window, {ACCENTS, ACCENT_DEFAULT, accentNorm, accentContrast, accentDerive, accentPref, applyAccent, setAccent});
+Object.assign(window, {ACCENTS, ACCENT_DEFAULT, accentNorm, accentContrast, accentDerive, accentPref, applyAccent, setAccent,
+  LOOK_SETS, LOOK_T, lookPair, lookPref, lookApply, lookOf, setLook, setMain, tintNow});
 
 // ═══════════════════════════════════════════════════════════════════════
 //  CONSTANTS & STATE
@@ -527,7 +652,10 @@ Object.assign(window,{SYS_TEMPLATES,ELV_SUBS,ELV_INTEG,sysTemplate,elvSub,chkGro
 // ═══════════════════════════════════════════════════════════════════════
 let _wiCache = null;   // single-entry memo for buildWorkItems (see below)
 const CLOSED_STATUS_RE = /(closed|resolved|done|complete|finished|cancel)/i;
-function isClosedStatus(s){ return CLOSED_STATUS_RE.test(String(s||"")); }
+// v347: the statuses are the company's own words. "Incomplete", "Unresolved" or
+// "Not done" hold the word of a closed one, and the job left every open list.
+const OPEN_STATUS_RE = /\b(incomplete|uncompleted|unresolved|unfinished|undone|(not|partly|partially|part|half)[\s-]+(yet[\s-]+|fully[\s-]+)?(closed|resolved|done|complete|finished))/i;
+function isClosedStatus(s){ s = String(s||""); return CLOSED_STATUS_RE.test(s) && !OPEN_STATUS_RE.test(s); }
 // A work item moved on the Board (v277) without a visit carries the move on
 // its LAST entry as `wiMoves` — no invented hours, no fake visit. The entry's
 // own status is untouched; the item's status is the latest move, until the
@@ -790,7 +918,9 @@ function _uiSheet({title, message, okText, cancelText, danger, input, placeholde
     };
     function onKey(e){
       if(e.key==="Escape"){ e.preventDefault(); close(input?null:false); }
-      if(e.key==="Enter" && (!field || document.activeElement===field)){
+      // v347: Enter on Cancel is Cancel. It confirmed: the record was deleted.
+      if(e.key==="Enter" && document.activeElement===wrap.querySelector(".cancel")){ e.preventDefault(); close(input?null:false); }
+      else if(e.key==="Enter" && (!field || document.activeElement===field)){
         e.preventDefault(); close(input ? (field?field.value:"") : true);
       }
     }
@@ -1352,6 +1482,15 @@ function rollAutoDate(form){
     if(!form || !form.dateAuto) return false;
     const t=today();
     if(form.date===t) return false;
+    // v347: hours typed on the form belong to the day they were typed for. A
+    // night shift started with "Now" at 22:00 was moved to the next day at
+    // midnight and saved a day late (part of it on a day still to come), and so
+    // was overtime filled in before midnight and saved just after it. A start
+    // without an end holds the day for 24 hours; one forgotten for longer rolls.
+    if(form.start){
+      const n=appNow(), hm=String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0");
+      if(form.end || (_dateAdd(form.date,1)===t && hm<String(form.start))) return false;
+    }
     // A same-day travel range must move BOTH ends together
     const single = form.dateTo && form.dateTo===form.date;
     form.date=t;
@@ -1367,7 +1506,7 @@ function _checkDayRollover(){
     window._lastKnownDay=t;
     let hit=false;
     [dailyForm,otForm,trForm].forEach(f=>{ if(rollAutoDate(f)) hit=true; });   // lexical bindings — same objects the renderers mutate
-    if(hit){ saveToast("📅 New day — date updated automatically"); }
+    if(hit){ toast("📅 New day — date updated automatically"); }   // v347: not saveToast: offline it said that something was saved
     render();
   }catch(e){}
 }
@@ -1389,7 +1528,7 @@ function tsDay(v){
   const t = new Date(s); return isNaN(t) ? s.slice(0,10) : today(t);
 }
 window.tsDay = tsDay;
-const fmtMoney=(n)=>n==null||n===""?"—":Math.round(Number(n)||0).toLocaleString();
+const fmtMoney=(n)=>n==null||n===""?"—":Math.round(Number(n)||0).toLocaleString("en-US");   // v347: as curFmt(), whatever the phone's language
 const fmtHM=(hrs)=>{
   if(!hrs||isNaN(hrs))return "0:00";
   const h=Math.floor(hrs),m=Math.round((hrs-h)*60);
@@ -1681,6 +1820,14 @@ function _digitsAscii(s){
     el.value = _digitsAscii(v);
     if(pos != null){ const p = _digitsAscii(v.slice(0, pos)).length; try{ el.setSelectionRange(p, p); }catch(_){} }
   }, true);
+  // v347: a type="number" box throws these digits away before it says so: it
+  // stayed empty under the finger. They are put in as 0-9 instead.
+  document.addEventListener("beforeinput", e => {
+    const el = e.target;
+    if(!el || el.tagName !== "INPUT" || el.type !== "number" || !e.data || !RX.test(e.data) || !e.cancelable) return;
+    e.preventDefault();
+    try{ document.execCommand("insertText", false, _digitsAscii(e.data)); }catch(_){}
+  }, true);
 })();
 function projectList(r){
   if(!r) return [];
@@ -1804,6 +1951,22 @@ function projectPart(r, name){
   const k = projectRatio(r, want);
   const p = Object.assign({}, r, {project:want, projects:[want], projectAlloc:{},
     projectCode:recCodeOf(r, want), projectCodes:{}, _projPart:k});
+  ["duration","hours","days","perDiem"].forEach(f => { if(Number(r[f]) > 0) p[f] = +(Number(r[f]) * k).toFixed(4); });
+  return p;
+}
+// v347: the same for a department. A trip shared between projects of two
+// departments is stored as "Security, Enterprise"; the filter asked for exactly
+// "Security", so its days and per diem were in no department at all. Gives the
+// record itself when it is wholly that department's, its part, or null.
+function deptPart(r, dept){
+  if(!r || !dept || !("dept" in r) || r.dept === dept) return r;
+  if(!(", " + r.dept + ", ").includes(", " + dept + ", ")) return null;
+  const all = projectList(r), mine = all.filter(p => projDept(p) === dept);
+  if(!mine.length) return r._projPart ? null : r;            // already cut down to a project of another department
+  if(mine.length === all.length) return r;
+  if(mine.length === 1) return Object.assign({}, projectPart(r, mine[0]), {dept});
+  const k = mine.reduce((a, p) => a + projectRatio(r, p), 0), al = r.projectAlloc || {}, p = Object.assign({}, r, {dept, projects:mine, project:mine.join(", "), projectAlloc:{}, _projPart:k});
+  mine.forEach(n => { if(al[n] != null) p.projectAlloc[n] = al[n]; });
   ["duration","hours","days","perDiem"].forEach(f => { if(Number(r[f]) > 0) p[f] = +(Number(r[f]) * k).toFixed(4); });
   return p;
 }
@@ -2049,7 +2212,7 @@ function openStatusFor(finalStatus){
 Object.assign(window,{dailyPieces, openStatusFor});
 
 Object.assign(window,{allocNum, projectList, hasProject, projectRatio, projectShare, setProjects, projectAllocError,
-  projDeptsText, projectTimeSlices, _min2hm, projectPart, projectNamesIn});
+  projDeptsText, projectTimeSlices, _min2hm, projectPart, projectNamesIn, deptPart});
 
 const dayName=(d)=>d?["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][_dayOf(d).getDay()]:"";
 
@@ -2342,7 +2505,7 @@ function fmtLastSeen(iso){
   }catch(e){ return ""; }
 }
 const projDept=(p)=>{const tp=(p||"").trim();return state.projects.find(x=>(x.name||"").trim()===tp)?.dept||"";};
-const deptBadge=(d)=>{if(!d)return "";const c=d==="Enterprise"?"ent":d==="Security"?"sec":"eja";return `<span class="badge badge-${c}">${d}</span>`;};
+const deptBadge=(d)=>{if(!d)return "";const c=d==="Enterprise"?"ent":d==="Security"?"sec":"eja";return `<span class="badge badge-${c}">${escapeHtml(d)}</span>`;};   // v347: a department's name is text, not HTML
 // ═══ TEACHING EMPTY STATES (v196) ═══════════════════════════════════════
 // An empty screen is the first thing a new user sees, and "No devices yet."
 // tells them nothing they had not already worked out. With 37 screens and no
@@ -2953,7 +3116,7 @@ function listCapped(key, rows, step){
 function listMoreBtn(key, total, step){
   const s = step || 50, shown = Math.min(total, Math.max(s, window._listCap[key] || 0));
   if(total <= shown) return "";
-  return `<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:#E3F2FD;border:1px solid #90CAF9;color:#1565C0;font-weight:700" onclick="listMore(${jsArg(key)},${s})">\u25BC Show ${Math.min(s, total - shown)} more <span style="font-weight:500;opacity:.75">(${shown} of ${total})</span></button></div>`;
+  return `<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9);color:var(--s1565C0,#1565C0);font-weight:700" onclick="listMore(${jsArg(key)},${s})">\u25BC Show ${Math.min(s, total - shown)} more <span style="font-weight:500;opacity:.75">(${shown} of ${total})</span></button></div>`;
 }
 window.listMore = function(key, step){
   const s = step || 50;
@@ -3048,7 +3211,8 @@ function resolveEmailRecipients(){
   if(s.includeEmployees){
     (state.users||[]).forEach(u => {
       const role = (u.role||"").toLowerCase();
-      if(role==="employee" || role==="hr" || role==="support" || role==="it") add(u.name, u.email);
+      if(!empOnRoll(u.employeeName||u.name)) return;        // v347: nor is the company's work mailed to someone who has left
+      if(role==="employee" || role==="hr" || role==="manager" || role==="support" || role==="it") add(u.name, u.email);   // v347: a manager has the HR role and got no e-mail
     });
   }
   // 3. All client users (if enabled)
@@ -3132,7 +3296,8 @@ function visibleRows(rows){
     const myProjects = getMyClientProjects();
     return rows.filter(r=>myProjects.includes(r.project));
   }
-  return rows.filter(r=>r.employee===state.profile?.employeeName);
+  const me = String((state.profile && state.profile.employeeName) || "").trim();   // v347: a space after the name in Users hid every entry of that person from them
+  return rows.filter(r=>String(r.employee||"").trim()===me);
 }
 
 // Get list of employees (from users + defaults)
@@ -3398,7 +3563,7 @@ function applyReportFilters(rows, dateField="date", allDates){
   }
   const tdf = state.globalTaskDeptFilter || "";
   if(tdf){                                             // 7. task's department (the record's own dept field)
-    out = out.filter(r => !("dept" in r) || r.dept === tdf);
+    out = out.map(r => deptPart(r, tdf)).filter(Boolean);   // v347: its share of a trip shared between departments
   }
   // 8-11. Technical classification filters (Resolution fields live only on daily records).
   //       Skip records that don't carry the field so non-daily rows don't vanish.
@@ -3477,57 +3642,57 @@ function renderEmployeeFilterUI(label){
   const allSubcats = categoryF
     ? (catsObj[categoryF] || []).slice().sort()
     : [...new Set(Object.values(catsObj).flat())].sort();
-  return `<div style="background:linear-gradient(135deg,#F0F4FA 0%,#E8F0F9 100%);border:1.5px solid #2E5FA3;border-radius:12px;padding:12px 14px;margin-bottom:14px">
+  return `<div style="background:linear-gradient(135deg,var(--tF0F4FA,#F0F4FA) 0%,var(--tE8F0F9,#E8F0F9) 100%);border:1.5px solid var(--t2E5FA3,#2E5FA3);border-radius:12px;padding:12px 14px;margin-bottom:14px">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:${sel.length>0?'8px':'0'};flex-wrap:wrap">
       <div style="display:flex;align-items:center;gap:8px">
         <span style="font-size:18px">🔎</span>
         <div>
-          <div style="font-size:13px;font-weight:700;color:#1B3A6B">${escapeHtml(label||"Filter Report")}</div>
-          <div style="font-size:11px;color:#2E5FA3">${allSelected ? `All ${emps.length} employees` : `${sel.length} of ${emps.length} selected`}${branchF?` · 🏙️ ${escapeHtml(branchF)}`:''}${empDeptF?` · 👥 ${escapeHtml(empDeptF)}`:''}${taskDeptF?` · 🗂️ ${escapeHtml(taskDeptF)} tasks`:''}${projF?` · 📁 ${escapeHtml(projF)}`:''}${locF?` · 📍 ${escapeHtml(locF)}`:''}${workTypeF?` · 🔧 ${escapeHtml(workTypeF)}`:''}${statusF?` · 📊 ${escapeHtml(statusF)}`:''}${categoryF?` · 📁 ${escapeHtml(categoryF)}`:''}${subcatF?` · ↳ ${escapeHtml(subcatF)}`:''}</div>
+          <div style="font-size:13px;font-weight:700;color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(label||"Filter Report")}</div>
+          <div style="font-size:11px;color:var(--t2E5FA3,#2E5FA3)">${allSelected ? `All ${emps.length} employees` : `${sel.length} of ${emps.length} selected`}${branchF?` · 🏙️ ${escapeHtml(branchF)}`:''}${empDeptF?` · 👥 ${escapeHtml(empDeptF)}`:''}${taskDeptF?` · 🗂️ ${escapeHtml(taskDeptF)} tasks`:''}${projF?` · 📁 ${escapeHtml(projF)}`:''}${locF?` · 📍 ${escapeHtml(locF)}`:''}${workTypeF?` · 🔧 ${escapeHtml(workTypeF)}`:''}${statusF?` · 📊 ${escapeHtml(statusF)}`:''}${categoryF?` · 📁 ${escapeHtml(categoryF)}`:''}${subcatF?` · ↳ ${escapeHtml(subcatF)}`:''}</div>
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="btn btn-sm" style="background:var(--card);border:1.5px solid var(--line);color:#2E5FA3;font-weight:700" onclick="openEmployeeFilterModal()">
+        <button class="btn btn-sm" style="background:var(--card);border:1.5px solid var(--line);color:var(--t2E5FA3,#2E5FA3);font-weight:700" onclick="openEmployeeFilterModal()">
           👥 ${allSelected ? 'Employees' : 'Edit'}
         </button>
         ${(!allSelected||projF||locF||branchF||empDeptF||taskDeptF||workTypeF||statusF||categoryF||subcatF) ? `<button class="btn btn-sm" style="background:var(--card);border:1.5px solid var(--line);color:#C53030;font-weight:700" onclick="clearAllReportFilters()">✕ Clear All</button>` : ''}
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button onclick="editPeriod(event)" style="flex:1;min-width:140px;padding:7px 10px;border:1px solid #C9A84C;border-radius:8px;font-size:12px;background:${(getPeriodFrom()||getPeriodTo())?'#FFF8E8':'white'};color:#1B3A6B;font-weight:600;cursor:pointer;text-align:left;display:flex;align-items:center;gap:6px;font-family:inherit">📅 ${escapeHtml(getPeriod())}${(getPeriodFrom()||getPeriodTo())?' ✕':''}</button>
-      ${allBranches.length>0?`<select onchange="window.setGlobalBranchFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B;font-weight:600">
+      <button onclick="editPeriod(event)" style="flex:1;min-width:140px;padding:7px 10px;border:1px solid var(--acc,#C9A84C);border-radius:8px;font-size:12px;background:${(getPeriodFrom()||getPeriodTo())?'#FFF8E8':'white'};color:var(--t1B3A6B,#1B3A6B);font-weight:600;cursor:pointer;text-align:left;display:flex;align-items:center;gap:6px;font-family:inherit">📅 ${escapeHtml(getPeriod())}${(getPeriodFrom()||getPeriodTo())?' ✕':''}</button>
+      ${allBranches.length>0?`<select onchange="window.setGlobalBranchFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font-weight:600">
         <option value="">🏙️ All Branches</option>
         ${allBranches.map(b=>`<option value="${escapeHtml(b)}" ${b===branchF?"selected":""}>${escapeHtml(b)}</option>`).join("")}
       </select>`:''}
-      ${allEmpDepts.length>0?`<select onchange="window.setGlobalEmpDeptFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B;font-weight:600">
+      ${allEmpDepts.length>0?`<select onchange="window.setGlobalEmpDeptFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font-weight:600">
         <option value="">👥 All Staff Depts</option>
         ${allEmpDepts.map(d=>`<option value="${escapeHtml(d)}" ${d===empDeptF?"selected":""}>${escapeHtml(d)} staff</option>`).join("")}
       </select>`:''}
-      ${allTaskDepts.length>0?`<select onchange="window.setGlobalTaskDeptFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B;font-weight:600">
+      ${allTaskDepts.length>0?`<select onchange="window.setGlobalTaskDeptFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font-weight:600">
         <option value="">🗂️ All Task Depts</option>
         ${allTaskDepts.map(d=>`<option value="${escapeHtml(d)}" ${d===taskDeptF?"selected":""}>${escapeHtml(d)} tasks</option>`).join("")}
       </select>`:''}
-      <select onchange="window.setGlobalProjectFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B">
+      <select onchange="window.setGlobalProjectFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B)">
         <option value="">📁 All Projects</option>
         ${allProjects.map(p=>`<option value="${escapeHtml(p)}" ${p===projF?"selected":""}>${escapeHtml(p)}</option>`).join("")}
       </select>
-      <select onchange="window.setGlobalLocationFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B">
+      <select onchange="window.setGlobalLocationFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B)">
         <option value="">📍 All Locations</option>
         ${allLocations.map(l=>`<option value="${escapeHtml(l)}" ${l===locF?"selected":""}>${escapeHtml(l)}</option>`).join("")}
       </select>
-      ${allWorkTypes.length>0?`<select onchange="window.setGlobalWorkTypeFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B;font-weight:600">
+      ${allWorkTypes.length>0?`<select onchange="window.setGlobalWorkTypeFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font-weight:600">
         <option value="">🔧 All Work Types</option>
         ${allWorkTypes.map(w=>`<option value="${escapeHtml(w)}" ${w===workTypeF?"selected":""}>${escapeHtml(w)}</option>`).join("")}
       </select>`:''}
-      ${allStatuses.length>0?`<select onchange="window.setGlobalTaskStatusFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B;font-weight:600">
+      ${allStatuses.length>0?`<select onchange="window.setGlobalTaskStatusFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font-weight:600">
         <option value="">📊 All Statuses</option>
         ${allStatuses.map(s2=>`<option value="${escapeHtml(s2)}" ${s2===statusF?"selected":""}>${escapeHtml(s2)}</option>`).join("")}
       </select>`:''}
-      ${allCategories.length>0?`<select onchange="window.setGlobalCategoryFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B;font-weight:600">
+      ${allCategories.length>0?`<select onchange="window.setGlobalCategoryFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font-weight:600">
         <option value="">📁 All Categories</option>
         ${allCategories.map(c=>`<option value="${escapeHtml(c)}" ${c===categoryF?"selected":""}>${escapeHtml(c)}</option>`).join("")}
       </select>`:''}
-      ${allSubcats.length>0?`<select onchange="window.setGlobalSubcategoryFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:#1B3A6B;font-weight:600">
+      ${allSubcats.length>0?`<select onchange="window.setGlobalSubcategoryFilter(this.value)" style="flex:1;min-width:140px;padding:7px 10px;border:1.5px solid var(--line);border-radius:8px;font-size:12px;background:var(--card);color:var(--t1B3A6B,#1B3A6B);font-weight:600">
         <option value="">↳ All Subcategories</option>
         ${allSubcats.map(sc=>`<option value="${escapeHtml(sc)}" ${sc===subcatF?"selected":""}>${escapeHtml(sc)}</option>`).join("")}
       </select>`:''}
@@ -3536,7 +3701,7 @@ function renderEmployeeFilterUI(label){
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">
         ${sel.map(e => {
           const isExt = isExternalEmployee(e);
-          const bg = isExt ? '#FFB74D' : '#2E5FA3';
+          const bg = isExt ? '#FFB74D' : 'var(--t2E5FA3,#2E5FA3)';
           const fg = isExt ? '#7F4A00' : 'white';
           return `<span style="background:${bg};color:${fg};padding:3px 10px;border-radius:16px;font-size:11px;font-weight:700;display:inline-flex;align-items:center;gap:4px">
             ${escapeHtml(e)}${isExt ? '<span style="font-size:9px;background:rgba(0,0,0,0.15);padding:1px 4px;border-radius:4px">EXT</span>' : ''}
@@ -3580,6 +3745,13 @@ window.clearAllReportFilters = function(){
   toast("All report filters cleared");
 };
 
+// v347: closing the window without Apply gives the filter back as it was. The
+// ticks stayed in force unseen, and the figures changed at the next repaint.
+let _empFilterWas = [];
+function closeEmployeeFilterModal(){
+  state.globalEmployeeFilter = _empFilterWas.slice();
+  const o = document.getElementById('empFilterOverlay'); if(o) o.remove();
+}
 // Open a modal to select/deselect employees
 function openEmployeeFilterModal(){
   const emps = allEmployees();
@@ -3588,6 +3760,7 @@ function openEmployeeFilterModal(){
     return;
   }
   const sel = state.globalEmployeeFilter || [];
+  _empFilterWas = sel.slice();
   // Sort: internal first, external last
   const sorted = emps.slice().sort((a, b) => {
     const ae = isExternalEmployee(a), be = isExternalEmployee(b);
@@ -3596,20 +3769,20 @@ function openEmployeeFilterModal(){
   });
   const overlay = document.createElement('div');
   overlay.id = "empFilterOverlay";
-  overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,35,71,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
-  overlay.onclick = (e) => { if(e.target === overlay) overlay.remove(); };
+  overlay.style.cssText = "position:fixed;inset:0;background:rgba(var(--r0F2347,15,35,71),0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
+  overlay.onclick = (e) => { if(e.target === overlay) closeEmployeeFilterModal(); };
   overlay.innerHTML = `
     <div style="background:var(--card);border-radius:16px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,0.4)">
-      <div style="background:linear-gradient(135deg,#1B3A6B 0%,#2E5FA3 100%);color:white;padding:16px 20px;border-radius:16px 14px 0 0;display:flex;justify-content:space-between;align-items:center">
+      <div style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);color:white;padding:16px 20px;border-radius:16px 14px 0 0;display:flex;justify-content:space-between;align-items:center">
         <div>
-          <div style="font-size:11px;letter-spacing:2px;color:#C9A84C;font-weight:700">FILTER</div>
+          <div style="font-size:11px;letter-spacing:2px;color:var(--acc,#C9A84C);font-weight:700">FILTER</div>
           <div style="font-size:16px;font-weight:700;margin-top:2px">Select Employees</div>
         </div>
-        <button onclick="document.getElementById('empFilterOverlay').remove()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button>
+        <button onclick="closeEmployeeFilterModal()" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:18px;font-weight:700">×</button>
       </div>
-      <div style="padding:14px 20px;background:#F7FAFC;border-bottom:1px solid #E0E6ED;display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-sm" style="background:#2E5FA3;color:white;border:none;font-weight:700" onclick="filterSelectAll()">✓ Select All (${emps.length})</button>
-        <button class="btn btn-sm" style="background:var(--card);border:1px solid #2E5FA3;color:#2E5FA3;font-weight:700" onclick="filterSelectInternal()">👤 Internal Only</button>
+      <div style="padding:14px 20px;background:var(--tF7FAFC,#F7FAFC);border-bottom:1px solid var(--tE0E6ED,#E0E6ED);display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-sm" style="background:var(--t2E5FA3,#2E5FA3);color:white;border:none;font-weight:700" onclick="filterSelectAll()">✓ Select All (${emps.length})</button>
+        <button class="btn btn-sm" style="background:var(--card);border:1px solid var(--t2E5FA3,#2E5FA3);color:var(--t2E5FA3,#2E5FA3);font-weight:700" onclick="filterSelectInternal()">👤 Internal Only</button>
         <button class="btn btn-sm" style="background:var(--card);border:1px solid #FF9800;color:#7F4A00;font-weight:700" onclick="filterSelectExternal()">[EXT] External Only</button>
         <button class="btn btn-sm" style="background:var(--card);border:1px solid #C53030;color:#C53030;font-weight:700" onclick="filterClearAll()">✕ Clear</button>
       </div>
@@ -3617,16 +3790,16 @@ function openEmployeeFilterModal(){
         ${sorted.map(e => {
           const isExt = isExternalEmployee(e);
           const checked = sel.length === 0 ? false : sel.includes(e);
-          return `<label style="display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid ${checked?'#2E5FA3':'#E0E6ED'};border-radius:8px;background:${checked?'#F0F4FA':'white'};cursor:pointer;margin-bottom:6px;transition:all 0.15s" onclick="event.stopPropagation()">
-            <input type="checkbox" ${checked?'checked':''} onchange="toggleEmployeeFilter(${jsArg(e)},true)" style="width:18px;height:18px;cursor:pointer;accent-color:#2E5FA3">
-            <span style="flex:1;font-size:13px;font-weight:600;color:#1A202C">${escapeHtml(e)}</span>
+          return `<label style="display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid ${checked?'var(--t2E5FA3,#2E5FA3)':'var(--tE0E6ED,#E0E6ED)'};border-radius:8px;background:${checked?'var(--tF0F4FA,#F0F4FA)':'white'};cursor:pointer;margin-bottom:6px;transition:all 0.15s" onclick="event.stopPropagation()">
+            <input type="checkbox" ${checked?'checked':''} onchange="toggleEmployeeFilter(${jsArg(e)},true)" style="width:18px;height:18px;cursor:pointer;accent-color:var(--t2E5FA3,#2E5FA3)">
+            <span style="flex:1;font-size:13px;font-weight:600;color:var(--t1A202C,#1A202C)">${escapeHtml(e)}</span>
             ${isExt ? '<span style="background:linear-gradient(135deg,#FF9800 0%,#FFB74D 100%);color:#fff;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:700;letter-spacing:0.5px">EXT</span>' : '<span style="background:#E8F5E9;color:#2F855A;padding:2px 8px;border-radius:8px;font-size:10px;font-weight:700;letter-spacing:0.5px">INTERNAL</span>'}
           </label>`;
         }).join("")}
       </div>
-      <div style="padding:14px 20px;border-top:1px solid #E0E6ED;display:flex;justify-content:space-between;align-items:center;background:#F7FAFC;border-radius:0 0 14px 14px">
-        <div id="empFilterCount" style="font-size:12px;color:#4A5568;font-weight:600">${sel.length === 0 ? 'All employees (no filter)' : sel.length + ' employee(s) selected'}</div>
-        <button class="btn btn-primary" style="background:#1B3A6B;color:white;font-weight:700" onclick="applyEmployeeFilterModal()">✓ Apply Filter</button>
+      <div style="padding:14px 20px;border-top:1px solid var(--tE0E6ED,#E0E6ED);display:flex;justify-content:space-between;align-items:center;background:var(--tF7FAFC,#F7FAFC);border-radius:0 0 14px 14px">
+        <div id="empFilterCount" style="font-size:12px;color:var(--t4A5568,#4A5568);font-weight:600">${sel.length === 0 ? 'All employees (no filter)' : sel.length + ' employee(s) selected'}</div>
+        <button class="btn btn-primary" style="background:var(--t1B3A6B,#1B3A6B);color:white;font-weight:700" onclick="applyEmployeeFilterModal()">✓ Apply Filter</button>
       </div>
     </div>
   `;
@@ -3699,7 +3872,7 @@ function clearEmployeeFilter(){
 }
 
 Object.assign(window, {
-  openEmployeeFilterModal, toggleEmployeeFilter, filterSelectAll, filterSelectInternal,
+  openEmployeeFilterModal, closeEmployeeFilterModal, toggleEmployeeFilter, filterSelectAll, filterSelectInternal,
   filterSelectExternal, filterClearAll, applyEmployeeFilterModal, clearEmployeeFilter
 });
 
@@ -3801,71 +3974,71 @@ function renderShareView(d){
   const fmtD=(x)=>x?_dayOf(x).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"—";
   const stC={};["Open","#C62828","In Progress","#E65100","new","#C62828","done","#2E7D32","Resolved","#2E7D32","Closed","#5B6C86"].forEach((v,i,a)=>{if(i%2===0)stC[v]=a[i+1];});
   renderRoot(`
-  <div style="min-height:100vh;background:linear-gradient(160deg,#0E1E3C 0%,#1B3A6B 100%);padding:0 0 40px">
+  <div style="min-height:100vh;background:linear-gradient(160deg,var(--t0E1E3C,#0E1E3C) 0%,var(--t1B3A6B,#1B3A6B) 100%);padding:0 0 40px">
     <div style="background:rgba(255,255,255,.06);backdrop-filter:blur(8px);border-bottom:1px solid rgba(201,168,76,.35);padding:14px 16px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5">
-      <div style="width:40px;height:40px;border-radius:12px;background:#03308B;display:flex;align-items:center;justify-content:center;color:#C9A84C;font-weight:700;font-size:13px;border:1.5px solid #C9A84C">EJAF</div>
+      <div style="width:40px;height:40px;border-radius:12px;background:var(--t03308B,#03308B);display:flex;align-items:center;justify-content:center;color:var(--acc,#C9A84C);font-weight:700;font-size:13px;border:1.5px solid var(--acc,#C9A84C)">EJAF</div>
       <div style="flex:1">
         <div style="color:#fff;font-family:'DM Serif Display',serif;font-size:16px">${escapeHtml(d.clientName||"Client")} — Live Project View</div>
-        <div style="color:#9FB6D2;font-size:10px">EJAF Technology · Girêk Operations</div>
+        <div style="color:var(--t9FB6D2,#9FB6D2);font-size:10px">EJAF Technology · Girêk Operations</div>
       </div>
       <div style="text-align:right">
         <span style="display:inline-flex;align-items:center;gap:6px;background:rgba(46,125,50,.25);color:#A5D6A7;font-size:10px;font-weight:700;padding:3px 10px;border-radius:12px;border:1px solid rgba(165,214,167,.4)"><span style="width:7px;height:7px;border-radius:50%;background:#66BB6A;display:inline-block;animation:cfade 1.2s ease-in-out infinite alternate"></span>LIVE</span>
-        <div style="color:#9FB6D2;font-size:9px;margin-top:3px">Updated ${escapeHtml(d.updatedLabel||"")}</div>
+        <div style="color:var(--t9FB6D2,#9FB6D2);font-size:9px;margin-top:3px">Updated ${escapeHtml(d.updatedLabel||"")}</div>
       </div>
     </div>
     <div style="max-width:680px;margin:0 auto;padding:16px">
       ${P.length===0?`<div style="background:var(--card);border-radius:16px;padding:30px;text-align:center;color:#888">No projects shared yet.</div>`:P.map(p=>`
       <div style="background:var(--card);border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.25);margin-bottom:16px;overflow:hidden">
-        <div style="background:linear-gradient(135deg,#1B3A6B,#2E5FA3);padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px">
           <div style="color:#fff;font-family:'DM Serif Display',serif;font-size:18px">${escapeHtml(p.name)}</div>
           ${p.status?`<span style="background:rgba(201,168,76,.25);color:#F0D68A;font-size:10px;font-weight:700;padding:3px 10px;border-radius:12px">${escapeHtml(p.status)}</span>`:""}
         </div>
         <div style="padding:14px 16px">
           ${p.estHours?`
           <div style="display:flex;justify-content:space-between;font-size:11px;color:#666;font-weight:700;margin-bottom:5px"><span>PROGRESS — WORKED HOURS</span><span>${p.hours} / ${p.estHours} h (${p.pct}%)</span></div>
-          <div style="height:9px;background:#E8EDF5;border-radius:8px;overflow:hidden;margin-bottom:14px"><div style="height:100%;width:${Math.min(100,p.pct)}%;background:linear-gradient(90deg,#C9A84C,#E9CC7A);border-radius:8px"></div></div>`
+          <div style="height:9px;background:var(--tE8EDF5,#E8EDF5);border-radius:8px;overflow:hidden;margin-bottom:14px"><div style="height:100%;width:${Math.min(100,p.pct)}%;background:linear-gradient(90deg,var(--acc,#C9A84C),var(--acc-hi,#E9CC7A));border-radius:8px"></div></div>`
           :`<div style="font-size:12px;color:#555;margin-bottom:12px">⏱ <strong>${p.hours}</strong> work hours logged · <strong>${p.sessions}</strong> field sessions</div>`}
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-            <div style="flex:1;min-width:90px;background:#F5F8FC;border-radius:8px;padding:9px;text-align:center"><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#1B3A6B">${p.devices}</div><div style="font-size:9px;color:#888;font-weight:700;text-transform:uppercase">Devices</div></div>
-            <div style="flex:1;min-width:90px;background:#F5F8FC;border-radius:8px;padding:9px;text-align:center"><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E7D32">${p.pmDone}</div><div style="font-size:9px;color:#888;font-weight:700;text-transform:uppercase">PM rounds done</div></div>
-            <div style="flex:1;min-width:90px;background:#F5F8FC;border-radius:8px;padding:9px;text-align:center"><div style="font-family:'DM Serif Display',serif;font-size:18px;color:${p.openReq?'#E65100':'#5B6C86'}">${p.openReq}</div><div style="font-size:9px;color:#888;font-weight:700;text-transform:uppercase">Open requests</div></div>
+            <div style="flex:1;min-width:90px;background:var(--tF5F8FC,#F5F8FC);border-radius:8px;padding:9px;text-align:center"><div style="font-family:'DM Serif Display',serif;font-size:18px;color:var(--t1B3A6B,#1B3A6B)">${p.devices}</div><div style="font-size:9px;color:#888;font-weight:700;text-transform:uppercase">Devices</div></div>
+            <div style="flex:1;min-width:90px;background:var(--tF5F8FC,#F5F8FC);border-radius:8px;padding:9px;text-align:center"><div style="font-family:'DM Serif Display',serif;font-size:18px;color:#2E7D32">${p.pmDone}</div><div style="font-size:9px;color:#888;font-weight:700;text-transform:uppercase">PM rounds done</div></div>
+            <div style="flex:1;min-width:90px;background:var(--tF5F8FC,#F5F8FC);border-radius:8px;padding:9px;text-align:center"><div style="font-family:'DM Serif Display',serif;font-size:18px;color:${p.openReq?'#E65100':'var(--t5B6C86,#5B6C86)'}">${p.openReq}</div><div style="font-size:9px;color:#888;font-weight:700;text-transform:uppercase">Open requests</div></div>
           </div>
           ${(p.locations||[]).length?(()=>{const mx=Math.max(...p.locations.map(l=>l.hours),0.1);return `
           <div style="font-size:10px;color:#888;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:2px 0 7px">Work hours by location</div>
           ${p.locations.map(l=>`<div style="display:flex;align-items:center;gap:9px;margin-bottom:6px">
             <div style="width:112px;font-size:11px;color:#333;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">📍 ${escapeHtml(l.name)}</div>
-            <div style="flex:1;height:8px;background:#E8EDF5;border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.max(4,Math.round(l.hours/mx*100))}%;background:linear-gradient(90deg,#2E5FA3,#5E9BFF);border-radius:4px"></div></div>
-            <div style="width:58px;text-align:right;font-size:11px;color:#1B3A6B;font-weight:700">${l.hours} h</div>
+            <div style="flex:1;height:8px;background:var(--tE8EDF5,#E8EDF5);border-radius:4px;overflow:hidden"><div style="height:100%;width:${Math.max(4,Math.round(l.hours/mx*100))}%;background:linear-gradient(90deg,var(--t2E5FA3,#2E5FA3),var(--t5E9BFF,#5E9BFF));border-radius:4px"></div></div>
+            <div style="width:58px;text-align:right;font-size:11px;color:var(--t1B3A6B,#1B3A6B);font-weight:700">${l.hours} h</div>
           </div>`).join("")}
           <div style="margin-bottom:12px"></div>`;})():""}
           ${(p.sites||[]).length?`
           <div style="font-size:10px;color:#888;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">Field sites</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
-            ${p.sites.map(s=>`<span style="background:#F0F4FF;color:#03308B;border:1px solid #D6E0F5;font-size:10px;font-weight:700;padding:4px 10px;border-radius:12px">${escapeHtml([s.area,s.site].filter(Boolean).join(" › "))} · ${s.devices} dev</span>`).join("")}
+            ${p.sites.map(s=>`<span style="background:var(--tF0F4FF,#F0F4FF);color:var(--t03308B,#03308B);border:1px solid var(--tD6E0F5,#D6E0F5);font-size:10px;font-weight:700;padding:4px 10px;border-radius:12px">${escapeHtml([s.area,s.site].filter(Boolean).join(" › "))} · ${s.devices} dev</span>`).join("")}
           </div>`:""}
           ${(p.workItems||[]).length?`
           <div style="font-size:10px;color:#888;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">Work items${p.openJobs?` — ${p.openJobs} open`:""}</div>
-          ${p.workItems.map(w=>`<div style="border:1px solid #EDF1F7;border-radius:8px;padding:9px 11px;margin-bottom:7px">
+          ${p.workItems.map(w=>`<div style="border:1px solid var(--tEDF1F7,#EDF1F7);border-radius:8px;padding:9px 11px;margin-bottom:7px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span style="font-size:12px;font-weight:700;color:#1B3A6B">${escapeHtml(w.title)}${w.scope?` <span style="font-weight:500;color:#8A9AB0">· ${escapeHtml(w.scope)}</span>`:""}</span>
+              <span style="font-size:12px;font-weight:700;color:var(--t1B3A6B,#1B3A6B)">${escapeHtml(w.title)}${w.scope?` <span style="font-weight:500;color:var(--t8A9AB0,#8A9AB0)">· ${escapeHtml(w.scope)}</span>`:""}</span>
               <span style="font-size:9px;background:${w.closed?'#E8F5E9':'#FFF3E0'};color:${w.closed?'#2E7D32':'#E65100'};padding:2px 9px;border-radius:8px;font-weight:700">${escapeHtml(w.status)}</span>
             </div>
             ${(w.journey||[]).length>1?`<div style="margin-top:6px;display:flex;align-items:center;flex-wrap:wrap">
-              ${w.journey.map((j,i)=>`${i?`<span style="color:#C4D0E0;margin:0 4px;font-size:10px">→</span>`:""}<span style="font-size:10px;color:#5A6B80;background:#F5F8FC;padding:2px 7px;border-radius:8px">${escapeHtml(j.s)} <span style="color:#9AAABF">${fmtD(j.d)}</span></span>`).join("")}
+              ${w.journey.map((j,i)=>`${i?`<span style="color:var(--tC4D0E0,#C4D0E0);margin:0 4px;font-size:10px">→</span>`:""}<span style="font-size:10px;color:var(--t5A6B80,#5A6B80);background:var(--tF5F8FC,#F5F8FC);padding:2px 7px;border-radius:8px">${escapeHtml(j.s)} <span style="color:var(--t9AAABF,#9AAABF)">${fmtD(j.d)}</span></span>`).join("")}
             </div>`:""}
-            <div style="margin-top:5px;font-size:10px;color:#9AAABF">${w.visits} visit${w.visits>1?"s":""} · ${fmtD(w.first)}${w.visits>1?` → ${fmtD(w.last)}`:""}</div>
+            <div style="margin-top:5px;font-size:10px;color:var(--t9AAABF,#9AAABF)">${w.visits} visit${w.visits>1?"s":""} · ${fmtD(w.first)}${w.visits>1?` → ${fmtD(w.last)}`:""}</div>
           </div>`).join("")}
           <div style="margin-bottom:10px"></div>`:""}
           ${(p.recent||[]).length?`
           <div style="font-size:10px;color:#888;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px">Latest activity</div>
-          ${p.recent.map(r=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid #F0F2F7">
+          ${p.recent.map(r=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--tF0F2F7,#F0F2F7)">
             <div style="font-size:10px;color:#999;white-space:nowrap;padding-top:2px">${fmtD(r.date)}</div>
             <div style="flex:1;font-size:12px;color:#333">${escapeHtml(r.text)}</div>
             ${r.status?`<span style="font-size:9px;font-weight:700;color:${stC[r.status]||'#888'};background:${(stC[r.status]||'#888')}18;padding:2px 8px;border-radius:8px;white-space:nowrap">${escapeHtml(r.status)}</span>`:""}
           </div>`).join("")}`:""}
         </div>
       </div>`).join("")}
-      <div style="text-align:center;color:#9FB6D2;font-size:10px;margin-top:20px;line-height:1.7">Read-only live view · Powered by <strong style="color:#C9A84C">EJAF Technology — Girêk</strong><br><span style="font-style:italic">Powered by Siwar</span></div>
+      <div style="text-align:center;color:var(--t9FB6D2,#9FB6D2);font-size:10px;margin-top:20px;line-height:1.7">Read-only live view · Powered by <strong style="color:var(--acc,#C9A84C)">EJAF Technology — Girêk</strong><br><span style="font-style:italic">Powered by Siwar</span></div>
     </div>
   </div>`);
 }
@@ -4100,7 +4273,7 @@ function renderNoProfile(){
     <h2>Account Not Configured</h2>
     <div class="sub">Your account exists but no profile found.</div>
     <div style="background:#FFF8E1;border:1px solid #FFE082;border-radius:8px;padding:12px;margin-top:14px;font-size:11px;text-align:left;font-family:monospace;color:#5D4037;word-break:break-all">
-      <div style="font-weight:700;color:#1B3A6B;margin-bottom:6px">🔍 Diagnostic Info:</div>
+      <div style="font-weight:700;color:var(--t1B3A6B,#1B3A6B);margin-bottom:6px">🔍 Diagnostic Info:</div>
       <div><strong>Email:</strong> ${email}</div>
       <div style="margin-top:6px"><strong>Your User UID:</strong></div>
       <div style="background:var(--card);padding:6px;border-radius:4px;margin-top:4px;user-select:all">${uid}</div>
@@ -4394,7 +4567,7 @@ const SYNC_COLLECTIONS = SYNC_SUBS.map(s=>s[0]).concat(["evaluations","evalSelf"
 const SYNC_CLIENT_SKIP = ["overtime","travel","leaves","expenseReports","advances","expenses","invoices",
   "quotes","variations","risks","parts","employeePermissions","nametagEmployees","vehicles","vehicleJobs"];
 function syncSkipFor(role){
-  const skip = role==="admin" ? [] : ["trash"];
+  const skip = role==="admin" ? [] : ["trash","publicShares"];     // v347: the live client pages too: only Clients (admin) uses them, and a client's phone held every other client's page
   return role==="client" ? skip.concat(SYNC_CLIENT_SKIP) : skip;
 }
 // ═══ v325 · Windowed sync of the big work logs ═══════════════════════════
@@ -4652,7 +4825,7 @@ async function subscribeData(){
       // animation gate only opens once the stream has actually gone quiet.
       window._bootSettled=false;
       clearTimeout(window._settleTimer);
-      window._settleTimer=setTimeout(()=>{ window._bootSettled=true; }, 1200);
+      window._settleTimer=setTimeout(()=>{ window._bootSettled=true; try{ if(state.profile && typeof updateNotifBell==="function") updateNotifBell(); }catch(e){} }, 1200);   // v347: the bell was counted before the records had come
     };
     const _onErr=(err)=>{
       console.error(`${col} sync error:`,err);
@@ -5073,7 +5246,7 @@ function renderLogin(){
           <input type="password" id="loginPass" required autocomplete="current-password">
           <button class="login-btn" type="submit" id="loginBtn">Sign In</button>
           <div style="text-align:center;margin-top:14px">
-            <a href="#" onclick="showForgotPassword(event)" style="color:#C9A84C;font-size:13px;text-decoration:none;font-weight:600">🔑 Forgot Password?</a>
+            <a href="#" onclick="showForgotPassword(event)" style="color:var(--acc,#C9A84C);font-size:13px;text-decoration:none;font-weight:600">🔑 Forgot Password?</a>
           </div>
           <div id="loginErr"></div>
         </form>
@@ -5131,7 +5304,7 @@ function renderApp(){
         <div class="logo-mark"><img src="data:image/png;base64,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" alt="EJAF" style="width:100%;height:100%;object-fit:cover;border-radius:8px"></div>
         <div class="app-title">
           <h1>Girêk</h1>
-          ${`<p><span id="periodLabelInline" onclick="editPeriod(event)" style="cursor:pointer;white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;font-size:10px;${(getPeriodFrom()||getPeriodTo())?'background:#C9A84C;color:#03308B;padding:2px 10px;border-radius:12px;font-weight:700':'text-decoration:underline dotted;opacity:0.9'}">${(getPeriodFrom()||getPeriodTo())?'📅 ':''}${escapeHtml(shortPeriod())}${(getPeriodFrom()||getPeriodTo())?' ✕':''}</span></p>`}
+          ${`<p><span id="periodLabelInline" onclick="editPeriod(event)" style="cursor:pointer;white-space:nowrap;display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;font-size:10px;${(getPeriodFrom()||getPeriodTo())?'background:var(--acc,#C9A84C);color:var(--acc-on,#03308B);padding:2px 10px;border-radius:12px;font-weight:700':'text-decoration:underline dotted;opacity:0.9'}">${(getPeriodFrom()||getPeriodTo())?'📅 ':''}${escapeHtml(shortPeriod())}${(getPeriodFrom()||getPeriodTo())?' ✕':''}</span></p>`}
         </div>
         ${isClient()?"":`<button class="gs-btn" onclick="gsToggle()" title="Search anything" aria-label="Search">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -5310,7 +5483,8 @@ function projClientOf(p){
 window.projClientOf = projClientOf;
 // v342: "new" is whatever the company's first request status is called; with an
 // own status list the red count and the bell never saw a new request.
-function reqIsNew(r){ const s=String((r&&r.status)||"new"); return s==="new" || (typeof reqInitialStatus==="function" && s===reqInitialStatus()); }
+// v347: "New" too, unless the company's own list has it further down.
+function reqIsNew(r){ const s=String((r&&r.status)||"new"), L=typeof getReqStatusList==="function"?getReqStatusList():[]; return (typeof reqInitialStatus==="function" && s===reqInitialStatus()) || (s.toLowerCase()==="new" && !L.some(o=>o.value===s)); }
 // Pending request count for notification badge
 function pendingRequestCount(){
   if(isClient()){
@@ -5532,12 +5706,15 @@ function setupSwipeNavigation(){
     // Ultra-light: just record the start point, so that normal vertical
     // scrolling stays perfectly smooth.
     if(content.querySelector(".sw-late")) _swAll();
+    // v347: a screen redrawn under the finger never heard it lift, and stayed pushed aside
+    if(_sw && _sw.on && e.touches.length === 1){ _swPeek(""); _swRest(content); }
     if(e.touches.length !== 1){ if(_sw && _sw.on) _swBack(content); _sw = null; return; }
-    const t = e.touches[0];
-    _sw = {el:e.target, x:t.clientX, x0:t.clientX, y:t.clientY, on:false, dx:0, P:[[t.clientX, e.timeStamp]]};
+    const t = e.touches[0], el = e.target;
+    _sw = {el, x:t.clientX, x0:t.clientX, y:t.clientY, on:false, dx:0, P:[[t.clientX, e.timeStamp]]};
+    el.addEventListener("touchmove", M, {passive:true}); el.addEventListener("touchend", U, {passive:true}); el.addEventListener("touchcancel", C, {passive:true});
   }, {passive:true});
 
-  content.addEventListener("touchmove", e => {
+  const move = e => {
     const g = _sw; if(!g) return;
     if(e.touches.length !== 1){ if(g.on) _swBack(content); _sw = null; return; }
     const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
@@ -5549,7 +5726,7 @@ function setupSwipeNavigation(){
       let busy = Date.now() - (window._sigLastDraw || 0) < 700 || document.body.classList.contains("kb-up") || (window.visualViewport && window.visualViewport.scale > 1.05) || _startsOnHorizontalScroller(g.el);
       try{ const s = window.getSelection(); if(s && !s.isCollapsed && String(s).trim()) busy = true; }catch(_){}
       if(busy){ _sw = null; return; }
-      g.on = true; g.x = t.clientX; g.dx = 0; g.W = window.innerWidth || 360; g.next = _swNext(1); g.prev = _swNext(-1); g.calm = _swCalm(); g.P = [[t.clientX, e.timeStamp]];
+      g.on = true; g.at = Date.now(); g.x = t.clientX; g.dx = 0; g.W = window.innerWidth || 360; g.next = _swNext(1); g.prev = _swNext(-1); g.calm = _swCalm(); g.P = [[t.clientX, e.timeStamp]];
       clearTimeout(content._swT); content.classList.add("sw-on"); document.documentElement.classList.add("sw-clip"); content.style.transition = "none"; content.style.opacity = "";
       return;
     }
@@ -5561,7 +5738,8 @@ function setupSwipeNavigation(){
       content.style.transform = `translate3d(${-dir * m}px,0,0)`;
       _swPeek(to, dir, a / Math.min(g.W * 0.24, 90));
     });
-  }, {passive:true});
+  };
+  content.addEventListener("touchmove", move, {passive:true});
 
   const end = (e, off) => {
     const g = _sw; _sw = null; if(!g || !g.on) return;
@@ -5574,6 +5752,15 @@ function setupSwipeNavigation(){
   };
   content.addEventListener("touchend", e => end(e, false), {passive:true});
   content.addEventListener("touchcancel", e => end(e, true), {passive:true});
+  // v347: when data arrives under the finger the screen is drawn again, and the
+  // element that was touched is no longer in it. The rest of the touch goes to that
+  // element alone, never to #content: the screen stayed pushed aside after the lift.
+  const far = (f, last) => e => {
+    const el = e.currentTarget;
+    if(last){ el.removeEventListener("touchmove", M); el.removeEventListener("touchend", U); el.removeEventListener("touchcancel", C); }
+    if(!content.contains(el)) f(e);
+  };
+  const M = far(move), U = far(e => end(e, false), true), C = far(e => end(e, true), true);
 }
 
 // ── Orientation support (v168) ──────────────────────────────────────────
@@ -5664,10 +5851,32 @@ window.statPaint = function(el, val){
   return true;
 };
 
+// v347: a box whose words are nowhere but on the screen until Add, Save or
+// leaving it (it has no oninput) was emptied, or its caret thrown into the middle
+// of the text, and an opened "+ Add…" closed, each time a record came in from
+// another phone and the screen was drawn again. Such a redraw now carries them
+// over; a button pressed since has read them.
+let _dataPaint = false;
+const _typedEls = new Set();
+(function(){
+  if(typeof document === "undefined" || !document.addEventListener) return;
+  const on = (t, f) => document.addEventListener(t, e => { if(e.target && e.target.getAttribute) f(e.target); }, true);
+  on("input", t => { if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== "file" && !t.getAttribute("oninput")) _typedEls.add(t); });
+  on("change", t => { if(t.getAttribute("onchange")) _typedEls.delete(t); });
+  on("click", t => { if(t.closest("button,[onclick]")){ _typedEls.clear(); _typedAt = 0; } });      // and what it saved shows at once
+  // words put back by the app raise no "change" of their own when the box is left
+  on("focusout", t => { if(t._carried && _typedEls.delete(t) && t.getAttribute("onchange")) t.dispatchEvent(new Event("change", {bubbles:true})); });
+})();
 function _uiSnapshot(){
   const c = document.getElementById("content");
   const se = document.scrollingElement || document.documentElement;
   const snap = { y: (se?se.scrollTop:0), idx:-1, sig:"", s:null, e:null };
+  if(c && _dataPaint){   // v347
+    const all = Array.from(c.querySelectorAll("input,textarea,select"));
+    snap.typed = Array.from(_typedEls).filter(t => c.contains(t)).map(t => ({id:t.id, i:all.indexOf(t), sig:t.getAttribute("onchange")||"", was:[t.defaultValue, t._sent], v:t.value, c:/^(checkbox|radio)$/.test(t.type) ? t.checked : null}));
+    snap.open = Array.from(c.querySelectorAll("details"), d => d.open);
+  }
+  _typedEls.clear();
   const a = document.activeElement;
   if(c && a && c.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){
     const list = c.querySelectorAll("input,textarea,select");
@@ -5711,6 +5920,16 @@ function _uiRestore(snap){
   if(!snap) return;
   const c = document.getElementById("content");
   const se = document.scrollingElement || document.documentElement;
+  if(c && snap.typed){   // v347
+    const all = c.querySelectorAll("input,textarea,select"), det = c.querySelectorAll("details");
+    snap.typed.forEach(t => {
+      const el = t.id ? document.getElementById(t.id) : (t.sig && all[t.i]);
+      if(!el || (el.getAttribute("onchange")||"") !== t.sig || (!t.id && !t.was.includes(el.defaultValue))) return;
+      if(t.c !== null){ if(t.id && !t.sig){ el.checked = t.c; _typedEls.add(el); } return; }
+      el.value = el._sent = t.v; el._carried = true; _typedEls.add(el);       // _sent: what leaving the screen has just saved, so the next redraw knows it
+    });
+    if(det.length === snap.open.length) snap.open.forEach((o, i) => { if(o) det[i].open = true; });
+  }
   if(snap.idx > -1 && c){
     const list = c.querySelectorAll("input,textarea,select");
     const el = list[snap.idx];
@@ -5887,12 +6106,33 @@ function scheduleRender(){
   // far more aggressively; once it settles we go back to frame-accurate paints.
   if(!window._bootSettled){
     clearTimeout(window._bootRenderTimer);
-    window._bootRenderTimer = setTimeout(()=>{ if(state.initialized) renderTab(); }, 260);
+    window._bootRenderTimer = setTimeout(_paintData, 260);
     return;
   }
   if(_renderQueued) return;
   _renderQueued=true;
-  requestAnimationFrame(()=>{ _renderQueued=false; if(state.initialized) renderTab(); });
+  requestAnimationFrame(()=>{ _renderQueued=false; _paintData(); });
+}
+// v347: news from the server waits a moment while the screen is in the middle of
+// something it cannot carry over: a signature between two strokes, a word being
+// typed (redrawn inside it, a phone's keyboard put its first letters twice), the
+// finger that is swiping to the next tab. The rest (words, ticks and open sections
+// that are stored nowhere yet) goes over to the new screen: see _uiSnapshot.
+let _heldPaint=null;
+let _typedAt=0, _wordOpen=false;                          // a phone's keyboard keeps the word open until the space
+["compositionstart","compositionend"].forEach((n, i)=>document.addEventListener(n, ()=>{ _wordOpen=!i; }, true));
+document.addEventListener("input", ()=>{ _typedAt=Date.now(); }, true);
+function _halfEntered(){
+  if(Date.now() - (window._sigLastDraw||0) < 4000) return true;
+  if(_sw && _sw.on && Date.now() - _sw.at < 3000) return true;                    // what the finger touches must stay
+  const c=$("content"), a=document.activeElement;
+  return !!(Date.now() - _typedAt < (_wordOpen ? 15000 : 1500) && c && a && a!==c && c.contains(a) && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)));
+}
+function _paintData(){
+  clearTimeout(_heldPaint);
+  if(!state.initialized) return;
+  if(_halfEntered()){ _heldPaint=setTimeout(_paintData, 700); return; }
+  _dataPaint=true; try{ renderTab(); }finally{ _dataPaint=false; }
 }
 window.render=renderTab;
 
@@ -5961,31 +6201,31 @@ function openPeriodDialog(){
   const existing = document.getElementById("periodDialog");
   if(existing) existing.remove();
   const html = `
-    <div id="periodDialog" style="position:fixed;inset:0;background:rgba(10,22,46,0.6);z-index:99999;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto" onclick="if(event.target===this)this.remove()">
+    <div id="periodDialog" style="position:fixed;inset:0;background:rgba(var(--r0A162E,10,22,46),0.6);z-index:99999;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto" onclick="if(event.target===this)this.remove()">
       <div style="background:var(--card);border-radius:16px;max-width:380px;width:100%;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,0.3);margin:auto 0">
-        <div style="background:linear-gradient(135deg,#03308B,#1a4db5);padding:18px 22px;color:white">
+        <div style="background:linear-gradient(135deg,var(--t03308B,#03308B),var(--t1A4DB5,#1a4db5));padding:18px 22px;color:white">
           <div style="font-size:16px;font-weight:700">📅 Reporting Period</div>
           <div style="font-size:11px;opacity:0.7;margin-top:2px">All tabs and reports will filter to this date range</div>
         </div>
         <div style="padding:20px 22px">
           <div style="margin-bottom:14px">
-            <label style="font-size:12px;font-weight:600;color:#475569;display:block;margin-bottom:5px">From Date</label>
-            <input type="date" id="pdFrom" value="${f}" style="width:100%;padding:11px;border:1px solid #CBD5E1;border-radius:8px;font-size:14px">
+            <label style="font-size:12px;font-weight:600;color:var(--t475569,#475569);display:block;margin-bottom:5px">From Date</label>
+            <input type="date" id="pdFrom" value="${f}" style="width:100%;padding:11px;border:1px solid var(--tCBD5E1,#CBD5E1);border-radius:8px;font-size:14px">
           </div>
           <div style="margin-bottom:18px">
-            <label style="font-size:12px;font-weight:600;color:#475569;display:block;margin-bottom:5px">To Date</label>
-            <input type="date" id="pdTo" value="${t}" style="width:100%;padding:11px;border:1px solid #CBD5E1;border-radius:8px;font-size:14px">
+            <label style="font-size:12px;font-weight:600;color:var(--t475569,#475569);display:block;margin-bottom:5px">To Date</label>
+            <input type="date" id="pdTo" value="${t}" style="width:100%;padding:11px;border:1px solid var(--tCBD5E1,#CBD5E1);border-radius:8px;font-size:14px">
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px">
-            <button onclick="window.applyPeriodPreset('thisMonth')" style="flex:1;min-width:90px;padding:7px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;color:#334155">This Month</button>
-            <button onclick="window.applyPeriodPreset('lastMonth')" style="flex:1;min-width:90px;padding:7px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;color:#334155">Last Month</button>
-            <button onclick="window.applyPeriodPreset('thisYear')" style="flex:1;min-width:90px;padding:7px;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;color:#334155">This Year</button>
+            <button onclick="window.applyPeriodPreset('thisMonth')" style="flex:1;min-width:90px;padding:7px;background:var(--tF1F5F9,#F1F5F9);border:1px solid var(--tE2E8F0,#E2E8F0);border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--t334155,#334155)">This Month</button>
+            <button onclick="window.applyPeriodPreset('lastMonth')" style="flex:1;min-width:90px;padding:7px;background:var(--tF1F5F9,#F1F5F9);border:1px solid var(--tE2E8F0,#E2E8F0);border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--t334155,#334155)">Last Month</button>
+            <button onclick="window.applyPeriodPreset('thisYear')" style="flex:1;min-width:90px;padding:7px;background:var(--tF1F5F9,#F1F5F9);border:1px solid var(--tE2E8F0,#E2E8F0);border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;color:var(--t334155,#334155)">This Year</button>
           </div>
           <div style="display:flex;gap:8px">
-            <button onclick="window.savePeriodDialog()" style="flex:1;padding:12px;background:#03308B;color:#C9A84C;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">Apply Filter</button>
+            <button onclick="window.savePeriodDialog()" style="flex:1;padding:12px;background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer">Apply Filter</button>
             <button onclick="window.clearPeriodDialog()" style="padding:12px 16px;background:#FEE2E2;color:#C62828;border:1px solid #FCA5A5;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer">Clear</button>
           </div>
-          <button onclick="document.getElementById('periodDialog').remove()" style="width:100%;margin-top:8px;padding:9px;background:none;border:none;color:#94A3B8;font-size:12px;cursor:pointer">Cancel</button>
+          <button onclick="document.getElementById('periodDialog').remove()" style="width:100%;margin-top:8px;padding:9px;background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer">Cancel</button>
         </div>
       </div>
     </div>`;
@@ -6269,11 +6509,12 @@ async function resetDailyEntryCounter(){
 
 
 // ── Surface palettes (v185) ────────────────────────────────────────────
-// The brand stays navy and gold; these change the surface it sits on. Stored
+// These change the surface the main colour sits on (v346: the main colour is a
+// choice of its own, and Classic takes a breath of it). Stored
 // per device rather than per account, because glare depends on where the
 // person is standing, not on who they are.
 const PALETTES = [
-  {id:"light",    lb:"Classic",  sw:"#F5F8FC", note:"Crisp blue-white \u2014 the original"},
+  {id:"light",    lb:"Classic",  sw:"#F5F8FC", note:"White, with a touch of the main colour"},
   {id:"sand",     lb:"Sand",     sw:"#F4F0E6", note:"Warm ivory \u2014 least glare in sunlight"},
   {id:"slate",    lb:"Slate",    sw:"#E7EDF4", note:"Cool grey-blue \u2014 tables separate clearly"},
   {id:"mist",     lb:"Mist",     sw:"#E8F1EF", note:"Soft teal \u2014 the freshest"},
@@ -6394,11 +6635,13 @@ window.addEventListener('online',()=>{try{if(window._shareMode)return;paintSyncP
 // ═══════════════════════════════════════════════════════════════════════
 
 // ── Alert snoozing: hide an alert for 7 days; it returns if still unresolved ──
+// v347: per account. On a shared phone or PC an alert put away by one person was hidden from the next one too.
 const SNOOZE_KEY='girek-alert-snooze';
-function _snoozeMap(){ try{ return JSON.parse(localStorage.getItem(SNOOZE_KEY)||'{}'); }catch(e){ return {}; } }
+function _snoozeKey(){ const u=(state.profile&&state.profile.uid)||""; return u ? SNOOZE_KEY+"-"+u : SNOOZE_KEY; }
+function _snoozeMap(){ try{ return JSON.parse(localStorage.getItem(_snoozeKey())||'{}'); }catch(e){ return {}; } }
 function isSnoozed(key){ const t=_snoozeMap()[key]; return t ? (Date.now() < t) : false; }
 window.snoozeAlert=function(key){
-  try{ const m=_snoozeMap(); m[key]=Date.now()+7*864e5; localStorage.setItem(SNOOZE_KEY,JSON.stringify(m)); }catch(e){}
+  try{ const m=_snoozeMap(); m[key]=Date.now()+7*864e5; localStorage.setItem(_snoozeKey(),JSON.stringify(m)); }catch(e){}
   toast("Snoozed 7 days — returns if unresolved");
   try{ if(typeof closeNotifPanel==="function") closeNotifPanel(); }catch(e){}
   render();
@@ -6481,8 +6724,8 @@ function computeAlerts(){
   projects.filter(p=>Number(p.estimatedHours||0)>0).forEach(p=>{
     if(REQ_FINAL_RE.test(p.status||"")) return;   // completed/closed projects need no budget watching
     const est=Number(p.estimatedHours), used=projHrs[(p.name||"").trim()]||0, pct=Math.round(used/est*100);   // HOURS on both sides
-    if(pct>100) out.push({sev:"high",icon:"🏗️",title:`${p.name} is over budget (${pct}%)`,meta:`${fmtHM(used)} of ${fmtHM(est)}`,go:()=>{window.assetFilterProject=p.name;switchTab("Analytics");}});
-    else if(pct>=90) out.push({sev:"med",icon:"🏗️",title:`${p.name} near budget (${pct}%)`,meta:"Watch closely",go:()=>switchTab("Analytics")});
+    if(pct>100) out.push({sev:"high",icon:"🏗️",key:"over|"+p.name,title:`${p.name} is over budget (${pct}%)`,meta:`${fmtHM(used)} of ${fmtHM(est)}`,go:()=>{window.assetFilterProject=p.name;switchTab("Analytics");}});
+    else if(pct>=90) out.push({sev:"med",icon:"🏗️",key:"near|"+p.name,title:`${p.name} near budget (${pct}%)`,meta:"Watch closely",go:()=>switchTab("Analytics")});
   });
 
   // 3) Idle tracked employees: no entry in 3+ days
@@ -6513,7 +6756,7 @@ function computeAlerts(){
       const iv=Number(b.intervalDays)||7;
       const last=b.lastBackupAt?new Date(b.lastBackupAt).getTime():0;
       const days=Math.floor((Date.now()-last)/864e5);
-      if(days>=iv) out.push({sev:days>=iv*2?"med":"low",icon:"🗄️",title:last?`Backup overdue — last one ${days}d ago`:"No backup taken yet",meta:`Target: every ${iv} days`,go:()=>switchTab("Recycle Bin")});
+      if(days>=iv) out.push({sev:days>=iv*2?"med":"low",icon:"🗄️",key:"backup",title:last?`Backup overdue — last one ${days}d ago`:"No backup taken yet",meta:`Target: every ${iv} days`,go:()=>switchTab("Recycle Bin")});
     }
   }catch(e){}
 
@@ -6590,7 +6833,7 @@ function computeAlerts(){
       if(a.count)
         out.push({sev:a.count>3?"med":"low", icon:"\u{1F4B3}",
           title:`${a.count} work advance${a.count>1?"s are":" is"} unaccounted for`,
-          meta:`${a.usd?"$"+a.usd.toLocaleString():""}${a.usd&&a.iqd?" + ":""}${a.iqd?a.iqd.toLocaleString()+" IQD":""} still in pockets`,
+          meta:`${a.usd?curFmt(a.usd,"USD"):""}${a.usd&&a.iqd?" + ":""}${a.iqd?curFmt(a.iqd,"IQD"):""} still in pockets`,
           go:()=>{ window._finView="advances"; switchTab("Finance"); }});
     }
     // Work earned but never billed is the quietest way to lose money: nothing
@@ -6600,7 +6843,7 @@ function computeAlerts(){
         try{
           const b=invBillingPosition(p.name);
           if(b && b.earned>0 && b.unbilled > b.earned*0.25 && b.unbilled>0){
-            out.push({sev:"med", icon:"\u{1F9FE}",
+            out.push({sev:"med", icon:"\u{1F9FE}", key:"unbilled|"+p.name,
               title:`${p.name}: ${curFmt(b.unbilled, b.currency)} earned but not invoiced`,
               meta:`${b.pctBilled}% of the contract has been billed`,
               go:()=>{ window._finView="invoices"; switchTab("Finance"); }});
@@ -6621,7 +6864,7 @@ function computeAlerts(){
               meta:`cost ${curFmt(f.cost,f.currency)} against revenue ${curFmt(f.revenue,f.currency)}`,
               go:()=>{ window._finView="pl"; switchTab("Finance"); }});
           else if(f.level==="tight")
-            out.push({sev:"med", icon:"\u26A0",
+            out.push({sev:"med", icon:"\u26A0", key:"tight|"+p.name,
               title:`${p.name} margin is down to ${f.marginPct}%`,
               meta:"cost is within 15% of revenue",
               go:()=>{ window._finView="pl"; switchTab("Finance"); }});
@@ -6643,7 +6886,10 @@ function computeAlerts(){
         go:()=>{ window._finRepView="claims"; switchTab("Finance Report"); }});
   }catch(e){ console.warn("finance alerts:", e); }
 
-  out.forEach(a=>{ a.key = a.icon+"|"+a.title; });    // stable key per alert
+  // stable key per alert. v347: one whose title holds a figure that moves by itself
+  // (days since the backup, % of the hours, an amount) brings its own key: the title
+  // changed the next day, and an alert snoozed for 7 days was back in one.
+  out.forEach(a=>{ a.key = a.key || a.icon+"|"+a.title; });
   const rank={high:0,med:1,low:2};
 
   // ═══ FORWARD-LOOKING ALERTS (v199) ═══════════════════════════════════
@@ -6966,7 +7212,7 @@ function slaEval(req){
   const now = (typeof appNow === "function" ? appNow() : new Date()).getTime();
   const T = projectSLA(req.project);
   const init = (typeof reqInitialStatus === "function") ? reqInitialStatus() : "new";
-  const st = String(req.status || init);
+  const st = reqIsNew(req) ? init : String(req.status);      // v347: raised before the company made its own list, it still carries "new"; it was taken as answered
   const final = REQ_FINAL_RE.test(st), voided = REQ_VOID_RE.test(st);
 
   // Response: status change, an engineer assigned through a task, or (v277)
@@ -7075,9 +7321,9 @@ function slaOpenRisk(){
 // Portfolio compliance — the number that goes in front of a client. Only
 // decided outcomes count: an open request still inside its time is neither a
 // success nor a failure yet.
-function slaCompliance(project){
+function slaCompliance(project, rows){          // v347: rows — only these requests (the dossier's period)
   const pn = project == null ? null : String(project).trim();
-  const ev = (state.clientRequests||[])
+  const ev = (rows || state.clientRequests||[])
     .filter(r => r && r.createdAt && (pn === null || String(r.project||"").trim() === pn))
     .map(slaEval).filter(Boolean);
   if(!ev.length) return null;
@@ -7219,7 +7465,7 @@ function _gsRowOK(S, r){
 // Ranked, not merely filtered: an exact match on a reference number should beat
 // a stray word buried in a description, or the result list is noise.
 function gsSearch(q, limit){
-  const needle=String(q||"").trim().toLowerCase();
+  const needle=_digitsAscii(q||"").trim().toLowerCase();     // v347: a serial or a number typed in Arabic digits
   if(needle.length<2) return [];
   const out=[];
   gsSources().forEach(S=>{
@@ -7573,7 +7819,7 @@ function profileDevice(id){
     ${_pfRow("Location", escapeHtml(d.area||""), escapeHtml(d.site||d.project||"\u2014"))}
   </div>
   ${d.id && !isClient() ? `<div class="pf-block" style="display:flex;gap:8px;flex-wrap:wrap">
-    <button class="btn btn-sm" style="background:#03308B;color:#fff;border:none;font-weight:700" onclick="logWorkOnDevice(${jsArg(String(d.id))})">✎ Log work on this device</button>
+    <button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:#fff;border:none;font-weight:700" onclick="logWorkOnDevice(${jsArg(String(d.id))})">✎ Log work on this device</button>
     ${(isHR()||hasCap("canAssets"))?`<button class="btn btn-sm btn-secondary" onclick="printDeviceLabels([${jsArg(String(d.id))}])">\u{1F3F7}️ Print its QR label</button>`:""}
   </div>`:""}
   ${typeof dwDeviceBlockHTML==="function"?dwDeviceBlockHTML(d.id):""}
@@ -7598,8 +7844,11 @@ function profileClient(name){
   const c=(state.clients||[]).find(x=>eq(x.name))||{};
   const own=(c.projects||[]).map(x=>String(x||"").trim());
   const projects=(state.projects||[]).filter(p=>own.includes(String(p.name||"").trim())||eq(p.client));
-  const quotes=(state.quotes||[]).filter(q=>eq(q.client));
-  const invs=(state.invoices||[]).filter(v=>eq(v.client));
+  // v347: by the client's id too. After a new name its invoices and quotations keep the
+  // name they were issued with, and this page said nothing was invoiced or owed.
+  const ofClient=(v)=>(c.id && v.clientId===c.id)||eq(v.client);
+  const quotes=(state.quotes||[]).filter(ofClient);
+  const invs=(state.invoices||[]).filter(ofClient);
   const reqs=(state.clientRequests||[]).filter(r=>(c.id && r.clientId===c.id)||eq(r.clientName));
   // One figure per currency: dollars and dinars are never added together. A
   // draft is not invoiced yet and a cancelled one is owed by nobody.

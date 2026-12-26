@@ -41,7 +41,12 @@ function curRate(){
 // Anything that is not a finite number counts as zero.
 function num(v){
   if(v===null || v===undefined || v==="") return 0;
+  if(typeof v==="number") return isFinite(v) ? v : 0;
   let s = (typeof _digitsAscii==="function" ? _digitsAscii(String(v)) : String(v)).trim();   // v330: Arabic-Indic digits too
+  // v347: the comma of an Arabic keyboard (\u060C), a space or several dots between
+  // the thousands: "1\u060C500\u060C000", "1 500 000" and "1.500.000" were read as nothing.
+  s = s.replace(/\u060C/g, ",").replace(/\s(?=\d{3}(\D|$))/g, "");
+  if(/^-?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replace(/\./g, "");
   if(/^-?\d+,\d{1,2}$/.test(s)) s = s.replace(",", ".");   // v342: "12,50" is twelve and a half, not 1250; "12,500" stays twelve thousand five hundred
   const n = Number(s.replace(/,/g,""));
   return isFinite(n) ? n : 0;
@@ -80,6 +85,18 @@ function formMerge(key, form, live){
   for(const k in live) if(k !== "id" && (!(k in form) || js(form[k]) === js(was[k]))) out[k] = live[k];
   return out;
 }
+// v347: a question can stay on the screen for minutes. The answer wrote the copy read
+// before it, so what another phone saved meanwhile was lost: an area added to the
+// project, a line added to the claim being approved. recLive() is the record as it is
+// now; recChanged() tells the person when it is no longer the one they were asked about.
+function recLive(col, id){ return (state[col]||[]).find(x=>x.id===id) || null; }
+function recChanged(col, asked){
+  const flat = v => Array.isArray(v) ? v.map(flat) : v && typeof v==="object" ? Object.keys(v).sort().map(k=>[k, flat(v[k])]) : v;
+  const live = recLive(col, asked.id);
+  if(live && JSON.stringify(flat(live))===JSON.stringify(flat(asked))) return false;
+  toast(live ? "\u26a0 Changed on another phone while the question was open \u2014 look at it again" : "\u26a0 Deleted on another phone while the question was open", 6000);
+  return true;
+}
 // v342: the client of a project. The link is kept on the client (its list of
 // projects); a client name on the project itself is not a field of the form.
 function projectClientName(project){
@@ -106,13 +123,18 @@ function linePartPick(l, code, cur, rate){
   if(v===null) toast(`\u26a0 No exchange rate \u2014 enter the price in ${cur}`);
   l.unitPrice = v===null ? 0 : v;
 }
-Object.assign(window,{curRound, formOpened, formMerge, projectClientName, linePartPick});
+// v347: a name saved on the record and no longer in the list (a client renamed, a
+// project deleted, a person who left): the box said "select" as if nothing were there.
+function _optKeep(list, cur){ const c=String(cur||"").trim(); return c && !list.includes(c) ? [c, ...list] : list; }
+Object.assign(window,{_optKeep, curRound, formOpened, formMerge, recLive, recChanged, projectClientName, linePartPick});
 
 function curFmt(amount, code){
   const c = CUR_CODES.includes(code) ? code : curBase();
   const i = CUR_INFO[c] || {sym:c, dp:0};
   const n = num(amount);
-  const s = Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:i.dp, maximumFractionDigits:i.dp});
+  // v347: "en-US", not the phone's language: on a phone in Arabic the figures came out in
+  // Arabic digits, the test for the minus sign found none, and a loss was shown without it.
+  const s = Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:i.dp, maximumFractionDigits:i.dp});
   const m = n<0 && /[1-9]/.test(s) ? "-" : "";          // v342: -$1,000.00, not $-1,000.00
   return c==="USD" ? `${m}$${s}` : `${m}${s} ${i.sym}`;
 }
@@ -173,17 +195,17 @@ function renderCurrency(){
     </p>
     <div class="form-grid">
       <div class="field"><label>Contract currency</label>
-        <div style="display:flex;gap:5px">${CUR_CODES.map(c=>`<button class="btn btn-sm ${curBase()===c?"":"btn-secondary"}" style="${curBase()===c?"background:#03308B;color:#fff;border:none;":""}font-weight:700" onclick="curSetPair('base','${c}')">${c}</button>`).join("")}</div>
+        <div style="display:flex;gap:5px">${CUR_CODES.map(c=>`<button class="btn btn-sm ${curBase()===c?"":"btn-secondary"}" style="${curBase()===c?"background:var(--t03308B,#03308B);color:#fff;border:none;":""}font-weight:700" onclick="curSetPair('base','${c}')">${c}</button>`).join("")}</div>
       </div>
       <div class="field"><label>Reported alongside</label>
-        <div style="display:flex;gap:5px">${CUR_CODES.map(c=>`<button class="btn btn-sm ${curSecondary()===c?"":"btn-secondary"}" style="${curSecondary()===c?"background:#03308B;color:#fff;border:none;":""}font-weight:700" onclick="curSetPair('secondary','${c}')">${c}</button>`).join("")}</div>
+        <div style="display:flex;gap:5px">${CUR_CODES.map(c=>`<button class="btn btn-sm ${curSecondary()===c?"":"btn-secondary"}" style="${curSecondary()===c?"background:var(--t03308B,#03308B);color:#fff;border:none;":""}font-weight:700" onclick="curSetPair('secondary','${c}')">${c}</button>`).join("")}</div>
       </div>
       <div class="field" style="grid-column:1/-1">
         <label>Rate \u2014 ${escapeHtml(curBase())} per 1 ${escapeHtml(curSecondary())}</label>
         <input value="${r?escapeHtml(String(r)):""}" inputmode="decimal" placeholder="e.g. 1470"
                onchange="curSetRate(this.value)">
         <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">
-          ${r ? `1 ${escapeHtml(curSecondary())} = ${escapeHtml(String(r))} ${escapeHtml(curBase())}${at?` \u00b7 set ${escapeHtml(String(at).slice(0,10))}`:""}`
+          ${r ? `1 ${escapeHtml(curSecondary())} = ${escapeHtml(String(r))} ${escapeHtml(curBase())}${at?` \u00b7 set ${escapeHtml(tsDay(at))}`:""}`
               : `No rate set \u2014 amounts show in their own currency only, with no conversion.`}
         </div>
       </div>
@@ -362,7 +384,8 @@ window.quoSave = async function(){
     // The client's id as well as their name: a security rule can compare an id
     // but not a display name, so this is what makes per-client read scoping
     // possible later without touching any existing document.
-    clientId: ((state.clients||[]).find(x=>(x.name||"").trim()===String(q.client||"").trim())||{}).id || "",
+    clientId: ((state.clients||[]).find(x=>(x.name||"").trim()===String(q.client||"").trim())||{}).id
+      || (priorQ && String(priorQ.client||"").trim()===String(q.client||"").trim() && priorQ.clientId) || "",      // v347: the client has another name since
     project:String(q.project||"").trim(),
     title:String(q.title).trim(), date:q.date||"", validDays:num(q.validDays),
     currency: CUR_CODES.includes(q.currency)?q.currency:curBase(),
@@ -426,6 +449,14 @@ window.quoAccept = async function(id){
     return quoStatus(id,"accepted");
   }
   const prev=Number(proj.contractValue||0);
+  // v347: into the project as it is when the question has been answered
+  const writeContract=async()=>{
+    const live=recLive("projects", proj.id);
+    if(!live || Number(live.contractValue||0)!==prev || String(live.contractCurrency||"")!==String(proj.contractCurrency||"")){
+      toast(`\u26a0 The contract value of "${proj.name}" was changed meanwhile \u2014 look at it and accept again`, 6000); return false; }
+    const how=await fbSave("projects", {...live, ..._quoContract(q, live, t)});
+    return how;
+  };
   // v276: a project that already has a contract value is usually being sold
   // ADDITIONAL work (a maintenance recommendation, an extension) \u2014 replacing
   // its contract value with this smaller sum would wreck its P&L. Ask what
@@ -440,11 +471,11 @@ window.quoAccept = async function(id){
       {v:"only", label:"Accept it \u2014 leave the contract value as it is"},
       {v:"replace", label:`Replace the contract value with ${curFmt(t.total, qCur)}`, danger:true},
     ], {title:"Accept quotation"});
-    if(!pick) return;
+    if(!pick || recChanged("quotes", q)) return;
     if(pick==="only") return quoStatus(id,"accepted");
     if(pick==="var") return _quoAcceptAsVariation(q, proj, t);
     // "replace": already chosen deliberately, nothing more to confirm.
-    if(!await fbSave("projects", {...proj, ..._quoContract(q, proj, t)})) return;
+    if(!await writeContract()) return;
     if(!await fbSave("quotes", {...q, status:"accepted", statusAt:new Date().toISOString(),
       statusBy:(state.profile&&(state.profile.name||state.profile.email))||""})) return;
     return saveToast(`Accepted \u2014 contract value of ${proj.name} replaced \u2713`);
@@ -452,8 +483,8 @@ window.quoAccept = async function(id){
   const msg = prev
     ? `Accept "${q.title}"?\n\nProject "${proj.name}" already carries a contract value of ${curDualPlain(prev, q.currency, q.rate)}.\nIt will be REPLACED by ${curDualPlain(t.total, q.currency, q.rate)}.\n\nUse a variation instead if this is additional work.`
     : `Accept "${q.title}"?\n\nContract value ${curDualPlain(t.total, q.currency, q.rate)} will be written to project "${proj.name}"${t.hours?`, and ${fmtHM(t.hours)} of quoted labour recorded`:""}.`;
-  if(!await uiConfirm(msg)) return;
-  if(!await fbSave("projects", {...proj, ..._quoContract(q, proj, t)})) return;
+  if(!await uiConfirm(msg) || recChanged("quotes", q)) return;
+  if(!await writeContract()) return;
   if(!await fbSave("quotes", {...q, status:"accepted", statusAt:new Date().toISOString(),
     statusBy:(state.profile&&(state.profile.name||state.profile.email))||""})) return;
   saveToast(`Accepted \u2014 contract value written to ${proj.name} \u2713`);
@@ -631,6 +662,7 @@ window.varStatus = async function(id,next){
       return toast(`\u26a0 The contract is in ${pc} and this variation in ${v.currency} with no exchange rate \u2014 enter its rate first`);
     const cur=variationsValue(v.project);
     if(!await uiConfirm(`Approve "${v.title}"?\n\n${curDualPlain(t.total, v.currency, v.rate)} will be added to the revised contract value of "${v.project}".\nApproved variations there currently total ${curDualPlain(cur, pc, p&&p.contractRate)}.`)) return;
+    if(recChanged("variations", v)) return;
   }
   if(!await fbSave("variations", {...v, status:next, statusAt:new Date().toISOString(),
     statusBy:(state.profile&&(state.profile.name||state.profile.email))||""})) return;
@@ -703,7 +735,11 @@ window.setOtMultiplier = async function(v){
 // by the month it belongs to. Travel is assigned to the month it STARTED, which
 // is the month the per-diem was committed.
 const _ym = (d)=>String(d||"").slice(0,7);
-function projectMonthly(name){
+// v347: from / to, for the cost report. It cut by whole months: a report for 1 to 15
+// December printed a cost of 180,000 and, under it, 375,015 for all of December.
+function projectMonthly(name, from, to){
+  const inP=(d)=>(!from || (!!d && d>=from)) && (!to || (!!d && d<=to));
+  const cut=(rows)=>(from||to) ? rowsInRange(rows, from, to) : rows;
   const n=String(name||"").trim();
   const p=(state.projects||[]).find(x=>(x.name||"").trim()===n);
   const rate=num(p&&p.hourlyCost);
@@ -719,27 +755,28 @@ function projectMonthly(name){
     if(!M[m]) M[m]={month:m, hours:0, otHours:0, labour:0, otCost:0, perDiem:0, material:0, expenses:0, byCat:{}, entries:0};
     return M[m]; };
   if(!n) return {rows:[], total:{hours:0,otHours:0,labour:0,otCost:0,perDiem:0,material:0,expenses:0,cost:0,entries:0}, rate, otx, currency:pcur};
-  projectRows(state.daily||[], n).forEach(r=>{
+  cut(projectRows(state.daily||[], n)).forEach(r=>{
     const k=projectRatio(r,n);
     // a night shift over the end of a month gives each month its own hours, as
     // the cost report for a period does; its parts stay with the day it began
     daySegments(r,"duration").forEach(sg=>{ const m=touch(_ym(sg.date)); if(m) m.hours += num(sg.hours)*k; });
     const b=touch(_ym(r.date)); if(!b) return;
     b.entries++;
-    b.material += (typeof partsEntryCost==="function") ? toCur(num(partsEntryCost(r))*k, curBase()) : 0;
+    b.material += (typeof partsEntryCost==="function" && r._dayPart!==2) ? toCur(num(partsEntryCost(r))*k, curBase()) : 0;
   });
-  projectRows(state.overtime||[], n).forEach(o=>{
+  cut(projectRows(state.overtime||[], n)).forEach(o=>{
     const k=projectRatio(o,n), mult=otMultOf(o);             // v285: at the day's own rate
     daySegments(o,"hours").forEach(sg=>{ const b=touch(_ym(sg.date)); if(!b) return;
       b.otHours += num(sg.hours)*k;
       b.otPaid = (b.otPaid||0) + num(sg.hours)*k*mult; });
   });
   projectRows(state.travel||[], n).forEach(t=>{
+    if(!inP(t.from||t.date)) return;
     const b=touch(_ym(t.from||t.date)); if(!b) return;
     b.perDiem += toCur(num(t.perDiem)*projectRatio(t,n), "IQD");
   });
   (state.expenses||[]).forEach(e=>{
-    if((e.project||"").trim()!==n) return;
+    if((e.project||"").trim()!==n || !inP(e.date)) return;
     const b=touch(_ym(e.date)); if(!b) return;
     const v=expInBase(e,pcur);
     if(v===null) return;                       // unconvertible: reported, not guessed
@@ -748,6 +785,7 @@ function projectMonthly(name){
   });
   // v342: what employees spent on this project and an approved claim accounts for
   if(typeof exrProjectLines==="function") exrProjectLines(n, pcur).forEach(l=>{
+    if(!inP(l.date)) return;
     const b=touch(_ym(l.date)); if(!b || l.v===null) return;
     b.expenses += l.v;
   });
@@ -972,6 +1010,7 @@ function projectFinanceCard(name){
     ${!f.hourly?`<div style="font-size:10px;color:#E65100;margin-top:8px;line-height:1.6">\u26a0 No hourly cost set for this project, so labour counts as zero. Set it in <strong>Projects \u2192 edit</strong>.</div>`:""}
     ${f.expensesUnpaid?`<div style="font-size:10px;color:#E65100;margin-top:8px;line-height:1.6">\u{1F4B8} ${curFmt(f.expensesUnpaid,f.currency)} of these expenses is still unpaid \u2014 committed, not yet out the door.</div>`:""}
     ${f.expensesUnconverted?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 ${f.expensesUnconverted} expense(s) are in another currency with no rate recorded, so they are NOT in the total above. Fix them in the ledger.</div>`:""}
+    ${f.claimsUnconverted?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 ${f.claimsUnconverted} line(s) of approved employee claims are in another currency with no rate, so that part is NOT in the total above. Enter the rate on the claim.</div>`:""}
     ${f.varUnconverted?`<div style="font-size:10px;color:#C62828;margin-top:8px;line-height:1.6">\u26a0 ${f.varUnconverted} approved variation(s) are in another currency with no rate, so they are NOT in the revenue above. Enter the rate on the variation.</div>`:""}
     ${f.pendingVariations?`<div style="font-size:10px;color:#8F6E22;margin-top:8px;line-height:1.6">\u23F3 ${f.pendingVariations} variation(s) submitted and not yet approved \u2014 not counted above.</div>`:""}
     ${f.revenue<=0?`<div style="font-size:10px;color:var(--muted);margin-top:8px;line-height:1.6">No contract value yet. Accept a quotation, or set it directly in <strong>Projects \u2192 edit</strong>.</div>`:""}
@@ -1035,14 +1074,14 @@ function renderQuotes(){
                <button class="btn btn-sm btn-secondary" style="margin-top:5px;font-size:10px" onclick="quoClientMode(false)">\u2190 Pick a registered client</button>`
             : `<select onchange="quoClientPick(this.value)">
                  <option value="">\u2014 select \u2014</option>
-                 ${clients.map(c=>`<option ${q.client===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+                 ${_optKeep(clients,q.client).map(c=>`<option ${q.client===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
                  <option value="__other">\u270e Type a name not on the list\u2026</option>
                </select>`}
           ${q.clientOther?`<div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">A name typed here is not added to your client list \u2014 use it for a prospect, then register them properly once the work is won.</div>`:""}
         </div>
         <div class="field"><label>Project <span style="font-weight:500;color:var(--muted);font-size:10px">\u2014 links the P&amp;L</span></label>
           <select onchange="quoSet('project',this.value)"><option value="">\u2014 none \u2014</option>
-            ${projects.map(p=>`<option ${q.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
+            ${_optKeep(projects,q.project).map(p=>`<option ${q.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
         <div class="field" style="grid-column:1/-1"><label>Title <span class="req">*</span></label>
           <input value="${escapeHtml(q.title||"")}" oninput="quoSet('title',this.value)" placeholder="e.g. CCTV expansion \u2014 north gate"></div>
         <div class="field"><label>Date</label><input type="date" value="${escapeHtml(q.date||"")}" onchange="quoSet('date',this.value);render()"></div>
@@ -1141,6 +1180,7 @@ function renderQuotes(){
         ${st==="draft"?`<button class="btn btn-sm btn-secondary" onclick="quoStatus('${q.id}','sent')">Mark sent</button>`:""}
         ${(st==="sent"||st==="expired")?`<button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" onclick="quoAccept('${q.id}')">\u2713 Accept</button>
           <button class="btn btn-sm btn-secondary" onclick="quoStatus('${q.id}','declined')">Decline</button>`:""}
+        ${st==="declined"?`<button class="btn btn-sm btn-secondary" onclick="quoStatus('${q.id}','draft')">\u21ba Reopen</button>`:""}
         <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none;margin-left:auto" onclick="quoDel('${q.id}')">\u00d7</button>
       </div>
     </div>`;}).join("")}`;
@@ -1160,7 +1200,7 @@ function renderVariations(){
       <div class="form-grid">
         <div class="field"><label>Project <span class="req">*</span></label>
           <select onchange="varSet('project',this.value)"><option value="">\u2014 select \u2014</option>
-            ${projects.map(p=>`<option ${v.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
+            ${_optKeep(projects,v.project).map(p=>`<option ${v.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
         <div class="field"><label>Date</label><input type="date" value="${escapeHtml(v.date||"")}" onchange="varSet('date',this.value)"></div>
         <div class="field" style="grid-column:1/-1"><label>Title <span class="req">*</span></label>
           <input value="${escapeHtml(v.title||"")}" oninput="varSet('title',this.value)" placeholder="e.g. Additional 6 cameras \u2014 basement"></div>
@@ -1217,6 +1257,7 @@ function renderVariations(){
         ${v.status==="draft"?`<button class="btn btn-sm btn-secondary" onclick="varStatus('${v.id}','submitted')">Submit</button>`:""}
         ${v.status==="submitted"?`<button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" onclick="varStatus('${v.id}','approved')">\u2713 Approve</button>
           <button class="btn btn-sm btn-secondary" onclick="varStatus('${v.id}','rejected')">Reject</button>`:""}
+        ${/* v347: declined or rejected by a wrong tap, or taken up again later: there was no way back but typing it anew */ v.status==="rejected"?`<button class="btn btn-sm btn-secondary" onclick="varStatus('${v.id}','draft')">\u21ba Reopen</button>`:""}
         <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none;margin-left:auto" onclick="varDel('${v.id}')">\u00d7</button>
       </div>
     </div>`;}).join("")}`;
@@ -1256,7 +1297,7 @@ function renderFinance(){
     <div class="sec-hdr">Portfolio</div>
     ${!withValue.length?`<div style="font-size:11px;color:var(--muted);line-height:1.7">No project carries a contract value yet. Accept a quotation, or set the value directly in <strong>Projects \u2192 edit</strong>.</div>`
     :`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px">
-      ${[["Revenue",curFmt(rev,curBase()),"#03308B"],["Cost",curFmt(cost,curBase()),"#6D4C41"],
+      ${[["Revenue",curFmt(rev,curBase()),"var(--t03308B,#03308B)"],["Cost",curFmt(cost,curBase()),"#6D4C41"],
          ["Margin",curFmt(marg,curBase()),marg<0?"#C62828":"#2E7D32"],
          ["Margin %",rev>0?Math.round(marg/rev*100)+"%":"\u2014",marg<0?"#C62828":"#2E7D32"]]
         .map(([l,val,c])=>`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;text-align:center">
@@ -1371,7 +1412,7 @@ window.quotePDF = async function(id){
   ${q.terms?`<div style="margin-top:12px"><div style="font-weight:700;font-size:12px;color:#03308B;margin-bottom:5px">Terms</div>
     <div style="font-size:11px;line-height:1.8;white-space:pre-wrap">${escapeHtml(q.terms)}</div></div>`:""}
   <div style="margin-top:10px;font-size:10px;font-style:italic;color:#555;line-height:1.7">
-    Prices are stated in ${escapeHtml(q.currency||curBase())} at the exchange rate recorded on this document; a later change in the market rate does not alter this quotation.
+    Prices are stated in ${escapeHtml(q.currency||curBase())}${num(q.rate)?" at the exchange rate recorded on this document; a later change in the market rate does not alter this quotation":""}.
     ${vu?` This offer is open for acceptance until ${escapeHtml(fmtDate(vu))}.`:""}
   </div>
 
@@ -1594,7 +1635,7 @@ function renderExpenses(){
       <div class="form-grid">
         <div class="field"><label>Project <span class="req">*</span></label>
           <select onchange="expSet('project',this.value)"><option value="">\u2014 select \u2014</option>
-            ${projects.map(p=>`<option ${e.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
+            ${_optKeep(projects,e.project).map(p=>`<option ${e.project===p?"selected":""}>${escapeHtml(p)}</option>`).join("")}</select></div>
         <div class="field"><label>Date</label><input type="date" value="${escapeHtml(e.date||"")}" onchange="expSet('date',this.value)"></div>
         <div class="field" style="grid-column:1/-1"><label>Category</label>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
@@ -1642,7 +1683,7 @@ function renderExpenses(){
       <div class="field"><label>To</label><input type="date" value="${escapeHtml(F.to||"")}" onchange="expFilter('to',this.value)"></div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:12px">
-      ${[["Total",curFmt(tot,cur),"#03308B"],["Unpaid",curFmt(unpaid,cur),unpaid?"#E65100":"#2E7D32"],
+      ${[["Total",curFmt(tot,cur),"var(--t03308B,#03308B)"],["Unpaid",curFmt(unpaid,cur),unpaid?"#E65100":"#2E7D32"],
          ["Entries",String(rows.length),"#546E7A"]]
         .map(([l,v,c])=>`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;text-align:center">
           <div style="font-size:14px;font-weight:700;color:${c}">${v}</div>
@@ -1859,7 +1900,7 @@ function renderCostReport(){
     <div class="field" style="margin-top:10px"><label>Commentary <span style="font-weight:500;color:var(--muted);font-size:10px">\u2014 printed under the summary</span></label>
       <textarea rows="3" oninput="crSet('notes',this.value)" placeholder="Explain any adjustment, and what the figures mean for this project\u2026">${escapeHtml(m.notes||"")}</textarea></div>
     <div style="margin-top:12px">${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${typeof rptFormatToggle==="function"?rptFormatToggle():""}</div>
-    <button class="btn btn-primary" style="width:100%;background:#C9A84C;color:#1B3A6B;border:none;font-weight:700" onclick="costReportDoc()">
+    <button class="btn btn-primary" style="width:100%;background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);border:none;font-weight:700" onclick="costReportDoc()">
       ${window._rptFormat==="word"?"\u{1F4DD} Generate Word":"\u{1F4C4} Generate PDF"}</button>
   </div>`}`;
 }
@@ -1924,10 +1965,7 @@ window.costReportDoc = async function(){
     <div style="font-size:11px;line-height:1.8;white-space:pre-wrap">${escapeHtml(m.notes)}</div></div>`:""}
 
   <div class="ksec" style="page-break-inside:avoid"><span class="kbad">05</span><h3>Month by month</h3></div>
-  ${(()=>{const rows=projectMonthly(p.name).rows.filter(b=>{
-      if(m.from && b.month < String(m.from).slice(0,7)) return false;
-      if(m.to   && b.month > String(m.to).slice(0,7))   return false;
-      return true;});
+  ${(()=>{const rows=projectMonthly(p.name, m.from||"", m.to||"").rows;
     if(!rows.length) return `<div style="font-size:11px;color:#6B7B8F">No monthly cost in this period.</div>`;
     return `<table style="border-collapse:collapse;width:100%">
       <thead><tr><th style="${TH}">Month</th><th style="${TH};text-align:right">Hours</th>
@@ -1980,3 +2018,4 @@ Object.assign(window,{renderCostReport, costReportDoc});
 oneSaveWrap(["varSave"]);
 oneSaveWrap(["quoSave"]);
 oneSaveWrap(["expSave"]);
+oneSaveWrap(["quoAccept"]);   // v347: while the number of the variation was on its way a second Accept added the amount to the contract twice

@@ -27,6 +27,8 @@
 try{if(localStorage.getItem('girek-theme')==='sun'){var _q=null;try{_q=JSON.parse(localStorage.getItem('girek-sunpos')||'null')}catch(e){}var _h=__sunAlt(Date.now(),_q?+_q.lat:36.191,_q?+_q.lng:44.009),_f=_h>=8?'day':_h>=-4?'warm':'night';window.__sunLook=_f;document.documentElement.setAttribute('data-phase',_f)}}catch(e){}</script>
 <script>try{var _t=localStorage.getItem('girek-theme');if(_t==='sun'){if(window.__sunLook==='night')document.documentElement.setAttribute('data-theme','dark')}else if(_t==='dark'||(_t!=='light'&&window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-theme','dark')}catch(e){};try{var _p=window.__sunLook==='warm'?'sand':localStorage.getItem('girek-palette');if(_p&&_p!=='light')document.documentElement.setAttribute('data-palette',_p)}catch(e){}</script>
 <script>try{if(window.__sunLook?window.__sunLook==='day':localStorage.getItem('girek-sun')==='1')document.documentElement.setAttribute('data-sun','1');var _z=localStorage.getItem('girek-textsize');if(_z==='l'||_z==='xl')document.documentElement.setAttribute('data-ts',_z);}catch(e){}</script>
+<!-- v346: the main colour this device chose (lookApply in 01-core.js keeps it as text), so the first paint is already in it. -->
+<script>try{var _k=localStorage.getItem('girek-look')||'';if(/^(--[a-zA-Z0-9]+:[#0-9A-F,]+;)+$/.test(_k)){var _s=document.createElement('style');_s.id='lookCss';_s.textContent=':root{'+_k+'}';document.head.appendChild(_s);document.querySelector('meta[name="theme-color"]').setAttribute('content',_k.slice(5,12))}}catch(e){}</script>
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="app.css">
 <script src="pwa-manifest.js"></script>

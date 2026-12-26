@@ -28,7 +28,7 @@ function renderWorkInstructions(){
         </div>
         <div class="field full"><label>Color</label>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            ${colorChoices.map(c=>`<div onclick="window.wiCategoryForm.color='${c}';render()" style="width:28px;height:28px;border-radius:8px;background:${c};cursor:pointer;border:${c===wiCategoryForm.color?'3px solid #1B3A6B':'1px solid #E0E6ED'};box-shadow:0 2px 4px rgba(0,0,0,0.1)"></div>`).join("")}
+            ${colorChoices.map(c=>`<div onclick="window.wiCategoryForm.color='${c}';render()" style="width:28px;height:28px;border-radius:8px;background:${c};cursor:pointer;border:${c===wiCategoryForm.color?'3px solid var(--t1B3A6B,#1B3A6B)':'1px solid var(--tE0E6ED,#E0E6ED)'};box-shadow:0 2px 4px rgba(0,0,0,0.1)"></div>`).join("")}
           </div>
         </div>
       </div>
@@ -39,23 +39,23 @@ function renderWorkInstructions(){
     </div>`;
   } else if(canAdd) {
     // === IT ROLE: Can add tasks, view categories, but not manage categories ===
-    h += `<div class="card" style="background:linear-gradient(135deg,#E8F4FD 0%,#F0F4FA 100%);border-left:4px solid #0277BD">
+    h += `<div class="card" style="background:linear-gradient(135deg,var(--tE8F4FD,#E8F4FD) 0%,var(--tF0F4FA,#F0F4FA) 100%);border-left:4px solid var(--s0277BD,#0277BD)">
       <div style="display:flex;align-items:center;gap:10px">
         <div style="font-size:28px">💻</div>
         <div>
-          <div style="font-size:14px;font-weight:700;color:#03308B;margin-bottom:2px">Work Instructions — IT Access</div>
-          <div style="font-size:12px;color:#0277BD;font-weight:600">You can view all instructions and add new tasks to existing categories. Category management is Admin only.</div>
+          <div style="font-size:14px;font-weight:700;color:var(--t03308B,#03308B);margin-bottom:2px">Work Instructions — IT Access</div>
+          <div style="font-size:12px;color:var(--s0277BD,#0277BD);font-weight:600">You can view all instructions and add new tasks to existing categories. Category management is Admin only.</div>
         </div>
       </div>
     </div>`;
   } else {
     // === EMPLOYEE/HR: Read-only banner ===
-    h += `<div class="card" style="background:linear-gradient(135deg,#E3F2FD 0%,#F0F4FA 100%);border-left:4px solid #1565C0">
+    h += `<div class="card" style="background:linear-gradient(135deg,var(--tE3F2FD,#E3F2FD) 0%,var(--tF0F4FA,#F0F4FA) 100%);border-left:4px solid var(--s1565C0,#1565C0)">
       <div style="display:flex;align-items:center;gap:10px">
         <div style="font-size:28px">📖</div>
         <div>
-          <div style="font-size:14px;font-weight:700;color:#1B3A6B;margin-bottom:2px">Work Instructions — Reference Library</div>
-          <div style="font-size:12px;color:#1565C0;font-weight:600">View-only access. Contact your administrator to add or modify content.</div>
+          <div style="font-size:14px;font-weight:700;color:var(--t1B3A6B,#1B3A6B);margin-bottom:2px">Work Instructions — Reference Library</div>
+          <div style="font-size:12px;color:var(--s1565C0,#1565C0);font-weight:600">View-only access. Contact your administrator to add or modify content.</div>
         </div>
       </div>
     </div>`;
@@ -125,7 +125,7 @@ function renderWorkInstructions(){
             <div style="background:var(--card);border:1px solid var(--line);border-left:4px solid ${catColor};border-radius:12px;padding:14px">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px">
                 <div style="flex:1">
-                  <div style="font-size:14px;font-weight:700;color:#1B3A6B;margin-bottom:3px">${escapeHtml(t.name)}</div>
+                  <div style="font-size:14px;font-weight:700;color:var(--t1B3A6B,#1B3A6B);margin-bottom:3px">${escapeHtml(t.name)}</div>
                   <div style="font-size:11px;color:var(--muted)">${escapeHtml(t.category)}${t.fileName ? ` · ${escapeHtml(t.fileName)}` : ''}</div>
                 </div>
                 ${canEdit ? `
@@ -137,14 +137,14 @@ function renderWorkInstructions(){
               </div>
               ${t.fileLink ? `
                 <div style="margin-bottom:8px">
-                  <a href="${escapeHtml(t.fileLink)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:#E3F2FD;color:#1565C0;text-decoration:none;border-radius:8px;font-size:12px;font-weight:700;border:1px solid #1565C0">
+                  <a href="${escapeHtml(t.fileLink)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--tE3F2FD,#E3F2FD);color:var(--s1565C0,#1565C0);text-decoration:none;border-radius:8px;font-size:12px;font-weight:700;border:1px solid var(--s1565C0,#1565C0)">
                     📄 ${escapeHtml(t.fileName||"Open document")}
                   </a>
                   ${canEdit ? `<button onclick="removeWITaskFile('${t.id}')" style="margin-left:6px;background:#FEE;color:#C53030;border:1px solid #C53030;padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer" title="Admin: Remove file link">×</button>` : ''}
                 </div>
               ` : ''}
               ${t.description ? `
-                <div style="background:#F7FAFC;padding:10px 12px;border-radius:8px;font-size:12px;line-height:1.7;color:#1A202C;white-space:pre-wrap">${escapeHtml(t.description)}</div>
+                <div style="background:var(--tF7FAFC,#F7FAFC);padding:10px 12px;border-radius:8px;font-size:12px;line-height:1.7;color:var(--t1A202C,#1A202C);white-space:pre-wrap">${escapeHtml(t.description)}</div>
               ` : ''}
             </div>
           `).join("")}
@@ -160,7 +160,7 @@ function renderWorkInstructions(){
 // UI that previously lived inside Work Instructions.
 function _pills(stateVar, views){
   const cur = window[stateVar] || views[0].id;
-  return `<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${views.map(v=>`<button onclick="window.${stateVar}='${v.id}';window.__navFade=true;render()" style="flex:1;min-width:86px;padding:10px 6px;border:none;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;background:${cur===v.id?'#03308B':'#E8EEF7'};color:${cur===v.id?'#C9A84C':'#1B3A6B'}">${v.ic} ${v.lb}</button>`).join("")}</div>`;
+  return `<div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${views.map(v=>`<button onclick="window.${stateVar}='${v.id}';window.__navFade=true;render()" style="flex:1;min-width:86px;padding:10px 6px;border:none;border-radius:8px;font-weight:700;font-size:11px;cursor:pointer;background:${cur===v.id?'var(--t03308B,#03308B)':'var(--tE8EEF7,#E8EEF7)'};color:${cur===v.id?'var(--acc,#C9A84C)':'var(--t1B3A6B,#1B3A6B)'}">${v.ic} ${v.lb}</button>`).join("")}</div>`;
 }
 
 function renderTechClassifications(){
@@ -186,13 +186,15 @@ function renderTechClassifications(){
   if(tv==="green"){
     if(!isAdmin()) return h + `<div class="card"><div class="empty">Admin only.</div></div>`;
     const g=co2Cfg();
+    // v347: saved when the box is left. Saving at every key drew the box again
+    // from the number, so "0." became "0" and 0.25 was stored as 25.
     const N=(k,label,unit,note)=>`<div class="field">
       <label>${escapeHtml(label)}${unit?` <span style="font-weight:500;color:var(--muted);font-size:10px">${escapeHtml(unit)}</span>`:""}</label>
-      <input value="${escapeHtml(String(g[k]))}" oninput="co2Set(${jsArg(k)},this.value)" inputmode="decimal">
+      <input value="${escapeHtml(String(g[k]))}" onchange="co2Set(${jsArg(k)},this.value)" inputmode="decimal">
       ${note?`<div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">${escapeHtml(note)}</div>`:""}
     </div>`;
     return h + `
-    <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">
+    <div class="card" style="background:var(--tF5F8FC,#F5F8FC);border:1px dashed var(--line)">
       <div style="font-size:12px;color:var(--muted);line-height:1.75">
         The environmental footprint is calculated from records the app already holds \u2014 fuel in the expense ledger and in reimbursement claims, and travel days. Nothing has to be entered twice.
         <br><br>These factors are broad public averages. If you report under a client's own scheme, replace them with that scheme's figures: every number the app prints is derived from what is set here.
@@ -261,12 +263,12 @@ function renderTechClassifications(){
     const custom=(state.systemChecks||[]).filter(x=>x.template===ct).slice().sort((a,b)=>(a.order||0)-(b.order||0));
     h += `<!-- SYSTEM CHECK LISTS -->
       <div style="margin-bottom:14px">
-        <div style="font-weight:700;color:#1B3A6B;font-size:13px;margin-bottom:8px">📋 Inspection Check Lists <span style="font-weight:500;font-size:11px;color:var(--muted)">— used by Technical Report → System Reports</span></div>
+        <div style="font-weight:700;color:var(--t1B3A6B,#1B3A6B);font-size:13px;margin-bottom:8px">📋 Inspection Check Lists <span style="font-weight:500;font-size:11px;color:var(--muted)">— used by Technical Report → System Reports</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
           ${chkGroups().map(t=>`<button class="btn btn-sm ${ct===t.id?"":"btn-secondary"}" style="${ct===t.id?`background:${t.color};color:#fff;border:none;`:""}font-weight:700" onclick="window._chkTpl='${t.id}';render()">${t.icon} ${escapeHtml(t.short||t.name.split(" ")[0])}</button>`).join("")}
         </div>
-        <div style="background:#F5F8FC;border-left:3px solid ${tpl.color};border-radius:8px;padding:10px 12px;margin-bottom:10px">
-          <div style="font-size:12px;font-weight:700;color:#1B3A6B">${tpl.icon} ${escapeHtml(tpl.name)}</div>
+        <div style="background:var(--tF5F8FC,#F5F8FC);border-left:3px solid ${tpl.color};border-radius:8px;padding:10px 12px;margin-bottom:10px">
+          <div style="font-size:12px;font-weight:700;color:var(--t1B3A6B,#1B3A6B)">${tpl.icon} ${escapeHtml(tpl.name)}</div>
           <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">📐 ${escapeHtml(tpl.standards||"")}</div>
           <div style="font-size:10px;margin-top:6px;color:${custom.length?"#00695C":"#8A6D00"};font-weight:700">${custom.length?`✏️ Customised — ${custom.length} item(s)`:`📘 Using the ${(tpl.checks||[]).length} standards defaults`}</div>
         </div>
@@ -276,7 +278,8 @@ function renderTechClassifications(){
             return `<div style="display:flex;align-items:center;gap:8px;background:var(--card,#fff);border:1px solid var(--line);border-radius:8px;padding:7px 10px">
               <span style="font-size:10px;font-weight:700;color:var(--muted);min-width:20px">${String(i+1).padStart(2,"0")}</span>
               <span style="flex:1;font-size:12px">${escapeHtml(it)}</span>
-              ${rec?`<button onclick="delTechItem('systemChecks','${rec.id}')" style="background:#FDECEA;border:none;color:#C62828;width:20px;height:20px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>`:""}
+              ${rec?`<button onclick="renameTechItem('systemChecks','${rec.id}')" title="Reword" aria-label="Reword" style="background:var(--tE8EEF7,#E8EEF7);border:none;color:var(--t1B3A6B,#1B3A6B);width:20px;height:20px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">✎</button>
+              <button onclick="delTechItem('systemChecks','${rec.id}')" style="background:#FDECEA;border:none;color:#C62828;width:20px;height:20px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>`:""}
             </div>`;}).join("")}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -305,17 +308,17 @@ function renderTechClassifications(){
       </div>`;
   if(tv==="types")      h += `<!-- WORK TYPES -->
       <div style="margin-bottom:18px">
-        <div style="font-weight:700;color:#3949AB;font-size:13px;margin-bottom:8px">🧭 Work Types</div>
+        <div style="font-weight:700;color:var(--t3949AB,#3949AB);font-size:13px;margin-bottom:8px">🧭 Work Types</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
           ${workTypes.length===0?`<span style="font-size:12px;color:#999">None yet</span>`:workTypes.map(w=>`
-            <span style="display:inline-flex;align-items:center;gap:5px;background:#E8EAF6;color:#3949AB;padding:5px 8px 5px 12px;border-radius:16px;font-size:12px;font-weight:600">
+            <span style="display:inline-flex;align-items:center;gap:5px;background:var(--tE8EAF6,#E8EAF6);color:var(--t3949AB,#3949AB);padding:5px 8px 5px 12px;border-radius:16px;font-size:12px;font-weight:600">
               ${escapeHtml(w.name)}
-              <button onclick="delTechItem('techWorkTypes','${w.id}')" style="background:#C5CAE9;border:none;color:#3949AB;width:18px;height:18px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>
+              <button onclick="delTechItem('techWorkTypes','${w.id}')" style="background:var(--tC5CAE9,#C5CAE9);border:none;color:var(--t3949AB,#3949AB);width:18px;height:18px;border-radius:50%;cursor:pointer;font-weight:700;font-size:11px">×</button>
             </span>`).join("")}
         </div>
         <div style="display:flex;gap:6px">
           <input id="newWorkType" placeholder="Add work type (e.g. Standby)" style="flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px">
-          <button class="btn btn-sm" style="background:#3949AB;color:white;border:none;font-weight:700" onclick="addTechItem('techWorkTypes','newWorkType',${workTypes.length})">+ Add</button>
+          <button class="btn btn-sm" style="background:var(--t3949AB,#3949AB);color:white;border:none;font-weight:700" onclick="addTechItem('techWorkTypes','newWorkType',${workTypes.length})">+ Add</button>
         </div>
       </div>
 
@@ -691,9 +694,9 @@ window.addSysCheck=async function(tpl,order){
 };
 // Copy the standards defaults into editable records so they can be reworded
 window.cloneSysDefaults=async function(tpl){
-  const defs=sysTemplate(tpl).checks||[];
+  const defs=chkGroup(tpl).checks||[];   // v347: the list on screen. UPS, BMS, PA, intercom, gates, nurse call and clocks were given the CCTV items
   if(!await uiConfirm(`Copy the ${defs.length} standard items for editing?\n\nYou can then reword or delete any of them.`)) return;
-  for(let i=0;i<defs.length;i++) await fbSave("systemChecks",{template:tpl,name:defs[i],order:i});
+  for(let i=0;i<defs.length;i++) if(!(await fbSave("systemChecks",{template:tpl,name:defs[i],order:i}))) return;
   toast("✏️ Defaults copied — edit freely");
   render();
 };
@@ -744,6 +747,8 @@ window.brandSet = async function(key, value){
     // discards the caret, scrolls back to the top and makes the screen jump.
     // Only the preview needs to move, and it can be written in place.
     brandRepaintPreview();
+    const sc=document.querySelector("#content .brand-save");
+    if(sc && sc.classList.contains("dirty")!==brandDirty()) sc.outerHTML=brandSaveCard();
   }
   // Nothing is written here. The person decides when the wording is finished
   // and presses Save; until then this is a draft on their screen only.
@@ -795,6 +800,21 @@ window.brandReset = async function(){
 // Document Branding used to be the seventh pill inside Technical Classifications,
 // where nobody looking for "the name on the report" would think to look. What
 // every exported document says about the company now has its own tab.
+// v347: on its own, because typing must bring up Save without redrawing the form:
+// the card said "Saved" over wording that was not, with no button to save it.
+function brandSaveCard(){
+  return `<div class="card brand-save${brandDirty()?" dirty":""}">
+    ${brandDirty()
+      ? `<div style="font-size:12px;color:#8F6E22;line-height:1.7;margin-bottom:10px">
+           \u270e You have unsaved changes. Nothing on any report changes until you save \u2014 and when you do, it changes for everyone.
+         </div>
+         <div style="display:flex;gap:8px;flex-wrap:wrap">
+           <button class="btn btn-primary" onclick="brandSave()">Save changes</button>
+           <button class="btn btn-secondary" onclick="brandDiscard()">Discard</button>
+         </div>`
+      : `<div style="font-size:12px;color:var(--muted);line-height:1.7">\u2713 Saved. Every report will use the wording shown above.</div>`}
+  </div>`;
+}
 function brandViewHTML(){
   const b=brandDraft();
   const F=(k,label,ph,note)=>`<div class="field" style="grid-column:1/-1">
@@ -810,7 +830,7 @@ function brandViewHTML(){
     ${note?`<div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.6">${note}</div>`:""}
   </div>`;
   return `
-  <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">
+  <div class="card" style="background:var(--tF5F8FC,#F5F8FC);border:1px dashed var(--line)">
     <div style="font-size:12px;color:var(--muted);line-height:1.7">
       These lines appear on <strong>every</strong> exported document \u2014 PDF and Word alike. A report you send to a client is your company's document, so nothing here is fixed: clear a field to remove that line entirely.
     </div>
@@ -864,17 +884,7 @@ function brandViewHTML(){
     <button class="btn btn-sm btn-secondary" style="margin-top:10px" onclick="brandReset()">Reset to the defaults</button>
   </div>
 
-  <div class="card brand-save${brandDirty()?" dirty":""}">
-    ${brandDirty()
-      ? `<div style="font-size:12px;color:#8F6E22;line-height:1.7;margin-bottom:10px">
-           \u270e You have unsaved changes. Nothing on any report changes until you save \u2014 and when you do, it changes for everyone.
-         </div>
-         <div style="display:flex;gap:8px;flex-wrap:wrap">
-           <button class="btn btn-primary" onclick="brandSave()">Save changes</button>
-           <button class="btn btn-secondary" onclick="brandDiscard()">Discard</button>
-         </div>`
-      : `<div style="font-size:12px;color:var(--muted);line-height:1.7">\u2713 Saved. Every report will use the wording shown above.</div>`}
-  </div>`;
+  ${brandSaveCard()}`;
 }
 function renderCompanyReports(){
   if(!isAdmin()) return `<div class="card"><div class="empty">Admin only.</div></div>`;
@@ -892,38 +902,52 @@ function renderThisDevice(){
 }
 Object.assign(window,{renderThisDevice});
 
-// ── Accent colour (v339) ── the colour that marks the active tab, the
-// bottom-bar item, the + button and focus rings; EJAF gold unless this device
-// chose otherwise (setAccent / accentDerive in 01-core.js). A colour picked
-// by hand is adjusted until it reads on the navy bars, and the card says so.
+// ── Colours (v346) ── ready sets first, then one's own main colour and accent
+// (setLook / setMain / setAccent in 01-core.js). A colour picked by hand is
+// never used raw: it is moved until text reads on it, and the card says so.
+function lookSetsHTML(){
+  if(typeof LOOK_SETS==="undefined" || typeof lookOf!=="function") return "";
+  const cur = lookOf();
+  return `<div class="look-row" role="radiogroup" aria-label="Colour set">${LOOK_SETS.map(s => {
+    const on = s.id === cur, [a, b] = lookPair(s.main);
+    return `<button type="button" class="look-t${on?" on":""}" role="radio" aria-checked="${on}" title="${escapeHtml(s.note)}" onclick="setLook('${s.id}')" style="--a:${a};--b:${b};--c:${s.acc}">
+      <i aria-hidden="true"><u></u><u></u><u></u></i><b>${on?"\u2713 ":""}${escapeHtml(s.lb)}</b><span>${escapeHtml(s.note)}</span></button>`; }).join("")}</div>
+    ${cur==="ejaf"?"":`<div class="look-own">${cur?"":`<span>Your own mix is on.</span>`}<button type="button" class="btn btn-sm btn-ghost" onclick="setLook('ejaf')">\u21A9 Back to EJAF Blue</button></div>`}`;
+}
+function _lookSwatches(list, cur, fn, own, inputLabel){
+  const hit = list.some(a => a.hex === cur);
+  return list.map(a => { const on = a.hex === cur;
+    return `<button type="button" class="acc-sw${on?" on":""}" role="radio" aria-checked="${on}" title="${escapeHtml(a.lb)}" onclick="${fn}('${a.hex}')">
+      <i style="background:${a.hex}" aria-hidden="true"></i><span>${on?"\u2713 ":""}${escapeHtml(a.lb)}${a.hex===own?" (default)":""}</span></button>`; }).join("")
+    + `<label class="acc-sw${hit?"":" on"}" title="Pick any colour">
+      <input type="color" value="${escapeHtml(cur.toLowerCase())}" aria-label="${inputLabel}" onchange="${fn}(this.value)">
+      <span>${hit?"":"\u2713 "}Custom</span></label>`;
+}
+function mainPickerHTML(){
+  if(typeof lookPref!=="function") return "";
+  const cur = lookPref() || LOOK_NAVY, [m1, m2] = lookPair(cur), moved = m1 !== cur && m2 !== cur;
+  return `<div class="look-sec">
+      <div class="look-h">Main colour <span>the header, headings, buttons and table heads. The lines, greys and backgrounds follow it.</span></div>
+      <div class="acc-row" role="radiogroup" aria-label="Main colour">${_lookSwatches(LOOK_SETS.map(s => ({lb:s.lb, hex:s.main})), cur, "setMain", LOOK_NAVY, "Custom main colour")}</div>
+      ${moved ? `<div class="look-n">Your colour ${escapeHtml(cur)} is shown as ${escapeHtml(m1)} and ${escapeHtml(m2)}, dark enough for white text to read on it.</div>` : ""}
+    </div>`;
+}
 function accentPickerHTML(){
   if(typeof ACCENTS==="undefined" || typeof accentPref!=="function") return "";
-  const cur = accentPref() || ACCENT_DEFAULT;
-  const hit = ACCENTS.find(a => a.hex === cur);
-  const d = accentDerive(cur);
-  const sw = ACCENTS.map(a => {
-    const on = a.hex === cur;
-    return `<button type="button" class="acc-sw${on?" on":""}" role="radio" aria-checked="${on}" title="${escapeHtml(a.lb)}" onclick="setAccent('${a.hex}')">
-      <i style="background:${a.hex}" aria-hidden="true"></i><span>${on?"\u2713 ":""}${escapeHtml(a.lb)}${a.hex===ACCENT_DEFAULT?" (default)":""}</span></button>`;
-  }).join("");
-  const custom = `<label class="acc-sw${hit?"":" on"}" title="Pick any colour">
-      <input type="color" value="${escapeHtml(cur.toLowerCase())}" aria-label="Custom accent colour" onchange="setAccent(this.value)">
-      <span>${hit?"":"\u2713 "}Custom</span></label>`;
-  const moved = !hit && d.acc !== cur;
-  return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)">
-      <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Accent colour \u2014 the active tab, the bottom bar, the + button and the focus rings</div>
-      <div class="acc-row" role="radiogroup" aria-label="Accent colour">${sw}${custom}</div>
+  const cur = accentPref() || ACCENT_DEFAULT, d = accentDerive(cur);
+  const moved = !ACCENTS.some(a => a.hex === cur) && d.acc !== cur;
+  return `<div class="look-sec">
+      <div class="look-h">Accent colour <span>the active tab, the bottom bar, the + button and the focus rings</span></div>
+      <div class="acc-row" role="radiogroup" aria-label="Accent colour">${_lookSwatches(ACCENTS, cur, "setAccent", ACCENT_DEFAULT, "Custom accent colour")}</div>
       <div class="acc-prev" aria-hidden="true">
         <span class="acc-prev-bar"><b>Active tab</b><i>Other tab</i></span>
         <span class="btn btn-sm btn-primary" style="pointer-events:none">Save</span>
         <span class="acc-prev-fab">+</span>
       </div>
-      <div style="font-size:10px;color:var(--muted);margin-top:6px;line-height:1.6">${moved
-        ? `Your colour ${escapeHtml(cur)} is shown as ${escapeHtml(d.acc)} so it stays readable on the navy bars. `
-        : ""}Kept on this device only. Reports, PDFs and printed documents keep the EJAF colours.</div>
+      ${moved ? `<div class="look-n">Your colour ${escapeHtml(cur)} is shown as ${escapeHtml(d.acc)} so it stays readable on the main colour.</div>` : ""}
     </div>`;
 }
-window.accentPickerHTML = accentPickerHTML;
+Object.assign(window, {accentPickerHTML, mainPickerHTML, lookSetsHTML});
 
 // ── This Device body (v189), shown by the Settings → This Device tab ──
 // Appearance, notifications and offline readiness: properties of the phone
@@ -946,7 +970,7 @@ function thisDeviceBody(){
       </div>
     </div>
 
-    <div class="card" style="background:#F5F8FC;border:1px dashed var(--line)">
+    <div class="card" style="background:var(--tF5F8FC,#F5F8FC);border:1px dashed var(--line)">
       <div style="font-size:12px;color:var(--muted);line-height:1.7">
         Everything on this tab applies to <strong>this device only</strong>. It is stored on the phone or computer you are using, not on your account, so changing it here affects nobody else and does not follow you to another device.
       </div>
@@ -954,10 +978,14 @@ function thisDeviceBody(){
   ${typeof homeSettingsHTML==="function" ? homeSettingsHTML() : ""}
   <div class="card">
     <div class="sec-hdr">\u{1F3A8} Appearance</div>
-    <p style="font-size:11px;color:var(--muted);line-height:1.7;margin-bottom:10px">
-      The navy of the brand never changes \u2014 these change the surface it sits on, and the accent below changes the colour that marks where you are.
-      Saved on this device, because glare depends on where you are standing.
-    </p>
+    <div class="look-sec first">
+      <div class="look-h">Colour set <span>one tap changes the main colour, the accent, the lines and the background together</span></div>
+      ${lookSetsHTML()}
+    </div>
+    ${mainPickerHTML()}
+    ${accentPickerHTML()}
+    <div class="look-sec">
+    <div class="look-h">Surface <span>the page and the cards behind it all. Glare depends on where you are standing.</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${PALETTES.map(p=>{const on=currentPalette()===p.id;
         return `<button type="button" class="pal-tile${on?" on":""}" onclick="setPalette('${p.id}')" title="${escapeHtml(p.note)}" aria-pressed="${on}" style="--sw:${p.sw}">
@@ -965,15 +993,16 @@ function thisDeviceBody(){
           <b>${on?"\u2713 ":""}${escapeHtml(p.lb)}</b><span>${escapeHtml(p.note)}</span>
         </button>`;}).join("")}
     </div>
-    <div style="display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);flex-wrap:wrap">
-      <span style="font-size:11px;color:var(--muted)">Light or dark</span>
+    </div>
+    <div class="look-sec" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span class="look-h" style="margin:0">Light or dark</span>
       ${(()=>{ const tp=(typeof themePref==="function")?themePref():"auto";
         const B=(id,ic,lb)=>`<button type="button" class="btn btn-sm ${tp===id?"btn-primary":"btn-ghost"}" aria-pressed="${tp===id}" onclick="setThemePref('${id}');render()">${tp===id?"\u2713 ":""}${ic} ${lb}</button>`;
         return `<span role="group" aria-label="Light or dark" style="display:inline-flex;gap:6px;flex-wrap:wrap">${B("light","\u2600\uFE0F","Light")}${B("dark","\u{1F319}","Dark")}${B("auto","\u{1F4F1}","Auto")}${B("sun","\u{1F305}","Sun")}</span>`; })()}
       <span style="font-size:10px;color:var(--muted)">Auto follows your phone's setting. <b>Sun</b> follows the sun: Outdoor by day, warm around sunset, Dark at night. Dark overrides the palette while it is on.</span>
       ${typeof themePref==="function"&&themePref()==="sun"&&typeof sunThemeNote==="function"?`<span style="flex-basis:100%;font-size:11.5px;line-height:1.6;padding:8px 10px;border-radius:10px;background:var(--surface-2,rgba(0,0,0,.04));color:var(--text)">\u{1F305} ${escapeHtml(sunThemeNote())}</span>`:""}
     </div>
-    ${accentPickerHTML()}
+    <div class="look-n" style="margin-top:12px">Kept on this device only. Reports, PDFs and printed documents keep the EJAF colours. Colours that carry a meaning stay as they are: status, warnings, hours and overtime, projects and the systems in Drawings.</div>
   </div>
   <div class="card">
     <div class="sec-hdr">\u2600\uFE0F Outdoor mode and text size</div>
@@ -1022,22 +1051,22 @@ function thisDeviceBody(){
   ${isAdmin()?(()=>{ const src=(window.__fb&&window.__fb.sdkSource)||"unknown";
     const ok = src==="bundled" || src==="mirror";
     return `<div class="card" style="border-left:4px solid ${ok?'var(--ok)':'var(--warn)'}">
-      <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:var(--f-sm);padding:2px 8px;border-radius:var(--r-md);font-weight:700">📡</span> Offline readiness</div>
+      <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:var(--f-sm);padding:2px 8px;border-radius:var(--r-md);font-weight:700">📡</span> Offline readiness</div>
       <p style="font-size:var(--f-md);color:var(--muted);margin:8px 0 0;line-height:1.65">Engine loaded via <strong style="color:${ok?'var(--ok)':'var(--warn)'}">${escapeHtml(src)}</strong>.<br>${
         src==="bundled" ? "✅ Guaranteed — the engine ships with the app, so it starts with no signal at all."
         : src==="mirror" ? "✅ Cached on this device — offline launch should work."
         : "⚠️ Loaded straight from the internet, so a cold start with no signal will fail. Put the three Firebase SDK files in a <strong>sdk/</strong> folder beside index.html to fix this permanently."}</p>
     </div>`; })():""}
   <div class="card" style="border-left:4px solid ${_sn?'#2E7D32':'#C9A84C'}">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> 🔔 Device Notifications ${_sn?'<span style="font-size:10px;background:#E8F5E9;color:#2E7D32;padding:2px 8px;border-radius:8px;font-weight:700">ON</span>':''}</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">05</span> 🔔 Device Notifications ${_sn?'<span style="font-size:10px;background:#E8F5E9;color:#2E7D32;padding:2px 8px;border-radius:8px;font-weight:700">ON</span>':''}</div>
     <p style="font-size:12px;color:var(--muted);margin:8px 0 12px">Task assignments & alerts appear in your phone's notification tray with sound — while the app is open or in the background.</p>
     ${_sn?`<button class="btn btn-secondary" onclick="disableSysNotifs()">Turn off</button>`
-         :`<button class="btn btn-primary" style="background:#C9A84C;color:#1B3A6B;font-weight:700;border:none" onclick="enableSysNotifs()">🔔 Enable</button>`}
+         :`<button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700;border:none" onclick="enableSysNotifs()">🔔 Enable</button>`}
   </div>
   ${(()=>{ // v339: push — reaches the phone when the app is closed (09-tasks-requests.js)
     const sup = typeof pushSupported==="function" && pushSupported(), on = sup && pushOn(), key = typeof pushVapid==="function" ? pushVapid() : "";
     return `<div class="card" style="border-left:4px solid ${on?'var(--ok)':'var(--brand-acc,#C9A84C)'}">
-    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:#C9A84C;color:#1B3A6B;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">06</span> 📲 Notifications when the app is closed ${on?'<span style="font-size:10px;background:var(--ok-bg);color:var(--ok);padding:2px 8px;border-radius:8px;font-weight:700">ON</span>':''}</div>
+    <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">06</span> 📲 Notifications when the app is closed ${on?'<span style="font-size:10px;background:var(--ok-bg);color:var(--ok);padding:2px 8px;border-radius:8px;font-weight:700">ON</span>':''}</div>
     <p style="font-size:12px;color:var(--muted);margin:8px 0 12px;line-height:1.6">Push notifications reach this phone even when Girêk is closed: a task assigned to you, a task confirmed or done, a new client request, an approved or returned work entry, an expense claim approved or settled. ${key?"":"They need a one-time setup by the admin (the web push key below, Firestore rules v71 and the push function: see the Arabic push guide in the package)."}</p>
     ${!sup ? `<div style="font-size:12px;color:var(--warn)">This browser cannot receive push notifications. On Android use the Girêk app or Chrome.</div>`
       : on ? `<button class="btn btn-secondary" onclick="pushDisable()">Turn off on this phone</button>`

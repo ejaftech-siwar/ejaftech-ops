@@ -224,7 +224,11 @@ function renderRecRegister(){
   const scoped = all.filter(it => (!F.client || it.client === F.client) && (!F.project || it.project === F.project));
   const cnt = k => scoped.filter(it => it.st === k).length;
   // Money of the linked quotations — each quotation once, each currency apart.
+  // v347: amounts only for those who may see money elsewhere (pfMoney, 01), and the
+  // quotation is a button only for those who can open Finance.
+  const money = typeof pfMoney !== "function" || pfMoney(), fin = getTabs().includes("Finance");
   const value = sts => {
+    if(!money) return "";
     const seen = {}, by = {};
     scoped.forEach(it => {
       if(!sts.includes(it.st)) return;
@@ -247,7 +251,10 @@ function renderRecRegister(){
                  || ((REC_PRI_RANK[a.pri] ?? 1) - (REC_PRI_RANK[b.pri] ?? 1))
                  || String(a.due || "9999").localeCompare(String(b.due || "9999"))
                  || String(b.reportDate).localeCompare(String(a.reportDate)));
-  const sel = Object.keys(window._recSel).filter(k => window._recSel[k] && list.some(it => it.key === k));
+  // v347: every ticked one counts, also those a filter hides now: the button said
+  // "One quotation for 1" and drafted three.
+  const sel = Object.keys(window._recSel).filter(k => window._recSel[k] && all.some(it => it.key === k));
+  const hid = sel.filter(k => !list.some(it => it.key === k)).length;
   const high = scoped.filter(it => it.st === "open" && it.pri === "High").length;
   const stOpt = [["active", "Active"], ["open", "Open"], ["quoted", "Quoted"], ["approved", "Approved"], ["closed", "Closed"], ["all", "All"]];
 
@@ -275,12 +282,12 @@ function renderRecRegister(){
       </div>
       <div class="rec-src">\u{1F3E2} ${escapeHtml([it.client, it.project, it.site].filter(Boolean).join(" · ") || "—")}
         <button type="button" class="rec-lnk" onclick="recOpenReport(${jsArg(it.reportId)})">\u{1F4C4} Report${it.reportDate ? " of " + escapeHtml(fmtDate(it.reportDate)) : ""}</button></div>
-      ${q ? `<div class="rec-q">\u{1F4B0} <button type="button" class="rec-lnk" onclick="recOpenQuote(${jsArg(q.id)})">${escapeHtml(q.ref || "Quotation")}</button>
-          · ${escapeHtml(curFmt(q.total || 0, q.currency))}
+      ${q ? `<div class="rec-q">\u{1F4B0} ${fin ? `<button type="button" class="rec-lnk" onclick="recOpenQuote(${jsArg(q.id)})">${escapeHtml(q.ref || "Quotation")}</button>` : escapeHtml(q.ref || "Quotation")}
+          ${money ? `· ${escapeHtml(curFmt(q.total || 0, q.currency))}` : ""}
           ${qst ? `<span class="pmx-chip" style="background:${qst.bg};color:${qst.fg}">${escapeHtml(qst.lb)}</span>` : ""}</div>`
         : (it.track && it.track.q ? `<div class="rec-q" style="color:var(--muted)">The quotation it was priced in has been deleted.</div>` : "")}
       ${admin ? `<div class="rec-a">
-        ${canQuote ? `<button type="button" class="btn btn-sm" style="background:#2E5FA3;color:#fff;border:none" onclick="recQuote([${jsArg(it.key)}])">\u{1F4B0} Quote</button>` : ""}
+        ${canQuote ? `<button type="button" class="btn btn-sm" style="background:var(--t2E5FA3,#2E5FA3);color:#fff;border:none" onclick="recQuote([${jsArg(it.key)}])">\u{1F4B0} Quote</button>` : ""}
         ${["done", "dropped"].includes(it.st) ? "" : `<button type="button" class="btn btn-sm btn-secondary" onclick="recMark(${jsArg(it.key)},'done')">✓ Done</button>`}
         ${it.st === "open" ? `<button type="button" class="btn btn-sm btn-secondary" onclick="recMark(${jsArg(it.key)},'dropped')">Not needed</button>` : ""}
         ${["done", "dropped", "declined"].includes(it.st) ? `<button type="button" class="btn btn-sm btn-secondary" onclick="recMark(${jsArg(it.key)},'open')">↺ Reopen</button>` : ""}
@@ -310,8 +317,8 @@ function renderRecRegister(){
       ? "Nothing matches these filters."
       : "No recommendations yet. They appear here once a <b>Multi-System Maintenance Report</b> with recommendations is <b>saved</b>."}</div></div>`}
   ${admin && sel.length ? `<div class="rec-bulk">
-      <span><b>${sel.length}</b> selected</span>
-      <button type="button" class="btn btn-sm" style="background:#C9A84C;color:#1B3A6B;border:none;font-weight:700" onclick="recQuote()">\u{1F4B0} One quotation for ${sel.length}</button>
+      <span><b>${sel.length}</b> selected${hid ? ` (${hid} hidden by the filters)` : ""}</span>
+      <button type="button" class="btn btn-sm" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);border:none;font-weight:700" onclick="recQuote()">\u{1F4B0} One quotation for ${sel.length}</button>
       <button type="button" class="btn btn-sm btn-secondary" onclick="recClearSel()">Clear</button>
     </div>` : ""}`;
 }

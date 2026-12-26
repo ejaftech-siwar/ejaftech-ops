@@ -194,9 +194,12 @@ function _tpCtx(o){
   const nB = Math.max(1, Math.round(dU / o.bay)); c.gu = [];
   for(let i = 0; i <= nB; i++) c.gu.push(_tpR(c.u0 + dU * i / nB));
   let cw = o.cw;
+  // v347: how deep the strip with the stairs has to be so that a tread is no less than 25 cm. In a
+  // building of several floors 10 to 26 m wide the flights were pressed into 3 m, with treads of 11 cm
+  const stD = c.tot > 1 ? _tpR(_tpStair(Math.max(o.hG, o.nf > 1 ? o.hT : 0, o.nb ? o.hB : 0)).n / 2 * 0.25 + 2.5) : 0;
   // ── strips and corridors ──
   if(T.plan === "strip" || T.plan === "shell"){
-    if(dV < cw + 6.4){                                                                  // one row of rooms, the corridor behind it
+    if(dV < cw + Math.max(6.4, stD ? stD + 3.2 : 0)){                                                                  // one row of rooms, the corridor behind it
       cw = Math.min(cw, Math.max(1.1, dV * 0.25));
       const v = _tpR(c.v1 - cw);
       c.strips.push({v0:c.v0, v1:v, ci:0, s:1, ext:1, front:1}); c.cors.push([v, c.v1]); c.one = 1;
@@ -206,7 +209,8 @@ function _tpCtx(o){
       const D = (dV - n * cw) / (2 * n);
       let v = c.v0;
       for(let k = 0; k < n; k++){
-        const a = _tpR(v), b = _tpR(v + D), e = _tpR(v + D + cw), g = k === n - 1 ? c.v1 : _tpR(v + 2 * D + cw);
+        const x = k ? 0 : Math.max(0, Math.min(stD - D, D - 3.2));                          // v347: the first corridor gives way to the stairs behind it
+        const a = _tpR(v), b = _tpR(v + D - x), e = _tpR(v + D - x + cw), g = k === n - 1 ? c.v1 : _tpR(v + 2 * D + cw);
         c.strips.push({v0:a, v1:b, ci:k, s:1, ext:k === 0 ? 1 : 0, front:k === 0 ? 1 : 0});
         c.cors.push([b, e]);
         c.strips.push({v0:e, v1:g, ci:k, s:-1, ext:k === n - 1 ? 1 : 0, back:k === n - 1 ? 1 : 0});
@@ -214,7 +218,7 @@ function _tpCtx(o){
       }
     }
   } else if(T.plan === "dc"){
-    const D1 = _tpR(Math.min(7, Math.max(4.2, dV * 0.2))), D3 = _tpR(Math.min(7.5, Math.max(4.5, dV * 0.2)));
+    const D1 = _tpR(Math.min(7, Math.max(4.2, dV * 0.2, dV >= 13 ? stD : 0))), D3 = _tpR(Math.min(7.5, Math.max(4.5, dV * 0.2)));
     if(dV < 10 || dU < 14){                                                             // a computer room with its rooms in one row
       cw = Math.min(1.8, Math.max(1.2, dV * 0.22));
       const v = _tpR(c.v0 + cw);
@@ -222,13 +226,13 @@ function _tpCtx(o){
     } else {
       const a = _tpR(c.v0 + D1), b = _tpR(a + cw);
       c.strips.push({v0:c.v0, v1:a, ci:0, s:1, ext:1, front:1}); c.cors.push([a, b]);
-      if(dV >= 20){
+      if(dV >= (stD ? 23 : 20)){
         const g = _tpR(c.v1 - D3), e = _tpR(g - cw);
         c.strips.push({v0:b, v1:e, ci:0, s:-1, hall:1}); c.cors.push([e, g]); c.strips.push({v0:g, v1:c.v1, ci:1, s:-1, ext:1, back:1});
       } else c.strips.push({v0:b, v1:c.v1, ci:0, s:-1, hall:1, ext:1, back:1});
     }
   } else if(T.plan === "hall"){
-    const D1 = _tpR(Math.min(T.D, Math.max(3, dV * 0.22))), D3 = _tpR(Math.min(5, Math.max(3, dV * 0.16)));
+    const D1 = _tpR(Math.min(T.D, Math.max(3, dV * 0.22, dV >= 12 ? stD : 0))), D3 = _tpR(Math.min(5, Math.max(3, dV * 0.16)));
     c.adm = o.ty === "fact" || dV >= 12;
     if(c.adm && o.ty === "fact"){
       const a = _tpR(c.v0 + D1), b = _tpR(a + cw);
@@ -289,12 +293,13 @@ function _tpCtx(o){
       if(riser){ riserAt(s1, r1, riser); r1 += riser; }
       wcs.forEach(w => { room(s2, l2 - w[2], w[2], w[0], w[1]); l2 -= w[2]; });
       if(wells){ wellAt(s2, r2, 3.0); r2 += 3.0; }
+      // v347: the stairs first, then the other light wells: asked for three wells, a building lost its second stair
+      const ends = [[c.u1 - sw, "Stair 2"], [lft, "Stair 3"], [_tpR(c.u0 + dU * 0.25), "Stair 4"]];
+      for(let k = 1; k < c.nS; k++){ const E = ends[k - 1]; if(E && !res[s1].some(q => E[0] < q[1] + 0.5 && E[0] + sw > q[0] - 0.5)) stairAt(s1, E[0], E[1]); }
       for(let k = 1; k < wells; k++){                                                   // the others spread along the inside strips
         const si = 1 + (k % Math.max(1, c.strips.length - 2)), t = k % 2 ? 0.2 : 0.8, u = _tpR(c.u0 + dU * (t + 0.08 * Math.floor(k / 2) * (k % 2 ? -1 : 1)) - 1.5);
         if(u > c.u0 + 3 && u + 3 < c.u1 - 3 && !res[si].some(q => u < q[1] + 1.6 && u + 3 > q[0] - 1.6)) wellAt(si, u, 3.0);
       }
-      const ends = [[c.u1 - sw, "Stair 2"], [lft, "Stair 3"], [_tpR(c.u0 + dU * 0.25), "Stair 4"]];
-      for(let k = 1; k < c.nS; k++){ const E = ends[k - 1]; if(E && !res[s1].some(q => E[0] < q[1] + 0.5 && E[0] + sw > q[0] - 0.5)) stairAt(s1, E[0], E[1]); }
       if(dU > 50) [c.u0 + dU * 0.2, c.u0 + dU * 0.8].forEach(u => { const p = _tpR(u - cw / 2), q = _tpR(u + cw / 2); if(!res.slice(1, -1).some(R => R.some(z => p < z[1] + 1.8 && q > z[0] - 1.8))){ for(let k = 1; k + 1 < c.strips.length; k++) take(k, p, q); c.cross.push([p, q]); } });
     } else {
       // one corridor: everything in the strip away from the street (or, with
@@ -312,9 +317,9 @@ function _tpCtx(o){
         if(riser){ riserAt(si, a, riser); a += riser; }
         wcs.forEach(w => { room(si, a, w[2], w[0], w[1]); a += w[2]; });
         if(wells){ wellAt(si, a, 2.8); a += 2.8; }
-        for(let k = 1; k < wells; k++){ const s2 = si, u = _tpR(c.u0 + dU * [0.18, 0.84, 0.32, 0.7, 0.08, 0.93, 0.25][(k - 1) % 7]); if(!res[s2].some(q => u < q[1] + 1.6 && u + 2.8 > q[0] - 1.6)) wellAt(s2, u, 2.8); }
         const ends = [[c.u1 - sw, "Stair 2"], [lft, "Stair 3"]];
         for(let k = 1; k < c.nS; k++){ const E = ends[k - 1]; if(E && !res[si].some(q => E[0] < q[1] + 0.3 && E[0] + sw > q[0] - 0.3)) stairAt(si, E[0], E[1]); }
+        for(let k = 1; k < wells; k++){ const s2 = si, u = _tpR(c.u0 + dU * [0.18, 0.84, 0.32, 0.7, 0.08, 0.93, 0.25][(k - 1) % 7]); if(!res[s2].some(q => u < q[1] + 1.6 && u + 2.8 > q[0] - 1.6)) wellAt(s2, u, 2.8); }
       } else if(c.nS) stairAt(si, _tpR(c.u1 - sw), "Stair 1");
     }
   } else if(T.plan === "hall" && c.nS){ /* a warehouse has one floor */ c.nS = 0; }
@@ -322,7 +327,9 @@ function _tpCtx(o){
   // Its foot needs a level place to turn, and no more than one in four to climb
   c.ramp = null;
   if(o.nb && o.park && T.plan === "strip" && dU >= 24 && dV >= 15){
-    const flat = 4.4, run = _tpC(Math.min(o.hB * 6, dV - flat));
+    const flat = 4.4; let run = _tpC(Math.min(o.hB * 6, dV - flat));
+    // v347: its head stopped inside a corridor and closed the corridor's end: the room behind had no door
+    const cr = dV >= 26 && c.cors.find(q => c.v0 + run > q[0] + 0.01 && c.v0 + run > q[1] - 1.5 && c.v0 + run < q[1] + 0.01); if(cr && cr[0] - c.v0 >= o.hB * 3.8) run = _tpC(cr[0] - c.v0);
     if(run >= o.hB * 3.8){
       if(dV >= 26 && !c.core.some(q => q.u0 < c.u0 + 4.15 && q.v0 < c.v0 + run + 0.2)) c.ramp = {inn:1, run, r:[c.u0, _tpR(c.u0 + 4.2), c.v0, _tpR(c.v0 + run)]};
       else c.ramp = {run, r:[_tpR(c.u0 - 4.2), c.u0, c.v0, _tpR(c.v0 + run + flat)]};
@@ -427,7 +434,22 @@ function _tpFloorRects(c, f){
       const ll = Math.max(3, Math.min(8, dU * 0.18));
       let end = _tpR(c.u0 + ll);
       c.res.forEach(L => L.forEach(q => { if(q[0] < end + 1.8) end = Math.max(end, 0); }));
-      if(!c.res.some(L => L.some(q => q[0] < end + 0.01))){
+      if(P.hall){
+        // v347: a bank or a telecom company deeper than it is long had an empty lobby at the street and no
+        // banking hall, tellers or customer hall at all: the hall is the space at the street
+        const m = c.res.reduce((v, L) => L.reduce((w, q) => Math.min(w, q[0]), v), c.u1), e0 = c.u0 + Math.max(6, Math.min(16, dU * 0.34));
+        end = _tpR(m - e0 < 2.6 ? m : e0);
+        if(end - c.u0 >= 4.5){
+          add(c.u0, end, c.v0, c.v1, {n:P.hall.n, k:P.hall.k, ext:1, street:1});
+          if(P.hall.sub === "bank"){
+            const t = _tpR(Math.max(c.u0 + 2.6, end - 2.8)); add(t, end, s0.v0, s0.v1, {n:"Tellers", k:"off", front:"glass", teller:1, nofx:1});
+            if(end - c.u0 > 7 && dV > 9) add(c.u0, c.u0 + 3, c.v1 - 3.4, c.v1, {n:"ATM lobby", k:"shop", ext:1, nofx:1, to:P.hall.n, front:"glass"});
+          }
+          cut.forEach(L => L.push([c.u0, end]));
+          f.lob = 1;
+        }
+      }
+      else if(!c.res.some(L => L.some(q => q[0] < end + 0.01))){
         add(c.u0, end, c.v0, c.v1, {n:"Entrance lobby", k:"lob", ext:1, g:"lobby", street:1});
         cut.forEach(L => L.push([c.u0, end]));
         f.lob = 1;
@@ -437,7 +459,10 @@ function _tpFloorRects(c, f){
       const hallW = P.hall ? Math.min(dU * P.hall.w, 24) : 0, lw = P.hall ? Math.max(2.6, Math.min(4.5, dU * 0.12)) : wl;
       let a = c.um - (P.hall ? 0 : lw / 2);
       if(c.one || T.plan === "dc" || hallH){ a = Math.max(c.u0, c.um - lw); c.res[0].forEach(q => { if(a + lw > q[0] && a < q[1]) a = q[0] - lw; }); a = Math.max(c.u0, a); }
-      if(P.hall){ a = _tpR(Math.max(c.u0, Math.min(c.u1 - lw, c.um + hallW / 2 - lw * 0.2))); if(c.u1 - a - lw < 2.6) a = _tpR(c.u1 - lw); }
+      if(P.hall){ a = _tpR(Math.max(c.u0, Math.min(c.u1 - lw, c.um + hallW / 2 - lw * 0.2))); if(c.u1 - a - lw < 2.6) a = _tpR(c.u1 - lw);
+        // v347: with one row of rooms the stairs and lifts stand in the same row: the hall and its entrance take the
+        // longest free part of it (they were drawn under the stairs, and a narrow bank or shop had no way in)
+        if(c.one){ let u = c.u0, g = [u, u]; c.res[0].concat([[c.u1, c.u1]]).sort((x, y) => x[0] - y[0]).forEach(q => { if(q[0] - u > g[1] - g[0]) g = [u, q[0]]; u = Math.max(u, q[1]); }); a = _tpR(Math.max(g[0], g[1] - lw)); } }
       add(a, a + lw, s0.v0, s0.v1, {n:P.hall ? "Staff entrance" : T.plan === "dc" ? "Secured lobby" : "Entrance lobby", k:"lob", ext:1, g:"lobby"});
       cut[0].push([_tpR(a), _tpR(a + lw)]);
       if(P.hall){
@@ -580,7 +605,10 @@ function _tpProgDc(c, f){
   const hallFill = [_tpI("Data hall", "dh", Math.max(10, Math.min(24, dU * 0.5)), {min:4.5})];
   if(c.mini) return {must:[_tpI("Data hall", "dh", dU * 0.5, {min:3, hall:1, any:1}), _tpI("UPS & batteries", "tec", dU * 0.2, {min:2, hall:1, any:1}), _tpI("NOC / staff", "noc", dU * 0.2, {min:2.2, hall:1, any:1})], fill:[_tpI("Store", "sto", 2.4, {min:1.5})], hallFill:[_tpI("Store", "sto", 2.4, {min:1.5})]};
   const crac = [-1, 1].map(ord => _tpI("Cooling gallery", "crac", 2.6, {min:2, hall:1, ord}));
-  const pow = [["LV room A", 5.4], ["UPS A", 5.4], ["Battery A", 3.6], ["LV room B", 5.4], ["UPS B", 5.4], ["Battery B", 3.6]].map(x => _tpI(x[0], "tec", x[1], Object.assign({min:2.4, at:"b"}, single ? {hall:1, any:1} : {only:"back"})));
+  const pow = [["LV room A", 5.4], ["UPS A", 5.4], ["Battery A", 3.6], ["LV room B", 5.4], ["UPS B", 5.4], ["Battery B", 3.6]].map(x => _tpI(x[0], "tec", x[1], Object.assign({min:2.4, at:"b"}, single ? {hall:1, any:1, ord:2} : {only:"back"})));
+  // v347: less than 20 m deep, the power rooms share the row of the data hall and took all of it: a data centre
+  // of 36 × 18 m had no data hall. It comes first now, between its cooling galleries; the power rooms get the rest
+  const main = single && f.i >= 0 ? [_tpI("Data hall", "dh", hallFill[0].w, {min:Math.max(4.5, dU * 0.36), hall:1})].concat(crac) : [];
   const up = f.i > 0;
   if(f.i < 0){                                                                           // a basement holds the plant
     const ph = [_tpI("Plant room", "tec", 14, {min:5})];
@@ -589,7 +617,7 @@ function _tpProgDc(c, f){
   const front = up ? [_tpI("MMR B (meet-me)", "srv", 4.2, {min:2.6, at:"f"}), _tpI("Staging", "sto", 5.4, {min:3, at:"f"}), _tpI("ELV room", "elv", 2.6, {min:1.8, at:"f"}), _tpI("Gas cylinders", "tec", 2.8, {min:1.8, at:"f"})]
     : [_tpI("Security & CCTV", "sec", 3.6, {min:2.4, at:"f", only:"front"}), _tpI("NOC", "noc", 8.4, {min:4, at:"f"}), _tpI("MMR A (meet-me)", "srv", 4.2, {min:2.6, at:"f"}), _tpI("Staging & build", "sto", 6, {min:3, at:"f"}), _tpI("Meeting room", "meet", 4.8, {min:3.2, at:"f"}), _tpI("Gas cylinders", "tec", 2.8, {min:1.8, at:"f"}), _tpI("Loading bay", "sto", 5, {min:3.2, at:"b", only:"back", ext:1, load:1})];
   const gen = single || up ? [] : [_tpI("Generators", "tec", 9, {min:4, at:"b", only:"back", ext:1}), _tpI("Transformers", "tec", 5.4, {min:3, at:"b", only:"back", ext:1})];
-  return {must:front.concat(gen, pow, crac), fill:[_tpI("Office", "off", 3.6, {min:2.6})], back:[_tpI("Store", "sto", 4.8, {min:2.4}), _tpI("Chillers & pumps", "tec", 8, {min:3})], hallFill, dark:hallFill, dcHall:1};
+  return {must:front.concat(gen, main, pow, single ? [] : crac), fill:[_tpI("Office", "off", 3.6, {min:2.6})], back:[_tpI("Store", "sto", 4.8, {min:2.4}), _tpI("Chillers & pumps", "tec", 8, {min:3})], hallFill, dark:hallFill, dcHall:1};
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -731,7 +759,8 @@ function _tpPlan(c, f){
       if(typeof r.to === "string") L = E.filter(e => { const q = oth(e, r); return q && q.n === r.to && Math.abs(q.x0 - r.x0) < 40; });
       if(r.to === 1) L = E.filter(e => { const q = oth(e, r); return q && (q.k === "ward" || q.k === "liv"); });
       if(r.teller) L = E.filter(e => { const q = oth(e, r); return q && q.K.open; });
-      if(!L.length && !K.lift) L = E.filter(e => { const q = oth(e, r); return q && q.k === "cor" && len(e) > 1.5; });
+      // v347: a stair beside a cross corridor took its door on the long side, and its flights lay across the 2.7 m (treads of 9 cm): below, the short side is looked for in every space that leads on
+      if(!L.length && !K.lift && !K.stair) L = E.filter(e => { const q = oth(e, r); return q && q.k === "cor" && len(e) > 1.5; });
       if(!L.length) L = E.filter(e => { const q = oth(e, r); return q && q.K.open && (!K.lift || q.k === "llob"); });
       if(!L.length) L = E.filter(e => { const q = oth(e, r); return q && q.K.pass && q !== r; });
       if(!L.length && !K.lift && !K.void && !r.ext && !r.solo) L = E.filter(e => { const q = oth(e, r); return q && !q.K.void && !q.K.stair && !q.K.lift && !q.K.wt; });
@@ -762,8 +791,8 @@ function _tpPlan(c, f){
       const front = out.filter(e => e.hor && Math.abs(e.p - Y[0]) < 0.01), L = (front.length ? front : out).sort((a, b) => len(b) - len(a));
       if(K.ramp){ const e = out.filter(e => (sw ? !e.hor && Math.abs(e.p - r.rc[0].x0) < 0.01 : e.hor && Math.abs(e.p - r.rc[0].y0) < 0.01))[0]; if(e && [3.6, 3.3, 3.0, 2.7, 2.4].some(w => putDoor(e, w, r.out ? "open" : "roller", r, 0, {ht:r.out ? 1.1 : 3}))) r.doors++; }
       else if(r.k === "lob" || r.k === "shop"){ const e = L[0]; if(e){ if(putDoor(e, Math.min(2.4, Math.max(1.6, len(e) * 0.3)), "slide", r, 0, {}) || putDoor(e, 1.0, "single", r, 0, {})) r.doors++; } }
-      else if(r.k === "icu"){ const e = L[0]; if(e){ putDoor(e, 2.4, "slide", r, 0, {}); r.doors++; } }
-      else if(r.shell){ const e = L[0]; if(e){ putDoor(e, 2.4, "slide", r, 0, {}); r.doors++; } }
+      // v347: a narrower door, or another side, where 2.4 m does not fit: a small empty building had no way in
+      else if(r.k === "icu" || r.shell){ if(L.some(e => putDoor(e, 2.4, "slide", r, 0, {}) || putDoor(e, 1.6, "double", r, 0, {}) || putDoor(e, 1.0, "single", r, 0, {}))) r.doors++; }
       else { const e = L[0], big = /Generator|Transformer|Loading|Compressor/.test(r.n); if(e){ putDoor(e, big ? 2.4 : r.solo ? 1.0 : Math.min(1.6, spec[1]), big ? (r.load || /Loading/.test(r.n) ? "roller" : "double") : r.solo ? "single" : spec[0], r, 0, {fr:""}); r.doors++; } }
     }
     if(r.load && r.k === "hall" && f.i === 0){                                           // loading doors along the outside
@@ -1143,7 +1172,7 @@ window.dwTpType = function(k){
   const T = DW_TPL[k], old = DW_TPL[S.ty];
   // sizes typed by hand stay; the ones of the last kind give way to this one's
   if(String(S.L) === String(old.L) && String(S.W) === String(old.W)){ S.L = T.L; S.W = T.W; }
-  if(S.nf === old.nf || T.one) S.nf = T.nf; if(S.nb === old.nb || T.noB) S.nb = T.nb;
+  if(S.nf === old.nf || T.one) S.nf = T.nf; S.nf = Math.min(S.nf, T.xF || 40); if(S.nb === old.nb || T.noB) S.nb = T.nb;
   ["hG", "hT", "hB", "hall", "bay", "cw", "wells", "lifts", "stairs"].forEach(q => { delete S[q]; });
   S.ty = k; S.show = null; S.area = _dwVal("dwNArea"); S.site = _dwVal("dwNSite");
   const b = document.querySelector("#dwSheet .dw-body"), y = b ? b.scrollTop : 0;
@@ -1174,7 +1203,7 @@ function _dwTpShow(){
   const msg = [];
   if(miss) msg.push("Type the length and the width in metres.");
   else { if(Math.abs(o.L - S.L) > 0.005) msg.push(`Length is taken as ${o.L} m (${T.mL} to ${T.xL || 300} m).`); if(Math.abs(o.W - S.W) > 0.005) msg.push(`Width is taken as ${o.W} m (${T.mW} to ${T.xW || 200} m).`); }
-  if(warn){ warn.textContent = msg.join(" "); warn.classList.toggle("tp-bad", !!msg.length); }
+  const say = () => { if(warn){ warn.textContent = msg.join(" "); warn.classList.toggle("tp-bad", !!msg.length); } }; say();
   if(go) go.disabled = miss;
   const lv = []; for(let i = o.nf - 1 + (o.rf ? 1 : 0); i >= -o.nb; i--) lv.push(i);
   if(!lv.includes(S.show)) S.show = 0;
@@ -1186,6 +1215,15 @@ function _dwTpShow(){
     pic.innerHTML = dwPlanThumb(d, {w:420, h:300});
     const nR = f.rooms.filter(r => r.nm !== "Corridor").length, tot = o.nb + o.nf, sum = document.getElementById("tpSum");
     if(sum) sum.textContent = `${dwFloorNm(S.show, o.nf, o.nb)} · ${nR} room${nR === 1 ? "" : "s"} · ${f.opens.filter(q => q.k === "door").length} doors · ${f.opens.filter(q => q.k === "win").length} windows${tot > 1 ? ` — ${tot} floors${o.rf ? " and the roof" : ""}` : ""}, ${o.L} × ${o.W} m`;
+    // v347: what was asked for and does not fit is said, not left out without a word
+    if(tot > 1){
+      [["stairs", "stair", "stairs", "stair"], ["lifts", "lift", "lifts", "lift"], ["wells", "well", "light wells", "light well"]].forEach(([k, q, many, one]) => {
+        if(S[k] == null || !(o[k] >= 0) || k === "lifts" && T.plan === "hall" || k === "wells" && T.plan !== "strip" && T.plan !== "shell") return; const n = R.c.core.filter(x => x.k === q).length;
+        if(n < o[k]) msg.push(`${o[k]} ${o[k] === 1 ? one : many} asked for, ${n || "none"} fit${n === 1 || !n ? "s" : ""} in this size.`);
+      });
+      const st = f.roof ? null : f.fx.find(q => q.k === "stairU"); if(st && (st.dp - 1.3) / (st.p.n / 2) < 0.2) msg.push("The stairs come out too steep at this width: make the building wider or its floors lower.");
+      say();
+    }
   }catch(e){ console.warn("template", e); pic.innerHTML = `<div class="tp-none">This size could not be drawn: ${escapeHtml((e && e.message) || "")}</div>`; }
 }
 // A picture of a plan, fitted: the preview here and the floors of a building (69).
@@ -1235,7 +1273,7 @@ window.dwTplCreate = async function(){
     await new Promise(r => setTimeout(r, 30));
     const R = dwTplFloors(o), n = R.floors.length;
     const no = String(S.no || "").trim() || await dwAutoNumber(base);
-    const docs = _dwTpDocs(R, Object.assign({nm, no, paper:S.paper}, base));
+    const M = Object.assign({nm, no, paper:S.paper}, base), docs = _dwTpDocs(R, M);
     const bad = await _dwTpSave(docs);
     if(!docs.some(d => d._ok)){ _dwTpDraw(); return; }                                   // nothing was saved: the window comes back as it was
     docs.forEach(d => { delete d._ok; });
@@ -1243,7 +1281,7 @@ window.dwTplCreate = async function(){
     window._dwTp = Object.assign({}, S, {title:"", no:""});
     render();
     if(bad) toast(`${bad} of ${n} floors could not be saved — add them again from the building`);
-    else saveToast(n > 1 ? `Building drawn ✓ — ${n} floors` : "Plan drawn ✓");
+    else saveToast(n > 1 ? `Building drawn ✓ — ${n} floors${M.bare ? ", without furniture where a floor is too large for one record" : ""}` : "Plan drawn ✓");
     if(n > 1 && typeof dwBldOpen === "function") dwBldOpen(docs[0].bld.id); else dwOpen(docs[0].id);
   }catch(e){ console.error(e); toast("The plan could not be drawn: " + ((e && e.message) || e)); _dwTpDraw(); }
   finally{ window._dwCreating = false; const g = document.getElementById("tpGo"); if(g) g.disabled = false; }
@@ -1259,6 +1297,8 @@ function _dwTpDocs(R, M){
       covStd:"iec2025", covShow:DW_COV_STD.iec2025.def.slice(), covTh:1.6, slack:10, bgMode:"gray", revs:[], createdAt:now, createdBy:me, updatedAt:now, updatedBy:me});
     if(!paper) paper = dwTplPaper(d);                                                    // one sheet size for the whole building
     d.paper = paper;
+    // v347: a floor of 60,000 m² with all its furniture is more than one record may hold
+    if(dwDocBytes(d) > 900000){ d.fx = d.fx.filter(q => DW_VERT[q.k] || q.k === "ramp"); M.bare = true; }
     if(many){ d.bld = {id:bid, nm:M.nm, no:M.no, i:f.i, lb:f.lb, h:f.h, st:o.st}; if(f.roof) d.bld.rf = 1; }
     else d.lvl = o.ty === "shel" || o.nf === 1 ? "GF" : f.lb;
     return d;

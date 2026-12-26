@@ -72,7 +72,13 @@ dwZonePrims = function(z, d){ return z && z.t === "rcl" ? dwRcPrims(z, d) : _dwR
 // things (host door or pole, rack, circuit, switch port, recorder channel,
 // loop address) and its identity (address, name).
 const DW_MATCH_KEEP = new Set(["pole", "host", "onpole", "eq", "ip", "mac", "sn", "serial", "asset", "assetId", "db", "cct", "db2", "cct2",
-  "fed", "fed2", "fcct", "sw", "swa", "port", "ports", "nvr", "ch", "chn", "zn", "zone", "z", "tap", "addr", "dname", "upc", "link", "cpcol"]);
+  "fed", "fed2", "fcct", "sw", "swa", "port", "ports", "nvr", "ch", "chn", "zn", "zone", "z", "tap", "addr", "dname", "upc", "link", "cpcol",
+  // v347: also one device's own: its note, its loop number (half of its address), what is mounted in a box,
+  // its feed from another floor and that feeder, a rack's uplink, a mantrap's two doors. They were written over,
+  // or wiped, without a word.
+  "note", "loop", "pl", "fedTag", "fcab", "up", "da"]);
+// v347: "db" is the feeding board or a door, but on a pole it is the base diameter, a setting like the others
+function _dwMatchKeeps(k, kind){ return DW_MATCH_KEEP.has(k) && !(k === "db" && (dwKind(kind) || {}).pole); }
 function dwMatchBtn(it){
   const d = _dwE && _dwE.d; if(!d) return "";
   const n = (d.items || []).filter(x => x.k === it.k && x.id !== it.id).length;
@@ -80,7 +86,7 @@ function dwMatchBtn(it){
 }
 function _dwMatchCopy(src){
   const out = {};
-  Object.keys(src.p || {}).forEach(k => { if(!DW_MATCH_KEEP.has(k)) out[k] = JSON.parse(JSON.stringify(src.p[k])); });
+  Object.keys(src.p || {}).forEach(k => { if(!_dwMatchKeeps(k, src.k)) out[k] = JSON.parse(JSON.stringify(src.p[k])); });
   return out;
 }
 window.dwMatchOpen = function(id){
@@ -91,7 +97,7 @@ window.dwMatchOpen = function(id){
   window._dwMatch = {src:id, pick:new Set()};
   dwSheet(`${dwSheetHead("Match properties", (src.tag || "") + " · " + K.lb)}
   <div class="dw-body">
-    <div class="dw-note">The settings of <b>${_dwEsc(src.tag || K.lb)}</b> go to the ${_dwEsc(K.lb)} devices you tick${keys.length ? "" : " (it has no settings of its own yet, so theirs are cleared to the defaults)"}. Their tags, addresses, circuits, ports, recorder channels, hosts and positions stay as they are.</div>
+    <div class="dw-note">The settings of <b>${_dwEsc(src.tag || K.lb)}</b> go to the ${_dwEsc(K.lb)} devices you tick${keys.length ? "" : " (it has no settings of its own yet, so theirs are cleared to the defaults)"}. Their tags, addresses, circuits, ports, recorder channels, hosts, notes and positions stay as they are.</div>
     <div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwMatchAll(true)">Tick all ${list.length}</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwMatchAll(false)">Clear</button></div>
     <div class="dw-tgs col" id="dwMatchList">${list.map(x => `<label class="dw-tg"><input type="checkbox" data-id="${_dwEsc(x.id)}" onchange="dwMatchTick(this)"><span>${_dwEsc(x.tag || K.lb)}${x.p && x.p.m ? `<em>${_dwEsc(String(x.p.m))}</em>` : ""}</span></label>`).join("")}</div>
   </div>
@@ -116,7 +122,7 @@ window.dwMatchRun = function(){
   dwEdBegin();
   ids.forEach(id => {
     const t = d.items.find(x => x.id === id), keep = {};
-    Object.keys(t.p || {}).forEach(k => { if(DW_MATCH_KEEP.has(k)) keep[k] = t.p[k]; });
+    Object.keys(t.p || {}).forEach(k => { if(_dwMatchKeeps(k, t.k)) keep[k] = t.p[k]; });
     t.p = Object.assign(_dwMatchCopy(src), keep);
   });
   window._dwMatch = null;
@@ -143,7 +149,9 @@ function dwCalcDefaults(d){
   const cams = (d.items || []).filter(it => { const K = dwKind(it.k); return K && K.cam; });
   let mb = 0;
   cams.forEach(it => {
-    const w = Number(it.p && it.p.hpx) || 1920;
+    // v347: the width the rest of the app takes: a camera with none typed counted as 2 MP here and 4 MP in its
+    // coverage, and so did every fisheye (its circle of 2,048 px comes from a picture about 2,560 px wide)
+    const C = dwCamParams(it), w = C.type === "fish" ? C.circ * 1.25 : C.hpx;
     const row = DW_CALC_MBPS.find(r => w <= r[0]) || DW_CALC_MBPS[DW_CALC_MBPS.length - 1];
     mb += row[1];
   });
@@ -202,6 +210,7 @@ function dwCalcNvr(N){
   const par = {none:0, r1:0, r5:1, r6:2, r10:0}[N.raid] != null ? {none:0, r1:0, r5:1, r6:2, r10:0}[N.raid] : 1;
   let disks = Math.ceil(need / disk) + par;
   if(N.raid === "r1" || N.raid === "r10") disks = Math.max(2, Math.ceil(need / disk) * 2);
+  if(N.raid === "r10") disks = Math.max(4, disks);                           // v347: RAID 10 starts at four disks: a small system was given two
   if(N.raid === "r5") disks = Math.max(3, disks);
   if(N.raid === "r6") disks = Math.max(4, disks);
   if(!(need > 0)) disks = 0;
@@ -376,16 +385,19 @@ window._dwReg = window._dwReg || {project:"", pick:null, to:"", attn:"", purpose
 window.dwRegOpen = function(){
   const R = window._dwReg, all = state.drawings || [];
   if(R.project == null || (R.project && !all.some(d => d.project === R.project))) R.project = "";
-  if(!R.project && window._dwF && window._dwF.project) R.project = window._dwF.project;
+  // v347: with a project chosen on the Drawings page, "All projects" here jumped back to that project
+  if(!R.project && window._dwF && window._dwF.project && R.any !== window._dwF.project) R.project = window._dwF.project;
   const projects = [...new Set(all.map(d => d.project).filter(Boolean))].sort();
   const list = dwRegList(R.project);
   if(!R.pick || R.pickFor !== R.project){ R.pick = new Set(list.map(d => d.id)); R.pickFor = R.project; }
-  if(!R.no) R.no = "TR-" + dwToday().replace(/-/g, "");
+  else if(R.known) list.forEach(d => { if(!R.known.has(d.id)) R.pick.add(d.id); });      // v347: a drawing made since the last time was left out of the register, unticked
+  R.known = new Set(list.map(d => d.id));
+  if(!R.no || R.no === R.noA) R.no = R.noA = "TR-" + dwToday().replace(/-/g, "");      // v347: the number of the day the app was opened stayed on, beside today's date
   const f = (k, lb, ph) => `<div><label class="dw-lbl">${lb}</label><input value="${_dwEsc(R[k] || "")}" placeholder="${_dwEsc(ph || "")}" oninput="window._dwReg.${k}=this.value"></div>`;
   const s = (k, lb, opts) => `<div><label class="dw-lbl">${lb}</label><select onchange="window._dwReg.${k}=this.value">${opts.map(o => `<option ${o === R[k] ? "selected" : ""}>${_dwEsc(o)}</option>`).join("")}</select></div>`;
   dwSheet(`${dwSheetHead("☰ Drawing register & transmittal", R.project || "All projects")}
   <div class="dw-body">
-    <label class="dw-lbl">Project</label><select onchange="window._dwReg.project=this.value;dwRegOpen()"><option value="">All projects</option>${projects.map(p => `<option ${p === R.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("")}</select>
+    <label class="dw-lbl">Project</label><select onchange="window._dwReg.project=this.value;window._dwReg.any=this.value?'':(window._dwF||{}).project||'';dwRegOpen()"><option value="">All projects</option>${projects.map(p => `<option value="${_dwEsc(p)}" ${p === R.project ? "selected" : ""}>${_dwEsc(p)}</option>`).join("")}</select>
     <div class="dw-sh" style="margin-top:12px">Drawings <button type="button" class="dw-only" onclick="dwRegAll(true)">All</button><button type="button" class="dw-only" onclick="dwRegAll(false)">None</button></div>
     <div class="dw-tgs col" id="dwRegList">${list.length ? list.map(d => { const v = _dwRegRev(d); return `<label class="dw-tg"><input type="checkbox" data-id="${_dwEsc(d.id)}" ${R.pick.has(d.id) ? "checked" : ""} onchange="dwRegTick(this)"><span>${_dwEsc((d.sheetNo || "—") + " · " + dwTitleOf(d))}<em>Rev ${_dwEsc(v.rev)} · ${_dwEsc((DW_STATUS[d.status || "draft"] || DW_STATUS.draft).lb)}</em></span></label>`; }).join("") : `<div class="dw-note">No drawings in this project.</div>`}</div>
     <div class="dw-sh" style="margin-top:12px">Transmittal</div>
@@ -413,6 +425,8 @@ function dwRegBuild(kind, R){
   const tr = kind === "tr";
   const cols = tr ? [["No.", 10], ["Drawing No.", 34], ["Title", 76], ["Rev", 14], ["Format", 30], ["Copies", 18]]
                   : [["No.", 10], ["Drawing No.", 34], ["Title", 70], ["Rev", 12], ["Date", 22], ["Status", 34]];
+  // v347: a text is drawn a little smaller before it is cut (a drawing's title of 50 letters lost its end), and what is not known is left out
+  const fit = (s, x, yy, m, z, b) => { const e = dwTextEm(s, b), q = e > 0 ? Math.max(z * 0.62, Math.min(z, m / e)) : z; P.text(dwFitText(s, m + 0.01, q, b), x, yy, {size:q, bold:b}); };
   const line = (x0, y0, x1, y1, c, lw) => { P.style({stroke:c || "#9AA5B8", lw:lw || 0.2}); P.path([[x0, y0, x1, y1]], false); };
   const rh = 7;
   let page = 0, y = 0, row = 0;
@@ -424,10 +438,11 @@ function dwRegBuild(kind, R){
     y -= 10; line(M, y, W - M, y, DW_NAVY, 0.5); y -= 6;
     const meta = tr ? [["Transmittal No.", R.no], ["Date", dwToday()], ["Project", R.project || "—"], ["From", dwMe()], ["To", R.to || "—"], ["Attention", R.attn || "—"], ["Purpose", R.purpose], ["Sent as", R.fmt]]
                     : [["Project", R.project || "All projects"], ["Date", dwToday()], ["Drawings", String(list.length)], ["Issued by", dwMe()]];
+    for(let i = meta.length - 1; i >= 0; i--) if(!meta[i][1] || meta[i][1] === "—") meta.splice(i, 1);
     if(page === 1){
       for(let i = 0; i < meta.length; i += 2){
         [meta[i], meta[i + 1]].forEach((m, j) => { if(!m) return; const x = M + j * (W - 2 * M) / 2;
-          P.text(m[0], x, y, {size:2.4, color:"#5B6C86"}); P.text(dwFitText(String(m[1] || ""), (W - 2 * M) / 2 - 30, 3, true), x + 28, y, {size:3, bold:true}); });
+          P.text(m[0], x, y, {size:2.4, color:"#5B6C86"}); fit(String(m[1]), x + 28, y, (W - 2 * M) / 2 - 30, 3, true); });
         y -= 6;
       }
       y -= 2;
@@ -444,14 +459,14 @@ function dwRegBuild(kind, R){
     const cells = tr ? [String(i + 1), d.sheetNo || "—", dwTitleOf(d), v.rev, R.fmt, String(R.copies || "1")]
                      : [String(i + 1), d.sheetNo || "—", dwTitleOf(d), v.rev, v.date ? fmtDate(v.date) : "—", st];
     let x = M;
-    cells.forEach((c, k) => { P.text(dwFitText(String(c), cols[k][1] - 3, 2.8, k === 1), x + 1.5, y, {size:2.8, bold:k === 1}); x += cols[k][1]; });
+    cells.forEach((c, k) => { fit(String(c), x + 1.5, y, cols[k][1] - 3, 2.8, k === 1); x += cols[k][1]; });
     line(M, y - 2.6, W - M, y - 2.6);
     y -= rh; row++;
   });
   if(!list.length){ P.text("No drawing ticked.", M, y, {size:3, color:"#5B6C86"}); y -= rh; }
   if(tr){
     y -= 4;
-    if(R.notes){ P.text("Remarks", M, y, {size:2.6, bold:true, color:DW_NAVY}); P.text(dwFitText(R.notes, W - 2 * M - 22, 2.8, false), M + 22, y, {size:2.8}); y -= 10; }
+    if(R.notes){ P.text("Remarks", M, y, {size:2.6, bold:true, color:DW_NAVY}); fit(R.notes, M + 22, y, W - 2 * M - 22, 2.8, false); y -= 10; }
     const sig = (lb, x) => { P.text(lb, x, y, {size:2.6, bold:true, color:DW_NAVY}); line(x, y - 12, x + 78, y - 12, "#1A1A2E", 0.3); P.text("Name, signature and date", x, y - 16, {size:2.2, color:"#5B6C86"}); };
     sig("Sent by", M); sig("Received by", W / 2 + 4);
   }

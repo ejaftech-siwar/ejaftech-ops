@@ -23,7 +23,7 @@ function qhIssuesOf(r){
   const out = [], f = (r && r.f) || {}, rows = (r && r.rows) || {}, t = qhFmtDate;
   const td = (typeof qhToday === "function") ? qhToday() : new Date().toISOString().slice(0, 10);
   if(!r) return out;
-  const openActs = (rows.acts || []).filter(a => a.st !== "done");
+  const openActs = (["drl", "hinc"].includes(r.kind) ? rows.acts || [] : []).filter(a => a.st !== "done");      // v347: see qhActions
   const late = openActs.filter(a => a.due && a.due < td);
   // v342: an instrument sent back to the laboratory gets a new entry; the old
   // certificate is then history, not an open point for ever.
@@ -55,7 +55,7 @@ function qhIssuesOf(r){
     if(!newer) out.push("Next inspection was due " + t(f.next));
   }
   if(r.kind === "erp" && f.review && f.review < td) out.push("Plan review was due " + t(f.review));
-  if(r.kind === "mon" && (rows.read || []).some(x => qhMonEval(x, r) === "Over limit")) out.push("A reading is over the limit");
+  if(r.kind === "mon"){ const ev = (rows.read || []).map(x => qhMonEval(x, r)); if(ev.includes("Over limit")) out.push("A reading is over the limit"); else if(ev.includes("Below limit")) out.push("A reading is below the limit"); }   // v347: lighting has a least value
   if(r.kind === "hnd" && r.status === "approved" && (rows.checks || []).some(x => x.res === "no")) out.push("Handover checklist has items not done");
   return out;
 }
@@ -114,7 +114,7 @@ function _qhScopeBar(){
   const p = window._qhPack, projects = qhProjects();
   return `<div class="form-grid">
     <div class="field"><label>Project</label><select onchange="qhPackSet('project',this.value)">
-      <option value="">All projects</option>${projects.map(x => `<option ${p.project === x ? "selected" : ""}>${qhEsc(x)}</option>`).join("")}</select></div>
+      <option value="">All projects</option>${projects.map(x => `<option value="${qhEsc(x)}" ${p.project === x ? "selected" : ""}>${qhEsc(x)}</option>`).join("")}</select></div>
     <div class="field"><label>From</label><input type="date" value="${qhEsc(p.from)}" onchange="qhPackSet('from',this.value)"></div>
     <div class="field"><label>To</label><input type="date" value="${qhEsc(p.to)}" onchange="qhPackSet('to',this.value)"></div>
   </div>
@@ -162,6 +162,10 @@ window.qhDashOpen = function(itemK){
   const p = window._qhPack, s = qhItemState(it, qhScope(p.project, p.from, p.to, false));
   if(s.recs.length && s.recs.every(r => r.kind === "nas")) f.kind = "nas";      // v342: only a statement stands behind it — the list came up empty
   f.project = window._qhPack.project || ""; f.status = ""; f.q = "";
+  // v347: exactly the records that were counted. With a project chosen the list left
+  // out the company-wide ones (emergency plans, calibration, drills): the button
+  // said "1 record" and the list "No records match". Any filter shows the rest again.
+  f.only = s.recs.map(r => r.id);
   qhGo("list");
 };
 window.qhNewStatement = function(itemK){
@@ -179,7 +183,10 @@ function qhActions(){
   const out = [], td = qhToday();
   qhRecords().forEach(r => {
     const rows = r.rows || {}, f = r.f || {};
-    (rows.acts || []).forEach(a => out.push({r, what:a.act || "", own:a.own || "", due:a.due || "", st:a.st || "open"}));
+    // v347: of a drill or an incident. The activities of an inspection & test plan are kept
+    // under the same name: each stood here with no way to close it, and Testing and
+    // commissioning could never read "Ready".
+    (["drl", "hinc"].includes(r.kind) ? rows.acts || [] : []).forEach(a => out.push({r, what:a.act || "", own:a.own || "", due:a.due || "", st:a.st || "open"}));
     (r.kind === "snag" ? rows.items || [] : []).forEach(a => out.push({r, what:[a.item, a.loc].filter(Boolean).join(" · "), own:a.resp || "", due:a.due || "", st:a.st || "open"}));
     if(r.kind === "ncr" && (f.ca || f.corr || f.desc)) out.push({r, what:f.ca || f.corr || f.desc, own:"", due:f.due || "", st:r.status === "approved" ? "done" : "open"});
   });
@@ -304,7 +311,7 @@ async function qhPackExcel(refNo, recs, p, period){
     });
   });
   xlSave(wb, qhSafeName(refNo + " ISO audit pack") + ".xlsx");
-  saveToast(refNo + " ✓ Excel workbook saved");
+  toast(refNo + " ✓ Excel workbook saved");
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -383,19 +390,45 @@ function qhXml(s){
 }
 const _QH_RTL = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
 
+// v347: a line is Arabic when its first letter is, as on paper. One Arabic word
+// anywhere turned the whole line round, English and dates with it: "REQ-2026-0001 ·
+// Delivery (أحمد)" came out backwards in Word. The Arabic and the other parts
+// of a line are separate runs now, each in its own direction.
+const _QH_STRONG = /[A-Za-z\u00C0-\u024F\u0370-\u052F\u200E\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/;
+function qhIsRtl(s){ const m = _QH_STRONG.exec(String(s == null ? "" : s).replace(/[\u0660-\u0669\u06F0-\u06F9]/g, "")); return !!m && _QH_RTL.test(m[0]); }
+function qhDirRuns(line, base){                                   // → [[text, rtl], …]
+  const out = []; let cur = "", dir = null, gap = "";             // gap: spaces, digits and signs between two letters
+  const end = next => {                                           // numbers stay with the word before them, the rest goes with the paragraph
+    const n = dir === base ? gap.length : ((/^[^]*[\d\u0660-\u0669\u06F0-\u06F9]%?/.exec(gap) || [""])[0].length);
+    cur += gap.slice(0, n); gap = gap.slice(n);
+    out.push([cur, dir]); cur = ""; if(next == null && gap){ out.push([gap, base]); gap = ""; }
+  };
+  for(const ch of line){
+    const d = /[\u0660-\u0669\u06F0-\u06F9]/.test(ch) || !_QH_STRONG.test(ch) ? null : _QH_RTL.test(ch);
+    if(d === null){ gap += ch; continue; }
+    if(dir !== null && d !== dir) end(d);
+    cur += gap + ch; gap = ""; dir = d;
+  }
+  if(dir === null) return [[line, base]];
+  end(null);
+  return out;
+}
 // Build the .docx: {refNo, title, period, project, blocks} → Blob.
 function qhDocxBuild(doc){
   const media = [];   // {name, u}
   let rid = 10, pic = 1;
   const EMU = 9525;   // per pixel at 96 dpi
   const run = (text, o) => {
-    const opt = o || {}, rtl = _QH_RTL.test(String(text || ""));
-    const pr = (opt.b ? "<w:b/><w:bCs/>" : "") + (opt.color ? `<w:color w:val="${opt.color}"/>` : "") + (opt.sz ? `<w:sz w:val="${opt.sz}"/><w:szCs w:val="${opt.sz}"/>` : "") + (rtl ? "<w:rtl/>" : "");
+    const opt = o || {}, base = qhIsRtl(text);
+    const pr = rtl => (opt.b ? "<w:b/><w:bCs/>" : "") + (opt.color ? `<w:color w:val="${opt.color}"/>` : "") + (opt.sz ? `<w:sz w:val="${opt.sz}"/><w:szCs w:val="${opt.sz}"/>` : "") + (rtl ? "<w:rtl/>" : "");
     return String(text == null ? "" : text).split("\n").map((ln, i) => (i ? "<w:r><w:br/></w:r>" : "") +
-      `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ""}<w:t xml:space="preserve">${qhXml(ln)}</w:t></w:r>`).join("");
+      qhDirRuns(ln, base).map(([t, rtl]) => `<w:r>${pr(rtl) ? `<w:rPr>${pr(rtl)}</w:rPr>` : ""}<w:t xml:space="preserve">${qhXml(t)}</w:t></w:r>`).join("")).join("");
   };
   const para = (text, o) => {
-    const opt = o || {}, rtl = _QH_RTL.test(String(text || ""));
+    const opt = o || {}, rtl = qhIsRtl(text), lines = String(text == null ? "" : text).split("\n");
+    // lines of both directions: one paragraph for each run of the same one
+    const at = lines.findIndex((l, i) => i && _QH_STRONG.test(l) && qhIsRtl(l) !== rtl);
+    if(at > 0) return para(lines.slice(0, at).join("\n"), o) + para(lines.slice(at).join("\n"), Object.assign({}, opt, {pb:false}));
     const ppr = (opt.style ? `<w:pStyle w:val="${opt.style}"/>` : "") + (opt.keep ? "<w:keepNext/>" : "") + (opt.pb ? "<w:pageBreakBefore/>" : "")
       + (rtl ? "<w:bidi/>" : "") + (opt.sp != null ? `<w:spacing w:before="0" w:after="${opt.sp}"/>` : "") + (opt.jc ? `<w:jc w:val="${opt.jc}"/>` : "");
     return `<w:p>${ppr ? `<w:pPr>${ppr}</w:pPr>` : ""}${run(text, opt)}</w:p>`;
@@ -511,7 +544,7 @@ function qhDocxBuild(doc){
   return new Blob([qhZip(files)], {type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
 }
 
-Object.assign(window, {qhIssuesOf, qhScope, qhItemState, qhActions, qhPackBlocks, qhPackExcel, qhZip, qhCrc32, qhImgSize, qhDocxBuild,
+Object.assign(window, {qhIssuesOf, qhScope, qhItemState, qhActions, qhPackBlocks, qhPackExcel, qhZip, qhCrc32, qhImgSize, qhDocxBuild, qhIsRtl, qhDirRuns,
   renderQhseDash, renderQhseActions, renderQhsePack});
 
 // The last definition of the QHSE part: its presence tells the loader that

@@ -333,12 +333,17 @@ function dwDtChecks(d){
   const u = typeof dwUpm === "function" ? dwUpm(d) : 0, items = (d && d.items) || [];
   const loops = items.filter(it => it.k === "dt_loop"), wins = items.filter(it => it.k === "dt_win");
   const at = it => [Number(it.x) || 0, Number(it.y) || 0];
+  // v347: "ahead" is the way the cars go. A loop looks the same turned by 180°, so the lane it is cut into
+  // says it, not the loop's own angle: with the cars going left a right loop read "move the loop forward".
+  const back = l => { const q = at(l); return items.some(n => { if(n.k !== "dt_lane" || !u) return false;
+    const L = dwDtLane(n), a = (Number(n.a) || 0) * Math.PI / 180, p = at(n), x = (q[0] - p[0]) / u, y = (q[1] - p[1]) / u;
+    return Math.abs(x * Math.cos(a) + y * Math.sin(a)) <= L.len / 2 && Math.abs(y * Math.cos(a) - x * Math.sin(a)) <= L.W / 2 && Math.cos(a - (Number(l.a) || 0) * Math.PI / 180) < -0.1; }); };
   return items.filter(it => it.k === "dt_spk").map(sp => {
     const s = at(sp); let best = null, bd = Infinity;
     loops.forEach(l => { const q = at(l), dd = Math.hypot(q[0] - s[0], q[1] - s[1]); if(dd < bd){ bd = dd; best = l; } });
     let ahead = null, side = null;
     if(best && u && bd <= 5 * u){
-      const q = at(best), a = (Number(best.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+      const q = at(best), a = ((Number(best.a) || 0) + (back(best) ? 180 : 0)) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
       const lx = ((s[0] - q[0]) * ca + (s[1] - q[1]) * sa) / u, ly = (-(s[0] - q[0]) * sa + (s[1] - q[1]) * ca) / u;
       ahead = -dwDtLoop(best).D / 2 - lx; side = ly;
     } else best = null;
@@ -389,21 +394,23 @@ function dwDtCalc(V){
   const wq = over ? Infinity : rho <= 0 ? 0 : rho / (mu - lam) * 3600;            // seconds of waiting, on average
   const stack = n95 === Infinity ? Infinity : (n95 + 1) * sp;                       // from the window back
   const sos = ot + pw + wt + (over ? 0 : wq);
-  return {cph, ot, pw, wt, ln, sp, av, slow, cap:mu * ln, rho, over, n95, wq, stack, sos, fits:av > 0 && stack !== Infinity ? av >= stack : null};
+  // v347: the queue is that of one order point, and it was compared with all the lanes together: two lanes of 30 m "held" a queue of 54 m
+  return {cph, ot, pw, wt, ln, sp, av, avLn:av / ln, slow, cap:mu * ln, rho, over, n95, wq, stack, sos, fits:av > 0 && stack !== Infinity ? av / ln >= stack : null};
 }
 function dwDtCalcBody(V, inp){
   return `<div class="dw-2">${inp("dt", "cph", "Cars in the busiest hour", V.cph)}${inp("dt", "ln", "Order points (lanes)", V.ln)}</div>
     <div class="dw-2">${inp("dt", "ot", "Time to order (s)", V.ot)}${inp("dt", "pw", "Time at a separate pay window (s, 0 if none)", V.pw)}</div>
     <div class="dw-2">${inp("dt", "wt", "Time at the pick-up window (s)", V.wt)}</div>
-    <div class="dw-2">${inp("dt", "sp", "Space for one car (m)", V.sp)}${inp("dt", "av", "Lane length on the drawing (m)", V.av)}</div>
-    <div class="dw-note">The slowest step sets how many cars an hour go through. Cars come at random, so the queue is worked out as a single line (M/M/1). Estimates for planning: count the cars of a similar branch, and the local rules decide the queue length.</div>`;
+    <div class="dw-2">${inp("dt", "sp", "Space for one car (m)", V.sp)}${inp("dt", "av", "Lane length on the drawing, all lanes (m)", V.av)}</div>
+    <div class="dw-note">The slowest step sets how many cars an hour go through. With two or more order points, each is taken to have its own lane and its own window, and an equal part of the length. Cars come at random, so the queue is worked out as a single line (M/M/1). Estimates for planning: count the cars of a similar branch, and the local rules decide the queue length.</div>`;
 }
 function dwDtCalcResult(V, li){
   const R = dwDtCalc(V);
   if(R.over) return li("Cars an hour the lane can serve", _dwcFmt(R.cap, 0)) + `<div class="dw-warn">More cars come than the lane can serve: the queue keeps growing. Shorten the slowest step, or add an order point or a window.</div>`;
   return li("Cars an hour the lane can serve", _dwcFmt(R.cap, 0)) + li("How busy", `${_dwcFmt(R.rho * 100, 0)} %`)
     + li("Average wait in the queue", `${_dwcFmt(R.wq, 0)} s`) + li("Time from ordering to leaving", `≈ ${_dwcFmt(R.sos, 0)} s`)
-    + li("Queue to plan for (19 times in 20)", `${R.n95} cars`) + li("Lane needed from the window back", `${_dwcFmt(R.stack, 1)} m`)
+    + li("Queue to plan for (19 times in 20)", `${R.n95} cars`) + li(R.ln > 1 ? "Lane needed for each order point, from the window back" : "Lane needed from the window back", `${_dwcFmt(R.stack, 1)} m`)
+    + (R.ln > 1 && R.av ? li("On the drawing for each order point", `${_dwcFmt(R.avLn, 1)} m`) : "")
     + (R.fits === false ? `<div class="dw-warn">The lanes on this drawing are shorter than that: the queue would reach the street.</div>` : "");
 }
 function dwDtCalcRows(V, rows){
@@ -416,8 +423,8 @@ function dwDtCalcRows(V, rows){
   rows.push(["How busy", `${_dwcFmt(R.rho * 100, 0)} %`, "cars an hour ÷ cars served an hour"]);
   rows.push(["Average wait", `${_dwcFmt(R.wq, 0)} s`, "single queue, random arrivals (M/M/1)"]);
   rows.push(["Queue to plan for", `${R.n95} cars`, "not passed more than 1 time in 20"]);
-  rows.push(["Lane needed", `${_dwcFmt(R.stack, 1)} m`, `${R.n95 + 1} cars × ${R.sp} m, from the window back`]);
-  if(R.av) rows.push(["Lanes on the drawing", `${_dwcFmt(R.av, 1)} m`, R.fits ? "long enough" : "shorter than needed"]);
+  rows.push(["Lane needed", `${_dwcFmt(R.stack, 1)} m${R.ln > 1 ? " for each order point" : ""}`, `${R.n95 + 1} cars × ${R.sp} m, from the window back`]);
+  if(R.av) rows.push(["Lanes on the drawing", `${_dwcFmt(R.av, 1)} m${R.ln > 1 ? `, ${_dwcFmt(R.avLn, 1)} m for each order point` : ""}`, R.fits ? "long enough" : "shorter than needed"]);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
