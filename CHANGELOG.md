@@ -19,6 +19,59 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v350 — 2026-12-27
+Built on v349; an app on v345 to v348 can go straight to it. **The app works with the rules it has (v72).** No new rule, no new APK.
+Three new modules (79, 80, 81) load with the drawing editor.
+
+### Why
+Reported by William with his own file, which holds a whole building (basement, ground, first, second, roof and the area outside, once for each system):
+numbers, labels, texts, cameras and access control did not show after the import, and all the floors were treated as one area. He then said yes to
+turning the file's cameras and access devices into Girêk's own, seen in 3D.
+
+### Everything an AutoCAD plan shows (79)
+- **The cause:** labels with an arrow (multileaders) were never drawn, the plan's texts were hidden all together while the middle one was small, small symbols
+  fell away in light outlines, and drawings linked from other files were skipped without a word.
+- **Shown now:** multileaders with words or with a block, multilines, numbers written into blocks (attributes), dynamic blocks by their own name, wide lines as wide as they
+  are, endless lines, masks (wipeouts) that cover what lies under them, frames of pictures, 3D meshes as lines, and the drawn copy that other programs leave with their objects.
+- **What cannot be shown is said before the import,** with its number and what to do in AutoCAD: linked drawings (bind them), pictures and PDFs, objects of other
+  programs that carry no drawn copy. The list stays in the menu of the drawing.
+
+### A building out of one file (80)
+- The drawings of a file are found with or without frames, also when frames touch or a frame goes round a whole row. Floor and system come from the title, in English, Arabic or Kurdish.
+- **"A building":** a row for each floor with small pictures of its drawings. One gives the walls, the others (one plan for each system) lie over it. Each choice changes with a tap,
+  and a floor that was not recognised is asked about.
+- **Lined up:** each floor is laid over the ground floor by the lines they share. The app says where it is not sure, and the floor is moved by hand or with arrows of 1 m, 10 cm or 1 cm.
+- The import makes a building with one drawing for each floor, each with its own plan. What two sheets of a floor both show comes in once. **The outside area becomes a drawing of its own**, or
+  part of the ground floor's plan if that is chosen: it has no height in a building.
+- **The file as it was imported with v349 cannot be split:** its labels were left out then. Import it again and choose "A building".
+
+### Cameras, access control and other devices (81)
+- Each symbol of the plan is listed once with its picture and number of places, and what Girêk takes it for: by its block's name, its layer, its attributes and the letters in it. It is
+  corrected or left out with a tap, and the choice is remembered for the next floor and the next file.
+- **The plan's own numbers are kept:** from the attribute (never an IP address or a model), from the label with an arrow, or from the text beside the symbol. A device with none gets one of Girêk's, and the app says so.
+- **Direction:** from the view cone, which also gives the angle of view, else from the symbol's shape and turn, else away from its wall. Height: 0.3 m under the top of the wall, or the pole's. Locks go to
+  their door, readers and buttons to the face of the wall.
+- **Looked over before Keep:** every device lies over the plan with its number and an arrow. "Check" goes to numbers that come twice, missing numbers and cameras without a direction. Tap one to turn, renumber or leave it out.
+- **Keep is one step,** and one Undo takes everything back. The symbols they came from are hidden; Layers & view shows them again.
+- The same way serves fire alarm, intrusion, public address, network, intercom and poles.
+
+### Texts that can be read
+- The plan's texts appear size by size as they become large enough. Girêk's own texts never lie on each other: a device's number moves beside it, gets smaller, or waits until the plan is zoomed in. Numbers of devices show when the whole plan is on the screen too.
+- A door's or window's mark is no larger than suits its opening, however small the sheet's scale. On a sheet with many drawings symbols suit one of them. Printed sheets at 1:100 are
+  the same as before; from 1:200 on, the marks of narrow windows come out smaller.
+
+### Corrected
+1. Walls were read from a whole sheet with several drawings. Now the app asks which one, for walls and for devices.
+2. A plan imported as objects with v349 or before shows its masks and the objects of other programs without a new import; labels with arrows need the import again.
+3. A wide polyline drawn as a band was read as a wall of its own. Multilines are read as walls.
+
+### What stayed the same in 3D
+863 models (every device, fixture, wall, ready-made plan, surroundings and building) were compared with v349, triangle by triangle: no difference.
+
+### Known limits
+- Tried on invented files only, built like the one that was reported, up to 205 MB. A real file with symbols that carry no name, layer or number needs more choices by hand.
+- A floor with more than about 900,000 points comes in as outlines; its cameras show but cannot become devices, unless fewer layers are kept or "Objects you can edit" is chosen.
+
 ## v349 — 2026-12-27
 Built on v348; an app on v345 to v347 can go straight to it. **The app works with the rules it has (v72).** No new rule, no new APK.
 Two new modules (77, 78) load with the drawing editor.

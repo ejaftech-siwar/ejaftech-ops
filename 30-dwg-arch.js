@@ -707,7 +707,7 @@ function dwDimPrims(a, b, o, ty, d, out, opt){
     const side = ((p2[0] - p1[0]) * dx + (p2[1] - p1[1]) * dy) >= 0 ? 1 : -1, e = side > 0 ? p2 : p1;
     cx = e[0] + dx * side * (tw / 2 + 2.4 * wpm); cy = e[1] + dy * side * (tw / 2 + 2.4 * wpm);
   }
-  out.push({t:"x", s, x:cx + upx * 0.7 * wpm, y:cy + upy * 0.7 * wpm, h, r:dwRound(ang, 3), al:"c", va:"b", co:C.dim, b:false, halo:true, L});
+  out.push({t:"x", s, x:cx + upx * 0.7 * wpm, y:cy + upy * 0.7 * wpm, h, r:dwRound(ang, 3), al:"c", va:"b", co:C.dim, b:false, halo:true, L, lb:{p:0}});
   return out;
 }
 // The dimension chain along a wall's face: ends, then every opening edge,
@@ -765,9 +765,11 @@ function _dwaOpenPrims(oi, d, out, C, tags){
     }
   }
   if(tags && o.tag){
-    const tb = Number(tags) > 1 ? Number(tags) : 1, side = Number(o.sw) === -1 ? 1 : -1, g = (2.6 + 0.8 * (tb - 1)) * wpm;
-    const v = side > 0 ? Lf + g : Rf - g, p = P((s0 + s1) / 2, v);
-    out.push({t:"x", s:o.tag, x:p[0], y:p[1], h:dwTxtH(d) * 0.8 * tb, r:0, al:"c", va:"m", co:ink, b:true, halo:true, L:win ? "A-GLAZ-IDEN" : "A-DOOR-IDEN"});
+    const tb = Number(tags) > 1 ? Number(tags) : 1, side = Number(o.sw) === -1 ? 1 : -1, g = (2.6 + 0.8 * (tb - 1)) * wpm * (d.symS ? (Number(d.txt) || 2.2) / (d.symS[1] || 2.2) : 1);
+    // v350: on a sheet of a small scale a mark is no larger than suits its opening, and never longer than its wall
+    const h0 = dwTxtH(d) * 0.8 * tb, h = Math.min(h0, Math.min(2.2 * W, r.len || Infinity) / Math.max(1, _dwaEm(o.tag))), q = g * h / h0;
+    const v = side > 0 ? Lf + q : Rf - q, p = P((s0 + s1) / 2, v);
+    out.push({t:"x", s:o.tag, x:p[0], y:p[1], h, r:0, al:"c", va:"m", co:ink, b:true, halo:true, L:win ? "A-GLAZ-IDEN" : "A-DOOR-IDEN", lb:{p:win ? 4 : 3}});
   }
 }
 function _dwaColPrims(c, d, out, C){
@@ -923,9 +925,9 @@ function _dwaRoomTag(info, d, out, C, screen, tb){
     h *= s; two = s > 0.85 && hh > h * 2.5;
   }
   const col = !ok && screen ? "#E65100" : C.txt;
-  out.push({t:"x", s:name, x, y:y + h * 0.15, h:h * 1.2, r:0, al:"c", va:"b", co:col, b:true, L:"A-AREA-IDEN"});
+  out.push({t:"x", s:name, x, y:y + h * 0.15, h:h * 1.2, r:0, al:"c", va:"b", co:col, b:true, L:"A-AREA-IDEN", lb:{p:2}});
   const line2 = [r.no, ok ? dwFmtM(info.area) + " m²" : screen ? (info.dup ? "two rooms in one space" : "not closed") : ""].filter(Boolean).join(" · ");
-  if(line2 && two) out.push({t:"x", s:line2, x, y:y - h * 0.15, h:h * 0.92, r:0, al:"c", va:"t", co:!ok && screen ? col : C.sub, b:false, L:"A-AREA-IDEN"});
+  if(line2 && two) out.push({t:"x", s:line2, x, y:y - h * 0.15, h:h * 0.92, r:0, al:"c", va:"t", co:!ok && screen ? col : C.sub, b:false, L:"A-AREA-IDEN", lb:{p:2.5}});
 }
 // Everything of the building, in drawing order, as world-space primitives.
 //   opt.view.arch  layer switches (walls, opens, otag, rooms, rfill, seps,

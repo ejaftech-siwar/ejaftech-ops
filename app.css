@@ -2248,7 +2248,9 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-svg{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair;font-family:Inter,Arial,"IBM Plex Sans Arabic",sans-serif}
 .dw-svg text{-webkit-user-select:none;user-select:none;pointer-events:none}
 .dw-svg .dw-halo{paint-order:stroke;stroke:#FFFFFF;stroke-width:.14em;stroke-linejoin:round}
-.dw-notxt .dw-bgtxt,.dw-nolbl text{display:none}
+.dw-nolbl text{display:none}
+.dw-bgtxt{-webkit-user-select:none;user-select:none}
+.dw-x0 .dw-t0,.dw-x1 .dw-t1,.dw-x2 .dw-t2,.dw-x3 .dw-t3,.dw-x4 .dw-t4,.dw-x5 .dw-t5,.dw-x6 .dw-t6,.dw-x7 .dw-t7,.dw-x8 .dw-t8,.dw-x9 .dw-t9,.dw-x10 .dw-t10,.dw-x11 .dw-t11{display:none}
 .dw-nofine .dw-fine{display:none}
 .dw-nof1 .dw-f1,.dw-nof2 .dw-f2{display:none}      /* v349: detail under a pixel in a very large plan */
 .dw-bgimg{opacity:.55}
@@ -2470,6 +2472,64 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .bg-verdict.r2{background:var(--danger-bg);color:var(--danger-ink)}
 .bg-acts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
 .bg-acts .btn{min-height:46px}
+/* v350: a building out of one AutoCAD file; what of a file is not shown */
+.sh-ask{margin:0 0 10px;font-size:13.5px}
+.sh-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:7px}
+.sh-seg button{font:inherit;text-align:start;display:flex;flex-direction:column;gap:2px;min-height:58px;padding:9px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+.sh-seg button b{font-size:13.5px}
+.sh-seg button span{font-size:11.5px;color:var(--muted);line-height:1.35}
+.sh-seg button.on{border-color:var(--t2E5FA3,#2E5FA3);background:var(--info-bg)}
+.sh-fl{border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden;background:var(--card)}
+.sh-fl.ask{border-color:var(--warn)}
+.sh-h{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;padding:9px 12px;background:var(--surface-2)}
+.sh-h b{font-size:13.5px}
+.sh-h span{font-size:11.5px;color:var(--muted)}
+.sh-fl.ask .sh-h{background:var(--warn-bg)}
+.sh-fl.ask .sh-h b,.sh-fl.ask .sh-h span{color:var(--warn-ink)}
+.sh-row{display:flex;gap:10px;padding:9px 12px;border-top:1px solid var(--line)}
+.sh-row.hot{background:var(--info-bg)}
+.sh-th{flex:0 0 84px;width:84px;height:60px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);cursor:pointer}
+.sh-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sh-m > b{font-size:12.5px}
+.sh-m > span{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.sh-m > em{font-style:normal;font-size:11.5px;color:var(--warn-ink)}
+.sh-m > em.ok{color:var(--ok-ink)}
+.sh-pick{width:100%;font:inherit;text-align:start;background:none;color:inherit;border:0;border-bottom:1px solid var(--line);cursor:pointer}
+.sh-pick.on{background:var(--soft,rgba(30,95,175,.08))}
+svg.sh-th{flex:none}
+.sh-more > .sh-fl{margin-top:0}
+.dv-turn{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.dv-turn button{min-height:40px;font:inherit;font-size:13px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.sh-s{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.dw-body .sh-s select{flex:1 1 100px;width:auto;min-width:0;min-height:40px;padding:6px 8px;font-size:12.5px}
+.dw-body .sh-s select.ask{border-color:var(--warn)}
+.sh-fill{margin:0 12px 11px;min-height:40px}
+.sh-fl > .dw-chk{margin:0;padding:10px 12px;border-top:1px solid var(--line);min-height:44px}
+.sh-more{margin-top:12px}
+.sh-more > summary{font-size:12.5px;font-weight:700;min-height:40px;display:flex;align-items:center;cursor:pointer;color:var(--ink-brand)}
+.sh-cv{display:block;width:100%;height:min(48vh,380px);margin-top:8px;background:#FFFFFF;border:1px solid var(--line);border-radius:10px;cursor:move}
+.sh-key{display:flex;align-items:center;gap:12px;font-size:12px;margin-top:7px}
+.sh-key span{display:flex;align-items:center;gap:6px}
+.sh-key i{width:14px;height:4px;border-radius:2px}
+.sh-key button{width:44px;height:40px;font:inherit;font-size:18px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.sh-key span + button{margin-inline-start:auto}
+.sh-nud{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.sh-nud button{flex:1 1 44px;min-height:44px;font:inherit;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);cursor:pointer}
+.sh-nud button.tx{font-size:12.5px;font-weight:600}
+.dw-body .sh-nud select{flex:1 1 74px;width:auto;min-height:44px}
+.sh-done{display:flex;align-items:center;gap:10px;min-height:40px;border-top:1px solid var(--line);font-size:13px}
+.sh-done b{min-width:44px}
+.sh-done span{flex:1;min-width:0}
+.sh-done em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.ms-box{border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}
+.ms-box > summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:6px 12px;font-size:12.5px;cursor:pointer;background:var(--warn-bg);color:var(--warn-ink)}
+.ms-box > summary::after{content:"\25BE"}
+.ms-box[open] > summary::after{content:"\25B4"}
+.ms-box > summary b{flex:1}
+.ms-row{padding:9px 12px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.45}
+.ms-t{display:flex;justify-content:space-between;gap:10px}
+.ms-n{font-size:11.5px;color:var(--muted);overflow-wrap:anywhere;unicode-bidi:plaintext}
+.ms-h{font-size:12px;color:var(--text)}
 /* v349: the walls of an AutoCAD plan, looked over before they are kept: everything within reach of one thumb */
 .dw-ed.wl-on .dw-tools{display:none}
 .dw-ed.wl-on .dw-panel{padding-bottom:0;max-height:40vh}
@@ -3295,6 +3355,7 @@ body.dv-lock .ui-dlg-wrap{z-index:100000}
 .bl-fl{display:grid;grid-template-columns:44px 104px 1fr 40px;gap:10px;align-items:center;padding:8px 6px 8px 8px;background:var(--card);border:1px solid var(--line);border-radius:14px;cursor:pointer}
 .bl-fl:hover{box-shadow:var(--shadow)}
 .bl-lb{display:grid;place-items:center;min-height:44px;border-radius:10px;background:var(--t1B3A6B,#1B3A6B);color:#fff;font-weight:800;font-size:14px}
+.bl-bg{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-height:72px;font-style:normal;font-weight:800;font-size:13px;letter-spacing:.08em;color:var(--muted);background:var(--surface)}
 .bl-pic{display:block;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;line-height:0}
 .bl-pic svg{width:100%;height:auto;display:block}
 .bl-tx{min-width:0;display:flex;flex-direction:column;gap:3px}

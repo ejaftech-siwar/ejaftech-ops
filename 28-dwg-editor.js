@@ -255,14 +255,16 @@ function dwEdApplyView(){
   if(nb !== (E.boost || 1)){ E.boost = nb; dwEdRenderContent(); }
   // Background lettering is hidden while it is too small to read: thousands
   // of 1-pixel texts cost a phone more than everything else on screen.
-  if(E.bgTxtH) E.els.bg.classList.toggle("dw-notxt", E.s * E.bgTxtH < 3);
-  E.els.items.classList.toggle("dw-nolbl", E.s * dwTxtH(E.d) * (E.boost || 1) < 6);
-  if(E.els.under) E.els.under.classList.toggle("dw-nolbl", E.s * dwTxtH(E.d) * (E.boost || 1) < 6);
+  if(E.bgTxtH) dwTxShow();                             // v350: size by size (79)
+  const nol = E.s * dwTxtH(E.d) * (E.boost || 1) < 6 && !(typeof dwLbFit === "function" && E.d.items.length < 3000);      // v350: the numbers of up to 3000 devices show wherever there is room (79)
+  E.els.items.classList.toggle("dw-nolbl", nol);
+  if(E.els.under) E.els.under.classList.toggle("dw-nolbl", nol);
   if(typeof dwArchRender === "function") dwArchRender();
   if(typeof dwSpCull === "function") dwSpCull();       // v302: tiles off screen are hidden
   dwEdScaleBar();
   dwEdRenderSel();
   dwEdRenderTmp();
+  if(typeof dwLbSoon === "function") dwLbSoon();       // v350: no text on another
 }
 window.dwZoomBy = function(k, cx, cy){
   const E = _dwE; if(!E) return;
@@ -298,10 +300,14 @@ function dwEdScaleBar(){
   const k = m >= 1 ? 1 : 1000;
   const ratio = dwPlotLabel(E.d), paper = E.d.paper || "A1";
   const grid = E.gridM ? `Grid ${lb(E.gridM)} m` : "";
+  if(E.txFew && !E.gridM) { el.innerHTML = _dwSBar(w, lb, m, k, unit, `<span class="dw-sbi">Zoom in to read<br>the plan's texts</span>`); return; }      // v350
   const info = [ratio ? `${paper} \u00B7 ${ratio}` : "", grid].filter(Boolean);
-  el.innerHTML = `<div class="dw-sbw" style="width:${w}px"><div class="dw-sb2">${[0, 1, 2, 3].map(i => `<i class="${i % 2 ? "w" : "b"}"></i>`).join("")}</div>
+  el.innerHTML = _dwSBar(w, lb, m, k, unit, info.length ? `<span class="dw-sbi"${E.canEdit ? ` role="button" title="Sheet size and print scale" onclick="dwSettingsOpen()"` : ""}>${info.join("<br>")}</span>` : "");
+}
+function _dwSBar(w, lb, m, k, unit, more){
+  return `<div class="dw-sbw" style="width:${w}px"><div class="dw-sb2">${[0, 1, 2, 3].map(i => `<i class="${i % 2 ? "w" : "b"}"></i>`).join("")}</div>
     <div class="dw-sbl"><span style="left:0">0</span><span style="left:50%">${lb(m * k / 2)}</span><span style="left:100%">${lb(m * k)}</span></div></div>
-    <span class="dw-sbu">${unit}</span>${info.length ? `<span class="dw-sbi"${E.canEdit ? ` role="button" title="Sheet size and print scale" onclick="dwSettingsOpen()"` : ""}>${info.join("<br>")}</span>` : ""}`;
+    <span class="dw-sbu">${unit}</span>${more}`;
 }
 
 // ── Rendering ────────────────────────────────────────────────────────────────
@@ -319,7 +325,7 @@ function _dwPrimSVG(P, o, k){
     });
     return `<path d="${dd}"${fi}${st}${P.t === "m" ? ` fill-rule="evenodd"` : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  if(P.t === "x") return _dwTextSVG(P.s, P.x - o[0], P.y - o[1], P.h, P.r || 0, P.al, P.va, P.co, P.b, P.halo);
+  if(P.t === "x"){ const s = _dwTextSVG(P.s, P.x - o[0], P.y - o[1], P.h, P.r || 0, P.al, P.va, P.co, P.b, P.halo || (P.lb && P.lb.p === 1)); return P.lb && typeof _dwLbData === "function" ? s.replace("<text ", `<text data-b="${_dwLbData(P, o)}" `) : s; }      // v350: lb, a text that must not lie on another
   if(P.t === "l"){
     const q = P.segs || [];
     if(q.length < 4) return "";
@@ -359,6 +365,7 @@ function dwEdRenderBg(){
   E._sp = null;
   // DXF: one path per layer; coordinates are already relative to the origin
   const parts = [], hs = [];
+  bg.layers.forEach(L => { if(E.view.lay[L.n] !== false) L.texts.forEach(t => hs.push(t.h)); }); if(hs.length){ hs.sort((a, b) => a - b); E.bgTxtH = hs[Math.floor(hs.length / 2)]; }
   const gray = d.bgMode !== "color";
   bg.layers.forEach((L, i) => {
     if(E.view.lay[L.n] === false) return;
@@ -373,17 +380,15 @@ function dwEdRenderBg(){
     if(dd) parts.push(`<path d="${dd}" fill="none" stroke="${col}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`);
     if(L.texts.length){
       const tc = gray ? "#6B7785" : col;
-      parts.push(`<g class="dw-bgtxt">` + L.texts.map(t => {
-        hs.push(t.h);
+      parts.push(_dwTxGroups(L.texts.map(t => {
         let r = t.r || 0, al = t.al;
         // keep lettering readable: never upside down
         r = ((r % 360) + 360) % 360;
         if(r > 90.5 && r <= 270.5){ r -= 180; al = al === "l" ? "r" : al === "r" ? "l" : al; }
-        return _dwTextSVG(t.s, t.x, t.y, t.h, r, al, t.va, tc, false);
-      }).join("") + `</g>`);
+        return [t.h, _dwTextSVG(t.s, t.x, t.y, t.h, r, al, t.va, tc, false)];
+      })));
     }
   });
-  if(hs.length){ hs.sort((a, b) => a - b); E.bgTxtH = hs[Math.floor(hs.length / 2)]; }
   g.innerHTML = parts.join("");
   // keep track of the background's own origin: a DXF background is stored
   // relative to the drawing origin, which the import made equal to it
@@ -472,6 +477,7 @@ function dwEdRenderContent(){
   if((V.det || V.clash) && typeof dwCkRender === "function"){ try{ dwCkRender(); }catch(e){ console.warn("checks", e); } }   // v325
   if(typeof dwArchRender === "function") dwArchRender();
   if(typeof dwBldRenderBelow === "function") dwBldRenderBelow();        // v345
+  if(typeof dwLbSoon === "function") dwLbSoon(true);                    // v350
   dwEdRenderSel();
 }
 // The drawn position of an item (a camera on a pole sits beside it).
@@ -567,6 +573,7 @@ function _dwEdRenderTmpRun(){
   const E = _dwE; if(!E || !E.els) return;
   const g = E.els.tmp, T = E.tmp, o = dwOrigin(E.d), px = 1 / E.s;
   if(E.mode === "wlrev" && typeof dwWlPaint === "function"){ dwWlPaint(g); return; }      // v349
+  if(E.mode === "dvrev" && typeof dwDvPaint === "function"){ dwDvPaint(g); return; }      // v350
   g._wl = null;
   if(typeof dwArchOwnsTmp === "function" && dwArchOwnsTmp()){ g.innerHTML = dwArchTmpSVG(); return; }
   if(E.tb === "cad" && typeof dwCadTmpSVG === "function"){ g.innerHTML = dwCadTmpSVG(); return; }
@@ -638,6 +645,7 @@ function dwEdChanged(opt){
 window.dwUndoTop = function(){
   const E = _dwE; if(!E) return;
   if(E.mode === "wlrev" && typeof dwWlBack === "function") return dwWlBack();      // v349: the last choice in the review
+  if(E.mode === "dvrev" && typeof dwDvUndo === "function") return dwDvUndo();      // v350
   if(E.tmp && E.tmp.pts && E.tmp.pts.length) return dwUndoPoint();
   if(E.tb === "cad" && E.kt && E.kt.k === "cline" && E.kt.pts && E.kt.pts.length >= 2 && typeof dwCadKUndoPt === "function") return dwCadKUndoPt();
   dwUndo();
@@ -648,7 +656,7 @@ window.dwUndo = function(){
   const bg0 = _dwBgFid(E), d0 = E.d;
   E.d = _dwDefaults(JSON.parse(E.undo.pop()));
   if(E.sel && !_dwSelObj()) E.sel = null;
-  dwEdChanged(); dwEdPanel(); dwEdTitle();
+  dwEdChanged(); dwEdPanel(); dwEdTitle(); if(E.dvHint){ E.dvHint = 0; dwEdModeHint(); }
   if(_dwBgFid(E) !== bg0) dwEdBgSwap(); else _dwLookSync(d0);
 };
 // v347: the plan's colours, the frame of a blank sheet and the scale bar are drawn apart from the devices:
@@ -663,7 +671,7 @@ function _dwLookSync(d0){
 function _dwBgFid(E){ return (E.d.bg && E.d.bg.fid) || ""; }
 function dwEdBgSwap(){ const E = _dwE; if(!E) return; E.bg = null; dwEdFit(); dwEdRenderAll(); dwEdLoadBg(); }
 window.dwRedo = function(){
-  const E = _dwE; if(E && E.mode === "wlrev") return; if(!E || !E.redo.length) return toast("Nothing to redo");
+  const E = _dwE; if(E && (E.mode === "wlrev" || E.mode === "dvrev")) return; if(!E || !E.redo.length) return toast("Nothing to redo");
   E.undo.push(JSON.stringify(E.d));
   const bg0 = _dwBgFid(E), d0 = E.d;
   E.d = _dwDefaults(JSON.parse(E.redo.pop()));
@@ -780,6 +788,7 @@ window.addEventListener("popstate", () => {
   if(document.getElementById("dwSheet")){ dwSheetClose(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   dwEdCommit();                                  // v342: keep what was typed before the panel goes
   if(E.mode === "wlrev" && typeof dwWlCancel === "function"){ if(E.wl && E.wl.ck) dwWlCk(-1); else dwWlCancel(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }      // v349
+  if(E.mode === "dvrev" && typeof dwDvEnd === "function"){ if(E.dv && E.dv.ck) dwDvCk(-1); else dwDvEnd(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }      // v350
   if(E.tmp){ dwEdCancelTmp(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   if(E.tb === "cad" && ((E.cs || []).length || E.ct)){ dwCadClear(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   if(E.sel || E.mode !== (E.tb === "cad" ? "cselect" : "select")){ E.sel = null; dwSetMode("select"); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
@@ -832,12 +841,13 @@ function dwEdApplyBg(did, bg, x){
   E.d.bg = bg; E.d.org = x.org || [0, 0]; E.d.units = x.units || "";
   if(x.bgMode === "color" || x.bgMode === "gray") E.d.bgMode = x.bgMode;   // v306
   delete E.d.cad;                                     // v299: edits belonged to the old background
+  dwSymBack(E.d); if(x.many) dwSymFor(E.d, x.many);   // v350
   if(E.tb === "cad"){ E.cs = []; E.ct = null; }
   if(x.upm > 0 || !E.d.cal) E.d.upm = x.upm || 0;
   if(x.upm > 0) delete E.d.cal;
   E.bg = null;
   if(E.wl) E.wl = null;
-  if(E.mode === "wlrev") dwSetMode("select");
+  if(E.mode === "wlrev" || E.mode === "dvrev") dwSetMode("select");
   if(typeof dwWlOffer === "function") dwWlOffer(did);      // v349
   dwEdChanged();
   dwEdFit();
@@ -1307,6 +1317,7 @@ function _dwTapRun(g){
       break;
     }
     case "place": dwPlaceAt(w); break;
+    case "dvrev": if(typeof dwDvTap === "function") dwDvTap(g); break;      // v350
     case "cable":
       if(dbl && E.tmp && E.tmp.pts.length >= 4) return dwFinishTmp();
       dwAddTmpPoint("cable", w); break;
@@ -1516,7 +1527,7 @@ const DW_TOOLS = [
   {m:"layers",  ic:"layers", lb:"Layers", edit:false}];
 function dwEdTools(){
   const E = _dwE; if(!E) return;
-  E.els.root.classList.toggle("wl-on", E.mode === "wlrev");      // v349: no tools while the walls of a plan are looked over
+  E.els.root.classList.toggle("wl-on", E.mode === "wlrev" || E.mode === "dvrev");      // v349: no tools while the walls of a plan are looked over
   if(E.tb === "cad" && typeof dwCadToolsHTML === "function"){ E.els.tools.innerHTML = dwCadToolsHTML(); dwTbFit(); return; }
   if(E.tb === "arch" && typeof dwArchToolsHTML === "function"){ E.els.tools.innerHTML = dwArchToolsHTML(); dwTbFit(); return; }
   E.els.tools.innerHTML = (E.canEdit && typeof dwArchSwitchHTML === "function" ? dwArchSwitchHTML() : "") + (typeof dwCadSwitchHTML === "function" ? dwCadSwitchHTML() : "") + DW_TOOLS.filter(t => !t.edit || E.canEdit).map(t =>
@@ -1564,6 +1575,7 @@ function _dwSetModeRun(m){
     if(want && E.tb !== want){ if(E.tb === "cad"){ E.cs = []; E.ct = null; } E.tb = E.view.tb = want; E.sel = null; dwEdKeepView(); }
   }
   if(E.wl && m !== "wlrev" && typeof dwWlAway === "function") dwWlAway();      // v349
+  if(E.dv && m !== "dvrev") E.dv = null;                                         // v350: a review of devices that was left is not kept
   if(typeof dwCadOnMode === "function") dwCadOnMode(m);
   const own = {wall:["wall", "wrect"], dim:["dim"], grid:["grid"]}[m] || [m];
   if(E.tmp && (!own.includes(E.tmp.kind) || m === "select")) E.tmp = null;
@@ -1641,6 +1653,7 @@ function dwEdModeHint(){
     case "cal":
       dwEdHint(`<span><b>Calibrate:</b> tap two points a known distance apart (a wall, a door, a grid line)</span>${btn("Cancel", "dwSetMode('select')")}`);
       break;
+    case "dvrev": if(typeof dwDvHint === "function") dwDvHint(); break;      // v350
     case "text": dwEdHint(`<span>Tap where the text goes</span>${btn("Done", "dwSetMode('select')")}`); break;
     default: dwEdHint(E.canEdit ? "" : (E.d.items.length ? "Tap a device to see it and mark its progress" : ""));
   }
@@ -1706,6 +1719,7 @@ function dwEdPanel(){
   let html = "";
   if(E.tb === "cad" && typeof dwCadPanelHTML === "function") html = dwCadPanelHTML();
   else if(E.mode === "place") html = dwPaletteHTML();
+  else if(E.mode === "dvrev") html = typeof dwDvPanelHTML === "function" ? dwDvPanelHTML() : "";      // v350
   else if(E.tb === "arch" && typeof DW_AMODES !== "undefined" && DW_AMODES.has(E.mode)) html = dwArchPanelHTML();
   else if(E.mode === "select" && E.sel && _dwSelObj()) html = dwPropsHTML();
   const el = E.els.panel;
@@ -2146,9 +2160,11 @@ window.dwMenu = async function(){
     ed ? {v:"build", label:E.tb === "arch" ? "⚡ Back to the ELV design" : "🏗 Draw the building — walls, doors, rooms"} : null,
     ed && d.bg && d.bg.kind === "dxf" && typeof dwCadSwitch === "function" ? {v:"cad", label:E.tb === "cad" ? "⚡ Back to the ELV design" : "✎ Edit the AutoCAD background — move, copy, layers"} : null,
     ed && typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:"🧱 Walls from the AutoCAD plan — turn them into 3D walls"} : null,
+    ed && typeof dwDvCan === "function" && dwDvCan(E) ? {v:"dv", label:"📷 Devices from the AutoCAD plan — its cameras, readers and more become Girêk's"} : null,      // v350
     ed ? {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, ZIP, PDF or picture" : "📐 Add a plan — DWG, DXF, ZIP, PDF or picture"} : null,
     ed ? {v:"set", label:"⚙ Drawing settings"} : null,
     {v:"layers", label:"▤ Layers & view"},
+    d.bg && d.bg.miss && d.bg.miss.length && typeof dwMissOpen === "function" ? {v:"miss", label:"ⓘ What of the AutoCAD file is not shown"} : null,
     {v:"revs", label:"✎ Revisions"},
     racks ? {v:"racks", label:`▤ Rack elevations (${racks})`} : null,
     poles ? {v:"poles", label:`↕ Pole details (${poles})`} : null,
@@ -2172,6 +2188,8 @@ window.dwMenu = async function(){
   else if(v === "build") dwTbSwitch();
   else if(v === "cad") dwCadSwitch();
   else if(v === "wl") dwWlOpen();
+  else if(v === "miss") dwMissOpen();
+  else if(v === "dv") dwDvOpen();
   else if(v === "sched") dwScheduleOpen();
   else if(v === "set") dwSettingsOpen();
   else if(v === "plan") dwPickPlan(dwPlanChosen);
@@ -2206,8 +2224,8 @@ window.dwSettingsOpen = function(){
     <div class="dw-2"><div><label class="dw-lbl">Scale</label><select id="dwSScale">${dwScaleOptions(d.scale || 0)}</select></div>
       <div><label class="dw-lbl">North (° from up)</label><input id="dwSNorth" type="number" step="any" value="${Number(d.north) || 0}"></div></div>
     <div class="dw-note">Sheets are ISO A sizes (ISO 5216/5457), landscape, with a 20 mm filing margin on the left. ${u ? `This sheet prints now at <b>${_dwEsc(dwPlotLabel(d))}</b> on ${_dwEsc(d.paper || "A1")}. ` : ""}Automatic picks the nearest standard scale that fits; ISO 5455 prefers 1:20, 1:50, 1:100, 1:200, 1:500.</div>
-    <div class="dw-2"><div><label class="dw-lbl">Symbol size (mm on paper)</label><input id="dwSSym" type="number" step="0.5" min="2" max="20" value="${d.sym}"></div>
-      <div><label class="dw-lbl">Lettering (mm on paper)</label><input id="dwSTxt" type="number" step="0.1" min="1" max="10" value="${d.txt}"></div></div>
+    <div class="dw-2"><div><label class="dw-lbl">Symbol size (mm on paper)</label><input id="dwSSym" type="number" step="0.5" min="${Math.min(2, Number(d.sym) || 6)}" max="20" value="${d.sym}"></div>
+      <div><label class="dw-lbl">Lettering (mm on paper)</label><input id="dwSTxt" type="number" step="0.1" min="${Math.min(1, Number(d.txt) || 2.2)}" max="10" value="${d.txt}"></div></div>
     <div class="dw-sh" style="margin-top:12px">Camera coverage</div>
     <select id="dwSCov" onchange="dwSettingsCov(this.value)">${Object.keys(DW_COV_STD).map(k => opt(k, d.covStd, DW_COV_STD[k].lb)).join("")}</select>
     <div class="dw-tgs" id="dwSCovL">${std.levels.map(l => `<label class="dw-tg"><input type="checkbox" data-k="${l.k}" ${d.covShow.includes(l.k) ? "checked" : ""}><span><i class="dw-dot" style="background:${l.c}"></i>${l.lb} (${l.ppm} px/m)</span></label>`).join("")}</div>
@@ -2238,7 +2256,7 @@ window.dwSettingsApply = function(){
   d.client = projClientOf(p) || (d.project === pj0 ? d.client : "") || "";      // v347: moved to a project without a client, the sheet still printed the client of the project before
   d.area = _dwVal("dwSArea"); d.site = _dwVal("dwSSite"); d.lvl = _dwVal("dwSLvl").toUpperCase();
   d.paper = _dwVal("dwSPaper") || "A1"; d.scale = Number(_dwVal("dwSScale")) || 0; d.north = num("dwSNorth", 0);
-  d.sym = Math.max(2, Math.min(20, num("dwSSym", 6))); d.txt = Math.max(1, Math.min(10, num("dwSTxt", 2.2)));
+  d.sym = Math.max(Math.min(2, Number(d.sym) || 6), Math.min(20, num("dwSSym", 6))); d.txt = Math.max(Math.min(1, Number(d.txt) || 2.2), Math.min(10, num("dwSTxt", 2.2)));
   d.covStd = _dwVal("dwSCov") || "iec2025";
   d.covShow = [...document.querySelectorAll("#dwSCovL input[type=checkbox]")].filter(c => c.checked).map(c => c.getAttribute("data-k"));
   d.covTh = Math.max(0, num("dwSTh", 1.6)); d.slack = Math.max(0, num("dwSSlack", 10));
@@ -2279,7 +2297,7 @@ window.dwLayersOpen = function(){
       ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${typeof dwCkRender === "function" ? tg(V.det, "dwToggleView('det')", "Detector coverage") + tg(V.clash, "dwToggleView('clash')", "Clash check flags") : ""}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}
-      ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}
+      ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}${E.canEdit && d.cad && (d.cad.hd || []).length && typeof dwDvShown === "function" ? tg(!!d.cad.hv, "dwDvShown(this.checked)", "AutoCAD symbols that became devices") : ""}
       ${E.canEdit && d.cables.length ? tg(d.cabTy !== false, "dwRtToggleCabTy()", "Cable type on cable labels") : ""}</div>
     ${V.status ? `<div class="dw-legend">${DW_MARK_ORDER.map(s => `<span><i class="dw-dot" style="background:${DW_MARK[s].c}"></i>${DW_MARK[s].lb}</span>`).join("")}</div>` : ""}
     ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}${typeof dwBldLayersHTML === "function" ? dwBldLayersHTML() : ""}

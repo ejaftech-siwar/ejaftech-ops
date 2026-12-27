@@ -110,6 +110,7 @@ function dwArchRender(force){
     E._archKey = key;
     const o = dwOrigin(d);
     E.els.arch.innerHTML = dwHasArch(d) ? dwArchPrims(d, {view:E.view, hatch, screen:true, tb:E.archTb, dimTxt:E.s * dwTxtH(d) >= 4}).map(P => _dwPrimSVG(P, o, 2.6)).join("") : "";
+    if(typeof dwLbSoon === "function") dwLbSoon(true);      // v350
   }
   const b3 = document.getElementById("dw3dBtn");
   if(b3) b3.style.display = (d.walls || []).some(w => w.ty !== "sep") ? "" : "none";
@@ -1301,6 +1302,7 @@ window.dwArchMore = async function(){
   const d = E.d, walls = (d.walls || []).filter(w => w.ty !== "sep").length;
   const v = await uiChoose("Build — more tools", [
     typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:"🧱 Walls from the AutoCAD plan — read them, check them, see them in 3D"} : null,
+    typeof dwDvCan === "function" && dwDvCan(E) ? {v:"dv", label:"📷 Devices from the AutoCAD plan — its cameras, readers and more become Girêk's"} : null,      // v350
     {v:"grid", label:"⊕ Structural grid line"},
     {v:"gridgen", label:"⊞ Generate a structural grid…"},
     {v:"sep", label:"┅ Room separator (closes a room without a wall)"},
@@ -1313,6 +1315,7 @@ window.dwArchMore = async function(){
   if(v === "grid") dwSetMode("grid");
   else if(v === "gridgen") dwGridGenOpen();
   else if(v === "wl") dwWlOpen();
+  else if(v === "dv") dwDvOpen();
   else if(v === "sep"){ E.wt.ty = "sep"; E.wt.shape = "line"; dwSetMode("wall"); }
   else if(v === "autodim") dwAAutoDim();
   else if(v === "measure") dwSetMode("measure");

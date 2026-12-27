@@ -106,6 +106,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:350, L:[
+    {ic:"\u{1F3E2}", t:"A building from one AutoCAD file", d:"A DXF or DWG that holds every floor side by side becomes a building: one drawing for each floor, lined up over each other. You check the floors first.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, the plan button, then A building"},
+    {ic:"\u{1F4F7}", t:"AutoCAD cameras become Gir\u00EAk cameras", d:"Cameras, readers, locks and other devices of the plan keep their numbers and directions, and show in 3D and in the schedules. You check them over the plan before they are kept.", tab:"Drawings", can:() => dwCanEdit(), at:"Import a plan, then Devices. For a plan already there: the menu of the drawing"},
+    {ic:"\u{1F524}", t:"Every text and label of the plan", d:"Labels with arrows, numbers in blocks, tables and wide lines show now. What cannot be shown is named before the import. No text lies on another.", tab:"Drawings", at:"Open a drawing with an AutoCAD plan and zoom in"}]},
   {v:349, L:[
     {ic:"\u{1F4C2}", t:"Large AutoCAD files open", d:"A DXF of any size, also inside a ZIP. You see its drawings and layers first, then bring in one floor or the layers you need.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then the plan button"},
     {ic:"\u{1F9F1}", t:"AutoCAD walls become 3D walls", d:"Girêk reads the walls, doors and windows of a DXF or DWG. You check them over the plan before they are kept.", tab:"Drawings", can:() => dwCanEdit(), at:"Import a DXF, then Show me. For a plan already there: Build, More"},

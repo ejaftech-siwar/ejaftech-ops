@@ -406,6 +406,9 @@ function dwPlotLabel(d){
   if(sc === 0) return "\u2248 1:" + (N >= 100 ? Math.round(N / 5) * 5 : Math.round(N)).toLocaleString("en-GB") + " (fitted)";
   return "1:" + Math.round(N).toLocaleString("en-GB");
 }
+// v350: a sheet with many drawings side by side: symbols and lettering suit one of them, not the paper that holds them all (k: its share of the sheet).
+function dwSymFor(d, k){ if(!(k > 0 && k < 0.6) || (d.items || []).length || (Number(d.sym) || 6) < 2) return false; d.symS = [Number(d.sym) || 6, Number(d.txt) || 2.2]; d.sym = Math.max(0.05, dwRound((Number(d.sym) || 6) * k, 3)); d.txt = Math.max(0.02, dwRound((Number(d.txt) || 2.2) * k, 3)); return true; }
+function dwSymBack(d){ if(d && d.symS){ d.sym = d.symS[0]; d.txt = d.symS[1]; delete d.symS; } return d; }      // another plan came under the drawing: the sizes as they were
 function dwSymR(d){ return (Number(d && d.sym) || 6) / 2 * dwWpm(d); }
 function dwTxtH(d){ return (Number(d && d.txt) || 2.2) * dwWpm(d); }
 // Render origin: large CAD coordinates (site grids run to millions) lose
@@ -664,7 +667,7 @@ function dwItemPrims(it, d, opt){
   }
   if(o.label !== false && it.tag){
     const L = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br;
-    out.push({t:"x", s:it.tag, x:x + L[0] * R, y:y + L[1] * R, h:dwTxtH(d), r:0, al:L[2], va:L[3], co:col, b:true});
+    out.push({t:"x", s:it.tag, x:x + L[0] * R, y:y + L[1] * R, h:dwTxtH(d), r:0, al:L[2], va:L[3], co:col, b:true, lb:{p:1, x, y, R}});
   }
   return out;
 }
@@ -683,7 +686,7 @@ function dwCablePrims(c, d, opt){
     const L = dwCableLen(c, d);
     const ty = d && d.cabTy !== false && typeof dwRtCabShort === "function" ? dwRtCabShort(c, d) : "";   // v314: the cable's type on its label
     const s = [c.tag, ty, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
-    if(s) out.push({t:"x", s, x:mx, y:my, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true});
+    if(s) out.push({t:"x", s, x:mx, y:my, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true, lb:{p:5}});
   }
   return out;
 }
@@ -975,6 +978,7 @@ function _dwDxfCore(input, opt){
   var N = Q.n, C = Q.C, Sx = Q.S, Fx = Q.F;
 
   var hdr = {ins:0, ver:"", cp:""}, layerTab = {}, blocks = {}, entS = -1, entE = -1;
+  var bh = {}, dims = {}, obj = opt.obj || null, xrf = {};             // v350: blocks by their handle, arrow sizes, the OBJECTS part, linked drawings
   function vt(x){ return Sx(x).trim(); }
 
   // ── sections ──
@@ -987,6 +991,7 @@ function _dwDxfCore(input, opt){
       else if(sec === "TABLES") readTables(q, e);
       else if(sec === "BLOCKS") readBlocks(q, e);
       else if(sec === "ENTITIES"){ entS = q; entE = e; }
+      else if(sec === "OBJECTS") obj = _dwCxObjs(C, Sx, q, e, obj);
       p = e + 1;
     } else p++;
   }
@@ -1003,6 +1008,12 @@ function _dwDxfCore(input, opt){
   }
   function readTables(s, e){
     for(var x = s; x < e; x++){
+      if(C[x] === 0 && (vt(x) === "BLOCK_RECORD" || vt(x) === "DIMSTYLE")){      // v350
+        var dt = vt(x) === "DIMSTYLE", h1 = "", n1 = "", d1 = 0, d2 = 0, z1 = x + 1;
+        for(; z1 < e && C[z1] !== 0; z1++){ if(C[z1] === 5 && !h1) h1 = vt(z1).toUpperCase(); else if(C[z1] === 2 && !n1) n1 = vt(z1); else if(C[z1] === 40 && !d1) d1 = Fx(z1) || 0; else if(C[z1] === 41 && !d2) d2 = Fx(z1) || 0; }
+        if(dt){ if(n1) dims[n1.toUpperCase()] = (d2 || 0.18) * (d1 || 1); } else if(h1 && n1) bh[h1] = n1;
+        x = z1 - 1; continue;
+      }
       if(C[x] !== 0 || vt(x) !== "LAYER") continue;
       var nm = null, col = 7, fl = 0, y = x + 1;
       for(; y < e && C[y] !== 0; y++){
@@ -1018,16 +1029,17 @@ function _dwDxfCore(input, opt){
     var x = s;
     while(x < e){
       if(C[x] === 0 && vt(x) === "BLOCK"){
-        var nm = "", bx = 0, by = 0, fl = 0, y = x + 1;
+        var nm = "", bx = 0, by = 0, fl = 0, y = x + 1, xp = "";
         for(; y < e && C[y] !== 0; y++){
           if(C[y] === 2) nm = vt(y);
+          else if(C[y] === 1) xp = vt(y);
           else if(C[y] === 10) bx = Fx(y) || 0;
           else if(C[y] === 20) by = Fx(y) || 0;
           else if(C[y] === 70) fl = parseInt(Sx(y), 10) || 0;
         }
         var z = y;
         while(z < e && !(C[z] === 0 && vt(z) === "ENDBLK")) z++;
-        if(nm) blocks[nm] = {bx:bx, by:by, s:y, e:z, xref:!!(fl & 4)};
+        if(nm) blocks[nm] = {bx:bx, by:by, s:y, e:z, xref:!!(fl & 12), xp:xp};
         x = z + 1;
       } else x++;
     }
@@ -1148,7 +1160,8 @@ function _dwDxfCore(input, opt){
     for(var i = 0; i < o.length; i += 2){ if(o[i] < x0) x0 = o[i]; if(o[i] > x1) x1 = o[i]; if(o[i + 1] < y0) y0 = o[i + 1]; if(o[i + 1] > y1) y1 = o[i + 1]; }
     return x1 >= AREA[0] && x0 <= AREA[2] && y1 >= AREA[1] && y0 <= AREA[3];
   }
-  var OTH = {HATCH:1, POINT:1, MULTILEADER:1, MLINE:1, WIPEOUT:1, REGION:1, IMAGE:1}, other = {};
+  var OTH = {HATCH:1, POINT:1, REGION:1}, other = {};
+  var ends = [], covers = 0, ORD = null, ok = 0;                               // v350: lines without an end; wipeouts and masks; the order objects lie in
   var L = [], Lmap = {}, P = [], T = [], nv = 0, cut = false, skipped = {}, nEnt = 0;
   function lay(name){
     if(Lmap[name] !== undefined) return Lmap[name];
@@ -1156,6 +1169,12 @@ function _dwDxfCore(input, opt){
     Lmap[name] = L.length; L.push({n:name, c:t.c, on:t.on, ents:0, verts:0});
     if(KEEP) L[Lmap[name]].k = KEEP.has(name) ? 1 : 0;
     return Lmap[name];
+  }
+  // v350: a shape that covers what lies under it stands among the lines, in its place
+  function cover(li, pts, M, tx){
+    var o = [], x; for(x = 0; x < pts.length; x += 2) o.push(M[0] * pts[x] + M[2] * pts[x + 1] + M[4], M[1] * pts[x] + M[3] * pts[x + 1] + M[5]);
+    if((KEEP && !L[li].k) || (AREA && !inArea(o))) return;
+    P.push({l:li, z:1, p:o, f:3, t:T.length, o:ok, x:tx ? 1 : 0}); covers++;
   }
   function emit(li, pts, z, M){
     if(!pts || pts.length < 4 || (KEEP && !L[li].k)) return;
@@ -1171,7 +1190,7 @@ function _dwDxfCore(input, opt){
   }
   function keepP(li, o, z){
     if(THIN){ o = THIN.one(o); if(!o) return; }
-    P.push({l:li, z:z ? 1 : 0, p:o});
+    P.push(ORD ? {l:li, z:z ? 1 : 0, p:o, o:ok} : {l:li, z:z ? 1 : 0, p:o});
     nv += o.length / 2; L[li].verts += o.length / 2;
   }
   // a line that runs out of the chosen part (contours, axes, roads): what lies inside, in cutL, or the line itself where all of it does
@@ -1202,12 +1221,13 @@ function _dwDxfCore(input, opt){
     var R = ((((det < 0 ? -rot : rot) + ang) % 360) + 360) % 360, tb = det < 0;
     if(R > 90.5 && R <= 270.5){ R = (R + 180) % 360; al = al === "l" ? "r" : al === "r" ? "l" : al; tb = !tb; }
     if(tb) va = va === "b" ? "t" : va === "t" ? "b" : va;
-    T.push({l:li, x:X, y:Y, h:h * sy, r:R, al:al, va:va, s:s.slice(0, 240)});
+    T.push(ORD ? {l:li, x:X, y:Y, h:h * sy, r:R, al:al, va:va, s:s.slice(0, 240), o:ok, n:T.length} : {l:li, x:X, y:Y, h:h * sy, r:R, al:al, va:va, s:s.slice(0, 240)});
   }
   var AL = {0:"l", 1:"c", 2:"r", 3:"c", 4:"c", 5:"c"}, VA = {0:"b", 1:"b", 2:"m", 3:"t"};
-  function textEnt(r, M, ln){
-    if((gn(r, 70, 0) & 1) && r.t === "ATTRIB") return;   // invisible attribute
-    var h72 = gn(r, 72, 0) | 0, v73 = gn(r, r.t === "ATTRIB" ? 74 : 73, 0) | 0;
+  function textEnt(r, M, ln, own){
+    var at = r.t !== "TEXT";
+    if((gn(r, 70, 0) & 1) && at) return;   // invisible attribute
+    var h72 = gn(r, 72, 0) | 0, v73 = gn(r, at ? 74 : 73, 0) | 0;
     var x = gn(r, 10, 0), y = gn(r, 20, 0);
     if(h72 || v73){
       var x2 = gv(r, 11), y2 = gv(r, 21);
@@ -1217,10 +1237,12 @@ function _dwDxfCore(input, opt){
       }
     }
     var va = h72 === 4 ? "m" : (VA[v73] || "b");
-    emitText(lay(ln), pct(gs(r, 1, "")), x, y, gn(r, 40, 0), gn(r, 50, 0), AL[h72] || "l", va, ocs(r, M));
+    var s = own !== undefined ? own : gs(r, 1, ""); if(at && s.indexOf("\\P") >= 0) s = s.replace(/\\P/g, " ");
+    emitText(lay(ln), pct(s), x, y, gn(r, 40, 0), gn(r, 50, 0), AL[h72] || "l", va, ocs(r, M));
   }
   function mtextEnt(r, M, ln){
-    for(var x1 = r.a; x1 < r.b; x1++) if(C[x1] === 101){ r = {t:r.t, a:r.a, b:x1}; break; }      // v347: see 35: the "Embedded Object" of AutoCAD 2018+ is not the text's direction
+    var mc = null;
+    for(var x1 = r.a; x1 < r.b; x1++) if(C[x1] === 101){ mc = columns({a:x1 + 1, b:r.b}); r = {t:r.t, a:r.a, b:x1}; break; }      // v347: see 35: the "Embedded Object" of AutoCAD 2018+ is not the text's direction
     var parts = [], last = "";
     for(var x = r.a; x < r.b; x++){ if(C[x] === 3) parts.push(Sx(x)); else if(C[x] === 1) last = Sx(x); }
     var s = cleanM(parts.join("") + last), h = gn(r, 40, 0);
@@ -1228,6 +1250,10 @@ function _dwDxfCore(input, opt){
     var rot = gn(r, 50, 0), dx = gv(r, 11), dy = gv(r, 21);
     if(dx !== null && dy !== null && (parseFloat(dx) || parseFloat(dy))) rot = Math.atan2(parseFloat(dy), parseFloat(dx)) * 180 / Math.PI;
     var att = gn(r, 71, 1) | 0, col = (att - 1) % 3, row = Math.floor((att - 1) / 3);
+    // v350: a mask or a frame around the text, and texts in columns (79)
+    var bf = gn(r, 90, 0) | 0, me = {t:"M", s:parts.join("") + last, x:gn(r, 10, 0), y:gn(r, 20, 0), h:h, r:rot, at:att, wd:gn(r, 41, 0), lsf:gn(r, 44, 1)};
+    if(bf & 19){ var bb = _dwCxBox(me, Math.max(0, gn(r, 45, 1.5) - 1) * h); if(bf & 3) cover(lay(ln), bb, M, 1); if(bf & 16){ var n0 = P.length; emit(lay(ln), bb, 1, M); for(; n0 < P.length; n0++) P[n0].x = 1; } }
+    if(mc){ me.cl = mc; _dwCxCols(me).forEach(function(q){ emitText(lay(ln), q.s, q.x, q.y, h, q.r, q.al, "b", M); }); return; }
     // v342: a paragraph wraps at its box's width, as in AutoCAD (it was one endless line, cut at 240 letters)
     var bw = gn(r, 41, 0), mc = bw > 0 ? Math.max(4, Math.floor(bw * 1.1 / (h * 0.7))) : 200, rows = [];
     s.split("\n").forEach(function(t){
@@ -1242,7 +1268,7 @@ function _dwDxfCore(input, opt){
     var first = row === 0 ? -h : row === 1 ? H / 2 - h : (rows.length - 1) * lh;
     var al = col === 0 ? "l" : col === 1 ? "c" : "r";
     var cr = Math.cos(rot * Math.PI / 180), sr = Math.sin(rot * Math.PI / 180), x0 = gn(r, 10, 0), y0 = gn(r, 20, 0);
-    var n0 = T.length;
+    n0 = T.length;
     for(var j = 0; j < rows.length; j++){
       var oy = first - j * lh;
       emitText(lay(ln), rows[j], x0 - oy * sr, y0 + oy * cr, h, rot, al, "b", M);
@@ -1253,6 +1279,27 @@ function _dwDxfCore(input, opt){
       if((Z.y - A.y) * Math.cos(ra) - (Z.x - A.x) * Math.sin(ra) > 1e-9){ var S = T.slice(n0).map(function(t){ return t.s; }).reverse(); for(var k = 0; k < S.length; k++) T[n0 + k].s = S[k]; }
     }
   }
+  function columns(r){
+    var n = gn(r, 72, 0) | 0, w = gn(r, 44, 0), H = []; if(!(n > 1) || !(w > 0) || !(gn(r, 71, 0) > 0)) return null;
+    for(var x = r.a; x < r.b; x++) if(C[x] === 46) H.push(Fx(x) || 0);
+    return [n, w, gn(r, 45, 0), gn(r, 41, 0)].concat(H);
+  }
+  // v350: what 79 works out of a multileader, a multiline, a wipeout or an object of another program
+  function more(it, M, ln, li, stack){
+    it.forEach(function(q){
+      if(q.k === "p"){ if(q.f === 3) cover(li, q.p, M, q.x); else emit(li, q.p, q.z, M); }
+      else if(q.k === "t") emitText(li, pct(String(q.s)), q.x, q.y, q.h, q.r || 0, q.al, q.va, M);
+      else if(q.k === "m") _dwCMtext({t:"M", s:q.e.s, x:q.e.x, y:q.e.y, h:q.e.h, r:q.e.r, at:q.e.at, wd:q.e.wd, lsf:q.e.lsf}).forEach(function(t){ emitText(li, t.s, t.x, t.y, t.h, t.r, t.al, t.va, M); });
+      else if(q.k === "x"){ if(!KEEP || L[li].k) ends.push({l:li, x:q, M:M, o:ok}); }
+      else if(q.k === "i"){
+        var B = blocks[q.n]; if(!B) return;
+        var a = q.r * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), Mi = mul(M, mul([c * q.sx, s * q.sx, -s * q.sy, c * q.sy, q.x, q.y], [1, 0, 0, 1, -B.bx, -B.by]));
+        block(q.n, Mi, ln, stack);
+        if(q.av && B.r) B.r.forEach(function(d){ if(d.t !== "ATTDEF" || ((gn(d, 70, 0) | 0) & 3)) return; var h = gs(d, 5, "").trim().toUpperCase(), k = Object.keys(q.av).filter(function(z){ return z.toUpperCase() === h; })[0], al = gs(d, 8, "0").trim(); textEnt(d, Mi, al === "0" ? ln : al, k !== undefined ? q.av[k] : undefined); });
+      }
+    });
+  }
+  function kept(r){ var g = [], v = []; for(var x = r.a; x < r.b; x++){ g.push(C[x]); v.push(Sx(x)); } return {et:r.t, g:g, v:v}; }
   function lwpoly(r, M, li){
     var vs = [], cur = null;
     for(var x = r.a; x < r.b; x++){
@@ -1275,7 +1322,11 @@ function _dwDxfCore(input, opt){
   }
   function polyline(r, M, li){
     var fl = gn(r, 70, 0) | 0;
-    if(fl & 16 || fl & 64) { skipped["POLYMESH"] = (skipped["POLYMESH"] || 0) + 1; return; }
+    if(fl & 16 || fl & 64) {                                                      // v350: the edges of a mesh
+      var mi = _dwCxMesh(fl, (r.ch || []).filter(function(v){ return v.t === "VERTEX"; }).map(function(v){ return {f:gn(v, 70, 0) | 0, x:gn(v, 10, 0), y:gn(v, 20, 0), a:[gn(v, 71, 0) | 0, gn(v, 72, 0) | 0, gn(v, 73, 0) | 0, gn(v, 74, 0) | 0]}; }), gn(r, 73, 0) | 0 || gn(r, 71, 0) | 0, gn(r, 74, 0) | 0 || gn(r, 72, 0) | 0);
+      if(!mi.length) skipped["POLYMESH"] = (skipped["POLYMESH"] || 0) + 1; else mi.forEach(function(q){ emit(li, q.p, 0, M); });
+      return;
+    }
     var vs = [];
     (r.ch || []).forEach(function(v){
       if(v.t !== "VERTEX") return;
@@ -1287,8 +1338,9 @@ function _dwDxfCore(input, opt){
   }
   function block(name, M, layer, stack){
     var B = blocks[name];
-    if(!B || B.xref || stack.indexOf(name) >= 0 || stack.length > 12) return;
-    if(!B.r) B.r = recs(B.s, B.e);
+    if(!B || stack.indexOf(name) >= 0 || stack.length > 12) return;
+    if(!B.r){ B.r = recs(B.s, B.e); if(obj && obj.ord) _dwCxSort(B.r, obj.ord, function(q){ return gs(q, 5, "").trim(); }); }
+    if(B.xref && !B.r.length){ if(!xrf[name]) xrf[name] = {p:B.xp, k:0}; xrf[name].k++; return; }      // v350: a linked drawing is not in the file (one that is there, is drawn: it was left out)
     var st = stack.concat([name]);
     for(var x = 0; x < B.r.length; x++) ent(B.r[x], M, layer, st);
   }
@@ -1344,6 +1396,14 @@ function _dwDxfCore(input, opt){
       }
       case "SPLINE": li = lay(ln); emit(li, splinePts(r), (gn(r, 70, 0) & 1) === 1, M); break;
       case "TEXT": case "ATTRIB": li = lay(ln); textEnt(r, M, ln); break;
+      case "MULTILEADER": case "MLEADER": case "MLINE": case "WIPEOUT": case "IMAGE": case "XLINE": case "RAY": case "OLE2FRAME": {      // v350
+        li = lay(ln); var K = kept(r);
+        if(t === "MULTILEADER" || t === "MLEADER"){ K.hb = {}; for(var k8 = 0; k8 < K.g.length; k8++) if(K.g[k8] >= 341 && K.g[k8] <= 345 && K.g[k8] !== 343){ var h8 = String(K.v[k8]).trim().toUpperCase(); if(bh[h8]) K.hb[h8] = bh[h8]; } }
+        else if(t === "MLINE") K.cp = obj ? obj.ml[gs(r, 2, "").trim().toUpperCase()] || 0 : 0;
+        else if(t === "IMAGE" || t === "OLE2FRAME") skipped[t] = (skipped[t] || 0) + 1;               // its frame shows, what is in it does not
+        more(_dwCxDec(K, blocks), M, ln, li, stack);
+        break;
+      }
       case "MTEXT": li = lay(ln); mtextEnt(r, M, ln); break;
       case "INSERT": li = lay(ln); insert(r, M, ln, stack); break;
       case "DIMENSION": { li = lay(ln); var bn = gs(r, 2, "").trim(); if(bn) block(bn, M, ln, stack); break; }
@@ -1360,6 +1420,8 @@ function _dwDxfCore(input, opt){
         li = lay(ln); var lp = [], lx = 0;
         for(var x = r.a; x < r.b; x++){ if(C[x] === 10) lx = Fx(x) || 0; else if(C[x] === 20) lp.push(lx, Fx(x) || 0); }
         emit(li, lp, 0, M);
+        var az = (gn(r, 71, 1) | 0) === 1 && lp.length >= 4 ? dims[gs(r, 3, "").trim().toUpperCase()] || 0 : 0, lL = az ? Math.hypot(lp[2] - lp[0], lp[3] - lp[1]) : 0;
+        if(az && lL > 2 * az){ var lu = (lp[0] - lp[2]) / lL, lv = (lp[1] - lp[3]) / lL; emit(li, [lp[0], lp[1], lp[0] - az * lu - az / 6 * lv, lp[1] - az * lv + az / 6 * lu, lp[0] - az * lu + az / 6 * lv, lp[1] - az * lv - az / 6 * lu], 1, M); }      // v350: its arrow
         break;
       }
       case "SOLID": case "TRACE": {
@@ -1373,8 +1435,12 @@ function _dwDxfCore(input, opt){
         emit(li, [gn(r, 10, 0), gn(r, 20, 0), gn(r, 11, 0), gn(r, 21, 0), gn(r, 12, 0), gn(r, 22, 0), gn(r, 13, 0), gn(r, 23, 0)], 1, M);
         break;
       }
-      case "ATTDEF": case "SEQEND": case "VERTEX": case "ENDBLK": nEnt--; return;
+      case "ATTDEF": if(parentLayer && ((gn(r, 70, 0) | 0) & 3) === 2){ li = lay(ln); textEnt(r, M, ln); break; } nEnt--; return;      // v350: a constant attribute shows its text
+      case "SEQEND": case "VERTEX": case "ENDBLK": case "VIEWPORT": nEnt--; return;
       default:
+        // v350: an object of another program shows with the picture AutoCAD keeps with it
+        var hx = _dwCxHex(r.b - r.a, function(i){ return C[r.a + i]; }, function(i){ return Sx(r.a + i); }), px = hx ? _dwCxProxy(hx) : [];
+        if(px.length){ li = lay(ln); more(px, M, ln, li, stack); break; }
         // v349: a layer of hatches or points alone was not in the list, so it was dropped from the editable plan too
         if(OTH[t]){ var ot = other[ln] = other[ln] || {n:ln, c:(layerTab[ln] || {c:7}).c, on:(layerTab[ln] || {on:true}).on, k:0, h:0}; ot.k++; if(t === "HATCH") ot.h++; }
         skipped[t] = (skipped[t] || 0) + 1; nEnt--; return;
@@ -1390,20 +1456,26 @@ function _dwDxfCore(input, opt){
     for(var i = 0; i < tops.length; i++){
       var r0 = tops[i];
       if(gn(r0, 67, 0) === 1) { skipped["paper space"] = (skipped["paper space"] || 0) + 1; continue; }
+      if(opt.mine && !opt.mine(r0.a - 1)) continue;                              // v350: of a file of several drawings, only what this one holds (77)
+      if(ORD){ var oh = gs(r0, 5, "").trim().toUpperCase(), oq = obj.ord.get(oh); ok = oq !== undefined ? oq : parseInt(oh, 16) || ok; }
       ent(r0, I, null, []);
       if(cut) break;
     }
   }
+  if(obj && obj.ord && obj.ord.size) ORD = obj.ord;
   take(entS, entE);
   if(opt.open) return {ok:true, take:take, end:end, P:P, T:T, L:L, points:function(d){ nv += d || 0; return nv; }, cut:function(){ return cut; }};
   return end();
 
   function end(){
+    // v350: in the order the objects lie over each other; what wipeouts and masks cover is taken out once the layers are chosen (_dwCxApply)
+    if(ORD){ var by = function(a, b){ return a.o - b.o; }; P.sort(by); T.sort(by); }
     // ── extents: all of it, and the part that matters ──
     // A stray object far from the building (a common CAD accident) must not
     // shrink the plan to a dot, so the view is fitted to where the drawing is.
     var ext = {minX:Infinity, minY:Infinity, maxX:-Infinity, maxY:-Infinity}, xs = [], ys = [], step = Math.max(1, Math.floor(nv / 150000)), cnt = 0;
     for(i = 0; i < P.length; i++){
+      if(P[i].f === 3) continue;
       var pp = P[i].p;
       for(var j = 0; j < pp.length; j += 2){
         var X = pp[j], Y = pp[j + 1];
@@ -1417,7 +1489,9 @@ function _dwDxfCore(input, opt){
       if(T[i].y < ext.minY) ext.minY = T[i].y; if(T[i].y > ext.maxY) ext.maxY = T[i].y;
     }
     if(!(ext.maxX > ext.minX) && !(opt.open && ext.maxY > ext.minY)) return {ok:false, err:"empty"};
-    return {ok:true, hdr:hdr, layers:L, P:P, T:T, ext:ext, nv:nv, cut:cut, skipped:skipped, nEnt:nEnt,
+    // v350: lines without an end run to the edges of what is drawn
+    ends.forEach(function(q){ var e = _dwCxEnds(q.x, AREA ? {minX:AREA[0], minY:AREA[1], maxX:AREA[2], maxY:AREA[3]} : ext); if(!e) return; var n0 = P.length; emit(q.l, e, 0, q.M); for(; n0 < P.length; n0++) P[n0].e = 1; });
+    return {ok:true, hdr:hdr, layers:L, P:P, T:T, ext:ext, nv:nv, cut:cut, skipped:skipped, nEnt:nEnt, xref:xrf, img:obj ? obj.img : [], covers:covers,
             sample:{xs:xs, ys:ys}, other:Object.keys(other).map(function(n){ return other[n]; })};
   }
 }
@@ -1428,7 +1502,7 @@ function dwParseDXF(buf, opt){
     let w = null, url = null;
     const copy = buf.slice(0);
     try{
-      const src = _dwDxfPairs.toString() + ";" + _dwDxfVals.toString() + ";var core=" + _dwDxfCore.toString() +
+      const src = _dwCxSrc() + _dwDxfPairs.toString() + ";" + _dwDxfVals.toString() + ";var core=" + _dwDxfCore.toString() +
         ";self.onmessage=function(e){try{self.postMessage(core(e.data.buf,e.data.opt));}catch(err){self.postMessage({ok:false,err:String(err&&err.message||err)});}};";
       url = URL.createObjectURL(new Blob([src], {type:"text/javascript"}));
       w = new Worker(url);
@@ -1448,7 +1522,7 @@ function dwRobustExt(res, keepIdx){
   if(keepIdx){
     const st = Math.max(1, Math.floor(res.P.reduce((a, g) => a + (keepIdx.has(g.l) ? g.p.length / 2 : 0), 0) / 150000));
     let c = 0;
-    res.P.forEach(g => { if(!keepIdx.has(g.l)) return; for(let j = 0; j < g.p.length; j += 2){ if((c++ % st) === 0){ xs.push(g.p[j]); ys.push(g.p[j + 1]); } } });
+    res.P.forEach(g => { if(!keepIdx.has(g.l) || g.e || g.f === 3) return; for(let j = 0; j < g.p.length; j += 2){ if((c++ % st) === 0){ xs.push(g.p[j]); ys.push(g.p[j + 1]); } } });
   } else { xs = res.sample.xs.slice(); ys = res.sample.ys.slice(); }
   if(xs.length < 2) return null;
   xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
@@ -1489,6 +1563,7 @@ function dwBgEncode(res, keepNames, opt){
   res.layers.forEach((l, i) => { if(keepNames.has(l.n)) keepIdx.add(i); });
   const R = dwRobustExt(res, keepIdx);
   if(!R) return null;
+  if(res.covers || o.texts === false) res = _dwCxApply(res, keepIdx, o.texts);                          // v350
   const ex = R.ext, span = Math.max(ex.maxX - ex.minX, ex.maxY - ex.minY) || 1;
   const q = span / 1e6, tol = span / (o.fine ? 60000 : 20000);
   const ox = ex.minX, oy = ex.minY, Lout = [], Lidx = {};
@@ -1629,6 +1704,10 @@ async function dwImportDxf(did, file){
     if(typeof dwBigOpen === "function") return dwBigOpen(did, {file:file.blob || file}, {name:file.name, fromDwg:file.fromDwg, warn:file.warn});
   }
   dwBusy("Importing " + file.name, "Reading the drawing…");
+  // v350: several drawings side by side in one file: the floors of a building, or one of them (80)
+  if(typeof dwShLook === "function" || (typeof needPart === "function" && await needPart("drawings") && typeof dwShLook === "function")){
+    const q = await dwShLook(file); if(q) return dwBigOpen(did, {file:file.blob || file}, {name:file.name, fromDwg:file.fromDwg, warn:file.warn, S:q.S, sc:q.sc});
+  }
   let res;
   try{ res = await dwParseDXF(await file.arrayBuffer(), {}); }
   catch(e){ res = {ok:false, err:String((e && e.message) || e)}; }
@@ -1670,7 +1749,7 @@ function dwImpDxfPanel(){
     </div>
     ${I.file && I.file.warn ? `<div class="dw-note">The DWG reader noted small problems in this file (code ${I.file.warn}); check the drawing after importing it.</div>` : ""}
     ${res.cut ? `<div class="dw-warn">⚠ Very large drawing — only the first ${res.nv.toLocaleString("en-GB")} points were read. Untick layers you do not need, or export just this floor from AutoCAD.</div>` : ""}
-    ${skipT.length ? `<div class="dw-note">Not in the outlines: ${skipT.map(k => `${escapeHtml(k)} ×${res.skipped[k]}`).join(" · ")}</div>` : ""}
+    ${typeof dwMissHTML === "function" ? dwMissHTML(dwMissOf(res)) : skipT.length ? `<div class="dw-note">Not in the outlines: ${skipT.map(k => `${escapeHtml(k)} ×${res.skipped[k]}`).join(" · ")}</div>` : ""}
     <label class="dw-lbl">Drawing units</label>
     <select id="dwImpUnit" onchange="window._dwImp.unit=this.value;dwImpDxfSize()">
       ${Object.keys(DW_UNITS).map(u => `<option value="${u}" ${u === I.unit ? "selected" : ""}>${DW_UNITS[u].lb}</option>`).join("")}
@@ -1741,6 +1820,7 @@ window.dwImpDxfGo = async function(){
     _dwBgCache.set(f.fid, dwBgDecode(enc));
     const bg = {kind:"dxf", fid:f.fid, parts:f.parts, enc:f.enc, bytes:f.bytes, name:I.name, ext:enc.ext,
       layers:enc.L.map(l => ({n:l[0], c:l[1]})), units:I.unit, ver:I.res.hdr.ver || "", at:dwNow(), by:dwMe()};
+    if(typeof dwMissOf === "function"){ const ms = dwMissOf(I.res); if(ms.length) bg.miss = _dwShMiss(ms); }      // v350
     await dwApplyBg(I.did, bg, {org:enc.o, upm:DW_UNITS[I.unit].upm, units:I.unit, bgMode:I.col});
     window._dwImp = null;
     dwSheetClose();
@@ -1855,6 +1935,7 @@ async function dwApplyBg(did, bg, extra){
   const rec = dwClone(cur);
   rec.bg = bg; rec.org = x.org || [0, 0]; rec.units = x.units || "";
   if(x.bgMode === "color" || x.bgMode === "gray") rec.bgMode = x.bgMode;   // v306
+  dwSymBack(rec); if(x.many) dwSymFor(rec, x.many);  // v350
   delete rec.cad;                                    // v299: edits belonged to the old background
   if(x.upm > 0 || !rec.cal) rec.upm = x.upm || 0;
   rec.updatedAt = dwNow(); rec.updatedBy = dwMe();

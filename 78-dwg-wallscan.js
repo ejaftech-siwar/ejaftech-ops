@@ -584,7 +584,8 @@ function _dwWlFeed(bg, u, opt){
     L.polys.forEach(g => {
       const src = g.p, n = src.length >> 1; if(n < 2 || g.f === 2) return;
       const ent = byId && g.id != null ? byId.get(g.id) : null, t = ent ? ent.t : "";
-      if(t === "O" || t === "DM" || t === "R" || t === "X" || (t === "H" && !g.f) || (g.f && !w && !k)) return;       // points, dimensions, leaders, tables and hatch lines
+      if(g.w) return;                                                                                                // v350: the band of a wide line; the line itself is read
+      if(t === "O" || t === "DM" || t === "R" || (t === "X" && ent.et !== "MLINE" && ent.et !== "AEC_WALL") || (t === "H" && !g.f) || (g.f && !w && !k)) return;       // points, dimensions, leaders, tables and hatch lines
       const p = new Float64Array(2 * n); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for(let i = 0; i < n; i++){ const x = p[2 * i] = (src[2 * i] + o[0] - cx) / u, y = p[2 * i + 1] = (src[2 * i + 1] + o[1] - cy) / u; if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
       if(x1 < -hx || x0 > hx || y1 < -hy || y0 > hy) return;
@@ -624,9 +625,9 @@ const DW_WL_C = {o:"#1565C0", i:"#00897B", q:"#EF6C00", x:"#8D99A6", l:"#F57C00"
 let _dwWlMem = null;                                                  // a review that was put away goes on where it was
 function dwWlCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf"); }
 // How much each layer looks like walls: by its name, or by what can be read from it.
-function dwWlGuess(bg, u, quick){
+function dwWlGuess(bg, u, quick, area){
   const rows = bg.layers.map(L => { let len = 0, n = 0; L.polys.forEach(g => { if(g.f === 2) return; n++; const p = g.p; for(let i = 2; i < p.length; i += 2) len += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); }); return {n:L.n, c:L.c, len:len / u, cnt:n, nm:0, sc:0}; }).filter(r => r.cnt);
-  const W = new Set(), K = new Set(), read = S => { try{ const R = _dwWlRead(_dwWlFeed(bg, u, {walls:S, cols:null}), {}); let L = 0, n = 0; R.walls.forEach(w => { if(w.off || w.t < 0.06) return; if(w.ea || w.eb){ L += w.L; n++; } }); return {L, n}; }catch(e){ return {L:0, n:0}; } };
+  const W = new Set(), K = new Set(), read = S => { try{ const R = _dwWlRead(_dwWlFeed(bg, u, {walls:S, cols:null, area:area || null}), {}); let L = 0, n = 0; R.walls.forEach(w => { if(w.off || w.t < 0.06) return; if(w.ea || w.eb){ L += w.L; n++; } }); return {L, n}; }catch(e){ return {L:0, n:0}; } };
   rows.forEach(r => { r.nm = DW_WL_RE.wall.test(r.n) && !DW_WL_RE.notwall.test(r.n) ? 1 : 0; r.col = DW_WL_RE.col.test(r.n) && !DW_WL_RE.notwall.test(r.n) ? 1 : 0; if(r.nm) W.add(r.n); else if(r.col) K.add(r.n); });
   if(quick) return {rows, walls:W, cols:K, by:"name"};
   let by = "name";
@@ -667,18 +668,29 @@ function dwWlOpen(){
   dwEdHint("Reading the walls of the plan…");
   setTimeout(() => { if(_dwE !== E || !dwWlCan(E)) return; _dwGuard(() => _dwWlStart(E, u), "wlrev"); }, 40);
 }
-function _dwWlStart(E, u){
+// v350: a plan that holds several drawings side by side gives the walls of one of them, never of all without a question.
+function _dwWlWhich(E, L, u, dv){
+  const at = d => { const b = d.bld, k = b ? L.findIndex(q => q.k === (Number(b.i) || 0) || (b.rf && q.k === "r")) : -1; return k < 0 ? 0 : k; }, n0 = at(E.d);
+  dwSheet(`${dwSheetHead(`This plan holds ${L.length} drawings`, dwTitleOf(E.d))}<div class="dw-body"><p class="dw-p">${dv ? "Devices" : "Walls"} are read from one of them. Which?</p>
+    <div class="sh-fl">${L.map((q, i) => `<button type="button" class="sh-row sh-pick${i === n0 ? " on" : ""}" onclick="dwWlFrom(${i}${dv ? ",1" : ""})">${q.svg}<span class="sh-m"><b>${escapeHtml(q.nm || "Drawing " + (i + 1))}</b><span>${escapeHtml([q.k !== "" && q.k !== "t" ? dwShFloorNm(q.k) : "", q.sys ? dwShSys(q.sys) : ""].filter(Boolean).join(" \u00B7 ") || "No title found")}</span></span></button>`).join("")}</div>
+    <div class="dw-note">To have every floor over the other as one building, import the file again and choose <b>A building</b>: each drawing then becomes its own floor.</div>
+    <div class="bg-acts"><button type="button" class="btn btn-secondary" onclick="dwSheetClose();dwPickPlan(dwPlanChosen)">Import it as a building</button><button type="button" class="btn btn-secondary" onclick="dwWlFrom(-1${dv ? ",1" : ""})">All of them as one plan</button></div></div>
+    <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button></div>`, {wide:true});
+}
+window.dwWlFrom = function(i, dv){ const E = _dwE, q = E && dwShOfBg(E.bg)[i]; dwSheetClose(); if(!E) return; if(dv) return dwDvOpen(q ? q.a.slice() : 0); const u = dwUpm(E.d); dwEdHint("Reading the walls of the plan\u2026"); setTimeout(() => { if(_dwE === E && dwWlCan(E)) _dwGuard(() => _dwWlStart(E, u, q ? q.a.slice() : 0), "wlrev"); }, 40); };
+function _dwWlStart(E, u, area){
   const fid = (E.d.bg && E.d.bg.fid) || "", key = E.id + "|" + fid + "|" + u, old = _dwWlMem && _dwWlMem.key === key ? _dwWlMem : null;
-  if(old) E.wl = Object.assign({}, old, {bg:null, In:null, ck:null});
+  if(!old && area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg); if(L.length > 1){ dwEdHint(""); return _dwWlWhich(E, L, u); } }
+  if(old && area === undefined) E.wl = Object.assign({}, old, {bg:null, In:null, ck:null});
   else {
-    const g = dwWlGuess(E.bg, u), H = {}; (E.d.walls || []).forEach(w => { if(w.ty !== "sep" && w.h > 0) H[w.h] = (H[w.h] || 0) + 1; });
+    const g = dwWlGuess(E.bg, u, false, area), H = {}; (E.d.walls || []).forEach(w => { if(w.ty !== "sep" && w.h > 0) H[w.h] = (H[w.h] || 0) + 1; });
     const top = Object.keys(H).sort((a, b) => H[b] - H[a])[0], h = E.d.bld && typeof dwBldHt === "function" ? dwRound(dwBldHt(E.d) - dwBldSlab(E.d), 2) : top ? Number(top) : 3;
     E.wl = {key, fid, u, L:g.rows.sort((a, b) => (g.walls.has(b.n) - g.walls.has(a.n)) || (b.col - a.col) || b.sc - a.sc || b.len - a.len), by:g.by,
-      o:{walls:g.walls, cols:g.cols, area:null, noT:[], single:0, gap:"leave", h, tyO:"ext", tyI:"int", col:true}, sk:[], ga:[], hist:[]};
+      o:{walls:g.walls, cols:g.cols, area:area || null, noT:[], single:0, gap:"leave", h, tyO:"ext", tyI:"int", col:true}, sk:[], ga:[], hist:[]};
   }
   _dwWlRead1(E);
   // a plan drawn with one line for each wall
-  const R = E.wl.R; if(!old && !R.err && R.walls.filter(w => !w.off).length < 3 && R.lost > 8 && E.wl.o.walls.size){ E.wl.o.single = 0.15; _dwWlRead1(E); if(E.wl.R.err || E.wl.R.walls.filter(w => !w.off).length < 3){ E.wl.o.single = 0; _dwWlRead1(E); } }
+  const R = E.wl.R; if((!old || area !== undefined) && !R.err && R.walls.filter(w => !w.off).length < 3 && R.lost > 8 && E.wl.o.walls.size){ E.wl.o.single = 0.15; _dwWlRead1(E); if(E.wl.R.err || E.wl.R.walls.filter(w => !w.off).length < 3){ E.wl.o.single = 0; _dwWlRead1(E); } }
   E.sel = null; E.tmp = null; E.tb = E.view.tb = "arch"; E.mode = "wlrev"; if(!E.view.bg){ E.view.bg = true; dwEdRenderBg(); }
   dwEdTools(); dwEdRenderSel(); dwEdPanel(); _dwWlFit(E); dwWlShow();
 }
@@ -771,6 +783,7 @@ function dwWlPanelHTML(){
     return `<div class="dw-ph"><b>${i + 1} of ${n} · ${T[0]}</b><button type="button" class="dw-x sm" aria-label="Back to the walls" onclick="dwWlCk(-1)">✕</button></div><div class="dw-pb"><div class="dw-note">${T[1]}</div><div class="wl-two">${A.map(a => btn(a[0], `dwWlSay('${a[1]}')`, "btn-secondary")).join("")}</div></div>` +
       foot(btn("Back", "dwWlCk(-1)", "btn-secondary"), btn(n > 1 ? "Next ›" : "Done", n > 1 ? "dwWlCk('next')" : "dwWlCk(-1)", "btn-primary"));
   }
+  const shs = typeof dwShOfBg === "function" ? dwShOfBg(E.bg) : [];
   const chips = (L, cls) => `<div class="dw-chx ${cls || ""}">${L.join("")}</div>`, chip = (on, lb, fn, col) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${!!on}" onclick="${fn}">${col ? `<i style="background:${col}"></i>` : ""}${lb}</button>`;
   const Ls = X.L.filter((r, i) => o.walls.has(r.n) || o.cols.has(r.n) || i < 8).slice(0, 14), th = R.th.filter(t => t[1] > 0.3).slice(0, 8), sum = [nd ? pl(nd, "door") : "", nw ? pl(nw, "window") : "", M.cols.length ? pl(M.cols.length, "column") : ""].filter(Boolean).join(" · ");
   const sel = (f, v) => `<select onchange="dwWlSet('${f}',this.value)">${DW_WALL_ORDER.filter(k => k !== "sep").map(k => `<option value="${k}" ${k === v ? "selected" : ""}>${DW_WALL[k].lb}</option>`).join("")}</select>`;
@@ -782,7 +795,7 @@ function dwWlPanelHTML(){
   return head + `<div class="dw-pb">
     ${R.err || (none && !M.had) ? `<div class="dw-note">${R.err ? "Choose fewer layers, or zoom to one floor and tap Part on screen." : o.walls.size ? "Try another layer: the one that holds the two faces of the walls." : "Choose the layer that holds the walls."}</div>` : ""}
     <div class="dw-sh">Wall layers</div>${chips(Ls.map(r => chip(o.walls.has(r.n), _dwEsc(r.n), `dwWlLayer(${jsArg(r.n)})`, dwAci(r.c))).concat(X.L.length > 1 ? chip(false, `All ${X.L.length} layers…`, "dwWlLayers()") : ""))}
-    <div class="dw-sh">Read</div>${chips([chip(!o.area, "The whole plan", "dwWlArea(0)"), chip(!!o.area, o.area ? "Part on screen ✓ (tap to renew)" : "Part on screen", "dwWlArea(1)")])}
+    <div class="dw-sh">Read</div>${chips((shs.length > 1 ? shs.map((q, i) => chip(!!o.area && String(q.a) === String(o.area), _dwEsc(q.nm || "Drawing " + (i + 1)), `dwWlFrom(${i})`)) : []).concat([chip(!o.area, "The whole plan", "dwWlArea(0)"), chip(!!o.area && !shs.some(q => String(q.a) === String(o.area)), o.area && !shs.some(q => String(q.a) === String(o.area)) ? "Part on screen ✓ (tap to renew)" : "Part on screen", "dwWlArea(1)")]))}
     ${th.length > 1 || o.noT.length ? `<div class="dw-sh">Thicknesses found</div>${chips(th.map(t => chip(true, `${cm(t[0])} cm · ${Math.round(t[1])} m`, `dwWlTh(${t[0]})`)).concat(o.noT.map(t => chip(false, `${cm(t)} cm`, `dwWlTh(${t})`))))}` : ""}
     <div class="dw-grid2">${_dwFld("Height (m)", `<input type="number" inputmode="decimal" step="any" value="${o.h}" onchange="dwWlSet('h',this.value)">`)}${_dwFld("Walls drawn as one line", `<select onchange="dwWlSet('single',this.value)">${[[0, "Not used"], [0.1, "10 cm thick"], [0.15, "15 cm thick"], [0.2, "20 cm thick"], [0.25, "25 cm thick"], [0.3, "30 cm thick"]].map(a => `<option value="${a[0]}" ${a[0] === o.single ? "selected" : ""}>${a[1]}</option>`).join("")}</select>`)}
       ${_dwFld(`<i class="dw-dot" style="margin-right:6px;background:${DW_WL_C.o}"></i>Outside walls`, sel("tyO", o.tyO))}${_dwFld(`<i class="dw-dot" style="margin-right:6px;background:${DW_WL_C.i}"></i>Inside walls`, sel("tyI", o.tyI))}
@@ -875,11 +888,13 @@ window.dwWlKeep = async function(){
   if(E.view.arch) ["walls", "opens", "cols"].forEach(k => { if(E.view.arch[k] === false) delete E.view.arch[k]; });
   const over = _dwWlOver(E.d);
   E.wl = null; _dwWlMem = null; E.sel = null; dwSetMode("select"); dwEdChanged(); dwEdFit(); dwEdApplyView();
-  dwEdHint(`<span>${n.walls.length} wall${n.walls.length === 1 ? "" : "s"} added${n.opens.length ? ` with ${n.opens.length} opening${n.opens.length === 1 ? "" : "s"}` : ""}${bad ? `. ${bad} in red need${bad === 1 ? "s" : ""} moving` : ""}.${_dwEsc(over)}</span><button type="button" class="pri" onclick="dw3dOpen()">See it in 3D</button><button type="button" onclick="dwUndo()">Undo</button>`, 15000);
+  const dv = typeof _dwDvAny === "function" ? _dwDvAny(E) : 0, nx = !dv && typeof _dwDvNextBtn === "function" ? _dwDvNextBtn(E) : "";      // v350
+  dwEdHint(`<span>${n.walls.length} wall${n.walls.length === 1 ? "" : "s"} added${n.opens.length ? ` with ${n.opens.length} opening${n.opens.length === 1 ? "" : "s"}` : ""}${bad ? `. ${bad} in red need${bad === 1 ? "s" : ""} moving` : ""}.${_dwEsc(over)}</span>${dv ? `<button type="button" class="pri" onclick="dwDvOpen()">Now its ${dv} devices</button><button type="button" onclick="dw3dOpen()">3D</button>` : `<button type="button" class="pri" onclick="dw3dOpen()">See it in 3D</button>${nx}`}<button type="button" onclick="dwUndo()">Undo</button>`, 15000);
 };
 // ── after an import: the walls are offered once ──
 function dwWlOffer(did){ const E = _dwE; if(E && E.id === did && E.d.bg) E.wlAsk = E.d.bg.fid; }
 function dwWlLoaded(){
+  if(typeof dwDvLoaded === "function") return dwDvLoaded();                    // v350: the walls and the devices together (81)
   const E = _dwE; if(!E || !E.wlAsk || !dwWlCan(E) || !E.d.bg || E.wlAsk !== E.d.bg.fid) return; E.wlAsk = "";
   const u = dwUpm(E.d); if(!(u > 0) || (E.d.walls || []).length) return; const g = dwWlGuess(E.bg, u, true); if(!g.walls.size) return;
   dwEdHint(`<span>Girêk can turn this plan's walls into its own, seen in 3D. You check them first.</span><button type="button" class="pri" onclick="dwWlOpen()">Show me</button><button type="button" onclick="dwEdModeHint()">Not now</button>`);

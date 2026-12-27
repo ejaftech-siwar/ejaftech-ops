@@ -278,9 +278,9 @@ function _dwBFloorsHTML(F){
     const b = d.bld, sc = dwSystemsOf(d), nd = (d.items || []).filter(dwCountable).length, sys = DW_SYS_ORDER.filter(s => sc[s]), pr = dwProgress(d);
     const f = dwBldXf(d), E = box ? {x0:f.IX(box.x0), y0:f.IY(box.y0), x1:f.IX(box.x1), y1:f.IY(box.y1)} : null;
     let pic = ""; try{ pic = dwPlanThumb(d, {w:150, h:106, px:150, ext:dwUpm(d) ? E : null, names:false, m:0.6 * f.u, sym:4}); }catch(e){ console.warn("thumb", e); }
-    const facts = [`${dwLvTxt(z[k])} m`, `${dwBldHt(d)} m high`, (d.rooms || []).length ? `${d.rooms.length} room${d.rooms.length === 1 ? "" : "s"}` : "", nd ? `${nd} device${nd === 1 ? "" : "s"}` : "no devices yet", pr.pct ? `${pr.pct}% on site` : ""].filter(Boolean).join(" \u00B7 ");
+    const facts = [`${dwLvTxt(z[k])} m`, `${dwBldHt(d)} m high`, (d.rooms || []).length ? `${d.rooms.length} room${d.rooms.length === 1 ? "" : "s"}` : "", d.bg && d.bg.fid && !(d.walls || []).length ? (d.bg.kind === "dxf" ? "AutoCAD plan" : "plan as background") : "", nd ? `${nd} device${nd === 1 ? "" : "s"}` : "no devices yet", pr.pct ? `${pr.pct}% on site` : ""].filter(Boolean).join(" \u00B7 ");
     return `<div class="bl-fl" role="button" tabindex="0" onclick="dwBldGoFloor(${jsArg(d.id)})" onkeydown="if(event.key==='Enter'&&event.target===this)dwBldGoFloor(${jsArg(d.id)})">
-      <span class="bl-lb">${escapeHtml(dwBldLb(d))}</span><span class="bl-pic">${pic}</span>
+      <span class="bl-lb">${escapeHtml(dwBldLb(d))}</span><span class="bl-pic">${d.bg && d.bg.fid && !(d.walls || []).length && !(d.items || []).length ? `<i class="bl-bg">${d.bg.kind === "dxf" ? "DWG" : "PLAN"}</i>` : pic}</span>
       <span class="bl-tx"><b>${escapeHtml(_dwBShort(d))}</b><small><span class="bl-no">${escapeHtml(d.sheetNo || "")}${d.sheetNo ? " \u00B7 " : ""}</span>${d.rev ? "Rev " + escapeHtml(d.rev) + " \u00B7 " : ""}${(DW_STATUS[d.status || "draft"] || DW_STATUS.draft).lb}</small><small>${escapeHtml(facts)}</small>
         ${sys.length ? `<span class="bl-sys">${sys.map(s => `<i style="background:${DW_SYS[s].c}" title="${escapeHtml(DW_SYS[s].lb)} ${sc[s]}"></i>`).join("")}</span>` : ""}</span>
       <button type="button" class="dw-more" aria-label="More for ${escapeHtml(dwBldLb(d))}" onclick="event.stopPropagation();dwBldFloorMenu(${jsArg(d.id)})">\u22EF</button></div>`;

@@ -75,9 +75,9 @@ function dwSpRender(g, bg, d, o){
     for(const p of L.polys){ const I = _dwSpPolyInfo(G, p), T = tileOf(I.t); T.P.push({k:L.k, g:p, bb:I.bb}); grow(T, I.bb); }
     for(const t of L.texts){ hs.push(t.h); const T = tileOf(_dwSpCell(G, t.x, t.y)); T.X.push({k:L.k, t}); grow(T, _dwSpTextBB(t)); }
   }
+  if(hs.length){ hs.sort((a, b) => a - b); E.bgTxtH = hs[Math.floor(hs.length / 2)]; }
   const order = [...tiles.keys()].sort((a, b) => a - b), parts = [];
   for(const t of order){ const T = tiles.get(t); parts.push(`<g data-t="${t}">${_dwSpTileHTML(bg, T, d, G)}</g>`); }
-  if(hs.length){ hs.sort((a, b) => a - b); E.bgTxtH = hs[Math.floor(hs.length / 2)]; }
   g.innerHTML = parts.join("");
   if(o && bg.o && (Math.abs(bg.o[0] - o[0]) > 1e-6 || Math.abs(bg.o[1] - o[1]) > 1e-6)) g.setAttribute("transform", `translate(${_dwN(bg.o[0] - o[0])} ${_dwN(bg.o[1] - o[1])})`);
   else g.removeAttribute("transform");
@@ -115,9 +115,9 @@ function _dwSpTileHTML(bg, T, d, G){
         let r = t.r || 0, al = t.al;
         r = ((r % 360) + 360) % 360;
         if(r > 90.5 && r <= 270.5){ r -= 180; al = al === "l" ? "r" : al === "r" ? "l" : al; }
-        tl.push(_dwTextSVG(t.s, t.x, t.y, t.h, r, al, t.va, gray ? "#6B7785" : (t.c != null ? dwAci(t.c === 0 ? 7 : t.c) : lc), false));
+        tl.push([t.h, _dwTextSVG(t.s, t.x, t.y, t.h, r, al, t.va, gray ? "#6B7785" : (t.c != null ? dwAci(t.c === 0 ? 7 : t.c) : lc), false)]);
       }
-      out.push(`<g class="dw-bgtxt"${dim}>${tl.join("")}</g>`);
+      out.push(_dwTxGroups(tl, dim));
     }
   });
   return out.join("");
@@ -149,6 +149,7 @@ function dwCadViewPatch(old, base, cad){
   if(!C || C.base !== base) return null;
   const bks = JSON.stringify((cad && cad.bk) || null);
   if(C.bks !== bks) return null;                 // a block was made or changed
+  if((C.hk || "null") !== _dwCxHk(cad)) return null;      // v350: objects became devices, or came back
   const V = dwCadEnts(base, cad), lays = dwCadLayers(base, cad);
   if(JSON.stringify(lays) !== JSON.stringify(C.lays)) return null;
   const ch = new Set(), now = new Map();
@@ -157,6 +158,9 @@ function dwCadViewPatch(old, base, cad){
   if(ch.size > DW_SP_PATCH) return null;
   const o = old.o || [0, 0], byK = new Map(), touched = new Set();
   const layers = old.layers.map(L => { const N = Object.assign({}, L); byK.set(L.k, N); return N; });
+  // v350: a wipeout that changed uncovers and covers others: drawn again whole
+  for(const id of ch) for(const e of [C.byId.get(id), now.get(id)]) if(e && dwCadTess(e, base).mk) return null;
+  const mk = C.mk ? C.mk.again(V.ents) : null, at = mk ? new Map(V.ents.map((e, i) => [e.id, i])) : null;
   // the layers the old shapes were on, and the new ones go on
   const layOf = (e, T) => { const s = new Set([e.l]); T.P.forEach(g => s.add(g.l || e.l)); T.X.forEach(t => s.add(t.l || e.l)); return s; };
   for(const id of ch){
@@ -168,18 +172,20 @@ function dwCadViewPatch(old, base, cad){
   const added = [];
   for(const id of ch){
     const e = now.get(id); if(!e) continue;
-    const T = dwCadTess(e, base), Le = byK.get(e.l);
+    const Le = byK.get(e.l);
     if(Le) Le.ents++;
+    if(C.hd && C.hd.has(String(id)) && !C.hd.get(String(id))) continue;
+    const T = _dwCxOf(e, base, C.hd, mk, at ? at.get(id) : 0);
     for(const g of T.P){
       const N = byK.get(g.l || e.l), p = g.p, q = new Array(p.length);
       for(let i = 0; i < p.length; i += 2){ q[i] = p[i] - o[0]; q[i + 1] = p[i + 1] - o[1]; }
-      const pg = {z:g.z, p:q, c:g.c, id:e.id}; if(g.f) pg.f = g.f;
+      const pg = {z:g.z, p:q, c:g.c, id:e.id}; if(g.f) pg.f = g.f; if(g.w) pg.w = 1;
       N.polys.push(pg); added.push({k:N.k, g:pg});
     }
     for(const t of T.X){ const N = byK.get(t.l || e.l), tx = {x:t.x - o[0], y:t.y - o[1], h:t.h, r:t.r, al:t.al, va:t.va, s:t.s, c:t.c, id:e.id}; N.texts.push(tx); added.push({k:N.k, t:tx}); }
   }
   const byId = new Map(C.byId); ch.forEach(id => { const e = now.get(id); if(e) byId.set(id, e); else byId.delete(id); });
-  const v = {kind:"dxf", o:old.o, ext:old.ext, layers, cad:{base, ents:V.ents, src:V.src, byId, lays, bks, spg:C.spg}};
+  const v = {kind:"dxf", o:old.o, ext:old.ext, layers, cad:{base, ents:V.ents, src:V.src, byId, lays, bks, spg:C.spg, hd:C.hd, hk:C.hk, mk}};
   // the pick grid: the changed objects go into the cells they now cover
   if(C.grid){
     const Gp = C.grid;
