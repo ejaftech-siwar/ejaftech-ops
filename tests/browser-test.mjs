@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v347). Run from the package folder:
+// Girêk — browser test (v339 to v348). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -23,6 +23,9 @@
 //      colour there before the first paint, and the heights of cameras.
 //  10. (v347) a newer version on the server waits for a tap, and an e-mail with
 //      no signal is not reported as sent.
+//  11. (v348) every fixture and every kind of device is built and painted in 3D with
+//      real WebGL; a road and a garden are widened by a finger on the plan; the
+//      comments under photos, on the form and in the Daily Log's PDF.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -207,6 +210,80 @@ for(const mode of ["light", "dark"]){
   await page.evaluate(() => { localStorage.removeItem("girek-accent"); if(typeof applyAccent === "function") applyAccent(); }).catch(() => {});
 }
 ok(true, "light and dark with every accent colour painted");
+// v348
+{
+  const p8 = await ctx.newPage();
+  p8.on("pageerror", e => errors.push("page error (v348): " + (e && e.message)));
+  p8.on("console", m => { if(m.type() === "error" && !ignorable(m.text())) errors.push("console (v348): " + m.text()); });
+  await p8.goto(base + "index.html", {waitUntil:"load"});
+  await p8.waitForSelector("#loginEmail", {timeout:30000}).catch(() => {});
+  const m348 = await p8.evaluate(async () => {
+    const o = {n:0, bad:[], plain:[], t:Date.now()};
+    try{
+      if(!await loadPart("drawings")) return {err:"the drawings part did not load"};
+      if(!await needLib("THREE", "the 3D view")) return {err:"three.js did not load"};
+      state.user = {uid:"t", email:"t@example.com", role:"admin", name:"Test"}; dwCanView = () => true; dwCanEdit = () => true;
+      const mk = x => _dwDefaults(Object.assign({id:"t348", title:"Test", no:"D1", project:"P", paper:"A3", upm:1, sym:6, txt:2.2, org:[0, 0], items:[], walls:[], cables:[], zones:[], notes:[], rooms:[], opens:[], cols:[], fx:[], grids:[], dims:[]}, x));
+      const it = (id, k, x, y, a, p) => ({id, k, x, y, a:a || 0, tag:id, p:Object.assign(JSON.parse(JSON.stringify(dwDefaultProps(k) || {})), p || {})});
+      window.__mk = mk; window.__it = it;
+      _dwE = {d:mk({items:[it("c", "cam_dome", 0, 0)]}), canEdit:true, view:{sys:{}, lay:{}, arch:{}}};
+      await dw3dOpen(); for(let i = 0; i < 40 && !(_dw3 && _dw3.root); i++) await new Promise(r => setTimeout(r, 100));
+      if(!_dw3 || !_dw3.root) return {err:"the 3D view did not open"};
+      const S = _dw3, seen = () => { let tr = 0, bad = false; S.root.updateMatrixWorld(true); S.root.traverse(m => { if(!m.isMesh || !m.geometry || !m.geometry.attributes.position) return; const g = m.geometry, a = g.attributes.position.array; tr += (g.index ? g.index.count : g.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); for(let i = 0; i < a.length; i += 7) if(!isFinite(a[i])) bad = true; }); return {tr, bad}; };
+      const build = (name, x) => { try{ S.d = _dwE.d = mk(x); _dw3Build(); const r = seen(); o.n++; if(r.bad || !r.tr) o.bad.push(name + (r.bad ? " has a point nowhere" : " is empty")); return r.tr; }catch(e){ o.bad.push(name + ": " + (e && e.message || e)); return 0; } };
+      const none = build("nothing", {items:[], walls:[{id:"w", ty:"int", a:[50, 50], b:[51, 50], t:0.1, h:1}]});
+      for(const k of Object.keys(DW_FX)) if(build(k, {fx:[{id:"f", k, x:0, y:0, w:DW_FX[k].w, dp:DW_FX[k].dp, a:0, p:{}}], walls:[{id:"w", ty:"int", a:[50, 50], b:[51, 50], t:0.1, h:1}]}) - none < 100) o.plain.push(k);
+      for(const k of Object.keys(DW_KINDS)) build(k, {items:[it("i", k, 0, 0)], walls:[{id:"w", ty:"int", a:[50, 50], b:[51, 50], t:0.1, h:1}]});
+      // one scene painted, and read back: a sofa, a tree, a car park, a road
+      S.d = _dwE.d = mk({items:[it("r", "rd_road", 0, -9, 0, {len:40}), it("t", "site_tree", 6, 2), it("b", "pk_bays", -4, 0), it("p", "pk_cp", -4, 0)], fx:[{id:"f", k:"sofa", x:3, y:3, w:DW_FX.sofa.w, dp:DW_FX.sofa.dp, a:0, p:{}}]});
+      _dw3Build(); _dw3Fit(); if(typeof _dw3Render === "function") _dw3Render();
+      const c = document.createElement("canvas"); c.width = 80; c.height = 80; S.R.render(S.scene, S.cam); c.getContext("2d").drawImage(S.R.domElement, 0, 0, 80, 80);
+      const q = c.getContext("2d").getImageData(0, 0, 80, 80).data, set = new Set(); for(let i = 0; i < q.length; i += 4) set.add((q[i] >> 4) + "," + (q[i + 1] >> 4) + "," + (q[i + 2] >> 4)); o.colours = set.size; o.calls = S.R.info.render.calls;
+      const g = await dw3xMake(S.d, "glb", {}); o.glb = Math.round(g.data.size / 1024);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 300); }
+    finally{ try{ dw3dClose(true); }catch(e){} _dwE = null; o.t = Math.round((Date.now() - o.t) / 1000); }
+    return o;
+  });
+  ok(!m348.err && m348.n > 220 && !m348.bad.length && !m348.plain.length, `v348: ${m348.n} objects are built in 3D with a model of their own, in ${m348.t} s${m348.err ? " \u2014 " + m348.err : ""}${m348.bad && m348.bad.length ? " (" + m348.bad.slice(0, 8).join("; ") + ")" : ""}${m348.plain && m348.plain.length ? " (still plain: " + m348.plain.join() + ")" : ""}`);
+  ok(m348.colours > 20 && m348.glb > 50, `v348: a road, a car park, a tree and a sofa are painted (${m348.colours} shades, ${m348.calls} calls) and go out as GLB (${m348.glb} KB)`);
+  // the plan: a finger on the square of a side
+  const at = async (id, ax, sg) => {      // chosen with a tap, as a finger does: the panel opens and the drawing makes room for it
+    const c = await p8.evaluate(id => { dwPanelClose(); const q = _dwE.d.items.find(i => i.id === id), s = dwW2S(q.x, q.y), r = _dwE.els.svg.getBoundingClientRect(); return {x:r.left + s[0], y:r.top + s[1]}; }, id); await p8.waitForTimeout(400); await p8.mouse.click(c.x, c.y); await p8.waitForTimeout(80);
+    return p8.evaluate(([id, ax, sg]) => { if(!_dwE.sel || _dwE.sel.id !== id) return null; const h = dwEdHandles().find(h => h.k === "rz" && h.ax === ax && h.sg === sg); if(!h) return null; const s = dwW2S(h.x, h.y), r = _dwE.els.svg.getBoundingClientRect(), x = r.left + s[0], y = r.top + s[1], e = document.elementFromPoint(x, y); return {x, y, s:_dwE.s, free:!!(e && e.closest("#dwSvg"))}; }, [id, ax, sg]);
+  };
+  const opened = await p8.evaluate(async () => { try{ state.drawings = [__mk({items:[__it("g", "site_area", 0, 0, 0, {len:20, wd:10}), __it("r", "rd_road", -10, -20, 0, {len:20, n:2})]})]; await dwOpen("t348"); const E = _dwE; E.s = 6; const r = E.els.svg.getBoundingClientRect(); E.tx = r.width / 2; E.ty = r.height / 2 - 40; dwEdApplyView(); return !!E; }catch(e){ return String(e && e.message || e); } });
+  const pull = async (h, dx, dy) => { if(!h) return; await p8.mouse.move(h.x, h.y); await p8.mouse.down(); for(let i = 1; i <= 6; i++) await p8.mouse.move(h.x + dx * i / 6, h.y + dy * i / 6); await p8.mouse.up(); await p8.waitForTimeout(80); };
+  const size = id => p8.evaluate(id => { const q = _dwE.d.items.find(i => i.id === id); return {x:q.x, y:q.y, len:q.p.len, wd:q.p.wd, n:q.p.n, undo:_dwE.undo.length}; }, id);
+  if(opened === true){
+    const g0 = await size("g"), h = await at("g", "x", 1); await pull(h, 36, 0); const g1 = await size("g"); await p8.evaluate(() => dwUndo()); const g2 = await size("g");
+    ok(h && h.free && Math.abs(g1.len - 26) < 0.6 && g1.wd === 10 && Math.abs((g1.x - g1.len / 2) - (g0.x - g0.len / 2)) < 0.01 && g2.len === 20 && g1.undo === g0.undo + 1, `v348: a side of the garden pulled 6 m makes it ${g1.len} m long, the other side stays, one Undo gives ${g2.len} m`);
+    const r0 = await size("r"), hr = await at("r", "x", 1); await pull(hr, 60, 0); const r1 = await size("r");
+    ok(hr && hr.free && r1.len > r0.len + 8 && r1.n === r0.n, `v348: the end of a road pulled 10 m: ${r0.len} m to ${r1.len} m, its square ${hr && hr.free ? "clear of the panel" : "under the panel"}`);
+  } else ok(false, "v348: the drawing editor opens" + (opened ? " \u2014 " + opened : ""));
+  await p8.evaluate(() => { try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; });
+  // the comments: on a form, and in the Daily Log's PDF
+  const cap = await p8.evaluate(async () => {
+    const o = {}, pic = (w, h, c) => { const q = document.createElement("canvas"); q.width = w; q.height = h; const g = q.getContext("2d"); g.fillStyle = c; g.fillRect(0, 0, w, h); return q.toDataURL("image/jpeg", 0.7); };
+    const long = "\u062A\u0645 \u062A\u0631\u0643\u064A\u0628 \u0627\u0644\u0643\u0627\u0645\u064A\u0631\u0627 \u0648\u0641\u062D\u0635\u0647\u0627. ".repeat(24) + "\nTested and handed over.";
+    try{
+      const box = document.createElement("div"); box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#fff;overflow:auto;padding:12px"; document.body.appendChild(box);
+      const L = [{data:pic(400, 300, "#357"), caption:""}, {data:pic(300, 400, "#573"), caption:"Second"}]; window.__L = L;
+      box.innerHTML = photoCardsHTML(L, {id:"t8", set:i => `__L[${i}].caption=this.value;phCapRoom(this)`, del:() => "void 0", mark:() => "void 0"});
+      const ta = box.querySelectorAll("textarea")[0], h0 = ta.offsetHeight; ta.value = long; ta.dispatchEvent(new Event("input", {bubbles:true})); o.kept = L[0].caption === long; o.grew = ta.offsetHeight > h0 * 1.5; o.wide = box.scrollWidth <= box.clientWidth + 1;
+      o.fingers = [...box.querySelectorAll(".phc-b")].every(b => b.offsetWidth >= 28 && b.offsetHeight >= 28); box.remove();
+      canSeeReports = () => true; visibleRows = a => a; applyReportFilters = a => a; apprFilter = a => a;
+      state.daily = [{id:"d1", entryNo:7, employee:"Test", project:"P1", area:"G", site:"S", dept:"", date:"2026-12-20", duration:8, resolutionText:"done", resolutionImages:[{data:L[0].data, caption:long}, {data:L[1].data, caption:"Second"}]}];
+      window._refOverride = "TEST-348"; window._dlPdfPhotos = true; await Promise.race([exportDailyPDF(), new Promise((_, no) => setTimeout(() => no(new Error("the export did not end")), 40000))]);
+      const f = document.querySelector(".dv-f"); f.addEventListener("load", () => { try{ _dv.print = () => {}; }catch(e){} }); await new Promise(r => setTimeout(r, 1200));
+      const d = f.contentDocument, X = [...d.querySelectorAll(".phx")]; o.photos = X.length; o.shown = X.every(x => { const i = x.querySelector("img"); return i.complete && i.naturalWidth > 50; });
+      o.whole = X.every(x => x.scrollHeight <= x.clientHeight + 2 && x.scrollWidth <= x.clientWidth + 2); o.text = d.body.textContent.includes("Tested and handed over."); o.head = /Photos and Comments \(2\)/.test(d.body.textContent) && d.body.textContent.includes("#007");
+    }catch(e){ o.err = String(e && e.message || e); }
+    return o;
+  });
+  ok(!cap.err && cap.kept && cap.grew && cap.wide && cap.fingers, "v348: a comment typed under a photo is kept, and its box grows on a phone's width" + (cap.err || !cap.kept || !cap.grew || !cap.wide || !cap.fingers ? " \u2014 " + JSON.stringify(cap) : ""));
+  ok(!cap.err && cap.photos === 2 && cap.shown && cap.whole && cap.text && cap.head, "v348: the Daily Log's PDF prints its photos with their comments when the tick is on" + (cap.photos === 2 && cap.whole && cap.shown && cap.text && cap.head ? "" : " \u2014 " + JSON.stringify(cap)));
+  await p8.close();
+}
 // v347
 newer = true;
 const waits = await page.evaluate(async () => {
