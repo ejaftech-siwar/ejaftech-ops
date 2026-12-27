@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v349). Run from the package folder:
+// Girêk — browser test (v339 to v350). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -29,6 +29,8 @@
 //  12. (v349) a DXF of 30 MB, made here, is read in pieces: Cancel, the list of its
 //      layers, the plan on the sheet, its walls looked over, kept and seen in 3D;
 //      and no report ends with a page that holds the closing strip alone.
+//  13. (v350) an AutoCAD file with two floors and their cameras becomes a building; its
+//      walls and devices are looked over and kept; no text lies on another.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -311,6 +313,34 @@ ok(true, "light and dark with every accent colour painted");
   });
   ok(!big.err && big.cancel && big.layers === 4 && big.cad && /smoothly/.test(big.say), `v349: a DXF of ${big.mb} MB is read in pieces, Cancel stops it, its ${big.layers} layers show after ${big.first} s and the chosen ones come in as objects${big.err ? " \u2014 " + big.err : /smoothly/.test(big.say) && big.cancel && big.cad ? "" : " \u2014 " + JSON.stringify(big)}`);
   ok(!big.err && big.offer && big.found === "5 walls 2 openings" && big.kept === "0.15,0.25,0.25,0.25,0.25 door,win" && big.solid > 0 && big.sides[0] < big.sides[1], `v349: its walls are offered, looked over and kept (${big.found}), and stand in 3D${!big.err && big.offer && big.found === "5 walls 2 openings" && big.kept === "0.15,0.25,0.25,0.25,0.25 door,win" && big.solid > 0 && big.sides[0] < big.sides[1] ? "" : " \u2014 " + JSON.stringify(big)}`);
+  // v350: a file with two floors in two rows of frames, the lower row with the cameras: a building, its walls, its devices
+  const bl = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = {dwFilePut, dwFileGet, fbSave:window.fbSave}, F = new Map();
+    const say = () => (document.getElementById("dwSheet") || {innerText:"nothing"}).innerText.slice(0, 200), press = (sel, re) => { const b = [...document.querySelectorAll(sel)].find(b => re.test(b.textContent)); if(!b) throw new Error("no button " + re + " in: " + say()); b.click(); };
+    try{
+      const ln = (l, a, b, c, d) => `0\nLINE\n8\n${l}\n10\n${a}\n20\n${b}\n11\n${c}\n21\n${d}\n`, box = (l, x, y, w, h) => ln(l, x, y, x + w, y) + ln(l, x + w, y, x + w, y + h) + ln(l, x + w, y + h, x, y + h) + ln(l, x, y + h, x, y), tx = (l, x, y, h, s) => `0\nTEXT\n8\n${l}\n10\n${x}\n20\n${y}\n40\n${h}\n1\n${s}\n`;
+      const cam = (x, y, a, no) => `0\nINSERT\n8\nE-CCTV\n66\n1\n2\nCCTV_BULLET\n10\n${x}\n20\n${y}\n50\n${a}\n0\nATTRIB\n8\nE-CCTV\n10\n${x + 300}\n20\n${y + 300}\n40\n200\n1\n${no}\n2\nCAM_NO\n70\n0\n0\nSEQEND\n8\nE-CCTV\n`, W = "A-WALL";
+      let E1 = ""; [0, 1].forEach(r => [["GROUND FLOOR PLAN", 0], ["FIRST FLOOR PLAN", 1]].forEach(([t, i]) => { const X = 40100 * i, Y = -30000 * r, x = X + 8000, y = Y + 7000; E1 += box("FRAME", X, Y, 40000, 28000) + box("FRAME", X + 500, Y + 500, 39000, 27000) + tx("FRAME", X + 26000, Y + 1500, 500, t + (r ? " - CCTV LAYOUT" : ""));
+        E1 += box(W, x, y, 18000, 12000) + box(W, x + 250, y + 250, 7750, 11500) + box(W, x + 8200, y + 250, 9550, 11500); for(let k = 0; k < 14; k++) E1 += ln("STAIR", x + 9000 + 300 * k, y + 8000, x + 9000 + 300 * k, y + 10000); if(r) E1 += cam(x + 700, y + 700, 45, "CAM-" + i + "1") + cam(x + 17000, y + 900, 135, "CAM-" + i + "2"); }));
+      const file = new File([`0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n8\n0\n2\nCCTV_BULLET\n70\n2\n10\n0\n20\n0\n` + box("0", -200, -90, 400, 180) + `0\nENDBLK\n8\n0\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n` + E1 + `0\nENDSEC\n0\nEOF\n`], "two floors.dxf");
+      dwFilePut = async (d, m) => { const fid = "f350" + F.size; F.set(fid, d); return {fid, parts:1, enc:m.enc, bytes:d.length}; }; dwFileGet = async (id) => F.get(id && id.fid || id) || F.get("f3500"); window.fbSave = async () => true;
+      state.drawings = [__mk({id:"t350", title:"Sample", upm:0, bg:null, walls:[], opens:[], items:[], cables:[], rooms:[], zones:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[]})]; await dwOpen("t350"); if(!_dwE) return {err:"the drawing did not open"};
+      dwImportFile("t350", file); if(!await wait(() => document.getElementById("shList"), 20000)) return {err:"the floors did not show: " + say()}; o.floors = [...document.querySelectorAll("#shList select")].map(s => s.selectedOptions[0].textContent).join();
+      document.getElementById("bgGo").click(); await wait(() => document.getElementById("shCv") || document.querySelector(".sh-done"), 20000); if(document.getElementById("shCv")){ o.agree = /agree/.test(document.getElementById("shLine").textContent); press("#dwSheet button", /Make the building/); }
+      if(!await wait(() => document.querySelector(".sh-done"), 30000)) return Object.assign(o, {err:"the building was not made: " + say()}); const D = state.drawings.filter(d => d.bld); o.bld = D.map(d => d.bld.lb + " " + (Number(d.bld.ox) || 0)).sort().join();
+      press("#dwSheet button", /^Start with/); if(!await wait(() => _dwE && _dwE.bg && /cameras and devices/.test(document.getElementById("dwHint").textContent), 20000)) return Object.assign(o, {err:"nothing was offered: " + document.getElementById("dwHint").textContent}); press("#dwHint button", /^Walls/); if(!await wait(() => _dwE.wl && _dwE.wl.M, 5000)) return Object.assign(o, {err:"no walls " + say()}); o.walls = _dwE.wl.M.walls.length; press("#dwPanel button", /^Keep/); await wait(() => _dwE.mode === "select", 3000);
+      press("#dwHint button", /devices/); if(!await wait(() => document.getElementById("dvGo"), 5000)) return Object.assign(o, {err:"no list of devices " + say()}); o.list = document.getElementById("dvSum").textContent; document.getElementById("dvGo").click(); if(!await wait(() => _dwE.mode === "dvrev", 5000)) return Object.assign(o, {err:"no review"}); await new Promise(r => setTimeout(r, 200)); o.over = _dwE.els.tmp.querySelectorAll("text").length; press("#dwPanel button", /^Keep/); await wait(() => _dwE.mode === "select" && _dwE.d.items.length, 3000);
+      o.kept = _dwE.d.items.map(i => i.k + " " + i.tag + " " + i.a).join(); await new Promise(r => setTimeout(r, 200)); const vis = () => [..._dwE.els.v.querySelectorAll("text[data-b]")].filter(e => e.getAttribute("display") !== "none").map(e => e.getBoundingClientRect()).filter(r => r.width); o.lies = 0; for(const z of [1, 2, 2, 2, 2]){ dwZoomBy(z); await new Promise(r => setTimeout(r, 220)); const B = vis(); B.forEach((a, i) => B.slice(0, i).forEach(b => { if(Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) o.lies++; })); }
+      o.sym = _dwE.els.bg.textContent.includes("CAM-"); dwUndoTop(); o.back = _dwE.d.items.length + " " + _dwE.d.walls.length; await new Promise(r => setTimeout(r, 200)); o.sym2 = _dwE.els.bg.textContent.includes("CAM-"); dwRedo();
+      await dw3dOpen(); await wait(() => _dw3 && _dw3.root, 8000); o.d3 = 0; _dw3.root.traverse(m => { if(m.isMesh) o.d3++; }); dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 400); }
+    finally{ dwFilePut = keep.dwFilePut; dwFileGet = keep.dwFileGet; window.fbSave = keep.fbSave; try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const bl1 = !bl.err && bl.bld === "1F -40.1,GF 0" && bl.walls >= 5, bl2 = !bl.err && /^2 devices: CCTV 2/.test(bl.list) && bl.over === 2 && bl.kept === "cam_bullet CAM-01 45,cam_bullet CAM-02 135" && !bl.sym && bl.sym2 && /^0 [5-9]/.test(bl.back) && bl.d3 > 5;
+  ok(bl1, `v350: a file with two floors and their cameras becomes a building, each floor over the other${bl1 ? "" : " \u2014 " + JSON.stringify(bl)}`);
+  ok(bl2, `v350: the cameras of the plan become devices with their numbers and directions, one Undo takes them back${bl2 ? "" : " \u2014 " + JSON.stringify(bl)}`);
+  ok(!bl.err && bl.lies === 0, `v350: no text of the drawing lies on another at five zooms${!bl.err && bl.lies === 0 ? "" : " \u2014 " + JSON.stringify(bl)}`);
   // a report whose last rows fill the page: the strip does not go on alone
   const tail = await p8.evaluate(async () => {
     const o = {alone:0, n:0}; try{ for(const rows of [5, 24, 25, 26, 27, 28, 29, 30]){ const h = rptTail("<html><head><style>body{margin:0;font:12px Arial}td{padding:6px;border:1px solid #ccc}.rf{height:46px;background:#1B3A6B}</style></head><body><div class='rb'><table><tbody>" + "<tr><td>a</td><td>b</td></tr>".repeat(rows) + "</tbody></table></div><div class='rf'>strip</div></body></html>");
