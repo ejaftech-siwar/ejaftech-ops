@@ -16,7 +16,7 @@
 //  building is a background that cannot be knocked by accident; in Build the
 //  devices are.
 // ═══════════════════════════════════════════════════════════════════════════
-const DW_AMODES = new Set(["wall", "door", "win", "room", "dim", "grid", "obj"]);
+const DW_AMODES = new Set(["wall", "door", "win", "room", "dim", "grid", "obj", "wlrev"]);      // v349: wlrev, the walls of an AutoCAD plan being looked over (78)
 const DW_ASEL = new Set(["wall", "open", "room", "dim", "grid", "col", "fx"]);
 const DW_ATMP = new Set(["wall", "wrect", "dim", "grid"]);
 const DW_AVIEW = [["walls", "Walls"], ["opens", "Doors & windows"], ["otag", "Door & window marks"], ["rooms", "Room names & areas"], ["rfill", "Room colours"],
@@ -348,6 +348,7 @@ function dwArchModeHint(){
       if(!dwHasArch(E.d) && E.canEdit) dwEdHint(`<span>Start with the walls: choose <b>Wall</b> and tap the corners — or type the lengths.</span>${btn("Walls", "dwSetMode('wall')", "pri")}${btn("Rectangle room", "dwAWallShape('rect',1)")}`);
       else dwEdHint("");
       return true;
+    case "wlrev": if(typeof dwWlHint === "function") dwWlHint(); return true;
     case "wall": {
       if(T && T.kind === "wall" && T.pts.length){
         const n = T.ids.length;
@@ -391,6 +392,7 @@ function dwArchTap(g, dbl){
   if(!dwUpm(E.d)){ dwEdHint(`<span>The building needs a scale first — tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 6000); return; }
   const px = g.mouse ? 10 : 16;
   switch(E.mode){
+    case "wlrev": return dwWlTap(g);
     case "wall": return E.wt.shape === "rect" ? dwAWallRectTap(g, px) : dwAWallTap(g, dbl, px);
     case "door": case "win": return dwAOpenTap(g, E.mode, px);
     case "room": return dwARoomTap(g);
@@ -958,6 +960,7 @@ function _dwAChips(f, v, opts, fn){
 // The palette under the drawing while a Build tool is on.
 function dwArchPanelHTML(){
   const E = _dwE, m = E.mode;
+  if(m === "wlrev") return typeof dwWlPanelHTML === "function" ? dwWlPanelHTML() : "";
   const head = lb => `<div class="dw-ph"><b>${lb}</b><button type="button" class="dw-x sm" aria-label="Close" onclick="dwSetMode('select')">✕</button></div>`;
   if(m === "wall"){
     const wt = E.wt, rect = wt.shape === "rect";
@@ -1297,6 +1300,7 @@ window.dwArchMore = async function(){
   const E = _dwE; if(!E) return;
   const d = E.d, walls = (d.walls || []).filter(w => w.ty !== "sep").length;
   const v = await uiChoose("Build — more tools", [
+    typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:"🧱 Walls from the AutoCAD plan — read them, check them, see them in 3D"} : null,
     {v:"grid", label:"⊕ Structural grid line"},
     {v:"gridgen", label:"⊞ Generate a structural grid…"},
     {v:"sep", label:"┅ Room separator (closes a room without a wall)"},
@@ -1308,6 +1312,7 @@ window.dwArchMore = async function(){
   if(!v || !_dwE) return;
   if(v === "grid") dwSetMode("grid");
   else if(v === "gridgen") dwGridGenOpen();
+  else if(v === "wl") dwWlOpen();
   else if(v === "sep"){ E.wt.ty = "sep"; E.wt.shape = "line"; dwSetMode("wall"); }
   else if(v === "autodim") dwAAutoDim();
   else if(v === "measure") dwSetMode("measure");

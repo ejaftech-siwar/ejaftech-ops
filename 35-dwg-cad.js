@@ -26,31 +26,13 @@
 function _dwCadCore(input, opt){
   opt = opt || {};
   var MAXE = opt.maxEnts || 600000;
-  var text = input;
-  if(typeof input !== "string"){
-    var bytes = new Uint8Array(input), head = "";
-    for(var hi = 0; hi < Math.min(22, bytes.length); hi++) head += String.fromCharCode(bytes[hi]);
-    if(head.indexOf("AutoCAD Binary DXF") === 0) return {ok:false, err:"binary"};
-    text = new TextDecoder("utf-8").decode(bytes);
-    var top = text.slice(0, 40000);
-    var vm = /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d+)/.exec(top), cpm = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/i.exec(top);
-    if(vm && vm[1] < "AC1021" && cpm){ try{ text = new TextDecoder("windows-" + cpm[1]).decode(bytes); }catch(e){} }
-    bytes = null;
-  }
-  var lines = text.split(/\r\n|\n|\r/);
-  text = null;
-  var N = lines.length >> 1, C = new Int32Array(N), V = new Array(N), k = 0, i;
-  for(i = 0; i + 1 < lines.length; i += 2){
-    var code = parseInt(lines[i], 10);
-    if(code !== code) return {ok:false, err:"notdxf"};
-    C[k] = code; V[k] = (code === 8 || code === 2 || code === 6) && lines[i + 1].indexOf("\\U+") >= 0 ? lines[i + 1].replace(/\\U\+([0-9A-Fa-f]{4})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); }) : lines[i + 1]; k++;      // v347: as in 27
-    if(code === 0 && lines[i + 1].trim() === "EOF") break;       // v342: blank lines or a Ctrl-Z after the end do not make it unreadable
-  }
-  N = k; lines = null;
-  if(N < 4) return {ok:false, err:"notdxf"};
-  function vt(x){ return V[x].trim(); }
-  function fl(x){ var f = parseFloat(V[x]); return f === f ? f : 0; }
-  function it(x){ return parseInt(V[x], 10) || 0; }
+  // v349: the file as pairs of a code and a value (_dwDxfPairs in 27, or the reader of large files in 77)
+  var Q = input && input.pairs ? input : _dwDxfPairs(input), i;
+  if(Q.err) return {ok:false, err:Q.err};
+  var N = Q.n, C = Q.C, Sx = Q.S, Fx = Q.F;
+  function vt(x){ return Sx(x).trim(); }
+  function fl(x){ var f = Fx(x); return f === f ? f : 0; }
+  function it(x){ return parseInt(Sx(x), 10) || 0; }
 
   var hdr = {ins:0, ver:"", cp:""}, layers = [], lmap = {}, ltypes = {}, styles = {}, blocks = {}, entS = -1, entE = -1;
   var p = 0;
@@ -87,7 +69,7 @@ function _dwCadCore(input, opt){
       for(; y < e && C[y] !== 0; y++){
         var c = C[y];
         if(c === 49) pat.push(fl(y));
-        else if(R[c] === undefined) R[c] = V[y];
+        else if(R[c] === undefined) R[c] = Sx(y);
       }
       var nm = R[2] !== undefined ? String(R[2]).trim() : null;
       if(nm !== null && nm !== ""){
@@ -150,9 +132,9 @@ function _dwCadCore(input, opt){
     }
     return out;
   }
-  function follows(a, b){ for(var x = a; x < b; x++) if(C[x] === 66) return parseInt(V[x], 10) === 1; return false; }
-  function gv(r, c){ for(var x = r.a; x < r.b; x++) if(C[x] === c) return V[x]; return null; }
-  function gn(r, c, d){ var v = gv(r, c); if(v === null) return d; var f = parseFloat(v); return f === f ? f : d; }
+  function follows(a, b){ for(var x = a; x < b; x++) if(C[x] === 66) return parseInt(Sx(x), 10) === 1; return false; }
+  function gv(r, c){ for(var x = r.a; x < r.b; x++) if(C[x] === c) return Sx(x); return null; }
+  function gn(r, c, d){ for(var x = r.a; x < r.b; x++) if(C[x] === c){ var f = Fx(x); return f === f ? f : d; } return d; }
   function gs(r, c, d){ var v = gv(r, c); return v === null ? d : v; }
 
   var nEnt = 0, cut = false, skipped = {}, seq = 0, used = {};
@@ -178,8 +160,8 @@ function _dwCadCore(input, opt){
   function neg(r){ return gn(r, 230, 1) < 0; }
   function raw(r){
     var g = [], v = [];
-    for(var x = r.a; x < r.b; x++){ g.push(C[x]); v.push(V[x]); }
-    (r.ch || []).forEach(function(c){ g.push(0); v.push(c.t); for(var x2 = c.a; x2 < c.b; x2++){ g.push(C[x2]); v.push(V[x2]); } });
+    for(var x = r.a; x < r.b; x++){ g.push(C[x]); v.push(Sx(x)); }
+    (r.ch || []).forEach(function(c){ g.push(0); v.push(c.t); for(var x2 = c.a; x2 < c.b; x2++){ g.push(C[x2]); v.push(Sx(x2)); } });
     return {g:g, v:v};
   }
   function textOf(r, o, isAttr){
@@ -428,7 +410,7 @@ function _dwCadCore(input, opt){
         // the text's direction, and notes stood at a slant
         for(var x5 = r.a; x5 < r.b; x5++) if(C[x5] === 101){ r = {t:r.t, a:r.a, b:x5}; break; }
         var parts = [], last = "";
-        for(var x4 = r.a; x4 < r.b; x4++){ if(C[x4] === 3) parts.push(V[x4]); else if(C[x4] === 1) last = V[x4]; }
+        for(var x4 = r.a; x4 < r.b; x4++){ if(C[x4] === 3) parts.push(Sx(x4)); else if(C[x4] === 1) last = Sx(x4); }
         o.s = parts.join("") + last;
         o.x = gn(r, 10, 0); o.y = gn(r, 20, 0); o.h = gn(r, 40, 0);
         var rot = gn(r, 50, 0), dx = gv(r, 11), dy = gv(r, 21);
@@ -526,38 +508,48 @@ function _dwCadCore(input, opt){
     return o;
   }
 
-  var ents = [], tops = recs(entS, entE);
-  for(i = 0; i < tops.length; i++){
-    var r0 = tops[i];
-    if(gn(r0, 67, 0) === 1){ skipped["paper space"] = (skipped["paper space"] || 0) + 1; continue; }
-    var o0 = ent(r0);
-    if(!o0) continue;
-    if(o0.t === "AD") continue;
-    ents.push(o0); nEnt++;
-    if(nEnt >= MAXE){ cut = true; break; }
-  }
-  // blocks: only those used, followed through nesting
-  var B = {}, want = [];
-  function need(n){ if(n && blocks[n] && !B[n] && want.indexOf(n) < 0) want.push(n); }
-  ents.forEach(function(o){ if(o.t === "I") need(o.n); else if(o.bn) need(o.bn); });
-  while(want.length){
-    var bn2 = want.shift(), bk = blocks[bn2];
-    if(B[bn2]) continue;
-    var be = [];
-    if(!(bk.f & 4)){                                    // not an external reference
-      var br = recs(bk.s, bk.e);
-      for(var j = 0; j < br.length; j++){
-        var ob = ent(br[j]);
-        if(!ob) continue;
-        be.push(ob);
-        if(ob.t === "I") need(ob.n); else if(ob.bn) need(ob.bn);
-      }
+  var ents = [];
+  // the objects of the sheet, all at once or (v349, a large file) some at a time
+  function take(s, e){
+    C = Q.C;
+    var tops = recs(s, e);
+    for(var i = 0; i < tops.length; i++){
+      var r0 = tops[i];
+      if(gn(r0, 67, 0) === 1){ skipped["paper space"] = (skipped["paper space"] || 0) + 1; continue; }
+      var o0 = ent(r0);
+      if(!o0) continue;
+      if(o0.t === "AD") continue;
+      ents.push(o0); nEnt++;
+      if(nEnt >= MAXE){ cut = true; break; }
     }
-    B[bn2] = {bx:bk.bx, by:bk.by, f:bk.f, e:be};
   }
-  var L = layers.filter(function(l){ return used[l.n]; });
-  if(!ents.length) return {ok:false, err:"empty"};
-  return {ok:true, hdr:hdr, layers:L, ltypes:ltypes, styles:styles, blocks:B, ents:ents, nEnt:nEnt, cut:cut, skipped:skipped};
+  take(entS, entE);
+  if(opt.open) return {ok:true, take:take, end:end, ents:ents, cut:function(){ return cut; }};
+  return end();
+  function end(){
+    // blocks: only those used, followed through nesting
+    var B = {}, want = [];
+    function need(n){ if(n && blocks[n] && !B[n] && want.indexOf(n) < 0) want.push(n); }
+    ents.forEach(function(o){ if(o.t === "I") need(o.n); else if(o.bn) need(o.bn); });
+    while(want.length){
+      var bn2 = want.shift(), bk = blocks[bn2];
+      if(B[bn2]) continue;
+      var be = [];
+      if(!(bk.f & 4)){                                    // not an external reference
+        var br = recs(bk.s, bk.e);
+        for(var j = 0; j < br.length; j++){
+          var ob = ent(br[j]);
+          if(!ob) continue;
+          be.push(ob);
+          if(ob.t === "I") need(ob.n); else if(ob.bn) need(ob.bn);
+        }
+      }
+      B[bn2] = {bx:bk.bx, by:bk.by, f:bk.f, e:be};
+    }
+    var L = layers.filter(function(l){ return used[l.n]; });
+    if(!ents.length) return {ok:false, err:"empty"};
+    return {ok:true, hdr:hdr, layers:L, ltypes:ltypes, styles:styles, blocks:B, ents:ents, nEnt:nEnt, cut:cut, skipped:skipped};
+  }
 }
 
 // Run the reader off the main thread when possible.
@@ -566,7 +558,7 @@ function dwCadParse(buf, opt){
     let w = null, url = null;
     const copy = buf.slice(0);
     try{
-      const src = "var core=" + _dwCadCore.toString() +
+      const src = _dwDxfPairs.toString() + ";" + _dwDxfVals.toString() + ";var core=" + _dwCadCore.toString() +
         ";self.onmessage=function(e){try{self.postMessage(core(e.data.buf,e.data.opt));}catch(err){self.postMessage({ok:false,err:String(err&&err.message||err)});}};";
       url = URL.createObjectURL(new Blob([src], {type:"text/javascript"}));
       w = new Worker(url);
@@ -595,22 +587,34 @@ function dwCadEncode(m, keep, org, ext){
     li[n] = L.length; L.push([l.n, l.c, (l.on === false ? 1 : 0) | (l.lock ? 4 : 0), l.lt || "", l.tc || 0]);
     return li[n];
   };
-  const top = n => !keep || keep.has(n), inner = n => n === "0" || !keep || keep.has(n);
-  const ids = new Set();
-  const pack = (e, isTop) => {
+  // v349: a block reference stays when its own layer is kept, or when something inside the block is on a kept
+  // layer. Only its own layer was asked: a floor put in as one block (a bound xref), or a door drawn on its own
+  // layers, went without a word, because a layer that holds nothing but references is not even in the list.
+  const kept = n => !keep || keep.has(n), refN = e => e.t === "I" ? e.n : e.bn || "", hold = new Map(), zero = new Map();
+  const memo = (M, n, f) => { if(M.has(n)) return M.get(n); M.set(n, false); const b = m.blocks[n], r = !!b && b.e.some(f); M.set(n, r); return r; };
+  const holds = n => memo(hold, n, e => !e.inv && e.t !== "AD" && ((e.l !== "0" && keep.has(e.l)) || (!!refN(e) && holds(refN(e)))));      // something of a kept layer
+  const has0 = n => memo(zero, n, e => e.l === "0" && (!refN(e) || has0(refN(e))));                            // something that takes the reference's own layer
+  const ids = new Set(), usedB = new Set(), want = [], alias = {};
+  // what does not belong to the kept layers is left out of a copy of the block, made for such references
+  const other = n => { if(!alias[n]){ let a = n + "-K", k = 2; while(m.blocks[a]) a = n + "-K" + (k++); alias[n] = a; } return alias[n]; };
+  const needB = (n, own) => { if(!n || !m.blocks[n]) return n; const a = own || !has0(n) ? n : other(n); if(!usedB.has(a)){ usedB.add(a); want.push([n, a]); } return a; };
+  // e as it is stored, or null when nothing of it is kept; own: the layer of the reference around it is kept
+  const pack = (e, isTop, own) => {
+    const mine = e.l === "0" && !isTop ? own : kept(e.l), r = refN(e);
+    if(!mine && !(r && !e.inv && holds(r))) return null;
     const o = Object.assign({}, e);
     o.l = addL(e.l);
     if(isTop){ let id = String(e.id), k = 2; while(ids.has(id)) id = e.id + "_" + (k++); ids.add(id); o.id = id; }
-    if(e.t === "I" && Array.isArray(e.at)) e.at.forEach(a => { if(a.l) addL(a.l); });
+    if(e.t === "I" && Array.isArray(e.at)){ if(!mine) o.at = e.at.filter(a => a.l && a.l !== "0" && kept(a.l)); (o.at || []).forEach(a => { if(a.l) addL(a.l); }); if(!mine && !o.at.length) delete o.at; }
+    if(r){ const a = needB(r, mine); if(e.t === "I") o.n = a; else o.bn = a; }
     return o;
   };
-  const E = [], usedB = new Set(), want = [];
-  const needB = n => { if(n && m.blocks[n] && !usedB.has(n)){ usedB.add(n); want.push(n); } };
-  m.ents.forEach(e => { if(!top(e.l)) return; E.push(pack(e, true)); if(e.t === "I") needB(e.n); else if(e.bn) needB(e.bn); });
+  const E = [];
+  m.ents.forEach(e => { const o = pack(e, true, true); if(o) E.push(o); });
   const B = {};
   while(want.length){
-    const n = want.shift(), b = m.blocks[n];
-    B[n] = [b.bx, b.by, b.f, b.e.filter(e => inner(e.l)).map(e => { if(e.t === "I") needB(e.n); else if(e.bn) needB(e.bn); return pack(e, false); })];
+    const [n, a] = want.shift(), b = m.blocks[n];
+    B[a] = [b.bx, b.by, b.f, b.e.map(e => pack(e, false, a === n)).filter(Boolean)];
   }
   addL("0");
   const LT = {}, ST = {};

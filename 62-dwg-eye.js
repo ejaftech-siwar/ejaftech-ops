@@ -163,7 +163,7 @@ async function dwEyeOpen(id){
   if(!dwUpm(d)) return toast("The camera's picture needs a scale \u2014 calibrate the drawing first");
   if(!await needLib("THREE", "the camera's picture") || _dwE !== E) return;
   toast("Building the scene\u2026"); await new Promise(r => setTimeout(r, 30));
-  const S3 = await _dw3xBuild(d, {dev:true, cov:false, lbl:false, cut:false, det:1}); if(!S3 || _dwE !== E) return;
+  const S3 = await _dw3xBuild(d, {dev:true, cov:false, lbl:false, cut:false, det:1, join:1}); if(!S3 || _dwE !== E) return;
   const now = new Date();
   const L = dwLayOpen("dwEye", "What the camera sees", "", {cls:"eye",
     act:`<button type="button" class="dw-save" onclick="dwEyePng()">\u2B07 Picture</button>`,

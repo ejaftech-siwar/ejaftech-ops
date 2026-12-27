@@ -145,12 +145,12 @@ const _dwB3Mem = new Map();
 // device moved on the open floor stayed at its old place in 3D
 function _dwB3Hash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return s.length + ":" + h; }
 function _dwB3Floor(F, k, o){
-  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + rl;
+  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + (o.join ? 2 : 0) + rl;
   const c = _dwB3Mem.get(mk); if(c && c.key === key) return c.M;
   // the floor covering stays out where the slab is open
   const holes = dwBldHoles(lo, d), X = dwBldXf(d), skip = new Set(), open = d.bld.rf ? dwBldOpenFaces(d) : new Set();
   dwRoomInfo(d).forEach(q => { if(!q.poly) return; if(open.has(q.face) || holes.some(h => { const cx = (h.p[0] + h.p[4]) / 2, cy = (h.p[1] + h.p[5]) / 2; return _dwaInPoly(X.IX(cx), X.IY(cy), q.poly) && Math.abs(_dwPolyA(h.p)) > 0.25 * q.area; }) || (d.fx || []).some(f => (f.k === "ramp" && f.p && f.p.dn || f.k === "well" && lo) && _dwaInPoly(f.x, f.y, q.poly))) skip.add(q.r.id); });
-  let S; const ot = _dwRlOut; _dwRlOut = o.out || 0; try{ S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip, cpRoof:1, det:o.det == null ? null : o.det, max:[Infinity, Infinity, Infinity]}); } finally { _dwRlOut = ot; }
+  let S; const ot = _dwRlOut; _dwRlOut = o.out || 0; try{ S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip, cpRoof:1, join:rl || o.join, det:o.det == null ? null : o.det, max:[Infinity, Infinity, Infinity]}); } finally { _dwRlOut = ot; }
   const u = X.u, dx = S.cx / u + X.ox, dy = S.cy / u + X.oy;
   if(rl) return _dwB3Keep(S, mk, key, dx, dy);
   const M = _dw3xTris(S, {tx:o.tx});
@@ -244,7 +244,7 @@ function dwBld3Build(S){
       const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), det:dets[k], out:dets.out, rl:1}), g = new T.Group(); g.position.set(M.dx - cx, M.dy - cy, zo(k));
       M.L.forEach(q => { q.userData.nb = 1; g.add(q); }); root.add(g); verts += M.tris * 3; return;
     }
-    const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k)});
+    const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), join:1});
     M.groups.forEach(q => {
       const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(q.pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(q.nrm, 3));
       const key = q.hex + "|" + q.a; let mt = mats.get(key); if(!mt) mats.set(key, mt = mat("#" + q.hex, q.a < 1 ? {transparent:true, opacity:q.a, depthWrite:false, side:T.DoubleSide} : null));

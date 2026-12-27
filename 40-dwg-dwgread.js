@@ -94,7 +94,7 @@ async function _dwDwgHere(buf){
 
 // The way in: a DWG chosen for a drawing's background.
 async function dwImportDwg(did, file){
-  if(file.size > DW_DWG_MAX) return _dwDwgFail(file.name, "This DWG is over 80 MB. In AutoCAD purge unused items, or save only the floor you need, then try again.");
+  if(file.size > DW_DWG_MAX) return _dwDwgFail(file.name, "This DWG is over 80 MB, more than its reader can take on a phone. Save it as DXF instead: a DXF of any size opens here, read piece by piece.");
   const buf = await file.arrayBuffer();
   const ver = dwDwgVersion(buf);
   if(!ver) return _dwDwgFail(file.name, "This file is not a DWG drawing.");
@@ -110,19 +110,17 @@ async function dwImportDwg(did, file){
   catch(e){ r = {ok:false, err:"crash", msg:String((e && e.message) || e)}; }
   clearTimeout(t);
   if(!r || !r.ok || !r.dxf) return _dwDwgFail(file.name, _dwDwgWhy(r, ver));
-  const dxf = r.dxf;
-  // the same ceiling as an imported DXF, with words that fit a DWG
-  if(dxf.byteLength > 90 * 1024 * 1024) return _dwDwgFail(file.name, "The drawing inside this DWG is too large to open here (over 90 MB once read). In AutoCAD purge unused items, or save only the floor you need, then try again.");
-  // the rest is the DXF import, unchanged; the drawing keeps the DWG's name
-  const asDxf = {name:file.name, size:dxf.byteLength, type:"application/dxf", fromDwg:ver, warn:r.code || 0,
-    arrayBuffer:async () => dxf.slice(0)};
+  // v349: what the reader wrote is laid aside as a file, out of the phone's memory; when it is large it is read back
+  // in pieces, layers first, like any large DXF (until v348 it was refused)
+  const blob = new Blob([r.dxf], {type:"application/dxf"}); r.dxf = null;
+  const asDxf = {name:file.name, size:blob.size, type:"application/dxf", fromDwg:ver, warn:r.code || 0, blob, arrayBuffer:() => blob.arrayBuffer()};
   return dwImportDxf(did, asDxf);
 }
 // v305: why it failed, in words that point at the cause: missing files, a
 // reader that would not start, a phone out of memory, or a file it cannot read.
 function _dwDwgWhy(r, ver){
   const m = String((r && r.msg) || "");
-  if(DW_DWG_MEM.test(m)) return "This device ran out of memory while reading the DWG. Close other apps and try again, or open it on a computer. In AutoCAD you can also purge unused items, or save only the floor you need.";
+  if(DW_DWG_MEM.test(m)) return "This device ran out of memory while reading the DWG. Close other apps and try again, or save it as DXF: a DXF of any size opens here, read piece by piece.";
   if(r && r.err === "load"){      // v342: a missing or cut .wasm says "CompileError: WebAssembly.instantiate()…", without the word wasm
     if(navigator.onLine === false) return "The DWG reader is not on this device yet. Connect to the internet once and open the DWG again; after that it works offline.";
     if(/wasm|WebAssembly\.|CompileError/i.test(m)) return "The DWG reader's main file (libredwg-web.wasm, about 8 MB) could not be loaded from " + DW_DWG_DIR + ". Check that it was uploaded whole, then open the DWG again.";

@@ -128,6 +128,7 @@ async function dwEdLoadBg(){
     dwEdRenderBg();
     dwEdHint("");
     if(E.tb === "cad"){ if(bg && bg.cad) dwEdModeHint(); else _dwEdLeaveCad(); }   // v299
+    if(typeof dwWlLoaded === "function") dwWlLoaded();      // v349: the walls of a plan just imported are offered
   }catch(e){
     if(_dwE !== E) return;
     E.bgErr = (e && e.message) || "the background could not be loaded";
@@ -350,6 +351,12 @@ function dwEdRenderBg(){
     return;
   }
   if(bg.cad && typeof dwCadRenderBg === "function") return dwCadRenderBg(g, bg, d, o);   // v299: editable AutoCAD objects
+  // v349: many outlines are drawn in tiles like the editable plans, so that only what is in view costs the phone anything
+  if(typeof dwSpRender === "function"){
+    let n = 0; bg.layers.forEach((L, i) => { L.k = i; L.polys.forEach(q => { n += q.p.length / 2; }); });
+    if(n > 30000) return dwSpRender(g, bg, d, o);
+  }
+  E._sp = null;
   // DXF: one path per layer; coordinates are already relative to the origin
   const parts = [], hs = [];
   const gray = d.bgMode !== "color";
@@ -559,6 +566,8 @@ function dwLiveLenTxt(a, b, total, u){
 function _dwEdRenderTmpRun(){
   const E = _dwE; if(!E || !E.els) return;
   const g = E.els.tmp, T = E.tmp, o = dwOrigin(E.d), px = 1 / E.s;
+  if(E.mode === "wlrev" && typeof dwWlPaint === "function"){ dwWlPaint(g); return; }      // v349
+  g._wl = null;
   if(typeof dwArchOwnsTmp === "function" && dwArchOwnsTmp()){ g.innerHTML = dwArchTmpSVG(); return; }
   if(E.tb === "cad" && typeof dwCadTmpSVG === "function"){ g.innerHTML = dwCadTmpSVG(); return; }
   if(!T || !T.pts.length){ g.innerHTML = ""; return; }
@@ -628,6 +637,7 @@ function dwEdChanged(opt){
 // outline), or it removed whatever was placed before the cable in hand.
 window.dwUndoTop = function(){
   const E = _dwE; if(!E) return;
+  if(E.mode === "wlrev" && typeof dwWlBack === "function") return dwWlBack();      // v349: the last choice in the review
   if(E.tmp && E.tmp.pts && E.tmp.pts.length) return dwUndoPoint();
   if(E.tb === "cad" && E.kt && E.kt.k === "cline" && E.kt.pts && E.kt.pts.length >= 2 && typeof dwCadKUndoPt === "function") return dwCadKUndoPt();
   dwUndo();
@@ -653,7 +663,7 @@ function _dwLookSync(d0){
 function _dwBgFid(E){ return (E.d.bg && E.d.bg.fid) || ""; }
 function dwEdBgSwap(){ const E = _dwE; if(!E) return; E.bg = null; dwEdFit(); dwEdRenderAll(); dwEdLoadBg(); }
 window.dwRedo = function(){
-  const E = _dwE; if(!E || !E.redo.length) return toast("Nothing to redo");
+  const E = _dwE; if(E && E.mode === "wlrev") return; if(!E || !E.redo.length) return toast("Nothing to redo");
   E.undo.push(JSON.stringify(E.d));
   const bg0 = _dwBgFid(E), d0 = E.d;
   E.d = _dwDefaults(JSON.parse(E.redo.pop()));
@@ -769,6 +779,7 @@ window.addEventListener("popstate", () => {
   if(document.getElementById("dw3d")){ if(typeof dw3dClose === "function") dw3dClose(true); return; }
   if(document.getElementById("dwSheet")){ dwSheetClose(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   dwEdCommit();                                  // v342: keep what was typed before the panel goes
+  if(E.mode === "wlrev" && typeof dwWlCancel === "function"){ if(E.wl && E.wl.ck) dwWlCk(-1); else dwWlCancel(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }      // v349
   if(E.tmp){ dwEdCancelTmp(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   if(E.tb === "cad" && ((E.cs || []).length || E.ct)){ dwCadClear(); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
   if(E.sel || E.mode !== (E.tb === "cad" ? "cselect" : "select")){ E.sel = null; dwSetMode("select"); try{ history.pushState({dwEd:E.id}, ""); }catch(e){} return; }
@@ -825,6 +836,9 @@ function dwEdApplyBg(did, bg, x){
   if(x.upm > 0 || !E.d.cal) E.d.upm = x.upm || 0;
   if(x.upm > 0) delete E.d.cal;
   E.bg = null;
+  if(E.wl) E.wl = null;
+  if(E.mode === "wlrev") dwSetMode("select");
+  if(typeof dwWlOffer === "function") dwWlOffer(did);      // v349
   dwEdChanged();
   dwEdFit();
   dwEdLoadBg();
@@ -1502,6 +1516,7 @@ const DW_TOOLS = [
   {m:"layers",  ic:"layers", lb:"Layers", edit:false}];
 function dwEdTools(){
   const E = _dwE; if(!E) return;
+  E.els.root.classList.toggle("wl-on", E.mode === "wlrev");      // v349: no tools while the walls of a plan are looked over
   if(E.tb === "cad" && typeof dwCadToolsHTML === "function"){ E.els.tools.innerHTML = dwCadToolsHTML(); dwTbFit(); return; }
   if(E.tb === "arch" && typeof dwArchToolsHTML === "function"){ E.els.tools.innerHTML = dwArchToolsHTML(); dwTbFit(); return; }
   E.els.tools.innerHTML = (E.canEdit && typeof dwArchSwitchHTML === "function" ? dwArchSwitchHTML() : "") + (typeof dwCadSwitchHTML === "function" ? dwCadSwitchHTML() : "") + DW_TOOLS.filter(t => !t.edit || E.canEdit).map(t =>
@@ -1548,6 +1563,7 @@ function _dwSetModeRun(m){
     const want = DW_AMODES.has(m) ? "arch" : typeof DW_CMODES !== "undefined" && DW_CMODES.has(m) ? "cad" : ["place", "cable", "zone", "tray", "text"].includes(m) ? "elv" : null;
     if(want && E.tb !== want){ if(E.tb === "cad"){ E.cs = []; E.ct = null; } E.tb = E.view.tb = want; E.sel = null; dwEdKeepView(); }
   }
+  if(E.wl && m !== "wlrev" && typeof dwWlAway === "function") dwWlAway();      // v349
   if(typeof dwCadOnMode === "function") dwCadOnMode(m);
   const own = {wall:["wall", "wrect"], dim:["dim"], grid:["grid"]}[m] || [m];
   if(E.tmp && (!own.includes(E.tmp.kind) || m === "select")) E.tmp = null;
@@ -2129,7 +2145,8 @@ window.dwMenu = async function(){
     ed && cams && typeof dwCamHOpen === "function" ? {v:"camh", label:`\u2195 Height of all cameras (${cams})`} : null,
     ed ? {v:"build", label:E.tb === "arch" ? "⚡ Back to the ELV design" : "🏗 Draw the building — walls, doors, rooms"} : null,
     ed && d.bg && d.bg.kind === "dxf" && typeof dwCadSwitch === "function" ? {v:"cad", label:E.tb === "cad" ? "⚡ Back to the ELV design" : "✎ Edit the AutoCAD background — move, copy, layers"} : null,
-    ed ? {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, PDF or picture" : "📐 Add a plan — DWG, DXF, PDF or picture"} : null,
+    ed && typeof dwWlCan === "function" && dwWlCan(E) ? {v:"wl", label:"🧱 Walls from the AutoCAD plan — turn them into 3D walls"} : null,
+    ed ? {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, ZIP, PDF or picture" : "📐 Add a plan — DWG, DXF, ZIP, PDF or picture"} : null,
     ed ? {v:"set", label:"⚙ Drawing settings"} : null,
     {v:"layers", label:"▤ Layers & view"},
     {v:"revs", label:"✎ Revisions"},
@@ -2154,6 +2171,7 @@ window.dwMenu = async function(){
   else if(v === "asched") dwArchSchedOpen();
   else if(v === "build") dwTbSwitch();
   else if(v === "cad") dwCadSwitch();
+  else if(v === "wl") dwWlOpen();
   else if(v === "sched") dwScheduleOpen();
   else if(v === "set") dwSettingsOpen();
   else if(v === "plan") dwPickPlan(dwPlanChosen);
@@ -2198,7 +2216,7 @@ window.dwSettingsOpen = function(){
     <div class="dw-sh" style="margin-top:12px">Background</div>
     <div class="dw-note">${d.bg && d.bg.name ? _dwEsc(d.bg.name) + " · " : ""}${u ? `1 m = ${dwRound(u, 4)} units${d.units ? " (" + _dwEsc(d.units) + ")" : ""}` : "not calibrated"}</div>
     <select id="dwSBgm">${opt("gray", d.bgMode, "Grey — devices stand out")}${opt("color", d.bgMode, "Original colours (AutoCAD colours)")}</select>
-    <label class="dw-file"><input type="file" accept=".dxf,.pdf,.dwg,image/*" onchange="dwReplaceBg(this)"><span>${d.bg && d.bg.fid ? "Replace the plan…" : "Add a plan — DWG, DXF, PDF or picture…"}</span></label>
+    <label class="dw-file"><input type="file" accept="${DW_PLAN_ACCEPT}" onchange="dwReplaceBg(this)"><span>${d.bg && d.bg.fid ? "Replace the plan…" : "Add a plan — DWG, DXF, ZIP, PDF or picture…"}</span></label>
     ${typeof dwArchSettingsHTML === "function" ? dwArchSettingsHTML(d) : ""}
     <label class="dw-lbl">General notes (printed on the sheet)</label><textarea id="dwSNotes" rows="3">${_dwEsc(d.gnotes || "")}</textarea>
   </div>

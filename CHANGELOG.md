@@ -19,6 +19,59 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v349 — 2026-12-27
+Built on v348; an app on v345 to v347 can go straight to it. **The app works with the rules it has (v72).** No new rule, no new APK.
+Two new modules (77, 78) load with the drawing editor.
+
+### Why
+Asked for by William: a DXF of his was refused ("This DXF is over 90 MB") and he wanted a way that does not start with making the file
+smaller; and the walls of an AutoCAD file should become 3D by themselves, "professionally", "without any fault, gap or mix-up in the models".
+
+### AutoCAD files of any size (77)
+- **Read in pieces.** A DXF over 24 MB is never in memory as a whole. The first look finds units, extents, layers with their counts and the
+  drawings on the sheet, by their titles. A small map shows them: tap one drawing, or draw a box, and untick layers. Only that is brought in.
+- **Said before the import:** how many points come in, how much is saved, and whether a phone moves it smoothly, slowly or not at all.
+  Three ways: objects one can edit, outlines, or light outlines. Light outlines leave out the smallest things until the plan fits
+  (500,000 points), and say from which size.
+- A line that runs far beyond the chosen part (contours, axes, roads) ends at its edge. Objects one can edit stay whole.
+- **Cancel** works at every moment. When the phone runs out of memory a message says what to do; if Android closed the app over it, the next
+  opening of the same file says so and proposes light outlines. A file that was not copied to its end is said to be cut short.
+- Files up to 24 MB open as before: the readers were made lighter and compared with those of v348 on 22,000 invented files, no difference.
+- **DWG:** what the DWG reader gives out goes through the same reading in pieces, so a DWG is no longer refused after it was read. A DWG over
+  80 MB still has to be saved as DXF first: its reader needs the whole file in memory.
+- **ZIP:** the plan button takes a ZIP and opens the DXF, DWG, PDF or picture inside, with a choice when there are several.
+- Large plans move better: outlines of more than 30,000 points are drawn in tiles, as the editable ones were.
+
+### The walls of an AutoCAD plan become walls (78)
+- Offered after an import, and always in Build, More and in the menu of a drawing with a DXF or DWG under it.
+- **What is read:** two parallel lines are one wall with its own thickness, closed outlines, wide polylines, walls in blocks, turned plans, hatched
+  walls, lines drawn twice, small gaps at corners, plaster lines, cavity walls. A curved wall becomes short straight walls along its curve. Corners and T joints close as with the Wall tool. Doors
+  come from their leaf and arc (side and swing too), windows from the glass in a gap, columns from their layer. Files in mm, cm and m.
+- **What is left out:** furniture, stairs, axes and loose lines on the walls' layer. A gap without a door is never guessed: it is shown, and
+  one tap says door, opening or wall.
+- **The look over them:** the walls lie over the plan, outer ones blue, inner ones green. Tap a wall to leave it out, "Next" goes to the places worth
+  a look. Layers, height, thickness of walls drawn as one line, kinds of wall, the whole plan or the part on screen. Everything is within a thumb's reach.
+- **Keep** is one step: one Undo takes all of it back, and every wall, door and window can be changed as if drawn by hand. Walls that
+  are there already are not added twice.
+- **In a building of several floors** they go on the open floor with that floor's height, and a plan with other coordinates is laid over the floors below.
+- On invented plans with known walls (100 of each of 22 ways to draw them, 1,762 walls each): 14 ways without a single fault, the others at least 96 plans of 100.
+  A plan without door leaves or glass gives its walls whole or with gaps to be answered. Outlines hold no line width: a wide polyline then
+  counts as a wall drawn as one line.
+
+### Corrected
+1. A roof or a shell made from a floor lost the walls of shafts that stood against a long wall ("two rooms in one space"), and kept long walls whole
+   with the doors of other rooms. It now takes exactly the walls round stairs, lifts and shafts. **A roof made earlier is not changed:** draw the missing
+   wall, or delete the floor and add it again if nothing stands on it yet (its devices go with it).
+2. The last page of a report could hold nothing but the closing strip (noted in the Daily Log with photos, possible in all of them). The strip now stands
+   with the last rows, photos or lines.
+3. "Editable in CAD" left out blocks whose own layer holds nothing else, and layers with only hatches or points were not in the list.
+4. Fine lines showed on walls in 3D beside doors, windows and joints, in the building of several floors too. Those sides lie inside the wall and are no longer
+   drawn. The files GLB, OBJ and DXF 3D are the same as before.
+
+### What stayed the same in 3D
+825 models (every device at three levels of detail, every fixture, columns, trays, all ready-made plans floor by floor, roads and surroundings) and the walls in all kinds were
+compared with v348, triangle by triangle: no difference but the fine lines of point 4.
+
 ## v348 — 2026-12-27
 Built on v347; an app on v345 or v346 can go straight to it. **The app works with the rules it has (v72).** No new rule, no new APK.
 Five new modules (72 to 76) load with the drawing editor.

@@ -10,6 +10,7 @@ const DW_SP_PTS = 20000;        // points aimed at per tile
 const DW_SP_MAXN = 12;          // at most 12 × 12 tiles
 const DW_SP_PATCH = 3000;       // more changed objects than this: draw it all again
 const DW_SP_FINE = 1500;        // a shape smaller than 1/1500 of the drawing is fine detail
+const DW_SP_BIG = 120000;       // v349: a plan of more points has smaller tiles, and its detail in three sizes, each shown from the zoom at which it can be seen
 
 // Coordinates are written to a step far below anything that can be seen:
 // a millionth of the drawing's size, and never finer than 0.001.
@@ -36,7 +37,7 @@ function _dwSpPath(p, z, q){
 
 // The tile grid for a view, kept with it.
 function _dwSpGrid(bg){
-  const C = bg.cad;
+  const C = bg.cad || bg;                              // v349: outlines too, once they are many
   if(C.spg) return C.spg;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, pts = 0;
   for(const L of bg.layers){
@@ -44,8 +45,8 @@ function _dwSpGrid(bg){
     for(const t of L.texts){ pts++; if(t.x < x0) x0 = t.x; if(t.x > x1) x1 = t.x; if(t.y < y0) y0 = t.y; if(t.y > y1) y1 = t.y; }
   }
   if(!isFinite(x0)){ x0 = y0 = 0; x1 = y1 = 1; }
-  const n = Math.max(1, Math.min(DW_SP_MAXN, Math.round(Math.sqrt(pts / DW_SP_PTS)))), sz = Math.max(x1 - x0, y1 - y0) || 1;
-  C.spg = {x0, y0, n, cw:(x1 - x0) / n || 1, ch:(y1 - y0) / n || 1, q:_dwSpQ(sz), fine:sz / DW_SP_FINE};
+  const big = pts > DW_SP_BIG, n = Math.max(1, Math.min(big ? 16 : DW_SP_MAXN, Math.round(Math.sqrt(pts / (big ? 6000 : DW_SP_PTS))))), sz = Math.max(x1 - x0, y1 - y0) || 1;
+  C.spg = {x0, y0, n, cw:(x1 - x0) / n || 1, ch:(y1 - y0) / n || 1, q:_dwSpQ(sz), fine:sz / DW_SP_FINE, big};
   return C.spg;
 }
 function _dwSpCell(G, x, y){
@@ -89,14 +90,14 @@ function dwSpRender(g, bg, d, o){
 // One tile's shapes and texts, layer by layer in the drawing's own order.
 function _dwSpTileHTML(bg, T, d, G){
   const E = _dwE, gray = d.bgMode !== "color", hid = E.view.lay || {}, out = [];
-  const lays = new Map(); bg.layers.forEach((L, i) => lays.set(L.k, {L, i, by:new Map(), fill:new Map(), fine:new Map(), tx:[]}));
+  const lays = new Map(); bg.layers.forEach((L, i) => lays.set(L.k, {L, i, by:new Map(), fill:new Map(), fine:new Map(), f1:new Map(), f2:new Map(), tx:[]}));
   for(const it of T.P){
     const S = lays.get(it.k); if(!S) continue;
     const L = S.L, g2 = it.g;
     if(hid[L.n] === false || g2.f === 2) continue;      // a hatch's boundary: picked, not drawn
     const lc = gray ? "#8D99A6" : dwAci(L.c), col = gray || g2.c == null ? lc : dwAci(g2.c === 0 ? 7 : g2.c);
-    const small = g2.f !== 1 && Math.max(it.bb[2] - it.bb[0], it.bb[3] - it.bb[1]) < G.fine;
-    const tgt = g2.f === 1 ? S.fill : small ? S.fine : S.by;
+    const size = g2.f !== 1 ? Math.max(it.bb[2] - it.bb[0], it.bb[3] - it.bb[1]) : 0;
+    const tgt = g2.f === 1 ? S.fill : size < G.fine ? S.fine : G.big && size < 2 * G.fine ? S.f1 : G.big && size < 4 * G.fine ? S.f2 : S.by;
     let a = tgt.get(col); if(!a){ a = []; tgt.set(col, a); }
     a.push(_dwSpPath(g2.p, g2.z, G.q));
   }
@@ -105,6 +106,8 @@ function _dwSpTileHTML(bg, T, d, G){
     const L = S.L, dim = L.lock ? ` opacity=".5"` : "", lc = gray ? "#8D99A6" : dwAci(L.c);
     S.fill.forEach((a, col) => out.push(`<path d="${a.join("")}" fill="${col}" fill-opacity=".55" fill-rule="evenodd" stroke="${col}" stroke-width="0.5" vector-effect="non-scaling-stroke"${dim}/>`));
     S.by.forEach((a, col) => out.push(`<path d="${a.join("")}" fill="none" stroke="${col}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"${dim}/>`));
+    S.f2.forEach((a, col) => out.push(`<path class="dw-f2" d="${a.join("")}" fill="none" stroke="${col}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"${dim}/>`));
+    S.f1.forEach((a, col) => out.push(`<path class="dw-f1" d="${a.join("")}" fill="none" stroke="${col}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"${dim}/>`));
     S.fine.forEach((a, col) => out.push(`<path class="dw-fine" d="${a.join("")}" fill="none" stroke="${col}" stroke-width="0.8" vector-effect="non-scaling-stroke" stroke-linejoin="round"${dim}/>`));
     if(S.tx.length){
       const tl = [];
@@ -134,7 +137,7 @@ function dwSpCull(){
     const B = T.bb, show = !(B[2] < x0 || B[0] > x1 || B[3] < y0 || B[1] > y1);
     if(T.el && T.vis !== show){ T.vis = show; if(show) T.el.removeAttribute("display"); else T.el.setAttribute("display", "none"); }
   });
-  if(E.els.bg && E.els.bg.classList) E.els.bg.classList.toggle("dw-nofine", E.s * S.G.fine < 1.2);
+  if(E.els.bg && E.els.bg.classList) { E.els.bg.classList.toggle("dw-nofine", E.s * S.G.fine < 1.2); if(S.G.big){ E.els.bg.classList.toggle("dw-nof1", E.s * S.G.fine < 0.6); E.els.bg.classList.toggle("dw-nof2", E.s * S.G.fine < 0.3); } }
 }
 
 // ── After an edit ────────────────────────────────────────────────────────────

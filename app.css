@@ -2250,6 +2250,7 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-svg .dw-halo{paint-order:stroke;stroke:#FFFFFF;stroke-width:.14em;stroke-linejoin:round}
 .dw-notxt .dw-bgtxt,.dw-nolbl text{display:none}
 .dw-nofine .dw-fine{display:none}
+.dw-nof1 .dw-f1,.dw-nof2 .dw-f2{display:none}      /* v349: detail under a pixel in a very large plan */
 .dw-bgimg{opacity:.55}
 .dw-hint{position:absolute;left:8px;right:8px;top:8px;display:none;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 9px;border-radius:12px;
   background:rgba(var(--r13284A,19,40,74),.92);color:#fff;font-size:12px;line-height:1.35;box-shadow:0 6px 18px rgba(0,0,0,.22);z-index:2}
@@ -2446,6 +2447,47 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-ln{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .dw-lc{font-size:10.5px;color:var(--muted);white-space:nowrap}
 .dw-chk{display:flex;align-items:center;gap:8px;font-size:12.5px;margin-top:10px;cursor:pointer}
+/* v349: large AutoCAD files */
+.bg-bar{height:10px;border-radius:5px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden;margin:14px 0 8px}
+.bg-bar i{display:block;height:100%;width:0;background:var(--t2E5FA3,#2E5FA3);transition:width .2s linear}
+.bg-map{display:block;width:100%;height:min(46vh,330px);background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;cursor:crosshair}
+.bg-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
+.bg-chips button{flex:0 0 auto;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:inherit;font-size:12.5px;font-weight:600;min-height:40px;padding:6px 13px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+.bg-chips button.on{border-color:var(--warn);background:var(--warn-bg);color:var(--warn-ink)}
+.bg-find{width:100%;margin-bottom:6px}
+.bg-modes{display:flex;flex-direction:column;gap:6px}
+.bg-mode{display:flex;align-items:center;gap:10px;min-height:52px;padding:7px 11px;border:1.5px solid var(--line);border-radius:11px;background:var(--card);cursor:pointer}
+.bg-mode.on{border-color:var(--t2E5FA3,#2E5FA3);background:var(--info-bg)}
+.bg-mode input{width:18px;height:18px;flex:0 0 auto}
+.bg-mode > span{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font-size:13px}
+.bg-mode i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--info-ink)}
+.bg-mode em{flex:1 0 100%;font-style:normal;font-size:11.5px;color:var(--muted);line-height:1.4}
+.bg-mode u{flex:0 0 auto;text-decoration:none;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--ok-bg);color:var(--ok-ink)}
+.bg-mode u.r1{background:var(--warn-bg);color:var(--warn-ink)}
+.bg-mode u.r2{background:var(--danger-bg);color:var(--danger-ink)}
+.bg-verdict{flex:0 0 auto;padding:8px 14px;font-size:12px;line-height:1.45;font-weight:600;border-top:1px solid var(--line);background:var(--ok-bg);color:var(--ok-ink)}
+.bg-verdict.r1{background:var(--warn-bg);color:var(--warn-ink)}
+.bg-verdict.r2{background:var(--danger-bg);color:var(--danger-ink)}
+.bg-acts{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.bg-acts .btn{min-height:46px}
+/* v349: the walls of an AutoCAD plan, looked over before they are kept: everything within reach of one thumb */
+.dw-ed.wl-on .dw-tools{display:none}
+.dw-ed.wl-on .dw-panel{padding-bottom:0;max-height:40vh}
+@media (min-width:900px){ .dw-ed.wl-on .dw-panel{max-height:none;bottom:auto;max-height:calc(100vh - 190px)} }
+.dw-ed.wl-on .dw-sbar{display:none}
+.dw-ed.wl-on #dwBg{opacity:.5}
+.wl-ft{position:sticky;bottom:0;z-index:1;display:grid;grid-template-columns:1fr 2fr;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+.wl-ft .btn{min-height:46px;margin:0}
+.wl-two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.wl-two .btn{min-height:46px;margin:0}
+.wl-sub{display:block;font-size:12px;font-weight:600;color:var(--muted)}
+.wl-ck{flex:0 0 auto;font:inherit;font-size:12.5px;font-weight:700;min-height:38px;padding:6px 14px;border-radius:999px;border:1.5px solid var(--warn);background:var(--warn-bg);color:var(--warn-ink);cursor:pointer}
+.dw-ed.wl-on .dw-chx button{min-height:40px}
+.dw-ed.wl-on .dw-pb .dw-sh{margin-top:8px}
+.wl-lay{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line)}
+.wl-lay span{flex:1;min-width:0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+.wl-lay em{display:block;font-style:normal;font-weight:400;font-size:11.5px;color:var(--muted)}
+.wl-lay select{flex:0 0 auto;width:120px;min-height:40px}
 .dw-chk input{width:18px;height:18px}
 .dw-file{display:flex;align-items:center;justify-content:center;min-height:46px;border:1.5px dashed var(--line);border-radius:11px;padding:8px 12px;font-size:12.5px;font-weight:600;color:var(--info-ink);cursor:pointer;margin-top:8px;text-align:center}
 .dw-file input{display:none}

@@ -474,6 +474,28 @@ function dwBldRoomNo(no, a, b){ const p = _dwBNoPre(a), q = _dwBNoPre(b), s = St
 // What is copied from a floor. what: "all" | "arch" (the building without the
 // systems) | "shell" (outside walls, columns, stairs, lifts, shafts) | "none"
 const DW_VERT = {stair:1, stairU:1, lift:1, shaft:1, well:1, void:1};
+// v349: the walls that stand round the stairs, lifts and shafts of a floor: [{id, p:[[from, to], …]}] along each wall, p empty for all of it.
+// Three points of each wall were looked at, so a long wall with a shaft at one end was left behind and the shaft stood
+// open on the new floor ("two rooms in one space"); and one that was taken came whole, with the doors of the rooms beside it.
+function _dwBCoreWalls(src, core, outer){
+  const M = dwArchModel(src), u = M.u || 1, e = 0.012 * u, S = new Map(), whole = new Set();
+  core.forEach(q => { const p = q.poly; for(let i = 0; i < p.length; i += 2){
+    const j = (i + 2) % p.length, dx = p[j] - p[i], dy = p[j + 1] - p[i + 1], L = Math.hypot(dx, dy); if(!(L > 0.004 * u)) continue; const m = [(p[i] + p[j]) / 2, (p[i + 1] + p[j + 1]) / 2];
+    const r = M.recs.find(r => { if(Math.abs(r.dir[0] * dy - r.dir[1] * dx) > 0.02 * L) return false; const v = (m[0] - r.w.a[0]) * r.nrm[0] + (m[1] - r.w.a[1]) * r.nrm[1], t = _dwaTof(r, m); return (Math.abs(v - r.L) < e || Math.abs(v + r.R) < e) && t > r.ta - e && t < r.tb + e; });
+    if(!r){ (src.walls || []).forEach(w => { if(w.ty !== "sep") return; const l = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, x = (w.b[0] - w.a[0]) / l, y = (w.b[1] - w.a[1]) / l, t = (m[0] - w.a[0]) * x + (m[1] - w.a[1]) * y; if(Math.abs((m[0] - w.a[0]) * y - (m[1] - w.a[1]) * x) < e && t > -e && t < l + e) whole.add(w.id); }); continue; }
+    if(outer.has(r.id)) continue; const a = _dwaTof(r, [p[i], p[i + 1]]), b = _dwaTof(r, [p[j], p[j + 1]]); if(!S.has(r)) S.set(r, []); S.get(r).push([Math.min(a, b), Math.max(a, b)]);
+  } });
+  const near = [...S.keys()].concat(M.recs.filter(r => outer.has(r.id)));
+  S.forEach((L, r) => {
+    // to the middle of the wall that closes the shaft at that end
+    const end = (t, d) => { let best = null; near.forEach(k => { if(k === r) return; const c = r.dir[0] * k.dir[1] - r.dir[1] * k.dir[0]; if(Math.abs(c) < 0.1) return; const x = k.w.a[0] - r.w.a[0], y = k.w.a[1] - r.w.a[1], s = (x * k.dir[1] - y * k.dir[0]) / c, q = (x * r.dir[1] - y * r.dir[0]) / c;
+      if(q < k.ta - r.T - e || q > k.tb + r.T + e) return; const g = (s - t) * d; if(g > -e && g < k.T / Math.abs(c) + e && (best == null || g < best.g)) best = {s, g}; }); return best ? best.s : t; };
+    L = L.map(q => [end(q[0], -1), end(q[1], 1)]).sort((a, b) => a[0] - b[0]); const J = []; L.forEach(q => { const z = J[J.length - 1]; if(z && q[0] - z[1] < 0.3 * u) z[1] = Math.max(z[1], q[1]); else J.push(q); });
+    J.forEach(q => { if(q[0] < 0.35 * u) q[0] = 0; if(q[1] > r.len - 0.35 * u) q[1] = r.len; }); S.set(r, J.length === 1 && q0(J[0], r) ? [] : J);
+  });
+  function q0(q, r){ return q[0] <= 0 && q[1] >= r.len; }
+  return [...S].map(([r, p]) => ({id:r.id, p})).concat([...whole].map(id => ({id, p:[]})));
+}
 function dwBldTake(src, what, lb, opt){
   const s = dwClone(src), a = dwBldLb(src), o = opt || {}, out = {walls:[], opens:[], rooms:[], cols:[], grids:[], dims:[], fx:[], items:[], cables:[], zones:[], notes:[], trays:[]};
   ["upm", "units", "org", "bg", "bgMode", "cad", "paper", "scale", "sym", "txt", "north", "slack", "covStd", "covShow", "covTh", "cat", "cts", "wallFill", "archTone", "dimU", "wcol", "lay"].forEach(k => { if(s[k] !== undefined) out[k] = s[k]; });
@@ -486,11 +508,15 @@ function dwBldTake(src, what, lb, opt){
   } else {
     // the walls on the outside, and those round every stair, lift and shaft
     const F0 = dwArchFaces(src), core = (src.fx || []).filter(f => DW_VERT[f.k]).map(f => F0.find(q => _dwaInPoly(f.x, f.y, q.poly))).filter(Boolean), M = dwArchModel(src), ou = dwBldOuter(src), u = dwUpm(src) || 1, keep = new Set(ou.keys());
-    M.recs.forEach(r => { if(keep.has(r.id)) return; for(const t of [0.15, 0.5, 0.85]) for(const v of [r.L + 0.06 * u, -r.R - 0.06 * u]){ const p = _dwaPt(r, r.len * t, v); if(core.some(q => _dwaInPoly(p[0], p[1], q.poly))){ keep.add(r.id); return; } } });
-    out.walls = (s.walls || []).filter(w => keep.has(w.id)); out.cols = s.cols || []; out.grids = s.grids || []; const bx = dwBldExt(Object.assign({}, src, {bld:null}));
+    const cw = _dwBCoreWalls(src, core, keep), parts = new Map(cw.map(q => [q.id, q.p])), cut = new Map();      // v349
+    out.walls = (s.walls || []).flatMap(w => { if(keep.has(w.id)) return [w]; const P = parts.get(w.id); if(!P) return []; if(!P.length) return [w];
+      const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, at = t => [dwRound(w.a[0] + (w.b[0] - w.a[0]) * t / L, 4), dwRound(w.a[1] + (w.b[1] - w.a[1]) * t / L, 4)], N = P.map((q, i) => Object.assign({}, w, {id:i ? dwId("w") : w.id, a:q[0] > 0 ? at(q[0]) : w.a, b:q[1] < L ? at(q[1]) : w.b}));
+      cut.set(w.id, P.map((q, i) => ({id:N[i].id, lo:q[0], hi:q[1]}))); return N; });
+    out.cols = s.cols || []; out.grids = s.grids || []; const bx = dwBldExt(Object.assign({}, src, {bld:null}));
     // of the dimensions, the chains round the outside
     out.dims = (s.dims || []).filter(q => { if(!bx || !q.a || !q.b) return false; const L = Math.hypot(q.b[0] - q.a[0], q.b[1] - q.a[1]) || 1, x = ((q.a[0] + q.b[0]) / 2 - (q.b[1] - q.a[1]) / L * (q.o || 0)) / u, y = ((q.a[1] + q.b[1]) / 2 + (q.b[0] - q.a[0]) / L * (q.o || 0)) / u; return x < bx.x0 || x > bx.x1 || y < bx.y0 || y > bx.y1; });
-    out.opens = (s.opens || []).filter(q => keep.has(q.w) && (q.k === "win" ? !o.roof : !ou.has(q.w)));
+    out.opens = (s.opens || []).filter(q => (keep.has(q.w) || parts.has(q.w)) && (q.k === "win" ? !o.roof : !ou.has(q.w))).filter(q => { const P = cut.get(q.w); if(!P) return true;
+      const h = (Number(q.wd) || 0.9) * u / 2, k = P.find(z => q.at - h >= z.lo - 0.01 * u && q.at + h <= z.hi + 0.01 * u); if(!k) return false; q.w = k.id; q.at = dwRound(q.at - Math.max(0, k.lo), 4); return true; });
     out.fx = (s.fx || []).filter(f => DW_VERT[f.k]);
     out.rooms = (s.rooms || []).filter(r => core.some(q => _dwaInPoly(r.x, r.y, q.poly)));
     if(o.roof){ out.walls.forEach(w => { if(ou.has(w.id)) w.h = 1.1; }); out.cols = []; }

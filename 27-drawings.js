@@ -883,34 +883,99 @@ function dwFileInUse(fid, exceptId){
 //  space only. Hatches, images, viewports and 3D solids are left out.
 //  Output: polylines and texts per layer, in drawing units.
 // ════════════════════════════════════════════════════════════════════════════
+// v349: the text of a DXF as pairs of a group code and a value. Every value used to be a string of its own in an
+// array, several times the file in memory; now the bytes stay as they are, a value is known by where it starts and
+// ends (A, E), and it is made into text (S) or a number (F) when it is asked for. Self-contained, as the readers are.
+function _dwDxfPairs(input){
+  var isT = typeof input === "string", b = isT ? new TextEncoder().encode(input) : new Uint8Array(input), len = b.length, i = 0, head = "", dec = new TextDecoder("utf-8", {ignoreBOM:true});
+  if(!isT){
+    for(i = 0; i < Math.min(22, len); i++) head += String.fromCharCode(b[i]);
+    if(head.indexOf("AutoCAD Binary DXF") === 0) return {err:"binary"};
+    var top = dec.decode(b.subarray(0, 160000)).slice(0, 40000);
+    var vm = /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d+)/.exec(top), cpm = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/i.exec(top);
+    if(vm && vm[1] < "AC1021" && cpm){ try{ dec = new TextDecoder("windows-" + cpm[1]); }catch(e){} }
+  }
+  // a line ends at \r\n, \n or \r
+  var p0 = !isT && len > 2 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF ? 3 : 0, nl = 1, p, c;
+  for(p = p0; p < len; p++){ c = b[p]; if(c === 10 || (c === 13 && b[p + 1] !== 10)) nl++; }
+  var N = nl >> 1, C = new Int32Array(N), A = new Uint32Array(N), E = new Uint32Array(N), k = 0, s0, e0, s1, e1, x, neg, any, v, blank;
+  p = p0;
+  for(var n = 0; n < N; n++){
+    s0 = p; while(p < len && b[p] !== 10 && b[p] !== 13) p++; e0 = p; if(b[p] === 13 && b[p + 1] === 10) p++; p++;
+    s1 = p; while(p < len && b[p] !== 10 && b[p] !== 13) p++; e1 = p; if(b[p] === 13 && b[p + 1] === 10) p++; p++;
+    x = s0; while(x < e0 && (b[x] === 32 || b[x] === 9)) x++;
+    neg = b[x] === 45; if(neg || b[x] === 43) x++;
+    any = false; v = 0;
+    while(x < e0 && b[x] >= 48 && b[x] <= 57){ any = true; v = v * 10 + b[x] - 48; x++; }
+    if(!any){ v = parseInt(dec.decode(b.subarray(s0, e0)), 10); if(v !== v) return {err:"notdxf"}; neg = false; }
+    if(neg) v = -v;
+    C[k] = v; A[k] = s1; E[k] = e1; k++;
+    if(v === 0 && e1 - s1 < 64){                          // v342: blank lines or a Ctrl-Z after the end do not make it unreadable
+      x = s1; while(x < e1 && b[x] <= 32) x++;
+      if(b[x] === 69 && b[x + 1] === 79 && b[x + 2] === 70 && dec.decode(b.subarray(s1, e1)).trim() === "EOF") break;
+    }
+  }
+  if(k < 4) return {err:"notdxf"};
+  var Q = {pairs:1, n:k, C:C, A:A, E:E, b:b, dec:dec};
+  _dwDxfVals(Q);
+  return Q;
+}
+// The values of the pairs, as text and as numbers, exactly as parseFloat reads them.
+function _dwDxfVals(Q){
+  var KEEP = 512, seenS = new Array(KEEP), seenB = new Array(KEEP);
+  function text(b, s, e){
+    var n = e - s, i, o;
+    if(n === 0) return "";
+    if(n <= 24){ o = ""; for(i = s; i < e; i++){ if(b[i] > 126) return Q.dec.decode(b.subarray(s, e)); o += String.fromCharCode(b[i]); } return o; }
+    return Q.dec.decode(b.subarray(s, e));
+  }
+  // names come again and again (layers, blocks, kinds of object): one string for each
+  Q.S = function(x){
+    var b = Q.b, s = Q.A[x], e = Q.E ? Q.E[x] : Q.A[x + 1], c = Q.C[x], i, h, n = e - s, t;
+    if(c !== 0 && c !== 8 && c !== 2 && c !== 6) return text(b, s, e);
+    h = n; for(i = s; i < e; i++) h = (h * 31 + b[i]) | 0;
+    h = (h ^ (h >>> 9)) & (KEEP - 1);
+    t = seenB[h];
+    if(t && t.length === n + 1 && (t[n] === 0) === (c === 0)){ for(i = 0; i < n && t[i] === b[s + i]; i++); if(i === n) return seenS[h]; }
+    var o = text(b, s, e);
+    // v347: Arabic names of layers and blocks come as \U+0643… in DXF older than 2007, and were listed that way
+    if(c !== 0 && o.indexOf("\\U+") >= 0) o = o.replace(/\\U\+([0-9A-Fa-f]{4})/g, function(m, q){ return String.fromCharCode(parseInt(q, 16)); });
+    if(n < 200){ t = new Uint8Array(n + 1); t.set(b.subarray(s, e)); t[n] = c === 0 ? 0 : 1; seenB[h] = t; seenS[h] = o; }
+    return o;
+  };
+  // up to 15 figures and 22 places the division is exact, so it is the same number; anything else is left to parseFloat
+  Q.F = function(x){
+    var b = Q.b, s = Q.A[x], e = Q.E ? Q.E[x] : Q.A[x + 1], i = s, c, neg = false, m = 0, nd = 0, dp = 0, dot = false, any = false;
+    while(i < e && (b[i] === 32 || b[i] === 9)) i++;
+    c = b[i];
+    if(i < e && c === 45){ neg = true; i++; } else if(i < e && c === 43) i++;
+    for(; i < e; i++){
+      c = b[i];
+      if(c >= 48 && c <= 57){
+        any = true;
+        if(nd < 15){ m = m * 10 + c - 48; if(m > 0) nd++; if(dot) dp++; }
+        else if(c !== 48 || !dot) return parseFloat(Q.dec.decode(b.subarray(s, e)));
+      }
+      else if(c === 46 && !dot) dot = true;
+      else if(c === 69 || c === 101) return parseFloat(Q.dec.decode(b.subarray(s, e)));
+      else break;
+    }
+    if(!any || dp > 22) return parseFloat(Q.dec.decode(b.subarray(s, e)));
+    if(dp) m = m / P10[dp];
+    return neg ? -m : m;
+  };
+  var P10 = [1]; for(var q = 1; q < 23; q++) P10[q] = P10[q - 1] * 10;
+}
 function _dwDxfCore(input, opt){
   opt = opt || {};
-  var MAXV = opt.maxVerts || 4000000;
-  var text = input;
-  if(typeof input !== "string"){
-    var bytes = new Uint8Array(input), head = "";
-    for(var hi = 0; hi < Math.min(22, bytes.length); hi++) head += String.fromCharCode(bytes[hi]);
-    if(head.indexOf("AutoCAD Binary DXF") === 0) return {ok:false, err:"binary"};
-    text = new TextDecoder("utf-8").decode(bytes);
-    var top = text.slice(0, 40000);
-    var vm = /\$ACADVER\s*\r?\n\s*1\s*\r?\n\s*(AC\d+)/.exec(top), cpm = /\$DWGCODEPAGE\s*\r?\n\s*3\s*\r?\n\s*ANSI_(\d+)/i.exec(top);
-    if(vm && vm[1] < "AC1021" && cpm){ try{ text = new TextDecoder("windows-" + cpm[1]).decode(bytes); }catch(e){} }
-    bytes = null;
-  }
-  var lines = text.split(/\r\n|\n|\r/);
-  text = null;
-  var N = lines.length >> 1, C = new Int32Array(N), V = new Array(N), k = 0, i;
-  for(i = 0; i + 1 < lines.length; i += 2){
-    var code = parseInt(lines[i], 10);
-    if(code !== code) return {ok:false, err:"notdxf"};
-    C[k] = code; V[k] = (code === 8 || code === 2 || code === 6) && lines[i + 1].indexOf("\\U+") >= 0 ? lines[i + 1].replace(/\\U\+([0-9A-Fa-f]{4})/g, function(m, h){ return String.fromCharCode(parseInt(h, 16)); }) : lines[i + 1]; k++;      // v347: Arabic names of layers and blocks come as \U+0643… in DXF older than 2007, and were listed that way
-    if(code === 0 && lines[i + 1].trim() === "EOF") break;       // v342: blank lines or a Ctrl-Z after the end do not make it unreadable
-  }
-  N = k; lines = null;
-  if(N < 4) return {ok:false, err:"notdxf"};
+  var MAXV = opt.maxVerts || 4000000, THIN = opt.thin || null;      // thin: light outlines of a very large file (77)
+  // v349: the file as pairs of a code and a value (_dwDxfPairs, or the reader of large files in 77)
+  var Q = input && input.pairs ? input : _dwDxfPairs(input), i;
+  if(Q.err) return {ok:false, err:Q.err};
+  var N = Q.n, C = Q.C, Sx = Q.S, Fx = Q.F;
 
   var hdr = {ins:0, ver:"", cp:""}, layerTab = {}, blocks = {}, entS = -1, entE = -1;
-  function vt(x){ return V[x].trim(); }
+  function vt(x){ return Sx(x).trim(); }
 
   // ── sections ──
   var p = 0;
@@ -931,7 +996,7 @@ function _dwDxfCore(input, opt){
     var name = "";
     for(var x = s; x < e; x++){
       if(C[x] === 9){ name = vt(x); continue; }
-      if(name === "$INSUNITS" && C[x] === 70) hdr.ins = parseInt(V[x], 10) || 0;
+      if(name === "$INSUNITS" && C[x] === 70) hdr.ins = parseInt(Sx(x), 10) || 0;
       else if(name === "$ACADVER" && C[x] === 1) hdr.ver = vt(x);
       else if(name === "$DWGCODEPAGE" && C[x] === 3) hdr.cp = vt(x);
     }
@@ -942,8 +1007,8 @@ function _dwDxfCore(input, opt){
       var nm = null, col = 7, fl = 0, y = x + 1;
       for(; y < e && C[y] !== 0; y++){
         if(C[y] === 2) nm = vt(y);
-        else if(C[y] === 62) col = parseInt(V[y], 10) || 7;
-        else if(C[y] === 70) fl = parseInt(V[y], 10) || 0;
+        else if(C[y] === 62) col = parseInt(Sx(y), 10) || 7;
+        else if(C[y] === 70) fl = parseInt(Sx(y), 10) || 0;
       }
       if(nm !== null) layerTab[nm] = {c:Math.abs(col) || 7, on:col >= 0 && !(fl & 1)};
       x = y - 1;
@@ -956,9 +1021,9 @@ function _dwDxfCore(input, opt){
         var nm = "", bx = 0, by = 0, fl = 0, y = x + 1;
         for(; y < e && C[y] !== 0; y++){
           if(C[y] === 2) nm = vt(y);
-          else if(C[y] === 10) bx = parseFloat(V[y]) || 0;
-          else if(C[y] === 20) by = parseFloat(V[y]) || 0;
-          else if(C[y] === 70) fl = parseInt(V[y], 10) || 0;
+          else if(C[y] === 10) bx = Fx(y) || 0;
+          else if(C[y] === 20) by = Fx(y) || 0;
+          else if(C[y] === 70) fl = parseInt(Sx(y), 10) || 0;
         }
         var z = y;
         while(z < e && !(C[z] === 0 && vt(z) === "ENDBLK")) z++;
@@ -992,9 +1057,9 @@ function _dwDxfCore(input, opt){
     }
     return out;
   }
-  function follows(a, b){ for(var x = a; x < b; x++) if(C[x] === 66) return parseInt(V[x], 10) === 1; return false; }
-  function gv(r, c){ for(var x = r.a; x < r.b; x++) if(C[x] === c) return V[x]; return null; }
-  function gn(r, c, d){ var v = gv(r, c); if(v === null) return d; var f = parseFloat(v); return f === f ? f : d; }
+  function follows(a, b){ for(var x = a; x < b; x++) if(C[x] === 66) return parseInt(Sx(x), 10) === 1; return false; }
+  function gv(r, c){ for(var x = r.a; x < r.b; x++) if(C[x] === c) return Sx(x); return null; }
+  function gn(r, c, d){ for(var x = r.a; x < r.b; x++) if(C[x] === c){ var f = Fx(x); return f === f ? f : d; } return d; }
   function gs(r, c, d){ var v = gv(r, c); return v === null ? d : v; }
 
   // ── geometry ──
@@ -1039,12 +1104,12 @@ function _dwDxfCore(input, opt){
     var deg = gn(r, 71, 3), knots = [], cps = [], w = [], fit = [], cx = 0, fx = 0;
     for(var x = r.a; x < r.b; x++){
       var c = C[x];
-      if(c === 40) knots.push(parseFloat(V[x]));
-      else if(c === 41) w.push(parseFloat(V[x]));
-      else if(c === 10) cx = parseFloat(V[x]);
-      else if(c === 20) cps.push(cx, parseFloat(V[x]));
-      else if(c === 11) fx = parseFloat(V[x]);
-      else if(c === 21) fit.push(fx, parseFloat(V[x]));
+      if(c === 40) knots.push(Fx(x));
+      else if(c === 41) w.push(Fx(x));
+      else if(c === 10) cx = Fx(x);
+      else if(c === 20) cps.push(cx, Fx(x));
+      else if(c === 11) fx = Fx(x);
+      else if(c === 21) fit.push(fx, Fx(x));
     }
     var ncp = cps.length / 2;
     if(ncp >= 2 && deg >= 1 && knots.length === ncp + deg + 1){
@@ -1076,28 +1141,62 @@ function _dwDxfCore(input, opt){
   }
 
   // ── output ──
+  // v349: of a large file only the chosen layers (KEEP) and the chosen part of the sheet (AREA) are made
+  var KEEP = opt.keep || null, AREA = opt.area || null;
+  function inArea(o){
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for(var i = 0; i < o.length; i += 2){ if(o[i] < x0) x0 = o[i]; if(o[i] > x1) x1 = o[i]; if(o[i + 1] < y0) y0 = o[i + 1]; if(o[i + 1] > y1) y1 = o[i + 1]; }
+    return x1 >= AREA[0] && x0 <= AREA[2] && y1 >= AREA[1] && y0 <= AREA[3];
+  }
+  var OTH = {HATCH:1, POINT:1, MULTILEADER:1, MLINE:1, WIPEOUT:1, REGION:1, IMAGE:1}, other = {};
   var L = [], Lmap = {}, P = [], T = [], nv = 0, cut = false, skipped = {}, nEnt = 0;
   function lay(name){
     if(Lmap[name] !== undefined) return Lmap[name];
     var t = layerTab[name] || {c:7, on:true};
     Lmap[name] = L.length; L.push({n:name, c:t.c, on:t.on, ents:0, verts:0});
+    if(KEEP) L[Lmap[name]].k = KEEP.has(name) ? 1 : 0;
     return Lmap[name];
   }
   function emit(li, pts, z, M){
-    if(!pts || pts.length < 4) return;
-    if(nv > MAXV){ cut = true; return; }
+    if(!pts || pts.length < 4 || (KEEP && !L[li].k)) return;
+    if(nv > MAXV && !(THIN && THIN.more(P, L, function(d){ nv += d; }) && nv <= MAXV)){ cut = true; return; }
     var o = new Array(pts.length);
     for(var x = 0; x < pts.length; x += 2){
       var px = pts[x], py = pts[x + 1];
       o[x] = M[0] * px + M[2] * py + M[4]; o[x + 1] = M[1] * px + M[3] * py + M[5];
     }
+    if(AREA && !inArea(o)) return;
+    if(AREA && opt.clip && !(o = within(o, z))){ cutL.forEach(function(q){ keepP(li, q, 0); }); return; }
+    keepP(li, o, z);
+  }
+  function keepP(li, o, z){
+    if(THIN){ o = THIN.one(o); if(!o) return; }
     P.push({l:li, z:z ? 1 : 0, p:o});
-    nv += pts.length / 2; L[li].verts += pts.length / 2;
+    nv += o.length / 2; L[li].verts += o.length / 2;
+  }
+  // a line that runs out of the chosen part (contours, axes, roads): what lies inside, in cutL, or the line itself where all of it does
+  var cutL = [];
+  function within(o, z){
+    var X0 = AREA[0], Y0 = AREA[1], X1 = AREA[2], Y1 = AREA[3], n = o.length, i, all = true, run = null;
+    for(i = 0; i < n && all; i += 2) all = o[i] >= X0 && o[i] <= X1 && o[i + 1] >= Y0 && o[i + 1] <= Y1;
+    if(all) return o;
+    cutL = [];
+    for(i = 0; i < n - (z ? 0 : 2); i += 2){
+      var j = (i + 2) % n, x = o[i], y = o[i + 1], dx = o[j] - x, dy = o[j + 1] - y, a = 0, b = 1, E = [-dx, x - X0, dx, X1 - x, -dy, y - Y0, dy, Y1 - y], ok = true;
+      for(var k = 0; k < 8 && ok; k += 2){ var p = E[k], q = E[k + 1]; if(p === 0) ok = q >= 0; else { var t = q / p; if(p < 0){ if(t > a) a = t; } else if(t < b) b = t; ok = a <= b; } }
+      if(!ok){ run = null; continue; }
+      if(!run || a > 0) cutL.push(run = [x + a * dx, y + a * dy]);
+      run.push(b < 1 ? x + b * dx : o[j], b < 1 ? y + b * dy : o[j + 1]);
+      if(b < 1) run = null;
+    }
+    cutL = cutL.filter(function(q){ return q.length >= 4 && (q.length > 4 || q[0] !== q[2] || q[1] !== q[3]); });
+    return null;
   }
   function emitText(li, s, x, y, h, rot, al, va, M){
     s = String(s || "").trim();
-    if(!s || !(h > 0)) return;
+    if(!s || !(h > 0) || (KEEP && !L[li].k)) return;
     var X = M[0] * x + M[2] * y + M[4], Y = M[1] * x + M[3] * y + M[5];
+    if(AREA && !(X >= AREA[0] && X <= AREA[2] && Y >= AREA[1] && Y <= AREA[3])) return;
     var sy = Math.hypot(M[2], M[3]), ang = Math.atan2(M[1], M[0]) * 180 / Math.PI, det = M[0] * M[3] - M[1] * M[2];
     // v347: lettering that would stand upside down is turned to be read, about its own box (as _dwCRead in 35)
     var R = ((((det < 0 ? -rot : rot) + ang) % 360) + 360) % 360, tb = det < 0;
@@ -1123,7 +1222,7 @@ function _dwDxfCore(input, opt){
   function mtextEnt(r, M, ln){
     for(var x1 = r.a; x1 < r.b; x1++) if(C[x1] === 101){ r = {t:r.t, a:r.a, b:x1}; break; }      // v347: see 35: the "Embedded Object" of AutoCAD 2018+ is not the text's direction
     var parts = [], last = "";
-    for(var x = r.a; x < r.b; x++){ if(C[x] === 3) parts.push(V[x]); else if(C[x] === 1) last = V[x]; }
+    for(var x = r.a; x < r.b; x++){ if(C[x] === 3) parts.push(Sx(x)); else if(C[x] === 1) last = Sx(x); }
     var s = cleanM(parts.join("") + last), h = gn(r, 40, 0);
     if(!s.trim() || !(h > 0)) return;
     var rot = gn(r, 50, 0), dx = gv(r, 11), dy = gv(r, 21);
@@ -1158,9 +1257,9 @@ function _dwDxfCore(input, opt){
     var vs = [], cur = null;
     for(var x = r.a; x < r.b; x++){
       var c = C[x];
-      if(c === 10){ cur = {x:parseFloat(V[x]) || 0, y:0, b:0}; vs.push(cur); }
-      else if(c === 20 && cur) cur.y = parseFloat(V[x]) || 0;
-      else if(c === 42 && cur) cur.b = parseFloat(V[x]) || 0;
+      if(c === 10){ cur = {x:Fx(x) || 0, y:0, b:0}; vs.push(cur); }
+      else if(c === 20 && cur) cur.y = Fx(x) || 0;
+      else if(c === 42 && cur) cur.b = Fx(x) || 0;
     }
     pline(vs, (gn(r, 70, 0) & 1) === 1, ocs(r, M), li);
   }
@@ -1259,7 +1358,7 @@ function _dwDxfCore(input, opt){
       }
       case "LEADER": {
         li = lay(ln); var lp = [], lx = 0;
-        for(var x = r.a; x < r.b; x++){ if(C[x] === 10) lx = parseFloat(V[x]) || 0; else if(C[x] === 20) lp.push(lx, parseFloat(V[x]) || 0); }
+        for(var x = r.a; x < r.b; x++){ if(C[x] === 10) lx = Fx(x) || 0; else if(C[x] === 20) lp.push(lx, Fx(x) || 0); }
         emit(li, lp, 0, M);
         break;
       }
@@ -1275,39 +1374,52 @@ function _dwDxfCore(input, opt){
         break;
       }
       case "ATTDEF": case "SEQEND": case "VERTEX": case "ENDBLK": nEnt--; return;
-      default: skipped[t] = (skipped[t] || 0) + 1; nEnt--; return;
+      default:
+        // v349: a layer of hatches or points alone was not in the list, so it was dropped from the editable plan too
+        if(OTH[t]){ var ot = other[ln] = other[ln] || {n:ln, c:(layerTab[ln] || {c:7}).c, on:(layerTab[ln] || {on:true}).on, k:0, h:0}; ot.k++; if(t === "HATCH") ot.h++; }
+        skipped[t] = (skipped[t] || 0) + 1; nEnt--; return;
     }
     if(li !== undefined) L[li].ents++;
   }
 
-  var I = [1, 0, 0, 1, 0, 0], tops = recs(entS, entE);
-  for(i = 0; i < tops.length; i++){
-    var r0 = tops[i];
-    if(gn(r0, 67, 0) === 1) { skipped["paper space"] = (skipped["paper space"] || 0) + 1; continue; }
-    ent(r0, I, null, []);
-    if(cut) break;
-  }
-
-  // ── extents: all of it, and the part that matters ──
-  // A stray object far from the building (a common CAD accident) must not
-  // shrink the plan to a dot, so the view is fitted to where the drawing is.
-  var ext = {minX:Infinity, minY:Infinity, maxX:-Infinity, maxY:-Infinity}, xs = [], ys = [], step = Math.max(1, Math.floor(nv / 150000)), cnt = 0;
-  for(i = 0; i < P.length; i++){
-    var pp = P[i].p;
-    for(var j = 0; j < pp.length; j += 2){
-      var X = pp[j], Y = pp[j + 1];
-      if(X < ext.minX) ext.minX = X; if(X > ext.maxX) ext.maxX = X;
-      if(Y < ext.minY) ext.minY = Y; if(Y > ext.maxY) ext.maxY = Y;
-      if((cnt++ % step) === 0){ xs.push(X); ys.push(Y); }
+  var I = [1, 0, 0, 1, 0, 0];
+  // the objects of the sheet, all at once or (v349, a large file) some at a time
+  function take(s, e){
+    C = Q.C;
+    var tops = recs(s, e);
+    for(var i = 0; i < tops.length; i++){
+      var r0 = tops[i];
+      if(gn(r0, 67, 0) === 1) { skipped["paper space"] = (skipped["paper space"] || 0) + 1; continue; }
+      ent(r0, I, null, []);
+      if(cut) break;
     }
   }
-  for(i = 0; i < T.length; i++){
-    if(T[i].x < ext.minX) ext.minX = T[i].x; if(T[i].x > ext.maxX) ext.maxX = T[i].x;
-    if(T[i].y < ext.minY) ext.minY = T[i].y; if(T[i].y > ext.maxY) ext.maxY = T[i].y;
+  take(entS, entE);
+  if(opt.open) return {ok:true, take:take, end:end, P:P, T:T, L:L, points:function(d){ nv += d || 0; return nv; }, cut:function(){ return cut; }};
+  return end();
+
+  function end(){
+    // ── extents: all of it, and the part that matters ──
+    // A stray object far from the building (a common CAD accident) must not
+    // shrink the plan to a dot, so the view is fitted to where the drawing is.
+    var ext = {minX:Infinity, minY:Infinity, maxX:-Infinity, maxY:-Infinity}, xs = [], ys = [], step = Math.max(1, Math.floor(nv / 150000)), cnt = 0;
+    for(i = 0; i < P.length; i++){
+      var pp = P[i].p;
+      for(var j = 0; j < pp.length; j += 2){
+        var X = pp[j], Y = pp[j + 1];
+        if(X < ext.minX) ext.minX = X; if(X > ext.maxX) ext.maxX = X;
+        if(Y < ext.minY) ext.minY = Y; if(Y > ext.maxY) ext.maxY = Y;
+        if((cnt++ % step) === 0){ xs.push(X); ys.push(Y); }
+      }
+    }
+    for(i = 0; i < T.length; i++){
+      if(T[i].x < ext.minX) ext.minX = T[i].x; if(T[i].x > ext.maxX) ext.maxX = T[i].x;
+      if(T[i].y < ext.minY) ext.minY = T[i].y; if(T[i].y > ext.maxY) ext.maxY = T[i].y;
+    }
+    if(!(ext.maxX > ext.minX) && !(opt.open && ext.maxY > ext.minY)) return {ok:false, err:"empty"};
+    return {ok:true, hdr:hdr, layers:L, P:P, T:T, ext:ext, nv:nv, cut:cut, skipped:skipped, nEnt:nEnt,
+            sample:{xs:xs, ys:ys}, other:Object.keys(other).map(function(n){ return other[n]; })};
   }
-  if(!(ext.maxX > ext.minX)) return {ok:false, err:"empty"};
-  return {ok:true, hdr:hdr, layers:L, P:P, T:T, ext:ext, nv:nv, cut:cut, skipped:skipped, nEnt:nEnt,
-          sample:{xs:xs, ys:ys}};
 }
 
 // Run the reader off the main thread when possible.
@@ -1316,7 +1428,7 @@ function dwParseDXF(buf, opt){
     let w = null, url = null;
     const copy = buf.slice(0);
     try{
-      const src = "var core=" + _dwDxfCore.toString() +
+      const src = _dwDxfPairs.toString() + ";" + _dwDxfVals.toString() + ";var core=" + _dwDxfCore.toString() +
         ";self.onmessage=function(e){try{self.postMessage(core(e.data.buf,e.data.opt));}catch(err){self.postMessage({ok:false,err:String(err&&err.message||err)});}};";
       url = URL.createObjectURL(new Blob([src], {type:"text/javascript"}));
       w = new Worker(url);
@@ -1486,9 +1598,14 @@ const _dwChk = id => { const e = document.getElementById(id); return !!(e && e.c
 // ════════════════════════════════════════════════════════════════════════════
 //  IMPORT
 // ════════════════════════════════════════════════════════════════════════════
+const DW_PLAN_ACCEPT = ".dxf,.dwg,.zip,.pdf,application/zip,application/x-zip-compressed,image/*";      // v349: ZIP
 function dwImportFile(did, file){
   if(!file) return;
   const ext = String(file.name || "").split(".").pop().toLowerCase();
+  // v349: a drawing inside a ZIP; and the reader of DWG and ZIP may still be on its way when a new drawing is made with one
+  if((ext === "zip" || ext === "dwg") && typeof dwImportZip !== "function") return needPart("drawings").then(ok => ok ? dwImportFile(did, file) : null);
+  if(ext === "zip") return dwImportZip(did, file);
+  if(ext === "rar" || ext === "7z") return toast("⚠ A ." + ext + " cannot be opened here. Pack the drawing as a ZIP, or choose the DXF or DWG itself", 6000);
   if(ext === "dwg" && typeof dwImportDwg === "function") return dwImportDwg(did, file);   // v303: read with LibreDWG
   if(ext === "dwg"){
     dwSheet(`${dwSheetHead("DWG cannot be read directly")}<div class="dw-body"><p class="dw-p">DWG is AutoCAD's closed format.
@@ -1501,12 +1618,16 @@ function dwImportFile(did, file){
   if(ext === "dxf") return dwImportDxf(did, file);
   if(ext === "pdf") return dwImportPdf(did, file);
   if(/^(png|jpe?g|webp|gif|bmp)$/.test(ext) || /^image\//.test(file.type || "")) return dwImportImage(did, file);
-  toast("Choose a DXF, PDF or picture (JPG / PNG)");
+  toast("Choose a DWG, DXF, ZIP, PDF or picture (JPG / PNG)");
 }
 
 // ── DXF ──
 async function dwImportDxf(did, file){
-  if(file.size > 90 * 1024 * 1024) return toast("⚠ This DXF is over 90 MB — in AutoCAD purge unused items or export only the floor you need");
+  // v349: a large file is not taken whole into the phone's memory: it is read in pieces (77)
+  if(file.size > 24 * 1024 * 1024){
+    if(typeof dwBigOpen !== "function" && !await needPart("drawings")) return;
+    if(typeof dwBigOpen === "function") return dwBigOpen(did, {file:file.blob || file}, {name:file.name, fromDwg:file.fromDwg, warn:file.warn});
+  }
   dwBusy("Importing " + file.name, "Reading the drawing…");
   let res;
   try{ res = await dwParseDXF(await file.arrayBuffer(), {}); }
@@ -1531,8 +1652,11 @@ async function dwImportDxf(did, file){
 function dwImpDxfPanel(){
   const I = window._dwImp; if(!I || !I.res) return;
   const res = I.res, skipT = Object.keys(res.skipped || {});
-  const lays = res.layers.map((l, i) => ({...l, i})).filter(l => l.verts > 0 || res.T.some(t => t.l === l.i))
+  const hasT = new Set(res.T.map(t => t.l)), more = new Map((res.other || []).map(o => [o.n, o]));
+  const lays = res.layers.map((l, i) => ({...l, i})).filter(l => l.verts > 0 || hasT.has(l.i))
     .sort((a, b) => b.verts - a.verts);
+  // v349: layers of hatches or points alone: kept with the editable objects (they are not part of the outlines)
+  if(typeof dwCadImportGo === "function") more.forEach((o, n) => { if(!lays.some(l => l.n === n)) lays.push({n, c:o.c, on:o.on, i:-1, verts:0, oth:o}); });
   const defOn = l => l.on && !/^(defpoints|viewport|vports?)$/i.test(l.n);
   const tCount = {}; res.T.forEach(t => { tCount[t.l] = (tCount[t.l] || 0) + 1; });
   const e = I.ext || res.ext, w = e.maxX - e.minX, h = e.maxY - e.minY;
@@ -1546,7 +1670,7 @@ function dwImpDxfPanel(){
     </div>
     ${I.file && I.file.warn ? `<div class="dw-note">The DWG reader noted small problems in this file (code ${I.file.warn}); check the drawing after importing it.</div>` : ""}
     ${res.cut ? `<div class="dw-warn">⚠ Very large drawing — only the first ${res.nv.toLocaleString("en-GB")} points were read. Untick layers you do not need, or export just this floor from AutoCAD.</div>` : ""}
-    ${skipT.length ? `<div class="dw-note">Left out: ${skipT.map(k => `${escapeHtml(k)} ×${res.skipped[k]}`).join(" · ")}</div>` : ""}
+    ${skipT.length ? `<div class="dw-note">Not in the outlines: ${skipT.map(k => `${escapeHtml(k)} ×${res.skipped[k]}`).join(" · ")}</div>` : ""}
     <label class="dw-lbl">Drawing units</label>
     <select id="dwImpUnit" onchange="window._dwImp.unit=this.value;dwImpDxfSize()">
       ${Object.keys(DW_UNITS).map(u => `<option value="${u}" ${u === I.unit ? "selected" : ""}>${DW_UNITS[u].lb}</option>`).join("")}
@@ -1560,7 +1684,7 @@ function dwImpDxfPanel(){
     <div class="dw-layers" id="dwImpLayers">
       ${lays.map(l => `<label class="dw-lay"><input type="checkbox" data-n="${escapeHtml(l.n)}" ${defOn(l) ? "checked" : ""} onchange="dwImpExt()">
         <span class="dw-dot" style="background:${dwAci(l.c)}"></span><span class="dw-ln">${escapeHtml(l.n)}</span>
-        <span class="dw-lc">${l.verts ? l.verts.toLocaleString("en-GB") + " pts" : ""}${tCount[l.i] ? ` · ${tCount[l.i]} txt` : ""}${l.on ? "" : " · off"}</span></label>`).join("")}
+        <span class="dw-lc">${l.verts ? l.verts.toLocaleString("en-GB") + " pts" : ""}${tCount[l.i] ? ` · ${tCount[l.i]} txt` : ""}${l.oth ? (l.oth.h ? `${l.oth.h} hatch${l.oth.h === 1 ? "" : "es"}` : `${l.oth.k} other object${l.oth.k === 1 ? "" : "s"}`) : ""}${l.on ? "" : " · off"}</span></label>`).join("")}
     </div>
     <label class="dw-chk"><input type="checkbox" id="dwImpTxt" checked> Keep texts (room names, labels)</label>
     ${typeof dwCadImportGo === "function" ? `<label class="dw-chk"><input type="checkbox" id="dwImpCad" checked> Editable in CAD (each line, text and block stays an object)</label>` : ""}
@@ -1829,7 +1953,7 @@ window.dwCardMenu = async function(id){
   const edit = dwCanEdit();
   const v = await uiChoose(dwTitleOf(d), [
     {v:"open", label:"Open", primary:true},
-    {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, PDF or picture" : "📐 Add a plan — DWG, DXF, PDF or picture", disabled:!edit, note:edit ? "" : "Needs edit rights"},
+    {v:"plan", label:d.bg && d.bg.fid ? "📐 Replace the plan — DWG, DXF, ZIP, PDF or picture" : "📐 Add a plan — DWG, DXF, ZIP, PDF or picture", disabled:!edit, note:edit ? "" : "Needs edit rights"},
     {v:"dup", label:"Duplicate", disabled:!edit, note:edit ? "" : "Needs edit rights"},
     typeof dwBldPut === "function" && !(d.bld && d.bld.id) ? {v:"bld", label:"\u{1F3E2} Put in a building of several floors\u2026", disabled:!edit, note:edit ? "" : "Needs edit rights"} : null,
     {v:"del", label:"Delete", danger:true, disabled:!edit, note:edit ? "" : "Needs edit rights"}], {title:d.sheetNo || "Drawing"});
@@ -1843,7 +1967,7 @@ window.dwCardMenu = async function(id){
 // opened straight from the tap, as phones require.
 window.dwPickPlan = function(then){
   const inp = document.createElement("input");
-  inp.type = "file"; inp.accept = ".dxf,.pdf,.dwg,image/*";
+  inp.type = "file"; inp.accept = DW_PLAN_ACCEPT;
   inp.onchange = () => { const f = inp.files && inp.files[0]; if(f) then(f); };
   inp.click();
 };
@@ -1913,8 +2037,8 @@ window.dwNewOpen = function(){
     <label class="dw-lbl">Sheet size</label>
     <select id="dwNPaper">${Object.keys(DW_PAPER).map(p => `<option ${p === "A1" ? "selected" : ""}>${p}</option>`).join("")}</select>
     <div id="dwNBgW"><label class="dw-lbl">Background</label>
-    <label class="dw-file"><input type="file" id="dwNFile" accept=".dxf,.pdf,.dwg,image/*" onchange="dwNewFile(this)">
-      <span id="dwNFileLb">Choose a DXF, PDF or picture…</span></label>
+    <label class="dw-file"><input type="file" id="dwNFile" accept="${DW_PLAN_ACCEPT}" onchange="dwNewFile(this)">
+      <span id="dwNFileLb">Choose a DWG, DXF, ZIP, PDF or picture…</span></label>
     <div class="dw-note">DXF keeps AutoCAD's layers, units and coordinates — what you export back to DXF lands exactly on your drawing. Leave empty for a blank sheet in metres.</div></div>
   </div>
   <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button>
@@ -1935,7 +2059,7 @@ window.dwNewFile = function(input){
   const f = input && input.files && input.files[0];
   window._dwNewFile = f || null;
   const lb = document.getElementById("dwNFileLb");
-  if(lb) lb.textContent = f ? `${f.name} · ${(f.size / 1048576).toFixed(1)} MB` : "Choose a DXF, PDF or picture…";
+  if(lb) lb.textContent = f ? `${f.name} · ${(f.size / 1048576).toFixed(1)} MB` : "Choose a DWG, DXF, ZIP, PDF or picture…";
 };
 function _dwProjAreas(name){ const p = (state.projects || []).find(x => x.name === name); return (p && Array.isArray(p.areas)) ? p.areas : []; }
 window.dwNewAreas = function(){
@@ -2098,7 +2222,7 @@ function dwDeviceBlockHTML(devId){
 }
 
 Object.assign(window, {DW_SYS, DW_SYS_ORDER, DW_KINDS, DW_CABLES, DW_IEC2025, DW_DORI, DW_COV_STD, DW_PAPER, DW_UNITS, DW_MARK, DW_STATUS,
-  dwCanEdit, dwCanView, subscribeDrawings, renderDrawings, dwFilePut, dwFileGet, dwFileDel, dwBgLoad, dwParseDXF, _dwDxfCore,
+  dwCanEdit, dwCanView, subscribeDrawings, renderDrawings, dwFilePut, dwFileGet, dwFileDel, dwBgLoad, dwParseDXF, _dwDxfPairs, _dwDxfVals, _dwDxfCore,
   dwBgEncode, dwBgDecode, dwCoverage, dwCovDist, dwItemPrims, dwCablePrims, dwZonePrims, dwNotePrims, dwCovPrims, dwCableLen,
   dwProgress, dwSetMark, dwAddMarkPhoto, dwDelMarkPhoto, dwSetMarkPhotoCap, dwAfterPurge, dwPlacementsOfDevice, dwDeviceChip, dwDeviceBlockHTML,
   dwImportFile, dwApplyBg, dwSheet, dwSheetClose, dwNextTag, dwAci, dwGzip, dwGunzip});

@@ -115,6 +115,25 @@ function dw3ColH(d, m, c, top){
   if(h < 2.2){ const r = dwRoomOfPt(d, x, y), q = r && dwRoomInfo(d).get(r.id); h = q && q.poly ? _dwhWallsOf(d, q.poly, m.u, true).h : 0; }
   return h >= 2.2 ? h : top;
 }
+// Two pieces of the walls that stand end to end: the sides they press together (edge → the heights that stand on it).
+function _dw3EdgeKey(ax, ay, bx, by){ const a = Math.round(ax * 5000) + "," + Math.round(ay * 5000), b = Math.round(bx * 5000) + "," + Math.round(by * 5000); return a < b ? a + "|" + b : b + "|" + a; }
+function _dw3Join(T, geo, jn, z0, z1){
+  const g = geo.groups && geo.groups[1], P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv; if(!g || geo.index || !U || g.count % 6) return;
+  const p = [], n = [], t = []; let cut = false;
+  for(let i = g.start; i < g.start + g.count; i += 6){
+    const L = (jn.get(_dw3EdgeKey(P.getX(i), P.getY(i), P.getX(i + 1), P.getY(i + 1))) || []).slice(), me = L.findIndex(q => q[0] === z0 && q[1] === z1); if(me >= 0) L.splice(me, 1);
+    let V = [[z0, z1]]; L.forEach(q => { V = V.flatMap(v => q[1] <= v[0] + 1e-6 || q[0] >= v[1] - 1e-6 ? [v] : [[v[0], q[0]], [q[1], v[1]]].filter(w => w[1] - w[0] > 1e-6)); });
+    if(V.length === 1 && V[0][0] === z0 && V[0][1] === z1) V = [null]; else cut = true;
+    V.forEach(v => { for(let k = 0; k < 6; k++){
+      const q = i + k; let z = P.getZ(q), a = U.getX(q), b = U.getY(q);
+      if(v){ const hi = z > (z1 - z0) / 2, w = (hi ? v[1] : v[0]) - z0; b += w - z; z = w; }
+      p.push(P.getX(q), P.getY(q), z); n.push(N.getX(q), N.getY(q), N.getZ(q)); t.push(a, b); } });
+  }
+  if(!cut) return;
+  const head = (A, w) => Array.from(A.array.slice(0, g.start * w));
+  geo.setAttribute("position", new T.Float32BufferAttribute(head(P, 3).concat(p), 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(head(N, 3).concat(n), 3)); geo.setAttribute("uv", new T.Float32BufferAttribute(head(U, 2).concat(t), 2));
+  g.count = p.length / 3; if(!g.count) geo.groups.splice(1, 1);
+}
 function _dw3Build(){
   if(_dw3 && _dw3.bl) return dwBld3Build(_dw3);
   const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, m = dwArchModel(d);
@@ -143,7 +162,8 @@ function _dw3Build(){
     // v328: texture co-ordinates in metres, so each wall finish shows at its real size
     const eo = {depth:z1 - z0, bevelEnabled:false};
     if(typeof dw3hWallUV === "function") eo.UVGenerator = dw3hWallUV(z0);
-    const mesh = new T.Mesh(new T.ExtrudeGeometry(shape(p), eo), mats);
+    const geo = new T.ExtrudeGeometry(shape(p), eo); if(opt && opt.join) _dw3Join(T, geo, opt.join, z0, z1);
+    const mesh = new T.Mesh(geo, mats);
     mesh.position.z = z0; mesh.castShadow = !(opt && opt.noShadow); mesh.receiveShadow = true;
     root.add(mesh); return mesh;
   };
@@ -181,9 +201,15 @@ function _dw3Build(){
     g.position.set(X(P[0]), Y(P[1]), (z0 + z1) / 2); g.rotation.z = Math.atan2(r.dir[1], r.dir[0]); root.add(g);
   };
   const hOf = r => Math.min(cut, Number(r.w.h) > 0 ? Number(r.w.h) : 3);
+  // v349: beside every door, window and joint a hairline showed on the wall: the ends of its pieces, which stand
+  // against each other inside it. What lies between two pieces is no longer drawn (a file for other programs keeps whole solids; pictures and a building's floors ask for it with opt.join).
+  const zOf = oi => { const o = oi.o, H = hOf(oi.r), win = o.k === "win", ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0; return win ? [[0, Math.min(sill, H)], [Math.min(sill + ht, H), H]] : [[Math.min(ht, H), H]]; };
+  const jn = S.headless && !S.opt.join ? null : new Map(), into = (p, z0, z1) => { if(!(z1 - z0 > 0.002) || !p || p.length < 6) return; for(let i = 0, n = p.length; i < n; i += 2){ const k = _dw3EdgeKey(X(p[i]), Y(p[i + 1]), X(p[(i + 2) % n]), Y(p[(i + 3) % n])); if(!jn.has(k)) jn.set(k, []); jn.get(k).push([z0, z1]); } };
+  if(jn){ m.pieces.forEach(p => { if(p.r.ty !== "glass") into(p.poly, 0, hOf(p.r)); }); m.O.forEach(oi => { if(oi.r.ty !== "glass") zOf(oi).forEach(z => oi.slice.forEach(p => into(p, z[0], z[1]))); }); }
+  const wj = jn ? {join:jn} : undefined;
   m.pieces.forEach(p => {
     if(p.r.ty === "glass") ext(p.poly, 0, hOf(p.r), glass, {noShadow:true});
-    else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r)]);
+    else ext(p.poly, 0, hOf(p.r), [top, sideOf(p.r)], wj);
   });
   // v328: a glass wall stands in aluminium frames — mullions at most 1.2 m apart,
   // a head rail and a sill rail (none across its doors)
@@ -211,8 +237,8 @@ function _dw3Build(){
     const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r)];
     const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0;
     oi.slice.forEach(p => {
-      if(win){ ext(p, 0, Math.min(sill, H), mats); ext(p, Math.min(sill + ht, H), H, mats); if(sill < H && !rl) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
-      else ext(p, Math.min(ht, H), H, mats);
+      if(win){ ext(p, 0, Math.min(sill, H), mats, r.ty === "glass" ? undefined : wj); ext(p, Math.min(sill + ht, H), H, mats, r.ty === "glass" ? undefined : wj); if(sill < H && !rl) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
+      else ext(p, Math.min(ht, H), H, mats, r.ty === "glass" ? undefined : wj);
     });
     if(rl && dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H, ht, sill, win)) return;
     if(win){

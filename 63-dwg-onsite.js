@@ -90,7 +90,7 @@ async function _onsModel(d, it){
   const items = [q].concat(kids.map(k => Object.assign(dwClone(k), {x:0, y:0})));
   items.forEach(x => { if(x.p) delete x.p.onRoof; });
   const d2 = _dwDefaults({id:"ons", title:"", upm:1, items, wcol:d.wcol, org:[0, 0]});
-  const S = await _dw3xBuild(d2, {dev:true, cov:false, lbl:false, cut:false, cab:false}); if(!S) return null;
+  const S = await _dw3xBuild(d2, {dev:true, cov:false, lbl:false, cut:false, cab:false, join:1}); if(!S) return null;
   const T = THREE, off = [-S.cx, -S.cy];
   S.root.children.forEach(o => { if(o.geometry && o.geometry.type === "PlaneGeometry") o.visible = false; o.traverse(x => { if(x.isMesh){ x.castShadow = true; x.receiveShadow = true; } }); });
   const G = new T.Group(); G.add(S.root); S.root.position.set(-off[0], -off[1], 0); S.scene.add(G); S.scene.background = null; S.scene.fog = null;

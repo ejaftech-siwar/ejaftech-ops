@@ -359,7 +359,7 @@ const _dw3xDet = (d, kind) => typeof dwRlDetOf !== "function" ? null : kind === 
 // kind: "png" | "glb" | "obj" | "dxf". Returns {data, name, mime} or null.
 async function dw3xMake(d, kind, X){
   const o = X || {};
-  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false, det:kind === "png" ? null : _dw3xDet(d, kind), max:kind === "png" ? null : DW3X_FMAX});
+  const S = await _dw3xBuild(d, {join:kind === "png", dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false, det:kind === "png" ? null : _dw3xDet(d, kind), max:kind === "png" ? null : DW3X_FMAX});
   if(!S) return null;
   const base = dwFileBase(d) + " 3D";
   try{
@@ -388,7 +388,7 @@ async function dw3xImages(d, X){
   // v326: the elevations show the roof; the iso and top views look inside
   const elev = Array.isArray(X.views) && X.views.length && X.views.every(v => v !== "iso" && v !== "top");
   // v347: and no room names there: they showed through the outside walls, one over the other
-  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:!elev, cut:false, roof:!!elev, cpRoof:1});
+  const S = await _dw3xBuild(d, {join:1, dev:X.dev !== false, cov:false, lbl:!elev, cut:false, roof:!!elev, cpRoof:1});
   if(!S) return [];
   try{
     const out = [];

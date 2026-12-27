@@ -721,7 +721,8 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML, ident){
     .emp-block.lv{border-left-color:#C62828}.emp-block.lv .emp-sub{background:linear-gradient(135deg,#C62828,#8B1818)}
 
     /* FOOTER */
-    .rf{margin-top:24px;padding:12px 26px;background:#f0f4ff;border-top:3px solid #03308B;
+    /* v349: the closing strip never goes to a new page by itself (a page with nothing else on it ended the Daily Log) */
+    .rf{break-before:avoid;page-break-before:avoid;break-inside:avoid;margin-top:24px;padding:12px 26px;background:#f0f4ff;border-top:3px solid #03308B;
         display:flex;justify-content:space-between;align-items:center;
         -webkit-print-color-adjust:exact;print-color-adjust:exact}
     .rfl{font-size:8pt;color:#888;line-height:1.6}
@@ -1058,6 +1059,25 @@ function oneReportWrap(names){
   });
 }
 window.oneReportWrap = oneReportWrap;
+// v349: the closing strip of a report could go to a new page by itself, so that the last page of a Daily Log held
+// nothing else. The browser does not take rows of a table along with what follows it, so the page does: the strip
+// stands with the last rows (or the last photos, the last lines) in one block that is not broken.
+const RPT_TAIL = `(function(){try{
+var f=document.querySelector(".rf"),b=document.querySelector(".rb");if(!f||!b||b.contains(f))return;
+var last=function(x){var c=x.lastElementChild;while(c&&(/^(SCRIPT|STYLE|BR)$/.test(c.tagName)||c.classList.contains("no-print")||!c.offsetHeight))c=c.previousElementSibling;return c;};
+var c=last(b);if(c&&c.tagName==="DIV"&&/(^| )phg/.test(c.className))c=last(c);if(!c||b.offsetHeight<300)return;
+var set=function(){f.style.margin="24px -26px -18px";};
+if(c.tagName==="TABLE"&&c.rows.length>3&&!c.querySelector("table")){
+var tf=c.tFoot,g=tf||document.createElement("tbody"),R=[].slice.call(c.rows).filter(function(r){return r.parentNode.tagName!=="THEAD"&&r.parentNode!==tf}).slice(tf?-1:-2),n=0,i;
+var k=c.rows[c.rows.length-1].cells;for(i=0;i<k.length;i++)n+=k[i].colSpan;
+var P=["background-color","color","font-size","font-weight","padding","border-top","border-bottom","border-left","border-right","text-align","vertical-align"];
+R.forEach(function(r){[r].concat([].slice.call(r.cells)).forEach(function(q){var s=getComputedStyle(q),v=P.map(function(p){return s.getPropertyValue(p)});q._v=v;});});
+R.slice().reverse().forEach(function(r){g.insertBefore(r,g.firstChild);[r].concat([].slice.call(r.cells)).forEach(function(q){P.forEach(function(p,j){q.style.setProperty(p,q._v[j])});});});
+if(!tf)c.appendChild(g);g.style.breakInside="avoid";
+var t=document.createElement("tr"),d=document.createElement("td");d.colSpan=n;t.style.background="none";d.style.cssText="padding:0;border:0;background:none";t.appendChild(d);g.appendChild(t);d.appendChild(f);f.style.margin="24px 0 0";
+}else if(c.offsetHeight<430){var w=document.createElement("div");w.style.breakInside="avoid";c.parentNode.insertBefore(w,c);w.appendChild(c);w.appendChild(f);set();}
+}catch(e){}})()`;
+function rptTail(html){ const i = html.lastIndexOf("</body>"); return i < 0 ? html : html.slice(0, i) + "<script>" + RPT_TAIL + "<\/script>" + html.slice(i); }
 async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
   const fmt = _rptFormatFor(reportType);
   if(fmt === "excel" && !await needLib("XLSX","Excel export")) throw _rptTold();   // v347: asked before a number is taken
@@ -1115,7 +1135,7 @@ async function openReportPDF(reportType, periodLabel, bodyHTML, meta){
   const html=buildReportHTML(escapeHtml(refNo),reportType,escapeHtml(periodLabel||""),bodyHTML,ident);
   if(fmt==="word"){ if(!downloadReportWord(refNo,reportType,html,periodLabel,ident)) throw _rptTold(); return; }
   if(fmt==="excel"){ if(!await downloadReportExcel(refNo,reportType,bodyHTML,periodLabel)) throw _rptTold(); return; }
-  docShow(dv, html);                                          // v344: printing is asked for once, there
+  docShow(dv, rptTail(html));                                 // v344: printing is asked for once, there
   }catch(e){ if(dv && dv === _dv) docClose(); throw e; }
 }
 

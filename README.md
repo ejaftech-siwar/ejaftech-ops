@@ -93,6 +93,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v348.cjs` checks the roads, the sizes changed by dragging and the tables of the new models.
   `tests/checks-v348-captions.cjs` checks the comment under every photo: writing it, keeping it, printing it.
   `tests/checks-v348-daily-photos.cjs` checks the Daily Log's photos in its PDF.
+  `tests/checks-v349.cjs` checks the large files, the ZIP and the walls of AutoCAD plans on invented drawings.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -101,6 +102,14 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `75-dwg-road.js` (since v348) — roads (layer `C-ROAD`), "surroundings in one step", and what stands round a building
   in the views and elevations. `76-dwg-resize.js` — length and width by dragging: `dwRzAxes` says which sizes of
   a kind are free. 72 to 76 load before 68, so a change to 69 to 71 is made in those files, not by wrapping.
+- `77-dwg-bigfile.js` (since v349) — DXF files over 24 MB and everything inside a ZIP. A worker reads the file in pieces of
+  4 MB, twice: the first look counts layers, blocks and extents and leaves a sample of lines for the map; the second brings in
+  what was chosen, with the readers of 27 and 35 themselves (`_dwDxfCore`, `_dwCadCore`, called with `open:1`). So a change to
+  those two holds for large files too; `_dwBigSrc` lists the functions the worker takes along, add to it what they newly call.
+  Limits are the constants `DW_BIG_…` at its top.
+- `78-dwg-wallscan.js` (since v349) — the walls of a DXF or DWG background as walls of the drawing. `_dwWlFeed` takes the lines of the
+  chosen layers, `_dwWlRead` answers walls, openings, columns and gaps in metres (no screen, so it can be tested alone),
+  `_dwWlMake` turns them into the drawing's own, and mode `wlrev` with `_dwE.wl` is the look over them before Keep.
 - `firestore-rules-v73.rules` — optional (since v347): v72 with one rule changed, so that the list of the clients' live
   pages is for admins only (each page still opens by its own link). Publish it once the phones run v347; v72 is the rollback.
 

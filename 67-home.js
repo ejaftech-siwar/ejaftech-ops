@@ -106,6 +106,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:349, L:[
+    {ic:"\u{1F4C2}", t:"Large AutoCAD files open", d:"A DXF of any size, also inside a ZIP. You see its drawings and layers first, then bring in one floor or the layers you need.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then the plan button"},
+    {ic:"\u{1F9F1}", t:"AutoCAD walls become 3D walls", d:"Girêk reads the walls, doors and windows of a DXF or DWG. You check them over the plan before they are kept.", tab:"Drawings", can:() => dwCanEdit(), at:"Import a DXF, then Show me. For a plan already there: Build, More"},
+    {ic:"\u{1F3E2}", t:"A new roof keeps its shaft walls", d:"A roof added from a floor lost the walls of some shafts. If yours says \u201Ctwo rooms in one space\u201D, draw the missing wall, or delete that floor and add it again. Its devices are deleted with it.", tab:"Drawings", can:() => dwCanEdit(), at:"Open the building, then its floors"}]},
   {v:348, L:[
     {ic:"\u{1F6CB}\uFE0F", t:"3D that looks like the real thing", d:"Furniture, sanitary ware, stairs, lifts, doors, cameras, panels, trees and cars are real models now, with materials, reflections and shadows, for one floor and for a whole building.", tab:"Drawings", at:"Open a drawing, then 3D"},
     {ic:"\u{1F6E3}\uFE0F", t:"Roads round a building", d:"Lanes, kerbs, sidewalks, bends, junctions, crossings and entrances. Or the road, car park, garden and fence in one step.", tab:"Drawings", can:() => dwCanEdit(), at:"Open the ground floor, Add, then Roads"},
