@@ -479,6 +479,98 @@ function dailyByDept(rows){
 // unit, so a subtotal of three hours of leave read "3h days", half a day "½ day days".
 function daysWord(n){ const t = fmtDays(n); return /^[\d.]+\u00bd?$/.test(t) ? t + (t === "1" ? " day" : " days") : t; }
 Object.assign(window, {rptPeriodLabel, hrDeptCols, dailyByDept, daysWord});
+
+// ═══ A COMMENT UNDER EVERY PHOTO (v348) ═══════════════════════
+// The multi-system report and the QHSE records had one short line for a caption;
+// every other report printed "Photo 1", "Photo 2" and nothing else. All of them
+// now share what stands here:
+//   photoCardsHTML   the photos of a form, each with a box for its comment
+//   rptPhotosHTML    the photos of a document, two or three to a row, the number
+//                    and the comment under each, never apart from its picture
+// The comment is `caption` on the photo itself, so it goes wherever the photo goes
+// (a saved report, the Recycle Bin, a backup, another phone) and leaves with it.
+// QHSE records keep the name they always had, `cap`.
+const PH_CAP_MAX = 1500;
+// Arabic, Kurdish or Hebrew: does the first letter of this text run from the right?
+const _RTL_FIRST = /^[^A-Za-z\u00C0-\u024F\u05D0-\u065F\u066E-\u06EF\u06FA-\u08FF\uFB1D-\uFEFC]*[\u05D0-\u065F\u066E-\u06EF\u06FA-\u08FF\uFB1D-\uFEFC]/;
+function textIsRtl(t){ return _RTL_FIRST.test(String(t == null ? "" : t)); }
+function _phCapRaw(p){ return p && typeof p === "object" ? String(p.caption || (typeof p.cap === "string" ? p.cap : "") || p.note || "") : ""; }
+// The comment as it is printed: no spaces at the ends of lines, no run of empty lines.
+function phCap(p){ return _phCapRaw(p).replace(/\r\n?/g, "\n").replace(/[ \t\u00a0]+$/gm, "").replace(/\n{3,}/g, "\n\n").trim(); }
+const _phSrcOf = p => String((typeof p === "string" ? p : p && p.data) || "");
+// The list a form keeps its photos in: "_srPhotos", "incForm.photos", …
+function _phListOf(ref){ let o = window; for(const k of String(ref).split(".")) o = o && o[k]; return Array.isArray(o) ? o : null; }
+// Typed into the photo at once and nothing is drawn again, so the caret stays.
+window.phCapSet = function(ref, i, v, el){
+  const L = _phListOf(ref); if(!L || L[i] == null) return;
+  if(typeof L[i] === "string") L[i] = {data:L[i]};             // photos of the first versions are the bare picture
+  L[i].caption = v; if(L[i].note) L[i].note = "";
+  phCapRoom(el);
+  if(String(ref).charAt(0) === "_" && typeof srMarkDirty === "function") srMarkDirty();
+};
+// The box grows with its text (the browser does it where it knows how), and says
+// how much room is left when there is little.
+window.phCapRoom = function(el){
+  if(!el || !el.style) return;
+  if(!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"))){ el.style.height = "auto"; el.style.height = Math.min(320, el.scrollHeight + 3) + "px"; }
+  const n = el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector(".phc-c") : null, k = String(el.value || "").length;
+  if(n) n.textContent = k > PH_CAP_MAX * 0.8 ? `${k} / ${PH_CAP_MAX}` : "";
+};
+window.phOpenAt = function(ref, i){ const L = _phListOf(ref); if(L && typeof phOpen === "function") phOpen(L, i, {title:"Photo"}); };
+// o.ref the list's own name · o.id the strip's id · o.only(photo) the ones shown here
+// o.del(i), o.mark(i), o.open(i) what ×, ✎ and a tap on the picture do; without it, no such button
+// o.set(i) what typing does · o.save(i) what leaving the box does, where typing stores nothing · o.n the number, for one card alone · o.kb the size · o.ro to read only · o.img(photo) attributes of a picture that comes later
+function photoCardsHTML(list, o){
+  const show = (list || []).map((p, i) => ({p, i})).filter(x => x.p != null && (!o.only || o.only(x.p)));
+  const id = o.id ? ` id="${o.id}"` : "";
+  if(!show.length) return o.id ? `<div${id}></div>` : "";
+  return `<div class="phc"${id}>${show.map(({p, i}, n) => { if(o.n != null) n = o.n;
+    const src = _phSrcOf(p), t = _phCapRaw(p), kb = o.kb && ((p && p.sizeKB) || (src ? base64SizeKB(src) : 0));
+    const rows = Math.min(8, Math.max(2, t.split("\n").reduce((a, l) => a + Math.max(1, Math.ceil(l.length / 34)), 0)));
+    const on = (ev, js) => js ? ` ${ev}="${js}"` : "", ref = o.ref ? jsArg(o.ref) : "";
+    const open = on("onclick", o.open ? o.open(i) : ref ? `phOpenAt(${ref},${i})` : "");
+    const typed = o.save ? on("onchange", o.save(i)) : on("oninput", o.set ? o.set(i) : `phCapSet(${ref},${i},this.value,this)`);
+    const btns = (o.mark ? `<button type="button" class="phc-b" title="Mark on the photo" aria-label="Mark on photo ${n + 1}"${on("onclick", o.mark(i))}>✎</button>` : "")
+      + (o.del ? `<button type="button" class="phc-b phc-x" title="Remove" aria-label="Remove photo ${n + 1}"${on("onclick", o.del(i))}>×</button>` : "");
+    return `<div class="phc-i">
+      <div class="phc-p">${o.img ? `<img ${o.img(p)} alt="Photo ${n + 1}"` : `<img src="${escapeHtml(src)}" alt="Photo ${n + 1}"`}${open}>${btns ? `<div class="phc-bs">${btns}</div>` : ""}</div>
+      <div class="phc-t"><div class="phc-n"><b>Photo ${n + 1}</b>${kb ? `<span>${kb} KB</span>` : ""}<span class="phc-c"></span></div>
+        ${o.ro ? (phCap(p) ? `<div class="phc-ro" dir="${textIsRtl(t) ? "rtl" : "ltr"}">${escapeHtml(phCap(p))}</div>` : `<div class="phc-none">No comment</div>`)
+          : `<textarea class="phc-ta" dir="auto" rows="${rows}" maxlength="${PH_CAP_MAX}" placeholder="Comment under this photo" aria-label="Comment under photo ${n + 1}"${typed}>${t.charAt(0) === "\n" ? "\n" : ""}${escapeHtml(t)}</textarea>`}</div>
+    </div>`; }).join("")}</div>`;
+}
+// A comment as it is printed, each line in its own direction: an English line under an
+// Arabic one reads from the left, with its full stop at its end.
+function phTextHTML(t){ return t ? `<div class="phtx">${t.split("\n").map(l => `<p dir="${textIsRtl(l.trim() ? l : t) ? "rtl" : "ltr"}">${escapeHtml(l) || "<br>"}</p>`).join("")}</div>` : ""; }
+const _phTextOf = el => [...el.children].map(p => p.textContent).join("\n");      // and back: Excel and Word take it from there
+// The photos on paper. Long comments put two photos in a row instead of three, so
+// that nothing is squeezed or cut; every row stays whole at the foot of a page, and
+// the heading stays with the first one.
+function rptPhotosHTML(photos, head, o){
+  const L = (photos || []).filter(p => _phSrcOf(p)); if(!L.length) return "";
+  const lines = t => t ? t.split("\n").reduce((a, l) => a + Math.max(1, Math.ceil(l.length / 36)), 0) : 0;
+  const per = (o && o.per) || (L.some(p => lines(phCap(p)) > ((o && o.max) || 4)) ? 2 : 3);
+  const one = (p, i) => { const t = phCap(p);
+    return `<div class="phx"><div class="phm"><img src="${escapeHtml(_phSrcOf(p))}" alt="Photo ${i + 1}"></div><div class="pht" dir="${textIsRtl(t) ? "rtl" : "ltr"}"><b>Photo ${i + 1}</b>${phTextHTML(t)}</div></div>`; };
+  const rows = []; for(let i = 0; i < L.length; i += per) rows.push(`<div class="phr">${L.slice(i, i + per).map((p, k) => one(p, i + k)).join("")}</div>`);
+  return `<div class="phg phg${per}"><div class="phk">${head || ""}${rows[0]}</div>${rows.slice(1).join("")}</div>`;
+}
+// The same comment on a picture the app draws itself (before and after, a pole on a
+// site photo): cut into lines of the width w, then written, Arabic from the right.
+function phCapLines(g, text, w, font, max){
+  const out = []; g.font = font;
+  String(text || "").split("\n").forEach(p => { if(!p.trim()) return; const rtl = textIsRtl(p); let l = "";
+    p.trim().split(/\s+/).forEach(k => { const t = l ? l + " " + k : k; if(l && g.measureText(t).width > w){ out.push({t:l, rtl}); l = k; } else l = t; });
+    out.push({t:l, rtl}); });
+  if(max && out.length > max){ out.length = max; out[max - 1] = {...out[max - 1], t:out[max - 1].t.replace(/\s+\S*$/, "") + " \u2026"}; }
+  return out;
+}
+function phCapDraw(g, lines, x, y, w, step, font, col){
+  g.save(); g.font = font; g.fillStyle = col; g.textBaseline = "alphabetic";
+  (lines || []).forEach((l, i) => { g.direction = l.rtl ? "rtl" : "ltr"; g.textAlign = l.rtl ? "right" : "left"; g.fillText(l.t, l.rtl ? x + w : x, y + i * step, w); });
+  g.restore();
+}
+Object.assign(window, {PH_CAP_MAX, phCap, textIsRtl, photoCardsHTML, rptPhotosHTML, phTextHTML, phCapLines, phCapDraw});
 function buildReportHTML(refNo, reportType, periodLabel, bodyHTML, ident){
   const now=new Date();
   const dt=now.toLocaleDateString("en-GB",{day:"2-digit",month:"long",year:"numeric"});
@@ -534,6 +626,26 @@ function buildReportHTML(refNo, reportType, periodLabel, bodyHTML, ident){
     /* v282: later pages now keep a top and bottom margin, so a full-width
        drawing or photo is held to what one page can show \u2014 never sliced. */
     .rb img{max-height:236mm}
+
+    /* v348: PHOTOS, each with its number and its comment under it */
+    .phg{margin:4px 0 8px}
+    .phk,.phr{page-break-inside:avoid;break-inside:avoid}
+    .phr{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+    .phx{flex:0 0 calc((100% - 20px)/3);min-width:0;border:1px solid #D5DDE9;border-radius:7px;overflow:hidden;page-break-inside:avoid;break-inside:avoid}
+    .phg2 .phx{flex-basis:calc((100% - 10px)/2)}
+    .phm{height:178px;background:#F1F4F9;display:flex;align-items:center;justify-content:center;border-bottom:2px solid #C9A84C;
+        -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .phg2 .phm{height:270px}
+    .phm img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+    .pht{padding:5px 9px 7px}
+    .pht b{display:block;font-size:8pt;font-weight:700;letter-spacing:.3px;color:#03308B}
+    .phtx p{margin:0;font-size:9pt;line-height:1.6;color:#1A1A2E;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start}
+    .phh{margin:10px 0 6px;padding:5px 9px;background:#EEF3FB;border-left:3px solid #03308B;border-radius:4px;font-size:9pt;line-height:1.5;color:#1A1A2E;
+        -webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .phh b{color:#03308B;margin-right:9px}
+    .phh i{color:#8A97AB;font-style:normal;margin:0 6px}
+    .phw{flex:none;width:100%;margin-bottom:14px}
+    .phw .phm{height:auto;background:#fff}
 
     /* SECTION HEADERS */
     .ksec{display:flex;align-items:center;gap:10px;margin:18px 0 10px;page-break-inside:avoid;page-break-after:avoid;break-after:avoid}
@@ -1169,6 +1281,9 @@ function _xlDocRows(html){
   const root=new DOMParser().parseFromString("<div id='_x'>"+String(html||"")+"</div>","text/html").getElementById("_x");
   const out=[]; if(!root) return out;
   root.querySelectorAll("script,style,svg,.no-print").forEach(n=>n.remove());
+  // v348: a photo with a comment leaves a line of its own, "Photo 3" and the comment
+  root.querySelectorAll(".phx").forEach(x=>{ const t=x.querySelector(".phtx"), b=x.querySelector(".pht b"); if(!t) return x.remove();
+    const n=x.ownerDocument.createElement("div"); n.className="xl-ph"; n.setAttribute("data-n", b?b.textContent:""); n.textContent=_phTextOf(t); x.replaceWith(n); });
   // A picture cannot go into the sheet, so its frame and its "Photo 3" go too.
   root.querySelectorAll("img").forEach(im=>{ const b=im.closest("td,th") ? null : im.closest("div");
     if(b && b!==root && !b.querySelector("table") && b.textContent.trim().length<160) b.remove(); else im.remove(); });
@@ -1200,6 +1315,8 @@ function _xlDocRows(html){
       if(n.tagName==="TABLE"){ flush(); table(n); return; }
       if(c.contains("ksec")){ flush(); add("section",[one(n.querySelector("h3")||n)]); return; }
       if(c.contains("ksub")){ flush(); add("subsection",[one(n)]); return; }
+      if(c.contains("phg")){ flush(); walk(n); if(n.querySelector(".xl-ph")) out.push({k:"gap",cells:[]}); return; }
+      if(c.contains("xl-ph")){ flush(); add("photo",[n.getAttribute("data-n")||"Photo", clean(n.textContent)]); return; }
       if(c.contains("kr") || c.contains("kpi-grid")){
         flush();
         n.querySelectorAll(".kc,.kpi").forEach(k=>add("row",[".kl,.kpi-label",".kv,.kpi-val",".ks,.kpi-sub"].map(q=>{ const x=k.querySelector(q); return x?one(x):""; })));
@@ -1238,7 +1355,8 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
     const text={};                                   // row -> written text, laid across the sheet below
     _xlDocRows(bodyHTML).forEach(x=>{
       if(x.k==="gap"){ if(A[A.length-1].length) A.push([]); return; }
-      if(x.k!=="row") rowMap[A.length]=x.k==="text"?"cell":x.k;
+      if(x.k==="photo"){ rowMap[A.length]="cell"; cellMap[A.length+",0"]="label"; text[A.length]=2; }   // v348
+      else if(x.k!=="row") rowMap[A.length]=x.k==="text"?"cell":x.k;
       if(x.k==="text") text[A.length]=1;
       A.push(x.cells);
     });
@@ -1247,17 +1365,19 @@ async function downloadReportExcel(refNo, reportType, bodyHTML, periodLabel){
       rowMap[A.length-1]="note";
     }
 
-    const widest=A.reduce((m,r)=>Math.max(m,r.length),1);
+    const widest=Math.max(A.reduce((m,r)=>Math.max(m,r.length),1), Object.values(text).includes(2)?5:1);
     const ws=XLSX.utils.aoa_to_sheet(A);
     ws["!cols"]=Array.from({length:widest},(_,i)=>({wch:i===0?34:16}));
     ws["!merges"]=[0,1,2].map(r=>({s:{r,c:0},e:{r,c:Math.max(widest-1,1)}}));
     // Written text runs across the table's width, in a row high enough to read it.
     const ht=[{hpt:26},{hpt:18},{hpt:16}], across=34+16*(Math.max(widest,2)-1);
-    Object.keys(text).forEach(k=>{ const r=+k;
-      ws["!merges"].push({s:{r,c:0},e:{r,c:Math.max(widest-1,1)}});
-      ht[r]={hpt:Math.min(400, 14*String(A[r][0]).split("\n").reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/across)),0)+4)}; });
+    Object.keys(text).forEach(k=>{ const r=+k, c0=text[k]-1, wide=c0?across-34:across;      // v348: the comment of a photo starts in the second column
+      ws["!merges"].push({s:{r,c:c0},e:{r,c:Math.max(widest-1,1)}});
+      ht[r]={hpt:Math.min(400, 14*String(A[r][c0]).split("\n").reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/wide)),0)+4)}; });
     for(let r=0;r<ht.length;r++) if(!ht[r]) ht[r]={};
     if(typeof xlDress==="function") xlDress(ws,{rows:rowMap, cells:cellMap, rowsHt:ht});
+    Object.keys(text).forEach(k=>{ if(text[k]!==2) return; const c=ws[XLSX.utils.encode_cell({r:+k,c:1})];   // v348: Arabic from the right
+      if(c && c.s && textIsRtl(A[k][1])) c.s={...c.s, alignment:{...(c.s.alignment||{}), horizontal:"right", readingOrder:2}}; });
 
     const wb=XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Report");
@@ -1302,6 +1422,24 @@ function _wordifyBody(html){
   const txt  = (el,cls)=>{ const n=el.querySelector("."+cls); return n?n.textContent.trim():""; };
 
   root.querySelectorAll("script, svg, .no-print").forEach(n=>n.remove());
+
+  // ── v348: photos → a table, two or three to a row; a row is never cut in two ──
+  const phText=el=>{ if(!el) return ""; const b=el.querySelector("b"), t=el.querySelector(".phtx"), side=r=>r?"right":"left", r0=el.getAttribute("dir")==="rtl";
+    return `<p dir="${r0?"rtl":"ltr"}" style="margin:3pt 0 0;font:bold 8pt Calibri;color:${W_NAVY};text-align:${side(r0)}">${b?escapeHtml(b.textContent):""}</p>`
+      + (t ? _phTextOf(t).split("\n").map(l=>{ const r=l.trim()?textIsRtl(l):r0; return `<p dir="${r?"rtl":"ltr"}" style="margin:0;font:9pt Calibri;color:${W_INK};text-align:${side(r)}">${escapeHtml(l)||"&nbsp;"}</p>`; }).join("") : ""); };
+  const phBox=(im,W,H)=>{ if(!im) return ""; const src=im.getAttribute("src")||"", d=_imgDims(src), k=d?Math.min(W/d[0],H/d[1]):0;
+    return `<img data-ph="1" src="${escapeHtml(src)}" width="${d?Math.max(1,Math.round(d[0]*k)):W}"${d?` height="${Math.max(1,Math.round(d[1]*k))}"`:""}>`; };
+  root.querySelectorAll(".phg").forEach(g=>{
+    const per=g.classList.contains("phg2")?2:3, W=per===2?300:196, H=per===2?225:147, w=Math.floor(100/per);
+    const t=doc.createElement("table");
+    t.setAttribute("width","100%"); t.setAttribute("cellpadding","5"); t.setAttribute("cellspacing","0"); t.setAttribute("style","border-collapse:collapse;margin:4pt 0 8pt");
+    t.innerHTML=[...g.querySelectorAll(".phr")].map(r=>{ const c=[...r.querySelectorAll(".phx")].map(x=>`<td width="${w}%" style="border:1px solid ${W_LINE};padding:5pt;vertical-align:top"><p align="center" style="margin:0;text-align:center;page-break-after:avoid">${phBox(x.querySelector("img"),W,H)}</p>${phText(x.querySelector(".pht"))}</td>`);
+      while(c.length<per) c.push(`<td width="${w}%" style="padding:5pt">&nbsp;</td>`);
+      return `<tr style="page-break-inside:avoid">${c.join("")}</tr>`; }).join("");
+    const k=g.querySelector(".phk"), hd=k?[...k.childNodes].filter(n=>!(n.classList&&n.classList.contains("phr"))):[];
+    g.replaceWith(...hd, t);
+  });
+  root.querySelectorAll(".phw").forEach(x=>{ const d=doc.createElement("div"); d.setAttribute("style","margin:0 0 10pt"); d.innerHTML=`<p align="center" style="margin:0;text-align:center;page-break-after:avoid">${phBox(x.querySelector("img"),640,Math.max(420,800-17*[...x.querySelectorAll(".phtx p")].reduce((a,p)=>a+Math.max(1,Math.ceil(p.textContent.length/110)),0)))}</p>${phText(x.querySelector(".pht"))}`; x.replaceWith(d); });
 
   // ── section heading → full-width banded row ──
   root.querySelectorAll(".ksec").forEach(sec=>{
@@ -1362,6 +1500,7 @@ function _wordifyBody(html){
       if(d){ const k=Math.min(1, W/d[0], H/d[1]); im.setAttribute("width",String(Math.max(1,Math.round(d[0]*k)))); im.setAttribute("height",String(Math.max(1,Math.round(d[1]*k)))); }
       else if(lim("width")) im.setAttribute("width",String(W));
     }
+    if(im.getAttribute("data-ph")){ im.removeAttribute("data-ph"); return; }                   // v348: a photo has its size already
     im.setAttribute("style","max-width:225px;border:1px solid "+W_LINE+";margin:4pt 6pt 4pt 0");
   });
   // v347: Word does not keep the line breaks of typed text (white-space:pre-wrap):
@@ -1373,7 +1512,7 @@ function _wordifyBody(html){
   // v347: on paper each paragraph finds its own direction (unicode-bidi:plaintext).
   // Word knows no such rule and set an Arabic or Kurdish note from left to right:
   // with an English word or a number in it the sentence read in the wrong order.
-  const rtl=/^[^A-Za-z\u00C0-\u024F\u05D0-\u065F\u066E-\u06EF\u06FA-\u08FF\uFB1D-\uFEFC]*[\u05D0-\u065F\u066E-\u06EF\u06FA-\u08FF\uFB1D-\uFEFC]/, blk="p,li,td,th,h2,h3,h4,blockquote,div";
+  const rtl=_RTL_FIRST, blk="p,li,td,th,h2,h3,h4,blockquote,div";
   root.querySelectorAll(blk).forEach(n=>{
     if(n.querySelector(blk+",table") || n.closest("[dir]") || !rtl.test(n.textContent)) return;
     const own=n.getAttribute("style")||"", side=/text-align/.test(own) ? "" : ";text-align:right";
@@ -1520,6 +1659,60 @@ function downloadFile(filename, content, mime){
 // ═══════════════════════════════════════════════════════════════════════
 //  DAILY LOG EXPORT — PDF & EXCEL
 // ═══════════════════════════════════════════════════════════════════════
+// ═══ DAILY LOG: THE PHOTOS IN THE PDF, WHEN ASKED FOR (v348) ═══════════════
+// The Daily Log's PDF is a list, and printed none of its photos. A tick beside the
+// button adds them at the end: under each entry's number its photos, each with its
+// comment. A day with several projects or codes is saved as an entry for each, so
+// each prints its own. A team's entries that share the same photos print them once.
+// An entry holds a small copy of a photo, the full one is read when it is needed
+// (61). Up to DL_PH_SHARP photos the full ones are read, and made no larger than
+// paper needs; above that the small copies are printed, so that a month's report
+// does not read a hundred megabytes on a phone. DL_PH_MAX is what one file may hold.
+const DL_PH_SHARP = 60, DL_PH_MAX = 600;
+const _dlPhKey = p => { const s = _phSrcOf(p); return ((p && p.pid) || s.length + s.slice(-48)) + "|" + phCap(p); };
+// [{rows, photos}] in the order of the rows given
+function dlPhotoGroups(rows){
+  const by = new Map();
+  (rows || []).forEach(r => {
+    const ph = (r.resolutionImages || []).filter(p => _phSrcOf(p)); if(!ph.length) return;
+    const k = [r.date, r.projectCode, projectList(r).join("|"), placeList(r, "area").join("|"), placeList(r, "site").join("|"), ...ph.map(_dlPhKey)].join("\u0001"), g = by.get(k);
+    if(g) g.rows.push(r); else by.set(k, {rows:[r], photos:ph});
+  });
+  return [...by.values()];
+}
+// The pictures as they are printed, a few at a time: the full one made smaller, or the
+// small copy where the full one cannot be read now. `stop` ends it between two.
+async function dlPhotosReady(groups, step, stop){
+  const all = new Map(); groups.forEach(g => g.photos.forEach(p => { const k = p.pid || _phSrcOf(p); if(!all.has(k)) all.set(k, p); }));
+  const list = [...all], sharp = groups.reduce((a, g) => a + g.photos.length, 0) <= DL_PH_SHARP, out = new Map(); let at = 0, done = 0, small = 0, bad = 0;
+  const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("slow")), ms))]);
+  const one = async ([k, p]) => {
+    let d = _phSrcOf(p);
+    if(p.pid && sharp && typeof phFull === "function"){ let full = ""; if(bad < 4) try{ full = await wait(phFull(p), 15000); }catch(e){} if(full){ d = full; bad = 0; } else { small++; bad++; } }      // four in a row: no signal, so the rest do not wait for it
+    if(d.length > 90 * 1024 && typeof phThumb === "function") try{ const t = await wait(phThumb(d, sharp ? 760 : 420, sharp ? 0.7 : 0.62), 15000); if(t && t.length < d.length) d = t; }catch(e){}
+    out.set(k, d); if(step) step(++done, list.length);
+  };
+  const run = async () => { while(at < list.length && !(stop && stop())) await one(list[at++]); };
+  await Promise.all([run(), run(), run()]);
+  return {get:p => out.get(p.pid || _phSrcOf(p)) || _phSrcOf(p), small, n:list.length, sharp};
+}
+function dlPhotosHTML(groups, get, no){
+  const n = groups.reduce((a, g) => a + g.photos.length, 0), T = t => `<bdi>${escapeHtml(t)}</bdi>`; if(!n) return "";
+  return groups.map((g, i) => { const r = g.rows[0], nos = g.rows.map(x => x.entryNo ? "#" + formatEntryNo(x.entryNo) : "").filter(Boolean).join(", ");
+    const who = [...new Set(g.rows.map(x => String(x.employee || "").trim()).filter(Boolean))], where = [projectList(r), placeList(r, "area"), placeList(r, "site")].map(L => L.join(", ")).filter(Boolean);
+    const head = `<div class="phh">${nos ? `<b>${nos}</b>` : ""}${[fmtDate(r.date), who.join(", "), where.join(" \u203A "), r.projectCode ? "Code " + r.projectCode : ""].filter(Boolean).map(T).join('<i>\u00B7</i>')}</div>`;
+    return rptPhotosHTML(g.photos.map(p => ({data:get ? get(p) : _phSrcOf(p), caption:phCap(p)})), (i ? "" : `<div class="ksec"><span class="kbad">${no || "05"}</span><h3>Photos and Comments (${n})</h3></div>`) + head, {max:12}); }).join("");      // one size through the list, three to a row, unless a comment is very long
+}
+// What the tick says under itself: how many there are, and how they will be printed
+function dlPhotosNote(rows){
+  const g = dlPhotoGroups(rows), n = g.reduce((a, x) => a + x.photos.length, 0), e = g.reduce((a, x) => a + x.rows.length, 0), s = (k, w, W) => k + " " + (k === 1 ? w : W);
+  return {n, over:n > DL_PH_MAX, text:!n ? "No photos in these entries." : n > DL_PH_MAX ? `${n} photos are too many for one file (up to ${DL_PH_MAX}). Choose a shorter period.`
+    : `${s(n, "photo", "photos")} in ${s(e, "entry", "entries")}, at the end of the PDF.` + (n > DL_PH_SHARP ? ` Over ${DL_PH_SHARP} they are printed from their small copies, to keep the file light. A shorter period prints them sharp.` : "")};
+}
+window._dlPdfPhotos = false;
+window.dlPdfPhotosSet = function(on){ window._dlPdfPhotos = !!on; };
+Object.assign(window, {dlPhotoGroups, dlPhotosReady, dlPhotosHTML, dlPhotosNote});
+
 async function exportDailyPDF(){
   if(!canSeeReports()) return toast("Access denied");
   const period = getPeriod();
@@ -1535,6 +1728,20 @@ async function exportDailyPDF(){
       return d !== 0 ? d : (a.entryNo||0) - (b.entryNo||0);
     });
   if(!rows.length) return toast("Nothing to report for this period and these filters");   // v342: an empty report took a number and printed empty tables
+
+  // v348: the photos, only when the tick is on; closing the document while they are read stops it, and no number is taken
+  let photoHTML = "", fromSmall = 0;
+  if(window._dlPdfPhotos){
+    const nt = dlPhotosNote(rows); if(nt.over) return toast("\u26a0 " + nt.text, 7000);
+    if(nt.n){
+      const V = docOpen("Daily Log", "Preparing the photos\u2026");
+      try{
+        const P = await dlPhotosReady(dlPhotoGroups(rows), (k, n) => { const w = V && V.st && V.st.querySelector(".dv-wait"); if(w && w.lastChild) w.lastChild.textContent = `Preparing the photos\u2026 ${k} of ${n}`; }, () => V !== _dv);
+        if(V !== _dv) return;
+        photoHTML = dlPhotosHTML(dlPhotoGroups(rows), P.get, "05"); fromSmall = P.small;
+      }catch(e){ if(V === _dv) docClose(); throw e; }
+    }
+  }
 
   const totalHrs = rows.reduce((s,r)=>s+Number(r.duration||0),0);
   const depts    = [...new Set(rows.map(r=>r.dept).filter(Boolean))];
@@ -1588,11 +1795,12 @@ async function exportDailyPDF(){
       <tbody>${entryRows||'<tr><td colspan="9" style="text-align:center;color:#888">No entries</td></tr>'}</tbody>
       <tfoot><tr><td colspan="7"><strong>GRAND TOTAL</strong></td><td style="color:#C9A84C;font-weight:700">${fmtHM(totalHrs)}</td><td>${rows.length} entries</td></tr></tfoot>
     </table>
+    ${photoHTML}
     <script>setTimeout(()=>window.print(),500)<\/script>`;
 
   const activeFilters = [reportFilterLabel(), filterENo ? `Entry #${String(filterENo).padStart(3,'0')}` : ""].filter(Boolean).join(" · ");
   await openReportPDF("DAILY_LOG", activeFilters ? `${period} · ${activeFilters}` : period, bodyHTML, {ident:typeof prjOnly==="function"?prjOnly(rows):""});
-  toast("Daily Log PDF ready!");
+  toast(fromSmall ? `Daily Log PDF ready. ${fromSmall === 1 ? "One photo is" : fromSmall + " photos are"} printed from the small copy: the full one could not be read now.` : "Daily Log PDF ready!", fromSmall ? 6000 : undefined);
 }
 window.exportDailyPDF = exportDailyPDF;
 

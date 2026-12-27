@@ -19,6 +19,113 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v348 — 2026-12-27
+Built on v347; an app on v345 or v346 can go straight to it. **The app works with the rules it has (v72).** No new rule, no new APK.
+Five new modules (72 to 76) load with the drawing editor.
+
+### Why
+Asked for by William: "the models still show as squares in the building section and some systems, all of them must be realistic",
+"how do I draw a public road, a garden or a garage round a building, on the plan and in 3D", "can the length and width be changed with the
+same handle that moves and turns", and "text and comments under every photo I add, in all the reports".
+
+### Models that look like the real thing (72, 73, 74)
+- **The building:** all 23 kinds of furniture, sanitary ware, stairs, lifts, ramps, shafts and balconies have a model of their own, and so have
+  doors (frame, leaf, handle, closer, glass, roller slats), windows (frame, mullions, sill), columns and floors.
+- **The systems:** cameras, readers, turnstiles, detectors, sounders, speakers, switches, panels, sockets, lamps, room and rack
+  monitoring, nurse call, TV, earthing, fibre, gas, trees, planters, gates and cars. Boxes that are boxes in life (cabinets, UPS, generators)
+  have doors, hinges, locks, meters, grilles and shadow gaps.
+- **How they look:** materials with roughness and metal, reflections of a sky, sun with soft shadows, contact shadows, drawn textures
+  (oak, walnut, fabric, terrazzo, brushed steel, asphalt, paving, grass). Everything is drawn by the app, no picture is downloaded.
+- **Everywhere the same:** the 3D view, the whole building, the camera's view, the photo of the site, the rack, the 3D pictures and the PDF.
+- **For a phone:** parts of one material are drawn in one go, the same piece is built once, and a drawing with very many objects uses
+  lighter shapes by itself. In a building of several floors the floors one looks into come first; only in a very large
+  one do the lower floors, seen through their windows, get plain furniture. Trees, cars and roads always keep their shapes.
+  The switch to the plain look is still there.
+- Everything can still be moved, resized, turned and changed as before. **Plans, quantities, checks and the DXF of drawings made
+  before this version are the same**: 264 cases (each kind, each fixture and 37 ready-made floors) compared with v347, none differs.
+
+### Roads and what stands round a building (75)
+- **Add, Roads:** a straight road (1 to 8 lanes, one way or two, median, kerbs, a sidewalk on each side, lines, arrows, cars), a bend, a T junction or a
+  crossroads, a zebra crossing and a plot entrance. Ends that come near each other join, also on a turned road. A crossing and an entrance
+  take the width of their road and stay on it when it moves, turns or gets more lanes.
+- On the plan and in the PDF, on layer `C-ROAD` in DXF, in the quantities (asphalt, kerb, sidewalk, lines, median, dropped kerbs), on a sheet "Roads"
+  in Excel, with checks (a crossing on no road, ends that do not meet) and in 3D.
+- **Draw the building's surroundings in one step:** side of the road, distance, lanes, bays, carport, garden, trees, fence, lights. What it draws are
+  ordinary items; one Undo takes all of it back. Their labels are placed where they cover no other label, no line and not the building.
+- **Labels:** a road carries its name along one of its lanes, a junction and an entrance in the middle. For roads, gardens and car parks
+  the Label field also has "In the middle", and "Tag only" leaves out the second line.
+- **In the building of several floors** what is drawn round the ground floor now shows in 3D at the ground's level, with shadows, in its pictures, GLB, OBJ
+  and DXF 3D. The drawn elevations show trees, hedges, fences, gates, carports and light poles as light outlines. Their size and scale stay; with
+  "Devices" off they are as before.
+
+### Length and width by dragging (76)
+- A selected object shows its own outline with a square on each side that can be pulled, and at the corners when both sizes are free. The side across
+  from it stays where it is, on turned objects too. The size shows while it is dragged, snaps to walls, grid lines, other objects and road ends,
+  else to a clean number. A tap on a square asks for the number (Arabic digits too).
+- Ground areas, pools, hedges, fences, gates, planters, fountains, shrubs, manholes, parking bays, carports, solar arrays, drive-thru lanes, roads, and in
+  Build: columns, stairs, lifts, shafts, furniture, doors and windows. Bays, trees, modules and lanes go up and down in whole numbers.
+- A product with its maker's size keeps it. "Custom size" in its panel gives it the squares.
+- What hangs on it follows: cables, cameras on a carport's columns, crossings, entrances, dimensions.
+
+### Corrected
+1. The Select button had no picture on Android (its sign is in none of the phone's letters). The three drawing bars now have drawn pictures.
+2. The circle round a selected object was as wide as its longest side; it is the object's own outline now, and the handle that turns it is beside it.
+3. In 3D files a mirrored fixture had its faces turned inside out (missing or black in other programs).
+4. The roof of a carport was missing in the pictures and the PDF of the 3D view, and in the whole building.
+5. With "Devices" off, the garden and the car park vanished from the 3D view too.
+6. On a phone the panel of an object could cover it, and with it the squares that change its size: the drawing moves up until they all show.
+
+### A comment under every photo
+Asked for by William: "text and comments under every photo I add, in all the reports of the app, professionally".
+Until v347 a caption could be written in two places only (QHSE records and the multi-system
+maintenance report), on one short line. Every other report printed "Photo 1" and nothing else.
+
+- **Writing.** Each photo of a form is now a card: the picture, Mark ✎ and Remove ×, and beside it a box that
+  grows with the text (up to 1500 characters, several lines, Arabic and Kurdish from the right). The same card
+  is in the PM report (from records and manual), the incident (logged and manual), FM-200 refilling and test,
+  every system report, Daily and Weekly progress, Project report, Project progress report, the multi-system
+  report, QHSE records, the Daily Log entry, and the photos of a device in Drawings. Site plans have the same box.
+  Mark ✎ was in four of the report forms; it is now in all of them.
+- **Keeping.** The comment is a field of the photo itself (`caption`; QHSE keeps its own `cap`), so it is saved, backed up, synced,
+  reopened and deleted with it. No new Firestore rule. Typing never draws the form again. On an edit form
+  the saved Daily Log entry or incident changes only when Save is pressed.
+- **Printing.** One function (`rptPhotosHTML`) prints the photos of every report: the whole picture (it was cropped
+  to a tile), its number, and the comment under it, two or three to a row. A row is never cut at the foot of a page and
+  the heading stays with the first row. Each line has its own direction. Word gets the same as a table whose rows do not
+  split; Excel gets a row for each comment beside the photo's number; the ISO pack has them in PDF, in Word and on
+  a "Photo comments" sheet.
+- **Elsewhere.** The comment shows in the full-screen viewer, the site photo gallery, the before/after picture and
+  the installation film.
+- Old reports and photos without a comment open and print as before, as "Photo 1", "Photo 2"; captions and notes written earlier are kept.
+
+### The Daily Log's photos in its PDF, when asked for
+Asked for by William, as a choice made at each export.
+- **Reports, Daily Log Report** has a tick beside the buttons: "Print the photos with their comments". It is off when the app opens, and says how
+  many photos and entries there are. Without it the PDF is the list it was.
+- With it, section 05 "Photos and Comments" follows the list: under each entry's number, date, person, project, area, site and code, its photos
+  with their comments, three to a row, the heading in one block with them. A day with several projects or codes prints each one's own photos.
+  Entries of a team that share the same photos print them once, under all their numbers.
+- **Kept light for a phone.** Up to 60 photos the full pictures are read (three at a time) and made 760 px; above 60 the small copies
+  in the entries are printed and nothing is downloaded, and the tick says so; above 600 it asks for a shorter period. With no signal the small copies are
+  printed and a message says how many. Closing the document while the photos are read ends it, and no report number is used.
+
+### Known limits
+- Checked by rendering the app's own code with the same 3D library outside a browser, and by the audit. The browser test was reported as run once in Chromium on
+  an earlier build of v348: one check failed (the end of a road under the panel, number 6 above). The build with that corrected was **not run in a browser again,
+  nor on a phone**: GitHub Actions opens it in Chromium after the upload.
+- Not modelled after a make: devices are typical shapes without a maker's name. Some small ones are plain because they are plain in life
+  (magnetic contacts, terminal boxes).
+- The 3D files are larger than before (an office of 30 × 18 m: GLB 7.6 MB, it was 0.6). Trees in DXF 3D are simple.
+- Roads are flat: no slope, no camber, no roundabout. Sizes are typical; the road authority decides.
+- The 3D view itself has no handles: sizes are changed on the plan.
+- The Daily Log's Excel holds no photos or comments (as before). The Word file was not opened in Microsoft Word.
+
+Files: 72 to 76 new; 01, 12, 28, 31, 32, 35, 36, 37, 41, 45, 50, 51, 54, 57, 59, 62, 63, 67, 69, 70, 71, app.css, sw.js, audit-package.js, build-min.js;
+for the photos 02, 03, 04, 05, 12, 22, 27, 28, 44, 48, 49, 61, 63, 65; README.md, tests/browser-test.mjs. New checks: `tests/checks-v348.cjs`, `tests/checks-v348-captions.cjs`,
+`tests/checks-v348-daily-photos.cjs`.
+
+---
+
 ## v347 — 2026-12-26
 All the code of v346 was read again, from the first line of each file to its last,
 and the faults found were corrected. Nothing new was built. Built on v346; an

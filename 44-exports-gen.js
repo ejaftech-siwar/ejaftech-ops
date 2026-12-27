@@ -1149,12 +1149,10 @@ async function exportDashboardPDF(){
 }
 window.exportDashboardPDF = exportDashboardPDF;
 
+// v348: each photo with its number and its comment under it (rptPhotosHTML in 02)
 function _rptPhotoGrid(photos,label){
   if(!photos||!photos.length) return "";
-  return `<div class="ksec"><span class="kbad">📷</span><h3>${label} (${photos.length})</h3></div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px">
-      ${photos.map((p,i)=>`<div style="page-break-inside:avoid"><img src="${p.data}" style="width:230px;max-height:190px;object-fit:cover;border:1px solid #ccc;border-radius:6px"><div style="font-size:9px;color:#888;text-align:center">Photo ${i+1}</div></div>`).join("")}
-    </div>`;
+  return rptPhotosHTML(photos, `<div class="ksec"><span class="kbad">📷</span><h3>${label} (${photos.length})</h3></div>`);
 }
 const _rptBadge=(t,bg,fg)=>`<span style="background:${bg};color:${fg};padding:2px 10px;border-radius:8px;font-size:10px;font-weight:700">${escapeHtml(t||"—")}</span>`;
 window.generatePMReport=async function(){

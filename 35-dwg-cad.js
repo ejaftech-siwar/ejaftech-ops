@@ -1243,14 +1243,14 @@ function dwCadToolsHTML(){
   const E = _dwE, n = (E.cs || []).length;
   // v300: the drawing and shape tools join the bar; the rest wait under More
   const tools = typeof dwCadMore === "function";
-  const T = tools ? [["cselect", "Select", "⬚"], ["cline", "Line", "╱"], ["cmove", "Move", "✥"], ["ccopy", "Copy", "⧉"], ["ctrim", "Trim", "✂"], ["coff", "Offset", "⫽"]]
-    : [["cselect", "Select", "⬚"], ["cmove", "Move", "✥"], ["ccopy", "Copy", "⧉"], ["crot", "Rotate", "↻"], ["cscale", "Scale", "⤢"]];
+  const T = tools ? [["cselect", "Select", "csel"], ["cline", "Line", "line"], ["cmove", "Move", "move"], ["ccopy", "Copy", "copy"], ["ctrim", "Trim", "trim"], ["coff", "Offset", "offset"]]
+    : [["cselect", "Select", "csel"], ["cmove", "Move", "move"], ["ccopy", "Copy", "copy"], ["crot", "Rotate", "turn"], ["cscale", "Scale", "scale"]];
   const inMore = tools && ["crot", "cscale", "cmir", "carr", "cext", "cfil", "ccha", "ccirc"].includes(E.mode);
-  return `<button type="button" class="dw-tb sw" onclick="dwCadSwitch()" title="Back to the ELV design"><span>⚡</span><b>ELV</b></button>` +
-    T.map(([m, lb, ic]) => `<button type="button" class="dw-tb${E.mode === m ? " on" : ""}" onclick="dwSetMode('${m}')"><span>${ic}</span><b>${lb}</b></button>`).join("") +
-    (tools ? `<button type="button" class="dw-tb${inMore ? " on" : ""}" onclick="dwCadMore()"><span>⋯</span><b>${inMore ? _dwEsc({crot:"Rotate", cscale:"Scale", cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccha:"Chamfer", ccirc:"Circle"}[E.mode]) : "More"}</b></button>`
-      : `<button type="button" class="dw-tb" onclick="dwCadEraseSel()"${n ? "" : " disabled"}><span>🗑</span><b>Erase</b></button>`) +
-    `<button type="button" class="dw-tb" onclick="dwCadLayersOpen()"><span>▤</span><b>Layers</b></button>`;
+  return `<button type="button" class="dw-tb sw" onclick="dwCadSwitch()" title="Back to the ELV design"><span>${dwAIcon("elv")}</span><b>ELV</b></button>` +
+    T.map(([m, lb, ic]) => `<button type="button" class="dw-tb${E.mode === m ? " on" : ""}" onclick="dwSetMode('${m}')"><span>${dwAIcon(ic)}</span><b>${lb}</b></button>`).join("") +
+    (tools ? `<button type="button" class="dw-tb${inMore ? " on" : ""}" onclick="dwCadMore()"><span>${dwAIcon("more")}</span><b>${inMore ? _dwEsc({crot:"Rotate", cscale:"Scale", cmir:"Mirror", carr:"Array", cext:"Extend", cfil:"Fillet", ccha:"Chamfer", ccirc:"Circle"}[E.mode]) : "More"}</b></button>`
+      : `<button type="button" class="dw-tb" onclick="dwCadEraseSel()"${n ? "" : " disabled"}><span>${dwAIcon("erase")}</span><b>Erase</b></button>`) +
+    `<button type="button" class="dw-tb" onclick="dwCadLayersOpen()"><span>${dwAIcon("layers")}</span><b>Layers</b></button>`;
 }
 window.dwCadSwitch = async function(){
   const E = _dwE; if(!E || !E.canEdit) return;

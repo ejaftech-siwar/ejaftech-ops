@@ -492,7 +492,7 @@ function dw3pRaisedFloor(root, z, X, Y, mat, cut){
   if(fh <= cut){
     const sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath();
     const g = new T.Mesh(new T.ExtrudeGeometry(sh, {depth:0.03, bevelEnabled:false}), mat("#C9D1D6", {transparent:true, opacity:0.5, depthWrite:false}));
-    g.position.z = fh - 0.03; g.renderOrder = 1; root.add(g);
+    g.material.userData = {rl:{m:"lam"}}; g.position.z = fh - 0.03; g.renderOrder = 1; root.add(g);
   }
   if(!F || F.big) return true;
   // tile joints on the deck

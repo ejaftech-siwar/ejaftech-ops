@@ -703,6 +703,7 @@ window.qhPhotoAdd = async function(inp){
   render();
 };
 window.qhPhotoCap = function(i, v){ const rec = window._qh.rec; if(rec && rec.photos[i]) rec.photos[i].cap = v; };
+window.qhPhotoOpen = function(i){ const q = window._qh, r = q.view === "edit" ? q.rec : qhRecords().find(x => x.id === q.id); if(r) phOpen(r.photos || [], i, {title:"Photo", sub:r.ref || ""}); };   // v348
 window.qhPhotoDel = function(i){ const rec = window._qh.rec; if(rec){ rec.photos.splice(i, 1); render(); } };
 
 // Files: stored at once, so a large file is not held in memory until save.
@@ -980,14 +981,7 @@ function _qhPhotosHTML(rec, ro){
   const ph = rec.photos || [];
   if(ro && !ph.length) return "";
   return `<div class="card"><div class="sec-hdr">\u{1F4F7} Photos <span style="font-size:10.5px;color:var(--muted);font-weight:500">${ph.length} of ${QH_MAX_PHOTOS}</span></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">
-      ${ph.map((p, i) => `<div style="border:1px solid var(--line);border-radius:8px;padding:5px">
-        <img src="${qhEsc(p.data)}" alt="photo" style="width:100%;height:100px;object-fit:cover;border-radius:6px">
-        ${ro ? (p.cap ? `<div style="font-size:11px;margin-top:4px">${qhEsc(p.cap)}</div>` : "")
-             : `<input value="${qhEsc(p.cap || "")}" placeholder="Caption" style="margin-top:4px;font-size:11px" oninput="qhPhotoCap(${i},this.value)">
-                <button type="button" class="btn btn-sm btn-secondary" style="margin-top:4px;width:100%" onclick="qhPhotoDel(${i})">Remove</button>`}
-      </div>`).join("")}
-    </div>
+    ${photoCardsHTML(ph, {ro, open:i => `qhPhotoOpen(${i})`, del:ro ? null : i => `qhPhotoDel(${i})`, set:i => `qhPhotoCap(${i},this.value);phCapRoom(this)`})}
     ${ro || ph.length >= QH_MAX_PHOTOS ? "" : `<label class="btn btn-sm btn-secondary" style="margin-top:8px;display:inline-block;cursor:pointer">+ Add photos
       <input type="file" accept="image/*" multiple style="display:none" onchange="qhPhotoAdd(this)"></label>`}
   </div>`;
@@ -1250,7 +1244,7 @@ function qhBlocksHTML(blocks){
     if(b.t === "pb") return `<div style="page-break-after:always;break-after:page"></div>`;
     if(b.t === "kv") return `<table><tbody>${(b.rows || []).map(r => `<tr><td style="width:32%;font-weight:700;color:#03308B">${t(r[0])}</td><td>${t(r[1])}</td></tr>`).join("")}</tbody></table>`;
     if(b.t === "tbl") return `<table><thead><tr>${(b.head || []).map(h => `<th>${t(h)}</th>`).join("")}</tr></thead><tbody>${(b.rows || []).map(r => `<tr>${r.map(c => `<td>${t(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-    if(b.t === "img") return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${(b.items || []).filter(i => /^data:image\//.test(String(i.data || ""))).map(i => `<div style="width:48%;page-break-inside:avoid"><img src="${qhEsc(i.data)}" style="width:100%;max-height:90mm;object-fit:contain;border:1px solid #E3E9F2;border-radius:6px">${i.cap ? `<div style="font-size:8.5pt;color:#6B7B8F">${t(i.cap)}</div>` : ""}</div>`).join("")}</div>`;
+    if(b.t === "img") return rptPhotosHTML((b.items || []).filter(i => /^data:image\//.test(String(i.data || ""))), "", {per:2});      // v348: number and comment under each, as in every report
     if(b.t === "sig") return `<table style="page-break-inside:avoid"><tbody><tr>${(b.items || []).map(s => `<td style="vertical-align:top;border:1px solid #ccc;padding:10px"><div style="font-size:8.5pt;color:#6B7B8F">${t(s.label)}</div> <strong>${t(s.name)}</strong>
       ${/^data:image\//.test(String(s.img || "")) ? `<div><img src="${qhEsc(s.img)}" style="max-height:50px;max-width:180px"></div>` : `<div style="height:40px"></div>`}
       <div style="border-top:1px solid #999;font-size:8.5pt;color:#666">${s.at ? "Signed " + t(s.at) : "Date &amp; signature"}</div></td>`).join("")}</tr></tbody></table>`;

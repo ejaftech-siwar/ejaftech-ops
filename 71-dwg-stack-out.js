@@ -145,15 +145,49 @@ const _dwB3Mem = new Map();
 // device moved on the open floor stayed at its old place in 3D
 function _dwB3Hash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return s.length + ":" + h; }
 function _dwB3Floor(F, k, o){
-  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), key = [d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0);
+  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + rl;
   const c = _dwB3Mem.get(mk); if(c && c.key === key) return c.M;
   // the floor covering stays out where the slab is open
   const holes = dwBldHoles(lo, d), X = dwBldXf(d), skip = new Set(), open = d.bld.rf ? dwBldOpenFaces(d) : new Set();
   dwRoomInfo(d).forEach(q => { if(!q.poly) return; if(open.has(q.face) || holes.some(h => { const cx = (h.p[0] + h.p[4]) / 2, cy = (h.p[1] + h.p[5]) / 2; return _dwaInPoly(X.IX(cx), X.IY(cy), q.poly) && Math.abs(_dwPolyA(h.p)) > 0.25 * q.area; }) || (d.fx || []).some(f => (f.k === "ramp" && f.p && f.p.dn || f.k === "well" && lo) && _dwaInPoly(f.x, f.y, q.poly))) skip.add(q.r.id); });
-  const S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip}), M = _dw3xTris(S), u = X.u, dx = S.cx / u + X.ox, dy = S.cy / u + X.oy;
+  let S; const ot = _dwRlOut; _dwRlOut = o.out || 0; try{ S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip, cpRoof:1, det:o.det == null ? null : o.det, max:[Infinity, Infinity, Infinity]}); } finally { _dwRlOut = ot; }
+  const u = X.u, dx = S.cx / u + X.ox, dy = S.cy / u + X.oy;
+  if(rl) return _dwB3Keep(S, mk, key, dx, dy);
+  const M = _dw3xTris(S, {tx:o.tx});
   M.groups.forEach(G => { for(let i = 0; i < G.pos.length; i += 3){ G.pos[i] += dx; G.pos[i + 1] += dy; } });
   _dw3xFree(S); if(_dwB3Mem.size > 40) _dwB3Mem.clear(); _dwB3Mem.set(mk, {key, M});
   return M;
+}
+// v348: the same floor for the view, with its real materials and pictures: one part per
+// material, ready for the graphics chip, the middle of the building's metres at 0.
+const _dwB3Mt = new Map();
+function _dwB3Keep(S, mk, key, dx, dy){
+  const L = []; let tris = 0;
+  S.root.children.slice().forEach(q => { if(q.isMesh && q.geometry.type === "PlaneGeometry"){ S.root.remove(q); q.geometry.dispose(); } });      // each floor's own ground stays out
+  dwRlMerge(S.root, mt => _dwRlConv(mt, _dwB3Mt)); [..._dwB3Mt.keys()].forEach(q => { if(typeof q !== "string") _dwB3Mt.delete(q); });
+  S.root.children.slice().forEach(q => { S.root.remove(q); if(q.isMesh && q.geometry.attributes.position){ const g = q.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } L.push(q); });
+  const M = {L, dx, dy, tris}; if(_dwB3Mem.size > 40) _dwB3Mem.clear(); _dwB3Mem.set(mk, {key, M}); return M;
+}
+// How finely each floor is drawn: {k: 2 full, 1 lighter, 0 plain furniture}, and out for what
+// stands round the building. About the triangles a phone turns smoothly are given away in turn: first every floor
+// its lighter shapes, then the outside, then the floors one looks into, their full ones. The floors under a slab
+// show only through their windows, so in a very large building the lowest of them get plain furniture.
+const DW_B3_MAX = 800000, DW_B3_T = [560, 1750, 4200];
+function _dwB3Dets(F, ks, o, open){
+  const all = ks.map(k => o.dev ? dwRlLoad(F[k]) : (F[k].fx || []).length), sp = ks.map(k => (F[k].items || []).filter(it => dwOutdoor(it)).length ? dwRlLoad({items:F[k].items.filter(it => dwOutdoor(it))}) : 0), ou = sp.reduce((a, b) => a + b, 0) * 0.45;
+  const l = all.map((a, i) => Math.max(0, a - (o.dev ? sp[i] : 0))), D = {}, sum = () => ks.reduce((a, k, i) => a + l[i] * DW_B3_T[D[k]], ou * DW_B3_T[D.out]);
+  ks.forEach(k => { D[k] = 1; }); D.out = 1;
+  for(const k of ks.filter(k => !open.has(k))){ if(sum() <= DW_B3_MAX) break; D[k] = 0; }
+  for(const k of ks.filter(k => open.has(k))){ if(ks.reduce((a, q, i) => a + (open.has(q) ? l[i] * DW_B3_T[D[q]] : 0), 0) <= DW_B3_MAX * 1.75) break; D[k] = 0; }
+  if(ou){ D.out = 2; if(sum() > DW_B3_MAX) D.out = 1; }
+  for(const k of ks.filter(k => open.has(k)).concat(ks.filter(k => !open.has(k)))){ if(D[k] !== 1) continue; D[k] = 2; if(sum() > DW_B3_MAX * (open.has(k) ? 1 : 0.45)) D[k] = 1; }
+  return D;
+}
+// v348: what stands round the building (roads, car parks, gardens, trees, fences) in the building's metres: {x0, y0, x1, y1} or null.
+function _dwB3Out(d){
+  if(!dwUpm(d)) return null; const X = dwBldXf(d), b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity};
+  (d.items || []).forEach(it => { if(!dwOutdoor(it)) return; dwItemCorners(it, d).forEach(q => { const x = X.X(q[0]), y = X.Y(q[1]); if(!isFinite(x) || !isFinite(y)) return; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); }); });
+  return isFinite(b.x0) ? b : null;
 }
 // The slabs of the building: [{polys, holes, z0, z1, k}] in metres; k is the floor they carry.
 function dwBldSlabs(F){
@@ -202,9 +236,15 @@ function dwBld3Build(S){
   S.bb = {x0:box.x0 - cx, x1:box.x1 - cx, y0:box.y0 - cy, y1:box.y1 - cy, z0:Math.min(zlo, ex ? zlo : sel < 0 ? zlo : 0), z1:hi};
   S.size = Math.max(S.size, hi - zlo);
   const mat = (c, a) => new T.MeshLambertMaterial(Object.assign({color:new T.Color(c)}, a || {})), X = x => x - cx, Y = y => y - cy;
-  let verts = 0; const mats = new Map();
+  let verts = 0; const mats = new Map(), real = typeof dwRlOk === "function" && dwRlOk() && !(S.R && dwRlLite()), roofOf = k => sel < 0 ? k === F.length - 1 || !!(F[k].rooms || []).some(r => r.rf) : k !== Math.max(...ks) && !o.only;
+  if(S.R) S.lite = !real;
+  const dets = real ? _dwB3Dets(F, ks, o, new Set(ks.filter(k => ex || !o.slab || (k === Math.max(...ks) && !(sel < 0 && roofOf(k) && !F[k].bld.rf))))) : null;
   ks.forEach(k => {
-    const top = k === Math.max(...ks), M = _dwB3Floor(F, k, {dev:!!o.dev, roof:sel < 0 ? k === F.length - 1 || !!(F[k].rooms || []).some(r => r.rf) : !top && !(o.only)});
+    if(real){
+      const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), det:dets[k], out:dets.out, rl:1}), g = new T.Group(); g.position.set(M.dx - cx, M.dy - cy, zo(k));
+      M.L.forEach(q => { q.userData.nb = 1; g.add(q); }); root.add(g); verts += M.tris * 3; return;
+    }
+    const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k)});
     M.groups.forEach(q => {
       const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(q.pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(q.nrm, 3));
       const key = q.hex + "|" + q.a; let mt = mats.get(key); if(!mt) mats.set(key, mt = mat("#" + q.hex, q.a < 1 ? {transparent:true, opacity:q.a, depthWrite:false, side:T.DoubleSide} : null));
@@ -212,18 +252,21 @@ function dwBld3Build(S){
     });
   });
   if(o.slab){
-    const sm = [mat("#C9CDD1"), mat("#9BA3AC")], sr = [mat("#AEB4BB"), sm[1]];
+    const sm = [mat("#C9CDD1"), mat("#9BA3AC")], sr = [mat("#AEB4BB"), sm[1]]; if(real) [sm[0], sm[1], sr[0]].forEach(q => { q.userData = {rl:{m:"stone", tx:"screed"}}; });
     dwBldSlabs(F).forEach(q => { const k = Math.min(q.k, F.length - 1), e = q.k >= F.length ? zo(F.length - 1) - z[F.length - 1] : q.roof ? zo(q.k - 1) - z[q.k - 1] : zo(q.k) - z[q.k]; if(q.roof ? !on(q.k - 1) || (sel >= 0 && q.k > sel) : !on(k)) return; _dwB3SlabMesh(T, q, X, Y, q.roof || F[k].bld.rf ? sr : sm).forEach(m => { m.position.z = q.z0 + e; root.add(m); }); });
   }
   // cables between the floors, straight up where they leave
   if(o.dev) F.forEach((d, k) => (d.cables || []).forEach(c => { if(!c.xf) return; const j = F.findIndex(q => q.id === c.xf.d); if(j < 0 || !on(k) || !on(j)) return; const p = c.pts, x = dwBldXf(d), a = zo(k) + dwDgRouteH(d), b = zo(j) + dwDgRouteH(F[j]), l = Math.abs(b - a); if(!(l > 0.05)) return; const m = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, l, 8), mat((DW_CABLES[c.t] || DW_CABLES.cat6).c)); m.rotation.x = Math.PI / 2; m.position.set(X(x.X(p[p.length - 2])), Y(x.Y(p[p.length - 1])), (a + b) / 2); root.add(m); }));
   // the ground: far below the basement a plain plane, at street level a ring round the building
-  const low = Math.min(...ks.map(zo)) - 0.4, G = new T.Mesh(new T.PlaneGeometry(S.size * 40, S.size * 40), mat("#C9D1D9")); G.receiveShadow = true; G.position.z = zlo < -0.5 ? low : ex ? zlo - 0.4 : -0.16; if(!(zlo < -0.5 && !ex && !o.only)) root.add(G); else G.geometry.dispose();
+  // v348: with a garden or a road drawn, the street level is where they lie, not under a gap
+  const site = !ex && on(G0) ? _dwB3Out(F[G0]) : null, gz = site ? -0.02 : -0.16;
+  if(site){ const B = S.bb; B.x0 = Math.min(B.x0, site.x0 - cx); B.x1 = Math.max(B.x1, site.x1 - cx); B.y0 = Math.min(B.y0, site.y0 - cy); B.y1 = Math.max(B.y1, site.y1 - cy); S.size = Math.max(S.size, B.x1 - B.x0, B.y1 - B.y0); }
+  const low = Math.min(...ks.map(zo)) - 0.4, G = new T.Mesh(new T.PlaneGeometry(S.size * 40, S.size * 40), mat("#C9D1D9")); G.receiveShadow = true; G.position.z = zlo < -0.5 ? low : ex ? zlo - 0.4 : gz; if(!(zlo < -0.5 && !ex && !o.only)) root.add(G); else G.geometry.dispose();
   S.scene.fog = new T.Fog(0xE9EEF3, S.size * 3, S.size * 14);
-  if(zlo < -0.5 && !ex && !o.only){ const m = 0.03, w = S.headless ? S.size * 0.25 : S.size * 20, sh = new T.Shape(); sh.moveTo(X(box.x0) - w, Y(box.y0) - w); sh.lineTo(X(box.x1) + w, Y(box.y0) - w); sh.lineTo(X(box.x1) + w, Y(box.y1) + w); sh.lineTo(X(box.x0) - w, Y(box.y1) + w); sh.closePath(); const h = new T.Path(); h.moveTo(X(box.x0) - m, Y(box.y0) - m); h.lineTo(X(box.x1) + m, Y(box.y0) - m); h.lineTo(X(box.x1) + m, Y(box.y1) + m); h.lineTo(X(box.x0) - m, Y(box.y1) + m); h.closePath(); sh.holes.push(h); const r = new T.Mesh(new T.ShapeGeometry(sh), mat("#B7C4A8", {transparent:true, opacity:0.62, depthWrite:false, side:T.DoubleSide})); r.geometry.type = "PlaneGeometry"; r.receiveShadow = true; r.position.z = -0.1; root.add(r); }
-  const sz = S.size; S.sun.position.set(-0.45 * sz, -0.75 * sz, 1.4 * sz + hi); S.sun.target.position.set(0, 0, (zlo + hi) / 2);
+  if(zlo < -0.5 && !ex && !o.only){ const m = 0.03, w = S.headless ? S.size * 0.25 : S.size * 20, sh = new T.Shape(); sh.moveTo(X(box.x0) - w, Y(box.y0) - w); sh.lineTo(X(box.x1) + w, Y(box.y0) - w); sh.lineTo(X(box.x1) + w, Y(box.y1) + w); sh.lineTo(X(box.x0) - w, Y(box.y1) + w); sh.closePath(); const h = new T.Path(); h.moveTo(X(box.x0) - m, Y(box.y0) - m); h.lineTo(X(box.x1) + m, Y(box.y0) - m); h.lineTo(X(box.x1) + m, Y(box.y1) + m); h.lineTo(X(box.x0) - m, Y(box.y1) + m); h.closePath(); sh.holes.push(h); const r = new T.Mesh(new T.ShapeGeometry(sh), mat(real ? "#A6A89E" : "#B7C4A8", {transparent:true, opacity:real ? 0.72 : 0.62, depthWrite:false, side:T.DoubleSide})); r.geometry.type = "PlaneGeometry"; r.receiveShadow = true; r.userData.own = 1; r.position.z = site ? gz : -0.1; root.add(r); }
+  const sz = S.size, mx = (S.bb.x0 + S.bb.x1) / 2, my = (S.bb.y0 + S.bb.y1) / 2; S.sun.position.set(mx - (real ? 0.8 : 0.45) * sz, my - (real ? 0.62 : 0.75) * sz, (real ? 1.15 : 1.4) * sz + hi); S.sun.target.position.set(mx, my, (zlo + hi) / 2);
   const sc = S.sun.shadow.camera; sc.left = -sz; sc.right = sz; sc.top = sz; sc.bottom = -sz; sc.near = 0.1; sc.far = sz * 5 + hi; sc.updateProjectionMatrix();
-  S.verts = verts; _dw3Need();
+  S.verts = verts; if(real && S.R) dwRlFinish(S, S.R); _dw3Need();
 }
 // The stacked model for export, without opening the view.
 function _dwB3Scene(F, opt){
@@ -239,8 +282,14 @@ async function dwBld3Images(F, views, opt){
 }
 // Triangles of the whole building, each floor's in groups of its own.
 function dwBld3Tris(F, o){
-  const T = THREE, z = dwBldLevels(F), g = {groups:[], verts:0, cut:false}, id = x => x, add = (q, dz, nm) => { const pos = new Array(q.pos.length); for(let i = 0; i < pos.length; i += 3){ pos[i] = q.pos[i]; pos[i + 1] = q.pos[i + 1]; pos[i + 2] = q.pos[i + 2] + dz; } g.groups.push({hex:q.hex, c:q.c, a:q.a, nm:`${nm} ${q.nm || "Parts"}`.trim(), pos, nrm:q.nrm, uv:q.uv, tex:q.tex}); g.verts += pos.length / 3; };
-  F.forEach((d, k) => { if(g.verts > DW3X_MAXV){ g.cut = true; return; } _dwB3Floor(F, k, {dev:o.dev !== false, roof:true}).groups.forEach(q => add(q, z[k], dwBldLb(d))); });
+  // v348: with the real shapes and finishes when the file stays small enough for a phone, else with plainer furniture
+  if(o.det == null && typeof dwRlOk === "function" && dwRlOk()){
+    const L = F.reduce((a, d) => a + dwRlLoad(d), 0), lim = o.k3 === "glb" ? 2100000 : 1300000; let M = null;
+    for(let det = L <= 110 && o.k3 === "glb" ? 2 : 1; det >= 0; det--){ M = dwBld3Tris(F, Object.assign({}, o, {det, max:det ? lim - 200000 : DW3X_MAXV, tx:o.k3 !== "dxf"})); if(!M.cut && (!det || M.verts <= lim)) break; }
+    return M;
+  }
+  const T = THREE, z = dwBldLevels(F), g = {groups:[], verts:0, cut:false}, id = x => x, add = (q, dz, nm) => { const pos = new Array(q.pos.length); for(let i = 0; i < pos.length; i += 3){ pos[i] = q.pos[i]; pos[i + 1] = q.pos[i + 1]; pos[i + 2] = q.pos[i + 2] + dz; } g.groups.push({hex:q.hex, c:q.c, a:q.a, nm:`${nm} ${q.nm || "Parts"}`.trim(), pos, nrm:q.nrm, uv:q.uv, tex:q.tex, m:q.m}); g.verts += pos.length / 3; };
+  F.forEach((d, k) => { if(g.verts > (o.max || DW3X_MAXV)){ g.cut = true; return; } _dwB3Floor(F, k, {dev:o.dev !== false, roof:true, det:o.det, tx:o.tx}).groups.forEach(q => add(q, z[k], dwBldLb(d))); });
   if(o.slab !== false){ const root = new T.Group(), m = new T.MeshLambertMaterial({color:new T.Color("#C9CDD1")}); m.name = "Slab"; dwBldSlabs(F).forEach(q => _dwB3SlabMesh(T, q, id, id, [m, m]).forEach(x => { x.position.z = q.z0; root.add(x); })); const M = _dw3xTris({root}); M.groups.forEach(q => add(q, 0, "")); _dw3Dispose(root); }
   return g;
 }
@@ -314,7 +363,7 @@ async function dwBldExport(F, X, say){
   if(X.f === "3d"){
     if(!await needLib("THREE", "the 3D export")) return null; const L = F.filter(d => dwUpm(d) && ((d.walls || []).length || (d.items || []).length)); if(!L.length) throw new Error("Draw the walls of a floor first"); msg("Building the model\u2026"); await rest();
     if(X.k3 === "png"){ const V = ["iso", "front", "right", "back", "left"], im = await dwBld3Images(L, V, {dev:X.dev !== false}); if(!im.length) throw new Error("This device's browser does not offer WebGL, which the 3D pictures need"); return {data:new Blob([dw3xZip(im.map((q, i) => ({name:`${base} 3D${DW3X_VIEWS[V[i]].f}.png`, data:_dwUnB64(q.url.split(",")[1])})))], {type:"application/zip"}), name:base + " 3D pictures.zip", mime:"application/zip"}; }
-    const M = dwBld3Tris(L, {dev:X.dev !== false}); if(M.cut) toast("The model is very large \u2014 the upper floors were left out", 6000);
+    const M = dwBld3Tris(L, {dev:X.dev !== false, k3:X.k3}); if(M.cut) toast("The model is very large \u2014 the upper floors were left out", 6000);
     if(X.k3 === "glb") return {data:new Blob([dw3xGlb(M, F[0].bld.nm || base)], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary"};
     if(X.k3 === "obj"){ const nm = base.replace(/[^\w\- ]+/g, "_").trim() || "model", q = dw3xObj(M, nm); return {data:new Blob([dw3xZip([{name:nm + ".obj", data:q.obj}, {name:nm + ".mtl", data:q.mtl}].concat(q.tex || []))], {type:"application/zip"}), name:base + " OBJ.zip", mime:"application/zip"}; }
     return {data:dw3xDxf(M, {d:{upm:1}, cx:0, cy:0}), name:base + " 3D.dxf", mime:"application/dxf"};

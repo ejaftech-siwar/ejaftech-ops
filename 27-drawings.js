@@ -619,7 +619,7 @@ function dwFoot(it, d){
 }
 // Label beside a symbol: below-right unless the item says otherwise.
 const DW_LABEL_POS = {br:[1.15,-1.15,"l","t"], bl:[-1.15,-1.15,"r","t"], tr:[1.15,1.15,"l","b"], tl:[-1.15,1.15,"r","b"],
-                      r:[1.3,0,"l","m"], l:[-1.3,0,"r","m"], t:[0,1.35,"c","b"], b:[0,-1.35,"c","t"]};
+                      r:[1.3,0,"l","m"], l:[-1.3,0,"r","m"], t:[0,1.35,"c","b"], b:[0,-1.35,"c","t"], c:[0,0,"c","m"]};      // c (v348): in the middle, for what has a size on the plan
 function dwItemPrims(it, d, opt){
   const o = opt || {}, out = [];
   const K = dwKind(it.k);
@@ -2032,6 +2032,16 @@ async function dwDelMarkPhoto(did, iid, idx){
   dwFileDel(ph.fid, ph.parts);
   return true;
 }
+// v348: the comment under a photo of a device. Found by the photo's own file, so it
+// stays with its picture when another one is added or removed meanwhile.
+async function dwSetMarkPhotoCap(did, iid, fid, text){
+  const cur = dwMarkOf(did, iid), i = cur ? (cur.ph || []).findIndex(x => x.fid === fid) : -1; if(i < 0) return false;
+  const rec = {...dwClone(cur), id:did + "_" + iid, by:dwMe(), at:dwNow()};
+  rec.ph[i].caption = String(text || "").slice(0, PH_CAP_MAX);
+  dwStatePut("drawingMarks", rec);
+  if(!await fbSave("drawingMarks", rec)){ if(dwMarkOf(did, iid) === rec) dwStatePut("drawingMarks", cur); return false; }
+  return true;
+}
 // A drawing that leaves the Recycle Bin for good takes its files with it.
 async function dwAfterPurge(t){
   try{
@@ -2090,5 +2100,5 @@ function dwDeviceBlockHTML(devId){
 Object.assign(window, {DW_SYS, DW_SYS_ORDER, DW_KINDS, DW_CABLES, DW_IEC2025, DW_DORI, DW_COV_STD, DW_PAPER, DW_UNITS, DW_MARK, DW_STATUS,
   dwCanEdit, dwCanView, subscribeDrawings, renderDrawings, dwFilePut, dwFileGet, dwFileDel, dwBgLoad, dwParseDXF, _dwDxfCore,
   dwBgEncode, dwBgDecode, dwCoverage, dwCovDist, dwItemPrims, dwCablePrims, dwZonePrims, dwNotePrims, dwCovPrims, dwCableLen,
-  dwProgress, dwSetMark, dwAddMarkPhoto, dwDelMarkPhoto, dwAfterPurge, dwPlacementsOfDevice, dwDeviceChip, dwDeviceBlockHTML,
+  dwProgress, dwSetMark, dwAddMarkPhoto, dwDelMarkPhoto, dwSetMarkPhotoCap, dwAfterPurge, dwPlacementsOfDevice, dwDeviceChip, dwDeviceBlockHTML,
   dwImportFile, dwApplyBg, dwSheet, dwSheetClose, dwNextTag, dwAci, dwGzip, dwGunzip});

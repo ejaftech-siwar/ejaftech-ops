@@ -1517,8 +1517,8 @@ html.rte-lock,html.rte-lock body{overflow:hidden !important}
 .pmx-rn{font-size:11px;font-weight:800;color:var(--muted);min-width:22px}
 .pmx-sel{padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:12px;font-weight:700;max-width:46%}
 .pmx-x{margin-inline-start:auto;width:30px;height:30px;border:none;border-radius:8px;background:#FDECEA;color:#C62828;font-weight:800;font-size:16px;line-height:1;cursor:pointer;flex:0 0 auto}
-.pmx-ta,.pmx-row input,.pmx-chk input,.pmx-in,.pmx-phi input{width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:14px;box-sizing:border-box;outline:none}
-.pmx-ta:focus,.pmx-row input:focus,.pmx-chk input:focus,.pmx-in:focus,.pmx-phi input:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(--r2E5FA3,46,95,163),.12)}
+.pmx-ta,.pmx-row input,.pmx-chk input,.pmx-in{width:100%;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:14px;box-sizing:border-box;outline:none}
+.pmx-ta:focus,.pmx-row input:focus,.pmx-chk input:focus,.pmx-in:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(--r2E5FA3,46,95,163),.12)}
 .pmx-ta{resize:vertical;min-height:54px;line-height:1.5;display:block}
 .pmx-row-h .pmx-grow{flex:1;width:auto;min-width:150px}
 .pmx-2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
@@ -1531,13 +1531,6 @@ html.rte-lock,html.rte-lock body{overflow:hidden !important}
 .pmx-chk .pmx-x{margin-inline-start:0}
 .pmx-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
 .pmx-tot{font-size:11.5px;font-weight:700;color:var(--ink-brand);margin:2px 0 8px}
-.pmx-ph{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
-.pmx-phi{position:relative;width:118px}
-.pmx-phi img{width:118px;height:88px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
-.pmx-phi input{margin-top:5px;padding:5px 7px !important;font-size:11px !important}
-.pmx-phx,.pmx-pha{position:absolute;width:24px;height:24px;border:none;border-radius:50%;color:#fff;font-weight:800;cursor:pointer;line-height:1;padding:0}
-.pmx-phx{top:-7px;inset-inline-end:-7px;background:#C62828}
-.pmx-pha{top:60px;inset-inline-end:-7px;background:var(--t03308B,#03308B);font-size:11px}
 .pmx-hint{font-size:11px;color:var(--muted);margin-inline-start:8px}
 .pmx-opt{display:flex;align-items:center;gap:9px;font-size:13px;padding:7px 0;cursor:pointer}
 .pmx-opt input{width:18px;height:18px;flex:0 0 auto;accent-color:var(--t2E5FA3,#2E5FA3)}
@@ -2158,12 +2151,6 @@ button.ev-chip{ cursor:pointer; color:var(--ink-brand); font-weight:700 }
 .rs-drop-tx{ display:flex; flex-direction:column; gap:2px; min-width:0 }
 .rs-drop-tx b{ font-size:14px; color:var(--text) }
 .rs-drop-tx small{ font-size:11.5px; color:var(--muted) }
-.rs-thumbs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:10px 0 4px }
-.rs-th{ position:relative; aspect-ratio:1; border-radius:10px; overflow:hidden; border:1px solid var(--line); background:var(--surface-2) }
-.rs-th img{ width:100%; height:100%; object-fit:cover; display:block }
-.rs-th-kb{ position:absolute; left:6px; bottom:6px; background:rgba(var(--r0F172A,15,23,42),.74); color:#fff; font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px }
-.rs-th-x{ position:absolute; top:6px; right:6px; width:26px; height:26px; border-radius:50%; border:none; background:#C62828; color:#fff;
-  font-size:15px; font-weight:700; line-height:1; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,.3) }
 
 /* the job this visit continues, and one tab per project */
 .rs-job{ background:var(--tEEF4FF,#EEF4FF); border:1px solid var(--tC9DAF5,#C9DAF5); border-left:4px solid var(--t2E5FA3,#2E5FA3); border-radius:10px; padding:10px 12px; margin:10px 0 4px }
@@ -2335,10 +2322,6 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-stc button.on{background:color-mix(in srgb,var(--c) 80%,#000);color:#fff;border-color:var(--c)}
 .dw-mark textarea{margin-top:4px;min-height:44px}
 .dw-phs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.dw-phw{position:relative;width:64px;height:64px;border-radius:9px;overflow:hidden;background:var(--surface-2);border:1px solid var(--line)}
-.dw-phw img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
-.dw-phw img.off{opacity:.3}
-.dw-phw button{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(0,0,0,.55);color:#fff;font-size:11px;cursor:pointer}
 .dw-addph{width:64px;height:64px;border-radius:9px;border:1.5px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;color:var(--muted);cursor:pointer}
 .dw-addph span{font-size:10px;font-weight:700}
 .dw-addph input{display:none}
@@ -2573,6 +2556,9 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 /* v317: cut-height slider in the 3D bar */
 .dw3-bar input.dw3-cut{flex:0 1 120px;min-width:90px;accent-color:var(--t2E5FA3,#2E5FA3)}
 /* ═══ v294: MEP — POWER, CONTAINMENT, DATA CENTRE ═══════════════════════════ */
+.dw-ic{display:inline-flex;vertical-align:-2.5px;margin-inline-end:5px}
+.dw-surr{padding:2px 10px 6px}
+.dw-surr .btn{width:100%}
 .dw-mep-feed{display:flex;align-items:center;gap:8px;padding:2px 10px 4px;font-size:12px;color:var(--muted);font-weight:700}
 .dw-mep-feed select{flex:1 1 auto;min-width:0;font:inherit;font-size:12.5px;padding:5px 8px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--text)}
 /* v314: the routes of each system: cable, conduit, discharge pipe */
@@ -2740,7 +2726,7 @@ html[data-sun="1"]:not([data-theme="dark"]) .tab{font-weight:700}
   :is(.bd-chip,.r360-chip,.pmx-stb,.dl-tool,button.ev-chip,.hl-flag,.proj-chip[onclick]):not(.dw-ed *)::after{content:"";position:absolute;inset:-7px -2px}
   /* small round and square icon buttons: × delete, close, fold, header icons */
   :is(.pmx-x,.dlpb-x,.upd-x,.bd-col-c,.al-x,.ev-x):not(.dw-ed *){position:relative}   /* v347: not .rs-th-x: it stands in the corner of its photo (absolute); made relative it dropped under the picture, out of the box, and an Admin on a phone could not remove a Resolution photo */
-  :is(.pmx-x,.dlpb-x,.upd-x,.bd-col-c,.al-x,.ev-x,.rs-th-x):not(.dw-ed *)::after{content:"";position:absolute;inset:-9px}
+  :is(.pmx-x,.dlpb-x,.upd-x,.bd-col-c,.al-x,.ev-x):not(.dw-ed *)::after{content:"";position:absolute;inset:-9px}
   button:is([style*="width:24px"],[style*="width:26px"],[style*="width:28px"],[style*="width:30px"],[style*="width:32px"],[style*="width:34px"],[style*="width:36px"]):not([style*="position:absolute"]):not([style*="position:fixed"]):not(.dw-ed *){position:relative}
   button:is([style*="width:24px"],[style*="width:26px"],[style*="width:28px"],[style*="width:30px"],[style*="width:32px"],[style*="width:34px"],[style*="width:36px"]):not(.dw-ed *)::after{content:"";position:absolute;inset:-8px}
   /* tick boxes and round choices: bigger box, and the whole line is the target */
@@ -2864,6 +2850,8 @@ html[data-sun="1"]:not([data-theme="dark"]) .tab{font-weight:700}
 .phv-mid img{margin:auto;max-width:100%;max-height:100%;object-fit:contain;cursor:zoom-in;transition:opacity .2s}
 .phv-mid img.wait{opacity:.65;filter:blur(1px);width:min(92vw,900px)}
 .phv-mid img.big{max-width:none;max-height:none;width:250%;cursor:zoom-out}
+.phv-cap{flex:0 0 auto;max-height:28vh;overflow:auto;margin:0 auto;padding:10px 16px;width:min(100%,820px);font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:start}   /* v348 */
+.phv-cap[hidden]{display:none}
 .phv-bot{justify-content:center;gap:18px}
 .phv.one .phv-bot{display:none}
 .phv-n{min-width:52px;text-align:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -3351,3 +3339,28 @@ tr[style*="linear-gradient"]>td{background:transparent!important}
 .dw-camh em.bad{color:var(--warn-ink);font-weight:600}
 .dw-camh-p{margin:6px 0 2px}
 .dw-camh-p .dw-acts{margin-top:8px}
+
+/* ═══ v348 · a comment under every photo ═════════════════════════════════
+   One card for each photo of a form: the picture with its buttons, and beside it
+   the box for the comment, which grows with what is written. One card to a row on
+   a phone, two or more where there is room. */
+.phc{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px;margin-top:10px}
+.phc-i{display:flex;gap:10px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);min-width:0}
+.phc-p{flex:0 0 92px;width:92px}
+.phc-p img{display:block;width:92px;height:92px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:zoom-in}
+.phc-p img.off{opacity:.3}
+.phc-bs{display:flex;gap:6px;margin-top:6px}
+.phc-b{flex:1;height:32px;min-width:0;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font-size:15px;font-weight:700;line-height:1;cursor:pointer}
+.phc-x{color:var(--danger)}
+.phc-b:focus-visible{outline:3px solid var(--brand-acc,#C9A84C);outline-offset:1px}
+.phc-t{flex:1;min-width:0;display:flex;flex-direction:column}
+.phc-n{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--muted);margin:0 2px 4px}
+.phc-n b{font-size:12px;color:var(--text)}
+.phc-n .phc-c{margin-inline-start:auto}
+.phc-c{font-size:10.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+textarea.phc-ta,.field textarea.phc-ta,.phc textarea.phc-ta{flex:1 0 auto;display:block;width:100%;box-sizing:border-box;min-height:66px;max-height:320px;margin:0;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;
+  background:var(--card);color:var(--text);font:inherit;font-size:14px;font-weight:400;line-height:1.55;resize:vertical;outline:none;field-sizing:content}
+textarea.phc-ta:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(--r2E5FA3,46,95,163),.12)}
+.phc-ro{font-size:13px;line-height:1.6;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;text-align:start}
+.phc-none{font-size:12px;color:var(--muted)}
+@media (pointer:coarse){ .phc-b{height:40px} }

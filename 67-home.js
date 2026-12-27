@@ -106,6 +106,12 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:348, L:[
+    {ic:"\u{1F6CB}\uFE0F", t:"3D that looks like the real thing", d:"Furniture, sanitary ware, stairs, lifts, doors, cameras, panels, trees and cars are real models now, with materials, reflections and shadows, for one floor and for a whole building.", tab:"Drawings", at:"Open a drawing, then 3D"},
+    {ic:"\u{1F6E3}\uFE0F", t:"Roads round a building", d:"Lanes, kerbs, sidewalks, bends, junctions, crossings and entrances. Or the road, car park, garden and fence in one step.", tab:"Drawings", can:() => dwCanEdit(), at:"Open the ground floor, Add, then Roads"},
+    {ic:"\u2194\uFE0F", t:"Change length and width by dragging", d:"Tap an object and pull one of its squares. Tap the square to type the number.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing and tap an area, a car park, a column or a sofa"},
+    {ic:"\u{1F4F7}", t:"Write under every photo", d:"Each photo of a report has a box for your comment, in Arabic, Kurdish or English. It prints under the photo with its number.", tab:"Technical Report", go:() => { window._techRptView = "sys"; switchTab("Technical Report"); }},
+    {ic:"\u{1F4CB}", t:"Daily Log photos in its PDF", d:"Tick \u201CPrint the photos with their comments\u201D before you export. They come at the end, under each entry.", tab:"Daily Log Report"}]},
   {v:347, L:[
     {ic:"\u2328\uFE0F", t:"What you are typing stays", d:"Words half written no longer disappear when somebody else\u2019s record arrives, and an evening entry finished after midnight keeps its day."},
     {ic:"\u2705", t:"Close job closes it as Closed", d:"Before this version the Dashboard button could write Cancelled. Look once in the Work Log at the entries that say so.", tab:"Daily Log", can:() => isAdmin(), find:"Work Log"},
@@ -265,7 +271,7 @@ function galRows(){
     (state.drawingMarks || []).forEach(m => {
       const d = (m.ph || []).length ? D.get(m.did) : null; if(!d) return;
       const it = (d.items || []).find(x => x.id === m.iid);
-      m.ph.forEach((p, i) => put("drawings", m.did, i, {fid:p.fid, parts:p.parts}, projectList(d), placeList(d, "area"), placeList(d, "site"), p.at || m.at, p.by || "", [it && it.tag, dwTitleOf(d)].filter(Boolean).join(" \u00B7 ")));
+      m.ph.forEach((p, i) => put("drawings", m.did, i, {fid:p.fid, parts:p.parts, caption:p.caption || ""}, projectList(d), placeList(d, "area"), placeList(d, "site"), p.at || m.at, p.by || "", [it && it.tag, dwTitleOf(d)].filter(Boolean).join(" \u00B7 ")));
     });
   }
   // QHSE records name their place on one line: "Site", "Area" or "Area › Site"
@@ -274,7 +280,7 @@ function galRows(){
     const bits = String(typeof placeNow === "function" ? placeNow(r.project, r.site) : r.site || "").split("\u203A").map(x => x.trim()).filter(Boolean);
     const p = (state.projects || []).find(x => String(x.name || "").trim() === String(r.project || "").trim()), A = p ? getProjectAreas(p) : [];
     const areas = bits.length > 1 ? [bits[0]] : bits.filter(b => A.some(a => String(a.name).trim() === b)), sites = bits.length > 1 ? bits.slice(1) : bits.filter(b => !areas.includes(b));
-    r.photos.forEach((x, i) => { if(_galPic(x)) put("qhse", r.id, i, x, projectList(r), areas, sites, r.date, r.byName || r.by || "", [r.ref, x.cap].filter(Boolean).join(" \u00B7 ")); });
+    r.photos.forEach((x, i) => { if(_galPic(x)) put("qhse", r.id, i, x, projectList(r), areas, sites, r.date, r.byName || r.by || "", r.ref || ""); });
   });
   return _galSort(out);
 }
@@ -384,7 +390,7 @@ function _galCap(r){
 }
 function galView(n){
   const G = _gal; if(!G) return;
-  phOpen(G.list.map(r => ({...r.img, cap:_galCap(r), ...(r.k === "drawings" ? {data:r.th || "", get:() => galFull(r)} : {})})), n, {title:"Site photo"});
+  phOpen(G.list.map(r => ({...r.img, caption:phCap(r.img), cap:_galCap(r), ...(r.k === "drawings" ? {data:r.th || "", get:() => galFull(r)} : {})})), n, {title:"Site photo"});
 }
 
 // ── Before and after ──────────────────────────────────────────────────────
@@ -425,7 +431,7 @@ async function _galCmpLoad(side){
   const r = G.list[C[side]], fig = document.querySelector("#gaCmp .ga-" + side); if(!r || !fig) return;
   const img = fig.querySelector("img"), cap = fig.querySelector("figcaption"), who = side === "a" ? "Before" : "After", run = ++C.run;
   C["r" + side] = run; C.im[side] = null;
-  const say = t => { cap.textContent = [who, r.date ? fmtDate(r.date) : "", t].filter(Boolean).join(" \u00B7 "); };
+  const say = t => { cap.textContent = [who, r.date ? fmtDate(r.date) : "", t, t ? "" : _galCut(phCap(r.img), 90)].filter(Boolean).join(" \u00B7 "); };
   const small = r.th || phSrc(r.img); if(small) img.src = small; else img.removeAttribute("src");
   fig.classList.add("wait"); say("loading\u2026"); _galMarks(true);
   let full = "", bad = ""; try{ full = await galFull(r); }catch(e){ bad = isOffline() ? "not on this phone yet" : "could not be loaded"; }
@@ -449,16 +455,20 @@ async function galSave(share){
   if(!C.im.a || !C.im.b) return toast("One moment, the photos are still loading");
   try{
     const W = 2000, P = 40, w = (W - P * 3) / 2, one = s => { const e = C.im[s].el; return {e, r:C.im[s].r, w:e.naturalWidth, h:e.naturalHeight}; }, A = one("a"), B = one("b");
-    const h = Math.round(Math.min(1500, Math.max(w * A.h / A.w, w * B.h / B.w))), top = 118, cv = document.createElement("canvas"); cv.width = W; cv.height = top + 74 + h + P;
-    const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, cv.height);
+    const h = Math.round(Math.min(1500, Math.max(w * A.h / A.w, w * B.h / B.w))), top = 118, cv = document.createElement("canvas"); cv.width = W;
+    // v348: the comment of each photo under it
+    const F = "'Segoe UI',Roboto,'Noto Sans Arabic',Tahoma,Arial,sans-serif", x = cv.getContext("2d"), cf = "400 30px " + F, cl = [A, B].map(q => phCapLines(x, phCap(q.r.img), w, cf, 6)), n = Math.max(cl[0].length, cl[1].length);
+    cv.height = top + 74 + h + P + (n ? n * 44 + 18 : 0);
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, cv.height);
     const text = (t, X, Y, f, c, max) => { x.font = f; x.fillStyle = c; x.textAlign = "left"; x.textBaseline = "alphabetic"; let s = String(t); while(s.length > 4 && x.measureText(s).width > max) s = s.slice(0, -2).trimEnd() + "\u2026"; x.fillText(s, X, Y); };
-    const F = "'Segoe UI',Roboto,'Noto Sans Arabic',Tahoma,Arial,sans-serif", rs = [A.r, B.r], sameP = rs[0].ps[0] === rs[1].ps[0] ? rs[0].ps[0] : "", s0 = rs[0].sites.join(", "), s1 = rs[1].sites.join(", ");
+    const rs = [A.r, B.r], sameP = rs[0].ps[0] === rs[1].ps[0] ? rs[0].ps[0] : "", s0 = rs[0].sites.join(", "), s1 = rs[1].sites.join(", ");
     text(_galWhere().replace(" \u203A no site written", "") || [sameP, s0 === s1 ? s0 : ""].filter(Boolean).join(" \u203A ") || "Before and after", P, 78, "700 46px " + F, "#0F2347", W - P * 2);
     x.fillStyle = "#C9A84C"; x.fillRect(P, 98, W - P * 2, 5);
-    [[A, "Before", P], [B, "After", P * 2 + w]].forEach(([q, lb, X]) => {
+    [[A, "Before", P], [B, "After", P * 2 + w]].forEach(([q, lb, X], s) => {
       text([lb, q.r.date ? fmtDate(q.r.date) : ""].filter(Boolean).join("  \u00B7  "), X, top + 48, "700 34px " + F, "#1B3A6B", w);
       const k = Math.min(w / q.w, h / q.h), dw = q.w * k, dh = q.h * k; x.fillStyle = "#EEF2F7"; x.fillRect(X, top + 74, w, h);
       x.drawImage(q.e, X + (w - dw) / 2, top + 74 + (h - dh) / 2, dw, dh);
+      phCapDraw(x, cl[s], X, top + 74 + h + 48, w, 44, cf, "#1A1A2E");
     });
     const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", 0.88)); if(!blob) throw new Error("no picture");
     const name = ["girek-before-after", G.proj, G.site !== "\u2014" && G.site, rs[0].date, rs[1].date].map(s => String(s || "").replace(/[^\w.\-]+/g, "_").replace(/^_+|_+$/g, "")).filter(Boolean).join("-").slice(0, 110) + ".jpg";

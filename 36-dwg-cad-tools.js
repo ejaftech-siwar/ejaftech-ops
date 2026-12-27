@@ -1344,7 +1344,7 @@ window.dwCadMore = async function(){
     typeof DW_OMODES !== "undefined" ? {v:"cdim", label:"↔ Dimension — linear or aligned"} : null,
     typeof DW_OMODES !== "undefined" ? {v:"crad", label:"⌀ Radius or diameter"} : null,
     typeof DW_OMODES !== "undefined" ? {v:"chat", label:"▨ Hatch — tap inside an outline"} : null,
-    typeof DW_OMODES !== "undefined" ? {v:"cins", label:"⧉ Insert block"} : null,
+    typeof DW_OMODES !== "undefined" ? {v:"cins", label:"⊞ Insert block"} : null,
     typeof DW_OMODES !== "undefined" && n ? {v:"mkblk", label:`▣ Make a block of the ${n} picked`} : null,
     typeof DW_OMODES !== "undefined" && n ? {v:"explode", label:`✂ Explode the ${n} picked`} : null,
     n ? {v:"erase", label:`🗑 Erase the ${n} picked`, danger:true} : null, {v:"layers", label:"▤ AutoCAD layers"}].filter(Boolean), {title:"CAD"});

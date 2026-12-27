@@ -322,7 +322,7 @@ window.pmxAddPhotos = async function(input, sysId){
   }catch(e){ toast("Photo error: " + (e.message || "failed")); }
 };
 window.pmxDelPhoto = function(gi){ (window._pmxPhotos || []).splice(gi, 1); _pmxDirty(); render(); };
-window.pmxPhotoCap = function(gi, v){ const p = (window._pmxPhotos || [])[gi]; if(p){ p.caption = v; _pmxDirty(); } };
+window.pmxPhotoCap = function(gi, v){ phCapSet("_pmxPhotos", gi, v); };
 
 // Systems and equipment from Assets: one system per ELV discipline found on
 // the project's register, its equipment grouped by device and model with the
@@ -485,16 +485,10 @@ function _pmxExtraHTML(s, i){
 }
 function _pmxPhotosHTML(sysId){
   const all = window._pmxPhotos || [];
-  const mine = all.map((p, gi) => ({p, gi})).filter(x => String(x.p.sys || "") === String(sysId || ""));
   return `<label class="btn btn-sm btn-secondary" style="cursor:pointer">\u{1F4F7} Add photos
       <input type="file" accept="image/*" multiple style="display:none" onchange="pmxAddPhotos(this,${jsArg(String(sysId || ""))})"></label>
     <span class="pmx-hint">${all.length} / ${photoMax()} in this report</span>
-    ${mine.length ? `<div class="pmx-ph">${mine.map(({p, gi}) => `<div class="pmx-phi">
-        <img src="${escapeHtml(p.data)}" alt="">
-        <button type="button" class="pmx-phx" title="Remove" onclick="pmxDelPhoto(${gi})">×</button>
-        <button type="button" class="pmx-pha" title="Annotate" onclick="annoOpen('_pmxPhotos',${gi})">✎</button>
-        <input value="${escapeHtml(p.caption || "")}" placeholder="Caption" oninput="pmxPhotoCap(${gi},this.value)">
-      </div>`).join("")}</div>` : ""}`;
+    ${photoCardsHTML(all, {ref:"_pmxPhotos", only:p => String(p.sys || "") === String(sysId || ""), del:gi => `pmxDelPhoto(${gi})`, mark:gi => `annoOpen('_pmxPhotos',${gi})`})}`;
 }
 function _pmxStatusPills(i, cur){
   return `<div class="pmx-st">${PMX_STATUS.map(o => {
@@ -753,12 +747,9 @@ window.generatePmxReport = async function(){
   const preventive = /preventive/i.test(mtype);
   const period = [P.from ? fmtDate(P.from) : "", P.to ? fmtDate(P.to) : ""].filter(Boolean).join(" — ");
   const onSite = [P.timeIn, P.timeOut].filter(Boolean).join(" – ");
-  const photoGrid = (list, off) => `<div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:4px">${list.map((p, k) =>
-    `<div style="width:220px;page-break-inside:avoid;break-inside:avoid"><img src="${esc(p.data)}" style="width:220px;height:165px;object-fit:cover;border:1px solid #ccc;border-radius:6px"><div style="font-size:8.5pt;color:#555;text-align:center;margin-top:2px;line-height:1.35">${esc(f(p.caption) ? p.caption : "Photo " + ((off || 0) + k + 1))}</div></div>`).join("")}</div>`;
   // A heading never sits alone at the foot of a page: it travels with the
-  // first row of photos; the rest flow on after it.
-  const photoBlock = (head, list) => `<div style="page-break-inside:avoid;break-inside:avoid">${head}${photoGrid(list.slice(0, 3), 0)}</div>`
-    + (list.length > 3 ? photoGrid(list.slice(3), 3) : "");
+  // first row of photos; the rest flow on after it (rptPhotosHTML in 02).
+  const photoBlock = (head, list) => rptPhotosHTML(list, head);
   // Non-breaking hyphen: Word ignores nowrap, and "S1-" / "I2" split over two lines reads badly.
   const refc = r => ({html:esc(r).replace(/-/g, "&#8209;"), nowrap:true, toString:() => r});
 

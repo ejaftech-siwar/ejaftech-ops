@@ -25,7 +25,7 @@ function dwFilmModel(d, marks){
     let h = (Array.isArray(m.hist) ? m.hist : []).filter(x => x && DW_MARK[x.st] && _filmDay(x.at));
     if(!h.length && DW_MARK[m.st] && m.st !== "planned" && _filmDay(m.at)) h = [{st:m.st, at:m.at}];
     let was = "planned"; h.slice().sort((a, b) => a.at < b.at ? -1 : 1).forEach(x => { if(x.st === was) return; was = x.st; raw.push({at:String(x.at), day:_filmDay(x.at), iid:m.iid, st:x.st}); });
-    (m.ph || []).forEach(x => { if(x && x.fid && _filmDay(x.at)) ph.push({at:String(x.at), day:_filmDay(x.at), fid:x.fid, parts:x.parts || 1, iid:m.iid}); });
+    (m.ph || []).forEach(x => { if(x && x.fid && _filmDay(x.at)) ph.push({at:String(x.at), day:_filmDay(x.at), fid:x.fid, parts:x.parts || 1, iid:m.iid, cap:phCap(x)}); });
   });
   if(!raw.length) return {items, ev:[], days:[], ph:[], marked:0};
   raw.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
@@ -128,7 +128,8 @@ function _filmDraw(V){
   if(V.photos && V.phs){
     let p = null; for(const q of V.phs) if(q.u <= V.u && V.im[q.fid]) p = q; const age = p ? (V.u - p.u) * V.secs : 9;
     if(p && age < 2.2){ const im = V.im[p.fid], bw = Math.min(W * 0.34, 330), bh = Math.min(bw * im.naturalHeight / im.naturalWidth, V.ph * 0.6), w = bh * im.naturalWidth / im.naturalHeight, it = V.M.items.find(q => q.id === p.iid), a = Math.min(1, age / 0.2, (2.2 - age) / 0.3);
-      g.globalAlpha = Math.max(0, a); g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 14; g.fillRect(W - w - 30, V.top + 16, w + 12, bh + 36); g.shadowBlur = 0; g.drawImage(im, W - w - 24, V.top + 22, w, bh); _filmTxt(g, (it && it.tag) || "", W - w - 22, V.top + bh + 38, 16, 700, "#1A2433", "left", w - 8); g.globalAlpha = 1; }
+      g.globalAlpha = Math.max(0, a); g.fillStyle = "#fff"; g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 14; const cf = '500 14px Inter, "IBM Plex Sans Arabic", Arial, sans-serif', cl = p.cap ? phCapLines(g, p.cap, w - 6, cf, 2) : [];       // v348: its comment, two lines at most
+      g.fillRect(W - w - 30, V.top + 16, w + 12, bh + 36 + (cl.length ? cl.length * 19 + 2 : 0)); g.shadowBlur = 0; g.drawImage(im, W - w - 24, V.top + 22, w, bh); _filmTxt(g, (it && it.tag) || "", W - w - 22, V.top + bh + 38, 16, 700, "#1A2433", "left", w - 8); phCapDraw(g, cl, W - w - 22, V.top + bh + 64, w - 6, 19, cf, "#33404F"); g.globalAlpha = 1; }
   }
   const s = document.getElementById("filmU"); if(s && document.activeElement !== s) s.value = Math.round(V.u * 1000); const t = document.getElementById("filmD"); if(t) t.textContent = `${_filmDate(A.day)}, ${A.pct}%`;
 }

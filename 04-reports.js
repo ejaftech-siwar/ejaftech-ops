@@ -237,6 +237,11 @@ function renderDailyLogReport(){
       </div>
     </div>
     <p style="font-size:11px;color:var(--muted);margin:0 0 14px;line-height:1.6">This report follows the header <strong>period</strong> and all <strong>global filters</strong> (branch, employee, project, work type…). Adjust them, then export.${_eno!==null?` It is also narrowed to <strong>entry #${String(_eno).padStart(3,"0")}</strong>, set in the Daily Log. <button class="btn btn-sm btn-secondary" onclick="dailyEntryNo='';render()">Show all entries</button>`:""}</p>
+    ${(()=>{ const q = dlPhotosNote(rows), on = !!window._dlPdfPhotos && q.n > 0;   // v348: chosen at each export
+      return `<label style="display:flex;gap:11px;align-items:flex-start;min-height:44px;padding:11px 12px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);cursor:${q.n?"pointer":"default"}">
+        <input type="checkbox" id="dlPdfPh" ${on?"checked":""} ${q.n?"":"disabled"} onchange="dlPdfPhotosSet(this.checked)" style="flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--t03308B,#03308B);cursor:inherit">
+        <span style="min-width:0"><span style="display:block;font-size:13px;font-weight:700;color:var(--text)">Print the photos with their comments</span>
+        <span style="display:block;font-size:11.5px;line-height:1.5;color:${q.over?"var(--danger)":"var(--muted)"};margin-top:2px">${escapeHtml(q.text)}</span></span></label>`; })()}
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button onclick="exportDailyPDF()" style="flex:1;min-width:150px;background:var(--t03308B,#03308B);color:var(--acc,#C9A84C);border:none;padding:14px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(var(--r1B3A6B,27,58,107),0.22)">📄 Export PDF</button>
       <button onclick="exportDailyExcel()" style="flex:1;min-width:150px;background:#1B5E20;color:#fff;border:none;padding:14px;border-radius:12px;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 10px rgba(27,94,32,0.22)">📊 Export Excel</button>

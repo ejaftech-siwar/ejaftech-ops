@@ -394,6 +394,8 @@ function _dwRk3Shot(S, view, w, h){
     Rn.shadowMap.enabled = true; Rn.shadowMap.type = T.PCFSoftShadowMap;
     S.sun.castShadow = true; S.sun.shadow.mapSize.set(2048, 2048); S.sun.shadow.bias = -0.0005;
     const C = _dwRk3Cam(S, view, w / h);
+    // v348: steel that shines and a softer light
+    if(typeof dwRlDress === "function" && dwRlOk()) try{ S.hemi = S.hemi || S.scene.children.find(o => o.isHemisphereLight); S.size = 3; if(dwRlDress(S, Rn, {sky:false, keepSun:1, sun:1.0})){ Rn.toneMapping = T.NoToneMapping; if(!S.rlC){ S.ground.material.dispose(); S.ground.material = new T.ShadowMaterial({opacity:0.2}); S.scene.children.forEach(o => { if(o.isAmbientLight) o.intensity = 0.05; }); } S.rlC = dwRlSkin(S.scene, S.rlC); } }catch(e){ console.warn("rack picture", e); }
     Rn.render(S.scene, C.cam);
     return cv.toDataURL("image/png");
   }catch(e){ return ""; }

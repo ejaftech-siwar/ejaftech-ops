@@ -310,6 +310,16 @@ async function qhPackExcel(refNo, recs, p, period){
       if(lines.length) add(K.pre + " rows · " + T.lb.split(" (")[0].trim(), top.concat([["Record"].concat(T.cols.map(C => C.lb))], lines), 3);
     });
   });
+  // v348: pictures cannot go into a sheet; what was written under them can
+  const caps = p.photos === false ? [] : [].concat(...recs.map(r => (r.photos || []).map((x, i) => [r.ref || "", (qhKind(r.kind) || {}).lb || "", "Photo " + (i + 1), phCap(x)]).filter(l => l[3])));
+  if(caps.length){
+    add("Photo comments", top.concat([["Record", "Type", "Photo", "Comment"]], caps), 3);
+    const ws = wb.Sheets[wb.SheetNames[wb.SheetNames.length - 1]], rh = [{}, {}, {}, {}]; ws["!cols"][3] = {wch:90};
+    caps.forEach((l, i) => { const rtl = textIsRtl(l[3]);
+      ["A", "B", "C", "D"].forEach((c, k) => { const x = ws[c + (i + 5)]; if(x) x.s = {alignment:{vertical:"top", wrapText:k === 3, ...(k === 3 && rtl ? {horizontal:"right", readingOrder:2} : {})}}; });
+      rh.push({hpt:Math.min(400, 15 * l[3].split("\n").reduce((n, t) => n + Math.max(1, Math.ceil(t.length / 88)), 0) + 2)}); });
+    ws["!rows"] = rh;
+  }
   xlSave(wb, qhSafeName(refNo + " ISO audit pack") + ".xlsx");
   toast(refNo + " ✓ Excel workbook saved");
 }
@@ -490,12 +500,12 @@ function qhDocxBuild(doc){
       }
       body += table(b.head, b.rows || [], n ? ws : null);
     }else if(b.t === "img"){
-      (b.items || []).forEach(it => {
-        const im = image(it.data, 300, 300);
-        if(!im) return;
-        body += `<w:p><w:pPr><w:keepNext/><w:spacing w:before="60" w:after="0"/></w:pPr>${im}</w:p>`;
-        if(it.cap) body += para(it.cap, {sz:17, color:"6B7B8F", sp:120});
-      });
+      // v348: two to a row, the number and the comment under each; a row is never cut in two
+      const cw = Math.floor(W / 2), its = (b.items || []).map((it, i) => ({n:i + 1, t:phCap(it), im:image(it.data, 296, 222)})).filter(x => x.im || x.t);
+      const one = x => cell(!x ? "" : (x.im ? `<w:p><w:pPr><w:keepNext/><w:spacing w:before="40" w:after="40"/><w:jc w:val="center"/></w:pPr>${x.im}</w:p>` : "")
+        + para("Photo " + x.n, {b:1, color:"03308B", sz:16, sp:x.t ? 0 : 40, jc:qhIsRtl(x.t) ? "right" : ""}) + (x.t ? para(x.t, {sz:18, sp:40}) : ""), cw, "");
+      let rows = ""; for(let i = 0; i < its.length; i += 2) rows += `<w:tr><w:trPr><w:cantSplit/></w:trPr>${one(its[i])}${one(its[i + 1])}</w:tr>`;
+      if(rows) body += `<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${borders}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="50" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="50" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${cw}"/><w:gridCol w:w="${cw}"/></w:tblGrid>${rows}</w:tbl>` + para("", {sp:60});
     }else if(b.t === "sig"){
       const items = b.items || [], n = Math.max(1, items.length), cw = Math.floor(W / n);
       const cells = items.map(s => {

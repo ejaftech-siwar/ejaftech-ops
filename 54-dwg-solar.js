@@ -334,7 +334,7 @@ function dwPvArrHTML(it){
     ${num("p.tl", "Tilt (°)", p.tl, dwRound(L.tl, 1))}${num("p.ch", "Lowest edge above the base (m)", p.ch, L.ch)}
     ${L.rw > 1 ? num("p.rp", "Row pitch, front to front (m)", p.rp, dwRound(L.pitchAuto, 2)) : ""}
     ${num("p.gp", "Gap between modules (mm)", p.gp, 20)}</div>
-    ${slope ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwPvOnSlope()">⟋ Lay it on the roof slope</button>` : ""}
+    ${slope ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwPvOnSlope()">📐 Lay it on the roof slope</button>` : ""}
     ${L.auto && L.autoRoom ? `<div class="dw-note">On the roof of ${_dwEsc(dwRoomLabel(L.autoRoom) || "the room")}, found by itself (Mounting: Automatic).</div>` : ""}
     ${ov ? `<div class="dw-warn">${_dwEsc(ov.t)} ${_dwEsc(ov.m)}</div>` : ""}
     <div class="dw-kv"><div><span>Modules</span><b>${L.n} (${L.rw > 1 ? L.rw + " × " : ""}${L.nr} × ${L.nc})</b></div>

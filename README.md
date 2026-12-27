@@ -90,6 +90,17 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   runs it, so upload it together with the audit. `tests/checks-v343.cjs`,
   `tests/checks-v344.cjs`, `tests/checks-v345.cjs` and `tests/checks-v346.cjs` do the same for what those versions added.
   `tests/checks-v347.cjs` has one check for each fault corrected when all of v346 was read again.
+  `tests/checks-v348.cjs` checks the roads, the sizes changed by dragging and the tables of the new models.
+  `tests/checks-v348-captions.cjs` checks the comment under every photo: writing it, keeping it, printing it.
+  `tests/checks-v348-daily-photos.cjs` checks the Daily Log's photos in its PDF.
+- `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
+  reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
+  A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
+  same finishes. `_dwRlDet` is the level of detail (2 full, 1 lighter, 0 the old plain shapes); `dwRlFit` lowers it when a
+  drawing holds too many triangles for a phone. A new kind of device gets a function in `DW_RD`, a new fixture one in `_dwRf`.
+- `75-dwg-road.js` (since v348) — roads (layer `C-ROAD`), "surroundings in one step", and what stands round a building
+  in the views and elevations. `76-dwg-resize.js` — length and width by dragging: `dwRzAxes` says which sizes of
+  a kind are free. 72 to 76 load before 68, so a change to 69 to 71 is made in those files, not by wrapping.
 - `firestore-rules-v73.rules` — optional (since v347): v72 with one rule changed, so that the list of the clients' live
   pages is for admins only (each page still opens by its own link). Publish it once the phones run v347; v72 is the rollback.
 

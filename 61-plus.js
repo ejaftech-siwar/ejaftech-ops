@@ -194,7 +194,7 @@ function phOpen(imgs, i, o){
       <button type="button" class="phv-b" data-a="save" aria-label="Save the photo">\u2B07</button>
       <button type="button" class="phv-b" data-a="share" aria-label="Share the photo">\u2197</button>
       <button type="button" class="phv-b" data-a="close" aria-label="Close">\u2715</button></div>
-    <div class="phv-mid"><img alt=""></div>
+    <div class="phv-mid"><img alt=""></div><div class="phv-cap" hidden></div>
     <div class="phv-bot"><button type="button" class="phv-b" data-a="prev" aria-label="Previous photo">\u2039</button><span class="phv-n"></span>
       <button type="button" class="phv-b" data-a="next" aria-label="Next photo">\u203A</button></div>`;
   document.body.appendChild(el);
@@ -222,10 +222,11 @@ function phOpen(imgs, i, o){
 function _phGo(d){ const V = _phV; if(!V || V.list.length < 2) return; V.i = (V.i + d + V.list.length) % V.list.length; _phPaint(); }
 async function _phPaint(){
   const V = _phV; if(!V) return;
-  const im = V.list[V.i], q = s => V.el.querySelector(s), pic = q(".phv-mid img"), n = V.i, C = im.cap || V.o, out = im.pid || im.get;    // v343: photos of several records, each with its own words
+  const im = V.list[V.i], q = s => V.el.querySelector(s), pic = q(".phv-mid img"), n = V.i, C = im.cap && typeof im.cap === "object" ? im.cap : V.o, out = im.pid || im.get;    // v343: photos of several records, each with its own words
   pic.className = ""; V.src = phSrc(im); V.full = !out; if(V.src) pic.src = V.src; else pic.removeAttribute("src");
   pic.alt = `Photo ${n + 1} of ${V.list.length}`;
   q(".phv-t b").textContent = C.title || "Photo";
+  const cm = phCap(im), ce = q(".phv-cap"); ce.hidden = !cm; ce.textContent = cm; ce.dir = textIsRtl(cm) ? "rtl" : "ltr";    // v348: what was written under it
   q(".phv-n").textContent = V.list.length > 1 ? `${n + 1} / ${V.list.length}` : "";
   V.el.classList.toggle("one", V.list.length < 2);
   const say = t => { q(".phv-t span").textContent = t; };
@@ -240,7 +241,7 @@ async function _phPaint(){
   else if(!V.src) say(isOffline() ? "This phone has not opened this photo yet; it opens when you are online" : "This photo could not be read");
   else say(isOffline() ? "Small copy \u2014 this phone has not opened the full photo yet; it opens when you are online" : "Small copy \u2014 the full photo is not on the server");
 }
-function _phName(){ const V = _phV; return String(((V.list[V.i].cap || V.o).file || "girek-photo") + (V.list.length > 1 ? "-" + (V.i + 1) : "")).replace(/[^\w.\-]+/g, "_").slice(0, 80) + ".jpg"; }
+function _phName(){ const V = _phV; return String(((typeof V.list[V.i].cap === "object" && V.list[V.i].cap || V.o).file || "girek-photo") + (V.list.length > 1 ? "-" + (V.i + 1) : "")).replace(/[^\w.\-]+/g, "_").slice(0, 80) + ".jpg"; }
 function _phBlob(src){ const m = /^data:([^;,]+);base64,(.*)$/.exec(src || ""); if(!m) return null; const b = atob(m[2]), u = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Blob([u], {type:m[1]}); }
 function _phSave(){
   const V = _phV; if(!V) return; const b = _phBlob(V.src); if(!b) return toast("This photo could not be saved");

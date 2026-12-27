@@ -513,14 +513,17 @@ if(typeof dwMdPrims === "function"){
       sub = `${DW_PK_CP[C.ty].lb.split(" (")[0]}, ${C.bays} bays, clear ${dwRound(C.ch, 2)} m` + (C.rf === "solar" ? ` · ${dwRound(C.kwp, 1)} kWp` : "");
     }
     if(tag || sub){
-      const L2 = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br, gap = dwSymR(d) * 0.15;
-      const exx = Math.abs(ex * ca) + Math.abs(ey * sa), eyy = Math.abs(ex * sa) + Math.abs(ey * ca);
-      const tx = x + Math.sign(L2[0]) * (exx + gap), ty = y + Math.sign(L2[1]) * (eyy + gap);
-      if(tag) out.push({t:"x", s:tag, x:tx, y:ty, h:th, r:0, al:L2[2], va:L2[3], co:col, b:true});
-      if(sub && tag) out.push({t:"x", s:sub, x:tx, y:ty + (L2[3] === "b" ? th * 1.25 : -th * 1.25), h:th * 0.8, r:0, al:L2[2], va:L2[3], co:col, b:false});
+      dwLblPair(it, d, {x, y, ex:Math.abs(ex * ca) + Math.abs(ey * sa), ey:Math.abs(ex * sa) + Math.abs(ey * ca), tag, sub, co:col, th}, out);
     }
     return true;
   };
+}
+// The two lines of a label, the tag and what it is: beside the object where it.lp says, or (v348) at it.lo,
+// metres from its middle (a third number, 90: written upwards), where the surroundings drawn in one step found room for it. it.l1: the tag alone.
+function dwLblPair(it, d, q, out){
+  if(!q.tag) return; const s = it.l1 ? "" : q.sub, th = q.th, put = (x, y, al, va, sg) => { out.push({t:"x", s:q.tag, x, y, h:th, r:0, al, va, co:q.co, b:true}); if(s) out.push({t:"x", s, x, y:y + sg * th * 1.25, h:th * 0.8, r:0, al, va, co:q.co, b:false}); };
+  if(Array.isArray(it.lo) && isFinite(it.lo[0]) && isFinite(it.lo[1])){ const u = dwUpm(d) || 1, X = q.x + it.lo[0] * u, Y = q.y + it.lo[1] * u; if(Number(it.lo[2]) === 90){ out.push({t:"x", s:q.tag, x:X - (s ? th * 0.6 : 0), y:Y, h:th, r:90, al:"c", va:"m", co:q.co, b:true}); if(s) out.push({t:"x", s, x:X + th * 0.65, y:Y, h:th * 0.8, r:90, al:"c", va:"m", co:q.co, b:false}); return; } return put(X, Y + (s ? th * 0.6 : 0), "c", "m", -1); }
+  const L = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br, gap = dwSymR(d) * 0.15; put(q.x + Math.sign(L[0]) * (q.ex + gap), q.y + Math.sign(L[1]) * (q.ey + gap), L[2], L[3], L[3] === "b" ? 1 : -1);
 }
 // A site boundary is picked by its line only, so a tap inside it still reaches what is there.
 function dwHitEdgeOnly(it){ return !!(it && it.k === "site_area" && (it.p || {}).ty === "bnd"); }
@@ -1319,18 +1322,19 @@ function _dw3sArea(K, it, d){
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => K.box(g, a * L / 2, b * W / 2, 0, 0.15, 0.15, 0.4, "#ECEFF1"));     // corner markers
     return g;
   }
-  K.box(g, 0, 0, z0, L, W, T.h, T.c3);
+  const surf = typeof dwRlSurf === "function" ? (ty, c) => dwRlSurf(K, ty, c) : (ty, c) => c;      // v348: the surfaces show their own texture
+  K.box(g, 0, 0, z0, L, W, T.h, surf(A.ty, T.c3));
   const top = z0 + T.h;
   if(A.ty === "grass"){
     const n = Math.min(40, Math.floor(L / 1.5));                                                  // mowing stripes
-    for(let i = 0; i < n; i += 2) K.box(g, -L / 2 + (i + 0.5) * L / n, 0, top, L / n, W, 0.006, "#7CAF50");
+    for(let i = 0; i < n; i += 2) K.box(g, -L / 2 + (i + 0.5) * L / n, 0, top, L / n, W, 0.006, surf("grass", "#79A94F"));
   }
   if(T.rows){
     const step = Math.max(1, Math.ceil(A.nRows / 150));
     for(let i = 0; i < A.nRows; i += step){
       const y = -W / 2 + (i + 0.5) * A.rs; if(y > W / 2) break;
-      K.box(g, 0, y, top, L * 0.98, Math.min(0.35, A.rs * 0.5), 0.12, "#6D4C33");                 // the ridge
-      K.box(g, 0, y, top + 0.12, L * 0.96, Math.min(0.3, A.rs * 0.42), 0.28, i % 4 === 1 ? "#689F38" : "#7CB342");   // the crop on it
+      K.box(g, 0, y, top, L * 0.98, Math.min(0.35, A.rs * 0.5), 0.12, surf("farm", "#6D4C33"));                 // the ridge
+      K.box(g, 0, y, top + 0.12, L * 0.96, Math.min(0.3, A.rs * 0.42), 0.28, surf("grass", i % 4 === 1 ? "#689F38" : "#7CB342"));   // the crop on it
     }
   }
   if(T.trees){
@@ -1351,8 +1355,8 @@ function _dw3sArea(K, it, d){
   }
   if(A.kerb){
     const k = 0.15, h = 0.15 + T.h;
-    K.box(g, 0, -W / 2 - k / 2, 0, L + 2 * k, k, h, "#BFBDB6"); K.box(g, 0, W / 2 + k / 2, 0, L + 2 * k, k, h, "#BFBDB6");
-    K.box(g, -L / 2 - k / 2, 0, 0, k, W, h, "#BFBDB6"); K.box(g, L / 2 + k / 2, 0, 0, k, W, h, "#BFBDB6");
+    K.box(g, 0, -W / 2 - k / 2, 0, L + 2 * k, k, h, surf("kerb", "#BFBDB6")); K.box(g, 0, W / 2 + k / 2, 0, L + 2 * k, k, h, surf("kerb", "#BFBDB6"));
+    K.box(g, -L / 2 - k / 2, 0, 0, k, W, h, surf("kerb", "#BFBDB6")); K.box(g, L / 2 + k / 2, 0, 0, k, W, h, surf("kerb", "#BFBDB6"));
   }
   if(A.heads && A.heads <= 200){                                                                 // sprinkler heads, just above the grass
     const nx = Math.max(1, Math.round(L / 4.5)), ny = Math.max(1, Math.round(W / 4.5));
@@ -1524,7 +1528,7 @@ function _dw3sBayRow(K, g, x0, bd, front, lines, n, bw, acc, ev, ws, cars, occ, 
 function _dw3sBays(K, it){
   const B = dwPkBays(it), g = new THREE.Group(), sc = {asph:"#45484C", pave:"#B49C7E", grav:"#B3ABA0"}[B.surf];
   const zt = sc ? 0.056 : 0.065;      // v347: above its surface (0.053): the green of an EV bay lay in it and flickered
-  if(sc) K.box(g, 0, 0, 0.003, B.D, B.W, 0.05, sc);
+  if(sc) K.box(g, 0, 0, 0.003, B.D, B.W, 0.05, typeof dwRlSurf === "function" ? dwRlSurf(K, B.surf, sc) : sc);
   for(let r = 0; r < B.rows; r++){
     const x0 = B.rows === 2 ? (r === 0 ? 0 : -B.bd) : -B.bd / 2, front = B.rows === 2 ? (r === 0 ? 1 : -1) : 1;
     _dw3sBayRow(K, g, x0, B.bd, front, true, B.n, B.bw, B.acc, B.ev, B.ws, B.cars, B.occ, r * 101 + B.n, zt);
@@ -1551,7 +1555,7 @@ function _dw3sCarport(K, it, gz){
   // the roof, tilted: its origin at the rafters' underside on the low (front) edge
   // the Roof button in 3D hides it, as it hides the buildings' roofs
   const R = new THREE.Group(); R.position.set(xf, 0, C.ch); if(R.rotation) R.rotation.y = C.t;
-  if(!(typeof _dw3 !== "undefined" && _dw3 && _dw3.opt && _dw3.opt.roof === false)) g.add(R);
+  if(!(typeof _dw3 !== "undefined" && _dw3 && _dw3.opt && _dw3.opt.roof === false && !_dw3.opt.cpRoof)) g.add(R);      // v348: in the whole building and on the PDF sheets a carport keeps its roof
   const rs = C.rs;
   C.ys.forEach(y => K.box(R, -rs / 2, y, 0, rs, 0.16, C.dr, steel));                                     // rafters
   if(C.ty === "four") C.cxs.forEach(cx => { const s = (xf - cx) / Math.cos(C.t); K.box(R, -s, 0, 0, 0.2, W, 0.25, dark); });   // the beams along the posts

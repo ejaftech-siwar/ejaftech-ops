@@ -34,8 +34,30 @@ const _DWI = {
   obj:'<path d="M3 20.5V16h4.5v-4.5H12V7h4.5V2.5H21"/>',
   more:'<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>',
   grid:'<circle cx="6" cy="6" r="3.2"/><path d="M6 9.2V21M9.2 6H21" stroke-dasharray="3 2"/>',
+  // v348: the other bars too: ⮞ (Select) is in no font of an Android phone, so the button had no picture there
+  add:'<path d="M12 4.5v15M4.5 12h15"/>',
+  cable:'<path d="M2.5 16c3.2 0 3.2-8 6.4-8s3 8 6.2 8 3.2-8 6.4-8"/>',
+  zone:'<path d="M4 7l8-3 8.5 5-2 10.5H6.500z" stroke-dasharray="3.4 2.2"/>',
+  tray:'<path d="M3 8.500h18M3 15.500h18M6.500 8.500v7M11 8.500v7M15.500 8.500v7M20 8.500v7"/>',
+  text:'<path d="M5 7V4.500h14V7M12 4.500v15M9 19.500h6"/>',
+  meas:'<path d="M3 15.500L15.500 3 21 8.500 8.500 21z"/><path d="M6.200 12.300l2 2M9 9.500l3 3M11.900 6.600l2 2"/>',
+  layers:'<path d="M12 3.500l9 4.700-9 4.700-9-4.700z"/><path d="M3.500 12.300l8.500 4.500 8.500-4.500M3.500 16.200l8.500 4.500 8.500-4.500"/>',
+  status:'<circle cx="12" cy="12" r="8.5"/><path d="M8 12.300l2.800 2.800L16 9.600"/>',
+  csel:'<path d="M4 7V4h3M10.500 4h3M17 4h3v3M20 10.500v3M20 17v3h-3M13.500 20h-3M7 20H4v-3M4 13.500v-3"/><path d="M9.500 9l7 4.700-3 .7-1.700 2.900z" fill="currentColor" stroke="none"/>',
+  line:'<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="5" r="1.6" fill="currentColor" stroke="none"/>',
+  move:'<path d="M12 3v18M3 12h18M12 3l-2.500 2.500M12 3l2.500 2.500M12 21l-2.500-2.500M12 21l2.500-2.500M3 12l2.500-2.500M3 12l2.500 2.500M21 12l-2.500-2.500M21 12l-2.500 2.500"/>',
+  copy:'<rect x="8.5" y="8.5" width="12" height="12" rx="1.500"/><path d="M15.500 8.500v-4a1 1 0 0 0-1-1h-10a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h4"/>',
+  trim:'<circle cx="6" cy="6" r="2.700"/><circle cx="6" cy="18" r="2.700"/><path d="M8.300 7.500L20 17M8.300 16.500L20 7"/>',
+  offset:'<path d="M5 20L13 4M11 20l8-16"/>',
+  turn:'<path d="M19.500 12a7.500 7.500 0 1 1-2.500-5.600"/><path d="M17.500 2.800v4h-4"/>',
+  scale:'<path d="M4 20L20 4M20 4h-6M20 4v6M4 20h6M4 20v-6"/>',
+  erase:'<path d="M4.500 6.500h15M9 6.500V4h6v2.500M6.500 6.500l1 14h9l1-14M10 10v7M14 10v7"/>',
+  poly:'<path d="M12 3.500l8.500 6.200-3.200 10H6.700l-3.200-10z"/>',
+  rect:'<rect x="3.5" y="6.5" width="17" height="11"/>',
   cube:'<path d="M12 2.8l8 4.4v9.6L12 21.2l-8-4.4V7.2z"/><path d="M12 12l8-4.8M12 12v9.2M12 12L4 7.2"/>'};
 function dwAIcon(k, px){ return `<svg viewBox="0 0 24 24" width="${px || 22}" height="${px || 22}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${_DWI[k] || ""}</svg>`; }
+// The same picture in front of a button's words
+function dwIc(k){ return `<span class="dw-ic">${dwAIcon(k, 15)}</span>`; }
 function dwArchIsSel(t){ return DW_ASEL.has(t); }
 
 // ── Setting up an editor session ─────────────────────────────────────────────
@@ -1076,7 +1098,7 @@ function dwArchPropsHTML(obj){
     <div class="dw-pb"><div class="dw-sec">${_dwAChips("sh", obj.sh === "c" ? "c" : "r", [["r", "Rectangular"], ["c", "Round"]])}
       <div class="dw-grid2" style="margin-top:8px">${_dwFld(obj.sh === "c" ? "Diameter (cm)" : "Width (cm)", _dwAInp("wcm", dwRound((Number(obj.w) || 0.4) * 100, 1), "number"))}${obj.sh === "c" ? "" : _dwFld("Depth (cm)", _dwAInp("dcm", dwRound((Number(obj.dp) || 0.4) * 100, 1), "number"))}
       ${obj.sh === "c" ? "" : _dwFld("Rotation (°)", _dwAInp("a", Number(obj.a) || 0, "number"))}</div></div>
-    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>${del}</div>` : ""}</div>`;
+    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">${dwIc("copy")}Duplicate</button>${del}</div>` : ""}</div>`;
   }
   if(t === "fx"){
     const K = DW_FX[obj.k] || {lb:"Object"}, p = obj.p || {}, st = obj.k === "stair" || obj.k === "stairU";
@@ -1087,7 +1109,7 @@ function dwArchPropsHTML(obj){
       ${obj.k === "ramp" ? _dwFld("Rise (m)", _dwAInp("p.rise", p.rise, "number", `placeholder="0.5"`)) : ""}</div>
       <div class="dw-tgs">${st ? `<label class="dw-tg"><input type="checkbox" ${p.dn ? "checked" : ""} ${ed ? `onchange="dwASet('p.dn',this.checked,2)"` : "disabled"}><span>Going down (DN)</span></label>` : ""}
       <label class="dw-tg"><input type="checkbox" ${obj.fl ? "checked" : ""} ${ed ? `onchange="dwASet('fl',this.checked,2)"` : "disabled"}><span>Mirror</span></label></div></div>
-    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>${del}</div>` : ""}</div>`;
+    ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">${dwIc("copy")}Duplicate</button>${del}</div>` : ""}</div>`;
   }
   return "";
 }

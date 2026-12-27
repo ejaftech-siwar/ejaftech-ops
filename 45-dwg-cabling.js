@@ -545,7 +545,7 @@ function dwCbEmptyNote(kind){
 }
 function dwCbMenuItems(d, ed){
   const out = [], n = (d.cables || []).length;
-  if(n || ed) out.push({v:"cb_cat", label:"⌁ Cables, accessories and models"});
+  if(n || ed) out.push({v:"cb_cat", label:"🔌 Cables, accessories and models"});
   if(n) out.push({v:"cb_cbx", label:`☰ Cable schedule and accessories (${n})`});
   const W = n ? dwCbAllChecks(d).length : 0;
   if(W) out.push({v:"cb_cbk", label:`⚠ Cable checks (${W})`});

@@ -128,7 +128,7 @@ function _dw3Build(){
   m.pieces.forEach(p => addP(p.poly));
   (d.cols || []).forEach(c => { const r = (Math.max(Number(c.w) || 0.4, Number(c.dp) || 0) / 2) * u; add(Number(c.x) - r, Number(c.y) - r); add(Number(c.x) + r, Number(c.y) + r); });
   (d.fx || []).forEach(f => { const r = Math.hypot(Number(f.w) || 1, Number(f.dp) || 1) / 2 * u; add(Number(f.x) - r, Number(f.y) - r); add(Number(f.x) + r, Number(f.y) + r); });
-  (d.items || []).forEach(it => { add(Number(it.x), Number(it.y)); if(typeof dwItemReach === "function") dwItemReach(it, u, add); });   // v329: a big site area or carport counts whole
+  (d.items || []).forEach(it => { add(Number(it.x), Number(it.y)); if(typeof dwItemCorners === "function") dwItemCorners(it, d).forEach(q => add(q[0], q[1])); else if(typeof dwItemReach === "function") dwItemReach(it, u, add); });   // v329: a big site area or carport counts whole
   if(!isFinite(b.x0)) dwArchPts(d, add);
   if(!isFinite(b.x0)){ b.x0 = b.y0 = 0; b.x1 = b.y1 = 10 * u; }
   const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
@@ -147,7 +147,7 @@ function _dw3Build(){
     mesh.position.z = z0; mesh.castShadow = !(opt && opt.noShadow); mesh.receiveShadow = true;
     root.add(mesh); return mesh;
   };
-  const cut = dw3CutH();
+  const cut = dw3CutH(), rl = typeof dwRfOpen === "function" && dwRlOk() && (_dwRlDet > 0 || !!S.opt.shell);      // v348: real doors, windows and columns (73-dwg-real-fx.js)
   // ground and floors
   const G = new T.Mesh(new T.PlaneGeometry(S.size * 40, S.size * 40), mat("#C9D1D9"));
   S.scene.fog = new T.Fog(0xE9EEF3, S.size * 3, S.size * 14);
@@ -158,6 +158,7 @@ function _dw3Build(){
     info.holes.forEach(h => { const pa = new T.Path(); pa.moveTo(X(h[0]), Y(h[1])); for(let i = 2; i < h.length; i += 2) pa.lineTo(X(h[i]), Y(h[i + 1])); pa.closePath(); sh.holes.push(pa); });
     const f = new T.Mesh(new T.ShapeGeometry(sh), mat(info.r.c || "#F4F0E8"));
     f.position.z = 0.004; f.receiveShadow = true; root.add(f);
+    if(rl) f.material.userData.rl = {m:"floor", tx:dwRfFloorTx(info.r)};
   });
   // walls: light sides, dark tops where the model is cut
   const top = mat("#4A5565"), glass = new T.MeshLambertMaterial({color:new T.Color("#9CCBEB"), transparent:true, opacity:0.32, depthWrite:false, side:T.DoubleSide});
@@ -210,9 +211,10 @@ function _dw3Build(){
     const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r)];
     const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0;
     oi.slice.forEach(p => {
-      if(win){ ext(p, 0, Math.min(sill, H), mats); ext(p, Math.min(sill + ht, H), H, mats); if(sill < H) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
+      if(win){ ext(p, 0, Math.min(sill, H), mats); ext(p, Math.min(sill + ht, H), H, mats); if(sill < H && !rl) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
       else ext(p, Math.min(ht, H), H, mats);
     });
+    if(rl && dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H, ht, sill, win)) return;
     if(win){
       // v328: the window's frame, in the middle of the wall
       if(sill >= H) return;
@@ -248,6 +250,8 @@ function _dw3Build(){
   (d.cols || []).forEach(c => {
     const colH = Math.min(cut, dw3ColH(d, m, c, colH0));
     const sk = d.bld || d.tp ? 0.012 : 0, w = (Number(c.w) || 0.4) - sk, dp = (Number(c.dp) || Number(c.w) || 0.4) - sk;      // v345: a hair inside a wall it is flush with
+    if(rl){ const K = _dw3MdKit(mat), q = new T.Group(); q.position.set(X(Number(c.x)), Y(Number(c.y)), 0); q.rotation.z = (Number(c.a) || 0) * Math.PI / 180; root.add(q);      // v348: cast concrete, its edges eased
+      if(c.sh === "c") K.cyl(q, 0, 0, 0, w / 2, colH + 0.003, "conc", "z"); else K.box(q, 0, 0, 0, w, dp, colH + 0.003, "conc", {r:0.012}); return; }
     const g = c.sh === "c" ? new T.Mesh(new T.CylinderGeometry(w / 2, w / 2, colH, 28), colMat) : new T.Mesh(new T.BoxGeometry(w, dp, colH), colMat);
     if(c.sh === "c") g.rotation.x = Math.PI / 2; else g.rotation.z = (Number(c.a) || 0) * Math.PI / 180;
     g.position.set(X(Number(c.x)), Y(Number(c.y)), colH / 2); g.castShadow = g.receiveShadow = true; root.add(g);
@@ -256,6 +260,7 @@ function _dw3Build(){
   // v326: roofs, steel frames and false ceilings (53-dwg-halls.js)
   if(typeof dw3hRoofs === "function") dw3hRoofs(root, X, Y, mat, d, cut, S.opt.roof !== false);
   if(S.opt.dev) _dw3Devices(root, X, Y, mat);
+  else if(typeof dwOutdoor === "function" && (d.items || []).some(dwOutdoor)){ S.d = Object.assign({}, d, {items:d.items.filter(dwOutdoor), cables:[], trays:[]}); try{ _dw3Devices(root, X, Y, mat); } finally { S.d = d; } }      // v348: the road, the garden and the car park are no devices: they stay
   if(S.opt.lbl) _dw3Labels(root, X, Y);
   // the sun over the model, its shadow box around it
   const sz = S.size;
@@ -328,7 +333,8 @@ function _dw3Devices(root, X, Y, mat){
   const dot = (x, y, z, c, s) => { const g = new T.Mesh(new T.SphereGeometry(s || 0.09, 16, 12), mOf(c)); g.position.set(X(x), Y(y), z); root.add(g); };
   // v328: a device on the roof (53-dwg-halls.js) is built as usual, then lifted
   // by the roof's height under it; a camera lifts its body and keeps its view on the ground
-  const one = (it, rz) => {
+  const one = (it, rz) => typeof dwRlAt === "function" ? dwRlAt(it, () => one0(it, rz)) : one0(it, rz);      // v348: trees, cars and roads keep their shapes (72)
+  const one0 = (it, rz) => {
     const K = dwKind(it.k); if(!K) return;
     const col = DW_SYS[K.sys].c, p = it.p || {}, x = Number(it.x) || 0, y = Number(it.y) || 0;
     // v297: real-size models (34-dwg-models.js) for racks, equipment and wall devices

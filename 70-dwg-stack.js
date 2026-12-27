@@ -374,6 +374,8 @@ function dwBldFace(F, side){
       const s = A.s(X.X(c[0]), X.Y(c[1])), t = A.t(X.X(c[0]), X.Y(c[1])); put(t - 0.5, (G, o) => { if(o.dev === false || (o.sys && o.sys[dwSysOf(it)] === false)) return; _dwSkItem(G, {z:zk}, {it, s, z:dwBldItZ(it, d, top - zk), B:null, w:0}, o.f || 1, o); });
     });
   });
+  // v348: what was drawn round the building on its ground floor, as light outlines
+  if(typeof dwOutFace === "function") F.forEach((d, k) => { if((Number(d.bld.i) || 0) === 0 && dwUpm(d)) dwOutFace(d, dwBldXf(d), A, z[k], put, D); });
   if(!isFinite(D.s0)){ const b = dwBldBox(F) || {x0:0, y0:0, x1:10, y1:10}, p = A.s(b.x0, b.y0), q = A.s(b.x1, b.y1); D.s0 = Math.min(p, q); D.s1 = Math.max(p, q); D.top = Math.max(3, ...z); }
   Q.sort((a, b) => b.t - a.t || a.n - b.n);
   return D;

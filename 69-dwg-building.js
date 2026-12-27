@@ -285,7 +285,7 @@ function _dwBFloorsHTML(F){
         ${sys.length ? `<span class="bl-sys">${sys.map(s => `<i style="background:${DW_SYS[s].c}" title="${escapeHtml(DW_SYS[s].lb)} ${sc[s]}"></i>`).join("")}</span>` : ""}</span>
       <button type="button" class="dw-more" aria-label="More for ${escapeHtml(dwBldLb(d))}" onclick="event.stopPropagation();dwBldFloorMenu(${jsArg(d.id)})">\u22EF</button></div>`;
   };
-  return `<div class="bl-list">${ed ? `<div class="dwx-btns"><button type="button" class="btn btn-primary btn-sm" onclick="dwBldAddOpen(${id})">+ Add a floor</button><button type="button" class="btn btn-secondary btn-sm" onclick="dwBldLineUp(${id})">\u22B9 Line up the floors</button></div>` : ""}
+  return `<div class="bl-list">${ed ? `<div class="dwx-btns"><button type="button" class="btn btn-primary btn-sm" onclick="dwBldAddOpen(${id})">+ Add a floor</button><button type="button" class="btn btn-secondary btn-sm" onclick="dwBldLineUp(${id})">Line up the floors</button></div>` : ""}
     ${noScale.length ? `<div class="dw-note">${escapeHtml(noScale.map(dwBldLb).join(", "))} ${noScale.length === 1 ? "has" : "have"} no scale yet: calibrate ${noScale.length === 1 ? "it" : "them"} so sections, the 3D view and quantities are right.</div>` : ""}
     ${F.map((d, k) => row(d, k)).reverse().join("")}</div>`;
 }
@@ -312,7 +312,7 @@ window.dwBldFloorMenu = async function(did){
   const v = await uiChoose(dwTitleOf(d), [
     {v:"open", label:"Open", primary:true},
     {v:"set", label:"\u2699 Name, height, position\u2026", disabled:!ed, note:nt},
-    {v:"copy", label:"\u29C9 Copy to other floors\u2026", disabled:!ed || F.length < 2, note:nt},
+    {v:"copy", label:"\u{1F4CB} Copy to other floors\u2026", disabled:!ed || F.length < 2, note:nt},
     {v:"add", label:"+ New floor from this one\u2026", disabled:!ed, note:nt},
     k < F.length - 1 ? {v:"up", label:"\u2191 Move up", disabled:!ed, note:nt} : null,
     k > 0 ? {v:"down", label:"\u2193 Move down", disabled:!ed, note:nt} : null,
@@ -616,7 +616,7 @@ window.dwBldPick = async function(){
   const E = _dwE, bv = E.view.blw || "";
   const v = await uiChoose(N.F[0].bld.nm || "", N.F.slice().reverse().map(d => ({v:d.id, label:`${dwBldLb(d)} \u2014 ${_dwBShort(d)}`, primary:d.id === E.id})).concat([
     N.dn ? {v:"blw", label:bv === "b" ? "\u2713 Showing the floor below in grey" : "Show the floor below in grey"} : null, N.up ? {v:"abv", label:bv === "a" ? "\u2713 Showing the floor above in grey" : "Show the floor above in grey"} : null,
-    E.canEdit && N.F.length > 1 ? {v:"copy", label:"\u29C9 Copy to other floors\u2026"} : null, {v:"bld", label:"\u{1F3E2} The whole building\u2026"}]).filter(Boolean), {title:"Floors"});
+    E.canEdit && N.F.length > 1 ? {v:"copy", label:"\u{1F4CB} Copy to other floors\u2026"} : null, {v:"bld", label:"\u{1F3E2} The whole building\u2026"}]).filter(Boolean), {title:"Floors"});
   if(!v) return;
   if(v === "blw" || v === "abv"){ const k = v === "blw" ? "b" : "a"; dwBldBelow(bv === k ? "" : k); }
   else if(v === "copy") dwBldCopyOpen(E.id);
@@ -800,7 +800,7 @@ window.dwBldCopyGo = async function(){
 // ── Menu of the drawing ─────────────────────────────────────────────────────
 function dwBldMenuItems(d, ed){
   const b = dwBldOf(d);
-  if(b) return [{v:"b:open", label:"\u{1F3E2} The whole building \u2014 all floors, sections, 3D, export"}, ed && dwBldRaw(b.id).length > 1 ? {v:"b:copy", label:"\u29C9 Copy to other floors\u2026"} : null].filter(Boolean);
+  if(b) return [{v:"b:open", label:"\u{1F3E2} The whole building \u2014 all floors, sections, 3D, export"}, ed && dwBldRaw(b.id).length > 1 ? {v:"b:copy", label:"\u{1F4CB} Copy to other floors\u2026"} : null].filter(Boolean);
   return ed ? [{v:"b:put", label:"\u{1F3E2} Put in a building of several floors\u2026"}] : [];
 }
 function dwBldMenuDo(v){

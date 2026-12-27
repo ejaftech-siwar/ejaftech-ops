@@ -2402,7 +2402,7 @@ window.saveIncident=async function(){
 window.editIncident=function(id){
   const x=(state.incidents||[]).find(i=>i.id===id); if(!x)return;
   window.incEditId=id; editOpened("incidents",x);
-  window.incForm={..._blankIncident(),...x,photos:(x.photos||[]).slice()};
+  window.incForm={..._blankIncident(),...x,photos:(x.photos||[]).map(p=>p&&typeof p==="object"?{...p}:p)};   // v348: copies: a comment typed on the form changed the saved incident before Update
   render(); window.scrollTo(0,0);
 };
 window.deleteIncident=async function(id){
@@ -2495,9 +2495,7 @@ function renderIncidents(){
         ${typeof narrField==="function"?narrField("incForm.actionTaken",{ph:"Diagnosis, fix, parts replaced…",label:"Action taken"}):""}</div>
       <div class="field" style="grid-column:1/-1"><label>📷 Photos <span style="font-size:10px;color:var(--muted)">(max 6 · auto-compressed)</span></label>
         <input type="file" accept="image/*" multiple onchange="incAddPhotos(this)">
-        ${photos.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="incDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button><div style="font-size:9px;color:var(--muted);text-align:center">${p.sizeKB} KB</div></div>`).join("")}
-        </div>`:""}
+        ${photoCardsHTML(photos,{ref:"incForm.photos",id:"strip_incForm",del:i=>`incDelPhoto(${i})`,kb:true})}
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:12px">

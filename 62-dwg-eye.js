@@ -163,7 +163,7 @@ async function dwEyeOpen(id){
   if(!dwUpm(d)) return toast("The camera's picture needs a scale \u2014 calibrate the drawing first");
   if(!await needLib("THREE", "the camera's picture") || _dwE !== E) return;
   toast("Building the scene\u2026"); await new Promise(r => setTimeout(r, 30));
-  const S3 = await _dw3xBuild(d, {dev:true, cov:false, lbl:false, cut:false}); if(!S3 || _dwE !== E) return;
+  const S3 = await _dw3xBuild(d, {dev:true, cov:false, lbl:false, cut:false, det:1}); if(!S3 || _dwE !== E) return;
   const now = new Date();
   const L = dwLayOpen("dwEye", "What the camera sees", "", {cls:"eye",
     act:`<button type="button" class="dw-save" onclick="dwEyePng()">\u2B07 Picture</button>`,
@@ -210,6 +210,8 @@ function _eyeScene(V){
   S.sun.castShadow = true; S.sun.shadow.mapSize.set(2048, 2048); S.sun.shadow.bias = -0.0005; S.sun.shadow.normalBias = 0.02;
   if(V.R){ V.R.shadowMap.enabled = true; V.R.shadowMap.type = T.PCFSoftShadowMap; }
   V.fog = new T.Fog(0x05070A, 1, 30);
+  // v348: real materials, light and reflections here too; every part stays by itself, as the camera's own body is hidden and the sun is looked for behind each
+  if(V.R && typeof dwRlFinish === "function" && dwRlOk()) try{ dwRlFinish(S, V.R, {parts:1, sky:false, keepSun:1}); [V.sky, V.sunO, V.man].forEach(o => dwRlSkin(o)); V.real = !!S.scene.environment; }catch(e){ console.warn("camera picture", e); }
   S.root.updateMatrixWorld(true);        // v342: the ceilings just added are in place before the first look for the sun (an indoor camera said "sun in the lens")
 }
 // A person 1.75 m tall, in work clothes
@@ -358,6 +360,7 @@ function _eyeDraw(V){
   S.scene.fog = night ? V.fog : null; if(night){ const r = V.M.C.rng || 30; V.fog.near = r * 0.15; V.fog.far = r * 1.25; }
   V.R.domElement.style.filter = night ? "grayscale(1) contrast(1.08)" : "";
   S.hemi.intensity = night ? 0.85 : V.inside ? 0.8 : 0.42 + 0.42 * day; S.sun.intensity = night || s.alt <= 0 ? 0 : 0.2 + 0.7 * Math.min(1, s.alt / 25); S.sun.color.set(_dwMix("#FFFFFF", "#FFC98A", low));
+  if(V.real){ S.sun.intensity *= 2.5; S.hemi.intensity = night ? 0.3 : V.inside ? 0.35 : 0.12 + 0.24 * day; V.R.toneMappingExposure = night ? 0.95 : V.inside ? 0.8 : 0.34 + 0.52 * day; }
   const R = S.size * 1.6; S.sun.position.set(V.v[0] * R, V.v[1] * R, Math.max(0.03, V.v[2]) * R); S.sun.target.position.set(0, 0, 0); S.sun.target.updateMatrixWorld();
   const c = S.sun.shadow.camera; c.left = c.bottom = -S.size; c.right = c.top = S.size; c.near = 0.1; c.far = R * 3; c.updateProjectionMatrix();
   V.sunO.visible = s.alt > -1 && !night; V.sunO.position.set(e[0] + V.v[0] * V.far * 0.8, e[1] + V.v[1] * V.far * 0.8, e[2] + V.v[2] * V.far * 0.8);

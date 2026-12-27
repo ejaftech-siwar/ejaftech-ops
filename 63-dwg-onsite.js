@@ -96,6 +96,7 @@ async function _onsModel(d, it){
   const G = new T.Group(); G.add(S.root); S.root.position.set(-off[0], -off[1], 0); S.scene.add(G); S.scene.background = null; S.scene.fog = null;
   S.hemi.intensity = 0.86; S.sun.intensity = 0.62; S.sun.castShadow = true; S.sun.shadow.mapSize.set(1024, 1024); S.sun.shadow.bias = -0.0006; S.sun.shadow.normalBias = 0.02;
   const gr = new T.Mesh(new T.PlaneGeometry(80, 80), new T.ShadowMaterial({opacity:0.34})); gr.receiveShadow = true; S.scene.add(gr); S.shadowG = gr;
+  if(_ons && _ons.R && typeof dwRlFinish === "function" && dwRlOk()) try{ dwRlFinish(S, _ons.R, {parts:1, sky:false, keepSun:1, noAO:1, sun:1.9}); }catch(e){ console.warn("site photo", e); }      // v348: true materials in the photo
   G.updateMatrixWorld(true);
   const B = new T.Box3(); S.root.children.forEach(o => { if(o.visible) B.expandByObject(o); });
   return {S, G, z0:B.min.z, z1:B.max.z, r:Math.max(0.3, B.max.x - B.min.x, B.max.y - B.min.y) / 2, kids:kids.length};
@@ -136,6 +137,7 @@ function _onsCtl(){
     <div class="dwx-btns"><button type="button" class="btn btn-sm btn-secondary" onclick="dwOnsBefore()">${V.before ? "Show the object" : "Before / after"}</button>
       <button type="button" class="btn btn-sm btn-ghost" onclick="dwOnsGuides()">${V.guides ? "Hide the lines" : "Show the lines"}</button>
       <button type="button" class="btn btn-sm btn-ghost" onclick="dwOnsDel()">Remove ${_dwEsc(_onsName(o.it))}</button></div>` : ""}
+    <label class="dwx-f"><span>Comment under the picture</span><textarea class="phc-ta" dir="auto" rows="2" maxlength="600" placeholder="Written under the saved picture" oninput="dwOnsNote(this.value,this)">${_dwEsc(V.note || "")}</textarea></label>
     <div class="dwx-btns"><label class="btn btn-sm btn-ghost" style="cursor:pointer">Another photo<input type="file" accept="image/*" style="display:none" onchange="dwOnsPhoto(this)"></label></div>
     <div class="dwx-n">True to size on level ground. On a slope or a step, stand the known height where the object goes. A zoomed or very wide photo keeps the height right, only the view from below changes a little.</div>`;
   _onsInfo();
@@ -150,6 +152,7 @@ function dwOnsRef(v){ const V = _ons, n = Number(String(v).replace(",", ".")); i
 function dwOnsEye(v){ const V = _ons, n = Number(String(v).replace(",", ".")); if(!V || !(n > 0.1)) return; V.eyeH = n; V.eye = dwOnsEyeY(V.ref, n); _onsInfo(); _onsNeed(); }
 function dwOnsSel(i){ const V = _ons; if(V){ V.sel = i; _onsCtl(); _onsNeed(); } }
 function dwOnsSet(k, v){ const V = _ons; if(!V) return; if(k === "light") V.light = Number(v) || 0; else if(V.objs[V.sel]) V.objs[V.sel][k] = Number(v) || 0; _onsNeed(); }
+function dwOnsNote(v, el){ const V = _ons; if(V) V.note = v; phCapRoom(el); }        // v348
 function dwOnsBefore(){ const V = _ons; if(V){ V.before = !V.before; _onsCtl(); _onsNeed(); } }
 function dwOnsGuides(){ const V = _ons; if(V){ V.guides = !V.guides; _onsCtl(); _onsNeed(); } }
 
@@ -221,12 +224,14 @@ function _onsLoupe(V, p, ev){
 // The finished picture, in the photo's own resolution, with a caption
 async function dwOnsSave(){
   const V = _ons; if(!V || !V.img) return toast("Take or choose a photo first"); if(!V.objs.length) return toast("Add a pole or a rack first");
-  const f = V.W / 1600, cap = Math.round(118 * f), c = document.createElement("canvas"); c.width = V.W; c.height = V.H + cap; const g = c.getContext("2d"), was = V.before; V.before = false;
+  const f = V.W / 1600, cap = Math.round(118 * f), c = document.createElement("canvas"); c.width = V.W; const g = c.getContext("2d"), was = V.before; V.before = false;
+  const nf = `500 ${Math.round(26 * f)}px Inter, 'IBM Plex Sans Arabic', Arial, sans-serif`, nl = phCapLines(g, V.note, V.W - 48 * f, nf), nh = nl.length ? (nl.length * 38 + 14) * f : 0; c.height = V.H + cap + Math.round(nh);      // v348: the person's own comment, under the app's two lines
   const t = document.createElement("canvas"); t.width = V.W; t.height = V.H; _onsPaint(V, t.getContext("2d"), 1, false); V.before = was;
   g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(t, 0, 0);
   const say = (s, w, z, col, y) => { let q = z * f; do{ g.font = `${w} ${q}px Inter, 'IBM Plex Sans Arabic', Arial, sans-serif`; q -= f; }while(g.measureText(s).width > V.W - 48 * f && q > 9 * f); g.fillStyle = col; g.textBaseline = "top"; g.fillText(s, 24 * f, V.H + y * f); };
   say(V.objs.map(o => `${_onsName(o.it)}, ${_onsHigh(o)}`).join("  \u00B7  "), 700, 30, "#1B3A6B", 20);
   say([V.d.project, V.d.site || V.d.area, `shown to scale from one known height of ${dwRound(V.ref.len, 2)} m on level ground`].filter(Boolean).join(" \u00B7 "), 500, 22, "#5F6E82", 66);
+  phCapDraw(g, nl, 24 * f, V.H + cap + 24 * f, V.W - 48 * f, 38 * f, nf, "#1A2433");
   c.toBlob(b => { if(!b) return toast("The picture could not be saved"); dwDownload(b, `${dwFileBase(V.d)} on site.jpg`, "image/jpeg"); saveToast("Picture saved \u2713"); }, "image/jpeg", 0.92);
   _onsNeed();
 }
@@ -240,4 +245,4 @@ if(typeof dwMdHTML === "function"){
     }catch(e){ return base; }
   };
 }
-Object.assign(window, {dwOnsOpen, dwOnsPhoto, dwOnsAdd, dwOnsDel, dwOnsRef, dwOnsEye, dwOnsSel, dwOnsSet, dwOnsBefore, dwOnsGuides, dwOnsSave, dwOnsScale, dwOnsEyeY, dwOnsPpm});
+Object.assign(window, {dwOnsOpen, dwOnsPhoto, dwOnsAdd, dwOnsDel, dwOnsRef, dwOnsEye, dwOnsSel, dwOnsSet, dwOnsNote, dwOnsBefore, dwOnsGuides, dwOnsSave, dwOnsScale, dwOnsEyeY, dwOnsPpm});

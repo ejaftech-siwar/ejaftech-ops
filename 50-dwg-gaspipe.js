@@ -376,7 +376,7 @@ function dwGpNozHTML(it){
     ${_dwFld("Direction", _dwSel("p.or", O.or, Object.keys(DW_GP_OR).map(k => [k, DW_GP_OR[k]]), true))}
     ${_dwFld("Drop nipple (mm)", _dwInp("p.drop", p.drop, "number", `placeholder="150"`))}</div>
     ${Z ? `<div class="dw-note">✓ ${st}.</div>` : `<div class="dw-warn">⚠ Not joined to a discharge pipe. Draw the pipe to it, or move its end onto it.</div>`}
-    ${E.canEdit && dwGpLoose(d) ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwGpJoinAll()">⤳ Join loose pipe ends</button></div>` : ""}</div>`;
+    ${E.canEdit && dwGpLoose(d) ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwGpJoinAll()">🔗 Join loose pipe ends</button></div>` : ""}</div>`;
 }
 function dwGpCylHTML(it){
   const E = _dwE, d = E.d, S = dwGpSys(d), A = S.auto, X = d.gpX || {}, ro = !E.canEdit;
@@ -402,7 +402,7 @@ dwRtCableHTML = function(c){
     : x.kind === "run" ? `a tee on ${_dwEsc(x.o.tag || "a pipe")}` : x.kind === "end" ? `${_dwEsc(x.o.tag || "a pipe")}, end to end` : "open (cap)";
   return h + `<div class="dw-sec"><div class="dw-sh">Joints</div><div class="dw-kv"><div><span>Start</span><b>${E2[0] ? one(E2[0]) : "—"}</b></div><div><span>End</span><b>${E2[1] ? one(E2[1]) : "—"}</b></div></div>
     <div class="dw-note">Elbows, tees, reducers, couplings, caps, the union at the cylinder, nozzle nipples and hangers are counted from the route in Accessories below; any count can be changed.</div>
-    ${E.canEdit && dwGpLoose(d) ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwGpJoinAll()">⤳ Join loose pipe ends</button></div>` : ""}</div>`;
+    ${E.canEdit && dwGpLoose(d) ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwGpJoinAll()">🔗 Join loose pipe ends</button></div>` : ""}</div>`;
 };
 const _dwGpItemBoq = dwGsItemBoq;
 dwGsItemBoq = function(it, d, add){

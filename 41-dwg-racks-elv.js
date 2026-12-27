@@ -823,7 +823,7 @@ function dwRkMenuItems(d, ed){
   const net = (d.items || []).some(it => (it.p || {}).ip || dwRkNeedsPort(it));
   if(filled) out.push({v:"rk_rkb", label:`▤ Rack budget — power, heat, weight, U space (${filled})`});
   if(M.links.length || (ed && filled && net)) out.push({v:"rk_ptch", label:`⇄ Patching and cable schedule${M.links.length ? " (" + M.links.length + ")" : ""}`});
-  if(net) out.push({v:"rk_ipt", label:"⌗ IP, VLAN, PoE and NVR channels"});
+  if(net) out.push({v:"rk_ipt", label:"🌐 IP, VLAN, PoE and NVR channels"});
   if(dwElvTrees(d).length) out.push({v:"rk_elv", label:"⚡ ELV single-line diagrams"});
   if(filled){ const nL = dwRkLabelList(d).length; if(nL) out.push({v:"rk_lbl", label:`🏷 Cable and equipment labels to print (${nL})`}); }
   return out;

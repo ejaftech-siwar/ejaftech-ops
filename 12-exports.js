@@ -743,7 +743,7 @@ if('serviceWorker' in navigator){
      }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v347';"
+      var swCode = "const CACHE='ejaftech-v348';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -792,7 +792,7 @@ window.pmRptPickProject = async function(v){
   if(!await _rptLeftOver(was, v, what) || window._pmRptProj !== v) return;
   window._pmRptDesc = ""; window._pmRptPhotos = []; window._pmRptPlans = []; render();
 };
-window.pmRptDelPhoto = function(i){ photoStripDelete("_pmRptPhotos","pmRptDelPhoto",i,88,66); };
+window.pmRptDelPhoto = function(i){ photoStripDelete("_pmRptPhotos","pmRptDelPhoto",i); };
 
 
 
@@ -916,7 +916,7 @@ window.pprAddPhotos = async function(input){
   }
   input.value=""; render();
 };
-window.pprDelPhoto = function(i){ photoStripDelete("_pprPhotos","pprDelPhoto",i,88,66); };
+window.pprDelPhoto = function(i){ photoStripDelete("_pprPhotos","pprDelPhoto",i); };
 
 // Weighted physical progress. Weighted by SCOPE VALUE where it is given,
 // because a 90%-complete doorbell and a 10%-complete CCTV headend are not
@@ -1231,7 +1231,7 @@ function renderProjectProgressReport(){
     </div>
     <input type="file" accept="image/*" multiple onchange="pprAddPhotos(this)" style="margin-top:8px">
     ${typeof planBlockHTML==="function"?planBlockHTML("_pprPlans"):""}
-    ${photoStripHTML("_pprPhotos","pprDelPhoto",88,66)}
+    ${photoStripHTML("_pprPhotos","pprDelPhoto")}
   </div>
 
   <div class="card">
@@ -1352,7 +1352,7 @@ window.prjAddPhotos = async function(input){
   }
   input.value=""; render();
 };
-window.prjDelPhoto = function(i){ photoStripDelete("_prjPhotos","prjDelPhoto",i,88,66); };
+window.prjDelPhoto = function(i){ photoStripDelete("_prjPhotos","prjDelPhoto",i); };
 window.prjSetRag   = function(v){ window._prj.rag=v; render(); };
 
 // Each PMBOK section is a full import target in its own right \u2014 the same
@@ -1587,7 +1587,7 @@ function renderProjectReport(){
     </div>
     <input type="file" accept="image/*" multiple onchange="prjAddPhotos(this)" style="margin-top:8px">
     ${typeof planBlockHTML==="function"?planBlockHTML("_prjPlans"):""}
-    ${photoStripHTML("_prjPhotos","prjDelPhoto",88,66)}
+    ${photoStripHTML("_prjPhotos","prjDelPhoto")}
   </div>
 
   <div class="card">
@@ -1624,26 +1624,20 @@ Object.assign(window,{renderProjectReport});
 // case that still needs a full repaint is the LAST photo going: the section
 // header and the "what will print" list change state then, and both live
 // outside the strip.
-function photoStripHTML(arrName, delFn, w, h){
-  const arr = window[arrName] || [];
-  if(!arr.length) return `<div id="strip_${arrName}"></div>`;
-  return `<div id="strip_${arrName}" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${
-    // A photo is normally a data: URL we produced ourselves, but a RESTORED
-    // report carries whatever was stored, and an unescaped quote in there would
-    // close the src attribute and let the rest become markup. Escaped like any
-    // other value \u2014 a data URL survives escaping untouched.
-    arr.map((p,i)=>`<div style="position:relative">
-      <img src="${escapeHtml(p.data)}" style="width:${w}px;height:${h}px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">
-      <button class="btn btn-sm" style="position:absolute;top:-6px;inset-inline-end:-6px;background:#C62828;color:#fff;border:none;border-radius:50%;width:22px;height:22px;padding:0;line-height:1" onclick="${delFn}(${i})">\u00d7</button>
-    </div>`).join("")}</div>`;
+// v348: the strip is the photos with a box for a comment under each (photoCardsHTML
+// in 02), the same for every form. A RESTORED report carries whatever was stored:
+// the picture and its comment are escaped there like any other value.
+function photoStripHTML(arrName, delFn){
+  return photoCardsHTML(window[arrName], {ref:arrName, id:"strip_" + arrName, del:i => `${delFn}(${i})`,
+    mark:typeof annoOpen === "function" ? i => `annoOpen(${jsArg(arrName)},${i})` : null});
 }
-function photoStripDelete(arrName, delFn, i, w, h){
+function photoStripDelete(arrName, delFn, i){
   const arr = window[arrName]; if(!arr) return;
   arr.splice(i, 1);
   if(typeof srMarkDirty==="function") srMarkDirty();
   const el = document.getElementById("strip_" + arrName);
   if(!el || !arr.length){ render(); return; }
-  el.outerHTML = photoStripHTML(arrName, delFn, w, h);
+  el.outerHTML = photoStripHTML(arrName, delFn);
 }
 Object.assign(window,{photoStripHTML, photoStripDelete});
 
@@ -1765,10 +1759,7 @@ window.planDelete = function(targetArr, i){
   const arr = window[targetArr]; if(!arr) return;
   arr.splice(i,1); render();
 };
-window.planCaption = function(targetArr, i, v){
-  const arr = window[targetArr]; if(!arr || !arr[i]) return;
-  arr[i].caption = v;   // no render(): retyping the field mid-edit loses the caret
-};
+window.planCaption = function(targetArr, i, v, el){ phCapSet(targetArr, i, v, el); };   // no render(): retyping the field mid-edit loses the caret
 
 // The picker shown when a drawing set has more than one page.
 function planPickerHTML(){
@@ -1811,8 +1802,8 @@ function planBlockHTML(targetArr){
           <div style="font-size:10px;color:var(--muted);margin-bottom:4px">${p.reference
             ? `<span style="color:#E65100">Reference copy \u2014 re-import the PDF before printing</span>`
             : `${p.w}\u00d7${p.h}px \u00b7 print quality`}</div>
-          <input class="input" style="font-size:12px;padding:4px 8px" placeholder="Caption (optional)"
-                 value="${escapeHtml(p.caption||"")}" onchange="planCaption(${jsArg(targetArr)},${i},this.value)">
+          <textarea class="phc-ta" dir="auto" rows="2" maxlength="${PH_CAP_MAX}" placeholder="Comment under this drawing" aria-label="Comment under this drawing"
+                 oninput="planCaption(${jsArg(targetArr)},${i},this.value,this)">${escapeHtml(p.caption||"")}</textarea><span class="phc-c"></span>
         </div>
         <button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none" onclick="planDelete(${jsArg(targetArr)},${i})">\u00d7</button>
       </div>`).join("")}
@@ -1824,11 +1815,13 @@ function planBlockHTML(targetArr){
 // plan any more.
 function _rptPlanSheets(plans, label){
   if(!plans || !plans.length) return "";
+  // v348: the drawing's name and page, and the comment under them as under a photo; the
+  // sheet gives up the height the comment needs, so the two stay on one page
   return `<div class="ksec"><span class="kbad">\u{1F4D0}</span><h3>${label} (${plans.length})</h3></div>
-    ${plans.map((p,i)=>`<div style="page-break-inside:avoid;margin-bottom:14px;text-align:center">
-      <img src="${p.data}" style="max-width:100%;height:auto;border:1px solid #ccc;border-radius:4px">
-      <div style="font-size:10px;color:#666;margin-top:3px">${escapeHtml(p.caption||p.name||"Drawing")} \u2014 page ${p.page}${p.reference?" (reference copy)":""}</div>
-    </div>`).join("")}`;
+    ${plans.map(p=>{ const t=phCap(p), n=t?t.split("\n").reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/118)),0):0;
+      return `<div class="phx phw"><div class="phm"><img src="${escapeHtml(p.data)}" alt="" style="max-height:${Math.max(120,224-5*n)}mm"></div>
+      <div class="pht" dir="${textIsRtl(t)?"rtl":"ltr"}"><b>${escapeHtml(p.name||"Drawing")} \u2014 page ${p.page}${p.reference?" (reference copy)":""}</b>${phTextHTML(t)}</div>
+    </div>`; }).join("")}`;
 }
 Object.assign(window,{PLAN_MAX, PLAN_WIDTH, PLAN_THUMB_W, planBlockHTML, planPickerHTML,
   _rptPlanSheets, _planRenderPage, _planAdd});
@@ -1930,23 +1923,24 @@ function _srShrink(dataUrl, maxW, quality){
 // Fit as many photos as the budget allows, shrinking each one first.
 async function _srPackPhotos(list, budget){
   const out = [];
-  let used = 0, dropped = 0;
+  let used = 0, dropped = 0, lost = 0;                         // lost: comments of the photos left out (v348)
+  const drop = p => { dropped++; if(phCap(p)) lost++; };
   for(const p of (list||[])){
     const src = p && p.data;
     if(!src){ continue; }
     let small = await _srShrink(src, 640, 0.45);
     if(small && small.length > 120*1024) small = await _srShrink(src, 480, 0.35);
-    if(!small){ dropped++; continue; }
-    if(used + small.length > budget){ dropped++; continue; }
+    if(!small){ drop(p); continue; }
+    if(used + small.length > budget){ drop(p); continue; }
     used += small.length;
     // A photo can belong to one system of a multi-system report and carry a
     // caption; both travel with it, or it would reopen under the wrong heading.
     const keep = {data:small, note:(p.note||"")};
     if(p.sys) keep.sys = String(p.sys).slice(0,40);
-    if(p.caption) keep.caption = String(p.caption).slice(0,300);
+    if(p.caption) keep.caption = String(p.caption).slice(0, PH_CAP_MAX);
     out.push(keep);
   }
-  return {photos:out, dropped, used};
+  return {photos:out, dropped, used, lost};
 }
 
 function _srSnapshot(kind){
@@ -2035,12 +2029,13 @@ window.srSaveReport = async function(kind, withPhotos){
   // that was exported.
   let plans = [], plansDropped = 0;
   const planSrc = (window[k.plans] || []);
-  let photos = [], dropped = 0;
+  let photos = [], dropped = 0, lost = 0;
   // The written part of a report counts against the same 1 MB document. With
   // formatted descriptions and imported tables it is no longer negligible, so
   // the photo allowance is what is left after the text, not a fixed share.
   const signs = _srSigsTake(kind);
-  const stateBytes = _srBytes(state0) + _srBytes(signs);   // v342: bytes, not letters
+  const stateBytes = _srBytes(state0) + _srBytes(signs)    // v342: bytes, not letters
+    + _srBytes([].concat(window[k.photos] || [], planSrc).map(phCap));   // v348: and the comments of the photos and drawings
   if(stateBytes > 900*1024){ toast("\u26a0 This report's text is too large to save \u2014 shorten the longest descriptions or imported tables"); return; }
   // v342: the drawings share what the text leaves. Eight of them at up to 160 KB
   // each went past the 1 MB limit, and the save was refused.
@@ -2061,9 +2056,9 @@ window.srSaveReport = async function(kind, withPhotos){
   if(withPhotos !== false){
     const planBytes = plans.reduce((s,p)=>s+(p.data?p.data.length:0), 0);
     const packed = await _srPackPhotos(window[k.photos], Math.max(0, Math.min(Math.max(80*1024, SR_DOC_BUDGET - planBytes), 940*1024 - planBytes - stateBytes)));
-    photos = packed.photos; dropped = packed.dropped;
+    photos = packed.photos; dropped = packed.dropped; lost = packed.lost;
   }else{
-    dropped = (window[k.photos]||[]).length;
+    dropped = (window[k.photos]||[]).length; lost = (window[k.photos]||[]).filter(p => phCap(p)).length;
   }
   const rec = {
     id: editing || (Date.now().toString(36) + Math.random().toString(36).slice(2,6)),
@@ -2090,7 +2085,7 @@ window.srSaveReport = async function(kind, withPhotos){
   window._srEditId = null;
   srClearDirty();
   srNewReport(kind);
-  const left = [dropped ? `${dropped} photo${dropped>1?"s":""}` : "", plansDropped ? `${plansDropped} drawing${plansDropped>1?"s":""}` : ""].filter(Boolean).join(" and ");
+  const left = [dropped ? `${dropped} photo${dropped>1?"s":""}${lost ? ` and ${lost > 1 ? "their comments" : "its comment"}` : ""}` : "", plansDropped ? `${plansDropped} drawing${plansDropped>1?"s":""}` : ""].filter(Boolean).join(" and ");
   saveToast(left ? `Report saved \u2713 \u2014 ${left} not stored` : "Report saved \u2713");
 };
 
@@ -2241,7 +2236,6 @@ function renderPMReportTab(){
     rounds++;
   }));
   const overdue=scope.filter(s=>pmDaysLeft(s)<0).length;
-  const photos=window._pmRptPhotos||[];
 
   return `
   ${_rptHero("🛠️","Preventive Maintenance Report","Branded PDF — scope, completed rounds, work description & photos","linear-gradient(135deg,#E65100 0%,#BF360C 100%)")}
@@ -2279,9 +2273,7 @@ function renderPMReportTab(){
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">03</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(optional · max 12 · embedded in the PDF)</span></div>
     <input type="file" accept="image/*" multiple onchange="pmRptAddPhotos(this)" style="margin-top:8px">
     ${typeof planBlockHTML==="function"?planBlockHTML("_pmRptPlans"):""}
-    ${photos.length?`<div id="strip__pmRptPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_pmRptPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:var(--t03308B,#03308B);color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="pmRptDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
-    </div>`:""}
+    ${photoStripHTML("_pmRptPhotos","pmRptDelPhoto")}
   </div>
 
   <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);border:2px solid var(--acc,#C9A84C)">
@@ -2370,7 +2362,7 @@ window.incManAddPhotos=async function(input){
     render();
   }catch(e){ toast("Photo error: "+(e.message||"failed")); }
 };
-window.incManDelPhoto = function(i){ photoStripDelete("_incManPhotos","incManDelPhoto",i,88,66); };
+window.incManDelPhoto = function(i){ photoStripDelete("_incManPhotos","incManDelPhoto",i); };
 
 // Synced select bound to app data, with an "✍️ Other" escape hatch that
 // swaps to a free-text input (↩ returns to the list). `flagPath` stores the
@@ -2394,7 +2386,7 @@ const _mfield=(label,path,val,ph,type)=>`<div class="field"><label>${label}</lab
   <input type="${type||"text"}" value="${escapeHtml(val||"")}" ${type?'onchange':'oninput'}="${path}=this.value${type?';render()':''}" placeholder="${ph||""}"></div>`;
 
 function _pmManualLayout(){
-  const m=window._pmMan, items=window._pmManItems, photos=window._pmRptPhotos||[];
+  const m=window._pmMan, items=window._pmManItems;
   return `
   <div class="card">
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">01</span> Details</div>
@@ -2423,9 +2415,7 @@ function _pmManualLayout(){
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">04</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>
     <input type="file" accept="image/*" multiple onchange="pmRptAddPhotos(this)" style="margin-top:8px">
     ${typeof planBlockHTML==="function"?planBlockHTML("_pmRptPlans"):""}
-    ${photos.length?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_pmRptPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:var(--t03308B,#03308B);color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="pmRptDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
-    </div>`:""}
+    ${photoStripHTML("_pmRptPhotos","pmRptDelPhoto")}
   </div>
   <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);border:2px solid var(--acc,#C9A84C)">
     ${typeof refOverrideField==="function"?refOverrideField():""}${typeof brandLink==="function"?brandLink():""}${rptFormatToggle(true)}
@@ -2437,7 +2427,7 @@ function _pmManualLayout(){
 
 
 function _incManualLayout(){
-  const m=window._incMan, photos=window._incManPhotos;
+  const m=window._incMan;
   const sevs=["Low","Medium","High","Critical"], sts=["Open","Investigating","Resolved","Closed"];
   return `
   <div class="card">
@@ -2482,9 +2472,7 @@ function _incManualLayout(){
         ${narrField("_incMan.actionTaken", {ph:"Diagnosis, fix…", label:"Action taken"})}</div>
       <div class="field" style="grid-column:1/-1"><label>📷 Photos <span style="font-size:10px;color:var(--muted)">(max 6)</span></label>
         <input type="file" accept="image/*" multiple onchange="incManAddPhotos(this)">
-        ${photos.length?`<div id="strip__incManPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_incManPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:var(--t03308B,#03308B);color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="incManDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
-        </div>`:""}
+        ${photoStripHTML("_incManPhotos","incManDelPhoto")}
       </div>
     </div>
   </div>
@@ -2548,7 +2536,7 @@ window.fmAddPhotos=async function(input){
     render();
   }catch(e){ toast("Photo error: "+(e.message||"failed")); }
 };
-window.fmDelPhoto = function(i){ photoStripDelete("_fmPhotos","fmDelPhoto",i,88,66); };
+window.fmDelPhoto = function(i){ photoStripDelete("_fmPhotos","fmDelPhoto",i); };
 
 const _fmNet=c=>{const g=parseFloat(c.gross),t=parseFloat(c.tare);return (isFinite(g)&&isFinite(t))?+(g-t).toFixed(2):"";};
 const _fmDens=c=>{const n=parseFloat(_fmNet(c)),v=parseFloat(c.capL);return (isFinite(n)&&isFinite(v)&&v>0)?+(n/v).toFixed(3):"";};
@@ -2583,7 +2571,6 @@ function _fmCylsEditor(){
 function renderFM200Section(){
   const m=window._fm, fv=window._fmView;
   const clientOpts=(state.clients||[]).map(c=>c.name).filter(Boolean).sort();
-  const photos=window._fmPhotos;
   return `
   ${_rptHero("🧯","FM-200 Reports","Clean agent (HFC-227ea) — per NFPA 2001 & ISO 14520","linear-gradient(135deg,#B71C1C 0%,#7F0000 100%)")}
   <div class="card" style="padding:10px 12px"><div style="display:flex;gap:6px">
@@ -2673,9 +2660,7 @@ function renderFM200Section(){
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${fv==="test"?"08":"04"}</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>
     <input type="file" accept="image/*" multiple onchange="fmAddPhotos(this)" style="margin-top:8px">
     ${typeof planBlockHTML==="function"?planBlockHTML("_fmPlans"):""}
-    ${photos.length?`<div id="strip__fmPhotos" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      ${photos.map((p,i)=>`<div style="position:relative"><img src="${p.data}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button onclick="annoOpen('_fmPhotos',${i})" title="Annotate" style="position:absolute;bottom:-6px;right:-6px;background:var(--t03308B,#03308B);color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px;line-height:1">✎</button><button onclick="fmDelPhoto(${i})" style="position:absolute;top:-6px;right:-6px;background:#C62828;color:#fff;border:none;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:11px;font-weight:700">×</button></div>`).join("")}
-    </div>`:""}
+    ${photoStripHTML("_fmPhotos","fmDelPhoto")}
   </div>
 
   <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B) 0%,var(--t2E5FA3,#2E5FA3) 100%);border:2px solid var(--acc,#C9A84C)">
@@ -2802,7 +2787,7 @@ window.srAddPhotos=async function(input){
     render();
   }catch(e){ toast("Photo error: "+(e.message||"failed")); }
 };
-window.srDelPhoto = function(i){ photoStripDelete("_srPhotos","srDelPhoto",i,88,66); };
+window.srDelPhoto = function(i){ photoStripDelete("_srPhotos","srDelPhoto",i); };
 
 // Pull the matching devices out of Assets for the chosen project + discipline
 window.srLoadDevices=function(){
@@ -3022,7 +3007,7 @@ function renderSystemReports(){
     <div class="sec-hdr" style="display:flex;align-items:center;gap:8px"><span style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-size:11px;padding:2px 8px;border-radius:12px;font-weight:700">${N()}</span> Photos <span style="font-size:10px;color:var(--muted);font-weight:500">(max 12)</span></div>
     <input type="file" accept="image/*" multiple onchange="srAddPhotos(this)" style="margin-top:8px">
     ${typeof planBlockHTML==="function"?planBlockHTML("_srPlans"):""}
-    ${photoStripHTML("_srPhotos","srDelPhoto",88,66)}
+    ${photoStripHTML("_srPhotos","srDelPhoto")}
   </div>
 
   <div class="card">
@@ -3364,7 +3349,7 @@ window.prAddPhotos = async function(input){
     render();
   }catch(e){ toast("Photo error: "+(e.message||"failed")); }
 };
-window.prDelPhoto = function(i){ photoStripDelete("_prPhotos","prDelPhoto",i,88,66); };
+window.prDelPhoto = function(i){ photoStripDelete("_prPhotos","prDelPhoto",i); };
 
 // Quick range helpers for the weekly report
 window.prThisWeek = function(){
@@ -3548,7 +3533,7 @@ function renderProgressReport(kind){
     ${S(N(),"Photos")} 
     <input type="file" accept="image/*" multiple onchange="prAddPhotos(this)" style="margin-top:8px">
     ${typeof planBlockHTML==="function"?planBlockHTML("_prPlans"):""}
-    ${photoStripHTML("_prPhotos","prDelPhoto",88,66)}
+    ${photoStripHTML("_prPhotos","prDelPhoto")}
   </div>
 
   <div class="card">
@@ -3654,7 +3639,7 @@ window.girekUpdInfoHTML = function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v347";
+const APP_BUILD = "v348";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
 // v342: every saved-report form as it is before anyone types in it, for "start a new one".

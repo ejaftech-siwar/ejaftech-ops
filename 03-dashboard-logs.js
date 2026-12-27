@@ -808,13 +808,7 @@ function resolutionSectionHTML(){
             <span class="rs-drop-tx"><b>${full ? "Maximum reached" : imgs.length ? "Add another photo" : "Add photos"}</b>
               <small>${full ? "Remove one to add another." : "Camera or gallery \u00B7 up to " + (3 - imgs.length) + " more"}</small></span>
           </label>
-          ${imgs.length ? `<div class="rs-thumbs">
-            ${imgs.map((img,idx)=>`<div class="rs-th">
-                <img src="${img.data}" alt="Resolution ${idx+1}" style="cursor:pointer" onclick="phOpenForm(${idx})">
-                <span class="rs-th-kb">${img.sizeKB || base64SizeKB(img.data)} KB</span>
-                ${isAdmin() ? `<button type="button" class="rs-th-x" onclick="removeResolutionImage(${idx})" title="Remove (Admin only)" aria-label="Remove photo ${idx+1}">\u00D7</button>` : ""}
-              </div>`).join("")}
-          </div>` : ""}
+          ${photoCardsHTML(imgs, {ref:"dailyForm.resolutionImages", open:i => `phOpenForm(${i})`, del:isAdmin() ? i => `removeResolutionImage(${i})` : null, kb:true})}
         </div>
       </div>
     </section>
@@ -3739,6 +3733,7 @@ function viewResolution(recordId){
                     <span>📷 ${idx+1} · ${img.sizeKB||base64SizeKB(img.data)} KB</span>
                     ${isAdmin() ? `<button onclick="deleteResolutionImageFromRecord(${jsArg(recordId)},${idx}).then(ok=>{ if(ok) this.closest('.res-ov').remove(); })" style="background:#C53030;color:white;border:none;padding:2px 6px;border-radius:4px;cursor:pointer;font-size:10px;font-weight:700" title="Admin: Delete">×</button>` : ''}
                   </div>
+                  ${phCap(img) ? `<div class="phc-ro" style="padding:8px 10px" dir="${textIsRtl(phCap(img)) ? "rtl" : "ltr"}">${escapeHtml(phCap(img))}</div>` : ""}
                 </div>
               `).join("")}
             </div>
@@ -3838,7 +3833,7 @@ function editDaily(id){
       ...r,
       location:r.location||"",
       resolutionText:r.resolutionText||"",
-      resolutionImages:(r.resolutionImages||[]).slice(),   // v341: a copy — removing a photo on the form changed the saved entry on screen before Save
+      resolutionImages:(r.resolutionImages||[]).map(p=>p&&typeof p==="object"?{...p}:p),   // v341: a copy — removing a photo on the form changed the saved entry on screen before Save (v348: each photo too, for its comment)
       deviceSerial:r.deviceSerial||"",
       dateAuto:false,          // v342: a saved entry's date is never "today by default" (see editOT)
     };

@@ -33,7 +33,8 @@ function _dw3xScene(d, opt){
   S.sun = new T.DirectionalLight(0xffffff, 0.34); S.scene.add(S.sun); S.scene.add(S.sun.target);
   const prev = _dw3;
   _dw3 = S;
-  try{ _dw3Build(); } finally { _dw3 = prev; }
+  // v348: how finely the parts are drawn is this scene's own, not what the last view left behind
+  try{ if(typeof dwRlFit === "function" && dwRlOk()) S.det = dwRlFit(S, _dw3Build, S.opt.det != null ? S.opt.det : dwRlDetOf(d), S.opt.max); else _dw3Build(); } finally { _dw3 = prev; }
   S.scene.fog = null;
   S.root.updateMatrixWorld(true);
   return S;
@@ -73,6 +74,7 @@ function _dw3xShot(S, view, w, h){
     R.setPixelRatio(1); R.setSize(w, h, false);
     R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
     S.sun.castShadow = true; S.sun.shadow.mapSize.set(2048, 2048); S.sun.shadow.bias = -0.0004;
+    if(typeof dwRlFinish === "function") dwRlFinish(S, R);      // v348: real materials and light in the pictures and the PDF sheets
     _dw3xAim(S, view, w / h);
     R.render(S.scene, S.cam);
     return cv.toDataURL("image/png");
@@ -84,7 +86,8 @@ function _dw3xShot(S, view, w, h){
 // Each group: {hex, c:[r,g,b] 0…1, a (opacity), pos:[x,y,z,…], nrm:[…]} in
 // metres, Z up, centred on the building as the 3D view is.
 const DW3X_MAXV = 3000000;
-function _dw3xTris(S){
+function _dw3xTris(S, o){
+  const txs = !!(o && o.tx) && typeof dwRlTex === "function", tuv = [0, 0], ts = new THREE.Vector3();
   const T = THREE, groups = new Map(), v = new T.Vector3(), n = new T.Vector3(), nm = new T.Matrix3();
   const a0 = new T.Vector3(), a1 = new T.Vector3(), a2 = new T.Vector3();
   let total = 0, cut = false;
@@ -99,15 +102,15 @@ function _dw3xTris(S){
     nm.getNormalMatrix(M);
     for(const gr of parts){
       const mt = mats[gr.materialIndex || 0] || mats[0];
-      if(!mt || mt.visible === false) continue;
+      if(!mt || mt.visible === false || (mt.userData && mt.userData.noex)) continue;      // v348: loose leaves are pictures on cards: only on the screen
       const al = mt.transparent ? (mt.opacity == null ? 1 : mt.opacity) : 1;
       if(al < 0.15) continue;                              // camera cones and other veils
       // v328: one group per colour and material name, so each wall type keeps its own
       // name (and its finish picture, where the face has texture co-ordinates)
-      const col = mt.color || new T.Color(0xcccccc), tx = _dw3xTexOf(mt, g), key = col.getHexString() + "|" + al.toFixed(2) + "|" + (mt.name || "") + "|" + (tx ? tx.id : "");
+      const col = mt.color || new T.Color(0xcccccc), tx = _dw3xTexOf(mt, g) || (txs ? _dw3xFinTex(mt) : null), rm = typeof _dwRlByName === "function" ? (mt.userData && mt.userData.rl && mt.userData.rl.m || _dwRlByName(mt.name || "") || "") : "", key = col.getHexString() + "|" + al.toFixed(2) + "|" + (mt.name || "") + "|" + (tx ? tx.id : "") + "|" + rm;
       let G = groups.get(key);
-      if(!G){ G = {hex:col.getHexString(), c:[col.r, col.g, col.b], a:al, nm:String(mt.name || ""), pos:[], nrm:[]}; if(tx){ G.tex = tx; G.uv = []; } groups.set(key, G); }
-      const UV = G.uv ? g.attributes.uv : null;
+      if(!G){ G = {hex:col.getHexString(), c:[col.r, col.g, col.b], a:al, nm:String(mt.name || ""), pos:[], nrm:[]}; if(rm) G.m = rm; if(tx){ G.tex = tx; G.uv = []; } groups.set(key, G); }
+      const UV = G.uv && !G.tex.box ? g.attributes.uv : null, BX = G.uv && G.tex.box && N; let bs, bl, bo; if(BX){ ts.setFromMatrixScale(M); bs = [ts.x, ts.y, ts.z]; bl = _dwRlLong(g); bo = ((M.elements[12] * 7.13 + M.elements[13] * 3.77) % 1 + 1) % 1 * 0.37; }
       const end = Math.min(cnt, gr.start + gr.count), ord = flip ? [0, 2, 1] : [0, 1, 2];
       for(let i = gr.start; i + 2 < end; i += 3){
         if(total >= DW3X_MAXV){ cut = true; break; }
@@ -118,9 +121,10 @@ function _dw3xTris(S){
         if(fl < 1e-12) continue;                           // a flat sliver
         for(const j of ord){
           v.fromBufferAttribute(P, k[j]).applyMatrix4(M); G.pos.push(v.x, v.y, v.z);
-          if(N){ n.fromBufferAttribute(N, k[j]).applyMatrix3(nm).normalize(); if(flip) n.negate(); G.nrm.push(n.x, n.y, n.z); }
+          if(N){ n.fromBufferAttribute(N, k[j]).applyMatrix3(nm).normalize(); G.nrm.push(n.x, n.y, n.z); }
           else G.nrm.push(fx / fl, fy / fl, fz / fl);
           if(UV) G.uv.push(UV.getX(k[j]) * G.tex.rx, UV.getY(k[j]) * G.tex.ry);
+          else if(BX){ _dwRlUV(P, N, k[j], bl, tuv, bs, bo); G.uv.push(tuv[0] * G.tex.rx, tuv[1] * G.tex.ry); }
           total++;
         }
       }
@@ -136,6 +140,33 @@ function _dw3xTexOf(mt, g){
   const id = t.name || "tex";
   return {id, rx:t.repeat ? t.repeat.x : 1, ry:t.repeat ? t.repeat.y : 1, png:() => { try{ const u = im.toDataURL("image/png"); return u && u.indexOf("base64,") > 0 ? _dwUnB64(u.split(",")[1]) : null; }catch(e){ return null; } }};
 }
+// v348: the picture of a named finish (oak, fabric, concrete…) for a part that has no picture of its own
+const DW3X_FIN = /^(wood|fabric|conc|granite|asphalt|grass|pave|carpet|tile60|tile30|gravel|soil|bark)$/;
+function _dw3xFinTex(mt){
+  const k = mt && mt.userData && mt.userData.rl && mt.userData.rl.tx, t = k && DW3X_FIN.test(k) ? dwRlTex(k) : null, im = t && t.image; if(!im || typeof im.toDataURL !== "function") return null;
+  return {id:"finish_" + k, box:1, rx:t.repeat.x, ry:t.repeat.y, png:() => { try{ const u = im.toDataURL("image/png"); return u && u.indexOf("base64,") > 0 ? _dwUnB64(u.split(",")[1]) : null; }catch(e){ return null; } }};
+}
+// v348: corners that are the same point, direction and picture place are written once and
+// pointed at: {n, ix (a corner → its number), at (a number → its first corner)}. Files a third of the size.
+function _dw3xWeld(G){
+  const P = G.pos, N = G.nrm, U = G.uv && G.uv.length === P.length / 3 * 2 ? G.uv : null, nv = P.length / 3; let sz = 16; while(sz < nv * 2) sz *= 2;
+  const tab = new Int32Array(sz).fill(-1), ix = new Uint32Array(nv), at = new Uint32Array(nv), Q = new Int32Array(nv * 8), q = [0, 0, 0, 0, 0, 0, 0, 0]; let n = 0;
+  for(let i = 0; i < nv; i++){
+    for(let k = 0; k < 3; k++){ q[k] = Math.round(P[3 * i + k] * 1e5) | 0; q[3 + k] = Math.round(N[3 * i + k] * 1e3) | 0; }
+    if(U){ q[6] = Math.round(U[2 * i] * 1e4) | 0; q[7] = Math.round(U[2 * i + 1] * 1e4) | 0; }
+    let h = 0; for(let k = 0; k < 8; k++) h = (Math.imul(h ^ q[k], 0x9E3779B1) ^ (h >>> 13)) | 0; h = (h ^ (h >>> 16)) & (sz - 1);
+    for(;;){
+      const j = tab[h];
+      if(j < 0){ tab[h] = n; at[n] = i; for(let k = 0; k < 8; k++) Q[8 * n + k] = q[k]; ix[i] = n++; break; }
+      let same = true; for(let k = 0; k < 8; k++) if(Q[8 * j + k] !== q[k]){ same = false; break; }
+      if(same){ ix[i] = j; break; }
+      h = (h + 1) & (sz - 1);
+    }
+  }
+  return {n, ix, at};
+}
+// How a finish shines in a glTF viewer: [roughness, metal]
+function _dw3xPbr(G){ const m = typeof DW_RL_M !== "undefined" && (DW_RL_M[G.m] || (typeof _dwRlClass === "function" && G.a >= 0.6 ? DW_RL_M[_dwRlClass(G.hex)] : null)); return m ? [Math.round(m[0] * 100) / 100, m[1] > 0.5 ? Math.round(m[1] * 100) / 100 : 0] : [G.a < 0.6 ? 0.1 : 0.85, 0]; }
 // A name for a layer, a material or a file: letters, digits and _ only.
 const _dw3xNm = s => String(s || "").normalize("NFKD").replace(/[^\w]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24);
 const _dw3xLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
@@ -144,9 +175,9 @@ const _dw3xLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2
 function dw3xGlb(M, name){
   const views = [], acc = [], mats = [], prims = [], bins = [];
   let off = 0;
-  const addView = (arr) => {
+  const addView = (arr, tg) => {
     const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
-    views.push({buffer:0, byteOffset:off, byteLength:b.length, target:34962});
+    views.push({buffer:0, byteOffset:off, byteLength:b.length, target:tg || 34962});
     bins.push(b); off += b.length;
     const pad = (4 - off % 4) % 4; if(pad){ bins.push(new Uint8Array(pad)); off += pad; }
     return views.length - 1;
@@ -166,28 +197,29 @@ function dw3xGlb(M, name){
     texIx.set(tx.id, ix); return ix;
   };
   M.groups.forEach((G, gi) => {
-    const nv = G.pos.length / 3, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3);
+    const W = _dw3xWeld(G), nv = W.n, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for(let i = 0; i < nv; i++){
-      const x = G.pos[3 * i], y = G.pos[3 * i + 1], z = G.pos[3 * i + 2];
+      const s = W.at[i], x = G.pos[3 * s], y = G.pos[3 * s + 1], z = G.pos[3 * s + 2];
       const q = [x, z, -y];                                // Z up → Y up
       for(let k = 0; k < 3; k++){ P[3 * i + k] = q[k]; if(q[k] < mn[k]) mn[k] = q[k]; if(q[k] > mx[k]) mx[k] = q[k]; }
-      N[3 * i] = G.nrm[3 * i]; N[3 * i + 1] = G.nrm[3 * i + 2]; N[3 * i + 2] = -G.nrm[3 * i + 1];
+      N[3 * i] = G.nrm[3 * s]; N[3 * i + 1] = G.nrm[3 * s + 2]; N[3 * i + 2] = -G.nrm[3 * s + 1];
     }
     const vp = addView(P), vn = addView(N);
     acc.push({bufferView:vp, componentType:5126, count:nv, type:"VEC3", min:mn.map(Math.fround), max:mx.map(Math.fround)});
     acc.push({bufferView:vn, componentType:5126, count:nv, type:"VEC3"});
-    const pbr = {baseColorFactor:[_dw3xLin(G.c[0]), _dw3xLin(G.c[1]), _dw3xLin(G.c[2]), G.a], metallicFactor:0, roughnessFactor:0.85};
+    const pbr = {baseColorFactor:[_dw3xLin(G.c[0]), _dw3xLin(G.c[1]), _dw3xLin(G.c[2]), G.a], metallicFactor:0, roughnessFactor:0.85}, rg = _dw3xPbr(G); pbr.metallicFactor = rg[1]; pbr.roughnessFactor = rg[0];
     const at = {POSITION:acc.length - 2, NORMAL:acc.length - 1};
-    const ti = G.tex && G.uv && G.uv.length === nv * 2 ? texOf(G.tex) : null;
+    const ti = G.tex && G.uv && G.uv.length === G.pos.length / 3 * 2 ? texOf(G.tex) : null;
     if(ti != null){
       const U = new Float32Array(nv * 2);
-      for(let i = 0; i < nv; i++){ U[2 * i] = G.uv[2 * i]; U[2 * i + 1] = 1 - G.uv[2 * i + 1]; }    // glTF reads v from the top
+      for(let i = 0; i < nv; i++){ U[2 * i] = G.uv[2 * W.at[i]]; U[2 * i + 1] = 1 - G.uv[2 * W.at[i] + 1]; }    // glTF reads v from the top
       acc.push({bufferView:addView(U), componentType:5126, count:nv, type:"VEC2"}); at.TEXCOORD_0 = acc.length - 1;
       pbr.baseColorTexture = {index:ti};
     }
     mats.push({name:(G.nm ? G.nm + " " : "") + "#" + G.hex.toUpperCase(), doubleSided:true, alphaMode:G.a < 1 ? "BLEND" : "OPAQUE", pbrMetallicRoughness:pbr});
-    prims.push({attributes:at, material:gi, mode:4});
+    const I = nv > 65535 ? W.ix : new Uint16Array(W.ix); acc.push({bufferView:addView(I, 34963), componentType:nv > 65535 ? 5125 : 5123, count:I.length, type:"SCALAR"});
+    prims.push({attributes:at, indices:acc.length - 1, material:gi, mode:4});
   });
   const json = {asset:{version:"2.0", generator:"Girêk Drawings"}, scene:0, scenes:[{nodes:[0]}],
     nodes:[{mesh:0, name:String(name || "Building")}], meshes:[{name:String(name || "Building"), primitives:prims}],
@@ -212,24 +244,25 @@ function dw3xObj(M, base){
   const tex = [], texNm = new Map();
   M.groups.forEach((G, gi) => {
     const nm = "M" + String(gi + 1).padStart(2, "0") + "_" + (G.nm ? _dw3xNm(G.nm) + "_" : "") + G.hex.toUpperCase();
-    mtl.push("", "newmtl " + nm, `Kd ${G.c.map(x => f6(x)).join(" ")}`, `Ka ${G.c.map(x => f6(x * 0.3)).join(" ")}`, "Ks 0 0 0", "illum 1", `d ${f6(G.a)}`);
+    mtl.push("", "newmtl " + nm, `Kd ${G.c.map(x => f6(x)).join(" ")}`, `Ka ${G.c.map(x => f6(x * 0.3)).join(" ")}`, ...(() => { const q = _dw3xPbr(G), k = q[1] > 0.5 ? 0.6 : q[0] < 0.4 ? 0.25 : 0; return k ? [`Ks ${k} ${k} ${k}`, "Ns " + Math.round(8 + 180 * (1 - q[0])), "illum 2"] : ["Ks 0 0 0", "illum 1"]; })(), `d ${f6(G.a)}`);
     // v328: the wall's finish picture beside the .obj, where there is one
-    const nv = G.pos.length / 3;
+    const nc = G.pos.length / 3, W = _dw3xWeld(G), nv = W.n;
     let uv = false;
-    if(G.tex && G.uv && G.uv.length === nv * 2){
+    if(G.tex && G.uv && G.uv.length === nc * 2){
       if(!texNm.has(G.tex.id)){ const png = G.tex.png(), f = "finish_" + _dw3xNm(G.tex.id) + ".png"; if(png && png.length){ tex.push({name:f, data:png}); texNm.set(G.tex.id, f); } else texNm.set(G.tex.id, null); }
       const f = texNm.get(G.tex.id); if(f){ mtl.push("map_Kd " + f); uv = true; }
     }
     obj.push("", "g " + nm, "usemtl " + nm);
-    const vs = new Array(nv), ns = new Array(nv), fs = new Array(nv / 3), ts = uv ? new Array(nv) : null;
-    for(let i = 0; i < nv; i++){
-      vs[i] = `v ${f6(G.pos[3 * i])} ${f6(G.pos[3 * i + 2])} ${f6(-G.pos[3 * i + 1])}`;
-      ns[i] = `vn ${f6(G.nrm[3 * i])} ${f6(G.nrm[3 * i + 2])} ${f6(-G.nrm[3 * i + 1])}`;
-      if(uv) ts[i] = `vt ${f6(G.uv[2 * i])} ${f6(G.uv[2 * i + 1])}`;
+    const vs = new Array(nv), ns = new Array(nv), fs = new Array(nc / 3), ts = uv ? new Array(nv) : null, f4 = x => (Math.round(x * 1e4) / 1e4).toString();
+    for(let k = 0; k < nv; k++){
+      const i = W.at[k];
+      vs[k] = `v ${f6(G.pos[3 * i])} ${f6(G.pos[3 * i + 2])} ${f6(-G.pos[3 * i + 1])}`;
+      ns[k] = `vn ${f4(G.nrm[3 * i])} ${f4(G.nrm[3 * i + 2])} ${f4(-G.nrm[3 * i + 1])}`;
+      if(uv) ts[k] = `vt ${f4(G.uv[2 * i])} ${f4(G.uv[2 * i + 1])}`;
     }
-    for(let t = 0; t < nv / 3; t++){
-      const a = vi + 3 * t, b = ti + 3 * t;
-      fs[t] = uv ? `f ${a}/${b}/${a} ${a + 1}/${b + 1}/${a + 1} ${a + 2}/${b + 2}/${a + 2}` : `f ${a}//${a} ${a + 1}//${a + 1} ${a + 2}//${a + 2}`;
+    for(let t = 0; t < nc / 3; t++){
+      const a = [0, 1, 2].map(k => W.ix[3 * t + k]);
+      fs[t] = "f " + a.map(k => uv ? `${vi + k}/${ti + k}/${vi + k}` : `${vi + k}//${vi + k}`).join(" ");
     }
     obj.push(vs.join("\n"), ns.join("\n"));
     if(uv){ obj.push(ts.join("\n")); ti += nv; }
@@ -249,9 +282,16 @@ function dw3xDxf(M, S){
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   const ents = [];
   M.groups.forEach((G, gi) => {
-    const L = lays[gi].n, p = G.pos;
+    const L = lays[gi].n, p = G.pos, same = (a, b) => Math.abs(p[a] - p[b]) < 1e-6 && Math.abs(p[a + 1] - p[b + 1]) < 1e-6 && Math.abs(p[a + 2] - p[b + 2]) < 1e-6;
+    const nrm = i => { const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2], a = uy * vz - uz * vy, b = uz * vx - ux * vz, c = ux * vy - uy * vx, l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
     for(let i = 0; i + 8 < p.length; i += 9){
       const q = [];
+      // v348: two triangles of one flat face go as one face with four corners
+      if(i + 17 < p.length){
+        const j = i + 9; let fo = 0;
+        for(let e = 0; e < 9 && !fo; e += 3) for(let f = 0; f < 9; f += 3){ const a = i + e, b = i + (e + 3) % 9, c = i + (e + 6) % 9; if(same(b, j + f) && same(a, j + (f + 3) % 9)){ const o = j + (f + 6) % 9; fo = [a, o, b, c]; break; } }
+        if(fo){ const a = nrm(i), b = nrm(j); if(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.9995 && fo.every((k, m) => { const l = fo[(m + 1) % 4], r = fo[(m + 2) % 4], ux = p[l] - p[k], uy = p[l + 1] - p[k + 1], uz = p[l + 2] - p[k + 2], vx = p[r] - p[l], vy = p[r + 1] - p[l + 1], vz = p[r + 2] - p[l + 2]; return (uy * vz - uz * vy) * a[0] + (uz * vx - ux * vz) * a[1] + (ux * vy - uy * vx) * a[2] > 0; })){ for(const k of fo){ const x = p[k] * u + cx, y = p[k + 1] * u + cy, z = p[k + 2] * u; q.push(x, y, z); if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; if(z < z0) z0 = z; if(z > z1) z1 = z; } ents.push(L, q); i += 9; continue; } }
+      }
       for(let k = 0; k < 3; k++){
         const x = p[i + 3 * k] * u + cx, y = p[i + 3 * k + 1] * u + cy, z = p[i + 3 * k + 2] * u;
         q.push(x, y, z);
@@ -279,7 +319,7 @@ function dw3xDxf(M, S){
     g(10, nf(q[0])); g(20, nf(q[1])); g(30, nf(q[2]));
     g(11, nf(q[3])); g(21, nf(q[4])); g(31, nf(q[5]));
     g(12, nf(q[6])); g(22, nf(q[7])); g(32, nf(q[8]));
-    g(13, nf(q[6])); g(23, nf(q[7])); g(33, nf(q[8]));
+    const l = q.length > 9 ? 9 : 6; g(13, nf(q[l])); g(23, nf(q[l + 1])); g(33, nf(q[l + 2]));
   }
   g(0, "ENDSEC"); g(0, "EOF");
   return out.join("\r\n") + "\r\n";
@@ -310,11 +350,16 @@ function dw3xZip(files){
   return out;
 }
 
+// v348: how finely a file is drawn: glTF as on the screen; OBJ and DXF, which are
+// text, with lighter shapes. What is still too large for a phone's memory is drawn lighter again.
+const DW3X_FMAX = [Infinity, 330000, 330000];
+const _dw3xDet = (d, kind) => typeof dwRlDetOf !== "function" ? null : kind === "glb" ? dwRlDetOf(d) : 1;
+
 // ── Export ───────────────────────────────────────────────────────────────────
 // kind: "png" | "glb" | "obj" | "dxf". Returns {data, name, mime} or null.
 async function dw3xMake(d, kind, X){
   const o = X || {};
-  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false});
+  const S = await _dw3xBuild(d, {dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false, det:kind === "png" ? null : _dw3xDet(d, kind), max:kind === "png" ? null : DW3X_FMAX});
   if(!S) return null;
   const base = dwFileBase(d) + " 3D";
   try{
@@ -325,7 +370,7 @@ async function dw3xMake(d, kind, X){
       if(!url) throw new Error("This device's browser does not offer WebGL, which the 3D picture needs");
       return {data:new Blob([_dwUnB64(url.split(",")[1] || "")], {type:"image/png"}), name:base + DW3X_VIEWS[vw].f + ".png", mime:"image/png"};
     }
-    const M = _dw3xTris(S);
+    const M = _dw3xTris(S, {tx:kind !== "dxf"});
     if(!M.groups.length) throw new Error("The 3D model is empty — draw walls or place devices first");
     if(M.cut) toast("The model is very large — the file holds the first 1,000,000 triangles");
     if(kind === "glb") return {data:new Blob([dw3xGlb(M, dwTitleOf(d))], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary", tris:M.verts / 3};
@@ -343,7 +388,7 @@ async function dw3xImages(d, X){
   // v326: the elevations show the roof; the iso and top views look inside
   const elev = Array.isArray(X.views) && X.views.length && X.views.every(v => v !== "iso" && v !== "top");
   // v347: and no room names there: they showed through the outside walls, one over the other
-  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:!elev, cut:false, roof:!!elev});
+  const S = await _dw3xBuild(d, {dev:X.dev !== false, cov:false, lbl:!elev, cut:false, roof:!!elev, cpRoof:1});
   if(!S) return [];
   try{
     const out = [];

@@ -493,9 +493,11 @@ function dwEdHandles(){
     const R = _dwRb(), F = dwFoot(obj, E.d), pv = F ? [F.x, F.y] : dwItemCenter(obj, E.d), a = (Number(obj.a) || 0) * Math.PI / 180;
     // v342: never nearer than a finger's width: zoomed out on a phone it lay over the
     // device itself, and dragging the device turned it instead of moving it
-    const ext = Math.max(40 / E.s, F ? Math.max(F.hd, F.hw) * 2 * 0.75
+    // v348: just past the side it points to, not half as far again as the longest side; and squares that change the size
+    const ext = Math.max(40 / E.s, F ? (typeof dwRzRot === "function" ? dwRzRot() : Math.max(F.hd, F.hw) * 2 * 0.75)
               : obj.p && obj.p.pole ? R * 3 : K && K.door ? R * 2.6 : R * 2.2);
     out.push({k:"rot", x:pv[0] + ext * Math.cos(a), y:pv[1] + ext * Math.sin(a), cx:pv[0], cy:pv[1]});
+    if(F && typeof dwRzHandles === "function") out.push(...dwRzHandles());
   } else if(E.sel.t === "cable" || E.sel.t === "zone" || E.sel.t === "tray"){
     const p = obj.pts || [];
     for(let i = 0; i < p.length; i += 2) out.push({k:"vtx", i:i / 2, x:p[i], y:p[i + 1]});
@@ -518,7 +520,8 @@ function dwEdRenderSel(){
     const K = dwKind(obj.k), R = _dwRb();
     const F = dwFoot(obj, E.d), pos = F ? [F.x, F.y] : dwEdItemPos(obj);
     const rr = F ? Math.max(F.hd, F.hw) * 2 * 0.62 : K && K.door ? R * 2.2 : R * 1.45;
-    parts.push(`<circle cx="${_dwN(pos[0] - o[0])}" cy="${_dwN(pos[1] - o[1])}" r="${_dwN(Math.max(rr, 12 * px))}" fill="rgba(201,168,76,.12)" stroke="#C9A84C" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
+    const own = F && typeof dwRzOutline === "function" ? dwRzOutline(obj) : "";      // v348: the object's own outline; a 40 m fence had a circle of 50 m round it
+    parts.push(own || `<circle cx="${_dwN(pos[0] - o[0])}" cy="${_dwN(pos[1] - o[1])}" r="${_dwN(Math.max(rr, 12 * px))}" fill="rgba(201,168,76,.12)" stroke="#C9A84C" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
   } else if(E.sel.t === "cable" || E.sel.t === "zone" || E.sel.t === "tray"){
     const p = obj.pts || [];
     let dd = "";
@@ -529,7 +532,9 @@ function dwEdRenderSel(){
     const h = dwTxtH(E.d) * (Number(obj.sz) || 1), lines = String(obj.s || "").split("\n").length;
     parts.push(`<rect x="${_dwN(obj.x - o[0] - h * 0.3)}" y="${_dwN(obj.y - o[1] - h * 1.45 * (lines - 1) - h * 0.4)}" width="${_dwN(h * 0.62 * Math.max(...String(obj.s || "").split("\n").map(s => s.length), 2) + h * 0.6)}" height="${_dwN(h * 1.45 * lines + h * 0.2)}" fill="none" stroke="#C9A84C" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
   }
+  if(E.sel.t === "item" && typeof dwRzTags === "function") parts.push(dwRzTags());
   dwEdHandles().forEach(h => {
+    if(h.k === "rz"){ parts.push(dwRzHandleSVG(h, o)); return; }
     if(h.k === "rot" || h.k === "arot") parts.push(`<line x1="${_dwN(h.cx - o[0])}" y1="${_dwN(h.cy - o[1])}" x2="${_dwN(h.x - o[0])}" y2="${_dwN(h.y - o[1])}" stroke="#C9A84C" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`);
     const r = (h.k === "mid" ? 6 : 9) * px;
     parts.push(`<circle cx="${_dwN(h.x - o[0])}" cy="${_dwN(h.y - o[1])}" r="${_dwN(r)}" fill="${h.k === "mid" ? "#FFFFFF" : "#C9A84C"}" stroke="${h.k === "mid" ? "#C9A84C" : "#FFFFFF"}" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
@@ -897,7 +902,7 @@ function _dwHit(w, tolPx){
       const inside = Math.abs(lx) <= hd + tol && Math.abs(ly) <= hw + tol;
       const bnd = typeof dwHitEdgeOnly === "function" && dwHitEdgeOnly(it);   // a site boundary is only its line
       if(K.under || K.edge){
-        if(!inside) continue;
+        if(!inside || (typeof dwRdMiss === "function" && dwRdMiss(it, lx / (dwUpm(d) || 1), ly / (dwUpm(d) || 1)))) continue;      // v348: the empty corner beside a road curve is not the road
         if(K.edge || bnd){
           // a carport is picked by its edges and its columns; its inside lets the cables and devices under it be picked
           const e = Math.max(tol, 0.4 * (dwUpm(d) || 1));
@@ -940,15 +945,15 @@ function _dwHit(w, tolPx){
   return null;
 }
 function _dwHitHandle(sp){
-  const E = _dwE;
+  const E = _dwE; let best = null, bd = Infinity;                 // v348: the nearest one, now that there are several side by side
   for(const h of dwEdHandles()){
     const s = dwW2S(h.x, h.y);
     const r = Math.hypot(s[0] - sp[0], s[1] - sp[1]);
-    if(r > (h.k === "mid" ? 13 : 18)) continue;
-    if(h.cx != null){ const c = dwW2S(h.cx, h.cy); if(Math.hypot(c[0] - sp[0], c[1] - sp[1]) < r) continue; }      // v342: nearer the middle is a move, not a turn
-    return h;
+    if(r > (h.k === "mid" ? 13 : h.k === "rz" ? DW_RZ_HIT : 18)) continue;
+    if(h.cx != null && !h.far){ const c = dwW2S(h.cx, h.cy); if(Math.hypot(c[0] - sp[0], c[1] - sp[1]) < r) continue; }      // v342: nearer the middle is a move, not a turn
+    if(r < bd){ bd = r; best = h; }
   }
-  return null;
+  return best;
 }
 // The device a cable end should snap to.
 function _dwSnapItem(w){
@@ -1063,7 +1068,7 @@ function _dwDown(ev){
   else if(!g.mouse && _dwDragDrawing()){ g.k = "dplace"; }       // v319
   else if(E.mode === "select" && E.canEdit){
     const h = _dwHitHandle(p);
-    if(h){ g.k = /^a/.test(h.k) ? "ahdl" : h.k === "rot" ? "rot" : "vtx"; g.h = h; }
+    if(h){ g.k = h.k === "rz" ? "rz" : /^a/.test(h.k) ? "ahdl" : h.k === "rot" ? "rot" : "vtx"; g.h = h; }
     else {
       const hit = _dwHit(w, g.mouse ? 10 : 14);
       const isSel = hit && E.sel && hit.t === E.sel.t && hit.id === E.sel.id;
@@ -1108,6 +1113,7 @@ function _dwMove(ev){
       if(g.k === "drag"){ E.sel = {t:g.hit.t, id:g.hit.id}; g.off = _dwDragOffset(g.hit, g.w); }
       if(g.k === "adrag"){ E.sel = {t:g.hit.t, id:g.hit.id}; dwArchDragStart(g); }
       if(g.k === "ahdl") dwArchHandleStart(g);
+      if(g.k === "rz") dwRzStart(g);                // v348: a side is pulled
       if(g.k === "vtx" && g.h.k === "mid") _dwInsertVertex(g.h);
     }
   }
@@ -1116,6 +1122,7 @@ function _dwMove(ev){
   else if(g.k === "ahdl") dwArchHandleTo(g, w);
   else if(g.k === "drag") _dwDragTo(g, w);
   else if(g.k === "rot") _dwRotateTo(g, w, ev.shiftKey);
+  else if(g.k === "rz") dwRzTo(g, w, ev.shiftKey);
   else if(g.k === "vtx") _dwVertexTo(g, w);
   else if(g.k === "cbox") dwCadBoxTo(g, w);
   else if(g.k === "cdrag") dwCadDragTo(g, w);
@@ -1138,6 +1145,7 @@ function _dwUp(ev){
     return; }
   if(!g.moved){
     if(g.k === "ahdl") return;
+    if(g.k === "rz") return dwRzAsk(g.h);          // v348: a tap on a square asks for the number
     if(g.k === "vtx" && g.h && g.h.k === "vtx") return _dwRemoveVertex(g.h);
     if(g.k === "vtx" && g.h && g.h.k === "mid"){ dwEdBegin(); _dwInsertVertex(g.h); dwEdChanged(); dwEdPanel(); return; }
     return _dwTap(g);
@@ -1157,9 +1165,10 @@ function _dwDragDone(g){
   if(g.k === "cdrag") dwCadDragEnd(g);
   if(g.k === "vtx") _dwVertexDone(g);
   if(g.k === "adrag" || g.k === "ahdl") dwArchDragEnd(g);
+  if(g.k === "rz") dwRzEnd(g);
   if(g.k === "drag" && g.hit && g.hit.t === "item" && typeof dwCamHMoved === "function") dwCamHMoved(_dwE.d.items.find(x => x.id === g.hit.id), _dwE.d);     // v346
   dwEdChanged();
-  dwEdPanel();
+  const pn = _dwE.els && _dwE.els.panel, open = !pn || pn.classList.contains("on"); dwEdPanel(); if(!open) dwEdSeeSel();
 }
 function _dwWheel(ev){
   const E = _dwE; if(!E) return;
@@ -1279,7 +1288,8 @@ function _dwTapRun(g){
       const hit = _dwHit(w);
       E.sel = hit ? {t:hit.t, id:hit.id} : null;
       dwEdRenderSel(); dwEdPanel();
-      if(hit) _dwKeepSeen(g.sx, g.sy);
+      if(hit){ _dwKeepSeen(g.sx, g.sy); dwEdSeeSel(); }
+      if(hit && typeof dwRzHint === "function") dwRzHint();      // v348
       break;
     }
     case "place": dwPlaceAt(w); break;
@@ -1480,22 +1490,23 @@ async function dwCalibrateAsk(){
 }
 
 // ── Modes and the tool bar ──
+// v348: ic is a picture of dwAIcon (31), not a letter: what a phone has no letter for, it leaves empty
 const DW_TOOLS = [
-  {m:"select",  ic:"⮞", lb:"Select", edit:false},
-  {m:"place",   ic:"＋", lb:"Add",    edit:true},
-  {m:"cable",   ic:"〰", lb:"Cable",  edit:true},
-  {m:"zone",    ic:"▢", lb:"Area",   edit:true},
-  {m:"tray",    ic:"⊟", lb:"Tray",   edit:true},
-  {m:"text",    ic:"T",      lb:"Text",   edit:true},
-  {m:"measure", ic:"↦", lb:"Measure",edit:false},
-  {m:"layers",  ic:"▤", lb:"Layers", edit:false}];
+  {m:"select",  ic:"select", lb:"Select", edit:false},
+  {m:"place",   ic:"add", lb:"Add",    edit:true},
+  {m:"cable",   ic:"cable", lb:"Cable",  edit:true},
+  {m:"zone",    ic:"zone", lb:"Area",   edit:true},
+  {m:"tray",    ic:"tray", lb:"Tray",   edit:true},
+  {m:"text",    ic:"text",      lb:"Text",   edit:true},
+  {m:"measure", ic:"meas", lb:"Measure",edit:false},
+  {m:"layers",  ic:"layers", lb:"Layers", edit:false}];
 function dwEdTools(){
   const E = _dwE; if(!E) return;
   if(E.tb === "cad" && typeof dwCadToolsHTML === "function"){ E.els.tools.innerHTML = dwCadToolsHTML(); dwTbFit(); return; }
   if(E.tb === "arch" && typeof dwArchToolsHTML === "function"){ E.els.tools.innerHTML = dwArchToolsHTML(); dwTbFit(); return; }
   E.els.tools.innerHTML = (E.canEdit && typeof dwArchSwitchHTML === "function" ? dwArchSwitchHTML() : "") + (typeof dwCadSwitchHTML === "function" ? dwCadSwitchHTML() : "") + DW_TOOLS.filter(t => !t.edit || E.canEdit).map(t =>
-    `<button type="button" class="dw-tb${E.mode === t.m ? " on" : ""}" onclick="dwSetMode('${t.m}')"><span>${t.ic}</span><b>${t.lb}</b></button>`).join("")
-    + (E.canEdit ? "" : `<button type="button" class="dw-tb${E.view.status ? " on" : ""}" onclick="dwToggleView('status')"><span>◉</span><b>Status</b></button>`);
+    `<button type="button" class="dw-tb${E.mode === t.m ? " on" : ""}" onclick="dwSetMode('${t.m}')"><span>${dwAIcon(t.ic)}</span><b>${t.lb}</b></button>`).join("")
+    + (E.canEdit ? "" : `<button type="button" class="dw-tb${E.view.status ? " on" : ""}" onclick="dwToggleView('status')"><span>${dwAIcon("status")}</span><b>Status</b></button>`);
   dwTbFit();
 }
 // v295: a tool name is never cut ("Meas…", "Wind…"). On a narrow phone, or with
@@ -1600,7 +1611,7 @@ function dwEdModeHint(){
     case "tray": if(typeof dwMepTrayHint === "function") dwEdHint(dwMepTrayHint(T)); break;
     case "zone":
       dwEdHint(`<select onchange="_dwE.zoneType=this.value">${Object.keys(DW_ZONE_KIND).map(k => `<option value="${k}" ${k === E.zoneType ? "selected" : ""}>${DW_ZONE_KIND[k].lb}</option>`).join("")}</select>
-        ${btn(E.zoneShape === "rect" ? "▭ Rectangle" : "⬠ Polygon", "_dwE.zoneShape=_dwE.zoneShape==='rect'?'poly':'rect';dwEdCancelTmp()")}
+        ${btn(E.zoneShape === "rect" ? dwIc("rect") + "Rectangle" : dwIc("poly") + "Polygon", "_dwE.zoneShape=_dwE.zoneShape==='rect'?'poly':'rect';dwEdCancelTmp()")}
         <span>${E.zoneShape === "rect" ? "Tap two opposite corners" : "Tap the corners"}</span>
         ${T && T.pts.length >= 6 && E.zoneShape !== "rect" ? btn("Finish", "dwFinishTmp()", "pri") : ""}
         ${btn(T ? "Cancel" : "Done", T ? "dwEdCancelTmp()" : "dwSetMode('select')")}`);
@@ -1687,6 +1698,17 @@ function dwEdPanel(){
   E.els.root.classList.toggle("has-panel", !!html);
   if(html) dwEdPanelAfter();
 }
+// v348: the place that was tapped stays in sight when the panel opens (v342, _dwKeepSeen), but the squares that
+// change the object's size could lie under it. The drawing moves just enough to show them all, when there is room.
+function dwEdSeeSel(){
+  const E = _dwE; if(!E || !E.sel || E.mode !== "select") return;
+  const R = E.els.svg.getBoundingClientRect(), Q = E.els.panel.getBoundingClientRect(); if(!(R.width > 120) || !(R.height > 120)) return;
+  const over = Q.width > 0 && Q.left > R.left + 100 && Q.left < R.right && Q.top < R.bottom - 40, W = over ? Q.left - R.left : R.width, H = R.height;      // on a wide screen the panel lies on the right of the drawing
+  const P = dwEdHandles().map(h => dwW2S(h.x, h.y)).filter(p => isFinite(p[0]) && isFinite(p[1])); if(!P.length) return;
+  const m = 30, fit = (lo, hi, size) => hi > size - m && lo > m ? -Math.min(hi - (size - m), lo - m) : lo < m && hi < size - m ? Math.min(m - lo, size - m - hi) : 0;
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]), dy = fit(Math.min(...ys), Math.max(...ys), H), dx = over ? fit(Math.min(...xs), Math.max(...xs), W) : 0;
+  if(Math.abs(dx) + Math.abs(dy) < 1) return; E.tx += dx; E.ty += dy; dwEdApplyView(); dwEdKeepView();
+}
 function dwEdPanelAfter(){
   // photos load from the device cache or the database after the panel shows
   document.querySelectorAll("#dwPanel img[data-fid]").forEach(img => {
@@ -1730,6 +1752,8 @@ function _dwChkF(f, v, lb){
   const ro = !_dwE.canEdit;
   return `<label class="dw-tg"><input type="checkbox" ${v ? "checked" : ""} ${ro ? "disabled" : `onchange="dwSetP(${jsArg(f)},this.checked,2,1)"`}><span>${lb}</span></label>`;
 }
+// v348: the places a label can have beside the eight: found free of the others (75), or on the road itself
+function dwLblOwn(it){ return it.lo ? [["", "Clear of the others"]] : /^rd_(road|curve|junc|ent)$/.test(it.k) ? [["", "On it"]] : []; }
 // Set a field of the selection: "tag", "a", "p.fov", "lb", "s" …
 window.dwSetP = function(f, v, kind, rerender){
   const E = _dwE, obj = _dwSelObj(); if(!E || !obj || !E.canEdit) return;
@@ -1743,6 +1767,7 @@ window.dwSetP = function(f, v, kind, rerender){
   for(let i = 0; i < path.length - 1; i++){ o[path[i]] = o[path[i]] || {}; o = o[path[i]]; }
   const key = path[path.length - 1], old = o[key];
   if(val === null || val === "") delete o[key]; else o[key] = val;
+  if(f === "lp" && obj.lo) delete obj.lo;           // v348: a place chosen by hand counts
   if(f === "tag" && E.sel.t === "item") dwTagsMoved(E.d, [[old, val]]);      // v342
   // keep what depends on it in step
   if(f === "p.pole"){
@@ -1831,13 +1856,14 @@ function dwPropsItemHTML(it){
   if(typeof dwOnRoofHTML === "function") parts.push(dwOnRoofHTML(it));      // v328: on the roof
   parts.push(`<div class="dw-sec"><div class="dw-sh">On the drawing</div><div class="dw-grid2">
     ${_dwFld("Rotation (°)", _dwInp("a", Number(it.a) || 0, "number"))}
-    ${K.rack ? "" : _dwFld("Label", _dwSel("lp", it.lp || "br", [["br", "Below right"], ["bl", "Below left"], ["tr", "Above right"], ["tl", "Above left"], ["r", "Right"], ["l", "Left"], ["t", "Above"], ["b", "Below"]]))}</div>
+    ${K.rack ? "" : _dwFld("Label", _dwSel("lp", dwLblOwn(it) && !it.lp ? "" : it.lp || "br", dwLblOwn(it).concat([["br", "Below right"], ["bl", "Below left"], ["tr", "Above right"], ["tl", "Above left"], ["r", "Right"], ["l", "Left"], ["t", "Above"], ["b", "Below"]], ["road", "site", "pk"].includes(sys) ? [["c", "In the middle"]] : [])))}</div>
+    ${["road", "site", "pk"].includes(sys) ? `<div class="dw-tgs">${_dwChkF("l1", it.l1, "Tag only")}</div>` : ""}
     ${_dwFld("Notes", `<textarea rows="2" ${ed ? `onchange="dwSetP('p.note',this.value)"` : "disabled"}>${_dwEsc(p.note || "")}</textarea>`, "w")}</div>`);
   if(!K.na) parts.push(dwAssetHTML(it));
   return `<div class="dw-ph">${dwSymIconSVG(it.k, 26)}<div class="dw-pht"><input class="dw-tag" value="${_dwEsc(it.tag || "")}" ${ed ? `onchange="dwSetP('tag',this.value)"` : "disabled"} aria-label="Tag"><span>${_dwEsc(K.lb)} · ${DW_SYS[sys].lb}</span></div>
     <button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button></div>
   <div class="dw-pb">${parts.join("")}
-  ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">⧉ Duplicate</button>
+  ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">${dwIc("copy")}Duplicate</button>
     <button type="button" class="btn btn-sm btn-secondary" onclick="dwCableFrom(${jsArg(it.id)})">〰 Cable from here</button>
     ${typeof dwMatchBtn === "function" ? dwMatchBtn(it) : ""}
     <button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button></div>` : ""}</div>`;
@@ -1869,9 +1895,10 @@ function dwMarkHTML(it){
     <div class="dw-stc">${DW_MARK_ORDER.map(s => `<button type="button" class="${s === st ? "on" : ""}" style="--c:${DW_MARK[s].c}" onclick="dwMarkSet(${jsArg(s)})">${DW_MARK[s].lb}</button>`).join("")}</div>
     ${last ? `<div class="dw-note">${DW_MARK[last.st] ? DW_MARK[last.st].lb : ""} · ${_dwEsc(last.by || "")} · ${new Date(last.at).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"})}</div>` : ""}
     <textarea rows="2" placeholder="Site note (optional)" onchange="dwMarkNote(this.value)">${_dwEsc((m && m.note) || "")}</textarea>
-    <div class="dw-phs">${ph.map((x, i) => `<div class="dw-phw"><img data-fid="${_dwEsc(x.fid)}" data-parts="${x.parts || 1}" alt="Photo ${i + 1}" onclick="dwPhotoView(this.src)">
-      ${dwMayDelPhoto(x) ? `<button type="button" aria-label="Remove photo" onclick="dwMarkPhotoDel(${i})">✕</button>` : ""}</div>`).join("")}
-      ${ph.length < 4 ? `<label class="dw-addph"><input type="file" accept="image/*" capture="environment" onchange="dwMarkPhoto(this)">\u{1F4F7}<span>Photo</span></label>` : ""}</div></div>`;
+    ${ph.map((x, i) => { const mine = dwMayDelPhoto(x), only = p => p === x;                                    // v348: a comment under each; its person or an editor writes it
+      return photoCardsHTML(ph, {only, n:i, ro:!mine, img:p => `data-fid="${_dwEsc(p.fid)}" data-parts="${p.parts || 1}"`, open:() => `dwPhotoView(this.src,${i})`,
+        del:mine ? () => `dwMarkPhotoDel(${i})` : null, save:() => `dwMarkPhotoCap(${jsArg(x.fid)},this.value)`}); }).join("")}
+    <div class="dw-phs">${ph.length < 4 ? `<label class="dw-addph"><input type="file" accept="image/*" capture="environment" onchange="dwMarkPhoto(this)">\u{1F4F7}<span>Photo</span></label>` : ""}</div></div>`;
 }
 window.dwMarkSet = async function(st){
   const E = _dwE, it = _dwSelObj(); if(!E || !it) return;
@@ -1902,10 +1929,17 @@ window.dwMarkPhotoDel = async function(i){
   if(!await uiConfirm("Remove this photo?", {okText:"Remove"})) return;
   if(await dwDelMarkPhoto(E.id, it.id, i)) dwEdPanel();
 };
-window.dwPhotoView = function(src){
+// v348
+window.dwMarkPhotoCap = async function(fid, v){
+  const E = _dwE, it = _dwSelObj(); if(!E || !it) return;
+  const x = ((dwMarkOf(E.id, it.id) || {}).ph || []).find(p => p.fid === fid); if(!x || phCap(x) === String(v || "").trim()) return;
+  if(await dwSetMarkPhotoCap(E.id, it.id, fid, v)) saveToast("Comment saved \u2713");
+};
+window.dwPhotoView = function(src, i){
   if(!src) return;
+  const E = _dwE, it = i == null || !E ? null : _dwSelObj(), t = it ? phCap(((dwMarkOf(E.id, it.id) || {}).ph || [])[i]) : "";
   dwSheet(`<div class="dw-hd"><div><div class="dw-ht">Photo</div></div><button type="button" class="dw-x" aria-label="Close" onclick="dwSheetClose()">✕</button></div>
-    <div class="dw-body" style="text-align:center"><img src="${src}" alt="" style="max-width:100%;max-height:72vh;border-radius:10px"></div>`, {wide:true});
+    <div class="dw-body" style="text-align:center"><img src="${src}" alt="" style="max-width:100%;max-height:72vh;border-radius:10px">${t ? `<div class="phc-ro" style="margin-top:10px" dir="${textIsRtl(t) ? "rtl" : "ltr"}">${_dwEsc(t)}</div>` : ""}</div>`, {wide:true});
 };
 // ── The real device ──
 function dwAssetHTML(it){
