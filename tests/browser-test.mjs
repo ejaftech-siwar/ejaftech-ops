@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v348). Run from the package folder:
+// Girêk — browser test (v339 to v349). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -26,6 +26,9 @@
 //  11. (v348) every fixture and every kind of device is built and painted in 3D with
 //      real WebGL; a road and a garden are widened by a finger on the plan; the
 //      comments under photos, on the form and in the Daily Log's PDF.
+//  12. (v349) a DXF of 30 MB, made here, is read in pieces: Cancel, the list of its
+//      layers, the plan on the sheet, its walls looked over, kept and seen in 3D;
+//      and no report ends with a page that holds the closing strip alone.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -282,6 +285,37 @@ ok(true, "light and dark with every accent colour painted");
   });
   ok(!cap.err && cap.kept && cap.grew && cap.wide && cap.fingers, "v348: a comment typed under a photo is kept, and its box grows on a phone's width" + (cap.err || !cap.kept || !cap.grew || !cap.wide || !cap.fingers ? " \u2014 " + JSON.stringify(cap) : ""));
   ok(!cap.err && cap.photos === 2 && cap.shown && cap.whole && cap.text && cap.head, "v348: the Daily Log's PDF prints its photos with their comments when the tick is on" + (cap.photos === 2 && cap.whole && cap.shown && cap.text && cap.head ? "" : " \u2014 " + JSON.stringify(cap)));
+  // v349: a large AutoCAD file, from the plan button to walls in 3D
+  const big = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    const keep = {dwFilePut, dwFileGet, dwEdAutosave:window.dwEdAutosave};
+    try{
+      const ln = (l, a, b, c, d) => `0\nLINE\n8\n${l}\n10\n${a}\n20\n${b}\n11\n${c}\n21\n${d}\n`, W = (...a) => ln("A-WALL", ...a), t = 0.25, X = 12, Y = 8;
+      const plan = [W(0, 0, 7, 0), W(8.5, 0, X, 0), W(X, 0, X, Y), W(X, Y, 0, Y), W(0, Y, 0, 0), W(7, 0, 7, t), W(8.5, 0, 8.5, t), W(t, t, 5, t), W(5, t, 5, 3), W(5, 3, 5.15, 3), W(5.15, 3, 5.15, t), W(5.15, t, 7, t), W(8.5, t, X - t, t), W(X - t, t, X - t, Y - t), W(X - t, Y - t, 5.15, Y - t),
+        W(5.15, Y - t, 5.15, 3.9), W(5.15, 3.9, 5, 3.9), W(5, 3.9, 5, Y - t), W(5, Y - t, t, Y - t), W(t, Y - t, t, t), ln("A-DOOR", 5.15, 3, 6.05, 3), `0\nARC\n8\nA-DOOR\n10\n5.15\n20\n3\n40\n0.9\n50\n0\n51\n90\n`, ln("A-GLAZ", 7, 0, 8.5, 0), ln("A-GLAZ", 7, 0.125, 8.5, 0.125), ln("A-GLAZ", 7, t, 8.5, t)].join("");
+      const L = [`0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n0\nLAYER\n2\nA-WALL\n70\n0\n62\n7\n0\nLAYER\n2\nA-DOOR\n70\n0\n62\n2\n0\nLAYER\n2\nA-GLAZ\n70\n0\n62\n4\n0\nLAYER\n2\nTREES\n70\n0\n62\n3\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n`, plan]; let sz = 0, k = 0;
+      while(sz < 30 * 1048576){ let q = ""; for(let i = 0; i < 4000; i++, k++){ const x = (k * 37 % 90011) / 90011 * 40 - 14, y = (k * 101 % 70001) / 70001 * 30 + 12; q += ln("TREES", x.toFixed(6), y.toFixed(6), (x + 0.2).toFixed(6), (y + 0.1).toFixed(6)); } L.push(q); sz += q.length; }
+      L.push("0\nENDSEC\n0\nEOF\n"); const file = new File(L, "large plan.dxf"); o.mb = Math.round(file.size / 1048576);
+      let mem = null; dwFilePut = async (d, m) => { mem = {d, enc:m.enc}; return {fid:"f349", parts:1, enc:m.enc, bytes:d.length}; }; dwFileGet = async () => mem.d;
+      state.drawings = [__mk({id:"t349", upm:0, bg:null})]; await dwOpen("t349"); const E = _dwE; if(!E) return {err:"the drawing did not open"};
+      const T = Date.now(); let ran = dwImportFile("t349", file); await wait(() => document.getElementById("bgBar"), 8000); const c = [...document.querySelectorAll("#dwSheet button")].find(b => /Cancel/.test(b.textContent)); c && c.click(); await new Promise(r => setTimeout(r, 300)); o.cancel = !!c && !document.getElementById("dwSheet") && !E.d.bg;
+      ran = dwImportFile("t349", file); if(!await wait(() => document.getElementById("bgMap"), 60000)) return {err:"the layers did not show: " + (document.getElementById("dwSheet") || {}).innerText}; o.first = +((Date.now() - T) / 1000).toFixed(1); o.layers = document.querySelectorAll("#bgLayers .dw-lay").length;
+      const tick = [...document.querySelectorAll("#bgLayers .dw-lay")].find(r => /TREES/.test(r.textContent)).querySelector("input"); tick.click(); await new Promise(r => setTimeout(r, 100)); o.say = document.getElementById("bgVerdict").textContent; document.getElementById("bgGo").click();
+      if(!await wait(() => E.bg && !document.getElementById("dwSheet"), 60000)) return Object.assign(o, {err:"the plan did not arrive: " + (E.bgErr || (document.getElementById("dwSheet") || {}).innerText)}); o.cad = !!E.bg.cad; o.offer = await wait(() => /walls/.test(document.getElementById("dwHint").textContent), 3000);
+      [...document.querySelectorAll("#dwHint button")].find(b => /Show me/.test(b.textContent)).click(); if(!await wait(() => E.wl && E.wl.M, 5000)) return Object.assign(o, {err:"the walls were not read"}); o.found = E.wl.M.walls.length + " walls " + E.wl.M.opens.length + " openings"; o.room = document.getElementById("dwPanel").offsetHeight / innerHeight;
+      [...document.querySelectorAll("#dwPanel button")].find(b => /^Keep/.test(b.textContent)).click(); await wait(() => E.mode === "select", 3000); o.kept = E.d.walls.map(w => w.t).sort().join() + " " + E.d.opens.map(q => q.k).sort().join();
+      await dw3dOpen(); await wait(() => _dw3 && _dw3.root, 8000); let n = 0, tr = 0; _dw3.root.traverse(m => { const q = [].concat(m.material || []); if(m.isMesh && q.some(x => /^Wall /.test(x.name || ""))){ n++; tr += m.geometry.attributes.position.count / 3; } }); const J = _dw3xScene(E.d, {dev:false}); let all = 0; J.root.traverse(m => { const q = [].concat(m.material || []); if(m.isMesh && q.some(x => /^Wall /.test(x.name || ""))) all += m.geometry.attributes.position.count / 3; }); o.solid = n; o.sides = [tr, all]; dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 400); }
+    finally{ dwFilePut = keep.dwFilePut; dwFileGet = keep.dwFileGet; try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  ok(!big.err && big.cancel && big.layers === 4 && big.cad && /smoothly/.test(big.say), `v349: a DXF of ${big.mb} MB is read in pieces, Cancel stops it, its ${big.layers} layers show after ${big.first} s and the chosen ones come in as objects${big.err ? " \u2014 " + big.err : /smoothly/.test(big.say) && big.cancel && big.cad ? "" : " \u2014 " + JSON.stringify(big)}`);
+  ok(!big.err && big.offer && big.found === "5 walls 2 openings" && big.kept === "0.15,0.25,0.25,0.25,0.25 door,win" && big.solid > 0 && big.sides[0] < big.sides[1], `v349: its walls are offered, looked over and kept (${big.found}), and stand in 3D${!big.err && big.offer && big.found === "5 walls 2 openings" && big.kept === "0.15,0.25,0.25,0.25,0.25 door,win" && big.solid > 0 && big.sides[0] < big.sides[1] ? "" : " \u2014 " + JSON.stringify(big)}`);
+  // a report whose last rows fill the page: the strip does not go on alone
+  const tail = await p8.evaluate(async () => {
+    const o = {alone:0, n:0}; try{ for(const rows of [5, 24, 25, 26, 27, 28, 29, 30]){ const h = rptTail("<html><head><style>body{margin:0;font:12px Arial}td{padding:6px;border:1px solid #ccc}.rf{height:46px;background:#1B3A6B}</style></head><body><div class='rb'><table><tbody>" + "<tr><td>a</td><td>b</td></tr>".repeat(rows) + "</tbody></table></div><div class='rf'>strip</div></body></html>");
+      const f = document.createElement("iframe"); f.style.cssText = "position:fixed;left:-2000px;width:800px;height:1100px"; document.body.appendChild(f); f.contentDocument.open(); f.contentDocument.write(h); f.contentDocument.close(); await new Promise(r => setTimeout(r, 60)); const s = f.contentDocument.querySelector(".rf"), b = s.closest("tbody"); o.n++; if(rows * 27 >= 300 && !(b && b.rows.length >= 3 && b.style.breakInside === "avoid")) o.alone++; f.remove(); } }catch(e){ o.err = String(e && e.message || e); } return o; });
+  ok(!tail.err && !tail.alone && tail.n === 8, `v349: the closing strip of a report stands in one block with its last rows${tail.err || tail.alone ? " \u2014 " + JSON.stringify(tail) : ""}`);
   await p8.close();
 }
 // v347
