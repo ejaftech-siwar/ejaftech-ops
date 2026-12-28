@@ -74,7 +74,7 @@ function dwRtPipe(c){
 
 // ── Cable types: short name and standard ────────────────────────────────────
 const DW_RT_SHORT = {cat6:"Cat6 U/UTP", cat6a:"Cat6A F/UTP", cat6o:"Cat6 outdoor", c5e:"Cat5e U/UTP", c5ef:"Cat5e F/UTP", c6f:"Cat6 F/UTP", c6au:"Cat6A U/UTP",
-  c6ao:"Cat6A outdoor", c7:"Cat7 S/FTP", coax:"RG59", rg6:"RG6", rg11:"RG11", alm4:"Alarm 4C", alm6:"Alarm 6C", alm8:"Alarm 8C SCR",
+  c6ao:"Cat6A outdoor", c7:"Cat7 S/FTP", c5o:"Cat5e outdoor", c6s:"Cat6 S/FTP", c6sw:"Cat6 SWA", c6ap:"Cat6A U/FTP", c6as:"Cat6A S/FTP", c7o:"Cat7 outdoor", c7a:"Cat7A S/FTP", c8:"Cat8 S/FTP", c82:"Cat8.2 S/FTP", coax:"RG59", rg6:"RG6", rg11:"RG11", alm4:"Alarm 4C", alm6:"Alarm 6C", alm8:"Alarm 8C SCR",
   fire:"FR 2×1.5", fph30:"FR PH30 2×1.5", fph120:"FR PH120 2×1.5", f4c:"FR PH120 4×1.5", spk:"Speaker 2×1.5", spkfr:"Speaker FR PH120",
   rs485:"RS-485 2P SCR", rdr:"Reader 6C SCR", lock:"Lock 2×1.0", osdp:"OSDP 2P SCR", ncb:"Nurse call bus", bmsb:"BMS bus 2×0.75",
   leak:"Leak sensing", e16:"Earth 16 G/Y", e70:"Earth 70 G/Y", ecu:"Cu tape 25×3", ldc:"Down cond. 50 Cu"};
@@ -83,6 +83,9 @@ const DW_RT_STD = {
   c5e:"ANSI/TIA-568.2-D Cat5e, ISO/IEC 11801 Class D", c5ef:"ANSI/TIA-568.2-D Cat5e, ISO/IEC 11801 Class D",
   cat6a:"ANSI/TIA-568.2-D Cat6A, ISO/IEC 11801 Class EA", c6au:"ANSI/TIA-568.2-D Cat6A, ISO/IEC 11801 Class EA", c6ao:"ANSI/TIA-568.2-D Cat6A, ISO/IEC 11801 Class EA",
   c7:"ISO/IEC 11801 Class F, IEC 61156-5",
+  c5o:"ANSI/TIA-568.2-D Cat5e, ISO/IEC 11801 Class D", c6s:"ANSI/TIA-568.2-D Cat6, ISO/IEC 11801 Class E", c6sw:"ANSI/TIA-568.2-D Cat6, ISO/IEC 11801 Class E, steel wire armour",
+  c6ap:"ANSI/TIA-568.2-D Cat6A, ISO/IEC 11801 Class EA", c6as:"ANSI/TIA-568.2-D Cat6A, ISO/IEC 11801 Class EA", c7o:"ISO/IEC 11801 Class F, IEC 61156-5", c7a:"ISO/IEC 11801 Class FA, IEC 61156-5",
+  c8:"ISO/IEC 11801-1 Class I (Cat8.1), ANSI/TIA-568.2-D Cat8, IEC 61156-9", c82:"ISO/IEC 11801-1 Class II (Cat8.2), IEC 61156-9",
   fom:"OM4, IEC 60793-2-10 A1a.3", fmpo:"OM4, IEC 60793-2-10 A1a.3, MPO IEC 61754-7", fom3:"OM3, IEC 60793-2-10 A1a.2", fom5:"OM5, IEC 60793-2-10 A1a.4",
   fsm:"OS2, ITU-T G.652.D", fos2o:"OS2, ITU-T G.652.D, IEC 60794-3", fos2a:"OS2, ITU-T G.652.D, IEC 60794-3 (armoured)",
   fadss:"OS2, ITU-T G.652.D, IEC 60794-4-20 (ADSS)", ffig8:"OS2, ITU-T G.652.D, IEC 60794-4 (figure-8)", fdrop:"ITU-T G.657.A2 (bend-insensitive)",
@@ -494,7 +497,10 @@ function _dw3RtEndZ(it, ceilOf){
   if(/^ugr_/.test(k)) return 0.03;
   if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(k)) return ceilOf(Number(it.x) || 0, Number(it.y) || 0) - 0.06;
   if(K.cam) return Number(p.h) > 0 ? Number(p.h) : 3;
-  if(typeof DW3_WALL !== "undefined" && DW3_WALL[k] != null) return DW3_WALL[k];
+  if(K.door){      // v353: to the head of the door, where the lock and the transfer are; it hung in the middle of the doorway
+    const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null, o = p.host && d ? (d.opens || []).find(q => q.id === p.host) : null; return (o && Number(o.ht) > 0 ? Number(o.ht) : 2.1) + 0.08;
+  }
+  if(typeof DW3_WALL !== "undefined" && DW3_WALL[k] != null) return DW3_WALL[k] + (typeof DW_OW_HALF !== "undefined" && DW_OW_HALF[k] || 0);      // v353: to its top edge, not over its face
   const S = typeof dwMdSize === "function" ? dwMdSize(it) : null;
   if(S && !S.sym) return S.wall ? (DW3_WALL[k] != null ? DW3_WALL[k] : 1.6) : S.H / 1000;
   if(typeof DW3_FLOOR !== "undefined" && DW3_FLOOR[k] != null) return DW3_FLOOR[k];
@@ -528,8 +534,10 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
       const it = items[e[0]]; if(!it) return;
       if(it.k === "sup_noz" && typeof dw3GpFit === "function") return;           // v316: the nozzle draws its own drop
       const ez = _dw3RtEndZ(it, ceilOf); if(ez == null) return;
+      const q = typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null, x0 = X(e[1]), y0 = Y(e[2]), x1 = q ? X(q[0]) : x0, y1 = q ? Y(q[1]) : y0, lq = Math.hypot(x1 - x0, y1 - y0);      // v353: down the wall to the device, not beside it
+      if(lq > 0.03) K.rod(root, [x0, y0, z], [(x1 - x0) / lq, (y1 - y0) / lq, 0], lq, r, col);
       const dz = Math.min(ez, cut) - z; if(Math.abs(dz) < 0.05) return;
-      K.rod(root, [X(e[1]), Y(e[2]), z], [0, 0, dz > 0 ? 1 : -1], Math.abs(dz), r, col);
+      K.rod(root, [x1, y1, z], [0, 0, dz > 0 ? 1 : -1], Math.abs(dz), r, col);
     });
   });
   if(typeof dw3GpFit === "function") dw3GpFit(root, X, Y, mat, ceilOf);          // v316: tees, caps, hoses

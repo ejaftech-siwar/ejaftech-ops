@@ -502,7 +502,7 @@ function _dwBCoreWalls(src, core, outer){
 }
 function dwBldTake(src, what, lb, opt){
   const s = dwClone(src), a = dwBldLb(src), o = opt || {}, out = {walls:[], opens:[], rooms:[], cols:[], grids:[], dims:[], fx:[], items:[], cables:[], zones:[], notes:[], trays:[]};
-  ["upm", "units", "org", "bg", "bgMode", "cad", "paper", "scale", "sym", "txt", "north", "slack", "covStd", "covShow", "covTh", "cat", "cts", "wallFill", "archTone", "dimU", "wcol", "lay"].forEach(k => { if(s[k] !== undefined) out[k] = s[k]; });
+  ["upm", "units", "org", "bg", "bgMode", "cad", "paper", "scale", "sym", "txt", "szk", "north", "slack", "covStd", "covShow", "covTh", "cat", "cts", "wallFill", "archTone", "dimU", "wcol", "lay"].forEach(k => { if(s[k] !== undefined) out[k] = s[k]; });
   if(what === "none"){ out.bg = null; out.org = [0, 0]; if(!dwUpm(src)) out.upm = 1; return out; }
   if(what !== "all"){ out.bg = what === "arch" ? s.bg || null : null; if(what !== "arch") delete out.cad; }
   if(what === "all" || what === "arch"){

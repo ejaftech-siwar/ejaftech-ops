@@ -992,7 +992,7 @@ function _dwPrimDxf(W, P, L, lt){
   else if(P.t === "x") W.text(P.s, P.x, P.y, P.h * 0.72, P.r || 0, P.al, P.va, L);
 }
 function dwDxfModel(d, bg, opt){
-  const o = opt || {}, W = o.W || new DwDxf(), R = dwSymR(d), th = dwTxtH(d), wpm = dwWpm(d);
+  const o = opt || {}, W = o.W || new DwDxf(), wpm = dwWpm(d);
   // AIA / NCS layer names when asked (the building already uses them)
   // v297: the background keeps its own layer names, so the file reads as the original plus what was added
   const bgNames = new Set();
@@ -1031,6 +1031,7 @@ function dwDxfModel(d, bg, opt){
   });
   (d.items || []).forEach(it => {
     const K = dwKind(it.k); if(!K) return;
+    const dz = dwSzD(it, d), R = dwSymR(dz), th = dwTxtH(dz);      // v353: its own size
     const S = DW_SYS[K.sys], ly = K.lay || S.layer, L = W.layer(ly, S.aci), LT = W.layer(ly + "-TAG", S.aci);
     if(K.rack){ dwItemPrims(it, d, {label:false}).forEach(P => _dwPrimDxf(W, P, L)); return; }
     // v297: sized equipment at its real footprint; the clearance on its own layer
@@ -1039,17 +1040,19 @@ function dwDxfModel(d, bg, opt){
       dwItemPrims(it, d, {label:o.lbl !== false}).forEach(P => _dwPrimDxf(W, P, P.ly === "clr" ? LC : P.t === "x" ? LT : L, P.ly === "clr" ? clrLt() : null));
       return;
     }
+    if(dz.szr){ dwItemPrims(it, d, {label:o.lbl !== false}).forEach(P => _dwPrimDxf(W, P, P.t === "x" ? LT : L)); return; }      // v353: at the size of the product
     let name;
     if(K.door){
       const op = dwDoorOpts(it), sig = ["rOut", "rIn", "bio", "lock", "rex", "dc", "bg"].map(k => op[k] ? 1 : 0).join("");
-      name = W.block("GRK-DOOR-" + sig, dwItemPrims({k:it.k, x:0, y:0, a:0, p:op}, _dwUnitD, {label:false}));
+      const hs = !!op.host, ds = hs ? dwRound(R / dwSymR(d), 2) : 1;      // v353: with the leaf of its own (no door drawn) and at another size it is another block
+      name = W.block("GRK-DOOR-" + sig + (hs ? "" : "-LEAF") + (ds > 1 ? "-X" + Math.round(ds * 100) : ""), dwItemPrims({k:it.k, x:0, y:0, a:0, p:op}, _dwUnitD, {label:false, ds}));
     } else name = W.block("GRK-" + it.k.toUpperCase().replace(/_/g, "-"), dwSymPrims(it.k, 0, 0, 1, 0, "#000000", []));
     let x = Number(it.x) || 0, y = Number(it.y) || 0;
     const a = typeof dwNtA === "function" ? dwNtA(it) : Number(it.a) || 0;
     if(it.p && it.p.pole){ const c = dwItemCenter(it, d); x = c[0] + 1.35 * R * Math.cos(a * Math.PI / 180); y = c[1] + 1.35 * R * Math.sin(a * Math.PI / 180); }
     W.insert(name, x, y, R, a, L);
     if(typeof dwNtMarkPrim === "function"){ const m = dwNtMarkPrim(it, d, R, S.c); if(m) _dwPrimDxf(W, m, LT); }      // v352: how many ports an outlet has
-    if(it.tag && o.lbl !== false){ const LP = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br; W.text(it.tag, x + LP[0] * R, y + LP[1] * R, th * 0.72, 0, LP[2], LP[3], LT); }
+    if(it.tag && o.lbl !== false){ const LP = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br; const Q = _dwLblR(dz); W.text(it.tag, x + LP[0] * Q, y + LP[1] * Q, th * 0.72, 0, LP[2], LP[3], LT); }
   });
   if(o.cab !== false && typeof dwBldInPrims === "function") dwBldInPrims(d, {}, {label:o.lbl !== false}).forEach(P => { const L = W.layer("ELV-CABLE-RISER", 8); _dwPrimDxf(W, P, L); });      // v345
   (d.notes || []).forEach(n => { const L = W.layer("ELV-TEXT", 7); dwNotePrims(n, d).forEach(P => _dwPrimDxf(W, P, L)); });

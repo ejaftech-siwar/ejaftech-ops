@@ -55,6 +55,17 @@ Object.assign(DW_CABLES, {
   c6au:  {lb:"Cat6A U/UTP",                          c:"#0D47A1", dash:null,       od:7.5, cu:"6A"},
   c6ao:  {lb:"Cat6A outdoor (gel-filled, PE)",       c:"#1A237E", dash:[5, 1.2],   od:8.5, cu:"6A", sh:1, out:1},
   c7:    {lb:"Cat7 S/FTP (ISO/IEC 11801 Class F)",   c:"#311B92", dash:[3, 1, 1, 1], od:8, cu:"7",  sh:1},
+  // v353: the rest of the family. Diameters from makers' sheets: Cat6A U/FTP 7.6 (Draka UC500), S/FTP 7.0 to 7.6 (R&M), Cat7 outdoor 7.7, 9.6 for the
+  // ground (Lapp), Cat7A 7.8 to 8.7 (Nexans, Telegärtner), Cat8.2 8.2 to 9.3 (Datwyler, Draka), Cat6 SWA 10.5 to 15 (Eland, FS Cables)
+  c5o:   {lb:"Cat5e outdoor (PE)",                   c:"#5C6BC0", dash:[5, 1.2],   od:6.5, cu:"5e", out:1},
+  c6s:   {lb:"Cat6 S/FTP",                           c:"#1976D2", dash:[3, 1, 1, 1], od:7.4, cu:"6", sh:1},
+  c6sw:  {lb:"Cat6 armoured SWA (direct burial)",    c:"#283593", dash:[6, 1.2],   od:12,  cu:"6",  out:1, sw:1},
+  c6ap:  {lb:"Cat6A U/FTP",                          c:"#0D47A1", dash:[4, 1],     od:7.6, cu:"6A", sh:1},
+  c6as:  {lb:"Cat6A S/FTP",                          c:"#0A3880", dash:[3, 1, 1, 1], od:7.5, cu:"6A", sh:1},
+  c7o:   {lb:"Cat7 S/FTP outdoor (PE)",              c:"#4527A0", dash:[5, 1.2],   od:9.6, cu:"7",  sh:1, out:1},
+  c7a:   {lb:"Cat7A S/FTP (ISO/IEC 11801 Class FA)", c:"#512DA8", dash:[3, 1, 1, 1], od:8.5, cu:"7A", sh:1},
+  c8:    {lb:"Cat8 S/FTP (Cat8.1, Class I)",         c:"#6A1B9A", dash:[3, 1, 1, 1], od:8.5, cu:"8", sh:1},
+  c82:   {lb:"Cat8.2 S/FTP (Class II)",              c:"#8E24AA", dash:[3, 1, 1, 1], od:8.8, cu:"8.2", sh:1},
   fom3:  {lb:"Fibre MM OM3 (indoor)",                c:"#00ACC1", dash:[1.5, 1],   od:6,   fib:{m:"OM3", con:"tight"}},
   fom5:  {lb:"Fibre MM OM5 (indoor)",                c:"#7CB342", dash:[1.5, 1],   od:6,   fib:{m:"OM5", con:"tight"}},
   fos2o: {lb:"Fibre SM OS2 loose tube (outdoor)",    c:"#F9A825", dash:[3, 1],     od:9,   fib:{m:"OS2", con:"loose"}, out:1},
@@ -92,6 +103,32 @@ const DW_CB_BYSYS = {
   ftth:["fdrop", "fos2o", "fadss", "ffig8", "fos2a", "fsm"],
   matv:["rg6", "rg11", "coax", "fsm", "pwr15"], nc:["ncb", "cat6", "pwr15"], bms:["bmsb", "rs485", "cat6", "pwr15"], leak:["leak", "alm4", "rs485", "pwr15"]
 };
+// v353: offered as well, and usual there. Apart from the lists above, which also say whose a cable without devices is.
+const DW_CB_MORE = {
+  cctv:["c5ef", "c6s", "c6ap", "c6as", "c7", "c7a", "c5o", "c7o", "c6sw"], acs:["c6f", "cat6a", "c6au", "c7", "cat6o", "c6sw"], ids:["c5e", "c6f", "cat6a", "c7"], pa:["c6f", "cat6a", "c7"], nc:["cat6a", "c7"], bms:["c6f", "cat6a", "c7"],
+  net:["c6s", "c6ap", "c6as", "c7a", "c8", "c82", "c5o", "c7o", "c6sw"], dc:["c6f", "c6s", "c6ap", "c6as", "c7a", "c8", "c82"], pole:["c5o", "c7o", "c6sw"]
+};
+// ── Copper: category, connector, class ──────────────────────────────────────
+// Cat7 and Cat7A are categories of ISO/IEC 11801 only (TIA has none), and their connector is not the RJ45: it is GG45 or ARJ45 (IEC 61076-3-110) or
+// TERA (IEC 61076-3-104). With shielded RJ45 jacks, the usual way, the link is Class EA, as Cat6A. Cat8 has both: 8.1 on RJ45 (IEC 60603-7-81,
+// Class I), 8.2 on GG45, ARJ45 or TERA (Class II); 25G and 40GBASE-T on 24 m of cable and two cords of 3 m.
+// A category in a key may carry its connector: "7g" GG45, "7t" TERA; "7" is RJ45.
+const DW_CB_CAT = {
+  "5e":{cls:"Class D", mhz:100, sp:"1000BASE-T"}, "6":{cls:"Class E", mhz:250, sp:"1000BASE-T"}, "6A":{cls:"Class EA", mhz:500, sp:"10GBASE-T"},
+  "7":{cls:"Class F", mhz:600, sp:"10GBASE-T", hi:1, rj:"6A"}, "7A":{cls:"Class FA", mhz:1000, sp:"10GBASE-T", hi:1, rj:"6A"},
+  "8":{cls:"Class I", mhz:2000, sp:"25G and 40GBASE-T, to 30 m"}, "8.2":{cls:"Class II", mhz:2000, sp:"25G and 40GBASE-T, to 30 m", hi:1, rj:"8"}
+};
+const DW_CB_JC = {g:["GG45 / ARJ45", "GG45", "IEC 61076-3-110"], t:["TERA", "TERA", "IEC 61076-3-104"]};
+function dwCbCatOf(s){ const m = /^(5e|6A|6|7A|7|8\.2|8)([gt])?$/.exec(String(s || "")); return m ? {cat:m[1], jc:m[2] && DW_CB_CAT[m[1]].hi ? m[2] : ""} : {cat:String(s || "6"), jc:""}; }
+// The connector of a cable's ends: "" RJ45, "g", "t"
+function dwCbJc(c){ const T = DW_CABLES[c && c.t] || {}, K = DW_CB_CAT[T.cu]; return K && K.hi && DW_CB_JC[c.jc] ? c.jc : ""; }
+// What the finished link is, by its cable and its connectors
+function dwCbLinkOf(cat, jc){ const K = DW_CB_CAT[cat]; if(!K) return null; const e = K.hi && !jc ? DW_CB_CAT[K.rj] : K; return Object.assign({as:K.hi && !jc ? K.rj : ""}, e); }
+// "Cat7", "Cat7 GG45": for lists; the RJ45 part that suits a Cat7 cable is Cat6A (Cat8.1 for Cat8.2)
+function dwCbCatLb(s){ const q = dwCbCatOf(s); return "Cat" + q.cat + (q.jc ? " " + DW_CB_JC[q.jc][1] : ""); }
+// The cord of a link on RJ45 is the same for Cat7 and Cat7A, and for Cat8.1 and Cat8.2: one line of the BOQ
+function _dwCbPcOf(k){ return k === "7A" ? "7" : k === "8.2" ? "8" : k; }
+function _dwCbRjFor(cat){ const K = DW_CB_CAT[cat]; return K && K.hi ? K.rj : ""; }
 const DW_CB_CONN = ["LC", "SC", "FC", "ST", "MPO"];
 const DW_CB_CORES = [1, 2, 4, 6, 8, 12, 16, 24, 36, 48, 72, 96, 144];
 // TIA-598-D colour code, fibres and tubes alike
@@ -134,7 +171,7 @@ function dwCbReg(d){
     if(!x || !x.id) return;
     const k = "x_" + x.id, fib = x.fam === "fib" ? {m:x.fm || "OS2", con:"loose"} : null;
     DW_CABLES[k] = Object.assign(DW_CABLES[k] || {}, {lb:x.lb || "My cable", c:x.c || "#607D8B", dash:[2, 1], od:Number(x.od) || 6, own:1, sys:x.sys || "",
-      fib, cu:x.fam === "cu" ? (x.cat || "6") : undefined, fr:x.fam === "fr" ? 1 : undefined});
+      fib, cu:x.fam === "cu" ? (x.cat || "6") : undefined, sh:x.fam === "cu" && x.sh ? 1 : undefined, fr:x.fam === "fr" ? 1 : undefined});
   });
 }
 function dwCbFam(t){
@@ -159,9 +196,17 @@ function dwCbTypesFor(sys, d){
     else if(typeof dwGsCableTypes === "function") L = dwGsCableTypes(sys) || [];
     else L = [];
   }
-  L = L.filter(k => DW_CABLES[k]);
+  L = L.concat((DW_CB_MORE[sys] || []).filter(k => L.indexOf(k) < 0)).filter(k => DW_CABLES[k]);
   ((d && d.cbX) || []).forEach(x => { const k = "x_" + x.id; if(DW_CABLES[k] && (!x.sys || x.sys === sys) && L.indexOf(k) < 0) L.push(k); });
   return L;
+}
+// v353: the choices of a cable list, by family: copper by its category, then fibre, then the rest
+function _dwCbOpts(L, cur){
+  const O = ["5e", "6", "6A", "7", "7A", "8", "8.2"], G = [["Copper data", []], ["Fibre", []], ["Power, control and others", []]];
+  L.filter(k => DW_CABLES[k]).forEach(k => { const f = dwCbFam(k); G[f === "cu" ? 0 : f === "fib" ? 1 : 2][1].push(k); });
+  G[0][1] = G[0][1].map((k, i) => [k, O.indexOf(String(DW_CABLES[k].cu)), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+  const op = k => `<option value="${_dwEsc(k)}" ${k === cur ? "selected" : ""}>${_dwEsc(DW_CABLES[k].lb)}</option>`, on = G.filter(g => g[1].length);
+  return on.length > 1 && L.length > 6 ? on.map(g => `<optgroup label="${g[0]}">${g[1].map(op).join("")}</optgroup>`).join("") : on.map(g => g[1].map(op).join("")).join("");
 }
 function dwCbSysOf(c, d){
   if(c && c.sys && DW_SYS[c.sys]) return c.sys;
@@ -227,7 +272,15 @@ function _dwCbCpDn(c, E, d){ const o = _dwCbEnd(c, d, c.from === E.it.id ? c.to 
 function dwCbAccLb(k, d){
   const own = _dwCbLbOv(d, k); if(own) return own;
   const p = k.split("|");
-  const cuLb = c => "Cat" + c;
+  const cuLb = c => "Cat" + c, q = dwCbCatOf(p[1]), J = DW_CB_JC[q.jc], rj = !q.jc && _dwCbRjFor(q.cat);      // v353: an RJ45 part for a Cat7 cable is a Cat6A part, and is ordered as one
+  if((rj || J) && /^(rj45|ks|pp|pc)$/.test(p[0])){
+    const fr = `, for ${cuLb(q.cat)} cable`;
+    if(p[0] === "rj45") return J ? `${J[1]} plug, ${cuLb(q.cat)}, shielded (${J[2]})` : `RJ45 plug with boot, ${cuLb(rj)} shielded${fr}`;
+    if(p[0] === "ks") return J ? `${J[0]} jack, ${cuLb(q.cat)}, shielded (${J[2]})` : `Keystone jack RJ45, ${cuLb(rj)} shielded${fr}`;
+    if(p[0] === "pp") return J ? `Copper patch panel ${p[2] || 24}-port 1U, with ${J[0]} jacks, ${cuLb(q.cat)}` : `Copper patch panel ${p[2] || 24}-port 1U, RJ45 ${cuLb(rj)} shielded${fr}`;
+    return `Patch cord ${J ? `${cuLb(q.cat)} ${J[1]} to RJ45` : cuLb(rj) + " shielded"}${p[2] === "u" ? ", user side (outlet to device)" : ", rack side (panel to switch)"}`;
+  }
+  if(p[1] === "8" && /^(rj45|ks|pc)$/.test(p[0])) return p[0] === "rj45" ? "RJ45 plug with boot, Cat8 shielded" : p[0] === "ks" ? "Keystone jack, Cat8 (8.1) shielded" : `Patch cord Cat8 shielded, ${p[2] === "u" ? "user side (outlet to device)" : "rack side (panel to switch)"}`;      // Cat8 comes shielded only
   switch(p[0]){
     case "rj45": return `RJ45 plug with boot, ${cuLb(p[1])}${p[2] === "s" ? " shielded" : ""}`;
     case "ks":   return `Keystone jack, ${cuLb(p[1])}${p[2] === "s" ? " shielded" : ""}`;
@@ -265,14 +318,14 @@ function dwCbAcc(c, d){
   const put = (k, n) => { if(n > 0) auto[k] = (auto[k] || 0) + n; };
   const ends = [_dwCbEnd(c, d, c.from), _dwCbFar(c, d)], port = (E, o) => { (E.far ? farPorts : ports).push(o); };      // the panel in a rack on another floor goes to that floor's list (dwCbAccAll)
   if(fam === "cu"){
-    const cat = T.cu, s = T.sh ? "s" : "u";
+    const cat = T.cu + dwCbJc(c), s = T.sh ? "s" : "u";      // v353: with its connector
     ends.forEach(E => {
       if(E.role === "none") return;
-      if(E.role === "panel"){ port(E, {id:E.it.id, f:"cu", cat, n:1}); put(`pc|${cat}|r`, 1); }
+      if(E.role === "panel"){ port(E, {id:E.it.id, f:"cu", cat, n:1}); put(`pc|${_dwCbPcOf(cat)}|r`, 1); }
       else if(E.role === "outlet" && typeof dwNtOn === "function" && dwNtOn(E.it)){ if(E.it.k === "net_cp" && _dwCbCpDn(c, E, d)) put(`rj45|${cat}|${s}`, 1); }      // v352: the outlet counts its own jacks, plate and cords (84); a cable that leaves a consolidation point has a plug there
-      else if(E.role === "outlet"){ put(`ks|${cat}|${s}`, 1); port(E, {id:E.it.id, f:"fp", n:1}); put(`pc|${cat}|u`, 1); }
+      else if(E.role === "outlet"){ put(`ks|${cat}|${s}`, 1); port(E, {id:E.it.id, f:"fp", n:1}); put(`pc|${_dwCbPcOf(cat)}|u`, 1); }
       else {
-        put(`rj45|${cat}|${s}`, 1);
+        put(`rj45|${T.cu}|${s}`, 1);      // a camera, reader or AP has an RJ45 port, whatever the panel has
         if(T.out){ put("spd", 1); if(E.K.cam) put("jb", 1); }
       }
     });
@@ -378,6 +431,8 @@ function dwCbChecks(c, d){
   if(fam === "cu" && L.ok){
     const link = L.plan + L.vert;
     if(link > 90) out.push({t:`Permanent link about ${dwFmtLen(link)} m — over 90 m (channel 100 m with cords). Use fibre, a switch nearer, or an extender.`, std:"TIA-568.2-D, ISO/IEC 11801-1"});
+    else if(/^8/.test(String(T.cu)) && link > 24) out.push({t:`About ${dwFmtLen(link)} m of Cat8. 25G and 40GBASE-T reach 24 m of cable and two cords of 3 m; longer, it works as Cat6A.`, std:"ISO/IEC 11801-1, IEEE 802.3bq"});      // v353
+    if(dwCbJc(c)) [_dwCbEnd(c, d, c.from), _dwCbFar(c, d)].forEach(E => { if(E.role === "dev") out.push({t:`${E.it.tag || (E.K && E.K.lb) || "The device"} has an RJ45 port: the ${DW_CB_JC[c.jc][1]} link works as Cat6A up to it.`, std:"ISO/IEC 11801-1"}); });
   }
   if(fam === "fib"){
     const X = dwCbLoss(c, d);
@@ -397,7 +452,7 @@ function dwCbChecks(c, d){
     if(fam === "pwr" || c.t === "e16" || c.t === "e70" || c.t === "ecu" || c.t === "ldc") return;
     const sys = K.sys;
     if(sys === "fa" && !T.fr){ out.push({t:`${it.tag || K.lb}: fire alarm wiring needs fire-resistant cable.`, std:"BS 5839-1, EN 54"}); return; }
-    const L2 = dwCbTypesFor(sys, d);
+    const L2 = dwCbTypesFor(sys, d); if(T.cu && L2.some(k => DW_CABLES[k].cu)) return;      // v353: any data cable, where one is usual
     if(L2.length && L2.indexOf(c.t) < 0) out.push({t:`${T.lb || c.t} is not a usual cable for ${it.tag ? it.tag + " (" + K.lb + ")" : K.lb}.`, std:""});
   });
   const seen = new Set();
@@ -638,7 +693,7 @@ function dwCbHintSel(){
   if(L.indexOf(E.cableType) < 0) L = [E.cableType].concat(L);
   const sys = DW_SYS_ORDER.filter(s => dwCbTypesFor(s, d).length);
   return `<select aria-label="System" onchange="dwCbHintSys(this.value)">${sys.map(s => `<option value="${s}" ${s === E.cbSys ? "selected" : ""}>${_dwEsc(DW_SYS[s].lb)}</option>`).join("")}</select>
-    <select aria-label="Cable" onchange="dwCbHintType(this.value)">${L.map(k => `<option value="${_dwEsc(k)}" ${k === E.cableType ? "selected" : ""}>${_dwEsc(DW_CABLES[k].lb)}</option>`).join("")}${E.cbAll ? "" : `<option value="_all">All cables…</option>`}</select>`;
+    <select aria-label="Cable" onchange="dwCbHintType(this.value)">${_dwCbOpts(L, E.cableType)}${E.cbAll ? "" : `<option value="_all">All cables…</option>`}</select>`;
 }
 window.dwCbHintSys = function(s){
   const E = _dwE; if(!E || !DW_SYS[s]) return;
@@ -676,7 +731,7 @@ function dwCbTypeSel(c){
   let L = E.cbAllP ? _dwCbAllTypes(d) : dwCbTypesFor(sys, d);
   if(L.indexOf(c.t) < 0) L = [c.t].concat(L);
   if(!E.canEdit) return `<select disabled><option>${_dwEsc((DW_CABLES[c.t] || DW_CABLES.cat6).lb)}</option></select>`;
-  return `<select onchange="if(this.value==='_all'){_dwE.cbAllP=true;dwEdPanel();}else dwSetP('t',this.value,0,1)">${L.filter(k => DW_CABLES[k]).map(k => `<option value="${_dwEsc(k)}" ${k === c.t ? "selected" : ""}>${_dwEsc(DW_CABLES[k].lb)}</option>`).join("")}${E.cbAllP ? "" : `<option value="_all">All cables…</option>`}</select>`;
+  return `<select onchange="if(this.value==='_all'){_dwE.cbAllP=true;dwEdPanel();}else dwSetP('t',this.value,0,1)">${_dwCbOpts(L, c.t)}${E.cbAllP ? "" : `<option value="_all">All cables…</option>`}</select>`;
 }
 // The extra parts of a cable's panel: fibre, power, accessories, checks.
 function dwCbCableHTML(c){
@@ -696,6 +751,12 @@ function dwCbCableHTML(c){
       ${X && X.ok ? `<div class="dw-kv"><div><span>Length</span><b>${dwFmtLen(X.m)} m</b></div><div><span>Fibre</span><b>${(X.km * X.att).toFixed(2)} dB</b></div><div><span>Joints</span><b>${X.pairs} + ${X.splices}</b></div><div><span>Loss</span><b>${X.db.toFixed(2)}${X.max != null ? " / " + X.max : ""} dB</b></div></div>`
         : `<div class="dw-note">Calibrate the drawing to see the loss.</div>`}
       <div class="dw-note">${_dwCbCoreLb(F.n)} ${F.m}. Connectors: ${F.cn}/${F.pol}${F.pol === "APC" ? " (green)" : " (blue)"} at the panels, ${F.cn2}/${F.pol2} to the equipment. Joints: ${X && X.ok ? X.pairs + " connector pairs and " + X.splices + " splices" : "—"}.</div>`);
+  }
+  if(fam === "cu"){      // v353: what the finished link is
+    const T = DW_CABLES[c.t], K = DW_CB_CAT[T.cu], jc = dwCbJc(c), Q = K && dwCbLinkOf(T.cu, jc), A8 = K && K.hi && K.rj === "8";
+    if(K) parts.push(`<div class="dw-sh">Copper link</div>${K.hi ? `<div class="dw-grid2">${_dwFld("Connectors at both ends", _dwSel("jc", jc, [["", `RJ45, ${A8 ? "Cat8.1" : "Cat6A"} shielded`]].concat(Object.keys(DW_CB_JC).map(k => [k, DW_CB_JC[k][0]])), true), "w")}</div>` : ""}
+      <div class="dw-kv dw-kv3"><div><span>Cable</span><b>Cat${_dwEsc(T.cu)}</b></div><div><span>Link</span><b>${Q.cls}</b></div><div><span>Up to</span><b>${Q.mhz} MHz</b></div></div>
+      <div class="dw-note">${K.hi && !jc ? A8 ? "With RJ45 jacks the link is Class I. Class II needs GG45, ARJ45 or TERA at both ends. " : `Cat${_dwEsc(T.cu)} has no RJ45 of its own: with shielded RJ45 jacks the link is Class EA, as Cat6A. ${K.cls} needs GG45, ARJ45 or TERA at both ends. ` : jc === "t" ? "A TERA jack takes no RJ45 plug: the cords have TERA at one end and RJ45 at the other. " : jc === "g" ? "A GG45 jack also takes an RJ45 plug, and works as Cat6A then. " : ""}Ethernet: ${Q.sp}.</div>`);
   }
   if(DW_CB_PWR[c.t]){
     const V = dwCbVd(c, d);
@@ -747,6 +808,7 @@ function dwCbOnSet(f, obj, val){
     if(f === "t"){
       const was = obj._fam || null, now = dwCbFam(obj.t);
       ["fc", "fu", "cn", "pol", "cn2", "pol2", "app", "bud"].forEach(k => { if(now !== "fib") delete obj[k]; });
+      if(obj.jc && !dwCbJc(obj)) delete obj.jc;      // v353
       if(now !== "pwr"){ delete obj.ld; delete obj.v; delete obj.pf; delete obj.vlim; }
       if(obj.acc){ Object.keys(obj.acc).forEach(k => { if(!/^(opt|x)\|/.test(k)) delete obj.acc[k]; }); if(!Object.keys(obj.acc).length) delete obj.acc; }
       delete obj._fam; void was;
@@ -787,6 +849,7 @@ window.dwCbCatOpen = function(){
   const ownCab = (d.cbX || []).map(x => `<div class="dw-cat"><div class="dw-cat-l">${inp("cx|" + x.id, "lb", x.lb, "Cable name and size")}</div><div class="dw-cat-r">
     <select ${ed ? `onchange="dwCbCatSet(${jsArg("cx|" + x.id)},'sys',this.value)"` : "disabled"}><option value="">Any system</option>${DW_SYS_ORDER.map(s => `<option value="${s}" ${x.sys === s ? "selected" : ""}>${_dwEsc(DW_SYS[s].lb)}</option>`).join("")}</select>
     <select ${ed ? `onchange="dwCbCatSet(${jsArg("cx|" + x.id)},'fam',this.value)"` : "disabled"}>${[["oth", "Other"], ["cu", "Copper data"], ["fib", "Fibre"], ["fr", "Fire-resistant"]].map(o => `<option value="${o[0]}" ${(x.fam || "oth") === o[0] ? "selected" : ""}>${o[1]}</option>`).join("")}</select>
+    ${x.fam === "cu" ? `<select aria-label="Category" ${ed ? `onchange="dwCbCatSet(${jsArg("cx|" + x.id)},'cat',this.value)"` : "disabled"}>${Object.keys(DW_CB_CAT).map(k => `<option value="${k}" ${(x.cat || "6") === k ? "selected" : ""}>Cat${k}</option>`).join("")}</select><select aria-label="Screen" ${ed ? `onchange="dwCbCatSet(${jsArg("cx|" + x.id)},'sh',this.value)"` : "disabled"}><option value="">Unscreened</option><option value="1" ${x.sh ? "selected" : ""}>Screened</option></select>` : ""}
     ${inp("cx|" + x.id, "od", x.od, "Ø mm")}${ed ? `<button type="button" class="dw-x sm" aria-label="Remove" onclick="dwCbCatDel('cx',${jsArg(x.id)})">✕</button>` : ""}</div></div>`).join("");
   const par = Object.keys(DW_CB_PAR).map(k => _dwFld(DW_CB_PARLB[k], `<input type="number" step="any" value="${_dwEsc(d.cbPar && d.cbPar[k] != null ? d.cbPar[k] : "")}" placeholder="${DW_CB_PAR[k]}" ${ed ? `onchange="dwCbCatSet('par',${jsArg(k)},this.value)"` : "disabled"}>`)).join("");
   void sysOpts;

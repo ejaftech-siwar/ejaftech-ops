@@ -106,6 +106,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:353, L:[
+    {ic:"\u2922", t:"A size for each symbol", d:"Make a symbol or its number smaller or larger, for one device, for all of its kind or for a whole system. Pull the small handle beside it, or use its panel. Network points can be drawn at their real size, and take a size of your own.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing and tap a device. For all kinds: \u22EF, then Symbol sizes"},
+    {ic:"\u{1F50C}", t:"Cat7, Cat7A and Cat8 everywhere", d:"In the cables of every system, the jacks, patch panels and patch cords, with RJ45, GG45 or TERA. The app says which class the link really has.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing and tap a cable or a network point"},
+    {ic:"\u{1F6AA}", t:"Readers and cameras on their wall in 3D", d:"A reader, button, controller or camera placed beside a wall now hangs on it and faces the room. It used to float in the air.", tab:"Drawings", at:"Open a drawing, then 3D"}]},
   {v:352, L:[
     {ic:"\u{1F50C}", t:"Network points of every kind", d:"Wall, floor, ceiling, desk and meeting table, with their ports, faceplates, boxes and sockets. In 3D at their place, and counted.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then Add, Network / IT"},
     {ic:"\u{1F6E0}\uFE0F", t:"Steel cable tray with its real pieces", d:"Bends, tees, crosses, reducers, risers, covers and supports come by themselves, are counted, and the cables lie in the tray in 3D. An older run: tap it, then Use real fittings.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then Tray"},

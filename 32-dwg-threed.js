@@ -351,7 +351,7 @@ function _dw3Fx(f, root, X, Y, mat, cut){
 }
 // The ELV design: devices, racks, poles, and what each camera sees.
 function _dw3Devices(root, X, Y, mat){
-  const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, R = dwSymR(d);
+  const S = _dw3, T = THREE, d = S.d, u = dwUpm(d) || 1, R = Math.min(dwSymR(d), 0.5 * u);      // v353: beside the door, not where the symbols of a large sheet put them
   // v329: under a carport, the ceiling is its roof (57-dwg-site.js wraps dw3pCeil)
   const ceilOf = (x, y) => { if(typeof dw3pCeil === "function") return dw3pCeil(d, x, y); const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null; if(r && Number(r.h) > 0) return Number(r.h); const w = dwWallAt(d, x, y, 1e9); return w && Number(w.r.w.h) > 0 ? Number(w.r.w.h) : 3; };
   const mats = {};
@@ -360,7 +360,11 @@ function _dw3Devices(root, X, Y, mat){
   // v328: a device on the roof (53-dwg-halls.js) is built as usual, then lifted
   // by the roof's height under it; a camera lifts its body and keeps its view on the ground
   const one = (it, rz) => typeof dwRlAt === "function" ? dwRlAt(it, () => one0(it, rz)) : one0(it, rz);      // v348: trees, cars and roads keep their shapes (72)
-  const one0 = (it, rz) => {
+  const one0 = (it, rz) => {      // v353: a device of a wall goes on the face of its wall, turned to the room (88)
+    const F = typeof dwOwFit === "function" && !(rz > 0) ? dwOwFit(it, d) : null; if(!F) return one1(it, rz);
+    const n0 = root.children.length, r = one1(Object.assign({}, it, {x:F.x, y:F.y, a:F.a}), rz); dwOwSeat(root, n0, F); return r;
+  };
+  const one1 = (it, rz) => {
     const K = dwKind(it.k); if(!K) return;
     const col = DW_SYS[K.sys].c, p = it.p || {}, x = Number(it.x) || 0, y = Number(it.y) || 0;
     // v297: real-size models (34-dwg-models.js) for racks, equipment and wall devices
@@ -405,7 +409,7 @@ function _dw3Devices(root, X, Y, mat){
     }
     if(K.cam){
       const c = dwItemCenter(it, d), h = (Number(p.h) > 0 ? Number(p.h) : 3) + rz, a = (Number(it.a) || 0) * Math.PI / 180, off = typeof dwPoCamOff === "function" ? dwPoCamOff(it, d) : 0.12;     // v310: at the end of its arm
-      if(typeof dw3MdCam === "function"){ const cg = dw3MdCam(it, K, col, mat); cg.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); cg.rotation.z = a; root.add(cg); }
+      if(typeof dw3MdCam === "function"){ const cg = dw3MdCam(it, K, col, mat); cg.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); cg.rotation.z = a; if(!(rz > 0) && typeof dwOwCam3 === "function") dwOwCam3(root, cg, it, d, X, Y, mat); root.add(cg); }
       else {
       const body = new T.Mesh(K.cam === "fixed" ? new T.BoxGeometry(0.26, 0.1, 0.1) : new T.SphereGeometry(0.11, 18, 12), mOf(col));
       body.position.set(X(c[0]) + Math.cos(a) * off, Y(c[1]) + Math.sin(a) * off, h - 0.06); body.rotation.z = a; root.add(body);

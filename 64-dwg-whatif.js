@@ -300,7 +300,7 @@ function dwPvNew(stage, o){
   pv.size(); return pv;
 }
 // The drawn place of a symbol (a camera on a pole stands beside it)
-function _dwPvAt(it, d, R){ const c = dwItemCenter(it, d); if(!(it.p && it.p.pole)) return c; const a = (Number(it.a) || 0) * Math.PI / 180; return [c[0] + 1.35 * R * Math.cos(a), c[1] + 1.35 * R * Math.sin(a)]; }
+function _dwPvAt(it, d, R){ const c = dwItemCenter(it, d); if(!(it.p && it.p.pole)) return c; R = dwItR(it, d); const a = (Number(it.a) || 0) * Math.PI / 180; return [c[0] + 1.35 * R * Math.cos(a), c[1] + 1.35 * R * Math.sin(a)]; }
 // A name beside a symbol, on a white edge so that it reads over the plan. It
 // takes the first side with room (V.lb keeps the places taken), else it is
 // left out: zooming in brings it back.

@@ -118,7 +118,25 @@ if(typeof DW_DV_RE !== "undefined") DW_DV_RE.unshift(
 function dwNtIs(it){ return !!(it && (DW_NT[it.k] || (it.k === "pw_fb" && it.p && Array.isArray(it.p.pt)))); }
 // Has it ports of its own (new), or is it a point as before v352?
 function dwNtOn(it){ if(!it) return false; const p = it.p || {}; return Array.isArray(p.pt) || (it.k !== "net_dp" && !!DW_NT[it.k]); }
-function dwNtV(it){ const N = DW_NT[it.k]; if(!N || !N.v) return null; const v = (it.p || {}).v; return N.v[v] || N.v[Object.keys(N.v)[0]]; }
+function dwNtV(it){ const N = DW_NT[it.k]; if(!N || !N.v) return null; const v = (it.p || {}).v, V = N.v[v] || N.v[Object.keys(N.v)[0]]; return (it.p || {}).sz === "c" && !V.plug ? _dwNtCus(it.p, V) : V; }
+// v353: a size typed in for a product that is not in the list: p.sz "c", p.mw × p.md × p.mh (mm), p.mx how many places it has.
+// W along its front, D from front to back (into the room, or up the ceiling plate), H how high it stands, dep how deep it goes into the floor or the table.
+const DW_NT_CZ = {W:[20, 2000], D:[10, 2000], H:[5, 1000], mx:[1, 96]};
+function _dwNtNum(v, L, def){ const n = Number(v); return n > 0 ? Math.max(L[0], Math.min(L[1], n)) : def; }
+const _dwNtName = s => String(s).replace(/ \((typical)\)/g, "").replace(/,? (Ø )?\d+(\.\d+)?( × \d+(\.\d+)?)* mm/, "");
+function _dwNtCus(p, V){
+  const C = Object.assign({}, V, {cus:1, W:_dwNtNum(p.mw, DW_NT_CZ.W, V.W), D:_dwNtNum(V.rd ? p.mw : p.md, DW_NT_CZ.D, V.D), cut:""}), z = V.H ? "H" : V.dep ? "dep" : "";
+  if(z) C[z] = _dwNtNum(p.mh, DW_NT_CZ.H, V[z]); const m = _dwNtNum(p.mx, DW_NT_CZ.mx, 0); if(m) C[V.mod ? "mod" : "max"] = Math.round(m);
+  C.lb = `${_dwNtName(V.lb)}, ${V.rd ? `Ø ${dwRound(C.W, 1)}` : `${dwRound(C.W, 1)} × ${dwRound(C.D, 1)}`}${z ? ` × ${dwRound(C[z], 1)}` : ""} mm`; return C;
+}
+// The faceplate of a wall point: one of the list, or its own
+function dwNtPlO(it){
+  const p = it.p || {}, L = DW_NT_PL[dwNtPl(it)]; if(p.sz !== "c") return L; const W = _dwNtNum(p.mw, DW_NT_CZ.W, L.W), H = _dwNtNum(p.md, DW_NT_CZ.D, L.H), m = _dwNtNum(p.mx, DW_NT_CZ.mx, 0);
+  return Object.assign({}, L, {cus:1, W, H, rd:0, lb:`${dwRound(W, 1)} × ${dwRound(H, 1)} mm`, max:m ? Math.round(m) : L.max});
+}
+function _dwNtCzKey(it){ const p = it.p || {}; if(p.sz !== "c" || !DW_NT[it.k]) return ""; if(it.k === "net_dp"){ const L = dwNtPlO(it); return `|${L.W}x${L.H}`; } const V = dwNtV(it); return V && V.cus ? `|${V.W}x${V.D}` : ""; }
+// "350 × 218 × 85 mm" of a point, for the lists; "" for a plug
+function dwNtDims(it){ if(it.k === "net_dp") return dwNtOn(it) ? `${dwRound(dwNtPlO(it).W, 1)} × ${dwRound(dwNtPlO(it).H, 1)}` : ""; const V = dwNtV(it); return !V || V.plug ? "" : (V.rd ? `Ø ${dwRound(V.W, 1)}` : `${dwRound(V.W, 1)} × ${dwRound(V.D, 1)}`) + (V.H || V.dep ? ` × ${dwRound(V.H || V.dep, 1)}` : ""); }
 function dwNtVk(it){ const N = DW_NT[it.k]; if(!N || !N.v) return ""; const v = (it.p || {}).v; return N.v[v] ? v : Object.keys(N.v)[0]; }
 function dwNtPorts(it){
   const p = it.p || {}, N = DW_NT[it.k] || {};
@@ -133,7 +151,7 @@ function dwNtRoom(it){
   const P = dwNtPorts(it), V = dwNtV(it), n = P.length;
   if(!DW_NT[it.k] || DW_NT[it.k].np) return {n, max:Infinity, w:"ports"};
   if(V && V.mod) return {n:n + dwNtSk(it) * 2, max:V.mod, w:"modules"};
-  return {n, max:V ? V.max : DW_NT_PL[dwNtPl(it)].max, w:"ports"};
+  return {n, max:V ? V.max : dwNtPlO(it).max, w:"ports"};
 }
 // A port's label: its own, else the outlet's tag and its number.
 function dwNtLb(it, i, P){ const L = P || dwNtPorts(it), q = L[i] || {}; return q.n ? String(q.n) : L.length > 1 || i > 0 ? `${it.tag || ""}/${i + 1}` : it.tag || ""; }
@@ -144,8 +162,8 @@ function dwNtEpFib(it, ep){ if(!dwNtIs(it) || !dwNtOn(it)) return false; const x
 // Category and screen of its jacks: typed, else those of a cable that ends on it.
 function dwNtCat(it, d){
   const p = it.p || {}, c = (d && d.cables || []).find(q => (q.from === it.id || q.to === it.id) && (DW_CABLES[q.t] || {}).cu), T = c ? DW_CABLES[c.t] : null;
-  const cat = p.cat || (T ? T.cu : "6"), s = p.cat ? (p.csh ? "s" : "u") : T && T.sh ? "s" : "u";
-  return {cat:String(cat), s};
+  const q = dwCbCatOf(p.cat || (T ? T.cu + dwCbJc(c) : "6")), s = p.cat ? (p.csh || /^[78]/.test(q.cat) ? "s" : "u") : T && T.sh ? "s" : "u";
+  return {cat:q.cat, jc:q.jc, k:q.cat + q.jc, s};      // v353: k is the category with its connector, as in the keys of the parts
 }
 // The desk or table under a point: its height, and its name
 const _DW_NT_TOP = /^(desk|table|rtable|meet|counter)$/;
@@ -179,16 +197,17 @@ function dwNtA(it){ return (Number(it.a) || 0) - (it.p && it.p.wf && DW_NT[it.k]
 const _DW_NT_MK = {net_dp:[0.42, 0.42, "l"], net_fp:[0.95, 0.72, "l"], net_cl:[0.78, 0.78, "l"], net_dk:[0.5, 0.52, "l"], net_mt:[0.98, 0.72, "l"], net_mu:[1.02, 0.4, "l"], net_cp:[0.88, 0.66, "l"]};
 function dwNtMarkPrim(it, d, R, col){
   const s = dwNtMark(it), Q = _DW_NT_MK[it.k]; if(!s || !Q) return null;
-  let x = Q[0], y = Q[1], al = Q[2]; const a = dwNtA(it) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+  let x = d.szr ? 1.06 : Q[0], y = d.szr ? 0.95 : Q[1], al = Q[2]; const a = d.szr ? 0 : dwNtA(it) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
   if(a){ const X = x * ca - y * sa, Y = x * sa + y * ca; x = X; y = Y; al = X < -0.2 ? "r" : X > 0.2 ? "l" : "c"; }
   return {t:"x", s, x:(Number(it.x) || 0) + x * R, y:(Number(it.y) || 0) + y * R, h:R * 0.5, r:0, al, va:"m", co:col, b:true, nt:1, lb:{p:0}};
 }
 if(typeof dwItemPrims === "function"){
   const _dwNtPrims = dwItemPrims;
   dwItemPrims = function(it, d, opt){
-    const out = _dwNtPrims(it && it.p && it.p.wf && DW_NT[it.k] ? Object.assign({}, it, {a:dwNtA(it)}) : it, d, opt);
+    let out = _dwNtPrims(it && it.p && it.p.wf && DW_NT[it.k] ? Object.assign({}, it, {a:dwNtA(it)}) : it, d, opt);
     if(!it || !it.id || !DW_NT[it.k]) return out;                 // icons and the legend draw the bare symbol
-    const m = dwNtMarkPrim(it, d, dwSymR(d), (opt && opt.color) || DW_SYS.net.c); if(m) out.push(m);
+    const e = dwSzD(it, d), col = (opt && opt.color) || DW_SYS.net.c; if(e.szr && typeof dwSzRealPrims === "function") out = dwSzRealPrims(it, e, col).concat(out.filter(P => P.lb && P.lb.p === 1));      // v353
+    const m = dwNtMarkPrim(it, e, dwSymR(e), col); if(m) out.push(m);
     return out;
   };
 }
@@ -241,7 +260,7 @@ if(typeof _dw3RtEndZ === "function"){
   _dw3RtEndZ = function(it, ceilOf){
     if(!it || !DW_NT[it.k] || !dwNtOn(it)) return _dwNtEndZ(it, ceilOf);
     const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null, h = dwNtH(it, d), lift = d && typeof dw3pLift === "function" && DW_NT[it.k].at === "floor" ? dw3pLift(it, d) : 0;
-    if(h != null && it.k === "net_dp") return h + DW_NT_PL[dwNtPl(it)].H / 2000 + 0.004;      // the cable goes into the wall over the plate, not across its jacks
+    if(h != null && it.k === "net_dp") return h + dwNtPlO(it).H / 2000 + 0.004;      // the cable goes into the wall over the plate, not across its jacks
     return h == null ? ceilOf(Number(it.x) || 0, Number(it.y) || 0) - 0.06 : dwNtV(it) && dwNtV(it).uf ? h : h + lift;
   };
 }
@@ -292,29 +311,30 @@ function dwNtParts(it, d){
   const o = {}, put = (k, n) => { if(n > 0) o[k] = (o[k] || 0) + n; };
   if(!dwNtIs(it) || !dwNtOn(it)) return o;
   const p = it.p || {}, N = DW_NT[it.k], V = dwNtV(it), vk = dwNtVk(it), P = dwNtPorts(it), C = dwNtCat(it, d), cnt = t => P.filter(q => q.t === t).length, n = P.length;
-  const rj = cnt("rj"), plug = V && V.plug, fin = DW_NT_FIN[p.fin] ? p.fin : "wht";
-  if(plug) put(`rj45|${C.cat}|${C.s}`, rj); else put(`ks|${C.cat}|${C.s}`, rj);
+  const cz = _dwNtCzKey(it), rj = cnt("rj"), plug = V && V.plug, fin = DW_NT_FIN[p.fin] ? p.fin : "wht";
+  if(plug) put(`rj45|${C.k}|${C.s}`, rj); else put(`ks|${C.k}|${C.s}`, rj);
   put("adp|LC|UPC|d", cnt("lc")); put("adp|SC|UPC|s", cnt("sc"));
   ["hd", "uc", "ua", "au", "cx", "bl"].forEach(t => put("nmod|" + t, cnt(t)));
-  if(it.k === "net_dp"){ const pl = dwNtPl(it), mt = DW_NT_MT[p.mt] ? p.mt : "fl"; put(`nfp|${pl}|${n}|${fin}`, 1); put(`nbx|${pl}|${mt}`, 1); }
-  else if(it.k === "net_cl"){ if(vk === "pl"){ put(`nfp|86|${n}|${fin}`, 1); put("nbx|86|cl", 1); } }
-  else if(it.k === "net_fp" && V.comp){ const q = Math.max(1, Math.min(V.comp, Math.ceil(n / V.per))); put(`nfpl|${vk}|d`, q); put(`nfpl|${vk}|b`, V.comp - q); }
+  if(it.k === "net_dp"){ const pl = dwNtPl(it), mt = DW_NT_MT[p.mt] ? p.mt : "fl"; put(`nfp|${pl}|${n}|${fin}${cz}`, 1); put(`nbx|${pl}|${mt}${cz}`, 1); }
+  else if(it.k === "net_cl"){ if(vk === "pl"){ put(`nfp|86|${n}|${fin}${cz}`, 1); put("nbx|86|cl" + cz, 1); } }
+  else if(it.k === "net_fp" && V.comp){ const q = Math.max(1, Math.min(V.comp, Math.ceil(n / V.per))); put(`nfpl|${vk}|d${cz}`, q); put(`nfpl|${vk}|b${cz}`, V.comp - q); }
   else if(it.k === "pw_fb") put("nfpl|fb|d", Math.max(1, Math.ceil(n / 4)));
   if(N && N.sk) put("nsk", dwNtSk(it));
   if(V && V.mod) put("nmod|bl", Math.max(0, V.mod - n - dwNtSk(it) * 2));
   if(it.k === "net_dk" && vk === "cl") put("nclp", 1);
   // user side cords: one for each port in use (86 gives them a length, a colour and connectors)
-  if(!plug && it.k !== "net_cp" && !p.noc) dwNtWired(it).forEach(x => { if(x.q.u === "sp") return; if(x.f === "cu") put(typeof dwPcUserKey === "function" ? dwPcUserKey(it, d, x, C) : `pc|${C.cat}|u`, 1); else if(typeof dwPcUserKey === "function") put(dwPcUserKey(it, d, x, C), 1); else put(`fpc|OM4|${DW_NT_JK[x.q.t].cn}/UPC-LC/UPC|d`, 1); });
+  if(!plug && it.k !== "net_cp" && !p.noc) dwNtWired(it).forEach(x => { if(x.q.u === "sp") return; if(x.f === "cu") put(typeof dwPcUserKey === "function" ? dwPcUserKey(it, d, x, C) : `pc|${_dwCbPcOf(C.k)}|u`, 1); else if(typeof dwPcUserKey === "function") put(dwPcUserKey(it, d, x, C), 1); else put(`fpc|OM4|${DW_NT_JK[x.q.t].cn}/UPC-LC/UPC|d`, 1); });
   return o;
 }
 function dwNtPartLb(k){
   const p = k.split("|"), fin = f => f && f !== "wht" && DW_NT_FIN[f] ? ", " + DW_NT_FIN[f][0].toLowerCase() : "";
   switch(p[0]){
-    case "nfp": { const L = DW_NT_PL[p[1]] || DW_NT_PL["86"]; return `Faceplate ${L.lb.split(",")[0].replace(" (typical)", "")}, ${p[2]}-port, with shutters and label window${fin(p[3])}`; }
+    case "nfp": { const L = DW_NT_PL[p[1]] || DW_NT_PL["86"]; return `Faceplate ${p[4] ? p[4].replace("x", " × ") + " mm" : L.lb.split(",")[0].replace(" (typical)", "")}, ${p[2]}-port, with shutters and label window${fin(p[3])}`; }
     case "nbx": { const L = DW_NT_PL[p[1]] || DW_NT_PL["86"];
+      if(p[3]) return `${p[2] === "su" ? "Surface back box" : p[2] === "tr" ? "Trunking outlet frame" : p[2] === "db" ? "Plasterboard box" : p[2] === "cl" ? "Ceiling back box" : "Flush back box, with fixing screws,"} to suit a ${p[3].replace("x", " × ")} mm faceplate`;
       return p[2] === "su" ? `Surface back box for ${L.W} × ${L.H} mm faceplate, 45 mm deep` : p[2] === "tr" ? `Trunking outlet frame for ${L.W} × ${L.H} mm faceplate` : p[2] === "db" ? `Plasterboard box for ${L.W} × ${L.H} mm faceplate, 47 mm deep`
         : p[2] === "cl" ? "Ceiling back box for 86 × 86 mm faceplate" : `Flush back box ${L.box}${L.rd ? "" : ", galvanised steel"}, with fixing screws`; }
-    case "nfpl": return p[1] === "fb" ? "Data plate for floor box, up to 4 jacks" : p[2] === "b" ? `Blank plate for floor box, ${p[1] === "sb4" ? "75" : "100"} × 175 mm` : `Data plate for floor box, ${p[1] === "sb4" ? "75 × 175 mm, up to 3 jacks" : "100 × 175 mm, up to 4 jacks"}`;
+    case "nfpl": if(p[3]) return `${p[2] === "b" ? "Blank" : "Data"} plate for a ${p[3].replace("x", " × ")} mm floor box`; return p[1] === "fb" ? "Data plate for floor box, up to 4 jacks" : p[2] === "b" ? `Blank plate for floor box, ${p[1] === "sb4" ? "75" : "100"} × 175 mm` : `Data plate for floor box, ${p[1] === "sb4" ? "75 × 175 mm, up to 3 jacks" : "100 × 175 mm, up to 4 jacks"}`;
     case "nmod": return {hd:"HDMI coupler module", uc:"USB-C module", ua:"USB-A module", au:"3.5 mm audio module", cx:"TV coaxial module (F-type)", bl:"Blank insert"}[p[1]] || "Module";
     case "nsk": return "Power socket module, 45 × 45 mm, for desk or table unit";
     case "nclp": return "Desk edge clamps for the unit (pair)";
@@ -336,11 +356,14 @@ if(typeof dwCbAccAll === "function"){
     return S;
   };
 }
+// v353: the copper jack by its name: RJ45, GG45 or TERA
+function dwNtRjSh(C){ return C && C.jc ? DW_CB_JC[C.jc][1] : "RJ45"; }
+const _dwNtJkSh = (x, d) => x.q.t === "rj" ? dwNtRjSh(dwNtCat(x.it, d)) : DW_NT_JK[x.q.t].sh;
 // The words of an outlet in the BOQ and the schedules
 function dwNtWhat(it, d){
   const P = dwNtPorts(it), C = dwNtCat(it, d), g = {}, V = dwNtV(it), N = DW_NT[it.k];
   P.forEach(q => { g[q.t] = (g[q.t] || 0) + 1; });
-  const s = Object.keys(DW_NT_JK).filter(t => g[t] && t !== "bl").map(t => `${g[t]} × ${DW_NT_JK[t].sh}${t === "rj" ? " Cat" + C.cat : ""}`), sk = dwNtSk(it);
+  const s = Object.keys(DW_NT_JK).filter(t => g[t] && t !== "bl").map(t => `${g[t]} × ${t === "rj" ? dwNtRjSh(C) + " Cat" + C.cat : DW_NT_JK[t].sh}`), sk = dwNtSk(it);
   if(sk) s.push(`${sk} × power socket`);
   return {lb:(N ? N.lb : "Floor box") + (V ? " · " + V.lb.replace(" (typical)", "") : ""), has:s.join(", ")};
 }
@@ -370,6 +393,11 @@ function dwNtChecks(it, d){
     if(h != null && h < 15) out.push({t:`${tg}: ${dwFmtLen(h)} m from the rack. Keep a consolidation point 15 m or more away.`, std:"TIA-568"});
     if(hx != null) dn.forEach(c => { const m = _dwNtM(c, d); if(m != null && hx + m > 90) out.push({t:`${tg}: ${c.tag || "a cable"} makes a permanent link of about ${dwFmtLen(hx + m)} m through it, over 90 m.`, std:"TIA-568, ISO/IEC 11801-1"}); });
     const n = dwNtPorts(it).length, used = dn.reduce((a, c) => a + q(c), 0); if(used > n) out.push({t:`${tg}: ${used} cables on ${n} ports.`, std:""});
+  }
+  if(d && (it.p || {}).cat){      // v353: the jacks were chosen by hand
+    const C = dwNtCat(it, d); _dwNtCabs(it, d).forEach(c => { const T = DW_CABLES[c.t] || {}, K = DW_CB_CAT[T.cu]; if(!K || out.some(o => o.jk)) return; const j = dwCbJc(c), a = dwCbLinkOf(C.cat, C.jc), b = dwCbLinkOf(T.cu, j);
+      if(C.jc !== j && (C.jc || j)) out.push({jk:1, t:`${tg}: ${dwNtRjSh(C)} jacks here and ${j ? DW_CB_JC[j][1] : "RJ45"} at the other end of ${c.tag || "its cable"}: choose the same connector on both.`, std:"ISO/IEC 11801-1"});
+      else if(a && b && a.mhz < b.mhz) out.push({jk:1, t:`${tg}: Cat${C.cat} jacks on a Cat${T.cu} cable: the link is ${a.cls}.`, std:"ISO/IEC 11801-1"}); });
   }
   if(it.k === "net_mu" && dwNtPorts(it).length > 24) out.push({t:`${tg}: more ports than 12 work areas need.`, std:"TIA-568"});
   return out;
@@ -412,7 +440,7 @@ function dwNtRows(d){
   rows.push({hd:["PORT", "OUTLET", "PLACE", "ROOM", "JACK", "SERVES", "CABLE", "PANEL PORT", "SWITCH PORT", "VLAN", "CHECK"]});
   L.forEach(x => {
     const nw = x.it !== last; last = x.it; const w = nw ? dwNtWhat(x.it, d) : null, N = DW_NT[x.it.k], ck = nw ? dwNtChecks(x.it, d).map(q => q.t.replace(/^[^:]*: /, "")).join(" ") : "";
-    rows.push([x.lb, nw ? (dwNtOn(x.it) ? w.lb : (N ? N.lb : "")) : "", nw ? _dwNtPlace(x.it, d) : "", nw ? _dwrkRoom(d, x.it) : "", (x.box ? x.box + " × " : "") + DW_NT_JK[x.q.t].sh, DW_NT_US[x.q.u] || x.q.u || "", x.c ? x.c.tag || (DW_CABLES[x.c.t] || {}).lb || "" : "", x.pp, x.sw, x.q.vl || (x.i === 0 ? (x.it.p || {}).vlan || "" : ""), ck ? "⚠ " + ck : ""]);
+    rows.push([x.lb, nw ? (dwNtOn(x.it) ? w.lb : (N ? N.lb : "")) : "", nw ? _dwNtPlace(x.it, d) : "", nw ? _dwrkRoom(d, x.it) : "", (x.box ? x.box + " × " : "") + _dwNtJkSh(x, d), DW_NT_US[x.q.u] || x.q.u || "", x.c ? x.c.tag || (DW_CABLES[x.c.t] || {}).lb || "" : "", x.pp, x.sw, x.q.vl || (x.i === 0 ? (x.it.p || {}).vlan || "" : ""), ck ? "⚠ " + ck : ""]);
   });
   void tg;
   return {w:[0.11, 0.2, 0.1, 0.09, 0.06, 0.1, 0.07, 0.1, 0.1, 0.05, 0.14], rows};
@@ -427,10 +455,10 @@ if(typeof dwGsSheetPages === "function"){
   dwGsSheets = function(d, sheet){
     sh(d, sheet);
     const L = dwNtList(d); if(!L.length) return;
-    sheet("Outlets", "Network outlets: type, place, ports and parts", ["Tag", "Type", "Place", "Height (m)", "Room", "Ports", "Jacks", "Category", "Model", "Finish", "Notes", "Check"],
-      L.map(it => { const w = dwNtWhat(it, d), C = dwNtCat(it, d), h = dwNtH(it, d), p = it.p || {}; return [it.tag || "", dwNtOn(it) ? w.lb : (DW_NT[it.k] || {}).lb || DW_KINDS[it.k].lb, _dwNtPlace(it, d), h == null ? "" : dwRound(h, 2), _dwrkRoom(d, it), dwNtPorts(it).length, w.has, "Cat" + C.cat + (C.s === "s" ? " shielded" : ""), p.m || "", DW_NT_FIN[p.fin] ? DW_NT_FIN[p.fin][0] : "", p.note || "", dwNtChecks(it, d).map(q => q.t).join(" ")]; }));
+    sheet("Outlets", "Network outlets: type, place, ports and parts", ["Tag", "Type", "Place", "Height (m)", "Room", "Ports", "Jacks", "Category", "Model", "Finish", "Own size (mm)", "Notes", "Check"],
+      L.map(it => { const w = dwNtWhat(it, d), C = dwNtCat(it, d), h = dwNtH(it, d), p = it.p || {}; return [it.tag || "", dwNtOn(it) ? w.lb : (DW_NT[it.k] || {}).lb || DW_KINDS[it.k].lb, _dwNtPlace(it, d), h == null ? "" : dwRound(h, 2), _dwrkRoom(d, it), dwNtPorts(it).length, w.has, "Cat" + C.cat + (C.s === "s" ? " shielded" : ""), p.m || "", DW_NT_FIN[p.fin] ? DW_NT_FIN[p.fin][0] : "", p.sz === "c" ? dwNtDims(it) : "", p.note || "", dwNtChecks(it, d).map(q => q.t).join(" ")]; }));
     sheet("Outlet ports", "Every port of the network outlets", ["Port", "Outlet", "Jack", "Serves", "VLAN", "Cable", "Cable type", "Panel port", "Switch port", "Room"],
-      dwNtPortList(d).map(x => [x.lb, x.it.tag || "", (x.box ? x.box + " × " : "") + DW_NT_JK[x.q.t].sh, DW_NT_US[x.q.u] || x.q.u || "", x.q.vl || "", x.c ? x.c.tag || "" : "", x.c ? dwCbLabel(x.c) : "", x.pp, x.sw, _dwrkRoom(d, x.it)]));
+      dwNtPortList(d).map(x => [x.lb, x.it.tag || "", (x.box ? x.box + " × " : "") + _dwNtJkSh(x, d), DW_NT_US[x.q.u] || x.q.u || "", x.q.vl || "", x.c ? x.c.tag || "" : "", x.c ? dwCbLabel(x.c) : "", x.pp, x.sw, _dwrkRoom(d, x.it)]));
   };
 }
 
@@ -476,53 +504,54 @@ function _dwNtMods(H, x, W, z, P, sk, max){
 }
 // The model with its front along +x (wall), up (floor, desk) or down (ceiling); its origin is the outlet's point on its surface.
 function _dwNtModel(K, it, d){
-  const T = THREE, g = new T.Group(), p = it.p || {}, P = dwNtPorts(it), fb = it.k === "pw_fb", V = fb ? DW_NT.net_fp.v.sb3 : dwNtV(it), vk = dwNtVk(it), sk = dwNtSk(it), fin = (DW_NT_FIN[p.fin] || DW_NT_FIN.wht)[1], open = dwNtOpen(it);
+  const T = THREE, g = new T.Group(), p = it.p || {}, m5 = v => Math.round(v * 1e5) / 1e5, P = dwNtPorts(it), fb = it.k === "pw_fb", V = fb ? DW_NT.net_fp.v.sb3 : dwNtV(it), vk = dwNtVk(it), sk = dwNtSk(it), fin = (DW_NT_FIN[p.fin] || DW_NT_FIN.wht)[1], open = dwNtOpen(it);
   const up = q => { q.rotation.y = -Math.PI / 2; g.add(q); return q; }, dn = q => { q.rotation.y = Math.PI / 2; g.add(q); return q; }, G = () => new T.Group();
   if(!K.rl || K.det() < 1){      // the light model: a plate or a box of the right size
-    const pl = DW_NT_PL[dwNtPl(it)];
+    const pl = dwNtPlO(it);
     if(it.k === "net_dp"){ const D = p.mt === "su" || p.mt === "tr" ? 0.054 : 0.012; K.box(g, D / 2, 0, -pl.H / 2000, D, pl.W / 1000, pl.H / 1000, "#F4F4F0"); _dwNtGrid(P.length, pl.W, pl.H).forEach(q => K.box(g, D + 0.001, q[0], q[1] - 0.007, 0.002, 0.016, 0.014, "#1A1E23")); }
     else if(V){ const h = (V.H || 12) / 1000, w = V.W / 1000, D = V.D / 1000; if(it.k === "net_mu" || V.wall) K.box(g, D / 2, 0, -h / 2, D, w, h, "#D9DCDD"); else if(!fb && DW_NT[it.k].at === "ceil") K.box(g, 0, 0, -h, D, w, h, "#D9DCDD"); else K.box(g, 0, 0, V.under ? -h - 0.03 : 0, D, w, V.mod && !V.H ? 0.07 : h, "#8D949B"); }
     return g;
   }
   if(it.k === "net_dp"){
-    const pl = DW_NT_PL[dwNtPl(it)], D = p.mt === "su" ? 0.045 : p.mt === "tr" ? 0.05 : 0;
+    const pl = dwNtPlO(it), D = p.mt === "su" ? 0.045 : p.mt === "tr" ? 0.05 : 0;
     if(D){ const H = _dwRdKit(K, g, _dwNtBox0(pl.W / 1000, pl.H / 1000, D)); H.pl(0, D, 0, 0, pl.W / 1000 - 0.001, pl.H / 1000 - 0.001, 0.005, "wht", {b:0.002}); if(p.mt === "su") K.ext(g, D * 0.45, 0, pl.H / 2000, _rlRect(0.026, 0.026, 0.003, 2), 0, 0.12, "wht"); else K.ext(g, D / 2 - 0.004, 0, 0, _rlRect(D - 0.008, 0.1, 0.004, 2), -pl.W / 2000 - 0.12, pl.W / 2000 + 0.12, "wht", {ax:"y"}); }
     _dwNtFace(K, g, D, pl.W, pl.H, P, fin, false); return g;
   }
   if(it.k === "net_cl"){
-    const q = G(); if(vk === "pl") _dwNtFace(K, q, -0.002, 86, 86, P, fin, false);
-    else if(vk === "bx"){ const H = _dwRdKit(K, q, _dwNtBox0(0.086, 0.086, 0.045)); H.pl(0, 0.036, 0, 0, 0.086, 0.086, 0.005, "wht", {b:0.002}); _dwNtFace(K, q, 0.036, 86, 86, P, fin, false); }
+    const q = G(); if(vk === "pl") _dwNtFace(K, q, -0.002, V.W, V.D, P, fin, false);
+    else if(vk === "bx"){ const w = V.W / 1000, h = V.D / 1000, H = _dwRdKit(K, q, _dwNtBox0(w, h, V.H / 1000)); H.pl(0, m5(V.H / 1000 - 0.009), 0, 0, w, h, 0.005, "wht", {b:0.002}); _dwNtFace(K, q, m5(V.H / 1000 - 0.009), V.W, V.D, P, fin, false); }
     else { K.tube(g, [[0, 0, 0], [0, 0, -0.05], [0.05, 0, -0.12], [0.02, 0.05, -0.16], [-0.04, 0.0, -0.12], [0, 0, -0.2]], 0.0032, K.F("#1565C0", "plastic", "", "Data cable"), {bend:0.03}); const c = K.F("#DCE6EC", "glass", "", "RJ45 plug"); K.ext(g, 0, 0, -0.232, _rlRect(0.0117, 0.0085, 0.001, 2), 0, 0.022, c); K.ext(g, 0, 0, -0.212, _rlRect(0.0125, 0.0095, 0.002, 2), 0, 0.022, "blk"); K.lathe(g, 0, 0, -0.006, [[0, 0], [0.012, 0], [0.016, 0.004], [0, 0.006]], "wht"); return g; }
     return dn(q), g;
   }
   if(it.k === "net_cp"){
-    const W = 0.4, D = V.wall ? 0.08 : 0.3, h = V.wall ? 0.3 : 0.08, c = K.F("#D3D7D9", "paint", "", "Zone box"), n = P.length, q = G();
-    const face = _dwRdKit(K, q, _dwNtBox0(W, V.wall ? h : 0.08, 0.02)), row = Math.ceil(n / Math.ceil(n / 12)), rows = Math.ceil(n / row);
+    const W = V.W / 1000, D = V.D / 1000, h = V.H / 1000, c = K.F("#D3D7D9", "paint", "", "Zone box"), n = P.length, q = G();
+    const face = _dwRdKit(K, q, _dwNtBox0(W, h, 0.02)), row = Math.ceil(n / Math.ceil(n / 12)), rows = Math.ceil(n / row);
     if(V.wall){ const E0 = _dwRdKit(K, g, _dwNtBox0(W, h, D)); E0.encl({c, glands:4}); K.box(g, D + 0.0005, 0, 0.02, 0.001, 0.12, 0.03, "wht"); return g; }
     const zb = V.uf ? 0 : -h - 0.03; K.ext(g, 0, 0, zb, _rlRect(D, W, 0.008, 3), 0, h, c, {b:0.002});
     q.position.set(D / 2 - 0.001, 0, zb + h / 2); g.add(q); face.pl(0, 0.002, 0, 0, W - 0.02, h - 0.012, 0.002, "blk", {b:0});
     for(let i = 0; i < n; i++){ const r = Math.floor(i / row), k = i % row, pw = (W - 0.03) / row, s = Math.min(1, pw / 0.026, (h - 0.012) / rows / 0.03), j = G(); j.scale.set(1, s, s); j.position.set(0, ((k + 0.5) - row / 2) * pw, ((rows - 1) / 2 - r) * (h - 0.012) / rows); q.add(j); _dwRdJack(_dwRdKit(K, j, _dwNtBox0(0.024, 0.03, 0.01)), 0.002, 0, 0); }
     K.ext(g, 0, 0, zb + h, _rlRect(D - 0.03, W - 0.03, 0.006, 3), 0, 0.002, c); if(!V.uf) [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { K.box(g, a * (D / 2 - 0.02), b * (W / 2 + 0.012), zb + h - 0.004, 0.03, 0.026, 0.004, "galv"); K.cyl(g, a * (D / 2 - 0.02), b * (W / 2 + 0.014), zb + h - 0.02, 0.004, 0.05 + 0.02, "galv"); });
-    for(let i = 0; i < 5; i++) K.tube(g, [[-D / 2 + 0.01, -0.12 + i * 0.06, zb + h / 2], [-D / 2 - 0.05, -0.12 + i * 0.06, zb + h / 2], [-D / 2 - 0.09, -0.06 + i * 0.03, zb + h * 0.8]], 0.0036, K.F("#1565C0", "plastic", "", "Data cable"), {bend:0.03});
+    for(let i = 0, s = V.cus ? Math.min(1, W / 0.4) : 1; i < 5; i++) K.tube(g, [[-D / 2 + 0.01, (-0.12 + i * 0.06) * s, zb + h / 2], [-D / 2 - 0.05, (-0.12 + i * 0.06) * s, zb + h / 2], [-D / 2 - 0.09, (-0.06 + i * 0.03) * s, zb + h * 0.8]], 0.0036, K.F("#1565C0", "plastic", "", "Data cable"), {bend:0.03});
     return g;
   }
   if(it.k === "net_mu"){
-    const H = _dwRdKit(K, g, _dwNtBox0(0.26, 0.17, 0.055)); H.pl(0, 0.05, 0, 0, 0.26, 0.17, 0.01, "wht", {b:0.004}); H.pl(0.0495, 0.053, 0, 0.006, 0.244, 0.142, 0.006, "wht", {b:0.0015});
-    _dwNtGrid(P.length, 244, 146).forEach((q, i) => _dwNtJack(H, 0.053, q[0], q[1] + 0.004, P[i].t)); H.pl(0.0528, 0.0538, 0, -0.074, 0.1, 0.008, 0.001, "lamg", {b:0}); return g;
+    const w = V.W / 1000, h = V.H / 1000, D = m5(V.D / 1000 - 0.005), H = _dwRdKit(K, g, _dwNtBox0(w, h, V.D / 1000)); H.pl(0, D, 0, 0, w, h, 0.01, "wht", {b:0.004}); H.pl(m5(D - 0.0005), m5(D + 0.003), 0, 0.006, m5(w - 0.016), m5(h - 0.028), 0.006, "wht", {b:0.0015});
+    _dwNtGrid(P.length, V.W - 16, V.H - 24).forEach((q, i) => _dwNtJack(H, m5(D + 0.003), q[0], q[1] + 0.004, P[i].t)); H.pl(m5(D + 0.0028), m5(D + 0.0038), 0, m5(0.011 - h / 2), Math.min(0.1, m5(w * 0.5)), 0.008, 0.001, "lamg", {b:0}); return g;
   }
   if(it.k === "net_fp" || fb){      // fb: a power floor box with data ports, its sockets on the first plate
     const lid = p.lid === "st" ? "steel" : p.lid === "br" ? "brass" : "", ins = K.F("#59636E", "fabric", "fabric", "Carpet insert");
     if(V.comp){
-      const q = up(G()), H = _dwRdKit(K, q, _dwNtBox0(0.35, 0.218, 0.09)), fr = lid === "brass" ? "brass" : "alu";
-      [[0, 0.1045, 0.35, 0.009], [0, -0.1045, 0.35, 0.009], [0.1705, 0, 0.009, 0.2], [-0.1705, 0, 0.009, 0.2]].forEach(a => H.pl(0, 0.007, a[0], a[1], a[2], a[3], 0.003, fr, {b:0.002}));
-      const n = V.comp, cw = 0.332 / n, s0 = fb ? 1 : 0, D = Math.max(1, Math.min(n - s0, Math.ceil(P.length / V.per)));
-      if(open){ H.pl(0, 0.0008, 0, 0, 0.332, 0.2, 0.002, "blk", {b:0}); for(let i = 0; i < n; i++){ const y = (i - (n - 1) / 2) * cw, j = i - s0, L = j >= 0 && j < D ? P.slice(j * V.per, j === D - 1 ? P.length : (j + 1) * V.per) : []; H.pl(0.0006, 0.0024, y, 0, cw - 0.006, 0.175, 0.002, "wht", {b:0.0005}); [-1, 1].forEach(s => H.scr(0.0026, y, s * 0.079, 0.003)); if(fb && !i) [-1, 1].forEach(s => _dwRdSock(H, 0.0024, y, s * 0.036));
-          _dwNtGrid(Math.max(1, L.length), Math.min(cw * 1000 - 4, 60), 160).forEach((a, k) => { if(L[k]) _dwNtJack(H, 0.0022, y + a[0], a[1], L[k].t); }); } }
-      const l = G(); l.position.set(open ? 0.006 : 0.0008, 0, 0.1); if(open) l.rotation.y = -Math.PI * 0.56; q.add(l); const L = _dwRdKit(K, l, _dwNtBox0(0.33, 0.198, 0.012));
-      L.pl(0, 0.005, 0, -0.1, 0.33, 0.198, 0.003, lid || "alu", {b:0.001}); if(!lid) L.pl(0.0045, 0.0062, 0, -0.096, 0.31, 0.17, 0.002, ins, {b:0}); L.pl(0.0048, 0.0072, 0, -0.187, 0.07, 0.014, 0.004, "blk", {b:0.0008});      // the lid, hinged on the far edge, with its handle
-      [-1, 1].forEach(s => L.pl(0.0048, 0.0066, s * 0.105, -0.19, 0.06, 0.012, 0.002, "gry", {b:0})); return g;
+      const bw = V.W / 1000, bd = V.D / 1000, q = up(G()), H = _dwRdKit(K, q, _dwNtBox0(bw, bd, 0.09)), fr = lid === "brass" ? "brass" : "alu", ey = m5(bd / 2 - 0.0045), ex = m5(bw / 2 - 0.0045), iw = m5(bw - 0.018), id = m5(bd - 0.018);
+      [[0, ey, bw, 0.009], [0, -ey, bw, 0.009], [ex, 0, 0.009, id], [-ex, 0, 0.009, id]].forEach(a => H.pl(0, 0.007, a[0], a[1], a[2], a[3], 0.003, fr, {b:0.002}));
+      const n = V.comp, cw = iw / n, s0 = fb ? 1 : 0, D = Math.max(1, Math.min(n - s0, Math.ceil(P.length / V.per)));
+      if(open){ H.pl(0, 0.0008, 0, 0, iw, id, 0.002, "blk", {b:0}); for(let i = 0; i < n; i++){ const y = (i - (n - 1) / 2) * cw, j = i - s0, L = j >= 0 && j < D ? P.slice(j * V.per, j === D - 1 ? P.length : (j + 1) * V.per) : []; H.pl(0.0006, 0.0024, y, 0, cw - 0.006, m5(bd - 0.043), 0.002, "wht", {b:0.0005}); [-1, 1].forEach(s => H.scr(0.0026, y, s * m5(bd / 2 - 0.03), 0.003)); if(fb && !i) [-1, 1].forEach(s => _dwRdSock(H, 0.0024, y, s * 0.036));
+          _dwNtGrid(Math.max(1, L.length), Math.min(cw * 1000 - 4, 60), V.D - 58).forEach((a, k) => { if(L[k]) _dwNtJack(H, 0.0022, y + a[0], a[1], L[k].t); }); } }
+      const l = G(); l.position.set(open ? 0.006 : 0.0008, 0, id / 2); if(open) l.rotation.y = -Math.PI * 0.56; q.add(l); const lw = m5(bw - 0.02), ld = m5(bd - 0.02), L = _dwRdKit(K, l, _dwNtBox0(lw, ld, 0.012));
+      L.pl(0, 0.005, 0, -id / 2, lw, ld, 0.003, lid || "alu", {b:0.001}); if(!lid) L.pl(0.0045, 0.0062, 0, -m5((bd - 0.026) / 2), m5(bw - 0.04), m5(bd - 0.048), 0.002, ins, {b:0}); L.pl(0.0048, 0.0072, 0, -m5(bd - 0.031), Math.min(0.07, m5(bw * 0.3)), 0.014, 0.004, "blk", {b:0.0008});      // the lid, hinged on the far edge, with its handle
+      [-1, 1].forEach(s => L.pl(0.0048, 0.0066, s * m5(bw * 0.3), -m5(bd - 0.028), Math.min(0.06, m5(bw * 0.2)), 0.012, 0.002, "gry", {b:0})); return g;
     }
-    if(vk === "pd"){ const D = 0.11, W = 0.15, h = 0.11, L0 = P.slice(0, Math.ceil(P.length / 2)), L1 = P.slice(Math.ceil(P.length / 2)); K.ext(g, 0, 0, 0, _rlRect(D + 0.04, W + 0.04, 0.012, 4), 0, 0.006, "alu", {b:0.002}); K.ext(g, 0, 0, 0.006, _rlRect(D, W, 0.012, 4), 0, h - 0.006, "alu", {b:0.006}); [[0, L0], [Math.PI, L1]].forEach(([a, L]) => { if(!L.length) return; const q = G(); q.rotation.z = a; q.position.z = h * 0.52; g.add(q); const o = G(); o.position.x = D / 2 - 0.007; q.add(o); _dwNtFace(K, o, 0, 130, 82, L, "wht", false); }); return g; }
+    if(vk === "pd"){ const D = V.D / 1000, W = V.W / 1000, h = V.H / 1000, L0 = P.slice(0, Math.ceil(P.length / 2)), L1 = P.slice(Math.ceil(P.length / 2)); K.ext(g, 0, 0, 0, _rlRect(D + 0.04, W + 0.04, 0.012, 4), 0, 0.006, "alu", {b:0.002}); K.ext(g, 0, 0, 0.006, _rlRect(D, W, 0.012, 4), 0, h - 0.006, "alu", {b:0.006}); [[0, L0], [Math.PI, L1]].forEach(([a, L]) => { if(!L.length) return; const q = G(); q.rotation.z = a; q.position.z = h * 0.52; g.add(q); const o = G(); o.position.x = D / 2 - 0.007; q.add(o); _dwNtFace(K, o, 0, V.W - 20, V.H - 28, L, "wht", false); }); return g; }
+    if(V.cus) g.scale.set(V.D / (vk === "gr" ? 130 : 120), V.W / (vk === "gr" ? 130 : 120), 1);      // its own size
     if(vk === "gr"){ const c = lid || "anth"; K.lathe(g, 0, 0, 0, [[0.045, 0], [0.065, 0], [0.065, 0.003], [0.06, 0.007], [0.047, 0.007], [0.045, 0.005]], c, {seg:40}); K.lathe(g, 0, 0, 0, [[0, 0], [0.045, 0], [0.045, 0.002], [0, 0.002]], "blk"); const q = up(G()), H = _dwRdKit(K, q, _dwNtBox0(0.09, 0.09, 0.01)); _dwNtGrid(P.length, 66, 70).forEach((a, i) => _dwNtJack(H, 0.002, a[0], a[1], P[i].t)); return g; }
     // pop-up: frame, and the block standing out of it, its face tilted
     const c = lid || "steel", q = up(G()), H = _dwRdKit(K, q, _dwNtBox0(0.12, 0.12, 0.01)); H.pl(0, 0.004, 0, 0, 0.12, 0.12, 0.004, c, {b:0.0015}); H.pl(0.0038, 0.0046, 0, 0, 0.096, 0.096, 0.003, "blk", {b:0}); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => H.scr(0.0044, a * 0.053, b * 0.053, 0.003));
@@ -532,16 +561,17 @@ function _dwNtModel(K, it, d){
   // desk and meeting table: the user sits on the -y side of the desk, so the front (+x) is turned to it by the placing
   if(V.mod){
     const W = V.W / 1000, mw = V.mod * 0.0225, bar = !!V.H;
-    if(bar){ const z = V.under ? -0.03 - 0.062 : 0.012, D = 0.062, h = 0.062, x = V.under ? 0.06 : 0.0; K.ext(g, x, 0, z, _rlRect(D, W, 0.008, 4), 0, h, V.under ? "anth" : "alu", {b:0.004}); const q = G(); q.position.set(x + D / 2 - 0.001, 0, z + h / 2); g.add(q); const H = _dwRdKit(K, q, _dwNtBox0(W, h, 0.01)); H.pl(0, 0.002, 0, 0, W - 0.03, 0.05, 0.003, "wht", {b:0.0006}); _dwNtMods(H, 0.002, mw, 0, P, sk, V.mod);
+    if(bar){ const D = V.D / 1000, h = V.H / 1000, z = V.under ? -0.03 - h : 0.012, x = V.under ? 0.06 : 0.0; K.ext(g, x, 0, z, _rlRect(D, W, 0.008, 4), 0, h, V.under ? "anth" : "alu", {b:0.004}); const q = G(); q.position.set(x + D / 2 - 0.001, 0, z + h / 2); g.add(q); const H = _dwRdKit(K, q, _dwNtBox0(W, h, 0.01)); H.pl(0, 0.002, 0, 0, W - 0.03, m5(h - 0.012), 0.003, "wht", {b:0.0006}); _dwNtMods(H, 0.002, mw, 0, P, sk, V.mod);
       if(V.under) [-1, 1].forEach(s => K.box(g, x, s * (W / 2 - 0.05), -0.032, 0.05, 0.03, 0.005, "galv")); else [-1, 1].forEach(s => { K.box(g, x, s * (W / 2 - 0.045), 0, 0.05, 0.03, 0.012, "galv", {r:0.002}); K.box(g, x - 0.03, s * (W / 2 - 0.045), -0.05, 0.006, 0.03, 0.06, "galv", {r:0.002}); }); K.tube(g, [[x, -W / 2 + 0.01, z + 0.03], [x, -W / 2 - 0.04, z + 0.03], [x - 0.05, -W / 2 - 0.06, z - 0.02], [x - 0.06, -W / 2 - 0.05, z - 0.2]], 0.005, "blk", {bend:0.03}); return g; }
-    const c = K.F("#C9CED2", "alu", "brush", "Brushed aluminium"); K.ext(g, 0, 0, 0, _rlRect(0.12, W, 0.006, 4), 0, 0.004, c, {b:0.0015}); K.ext(g, 0, 0, 0.0035, _rlRect(0.104, W - 0.014, 0.004, 3), 0, 0.001, "blk"); K.ext(g, -0.012, 0, 0.004, _rlRect(0.055, W - 0.02, 0.004, 3), 0, 0.066, c, {b:0.002}); const q = G(); q.position.set(0.0148, 0, 0.037); g.add(q); const H = _dwRdKit(K, q, _dwNtBox0(W, 0.06, 0.01)); H.pl(0, 0.0015, 0, 0, W - 0.03, 0.054, 0.003, "blk", {b:0.0004}); _dwNtMods(H, 0.0015, mw, 0, P, sk, V.mod); K.ext(g, -0.012, 0, 0.07, _rlRect(0.055, W - 0.02, 0.004, 3), 0, 0.004, c, {b:0.0015});
+    const c = K.F("#C9CED2", "alu", "brush", "Brushed aluminium"); K.ext(g, 0, 0, 0, _rlRect(V.D / 1000, W, 0.006, 4), 0, 0.004, c, {b:0.0015}); K.ext(g, 0, 0, 0.0035, _rlRect(m5(V.D / 1000 - 0.016), W - 0.014, 0.004, 3), 0, 0.001, "blk"); K.ext(g, -0.012, 0, 0.004, _rlRect(0.055, W - 0.02, 0.004, 3), 0, 0.066, c, {b:0.002}); const q = G(); q.position.set(0.0148, 0, 0.037); g.add(q); const H = _dwRdKit(K, q, _dwNtBox0(W, 0.06, 0.01)); H.pl(0, 0.0015, 0, 0, W - 0.03, 0.054, 0.003, "blk", {b:0.0004}); _dwNtMods(H, 0.0015, mw, 0, P, sk, V.mod); K.ext(g, -0.012, 0, 0.07, _rlRect(0.055, W - 0.02, 0.004, 3), 0, 0.004, c, {b:0.0015});
     return g;
   }
+  if(V.cus && vk === "gr") g.scale.set(V.W / 80, V.W / 80, 1);
   if(vk === "gr"){ K.lathe(g, 0, 0, 0, [[0.03, -0.01], [0.034, -0.01], [0.034, 0], [0.04, 0], [0.04, 0.003], [0.037, 0.005], [0.03, 0.005]], "anth", {seg:36}); K.lathe(g, 0, 0, -0.002, [[0, 0], [0.03, 0], [0.03, 0.004], [0, 0.004]], "blk"); const cs = {rj:"#1565C0", hd:"#22262B", uc:"#ECEFF1", ua:"#ECEFF1", au:"#22262B", lc:"#26A69A", sc:"#26A69A", cx:"#22262B"}; P.filter(q => q.t !== "bl").forEach((q, i, L) => { const a = (i - (L.length - 1) / 2) * 0.5; K.tube(g, [[(i % 2) * 0.012 - 0.006, (i - (L.length - 1) / 2) * 0.012, 0], [0.01, (i - (L.length - 1) / 2) * 0.014, 0.05], [0.09 * Math.cos(a), 0.09 * Math.sin(a), 0.012], [0.16 * Math.cos(a), 0.16 * Math.sin(a), 0.004]], q.t === "hd" ? 0.0036 : 0.0028, K.F(cs[q.t] || "#22262B", "plastic", "", "Cable"), {bend:0.03}); K.ext(g, 0.165 * Math.cos(a), 0.165 * Math.sin(a), 0, _rlRect(0.03, 0.013, 0.003, 2), 0, 0.009, "blk", {b:0.001}).rotation.z = a; }); return g; }
   // table box: a frame, a lid on the far side and the jacks on a sloping panel
-  const c = K.F("#2B3036", "alu", "", "Black anodised aluminium"), W = 0.15, D = 0.141; K.ext(g, 0, 0, 0, _rlRect(D, W, 0.01, 4), 0, 0.004, c, {b:0.0015});
-  if(open){ K.ext(g, 0, 0, 0.0038, _rlRect(D - 0.02, W - 0.016, 0.004, 3), 0, 0.0008, "blk"); const q = G(); q.position.set(0, 0, 0.012); q.rotation.y = -Math.PI * 0.4; g.add(q); const H = _dwRdKit(K, q, _dwNtBox0(W, 0.1, 0.01)); H.pl(-0.004, 0.001, 0, 0.008, W - 0.02, 0.1, 0.003, "anth", {b:0.0006}); const L = P.slice(0, 8), s = sk ? 0.052 : 0; if(sk) _dwRdSock(H, 0.001, -0.04, 0.008); _dwNtGrid(Math.max(1, L.length), W * 1000 - 20 - s * 1000, 92).forEach((a, i) => { if(L[i]) _dwNtJack(H, 0.0012, a[0] + s / 2, a[1] + 0.006, L[i].t); });
-    const l = G(); l.position.set(-D / 2 + 0.012, 0, 0.004); l.rotation.y = -Math.PI * 0.62; g.add(l); K.ext(l, 0.06, 0, 0, _rlRect(0.118, W - 0.018, 0.006, 3), 0, 0.004, c, {b:0.0012}); }
+  const c = K.F("#2B3036", "alu", "", "Black anodised aluminium"), W = V.W / 1000, D = V.D / 1000, ph = Math.min(0.1, m5(D - 0.035)); K.ext(g, 0, 0, 0, _rlRect(D, W, 0.01, 4), 0, 0.004, c, {b:0.0015});
+  if(open){ K.ext(g, 0, 0, 0.0038, _rlRect(D - 0.02, W - 0.016, 0.004, 3), 0, 0.0008, "blk"); const q = G(); q.position.set(0, 0, 0.012); q.rotation.y = -Math.PI * 0.4; g.add(q); const H = _dwRdKit(K, q, _dwNtBox0(W, 0.1, 0.01)); H.pl(-0.004, 0.001, 0, 0.008, W - 0.02, ph, 0.003, "anth", {b:0.0006}); const L = P.slice(0, 8), s = sk ? 0.052 : 0; if(sk) _dwRdSock(H, 0.001, -0.04, 0.008); _dwNtGrid(Math.max(1, L.length), W * 1000 - 20 - s * 1000, ph * 1000 - 8).forEach((a, i) => { if(L[i]) _dwNtJack(H, 0.0012, a[0] + s / 2, a[1] + 0.006, L[i].t); });
+    const l = G(); l.position.set(-D / 2 + 0.012, 0, 0.004); l.rotation.y = -Math.PI * 0.62; g.add(l); K.ext(l, V.cus ? (D - 0.021) / 2 : 0.06, 0, 0, _rlRect(m5(D - 0.023), W - 0.018, 0.006, 3), 0, 0.004, c, {b:0.0012}); }
   else { K.ext(g, 0, 0, 0.004, _rlRect(D - 0.022, W - 0.018, 0.006, 3), 0, 0.002, c, {b:0.0008}); K.box(g, D / 2 - 0.018, 0, 0.0055, 0.006, 0.05, 0.001, "blk"); }
   return g;
 }
@@ -559,7 +589,7 @@ if(typeof dw3MdItem === "function"){
   dw3MdItem = function(root, it, X, Y, mat){
     const d = typeof _dw3 !== "undefined" && _dw3 ? _dw3.d : null;
     if(!d || !it || !dwNtIs(it) || !dwNtOn(it) || typeof _dw3MdKit !== "function") return _dwNt3(root, it, X, Y, mat);
-    const K = _dw3MdKit(mat), C = K.ntc || (K.ntc = new Map()), p = it.p || {}, key = JSON.stringify([it.k, K.rl && K.det ? K.det() : 0, p.v, p.pl, p.mt, p.fin, p.lid, p.op, p.np, p.sk, dwNtPorts(it).map(q => q.t).join()]);
+    const K = _dw3MdKit(mat), C = K.ntc || (K.ntc = new Map()), p = it.p || {}, key = JSON.stringify([it.k, K.rl && K.det ? K.det() : 0, p.v, p.pl, p.mt, p.fin, p.lid, p.op, p.np, p.sk, dwNtPorts(it).map(q => q.t).join()].concat(p.sz === "c" ? [p.mw, p.md, p.mh, p.mx] : []));
     let q = C.get(key); if(!q){ try{ q = _dwNtModel(K, it, d); }catch(e){ console.warn("3d outlet", it.k, e); return _dwNt3(root, it, X, Y, mat); } C.set(key, q); }
     const x = Number(it.x) || 0, y = Number(it.y) || 0, S = _dwNtPose(it, d, typeof dw3pCeil === "function" ? dw3pCeil(d, x, y) : 3), g = new THREE.Group(); g.add(q.clone());
     g.position.set(X(x), Y(y), S.z); g.rotation.z = S.a; root.add(g); return true;
@@ -579,6 +609,11 @@ window.dwNtDel = function(i){ _dwNtSet((it, d) => {
   const ep = n => n > 1 ? `D:${it.id}:${n}` : "D:" + it.id, gone = ep(i + 1);
   if(Array.isArray(d.plinks)){ d.plinks = d.plinks.filter(l => l.a !== gone && l.b !== gone); for(let n = i + 2; n <= p.pt.length + 1; n++) d.plinks.forEach(l => { if(l.a === ep(n)) l.a = ep(n - 1); if(l.b === ep(n)) l.b = ep(n - 1); }); }
 }); };
+// v353: the whole family. Cat7 and above have connectors of their own; "7" is the RJ45 jack that suits their cable
+function dwNtCatOpts(it, d){
+  const A = dwNtCat(Object.assign({}, it, {p:Object.assign({}, it.p, {cat:""})}), d), nm = C => `Cat${C.cat}${C.jc ? ", " + DW_CB_JC[C.jc][0] : _dwCbRjFor(C.cat) ? `, RJ45 Cat${_dwCbRjFor(C.cat)} shielded` : C.s === "s" ? " shielded" : ""}`, hi = c => [[c, `Cat${c} cable on RJ45 (Cat${_dwCbRjFor(c)} shielded jack)`], [c + "g", `Cat${c}, GG45 / ARJ45`], [c + "t", `Cat${c}, TERA`]];
+  return [["", `As the cable (${nm(A)})`], ["5e", "Cat5e"], ["6", "Cat6"], ["6A", "Cat6A"]].concat(hi("7"), hi("7A"), [["8", "Cat8 (8.1, RJ45)"]], hi("8.2"));
+}
 function dwNtHTML(it){
   const E = _dwE, d = E.d, ed = E.canEdit, p = it.p || {}, N = DW_NT[it.k], g = [];
   if(!dwNtOn(it)){
@@ -589,14 +624,19 @@ function dwNtHTML(it){
   const P = dwNtPorts(it), V = dwNtV(it), R = dwNtRoom(it), h = N ? dwNtH(it, d) : null, C = dwNtCat(it, d), W = dwNtChecks(it, d);
   if(N && N.v) g.push(_dwFld("Type", _dwSel("p.v", dwNtVk(it), Object.keys(N.v).map(k => [k, N.v[k].lb]), true), "w"));
   if(it.k === "net_dp"){ g.push(_dwFld("Faceplate", _dwSel("p.pl", dwNtPl(it), Object.keys(DW_NT_PL).map(k => [k, `${DW_NT_PL[k].lb} · up to ${DW_NT_PL[k].max}`]), true), "w")); g.push(_dwFld("Fixed", _dwSel("p.mt", DW_NT_MT[p.mt] ? p.mt : "fl", Object.keys(DW_NT_MT).map(k => [k, DW_NT_MT[k]]), true))); }
+  if(N && !(V && V.plug)){      // v353: a product that is not in the list
+    const cu = p.sz === "c", L0 = it.k === "net_dp" ? DW_NT_PL[dwNtPl(it)] : N.v[dwNtVk(it)], rd = !!(V && V.rd), z = V ? (V.H ? ["Height", V.H] : V.dep ? ["Depth", V.dep] : null) : null, mm = (lb, k, v) => _dwFld(lb, _dwInp("p." + k, p[k], "number", `placeholder="${dwRound(v, 1)}"`));
+    g.push(_dwFld("Size", _dwSel("p.sz", cu ? "c" : "", [["", (t => `As listed${/\d × \d/.test(t) ? "" : `, ${dwNtDims(Object.assign({}, it, {p:Object.assign({}, p, {sz:""})}))} mm`}`)(it.k === "net_dp" ? DW_NT_PL[dwNtPl(it)].lb : (DW_NT[it.k].v[dwNtVk(it)] || {}).lb || "")], ["c", "Custom size"]], true), "w"));
+    if(cu){ g.push(mm(rd ? "Diameter (mm)" : "Width (mm)", "mw", L0.W)); if(!rd) g.push(mm(it.k === "net_dp" ? "Height (mm)" : "Depth (mm)", "md", it.k === "net_dp" ? L0.H : L0.D)); if(z) g.push(mm(z[0] === "Depth" ? "Into the " + (it.k === "net_mt" || it.k === "net_dk" ? "table" : "floor") + " (mm)" : "Height (mm)", "mh", L0[V.H ? "H" : "dep"])); if(!N.np) g.push(_dwFld(V && V.mod ? "Modules it holds" : "Ports it holds", _dwInp("p.mx", p.mx, "number", `placeholder="${L0.mod || L0.max}"`))); }
+  }
   if(N && N.nps) g.push(_dwFld("Ports", _dwSel("p.np", P.length, (N.nps.indexOf(P.length) < 0 ? N.nps.concat(P.length).sort((a, b) => a - b) : N.nps).map(n => [n, `${n} × RJ45`]), true)));
   if(N && N.sk) g.push(_dwFld("Power sockets", _dwInp("p.sk", dwNtSk(it), "number", `min="0" max="8"`)));
   if(N && N.at !== "floor" && !(V && (V.plug || V.uf))) g.push(_dwFld("Height (m)", _dwInp("p.h", p.h, "number", `placeholder="${h == null ? "at the ceiling" : dwRound(h, 2)}"`)));
-  if(it.k !== "net_cp") g.push(_dwFld("Jacks", _dwSel("p.cat", p.cat || "", [["", `As the cable (Cat${C.cat}${C.s === "s" ? " shielded" : ""})`], ["5e", "Cat5e"], ["6", "Cat6"], ["6A", "Cat6A"], ["8", "Cat8"]], true)));
+  if(it.k !== "net_cp") g.push(_dwFld("Jacks", _dwSel("p.cat", p.cat || "", dwNtCatOpts(it, d), true), "w"));
   if(N && /^net_(dp|cl)$/.test(it.k) && !(V && V.plug)) g.push(_dwFld("Finish", _dwSel("p.fin", DW_NT_FIN[p.fin] ? p.fin : "wht", Object.keys(DW_NT_FIN).map(k => [k, DW_NT_FIN[k][0]]), true)));
   if(it.k === "net_fp") g.push(_dwFld("Lid", _dwSel("p.lid", p.lid || "cp", [["cp", "Carpet or tile insert"], ["st", "Stainless steel"], ["br", "Brass"]], true)));
   if(V && (V.comp || dwNtVk(it) === "tb")) g.push(_dwFld("In 3D", _dwSel("p.op", dwNtOpen(it) ? "1" : "0", [["0", "Lid closed"], ["1", "Lid open"]], true)));
-  const nm = N && N.nps ? "" : `<div class="dw-sh">Ports <em class="dw-nt-n${R.n > R.max ? " bad" : ""}">${R.max === Infinity ? P.length : `${R.n} of ${R.max} ${R.w}`}</em></div>${P.map((q, i) => { const J = DW_NT_JK[q.t], opt = (o, v) => Object.keys(o).map(k => `<option value="${k}" ${k === v ? "selected" : ""}>${_dwEsc(o[k].sh || o[k])}</option>`).join("");
+  const nm = N && N.nps ? "" : `<div class="dw-sh">Ports <em class="dw-nt-n${R.n > R.max ? " bad" : ""}">${R.max === Infinity ? P.length : `${R.n} of ${R.max} ${R.w}`}</em></div>${P.map((q, i) => { const J = DW_NT_JK[q.t], opt = (o, v) => Object.keys(o).map(k => `<option value="${k}" ${k === v ? "selected" : ""}>${_dwEsc(k === "rj" && o === DW_NT_JK ? dwNtRjSh(C) : o[k].sh || o[k])}</option>`).join("");
     return `<div class="dw-nt"><b>${i + 1}</b><select aria-label="Jack of port ${i + 1}" ${ed ? `onchange="dwNtPort(${i},'t',this.value)"` : "disabled"}>${opt(DW_NT_JK, q.t)}</select>
       <select aria-label="Port ${i + 1} serves" ${ed && q.t !== "bl" ? `onchange="dwNtPort(${i},'u',this.value)"` : "disabled"}><option value="">Serves…</option>${opt(DW_NT_US, q.u)}</select>
       ${ed && P.length > 1 ? `<button type="button" class="dw-x sm" aria-label="Remove port ${i + 1}" onclick="dwNtDel(${i})">✕</button>` : ""}
@@ -624,6 +664,10 @@ if(typeof dwGsOnSet === "function"){
     if(f === "p.v" && V && V.plug && Array.isArray(p.pt)) p.pt = [Object.assign({t:"rj", u:"ap"}, p.pt.find(q => q.t === "rj") || {})];
     if(f === "p.sk"){ const n = Math.round(Number(p.sk)); if(p.sk == null || !isFinite(n)) p.sk = 0; else p.sk = Math.max(0, Math.min(8, n)); }
     if(f === "p.fin" && val === "wht") delete p.fin;
+    if(f === "p.sz" && val !== "c") ["mw", "md", "mh", "mx", "szo"].forEach(k => { delete p[k]; });      // v353: back to the maker's list
+    if(f === "p.v" && p.sz === "c") ["mw", "md", "mh", "mx"].forEach(k => { delete p[k]; });
+    if(/^p\.m[wdh]$/.test(f) && p[f.slice(2)] != null){ const L = DW_NT_CZ[{mw:"W", md:"D", mh:"H"}[f.slice(2)]], n = Number(p[f.slice(2)]); if(!(n > 0)) delete p[f.slice(2)]; else p[f.slice(2)] = dwRound(Math.max(L[0], Math.min(L[1], n)), 1); }
+    if(f === "p.mx" && p.mx != null){ const n = Math.round(Number(p.mx)); if(n > 0) p.mx = Math.min(96, n); else delete p.mx; }
     if(f === "p.np"){ const n = Math.round(Number(p.np)); if(n > 0) p.np = Math.min(96, n); else delete p.np; }
     if((f === "p.np" || f === "p.v") && _dwE && _dwE.d) _dwNtTrim(_dwE.d, obj);
   };

@@ -85,7 +85,7 @@ function _filmSize(){ const V = _film; if(!V) return; const st = V.L.stage, cv =
 function _filmNeed(){ const V = _film; if(!V || V.on || V.need) return; V.need = true; requestAnimationFrame(() => { V.need = false; if(_film === V && !V.on) _filmDraw(V); }); }
 // One device in its status, on the layer of the devices
 function _filmDev(V, P, db, xf, it, s){
-  const R = dwSymR(db), c = _dwPvAt(it, db, R), col = s === "planned" ? "#A9B3BF" : DW_MARK[s].c, F = dwFoot(it, db), r = Math.max(8, R * V.S, F ? Math.max(F.hd, F.hw) * V.S : 0), x = xf.X(c[0]), y = xf.Y(c[1]);
+  const R = dwItR(it, db), c = _dwPvAt(it, db, R), col = s === "planned" ? "#A9B3BF" : DW_MARK[s].c, F = dwFoot(it, db), r = Math.max(8, R * V.S, F ? Math.max(F.hd, F.hw) * V.S : 0), x = xf.X(c[0]), y = xf.Y(c[1]);
   if(s !== "planned"){ P.style({fill:"#fff"}); P.circle(x, y, r * 1.3); P.style({stroke:col, fill:dwHexMix(col, 0.72), lw:0.8}); P.circle(x, y, r * 1.28); }
   try{ dwPaintPrims(P, dwItemPrims(it, db, {color:col, label:false}), xf); }catch(e){}
   return [x, y, r];
@@ -110,7 +110,7 @@ function _filmDraw(V){
   const P = new DwPvPaint(g, 1, V.ph); g.save(); g.translate(0, V.top); g.beginPath(); g.rect(0, 0, V.pw, V.ph); g.clip();
   for(let i = A.k - 1; i >= 0; i--){
     const e = V.M.ev[i], age = (V.u - e.u) * V.secs; if(age > 0.8) break; const it = V.M.items.find(x => x.id === e.iid); if(!it) continue;
-    const R = dwSymR(X.db), c = _dwPvAt(it, X.db, R), r = Math.max(8, R * V.S), t = age / 0.8; g.globalAlpha = 1 - t; g.strokeStyle = DW_MARK[e.st].c; g.lineWidth = 5 * (1 - t) + 1; g.beginPath(); g.arc(X.xf.X(c[0]), V.ph - X.xf.Y(c[1]), r * (1.4 + 3 * t), 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+    const R = dwItR(it, X.db), c = _dwPvAt(it, X.db, R), r = Math.max(8, R * V.S), t = age / 0.8; g.globalAlpha = 1 - t; g.strokeStyle = DW_MARK[e.st].c; g.lineWidth = 5 * (1 - t) + 1; g.beginPath(); g.arc(X.xf.X(c[0]), V.ph - X.xf.Y(c[1]), r * (1.4 + 3 * t), 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
   }
   g.restore();
   // the heading

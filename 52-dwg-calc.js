@@ -124,6 +124,7 @@ window.dwMatchRun = function(){
     const t = d.items.find(x => x.id === id), keep = {};
     Object.keys(t.p || {}).forEach(k => { if(_dwMatchKeeps(k, t.k)) keep[k] = t.p[k]; });
     t.p = Object.assign(_dwMatchCopy(src), keep);
+    ["zs", "zt"].forEach(k => { if(src[k] != null) t[k] = src[k]; });      // v353: its size on the plan
   });
   window._dwMatch = null;
   dwSheetClose();

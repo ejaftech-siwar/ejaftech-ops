@@ -19,6 +19,57 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v353 — 2026-12-28
+Built on v352. **The app works with the rules it has (v72).** No new rule, no new APK.
+Two new modules (87, 88) load with the drawing editor.
+
+### Why
+Reported by William with v352 on his phone: the network points have one size that cannot be changed, Cat7 and the like are missing, and access control and cameras should be checked.
+His own drawing was not at hand, so access control and cameras were checked on an invented building like it: A1 at 1:150, two floors, 7 kinds of access devices and 5 of cameras.
+
+### A size for each symbol (87)
+- **By hand:** the small handle beside a selected device makes its symbol smaller or larger; a tap on it asks for the millimetres on paper.
+- **In its panel, Size on the plan:** symbol and number each by itself, for this device, for all of its kind, for all network points or cameras, for its system or for all devices.
+- **⋯ › Symbol sizes:** a line for each kind on the drawing, the sizes of the whole drawing on top, and "The same sizes on the other floors" for a building.
+- **Real size:** a network point can be drawn as large as the product, to scale.
+- The drawing's own symbol size goes down to 1 mm and its lettering to 0.8 mm (it was 2 and 1).
+- Print, picture and DXF use the same sizes. On the screen a very small symbol keeps enough to be seen and touched. 3D shows products and does not change.
+
+### A size of your own for a network point (84)
+- Size › Custom size: width, depth, height and number of places in mm, for boxes, plates and units of every kind. It goes to the plan, 3D, the lists, the quantities and Excel.
+
+### Cat7, Cat7A and Cat8 (45, 84, 86, 41, 47)
+- **Cables:** Cat7A S/FTP, Cat8.1 and Cat8.2 S/FTP, Cat7 outdoor, Cat6 S/FTP, Cat6A U/FTP and S/FTP, Cat6 with steel wire armour, Cat5e outdoor. Cat7 is offered by every system that uses data
+  cable, and the list of cables is grouped by copper, fibre and the rest. A cable type of your own can have any category.
+- **Connectors:** Cat7, Cat7A and Cat8.2 have no RJ45 of their own. A cable has its connector (RJ45, GG45 / ARJ45 or TERA), and so have jacks, patch panels and patch cords.
+- **The app says what the link is:** Cat7 cable on shielded RJ45 jacks is Class EA, as Cat6A. Class F and FA need GG45, ARJ45 or TERA at both ends. The bill of quantities therefore orders "Keystone jack RJ45, Cat6A
+  shielded, for Cat7 cable" where it said "Keystone jack, Cat7 shielded". Keys and quantities are the same.
+- **Checked:** Cat8 over 24 m of cable, different connectors at the two ends, jacks of a lower category than their cable, a plug that does not fit its jack, a camera's RJ45 port on a GG45 or TERA link.
+
+### Access control and cameras: found and corrected
+1. A reader, exit button, break glass, intercom, controller, panel or camera placed beside a wall hung in the air in 3D, up to 0.6 m from the wall, and was seen from its edge. It now
+   hangs on the face of that wall, turned to the room; one drawn across a door stands beside the opening; a lock and a door contact go to the head of their door. A camera keeps its place and view and is joined
+   to the wall by its arm. Panels, sockets, keypads and other devices of a wall do the same. The drawing itself is not changed (88).
+2. The cable of an access door ended in the middle of the doorway in 3D. It ends at the head of the door.
+3. The cable of a reader ran over its face. It ends at its top edge, and comes down the wall and not beside it.
+4. The parts of a door set without a drawn door moved away from it in 3D as the scale of the sheet grew.
+5. In DXF a door set with a door drawn and one without shared one block, so one of them had a leaf too many or too few.
+6. A door set drawn larger spread along the wall. Its parts grow where they stand.
+7. A camera or a reader that no wall, room or pole holds says so in its panel.
+
+### What stayed the same
+- A drawing made before opens and prints as it did until a size is changed. In 3D its wall devices move onto their walls.
+- 194 3D models of furniture, columns, trays and ready-made plans were compared with v352, triangle by triangle: no difference. Of 215 device models the 107 that do not hang on a wall are the same.
+
+### Files
+New: 87-dwg-sizes.js, 88-dwg-onwall.js, tests/checks-v353.cjs. Changed: 01, 12, 27, 28, 29, 32, 41, 45, 47, 52, 64, 65, 67, 69, 80, 84, 86, app.css, sw.js,
+build-min.js, audit-package.js, tests/browser-test.mjs, tests/checks-v352.cjs, README, min/.
+
+### Known limits
+- William's own drawing was not checked: no export of it was at hand.
+- Diameters of the new cables are typical ones between makers' sheets. The maker's own sheet decides before an order.
+- Not tried: a real phone, paper, the DXF in AutoCAD itself.
+
 ## v352 — 2026-12-28
 Built on v351. **The app works with the rules it has (v72).** No new rule, no new APK.
 Three new modules (84, 85, 86) load with the drawing editor.

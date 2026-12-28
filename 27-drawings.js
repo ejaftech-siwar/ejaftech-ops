@@ -388,7 +388,7 @@ function dwHoldScale(ds, fn){
   try{ _dwHeld = {ds, v:dwWpm(ds[0])}; return fn(); }finally{ _dwHeld = was; }
 }
 function dwWpm(d){
-  if(_dwHeld && _dwHeld.ds.indexOf(d) >= 0) return _dwHeld.v;
+  if(_dwHeld && _dwHeld.ds.indexOf(d && d.szo || d) >= 0) return _dwHeld.v;
   const N = Number(d && d.scale) || 0, u = dwUpm(d);
   if(N > 0 && u > 0) return u * N / 1000;
   const e = dwRefExt(d), A = dwSheetArea((d && d.paper) || "A1");
@@ -411,6 +411,25 @@ function dwSymFor(d, k){ if(!(k > 0 && k < 0.6) || (d.items || []).length || (Nu
 function dwSymBack(d){ if(d && d.symS){ d.sym = d.symS[0]; d.txt = d.symS[1]; delete d.symS; } return d; }      // another plan came under the drawing: the sizes as they were
 function dwSymR(d){ return (Number(d && d.sym) || 6) / 2 * dwWpm(d); }
 function dwTxtH(d){ return (Number(d && d.txt) || 2.2) * dwWpm(d); }
+// v353: a device can have its own size on the plan, and its number too: it.zs and it.zt, else those of its kind on this drawing
+// (d.szk = {kind: {s, t}}). Both are shares of the drawing's symbol and lettering size; zs "r" is the product at its true size (87).
+// Without them nothing changes. {s, t, r} or null.
+const DW_SZ_LIM = {s:[0.1, 6], t:[0.3, 5]};
+function dwSzOf(it, d){
+  if(!it || !it.id) return null; const k = d && d.szk && d.szk[it.k], s = it.zs != null ? it.zs : k ? k.s : null, t = it.zt != null ? it.zt : k ? k.t : null;
+  if(s == null && t == null) return null;
+  const n = (v, L) => { v = Number(v); return v > 0 ? Math.max(L[0], Math.min(L[1], v)) : 1; }, r = s === "r" && typeof dwSzReal === "function" ? dwSzReal(it, d) : 0;
+  return {s:r || n(s, DW_SZ_LIM.s), t:n(t, DW_SZ_LIM.t), r:r > 0};
+}
+// The drawing as this device sees it: the same one, with its own symbol and lettering size. d.mr is the smallest radius the screen draws (28).
+function dwSzD(it, d){
+  const q = dwSzOf(it, d); if(!q || (q.s === 1 && q.t === 1 && !q.r)) return d;
+  let s = q.s, low = false; if(d.mr > 0 && s < 1){ const m = Math.min(1, d.mr / dwSymR(d)); if(m > s){ s = m; low = true; } }
+  const o = Object.create(d); o.szo = d.szo || d; o.sym = (Number(d.sym) || 6) * s; o.txt = (Number(d.txt) || 2.2) * q.t; o.szr = q.r && !low; return o;
+}
+function dwItR(it, d){ return dwSymR(dwSzD(it, d)); }
+// How far a number stands from its device: beside a small symbol, by the size of its letters, or it finds no free place round it
+function _dwLblR(d){ const R = dwSymR(d); return d && d.szo ? Math.max(R, dwTxtH(d) * 0.9) : R; }
 // Render origin: large CAD coordinates (site grids run to millions) lose
 // precision on screen, so everything is drawn relative to this point.
 function dwOrigin(d){ const o = d && d.org; return Array.isArray(o) && o.length === 2 ? o : [0, 0]; }
@@ -565,6 +584,11 @@ function dwDoorParts(it){
   return parts;
 }
 // For the BOQ: what one door set is made of.
+// v353: the same parts when the set is drawn larger (s > 1) on a drawn door: each grows where it stands, the set does not spread along the wall. In units of the larger symbol
+function dwDoorPartsAt(it, s){
+  const L = dwDoorParts(it); if(!(s > 1) || !(it.p && it.p.host)) return L;
+  return L.map(q => { const h = q.s / 2, g = v => v ? Math.sign(v) * (Math.abs(v) - h + h * s) / s : 0; return Object.assign({}, q, {x:Math.abs(q.x) > 1.2 ? Math.sign(q.x) * (0.78 - h + h * s + q.s * s + 0.42) / s : g(q.x), y:g(q.y)}); });
+}
 function dwDoorBom(it){
   const o = dwDoorOpts(it), b = {};
   const add = (k, n) => { b[k] = (b[k] || 0) + n; };
@@ -627,6 +651,7 @@ function dwItemPrims(it, d, opt){
   const o = opt || {}, out = [];
   const K = dwKind(it.k);
   if(!K) return out;
+  d = dwSzD(it, d);                                                // v353
   const R = dwSymR(d), sys = K.sys, col = o.color || DW_SYS[sys].c;
   let [x, y] = [Number(it.x) || 0, Number(it.y) || 0];
   const a = Number(it.a) || 0;
@@ -648,7 +673,7 @@ function dwItemPrims(it, d, opt){
       out.push({t:"p", pts, z:false, st:col, lw:0.18, dash:[1, 0.8]});
       out.push({t:"p", pts:[X(0, -0.95), Y(0, -0.95), X(-1.9, -0.95), Y(-1.9, -0.95)], z:false, st:col, lw:0.25});
     }
-    dwDoorParts(it).forEach(p => dwSymPrims(p.k, X(p.x, p.y), Y(p.x, p.y), R * p.s, a + (p.a || 0), col, out, {lw:0.2}));
+    dwDoorPartsAt(it, o.ds || (d.szo ? (Number(d.sym) || 6) / (Number(d.szo.sym) || 6) : 1)).forEach(p => dwSymPrims(p.k, X(p.x, p.y), Y(p.x, p.y), R * p.s, a + (p.a || 0), col, out, {lw:0.2}));
   } else if(K.rack){
     const p = it.p || {}, u = dwUpm(d) || (R / 0.3);
     const w = (Number(p.w) || 600) / 1000 * u, dp = (Number(p.d) || 1000) / 1000 * u;
@@ -667,7 +692,7 @@ function dwItemPrims(it, d, opt){
   }
   if(o.label !== false && it.tag){
     const L = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br;
-    out.push({t:"x", s:it.tag, x:x + L[0] * R, y:y + L[1] * R, h:dwTxtH(d), r:0, al:L[2], va:L[3], co:col, b:true, lb:{p:1, x, y, R}});
+    const Q = _dwLblR(d); out.push({t:"x", s:it.tag, x:x + L[0] * Q, y:y + L[1] * Q, h:dwTxtH(d), r:0, al:L[2], va:L[3], co:col, b:true, lb:{p:1, x, y, R:Q}});
   }
   return out;
 }

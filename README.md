@@ -97,6 +97,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v350.cjs` checks what an AutoCAD plan shows, the building out of one file, its devices and the texts, on invented drawings.
   `tests/checks-v351.cjs` has one check for each fault corrected in v351: floors over each other, what is no wall, stairs and lifts, access devices, printed sheets.
   `tests/checks-v352.cjs` checks the network points, the tray's fittings and the patch cords on invented drawings.
+  `tests/checks-v353.cjs` checks the sizes of symbols and products, the Cat7 to Cat8 family and the devices on their wall in 3D.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -133,6 +134,13 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   schedule and quantities all read it. A run with `rad` has them, a run without is as it was before v352 (`dwTsOn`). `dwTsCableLines` lays the cables in it.
 - `86-dwg-cords.js` (since v352) — patch cords. In the rack on the connection (`l.co` in `d.plinks`), at a point in `p.co`, the usual cord in `d.pcd`.
   `dwPcSpec` answers a cord with what was worked out for it, `dwPcList` what to order. `c.nq` is the number of cables in one drawn line.
+- `87-dwg-sizes.js` (since v353) — the size of a symbol and of its number. `it.zs` and `it.zt` for one device, `d.szk = {kind:{s, t}}` for a kind, both shares of
+  the drawing's `sym` and `txt`; `zs` "r" is the real size of the product. Whoever draws a device asks `dwSzD(it, d)` (27) for the drawing with that device's size,
+  or `dwItR(it, d)` for its radius, never `dwSymR(d)` alone. A size typed in for a network point is `p.sz` "c" with `p.mw`, `p.md`, `p.mh` in mm (84, `dwNtV`).
+- `88-dwg-onwall.js` (since v353) — devices of a wall in 3D: `dwOwFit` answers the place on the face of the wall beside which a device was drawn, `dwOwCam` the
+  same for a camera, `dwOwEnd` where its cable comes down. The drawing itself keeps the place it was given. It holds `_dwNetReady`, so it stays the last of the part.
+- Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
+  A cable keeps its connector in `c.jc`; a category in a key or in `p.cat` may carry it: "7", "7g", "7t".
 - `firestore-rules-v73.rules` — optional (since v347): v72 with one rule changed, so that the list of the clients' live
   pages is for admins only (each page still opens by its own link). Publish it once the phones run v347; v72 is the rollback.
 

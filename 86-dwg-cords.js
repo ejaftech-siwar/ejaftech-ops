@@ -31,7 +31,7 @@ const DW_PC_LEN = {cu:[0.25, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 7.5, 8, 10, 15,
 const DW_PC_AWG = {24:["24 AWG", 0.2], 26:["26 AWG", 0.5], 28:["28 AWG, slim", 0.95]};
 const DW_PC_JK = {lz:"LSZH", pvc:"PVC"};
 const DW_PC_FJ = {OM1:"or", OM2:"or", OM3:"aq", OM4:"aq", OM5:"li", OS2:"ye"};
-const DW_PC_K = {cu:"Copper, RJ45", fib:"Fibre", dac:"Direct attach (DAC)"};
+const DW_PC_K = {cu:"Copper", fib:"Fibre", dac:"Direct attach (DAC)"};
 // What a port serves, and the colour of its cord
 const DW_PC_USE = {pc:["Computer", "bl"], tel:["Phone", "gn"], prn:["Printer", "gr"], ap:["Wi-Fi access point", "vi"], cam:["Camera", "or"], acs:["Access control", "bk"], tv:["TV and meeting room", "wh"], iot:["Sensors and other systems", "ye"], up:["Between switches", "rd"], oth:["Not known", "gr"]};
 const DW_PC_ULEN = {wall:3, floor:3, ceil:1, desk:2, mu:5};
@@ -48,10 +48,10 @@ function _dwPcUseCol(d, u){ const o = d && d.pcd && d.pcd.use || {}, k = DW_PC_U
 function dwPcSpec(d, kind, o, D, c){
   o = o || {}; D = D || {}; c = c || {}; const k = DW_PC_K[kind] ? kind : "cu", S = {k, len:_dwPcN(o.len) || _dwPcN(D.len) || c.len || (k === "cu" ? 1 : 2)}; S.auto = !_dwPcN(o.len) && !_dwPcN(D.len);
   if(k === "cu"){
-    let cat = String(o.cat || D.cat || c.cat || "6"), sh = o.cat || D.cat ? (o.sh || (o.cat ? "u" : D.sh) || "u") : o.sh || D.sh || c.sh || "u"; if(cat === "7"){ cat = "6A"; sh = "s"; } if(cat === "8") sh = "s";      // an RJ45 cord on a Cat7 link is Cat6A
+    const Q = dwCbCatOf(o.cat || D.cat || c.cat || "6"); let cat = Q.cat, sh = o.cat || D.cat ? (o.sh || (o.cat ? "u" : D.sh) || "u") : o.sh || D.sh || c.sh || "u"; if(!Q.jc && !o.cat && !D.cat && _dwCbRjFor(cat)) cat = _dwCbRjFor(cat); if(/^[78]/.test(cat) || (!o.cat && !D.cat && _dwCbRjFor(dwCbCatOf(c.cat).cat))) sh = "s";      // an RJ45 cord on a Cat7 link is Cat6A
     S.cat = cat; S.sh = sh; S.awg = DW_PC_AWG[o.awg] ? Number(o.awg) : DW_PC_AWG[D.awg] ? Number(D.awg) : /^(5e|6)$/.test(cat) ? 24 : 26; S.jk = DW_PC_JK[o.jk] ? o.jk : DW_PC_JK[D.jk] ? D.jk : "lz";
-    S.col = DW_PC_COL[o.col] ? o.col : DW_PC_COL[D.col] ? D.col : _dwPcUseCol(d, c.use); S.con = "RJ45 to RJ45"; S.type = `Cat${cat} ${sh === "s" ? "S/FTP" : "U/UTP"}`;
-    S.key = `pc2|${cat}|${sh}|${S.awg}|${S.jk}|${S.len}|${S.col}`;
+    S.col = DW_PC_COL[o.col] ? o.col : DW_PC_COL[D.col] ? D.col : _dwPcUseCol(d, c.use); S.jc = Q.jc; S.con = Q.jc ? `${DW_CB_JC[Q.jc][1]} to RJ45` : "RJ45 to RJ45"; S.type = `Cat${cat} ${sh === "s" ? "S/FTP" : "U/UTP"}`;
+    S.key = `pc2|${cat + Q.jc}|${sh}|${S.awg}|${S.jk}|${S.len}|${S.col}`;
   } else if(k === "fib"){
     S.m = DW_PC_FJ[o.m] ? o.m : DW_PC_FJ[D.m] ? D.m : DW_PC_FJ[c.m] ? c.m : "OM4"; const sm = S.m === "OS2", pl = v => v === "APC" && sm ? "APC" : "UPC";
     S.cn = o.cn || c.cn || "LC"; S.cn2 = o.cn2 || c.cn2 || "LC"; S.pol = pl(o.pol || c.pol); S.pol2 = pl(o.pol2 || c.pol2); S.dx = o.dx || c.dx || "d"; S.jk = "lz"; S.col = DW_PC_COL[o.col] ? o.col : DW_PC_FJ[S.m];
@@ -61,7 +61,7 @@ function dwPcSpec(d, kind, o, D, c){
 }
 function dwPcKeyLb(k){
   const p = k.split("|"), col = c => (DW_PC_COL[c] || DW_PC_COL.gr)[0].toLowerCase(), m = v => `${dwRound(Number(v), 2)} m`;
-  if(p[0] === "pc2") return `Patch cord Cat${p[1]} ${p[2] === "s" ? "S/FTP" : "U/UTP"}, ${m(p[5])}, ${col(p[6])}, ${(DW_PC_AWG[p[3]] || DW_PC_AWG[26])[0]}, ${DW_PC_JK[p[4]] || "LSZH"}`;
+  if(p[0] === "pc2") return `Patch cord Cat${dwCbCatOf(p[1]).cat} ${p[2] === "s" ? "S/FTP" : "U/UTP"}${dwCbCatOf(p[1]).jc ? `, ${DW_CB_JC[dwCbCatOf(p[1]).jc][1]} to RJ45` : _dwCbRjFor(p[1]) ? ", RJ45" : ""}, ${m(p[5])}, ${col(p[6])}, ${(DW_PC_AWG[p[3]] || DW_PC_AWG[26])[0]}, ${DW_PC_JK[p[4]] || "LSZH"}`;
   if(p[0] === "fp2"){ const q = p[2].split("-"); return `Fibre patch cord ${p[1]}, ${q[0]} to ${q[1]}, ${p[3] === "s" ? "simplex" : "duplex"}, ${m(p[4])}, ${col(p[5])}`; }
   if(p[0] === "dac") return `SFP+ direct attach cable 10G, ${m(p[2])}`;
   return "";
@@ -101,24 +101,27 @@ function dwPcLink(d, M, l){
   const A = dwRkEp(M, l.a), B = dwRkEp(M, l.b), o = l.co || {}, kind = _dwPcKind(A, B, o), dv = _dwPcBehind(M, l.a) || _dwPcBehind(M, l.b), P = [A, B].find(X => X.E && (X.E.q.t === "patch" || X.E.q.t === "odf")), D = d.pcd || {}, sw = [A, B].every(X => X.E && (X.E.q.t === "switch" || X.E.q.t === "router"));
   const use = dv ? _dwPcUseOf(M, dv.it, dv.ep) : sw ? "up" : "oth", need = dwPcNeed(d, A, B), ctx = {use, len:need ? _dwPcUp(need, kind) : kind === "cu" ? 1 : 2}, warn = []; let C = null;
   if(P){ C = dv ? _dwrkCable(d, dv.it, P.E.rack) : null; if(!C || dwCbFam(C.t) !== kind) C = _dwPcRackCab(d, P.E.rack, kind) || C; }
-  if(kind === "cu" && dv && !(C && (DW_CABLES[C.t] || {}).cu && _dwrkCable(d, dv.it, P && P.E.rack)) && typeof dwNtIs === "function" && dwNtIs(dv.it) && dwNtOn(dv.it)){ const q = dwNtCat(dv.it, d); ctx.cat = q.cat; ctx.sh = q.s; }
-  else if(kind === "cu"){ const T = C && DW_CABLES[C.t] && DW_CABLES[C.t].cu ? DW_CABLES[C.t] : (d.cables || []).map(c => DW_CABLES[c.t]).find(t => t && t.cu) || null; if(T){ ctx.cat = T.cu; ctx.sh = T.sh ? "s" : "u"; } }
+  if(kind === "cu" && dv && !(C && (DW_CABLES[C.t] || {}).cu && _dwrkCable(d, dv.it, P && P.E.rack)) && typeof dwNtIs === "function" && dwNtIs(dv.it) && dwNtOn(dv.it)){ const q = dwNtCat(dv.it, d); ctx.cat = q.k; ctx.sh = q.s; }
+  else if(kind === "cu"){ const T = C && DW_CABLES[C.t] && DW_CABLES[C.t].cu ? DW_CABLES[C.t] : (d.cables || []).map(c => DW_CABLES[c.t]).find(t => t && t.cu) || null; if(T){ ctx.cat = T.cu + (C && DW_CABLES[C.t] === T ? dwCbJc(C) : ""); ctx.sh = T.sh ? "s" : "u"; } }
   else if(kind === "fib"){ const F = C && dwCbFam(C.t) === "fib" ? dwCbFib(C, d) : (d.cables || []).map(c => dwCbFam(c.t) === "fib" ? dwCbFib(c, d) : null).find(Boolean); if(F){ const odA = A.E && A.E.q.t === "odf", odB = B.E && B.E.q.t === "odf", pn = [F.con === "mpo" ? "LC" : F.cn, F.pol], eq = [F.cn2, F.pol2], e1 = odA ? pn : eq, e2 = odB ? pn : eq; ctx.m = F.m; [ctx.cn, ctx.pol] = e1; [ctx.cn2, ctx.pol2] = e2; } }
   const S = dwPcSpec(d, kind, o, kind === "cu" ? D.r : kind === "fib" ? D.f : null, ctx);
   if(need && S.len < need - 0.05) warn.push(`about ${dwRound(need, 1)} m is needed, the cord is ${S.len} m`);
   if(kind === "fib" && ctx.m && S.m !== ctx.m) warn.push(`${S.m} cord on an ${ctx.m} link`);
   if(kind === "fib" && ctx.pol && (S.pol !== (S.m === "OS2" ? ctx.pol : "UPC") || S.pol2 !== (S.m === "OS2" ? ctx.pol2 : "UPC"))) warn.push("APC and UPC must not be joined");
-  if(kind === "cu" && ctx.cat && _dwPcRank(S.cat) < _dwPcRank(ctx.cat === "7" ? "6A" : ctx.cat)) warn.push(`Cat${S.cat} cord on a Cat${ctx.cat} link`);
+  if(kind === "cu" && ctx.cat){
+    const Q = dwCbCatOf(ctx.cat); if(_dwPcRank(S.cat) < _dwPcRank(_dwCbRjFor(Q.cat) || Q.cat)) warn.push(`Cat${S.cat} cord on a Cat${Q.cat} link`);
+    if(Q.jc === "t" && S.jc !== "t") warn.push(`${S.jc ? "a GG45" : "an RJ45"} plug does not fit a TERA jack`); if(S.jc && !Q.jc) warn.push(`${DW_CB_JC[S.jc][1]} does not fit the RJ45 jacks of this link`); if(Q.jc === "g" && S.jc === "t") warn.push("TERA does not fit a GG45 jack");      // v353
+  }
   if(kind === "dac" && S.len > 7) warn.push("a passive direct attach cable is 7 m at most");
   return {l, A, B, S, use, need, warn, dv};
 }
-const _dwPcRank = c => ["5e", "6", "6A", "7", "8"].indexOf(String(c));
+const _dwPcRank = c => ["5e", "6", "6A", "7", "7A", "8", "8.2"].indexOf(String(c));
 function dwPcRowOf(d, M, l){ const q = dwPcLink(d, M, l); return {type:q.S.type, con:q.S.con, col:DW_PC_COL[q.S.col][0], len:q.S.len, warn:q.warn}; }
 
 // ── At the outlet ───────────────────────────────────────────────────────────
 function dwPcUser(it, d, x, C){
   const p = it.p || {}, D = d && d.pcd || {}, N = typeof DW_NT !== "undefined" && DW_NT[it.k], at = it.k === "net_mu" ? "mu" : N ? N.at : "floor", len = DW_PC_ULEN[at] || 3, use = x.q.u === "mr" ? "tv" : DW_PC_USE[x.q.u] ? x.q.u : "pc";
-  if(x.f !== "fib"){ C = C || dwNtCat(it, d); return dwPcSpec(d, "cu", p.co, D.u, {cat:C.cat, sh:C.s, use, len}); }
+  if(x.f !== "fib"){ C = C || dwNtCat(it, d); return dwPcSpec(d, "cu", p.co, D.u, {cat:C.k, sh:C.s, use, len}); }
   const c = (d && d.cables || []).find(q => (q.from === it.id || q.to === it.id) && dwCbFam(q.t) === "fib"), F = c ? dwCbFib(c, d) : null, cn = DW_NT_JK[x.q.t].cn;
   return dwPcSpec(d, "fib", p.co ? {len:p.co.len} : null, D.f, {m:F ? F.m : "OM4", cn, pol:F ? F.pol : "UPC", cn2:"LC", pol2:"UPC", dx:cn === "SC" ? "s" : "d", len});
 }
@@ -143,7 +146,7 @@ function dwPcPool(d, S){
 }
 // The specification of a cord nobody has plugged yet (only with d.pcd)
 function _dwPcFree(d, k){
-  const p = k.split("|"), D = d.pcd || {}; if(p[0] === "pc") return dwPcSpec(d, "cu", null, p[2] === "u" ? D.u : D.r, {cat:p[1], sh:(d.cables || []).some(c => { const T = DW_CABLES[c.t] || {}; return String(T.cu) === p[1] && T.sh; }) ? "s" : "u", use:p[2] === "u" ? "pc" : "oth", len:p[2] === "u" ? 3 : 1});
+  const p = k.split("|"), D = d.pcd || {}; if(p[0] === "pc") return dwPcSpec(d, "cu", null, p[2] === "u" ? D.u : D.r, {cat:p[1], sh:(d.cables || []).some(c => { const T = DW_CABLES[c.t] || {}; return String(T.cu) === dwCbCatOf(p[1]).cat && T.sh; }) ? "s" : "u", use:p[2] === "u" ? "pc" : "oth", len:p[2] === "u" ? 3 : 1});
   const q = p[2].split("-").map(x => x.split("/")); return dwPcSpec(d, "fib", null, D.f, {m:p[1], cn:q[0][0], pol:q[0][1], cn2:q[1][0], pol2:q[1][1], dx:p[3], len:2});
 }
 function dwPcCount(d, S){
@@ -198,10 +201,10 @@ function dwPcList(d){
 // The same words, cell by cell
 function _dwPcCells(k){
   const p = k.split("|"), c = v => (DW_PC_COL[v] || DW_PC_COL.gr)[0];
-  if(p[0] === "pc2") return ["Copper", `Cat${p[1]} ${p[2] === "s" ? "S/FTP" : "U/UTP"}, ${p[3]} AWG`, "RJ45 to RJ45", c(p[6])];
+  if(p[0] === "pc2"){ const q = dwCbCatOf(p[1]); return ["Copper", `Cat${q.cat} ${p[2] === "s" ? "S/FTP" : "U/UTP"}, ${p[3]} AWG`, q.jc ? `${DW_CB_JC[q.jc][1]} to RJ45` : "RJ45 to RJ45", c(p[6])]; }
   if(p[0] === "fp2") return ["Fibre", `${p[1]}, ${p[3] === "s" ? "simplex" : "duplex"}`, p[2].replace("-", " to "), c(p[5])];
   if(p[0] === "dac") return ["Direct attach", "10G", "SFP+ to SFP+", c("bk")];
-  return p[0] === "pc" ? ["Copper", `Cat${p[1]}`, p[2] === "u" ? "Outlet to device" : "Panel to switch", ""] : ["Fibre", `${p[1]}, ${p[3] === "s" ? "simplex" : "duplex"}`, (p[2] || "").replace("-", " to "), ""];
+  return p[0] === "pc" ? ["Copper", dwCbCatLb(p[1]), p[2] === "u" ? "Outlet to device" : "Panel to switch", ""] : ["Fibre", `${p[1]}, ${p[3] === "s" ? "simplex" : "duplex"}`, (p[2] || "").replace("-", " to "), ""];
 }
 function _dwPcCellL(k){ const p = k.split("|"); return p[0] === "pc2" ? Number(p[5]) : p[0] === "fp2" ? Number(p[4]) : p[0] === "dac" ? Number(p[2]) : p[0] === "fpc" ? 2 : ""; }
 function dwPcRows(d){
@@ -235,7 +238,7 @@ function _dwPcSw(S){ return `<i class="dw-pc-c" style="--c:${S.hex}"></i>`; }
 function _dwPcOpt(L, v){ return L.map(o => `<option value="${_dwEsc(o[0])}" ${String(o[0]) === String(v == null ? "" : v) ? "selected" : ""}>${_dwEsc(o[1])}</option>`).join(""); }
 function _dwPcCols(none){ return (none ? [["", none]] : []).concat(Object.keys(DW_PC_COL).map(k => [k, DW_PC_COL[k][0]])); }
 function _dwPcLens(k, none, v){ return [["", none]].concat((v && DW_PC_LEN[k].indexOf(Number(v)) < 0 ? DW_PC_LEN[k].concat(Number(v)).sort((a, b) => a - b) : DW_PC_LEN[k]).map(n => [n, n + " m"])); }
-function _dwPcCats(none){ return [["", none], ["5e", "Cat5e"], ["6", "Cat6"], ["6A", "Cat6A"], ["8", "Cat8"]]; }
+function _dwPcCats(none){ const hi = (c, r) => [[c, `Cat${c} S/FTP, RJ45 plugs (works as Cat${r})`], [c + "g", `Cat${c}, GG45 to RJ45`], [c + "t", `Cat${c}, TERA to RJ45`]]; return [["", none], ["5e", "Cat5e"], ["6", "Cat6"], ["6A", "Cat6A"]].concat(hi("7", "6A"), hi("7A", "6A"), [["8", "Cat8 (8.1, RJ45)"], ["8.2g", "Cat8.2, GG45 to RJ45"], ["8.2t", "Cat8.2, TERA to RJ45"]]); }
 // The fields of one cord; call(f) gives the handler's text for a field
 function _dwPcFields(kind, o, S, call, none){
   const sel = (lb, f, L, v) => { const h = call(f); return _dwFld(lb, `<select ${_dwE.canEdit ? `onchange="${h}"` : "disabled"}>${_dwPcOpt(L, v)}</select>`); }, au = none || {}, g = [];
@@ -350,5 +353,3 @@ function _dwPcMerge(L){
   const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); G.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); G.setIndex(ix); return G;
 }
 Object.assign(window, {dwPcLink, dwPcSpec, dwPcList, dwPcRows, dwPcCount, dwPcNeed, dwPcKeyLb, dwPcUser, dwPcStart});
-// The last function of this file: the Drawings part is loaded when it exists (01).
-function _dwNetReady(){ return true; }
