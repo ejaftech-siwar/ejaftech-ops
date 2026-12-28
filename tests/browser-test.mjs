@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v352). Run from the package folder:
+// Girêk — browser test (v339 to v353). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -35,6 +35,8 @@
 //      and lift, which stand in 3D; a floor that was moved away is brought back.
 //  15. (v352) network points of every kind are put on a floor, a tray with a bend and a tee is
 //      drawn, a line of cables lies in it, its ports are patched with cords; lists, sheet and 3D.
+//  16. (v353) a symbol is made smaller for one device and for its kind, a point takes a size of its own, Cat7 with
+//      TERA is chosen, and a reader and a camera placed beside a wall hang on it in 3D.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -398,6 +400,32 @@ ok(true, "light and dark with every accent colour painted");
   ok(nt1, `v352: network points of seven kinds go to the wall, floor, ceiling, desk and table with their ports, and into their list${nt1 ? "" : " \u2014 " + JSON.stringify(nt)}`);
   ok(nt2, `v352: a tray gets its bend, tee and hangers, a line of two cables joins it, in 3D and in the DXF${nt2 ? "" : " \u2014 " + JSON.stringify(nt)}`);
   ok(nt3, `v352: patching gives each port its cord with a length and a colour, and the list to order fits a phone${nt3 ? "" : " \u2014 " + JSON.stringify(nt)}`);
+  // v353: sizes, Cat7, and devices on their wall
+  const sz = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3.2, j:"c", ty:"int"});
+      state.drawings = [__mk({id:"t353", title:"Sample", upm:1, units:"m", bg:null, lvl:"GF", scale:150, walls:[w("w1", [0, 0], [12, 0]), w("w2", [12, 0], [12, 8]), w("w3", [12, 8], [0, 8]), w("w4", [0, 8], [0, 0])], opens:[], rooms:[], cables:[], notes:[], cols:[], dims:[], grids:[], trays:[], zones:[], fx:[{id:"f1", k:"desk", x:6, y:4, a:0}],
+        items:[{id:"rk", k:"dc_rack", x:1.2, y:1.4, a:90, tag:"RK-01", p:{u:42, w:800, d:1000, eq:[{id:"q1", t:"patch", u:41, h:1, n:"PP-01", ports:24}]}}]})];
+      await dwOpen("t353"); const E = _dwE; if(!E) return {err:"the drawing did not open"}; const d = E.d;
+      [["net_dk", 6, 4], ["net_dk", 9, 4], ["acs_reader", 4, 0.55], ["cam_bullet", 8, 0.6]].forEach(q => { dwPick(q[0]); dwPlaceAt([q[1], q[2]]); }); dwSetMode("select");
+      const by = k => d.items.find(i => i.k === k), dk = by("net_dk"), R = dwSymR(d);
+      E.sel = {t:"item", id:dk.id}; dwEdRenderSel(); dwEdPanel(); o.handle = dwEdHandles().some(h => h.k === "sz"); dwSzStepBy("s", -1); dwSzStepBy("s", -1); o.one = [dwItR(d.items[1], d) / R, dwItR(d.items[2], d) / R].map(v => v.toFixed(2)).join();
+      E.szSc = "kind"; dwSzDo("s", 0.5); E.szSc = "one"; o.kind = [dwItR(d.items[1], d) / R, dwItR(d.items[2], d) / R].map(v => v.toFixed(2)).join();
+      dwSzOpen(); await new Promise(r => setTimeout(r, 120)); const S = document.getElementById("dwSheet"); o.sheet = /Data point, desk/.test(S.innerText) && /50%/.test(S.innerText) && S.scrollWidth <= innerWidth + 1; dwSheetClose();
+      dwSetP("p.sz", "c", 0, 1); dwSetP("p.mw", "260", 1, 1); dwSetP("p.md", "140", 1, 1); o.dims = dwNtDims(dk);
+      E.cbSys = "net"; E.cableType = "c7"; dwSetMode("cable"); [[dk.x, dk.y], [1.2, 4], [1.2, 1.4]].forEach(q => { if(!E.tmp || E.tmp.kind !== "cable" || !E.tmp.to) dwAddTmpPoint("cable", q); }); if(E.tmp) dwFinishTmp(); dwSetMode("select"); const c = d.cables[0]; E.sel = {t:"cable", id:c.id}; dwEdPanel(); const p1 = document.getElementById("dwPanel").innerText; dwSetP("jc", "t", 0, 1); const p2 = document.getElementById("dwPanel").innerText;
+      o.link = /Class EA/.test(p1) && /Class F\b/.test(p2); o.jack = Object.keys(dwCbAccAll(d).tot).filter(k => /^ks/.test(k)).join();
+      await dw3dOpen(); await wait(() => _dw3 && _dw3.root, 9000); const T = THREE, st = _dw3, box = (x, z0, z1) => { const B = new T.Box3(), t = new T.Box3(); st.root.updateMatrixWorld(true); st.root.traverse(m => { if(!m.isMesh || !m.visible || !m.geometry) return; t.setFromObject(m); if(t.max.x - t.min.x < 0.6 && t.max.y - t.min.y < 0.9 && t.min.z > z0 && t.max.z < z1 && Math.abs((t.min.x + t.max.x) / 2 + st.cx - x) < 0.35) B.union(t); }); return B.isEmpty() ? null : [B.min.y + st.cy, B.max.y + st.cy]; };
+      const rd = box(4, 1, 1.4), cm = box(8, 2.6, 3.2); o.rd = rd && rd.map(v => v.toFixed(2)).join(); o.cm = cm && cm.map(v => v.toFixed(2)).join(); o.wall = !!rd && Math.abs(rd[0] - 0.1) < 0.02 && rd[1] < 0.2 && !!cm && Math.abs(cm[0] - 0.1) < 0.03; dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.fbSave = keep; try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const sz1 = !sz.err && sz.handle && sz.one === "0.80,1.00" && sz.kind === "0.50,0.50" && sz.sheet && sz.dims === "260 × 140", sz2 = !sz.err && sz.link && /^ks\|7t\|s\b/.test(sz.jack), sz3 = !sz.err && sz.wall;
+  ok(sz1, `v353: a symbol gets its own size, then its whole kind, the list of sizes fits a phone, and a point takes a size of its own${sz1 ? "" : " \u2014 " + JSON.stringify(sz)}`);
+  ok(sz2, `v353: Cat7 says Class EA with RJ45 and Class F with TERA, and the jacks follow${sz2 ? "" : " \u2014 " + JSON.stringify(sz)}`);
+  ok(sz3, `v353: a reader and a camera placed beside a wall hang on it in 3D${sz3 ? "" : " \u2014 " + JSON.stringify(sz)}`);
   // a report whose last rows fill the page: the strip does not go on alone
   const tail = await p8.evaluate(async () => {
     const o = {alone:0, n:0}; try{ for(const rows of [5, 24, 25, 26, 27, 28, 29, 30]){ const h = rptTail("<html><head><style>body{margin:0;font:12px Arial}td{padding:6px;border:1px solid #ccc}.rf{height:46px;background:#1B3A6B}</style></head><body><div class='rb'><table><tbody>" + "<tr><td>a</td><td>b</td></tr>".repeat(rows) + "</tbody></table></div><div class='rf'>strip</div></body></html>");
