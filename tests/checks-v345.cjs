@@ -72,7 +72,7 @@ await T("in DXF a line behind a wall ends at the wall", `
   W("changes to several floors can be undone together", (bl.match(/_dwBUndo\(r\.was,/g) || []).length >= 3 && /onUndo:async \(\) =>/.test(bl));
   W("another floor opens only after what is unsaved here was saved", /if\(E\.dirty\)\{ if\(!E\.canEdit \|\| !await dwSave\(true\)\) return;/.test(bl));
   W("drawings made before v345 are drawn on the screen as they were", /\(d\.tp \|\| d\.bld\)\)\{\s*let a = Infinity/.test(ar) && /o\.tb > 1\.5 && \(d\.tp \|\| d\.bld\)/.test(ar) && /if\(d\.tp\) \(d\.cols/.test(ar));
-  W("the four files load with Drawings, the last of them last, and are kept offline", /"68-dwg-templates\.js","69-dwg-building\.js","70-dwg-stack\.js","71-dwg-stack-out\.js"\]/.test(core) && /last:"_dwStackReady"/.test(core) && /function _dwStackReady\(/.test(out) && [68, 69, 70, 71].every(n => new RegExp("'\\./min/" + n + "-dwg-").test(sw)));
+  W("the four files load with Drawings, the last of them last, and are kept offline", /"68-dwg-templates\.js","69-dwg-building\.js","70-dwg-stack\.js","71-dwg-stack-out\.js"[,\]]/.test(core) && /last:"_dw(Stack|Net)Ready"/.test(core) && /function _dwStackReady\(/.test(out) && [68, 69, 70, 71].every(n => new RegExp("'\\./min/" + n + "-dwg-").test(sw)));
 
   head("v345 · SWIPE BETWEEN TABS, AND THE REVIEW");
   W("the screen moves with the finger, and lets go of a stroke the browser took for a scroll", /content\.addEventListener\("touchmove"/.test(core) && /content\.addEventListener\("touchcancel", e => end\(e, true\)/.test(core) && /#content\{touch-action:pan-y pinch-zoom\}/.test(css));

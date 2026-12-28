@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v350). Run from the package folder:
+// Girêk — browser test (v339 to v352). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -31,6 +31,10 @@
 //      and no report ends with a page that holds the closing strip alone.
 //  13. (v350) an AutoCAD file with two floors and their cameras becomes a building; its
 //      walls and devices are looked over and kept; no text lies on another.
+//  14. (v351) two floors whose outer walls differ are laid over each other by their stair
+//      and lift, which stand in 3D; a floor that was moved away is brought back.
+//  15. (v352) network points of every kind are put on a floor, a tray with a bend and a tee is
+//      drawn, a line of cables lies in it, its ports are patched with cords; lists, sheet and 3D.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -341,6 +345,59 @@ ok(true, "light and dark with every accent colour painted");
   ok(bl1, `v350: a file with two floors and their cameras becomes a building, each floor over the other${bl1 ? "" : " \u2014 " + JSON.stringify(bl)}`);
   ok(bl2, `v350: the cameras of the plan become devices with their numbers and directions, one Undo takes them back${bl2 ? "" : " \u2014 " + JSON.stringify(bl)}`);
   ok(!bl.err && bl.lies === 0, `v350: no text of the drawing lies on another at five zooms${!bl.err && bl.lies === 0 ? "" : " \u2014 " + JSON.stringify(bl)}`);
+  // v351: two floors whose outer walls differ: laid over each other by stair and lift, both in 3D; what each floor waits for; a floor moved back to its place
+  const fl = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = {dwFilePut, dwFileGet, fbSave:window.fbSave}, F = new Map();
+    const say = () => (document.getElementById("dwSheet") || {innerText:"nothing"}).innerText.slice(0, 300), press = (sel, re) => { const b = [...document.querySelectorAll(sel)].find(b => re.test(b.textContent)); if(!b) throw new Error("no button " + re + " in: " + say()); b.click(); };
+    try{
+      const ln = (l, a, b, c, d) => `0\nLINE\n8\n${l}\n10\n${a}\n20\n${b}\n11\n${c}\n21\n${d}\n`, box = (l, x, y, w, h) => ln(l, x, y, x + w, y) + ln(l, x + w, y, x + w, y + h) + ln(l, x + w, y + h, x, y + h) + ln(l, x, y + h, x, y), tx = (l, x, y, h, s) => `0\nTEXT\n8\n${l}\n10\n${x}\n20\n${y}\n40\n${h}\n1\n${s}\n`, W = "A-WALL";
+      const ring = (x, y, w, h, t, d) => ln(W, x, y, x, y + h) + ln(W, x, y + h, x + w, y + h) + ln(W, x + w, y + h, x + w, y) + (d ? ln(W, x, y, x + d, y) + ln(W, x + d + 1000, y, x + w, y) + ln(W, x + d, y, x + d, y + t) + ln(W, x + d + 1000, y, x + d + 1000, y + t) + ln(W, x + t, y + t, x + d, y + t) + ln(W, x + d + 1000, y + t, x + w - t, y + t) : ln(W, x, y, x + w, y) + ln(W, x + t, y + t, x + w - t, y + t)) + ln(W, x + t, y + t, x + t, y + h - t) + ln(W, x + t, y + h - t, x + w - t, y + h - t) + ln(W, x + w - t, y + h - t, x + w - t, y + t);
+      let E1 = ""; [["GROUND FLOOR PLAN", 0, 0], ["FIRST FLOOR PLAN", 1, 3400]].forEach(([t, i, more]) => { const X = 47300 * i, x = X + 9000 + 700 * i, y = 6500 + 300 * i; E1 += box("FRAME", X, 0, 42000, 29000) + box("FRAME", X + 500, 500, 41000, 28000) + tx("FRAME", X + 28000, 1500, 500, t);
+        E1 += ring(x - more, y, 22000 + more, 16000, 250, 4000 + more) + ring(x + 10000, y + 9000, 3000, 6750, 200, 900) + ring(x + 14000, y + 12000, 2200, 2400, 200, 600); for(let k = 0; k < 11; k++) E1 += ln("A-STAIR", x + 10200, y + 10600 + 280 * k, x + 11450, y + 10600 + 280 * k) + ln("A-STAIR", x + 11550, y + 10600 + 280 * k, x + 12800, y + 10600 + 280 * k);
+        E1 += box("A-LIFT", x + 14200, y + 12200, 1800, 2000) + ln("A-LIFT", x + 14200, y + 12200, x + 16000, y + 14200) + ln("A-LIFT", x + 14200, y + 14200, x + 16000, y + 12200) + tx("A-STAIR", x + 10500, y + 10250, 200, "UP"); });
+      const file = new File(["0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1027\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n" + E1 + "0\nENDSEC\n0\nEOF\n"], "two floors.dxf");
+      dwFilePut = async (d, m) => { const fid = "f351" + F.size; F.set(fid, d); return {fid, parts:1, enc:m.enc, bytes:d.length}; }; dwFileGet = async (id) => F.get(id && id.fid || id); window.fbSave = async () => true;
+      state.drawings = [__mk({id:"t351", title:"Sample", upm:0, bg:null, walls:[], opens:[], items:[], cables:[], rooms:[], zones:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[]})]; await dwOpen("t351"); if(!_dwE) return {err:"the drawing did not open"};
+      dwImportFile("t351", file); if(!await wait(() => document.getElementById("shList"), 20000)) return {err:"the floors did not show: " + say()}; document.getElementById("bgGo").click(); await wait(() => document.getElementById("shCv") || document.querySelector(".sh-done"), 20000); if(document.getElementById("shCv")) press("#dwSheet button", /Make the building/);
+      if(!await wait(() => document.querySelector(".sh-done"), 30000)) return Object.assign(o, {err:"the building was not made: " + say()}); const id = state.drawings.find(d => d.bld).bld.id, at = () => dwBldRaw(id).map(d => [d.bld.lb, dwRound(Number(d.bld.ox) || 0, 3), dwRound(Number(d.bld.oy) || 0, 3), d.bld.sit || ""].join(" ")).join(", "); o.at = at();
+      press("#dwSheet button", /^Start with/); await wait(() => _dwE && _dwE.bg, 20000); await dwBldOpen(id, "floors"); await new Promise(r => setTimeout(r, 200)); o.waits = [...document.querySelectorAll("[data-wait]")].map(e => e.innerText.replace(/\s+/g, " ")).join(" | ");
+      dwFlNext(id); if(!await wait(() => _dwE && _dwE.wl && _dwE.wl.M, 15000)) return Object.assign(o, {err:"no walls " + say()}); o.first = _dwE.d.bld.lb; o.vt = _dwE.wl.V.map(v => v.k + (v.on ? "" : " off") + (v.ask ? "?" : "")).join(); await dwWlKeep(); await wait(() => _dwE.mode === "select", 3000); o.fx = _dwE.d.fx.map(f => f.k).sort().join();
+      await dw3dOpen(); await wait(() => _dw3 && _dw3.root, 8000); o.d3 = 0; _dw3.root.traverse(m => { if(m.isMesh) o.d3++; }); dw3dClose(true); await dwSave(true); _dwE.dirty = false; dwEdDestroy(true);
+      await dwBldPatch(dwBldRaw(id).filter(d => d.bld.lb === "1F").map(d => ({id:d.id, mut:q => { q.bld.ox += 2.4; q.bld.oy -= 3.1; delete q.bld.sit; }}))); o.off = at(); await dwFlPlace(id); if(!await wait(() => document.getElementById("flCv"), 10000)) return Object.assign(o, {err:"no picture of the floors " + say()}); o.say = document.querySelector("#flPlace .dw-note").textContent; await dwFlSave(); await new Promise(r => setTimeout(r, 200)); o.back = at();
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 400); }
+    finally{ dwFilePut = keep.dwFilePut; dwFileGet = keep.dwFileGet; window.fbSave = keep.fbSave; try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const fl0 = "GF 0 0 ok, 1F -48 -0.3 ok", fl1 = !fl.err && fl.at.replace("GF 0 0 ,", "GF 0 0 ok,") === fl0 && fl.back === fl0 && fl.off !== fl.at && /moves 2\.4\S* m to the left and 3\.1\S* m up/.test(fl.say), fl2 = !fl.err && /GF and 1F wait for their walls, stairs and lifts/.test(fl.waits) && fl.first === "GF" && fl.vt === "stairU,lift" && fl.fx === "lift,stairU" && fl.d3 > 5;
+  ok(fl1, `v351: floors with different outer walls stand over each other by stair and lift, and one that was moved away is brought back${fl1 ? "" : " \u2014 " + JSON.stringify(fl)}`);
+  ok(fl2, `v351: the building says what its floors wait for, and the stair and lift of the plan come with the walls and stand in 3D${fl2 ? "" : " \u2014 " + JSON.stringify(fl)}`);
+  // v352: points, tray and patch cords, from the palette to the lists and the 3D view
+  const nt = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"ext"});
+      state.drawings = [__mk({id:"t352", title:"Sample", upm:1, units:"m", bg:null, lvl:"GF", scale:50, walls:[w("w1", [0, 0], [12, 0]), w("w2", [12, 0], [12, 8]), w("w3", [12, 8], [0, 8]), w("w4", [0, 8], [0, 0])], opens:[], rooms:[], cables:[], notes:[], cols:[], dims:[], grids:[], trays:[],
+        fx:[{id:"f1", k:"desk", x:8, y:5, a:0}, {id:"f2", k:"meet", x:4, y:5.6, a:0}], zones:[{id:"z1", t:"rf", pts:[6, 0.2, 11.8, 0.2, 11.8, 7.8, 6, 7.8], ts:600, fh:150, lb:""}],
+        items:[{id:"rk", k:"dc_rack", x:1.2, y:1.4, a:90, tag:"RK-01", p:{u:42, w:800, d:1000, eq:[{id:"q1", t:"patch", u:41, h:1, n:"PP-01", ports:24}, {id:"q2", t:"switch", u:40, h:1, n:"SW-01", ports:24, sfp:4, w:370}]}}]})];
+      await dwOpen("t352"); const E = _dwE; if(!E) return {err:"the drawing did not open"}; const d = E.d;
+      [["net_dp", 10, 0.3], ["net_fp", 9, 2.4], ["net_cl", 10.6, 6.4], ["net_dk", 8, 5], ["net_mt", 4, 5.6], ["net_mu", 11.7, 4], ["net_cp", 6.6, 6.8]].forEach(q => { E.palSys = "net"; dwPick(q[0]); dwPlaceAt([q[1], q[2]]); });
+      o.kinds = d.items.slice(1).map(i => i.k + ":" + dwNtPorts(i).length).join(); o.wall = Math.abs(d.items[1].y - 0.1) < 0.05 && !!d.items[1].p.wf;
+      dwSetMode("tray"); [[1.2, 1.4], [1.2, 3.6], [11, 3.6]].forEach(q => dwAddTmpPoint("tray", q)); dwFinishTmp(); dwSetMode("tray"); [[10, 3.6], [10, 0.6]].forEach(q => dwAddTmpPoint("tray", q)); dwFinishTmp(); const Q = dwTsQty(d).map(r => r.lb + " x" + r.q); o.bend = Q.some(x => /90° flat bend .* x1$/.test(x)); o.tee = Q.some(x => /tee .* x1$/.test(x)); o.sup = Q.some(x => /^Trapeze hanger/.test(x));
+      E.cbSys = "net"; E.cableType = "cat6"; dwSetMode("cable"); const dp = d.items[1]; [[dp.x, dp.y], [10, 3.6], [1.2, 3.6], [1.2, 1.4]].forEach(q => { if(!E.tmp || E.tmp.kind !== "cable" || !E.tmp.to) dwAddTmpPoint("cable", q); }); if(E.tmp) dwFinishTmp();
+      const c = d.cables[0] || {}; o.cable = [c.from === dp.id, c.to === "rk", c.nq, (c.tr || []).length].join();
+      dwRkAutoPatch(); dwSheetClose(); dwRkAutoCords(); dwSheetClose(); const P = dwPcList(d); o.cords = P.plug.length; o.order = P.tot.reduce((a, x) => a + x.q, 0); o.colour = P.plug.every(q => /^#/.test(_dwPcHex(q.S.col)) && q.S.len > 0);
+      dwPcOpen(); await new Promise(r => setTimeout(r, 150)); const S = document.getElementById("dwSheet"); o.sheet = /To order/i.test(S.innerText) && S.scrollWidth <= innerWidth + 1; dwSheetClose();
+      dwMepSheetOpen("ntp"); await new Promise(r => setTimeout(r, 150)); o.list = /FDP-GF-001/.test((document.getElementById("dwSheet") || {}).textContent || ""); dwSheetClose();
+      await dw3dOpen(); await wait(() => _dw3 && _dw3.root, 9000); const N = dwTsNet(d); o.laid = dwTsCableLines(d, N, _dwTsLaid(d, N)).length; o.d3 = 0; _dw3.root.traverse(m => { if(m.isMesh && m.visible) o.d3++; }); dw3dClose(true);
+      const dx = await dwBuildExport(d, null, {f:"dxf"}), tx = typeof dx.data === "string" ? dx.data : new TextDecoder().decode(dx.data); o.dxf = /FDP-GF-001/.test(tx) && /TRAY/.test(tx);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.fbSave = keep; try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const nt1 = !nt.err && nt.kinds === "net_dp:2,net_fp:4,net_cl:1,net_dk:2,net_mt:4,net_mu:12,net_cp:24" && nt.wall && nt.list, nt2 = !nt.err && nt.bend && nt.tee && nt.sup && nt.cable === "true,true,2,2" && nt.laid === 2 && nt.d3 > 10 && nt.dxf, nt3 = !nt.err && nt.cords === 24 && nt.order === 47 && nt.colour && nt.sheet;
+  ok(nt1, `v352: network points of seven kinds go to the wall, floor, ceiling, desk and table with their ports, and into their list${nt1 ? "" : " \u2014 " + JSON.stringify(nt)}`);
+  ok(nt2, `v352: a tray gets its bend, tee and hangers, a line of two cables joins it, in 3D and in the DXF${nt2 ? "" : " \u2014 " + JSON.stringify(nt)}`);
+  ok(nt3, `v352: patching gives each port its cord with a length and a colour, and the list to order fits a phone${nt3 ? "" : " \u2014 " + JSON.stringify(nt)}`);
   // a report whose last rows fill the page: the strip does not go on alone
   const tail = await p8.evaluate(async () => {
     const o = {alone:0, n:0}; try{ for(const rows of [5, 24, 25, 26, 27, 28, 29, 30]){ const h = rptTail("<html><head><style>body{margin:0;font:12px Arial}td{padding:6px;border:1px solid #ccc}.rf{height:46px;background:#1B3A6B}</style></head><body><div class='rb'><table><tbody>" + "<tr><td>a</td><td>b</td></tr>".repeat(rows) + "</tbody></table></div><div class='rf'>strip</div></body></html>");
