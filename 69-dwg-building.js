@@ -278,7 +278,7 @@ function _dwBFloorsHTML(F){
     const b = d.bld, sc = dwSystemsOf(d), nd = (d.items || []).filter(dwCountable).length, sys = DW_SYS_ORDER.filter(s => sc[s]), pr = dwProgress(d);
     const f = dwBldXf(d), E = box ? {x0:f.IX(box.x0), y0:f.IY(box.y0), x1:f.IX(box.x1), y1:f.IY(box.y1)} : null;
     let pic = ""; try{ pic = dwPlanThumb(d, {w:150, h:106, px:150, ext:dwUpm(d) ? E : null, names:false, m:0.6 * f.u, sym:4}); }catch(e){ console.warn("thumb", e); }
-    const facts = [`${dwLvTxt(z[k])} m`, `${dwBldHt(d)} m high`, (d.rooms || []).length ? `${d.rooms.length} room${d.rooms.length === 1 ? "" : "s"}` : "", d.bg && d.bg.fid && !(d.walls || []).length ? (d.bg.kind === "dxf" ? "AutoCAD plan" : "plan as background") : "", nd ? `${nd} device${nd === 1 ? "" : "s"}` : "no devices yet", pr.pct ? `${pr.pct}% on site` : ""].filter(Boolean).join(" \u00B7 ");
+    const facts = [`${dwLvTxt(z[k])} m`, `${dwBldHt(d)} m high`, (d.rooms || []).length ? `${d.rooms.length} room${d.rooms.length === 1 ? "" : "s"}` : "", d.bg && d.bg.fid && !(d.walls || []).length ? (d.bg.kind === "dxf" ? "AutoCAD plan" : "plan as background") : "", nd ? `${nd} device${nd === 1 ? "" : "s"}` : typeof dwFlWait === "function" && dwFlWait(d).includes("devices") ? "its devices are waiting" : "no devices yet", pr.pct ? `${pr.pct}% on site` : ""].filter(Boolean).join(" \u00B7 ");
     return `<div class="bl-fl" role="button" tabindex="0" onclick="dwBldGoFloor(${jsArg(d.id)})" onkeydown="if(event.key==='Enter'&&event.target===this)dwBldGoFloor(${jsArg(d.id)})">
       <span class="bl-lb">${escapeHtml(dwBldLb(d))}</span><span class="bl-pic">${d.bg && d.bg.fid && !(d.walls || []).length && !(d.items || []).length ? `<i class="bl-bg">${d.bg.kind === "dxf" ? "DWG" : "PLAN"}</i>` : pic}</span>
       <span class="bl-tx"><b>${escapeHtml(_dwBShort(d))}</b><small><span class="bl-no">${escapeHtml(d.sheetNo || "")}${d.sheetNo ? " \u00B7 " : ""}</span>${d.rev ? "Rev " + escapeHtml(d.rev) + " \u00B7 " : ""}${(DW_STATUS[d.status || "draft"] || DW_STATUS.draft).lb}</small><small>${escapeHtml(facts)}</small>
@@ -286,7 +286,7 @@ function _dwBFloorsHTML(F){
       <button type="button" class="dw-more" aria-label="More for ${escapeHtml(dwBldLb(d))}" onclick="event.stopPropagation();dwBldFloorMenu(${jsArg(d.id)})">\u22EF</button></div>`;
   };
   return `<div class="bl-list">${ed ? `<div class="dwx-btns"><button type="button" class="btn btn-primary btn-sm" onclick="dwBldAddOpen(${id})">+ Add a floor</button><button type="button" class="btn btn-secondary btn-sm" onclick="dwBldLineUp(${id})">Line up the floors</button></div>` : ""}
-    ${noScale.length ? `<div class="dw-note">${escapeHtml(noScale.map(dwBldLb).join(", "))} ${noScale.length === 1 ? "has" : "have"} no scale yet: calibrate ${noScale.length === 1 ? "it" : "them"} so sections, the 3D view and quantities are right.</div>` : ""}
+    ${ed && typeof dwFlBanner === "function" ? dwFlBanner(F[0].bld.id) : ""}${noScale.length ? `<div class="dw-note">${escapeHtml(noScale.map(dwBldLb).join(", "))} ${noScale.length === 1 ? "has" : "have"} no scale yet: calibrate ${noScale.length === 1 ? "it" : "them"} so sections, the 3D view and quantities are right.</div>` : ""}
     ${F.map((d, k) => row(d, k)).reverse().join("")}</div>`;
 }
 // Leaves the window for a floor. The window's own step in the phone's Back
@@ -314,12 +314,14 @@ window.dwBldFloorMenu = async function(did){
     {v:"set", label:"\u2699 Name, height, position\u2026", disabled:!ed, note:nt},
     {v:"copy", label:"\u{1F4CB} Copy to other floors\u2026", disabled:!ed || F.length < 2, note:nt},
     {v:"add", label:"+ New floor from this one\u2026", disabled:!ed, note:nt},
+    F.length > 1 && typeof dwFlPlace === "function" ? {v:"place", label:"\u2725 Place over the floor below\u2026", disabled:!ed || !dwUpm(d), note:nt || "Moves the whole floor, with its walls and devices"} : null,
     k < F.length - 1 ? {v:"up", label:"\u2191 Move up", disabled:!ed, note:nt} : null,
     k > 0 ? {v:"down", label:"\u2193 Move down", disabled:!ed, note:nt} : null,
     {v:"out", label:"Take out of the building", disabled:!ed, note:ed ? "It stays as a drawing of its own" : nt},
     {v:"del", label:"Delete this floor", danger:true, disabled:!ed, note:nt}].filter(Boolean), {title:dwBldLb(d)});
   if(v === "open") dwBldGoFloor(did);
   else if(v === "set") dwBldFloorSet(did);
+  else if(v === "place") dwFlPlace(d.bld.id, did);
   else if(v === "copy") dwBldCopyOpen(did);
   else if(v === "add") dwBldAddOpen(d.bld.id, did);
   else if(v === "up" || v === "down") dwBldMove(did, v === "up" ? 1 : -1);
@@ -373,6 +375,7 @@ window.dwBldFloorSave = async function(){
   const r = await dwBldPatch([{id:did, mut:q => {
     Object.assign(q.bld, {lb, h, st}); q.lvl = lb; q.title = t; q.sheetNo = no;
     if(rf) q.bld.rf = 1; else delete q.bld.rf;
+    if(q.bld.sit && (Math.abs(ox - (Number(q.bld.ox) || 0)) > 0.0005 || Math.abs(oy - (Number(q.bld.oy) || 0)) > 0.0005)) q.bld.sit = "hand";
     if(ox) q.bld.ox = ox; else delete q.bld.ox; if(oy) q.bld.oy = oy; else delete q.bld.oy;
     if(w){ const a = h0 - s0, n = dwRound(h - st, 3); (q.walls || []).forEach(x => { if(Math.abs((Number(x.h) || 3) - a) < 0.06) x.h = n; }); (q.rooms || []).forEach(x => { if(Math.abs((Number(x.h) || 0) - a) < 0.06) x.h = n; });
       if(typeof dwCamHRefit === "function") dwCamHRefit(q); }      // v347: cameras hung from their wall come along, as in a copy: a lower floor left them at the old height
@@ -382,6 +385,7 @@ window.dwBldFloorSave = async function(){
 };
 window.dwBldLineUp = async function(id){
   const F = dwBldFloors(id).filter(d => dwUpm(d)); if(F.length < 2) return toast("Nothing to line up yet");
+  if(typeof dwFlPlace === "function" && F.some(d => d.bg && d.bg.fid && d.bg.kind === "dxf")) return dwFlPlace(id);      // v351: AutoCAD plans are compared, and shown over each other
   const ref = F.find(d => (Number(d.bld.i) || 0) === 0) || F[0], L = [], say = [];
   F.forEach(d => { if(d === ref) return; const o = dwBldAutoOff(ref, d); if(Math.abs(o.ox - (Number(d.bld.ox) || 0)) < 0.002 && Math.abs(o.oy - (Number(d.bld.oy) || 0)) < 0.002) return; say.push(`${dwBldLb(d)}: by ${o.by}`); L.push({id:d.id, mut:q => { if(o.ox) q.bld.ox = o.ox; else delete q.bld.ox; if(o.oy) q.bld.oy = o.oy; else delete q.bld.oy; }}); });
   if(!L.length) return toast(`Every floor already sits over ${dwBldLb(ref)} \u2713`);

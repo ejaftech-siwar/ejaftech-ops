@@ -25,14 +25,49 @@ function _ivAnd(a, b, L){ const o = []; L.forEach(v => { const p = Math.max(a, v
 // ── Shared pieces of the floors ─────────────────────────────────────────────
 // The outline of a floor: the outer faces of its outside walls, as polygons in
 // the drawing's units.
+function _dwOutl(m, more){
+  const P = _dwaPlanar(more && more.length ? m.bnd.concat(more) : m.bnd, m.tol), min = m.tol * m.tol * 50, neg = P.faces.filter(f => f.area < -min), pos = P.faces.filter(f => f.area > min);
+  return neg.filter(h => !pos.some(f => f.comp !== h.comp && _dwaInPoly(h.poly[0], h.poly[1], f.poly))).map(h => { const p = []; for(let i = h.poly.length - 2; i >= 0; i -= 2) p.push(h.poly[i], h.poly[i + 1]); return p; });
+}
 function dwBldOutline(d){
   const m = dwArchModel(d); if(m._outl) return m._outl;
   let L = [];
-  try{
-    const P = _dwaPlanar(m.bnd, m.tol), min = m.tol * m.tol * 50, neg = P.faces.filter(f => f.area < -min), pos = P.faces.filter(f => f.area > min);
-    L = neg.filter(h => !pos.some(f => f.comp !== h.comp && _dwaInPoly(h.poly[0], h.poly[1], f.poly))).map(h => { const p = []; for(let i = h.poly.length - 2; i >= 0; i -= 2) p.push(h.poly[i], h.poly[i + 1]); return p; });
-  }catch(e){ console.warn("outline", e); }
+  try{ L = _dwOutl(m); if(m.free && m.free.length) L = _dwOutlShut(m, L); }catch(e){ console.warn("outline", e); }
   return (m._outl = L);
+}
+// v351: where the outside walls are broken (an entrance without its glass, a door that was not read) the outline ran in through the gap
+// and round every room: the floor had a slab under its walls only, and an area of nearly nothing. Such gaps are bridged for the outline
+// alone, the narrow ones first, and only as far as it takes for the rooms to lie inside. Walls that close need none of it.
+function _dwOutlShut(m, L0){
+  const u = m.u || 1, all = m.recs.reduce((s, r) => s + r.len, 0); if(!(all > 0)) return L0;
+  // walls with the open air on both sides of them
+  const bare = L => { let s = 0; m.recs.forEach(r => { [0.2, 0.5, 0.8].forEach(f => { const a = _dwaPt(r, r.len * f, r.L + 0.12 * u), b = _dwaPt(r, r.len * f, -r.R - 0.12 * u); if(!L.some(p => _dwaInPoly(a[0], a[1], p) || _dwaInPoly(b[0], b[1], p))) s += r.len / 3; }); }); return s; };
+  const b0 = bare(L0); if(b0 < 0.05 * all) return L0;
+  const E = m.free.map(e => ({e, x:(e.a[0] + e.b[0]) / 2, y:(e.a[1] + e.b[1]) / 2, d:e.d, r:e.r})), C = [], S = m.full;
+  // straight on to the next wall
+  E.forEach(q => {
+    const T = []; S.forEach(p => { const P = p.poly; for(let i = 0, j = P.length - 2; i < P.length; j = i, i += 2){ const ex = P[i] - P[j], ey = P[i + 1] - P[j + 1], k = q.d[0] * ey - q.d[1] * ex; if(Math.abs(k) < 1e-9 * Math.hypot(ex, ey)) continue; const fx = P[j] - q.x, fy = P[j + 1] - q.y, a = (fx * ey - fy * ex) / k, b = (fx * q.d[1] - fy * q.d[0]) / k; if(b >= -0.001 && b <= 1.001 && a > 0.004 * u && a < 12 * u) T.push(a); } });
+    T.sort((a, b) => a - b); const near = T[0], on = near < 0.45 * u ? T.find(v => v > near + 0.45 * u) : 0;                      // it ends at a corner: also past that corner
+    [near, on].forEach(t => { if(!t) return; const z = t + 0.04 * u; C.push({l:t, s:[[q.e.a[0], q.e.a[1], q.e.a[0] + q.d[0] * z, q.e.a[1] + q.d[1] * z], [q.e.b[0], q.e.b[1], q.e.b[0] + q.d[0] * z, q.e.b[1] + q.d[1] * z]]}); });
+  });
+  // two ends that would meet at a corner; two ends close to each other
+  for(let i = 0; i < E.length; i++) for(let j = i + 1; j < E.length; j++){
+    const p = E[i], q = E[j], k = p.d[0] * q.d[1] - p.d[1] * q.d[0], fx = q.x - p.x, fy = q.y - p.y, D = Math.hypot(fx, fy); if(D > 14 * u) continue;
+    if(Math.abs(k) > 0.4){ const a = (fx * q.d[1] - fy * q.d[0]) / k, b = (fx * p.d[1] - fy * p.d[0]) / k; if(a > -0.3 * u && b > -0.3 * u && a < 9 * u && b < 9 * u){ const X = p.x + p.d[0] * a, Y = p.y + p.d[1] * a; C.push({l:Math.max(a, b, D * 0.7), s:[[p.x, p.y, X, Y], [q.x, q.y, X, Y]]}); continue; } }
+    if(D < 1.5 * u) C.push({l:D, s:[[p.x, p.y, q.x, q.y]]});
+  }
+  if(!C.length) return L0;
+  C.sort((a, b) => a.l - b.l); let best = L0, bb = b0, n0 = 0;
+  for(const lim of [0.35, 1.3, 2.7, 5, 8, 12]){
+    const n = C.filter(c => c.l <= lim * u).length; if(n === n0) continue; n0 = n; const L = _dwOutl(m, [].concat(...C.slice(0, n).map(c => c.s))), b = bare(L); if(b < bb - (lim < 3 ? 0.005 : 0.04) * all){ best = L; bb = b; } if(bb < 0.005 * all) break;
+  }
+  return best === L0 ? L0 : best.map(p => _dwOutlClean(p, 0.02 * u)).filter(p => p.length > 5);
+}
+// without points on a straight line, and without spurs that run out and back
+function _dwOutlClean(p, e){
+  let P = []; for(let i = 0; i < p.length; i += 2) P.push([p[i], p[i + 1]]);
+  for(let again = true, k = 0; again && k < 400; k++){ again = false; for(let i = 0; i < P.length && P.length > 3; i++){ const a = P[(i + P.length - 1) % P.length], b = P[i], c = P[(i + 1) % P.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]), ab = Math.hypot(b[0] - a[0], b[1] - a[1]); if(ab < e * 0.2 || l < e * 0.2 || Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / l < e * 0.1){ P.splice(i, 1); again = true; break; } } }
+  return [].concat(...P);
 }
 // The rectangle of a stair, lift, shaft … as a polygon in drawing units.
 function dwFxPoly(f, u){
@@ -116,8 +151,10 @@ function dwBldCutDef(F, ax){
   for(let i = 1; i < n; i++) L.push({v:lo + (hi - lo) * i / n, st:0});
   (base.fx || []).forEach(f => { if(DW_VERT[f.k]) L.push({v:ax === "x" ? dwBldXf(base).Y(f.y) : dwBldXf(base).X(f.x), st:0}); });
   let best = null; const D = [base].concat(F.filter(d => d !== base && !d.bld.rf).slice(-1)).filter(d => dwUpm(d) && (d.walls || []).length);
+  // v351: a stair outside, or in a corner that only one floor has, is no place to cut the building
+  const O = D.map(d => [dwBldXf(d), dwBldOutline(d)]), len = v => { const A = _dwSkAxis(ax, v + 0.0007, false); return O.reduce((s, q) => s + q[1].reduce((t, p) => t + _dwSkCut(p, q[0], A).reduce((z, i) => z + i[1] - i[0], 0), 0), 0); }; let most = 0; L.forEach(q => { q.l = len(q.v); if(q.l > most) most = q.l; });
   L.forEach(q => {
-    const A = _dwSkAxis(ax, q.v + 0.0007, false); let sc = q.st * 40;
+    const A = _dwSkAxis(ax, q.v + 0.0007, false); let sc = q.st * 40 - (q.l < 0.4 * most ? 1000 : 0);
     D.forEach(d => { const X = dwBldXf(d); dwArchFaces(d).forEach(f => { if(_dwSkCut(f.poly, X, A).length) sc += 4; }); dwArchModel(d).pieces.forEach(p => _dwSkCut(p.poly, X, A).forEach(v => { if(v[1] - v[0] > 1.2) sc -= 25 * Math.min(4, v[1] - v[0]); })); (d.cols || []).forEach(c => { if(_dwSkCut(dwFxPoly({k:"", w:Number(c.w) || 0.4, dp:Number(c.dp) || Number(c.w) || 0.4, a:c.a, x:c.x, y:c.y}, X.u), X, A).length) sc -= 3; }); (d.fx || []).forEach(f => { if(DW_VERT[f.k] && _dwSkCut(dwFxPoly(f, X.u), X, A).length) sc += 5; }); });
     if(!best || sc > best.sc) best = {sc, v:q.v};
   });
@@ -427,33 +464,41 @@ function _dwBHead(F, title, sfx, o){
   const last = F.slice().sort((p, q) => String(q.updatedAt || "").localeCompare(String(p.updatedAt || "")))[0] || g;
   return {id:"", title:`${b.nm || "Building"} \u2014 ${title}`, sheetNo:[b.no, sfx].filter(Boolean).join("-"), rev:one, status:st, project:g.project || "", client:g.client || "", area:g.area || "", site:g.site || "", lvl:"", paper:(o && o.paper) || g.paper || "A1", scale:0, upm:1, north:g.north || 0, sym:6, txt:2.2, items:[], cables:[], zones:[], notes:[], walls:[], opens:[], rooms:[], cols:[], grids:[], dims:[], fx:[], trays:[], revs:[], updatedBy:last.updatedBy || "", updatedAt:last.updatedAt || "", createdBy:g.createdBy || ""};
 }
-// Every floor at one scale in cells of the same size, the lowest first; the
-// plans lie in their cells exactly as they lie over each other in the building.
-function dwBldGrid(F, A, f, one){                       // one: under each other, the top floor first (a phone held upright)
-  const L = F.filter(d => dwUpm(d) && dwBldExt(d)), box = dwBldBox(L); if(!box) return null; if(one) L.reverse();
-  const n = L.length, bw = box.x1 - box.x0, bh = box.y1 - box.y0, th = 13 * f, pad = 5 * f; let best = null;
+// Every floor at one scale in cells of the same size, the lowest first; the plans lie in their cells exactly as they lie over each
+// other in the building. v351: where that would leave the sheet empty (a small basement beside a large ground floor), each plan
+// stands in the middle of its own cell instead. What the plan under the walls holds counts too, so that nothing is cut or lies on a title.
+function _dwBPlanExt(d, bg){
+  const e = dwBldExt(d); if(!e || !bg || !d.bg || !d.bg.ext) return e; const X = dwBldXf(d), q = d.bg.ext, x = [X.X(q.minX), X.X(q.maxX)].sort((a, b) => a - b), y = [X.Y(q.minY), X.Y(q.maxY)].sort((a, b) => a - b), w = e.x1 - e.x0, h = e.y1 - e.y0;
+  if(!(d.walls || []).length) return {x0:x[0], y0:y[0], x1:x[1], y1:y[1]}; const m = 0.35 * Math.max(w, h);                  // no more of the surroundings than a third of the building
+  return {x0:Math.min(e.x0, Math.max(x[0], e.x0 - m)), y0:Math.min(e.y0, Math.max(y[0], e.y0 - m)), x1:Math.max(e.x1, Math.min(x[1], e.x1 + m)), y1:Math.max(e.y1, Math.min(y[1], e.y1 + m))};
+}
+function dwBldGrid(F, A, f, one, bgs){                       // one: under each other, the top floor first (a phone held upright)
+  const L = F.filter(d => dwUpm(d) && dwBldExt(d)); let box = dwBldBox(L); if(!box) return null; if(one) L.reverse();
+  const E = L.map(d => one ? dwBldExt(d) : _dwBPlanExt(d, bgs && bgs.get(d.id))); if(!one) box = {x0:Math.min(...E.map(e => e.x0)), y0:Math.min(...E.map(e => e.y0)), x1:Math.max(...E.map(e => e.x1)), y1:Math.max(...E.map(e => e.y1))};
+  const mw = Math.max(...E.map(e => e.x1 - e.x0)), mh = Math.max(...E.map(e => e.y1 - e.y0)), own = !one && ((box.x1 - box.x0) > 1.08 * mw || (box.y1 - box.y0) > 1.08 * mh || E.some(e => (e.x1 - e.x0) < 0.7 * mw));
+  const n = L.length, bw = own ? mw : box.x1 - box.x0, bh = own ? mh : box.y1 - box.y0, th = (one ? 13 : 16) * f, pad = 5 * f; let best = null;
   for(let c = 1; c <= (one ? 1 : n); c++){ const r = Math.ceil(n / c), k = Math.min((A.w / c - 2 * pad) / bw, (A.h / r - th - pad) / bh); if(k > 0 && (!best || k > best.k * 1.02)) best = {c, r, k}; }
   if(!best) return null;
   const N = one ? Math.ceil(1000 / best.k) : dwStdScaleUp(1000 / best.k);
-  return {L, box, c:best.c, r:best.r, N, k:1000 / N, cw:A.w / best.c, ch:A.h / best.r, th};
+  return {L, E, own, bh, box, c:best.c, r:best.r, N, k:1000 / N, cw:A.w / best.c, ch:A.h / best.r, th};
 }
 // o: {mode:"plan"|"ceil", names, dev, cab, furn, grid, cov, lbl, sys, bgs:Map}
 function dwBldAllPaint(P, F, A, o, f){
-  const R = dwBldGrid(F, A, f, o.one), hits = []; if(!R) return {N:0, hits};
-  const z = dwBldLevels(F), ce = o.mode === "ceil", bx = (R.box.x0 + R.box.x1) / 2, by = (R.box.y0 + R.box.y1) / 2;
+  const R = dwBldGrid(F, A, f, o.one, o.bgs), hits = []; if(!R) return {N:0, hits};
+  const z = dwBldLevels(F), ce = o.mode === "ceil";
   R.L.forEach((d, i) => {
-    const c = i % R.c, r = Math.floor(i / R.c), x = A.x + c * R.cw, y = A.y + A.h - (r + 1) * R.ch, cx = x + R.cw / 2, cy = y + R.th + (R.ch - R.th) / 2, X = dwBldXf(d), u = X.u;
-    const xf = {k:R.k / u, X:v => cx + (X.X(v) - bx) * R.k, Y:v => cy + (X.Y(v) - by) * R.k}, cell = {x:x + 1, y:y + R.th * 0.8, w:R.cw - 2, h:R.ch - R.th * 0.8 - 1};
+    const c = i % R.c, r = Math.floor(i / R.c), x = A.x + c * R.cw, y = A.y + A.h - (r + 1) * R.ch, cx = x + R.cw / 2, cy = y + R.th + (R.ch - R.th) / 2, X = dwBldXf(d), u = X.u, ee = R.E[i], eb = R.own ? ee : R.box, bx = (eb.x0 + eb.x1) / 2, by = (eb.y0 + eb.y1) / 2;
+    const xf = {k:R.k / u, X:v => cx + (X.X(v) - bx) * R.k, Y:v => cy + (X.Y(v) - by) * R.k, IX:v => X.IX(bx + (v - cx) / R.k), IY:v => X.IY(by + (v - cy) / R.k)}, cell = {x:x + 1, y:y + R.th * 0.8, w:R.cw - 2, h:R.ch - R.th * 0.8 - 1};
     const own = dwPlotN(d) || R.N, q = Math.max(0.42, Math.min(1, own / R.N)), dd = Object.assign({}, d, {scale:R.N, sym:Math.max(2.3, (Number(d.sym) || 6) * q), txt:Math.max(1.3, (Number(d.txt) || 2.2) * q)});
     const V = {sys:o.sys || {}, zones:false, notes:false, arch:{dims:false, grid:!!o.grid, otag:false, rooms:true, rtag:false, furn:!ce && o.furn !== false, san:!ce && o.furn !== false, rfill:!ce}};
     if(ce){ if(typeof dwArchSync === "function") dwArchSync(dd); P.clip(cell.x, cell.y, cell.w, cell.h); dwBldCeilPaint(P, dd, xf, f); if(o.dev !== false) (dd.items || []).forEach(it => { if(!_dwCeilDev(it, dd) || V.sys[dwSysOf(it)] === false) return; dwPaintPrims(P, dwItemPrims(it, dd, {label:!!o.lbl}), xf); }); P.unclip(); }
     else dwPaintPlan(P, dd, (o.bgs && o.bgs.get(d.id)) || null, xf, cell, {bg:!!(o.bgs && o.bgs.get(d.id)), cov:!!o.cov, cab:o.cab !== false && o.dev !== false, lbl:!!o.lbl, view:o.dev === false ? Object.assign({}, V, {sys:Object.fromEntries(DW_SYS_ORDER.map(s => [s, false]))}) : V});
     if(o.names !== false && !ce) dwRoomNames(P, dd, xf, {txt:2.6 * f, min:1.05 * f});
     const k = F.indexOf(d), t = `${_dwBShort(d).toUpperCase()}${ce ? " \u2014 CEILINGS" : ""}`, s = `${dwBldLb(d)} \u00B7 level ${dwLvTxt(z[k])} \u00B7 ${dwBldHt(d).toFixed(2)} m high${o.one ? "" : ` \u00B7 1:${R.N}`}`, tw = Math.min(R.cw - 6 * f, Math.max(dwTextEm(t, true) * 3.6 * f, dwTextEm(s, false) * 2.1 * f));
-    const ty = Math.max(y, cy - (R.box.y1 - R.box.y0) * R.k / 2 - 14 * f);
-    P.text(dwFitText(t, R.cw - 6 * f, 3.6 * f, true), cx, ty + 6.4 * f, {size:3.6 * f, bold:true, al:"c", color:DW_NAVY});
-    P.style({stroke:DW_NAVY, lw:0.45}); P.path([[cx - tw / 2, ty + 5.2 * f, cx + tw / 2, ty + 5.2 * f]], false);
-    P.text(dwFitText(s, R.cw - 6 * f, 2.1 * f, false), cx, ty + 2.2 * f, {size:2.1 * f, al:"c", color:DW_MUTE});
+    const ty = Math.max(y, cy + (ee.y0 - by) * R.k - (o.one ? 14 : 15) * f), tx = Math.max(x + tw / 2 + 2 * f, Math.min(x + R.cw - tw / 2 - 2 * f, cx + ((ee.x0 + ee.x1) / 2 - bx) * R.k));      // v351: each plan stands over its own title
+    P.text(dwFitText(t, R.cw - 6 * f, 3.6 * f, true), tx, ty + 6.4 * f, {size:3.6 * f, bold:true, al:"c", color:DW_NAVY});
+    P.style({stroke:DW_NAVY, lw:0.45}); P.path([[tx - tw / 2, ty + 5.2 * f, tx + tw / 2, ty + 5.2 * f]], false);
+    P.text(dwFitText(s, R.cw - 6 * f, 2.1 * f, false), tx, ty + 2.2 * f, {size:2.1 * f, al:"c", color:DW_MUTE});
     hits.push({id:d.id, x0:x, y0:y, x1:x + R.cw, y1:y + R.ch});
   });
   return {N:R.N, hits, R};
@@ -497,7 +542,7 @@ function dwBldFacts(F){
   return F.map((d, k) => { const u = dwUpm(d) || 1, area = dwUpm(d) ? dwBldOutline(d).reduce((s, p) => s + Math.abs(_dwPolyA(p)), 0) / (u * u) : 0, nd = (d.items || []).filter(dwCountable).length; return {d, lb:dwBldLb(d), nm:_dwBShort(d), z:z[k], h:dwBldHt(d), area, rooms:(d.rooms || []).length, dev:nd, no:d.sheetNo || "", rev:d.rev || "0", st:(DW_STATUS[d.status || "draft"] || DW_STATUS.draft).lb, pct:dwProgress(d).pct}; });
 }
 function _dwBStripTable(P, F, S, G){
-  const f = G.f, x = S.x0 + 2.5 * f, w = G.strip - 5 * f, T = dwBldFacts(F).reverse(); let y = S.legendTop - 1.5 * f;
+  const f = G.tf || G.f, x = S.x0 + 2.5 * f, w = G.strip - 5 * f, T = dwBldFacts(F).reverse(); let y = S.legendTop - 1.5 * f;
   P.text("FLOORS", x, y - 3.2 * f, {size:1.8 * f, bold:true, color:DW_NAVY}); y -= 5.2 * f;
   const co = [["", 0.17, "l"], ["LEVEL", 0.24, "r"], ["HEIGHT", 0.2, "r"], ["AREA m\u00B2", 0.24, "r"], ["DEV.", 0.15, "r"]], rh = Math.min(4.6 * f, Math.max(2.8 * f, (y - S.legendBottom) * 0.45 / (T.length + 1))), row = (v, b) => { let xx = x; v.forEach((t, i) => { const cw = co[i][1] * w; P.text(dwFitText(String(t), cw - 1, 2 * f, b), co[i][2] === "r" ? xx + cw - 0.5 : xx, y - rh * 0.72, {size:b ? 1.5 * f : 2 * f, bold:b || i === 0, al:co[i][2], color:b ? DW_MUTE : DW_INK}); xx += cw; }); y -= rh; P.style({stroke:"#D5DCE4", lw:0.1}); P.path([[x, y, x + w, y]], false); };
   row(co.map(c => c[0]), true); T.forEach(t => row([t.lb, dwLvTxt(t.z), t.h.toFixed(2), t.area ? dwFmtM(t.area) : "\u2014", t.dev || ""]));
@@ -505,11 +550,16 @@ function _dwBStripTable(P, F, S, G){
   return y;
 }
 // ── Pictures at a standard scale ────────────────────────────────────────────
-function _dwBFit(D, A, f, exact){
-  const bot = D.bot != null ? D.bot : -0.15, w = Math.max(1, D.s1 - D.s0), h = Math.max(1, D.top - bot + 1.4), k0 = Math.min((A.w - 54 * f) / w, (A.h - 13 * f) / h), N = exact ? 0 : dwStdScaleUp(1000 / k0), k = exact ? k0 : 1000 / N;
-  const sm = (D.s0 + D.s1) / 2, zm = (D.top + bot - 0.7 + 0.6) / 2;
-  return {xf:{k, X:s => A.x + A.w / 2 - 7 * f + (s - sm) * k, Y:z => A.y + A.h / 2 + 3.5 * f + (z - zm) * k}, N, mg:23 * f / k};
+// v351: what stands round the picture is measured: the heights at its left, the levels with the floors' names at its right, the earth and the
+// letters of the grid under it. The level of a basement ran over the title below and over the frame. N0: a scale that is given.
+function _dwBFit(D, A, f, exact, N0){
+  const sec = D.bot != null, bot = sec ? D.bot : -0.15, w = Math.max(1, D.s1 - D.s0), h = Math.max(1, D.top - bot + 0.55), gr = D.F.some(d => (d.grids || []).length), nm = D.F.map(_dwBShort).concat(sec ? ["Top of the roof slab"] : ["Highest point"]);
+  const l = 24 * f, r = 14.3 * f + Math.max(13 * f, 2.6 * f + 1.05 * 1.9 * f * Math.max(...nm.map(t => dwTextEm(t, false)))) + 1.5 * f, t = 4.5 * f, b = (gr ? 9.5 : 3) * f, W = Math.max(10, A.w - l - r), H = Math.max(8, A.h - t - b);
+  const k0 = Math.min(W / w, H / h), N = N0 || (exact ? 0 : dwStdScaleUp(1000 / k0)), k = N ? 1000 / N : k0, sm = (D.s0 + D.s1) / 2, zm = (D.top + bot - 0.55) / 2;
+  return {xf:{k, X:s => A.x + l + W / 2 + (s - sm) * k, Y:z => A.y + b + H / 2 + (z - zm) * k}, N, mg:23 * f / k};
 }
+// Pictures side by side or under each other, whichever draws them larger: {c, r, N}
+function _dwBCells(L, A, f, cap, C){ let best = null; C.forEach(([c, r]) => { const N = Math.max(...L.map(d => _dwBFit(d, {x:0, y:0, w:A.w / c, h:A.h / r - cap}, f).N)); if(!best || N < best.N) best = {c, r, N}; }); return best; }
 function _dwBCap(P, x, y, t, s, f){ P.text(t, x, y, {size:4 * f, bold:true, color:DW_NAVY}); if(s) P.text(s, x + dwTextEm(t, true) * 4 * f + 4 * f, y, {size:2.3 * f, color:DW_MUTE}); }
 const _dwSecNm = i => String.fromCharCode(65 + i);
 // The two sections drawn when none was chosen: along the building and across it.
@@ -590,29 +640,31 @@ function dwBldPages(F, X, B){
   }
   return out;
 }
+function _dwBLeg(F, pg, o){
+  if(o.dev === false) return []; const lo = Object.assign({}, o, {cov:o.cov && pg.k === "all", cab:o.cab !== false && pg.k === "all" && o.dev !== false, view:Object.assign({}, o.view, {tray:o.cab !== false && pg.k === "all"})});
+  return dwBldLegend(pg.k === "ceil" ? pg.fl.map(d => Object.assign({}, d, {items:(d.items || []).filter(it => _dwCeilDev(it, d)), zones:[], trays:[]})) : pg.fl.map(d => Object.assign({}, d, {zones:[]})), lo);
+}
 function dwBldCompose(P, F, pg, o, B){
   const S = DW_BSH[pg.k], h = _dwBHead(F, S[0], S[1], o), G = dwSheetGeom(h, h.paper), f = G.f, A = G.area; P.page(G.W, G.H);
-  let st = "\u2014", res = null, secs = null;
+  let st = "\u2014", res = null, secs = null; const big = G.strip >= 180 ? 1.25 : 1.1;                // v351: on a large sheet the letters of its pictures are larger
   if(pg.k === "all" || pg.k === "ceil"){ res = dwBldAllPaint(P, pg.fl.length === F.length ? F : F.filter(d => pg.fl.indexOf(d) >= 0), {x:A.x + 2, y:A.y + 2, w:A.w - 4, h:A.h - 4}, Object.assign({}, o, {mode:pg.k === "ceil" ? "ceil" : "plan"}), f); st = `1:${res.N} @ ${h.paper}`; }
   else if(pg.k === "sec"){
-    secs = pg.L; const H = A.h / 2, N = Math.max(...secs.map(s => { const D = s.D = dwBldSection(F, Object.assign({}, s, {dev:o.dev, sys:(o.view || {}).sys, near:o.near})); return _dwBFit(D, {x:0, y:0, w:A.w, h:H - 12 * f}, f).N; })); st = `1:${N} @ ${h.paper}`;
-    secs.forEach((s, i) => { const R = {x:A.x, y:A.y + H * (1 - i), w:A.w, h:H - 12 * f}, q = _dwBFit(s.D, R, f), k = 1000 / N, xf = {k, X:v => A.x + A.w / 2 - 7 * f + (v - (s.D.s0 + s.D.s1) / 2) * k, Y:v => R.y + R.h / 2 + 3.5 * f + (v - (s.D.top + s.D.bot - 0.1) / 2) * k}; dwBldSecPaint(P, s.D, xf, {f, mg:23 * f / k, dev:o.dev, tags:o.lbl}); _dwBCap(P, A.x + 4, A.y + H * (2 - i) - 8 * f, `SECTION ${_dwSecNm(i)} \u2013 ${_dwSecNm(i)}`, `1:${N}`, f); });
+    secs = pg.L; secs.forEach(s => { s.D = dwBldSection(F, Object.assign({}, s, {dev:o.dev, sys:(o.view || {}).sys, near:o.near})); }); const g = f * big, Q = _dwBCells(secs.map(s => s.D), A, g, 12 * g, [[1, 2], [2, 1]]), w = A.w / Q.c, H = A.h / Q.r; st = `1:${Q.N} @ ${h.paper}`;
+    secs.forEach((s, i) => { const x = A.x + (i % Q.c) * w, y = A.y + A.h - (Math.floor(i / Q.c) + 1) * H, q = _dwBFit(s.D, {x, y, w, h:H - 12 * g}, g, false, Q.N); dwBldSecPaint(P, s.D, q.xf, {f:g, mg:q.mg, dev:o.dev, tags:o.lbl}); _dwBCap(P, x + 4, y + H - 8 * g, `SECTION ${_dwSecNm(i)} \u2013 ${_dwSecNm(i)}`, `1:${Q.N}`, g); });
   }
   else if(pg.k === "elev"){
-    const sd = ["front", "right", "back", "left"], D = sd.map(s => dwBldFace(F, s)), w = A.w / 2, H = A.h / 2, N = Math.max(...D.map(d => _dwBFit(d, {x:0, y:0, w, h:H - 12 * f}, f * 0.8).N)), k = 1000 / N; st = `1:${N} @ ${h.paper}`;
-    D.forEach((d, i) => { const x = A.x + (i % 2) * w, y = A.y + (i < 2 ? H : 0), xf = {k, X:v => x + w / 2 - 6 * f + (v - (d.s0 + d.s1) / 2) * k, Y:v => y + (H - 12 * f) / 2 + 3 * f + (v - (d.top - 0.4) / 2) * k}; dwBldFacePaint(P, d, xf, {f:f * 0.8, mg:19 * f / k, dev:o.dev, sys:(o.view || {}).sys, tags:o.lbl}); _dwBCap(P, x + 4, y + H - 8 * f, d.lb.toUpperCase(), `1:${N}`, f * 0.85); });
+    const sd = ["front", "right", "back", "left"], D = sd.map(s => dwBldFace(F, s)), g = f * big * 0.9, Q = _dwBCells(D, A, g, 11 * g, [[2, 2], [1, 4], [4, 1]]), w = A.w / Q.c, H = A.h / Q.r; st = `1:${Q.N} @ ${h.paper}`;
+    D.forEach((d, i) => { const x = A.x + (i % Q.c) * w, y = A.y + A.h - (Math.floor(i / Q.c) + 1) * H, q = _dwBFit(d, {x, y, w, h:H - 11 * g}, g, false, Q.N); dwBldFacePaint(P, d, q.xf, {f:g, mg:q.mg, dev:o.dev, sys:(o.view || {}).sys, tags:o.lbl}); _dwBCap(P, x + 4, y + H - 7.5 * g, d.lb.toUpperCase(), `1:${Q.N}`, g); });
   }
   else if(pg.k === "riser"){ P.text("RISER OF ALL SYSTEMS", A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY}); dwBldRiserPaint(P, F, {x:A.x + 3, y:A.y + 2, w:A.w - 6, h:A.h - 12 * f}, {sys:(o.view || {}).sys}, f); st = "NOT TO SCALE"; }
-  else if(pg.k === "boq"){ P.text("QUANTITIES BY FLOOR", A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY}); dwPaintTable(P, pg.cols, pg.rows, A, f); }
+  else if(pg.k === "boq"){ P.text("QUANTITIES BY FLOOR", A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY}); dwPaintTable(P, pg.cols, pg.rows, A, f * Math.max(1, Math.min(1.7, (A.h - 22) / (5.2 * f * (pg.rows.length + 2))))); }
   else if(pg.k === "v3d"){ P.text("3D VIEWS", A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY}); dw3xPaint(P, pg.ims, A, f); st = "NOT TO SCALE"; }
-  const T = dwFrame(P, h, G, {sheet:o.sheet, scaleText:st, title:h.title, revs:false, notes:false});
+  const Ll = pg.k === "all" || pg.k === "ceil" ? _dwBLeg(F, pg, o) : [], T = dwFrame(P, h, G, {sheet:o.sheet, scaleText:st, title:h.title, revs:false, notes:false, rows:pg.k === "boq" ? 0 : F.length + 3 + Ll.length, room:pg.k === "sec" ? 0.95 : 0});
   if(pg.k === "all" || pg.k === "ceil"){
     dwNorthArrow(P, A.x + A.w - 12 * f, A.y + A.h - 14 * f, 7 * f, h.north);
-    const y = _dwBStripTable(P, F, T, G), lo = Object.assign({}, o, {cov:o.cov && pg.k === "all", cab:o.cab !== false && pg.k === "all" && o.dev !== false, view:Object.assign({}, o.view, {tray:o.cab !== false && pg.k === "all"})});
-    const Fl = pg.k === "ceil" ? pg.fl.map(d => Object.assign({}, d, {items:(d.items || []).filter(it => _dwCeilDev(it, d)), zones:[], trays:[]})) : pg.fl.map(d => Object.assign({}, d, {zones:[]}));
-    dwPaintLegend(P, h, o.dev === false ? [] : dwBldLegend(Fl, lo), Object.assign({}, T, {legendTop:y - 2 * f}), G);
+    const y = _dwBStripTable(P, F, T, G); dwPaintLegend(P, h, Ll, Object.assign({}, T, {legendTop:y - 2 * (G.tf || f)}), G);
   } else if(pg.k === "sec"){
-    const y = _dwBStripTable(P, F, T, G), x = T.x0 + 2.5 * f, w = G.strip - 5 * f, hh = Math.min(w * 0.9, y - T.legendBottom - 8 * f); if(hh > 20 * f){ P.text("KEY PLAN", x, y - 5 * f, {size:1.8 * f, bold:true, color:DW_NAVY}); _dwBKeyPlan(P, F, secs, {x, y:y - 6 * f - hh, w, h:hh}, f); }
+    const y = _dwBStripTable(P, F, T, G), x = T.x0 + 2.5 * f, w = G.strip - 5 * f, hh = Math.min(w * 0.9, y - T.legendBottom - 8 * f); if(hh > 20 * f){ P.text("KEY PLAN", x, y - 5 * f, {size:1.8 * (G.tf || f), bold:true, color:DW_NAVY}); _dwBKeyPlan(P, F, secs, {x, y:y - 6 * f - hh, w, h:hh}, f); }
   } else if(pg.k !== "boq") _dwBStripTable(P, F, T, G);
   return {G, hits:res ? res.hits : []};
 }

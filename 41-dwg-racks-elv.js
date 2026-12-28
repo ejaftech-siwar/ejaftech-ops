@@ -64,6 +64,9 @@ const DW_RK_DEPDEF = {patch:120, odf:250, switch:300, router:300, server:700, nv
 const DW_RK_AF = {fb:"Front → rear", bf:"Rear → front", ss:"Side → side", pa:"Passive (no fan)"};
 function dwRkRear(q){ return !!q && q.sd === "r"; }
 function dwRkDepOf(q){ const n = _dwrkNum(q && q.dep); return n != null && n > 0 ? n : (DW_RK_DEPDEF[q && q.t] || 400); }
+// v352: the end points of a device: one, or one for each wired port of a network outlet (84)
+function dwRkEpsOf(it){ return typeof dwNtEps === "function" ? dwNtEps(it) : ["D:" + it.id]; }
+function _dwrkLoose(M){ return [].concat(...M.items.filter(dwRkNeedsPort).map(it => dwRkEpsOf(it).filter(ep => !(M.at[ep] || []).length).map(ep => ({it, ep, fib:typeof dwNtEpFib === "function" && dwNtEpFib(it, ep), tag:dwRkEp(M, ep).label})))).sort((a, b) => _dwrkCmp(a.tag, b.tag)); }
 function dwRkNeedsPort(it){ const K = it && dwKind(it.k); return !!K && (!!K.cam || DW_RK_PORTED.has(it.k)); }
 function dwRkPortsOf(q){
   if(!q || !(q.t in DW_RK_PDEF)) return 0;
@@ -225,8 +228,9 @@ function dwRkFace(P, q, x0, y0, x1, y1, used, uh){
       const r = rows === 2 && numOf === "zig" ? i % 2 : Math.floor(i / cols), c = rows === 2 && numOf === "zig" ? Math.floor(i / 2) : i % cols;
       const cx = ax + (c + Math.floor(c / 6) * gw) * cw + cw / 2, cy = y1 - rh * r - rh / 2;
       const on = used && used.has(String(i + 1));
-      if(shape === "lc"){ P.style({stroke:ink, fill:on ? "#263238" : "#FFFFFF", lw:0.07}); P.circle(cx, cy, pw / 2); }
-      else rect(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2, on ? "#263238" : "#FFFFFF");
+      const oc = on ? used.col && used.col.get(String(i + 1)) || "#263238" : "#FFFFFF";      // v352: the colour of the cord in it
+      if(shape === "lc"){ P.style({stroke:ink, fill:oc, lw:0.07}); P.circle(cx, cy, pw / 2); }
+      else rect(cx - pw / 2, cy - ph / 2, cx + pw / 2, cy + ph / 2, oc);
       if(ph >= 2.4 && (i === 0 || i === n - 1 || (i + 1) % 6 === 0)) P.text(String(i + 1), cx, cy - ph / 2 - 0.15, {size:Math.min(1, ph * 0.32), al:"c", va:"t", color:DW_MUTE});
     }
   };
@@ -244,7 +248,7 @@ function dwRkFace(P, q, x0, y0, x1, y1, used, uh){
       for(let i = 0; i < s; i++){
         const c = Math.floor(i / 2), r = i % 2, on = used && used.has("S" + (i + 1));
         const cx = ax + c * cw + cw / 2, cy = y1 - rh * r - rh / 2, w2 = Math.min(cw * 0.42, rh * 0.5), h2 = Math.min(rh * 0.3, w2 * 0.6);
-        rect(cx - w2, cy - h2, cx + w2, cy + h2, on ? "#263238" : "#ECEFF1");
+        rect(cx - w2, cy - h2, cx + w2, cy + h2, on ? used.col && used.col.get("S" + (i + 1)) || "#263238" : "#ECEFF1");
       }
     }
     P.style({stroke:null, fill:"#66BB6A"}); P.circle(x0 + 0.25, y1 - Math.min(0.5, H * 0.2), Math.min(0.18, H * 0.08));
@@ -499,7 +503,7 @@ function dwRkPatchRows(d){
     rows.push({sec:"Horizontal links — device to rack (cable ID = panel port)"});
     rows.push({hd:["CABLE ID", "DEVICE", "TYPE", "ROOM", "TO PANEL PORT", "PATCH CORD TO", "CABLE", "LENGTH (M)", "CHECK"]});
     cab.sort((a, b) => _dwrkCmp(a[1].label, b[1].label)).forEach(([D, X]) => {
-      const T = D.it ? dwRkTrace(M, D.it.id) : {}, C = D.it && X.E ? _dwrkCable(d, D.it, X.E.rack) : null, L = C && typeof dwCableLen === "function" ? dwCableLen(C, d) : null;
+      const T = D.it ? dwRkTrace(M, D.ep.slice(2)) : {}, C = D.it && X.E ? _dwrkCable(d, D.it, X.E.rack) : null, L = C && typeof dwCableLen === "function" ? dwCableLen(C, d) : null;
       const chk = [].concat(bad[D.ep] || [], bad[X.ep] || []);
       rows.push([X.ok ? X.label : "", D.label, D.it ? (dwKind(D.it.k) || {}).lb || "" : "", D.it ? _dwrkRoom(d, D.it) : "", X.label,
         T.sw && T.sw !== X ? T.sw.label : X.E && (X.E.q.t === "switch" || X.E.q.t === "router") ? "(straight to the switch)" : "",
@@ -508,14 +512,15 @@ function dwRkPatchRows(d){
   }
   if(cords.length){
     rows.push({sec:"Patch cords and trunks — port to port"});
-    rows.push({hd:["FROM", "TO", "", "", "", "", "", "", "CHECK"]});
-    cords.sort((a, b) => _dwrkCmp(a[0].label, b[0].label)).forEach(([A, B]) => rows.push([A.label, B.label, "", "", "", "", "", "", [].concat(bad[A.ep] || [], bad[B.ep] || []).join("; ") || "OK"]));
+    const pc = typeof dwPcRowOf === "function" && cords.some(q => dwPcOwn(d, q[2])) ? l => dwPcRowOf(d, M, l) : null;      // v352: what the cord is
+    rows.push({hd:pc ? ["FROM", "TO", "CORD", "", "CONNECTORS", "COLOUR", "", "LENGTH (M)", "CHECK"] : ["FROM", "TO", "", "", "", "", "", "", "CHECK"]});
+    cords.sort((a, b) => _dwrkCmp(a[0].label, b[0].label)).forEach(([A, B, l]) => { const q = pc && pc(l), w = [].concat(bad[A.ep] || [], bad[B.ep] || [], q ? q.warn : []).join("; ") || "OK"; rows.push(q ? [A.label, B.label, q.type, "", q.con, q.col, "", q.len, w] : [A.label, B.label, "", "", "", "", "", "", w]); });
   }
-  const loose = M.items.filter(it => dwRkNeedsPort(it) && !(M.at["D:" + it.id] || []).length).sort((a, b) => _dwrkCmp(a.tag, b.tag));
+  const loose = _dwrkLoose(M);
   if(loose.length && (M.links.length || M.eqList.some(E => E.q.t === "patch"))){
     rows.push({sec:`Not patched yet (${loose.length})`});
     rows.push({hd:["DEVICE", "TYPE", "ROOM", "SWITCH FIELD", "PORT FIELD", "", "", "", ""]});
-    loose.forEach(it => rows.push([it.tag || "", (dwKind(it.k) || {}).lb || "", _dwrkRoom(d, it), (it.p || {}).sw || "", (it.p || {}).port || "", "", "", "", ""]));
+    loose.forEach(({it, tag}) => rows.push([tag === "—" ? "" : tag, (dwKind(it.k) || {}).lb || "", _dwrkRoom(d, it), (it.p || {}).sw || "", (it.p || {}).port || "", "", "", "", ""]));
   }
   const pe = M.eqList.filter(E => dwRkPatchable(E.q));
   if(pe.length && M.links.length){
@@ -849,9 +854,9 @@ function dwRkSheets(d, sheet){
   const bad = dwRkChecks(M), pr = [];
   M.links.forEach(l => {
     const A = dwRkEp(M, l.a), B = dwRkEp(M, l.b), D = A.t === "D" ? A : B.t === "D" ? B : null, X = D === A ? B : D === B ? A : null;
-    if(D){ const T = D.it ? dwRkTrace(M, D.it.id) : {}, C = D.it && X.E ? _dwrkCable(d, D.it, X.E.rack) : null, L = C && typeof dwCableLen === "function" ? dwCableLen(C, d) : null;
+    if(D){ const T = D.it ? dwRkTrace(M, D.ep.slice(2)) : {}, C = D.it && X.E ? _dwrkCable(d, D.it, X.E.rack) : null, L = C && typeof dwCableLen === "function" ? dwCableLen(C, d) : null;
       pr.push([X.ok ? X.label : "", D.label, D.it ? (dwKind(D.it.k) || {}).lb : "", D.it ? _dwrkRoom(d, D.it) : "", X.label, T.sw ? T.sw.E.name : "", T.sw ? T.sw.port : "", C ? (DW_CABLES[C.t] || DW_CABLES.cat6).lb : "", L && L.ok ? dwCeilM(L.total) : "", [].concat(bad[D.ep] || [], bad[X.ep] || []).join("; ")]); }
-    else pr.push(["", "", "Patch cord / trunk", "", A.label + " ↔ " + B.label, "", "", "", "", [].concat(bad[A.ep] || [], bad[B.ep] || []).join("; ")]);
+    else { const q = typeof dwPcRowOf === "function" && dwPcOwn(d, l) ? dwPcRowOf(d, M, l) : null; pr.push(["", "", "Patch cord / trunk", "", A.label + " ↔ " + B.label, "", "", q ? [q.type, q.con, q.col].filter(Boolean).join(", ") : "", q ? q.len : "", [].concat(bad[A.ep] || [], bad[B.ep] || []).join("; ")]); }
   });
   sheet("Patching", "Patching: horizontal links (cable ID = panel port) and patch cords", ["Cable ID", "Device", "Type", "Room", "Panel port", "Switch", "Switch port", "Cable", "Length (m)", "Check"], pr.sort((a, b) => _dwrkCmp(a[0] || a[4], b[0] || b[4])));
   const pm = [];
@@ -1104,7 +1109,8 @@ function dwRkLink(d, a, b){
   if(a === b || L.some(l => (l.a === a && l.b === b) || (l.a === b && l.b === a))) return false;
   const ok = (ep, other) => other.indexOf("D:") === 0 ? dwRkFreeForDev(M, ep) : dwRkFreeForPort(M, ep);
   if(!ok(a, b) || !ok(b, a)) return false;
-  L.push({id:dwId("l"), a, b});
+  const l = {id:dwId("l"), a, b}; if(typeof dwPcStart === "function" && a.indexOf("E:") === 0 && b.indexOf("E:") === 0){ l.co = {}; dwPcStart(d); }      // v352: a new cord has its own length, colour and connectors (86)
+  L.push(l);
   return true;
 }
 function dwRkUnlinkEp(d, ep){ const L = _dwrkLinks(d), n = L.length; d.plinks = L.filter(l => l.a !== ep && l.b !== ep); if(n > d.plinks.length) _dwrkSwaSync(d); return n - d.plinks.length; }
@@ -1161,7 +1167,7 @@ window.dwRkPortsOpen = function(rackId, i){
   const rows = dwRkPortIds(X.q).map(port => {
     const ep = dwRkEpKey(X, port), L = M.at[ep] || [], to = L.map(l => dwRkEp(M, _dwrkOther(l, ep)).label).join(", "), b = bad[ep];
     return `<div class="dw-eq dw-port${b ? " bad" : ""}"><b>${_dwEsc(dwRkLabel(X, port))}</b>
-      <span>${to ? _dwEsc(to) : `<span class="dw-note">free</span>`}${b ? ` <span style="color:var(--danger)">⚠ ${_dwEsc(b.join("; "))}</span>` : ""}</span>
+      <span>${to ? _dwEsc(to) : `<span class="dw-note">free</span>`}${typeof dwPcPortHTML === "function" ? dwPcPortHTML(E.d, M, ep) : ""}${b ? ` <span style="color:var(--danger)">⚠ ${_dwEsc(b.join("; "))}</span>` : ""}</span>
       ${ed ? (dwRkFreeForPort(M, ep) ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkPatchPort(${jsArg(ep)})">Connect</button>` : "") + (L.length ? `<button type="button" class="dw-x sm" aria-label="Disconnect" onclick="dwRkUnpatch(${jsArg(ep)})">✕</button>` : "") : ""}</div>`;
   }).join("");
   dwSheet(`${dwSheetHead("Ports — " + X.name, `${(DW_EQ[X.q.t] || DW_EQ.other).lb} · ${dwRkPortIds(X.q).length} ports · ${dwRkUsedPorts(M, X).size} in use`)}
@@ -1179,9 +1185,9 @@ window.dwRkUnpatch = function(ep){
 window.dwRkPatchPort = async function(ep){
   const E = _dwE; if(!E || !E.canEdit) return;
   const M = dwRkModel(E.d), X = dwRkEp(M, ep); if(!X.E) return;
-  const devs = dwRkFreeForDev(M, ep) ? M.items.filter(it => dwRkNeedsPort(it) && !(M.at["D:" + it.id] || []).length).sort((a, b) => _dwrkCmp(a.tag, b.tag)) : [];
+  const devs = dwRkFreeForDev(M, ep) ? _dwrkLoose(M) : [];
   const others = M.eqList.filter(Q => Q !== X.E && dwRkPatchable(Q.q) && dwRkPortIds(Q.q).some(pt => dwRkFreeForPort(M, dwRkEpKey(Q, pt))));
-  const list = devs.map(it => ({v:"D:" + it.id, label:`${it.tag || "—"} · ${(dwKind(it.k) || {}).lb || ""}`}))
+  const list = devs.map(({it, ep:de, tag}) => ({v:de, label:`${tag} · ${(dwKind(it.k) || {}).lb || ""}`}))
     .concat(others.map(Q => ({v:"Q:" + Q.key, label:`⇄ A port of ${Q.name} (${(DW_EQ[Q.q.t] || DW_EQ.other).lb})`})));
   if(!list.length) return toast("Nothing free to connect");
   const v = await uiChoose("Connect " + X.label, list, {title:"Connect to"});
@@ -1204,10 +1210,10 @@ window.dwRkPatchPort = async function(ep){
 // Device panel: patch from the device side.
 window.dwRkPatchDev = async function(id){
   const E = _dwE; if(!E || !E.canEdit) return;
-  const M = dwRkModel(E.d), it = M.byId[id]; if(!it) return;
+  const M = dwRkModel(E.d), it = M.byId[String(id).split(":")[0]]; if(!it) return;      // v352: "item:2" is an outlet's second port
   const units = M.eqList.filter(Q => dwRkPatchable(Q.q) && dwRkPortIds(Q.q).some(pt => dwRkFreeForDev(M, dwRkEpKey(Q, pt))));
   if(!units.length) return toast("No free port: add a patch panel or a switch to a rack first");
-  const k = units.length === 1 ? units[0].key : await uiChoose("Patch " + (it.tag || "the device"), units.map(Q => ({v:Q.key, label:`${Q.name} · ${(DW_EQ[Q.q.t] || DW_EQ.other).lb}`})), {title:"Which panel or switch?"});
+  const k = units.length === 1 ? units[0].key : await uiChoose("Patch " + (it.tag ? dwRkEp(M, "D:" + id).label : "the device"), units.map(Q => ({v:Q.key, label:`${Q.name} · ${(DW_EQ[Q.q.t] || DW_EQ.other).lb}`})), {title:"Which panel or switch?"});
   const Q = M.eqs[k]; if(!Q) return;
   const free = dwRkPortIds(Q.q).filter(pt => dwRkFreeForDev(M, dwRkEpKey(Q, pt)));
   const pt = await uiChoose("Which port of " + Q.name + "?", free.map(p2 => ({v:p2, label:dwRkLabel(Q, p2)})), {title:"Port"});
@@ -1247,16 +1253,16 @@ window.dwRkAutoPatch = function(){
   const E = _dwE; if(!E || !E.canEdit) return;
   dwEdBegin();
   const d = E.d;
-  d.items.filter(x => (dwKind(x.k) || {}).rack).forEach(r => (r.p.eq || []).forEach((q, i) => { if(q.t === "patch" && !q.id) _dwrkEnsureId(r, i); }));
+  d.items.filter(x => (dwKind(x.k) || {}).rack).forEach(r => (r.p.eq || []).forEach((q, i) => { if((q.t === "patch" || q.t === "odf") && !q.id) _dwrkEnsureId(r, i); }));
   let n = 0;
-  const M0 = dwRkModel(d), devs = M0.items.filter(it => dwRkNeedsPort(it) && !(M0.at["D:" + it.id] || []).length).sort((a, b) => _dwrkCmp(a.tag, b.tag));
-  devs.forEach(it => {
+  const M0 = dwRkModel(d), devs = _dwrkLoose(M0);
+  devs.forEach(({it, ep:de, fib}) => {
     const M = dwRkModel(d), c0 = typeof dwItemCenter === "function" ? dwItemCenter(it, d) : [it.x, it.y];
-    const freeIn = r => { for(const Q of M.eqList.filter(Q => Q.rack === r && Q.q.t === "patch").sort((a, b) => (Number(b.q.u) || 0) - (Number(a.q.u) || 0))){ const pt = dwRkPortIds(Q.q).find(p2 => dwRkFreeForDev(M, dwRkEpKey(Q, p2))); if(pt) return dwRkEpKey(Q, pt); } return null; };
+    const freeIn = r => { for(const Q of M.eqList.filter(Q => Q.rack === r && Q.q.t === (fib ? "odf" : "patch")).sort((a, b) => (Number(b.q.u) || 0) - (Number(a.q.u) || 0))){ const pt = dwRkPortIds(Q.q).find(p2 => dwRkFreeForDev(M, dwRkEpKey(Q, p2))); if(pt) return dwRkEpKey(Q, pt); } return null; };
     const cab = (d.cables || []).find(c => (c.from === it.id && M.racks.some(r => r.id === c.to)) || (c.to === it.id && M.racks.some(r => r.id === c.from)));
     const order = M.racks.slice().sort((a, b) => Math.hypot(a.x - c0[0], a.y - c0[1]) - Math.hypot(b.x - c0[0], b.y - c0[1]));
     if(cab){ const r = M.byId[cab.from === it.id ? cab.to : cab.from]; order.splice(order.indexOf(r), 1); order.unshift(r); }
-    for(const r of order){ const ep = freeIn(r); if(ep){ if(dwRkLink(d, "D:" + it.id, ep)) n++; break; } }
+    for(const r of order){ const ep = freeIn(r); if(ep){ if(dwRkLink(d, de, ep)) n++; break; } }
   });
   if(!n){ E.undo.pop(); return toast(devs.length ? "No free patch panel port" : "Every device is already patched"); }
   dwEdChanged(); dwRkSheetOpen("ptch");

@@ -582,26 +582,29 @@ function _dwLbBox(x, y, h, r, al, va, em){
   const w = em * h, x0 = (al === "c" ? -w / 2 : al === "r" ? -w : 0) - 0.18 * h, y0 = va === "m" ? -h * 0.5 : va === "t" ? -h : -h * 0.12, x1 = x0 + w + 0.36 * h, y1 = y0 + h * 0.98; if(!r) return [x + x0, y + y0, x + x1, y + y1];
   const c = Math.cos(r * Math.PI / 180), s = Math.sin(r * Math.PI / 180), X = [x0, x1, x1, x0].map((a, i) => x + a * c - (i < 2 ? y0 : y1) * s), Y = [x0, x1, x1, x0].map((a, i) => y + a * s + (i < 2 ? y0 : y1) * c); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)];
 }
+const DW_LB_EM = 1.18;      // v351: the screen's letters (Inter) are that much wider than the print's (Helvetica), which dwTextEm measures
 // The places for the texts, worked out without the screen: T [{p, x, y, h, r, al, va, em, cx, cy, R}], s: pixels in a unit → what each becomes: null (waits) or {x, y, h, al, va}
-function dwLbPlace(T, s, far){
+function dwLbPlace(T, s, far, Zs){
   const N = T.length, out = new Array(N).fill(null), M = new Map(), hs = T.map(t => t.h).sort((a, b) => a - b), cell = Math.max(1e-9, (hs[N >> 1] || 1) * 5), key = (i, j) => i * 73856093 ^ j * 19349663;
   const put = (b, id) => { for(let i = Math.floor(b[0] / cell); i <= Math.floor(b[2] / cell); i++) for(let j = Math.floor(b[1] / cell); j <= Math.floor(b[3] / cell); j++){ const k = key(i, j); let a = M.get(k); if(!a){ a = []; M.set(k, a); } a.push([b, id]); } };
   const free = (b, me, sym) => { for(let i = Math.floor(b[0] / cell); i <= Math.floor(b[2] / cell); i++) for(let j = Math.floor(b[1] / cell); j <= Math.floor(b[3] / cell); j++){ const a = M.get(key(i, j)); if(a) for(const q of a){ if(q[1] >= 0 && (!sym || q[1] === me)) continue; const c = q[0]; if(c[0] < b[2] && c[2] > b[0] && c[1] < b[3] && c[3] > b[1]) return false; } } return true; };
   T.forEach((t, i) => { if(t.R) put([t.cx - t.R * 0.85, t.cy - t.R * 0.85, t.cx + t.R * 0.85, t.cy + t.R * 0.85], i); });
-  const Z = [1, 0.8, 0.62, 0.48], order = T.map((t, i) => i).sort((a, b) => T[a].p - T[b].p || a - b), alt = typeof DW_LABEL_POS === "object" ? ["r", "tr", "br", "bl", "tl", "l", "b", "t"].map(k => DW_LABEL_POS[k]) : [];
+  const Z = Zs || [1, 0.8, 0.62, 0.48], order = T.map((t, i) => i).sort((a, b) => T[a].p - T[b].p || a - b), alt = typeof DW_LABEL_POS === "object" ? ["r", "tr", "br", "bl", "tl", "l", "b", "t"].map(k => DW_LABEL_POS[k]) : [];
+  const nm = new Map();      // v352: the name of a room and the line under it (ranks 2 and 2.5, on paper 0.5 and 0.6) go together, a little higher or lower when a device stands there
+  const pair = i => { const a = T[i], b = T[i + 1]; return (a.p === 2 || a.p === 0.5) && b && (b.p === 2.5 || b.p === 0.6) && b.x === a.x ? b : null; };
   for(const i of order){
-    const t = T[i]; if(t.p === 0){ out[i] = t; put(_dwLbBox(t.x, t.y, t.h, t.r, t.al, t.va, t.em), -1); continue; } if(t.p > 1 && t.h * s < 6) continue; let got = null; const h = t.p <= 1 ? Math.max(t.h, 8 / s) : t.h;      // a device's number is never too small to read
+    const t = T[i]; if(t.p === 0){ out[i] = t; put(_dwLbBox(t.x, t.y, t.h, t.r, t.al, t.va, t.em), -1); continue; } if(t.p > 1 && t.h * s < 6) continue; let got = null; const h = t.p <= 1 && !Zs ? Math.max(t.h, 8 / s) : t.h;      // a device's number is never too small to read
     for(const sym of [true, false]){ for(const z of Z){ if(z < 1 && h * z * s < 8) break;
-        const C = [[t.x, t.y, t.al, t.va]]; if(t.R && !t.r) alt.forEach(L => C.push([t.cx + L[0] * t.R, t.cy + L[1] * t.R, L[2], L[3]]));
-        for(const c of C){ const b = _dwLbBox(c[0], c[1], h * z, t.r, c[2], c[3], t.em); if(free(b, i, sym)){ got = {x:c[0], y:c[1], h:h * z, al:c[2], va:c[3], b}; break; } } if(got) break; } if(got || t.p > 1 || far) break; }
+        const C = [[t.x, t.y, t.al, t.va]]; if(t.R && !t.r) alt.forEach(L => C.push([t.cx + L[0] * t.R, t.cy + L[1] * t.R, L[2], L[3]])); if(t.alt) t.alt.forEach(q => C.push([q[0], q[1], t.al, t.va])); if(t.p === 2 || t.p === 0.5) [1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4.2, -4.2].forEach(k => C.push([t.x, t.y + k * t.h, t.al, t.va])); if(nm.has(i)) C[0] = [t.x, t.y + nm.get(i), t.al, t.va]; if(t.p === 4 && !t.R && !t.r) [1.5, -1.5, 3, -3].forEach(k => C.push([t.x, t.y + k * t.h, t.al, t.va]));      // the name of an area: a line higher or lower (v352)
+        for(const c of C){ const b = _dwLbBox(c[0], c[1], h * z, t.r, c[2], c[3], t.em); const u = pair(i); if(free(b, i, sym) && !(u && !free(_dwLbBox(c[0], c[1] + (u.y - t.y), u.h * z, u.r, u.al, u.va, u.em), i + 1, sym))){ if(u) nm.set(i + 1, c[1] - t.y); got = {x:c[0], y:c[1], h:h * z, al:c[2], va:c[3], b}; break; } } if(got) break; } if(got || (t.p > 1 && !Zs) || far) break; }
     if(got){ out[i] = got; put(got.b, -1); }
   }
   return out;
 }
 function dwLbFit(){
   const E = _dwE; if(!E || !E.els || !E.els.items || typeof E.els.items.querySelectorAll !== "function") return; E._lbT = 0; E._lbS = E.s;
-  const els = [], T = [], rd = (g, one) => { if(g && g.querySelectorAll) g.querySelectorAll("text[data-b]").forEach(e => { const v = e.getAttribute("data-b").split("|"), n = v.map(Number); if(one && n[0] !== one) return; els.push(e); T.push({p:n[0], x:n[1], y:n[2], h:n[3], r:n[4], al:v[5], va:v[6], em:n[7], cx:n[8], cy:n[9], R:n[10] || 0}); }); };
-  if(!E.els.items.classList.contains("dw-nolbl")) rd(E.els.items); if(E.els.under && !E.els.under.classList.contains("dw-nolbl")) rd(E.els.under); rd(E.els.arch); rd(E.els.cab); if(T.length > 6000) return;
+  const els = [], T = [], rd = (g, one) => { if(g && g.querySelectorAll) g.querySelectorAll("text[data-b]").forEach(e => { const v = e.getAttribute("data-b").split("|"), n = v.map(Number); if(one && n[0] !== one) return; els.push(e); T.push({p:n[0], x:n[1], y:n[2], h:n[3], r:n[4], al:v[5], va:v[6], em:n[7] * DW_LB_EM, cx:n[8], cy:n[9], R:n[10] || 0}); }); };
+  if(!E.els.items.classList.contains("dw-nolbl")) rd(E.els.items); if(E.els.under && !E.els.under.classList.contains("dw-nolbl")) rd(E.els.under); rd(E.els.arch); rd(E.els.cab); rd(E.els.tray); rd(E.els.zones); if(T.length > 6000) return;
   const R = dwLbPlace(T, E.s, (E.boost || 1) > 1.5);
   els.forEach((e, i) => { const t = T[i], r = R[i], was = e._lb || ""; if(!r){ if(was !== "-"){ e.setAttribute("display", "none"); e._lb = "-"; } return; }
     const k = r === t || (r.x === t.x && r.y === t.y && r.h === t.h) ? "" : [r.x, r.y, r.h, r.al, r.va].join("|"); if(k === was) return; if(was === "-") e.removeAttribute("display"); e._lb = k;

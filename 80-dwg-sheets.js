@@ -22,9 +22,9 @@ function _dwShWord(s){
 // "2-5" several alike, "x" no plan (a legend, a section …), "" not said. sys: the system it shows.
 const DW_SH_ORD = ["first|1st|الاول|الأول|اول|أول|یەکەم", "second|2nd|الثاني|ثاني|الثانى|دووەم", "third|3rd|الثالث|ثالث|سێیەم", "fourth|forth|4th|الرابع|رابع|چوارەم", "fifth|5th|الخامس|خامس|پێنجەم", "sixth|6th|السادس|سادس|شەشەم", "seventh|7th|السابع|سابع|حەوتەم", "eighth|8th|الثامن|ثامن|هەشتەم", "ninth|9th|التاسع|تاسع|نۆیەم", "tenth|10th|العاشر|عاشر|دەیەم"];
 const DW_SH_SYS = [["cctv", /cctv|camera|surveillance|كاميرات|كاميرا|مراقبة|المراقبة|کامێرا/i, "CCTV"], ["acs", /\bacs\b|access\s*control|\baccess\b|door\s*control|التحكم بالدخول|تحكم بالدخول|بوابات|الدخول/i, "Access control"], ["fire", /fire|smoke|\bfas?\b|حريق|الحريق|إنذار|انذار|ئاگر/i, "Fire alarm"], ["pa", /public\s*address|\bpa\b|\bpava\b|sound|speaker|الصوت|صوتي|النداء|مكبرات/i, "Public address"],
-  ["net", /network|\bdata\b|\blan\b|telephone|\btel\b|structured|fib(re|er)|شبكة|الشبكة|بيانات|هاتف|الياف|ألياف/i, "Network"], ["intr", /intrusion|burglar|intruder/i, "Intrusion"], ["elv", /\belv\b|low\s*current|low\s*voltage|security|التيار الخفيف|الامن|الأمن/i, "ELV"], ["light", /lighting|\blights?\b|إنارة|انارة|الإنارة/i, "Lighting"], ["pow", /power|electrical|socket|كهرباء|كهربائي|الكهرباء|کارەبا/i, "Electrical"],
+  ["net", /network|\bdata\b|\blan\b|telephone|\btel\b|structured|fib(re|er)|شبكة|الشبكة|بيانات|هاتف|الياف|ألياف/i, "Network"], ["intr", /intrusion|burglar|intruder/i, "Intrusion"], ["tray", /\btrays?\b|trunking|cable\s*(ladder|route|way)|containment|raceway|حوامل\s*(الكابلات|كابلات)|مسارات\s*(الكابلات|كابلات)/i, "Cable trays"], ["elv", /\belv\b|low\s*current|low\s*voltage|security|التيار الخفيف|الامن|الأمن/i, "ELV"], ["light", /lighting|\blights?\b|إنارة|انارة|الإنارة/i, "Lighting"], ["pow", /power|electrical|socket|كهرباء|كهربائي|الكهرباء|کارەبا/i, "Electrical"],
   ["mech", /hvac|mechanical|\bducts?\b|air\s*con|ventilation|chilled|تكييف|تبريد|ميكانيك/i, "Mechanical"], ["plumb", /plumb|drain|sanitary|water\s*supply|sewage|صحية|الصحية|مياه|مجاري/i, "Plumbing"], ["struct", /structur|foundation|\bbeams?\b|\bslab|reinforc|انشائي|إنشائي|أساسات|اساسات/i, "Structural"], ["furn", /furniture|أثاث|الأثاث|اثاث/i, "Furniture"], ["arch", /architect|\barch\b|general\s*arrangement|معماري|المعماري/i, "Architectural"]];
-const DW_SH_ELV = new Set(["cctv", "acs", "fire", "pa", "net", "intr", "elv"]);
+const DW_SH_ELV = new Set(["cctv", "acs", "fire", "pa", "net", "intr", "tray", "elv"]);
 function dwShName(s){
   s = String(s || "").normalize("NFKC").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x6F0)).replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
   const S = " " + s.toLowerCase() + " ", has = r => r.test(S), out = {k:"", sys:"", sure:0};
@@ -79,20 +79,21 @@ function dwShFind(sc, use){
   const within = (a, b) => { const e = 0.004 * Math.max(b[2] - b[0], b[3] - b[1]); return a[0] >= b[0] - e && a[1] >= b[1] - e && a[2] <= b[2] + e && a[3] <= b[3] + e; };
   Q.forEach((q, i) => { let p = root; for(let j = i - 1; j >= 0; j--) if(within(q.a, Q[j].a)){ p = Q[j]; break; } p.k.push(q); q.up = p; });
   const like = a => { const w = a[2] - a[0], h = a[3] - a[1], r = w > h ? w / h : h / w; return r <= 2.3; };
+  const one = a => { const K = new Set(); nm.forEach(t => { if(t.k !== "" && t.k !== "x" && t.x >= a[0] && t.x <= a[2] && t.y >= a[1] && t.y <= a[3]) K.add(t.k); }); return K.size === 1; };        // v351: a cell with one floor's title is that floor's, however narrow or empty
   const said = a => nm.filter(t => t.k !== "" && t.k !== "x" && t.x >= a[0] && t.x <= a[2] && t.y >= a[1] && t.y <= a[3]).length;
   const out = [];
   const go = (q, fr) => {
     // the borders of one sheet lie in one another (the paper's edge and the line inside it)
     let k = q.k; for(let n = 0; n < 6 && !q.top; n++){ const one = k.find(c => c.s > 0.62 * q.s); if(!one) break; k = one.k; }
     // a frame around a whole row is no sheet: what stands in it counts instead
-    const big = []; const open = (L, g, n) => L.forEach(c => { if(like(c.a)){ if(c.s > (q.top ? 0.0004 : 0.012) * q.s){ c.g = g; big.push(c); } } else if(c.k.length && n < 4) open(c.k, c, n + 1); }); open(k, null, 0);
+    const big = []; const open = (L, g, n) => L.forEach(c => { if(like(c.a) || (Math.max((c.a[2] - c.a[0]) / (c.a[3] - c.a[1]), (c.a[3] - c.a[1]) / (c.a[2] - c.a[0])) < 5 && one(c.a))){ if(c.s > (q.top ? 0.0004 : 0.012) * q.s){ c.g = g; big.push(c); } } else if(c.k.length && n < 4) open(c.k, c, n + 1); }); open(k, null, 0);
     // sheets: rectangles of one size that hold most of what is drawn here
     const sets = []; big.forEach(c => { const w = c.a[2] - c.a[0], h = c.a[3] - c.a[1]; let s = sets.find(z => Math.abs(z.w - w) < 0.03 * z.w && Math.abs(z.h - h) < 0.03 * z.h); if(!s) sets.push(s = {w, h, L:[]}); s.L.push(c); });
     const good = sets.map(s => ({L:s.L, hold:s.L.reduce((t, c) => t + c.w, 0) / (q.w || 1), area:s.L.reduce((t, c) => t + c.s, 0) / q.s, said:s.L.filter(c => said(c.a)).length, frames:s.L.filter(c => c.k.length).length}))
       .filter(s => (s.L.length >= 2 && (s.said >= Math.max(2, s.L.length * 0.4) ? s.hold > 0.25 || s.area > 0.3 : s.hold > 0.6 && (s.area > 0.45 || (q.top && s.frames)))) || (q.top && s.L.length === 1 && s.L[0].w > 0.02 * tot && s.L[0].k.length));
     const take = []; good.forEach(s => take.push(...s.L));
     // frames of another size beside them (each row in its own frame, a detail sheet) count when they hold enough
-    if(take.length && (q.top || good.length)) big.forEach(c => { if(!take.includes(c) && c.s > 0.25 * Math.min(...take.map(t => t.s)) && (c.w > 0.25 * (take.reduce((t, x) => t + x.w, 0) / take.length))) take.push(c); });
+    if(take.length && (q.top || good.length)) big.forEach(c => { if(!take.includes(c) && c.s > 0.25 * Math.min(...take.map(t => t.s)) && (c.w > 0.25 * (take.reduce((t, x) => t + x.w, 0) / take.length) || (c.w > 0 && one(c.a)))) take.push(c); });
     // a building's own outline is a rectangle too: borders hold most of what the file has
     if(q.top && take.reduce((t, c) => t + c.w, 0) < 0.5 * q.w) return false;
     if(take.length >= 2 || (q.top && take.length)){ take.forEach(c => go(c, c.g || (q.top ? null : q))); return true; }
@@ -104,7 +105,7 @@ function dwShFind(sc, use){
   const rest = out.length ? ids.filter(i => !out.some(o => inside(o.a, i)) && Math.hypot(S[4 * i + 2] - S[4 * i], S[4 * i + 3] - S[4 * i + 1]) < 0.12 * sz) : ids, rw = rest.reduce((s, i) => s + sc.wt[i], 0);
   if(!out.length || rw > 0.02 * tot){
     const med = out.length ? out.map(o => o.a[2] - o.a[0]).sort((a, b) => a - b)[out.length >> 1] : 0;
-    const P = _dwShParts(sc, rest, out.length ? 1 : 0, nm).filter(p => !out.length || (Math.max(p.a[2] - p.a[0], p.a[3] - p.a[1]) > 0.2 * med && p.w * rw > 0.012 * tot && !out.some(o => { const w = Math.min(o.a[2], p.a[2]) - Math.max(o.a[0], p.a[0]), h = Math.min(o.a[3], p.a[3]) - Math.max(o.a[1], p.a[1]); return w > 0 && h > 0 && w * h > 0.3 * ar(p.a); })));
+    const P = _dwShParts(sc, rest, out.length ? 1 : 0, nm).filter(p => !out.length || (Math.max(p.a[2] - p.a[0], p.a[3] - p.a[1]) > 0.2 * med && (p.w * rw > 0.012 * tot || (p.w * rw > 0.0004 * tot && one([p.a[0] - 0.05 * med, p.a[1] - 0.3 * med, p.a[2] + 0.05 * med, p.a[3] + 0.15 * med]))) && !out.some(o => { const w = Math.min(o.a[2], p.a[2]) - Math.max(o.a[0], p.a[0]), h = Math.min(o.a[3], p.a[3]) - Math.max(o.a[1], p.a[1]); return w > 0 && h > 0 && w * h > 0.3 * ar(p.a); })));
     P.forEach(p => out.push({a:p.a, w:p.w * rw / tot, fr:0, g:null}));
   }
   if(out.length < 2 || out.length > 150) return [];
@@ -157,7 +158,7 @@ function _dwShParts(sc, ids, deep, nm){
     L.forEach(i => { const x0 = (S[4 * i] - E.minX) / c + 2, y0 = (S[4 * i + 1] - E.minY) / c + 2, x1 = (S[4 * i + 2] - E.minX) / c + 2, y1 = (S[4 * i + 3] - E.minY) / c + 2, d = Math.hypot(x1 - x0, y1 - y0); if(d * c > sz * 0.55) return; const k = Math.max(1, Math.ceil(d)); for(let j = 0; j <= k; j++){ const x = Math.floor(x0 + (x1 - x0) * j / k), y = Math.floor(y0 + (y1 - y0) * j / k); if(x >= 0 && y >= 0 && x < nx && y < ny){ g[y * nx + x] = 1; if(!j) wt[y * nx + x] += sc.wt[i]; } } });
     const lb = new Int32Array(nx * ny), out = [], r = 2;
     for(let s = 0; s < g.length; s++){ if(!g[s] || lb[s]) continue; const st2 = [s], b = [nx, ny, 0, 0]; let w = 0; lb[s] = out.length + 1; while(st2.length){ const q = st2.pop(), x = q % nx, y = (q / nx) | 0; w += wt[q]; if(x < b[0]) b[0] = x; if(y < b[1]) b[1] = y; if(x > b[2]) b[2] = x; if(y > b[3]) b[3] = y; for(let dy = -r; dy <= r; dy++) for(let dx = -r; dx <= r; dx++){ const X = x + dx, Y = y + dy, k = Y * nx + X; if(X < 0 || Y < 0 || X >= nx || Y >= ny || !g[k] || lb[k]) continue; lb[k] = out.length + 1; st2.push(k); } } out.push({b, w}); }
-    const tot = out.reduce((s, o) => s + o.w, 0) || 1; let P = out.filter(o => o.w > tot * 0.0015 && Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) > 8).map(o => ({w:o.w, x0:o.b[0], y0:o.b[1], x1:o.b[2] + 1, y1:o.b[3] + 1}));
+    const tot = out.reduce((s, o) => s + o.w, 0) || 1; const dim = o => Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]), most = out.reduce((m, o) => o.w > tot * 0.0015 ? Math.max(m, dim(o)) : m, 0); let P = out.filter(o => (o.w > tot * 0.0015 || dim(o) > 0.5 * most) && Math.max(o.b[2] - o.b[0], o.b[3] - o.b[1]) > 8).map(o => ({w:o.w, x0:o.b[0], y0:o.b[1], x1:o.b[2] + 1, y1:o.b[3] + 1}));
     for(let again = true; again;){ again = false; for(let i = 0; i < P.length && !again; i++) for(let j = i + 1; j < P.length; j++){ const a = P[i], b = P[j], ix = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), iy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); if(ix > 0 && iy > 0 && ix * iy > 0.25 * Math.min((a.x1 - a.x0) * (a.y1 - a.y0), (b.x1 - b.x0) * (b.y1 - b.y0))){ P[i] = {w:a.w + b.w, x0:Math.min(a.x0, b.x0), y0:Math.min(a.y0, b.y0), x1:Math.max(a.x1, b.x1), y1:Math.max(a.y1, b.y1)}; P.splice(j, 1); again = true; break; } } }
     P = P.map(o => ({w:o.w / tot, a:[(o.x0 - 3.2) * c + E.minX, (o.y0 - 3.2) * c + E.minY, (o.x1 - 0.8) * c + E.minX, (o.y1 - 0.8) * c + E.minY]}));
     if(P.length < 2) return null;
@@ -175,7 +176,20 @@ function _dwShParts(sc, ids, deep, nm){
   return [];
 }
 // The title of each drawing: which floor and which system it is.
+// v351: two plans of one row that were taken for one: the rows above and below have two in their place, and nothing is drawn between them.
+function _dwShApart(sc, L){
+  const S = sc.seg, W = o => o.a[2] - o.a[0]; if(L.length < 5) return L;
+  L.slice().forEach(o => {
+    if(o.fr) return; const y = (o.a[1] + o.a[3]) / 2, R = L.filter(p => p !== o && (p.a[3] < y || p.a[1] > y) && W(p) < 0.75 * W(o)); if(R.length < 2) return; const n = 400, c = W(o) / n, B = new Uint8Array(n + 1);
+    for(let i = 0; i < sc.lay.length; i++){ const x0 = S[4 * i] + sc.ox, y0 = S[4 * i + 1] + sc.oy, x1 = S[4 * i + 2] + sc.ox, y1 = S[4 * i + 3] + sc.oy, m = (y0 + y1) / 2; if(m < o.a[1] || m > o.a[3] || Math.abs(x1 - x0) > 0.7 * W(o)) continue; const p = Math.max(0, Math.floor((Math.min(x0, x1) - o.a[0]) / c)), q = Math.min(n, Math.floor((Math.max(x0, x1) - o.a[0]) / c)); for(let k = p; k <= q; k++) B[k] = 1; }
+    let best = null, k0 = -1; for(let k = 0; k <= n; k++){ if(B[k]){ if(k0 >= 0 && k - k0 > 6 && k0 > 0.2 * n && k < 0.8 * n && (!best || k - k0 > best[1] - best[0])) best = [k0, k]; k0 = -1; } else if(k0 < 0) k0 = k; } if(!best) return;
+    const two = [[o.a[0], o.a[1], o.a[0] + best[0] * c, o.a[3]], [o.a[0] + best[1] * c, o.a[1], o.a[2], o.a[3]]], like = a => R.some(p => Math.min(a[2], p.a[2]) - Math.max(a[0], p.a[0]) > 0.7 * Math.max(a[2] - a[0], W(p)));
+    if(two.every(like)) L.splice(L.indexOf(o), 1, Object.assign({}, o, {a:two[0]}), Object.assign({}, o, {a:two[1]}));
+  });
+  return L;
+}
 function dwShTitles(sc, L){
+  _dwShApart(sc, L);
   const nm = _dwShTexts(sc), hs = [];
   L.forEach(o => {
     const a = [o.a[0] - sc.ox, o.a[1] - sc.oy, o.a[2] - sc.ox, o.a[3] - sc.oy], w = a[2] - a[0], h = a[3] - a[1], up = o.fr ? 0 : 0.14 * h, dn = o.fr ? 0 : 0.3 * h, sd = o.fr ? 0 : 0.06 * w;
@@ -190,15 +204,27 @@ function dwShTitles(sc, L){
     o.nm = best ? best.s.slice(0, 80) : ""; o.k = best ? best.k : ""; o.sys = best && best.sys || "";
     // an index sheet names every floor
     const kinds = [...by.keys()].filter(k => k !== "" && k !== "x" && by.get(k) > 0.8 * (bs || 1)); if(kinds.length > 3){ o.k = "x"; o.mixed = 1; }
-    if(!o.sys){ const m = new Map(); T.forEach(t => { if(t.sys && t.s.length < 60 && !/note/i.test(t.s)) m.set(t.sys, (m.get(t.sys) || 0) + t.h * (/plan|layout|system|مخطط|نظام/i.test(t.s) ? 3 : 1)); }); const r = [...m].sort((p, q) => q[1] - p[1])[0]; if(r) o.sys = r[0]; }
+    // v351: "Power room A" and "Data hall" are rooms, not the drawing of a system
+    o.weak = ""; if(!o.sys){ const m = new Map(); T.forEach(t => { if(t.sys && t.s.length < 60 && !/note|room|hall\b|store|office|area\b|riser|غرفة|قاعة|مخزن|ژوور|هۆڵ/i.test(t.s) && (/plan|layout|system|drawing|مخطط|نظام|سیستەم/i.test(t.s) || (best && t.h >= 0.8 * best.h))) m.set(t.sys, (m.get(t.sys) || 0) + t.h * (/plan|layout|system|مخطط|نظام/i.test(t.s) ? 3 : 1)); }); const r = [...m].sort((p, q) => q[1] - p[1])[0]; if(r) o.weak = r[0]; }
     if(o.k === "t") o.k = "";
     if(hs) hs.push(o);
   });
+  // v351: the heading of a row ("ACCESS CONTROL" over six floors) says it for all of them; one under each plan, for that plan
+  L.forEach(o => { if(o.sys) o.sf = "t"; }); const none = L.filter(o => !o.sys);
+  if(none.length){
+    const A = L.map(o => [o.a[0] - sc.ox, o.a[1] - sc.oy, o.a[2] - sc.ox, o.a[3] - sc.oy]), H = nm.filter(t => t.sys && t.k === "" && t.s.length < 60 && !/note|legend|detail/i.test(t.s) && !A.some(a => t.x > a[0] && t.x < a[2] && t.y > a[1] && t.y < a[3])), rows = [];
+    A.forEach((a, i) => { const q = rows.find(q => Math.min(q.y1, a[3]) - Math.max(q.y0, a[1]) > 0.5 * Math.min(q.y1 - q.y0, a[3] - a[1])); if(q){ q.I.push(i); q.x0 = Math.min(q.x0, a[0]); q.x1 = Math.max(q.x1, a[2]); q.y0 = Math.min(q.y0, a[1]); q.y1 = Math.max(q.y1, a[3]); } else rows.push({I:[i], x0:a[0], x1:a[2], y0:a[1], y1:a[3]}); });
+    const far = (q, t) => Math.max(q.y0 - t.y, t.y - q.y1, 0); H.forEach(t => { const q = rows.filter(q => t.x > q.x0 - 0.3 * (q.x1 - q.x0) && t.x < q.x1).sort((p, z) => far(p, t) - far(z, t))[0]; if(q && far(q, t) < 0.6 * (q.y1 - q.y0)) (q.H = q.H || []).push(t); });
+    rows.forEach(q => { if(!q.H) return; const top = Math.max(...q.H.map(t => t.h)), big = q.H.filter(t => t.h > 0.6 * top); q.I.forEach(i => { const o = L[i], a = A[i]; if(o.sys) return; const own = q.H.filter(t => t.x > a[0] - 0.1 * (a[2] - a[0]) && t.x < a[2]).sort((p, z) => z.h - p.h)[0], t = q.H.length >= 0.6 * q.I.length && own ? own : new Set(big.map(t => t.sys)).size === 1 ? big[0] : null; if(t){ o.sys = t.sys; o.sf = "h"; } }); });
+  }
+  L.forEach(o => { if(!o.sys && o.weak){ o.sys = o.weak; o.sf = "w"; } delete o.weak; });
+  // what stands on which layer in each of them
+  { const S = sc.seg, A = L.map(o => o.a); L.forEach(o => { o.hl = new Map(); }); for(let i = 0; i < sc.lay.length; i++){ const x = (S[4 * i] + S[4 * i + 2]) / 2 + sc.ox, y = (S[4 * i + 1] + S[4 * i + 3]) / 2 + sc.oy, k = A.findIndex(a => x >= a[0] && x <= a[2] && y >= a[1] && y <= a[3]); if(k >= 0){ const h = L[k].hl; h.set(sc.lay[i], (h.get(sc.lay[i]) || 0) + sc.wt[i]); } } }
   // where no title says the system, the layers do: E-CCTV, ACS-DEVICES …
   const W = L.filter(o => !o.sys); if(W.length && sc.layers){
     const S = sc.seg, SY = new Map(); sc.layers.forEach(l => { const q = DW_SH_SYS.find(y => DW_SH_ELV.has(y[0]) && y[0] !== "elv" && y[1].test(l.n.replace(/[_\-.|$]+/g, " "))); if(q) SY.set(l.i, q[0]); });
     if(SY.size){ const C = W.map(() => new Map()), T = W.map(() => 0); for(let i = 0; i < sc.lay.length; i++){ const x = S[4 * i] + sc.ox, y = S[4 * i + 1] + sc.oy, k = W.findIndex(o => x >= o.a[0] && x <= o.a[2] && y >= o.a[1] && y <= o.a[3]); if(k < 0) continue; T[k]++; const q = SY.get(sc.lay[i]); if(q) C[k].set(q, (C[k].get(q) || 0) + 1); }
-      W.forEach((o, k) => { const r = [...C[k]].sort((a, b) => b[1] - a[1]), n = r.reduce((s, q) => s + q[1], 0); if(n >= 4) o.sys = r[0][1] >= 0.7 * n ? r[0][0] : "elv"; }); }
+      W.forEach((o, k) => { const r = [...C[k]].sort((a, b) => b[1] - a[1]), n = r.reduce((s, q) => s + q[1], 0); if(n >= 4){ o.sys = r[0][1] >= 0.7 * n ? r[0][0] : "elv"; o.sf = "l"; } }); }
   }
   return L;
 }
@@ -257,13 +283,183 @@ function dwShAlign(sc, A, B, use, u){
   return {dx:b[0] + (A[0] - B[0]), dy:b[1] + (A[1] - B[1]), s:sm, ok:sm > 0.45 || (sm > 0.12 && s > 1.2 * (s2 ? s2[1] : 0)) ? 1 : 0};
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+//  A CLOSER LOOK AT EACH DRAWING (v351)
+// ════════════════════════════════════════════════════════════════════════════
+// The first look at a file keeps a sample of its lines. That finds the drawings, but not where each of them ends, and of two
+// floors it may hold different lines. So the drawings found are looked at again, whole (look() in 77), and here is read what
+// one floor is laid over another by: the lift with its cross, the stairs, the columns, the letters of the grid, the walls.
+
+// Lines that run past several drawings (the frame round a row, the line under their titles) and those that stand between two
+// of them from one such line to the next belong to none: [{v: upright, c: where, a, b: from, to}]
+function _dwShThru(L, A){
+  var G = [new Map(), new Map()], out = [], M = 0; A.forEach(function(q){ M = Math.max(M, q.a[2] - q.a[0], q.a[3] - q.a[1]); }); var e = M * 2e-4;
+  L.forEach(function(l){ var dx = Math.abs(l[2] - l[0]), dy = Math.abs(l[3] - l[1]), v = dx < dy * 1e-3 ? 1 : dy < dx * 1e-3 ? 0 : -1; if(v < 0) return; var c = v ? l[0] : l[1], k = Math.round(c / e), g = G[v].get(k) || G[v].get(k + 1) || G[v].get(k - 1); if(!g) G[v].set(k, g = {c:c, L:[]}); g.L.push(v ? [Math.min(l[1], l[3]), Math.max(l[1], l[3])] : [Math.min(l[0], l[2]), Math.max(l[0], l[2])]); });
+  var J = [[], []]; G.forEach(function(m, v){ m.forEach(function(g){ g.L.sort(function(p, q){ return p[0] - q[0]; }); var c = null; g.L.forEach(function(q){ if(c && q[0] <= c.b + e) c.b = Math.max(c.b, q[1]); else { c = {v:v, c:g.c, a:q[0], b:q[1]}; J[v].push(c); } }); }); });
+  J.forEach(function(Q, v){ Q.forEach(function(t){ var n = 0, own = 0; A.forEach(function(q){ var lo = v ? q.a[1] : q.a[0], hi = v ? q.a[3] : q.a[2], c0 = v ? q.a[0] : q.a[1], c1 = v ? q.a[2] : q.a[3], m = 0.7 * (c1 - c0), d = 0.04 * (hi - lo); if(t.c < c0 - m || t.c > c1 + m) return; if(t.c > c0 && t.c < c1 && t.a > lo - d && t.b < hi + d) own = 1; if(Math.min(hi, t.b) - Math.max(lo, t.a) > 0.6 * (hi - lo)) n++; }); if(n > 1 && !own){ t.on = 1; out.push(t); } }); });
+  for(var z = 0; z < 2; z++) J.forEach(function(Q, v){ Q.forEach(function(t){ if(t.on) return; var end = function(y){ return out.some(function(o){ return o.v !== v && Math.abs(o.c - y) < 4 * e && t.c > o.a - 4 * e && t.c < o.b + 4 * e; }); }; if(end(t.a) && end(t.b)){ t.on = 1; out.push(t); } }); });
+  return out.slice(0, 400).map(function(t){ return {v:t.v, c:t.c, a:t.a, b:t.b}; });
+}
+// b: the lines of one drawing {s, l, n, t: texts, c: circles} from (b.x, b.y); q: {a: where it was found, p: with room round it, fr}.
+// Answers in the file's own places, turned by -ang so that its walls run along x and y:
+// {a: its true edges, ang, lifts, stairs, cols, grid, L: [upright, where, from, to, weight]}
+function _dwShGeo(b, q, T, u){
+  var S = b.s, n = b.n, X = b.x, Y = b.y, i, k, off = new Uint8Array(n), W = q.p[2] - q.p[0], H = q.p[3] - q.p[1], e = 0.006 * u;
+  T.forEach(function(t){
+    var c = t.c - (t.v ? X : Y), a = t.a - (t.v ? Y : X) - e, z = t.b - (t.v ? Y : X) + e; if(c < -e || c > (t.v ? W : H) + e) return;
+    for(var i = 0, j = 0; i < n; i++, j += 4){ var p = t.v ? S[j] : S[j + 1], r = t.v ? S[j + 2] : S[j + 3]; if(Math.abs(p - c) > e || Math.abs(r - c) > e) continue; var y0 = t.v ? S[j + 1] : S[j], y1 = t.v ? S[j + 3] : S[j + 2]; if(Math.min(y0, y1) >= a && Math.max(y0, y1) <= z && Math.abs(y1 - y0) > 0.6 * u) off[i] = 1; }
+  });
+  // a cell of a table of drawings is no sheet: its sides are lines that go on past it, and it has no border of its own inside
+  var fr = q.fr; if(fr){
+    var aw = q.a[2] - q.a[0], ah = q.a[3] - q.a[1], on = function(v, c, lo, hi){ return T.some(function(t){ return t.v === v && Math.abs(t.c - c) < 0.02 * u + 0.002 * Math.max(aw, ah) && t.a < lo + 0.05 * (hi - lo) && t.b > hi - 0.05 * (hi - lo); }); };
+    if(on(0, q.a[1], q.a[0], q.a[2]) && on(0, q.a[3], q.a[0], q.a[2]) || on(1, q.a[0], q.a[1], q.a[3]) && on(1, q.a[2], q.a[1], q.a[3])){ fr = 0; var sd = [0, 0, 0, 0]; for(i = 0; i < n; i++){ if(off[i]) continue; j = 4 * i; var lx = Math.abs(S[j + 2] - S[j]), ly = Math.abs(S[j + 3] - S[j + 1]); if(ly < e && lx > 0.8 * aw){ if(Math.abs(S[j + 1] + Y - q.a[1]) < 0.06 * ah) sd[0] = 1; if(Math.abs(S[j + 1] + Y - q.a[3]) < 0.06 * ah) sd[1] = 1; } else if(lx < e && ly > 0.8 * ah){ if(Math.abs(S[j] + X - q.a[0]) < 0.06 * aw) sd[2] = 1; if(Math.abs(S[j] + X - q.a[2]) < 0.06 * aw) sd[3] = 1; } }
+      if(sd[0] + sd[1] + sd[2] + sd[3] > 2) fr = 1; }      // one long wall beside an edge is no border
+  }
+  // ── its edges: what hangs together with what was found of it ──
+  var A = q.a.slice(), j, rm = [];
+  if(!fr && n){
+    var c = Math.max(0.35 * u, Math.max(W, H) / 1400), nx = Math.ceil(W / c) + 5, ny = Math.ceil(H / c) + 5, g = new Uint8Array(nx * ny), cell = function(x, y){ var a = Math.floor(x / c) + 2, z = Math.floor(y / c) + 2; return a < 0 || z < 0 || a >= nx || z >= ny ? -1 : z * nx + a; };
+    for(i = 0; i < n; i++){ if(off[i]) continue; var j = 4 * i, dx = S[j + 2] - S[j], dy = S[j + 3] - S[j + 1], m = Math.max(1, Math.ceil(Math.hypot(dx, dy) / c * 1.5)); if(m > 6000) continue; for(k = 0; k <= m; k++){ var z = cell(S[j] + dx * k / m, S[j + 1] + dy * k / m); if(z >= 0) g[z] = 1; } }
+    var st = [], x0 = Math.max(0, Math.floor((A[0] - X) / c) + 2), x1 = Math.min(nx - 1, Math.floor((A[2] - X) / c) + 2), y0 = Math.max(0, Math.floor((A[1] - Y) / c) + 2), y1 = Math.min(ny - 1, Math.floor((A[3] - Y) / c) + 2), x, y;
+    // piece by piece: a small one at the very edge, with nothing between it and the rest, is the rim of the next drawing
+    var part = [], big = 0;
+    for(y = y0; y <= y1; y++) for(x = x0; x <= x1; x++){ if(g[y * nx + x] !== 1) continue; var q0 = [y * nx + x], rim = 0; g[q0[0]] = 2; st.push(q0[0]);
+      while(st.length){ var w = st.pop(), xx = w % nx, yy = (w / nx) | 0; if(xx <= x0 + 1 || xx >= x1 - 1 || yy <= y0 + 1 || yy >= y1 - 1) rim++; for(var v = -2; v <= 2; v++) for(k = -2; k <= 2; k++){ var x2 = xx + k, y2 = yy + v; if(x2 >= 0 && y2 >= 0 && x2 < nx && y2 < ny && g[y2 * nx + x2] === 1){ g[y2 * nx + x2] = 2; q0.push(y2 * nx + x2); st.push(y2 * nx + x2); } } }
+      part.push([q0, rim]); if(q0.length > big) big = q0.length; }
+    var bx = function(p){ var r = [1e9, 1e9, -1, -1]; p[0].forEach(function(z){ var x = z % nx, y = (z / nx) | 0; if(x < r[0]) r[0] = x; if(y < r[1]) r[1] = y; if(x > r[2]) r[2] = x; if(y > r[3]) r[3] = y; }); return r; }, body = part.filter(function(p){ return p[0].length >= 0.08 * big && p[1] <= 0.5 * p[0].length; }).map(bx);
+    part.forEach(function(p){ if(p[1] <= 0.5 * p[0].length || p[0].length >= 0.6 * big) return; var r = bx(p), thin = 1.2 * u / c, strip = (r[2] - r[0] < thin && (r[0] <= x0 + 2 || r[2] >= x1 - 2)) || (r[3] - r[1] < thin && (r[1] <= y0 + 2 || r[3] >= y1 - 2)); if(p[0].length >= 0.08 * big && !strip) return; var far = 1.5 * u / c; if(body.some(function(q){ return Math.max(r[0] - q[2], q[0] - r[2], r[1] - q[3], q[1] - r[3]) < far; })) return; p[0].forEach(function(z){ g[z] = 3; }); rm.push([X + (r[0] - 2) * c, Y + (r[1] - 2) * c, X + (r[2] - 1) * c, Y + (r[3] - 1) * c]); });
+    var B = [Infinity, Infinity, -Infinity, -Infinity], grow = function(x, y){ if(x < B[0]) B[0] = x; if(y < B[1]) B[1] = y; if(x > B[2]) B[2] = x; if(y > B[3]) B[3] = y; };
+    for(i = 0; i < n; i++){ if(off[i]) continue; j = 4 * i; for(k = 0; k < 4; k += 2){ var o = cell(S[j + k], S[j + k + 1]); if(o >= 0 && g[o] === 2) grow(S[j + k], S[j + k + 1]); } }
+    if(B[2] > B[0] && B[3] > B[1]){
+      b.t.forEach(function(t){ if(t[0] > B[0] - 1.2 * u && t[0] < B[2] + 1.2 * u && t[1] > B[1] - 1.2 * u && t[1] < B[3] + 1.2 * u && t[2] < 0.6 * u) t.k = 1; }); b.t.forEach(function(t){ if(t.k) grow(t[0], t[1]); });
+      A = [Math.max(q.p[0], B[0] + X - 0.05 * u), Math.max(q.p[1], B[1] + Y - 0.05 * u), Math.min(q.p[2], B[2] + X + 0.05 * u), Math.min(q.p[3], B[3] + Y + 0.05 * u)];
+    }
+  }
+  // ── how it is turned ──
+  var hs = new Float64Array(90), hx = new Float64Array(90), all = 0;
+  for(i = 0; i < n; i++){ if(off[i]) continue; j = 4 * i; dx = S[j + 2] - S[j]; dy = S[j + 3] - S[j + 1]; m = Math.hypot(dx, dy); if(m < 0.5 * u) continue; m = Math.min(m, 8 * u); var th = Math.atan2(dy, dx) * 180 / Math.PI; th = ((th % 90) + 90) % 90; k = Math.round(th) % 90; hs[k] += m; hx[k] += m * (th > 89.5 ? th - 90 : th); all += m; }
+  var best = 0; for(i = 1; i < 90; i++) if(hs[i] > hs[best] * (best === 0 ? 1.3 : 1)) best = i; var ang = hs[best] ? hx[best] / hs[best] : 0; if(Math.abs(ang) < 0.02) ang = 0;
+  var ca = Math.cos(ang * Math.PI / 180), sa = Math.sin(ang * Math.PI / 180), RX = function(x, y){ return (x + X) * ca + (y + Y) * sa; }, RY = function(x, y){ return (y + Y) * ca - (x + X) * sa; };
+  var inA = function(x, y){ x += X; y += Y; return x >= A[0] && x <= A[2] && y >= A[1] && y <= A[3]; };
+  var HL = [], VL = [], DG = [], fx = fr ? 0.012 * Math.max(W, H) : 0;
+  for(i = 0; i < n; i++){
+    if(off[i]) continue; j = 4 * i; if(!inA((S[j] + S[j + 2]) / 2, (S[j + 1] + S[j + 3]) / 2)) continue;
+    if(ang){ var p0 = RX(S[j], S[j + 1]), p1 = RY(S[j], S[j + 1]), p2 = RX(S[j + 2], S[j + 3]), p3 = RY(S[j + 2], S[j + 3]); } else { p0 = S[j] + X; p1 = S[j + 1] + Y; p2 = S[j + 2] + X; p3 = S[j + 3] + Y; }
+    dx = Math.abs(p2 - p0); dy = Math.abs(p3 - p1);
+    // the border of a sheet, and what is as long as the sheet
+    if(fr && Math.max(dx, dy) > 0.7 * Math.min(W, H) && (Math.min(p0, p2) - q.a[0] < fx * 3 || q.a[2] - Math.max(p0, p2) < fx * 3 || Math.min(p1, p3) - q.a[1] < fx * 3 || q.a[3] - Math.max(p1, p3) < fx * 3) && !ang) continue;
+    if(dy < 0.004 * u && dx > 0.15 * u) HL.push([(p1 + p3) / 2, Math.min(p0, p2), Math.max(p0, p2), b.l[i]]); else if(dx < 0.004 * u && dy > 0.15 * u) VL.push([(p0 + p2) / 2, Math.min(p1, p3), Math.max(p1, p3), b.l[i]]);
+    else if(dx > 0.5 * u && dy > 0.5 * u && dx < 4.6 * u && dy < 4.6 * u && DG.length < 60000) DG.push([(p0 + p2) / 2, (p1 + p3) / 2, dx, dy, (p2 - p0) * (p3 - p1) > 0 ? 1 : -1]);
+  }
+  var tx = b.t.filter(function(t){ return inA(t[0], t[1]); }).map(function(t){ return [RX(t[0], t[1]), RY(t[0], t[1]), t[2], t[3]]; });
+  // ── lifts and shafts: a rectangle's two diagonals ──
+  var lifts = [], M = new Map(), at = function(v, s){ return Math.round(v / s); }, s1 = 0.03 * u;
+  DG.forEach(function(d){ var kx = at(d[0], s1), ky = at(d[1], s1), hit = null; for(var a = -1; a < 2; a++) for(var z = -1; z < 2; z++) (M.get((kx + a) + "|" + (ky + z)) || []).forEach(function(o){ if(o[4] !== d[4] && Math.abs(o[2] - d[2]) < s1 && Math.abs(o[3] - d[3]) < s1) hit = o; }); if(hit){ if(!lifts.some(function(l){ return Math.hypot(l.x - d[0], l.y - d[1]) < 0.12 * u; })) lifts.push({x:d[0], y:d[1], w:d[2], d:d[3]}); } var K = kx + "|" + ky; if(!M.has(K)) M.set(K, []); M.get(K).push(d); });
+  lifts.forEach(function(l){ var t = tx.filter(function(t){ return Math.abs(t[0] - l.x) < l.w / 2 + 0.9 * u && Math.abs(t[1] - l.y) < l.d / 2 + 0.9 * u; }).map(function(t){ return t[3]; }).join(" "); l.nm = /lift|elev|\u0645\u0635\u0639\u062F|\u0626\u0627\u0633\u0627\u0646\u0633\u06C6\u0631/i.test(t) ? 1 : 0; l.no = !l.nm && /void|open|duct|shaft|riser|\u0645\u0646\u0648\u0631|\u0641\u0631\u0627\u063A/i.test(t) ? 1 : 0; l.k = !l.no && Math.min(l.w, l.d) >= 0.95 * u && Math.max(l.w, l.d) / Math.min(l.w, l.d) < 2.3 ? "lift" : "shaft"; l.same = lifts.filter(function(o){ return Math.abs(o.w - l.w) < 0.02 * u && Math.abs(o.d - l.d) < 0.02 * u; }).length; });
+  lifts = lifts.filter(function(l){ return l.nm || l.same <= 6; }).slice(0, 60);
+  // ── stairs: treads of one length, one step apart ──
+  var stairs = [], run = function(L, ax){
+    var G = new Map(), s2 = 0.05 * u; L.forEach(function(l){ var d = l[2] - l[1]; if(d < 0.6 * u || d > 4.2 * u) return; var K = at(l[1], s2) + "|" + at(l[2], s2); if(!G.has(K)) G.set(K, []); G.get(K).push(l); });
+    var used = new Set();
+    G.forEach(function(v, K){
+      var kk = K.split("|").map(Number), Q = []; for(var a = -1; a < 2; a++) for(var z = -1; z < 2; z++) (G.get((kk[0] + a) + "|" + (kk[1] + z)) || []).forEach(function(l){ if(!used.has(l)) Q.push(l); }); if(Q.length < 5) return;
+      Q.sort(function(p, r){ return p[0] - r[0]; }); var R = []; Q.forEach(function(l){ if(!R.length || l[0] - R[R.length - 1][0] > 0.03 * u) R.push(l); });
+      for(var i = 0; i + 4 < R.length;){ var st = R[i + 1][0] - R[i][0], j = i + 1; if(st < 0.2 * u || st > 0.42 * u){ i++; continue; } while(j + 1 < R.length && Math.abs(R[j + 1][0] - R[j][0] - st) < 0.05 * st + 0.002 * u) j++; if(j - i >= 4 && j - i < 40){ var P = R.slice(i, j + 1); P.forEach(function(l){ used.add(l); }); stairs.push({ax:ax, a:P.reduce(function(s, l){ return s + l[1]; }, 0) / P.length, b:P.reduce(function(s, l){ return s + l[2]; }, 0) / P.length, c:P[0][0], d:P[P.length - 1][0], n:P.length, st:(P[P.length - 1][0] - P[0][0]) / (P.length - 1), P:P}); } i = j; }
+    });
+  };
+  run(HL, "y"); run(VL, "x");
+  // treads broken by the handrail, or two flights side by side, are one stair
+  for(var again = true; again;){ again = false; for(i = 0; i < stairs.length && !again; i++) for(j = i + 1; j < stairs.length; j++){ var P = stairs[i], Q = stairs[j]; if(P.ax !== Q.ax || Math.abs(P.st - Q.st) > 0.04 * u) continue; var gap = Math.max(P.a, Q.a) - Math.min(P.b, Q.b), ov = Math.min(P.d, Q.d) - Math.max(P.c, Q.c), side = gap < 0.6 * u && gap > -0.1 * u && ov > 0.5 * Math.min(P.d - P.c, Q.d - Q.c), end = Math.abs(P.a - Q.a) < 0.1 * u && Math.abs(P.b - Q.b) < 0.1 * u && -ov < 0.5 * u; if(!side && !end) continue; if(side){ P.fl = [P.fl || [[P.a, P.b]], Q.fl || [[Q.a, Q.b]]].reduce(function(s, v){ return s.concat(v); }, []); P.gap = Math.max(P.gap || 0, gap); } P.a = Math.min(P.a, Q.a); P.b = Math.max(P.b, Q.b); P.c = Math.min(P.c, Q.c); P.d = Math.max(P.d, Q.d); P.n = side ? Math.max(P.n, Q.n) : P.n + Q.n; P.P = P.P.concat(Q.P); stairs.splice(j, 1); again = true; break; } }
+  var tr = new Set(); stairs.forEach(function(s){ s.P.forEach(function(l){ tr.add(l); }); delete s.P; }); stairs = stairs.slice(0, 80);
+  // ── columns: small rectangles of one size, standing apart ──
+  var cols = [], VM = new Map(), s3 = 0.012 * u; VL.forEach(function(l){ var d = l[2] - l[1]; if(d < 0.18 * u || d > 1.4 * u) return; var K = at(l[1], s3); if(!VM.has(K)) VM.set(K, []); VM.get(K).push(l); });
+  var up = function(x, y0, y1){ var K = at(y0, s3); for(var a = -1; a < 2; a++){ var L = VM.get(K + a); if(L) for(var i = 0; i < L.length; i++) if(Math.abs(L[i][0] - x) < s3 && Math.abs(L[i][2] - y1) < s3) return true; } return false; }, HM = new Map();
+  HL.forEach(function(l){ var d = l[2] - l[1]; if(d < 0.18 * u || d > 1.4 * u) return; var K = at(l[1], s3); if(!HM.has(K)) HM.set(K, []); HM.get(K).push(l); });
+  HM.forEach(function(L){ if(L.length > 3000) return; L.sort(function(p, r){ return p[0] - r[0]; }); for(var i = 0; i < L.length; i++) for(var j = i + 1; j < L.length && L[j][0] - L[i][0] < 1.4 * u; j++){ var h = L[j][0] - L[i][0]; if(h < 0.18 * u || Math.abs(L[i][2] - L[j][2]) > s3 || Math.abs(L[i][1] - L[j][1]) > s3) continue; if(up(L[i][1], L[i][0], L[j][0]) && up(L[i][2], L[i][0], L[j][0])){ cols.push({x:(L[i][1] + L[i][2]) / 2, y:(L[i][0] + L[j][0]) / 2, w:L[i][2] - L[i][1], d:h}); break; } } });
+  b.c.forEach(function(t){ if(t[2] < 0.15 * u || t[2] > 0.7 * u || !inA(t[0], t[1])) return; cols.push({x:RX(t[0], t[1]), y:RY(t[0], t[1]), w:2 * t[2], d:2 * t[2], r:1}); });
+  var CG = new Map(); cols.forEach(function(k){ var K = at(k.w, 0.02 * u) + "|" + at(k.d, 0.02 * u) + (k.r || ""); if(!CG.has(K)) CG.set(K, []); CG.get(K).push(k); });
+  cols = []; CG.forEach(function(L){ if(L.length < 4) return; if(L.length > 1500) return; L.sort(function(p, r){ return p.x - r.x; }); var K = L.filter(function(k, i){ for(var s = -1; s < 2; s += 2) for(var j = i + s; j >= 0 && j < L.length && Math.abs(L[j].x - k.x) < 1.9 * u; j += s) if(Math.abs(L[j].y - k.y) < 1.9 * u && Math.hypot(L[j].x - k.x, L[j].y - k.y) > 0.02 * u) return false; return true; }); if(K.length >= 4 && K.length > 0.5 * L.length) cols = cols.concat(K); });
+  cols = cols.filter(function(k, i){ return !cols.some(function(o, j){ return j < i && Math.hypot(o.x - k.x, o.y - k.y) < 0.05 * u; }); }).slice(0, 400);
+  // ── the letters and numbers of the grid, each in its circle ──
+  var grid = []; tx.forEach(function(t){ var s = String(t[3]).replace(/^\\A\d;|[{}]/g, "").trim(); if(!/^([A-Z]{1,2}\d?|\d{1,2})['.]?$/.test(s)) return; if(b.c.some(function(o){ return o[2] > 0.15 * u && o[2] < 1.6 * u && Math.hypot(RX(o[0], o[1]) - t[0], RY(o[0], o[1]) - t[1]) < 1.1 * o[2]; }) && grid.length < 200) grid.push({s:s, x:t[0], y:t[1]}); });
+  // ── the lines to compare by. A length that comes a hundred times (cabinets, tiles) says little ──
+  var L = [], cn = new Map(), len = function(l, v){ return v + "|" + at(l[2] - l[1], 0.005 * u); };
+  [HL, VL].forEach(function(Q, v){ Q.forEach(function(l){ if(l[2] - l[1] >= 0.4 * u && !tr.has(l)){ var K = len(l, v); cn.set(K, (cn.get(K) || 0) + 1); } }); });
+  var seen = new Set(); [HL, VL].forEach(function(Q, v){ Q.forEach(function(l){ var d = l[2] - l[1]; if(d < 0.4 * u || tr.has(l)) return; var K = v + "|" + at(l[0], e) + "|" + at(l[1], e) + "|" + at(l[2], e); if(seen.has(K)) return; seen.add(K); L.push([v, l[0], l[1], l[2], Math.min(d, 6 * u) * Math.min(1, 20 / cn.get(len(l, v)))]); }); });
+  L.sort(function(p, r){ return r[4] - p[4]; }); if(L.length > 2600) L.length = 2600;
+  return {a:A, rm:rm, fr:fr, ang:ang, lifts:lifts, stairs:stairs, cols:cols, grid:grid, L:L, n:n, tx:tx.filter(function(t){ return /^\W*(up|dn|down|\u0635\u0639\u0648\u062F|\u0646\u0632\u0648\u0644|\u0633\u06D5\u0631\u06D5\u0648\u06D5)/i.test(t[3]) && t[3].length < 14; }).slice(0, 60), acs:tx.filter(function(t){ return /(^|[^a-z])(acs|cr|card)\W?\d/i.test(t[3]); }).length};
+}
+// The room each drawing may be looked at in: a third of its size on every side, but not into another.
+function _dwShPads(L){
+  return L.map(o => {
+    const a = o.a, w = a[2] - a[0], h = a[3] - a[1], p = [a[0] - w * 0.6, a[1] - h * 0.6, a[2] + w * 0.6, a[3] + h * 0.6]; if(o.fr) return [a[0] - w * 0.02, a[1] - h * 0.02, a[2] + w * 0.02, a[3] + h * 0.02];
+    L.forEach(q => { if(q === o) return; const b = q.a, y = Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0, x = Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0;
+      if(y && b[0] >= a[2] - 0.02 * w) p[2] = Math.min(p[2], Math.max(a[2], b[0])); else if(y && b[2] <= a[0] + 0.02 * w) p[0] = Math.max(p[0], Math.min(a[0], b[2]));
+      else if(x && b[1] >= a[3] - 0.02 * h) p[3] = Math.min(p[3], Math.max(a[3], b[1])); else if(x && b[3] <= a[1] + 0.02 * h) p[1] = Math.max(p[1], Math.min(a[1], b[3])); });
+    return p;
+  });
+}
+// Looks at the drawings of a file closely. L: as dwShFind left them; each gets o.g, and its true edges.
+async function dwShFine(S, L, keep, u){
+  const P = _dwShPads(L); let r = null; try{ r = await S.run("look", {areas:L.map((o, i) => ({a:o.a.slice(), p:P[i], fr:o.fr ? 1 : 0})), u, keep}); }catch(e){ if(e && e.dw === "cancel") throw e; console.warn("look", e); return false; }
+  if(!r || !r.geo) return false;
+  L.forEach((o, i) => { const g = r.geo[i]; if(!g || g.err || !g.L) return; o.g = g; o.gu = u; if(!g.fr) o.fr = 0; if(!o.fr && g.a[2] - g.a[0] > 0.4 * (o.a[2] - o.a[0]) && g.a[3] - g.a[1] > 0.4 * (o.a[3] - o.a[1])){ o.a0 = o.a; o.a = g.a; } });
+  // what one drawing left at its rim is the edge of the one beside it, which runs over the line between them
+  L.forEach(o => ((o.g && o.g.rm) || []).forEach(b => { const q = L.find(q => q !== o && q.a0 && Math.max(b[0] - q.a[2], q.a[0] - b[2], b[1] - q.a[3], q.a[1] - b[3]) < 1.5 * u); if(q) q.a = [Math.min(q.a[0], b[0] - 0.05 * u), Math.min(q.a[1], b[1] - 0.05 * u), Math.max(q.a[2], b[2] + 0.05 * u), Math.max(q.a[3], b[3] + 0.05 * u)]; }));
+  return true;
+}
+// Where a floor stands over others that have their place. Q: what was read of it; R: [{g, dx, dy}] those that lie already.
+// Answers the likely places, the best first: [{dx, dy, s, by: ["lift", "stairs", …], ok}]
+function dwShFit(Q, R, u){
+  if(!Q || !Q.L || !Q.L.length) return []; R = R.filter(r => r.g && r.g.L && r.g.L.length && Math.abs(r.g.ang - Q.ang) < 0.6); if(!R.length) return [];
+  const ang = Q.ang * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang), rot = (x, y) => [x * ca + y * sa, y * ca - x * sa], back = (x, y) => [x * ca - y * sa, x * sa + y * ca], tol = 0.012 * u, cell = 0.03 * u;
+  const box = L => { const b = [Infinity, Infinity, -Infinity, -Infinity]; L.forEach(l => { const v = l[0], x0 = v ? l[1] : l[2], x1 = v ? l[1] : l[3], y0 = v ? l[2] : l[1], y1 = v ? l[3] : l[1]; b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); }); return b; };
+  const table = L => { const T = [new Map(), new Map()]; L.forEach(l => { const k = Math.round(l[1] / cell); for(let i = -1; i < 2; i++){ let a = T[l[0]].get(k + i); if(!a) T[l[0]].set(k + i, a = []); a.push(l); } }); return T; };
+  const lf = g => g.lifts.filter(l => l.k === "lift"), Qb = box(Q.L), Qt = table(Q.L), Qn = Q.L.slice(0, 350), QL = lf(Q);
+  const D = R.map(r => { const m = rot(r.dx, r.dy); return {g:r.g, m, b:box(r.g.L), t:table(r.g.L), n:r.g.L.slice(0, 350), L:lf(r.g)}; });
+  // how much of the lines A, moved by (x, y), lies on lines of T, inside the box W
+  const cover = (A, T, x, y, W) => { let s = 0, all = 0; for(const l of A){ const v = l[0], c = l[1] + (v ? x : y), a = Math.max(l[2] + (v ? y : x), W[v ? 1 : 0]), b = Math.min(l[3] + (v ? y : x), W[v ? 3 : 2]); if(b - a < 0.25 * u || c < W[v ? 0 : 1] - tol || c > W[v ? 2 : 3] + tol) continue; const f = l[4] * (b - a) / (l[3] - l[2]); all += f; const L = T[v].get(Math.round(c / cell)); if(!L) continue; let m = 0; for(const o of L){ if(Math.abs(o[1] - c) > tol) continue; const z = Math.min(o[3], b) - Math.max(o[2], a); if(z > m) m = z; } s += f * Math.min(1, m / (b - a)); } return all > 0 ? [s / all, all] : [0, 0]; };
+  const inB = (p, W, e) => p.x > W[0] - e && p.x < W[2] + e && p.y > W[1] - e && p.y < W[3] + e;
+  const score = (d, x, y, all) => {                                                    // Q moved by (x, y) in d's own places
+    const W = [Math.max(Qb[0] + x, d.b[0]), Math.max(Qb[1] + y, d.b[1]), Math.min(Qb[2] + x, d.b[2]), Math.min(Qb[3] + y, d.b[3])], ov = Math.max(0, W[2] - W[0]) * Math.max(0, W[3] - W[1]), f = ov / Math.max(1, Math.min((Qb[2] - Qb[0]) * (Qb[3] - Qb[1]), (d.b[2] - d.b[0]) * (d.b[3] - d.b[1]))); if(f < 0.12) return {s:0, by:[]};
+    const p = cover(all ? Q.L : Qn, d.t, x, y, W), W2 = [W[0] - x, W[1] - y, W[2] - x, W[3] - y], q = cover(all ? d.g.L : d.n, Qt, -x, -y, W2), cov = 0.65 * Math.max(p[0], q[0]) + 0.35 * Math.min(p[0], q[0]), by = []; let s = cov, w = 1;
+    const near = (l, L, e) => { let m = e; for(const o of L){ const d = Math.hypot(o.x - l.x - x, o.y - l.y - y); if(d < m) m = d; } return m < e ? 1 - 0.5 * m / e : 0; }, sumN = (A, L, e) => { let n = 0, v = 0; A.forEach(l => { const z = near(l, L, e); if(z){ n++; v += z; } }); return [n, n ? v / n : 0]; }, at = (l) => ({x:l.x + x, y:l.y + y});
+    const a = QL.filter(l => inB(at(l), d.b, 0.5 * u)), z = d.L.filter(l => inB({x:l.x - x, y:l.y - y}, Qb, 0.5 * u));
+    if(QL.length && d.L.length){ const [m, c] = sumN(a, d.L, 0.3 * u), k = Math.min(QL.length, d.L.length); w += 0.9; s += 0.9 * (m ? c * Math.min(1, m / Math.max(1, Math.min(k, 2))) : -0.4); if(m && (a.length === m || z.length === m || m > 1)) by.push("lift"); }
+    if(Q.stairs.length && d.g.stairs.length){ let m = 0, z = 0; Q.stairs.forEach(t => { const X = t.ax === "y" ? x : y, Y = t.ax === "y" ? y : x; let b = 1; d.g.stairs.forEach(o => { const e = Math.min(Math.abs(o.a - t.a - X), Math.abs(o.b - t.b - X)) / (0.12 * u); if(o.ax === t.ax && e < b && Math.min(o.d, t.d + Y) - Math.max(o.c, t.c + Y) > 0.35 * Math.min(o.d - o.c, t.d - t.c)) b = e; }); if(b < 1){ m++; z += 1 - 0.5 * b; } }); w += 0.7; s += 0.7 * (m ? z / m : 0); if(m) by.push("stairs"); }
+    if(Q.cols.length > 3 && d.g.cols.length > 3){ const c = Q.cols.filter(l => inB(at(l), W, 0.3 * u)), o = d.g.cols.filter(l => inB(l, W, 0.3 * u)), k = Math.min(c.length, o.length); if(k > 2){ const [m, z] = sumN(c, d.g.cols, 0.06 * u); w += 0.6; s += 0.6 * z * Math.min(1, m / k); if(m > 2 && m > 0.55 * k) by.push("columns"); } }
+    if(Q.grid.length > 1 && d.g.grid.length > 1){ let m = 0, k = 0; Q.grid.forEach(t => { const o = d.g.grid.filter(o => o.s === t.s); if(!o.length) return; k++; if(o.some(o => Math.abs(o.x - t.x - x) < 0.05 * u || Math.abs(o.y - t.y - y) < 0.05 * u)) m++; }); if(k > 1){ w += 1.2; s += 1.2 * m / k; if(m > 0.7 * k) by.push("grid"); } }
+    if(cov > 0.5) by.push("walls"); return {s:s / w * Math.sqrt(Math.min(1, f * 1.4)), by, cov, f};
+  };
+  // ── likely places ──
+  const C = new Map(), add = (d, x, y, w) => { const X = x + d.m[0], Y = y + d.m[1], k = Math.round(X / (0.02 * u)) + "|" + Math.round(Y / (0.02 * u)); const o = C.get(k); if(o) o[2] += w; else C.set(k, [X, Y, w]); };
+  D.forEach(d => {
+    QL.slice(0, 12).forEach(l => d.L.slice(0, 12).forEach(o => { if(Math.abs(l.w - o.w) < 0.35 * u && Math.abs(l.d - o.d) < 0.35 * u) add(d, o.x - l.x, o.y - l.y, 50); }));
+    Q.stairs.slice(0, 8).forEach(t => d.g.stairs.slice(0, 8).forEach(o => { if(o.ax !== t.ax) return; [[o.a - t.a], [o.b - t.b]].forEach(([p]) => [o.c - t.c, o.d - t.d].forEach(q => t.ax === "y" ? add(d, p, q, 20) : add(d, q, p, 20))); }));
+    if(Q.cols.length > 3 && d.g.cols.length > 3){ const V = new Map(); Q.cols.slice(0, 40).forEach(l => d.g.cols.slice(0, 160).forEach(o => { const x = o.x - l.x, y = o.y - l.y, k = Math.round(x / (0.04 * u)) + "|" + Math.round(y / (0.04 * u)), v = V.get(k); if(v) v[2]++; else V.set(k, [x, y, 1]); })); [...V.values()].sort((a, b) => b[2] - a[2]).slice(0, 14).forEach(v => { if(v[2] > 2) add(d, v[0], v[1], 5 * v[2]); }); }
+    const one = v => { const A = Q.L.filter(l => l[0] === v).slice(0, 90), B = d.g.L.filter(l => l[0] === v).slice(0, 90), M = new Map(); A.forEach(l => B.forEach(o => { const x = o[1] - l[1], k = Math.round(x / (0.01 * u)), w = Math.sqrt(l[4] * o[4]); [k - 1, k, k + 1].forEach(q => { const m = M.get(q); if(m) m[1] += q === k ? w : w / 2; else M.set(q, [x, q === k ? w : w / 2]); }); })); const o = []; for(const m of [...M.values()].sort((a, b) => b[1] - a[1])){ if(o.length > 9) break; if(!o.some(q => Math.abs(q - m[0]) < 0.03 * u)) o.push(m[0]); } return o; };
+    const VX = one(1), HY = one(0); VX.forEach((x, i) => HY.forEach((y, j) => { if(i + j < 11) add(d, x, y, 1); }));
+    [[0, 1], [2, 1], [0, 3], [2, 3]].forEach(([i, j]) => add(d, d.b[i] - Qb[i], d.b[j] - Qb[j], 1));
+    const n = new Map(); Q.grid.forEach(t => d.g.grid.forEach(o => { if(o.s === t.s && !n.has(t.s)) n.set(t.s, [o.x - t.x, o.y - t.y]); })); const N = [...n.entries()], num = N.filter(q => /\d/.test(q[0])), let_ = N.filter(q => !/\d/.test(q[0])); if(num.length && let_.length){ const [, a] = num[0], [, b] = let_[0]; add(d, a[0], b[1], 60); add(d, b[0], a[1], 60); }
+  });
+  const tot = (X, Y, all) => { let m = null, sum = 0; D.forEach(d => { const r = score(d, X - d.m[0], Y - d.m[1], all); sum += r.s; if(!m || r.s > m.s) m = r; }); return {s:(m.s + 0.4 * sum / D.length) / 1.4, by:m.by, cov:m.cov, m:m.s}; };
+  let L = [...C.values()].sort((a, b) => b[2] - a[2]).slice(0, 420).map(c => ({x:c[0], y:c[1], r:tot(c[0], c[1], false)})).sort((a, b) => b.r.s - a.r.s).slice(0, 14);
+  // to the hair: where most of the long lines near by meet
+  const fine = (v, X, Y) => { const E = []; D.forEach(d => { Q.L.slice(0, 700).forEach(l => { if(l[0] !== v) return; const c = l[1] + (v ? X - d.m[0] : Y - d.m[1]), a = l[2] + (v ? Y - d.m[1] : X - d.m[0]), b = l[3] + (v ? Y - d.m[1] : X - d.m[0]); for(let i = -1; i < 2; i++) (d.t[v].get(Math.round(c / cell) + 2 * i) || []).forEach(o => { const z = Math.min(b, o[3]) - Math.max(a, o[2]); if(Math.abs(o[1] - c) < 0.07 * u && z > 0.5 * (b - a)) E.push([o[1] - c, l[4]]); }); }); }); if(E.length < 3) return 0; E.sort((p, q) => p[0] - q[0]); let bw = 0, bx = 0; for(let i = 0; i < E.length; i++){ let w = 0, x = 0; for(let k = i; k < E.length && E[k][0] - E[i][0] < 0.004 * u; k++){ w += E[k][1]; x += E[k][0] * E[k][1]; } if(w > bw * 1.02){ bw = w; bx = x / w; } } return bx; };
+  L.forEach(c => { c.r = tot(c.x, c.y, true); const x = c.x + fine(1, c.x, c.y), y = c.y + fine(0, c.x, c.y), r = tot(x, y, true); if(r.s > c.r.s + 1e-6){ c.x = x; c.y = y; c.r = r; } }); L.sort((a, b) => b.r.s - a.r.s);
+  const out = []; L.forEach(c => { if(out.length < 5 && !out.some(o => Math.hypot(o.x - c.x, o.y - c.y) < 0.15 * u)) out.push(c); }); if(!out.length || !(out[0].r.s > 0)) return [];
+  const s0 = out[0].r.s, s1 = out[1] ? out[1].r.s : 0;
+  return out.map((c, i) => { const m = back(c.x, c.y), b = c.r.by, core = b.includes("lift") && b.includes("stairs"); return {dx:m[0], dy:m[1], s:c.r.s, by:b, cov:c.r.cov, ok:!i && (core || b.includes("grid") || (c.r.m > 0.5 && s0 - s1 > 0.05) || (b.length > 1 && s0 - s1 > 0.08) || (c.r.cov > 0.6 && s0 > 1.15 * s1)) ? 1 : 0}; });
+}
+
 // ── One floor out of several sheets (runs in the worker of 77) ───────────────
 // A sheet per system repeats the plan under it. The first sheet comes in whole; of the others, moved so they lie over it,
 // comes what the first does not have. A: [{a, dx, dy}], whose: object → {i: which sheet, over: it runs out of it}. Answers how many came twice.
 function _dwShJoin(m, A, whose, step){
   var G = A.map(function(){ return []; }), dup = 0, seen = new Set(), key = _dwShKey(step || 1);
   m.ents.forEach(function(e){
-    var w = whose.get(e) || {i:0}, q = A[w.i], L = w.over ? _dwShCut(e, q.a) : [e];
+    var w = whose.get(e) || {i:0}, q = A[w.i]; if(w.i && q.ti && typeof e.s === "string" && _dwShIsTi(q.ti, e.s, e.x, e.y, e.h)){ dup++; return; }
+    var L = w.over ? _dwShCut(e, q.a) : [e];
     if(w.i && (q.dx || q.dy)) L = L.map(function(x){ return _dwShMove(x, q.dx || 0, q.dy || 0); });
     L.forEach(function(x){ G[w.i].push(x); });
   });
@@ -274,6 +470,11 @@ function _dwShJoin(m, A, whose, step){
   });
   m.ents = out; return dup;
 }
+// v351: the title of a sheet that lies over another ("GROUND FLOOR, ACCESS CONTROL LAYOUT") would be printed on the first one's.
+function _dwShIsTi(L, s, x, y, h){
+  var k = _dwShTiK(s); for(var i = 0; i < L.length; i++){ var t = L[i], r = Math.max(t.h, Number(h) || 0) * 2.5; if(Math.abs(t.x - x) < r + t.h * k.length * 0.6 && Math.abs(t.y - y) < r && (k === t.k || (k.length > 5 && (t.k.indexOf(k) >= 0 || k.indexOf(t.k) >= 0)))) return true; } return false;
+}
+function _dwShTiK(s){ return String(s).replace(/\\[A-Za-z][^;\\]*;|\\P|%%[a-z]|[{}]/gi, " ").replace(/[^0-9A-Za-z\u0600-\u06FF]+/g, "").toUpperCase(); }
 // The same for outlines: R = what the reader found of each sheet; all goes into the first.
 function _dwShJoinOut(R, A, step){
   var M = R[0], id = new Map(), dup = 0, seen = new Set(), q = (step || 1) * 0.7321, r = function(v){ return Math.round(v / q); };
@@ -284,7 +485,7 @@ function _dwShJoinOut(R, A, step){
   for(var i = 1; i < R.length; i++){
     var X = R[i], dx = A[i].dx || 0, dy = A[i].dy || 0, up = i * 4e12, T0 = M.T.length, n = [0], mine = []; if(!X.ok) continue;
     var L = X.layers.map(function(l){ var k = id.get(l.n); if(k === undefined){ k = M.layers.length; id.set(l.n, k); M.layers.push({n:l.n, c:l.c, on:l.on, ents:0, verts:0, k:l.k}); } return k; });
-    X.T.forEach(function(t, j){ var l = L[t.l], k = tk(l, t, dx, dy), old = seen.has(k); if(old) dup++; else { mine.push(k); t.l = l; t.x += dx; t.y += dy; if(t.o !== undefined) t.o += up; M.T.push(t); } n[j + 1] = n[j] + (old ? 0 : 1); });
+    X.T.forEach(function(t, j){ var l = L[t.l], k = tk(l, t, dx, dy), old = seen.has(k) || !!(A[i].ti && _dwShIsTi(A[i].ti, t.s, t.x, t.y, t.h)); if(old) dup++; else { mine.push(k); t.l = l; t.x += dx; t.y += dy; if(t.o !== undefined) t.o += up; M.T.push(t); } n[j + 1] = n[j] + (old ? 0 : 1); });
     X.P.forEach(function(g){
       var l = L[g.l], k = pk(l, g.p, g.f, dx, dy); if(g.f !== 3 && seen.has(k)){ dup++; return; } mine.push(k);
       for(var j = 0; j < g.p.length; j += 2){ g.p[j] += dx; g.p[j + 1] += dy; } g.l = l; if(g.o !== undefined) g.o += up; if(g.f === 3) g.t = T0 + (n[Math.min(g.t, n.length - 1)] || 0);
@@ -367,9 +568,10 @@ function dwShRoles(B, only){
   const K = [...new Set(B.fl.map(o => o.k))];
   K.forEach(k => {
     if(only !== undefined && k !== only) return; const L = _dwShOf(B, k); if(k === "" || k === "x"){ L.forEach(o => { o.role = "out"; }); return; }
-    const top = Math.max(...L.map(o => o.w)) || 1, pt = o => (o.sys === "arch" ? 100 : !o.sys ? 60 : DW_SH_ELV.has(o.sys) ? 40 : 20) + 10 * o.w / top + (o.fr ? 1 : 0);
-    let m = L.find(o => o.own === "main") || L.filter(o => o.own !== "out" && o.own !== "over").sort((a, b) => pt(b) - pt(a))[0] || L.find(o => o.own !== "out") || null; const has = new Set([m && m.sys]);
-    L.forEach(o => { if(o === m){ o.role = "main"; return; } if(o.own && o.own !== "main"){ o.role = o.own; if(o.role === "over") has.add(o.sys); return; } o.role = DW_SH_ELV.has(o.sys) && !has.has(o.sys) ? "over" : "out"; if(o.role === "over") has.add(o.sys); });
+    const top = Math.max(...L.map(o => o.w)) || 1, pt = o => (o.sys === "arch" ? 100 : !o.sys || (o.sf === "l" || o.sf === "w") ? 60 : DW_SH_ELV.has(o.sys) ? 40 : 20) + 10 * o.w / top + (o.fr ? 1 : 0);
+    const adds = (o, seen) => { if(!o.hl) return false; let n = 0; o.hl.forEach((w, l) => { if(w >= 3 && !(seen.get(l) > 0.4 * w)) n++; }); return n > 0; };      // v351
+    let m = L.find(o => o.own === "main") || L.filter(o => o.own !== "out" && o.own !== "over").sort((a, b) => pt(b) - pt(a))[0] || L.find(o => o.own !== "out") || null; const has = new Set([m && ((m.sf === "l" || m.sf === "w") ? "" : m.sys)]), seen = new Map(m && m.hl || []);
+    L.forEach(o => { if(o === m){ o.role = "main"; return; } if(o.own && o.own !== "main"){ o.role = o.own; if(o.role === "over") has.add(o.sys); return; } o.role = ((o.sf === "l" || o.sf === "w") || !o.sys ? adds(o, seen) : DW_SH_ELV.has(o.sys) ? !has.has(o.sys) : o.sys === "pow" && adds(o, seen)) ? "over" : "out"; if(o.role === "over"){ if(o.sf !== "l" && o.sf !== "w") has.add(o.sys); (o.hl || []).forEach((w, l) => seen.set(l, Math.max(seen.get(l) || 0, w))); } });
   });
 }
 // The floors as they will be made, the highest first: [{k, nm, lb, main, over:[…]}]
@@ -478,30 +680,44 @@ function _dwShThumbs(B){
 function _dwShRef(B){ const F = dwShFloors(B).map(f => f.main), n = F.filter(o => typeof o.k === "number"); return n.find(o => o.k === 0) || n.filter(o => o.k > 0).sort((a, b) => a.k - b.k)[0] || n[0] || F.find(o => o.k !== "o") || F[0]; }
 // the sheet that one lies over: a sheet of the same floor over its plan, a floor over the ground floor
 function _dwShOver(B, o){ if(o.role === "over") return B.fl.find(q => q.k === o.k && q.role === "main"); const r = _dwShRef(B); return o === r ? null : r; }
-function _dwShLine(B, o){
+function _dwShLine(B, o, R){
   const t = _dwShOver(B, o); if(!t){ o.mv = {dx:0, dy:0, how:"ref", t:0}; return; }
-  if(o.mv && o.mv.t === t.no) return;
+  if(o.mv && o.mv.t === t.no && !R) return;
   const on = B.idxOn || (B.idxOn = new Set(B.sc.layers.filter(l => B.keep.has(l.n)).map(l => l.i))), up = (DW_UNITS[B.unit] || DW_UNITS.mm).upm;
-  let r = null; try{ r = dwShAlign(B.sc, t.a, o.a, l => on.has(l), up); }catch(e){ r = null; }
   const w = q => q.a[2] - q.a[0], h = q => q.a[3] - q.a[1], same = o.fr && t.fr && Math.abs(w(o) - w(t)) < 0.03 * w(t) && Math.abs(h(o) - h(t)) < 0.03 * h(t), by = {dx:t.a[0] - o.a[0], dy:t.a[1] - o.a[1]};
+  // v351: by the lift, the stairs, the columns and the walls, over every floor that has its place already
+  const F = o.g && t.g && o.gu === up ? (() => { try{ return dwShFit(o.g, [{g:t.g, dx:0, dy:0}].concat(R || []), up); }catch(e){ console.warn("dwShFit", e); return []; } })() : [];
+  let r = F[0] || null; if(!F.length) try{ r = dwShAlign(B.sc, t.a, o.a, l => on.has(l), up); }catch(e){ r = null; }
   o.mv = r && r.ok ? {dx:r.dx, dy:r.dy, s:r.s, how:"lines"} : same ? {dx:by.dx, dy:by.dy, s:0, how:"sheet"} : r ? {dx:r.dx, dy:r.dy, s:r.s, how:"guess"} : {dx:(t.a[0] + t.a[2] - o.a[0] - o.a[2]) / 2, dy:(t.a[1] + t.a[3] - o.a[1] - o.a[3]) / 2, s:0, how:"none"};
-  o.mv.t = t.no; o.mv.by = by; o.mv.auto = [o.mv.dx, o.mv.dy, o.mv.how];
+  o.mv.t = t.no; o.mv.by = by; o.mv.on = o.mv.how === "sheet" || !r ? [] : r.by || []; o.mv.alt = F.map(q => [q.dx, q.dy, q.by]); o.mv.ai = 0; o.mv.auto = [o.mv.dx, o.mv.dy, o.mv.how, o.mv.on];
+}
+// First every floor over the ground floor; then those that are not sure, over all that are.
+async function _dwShLineAll(B, L, say){
+  const tick = async i => { await new Promise(r => setTimeout(r, 0)); if(_dwBig !== B) return false; if(say) say(i); return true; }, ref = _dwShRef(B); let n = 0;
+  for(const o of L){ if(!await tick(++n)) return false; _dwShLine(B, o); }
+  const own = L.filter(o => o.role === "main" && o.k !== "o"), sure = () => own.filter(o => o.mv && o.g && (o.mv.how === "lines" || o.mv.how === "hand")).map(o => ({g:o.g, dx:o.mv.dx, dy:o.mv.dy}));
+  if(ref && ref.g) for(const o of own){ if(!o.g || o.mv.how === "lines" || o.mv.how === "hand") continue; const R = sure(); if(!R.length) break; if(!await tick(n)) return false; const was = o.mv; _dwShLine(B, o, R); if(o.mv.how !== "lines" && was.s > o.mv.s) o.mv = was; }
+  return true;
 }
 window.dwShNext = async function(){
   const B = _dwBig; if(!B || !B.fl) return; const F = dwShFloors(B); if(!F.length) return toast("Give at least one drawing a floor");
   if(!String(B.bd.nm || "").trim()) return toast("Give the building a name");
   const L = _dwShLines(B); if(!L.length) return dwShImport(); B.idxOn = null;
-  dwBusy("Lining up the floors", "Looking for the lines they share…");
-  for(let i = 0; i < L.length; i++){ await new Promise(r => setTimeout(r, 0)); if(_dwBig !== B) return; dwBusyMsg(`${i + 1} of ${L.length}\u2026`); _dwShLine(B, L[i]); }
+  dwBusy("Lining up the floors", "Looking for the lift, the stairs and the columns they share\u2026");
+  const up = (DW_UNITS[B.unit] || DW_UNITS.mm).upm;
+  if(B.fl.some(o => o.gu !== up)){ B.fl.forEach(o => { if(o.a0 && o.gu !== up) o.a = o.a0; o.mv = null; }); try{ await dwShFine(B.S, B.fl, B.sc.layers.map(l => l.n), up); }catch(e){} if(_dwBig !== B) return; B.shT = null; }      // the units were changed
+  if(!await _dwShLineAll(B, L, i => dwBusyMsg(`${i} of ${L.length}\u2026`))) return;
   const q = L.find(o => o.mv.how === "guess" || o.mv.how === "none") || L.find(o => o.mv.how === "sheet") || L[0]; B.bd.ln = q.no; B.bd.z = 1; B.bd.step = 0.1; L.forEach(o => { o.lr = _dwShBad(o) ? 0 : o.mv.how === "sheet" ? 1 : 2; }); dwShLinePanel();
 };
+// "Lift, stairs and columns meet."
+function dwShMeet(by){ const N = {lift:"lift", stairs:"stairs", columns:"columns", grid:"grid lines", walls:"walls"}, L = (by || []).map(k => N[k]).filter(Boolean); if(!L.length) return ""; const s = L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]; return s[0].toUpperCase() + s.slice(1) + (L.length === 1 && L[0] === "lift" ? " meets." : " meet."); }
 // the sheets that have a place to check: every floor but the first one, and what lies over a plan
 function _dwShLines(B){ const r = _dwShRef(B); return dwShFloors(B).slice().reverse().flatMap(f => (f.main === r || (f.k === "o" && B.bd.out !== "g") ? [] : [f.main]).concat(f.over)); }
 const _dwShLn = (B, o) => (o.k === "o" ? "OUT" : /-/.test(String(o.k)) && typeof o.k !== "number" ? o.k : dwShFloorLb(o.k)) + (o.role === "over" ? " \u00B7 " + (dwShSys(o.sys) || o.no) : "");
 const _dwShBad = o => o.mv && (o.mv.how === "guess" || o.mv.how === "none");
 function dwShLinePanel(){
   const B = _dwBig, L = _dwShLines(B).slice().sort((p, q) => (p.lr == null ? 2 : p.lr) - (q.lr == null ? 2 : q.lr)), o = B.fl[B.bd.ln - 1], t = _dwShOver(B, o), m = o.mv, up = (DW_UNITS[B.unit] || DW_UNITS.mm).upm;
-  const say = {lines:"The lines of both agree.", sheet:"Too few lines agree, so it lies by the corner of its border. Look at stairs and columns.", guess:"This is only a guess. Move it until stairs and columns meet.", none:"Nothing in common was found. Move it to its place.", hand:"Placed by you."}[m.how] || "";
+  const say = {lines:dwShMeet(m.on) || "The lines of both agree.", sheet:"Too few lines agree, so it lies by the corner of its border. Look at stairs and columns.", guess:"Not sure: this is the likeliest place. Stairs, lift and columns have to meet.", none:"Nothing in common was found. Move it to its place.", hand:"Placed by you."}[m.how] || "";
   dwSheet(`${dwSheetHead("Line up the floors", B.bd.nm)}<div class="dw-body" id="shLine">
     <div class="bg-chips">${L.map(q => `<button type="button" class="${q === o ? "on" : ""}" onclick="dwShLn(${q.no})">${_dwShBad(q) ? "\u26A0 " : q.mv.how === "sheet" ? "? " : "\u2713 "}${escapeHtml(_dwShLn(B, q))}</button>`).join("")}</div>
     <canvas id="shCv" class="sh-cv" role="img" aria-label="One floor over the other"></canvas>
@@ -509,7 +725,7 @@ function dwShLinePanel(){
     <div class="${_dwShBad(o) ? "dw-warn" : "dw-note"}">${say}${m.how === "lines" ? "" : " Drag it on the picture, or use the arrows."}</div>
     <div class="sh-nud"><button type="button" aria-label="Left" onclick="dwShNud(-1,0)">\u25C0</button><button type="button" aria-label="Up" onclick="dwShNud(0,1)">\u25B2</button><button type="button" aria-label="Down" onclick="dwShNud(0,-1)">\u25BC</button><button type="button" aria-label="Right" onclick="dwShNud(1,0)">\u25B6</button>
       <select aria-label="Step" onchange="_dwBig.bd.step=+this.value">${[[1, "1 m"], [0.1, "10 cm"], [0.01, "1 cm"]].map(q => `<option value="${q[0]}" ${q[0] === B.bd.step ? "selected" : ""}>${q[1]}</option>`).join("")}</select></div>
-    <div class="sh-nud">${o.fr && t.fr ? `<button type="button" class="tx" onclick="dwShBy('sheet')">By the border</button>` : ""}<button type="button" class="tx" onclick="dwShBy('auto')">As found</button></div>
+    <div class="sh-nud">${(m.alt || []).length > 1 ? `<button type="button" class="tx" onclick="dwShAlt()">Another likely place</button>` : ""}${o.fr && t.fr ? `<button type="button" class="tx" onclick="dwShBy('sheet')">By the border</button>` : ""}<button type="button" class="tx" onclick="dwShBy('auto')">As found</button></div>
   </div><div class="dw-ft"><button class="btn btn-secondary" onclick="dwBigPanel()">Back</button><button class="btn btn-primary" onclick="dwShImport()">Make the building</button></div>`, {sticky:true, wide:true});
   const x = document.querySelector("#dwSheet .dw-x"); if(x) x.setAttribute("onclick", "dwBigDrop()");
   _dwShCvOn(); _dwShCvDraw();
@@ -517,14 +733,25 @@ function dwShLinePanel(){
 window.dwShLn = function(no){ _dwBig.bd.ln = no; _dwBig.bd.z = 1; _dwBig.bd.pan = null; dwShLinePanel(); };
 window.dwShZoom = function(f){ const D = _dwBig.bd; D.z = Math.max(0.5, Math.min(40, (D.z || 1) * f)); _dwShCvDraw(); };
 window.dwShNud = function(x, y){ const B = _dwBig, o = B.fl[B.bd.ln - 1], s = B.bd.step * (DW_UNITS[B.unit] || DW_UNITS.mm).upm; o.mv.dx += x * s; o.mv.dy += y * s; const re = o.mv.how !== "hand"; o.mv.how = "hand"; re ? dwShLinePanel() : _dwShCvDraw(); };
-window.dwShBy = function(k){ const B = _dwBig, m = B.fl[B.bd.ln - 1].mv; if(k === "sheet"){ m.dx = m.by.dx; m.dy = m.by.dy; m.how = "hand"; } else { m.dx = m.auto[0]; m.dy = m.auto[1]; m.how = m.auto[2]; } dwShLinePanel(); };
+window.dwShBy = function(k){ const B = _dwBig, m = B.fl[B.bd.ln - 1].mv; if(k === "sheet"){ m.dx = m.by.dx; m.dy = m.by.dy; m.how = "hand"; } else { m.dx = m.auto[0]; m.dy = m.auto[1]; m.how = m.auto[2]; m.on = m.auto[3]; } dwShLinePanel(); };
+// the places that came next, one after the other
+window.dwShAlt = function(){ const B = _dwBig, m = B.fl[B.bd.ln - 1].mv; if(!m.alt || m.alt.length < 2) return; m.ai = ((m.ai || 0) + 1) % m.alt.length; const q = m.alt[m.ai]; m.dx = q[0]; m.dy = q[1]; m.on = q[2]; m.how = m.ai ? "hand" : m.auto[2]; dwShLinePanel(); };
 function _dwShCvV(B, cv){ const o = B.fl[B.bd.ln - 1], a = _dwShOver(B, o).a, w = cv.clientWidth || 300, h = cv.clientHeight || 260, D = B.bd, k = Math.min((w - 12) / (a[2] - a[0]), (h - 12) / (a[3] - a[1])) * (D.z || 1), c = D.pan || [(a[0] + a[2]) / 2, (a[1] + a[3]) / 2]; return {w, h, k, x:w / 2 - k * c[0], y:h / 2 + k * c[1]}; }
 function _dwShCvDraw(){
   const B = _dwBig, cv = document.getElementById("shCv"); if(!B || !cv) return; const o = B.fl[B.bd.ln - 1], t = _dwShOver(B, o), v = _dwShCvV(B, cv), dpr = Math.min(3, window.devicePixelRatio || 1), sc = B.sc, S = sc.seg;
   if(cv.width !== Math.round(v.w * dpr) || cv.height !== Math.round(v.h * dpr)){ cv.width = Math.round(v.w * dpr); cv.height = Math.round(v.h * dpr); }
   const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, v.w, v.h); if(!B.shT) _dwShThumbs(B);
   const draw = (q, dx, dy, c, lw) => { const ids = B.shT[q.no - 1], st = Math.max(1, Math.floor(ids.length / 9000)); g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); for(let z = 0; z < ids.length; z += st){ const i = 4 * ids[z], l = B.idx.get(sc.lay[ids[z]]); if(l && !B.keep.has(l.n)) continue; g.moveTo((S[i] + sc.ox + dx) * v.k + v.x, v.y - (S[i + 1] + sc.oy + dy) * v.k); g.lineTo((S[i + 2] + sc.ox + dx) * v.k + v.x, v.y - (S[i + 3] + sc.oy + dy) * v.k); } g.stroke(); };
+  const X = x => x * v.k + v.x, Y = y => v.y - y * v.k;
+  if(t.g && o.g && t.g.L.length && o.g.L.length){ dwShInk(g, t.g, X, Y, 0, 0, "#8D99A6", 1.8); dwShInk(g, o.g, X, Y, o.mv.dx, o.mv.dy, "#E65100", 0.9); return; }
   draw(t, 0, 0, "#8D99A6", 1.6); g.globalAlpha = 0.85; draw(o, o.mv.dx, o.mv.dy, "#E65100", 0.8); g.globalAlpha = 1;
+}
+// One floor's lines, with its lift crossed and its stairs filled: what has to meet can be seen at a glance.
+function dwShInk(g, G, X, Y, dx, dy, c, lw){
+  const a = G.ang * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), P = (x, y) => [X(x * ca - y * sa + dx), Y(x * sa + y * ca + dy)], line = (x0, y0, x1, y1) => { const p = P(x0, y0), q = P(x1, y1); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); };
+  g.strokeStyle = g.fillStyle = c; g.lineWidth = lw; g.beginPath(); G.L.forEach(l => l[0] ? line(l[1], l[2], l[1], l[3]) : line(l[2], l[1], l[3], l[1])); g.stroke();
+  g.lineWidth = lw * 1.8; g.beginPath(); G.lifts.forEach(l => { if(l.k !== "lift") return; line(l.x - l.w / 2, l.y - l.d / 2, l.x + l.w / 2, l.y + l.d / 2); line(l.x - l.w / 2, l.y + l.d / 2, l.x + l.w / 2, l.y - l.d / 2); }); g.stroke();
+  g.globalAlpha = 0.3; G.stairs.forEach(s => { const q = s.ax === "y" ? [[s.a, s.c], [s.b, s.c], [s.b, s.d], [s.a, s.d]] : [[s.c, s.a], [s.d, s.a], [s.d, s.b], [s.c, s.b]]; g.beginPath(); q.forEach((p, i) => { const z = P(p[0], p[1]); i ? g.lineTo(z[0], z[1]) : g.moveTo(z[0], z[1]); }); g.fill(); }); g.globalAlpha = 1;
 }
 function _dwShCvOn(){
   const cv = document.getElementById("shCv"); if(!cv) return; const P = new Map(); let d0 = 0, z0 = 1, how = "";
@@ -552,13 +779,19 @@ window.dwShImport = async function(){
   const nm = String(D.nm || "").trim(), made = [], put = [], lay = B.sc.layers, wgt = new Map(); lay.forEach(l => wgt.set(l.i, l));
   // a sheet over another leaves its own border and title block behind
   const edge = o => [..._dwShEdge(B.sc, o.a)].filter(i => { let n = 0, z = 0; (B.shT ? B.shT[o.no - 1] : []).forEach(q => { n++; if(B.sc.lay[q] === i) z++; }); return z < 0.2 * (n || 1); }).map(i => (wgt.get(i) || {}).n).filter(Boolean);
+  const title = o => { // its title, what says its scale under it, and nothing of the plan itself
+    const a = o.a, w = a[2] - a[0], h = a[3] - a[1], T = _dwShTexts(B.sc).map(t => Object.assign({}, t, {x:t.x + B.sc.ox, y:t.y + B.sc.oy})).filter(t => t.x > a[0] - 0.1 * w && t.x < a[2] + 0.1 * w && t.y > a[1] - 0.3 * h && t.y < a[3] + 0.15 * h), m = T.filter(t => t.s === o.nm).sort((p, q) => q.h - p.h)[0];
+    const L = T.filter(t => t.s.length < 90 && ((m && t.s === m.s) || ((t.k !== "" || t.sys) && /plan|layout|drawing|system|\u0645\u062E\u0637\u0637|\u0646\u0638\u0627\u0645/i.test(t.s)) || (m && t.h >= 0.8 * m.h && (t.k !== "" || t.sys) && Math.abs(t.y - m.y) < 6 * m.h)));
+    if(m) (B.sc.tall || []).concat(B.sc.names || []).forEach(t => { const s = _dwBigTxt(t); if(/^\s*(scale|\u0645\u0642\u064A\u0627\u0633)\b|^\s*1\s*:\s*\d+\s*$/i.test(s) && Math.abs(t.y - m.y) < 6 * m.h && Math.abs(t.x - m.x) < m.h * 20) L.push({x:t.x, y:t.y, h:t.h, s}); });
+    return L.slice(0, 40).map(t => ({x:t.x, y:t.y, h:t.h, k:_dwShTiK(t.s)})).filter(t => t.k.length > 1);
+  };
   if(!B.shT) _dwShThumbs(B);
   B.busy = true; try{ localStorage.setItem(DW_BIG_MARK, B.name + "|" + B.size); }catch(e){}
   _dwBigBar("Making the building", B.name);
   const clear = () => { put.forEach(f => { try{ dwFileDel(f.fid, f.parts); }catch(e){} }); try{ localStorage.removeItem(DW_BIG_MARK); }catch(e){} };
   try{
     for(let n = 0; n < F.length; n++){
-      const f = F[n], L = own(f).concat(f.around || []), areas = L.map((q, i) => ({a:q.o.a, dx:q.dx, dy:q.dy, ex:q.ex || 0, drop:i ? edge(q.o) : []})), E = _dwShEst(B, f); let mode = E.mode, r = null;
+      const f = F[n], L = own(f).concat(f.around || []), areas = L.map((q, i) => ({a:q.o.a, dx:q.dx, dy:q.dy, ex:q.ex || 0, drop:i ? edge(q.o) : [], ti:i ? title(q.o) : null, dv:f.k === "o" || q.ex ? 0 : 1})), E = _dwShEst(B, f); let mode = E.mode, r = null;
       B.stage = `${f.nm}, ${n + 1} of ${F.length}`;
       for(;;){
         r = await B.S.run("load", {keep:[...B.keep], areas, mode, texts:B.texts, hatch:B.hatch, fine:false, maxV:DW_BIG_MAXV, maxE:DW_BIG_MAXE, maxB:3e8, tol:E.tol, min:E.min, goal:DW_BIG_LIGHT, clip:true, top:up * 1.2, step:up / 1000});
@@ -598,7 +831,7 @@ async function _dwShDocs(B, M, nm, up){
   const mz = L.some(x => x.k === 0.5), top = Math.max(0, ...L.filter(x => typeof x.k === "number").map(x => x.k)) + (mz ? 1 : 0), out = [];
   const seen = new Set(); L.forEach(x => {
     if(x.k !== "o" && seen.has(x.k)) return; seen.add(x.k); const o = x.q.f.main, lb = dwShFloorLb(x.k), t = dwShFloorNm(x.k), d = Object.assign(dwClone(base), {id:dwId("dwg"), title:`${nm} \u2014 ${t}`, sheetNo:`${no}-${lb}`, lvl:lb, upm:up, units:B.unit, org:x.q.org, bg:dwClone(x.q.bg), bgMode:B.col, items:[], cables:[], zones:[], notes:[], revs:[], createdAt:now, createdBy:me, updatedAt:now, updatedBy:me});
-    if(x.k !== "o"){ d.bld = {id, nm, no, i:x.k === "r" ? top + 1 : x.k === 0.5 ? 1 : x.k > 0 && mz ? x.k + 1 : x.k, lb, h:x.k === "r" ? 2.8 : D.h, st:DW_BLD_ST}; if(x.k === "r") d.bld.rf = 1; const m = o === ref ? null : o.mv; if(m && (m.dx || m.dy)){ d.bld.ox = dwRound(m.dx / up, 4); d.bld.oy = dwRound(m.dy / up, 4); } }
+    if(x.k !== "o"){ d.bld = {id, nm, no, i:x.k === "r" ? top + 1 : x.k === 0.5 ? 1 : x.k > 0 && mz ? x.k + 1 : x.k, lb, h:x.k === "r" ? 2.8 : D.h, st:DW_BLD_ST}; if(x.k === "r") d.bld.rf = 1; const m = o === ref ? null : o.mv; if(m && (m.dx || m.dy)){ d.bld.ox = dwRound(m.dx / up, 4); d.bld.oy = dwRound(m.dy / up, 4); } if(m) d.bld.sit = m.how === "lines" ? "ok" : m.how === "hand" ? "hand" : "ask"; }
     out.push({d, ref:o === ref && !out.some(y => y.ref)});
   });
   const first = free ? out.find(x => x.ref) || out[0] : null, rest = out.filter(x => x !== first).map(x => x.d);
@@ -616,7 +849,8 @@ function _dwShDone(R, made, how){
   dwSheet(`${dwSheetHead("The building is made", R.nm)}<div class="dw-body"><p class="dw-p">${F.length} floor${F.length === 1 ? "" : "s"}${O ? " and the outside area" : ""}, each a drawing of its own${F.length > 1 ? ", one over the other" : ""}.</p>${F.slice().reverse().map(row).join("")}${O ? row(O) : ""}
     ${no.length ? `<div class="dw-warn">${no.map(m => escapeHtml(m.f.nm)).join(", ")}: nothing to draw in the chosen layers, so no drawing was made.</div>` : ""}
     ${(() => { const q = R.docs.filter(d => { const m = made.find(z => z.bg && z.bg.fid === d.bg.fid); return m && m.mode !== "cad"; }); return q.length ? `<div class="dw-warn">${q.map(d => escapeHtml(d.lvl)).join(", ")}${how === "auto" ? ": too much for a phone to edit, so it came in as outlines." : ": outlines, as you chose."} ${q.length === 1 ? "Its" : "Their"} cameras and readers show, but cannot become Gir\u00EAk's devices. For that, import again and keep fewer layers, or choose Objects you can edit.</div>` : ""; })()}
-    <div class="dw-note">Next, on each floor: the walls in 3D, then the cameras and access devices of the file. Girêk offers both when you open the floor, and you check them before they are kept.</div></div>
+    ${(() => { const q = F.filter(d => d.bld.sit === "ask"); return q.length ? `<div class="dw-warn">${q.map(d => escapeHtml(d.lvl)).join(", ")}: Gir\u00EAk is not sure ${q.length === 1 ? "it stands" : "they stand"} over the floor below. Check ${q.length === 1 ? "its place" : "their places"} in the list of floors, before the walls.</div>` : ""; })()}
+    <div class="dw-note">Two steps are left on each floor: its walls, stairs and lifts, then its cameras and access devices. Nothing of them is in 3D before that. Gir\u00EAk leads you from floor to floor, and you check each before it is kept.</div></div>
     <div class="dw-ft"><button class="btn btn-secondary" onclick="dwShGoTo(false)">See the building</button><button class="btn btn-primary" onclick="dwShGoTo(true)">Start with ${escapeHtml((R.docs.find(d => d.id === R.first) || {}).lvl || "the first floor")}</button></div>`, {sticky:true});
 }
 window.dwShGoTo = async function(go){
@@ -627,8 +861,10 @@ window.dwShGoTo = async function(go){
   await dwOpen(R.first, _dwE ? {swap:true} : undefined);
 };
 // The drawings on a plan that is in a drawing already (one that came in whole): [{a, nm, k, sys, z: a small picture's lines}] in the plan's units.
-function dwShOfBg(bg){
-  if(!bg || bg.kind !== "dxf" || !bg.layers) return []; if(bg._sh) return bg._sh;
+// v351: a floor that came out of a building's import is one drawing. And rooms, cabinets and halls of one plan are no drawings: they
+// have to bear the names of floors, or be sheets of one size that hold all there is.
+function dwShOfBg(bg, d){
+  if(!bg || bg.kind !== "dxf" || !bg.layers || (d && d.bld && d.bg && d.bg.nw)) return []; if(bg._sh) return bg._sh;
   const o = bg.o || [0, 0], seg = [], lay = [], wt = [], tall = []; let n = 0;
   bg.layers.forEach(L => L.polys.forEach(q => { if(q.f !== 2 && !q.w) n += (q.p.length >> 1) - 1; }));
   const long = Math.max(1, Math.ceil(n / 160000));                              // of very many lines a part tells the same
@@ -638,10 +874,15 @@ function dwShOfBg(bg){
   const sc = {seg:Float64Array.from(seg), lay:Int32Array.from(lay), wt:Float64Array.from(wt), tall:tall.slice(0, 400), names, ox:o[0], oy:o[1], layers:bg.layers.map((L, i) => ({i, n:L.n}))}; let F = [];
   try{ F = dwShFind(sc); if(F.length > 1) dwShTitles(sc, F); }catch(e){ console.warn("sheets of the plan", e); F = []; }
   F = F.filter(q => q.k !== "x"); if(F.length < 2) F = [];
+  if(F.length){
+    const nm = new Set(F.filter(q => q.k !== "").map(q => q.k)).size > 1 ? 2 : F.filter(q => q.k !== "" && q.sf !== "l").length, W = q => q.a[2] - q.a[0], H = q => q.a[3] - q.a[1], fr = F.filter(q => q.fr), e = bg.ext || {minX:0, minY:0, maxX:1, maxY:1}, u = d ? dwUpm(d) || 0 : 0;
+    const same = fr.filter(q => fr.filter(p => Math.abs(W(p) - W(q)) < 0.05 * W(q) && Math.abs(H(p) - H(q)) < 0.05 * H(q)).length > 1), big = !u || same.every(q => Math.max(W(q), H(q)) > 15 * u), all = same.reduce((s, q) => s + W(q) * H(q), 0) > 0.5 * (e.maxX - e.minX) * (e.maxY - e.minY), said = F.filter(q => q.sf === "t" && /plan|layout|elevation|section|detail|schedule|level|\u0645\u062E\u0637\u0637/i.test(q.nm || "")).length;
+    if(!(nm > 1 || said > 1 || (same.length > 1 && fr.length === F.length && big && all))) F = [];
+  }
   F.forEach(q => { const w = q.a[2] - q.a[0], h = q.a[3] - q.a[1], L = []; for(let i = 0; i < lay.length; i++){ const x = (seg[4 * i] + seg[4 * i + 2]) / 2 + o[0], y = (seg[4 * i + 1] + seg[4 * i + 3]) / 2 + o[1]; if(x >= q.a[0] && x <= q.a[2] && y >= q.a[1] && y <= q.a[3]) L.push(i); } const st = Math.max(1, Math.floor(L.length / 1500)); let d = ""; const z = 100 / Math.max(w, h); for(let i = 0; i < L.length; i += st){ const k = 4 * L[i], X = v => ((v + o[0] - q.a[0]) * z).toFixed(1), Y = v => ((q.a[3] - v - o[1]) * z).toFixed(1); d += `M${X(seg[k])} ${Y(seg[k + 1])}L${X(seg[k + 2])} ${Y(seg[k + 3])}`; } q.svg = `<svg class="sh-th" viewBox="-4 -4 ${(w * z + 8).toFixed(1)} ${(h * z + 8).toFixed(1)}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width=".8"/></svg>`; });
   Object.defineProperty(bg, "_sh", {value:F, configurable:true, enumerable:false, writable:true});
   return F;
 }
 // one drawing's share of a sheet that holds several
 function dwShShare(L, e){ const w = e.maxX - e.minX, h = e.maxY - e.minY, R = L.map(q => Math.max((q.a[2] - q.a[0]) / w, (q.a[3] - q.a[1]) / h)).filter(v => v > 0).sort((a, b) => a - b); return L.length > 1 && R.length ? R[R.length >> 1] : 0; }
-Object.assign(window, {dwShShare, dwShOfBg, dwShLook, dwShFind, dwShTitles, dwShName, dwShAlign, dwShInit, dwShPanel, dwShFloors, dwShRoles});
+Object.assign(window, {dwShMeet, dwShInk, dwShFine, dwShFit, dwShShare, dwShOfBg, dwShLook, dwShFind, dwShTitles, dwShName, dwShAlign, dwShInit, dwShPanel, dwShFloors, dwShRoles});

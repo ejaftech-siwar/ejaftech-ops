@@ -214,7 +214,7 @@ function dwArchModel(d){
 }
 function _dwaBuild(walls, opens, u){
   const tol = u > 0 ? u * 0.002 : 1e-6;
-  const m = {u, tol, W:new Map(), recs:[], pieces:[], full:[], lines:[], lown:[], glines:[], glassC:[], seps:[], bnd:[], O:new Map(), nodes:[]};
+  const m = {u, tol, W:new Map(), recs:[], pieces:[], full:[], lines:[], lown:[], glines:[], glassC:[], seps:[], bnd:[], free:[], O:new Map(), nodes:[]};
   walls.forEach(w => {
     if(!w || !Array.isArray(w.a) || !Array.isArray(w.b)) return;
     const ax = Number(w.a[0]), ay = Number(w.a[1]), bx = Number(w.b[0]), by = Number(w.b[1]);
@@ -391,8 +391,8 @@ function _dwaBuild(walls, opens, u){
       const p = _dwaSlab(poly, r, lo, Infinity); if(p) m.pieces.push({r, poly:p});
       cutSeg(r, A.lc, B.rc, L); cutSeg(r, A.rc, B.lc, L);
       m.bnd.push([A.lc[0], A.lc[1], B.rc[0], B.rc[1]], [A.rc[0], A.rc[1], B.lc[0], B.lc[1]]);
-      if(A.free){ L.push(A.rc[0], A.rc[1], A.lc[0], A.lc[1]); m.bnd.push([A.rc[0], A.rc[1], A.lc[0], A.lc[1]]); }
-      if(B.free){ L.push(B.rc[0], B.rc[1], B.lc[0], B.lc[1]); m.bnd.push([B.rc[0], B.rc[1], B.lc[0], B.lc[1]]); }
+      if(A.free){ L.push(A.rc[0], A.rc[1], A.lc[0], A.lc[1]); m.bnd.push([A.rc[0], A.rc[1], A.lc[0], A.lc[1]]); m.free.push({a:A.rc, b:A.lc, d:[-r.dir[0], -r.dir[1]], r}); }
+      if(B.free){ L.push(B.rc[0], B.rc[1], B.lc[0], B.lc[1]); m.bnd.push([B.rc[0], B.rc[1], B.lc[0], B.lc[1]]); m.free.push({a:B.rc, b:B.lc, d:[r.dir[0], r.dir[1]], r}); }
       if(glass){
         const c = (r.L - r.R) / 2, t0 = Math.max(_dwaTof(r, A.lc), _dwaTof(r, A.rc)), t1 = Math.min(_dwaTof(r, B.rc), _dwaTof(r, B.lc));
         if(t1 > t0) cutSeg(r, _dwaPt(r, t0, c), _dwaPt(r, t1, c), m.glassC);

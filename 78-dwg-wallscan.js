@@ -16,7 +16,7 @@
 function _dwWlRead(In, o){
   var S = In.S, F = In.F, TMIN = o.tmin || 0.05, TMAX = o.tmax || 0.45, PI = Math.PI, i, j, k, work = 0;
   var SKIP = 0.012;                                                   // two faces this near are one face
-  function tick(n){ work += n; if(work > 6e7){ var e = new Error("dense"); e.dense = 1; throw e; } }
+  function tick(n){ work += n; if(work > (o.work || 6e7)){ var e = new Error("dense"); e.dense = 1; throw e; } }
 
   // ── 1. the lines, gathered by direction ──
   var G = [], tot = 0;
@@ -403,6 +403,22 @@ function _dwWlRead(In, o){
     L.forEach(function(p){ R.forEach(function(q){ if(p.sw !== q.sw) return; var d = Math.abs(p.r + q.r - g); if(d <= fit && (d += (p.o + q.o) / 2, !best || d < best.d)) best = {d:d, st:"double", hg:"a", sw:p.sw, u:[p.a.z, q.a.z]}; }); });
     return best;
   }
+  // v351: a door drawn as a leaf alone, standing open at some angle, with no arc: its hinge is at one side of the gap, it is as long
+  // as the gap is wide, and its other end stands clear of the wall
+  var LX = Near(1), leaves = (In.leaf || []).map(function(q, z){ var l = {z:z, e:[[q[0], q[1]], [q[2], q[3]]], r:Math.hypot(q[2] - q[0], q[3] - q[1]), t:q[4], w:q[5]}; l.e.forEach(function(p){ LX.put(l, p[0], p[1], p[0], p[1], 0.05); }); return l; }), usedLeaf = new Set();
+  function leafIn(v, s0, s1){
+    var g = s1 - s0, t = v.c1 - v.c0, C = v.C, L = [], R = [], best = null; if(g < 0.5 || g > 3.3 || !leaves.length) return null;
+    [s0, s1].forEach(function(s, right){ var P = pt(C, s, axis(v)); LX.at(P[0], P[1], t / 2 + 0.25).forEach(function(l){ if(usedLeaf.has(l.z)) return; [0, 1].forEach(function(e){
+      var a = l.e[e], b = l.e[1 - e], as = a[0] * C.ux + a[1] * C.uy, ac = -a[0] * C.uy + a[1] * C.ux - axis(v), bs = b[0] * C.ux + b[1] * C.uy, bc = -b[0] * C.uy + b[1] * C.ux - axis(v), dir = right ? -1 : 1;
+      if(Math.abs(as - s) > 0.12 || Math.abs(ac) > t / 2 + 0.1 || (bs - as) * dir < -0.12 * l.r) return;                   // the hinge at the jamb, the leaf over the gap or straight out
+      if(l.w && !l.t && (Math.abs(bs - as) < 0.14 * l.r)) return;                                                            // a line of the walls' own, square to this one, is another wall's face
+      var off = Math.abs(bc) - t / 2; if(off < 0.25 * l.r || (Math.abs(bc - ac) < 0.3 * l.r)) return;                      // open: it stands off the wall
+      (right ? R : L).push({l:l, r:l.r, hg:right ? "b" : "a", sw:bc > 0 ? 1 : -1, o:Math.abs(as - s) + Math.max(0, Math.abs(ac) - t / 2), th:l.t}); }); }); });
+    var fit = 0.05 + 0.08 * g, say = function(d, q){ if(!best || d < best.d) best = Object.assign({d:d}, q); };
+    L.concat(R).forEach(function(q){ var d = Math.abs(q.r - g); if(d <= fit) say(d + q.o + (q.th ? 0 : 0.05), {st:"single", hg:q.hg, sw:q.sw, lf:[q.l.z], r:q.r}); });
+    L.forEach(function(p){ R.forEach(function(q){ if(p.l === q.l) return; var d = Math.abs(p.r + q.r - g); if(p.sw === q.sw && d <= fit) say(d + (p.o + q.o) / 2, {st:"double", hg:"a", sw:p.sw, lf:[p.l.z, q.l.z]}); }); });
+    return best;
+  }
   // lines of the other layers, and lines of the walls' own that are not faces, to know a window by
   var EV = Near(1), evN = 0;
   for(i = 0; i < F.length; i++){
@@ -438,7 +454,7 @@ function _dwWlRead(In, o){
   // The end of a short return beside the door, where the leaf stops, is the opening's true edge.
   function add(v, s0, s1, q){
     if(q.r && s1 - s0 - q.r > 0.045){ var E = inside(v, s0, s1).over.filter(function(x){ return x.w && x.s > s0 + 0.03 && x.s < s1 - 0.03; }), far = q.hg === "a" ? s0 + q.r : s1 - q.r, at = E.filter(function(x){ return Math.abs(x.s - far) < 0.04; })[0]; if(at){ if(q.hg === "a") s1 = at.s; else s0 = at.s; } }
-    opens.push({v:v, s0:s0, s1:s1, k:q.k || "door", st:q.st || (q.k === "win" ? "fixed" : "single"), hg:q.hg || "a", sw:q.sw || 1}); (q.u || []).forEach(function(z){ usedArc.add(z); });
+    opens.push({v:v, s0:s0, s1:s1, k:q.k || "door", st:q.st || (q.k === "win" ? "fixed" : "single"), hg:q.hg || "a", sw:q.sw || 1}); (q.u || []).forEach(function(z){ usedArc.add(z); }); (q.lf || []).forEach(function(z){ usedLeaf.add(z); });
   }
   cls.forEach(function(C){
     sameLine(C).forEach(function(g){
@@ -448,7 +464,7 @@ function _dwWlRead(In, o){
         if(!(v.eb && w.ea) && d > 0.3 && d <= 6.5){
           var X = between(v, s0, s1); if(X && ((v.eb && X.w === v.eb.w) || (w.ea && X.w === w.ea.w))) X = null;
           if(!X){
-            var q = !v.sg && d > 3.6 ? null : doorIn(v, s0, s1); if(!q && !(v.eb || w.ea)) q = winIn(v, s0, s1);
+            var q = !v.sg && d > 3.6 ? null : doorIn(v, s0, s1); if(!q && !(v.eb || w.ea)) q = winIn(v, s0, s1); if(!q || (q.k === "win" && d < 3.3)) q = leafIn(v, s0, s1) || q;
             v.xg = w.xg = 1;
             if(q){ weld(v, w); add(v, s0, s1, q); opens.forEach(function(x){ if(x.v === w) x.v = v; }); continue; }
             if(!v.eb && !w.ea) gaps.push({v:v, w:w, s0:v.b, s1:w.a});
@@ -463,7 +479,7 @@ function _dwWlRead(In, o){
   // a door between a wall's free end and the wall it would run into
   W.forEach(function(v){ [0, 1].forEach(function(e){
     if(e ? v.eb : v.ea) return; var s = e ? v.b : v.a, X = between(v, s, s + (e ? 3.2 : -3.2)); if(!X || X.k < 0.4) return;
-    var q = e ? doorIn(v, s, X.f) : doorIn(v, X.f, s); if(!q){ var w = X.k < 3.2 && e ? winIn(v, s, X.f) : winIn(v, X.f, s); if(w && w.k === "win") q = w; } if(!q) return;
+    var q = e ? doorIn(v, s, X.f) : doorIn(v, X.f, s); if(!q){ var w = X.k < 3.2 && e ? winIn(v, s, X.f) : winIn(v, X.f, s); if(w && w.k === "win") q = w; } if(!q || q.k === "win") q = (e ? leafIn(v, s, X.f) : leafIn(v, X.f, s)) || q; if(!q) return;
     if(gaps.some(function(p){ return (p.v === v && e) || (p.w === v && !e); })) gaps = gaps.filter(function(p){ return !((p.v === v && e) || (p.w === v && !e)); });
     add(v, e ? s : X.f, e ? X.f : s, q); var h = {w:X.w, k:X.k, s:X.s, r:X.r, o:Math.abs(X.s - X.f)}; if(e){ v.b = X.f; v.eb = h; } else { v.a = X.f; v.ea = h; }
   }); });
@@ -479,7 +495,7 @@ function _dwWlRead(In, o){
   });
   W.forEach(function(v){
     if(v.sg || v.b - v.a < 0.5) return;
-    var I = inside(v, v.a, v.b), L = I.along.filter(function(q){ var l = q.b - q.a; return q.in && l > 0.35 && l < 6.5 && l < 0.97 * (v.b - v.a); }), done = [];
+    var I = inside(v, v.a, v.b), L = I.along.filter(function(q){ var l = q.b - q.a; return q.in && l > 0.35 && l < 6.5 && l < 0.97 * (v.b - v.a) && q.a > v.a - 0.05 && q.b < v.b + 0.05; }), done = [];                 // v351: within this wall, not in the next one
     L.sort(function(p, q){ return (q.b - q.a) - (p.b - p.a); }).forEach(function(q){
       if(done.some(function(d){ return q.b > d[0] - 0.05 && q.a < d[1] + 0.05; }) || opens.some(function(x){ return x.v === v && q.b > x.s0 - 0.02 && q.a < x.s1 + 0.02; })) return;
       var a = I.over.map(function(x){ return x.s; }).filter(function(s){ return Math.abs(s - q.a) < 0.08; }), b = I.over.map(function(x){ return x.s; }).filter(function(s){ return Math.abs(s - q.b) < 0.08; });
@@ -502,12 +518,23 @@ function _dwWlRead(In, o){
   stretch();
 
   // the narrow space between two flights of stairs is not a wall: the treads of both end on it, and it joins nothing
+  if(treads.length > 3){ var TM = Near(1); treads.forEach(function(i){ TM.put(i, S[4 * i], S[4 * i + 1], S[4 * i + 2], S[4 * i + 3], 0.02); });      // v351: a handrail drawn over the treads
+    W.forEach(function(v){
+      if(v.wd || v.c1 - v.c0 > 0.35 || v.b - v.a > 9) return; var all = new Set(), n = 0; for(var s = v.a; s < v.b + 1; s += 1){ var P = pt(v.C, Math.min(s, v.b), axis(v)); TM.at(P[0], P[1], 0.3).forEach(function(i){ all.add(i); }); }
+      all.forEach(function(i){ var s0 = S[4 * i] * v.C.ux + S[4 * i + 1] * v.C.uy, s1 = S[4 * i + 2] * v.C.ux + S[4 * i + 3] * v.C.uy, c0 = -S[4 * i] * v.C.uy + S[4 * i + 1] * v.C.ux, c1 = -S[4 * i + 2] * v.C.uy + S[4 * i + 3] * v.C.ux; if(Math.abs(s1 - s0) > 0.1 || (s0 + s1) / 2 < v.a - 0.02 || (s0 + s1) / 2 > v.b + 0.02) return; if(Math.min(c0, c1) < v.c0 - 0.15 && Math.max(c0, c1) > v.c1 + 0.15) n++; });
+      if(n > 3 && n > 1.6 * (v.b - v.a)) v.off = "small";
+    });
+    W = W.filter(function(v){ return !v.off; });
+  }
   if(treads.length > 7){ var TX = Near(1); treads.forEach(function(i){ [0, 2].forEach(function(e){ var x = S[4 * i + e], y = S[4 * i + e + 1]; TX.put([x, y], x, y, x, y, 0); }); });
     W.forEach(function(v){
-      if(v.ea || v.eb || v.wd || v.c1 - v.c0 > 0.16) return; var lo = 0, hi = 0, all = new Set();
-      for(var s = v.a; s < v.b + 1; s += 1){ var P = pt(v.C, Math.min(s, v.b), axis(v)); TX.at(P[0], P[1], 0.6).forEach(function(q){ all.add(q); }); }
+      if(v.ea && v.eb || v.wd || v.c1 - v.c0 > 0.31) return; var lo = 0, hi = 0, all = new Set();
+      for(var s = v.a; s < v.b + 1; s += 1){ var P = pt(v.C, Math.min(s, v.b), axis(v)); TX.at(P[0], P[1], 0.7).forEach(function(q){ all.add(q); }); }
       all.forEach(function(q){ var s = q[0] * v.C.ux + q[1] * v.C.uy, c = -q[0] * v.C.uy + q[1] * v.C.ux; if(s < v.a - 0.02 || s > v.b + 0.02) return; if(Math.abs(c - v.c0) < 0.02) lo++; if(Math.abs(c - v.c1) < 0.02) hi++; });
-      if(lo > 3 && hi > 3) v.off = "small";
+      if(lo > 3 && hi > 3){ v.off = "small"; return; }
+      // v351: the rail between two flights, its lines a little inside the treads' ends, or the two lines of a handrail on them
+      var L1 = 0, L2 = 0, on = 0; all.forEach(function(q){ var s = q[0] * v.C.ux + q[1] * v.C.uy, c = -q[0] * v.C.uy + q[1] * v.C.ux; if(s < v.a - 0.3 || s > v.b + 0.3) return; if(c > v.c0 + 0.015 && c < v.c1 - 0.015) on++; if(c < v.c0 + 0.02 && c > v.c0 - 0.2) L1++; if(c > v.c1 - 0.02 && c < v.c1 + 0.2) L2++; });
+      if((L1 > 3 && L2 > 3 && v.c1 - v.c0 < 0.3) || (on > 3 && v.c1 - v.c0 < 0.15)) v.off = "small";
     });
     W = W.filter(function(v){ return !v.off; });
   }
@@ -518,10 +545,21 @@ function _dwWlRead(In, o){
   W.forEach(function(v){ [v.ea, v.eb].forEach(function(h){ if(h && live(h.w)) tie(v, live(h.w)); }); });
   gaps.forEach(function(g){ var a = live(g.v), b = live(g.w); if(a && b) tie(a, b); });
   var comp = new Map(), tw = new Map(), sum = 0; W.forEach(function(v){ var r = root(v), L = v.b - v.a, c = comp.get(r) || {L:0, n:0, m:0}; c.L += L; c.n++; c.m = Math.max(c.m, L); comp.set(r, c); });
+  // v351: what is joined to nothing, closed all round and has no way in (a cable tray's ring, a desk, a cabinet) is not a room
+  var mainR = null, mL = 0; comp.forEach(function(c, r){ if(c.L > mL){ mL = c.L; mainR = r; } }); var way = new Set(); opens.forEach(function(x){ var w = live(x.v); if(w) way.add(root(w)); }); gaps.forEach(function(g){ var w = live(g.v); if(w && g.s1 - g.s0 > 0.55 && !g.sm) way.add(root(w)); });
+  var CW = new Map(); W.forEach(function(v){ var r = root(v); if(!CW.has(r)) CW.set(r, []); CW.get(r).push(v); });
+  comp.forEach(function(c, r){
+    if(r === mainR || way.has(r) || c.n < 3) return; var A = CW.get(r), x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, free = 0, th = 0;
+    A.forEach(function(v){ [v.a, v.b].forEach(function(s){ var P = pt(v.C, s, axis(v)); x0 = Math.min(x0, P[0]); x1 = Math.max(x1, P[0]); y0 = Math.min(y0, P[1]); y1 = Math.max(y1, P[1]); }); free += (v.ea ? 0 : 1) + (v.eb ? 0 : 1); th = Math.max(th, v.c1 - v.c0); });
+    if(free > 0.2 * c.n || A.some(function(v){ return v.wd || v.sg || v.cv; })) return;
+    var big = Math.max(x1 - x0, y1 - y0), same = 0; CW.get(mainR).forEach(function(v){ if(Math.abs(v.c1 - v.c0 - th) < 0.012) same += v.b - v.a; });
+    if(th < 0.085 && big < 5 || mL > 1.5 * c.L && (big > 4.5 || same < 0.03 * mL)) c.tight = 1;
+  });
   W.forEach(function(v){
     var L = v.b - v.a, t = v.c1 - v.c0, c = comp.get(root(v));
     if(v.cv) return;
     if(c.L < 1.6 || (c.n <= 4 && c.m < 1.2 && c.L < 3.2)) v.off = "small";
+    else if(c.tight && root(v) !== mainR) v.off = "small";
     else if((L < 1.2 * t && !v.ea && !v.eb) || (v.sg && L < 0.4 && !(v.ea && v.eb) && !v.xg)) v.off = "small";
   });
   W.forEach(function(v){ if(v.off) return; var k = Math.round((v.c1 - v.c0) / 0.01), L = v.b - v.a; tw.set(k, (tw.get(k) || 0) + L); sum += L; });
@@ -545,7 +583,9 @@ function _dwWlRead(In, o){
 }
 
 // ── from the plan on screen to plain lines in metres ─────────────────────────
-const DW_WL_RE = {wall:/wall|mur|wand|parti|partition|block ?work|masonry|brick|جدار|جدران|حائط|حوائط|بلوك|دیوار|duvar/i, notwall:/patt|hatch|htch|fill|iden|text|txt|anno|dim|ceil|clng|tile|floor|fire|light|elev|sect/i,
+const DW_WL_RE = {wall:/wall|mur|wand|parti|partition|block ?work|masonry|brick|جدار|جدران|حائط|حوائط|بلوك|دیوار|duvar/i, notwall:/patt|hatch|htch|fill|iden|text|txt|anno|dim|ceil|clng|tile|floor|fire|light|elev|sect|tray|trunk|raceway|conduit|cable|rack|socket/i,
+  // v351: where no layer is called a wall, these are not even tried
+  never:/tray|ladder|trunk|raceway|conduit|cable|wire|rack|cabinet|furn|equip|device|duct|pipe|hvac|mech|plumb|sanit|grid|axis|axes|cctv|camera|cam$|acs|access|alarm|title|border|frame|viewport|vport|defpoints|stair|step|lift|landsc|tree|road|site|park|cop(y|ies)|logo|symbol|legend|حامل|كابل|كيبل|درج|سلم|مصعد|أثاث|اثاث|كاميرا/i,
   col:/(^|[^a-z])(col|cols|column|columns|pillar|clmn)([^a-z]|$)|s-col|عمود|أعمدة|اعمدة|ستون/i, glass:/win|wdw|glaz|glass|شباك|شبابيك|نافذة|نوافذ|زجاج|پەنجەر/i, door:/door|dr(?=$|[^a-z])|باب|أبواب|ابواب|دەرگا/i};
 // The bends of a line: which of its pieces are a drawn curve, and the arcs they make.
 function _dwWlBends(p, n, z, tol){
@@ -573,26 +613,80 @@ function _dwWlBends(p, n, z, tol){
   }
   return {cv, arcs};
 }
-// opt: {walls:Set of layer names, cols:Set or null, area:[x0,y0,x1,y1] in the drawing's units or null}
+// v351: a layer that holds several colours is several sets of lines ("0" drawn white for the walls, blue for the cable trays):
+// each colour can be chosen by itself. A choice is the layer's name, or the name and the colour with DW_WL_SEP between.
+const DW_WL_SEP = "\u0001";
+function _dwWlKey(n, c){ return n + DW_WL_SEP + c; }
+const DW_WL_COL = {1:"red", 2:"yellow", 3:"green", 4:"cyan", 5:"blue", 6:"magenta", 7:"white", 8:"grey", 9:"light grey"};
+function dwWlNm(k){ const i = String(k).indexOf(DW_WL_SEP); if(i < 0) return k; const c = Number(k.slice(i + 1)); return k.slice(0, i) + " \u00B7 " + (DW_WL_COL[c] || (c === 256 || c === 0 ? "white" : "colour " + c)); }
+function _dwWlKeyNm(k){ const i = String(k).indexOf(DW_WL_SEP); return i < 0 ? k : k.slice(0, i); }
+// Rectangles of one size that stand side by side, or many times over the plan with a second one inside: cabinets, desks, beds.
+// L: [x0, y0, x1, y1, index] of upright rectangles, in metres. Gives the set of indices that are no walls, and those that are columns:
+// alike, far from each other, on common lines.
+function _dwWlSz(v){ return Math.floor((v + 0.0071) / 0.02); }
+function _dwWlFurn(L){
+  const out = new Set(), col = new Set(), by = new Map(), lo = q => Math.min(q[2] - q[0], q[3] - q[1]), hi = q => Math.max(q[2] - q[0], q[3] - q[1]);
+  L.forEach(q => { const a = lo(q), b = hi(q); if(a < 0.18 || a > 1.5 || b > 3.4) return; const k = _dwWlSz(a) + "," + _dwWlSz(b); if(!by.has(k)) by.set(k, []); by.get(k).push(q); });
+  by.forEach(A => {
+    if(A.length < 3) return; const S = A.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]); let near = new Map(); const on = q => { near.set(q, (near.get(q) || 0) + 1); };
+    for(let i = 0; i < S.length; i++) for(let j = i + 1; j < S.length && S[j][0] <= S[i][2] + 0.035; j++){
+      const p = S[i], q = S[j]; if(Math.abs(p[0] - q[0]) < 0.01 && Math.abs(p[1] - q[1]) < 0.01) continue;              // the same one drawn twice
+      const side = Math.abs(q[0] - p[2]) <= 0.035 && Math.abs(p[1] - q[1]) < 0.02 && Math.abs(p[3] - q[3]) < 0.02, over = (Math.abs(q[1] - p[3]) <= 0.035 || Math.abs(p[1] - q[3]) <= 0.035) && Math.abs(p[0] - q[0]) < 0.02 && Math.abs(p[2] - q[2]) < 0.02;
+      if(side || over){ on(p); on(q); }
+    }
+    const row = [...near.keys()]; if(row.length >= 3) row.forEach(q => out.add(q[4]));
+    // the ones that stand apart: columns of a grid, or units of equipment one after the other
+    const B = A.filter(q => !near.has(q)).filter((q, i, Z) => !Z.slice(0, i).some(p => Math.abs(p[0] - q[0]) < 0.02 && Math.abs(p[1] - q[1]) < 0.02)), n = B.length; if(n < 4) return;
+    const a = lo(B[0]), b = hi(B[0]), cx = q => (q[0] + q[2]) / 2, cy = q => (q[1] + q[3]) / 2; let far = 0, line = 0, stall = 0;
+    B.forEach(p => { let d = Infinity, x = 0, y = 0, w = 0; B.forEach(q => { if(q === p) return; const dx = Math.abs(cx(p) - cx(q)), dy = Math.abs(cy(p) - cy(q)); d = Math.min(d, Math.hypot(dx, dy)); if(dx < 0.12) y = 1; if(dy < 0.12) x = 1; const gx = Math.max(p[0], q[0]) - Math.min(p[2], q[2]), gy = Math.max(p[1], q[1]) - Math.min(p[3], q[3]); if((gx > 0.045 && gx < 0.26 && dy < 0.05) || (gy > 0.045 && gy < 0.26 && dx < 0.05)) w = 1; }); if(d > 2.3) far++; if(x && y) line++; stall += w; });
+    if(b <= 1.25 && a >= 0.2 && b / a <= 4 && n >= 6 && far > 0.8 * n && line > 0.8 * n) return B.forEach(q => col.add(q[4]));
+    if(stall > 0.5 * n || b < 0.5) return;                                                                                     // small rooms side by side, a wall between them
+    if(b > 1.25 || a < 0.2) B.forEach(q => out.add(q[4]));
+  });
+  // a rectangle with another just inside it, several times: the inner one is a panel's or a door's line
+  const T = L.slice().sort((p, q) => p[0] - q[0]), pairs = new Map();
+  for(let i = 0; i < T.length; i++){ const p = T[i]; if(lo(p) < 0.25 || hi(p) > 3.6) continue; for(let j = i + 1; j < T.length && T[j][0] < p[0] + 0.2; j++){ const q = T[j], d = [q[0] - p[0], q[1] - p[1], p[2] - q[2], p[3] - q[3]]; if(Math.min(...d) > 0.015 && Math.max(...d) < 0.2){ const k = _dwWlSz(lo(p)) + "," + _dwWlSz(hi(p)); if(!pairs.has(k)) pairs.set(k, []); pairs.get(k).push(p[4], q[4]); } } }
+  // one pair may be a small shaft with its walls: thinner than a wall of blocks, or repeated, it is not
+  pairs.forEach(v => { if(v.length >= 8) v.forEach(i => out.add(i)); });
+  // the others of the same size stand by themselves, turned or at the end of a row
+  const sz = new Set(); L.forEach(q => { if(col.has(q[4])) out.delete(q[4]); }); L.forEach(q => { if(out.has(q[4])) sz.add(_dwWlSz(lo(q)) + "," + _dwWlSz(hi(q))); });
+  L.forEach(q => { if(sz.has(_dwWlSz(lo(q)) + "," + _dwWlSz(hi(q))) && !col.has(q[4])) out.add(q[4]); });
+  return {out, col};
+}
+// opt: {walls:Set of layers (or of colours of a layer), cols:Set or null, area:[x0,y0,x1,y1] in the drawing's units or null}
 function _dwWlFeed(bg, u, opt){
   const W = opt.walls, K = opt.cols, A = opt.area, o = bg.o || [0, 0], e = bg.ext || {minX:0, minY:0, maxX:0, maxY:0}, tol = (e.maxX - e.minX + e.maxY - e.minY) / 2 / u / 15000;
-  const cx = A ? (A[0] + A[2]) / 2 : (e.minX + e.maxX) / 2, cy = A ? (A[1] + A[3]) / 2 : (e.minY + e.maxY) / 2, S = [], F = [], arcs = [], cols = [], wide = [], small = [], byId = bg.cad && bg.cad.byId;
-  const hx = A ? (A[2] - A[0]) / 2 / u : Infinity, hy = A ? (A[3] - A[1]) / 2 / u : Infinity, put = (x0, y0, x1, y1, f) => { S.push(x0, y0, x1, y1); F.push(f); };
+  const cx = A ? (A[0] + A[2]) / 2 : (e.minX + e.maxX) / 2, cy = A ? (A[1] + A[3]) / 2 : (e.minY + e.maxY) / 2, S = [], F = [], arcs = [], cols = [], wide = [], small = [], leaf = [], byId = bg.cad && bg.cad.byId;
+  const hx = A ? (A[2] - A[0]) / 2 / u : Infinity, hy = A ? (A[3] - A[1]) / 2 / u : Infinity;
+  // v351: of one drawing among several, a line that runs on far outside it (a sheet's border, a divider) is not its own
+  const far = (x0, y0, x1, y1) => { const ax = Math.min(x0, x1), bx = Math.max(x0, x1), ay = Math.min(y0, y1), by = Math.max(y0, y1); if(bx < -hx || ax > hx || by < -hy || ay > hy) return true; const L = Math.max(bx - ax, by - ay), out = Math.max(-hx - ax, 0) + Math.max(bx - hx, 0) + Math.max(-hy - ay, 0) + Math.max(by - hy, 0); return out > 0.4 * L && out > 1; };
+  const put = (x0, y0, x1, y1, f) => { if(A && far(x0, y0, x1, y1)) return; S.push(x0, y0, x1, y1); F.push(f); };
   const nearW = Math.max(3, Math.min(hx, hy));
+  // v351: cabinets in rows, desks and the like, and all that is drawn inside them
+  const rect = p => { let n = p.length >> 1; if(n === 5 && Math.hypot(p[0] - p[8], p[1] - p[9]) < 1e-6 * Math.max(1, Math.abs(p[0]))) n = 4; if(n !== 4) return null; const x0 = Math.min(p[0], p[4]), x1 = Math.max(p[0], p[4]), y0 = Math.min(p[1], p[5]), y1 = Math.max(p[1], p[5]), e = 0.004 * u; for(let i = 0; i < 4; i++){ const x = p[2 * i], y = p[2 * i + 1]; if(Math.min(Math.abs(x - x0), Math.abs(x - x1)) > e || Math.min(Math.abs(y - y0), Math.abs(y - y1)) > e) return null; } return x1 - x0 > e && y1 - y0 > e ? [(x0 + o[0] - cx) / u, (y0 + o[1] - cy) / u, (x1 + o[0] - cx) / u, (y1 + o[1] - cy) / u] : null; };
+  const wC = [...W].some(k => k.includes(DW_WL_SEP)), wk = (L, g) => W.has(L.n) || (wC && W.has(_dwWlKey(L.n, g.c != null ? g.c : L.c))), RC = [], RG = [];
+  bg.layers.forEach(L => { if(K && K.has(L.n)) return; L.polys.forEach(g => { if((g.p.length !== 8 && g.p.length !== 10) || g.f || g.w || !wk(L, g)) return; if(!g.z && g.p.length === 8) return; const q = rect(g.p); if(!q || q[2] < -hx || q[0] > hx || q[3] < -hy || q[1] > hy) return; q.push(RG.length); RC.push(q); RG.push(g); }); });
+  const FC = RC.length > 2 ? _dwWlFurn(RC) : {out:new Set(), col:new Set()}, FN = FC.out, FK = new Set([...FC.col].map(i => RG[i])), FG = new Set(), FX = new Map(); FN.forEach(i => { const q = RC[i]; FG.add(RG[i]); for(let x = Math.floor(q[0]); x <= Math.floor(q[2]); x++) for(let y = Math.floor(q[1]); y <= Math.floor(q[3]); y++){ const k = x * 100003 + y; if(!FX.has(k)) FX.set(k, []); FX.get(k).push(q); } });
+  const inFn = (x0, y0, x1, y1) => { const T = FX.get(Math.floor((x0 + x1) / 2) * 100003 + Math.floor((y0 + y1) / 2)); return !!T && T.some(q => x0 > q[0] - 0.02 && x1 < q[2] + 0.02 && y0 > q[1] - 0.02 && y1 < q[3] + 0.02); };
   bg.layers.forEach(L => {
-    const w = W.has(L.n), k = !!(K && K.has(L.n)), base = (DW_WL_RE.glass.test(L.n) ? 4 : 0) | (DW_WL_RE.door.test(L.n) ? 8 : 0);
+    const wAll = W.has(L.n), k = !!(K && K.has(L.n)), base = (DW_WL_RE.glass.test(L.n) ? 4 : 0) | (DW_WL_RE.door.test(L.n) ? 8 : 0);
     L.polys.forEach(g => {
       const src = g.p, n = src.length >> 1; if(n < 2 || g.f === 2) return;
+      const w = wAll || (wC && W.has(_dwWlKey(L.n, g.c != null ? g.c : L.c)));
       const ent = byId && g.id != null ? byId.get(g.id) : null, t = ent ? ent.t : "";
       if(g.w) return;                                                                                                // v350: the band of a wide line; the line itself is read
       if(t === "O" || t === "DM" || t === "R" || (t === "X" && ent.et !== "MLINE" && ent.et !== "AEC_WALL") || (t === "H" && !g.f) || (g.f && !w && !k)) return;       // points, dimensions, leaders, tables and hatch lines
       const p = new Float64Array(2 * n); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for(let i = 0; i < n; i++){ const x = p[2 * i] = (src[2 * i] + o[0] - cx) / u, y = p[2 * i + 1] = (src[2 * i + 1] + o[1] - cy) / u; if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
       if(x1 < -hx || x0 > hx || y1 < -hy || y0 > hy) return;
-      if(w && t === "P" && ent.w > 0 && ent.w / u >= 0.05){ for(let i = 0; i + 1 < n + (g.z ? 1 : 0); i++){ const j = (i + 1) % n; wide.push([p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], ent.w / u]); } return; }
+      if(w && FN.size && (FG.has(g) || inFn(x0, y0, x1, y1))) return;
+      if(!g.f && Math.max(x1 - x0, y1 - y0) < 1.7 && Math.hypot(x1 - x0, y1 - y0) > 0.5){                            // v351: a door's leaf: a line, or a thin plate, as long as a door is wide
+        const q = _dwWlLeaf(p, n, !!g.z); if(q){ q.push(w ? 1 : 0); leaf.push(q); if(w && q[4] > 0 && Math.abs(q[2] - q[0]) > 0.03 && Math.abs(q[3] - q[1]) > 0.03) return; }
+      }
+      if(w && t === "P" && ent.w > 0 && ent.w / u >= 0.05){ for(let i = 0; i + 1 < n + (g.z ? 1 : 0); i++){ const j = (i + 1) % n; if(A && far(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1])) continue; wide.push([p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], ent.w / u]); } return; }
       if(k || w){ // a closed square, rectangle or circle of a column's size
         const B = x1 - x0, H = y1 - y0;
-        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= 0.12){ const c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), k); if(c){ c.own = k ? 1 : 0; cols.push(c); return; } }
+        if(Math.max(B, H) <= 2.2 && Math.min(B, H) >= 0.12){ const kk = k || FK.has(g), c = _dwWlCol(p, n, g.z || (n > 3 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002), kk); if(c){ c.own = kk ? 1 : 0; cols.push(c); return; } }
       }
       if(n === 2){ put(p[0], p[1], p[2], p[3], (w ? 1 : 0) | base); return; }
       const z = !!g.z, R = _dwWlBends(p, n, z, tol), m = z ? n : n - 1;
@@ -602,7 +696,24 @@ function _dwWlFeed(bg, u, opt){
       for(let i = 0; i < m; i++){ if(R.cv[i] === 2) continue; const j = (i + 1) % n; put(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], (w ? 1 : 0) | (R.cv[i] ? 2 : 0) | base); }
     });
   });
-  return {S:Float64Array.from(S), F:Uint8Array.from(F), arcs, cols, wide, small, cx, cy};
+  return {S:Float64Array.from(S), F:Uint8Array.from(F), arcs, cols, wide, small, leaf:_dwWlTreads(leaf), cx, cy};
+}
+// The treads of a stair are as long as a door is wide: lines of one length, each a step from the next, are no leaves.
+function _dwWlTreads(L){
+  const M = new Map(), k = (x, y, l) => Math.round(x / 0.5) + "|" + Math.round(y / 0.5) + "|" + Math.round(l / 0.02), P = L.map(q => { let a = Math.atan2(q[3] - q[1], q[2] - q[0]); if(a < 0) a += Math.PI; return {q, x:(q[0] + q[2]) / 2, y:(q[1] + q[3]) / 2, l:Math.hypot(q[2] - q[0], q[3] - q[1]), a}; });
+  P.forEach(p => { const K = k(p.x, p.y, p.l); if(!M.has(K)) M.set(K, []); M.get(K).push(p); });
+  const step = p => { let lo = 0, hi = 0; const c = Math.cos(p.a), s = Math.sin(p.a); for(let i = -1; i < 2; i++) for(let j = -1; j < 2; j++) for(let e = -1; e < 2; e++) (M.get((Math.round(p.x / 0.5) + i) + "|" + (Math.round(p.y / 0.5) + j) + "|" + (Math.round(p.l / 0.02) + e)) || []).forEach(o => { if(o === p) return; const d = Math.abs(o.a - p.a); if(Math.min(d, Math.PI - d) > 0.01 || Math.abs(o.l - p.l) > 0.02) return; const x = o.x - p.x, y = o.y - p.y, v = -x * s + y * c; if(Math.abs(x * c + y * s) > 0.03 || Math.abs(v) < 0.2 || Math.abs(v) > 0.42) return; if(v > 0) hi = 1; else lo = 1; }); return lo + hi; };
+  P.forEach(p => { p.n = step(p); }); const T = P.filter(p => p.n > 1); if(T.length < 2) return L;                                     // one with a step on both sides, and those beside it
+  return P.filter(p => p.n < 1 || !(p.n > 1 || T.some(t => Math.hypot(t.x - p.x, t.y - p.y) < 0.45 && Math.abs(t.l - p.l) < 0.02))).map(p => p.q);
+}
+// A leaf as [x, y at one end, x, y at the other, thickness (0: a single line)].
+function _dwWlLeaf(p, n, z){
+  if(n === 2){ const l = Math.hypot(p[2] - p[0], p[3] - p[1]); return l > 0.5 && l < 1.6 ? [p[0], p[1], p[2], p[3], 0] : null; }
+  if(!z && n === 5 && Math.hypot(p[0] - p[8], p[1] - p[9]) < 0.002) n = 4; else if(!z) return null; else if(n === 5 && Math.hypot(p[0] - p[8], p[1] - p[9]) < 0.002) n = 4;
+  if(n !== 4) return null;
+  const e = [0, 1, 2, 3].map(i => Math.hypot(p[2 * ((i + 1) % 4)] - p[2 * i], p[2 * ((i + 1) % 4) + 1] - p[2 * i + 1])), a = e[0] > e[1] ? 0 : 1, l = (e[a] + e[a + 2]) / 2, t = (e[1 - a] + e[(3 - a) % 4]) / 2;
+  if(!(l > 0.5 && l < 1.6 && t > 0.015 && t < 0.085 && l > 8 * t) || Math.abs(e[a] - e[a + 2]) > 0.04) return null;
+  const q = i => { i = (i + 4) % 4; return [p[2 * i], p[2 * i + 1]]; }, A = q(a), B = q(a + 1), C = q(a + 2), D = q(a + 3); return [(A[0] + D[0]) / 2, (A[1] + D[1]) / 2, (B[0] + C[0]) / 2, (B[1] + C[1]) / 2, t];
 }
 function _dwWlCol(p, n, z, own){
   if(!z) return null; if(n > 4 && Math.hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.002) n--;
@@ -624,20 +735,66 @@ function _dwWlCol(p, n, z, own){
 const DW_WL_C = {o:"#1565C0", i:"#00897B", q:"#EF6C00", x:"#8D99A6", l:"#F57C00"};
 let _dwWlMem = null;                                                  // a review that was put away goes on where it was
 function dwWlCan(E){ return !!(E && E.canEdit && E.bg && E.bg.kind === "dxf"); }
+// v351: how much what was read looks like the walls of a building: joined, of a wall's thickness, and broken by doors.
+// Rows of cabinets, cable trays and furniture run in pairs too, but nobody walks through them.
+function _dwWlLike(R){
+  const C = new Map(); R.walls.forEach((w, z) => { if(w.off || w.t < 0.06) return; let c = C.get(w.cp); if(!c) C.set(w.cp, c = {L:0, n:0, j:0, o:0, x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity, w:[]}); c.L += w.L * (w.t > 0.36 ? 0.5 : 1); c.n++; c.j += (w.ea ? 1 : 0) + (w.eb ? 1 : 0); c.w.push(z); [w.a, w.b].forEach(p => { c.x0 = Math.min(c.x0, p[0]); c.x1 = Math.max(c.x1, p[0]); c.y0 = Math.min(c.y0, p[1]); c.y1 = Math.max(c.y1, p[1]); }); });
+  const by = new Map(); C.forEach(c => c.w.forEach(z => by.set(z, c))); R.opens.forEach(q => { const c = by.get(q.w); if(c) c.o++; });
+  R.gaps.forEach(g => { const m = [(g[0] + g[2]) / 2, (g[1] + g[3]) / 2]; for(const c of C.values()) if(m[0] > c.x0 - 0.1 && m[0] < c.x1 + 0.1 && m[1] > c.y0 - 0.1 && m[1] < c.y1 + 0.1 && c.n > 2){ c.o += 0.5; break; } });
+  let L = 0, o = 0, n = 0, all = 0; C.forEach(c => { all += c.L; if(c.n < 3 || c.L < 5 || c.j < c.n) return; L += c.L; n += c.n; o += c.o; });
+  // walls cut at every column join nothing until the columns are known: their doors and windows still speak for them
+  const O = R.opens.length + 0.5 * R.gaps.filter(g => Math.hypot(g[2] - g[0], g[3] - g[1]) > 0.55).length, sg = 0.5 * Math.max(0, all - L) * Math.min(1, O / Math.max(2, all / 25)) * (O > 2 ? 1 : 0);
+  return {L, n, o:Math.max(o, sg > L ? O : 0), all, sc:L * (0.35 + 0.65 * Math.min(1, o / Math.max(2, L / 30))) + sg};
+}
+// Do the walls of A end at the walls of B (walls of the same building), or run across them (a tray, a pipe)?
+function _dwWlJoins(A, B){
+  let end = 0, over = 0, len = 0; const Q = B.walls.filter(w => !w.off);
+  A.walls.forEach(w => {
+    if(w.off) return; const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]); if(L < 0.3) return; const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L; let e = 0, x = 0;
+    Q.forEach(v => { const l = Math.hypot(v.b[0] - v.a[0], v.b[1] - v.a[1]), vx = (v.b[0] - v.a[0]) / l, vy = (v.b[1] - v.a[1]) / l, d = ux * vy - uy * vx; if(Math.abs(d) < 0.3) return; const px = v.a[0] - w.a[0], py = v.a[1] - w.a[1], s = (px * vy - py * vx) / d, r = (px * uy - py * ux) / d; if(r < -0.25 || r > l + 0.25) return; const m = v.t / 2 + 0.12; if(Math.abs(s) < m || Math.abs(s - L) < m) e++; else if(s > m && s < L - m) x++; });
+    len += L; if(e > x) end += L; else if(x) over += L;
+  });
+  return {end:len ? end / len : 0, over:len ? over / len : 0};
+}
 // How much each layer looks like walls: by its name, or by what can be read from it.
 function dwWlGuess(bg, u, quick, area){
-  const rows = bg.layers.map(L => { let len = 0, n = 0; L.polys.forEach(g => { if(g.f === 2) return; n++; const p = g.p; for(let i = 2; i < p.length; i += 2) len += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); }); return {n:L.n, c:L.c, len:len / u, cnt:n, nm:0, sc:0}; }).filter(r => r.cnt);
-  const W = new Set(), K = new Set(), read = S => { try{ const R = _dwWlRead(_dwWlFeed(bg, u, {walls:S, cols:null, area:area || null}), {}); let L = 0, n = 0; R.walls.forEach(w => { if(w.off || w.t < 0.06) return; if(w.ea || w.eb){ L += w.L; n++; } }); return {L, n}; }catch(e){ return {L:0, n:0}; } };
+  const mk = (n, c, ps) => { let len = 0, k = 0, long = 0; ps.forEach(g => { if(g.f === 2) return; k++; const p = g.p; for(let i = 2; i < p.length; i += 2){ const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]) / u; len += l; if(l > 1.5) long += l; } }); return {n, c, len, long, cnt:k, nm:0, sc:0}; };
+  const inA = !area ? null : (() => { const o = bg.o || [0, 0]; return g => { const p = g.p; for(let i = 0; i < p.length; i += 2){ const x = p[i] + o[0], y = p[i + 1] + o[1]; if(x >= area[0] && x <= area[2] && y >= area[1] && y <= area[3]) return true; } return false; }; })();
+  const P = new Map(bg.layers.map(L => [L.n, inA ? L.polys.filter(inA) : L.polys])), rows = bg.layers.map(L => mk(L.n, L.c, P.get(L.n))).filter(r => r.cnt);
+  const W = new Set(), K = new Set(), rd = (S, w) => { try{ return _dwWlRead(_dwWlFeed(bg, u, {walls:S, cols:null, area:area || null}), {work:w || 6e7}); }catch(e){ return null; } }, read = S => { const R = rd(S); let L = 0, n = 0; if(R) R.walls.forEach(w => { if(w.off || w.t < 0.06) return; if(w.ea || w.eb){ L += w.L; n++; } }); return {L, n}; };
   rows.forEach(r => { r.nm = DW_WL_RE.wall.test(r.n) && !DW_WL_RE.notwall.test(r.n) ? 1 : 0; r.col = DW_WL_RE.col.test(r.n) && !DW_WL_RE.notwall.test(r.n) ? 1 : 0; if(r.nm) W.add(r.n); else if(r.col) K.add(r.n); });
   if(quick) return {rows, walls:W, cols:K, by:"name"};
+  // v351: a layer that holds little but rectangles of one size, far from each other and on common lines, is the columns'
+  const colLike = r => {
+    if(r.n.includes(DW_WL_SEP) || r.cnt < 6 || r.cnt > 3000 || DW_WL_RE.never.test(r.n)) return 0; if(r.ck != null) return r.ck; const L = [];
+    (P.get(r.n) || []).forEach(g => { if(g.f || g.w || !(g.p.length === 8 && g.z || g.p.length === 10)) return; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const p = g.p; for(let i = 0; i < p.length; i += 2){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); } for(let i = 0; i < 8; i += 2) if(Math.min(p[i] - x0, x1 - p[i]) > 0.004 * u || Math.min(p[i + 1] - y0, y1 - p[i + 1]) > 0.004 * u) return; L.push([x0 / u, y0 / u, x1 / u, y1 / u, L.length]); });
+    if(L.length < 6 || L.length < 0.45 * r.cnt) return r.ck = 0; const k = _dwWlFurn(L).col.size; return r.ck = k >= 6 && k > 0.6 * L.length ? k : 0;
+  };
   let by = "name";
   if(!W.size || read(W).n < 3){
-    // no layer is called a wall: the ones whose lines run in pairs
-    const t0 = Date.now(), T = rows.filter(r => !r.nm && !r.col && !DW_WL_RE.notwall.test(r.n) && !DW_WL_RE.door.test(r.n) && !DW_WL_RE.glass.test(r.n) && r.len > 6).sort((a, b) => b.len - a.len).slice(0, 14);
-    T.forEach(r => { if(Date.now() - t0 > 2500) return; const q = read(new Set([r.n])); r.sc = q.n >= 3 ? q.L : 0; r.sh = 2 * q.L / r.len; });
-    const best = Math.max(0, ...T.map(r => r.sc * Math.min(1, r.sh || 0)));
-    if(best > 0){ if(!W.size || read(W).n < 1) W.clear(); by = "lines"; T.forEach(r => { if(r.sc * Math.min(1, r.sh) >= 0.35 * best && r.sh > 0.3) W.add(r.n); }); if(!W.size) W.add(T.reduce((a, b) => (b.sc > a.sc ? b : a)).n); }
+    // no layer is called a wall: the ones whose lines run in pairs, meet, and have doors in them. v351: a layer of several colours is tried
+    // colour by colour, and what is only cabinets, trays or borders does not count
+    const t0 = Date.now(), T = [];
+    rows.filter(r => !r.nm && !r.col && !DW_WL_RE.notwall.test(r.n) && !DW_WL_RE.never.test(r.n) && !DW_WL_RE.door.test(r.n) && !DW_WL_RE.glass.test(r.n) && r.len > 6).forEach(r => {
+      const C = new Map(); (P.get(r.n) || []).forEach(g => { if(g.f === 2) return; const c = g.c != null ? g.c : r.c; if(!C.has(c)) C.set(c, []); C.get(c).push(g); });
+      const S = [...C].map(([c, ps]) => Object.assign(mk(_dwWlKey(r.n, c), c, ps), {of:r.n})).filter(q => q.len > 6 && (q.len > 0.02 * r.len || q.long > 6)).sort((a, b) => b.long - a.long).slice(0, 16);
+      if(C.size > 1 && S.length) T.push(...S); else T.push(r);
+    });
+    T.sort((a, b) => b.long - a.long); const M = T.slice(0, 18);
+    M.forEach(r => { if(Date.now() - t0 > 3500) return; const R = rd(new Set([r.n]), 1.5e7), q = R && _dwWlLike(R); if(!q) return; r.R = R; r.lk = q; r.sc = q.n >= 3 || q.sc > 10 ? q.sc : 0; r.sh = Math.min(1, 2 * Math.max(q.L, q.sc) / Math.max(r.len, 1)); r.v = r.sc * (0.4 + 0.6 * r.sh); });
+    const best = M.reduce((a, b) => ((b.v || 0) > (a ? a.v || 0 : 0) ? b : a), null);
+    if(best && best.v > 0){
+      if(!W.size || read(W).n < 1) W.clear(); by = "lines"; W.add(best.n);
+      M.forEach(r => { if(r === best || !r.R || !(r.lk.all > 2) || colLike(r)) return; const j = _dwWlJoins(r.R, best.R); r.jn = j;
+        const t0 = best.R.th.slice(0, 5).filter(q => q[1] > 0.06 * best.lk.all).map(q => q[0]), t1 = r.R.walls.filter(w => !w.off), same = t1.length > 1 && t1.every(w => t0.some(t => Math.abs(t - w.t) < 0.012));
+        if((r.v >= 0.35 * best.v && r.lk.o >= 2 && j.over < 0.2) || (j.end > 0.45 && j.over < 0.15 && r.sh > 0.12 && r.R.opens.length + r.R.gaps.length > 0) || (same && j.end > 0.7 && j.over < 0.1)) W.add(r.n); });
+      // every colour of a layer that was taken: the layer itself
+      const by0 = new Map(); M.forEach(r => { if(r.of && W.has(r.n)) by0.set(r.of, (by0.get(r.of) || 0) + 1); });
+      by0.forEach((k, n) => { const all = T.filter(q => q.of === n); if(k === all.length) { all.forEach(q => W.delete(q.n)); W.add(n); } else all.forEach(q => rows.push(q)); });
+      T.forEach(r => { delete r.R; });
+    }
   }
+  if(!K.size && W.size){ let best = null; rows.forEach(r => { if(W.has(r.n)) return; const k = colLike(r); if(k && (!best || k > best.k)) best = {k, n:r.n}; }); if(best) K.add(best.n); }
   return {rows, walls:W, cols:K, by};
 }
 // Which walls stand outside: the plan is filled with squares, and the open air runs in from its edges as far as walls let it.
@@ -677,16 +834,16 @@ function _dwWlWhich(E, L, u, dv){
     <div class="bg-acts"><button type="button" class="btn btn-secondary" onclick="dwSheetClose();dwPickPlan(dwPlanChosen)">Import it as a building</button><button type="button" class="btn btn-secondary" onclick="dwWlFrom(-1${dv ? ",1" : ""})">All of them as one plan</button></div></div>
     <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button></div>`, {wide:true});
 }
-window.dwWlFrom = function(i, dv){ const E = _dwE, q = E && dwShOfBg(E.bg)[i]; dwSheetClose(); if(!E) return; if(dv) return dwDvOpen(q ? q.a.slice() : 0); const u = dwUpm(E.d); dwEdHint("Reading the walls of the plan\u2026"); setTimeout(() => { if(_dwE === E && dwWlCan(E)) _dwGuard(() => _dwWlStart(E, u, q ? q.a.slice() : 0), "wlrev"); }, 40); };
+window.dwWlFrom = function(i, dv){ const E = _dwE, q = E && dwShOfBg(E.bg, E.d)[i]; dwSheetClose(); if(!E) return; if(dv) return dwDvOpen(q ? q.a.slice() : 0); const u = dwUpm(E.d); dwEdHint("Reading the walls of the plan\u2026"); setTimeout(() => { if(_dwE === E && dwWlCan(E)) _dwGuard(() => _dwWlStart(E, u, q ? q.a.slice() : 0), "wlrev"); }, 40); };
 function _dwWlStart(E, u, area){
   const fid = (E.d.bg && E.d.bg.fid) || "", key = E.id + "|" + fid + "|" + u, old = _dwWlMem && _dwWlMem.key === key ? _dwWlMem : null;
-  if(!old && area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg); if(L.length > 1){ dwEdHint(""); return _dwWlWhich(E, L, u); } }
+  if(!old && area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg, E.d); if(L.length > 1){ dwEdHint(""); return _dwWlWhich(E, L, u); } }
   if(old && area === undefined) E.wl = Object.assign({}, old, {bg:null, In:null, ck:null});
   else {
     const g = dwWlGuess(E.bg, u, false, area), H = {}; (E.d.walls || []).forEach(w => { if(w.ty !== "sep" && w.h > 0) H[w.h] = (H[w.h] || 0) + 1; });
     const top = Object.keys(H).sort((a, b) => H[b] - H[a])[0], h = E.d.bld && typeof dwBldHt === "function" ? dwRound(dwBldHt(E.d) - dwBldSlab(E.d), 2) : top ? Number(top) : 3;
     E.wl = {key, fid, u, L:g.rows.sort((a, b) => (g.walls.has(b.n) - g.walls.has(a.n)) || (b.col - a.col) || b.sc - a.sc || b.len - a.len), by:g.by,
-      o:{walls:g.walls, cols:g.cols, area:area || null, noT:[], single:0, gap:"leave", h, tyO:"ext", tyI:"int", col:true}, sk:[], ga:[], hist:[]};
+      o:{walls:g.walls, cols:g.cols, area:area || null, noT:[], single:0, gap:"leave", h, tyO:"ext", tyI:"int", col:!(E.d.bld && E.d.bld.rf), rp:E.d.bld && E.d.bld.rf && h > 1.4 ? 1.1 : 0}, sk:[], ga:[], hist:[]};
   }
   _dwWlRead1(E);
   // a plan drawn with one line for each wall
@@ -711,6 +868,7 @@ function _dwWlRead1(E){
     if(!o.single && X.R.lost > 0.2 * X.R.tot && X.R.lost > 6){ const T = _dwWlRead(I, Object.assign({}, P, {tmax:0.75})); if(T.lost < 0.5 * X.R.lost) X.R = T; }      // old stone walls, thicker than 45 cm
   }
   catch(e){ if(!e || !e.dense) throw e; X.R = {err:1, walls:[], opens:[], cols:[], gaps:[], left:[], lost:0, th:[], even:0}; }
+  if(typeof dwVtOf === "function") try{ dwVtOf(E, X); }catch(e){ console.warn("stairs", e); X.V = []; }                            // v351: stairs and lifts, between these walls
   X.M = _dwWlMake(E.d, X); X.ckl = _dwWlChecks(X);
 }
 // What was read, as the walls, openings and columns of a drawing.
@@ -730,7 +888,7 @@ function _dwWlMake(d, X){
   });
   if(o.col) R.cols.forEach((c, z) => { const p = P([c.x, c.y]); if((d.cols || []).some(q => Math.hypot(q.x - p[0], q.y - p[1]) < 0.06 * u)) return; const q = {id:"c" + z, x:p[0], y:p[1], w:dwRound(c.w, 3), dp:dwRound(c.sh === "c" ? c.w : c.dp, 3), a:dwRound(c.a || 0, 2)}; if(c.sh === "c") q.sh = "c"; cols.push(q); });
   const m = _dwaBuild(walls, opens, u);
-  return {walls, opens, cols, m, had, nOld:old.length};
+  return {walls, opens, cols, m, had, nOld:old.length, fx:(X.V || []).filter(v => v.on && !v.had)};
 }
 // The places worth a look, the ones that matter most first.
 function _dwWlChecks(X){
@@ -738,6 +896,7 @@ function _dwWlChecks(X){
   X.M.m.O.forEach(q => { if(!q.ok){ const p = _dwaPt(q.r, q.at, 0); if((X.okO || []).some(c => Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.05 * u)) return; L.push({k:"red", q, at:p, r:Math.max(1.2, q.o.wd)}); } });
   R.gaps.forEach(g => { if(g[4]) return; const a = W([g[0], g[1]]), b = W([g[2], g[3]]), wd = Math.hypot(b[0] - a[0], b[1] - a[1]) / u; if(wd <= 3.6) L.push({k:"gap", at:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r:wd, wd, seg:[a, b]}); });
   X.M.walls.forEach(w => { const s = R.walls[Number(w.id.slice(1))]; if(s.q && !(X.okq || []).some(q => Math.hypot(q[0] - w.a[0], q[1] - w.a[1]) < 0.05 * u)) L.push({k:"thick", w, at:[(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], r:Math.min(5, s.L / 2 + 0.6)}); });
+  (X.V || []).forEach(v => { if(v.on && v.ask && !v.had && !v.seen) L.push({k:"vt", v, at:[v.x, v.y], r:Math.max(v.w, v.dp) / 2 + 0.8}); });
   return L;
 }
 // ── what lies over the plan ──
@@ -763,6 +922,7 @@ function dwWlPaint(g){
   if(dd.r) out.push(`<path d="${dd.r}" fill="none" stroke="#D50000" stroke-width="2.4" vector-effect="non-scaling-stroke"/>`);
   let cs = ""; M.cols.forEach(c => { if(c.sh === "c"){ const r = c.w * u / 2; for(let i = 0; i < 20; i++) cs += (i ? "L" : "M") + N(c.x + r * Math.cos(i * Math.PI / 10), c.y + r * Math.sin(i * Math.PI / 10)); cs += "Z"; return; } const a = c.a * Math.PI / 180, q = (x, y) => N(c.x + (x * Math.cos(a) - y * Math.sin(a)) * u, c.y + (x * Math.sin(a) + y * Math.cos(a)) * u), w = c.w / 2, h = c.dp / 2; cs += `M${q(-w, -h)}L${q(w, -h)}L${q(w, h)}L${q(-w, h)}Z`; });
   if(cs) out.push(`<path d="${cs}" fill="#5E35B1" fill-opacity=".65" stroke="#5E35B1" stroke-width="1.4" vector-effect="non-scaling-stroke"/>`);
+  if(typeof dwVtPaint === "function") out.push(dwVtPaint(E, X, N));
   let l = ""; X.R.left.forEach(q => { l += line([q[0] * u + I.cx, q[1] * u + I.cy], [q[2] * u + I.cx, q[3] * u + I.cy]); });
   if(l) out.push(`<path d="${l}" fill="none" stroke="${DW_WL_C.l}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`);
   let s = ""; X.sk.forEach(q => { const L = Math.hypot(q[2] - q[0], q[3] - q[1]) || 1, x = -(q[3] - q[1]) / L * q[4] * u / 2, y = (q[2] - q[0]) / L * q[4] * u / 2; s += `M${N(q[0] + x, q[1] + y)}L${N(q[2] + x, q[3] + y)}L${N(q[2] - x, q[3] - y)}L${N(q[0] - x, q[1] - y)}Z`; });
@@ -778,30 +938,30 @@ function dwWlPanelHTML(){
   const foot = (a, b) => `<div class="wl-ft">${a}${b}</div>`, btn = (lb, fn, cls, dis) => `<button type="button" class="btn ${cls}" ${dis ? "disabled" : ""} onclick="${fn}">${lb}</button>`;
   if(X.ck){
     const c = X.ck, n = X.ckl.length, i = X.ckl.indexOf(c), T = {red:["A door or window that does not fit", "It touches a wall that joins here. It can stay and be moved later, or be left out."],
-      gap:[`The wall is broken over ${dwFmtM(c.wd || 0)} m`, "The plan shows no door or window here."], thick:[`A wall ${cm(c.w ? c.w.t : 0)} cm thick, unlike the others`, "It may be furniture, a counter or a shaft."]}[c.k];
-    const A = c.k === "gap" ? [["Leave it open", "leave"], ["Opening", "open"], ["Door", "door"], ["Window", "win"]] : c.k === "red" ? [["Keep it", "ok"], ["Leave it out", "out"]] : [["It is a wall", "ok"], ["Leave it out", "out"]];
+      gap:[`The wall is broken over ${dwFmtM(c.wd || 0)} m`, "The plan shows no door or window here."], thick:[`A wall ${cm(c.w ? c.w.t : 0)} cm thick, unlike the others`, "It may be furniture, a counter or a shaft."], vt:c.v ? dwVtAsk(c.v) : ["", ""]}[c.k];
+    const A = c.k === "gap" ? [["Leave it open", "leave"], ["Opening", "open"], ["Door", "door"], ["Window", "win"]] : c.k === "vt" ? dwVtSays(c.v) : c.k === "red" ? [["Keep it", "ok"], ["Leave it out", "out"]] : [["It is a wall", "ok"], ["Leave it out", "out"]];
     return `<div class="dw-ph"><b>${i + 1} of ${n} · ${T[0]}</b><button type="button" class="dw-x sm" aria-label="Back to the walls" onclick="dwWlCk(-1)">✕</button></div><div class="dw-pb"><div class="dw-note">${T[1]}</div><div class="wl-two">${A.map(a => btn(a[0], `dwWlSay('${a[1]}')`, "btn-secondary")).join("")}</div></div>` +
       foot(btn("Back", "dwWlCk(-1)", "btn-secondary"), btn(n > 1 ? "Next ›" : "Done", n > 1 ? "dwWlCk('next')" : "dwWlCk(-1)", "btn-primary"));
   }
-  const shs = typeof dwShOfBg === "function" ? dwShOfBg(E.bg) : [];
+  const shs = typeof dwShOfBg === "function" ? dwShOfBg(E.bg, E.d) : [];
   const chips = (L, cls) => `<div class="dw-chx ${cls || ""}">${L.join("")}</div>`, chip = (on, lb, fn, col) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${!!on}" onclick="${fn}">${col ? `<i style="background:${col}"></i>` : ""}${lb}</button>`;
-  const Ls = X.L.filter((r, i) => o.walls.has(r.n) || o.cols.has(r.n) || i < 8).slice(0, 14), th = R.th.filter(t => t[1] > 0.3).slice(0, 8), sum = [nd ? pl(nd, "door") : "", nw ? pl(nw, "window") : "", M.cols.length ? pl(M.cols.length, "column") : ""].filter(Boolean).join(" · ");
+  const Ls = X.L.filter((r, i) => o.walls.has(r.n) || o.cols.has(r.n) || i < 8).slice(0, 14), th = R.th.filter(t => t[1] > 0.3).slice(0, 8), sum = [nd ? pl(nd, "door") : "", nw ? pl(nw, "window") : "", M.cols.length ? pl(M.cols.length, "column") : "", M.fx.length ? dwVtSum(M.fx) : ""].filter(Boolean).join(" · ");
   const sel = (f, v) => `<select onchange="dwWlSet('${f}',this.value)">${DW_WALL_ORDER.filter(k => k !== "sep").map(k => `<option value="${k}" ${k === v ? "selected" : ""}>${DW_WALL[k].lb}</option>`).join("")}</select>`;
-  const notes = [M.had ? `${pl(M.had, "wall")} of the plan ${M.had === 1 ? "is" : "are"} already drawn and will not be added again.` : "", R.left.length ? `${pl(R.left.length, "line")} (${Math.round(R.lost)} m) ${R.left.length === 1 ? "has" : "have"} no second face and ${R.left.length === 1 ? "is" : "are"} not used: dotted orange on the plan.` : "",
+  const notes = [E.d.bld && E.d.bld.rf && o.rp > 0 && o.rp < o.h && M.walls.length ? `A roof: walls round the stair, the lift and closed rooms are ${dwFmtM(o.h)} m high, the walls at the edge ${dwFmtM(o.rp)} m. With 0 they are all of one height.` : "", M.had ? `${pl(M.had, "wall")} of the plan ${M.had === 1 ? "is" : "are"} already drawn and will not be added again.` : "", R.left.length ? `${pl(R.left.length, "line")} (${Math.round(R.lost)} m) ${R.left.length === 1 ? "has" : "have"} no second face and ${R.left.length === 1 ? "is" : "are"} not used: dotted orange on the plan.` : "",
     X.sk.length ? `${pl(X.sk.length, "wall")} left out by you: grey on the plan. Tap one to take it back.` : "", R.even ? "Stairs and hatching in these layers were left out." : "", R.gaps.filter(g => !g[4]).length && o.gap === "leave" ? `${pl(R.gaps.filter(g => !g[4]).length, "place")} where a wall is broken and no door is drawn ${R.gaps.filter(g => !g[4]).length === 1 ? "stays" : "stay"} open.` : ""].filter(Boolean);
-  const none = !M.walls.length;
-  const head = `<div class="dw-ph"><b>${R.err ? "Too many lines to read at once" : none ? (M.had ? "These walls are already drawn" : "No walls found yet") : pl(M.walls.length, "wall") + (sum ? `<span class="wl-sub">${sum}</span>` : "")}</b>${X.ckl.length ? `<button type="button" class="wl-ck" onclick="dwWlCk('next')">Check ${X.ckl.length}</button>` : ""}<button type="button" class="dw-x sm" aria-label="${X.min ? "Show the choices" : "Show more of the plan"}" aria-expanded="${!X.min}" onclick="dwWlMin()">${X.min ? "▴" : "▾"}</button><button type="button" class="dw-x sm" aria-label="Close without keeping" onclick="dwWlCancel()">✕</button></div>`;
-  if(X.min) return head + foot(btn("Cancel", "dwWlCancel()", "btn-secondary"), btn(none ? "Nothing to keep" : `Keep ${pl(M.walls.length, "wall")}`, "dwWlKeep()", "btn-primary", none));
+  const none = !M.walls.length && !M.fx.length, keep = M.walls.length ? `Keep ${pl(M.walls.length, "wall")}` : `Keep ${dwVtSum(M.fx) || "nothing"}`;
+  const head = `<div class="dw-ph"><b>${R.err ? "Too many lines to read at once" : none || !M.walls.length ? (M.had ? "These walls are already drawn" : "No walls found yet") + (M.fx.length ? `<span class="wl-sub">${dwVtSum(M.fx)}</span>` : "") : pl(M.walls.length, "wall") + (sum ? `<span class="wl-sub">${sum}</span>` : "")}</b>${X.ckl.length ? `<button type="button" class="wl-ck" onclick="dwWlCk('next')">Check ${X.ckl.length}</button>` : ""}<button type="button" class="dw-x sm" aria-label="${X.min ? "Show the choices" : "Show more of the plan"}" aria-expanded="${!X.min}" onclick="dwWlMin()">${X.min ? "▴" : "▾"}</button><button type="button" class="dw-x sm" aria-label="Close without keeping" onclick="dwWlCancel()">✕</button></div>`;
+  if(X.min) return head + foot(btn("Cancel", "dwWlCancel()", "btn-secondary"), none && !M.had && E.d.bld && E.d.bg && E.d.bg.nw && typeof dwFlSeen === "function" ? btn("No walls on this floor", "dwWlCancel();dwFlSeen('walls')", "btn-secondary") : btn(none ? "Nothing to keep" : keep, "dwWlKeep()", "btn-primary", none));
   return head + `<div class="dw-pb">
     ${R.err || (none && !M.had) ? `<div class="dw-note">${R.err ? "Choose fewer layers, or zoom to one floor and tap Part on screen." : o.walls.size ? "Try another layer: the one that holds the two faces of the walls." : "Choose the layer that holds the walls."}</div>` : ""}
-    <div class="dw-sh">Wall layers</div>${chips(Ls.map(r => chip(o.walls.has(r.n), _dwEsc(r.n), `dwWlLayer(${jsArg(r.n)})`, dwAci(r.c))).concat(X.L.length > 1 ? chip(false, `All ${X.L.length} layers…`, "dwWlLayers()") : ""))}
+    ${typeof dwVtChips === "function" ? dwVtChips(X, chip, chips) : ""}<div class="dw-sh">Wall layers</div>${chips(Ls.map(r => chip(o.walls.has(r.n), _dwEsc(dwWlNm(r.n)), `dwWlLayer(${jsArg(r.n)})`, dwAci(r.c))).concat(X.L.length > 1 ? chip(false, `All ${X.L.length} layers…`, "dwWlLayers()") : ""))}
     <div class="dw-sh">Read</div>${chips((shs.length > 1 ? shs.map((q, i) => chip(!!o.area && String(q.a) === String(o.area), _dwEsc(q.nm || "Drawing " + (i + 1)), `dwWlFrom(${i})`)) : []).concat([chip(!o.area, "The whole plan", "dwWlArea(0)"), chip(!!o.area && !shs.some(q => String(q.a) === String(o.area)), o.area && !shs.some(q => String(q.a) === String(o.area)) ? "Part on screen ✓ (tap to renew)" : "Part on screen", "dwWlArea(1)")]))}
     ${th.length > 1 || o.noT.length ? `<div class="dw-sh">Thicknesses found</div>${chips(th.map(t => chip(true, `${cm(t[0])} cm · ${Math.round(t[1])} m`, `dwWlTh(${t[0]})`)).concat(o.noT.map(t => chip(false, `${cm(t)} cm`, `dwWlTh(${t})`))))}` : ""}
-    <div class="dw-grid2">${_dwFld("Height (m)", `<input type="number" inputmode="decimal" step="any" value="${o.h}" onchange="dwWlSet('h',this.value)">`)}${_dwFld("Walls drawn as one line", `<select onchange="dwWlSet('single',this.value)">${[[0, "Not used"], [0.1, "10 cm thick"], [0.15, "15 cm thick"], [0.2, "20 cm thick"], [0.25, "25 cm thick"], [0.3, "30 cm thick"]].map(a => `<option value="${a[0]}" ${a[0] === o.single ? "selected" : ""}>${a[1]}</option>`).join("")}</select>`)}
+    <div class="dw-grid2">${_dwFld("Height (m)", `<input type="number" inputmode="decimal" step="any" value="${o.h}" onchange="dwWlSet('h',this.value)">`)}${E.d.bld && E.d.bld.rf ? _dwFld("Edge of the roof (m)", `<input type="number" inputmode="decimal" step="any" value="${o.rp || 0}" aria-describedby="wlRp" onchange="dwWlSet('rp',this.value)">`) : ""}${_dwFld("Walls drawn as one line", `<select onchange="dwWlSet('single',this.value)">${[[0, "Not used"], [0.1, "10 cm thick"], [0.15, "15 cm thick"], [0.2, "20 cm thick"], [0.25, "25 cm thick"], [0.3, "30 cm thick"]].map(a => `<option value="${a[0]}" ${a[0] === o.single ? "selected" : ""}>${a[1]}</option>`).join("")}</select>`)}
       ${_dwFld(`<i class="dw-dot" style="margin-right:6px;background:${DW_WL_C.o}"></i>Outside walls`, sel("tyO", o.tyO))}${_dwFld(`<i class="dw-dot" style="margin-right:6px;background:${DW_WL_C.i}"></i>Inside walls`, sel("tyI", o.tyI))}
       ${_dwFld("Gaps with no door drawn", `<select onchange="dwWlSet('gap',this.value)">${[["leave", "Stay open"], ["open", "Become openings"], ["door", "Become doors"]].map(a => `<option value="${a[0]}" ${a[0] === o.gap ? "selected" : ""}>${a[1]}</option>`).join("")}</select>`)}${R.cols.length ? _dwFld("Columns", `<select onchange="dwWlSet('col',this.value)"><option value="1" ${o.col ? "selected" : ""}>Add ${R.cols.length}</option><option value="0" ${o.col ? "" : "selected"}>Leave out</option></select>`) : ""}</div>
     ${notes.length ? `<div class="dw-note">${notes.join("<br>")}</div>` : ""}</div>` +
-    foot(btn("Cancel", "dwWlCancel()", "btn-secondary"), btn(none ? "Nothing to keep" : `Keep ${pl(M.walls.length, "wall")}`, "dwWlKeep()", "btn-primary", none));
+    foot(btn("Cancel", "dwWlCancel()", "btn-secondary"), none && !M.had && E.d.bld && E.d.bg && E.d.bg.nw && typeof dwFlSeen === "function" ? btn("No walls on this floor", "dwWlCancel();dwFlSeen('walls')", "btn-secondary") : btn(none ? "Nothing to keep" : keep, "dwWlKeep()", "btn-primary", none));
 }
 function dwWlHint(){
   const E = _dwE, X = E.wl; if(!X) return dwEdHint("");
@@ -809,19 +969,23 @@ function dwWlHint(){
   dwEdHint(X.ck ? "" : X.M.walls.length ? `<span>Check it over the plan. Tap a wall to leave it out.</span>` : "");
 }
 function _dwWlAgain(keepCk){ const E = _dwE; _dwWlRead1(E); if(!keepCk) E.wl.ck = null; dwWlShow(); }
-function _dwWlPast(){ const X = _dwE.wl; X.said = ""; X.hist.push(JSON.stringify({sk:X.sk, ga:X.ga, okq:X.okq || [], okO:X.okO || [], noO:X.noO || [], noT:X.o.noT})); if(X.hist.length > 60) X.hist.shift(); }
+function _dwWlPast(){ const X = _dwE.wl; X.said = ""; X.hist.push(JSON.stringify({sk:X.sk, ga:X.ga, okq:X.okq || [], okO:X.okO || [], noO:X.noO || [], noT:X.o.noT, vo:X.vo || []})); if(X.hist.length > 60) X.hist.shift(); }
 window.dwWlBack = function(){ // the Undo button, while the walls are being looked over
   const E = _dwE, X = E && E.wl; if(!X || !X.hist.length) return toast("Nothing to undo");
-  X.said = ""; const s = JSON.parse(X.hist.pop()); X.sk = s.sk; X.ga = s.ga; X.okq = s.okq; X.okO = s.okO; X.noO = s.noO; X.o.noT = s.noT; _dwWlAgain();
+  X.said = ""; const s = JSON.parse(X.hist.pop()); X.sk = s.sk; X.ga = s.ga; X.okq = s.okq; X.okO = s.okO; X.noO = s.noO; X.o.noT = s.noT; X.vo = s.vo || []; _dwWlAgain();
 };
-window.dwWlLayer = function(n){ const X = _dwE.wl; X.said = ""; const W = X.o.walls; if(W.has(n)) W.delete(n); else { W.add(n); X.o.cols.delete(n); } X.In = null; X.o.noT = []; _dwWlAgain(); };
+window.dwWlLayer = function(n){ const X = _dwE.wl; X.said = ""; const W = X.o.walls, own = _dwWlKeyNm(n), of = q => q.n !== own && _dwWlKeyNm(q.n) === own;
+  // v351: a colour of a layer and the layer itself: one leaves the other's place
+  if(n !== own && W.has(own)){ W.delete(own); X.L.filter(of).forEach(q => { if(q.n !== n) W.add(q.n); }); }
+  else if(W.has(n)) W.delete(n); else { if(n === own) X.L.filter(of).forEach(q => W.delete(q.n)); W.add(n); X.o.cols.delete(n); } X.In = null; X.o.noT = []; _dwWlAgain(); };
 window.dwWlTh = function(t){ const X = _dwE.wl, L = X.o.noT, i = L.findIndex(q => Math.abs(q - t) < 0.005); _dwWlPast(); if(i >= 0) X.o.noT = L.filter((q, z) => z !== i); else X.o.noT = L.concat(t); _dwWlAgain(); };
 window.dwWlArea = function(on){
   const E = _dwE, X = E.wl; X.said = ""; if(on){ const [W, H] = dwEdSize(), a = dwS2W(0, H), b = dwS2W(W, 0); X.o.area = [a[0], a[1], b[0], b[1]]; } else X.o.area = null; X.In = null; _dwWlAgain();
 };
 window.dwWlSet = function(f, v){
   const X = _dwE.wl, o = X.o; X.said = "";
-  if(f === "h"){ const n = Number(String(v).replace(",", ".")); if(!(n >= 0.3 && n <= 40)){ toast("Between 0.3 and 40 m"); return dwEdPanel(); } o.h = dwRound(n, 3); }
+  if(f === "rp"){ const n = Number(String(v).replace(",", ".")); if(!(n >= 0 && n <= 5)){ toast("Between 0 and 5 m"); return dwEdPanel(); } o.rp = dwRound(n, 3); }
+  else if(f === "h"){ const n = Number(String(v).replace(",", ".")); if(!(n >= 0.3 && n <= 40)){ toast("Between 0.3 and 40 m"); return dwEdPanel(); } o.h = dwRound(n, 3); }
   else if(f === "single") o.single = Number(v) || 0; else if(f === "col") o.col = v === "1"; else o[f] = v;
   _dwWlAgain();
 };
@@ -829,7 +993,7 @@ window.dwWlMin = function(){ const E = _dwE, X = E && E.wl; if(!X) return; X.min
 window.dwWlLayers = function(){
   const X = _dwE.wl, o = X.o;
   dwSheet(`${dwSheetHead("Which layers hold the walls?", "Doors and windows are recognised from every layer")}<div class="dw-body">
-    ${X.L.map((r, i) => `<div class="wl-lay"><span><i class="dw-dot" style="margin-right:6px;background:${dwAci(r.c)}"></i>${_dwEsc(r.n)}<em>${r.cnt} line${r.cnt === 1 ? "" : "s"} · ${Math.round(r.len)} m</em></span><select aria-label="${_dwEsc(r.n)}" onchange="dwWlLayerAs(${i},this.value)"><option value="">Not used</option><option value="w" ${o.walls.has(r.n) ? "selected" : ""}>Walls</option><option value="c" ${o.cols.has(r.n) ? "selected" : ""}>Columns</option></select></div>`).join("")}
+    ${X.L.map((r, i) => `<div class="wl-lay"><span><i class="dw-dot" style="margin-right:6px;background:${dwAci(r.c)}"></i>${_dwEsc(dwWlNm(r.n))}<em>${r.cnt} line${r.cnt === 1 ? "" : "s"} · ${Math.round(r.len)} m</em></span><select aria-label="${_dwEsc(dwWlNm(r.n))}" onchange="dwWlLayerAs(${i},this.value)"><option value="">Not used</option><option value="w" ${o.walls.has(r.n) ? "selected" : ""}>Walls</option><option value="c" ${o.cols.has(r.n) ? "selected" : ""}>Columns</option></select></div>`).join("")}
   </div><div class="dw-ft"><button type="button" class="btn btn-primary" onclick="dwSheetClose()">Done</button></div>`, {wide:true});
 };
 window.dwWlLayerAs = function(i, v){ const X = _dwE.wl; X.said = ""; const n = X.L[i].n, o = X.o; o.walls.delete(n); o.cols.delete(n); if(v === "w") o.walls.add(n); else if(v === "c") o.cols.add(n); X.In = null; o.noT = []; _dwWlAgain(); };
@@ -840,6 +1004,7 @@ function dwWlTap(g){
   const E = _dwE, X = E.wl; if(!X) return; const x = g.w[0], y = g.w[1], tol = (g.mouse ? 6 : 14) / E.s;
   const m = X.M.m; let best = null, bd = Infinity;
   m.recs.forEach(r => { const vx = x - r.w.a[0], vy = y - r.w.a[1], s = vx * r.dir[0] + vy * r.dir[1], c = vx * r.nrm[0] + vy * r.nrm[1], d = Math.max(0, c - r.L, -r.R - c, r.ta - s, s - r.tb); if(d < bd){ bd = d; best = r; } });
+  if(typeof dwVtTap === "function" && bd > 0 && dwVtTap(E, X, x, y)) return;
   const k = _dwWlHitSk(x, y, bd <= 0 ? -1 : tol);
   if(k >= 0 && bd > 0){ _dwWlPast(); X.sk.splice(k, 1); X.said = "The wall is back"; return _dwWlAgain(); }
   if(!best || bd > tol){ X.said = ""; return dwEdModeHint(); }
@@ -858,7 +1023,7 @@ window.dwWlCk = function(k){
 };
 window.dwWlSay = function(v){
   const E = _dwE, X = E.wl, c = X && X.ck; if(!c) return; const i = X.ckl.indexOf(c); _dwWlPast();
-  if(c.k === "gap") X.ga.push([c.at[0], c.at[1], v]); else if(c.k === "thick"){ if(v === "ok") X.okq = (X.okq || []).concat([c.w.a.slice()]); else X.sk.push(_dwWlSeg(c.w)); }
+  if(c.k === "vt") dwVtSay(X, c.v, v); else if(c.k === "gap") X.ga.push([c.at[0], c.at[1], v]); else if(c.k === "thick"){ if(v === "ok") X.okq = (X.okq || []).concat([c.w.a.slice()]); else X.sk.push(_dwWlSeg(c.w)); }
   else if(v === "out") X.noO = (X.noO || []).concat([c.at.slice()]); else X.okO = (X.okO || []).concat([c.at.slice()]);
   if(c.k === "gap"){ const n = X.ckl.filter(q => q.k === "gap" && q !== c && (v !== "door" || q.wd >= 0.6 && q.wd <= 2.4)).length; if(n > 1) X.said = `<button type="button" class="pri" onclick="dwWlSame('${v}')">${{leave:"Leave the other", open:"Openings in the other", door:"Doors in the other", win:"Windows in the other"}[v]} ${n} gaps too</button>`; }
   _dwWlRead1(E); X.ck = X.ckl.length ? X.ckl[Math.min(i, X.ckl.length - 1)] : null; if(!X.ck){ X.said = "Everything has been looked at ✓"; } dwWlShow(); if(!X.ck) _dwWlFit(E); if(X.ck){ _dwWlSee(X.ck); dwWlShow(); }
@@ -876,20 +1041,22 @@ function _dwWlOver(d){
 function dwWlAway(){ const E = _dwE, X = E && E.wl; if(!X) return; _dwWlMem = Object.assign({}, X, {In:null, bg:null, R:null, M:null, ckl:null, ck:null, svg:""}); E.wl = null; }
 window.dwWlCancel = function(){ if(!_dwE || !_dwE.wl) return; dwWlAway(); dwSetMode("select"); };
 window.dwWlKeep = async function(){
-  const E = _dwE, X = E && E.wl; if(!X || !X.M || !X.M.walls.length) return;
+  const E = _dwE, X = E && E.wl; if(!X || !X.M || !(X.M.walls.length || X.M.fx.length)) return;
   if(!E.d.bg || E.d.bg.fid !== X.fid || dwUpm(E.d) !== X.u){ toast("The plan under the drawing has changed: read the walls again"); return dwWlCancel(); }
-  X.M = _dwWlMake(E.d, X); const M = X.M, bad = [...M.m.O.values()].filter(q => !q.ok).length; if(!M.walls.length) return dwWlShow();
-  const n = JSON.parse(JSON.stringify({walls:M.walls, opens:M.opens, cols:M.cols})), id = new Map();
+  X.M = _dwWlMake(E.d, X); const M = X.M, bad = [...M.m.O.values()].filter(q => !q.ok).length; if(!M.walls.length && !M.fx.length) return dwWlShow();
+  const n = JSON.parse(JSON.stringify({walls:M.walls, opens:M.opens, cols:M.cols, fx:M.fx.length ? dwVtFx(M.fx) : []})), id = new Map();
   n.walls.forEach(w => { const v = dwId("w"); id.set(w.id, v); w.id = v; }); n.opens.forEach(q => { q.id = dwId("o"); q.w = id.get(q.w); }); n.cols.forEach(c => { c.id = dwId("cl"); });
+  if(X.o.rp > 0 && X.o.rp < X.o.h && typeof dwRfWalls === "function") try{ dwRfWalls(n, X.u, X.o.rp, X.R.gaps.map(g => [g[0] * X.u + X.In.cx, g[1] * X.u + X.In.cy, g[2] * X.u + X.In.cx, g[3] * X.u + X.In.cy]), E.d.fx); }catch(e){ console.warn("roof", e); }      // v351: an open roof has a low wall round it
   const size = dwDocBytes(E.d) + dwDocBytes(n) + 24 * n.opens.length; if(size > 960000){ return uiChoose(`These ${n.walls.length} walls are more than one drawing can hold (${Math.round(size / 1024)} KB of 976). Zoom to one floor and tap Part on screen, or choose fewer layers, and keep the rest in another drawing.`, [{v:"ok", label:"OK", primary:true}], {title:"Too much for one drawing"}); }
   dwEdBegin();
   E.d.walls = (E.d.walls || []).concat(n.walls); E.d.cols = (E.d.cols || []).concat(n.cols); E.d.opens = E.d.opens || [];
+  if(n.fx.length) E.d.fx = (E.d.fx || []).concat(n.fx.map(f => Object.assign({id:dwId("f")}, f)));
   n.opens.forEach(q => { q.tag = dwANextTag(q.k); E.d.opens.push(q); });
-  if(E.view.arch) ["walls", "opens", "cols"].forEach(k => { if(E.view.arch[k] === false) delete E.view.arch[k]; });
+  if(E.view.arch) ["walls", "opens", "cols", "stairs"].forEach(k => { if(E.view.arch[k] === false) delete E.view.arch[k]; });
   const over = _dwWlOver(E.d);
   E.wl = null; _dwWlMem = null; E.sel = null; dwSetMode("select"); dwEdChanged(); dwEdFit(); dwEdApplyView();
-  const dv = typeof _dwDvAny === "function" ? _dwDvAny(E) : 0, nx = !dv && typeof _dwDvNextBtn === "function" ? _dwDvNextBtn(E) : "";      // v350
-  dwEdHint(`<span>${n.walls.length} wall${n.walls.length === 1 ? "" : "s"} added${n.opens.length ? ` with ${n.opens.length} opening${n.opens.length === 1 ? "" : "s"}` : ""}${bad ? `. ${bad} in red need${bad === 1 ? "s" : ""} moving` : ""}.${_dwEsc(over)}</span>${dv ? `<button type="button" class="pri" onclick="dwDvOpen()">Now its ${dv} devices</button><button type="button" onclick="dw3dOpen()">3D</button>` : `<button type="button" class="pri" onclick="dw3dOpen()">See it in 3D</button>${nx}`}<button type="button" onclick="dwUndo()">Undo</button>`, 15000);
+  const dv = typeof _dwDvAny === "function" ? _dwDvAny(E) : 0, nx = !dv && typeof _dwDvNextBtn === "function" ? _dwDvNextBtn(E) : ""; if(!dv && typeof dwFlSeen === "function" && E.d.bld && E.d.bg && E.d.bg.nw && E.bg && E.bg.cad && !_dwDvKinds(E, null).some(g => g.k || g.rk === 1)) dwFlSeen("devices", true);      // v351: nothing on it to look at      // v350
+  dwEdHint(`<span>${n.walls.length ? `${n.walls.length} wall${n.walls.length === 1 ? "" : "s"} added${n.opens.length ? ` with ${n.opens.length} opening${n.opens.length === 1 ? "" : "s"}` : ""}${n.fx.length ? `, and ${dwVtSum(n.fx)}` : ""}` : `${dwVtSum(n.fx)} added`}${bad ? `. ${bad} in red need${bad === 1 ? "s" : ""} moving` : ""}.${_dwEsc(over)}</span>${dv ? `<button type="button" class="pri" onclick="dwDvOpen()">Now its ${dv} devices</button><button type="button" onclick="dw3dOpen()">3D</button>` : `<button type="button" class="pri" onclick="dw3dOpen()">See it in 3D</button>${nx}`}<button type="button" onclick="dwUndo()">Undo</button>`, 15000);
 };
 // ── after an import: the walls are offered once ──
 function dwWlOffer(did){ const E = _dwE; if(E && E.id === did && E.d.bg) E.wlAsk = E.d.bg.fid; }

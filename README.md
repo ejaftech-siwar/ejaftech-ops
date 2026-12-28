@@ -95,6 +95,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v348-daily-photos.cjs` checks the Daily Log's photos in its PDF.
   `tests/checks-v349.cjs` checks the large files, the ZIP and the walls of AutoCAD plans on invented drawings.
   `tests/checks-v350.cjs` checks what an AutoCAD plan shows, the building out of one file, its devices and the texts, on invented drawings.
+  `tests/checks-v351.cjs` has one check for each fault corrected in v351: floors over each other, what is no wall, stairs and lifts, access devices, printed sheets.
+  `tests/checks-v352.cjs` checks the network points, the tray's fittings and the patch cords on invented drawings.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -120,6 +122,17 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `81-dwg-cad-devices.js` (since v350) — blocks of the plan as devices. `_dwDvKinds` lists the kinds of block, `_dwDvMake` finds number,
   direction and place (no screen), mode `dvrev` with `_dwE.dv` is the look over them. The symbols that became devices are listed in `d.cad.hd`
   and are not drawn; `d.cad.hv` shows them again.
+- `83-dwg-cad-floors.js` (since v351; there is no number 82) — stairs, lifts and shafts of an AutoCAD plan (`_dwVtRead`, no screen; part of the
+  walls' review of 78), the low walls of a roof (`dwRfWalls`), and the floors of a building that came out of a file: `dwFlPlace` moves a floor over the
+  one below with all that stands on it, `dwFlWait` says what a floor still waits for (`d.bld.rv` holds "w" and "d" for what was looked at and found empty;
+  `d.bld.sit` is "ok", "ask" or "hand" for its place). Floors are compared by `_dwShGeo` and `dwShFit` of 80: lifts, stairs, columns and axes first, lines last.
+- `84-dwg-outlets.js` (since v352) — network points. `DW_NT` lists the kinds with their versions and sizes; a point has its ports in `p.pt`
+  (`dwNtPorts`), and each wired port is an end of the patching: `D:<item>` for the first, `D:<item>:2` for the second. `dwNtParts` counts what it is
+  made of. A Data point or Floor box without `p.pt` is as it was before v352 (`dwNtOn`).
+- `85-dwg-traysteel.js` (since v352) — tray, ladder, basket and trunking with real fittings. `dwTsNet` turns the runs into legs and fittings; plan, 3D,
+  schedule and quantities all read it. A run with `rad` has them, a run without is as it was before v352 (`dwTsOn`). `dwTsCableLines` lays the cables in it.
+- `86-dwg-cords.js` (since v352) — patch cords. In the rack on the connection (`l.co` in `d.plinks`), at a point in `p.co`, the usual cord in `d.pcd`.
+  `dwPcSpec` answers a cord with what was worked out for it, `dwPcList` what to order. `c.nq` is the number of cables in one drawn line.
 - `firestore-rules-v73.rules` — optional (since v347): v72 with one rule changed, so that the list of the clients' live
   pages is for admins only (each page still opens by its own link). Publish it once the phones run v347; v72 is the rollback.
 

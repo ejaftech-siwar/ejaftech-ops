@@ -235,11 +235,11 @@ function _dwBigEng(say){
 
   var tyNow = "";                                                             // the kind of the object, as the file names it
   // ── first look ──
-  async function scan(src){
+  async function scan(src, LK){                                                // LK (v351): a closer look, see look()
     SRC = src;
     var size = src.zip ? src.zip.u : src.file.size, t0 = Date.now();
     IX = {dec:new TextDecoder("utf-8", {ignoreBOM:true}), hdr:{ins:0, ver:"", cp:"", lts:1}, lay:Names(true), blk:Names(true), typ:Names(false), layT:{}, B:[], size:size, secs:{}, skip:{}, top:new Map(), topI:new Set(), nEnt:0, bh:{}, xref:{}, obj:null, mk:0};
-    var K = [], S = Sample(5000), SB = Sample(3000), TT = Tall(), TB = Tall(), NM = [], own = [], refs = [], nref = 0, REF = 60000, sec = "", want = 0, hv = "", cur = null, tab = "", lr = null, L0 = IX.lay.id("0"), par = null, seed = 88172645;
+    var K = [], S = LK ? LK.top : Sample(5000), SB = LK ? LK.blk : Sample(3000), TT = Tall(), TB = Tall(), NM = [], own = [], refs = [], nref = 0, REF = LK ? 500000 : 60000, sec = "", want = 0, hv = "", cur = null, tab = "", lr = null, L0 = IX.lay.id("0"), par = null, seed = 88172645;
     segs = [];
     function flush(){
       // the object before this one is done
@@ -259,7 +259,8 @@ function _dwBigEng(say){
       // v350: the arrow and the block of a multileader
       if(k === 22 && mh) for(var mk in mh){ var id = IX.bh[mk.charAt(0) === "b" && IX.bh[mk] === undefined ? mk.slice(1) : mk]; if(id === undefined) continue; if(mk.charAt(0) === "b" && (m15 || m25)){ nm2 = id; ref(22, l, B); } else { var am = B ? B.c : IX.top, ak = id * 65536 + l; am.set(ak, (am.get(ak) || 0) + 1); } }
       if(B){ if(bx1 >= bx0){ if(bx0 < B.b[0]) B.b[0] = bx0; if(by0 < B.b[1]) B.b[1] = by0; if(bx1 > B.b[2]) B.b[2] = bx1; if(by1 > B.b[3]) B.b[3] = by1; } }
-      if(k !== 19 && k !== 14) for(var i = 0; i < segs.length; i += 4) (B ? SB : S).add(segs[i], segs[i + 1], segs[i + 2], segs[i + 3], l, B ? B.id : -1);
+      if(LK) LK.obj(k, l, B ? B.id : -1, fx, fy, V(40, 0), tx, V(50, 0), V(51, 360));
+      if(k !== 19 && k !== 14 && !(LK && (k === 6 || k === 7))) for(var i = 0; i < segs.length; i += 4) (B ? SB : S).add(segs[i], segs[i + 1], segs[i + 2], segs[i + 3], l, B ? B.id : -1);
       if((k === 10 || k === 11 || k === 12) && tx && V(40, 0) > 0) (B ? TB : TT).add({x:fx, y:fy, h:V(40, 0), s:tx.slice(0, 160), l:l, b:B ? B.id : -1, m:k === 11});
       // v350: words that name a drawing ("GROUND FLOOR PLAN"), of whatever height: a title block's are no larger than its other texts
       if((k === 10 || k === 11 || k === 12) && tx && tx.length < 140 && NM.length < 12000 && _dwShWord(tx)) NM.push({x:fx, y:fy, h:V(40, 0) || 0, s:tx, b:B ? B.id : -1, m:k === 11});
@@ -366,6 +367,7 @@ function _dwBigEng(say){
     function layDone(){ if(lr.n !== null) IX.layT[lr.n] = {c:Math.abs(lr.c) || 7, on:lr.c >= 0 && !(lr.f & 1)}; lr = null; }
     if(!IX.secs.ENTITIES) throw fail(Object.keys(IX.secs).length ? "noentities" : "notdxf");
     segs = null;
+    if(LK) return LK.end(refs, L0, t0);
     return summary(S, SB, TT, TB, own, refs, nref, L0, Date.now() - t0, NM);
   }
   // A block's box, layers and parts, with the blocks inside it. "0" stands for the layer the block is put on.
@@ -447,6 +449,53 @@ function _dwBigEng(say){
     if(!layers.length) throw fail("empty");
     return {hdr:IX.hdr, layers:layers, seg:F, lay:Uint32Array.from(lay), wt:Float32Array.from(wt), ox:ox, oy:oy, xs:Float64Array.from(xs), ys:Float64Array.from(ys),
       tall:tall.slice(0, 400), names:names, nEnt:IX.nEnt, short:IX.short || 0, skipped:IX.skip, xref:IX.xref, img:IX.obj ? IX.obj.img.slice(0, 200) : [], size:IX.size, blocks:used.size, blkObj:bobj, nref:nref, ms:ms};
+  }
+
+  // v351: a closer look at each drawing of a file: all of its lines, where the first look has a sample of them. From these come the
+  // drawing's true edges, and what floors are laid over each other by: the lift, the stairs, the columns, the walls (_dwShGeo in 80).
+  // o: {areas:[{a, p: a with room round it, fr}], u: units in a metre, keep: names of layers}
+  async function look(o){
+    var MAX = 3e6, tot = 0, BX = new Map(), keep = new Set(o.keep), A = o.areas, long = [], wide = Math.min.apply(null, A.map(function(q){ return Math.min(q.a[2] - q.a[0], q.a[3] - q.a[1]); })) * 0.6;
+    function Buf(F){ return {n:0, m:1024, s:new F(4096), l:new Int32Array(1024), t:[], c:[], F:F}; }
+    function push(b, x0, y0, x1, y1, l){
+      if(b.n === b.m){ if(tot > MAX) return; var s = new b.F(b.m * 8), k = new Int32Array(b.m * 2); s.set(b.s); k.set(b.l); b.s = s; b.l = k; b.m *= 2; }
+      var i = 4 * b.n; b.s[i] = x0; b.s[i + 1] = y0; b.s[i + 2] = x1; b.s[i + 3] = y1; b.l[b.n++] = l; tot++;
+    }
+    var P = A.map(function(q){ var b = Buf(Float32Array); b.x = q.p[0]; b.y = q.p[1]; return b; }), KL = [], last = 0;
+    function on(l){ var k = KL[l]; return k === undefined ? (KL[l] = keep.has(IX.lay.L[l])) : k; }
+    function In(p, x, y){ return x >= p[0] && x <= p[2] && y >= p[1] && y <= p[3]; }
+    function at(x, y){ if(In(A[last].a, x, y)) return last; var i, w = -1; for(i = 0; i < A.length; i++){ if(In(A[i].a, x, y)) return (last = i); if(w < 0 && In(A[i].p, x, y)) w = i; } return w; }
+    function line(x0, y0, x1, y1, l){
+      var d = Math.hypot(x1 - x0, y1 - y0); if(!(d > 0) || d === Infinity) return;
+      if(d > wide && long.length < 40000) long.push([x0, y0, x1, y1]);
+      var i = at((x0 + x1) / 2, (y0 + y1) / 2); if(i >= 0) push(P[i], x0 - P[i].x, y0 - P[i].y, x1 - P[i].x, y1 - P[i].y, l);
+    }
+    function blk(id){ var b = BX.get(id); if(!b) BX.set(id, b = Buf(Float64Array)); return b; }
+    var LK = {top:{add:function(x0, y0, x1, y1, l){ if(on(l)) line(x0, y0, x1, y1, l); }}, blk:{add:function(x0, y0, x1, y1, l, k){ if(Math.hypot(x1 - x0, y1 - y0) > 0) push(blk(k), x0, y0, x1, y1, l); }},
+      obj:function(k, l, b, x, y, h, tx, a0, a1){
+        var T = tx && (k === 10 || k === 11 || k === 12), C = (k === 6 || (k === 7 && ((a1 - a0) % 360 + 360) % 360 > 300)) && h > 0; if(!T && !C) return; if(T && tx.length > 60) return;
+        var B, i; if(b >= 0) B = blk(b); else { if(C && !on(l)) return; i = at(x, y); if(i < 0) return; B = P[i]; x -= B.x; y -= B.y; }
+        if(T){ if(B.t.length < 5000) B.t.push([x, y, h, tx, l]); } else if(B.c.length < 20000) B.c.push([x, y, h, l]);
+      },
+      end:function(refs, L0, t0){
+        function put(id, M, l, d){
+          var b = BX.get(id), B = IX.B[id], i, s, sc = Math.hypot(M[0], M[1]);
+          if(b){
+            for(i = 0; i < b.n && tot < MAX; i++){ s = b.l[i] === L0 ? l : b.l[i]; if(!on(s)) continue; var q = 4 * i, u = b.s; line(M[0] * u[q] + M[2] * u[q + 1] + M[4], M[1] * u[q] + M[3] * u[q + 1] + M[5], M[0] * u[q + 2] + M[2] * u[q + 3] + M[4], M[1] * u[q + 2] + M[3] * u[q + 3] + M[5], s); }
+            b.t.forEach(function(t){ var x = M[0] * t[0] + M[2] * t[1] + M[4], y = M[1] * t[0] + M[3] * t[1] + M[5], k = at(x, y); if(k >= 0 && P[k].t.length < 5000) P[k].t.push([x - P[k].x, y - P[k].y, t[2] * sc, t[3], t[4]]); });
+            b.c.forEach(function(t){ s = t[3] === L0 ? l : t[3]; if(!on(s)) return; var x = M[0] * t[0] + M[2] * t[1] + M[4], y = M[1] * t[0] + M[3] * t[1] + M[5], k = at(x, y); if(k >= 0 && P[k].c.length < 20000) P[k].c.push([x - P[k].x, y - P[k].y, t[2] * sc, s]); });
+          }
+          if(B && d < 6) B.r.forEach(function(R){ if(IX.B[R[0]] && blkOf(R[0], [])) each(R, function(m){ put(R[0], [M[0] * m[0] + M[2] * m[1], M[1] * m[0] + M[3] * m[1], M[0] * m[2] + M[2] * m[3], M[1] * m[2] + M[3] * m[3], M[0] * m[4] + M[2] * m[5] + M[4], M[1] * m[4] + M[3] * m[5] + M[5]], R[1] === L0 ? l : R[1], d + 1); }); });
+        }
+        function each(R, fn){ var m = refM(R), c = Math.cos(R[6]), s = Math.sin(R[6]), i, j; for(i = 0; i < Math.min(R[8], 60); i++) for(j = 0; j < Math.min(R[9], 60); j++){ var x = i * R[10], y = j * R[11]; fn([m[0], m[1], m[2], m[3], m[4] + (x * c - y * s), m[5] + (x * s + y * c)]); } }
+        refs.forEach(function(R){
+          if(tot > MAX || !IX.B[R[0]] || !blkOf(R[0], [])) return; var x = refBox(R); if(!x || !A.some(function(q){ return x[2] >= q.p[0] && x[0] <= q.p[2] && x[3] >= q.p[1] && x[1] <= q.p[3]; })) return;
+          each(R, function(m){ put(R[0], m, R[1], 0); });
+        });
+        BX = null; var T = _dwShThru(long, A);
+        return {ok:1, full:tot > MAX, ms:Date.now() - t0, thru:T, geo:P.map(function(b, i){ var g = null; try{ g = _dwShGeo(b, A[i], T, o.u); }catch(e){ g = {err:String(e && e.message || e)}; } P[i] = null; return g; })};
+      }};
+    return scan(SRC, LK);
   }
 
   // ── second look: only what was chosen ──
@@ -548,11 +597,14 @@ function _dwBigEng(say){
           var mx = (x[0] + x[2]) / 2, my = (x[1] + x[3]) / 2, at = -1, q, z, i;
           for(i = 0; i < AA.length; i++){ q = AA[i].a; if(mx >= q[0] && mx <= q[2] && my >= q[1] && my <= q[3]){ at = i; break; } }
           for(i = 0; i < AA.length && at < 0; i++){ q = AA[i].a; if(x[2] >= q[0] && x[0] <= q[2] && x[3] >= q[1] && x[1] <= q[3]) at = i; }
+          // v351: what only touches a floor, with its middle outside, belongs to the drawing beside it. A long line is cut below; a label with its arrow stays
+          if(at >= 0 && AA[at].dv && (head < 10 || head > 18 || head === 13) && !(mx >= q[0] && mx <= q[2] && my >= q[1] && my <= q[3])){ q = AA[at].a; if(!(mx >= q[0] && mx <= q[2] && my >= q[1] && my <= q[3]) && Math.max(q[0] - x[0], q[1] - x[1], x[2] - q[2], x[3] - q[3]) <= 0.15 * Math.max(q[2] - q[0], q[3] - q[1])) at = -1; }
           ok = at >= 0 && !(drop[at][hLay] && !hArr);
           if(ok){
             q = AA[at].a; z = Math.max(q[2] - q[0], q[3] - q[1]); var out = Math.max(q[0] - x[0], q[1] - x[1], x[2] - q[2], x[3] - q[3]);
             if(at && hArr && out < 0.02 * z && x[2] - x[0] > 0.8 * (q[2] - q[0]) && x[3] - x[1] > 0.8 * (q[3] - q[1]) && drop[at].length && hName >= 0 && blkOf(hName, []) && blkOf(hName, []).all.reduce(function(n, t){ return n + t.e; }, 0) < 400) ok = false;      // the border as one block
             if(ok && hArr && out > 0.35 * z){ var wb = hName >= 0 ? blkOf(hName, []) : null, wn = 0; if(wb) wb.all.forEach(function(t){ wn += t.e + t.t; }); if(cad && wn < 400) ok = false; else wide++; }      // a frame around several sheets, put in as one block; or the whole file as one block
+            if(ok && AA[at].dv && !hArr && ((x[2] - x[0] < 0.002 * z && x[1] < q[1] - 0.02 * z && x[3] > q[3] + 0.02 * z) || (x[3] - x[1] < 0.002 * z && x[0] < q[0] - 0.02 * z && x[2] > q[2] + 0.02 * z))) ok = false;      // v351: a straight line right through the drawing and out of it at both ends is the edge of a cell of the page
             if(ok) tag.set(gs, {i:at, over:out > 0.15 * z ? 1 : 0});
           }
         }
@@ -622,7 +674,7 @@ function _dwBigEng(say){
     return pack(JSON.stringify(out), {mode:o.mode, o:out.o, ext:out.ext, L:out.L, n:0, dup:dup, nv:out.nv, min:thin ? thin.min : 0, hatch:0, nt:out.T.length, outliers:!!out.outliers, hdr:IX.hdr, ms:Date.now() - t0});
   }
   async function pack(json, info){ var gz = await dwGzip(json); info.data = gz || json; info.enc = gz ? "gz" : "txt"; info.ok = true; return info; }
-  return {scan:scan, load:load};
+  return {scan:scan, look:look, load:load};
 }
 // What the worker runs: it answers {k, id, a} and says how far it is on the way.
 function _dwBigMain(){
@@ -635,7 +687,7 @@ function _dwBigMain(){
   };
 }
 function _dwBigSrc(){
-  return "var DW_HATCH_PAT=" + JSON.stringify(DW_HATCH_PAT) + ",_dwHLine=new WeakMap();\n" + _dwCxSrc() + [_dwShWord, _dwShJoin, _dwShJoinOut, _dwShKey, _dwShMove, _dwShCut].map(f => f.toString()).join(";\n") + ";\n" +
+  return "var DW_HATCH_PAT=" + JSON.stringify(DW_HATCH_PAT) + ",_dwHLine=new WeakMap();\n" + _dwCxSrc() + [_dwShWord, _dwShIsTi, _dwShTiK, _dwShGeo, _dwShThru, _dwShJoin, _dwShJoinOut, _dwShKey, _dwShMove, _dwShCut].map(f => f.toString()).join(";\n") + ";\n" +
     [_dwDxfPairs, _dwDxfVals, _dwDxfCore, _dwCadCore, dwRound, dwRobustExt, dwSimplify, dwBgEncode, dwCadEncode, _dwCadR, _dwCadJson, _dwB64, dwGzip, dwHatchFamilies, dwHatchLines, _dwBigEng, _dwBigMain]
       .map(f => f.toString()).join("\n;\n") + "\n;_dwBigMain();";
 }
@@ -728,11 +780,16 @@ async function dwBigOpen(did, src, x){
   B.keep = new Set(sc.layers.filter(on).map(l => l.n));
   if(!B.keep.size) B.keep = new Set(sc.layers.map(l => l.n));
   B.idx = new Map(sc.layers.map(l => [l.i, l]));
-  dwShInit(B);
-  B.sheets = B.fl ? B.fl.map(o => ({a:o.a.slice(), nm:[o.k !== "" && o.k !== "x" ? dwShFloorNm(o.k) : "", o.sys ? dwShSys(o.sys) : ""].filter(Boolean).join(", ") || o.nm})) : _dwBigSheets(B);
   B.ext = _dwBigExt(B);
   const span = B.ext ? Math.max(B.ext[2] - B.ext[0], B.ext[3] - B.ext[1]) : 0;
   B.unit = DW_INSUNITS[sc.hdr.ins] || (span >= 5000 ? "mm" : span >= 400 ? "cm" : "m");
+  dwShInit(B);
+  if(B.fl){                                                             // v351: each drawing looked at whole: where it ends, its lift, stairs and columns
+    B.busy = true; B.stage = `Looking at the ${B.fl.length} drawings`;
+    try{ await dwShFine(B.S, B.fl, [...B.keep], (DW_UNITS[B.unit] || DW_UNITS.mm).upm); }catch(e){ if(_dwBig !== B) return; }
+    if(_dwBig !== B) return; B.busy = false;
+  }
+  B.sheets = B.fl ? B.fl.map(o => ({a:o.a.slice(), nm:[o.k !== "" && o.k !== "x" ? dwShFloorNm(o.k) : "", o.sys ? dwShSys(o.sys) : ""].filter(Boolean).join(", ") || o.nm})) : _dwBigSheets(B);
   B.texts = true; B.hatch = true; B.col = "color";
   dwBigPanel();
 }

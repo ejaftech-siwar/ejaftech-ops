@@ -450,9 +450,9 @@ function dwSheetGeom(d, paper){
 // World → sheet for the plan, at the drawing's plot scale (or fitted).
 function dwPlanXf(d, A){
   const e = dwRefExt(d), k = 1 / dwWpm(d), cx = (e.minX + e.maxX) / 2, cy = (e.minY + e.maxY) / 2;
-  return {k, X:x => A.x + A.w / 2 + (x - cx) * k, Y:y => A.y + A.h / 2 + (y - cy) * k, e};
+  return {k, X:x => A.x + A.w / 2 + (x - cx) * k, Y:y => A.y + A.h / 2 + (y - cy) * k, IX:x => cx + (x - A.x - A.w / 2) / k, IY:y => cy + (y - A.y - A.h / 2) / k, e};
 }
-function dwPaintPrims(P, prims, xf){
+function dwPaintPrims(P, prims, xf, hold){      // hold: the numbers and tags are kept back, to be placed when all are known (v351)
   const mp = pts => { const o = new Array(pts.length); for(let i = 0; i < pts.length; i += 2){ o[i] = xf.X(pts[i]); o[i + 1] = xf.Y(pts[i + 1]); } return o; };
   for(const p of prims){
     if(p.t === "p"){ P.style({stroke:p.st || null, fill:p.fi || null, lw:p.lw || 0.25, dash:p.dash || null, op:p.op == null ? 1 : p.op}); P.path([mp(p.pts)], !!p.z); }
@@ -464,6 +464,7 @@ function dwPaintPrims(P, prims, xf){
       P.style({stroke:p.st || DW_INK, lw:p.lw || 0.25, dash:p.dash || null}); P.path(subs, false);
     }
     else if(p.t === "c"){ P.style({stroke:p.st || null, fill:p.fi || null, lw:p.lw || 0.25}); P.circle(xf.X(p.x), xf.Y(p.y), p.r * xf.k); }
+    else if(hold && p.t === "x" && p.lb && p.h > 0 && String(p.s || "")) hold.push(p);
     else if(p.t === "x"){ const sz = p.h * xf.k; if(sz >= 0.45) P.text(p.s, xf.X(p.x), xf.Y(p.y), {size:sz, bold:!!p.b, al:p.al, va:p.va, rot:p.r || 0, color:p.co || DW_INK, halo:!!p.halo}); }
   }
 }
@@ -507,9 +508,24 @@ function dwPaintBg(P, d, bg, xf, A, opt){
     }
   });
 }
+// v351: numbers and tags take the free places beside their symbol, as on the screen (79), so that none is printed over another. The name of
+// a room and its area stay one under the other and go a little higher or lower when a device stands there; the text of a cable or a tray
+// may slide along it, no further than it is long, or go to its other side, and is left out where nothing is free (the schedule has it).
+function _dwHeldAlt(p){
+  const q = p.lb, w = p.h * dwTextEm(p.s, !!p.b), a = (p.r || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), half = q.L > 0 ? Math.max(0, (q.L - w) / 2) : w * 2.1, fw = q.fb ? q.fb[0] : half, bk = q.fb ? q.fb[1] : half, K = [0]; [0.35, 0.7, 1.06, 1.5, 2.1, 3, 4.2, 6].forEach(k => { if(k * w <= fw) K.push(k * w); if(k * w <= bk) K.push(-k * w); }); if(fw > 0) K.push(fw); if(bk > 0) K.push(-bk);
+  const dn = q.o ? Math.sign(q.o) * (2 * Math.abs(q.o) + p.h * 0.8) : p.h * 1.05, out = []; [0, -dn].forEach(e => K.forEach(k => { if(e || k) out.push([p.x + k * c - e * s, p.y + k * s + e * c]); })); return out;
+}
+function _dwPaintHeld(P, L, xf, bg, A){
+  let R = null; const T = L.map(p => { const q = p.lb, room = q.p >= 2 && q.p < 3, al = q.p >= 4.5 && p.r != null ? _dwHeldAlt(p) : null; return {p:q.p == null ? 1 : room ? (q.p > 2 ? 0.6 : 0.5) : q.p, alt:al, x:p.x, y:p.y, h:p.h, r:p.r || 0, al:p.al || "l", va:p.va || "b", em:dwTextEm(p.s, !!p.b), cx:q.R ? q.x : p.x, cy:q.R ? q.y : p.y, R:q.R || (p.r || room || q.p === 0 || q.p >= 4 ? 0 : p.h * 1.15)}; });      // a door's number has no symbol: it may step aside by its own height
+  const n = T.length; if(n && n <= 6000 && typeof dwLbPlace === "function") try{
+    if(bg && bg.layers && xf.IX){ const a = [xf.IX(A.x), xf.IY(A.y), xf.IX(A.x + A.w), xf.IY(A.y + A.h)], ox = bg.o ? bg.o[0] : 0, oy = bg.o ? bg.o[1] : 0; bg.layers.forEach(l => (l.texts || []).forEach(t => { const x = t.x + ox, y = t.y + oy; if(T.length - n < 4000 && t.s && t.h > 0 && x > a[0] && x < a[2] && y > a[1] && y < a[3] && t.h * xf.k > 0.9) T.push({p:0, x, y, h:t.h, r:t.r || 0, al:t.al || "l", va:t.va || "b", em:dwTextEm(t.s, false), cx:0, cy:0, R:0}); })); }
+    R = dwLbPlace(T, 1e9, false, [1, 0.84]);
+  }catch(e){ console.warn("tags", e); R = null; }
+  L.forEach((p, i) => { const r = R && R[i]; if(R && !r && p.lb.p >= 4.5) return; dwPaintPrims(P, [r && r !== T[i] ? Object.assign({}, p, {x:r.x, y:r.y, h:r.h, al:r.al, va:r.va}) : p], xf); });
+}
 // Everything ELV on the plan, in drawing order.
 function dwPaintPlan(P, d, bg, xf, A, opt){
-  const o = opt || {}, V = o.view || {};
+  const o = opt || {}, V = o.view || {}, held = [];
   const sysOn = s => !V.sys || V.sys[s] !== false;
   P.clip(A.x, A.y, A.w, A.h);
   if(o.bg !== false) dwPaintBg(P, d, bg, xf, A, {hide:V.lay});
@@ -518,17 +534,18 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   const paintItem = it => {
     if(!sysOn(dwSysOf(it))) return;
     const st = o.status ? DW_MARK[dwStatusOf(d.id, it.id)].c : null;
-    dwPaintPrims(P, dwItemPrims(it, d, {color:st || undefined, label:o.lbl !== false}), xf);
+    dwPaintPrims(P, dwItemPrims(it, d, {color:st || undefined, label:o.lbl !== false}), xf, held);
   };
   (d.items || []).filter(under).forEach(paintItem);
-  if(o.arch !== false && typeof dwArchPrims === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwPaintPrims(P, dwArchPrims(d, {view:V, hatch:true}), xf); }
-  if(V.zones !== false) (d.zones || []).forEach(z => dwPaintPrims(P, dwZonePrims(z, d), xf));
+  if(o.arch !== false && typeof dwArchPrims === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwPaintPrims(P, dwArchPrims(d, {view:V, hatch:true}), xf, held); }
+  if(V.zones !== false) (d.zones || []).forEach(z => dwPaintPrims(P, dwZonePrims(z, d), xf, held));
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && K.cam && sysOn("cctv") && !(it.p && it.p.nocov)) dwPaintPrims(P, dwCovPrims(it, d), xf); });
   if(V.det && dwUpm(d) && sysOn("fa") && typeof dwDetCovPrims === "function") (d.items || []).forEach(it => dwPaintPrims(P, dwDetCovPrims(it, d), xf));   // v325
-  if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf));
-  if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf); });
+  if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf, held));
+  if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf, held); });
   (d.items || []).filter(it => !under(it)).forEach(paintItem);
   if(o.cab !== false && typeof dwBldInPrims === "function") dwPaintPrims(P, dwBldInPrims(d, V, {label:o.lbl !== false}), xf);      // v345: cables that come from other floors
+  if(held.length) _dwPaintHeld(P, held, xf, o.bg !== false ? bg : null, A);
   if(V.notes !== false) (d.notes || []).forEach(n => dwPaintPrims(P, dwNotePrims(n, d), xf));
   P.unclip();
 }
@@ -580,7 +597,7 @@ function dwLegendRows(d, opt){
   DW_SYS_ORDER.forEach(s => Object.keys(DW_KINDS).filter(k => DW_KINDS[k].sys === s && cnt[k]).forEach(k => rows.push({t:"sym", k, lb:DW_KINDS[k].lb, n:cnt[k]})));
   if(o.cab !== false){
     const ct = {};
-    (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total; });
+    (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) ct[c.t] = (ct[c.t] || 0) + dwCableLen(c, d).total * (typeof dwCbNq === "function" ? dwCbNq(c) : 1); });
     if(typeof dwRtLegendCab === "function") dwRtLegendCab(d, ct, rows, V);       // v314: by system, with the standard
     else Object.keys(ct).forEach(t => rows.push({t:"cab", c:t, lb:(DW_CABLES[t] || DW_CABLES.cat6).lb, n:dwUpm(d) ? dwCeilM(ct[t]) + " m" : ""}));
   }
@@ -627,9 +644,16 @@ function dwPaintLegendRow(P, d, r, x, y, w, rh, f){
 function _dwBox(P, x, y, w, h, lw, fill){ P.style({stroke:DW_INK, fill:fill || null, lw:lw || 0.25}); P.path([[x, y, x + w, y, x + w, y + h, x, y + h]], true); }
 function _dwHL(P, x0, x1, y, lw){ P.style({stroke:DW_INK, lw:lw || 0.18}); P.path([[x0, y, x1, y]], false); }
 function _dwVL(P, x, y0, y1, lw){ P.style({stroke:DW_INK, lw:lw || 0.18}); P.path([[x, y0, x, y1]], false); }
+// v351: the lettering of the side column is as large as the column has room for. o.rows: the lines the legend and the tables under it need.
+function _dwStripF(d, G, o){
+  const f = G.f, H = G.fy1 - G.fy0, pI = typeof prjIdent === "function" ? prjIdent(d.project) : null, n = 1 + (d.client ? 1 : 0) + ([d.area, d.site, d.lvl].some(Boolean) ? 1 : 0), rv = o.revs !== false ? Math.min(6, (d.revs || []).length) : 0, top = G.W >= 1000 ? 1.7 : 1.4;
+  const nt = o.notes !== false && String(d.gnotes || "").trim(), rows = Math.max(0, Number(o.rows) || 0), two = G.strip >= 140 && rows > 12;
+  for(let s = top; s > 1.001; s -= 0.05){ const q = f * s, nl = nt ? dwWrap(d.gnotes, G.strip - 5 * q, 2 * q, false, 10).length : 0; if(q * (22 + 9.5 * n + (pI && pI.logo ? 15 : 0) + 66 + (rv ? 5 + 4.6 * rv : 0) + (nl ? 6 + 2.9 * nl : 0) + (rows ? 10 + (two ? Math.ceil(rows / 2) : rows) * 5 : 0)) + (o.room || 0) * G.strip <= H) return q; }
+  return f;
+}
 // Frame + title strip. Returns the drawing area.
 function dwFrame(P, d, G, o){
-  const f = G.f, x0 = G.sx0, x1 = G.fx1, w = G.strip, pad = 2.5 * f;
+  const f = G.tf = _dwStripF(d, G, o || {}), x0 = G.sx0, x1 = G.fx1, w = G.strip, pad = 2.5 * f;
   _dwBox(P, G.fx0, G.fy0, G.fx1 - G.fx0, G.fy1 - G.fy0, 0.6);
   _dwVL(P, x0, G.fy0, G.fy1, 0.45);
   let brand = "EJAF Technology", app = "Waseem Shweiky", appT = "Manager";
@@ -732,17 +756,17 @@ function dwComposeSheet(P, d, bg, opt){
   P.page(G.W, G.H);
   const xf = dwPlanXf(dd, G.area);
   dwPaintPlan(P, dd, bg, xf, G.area, o);
-  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:dwScaleText(dd, xf, paper), title:o.title});
+  const rows = dwLegendRows(dd, o), F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:dwScaleText(dd, xf, paper), title:o.title, rows:rows.length});
   // north arrow and scale bar sit on the plan, in its corners
   dwNorthArrow(P, G.area.x + G.area.w - 12 * f, G.area.y + G.area.h - 14 * f, 7 * f, d.north);
   dwScaleBar(P, dd, xf, G.area.x + 6, G.area.y + 6, Math.min(70, G.area.w * 0.3));
   // legend
-  dwPaintLegend(P, dd, dwLegendRows(dd, o), F, G);
+  dwPaintLegend(P, dd, rows, F, G);
   return G;
 }
 // The legend in the title strip, between F.legendTop and F.legendBottom.
 function dwPaintLegend(P, dd, rows, F, G){
-  const f = G.f;
+  const f = G.tf || G.f;
   if(rows.length){
     const x = F.x0 + 2.5 * f, w = G.strip - 5 * f;
     let top = F.legendTop - 1.5 * f;
@@ -1021,9 +1045,10 @@ function dwDxfModel(d, bg, opt){
       name = W.block("GRK-DOOR-" + sig, dwItemPrims({k:it.k, x:0, y:0, a:0, p:op}, _dwUnitD, {label:false}));
     } else name = W.block("GRK-" + it.k.toUpperCase().replace(/_/g, "-"), dwSymPrims(it.k, 0, 0, 1, 0, "#000000", []));
     let x = Number(it.x) || 0, y = Number(it.y) || 0;
-    const a = Number(it.a) || 0;
+    const a = typeof dwNtA === "function" ? dwNtA(it) : Number(it.a) || 0;
     if(it.p && it.p.pole){ const c = dwItemCenter(it, d); x = c[0] + 1.35 * R * Math.cos(a * Math.PI / 180); y = c[1] + 1.35 * R * Math.sin(a * Math.PI / 180); }
     W.insert(name, x, y, R, a, L);
+    if(typeof dwNtMarkPrim === "function"){ const m = dwNtMarkPrim(it, d, R, S.c); if(m) _dwPrimDxf(W, m, LT); }      // v352: how many ports an outlet has
     if(it.tag && o.lbl !== false){ const LP = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br; W.text(it.tag, x + LP[0] * R, y + LP[1] * R, th * 0.72, 0, LP[2], LP[3], LT); }
   });
   if(o.cab !== false && typeof dwBldInPrims === "function") dwBldInPrims(d, {}, {label:o.lbl !== false}).forEach(P => { const L = W.layer("ELV-CABLE-RISER", 8); _dwPrimDxf(W, P, L); });      // v345
@@ -1078,7 +1103,7 @@ function dwBoqRows(d){
     // v313: fibre by its core count, with the model kept in the drawing
     const k = typeof dwCbBoqKey === "function" ? dwCbBoqKey(c) : c.t, L = dwCableLen(c, d);
     if(!L.ok) return;                                          // v314: no scale and no length typed in: not counted
-    ct[k] = (ct[k] || 0) + L.total;
+    ct[k] = (ct[k] || 0) + L.total * (typeof dwCbNq === "function" ? dwCbNq(c) : 1);      // v352: several cables in one line
     clb[k] = typeof dwRtCabBoqLb === "function" ? dwRtCabBoqLb(c, d) : typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb;   // v314: with its standard
     if(c.m && !cm[k]) cm[k] = c.m;
   });
@@ -1127,7 +1152,7 @@ async function dwExcel(d, fname){
   const cabSheet = (n, t, C, R) => sheet(n, t, C, R.map((r, i) => dwCableLen(d.cables[i], d).ok ? r : r.slice(0, 4).concat(C.slice(4).map(() => ""))));
   cabSheet("Cables", "Cable schedule", ["Tag", "Type", "From", "To", "Route (m)", "Vertical (m)", "Ends (m)", "Slack %", "To order (m)"],
     (d.cables || []).map(c => { const L = dwCableLen(c, d), tg = id => { const it = (d.items || []).find(x => x.id === id); return it ? it.tag : ""; };
-      return [c.tag || "", typeof dwCbLabel === "function" ? dwCbLabel(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), typeof _dwCbTo === "function" ? _dwCbTo(c, d, tg) : tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), L.ends ? dwRound(L.ends, 1) : "", dwRound(L.slack, 1), dwCeilM(L.total)]; }));   // v339: end allowance (58)
+      return [c.tag || "", typeof dwCbNqLb === "function" ? dwCbNqLb(c) : (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tg(c.from), typeof _dwCbTo === "function" ? _dwCbTo(c, d, tg) : tg(c.to), dwRound(L.plan, 1), dwRound(L.vert, 1), L.ends ? dwRound(L.ends, 1) : "", dwRound(L.slack, 1), dwCeilM(L.total * (typeof dwCbNq === "function" ? dwCbNq(c) : 1))]; }));   // v339: end allowance (58)
   sheet("IP plan", "IP address plan", ["Tag", "Type", "IP address", "VLAN", "Switch", "Port", "Model"],
     items.filter(it => (it.p || {}).ip).map(it => { const p = it.p || {}; return [it.tag || "", dwKind(it.k).lb, p.ip, p.vlan || "", p.sw || "", p.port || "", p.m || ""]; })
       .sort((a, b) => String(a[2]).split(".").map(x => x.padStart(3, "0")).join(".").localeCompare(String(b[2]).split(".").map(x => x.padStart(3, "0")).join("."))));

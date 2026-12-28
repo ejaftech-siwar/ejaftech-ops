@@ -2578,6 +2578,22 @@ svg.sh-th{flex:none}
 .dw-acc input{flex:0 0 66px;width:66px;box-sizing:border-box;font:inherit;font-size:13px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);min-height:36px}
 .dw-acc span{flex:1;font-size:12.5px;line-height:1.35}
 .dw-acc em,.dw-cat em{font-size:10.5px;color:var(--muted);font-style:normal}
+/* v352: ports of a network outlet, one card a port; the lines of its patching */
+.dw-nt{display:grid;grid-template-columns:22px 1fr 1.25fr 36px;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.dw-nt b{font-size:13px;text-align:center;color:var(--muted)}
+.dw-nt select,.dw-nt input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:13px;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);min-height:36px}
+.dw-nt input[aria-label^="Label"]{grid-column:2}.dw-nt input[aria-label^="VLAN"]{grid-column:3}
+.dw-nt-a{margin-top:8px}.dw-sec .dw-note + .dw-sh,.dw-sec .dw-grid2 + .dw-sh{margin-top:12px}
+.dw-nt-n{float:right;font-style:normal;font-weight:600;font-size:11.5px;color:var(--muted);text-transform:none;letter-spacing:0}.dw-nt-n.bad{color:var(--danger)}
+.dw-ts-l{font-size:12.5px;line-height:1.5;margin:8px 0}.dw-ts-l>div{padding:3px 0;border-bottom:1px solid var(--line)}
+.dw-pc-c{display:inline-block;flex:0 0 auto;width:22px;height:9px;border-radius:5px;background:var(--c);border:1px solid rgba(0,0,0,.28);vertical-align:middle}
+.dw-pc-b{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:600;min-height:32px;padding:3px 9px;margin-left:4px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text)}
+.dw-pc-b.bad,.dw-pc-l.bad{border-color:var(--danger)}
+.dw-pc-h{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.4;padding:6px 0}
+.dw-pc-h + .dw-grid2,.dw-pc-h + .dw-grid2 + .dw-grid2{margin-top:6px}
+.dw-pc-d{border-top:1px solid var(--line);padding:4px 0}.dw-pc-d summary{font-size:13px;font-weight:600;padding:10px 0;cursor:pointer}
+.dw-nt-l{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:12.5px;min-height:36px}
+.dw-nt-l b{flex:0 0 38%;min-width:0;overflow-wrap:anywhere}.dw-nt-l span{flex:1;min-width:0;overflow-wrap:anywhere}
 .dw-cat{display:grid;grid-template-columns:1.3fr 1fr;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
 .dw-cat-l{display:flex;align-items:center;gap:6px;font-size:12.5px;min-width:0}
 .dw-cat-r{display:flex;gap:6px;align-items:center;min-width:0}

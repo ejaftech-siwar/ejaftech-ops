@@ -1418,7 +1418,7 @@ window.dwFinishTmp = function(){
     d.cables.push(c);
     E.tmp = null; dwEdChanged();
     const L = dwCableLen(c, d);
-    dwEdHint(`${_dwEsc(c.tag)} added${L.ok ? ` — ${dwFmtLen(L.total)} m to order` : ""}.${_dwEsc(warn)} Tap to start the next cable.`, warn ? 6000 : 3500);
+    dwEdHint(`${_dwEsc(c.tag)} added${L.ok ? ` — ${typeof dwCbNq === "function" && dwCbNq(c) > 1 ? dwCbNq(c) + " × " : ""}${dwFmtLen(L.total)} m to order` : ""}.${_dwEsc(warn)} Tap to start the next cable.`, warn ? 6000 : 3500);
   } else if(T.kind === "tray"){
     if(typeof dwMepNewTray === "function") dwMepNewTray(pts);
   } else if(T.kind === "zone"){
@@ -1868,9 +1868,9 @@ function dwPropsItemHTML(it){
   }
   if(typeof dwMdHTML === "function") parts.push(dwMdHTML(it));        // v297: real size
   const dev = [];
-  if(!K.door && !K.pole && !K.rack) dev.push(_dwFld("Model", _dwInp("p.m", p.m, "text", `placeholder="e.g. DS-2CD2143G2"`)));
+  if(!K.door && !K.pole && !K.rack) dev.push(_dwFld("Model", _dwInp("p.m", p.m, "text", `placeholder="${typeof dwNtIs === "function" && dwNtIs(it) ? "e.g. maker and code" : "e.g. DS-2CD2143G2"}"`)));
   if(!DW_NO_IP.has(it.k) && !K.rack) dev.push(_dwFld("IP address", _dwInp("p.ip", p.ip, "text", `inputmode="decimal" placeholder="10.0.0.21"`)));
-  if(sys === "net" || K.cam || ["acs_ctrl", "nvr", "acs_icom", "ids_panel", "fa_panel", "pa_amp"].includes(it.k)){
+  if((sys === "net" && !(typeof dwNtOn === "function" && dwNtIs(it) && dwNtOn(it))) || K.cam || ["acs_ctrl", "nvr", "acs_icom", "ids_panel", "fa_panel", "pa_amp"].includes(it.k)){
     if(it.k !== "net_sw" && it.k !== "net_odf" && it.k !== "net_ups") { dev.push(_dwFld("Switch", _dwInp("p.sw", p.sw, "text", `placeholder="SW-GF-001"`))); dev.push(_dwFld("Port", _dwInp("p.port", p.port, "text"))); }
     dev.push(_dwFld("VLAN", _dwInp("p.vlan", p.vlan, "text")));
   }
@@ -2063,7 +2063,7 @@ function dwPropsCableHTML(c){
     ${_dwFld("Type", typeof dwCbTypeSel === "function" ? dwCbTypeSel(c) : _dwSel("t", c.t, Object.keys(DW_CABLES).map(k => [k, DW_CABLES[k].lb]), true))}
     ${_dwFld("Vertical runs (m)", _dwInp("vert", c.vert, "number"))}
     ${_dwFld("Slack (%)", _dwInp("slack", c.slack, "number", `placeholder="${dwRound(Number(d.slack) >= 0 ? d.slack : 10, 1)} (drawing)"`))}</div>
-    ${L.ok ? `<div class="dw-kv"><div><span>Route</span><b>${dwFmtLen(L.plan)} m</b></div><div><span>Vertical</span><b>${dwFmtLen(L.vert)} m</b></div><div><span>Slack</span><b>${dwRound(L.slack, 1)}%</b></div><div><span>To order</span><b>${dwFmtLen(L.total)} m</b></div></div>`
+    ${L.ok ? `<div class="dw-kv"><div><span>Route</span><b>${dwFmtLen(L.plan)} m</b></div><div><span>Vertical</span><b>${dwFmtLen(L.vert)} m</b></div><div><span>Slack</span><b>${dwRound(L.slack, 1)}%</b></div><div><span>To order</span><b>${typeof dwCbNq === "function" && dwCbNq(c) > 1 ? dwCbNq(c) + " × " : ""}${dwFmtLen(L.total)} m</b></div></div>`
            : `<div class="dw-note">Lengths need a scale — calibrate the drawing.</div>`}
     <div class="dw-note">Drag a point to move it, the small + to add a bend, tap a point to remove it.</div></div>
   ${typeof dwBldCableHTML === "function" ? dwBldCableHTML(c) : ""}${typeof dwMepCableHTML === "function" ? dwMepCableHTML(c) : ""}

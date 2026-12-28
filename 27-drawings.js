@@ -685,8 +685,9 @@ function dwCablePrims(c, d, opt){
     if(ang > 90) ang -= 180; if(ang < -90) ang += 180;
     const L = dwCableLen(c, d);
     const ty = d && d.cabTy !== false && typeof dwRtCabShort === "function" ? dwRtCabShort(c, d) : "";   // v314: the cable's type on its label
-    const s = [c.tag, ty, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
-    if(s) out.push({t:"x", s, x:mx, y:my, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true, lb:{p:5}});
+    const nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1;      // v352
+    const s = [c.tag, nq > 1 ? `${nq} × ${ty || "cables"}` : ty, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
+    if(s) out.push({t:"x", s, x:mx, y:my, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true, lb:{p:5, L:bl}});      // L: the length it may slide along
   }
   return out;
 }
@@ -705,7 +706,7 @@ function dwZonePrims(z, d){
   for(let i = 0; i < pts.length; i += 2){ cx += pts[i]; cy += pts[i + 1]; }
   cx /= pts.length / 2; cy /= pts.length / 2;
   const lb = z.lb || (z.t === "hot" ? (z.cont ? "HOT AISLE (CONTAINED)" : "HOT AISLE") : z.t === "cold" ? (z.cont ? "COLD AISLE (CONTAINED)" : "COLD AISLE") : z.t === "rf" ? "RAISED FLOOR" : "");
-  if(lb) out.push({t:"x", s:lb, x:cx, y:cy, h:dwTxtH(d) * 1.1, r:Number(z.r) || 0, al:"c", va:"m", co:Z.c, b:true});
+  if(lb) out.push({t:"x", s:lb, x:cx, y:cy, h:dwTxtH(d) * 1.1, r:Number(z.r) || 0, al:"c", va:"m", co:Z.c, b:true, lb:{p:4}});
   return out;
 }
 function dwNotePrims(n, d){

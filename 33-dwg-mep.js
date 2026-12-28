@@ -483,13 +483,13 @@ function _dwmOd(c){ if(c.t === "ecu") return Math.sqrt(75 * 4 / Math.PI); const 
 function dwMepTrayFill(t, d){
   const T = DW_TRAY[t.t] || DW_TRAY.tray;
   const cabs = (d.cables || []).filter(c => (c.tr || []).includes(t.id));
-  const A = cabs.reduce((s, c) => { const o = _dwmOd(c); return s + Math.PI * o * o / 4; }, 0);
+  const nq = c => typeof dwCbNq === "function" ? dwCbNq(c) : 1, A = cabs.reduce((s, c) => { const o = _dwmOd(c); return s + nq(c) * Math.PI * o * o / 4; }, 0), n = cabs.reduce((s, c) => s + nq(c), 0);      // v352: several cables in one line
   let cap, lim;
-  if(t.t === "conduit"){ const D = Number(t.w) || T.dw, id = D * 0.85; cap = Math.PI * id * id / 4; lim = cabs.length === 1 ? 53 : cabs.length === 2 ? 31 : 40; }
+  if(t.t === "conduit"){ const D = Number(t.w) || T.dw, id = D * 0.85; cap = Math.PI * id * id / 4; lim = n === 1 ? 53 : n === 2 ? 31 : 40; }
   else { cap = (Number(t.w) || T.dw) * (Number(t.h) || T.dh); lim = T.fill; }
   const pct = cap ? A * 100 / cap : 0;
   const pw = cabs.some(c => (DW_CABLES[c.t] || {}).pw), elv = cabs.some(c => { const C = DW_CABLES[c.t] || {}; return !C.pw && !C.er; });
-  return {cabs, n:cabs.length, A, cap, pct, lim, over:pct > lim, mix:pw && elv && !t.div, pw, elv};
+  return {cabs, n, A, cap, pct, lim, over:pct > lim, mix:pw && elv && !t.div, pw, elv};
 }
 function _dwmSegD(px, py, ax, ay, bx, by){
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
@@ -558,7 +558,7 @@ function dwMepTrayPrims(t, d, opt){
     if(ang > 90) ang -= 180; if(ang < -90) ang += 180;
     const a = ang * Math.PI / 180, off = h + dwTxtH(d) * 0.35;
     const s = [(F.over ? "⚠ " : "") + (t.tag || ""), dwMepTraySize(t), Number(t.z) > 0 ? "@ " + dwRound(Number(t.z), 2) + " m" : "", F.n ? Math.round(F.pct) + "% fill" : ""].filter(Boolean).join(" · ");
-    out.push({t:"x", s, x:mx - Math.sin(a) * off, y:my + Math.cos(a) * off, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:col, b:true, halo:true});
+    out.push({t:"x", s, x:mx - Math.sin(a) * off, y:my + Math.cos(a) * off, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:col, b:true, halo:true, lb:{p:5, L:bl, o:off}});      // o: from the middle of the run
   }
   return out;
 }
@@ -1180,9 +1180,9 @@ function dwMepSheets(d, sheet){
     c.loads.filter(() => !c.kid).map(it => it.tag || "").filter(Boolean).join(", "), [c.un ? "No circuit number yet" : c.feeder ? "Feeder" : "", c.ab ? "One of two feeds: breaker and cable for the whole load" : ""].filter(Boolean).join(". ")])));
   sheet("Load schedules", "Load schedules (breakers and cables are indicative)", ["Board", "Circuit", "Description", "Points", "Load (W)", "Phase", "Current (A)", "Breaker (A)", "Cable", "Tags", "Note"], lr);
   const T = dwMepTrayRows(d).rows.filter(plain);
-  sheet("Containment", "Containment: runs and fill", ["Run", "Type", "Size (mm)", "Length (m)", "Level (m)", "Service", "Cables", "Fill", "Limit", "Check"], T);
+  sheet("Containment", "Containment: runs and fill", ["Run", "Type", "Size (mm)", "Length (m)", "Level (m)", "Service", "Cables", "Fill", "Limit", "Check"].concat(T.some(r => r.length > 10) ? ["Finish", "Fittings", "Supports"] : []), T);
   const ct = [];
-  (d.trays || []).forEach(t => dwMepTrayFill(t, d).cabs.forEach(c => ct.push([t.tag || "", c.tag || "", (DW_CABLES[c.t] || DW_CABLES.cat6).lb, dwRound(_dwmOd(c), 1)])));
+  (d.trays || []).forEach(t => dwMepTrayFill(t, d).cabs.forEach(c => ct.push([t.tag || "", c.tag || "", (typeof dwCbNq === "function" && dwCbNq(c) > 1 ? dwCbNq(c) + " × " : "") + (DW_CABLES[c.t] || DW_CABLES.cat6).lb, dwRound(_dwmOd(c), 1)])));
   sheet("Cables in containment", "Which cables run in which containment", ["Run", "Cable", "Type", "Diameter (mm)"], ct);
   const D = dwMepDc(d);
   sheet("Data centre", "Data centre: racks", ["Rack", "Aisle", "Design kW", "Equipment W", "PDU A kW", "PDU B kW", "Feed A", "Feed B", "Check"],

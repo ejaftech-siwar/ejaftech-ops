@@ -19,6 +19,118 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v352 — 2026-12-28
+Built on v351. **The app works with the rules it has (v72).** No new rule, no new APK.
+Three new modules (84, 85, 86) load with the drawing editor.
+
+### Why
+Asked for by William: network points of every kind with their faceplates and accessories, steel cable tray in its types and sizes, fibre and Cat6 patch cords, the cables,
+each in the part of Drawings it belongs to, with exact plans, colours and texts.
+
+### Network points (84), Add › Network / IT
+- **Six new kinds beside the Data point:** floor (service box with 3 or 4 plates, pop-up, round, pedestal), ceiling (plate, surface box, plug on the cable), desk (pop-up with 4, 6 or 8 modules, clamped
+  unit, unit under the desk), meeting table (table box with a lid, pop-up, round outlet), multi-user outlet (6 to 24 ports) and consolidation point (6 to 48 ports).
+- **Ports:** each with its jack (RJ45, LC, SC, HDMI, USB-C, USB-A, audio, TV, blank), what it serves, label and VLAN. Each wired port is patched on its own. The number beside the symbol is its ports.
+- **Parts:** faceplate, back box, jacks, blanks, adapters, boxes and plates of the floor box, socket modules. Counted once, from the point itself.
+- **At its place in 3D:** on the wall at its height, in the raised floor, in the ceiling, on the desk or table under it.
+- **Checked:** more ports than the plate holds, a desk point without a desk, a consolidation point nearer than 15 m to the rack, a multi-user cord that is too long, ports without a cable.
+- The Data point and the Floor box can be given ports too. Until then they look and count as before.
+- New sheet "Network outlets and ports", Excel "Outlets" and "Outlet ports".
+- The devices of an AutoCAD plan (81): floor boxes, ceiling, desk and table outlets, zone boxes and MUTOAs are known by the names of their blocks.
+
+### Steel cable tray with its real pieces (85), Tray
+- Perforated tray, ladder, wire basket and trunking in the makers' sizes, with finish (pre-galvanised, hot-dip, electro-zinc, stainless 304 and 316L, powder coat with its RAL colour), sheet thickness,
+  bend radius, rung spacing, cover, divider and supports.
+- **Fittings come by themselves** where runs bend, meet, cross, change width or change level: bends, equal and unequal tees, crosses, reducers, risers, end caps. The plan shows them to scale, 3D shows them as they are.
+- **Counted:** lengths, fittings, couplers, covers, supports with their rods and fixings, by size and finish. New sheet "Containment pieces", new columns in the containment schedule and in Excel.
+- **The cables lie in it** in 3D, one beside the other at their own diameter, round its bends and into its branches. A cable drawn along a run joins it by itself.
+- A run from an older drawing stays as it is until "Use real fittings" is pressed in its panel.
+- The words of a run stand clear of devices, their numbers and walls.
+
+### Patch cords (86), ⋯ › Patch cords
+- Copper (Cat5e to Cat8, screened or not, 24, 26 or 28 AWG, LSZH or PVC), fibre (OM1 to OS2, LC, SC, ST, FC, UPC or APC, duplex or simplex) and direct attach, each with length, jacket colour, maker and model.
+- **Rack side and user side.** In the rack a cord is the connection between two ports, so its length is worked out from where they are. The colour comes from what the port serves. Both can be changed, for one or for all.
+- Counted once. The list says what to order; new sheet "Patch cords", Excel "Patch cords" and "Patch cords to order". The cords show in their colours in the 3D rack.
+- **Checked:** a cord too short, the wrong fibre or polish, a category lower than its cable, a channel longer than 100 m.
+- **Several cables in one line:** "Cables in this line" on a cable, so a floor box with 6 ports needs one line of 6 cables. A new cable takes the number of its point's ports.
+
+### Corrected
+1. The name of an area (RAISED FLOOR, HOT AISLE) could lie under a device's number, on the screen and on paper.
+2. The name of a room went away on the screen, or was printed over, when a device stood in its middle (a point on a meeting table). It now goes a little higher or lower.
+3. (v351) On paper the words of a cable could slide past its end, outside the building, and several cables of one tray printed on each other. They stay along the cable, on its own way to the tray
+   where it has one, and are left out where nothing is free; the cable schedule holds them all.
+
+### What stayed the same
+Drawings made before v352: quantities, schedules, patching, plan, panels, Excel and 3D were compared with the version before, and only the new lists and menu lines differ,
+and the places of some texts as said above.
+863 3D models (every device, fixture, wall, ready-made plan, surroundings and building) were compared with v351, triangle by triangle: 860 are the same. The other three are a new
+Data point at its three levels of detail, which has a plate without screws now; one drawn before keeps its own.
+
+### Files
+New: 84-dwg-outlets.js, 85-dwg-traysteel.js, 86-dwg-cords.js, tests/checks-v352.cjs. Changed: 01, 12, 27, 28, 29, 33, 41, 45, 67, 71, 79, app.css, sw.js, build-min.js, audit-package.js,
+tests/browser-test.mjs, tests/checks-v345.cjs, README, min/. There is no module 82.
+
+### Known limits
+- Sizes marked "typical" follow common products. The maker's own sheet decides before an order.
+- Not tried: a real phone, a drawing of William's own, paper, the DXF in AutoCAD itself.
+
+## v351 — 2026-12-28
+Built on v350; an app on v345 to v349 can go straight to it. **The app works with the rules it has (v72).** No new rule, no new APK.
+One new module (83) loads with the drawing editor. Number 82 is left free for the network points and cable trays that come next.
+
+### Why
+Reported by William after he made a building of his own AutoCAD file with v350: the floors were not exactly over each other in 3D, access control did not
+show, the stairs were missing, basement and roof had no walls, and the printed sheets were hard to read. Everything below was found and tried on invented
+files built like his; the file itself was not at hand.
+
+### The floors over each other
+- **The cause:** a floor was laid over the one below by the longest lines they share. Where the outer walls differ from floor to floor that is the wrong place, and
+  sheets of a table had their edge plans cut.
+- **Now by what goes through every floor:** lifts, stairs, columns and the letters of the axes; walls come last. Each floor is compared with all the floors that
+  have their place already. Where too little is found the app says so and asks.
+- Plans are cut out of the file whole: a border needs three sides, a table of drawings is no border, and the rim of a neighbouring plan goes back to its own drawing.
+- **A building that is there already:** Floors › Line up the floors, or Place over the floor below in a floor's menu. The app proposes the place; it is moved by a finger or with arrows of
+  1 m, 10 cm and 1 cm, with its walls, devices and cables. One Undo. No new import.
+
+### What a floor still waits for
+- The list of floors names the floors that have no walls or no devices from their file yet, and "Go on" opens the next one. After each Keep, Next leads to the next step.
+  The same is said once before 3D and before a print. "No walls on this floor" and "No devices on this floor" settle a floor that has none.
+- Walls are offered on every floor of the building, the basement and the roof too.
+
+### Stairs, lifts and the roof
+- **Stairs, lifts and shafts of the plan become Girêk's own** and are looked over together with the walls: purple on the plan, with an arrow the way up. A tap leaves one out or turns it round.
+  They stand in 3D, open the slab above them and show in sections and quantities, as those drawn by hand do.
+- A roof gets a low wall at its edge (1.1 m, can be changed) and full walls round the stair, the lift and closed rooms.
+
+### What is a wall and what is not
+- Server cabinets, desks, cable trays, handrails and closed shapes that nothing joins are no walls. A layer called tray, rack or cabinet is not proposed.
+- On a file with everything on one layer the walls are found by their colour, and each colour of a layer can be ticked by itself.
+- A door drawn as its leaf alone, without an arc, is a door and no longer a window. Its slab and area reach the outer walls although the outline has gaps.
+
+### Access control and other devices
+- Numbers like A-ACS1-03 are read whole, and what carries one is a device whatever its block is called. A symbol that was exploded into loose lines is found by its shape and the labels beside it.
+  Labels with no symbol at all are offered as devices where they stand.
+
+### Printed sheets
+- Sections, elevations and the sheet of all floors fill the paper at a standard scale, each plan over its own title. The levels of a section stand beside it, no more over the frame.
+- A section cuts through the building, not through a stair outside.
+- The side column's lettering grows with the room there is. Numbers and tags are placed so that they do not print on each other, on the plan's own texts included.
+- The titles of drawings laid over one floor no longer print on each other, and the numbers of two devices no longer touch on the screen (both noted in v350).
+
+### Also corrected
+1. The treads of a stair, as long as a door is wide, were taken for the leaves of doors beside them.
+2. Two plans side by side without a frame could be taken for one.
+3. A label nearer to loose lines than to its own symbol left that symbol without a kind.
+
+### What stayed the same in 3D
+863 models (every device, fixture, wall, ready-made plan, surroundings and building) were compared with v350, triangle by triangle: no difference.
+
+### Known limits
+- Tried on invented files only. On 24 files built like the reported building every floor came to its place; on 24 harder ones (no stairs or lifts in common, turned, very few lines) about one floor in twenty
+  was laid a few centimetres off without a warning, and one in seven was asked about. Look at each floor once before the devices are kept.
+- A plan that v350 cut at its edge, or that brought in part of its neighbour, has to be imported again; everything else is put right on the building that is there.
+- Which way a stair goes up is asked where the plan does not say it. On the harder files two stairs of 92 came out turned round without a question: look at the arrow.
+
 ## v350 — 2026-12-27
 Built on v349; an app on v345 to v348 can go straight to it. **The app works with the rules it has (v72).** No new rule, no new APK.
 Three new modules (79, 80, 81) load with the drawing editor.

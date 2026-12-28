@@ -37,7 +37,7 @@ const DW_DV_VIEW = /\bfov\b|field\s*of\s*view|\bcone\b|coverage|viewing|زاوي
 const DW_DV_CAM = /\b(cam(era)?s?|cctv|ipc)\b|\bcam\d|كاميرا|کامێرا/, DW_DV_NOT = /\b(door|window|win|desk|chair|table|sofa|bed|toilet|wc|sink|basin|bath|urinal|kitchen|stair|lift|elevator|tree|plant|car|vehicle|column|grid|bubble|north|arrow|title|border|frame|sheet|legend|logo|section|level|elevation|revision|cloud|scale|people|person|human|furniture|light|lamp|luminaire|socket|room|tag|dim|dot|closed|open|datum|origin)\b|باب|شباك|نافذة|كرسي|طاولة|سيارة|شجرة/;
 const DW_DV_SYS = [["cctv", /cctv|\bcam|camera|surveil|كاميرا|مراقبة/], ["acs", /\bacs\b|access|\bdoor\s*control|دخول/], ["fa", /fire|\bfa\b|\bfas\b|smoke|حريق|إنذار|انذار/], ["pa", /\bpa\b|\bpava\b|public\s*address|speaker|sound|صوت/], ["net", /network|\bdata\b|\blan\b|\btel(ephone|ecom)?\b|شبكة|\bit\b/], ["ids", /intrusion|\bids\b|alarm|security|\belv\b/]];
 // the letters of a number: CAM-012, PTZ 3, CR-05 …
-const DW_DV_PRE = [["cam_ptz", /^ptz/], ["cam_anpr", /^(lpr|anpr)/], ["cam", /^(cam|cctv|c|ipc|bc|dc|fc)$/], ["acs_reader", /^(cr|rdr|rd|r)$/], ["acs_bio", /^(br|bio|fr)$/], ["acs_ctrl", /^(acp|acu|dcu|ctrl)$/], ["acs_lock", /^(el|eml|ml|lk)$/], ["acs_rex", /^(rex|ex|eb|pb)$/], ["fa_smoke", /^(sd|s)$/], ["fa_heat", /^(hd|h)$/], ["fa_mcp", /^mcp$/], ["pa_ceil", /^(sp|spk|cs)$/], ["net_ap", /^(ap|wap)$/], ["net_dp", /^(dp|d)$/]];
+const DW_DV_PRE = [["cam_ptz", /^ptz/], ["cam_anpr", /^(lpr|anpr)/], ["cam", /^(cam|cctv|c|ipc|bc|dc|fc)$/], ["acs_reader", /^(cr|rdr|rd|r|acs|acr|ac)$/], ["acs_bio", /^(br|bio|fr)$/], ["acs_ctrl", /^(acp|acu|dcu|ctrl)$/], ["acs_lock", /^(el|eml|ml|lk)$/], ["acs_rex", /^(rex|ex|eb|pb)$/], ["fa_smoke", /^(sd|s)$/], ["fa_heat", /^(hd|h)$/], ["fa_mcp", /^mcp$/], ["pa_ceil", /^(sp|spk|cs)$/], ["net_ap", /^(ap|wap)$/], ["net_dp", /^(dp|d)$/]];
 function _dwDvWords(s){ return " " + String(s || "").normalize("NFKC").replace(/^.*\$\d+\$/, "").replace(/^.*\|/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2").replace(/[_\-.\/\\()\[\]+#*$,:]+/g, " ").replace(/([A-Za-z])(\d)/g, "$1 $2").replace(/\s+/g, " ").trim().toLowerCase() + " "; }
 // {k, sure, why} of a kind of block: 3 its name says it, 2 its texts or numbers do, 1 only its layer, 0 nothing
 function _dwDvGuess(o){
@@ -60,6 +60,9 @@ function _dwDvGuess(o){
 
 // ── Every block on the plan ──────────────────────────────────────────────────
 const _dwDvCode = s => { const L = String(s || "").split(/\n|\\P/); for(const x of L){ const t = x.replace(/\s+/g, " ").trim(); if(!/^\d{1,3}(\.\d{1,3}){3}$/.test(t) && /^[\p{L}]{0,8}[\s\-_.#/]*(?:[\p{L}\d]{1,4}[\-_./])*\d{1,5}[A-Za-z]?$/u.test(t) && t.length <= 24) return t; } return ""; };
+// v351: the letters of a number that say what it is, wherever they stand in it: ACS in A-ACS1-03, CAM in GF-CAM-12
+const DW_DV_TOK = /^(cam|cctv|ipc|ptz|lpr|anpr|acs|acr|cr|rdr|acp|acu|dcu|eml|rex|mcp|wap|pir|bio)$/i;
+const _dwDvTok = s => { const L = (String(s || "").match(/[\p{L}]+/gu) || []).map(t => { const m = /^(cam|acs|cctv|ptz|lpr|anpr)[a-z]$/i.exec(t); return m && !/^(cams|came)$/i.test(t) ? m[1] : t; }); return (L.find(t => DW_DV_TOK.test(t)) || _dwDvPre(s)).toUpperCase(); };      // ACSG-03: the ground floor's
 const _dwDvPre = s => ((/^[\p{L}]+/u.exec(String(s || "").trim()) || [""])[0]).toUpperCase();
 // [{id: the way to it, n: its block, l: its layer, M, x, y, at: its attributes, e}]
 function _dwDvWalk(ents, base){
@@ -79,8 +82,8 @@ function _dwDvWalk(ents, base){
 }
 // The look of a block: its lines in its own axes, its size, whether it is round, which side sticks out.
 function _dwDvShape(bn, base){
-  const B = base.blocks[bn]; if(!B) return null; if(B._dv) return B._dv;
-  const P = [], X = []; try{ _dwCTessInto({t:"I", id:"dv", l:"0", n:bn, x:0, y:0}, base, P, X, [1, 0, 0, 1, 0, 0], [], "0", 7); }catch(e){}
+  const B = base.blocks[bn] || (base._lo && base._lo.get(bn)); if(!B) return null; if(B._dv) return B._dv;
+  const P = B.P0 || [], X = B.X0 || []; if(!B.P0) try{ _dwCTessInto({t:"I", id:"dv", l:"0", n:bn, x:0, y:0}, base, P, X, [1, 0, 0, 1, 0, 0], [], "0", 7); }catch(e){}
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, rd = 0, tl = 0; const V = [];
   P.forEach(g => { if(g.f === 2) return; const p = g.p, n = p.length / 2; let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity, L = 0; for(let i = 0; i < p.length; i += 2){ a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); if(i) L += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); } V.push({p, z:g.z, bb:[a, b, c, d], L, rd:n > 10 && c - a > 0 && Math.abs((c - a) - (d - b)) < 0.06 * (c - a) ? 1 : 0}); x0 = Math.min(x0, a); y0 = Math.min(y0, b); x1 = Math.max(x1, c); y1 = Math.max(y1, d); tl += L; if(V[V.length - 1].rd) rd += L; });
   if(!isFinite(x0)) x0 = y0 = x1 = y1 = 0;
@@ -100,34 +103,87 @@ function _dwDvWide(V, a){ const c = Math.cos(a * Math.PI / 180), s = Math.sin(a 
 // ── The kinds of block, each once ────────────────────────────────────────────
 function _dwDvKinds(E, mem, area){
   const C = E.bg.cad, u = dwUpm(E.d) || 1, W = _dwDvWalk(C.ents, C.base), G = new Map(), HD = _dwCxHidden(E.d.cad && {hd:E.d.cad.hd}), gone = r => { if(!HD) return false; const top = r.id.split(">")[0], h = HD.get(top); return HD.has(top) && (h === null || h.has(r.id)); };
-  W.forEach(r => { if(gone(r) || (area && (r.x < area[0] || r.x > area[2] || r.y < area[1] || r.y > area[3]))) return; const key = r.n.toUpperCase(); let g = G.get(key); if(!g) G.set(key, g = {key, nm:r.n, bn:r.bn, L:[], lay:new Map()}); g.L.push(r); g.lay.set(r.l, (g.lay.get(r.l) || 0) + 1); });
+  W.forEach(r => { if(gone(r) || (area && (r.x < area[0] || r.x > area[2] || r.y < area[1] || r.y > area[3]))) return; const key = r.k0 || r.n.toUpperCase(); let g = G.get(key); if(!g) G.set(key, g = {key, nm:r.n, bn:r.bn, L:[], lay:new Map()}); g.L.push(r); g.lay.set(r.l, (g.lay.get(r.l) || 0) + 1); });
+  const T = _dwDvLabels(C.ents, C.base).filter(t => !area || (t.x >= area[0] && t.x <= area[2] && t.y >= area[1] && t.y <= area[3]));
+  let LO = []; try{ LO = _dwDvLoose(E.bg, u, T, area).filter(r => !gone(r)); }catch(e){ console.warn("symbols of lines", e); }      // v351
+  LO.forEach(r => { let g = G.get(r.k0); if(!g) G.set(r.k0, g = {key:r.k0, nm:r.n, bn:r.bn, L:[], lay:new Map(), lo:1}); g.L.push(r); g.lay.set(r.l, (g.lay.get(r.l) || 0) + 1); });
   const out = [];
   G.forEach(g => {
     const S = _dwDvShape(g.bn, C.base) || {r:0, X:[]}, M = g.L[0].M; g.R = (S.R || 0) * Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) / u; g.r = S.r * Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) / u; g.lb = [...g.lay].sort((a, b) => b[1] - a[1])[0][0];
     // its number is the attribute that differs most from one to the next and reads like one
     const A = new Map(); g.L.forEach(r => r.at.forEach(a => { let q = A.get(a.id); if(!q) A.set(a.id, q = {n:0, S:new Set()}); const c = _dwDvCode(a.s); if(c){ q.n++; q.S.add(c); } }));
     const best = [...A].filter(q => !/room|floor|level|model|\btype|\bip\b|\bmac\b|height|lens|\bmp\b|\bport|cable|switch|price|qty|\bh\b/i.test(q[0].replace(/[_\-.]/g, " "))).map(([id, q]) => [id, q.n ? q.S.size / g.L.length + 0.5 * q.n / g.L.length + (/no\b|num|tag|\bid\b|cam|name|code|ref|mark|رقم/i.test(id.replace(/_/g, " ")) ? 0.35 : 0) : 0]).filter(q => q[1] > 0.45).sort((a, b) => b[1] - a[1])[0];
-    g.att = best ? best[0] : ""; const sm = g.att ? g.L.map(r => (r.at.find(a => a.id === g.att) || {}).s).map(_dwDvCode).filter(Boolean) : [], pc = new Map(); sm.forEach(s => { const p = _dwDvPre(s); pc.set(p, (pc.get(p) || 0) + 1); });
-    const pre = [...pc].sort((a, b) => b[1] - a[1])[0], q = _dwDvGuess({nm:g.nm, lay:g.lb, txt:S.X.map(t => t.s), round:S.round, pre:pre ? pre[0] : ""}); Object.assign(g, {k:q.k, sure:q.sure, sys:q.sys, no:q.no, turn:0});
+    g.att = best ? best[0] : ""; const sm = g.att ? g.L.map(r => (r.at.find(a => a.id === g.att) || {}).s).map(_dwDvCode).filter(Boolean) : [], pc = new Map(); sm.forEach(s => { const p = _dwDvTok(s); pc.set(p, (pc.get(p) || 0) + 1); });
+    const pre = [...pc].sort((a, b) => b[1] - a[1])[0], q = _dwDvGuess({nm:g.lo ? "" : g.nm, lay:g.lb, txt:S.X.map(t => t.s), round:S.round, pre:pre ? pre[0] : ""}); Object.assign(g, {k:q.k, sure:q.sure, sys:q.sys, no:q.no, turn:0});
     // too large for a device: a room, a stair, a whole plan
     if(g.r > (g.sure === 3 ? 6 : 1.6)){ g.no = 1; g.k = ""; }
     const m = mem && mem[g.key]; if(m){ g.k = m.k || ""; g.turn = m.t || 0; g.sure = 3; g.mem = 1; g.no = 0; }
     out.push(g);
   });
-  _dwDvByLabel(out, C, u);
+  _dwDvByLabel(out, C, u, T);
+  // symbols of lines that say nothing are shown only when there are several; the ones whose layer is a system's are asked about
+  for(let i = out.length - 1; i >= 0; i--){ const g = out[i]; if(g.lo && !g.k && !g.mem && (g.no || g.L.length < (g.sys ? 2 : 3) || g.L.length > (g.sys ? 2000 : 300))) out.splice(i, 1); }
+  { const q = out.filter(g => g.lo && !g.k && !g.sys).sort((a, b) => b.L.length - a.L.length); q.slice(24).forEach(g => out.splice(out.indexOf(g), 1)); }
+  _dwDvOnlyLabels(out, T, u, gone).forEach(g => { const m = mem && mem[g.key]; if(m){ g.k = m.k || ""; g.sure = 3; g.mem = 1; } out.push(g); });
   const rk = g => g.k ? 0 : g.sys && !g.no ? 1 : 2; out.sort((a, b) => rk(a) - rk(b) || DW_SYS_ORDER.indexOf((dwKind(a.k) || {}).sys) - DW_SYS_ORDER.indexOf((dwKind(b.k) || {}).sys) || b.L.length - a.L.length);
   out.forEach(g => { g.rk = rk(g); });
   return out;
 }
 
+// v351: a symbol that is no block but loose lines (an exploded file): lines that touch on one layer, as large as a symbol, and the same shape
+// again in other places, turned as it may be. Each kind is shown once, as a block is.
+function _dwDvLoose(bg, u, T, area){
+  const base = bg.cad.base, byId = bg.cad.byId, o = bg.o || [0, 0], Q = [], tx = [];
+  bg.layers.forEach(L => { if(DW_WL_RE.wall.test(L.n) && !DW_WL_RE.notwall.test(L.n) || /stair|grid|axis|title|border|frame|dim|hatch|patt/i.test(L.n)) return;
+    L.polys.forEach(g => { if(g.f || g.w || g.id == null || Q.length > 60000) return; const e = byId.get(g.id), t = e ? e.t : ""; if(!/^[LPCAES]$/.test(t)) return; const p = g.p; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for(let i = 0; i < p.length; i += 2){ x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); y0 = Math.min(y0, p[i + 1]); y1 = Math.max(y1, p[i + 1]); }
+      const z = Math.max(x1 - x0, y1 - y0); if(!(z > 0.015 * u && z < 1.3 * u)) return; if(area && (x0 + o[0] < area[0] || x1 + o[0] > area[2] || y0 + o[1] < area[1] || y1 + o[1] > area[3])) return; Q.push({g, l:L.n, kc:L.n + "|" + (g.c != null ? g.c : L.c), b:[x0, y0, x1, y1], up:-1}); });
+    (L.texts || []).forEach(t => { const e = t.id != null && byId.get(t.id); if(e && (e.t === "T" || e.t === "M") && String(t.s || "").trim().length < 5 && t.h < 0.4 * u) tx.push(Object.assign({l:L.n}, t)); }); });
+  if(!Q.length || Q.length > 60000) return []; const c = 1.4 * u, e = 0.006 * u, H = new Map(), root = i => { while(Q[i].up >= 0) i = Q[i].up; return i; };
+  Q.forEach((q, i) => { const a = Math.floor((q.b[0] - e) / c), z = Math.floor((q.b[2] + e) / c), f = Math.floor((q.b[1] - e) / c), n = Math.floor((q.b[3] + e) / c); for(let x = a; x <= z; x++) for(let y = f; y <= n; y++){ const k = q.kc + "|" + x + "|" + y; let A = H.get(k); if(!A) H.set(k, A = []); for(let j = Math.max(0, A.length - 400); j < A.length; j++){ const r = Q[A[j]]; if(r.b[0] > q.b[2] + e || r.b[2] < q.b[0] - e || r.b[1] > q.b[3] + e || r.b[3] < q.b[1] - e) continue; const p = root(A[j]), s = root(i); if(p !== s) Q[s].up = p; } A.push(i); } });
+  const K = new Map(); Q.forEach((q, i) => { const k = root(i); if(!K.has(k)) K.set(k, []); K.get(k).push(q); });
+  const S = []; K.forEach(L => { if(L.length > 90) return; const b = [Infinity, Infinity, -Infinity, -Infinity]; let len = 0, n = 0, mx = 0, my = 0; L.forEach(q => { b[0] = Math.min(b[0], q.b[0]); b[1] = Math.min(b[1], q.b[1]); b[2] = Math.max(b[2], q.b[2]); b[3] = Math.max(b[3], q.b[3]); const p = q.g.p, m = p.length / 2; for(let i = 0; i < (q.g.z ? m : m - 1); i++){ const j = (i + 1) % m, l = Math.hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]); len += l; mx += l * (p[2 * i] + p[2 * j]) / 2; my += l * (p[2 * i + 1] + p[2 * j + 1]) / 2; } n += m; });
+    const w = Math.max(b[2] - b[0], b[3] - b[1]); if(w < 0.1 * u || w > 1.6 * u || !(len > 0) || L.length === 1 && L[0].g.p.length < 8) return;
+    if(w > 0.55 * u && L.some(q => q.g.p.length <= 10 && q.g.p.length >= 8 && typeof _dwWlLeaf === "function" && _dwWlLeaf(Array.from(q.g.p, v => v / u), q.g.p.length >> 1, !!q.g.z))) return;                     // the leaf of a door
+    let far = 0; const cx = mx / len, cy = my / len; L.forEach(q => { for(let i = 0; i < q.g.p.length; i += 2) far = Math.max(far, Math.hypot(q.g.p[i] - cx, q.g.p[i + 1] - cy)); });
+    S.push({L, b, len, far, cx, cy, l:L[0].l, k0:"~" + L[0].l.toUpperCase() + "|" + L.length + "|" + Math.floor((len / u + 0.0031) / 0.01) + "|" + Math.floor((far / u + 0.0031) / 0.01)}); });
+  // a letter in a symbol is the smallest one's it stands in, not that of the door whose swing passes over it
+  tx.forEach(t => { let b = null, bz = Infinity; S.forEach(q => { const z = (q.b[2] - q.b[0]) * (q.b[3] - q.b[1]); if(z < bz && t.x > q.b[0] - 0.02 * u && t.x < q.b[2] + 0.02 * u && t.y > q.b[1] - 0.02 * u && t.y < q.b[3] + 0.02 * u){ bz = z; b = q; } }); if(b) (b.tx = b.tx || []).push(t); });
+  const G = new Map(); S.forEach(q => { if(!G.has(q.k0)) G.set(q.k0, []); G.get(q.k0).push(q); }); const out = []; base._lo = base._lo || new Map(); if(!Object.getOwnPropertyDescriptor(base, "_lo") || Object.getOwnPropertyDescriptor(base, "_lo").enumerable) Object.defineProperty(base, "_lo", {value:base._lo, enumerable:false, configurable:true, writable:true});
+  const pts = q => { const V = []; q.L.forEach(z => { for(let i = 0; i < z.g.p.length; i += 2) V.push([z.g.p[i] - q.cx, z.g.p[i + 1] - q.cy]); }); return V.length > 160 ? V.filter((v, i) => i % Math.ceil(V.length / 160) === 0) : V; };
+  G.forEach((A, k0) => {
+    const R = A[0], V = pts(R), top = V.map(v => [Math.hypot(v[0], v[1]), Math.atan2(v[1], v[0])]).sort((a, b) => b[0] - a[0])[0], inside = R.tx || [], bn = k0;
+    // the first one is set upright by its longest line, so that its sides are the sides of a block
+    let ll = 0, th0 = 0; R.L.forEach(q => { const p = q.g.p, m = p.length / 2; if(m > 8) return; for(let i = 0; i < (q.g.z ? m : m - 1); i++){ const j = (i + 1) % m, dx = p[2 * j] - p[2 * i], dy = p[2 * j + 1] - p[2 * i + 1], l = Math.hypot(dx, dy); if(l > ll * 1.001){ ll = l; th0 = Math.atan2(dy, dx); } } });
+    const c0 = Math.cos(th0), s0 = Math.sin(th0), un = (x, y) => [x * c0 + y * s0, y * c0 - x * s0];
+    base._lo.set(bn, {P0:R.L.map(q => { const v = []; for(let i = 0; i < q.g.p.length; i += 2) v.push(...un(q.g.p[i] - R.cx, q.g.p[i + 1] - R.cy)); return {p:v, z:q.g.z}; }), X0:inside.map(t => { const v = un(t.x - R.cx, t.y - R.cy); return {s:t.s, x:v[0], y:v[1], h:t.h, al:t.al, va:t.va}; })});
+    A.forEach(q => {
+      let best = [1, 0, 0, 1], bs = Infinity; if(q !== R){ const Z = pts(q), try1 = (th, f) => { const c = Math.cos(th), s = Math.sin(th); let m = 0; for(const v of V){ const x = v[0] * c - v[1] * f * s, y = v[0] * s + v[1] * f * c; let d = Infinity; for(const z of Z){ const e = Math.hypot(z[0] - x, z[1] - y); if(e < d) d = e; if(d < 1e-6) break; } m += d; if(m >= bs * V.length) return; } m /= V.length; if(m < bs - 1e-9){ bs = m; best = [c, s, -s * f, c * f]; } };
+        for(const f of [1, -1]) for(const z of Z){ const l = Math.hypot(z[0], z[1]); if(Math.abs(l - top[0]) > 0.012 * top[0]) continue; try1(Math.atan2(z[1], z[0]) - f * top[1], f); if(bs < 1e-3 * top[0]) break; } if(bs > 0.05 * top[0]) return; }
+      const ids = q.L.map(z => String(z.g.id)).concat((q.tx || []).map(t => String(t.id)));
+      out.push({id:ids[0], ids:[...new Set(ids)], n:"Symbol of lines", bn, k0, l:q.l, M:[best[0] * c0 + best[2] * s0, best[1] * c0 + best[3] * s0, -best[0] * s0 + best[2] * c0, -best[1] * s0 + best[3] * c0, q.cx + o[0], q.cy + o[1]], x:q.cx + o[0], y:q.cy + o[1], at:[]});
+    });
+  });
+  return out;
+}
+// v351: labels like A-ACS1-03 or CAM-12 that stand beside no symbol at all: a device each, where its arrow ends or beside the text
+function _dwDvOnlyLabels(G, T, u, gone){
+  const D = []; G.forEach(g => { if(g.k) g.L.forEach(r => D.push(r)); }); const M = new Map();
+  T.forEach(t => {
+    const tk = _dwDvTok(t.s); if(!DW_DV_TOK.test(tk) || !/\d/.test(t.s) || t.h > 0.8 * u) return; if(gone({id:t.id})) return; const at = t.tip && t.tip.length ? t.tip : null, w = 0.35 * t.h * t.s.length;
+    if(D.some(r => at ? at.some(p => Math.hypot(r.x - p[0], r.y - p[1]) < 1.7 * u) : Math.hypot(Math.max(0, Math.abs(r.x - t.x) - w), r.y - t.y) < 1.1 * u + 3.2 * t.h)) return;
+    const q = DW_DV_PRE.find(r => r[1].test(tk.toLowerCase())); if(!q && !/^(cam|cctv|ipc)$/i.test(tk)) return; const k = q ? (q[0] === "cam" ? "cam_bullet" : q[0]) : "cam_bullet"; let g = M.get(tk); if(!g) M.set(tk, g = {key:"~LB|" + tk, nm:"", bn:"", L:[], lay:new Map(), lb:t.l, k, tk, sure:2, sys:(dwKind(k) || {}).sys, no:0, turn:0, att:"", r:0, R:0, only:1});
+    if(g.L.some(r => r.lbl.s === t.s && Math.hypot(r.x - t.x, r.y - t.y) < 0.5 * u)) return; const p = at ? at[0] : [t.x, t.y]; g.L.push({id:"~" + t.id, lbl:t, n:"", bn:"", l:t.l, M:[1, 0, 0, 1, p[0], p[1]], x:p[0], y:p[1], at:[]});
+  });
+  return [...M.values()].filter(g => g.L.length > 1 || (DW_DV_SYS.find(r => r[1].test(_dwDvWords(g.lb))))).map(g => { g.nm = `Labels like ${g.L[0].lbl.s}, without a symbol`; return g; });
+}
 // Blocks whose name says nothing (A$C1F3B77): the labels that point at them, or stand beside them, say it: CAM-07 is a camera's.
-function _dwDvByLabel(G, C, u){
-  const U = G.filter(g => !g.k && !g.no && !g.mem && g.r <= 1.6 && g.r > 0); if(!U.length) return;
-  const T = _dwDvLabels(C.ents, C.base), P = []; if(!T.length) return; G.forEach(g => { if(!g.no && g.r <= 1.6) g.L.forEach(r => P.push([g, r])); }); if(P.length > 6000) return;
+function _dwDvByLabel(G, C, u, T0){
+  const U = G.filter(g => !g.k && !g.no && !g.mem && g.r <= 1.6 && g.r > 0 && !(g.lo && (DW_DV_NOT.test(_dwDvWords(g.lb)) || (g.L.length < 2 && !g.sys)))).sort((a, b) => (a.lo || 0) - (b.lo || 0) || (b.sys ? 1 : 0) - (a.sys ? 1 : 0)); if(!U.length) return;
+  const T = T0 || _dwDvLabels(C.ents, C.base), P = []; if(!T.length) return; G.forEach(g => { if(!g.no && g.r <= 1.6) g.L.forEach(r => P.push([g, r])); }); if(P.length > 6000) return;
   const c = 3 * u, H = new Map(); P.forEach(q => { const k = Math.floor(q[1].x / c) + "|" + Math.floor(q[1].y / c); let a = H.get(k); if(!a) H.set(k, a = []); a.push(q); });
-  const near = (x, y, far) => { let b = null, bd = Infinity; const n = Math.ceil(far / c); for(let i = -n; i <= n; i++) for(let j = -n; j <= n; j++) (H.get((Math.floor(x / c) + i) + "|" + (Math.floor(y / c) + j)) || []).forEach(q => { const d = Math.hypot(q[1].x - x, q[1].y - y); if(d < bd){ bd = d; b = q; } }); return b && bd <= far ? b : null; }, M = new Map(), hit = (q, t, w) => { const p = _dwDvPre(t.s); if(!p) return; let m = M.get(q[0]); if(!m) M.set(q[0], m = new Map()); let s = m.get(p); if(!s) m.set(p, s = new Map()); s.set(q[1], Math.max(w, s.get(q[1]) || 0)); };
+  const near = (x, y, far) => { let b = null, bd = Infinity; const n = Math.ceil(far / c); for(let i = -n; i <= n; i++) for(let j = -n; j <= n; j++) (H.get((Math.floor(x / c) + i) + "|" + (Math.floor(y / c) + j)) || []).forEach(q => { const d = Math.hypot(q[1].x - x, q[1].y - y), e = d + (q[0].lo ? 0.4 * u : 0); if(d <= far && e < bd){ bd = e; b = q; } }); return b; }, M = new Map(), hit = (q, t, w) => { const p = _dwDvTok(t.s); if(!p) return; let m = M.get(q[0]); if(!m) M.set(q[0], m = new Map()); let s = m.get(p); if(!s) m.set(p, s = new Map()); s.set(q[1], Math.max(w, s.get(q[1]) || 0)); };
   T.forEach(t => { if(t.tip && t.tip.length) t.tip.forEach(p => { const q = near(p[0], p[1], 0.9 * u); if(q) hit(q, t, 1); }); else { const q = near(t.x, t.y, 0.5 * u + 0.35 * t.h * t.s.length + 3 * t.h); if(q) hit(q, t, 0.85); } });
-  U.forEach(g => { const m = M.get(g); if(!m) return; const b = [...m].map(([p, s]) => [p, [...s.values()].reduce((a, v) => a + v, 0) / g.L.length]).sort((a, b) => b[1] - a[1])[0]; if(b[1] < 0.6) return; const S = _dwDvShape(g.bn, C.base), q = _dwDvGuess({nm:"", lay:g.lb, txt:[], round:S && S.round, pre:b[0]}); if(q.k && ((dwKind(q.k) || {}).cam || !G.some(h => h !== g && h.k === q.k))){ g.k = q.k; g.sys = q.sys || (dwKind(q.k) || {}).sys; g.sure = 1; } });
+  U.forEach(g => { const m = M.get(g); if(!m) return; const b = [...m].map(([p, s]) => [p, [...s.values()].reduce((a, v) => a + v, 0) / g.L.length]).sort((a, b) => b[1] - a[1])[0]; if(b[1] < 0.6) return; const S = _dwDvShape(g.bn, C.base), q = _dwDvGuess({nm:"", lay:g.lb, txt:[], round:S && S.round, pre:b[0]}); if(q.k && (((dwKind(q.k) || {}).cam && (!g.lo || b[1] >= 0.8)) || !G.some(h => h !== g && h.k === q.k))){ g.k = q.k; g.sys = q.sys || (dwKind(q.k) || {}).sys; g.sure = 1; } });
 }
 
 // ── Labels and numbers ───────────────────────────────────────────────────────
@@ -152,7 +208,7 @@ function _dwDvLabels(ents, base){
 }
 // Gives each device its number: D [{g, r, x, y}] get no, how: "attr" | "label" | "text", lab
 function _dwDvNumbers(D, T, u){
-  const used = new Set(); D.forEach(d => { const a = d.g.att && d.r.at.find(q => q.id === d.g.att), c = a ? _dwDvCode(a.s) : ""; if(c){ d.no = c; d.how = "attr"; } });
+  const used = new Set(); D.forEach(d => { if(d.r.lbl){ const i = T.findIndex(t => t.id === d.r.lbl.id && t.s === d.r.lbl.s); d.no = d.r.lbl.s; d.how = "label"; d.lab = d.r.lbl; if(i >= 0) used.add(i); return; } const a = d.g.att && d.r.at.find(q => q.id === d.g.att), c = a ? _dwDvCode(a.s) : ""; if(c){ d.no = c; d.how = "attr"; } });
   // an arrow that ends at a device
   const J = []; T.forEach((t, i) => (t.tip || []).forEach(p => D.forEach((d, k) => { const m = Math.max(0.35, Math.min(1.6, d.g.r)) * u * 1.5, q = Math.hypot(d.x - p[0], d.y - p[1]); if(q <= m) J.push([q / m, i, k]); })));
   J.sort((a, b) => a[0] - b[0]).forEach(([q, i, k]) => { const d = D[k], t = T[i]; if(used.has(i)) return; if(d.no){ if(d.no.replace(/\s/g, "") === t.s.replace(/\s/g, "")){ used.add(i); d.lab = t; } return; } d.no = t.s; d.how = "label"; d.lab = t; used.add(i); });
@@ -161,7 +217,7 @@ function _dwDvNumbers(D, T, u){
     const lead = new Map(); D.forEach(d => { if(!d.no) return; let m = lead.get(d.g); if(!m) lead.set(d.g, m = new Map()); const p = _dwDvPre(d.no); m.set(p, (m.get(p) || 0) + 1); });
     const top = g => { const m = lead.get(g); if(!m) return null; const L = [...m].sort((a, b) => b[1] - a[1]), s = L.reduce((q, x) => q + x[1], 0); return L[0][1] >= 0.6 * s ? L[0][0] : null; }, Q = [];
     T.forEach((t, i) => { if(used.has(i) || (t.tip && t.tip.length)) return; const w = 0.35 * t.h * t.s.length, sys = (DW_DV_SYS.find(r => r[1].test(_dwDvWords(t.l))) || [""])[0], bare = /^\d+$/.test(t.s);
-      D.forEach((d, k) => { if(d.no) return; const dx = Math.max(0, Math.abs(t.x - d.x) - w), q = Math.hypot(dx, t.y - d.y), m = Math.max(0.5 * u, Math.min(1.5, d.g.r) * u) + 3.2 * t.h; if(q > m) return; const K = (dwKind(d.g.k) || {}).sys, same = t.l === d.r.l || (sys && sys === (K === "fa" ? "fa" : K)), pf = _dwDvPre(t.s), pr = top(d.g), byP = DW_DV_PRE.find(r => r[1].test(pf.toLowerCase())), fits = byP && (byP[0] === d.g.k || (byP[0] === "cam" && (dwKind(d.g.k) || {}).cam));
+      D.forEach((d, k) => { if(d.no) return; const dx = Math.max(0, Math.abs(t.x - d.x) - w), q = Math.hypot(dx, t.y - d.y), m = Math.max(0.5 * u, Math.min(1.5, d.g.r) * u) + 3.2 * t.h; if(q > m) return; const K = (dwKind(d.g.k) || {}).sys, same = t.l === d.r.l || (sys && sys === (K === "fa" ? "fa" : K)), pf = _dwDvPre(t.s), pr = top(d.g), byP = DW_DV_PRE.find(r => r[1].test(_dwDvTok(t.s).toLowerCase())), fits = byP && (byP[0] === d.g.k || (byP[0] === "cam" && (dwKind(d.g.k) || {}).cam));
         if(bare && !same) return; if(!same && !fits && pr !== pf) return; if(pr && pf !== pr && !same) return; Q.push([q / m * (same ? 0.6 : 1) * (pr && pr === pf ? 0.6 : 1) * (fits ? 0.7 : byP ? 2.5 : 1), i, k, fits ? 1 : 0]); }); });
     // CR-05 beside a reader and a button is the reader's
     const own = new Set(Q.filter(q => q[3]).map(q => q[1])); for(let z = Q.length - 1; z >= 0; z--) if(!Q[z][3] && own.has(Q[z][1])) Q.splice(z, 1);
@@ -183,7 +239,7 @@ function _dwDvDirs(D, E, u, all){
     const d = b[0], ax = b[2], ay = b[3], F = []; let far = 0; for(let i = 0; i < n; i++){ const x = p[2 * i] + o[0] - ax, y = p[2 * i + 1] + o[1] - ay, r = Math.hypot(x, y); if(r > 0.02 * u){ F.push([Math.atan2(y, x), r]); far = Math.max(far, r); } }
     const V = F.filter(q => q[1] > 0.6 * far); if(V.length < 2 || far < Math.max(0.8 * u, 1.6 * Math.min(d.g.r, 2) * u)) return; const sx = V.reduce((s, q) => s + Math.cos(q[0]), 0), sy = V.reduce((s, q) => s + Math.sin(q[0]), 0), m = Math.atan2(sy, sx); let lo = 0, hi = 0; F.filter(q => q[1] > 0.25 * far).forEach(q => { let t = q[0] - m; while(t > Math.PI) t -= 2 * Math.PI; while(t < -Math.PI) t += 2 * Math.PI; lo = Math.min(lo, t); hi = Math.max(hi, t); });
     // on a layer that is not the cameras' own, only a plain sector counts: a room's corner beside a camera opens away from it too
-    if(!word && L.n !== d.r.l && !(b[1] < 0.02 * u && F.every(q => q[1] > 0.95 * far))) return;
+    if(!word && (L.n !== d.r.l || L.polys.length > 60 + 30 * C.length) && !(b[1] < 0.02 * u && F.every(q => q[1] > 0.95 * far))) return;
     const f = (hi - lo) * 180 / Math.PI; if(f < 10 || f > 200 || Math.hypot(sx, sy) < 0.3 * V.length) return; const a = (m + (hi + lo) / 2) * 180 / Math.PI;
     if(!d.cone || b[1] < d.cone.d - 1e-9 || (Math.abs(b[1] - d.cone.d) < 1e-9 && far > d.cone.far)) d.cone = {a, f, far, d:b[1], id:g.id != null ? String(g.id) : "", own:String(g.id) === d.r.id.split(">")[0]};
   }); });
@@ -224,7 +280,11 @@ function _dwDvMake(E, G){
   Q.forEach(d => { const k = d.g.k, K = dwKind(k) || {};
     if(k === "acs_lock" || k === "acs_dc"){ let b = null, bd = 1.3 * u; if(m) m.O.forEach(q => { if(q.o.k === "win") return; const p = _dwaPt(q.r, (q.s0 + q.s1) / 2, (q.r.L - q.r.R) / 2), z = Math.hypot(p[0] - d.x, p[1] - d.y); if(z < bd){ bd = z; b = {q, p}; } }); if(b){ d.x = b.p[0]; d.y = b.p[1]; d.a = dwRound((Math.atan2(b.q.r.dir[1], b.q.r.dir[0]) * 180 / Math.PI + 360) % 360, 1); d.ah = "door"; d.door = b.q.o.id; } return; }
     if(K.cam || (typeof DW3_WALL !== "undefined" && DW3_WALL[k] == null)){ if(K.cam && !d.ah){ const w = _dwDvWall(E.d, d.x, d.y, 0.8 * u); if(w){ const n = Math.atan2(w.n[1], w.n[0]) * 180 / Math.PI, q = d.a % 90, sk = q > 3 && q < 87 ? [d.a, d.a + 180].find(a => Math.cos((a - n) * Math.PI / 180) > 0.25) : null; d.a = dwRound(((sk == null ? n : sk) + 360) % 360, 1); d.ah = "wall"; } } return; }      // a plain square says its line by its turn, and the wall which end
-    const w = _dwDvWall(E.d, d.x, d.y, 0.45 * u); if(!w) return; d.a = dwRound((Math.atan2(w.n[1], w.n[0]) * 180 / Math.PI + 360) % 360, 1); d.ah = "wall"; const p = _dwaPt(w.r, w.t, w.side > 0 ? w.r.L : -w.r.R); d.x = p[0]; d.y = p[1];
+    if(d.r.lbl && k === "acs_reader" && m){ // v351: only its label is on the plan: beside the nearest door, on the label's side of the wall
+      let b = null, bd = 2.6 * u; m.O.forEach(q => { if(q.o.k === "win") return; const p = _dwaPt(q.r, (q.s0 + q.s1) / 2, (q.r.L - q.r.R) / 2), z = Math.hypot(p[0] - d.x, p[1] - d.y); if(z < bd){ bd = z; b = q; } });
+      if(b){ const R = b.r, vx = d.x - R.w.a[0], vy = d.y - R.w.a[1], t = vx * R.dir[0] + vy * R.dir[1], sd = vx * R.nrm[0] + vy * R.nrm[1] >= (R.L - R.R) / 2 ? 1 : -1, lo = b.s0 - 0.25 * u, hi = b.s1 + 0.25 * u, at = (Math.abs(t - lo) < Math.abs(t - hi) ? (lo > R.ta ? lo : hi) : (hi < R.tb ? hi : lo)), p = _dwaPt(R, at, sd > 0 ? R.L : -R.R); d.x = p[0]; d.y = p[1]; d.a = dwRound((Math.atan2(R.nrm[1] * sd, R.nrm[0] * sd) * 180 / Math.PI + 360) % 360, 1); d.ah = "wall"; return; }
+    }
+    const w = _dwDvWall(E.d, d.x, d.y, (d.r.lbl ? 1.5 : 0.45) * u); if(!w) return; d.a = dwRound((Math.atan2(w.n[1], w.n[0]) * 180 / Math.PI + 360) % 360, 1); d.ah = "wall"; const p = _dwaPt(w.r, w.t, w.side > 0 ? w.r.L : -w.r.R); d.x = p[0]; d.y = p[1];
   });
   // already there: read before, or placed by hand
   const I = (E.d.items || []); Q.forEach(d => { d.x = dwRound(d.x, 4); d.y = dwRound(d.y, 4); if(I.some(it => it.k === d.g.k && Math.hypot(it.x - d.x, it.y - d.y) < 0.05 * u)) d.had = 1; });
@@ -244,10 +304,10 @@ window.dwDvOpen = function(area){
   const u = dwUpm(E.d); if(!(u > 0)){ dwEdHint(`<span>The devices need the plan's scale first: tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 7000); return; }
   if(!E.bg.cad){ dwSheet(`${dwSheetHead("Devices from the plan")}<div class="dw-body"><p class="dw-p">This plan came in as outlines, so its cameras and readers are only lines. Import the file again and choose <b>Objects you can edit</b> for this floor: then each device can become one of Girêk's.</p></div><div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button><button class="btn btn-primary" onclick="dwSheetClose();dwPickPlan(dwPlanChosen)">Import it again</button></div>`); return; }
   if(E.tb === "cad") dwCadSwitch();
-  if(area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg); if(L.length > 1) return _dwWlWhich(E, L, u, true); }
+  if(area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg, E.d); if(L.length > 1) return _dwWlWhich(E, L, u, true); }
   dwBusy("Devices from the plan", "Looking at the blocks of the plan\u2026");
   setTimeout(() => { if(_dwE !== E || !dwDvCan(E)) return dwSheetClose(); let G = []; try{ G = _dwDvKinds(E, _dwDvStore(DW_DV_MEM), area || null); }catch(e){ console.warn("devices", e); }
-    if(!G.length){ dwSheetClose(); return toast(area ? "No blocks are left on this drawing" : Object.keys(E.bg.cad.base.blocks || {}).length ? "No blocks are left on this plan" : "This plan holds lines only, no AutoCAD symbols. Import the file again with Objects you can edit."); } E.dv = {G, R:null, L:[], ck:null, hist:[], all:false}; dwDvList(); }, 40);
+    if(!G.length){ dwSheetClose(); if(typeof dwFlSeen === "function") dwFlSeen("devices", true); return toast(area ? "No blocks are left on this drawing" : Object.keys(E.bg.cad.base.blocks || {}).length ? "No blocks are left on this plan" : "This plan holds lines only, no AutoCAD symbols. Import the file again with Objects you can edit."); } E.dv = {G, R:null, L:[], ck:null, hist:[], all:false}; dwDvList(); }, 40);
 };
 // The list of the kinds: what each one is.
 let _dwDvOpts = "";
@@ -261,6 +321,7 @@ function dwDvList(){
   dwSheet(`${dwSheetHead("Devices from the plan", dwTitleOf(E.d))}<div class="dw-body" id="dvBody">
     <p class="dw-p">Each symbol of the AutoCAD plan once. What you choose for it counts for all of its places, and is remembered for the next floor.</p>
     ${on.length ? `<div class="sh-fl">${on.map(row).join("")}</div>` : `<div class="dw-note">No symbol on this plan reads like a camera or another device. Look through the other blocks below.</div>`}
+    ${E.d.bld && E.d.bg.nw && !(E.d.items || []).length && typeof dwFlSeen === "function" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="dwDvEnd();dwFlSeen('devices')">No devices on this floor</button>` : ""}
     ${off.length ? `<details class="sh-more" ${X.all || !on.length ? "open" : ""} ontoggle="_dwE&&_dwE.dv&&(_dwE.dv.all=this.open,_dwDvThumbs())"><summary>Other blocks: ${off.length} (doors, furniture \u2026)</summary><div class="sh-fl">${off.map(row).join("")}</div></details>` : ""}
   </div><div class="bg-verdict r${n ? 0 : 1}" id="dvSum">${_dwDvSum(X)}</div>
   <div class="dw-ft"><button class="btn btn-secondary" onclick="dwDvEnd()">Cancel</button><button class="btn btn-primary" id="dvGo" ${n ? "" : "disabled"} onclick="dwDvNext()">See them on the plan</button></div>`, {sticky:true, wide:true});
@@ -271,7 +332,7 @@ function _dwDvSum(X){ const S = {}; let n = 0; X.G.forEach(g => { if(!g.k) retur
 window.dwDvIs = function(i, k){ const X = _dwE && _dwE.dv, g = X && X.G[i]; if(!g) return; g.k = DW_KINDS[k] ? k : ""; g.sure = 3; g.own1 = 1; const s = document.getElementById("dvSum"), b = document.getElementById("dvGo"), any = X.G.some(q => q.k); if(s){ s.textContent = _dwDvSum(X); s.className = "bg-verdict r" + (any ? 0 : 1); } if(b) b.disabled = !any; };
 function _dwDvThumbs(){
   const E = _dwE, X = E && E.dv; if(!X) return; const dpr = Math.min(3, window.devicePixelRatio || 1);
-  document.querySelectorAll(".dv-th").forEach(cv => { const w = cv.clientWidth, h = cv.clientHeight; if(!w || cv._ok) return; cv._ok = 1; const g = X.G[+cv.dataset.i], S = _dwDvShape(g.bn, E.bg.cad.base); if(!S) return; cv.width = w * dpr; cv.height = h * dpr; const c = cv.getContext("2d"), b = S.bb, W = Math.max(b[2] - b[0], 1e-9), H = Math.max(b[3] - b[1], 1e-9), k = Math.min((w - 14) / W, (h - 14) / H), x0 = w / 2 - k * (b[0] + b[2]) / 2, y0 = h / 2 + k * (b[1] + b[3]) / 2;
+  document.querySelectorAll(".dv-th").forEach(cv => { const w = cv.clientWidth, h = cv.clientHeight; if(!w || cv._ok) return; cv._ok = 1; const g = X.G[+cv.dataset.i], S = _dwDvShape(g.bn, E.bg.cad.base); if(!S){ if(g.L[0].lbl){ cv.width = w * dpr; cv.height = h * dpr; const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = getComputedStyle(cv).color; c.font = "600 11px Inter, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(g.L[0].lbl.s, w / 2, h / 2, w - 6); } return; } cv.width = w * dpr; cv.height = h * dpr; const c = cv.getContext("2d"), b = S.bb, W = Math.max(b[2] - b[0], 1e-9), H = Math.max(b[3] - b[1], 1e-9), k = Math.min((w - 14) / W, (h - 14) / H), x0 = w / 2 - k * (b[0] + b[2]) / 2, y0 = h / 2 + k * (b[1] + b[3]) / 2;
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.strokeStyle = c.fillStyle = getComputedStyle(cv).color; c.lineWidth = 1.2; S.P.forEach(q => { c.beginPath(); for(let i = 0; i < q.p.length; i += 2) c[i ? "lineTo" : "moveTo"](x0 + k * q.p[i], y0 - k * q.p[i + 1]); if(q.z) c.closePath(); c.stroke(); });
     S.X.slice(0, 6).forEach(t => { const z = Math.min(t.h * k * 1.3, 22); if(z < 4) return; c.font = `${z}px Inter, sans-serif`; c.textAlign = t.al === "c" ? "center" : t.al === "r" ? "right" : "left"; c.textBaseline = t.va === "m" ? "middle" : t.va === "t" ? "top" : "alphabetic"; c.fillText(t.s, x0 + k * t.x, y0 - k * t.y); }); });
 }
@@ -279,7 +340,7 @@ window.dwDvEnd = function(){ const E = _dwE; dwSheetClose(); if(!E) return; cons
 // The devices, as they will be drawn, over the plan.
 window.dwDvNext = function(){
   const E = _dwE, X = E && E.dv; if(!X) return; dwBusy("Devices from the plan", "Reading numbers and directions\u2026");
-  setTimeout(() => { if(_dwE !== E || E.dv !== X) return; try{ X.R = _dwDvMake(E, X.G); const L = typeof dwShOfBg === "function" ? dwShOfBg(E.bg) : []; X.sz = {sym:E.d.sym, txt:E.d.txt, items:E.d.items}; if(L.length > 1 && dwSymFor(X.sz, dwShShare(L, E.bg.ext))) X.szd = 1; }catch(e){ console.warn("devices", e); dwSheetClose(); return toast("The devices could not be read from this plan"); }
+  setTimeout(() => { if(_dwE !== E || E.dv !== X) return; try{ X.R = _dwDvMake(E, X.G); const L = typeof dwShOfBg === "function" ? dwShOfBg(E.bg, E.d) : []; X.sz = {sym:E.d.sym, txt:E.d.txt, items:E.d.items}; if(L.length > 1 && dwSymFor(X.sz, dwShShare(L, E.bg.ext))) X.szd = 1; }catch(e){ console.warn("devices", e); dwSheetClose(); return toast("The devices could not be read from this plan"); }
     dwSheetClose(); X.L = []; X.out = new Set(); X.ck = null; X.hist = []; if(!X.R.D.length){ const h = X.R.had; dwDvEnd(); return toast(h ? "These devices are on the drawing already" : "None of these symbols stands on the plan"); }
     _dwDvItems(E); if(E.tb !== "elv") E.tb = E.view.tb = "elv"; E.sel = null; if(!E.view.bg){ E.view.bg = true; dwEdRenderBg(); } dwSetMode("dvrev"); _dwDvFit(E); dwDvShow(); }, 40);
 };
@@ -292,7 +353,8 @@ function _dwDvItems(E){
   D.forEach(q => { if(!q.it.tag){ q.it.tag = next(q.g.k); q.auto = 1; } });
   // a camera on a pole takes its place and height; one on a wall hangs under the top of it
   const P = D.filter(q => dwKind(q.g.k).pole).map(q => q.it).concat((d.items || []).filter(it => (dwKind(it.k) || {}).pole));
-  D.forEach(q => { const K = dwKind(q.g.k), it = q.it; if(!K.cam) return; let b = null, bd = Math.max(0.9 * u, Math.min(1.5 * u, dwSymR(d) * 1.2)); P.forEach(p => { const z = Math.hypot(p.x - it.x, p.y - it.y); if(z < bd){ bd = z; b = p; } }); if(b){ it.p.pole = b.id; it.x = b.x; it.y = b.y; it.p.h = Number((b.p || {}).ph) || 3.3; } else if(typeof dwCamHNew === "function") dwCamHNew(it, d); });
+  D.forEach(q => { const K = dwKind(q.g.k), it = q.it; if(!K.cam) return; let b = null, bd = Math.max(0.9 * u, Math.min(1.5 * u, dwSymR(d) * 1.2)); P.forEach(p => { const z = Math.hypot(p.x - it.x, p.y - it.y); if(z < bd){ bd = z; b = p; } }); if(b){ it.p.pole = b.id; it.x = b.x; it.y = b.y; it.p.h = Number((b.p || {}).ph) || 3.3; } else if(typeof dwCamHNew === "function" && !dwCamHNew(it, d) && d.bld && d.bld.rf && K.cam !== "fish"){ // v351: at the edge of a roof it stands on the low wall
+      let wh = 0, wd = 1.5 * u; dwArchModel(d).recs.forEach(r => { const vx = it.x - r.w.a[0], vy = it.y - r.w.a[1], t = Math.max(0, Math.min(r.len, vx * r.dir[0] + vy * r.dir[1])), z = Math.hypot(vx - r.dir[0] * t, vy - r.dir[1] * t); if(z < wd){ wd = z; wh = Number(r.w.h) || 0; } }); if(wh > 0.3 && wh < 2.4) it.p.h = dwRound(wh + 0.25, 2); } });
   X.L = D;
 }
 function _dwDvFit(E){ let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; E.dv.L.forEach(q => { x0 = Math.min(x0, q.it.x); x1 = Math.max(x1, q.it.x); y0 = Math.min(y0, q.it.y); y1 = Math.max(y1, q.it.y); }); const m = 3 * E.dv.R.u; _dwWlTo((x0 + x1) / 2, (y0 + y1) / 2, x1 - x0 + 2 * m, y1 - y0 + 2 * m); }
@@ -300,7 +362,7 @@ function dwDvPaint(g){
   const E = _dwE, X = E.dv; if(!X || !X.L.length){ g.innerHTML = ""; return; } if(X.svg && X.svgK === E.s && g._wl === X.svg) return;
   const o = dwOrigin(E.d), Db = Object.assign({}, E.d, X.szd ? {sym:X.sz.sym, txt:X.sz.txt} : {}, {items:(E.d.items || []).concat(X.L.filter(_dwDvIn).map(q => q.it))}), out = [], px = 1 / E.s;
   const TX = [], TP = [];                               // the numbers, placed so that none lies on another (79)
-  dwHoldScale([Db], () => { X.L.forEach(q => { const col = q.no1 ? "#8D99A6" : undefined; out.push(`<g${q.no1 ? ' opacity=".55"' : ""}>${dwItemPrims(q.it, Db, {color:col, label:!q.no1}).map(P => { if(!P.lb) return _dwPrimSVG(P, o, 2.6); const L = P.lb; TP.push(P); TX.push({p:q === X.ck ? 0.5 : 1, x:P.x - o[0], y:P.y - o[1], h:P.h, r:P.r || 0, al:P.al, va:P.va, em:dwTextEm(P.s, true), cx:L.x - o[0], cy:L.y - o[1], R:L.R}); return ""; }).join("")}</g>`); }); });
+  dwHoldScale([Db], () => { X.L.forEach(q => { const col = q.no1 ? "#8D99A6" : undefined; out.push(`<g${q.no1 ? ' opacity=".55"' : ""}>${dwItemPrims(q.it, Db, {color:col, label:!q.no1}).map(P => { if(!P.lb) return _dwPrimSVG(P, o, 2.6); const L = P.lb; TP.push(P); TX.push({p:q === X.ck ? 0.5 : 1, x:P.x - o[0], y:P.y - o[1], h:P.h, r:P.r || 0, al:P.al, va:P.va, em:dwTextEm(P.s, true) * DW_LB_EM, cx:L.x - o[0], cy:L.y - o[1], R:L.R}); return ""; }).join("")}</g>`); }); });
   dwLbPlace(TX, E.s).forEach((r, i) => { if(r) out.push(_dwTextSVG(TP[i].s, r.x, r.y, r.h, TX[i].r, r.al, r.va, TP[i].co, true, true)); });
   // which way each camera looks
   let s = ""; X.L.forEach(q => { const K = dwKind(q.g.k); if(q.no1 || !K.cam || K.cam === "fish") return; const c = dwEdItemPos(q.it), a = q.it.a * Math.PI / 180, r = dwSymR(Db) * 1.1, L = r + 30 * px, X0 = c[0] - o[0], Y0 = c[1] - o[1], x = X0 + L * Math.cos(a), y = Y0 + L * Math.sin(a), h = 8 * px; s += `M${_dwN(X0 + r * Math.cos(a))} ${_dwN(Y0 + r * Math.sin(a))}L${_dwN(x)} ${_dwN(y)}M${_dwN(x - h * Math.cos(a - 0.5))} ${_dwN(y - h * Math.sin(a - 0.5))}L${_dwN(x)} ${_dwN(y)}L${_dwN(x - h * Math.cos(a + 0.5))} ${_dwN(y - h * Math.sin(a + 0.5))}`; });
@@ -312,7 +374,7 @@ function dwDvShow(){ const E = _dwE; if(!E || !E.dv) return; E.dv.svg = ""; dwEd
 // what deserves a look: a number that comes twice, none where its kind has them, a camera without a direction
 function _dwDvChecks(X){
   const G = new Map(); X.L.forEach(q => { const a = G.get(q.g) || [0, 0]; a[0]++; if(q.no) a[1]++; G.set(q.g, a); }); const L = [];
-  X.L.forEach(q => { if(q.no1 || q.seen) return; const K = dwKind(q.g.k), a = G.get(q.g); if(q.twin) L.push([q, `Another device has the number ${q.it.tag} too`]); else if(!q.no && a[1] >= 0.5 * a[0]) L.push([q, `No number was found for it, so Gir\u00EAk gave it ${q.it.tag}`]); else if(K.cam && K.cam !== "fish" && !q.ah) L.push([q, "The plan does not show which way it looks"]); });
+  X.L.forEach(q => { if(q.no1 || q.seen) return; const K = dwKind(q.g.k), a = G.get(q.g); if(q.twin) L.push([q, `Another device has the number ${q.it.tag} too`]); else if(q.r.lbl) L.push([q, "Only its label is on the plan, so its place is a guess. Leave it out if it is wrong, or move it after you keep it"]); else if(!q.no && a[1] >= 0.5 * a[0]) L.push([q, `No number was found for it, so Gir\u00EAk gave it ${q.it.tag}`]); else if(K.cam && K.cam !== "fish" && !q.ah) L.push([q, "The plan does not show which way it looks"]); });
   return L;
 }
 function dwDvPanelHTML(){
@@ -350,16 +412,16 @@ window.dwDvKeep = async function(){
   const E = _dwE, X = E && E.dv; if(!X || !X.L.length) return; const L = X.L.filter(_dwDvIn); if(!L.length) return;
   const id = new Map(L.map(q => [q.it.id, dwId("i")])), items = L.map(q => { const it = dwClone(q.it); it.id = id.get(it.id); if(it.p.pole && id.has(it.p.pole)) it.p.pole = id.get(it.p.pole); else if(it.p.pole && !(E.d.items || []).some(x => x.id === it.p.pole)) delete it.p.pole; return it; });
   // the symbols that became devices, the view cones of the cameras and the labels that only said the number are no longer drawn from the plan
-  const hd = new Set((E.d.cad && E.d.cad.hd) || []); L.forEach(q => { hd.add(q.r.id); if(q.cone && q.cone.id && !q.cone.own) hd.add(q.cone.id); if(q.lab && q.lab.only && q.lab.s === q.it.tag){ hd.add(q.lab.id); (q.lab.ld || []).forEach(z => hd.add(z)); } });
+  const hd = new Set((E.d.cad && E.d.cad.hd) || []); L.forEach(q => { if(q.r.lbl){ if(q.lab && q.lab.only){ hd.add(q.lab.id); (q.lab.ld || []).forEach(z => hd.add(z)); } return; } (q.r.ids || [q.r.id]).forEach(z => hd.add(z)); if(q.cone && q.cone.id && !q.cone.own) hd.add(q.cone.id); if(q.lab && q.lab.only && q.lab.s === q.it.tag){ hd.add(q.lab.id); (q.lab.ld || []).forEach(z => hd.add(z)); } });
   const size = dwDocBytes(E.d) + dwDocBytes({items}) + 14 * hd.size; if(size > 960000) return uiChoose(`These ${items.length} devices are more than one drawing can hold (${Math.round(size / 1024)} KB of 976). Leave out the kinds that are not needed on this sheet.`, [{v:"ok", label:"OK", primary:true}], {title:"Too much for one drawing"});
   const M = _dwDvStore(DW_DV_MEM) || {}; X.G.forEach(g => { if(g.k || g.own1) M[g.key] = g.turn ? {k:g.k, t:g.turn} : {k:g.k}; }); const ks = Object.keys(M); ks.slice(0, Math.max(0, ks.length - 600)).forEach(k => { delete M[k]; }); _dwDvStore(DW_DV_MEM, M);
   dwEdBegin(); if(X.szd){ E.d.sym = X.sz.sym; E.d.txt = X.sz.txt; E.d.symS = X.sz.symS; } E.d.items = (E.d.items || []).concat(items); const c = dwCadOf(E.d); c.hd = [...hd]; delete c.hv; dwCadTouch(c);
   items.forEach(it => { if((dwKind(it.k) || {}).door && typeof dwDoorSetLinkNear === "function") dwDoorSetLinkNear(it, E.d); });
   E.dv = null; E.sel = null; dwSetMode("select"); dwEdChanged(); dwEdApplyView(); E.dvHint = 1;
-  dwEdHint(`<span>${items.length} device${items.length === 1 ? "" : "s"} added. The symbols of the plan they came from are hidden.</span>${(E.d.walls || []).length ? `<button type="button" class="pri" onclick="dw3dOpen()">See them in 3D</button>` : ""}${_dwDvNextBtn(E)}<button type="button" onclick="dwUndo();dwEdModeHint()">Undo</button>`, 20000);
+  dwEdHint(`<span>${items.length} device${items.length === 1 ? "" : "s"} added. The symbols of the plan they came from are hidden.</span>${E.d.bld && typeof dwFlNextBtn === "function" ? dwFlNextBtn(E, true) : _dwDvNextBtn(E)}${(E.d.walls || []).length ? `<button type="button" ${E.d.bld && E.d.bg && E.d.bg.nw ? "" : 'class="pri" '}onclick="dw3dOpen()">See them in 3D</button>` : ""}<button type="button" onclick="dwUndo();dwEdModeHint()">Undo</button>`, 20000);
 };
 // On to the next floor of a building that came out of one file
-function _dwDvNextBtn(E){ const b = E.d.bld; if(!b || typeof dwBldRaw !== "function") return ""; const n = dwBldRaw(b.id).filter(x => x.id !== E.id && x.bg && x.bg.nw && !(x.items || []).length).sort((p, q) => Math.abs(p.bld.i - b.i) - Math.abs(q.bld.i - b.i) || q.bld.i - p.bld.i)[0]; return n ? `<button type="button" onclick="dwBldGo(${jsArg(n.id)})">Next: ${escapeHtml(dwBldLb(n))}</button>` : ""; }
+function _dwDvNextBtn(E){ if(typeof dwFlNextBtn === "function") return dwFlNextBtn(E); const b = E.d.bld; if(!b || typeof dwBldRaw !== "function") return ""; const n = dwBldRaw(b.id).filter(x => x.id !== E.id && x.bg && x.bg.nw && !(x.items || []).length).sort((p, q) => Math.abs(p.bld.i - b.i) - Math.abs(q.bld.i - b.i) || q.bld.i - p.bld.i)[0]; return n ? `<button type="button" onclick="dwBldGo(${jsArg(n.id)})">Next: ${escapeHtml(dwBldLb(n))}</button>` : ""; }
 // The symbols of the plan that became devices, shown again beside them or hidden.
 window.dwDvShown = function(on){ const E = _dwE; if(!E || !E.canEdit || !E.d.cad) return; dwEdBegin(); const c = dwCadOf(E.d); if(on) c.hv = 1; else delete c.hv; dwCadTouch(c); dwEdChanged(); };
 
@@ -367,8 +429,8 @@ window.dwDvShown = function(on){ const E = _dwE; if(!E || !E.canEdit || !E.d.cad
 function _dwDvAny(E){ if(!E.bg || !E.bg.cad || (E.d.cad && (E.d.cad.hd || []).length)) return 0; try{ return _dwDvKinds(E, _dwDvStore(DW_DV_MEM)).reduce((s, g) => s + (g.k && (g.sure > 1) ? g.L.length : 0), 0); }catch(e){ return 0; } }
 function dwDvLoaded(){
   const E = _dwE; if(!E || !E.d.bg || !dwDvCan(E)) return; const f = E.d.bg.fid, seen = _dwDvStore(DW_DV_SEEN) || [], fresh = E.wlAsk === f, nw = E.d.bg.nw && !seen.includes(f); if(!fresh && !nw) return; E.wlAsk = "";
-  const u = dwUpm(E.d); if(!(u > 0)) return; const w = !(E.d.walls || []).length && dwWlGuess(E.bg, u, true).walls.size > 0, v = _dwDvAny(E); if(!w && !v) return;
-  const no = `<button type="button" onclick="dwDvLater()">Not now</button>`, sh = typeof dwShOfBg === "function" ? dwShOfBg(E.bg).length : 0;
+  const u = dwUpm(E.d); if(!(u > 0)) return; const w = !(E.d.walls || []).length && ((E.d.bld && E.d.bg.nw && !String(E.d.bld.rv || "").includes("w")) || dwWlGuess(E.bg, u, true).walls.size > 0), v = _dwDvAny(E); if(!w && !v) return;      // v351: a floor of a building is offered its walls whatever its layers are called
+  const no = `<button type="button" onclick="dwDvLater()">Not now</button>`, sh = typeof dwShOfBg === "function" ? dwShOfBg(E.bg, E.d).length : 0;
   if(sh > 1) return dwEdHint(`<span>This plan holds ${sh} drawings side by side. Import the file as a building to have each floor over the other, or take the walls and devices of one drawing at a time.</span><button type="button" class="pri" onclick="dwPickPlan(dwPlanChosen)">Import as a building</button>${w ? `<button type="button" onclick="dwWlOpen()">Walls</button>` : ""}${v ? `<button type="button" onclick="dwDvOpen()">Devices</button>` : ""}${no}`);
   if(w) dwEdHint(`<span>Gir\u00EAk can turn this plan's walls${v ? `, then its ${v} cameras and devices,` : ""} into its own, seen in 3D. You check them first.</span><button type="button" class="pri" onclick="dwWlOpen()">${v ? "Walls" : "Show me"}</button>${v ? `<button type="button" onclick="dwDvOpen()">Devices</button>` : ""}${no}`);
   else dwEdHint(`<span>${v} cameras and devices of this plan can become Gir\u00EAk's own, with their numbers, seen in 3D.</span><button type="button" class="pri" onclick="dwDvOpen()">Show me</button>${no}`);

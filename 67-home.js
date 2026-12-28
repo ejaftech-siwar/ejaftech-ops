@@ -106,6 +106,15 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:352, L:[
+    {ic:"\u{1F50C}", t:"Network points of every kind", d:"Wall, floor, ceiling, desk and meeting table, with their ports, faceplates, boxes and sockets. In 3D at their place, and counted.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then Add, Network / IT"},
+    {ic:"\u{1F6E0}\uFE0F", t:"Steel cable tray with its real pieces", d:"Bends, tees, crosses, reducers, risers, covers and supports come by themselves, are counted, and the cables lie in the tray in 3D. An older run: tap it, then Use real fittings.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, then Tray"},
+    {ic:"\u{1F9F5}", t:"Patch cords, copper and fibre", d:"Length, colour, category and connectors for each, in the rack and at the point, with a list to order. They show in the 3D rack.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing with a rack, then \u22EF and Patch cords"}]},
+  {v:351, L:[
+    {ic:"\u{1F3E2}", t:"Floors stand exactly over each other", d:"A building made from an AutoCAD file is lined up by its lifts, stairs and columns. A floor of a building you already have can be moved, with its walls and devices.", tab:"Drawings", can:() => dwCanEdit(), at:"Open the building, Floors, then Line up the floors"},
+    {ic:"\u{1F6D7}", t:"Stairs and lifts of the plan in 3D", d:"They are read with the walls, with their openings in the slabs. You check them together before they are kept.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a floor, then Walls from the AutoCAD plan"},
+    {ic:"\u{1F514}", t:"What each floor still waits for", d:"The list of floors says which ones have no walls or devices from the file yet, and one button goes from floor to floor. Labels like ACS1 are read too.", tab:"Drawings", can:() => dwCanEdit(), at:"Open the building, then Floors"},
+    {ic:"\u{1F5A8}\uFE0F", t:"Clearer printed sheets", d:"Sections, elevations and floors fill the sheet, the side column can be read, and numbers no longer print on each other.", tab:"Drawings", at:"Open a building, then Export"}]},
   {v:350, L:[
     {ic:"\u{1F3E2}", t:"A building from one AutoCAD file", d:"A DXF or DWG that holds every floor side by side becomes a building: one drawing for each floor, lined up over each other. You check the floors first.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing, the plan button, then A building"},
     {ic:"\u{1F4F7}", t:"AutoCAD cameras become Gir\u00EAk cameras", d:"Cameras, readers, locks and other devices of the plan keep their numbers and directions, and show in 3D and in the schedules. You check them over the plan before they are kept.", tab:"Drawings", can:() => dwCanEdit(), at:"Import a plan, then Devices. For a plan already there: the menu of the drawing"},
