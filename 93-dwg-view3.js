@@ -162,7 +162,7 @@ window.dvLens = function(k){ const S = _dw3, W = S && S.walk; if(!W || W.mr || !
 window.dvEye = function(k){ const S = _dw3, W = S && S.walk; if(!W || !DV_EYE[k]) return; dvS(S).eye = k; _dw3Bar(); _dwWkGo(S); };
 const _dvCam0 = _dwWkCam; _dwWkCam = function(S){
   const W = S.walk; S.cam.fov = dvFov(S); if(W.eh == null) W.eh = dvEyeH(S); const e0 = DW_WK.eye; DW_WK.eye = W.eh; try{ _dvCam0(S); } finally { DW_WK.eye = e0; }
-  W.room = W.R.find(r => r.name === W.nm && Math.hypot(r.x - W.x, r.y - W.y) < 80) || null; dvMapDraw(S); dvLampPick(S); dvZoomUi(S); if(typeof dvMark === "function") dvMark(S);
+  W.room = W.R.find(r => r.name === W.nm && Math.hypot(r.x - W.x, r.y - W.y) < 80) || null; dvMapDraw(S); dvLampPick(S); dvSunBox(S); dvZoomUi(S); if(typeof dvMark === "function") dvMark(S);
 };
 // To a room: on foot when it is near and has a door, else at once
 window.dwWalkTo = function(i){
@@ -199,12 +199,12 @@ function dvLampSpots(r, P, gap){      // P: the room's outline in metres; the pl
 function _dvPoly(P){ const o = []; for(let i = 0; i < P.length; i += 2) o.push([P[i], P[i + 1]]); return o; }
 function dvRoomsUp(S){
   const V = dvS(S), W = S.walk, T = THREE; dvRoomsDown(S); if(!W || !S.scene) return; const G = V.G = new T.Group(), d = _dwWkFloor(S), X = _dwWkXf(S, d), real = !S.lite, cap = S.bl ? dwBldHt(d) - dwBldSlab(d) - 0.01 : Infinity, sp = [], lamps = [];
-  const cm = new T.MeshStandardMaterial({color:new T.Color("#F3F2EE").convertSRGBToLinear(), roughness:0.95, metalness:0, emissive:new T.Color("#FFF6E6"), emissiveIntensity:0, side:T.DoubleSide, shadowSide:T.DoubleSide}), lm = new T.MeshBasicMaterial({color:0xFFFFFF, toneMapped:false}), fm = new T.MeshStandardMaterial({color:0x9AA0A6, roughness:0.5}); V.cm = cm; V.lm = lm; V.real = real;
+  const cm = new T.MeshStandardMaterial({color:new T.Color("#F3F2EE").convertSRGBToLinear(), roughness:1, metalness:0, emissive:new T.Color("#FFF6E6"), emissiveIntensity:0, side:T.DoubleSide, shadowSide:T.DoubleSide}), lm = new T.MeshBasicMaterial({color:0xFFFFFF, toneMapped:false}), fm = new T.MeshStandardMaterial({color:0x9AA0A6, roughness:0.5}); V.cm = cm; V.lm = lm; V.real = real;
   const info = new Map([...dwRoomInfo(d).values()].filter(q => q.poly && !q.dup).map(q => [dwRoomLabel(q.r) + "|" + Math.round(q.area * 100), q]));
   W.R.forEach(r => {
     const q = info.get(r.name + "|" + Math.round(r.area * 100)) || info.get("Room|" + Math.round(r.area * 100)), rr = q && q.r || {}, P = []; for(let i = 0; i < r.poly.length; i += 2) P.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); let H = 3; try{ H = dw3pCeil(d, Number(rr.x), Number(rr.y)) || 3; }catch(e){} H = Math.min(H, cap); r.top = H; if(rr.rf) return;      // under its own roof
     const z = W.z + H - 0.012; if(!rr.cl){ const sh = new T.Shape(_dvPoly(P).map(c => new T.Vector2(c[0], c[1]))); ((q && q.holes) || []).forEach(h => { const p = []; for(let i = 0; i < h.length; i += 2) p.push(new T.Vector2(X.X(h[i]), X.Y(h[i + 1]))); sh.holes.push(new T.Path(p)); }); const m = new T.Mesh(new T.ShapeGeometry(sh), cm); m.position.z = z; m.castShadow = true; m.receiveShadow = false; m.userData.ceil = 1; G.add(m); }
-    const L = dvLampSpots(r, P, r.area > 120 ? 4.2 : 2.7), s = r.area < 5 ? 0.3 : 0.6; L.forEach(c => sp.push([c[0], c[1], z - (rr.cl ? 0.03 : 0.012), s])); dvLampSpots(r, P, 6).forEach(c => lamps.push({x:c[0], y:c[1], z:z - 0.45, r, k:Math.min(1.25, Math.max(0.55, Math.sqrt(r.area / 28)))}));
+    const L = dvLampSpots(r, P, r.area > 120 ? 4.2 : 2.7), s = r.area < 5 ? 0.3 : 0.6; L.forEach(c => sp.push([c[0], c[1], z - (rr.cl ? 0.03 : 0.012), s])); dvLampSpots(r, P, 6).forEach(c => lamps.push({x:c[0], y:c[1], z:z - Math.min(1.2, H * 0.4), r, k:Math.min(1.25, Math.max(0.55, Math.sqrt(r.area / 28)))}));
   });
   if(sp.length){ const M = new T.Matrix4(), pl = (geo, mt, dz, k) => { const I = new T.InstancedMesh(geo, mt, sp.length); sp.forEach((c, i) => { M.makeScale(c[3] * k, c[3] * k, 1); M.setPosition(c[0], c[1], c[2] - dz); I.setMatrixAt(i, M); }); I.userData.lamp = 1; G.add(I); }; pl(new T.BoxGeometry(1.07, 1.07, 0.02), fm, 0, 1); pl(new T.PlaneGeometry(1, 1).rotateX(Math.PI), lm, 0.0125, 1); }
   V.lamps = lamps; V.pt = []; if(real) for(let i = 0; i < 4; i++){ const p = new T.PointLight(0xFFF0DA, 0, 11, 1.4); G.add(p); V.pt.push({p, at:null, to:null, i:0}); }
@@ -224,27 +224,36 @@ const _dvEnter0 = _dwWkEnter; _dwWkEnter = function(S, place){ _dvEnter0(S, plac
 const _dvSkyC = {}; function _dvSky(tm){ const T = THREE; let c = _dvSkyC[tm]; if(!c){ c = _dvSkyC[tm] = document.createElement("canvas"); c.width = 4; c.height = 256; const g = c.getContext("2d"), q = g.createLinearGradient(0, 0, 0, 256), K = DV_TIME[tm].sky; q.addColorStop(0, K[0]); q.addColorStop(0.55, K[1]); q.addColorStop(1, K[1]); g.fillStyle = q; g.fillRect(0, 0, 4, 256); } const t = new T.CanvasTexture(c); if(!dwRlLite()) t.encoding = T.sRGBEncoding; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return t; }
 function dvLight(S){
   if(!S || S.headless || !S.R || !S.sun) return; const V = dvS(S), T = THREE, K = DV_TIME[V.tm] || DV_TIME.noon, W = S.walk, lite = !!S.lite;
-  if(!V.l0) V.l0 = {si:S.sun.intensity, sp:S.sun.position.clone(), sc:S.sun.color.clone(), hi:S.hemi.intensity, bg:S.scene.background, fg:S.scene.fog && S.scene.fog.color.clone()}; const L = V.l0, lin = c => lite ? new T.Color(c) : new T.Color(c).convertSRGBToLinear();
-  if(K.sun){ const v = dwEyeSunVec(S.d || {}, K.sun[0], K.sun[1]), R = S.size * 1.7 + (S.bb ? S.bb.z1 : 3), g = S.sun.target.position; S.sun.position.set(g.x + v[0] * R, g.y + v[1] * R, g.z + v[2] * R); S.sun.color.copy(lin(K.c)); S.sun.intensity = L.si * K.k; if(V.skyT !== V.tm){ if(V.sky) V.sky.dispose(); V.sky = _dvSky(V.tm); V.skyT = V.tm; } S.scene.background = V.sky; }
+  if(!V.l0) V.l0 = {si:S.sun.intensity, sp:S.sun.position.clone(), tp:S.sun.target.position.clone(), bx:(c => [c.left, c.right, c.top, c.bottom])(S.sun.shadow.camera), sc:S.sun.color.clone(), hi:S.hemi.intensity, bg:S.scene.background, fg:S.scene.fog && S.scene.fog.color.clone()}; const L = V.l0, lin = c => lite ? new T.Color(c) : new T.Color(c).convertSRGBToLinear();
+  S.sun.target.position.copy(L.tp); if(K.sun){ const v = dwEyeSunVec(S.d || {}, K.sun[0], K.sun[1]), R = S.size * 1.7 + (S.bb ? S.bb.z1 : 3), g = S.sun.target.position; S.sun.position.set(g.x + v[0] * R, g.y + v[1] * R, g.z + v[2] * R); S.sun.color.copy(lin(K.c)); S.sun.intensity = L.si * K.k; if(V.skyT !== V.tm){ if(V.sky) V.sky.dispose(); V.sky = _dvSky(V.tm); V.skyT = V.tm; } S.scene.background = V.sky; }
   else { S.sun.position.copy(L.sp); S.sun.color.copy(L.sc); S.sun.intensity = L.si; S.scene.background = L.bg; }
   const fog = S.scene.fog || V.fog; if(fog) fog.color.copy(K.sky ? new T.Color(K.sky[1]) : L.fg || fog.color); S.sun.target.updateMatrixWorld();
   S.hemi.intensity = L.hi * K.hemi + (W && !lite ? 0.1 * K.hemi : 0); const env = K.env * (W ? 0.8 : 1);
   S.root.traverse(o => { if(!o.isMesh) return; [].concat(o.material).forEach(m => { if(!m || m.envMapIntensity == null) return; if(m.userData.ev0 == null){ m.userData.ev0 = m.envMapIntensity; m.userData.em0 = m.emissive ? [m.emissive.getHex(), m.emissiveIntensity, m.opacity] : null; } m.envMapIntensity = m.userData.ev0 * env; if(m.userData.cls === "glass" && m.emissive){ if(V.tm === "night" && !W){ m.emissive.set("#FFCB7D"); m.emissiveIntensity = 0.7; m.opacity = 0.8; } else if(m.userData.em0){ m.emissive.setHex(m.userData.em0[0]); m.emissiveIntensity = m.userData.em0[1]; m.opacity = m.userData.em0[2]; } } }); });
-  if(V.cm){ V.cm.envMapIntensity = env; V.cm.emissiveIntensity = {morning:0.3, noon:0.34, sunset:0.24, night:0.16}[V.tm]; } S.R.shadowMap.needsUpdate = true;
+  const glow = {morning:0.3, noon:0.34, sunset:0.24, night:0.16}[V.tm]; if(V.cm){ V.cm.envMapIntensity = env; V.cm.emissiveIntensity = glow; }
+  // v358: a ceiling that is drawn (tiles, gypsum, metal) is lit from below like the others
+  S.root.traverse(o => { if(!o.isMesh) return; [].concat(o.userData.m0 || o.material).forEach(m => { if(!m || !m.isMeshStandardMaterial || !/^Ceiling/.test(m.name || "")) return; if(m.userData.ev0 == null){ m.userData.ev0 = m.envMapIntensity; m.userData.em0 = [m.emissive.getHex(), m.emissiveIntensity, m.opacity]; } if(W){ m.emissive.set("#FFF6E6"); m.emissiveIntensity = glow; } else { m.emissive.setHex(m.userData.em0[0]); m.emissiveIntensity = m.userData.em0[1]; } }); });
+  if(V.mt){ V.mt.ceil.emissiveIntensity = W ? glow : 0; } V.sb = null; dvSunBox(S);
+}
+// v358: inside, the shadow picture covers only what is around the walker, and the shadow keeps off its own surface by the size of
+// one of its points: over a whole site one point is 20 cm, and that drew slanting stripes on furniture and walls
+function dvSunBox(S){
+  const V = dvS(S), W = S.walk, L = V.l0; if(!L || !S.sun || !S.sun.shadow || (V.sb && (!W || Math.hypot(W.x - V.sb[0], W.y - V.sb[1]) < 5))) return; const h = S.sun.shadow, c = h.camera, t = S.sun.target.position, r = Math.min(Math.max(1, S.size), 16), to = W ? [W.x, W.y, W.z] : [L.tp.x, L.tp.y, L.tp.z];
+  S.sun.position.set(S.sun.position.x + to[0] - t.x, S.sun.position.y + to[1] - t.y, S.sun.position.z + to[2] - t.z); t.set(...to); S.sun.target.updateMatrixWorld(); [c.left, c.right, c.top, c.bottom] = W ? [-r, r, r, -r] : L.bx; c.updateProjectionMatrix(); h.normalBias = Math.min(0.09, Math.max(0.025, (c.right - c.left) / h.mapSize.x * 1.1)); h.bias = W ? -0.012 / (c.far - c.near) : -0.0005; V.sb = to; S.R.shadowMap.needsUpdate = true;
 }
 window.dvTime = function(k){ const S = _dw3; if(!S || !DV_TIME[k]) return; dvS(S).tm = k; dvLight(S); _dw3Bar(); if(S.walk) _dwWkGo(S); _dw3Need(); _dvRest(S); };
 
 // ── White, see-through and line pictures ────────────────────────────────────
 function _dvMats(S){
   const V = dvS(S), T = THREE; if(V.mt) return V.mt; const c = h => S.lite ? new T.Color(h) : new T.Color(h).convertSRGBToLinear(), std = o => new T.MeshStandardMaterial(Object.assign({roughness:0.92, metalness:0}, o)), gh = (h, op) => std({color:c(h), transparent:true, opacity:op, depthWrite:false, side:T.DoubleSide});
-  return (V.mt = {white:std({color:c("#F1F0EC")}), whiteD:std({color:c("#F1F0EC"), side:T.DoubleSide}), glass:gh("#DCE6EC", 0.3), wall:gh("#7FA3CF", 0.13), part:gh("#8A97A8", 0.22), floor:std({color:c("#E9EDF2")})});
+  return (V.mt = {white:std({color:c("#F1F0EC")}), whiteD:std({color:c("#F1F0EC"), side:T.DoubleSide}), ceil:std({color:c("#F1F0EC"), side:T.DoubleSide, emissive:new T.Color("#FFF6E6"), emissiveIntensity:0}), glass:gh("#DCE6EC", 0.3), wall:gh("#7FA3CF", 0.13), part:gh("#8A97A8", 0.22), floor:std({color:c("#E9EDF2")})});
 }
 function _dvGround(o){ return o.geometry && o.geometry.type === "PlaneGeometry"; }
 function dvDress(S){
   const V = dvS(S); if(!S.root || S.headless) return; _dvBare(S); const k = V.look; if(V.cm){ V.cm.transparent = k === "xray"; V.cm.opacity = k === "xray" ? 0.12 : 1; V.cm.depthWrite = k !== "xray"; V.cm.needsUpdate = true; } if(k !== "white" && k !== "xray") return; const M = _dvMats(S);
   S.root.traverse(o => {
     if(!o.isMesh || o.userData.ao || _dvGround(o) || o.userData.cap) return; const m0 = o.material, m1 = Array.isArray(m0) ? m0[0] : m0; if(!m1 || !(m1.isMeshStandardMaterial || m1.isMeshLambertMaterial) || m1.userData.dv) return; const see = m1.transparent && m1.opacity < 0.6, cls = m1.userData.cls;
-    const to = k === "white" ? (see ? M.glass : m1.side === THREE.DoubleSide ? M.whiteD : M.white) : cls === "floor" && !S.bl ? M.floor : /^(Wall|Glass|Alu|Slab)/.test(m1.name || "") || cls === "stone" || see ? M.wall : M.part; o.userData.m0 = m0; o.material = Array.isArray(m0) ? m0.map(() => to) : to;
+    const to = k === "white" ? (/^Ceiling/.test(m1.name || "") ? M.ceil : see ? M.glass : m1.side === THREE.DoubleSide ? M.whiteD : M.white) : cls === "floor" && !S.bl ? M.floor : /^(Wall|Glass|Alu|Slab)/.test(m1.name || "") || cls === "stone" || see ? M.wall : M.part; o.userData.m0 = m0; o.material = Array.isArray(m0) ? m0.map(() => to) : to;
   });
 }
 function _dvBare(S){ if(S.root) S.root.traverse(o => { if(o.userData.m0){ o.material = o.userData.m0; delete o.userData.m0; } }); }
@@ -271,7 +280,9 @@ window.dvSecAt = function(v, done){ const S = _dw3, V = S && dvS(S); if(!S || !V
 
 // ── The fine frame: soft shade in the corners, and the lines ────────────────
 const _DV_VS = "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}";
-const _DV_POS = "uniform sampler2D tN,tD;uniform mat4 iP;uniform vec2 px;varying vec2 v;vec3 P(vec2 u){float d=texture2D(tD,u).x;vec4 q=iP*vec4(u*2.-1.,d*2.-1.,1.);return q.xyz/q.w;}vec3 N(vec2 u){return texture2D(tN,u).xyz*2.-1.;}";
+// v358: "highp" is needed. Without it a phone's graphics chip reads the depth in half precision, a computer's does not:
+// the shade then falls in stripes over ceilings and floors. Each point is read at the middle of its pixel.
+const _DV_POS = "uniform highp sampler2D tN,tD;uniform mat4 iP;uniform vec2 px;varying vec2 v;vec3 P(vec2 u){u=(floor(u/px)+.5)*px;float d=texture2D(tD,u).x;vec4 q=iP*vec4(u*2.-1.,d*2.-1.,1.);return q.xyz/q.w;}vec3 N(vec2 u){return texture2D(tN,u).xyz*2.-1.;}";
 function _dvFx(S){
   const V = dvS(S), T = THREE; if(V.fx) return V.fx; const u = {tN:{value:null}, tD:{value:null}, tA:{value:null}, iP:{value:new T.Matrix4()}, pr:{value:new T.Vector2()}, px:{value:new T.Vector2()}, rad:{value:0.5}, far:{value:50}, k:{value:1}, ink:{value:0}, pap:{value:0}, w:{value:1}};
   const mk = (fs, o) => new T.ShaderMaterial(Object.assign({uniforms:u, vertexShader:_DV_VS, fragmentShader:fs, depthTest:false, depthWrite:false, toneMapped:false}, o));
@@ -304,6 +315,17 @@ function dvPost(S, draw){
   }catch(e){ console.warn("3d fine frame", e); V.noAo = true; V.look = V.look === "line" ? "white" : V.look; S.scene.overrideMaterial = null; try{ S.R.setRenderTarget(null); S.R.autoClear = true; }catch(x){} }
 }
 
+// ── Room names (v358) ───────────────────────────────────────────────────────
+// Readable at every zoom and never one over the other: the larger room keeps its name, the others show theirs as one comes nearer
+function dvNamesFit(L){      // L: [{x, y, w, h, a, on}] in points of the screen → which of them are shown
+  const K = [], out = L.map(() => false); L.map((q, i) => [q, i]).sort((p, q) => q[0].a * (q[0].on ? 1.4 : 1) - p[0].a * (p[0].on ? 1.4 : 1) || p[1] - q[1]).forEach(([q, i]) => { if(K.some(k => Math.abs(k.x - q.x) < (k.w + q.w) / 2 + 3 && Math.abs(k.y - q.y) < (k.h + q.h) / 2 + 1)) return; K.push(q); out[i] = true; }); return out;
+}
+function dvNames(S){
+  if(!S.root || S.walk) return; const H = S.cv.clientHeight || 600, W = H * S.cam.aspect, v = new THREE.Vector3(), L = [];
+  S.root.traverse(o => { const q = o.userData.lb; if(!q) return; v.copy(o.position); o.parent.localToWorld(v); v.applyMatrix4(S.cam.matrixWorldInverse); const z = -v.z; if(!(z > 0)){ o.visible = false; return; } const m = H * S.cam.projectionMatrix.elements[5] / 2 / z, h = Math.max(30, Math.min(66, q.h * m)); v.applyMatrix4(S.cam.projectionMatrix); o.scale.set(h / m * q.r, h / m, 1); L.push({o, x:v.x * W / 2, y:v.y * H / 2, w:h * q.r, h:h * 0.82, a:q.a, on:q.on}); });
+  dvNamesFit(L).forEach((on, i) => { L[i].o.visible = on; L[i].o.userData.lb.on = on; });
+}
+
 // ── Build, open, close ──────────────────────────────────────────────────────
 // What the building's cached parts share goes back as it was before anything is built or closed
 function _dvClean(S){ const V = dvS(S); _dvUncut(S); _dvBare(S); if(S.root) S.root.traverse(o => { if(o.isMesh) [].concat(o.material).forEach(m => { if(m && m.userData && m.userData.ev0 != null){ m.envMapIntensity = m.userData.ev0; if(m.userData.em0 && m.emissive){ m.emissive.setHex(m.userData.em0[0]); m.emissiveIntensity = m.userData.em0[1]; m.opacity = m.userData.em0[2]; } } }); }); const L = V.l0; if(L && S.sun){ S.sun.intensity = L.si; S.sun.color.copy(L.sc); S.hemi.intensity = L.hi; S.scene.background = L.bg; V.l0 = null; } }
@@ -312,13 +334,13 @@ const _dvOn0 = window.dwWalkOn; window.dwWalkOn = function(){
   const S = _dw3; if(!S || S.walk || !S.R) return; const V = dvS(S); dvHalt(S); if(V.sec){ _dvUncut(S); V.sec = ""; } _dvOn0(); const W = S.walk; if(!W) return; const el = document.getElementById("dwWk"), m = document.createElement("div"); m.className = "v3-map" + (V.mapBig ? " big" : ""); m.innerHTML = `<canvas id="dvMap" aria-label="Map: touch a place to go there"></canvas><button type="button" aria-label="Larger or smaller map" onclick="dvMapBig()">\u2922</button>`; el.appendChild(m); m.querySelector("canvas").addEventListener("pointerdown", _dvMapTap); dvMapMake(S); V.tab = ""; _dw3Bar(); _dw3Apply(); _dvRest(S);
 };
 dwWalkOn = window.dwWalkOn;
-const _dvOff0 = window.dwWalkOff; window.dwWalkOff = function(){ const S = _dw3; if(!S || !S.walk) return; const V = dvS(S); if(V.show && !V.hop) V.show.stop = true; cancelAnimationFrame(V.zq); V.zq = 0; V.map = null; dvRoomsDown(S); V.tab = ""; _dvOff0(); _dvRest(S); };
+const _dvOff0 = window.dwWalkOff; window.dwWalkOff = function(){ const S = _dw3; if(!S || !S.walk) return; const V = dvS(S); if(V.show && !V.hop) V.show.stop = true; cancelAnimationFrame(V.zq); V.zq = 0; V.map = null; dvRoomsDown(S); V.tab = ""; _dvOff0(); dvLight(S); _dvRest(S); };
 const _dvFloor0 = window.dwWalkFloor; window.dwWalkFloor = function(k){ const S = _dw3; _dvFloor0(k); if(S && S.walk){ dvMapMake(S); _dvRest(S); } };
 const _dvOpen0 = window.dw3dOpen; window.dw3dOpen = async function(bl){
   if(document.getElementById("dw3d")) return; await _dvOpen0(bl); const S = _dw3; if(!S || !S.R || S.headless || dvS(S).up) return; const V = dvS(S), z = S.ov.querySelector(".dw-zm"); V.look = dwRlLite() ? "lite" : "real";
   z.classList.add("v3-zm"); z.innerHTML = `<button type="button" aria-label="Zoom in" onclick="dw3dZoom(1/1.35)">+</button><div class="v3-zs"><input type="range" id="dvZ" min="-100" max="500" step="1" value="0" aria-label="Zoom"></div><button type="button" aria-label="Zoom out" onclick="dw3dZoom(1.35)">\u2212</button><button type="button" class="v3-zl" id="dvZl" aria-label="Back to the whole picture" onclick="dvZoomBack()">1.0\u00D7</button>`;
   const r = z.querySelector("#dvZ"); r.addEventListener("input", () => { r._d = 1; dvZoomTo(Math.pow(2, Number(r.value) / 100), 1); }); r.addEventListener("change", () => { r._d = 0; _dvRest(S); });
-  const r0 = S.R.render.bind(S.R); S.R.render = (sc, cam) => { r0(sc, cam); if(sc !== S.scene || cam !== S.cam || V.busy) return; V.busy = true; try{ dvPost(S, r0); if(V.rec) dvRecFrame(S); } finally { V.busy = false; } }; V.r0 = r0;
+  const r0 = S.R.render.bind(S.R); S.R.render = (sc, cam) => { if(sc === S.scene && cam === S.cam && !V.busy) dvNames(S); r0(sc, cam); if(sc !== S.scene || cam !== S.cam || V.busy) return; V.busy = true; try{ dvPost(S, r0); if(V.rec) dvRecFrame(S); } finally { V.busy = false; } }; V.r0 = r0;
   if(!S.fitR) S.fitR = S.rad; V.up = true; dvLight(S); _dw3Bar(); _dw3Apply(); _dvRest(S);
 };
 dw3dOpen = window.dw3dOpen;

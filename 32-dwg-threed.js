@@ -469,15 +469,16 @@ function _dw3Labels(root, X, Y){
   dwRoomInfo(d).forEach(info => {
     const r = info.r, cv = document.createElement("canvas"), cx = cv.getContext("2d");
     cv.width = 512; cv.height = 160;
+    // v358: the label is as wide as its text and no wider than its room, so names do not lie over each other
+    const nm = String(r.nm || "Room").slice(0, 22), sub = [r.no, info.face && !info.dup ? dwFmtM(info.area) + " m²" : ""].filter(Boolean).join(" · ");
+    cx.font = "700 54px Inter, Arial, sans-serif"; let tw = cx.measureText(nm).width; cx.font = "500 40px Inter, Arial, sans-serif"; tw = Math.max(tw, sub ? cx.measureText(sub).width : 0) || 480; cv.width = Math.min(1024, Math.ceil(tw + 32)); const mid = cv.width / 2, rt = cv.width / 160;
     cx.font = "700 54px Inter, Arial, sans-serif"; cx.textAlign = "center"; cx.textBaseline = "middle";
     cx.lineWidth = 10; cx.strokeStyle = "rgba(255,255,255,.92)"; cx.fillStyle = "#1A1A2E";
-    const nm = String(r.nm || "Room").slice(0, 22);
-    cx.strokeText(nm, 256, 58); cx.fillText(nm, 256, 58);
-    const sub = [r.no, info.face && !info.dup ? dwFmtM(info.area) + " m²" : ""].filter(Boolean).join(" · ");
-    if(sub){ cx.font = "500 40px Inter, Arial, sans-serif"; cx.fillStyle = "#4A5565"; cx.strokeText(sub, 256, 120); cx.fillText(sub, 256, 120); }
+    cx.strokeText(nm, mid, 58); cx.fillText(nm, mid, 58);
+    if(sub){ cx.font = "500 40px Inter, Arial, sans-serif"; cx.fillStyle = "#4A5565"; cx.strokeText(sub, mid, 120); cx.fillText(sub, mid, 120); }
     const tx = new T.CanvasTexture(cv);
     const sp = new T.Sprite(new T.SpriteMaterial({map:tx, depthTest:false, transparent:true, fog:false}));
-    sp.scale.set(sc * 3.2, sc, 1); sp.position.set(X(Number(r.x)), Y(Number(r.y)), 0.5); sp.renderOrder = 5;
+    let rw = Infinity; if(info.poly){ let a = Infinity, b = -Infinity; for(let i = 0; i < info.poly.length; i += 2){ const x = X(info.poly[i]); a = Math.min(a, x); b = Math.max(b, x); } rw = b - a; } const hh = Math.max(sc * 0.4, Math.min(sc, rw * 0.94 / rt)); sp.scale.set(hh * rt, hh, 1); sp.userData.lb = {h:hh, r:rt, a:Number(info.area) || 0}; sp.position.set(X(Number(r.x)), Y(Number(r.y)), 0.5); sp.renderOrder = 5;
     root.add(sp);
   });
 }

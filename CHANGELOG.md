@@ -19,6 +19,34 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v358 — 2026-12-29
+Built on v357. No new rules, no new APK, no new module.
+
+### Why
+Siwar tried v357 on an Android phone and sent four pictures: stripes across a ceiling and its lamp, pale bands across the ground outside, a bright patch on the lobby's ceiling, room names over each other.
+
+### 1. Stripes and bands
+- The soft shade in corners is worked out from the depth of the picture. Many phone chips read that depth in half precision unless told otherwise; computers do not, so v357 looked right in testing.
+  It is now asked for in full precision. The same stripes were made on a computer by reading the depth in half precision, and the check looks for this from now on.
+- Slanting stripes on furniture and walls came from the shadow falling on its own surface. Inside, the shadow now covers only what is around the walker, so it is finer.
+
+### 2. Ceilings
+- The bright patch was a lamp's reflection. Ceilings have no shine now, and the lights hang lower.
+- Tiled, gypsum and metal ceilings were dark. They are lit like the others, in the white look too, and they keep the sun out of the room.
+
+### 3. Room names
+- A name is no wider than its room and stays readable at every zoom. Where two would lie over each other the larger room's is shown; more appear as one comes nearer.
+
+### What stayed the same
+Everything else in v357. Nothing is written differently.
+
+### Files
+New: tests/checks-v358.cjs. Changed: 12, 32, 53, 67, 72, 93, sw.js, audit-package.js, README, min/.
+
+### Known limits
+- The cause was made and removed on a computer. That it is gone on the phone itself is for Siwar to confirm.
+- In the line look, very thin parts far away (window frames) can still draw as dots.
+
 ## v357 — 2026-12-29
 Built on v356. No new rules (works with v73 and v74). No new APK. Two new modules (93, 94), loaded with Drawings.
 

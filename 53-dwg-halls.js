@@ -441,9 +441,10 @@ function _dw3hRoof(T, root, X, Y, mat, d, R, cut, on){
     const p = R.info.poly, sh = new T.Shape(); sh.moveTo(X(p[0]), Y(p[1])); for(let i = 2; i < p.length; i += 2) sh.lineTo(X(p[i]), Y(p[i + 1])); sh.closePath();
     const geo = new T.ExtrudeGeometry(sh, {depth:R.cl === "gyp" ? 0.0125 : 0.02, bevelEnabled:false});
     let m2;
-    if(R.cl === "gyp") m2 = mat("#F5F5F2");
+    if(R.cl === "gyp") m2 = new T.MeshLambertMaterial({color:new T.Color("#F5F5F2")});
     else { const tex = _dwhTex(R.cl); tex.repeat.set(R.cl === "tile" ? 1 / 0.6 : 1 / 0.1, R.cl === "tile" ? 1 / 0.6 : 1 / 0.1); if(R.cl === "metal") tex.rotation = 0; m2 = new T.MeshLambertMaterial({color:new T.Color(R.cl === "metal" ? "#E9EBEC" : "#F7F7F4"), map:tex}); }
-    const ms = new T.Mesh(geo, m2); ms.position.z = R.ch; ms.receiveShadow = true; root.add(ms);
+    m2.name = "Ceiling " + R.cl; m2.userData = {rl:{m:"matt"}};      // v358: known by its name, so the walk can light it, and without shine
+    const ms = new T.Mesh(geo, m2); ms.position.z = R.ch; ms.receiveShadow = true; ms.castShadow = true; root.add(ms);
   }
   if(!on || !R.r.rf) return;
   if(R.slab){

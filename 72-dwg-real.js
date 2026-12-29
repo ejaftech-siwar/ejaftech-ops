@@ -299,7 +299,7 @@ function _dwRlConv(mt, C){
   if(C.has(mt)) return C.get(mt);
   const hex = mt.color.getHexString(), u = mt.userData && mt.userData.rl || {}, op = mt.transparent ? mt.opacity : 1, cls = u.m || _dwRlByName(mt.name || "") || (op < 0.6 ? "glass" : _dwRlClass(hex)), Q = DW_RL_M[cls] || DW_RL_M.paint;
   const em = mt.emissive && mt.emissive.getHex() ? mt.emissive.getHexString() + "," + mt.emissiveIntensity : "", tx = mt.map || (u.tx ? dwRlTex(u.tx) : null);
-  const key = [hex, op, mt.transparent ? 1 : 0, tx ? tx.uuid : "", cls, mt.side, em, mt.depthWrite ? 1 : 0, mt.polygonOffset ? 1 : 0, mt.alphaTest || 0, mt.userData && mt.userData.dv ? 1 : 0].join("|");
+  const key = [hex, op, mt.transparent ? 1 : 0, tx ? tx.uuid : "", cls, mt.side, em, mt.depthWrite ? 1 : 0, mt.polygonOffset ? 1 : 0, mt.alphaTest || 0, mt.userData && mt.userData.dv ? 1 : 0, /^Ceiling/.test(mt.name || "") ? mt.name : ""].join("|");
   let m = C.get(key);
   if(!m){
     if(mt.map && T.sRGBEncoding) mt.map.encoding = T.sRGBEncoding;
@@ -308,6 +308,7 @@ function _dwRlConv(mt, C){
     if(em){ m.emissive = mt.emissive.clone().convertSRGBToLinear(); m.emissiveIntensity = mt.emissiveIntensity > 0.5 ? 1.15 : mt.emissiveIntensity * 0.35; }
     if(mt.polygonOffset){ m.polygonOffset = true; m.polygonOffsetFactor = mt.polygonOffsetFactor; m.polygonOffsetUnits = mt.polygonOffsetUnits; }
     if(mt.alphaTest) m.alphaTest = mt.alphaTest;
+    if(/^Ceiling/.test(mt.name || "")){ m.roughness = 1; m.shadowSide = T.DoubleSide; m.emissiveMap = m.map; }      // v358
     m.name = mt.name || ""; m.userData = {hex, cls, tx:!mt.map && u.tx || ""}; if(mt.userData && mt.userData.dv) m.userData.dv = 1;
     C.set(key, m);
   }

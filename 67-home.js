@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:358, L:[
+    {ic:"\u{1F9F9}", t:"3D: a clean picture on phones", d:"No more stripes on ceilings, ground and furniture, no bright patch on the ceiling, and room names that no longer lie over each other: more names appear as you come nearer.", tab:"Drawings", at:"Open a drawing, then 3D"}]},
   {v:357, L:[
     {ic:"\u{1F50D}", t:"3D: zoom, lens and small map", d:"Zoom with a slider, two fingers or the wheel, outside and inside. In the walk: touch the floor to go there, choose the lens and the height of the eyes, and see where you stand on a small map.", tab:"Drawings", at:"Open a drawing, then 3D"},
     {ic:"\u{1F305}", t:"3D: light and looks", d:"Morning, noon, sunset or night, with lamps in the ceilings. Realistic, white, see-through or as a line drawing. And a cut through the building from any side.", tab:"Drawings", at:"3D, then Look or Section"},
