@@ -83,9 +83,11 @@ function _dwWkEnter(S, place){      // the floor the walker stands on
 // The longest view from a point, so the walk does not start with a wall in the face
 function _dwWkLook(B, x, y){ let best = 0, bd = -1; for(let i = 0; i < 24; i++){ const a = i * Math.PI / 12, c = Math.cos(a), s = Math.sin(a); let t = 0.3; while(t < 25 && dwWkFree(B, x + c * t, y + s * t, 0.05)) t += 0.3; if(t > bd){ bd = t; best = a; } } return best; }
 function _dwWkGrid(S){ const W = S.walk; if(!W.G){ const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity}; W.B.seg.forEach(s => { b.x0 = Math.min(b.x0, s[0], s[2]); b.x1 = Math.max(b.x1, s[0], s[2]); b.y0 = Math.min(b.y0, s[1], s[3]); b.y1 = Math.max(b.y1, s[1], s[3]); }); W.G = dwWkGrid(W.B, isFinite(b.x0) ? b : S.bb); } return W.G; }
+// v369: roads, bays, gates and vehicles are a place to walk too, without any wall
+function _dwWkCan(S){ return (S.bl ? S.bl.F : [S.d]).some(d => (d.walls || []).some(w => w.ty !== "sep") || (d.items || []).some(it => /^(rd_|pk_|dt_lane|site_|veh_|acs_barrier)/.test(it.k))); }
 function dwWalkOn(){
   const S = _dw3; if(!S || S.walk || !S.R) return;
-  if(!(S.bl ? S.bl.F : [S.d]).some(d => (d.walls || []).some(w => w.ty !== "sep"))) return toast("Draw the walls first \u2014 there is nothing to walk in yet");
+  if(!_dwWkCan(S)) return toast("Draw the walls or the site first \u2014 there is nothing to walk in yet");
   const o = S.opt, F = S.bl && S.bl.F; let k = 0; if(F){ k = F.findIndex(d => d.id === o.fl); if(k < 0) k = F.findIndex(d => (Number(d.bld.i) || 0) >= 0 && (d.walls || []).length); if(k < 0) k = 0; }
   S.walk = {k, x:0, y:0, z:0, a:0, p:0, key:new Set(), jx:0, jy:0, t:0, was:{opt:Object.assign({}, o), th:S.th, ph:S.ph, rad:S.rad, tgt:S.tgt.clone(), fov:S.cam.fov}};
   if(F) Object.assign(o, {fl:null, only:false, ex:false, slab:true}); else Object.assign(o, {cov:false, cut:false, lbl:false, roof:true});
@@ -167,7 +169,7 @@ _dw3Wheel = function(ev){ const S = _dw3, W = S && S.walk; if(!W) return _dwWkWh
 const _dwWkBar0 = _dw3Bar;
 _dw3Bar = function(){
   const S = _dw3, b = document.getElementById("dw3bar"), W = S && S.walk; if(!S || !b) return;
-  if(!W){ _dwWkBar0(); if(S.R && (S.bl ? S.bl.F : [S.d]).some(d => (d.walls || []).some(w => w.ty !== "sep"))) b.insertAdjacentHTML("afterbegin", `<button type="button" class="wk-b" onclick="dwWalkOn()">\u{1F6B6} Walk inside</button><span class="dw3-sep"></span>`); return; }
+  if(!W){ _dwWkBar0(); if(S.R && _dwWkCan(S)) b.insertAdjacentHTML("afterbegin", `<button type="button" class="wk-b" onclick="dwWalkOn()">\u{1F6B6} Walk inside</button><span class="dw3-sep"></span>`); return; }
   const rec = !!W.mr; b.innerHTML = `<button type="button" onclick="dwWalkOff()">\u2190 Leave the walk</button>${S.bl ? `<select aria-label="Floor" onchange="dwWalkFloor(this.value)" ${rec ? "disabled" : ""}>${S.bl.F.map((d, i) => `<option value="${i}" ${i === W.k ? "selected" : ""}>${_dwEsc(dwBldLb(d))}</option>`).join("")}</select>` : ""}
     ${W.R.length ? `<select aria-label="Go to a room" onchange="dwWalkTo(this.value);this.value=''" ${rec ? "disabled" : ""}><option value="">Go to a room\u2026</option>${W.R.map((r, i) => `<option value="${i}">${_dwEsc(r.name)}</option>`).join("")}</select>` : ""}
     <button type="button" class="${W.tour && !rec ? "on" : ""}" onclick="dwWalkTour()" ${rec ? "disabled" : ""}>${W.tour && !rec ? "\u25A0 Stop" : "\u25B6 Tour"}</button>${dwFilmCan() ? `<button type="button" class="${rec ? "on" : ""}" onclick="dwWalkVideo()">${rec ? "\u25A0 Stop" : "\u23FA Video of the tour"}</button>` : ""}`;

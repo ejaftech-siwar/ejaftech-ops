@@ -1856,7 +1856,7 @@ function dwPropsItemHTML(it){
   const parts = [];
   // Field progress first: it is what most people open a device for.
   if(typeof dwFltHTML === "function"){ const fh = dwFltHTML(it); if(fh) parts.push(fh); }      // v355: its open faults
-  parts.push(dwMarkHTML(it));
+  if(!dwVehIs(it)) parts.push(dwMarkHTML(it));                               // v369: nobody installs or cables a vehicle
   if(typeof dwSzHTML === "function") parts.push(dwSzHTML(it));      // v353: the size of its symbol and of its number
   if(K.cam) parts.push(dwCamHTML(it));
   if(K.door){
@@ -1916,7 +1916,7 @@ function dwPropsItemHTML(it){
     <button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button></div>
   <div class="dw-pb">${parts.join("")}
   ${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwDupSel()">${dwIc("copy")}Duplicate</button>
-    <button type="button" class="btn btn-sm btn-secondary" onclick="dwCableFrom(${jsArg(it.id)})">〰 Cable from here</button>
+    ${dwVehIs(it) ? "" : `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCableFrom(${jsArg(it.id)})">〰 Cable from here</button>`}
     ${typeof dwMatchBtn === "function" ? dwMatchBtn(it) : ""}
     <button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button></div>` : ""}</div>`;
 }
