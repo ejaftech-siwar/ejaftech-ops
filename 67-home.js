@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:369, L:[
+    {ic:"\u{1F699}", t:"Vehicles on the drawing", d:"22 kinds at their real size, from a bicycle to a 16.5 m lorry, with colour, number plate and the room they need to turn.", tab:"Drawings", at:"Drawings, Add, Vehicles"},
+    {ic:"\u{1F6DE}", t:"Drive in the 3D walk", d:"Sit at the wheel and take a vehicle to the barrier, the plate camera, the gate, the parking, the charger or the drive-thru. Four views and a rear camera.", tab:"Drawings", at:"3D, Walk, Systems, Drive a vehicle"}]},
   {v:368, L:[
     {ic:"\u{1F6B6}", t:"See yourself in the 3D walk", d:"Whole body, from the waist up, from the front, or through your eyes. Choose the clothes, the colour of the vest, the logo and the name.", tab:"Drawings", at:"3D view, Walk, Me"},
     {ic:"\u{1F9EF}", t:"Gas cylinders: size, number and fill by hand", d:"From your study or as the customer asks. The app still works out its own figure, and says when the gas is too little or more than the cylinder may hold.", tab:"Drawings", at:"Gas room panel"}]},

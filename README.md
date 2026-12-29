@@ -118,6 +118,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v366.cjs` checks v366 (cars, parking, gates, drive-thru, lightning and earthing, manholes, fountains and pools: the last part, all 24 systems work)
   `tests/checks-v367.cjs` checks v367 (cables along the walls, gas pipes with their own switch, the Zeta Premier EX Pro panel)
   `tests/checks-v368.cjs` checks v368 (the person who walks in 3D and their clothes, the size and fill of gas cylinders)
+  `tests/checks-v369.cjs` checks vehicles on the drawing (117), traffic at barriers and gates (118) and driving (119), on the bench of `tests/sim-bench.cjs`
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the

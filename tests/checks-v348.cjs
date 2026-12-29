@@ -27,7 +27,7 @@ head("v348 · MODELS THAT LOOK LIKE THE REAL THING");
 }
 await T("every piece of furniture, sanitary ware, stair, lift and shaft has a model of its own, not a block", `const L = Object.keys(DW_FX).filter(k => typeof _dwRf[k] !== "function"); return L.length ? L.join() : Object.keys(DW_FX).length > 20;`);
 await T("every kind of device has one too; what is not in the list of 74 is a cabinet, a rack unit or a site item with its own", `
-  const own = /^(rd_|site_|pk_|dt_|pv_|pw_|dc_|cam_|net_|lp_|ftth_o|tv_|env_(t3|rpdu|door)$)/, L = Object.keys(DW_KINDS).filter(k => !DW_RD[k] && !own.test(k) && !["nvr", "acs_door", "pa_amp", "pole", "bms_ws", "sup_cyl", "lt_pole"].includes(k)); return L.length ? "no model: " + L.join() : true;`);
+  const own = /^(rd_|site_|pk_|dt_|pv_|pw_|dc_|cam_|net_|lp_|ftth_o|tv_|veh_|env_(t3|rpdu|door)$)/, L = Object.keys(DW_KINDS).filter(k => !DW_RD[k] && !own.test(k) && !["nvr", "acs_door", "pa_amp", "pole", "bms_ws", "sup_cyl", "lt_pole"].includes(k)); return L.length ? "no model: " + L.join() : true;`);
 await T("where the 3D library is not there the drawings still open: the new models step aside", `const T0 = globalThis.THREE; try{ globalThis.THREE = undefined; return dwRlOk() === false; }finally{ globalThis.THREE = T0; }`);
 await T("a building of several floors keeps the real furniture on every floor, and in a very large one the floors one looks into; cars and trees outside never go back to blocks", `
   const F = (n, k, out) => Array.from({length:n}, (_, i) => ({id:"f" + i, items:i || !out ? [] : [{k:"pk_bays", p:{n:20}}, {k:"site_tree", p:{n:10}}, {k:"rd_road", p:{}}], fx:Array.from({length:k}, () => ({k:"sofa"}))})), all = f => f.map((_, i) => i);

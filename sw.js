@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v368';
+const CACHE = 'ejaftech-v369';
+// v369: vehicles on the drawing, traffic at barriers and gates, driving in the 3D walk
 // v368: the person who walks in 3D, gas cylinders sized and filled by hand
 // v367: cables along the walls, gas pipes with their own switch, the Zeta Premier EX Pro panel
 // v366: cars, drive-thru, lightning, earthing, manholes, fountains and pools work in the 3D walk
@@ -166,7 +167,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["080e72e86546a5db265d109dd9159cd1",64741],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["2bb2fd9f9870effb7f9a2cffbd69ac96",186619],
+  "min/12-exports.js":["305960415c9b251cd24ca1fa0de0dca3",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -185,7 +186,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["14e2e04eae2af8afe277a41d9d117fdf",62258],
+  "min/67-home.js":["ec4244347f64be9e4bfe0897fcea622b",62729],
   "min/28-dwg-editor.js":["e5d8e6e1a71b9f5b9a0e303ffb64889b",127301],
   "min/29-dwg-export.js":["02f58e2e54e36097f836f980255221e2",77355],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],

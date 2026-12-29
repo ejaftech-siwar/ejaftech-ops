@@ -19,6 +19,43 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v369 — 2026-12-29
+Built on v368. No new rules, no new APK. Three new modules (117, 118, 119), loaded with the drawing editor.
+
+### Why
+Siwar asked for more cars and other vehicles, in both ways: placed on the drawings, and driven in the 3D walk to follow the systems, such as the drive-thru, access control and barriers.
+
+### 1. Vehicles on the drawing
+- "Add", Vehicles: 22 kinds in nine symbols. Saloon, hatchback, SUV, large 4×4, taxi, police car, two pick-ups, van, tall van, ambulance, minibus, 12 m bus, box lorry, tipper, tanker, 16.5 m articulated lorry, fire engine, forklift, electric cart, motorcycle, bicycle.
+- Each is drawn at its real size, in the plan and in 3D, with its colour and its number plate. "Room to turn" draws the turning path with its two radii; the articulated one cuts in with its trailer.
+- A vehicle is not a device: it is in no list of materials, schedule, count or board.
+
+### 2. The traffic
+- The cars of the walk are of all these kinds, with wheels that turn, brake lights, indicators and head lamps at night.
+- They stop at a barrier until its arm is up: by the plate camera when their plate is on its allow list, or by the guard. They ask a gate to open and wait for it. A barrier shuts behind the last one.
+- A placed vehicle stays parked, drives along the road, or goes forward and back.
+
+### 3. Driving
+- Stand at a vehicle and press "Drive", or "Systems", "Drive a vehicle" to bring one: the kind, the colour, the plate, and where it starts (before the barrier, before the gate, at the drive-thru, on the road, in a bay, near you).
+- A steering wheel, brake and gas on the screen, or the arrow keys. Four views: at the wheel, from behind, from the front, from above. Reversing shows the rear camera with its guide lines, and beeps nearer and nearer.
+- It turns on its own axles by the turning circle of its kind; a trailer follows and can fold. Walls, fences, posts, trees, shut gates and arms and other vehicles stop it. A height bar or a carport stops one that is too tall, and both heights are said.
+- Barrier: the plate camera reads the plate on the way. An unknown plate can be put on the allow list from the seat. Or a remote, a card at the reader or the intercom, when the window stands beside it.
+- Drive-thru: order at the speaker post, pay and take the food at the window, or wait in front when the order takes long. The loops, the timer and the kitchen screen count the car like any other.
+- Parking: the bay is taken and free again, a permit bay asks for the permit, an electric car is plugged in and does not drive off with the cable.
+- The person who drives is the figure of v368, with their hands on the wheel.
+
+### 4. Out of doors
+- Outside the walls the small map follows whoever walks or drives, with roads, bays, gates and barriers (green when open) and the vehicles.
+- A site drawing with roads, parking or vehicles can be walked in without any wall.
+
+### Files
+New: 117-dwg-cars.js, 118-dwg-traffic.js, 119-dwg-drive.js, tests/checks-v369.cjs. Changed: 01, 12, 28, 29, 33, 67, 92, 93, 109, 110, 116, app.css, sw.js, build-min.js, audit-package.js, tests/sim-bench.cjs, README.md.
+
+### Known limits
+- The sizes and turning circles are typical of their kind, not those of one make. Check the vehicle of the project before a gate or a bend is built.
+- A vehicle does not go up a ramp to another floor, and hits are only stops: nothing is damaged.
+- Driving and the choices for it are part of the simulation. The drawing is not changed; the last choice is kept on this phone only.
+
 ## v368 — 2026-12-29
 Built on v367. No new rules, no new APK. Two new modules (115, 116), loaded with the drawing editor.
 
@@ -245,7 +282,7 @@ Part 3 of 6 of the simulation asked by Siwar: FM200 has to react to smoke or hea
 - The warning sign, the relief vent, the screens and the small lights of the panels on the walls show the state.
 
 ### Files
-New: 99-dwg-sim-air.js, 100-dwg-sim-fire.js, tests/sim-bench.cjs, tests/checks-v363.cjs. Changed: 01, 12, 27, 28, 46, 67, 74, 96, 97, 98, app.css, sw.js, build-min.js,
+New: 99-dwg-sim-air.js, 100-dwg-sim-fire.js, tests/sim-bench.cjs, tests/checks-v363.cjs. Changed: 01, 12, 28, 46, 67, 74, 96, 97, 98, app.css, sw.js, build-min.js,
 audit-package.js (file numbers of three digits, as in checks v342, v344, v346), tests/browser-test.mjs, README.md.
 
 ### Known limits
@@ -646,7 +683,7 @@ His own drawing was not at hand, so access control and cameras were checked on a
 - 194 3D models of furniture, columns, trays and ready-made plans were compared with v352, triangle by triangle: no difference. Of 215 device models the 107 that do not hang on a wall are the same.
 
 ### Files
-New: 87-dwg-sizes.js, 88-dwg-onwall.js, tests/checks-v353.cjs. Changed: 01, 12, 27, 28, 29, 32, 41, 45, 47, 52, 64, 65, 67, 69, 80, 84, 86, app.css, sw.js,
+New: 87-dwg-sizes.js, 88-dwg-onwall.js, tests/checks-v353.cjs. Changed: 01, 12, 28, 29, 32, 41, 45, 47, 52, 64, 65, 67, 69, 80, 84, 86, app.css, sw.js,
 build-min.js, audit-package.js, tests/browser-test.mjs, tests/checks-v352.cjs, README, min/.
 
 ### Known limits
@@ -702,7 +739,7 @@ and the places of some texts as said above.
 Data point at its three levels of detail, which has a plate without screws now; one drawn before keeps its own.
 
 ### Files
-New: 84-dwg-outlets.js, 85-dwg-traysteel.js, 86-dwg-cords.js, tests/checks-v352.cjs. Changed: 01, 12, 27, 28, 29, 33, 41, 45, 67, 71, 79, app.css, sw.js, build-min.js, audit-package.js,
+New: 84-dwg-outlets.js, 85-dwg-traysteel.js, 86-dwg-cords.js, tests/checks-v352.cjs. Changed: 01, 12, 28, 29, 33, 41, 45, 67, 71, 79, app.css, sw.js, build-min.js, audit-package.js,
 tests/browser-test.mjs, tests/checks-v345.cjs, README, min/. There is no module 82.
 
 ### Known limits
