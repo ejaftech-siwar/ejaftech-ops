@@ -825,7 +825,7 @@ function dwComposeExtra(P, d, kind, chunk, opt){
 }
 function dwScheduleRowsOf(d, opt){
   const V = (opt && opt.view) || {};
-  return (d.items || []).filter(it => !(V.sys && V.sys[dwSysOf(it)] === false))
+  return (d.items || []).filter(it => !(V.sys && V.sys[dwSysOf(it)] === false) && !dwVehIs(it))      // v369: a vehicle is not a device
     .slice().sort((a, b) => DW_SYS_ORDER.indexOf(dwSysOf(a)) - DW_SYS_ORDER.indexOf(dwSysOf(b)) || String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
 }
 function dwPaintScheduleRows(P, d, rows, A, f){
@@ -1150,7 +1150,7 @@ async function dwExcel(d, fname){
     XLSX.utils.book_append_sheet(wb, ws, name);
     n++;
   };
-  const items = (d.items || []).slice().sort((a, b) => DW_SYS_ORDER.indexOf(dwSysOf(a)) - DW_SYS_ORDER.indexOf(dwSysOf(b)) || String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
+  const items = (d.items || []).filter(it => !dwVehIs(it)).sort((a, b) => DW_SYS_ORDER.indexOf(dwSysOf(a)) - DW_SYS_ORDER.indexOf(dwSysOf(b)) || String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
   const devOf = it => it.dev ? (state.devices || []).find(x => x.id === it.dev) : null;
   const roomOf = it => { const r = typeof dwRoomOfItem === "function" ? dwRoomOfItem(it, d) : null; return r ? dwRoomLabel(r) : ""; };      // v347
   sheet("Devices", "Device schedule", ["Tag", "System", "Type", "Model", "IP address", "Switch", "Port", "VLAN", "Zone", "Loop / address", "Board / circuit", "Load (W)", "Mount height (m)", "Size (mm)", "Weight (kg)", "Room", "Location", "Asset serial", "Status on site", "Notes"],

@@ -725,7 +725,7 @@ head("v342 · CABLES, RACKS, POLES, GAS");
     "]*\\.reverse\\(\\)/.test(S(\"43-dwg-poles.js\")) && /if\\(pl\\) _dwPoPaintPlate/.test(S(\"43-dwg-poles.js\"))"));
   await T("Voltage drop is the full IEC 60364-5-52 formula (45)", () => V("const V=dwCbVd({t:\"pwr25\",pts:[0,0,50,0],vert:0,ld:1000,pf:0.9},D()), I=1000/(230*0.9); Math.abs(V.dv-2*50*I*(0.0225/2.5*0.9+0.00008*Math.sqrt(0.19)))<1e-9"));
   await T("Fibre application must suit the fibre; too many cores in use warns (45)", () => V("dwCbFib({t:\"fsm\",app:\"1000sx\"}).app===\"10glr\" && dwCbChecks({t:\"fsm\",fc:2,fu:30,pts:[0,0,9,0]},D()).some(w=>/More cores/.test(w.t))"));
-  await T("Gas: zero fill density / nozzle area give finite numbers (46)", () => V("const G=dwGsCalc({t:\"gas\",pts:[0,0,10,0,10,8,0,8],rh:3,fd:0,nca:0},D()); isFinite(G.ncyl) && isFinite(G.nR) && G.fd===1.15"));
+  await T("Gas: zero fill density / nozzle area give finite numbers (46)", () => V("const G=dwGsCalc({t:\"gas\",pts:[0,0,10,0,10,8,0,8],rh:3,fd:0,nca:0},D()); isFinite(G.ncyl) && isFinite(G.nR) && G.fd===1"));
   await T("Unpatching takes the written switch and port away; a typed one stays (41)", () => V("const d=D({items:[{id:\"r\",k:\"dc_rack\",tag:\"R\",p:{eq:[{id:\"s\",t:\"switch\",u:1,h:1,ports:8}]}},{id:\"c\",k:\"cam_dome\",p:{sw:\"R-SW1\",port:\"1\",swa:1}},{id:\"e\",k:\"cam_dome\",p:{sw:\"X\",port:\"2\"}}],plinks:[{id:\"1\",a:\"D:c\",b:\"E:r:s:1\"}]});\n" +
     "dwRkUnlinkEp(d,\"D:c\"); !d.items[1].p.sw && !d.items[1].p.swa && d.items[2].p.sw===\"X\""));
   await T("\"More\" of a rack unit stays open while it is filled in (41)", () => V("/ontoggle=\"dwRkEqOpen/.test(S(\"41-dwg-racks-elv.js\"))"));

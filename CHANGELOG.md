@@ -19,6 +19,104 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v369 — 2026-12-29
+Built on v368. No new rules, no new APK. Three new modules (117, 118, 119), loaded with the drawing editor.
+
+### Why
+Siwar asked for more cars and other vehicles, in both ways: placed on the drawings, and driven in the 3D walk to follow the systems, such as the drive-thru, access control and barriers.
+
+### 1. Vehicles on the drawing
+- "Add", Vehicles: 22 kinds in nine symbols. Saloon, hatchback, SUV, large 4×4, taxi, police car, two pick-ups, van, tall van, ambulance, minibus, 12 m bus, box lorry, tipper, tanker, 16.5 m articulated lorry, fire engine, forklift, electric cart, motorcycle, bicycle.
+- Each is drawn at its real size, in the plan and in 3D, with its colour and its number plate. "Room to turn" draws the turning path with its two radii; the articulated one cuts in with its trailer.
+- A vehicle is not a device: it is in no list of materials, schedule, count or board.
+
+### 2. The traffic
+- The cars of the walk are of all these kinds, with wheels that turn, brake lights, indicators and head lamps at night.
+- They stop at a barrier until its arm is up: by the plate camera when their plate is on its allow list, or by the guard. They ask a gate to open and wait for it. A barrier shuts behind the last one.
+- A placed vehicle stays parked, drives along the road, or goes forward and back.
+
+### 3. Driving
+- Stand at a vehicle and press "Drive", or "Systems", "Drive a vehicle" to bring one: the kind, the colour, the plate, and where it starts (before the barrier, before the gate, at the drive-thru, on the road, in a bay, near you).
+- A steering wheel, brake and gas on the screen, or the arrow keys. Four views: at the wheel, from behind, from the front, from above. Reversing shows the rear camera with its guide lines, and beeps nearer and nearer.
+- It turns on its own axles by the turning circle of its kind; a trailer follows and can fold. Walls, fences, posts, trees, shut gates and arms and other vehicles stop it. A height bar or a carport stops one that is too tall, and both heights are said.
+- Barrier: the plate camera reads the plate on the way. An unknown plate can be put on the allow list from the seat. Or a remote, a card at the reader or the intercom, when the window stands beside it.
+- Drive-thru: order at the speaker post, pay and take the food at the window, or wait in front when the order takes long. The loops, the timer and the kitchen screen count the car like any other.
+- Parking: the bay is taken and free again, a permit bay asks for the permit, an electric car is plugged in and does not drive off with the cable.
+- The person who drives is the figure of v368, with their hands on the wheel.
+
+### 4. Out of doors
+- Outside the walls the small map follows whoever walks or drives, with roads, bays, gates and barriers (green when open) and the vehicles.
+- A site drawing with roads, parking or vehicles can be walked in without any wall.
+
+### 5. Corrected
+- "Today's work" and the film of the progress took the day of the phone's own clock, everything else the time zone of the company. On a phone set to another time zone, or on GitHub's test machine after midnight in Baghdad, the work of today was not found.
+
+### Files
+New: 117-dwg-cars.js, 118-dwg-traffic.js, 119-dwg-drive.js, tests/checks-v369.cjs. Changed: 01, 12, 28, 29, 33, 65, 67, 92, 93, 109, 110, 116, app.css, sw.js, build-min.js, audit-package.js, tests/sim-bench.cjs, README.md.
+
+### Known limits
+- The sizes and turning circles are typical of their kind, not those of one make. Check the vehicle of the project before a gate or a bend is built.
+- A vehicle does not go up a ramp to another floor, and hits are only stops: nothing is damaged.
+- Driving and the choices for it are part of the simulation. The drawing is not changed; the last choice is kept on this phone only.
+
+## v368 — 2026-12-29
+Built on v367. No new rules, no new APK. Two new modules (115, 116), loaded with the drawing editor.
+
+### Why
+Siwar asked to be seen in the 3D walk as a person with clothes that can be changed, and to set the size and the fill of the FM-200 cylinders by hand, from a study or from what the customer asks.
+
+### 1. The person who walks
+- In the walk, "Me" chooses the view: through my eyes, my whole body, from the waist up, or from the front. Two fingers or the wheel bring the camera nearer; a finger turns it round the figure.
+- The figure walks, breathes, turns, reaches for what is touched, and is seen by the cameras of the drawing.
+- "My character": hair, beard, glasses, vest (padded, safety, suit or none, 13 colours), shirt, trousers, shoes, helmet or cap, skin, height, name, name on the chest and over the head, the EJAF logo on the chest and the back.
+- What is chosen is kept on this phone only. No picture of a person is in the app: the figure is worked out from shapes.
+
+### 2. Gas cylinders: size, number and fill
+- In the panel of the gas room: the maker (Hygood, Kidde, Viking, Honeywell or any), the size from its list or any volume, the number of cylinders, and the kilograms in each. An empty field is worked out, and shows what was worked out. "These numbers come from" says study or customer, with a reference; it is printed in the schedule and goes into Excel.
+- Each drawn cylinder can have a size and a fill of its own.
+- What is typed is never changed or refused. What does not agree is written: less gas than the room needs and the concentration it gives, more or less than the cylinder may hold by its maker's sheet, over the NOAEL, different cylinders on one manifold.
+- The litres and kilograms are in the list of materials, the schedule, Excel, the label of the cylinder in 3D, and the walk: a room with half the gas reaches half the concentration.
+- A drawn cylinder has the size its room needs until one is chosen for it, in the measures and weight of the maker's sheet. It was always 120 L. The 80, 120 and 180 L ones that were chosen by hand keep their measures.
+
+### 3. Corrected
+- Cylinders were worked out as full to 1.15 kg/L (FM-200) or 1.2 kg/L (Novec 1230), more than many of them may hold (Hygood: 1.0). Now 1.0 for both. **In drawings that exist, the suggested cylinder may become one size larger or one more.** Type 1.15 at "Fill for the calculation" to have the former result.
+- Only the number of cylinders was compared with what the room needs, never the kilograms.
+- The panel says that ISO 14520-9:2019 asks 7.9% for class A surface fires. The usual 7.0% was not changed.
+
+### Files
+New: 115-dwg-me.js, 116-dwg-me-walk.js, tests/checks-v368.cjs. Changed: 01, 12, 34, 46, 67, 74, 93, 100, 114, app.css, sw.js, build-min.js, audit-package.js, tests/checks-v342.cjs, tests/checks-v363.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- The figure is a drawn likeness, not a photograph. The camera behind it does not go round furniture.
+- The height of a cylinder of a size that is in no maker's sheet we read is an estimate. The limits come from sheets of Hygood, Kidde, Viking and Honeywell; the final quantity comes from the maker's certified calculation.
+
+## v367 — 2026-12-29
+Built on v366. No new rules, no new APK. Two new modules (113, 114), loaded with the drawing editor.
+
+### Why
+Siwar tried the gas system on the phone: detection cables ran slanted across the room, hiding the cables hid the gas pipes as well, and the panels used on site are Zeta Premier.
+
+### 1. Cables along the walls
+- In 3D a cable that was drawn straight from device to device now runs with right corners, parallel to the walls, and cables on the same way lie beside each other. The drawing is not changed by it.
+- A new cable that ends on a device gets its corner while the angle lock is on 90. For cables already drawn, the panel of the cable has "Along the walls", for one or for all, with undo; it tells the new length to order.
+- Pipes, buried cables and conduits keep the way that is drawn.
+
+### 2. Gas pipes have their own switch
+- Show has "Cables" and "Gas pipes" apart. Both are also in View while walking.
+
+### 3. The gas release panel is a Zeta Premier EX Pro
+- After the maker's manual GLT-212-7-1: real size 370 x 311 x 113 mm, its 24 lights, its blue screen of 4 x 20 signs, its buttons and its menu (zones with their voltages, log of 249 events, disablement and test of 12 items, engineer menu, relays, time).
+- Its sequence: pre-activated, activated, countdown, bottle output, gas fired, reset inhibit, extract fan with delay and time. An abort is kept until the panel is reset. The second stage cannot be silenced before the bottle output and the reset inhibit. Manual mode, the switch at the door, the manual release under its flap.
+- Its faults come and go by themselves: mains, battery, earth, each zone open or short, each sounder, bottle output, abort, manual release, low pressure, gas fired.
+- The panel with a hold button and a key switch is still there: choose it at the panel in the drawing.
+
+### Files
+New: 113-dwg-cabway.js, 114-dwg-sim-zeta.js, tests/checks-v367.cjs. Changed: 01, 12, 28, 32, 46, 47, 67, 85, 96, 99, 100, 112, app.css, sw.js, build-min.js, audit-package.js, tests/checks-v363.cjs, tests/checks-v366.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- The manual does not tell the colour of the case, the place of each light on the front, or the words of the screen in an alarm: these are our own. The user code is not asked for, a button stands for it.
+- In the view of a whole building cables are still not shown.
+
 ## v366 — 2026-12-29
 Built on v365. No new rules, no new APK. Four new modules (109 to 112), loaded with the drawing editor.
 
@@ -187,7 +285,7 @@ Part 3 of 6 of the simulation asked by Siwar: FM200 has to react to smoke or hea
 - The warning sign, the relief vent, the screens and the small lights of the panels on the walls show the state.
 
 ### Files
-New: 99-dwg-sim-air.js, 100-dwg-sim-fire.js, tests/sim-bench.cjs, tests/checks-v363.cjs. Changed: 01, 12, 27, 28, 46, 67, 74, 96, 97, 98, app.css, sw.js, build-min.js,
+New: 99-dwg-sim-air.js, 100-dwg-sim-fire.js, tests/sim-bench.cjs, tests/checks-v363.cjs. Changed: 01, 12, 28, 46, 67, 74, 96, 97, 98, app.css, sw.js, build-min.js,
 audit-package.js (file numbers of three digits, as in checks v342, v344, v346), tests/browser-test.mjs, README.md.
 
 ### Known limits
@@ -588,7 +686,7 @@ His own drawing was not at hand, so access control and cameras were checked on a
 - 194 3D models of furniture, columns, trays and ready-made plans were compared with v352, triangle by triangle: no difference. Of 215 device models the 107 that do not hang on a wall are the same.
 
 ### Files
-New: 87-dwg-sizes.js, 88-dwg-onwall.js, tests/checks-v353.cjs. Changed: 01, 12, 27, 28, 29, 32, 41, 45, 47, 52, 64, 65, 67, 69, 80, 84, 86, app.css, sw.js,
+New: 87-dwg-sizes.js, 88-dwg-onwall.js, tests/checks-v353.cjs. Changed: 01, 12, 28, 29, 32, 41, 45, 47, 52, 64, 65, 67, 69, 80, 84, 86, app.css, sw.js,
 build-min.js, audit-package.js, tests/browser-test.mjs, tests/checks-v352.cjs, README, min/.
 
 ### Known limits
@@ -644,7 +742,7 @@ and the places of some texts as said above.
 Data point at its three levels of detail, which has a plate without screws now; one drawn before keeps its own.
 
 ### Files
-New: 84-dwg-outlets.js, 85-dwg-traysteel.js, 86-dwg-cords.js, tests/checks-v352.cjs. Changed: 01, 12, 27, 28, 29, 33, 41, 45, 67, 71, 79, app.css, sw.js, build-min.js, audit-package.js,
+New: 84-dwg-outlets.js, 85-dwg-traysteel.js, 86-dwg-cords.js, tests/checks-v352.cjs. Changed: 01, 12, 28, 29, 33, 41, 45, 67, 71, 79, app.css, sw.js, build-min.js, audit-package.js,
 tests/browser-test.mjs, tests/checks-v345.cjs, README, min/. There is no module 82.
 
 ### Known limits

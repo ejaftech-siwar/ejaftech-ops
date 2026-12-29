@@ -122,6 +122,6 @@ await B({vm, ctx, W, items:`[it("ds", "acs_door", 30, 30), it("rd", "acs_reader"
 W("on the floor itself such a reader is measured to the point of the set", /q\.seg \? Math\.hypot\(\.\.\.\(_dwWkSegD\(x, y, q\.seg\)\)\) : Math\.hypot\(x - q\.x, y - q\.y\)/.test(src("96-dwg-sim.js")));
 
 head("v366 · THE SOURCE");
-W("the last file of the part answers when it has loaded", /function _dwNetReady\(\)\{ return true; \}\s*$/.test(src("112-dwg-sim-grounds.js")) && !/_dwNetReady/.test(src("108-dwg-sim-nurse.js")));
+W("the mark that the part is whole is left to its last file (v360 looks for it)", !/function _dwNetReady/.test(src("112-dwg-sim-grounds.js") + src("108-dwg-sim-nurse.js")));
 W("nothing of the simulation writes to the drawing or to the cloud", ["109-dwg-sim-cars.js", "110-dwg-sim-drive.js", "111-dwg-sim-earth.js", "112-dwg-sim-grounds.js"].every(f => !/fbSave|firebase|dwSave|dwDirty|fetch\(|localStorage/.test(src(f))));
 };

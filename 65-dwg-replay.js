@@ -13,7 +13,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ── The days ────────────────────────────────────────────────────────────────
-function _filmDay(at){ const t = new Date(at); return isNaN(t) ? "" : `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; }
+function _filmDay(at){ const t = new Date(at); return isNaN(t) ? "" : today(t); }      // v369: the day of the company's time zone, as dwToday() is, not that of the phone
 function _filmNum(day){ const p = day.split("-").map(Number); return Math.round(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000); }
 function _filmOf(n){ return new Date(n * 86400000).toISOString().slice(0, 10); }
 // ev: [{u, day, iid, st}] in order, u is the place of the event in the film

@@ -505,7 +505,7 @@ function _dwTsTube(S, k, P, r, sd){
 if(typeof dw3RtCables === "function"){
   const _dwTsCab0 = dw3RtCables;
   dw3RtCables = function(root, X, Y, mat, ceilOf){
-    const d = _dw3 && _dw3.d; if(!d || typeof _dw3MdKit !== "function" || !dwTsAny(d)) return _dwTsCab0(root, X, Y, mat, ceilOf); let L = [], N = null; try{ N = dwTsNet(d); L = _dwTsLaid(d, N).filter(q => q.parts.every(p => p.r.z <= dw3CutH())); }catch(e){ console.warn("3d cables in tray", e); L = []; }
+    const d = _dw3 && _dw3.d; if(!d || typeof _dw3MdKit !== "function" || !dwTsAny(d) || (_dw3.opt && _dw3.opt.cab === false)) return _dwTsCab0(root, X, Y, mat, ceilOf); let L = [], N = null; try{ N = dwTsNet(d); L = _dwTsLaid(d, N).filter(q => q.parts.every(p => p.r.z <= dw3CutH())); }catch(e){ console.warn("3d cables in tray", e); L = []; }
     if(!L.length) return _dwTsCab0(root, X, Y, mat, ceilOf);
     const all = d.cables, by = new Map(L.map(q => [q.c, q])), u = dwUpm(d) || 1; const rest = []; all.forEach(c => { const q = by.get(c); if(!q) rest.push(c); else rest.push(..._dwTsRest(c, q, u)); });
     d.cables = rest; try{ _dwTsCab0(root, X, Y, mat, ceilOf); } finally { d.cables = all; }

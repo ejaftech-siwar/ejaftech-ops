@@ -126,6 +126,3 @@ dsSys({key:"gr", init:grInit, tick:grTick, own(S, id){ const P = S.sm.f.gr; if(!
   bar(S, b){ const P = S.sm.f.gr; if(P && (P.ft.length || P.pl.length || P.mh.length)) b("sy:gr:pn", "", "\u{1F4A7} Grounds", P.mh.some(D => D.s.open)); }, reset(S){ const M = S.sm, F = M.f; if(F && F.gr) F.gr.mh.forEach(D => { _grCones(S, D, false); D.s.open = false; _mhCover(S, D); }); M.gr = null; if(F) grInit(S, F); }, free(S){ const F = S.sm.f; if(F && F.gr) F.gr.mh.forEach(D => _grCones(S, D, false)); S.sm.gr = null; }});
 const _grOth0 = bmOther; bmOther = window.bmOther = function(S){ const L = _grOth0(S), P = S.sm.f.gr; if(P) P.ft.concat(P.pl).forEach(D => { const a = grAlD(S, D)[0]; L.push([D.nm, _grDead(S, D) ? "No power" : a ? a[0] : D.s.run ? "Runs" : "Off", _grDead(S, D) ? "warn" : a ? a[1] : ""]); }); return L; };
 Object.assign(window, {grInit, grTick, mhAir, mhTest, mhWhy, mhGo, mhOpen, mhGuard, mhCab, ftWant, ftStep, plStep, plSeq, plVlv, plDos, plPh, plRx, grAlD});
-window._dwNetReady = _dwNetReady;
-// Answers when this whole part has loaded.
-function _dwNetReady(){ return true; }

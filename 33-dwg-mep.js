@@ -1319,7 +1319,7 @@ function dw3MepTrays(root, X, Y, mat){
 // Symbols that are not fed from a board themselves (switches, passive parts,
 // field sensors on their own bus).
 const DW_MEP_NOFEED = /^(lt_(sw1|sw2|sw2w|dim)|dc_tile|er_|lp_(rod|down)|tv_(sat|ant|spl|tap|out)|lk_spot|nc_(bed|pull|light|reset|emg)|bms_(ts|hs|co2|dp|io|vlv))/;
-function dwMepCanFeed(it){ const K = dwKind(it.k); return !!K && !K.door && !K.pole && !K.panel && !DW_MEP_NOFEED.test(it.k); }
+function dwMepCanFeed(it){ const K = dwKind(it.k); return !!K && K.sys !== "veh" && !K.door && !K.pole && !K.panel && !DW_MEP_NOFEED.test(it.k); }
 function dwMepDefaults(k, p){
   const K = dwKind(k) || {};
   if(K.panel && p.ph == null) p.ph = "3";
