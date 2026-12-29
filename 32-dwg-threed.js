@@ -53,7 +53,7 @@ window.dw3dOpen = async function(bl){                         // v345: bl — a 
   const cam = new T.PerspectiveCamera(40, 1, 0.05, 5000);
   cam.up.set(0, 0, 1);
   _dw3 = {E, d, ov, cv, R, scene, cam, tgt:new T.Vector3(), rad:30, th:-Math.PI * 0.62, ph:0.95, ptr:new Map(), need:false,
-    opt:{dev:true, cov:true, lbl:true, cut:false, cab:true, roof:true}};
+    opt:{dev:true, cov:true, lbl:true, cut:false, cab:true, pipe:true, roof:true}};
   if(bl){ _dw3.bl = bl; _dw3.opt = {dev:true, slab:true, ex:false, fl:null, only:false}; }
   const S = _dw3;
   S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); scene.add(S.hemi);
@@ -90,7 +90,7 @@ function _dw3Bar(){
   const o = S.opt, b = (k, lb) => `<button type="button" class="${o[k] ? "on" : ""}" onclick="dw3dOpt('${k}')">${lb}</button>`;
   const has = (S.d.items || []).length, cams = (S.d.items || []).some(it => dwKind(it.k) && dwKind(it.k).cam);
   document.getElementById("dw3bar").innerHTML = `<button type="button" onclick="dw3dView('iso')">◈ Iso</button><button type="button" onclick="dw3dView('top')">▣ Top</button>
-    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && ((S.d.cables || []).length) ? b("cab", "Cables") : ""}${typeof dwHasRoof === "function" && dwHasRoof(S.d) ? b("roof", "Roof") : (S.d.walls || []).length && typeof dw3RoofHow === "function" ? `<button type="button" onclick="dw3RoofHow()">+ Roof</button>` : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
+    <span class="dw3-sep"></span>${has ? b("dev", "Devices") : ""}${cams ? b("cov", "Coverage") : ""}${(S.d.rooms || []).length ? b("lbl", "Names") : ""}${has && (S.d.cables || []).some(c => !(DW_CABLES[c.t] || {}).pipe) ? b("cab", "Cables") : ""}${(S.d.cables || []).some(c => (DW_CABLES[c.t] || {}).pipe) ? b("pipe", "Gas pipes") : ""}${typeof dwHasRoof === "function" && dwHasRoof(S.d) ? b("roof", "Roof") : (S.d.walls || []).length && typeof dw3RoofHow === "function" ? `<button type="button" onclick="dw3RoofHow()">+ Roof</button>` : ""}${typeof dw3pDoorBarHTML === "function" ? dw3pDoorBarHTML(S) : ""}${b("cut", "Cut " + (Number(o.cutH) > 0 ? Number(o.cutH) : 1.2) + " m")}${o.cut ? `<input type="range" class="dw3-cut" min="0.3" max="4" step="0.1" value="${Number(o.cutH) > 0 ? Number(o.cutH) : 1.2}" aria-label="Cut height" onchange="dw3dCutH(this.value)">` : ""}
     <span class="dw3-sep"></span><button type="button" onclick="dw3dView('front')">Front</button><button type="button" onclick="dw3dView('back')">Back</button><button type="button" onclick="dw3dView('side')">Side</button>`;
 }
 // v317: the height the model is cut at (1.2 m unless set with the slider)
@@ -437,7 +437,7 @@ function _dw3Devices(root, X, Y, mat){
   });
   if(typeof dw3MepTrays === "function") dw3MepTrays(root, X, Y, mat);
   if(typeof dw3RtConduit === "function") dw3RtConduit(root, X, Y, mat, ceilOf);                     // v314: round conduits
-  if(S.opt.cab !== false && typeof dw3RtCables === "function") dw3RtCables(root, X, Y, mat, ceilOf);  // v314: cables and gas pipes
+  if((S.opt.cab !== false || S.opt.pipe !== false) && typeof dw3RtCables === "function") dw3RtCables(root, X, Y, mat, ceilOf);  // v314: cables and gas pipes
 }
 // A camera's view: the coverage bands on the floor, and a light tent from the
 // lens down to the edge of what it sees.

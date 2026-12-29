@@ -416,6 +416,8 @@ function dw3RtItem(root, it, col, X, Y, mat, z, ceilOf){
   } else if(ceil){
     K.cyl(g, 0, 0, -0.05, 0.055, 0.05, "#F4F4F0");
     K.cyl(g, 0, 0, -0.056, 0.022, 0.006, col, "z", {glow:1});
+  } else if(k === "sup_pnl" && typeof dwZx === "function" && dwZx(it)){
+    K.box(g, 0, 0, -ZX_SZ[2] / 2, ZX_SZ[0], ZX_SZ[1], ZX_SZ[2], "#D3D7D9");      // v367: the real size
   } else if(k === "sup_pnl"){
     K.box(g, 0, 0, -0.25, 0.12, 0.4, 0.5, "#C62828");
     K.box(g, 0.062, 0, 0.05, 0.004, 0.22, 0.1, "#1B1F24");
@@ -513,11 +515,12 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
   const trays = {}, items = {}, idx = {};
   (d.trays || []).forEach(t => { trays[t.id] = t; });
   (d.items || []).forEach(it => { items[it.id] = it; });
-  let segs = 0;
+  let segs = 0, way = null; const oC = !S.opt || S.opt.cab !== false, oP = !S.opt || S.opt.pipe !== false;      // v367: cables and pipes are shown apart
+  if(oC && typeof dwCwLay === "function") try{ way = dwCwLay(d); }catch(e){ console.warn("3d cable ways", e); }      // v367: along the walls, not across the room
   (d.cables || []).forEach(c => {
-    const T = DW_CABLES[c.t] || DW_CABLES.cat6, p = c.pts || [];
+    const T = DW_CABLES[c.t] || DW_CABLES.cat6, w = way && way.get(c), p = w ? w.P.flat() : c.pts || []; if(T.pipe ? !oP : !oC) return;
     if(p.length < 4 || segs > 6000) return;
-    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf);
+    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(w) z -= w.n * CW_LANE;
     if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p);      // v347: under the asphalt of a site it was not to be seen
     if(z > cut) return;
     const od = Number(c.od) > 0 ? Number(c.od) : T.od || 6;
@@ -526,7 +529,7 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
       const ax = X(p[i - 2]), ay = Y(p[i - 1]), bx = X(p[i]), by = Y(p[i + 1]), L = Math.hypot(bx - ax, by - ay);
       if(L < 0.005) continue;
       K.rod(root, [ax, ay, z], [(bx - ax) / L, (by - ay) / L, 0], L, r, col);
-      if(T.pipe && i + 2 < p.length) K.sph(root, bx, by, z, r * 1.25, col);      // the elbow
+      if(i + 2 < p.length && (T.pipe || w)) K.sph(root, bx, by, z, T.pipe ? r * 1.25 : r, col);      // the elbow
       segs++;
     }
     const n = p.length;
@@ -534,13 +537,13 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
       const it = items[e[0]]; if(!it) return;
       if(it.k === "sup_noz" && typeof dw3GpFit === "function") return;           // v316: the nozzle draws its own drop
       const ez = _dw3RtEndZ(it, ceilOf); if(ez == null) return;
-      const q = typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null, x0 = X(e[1]), y0 = Y(e[2]), x1 = q ? X(q[0]) : x0, y1 = q ? Y(q[1]) : y0, lq = Math.hypot(x1 - x0, y1 - y0);      // v353: down the wall to the device, not beside it
+      const q = !w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null, x0 = X(e[1]), y0 = Y(e[2]), x1 = q ? X(q[0]) : x0, y1 = q ? Y(q[1]) : y0, lq = Math.hypot(x1 - x0, y1 - y0);      // v353: down the wall to the device, not beside it
       if(lq > 0.03) K.rod(root, [x0, y0, z], [(x1 - x0) / lq, (y1 - y0) / lq, 0], lq, r, col);
-      const dz = Math.min(ez, cut) - z; if(Math.abs(dz) < 0.05) return;
+      const dz = Math.min(ez, cut) - z; if(Math.abs(dz) < 0.05) return; if(w) K.sph(root, x1, y1, z, r, col);
       K.rod(root, [x1, y1, z], [0, 0, dz > 0 ? 1 : -1], Math.abs(dz), r, col);
     });
   });
-  if(typeof dw3GpFit === "function") dw3GpFit(root, X, Y, mat, ceilOf);          // v316: tees, caps, hoses
+  if(oP && typeof dw3GpFit === "function") dw3GpFit(root, X, Y, mat, ceilOf);          // v316: tees, caps, hoses
 }
 // Conduits are round: at their height (buried ones at the ground), with the drop.
 function dw3RtConduit(root, X, Y, mat, ceilOf){

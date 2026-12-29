@@ -314,6 +314,7 @@ function dwGsItemHTML(it){
   if(/^sup_/.test(it.k)){
     if(it.k === "sup_det") g.push(_dwFld("Detection zone", _dwSel("p.zn", p.zn === "B" ? "B" : "A", [["A", "Zone A"], ["B", "Zone B"]], true)));
     if(it.k === "sup_noz") g.push(_dwFld("Pattern", _dwSel("p.deg", String(p.deg || 360), [["360", "360° (room centre)"], ["180", "180° (on a wall)"]], true)));
+    if(it.k === "sup_pnl") g.push(_dwFld("Panel", _dwSel("p.mk", p.mk === "gen" ? "gen" : "", [["", "Zeta Premier EX Pro"], ["gen", "Other: hold button, key switch"]], true)));      // v367
     if(rooms.length > 1 || p.gz) g.push(_dwFld("Room", _dwSel("p.gz", p.gz || "", [["", "The room it is in"]].concat(rooms.map(z => [z.id, z.lb || "Room"])), true)));
     if(!g.length) return "";
     return `<div class="dw-sec"><div class="dw-sh">Gas suppression</div><div class="dw-grid2">${g.join("")}</div></div>`;

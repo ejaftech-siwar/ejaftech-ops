@@ -19,6 +19,33 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v367 — 2026-12-29
+Built on v366. No new rules, no new APK. Two new modules (113, 114), loaded with the drawing editor.
+
+### Why
+Siwar tried the gas system on the phone: detection cables ran slanted across the room, hiding the cables hid the gas pipes as well, and the panels used on site are Zeta Premier.
+
+### 1. Cables along the walls
+- In 3D a cable that was drawn straight from device to device now runs with right corners, parallel to the walls, and cables on the same way lie beside each other. The drawing is not changed by it.
+- A new cable that ends on a device gets its corner while the angle lock is on 90. For cables already drawn, the panel of the cable has "Along the walls", for one or for all, with undo; it tells the new length to order.
+- Pipes, buried cables and conduits keep the way that is drawn.
+
+### 2. Gas pipes have their own switch
+- Show has "Cables" and "Gas pipes" apart. Both are also in View while walking.
+
+### 3. The gas release panel is a Zeta Premier EX Pro
+- After the maker's manual GLT-212-7-1: real size 370 x 311 x 113 mm, its 24 lights, its blue screen of 4 x 20 signs, its buttons and its menu (zones with their voltages, log of 249 events, disablement and test of 12 items, engineer menu, relays, time).
+- Its sequence: pre-activated, activated, countdown, bottle output, gas fired, reset inhibit, extract fan with delay and time. An abort is kept until the panel is reset. The second stage cannot be silenced before the bottle output and the reset inhibit. Manual mode, the switch at the door, the manual release under its flap.
+- Its faults come and go by themselves: mains, battery, earth, each zone open or short, each sounder, bottle output, abort, manual release, low pressure, gas fired.
+- The panel with a hold button and a key switch is still there: choose it at the panel in the drawing.
+
+### Files
+New: 113-dwg-cabway.js, 114-dwg-sim-zeta.js, tests/checks-v367.cjs. Changed: 01, 12, 28, 32, 46, 47, 67, 85, 96, 99, 100, 112, app.css, sw.js, build-min.js, audit-package.js, tests/checks-v363.cjs, tests/checks-v366.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- The manual does not tell the colour of the case, the place of each light on the front, or the words of the screen in an alarm: these are our own. The user code is not asked for, a button stands for it.
+- In the view of a whole building cables are still not shown.
+
 ## v366 — 2026-12-29
 Built on v365. No new rules, no new APK. Four new modules (109 to 112), loaded with the drawing editor.
 

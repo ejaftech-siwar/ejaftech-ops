@@ -3681,6 +3681,10 @@ textarea.phc-ta:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(-
 @keyframes v3fl{0%{opacity:.8}18%{opacity:.25}30%{opacity:.55}100%{opacity:0}}@keyframes v3fi{0%{opacity:.26}18%{opacity:.08}30%{opacity:.18}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.v3-fl,.v3-fl.in{animation:none}}
 .v3-big{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px}.v3-sm{opacity:.82}
+/* v367: the character screen and the lights of a panel */
+.zx-lc{margin:0;padding:9px 6px;border-radius:5px;background:#1546B8;color:#F2F7FF;font:700 15px/1.32 "Courier New",ui-monospace,monospace;text-align:center;white-space:pre;overflow:hidden;box-shadow:inset 0 0 14px rgba(0,0,0,.35)}
+@media (max-width:350px){.zx-lc{font-size:13px}}
+.zx-gl{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px}.zx-gl span{display:flex;align-items:center;gap:7px}.zx-gl i{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(127,140,152,.5)}
 .v3-play .v3-pn{display:none}
 .v3-veil{position:absolute;inset:0;z-index:3;background:#0E1A2E;opacity:0;transition:opacity .24s;pointer-events:none}
 .v3-cap{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:4;max-width:86%;padding:9px 20px;border-radius:999px;background:rgba(27,58,107,.88);color:#fff;font-size:16px;font-weight:700;pointer-events:none;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

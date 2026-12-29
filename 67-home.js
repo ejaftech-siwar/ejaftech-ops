@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:367, L:[
+    {ic:"\u{1F9EF}", t:"The gas panel is now a Zeta Premier EX Pro, and cables run along the walls", d:"Work the panel as on site: its screen and menu, first and second stage, abort, manual release, tests, disablement, faults. Cables in 3D follow the walls, and gas pipes have a switch of their own.", tab:"Drawings", at:"3D view, Walk"}]},
   {v:366, L:[
     {ic:"\u{1F697}", t:"Cars, drive-thru, lightning, manholes, fountains and pools at work in the 3D walk", d:"Let cars drive on the roads, park and pass the gates, serve a drive-thru from the speaker to the window, send a lightning strike down to the earth pits and measure them, open a manhole step by step, run a fountain and a pool.", tab:"Drawings", at:"3D view, Walk, Systems"}]},
   {v:365, L:[

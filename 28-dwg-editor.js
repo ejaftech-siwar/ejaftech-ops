@@ -1375,7 +1375,7 @@ function dwAddTmpPoint(kind, w, raw){
   let p = (!raw && (kind === "cable" || kind === "zone" || kind === "tray")) ? _dwOrtho(E.tmp.pts, w) : w;
   if(kind === "cable"){
     const s = _dwSnapItem(w);
-    if(s){ p = s.pos; if(!E.tmp.pts.length) E.tmp.from = s.id; else E.tmp.to = s.id; }
+    if(s){ p = s.pos; if(!E.tmp.pts.length) E.tmp.from = s.id; else { E.tmp.to = s.id; if(!raw && dwAngStep() === 90 && typeof dwCwNew === "function"){ const k = dwCwNew(E.d, E.tmp.pts, p); if(k) E.tmp.pts.push(dwRound(k[0], 4), dwRound(k[1], 4)); } } }      // v367: to a device off the line: square to it, not slanted
     else if(E.tmp.pts.length) E.tmp.to = "";
     if(!E.tmp.pts.length && typeof dwCbOnStart === "function") dwCbOnStart(s && E.d.items.find(x => x.id === s.id));   // v313: that system's cables
     else if(!E.tmp.pts.length && !E.cableType){
@@ -2088,7 +2088,7 @@ function dwPropsCableHTML(c){
     ${L.ok ? `<div class="dw-kv"><div><span>Route</span><b>${dwFmtLen(L.plan)} m</b></div><div><span>Vertical</span><b>${dwFmtLen(L.vert)} m</b></div><div><span>Slack</span><b>${dwRound(L.slack, 1)}%</b></div><div><span>To order</span><b>${typeof dwCbNq === "function" && dwCbNq(c) > 1 ? dwCbNq(c) + " × " : ""}${dwFmtLen(L.total)} m</b></div></div>`
            : `<div class="dw-note">Lengths need a scale — calibrate the drawing.</div>`}
     <div class="dw-note">Drag a point to move it, the small + to add a bend, tap a point to remove it.</div></div>
-  ${typeof dwBldCableHTML === "function" ? dwBldCableHTML(c) : ""}${typeof dwMepCableHTML === "function" ? dwMepCableHTML(c) : ""}
+  ${typeof dwCwHTML === "function" ? dwCwHTML(c) : ""}${typeof dwBldCableHTML === "function" ? dwBldCableHTML(c) : ""}${typeof dwMepCableHTML === "function" ? dwMepCableHTML(c) : ""}
   ${typeof dwCbCableHTML === "function" ? dwCbCableHTML(c) : ""}
   ${ed ? `<div class="dw-acts">${c.xf ? "" : `<button type="button" class="btn btn-sm btn-secondary" onclick="dwCableReverse()">⇄ Reverse</button>`}<button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button></div>` : ""}</div>`;
 }

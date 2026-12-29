@@ -116,6 +116,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v364.cjs` checks v364 (burglar alarm, public address, cooling, water and gas leaks, monitoring of rooms and racks, BMS: what each panel does and how a room warms up)
   `tests/checks-v365.cjs` checks v365 (power, light, solar, fibre, television and nurse call: what trips, what lights, what feeds what, and what each panel does)
   `tests/checks-v366.cjs` checks v366 (cars, parking, gates, drive-thru, lightning and earthing, manholes, fountains and pools: the last part, all 24 systems work)
+  `tests/checks-v367.cjs` checks v367 (cables along the walls, gas pipes with their own switch, the Zeta Premier EX Pro panel)
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -190,6 +191,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `110-dwg-sim-drive.js` (since v366) — the drive-thru of the 3D walk: loops and detectors, headsets, order screen, kitchen, timer
 - `111-dwg-sim-earth.js` (since v366) — lightning protection and earthing in the 3D walk: strikes, arresters, counters, measuring earth pits
 - `112-dwg-sim-grounds.js` (since v366) — manholes, fountains and pools in the 3D walk; keep it last: it answers when the drawings part has loaded
+- `113-dwg-cabway.js` (since v367) — the way of a cable: in 3D along the walls and square to them, side by side where several share a way; the corner of a new cable; "Along the walls" in the panel of a cable
+- `114-dwg-sim-zeta.js` (since v367) — the gas release panel as the Zeta Premier EX Pro: its lights, its 4 × 20 screen with the menu, timers, stages, abort, and its face in 3D
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
