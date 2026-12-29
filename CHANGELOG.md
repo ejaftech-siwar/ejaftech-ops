@@ -19,6 +19,39 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v363 — 2026-12-29
+Built on v362. No new rules, no new APK. Two new modules (99, 100), loaded with the drawing editor.
+
+### Why
+Part 3 of 6 of the simulation asked by Siwar: FM200 has to react to smoke or heat, and its panel has to be operated and tested like the real one.
+
+### 1. Smoke, heat and gas in the rooms
+- "Smoke or fire" in the walk starts a smouldering cable, a burning bin or an open fire before the walker. Smoke rises, spreads under the ceiling, fills the room and
+  goes through open doors; one sees less in it. The warmth under the ceiling follows Alpert's correlation.
+- Smoke and flames are seen by the cameras of v362 too.
+
+### 2. Fire alarm
+- Smoke and heat detectors (fixed 58 °C and rate of rise), call points, sounders, input modules. Panel after the Advanced MxPro 4 manual: acknowledge, silence and sound again,
+  reset, evacuate, fire drill, key for level 2, investigation time, alert tone for the other zones, disablements, walk test, tests, log.
+- Outputs: magnetic locks let go (new box "Freed by the fire alarm" at a door set, on by default), air conditioning stops, a signal is shown as sent. Nobody is called.
+- Faults: loop open once or twice, short circuit between isolators, detector taken out or dirty, sounder circuit, earth, mains, battery, line to the station.
+- Aspirating detector after the VESDA-E VES guide: alert, action, fire 1, fire 2, airflow faults, smoke test with the time from each hole.
+
+### 3. Gas suppression
+- Panel after the Sigma XT manual: one zone is the first stage (bell), both zones the second (sweep, countdown), hold starts the countdown again from the top, manual release,
+  manual only, pressure switch, no reset while the release output is on, zone tests, disablements, extract fan, faults of every circuit.
+- The gas comes out in 10 s to the concentration of the drawing, fewer cylinders than needed reach less. It puts the fire out, and an open door lets it out.
+- New field at a gas zone: "Countdown before the gas", 0 to 60 s, 30 s when nothing is set.
+- The warning sign, the relief vent, the screens and the small lights of the panels on the walls show the state.
+
+### Files
+New: 99-dwg-sim-air.js, 100-dwg-sim-fire.js, tests/sim-bench.cjs, tests/checks-v363.cjs. Changed: 01, 12, 27, 28, 46, 67, 74, 96, 97, 98, app.css, sw.js, build-min.js,
+audit-package.js (file numbers of three digits, as in checks v342, v344, v346), tests/browser-test.mjs, README.md.
+
+### Known limits
+- The limits of detectors, the growth of a fire and the loss of gas are typical values, not a design. The exact default limits of an aspirating detector are taken from memory and can be set.
+- Not tried on a real phone yet.
+
 ## v362 — 2026-12-29
 Built on v361. No new rules, no new APK. One new module (98), loaded with the drawing editor.
 

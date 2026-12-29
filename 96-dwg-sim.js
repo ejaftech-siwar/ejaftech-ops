@@ -49,6 +49,7 @@ function dsPart(t, q){
   if(k === "rkd"){ const an = -q * 1.9, z = new T.Vector3(0, 0, 1); f = () => { v.y -= t.y0; v.x -= t.xm; v.applyAxisAngle(z, an); v.y += t.y0; v.x += t.xm; w.applyAxisAngle(z, an); }; }
   else if(k === "ptz"){ const z = new T.Vector3(0, 0, 1); f = () => { v.applyAxisAngle(z, q); w.applyAxisAngle(z, q); }; }      // v362: the head of a PTZ camera, turned by q radians
   else if(k === "boom" || k === "rot" || k === "arm"){ const ax = k === "boom" ? new T.Vector3(1, 0, 0) : k === "rot" ? new T.Vector3(0, 0, 1) : new T.Vector3(0, 0.92, -0.39).normalize(), an = q * (k === "boom" ? 1.4 : Math.PI * 2 / 3); if(k === "boom") o.set(0, 0.02, 0.86); if(k === "arm") o.set(0.05, t.y0, 0.86); f = () => { v.sub(o).applyAxisAngle(ax, an).add(o); w.applyAxisAngle(ax, an); }; }
+  else if(/^vent/.test(k)){ const ax = new T.Vector3(0, 1, 0), c = _dsMid(t); o.set(c[0], c[1], c[2]).applyMatrix4(t.I); f = () => { v.sub(o).applyAxisAngle(ax, -q).add(o); w.applyAxisAngle(ax, -q); }; }      // v363: a blade of a vent, turned by q radians
   else { const e = k === "wing-1" ? t.y0 : t.y1; f = () => { v.y = e + (v.y - e) * (1 - 0.9 * q); }; }
   dsPut(t, (p, n) => { v.set(p[0], p[1], p[2]).applyMatrix4(t.I); w.set(n[0], n[1], n[2]).transformDirection(t.I); f(); v.applyMatrix4(t.M); w.transformDirection(t.M); p[0] = v.x; p[1] = v.y; p[2] = v.z; n[0] = w.x; n[1] = w.y; n[2] = w.z; });
 }
@@ -164,12 +165,13 @@ async function dsTrap(S, it, two){
 }
 
 // ── The small lights ────────────────────────────────────────────────────────
+let _dsLed = () => {};      // v363: the light of a device that is not in a rack (99)
 function dsLeds(S, F){
   const M = S.sm, T = THREE, L = F.led = [], W = F.W, o = F.off, rot = it => (Number((F.d.items.find(x => x.id === it) || {}).a) || 0) * Math.PI / 180, idx = new Map((F.d.items || []).map(it => [it.id, it])), use = new Map(), put = (x, y, z, a, s, r) => L.push(Object.assign({x, y, z, a, s}, r));
   if(M.I){ S.scene.remove(M.I); M.I.geometry.dispose(); M.I.material.dispose(); M.I.dispose(); M.I = null; }
   const RM = W && W.M; if(RM) RM.items.forEach(it => { let q = null; try{ q = dwRkDevSw(RM, it); }catch(e){} if(q && q.sw && q.port !== "") use.set(q.sw.key + "|" + q.port, "I:" + it.id); });
   const eq = new Map(); F.T.forEach(t => {
-    if(t.t !== "led") return; const it = idx.get(t.it), q = it && ((it.p || {}).eq || [])[t.ds[0]], c = _dsMid(t); if(!q || !c) return; const E = RM && RM.eqs[it.id + ":" + (q.id || "#" + t.ds[0])], n = E ? "Q:" + E.key : "", a = rot(t.it), x = c[0] + o[0], y = c[1] + o[1], z = c[2] + o[2]; if(t.ds[1] < 0){ t.hid = false; dsHide(t, true); return put(x, y, z, a, [0.007, 0.012, 0.012], {r:"eq", n}); }
+    if(t.t !== "led") return; const it = idx.get(t.it); if(typeof t.ds[0] === "string"){ const c = it && _dsMid(t); if(c){ t.hid = false; dsHide(t, true); _dsLed(S, it, t.ds, [c[0] + o[0], c[1] + o[1], c[2] + o[2]], rot(t.it), put); } return; } const q = it && ((it.p || {}).eq || [])[t.ds[0]], c = _dsMid(t); if(!q || !c) return; const E = RM && RM.eqs[it.id + ":" + (q.id || "#" + t.ds[0])], n = E ? "Q:" + E.key : "", a = rot(t.it), x = c[0] + o[0], y = c[1] + o[1], z = c[2] + o[2]; if(t.ds[1] < 0){ t.hid = false; dsHide(t, true); return put(x, y, z, a, [0.007, 0.012, 0.012], {r:"eq", n}); }
     let U = eq.get(n); if(!U){ const ids = E ? dwRkPortIds(E.q) : [], used = E ? dwRkUsedPorts(RM, E) : new Set(); eq.set(n, U = {ids, used}); } const np = t.ds[2]; (t.ds[1] === -2 ? Array.from({length:np}, (_, i) => i) : [t.ds[1]]).forEach(i => { const w = t.ds[1] === -2 ? ((i + 0.5) / np - 0.5) * t.ds[4] : 0, b = U.ids.slice(Math.floor(i * U.ids.length / np), Math.max(Math.floor(i * U.ids.length / np) + 1, Math.floor((i + 1) * U.ids.length / np))).filter(p => U.used.has(p) || use.has(n + "|" + p)); if(b.length) put(x - Math.sin(a) * w, y + Math.cos(a) * w, z + 0.009, a, [0.007, 0.01, 0.005], {r:"pt", n, pt:b[0], to:use.get(n + "|" + b[0]) || "", sd:L.length * 7.31}); });
   });
   F.parts.forEach(p => { const f = (d, dy, dz, s, r) => put(p.x + Math.cos(p.a) * d - Math.sin(p.a) * dy, p.y + Math.sin(p.a) * d + Math.cos(p.a) * dy, p.z + dz + o[2], p.a, s, Object.assign({D:p.D, it:p.it}, r)); if(p.k === "acs_reader") f(0.011, 0, 0.043, [0.004, 0.054, 0.008], {r:"rd"}); else if(p.k === "acs_bio") f(0.02, 0, 0.079, [0.004, 0.05, 0.006], {r:"rd"}); else if(p.k === "acs_lock") f(0.045, -0.09, 0.004, [0.006, 0.014, 0.014], {r:"lk"}); });

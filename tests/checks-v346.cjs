@@ -10,7 +10,7 @@ const T = async (title, code) => { let r; try{ r = await vm.runInContext(`(funct
 const W = (title, ok, why) => check(!!ok, title + " (v346)", title + " — not so", ok ? "" : String(why || "").slice(0, 400));
 const src = f => exists(f) ? read(f).replace(/\r\n/g, "\n") : "";
 const fs = require("fs"), path = require("path");
-const MOD = fs.readdirSync(".").filter(f => /^\d\d-.*\.js$/.test(f)).sort(), CSS = ["app.css", "theme.css"], ALL = MOD.concat(CSS, "index.html");
+const MOD = fs.readdirSync(".").filter(f => /^\d{2,3}-.*\.js$/.test(f)).sort(), CSS = ["app.css", "theme.css"], ALL = MOD.concat(CSS, "index.html");
 const css = src("app.css"), theme = src("theme.css"), html = src("index.html"), core = src("01-core.js"), ins = src("07-instructions.js"), ed = src("28-dwg-editor.js"), dg = src("58-dwg-design.js");
 
 head("v346 · THE MAIN COLOUR AND THE COLOUR SETS");

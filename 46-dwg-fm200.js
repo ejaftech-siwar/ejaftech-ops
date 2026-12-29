@@ -143,6 +143,8 @@ function dwGsCalc(z, d){
   if(!has("sup_prv")) warn.push("No pressure relief vent (sized by the maker for the room's leakage).");
   return {z, ag, A, area, rh, rf, cv, vR, vF, vC, V, C, tmin, tmax, alt, S, af, W, fd, nca, litres, cyl, ncyl, cmax, nR, nF, nC, items, dA, dB, cylDrawn, nozDrawn, warn};
 }
+// v363: seconds between the second alarm and the gas, 0 to 60 in steps of 5
+function dwGsCdn(z){ const n = Number(z.cdn); return z.cdn != null && z.cdn !== "" && n >= 0 && n <= 60 ? Math.round(n / 5) * 5 : 30; }
 function dwGsRooms(d){ return (d.zones || []).filter(z => z.t === "gas"); }
 
 // ── Hangers and elbows for agent pipe ───────────────────────────────────────
@@ -299,7 +301,7 @@ function dwGsZoneHTML(z){
     ${_dwFld("Ceiling void (m)", num("cv", z.cv, "0 = none"))}${dwUpm(d) ? "" : _dwFld("Floor area (m²)", num("ar", z.ar, ""))}
     ${_dwFld("Lowest room temperature (°C)", num("tmin", z.tmin, 20))}${_dwFld("Highest room temperature (°C)", num("tmax", z.tmax, 30))}
     ${_dwFld("Height above sea level (m)", num("alt", z.alt, "Erbil about 420"))}${_dwFld("Cylinder size (L)", _dwSel("cyl", z.cyl || "", [["", "Pick for me"]].concat(DW_GS_CYL.map(s => [s, s + " L"])), true))}
-    ${_dwFld("Fill density (kg/L)", num("fd", z.fd, A.fd))}${_dwFld("Area per nozzle (m²)", num("nca", z.nca, 95))}</div>
+    ${_dwFld("Countdown before the gas", _dwSel("cdn", String(dwGsCdn(z)), Array.from({length:13}, (_, i) => [String(i * 5), i ? i * 5 + " s" : "None"]), true))}${_dwFld("Fill density (kg/L)", num("fd", z.fd, A.fd))}${_dwFld("Area per nozzle (m²)", num("nca", z.nca, 95))}</div>
     <div class="dw-tgs">${_dwChkF("occ", z.occ !== false, "People use this room (check NOAEL)")}</div>
     <div class="dw-kv"><div><span>Volume</span><b>${dwRound(G.V, 1)} m³</b></div><div><span>Agent</span><b>${dwRound(G.W, 1)} kg</b></div><div><span>Cylinders</span><b>${G.ncyl} × ${G.cyl} L</b></div><div><span>Nozzles</span><b>${G.nR + G.nF + G.nC}</b></div></div>
     ${G.warn.length ? `<div class="dw-warn">${G.warn.map(w => "⚠ " + _dwEsc(w)).join("<br>")}</div>` : `<div class="dw-note">Everything a gas room needs is drawn.</div>`}
@@ -337,7 +339,7 @@ function dwGsOnSet(f, obj, val){
   if(obj && obj.pts && obj.t === "gas" && (f === "fd" || f === "nca" || f === "dc") && obj[f] != null && _dwGsPos(obj[f], null, f === "dc" ? 100 : null) == null){
     delete obj[f]; toast(f === "dc" ? "Enter a concentration between 0 and 100%" : "Enter a value above 0");
   }
-  if(obj && obj.pts && f === "t" && obj.t !== "gas") ["ag", "dc", "rh", "rf", "cv", "ar", "tmin", "tmax", "alt", "cyl", "fd", "nca", "occ"].forEach(k => delete obj[k]);
+  if(obj && obj.pts && f === "t" && obj.t !== "gas") ["ag", "dc", "rh", "rf", "cv", "ar", "tmin", "tmax", "alt", "cyl", "fd", "nca", "occ", "cdn"].forEach(k => delete obj[k]);
 }
 function dwGsOnItemDelete(d, id){
   (d.items || []).forEach(x => { if(x.k === "acs_mantrap" && x.p){ if(x.p.da === id) delete x.p.da; if(x.p.db === id) delete x.p.db; } });

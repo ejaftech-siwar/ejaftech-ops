@@ -510,6 +510,25 @@ ok(true, "light and dark with every accent colour painted");
   const cv1 = !cv.err && cv.pic && cv.mon && cv.fit && cv.pan && cv.back, cv2 = !cv.err && cv.ptz && cv.open && cv.read && cv.thru && cv.gone && cv.same;
   ok(cv1, `v362: a screen in the room and the recorder's panel show what the cameras see, now and before${cv1 ? "" : " \u2014 " + JSON.stringify(cv)}`);
   ok(cv2, `v362: a PTZ turns, a car's plate opens the barrier and it closes behind it, and the drawing is not changed${cv2 ? "" : " \u2014 " + JSON.stringify(cv)}`);
+  // v363: a fire in a room with gas: detectors, countdown, gas, and the fire is out. Waited for by their progress
+  const fg = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t363", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [7, 0]), w("w2", [7, 0], [7, 5]), w("w3", [7, 5], [0, 5]), w("w4", [0, 5], [0, 0])], opens:[], rooms:[{id:"r1", x:3, y:3, nm:"Data hall"}], zones:[{id:"z1", t:"gas", lb:"Data hall", pts:[0.1, 0.1, 6.9, 0.1, 6.9, 4.9, 0.1, 4.9], cdn:5}],
+        cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("fp", "fa_panel", 1.2, 0.12, 90), it("sb", "fa_snd", 0.12, 1.4, 0), it("ga", "sup_det", 3, 2.6, 0, {zn:"A"}), it("gb", "sup_det", 5, 2.6, 0, {zn:"B"}), it("gp", "sup_pnl", 0.12, 2.6, 0), it("sg", "sup_sgn", 0.12, 3.8, 0), it("nz", "sup_noz", 4, 2.4, 0), it("cy", "sup_cyl", 6.6, 4.6, 180), it("pv", "sup_prv", 6.9, 1, 180)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t363"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f, G = F && F.gs && F.gs[0]; if(!G) return {err:"the gas panel did not start"};
+      W.go = null; W.x = 2.2 - S.cx; W.y = 3 - S.cy; W.a = Math.PI; W.p = 0; _dw3Apply(); o.lcd = await wait(() => M.lcd && [...M.lcd.values()].filter(v => v.s && v.tx).length >= 2, 60000); W.a = 0; _dw3Apply(); dsDo("sy:air:open", ""); dsPn("add", "bin"); dsPnShut(); const q = M.air.src[0]; o.src = !!q; if(q) q.lv = 0.5;
+      o.see = await wait(() => M.fx && M.fx.m.visible && M.fx.g.instanceCount > 10, 60000); o.fire = await wait(() => F.fa.p[0].s.st === 2, 90000); o.two = await wait(() => G.s.st >= 2, 90000); o.gas = await wait(() => G.r.g > 6, 90000); o.vent = !G.prv.length || !!G.vo || G.s.q <= 0; o.out = await wait(() => !M.air.src.length, 90000);
+      dsPnOpen(G.id); const r = document.getElementById("dsPnl").getBoundingClientRect(); o.fit = r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && document.getElementById("dsPnl").scrollWidth <= document.getElementById("dsPnl").clientWidth + 1; o.txt = /GAS RELEASED/.test(document.getElementById("dsPs").innerText); dsPnShut();
+      dwWalkOff(); o.gone = !S.sm && !S.scene.children.some(c => c.userData && c.userData.smk) && !document.querySelector(".v3-hz"); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const fg1 = !fg.err && fg.src && fg.see && fg.fire && fg.lcd, fg2 = !fg.err && fg.two && fg.gas && fg.vent && fg.out && fg.fit && fg.txt && fg.gone && fg.same;
+  ok(fg1, `v363: a fire is seen in the room, its smoke reaches the detectors and the fire panel gives the alarm${fg1 ? "" : " \u2014 " + JSON.stringify(fg)}`);
+  ok(fg2, `v363: both zones release the gas after the countdown, it puts the fire out, and nothing is left or changed after leaving${fg2 ? "" : " \u2014 " + JSON.stringify(fg)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

@@ -3654,6 +3654,12 @@ textarea.phc-ta:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(-
 .v3-pl{display:flex;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line);font-size:13px}
 .v3-pl span{font-weight:700;font-variant-numeric:tabular-nums;unicode-bidi:plaintext}.v3-pl small{flex:1;color:var(--muted);unicode-bidi:plaintext}
 .v3-pl button{width:38px;height:38px;border:0;background:none;color:var(--muted);font-size:15px;cursor:pointer}
+/* v363: what one sees in smoke or in the fog of the gas, the lights of an air sampling detector, a countdown */
+.v3-hz{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .5s linear,background-color .5s linear}
+.v3-br{display:flex;gap:4px;margin:6px 0}.v3-br i{flex:1;height:10px;border-radius:2px}
+
+.v3-pb .dwx-btns+.dwx-btns{margin-top:8px}.v3-pb .dwx-btns:has(+.v3-kv){margin-bottom:8px}
+.v3-cd{font-variant-numeric:tabular-nums}
 .v3-eb{display:flex;justify-content:center;padding:8px;margin-bottom:8px}
 .v3-eb button{width:124px;height:124px;border-radius:50%;border:7px solid #F2B70A;background:#C81E1E;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .v3-play .v3-pn{display:none}

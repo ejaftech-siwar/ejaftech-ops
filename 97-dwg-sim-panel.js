@@ -47,7 +47,7 @@ function dsRun(S, still){
     W.list.forEach(n => {
       n._f = n._s.filter(x => !M.brk.has(x + ">" + n.id)); let s = n._f.length || !n._s.length ? n._f : ["-"]; n.batt = n._b; if(M.cut.has(n.id)) s = ["-"];
       if(n.role === "ups"){ const o = dsU(S, n).out, u = dsU(S, n); if(!o || o === "batt") s = ["-"]; n.batt = o === "batt" || (o === "norm" && u.bb && !u.f.batt && u.chg > 0); }
-      else if(n.it && !n.E && n.it.k === "dc_sts" && n._s.length > 1){ const x = dsX(S, n), q = n._s[x.mb >= 0 ? x.mb : x.cur]; s = [n._f.includes(q) && !M.cut.has(n.id) ? q : "-"]; } else if(n.it && n.it.k === "acs_ctrl"){ const c = dsAc(S, n.it.id); n.batt = !c.f.bat && c.chg > 0; } else if(n.via === "poe" && _dsPortOff(S, n)) s = ["-"];
+      else if(n.it && !n.E && n.it.k === "dc_sts" && n._s.length > 1){ const x = dsX(S, n), q = n._s[x.mb >= 0 ? x.mb : x.cur]; s = [n._f.includes(q) && !M.cut.has(n.id) ? q : "-"]; } else if(n.it && n.it.k === "acs_ctrl"){ const c = dsAc(S, n.it.id); n.batt = !c.f.bat && c.chg > 0; } else if(n.bt) n.batt = !!n.bt(); else if(n.via === "poe" && _dsPortOff(S, n)) s = ["-"];
       n.src = s;
     });
     R = dwWfRun(W, {fail:[...M.fail, ...M.boot.keys()], city:M.city, dead:M.dead}); let ch = false;

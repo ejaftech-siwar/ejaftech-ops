@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:363, L:[
+    {ic:"\u{1F525}", t:"Fire alarm and gas suppression at work in the 3D walk", d:"Start smoke or a fire anywhere: the detectors answer, the panel sounds, doors go free, both zones start the countdown and the gas puts the fire out. Each panel can be operated and tested.", tab:"Drawings", at:"3D view, Walk, Smoke or fire"}]},
   {v:362, L:[
     {ic:"\u{1F4F9}", t:"3D walk: the cameras show what they see", d:"Screens in the rooms, the recorder and every camera show live pictures from the drawing. The recorder has its layouts, playback, motion recording and disks, and warns when a lens is covered or a cable is out.", tab:"Drawings", at:"Open a drawing, 3D, Walk, Systems, Recorder"},
     {ic:"\u{1F697}", t:"3D walk: turn a PTZ, let a car in by its plate", d:"Hold the arrows of a PTZ, save its views and let it follow you. Send a car to the barrier: a plate on the allow list opens it, and the arm never closes on a car.", tab:"Drawings", at:"3D, Walk, touch the camera, Open its panel"}]},
