@@ -117,6 +117,5 @@ function mwShow(S){
   finally { S.scene.add(g); g.position.copy(at[0]); g.rotation.z = at[1]; Object.values(me.M).forEach((m, i) => { m.envMapIntensity = ev[i]; }); u.dvLk.value = lk; R.shadowMap.needsUpdate = sh; R.setViewport(0, 0, S.cv.clientWidth, S.cv.clientHeight); _dwWkCam(S); R.render(S.scene, S.cam); }
 }
 Object.assign(window, {mwLoad, mwOut, mwMake, mwCam, mwMove, mwPress, mwShow, meCfg, meBuild, mePose});
-window._dwNetReady = _dwNetReady;
-// Answers when this whole part has loaded.
-function _dwNetReady(){ return true; }
+// Answers when this file has loaded.
+function _dwMeReady(){ return true; }

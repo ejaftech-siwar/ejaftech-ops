@@ -93,7 +93,7 @@ const SHELL = [
   './min/68-dwg-templates.js','./min/69-dwg-building.js','./min/70-dwg-stack.js','./min/71-dwg-stack-out.js',
   './min/84-dwg-outlets.js','./min/85-dwg-traysteel.js','./min/86-dwg-cords.js','./min/87-dwg-sizes.js','./min/88-dwg-onwall.js',
   './min/89-dwg-live.js','./min/90-dwg-field.js','./min/91-dwg-revs.js','./min/92-dwg-walk.js','./min/93-dwg-view3.js','./min/94-dwg-show3.js',
-  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js',
+  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-drive.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
@@ -155,7 +155,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["d964d3075f006f4e865b364abb2f449d",353764],
+  "min/01-core.js":["087f7b0e6fd7b545664aebeb03edc4cc",353801],
   "min/02-report-engine.js":["915e31a93c4262eb98481208b77a9fb2",138505],
   "min/03-dashboard-logs.js":["9cff58f556a4b64ad561e0420a2bb4b7",226867],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
@@ -267,7 +267,9 @@ const FILES = /*files*/{
   "min/113-dwg-cabway.js":["59977ed977e11895989cd7a1b4ee0d65",7540],
   "min/114-dwg-sim-zeta.js":["376eee96262ec9cd10b248eb333effaf",26298],
   "min/115-dwg-me.js":["baf91d918c090da3bda3f1932d932d79",36191],
-  "min/116-dwg-me-walk.js":["047bb5a1a68e395afd88b2e51a016777",15670],
+  "min/116-dwg-me-walk.js":["3c3bcf2b87935f6da3d0739c50c791a3",15638],
+  "min/117-dwg-cars.js":["65ff093f4c44974341af00a56745dd31",52066],
+  "min/118-dwg-drive.js":["5de6d7c673f5be962f872e40defdb700",217],
   "min/48-qhse.js":["ccdf1644f37e9a5ab4626bad4e48fc10",75026],
   "min/49-qhse-pack.js":["257d21a64c6387ea42e1de81452794b6",34483],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
