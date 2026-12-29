@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:362, L:[
+    {ic:"\u{1F4F9}", t:"3D walk: the cameras show what they see", d:"Screens in the rooms, the recorder and every camera show live pictures from the drawing. The recorder has its layouts, playback, motion recording and disks, and warns when a lens is covered or a cable is out.", tab:"Drawings", at:"Open a drawing, 3D, Walk, Systems, Recorder"},
+    {ic:"\u{1F697}", t:"3D walk: turn a PTZ, let a car in by its plate", d:"Hold the arrows of a PTZ, save its views and let it follow you. Send a car to the barrier: a plate on the allow list opens it, and the arm never closes on a car.", tab:"Drawings", at:"3D, Walk, touch the camera, Open its panel"}]},
   {v:361, L:[
     {ic:"\u{1F9ED}", t:"3D walk: steady, and it goes where your thumb goes", d:"No more shaking at walls and corners, and the colours stay the same while you walk and when you stop. Dragging the picture to the right now looks to the right, like the round stick.", tab:"Drawings", at:"Open a drawing, 3D, Walk"},
     {ic:"\u{1F6AA}", t:"3D walk: every device of a door is in sight", d:"The inside reader, exit button and break glass go to a free place beside the door, also where a column stands. The card of the door says why it is locked or not, and what ends that.", tab:"Drawings", at:"3D, Walk, touch a reader"}]},

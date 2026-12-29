@@ -489,6 +489,27 @@ ok(true, "light and dark with every accent colour painted");
   const sd1 = !sd.err && sd.same && sd.lamps && sd.drag && sd.stick, sd2 = !sd.err && sd.dev && sd.ring && sd.why && sd.gone;
   ok(sd1, `v361: the same place looks the same wherever one has walked, and the view turns with the thumb${sd1 ? "" : " \u2014 " + JSON.stringify(sd)}`);
   ok(sd2, `v361: the devices inside a door between columns are in sight, and its frame goes by itself${sd2 ? "" : " \u2014 " + JSON.stringify(sd)}`);
+  // v362: cameras, recorder, a screen, and a car at the barrier. Waited for by their progress
+  const cv = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t362", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [9, 0]), w("w2", [9, 0], [9, 7]), w("w3", [9, 7], [0, 7]), w("w4", [0, 7], [0, 0])], opens:[], rooms:[{id:"r1", x:4, y:3, nm:"Lobby"}],
+        cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], zones:[], items:[it("c1", "cam_dome", 0.4, 0.4, 40, {fov:90, hpx:2560, h:2.8}), it("pt", "cam_ptz", 8.5, 6.5, 215, {h:2.8}), it("nv", "nvr", 5, 0.5, 90, {chn:8}), it("mo", "mon", 0.12, 4, 0, {}), it("lp", "cam_anpr", -4, -6.2, 180, {h:1.4}), it("ba", "acs_barrier", -8, -8.4, 0)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t362"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, G = M && M.f && M.f.cc; if(!G) return {err:"the cameras did not start"};
+      const C = id => G.cams.find(c => c.id === id), at = (x, y, a) => { W.go = null; W.x = x - S.cx; W.y = y - S.cy; W.a = a; W.p = 0; _dw3Apply(); }, kinds = c => { const D = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, q = new Set(); for(let i = 0; i < D.length; i += 388) q.add((D[i] >> 3) + "," + (D[i + 1] >> 3) + "," + (D[i + 2] >> 3)); return q.size; };
+      at(3.2, 4, Math.PI); o.pic = await wait(() => ["c1", "pt"].every(i => C(i).cv && kinds(C(i).cv) > 12), 90000); const V = G.mon[0]; o.mon = await wait(() => V.tx && V.ob.length && V.ob[0].material === V.mt && kinds(V.cv) > 12, 60000);
+      dsPnOpen(G.nvr[0].id); const P = document.getElementById("dsPnl"), r = P.getBoundingClientRect(); o.fit = r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; o.pan = await wait(() => { const c = document.getElementById("dcCv"); return c && kinds(c) > 12; }, 60000); dsPn("tab", "Playback"); dsPn("pb", "-10"); o.back = !!G.nvr[0].pb && await wait(() => G.nvr[0].L.some(c => c.pv), 60000); dsPn("pb", "live");
+      dsPnOpen("I:pt"); const p0 = C("pt").pan; dsPn("tab", "PTZ"); dcHold("l"); o.ptz = await wait(() => C("pt").pan > p0 + 5, 60000); dcHold("");
+      dsPnOpen("I:lp"); dsPn("car", "21 A 48213"); const B = dcBar(S, M.f.d.items.find(q => q.id === "ba")); o.open = await wait(() => B.q === 1, 120000); o.read = (C("lp").reads[0] || {}).p === "21 A 48213"; o.thru = await wait(() => !S.sm.cc.car && B.q === 0, 180000); dsPnShut();
+      dwWalkOff(); o.gone = !S.sm && !(V.ob || []).some(q => q.material === V.mt); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const cv1 = !cv.err && cv.pic && cv.mon && cv.fit && cv.pan && cv.back, cv2 = !cv.err && cv.ptz && cv.open && cv.read && cv.thru && cv.gone && cv.same;
+  ok(cv1, `v362: a screen in the room and the recorder's panel show what the cameras see, now and before${cv1 ? "" : " \u2014 " + JSON.stringify(cv)}`);
+  ok(cv2, `v362: a PTZ turns, a car's plate opens the barrier and it closes behind it, and the drawing is not changed${cv2 ? "" : " \u2014 " + JSON.stringify(cv)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

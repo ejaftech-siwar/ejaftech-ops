@@ -3643,6 +3643,17 @@ textarea.phc-ta:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(-
 .v3-lg{font-size:12px}.v3-lg div{display:flex;gap:9px;padding:4px 0;border-bottom:1px solid var(--line)}
 .v3-lg time{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}.v3-lg span{unicode-bidi:plaintext}
 .v3-lg .bad span{color:var(--red,#B00000);font-weight:700}
+/* v362: pictures of the cameras in the panels, the recorded time, the pad of a PTZ, a list of plates */
+.v3-cv{display:block;width:100%;aspect-ratio:16/9;height:auto;border-radius:6px;background:#05070A;cursor:pointer}
+.v3-tl{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:10px;cursor:pointer;touch-action:none}
+.v3-dp{display:grid;grid-template-columns:repeat(3,58px) 20px 58px;grid-template-areas:". u . . i" "l m r . ." ". d . . o";gap:6px;justify-content:center;align-items:center;margin:4px 0 12px}
+.v3-dp button{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--navy);color:#fff;font:inherit;font-size:18px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.v3-dp button:active{background:var(--navy-2)}
+.v3-dp button:nth-of-type(1){grid-area:u}.v3-dp button:nth-of-type(2){grid-area:l}.v3-dp span{grid-area:m;text-align:center;font-size:11px;color:var(--muted)}
+.v3-dp button:nth-of-type(3){grid-area:r}.v3-dp button:nth-of-type(4){grid-area:d}.v3-dp button:nth-of-type(5){grid-area:o}.v3-dp button:nth-of-type(6){grid-area:i}
+.v3-pl{display:flex;align-items:center;gap:10px;min-height:40px;border-bottom:1px solid var(--line);font-size:13px}
+.v3-pl span{font-weight:700;font-variant-numeric:tabular-nums;unicode-bidi:plaintext}.v3-pl small{flex:1;color:var(--muted);unicode-bidi:plaintext}
+.v3-pl button{width:38px;height:38px;border:0;background:none;color:var(--muted);font-size:15px;cursor:pointer}
 .v3-eb{display:flex;justify-content:center;padding:8px;margin-bottom:8px}
 .v3-eb button{width:124px;height:124px;border-radius:50%;border:7px solid #F2B70A;background:#C81E1E;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .v3-play .v3-pn{display:none}

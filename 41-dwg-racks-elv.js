@@ -1351,6 +1351,10 @@ function dwRkItemHTML(it){
     const R = dwRkNvrOf(M, it);
     f.push(_dwFld("Recorder (NVR)", _dwSel("p.nvr", p.nvr || "", [["", R.src === "only" ? `Automatic (${M.nvrs[0].name})` : "Not set"]].concat(M.nvrs.map(N => [N.key, N.name])), true)));
   }
+  if(it.k === "mon"){      // v362: what a screen shows, seen at work in the 3D walk
+    if(M.nvrs.length) f.push(_dwFld("Recorder it shows", _dwSel("p.nvr", p.nvr || "", [["", M.nvrs.length === 1 ? `Automatic (${M.nvrs[0].name})` : `The first (${M.nvrs[0].name})`]].concat(M.nvrs.map(N => [N.key, N.name])), true)));
+    f.push(_dwFld("Cameras it shows", _dwInp("p.mch", p.mch, "text", `placeholder="All. Or channels: 1-4, 9"`)));
+  }
   if(K.cam) f.push(_dwFld("NVR channel", _dwInp("p.ch", p.ch, "number")));
   if(K.sys === "acs" && it.k !== "acs_ctrl"){ const h = heads(["acs_ctrl"], "ctrl", "Not set"); if(h) f.push(_dwFld("Controller", h)); }
   if(K.sys === "fa" && it.k !== "fa_panel"){ const h = heads(["fa_panel"], "pnl", "Not set"); if(h) f.push(_dwFld("Fire alarm panel", h)); }

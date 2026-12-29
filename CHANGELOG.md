@@ -19,6 +19,35 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v362 — 2026-12-29
+Built on v361. No new rules, no new APK. One new module (98), loaded with the drawing editor.
+
+### Why
+Part 2 of 6 of the simulation asked by Siwar: every system of the app works in the 3D walk as the real one does.
+
+### 1. Cameras, recorder and screens
+- A camera's picture is drawn from its own place, height, direction and lens, with the walker, doors and cars in it; at night in infrared, in shades of grey.
+- Monitors in the rooms show the cameras of their recorder, or the ones given on the drawing (new fields "Recorder it shows" and "Cameras it shows", e.g. 1-4, 9).
+- Recorder panel: 1, 4, 9 or 16 pictures, sequence, continuous or motion recording with 5 s before and after, playback on a time line up to 8 times faster, last and
+  next motion, disks with their check, overwrite and erase, faults (disk, full, network, power) and a log.
+- Camera panel: day and night, motion detection, privacy mask, faults (covered, knocked, out of focus, infrared, cable, power). Tamper alarm after 3 s; an alarm
+  brings its camera to the whole of the screens.
+
+### 2. PTZ, number plates, barrier
+- PTZ: held arrows, zoom, presets, patrol, following a person, back to its first view after a rest; the head turns in the model too.
+- Number plates: allow and block lists, one wrong character forgiven (or not), and a reason when a plate is not read: too small, too far off, dirty, dark.
+- Barrier: a test car drives up, its plate opens the arm, the arm closes behind it and never on it. Hold open, crank without power, loop and drive faults.
+
+### Files
+New: 98-dwg-sim-cctv.js, tests/checks-v362.cjs. Changed: 01, 12, 41, 67, 74, 96, 97, app.css, sw.js, build-min.js, audit-package.js, tests/checks-v360.cjs,
+tests/browser-test.mjs, README, min/.
+
+### Known limits
+- Tried in a browser at phone size, not on a real phone yet.
+- Playback draws what happened again from the noted positions; it is not a stored film. Recording begins when the walk begins.
+- Number and size of the disks are assumed (8 TB each, by the recorder's channels): the drawing does not say.
+- One test car at a time. In a building the cameras of the floor one stands on are shown.
+
 ## v361 — 2026-12-29
 Built on v360. No new rules, no new APK, no new module.
 

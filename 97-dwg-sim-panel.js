@@ -12,8 +12,8 @@
 //    switch            ports, PoE, starting time after a power cut
 //    PDU, emergency power off
 //  What feeds what comes from the drawing (64). State is kept in S.sm only.
-//  Minutes of batteries pass DS_FAST times faster. This is the last drawing
-//  file: the part is loaded when _dwNetReady exists (01-core.js).
+//  Minutes of batteries pass DS_FAST times faster. Cameras, recorders
+//  and screens add theirs in 98.
 // ════════════════════════════════════════════════════════════════════════════
 const _DS_EPO = /^dc_(rack|ups|pdu|sts|crac)$/, DS_FAST = 20, DS_BOOT = 8000, DS_RETX = 10;      // DS_BOOT: a switch starts in ms; DS_RETX: seconds before an STS goes back
 const _dsClock = t => new Date(t).toLocaleTimeString("en-GB");
@@ -242,5 +242,3 @@ window.dsPn = function(act, x){
 function dsFree(S, L, on){ L.forEach(q => { if(!q.acs || !q.lock || q.rel === "power" || q.rel === "glass" || q.rel === "fire") return; q.rel = on ? "ctrl" : ""; if(!on){ q.hold = false; dsMove(S, q, 0); } }); _dsBeep(S, on ? "yes" : "clack"); }
 function dsHold(S, D){ if(!D.hold && !D.to){ if(dsLocked(S, D)) return dsNote(S, D, "locked, open it first", "warn"); dsMove(S, D, 1); } D.hold = !D.hold; D.t1 = Date.now(); dsNote(S, D, D.hold ? `held open. After ${dsCtl(S, D).held} seconds it raises an alarm` : "let go, it closes by itself", D.hold ? "warn" : ""); }
 Object.assign(window, {dsRun, dsCount, dsEpo, dsPnOf, dsPnUp, dsU, dsX, dsAc, dsUAl, dsXAl, dsAcAl, dsState});
-// The last function of the last drawing file: the Drawings part is loaded when it exists (01).
-function _dwNetReady(){ return true; }
