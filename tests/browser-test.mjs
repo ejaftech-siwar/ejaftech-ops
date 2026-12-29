@@ -468,6 +468,27 @@ ok(true, "light and dark with every accent colour painted");
   const sm1 = !sm.err && sm.stop && sm.btn && sm.thru && sm.shut, sm2 = !sm.err && sm.leds && sm.fit && sm.batt && sm.reset && sm.gone && sm.same;
   ok(sm1, `v360: a locked door stops one, a good card lets one through and it locks again${sm1 ? "" : " \u2014 " + JSON.stringify(sm)}`);
   ok(sm2, `v360: the panel of a UPS fits a phone and puts the rack on battery, and the drawing is not changed${sm2 ? "" : " \u2014 " + JSON.stringify(sm)}`);
+  // v361: what does not change while one walks, the thumb, and a door between columns
+  const sd = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), c = (id, x, y) => ({id, x, y, w:0.3, dp:0.3});
+      state.drawings = [__mk({id:"t361", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [20, 0]), w("w2", [20, 0], [20, 1.8]), w("w3", [20, 1.8], [0, 1.8]), w("w4", [0, 1.8], [0, 0])], opens:[{id:"o1", w:"w4", at:0.9, k:"door", st:"double", wd:1.1, ht:2.1, hg:"a", sw:1}], rooms:[{id:"r1", x:10, y:0.9, nm:"Corridor"}],
+        cables:[], notes:[], cols:[c("c1", 0.2, 0.2), c("c2", 0.2, 1.6)], fx:[], dims:[], grids:[], trays:[], zones:[], items:[{id:"ds", k:"acs_door", x:0, y:0.9, a:0, tag:"DR-1", p:{host:"o1", rIn:true, bg:true}}]})];
+      await dwOpen("t361"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, V = S.dv; if(!await wait(() => !dvMoving(S), 60000)) return {err:"the view does not come to rest"};
+      const g = S.R.getContext(), pic = () => { const n = S.cv.width, h = S.cv.height, b = new Uint8Array(n * h * 4); V.r0(S.scene, S.cam); g.readPixels(0, 0, n, h, g.RGBA, g.UNSIGNED_BYTE, b); return b; }, at = x => { W.go = null; W.x = x - S.cx; W.y = 0.9 - S.cy; W.a = 0; W.p = 0; _dwWkCam(S); }, see = () => { at(2); S.cam.updateMatrixWorld(); return pic(); };
+      at(2); const a = see(); at(18); const b = see(); let n = 0; for(let i = 0; i < a.length; i++) if(Math.abs(a[i] - b[i]) > 2) n++; o.same = n === 0; if(n) o.n = n; o.lamps = !!V.lt;
+      const a0 = W.a, r = S.cv.getBoundingClientRect(), ev = (t, x) => S.cv.dispatchEvent(new PointerEvent(t, {pointerId:7, bubbles:true, clientX:r.left + x, clientY:r.top + 200})); ev("pointerdown", 100); ev("pointermove", 130); ev("pointermove", 170); ev("pointerup", 170); o.drag = W.a < a0 - 0.1;
+      W.jx = 1; const a1 = W.a; _dwWkGo(S); o.stick = await wait(() => W.a < a1 - 0.1, 30000); W.jx = 0; await wait(() => !dvMoving(S), 60000);
+      at(3); W.a = Math.PI; _dwWkCam(S); S.cam.updateMatrixWorld(); o.seen = S.sm.f.parts.filter(p => p.x > -S.cx && /reader|rex|bg/.test(p.k)).map(p => { const v = new THREE.Vector3(p.x, p.y, p.z - 0.05), f = S.cam.position, l = v.distanceTo(f), R = new THREE.Raycaster(f, v.clone().sub(f).normalize(), 0.05, l + 1), q = dvHit(S, 0, 0, R); return !!q && q.d > l - 0.12; }); o.dev = o.seen.length === 3 && o.seen.every(Boolean);
+      dvCard("ds", 0); const ring = () => V.X.children.some(q => q.name === "ring"); o.ring = ring(); o.why = /Closed and locked/.test(document.getElementById("dvCard").innerText); o.gone = await wait(() => !ring(), 60000);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const sd1 = !sd.err && sd.same && sd.lamps && sd.drag && sd.stick, sd2 = !sd.err && sd.dev && sd.ring && sd.why && sd.gone;
+  ok(sd1, `v361: the same place looks the same wherever one has walked, and the view turns with the thumb${sd1 ? "" : " \u2014 " + JSON.stringify(sd)}`);
+  ok(sd2, `v361: the devices inside a door between columns are in sight, and its frame goes by itself${sd2 ? "" : " \u2014 " + JSON.stringify(sd)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

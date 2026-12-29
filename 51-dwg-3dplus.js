@@ -747,6 +747,25 @@ function dwDoorSetHost(it, d){
   }
   return best;
 }
+// v361: what stands round a door in the plan, near enough to take the place of a reader: walls, glass and columns, as outlines
+function _dwDsAround(d, c, R){
+  const m = dwArchModel(d), u = dwUpm(d) || 1, L = [], put = p => { let a = Infinity, b = Infinity, e = -Infinity, f = -Infinity; for(let i = 0; i + 1 < p.length; i += 2){ a = Math.min(a, p[i]); e = Math.max(e, p[i]); b = Math.min(b, p[i + 1]); f = Math.max(f, p[i + 1]); } if(p.length >= 6 && a < c[0] + R && e > c[0] - R && b < c[1] + R && f > c[1] - R) L.push(p); };
+  m.pieces.forEach(p => put(p.poly)); m.O.forEach(o => { if(o.o.k === "win") o.slice.forEach(put); });
+  (d.cols || []).forEach(q => { const w = (Number(q.w) || 0.4) / 2 * u, h = (Number(q.dp) || Number(q.w) || 0.4) / 2 * u, a = (Number(q.a) || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a), x = Number(q.x), y = Number(q.y); if(isFinite(x) && isFinite(y)) put([[-w, -h], [w, -h], [w, h], [-w, h]].reduce((o, k) => o.concat(x + k[0] * ca - k[1] * sa, y + k[0] * sa + k[1] * ca), [])); }); return L;
+}
+// The first surface on the way from a towards b: {t: how far, 0 to 1, n: the way it faces}, or null when the way is free
+function _dwDsRay(L, a, b){
+  const dx = b[0] - a[0], dy = b[1] - a[1]; let best = null; L.forEach(p => { for(let i = 0, j = p.length - 2; i < p.length; j = i, i += 2){ const ex = p[i] - p[j], ey = p[i + 1] - p[j + 1], k = dx * ey - dy * ex; if(Math.abs(k) < 1e-12) continue; const qx = p[j] - a[0], qy = p[j + 1] - a[1], t = (qx * ey - qy * ex) / k, s = (qx * dy - qy * dx) / k; if(t < 0 || t > 1 || s < -1e-6 || s > 1 + 1e-6 || (best && t >= best.t)) continue; const l = Math.hypot(ex, ey); let n = [ey / l, -ex / l]; if(n[0] * dx + n[1] * dy > 0) n = [-n[0], -n[1]]; best = {t, n}; } }); return best;
+}
+// Places for the devices of one side of a door, best first, each where a hand reaches and nothing hides it: on the wall by the lock,
+// on the face of a column that stands there, on the wall or column that goes off at a right angle, then the same by the hinges.
+function dwDoorSpots(d, q){      // q: {r, s0, s1, jt, away, v: the face, n: which way along r.nrm, u}
+  const {r, s0, s1, jt, away, v, n, u} = q, sm = (s0 + s1) / 2, at = (t, k) => _dwaPt(r, t, v + n * k * u), L = _dwDsAround(d, at(sm, 0.5), 3 * u + (s1 - s0)), F = DW_DOOR_FIT, out = [], hw = 0.055 * u, far = 0.7, nx = r.nrm[0] * n, ny = r.nrm[1] * n;
+  const flat = (a, b, e, w) => { const A = _dwDsRay(L, a, b); if(!A || Math.abs(A.n[0] * w[0] + A.n[1] * w[1]) < 0.98) return null; for(const k of [-1, 1]){ const o = [e[0] * hw * k, e[1] * hw * k], B = _dwDsRay(L, [a[0] + o[0], a[1] + o[1]], [b[0] + o[0], b[1] + o[1]]); if(!B || Math.abs(B.t - A.t) * Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.012 * u) return null; } return {x:a[0] + (b[0] - a[0]) * A.t, y:a[1] + (b[1] - a[1]) * A.t, nx:A.n[0], ny:A.n[1]}; };
+  const wall = (j, w) => { const o = []; for(let i = 0; i < 6; i++){ const t = j + w * (F.jamb + F.step * i) * u; if(_dwDsRay(L, at(sm, far), at(t, far))) break; const p = flat(at(t, far), at(t, -0.05), r.dir, [nx, ny]); if(p) o.push(p); } return o; };
+  const side = (j, w) => { const o = []; for(let i = 0; i < 8; i++){ const k = 0.14 + F.step * i, p = flat(at(sm, k), at(j + w * 1.1 * u, k), [nx, ny], [r.dir[0], r.dir[1]]), e = at(j, k); if(p && ((p.x - e[0]) * r.dir[0] + (p.y - e[1]) * r.dir[1]) * w > 0.09 * u) o.push(p); } return o; };      // not where the open leaf would strike it
+  const other = jt === s1 ? s0 : s1; [wall(jt, away), side(jt, away), wall(other, -away), side(other, -away)].forEach(L => out.push(...L)); return out;
+}
 // Every part of a set in world terms: {k, x, y (drawing units), z (m, the
 // model's top), rot (radians, the way its face looks)}.
 function dwDoorSetFit(it, d){
@@ -771,11 +790,15 @@ function dwDoorSetFit(it, d){
     parts.push({k, x:P[0], y:P[1], z:zc + (_DW3P_DH[k] || 0.1) / 2, rot:ang(n), side});
   };
   const along = m => jt + away * m * u;
-  if(o.rOut) put(rdr, along(DW_DOOR_FIT.jamb), "out", DW_DOOR_FIT.rdr);
-  let slot = DW_DOOR_FIT.jamb;
-  if(o.rIn){ put(rdr, along(slot), "in", DW_DOOR_FIT.rdr); slot += DW_DOOR_FIT.step; }
-  if(o.rex){ put("acs_rex", along(slot), "in", DW_DOOR_FIT.rex); slot += DW_DOOR_FIT.step; }
-  if(o.bg) put("acs_bg", along(slot), "in", DW_DOOR_FIT.bg);
+  // v361: a column or a side wall by the door hid the devices behind it: each goes to the first free place that is seen
+  const spots = side => { if(!oi) return []; const n = side === "out" ? nOut : -nOut; try{ return dwDoorSpots(d, {r, s0, s1, jt, away, v:side === "out" ? vOut : vIn, n, u}); }catch(e){ console.warn("door set", e); return []; } };
+  const fitIn = (list, side) => {      // list: [[kind, height], …]
+    const P = list.length ? spots(side) : []; list.forEach(([k, z], i) => {
+      if(!P.length) return put(k, along(DW_DOOR_FIT.jamb + DW_DOOR_FIT.step * i), side, z);
+      const p = P[i % P.length], up = Math.floor(i / P.length) * 0.17, e = (_DW3P_DD[k] || 0.02) / 2 * u; parts.push({k, x:p.x + p.nx * e, y:p.y + p.ny * e, z:(up ? DW_DOOR_FIT.bg + 0.05 + up : z) + (_DW3P_DH[k] || 0.1) / 2, rot:Math.atan2(p.ny, p.nx), side}); });
+  };
+  fitIn(o.rOut ? [[rdr, DW_DOOR_FIT.rdr]] : [], "out");
+  fitIn([o.rIn && [rdr, DW_DOOR_FIT.rdr], o.rex && ["acs_rex", DW_DOOR_FIT.rex], o.bg && ["acs_bg", DW_DOOR_FIT.bg]].filter(Boolean), "in");
   // the maglock on the inside face at the head, its armature on the leaf's lock side
   if(o.lock){
     const k = "acs_lock", n = -nOut, v = vIn + n * (_DW3P_DD[k] / 2) * u, P = _dwaPt(r, jt - away * 0.15 * u, v);
@@ -786,7 +809,7 @@ function dwDoorSetFit(it, d){
     const k = "acs_dc", P = _dwaPt(r, jt - away * 0.08 * u, (vIn + vOut) / 2 + (vIn - vOut) * 0.3);
     parts.push({k, x:P[0], y:P[1], z:ht, rot:ang(-nOut), side:"head"});
   }
-  return {parts, host:oi ? oi.o.id : "", ht};
+  return {parts, host:oi ? oi.o.id : "", ht, box:[[s0, r.L], [s1, r.L], [s1, -r.R], [s0, -r.R]].map(q => _dwaPt(r, q[0], q[1])), sw};
 }
 // A door set placed by hand near a door joins it (within 1 m).
 function dwDoorSetLinkNear(it, d){

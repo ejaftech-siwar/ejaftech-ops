@@ -30,13 +30,15 @@ function dwWkMove(B, x, y, dx, dy, r){
   for(let i = 0; i < n; i++){
     let nx = x + dx / n, ny = y + dy / n;
     for(let k = 0; k < 3; k++) for(const s of B.G.get(Math.floor(nx) + "," + Math.floor(ny)) || []){ const q = _dwWkSegD(nx, ny, s), l = Math.hypot(q[0], q[1]); if(l < r && l > 1e-9){ nx += q[0] / l * (r - l); ny += q[1] / l * (r - l); } }
-    if(!dwWkFree(B, nx, ny, r * 0.9)) break; x = nx; y = ny;
+    if(!dwWkFree(B, nx, ny, r * 0.9)) break;
+    if((nx - x) * dx + (ny - y) * dy <= 1e-4 * r * Math.hypot(dx, dy) && dwWkFree(B, x, y, r * 0.9)) break;      // v361: in a corner the walls pushed one back and forth by up to a centimetre at every picture: the view shook
+    x = nx; y = ny;
   } return [x, y];
 }
 // ── The way through the rooms ───────────────────────────────────────────────
 // A grid of 20 cm where a person fits; the shortest way from square to square.
 function dwWkGrid(B, bb){
-  let c = 0.2; const w = bb.x1 - bb.x0 + 2, h = bb.y1 - bb.y0 + 2; while((w / c) * (h / c) > 260000) c *= 1.2; const nx = Math.ceil(w / c), ny = Math.ceil(h / c), x0 = bb.x0 - 1, y0 = bb.y0 - 1, ok = new Uint8Array(nx * ny).fill(1), r = Math.max(DW_WK.r + 0.03, c * 0.75);
+  let c = 0.2; const w = bb.x1 - bb.x0 + 5, h = bb.y1 - bb.y0 + 5; while((w / c) * (h / c) > 260000) c *= 1.2; const nx = Math.ceil(w / c), ny = Math.ceil(h / c), x0 = bb.x0 - 2.5, y0 = bb.y0 - 2.5, ok = new Uint8Array(nx * ny).fill(1), r = Math.max(DW_WK.r + 0.03, c * 0.75);
   B.seg.forEach(s => { const i0 = Math.max(0, Math.floor((Math.min(s[0], s[2]) - r - x0) / c)), i1 = Math.min(nx - 1, Math.ceil((Math.max(s[0], s[2]) + r - x0) / c)), j0 = Math.max(0, Math.floor((Math.min(s[1], s[3]) - r - y0) / c)), j1 = Math.min(ny - 1, Math.ceil((Math.max(s[1], s[3]) + r - y0) / c)); for(let j = j0; j <= j1; j++) for(let i = i0; i <= i1; i++){ const q = _dwWkSegD(x0 + (i + 0.5) * c, y0 + (j + 0.5) * c, s); if(q[0] * q[0] + q[1] * q[1] < r * r) ok[j * nx + i] = 0; } });
   const at = (x, y) => { let I = Math.floor((x - x0) / c), J = Math.floor((y - y0) / c), best = -1, bd = 1e9; for(let k = 0; k <= 12 && best < 0; k++) for(let j = J - k; j <= J + k; j++) for(let i = I - k; i <= I + k; i++){ if(i < 0 || j < 0 || i >= nx || j >= ny || !ok[j * nx + i] || Math.max(Math.abs(i - I), Math.abs(j - J)) !== k) continue; const q = Math.hypot(i - I, j - J); if(q < bd){ bd = q; best = j * nx + i; } } return best; };
   return {c, nx, ny, x0, y0, ok, at, P:k => [x0 + (k % nx + 0.5) * c, y0 + (Math.floor(k / nx) + 0.5) * c]};
@@ -110,7 +112,8 @@ window.dwWalkTour = function(){
   if(!W.F || W.ft >= W.F.secs - 0.05){ const T = dwWkTour(_dwWkGrid(S), W.R, [W.x, W.y]); if(!T.legs.length){ toast("No way was found from here to a room"); return false; } W.F = dwWkFilm(T, W.a); W.ft = 0; if(T.lost) toast(`${T.lost} room${T.lost === 1 ? " has" : "s have"} no door to reach ${T.lost === 1 ? "it" : "them"} by and ${T.lost === 1 ? "is" : "are"} left out`, 5000); }
   W.tour = true; W.t = 0; _dw3Bar(); _dwWkGo(S); return true;
 };
-function _dwWkGo(S){ const W = S.walk; if(!W || W.raf) return; W.t = 0; const f = now => { W.raf = 0; if(_dw3 !== S || S.walk !== W) return; const dt = W.t ? Math.min(0.1, (now - W.t) / 1000) : 0.016; W.t = now; if(_dwWkStep(S, dt)) W.raf = requestAnimationFrame(f); }; W.raf = requestAnimationFrame(f); }
+function _dwWkGo(S){ const W = S.walk; if(!W || W.raf) return; W.t = 0; const f = now => { W.raf = 0; if(_dw3 !== S || S.walk !== W) return; if(W.t && now - W.t < 10){ W.raf = requestAnimationFrame(f); return; }      // v361: on a 120 Hz screen every second picture: an even pace, not a race that stumbles
+    const dt = W.t ? Math.min(0.1, (now - W.t) / 1000) : 0.016; W.t = now; if(_dwWkStep(S, dt)) W.raf = requestAnimationFrame(f); }; W.raf = requestAnimationFrame(f); }
 function _dwWkStep(S, dt){
   const W = S.walk; let on = false;
   if(W.tour){ W.ft += dt; const q = dwWkAt(W.F, W.ft); W.x = q.x; W.y = q.y; W.a = q.a; W.p += (-0.05 - W.p) * Math.min(1, dt * 2); on = true; if(W.ft >= W.F.secs){ W.tour = false; W.F = null; on = false; _dw3Bar(); if(W.mr && !W.end) W.end = setTimeout(() => { try{ if(W.mr) W.mr.stop(); }catch(e){} }, 400); } }
@@ -121,7 +124,7 @@ function _dwWkStep(S, dt){
   _dwWkCam(S); S.R.render(S.scene, S.cam); _dwWkFrame(S); if(!on) _dw3Need(); return on || !!W.mr;
 }
 function _dwWkCam(S){
-  const W = S.walk, T = THREE, e = W.z + DW_WK.eye, c = Math.cos(W.p); S.cam.position.set(W.x, W.y, e); S.cam.near = 0.05; S.cam.far = Math.max(200, S.size * 30); S.cam.updateProjectionMatrix(); S.cam.lookAt(new T.Vector3(W.x + Math.cos(W.a) * c, W.y + Math.sin(W.a) * c, e + Math.sin(W.p)));
+  const W = S.walk, T = THREE, e = W.z + DW_WK.eye, c = Math.cos(W.p); S.cam.position.set(W.x, W.y, e); S.cam.near = 0.06; S.cam.far = Math.max(200, S.size * 30); S.cam.updateProjectionMatrix(); S.cam.lookAt(new T.Vector3(W.x + Math.cos(W.a) * c, W.y + Math.sin(W.a) * c, e + Math.sin(W.p)));
   let nm = ""; const d = _dwWkFloor(S), X = _dwWkXf(S, d), px = S.bl ? dwBldXf(d).IX(W.x + S.cx) : W.x * X.u + S.cx, py = S.bl ? dwBldXf(d).IY(W.y + S.cy) : W.y * X.u + S.cy, r = W.R.find(q => _dwkIn(px, py, q.poly)); nm = r ? r.name : ""; if(nm !== W.nm){ W.nm = nm; const el = document.getElementById("wkNm"); if(el) el.textContent = nm; }
 }
 // ── The video of the tour ───────────────────────────────────────────────────
@@ -156,7 +159,8 @@ const _dwWkApply0 = _dw3Apply; _dw3Apply = function(){ const S = _dw3; if(S && S
 const _dwWkMove0 = _dw3Move;
 _dw3Move = function(ev){
   const S = _dw3, W = S && S.walk; if(!W) return _dwWkMove0(ev); if(!S.ptr.has(ev.pointerId)) return; const p = S.ptr.get(ev.pointerId), c = [ev.clientX, ev.clientY]; S.ptr.set(ev.pointerId, c); if(W.mr) return;
-  if(W.tour) _dwWkStop(S); W.a += (c[0] - p[0]) * 0.0055; W.p = Math.max(-1.2, Math.min(1.2, W.p + (c[1] - p[1]) * 0.0045)); W.F = null; _dw3Apply();
+  if(W.tour) _dwWkStop(S); W.a -= (c[0] - p[0]) * 0.0055; W.p = Math.max(-1.2, Math.min(1.2, W.p - (c[1] - p[1]) * 0.0045));      // v361: the view goes where the thumb goes, as with the round stick
+  W.F = null; _dw3Apply();
 };
 const _dwWkWheel0 = _dw3Wheel;
 _dw3Wheel = function(ev){ const S = _dw3, W = S && S.walk; if(!W) return _dwWkWheel0(ev); ev.preventDefault(); if(W.mr) return; if(W.tour) _dwWkStop(S); const s = -Math.max(-1, Math.min(1, ev.deltaY / 100)) * 0.5, q = dwWkMove(W.B, W.x, W.y, Math.cos(W.a) * s, Math.sin(W.a) * s, DW_WK.r); W.x = q[0]; W.y = q[1]; W.F = null; _dw3Apply(); };

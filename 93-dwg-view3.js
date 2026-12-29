@@ -118,7 +118,7 @@ const _dvMove0 = _dw3Move; _dw3Move = function(ev){
   if(V.tap){ if(Math.hypot(ev.clientX - V.tap.x, ev.clientY - V.tap.y) < 8){ return; } V.tap = null; if(W && W.go) W.go.free = true; else dvHalt(S); S.ptr.set(ev.pointerId, [ev.clientX, ev.clientY]); return; }
   if(g.dv && S.ptr.size >= 2){
     S.ptr.set(ev.pointerId, [ev.clientX, ev.clientY]); const [a, b] = [...S.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if(W && W.mr) return;
-    if(W){ if(W.tour) _dwWkStop(S); dvZoomIn(S, (W.zm || 1) * d / g.d, m[0], m[1]); const k = 0.0055 / (W.zm || 1); W.a += (m[0] - g.m[0]) * k; W.p = Math.max(-1.3, Math.min(1.3, W.p + (m[1] - g.m[1]) * k)); W.F = null; g.d = d; g.m = m; return _dw3Apply(); }
+    if(W){ if(W.tour) _dwWkStop(S); dvZoomIn(S, (W.zm || 1) * d / g.d, m[0], m[1]); const k = 0.0055 / (W.zm || 1); W.a -= (m[0] - g.m[0]) * k; W.p = Math.max(-1.3, Math.min(1.3, W.p - (m[1] - g.m[1]) * k)); W.F = null; g.d = d; g.m = m; return _dw3Apply(); }
     dvDolly(S, g.d / d, g.P); const f = m[0] - g.m[0], h = m[1] - g.m[1]; g.d = d; g.m = m; return _dw3Pan(f, h);
   }
   if(!W) return _dvMove0(ev); const p = S.ptr.get(ev.pointerId), c = [ev.clientX, ev.clientY], z = W.zm || 1; if(z === 1) return _dvMove0(ev);
@@ -142,6 +142,11 @@ function _dvAlong(g, s){ let i = 1; while(i < g.L.length - 1 && g.L[i] < s) i++;
 // The way to a point through the doors, or null. The end is the nearest place where a person fits.
 function dvWay(S, x, y){ const W = S.walk, T = dwWkTour(_dwWkGrid(S), [{x, y, name:"", area:0}], [W.x, W.y]); return T.legs.length ? [[W.x, W.y]].concat(T.legs[0].path.slice(1)) : null; }
 function dvGoTo(S, x, y, a1, p1, secs){ const P = dvWay(S, x, y); if(!P) return null; if(P.length < 2) P.push(P[0].slice()); return dvWalkPath(S, P, a1, p1, secs); }
+// v361: on a phone too slow even without the fine shade the picture gets a little coarser, once, and stays so for the walk
+function dvSharp(S, dt){
+  const V = dvS(S), R = S.R, full = DW_RL_PR(); if(!dt || !(V.pace && V.pace.off) || S.lite) V.wn = V.ws = 0; else { V.wn = (V.wn || 0) + 1; if(V.wn > 6) V.ws = (V.ws || 0) + dt; if(V.wn >= 26){ if(V.ws / 20 > 0.036 && (S.wkQ || 1) > 0.7) S.wkQ = (S.wkQ || 1) - 0.17; V.wn = 0; V.ws = 0; } }
+  const w = full * (S.wkQ || 1); if(Math.abs(R.getPixelRatio() - w) > 0.01) R.setPixelRatio(w);
+}
 const _dvStep0 = _dwWkStep; _dwWkStep = function(S, dt){
   const W = S.walk, V = dvS(S); if(W.tour){ W.mv = true; W.go = null; const r = _dvStep0(S, dt); if(!r){ W.mv = false; _dvRest(S); } return r; }
   const k = n => W.key.has(n) ? 1 : 0, hand = W.jx || W.jy || W.key.size, g = W.go; let on = false; if(hand && g){ W.go = null; if(g.res) g.res(false); }
@@ -155,14 +160,14 @@ const _dvStep0 = _dwWkStep; _dwWkStep = function(S, dt){
     on = !!(hand || W.vf || W.vs || W.va); if(on) W.F = null;
   }
   const h = dvEyeH(S), e = W.eh == null ? h : W.eh; W.eh = Math.abs(h - e) < 0.004 ? h : e + (h - e) * Math.min(1, dt * 7); if(W.eh !== h) on = true;
-  on = dvLampStep(S, dt) || on; W.mv = on; _dwWkCam(S); S.R.render(S.scene, S.cam); _dwWkFrame(S); if(!on) _dvRest(S); return on || !!W.mr;
+  on = dvLampStep(S, dt) || on; W.mv = on; dvSharp(S, on && !W.mr ? dt : 0); _dwWkCam(S); S.R.render(S.scene, S.cam); _dwWkFrame(S); if(!on) _dvRest(S); return on || !!W.mr;
 };
 function dvEyeH(S){ const W = S.walk, e = (DV_EYE[dvS(S).eye] || DV_EYE.stand)[1], c = W.room && W.room.top; return c ? Math.min(e, c - 0.2) : e; }
 window.dvLens = function(k){ const S = _dw3, W = S && S.walk; if(!W || W.mr || !DV_LENS[k]) return; dvS(S).lens = k; W.zm = 1; _dw3Bar(); _dw3Apply(); _dvRest(S); };
 window.dvEye = function(k){ const S = _dw3, W = S && S.walk; if(!W || !DV_EYE[k]) return; dvS(S).eye = k; _dw3Bar(); _dwWkGo(S); };
 const _dvCam0 = _dwWkCam; _dwWkCam = function(S){
   const W = S.walk; S.cam.fov = dvFov(S); if(W.eh == null) W.eh = dvEyeH(S); const e0 = DW_WK.eye; DW_WK.eye = W.eh; try{ _dvCam0(S); } finally { DW_WK.eye = e0; }
-  W.room = W.R.find(r => r.name === W.nm && Math.hypot(r.x - W.x, r.y - W.y) < 80) || null; dvMapDraw(S); dvLampPick(S); dvSunBox(S); dvZoomUi(S); if(typeof dvMark === "function") dvMark(S);
+  W.room = W.R.find(r => r.name === W.nm && Math.hypot(r.x - W.x, r.y - W.y) < 80) || null; dvMapDraw(S); dvSunBox(S); dvZoomUi(S); if(typeof dvMark === "function") dvMark(S);
 };
 // To a room: on foot when it is near and has a door, else at once
 window.dwWalkTo = function(i){
@@ -191,7 +196,8 @@ function _dvMapTap(ev){
 window.dvMapBig = function(){ const S = _dw3; if(!S || !S.walk) return; const V = dvS(S); V.mapBig = !V.mapBig; const m = document.querySelector(".v3-map"); if(m) m.classList.toggle("big", V.mapBig); dvMapMake(S); };
 
 // ── Ceilings and lamps ──────────────────────────────────────────────────────
-// While one walks, each room has its ceiling with lamps in it. Four lights follow the walker to the lamps nearest to them.
+// While one walks, each room has its ceiling with lamps in it. v361: the light of all lamps of a floor is worked out once,
+// in a small picture seen from above. Four lights that followed the walker changed the colour of the rooms at every few steps.
 function dvLampSpots(r, P, gap){      // P: the room's outline in metres; the places of lamps that fit inside it
   const b = [Infinity, Infinity, -Infinity, -Infinity]; for(let i = 0; i < P.length; i += 2){ b[0] = Math.min(b[0], P[i]); b[2] = Math.max(b[2], P[i]); b[1] = Math.min(b[1], P[i + 1]); b[3] = Math.max(b[3], P[i + 1]); }
   const w = b[2] - b[0], h = b[3] - b[1], nx = Math.max(1, Math.round(w / gap)), ny = Math.max(1, Math.round(h / gap)), out = [], fit = (x, y) => [[-0.45, -0.45], [0.45, -0.45], [0.45, 0.45], [-0.45, 0.45]].every(q => _dwkIn(x + q[0], y + q[1], P)); for(let i = 0; i < nx; i++) for(let j = 0; j < ny; j++){ const x = b[0] + w * (i + 0.5) / nx, y = b[1] + h * (j + 0.5) / ny; if(fit(x, y)) out.push([x, y]); } return out.length ? out : [[r.x, r.y]];
@@ -207,16 +213,41 @@ function dvRoomsUp(S){
     const L = dvLampSpots(r, P, r.area > 120 ? 4.2 : 2.7), s = r.area < 5 ? 0.3 : 0.6; L.forEach(c => sp.push([c[0], c[1], z - (rr.cl ? 0.03 : 0.012), s])); dvLampSpots(r, P, 6).forEach(c => lamps.push({x:c[0], y:c[1], z:z - Math.min(1.2, H * 0.4), r, k:Math.min(1.25, Math.max(0.55, Math.sqrt(r.area / 28)))}));
   });
   if(sp.length){ const M = new T.Matrix4(), pl = (geo, mt, dz, k) => { const I = new T.InstancedMesh(geo, mt, sp.length); sp.forEach((c, i) => { M.makeScale(c[3] * k, c[3] * k, 1); M.setPosition(c[0], c[1], c[2] - dz); I.setMatrixAt(i, M); }); I.userData.lamp = 1; G.add(I); }; pl(new T.BoxGeometry(1.07, 1.07, 0.02), fm, 0, 1); pl(new T.PlaneGeometry(1, 1).rotateX(Math.PI), lm, 0.0125, 1); }
-  V.lamps = lamps; V.pt = []; if(real) for(let i = 0; i < 4; i++){ const p = new T.PointLight(0xFFF0DA, 0, 11, 1.4); G.add(p); V.pt.push({p, at:null, to:null, i:0}); }
-  S.scene.add(G); dvDress(S); dvLampPick(S, true); dvLampStep(S, 9);
+  V.lamps = lamps; if(real) dvLampMap(S); if(real) dvLampMat(cm);
+  S.scene.add(G); dvDress(S); dvLampStep(S, 9);
 }
-function dvRoomsDown(S){ const V = dvS(S); if(!V.G) return; S.scene.remove(V.G); V.G.traverse(o => { if(o.geometry) o.geometry.dispose(); if(o.isInstancedMesh) o.dispose(); }); [V.cm, V.lm].forEach(m => m && m.dispose()); V.G = null; V.lamps = null; V.pt = null; }
-function dvLampPick(S){
-  const V = dvS(S), W = S.walk; if(!V.lamps || !V.pt || !W) return; const L = V.lamps.map(l => [Math.hypot(l.x - W.x, l.y - W.y) * (l.r === W.room ? 0.45 : 1), l]).sort((a, b) => a[0] - b[0]).slice(0, V.pt.length).map(q => q[1]), free = V.pt.filter(p => { if(L.includes(p.to)) return false; p.to = null; return true; }); L.forEach(l => { if(V.pt.some(p => p.to === l)) return; const p = free.shift(); if(p) p.to = l; });
+function dvRoomsDown(S){ const V = dvS(S); if(!V.G) return; S.scene.remove(V.G); V.G.traverse(o => { if(o.geometry) o.geometry.dispose(); if(o.isInstancedMesh) o.dispose(); }); [V.cm, V.lm].forEach(m => m && m.dispose()); V.G = null; V.lamps = null; dvLampOff(S); }
+// What the lamps give at a point p of a room (metres): {s: how much, x, y, z: from where, weighted}
+function dvLampAt(L, x, y, z){ const o = {s:0, x:0, y:0, z:0}; L.forEach(l => { const a = l.x - x, b = l.y - y, c = l.z - z, d = Math.hypot(a, b, c); if(d >= 11) return; const k = l.k * Math.pow(1 - d / 11, 1.4), q = k / Math.max(d, 0.3); o.s += k; o.x += a * q; o.y += b * q; o.z += c * q; }); return o; }
+// The floor seen from above, squares of 12 cm or more: red, green, blue: from where the light comes, alpha: how much. A lamp lights its own room.
+function dvLampPic(rooms){      // rooms: [{P: outline in metres, L: its lamps}], z: 1 m above the floor
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; rooms.forEach(r => { for(let i = 0; i < r.P.length; i += 2){ x0 = Math.min(x0, r.P[i]); x1 = Math.max(x1, r.P[i]); y0 = Math.min(y0, r.P[i + 1]); y1 = Math.max(y1, r.P[i + 1]); } }); if(!isFinite(x0)) return null; x0 -= 0.5; y0 -= 0.5; x1 += 0.5; y1 += 0.5;
+  const c = Math.max(0.12, Math.max(x1 - x0, y1 - y0) / 512), w = Math.ceil((x1 - x0) / c), h = Math.ceil((y1 - y0) / c), D = new Float32Array(w * h * 4), on = new Uint8Array(w * h);
+  rooms.forEach(r => {
+    let a = Infinity, b = Infinity, e = -Infinity, f = -Infinity; for(let i = 0; i < r.P.length; i += 2){ a = Math.min(a, r.P[i]); e = Math.max(e, r.P[i]); b = Math.min(b, r.P[i + 1]); f = Math.max(f, r.P[i + 1]); }
+    for(let j = Math.max(0, Math.floor((b - y0) / c)); j <= Math.min(h - 1, Math.floor((f - y0) / c)); j++) for(let i = Math.max(0, Math.floor((a - x0) / c)); i <= Math.min(w - 1, Math.floor((e - x0) / c)); i++){ const x = x0 + (i + 0.5) * c, y = y0 + (j + 0.5) * c, k = j * w + i; if(on[k] || !_dwkIn(x, y, r.P)) continue; on[k] = 1; const g = dvLampAt(r.L, x, y, r.z), n = g.s || 1; D[k * 4] = g.x / n; D[k * 4 + 1] = g.y / n; D[k * 4 + 2] = g.z / n; D[k * 4 + 3] = g.s; }
+  });
+  for(let n = 0; n < 3; n++){ const was = on.slice(); for(let j = 0; j < h; j++) for(let i = 0; i < w; i++){ const k = j * w + i; if(was[k]) continue; for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]){ const I = i + a, J = j + b, m = J * w + I; if(I < 0 || J < 0 || I >= w || J >= h || !was[m]) continue; for(let t = 0; t < 4; t++) D[k * 4 + t] = D[m * 4 + t]; on[k] = 1; break; } } }      // a door's own floor takes the light beside it
+  return {D, w, h, c, x0, y0};
 }
-function dvLampStep(S, dt){      // a light goes out before it moves to another lamp
-  const V = dvS(S); if(!V.pt) return false; const F = {morning:0.16, noon:0.16, sunset:0.36, night:0.5}[V.tm] || 0.16, r = Math.min(1, dt * 5); let on = false;
-  V.pt.forEach(q => { if(q.at !== q.to && q.i < 0.02){ q.at = q.to; q.i = 0; if(q.at) q.p.position.set(q.at.x, q.at.y, q.at.z); } const to = q.at && q.at === q.to ? F * q.at.k : 0; if(Math.abs(to - q.i) > 0.004){ q.i += (to - q.i) * r; on = true; } else q.i = to; if(q.at !== q.to) on = true; q.p.intensity = q.i; }); return on;
+let _dvLu = null; function _dvLm(){ const T = THREE; return _dvLu || (_dvLu = {dvLt:{value:null}, dvLr:{value:new T.Vector4(0, 0, 1, 1)}, dvLz:{value:new T.Vector2()}, dvLk:{value:0}}); }
+const _DV_LG = `
+#if defined(RE_IndirectDiffuse)
+if(dvLk>0.){vec3 dvP=cameraPosition-vViewPosition*mat3(viewMatrix),dvN=normal*mat3(viewMatrix),dvG=geometryNormal*mat3(viewMatrix);vec2 dvU=(dvP.xy+dvG.xy*.2-dvLr.xy)*dvLr.zw;
+if(dvP.z>dvLz.x&&dvP.z<dvLz.y&&dvU.x>0.&&dvU.y>0.&&dvU.x<1.&&dvU.y<1.){vec4 dvT=texture2D(dvLt,dvU);irradiance+=PI*dvLk*vec3(1.,.941,.855)*dvT.a*1.45*max(.2,.25+.5*dot(dvN,dvT.rgb));}}
+#endif
+`;
+function _dvLmPatch(sh){ Object.assign(sh.uniforms, _dvLm()); sh.fragmentShader = "uniform highp sampler2D dvLt;uniform highp vec4 dvLr;uniform highp vec2 dvLz;uniform float dvLk;\n" + sh.fragmentShader.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>" + _DV_LG); }
+function _dvLmKey(){ return "dvLamps"; }
+function dvLampMat(m){ if(!m || !m.isMeshStandardMaterial || m.onBeforeCompile === _dvLmPatch) return; m.onBeforeCompile = _dvLmPatch; m.customProgramCacheKey = _dvLmKey; m.needsUpdate = true; }
+function dvLampMap(S){
+  const V = dvS(S), W = S.walk, T = THREE, by = new Map(), u = _dvLm(); dvLampOff(S); V.lamps.forEach(l => { if(!by.has(l.r)) by.set(l.r, []); by.get(l.r).push(l); }); const d = _dwWkFloor(S), X = _dwWkXf(S, d);
+  const B = dvLampPic([...by].map(([r, L]) => { const P = []; for(let i = 0; i < r.poly.length; i += 2) P.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); return {P, L, z:W.z + 1}; })); if(!B) return; const t = new T.DataTexture(Uint16Array.from(B.D, v => T.DataUtils.toHalfFloat(v)), B.w, B.h, T.RGBAFormat, T.HalfFloatType);      // half precision: fine steps, and every phone can blend it
+  t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; V.lt = t; u.dvLt.value = t; u.dvLr.value.set(B.x0, B.y0, 1 / (B.w * B.c), 1 / (B.h * B.c)); u.dvLz.value.set(W.z - 0.4, W.z + Math.max(...V.lamps.map(l => l.r.top || 3)) + 0.05);
+}
+function dvLampOff(S){ const V = dvS(S); if(V.lt) V.lt.dispose(); V.lt = null; V.lk = 0; if(_dvLu){ _dvLu.dvLt.value = null; _dvLu.dvLk.value = 0; } }
+function dvLampStep(S, dt){      // the lamps by the time of day; the change from one time to another is soft
+  const V = dvS(S); if(!V.lt) return false; const to = {morning:0.16, noon:0.16, sunset:0.36, night:0.5}[V.tm] || 0.16, k = V.lk || 0; V.lk = Math.abs(to - k) > 0.004 ? k + (to - k) * Math.min(1, dt * 5) : to; _dvLm().dvLk.value = V.lk; return V.lk !== to;
 }
 const _dvEnter0 = _dwWkEnter; _dwWkEnter = function(S, place){ _dvEnter0(S, place); const W = S.walk; W.go = null; W.zm = 1; W.nm = ""; W.eh = null; dvRoomsUp(S); dvLight(S); };
 
@@ -229,7 +260,7 @@ function dvLight(S){
   else { S.sun.position.copy(L.sp); S.sun.color.copy(L.sc); S.sun.intensity = L.si; S.scene.background = L.bg; }
   const fog = S.scene.fog || V.fog; if(fog) fog.color.copy(K.sky ? new T.Color(K.sky[1]) : L.fg || fog.color); S.sun.target.updateMatrixWorld();
   S.hemi.intensity = L.hi * K.hemi + (W && !lite ? 0.1 * K.hemi : 0); const env = K.env * (W ? 0.8 : 1);
-  S.root.traverse(o => { if(!o.isMesh) return; [].concat(o.material).forEach(m => { if(!m || m.envMapIntensity == null) return; if(m.userData.ev0 == null){ m.userData.ev0 = m.envMapIntensity; m.userData.em0 = m.emissive ? [m.emissive.getHex(), m.emissiveIntensity, m.opacity] : null; } m.envMapIntensity = m.userData.ev0 * env; if(m.userData.cls === "glass" && m.emissive){ if(V.tm === "night" && !W){ m.emissive.set("#FFCB7D"); m.emissiveIntensity = 0.7; m.opacity = 0.8; } else if(m.userData.em0){ m.emissive.setHex(m.userData.em0[0]); m.emissiveIntensity = m.userData.em0[1]; m.opacity = m.userData.em0[2]; } } }); });
+  S.root.traverse(o => { if(!o.isMesh) return; [].concat(o.material).forEach(m => { if(!m || m.envMapIntensity == null) return; if(!lite) dvLampMat(m); if(m.userData.ev0 == null){ m.userData.ev0 = m.envMapIntensity; m.userData.em0 = m.emissive ? [m.emissive.getHex(), m.emissiveIntensity, m.opacity] : null; } m.envMapIntensity = m.userData.ev0 * env; if(m.userData.cls === "glass" && m.emissive){ if(V.tm === "night" && !W){ m.emissive.set("#FFCB7D"); m.emissiveIntensity = 0.7; m.opacity = 0.8; } else if(m.userData.em0){ m.emissive.setHex(m.userData.em0[0]); m.emissiveIntensity = m.userData.em0[1]; m.opacity = m.userData.em0[2]; } } }); });
   const glow = {morning:0.3, noon:0.34, sunset:0.24, night:0.16}[V.tm]; if(V.cm){ V.cm.envMapIntensity = env; V.cm.emissiveIntensity = glow; }
   // v358: a ceiling that is drawn (tiles, gypsum, metal) is lit from below like the others
   S.root.traverse(o => { if(!o.isMesh) return; [].concat(o.userData.m0 || o.material).forEach(m => { if(!m || !m.isMeshStandardMaterial || !/^Ceiling/.test(m.name || "")) return; if(m.userData.ev0 == null){ m.userData.ev0 = m.envMapIntensity; m.userData.em0 = [m.emissive.getHex(), m.emissiveIntensity, m.opacity]; } if(W){ m.emissive.set("#FFF6E6"); m.emissiveIntensity = glow; } else { m.emissive.setHex(m.userData.em0[0]); m.emissiveIntensity = m.userData.em0[1]; } }); });
@@ -237,9 +268,14 @@ function dvLight(S){
 }
 // v358: inside, the shadow picture covers only what is around the walker, and the shadow keeps off its own surface by the size of
 // one of its points: over a whole site one point is 20 cm, and that drew slanting stripes on furniture and walls
+// v361: the box stood over the walker and jumped after them every 5 m: the edges of all shadows moved, and what lay beyond it lost its
+// shadow. Now it covers the whole floor and stands still. Only on a very large one it follows, by whole points of the shadow picture.
+function dvSunWay(S){ const B = S.walk.B; if(!B.sb){ let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; B.seg.forEach(s => { a = Math.min(a, s[0], s[2]); c = Math.max(c, s[0], s[2]); b = Math.min(b, s[1], s[3]); d = Math.max(d, s[1], s[3]); }); B.sb = isFinite(a) ? {x:(a + c) / 2, y:(b + d) / 2, r:Math.hypot(c - a, d - b) / 2 + 2.5} : {x:0, y:0, r:16}; } const q = B.sb; return q.r <= 40 ? {x:q.x, y:q.y, r:q.r, fix:true} : {x:S.walk.x, y:S.walk.y, r:32}; }
 function dvSunBox(S){
-  const V = dvS(S), W = S.walk, L = V.l0; if(!L || !S.sun || !S.sun.shadow || (V.sb && (!W || Math.hypot(W.x - V.sb[0], W.y - V.sb[1]) < 5))) return; const h = S.sun.shadow, c = h.camera, t = S.sun.target.position, r = Math.min(Math.max(1, S.size), 16), to = W ? [W.x, W.y, W.z] : [L.tp.x, L.tp.y, L.tp.z];
-  S.sun.position.set(S.sun.position.x + to[0] - t.x, S.sun.position.y + to[1] - t.y, S.sun.position.z + to[2] - t.z); t.set(...to); S.sun.target.updateMatrixWorld(); [c.left, c.right, c.top, c.bottom] = W ? [-r, r, r, -r] : L.bx; c.updateProjectionMatrix(); h.normalBias = Math.min(0.09, Math.max(0.025, (c.right - c.left) / h.mapSize.x * 1.1)); h.bias = W ? -0.012 / (c.far - c.near) : -0.0005; V.sb = to; S.R.shadowMap.needsUpdate = true;
+  const V = dvS(S), W = S.walk && S.walk.B ? S.walk : null, L = V.l0; if(!L || !S.sun || !S.sun.shadow) return; const q = W && dvSunWay(S); if(V.sb && (!W || (V.sb[3] === W.B && (q.fix || Math.hypot(W.x - V.sb[0], W.y - V.sb[1]) < 9)))) return; const T = THREE, h = S.sun.shadow, c = h.camera, p = S.sun.position, t = S.sun.target.position, to = W ? new T.Vector3(q.x, q.y, W.z) : new T.Vector3(L.tp.x, L.tp.y, L.tp.z), at = [to.x, to.y, to.z, W && W.B];
+  if(W && !S.lite && h.mapSize.x < 2048 && S.R.capabilities.maxTextureSize >= 4096){ h.mapSize.set(2048, 2048); if(h.map){ h.map.dispose(); h.map = null; } }
+  if(W && !q.fix){ const f = t.clone().sub(p).normalize(), r = new T.Vector3().crossVectors(f, c.up).normalize(), u = new T.Vector3().crossVectors(r, f), e = 2 * q.r / h.mapSize.x; [r, u].forEach(a => { const n = to.dot(a); to.addScaledVector(a, Math.round(n / e) * e - n); }); }
+  p.add(to).sub(t); t.copy(to); S.sun.target.updateMatrixWorld(); [c.left, c.right, c.top, c.bottom] = W ? [-q.r, q.r, q.r, -q.r] : L.bx; c.updateProjectionMatrix(); h.normalBias = Math.min(0.09, Math.max(0.025, (c.right - c.left) / h.mapSize.x * 1.1)); h.bias = W ? -0.012 / (c.far - c.near) : -0.0005; V.sb = at; S.R.shadowMap.needsUpdate = true;
 }
 window.dvTime = function(k){ const S = _dw3; if(!S || !DV_TIME[k]) return; dvS(S).tm = k; dvLight(S); _dw3Bar(); if(S.walk) _dwWkGo(S); _dw3Need(); _dvRest(S); };
 
@@ -299,8 +335,17 @@ function _dvFx(S){
   return (V.fx = {u, ao, mul, ln, q, sc, cam:new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), nm:new T.MeshNormalMaterial({side:T.FrontSide}), a:null, g:null});
 }
 function _dvFxFree(S){ const V = dvS(S), F = V.fx; if(!F) return; [F.ao, F.mul, F.ln, F.nm, F.g, F.a].forEach(x => x && x.dispose()); if(F.g && F.g.depthTexture) F.g.depthTexture.dispose(); V.fx = null; }
+// v361: the shade in the corners went out at every step and came back at every stop, and with it the colour of a fifth of the picture.
+// It stays while one moves. A phone that cannot keep the pace with it lets it go softly, once, and brings it back softly at rest.
+function dvPace(P, gap){      // P: {n, s, off}; gap: milliseconds from one moving picture to the next
+  if(P.off || !(gap > 0) || gap > 400){ if(gap > 400){ P.n = 0; P.s = 0; } return !P.off; } P.n = (P.n || 0) + 1; if(P.n > 4) P.s = (P.s || 0) + gap; if(P.n >= 18){ if(P.s / (P.n - 4) > 30) P.off = true; P.n = 4; P.s = 0; } return !P.off;
+}
+function dvFine(S){      // 0 without the fine shade … 1 with all of it
+  const V = dvS(S), now = performance.now(), gap = V.ft ? now - V.ft : 0, mv = dvMoving(S), P = V.pace || (V.pace = {}); V.ft = now; if(mv && V.fmv) dvPace(P, gap); else { P.n = 0; P.s = 0; } V.fmv = mv; const to = mv && P.off ? 0 : 1;
+  if(V.fq == null || _dvCalm() || gap > 1500) V.fq = to; else if(V.fq !== to){ const e = Math.max(16, gap) / 280; V.fq = to > V.fq ? Math.min(to, V.fq + e) : Math.max(to, V.fq - e); } if(V.fq !== to && !mv) setTimeout(() => { if(_dw3 === S) _dw3Need(); }, 0); return V.fq;
+}
 function dvPost(S, draw){
-  const V = dvS(S), R = S.R, line = V.look === "line", white = V.look === "white", still = !dvMoving(S), shade = still && !S.lite && !V.noAo && V.look !== "xray" && !line; if(!shade && !line && !(white && still)) return; const T = THREE;
+  const V = dvS(S), R = S.R, line = V.look === "line", white = V.look === "white", fine = dvFine(S), shade = fine > 0 && !S.lite && !V.noAo && V.look !== "xray" && !line; if(!shade && !line && !(white && fine > 0)) return; const T = THREE;
   try{
     const F = _dvFx(S), sz = R.getDrawingBufferSize(new T.Vector2()), w = sz.x, h = sz.y, t0 = performance.now(); if(!F.g || F.g.width !== w || F.g.height !== h){ if(F.g){ F.g.depthTexture.dispose(); F.g.dispose(); F.a.dispose(); } F.g = new T.WebGLRenderTarget(w, h, {minFilter:T.NearestFilter, magFilter:T.NearestFilter}); F.g.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); F.a = new T.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2)); }
     const hid = [], bg = S.scene.background, fog = S.scene.fog, sh = R.shadowMap.needsUpdate, au = R.autoClear, cc = new T.Color(), ca = R.getClearAlpha(); R.getClearColor(cc);
@@ -308,8 +353,8 @@ function dvPost(S, draw){
     F.nm.side = V.pl ? T.DoubleSide : T.FrontSide; F.nm.clippingPlanes = V.pl ? [V.pl] : null; S.scene.overrideMaterial = F.nm; S.scene.background = null; S.scene.fog = null; R.shadowMap.needsUpdate = false; R.setRenderTarget(F.g); R.setClearColor(0x8080FF, 1); R.clear(); draw(S.scene, S.cam);
     S.scene.overrideMaterial = null; S.scene.background = bg; S.scene.fog = fog; hid.forEach(o => { o.visible = true; });
     const u = F.u, out = m => { F.q.material = m; draw(F.sc, F.cam); }; u.tN.value = F.g.texture; u.tD.value = F.g.depthTexture; u.iP.value.copy(S.cam.projectionMatrixInverse); u.px.value.set(1 / w, 1 / h); u.pr.value.set(S.cam.projectionMatrix.elements[0], S.cam.projectionMatrix.elements[5]);
-    if(shade){ u.rad.value = S.walk ? 0.55 : Math.max(0.5, Math.min(1.6, S.rad / 26)); u.far.value = S.walk ? 24 : S.cam.position.distanceTo(S.tgt) + S.size * 1.6; u.k.value = white ? 1 : 0.8; u.tA.value = null; R.setRenderTarget(F.a); R.setClearColor(0xffffff, 1); R.clear(); out(F.ao); u.tA.value = F.a.texture; }
-    R.setRenderTarget(null); R.autoClear = false; if(shade) out(F.mul); if(line || white){ u.ink.value = line ? 0.95 : 0.5; u.pap.value = line ? 0.86 : 0; u.w.value = Math.max(1, Math.round(Math.max(w, h) / 1500)); out(F.ln); }
+    if(shade){ u.rad.value = S.walk ? 0.55 : Math.max(0.5, Math.min(1.6, S.rad / 26)); u.far.value = S.walk ? 24 : S.cam.position.distanceTo(S.tgt) + S.size * 1.6; u.k.value = (white ? 1 : 0.8) * fine; u.tA.value = null; R.setRenderTarget(F.a); R.setClearColor(0xffffff, 1); R.clear(); out(F.ao); u.tA.value = F.a.texture; }
+    R.setRenderTarget(null); R.autoClear = false; if(shade) out(F.mul); if(line || white){ u.ink.value = line ? 0.95 : 0.5 * fine; u.pap.value = line ? 0.86 : 0; u.w.value = Math.max(1, Math.round(Math.max(w, h) / 1500)); out(F.ln); }
     R.autoClear = au; R.setClearColor(cc, ca); R.shadowMap.needsUpdate = sh;
     if(shade && V.aoN == null){ const b = new Uint8Array(4), g = R.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); V.aoN = performance.now() - t0; if(V.aoN > 900) V.noAo = true; }      // a phone too slow for it goes on without
   }catch(e){ console.warn("3d fine frame", e); V.noAo = true; V.look = V.look === "line" ? "white" : V.look; S.scene.overrideMaterial = null; try{ S.R.setRenderTarget(null); S.R.autoClear = true; }catch(x){} }
@@ -369,4 +414,4 @@ const _dvBar0 = _dw3Bar; _dw3Bar = function(){
 };
 window.dvTab = function(k){ const S = _dw3; if(!S) return; const V = dvS(S); V.tab = V.tab === k ? "" : k; _dw3Bar(); _dvRest(S); };
 
-Object.assign(window, {dvS, dvFly, dvPose, dvHit, dvRay, dvDolly, dvZoomNow, dvZoomIn, dvFov, dvWay, dvGoTo, dvWalkPath, dvLampSpots, dvPlane, dvLight, dvMoving, dvHalt});
+Object.assign(window, {dvPace, dvLampPic, dvLampAt, dvLampMat, dvSunWay, dvS, dvFly, dvPose, dvHit, dvRay, dvDolly, dvZoomNow, dvZoomIn, dvFov, dvWay, dvGoTo, dvWalkPath, dvLampSpots, dvPlane, dvLight, dvMoving, dvHalt});

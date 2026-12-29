@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:361, L:[
+    {ic:"\u{1F9ED}", t:"3D walk: steady, and it goes where your thumb goes", d:"No more shaking at walls and corners, and the colours stay the same while you walk and when you stop. Dragging the picture to the right now looks to the right, like the round stick.", tab:"Drawings", at:"Open a drawing, 3D, Walk"},
+    {ic:"\u{1F6AA}", t:"3D walk: every device of a door is in sight", d:"The inside reader, exit button and break glass go to a free place beside the door, also where a column stands. The card of the door says why it is locked or not, and what ends that.", tab:"Drawings", at:"3D, Walk, touch a reader"}]},
   {v:360, L:[
     {ic:"\u{1F6AA}", t:"3D walk: doors and card readers work", d:"Doors open, close and stop you. Try a good, unknown or expired card at the reader, the exit button, break glass, a turnstile, a barrier or a mantrap, and hear the lock. It is a simulation, nothing real is reached.", tab:"Drawings", at:"Open a drawing, 3D, Walk, then touch a door"},
     {ic:"\u{1F39B}\uFE0F", t:"3D walk: panels to operate and test", d:"The door controller, UPS, STS, PDU, switch and emergency power off open their panel with controls, faults, tests and a log of events, and act in the order of the real ones.", tab:"Drawings", at:"3D, Walk, touch the device, Open its panel"},
