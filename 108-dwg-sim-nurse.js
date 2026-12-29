@@ -66,6 +66,3 @@ dsSys({key:"nc", lcdK:/^nc_(ctrl|desk)$/, init:ncInit, tick:ncTick, own(S, id){ 
   bar:(S, b) => { const P = S.sm.f.nc; if(P) b("sy:nc:pn", "", "\u271A Nurse call", _ncCalls(P).length > 0); }, buzz:() => "", reset(S){ S.sm.nc = null; if(S.sm.f) ncInit(S, S.sm.f); }});
 const _ncOth0 = bmOther; bmOther = window.bmOther = function(S){ const L = _ncOth0(S), P = S.sm.f.nc; if(P){ const C = _ncBus(S, P) ? [] : _ncCalls(P); L.push(["Nurse call", _ncBus(S, P) ? "Not working" : C.length ? `${C.length} call${C.length > 1 ? "s" : ""}, ${C[0].g.nm}` : "No calls", _ncBus(S, P) || (C[0] && C[0].s.on === "emg") ? "bad" : C.length ? "warn" : ""]); } return L; };
 Object.assign(window, {ncInit, ncTick, ncPress, ncReset, ncPres, ncLamp, ncAl});
-window._dwNetReady = _dwNetReady;
-// Answers when this whole part has loaded.
-function _dwNetReady(){ return true; }

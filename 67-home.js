@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:366, L:[
+    {ic:"\u{1F697}", t:"Cars, drive-thru, lightning, manholes, fountains and pools at work in the 3D walk", d:"Let cars drive on the roads, park and pass the gates, serve a drive-thru from the speaker to the window, send a lightning strike down to the earth pits and measure them, open a manhole step by step, run a fountain and a pool.", tab:"Drawings", at:"3D view, Walk, Systems"}]},
   {v:365, L:[
     {ic:"\u26A1", t:"Power, light, solar, fibre, TV and nurse call at work in the 3D walk", d:"Switch the city off and hear the generator start, trip a breaker, dim a room, watch the solar inverter and its battery, find a cut fibre with an OTDR, measure a TV outlet, answer a nurse call. Every panel opens and can be tried.", tab:"Drawings", at:"3D view, Walk, Systems"}]},
   {v:364, L:[

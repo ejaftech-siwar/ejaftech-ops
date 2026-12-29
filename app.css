@@ -3676,6 +3676,11 @@ textarea.phc-ta:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(-
 .v3-bk.on i::after{top:4px;background:#2EAE5B}.v3-bk.trip i::after{top:12px;background:#E0A100}
 .v3-bk span{color:var(--muted)}.v3-bk em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
 .v3-bk.trip em{color:var(--red,#B00000)}.v3-bk[aria-current="true"]{border-color:var(--navy-2);box-shadow:0 0 0 1px var(--navy-2)}
+/* v366: the flash of a strike, the figure of a meter */
+.v3-fl{position:absolute;inset:0;pointer-events:none;background:#EEF3FF;opacity:0;animation:v3fl .8s ease-out}.v3-fl.in{animation-name:v3fi}
+@keyframes v3fl{0%{opacity:.8}18%{opacity:.25}30%{opacity:.55}100%{opacity:0}}@keyframes v3fi{0%{opacity:.26}18%{opacity:.08}30%{opacity:.18}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.v3-fl,.v3-fl.in{animation:none}}
+.v3-big{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px}.v3-sm{opacity:.82}
 .v3-play .v3-pn{display:none}
 .v3-veil{position:absolute;inset:0;z-index:3;background:#0E1A2E;opacity:0;transition:opacity .24s;pointer-events:none}
 .v3-cap{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:4;max-width:86%;padding:9px 20px;border-radius:999px;background:rgba(27,58,107,.88);color:#fff;font-size:16px;font-weight:700;pointer-events:none;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -518,7 +518,7 @@ function _dw3DtBox(K, D, W, H, k, o){
     K.box(g, 0, 0, 0, D, W, H, "#1F2327");
     K.box(g, fx + 0.002, 0, H * 0.58, 0.004, W * 0.6, H * 0.22, "#82C4E8", {glow:1});                  // the screen
     for(let i = 0; i < 6; i++) K.box(g, fx + 0.003, -W * 0.3 + i * W * 0.12, H * 0.32, 0.006, W * 0.08, H * 0.07, "#9AA2AA");
-    for(let i = 0; i < 4; i++) K.box(g, fx + 0.004, -W * 0.36 + i * 0.03, H * 0.88, 0.003, 0.014, 0.014, i ? "#43A047" : "#FBC02D", {glow:1});
+    for(let i = 0; i < 4; i++) _dwpLed(K.box(g, fx + 0.004, -W * 0.36 + i * 0.03, H * 0.88, 0.003, 0.014, 0.014, i ? "#43A047" : "#FBC02D", {glow:1}), i, 0.007);      // v366: noted, so that the walk lights them
     K.cyl(g, fx + 0.01, W * 0.34, H * 0.15, 0.025, 0.02, "#3949AB", "x");                             // the volume knob
     for(let i = 0; i < 6; i++) K.cyl(g, 0, -W * 0.3 + i * W * 0.12, -0.02, 0.008, 0.02, "#2B2F33");
   } else if(k === "dt_con"){
@@ -532,7 +532,7 @@ function _dw3DtBox(K, D, W, H, k, o){
     for(let i = 0; i < n; i++){
       const y = -W / 2 + W * (i + 0.5) / n;
       K.box(g, 0.01, y, H, D * 0.5, W / n * 0.7, 0.07, "#3C4248");                                    // a battery in its bay
-      K.box(g, fx + 0.002, y, H * 0.4, 0.004, 0.012, 0.012, i % 3 === 2 ? "#FB8C00" : "#43A047", {glow:1});
+      _dwpLed(K.box(g, fx + 0.002, y, H * 0.4, 0.004, 0.012, 0.012, i % 3 === 2 ? "#FB8C00" : "#43A047", {glow:1}), i, 0.006);
     }
   } else if(k === "dt_tmr" || k === "dt_kds"){
     K.box(g, -fx + 0.01, 0, H * 0.25, 0.02, W * 0.3, H * 0.5, "#5B636B");
@@ -556,21 +556,21 @@ function _dw3DtBox(K, D, W, H, k, o){
     const f = K.box(g, 0.024, 0, 0.214, 0.004, 0.34, 0.21, "#BFD7EA", {glow:1}); if(f) f.rotation.y = -0.35;
     K.box(g, fx - 0.06, W * 0.3, 0.1, 0.1, 0.1, 0.04, "#2B2F33");                                      // the card reader
   } else if(k === "dt_win"){
-    const fr = "#B0B6BC", t = 0.05;
+    const fr = "#B0B6BC", t = 0.05, mv = m => { if(m && m.userData) m.userData.mv = "wsl"; return m; };      // v366: the half that slides
     K.box(g, 0, 0, 0, D, W, t, fr); K.box(g, 0, 0, H - t, D, W, t, fr);
     K.box(g, 0, -W / 2 + t / 2, 0, D, t, H, fr); K.box(g, 0, W / 2 - t / 2, 0, D, t, H, fr);
     if(D > 0.14){                                                                                      // v342: as deep as its wall: dark behind the glass, on both faces
       [-1, 1].forEach(s => { K.box(g, s * (fx - 0.02), 0, t, 0.006, W - 2 * t, H - 2 * t, "#26343E");
-        K.box(g, s * (fx - 0.012), -W / 4, t, 0.006, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.45}); K.box(g, s * (fx - 0.004), W / 4 - (o.bi ? 0 : 0.1), t, 0.006, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.45});
+        K.box(g, s * (fx - 0.012), -W / 4, t, 0.006, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.45}); mv(K.box(g, s * (fx - 0.004), W / 4 - (o.bi ? 0 : 0.1), t, 0.006, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.45}));
         K.box(g, s * (fx - 0.006), 0, t, 0.02, 0.035, H - 2 * t, fr); });
     } else if(o.bi){
       K.box(g, 0.02, -W / 4, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35});
-      K.box(g, 0.035, W / 4, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35});
+      mv(K.box(g, 0.035, W / 4, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35}));
       K.box(g, 0.028, 0, t, 0.03, 0.03, H - 2 * t, fr);
     } else {
       K.box(g, 0.02, -W / 4, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35});                   // fixed half
-      K.box(g, 0.035, W / 4 - 0.1, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35});             // sliding half, partly open
-      K.box(g, 0.05, W / 4 - 0.1 - W / 4 + 0.06, H * 0.45, 0.02, 0.02, 0.15, "#5B636B");               // its pull
+      mv(K.box(g, 0.035, W / 4 - 0.1, t, 0.012, W / 2 - t, H - 2 * t, "#9FC8DB", {op:0.35}));             // sliding half, partly open
+      mv(K.box(g, 0.05, W / 4 - 0.1 - W / 4 + 0.06, H * 0.45, 0.02, 0.02, 0.15, "#5B636B"));               // its pull
     }
     K.box(g, fx + 0.15, 0, -0.03, 0.3, W + 0.1, 0.03, "#C9CDD1");                                     // the ledge outside
     K.box(g, -fx - 0.15, 0, -0.03, 0.3, W + 0.1, 0.03, "#D7CCC8");                                     // the counter inside
@@ -580,7 +580,7 @@ function _dw3DtBox(K, D, W, H, k, o){
     K.box(g, 0, 0, 0, D, W, H, "#ECEFF1");
     K.box(g, fx + 0.002, 0, H * 0.1, 0.004, W * 0.86, H * 0.8, "#DADFE3");
     K.box(g, fx + 0.004, 0, H * 0.5, 0.004, W * 0.4, H * 0.2, "#263238");
-    ["#43A047", "#E53935"].forEach((c, i) => K.box(g, fx + 0.007, -W * 0.08 + i * W * 0.16, H * 0.56, 0.003, 0.012, 0.012, c, {glow:1}));
+    ["#43A047", "#FBC02D", "#E53935"].forEach((c, i) => _dwpLed(K.box(g, fx + 0.007, -W * 0.12 + i * W * 0.12, H * 0.56, 0.003, 0.012, 0.012, c, {glow:1}), i, 0.006));      // v366: power, detect, fail
     [-1, 1].forEach(s => K.cyl(g, 0, s * W * 0.25, -0.02, 0.008, 0.02, "#2B2F33"));
   }
   return g;
@@ -592,9 +592,11 @@ function _dw3DtHb(K, D, W, H, clear){
     for(let i = 0; i < Math.ceil(H / 0.3); i++) K.box(g, 0, s * y, i * 0.3, post, post, Math.min(0.3, H - i * 0.3), i % 2 ? "#212121" : "#FBC02D");
   });
   K.box(g, 0, 0, H - 0.2, post, W, 0.2, "#FBC02D");                                                   // the beam
+  const n0 = g.children.length;      // v366: the bar swings when something meets it
   [-1, 1].forEach(s => K.cyl(g, 0, s * W * 0.3, clear + 0.05, 0.006, H - 0.2 - clear - 0.05, "#9E9E9E"));   // the chains
   const nb = Math.ceil(W * 0.75 / 0.25);
   for(let i = 0; i < nb; i++) K.cyl(g, 0, -W * 0.375 + (i + 0.5) * W * 0.75 / nb, clear + 0.04, 0.04, W * 0.75 / nb, i % 2 ? "#212121" : "#FBC02D", "y");   // the swinging bar
+  g.children.slice(n0).forEach(m => { if(m && m.userData) m.userData.mv = "hbar"; });
   K.box(g, D / 2 - 0.05, 0, H - 0.55, 0.01, 0.7, 0.32, "#FFEB3B");                                    // the "max height" plate
   K.box(g, D / 2 - 0.04, 0, H - 0.47, 0.004, 0.45, 0.14, "#212121");
   return g;

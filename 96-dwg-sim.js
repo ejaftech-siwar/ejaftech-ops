@@ -44,13 +44,18 @@ function dsLeaf(t, q){
 }
 // Parts of a device, in its own axes: x the way through, y across, z up
 function dsPart(t, q){
-  if(!t.M){ t.M = t.g.matrixWorld.clone(); t.I = t.M.clone().invert(); _dsCap(t); const v = new THREE.Vector3(); t.y0 = Infinity; t.y1 = -Infinity; t.R.forEach(e => { for(let i = 0; e.p && i < e.p.length; i += 3){ v.set(e.p[i], e.p[i + 1], e.p[i + 2]).applyMatrix4(t.I); t.y0 = Math.min(t.y0, v.y); t.y1 = Math.max(t.y1, v.y); t.xm = Math.min(t.xm == null ? Infinity : t.xm, v.x); } }); }
+  if(!t.M){ t.M = t.g.matrixWorld.clone(); t.I = t.M.clone().invert(); _dsCap(t); const v = new THREE.Vector3(); t.y0 = Infinity; t.y1 = -Infinity; t.z0 = Infinity; t.z1 = -Infinity; t.R.forEach(e => { for(let i = 0; e.p && i < e.p.length; i += 3){ v.set(e.p[i], e.p[i + 1], e.p[i + 2]).applyMatrix4(t.I); t.y0 = Math.min(t.y0, v.y); t.y1 = Math.max(t.y1, v.y); t.xm = Math.min(t.xm == null ? Infinity : t.xm, v.x); t.z0 = Math.min(t.z0, v.z); t.z1 = Math.max(t.z1, v.z); } }); }
   const T = THREE, v = new T.Vector3(), w = new T.Vector3(), o = new T.Vector3(), k = t.k; let f;
   if(k === "rkd"){ const an = -q * 1.9, z = new T.Vector3(0, 0, 1); f = () => { v.y -= t.y0; v.x -= t.xm; v.applyAxisAngle(z, an); v.y += t.y0; v.x += t.xm; w.applyAxisAngle(z, an); }; }
   else if(k === "ptz"){ const z = new T.Vector3(0, 0, 1); f = () => { v.applyAxisAngle(z, q); w.applyAxisAngle(z, q); }; }      // v362: the head of a PTZ camera, turned by q radians
   else if(k === "boom" || k === "rot" || k === "arm"){ const ax = k === "boom" ? new T.Vector3(1, 0, 0) : k === "rot" ? new T.Vector3(0, 0, 1) : new T.Vector3(0, 0.92, -0.39).normalize(), an = q * (k === "boom" ? 1.4 : Math.PI * 2 / 3); if(k === "boom") o.set(0, 0.02, 0.86); if(k === "arm") o.set(0.05, t.y0, 0.86); f = () => { v.sub(o).applyAxisAngle(ax, an).add(o); w.applyAxisAngle(ax, an); }; }
   else if(/^vent/.test(k)){ const ax = new T.Vector3(0, 1, 0), c = _dsMid(t); o.set(c[0], c[1], c[2]).applyMatrix4(t.I); f = () => { v.sub(o).applyAxisAngle(ax, -q).add(o); w.applyAxisAngle(ax, -q); }; }      // v363: a blade of a vent, turned by q radians
   else if(/^vlv/.test(k)){ const ax = new T.Vector3(0, 0, 1), c = _dsMid(t); o.set(c[0], c[1], c[2]).applyMatrix4(t.I); f = () => { v.sub(o).applyAxisAngle(ax, q * Math.PI / 2).add(o); w.applyAxisAngle(ax, q * Math.PI / 2); }; }      // v364: the pointer of a valve, a quarter turn
+  else if(/^(gsl|wsl)/.test(k)) f = () => { v.y += k === "wsl" ? -q : q; };      // v366: a leaf that slides, by q metres
+  else if(/^gsw/.test(k)){ const z = new T.Vector3(0, 0, 1), s = k === "gsw1" ? -1 : 1; o.set(0, s < 0 ? t.y1 : t.y0, 0); f = () => { v.sub(o).applyAxisAngle(z, q * s).add(o); w.applyAxisAngle(z, q * s); }; }      // the leaf of a gate on its hinges, by q radians
+  else if(/^jet/.test(k)) f = () => { v.z = t.z0 + (v.z - t.z0) * q; };      // the jet of a fountain
+  else if(k === "cov") f = () => { v.x += q; v.z += Math.min(q, 0.03); };      // the cover of a manhole, moved aside by q metres
+  else if(k === "hbar"){ const y = new T.Vector3(0, 1, 0); o.set(0, 0, t.z1); f = () => { v.sub(o).applyAxisAngle(y, q).add(o); w.applyAxisAngle(y, q); }; }      // a bar that hangs from its beam
   else { const e = k === "wing-1" ? t.y0 : t.y1; f = () => { v.y = e + (v.y - e) * (1 - 0.9 * q); }; }
   dsPut(t, (p, n) => { v.set(p[0], p[1], p[2]).applyMatrix4(t.I); w.set(n[0], n[1], n[2]).transformDirection(t.I); f(); v.applyMatrix4(t.M); w.transformDirection(t.M); p[0] = v.x; p[1] = v.y; p[2] = v.z; n[0] = w.x; n[1] = w.y; n[2] = w.z; });
 }

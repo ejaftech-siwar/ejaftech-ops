@@ -19,6 +19,47 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v366 — 2026-12-29
+Built on v365. No new rules, no new APK. Four new modules (109 to 112), loaded with the drawing editor.
+
+### Why
+Part 6 of 6 of the simulation asked by Siwar: every system has to work like the real one, with its panel, faults and tests. With this part all 24 systems of the app are covered.
+
+### 1. Cars, roads, parking, gates
+- Cars follow the lanes of the drawn roads, curves and junctions. The side road gives way, who turns left gives way, all stop at a crossing for the person who walks, and for a person in their way.
+- Bays and carports are counted: a car leaves forwards or backs in, bays for permits and for electric cars, a wrong car there is told. A charger beside the bay sees the car.
+- Gates after the DoorKing 9100 manual: reversing, a second obstruction in a row leaves it open, limits searched again after a power cut, opening by hand, loops, beams, overload. Readers and intercoms beside a gate open it.
+- The cameras see the cars: motion, and their place in a recording.
+
+### 2. Drive-thru
+- Loops and detectors after the Reno BX manual: a high car changes a loop less, sensitivity 0 to 7, fail-safe or fail-secure, open and shorted wire, reset, steel on the loop.
+- Headsets and base station after the HME manuals: one tone, again every 4 s, the talk, batteries, greeting, dead lines. Order screen, POS, kitchen display, window, sending a car forward, clearance bar.
+- Timer after the ZOOM Nitro: lane total and each point against its goal, the last hour. The crew works by itself, or one takes its place.
+
+### 3. Lightning and earthing
+- A strike of a chosen current reaches the rod, or the bare roof beside it, by the rolling sphere of IEC 62305 in class I to IV; an ESE head counts as a plain rod unless NF C 17-102 is chosen.
+- The current is shared by the down conductors that are whole, the counter counts from 1 kA, the arrester ages, takes itself off and lets the next surge damage a device.
+- Earth pits are measured by fall of potential with the test joint open (40, 50, 60 and 62%), or by clamp. Joint closed, stakes too near, dry ground and storm give the wrong or no answer, as outside.
+- The bonding joints at the earth bar are measured. Thunderstorm with rain, flash and thunder; the flash stays off where the phone asks for less motion.
+
+### 4. Manholes, fountains, pools
+- Manhole after OSHA 1910.268: guard, cover, air at three depths (oxygen, gas, hydrogen sulphide), blower, pump, someone above, then down. The cables of the drawing that run through it are listed and drawn.
+- Fountain with three heights by the wind, level probe, refill, dry-run stop, RCD, lamps by night. Pool with filter pressure, backwash and rinse, pH and redox dosing with flow stop, start delay and lock.
+
+### 5. Also
+- Each screen of a menu board has its own page. Rain, falling water, a blower and thunder have a sound of their own.
+- Panels of things without a buzzer no longer offer to silence one.
+
+### Files
+New: 109-dwg-sim-cars.js, 110-dwg-sim-drive.js, 111-dwg-sim-earth.js, 112-dwg-sim-grounds.js, tests/checks-v366.cjs. Changed: 01, 12, 55, 57, 67, 74, 96, 97, 98, 99, 108, app.css, sw.js, build-min.js,
+audit-package.js, tests/browser-test.mjs, README.md.
+
+### Known limits
+- Trees, hedges, planters, fences, bollards and areas are only looked at: there is nothing to operate on them.
+- Lightning protection is worked out for the floor one stands on; its figures are for understanding, no design and no test report.
+- Times on the drive-thru screens run 4 times faster, water, air and chemistry faster still.
+- Not tried on a real phone yet.
+
 ## v365 — 2026-12-29
 Built on v364. No new rules, no new APK. Five new modules (104 to 108), loaded with the drawing editor.
 
