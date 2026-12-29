@@ -4883,6 +4883,7 @@ async function subscribeData(){
       if(col==="notifications") updateNotifBell();
       if(typeof dwOnLive==="function") try{ dwOnLive(col); }catch(e){}   // v355: the fault map of an open drawing
       if(col==="daily" && typeof _entryNoCheck==="function") _entryNoCheck();   // v342
+      if(col==="projects" && typeof prjOnProjects==="function") prjOnProjects();   // v359: filters follow a renamed project
       if(col==="projects" && typeof placeOnProjects==="function") placeOnProjects();   // v343: an open Areas & Sites list follows
       if(col==="users" && state.user){
         const me=items.find(x=>x.id===state.user.uid);
@@ -5144,6 +5145,7 @@ async function fbSave(col,item){
     const{db,doc,setDoc}=window.__fb;
     const id=item.id||(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
     let data=_fsClean({...item});delete data.id;
+    if(typeof prjOnSave==="function") data=prjOnSave(col,id,data);    // v359: nor a former project name; before the areas, which are found by it
     if(typeof placeOnSave==="function") data=placeOnSave(col,data);   // v343: a former area or site name never goes back in
     const how = await _ackWrite(setDoc(doc(db,col,id),data));
     window._lastWriteLocalOnly = (how === "local");
@@ -6874,6 +6876,11 @@ function computeAlerts(){
   // 4d) v343: records sent in with a former area or site name after a rename
   try{
     if(typeof placeLeft==="function" && !_plcBusy) placeLeft().forEach(x=>out.push({sev:"low",icon:"🗺️",title:`${x.n} record${x.n>1?'s':''} in ${x.p.name} still ${x.n>1?'carry':'carries'} a former area or site name`,meta:"Open the list and tap Update them",go:()=>{switchTab("Projects");openSitesModal(x.p.id);}}));
+  }catch(e){}
+
+  // 4e) v359: a project whose rename was cut short, or records sent in with its former name
+  try{
+    if(typeof prjLeft==="function" && !_prjBusy) prjLeft().forEach(x=>out.push({sev:"med",icon:"🏗️",title:x.n?`${x.n} record${x.n>1?'s':''} still ${x.n>1?'carry':'carries'} the former name of ${x.p.name}`:`The rename of ${x.p.name} is not finished`,meta:"Open Projects and tap Finish",go:()=>{window._projView="list";switchTab("Projects");}}));
   }catch(e){}
 
   // 5) Preventive maintenance due

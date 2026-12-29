@@ -143,7 +143,7 @@ async function mergeImport(map, deptName){
 
   for(const pName of Object.keys(map)){
     // Find existing project by name (case-insensitive)
-    const existing = state.projects.find(p=>(p.name||"").toLowerCase()===pName.toLowerCase());
+    const existing = prjFind(pName);   // v359: a file with a former name finds the renamed project
     const incomingAreas = map[pName];  // { areaName: {active, sites:{siteName:active}} }
 
     // Start from existing areas (merge, never overwrite)
@@ -645,6 +645,8 @@ async function processAssetImport(rows, ci){
       areas:getProjectAreas(p).map(a=>({...a, sites:(a.sites||[]).map(x=>({...x}))})) };
   });
 
+  state.projects.forEach(p=>(p.was||[]).forEach(w=>{ const q=prjFind(w); if(!projByName[low(w)] && q) projByName[low(w)] = projByName[low(q.name)]; }));   // v359: former names
+
   // Existing devices — indexed by serial (primary key) and by a composite
   // fallback key for devices that have NO serial, so re-imports update them
   // instead of creating duplicates.
@@ -723,7 +725,7 @@ async function processAssetImport(rows, ci){
     }
   }
 
-  const projWrites = Object.keys(projByName).map(k=>projByName[k]).filter(p=>p.dirty);
+  const projWrites = [...new Set(Object.values(projByName))].filter(p=>p.dirty);
   if(projWrites.length===0 && newDevices===0 && updDevices===0){
     return toast("Nothing to import (no valid rows)");
   }

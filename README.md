@@ -46,6 +46,9 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `66-places.js` — loaded at start-up (since v343): editing the name of an area or a site. The project keeps the former
   names (`areas[].was`, `areas[].sites[].was`), every record that carries one is changed, and one that arrives later
   with a former name is given the present one as it is saved.
+- `95-project-names.js` — loaded at start-up (since v359): renaming a project. The project keeps its former names (`was`) and is marked
+  `moving` until every record has changed; `PRJ_COLS` lists where a project's name is kept: a new collection with a
+  `project` field must be added there. `prjOnSave` gives a former name the present one on every save.
 - `67-home.js` — loaded at start-up (since v343): What's new after an update (`HOME_NEWS`, add the lines of each new
   version at its top; the audit fails when the version is missing), site photos with before and after, Last opened
   in Search, the person's own bottom bar and Dashboard order. All of it is kept on the phone, nothing in Firebase.
@@ -105,6 +108,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v356.cjs` checks the rules v74, what a client loads, and that nothing is deleted without a copy.
   `tests/checks-v357.cjs` checks the zoom, the cut, the lamps, measuring and the saved views of the 3D view.
   `tests/checks-v358.cjs` checks what keeps the 3D view clean on phones: depth precision, ceilings, shadows, room names.
+  `tests/checks-v359.cjs` checks what a renamed project changes; `tests/rename-test.mjs` renames one in a browser on the Firebase emulator.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the

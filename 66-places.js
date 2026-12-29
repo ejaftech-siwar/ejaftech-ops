@@ -181,6 +181,7 @@ function placeOnPutBack(col, id, data){
 function placeFixForm(f){
   try{
     if(!f || typeof f !== "object") return f;
+    if(typeof prjFixForm === "function") prjFixForm(f);      // v359: the project first, its areas are found by it
     const p = placePatch("form", f);
     if(p && p.patch) Object.assign(f, p.patch);
     if(f.projBlocks && typeof f.projBlocks === "object") Object.keys(f.projBlocks).forEach(n => {

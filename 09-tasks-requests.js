@@ -998,30 +998,8 @@ Object.assign(window,{TASK_FLOW, taskStatusOf, taskFlowOf, taskCanMove, taskSetS
 Object.defineProperty(window,'requestForm',{get:()=>requestForm,set:v=>requestForm=v,configurable:true});
 
 // ═══════════════════════════════════════════════════════════════════════
-//  CASCADE RENAME — Projects, Departments, Locations (Admin)
+//  CASCADE RENAME — Departments, Locations (Admin); projects: 95-project-names.js
 // ═══════════════════════════════════════════════════════════════════════
-async function cascadeRenameProject(oldName, newName){
-  const {db, doc, updateDoc} = window.__fb;
-  let synced=0;
-  // daily, overtime, travel records
-  for(const [col, rows] of [["daily",state.daily],["overtime",state.overtime],["travel",state.travel]]){
-    for(const r of rows){
-      if(r.project===oldName){ await updateDoc(doc(db,col,r.id),{project:newName}); synced++; }
-    }
-  }
-  // clients' project lists
-  for(const c of (state.clients||[])){
-    if((c.projects||[]).includes(oldName)){
-      const np=(c.projects||[]).map(p=>p===oldName?newName:p);
-      await updateDoc(doc(db,"clients",c.id),{projects:np}); synced++;
-    }
-  }
-  // client requests
-  for(const r of (state.clientRequests||[])){
-    if(r.project===oldName){ await updateDoc(doc(db,"clientRequests",r.id),{project:newName}); synced++; }
-  }
-  return synced;
-}
 // v342: one list of what a rename moves and one way to write it: a few records
 // at a time, queued when offline, and a failure is counted and said instead of
 // stopping the rest half way. Each job is {col, id, patch}.
@@ -1070,7 +1048,6 @@ async function cascadeRenameLocation(oldName, newName){
   return _renameRun(jobs);
 }
 Object.assign(window,{deptRenameJobs, branchRenameJobs});
-window.cascadeRenameProject=cascadeRenameProject;
 window.cascadeRenameDepartment=cascadeRenameDepartment;
 window.cascadeRenameLocation=cascadeRenameLocation;
 

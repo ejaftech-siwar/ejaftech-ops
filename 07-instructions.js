@@ -595,6 +595,7 @@ async function exportBackup(){
 // so one made by someone else is put back in two steps: created, then set.
 async function putBack(col, id, data){
   const {db, doc, setDoc, getDoc} = window.__fb, ref = doc(db, col, id);
+  if(typeof prjOnSave === "function") data = prjOnSave(col, id, data);   // v359: a project renamed since then
   if(typeof placeOnPutBack === "function") data = placeOnPutBack(col, id, data);   // v343: areas and sites renamed since then keep their present name
   if(col === "materialRequests" && !(await getDoc(ref)).exists())
     await setDoc(ref, {...data, status:"requested", byUid:(state.profile && state.profile.uid) || ""});
