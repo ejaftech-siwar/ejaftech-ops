@@ -103,6 +103,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v354.cjs` checks the project code on advances and expense claims, on screen, in PDF and in Excel.
   `tests/checks-v355.cjs` checks the blind spots, the faults, the day's work, the handover notes, the quotation, the code on a sheet, the comparison and the walk.
   `tests/checks-v356.cjs` checks the rules v74, what a client loads, and that nothing is deleted without a copy.
+  `tests/checks-v357.cjs` checks the zoom, the cut, the lamps, measuring and the saved views of the 3D view.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -150,7 +151,13 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   (records of `drawingMarks` with `pn:1`, so `dwMarksOf` must not count them) and the QR code of a sheet (`dwQrPaint`, read again by `dwQrRead` in 27).
 - `91-dwg-revs.js` (since v355) — a copy of each issued revision in `drawingFiles` (kind "rev", its reference in `revs[].snap`) and `dwRevDiff(a, b)`.
 - `92-dwg-walk.js` (since v355) — the walk inside the 3D view: `dwWkSolid` what stops one, `dwWkMove` a step, `dwWkGrid` and `dwWkTour` the way through
-  the doors. It holds `_dwNetReady`, so it stays the last of the part.
+  the doors.
+- `93-dwg-view3.js` (since v357) — how one looks at the 3D view: zoom, lens and eye height, glides, the small map, ceilings with lamps (`dvRoomsUp`), time of day
+  (`dvTime`), looks (`dvLook`), straight-on views and the cut (`dvPlane`, `dvCut`). `dvS(S)` holds its state. Materials of building floors are kept
+  between openings, so whatever changes one must give it back in `_dvClean`.
+- `94-dwg-show3.js` (since v357) — a touched device and its card (`dvPicks`, `dvCard`), measuring, saved views (`d.v3`, for a building `bld.v3` of its street floor),
+  presenting them, video and the 360° picture. It holds `_dwNetReady`, so it stays the last of the part. CSS classes of both files begin with `v3-`;
+  `dv-` belongs to the document viewer.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
   A cable keeps its connector in `c.jc`; a category in a key or in `p.cat` may carry it: "7", "7g", "7t".
 - Project code on money (since v354): an advance keeps `projectCode` / `projectCodes` as overtime and travel do (`recCodeOf`), a claim line `l.projectCode`.

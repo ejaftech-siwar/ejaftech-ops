@@ -106,6 +106,11 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:357, L:[
+    {ic:"\u{1F50D}", t:"3D: zoom, lens and small map", d:"Zoom with a slider, two fingers or the wheel, outside and inside. In the walk: touch the floor to go there, choose the lens and the height of the eyes, and see where you stand on a small map.", tab:"Drawings", at:"Open a drawing, then 3D"},
+    {ic:"\u{1F305}", t:"3D: light and looks", d:"Morning, noon, sunset or night, with lamps in the ceilings. Realistic, white, see-through or as a line drawing. And a cut through the building from any side.", tab:"Drawings", at:"3D, then Look or Section"},
+    {ic:"\u{1F446}", t:"3D: touch a device, or measure", d:"A touch shows the device's name, photo, status and faults, and what a camera sees. Two touches take you in front of it. Measure gives the distance between two points.", tab:"Drawings", at:"3D, touch a device; or 3D, Tools, Measure"},
+    {ic:"\u{1F3AC}", t:"3D: saved views to present", d:"Save views by name and show them one after the other, or record them as a video. Pictures are 4K, and there is one that goes all round (360\u00B0).", tab:"Drawings", at:"3D, then Present"}]},
   {v:356, L:[
     {ic:"\u{1F512}", t:"Everyone sees and changes only their own", d:"A client's phone holds its own company only. Nobody changes a colleague's hours, leave or approved claim, and nothing is deleted without its copy in the Recycle Bin.", tab:"Dashboard", at:"Nothing to do: it works by itself"},
     {ic:"\u{1F6E1}", t:"New Firebase rules: v74", d:"Publish firestore-rules-v74.rules once every phone shows v356 and you have opened the app for a minute.", tab:"Dashboard", can:() => isAdmin(), at:"Firebase console, Firestore, Rules"}]},
