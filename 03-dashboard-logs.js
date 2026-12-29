@@ -446,16 +446,19 @@ Object.assign(window,{projectPicker, projAllocSummary, areasForForm, pruneAreasT
 // so HR knows exactly which contract every hour and every per diem goes to.
 // Optional like the Daily Log's: reports show "No code" for any left out.
 function _hrCodeList(name){ return projCodeList(name); }
-function hrCodeBlock(formName){
+// v354: opts.note is the small text beside the label. opts.optional leaves the star
+// out: "Code required" speaks of Overtime, Travel and the Daily Log only.
+function hrCodeBlock(formName, opts){
   const f = window[formName]; if(!f) return "";
+  const o = opts || {}, must = p => !o.optional && projCodeRequired(p);
   const list = projectList(f);
   const rows = list.map(p => ({p, codes:_hrCodeList(p), cur:recCodeOf(f, p)}))
                    .filter(x => x.codes.length || x.cur);
   if(!rows.length) return "";
   return `<div class="field full hr-code" id="hrcode_${escapeHtml(formName)}">
-    <label>\ud83d\udd16 Project Code ${rows.some(x => projCodeRequired(x.p)) ? '<span class="req">*</span>' : ""} <span style="font-size:10px;color:var(--muted)">(for HR costing)</span></label>
+    <label>\ud83d\udd16 Project Code ${rows.some(x => must(x.p)) ? '<span class="req">*</span>' : ""} <span style="font-size:10px;color:var(--muted)">${escapeHtml(o.note || "(for HR costing)")}</span></label>
     ${rows.map(x => `<div class="hr-code-row">
-      ${list.length > 1 ? `<span class="hr-code-p" title="${escapeHtml(x.p)}">${escapeHtml(x.p)}${projCodeRequired(x.p) ? ' <span class="req">*</span>' : ""}</span>` : ""}
+      ${list.length > 1 ? `<span class="hr-code-p" title="${escapeHtml(x.p)}">${escapeHtml(x.p)}${must(x.p) ? ' <span class="req">*</span>' : ""}</span>` : ""}
       <select onchange="hrCodeSet(${jsArg(formName)},${jsArg(x.p)},this.value)">
         <option value="">\u2014 None \u2014</option>
         ${x.codes.map(c => `<option value="${escapeHtml(c)}" ${x.cur===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}

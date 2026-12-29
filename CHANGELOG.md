@@ -19,6 +19,43 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v354 — 2026-12-29
+Built on v353. **The app works with the rules it has (v73).** No new rule, no new APK, no new module.
+
+### Why
+Asked by Siwar: the advances reports show the name of the project, and its code is needed too, to know exactly where the money went.
+Neither an advance nor a row of an expense claim had a place for a code, so it is chosen there first and printed from there.
+
+### Where the code is chosen
+- **Advance (Finance › Advances):** a Project Code box for each project of the advance that has codes, as in Overtime and Travel.
+- **Expense claim (Finance Report › Expense Reports):** a Project code column beside Project. Each row offers the codes of its own project; when the project changes, the code goes.
+- It is optional. "Code required" on a project still speaks of Overtime, Travel and the Daily Log only.
+
+### Where it prints
+- **Advances register:** a column on screen and in Excel; in the PDF beside each project, under the purpose.
+- **Expense claim:** in the PDF under the project of each row, in Excel in a column of its own. Under each project, what each of its codes cost;
+  in Excel a table "Cost by project code" with live formulas.
+- **Employee report (PDF, Excel):** the Advances table had no project. It has the project and its code.
+- The lists of advances and of claims, and the advances offered to a claim, show the code beside the project.
+
+### The build (build-min.js)
+- It stopped in this repository, because the DWG reader's files are in Vendor/ and it looked in vendor/libredwg/ only. It finds them in either, as sw.js and the audit do.
+
+### What stayed the same
+- Where no project uses codes, the advances register and the claim print as they did.
+- Amounts, totals, settlement and the project's costs in Finance are not touched.
+
+### Files
+New: tests/checks-v354.cjs. Changed: 03, 12, 16, 25, 67, sw.js, build-min.js, audit-package.js, README, min/.
+
+### Known limits
+- Advances and claims saved before this version have no code and print "—" or "No code". Edit one to choose its code.
+- An advance has one code for each project, and no amounts per code: the money by code is in the claims.
+- A phone still on v353 that saves a claim again drops the codes of its rows. Update the phones first.
+- Not tried: a real phone, paper.
+
+---
+
 ## v353 — 2026-12-28
 Built on v352. **The app works with the rules it has (v72).** No new rule, no new APK.
 Two new modules (87, 88) load with the drawing editor.

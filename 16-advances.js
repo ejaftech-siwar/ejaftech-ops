@@ -82,6 +82,19 @@ function advProjectsOf(a){
   return one?[one]:[];
 }
 Object.assign(window,{advProjectsOf});
+// ═══ PROJECT CODE (v354) ═══ the project says which job, its code which contract or
+// part of it. An advance keeps one code for each of its projects, in the shape
+// overtime and travel use (projectCode, projectCodes: recCodeOf in 01-core.js);
+// a claim line keeps the code of its one project in l.projectCode. A code is
+// never guessed: what was saved without one prints "\u2014" until it is chosen.
+// As in the other reports, nothing about codes shows where no project uses them.
+function advProjCodeHTML(a, sep, style){       // "Project \u203a Code" for each project of an advance
+  return advProjectsOf(a).map(p=>{ const c=recCodeOf(a,p);
+    return escapeHtml(p)+(c?` <span style="${style||"font-weight:700;color:#E65100"}">\u203a ${escapeHtml(c)}</span>`:""); }).join(sep||" \u00b7 ");
+}
+function exrLineCode(l){ return String((l&&l.projectCode)||"").trim(); }
+function exrCodesUsed(lines){ return (lines||[]).some(l=>!!exrLineCode(l) || projCodeList(l&&l.project).length>0); }
+Object.assign(window,{advProjCodeHTML, exrLineCode, exrCodesUsed});
 window._adv     = window._adv     || advBlank();
 window._advId   = window._advId   || null;
 window._advView = window._advView || "list";
@@ -226,10 +239,12 @@ window.advProjToggle = function(name){
   const L=_advProjList(), n=String(name||"").trim();
   if(!n) return;
   const i=L.indexOf(n);
+  const was=L.slice();
   if(i>=0) L.splice(i,1); else L.push(n);
+  hrCodesSync(window._adv, was);
   render();
 };
-window.advProjDel = function(i){ _advProjList().splice(i,1); render(); };
+window.advProjDel = function(i){ const L=_advProjList(), was=L.slice(); L.splice(i,1); hrCodesSync(window._adv, was); render(); };
 // Free text, for a job that is not on the projects list yet \u2014 a one-off site,
 // or a name the office uses before the project record is created.
 window.advProjAdd = function(){
@@ -238,11 +253,13 @@ window.advProjAdd = function(){
   if(!raw) return toast("\u26a0 Type a project name first");
   // Several can be pasted at once, separated by a comma.
   const parts=raw.split(/[,\u060c]/).map(s=>s.trim()).filter(Boolean);
+  const was=L.slice();
   let added=0;
   parts.forEach(p=>{
     if(L.some(x=>String(x).toLowerCase()===p.toLowerCase())) return;
     L.push(p); added++;
   });
+  hrCodesSync(window._adv, was);
   window._advProjDraft="";
   render();
   toast(added?`${added} project(s) added \u2713`:"Already on this advance");
@@ -276,6 +293,7 @@ window.advSave  = async function(){
     // Mirrored so the global search index and every older screen that reads a
     // plain `project` string keep working without being touched.
     project: advProjList.join(" \u00b7 "),
+    ...hrCodesOut({...a, projects:advProjList}),       // v354
     date:a.date||"", usd, iqd,
     purpose:String(a.purpose).trim(), ref:String(a.ref||"").trim(),
     method:String(a.method||"").trim(), notes:String(a.notes||""),
@@ -302,7 +320,7 @@ window.advDel = async function(id){
 // ║  B.  EXPENSE REPORT (reimbursement claim)                            ║
 // ╚═══════════════════════════════════════════════════════════════════════╝
 function exrLineBlank(){
-  const L={date:"", desc:"", invoiceNo:"", project:""};
+  const L={date:"", desc:"", invoiceNo:"", project:"", projectCode:""};
   EXR_GROUPS.forEach(g=>{ L[g.k+"USD"]=""; L[g.k+"IQD"]=""; });
   return L;
 }
@@ -346,6 +364,19 @@ function exrTotals(r){
     if(!byProject[key]) byProject[key]={usd:0, iqd:0, lines:0};
     byProject[key].usd+=u; byProject[key].iqd+=q; byProject[key].lines++;
   });
+  // v354: the same money once more by project and code. The rows of one project
+  // add up to that project's own row.
+  const byCode={};
+  lines.forEach(l=>{
+    let u=0, q=0;
+    EXR_GROUPS.forEach(g=>{ u+=num(l[g.k+"USD"]); q+=num(l[g.k+"IQD"]); });
+    if(!u && !q && !String(l.desc||"").trim()) return;
+    const p=String(l.project||"").trim() || "\u2014 Unassigned", c=exrLineCode(l), k=p+"\u0001"+c;
+    const x=byCode[k]||(byCode[k]={project:p, code:c, usd:0, iqd:0, lines:0});
+    x.usd+=u; x.iqd+=q; x.lines++;
+  });
+  const codeRows=Object.values(byCode).map(x=>({...x, usd:+x.usd.toFixed(2), iqd:Math.round(x.iqd)}))
+    .sort((a,b)=>a.project.localeCompare(b.project) || (!a.code)-(!b.code) || a.code.localeCompare(b.code));
   const projectRows=Object.keys(byProject).sort((a,b)=>{
     if(a.startsWith("\u2014")) return 1;
     if(b.startsWith("\u2014")) return -1;
@@ -361,7 +392,7 @@ function exrTotals(r){
   const dueIQD = subIQD - advIQD;
   const filled = lines.filter(l=>String(l.desc||"").trim() ||
     EXR_GROUPS.some(g=>num(l[g.k+"USD"])||num(l[g.k+"IQD"]))).length;
-  return {byGroup, byProject, projectRows, subUSD:+subUSD.toFixed(2), subIQD:Math.round(subIQD),
+  return {byGroup, byProject, projectRows, codeRows, subUSD:+subUSD.toFixed(2), subIQD:Math.round(subIQD),
           advUSD:+advUSD.toFixed(2), advIQD:Math.round(advIQD),
           dueUSD:+dueUSD.toFixed(2), dueIQD:Math.round(dueIQD),
           lines:lines.length, filled,
@@ -422,8 +453,28 @@ window.exrLineDel = function(i){
 };
 window.exrLineSet = function(i,k,v){
   const l=window._exr.lines[i]; if(!l) return;
-  l[k]=v; exrRefresh();
+  l[k]=v;
+  if(k==="project"){                       // v354: a code belongs to its project and goes with it
+    if(!projCodeList(v).includes(exrLineCode(l))) l.projectCode="";
+    const e=document.getElementById("exrCode_"+i); if(e) e.innerHTML=exrCodeCell(l,i);
+  }
+  exrRefresh();
 };
+// v354: the code of one expense row, chosen from the codes of its own project.
+function exrCodeCell(l,i){
+  const codes=projCodeList(l.project), cur=exrLineCode(l);
+  if(!codes.length && !cur) return `<div style="text-align:center;font-size:10px;color:var(--muted)">${l.project?"no codes":"\u2014"}</div>`;
+  return `<select aria-label="Project code" onchange="exrLineSet(${i},'projectCode',this.value)" style="width:100%;font-size:11px;padding:5px">
+    <option value="">\u2014</option>
+    ${codes.map(c=>`<option value="${escapeHtml(c)}" ${cur===c?"selected":""}>${escapeHtml(c)}</option>`).join("")}
+    ${cur&&!codes.includes(cur)?`<option value="${escapeHtml(cur)}" selected>${escapeHtml(cur)} (no longer on the project)</option>`:""}</select>`;
+}
+// The codes under a project's row: only where at least one of its rows has one.
+function exrCodeRowsOf(t,name){
+  const L=(t.codeRows||[]).filter(x=>x.project===name);
+  return L.some(x=>x.code) ? L : [];
+}
+Object.assign(window,{exrCodeCell, exrCodeRowsOf});
 // The project breakdown as a table body. Built once as a string so the form
 // and the live refresh cannot drift apart into two different layouts.
 function exrProjectRowsHTML(t){
@@ -434,7 +485,12 @@ function exrProjectRowsHTML(t){
     <td style="${TD}">${escapeHtml(p.name)}</td>
     <td style="${TD};text-align:center;color:var(--muted)">${p.lines}</td>
     <td style="${TD};text-align:right">${p.usd?_usd(p.usd):"\u2014"}</td>
-    <td style="${TD};text-align:right">${p.iqd?p.iqd.toLocaleString("en-US"):"\u2014"}</td></tr>`).join("");
+    <td style="${TD};text-align:right">${p.iqd?p.iqd.toLocaleString("en-US"):"\u2014"}</td></tr>`
+    + exrCodeRowsOf(t,p.name).map(c=>`<tr style="color:var(--muted)">
+    <td style="${TD};padding-left:20px">\u203a ${c.code?`<span style="font-weight:700;color:#E65100">${escapeHtml(c.code)}</span>`:"No code"}</td>
+    <td style="${TD};text-align:center">${c.lines}</td>
+    <td style="${TD};text-align:right">${c.usd?_usd(c.usd):"\u2014"}</td>
+    <td style="${TD};text-align:right">${c.iqd?c.iqd.toLocaleString("en-US"):"\u2014"}</td></tr>`).join("")).join("");
   // The check row exists so a reader can see the parts add back to the whole.
   return body + `<tr>
     <td style="${TD};font-weight:700">All projects</td>
@@ -610,7 +666,8 @@ window.exrSave = async function(){
         EXR_GROUPS.some(g=>num(l[g.k+"USD"])||num(l[g.k+"IQD"])))
       .map(l=>{
         const o={date:String(l.date||""), desc:String(l.desc||"").trim(),
-                 invoiceNo:String(l.invoiceNo||"").trim(), project:String(l.project||"").trim()};
+                 invoiceNo:String(l.invoiceNo||"").trim(), project:String(l.project||"").trim(),
+                 projectCode:String(l.project||"").trim()?exrLineCode(l):""};       // v354
         EXR_GROUPS.forEach(g=>{ o[g.k+"USD"]=num(l[g.k+"USD"]); o[g.k+"IQD"]=num(l[g.k+"IQD"]); });
         return o;
       }),
@@ -817,6 +874,7 @@ function renderAdvances(){
           <div style="font-size:10px;color:var(--muted);margin-top:5px;line-height:1.6">
             Tap a name to add or remove it. Anything not on the list can be typed in \u2014 useful for a site that has no project record yet. Separate several with a comma.
           </div></div>
+        ${hrCodeBlock("_adv", {note:"\u2014 optional, it prints on the advances reports", optional:true})}
         <div class="field"><label>Date</label><input type="date" value="${escapeHtml(a.date||"")}" onchange="advSet('date',this.value)"></div>
         <div class="field"><label>Reference</label><input value="${escapeHtml(a.ref||"")}" oninput="advSet('ref',this.value)" placeholder="Voucher / receipt no."></div>
         <div class="field"><label>Amount USD</label><input value="${escapeHtml(String(a.usd||""))}" oninput="advSet('usd',this.value)" inputmode="decimal" placeholder="0"></div>
@@ -867,7 +925,7 @@ function renderAdvances(){
           <div style="font-weight:700;font-size:13px">${escapeHtml(a.employee||"\u2014")}</div>
           <div style="font-size:10px;color:var(--muted);line-height:1.7">
             ${escapeHtml(a.purpose||"")}<br>
-            ${a.date?escapeHtml(fmtDate(a.date)):"\u2014"}${(()=>{const ps=advProjectsOf(a);return ps.length?" \u00b7 "+ps.map(p=>escapeHtml(p)).join(" \u00b7 "):"";})()}${a.ref?" \u00b7 "+escapeHtml(a.ref):""}
+            ${a.date?escapeHtml(fmtDate(a.date)):"\u2014"}${(()=>{const ps=advProjectsOf(a);return ps.length?" \u00b7 "+advProjCodeHTML(a):"";})()}${a.ref?" \u00b7 "+escapeHtml(a.ref):""}
           </div>
         </div>
         <span style="background:${S.bg};color:${S.fg};padding:2px 9px;border-radius:10px;font-size:10px;font-weight:700;white-space:nowrap">${S.lb}</span>
@@ -972,7 +1030,7 @@ function renderAdvancesRegister(){
   const f=window._advRep;
   // v347: someone who has left and still holds an advance can be picked too
   const people=[...new Set([...((typeof allEmployees==="function")?allEmployees():[]), ...(state.advances||[]).map(a=>String((a&&a.employee)||"").trim())])].filter(Boolean).sort();
-  const rows=advRegRows(), T=advRegTotals(rows);
+  const rows=advRegRows(), T=advRegTotals(rows), cc=codeColWanted(rows.map(r=>r.a));   // v354
   const TD='padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px';
   const NM=TD+';text-align:right;white-space:nowrap';
   const money=(u,q)=>`${u?_usd(u):"\u2014"}${q?`<br><span style="color:var(--muted)">${q.toLocaleString("en-US")} IQD</span>`:""}`;
@@ -1027,6 +1085,7 @@ function renderAdvancesRegister(){
         <th>Reference</th>
         <th>Purpose</th>
         <th>Projects</th>
+        ${cc?`<th>Project code</th>`:""}
         <th>Issued by</th>
         <th style="text-align:right">Advanced</th>
         <th style="text-align:right">Accounted</th>
@@ -1041,6 +1100,7 @@ function renderAdvancesRegister(){
         <td>${escapeHtml(r.a.ref||"\u2014")}</td>
         <td style="white-space:normal;min-width:130px">${escapeHtml(r.a.purpose||"\u2014")}</td>
         <td style="white-space:normal;min-width:120px;font-size:10px">${ps.length?ps.map(p=>escapeHtml(p)).join(" \u00b7 "):"\u2014"}</td>
+        ${cc?`<td style="white-space:normal;min-width:90px">${recCodeTag(r.a)||"\u2014"}</td>`:""}
         <td>${escapeHtml(r.a.issuedBy||"\u2014")}</td>
         <td style="text-align:right">${money(r.usd,r.iqd)}</td>
         <td style="text-align:right">${(r.apUSD||r.apIQD)?money(r.apUSD,r.apIQD):"\u2014"}</td>
@@ -1054,7 +1114,7 @@ function renderAdvancesRegister(){
         </td>`:""}
       </tr>`;}).join("")}
       <tr style="background:var(--bg)">
-        <td style="font-weight:700;white-space:normal;position:sticky;left:0;background:var(--bg);z-index:1" colspan="6">Totals \u00b7 ${T.count} advance(s)</td>
+        <td style="font-weight:700;white-space:normal;position:sticky;left:0;background:var(--bg);z-index:1" colspan="${cc?7:6}">Totals \u00b7 ${T.count} advance(s)</td>
         <td style="text-align:right;font-weight:700">${money(T.usd,T.iqd)}</td>
         <td style="text-align:right;font-weight:700">${money(T.apUSD,T.apIQD)}</td>
         <td style="text-align:right;font-weight:700;color:#E65100">${money(T.outUSD,T.outIQD)}</td>
@@ -1087,7 +1147,7 @@ Object.assign(window,{renderAdvancesRegister});
 
 // ── Advances register \u2192 PDF, in the same house style as every other document.
 window.advRegisterPDF = async function(){
-  const rows=advRegRows(), T=advRegTotals(rows), f=window._advRep;
+  const rows=advRegRows(), T=advRegTotals(rows), f=window._advRep, cc=codeColWanted(rows.map(r=>r.a));   // v354
   if(!rows.length) return toast("Nothing to print \u2014 no advances match the filters");
   const TH='padding:5px 6px;border:1px solid #D6E4F0;background:#03308B;color:#fff;text-align:center;font-size:8pt';
   const TD='padding:5px 6px;border:1px solid #D6E4F0;font-size:8.5pt';
@@ -1114,7 +1174,7 @@ window.advRegisterPDF = async function(){
       <th style="${TH};text-align:left">Employee</th>
       <th style="${TH};width:60px">Date</th>
       <th style="${TH};width:62px">Reference</th>
-      <th style="${TH};text-align:left">Purpose</th>
+      <th style="${TH};text-align:left">Purpose${cc?" / Project \u203a Code":""}</th>
       <th style="${TH};width:66px">Issued by</th>
       <th style="${TH};width:74px">Advanced</th>
       <th style="${TH};width:74px">Accounted</th>
@@ -1127,7 +1187,7 @@ window.advRegisterPDF = async function(){
       <td style="${TD}">${escapeHtml(r.a.employee||"\u2014")}</td>
       <td style="${TD};text-align:center">${r.a.date?escapeHtml(fmtDate(r.a.date)):"\u2014"}</td>
       <td style="${TD};text-align:center">${escapeHtml(r.a.ref||"\u2014")}</td>
-      <td style="${TD}">${escapeHtml(r.a.purpose||"\u2014")}${ps.length?`<br><span style="font-size:7.5pt;color:#555">${ps.map(p=>escapeHtml(p)).join(" \u00b7 ")}</span>`:""}</td>
+      <td style="${TD}">${escapeHtml(r.a.purpose||"\u2014")}${ps.length?`<br><span style="font-size:7.5pt;color:#555">${advProjCodeHTML(r.a, cc?"<br>":" \u00b7 ", "font-weight:700;color:#B34700")}</span>`:""}</td>
       <td style="${TD};text-align:center">${escapeHtml(r.a.issuedBy||"\u2014")}</td>
       <td style="${NUM}">${m(r.usd,r.iqd)||"\u2014"}</td>
       <td style="${NUM}">${m(r.apUSD,r.apIQD)||"\u2014"}</td>
@@ -1181,6 +1241,9 @@ window.advRegisterPDF = async function(){
 window.advRegisterExcel = async function(){
   if(!await needLib("XLSX","Excel export")) return;
   const rows=advRegRows(), T=advRegTotals(rows), f=window._advRep;
+  // v354: the code has a column of its own after Projects, so what follows moves by one
+  const cc=codeColWanted(rows.map(r=>r.a)), k=cc?1:0, X=i=>String.fromCharCode(65+i+k);
+  const [aU,aI,cU,cI,oU,oI]=[6,7,8,9,10,11].map(X);
   if(!rows.length) return toast("Nothing to export \u2014 no advances match the filters");
   if(typeof XLSX==="undefined") return toast("Excel engine not loaded");
   try{
@@ -1198,7 +1261,7 @@ window.advRegisterExcel = async function(){
   A.push(["Advances Register" + (manualRef?"  \u00b7  "+manualRef:"")]);
   A.push([`${f.employee||"All employees"}  \u00b7  ${per}  \u00b7  ${stLabel}`]);
   A.push([]);
-  A.push(["Employee","Date","Reference","Purpose","Projects","Issued by",
+  A.push(["Employee","Date","Reference","Purpose","Projects",...(cc?["Project code"]:[]),"Issued by",
           "Advanced USD","Advanced IQD","Accounted USD","Accounted IQD",
           "Outstanding USD","Outstanding IQD","Status"]);
   const HDR=A.length-1;                       // 0-based index of the header row
@@ -1206,35 +1269,35 @@ window.advRegisterExcel = async function(){
   rows.forEach(r=>{
     const rn=A.length+1;
     A.push([r.a.employee||"", r.a.date||"", r.a.ref||"", r.a.purpose||"",
-            advProjectsOf(r.a).join(" \u00b7 "), r.a.issuedBy||"",
+            advProjectsOf(r.a).join(" \u00b7 "), ...(cc?[recCodeText(r.a)]:[]), r.a.issuedBy||"",
             r.usd||0, r.iqd||0, r.apUSD||0, r.apIQD||0,
             // Live: correct an accounted figure and the balance re-computes.
             // v342: closed by hand, nothing is held any more \u2014 the sheet showed the
             // written-off balance as outstanding, unlike the screen and the PDF.
-            r.closed?0:_xf(`MAX(0,G${rn}-I${rn})`, r.outUSD), r.closed?0:_xf(`MAX(0,H${rn}-J${rn})`, r.outIQD),
+            r.closed?0:_xf(`MAX(0,${aU}${rn}-${cU}${rn})`, r.outUSD), r.closed?0:_xf(`MAX(0,${aI}${rn}-${cI}${rn})`, r.outIQD),
             (ADV_STATUS[r.st]||{lb:""}).lb]);
   });
   const LAST=A.length;
   const TOTROW=A.length;                       // 0-based index of the total row
-  A.push([`TOTAL \u00b7 ${T.count} advance(s)`,"","","","","",
-    _xf(`SUM(G${FIRST}:G${LAST})`,T.usd),_xf(`SUM(H${FIRST}:H${LAST})`,T.iqd),
-    _xf(`SUM(I${FIRST}:I${LAST})`,T.apUSD),_xf(`SUM(J${FIRST}:J${LAST})`,T.apIQD),
-    _xf(`SUM(K${FIRST}:K${LAST})`,T.outUSD),_xf(`SUM(L${FIRST}:L${LAST})`,T.outIQD),""]);
+  A.push([`TOTAL \u00b7 ${T.count} advance(s)`,"","","","","",...(cc?[""]:[]),
+    _xf(`SUM(${aU}${FIRST}:${aU}${LAST})`,T.usd),_xf(`SUM(${aI}${FIRST}:${aI}${LAST})`,T.iqd),
+    _xf(`SUM(${cU}${FIRST}:${cU}${LAST})`,T.apUSD),_xf(`SUM(${cI}${FIRST}:${cI}${LAST})`,T.apIQD),
+    _xf(`SUM(${oU}${FIRST}:${oU}${LAST})`,T.outUSD),_xf(`SUM(${oI}${FIRST}:${oI}${LAST})`,T.outIQD),""]);
   A.push([]);
   A.push(["US dollars and Iraqi dinars are held in separate columns and are never added together. Outstanding balances are live formulas."]);
 
   const ws=XLSX.utils.aoa_to_sheet(A);
-  ws["!cols"]=[{wch:22},{wch:12},{wch:15},{wch:30},{wch:24},{wch:18},
+  ws["!cols"]=[{wch:22},{wch:12},{wch:15},{wch:30},{wch:24},...(cc?[{wch:22}]:[]),{wch:18},
                {wch:15},{wch:16},{wch:15},{wch:16},{wch:16},{wch:17},{wch:16}];
-  ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:12}},
-                 {s:{r:1,c:0},e:{r:1,c:12}},
-                 {s:{r:2,c:0},e:{r:2,c:12}},
-                 {s:{r:TOTROW,c:0},e:{r:TOTROW,c:5}},
-                 {s:{r:A.length-1,c:0},e:{r:A.length-1,c:12}}];
+  ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:12+k}},
+                 {s:{r:1,c:0},e:{r:1,c:12+k}},
+                 {s:{r:2,c:0},e:{r:2,c:12+k}},
+                 {s:{r:TOTROW,c:0},e:{r:TOTROW,c:5+k}},
+                 {s:{r:A.length-1,c:0},e:{r:A.length-1,c:12+k}}];
   if(typeof xlDress==="function") xlDress(ws, {
     rows:{0:"title", 1:"subtitle", 2:"subtitle", [HDR]:"header", [TOTROW]:"total",
           [A.length-1]:"note"},
-    colStyles:{0:"label", 1:"date", 6:"usd", 7:"iqd", 8:"usd", 9:"iqd", 10:"usd", 11:"iqd"},
+    colStyles:{0:"label", 1:"date", [6+k]:"usd", [7+k]:"iqd", [8+k]:"usd", [9+k]:"iqd", [10+k]:"usd", [11+k]:"iqd"},
     rowsHt:[{hpt:26},{hpt:18},{hpt:16},{hpt:6},{hpt:30}]
   });
 
@@ -1250,10 +1313,10 @@ window.advRegisterExcel = async function(){
     const nm=`"${String(e.name).replace(/"/g,'""')}"`;
     B.push([e.name,
       _xf(`COUNTIF(Advances!$A$${FIRST}:$A$${LAST},${nm})`, e.n),
-      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$G$${FIRST}:$G$${LAST})`, e.usd),
-      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$H$${FIRST}:$H$${LAST})`, e.iqd),
-      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$K$${FIRST}:$K$${LAST})`, e.outUSD),
-      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$L$${FIRST}:$L$${LAST})`, e.outIQD)]);
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$${aU}$${FIRST}:$${aU}$${LAST})`, e.usd),
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$${aI}$${FIRST}:$${aI}$${LAST})`, e.iqd),
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$${oU}$${FIRST}:$${oU}$${LAST})`, e.outUSD),
+      _xf(`SUMIF(Advances!$A$${FIRST}:$A$${LAST},${nm},Advances!$${oI}$${FIRST}:$${oI}$${LAST})`, e.outIQD)]);
   });
   const EL=B.length, BTOT=B.length;
   B.push(["TOTAL",_xf(`SUM(B${EF}:B${EL})`,T.count),_xf(`SUM(C${EF}:C${EL})`,T.usd),
@@ -1299,6 +1362,7 @@ function renderExpenseClaims(){
         + (rest.length?`<optgroup label="${scope.length?"Other projects":"Projects"}">${rest.map(opt).join("")}</optgroup>`:"")
         + ((cur && !projects.includes(String(cur)))?`<option selected>${escapeHtml(String(cur))}</option>`:"");
     };
+    const cc=projects.some(p=>projCodeList(p).length) || exrCodesUsed(r.lines);          // v354: the code column
     const GH=(g)=>`<th colspan="2" style="padding:4px;border:1px solid var(--line);font-size:10px;text-align:center;background:var(--bg)">${g.ic} ${escapeHtml(g.lb)}</th>`;
     return `<div class="card">
       <div class="sec-hdr" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1361,12 +1425,13 @@ function renderExpenseClaims(){
     <div class="card">
       <div class="sec-hdr">Expenses <span style="font-size:10px;color:var(--muted);font-weight:500">(${t.filled} of ${t.lines} rows used)</span></div>
       <div style="font-size:10px;color:var(--muted);margin:-6px 0 8px">Swipe the grid sideways to reach every column.</div>
-      <div class="tbl-wrap"><table style="border-collapse:collapse;min-width:900px;width:100%">
+      <div class="tbl-wrap"><table style="border-collapse:collapse;min-width:${cc?1010:900}px;width:100%">
         <thead>
           <tr><th rowspan="2" style="padding:4px;border:1px solid var(--line);font-size:10px;background:var(--bg);width:110px">Date</th>
               <th rowspan="2" style="padding:4px;border:1px solid var(--line);font-size:10px;background:var(--bg);min-width:190px">Description<br><span style="font-weight:400">(from beginning to destination)</span></th>
               <th rowspan="2" style="padding:4px;border:1px solid var(--line);font-size:10px;background:var(--bg);width:96px">Invoice nu.</th>
               <th rowspan="2" style="padding:4px;border:1px solid var(--line);font-size:10px;background:var(--bg);width:130px">Project</th>
+              ${cc?`<th rowspan="2" style="padding:4px;border:1px solid var(--line);font-size:10px;background:var(--bg);width:110px">Project code</th>`:""}
               ${EXR_GROUPS.map(GH).join("")}
               <th rowspan="2" style="padding:4px;border:1px solid var(--line);width:34px;background:var(--bg)"></th></tr>
           <tr>${EXR_GROUPS.map(()=>`<th style="padding:3px;border:1px solid var(--line);font-size:9px;background:var(--bg);width:78px">USD</th><th style="padding:3px;border:1px solid var(--line);font-size:9px;background:var(--bg);width:88px">IQD</th>`).join("")}</tr>
@@ -1377,12 +1442,13 @@ function renderExpenseClaims(){
           <td style="padding:2px;border:1px solid var(--line)"><input value="${escapeHtml(l.invoiceNo||"")}" oninput="exrLineSet(${i},'invoiceNo',this.value)" style="width:100%;font-size:11px;padding:5px"></td>
           <td style="padding:2px;border:1px solid var(--line)"><select onchange="exrLineSet(${i},'project',this.value)" style="width:100%;font-size:11px;padding:5px">
             ${_projOpts(l.project)}</select></td>
+          ${cc?`<td id="exrCode_${i}" style="padding:2px;border:1px solid var(--line)">${exrCodeCell(l,i)}</td>`:""}
           ${EXR_GROUPS.map(g=>`
             <td style="padding:2px;border:1px solid var(--line)"><input value="${escapeHtml(String(l[g.k+"USD"]||""))}" oninput="exrLineSet(${i},'${g.k}USD',this.value)" inputmode="decimal" style="width:100%;font-size:11px;padding:5px;text-align:right"></td>
             <td style="padding:2px;border:1px solid var(--line)"><input value="${escapeHtml(String(l[g.k+"IQD"]||""))}" oninput="exrLineSet(${i},'${g.k}IQD',this.value)" inputmode="decimal" style="width:100%;font-size:11px;padding:5px;text-align:right"></td>`).join("")}
           <td style="padding:2px;border:1px solid var(--line);text-align:center"><button class="btn btn-sm" style="background:#FDECEA;color:#C62828;border:none;padding:2px 6px;font-size:11px" onclick="exrLineDel(${i})">\u00d7</button></td>
         </tr>`).join("")}
-        <tr><td colspan="4" style="padding:6px 8px;border:1px solid var(--line);font-weight:700;font-size:11px;text-align:left">Totals</td>
+        <tr><td colspan="${cc?5:4}" style="padding:6px 8px;border:1px solid var(--line);font-weight:700;font-size:11px;text-align:left">Totals</td>
           ${EXR_GROUPS.map(g=>`
             <td style="padding:6px;border:1px solid var(--line);text-align:right;font-weight:700;font-size:11px" id="exrG_${g.k}_usd">${t.byGroup[g.k].usd?_usd(t.byGroup[g.k].usd):"\u2014"}</td>
             <td style="padding:6px;border:1px solid var(--line);text-align:right;font-weight:700;font-size:11px" id="exrG_${g.k}_iqd">${t.byGroup[g.k].iqd?t.byGroup[g.k].iqd.toLocaleString("en-US"):"\u2014"}</td>`).join("")}
@@ -1409,7 +1475,7 @@ function renderExpenseClaims(){
             return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--line)">
               <div style="flex:1;min-width:140px;font-size:11px;line-height:1.6">
                 <strong>${escapeHtml(a.ref||a.purpose||"Advance")}</strong>
-                <div style="color:var(--muted);font-size:10px">${a.date?escapeHtml(fmtDate(a.date)):"\u2014"}${a.project?" \u00b7 "+escapeHtml(a.project):""} \u00b7 outstanding ${o.usd>0?_usd(o.usd):""}${o.usd>0&&o.iqd>0?" + ":""}${o.iqd>0?_iqd(o.iqd):""}</div>
+                <div style="color:var(--muted);font-size:10px">${a.date?escapeHtml(fmtDate(a.date)):"\u2014"}${advProjectsOf(a).length?" \u00b7 "+advProjCodeHTML(a):""} \u00b7 outstanding ${o.usd>0?_usd(o.usd):""}${o.usd>0&&o.iqd>0?" + ":""}${o.iqd>0?_iqd(o.iqd):""}</div>
               </div>
               ${on?`<span style="font-size:10px;font-weight:700;color:#2E7D32;white-space:nowrap">\u2713 Added</span>`
                  :`<button class="btn btn-sm btn-primary" onclick="exrAddAdvance('${a.id}')">Add</button>`}
@@ -1502,7 +1568,8 @@ function renderExpenseClaims(){
             ${r.department?" \u00b7 "+escapeHtml(r.department):""}
             ${(()=>{ const ps=(t.projectRows||[]).filter(p=>!String(p.name).startsWith("\u2014"));
                      if(!ps.length) return "";
-                     return `<br><span style="color:var(--t03308B,#03308B);font-weight:700">${ps.map(p=>escapeHtml(p.name)).join(" \u00b7 ")}</span>`; })()}
+                     return `<br><span style="color:var(--t03308B,#03308B);font-weight:700">${ps.map(p=>{ const cs=exrCodeRowsOf(t,p.name).map(c=>c.code).filter(Boolean);
+                       return escapeHtml(p.name)+(cs.length?` <span style="color:#E65100">\u203a ${cs.map(c=>escapeHtml(c)).join(", ")}</span>`:""); }).join(" \u00b7 ")}</span>`; })()}
             ${(r.advanceIds||[]).length?`<br>${(r.advanceIds||[]).length} advance(s) applied`:""}
           </div>
         </div>
@@ -1556,6 +1623,7 @@ window.expenseClaimDoc = async function(id){
   // Counted section numbers: a new section can be inserted without renumbering
   // every heading below it by hand.
   const K=(()=>{let n=0;return()=>String(++n).padStart(2,"0");})();
+  const cc=exrCodesUsed(lines);            // v354: the code stands under the project; the eight money columns leave no room beside it
   const scope=(r.projects||[]).filter(Boolean);
   const pr=t.projectRows||[];
 
@@ -1580,7 +1648,7 @@ window.expenseClaimDoc = async function(id){
         <th rowspan="2" style="${TH};width:64px">Date</th>
         <th rowspan="2" style="${TH};text-align:left">Description<br><span style="font-weight:400">(from beginning to destination)</span></th>
         <th rowspan="2" style="${TH};width:60px">Invoice nu.</th>
-        <th rowspan="2" style="${TH};width:78px">Project</th>
+        <th rowspan="2" style="${TH};width:78px">Project${cc?"<br>Code":""}</th>
         ${EXR_GROUPS.map(g=>`<th colspan="2" style="${TH}">${escapeHtml(g.lb)}</th>`).join("")}
       </tr>
       <tr>${EXR_GROUPS.map(()=>`<th style="${TS};width:48px">USD</th><th style="${TS};width:56px">IQD</th>`).join("")}</tr>
@@ -1589,7 +1657,7 @@ window.expenseClaimDoc = async function(id){
       <td style="${TD}">${l.date?escapeHtml(fmtDate(l.date)):"\u2014"}</td>
       <td style="${TD}">${escapeHtml(l.desc||"\u2014")}</td>
       <td style="${TD};text-align:center">${escapeHtml(l.invoiceNo||"")}</td>
-      <td style="${TD};font-size:9px">${escapeHtml(l.project||"")}</td>
+      <td style="${TD};font-size:9px">${escapeHtml(l.project||"")}${exrLineCode(l)?`<br><strong style="color:#B34700">${escapeHtml(exrLineCode(l))}</strong>`:projCodeList(l.project).length?`<br><span style="color:#777">No code</span>`:""}</td>
       ${EXR_GROUPS.map(g=>`
         <td style="${NUM}">${num(l[g.k+"USD"])?escapeHtml(num(l[g.k+"USD"]).toLocaleString("en-US")):""}</td>
         <td style="${NUM}">${num(l[g.k+"IQD"])?escapeHtml(num(l[g.k+"IQD"]).toLocaleString("en-US")):""}</td>`).join("")}
@@ -1606,7 +1674,7 @@ window.expenseClaimDoc = async function(id){
     Each currency is totalled from its own columns only; US dollar and Iraqi dinar amounts are never combined into a single figure.
   </div>
 
-  ${pr.length?`<div class="ksec" style="page-break-inside:avoid"><span class="kbad">${K()}</span><h3>Cost by Project</h3></div>
+  ${pr.length?`<div class="ksec" style="page-break-inside:avoid"><span class="kbad">${K()}</span><h3>Cost by Project${cc?" and Code":""}</h3></div>
   <table style="border-collapse:collapse;width:100%">
     <thead><tr>
       <th style="${TH};text-align:left">Project</th>
@@ -1619,7 +1687,12 @@ window.expenseClaimDoc = async function(id){
       <td style="${TD};text-align:center">${p.lines}</td>
       <td style="${NUM}">${p.usd?escapeHtml(p.usd.toLocaleString("en-US")):"\u2014"}</td>
       <td style="${NUM}">${p.iqd?escapeHtml(p.iqd.toLocaleString("en-US")):"\u2014"}</td>
-    </tr>`).join("")}
+    </tr>${exrCodeRowsOf(t,p.name).map(c=>`<tr>
+      <td style="${TD};padding-left:20px;color:#555">\u203a ${c.code?`<strong style="color:#B34700">${escapeHtml(c.code)}</strong>`:"No code"}</td>
+      <td style="${TD};text-align:center;color:#555">${c.lines}</td>
+      <td style="${NUM};color:#555">${c.usd?escapeHtml(c.usd.toLocaleString("en-US")):"\u2014"}</td>
+      <td style="${NUM};color:#555">${c.iqd?escapeHtml(c.iqd.toLocaleString("en-US")):"\u2014"}</td>
+    </tr>`).join("")}`).join("")}
     <tr>
       <td style="${TD};font-weight:700;background:#F5F8FC">All projects</td>
       <td style="${TD};text-align:center;font-weight:700;background:#F5F8FC">${pr.reduce((s,p)=>s+p.lines,0)}</td>
@@ -1628,7 +1701,7 @@ window.expenseClaimDoc = async function(id){
     </tr></tbody>
   </table>
   <div style="margin-top:6px;font-size:9px;font-style:italic;color:#555;line-height:1.6">
-    Each project is totalled in both currencies side by side. The final line restates the whole claim, so the project figures can be checked against it.
+    Each project is totalled in both currencies side by side.${pr.some(p=>exrCodeRowsOf(t,p.name).length)?" The rows marked \u203a divide the project above them between its codes and are not added again.":""} The final line restates the whole claim, so the project figures can be checked against it.
   </div>`:""}
 
   <div class="ksec" style="page-break-inside:avoid"><span class="kbad">${K()}</span><h3>Settlement</h3></div>
@@ -1686,6 +1759,8 @@ window.expenseClaimExcel = async function(id){
     const t=exrTotals(r);
     const lines=(r.lines||[]).filter(l=>String(l.desc||"").trim() ||
       EXR_GROUPS.some(g=>num(l[g.k+"USD"])||num(l[g.k+"IQD"])));
+    // v354: the code has a column of its own (E) after the project; G0 is the first money column
+    const cc=exrCodesUsed(lines), G0=cc?5:4;
     const A=[];
     // Single-use, exactly like the PDF: it stamps this document and then clears
     // itself, so the next export is not silently given the same number.
@@ -1705,15 +1780,15 @@ window.expenseClaimExcel = async function(id){
     A.push([]);
 
     // Two header rows, mirroring the merged group headings of the paper form.
-    const hdr1=["Date","Description (from beginning to destination)","Invoice nu.","Project"];
-    const hdr2=["","","",""];
+    const hdr1=["Date","Description (from beginning to destination)","Invoice nu.","Project",...(cc?["Project code"]:[])];
+    const hdr2=new Array(G0).fill("");
     EXR_GROUPS.forEach(g=>{ hdr1.push(g.lb, ""); hdr2.push("USD","IQD"); });
     const HDR_ROW=A.length;                 // 0-based index of hdr1
     A.push(hdr1); A.push(hdr2);
 
     const FIRST=A.length+1;                 // 1-based spreadsheet row of the first data line
     lines.forEach(l=>{
-      const row=[l.date||"", l.desc||"", l.invoiceNo||"", l.project||""];
+      const row=[l.date||"", l.desc||"", l.invoiceNo||"", l.project||"", ...(cc?[exrLineCode(l)||"\u2014"]:[])];
       EXR_GROUPS.forEach(g=>{
         row.push(num(l[g.k+"USD"])||"", num(l[g.k+"IQD"])||"");
       });
@@ -1723,9 +1798,9 @@ window.expenseClaimExcel = async function(id){
     const col=(i)=>{ let s="",n=i; do{ s=String.fromCharCode(65+(n%26))+s; n=Math.floor(n/26)-1; }while(n>=0); return s; };
 
     // Per-group totals as real formulas, so an edited cell re-totals itself.
-    const totals=["Totals","","",""];
+    const totals=["Totals",...new Array(G0-1).fill("")];
     EXR_GROUPS.forEach((g,gi)=>{
-      const cU=col(4+gi*2), cI=col(5+gi*2);
+      const cU=col(G0+gi*2), cI=col(G0+1+gi*2);
       totals.push(lines.length?_xf(`SUM(${cU}${FIRST}:${cU}${LAST})`, t.byGroup[g.k].usd):0);
       totals.push(lines.length?_xf(`SUM(${cI}${FIRST}:${cI}${LAST})`, t.byGroup[g.k].iqd):0);
     });
@@ -1733,12 +1808,12 @@ window.expenseClaimExcel = async function(id){
     const TOT=A.length;                     // 1-based row of the totals line
 
     // Currency subtotals, each from ITS OWN four cells only.
-    const usdCells=EXR_GROUPS.map((_,gi)=>`${col(4+gi*2)}${TOT}`).join(",");
-    const iqdCells=EXR_GROUPS.map((_,gi)=>`${col(5+gi*2)}${TOT}`).join(",");
+    const usdCells=EXR_GROUPS.map((_,gi)=>`${col(G0+gi*2)}${TOT}`).join(",");
+    const iqdCells=EXR_GROUPS.map((_,gi)=>`${col(G0+1+gi*2)}${TOT}`).join(",");
     // The two currencies keep their own columns \u2014 the last two money columns of
     // the grid \u2014 so the settlement lines up under the figures it settles.
-    let _proj=null, _adv=null;              // section anchors for the styling pass
-    const NC = 4+EXR_GROUPS.length*2;       // total column count
+    let _proj=null, _code=null, _adv=null;              // section anchors for the styling pass
+    const NC = G0+EXR_GROUPS.length*2;       // total column count
     const cUSD = col(NC-2), cIQD = col(NC-1);
     const padRows=[];                       // rows whose label spans A..J
     const pad = (label, usd, iqd)=>{
@@ -1788,7 +1863,7 @@ window.expenseClaimExcel = async function(id){
       named.forEach(nm=>{
         const crit=`"${String(nm).replace(/"/g,'""')}"`;
         const sums=(off)=>EXR_GROUPS.map((_,gi)=>
-          `SUMIF($D$${FIRST}:$D$${LAST},${crit},${col(4+gi*2+off)}$${FIRST}:${col(4+gi*2+off)}$${LAST})`).join("+");
+          `SUMIF($D$${FIRST}:$D$${LAST},${crit},${col(G0+gi*2+off)}$${FIRST}:${col(G0+gi*2+off)}$${LAST})`).join("+");
         A.push(pad(nm, _xf(sums(0), _spent[nm].usd), _xf(sums(1), _spent[nm].iqd)));
       });
       const NLAST=A.length;                 // last named-project row
@@ -1796,8 +1871,8 @@ window.expenseClaimExcel = async function(id){
         // Remainder, so the parts always reconcile with the whole.
         const nc=named.length?`-SUM(${cUSD}${PFIRST}:${cUSD}${NLAST})`:"";
         const nd=named.length?`-SUM(${cIQD}${PFIRST}:${cIQD}${NLAST})`:"";
-        const usdCellsT=EXR_GROUPS.map((_,gi)=>`${col(4+gi*2)}${TOT}`).join(",");
-        const iqdCellsT=EXR_GROUPS.map((_,gi)=>`${col(5+gi*2)}${TOT}`).join(",");
+        const usdCellsT=EXR_GROUPS.map((_,gi)=>`${col(G0+gi*2)}${TOT}`).join(",");
+        const iqdCellsT=EXR_GROUPS.map((_,gi)=>`${col(G0+1+gi*2)}${TOT}`).join(",");
         A.push(pad("\u2014 Unassigned",
                 _xf(`SUM(${usdCellsT})${nc}`, _spent["\u2014 Unassigned"].usd),
                 _xf(`SUM(${iqdCellsT})${nd}`, _spent["\u2014 Unassigned"].iqd)));
@@ -1809,6 +1884,34 @@ window.expenseClaimExcel = async function(id){
       const PTOT=A.length-1;                // 0-based, for total styling
       A.push(["These project rows re-total themselves from the table above, and must add back to the claim subtotals."]);
       _proj={hdr:PHDR, tot:PTOT};
+
+      // v354: the same money by project and code. The code is compared exactly
+      // (SUMPRODUCT): SUMIF reads "012" and "12" as one number.
+      const cr=t.codeRows.filter(c=>(c.usd>0||c.iqd>0) && !c.project.startsWith("\u2014"));
+      if(cr.some(c=>c.code)){
+        A.push([]);
+        A.push(["Cost by project code"]);
+        A.push(pad("Project \u203a Code","USD","IQD"));
+        const CHDR=A.length-1, CFIRST=A.length+1;
+        const q=s=>`"${String(s).replace(/"/g,'""')}"`;
+        cr.forEach(c=>{
+          const sums=(off)=>EXR_GROUPS.map((_,gi)=>{ const L=col(G0+gi*2+off);
+            return `SUMPRODUCT(($D$${FIRST}:$D$${LAST}=${q(c.project)})*($E$${FIRST}:$E$${LAST}=${q(c.code||"\u2014")}),${L}$${FIRST}:${L}$${LAST})`; }).join("+");
+          A.push(pad(`${c.project} \u203a ${c.code||"No code"}`, _xf(sums(0), c.usd), _xf(sums(1), c.iqd)));
+        });
+        const CLAST=A.length;
+        if(hasUnassigned){
+          const un=_spent["\u2014 Unassigned"];
+          A.push(pad("\u2014 Unassigned",
+            _xf(`${cUSD}${SUB}-SUM(${cUSD}${CFIRST}:${cUSD}${CLAST})`, un.usd),
+            _xf(`${cIQD}${SUB}-SUM(${cIQD}${CFIRST}:${cIQD}${CLAST})`, un.iqd)));
+        }
+        const CEND=A.length;
+        A.push(pad("All project codes",
+          _xf(`SUM(${cUSD}${CFIRST}:${cUSD}${CEND})`, t.subUSD),
+          _xf(`SUM(${cIQD}${CFIRST}:${cIQD}${CEND})`, t.subIQD)));
+        _code={hdr:CHDR, tot:A.length-1};
+      }
     }
 
     A.push([]);
@@ -1836,15 +1939,15 @@ window.expenseClaimExcel = async function(id){
     const ws=XLSX.utils.aoa_to_sheet(A);
     // Column A carries both dates and the long settlement labels, so it is
     // sized for the longest of them rather than for a date alone.
-    ws["!cols"]=[{wch:34},{wch:40},{wch:14},{wch:22}]
+    ws["!cols"]=[{wch:34},{wch:40},{wch:14},{wch:22},...(cc?[{wch:18}]:[])]
       .concat(EXR_GROUPS.flatMap(()=>[{wch:13},{wch:16}]));
     // Merge the group headings so the sheet reads like the printed form.
-    const merges=[{s:{r:0,c:0},e:{r:0,c:3+EXR_GROUPS.length*2}},
-                  {s:{r:1,c:0},e:{r:1,c:3+EXR_GROUPS.length*2}}];
+    const merges=[{s:{r:0,c:0},e:{r:0,c:NC-1}},
+                  {s:{r:1,c:0},e:{r:1,c:NC-1}}];
     EXR_GROUPS.forEach((_,gi)=>{
-      merges.push({s:{r:HDR_ROW,c:4+gi*2}, e:{r:HDR_ROW,c:5+gi*2}});
+      merges.push({s:{r:HDR_ROW,c:G0+gi*2}, e:{r:HDR_ROW,c:G0+1+gi*2}});
     });
-    ["A","B","C","D"].forEach((_,i)=>merges.push({s:{r:HDR_ROW,c:i},e:{r:HDR_ROW+1,c:i}}));
+    hdr2.slice(0,G0).forEach((_,i)=>merges.push({s:{r:HDR_ROW,c:i},e:{r:HDR_ROW+1,c:i}}));
     // Each summary label spans A..J so it ends beside its figures instead of
     // leaving most of a page blank between the name and the number.
     padRows.forEach(r=>merges.push({s:{r,c:0},e:{r,c:NC-3}}));
@@ -1856,6 +1959,7 @@ window.expenseClaimExcel = async function(id){
                     [HDR_ROW]:"header", [HDR_ROW+1]:"header",
                     [SET_HDR]:"header", [SET_TOT]:"total"};
       if(_proj){ rowMap[_proj.hdr]="header"; rowMap[_proj.tot]="total"; }
+      if(_code){ rowMap[_code.hdr]="header"; rowMap[_code.tot]="total"; }
       if(_adv){  rowMap[_adv.hdr]="header";  rowMap[_adv.tot]="total"; }
       // The label cell of each summary row: same style as its row, but pushed
       // right so it sits against the numbers.
@@ -1870,13 +1974,13 @@ window.expenseClaimExcel = async function(id){
         match:[
           [/^(Employee name|Department|Date|Status|Projects covered|Exchange rate|Approved by)$/, "label"],
           [/^Totals$/, "total"],
-          [/^(Cost by project|Advances applied|Notes)$/, "section"],
+          [/^(Cost by project|Cost by project code|Advances applied|Notes)$/, "section"],
           [/^(These project rows|US dollar and Iraqi)/, "note"],
           [/^(Completed by|Signature)$/, "label"]
         ],
-        // Columns 4+ are the money pairs: USD then IQD for each group, so the
+        // Columns G0+ are the money pairs: USD then IQD for each group, so the
         // two currencies carry visibly different formats in the sheet.
-        colStyles:Object.fromEntries(EXR_GROUPS.flatMap((_,gi)=>[[4+gi*2,"usd"],[5+gi*2,"iqd"]])),
+        colStyles:Object.fromEntries(EXR_GROUPS.flatMap((_,gi)=>[[G0+gi*2,"usd"],[G0+1+gi*2,"iqd"]])),
         rowsHt:[{hpt:24},{hpt:18},{hpt:16}]
       });
     }

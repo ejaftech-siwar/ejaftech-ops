@@ -406,10 +406,12 @@ function _empReportBody(d){
       ["l", "l", "l", "r", "l"], ["Total", "", "", daysWord(d.lvDays), ""]);
   }
   if(d.advRows.length){
-    h += S("Advances") + _r360Table(["Date", "Ref", "Purpose", "Issued", "Not yet settled", "Status"],
-      d.advRows.map(x => [_r360Nw(escapeHtml(fmtDate(x.a.date))), _r360Nw(escapeHtml(x.a.ref || "")), escapeHtml(x.a.purpose || ""),
+    // v354: the project of an advance and its code
+    const pj = d.advRows.some(x => projectList(x.a).length > 0);
+    h += S("Advances") + _r360Table(["Date", "Ref", "Purpose", ...(pj ? [codeColWanted(d.advRows.map(x => x.a)) ? "Project \u203a Code" : "Project"] : []), "Issued", "Not yet settled", "Status"],
+      d.advRows.map(x => [_r360Nw(escapeHtml(fmtDate(x.a.date))), _r360Nw(escapeHtml(x.a.ref || "")), escapeHtml(x.a.purpose || ""), ...(pj ? [advProjCodeHTML(x.a, "<br>", "font-weight:700;color:#B34700") || "\u2014"] : []),
                           _r360Money(x.usd, x.iqd), _r360Money(x.oUsd, x.oIqd), escapeHtml(x.status)]),
-      ["l", "l", "l", "r", "r", "l"], ["Total", "", "", _r360Money(d.adv.usd, d.adv.iqd), _r360Money(d.adv.oUsd, d.adv.oIqd), ""]) +
+      ["l", "l", "l", ...(pj ? ["l"] : []), "r", "r", "l"], ["Total", "", "", ...(pj ? [""] : []), _r360Money(d.adv.usd, d.adv.iqd), _r360Money(d.adv.oUsd, d.adv.oIqd), ""]) +
       _r360Note("Dollars and dinars are kept apart and never added together.");
   }
   if(d.claimRows.length){
@@ -521,11 +523,11 @@ window.empReportExcel = async function(){
       blocks:[{head:["Type", "Kind", "From", "To", "Days", "Notes"],
         rows:d.leave.map(r => [_r360LvType(r.type), r.kind || "full", r.from || "", r.to || r.from || "", daysNum(_leaveDaysOf(r)), r.notes || ""]),
         styles:[null, null, "date", "date", "num", null], total:["Total", "", "", "", daysNum(d.lvDays), ""]}]})});
-    if(d.advRows.length) sheets.push({name:"Advances", ws:_r360Ws({title:T + " — Advances", sub, cols:[12, 14, 30, 14, 16, 16, 18, 16],
-      blocks:[{head:["Date", "Ref", "Purpose", "Issued USD", "Issued IQD", "Unsettled USD", "Unsettled IQD", "Status"],
-        rows:d.advRows.map(x => [x.a.date || "", x.a.ref || "", x.a.purpose || "", x.usd, Math.round(x.iqd), x.oUsd, Math.round(x.oIqd), x.status]),
-        styles:["date", null, null, "usd", "iqd", "usd", "iqd", null],
-        total:["Total", "", "", d.adv.usd, Math.round(d.adv.iqd), d.adv.oUsd, Math.round(d.adv.oIqd), ""]}]})});
+    if(d.advRows.length) sheets.push({name:"Advances", ws:_r360Ws({title:T + " — Advances", sub, cols:[12, 14, 30, 24, 22, 14, 16, 16, 18, 16],
+      blocks:[{head:["Date", "Ref", "Purpose", "Project", "Project code", "Issued USD", "Issued IQD", "Unsettled USD", "Unsettled IQD", "Status"],
+        rows:d.advRows.map(x => [x.a.date || "", x.a.ref || "", x.a.purpose || "", x.a.project || "", recCodeText(x.a), x.usd, Math.round(x.iqd), x.oUsd, Math.round(x.oIqd), x.status]),
+        styles:["date", null, null, null, null, "usd", "iqd", "usd", "iqd", null],
+        total:["Total", "", "", "", "", d.adv.usd, Math.round(d.adv.iqd), d.adv.oUsd, Math.round(d.adv.oIqd), ""]}]})});
     if(d.claimRows.length) sheets.push({name:"Expense reports", ws:_r360Ws({title:T + " — Expense reports", sub, cols:[16, 12, 14, 14, 16],
       blocks:[{head:["Ref", "Date", "Status", "Total USD", "Total IQD"],
         rows:d.claimRows.map(x => [x.r.ref || "", x.r.date || "", x.status, x.usd, Math.round(x.iqd)]),
