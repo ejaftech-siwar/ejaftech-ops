@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v355). Run from the package folder:
+// Girêk — browser test (v339 to v357). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -38,6 +38,7 @@
 //  16. (v353) a symbol is made smaller for one device and for its kind, a point takes a size of its own, Cat7 with
 //      TERA is chosen, and a reader and a camera placed beside a wall hang on it in 3D.
 //  17. (v355) blind spots, a handover note, the day's work, two revisions compared, the code of a sheet and a walk inside.
+//  18. (v357) in 3D: zoom, a cut, looks, a saved view, a device's card, measuring, walking to a touched place, a 360 picture.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -425,6 +426,28 @@ ok(true, "light and dark with every accent colour painted");
   ok(lv1, `v355: a blind room gets its camera, a handover note its pin, the day's marks their text, and the windows fit a phone${lv1 ? "" : " \u2014 " + JSON.stringify(lv)}`);
   ok(lv2, `v355: an issued revision keeps a copy and is compared with today${lv.code === true ? ", and the sheet carries its code" : ""}${lv2 ? "" : " \u2014 " + JSON.stringify(lv)}`);
   ok(lv3, `v355: the walk starts in a room, the tour moves by itself and leaving it gives the 3D view back${lv3 ? "" : " \u2014 " + JSON.stringify(lv)}`);
+  // v357: the 3D view, on the same small plan. Everything is waited for by its progress
+  const v3 = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, dl = dwDownload, ask = uiPrompt, L = [];
+    dwDownload = window.dwDownload = (b, n) => L.push([n, b.size]); uiPrompt = window.uiPrompt = async (m, v) => v;
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), dr = (id, at) => ({id, w:"w5", at, k:"door", st:"single", wd:1, ht:2.1, hg:"a", sw:1});
+      state.drawings = [__mk({id:"t357", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [14, 0]), w("w2", [14, 0], [14, 9]), w("w3", [14, 9], [0, 9]), w("w4", [0, 9], [0, 0]), w("w5", [8, 0], [8, 9]), w("w6", [8, 4.5], [14, 4.5])], opens:[dr("o1", 2), dr("o2", 7)], rooms:[{id:"r1", x:4, y:4.5, nm:"Lobby"}, {id:"r2", x:11, y:2, nm:"Office"}, {id:"r3", x:11, y:7, nm:"WC"}],
+        cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], zones:[], items:[{id:"c1", k:"cam_dome", x:0.3, y:0.3, a:45, tag:"CAM-1", p:{fov:90, hpx:2560, h:3}}]})];
+      await dwOpen("t357"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; const S = _dw3, V = S.dv, still = () => wait(() => !dvMoving(S), 20000);
+      const bar = document.querySelector(".v3-zm"); o.bar = !!bar && bar.getBoundingClientRect().right <= innerWidth; dw3dZoom(1 / 1.35); await still(); o.zoom = dvZoomNow(S) > 1.1; dvZoomBack(); await still(); o.back = Math.abs(dvZoomNow(S) - 1) < 0.05;
+      dvSec("front"); o.cut = S.R.localClippingEnabled && !!V.pl; for(const k of ["white", "xray", "line", "real"]) dvLook(k); dvTime("sunset"); await dvSaveView(); o.view = (_dwE.d.v3 || []).length === 1 && _dwE.d.v3[0].sec[0] === "front" && _dwE.d.v3[0].tm === "sunset"; dvSec(""); dvTime("noon"); o.uncut = !V.pl || !V.sec;
+      dvCard("c1", 0); o.card = !!document.querySelector(".v3-card") && /CAM-1/.test(document.querySelector(".v3-card").textContent); dvCardShut();
+      dwWalkOn(); dwWalkTo(0); await still(); const W = S.walk; o.map = !!document.querySelector(".v3-map"); o.lamps = !!V.G; dvGoTo(S, 11 - S.cx, 2 - S.cy); const r = await wait(() => W.nm === "Office" && !dvMoving(S), 60000); o.go = r; if(!r) o.at = [W.x, W.y, W.nm];
+      await dv360(); o.pano = L.length === 1 && / 360\.jpg$/.test(L[0][0]) && L[0][1] > 30000; await dvGoView(_dwE.d.v3[0].id); o.goview = !S.walk && V.sec === "front" && V.tm === "sunset"; dw3dClose(true); o.shut = !_dw3;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ dwDownload = window.dwDownload = dl; uiPrompt = window.uiPrompt = ask; try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const v3a = !v3.err && v3.bar && v3.zoom && v3.back && v3.cut && v3.uncut && v3.card, v3b = !v3.err && v3.view && v3.goview && v3.shut, v3c = !v3.err && v3.map && v3.lamps && v3.go && v3.pano;
+  ok(v3a, `v357: the 3D view zooms and goes back, is cut from the front, and a device shows its card${v3a ? "" : " \u2014 " + JSON.stringify(v3)}`);
+  ok(v3b, `v357: a saved view keeps its cut and light and is gone back to${v3b ? "" : " \u2014 " + JSON.stringify(v3)}`);
+  ok(v3c, `v357: inside there are lamps and a small map, one walks to a touched place, and the 360 picture is made${v3c ? "" : " \u2014 " + JSON.stringify(v3)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

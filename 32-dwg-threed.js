@@ -171,7 +171,7 @@ function _dw3Build(){
   // ground and floors
   const G = new T.Mesh(new T.PlaneGeometry(S.size * 40, S.size * 40), mat("#C9D1D9"));
   S.scene.fog = new T.Fog(0xE9EEF3, S.size * 3, S.size * 14);
-  G.receiveShadow = true; G.position.z = -0.002; root.add(G);
+  G.receiveShadow = true; G.position.z = -0.03; root.add(G);
   dwRoomInfo(d).forEach(info => {
     if(!info.poly || info.dup || (S.opt.noFloor && S.opt.noFloor.has(info.r.id))) return;      // v345: no floor where a slab is open
     const sh = shape(info.poly);
@@ -577,7 +577,7 @@ window.dw3dPng = async function(){
   const E = S.E;
   if(!(E.canEdit || (typeof hasCap === "function" && hasCap("canExport")))) return toast("Exporting needs the Export or Edit drawings permission");
   const w0 = S.cv.clientWidth, h0 = S.cv.clientHeight, pr = S.R.getPixelRatio();
-  const k = Math.min(3, 2400 / Math.max(w0, h0, 1));
+  const k = Math.max(1, Math.min(6, Math.min(3840, S.R.capabilities.maxTextureSize || 3840) / Math.max(w0, h0, 1)));      // v357: 4K
   let url = "";
   try{
     S.R.setPixelRatio(1); S.R.setSize(Math.round(w0 * k), Math.round(h0 * k), false);

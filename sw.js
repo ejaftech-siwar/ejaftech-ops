@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v356';
+const CACHE = 'ejaftech-v357';
+// v357: the 3D view: zoom, lens, light, looks, cut, map (93); cards, measuring, saved views, films, 360 pictures (94)
 // v356: each account loads and may read only what is its own (rules v74); nothing is deleted without a copy in the Recycle Bin
 // v355: blind spots and faults on the plan (89), handover notes, the day's work, quotation, QR on sheets (90), two revisions compared (91), a walk inside (92), load with the drawing editor
 // v354: the project code on advances and expense claims, and in their reports
@@ -80,7 +81,7 @@ const SHELL = [
   './min/72-dwg-real.js','./min/73-dwg-real-fx.js','./min/74-dwg-real-dev.js','./min/75-dwg-road.js','./min/76-dwg-resize.js','./min/77-dwg-bigfile.js','./min/78-dwg-wallscan.js','./min/79-dwg-cad-more.js','./min/80-dwg-sheets.js','./min/81-dwg-cad-devices.js','./min/83-dwg-cad-floors.js',
   './min/68-dwg-templates.js','./min/69-dwg-building.js','./min/70-dwg-stack.js','./min/71-dwg-stack-out.js',
   './min/84-dwg-outlets.js','./min/85-dwg-traysteel.js','./min/86-dwg-cords.js','./min/87-dwg-sizes.js','./min/88-dwg-onwall.js',
-  './min/89-dwg-live.js','./min/90-dwg-field.js','./min/91-dwg-revs.js','./min/92-dwg-walk.js',
+  './min/89-dwg-live.js','./min/90-dwg-field.js','./min/91-dwg-revs.js','./min/92-dwg-walk.js','./min/93-dwg-view3.js','./min/94-dwg-show3.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
@@ -134,7 +135,7 @@ const FILES = /*files*/{
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["8dcbb38a76120c0aa84aa5d39ace0df1",289846],
+  "app.css":["bc6de867f2562af183c1ebc0006e1f82",294634],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -142,7 +143,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["b88bc9ce33a6d9566176157be06b6fd5",352809],
+  "min/01-core.js":["a146744f7409dc67ab4cd59d8633ca03",352845],
   "min/02-report-engine.js":["915e31a93c4262eb98481208b77a9fb2",138505],
   "min/03-dashboard-logs.js":["9cff58f556a4b64ad561e0420a2bb4b7",226867],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
@@ -153,7 +154,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["c94deaa1e2cf940d39a938e89a0ae739",65317],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["0a0ed23d8b3b0a4e7209019332394009",186619],
+  "min/12-exports.js":["be42a1f7afb43d9f4e02db156f0c56dd",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -171,12 +172,12 @@ const FILES = /*files*/{
   "min/27-drawings.js":["b2aa511a103417cc1e84649d09761a4c",94081],
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
-  "min/67-home.js":["9ec27cb0e0fd6915dc62676a1365c16d",56284],
+  "min/67-home.js":["624b73281110aac8e0fed618c9cbfb70",57332],
   "min/28-dwg-editor.js":["2030ca4bfa1fa142096e5809a90eda84",127023],
   "min/29-dwg-export.js":["f1e0ade1466f63a56fef05c5acd757ab",77328],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],
   "min/31-dwg-build.js":["ae6610619626d41e843ac2ec36737cb6",77389],
-  "min/32-dwg-threed.js":["939d04a16b8a17b87ef3312f900d8180",29453],
+  "min/32-dwg-threed.js":["911c06a6e97e9d30bde4f3395ed193c6",29512],
   "min/33-dwg-mep.js":["698df29ef29f84803fd8e0e6863cae32",81911],
   "min/34-dwg-models.js":["ce3d60a3139b13c7496033dfd9aab116",22942],
   "min/35-dwg-cad.js":["389db172265ac8733eb410a91b367865",77186],
@@ -207,7 +208,7 @@ const FILES = /*files*/{
   "min/63-dwg-onsite.js":["6603b69c8ee00fa77c6c7c2382df9fe0",19117],
   "min/64-dwg-whatif.js":["6b9937284a9280f7bf70f5c2e4fff54e",33263],
   "min/65-dwg-replay.js":["947ea789e75110ae5527b75651723c17",18144],
-  "min/72-dwg-real.js":["e544e4695cf27bd5f0381699bcdc791e",33724],
+  "min/72-dwg-real.js":["d5782e270556a90a97098e7463ef3f20",33799],
   "min/73-dwg-real-fx.js":["777dc432106579a0d9029b52b92cdcce",29974],
   "min/74-dwg-real-dev.js":["6903045ecbc53b6e7f5209edff14e29d",83663],
   "min/75-dwg-road.js":["65d2371869674d49ee573e9f769c1121",52990],
@@ -230,7 +231,9 @@ const FILES = /*files*/{
   "min/89-dwg-live.js":["e04a4aaac1e737aa55e1ae3b394af914",16822],
   "min/90-dwg-field.js":["887fee8afcad79b087f96da6f59b9b12",32525],
   "min/91-dwg-revs.js":["9fa7f19ff7b217c9fa7759a2f5ea6fa8",14030],
-  "min/92-dwg-walk.js":["5d21a47a0fd716446be1df7d20ce22bf",19545],
+  "min/92-dwg-walk.js":["ca7dd76909ae2017801b84690525806b",18830],
+  "min/93-dwg-view3.js":["a19d9104fd6f365763e8c0e4960daec2",37110],
+  "min/94-dwg-show3.js":["9d95e23f2682cb94440f66542a0da2e9",27808],
   "min/48-qhse.js":["ccdf1644f37e9a5ab4626bad4e48fc10",75026],
   "min/49-qhse-pack.js":["257d21a64c6387ea42e1de81452794b6",34483],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],

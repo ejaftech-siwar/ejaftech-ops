@@ -19,6 +19,53 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v357 — 2026-12-29
+Built on v356. No new rules (works with v73 and v74). No new APK. Two new modules (93, 94), loaded with Drawings.
+
+### Why
+Asked by Siwar: a more professional way to look inside the 3D view, with more choices, a zoom in and out, and further suggestions.
+
+### 1. Zoom
+- A slider with + and −, two fingers or the mouse wheel, outside and inside the building. It goes toward the point under the finger. One touch on the number goes back.
+
+### 2. The walk
+- Touch the floor to go there, around walls and through doors. Touch a device twice to stand in front of it. The camera glides instead of jumping.
+- Three lenses (wide, normal, tele) and three eye heights (sitting, standing, on a ladder).
+- A small map shows where one stands and looks. A touch on it goes there; it can be made larger.
+- Rooms have a ceiling with lamps that give light.
+
+### 3. Light and looks
+- Morning, noon, sunset and night. Realistic, white, see-through and line drawing, besides the simple one for weak phones.
+
+### 4. From outside
+- A slow turn, straight-on views from each side and from the top without perspective, and a cut through the building from the front, back, left, right or top.
+
+### 5. Devices and measuring
+- A touch on a device shows its name, type, status, photo and faults. For a camera it also shows what that camera sees.
+- Measure: two touches give the distance, across and up.
+
+### 6. Saved views, presentation, pictures
+- Up to 24 views by name, kept with the drawing (with a building, on its street floor). Present shows them one after the other, full screen, and can record a video.
+- Pictures up to 4K, and a 360° picture that galleries can turn around in.
+- The buttons under the 3D view are in groups.
+
+### 7. Found on the way
+- Inside, the ground could show through the floor tiles at some picture sizes. The ground now lies lower.
+
+### What stayed the same
+Drawings, quantities, exports, the tour and its video. Views are the only thing written, and only by who may edit drawings.
+
+### Files
+New: 93-dwg-view3.js, 94-dwg-show3.js, tests/checks-v357.cjs.
+Changed: 01, 12, 32, 67, 72, 92, app.css, sw.js, build-min.js, audit-package.js, README, tests (v352, v353, v355, browser-test), min/.
+
+### Known limits
+- Tried in a browser on a computer without a graphics card, not on a real phone. How smooth it is on an older phone is not known; Simple is there for that.
+- Light and lamps are for the picture. They are not a lighting calculation.
+- What a camera sees is drawn from its angle and height in the drawing. It is not the picture of the real camera.
+- The video needs a browser that can record the screen's picture; older iPhones may not.
+- A 360° picture is made from inside, while walking.
+
 ## v356 — 2026-12-29
 Built on v355. **New rules: v74.** The app works with v73 and with v74. No new APK, no new module.
 

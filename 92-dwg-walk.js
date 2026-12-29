@@ -4,8 +4,8 @@
 //  keys move, a finger or the mouse turns the head. Walls, windows and columns
 //  stop, doors let through. "Tour" walks from room to room by itself, and
 //  "Video" records the tour on this device, with the room's name on it.
-//  Nothing is written in the drawing. This is the last drawing file: the part
-//  is loaded when _dwNetReady exists (01-core.js).
+//  Nothing is written in the drawing. How the walker looks (lens, zoom, height,
+//  map, light) and follows a touched floor is in 93-dwg-view3.js.
 // ════════════════════════════════════════════════════════════════════════════
 const DW_WK = {eye:1.6, r:0.22, v:1.5, fov:68};
 function _dwWkFloor(S){ if(!S.bl) return S.d; const F = S.bl.F; return F[Math.max(0, Math.min(F.length - 1, S.walk ? S.walk.k : 0))]; }
@@ -168,15 +168,7 @@ _dw3Bar = function(){
     ${W.R.length ? `<select aria-label="Go to a room" onchange="dwWalkTo(this.value);this.value=''" ${rec ? "disabled" : ""}><option value="">Go to a room\u2026</option>${W.R.map((r, i) => `<option value="${i}">${_dwEsc(r.name)}</option>`).join("")}</select>` : ""}
     <button type="button" class="${W.tour && !rec ? "on" : ""}" onclick="dwWalkTour()" ${rec ? "disabled" : ""}>${W.tour && !rec ? "\u25A0 Stop" : "\u25B6 Tour"}</button>${dwFilmCan() ? `<button type="button" class="${rec ? "on" : ""}" onclick="dwWalkVideo()">${rec ? "\u25A0 Stop" : "\u23FA Video of the tour"}</button>` : ""}`;
 };
-// Ceilings: without them one walks under an open sky
-const _dwWkBuild0 = _dw3Build;
-_dw3Build = function(){
-  _dwWkBuild0(); const S = _dw3; if(!S || !S.walk || S.bl || !S.root) return; const T = THREE, X = _dwWkXf(S, S.d), mt = new T.MeshBasicMaterial({color:new T.Color("#F1F2F0"), side:T.BackSide}), H = Math.max(2.2, ...(S.d.walls || []).map(w => Number(w.h) || 0).filter(h => h < 8), (S.d.walls || []).some(w => !(Number(w.h) > 0)) ? 3 : 0);
-  _dwWkRoomList(S).forEach(r => { const P = r.poly, sh = new T.Shape(); sh.moveTo(X.X(P[0]), X.Y(P[1])); for(let i = 2; i < P.length; i += 2) sh.lineTo(X.X(P[i]), X.Y(P[i + 1])); sh.closePath(); const m = new T.Mesh(new T.ShapeGeometry(sh), mt); m.position.z = (r.h > 1.8 ? r.h : H) - 0.01; m.name = "Ceiling"; _dwWkAdd(S, m); });
-};
-function _dwWkAdd(S, m){ m.castShadow = false; m.receiveShadow = false; S.root.add(m); }
+// v357: the ceilings and their lamps are in 93-dwg-view3.js
 const _dwWkClose0 = window.dw3dClose; window.dw3dClose = function(fromBack){ const S = _dw3; if(S && S.walk) _dwWkFree(S); return _dwWkClose0(fromBack); };
 
 Object.assign(window, {dwWkSolid, dwWkFree, dwWkMove, dwWkGrid, dwWkTour, dwWkFilm, dwWkAt, dwWalkOn});
-// The last function of this file: the Drawings part is loaded when it exists (01).
-function _dwNetReady(){ return true; }
