@@ -2273,6 +2273,44 @@ async function dwSetMarkPhotoCap(did, iid, fid, text){
   if(!await fbSave("drawingMarks", rec)){ if(dwMarkOf(did, iid) === rec) dwStatePut("drawingMarks", cur); return false; }
   return true;
 }
+// v355: a copied building keeps the copies of its revisions: they stay while one drawing, or one in the bin, needs them
+function dwSnapUsed(fid, but){ const has = d => (d && d.revs || []).some(r => r && r.snap && r.snap.fid === fid); return (state.drawings || []).some(d => d.id !== but && has(d)) || (state.trash || []).some(t => t.origCol === "drawings" && t.origId !== but && has(t.data)); }
+
+// ── v355 · The QR code of a printed sheet ───────────────────────────────────
+// ?dwg=<drawing>&rev=<revision printed>&t=<minute of printing>. A phone's camera
+// or the app's scanner opens it: is this paper still the latest revision?
+function dwQrLink(d){ return location.origin + location.pathname + "?dwg=" + encodeURIComponent(d.id) + "&rev=" + encodeURIComponent(d.rev || "0") + "&t=" + Math.floor(Date.now() / 60000).toString(36); }
+function dwQrRead(t){
+  const s = String(t || ""), g = k => { const m = new RegExp("[?&]" + k + "=([^&#\\s]+)").exec(s); if(!m) return ""; try{ return decodeURIComponent(m[1]); }catch(e){ return m[1]; } }, id = g("dwg"); if(!id) return null;
+  const n = parseInt(g("t"), 36); return {id, rev:g("rev") || "0", at:n > 0 && n < 1e8 ? n * 60000 : 0};
+}
+// {st: "gone" | "old" | "same" | "changed", d, last}
+function dwQrVerdict(q){
+  const d = (state.drawings || []).find(x => x.id === q.id); if(!d) return {st:"gone"}; const last = (d.revs || [])[(d.revs || []).length - 1] || null;
+  if(String(d.rev || "0") !== String(q.rev || "0")) return {st:"old", d, last}; return {st:q.at && d.updatedAt && new Date(d.updatedAt).getTime() > q.at + 60000 ? "changed" : "same", d, last};
+}
+function dwQrShow(q){
+  if(!dwCanView()) return toast("Drawings are not part of your access"); const v = dwQrVerdict(q), d = v.d, ok = v.st === "same", day = q.at ? fmtDate(new Date(q.at - new Date(q.at).getTimezoneOffset() * 60000).toISOString().slice(0, 10)) : "";
+  if(!d){ dwSheet(`${dwSheetHead("Printed sheet")}<div class="dw-body"><div class="lv-qv bad"><b>Do not work from this paper</b><span>Its drawing is not in Gir\u00eak any more. It may have been deleted.</span></div></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`); return; }
+  const E = escapeHtml, cur = d.rev || "0", r = v.last && v.last.r === cur ? v.last : null;
+  dwSheet(`${dwSheetHead("Printed sheet", [d.sheetNo, dwTitleOf(d)].filter(Boolean).join(" \u00B7 "))}<div class="dw-body"><div class="lv-qv ${ok ? "ok" : v.st === "changed" ? "mid" : "bad"}">
+    <b>${ok ? `This paper is the latest: Rev ${E(cur)}` : v.st === "changed" ? `Rev ${E(cur)} is still the latest, but the drawing was changed after this paper was printed` : `This paper is out of date`}</b>
+    <span>${v.st === "old" ? `It is Rev ${E(q.rev)}. The latest is Rev ${E(cur)}${r ? `, issued ${E(fmtDate(r.d))}${r.desc ? `: ${E(r.desc)}` : ""}` : ""}.` : v.st === "changed" ? `Changed by ${E(d.updatedBy || "")}, ${E(new Date(d.updatedAt).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"}))}. No new revision was issued for it.` : r && r.desc ? E(r.desc) : ""}</span>${day ? `<em>Printed ${E(day)}</em>` : ""}</div></div>
+    <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Close</button><button class="btn btn-primary" onclick="dwSheetClose();dwOpen(${jsArg(d.id)})">Open the drawing</button></div>`, {sticky:true});
+}
+// Kept from the address (01) until someone is signed in and the drawings have arrived
+function dwQrPending(){
+  const q = window._pendingDwg; if(!q || !state.user || !state.profile) return; if(!dwCanView()){ window._pendingDwg = null; setTimeout(() => toast("Drawings are not part of your access"), 0); return; }
+  if(!q.since) q.since = Date.now(); if(!(state.drawings || []).some(d => d.id === q.id) && !((state.drawings || []).length && Date.now() - q.since > 8000)){ if(!q.w) q.w = setTimeout(() => { q.w = 0; dwQrPending(); }, 2000); return; }
+  window._pendingDwg = null; setTimeout(() => dwQrShow(q), 0);
+}
+// A notice about a handover note opens its drawing at the pin (09)
+async function dwNoteFromNotif(ref){
+  const [did, iid] = String(ref || "").split("|"); if(!(state.drawings || []).some(d => d.id === did)) return toast("That drawing is not on this device, or it was deleted"); await dwOpen(did);
+  for(let i = 0; i < 40 && !(typeof _dwE !== "undefined" && _dwE && _dwE.id === did && window.dwPnGo); i++) await new Promise(r => setTimeout(r, 150)); if(typeof _dwE !== "undefined" && _dwE && _dwE.id === did && window.dwPnGo) window.dwPnGo(iid);
+}
+Object.assign(window, {dwSnapUsed, dwQrLink, dwQrRead, dwQrVerdict, dwQrShow, dwQrPending, dwNoteFromNotif});
+
 // A drawing that leaves the Recycle Bin for good takes its files with it.
 async function dwAfterPurge(t){
   try{
@@ -2281,6 +2319,7 @@ async function dwAfterPurge(t){
     const d = t.data, did = t.origId;
     if(d.bg && d.bg.fid && !dwFileInUse(d.bg.fid, did)) await dwFileDel(d.bg.fid, d.bg.parts);
     if((state.drawings || []).some(x => x.id === did)) return;     // restored meanwhile
+    for(const r of d.revs || []) if(r && r.snap && r.snap.fid && !dwSnapUsed(r.snap.fid, did)) await dwFileDel(r.snap.fid, r.snap.parts);      // v355: the copies kept with its revisions
     const fb = window.__fb;
     for(const m of (state.drawingMarks || []).filter(x => x.did === did)){
       for(const p of (m.ph || [])) await dwFileDel(p.fid, p.parts);

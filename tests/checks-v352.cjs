@@ -24,7 +24,7 @@ const T = async (title, code) => { let r; try{ r = await vm.runInContext(`(async
 head("v352 · NETWORK OUTLETS");
 {
   const core = src("01-core.js"), sw = src("sw.js"), part = (/drawings:\{[\s\S]*?files:\[([\s\S]*?)\]/.exec(core) || [])[1] || "";
-  W("the three new parts load with the drawing editor, last, and are on the phone for a day without a signal", ["84-dwg-outlets.js", "85-dwg-traysteel.js", "86-dwg-cords.js"].every(f => part.includes(`"${f}"`) && sw.includes("./min/" + f) && exists("min/" + f)) && /last:"_dwNetReady"/.test(core) && /function _dwNetReady\(/.test(src("86-dwg-cords.js") + src("88-dwg-onwall.js")), part.slice(-200));
+  W("the three new parts load with the drawing editor, last, and are on the phone for a day without a signal", ["84-dwg-outlets.js", "85-dwg-traysteel.js", "86-dwg-cords.js"].every(f => part.includes(`"${f}"`) && sw.includes("./min/" + f) && exists("min/" + f)) && /last:"_dwNetReady"/.test(core) && /function _dwNetReady\(/.test(src("86-dwg-cords.js") + src("92-dwg-walk.js")), part.slice(-200));
 }
 await T("the wall, floor, ceiling, desk, meeting table, multi-user and consolidation points stand in the Network tab, each with its own symbol", `const K = ["net_dp", "net_fp", "net_cl", "net_dk", "net_mt", "net_mu", "net_cp"], d = D({}), s = K.map(k => J(dwItemPrims(it("a", k, 0, 0, 0, dwDefaultProps(k)), d).filter(q => q.t !== "x" || q.s.length < 3)));
   return K.every(k => DW_KINDS[k] && DW_KINDS[k].sys === "net") && new Set(s).size === 7 && DW_KINDS.net_dp.lb === "Data point" || J([K.map(k => (DW_KINDS[k] || {}).lb), new Set(s).size]);`);

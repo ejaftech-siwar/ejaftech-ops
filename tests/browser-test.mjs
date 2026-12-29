@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v353). Run from the package folder:
+// Girêk — browser test (v339 to v355). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -37,6 +37,7 @@
 //      drawn, a line of cables lies in it, its ports are patched with cords; lists, sheet and 3D.
 //  16. (v353) a symbol is made smaller for one device and for its kind, a point takes a size of its own, Cat7 with
 //      TERA is chosen, and a reader and a camera placed beside a wall hang on it in 3D.
+//  17. (v355) blind spots, a handover note, the day's work, two revisions compared, the code of a sheet and a walk inside.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -400,6 +401,29 @@ ok(true, "light and dark with every accent colour painted");
   ok(nt1, `v352: network points of seven kinds go to the wall, floor, ceiling, desk and table with their ports, and into their list${nt1 ? "" : " \u2014 " + JSON.stringify(nt)}`);
   ok(nt2, `v352: a tray gets its bend, tee and hangers, a line of two cables joins it, in 3D and in the DXF${nt2 ? "" : " \u2014 " + JSON.stringify(nt)}`);
   ok(nt3, `v352: patching gives each port its cord with a length and a colour, and the list to order fits a phone${nt3 ? "" : " \u2014 " + JSON.stringify(nt)}`);
+  // v355: blind spots, handover note, day's work, two revisions, the code of a sheet and the walk, on one small plan
+  const lv = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = {fbSave:window.fbSave, dwFilePut, dwFileGet}, F = new Map(), marks = state.drawingMarks;
+    window.fbSave = async () => true; dwFilePut = async (d, m) => { const fid = "f355" + F.size; F.set(fid, d); return {fid, parts:1, enc:m.enc, bytes:d.length}; }; dwFileGet = async id => F.get(id);
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), dr = (id, at) => ({id, w:"w5", at, k:"door", st:"single", wd:1, ht:2.1, hg:"a", sw:1}); state.drawingMarks = [];
+      state.drawings = [__mk({id:"t355", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [14, 0]), w("w2", [14, 0], [14, 9]), w("w3", [14, 9], [0, 9]), w("w4", [0, 9], [0, 0]), w("w5", [8, 0], [8, 9]), w("w6", [8, 4.5], [14, 4.5])], opens:[dr("o1", 2), dr("o2", 7)], rooms:[{id:"r1", x:4, y:4.5, nm:"Lobby"}, {id:"r2", x:11, y:2, nm:"Office"}, {id:"r3", x:11, y:7, nm:"WC"}],
+        cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], zones:[], items:[{id:"c1", k:"cam_dome", x:0.3, y:0.3, a:45, tag:"CAM-1", p:{fov:90, hpx:2560, h:3}}]})];
+      await dwOpen("t355"); if(!_dwE) return {err:"the drawing did not open"}; const fits = () => { const s = document.getElementById("dwSheet"); return !!s && s.scrollWidth <= innerWidth + 1; }; o.fit = [];
+      dwBlOpen(); o.fit.push(fits()); const p0 = dwBlind(_dwE.d).rows[1].pct; dwBlAsk(1); o.ghost = !!_dwE.blg; dwBlAdd(); o.blind = p0 < 60 && dwBlind(_dwE.d).rows[1].pct > 85 && _dwE.els.cov.innerHTML.includes("#D50000");
+      dwPnStart(); _dwTapRun({w:[11, 2], sx:100, sy:100}); document.getElementById("pnS").value = "Close the opening"; o.fit.push(fits()); await dwPnSave(); o.pin = dwPnOf("t355").length === 1 && !!_dwE.els.notes.querySelector("[data-lv=pn]"); dwPnList(); o.fit.push(fits()); dwSheetClose();
+      await dwSetMark("t355", "c1", "installed", ""); o.day = /Installed: 1/.test(dwDayWork([_dwE.d], dwToday(), "").text);
+      dwRevsOpen(); document.getElementById("dwRDesc").value = "First issue"; await dwRevIssue(); o.snap = !!_dwE.d.revs[0].snap; dwEdBegin(); _dwE.d.items = _dwE.d.items.filter(i => i.id !== "c1"); dwEdChanged(); await dwCmpOpen(); o.cmp = _dwE.cmp && _dwE.cmp.D.del.length === 1 && !_dwE.cmp.D.add.length; o.fit.push(fits()); dwCmpEnd();
+      o.code = await dwQrReady() ? !!dwQrMat(_dwE.d) && (await dwBuildExport(_dwE.d, null, {f:"svg", paper:"A4", view:{}})).data.length > 3000 : "no QR library";
+      await dwWalkOpen(); if(!await wait(() => _dw3 && _dw3.walk && _dw3.root, 9000)) return Object.assign(o, {err:"the walk did not start"}); const W = _dw3.walk; dwWalkTo(0); o.in = W.nm === "Lobby"; o.tour = dwWalkTour() === true; const x = W.x + W.y; await new Promise(r => setTimeout(r, 1200)); o.moved = W.ft > 0.2; o.secs = Math.round(W.F.secs); dwWalkTour(); dwWalkOff(); o.out = !_dw3.walk && _dw3.cam.fov === 40; dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.fbSave = keep.fbSave; dwFilePut = keep.dwFilePut; dwFileGet = keep.dwFileGet; state.drawingMarks = marks; try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const lv1 = !lv.err && lv.ghost && lv.blind && lv.pin && lv.day && lv.fit.length === 4 && lv.fit.every(Boolean), lv2 = !lv.err && lv.snap && lv.cmp && !!lv.code, lv3 = !lv.err && lv.in && lv.tour && lv.moved && lv.out;
+  ok(lv1, `v355: a blind room gets its camera, a handover note its pin, the day's marks their text, and the windows fit a phone${lv1 ? "" : " \u2014 " + JSON.stringify(lv)}`);
+  ok(lv2, `v355: an issued revision keeps a copy and is compared with today${lv.code === true ? ", and the sheet carries its code" : ""}${lv2 ? "" : " \u2014 " + JSON.stringify(lv)}`);
+  ok(lv3, `v355: the walk starts in a room, the tour moves by itself and leaving it gives the 3D view back${lv3 ? "" : " \u2014 " + JSON.stringify(lv)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

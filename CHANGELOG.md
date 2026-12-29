@@ -19,6 +19,65 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v355 — 2026-12-29
+Built on v354. **The app works with the rules it has (v73).** No new rule, no new APK. Four new modules, loaded with the drawing editor.
+
+### Why
+Asked by Siwar: a full look at Drawings, with additions that are of real use on site. Eight were proposed and all eight were ordered in one go.
+Where each one is: open a drawing, then ⋯ (or the place named below).
+
+### 1. Camera blind spots
+- What no camera sees is red on the plan, with the share seen in each room. Walls and closed columns block the view, doors and windows let it through.
+- Three levels: something is there, a person is recognised, a person is identified (by the pixels on a metre).
+- For a blind room the app proposes a camera with its place, direction and lens, shown first; one tap adds it, or as many as the room needs. One Undo takes them back.
+- Toilets, prayer and changing rooms are left out by themselves. Any room can be taken out or in by hand.
+
+### 2. The day's work to the Daily Log
+- What was marked on the plan today (cabled, installed, tested, handed over) becomes the text of a Daily Log entry, with up to three of its photos, the project and the date.
+- It only fills the form. The person reads it, adds hours, and saves.
+
+### 3. Faults and maintenance on the plan
+- A device linked to an asset is red while a request or an incident on it is open, orange when its maintenance is due within a week or late. It changes by itself.
+
+### 4. Two revisions compared
+- Issuing a revision now keeps a copy of the drawing. Any two of them, or one and today, lie over each other: added green, removed red, moved blue with an arrow, changed orange.
+- The list says each change and what it does to the quantities. It prints as a PDF with the plan.
+
+### 5. Quantities to a quotation (admin)
+- The bill of quantities of the drawing opens as a draft quotation in Finance. A line takes the price of the part that matches it, with a margin; the choice of a part is remembered on the phone.
+- A line with no part has no price and is counted in the message. Nothing is guessed and nothing is saved by itself.
+
+### 6. Handover notes
+- A pin on the plan with its text, photo, responsible person and due date; open, fixed, closed. The responsible person gets a notification that opens the drawing at the pin.
+- The list has filters and what is late, and prints as a PDF with the plan and the photos.
+
+### 7. A code on every printed sheet
+- PDF, PNG and SVG sheets carry a QR code. Scanned with the phone's camera or the app's scanner, it says whether the paper is the latest, was changed since, or is out of date and which revision replaced it.
+
+### 8. A walk inside
+- In the 3D view, "Walk inside": eye level, a stick or the keys W A S D, walls that stop, doors that let through, ceilings, room to room and floor to floor.
+- "Tour" goes through every room by the doors on its own; "Video of the tour" records it to share.
+
+### What stayed the same
+- Drawings, quantities, marks and progress. A handover note is not a device and does not count in any progress.
+- A sheet prints blind spots, faults or pins only while they are shown on the screen.
+
+### Files
+New: 89-dwg-live.js, 90-dwg-field.js, 91-dwg-revs.js, 92-dwg-walk.js, tests/checks-v355.cjs.
+Changed: 01, 03, 05, 09, 12, 27, 28, 29, 60, 67, 88, app.css, sw.js, build-min.js, audit-package.js, README, tests (v352, v353, browser-test), min/.
+
+### Known limits
+- A revision issued before v355 has no copy, so it cannot be compared. The comparison looks at what was drawn, not at the plan picture under it.
+- Blind spots do not count furniture or people in the way, and are worked out on the floor plan, not at each height.
+- A device shows faults only when it is linked to an asset.
+- Two people who add a note at the same moment without a signal may get the same number. Both notes stay.
+- The code of a sheet needs one opening with a signal first; without it the sheet prints with no code.
+- The video needs a browser that can record. It is MP4 or WebM, as the phone gives it.
+- An older phone does not show the notes; update the phones.
+- Not tried: a real phone, paper, a real scanner app.
+
+---
+
 ## v354 — 2026-12-29
 Built on v353. **The app works with the rules it has (v73).** No new rule, no new APK, no new module.
 

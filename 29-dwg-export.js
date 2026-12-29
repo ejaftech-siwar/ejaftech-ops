@@ -540,6 +540,7 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(o.arch !== false && typeof dwArchPrims === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwPaintPrims(P, dwArchPrims(d, {view:V, hatch:true}), xf, held); }
   if(V.zones !== false) (d.zones || []).forEach(z => dwPaintPrims(P, dwZonePrims(z, d), xf, held));
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && K.cam && sysOn("cctv") && !(it.p && it.p.nocov)) dwPaintPrims(P, dwCovPrims(it, d), xf); });
+  if(V.blind && dwUpm(d) && sysOn("cctv") && typeof dwBlindPrims === "function") dwPaintPrims(P, dwBlindPrims(d, V.blv), xf);      // v355
   if(V.det && dwUpm(d) && sysOn("fa") && typeof dwDetCovPrims === "function") (d.items || []).forEach(it => dwPaintPrims(P, dwDetCovPrims(it, d), xf));   // v325
   if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf, held));
   if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf, held); });
@@ -547,6 +548,10 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(o.cab !== false && typeof dwBldInPrims === "function") dwPaintPrims(P, dwBldInPrims(d, V, {label:o.lbl !== false}), xf);      // v345: cables that come from other floors
   if(held.length) _dwPaintHeld(P, held, xf, o.bg !== false ? bg : null, A);
   if(V.notes !== false) (d.notes || []).forEach(n => dwPaintPrims(P, dwNotePrims(n, d), xf));
+  // v355: faults, the differences between two revisions, and handover notes, over everything
+  if(V.flt && typeof dwFaultPrims === "function") dwPaintPrims(P, dwFaultPrims(d, dwFaults(d), dwSymR(d)), xf);
+  if(o.cmp && typeof dwCmpPrims === "function") dwPaintPrims(P, dwCmpPrims(o.cmp, d, dwSymR(d)), xf);
+  if(o.pins && typeof dwPnPrims === "function") dwPaintPrims(P, dwPnPrims(o.pins, 3.2 * Math.max(0.6, Math.min(1, A.w / 600)) / xf.k), xf);
   P.unclip();
 }
 function dwNorthArrow(P, x, y, s, ang){
@@ -615,6 +620,11 @@ function dwLegendRows(d, opt){
     rows.push({t:"head", lb:"Progress on site"});
     DW_MARK_ORDER.forEach(s => rows.push({t:"cov", c:DW_MARK[s].c, lb:DW_MARK[s].lb, solid:true}));
   }
+  // v355: what the new colours on the plan mean
+  if(V.blind && dwUpm(d) && !(V.sys && V.sys.cctv === false) && typeof dwBlLevel === "function"){ const l = dwBlLevel(d, V.blv); if(l) rows.push({t:"cov", c:"#D50000", lb:`Seen by no camera (${l.lb})`}); }
+  if(V.flt && typeof DW_FLT !== "undefined") rows.push({t:"head", lb:"Faults and maintenance"}, {t:"cov", c:DW_FLT.red.c, lb:DW_FLT.red.lb, solid:true}, {t:"cov", c:DW_FLT.due.c, lb:DW_FLT.due.lb, solid:true});
+  if(o.cmp && typeof DW_CMP_C !== "undefined") rows.push({t:"head", lb:"Changes"}, ...[["add", "Added"], ["del", "Removed"], ["mov", "Moved"], ["chg", "Changed"]].map(q => ({t:"cov", c:DW_CMP_C[q[0]], lb:q[1], solid:true})));
+  if(o.pins && typeof DW_PN !== "undefined") rows.push({t:"head", lb:"Handover notes"}, ...Object.keys(DW_PN).map(k => ({t:"cov", c:DW_PN[k].c, lb:DW_PN[k].lb, solid:true})));
   return rows;
 }
 function dwPaintLegendRow(P, d, r, x, y, w, rh, f){
@@ -661,11 +671,12 @@ function dwFrame(P, d, G, o){
   try{ const b = brandCfg(); if(b && b.approverName != null) app = String(b.approverName || ""); if(b && b.approverTitle != null) appT = String(b.approverTitle || ""); }catch(e){}
   // ── top: company ──
   let y = G.fy1;
-  const bh = 22 * f;
-  try{ P.image({url:EJAF_LOGO_IMG, w:192, h:192}, x0 + pad, y - bh + 2.5 * f, bh - 5 * f, bh - 5 * f); }catch(e){}
-  const tx = x0 + pad + bh - 2 * f;
-  P.text(dwFitText(brand.toUpperCase(), x1 - tx - pad, 4.2 * f, true), tx, y - 8.5 * f, {size:4.2 * f, bold:true, color:DW_NAVY});
-  P.text(dwFitText("ELV · Security · Networks", x1 - tx - pad, 2.3 * f, false), tx, y - 13.5 * f, {size:2.3 * f, color:DW_MUTE});
+  const qr = !P.noImage && typeof dwQrMat === "function" ? dwQrMat(d) : null, bh = qr ? Math.max(22 * f, 18) : 22 * f, xb = qr ? x1 - bh + pad * 0.4 : x1;      // v355: the code stands in the head of the strip, 15 mm at the least
+  if(qr) try{ dwQrPaint(P, qr, x1 - bh + 1.3 * f, y - bh + 1.9 * f, bh - 3.4 * f); }catch(e){ console.warn("qr", e); }
+  try{ P.image({url:EJAF_LOGO_IMG, w:192, h:192}, x0 + pad, y - bh + 2.5 * f, qr ? Math.min(bh - 5 * f, 14 * f) : bh - 5 * f, qr ? Math.min(bh - 5 * f, 14 * f) : bh - 5 * f); }catch(e){}
+  const tx = qr ? x0 + pad + 16 * f : x0 + pad + bh - 2 * f;
+  P.text(dwFitText(brand.toUpperCase(), xb - tx - pad, 4.2 * f, true), tx, y - 8.5 * f, {size:4.2 * f, bold:true, color:DW_NAVY});
+  P.text(dwFitText("ELV · Security · Networks", xb - tx - pad, 2.3 * f, false), tx, y - 13.5 * f, {size:2.3 * f, color:DW_MUTE});
   y -= bh; _dwHL(P, x0, x1, y, 0.35);
   // ── project ──
   const kv = (lb, v, yy, hh) => {

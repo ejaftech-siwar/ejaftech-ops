@@ -113,5 +113,3 @@ function dwOwHTML(it){
 }
 
 Object.assign(window, {dwOwIs, dwOwFit, dwOwCam, dwOwEnd, dwOwHTML});
-// The last function of this file: the Drawings part is loaded when it exists (01).
-function _dwNetReady(){ return true; }

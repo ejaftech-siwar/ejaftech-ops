@@ -89,6 +89,7 @@ function _dwSetIndex(P, plan, R, setNo, total){
   }
 }
 window.dwSetPdf = async function(){
+  if(typeof dwQrReady === "function") await dwQrReady();      // v355: the code of each sheet
   const R = window._dwReg;
   if(!R || !R.pick || !R.pick.size) return toast("Tick at least one drawing");
   const list = (typeof dwRegList === "function" ? dwRegList(R.project) : (state.drawings || [])).filter(d => R.pick.has(d.id));
