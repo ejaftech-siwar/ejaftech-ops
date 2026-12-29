@@ -66,12 +66,33 @@ DW_CB_BYSYS.acs = DW_CB_BYSYS.acs.concat(["fph30"]);
 // Agents: S = k1 + k2·T (m³/kg, T in °C), the design concentration for
 // class A surface fires (NFPA 2001 / ISO 14520), NOAEL, fill density used.
 const DW_GS_AGENT = {
-  hfc227:{lb:"HFC-227ea (FM-200)", k1:0.1269, k2:0.000513, dc:7.0, noael:9.0, fd:1.15, std:"ISO 14520-9, NFPA 2001"},
-  fk5112:{lb:"FK-5-1-12 (Novec 1230)", k1:0.0664, k2:0.0002741, dc:4.2, noael:10.0, fd:1.2, std:"ISO 14520-5, NFPA 2001"}
+  hfc227:{lb:"HFC-227ea (FM-200)", k1:0.1269, k2:0.000513, dc:7.0, noael:9.0, fd:1.0, lo:0.5, hi:1.15, sh:"FM-200", std:"ISO 14520-9, NFPA 2001"},
+  fk5112:{lb:"FK-5-1-12 (Novec 1230)", k1:0.0664, k2:0.0002741, dc:4.2, noael:10.0, fd:1.0, lo:0.4, hi:1.2, sh:"FK-5-1-12", std:"ISO 14520-5, NFPA 2001"}
 };
 // NFPA 2001 Table A.5.5.3: altitude correction factor by height above sea level (m)
 const DW_GS_ALT = [[0, 1.00], [305, 0.96], [610, 0.93], [914, 0.89], [1219, 0.86], [1524, 0.82], [1829, 0.78], [2134, 0.75], [2438, 0.72], [2743, 0.69], [3048, 0.66]];
-const DW_GS_CYL = [8, 16, 32, 52, 106, 147, 180, 343];
+const DW_GS_CYL = [4.5, 8, 16, 32, 52, 106, 147, 180, 343];
+// v368: cylinders as their makers' sheets give them: [litres, diameter, height to the outlet (mm), empty weight (kg), least and most fill (kg)].
+// Hygood FM-200 container sheet; Kidde IV.1.01.01 (FM-200); Viking 010419 (FM-200) and 010619 (Novec 1230); Honeywell FK-5-1-12 25 bar.
+// Until v367 cylinders were worked out full to 1.15 or 1.2 kg/L, more than most of these may hold: now 1.0, which all of them take.
+const DW_GS_MK = {
+  hyg:{lb:"Hygood", hfc227:{lo:0.5, hi:1, L:[[4.5, 178, 280, 7.7], [8, 254, 304, 14.8], [16, 254, 502, 18.4], [32, 254, 833, 26.1], [40, 227, 1352, 52.2], [52, 406, 596, 49.1], [67.5, 265, 1526, 81.6], [80, 276, 1685, 95.3], [106, 406, 1021, 71.8], [147, 406, 1354, 89.9], [180, 406, 1634, 105.8], [343, 610, 1466, 207]]}},
+  kid:{lb:"Kidde", hfc227:{lo:0.63, hi:1.121, L:[[8, 178, 568, 9.5, 5.5, 9.5], [15, 178, 826, 14.5, 10, 17], [27, 273, 711, 23.6, 18, 30.5], [44, 273, 984, 34.9, 28.5, 49], [61, 508, 600, 68, 39.5, 68], [88, 508, 733, 70.3, 56.5, 98], [153, 508, 1080, 102.1, 98.5, 171.5], [267, 610, 1286, 174.6, 171.5, 299], [423, 610, 1778, 249.5, 271.5, 474]]}},
+  vik:{lb:"Viking", hfc227:{lo:0.5, hi:1.14, L:[[22], [52], [106], [147], [180]]}, fk5112:{lo:0.4, hi:1.2, L:[[22], [52], [106], [147], [180]]}},
+  hon:{lb:"Honeywell", fk5112:{lo:0.48, hi:1.12, L:[[34, 232, 1118, 0, 16.4, 38.1], [80, 267, 1842, 0, 38.5, 89.7], [120, 356, 1642, 0, 57.7, 134.6], [140, 356, 1867, 0, 67.3, 157]]}}
+};
+const DW_GS_BY = {"":"Worked out here", study:"My design study", client:"The customer's request"};
+// The maker chosen for a room, or any maker: {lb, lo, hi, L}
+function dwGsMk(z, ag){ const k = z && DW_GS_MK[z.mkr] && DW_GS_MK[z.mkr][ag] ? z.mkr : "", A = DW_GS_AGENT[ag], M = k && DW_GS_MK[k][ag]; return k ? {k, lb:DW_GS_MK[k].lb, lo:M.lo, hi:M.hi, L:M.L.map(q => q[0]), row:v => M.L.find(q => q[0] === v)} : {k:"", lb:"the standard", lo:A.lo, hi:A.hi, L:DW_GS_CYL, row:() => null}; }
+// The body of a cylinder of so many litres: from a sheet, else worked out from the volume. Millimetres, the head on top included
+function dwGsBody(v, M){
+  const own = M && M.k && M.row(v), q = own && own[1] ? own : DW_GS_MK.hyg.hfc227.L.concat(DW_GS_MK.kid.hfc227.L, DW_GS_MK.hon.fk5112.L).find(e => e[0] === v); if(q) return {D:q[1], H:q[2] + 100, kg:q[3] || Math.round(v * 0.62 + 6)};
+  const D = v <= 12 ? 254 : v <= 45 ? 232 : v <= 95 ? 270 : v <= 230 ? 406 : 610; return {D, H:Math.round(v * 1e6 / (Math.PI / 4 * D * D) * 1.12 + 190), kg:Math.round(v * 0.62 + 6)};
+}
+const _dwGsHalf = v => Math.ceil(v * 2 - 1e-6) / 2;      // filled in steps of half a kilogram
+function _dwGsL(v){ return String(dwRound(v, 1)); }
+// The least and the most one cylinder takes, kg
+function dwGsLim(mk, v){ const w = mk.row(v); return {lo:w && w[4] || dwRound(mk.lo * v, 1), hi:w && w[5] || dwRound(mk.hi * v, 1)}; }
 
 function _dwGsN(v, def){ const n = Number(v); return v !== "" && v != null && isFinite(n) ? n : def; }
 // v342: a fill density, nozzle area or concentration of 0 (or 100% and more) would
@@ -115,16 +136,22 @@ function dwGsCalc(z, d){
   const C = _dwGsPos(z.dc, A.dc, 100), tmin = _dwGsN(z.tmin, 20), tmax = _dwGsN(z.tmax, 30), alt = _dwGsN(z.alt, 0);
   const S = A.k1 + A.k2 * tmin, Smax = A.k1 + A.k2 * tmax, af = dwGsAltF(alt);
   const W = V > 0 && S > 0 ? V / S * C / (100 - C) * af : 0;
-  const fd = _dwGsPos(z.fd, A.fd), litres = W / fd;
-  let cyl = _dwGsN(z.cyl, 0), ncyl;
-  if(cyl > 0) ncyl = Math.ceil(litres / cyl);
-  else { cyl = DW_GS_CYL.find(s => s >= litres) || DW_GS_CYL[DW_GS_CYL.length - 1]; ncyl = Math.ceil(litres / cyl); }
-  if(!(W > 0)) ncyl = 0;
-  // the highest concentration: the agent in the room at its warmest
-  const r = V > 0 ? W / af * Smax / V : 0, cmax = r > 0 ? 100 * r / (1 + r) : 0;
+  const mk = dwGsMk(z, ag), fd = _dwGsPos(z.fd, Math.min(A.fd, mk.hi)), litres = W / fd;
+  let cyl = z.cyl === "o" ? _dwGsPos(z.cvl, 0) : _dwGsN(z.cyl, 0), need;
+  const own = cyl > 0; if(own) need = Math.ceil(litres / cyl - 1e-9);
+  else { cyl = mk.L.find(s => s >= litres - 1e-9) || mk.L[mk.L.length - 1]; need = Math.ceil(litres / cyl - 1e-9); }
+  if(!(W > 0)) need = 0;
+  // v368: the number of cylinders and what each is filled with may be typed, from a study or as the customer asks; what is worked out stays beside it
+  const cn = Math.round(_dwGsPos(z.cn, 0)), ncyl = need && cn > 0 ? cn : need, ckS = ncyl ? _dwGsHalf(W / ncyl) : 0, ck = _dwGsPos(z.ck, 0) || ckS;
+  const items = (d.items || []).filter(it => /^sup_|^dc_fm200$/.test(it.k) && dwGsInRoom(it, z, d)), cyls = items.filter(it => it.k === "sup_cyl" || it.k === "dc_fm200").map(it => { const v = dwGsVl(it) || cyl, f = _dwGsPos((it.p || {}).fk, 0); return {it, v, kg:f || ck, f, own:!!f || v !== cyl}; });
+  // cylinders with a size or a fill of their own, or more of them than needed: the rest of the agent is shared by their size, never past what one may hold
+  if(W > 0 && !_dwGsPos(z.ck, 0) && cyls.length && (cyls.length > ncyl || cyls.some(q => q.own))){ const L = cyls.filter(q => !q.f), vf = L.reduce((n, q) => n + q.v, 0), rest = Math.max(0, W - cyls.reduce((n, q) => n + q.f, 0)); L.forEach(q => { const m = dwGsLim(mk, q.v); q.kg = Math.max(_dwGsHalf(m.lo), Math.min(Math.floor(m.hi * 2 + 1e-6) / 2, _dwGsHalf(rest * q.v / vf))); }); }
+  const hand = !!(W > 0 && (own || cn > 0 || _dwGsPos(z.ck, 0) || cyls.some(q => q.own))), set = cyls.length ? cyls : Array.from({length:ncyl}, () => ({v:cyl, kg:ck})), kgT = dwRound(set.reduce((a, q) => a + q.kg, 0), 1);
+  const at = (w, s) => { const q = V > 0 ? w / af * s / V : 0; return q > 0 ? 100 * q / (1 + q) : 0; };
+  // the highest concentration: the agent in the room at its warmest; cs: what the filled cylinders give at the coldest
+  const cmax = at(hand ? kgT : W, Smax), cs = at(kgT, S);
   const nca = _dwGsPos(z.nca, 95), tiers = Math.max(1, Math.ceil(rh / 4.88));
   const nR = area > 0 ? Math.ceil(area / nca) * tiers : 0, nF = rf > 0 ? Math.ceil(area / nca) : 0, nC = cv > 0 ? Math.ceil(area / nca) : 0;
-  const items = (d.items || []).filter(it => /^sup_|^dc_fm200$/.test(it.k) && dwGsInRoom(it, z, d));
   const has = k => items.filter(it => it.k === k).length;
   const det = items.filter(it => it.k === "sup_det"), dA = det.filter(it => (it.p || {}).zn !== "B").length, dB = det.filter(it => (it.p || {}).zn === "B").length;
   const cylDrawn = has("sup_cyl") + has("dc_fm200"), nozDrawn = has("sup_noz");
@@ -132,7 +159,9 @@ function dwGsCalc(z, d){
   if(!u && !z.ar) warn.push("Calibrate the drawing (or enter the floor area) to work out the volume.");
   if(z.occ !== false && cmax > A.noael) warn.push(`Up to ${cmax.toFixed(1)}% at ${tmax} °C — over the ${A.noael}% NOAEL for a room people use. Lower the concentration or confirm the room is normally unoccupied.`);
   if(C < A.dc) warn.push(`Design concentration ${C}% is below the ${A.dc}% this agent needs for class A fires.`);
-  if(cylDrawn && cylDrawn < ncyl) warn.push(`${cylDrawn} cylinder${cylDrawn === 1 ? "" : "s"} drawn, ${ncyl} needed.`);
+  if(W > 0 && hand && kgT < W * 0.995) warn.push(`${_dwGsL(kgT)} kg is filled, ${_dwGsL(W)} kg is needed for ${C}%: the room reaches ${cs.toFixed(1)}% at ${tmin} \u00B0C.`);
+  if(W > 0){ const seen = new Set(); set.forEach(q => { const k = q.v + "|" + q.kg, dn = q.kg / q.v, t = _dwGsL(q.v), {lo, hi} = dwGsLim(mk, q.v), by = mk.k ? mk.lb + "'s sheet" : "the usual limit"; if(seen.has(k)) return; seen.add(k); if(q.kg > hi + 0.01) warn.push(`${_dwGsL(q.kg)} kg in a ${t} L cylinder is ${dn.toFixed(2)} kg/L. By ${by} it holds at most ${_dwGsL(hi)} kg.`); else if(q.kg < lo - 0.01) warn.push(`${_dwGsL(q.kg)} kg in a ${t} L cylinder is too little: at least ${_dwGsL(lo)} kg by ${by}. Take a smaller cylinder.`); }); if(cyls.length > 1 && seen.size > 1) warn.push("Cylinders on one manifold must have the same size and the same fill."); }
+  if(cylDrawn && cylDrawn < ncyl && !(cyls.some(q => q.own) && kgT >= W * 0.995)) warn.push(`${cylDrawn} cylinder${cylDrawn === 1 ? "" : "s"} drawn, ${ncyl} ${cn > 0 ? "entered" : "needed"}.`);
   if(nozDrawn < nR + nF + nC) warn.push(`${nozDrawn} nozzle${nozDrawn === 1 ? "" : "s"} drawn, about ${nR + nF + nC} needed (room ${nR}${nF ? ", floor void " + nF : ""}${nC ? ", ceiling void " + nC : ""}).`);
   if(!has("sup_pnl")) warn.push("No release panel for this room.");
   if(dA < 1 || dB < 1) warn.push(`Detection must be cross-zoned: ${dA} in zone A and ${dB} in zone B (at least one of each, spacing per EN 54 / BS 5839-1 at the room's height).`);
@@ -141,7 +170,15 @@ function dwGsCalc(z, d){
   if(!has("sup_snd")) warn.push("No sounder / beacon inside the room.");
   if(!has("sup_sgn")) warn.push("No \"gas discharged — do not enter\" sign outside the door.");
   if(!has("sup_prv")) warn.push("No pressure relief vent (sized by the maker for the room's leakage).");
-  return {z, ag, A, area, rh, rf, cv, vR, vF, vC, V, C, tmin, tmax, alt, S, af, W, fd, nca, litres, cyl, ncyl, cmax, nR, nF, nC, items, dA, dB, cylDrawn, nozDrawn, warn};
+  return {z, ag, A, area, rh, rf, cv, vR, vF, vC, V, C, tmin, tmax, alt, S, af, W, fd, nca, litres, cyl, ncyl, need, ck, ckS, kgT, cs, hand, mk, set, cmax, nR, nF, nC, items, dA, dB, cylDrawn, nozDrawn, warn};
+}
+// The litres of a drawn cylinder when its own size is chosen; 0: as its room needs
+function dwGsVl(it){ const p = it.p || {}; let z = p.sz || ""; if(z === "c" && _dwGsPos(p.vl, 0)) return Number(p.vl); if(z === "c") z = p.szo || ""; const o = z && DW_MODEL.dc_fm200.ops.find(q => q.id === z); return o ? o.L : 0; }
+// What stands in the plan, the 3D and the lists for each cylinder: its litres and its fill. Kept beside the drawing, not in it
+const _dwGsCalc0 = dwGsCalc, _dwGsAt = new WeakMap(); let _dwGsSy = {d:null, t:0};
+function dwGsSync(d, now){
+  if(!d || (!now && _dwGsSy.d === d && Date.now() - _dwGsSy.t < 80)) return; _dwGsSy = {d, t:Date.now()}; const I = (d.items || []).filter(it => it.k === "sup_cyl" || it.k === "dc_fm200"); if(!I.length) return; let G = []; try{ G = dwGsRooms(d).map(z => _dwGsCalc0(z, d)).filter(g => g.W > 0); }catch(e){ console.warn("gas", e); }
+  I.forEach(it => { const g = G.find(q => q.items.includes(it)) || G.slice().sort((a, b) => b.W - a.W)[0], q = g && g.set.find(e => e.it === it), v = dwGsVl(it); _dwGsAt.set(it, {v:q ? q.v : v || (g ? g.cyl : 0), kg:q ? q.kg : _dwGsPos((it.p || {}).fk, 0) || (g ? g.ck : 0), ag:g ? g.ag : "", mk:g ? g.mk : null}); });
 }
 // v363: seconds between the second alarm and the gas, 0 to 60 in steps of 5
 function dwGsCdn(z){ const n = Number(z.cdn); return z.cdn != null && z.cdn !== "" && n >= 0 && n <= 60 ? Math.round(n / 5) * 5 : 30; }
@@ -217,6 +254,7 @@ function dwMtBoq(it, d, add){
 // ── Hooks called from 45 ────────────────────────────────────────────────────
 function dwGsItemBoq(it, d, add){
   if(it.k === "acs_mantrap"){ dwMtBoq(it, d, add); return true; }
+  if(it.k === "sup_cyl" || it.k === "dc_fm200"){ const q = _dwGsAt.get(it) || {}, m = (it.p || {}).m || "", t = q.v ? ` ${_dwGsL(q.v)} L` : "", f = q.kg ? `, filled with ${_dwGsL(q.kg)} kg of ${q.ag ? DW_GS_AGENT[q.ag].lb : "agent"}` : ""; add(`sup_cyl|${q.v}|${q.kg}|${m}`, ["", `Gas cylinder${t}${f}, with valve, bracket and pressure gauge`, m, DW_SYS.sup.lb, "No.", 1]); return true; }
   if(it.k === "sup_noz"){ const deg = (it.p || {}).deg === 180 || (it.p || {}).deg === "180" ? 180 : 360;
     add("sup_noz|" + deg + "|" + ((it.p || {}).m || ""), ["", `Discharge nozzle ${deg}°, orifice by hydraulic calculation`, (it.p || {}).m || "", DW_SYS.sup.lb, "No.", 1]); return true; }
   if(it.k === "sup_det"){ const zn = (it.p || {}).zn === "B" ? "B" : "A";
@@ -229,8 +267,8 @@ function dwGsBoq(d, add){
   rooms.forEach(z => {
     const G = dwGsCalc(z, d); if(!(G.W > 0)) return;
     const nm = z.lb || "protected room";
-    add("gs|agent|" + G.ag + "|" + z.id, ["", `${G.A.lb} agent for ${nm} (${G.C}% design)`, "", DW_SYS.sup.lb, "kg", Math.ceil(G.W)]);
-    if(!G.cylDrawn && !bank) add("gs|cyl|" + G.cyl, ["", `Agent cylinder ${G.cyl} L with valve, bracket and pressure gauge`, "", DW_SYS.sup.lb, "No.", G.ncyl]);
+    add("gs|agent|" + G.ag + "|" + z.id, ["", `${G.A.lb} agent for ${nm} (${G.C}% design)`, "", DW_SYS.sup.lb, "kg", Math.ceil(G.hand ? G.kgT : Math.max(G.W, G.kgT))]);
+    if(!G.cylDrawn && !bank) add(`gs|cyl|${G.cyl}|${G.ck}`, ["", `Agent cylinder ${G.cyl} L, filled with ${_dwGsL(G.ck)} kg, with valve, bracket and pressure gauge`, "", DW_SYS.sup.lb, "No.", G.ncyl]);
   });
 }
 function dwGsSheetPages(d, kind, per){
@@ -263,7 +301,8 @@ function dwGsRows(d){
     rows.push(["Specific volume S", `${f3(G.S)} m³/kg at ${G.tmin} °C`, `S = ${G.A.k1} + ${G.A.k2} × T`]);
     rows.push(["Altitude factor", f2(G.af) + (G.alt ? ` at ${G.alt} m` : " (sea level)"), "NFPA 2001 Table A.5.5.3"]);
     rows.push(["Agent", `${f1(G.W)} kg`, `W = V / S × C / (100 − C) × altitude factor (${G.A.std})`]);
-    rows.push(["Cylinders", `${G.ncyl} × ${G.cyl} L at ${G.fd} kg/L (${f1(G.litres)} L)`, "Sizes and fill by the maker"]);
+    { const by = {}; G.set.forEach(q => { const k = `${_dwGsL(q.v)} L \u00D7 ${_dwGsL(q.kg)} kg (${f2(q.kg / q.v)} kg/L)`; by[k] = (by[k] || 0) + 1; }); rows.push(["Cylinders", Object.keys(by).map(k => `${by[k]} \u00D7 ${k}`).join(", ") || "\u2014", G.hand ? `Set by hand: ${(DW_GS_BY[z.by] || "").toLowerCase() || "entered"}${z.bn ? ` (${z.bn})` : ""}` : `Up to ${G.fd} kg/L${G.mk.k ? ", " + G.mk.lb : ""}`]); }
+    rows.push(["Agent filled", `${f1(G.kgT)} kg, ${f1(G.cs)}% at ${G.tmin} °C`, G.kgT < G.W * 0.995 ? `Less than the ${f1(G.W)} kg needed` : "Covers the quantity needed"]);
     rows.push(["Highest concentration", `${f1(G.cmax)}% at ${G.tmax} °C`, `NOAEL ${G.A.noael}%${z.occ === false ? " (room normally unoccupied)" : ""}`]);
     rows.push(["Nozzles", `${G.nR + G.nF + G.nC} (room ${G.nR}${G.nF ? ", floor void " + G.nF : ""}${G.nC ? ", ceiling void " + G.nC : ""})`, `About ${G.nca} m² and 4.9 m height per nozzle`]);
     rows.push(["Discharge / hold", "10 s / 10 min", "NFPA 2001, ISO 14520-1"]);
@@ -276,9 +315,9 @@ function dwGsRows(d){
 }
 function dwGsSheets(d, sheet){
   sheet("Gas suppression", "Gas suppression: agent quantity per room (NFPA 2001 / ISO 14520) — design estimate",
-    ["Room", "Agent", "Area m²", "Height m", "Floor void m", "Ceiling void m", "Volume m³", "Design %", "Min °C", "S m³/kg", "Altitude factor", "Agent kg", "Cylinders", "Cylinder L", "Max %", "NOAEL %", "Nozzles", "Checks"],
+    ["Room", "Agent", "Area m²", "Height m", "Floor void m", "Ceiling void m", "Volume m³", "Design %", "Min °C", "S m³/kg", "Altitude factor", "Agent kg", "Cylinders", "Cylinder L", "Fill each kg", "Filled kg", "Reaches %", "Set by", "Max %", "NOAEL %", "Nozzles", "Checks"],
     dwGsRooms(d).map(z => { const G = dwGsCalc(z, d); return [z.lb || "", G.A.lb, dwRound(G.area, 1), G.rh, G.rf, G.cv, dwRound(G.V, 1), G.C, G.tmin, dwRound(G.S, 4), dwRound(G.af, 2),
-      dwRound(G.W, 1), G.ncyl, G.cyl, dwRound(G.cmax, 1), G.A.noael, G.nR + G.nF + G.nC, G.warn.join(" ") || "OK"]; }));
+      dwRound(G.W, 1), G.cylDrawn || G.ncyl, [...new Set(G.set.map(q => _dwGsL(q.v)))].join(" + "), [...new Set(G.set.map(q => _dwGsL(q.kg)))].join(" + "), G.kgT, dwRound(G.cs, 1), G.hand ? (DW_GS_BY[z.by] || "By hand") + (z.bn ? ": " + z.bn : "") : "", dwRound(G.cmax, 1), G.A.noael, G.nR + G.nF + G.nC, G.warn.join(" ") || "OK"]; }));
   sheet("Mantrap", "Mantrap interlock schedule", ["State", "Outer door", "Inner door", "Light outer", "Light inner", "What happens"],
     [].concat(...dwMtRows(d).rows.map(r => Array.isArray(r) ? [r] : r.sec ? [[r.sec, "", "", "", "", ""]] : [])));
 }
@@ -300,13 +339,22 @@ function dwGsZoneHTML(z){
     ${_dwFld("Room height (m)", num("rh", z.rh, dwGsRoomH(z, d)))}${_dwFld("Raised-floor void (m)", num("rf", z.rf, "0 = none"))}
     ${_dwFld("Ceiling void (m)", num("cv", z.cv, "0 = none"))}${dwUpm(d) ? "" : _dwFld("Floor area (m²)", num("ar", z.ar, ""))}
     ${_dwFld("Lowest room temperature (°C)", num("tmin", z.tmin, 20))}${_dwFld("Highest room temperature (°C)", num("tmax", z.tmax, 30))}
-    ${_dwFld("Height above sea level (m)", num("alt", z.alt, "Erbil about 420"))}${_dwFld("Cylinder size (L)", _dwSel("cyl", z.cyl || "", [["", "Pick for me"]].concat(DW_GS_CYL.map(s => [s, s + " L"])), true))}
-    ${_dwFld("Countdown before the gas", _dwSel("cdn", String(dwGsCdn(z)), Array.from({length:13}, (_, i) => [String(i * 5), i ? i * 5 + " s" : "None"]), true))}${_dwFld("Fill density (kg/L)", num("fd", z.fd, A.fd))}${_dwFld("Area per nozzle (m²)", num("nca", z.nca, 95))}</div>
+    ${_dwFld("Height above sea level (m)", num("alt", z.alt, "Erbil about 420"))}${_dwFld("Countdown before the gas", _dwSel("cdn", String(dwGsCdn(z)), Array.from({length:13}, (_, i) => [String(i * 5), i ? i * 5 + " s" : "None"]), true))}${_dwFld("Area per nozzle (m²)", num("nca", z.nca, 95))}</div>
     <div class="dw-tgs">${_dwChkF("occ", z.occ !== false, "People use this room (check NOAEL)")}</div>
-    <div class="dw-kv"><div><span>Volume</span><b>${dwRound(G.V, 1)} m³</b></div><div><span>Agent</span><b>${dwRound(G.W, 1)} kg</b></div><div><span>Cylinders</span><b>${G.ncyl} × ${G.cyl} L</b></div><div><span>Nozzles</span><b>${G.nR + G.nF + G.nC}</b></div></div>
+    ${dwGsCylHTML(z, G, num)}
+    <div class="dw-kv"><div><span>Volume</span><b>${dwRound(G.V, 1)} m³</b></div><div><span>Agent needed</span><b>${dwRound(G.W, 1)} kg</b></div><div><span>Cylinders</span><b>${[...new Set(G.set.map(q => _dwGsL(q.v) + " L, " + _dwGsL(q.kg) + " kg"))].map(k => `${G.set.filter(q => _dwGsL(q.v) + " L, " + _dwGsL(q.kg) + " kg" === k).length} × ${k}`).join("<br>") || "—"}</b></div><div><span>Filled in all</span><b>${dwRound(G.kgT, 1)} kg</b></div><div><span>Gives</span><b>${dwRound(G.cs, 1)}%</b></div><div><span>Nozzles</span><b>${G.nR + G.nF + G.nC}</b></div></div>
     ${G.warn.length ? `<div class="dw-warn">${G.warn.map(w => "⚠ " + _dwEsc(w)).join("<br>")}</div>` : `<div class="dw-note">Everything a gas room needs is drawn.</div>`}
-    <div class="dw-note">${_dwEsc(A.std)}. Max ${G.cmax.toFixed(1)}% at ${G.tmax} °C (NOAEL ${A.noael}%). Pipe sizes and nozzle orifices come from the maker's certified hydraulic calculation.</div></div>`;
+    <div class="dw-note">${_dwEsc(A.std)}. Max ${G.cmax.toFixed(1)}% at ${G.tmax} °C (NOAEL ${A.noael}%).${G.ag === "hfc227" && G.C < 7.9 ? " ISO 14520-9:2019 asks 7.9% for class A surface fires and 8.5% for the higher hazard class A: type it above if your study follows ISO." : ""} Pipe sizes and nozzle orifices come from the maker's certified hydraulic calculation.</div></div>`;
 }
+// v368: the cylinders of a room: whose they are, how large, how many, how full, and who asked for it
+function dwGsCylHTML(z, G, num){
+  const cur = z.cyl === "o" ? "o" : z.cyl && !G.mk.L.some(v => String(v) === String(z.cyl)) ? z.cyl : z.cyl || "", L = [["", `Pick for me${z.cyl ? "" : ` (${G.cyl} L)`}`]].concat(G.mk.L.map(v => [v, v + " L"]), cur && cur !== "o" && !G.mk.L.some(v => String(v) === String(cur)) ? [[cur, cur + " L"]] : [], [["o", "Another size\u2026"]]), mks = Object.keys(DW_GS_MK).filter(k => DW_GS_MK[k][G.ag]);
+  return `<div class="dw-sh" style="margin-top:10px">Cylinders and fill</div><div class="dw-grid2">${_dwFld("Maker of the cylinders", _dwSel("mkr", G.mk.k, [["", "Any maker"]].concat(mks.map(k => [k, DW_GS_MK[k].lb])), true))}${_dwFld("Cylinder size", _dwSel("cyl", cur, L, true))}
+    ${z.cyl === "o" ? _dwFld("Its volume (L)", num("cvl", z.cvl, "e.g. 100")) : ""}${_dwFld("Number of cylinders", num("cn", z.cn, G.need || ""))}${_dwFld("Fill of each cylinder (kg)", num("ck", z.ck, G.ckS || ""))}${_dwFld("Fill for the calculation (kg/L)", num("fd", z.fd, G.A.fd))}
+    ${G.hand || z.by ? _dwFld("These numbers come from", _dwSel("by", DW_GS_BY[z.by] ? z.by : "", Object.keys(DW_GS_BY).map(k => [k, k ? DW_GS_BY[k] : "\u2014"]), true)) + _dwFld("Reference or note", _dwInp("bn", z.bn, "text", `placeholder="Letter, study no."`)) : ""}</div>
+    <div class="dw-note">Leave a field empty and it is worked out. A number you type is kept as it is; what does not agree with the room or the cylinder is written below, and nothing is changed for you.${G.items.some(it => (it.k === "sup_cyl" || it.k === "dc_fm200") && (dwGsVl(it) || (it.p || {}).fk)) ? " Some drawn cylinders have a size or a fill of their own." : ""}</div>${_dwE.canEdit && G.hand ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwGsAuto(${jsArg(z.id)})">Work out the cylinders again</button></div>` : ""}`;
+}
+window.dwGsAuto = function(id){ const E = _dwE, z = E && E.canEdit && (E.d.zones || []).find(q => q.id === id); if(!z) return; dwEdBegin(); const G = dwGsCalc(z, E.d); ["cyl", "cvl", "cn", "ck", "by", "bn"].forEach(k => delete z[k]); G.items.forEach(it => { if((it.k === "sup_cyl" || it.k === "dc_fm200") && it.p){ delete it.p.fk; delete it.p.vl; if(it.p.sz !== "sym") delete it.p.sz; } }); dwEdChanged(); dwEdPanel(); };
 // Symbol panels: detector zone, nozzle, room choice, mantrap.
 function dwGsItemHTML(it){
   const E = _dwE, d = E.d, p = it.p || {}, g = [];
@@ -315,6 +363,7 @@ function dwGsItemHTML(it){
     if(it.k === "sup_det") g.push(_dwFld("Detection zone", _dwSel("p.zn", p.zn === "B" ? "B" : "A", [["A", "Zone A"], ["B", "Zone B"]], true)));
     if(it.k === "sup_noz") g.push(_dwFld("Pattern", _dwSel("p.deg", String(p.deg || 360), [["360", "360° (room centre)"], ["180", "180° (on a wall)"]], true)));
     if(it.k === "sup_pnl") g.push(_dwFld("Panel", _dwSel("p.mk", p.mk === "gen" ? "gen" : "", [["", "Zeta Premier EX Pro"], ["gen", "Other: hold button, key switch"]], true)));      // v367
+    if(it.k === "sup_cyl"){ dwGsSync(d, 1); const q = _dwGsAt.get(it) || {}, m = q.v && q.mk ? dwGsLim(q.mk, q.v) : null; if(p.sz === "c") g.push(_dwFld("Its volume (L)", _dwInp("p.vl", p.vl, "number", `placeholder="${q.v || 100}"`))); g.push(_dwFld("Fill of this cylinder (kg)", _dwInp("p.fk", p.fk, "number", `placeholder="${q.kg || ""}"`))); if(q.v && q.kg) g.push(`<div class="dw-note" style="grid-column:1/-1">${_dwGsL(q.v)} L with ${_dwGsL(q.kg)} kg, ${(q.kg / q.v).toFixed(2)} kg/L.${m ? ` It takes ${_dwGsL(m.lo)} to ${_dwGsL(m.hi)} kg${q.kg > m.hi + 0.01 ? ": <b>this is more than it may hold</b>" : q.kg < m.lo - 0.01 ? ": <b>this is too little</b>" : ""}.` : ""} An empty field follows the room; its size is chosen under Size and weight, or typed there with Custom size.</div>`); }
     if(rooms.length > 1 || p.gz) g.push(_dwFld("Room", _dwSel("p.gz", p.gz || "", [["", "The room it is in"]].concat(rooms.map(z => [z.id, z.lb || "Room"])), true)));
     if(!g.length) return "";
     return `<div class="dw-sec"><div class="dw-sh">Gas suppression</div><div class="dw-grid2">${g.join("")}</div></div>`;
@@ -340,10 +389,21 @@ function dwGsOnSet(f, obj, val){
   if(obj && obj.pts && obj.t === "gas" && (f === "fd" || f === "nca" || f === "dc") && obj[f] != null && _dwGsPos(obj[f], null, f === "dc" ? 100 : null) == null){
     delete obj[f]; toast(f === "dc" ? "Enter a concentration between 0 and 100%" : "Enter a value above 0");
   }
-  if(obj && obj.pts && f === "t" && obj.t !== "gas") ["ag", "dc", "rh", "rf", "cv", "ar", "tmin", "tmax", "alt", "cyl", "fd", "nca", "occ", "cdn"].forEach(k => delete obj[k]);
+  if(obj && obj.pts && obj.t === "gas"){ ["cvl", "cn", "ck"].forEach(k => { if(f === k && obj[k] != null && _dwGsPos(obj[k], null) == null){ delete obj[k]; toast("Enter a value above 0"); } }); if(f === "cyl" && obj.cyl !== "o") delete obj.cvl; if((f === "mkr" || f === "ag") && obj.cyl && obj.cyl !== "o" && !dwGsMk(obj, dwGsAgentOf(obj)).L.some(v => String(v) === String(obj.cyl))){ obj.cvl = Number(obj.cyl); obj.cyl = "o"; } }
+  if(obj && obj.k === "sup_cyl" && obj.p) ["fk", "vl"].forEach(k => { if(f === "p." + k && obj.p[k] != null && _dwGsPos(obj.p[k], null) == null) delete obj.p[k]; });
+  if(obj && obj.pts && f === "t" && obj.t !== "gas") ["ag", "dc", "rh", "rf", "cv", "ar", "tmin", "tmax", "alt", "cyl", "cvl", "cn", "ck", "mkr", "by", "bn", "fd", "nca", "occ", "cdn"].forEach(k => delete obj[k]);
 }
 function dwGsOnItemDelete(d, id){
   (d.items || []).forEach(x => { if(x.k === "acs_mantrap" && x.p){ if(x.p.da === id) delete x.p.da; if(x.p.db === id) delete x.p.db; } });
 }
+// The drawn cylinder has the size its room needs until one is chosen for it. Hooks of 34: pick (no size chosen), fin (weight, own volume)
+{ const M = DW_MODEL.dc_fm200, op = v => { const b = dwGsBody(v); return {id:"l" + String(v).replace(".", "_"), lb:v + " L cylinder", W:b.D, D:b.D, H:b.H, kg:b.kg, L:v, tare:1}; }; M.ops.forEach(o => { o.L = parseFloat(o.lb); }); M.ops = M.ops.concat([4.5, 8, 16, 22, 32, 34, 40, 44, 52, 67.5, 106, 140, 147, 153, 267, 343, 423].map(op)).sort((a, b) => a.L - b.L);
+  M.auto = it => { const q = _dwGsAt.get(it); return q && q.v ? q.v : 0; }; M.pick = it => { const v = M.auto(it); if(!v) return null; const b = dwGsBody(v, _dwGsAt.get(it).mk); return {id:"auto", lb:`${_dwGsL(v)} L cylinder`, W:b.D, D:b.D, H:b.H, kg:b.kg, L:v, tare:1}; };
+  M.fin = (S, it) => { const p = it.p || {}, q = _dwGsAt.get(it) || {}, n = k => Number(p[k]) > 0, b = S.custom && _dwGsPos(p.vl, 0) ? dwGsBody(Number(p.vl), q.mk) : null; if(b){ if(!n("mw")) S.W = b.D; if(!n("md")) S.D = b.D; if(!n("mh")) S.H = b.H; } if(!(S.custom && n("kg"))) S.kg = (b ? b.kg : S.o.tare ? S.o.kg : dwGsBody(S.o.L).kg) + (q.kg || S.o.L || 0); }; }
+const _dwGsEd0 = dwEdChanged; dwEdChanged = function(o){ _dwGsSy.d = null; return _dwGsEd0(o); };
+const _dwGsFoot0 = dwMdFoot; dwMdFoot = function(it, d){ if(it && (it.k === "sup_cyl" || it.k === "dc_fm200")) dwGsSync(d); return _dwGsFoot0(it, d); };
+const _dwGsBoqR0 = dwBoqRows; dwBoqRows = function(d){ dwGsSync(d, 1); return _dwGsBoqR0(d); };
+const _dwGsNote0 = dwMdBoqNote; dwMdBoqNote = function(it){ if(!it || (it.k !== "sup_cyl" && it.k !== "dc_fm200")) return _dwGsNote0(it); const S = dwMdSize(it); return S ? ` \u2014 \u00D8 ${Math.round(S.W)} \u00D7 H ${Math.round(S.H).toLocaleString("en-GB")} mm, about ${Math.round(S.kg)} kg with the gas` : ""; };
+const _dwGsBuild0 = _dw3Build; _dw3Build = function(){ const S = _dw3; if(S) (S.bl ? S.bl.F : [S.d]).forEach(d => { if(d) dwGsSync(d, 1); }); return _dwGsBuild0(); };
 // The last function of this file: APP_PARTS waits for it.
 function _dwGsReady(){ return true; }

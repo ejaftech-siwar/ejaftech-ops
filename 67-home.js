@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:368, L:[
+    {ic:"\u{1F6B6}", t:"See yourself in the 3D walk", d:"Whole body, from the waist up, from the front, or through your eyes. Choose the clothes, the colour of the vest, the logo and the name.", tab:"Drawings", at:"3D view, Walk, Me"},
+    {ic:"\u{1F9EF}", t:"Gas cylinders: size, number and fill by hand", d:"From your study or as the customer asks. The app still works out its own figure, and says when the gas is too little or more than the cylinder may hold.", tab:"Drawings", at:"Gas room panel"}]},
   {v:367, L:[
     {ic:"\u{1F9EF}", t:"The gas panel is now a Zeta Premier EX Pro, and cables run along the walls", d:"Work the panel as on site: its screen and menu, first and second stage, abort, manual release, tests, disablement, faults. Cables in 3D follow the walls, and gas pipes have a switch of their own.", tab:"Drawings", at:"3D view, Walk"}]},
   {v:366, L:[

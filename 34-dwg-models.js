@@ -96,6 +96,7 @@ function dwMdSize(it){
     const v = Number(p[M.by]);
     if(v > 0) o = M.ops.find(x => x[M.by] >= v) || M.ops[M.ops.length - 1];
   }
+  if(!o && M.pick) o = M.pick(it);      // v368
   if(!o) o = M.ops.find(x => x.id === M.def) || M.ops[0];
   const S = {o, M, W:o.W, D:o.D, H:o.H, kg:o.kg, wall:!!o.wall, sym:sz === "sym", custom:sz === "c", clr:o.clr || M.clr || null};
   if(S.custom){
@@ -103,6 +104,7 @@ function dwMdSize(it){
     if(n(p.mw)) S.W = n(p.mw); if(n(p.md)) S.D = n(p.md); if(n(p.mh)) S.H = n(p.mh); if(n(p.kg)) S.kg = n(p.kg);
     if(n(p.mw) || n(p.md) || n(p.mh)) S.wall = false;
   }
+  if(M.fin) M.fin(S, it);
   return S;
 }
 // "L 3000 × W 1150 × H 1750" or "W 800 × D 600 × H 2200"
@@ -189,9 +191,9 @@ function dwMdHTML(it){
   const E = _dwE, S = dwMdSize(it); if(!S) return "";
   const M = S.M, p = it.p || {}, ed = E.canEdit, ro = ed ? "" : "disabled";
   const auto = M.by ? M.ops.find(x => x[M.by] >= Number(p[M.by])) : null;
-  const opts = (M.by ? [["", `Auto, from the rating${Number(p[M.by]) > 0 ? ` (${(auto || M.ops[M.ops.length - 1]).lb})` : ` (${M.ops.find(x => x.id === M.def).lb})`}`]] : [])
+  const opts = (M.by ? [["", `Auto, from the rating${Number(p[M.by]) > 0 ? ` (${(auto || M.ops[M.ops.length - 1]).lb})` : ` (${M.ops.find(x => x.id === M.def).lb})`}`]] : M.auto && M.auto(it) ? [["", `As the room needs (${M.pick(it).lb.replace(" cylinder", "")})`]] : [])
     .concat(M.ops.map(o => [o.id, o.lb]), [["c", "Custom size"], ["sym", "Symbol only, no real size"]]);
-  const cur = p.sz || (M.by ? "" : M.def);
+  const cur = p.sz || (M.by || (M.auto && M.auto(it)) ? "" : M.def);
   const num = (f, lb, v, ph) => _dwFld(lb, `<input type="number" inputmode="decimal" step="any" value="${_dwEsc(v == null ? "" : v)}" placeholder="${_dwEsc(ph)}" ${ed ? `onchange="dwSetP(${jsArg(f)},this.value,1,1)"` : "disabled"}>`);
   const c = S.clr, cl = c && (c[0] || c[1] || c[2]) ? [c[0] ? `${dwRound(c[0] / 1000, 2)} m in front` : "", c[1] ? `${dwRound(c[1] / 1000, 2)} m behind` : "", c[2] ? `${dwRound(c[2] / 1000, 2)} m at each side` : ""].filter(Boolean).join(", ") : "";
   const f = v => Math.round(v).toLocaleString("en-GB");
@@ -367,14 +369,10 @@ function _dw3MdCrac(K, D, W, H, row){
 }
 // Gas suppression cylinder: body, dome, valve, gauge, strap.
 function _dw3MdCyl(K, D, W, H){
-  const g = new THREE.Group(), r = Math.min(D, W) / 2, bh = H * 0.82;
-  K.cyl(g, 0, 0, 0, r, bh, "#C62828");
-  K.sph(g, 0, 0, bh, r, "#C62828", "up");
-  K.cyl(g, 0, 0, bh + r * 0.9, r * 0.3, H * 0.08, "#B08A3E");
-  K.cyl(g, 0, r * 0.32, bh + r * 0.95 + H * 0.04, 0.03, 0.03, "#ECECEC", "y");
-  K.cyl(g, 0, 0, bh + r * 0.9 + H * 0.08, 0.025, H * 0.06, "#9E9E9E");
-  K.box(g, -r - 0.01, 0, bh * 0.55, 0.02, r * 2.1, 0.05, "#424242");
-  K.box(g, r * 0.98, 0, bh * 0.6, 0.004, r * 0.8, 0.22, "#F5F5F0");
+  const g = new THREE.Group(), r = Math.min(D, W) / 2, bh = Math.max(H * 0.5, H - 0.1 - r * 0.55);      // v368: the dome stays inside the height, a short wide one had it above
+  K.cyl(g, 0, 0, 0, r, bh, "#C62828"); { const m = K.sph(g, 0, 0, bh, r, "#C62828", "up"); m.scale.y = 0.55; }
+  K.cyl(g, 0, 0, bh + r * 0.5, 0.032, H - bh - r * 0.5, "#B08A3E"); K.cyl(g, 0.05, 0, H - 0.04, 0.02, 0.03, "#ECECEC", "x"); K.cyl(g, 0, 0, H - 0.01, 0.02, 0.05, "#9E9E9E");
+  K.box(g, -r - 0.01, 0, bh * 0.55, 0.02, r * 2.1, 0.05, "#424242"); K.box(g, r * 0.98, 0, bh * 0.5, 0.004, r * 0.8, Math.min(0.22, bh * 0.4), "#F5F5F0");
   return g;
 }
 // Turnstiles: tripod, speed gate, full height.
@@ -530,7 +528,7 @@ function dw3MdItem(root, it, X, Y, mat){
       const D = S.D / 1000, W = S.W / 1000, H = S.H / 1000, st = S.M.st;
       g = st === "gen" ? _dw3MdGen(K, D, W, H) : st === "tx" ? _dw3MdTx(K, D, W, H) : st === "crac" ? _dw3MdCrac(K, D, W, H, !!S.o.row)
         : st === "mh" && typeof dw3RtMh === "function" ? dw3RtMh(K, D, W, H, it)
-        : st === "cyl" ? _dw3MdCyl(K, D, W, H) : st === "turn" ? _dw3MdTurn(K, D, W, H, S.o.v) : st === "bar" ? _dw3MdBar(K, D, W, H, S.o.boom)
+        : st === "cyl" ? _dw3MdCyl(K, D, W, H, it) : st === "turn" ? _dw3MdTurn(K, D, W, H, S.o.v) : st === "bar" ? _dw3MdBar(K, D, W, H, S.o.boom)
         : S.wall || st === "db" && S.o.wall ? _dw3MdDb(K, D, W, H) : _dw3MdCab(K, D, W, H, {dark:S.M.dark, ups:st === "ups", scr:it.k === "pw_ats", sw:st === "ups" ? 0.6 : 0.8});
       // v347: a wall board with its own size typed stays on the wall: it stood on the floor
       if(S.wall || (S.custom && S.o.wall && H <= 1.2 && D <= 0.4)){ const c = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.6; z0 = Math.max(0.3, c - H / 2); }

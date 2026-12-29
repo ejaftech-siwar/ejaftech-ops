@@ -19,6 +19,37 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v368 — 2026-12-29
+Built on v367. No new rules, no new APK. Two new modules (115, 116), loaded with the drawing editor.
+
+### Why
+Siwar asked to be seen in the 3D walk as a person with clothes that can be changed, and to set the size and the fill of the FM-200 cylinders by hand, from a study or from what the customer asks.
+
+### 1. The person who walks
+- In the walk, "Me" chooses the view: through my eyes, my whole body, from the waist up, or from the front. Two fingers or the wheel bring the camera nearer; a finger turns it round the figure.
+- The figure walks, breathes, turns, reaches for what is touched, and is seen by the cameras of the drawing.
+- "My character": hair, beard, glasses, vest (padded, safety, suit or none, 13 colours), shirt, trousers, shoes, helmet or cap, skin, height, name, name on the chest and over the head, the EJAF logo on the chest and the back.
+- What is chosen is kept on this phone only. No picture of a person is in the app: the figure is worked out from shapes.
+
+### 2. Gas cylinders: size, number and fill
+- In the panel of the gas room: the maker (Hygood, Kidde, Viking, Honeywell or any), the size from its list or any volume, the number of cylinders, and the kilograms in each. An empty field is worked out, and shows what was worked out. "These numbers come from" says study or customer, with a reference; it is printed in the schedule and goes into Excel.
+- Each drawn cylinder can have a size and a fill of its own.
+- What is typed is never changed or refused. What does not agree is written: less gas than the room needs and the concentration it gives, more or less than the cylinder may hold by its maker's sheet, over the NOAEL, different cylinders on one manifold.
+- The litres and kilograms are in the list of materials, the schedule, Excel, the label of the cylinder in 3D, and the walk: a room with half the gas reaches half the concentration.
+- A drawn cylinder has the size its room needs until one is chosen for it, in the measures and weight of the maker's sheet. It was always 120 L. The 80, 120 and 180 L ones that were chosen by hand keep their measures.
+
+### 3. Corrected
+- Cylinders were worked out as full to 1.15 kg/L (FM-200) or 1.2 kg/L (Novec 1230), more than many of them may hold (Hygood: 1.0). Now 1.0 for both. **In drawings that exist, the suggested cylinder may become one size larger or one more.** Type 1.15 at "Fill for the calculation" to have the former result.
+- Only the number of cylinders was compared with what the room needs, never the kilograms.
+- The panel says that ISO 14520-9:2019 asks 7.9% for class A surface fires. The usual 7.0% was not changed.
+
+### Files
+New: 115-dwg-me.js, 116-dwg-me-walk.js, tests/checks-v368.cjs. Changed: 01, 12, 34, 46, 67, 74, 93, 100, 114, app.css, sw.js, build-min.js, audit-package.js, tests/checks-v342.cjs, tests/checks-v363.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- The figure is a drawn likeness, not a photograph. The camera behind it does not go round furniture.
+- The height of a cylinder of a size that is in no maker's sheet we read is an estimate. The limits come from sheets of Hygood, Kidde, Viking and Honeywell; the final quantity comes from the maker's certified calculation.
+
 ## v367 — 2026-12-29
 Built on v366. No new rules, no new APK. Two new modules (113, 114), loaded with the drawing editor.
 
