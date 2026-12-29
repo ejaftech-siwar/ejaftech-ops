@@ -197,7 +197,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `115-dwg-me.js` (since v368) — Drawings: the person who walks in 3D, a drawn figure with clothes one chooses (v368)
 - `116-dwg-me-walk.js` (since v368) — Drawings: seeing that person in the walk, whole, from the waist up or from the front (v368)
 - `117-dwg-cars.js` (since v369) — Vehicles: their shapes, and vehicles on the drawing with the circle they need to turn
-- `118-dwg-drive.js` (since v369) — Driving a vehicle in the 3D walk, through barriers, gates, bays and the drive-thru
+- `118-dwg-traffic.js` (since v369) — Cars of every kind on the roads and in the bays, the placed ones that drive, barriers and gates on their way
+- `119-dwg-drive.js` (since v369) — Driving a vehicle in the 3D walk: through barriers, gates, bays and the drive-thru
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
