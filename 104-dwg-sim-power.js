@@ -29,7 +29,7 @@ function elInit(S, F){
   const up = (id, k) => { const n = W.N[id]; if(!n || k > 12) return []; if(n.it && !n.E && n.it.k === "pw_gen") return [n.it.id]; return n._s.reduce((a, s) => a.concat(up(s, k + 1)), []); };
   // the changeover switches: normal and emergency side
   (d.items || []).filter(it => it.k === "pw_ats").forEach(it => {
-    const n = W.N["I:" + it.id]; if(!n) return; const p = it.p || {}, id = x => x && W.N["I:" + x] && x !== it.id ? "I:" + x : "", a = id(p.fed), b = id(p.fed2), L = [a, b].filter(Boolean).length ? [a, b] : n._s.slice(0, 2), g = L.map(x => x ? up(x, 0) : []), q = {it, id:it.id, key:n.id, n, nm:dyNm(it), s:_faGet(Z.a, it.id, _elAs)};
+    const n = W.N["I:" + it.id]; if(!n) return; const p = it.p || {}, id = x => x && W.N["I:" + x] && x !== it.id ? "I:" + x : "", a = id(p.fed), b = id(p.fed2), L = [a, b].filter(Boolean).length ? [a, b] : [n._s[0] || "", n._s[1] || ""], g = L.map(x => x ? up(x, 0) : []), q = {it, id:it.id, key:n.id, n, nm:dyNm(it), s:_faGet(Z.a, it.id, _elAs)};
     if(g[0].length && !g[1].length){ q.N = L[1] || "+"; q.E = L[0]; q.g = g[0]; } else { q.N = L[0] || "+"; q.E = L[1] || ""; q.g = g[1] || []; } if(!q.E && E.gen.some(x => !x.here)) q.E = "+g"; if(!q.E){ const x = E.gen.find(x => x.here && x.n && !W.list.some(c => c._s.includes(x.key))); if(x){ q.E = x.key; q.g = [x.it.id]; } }
     n.sv = [() => { const s = q.s, x = s.pos === 2 ? "-" : s.pos ? q.E || "-" : q.N; return [S.sm.brk.has(x + ">" + n.id) ? "-" : x]; }]; E.ats.push(q); E.by.set(it.id, q);
   });

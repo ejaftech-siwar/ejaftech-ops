@@ -104,6 +104,23 @@ await N("drifted probes: the pool is dosed wrong, a test by hand shows it", `pa(
 await N("the pond has a pump and a UV lamp, and no dosing", `const t = Object.keys(dsPnOf(S, "I:po")().tabs); pa("po", "uv"); return !t.includes("Dosing") && u.s.run && al("I:po").some(q => /UV/.test(q)) || J([t, u.s.run]);`);
 await N("without power everything at the water stands", `pa("ft", "f", "mains"); pa("pl", "f", "mains"); wait(3); return !f.s.run && !p.s.run && f.s.q === 0 && dsPnOf(S, "I:ft")().dead && dsPnOf(S, "I:pl")().dead;`);
 
+// ── Every kind of the catalogue: its card, its panel, every button of both ──
+head("v366 · EVERY KIND, EVERY BUTTON");
+const VS = `const de = t => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"), bad = [], note = (k, w, e) => { if(bad.length < 12) bad.push([k, w, String(e && e.stack || e).slice(0, 260)]); };
+  const look = (it, w) => { const f = dsPnOf(S, "I:" + it.id); if(!f) return null; M.pn = M.pn || {id:"I:" + it.id, tab:"", q:""}; const X = f(), z = X.nm + X.kind + X.scr + (X.foot || "") + Object.values(X.tabs).join(""), m = z.match(/.{0,50}(undefined|NaN|\\[object|Infinity).{0,30}/); if(m) note(it.k, w, m[0]); return z; };
+  const cardOf = it => { const r = dsActs(S, {it, k:0, b:{}, h:{}}); if(r && r.L.concat(r.B).some(q => /undefined|NaN|\\[object/.test(String(q[0])))) note(it.k, "card", J(r)); return r; };
+  const sweep = () => { d.items.forEach(it => { try{ M.pn = null; cardOf(it); }catch(e){ note(it.k, "card, no panel open", e); } }); DS_SY.forEach(y => { if(y.er) note("*", y.key, y.er); }); };
+  const press = () => { let n = 0; d.items.forEach(it => { try{ const r = cardOf(it); ((r && r.B) || []).forEach(b => { if(b[1] === "#" || b[1] === "panel") return; try{ card("I:" + it.id, b[1], b[2]); n++; cardOf(it); }catch(e){ note(it.k, "card " + b[1] + " " + b[2], e); } }); pan("I:" + it.id); const f = dsPnOf(S, "I:" + it.id); if(!f) return; const h = look(it, "panel") || "", A = [...new Set([...h.matchAll(/on(?:click|change|input)="(dsPn\\([^"]*\\))/g)].map(m => de(m[1])))]; A.forEach(a => { pan("I:" + it.id); try{ const c = a.replace("this.value", "'50'").replace("this.checked", "true"); eval(c); n++; wait(0.5); look(it, a); DS_SY.forEach(y => { if(y.er){ note(it.k, a + " / " + y.key, y.er); y.er = ""; } }); }catch(e){ note(it.k, a, e); } }); }catch(e){ note(it.k, "panel", e); } }); wait(30); d.items.forEach(it => { try{ pan("I:" + it.id); look(it, "half a minute later"); }catch(e){ note(it.k, "later", e); } }); DS_SY.forEach(y => { if(y.er) note("*", y.key, y.er); }); return n; };`;
+const KS = "Object.keys(DW_KINDS).filter(k => !DW_KINDS[k].hide)", AT = (f) => `${KS}${f}.map((k, i) => it("q" + i, k, 0.6 + (i % 13) * 1.02, 0.6 + Math.floor(i / 13) * 0.5))`;
+const ALL = B({vm, ctx, W, items:AT(""), vars:VS});
+await ALL("all kinds on one floor, without a cable between them: every card opens before any panel was", `sweep(); return d.items.length > 200 && !bad.length || J(bad);`);
+await ALL("every button of every card and panel does its work without a fault", `const n = press(); return n > 1000 && !bad.length || J([n, bad]);`);
+const SYS = vm.runInContext(`[...new Set(Object.values(DW_KINDS).filter(k => !k.hide).map(k => k.sys))]`, ctx);
+const one = []; for(const y of SYS) await B({vm, ctx, W:(t, ok, why) => { if(!ok) one.push([y, why]); }, items:AT(`.filter(k => DW_KINDS[k].sys === "${y}")`), vars:VS})(y, `sweep(); press(); return !bad.length || J(bad);`);
+W("the same for each of the " + SYS.length + " systems alone on a floor", !one.length, JSON.stringify(one));
+await B({vm, ctx, W, items:`[it("ds", "acs_door", 30, 30), it("rd", "acs_reader", 30.5, 30), it("sw", "net_sw", 2, 2)]`, vars:VS})("a door set where no door is drawn, with a reader beside it", `sweep(); return !bad.length || J(bad);`);
+W("on the floor itself such a reader is measured to the point of the set", /q\.seg \? Math\.hypot\(\.\.\.\(_dwWkSegD\(x, y, q\.seg\)\)\) : Math\.hypot\(x - q\.x, y - q\.y\)/.test(src("96-dwg-sim.js")));
+
 head("v366 · THE SOURCE");
 W("the last file of the part answers when it has loaded", /function _dwNetReady\(\)\{ return true; \}\s*$/.test(src("112-dwg-sim-grounds.js")) && !/_dwNetReady/.test(src("108-dwg-sim-nurse.js")));
 W("nothing of the simulation writes to the drawing or to the cloud", ["109-dwg-sim-cars.js", "110-dwg-sim-drive.js", "111-dwg-sim-earth.js", "112-dwg-sim-grounds.js"].every(f => !/fbSave|firebase|dwSave|dwDirty|fetch\(|localStorage/.test(src(f))));

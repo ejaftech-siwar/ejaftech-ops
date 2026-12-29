@@ -50,8 +50,15 @@ Part 6 of 6 of the simulation asked by Siwar: every system has to work like the 
 - Each screen of a menu board has its own page. Rain, falling water, a blower and thunder have a sound of their own.
 - Panels of things without a buzzer no longer offer to silence one.
 
+### 6. Found by trying every kind and every button (214 kinds, over 1,400 buttons in a browser)
+- The card of a switch, a recorder, a door controller and an EPO button came without its buttons until some panel had been opened once (since v360).
+- A door set placed where no door is drawn, with a reader near it, stopped the simulation of the whole floor (since v360).
+- A changeover switch without a second source stopped the power system of the floor (v365).
+- The card of a cooling unit was empty in the first moment of a walk (v364).
+- These tries are now part of the audit: each kind alone with its system, and all kinds on one floor.
+
 ### Files
-New: 109-dwg-sim-cars.js, 110-dwg-sim-drive.js, 111-dwg-sim-earth.js, 112-dwg-sim-grounds.js, tests/checks-v366.cjs. Changed: 01, 12, 55, 57, 67, 74, 96, 97, 98, 99, 108, app.css, sw.js, build-min.js,
+New: 109-dwg-sim-cars.js, 110-dwg-sim-drive.js, 111-dwg-sim-earth.js, 112-dwg-sim-grounds.js, tests/checks-v366.cjs. Changed: 01, 12, 55, 57, 67, 74, 96, 97, 98, 99, 102, 104, 108, app.css, sw.js, build-min.js,
 audit-package.js, tests/browser-test.mjs, README.md.
 
 ### Known limits
