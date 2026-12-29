@@ -549,6 +549,28 @@ ok(true, "light and dark with every accent colour painted");
   const lk1 = !lk.err && lk.lcd && lk.wet && lk.leak && lk.shut && lk.bms, lk2 = !lk.err && lk.panic && !Object.keys(lk.fit).length && lk.gone && lk.same;
   ok(lk1, `v364: water spreads to the sensing cable, the valve shuts and the BMS shows the leak${lk1 ? "" : " \u2014 " + JSON.stringify(lk)}`);
   ok(lk2, `v364: a panic button sounds the siren, all tabs of the new panels fit a phone, and nothing is left or changed after leaving${lk2 ? "" : " \u2014 " + JSON.stringify(lk)}`);
+  // v365: a lamp goes out with its switch, the hybrid inverter carries its board when the city is lost, a nurse call lights its lamp, a cut fibre is seen. Waited for by their progress
+  const pw = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}}), c = (id, t, a, b) => ({id, t, from:a, to:b, pts:[]});
+      state.drawings = [__mk({id:"t365", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [7, 0]), w("w2", [7, 0], [7, 5]), w("w3", [7, 5], [0, 5]), w("w4", [0, 5], [0, 0])], opens:[], rooms:[{id:"r1", x:3, y:3, nm:"Ward"}], zones:[],
+        cables:[c("c1", "pv6", "ar", "hy"), c("c2", "pvb70", "bt", "hy"), c("c3", "fsm", "ol", "sp"), c("c4", "fsm", "sp", "on"), c("c5", "rg6", "he", "tv")], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("md", "pw_mdb", 0.3, 4, 0), it("db", "pw_db", 0.12, 3, 0, {fed:"md"}), it("la", "lt_pan", 3, 2.5, 0, {db:"db", cct:"L1"}), it("sw", "lt_sw1", 0.12, 1.4, 0), it("em", "lt_em", 5, 2.5, 0, {db:"db", cct:"L1"}), it("ge", "pw_gen", -6, 2, 0), it("hy", "pv_hyb", 2, 0.15, 90, {db:"db", sz:"h8"}), it("bt", "pv_batr", 6.4, 4.4, 180), it("ar", "pv_arr", -9, 9, -90, {mo:"gnd", nr:2, nc:8}),
+          it("ol", "ftth_olt", 3, 0.15, 90, {db:"db"}), it("sp", "ftth_spl", 3.8, 0.1, 90), it("on", "ftth_ont", 4.4, 0.1, 90, {db:"db"}), it("he", "tv_head", 6.5, 0.6, 90, {db:"db"}), it("tv", "tv_out", 6.9, 2, 180), it("nd", "nc_desk", 5.2, 0.2, 90), it("nb", "nc_bed", 6.9, 3, 180), it("nr", "nc_reset", 6.9, 3.6, 180), it("nl", "nc_light", 0.12, 2, 0)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t365"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f; if(!F || !F.el || !F.lt || !F.pv || !F.fo || !F.tv || !F.nc) return {err:"a system did not start"};
+      W.go = null; W.x = 5.4 - S.cx; W.y = 3.4 - S.cy; W.a = Math.PI + 0.35; W.p = 0.1; _dw3Apply(); o.lcd = await wait(() => M.lcd && [...M.lcd.values()].filter(v => v.s && v.tx).length >= 1, 60000);
+      const g = F.lt.sw.get("sw").g[0], la = F.lt.by.get("la"); ltAct(S, g, false); o.dark = await wait(() => !la.lv && [...ltDk(S) ? Object.keys(ltDk(S)) : []].length > 0, 30000); ltAct(S, g, true); o.lit = await wait(() => la.lv > 0, 30000);
+      dsCity(S); o.isl = await wait(() => F.pv.inv[0].s.st === "isl" && !_dsDead(F.R.st["I:db"]) && _dsDead(F.R.st["I:md"]), 30000); dsCity(S); o.back = await wait(() => F.pv.inv[0].s.st === "run", 90000);
+      dvS(S).card = {id:"nb"}; dsDo("sy:nc:call", ""); o.call = await wait(() => ncLamp(S, F.nc.by.get("nl"))[0] === 1, 30000); dvS(S).card = {id:"nr"}; dsDo("sy:nc:rst", ""); o.rst = !ncLamp(S, F.nc.by.get("nl"))[0]; dvS(S).card = {id:"sp"}; dsDo("sy:fo:cut", ""); o.los = await wait(() => F.fo.ont[0].s.st === "los", 30000); o.tv = tvPic(S, F.tv.outs[0]).q >= 0; o.fit = {};
+      for(const id of ["I:ge", "I:db", "I:hy", "I:bt", "I:ol", "I:on", "fo:otdr", "I:he", "I:tv", "I:nd", "em:~"]){ dsPnOpen(id); const e = document.getElementById("dsPnl"), T = e && Object.keys(dsPnOf(S, id)().tabs) || []; let good = T.length > 1; for(const t of T){ dsPn("tab", t); const r = e.getBoundingClientRect(); if(r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1) good = t; } if(good !== true) o.fit[id] = good; dsPnShut(); }
+      o.er = DS_SY.filter(y => y.er).map(y => y.key + " " + y.er).join(); dwWalkOff(); o.gone = !S.sm; dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const pw1 = !pw.err && pw.lcd && pw.dark && pw.lit && pw.isl && pw.back, pw2 = !pw.err && pw.call && pw.rst && pw.los && pw.tv && !Object.keys(pw.fit).length && !pw.er && pw.gone && pw.same;
+  ok(pw1, `v365: a switch darkens its room, and the hybrid inverter carries its board while the city is lost${pw1 ? "" : " \u2014 " + JSON.stringify(pw)}`);
+  ok(pw2, `v365: a nurse call lights its lamp, a cut fibre is lost, all tabs of the new panels fit a phone, and nothing is left or changed after leaving${pw2 ? "" : " \u2014 " + JSON.stringify(pw)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

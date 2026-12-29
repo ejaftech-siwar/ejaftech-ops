@@ -3666,6 +3666,16 @@ textarea.phc-ta:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(-
 .v3-cd{font-variant-numeric:tabular-nums}
 .v3-eb{display:flex;justify-content:center;padding:8px;margin-bottom:8px}
 .v3-eb button{width:124px;height:124px;border-radius:50%;border:7px solid #F2B70A;background:#C81E1E;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+/* v365: a bar that fills, the breakers of a board */
+.v3-bg{height:10px;border-radius:5px;background:rgba(127,140,152,.28);overflow:hidden;margin:6px 0 10px}.v3-bg i{display:block;height:100%;border-radius:5px;transition:width .3s linear}
+.v3-bks{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px}
+.v3-bk{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:6px 3px 7px;border-radius:8px;border:1px solid var(--line);background:rgba(127,140,152,.1);color:var(--text);font:inherit;font-size:11px;line-height:1.25;cursor:pointer}
+.v3-bk b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+.v3-bk i{position:relative;width:20px;height:36px;margin:3px 0;border-radius:4px;background:#1E242A;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.v3-bk i::after{content:"";position:absolute;left:3px;right:3px;height:13px;border-radius:3px;top:19px;background:#8A939C;transition:top .12s}
+.v3-bk.on i::after{top:4px;background:#2EAE5B}.v3-bk.trip i::after{top:12px;background:#E0A100}
+.v3-bk span{color:var(--muted)}.v3-bk em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.v3-bk.trip em{color:var(--red,#B00000)}.v3-bk[aria-current="true"]{border-color:var(--navy-2);box-shadow:0 0 0 1px var(--navy-2)}
 .v3-play .v3-pn{display:none}
 .v3-veil{position:absolute;inset:0;z-index:3;background:#0E1A2E;opacity:0;transition:opacity .24s;pointer-events:none}
 .v3-cap{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);z-index:4;max-width:86%;padding:9px 20px;border-radius:999px;background:rgba(27,58,107,.88);color:#fff;font-size:16px;font-weight:700;pointer-events:none;unicode-bidi:plaintext;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

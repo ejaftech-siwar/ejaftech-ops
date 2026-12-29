@@ -42,15 +42,16 @@ function dsUCalc(u, vin){
   const ac = vin && u.uib, dc = ac && !u.test || (u.bb && !u.f.batt && u.chg > 0), inv = u.inv && !u.f.inv && !u.trip && dc && !u.epo, by = ac && !u.f.byp && !u.epo; u.up = u.req && by ? "byp" : inv ? (ac && !u.test ? "norm" : "batt") : by ? "fbyp" : ""; return u.uob && u.up ? u.up : u.mbb && vin ? "mbb" : "";
 }
 function dsRun(S, still){
-  const M = S.sm, F = M.f, W = F && F.W; if(!W) return; const ev = [], now = Date.now(), on = n => M.cut.has(n.id) ? false : n._f.length ? n._f.some(s => R.R.v[s] > 0) : n._s.length ? false : n.free || n.unk || !n.ext || !M.city; let R = null;
+  const M = S.sm, F = M.f, W = F && F.W; if(!W) return; const ev = [], now = Date.now(), on = n => M.cut.has(n.id) ? false : n._f.length ? n._f.some(s => R.R.v[s] > 0) : n._s.length ? false : n.free || n.unk || !n.ext || !M.city || M.xg; let R = null;
   try{ for(let k = 0; k < 10; k++){
     W.list.forEach(n => {
       n._f = n._s.filter(x => !M.brk.has(x + ">" + n.id)); let s = n._f.length || !n._s.length ? n._f : ["-"]; n.batt = n._b; if(M.cut.has(n.id)) s = ["-"];
       if(n.role === "ups"){ const o = dsU(S, n).out, u = dsU(S, n); if(!o || o === "batt") s = ["-"]; n.batt = o === "batt" || (o === "norm" && u.bb && !u.f.batt && u.chg > 0); }
       else if(n.it && !n.E && n.it.k === "dc_sts" && n._s.length > 1){ const x = dsX(S, n), q = n._s[x.mb >= 0 ? x.mb : x.cur]; s = [n._f.includes(q) && !M.cut.has(n.id) ? q : "-"]; } else if(n.it && n.it.k === "acs_ctrl"){ const c = dsAc(S, n.it.id); n.batt = !c.f.bat && c.chg > 0; } else if(n.bt) n.batt = !!n.bt(); else if(n.via === "poe" && _dsPortOff(S, n)) s = ["-"];
+      if(n.sv && !M.cut.has(n.id)) for(const f of n.sv) s = f(s) || s;      // v365: a generator that stands still, a changeover switch, an isolator
       n.src = s;
     });
-    R = dwWfRun(W, {fail:[...M.fail, ...M.boot.keys()], city:M.city, dead:M.dead}); let ch = false;
+    R = dwWfRun(W, {fail:[...M.fail, ...M.boot.keys()], city:M.city && !M.xg, dead:M.dead}); let ch = false;
     W.list.forEach(n => {
       if(n.hide || M.fail.has(n.id) || (n.rack && M.fail.has(n.rack))) return;
       if(n.role === "ups"){ const u = dsU(S, n), vin = on(n), o = dsUCalc(u, vin); if(o !== u.out || vin !== u.vin){ if(o !== u.out) ev.push([n, o ? DS_UPS[o][0].toLowerCase() + (o === "batt" && !vin ? ", its supply is lost" : /byp/.test(o) ? ", the batteries do not protect the load" : "") : "output off, the load has no power", o === "norm" ? "ok" : o ? "warn" : "bad"]); u.out = o; u.vin = vin; ch = true; } }
@@ -60,18 +61,17 @@ function dsRun(S, still){
   } } finally { W.list.forEach(n => { n.src = n._s; n.batt = n._b; }); }
   M.boot.forEach((t, id) => { R.st[id] = "boot"; R.why[id] = ""; }); W.list.forEach(n => { if(n.via === "poe" || n.hide || !n.it || n.E || !_dsPortOff(S, n) || _dsDead(R.st[n.id])) return; R.st[n.id] = "cut"; R.why[n.id] = "its switch port is shut"; });
   F.R = R; ev.forEach(e => dsLog(S, e[0].id, `${e[0].name}: ${e[1]}`, e[2])); M.ev = ev;
-  F.glow.forEach((L, id) => { const s = R.st["I:" + id], off = _dsDead(s); L.forEach(t => dsHide(t, off)); });
+  F.glow.forEach((L, id) => { const s = R.st["I:" + id], off = _dsDead(s); if(typeof ltGlow === "function" && ltGlow(F, id)) return; L.forEach(t => dsHide(t, off)); });      // the lamps: 105
   F.doors.forEach(D => { if(!D.acs || !D.lock) return; const p = dsPowered(S, D); if(!p && dsSafe(D) && !D.rel) D.rel = "power"; else if(p && D.rel === "power"){ D.rel = ""; if(D.to > 0 && !D.hold) dsMove(S, D, 0); } });
-  M.dark = !!(M.city && !_dsGen(S)); const V = dvS(S); if(V.lm) V.lm.color.set(M.dark ? 0x4A4D52 : 0xFFFFFF); dvLight(S); if(M.dark && V.cm) V.cm.emissiveIntensity *= 0.35; dvLampStep(S, 9); dsPaint(S); dsCardUp(S); if(!S.walk.raf) _dw3Need();
+  M.dark = !!(M.city && !_dsGen(S)); dsPaint(S); dsCardUp(S); if(!S.walk.raf) _dw3Need();
 }
 function _dsPortOff(S, n){ const M = S.sm; if(!M.pd.size || !n.it || n.E) return false; if(n._pt === undefined){ n._pt = ""; M.f.use.forEach((it, k) => { if(it === n.it) n._pt = k; }); } return !!n._pt && M.pd.has(n._pt); }
 function dsXfer(S, n, to, ev, why){ const x = dsX(S, n), t = Date.now(), A = i => "source " + "AB"[i]; x.cur = to; x.rt = 0; x.hist = x.hist.filter(q => t - q < 3e5).concat(t); ev.push([n, `${why === "lost" ? `${A(1 - to)} is lost, moved to` : why === "back" ? "back to the preferred" : "moved by hand to"} ${A(to)} within a quarter of a cycle`, why === "lost" ? "warn" : "ok"]); if(x.hist.length >= 5 && x.re){ x.re = false; ev.push([n, "5 transfers in 5 minutes, the automatic return is switched off", "warn"]); } }
 function _dsGen(S){ return (S.bl ? S.bl.F : [S.d]).some(d => (d.items || []).some(it => it.k === "pw_gen" && !S.sm.fail.has("I:" + it.id))); }
-const _dsLamp0 = dvLampStep; dvLampStep = function(S, dt){ if(S.sm && S.sm.dark && S.walk && dvS(S).lt){ dvS(S).lk = 0; _dvLm().dvLk.value = 0; return false; } return _dsLamp0(S, dt); };
 function dsCount(S){ const F = S.sm.f, R = F.R, W = F.W, c = {off:0, batt:0, unk:0, cut:0, boot:0}; if(R) W.list.forEach(n => { if(n.hide || n._m) return; const s = R.st[n.id]; if(s === "boot") c.boot++; else if(_dsDead(s)) c.off++; else if(s === "batt") c.batt++; else if(s === "cut" || s === "rec") c.cut++; else if(s === "unk") c.unk++; }); return c; }
 function dsTell(S, lead, c0){ const c = dsCount(S), n = (k, t) => c[k] - (c0 ? c0[k] : 0) > 0 ? [`${c[k] - (c0 ? c0[k] : 0)} ${t}`] : [], L = [].concat(n("off", "off"), n("batt", "on battery"), n("cut", "without network"), n("boot", "starting")); dsSay(S, `${lead}: ${L.length ? L.join(", ") : "nothing else changes"}${!c0 && c.unk ? `. ${c.unk} have no supply on the drawing and stay as they are` : ""}`, c.off ? "bad" : "warn"); }
 function dsFail(S, id, nm){ const M = S.sm, on = M.fail.has(id), c = dsCount(S); if(on) M.fail.delete(id); else M.fail.add(id); dsLog(S, id, `${nm}: switched ${on ? "on" : "off"}`, on ? "ok" : "warn"); dsRun(S); if(on) dsSay(S, `${nm}: on again${M.boot.size ? ", switches need a moment to start" : ""}`, "ok"); else { c.off++; dsTell(S, `${nm} switched off`, c); } _dsBeep(S, on ? "yes" : "clack"); }
-function dsCity(S){ const M = S.sm; M.city = !M.city; if(!M.city) M.dead = false; dsLog(S, "*", `City power ${M.city ? "lost" : "back"}`, M.city ? "bad" : "ok"); dsRun(S); if(!M.city) dsSay(S, `City power is back${M.boot.size ? `, ${M.boot.size} switch${M.boot.size === 1 ? " is" : "es are"} starting` : ""}`, "ok"); else dsTell(S, _dsGen(S) ? "City power is off, the generator carries its boards" : "City power is off"); _dsBeep(S, M.city ? "no" : "yes"); _dw3Bar(); }
+function dsCity(S){ const M = S.sm; M.city = !M.city; if(!M.city) M.dead = false; dsLog(S, "*", `City power ${M.city ? "lost" : "back"}`, M.city ? "bad" : "ok"); dsRun(S); if(!M.city) dsSay(S, `City power is back${M.boot.size ? `, ${M.boot.size} switch${M.boot.size === 1 ? " is" : "es are"} starting` : ""}`, "ok"); else dsTell(S, _dsGen(S) ? "City power is off, the generator runs" : "City power is off"); _dsBeep(S, M.city ? "no" : "yes"); _dw3Bar(); }
 function dsEmpty(S){ const M = S.sm; M.dead = !M.dead; M.u.forEach(u => { u.chg = M.dead ? 0 : 100; }); M.ac.forEach(c => { c.chg = M.dead ? 0 : 100; }); dsRun(S); dsTell(S, M.dead ? "The batteries are empty" : "The batteries are charged"); _dw3Bar(); }
 // Emergency power off: the UPS and the equipment of its room at once. Letting the
 // button out starts nothing by itself: each UPS has to be started again by hand.

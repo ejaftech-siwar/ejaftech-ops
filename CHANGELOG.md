@@ -19,6 +19,53 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v365 — 2026-12-29
+Built on v364. No new rules, no new APK. Five new modules (104 to 108), loaded with the drawing editor.
+
+### Why
+Part 5 of 6 of the simulation asked by Siwar: every system has to work like the real one, with its panel, faults and tests.
+
+### 1. Power
+- Generator after the PowerCommand and C200D6D manuals: start delay, three tries to start, speeding up, cool-down, shutdown codes (oil, water, overcrank, fuel, emergency stop), its breaker, its tank.
+- Changeover after the ASCO 300 manual: delays for engine start, transfer and return, test with and without load, bypass of a delay, by hand, jammed switch, under voltage.
+- Each breaker of a board carries the current of what is really switched on: it trips by heat or at once, the RCD by leakage. Insulation test, RCD test, thermal picture, loose terminal, surge arrester.
+  Sockets take a heater, a kettle or a broken tool; motors have an overload relay; the car charger, the transformer and the isolators work.
+
+### 2. Light
+- Each lamp lights by its switch, dimmer, two-way pair, presence sensor, photocell, circuit and scene. A room without light is dark in the picture, by day only as dark as its windows leave it.
+- New field "Switched by" for a lamp; left empty, the switch of its room is taken. Lighting control panel with scenes and a lost bus (all lamps full).
+- Emergency lights with their own battery, the self-test of EN 62034 and the lamp in its colours.
+
+### 3. Solar
+- Arrays give what the sun of the chosen time of day, the sky, tilt, heat, dust and the shade of the row before leave of them. Strings, combiner boxes with fuses, isolators.
+- Inverters stop without a grid, watch it for 60 s when it is back and come up slowly; insulation fault F24, no grid F35, too hot F64. The hybrid follows the Deye manual: selling first, zero export,
+  time of use, backup until the battery is at 20% and again from 50%. Batteries, charge controller, meter, changeover with three sources, weather station.
+
+### 4. Fibre
+- The light at every point by the sums of the PON sheet. ONTs join, lose their signal or send a dying gasp; a cut, a bend, dirt, a weak laser, an ONT that sends all the time and how the OLT finds it.
+- Power meter, OTDR with its trace from the end of the customer, the way of a fibre drawn through the building.
+
+### 5. Television
+- Level and quality at each outlet from headend, amplifiers, splitters, tap-offs and cable lengths, with the picture they give. The dish is aimed by its C/N. Loose plug, short, overdriven amplifier, rain.
+- IPTV boxes need their network, and an IGMP querier in it.
+
+### 6. Nurse call
+- After HTM 08-03 and DIN VDE 0834: call from the bed, from the WC and emergency, with their order, tones and lamps over the door; presence, reset only at the place of the call, a pulled handset calls,
+  a broken line is told within 30 s, calls nobody takes are passed on, night tone, lamp test.
+
+### 7. Also
+- The dark after a power cut now comes from the lamps that really are out, room by room; a camera there goes to night view by itself.
+- Screens on generator, changeover, hybrid inverter, charge controller, meter and nurse station; lights on batteries, ONTs and call points.
+
+### Files
+New: 104-dwg-sim-power.js, 105-dwg-sim-light.js, 106-dwg-sim-solar.js, 107-dwg-sim-signal.js, 108-dwg-sim-nurse.js, tests/checks-v365.cjs. Changed: 01, 12, 34, 54, 67, 74, 93, 97, 98, 103, app.css, sw.js,
+build-min.js, audit-package.js, tests/checks-v360.cjs, tests/checks-v362.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- What no cable of the drawing joins is taken to the nearest fitting device, and the panel says so where it matters.
+- Losses, gains and yields are typical figures for understanding, no design and no hand-over report. Hours of batteries run 60 times faster, waiting times 4 to 20 times.
+- Not tried on a real phone yet.
+
 ## v364 — 2026-12-29
 Built on v363. No new rules, no new APK. Three new modules (101 to 103), loaded with the drawing editor.
 

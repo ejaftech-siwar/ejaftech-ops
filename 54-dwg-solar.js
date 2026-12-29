@@ -671,6 +671,8 @@ function _dw3PvArray(K, it, d, X0, Y0){
   return g;
 }
 // Inverters: housing, cooling fins, display, LEDs, DC switch, glands.
+// v365: a small light noted for the walk, which lights it as the device says
+function _dwpLed(m, i, r){ if(m && m.userData) m.userData.ds = ["pl", i, "#43A047", r]; return m; }
 function _dw3PvInv(K, D, W, H, hyb){
   const g = new THREE.Group(), body = hyb ? "#F3F4F5" : "#E9EBED", face = hyb ? "#20262D" : "#D6DADE";
   K.box(g, -D / 2 + 0.01, 0, H * 0.06, 0.02, W * 0.8, H * 0.88, "#5B636B");                            // wall bracket
@@ -681,7 +683,7 @@ function _dw3PvInv(K, D, W, H, hyb){
     [-0.12, -0.04, 0.04, 0.12].forEach(o => K.box(g, D / 2 + 0.008, o * W * 2.2, H * 0.5, 0.008, W * 0.06, H * 0.035, "#9AA4AE"));
   } else {
     K.box(g, D / 2 + 0.008, 0, H * 0.66, 0.004, W * 0.36, H * 0.06, "#263238");                        // LED window
-    ["#43A047", "#FDD835", "#E53935"].forEach((c, i) => K.box(g, D / 2 + 0.011, (i - 1) * W * 0.09, H * 0.675, 0.004, W * 0.04, H * 0.03, c, {glow:1}));
+    ["#43A047", "#FDD835", "#E53935"].forEach((c, i) => _dwpLed(K.box(g, D / 2 + 0.011, (i - 1) * W * 0.09, H * 0.675, 0.004, W * 0.04, H * 0.03, c, {glow:1}), i, 0.0065));
   }
   // cooling fins down both sides
   const nf = Math.max(4, Math.round(D / 0.02));
@@ -714,7 +716,7 @@ function _dw3PvBatW(K, D, W, H){
   K.box(g, -D / 2 + 0.01, 0, H * 0.1, 0.02, W * 0.7, H * 0.6, "#5B636B");
   K.box(g, 0.01, 0, 0, D - 0.02, W, H, "#F4F5F6");
   K.box(g, D / 2 + 0.002, 0, H * 0.06, 0.006, W * 0.92, H * 0.1, "#B0B7BE");                           // trim
-  for(let i = 0; i < 4; i++) K.box(g, D / 2 + 0.005, -W * 0.12 + i * W * 0.08, H * 0.78, 0.004, W * 0.05, H * 0.012, "#43A047", {glow:1});
+  for(let i = 0; i < 4; i++) _dwpLed(K.box(g, D / 2 + 0.005, -W * 0.12 + i * W * 0.08, H * 0.78, 0.004, W * 0.05, H * 0.012, "#43A047", {glow:1}), i, 0.005);
   K.cyl(g, D / 2 + 0.006, W * 0.25, H * 0.78, 0.014, 0.008, "#2E7D32", "x");                         // power button
   K.box(g, 0, -W * 0.2, -0.03, D * 0.5, 0.05, 0.03, "#C62828"); K.box(g, 0, W * 0.2, -0.03, D * 0.5, 0.05, 0.03, "#212121");
   return g;
@@ -730,7 +732,7 @@ function _dw3PvBatR(K, D, W, H, n){
     K.box(g, -0.02, 0, z, Math.min(0.42, D - 0.1), 0.442, mh - 0.004, "#E6E8EA");                     // the 19-inch module
     K.box(g, D / 2 - 0.08, 0, z, 0.01, 0.482, mh - 0.004, "#CFD3D7");                                // its front
     [-1, 1].forEach(s => K.box(g, D / 2 - 0.07, s * 0.215, z + mh * 0.25, 0.02, 0.012, mh * 0.5, "#9AA1A8"));   // handles
-    for(let k = 0; k < 4; k++) K.box(g, D / 2 - 0.073, -0.12 + k * 0.022, z + mh * 0.62, 0.004, 0.012, 0.008, "#43A047", {glow:1});
+    for(let k = 0; k < 4; k++) _dwpLed(K.box(g, D / 2 - 0.073, -0.12 + k * 0.022, z + mh * 0.62, 0.004, 0.012, 0.008, "#43A047", {glow:1}), k, 0.0045);
     K.box(g, D / 2 - 0.073, 0.09, z + mh * 0.35, 0.004, 0.03, 0.02, "#C62828"); K.box(g, D / 2 - 0.073, 0.13, z + mh * 0.35, 0.004, 0.03, 0.02, "#212121");
   }
   // the control (BMS) unit and breaker on top
@@ -748,7 +750,7 @@ function _dw3PvBatH(K, D, W, H, n){
     K.box(g, D / 2, 0, z + mh * 0.2, 0.006, W * 0.9, mh * 0.04, "#C5CAD0");
   }
   K.box(g, 0, 0, base + n * mh, D, W, 0.17, "#F1F2F3");                                                // control unit
-  K.box(g, D / 2 + 0.004, 0, base + n * mh + 0.06, 0.004, W * 0.3, 0.012, "#1E88E5", {glow:1});
+  for(let i = 0; i < 4; i++) _dwpLed(K.box(g, D / 2 + 0.004, (i - 1.5) * W * 0.08, base + n * mh + 0.06, 0.004, W * 0.07, 0.012, "#1E88E5", {glow:1}), i, 0.006);
   return g;
 }
 // Boxes on the wall: combiner, isolator, controller, meter, board, changeover.

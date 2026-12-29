@@ -167,6 +167,3 @@ dsSys({key:"bm", lcdK:/^bms_(ddc|ts|co2|dp|mtr)$/, init:bmInit, tick:bmTick, own
   do(S, act, x, it){ const B = S.sm.f.bm, o = it && B && B.by.get(it.id); if(!o) return; const s = o.s, say = (t, c) => { _dsBeep(S, "clack"); dsLog(S, "bm", `${o.nm}: ${t}`, c); dsSay(S, `${o.nm}: ${t}`, c); }; if(act === "hot"){ s.hot = Date.now() + 15000; say(o.k === "ts" ? "warmed for 15 seconds" : "breath on it"); } else if(act === "ppl"){ const c = S.sm.f.cl.r.find(e => e.r === o.r); if(c){ c.st.ppl = c.st.ppl ? 0 : 10; say(c.st.ppl ? `ten people in ${o.r.name}, CO2 and warmth rise` : `${o.r.name} is empty`, ""); } } else { s.f[act] = !s.f[act]; s.dv = 0; B.s.sil = ""; say(`${{stuck:"jammed", dirt:"filter dirty", open:"cable cut"}[act]}${s.f[act] ? "" : ": repaired"}`, s.f[act] ? "warn" : "ok"); } },
   reset(S){ S.sm.bm = null; if(S.sm.f) bmInit(S, S.sm.f); }});
 Object.assign(window, {enInit, enTick, enAl, enRead, bmInit, bmTick, bmAl, bmVal});
-window._dwNetReady = _dwNetReady;
-// Answers when this whole part has loaded.
-function _dwNetReady(){ return true; }
