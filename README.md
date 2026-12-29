@@ -193,6 +193,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `112-dwg-sim-grounds.js` (since v366) — manholes, fountains and pools in the 3D walk; keep it last: it answers when the drawings part has loaded
 - `113-dwg-cabway.js` (since v367) — the way of a cable: in 3D along the walls and square to them, side by side where several share a way; the corner of a new cable; "Along the walls" in the panel of a cable
 - `114-dwg-sim-zeta.js` (since v367) — the gas release panel as the Zeta Premier EX Pro: its lights, its 4 × 20 screen with the menu, timers, stages, abort, and its face in 3D
+- `115-dwg-me.js` (since v368) — Drawings: the person who walks in 3D, a drawn figure with clothes one chooses (v368)
+- `116-dwg-me-walk.js` (since v368) — Drawings: seeing that person in the walk, whole, from the waist up or from the front (v368)
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").

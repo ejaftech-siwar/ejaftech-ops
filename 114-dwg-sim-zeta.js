@@ -185,6 +185,3 @@ DW_RD.sup_pnl = (H, b, it) => {
   H.pl(u - 0.001, u + 0.002, y + 0.127, z - 0.006, 0.062, 0.098, 0.005, "yel", {b:0.001}); H.box(u + 0.006, y + 0.127, z - 0.012, 0.01, 0.012, 0.026, "red", {r:0.002}); H.pl(u + 0.0125, u + 0.0145, y + 0.127, z - 0.006, 0.058, 0.094, 0.005, K.gl("#EAF3F6", 0.2, "Flap"), {b:0.0005}); K.cyl(H.g, u + 0.0125, y + 0.127 - 0.029, z + 0.042, 0.002, 0.058, "steel", "y");
 };
 Object.assign(window, {dwZx, zxTick, zxPn, zxAct, zxAl, zxLeds, zxTone, zxOne, zxLcd, zxHold, zxMan, zxFired, zxIn});
-window._dwNetReady = _dwNetReady;
-// Answers when this whole part has loaded.
-function _dwNetReady(){ return true; }

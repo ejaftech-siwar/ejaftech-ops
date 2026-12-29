@@ -593,6 +593,26 @@ ok(true, "light and dark with every accent colour painted");
   ok(gd1, `v366: a car orders at the speaker post, a gate opens, a car leaves its bay${gd1 ? "" : " \u2014 " + JSON.stringify(gd)}`);
   ok(gd2, `v366: a strike reaches the earth pit and is counted, a manhole opens, a fountain gives in to the wind, all tabs of the new panels fit a phone, and nothing is left or changed after leaving${gd2 ? "" : " \u2014 " + JSON.stringify(gd)}`);
 
+  // v368: the walker sees themself: from behind, from the waist up, from the front; the camera stays inside the room; clothes are changed; nothing is written in the drawing. Waited for by their progress
+  const me = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      localStorage.removeItem("girek-walker"); const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a:a || 0, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t368", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [9, 0]), w("w2", [9, 0], [9, 6]), w("w3", [9, 6], [0, 6]), w("w4", [0, 6], [0, 0])], opens:[], rooms:[{id:"r1", x:4, y:3, nm:"Hall"}], zones:[], cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("c1", "cam_dome", 8.6, 5.6, -140, {h:2.8})]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t368"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, Q = S.mw, at = (x, y, a) => { W.go = null; W.x = x - S.cx; W.y = y - S.cy; W.a = a; W.p = -0.04; _dw3Apply(); }, dist = () => Math.hypot(S.cam.position.x - W.x, S.cam.position.y - W.y), sees = () => S.cam.layers.isEnabled(3);
+      at(5, 3, 0); o.eyes = !sees() && dist() < 0.01 && !Q.me; mwView("full"); o.full = await wait(() => sees() && dist() > 2.4, 30000); const box = new THREE.Box3().setFromObject(Q.me.g); o.tall = box.max.z - W.z > 1.7 && box.max.z - W.z < 1.9 && Math.abs(box.min.z - W.z) < 0.02;
+      at(1.2, 3, 0); await wait(() => dist() < 1.3, 20000); const c = S.cam.position; o.wall = c.x + S.cx > 0.1 && c.y + S.cy > 0.1; at(4, 3, 0); const x0 = W.x; W.jy = 1; _dwWkGo(S); o.walks = await wait(() => W.x > x0 + 0.5 && Q.me.w > 0.8, 60000); W.jy = 0; o.stands = await wait(() => Q.me.w === 0, 60000);
+      mwView("waist"); o.waist = await wait(() => sees() && dist() < 1.35 && dist() > 0.9, 30000); at(3, 3, 0); mwView("front"); o.front = await wait(() => S.cam.position.x > W.x + 1.3, 60000); mwPress(S, {x:W.x + 0.6, y:W.y, z:W.z + 1.2}); o.press = await wait(() => !Q.act, 60000);
+      mwPanel(); const e = document.querySelector("#dwSheet .dw-box"), r = e.getBoundingClientRect(), pv = document.getElementById("mwPv"), px = pv.getContext("2d").getImageData(0, 0, pv.width, pv.height).data, L = new Set(); for(let i = 0; i < px.length; i += 400) L.add(px[i] >> 4); o.panel = r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 && e.scrollWidth <= e.clientWidth + 1; o.pic = L.size > 5; const c0 = Q.me.M.vest.color.getHex(); mwPut("vestC", "navy"); o.vest = Q.me.M.vest.color.getHex() !== c0 && JSON.parse(localStorage.getItem("girek-walker")).c.vestC === "navy"; mwPut("vest", "safe"); mwPut("hat", "helmet"); o.safe = Q.me.S.some(s => s.k === "refl"); dwSheetClose();
+      dwWalkOff(); o.gone = !S.mw && !S.cam.layers.isEnabled(3) && !S.scene.children.some(g => g.name === "me"); dwWalkOn(); o.kept = _dw3.mw.vw === "front" && _dw3.mw.c.vest === "safe"; dwWalkOff(); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ localStorage.removeItem("girek-walker"); }catch(e){} try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const me1 = !me.err && me.eyes && me.full && me.tall && me.wall && me.walks && me.stands && me.waist && me.front && me.press, me2 = !me.err && me.panel && me.pic && me.vest && me.safe && me.gone && me.kept && me.same;
+  ok(me1, `v368: one sees oneself walk: whole, from the waist up, from the front, with the camera inside the room${me1 ? "" : " \u2014 " + JSON.stringify(me)}`);
+  ok(me2, `v368: clothes are changed in a window that fits a phone, kept on the phone, and the drawing stays as it was${me2 ? "" : " \u2014 " + JSON.stringify(me)}`);
+
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;
