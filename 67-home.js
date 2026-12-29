@@ -106,6 +106,15 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:355, L:[
+    {ic:"\u25D0", t:"Camera blind spots", d:"What no camera sees is coloured on the plan, with the share seen in every room, and the app proposes where one more camera fills the gap.", tab:"Drawings", at:"Open a drawing, then \u22EF, Camera blind spots"},
+    {ic:"\u{1F4CC}", t:"Handover notes on the plan", d:"A pin where something is left to do, with a photo, who does it and by when. Followed until it is closed, with a PDF report.", tab:"Drawings", at:"Open a drawing, then \u22EF, Handover notes"},
+    {ic:"\u{1F4DD}", t:"Today's work goes to the Daily Log", d:"What you marked cabled, installed or commissioned today, with its photos, becomes a Daily Log entry in one tap.", tab:"Drawings", can:() => !isClient() && getTabs().includes("Daily Log"), at:"Open a drawing, then \u22EF, Today's work"},
+    {ic:"\u{1F534}", t:"Faults and maintenance on the plan", d:"A device with an open request or incident is ringed in red, one with maintenance due in orange.", tab:"Drawings", at:"Open a drawing, then \u22EF, Faults and maintenance"},
+    {ic:"\u21C4", t:"Compare two revisions", d:"Every revision issued now keeps a copy. See what was added, removed and moved, and how the quantities changed.", tab:"Drawings", at:"Open a drawing, then \u22EF, Revisions"},
+    {ic:"\u{1F4B2}", t:"Quotation from the BOQ", d:"The quantities of a drawing become a quotation, priced from the parts list.", tab:"Drawings", can:() => isAdmin(), at:"Open a drawing, then \u22EF, Quotation from the BOQ"},
+    {ic:"\u25A3", t:"A QR code on every printed sheet", d:"Scan the paper: the app says whether it is still the latest revision, and opens the drawing.", tab:"Drawings", at:"On every sheet you export; read it with the phone's camera or Scan label"},
+    {ic:"\u{1F6B6}", t:"Walk inside the building", d:"Go through the rooms at eye level in 3D, let the tour walk by itself, and save it as a video.", tab:"Drawings", at:"Open a drawing, then 3D, Walk inside"}]},
   {v:354, L:[
     {ic:"\u{1F516}", t:"Project code on advances and expense claims", d:"Choose the code beside the project, for each project of an advance and for each row of a claim. The advances register, the claim and the employee report print it, and a claim adds up what each code cost.", tab:"Finance Report", at:"Advances, or Expense Reports"}]},
   {v:353, L:[
@@ -294,7 +303,7 @@ function galRows(){
     (state.drawingMarks || []).forEach(m => {
       const d = (m.ph || []).length ? D.get(m.did) : null; if(!d) return;
       const it = (d.items || []).find(x => x.id === m.iid);
-      m.ph.forEach((p, i) => put("drawings", m.did, i, {fid:p.fid, parts:p.parts, caption:p.caption || ""}, projectList(d), placeList(d, "area"), placeList(d, "site"), p.at || m.at, p.by || "", [it && it.tag, dwTitleOf(d)].filter(Boolean).join(" \u00B7 ")));
+      m.ph.forEach((p, i) => put("drawings", m.did, i, {fid:p.fid, parts:p.parts, caption:p.caption || ""}, projectList(d), placeList(d, "area"), placeList(d, "site"), p.at || m.at, p.by || "", [it ? it.tag : m.pn ? "Handover note N-" + String(m.no || 0).padStart(2, "0") : "", dwTitleOf(d)].filter(Boolean).join(" \u00B7 ")));
     });
   }
   // QHSE records name their place on one line: "Site", "Area" or "Area › Site"

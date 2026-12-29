@@ -89,6 +89,7 @@ window.dwOpen = async function(id, opt){
   if(o.tb && o.tb !== "cad") _dwE.tb = _dwE.view.tb = o.tb;
   document.body.classList.add("dw-lock");
   dwEdBuild();
+  if(typeof dwQrReady === "function") dwQrReady();      // v355: the code for printed sheets, ready before the export
   dwEdFit();
   dwEdRenderAll();
   try{ if(was && was.pushed && history.state && history.state.dwEd) history.replaceState({dwEd:id}, ""); else history.pushState({dwEd:id}, ""); _dwE.pushed = true; }catch(e){}      // v345: one step back however many drawings were opened in it
@@ -289,7 +290,7 @@ function dwEdKeepView(){
   const E = _dwE; if(!E) return;
   clearTimeout(E._vt);
   E._vt = setTimeout(() => { try{ localStorage.setItem(_dwViewKey(E.id), JSON.stringify({cov:E.view.cov, cab:E.view.cab, lbl:E.view.lbl,
-    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb, sheet:E.view.sheet, blw:E.view.blw || ""})); }catch(e){} }, 400);
+    status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb, sheet:E.view.sheet, blw:E.view.blw || "", blind:E.view.blind, blv:E.view.blv, flt:E.view.flt, pn:E.view.pn, pnAll:E.view.pnAll})); }catch(e){} }, 400);
 }
 function dwEdScaleBar(){
   const E = _dwE; if(!E) return;
@@ -485,6 +486,7 @@ function dwEdRenderContent(){
   E.els.notes.innerHTML = V.notes ? d.notes.map(n => dwNotePrims(n, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
   });
   if((V.det || V.clash) && typeof dwCkRender === "function"){ try{ dwCkRender(); }catch(e){ console.warn("checks", e); } }   // v325
+  if(typeof dwLiveRender === "function"){ try{ dwLiveRender(); }catch(e){ console.warn("live", e); } }   // v355: blind spots, faults, handover notes, a comparison
   if(typeof dwArchRender === "function") dwArchRender();
   if(typeof dwBldRenderBelow === "function") dwBldRenderBelow();        // v345
   if(typeof dwLbSoon === "function") dwLbSoon(true);                    // v350
@@ -811,7 +813,7 @@ function dwOnData(col){
   if(col === "drawings" && typeof dwBldOnData === "function") dwBldOnData();      // v347: the building's window follows
   const E = _dwE; if(!E) return;
   if(col === "drawingMarks"){
-    if(E.view.status) dwEdRenderContent();
+    if(E.view.status || (typeof dwPnOf === "function" && E.view.pn !== false && !E.g && !E.tmp && (E.pnN || dwPnOf(E.id).length))){ E.pnN = typeof dwPnOf === "function" ? dwPnOf(E.id).length : 0; dwEdRenderContent(); }      // v355: a note someone else added, or closed
     if(E.sel && E.sel.t === "item") dwEdPanelSoon(true);      // v342: never under a press or while a note is typed
     return;
   }
@@ -1322,6 +1324,7 @@ function _dwTapRun(g){
   const E = _dwE, w = g.w, now = Date.now();
   const dbl = E.lastTap && now - E.lastTap.t < 330 && Math.hypot(g.sx - E.lastTap.x, g.sy - E.lastTap.y) < 26;
   E.lastTap = {t:now, x:g.sx, y:g.sy};
+  if(typeof dwPnTap === "function" && dwPnTap(g)) return;      // v355: a handover note
   if(E.tb === "cad" && typeof DW_CMODES !== "undefined" && DW_CMODES.has(E.mode) && dwCadTap(g, dbl)) return;   // v299
   switch(E.mode){
     case "select": {
@@ -1595,7 +1598,7 @@ function _dwSetModeRun(m){
   if(typeof dwCadOnMode === "function") dwCadOnMode(m);
   const own = {wall:["wall", "wrect"], dim:["dim"], grid:["grid"]}[m] || [m];
   if(E.tmp && (!own.includes(E.tmp.kind) || m === "select")) E.tmp = null;
-  E.mode = m; E.snap = null; E.hover = null;
+  E.mode = m; E.snap = null; E.hover = null; E.pnAdd = false;
   if(m === "place" && !E.place) E.place = null;
   if(m !== "select" && m !== "place") E.sel = null;
   dwEdTools(); dwEdRenderSel(); dwEdRenderTmp(); dwEdModeHint(); dwEdPanel();
@@ -1852,6 +1855,7 @@ function dwPropsItemHTML(it){
   const E = _dwE, d = E.d, K = dwKind(it.k), sys = K.sys, p = it.p || {}, ed = E.canEdit;
   const parts = [];
   // Field progress first: it is what most people open a device for.
+  if(typeof dwFltHTML === "function"){ const fh = dwFltHTML(it); if(fh) parts.push(fh); }      // v355: its open faults
   parts.push(dwMarkHTML(it));
   if(typeof dwSzHTML === "function") parts.push(dwSzHTML(it));      // v353: the size of its symbol and of its number
   if(K.cam) parts.push(dwCamHTML(it));
@@ -2315,7 +2319,7 @@ window.dwLayersOpen = function(){
     <div class="dw-tgs col">${DW_SYS_ORDER.map(s => `<div class="dw-sysrow">${tg(V.sys[s] !== false, `dwToggleSys('${s}')`, `<i class="dw-dot" style="background:${DW_SYS[s].c}"></i>${DW_SYS[s].lb}`, cnt[s] ? String(cnt[s]) : "")}${used.indexOf(s) >= 0 ? `<button type="button" class="dw-only" onclick="dwSysOnly('${s}')">Only</button>` : ""}</div>`).join("")}</div>
     <div class="dw-sh">Show</div><div class="dw-tgs col">
       ${tg(V.sheet !== false, "dwToggleView('sheet')", "Paper sheet \u2014 what prints", (d.paper || "A1") + (dwPlotLabel(d) ? " \u00B7 " + dwPlotLabel(d) : ""))}
-      ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${typeof dwCkRender === "function" ? tg(V.det, "dwToggleView('det')", "Detector coverage") + tg(V.clash, "dwToggleView('clash')", "Clash check flags") : ""}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
+      ${tg(V.cov, "dwToggleView('cov')", "Camera coverage")}${typeof dwCkRender === "function" ? tg(V.det, "dwToggleView('det')", "Detector coverage") + tg(V.clash, "dwToggleView('clash')", "Clash check flags") : ""}${typeof dwLiveLayers === "function" ? dwLiveLayers(tg, V) : ""}${tg(V.cab, "dwToggleView('cab')", "Cable routes", String(d.cables.length || ""))}${tg(V.tray !== false, "dwToggleView('tray')", "Containment", String((d.trays || []).length || ""))}
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}
       ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}${E.canEdit && d.cad && (d.cad.hd || []).length && typeof dwDvShown === "function" ? tg(!!d.cad.hv, "dwDvShown(this.checked)", "AutoCAD symbols that became devices") : ""}
@@ -2375,6 +2379,7 @@ window.dwRevsOpen = function(){
     ${d.revs.length ? `<table class="dw-tbl"><thead><tr><th>Rev</th><th>Date</th><th>Description</th><th>By</th><th>Approved</th></tr></thead><tbody>
       ${d.revs.slice().reverse().map(r => `<tr><td><b>${_dwEsc(r.r)}</b></td><td>${_dwEsc(r.d)}</td><td>${_dwEsc(r.desc)}</td><td>${_dwEsc(r.by)}</td><td>${_dwEsc(r.app || "")}</td></tr>`).join("")}</tbody></table>`
       : `<div class="dw-note">No revision issued yet. The title block prints the revisions issued here.</div>`}
+    ${typeof dwCmpHTML === "function" ? dwCmpHTML(d, ed) : ""}
     ${ed ? `<div class="dw-sh" style="margin-top:14px">Issue a new revision</div>
       <div class="dw-2"><div><label class="dw-lbl">Revision</label><input id="dwRR" value="${_dwEsc(dwNextRev(d.rev))}" maxlength="6"></div>
         <div><label class="dw-lbl">Date</label><input id="dwRD" type="date" value="${dwToday()}"></div></div>
@@ -2400,6 +2405,7 @@ window.dwRevIssue = async function(){
   E.d.rev = r; E.d.status = _dwVal("dwRSt") || E.d.status;
   dwSheetClose();
   dwEdChanged(); dwEdTitle();
+  if(typeof dwSnapTake === "function"){ toast("Keeping a copy of this revision\u2026"); await dwSnapTake(E.d, E.d.revs[E.d.revs.length - 1]); if(_dwE !== E) return; }      // v355: to compare with later
   if(await dwSave(true)) saveToast(`Revision ${r} issued and saved ✓`);
 };
 // ── Renumber ──

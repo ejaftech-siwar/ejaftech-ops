@@ -1986,6 +1986,10 @@ function _dlApplyPrefill(f, pre){
     if(L.area) setPlaces(f, "area", [L.area]);
     if(L.site) setPlaces(f, "site", [L.site]);
     if(typeof pruneAreasToProjects === "function") pruneAreasToProjects(f);
+    if(pre.work){                                  // v355: the day's work marked on a drawing
+      f.resolutionText = String(pre.work.text || ""); f.resolutionImages = (pre.work.images || []).slice(0, 3);
+      if(/^\d{4}-\d\d-\d\d$/.test(pre.work.date || "") && pre.work.date !== f.date){ f.date = pre.work.date; f.dateAuto = false; }
+    }
     return;
   }
   if(pre.taskId && dlLinkApply(f, "t", pre.taskId)) return;

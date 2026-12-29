@@ -105,6 +105,7 @@ window.openNotif=async function(id){
   if(n.type==="evaluation" && typeof evFromNotif==="function"){ closeNotifPanel(); evFromNotif(n.refId); return; }
   // v340: a material request notice opens that request
   if(n.type==="mat_request" && typeof mrOpen==="function"){ closeNotifPanel(); mrOpen(n.refId || ""); return; }
+  if(n.type==="dwg_note" && typeof dwNoteFromNotif==="function"){ closeNotifPanel(); dwNoteFromNotif(n.refId); return; }      // v355
   if(/^claim_/.test(n.type||"")) window._finRepView = "claims";      // v342
   // v342: a confirmation too; it opened Requests, which an assigner who is an
   // employee cannot see, and where a manual task is not listed anyway.

@@ -1806,6 +1806,8 @@ function applyScan(txt, how, fmt){
   const _lid=(typeof devIdFromText==="function")?devIdFromText(t):"";
   const linkDev=_lid?(state.devices||[]).find(d=>String(d.id)===String(_lid)):null;
   const target=window._scanTarget;
+  const _dq=!target&&typeof dwQrRead==="function"?dwQrRead(t):null;      // v355: the code of a printed drawing
+  if(_dq){ closeScanner(); if(isClient()) return; dwQrShow(_dq); return; }
   if(target) target(linkDev ? String(linkDev.serialNumber||linkDev.deviceCode||t) : t);
   // Tell the user immediately whether this code is already on the register.
   // Scanning a known label and being dropped into a blank "new device" form is

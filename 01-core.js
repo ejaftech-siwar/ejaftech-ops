@@ -2654,7 +2654,8 @@ const APP_PARTS = {
       "34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js",
       "39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js",
       "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js",
-      "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js"]},
+      "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js",
+      "89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -3924,6 +3925,13 @@ window.addEventListener('fb-ready',()=>{
       const u=new URL(location.href); u.searchParams.delete("dev");
       history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
     }
+    // v355: the same for the code on a printed drawing
+    const _dq=typeof dwQrRead==="function"?dwQrRead(location.search):null;
+    if(_dq){
+      window._pendingDwg=_dq;
+      const u=new URL(location.href); ["dwg","rev","t"].forEach(k=>u.searchParams.delete(k));
+      history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
+    }
   }catch(e){}
   watchAuth();
 });
@@ -4787,6 +4795,7 @@ async function subscribeData(){
       }
       state[key]=items;
       if(col==="notifications") updateNotifBell();
+      if(typeof dwOnLive==="function") try{ dwOnLive(col); }catch(e){}   // v355: the fault map of an open drawing
       if(col==="daily" && typeof _entryNoCheck==="function") _entryNoCheck();   // v342
       if(col==="projects" && typeof placeOnProjects==="function") placeOnProjects();   // v343: an open Areas & Sites list follows
       if(col==="users" && state.user){
@@ -6024,6 +6033,7 @@ function renderTab(){
     if(window._swipeNav) _swLate(c);
     try{ c.classList.toggle("tz-off", !!c.querySelector("canvas")); }catch(e){}   // v325: text size skips drawing surfaces
     if(window._pendingDev) _openPendingDev();
+    if(window._pendingDwg) dwQrPending();      // v355
     // ── polish hooks: animated count-ups + soft view transition ──
     // Animate ONLY on a real tab change — during the initial data sync every
     // arriving collection re-renders, and restarting the animation each time

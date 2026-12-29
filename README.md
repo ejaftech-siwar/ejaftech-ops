@@ -99,6 +99,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v352.cjs` checks the network points, the tray's fittings and the patch cords on invented drawings.
   `tests/checks-v353.cjs` checks the sizes of symbols and products, the Cat7 to Cat8 family and the devices on their wall in 3D.
   `tests/checks-v354.cjs` checks the project code on advances and expense claims, on screen, in PDF and in Excel.
+  `tests/checks-v355.cjs` checks the blind spots, the faults, the day's work, the handover notes, the quotation, the code on a sheet, the comparison and the walk.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -139,7 +140,14 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   the drawing's `sym` and `txt`; `zs` "r" is the real size of the product. Whoever draws a device asks `dwSzD(it, d)` (27) for the drawing with that device's size,
   or `dwItR(it, d)` for its radius, never `dwSymR(d)` alone. A size typed in for a network point is `p.sz` "c" with `p.mw`, `p.md`, `p.mh` in mm (84, `dwNtV`).
 - `88-dwg-onwall.js` (since v353) — devices of a wall in 3D: `dwOwFit` answers the place on the face of the wall beside which a device was drawn, `dwOwCam` the
-  same for a camera, `dwOwEnd` where its cable comes down. The drawing itself keeps the place it was given. It holds `_dwNetReady`, so it stays the last of the part.
+  same for a camera, `dwOwEnd` where its cable comes down. The drawing itself keeps the place it was given.
+- `89-dwg-live.js` (since v355) — `dwBlind(d, level)` answers for each room how much of its floor a camera sees, `dwBlSuggest` the camera that would see
+  the rest. `dwFaults(d)` reads requests, incidents and maintenance for the devices that are linked to an asset. Neither is kept in the drawing.
+- `90-dwg-field.js` (since v355) — the day's marks as a Daily Log entry (`dwDayWork`), the quantities as a quotation (`dwQuoteMake`), handover notes
+  (records of `drawingMarks` with `pn:1`, so `dwMarksOf` must not count them) and the QR code of a sheet (`dwQrPaint`, read again by `dwQrRead` in 27).
+- `91-dwg-revs.js` (since v355) — a copy of each issued revision in `drawingFiles` (kind "rev", its reference in `revs[].snap`) and `dwRevDiff(a, b)`.
+- `92-dwg-walk.js` (since v355) — the walk inside the 3D view: `dwWkSolid` what stops one, `dwWkMove` a step, `dwWkGrid` and `dwWkTour` the way through
+  the doors. It holds `_dwNetReady`, so it stays the last of the part.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
   A cable keeps its connector in `c.jc`; a category in a key or in `p.cat` may carry it: "7", "7g", "7t".
 - Project code on money (since v354): an advance keeps `projectCode` / `projectCodes` as overtime and travel do (`recCodeOf`), a claim line `l.projectCode`.
