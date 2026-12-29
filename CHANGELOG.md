@@ -19,6 +19,38 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v359 — 2026-12-29
+Built on v358. **The app works with the rules it has (v73 or v74).** No new rule, no new APK. One new module (95), loaded at start.
+
+### Why
+Asked by Siwar: some projects need another name, and the app refused because their records are kept under the old one.
+
+### 1. A project is renamed with everything in it
+- Projects, the pencil, Name, Update. The app counts the records of each kind, names the client, and asks before it changes anything.
+- What follows: Daily Log, overtime, travel, assets, maintenance, incidents, client requests and suggestions, quotations, variations, invoices, expenses,
+  advances, expense claims (each line too), risks, saved reports, drawings, QHSE, material requests, the list of issued documents, and the client's list.
+- A record shared by several projects keeps its hours, days and codes. Approved and issued records take the new name too, so the project's totals stay whole.
+- The client goes on seeing the project all the time: the new name is added before the records move, the old one goes when none is left.
+
+### 2. Cut short, or late
+- The project remembers its former names. If the connection or the app stops half way, Projects and the bell show Finish, which does only what is left.
+- Drafts, imports, the Recycle Bin, backups and phones that were offline: a former name becomes the present one as the record is saved.
+
+### 3. Found on the way
+- The old refusal did not count saved reports, nor drawings, QHSE and material requests when their screens had not been opened, so a rename it let through could cut them off.
+
+### What stayed the same
+A name that another project has now is still refused; two projects are not joined. Documents already exported are files and keep the old name.
+
+### Files
+New: 95-project-names.js, tests/checks-v359.cjs, tests/rename-test.mjs. Changed: 01, 05, 06, 07, 09, 12, 66, 67, index.html, sw.js, build-min.js, audit-package.js, README, min/.
+
+### Known limits
+- Tried on a local copy with invented records and rules v74, never on the company's data.
+- The name inside free text (notes, descriptions, messages already sent) is not changed.
+- A phone still on v358 or older that sends a record later sends it with the old name; Finish moves it.
+- A rename needs the internet and an admin.
+
 ## v358 — 2026-12-29
 Built on v357. No new rules, no new APK, no new module.
 

@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v358';
+const CACHE = 'ejaftech-v359';
+// v359: a project gets a new name and its records follow (95)
 // v358: the 3D view on phones: no stripes on ceilings and ground, names that do not overlap
 // v357: the 3D view: zoom, lens, light, looks, cut, map (93); cards, measuring, saved views, films, 360 pictures (94)
 // v356: each account loads and may read only what is its own (rules v74); nothing is deleted without a copy in the Recycle Bin
@@ -48,7 +49,7 @@ const SHELL = [
   './min/21-rte.js','./min/22-pmx.js','./min/23-recs.js','./min/24-board.js',
   './min/25-screen-reports.js','./min/26-evaluations.js',
   // v292: ELV drawings — core, editor, export
-  './min/27-drawings.js','./min/61-plus.js','./min/66-places.js','./min/67-home.js','./min/28-dwg-editor.js','./min/29-dwg-export.js',
+  './min/27-drawings.js','./min/61-plus.js','./min/66-places.js','./min/95-project-names.js','./min/67-home.js','./min/28-dwg-editor.js','./min/29-dwg-export.js',
   // v293: the building (walls, doors, rooms…), the Build tools, the 3D view
   './min/30-dwg-arch.js','./min/31-dwg-build.js','./min/32-dwg-threed.js',
   // v294: MEP — power and lighting, containment, data centre, single-line and riser
@@ -132,7 +133,7 @@ const SHELL = [
 //  · The files that did arrive stay, so the next try only asks for the rest.
 //  · Offline start is unchanged: an installed version is complete in its cache.
 const FILES = /*files*/{
-  "index.html":["17b9325ebba376794daaf86eb9f0701e",5627],
+  "index.html":["01beedc63cd0fd072cc2143cd249e235",5675],
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
@@ -144,18 +145,18 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["a146744f7409dc67ab4cd59d8633ca03",352845],
+  "min/01-core.js":["31313358d1a6c6d9a315818192f3bbfb",353311],
   "min/02-report-engine.js":["915e31a93c4262eb98481208b77a9fb2",138505],
   "min/03-dashboard-logs.js":["9cff58f556a4b64ad561e0420a2bb4b7",226867],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
-  "min/05-assets.js":["2c1f1bcf56c9c568bab9504a732830cd",120198],
-  "min/06-database.js":["c3dfb821c166fb6f03ec7baec16f8692",68645],
-  "min/07-instructions.js":["e1fa2a06e8a66a06f4da8ac285e27908",62451],
+  "min/05-assets.js":["bcf93cf3315cfe9d0ee1160e21eef1d2",120257],
+  "min/06-database.js":["f5ab495e2cdeb3ec6b9bf08839375bbd",68229],
+  "min/07-instructions.js":["c6fdc8bf171f1043af3b52035f3efb8b",62502],
   "min/08-clients.js":["61a1efe37ce2e2a2af134c6236a060dd",41553],
-  "min/09-tasks-requests.js":["c94deaa1e2cf940d39a938e89a0ae739",65317],
+  "min/09-tasks-requests.js":["080e72e86546a5db265d109dd9159cd1",64741],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["deef3149c280e51779367325e2b1b0fe",186619],
+  "min/12-exports.js":["62cbb9959bf1487b5e60e101bd89c716",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -172,8 +173,9 @@ const FILES = /*files*/{
   "min/26-evaluations.js":["85a0a2cfa63cb8925666b262161b24f0",74615],
   "min/27-drawings.js":["b2aa511a103417cc1e84649d09761a4c",94081],
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
-  "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
-  "min/67-home.js":["aa736a5989dcffce4ea8a4575c35ccb0",57610],
+  "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
+  "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
+  "min/67-home.js":["4ae101f65cc036e5ac3c698e4f9cd4a0",57906],
   "min/28-dwg-editor.js":["2030ca4bfa1fa142096e5809a90eda84",127023],
   "min/29-dwg-export.js":["f1e0ade1466f63a56fef05c5acd757ab",77328],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],

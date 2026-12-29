@@ -42,7 +42,7 @@ function renderProjects(){
     <div class="sec-hdr">${projEditId?(can?"Edit":"View"):"Add"} Project</div>
     ${can?"":`<p style="font-size:12px;color:var(--muted);margin:0 0 10px">Only an admin can change a project.</p><fieldset disabled style="border:0;padding:0;margin:0;min-width:0">`}
     <div class="form-grid">
-      <div class="field"><label>Name <span class="req">*</span></label><input value="${escapeHtml(projForm.name)}" oninput="window.projForm.name=this.value" placeholder="e.g. New Project"></div>
+      <div class="field"><label>Name <span class="req">*</span></label><input value="${escapeHtml(projForm.name)}" oninput="window.projForm.name=this.value" placeholder="e.g. New Project">${projEditId?placeWasNote(state.projects.find(p=>p.id===projEditId)):""}</div>
       <div class="field"><label>Estimated Hours <span style="font-size:10px;color:var(--muted)">(for % progress)</span></label>
         <input type="number" min="0" step="1" value="${projForm.estimatedHours||""}" oninput="window.projForm.estimatedHours=this.value" onchange="render()" placeholder="e.g. 108"></div>
       <div class="field"><label>Estimated Days <span style="font-size:10px;color:var(--muted)">(1 day = ${WORK_HOURS_PER_DAY} man-hours, auto-syncs)</span></label>
@@ -110,7 +110,7 @@ function renderProjects(){
       <button class="btn btn-sm" style="background:#00897B;color:white;border:none;font-weight:700" onclick="downloadImportTemplate()">⬇ Template</button>
     </div>
   </div>`:""}`;
-  if(pv==="list") h += `
+  if(pv==="list") h += prjLeftBar() + `
   <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 8px">${isAdmin()&&typeof prjColorAll==="function"&&(state.projects||[]).some(p=>!prjHex(p.color))?`<button class="btn btn-sm btn-secondary" onclick="prjColorAll()" title="A colour for every project that has none">\u{1F3A8} Project colours</button>`:""}<button class="btn btn-sm btn-secondary" onclick="sitesMapOpen('')" title="Every site with a GPS position, on one map">\u{1F5FA} Sites map</button>${typeof galCan==="function"&&galCan()?`<button class="btn btn-sm btn-secondary" onclick="galOpen({})" title="Every photo of a site, by date">\u{1F4F7} Site photos</button>`:""}</div>
   ${Object.keys(g).filter(d=>g[d].length>0 || allDepts.includes(d)).map(d=>{
     const isUncategorized = d === "(uncategorized)";
@@ -135,44 +135,44 @@ function renderProjects(){
 
 async function saveProj(){
   if(!isAdmin()) return toast("Admin only");
-  const cleanName=(projForm.name||"").trim();
+  const form=projForm, id=projEditId;   // v359: a rename takes a while; another form may be opened meanwhile
+  const cleanName=(form.name||"").trim();
   if(!cleanName) return toast("Project name is required");
-  const dup=(state.projects||[]).find(p=>(p.name||"").trim().toLowerCase()===cleanName.toLowerCase() && p.id!==projEditId);
+  const dup=(state.projects||[]).find(p=>(p.name||"").trim().toLowerCase()===cleanName.toLowerCase() && p.id!==id);
   if(dup) return toast("⚠ A project with this name already exists");
   // Preserve existing areas/codes when editing (the form only edits name/dept/status/hours)
-  const existing = projEditId ? state.projects.find(p=>p.id===projEditId) : null;
-  const areas = existing ? getProjectAreas(existing) : [];
-  const codes = existing ? (existing.codes||[]) : [];
+  let existing = id ? state.projects.find(p=>p.id===id) : null;
+  let areas = existing ? getProjectAreas(existing) : [];
+  let codes = existing ? (existing.codes||[]) : [];
   // v282: keep every field this form does not edit (contract currency and
   // rate, the code rule, the baseline \u2026) \u2014 a plain write used to drop them.
-  // v339: a project is linked to its records by NAME. Renaming only the project
-  // document cut it off from every entry, device and request filed under the
-  // old name, so a rename is refused while records still use that name.
+  // v359: records name their project as text. A rename moves them all (95-project-names.js);
+  // from v339 to v358 it was refused.
   const _oldName = existing ? String(existing.name||"").trim() : "";
-  if(_oldName && _oldName !== cleanName){
-    const _cols = ["daily","overtime","travel","clientRequests","tasks","devices","incidents","pmSchedules",
-                   "quotes","invoices","expenses","variations","risks","drawings",
-                   "advances","expenseReports","savedReports","qhse","matReqs"];   // v342: these file under the name too
-    const _n = _cols.reduce((a,c)=>a+(state[c]||[]).filter(r=>{ try{ return projectList(r).includes(_oldName) || (r.lines||[]).some(l=>l&&l.project===_oldName); }catch(e){ return r && r.project===_oldName; } }).length,0)
-             + (state.clients||[]).filter(c=>(c.projects||[]).includes(_oldName)||c.project===_oldName).length;
-    if(_n) return toast(`\u26a0 ${_n} record(s) are filed under "${_oldName}". Renaming would separate them from the project, so the name was kept.`);
-  }
+  let moved = null;
+  if(existing && _oldName !== cleanName){
+    moved = await projRename(id, cleanName);
+    if(!moved){ render(); return; }                       // projRename has said why; the form stays as typed
+    existing = state.projects.find(p=>p.id===id) || existing;   // with its former names
+    areas = getProjectAreas(existing); codes = existing.codes||[];
+  } else if(!existing && !(await projNameFree(cleanName))) return;
   if(!(await fbSave("projects",editMerge("projects",{
     ...(existing || {}),
-    id: projEditId||undefined,
+    id: id||undefined,
     name: cleanName,
-    dept: projForm.dept||"",
-    status: projForm.status||"",
-    estimatedHours: Number(projForm.estimatedHours||0),
-    slaResponseHrs: Number(projForm.slaResponseHrs||0),
-    slaResolveHrs:  Number(projForm.slaResolveHrs||0),
-    contractValue:  Number(projForm.contractValue||0),
-    hourlyCost:     Number(projForm.hourlyCost||0),
-    color: typeof prjHex==="function" ? prjHex(projForm.color) : (projForm.color||""),   // v341: its own identity
-    logo:  projForm.logo||"", logoW: projForm.logo?Number(projForm.logoW||0):0, logoH: projForm.logo?Number(projForm.logoH||0):0,
+    dept: form.dept||"",
+    status: form.status||"",
+    estimatedHours: Number(form.estimatedHours||0),
+    slaResponseHrs: Number(form.slaResponseHrs||0),
+    slaResolveHrs:  Number(form.slaResolveHrs||0),
+    contractValue:  Number(form.contractValue||0),
+    hourlyCost:     Number(form.hourlyCost||0),
+    color: typeof prjHex==="function" ? prjHex(form.color) : (form.color||""),   // v341: its own identity
+    logo:  form.logo||"", logoW: form.logo?Number(form.logoW||0):0, logoH: form.logo?Number(form.logoH||0):0,
     areas, codes,
   })))) return;   // v342: a refused save keeps the form (fbSave has said why)
-  toast(projEditId?"Project updated ✓":"Project added ✓");
+  if(moved) prjSay(cleanName, moved); else toast(id?"Project updated ✓":"Project added ✓");
+  if(projForm!==form) return render();           // another project was opened meanwhile
   projForm=null; projEditId=null; window._projView='list'; render();
 }
 function editProj(id){const r=state.projects.find(p=>p.id===id);if(r){projForm={...r};projEditId=id;editOpened("projects",r);window._projView='add';render();window.scrollTo(0,0);}}

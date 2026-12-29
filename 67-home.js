@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:359, L:[
+    {ic:"\u270F\uFE0F", t:"Rename a project", d:"Change the name in the project's form: the app shows how many records will move, and all of them follow, with the client's page. If it is interrupted, Finish completes it.", tab:"Projects", can:() => isAdmin(), at:"Projects, the pencil, Name, Update"}]},
   {v:358, L:[
     {ic:"\u{1F9F9}", t:"3D: a clean picture on phones", d:"No more stripes on ceilings, ground and furniture, no bright patch on the ceiling, and room names that no longer lie over each other: more names appear as you come nearer.", tab:"Drawings", at:"Open a drawing, then 3D"}]},
   {v:357, L:[
