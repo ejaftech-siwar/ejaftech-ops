@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v355';
+const CACHE = 'ejaftech-v356';
+// v356: each account loads and may read only what is its own (rules v74); nothing is deleted without a copy in the Recycle Bin
 // v355: blind spots and faults on the plan (89), handover notes, the day's work, quotation, QR on sheets (90), two revisions compared (91), a walk inside (92), load with the drawing editor
 // v354: the project code on advances and expense claims, and in their reports
 // v353: sizes of symbols (87), devices on their wall in 3D (88), load with the drawing editor
@@ -134,25 +135,25 @@ const FILES = /*files*/{
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
   "app.css":["8dcbb38a76120c0aa84aa5d39ace0df1",289846],
-  "firebase-init.js":["0b58d0c857ef26b224994da120cc5d75",7938],
+  "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
   "icons/girek-512.png":["46a5cf9715354a142cde1be51a9bb1b1",20174],
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["6fd9103f16c2789ef641ab3d04e04a0f",348903],
+  "min/01-core.js":["b88bc9ce33a6d9566176157be06b6fd5",352809],
   "min/02-report-engine.js":["915e31a93c4262eb98481208b77a9fb2",138505],
   "min/03-dashboard-logs.js":["9cff58f556a4b64ad561e0420a2bb4b7",226867],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
   "min/05-assets.js":["2c1f1bcf56c9c568bab9504a732830cd",120198],
-  "min/06-database.js":["8df4b313a73ae2b1c9d30fac6b6618a5",68553],
+  "min/06-database.js":["c3dfb821c166fb6f03ec7baec16f8692",68645],
   "min/07-instructions.js":["e1fa2a06e8a66a06f4da8ac285e27908",62451],
   "min/08-clients.js":["61a1efe37ce2e2a2af134c6236a060dd",41553],
   "min/09-tasks-requests.js":["c94deaa1e2cf940d39a938e89a0ae739",65317],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["665ac3c2f93f8d32e66740b55597db42",186619],
+  "min/12-exports.js":["0a0ed23d8b3b0a4e7209019332394009",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -170,7 +171,7 @@ const FILES = /*files*/{
   "min/27-drawings.js":["b2aa511a103417cc1e84649d09761a4c",94081],
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
-  "min/67-home.js":["d0155afb3909f2e6ccf53547dfc837fa",55768],
+  "min/67-home.js":["9ec27cb0e0fd6915dc62676a1365c16d",56284],
   "min/28-dwg-editor.js":["2030ca4bfa1fa142096e5809a90eda84",127023],
   "min/29-dwg-export.js":["f1e0ade1466f63a56fef05c5acd757ab",77328],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],
