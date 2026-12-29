@@ -4270,7 +4270,8 @@ async function _checkAccountGone(){
 // dropped) at once; the tab used to appear with nothing in it until a restart.
 function _accessSig(p){
   return p ? [String(p.role||"").toLowerCase().trim(), p.employeeName||"", !!p.canDrawings, !!p.canDrawEdit, !!p.canQhse, !!p.canQhseApprove,
-    !!p.canViewReports, !!p.canAnalytics, !!p.canAssets, !!p.canMaintenance].join("|") : "";
+    !!p.canViewReports, !!p.canAnalytics, !!p.canAssets, !!p.canMaintenance,
+    p.clientId||"", (Array.isArray(p.clientProjects) ? p.clientProjects : []).join("\u0001")].join("|") : "";
 }
 function renderNoProfile(){
   if(typeof _outsideOff === "function") _outsideOff();
@@ -4574,6 +4575,90 @@ const SYNC_COLLECTIONS = SYNC_SUBS.map(s=>s[0]).concat(["evaluations","evalSelf"
 // on every launch, so these are skipped and start as empty lists instead.
 const SYNC_CLIENT_SKIP = ["overtime","travel","leaves","expenseReports","advances","expenses","invoices",
   "quotes","variations","risks","parts","employeePermissions","nametagEmployees","vehicles","vehicleJobs"];
+// v356: a client's phone used to hold every company's projects, devices, work
+// entries and requests and showed only its own. It now asks for its own alone,
+// and rules v74 give it nothing else. Its client record and projects stand on
+// its own profile (clientId, clientProjects: clientAccessSync below).
+// Each entry below is one question; the answers are put together by id.
+const CLIENT_STAFF_ROLES = ["admin","owner","hr","manager","support","it","employee"];   // whom a new request notifies
+const CLIENT_WHOLE_COLS = ["requestStatuses","projectStatuses","emailContacts","settings"];
+function clientSyncPlan(col, p){
+  if(CLIENT_WHOLE_COLS.includes(col)) return null;                       // the whole list, as before
+  const uid = (p && p.uid) || "", id = String((p && p.clientId) || "");
+  const P = [...new Set((p && Array.isArray(p.clientProjects) ? p.clientProjects : []).filter(Boolean))];
+  if(col==="users") return [{id:uid}, {w:["role","in",CLIENT_STAFF_ROLES]}];
+  if(col==="notifications") return [{w:["toUid","==",uid]}];
+  if(col==="clients" || col==="clientPermissions") return id ? [{id}] : [];
+  if(col==="clientRequests" || col==="deviceEditSuggestions") return id ? [{w:["clientId","==",id]}] : [];
+  if(col==="projects") return P.map(n => ({w:["name","==",n]}));
+  if(col==="devices") return P.map(n => ({w:["project","==",n]}));
+  if(col==="daily") return P.flatMap(n => [{w:["project","==",n]}, {w:["projects","array-contains",n]}]);   // an entry shared by projects names them in a list
+  return [];
+}
+// What this account asks of one collection: null for the whole of it.
+function syncPlanFor(col, p){
+  const r = String((p && p.role) || "").toLowerCase().trim();
+  if(r==="client") return clientSyncPlan(col, p);
+  if(col==="notifications" && r!=="admin" && r!=="owner") return [{w:["toUid","==",(p && p.uid) || ""]}];
+  return null;
+}
+function _planSubscribe(col, plan, handle, onErr){
+  const {db, collection, doc, onSnapshot, query, where} = window.__fb, got = plan.map(() => null);
+  let told = false;
+  const publish = () => {
+    if(got.some(g => !g)) return;
+    const m = new Map(); got.forEach(g => g.rows.forEach(r => m.set(r.id, r)));
+    handle([...m.values()], got.some(g => g.pend));
+  };
+  if(!plan.length){ setTimeout(() => handle([], false), 0); return () => {}; }
+  const off = plan.map((q, i) => onSnapshot(q.w ? query(collection(db, col), where(...q.w)) : doc(db, col, q.id), {includeMetadataChanges:true}, snap => {
+    const rows = [];
+    if(q.w) snap.forEach(d => rows.push({id:d.id, ...d.data()})); else if(snap.exists()) rows.push({id:snap.id, ...snap.data()});
+    got[i] = {rows, pend:!!(snap.metadata && snap.metadata.hasPendingWrites)};
+    publish();
+  }, e => { got[i] = {rows:[], pend:false}; if(!told){ told = true; onErr(e); } publish(); }));
+  return () => off.forEach(u => { try{ u(); }catch(e){} });
+}
+Object.assign(window, {clientSyncPlan, syncPlanFor});
+// ── v356: what a client account may read stands on its own profile ──
+// The rules cannot search the client list for the record an account is linked to.
+// So the app writes the record's id and projects on the account (users.clientId,
+// users.clientProjects), which only an admin may do. It compares them whenever
+// users or clients arrive on an admin's phone: linking, unlinking, a new project,
+// a renamed one and a restored backup are all covered by the one place.
+function clientAccessWants(users, clients){
+  const L = (clients||[]).slice().sort((a,b)=>(a.name||"").localeCompare(b.name||"")), out = [];      // the order getMyClientRecord reads them in
+  (users||[]).forEach(u=>{
+    if(String(u.role||"").toLowerCase().trim()!=="client") return;
+    const em=String(u.email||"").toLowerCase();
+    const c=L.find(x=>(em && String(x.linkedUserEmail||"").toLowerCase()===em) || (u.id && x.linkedUserUid===u.id));
+    const clientId=c?c.id:"", clientProjects=c?[...new Set((c.projects||[]).map(p=>String(p||"")).filter(Boolean))]:[];
+    const now=Array.isArray(u.clientProjects)?u.clientProjects:null;
+    if(u.clientId===clientId && now && now.length===clientProjects.length && now.every((p,i)=>p===clientProjects[i])) return;
+    out.push({id:u.id, patch:{clientId, clientProjects}});
+  });
+  return out;
+}
+let _caT=null, _caBusy=false;
+function clientAccessSync(){ clearTimeout(_caT); _caT=setTimeout(_clientAccessRun, 1200); }
+async function _clientAccessRun(){
+  const seen=window._loadedCols;
+  if(_caBusy || !isAdmin() || isOffline() || !seen || !seen.has("users") || !seen.has("clients")) return;
+  if(!clientAccessWants(state.users, state.clients).length) return;
+  _caBusy=true;
+  try{
+    // an old copy on this phone must not take a project away: the server decides
+    const {db, collection, doc, updateDoc, getDocsFromServer}=window.__fb;
+    const [us,cs]=await Promise.all(["users","clients"].map(c=>getDocsFromServer(collection(db,c))));
+    const rows=s=>{ const o=[]; s.forEach(d=>o.push({id:d.id, ...d.data()})); return o; };
+    for(const w of clientAccessWants(rows(us), rows(cs))) await updateDoc(doc(db,"users",w.id), w.patch);
+  }catch(e){
+    console.error("client access:", e);
+    if(/permission/i.test(String((e&&e.code)||""))) toast("⚠ A client's access could not be updated");
+  }
+  finally{ _caBusy=false; }
+}
+Object.assign(window,{clientAccessWants, clientAccessSync});
 function syncSkipFor(role){
   const skip = role==="admin" ? [] : ["trash","publicShares"];     // v347: the live client pages too: only Clients (admin) uses them, and a client's phone held every other client's page
   return role==="client" ? skip.concat(SYNC_CLIENT_SKIP) : skip;
@@ -4794,6 +4879,7 @@ async function subscribeData(){
         items.sort((a,b)=>(a.name||"").localeCompare(b.name||""));
       }
       state[key]=items;
+      if((col==="users" || col==="clients") ) clientAccessSync();   // v356
       if(col==="notifications") updateNotifBell();
       if(typeof dwOnLive==="function") try{ dwOnLive(col); }catch(e){}   // v355: the fault map of an open drawing
       if(col==="daily" && typeof _entryNoCheck==="function") _entryNoCheck();   // v342
@@ -4853,6 +4939,8 @@ async function subscribeData(){
         renderApp();
       } else { _openEarly(); }
     };
+    const _plan = syncPlanFor(col, state.profile);      // v356
+    if(_plan){ state.unsubs.push(_planSubscribe(col, _plan, _handle, _onErr)); return; }
     if(winSyncFor(col)){ state.unsubs.push(_winSubscribe(col, _handle, _onErr)); return; }
     const unsub=onSnapshot(collection(db,col),{includeMetadataChanges:true},(snap)=>{
       const items=[];
@@ -5153,15 +5241,24 @@ window.undoLastDelete = async function(){
 };
 Object.assign(window,{deleteWithUndo, hideUndoBar});
 
+// v356: a document holds 1 MiB at most, and the copy in the bin is a little larger
+// than the record (who deleted it, and when).
+function _binTooBig(data){
+  try{ return new TextEncoder().encode(JSON.stringify(data)).length > 1040000; }catch(e){ return false; }
+}
 async function fbDelete(col,id){
   let binId=null;
   try{
     const{db,doc,deleteDoc,getDoc,setDoc}=window.__fb;
     // ── Recycle Bin: every delete is recoverable for 30 days ──
     if(col!=="trash" && col!=="notifications"){
+      // v356: no copy in the bin, no delete. A failed copy was only written to the
+      // console and the record went for good, while the app promised 30 days.
       try{
         const snap=await getDoc(doc(db,col,id));
-        if(snap.exists()){
+        if(snap.exists() && _binTooBig(snap.data())){
+          if(!await uiConfirm("This record is too large for the Recycle Bin (it holds up to 1 MB).\n\nDelete it for good? It cannot be brought back.", {okText:"Delete for good", danger:true})) return;
+        } else if(snap.exists()){
           const _tid = `${col}_${id}_${Date.now()}`;
           await _ackWrite(setDoc(doc(db,"trash", _tid),{
             origCol:col, origId:id, data:snap.data(),
@@ -5171,7 +5268,11 @@ async function fbDelete(col,id){
           }));
           window._lastTrashId = binId = _tid;    // v284: lets "Undo" remove this bin copy
         }
-      }catch(e){ console.warn("trash copy failed",e); }
+      }catch(e){
+        console.error("trash copy failed",e); window._saveFailAt=Date.now(); window._lastTrashId=null;
+        toast("⚠ Not deleted: no copy could be kept in the Recycle Bin ("+((e&&e.message)||e)+")");
+        return;
+      }
     }
     const how = await _ackWrite(deleteDoc(doc(db,col,id)));
     window._lastWriteLocalOnly = (how === "local");

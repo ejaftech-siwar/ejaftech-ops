@@ -147,8 +147,13 @@ try {
     db = getFirestore(app);
   }
 
+  // v356: a second sign-in of its own, for "Add User" only (06-database.js). Making an
+  // account signs in as it; on the app's own sign-in that dropped the admin's lists.
+  let auth2 = null;
+  const secondAuth = () => auth2 || (auth2 = getAuth(initializeApp(firebaseConfig, "girek-add-user")));
+
   window.__fb = {
-    isConfigured: true, app, auth, db, sdkSource: source,
+    isConfigured: true, app, auth, db, secondAuth, sdkSource: source,
     signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword,
     updatePassword, sendPasswordResetEmail, reauthenticateWithCredential, EmailAuthProvider,
     collection, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, query, where,

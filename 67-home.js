@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:356, L:[
+    {ic:"\u{1F512}", t:"Everyone sees and changes only their own", d:"A client's phone holds its own company only. Nobody changes a colleague's hours, leave or approved claim, and nothing is deleted without its copy in the Recycle Bin.", tab:"Dashboard", at:"Nothing to do: it works by itself"},
+    {ic:"\u{1F6E1}", t:"New Firebase rules: v74", d:"Publish firestore-rules-v74.rules once every phone shows v356 and you have opened the app for a minute.", tab:"Dashboard", can:() => isAdmin(), at:"Firebase console, Firestore, Rules"}]},
   {v:355, L:[
     {ic:"\u25D0", t:"Camera blind spots", d:"What no camera sees is coloured on the plan, with the share seen in every room, and the app proposes where one more camera fills the gap.", tab:"Drawings", at:"Open a drawing, then \u22EF, Camera blind spots"},
     {ic:"\u{1F4CC}", t:"Handover notes on the plan", d:"A pin where something is left to do, with a photo, who does it and by when. Followed until it is closed, with a PDF report.", tab:"Drawings", at:"Open a drawing, then \u22EF, Handover notes"},

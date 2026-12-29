@@ -433,7 +433,7 @@ head("v342 · ASSETS, CLIENTS, USERS, E-MAIL, SETTINGS, BACKUP");
     /getElementById\("pwGo"\)/.test(src("11-settings.js")) && /id="pwGo"/.test(src("11-settings.js")) && /oninput="pwSet\('current'/.test(src("11-settings.js"))
   ));
   await T("A new user is created only after the admin's own password is checked", () => !!(
-    (() => { const s = fn("06-database.js","saveUser"); return s.indexOf("reauthenticateWithCredential(auth.currentUser") > 0 && s.indexOf("reauthenticateWithCredential(auth.currentUser") < s.indexOf("createUserWithEmailAndPassword(auth"); })()
+    (() => { const s = fn("06-database.js","saveUser"); return s.indexOf("reauthenticateWithCredential(auth.currentUser") > 0 && s.indexOf("reauthenticateWithCredential(auth.currentUser") < s.indexOf("createUserWithEmailAndPassword(own || auth"); })()
   ));
   await T("Defaults are written only when the server says that the database is empty", () => !!(
     (() => { const s = fn("01-core.js","seedDefaults"); return s.includes("getDocsFromServer") && s.indexOf("getDocsFromServer") < s.indexOf('setDoc(doc(db,"departments"'); })()

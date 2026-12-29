@@ -26,9 +26,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `min/` included**: a new `sw.js` with old `min/` files cannot install, and the app says so.
 - `icons/` — the app icons as files (since v335; the Android app and the manifest use them).
   `girek-maskable-*.png` keep the logo inside Android's round mask.
-- `firestore-rules-v72.rules` — the security rules this version expects (since v340)
-  (paste into Firebase console › Firestore › Rules). The older files stay as rollbacks:
-  with v71 only material requests stop working, with v70 push messages, with v69 the QHSE / ISO tab.
+- `firestore-rules-v74.rules` — the security rules this version expects (since v356)
+  (paste into Firebase console › Firestore › Rules, **after** every phone runs v356 and an admin
+  has opened it once). An account without a profile reads nothing, a client only its own company,
+  and nobody changes another person's hours, leave or approved claim. The older files stay as
+  rollbacks: with v73 and v72 everything still works, less protected; with v71 only material requests stop working, with v70 push messages, with v69 the QHSE / ISO tab.
 - `41-dwg-racks-elv.js` — Drawings: racks and their checks. Since v336 also front and rear
   rails, PoE, UPS backup, balance, airflow, labels to print and a catalogue of typical
   units (ideas from RackArchitect MCP, MIT licence; no code copied).
@@ -100,6 +102,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v353.cjs` checks the sizes of symbols and products, the Cat7 to Cat8 family and the devices on their wall in 3D.
   `tests/checks-v354.cjs` checks the project code on advances and expense claims, on screen, in PDF and in Excel.
   `tests/checks-v355.cjs` checks the blind spots, the faults, the day's work, the handover notes, the quotation, the code on a sheet, the comparison and the walk.
+  `tests/checks-v356.cjs` checks the rules v74, what a client loads, and that nothing is deleted without a copy.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -152,6 +155,9 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   A cable keeps its connector in `c.jc`; a category in a key or in `p.cat` may carry it: "7", "7g", "7t".
 - Project code on money (since v354): an advance keeps `projectCode` / `projectCodes` as overtime and travel do (`recCodeOf`), a claim line `l.projectCode`.
   `exrTotals(r).codeRows` divides a claim by project and code. A code column prints only where a project has codes (`codeColWanted`, `exrCodesUsed`).
+- What a client may read (since v356): `clientSyncPlan` in 01 asks only for its own lists, and `clientAccessSync` in 01 keeps
+  `clientId` and `clientProjects` on the client's account, where the rules read them. A new list a client's screen needs goes
+  into both `clientSyncPlan` and the rules. `tests/rules-test.mjs` checks the rules on the Firebase emulator (see its first lines).
 - `firestore-rules-v73.rules` — optional (since v347): v72 with one rule changed, so that the list of the clients' live
   pages is for admins only (each page still opens by its own link). Publish it once the phones run v347; v72 is the rollback.
 

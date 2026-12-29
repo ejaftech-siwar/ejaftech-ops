@@ -580,12 +580,18 @@ async function saveUser(){
     if(reauthenticateWithCredential && EmailAuthProvider && auth.currentUser)
       await reauthenticateWithCredential(auth.currentUser, EmailAuthProvider.credential(adminEmail, adminPassword));
 
-    // Step 1: Create the new auth user (auto-signs us in as the new user)
-    const cred = await createUserWithEmailAndPassword(auth, userForm.email, userForm.password);
+    // Step 1: Create the new auth user. It is signed in at once, so this happens on
+    // a second sign-in (v356): the admin stays signed in here, and the new person
+    // shows in the list. Until v355 the list kept them out until the next start.
+    const {secondAuth, signOut}=window.__fb;
+    const own = typeof secondAuth === "function" ? secondAuth() : null;
+    const cred = await createUserWithEmailAndPassword(own || auth, userForm.email, userForm.password);
     const newUid = cred.user.uid;
 
-    // Step 2: Sign back in as admin (required so Firestore Rules accept the write)
-    await signInWithEmailAndPassword(auth, adminEmail, adminPassword);
+    // Step 2: leave the new account (an older firebase-init.js: sign back in as admin,
+    // the rules take a profile from an admin only)
+    if(own) signOut(own).catch(()=>{});
+    else await signInWithEmailAndPassword(auth, adminEmail, adminPassword);
 
     // Step 3: Now write the user profile as admin
     await setDoc(doc(db,"users",newUid), userData);

@@ -1917,7 +1917,7 @@ async function __v338BootSim(){
           ["employeePermissions","employeePermissions"],["clientPermissions","clientPermissions"],["clients","clients"],["settings","settingsDocs"],
           ["quotes","quotes"],["vehicles","vehicles"],["risks","risks"]],
         cleanupSubs(){}, renderRoot(){}, renderApp:() => log.push("app"), scheduleRender(){}, noteSyncState(){}, toast(){},
-        syncSkipFor:() => [], getUserRole:() => "technician", winSyncFor:() => false, isAdmin:() => false,
+        syncSkipFor:() => [], syncPlanFor:() => null, clientAccessSync:() => {}, getUserRole:() => "technician", winSyncFor:() => false, isAdmin:() => false,
         accessEnded:() => false, updateNotifBell(){},
         __fb:{db:{}, collection:(db, col) => col, doc:(db, a, b) => a + "/" + b,
           onSnapshot:(ref, a, b) => { if(typeof a === "function") return () => {}; fns[ref] = b; return () => {}; }},
@@ -2570,6 +2570,8 @@ if(exists("tests/checks-v354.cjs")) await require(path.resolve("tests/checks-v35
 else bad("tests/checks-v354.cjs is missing", "the checks of v354 did not run");
 if(exists("tests/checks-v355.cjs")) await require(path.resolve("tests/checks-v355.cjs"))({vm, ctx, read, exists, check, head});
 else bad("tests/checks-v355.cjs is missing", "the checks of v355 did not run");
+if(exists("tests/checks-v356.cjs")) await require(path.resolve("tests/checks-v356.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v356.cjs is missing", "the checks of v356 did not run");
 
 /* ── VERDICT ────────────────────────────────────────────────────────────── */
 console.log(`\n${B}${"═".repeat(66)}${Z}`);

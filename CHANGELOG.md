@@ -19,6 +19,55 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v356 — 2026-12-29
+Built on v355. **New rules: v74.** The app works with v73 and with v74. No new APK, no new module.
+
+### Why
+Asked by Siwar: a full review of the app, then its errors and holes closed. No screen was broken; the rules let in more than the screens show.
+All of it was found and tried on a local copy, never on the company's data.
+
+### 1. An account without a profile reads nothing (rules v74)
+- Anyone can make themselves an account with Firebase's own sign-up. The rules asked only for that, so such an account could read the daily log,
+  devices, users and clients, and delete tasks and requests. Now it needs a profile, which only an admin creates in Users.
+
+### 2. A client gets its own company only (app and rules v74)
+- A client's phone held every company's projects, devices, work entries and requests, and showed only its own. It now asks for its own and is given nothing else.
+- It can send requests and device suggestions in its own name. It can no longer change or delete tasks, requests or other people's notifications.
+- The app keeps, on each client's account, which client record and projects are its own (`clientId`, `clientProjects`). It checks this whenever
+  users or clients arrive on an admin's phone, so linking, unlinking or renaming a project needs nothing extra.
+
+### 3. Hours, leave and claims of somebody else (rules v74)
+- Without an HR role a person writes only their own overtime, travel and leave.
+- An expense claim is edited by its own person, or by who has Finance, and by nobody but an admin once it is approved or settled.
+- A daily entry is deleted by HR, its person or who logged it. A task is deleted by who assigned it or an admin; a client's request by an admin.
+- Everyone reads, marks and clears only their own notifications.
+- These are what the screens already allow; the rules now say the same.
+
+### 4. Nothing is deleted without its copy
+- When the copy for the Recycle Bin could not be kept, the record was deleted all the same and could not be brought back. Now it stays, and a message says why.
+- A record too large for the bin (about 1 MB) asks first whether to delete it for good.
+
+### 5. A new user shows in the list at once
+- After "Add User" the new person was missing from the list until the app was opened again: making the account signed the admin out and in.
+  The account is now made on a sign-in of its own, and the admin stays signed in.
+
+### The order of publishing
+1. Merge. 2. Open the app on every phone until it says v356. 3. An admin leaves it open for a minute. 4. Publish `firestore-rules-v74.rules`.
+A phone still on v355 or older is refused some lists by v74 and says "blocked by Firestore rules"; updating it is enough. Rollback: publish v73 again.
+
+### What stayed the same
+- Every screen, report and drawing. The drawings, handover notes and QHSE rules are word for word those of v73.
+
+### Files
+New: firestore-rules-v74.rules, tests/checks-v356.cjs, tests/rules-test.mjs. Changed: 01, 06, 12, 67, firebase-init.js, sw.js, audit-package.js, README, min/.
+
+### Known limits
+- An employee who goes around the screens can still edit a colleague's daily entry: a foreman logs for his crew, so the rules cannot tell the two apart. Reviewing is for HR only, as before.
+- Staff accounts can read advances, expenses and invoices around the screens, as before.
+- A work entry shared by two companies' projects carries both names in its data. The client's screen shows only its own.
+- When "E-mail also all clients" is on, a new request no longer mails the other clients.
+- A new client link reaches the client once an admin's phone has been online with it.
+
 ## v355 — 2026-12-29
 Built on v354. **The app works with the rules it has (v73).** No new rule, no new APK. Four new modules, loaded with the drawing editor.
 
