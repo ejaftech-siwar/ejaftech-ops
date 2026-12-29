@@ -104,6 +104,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v355.cjs` checks the blind spots, the faults, the day's work, the handover notes, the quotation, the code on a sheet, the comparison and the walk.
   `tests/checks-v356.cjs` checks the rules v74, what a client loads, and that nothing is deleted without a copy.
   `tests/checks-v357.cjs` checks the zoom, the cut, the lamps, measuring and the saved views of the 3D view.
+  `tests/checks-v358.cjs` checks what keeps the 3D view clean on phones: depth precision, ceilings, shadows, room names.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the

@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v357';
+const CACHE = 'ejaftech-v358';
+// v358: the 3D view on phones: no stripes on ceilings and ground, names that do not overlap
 // v357: the 3D view: zoom, lens, light, looks, cut, map (93); cards, measuring, saved views, films, 360 pictures (94)
 // v356: each account loads and may read only what is its own (rules v74); nothing is deleted without a copy in the Recycle Bin
 // v355: blind spots and faults on the plan (89), handover notes, the day's work, quotation, QR on sheets (90), two revisions compared (91), a walk inside (92), load with the drawing editor
@@ -154,7 +155,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["c94deaa1e2cf940d39a938e89a0ae739",65317],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["be42a1f7afb43d9f4e02db156f0c56dd",186619],
+  "min/12-exports.js":["deef3149c280e51779367325e2b1b0fe",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -172,12 +173,12 @@ const FILES = /*files*/{
   "min/27-drawings.js":["b2aa511a103417cc1e84649d09761a4c",94081],
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
-  "min/67-home.js":["624b73281110aac8e0fed618c9cbfb70",57332],
+  "min/67-home.js":["aa736a5989dcffce4ea8a4575c35ccb0",57610],
   "min/28-dwg-editor.js":["2030ca4bfa1fa142096e5809a90eda84",127023],
   "min/29-dwg-export.js":["f1e0ade1466f63a56fef05c5acd757ab",77328],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],
   "min/31-dwg-build.js":["ae6610619626d41e843ac2ec36737cb6",77389],
-  "min/32-dwg-threed.js":["911c06a6e97e9d30bde4f3395ed193c6",29512],
+  "min/32-dwg-threed.js":["f9077998602a054db5056683d8f16c1b",29946],
   "min/33-dwg-mep.js":["698df29ef29f84803fd8e0e6863cae32",81911],
   "min/34-dwg-models.js":["ce3d60a3139b13c7496033dfd9aab116",22942],
   "min/35-dwg-cad.js":["389db172265ac8733eb410a91b367865",77186],
@@ -196,7 +197,7 @@ const FILES = /*files*/{
   "min/50-dwg-gaspipe.js":["0d1d738738ba587e114f4c0ff15efd71",30041],
   "min/51-dwg-3dplus.js":["ce1c1a8b709e7cea685804c245b1137b",40887],
   "min/52-dwg-calc.js":["b319b74de3e8763e60736ec77a27e843",38262],
-  "min/53-dwg-halls.js":["16e3f192e87dda471b3a8a739ebc208b",25182],
+  "min/53-dwg-halls.js":["548d951c125f1e5e7f9217553930ab65",25293],
   "min/54-dwg-solar.js":["d3c6f916d2c391ddf1e54594e36733b8",41847],
   "min/55-dwg-drivethru.js":["1aa1a3f6509f850680dc543015eda2e8",30832],
   "min/56-dwg-envmon.js":["3025e2faf6508bff0ac5a2509d98bfbd",16147],
@@ -208,7 +209,7 @@ const FILES = /*files*/{
   "min/63-dwg-onsite.js":["6603b69c8ee00fa77c6c7c2382df9fe0",19117],
   "min/64-dwg-whatif.js":["6b9937284a9280f7bf70f5c2e4fff54e",33263],
   "min/65-dwg-replay.js":["947ea789e75110ae5527b75651723c17",18144],
-  "min/72-dwg-real.js":["d5782e270556a90a97098e7463ef3f20",33799],
+  "min/72-dwg-real.js":["f65718522f0c09d1617df5fa3b48c2e7",33928],
   "min/73-dwg-real-fx.js":["777dc432106579a0d9029b52b92cdcce",29974],
   "min/74-dwg-real-dev.js":["6903045ecbc53b6e7f5209edff14e29d",83663],
   "min/75-dwg-road.js":["65d2371869674d49ee573e9f769c1121",52990],
@@ -232,7 +233,7 @@ const FILES = /*files*/{
   "min/90-dwg-field.js":["887fee8afcad79b087f96da6f59b9b12",32525],
   "min/91-dwg-revs.js":["9fa7f19ff7b217c9fa7759a2f5ea6fa8",14030],
   "min/92-dwg-walk.js":["ca7dd76909ae2017801b84690525806b",18830],
-  "min/93-dwg-view3.js":["a19d9104fd6f365763e8c0e4960daec2",37110],
+  "min/93-dwg-view3.js":["52e161aae3b6ab285915d97b47fa4b7e",39421],
   "min/94-dwg-show3.js":["9d95e23f2682cb94440f66542a0da2e9",27808],
   "min/48-qhse.js":["ccdf1644f37e9a5ab4626bad4e48fc10",75026],
   "min/49-qhse-pack.js":["257d21a64c6387ea42e1de81452794b6",34483],
