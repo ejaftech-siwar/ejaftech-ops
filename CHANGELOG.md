@@ -48,8 +48,11 @@ Siwar asked for more cars and other vehicles, in both ways: placed on the drawin
 - Outside the walls the small map follows whoever walks or drives, with roads, bays, gates and barriers (green when open) and the vehicles.
 - A site drawing with roads, parking or vehicles can be walked in without any wall.
 
+### 5. Corrected
+- "Today's work" and the film of the progress took the day of the phone's own clock, everything else the time zone of the company. On a phone set to another time zone, or on GitHub's test machine after midnight in Baghdad, the work of today was not found.
+
 ### Files
-New: 117-dwg-cars.js, 118-dwg-traffic.js, 119-dwg-drive.js, tests/checks-v369.cjs. Changed: 01, 12, 28, 29, 33, 67, 92, 93, 109, 110, 116, app.css, sw.js, build-min.js, audit-package.js, tests/sim-bench.cjs, README.md.
+New: 117-dwg-cars.js, 118-dwg-traffic.js, 119-dwg-drive.js, tests/checks-v369.cjs. Changed: 01, 12, 28, 29, 33, 65, 67, 92, 93, 109, 110, 116, app.css, sw.js, build-min.js, audit-package.js, tests/sim-bench.cjs, README.md.
 
 ### Known limits
 - The sizes and turning circles are typical of their kind, not those of one make. Check the vehicle of the project before a gate or a bend is built.

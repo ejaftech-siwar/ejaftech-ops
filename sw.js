@@ -221,7 +221,7 @@ const FILES = /*files*/{
   "min/62-dwg-eye.js":["53389db4f96459c2c51d48e4c0ed99c6",26970],
   "min/63-dwg-onsite.js":["6603b69c8ee00fa77c6c7c2382df9fe0",19117],
   "min/64-dwg-whatif.js":["6b9937284a9280f7bf70f5c2e4fff54e",33263],
-  "min/65-dwg-replay.js":["947ea789e75110ae5527b75651723c17",18144],
+  "min/65-dwg-replay.js":["1243ee27ba0309ee555742931f15325a",18051],
   "min/72-dwg-real.js":["284c8f92b515c3939c368d2ce577ebbb",34329],
   "min/73-dwg-real-fx.js":["890d6f00e6ed9f5ee35f821fb120b318",30407],
   "min/74-dwg-real-dev.js":["10a42b5d47618923f7809c9ec504971a",91550],
