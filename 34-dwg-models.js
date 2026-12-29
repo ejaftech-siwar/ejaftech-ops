@@ -393,7 +393,7 @@ function _dw3MdTurn(K, D, W, H, v){
     K.box(g, 0, 0, H - 0.1, D, W, 0.1, "#4A5259");
     [-1, 1].forEach(s => K.box(g, s * (D / 2 - 0.04), -W / 2 + 0.04, 0, 0.06, 0.06, H - 0.1, "#4A5259"));
     const r = Math.min(D, W) * 0.42; K.cyl(g, 0, 0, 0.03, 0.04, H - 0.13, "#5B636B");
-    for(let k = 0; k < 3; k++){ const an = k * 2 * Math.PI / 3, v2 = [Math.cos(an), Math.sin(an), 0]; for(let j = 0; j < 9; j++) K.rod(g, [0, 0, 0.15 + j * (H - 0.4) / 8], v2, r, 0.014, "#8A9299"); }
+    for(let k = 0; k < 3; k++){ const an = k * 2 * Math.PI / 3, v2 = [Math.cos(an), Math.sin(an), 0]; for(let j = 0; j < 9; j++) { const m = K.rod(g, [0, 0, 0.15 + j * (H - 0.4) / 8], v2, r, 0.014, "#8A9299"); if(m) m.userData.mv = "rot"; } }
     for(let j = 0; j < 12; j++){ const an = Math.PI * (0.25 + 0.5 * j / 11) + Math.PI; K.cyl(g, Math.cos(an) * (r + 0.06), Math.sin(an) * (r + 0.06), 0.03, 0.014, H - 0.13, "#8A9299"); }
   } else {
     K.box(g, 0, 0, 0, D, W, H - 0.04, ss);
@@ -440,9 +440,9 @@ function _dw3MdRack(K, it){
     const qx = rr ? -dp / 2 + 0.08 + qD / 2 : ex, fx = rr ? -dp / 2 + 0.075 : dp / 2 - 0.075, fx2 = rr ? -dp / 2 + 0.077 : dp / 2 - 0.077;
     K.box(g, qx, 0, zb + 0.001, qD, w - 0.12, uh * 0.0445 - 0.002, Q.c);
     if(q.t !== "blank" && q.t !== "cm" && q.t !== "shelf"){
-      K.box(g, fx, w / 2 - 0.1, zb + uh * 0.0445 * 0.4, 0.004, 0.01, 0.01, "#66BB6A", {glow:1});
+      const led = K.box(g, fx, w / 2 - 0.1, zb + uh * 0.0445 * 0.4, 0.004, 0.01, 0.01, "#66BB6A", {glow:1}), qi = p.eq.indexOf(q); if(led) led.userData.ds = [qi, -1];      // v360
       // v307: the real port count (up to 24 shown), fibre panels and routers too
-      if(q.t === "switch" || q.t === "patch" || q.t === "odf" || q.t === "router"){ const np = Math.max(1, Math.min(24, typeof dwRkPortsOf === "function" ? dwRkPortsOf(q) : Number(q.ports) / 2 || 12)); for(let i = 0; i < np; i++) K.box(g, fx2, -w / 2 + 0.1 + (w - 0.26) * (i + 0.5) / np, zb + 0.012, 0.003, Math.min(0.012, (w - 0.26) / np * 0.7), 0.01, q.t === "odf" ? "#0B6B73" : "#101418"); }
+      if(q.t === "switch" || q.t === "patch" || q.t === "odf" || q.t === "router"){ const np = Math.max(1, Math.min(24, typeof dwRkPortsOf === "function" ? dwRkPortsOf(q) : Number(q.ports) / 2 || 12)); for(let i = 0; i < np; i++){ const pt = K.box(g, fx2, -w / 2 + 0.1 + (w - 0.26) * (i + 0.5) / np, zb + 0.012, 0.003, Math.min(0.012, (w - 0.26) / np * 0.7), 0.01, q.t === "odf" ? "#0B6B73" : "#101418"); if(pt && (q.t === "switch" || q.t === "router")) pt.userData.ds = [qi, i, np, rr ? -1 : 1]; } }
     }
   });
   // PDU strips at the back corners: A red, B blue

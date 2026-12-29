@@ -45,6 +45,6 @@ head("v357 · HOW IT IS BUILT");
   W("the presentation is not stopped by its own steps in and out of the building", /V\.show && !V\.hop/.test(a) && (b.match(/V\.hop = true/g) || []).length === 2 && !/V\.show\)\s*V\.show\.stop/.test(a));
   W("the ground lies well under the floors, so it never shows through them", /G\.position\.z = -0\.03/.test(dv));
   W("the classes of the 3D view are not those of the document viewer", css.includes(".v3-") && !/class(Name)?\s*=\s*"dv-/.test(a + b));
-  W("94 holds the mark by which the part is known to be whole, and it is the last of the part", b.includes("_dwNetReady") && !src("92-dwg-walk.js").includes("_dwNetReady =") && /"93-dwg-view3\.js",\s*"94-dwg-show3\.js"\]/.test(src("01-core.js")));
+  W("the viewer files load one after the other; the mark that the part is whole moved to its last file in v360", !b.includes("function _dwNetReady") && /"93-dwg-view3\.js",\s*"94-dwg-show3\.js"/.test(src("01-core.js")));
 }
 };

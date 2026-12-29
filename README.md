@@ -109,6 +109,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v357.cjs` checks the zoom, the cut, the lamps, measuring and the saved views of the 3D view.
   `tests/checks-v358.cjs` checks what keeps the 3D view clean on phones: depth precision, ceilings, shadows, room names.
   `tests/checks-v359.cjs` checks what a renamed project changes; `tests/rename-test.mjs` renames one in a browser on the Firebase emulator.
+  `tests/checks-v360.cjs` checks doors, cards, UPS, STS, switches and the emergency power off of the 3D walk.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -161,8 +162,12 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   (`dvTime`), looks (`dvLook`), straight-on views and the cut (`dvPlane`, `dvCut`). `dvS(S)` holds its state. Materials of building floors are kept
   between openings, so whatever changes one must give it back in `_dvClean`.
 - `94-dwg-show3.js` (since v357) — a touched device and its card (`dvPicks`, `dvCard`), measuring, saved views (`d.v3`, for a building `bld.v3` of its street floor),
-  presenting them, video and the 360° picture. It holds `_dwNetReady`, so it stays the last of the part. CSS classes of both files begin with `v3-`;
+  presenting them, video and the 360° picture. CSS classes of both files begin with `v3-`;
   `dv-` belongs to the document viewer.
+- `96-dwg-sim.js` (since v360) — the systems at work inside the walk: doors, readers, locks, turnstiles, mantraps, the small lights, a cable's way. While the
+  model is joined (72) `dsTag` notes where the points of each moving part went, and `dsPut` moves them there. State is in `S.sm`, never in the drawing.
+- `97-dwg-sim-panel.js` (since v360) — power with UPS, STS, switches and batteries (`dsRun`, on top of the model of 64) and the panels (`dsPnOf` picks one,
+  `dsPn` does what a button says). A new panel gives `{nm, kind, al, led, scr, tabs}`. It holds `_dwNetReady`, so it stays the last of the part.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
   A cable keeps its connector in `c.jc`; a category in a key or in `p.cat` may carry it: "7", "7g", "7t".
 - Project code on money (since v354): an advance keeps `projectCode` / `projectCodes` as overtime and travel do (`recCodeOf`), a claim line `l.projectCode`.

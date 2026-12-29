@@ -106,6 +106,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:360, L:[
+    {ic:"\u{1F6AA}", t:"3D walk: doors and card readers work", d:"Doors open, close and stop you. Try a good, unknown or expired card at the reader, the exit button, break glass, a turnstile, a barrier or a mantrap, and hear the lock. It is a simulation, nothing real is reached.", tab:"Drawings", at:"Open a drawing, 3D, Walk, then touch a door"},
+    {ic:"\u{1F39B}\uFE0F", t:"3D walk: panels to operate and test", d:"The door controller, UPS, STS, PDU, switch and emergency power off open their panel with controls, faults, tests and a log of events, and act in the order of the real ones.", tab:"Drawings", at:"3D, Walk, touch the device, Open its panel"},
+    {ic:"\u26A1", t:"3D walk: cut the power and watch", d:"The city power, a UPS or one switch port: the lights of racks and devices show what goes off, what stays on battery and what starts again.", tab:"Drawings", at:"3D, Walk, Systems"}]},
   {v:359, L:[
     {ic:"\u270F\uFE0F", t:"Rename a project", d:"Change the name in the project's form: the app shows how many records will move, and all of them follow, with the client's page. If it is interrupted, Finish completes it.", tab:"Projects", can:() => isAdmin(), at:"Projects, the pencil, Name, Update"}]},
   {v:358, L:[

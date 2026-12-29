@@ -268,9 +268,10 @@ function dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H, ht, sill, win){
   const ang = (typeof dwDoorOpenAng === "function" ? dwDoorOpenAng(o, S.d) : 90) * Math.PI / 180;
   if(st === "roller"){
     // guides, the coil housing over the opening, and the curtain of slats: rolled up as far as the doors are open
-    const y = -sg * (Number(o.sw) === -1 ? -1 : 1) * (th / 2 + 0.05), sh = 1 - ang / (Math.PI / 2), hd = Math.min(ht - 0.02, Math.max(0.28, ht * sh)), S1 = K.F("#B7BDC2", "galv", "", "Roller shutter");
+    const y = -sg * (Number(o.sw) === -1 ? -1 : 1) * (th / 2 + 0.05), sh = _dsRec ? 1 : 1 - ang / (Math.PI / 2), hd = Math.min(ht - 0.02, Math.max(0.28, ht * sh)), S1 = K.F("#B7BDC2", "galv", "", "Roller shutter");
     [-1, 1].forEach(s => K.box(G, s * (hw + 0.02), y, 0, 0.09, 0.07, lh, "galv")); if(ht + 0.02 < cut){ K.box(G, 0, y - Math.sign(-y) * 0.09, ht + 0.0, W + 0.2, 0.3, 0.32, K.F("#C7CCD0", "paint", "", "Shutter housing"), {r:0.02}); }
-    const n = Math.max(1, Math.round(hd / 0.095)); for(let i = 0; i < n; i++){ const z = ht - (i + 1) * 0.095; if(z < 0 || z > lh - 0.02) continue; K.box(G, 0, y, z, W, 0.022, 0.089, S1, {r:0.009}); } if(ht - hd < lh) K.box(G, 0, y, Math.max(0, ht - hd - 0.03), W, 0.04, 0.06, "blk", {r:0.006});
+    const n0 = G.children.length, n = Math.max(1, Math.round(hd / 0.095)); for(let i = 0; i < n; i++){ const z = ht - (i + 1) * 0.095; if(z < 0 || z > lh - 0.02) continue; K.box(G, 0, y, z, W, 0.022, 0.089, S1, {r:0.009}); } if(ht - hd < lh) K.box(G, 0, y, Math.max(0, ht - hd - 0.03), W, 0.04, 0.06, "blk", {r:0.006});
+    if(_dsRec) dsTag(root, G.children.slice(n0), {t:"roll", o:o.id, h:hd - 0.28, top:ht + 0.02});
     return true;
   }
   // the frame: a lining in the wall and an architrave on both faces
@@ -297,13 +298,15 @@ function dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H, ht, sill, win){
     }
     if(!wood && !glazed && lh > 0.3) [-1, 1].forEach(s => K.box(g, L / 2, s * 0.021, 0.02, L - 0.06, 0.0015, 0.22, "steel", {r:0.0005}));
     if(O && O.swing && whole){ K.box(g, 0.17, yo * 0.045, ht - 0.115, 0.24, 0.05, 0.06, "alu", {r:0.007}); const e = ang > 0.3 ? 0.16 : 0.2; K.tube(g, [[0.2, yo * 0.05, ht - 0.05], [0.2 + e * 0.5, yo * (0.05 + e * 0.6 * Math.sin(ang) + 0.02), ht - 0.045], [0.06, yo * (0.05 + 0.18 * Math.sin(ang)), ht - 0.04]], 0.007, "alu", {seg:6}); }
+    if(_dsRec) dsTag(root, [g], {t:"leaf", o:o.id, x:g.position.x, y:g.position.y, a0:ang, len:L, A:q => Math.atan2(k * r.dir[1] * Math.cos(q) + r.nrm[1] * sw * Math.sin(q), k * r.dir[0] * Math.cos(q) + r.nrm[0] * sw * Math.sin(q))});
   };
   if(st === "single"){ const hb = o.hg === "b"; leaf(hb ? oi.s1 : oi.s0, hb ? -1 : 1, Math.max(0.1 * u, W * u - 0.04 * u), Number(o.sw) === -1 ? -1 : 1, true); }
   else if(st === "double"){ const hl = Math.max(0.05 * u, W * u / 2 - 0.022 * u), sw = Number(o.sw) === -1 ? -1 : 1; leaf(oi.s0, 1, hl, sw, true); leaf(oi.s1, -1, hl, sw, true); }
   else if(st === "slide"){
     const op = 0, LM = o.fr ? M : AL, y = Math.min(0.03, th / 5); if(whole) K.box(G, 0, 0, ht - 0.1, W - 2 * ft, Math.min(th, 0.16), 0.08, AL, {r:0.004});
-    [[-hw + ft, -hw + W * 0.55, y], [hw - W * 0.55, hw - ft, -y]].forEach(([a, b, yy], i) => { const f = 0.05, h = lh - (whole ? 0.1 : 0) - 0.01; if(o.fr){ K.box(G, (a + b) / 2, yy, 0.008, b - a, 0.045, h, LM, {r:0.004}); } else { [a + f / 2, b - f / 2].forEach(x => K.box(G, x, yy, 0.008, f, 0.036, h, LM, {r:0.004})); K.box(G, (a + b) / 2, yy, 0.008, b - a - 2 * f, 0.036, 0.09, LM, {r:0.004}); if(whole) K.box(G, (a + b) / 2, yy, h - 0.042, b - a - 2 * f, 0.036, 0.05, LM, {r:0.004}); K.box(G, (a + b) / 2, yy, 0.098, b - a - 2 * f, 0.01, h - 0.098 - (whole ? 0.042 : 0), gl); }
-      if(lh > 1.4){ const x = i ? a + 0.025 : b - 0.025; [-1, 1].forEach(s => K.tube(G, [[x, yy + s * 0.018, 0.85], [x, yy + s * 0.05, 0.85], [x, yy + s * 0.05, 1.25], [x, yy + s * 0.018, 1.25]], 0.008, "steel", {bend:0.015, seg:8})); } });
+    [[-hw + ft, -hw + W * 0.55, y], [hw - W * 0.55, hw - ft, -y]].forEach(([a, b, yy], i) => { const n0 = G.children.length, f = 0.05, h = lh - (whole ? 0.1 : 0) - 0.01; if(o.fr){ K.box(G, (a + b) / 2, yy, 0.008, b - a, 0.045, h, LM, {r:0.004}); } else { [a + f / 2, b - f / 2].forEach(x => K.box(G, x, yy, 0.008, f, 0.036, h, LM, {r:0.004})); K.box(G, (a + b) / 2, yy, 0.008, b - a - 2 * f, 0.036, 0.09, LM, {r:0.004}); if(whole) K.box(G, (a + b) / 2, yy, h - 0.042, b - a - 2 * f, 0.036, 0.05, LM, {r:0.004}); K.box(G, (a + b) / 2, yy, 0.098, b - a - 2 * f, 0.01, h - 0.098 - (whole ? 0.042 : 0), gl); }
+      if(lh > 1.4){ const x = i ? a + 0.025 : b - 0.025; [-1, 1].forEach(s => K.tube(G, [[x, yy + s * 0.018, 0.85], [x, yy + s * 0.05, 0.85], [x, yy + s * 0.05, 1.25], [x, yy + s * 0.018, 1.25]], 0.008, "steel", {bend:0.015, seg:8})); }
+      if(_dsRec && !i) dsTag(root, G.children.slice(n0), {t:"slide", o:o.id, dx:Math.cos(G.rotation.z) * W * 0.42, dy:Math.sin(G.rotation.z) * W * 0.42}); });
     K.box(G, 0, 0, 0, W - 2 * ft, 0.1, 0.007, "alu");
   }
   return true;

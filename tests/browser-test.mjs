@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v357). Run from the package folder:
+// Girêk — browser test (v339 to v360). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -39,6 +39,7 @@
 //      TERA is chosen, and a reader and a camera placed beside a wall hang on it in 3D.
 //  17. (v355) blind spots, a handover note, the day's work, two revisions compared, the code of a sheet and a walk inside.
 //  18. (v357) in 3D: zoom, a cut, looks, a saved view, a device's card, measuring, walking to a touched place, a 360 picture.
+//  19. (v360) in the walk: a door that is shut, a card, a UPS on battery and its panel.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -448,6 +449,25 @@ ok(true, "light and dark with every accent colour painted");
   ok(v3a, `v357: the 3D view zooms and goes back, is cut from the front, and a device shows its card${v3a ? "" : " \u2014 " + JSON.stringify(v3)}`);
   ok(v3b, `v357: a saved view keeps its cut and light and is gone back to${v3b ? "" : " \u2014 " + JSON.stringify(v3)}`);
   ok(v3c, `v357: inside there are lamps and a small map, one walks to a touched place, and the 360 picture is made${v3c ? "" : " \u2014 " + JSON.stringify(v3)}`);
+  // v360: the systems at work in the walk. Waited for by their progress
+  const sm = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t360", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [14, 0]), w("w2", [14, 0], [14, 9]), w("w3", [14, 9], [0, 9]), w("w4", [0, 9], [0, 0]), w("w5", [8, 0], [8, 9])], opens:[{id:"o1", w:"w5", at:2, k:"door", st:"single", wd:1, ht:2.1, hg:"a", sw:1}], rooms:[{id:"r1", x:4, y:4.5, nm:"Lobby"}, {id:"r2", x:11, y:4.5, nm:"Office"}],
+        cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], zones:[], items:[it("ds", "acs_door", 8, 2, 0, {rIn:true}), it("ctl", "acs_ctrl", 0.2, 7, 0), it("ups", "dc_ups", 12, 8, 180), it("rk", "dc_rack", 12, 1, 90, {u:42, db:"ups", eq:[{id:"s", t:"switch", u:40, h:1, ports:24}]})]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t360"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f; if(!F) return {err:"the systems did not start"};
+      const D = F.sets.get("ds"), at = (x, y, a) => { W.go = null; W.x = x - S.cx; W.y = y - S.cy; W.a = a; W.p = 0; }, px = () => W.x + S.cx; o.leds = ["eq", "rd", "lk"].every(r => F.led.some(l => l.r === r)); at(6.6, 2, 0); W.key.add("f"); _dwWkGo(S); await wait(() => px() > 7.6, 30000); const f0 = S.R.info.render.frame; await wait(() => S.R.info.render.frame > f0 + 6, 20000); o.stop = px() > 7.6 && px() < 7.9;
+      W.key.delete("f"); dvCard("ds", 0); const b = [...document.querySelectorAll("#dvCard button")], go = t => { const q = [...document.querySelectorAll("#dvCard button, #dsPnl button")].find(q => q.textContent === t); if(q) q.click(); return !!q; }; o.btn = b.length > 5 && go("Unknown card") && dsLocked(S, D) && go("Good card") && !dsLocked(S, D); W.key.add("f"); _dwWkGo(S); o.thru = await wait(() => { if(!D.to && dsLocked(S, D)) dsCard(S, D, "ok"); return px() > 8.6; }, 60000);      // on a slow machine the lock may be shut again before the next picture
+      W.key.delete("f"); at(11, 4.5, 0); o.shut = await wait(() => D.q === 0 && dsLocked(S, D), 60000);
+      dsPnOpen("I:ups"); const P = document.getElementById("dsPnl"), r = P.getBoundingClientRect(); o.fit = r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; go("Faults"); go("Input supply lost"); o.batt = F.R.st["Q:rk:s"] === "batt" && /On battery/.test(document.getElementById("dsPs").textContent); dsPnShut(); dsDo("reset", ""); o.reset = F.R.st["Q:rk:s"] === "ok"; dwWalkOff(); o.gone = !S.sm; dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const sm1 = !sm.err && sm.stop && sm.btn && sm.thru && sm.shut, sm2 = !sm.err && sm.leds && sm.fit && sm.batt && sm.reset && sm.gone && sm.same;
+  ok(sm1, `v360: a locked door stops one, a good card lets one through and it locks again${sm1 ? "" : " \u2014 " + JSON.stringify(sm)}`);
+  ok(sm2, `v360: the panel of a UPS fits a phone and puts the rack on battery, and the drawing is not changed${sm2 ? "" : " \u2014 " + JSON.stringify(sm)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

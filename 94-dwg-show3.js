@@ -4,8 +4,7 @@
 //  and for a camera the picture it gives); two touches go and stand in front
 //  of it. Touch the floor to walk there. Two touches measure. Views are saved
 //  by name with the drawing and shown one after the other, also as a video.
-//  Pictures in 4K and all round (360°). This is the last drawing file: the
-//  part is loaded when _dwNetReady exists (01-core.js).
+//  Pictures in 4K and all round (360°).
 // ════════════════════════════════════════════════════════════════════════════
 const DV_MAXV = 24;
 
@@ -205,5 +204,3 @@ function dvBarMore(S, put, btn, tx){
 function dvBye(S){ const V = dvS(S); if(V.show) V.show.stop = true; if(V.rec) dvRecStop(S, "Recording stopped"); if(S.fsL) document.removeEventListener("fullscreenchange", S.fsL); try{ if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); }catch(e){} if(V.X){ _dvWipe(S); S.scene.remove(V.X); V.X = null; } }
 
 Object.assign(window, {dvPicks, dvPickAt, dvTap, dvOf, dvSnap, dvMsText, dvViews, dvViewNow, dvShow, dvPanoTag, dvRecStart});
-// The last function of this file: the Drawings part is loaded when it exists (01).
-function _dwNetReady(){ return true; }
