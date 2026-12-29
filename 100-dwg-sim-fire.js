@@ -26,7 +26,7 @@ const _faAsd = () => ({thr:[0.08, 0.14, 0.2, 2], st:0, lat:0, lv:0, h:[], f:{}, 
 
 // ── What is on the floor, and which panel each device belongs to ────────────
 function faInit(S, F){
-  const Z = _faM(S), W = F.W, d = F.d, X = F.X; F.fa = {p:[], dev:[], by:new Map(), asd:[]}; F.gs = []; F.fs = []; F.lcdL = (d.items || []).filter(it => /^(fa_panel|sup_pnl|sup_sgn|fa_asd)$/.test(it.k)); if(!W) return; const nm = it => it.tag || dwKind(it.k).lb, xy = it => [X.X(Number(it.x)), X.Y(Number(it.y))];
+  const Z = _faM(S), W = F.W, d = F.d, X = F.X; F.fa = {p:[], dev:[], by:new Map(), asd:[]}; F.gs = []; F.fs = []; if(!W) return; const nm = it => it.tag || dwKind(it.k).lb, xy = it => [X.X(Number(it.x)), X.Y(Number(it.y))];
   faGasInit(S, F, Z, nm, xy); const PN = d.items.filter(it => it.k === "fa_panel"), mk = it => { const id = it ? it.id : "~", o = {id, key:it ? "I:" + id : "fa:~", it, nm:it ? nm(it) : "Fire alarm panel", virt:!it, s:_faGet(Z.p, id === "~" ? F.k + "~" : id, _faPnl), dev:[], zn:[], lp:[]}; F.fa.p.push(o); return o; }; PN.forEach(mk);
   d.items.forEach(it => { if(!/^fa_/.test(it.k) || it.k === "fa_panel") return; let h = _dwrkHeadOf(W.M, it, "pnl", ["fa_panel"]).h, P = h && F.fa.p.find(q => q.it === h); if(!P){ const c = xy(it); P = F.fa.p.filter(q => q.it).sort((a, b) => Math.hypot(...xy(a.it).map((v, i) => v - c[i])) - Math.hypot(...xy(b.it).map((v, i) => v - c[i])))[0] || F.fa.p.find(q => q.virt) || mk(null); }
     const c = xy(it), D = {id:it.id, it, k:it.k, nm:nm(it), P, x:c[0], y:c[1], r:daRoomOf(S, it, F), s:_faGet(Z.d, it.id, _faDev), lp:Math.max(1, Math.round(Number((it.p || {}).loop) || 1)), ad:Number((it.p || {}).addr) || 0}; P.dev.push(D); F.fa.dev.push(D); F.fa.by.set(it.id, D); if(it.k === "fa_asd") faAsdInit(S, F, D); });
@@ -124,7 +124,7 @@ function faPn(S, P){
 }
 function faVal(S, D){ const s = D.s, P = D.P, on = P && P.s.ev.some(e => e.id === D.id); if(s.f.out) return ["Taken out", DS_AM]; if(D.lost) return ["No answer", DS_AM]; if(P && P.s.dd.has(D.id)) return ["Disabled", DS_AM]; if(on) return ["ALARM", DS_RD]; if(D.k === "fa_heat") return [`${Math.round(s.tmp)} \u00B0C`]; if(D.k === "fa_mcp") return [s.on ? "Pressed" : "Normal", s.on ? DS_RD : ""]; if(D.k === "fa_snd"){ const t = faSnd(S, P, D); return [t === "evac" ? "Sounds" : t ? "Alert tone" : "Quiet", t ? DS_RD : ""]; } if(D.k === "fa_mod") return [s.in ? "Input active" : "Input normal", s.in ? DS_AM : ""]; if(D.a) return [`${FA_AS[D.a.lat]}, ${D.a.lv.toFixed(3)} %/m`]; return [`${s.lvl.toFixed(1)} %/m${s.f.dirty ? ", dirty" : ""}`, s.f.dirty ? DS_AM : ""]; }
 const _faP = (S, id) => { const L = S.sm.f.fa; return L && L.p.find(P => P.key === id) || null; };
-dsSys({key:"fa", init:faInit, tick:faTick, own:_faP, st:(S, P) => P.s, src:(S, P) => "fa:" + P.id, pn:faPn,
+dsSys({key:"fa", lcdK:/^(fa_panel|sup_pnl|sup_sgn|fa_asd)$/, init:faInit, tick:faTick, own:_faP, st:(S, P) => P.s, src:(S, P) => "fa:" + P.id, pn:faPn,
   act(S, P, act, x, h){
     const s = P.s, z = P.zn.find(q => q.key === x), nk = /^(quiet|reset|evac|dz|wt|tsnd|dis)$/; if(P.dead && !/^(f|lf)$/.test(act)) return h.no("no power, it does not answer"); if(nk.test(act) && !s.key) return h.no("this needs the key. Turn it first in Control");
     if(act === "key"){ s.key = !s.key; h.say(s.key ? "key turned, level 2" : "key turned back", "", true); } else if(act === "ack"){ s.ack = true; s.sil = _dsSig(faAl(S, P)); if(s.st === 1) s.t1 = h.now + s.inv2 * 1000; h.say(s.st === 1 ? `acknowledged, ${s.inv2} s to look at ${s.ev[0].znm}` : "acknowledged", "ok"); }
@@ -238,5 +238,3 @@ dsSys({key:"gs", own:_gsP, st:(S, G) => G.s, src:(S, G) => "gs:" + G.key, pn:gsP
     else if(act === "hold") gsHold(S, G, say); else if(act === "mr"){ _dsBeep(S, "clack"); if(s.mrp){ s.mrp = false; return say("manual release reset with its key", "ok"); } s.mrp = true; if(G.dead) return no("no power, the button does nothing. The lever of the cylinder still works"); if(s.f.mr) return no("the circuit of the manual release is cut, nothing happens"); gsMan(S, G, say, no); } else if(act === "lever"){ if(s.empty) return no("the cylinder is empty"); gsFire(S, G, true); } else if(act === "fill"){ s.empty = false; s.f.low = false; say("a full cylinder is in place, 25 bar", "ok"); }
   }});
 Object.assign(window, {faInit, faTick, faIn, faFull, faReset, faAl, faPn, faSense, faLost, faSnd, faAsdTick, faAsdPn, gsAl, gsPn, gsStart, gsFire, gsAct, faGasTick, dyStopped, dyAt});
-// The last function of the last file of this part: APP_PARTS waits for it.
-function _dwNetReady(){ return true; }

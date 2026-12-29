@@ -9,7 +9,7 @@ module.exports = function({vm, ctx, W, items, more, vars}){
   const it = (id, k, x, y, a, p) => ({id, k, x, y, a:a || 0, tag:id.toUpperCase(), p:p || {}});
   const d = _dwDefaults(Object.assign({id:"dc", title:"T", upm:1, scale:-1, sym:6, txt:2.2, walls:[], opens:[], cables:[], rooms:[], cols:[], fx:[], trays:[], zones:[]}, ${more || "{}"}, {items:${items}}));
   const M = dsState(), RS = [["Hall", 0, 0, 8, 9], ["Data", 8, 4, 14, 9]].map(([name, a, b, c, e]) => ({name, x:(a + c) / 2, y:(b + e) / 2, area:(c - a) * (e - b), h:3, top:3, poly:[a, b, c, b, c, e, a, e]}));
-  const F = {k:0, d, doors:new Map(), sets:new Map(), parts:[], led:[], glow:new Map(), mv:new Map(), T:[], X:{X:x => x, Y:y => y}, W:dwWfModel(d)}, S = {d, size:20, headless:true, sm:M, walk:{k:0, x:2, y:2, a:0, z:0, raf:1, R:RS, B:{G:new Map()}}, R:{shadowMap:{}}};
+  const F = {k:0, d, doors:new Map(), sets:new Map(), parts:[], led:[], glow:new Map(), mv:new Map(), T:[], X:{X:x => x, Y:y => y}, W:dwWfModel(d)}, S = {d, size:20, headless:true, sm:M, walk:{k:0, x:2, y:2, a:0, z:0, raf:1, R:RS, B:{G:new Map(), poly:[]}}, R:{shadowMap:{}}};
   const mkDoor = (id, nm, x, y, lock, set) => { const D = {id, nm, acs:!!lock, lock:lock || "", set:set && d.items.find(q => q.id === set), x1:[], L:[], a:[x, y - 0.5], b:[x, y + 0.5], seg:[x, y - 0.5, x, y + 0.5], x, y, q:0, to:0, f:{}, rel:"", ht:2.1}; F.doors.set(id, D); if(D.set) F.sets.set(set, D); return D; };
   const DR = mkDoor("o1", "Door Data", 8, 6, "Maglock", d.items.some(q => q.id === "ds1") ? "ds1" : ""), DO = mkDoor("o2", "Front door", 0, 5, "Electric strike", "");
   let clk = now0(); Date.now = () => clk; M.f = F; M.F.set(0, F); _dw3 = S; dsInit(S, F); dsRun(S);

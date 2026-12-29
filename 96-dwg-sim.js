@@ -50,6 +50,7 @@ function dsPart(t, q){
   else if(k === "ptz"){ const z = new T.Vector3(0, 0, 1); f = () => { v.applyAxisAngle(z, q); w.applyAxisAngle(z, q); }; }      // v362: the head of a PTZ camera, turned by q radians
   else if(k === "boom" || k === "rot" || k === "arm"){ const ax = k === "boom" ? new T.Vector3(1, 0, 0) : k === "rot" ? new T.Vector3(0, 0, 1) : new T.Vector3(0, 0.92, -0.39).normalize(), an = q * (k === "boom" ? 1.4 : Math.PI * 2 / 3); if(k === "boom") o.set(0, 0.02, 0.86); if(k === "arm") o.set(0.05, t.y0, 0.86); f = () => { v.sub(o).applyAxisAngle(ax, an).add(o); w.applyAxisAngle(ax, an); }; }
   else if(/^vent/.test(k)){ const ax = new T.Vector3(0, 1, 0), c = _dsMid(t); o.set(c[0], c[1], c[2]).applyMatrix4(t.I); f = () => { v.sub(o).applyAxisAngle(ax, -q).add(o); w.applyAxisAngle(ax, -q); }; }      // v363: a blade of a vent, turned by q radians
+  else if(/^vlv/.test(k)){ const ax = new T.Vector3(0, 0, 1), c = _dsMid(t); o.set(c[0], c[1], c[2]).applyMatrix4(t.I); f = () => { v.sub(o).applyAxisAngle(ax, q * Math.PI / 2).add(o); w.applyAxisAngle(ax, q * Math.PI / 2); }; }      // v364: the pointer of a valve, a quarter turn
   else { const e = k === "wing-1" ? t.y0 : t.y1; f = () => { v.y = e + (v.y - e) * (1 - 0.9 * q); }; }
   dsPut(t, (p, n) => { v.set(p[0], p[1], p[2]).applyMatrix4(t.I); w.set(n[0], n[1], n[2]).transformDirection(t.I); f(); v.applyMatrix4(t.M); w.transformDirection(t.M); p[0] = v.x; p[1] = v.y; p[2] = v.z; n[0] = w.x; n[1] = w.y; n[2] = w.z; });
 }

@@ -113,6 +113,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v361.cjs` checks a steady walk, the places of a door's devices and the words of its card.
   `tests/checks-v362.cjs` checks the recorder, screens, PTZ, number plates and the barrier of the 3D walk.
   `tests/checks-v363.cjs` checks v363 (fire alarm, aspirating detector and gas release: what each panel does, with a walk that needs no picture, `tests/sim-bench.cjs`)
+  `tests/checks-v364.cjs` checks v364 (burglar alarm, public address, cooling, water and gas leaks, monitoring of rooms and racks, BMS: what each panel does and how a room warms up)
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -175,6 +176,9 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `98-dwg-sim-cctv.js` (since v362) — cameras at work: a picture from each camera's own place (`dcShot`, read back without waiting), recorder and screens, PTZ, plates, the barrier
 - `99-dwg-sim-air.js` (since v363) — what the simulated systems share: `dsSys` (a system joins the walk once), smoke, heat and gas of the rooms, what one sees of them, tones, live panel screens
 - `100-dwg-sim-fire.js` (since v363) — fire alarm panel, aspirating detector, gas release panel
+- `101-dwg-sim-ids.js` (since v364) — burglar alarm, public address
+- `102-dwg-sim-clim.js` (since v364) — cooling units, air of the floor tiles, water, gas and their detection, shut-off valves
+- `103-dwg-sim-bms.js` (since v364) — environment monitoring, rack PDUs, building management system
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").

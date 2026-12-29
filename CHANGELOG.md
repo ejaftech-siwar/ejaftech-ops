@@ -19,6 +19,53 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v364 — 2026-12-29
+Built on v363. No new rules, no new APK. Three new modules (101 to 103), loaded with the drawing editor.
+
+### Why
+Part 4 of 6 of the simulation asked by Siwar: every system has to work like the real one, with its panel, faults and tests.
+
+### 1. Burglar alarm
+- The detectors see the one who walks: infrared and dual only while one moves and only in their room, the beam when it is crossed, contacts from the doors of the walk. After the DSC PowerSeries Neo guide:
+  arming away, staying in and without entry time, exit time (started again once by going back in), entry time with the way inside, 24-hour zones, leaving zones out, troubles to be
+  acknowledged, memory, chime, three alarms of a zone and no more, five wrong codes lock the keypad, a code under threat that disarms and tells the station silently.
+- Faults: cover open, detector covered, cable cut, siren cable cut (it sounds by itself), battery, mains, line to the station. Walk test, siren test. Nobody is really called.
+
+### 2. Public address
+- Zones by room, priorities (evacuation, call, music), live microphone, chime and ready messages spoken by the phone's own voice. The fire panel starts the evacuation message by itself.
+- Standby amplifier, line test in ohms from the wattage of the speakers drawn, line cut or shorted, dead microphone.
+
+### 3. Cooling
+- Each room warms up and cools down from its area, its racks, its people and its units. Units of a data hall work as a team with one on standby, which comes in on a failure or a warm room.
+- Panel after the Liebert iCOM manuals: wanted temperature and humidity, alarms that stay until they are repaired and reset, high pressure, airflow, dirty filter, sensor, water under the unit,
+  delay after a stop, stop by the fire alarm. Floor tiles show their air; smoke from a pen shows where it goes.
+
+### 4. Water and gas leaks
+- Water spreads on the floor and stops at the walls. The sensing cable says at how many metres it is wet, measured along the drawn line from its panel (after the TraceTek manuals), and the valve shuts in 6 s.
+  The leak stays until the place is dry and somebody resets it. Gas warns at 10% and shuts the valve at 20% of the lower explosive limit.
+- Faults: cable break, jammed valve, dead sensor, supply.
+
+### 5. Monitoring of rooms and racks
+- Limits with a delay, warning and critical, messages to a first and a second person, network lost (SMS, or kept and sent late), wireless sensors with battery and gateway.
+- Outlets of the rack units switch what is plugged into them; a server with two supplies goes on until both are off.
+
+### 6. BMS
+- Controllers hold the rooms with valves and fresh air by CO2, a timetable for day and night, points by hand, trends, alarms, and the state of all other systems of the floor.
+  A lost controller leaves its valves where they stand.
+
+### 7. Also
+- "Smoke or fire" in the walk is now "Smoke, fire, water".
+- The screen of a cooling unit, the keypad and the panels on the walls show the state; valve handles turn.
+
+### Files
+New: 101-dwg-sim-ids.js, 102-dwg-sim-clim.js, 103-dwg-sim-bms.js, tests/checks-v364.cjs. Changed: 01, 12, 34, 67, 74, 96, 99, 100, app.css, sw.js, build-min.js, audit-package.js,
+tests/sim-bench.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- Temperatures move several times faster than in a real room, so that a failure can be watched; the figures are typical, not a design.
+- The voice of the messages is the phone's own and may be missing on some phones; the text is shown then.
+- Not tried on a real phone yet.
+
 ## v363 — 2026-12-29
 Built on v362. No new rules, no new APK. Two new modules (99, 100), loaded with the drawing editor.
 

@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:364, L:[
+    {ic:"\u{1F4A7}", t:"Alarm, cooling, leaks and BMS at work in the 3D walk", d:"Arm the burglar alarm and walk past a detector, call a zone over the speakers, stop a cooling unit and see the room warm up, pour water and watch the valve shut. The monitoring and the BMS show it all.", tab:"Drawings", at:"3D view, Walk, Smoke, fire, water"}]},
   {v:363, L:[
     {ic:"\u{1F525}", t:"Fire alarm and gas suppression at work in the 3D walk", d:"Start smoke or a fire anywhere: the detectors answer, the panel sounds, doors go free, both zones start the countdown and the gas puts the fire out. Each panel can be operated and tested.", tab:"Drawings", at:"3D view, Walk, Smoke or fire"}]},
   {v:362, L:[

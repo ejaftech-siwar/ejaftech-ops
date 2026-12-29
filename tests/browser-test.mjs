@@ -529,6 +529,26 @@ ok(true, "light and dark with every accent colour painted");
   const fg1 = !fg.err && fg.src && fg.see && fg.fire && fg.lcd, fg2 = !fg.err && fg.two && fg.gas && fg.vent && fg.out && fg.fit && fg.txt && fg.gone && fg.same;
   ok(fg1, `v363: a fire is seen in the room, its smoke reaches the detectors and the fire panel gives the alarm${fg1 ? "" : " \u2014 " + JSON.stringify(fg)}`);
   ok(fg2, `v363: both zones release the gas after the countdown, it puts the fire out, and nothing is left or changed after leaving${fg2 ? "" : " \u2014 " + JSON.stringify(fg)}`);
+  // v364: water on a floor: the cable feels it, the valve shuts, the monitoring and the BMS say so; a panic button sounds the siren. Waited for by their progress
+  const lk = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t364", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [7, 0]), w("w2", [7, 0], [7, 5]), w("w3", [7, 5], [0, 5]), w("w4", [0, 5], [0, 0])], opens:[], rooms:[{id:"r1", x:3, y:3, nm:"Data hall"}], zones:[],
+        cables:[{id:"c1", t:"leak", pts:[0.3, 4, 0.3, 4.6, 6, 4.6, 6, 1], tag:"LR-1"}], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("lp", "lk_panel", 0.12, 4, 0), it("sv", "lk_sov", 6.6, 4.8, 0), it("ip", "ids_panel", 0.12, 1.4, 0), it("pb", "ids_panic", 0.12, 2.4, 0), it("sr", "ids_siren", 3, 0.12, 90), it("em", "env_mon", 0.12, 3.2, 0, {sz:"w1"}), it("th", "env_th", 4, 0.12, 90), it("cr", "dc_crac", 6.4, 2.4, 180), it("ws", "bms_ws", 5, 0.5, 90), it("am", "pa_amp", 1.6, 0.4, 90), it("sp", "pa_ceil", 3.5, 2.5, 0)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t364"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f, V = F && F.vlv && F.vlv[0]; if(!V || !F.id[0] || !F.bm || !F.pa[0] || !F.en[0]) return {err:"a system did not start"};
+      W.go = null; W.x = 2.6 - S.cx; W.y = 3 - S.cy; W.a = Math.PI; W.p = 0; _dw3Apply(); o.lcd = await wait(() => M.lcd && [...M.lcd.values()].filter(v => v.s && v.tx).length >= 2, 60000);
+      lkPour(S, "burst", F.X.X(3.4), F.X.Y(3.9)); o.wet = await wait(() => S.scene.children.some(c => c.name === "Water"), 60000); o.leak = await wait(() => F.lkp[0].zn.some(z => z.s.lat), 90000); o.shut = await wait(() => V.s.q === 0, 90000); o.bms = await wait(() => dsPnOf(S, "I:ws")().al.some(a => /Leak/.test(a[0])), 30000);
+      dvS(S).card = {id:"pb"}; dsDo("sy:id:panic", ""); o.panic = await wait(() => F.id[0].s.al.length === 1 && !!F.id[0].s.sir, 30000); o.fit = {};
+      for(const id of ["I:ip", "I:lp", "I:em", "I:cr", "I:ws", "I:am"]){ dsPnOpen(id); const e = document.getElementById("dsPnl"), T = Object.keys(dsPnOf(S, id)().tabs); let good = T.length > 3; for(const t of T){ dsPn("tab", t); const e2 = document.getElementById("dsPnl"), r = e2.getBoundingClientRect(); if(r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || e2.scrollWidth > e2.clientWidth + 1) good = t; } if(good !== true) o.fit[id] = good; dsPnShut(); }
+      dwWalkOff(); o.gone = !S.sm && !S.scene.children.some(c => c.userData && c.userData.smk) && !document.querySelector(".v3-hz"); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const lk1 = !lk.err && lk.lcd && lk.wet && lk.leak && lk.shut && lk.bms, lk2 = !lk.err && lk.panic && !Object.keys(lk.fit).length && lk.gone && lk.same;
+  ok(lk1, `v364: water spreads to the sensing cable, the valve shuts and the BMS shows the leak${lk1 ? "" : " \u2014 " + JSON.stringify(lk)}`);
+  ok(lk2, `v364: a panic button sounds the siren, all tabs of the new panels fit a phone, and nothing is left or changed after leaving${lk2 ? "" : " \u2014 " + JSON.stringify(lk)}`);
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;
