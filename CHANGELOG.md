@@ -19,6 +19,40 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v361 — 2026-12-29
+Built on v360. No new rules, no new APK, no new module.
+
+### Why
+Siwar tried the walk of v360 on a Xiaomi 17 Ultra: the view shakes and some colours change while walking (less in Simple), dragging goes the wrong way, a hollow
+yellow box stands beside a door, the inside reader and the other devices are not seen, and the card's words are not clear.
+
+### 1. A steady picture in the realistic look
+- Shaking: pressed against a corner the walls pushed the walker back and forth by up to 9 mm at every picture. Now one never moves back.
+- Colours: the fine shade in the corners went out at every step and came back at every stop, which changed about 15 to 19% of the picture. It stays on while
+  one walks. A phone too slow for it (over 30 ms a picture) lets it go softly, once.
+- Colours: four lights followed the walker from lamp to lamp. The light of all lamps is now worked out once per floor and does not change with one's place.
+- The shadow jumped after the walker every 5 m, and beyond it things had none. It now covers the whole floor (up to about 75 m corner to corner) and stands still.
+- While walking each picture is drawn once (it was twice when a finger was also on the picture), in one sharpness, and at an even pace on 120 Hz screens.
+
+### 2. The thumb
+- Dragging the picture right looks right, left looks left, up looks up, with one finger or two. The round stick already did so.
+
+### 3. A door and its devices
+- The inside reader, exit button and break glass, and the outside reader, each take the first free place in sight: the wall by the lock, the face of a column,
+  the side wall, then the same by the hinges, else one above the other.
+- The yellow frame fits the door and each of its devices, shows only what is in sight, and goes by itself after 4 seconds.
+- "Stand in front of it" stands before the door, on the side one is on.
+- The card says in one sentence whether the door is locked, why, and what ends it (for example the break glass is pressed until it is reset). Its buttons are in
+  groups: at the reader, inside, the door.
+
+### Files
+Changed: 12, 51, 67, 72, 92, 93, 94, 96, 97, app.css, sw.js, audit-package.js, tests/checks-v358.cjs, tests/browser-test.mjs, README, min/. New: tests/checks-v361.cjs.
+
+### Known limits
+- The changes of colour and the shaking were measured in a browser with a drawn office plan, before and after. Not yet seen on a real phone.
+- The symbols of a door set on the 2D plan stay schematic: they are not moved to the place the 3D view finds.
+- In rooms with a roof of their own (the ready-made plans) there are still no lamps, so they are dark at Night.
+
 ## v360 — 2026-12-29
 Built on v359. No new rules, no new APK. Two new modules (96, 97), loaded with the drawing editor.
 

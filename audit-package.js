@@ -2580,6 +2580,8 @@ if(exists("tests/checks-v359.cjs")) await require(path.resolve("tests/checks-v35
 else bad("tests/checks-v359.cjs is missing", "the checks of v359 did not run");
 if(exists("tests/checks-v360.cjs")) await require(path.resolve("tests/checks-v360.cjs"))({vm, ctx, read, exists, check, head});
 else bad("tests/checks-v360.cjs is missing", "the checks of v360 did not run");
+if(exists("tests/checks-v361.cjs")) await require(path.resolve("tests/checks-v361.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v361.cjs is missing", "the checks of v361 did not run");
 
 /* ── VERDICT ────────────────────────────────────────────────────────────── */
 console.log(`\n${B}${"═".repeat(66)}${Z}`);

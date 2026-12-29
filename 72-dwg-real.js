@@ -478,21 +478,21 @@ function dwRlFit(S, build, det, max){
 }
 const DW_RL_PR = () => Math.min(2, window.devicePixelRatio || 1);
 _dw3Need = function(){
-  const S = _dw3; if(!S || S.need || !S.R) return;
+  const S = _dw3; if(!S || S.need || !S.R || (S.walk && S.walk.raf)) return;      // v361: a walk in progress draws every frame itself
   const now = () => typeof performance !== "undefined" ? performance.now() : Date.now();
   S.need = true; S.rlC = !!S.rlE && now() - S.rlE < 10;            // asked for again at once: the frames follow each other
   requestAnimationFrame(() => {
-    if(_dw3 !== S) return; S.need = false;
-    const mv = !!(S.ptr && S.ptr.size), full = DW_RL_PR(), t = now();
+    if(_dw3 !== S) return; S.need = false; if(S.walk && S.walk.raf) return;
+    const mv = !S.walk && !!(S.ptr && S.ptr.size), full = DW_RL_PR(), t = now();
     if(mv && S.rlC && S.rlT && t - S.rlT < 250){                            // the time from one moving frame to the next tells what this phone can do
       const f = t - S.rlT; S.rlF = S.rlF ? S.rlF * 0.8 + f * 0.2 : f;
       if(S.rlF > 34 && (S.rlQ || 1) > 0.5){ S.rlQ = Math.max(0.5, (S.rlQ || 1) - 0.18); S.rlF = 0; }
     }
     S.rlT = mv ? t : 0;
-    const want = mv ? Math.max(0.75, full * (S.rlQ || 1)) : full;
+    const want = mv ? Math.max(0.75, full * (S.rlQ || 1)) : S.walk ? full * (S.wkQ || 1) : full;      // v361: inside, the picture keeps one sharpness, moving or not
     if(Math.abs(S.R.getPixelRatio() - want) > 0.01) S.R.setPixelRatio(want);
     S.R.render(S.scene, S.cam); S.rlE = now();
-    if(want < full){ clearTimeout(S.rlS); S.rlS = setTimeout(() => { if(_dw3 === S && !S.ptr.size) _dw3Need(); else if(_dw3 === S) S.rlS = setTimeout(() => _dw3Need(), 400); }, 160); }
+    if(mv && want < full){ clearTimeout(S.rlS); S.rlS = setTimeout(() => { if(_dw3 === S && !S.ptr.size) _dw3Need(); else if(_dw3 === S) S.rlS = setTimeout(() => _dw3Need(), 400); }, 160); }
   });
 };
 window.dw3dLook = function(){

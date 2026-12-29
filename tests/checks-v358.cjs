@@ -31,7 +31,7 @@ await Q("of names that lie over each other the larger room's is shown, one that 
   const a = src("93-dwg-view3.js"), h = src("53-dwg-halls.js"), r = src("72-dwg-real.js"), l = src("32-dwg-threed.js");
   W("the depth is read in full precision, which a phone's graphics chip does only when it is asked to", /"uniform highp sampler2D tN,tD;/.test(a) && !/uniform sampler2D [^;]*tD/.test(a));
   W("a drawn ceiling is known by its name, has no shine and keeps a material of its own", /m2\.name = "Ceiling "/.test(h) && /m\.roughness = 1/.test(r) && /\^Ceiling\/\.test\(mt\.name \|\| ""\) \? mt\.name/.test(r));
-  W("the shadow keeps off its own surface by the size of its points, and inside it covers only what is around", /function dvSunBox\(S\)/.test(a) && /h\.normalBias = /.test(a) && /dvLampPick\(S\); dvSunBox\(S\)/.test(a));
+  W("the shadow keeps off its own surface by the size of its points, and inside it covers only what is around", /function dvSunBox\(S\)/.test(a) && /h\.normalBias = /.test(a) && /dvMapDraw\(S\); dvSunBox\(S\)/.test(a));
   W("a room name is as wide as its text and no wider than its room", /userData\.lb = \{h:hh, r:rt/.test(l) && !/sc \* 3\.2, sc/.test(l));
 }
 };

@@ -110,6 +110,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v358.cjs` checks what keeps the 3D view clean on phones: depth precision, ceilings, shadows, room names.
   `tests/checks-v359.cjs` checks what a renamed project changes; `tests/rename-test.mjs` renames one in a browser on the Firebase emulator.
   `tests/checks-v360.cjs` checks doors, cards, UPS, STS, switches and the emergency power off of the 3D walk.
+  `tests/checks-v361.cjs` checks a steady walk, the places of a door's devices and the words of its card.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -159,7 +160,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `92-dwg-walk.js` (since v355) — the walk inside the 3D view: `dwWkSolid` what stops one, `dwWkMove` a step, `dwWkGrid` and `dwWkTour` the way through
   the doors.
 - `93-dwg-view3.js` (since v357) — how one looks at the 3D view: zoom, lens and eye height, glides, the small map, ceilings with lamps (`dvRoomsUp`), time of day
-  (`dvTime`), looks (`dvLook`), straight-on views and the cut (`dvPlane`, `dvCut`). `dvS(S)` holds its state. Materials of building floors are kept
+  (`dvTime`), looks (`dvLook`), straight-on views and the cut (`dvPlane`, `dvCut`). The light of the lamps is one picture of the floor
+  (`dvLampPic`) that the materials read (`dvLampMat`), so it does not change with the walker; `dvPace` decides if a phone keeps the fine shade while moving. `dvS(S)` holds its state. Materials of building floors are kept
   between openings, so whatever changes one must give it back in `_dvClean`.
 - `94-dwg-show3.js` (since v357) — a touched device and its card (`dvPicks`, `dvCard`), measuring, saved views (`d.v3`, for a building `bld.v3` of its street floor),
   presenting them, video and the 360° picture. CSS classes of both files begin with `v3-`;

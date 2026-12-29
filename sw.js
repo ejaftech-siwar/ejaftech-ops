@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v360';
+const CACHE = 'ejaftech-v361';
+// v361: a steady 3D walk on phones: no shaking, no changing colours, the thumb's direction, a door's devices in sight
 // v360: the systems work inside the 3D walk: doors, readers, power, networks (96) and their panels (97), load with the drawing editor
 // v359: a project gets a new name and its records follow (95)
 // v358: the 3D view on phones: no stripes on ceilings and ground, names that do not overlap
@@ -139,7 +140,7 @@ const FILES = /*files*/{
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["75c3a91e786f2b0b64246c318cdb7be9",300138],
+  "app.css":["c667a6ed7b8568e7bb91856fb9d9ffff",300209],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -158,7 +159,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["080e72e86546a5db265d109dd9159cd1",64741],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["57d489da213ac15375929ef00e6c3c43",186619],
+  "min/12-exports.js":["7d8f77a470f88f6b446c1eb744ea9552",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -177,7 +178,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["9173da570c5418ce6a3b350c911910be",58777],
+  "min/67-home.js":["e693c6d3dfb967bb63de8244a9f5251e",59378],
   "min/28-dwg-editor.js":["2030ca4bfa1fa142096e5809a90eda84",127023],
   "min/29-dwg-export.js":["f1e0ade1466f63a56fef05c5acd757ab",77328],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],
@@ -199,7 +200,7 @@ const FILES = /*files*/{
   "min/46-dwg-fm200.js":["86ada1e4b347cf728ca95b25a9036f64",20189],
   "min/47-dwg-routes.js":["c1f77be12cee2f6045f8a86191f300e1",25795],
   "min/50-dwg-gaspipe.js":["0d1d738738ba587e114f4c0ff15efd71",30041],
-  "min/51-dwg-3dplus.js":["ce1c1a8b709e7cea685804c245b1137b",40887],
+  "min/51-dwg-3dplus.js":["f9185441448db37989843ee6773d70f1",43471],
   "min/52-dwg-calc.js":["b319b74de3e8763e60736ec77a27e843",38262],
   "min/53-dwg-halls.js":["548d951c125f1e5e7f9217553930ab65",25293],
   "min/54-dwg-solar.js":["d3c6f916d2c391ddf1e54594e36733b8",41847],
@@ -213,7 +214,7 @@ const FILES = /*files*/{
   "min/63-dwg-onsite.js":["6603b69c8ee00fa77c6c7c2382df9fe0",19117],
   "min/64-dwg-whatif.js":["6b9937284a9280f7bf70f5c2e4fff54e",33263],
   "min/65-dwg-replay.js":["947ea789e75110ae5527b75651723c17",18144],
-  "min/72-dwg-real.js":["1bcb3be0352a3249b15e65b798c79419",34248],
+  "min/72-dwg-real.js":["284c8f92b515c3939c368d2ce577ebbb",34329],
   "min/73-dwg-real-fx.js":["890d6f00e6ed9f5ee35f821fb120b318",30407],
   "min/74-dwg-real-dev.js":["7ad4b9ee3d1b50d43546e38e6e2c716a",84147],
   "min/75-dwg-road.js":["65d2371869674d49ee573e9f769c1121",52990],
@@ -236,11 +237,11 @@ const FILES = /*files*/{
   "min/89-dwg-live.js":["e04a4aaac1e737aa55e1ae3b394af914",16822],
   "min/90-dwg-field.js":["887fee8afcad79b087f96da6f59b9b12",32525],
   "min/91-dwg-revs.js":["9fa7f19ff7b217c9fa7759a2f5ea6fa8",14030],
-  "min/92-dwg-walk.js":["ca7dd76909ae2017801b84690525806b",18830],
-  "min/93-dwg-view3.js":["336c6a29bb88cb022a1e5dba74fd425e",39439],
-  "min/94-dwg-show3.js":["cd9266876f5192a38dab9a767f03712f",27776],
-  "min/96-dwg-sim.js":["05b4f45547602cea38e15d87f6cbd861",32720],
-  "min/97-dwg-sim-panel.js":["c5914e0cc9fdea3f32babccfc9c80ab3",39874],
+  "min/92-dwg-walk.js":["c43d13f9365d71446abb8ecff5c6bfd1",18966],
+  "min/93-dwg-view3.js":["23a0755f67c462c1124efe911cf56b6f",43821],
+  "min/94-dwg-show3.js":["ae92b9371abf3dd2ddb4d466029253cb",29631],
+  "min/96-dwg-sim.js":["d52733ce6f6a5681899af9d38c57fab9",34048],
+  "min/97-dwg-sim-panel.js":["6c2e3db03c8500abc43448bed567b00f",39865],
   "min/48-qhse.js":["ccdf1644f37e9a5ab4626bad4e48fc10",75026],
   "min/49-qhse-pack.js":["257d21a64c6387ea42e1de81452794b6",34483],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
