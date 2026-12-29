@@ -145,7 +145,7 @@ const _dwB3Mem = new Map();
 // device moved on the open floor stayed at its old place in 3D
 function _dwB3Hash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return s.length + ":" + h; }
 function _dwB3Floor(F, k, o){
-  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + (o.join ? 2 : 0) + rl;
+  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.sim ? "sim" : "", o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + (o.join ? 2 : 0) + rl + (o.sim ? "s" : "");
   const c = _dwB3Mem.get(mk); if(c && c.key === key) return c.M;
   // the floor covering stays out where the slab is open
   const holes = dwBldHoles(lo, d), X = dwBldXf(d), skip = new Set(), open = d.bld.rf ? dwBldOpenFaces(d) : new Set();
@@ -166,7 +166,7 @@ function _dwB3Keep(S, mk, key, dx, dy){
   S.root.children.slice().forEach(q => { if(q.isMesh && q.geometry.type === "PlaneGeometry"){ S.root.remove(q); q.geometry.dispose(); } });      // each floor's own ground stays out
   dwRlMerge(S.root, mt => _dwRlConv(mt, _dwB3Mt)); [..._dwB3Mt.keys()].forEach(q => { if(typeof q !== "string") _dwB3Mt.delete(q); });
   S.root.children.slice().forEach(q => { S.root.remove(q); if(q.isMesh && q.geometry.attributes.position){ const g = q.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } L.push(q); });
-  const M = {L, dx, dy, tris}; if(_dwB3Mem.size > 40) _dwB3Mem.clear(); _dwB3Mem.set(mk, {key, M}); return M;
+  const M = {L, dx, dy, tris}; if(_dsRec) M.sm = _dsRec.filter(t => t.root === S.root); if(_dwB3Mem.size > 40) _dwB3Mem.clear(); _dwB3Mem.set(mk, {key, M}); return M;
 }
 // How finely each floor is drawn: {k: 2 full, 1 lighter, 0 plain furniture}, and out for what
 // stands round the building. About the triangles a phone turns smoothly are given away in turn: first every floor

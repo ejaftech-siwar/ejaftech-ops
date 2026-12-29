@@ -19,6 +19,42 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v360 — 2026-12-29
+Built on v359. No new rules, no new APK. Two new modules (96, 97), loaded with the drawing editor.
+
+### Why
+Asked by Siwar: inside the 3D walk one should open doors, try the access control, see racks and switches work, and operate every system at its panel as the
+real one works, not a simplified picture. All 24 systems of the app are planned in six versions; this is the first: access control, network, racks, UPS, STS,
+PDU and emergency power off.
+
+### 1. Doors and access control
+- Doors open, close and stop the walker. A door that is not locked opens as one walks into it; a tour and "go there" open the doors on their way.
+- At a reader: good, unknown, expired, out-of-hours card, the way out, anti-passback. The lock is free for the set seconds, then locks again; a closed door
+  locks at once. Exit button, break glass, intercom, turnstile, speed gate, barrier and mantrap follow their own order.
+- A magnetic lock lets go without power, a strike stays shut.
+- Controller panel: doors, release, free, lockdown, release and held times, tests (lights, lock, battery, fire input), faults (reader, lock cable, door contact,
+  forced door, mains, battery, server, tamper) and a log. A forced door stays in alarm until it is closed and reset.
+
+### 2. Power and network
+- UPS panel: inverter, static bypass, forced bypass, maintenance bypass with breakers that only move in their turn, battery test, runtime calibration, overload
+  and other faults, runtime left. STS panel: preferred source, transfer in phase only, return after a delay, overcurrent, maintenance bypass.
+- PDU breakers, switch ports with PoE, restart of a switch. After a power cut a switch needs a moment before its cameras are back.
+- Emergency power off has a cover; letting it out does not start the UPS, that is done at its panel.
+- The lights of racks, ports, readers and locks show all this. Rack doors open. A device can show the way of its cable and its port flashes.
+- What feeds what is taken from the drawing by "What if it fails?" (64).
+
+### Files
+New: 96-dwg-sim.js, 97-dwg-sim-panel.js, tests/checks-v360.cjs. Changed: 01, 12, 34, 67, 71, 72, 73, 74, 93, 94, app.css, sw.js, build-min.js, audit-package.js,
+tests/checks-v357.cjs, tests/browser-test.mjs, README, min/.
+
+### Known limits
+- Tried in a browser at phone size, not on a real phone yet.
+- A simulation: nothing real is reached and nothing is kept in the drawing. Leaving the walk forgets it.
+- Batteries pass 20 times faster, a switch starts in 8 seconds. The UPS battery is taken as 10 minutes at full load, a controller's as 4 hours: the drawing
+  does not say. "What if it fails?" does not count a controller's battery, so there its doors lose power at once.
+- In a building each floor works by itself; a cut on one floor is not followed to another.
+- Fire alarm, cameras, gas, intrusion, sound, cooling, generator and the other systems come in the next versions.
+
 ## v359 — 2026-12-29
 Built on v358. **The app works with the rules it has (v73 or v74).** No new rule, no new APK. One new module (95), loaded at start.
 

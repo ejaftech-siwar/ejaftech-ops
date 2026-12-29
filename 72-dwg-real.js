@@ -323,6 +323,10 @@ function _dwRlUV(P, N, i, L, out, sc, off){
 function _dwRlLong(g){ if(!g.boundingBox) g.computeBoundingBox(); const b = g.boundingBox, s = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z]; return s[0] >= s[1] && s[0] >= s[2] ? 0 : s[1] >= s[2] ? 1 : 2; }
 // Every part of `root` into one mesh per material. conv(mat) gives the material
 // to draw with. Parts in `keep` and the things that are not solids stay as they are.
+// v360: while one walks, what can move or go dark is noted: where its points lie in the joined
+// part, so a door turns without being a part of its own (96-dwg-sim.js). null: nothing is noted.
+let _dsRec = null;
+function dsTag(root, L, t){ t.root = root; t.R = []; t.O = []; L.forEach(g => g.traverse(m => { m.userData.sm = t; })); _dsRec.push(t); return t; }
 function dwRlMerge(root, conv, keep){
   const T = THREE, B = new Map(), gone = [], inv = new T.Matrix4(), M = new T.Matrix4(), nm = new T.Matrix3(), v = new T.Vector3(), n = new T.Vector3(), sv = new T.Vector3(), uv = [0, 0];
   root.updateMatrixWorld(true); inv.copy(root.matrixWorld).invert();
@@ -341,6 +345,7 @@ function dwRlMerge(root, conv, keep){
         gone.push(o);
       } else o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
     } else if(o.isMesh || o.isSprite || o.isLine || o.isPoints) o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+    if(o.isMesh && o.userData.sm && gone[gone.length - 1] !== o) o.userData.sm.O.push(o);
     o.children.forEach(walk);
   };
   root.children.forEach(walk);
@@ -354,9 +359,10 @@ function dwRlMerge(root, conv, keep){
       const v0 = vi;
       if(whole){ for(let i = 0; i < A.position.count; i++) vert(i); for(let i = 0; i < c; i += 3){ const a = v0 + (ix ? ix.getX(i) : i), e = v0 + (ix ? ix.getX(i + 1) : i + 1), f = v0 + (ix ? ix.getX(i + 2) : i + 2); I[ii++] = a; I[ii++] = flip ? f : e; I[ii++] = flip ? e : f; } }
       else { for(let i = 0; i < c; i++) vert(ix ? ix.getX(s + i) : s + i); for(let i = 0; i < c; i += 3){ I[ii++] = v0 + i; I[ii++] = v0 + i + (flip ? 2 : 1); I[ii++] = v0 + i + (flip ? 1 : 2); } }
+      if(o.userData.sm){ const e = {m:null, v:v0, n:vi - v0}; o.userData.sm.R.push(e); (b.T = b.T || []).push(e); }
     });
     const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(vi * 3 === P.length ? P : P.slice(0, vi * 3), 3)); g.setAttribute("normal", new T.BufferAttribute(N.length === vi * 3 ? N : N.slice(0, vi * 3), 3)); if(UV) g.setAttribute("uv", new T.BufferAttribute(UV.length === vi * 2 ? UV : UV.slice(0, vi * 2), 2)); g.setIndex(new T.BufferAttribute(I.length === ii ? I : I.slice(0, ii), 1));
-    const m = new T.Mesh(g, b.m); m.castShadow = b.cs; m.receiveShadow = b.rs; m.renderOrder = b.ro; m.userData.mg = 1; made.push(m);
+    const m = new T.Mesh(g, b.m); m.castShadow = b.cs; m.receiveShadow = b.rs; m.renderOrder = b.ro; m.userData.mg = 1; made.push(m); if(b.T) b.T.forEach(e => { e.m = m; });
   });
   gone.forEach(o => { if(!o.children.length && o.parent) o.parent.remove(o); else { o.geometry = new T.BufferGeometry(); o.visible = true; o.isMesh = false; } });
   made.forEach(m => root.add(m)); root.updateMatrixWorld(true);

@@ -363,7 +363,7 @@ const _dvBar0 = _dw3Bar; _dw3Bar = function(){
   }
   Object.keys(DV_LOOK).forEach(k => { if(k === "lite" && !dwRlOk()) return; put("look", btn(V.look === k, `dvLook('${k}')`, DV_LOOK[k], {off:rec})); }); put("look", tx("Light")); Object.keys(DV_TIME).forEach(k => put("look", btn(V.tm === k, `dvTime('${k}')`, DV_TIME[k].lb)));
   if(typeof dvBarMore === "function") dvBarMore(S, put, btn, tx);
-  const T = W ? [["go", "Rooms"], ["view", "View"], ["look", "Look"], ["tool", "Tools"], ["pres", "Present"]] : [["view", "View"], ["show", "Show"], ["look", "Look"], ["sec", "Section"], ["tool", "Tools"], ["pres", "Present"]], open = V.tab && G[V.tab] ? V.tab : "";
+  const T = W ? [["go", "Rooms"], ["sim", "Systems"], ["view", "View"], ["look", "Look"], ["tool", "Tools"], ["pres", "Present"]] : [["view", "View"], ["show", "Show"], ["look", "Look"], ["sec", "Section"], ["tool", "Tools"], ["pres", "Present"]], open = V.tab && G[V.tab] ? V.tab : "";
   b.textContent = ""; b.classList.add("v3-bar"); const pan = document.createElement("div"), tabs = document.createElement("div"); pan.className = "v3-pan"; tabs.className = "v3-tabs"; if(open) G[open].forEach(n => pan.appendChild(n)); (G.main || []).forEach(n => tabs.appendChild(n));
   T.forEach(([k, lb]) => { if(!G[k]) return; const e = btn(open === k, `dvTab('${k}')`, lb); e.setAttribute("aria-expanded", open === k ? "true" : "false"); tabs.appendChild(e); }); if(open) b.appendChild(pan); b.appendChild(tabs); if(V.barH !== b.offsetHeight){ V.barH = b.offsetHeight; if(V.up) _dw3Size(); }
 };

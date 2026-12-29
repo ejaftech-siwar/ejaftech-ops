@@ -27,7 +27,7 @@ const Q = (t, c) => T(t, HOUSE + c + HE);
 head("v355 · BLIND SPOTS");
 {
   const core = src("01-core.js"), sw = src("sw.js"), part = (/drawings:\{[\s\S]*?files:\[([\s\S]*?)\]/.exec(core) || [])[1] || "";
-  W("the four new parts load with the drawing editor, last, and are on the phone for a day without a signal", ["89-dwg-live.js", "90-dwg-field.js", "91-dwg-revs.js", "92-dwg-walk.js"].every(f => part.includes(`"${f}"`) && sw.includes("./min/" + f) && exists("min/" + f)) && /"92-dwg-walk\.js","93-/.test(part) && /function _dwNetReady\(/.test(src("94-dwg-show3.js")) && !/function _dwNetReady\(/.test(src("88-dwg-onwall.js")), part.slice(-200));
+  W("the four new parts load with the drawing editor, last, and are on the phone for a day without a signal", ["89-dwg-live.js", "90-dwg-field.js", "91-dwg-revs.js", "92-dwg-walk.js"].every(f => part.includes(`"${f}"`) && sw.includes("./min/" + f) && exists("min/" + f)) && /"92-dwg-walk\.js","93-/.test(part) && /function _dwNetReady\(/.test(src("97-dwg-sim-panel.js")) && !/function _dwNetReady\(/.test(src("88-dwg-onwall.js")), part.slice(-200));
 }
 await Q("a camera sees its own room and only what a door lets through of the next, and the toilet is left out", `const d = H(), M = dwBlind(d), R = M.rows; return R[0].pct > 85 && R[1].pct > 5 && R[1].pct < 60 && R[2].skip && R[2].pct === null && !dwBlSkip({nm:"Newcastle room"}) && dwBlSkip({nm:"حمام"}) || J(R.map(r => [r.name, r.pct, r.skip]));`);
 await Q("a room taken out or in by hand wins over its name", `return dwBlSkip({nm:"Office", nocam:1}) && !dwBlSkip({nm:"WC", nocam:0});`);
