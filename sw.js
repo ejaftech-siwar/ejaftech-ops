@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v353';
+const CACHE = 'ejaftech-v354';
+// v354: the project code on advances and expense claims, and in their reports
 // v353: sizes of symbols (87), devices on their wall in 3D (88), load with the drawing editor
 // v352: network points, steel tray with its real pieces, patch cords (84 to 86, load with the drawing editor)
 // v351: floors of an AutoCAD building over each other by their stairs and lifts, stairs and lifts in 3D, what each floor waits for (83, loads with the drawing editor)
@@ -140,7 +141,7 @@ const FILES = /*files*/{
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
   "min/01-core.js":["0d9fa44f816ceb4500ecd2929cbefbb0",348494],
   "min/02-report-engine.js":["915e31a93c4262eb98481208b77a9fb2",138505],
-  "min/03-dashboard-logs.js":["bc1cff003160e29812015d2598d5bf36",226614],
+  "min/03-dashboard-logs.js":["e33f87e42c58cc5ff15ddd109351fe80",226666],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
   "min/05-assets.js":["436bee0252713f604a57e40d27267c77",120082],
   "min/06-database.js":["8df4b313a73ae2b1c9d30fac6b6618a5",68553],
@@ -149,11 +150,11 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["4b1a2ee80a23641edb079e735d0b385e",65203],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["e156db680bd76d92b24d6250e6e63bb1",186619],
+  "min/12-exports.js":["8952a72f00a6566146404831ce8a7226",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
-  "min/16-advances.js":["8e17ec0a56ae54fb637ce67782a61ed3",93099],
+  "min/16-advances.js":["4fec17c8ffc9015b23e2cb8fcb7103a9",98681],
   "min/17-risks.js":["99422bb833b0be2456230e5cfaf7005c",21254],
   "min/18-performance.js":["d478464d3fe93090eaad2d43d5668112",14467],
   "min/19-vehicles.js":["e7a1ff1ea08e41566c6a2d8db163f712",42535],
@@ -162,12 +163,12 @@ const FILES = /*files*/{
   "min/22-pmx.js":["4b0bd5620262bbcf58925b0d7d3d6c50",48173],
   "min/23-recs.js":["1f24c518e0a2cecf533ffa5e296f6882",13457],
   "min/24-board.js":["93ff6077faa95f22634e39ef4a4ddff4",17450],
-  "min/25-screen-reports.js":["3f21515fd629e40c46150188a782598b",37493],
+  "min/25-screen-reports.js":["053a7b54655423326417575bbea7da2a",37807],
   "min/26-evaluations.js":["85a0a2cfa63cb8925666b262161b24f0",74615],
   "min/27-drawings.js":["ef7a9952cb76378e0b86384c96e98f52",90397],
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["18ee238b6e1f96d2c4d8ffe469909200",16638],
-  "min/67-home.js":["5047d209b7ff206750e0ac9094a09d24",53543],
+  "min/67-home.js":["16a8551613092a413707a57bc4df34df",53878],
   "min/28-dwg-editor.js":["0f21d40fd7bbf80c8057d88554eda846",126303],
   "min/29-dwg-export.js":["61598f96e805d6899e10fdd468d845f6",75991],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],

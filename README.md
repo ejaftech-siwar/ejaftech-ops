@@ -98,6 +98,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v351.cjs` has one check for each fault corrected in v351: floors over each other, what is no wall, stairs and lifts, access devices, printed sheets.
   `tests/checks-v352.cjs` checks the network points, the tray's fittings and the patch cords on invented drawings.
   `tests/checks-v353.cjs` checks the sizes of symbols and products, the Cat7 to Cat8 family and the devices on their wall in 3D.
+  `tests/checks-v354.cjs` checks the project code on advances and expense claims, on screen, in PDF and in Excel.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -141,6 +142,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   same for a camera, `dwOwEnd` where its cable comes down. The drawing itself keeps the place it was given. It holds `_dwNetReady`, so it stays the last of the part.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
   A cable keeps its connector in `c.jc`; a category in a key or in `p.cat` may carry it: "7", "7g", "7t".
+- Project code on money (since v354): an advance keeps `projectCode` / `projectCodes` as overtime and travel do (`recCodeOf`), a claim line `l.projectCode`.
+  `exrTotals(r).codeRows` divides a claim by project and code. A code column prints only where a project has codes (`codeColWanted`, `exrCodesUsed`).
 - `firestore-rules-v73.rules` — optional (since v347): v72 with one rule changed, so that the list of the clients' live
   pages is for admins only (each page still opens by its own link). Publish it once the phones run v347; v72 is the rollback.
 

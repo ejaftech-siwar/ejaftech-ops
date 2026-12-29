@@ -84,9 +84,12 @@ const VERSION = (/const APP_BUILD = "(v\d+)"/.exec(fs.readFileSync("12-exports.j
   let sw = fs.readFileSync("sw.js", "utf8");
   const shell = (sw.match(/const SHELL = \[[\s\S]*?\n\];/) || [""])[0];
   const own = [...shell.matchAll(/'\.\/([^']+)'/g)].map(m => m[1]).filter((x, i, a) => a.indexOf(x) === i);
-  const gone = own.filter(f => !fs.existsSync(f));
+  // v354: a repository filled by hand holds the DWG reader in Vendor/ (as sw.js and the audit know); the build stopped there.
+  const at = f => !f.startsWith("vendor/libredwg/") ? f
+    : ["vendor/libredwg/", "Vendor/libredwg/", "vendor/", "Vendor/"].map(d => d + f.split("/").pop()).find(q => fs.existsSync(q) && fs.statSync(q).isFile()) || f;
+  const gone = own.filter(f => !fs.existsSync(at(f)));
   if (gone.length) throw new Error("sw.js lists files that are not here: " + gone.join(", "));
-  const rows = own.map(f => { const b = fs.readFileSync(f); return `  "${f}":["${crypto.createHash("sha256").update(b).digest("hex").slice(0, 32)}",${b.length}]`; });
+  const rows = own.map(f => { const b = fs.readFileSync(at(f)); return `  "${f}":["${crypto.createHash("sha256").update(b).digest("hex").slice(0, 32)}",${b.length}]`; });
   const next = sw.replace(/\/\*files\*\/[\s\S]*?\/\*end files\*\//, () => `/*files*/{\n${rows.join(",\n")}\n}/*end files*/`);
   if (!/\/\*files\*\//.test(next)) throw new Error("the FILES block is missing in sw.js");
   if (next !== sw) fs.writeFileSync("sw.js", next, "utf8");

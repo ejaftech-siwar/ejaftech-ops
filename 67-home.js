@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:354, L:[
+    {ic:"\u{1F516}", t:"Project code on advances and expense claims", d:"Choose the code beside the project, for each project of an advance and for each row of a claim. The advances register, the claim and the employee report print it, and a claim adds up what each code cost.", tab:"Finance Report", at:"Advances, or Expense Reports"}]},
   {v:353, L:[
     {ic:"\u2922", t:"A size for each symbol", d:"Make a symbol or its number smaller or larger, for one device, for all of its kind or for a whole system. Pull the small handle beside it, or use its panel. Network points can be drawn at their real size, and take a size of your own.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing and tap a device. For all kinds: \u22EF, then Symbol sizes"},
     {ic:"\u{1F50C}", t:"Cat7, Cat7A and Cat8 everywhere", d:"In the cables of every system, the jacks, patch panels and patch cords, with RJ45, GG45 or TERA. The app says which class the link really has.", tab:"Drawings", can:() => dwCanEdit(), at:"Open a drawing and tap a cable or a network point"},
