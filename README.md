@@ -111,6 +111,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v359.cjs` checks what a renamed project changes; `tests/rename-test.mjs` renames one in a browser on the Firebase emulator.
   `tests/checks-v360.cjs` checks doors, cards, UPS, STS, switches and the emergency power off of the 3D walk.
   `tests/checks-v361.cjs` checks a steady walk, the places of a door's devices and the words of its card.
+  `tests/checks-v362.cjs` checks the recorder, screens, PTZ, number plates and the barrier of the 3D walk.
+  `tests/checks-v363.cjs` checks v363 (fire alarm, aspirating detector and gas release: what each panel does, with a walk that needs no picture, `tests/sim-bench.cjs`)
+  `tests/checks-v364.cjs` checks v364 (burglar alarm, public address, cooling, water and gas leaks, monitoring of rooms and racks, BMS: what each panel does and how a room warms up)
+  `tests/checks-v365.cjs` checks v365 (power, light, solar, fibre, television and nurse call: what trips, what lights, what feeds what, and what each panel does)
+  `tests/checks-v366.cjs` checks v366 (cars, parking, gates, drive-thru, lightning and earthing, manholes, fountains and pools: the last part, all 24 systems work)
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -169,7 +174,24 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `96-dwg-sim.js` (since v360) — the systems at work inside the walk: doors, readers, locks, turnstiles, mantraps, the small lights, a cable's way. While the
   model is joined (72) `dsTag` notes where the points of each moving part went, and `dsPut` moves them there. State is in `S.sm`, never in the drawing.
 - `97-dwg-sim-panel.js` (since v360) — power with UPS, STS, switches and batteries (`dsRun`, on top of the model of 64) and the panels (`dsPnOf` picks one,
-  `dsPn` does what a button says). A new panel gives `{nm, kind, al, led, scr, tabs}`. It holds `_dwNetReady`, so it stays the last of the part.
+  `dsPn` does what a button says). A new panel gives `{nm, kind, al, led, scr, tabs}`.
+- `98-dwg-sim-cctv.js` (since v362) — cameras at work: a picture from each camera's own place (`dcShot`, read back without waiting), recorder and screens, PTZ, plates, the barrier
+- `99-dwg-sim-air.js` (since v363) — what the simulated systems share: `dsSys` (a system joins the walk once), smoke, heat and gas of the rooms, what one sees of them, tones, live panel screens
+- `100-dwg-sim-fire.js` (since v363) — fire alarm panel, aspirating detector, gas release panel
+- `101-dwg-sim-ids.js` (since v364) — burglar alarm, public address
+- `102-dwg-sim-clim.js` (since v364) — cooling units, air of the floor tiles, water, gas and their detection, shut-off valves
+- `103-dwg-sim-bms.js` (since v364) — environment monitoring, rack PDUs, building management system
+- `104-dwg-sim-power.js` (since v365) — in the 3D walk: the generator with its control panel, the changeover switch, boards with every breaker, overload, short and leakage, sockets, motors, car chargers, the transformer
+- `105-dwg-sim-light.js` (since v365) — in the 3D walk: every lamp with its own light, switches, two-way and dimmer, occupancy sensors, the lighting control panel, emergency lights with their tests
+- `106-dwg-sim-solar.js` (since v365) — in the 3D walk: solar arrays by the sun and the sky, string and hybrid inverters, batteries, combiner boxes, isolators, the meter and the changeover
+- `107-dwg-sim-signal.js` (since v365) — in the 3D walk: the fibre network with OLT, ONTs, power meter and OTDR, and the television network with headend, levels and pictures
+- `108-dwg-sim-nurse.js` (since v365) — in the 3D walk: nurse call with its lamps over the doors, tones, station, presence and faults
+- `109-dwg-sim-cars.js` (since v366) — cars on the roads, in the parking bays and through the gates of the 3D walk
+- `110-dwg-sim-drive.js` (since v366) — the drive-thru of the 3D walk: loops and detectors, headsets, order screen, kitchen, timer
+- `111-dwg-sim-earth.js` (since v366) — lightning protection and earthing in the 3D walk: strikes, arresters, counters, measuring earth pits
+- `112-dwg-sim-grounds.js` (since v366) — manholes, fountains and pools in the 3D walk; keep it last: it answers when the drawings part has loaded
+  and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
+  The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").
   A cable keeps its connector in `c.jc`; a category in a key or in `p.cat` may carry it: "7", "7g", "7t".
 - Project code on money (since v354): an advance keeps `projectCode` / `projectCodes` as overtime and travel do (`recCodeOf`), a claim line `l.projectCode`.

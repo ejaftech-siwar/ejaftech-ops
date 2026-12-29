@@ -1866,7 +1866,7 @@ function dwPropsItemHTML(it){
       <div class="dw-grid2">${_dwFld("Door name", _dwInp("p.dname", p.dname, "text", `placeholder="e.g. Server room"`))}
       ${_dwFld("Lock", _dwSel("p.lockType", o.lockType, [["Maglock", "Maglock"], ["Electric strike", "Electric strike"], ["Drop bolt", "Drop bolt"], ["Motor lock", "Motor lock"]]))}</div>
       <div class="dw-tgs">${_dwChkF("p.rOut", o.rOut, "Entry reader")}${_dwChkF("p.rIn", o.rIn, "Exit reader")}${_dwChkF("p.bio", o.bio, "Biometric")}
-      ${_dwChkF("p.lock", o.lock, "Lock")}${_dwChkF("p.rex", o.rex, "Exit button")}${_dwChkF("p.dc", o.dc, "Door contact")}${_dwChkF("p.bg", o.bg, "Break glass")}</div></div>`);
+      ${_dwChkF("p.lock", o.lock, "Lock")}${_dwChkF("p.rex", o.rex, "Exit button")}${_dwChkF("p.dc", o.dc, "Door contact")}${_dwChkF("p.bg", o.bg, "Break glass")}${_dwChkF("p.fa", o.fa, "Freed by the fire alarm")}</div></div>`);
     if(typeof dw3pDoorSetHTML === "function") parts.push(dw3pDoorSetHTML(it));      // v319: which door it is fitted on
   }
   if(K.rack && typeof dwEnRackSecHTML === "function") parts.push(dwEnRackSecHTML(it));      // v309

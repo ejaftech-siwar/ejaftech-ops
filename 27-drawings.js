@@ -568,7 +568,7 @@ function dwProgress(d){
 // One placement, the whole door: reader(s), lock, exit button, door contact
 // and, where asked, a break glass. Local layout: the opening runs along y,
 // outside is +x.
-const DW_DOOR_DEF = {rOut:true, rIn:false, bio:false, lock:true, rex:true, dc:true, bg:false, lockType:"Maglock"};
+const DW_DOOR_DEF = {rOut:true, rIn:false, bio:false, lock:true, rex:true, dc:true, bg:false, fa:true, lockType:"Maglock"};
 function dwDoorOpts(it){ return Object.assign({}, DW_DOOR_DEF, (it && it.p) || {}); }
 function dwDoorParts(it){
   const o = dwDoorOpts(it), parts = [];

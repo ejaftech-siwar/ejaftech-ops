@@ -12,8 +12,8 @@
 //    switch            ports, PoE, starting time after a power cut
 //    PDU, emergency power off
 //  What feeds what comes from the drawing (64). State is kept in S.sm only.
-//  Minutes of batteries pass DS_FAST times faster. This is the last drawing
-//  file: the part is loaded when _dwNetReady exists (01-core.js).
+//  Minutes of batteries pass DS_FAST times faster. Cameras, recorders
+//  and screens add theirs in 98.
 // ════════════════════════════════════════════════════════════════════════════
 const _DS_EPO = /^dc_(rack|ups|pdu|sts|crac)$/, DS_FAST = 20, DS_BOOT = 8000, DS_RETX = 10;      // DS_BOOT: a switch starts in ms; DS_RETX: seconds before an STS goes back
 const _dsClock = t => new Date(t).toLocaleTimeString("en-GB");
@@ -42,15 +42,16 @@ function dsUCalc(u, vin){
   const ac = vin && u.uib, dc = ac && !u.test || (u.bb && !u.f.batt && u.chg > 0), inv = u.inv && !u.f.inv && !u.trip && dc && !u.epo, by = ac && !u.f.byp && !u.epo; u.up = u.req && by ? "byp" : inv ? (ac && !u.test ? "norm" : "batt") : by ? "fbyp" : ""; return u.uob && u.up ? u.up : u.mbb && vin ? "mbb" : "";
 }
 function dsRun(S, still){
-  const M = S.sm, F = M.f, W = F && F.W; if(!W) return; const ev = [], now = Date.now(), on = n => M.cut.has(n.id) ? false : n._f.length ? n._f.some(s => R.R.v[s] > 0) : n._s.length ? false : n.free || n.unk || !n.ext || !M.city; let R = null;
+  const M = S.sm, F = M.f, W = F && F.W; if(!W) return; const ev = [], now = Date.now(), on = n => M.cut.has(n.id) ? false : n._f.length ? n._f.some(s => R.R.v[s] > 0) : n._s.length ? false : n.free || n.unk || !n.ext || !M.city || M.xg; let R = null;
   try{ for(let k = 0; k < 10; k++){
     W.list.forEach(n => {
       n._f = n._s.filter(x => !M.brk.has(x + ">" + n.id)); let s = n._f.length || !n._s.length ? n._f : ["-"]; n.batt = n._b; if(M.cut.has(n.id)) s = ["-"];
       if(n.role === "ups"){ const o = dsU(S, n).out, u = dsU(S, n); if(!o || o === "batt") s = ["-"]; n.batt = o === "batt" || (o === "norm" && u.bb && !u.f.batt && u.chg > 0); }
-      else if(n.it && !n.E && n.it.k === "dc_sts" && n._s.length > 1){ const x = dsX(S, n), q = n._s[x.mb >= 0 ? x.mb : x.cur]; s = [n._f.includes(q) && !M.cut.has(n.id) ? q : "-"]; } else if(n.it && n.it.k === "acs_ctrl"){ const c = dsAc(S, n.it.id); n.batt = !c.f.bat && c.chg > 0; } else if(n.via === "poe" && _dsPortOff(S, n)) s = ["-"];
+      else if(n.it && !n.E && n.it.k === "dc_sts" && n._s.length > 1){ const x = dsX(S, n), q = n._s[x.mb >= 0 ? x.mb : x.cur]; s = [n._f.includes(q) && !M.cut.has(n.id) ? q : "-"]; } else if(n.it && n.it.k === "acs_ctrl"){ const c = dsAc(S, n.it.id); n.batt = !c.f.bat && c.chg > 0; } else if(n.bt) n.batt = !!n.bt(); else if(n.via === "poe" && _dsPortOff(S, n)) s = ["-"];
+      if(n.sv && !M.cut.has(n.id)) for(const f of n.sv) s = f(s) || s;      // v365: a generator that stands still, a changeover switch, an isolator
       n.src = s;
     });
-    R = dwWfRun(W, {fail:[...M.fail, ...M.boot.keys()], city:M.city, dead:M.dead}); let ch = false;
+    R = dwWfRun(W, {fail:[...M.fail, ...M.boot.keys()], city:M.city && !M.xg, dead:M.dead}); let ch = false;
     W.list.forEach(n => {
       if(n.hide || M.fail.has(n.id) || (n.rack && M.fail.has(n.rack))) return;
       if(n.role === "ups"){ const u = dsU(S, n), vin = on(n), o = dsUCalc(u, vin); if(o !== u.out || vin !== u.vin){ if(o !== u.out) ev.push([n, o ? DS_UPS[o][0].toLowerCase() + (o === "batt" && !vin ? ", its supply is lost" : /byp/.test(o) ? ", the batteries do not protect the load" : "") : "output off, the load has no power", o === "norm" ? "ok" : o ? "warn" : "bad"]); u.out = o; u.vin = vin; ch = true; } }
@@ -60,18 +61,17 @@ function dsRun(S, still){
   } } finally { W.list.forEach(n => { n.src = n._s; n.batt = n._b; }); }
   M.boot.forEach((t, id) => { R.st[id] = "boot"; R.why[id] = ""; }); W.list.forEach(n => { if(n.via === "poe" || n.hide || !n.it || n.E || !_dsPortOff(S, n) || _dsDead(R.st[n.id])) return; R.st[n.id] = "cut"; R.why[n.id] = "its switch port is shut"; });
   F.R = R; ev.forEach(e => dsLog(S, e[0].id, `${e[0].name}: ${e[1]}`, e[2])); M.ev = ev;
-  F.glow.forEach((L, id) => { const s = R.st["I:" + id], off = _dsDead(s); L.forEach(t => dsHide(t, off)); });
+  F.glow.forEach((L, id) => { const s = R.st["I:" + id], off = _dsDead(s); if(typeof ltGlow === "function" && ltGlow(F, id)) return; L.forEach(t => dsHide(t, off)); });      // the lamps: 105
   F.doors.forEach(D => { if(!D.acs || !D.lock) return; const p = dsPowered(S, D); if(!p && dsSafe(D) && !D.rel) D.rel = "power"; else if(p && D.rel === "power"){ D.rel = ""; if(D.to > 0 && !D.hold) dsMove(S, D, 0); } });
-  M.dark = !!(M.city && !_dsGen(S)); const V = dvS(S); if(V.lm) V.lm.color.set(M.dark ? 0x4A4D52 : 0xFFFFFF); dvLight(S); if(M.dark && V.cm) V.cm.emissiveIntensity *= 0.35; dvLampStep(S, 9); dsPaint(S); dsCardUp(S); if(!S.walk.raf) _dw3Need();
+  M.dark = !!(M.city && !_dsGen(S)); dsPaint(S); dsCardUp(S); if(!S.walk.raf) _dw3Need();
 }
 function _dsPortOff(S, n){ const M = S.sm; if(!M.pd.size || !n.it || n.E) return false; if(n._pt === undefined){ n._pt = ""; M.f.use.forEach((it, k) => { if(it === n.it) n._pt = k; }); } return !!n._pt && M.pd.has(n._pt); }
 function dsXfer(S, n, to, ev, why){ const x = dsX(S, n), t = Date.now(), A = i => "source " + "AB"[i]; x.cur = to; x.rt = 0; x.hist = x.hist.filter(q => t - q < 3e5).concat(t); ev.push([n, `${why === "lost" ? `${A(1 - to)} is lost, moved to` : why === "back" ? "back to the preferred" : "moved by hand to"} ${A(to)} within a quarter of a cycle`, why === "lost" ? "warn" : "ok"]); if(x.hist.length >= 5 && x.re){ x.re = false; ev.push([n, "5 transfers in 5 minutes, the automatic return is switched off", "warn"]); } }
 function _dsGen(S){ return (S.bl ? S.bl.F : [S.d]).some(d => (d.items || []).some(it => it.k === "pw_gen" && !S.sm.fail.has("I:" + it.id))); }
-const _dsLamp0 = dvLampStep; dvLampStep = function(S, dt){ if(S.sm && S.sm.dark && S.walk && dvS(S).lt){ dvS(S).lk = 0; _dvLm().dvLk.value = 0; return false; } return _dsLamp0(S, dt); };
 function dsCount(S){ const F = S.sm.f, R = F.R, W = F.W, c = {off:0, batt:0, unk:0, cut:0, boot:0}; if(R) W.list.forEach(n => { if(n.hide || n._m) return; const s = R.st[n.id]; if(s === "boot") c.boot++; else if(_dsDead(s)) c.off++; else if(s === "batt") c.batt++; else if(s === "cut" || s === "rec") c.cut++; else if(s === "unk") c.unk++; }); return c; }
 function dsTell(S, lead, c0){ const c = dsCount(S), n = (k, t) => c[k] - (c0 ? c0[k] : 0) > 0 ? [`${c[k] - (c0 ? c0[k] : 0)} ${t}`] : [], L = [].concat(n("off", "off"), n("batt", "on battery"), n("cut", "without network"), n("boot", "starting")); dsSay(S, `${lead}: ${L.length ? L.join(", ") : "nothing else changes"}${!c0 && c.unk ? `. ${c.unk} have no supply on the drawing and stay as they are` : ""}`, c.off ? "bad" : "warn"); }
 function dsFail(S, id, nm){ const M = S.sm, on = M.fail.has(id), c = dsCount(S); if(on) M.fail.delete(id); else M.fail.add(id); dsLog(S, id, `${nm}: switched ${on ? "on" : "off"}`, on ? "ok" : "warn"); dsRun(S); if(on) dsSay(S, `${nm}: on again${M.boot.size ? ", switches need a moment to start" : ""}`, "ok"); else { c.off++; dsTell(S, `${nm} switched off`, c); } _dsBeep(S, on ? "yes" : "clack"); }
-function dsCity(S){ const M = S.sm; M.city = !M.city; if(!M.city) M.dead = false; dsLog(S, "*", `City power ${M.city ? "lost" : "back"}`, M.city ? "bad" : "ok"); dsRun(S); if(!M.city) dsSay(S, `City power is back${M.boot.size ? `, ${M.boot.size} switch${M.boot.size === 1 ? " is" : "es are"} starting` : ""}`, "ok"); else dsTell(S, _dsGen(S) ? "City power is off, the generator carries its boards" : "City power is off"); _dsBeep(S, M.city ? "no" : "yes"); _dw3Bar(); }
+function dsCity(S){ const M = S.sm; M.city = !M.city; if(!M.city) M.dead = false; dsLog(S, "*", `City power ${M.city ? "lost" : "back"}`, M.city ? "bad" : "ok"); dsRun(S); if(!M.city) dsSay(S, `City power is back${M.boot.size ? `, ${M.boot.size} switch${M.boot.size === 1 ? " is" : "es are"} starting` : ""}`, "ok"); else dsTell(S, _dsGen(S) ? "City power is off, the generator runs" : "City power is off"); _dsBeep(S, M.city ? "no" : "yes"); _dw3Bar(); }
 function dsEmpty(S){ const M = S.sm; M.dead = !M.dead; M.u.forEach(u => { u.chg = M.dead ? 0 : 100; }); M.ac.forEach(c => { c.chg = M.dead ? 0 : 100; }); dsRun(S); dsTell(S, M.dead ? "The batteries are empty" : "The batteries are charged"); _dw3Bar(); }
 // Emergency power off: the UPS and the equipment of its room at once. Letting the
 // button out starts nothing by itself: each UPS has to be started again by hand.
@@ -136,7 +136,7 @@ const DS_ON = "#4BE08A", DS_AM = "#FFB300", DS_RD = "#FF3B30", DS_NO = "#39424B"
 
 function dsPnAc(S, n){
   const M = S.sm, id = n.it.id, c = dsAc(S, id), s = M.f.R.st[n.id], dead = _dsDead(s), D = dsAcDoors(S, id), al = dead ? [] : dsAcAl(S, id), lt = c.lamp > Date.now(), st = q => q.forced ? ["FORCED", DS_RD] : q.al ? ["HELD OPEN", DS_RD] : q.to ? ["Open", DS_AM] : q.rel === "fire" ? ["Free, fire", DS_AM] : q.rel === "glass" ? ["Free, break glass", DS_AM] : q.rel === "ctrl" ? ["Free", DS_AM] : dsLocked(S, q) ? ["Locked", DS_ON] : Date.now() < (q.unl || 0) ? [`Released ${Math.ceil((q.unl - Date.now()) / 1000)} s`, DS_AM] : ["Not locked", DS_AM];
-  const door = D[Math.min(M.pn.q || 0, D.length - 1)], pick = D.length > 1 ? `<div class="v3-pk">${D.map((q, i) => `<button type="button" class="${q === door ? "on" : ""}" onclick="dsPn('q','${i}')">${_dwEsc(q.nm)}</button>`).join("")}</div>` : door ? _dsH(door.nm) : "";
+  const door = D[Math.min((M.pn || {}).q || 0, D.length - 1)], pick = D.length > 1 ? `<div class="v3-pk">${D.map((q, i) => `<button type="button" class="${q === door ? "on" : ""}" onclick="dsPn('q','${i}')">${_dwEsc(q.nm)}</button>`).join("")}</div>` : door ? _dsH(door.nm) : "";
   return {nm:n.name, kind:"Door controller", al, dead, led:[["Mains", dead || s === "batt" ? DS_NO : DS_ON], ["Battery", dead || c.f.bat ? DS_NO : s === "batt" ? DS_AM : DS_ON], ["Server", dead || c.f.net || s === "cut" ? DS_NO : DS_ON], ["Alarm", al.some(a => a[1] === "bad") ? DS_RD : DS_NO]].map(q => lt ? [q[0], [DS_RD, DS_AM, DS_ON][Math.floor(Date.now() / 400) % 3]] : q),
     scr:D.length ? D.map(q => { const a = st(q); return `<div><i style="background:${a[1]}"></i><span>${_dwEsc(q.nm)}</span><b>${a[0]}</b></div>`; }).join("") : "<div><span>No door is joined to it on the drawing</span></div>",
     tabs:{
@@ -174,7 +174,7 @@ function dsPnX(S, n){
 }
 function _dsPorts(S, n){ const F = S.sm.f, sw = F.W.M.sws.find(s => s.key === n.id), ids = n.E ? dwRkPortIds(n.E.q) : Array.from({length:sw && sw.ports || 24}, (_, i) => String(i + 1)), used = n.E ? dwRkUsedPorts(F.W.M, n.E) : new Set(); return {sw, L:ids.map(p => ({p, it:F.use.get(n.id + "|" + p), u:used.has(p)}))}; }
 function dsPnSw(S, n){
-  const M = S.sm, F = M.f, st = F.R.st, s = st[n.id], boot = s === "boot", dead = _dsDead(s) && !boot, P = _dsPorts(S, n), up = q => !dead && !boot && !M.pd.has(n.id + "|" + q.p) && (q.it ? !_dsDead(st["I:" + q.it.id]) : q.u), poe = P.L.reduce((a, q) => a + (q.it && up(q) ? dwRkPoe(q.it).w : 0), 0), bud = P.sw && P.sw.poe, q = P.L.find(x => x.p === M.pn.q) || P.L.find(x => x.it) || P.L[0], off = q && M.pd.has(n.id + "|" + q.p), w = q && q.it ? dwRkPoe(q.it).w : 0;
+  const M = S.sm, F = M.f, st = F.R.st, s = st[n.id], boot = s === "boot", dead = _dsDead(s) && !boot, P = _dsPorts(S, n), up = q => !dead && !boot && !M.pd.has(n.id + "|" + q.p) && (q.it ? !_dsDead(st["I:" + q.it.id]) : q.u), poe = P.L.reduce((a, q) => a + (q.it && up(q) ? dwRkPoe(q.it).w : 0), 0), bud = P.sw && P.sw.poe, q = P.L.find(x => x.p === (M.pn || {}).q) || P.L.find(x => x.it) || P.L[0], off = q && M.pd.has(n.id + "|" + q.p), w = q && q.it ? dwRkPoe(q.it).w : 0;
   return {nm:n.name, kind:n.lb || "Switch", al:bud && poe > bud ? [[`PoE ${Math.round(poe)} W is above its ${bud} W`, "bad"]] : [], dead, led:[["Power", dead ? DS_NO : DS_ON], ["System", dead ? DS_NO : boot ? (Date.now() % 1000 < 500 ? DS_AM : DS_NO) : DS_ON], ["PoE", dead || boot || !poe ? DS_NO : DS_ON]],
     scr:`<div class="v3-md" style="color:${dead ? "#8A96A2" : boot ? DS_AM : DS_ON}">${dead ? "No power" : boot ? `Starting, ${Math.max(0, Math.ceil((M.boot.get(n.id) - Date.now()) / 1000))} s` : "Running"}</div>${_dsKv([["Ports up", `${P.L.filter(up).length} of ${P.L.length}`], ["PoE given", `${Math.round(poe)} W${bud ? ` of ${bud} W` : ""}`]])}`,
     tabs:{ Ports:`<div class="v3-pt">${P.L.map(x => `<button type="button" class="${up(x) ? "up" : ""}${M.pd.has(n.id + "|" + x.p) ? " off" : ""}${x === q ? " on" : ""}" onclick="dsPn('q',${jsArg(x.p)})">${x.p}</button>`).join("")}</div>${q ? _dsKv([["Port", q.p], ["Device", q.it ? q.it.tag || dwKind(q.it.k).lb : q.u ? "Joined to other equipment" : "Nothing drawn"], ["Link", off ? "Shut by hand" : up(q) ? "Up" : "Down"], ["PoE", w ? `${w} W${up(q) ? "" : ", not given now"}` : "None"]]) + _dsRow([_dsB(off ? "Open the port" : "Shut the port", "port", q.p, 1), ...(q.it && w ? [_dsB("Restart the device", "pcy", q.p, 0, off)] : [])]) : ""}`,
@@ -187,7 +187,7 @@ function dsPnPdu(S, n){
     tabs:{Breakers:_dsT(`Main breaker: ${M.fail.has(n.id) ? "open" : "closed"}`, "pow", "", !M.fail.has(n.id)) + (K.length ? K.map(k => { const o = M.brk.has(n.id + ">" + k.c.id); return _dsT(`${k.nm}: ${o ? "open" : "closed"}`, "bra", k.c.id, !o); }).join("") : _dsP("Nothing is fed from it on the drawing.")), Events:_dsLogH(S, e => e.src === n.id || e.src === "*")}};
 }
 function dsPnEpo(S, it){
-  const M = S.sm, on = M.epo.has(it.id), L = _dsEpoL(S, it), cov = M.pn.q === "open"; return {nm:it.tag || "EPO", kind:"Emergency power off", al:on ? [["Emergency power off active", "bad"]] : [], led:[["Armed", on ? DS_NO : DS_ON], ["Pressed", on ? DS_RD : DS_NO]], scr:`<div class="v3-md" style="color:${on ? DS_RD : DS_ON}">${on ? "Pressed, the room is without power" : "Ready"}</div>`,
+  const M = S.sm, on = M.epo.has(it.id), L = _dsEpoL(S, it), cov = (M.pn || {}).q === "open"; return {nm:it.tag || "EPO", kind:"Emergency power off", al:on ? [["Emergency power off active", "bad"]] : [], led:[["Armed", on ? DS_NO : DS_ON], ["Pressed", on ? DS_RD : DS_NO]], scr:`<div class="v3-md" style="color:${on ? DS_RD : DS_ON}">${on ? "Pressed, the room is without power" : "Ready"}</div>`,
     tabs:{Button:(on ? _dsRow([_dsB("Let the button out (key)", "epo", "", 1)]) + _dsP("Letting it out does not start the UPS. Start it at its own panel.") : cov ? `<div class="v3-eb"><button type="button" onclick="dsPn('epo','')">EMERGENCY<br>POWER OFF</button></div>` + _dsRow([_dsB("Close the cover", "q", "")]) : _dsRow([_dsB("Lift the cover", "q", "open", 1)])) + _dsH("It cuts in this room") + _dsP(L.length ? L.map(x => x.tag || dwKind(x.k).lb).join(", ") : "No rack or UPS is drawn in this room"), Events:_dsLogH(S, e => e.src === "I:" + it.id || e.src === "*")}};
 }
 // Which panel a node or a device has
@@ -199,7 +199,7 @@ window.dsPnShut = function(){ const el = document.getElementById("dsPnl"); if(el
 // Only what changed is written again, so a button is not lost under the finger
 function dsPnUp(S){
   const M = S.sm, P = M && M.pn; if(!P) return; const f = dsPnOf(S, P.id); if(!f || !document.getElementById("dsPnl")) return dsPnShut(); const X = f(), T = Object.keys(X.tabs), W = P.w = P.w || {}, set = (id, h) => { if(W[id] === h) return; W[id] = h; const el = document.getElementById(id); el.innerHTML = h; }; if(!T.includes(P.tab)) P.tab = T[0]; const o = dsPnSt(S, P.id), sil = o && X.al.length && o.sil !== _dsSig(X.al);
-  set("dsPh", `<b>${_dwEsc(X.nm)}</b><span>${_dwEsc(X.kind)} \u00B7 simulation</span>`); set("dsPl", X.led.map(l => `<span><i style="background:${X.dead ? DS_NO : l[1]}"></i>${l[0]}</span>`).join("")); set("dsPa", X.dead ? "" : X.al.map(a => `<div class="${a[1]}">${_dwEsc(a[0])}</div>`).join("") + (o && X.al.length ? _dsRow([_dsB(sil ? "Silence the buzzer" : "Buzzer silenced", "sil", "", 0, !sil), ...(X.al.some(a => /forced$/.test(a[0])) ? [_dsB("Reset the alarm", "rst", "", 1)] : [])]) : "")); set("dsPs", X.dead && !/Switch|Router|distribution/i.test(X.kind) ? `<div class="v3-md" style="color:#8A96A2">No power, the panel is dark</div>` : X.scr); set("dsPt", T.map(t => `<button type="button" role="tab" aria-selected="${t === P.tab}" onclick="dsPn('tab',${jsArg(t)})">${t}</button>`).join("")); set("dsPb", X.tabs[P.tab] + (X.foot && P.tab !== "Events" ? _dsP(X.foot) : ""));
+  set("dsPh", `<b>${_dwEsc(X.nm)}</b><span>${_dwEsc(X.kind)} \u00B7 simulation</span>`); set("dsPl", X.led.map(l => `<span><i style="background:${X.dead ? DS_NO : l[1]}"></i>${l[0]}</span>`).join("")); set("dsPa", X.dead ? "" : X.al.map(a => `<div class="${a[1]}">${_dwEsc(a[0])}</div>`).join("") + (o && X.al.length && !X.nb ? _dsRow([_dsB(sil ? "Silence the buzzer" : "Buzzer silenced", "sil", "", 0, !sil), ...(X.al.some(a => /forced$/.test(a[0])) ? [_dsB("Reset the alarm", "rst", "", 1)] : [])]) : "")); set("dsPs", X.dead && !/Switch|Router|distribution/i.test(X.kind) ? `<div class="v3-md" style="color:#8A96A2">No power, the panel is dark</div>` : X.scr); set("dsPt", T.map(t => `<button type="button" role="tab" aria-selected="${t === P.tab}" onclick="dsPn('tab',${jsArg(t)})">${t}</button>`).join("")); set("dsPb", X.tabs[P.tab] + (X.foot && P.tab !== "Events" ? _dsP(X.foot) : ""));
 }
 function dsPnSt(S, id){ const n = S.sm.f.W && S.sm.f.W.N[id]; return !n ? null : n.role === "ups" ? dsU(S, n) : n.E ? null : n.it.k === "acs_ctrl" ? dsAc(S, n.it.id) : n.it.k === "dc_sts" ? dsX(S, n) : null; }
 
@@ -242,5 +242,3 @@ window.dsPn = function(act, x){
 function dsFree(S, L, on){ L.forEach(q => { if(!q.acs || !q.lock || q.rel === "power" || q.rel === "glass" || q.rel === "fire") return; q.rel = on ? "ctrl" : ""; if(!on){ q.hold = false; dsMove(S, q, 0); } }); _dsBeep(S, on ? "yes" : "clack"); }
 function dsHold(S, D){ if(!D.hold && !D.to){ if(dsLocked(S, D)) return dsNote(S, D, "locked, open it first", "warn"); dsMove(S, D, 1); } D.hold = !D.hold; D.t1 = Date.now(); dsNote(S, D, D.hold ? `held open. After ${dsCtl(S, D).held} seconds it raises an alarm` : "let go, it closes by itself", D.hold ? "warn" : ""); }
 Object.assign(window, {dsRun, dsCount, dsEpo, dsPnOf, dsPnUp, dsU, dsX, dsAc, dsUAl, dsXAl, dsAcAl, dsState});
-// The last function of the last drawing file: the Drawings part is loaded when it exists (01).
-function _dwNetReady(){ return true; }

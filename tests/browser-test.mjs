@@ -489,6 +489,110 @@ ok(true, "light and dark with every accent colour painted");
   const sd1 = !sd.err && sd.same && sd.lamps && sd.drag && sd.stick, sd2 = !sd.err && sd.dev && sd.ring && sd.why && sd.gone;
   ok(sd1, `v361: the same place looks the same wherever one has walked, and the view turns with the thumb${sd1 ? "" : " \u2014 " + JSON.stringify(sd)}`);
   ok(sd2, `v361: the devices inside a door between columns are in sight, and its frame goes by itself${sd2 ? "" : " \u2014 " + JSON.stringify(sd)}`);
+  // v362: cameras, recorder, a screen, and a car at the barrier. Waited for by their progress
+  const cv = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t362", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [9, 0]), w("w2", [9, 0], [9, 7]), w("w3", [9, 7], [0, 7]), w("w4", [0, 7], [0, 0])], opens:[], rooms:[{id:"r1", x:4, y:3, nm:"Lobby"}],
+        cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], zones:[], items:[it("c1", "cam_dome", 0.4, 0.4, 40, {fov:90, hpx:2560, h:2.8}), it("pt", "cam_ptz", 8.5, 6.5, 215, {h:2.8}), it("nv", "nvr", 5, 0.5, 90, {chn:8}), it("mo", "mon", 0.12, 4, 0, {}), it("lp", "cam_anpr", -4, -6.2, 180, {h:1.4}), it("ba", "acs_barrier", -8, -8.4, 0)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t362"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, G = M && M.f && M.f.cc; if(!G) return {err:"the cameras did not start"};
+      const C = id => G.cams.find(c => c.id === id), at = (x, y, a) => { W.go = null; W.x = x - S.cx; W.y = y - S.cy; W.a = a; W.p = 0; _dw3Apply(); }, kinds = c => { const D = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, q = new Set(); for(let i = 0; i < D.length; i += 388) q.add((D[i] >> 3) + "," + (D[i + 1] >> 3) + "," + (D[i + 2] >> 3)); return q.size; };
+      at(3.2, 4, Math.PI); o.pic = await wait(() => ["c1", "pt"].every(i => C(i).cv && kinds(C(i).cv) > 12), 90000); const V = G.mon[0]; o.mon = await wait(() => V.tx && V.ob.length && V.ob[0].material === V.mt && kinds(V.cv) > 12, 60000);
+      dsPnOpen(G.nvr[0].id); const P = document.getElementById("dsPnl"), r = P.getBoundingClientRect(); o.fit = r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; o.pan = await wait(() => { const c = document.getElementById("dcCv"); return c && kinds(c) > 12; }, 60000); dsPn("tab", "Playback"); dsPn("pb", "-10"); o.back = !!G.nvr[0].pb && await wait(() => G.nvr[0].L.some(c => c.pv), 60000); dsPn("pb", "live");
+      dsPnOpen("I:pt"); const p0 = C("pt").pan; dsPn("tab", "PTZ"); dcHold("l"); o.ptz = await wait(() => C("pt").pan > p0 + 5, 60000); dcHold("");
+      dsPnOpen("I:lp"); dsPn("car", "21 A 48213"); const B = dcBar(S, M.f.d.items.find(q => q.id === "ba")); o.open = await wait(() => B.q === 1, 120000); o.read = (C("lp").reads[0] || {}).p === "21 A 48213"; o.thru = await wait(() => !S.sm.cc.car && B.q === 0, 180000); dsPnShut();
+      dwWalkOff(); o.gone = !S.sm && !(V.ob || []).some(q => q.material === V.mt); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const cv1 = !cv.err && cv.pic && cv.mon && cv.fit && cv.pan && cv.back, cv2 = !cv.err && cv.ptz && cv.open && cv.read && cv.thru && cv.gone && cv.same;
+  ok(cv1, `v362: a screen in the room and the recorder's panel show what the cameras see, now and before${cv1 ? "" : " \u2014 " + JSON.stringify(cv)}`);
+  ok(cv2, `v362: a PTZ turns, a car's plate opens the barrier and it closes behind it, and the drawing is not changed${cv2 ? "" : " \u2014 " + JSON.stringify(cv)}`);
+  // v363: a fire in a room with gas: detectors, countdown, gas, and the fire is out. Waited for by their progress
+  const fg = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t363", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [7, 0]), w("w2", [7, 0], [7, 5]), w("w3", [7, 5], [0, 5]), w("w4", [0, 5], [0, 0])], opens:[], rooms:[{id:"r1", x:3, y:3, nm:"Data hall"}], zones:[{id:"z1", t:"gas", lb:"Data hall", pts:[0.1, 0.1, 6.9, 0.1, 6.9, 4.9, 0.1, 4.9], cdn:5}],
+        cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("fp", "fa_panel", 1.2, 0.12, 90), it("sb", "fa_snd", 0.12, 1.4, 0), it("ga", "sup_det", 3, 2.6, 0, {zn:"A"}), it("gb", "sup_det", 5, 2.6, 0, {zn:"B"}), it("gp", "sup_pnl", 0.12, 2.6, 0), it("sg", "sup_sgn", 0.12, 3.8, 0), it("nz", "sup_noz", 4, 2.4, 0), it("cy", "sup_cyl", 6.6, 4.6, 180), it("pv", "sup_prv", 6.9, 1, 180)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t363"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f, G = F && F.gs && F.gs[0]; if(!G) return {err:"the gas panel did not start"};
+      W.go = null; W.x = 2.2 - S.cx; W.y = 3 - S.cy; W.a = Math.PI; W.p = 0; _dw3Apply(); o.lcd = await wait(() => M.lcd && [...M.lcd.values()].filter(v => v.s && v.tx).length >= 2, 60000); W.a = 0; _dw3Apply(); dsDo("sy:air:open", ""); dsPn("add", "bin"); dsPnShut(); const q = M.air.src[0]; o.src = !!q; if(q) q.lv = 0.5;
+      o.see = await wait(() => M.fx && M.fx.m.visible && M.fx.g.instanceCount > 10, 60000); o.fire = await wait(() => F.fa.p[0].s.st === 2, 90000); o.two = await wait(() => G.s.st >= 2, 90000); o.gas = await wait(() => G.r.g > 6, 90000); o.vent = !G.prv.length || !!G.vo || G.s.q <= 0; o.out = await wait(() => !M.air.src.length, 90000);
+      dsPnOpen(G.id); const r = document.getElementById("dsPnl").getBoundingClientRect(); o.fit = r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && document.getElementById("dsPnl").scrollWidth <= document.getElementById("dsPnl").clientWidth + 1; o.txt = /GAS RELEASED/.test(document.getElementById("dsPs").innerText); dsPnShut();
+      dwWalkOff(); o.gone = !S.sm && !S.scene.children.some(c => c.userData && c.userData.smk) && !document.querySelector(".v3-hz"); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const fg1 = !fg.err && fg.src && fg.see && fg.fire && fg.lcd, fg2 = !fg.err && fg.two && fg.gas && fg.vent && fg.out && fg.fit && fg.txt && fg.gone && fg.same;
+  ok(fg1, `v363: a fire is seen in the room, its smoke reaches the detectors and the fire panel gives the alarm${fg1 ? "" : " \u2014 " + JSON.stringify(fg)}`);
+  ok(fg2, `v363: both zones release the gas after the countdown, it puts the fire out, and nothing is left or changed after leaving${fg2 ? "" : " \u2014 " + JSON.stringify(fg)}`);
+  // v364: water on a floor: the cable feels it, the valve shuts, the monitoring and the BMS say so; a panic button sounds the siren. Waited for by their progress
+  const lk = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t364", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [7, 0]), w("w2", [7, 0], [7, 5]), w("w3", [7, 5], [0, 5]), w("w4", [0, 5], [0, 0])], opens:[], rooms:[{id:"r1", x:3, y:3, nm:"Data hall"}], zones:[],
+        cables:[{id:"c1", t:"leak", pts:[0.3, 4, 0.3, 4.6, 6, 4.6, 6, 1], tag:"LR-1"}], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("lp", "lk_panel", 0.12, 4, 0), it("sv", "lk_sov", 6.6, 4.8, 0), it("ip", "ids_panel", 0.12, 1.4, 0), it("pb", "ids_panic", 0.12, 2.4, 0), it("sr", "ids_siren", 3, 0.12, 90), it("em", "env_mon", 0.12, 3.2, 0, {sz:"w1"}), it("th", "env_th", 4, 0.12, 90), it("cr", "dc_crac", 6.4, 2.4, 180), it("ws", "bms_ws", 5, 0.5, 90), it("am", "pa_amp", 1.6, 0.4, 90), it("sp", "pa_ceil", 3.5, 2.5, 0)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t364"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f, V = F && F.vlv && F.vlv[0]; if(!V || !F.id[0] || !F.bm || !F.pa[0] || !F.en[0]) return {err:"a system did not start"};
+      W.go = null; W.x = 2.6 - S.cx; W.y = 3 - S.cy; W.a = Math.PI; W.p = 0; _dw3Apply(); o.lcd = await wait(() => M.lcd && [...M.lcd.values()].filter(v => v.s && v.tx).length >= 2, 60000);
+      lkPour(S, "burst", F.X.X(3.4), F.X.Y(3.9)); o.wet = await wait(() => S.scene.children.some(c => c.name === "Water"), 60000); o.leak = await wait(() => F.lkp[0].zn.some(z => z.s.lat), 90000); o.shut = await wait(() => V.s.q === 0, 90000); o.bms = await wait(() => dsPnOf(S, "I:ws")().al.some(a => /Leak/.test(a[0])), 30000);
+      dvS(S).card = {id:"pb"}; dsDo("sy:id:panic", ""); o.panic = await wait(() => F.id[0].s.al.length === 1 && !!F.id[0].s.sir, 30000); o.fit = {};
+      for(const id of ["I:ip", "I:lp", "I:em", "I:cr", "I:ws", "I:am"]){ dsPnOpen(id); const e = document.getElementById("dsPnl"), T = Object.keys(dsPnOf(S, id)().tabs); let good = T.length > 3; for(const t of T){ dsPn("tab", t); const e2 = document.getElementById("dsPnl"), r = e2.getBoundingClientRect(); if(r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || e2.scrollWidth > e2.clientWidth + 1) good = t; } if(good !== true) o.fit[id] = good; dsPnShut(); }
+      dwWalkOff(); o.gone = !S.sm && !S.scene.children.some(c => c.userData && c.userData.smk) && !document.querySelector(".v3-hz"); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const lk1 = !lk.err && lk.lcd && lk.wet && lk.leak && lk.shut && lk.bms, lk2 = !lk.err && lk.panic && !Object.keys(lk.fit).length && lk.gone && lk.same;
+  ok(lk1, `v364: water spreads to the sensing cable, the valve shuts and the BMS shows the leak${lk1 ? "" : " \u2014 " + JSON.stringify(lk)}`);
+  ok(lk2, `v364: a panic button sounds the siren, all tabs of the new panels fit a phone, and nothing is left or changed after leaving${lk2 ? "" : " \u2014 " + JSON.stringify(lk)}`);
+  // v365: a lamp goes out with its switch, the hybrid inverter carries its board when the city is lost, a nurse call lights its lamp, a cut fibre is seen. Waited for by their progress
+  const pw = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a, tag:id.toUpperCase(), p:p || {}}), c = (id, t, a, b) => ({id, t, from:a, to:b, pts:[]});
+      state.drawings = [__mk({id:"t365", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [7, 0]), w("w2", [7, 0], [7, 5]), w("w3", [7, 5], [0, 5]), w("w4", [0, 5], [0, 0])], opens:[], rooms:[{id:"r1", x:3, y:3, nm:"Ward"}], zones:[],
+        cables:[c("c1", "pv6", "ar", "hy"), c("c2", "pvb70", "bt", "hy"), c("c3", "fsm", "ol", "sp"), c("c4", "fsm", "sp", "on"), c("c5", "rg6", "he", "tv")], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("md", "pw_mdb", 0.3, 4, 0), it("db", "pw_db", 0.12, 3, 0, {fed:"md"}), it("la", "lt_pan", 3, 2.5, 0, {db:"db", cct:"L1"}), it("sw", "lt_sw1", 0.12, 1.4, 0), it("em", "lt_em", 5, 2.5, 0, {db:"db", cct:"L1"}), it("ge", "pw_gen", -6, 2, 0), it("hy", "pv_hyb", 2, 0.15, 90, {db:"db", sz:"h8"}), it("bt", "pv_batr", 6.4, 4.4, 180), it("ar", "pv_arr", -9, 9, -90, {mo:"gnd", nr:2, nc:8}),
+          it("ol", "ftth_olt", 3, 0.15, 90, {db:"db"}), it("sp", "ftth_spl", 3.8, 0.1, 90), it("on", "ftth_ont", 4.4, 0.1, 90, {db:"db"}), it("he", "tv_head", 6.5, 0.6, 90, {db:"db"}), it("tv", "tv_out", 6.9, 2, 180), it("nd", "nc_desk", 5.2, 0.2, 90), it("nb", "nc_bed", 6.9, 3, 180), it("nr", "nc_reset", 6.9, 3.6, 180), it("nl", "nc_light", 0.12, 2, 0)]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t365"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f; if(!F || !F.el || !F.lt || !F.pv || !F.fo || !F.tv || !F.nc) return {err:"a system did not start"};
+      W.go = null; W.x = 5.4 - S.cx; W.y = 3.4 - S.cy; W.a = Math.PI + 0.35; W.p = 0.1; _dw3Apply(); o.lcd = await wait(() => M.lcd && [...M.lcd.values()].filter(v => v.s && v.tx).length >= 1, 60000);
+      const g = F.lt.sw.get("sw").g[0], la = F.lt.by.get("la"); ltAct(S, g, false); o.dark = await wait(() => !la.lv && [...ltDk(S) ? Object.keys(ltDk(S)) : []].length > 0, 30000); ltAct(S, g, true); o.lit = await wait(() => la.lv > 0, 30000);
+      dsCity(S); o.isl = await wait(() => F.pv.inv[0].s.st === "isl" && !_dsDead(F.R.st["I:db"]) && _dsDead(F.R.st["I:md"]), 30000); dsCity(S); o.back = await wait(() => F.pv.inv[0].s.st === "run", 90000);
+      dvS(S).card = {id:"nb"}; dsDo("sy:nc:call", ""); o.call = await wait(() => ncLamp(S, F.nc.by.get("nl"))[0] === 1, 30000); dvS(S).card = {id:"nr"}; dsDo("sy:nc:rst", ""); o.rst = !ncLamp(S, F.nc.by.get("nl"))[0]; dvS(S).card = {id:"sp"}; dsDo("sy:fo:cut", ""); o.los = await wait(() => F.fo.ont[0].s.st === "los", 30000); o.tv = tvPic(S, F.tv.outs[0]).q >= 0; o.fit = {};
+      for(const id of ["I:ge", "I:db", "I:hy", "I:bt", "I:ol", "I:on", "fo:otdr", "I:he", "I:tv", "I:nd", "em:~"]){ dsPnOpen(id); const e = document.getElementById("dsPnl"), T = e && Object.keys(dsPnOf(S, id)().tabs) || []; let good = T.length > 1; for(const t of T){ dsPn("tab", t); const r = e.getBoundingClientRect(); if(r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1) good = t; } if(good !== true) o.fit[id] = good; dsPnShut(); }
+      o.er = DS_SY.filter(y => y.er).map(y => y.key + " " + y.er).join(); dwWalkOff(); o.gone = !S.sm; dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const pw1 = !pw.err && pw.lcd && pw.dark && pw.lit && pw.isl && pw.back, pw2 = !pw.err && pw.call && pw.rst && pw.los && pw.tv && !Object.keys(pw.fit).length && !pw.er && pw.gone && pw.same;
+  ok(pw1, `v365: a switch darkens its room, and the hybrid inverter carries its board while the city is lost${pw1 ? "" : " \u2014 " + JSON.stringify(pw)}`);
+  ok(pw2, `v365: a nurse call lights its lamp, a cut fibre is lost, all tabs of the new panels fit a phone, and nothing is left or changed after leaving${pw2 ? "" : " \u2014 " + JSON.stringify(pw)}`);
+  // v366: a car stops at the speaker post and its loop sees it, a gate opens, a car leaves its bay, a strike goes down to the earth pits, a manhole is opened, a fountain gives in to the wind. Waited for by their progress
+  const gd = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a:a || 0, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t366", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [7, 0]), w("w2", [7, 0], [7, 5]), w("w3", [7, 5], [0, 5]), w("w4", [0, 5], [0, 0])], opens:[], rooms:[{id:"r1", x:3, y:3, nm:"Kitchen"}], zones:[], cables:[{id:"c1", t:"fos2o", tag:"F-1", from:"mh", to:"hh", pts:[]}], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[],
+        items:[it("ln", "dt_lane", 3, 8, 0, {len:24}), it("sp", "dt_spk", -2, 5.8, 90), it("mn", "dt_menu", -4.4, 5.4, 90, {sz:"m2"}), it("l1", "dt_loop", -1.6, 8), it("l2", "dt_loop", 4.8, 8), it("wn", "dt_win", 4, 4.98, 90), it("vd", "dt_vd", 1, 4.9, -90, {sz:"v2"}), it("bs", "dt_base", 1.8, 4.9, -90), it("ch", "dt_chg", 2.6, 4.9, -90), it("tm", "dt_tmr", 5.2, 4.9, -90), it("kd", "dt_kds", 6.2, 4.9, -90), it("ps", "dt_pos", 3, 4.7, -90),
+          it("gs", "site_gate", 20, 8, 0, {sz:"sl6"}), it("pk", "pk_bays", 24, -6, 0, {n:4, cars:1, occ:100}), it("rr", "rd_road", 3, -14, 0, {len:30}), it("r1", "lp_rod", 1, 1), it("d1", "lp_down", -0.1, 0.4, 180), it("t1", "er_tj", -0.1, 0.8, 180), it("p1", "er_pit", -1.2, 0.8), it("mt", "er_met", 0.1, 2, 0), it("b1", "er_bond", 0.1, 2.6, 0), it("sd", "er_spd", 0.1, 3.2, 0), it("lc", "lp_cnt", -0.1, 0.2, 180), it("mh", "ugr_mh", -6, 0), it("hh", "ugr_hh", -6, -5), it("ft", "site_fountain", 12, 16, 0, {sz:"jet"}), it("pl", "site_pool", 22, 18, 0, {len:8, wd:4})]})];
+      const before = JSON.stringify(state.drawings[0]); await dwOpen("t366"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {err:"the 3D view did not open"}; dwWalkOn(); const S = _dw3, W = S.walk, M = S.sm, F = M && M.f; if(!F || !F.rd || !F.pk || !F.gt || !F.dt || !F.er || !F.gr) return {err:"a system did not start"};
+      W.go = null; W.x = 2 - S.cx; W.y = 12 - S.cy; W.a = -1.9; W.p = -0.05; _dw3Apply(); const c = dtSend(S, 0, "car"); o.sent = !!c; o.menu = await wait(() => c.d.at === "menu" && F.dt.ch[0].pt[0].out, 90000); o.lcd = await wait(() => M.lcd && [...M.lcd.values()].filter(v => v.s && v.tx).length >= 1, 60000); o.talk = await wait(() => c.d.no > 0, 90000);
+      const G = F.gt.get("gs"); gtGo(S, G, true, ""); o.gate = await wait(() => G.s.q > 0.2, 60000); const P = F.pk.get("pk"), b = P.L.find(q => q.s.on); pkOut(S, P, b); o.pk = !b.s.on && F.mv.get("pk").some(t => t.k === b.mk && t.hid);
+      const h = erStrike(S, {D:F.er.by.get("r1"), ka:40}); o.er = h.sh.length === 1 && F.er.by.get("lc").s.n === 1 && /held/.test(h.spd); const m = F.gr.by.get("mh"); mhGuard(S, m); mhOpen(S, m); o.mh = await wait(() => m.s.q === 1, 30000) && !!m.cn; const f = F.gr.by.get("ft"); F.gr.s.wind = 12; o.ft = await wait(() => f.s.stg === 0 && f.s.q === 0 && F.mv.get("ft").every(t => t.hid), 60000); o.fit = {};
+      for(const id of ["X:cars", "I:pk", "I:gs", "I:bs", "I:vd", "I:tm", "I:kd", "I:ps", "X:er", "I:p1", "I:mt", "I:sd", "I:lc", "X:gr", "I:mh", "I:ft", "I:pl"]){ dsPnOpen(id); const e = document.getElementById("dsPnl"), T = e && Object.keys(dsPnOf(S, id)().tabs) || []; let good = T.length > 1; for(const t of T){ dsPn("tab", t); const r = e.getBoundingClientRect(); if(r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || e.scrollWidth > e.clientWidth + 1) good = t; } if(good !== true) o.fit[id] = good; dsPnShut(); }
+      o.bad = DS_SY.filter(y => y.er).map(y => y.key + " " + y.er).join(); dwWalkOff(); o.gone = !S.sm && !S.scene.children.includes(m.cn); dw3dClose(true); o.same = JSON.stringify(state.drawings[0]) === before;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const gd1 = !gd.err && gd.sent && gd.menu && gd.lcd && gd.talk && gd.gate && gd.pk, gd2 = !gd.err && gd.er && gd.mh && gd.ft && !Object.keys(gd.fit).length && !gd.bad && gd.gone && gd.same;
+  ok(gd1, `v366: a car orders at the speaker post, a gate opens, a car leaves its bay${gd1 ? "" : " \u2014 " + JSON.stringify(gd)}`);
+  ok(gd2, `v366: a strike reaches the earth pit and is counted, a manhole opens, a fountain gives in to the wind, all tabs of the new panels fit a phone, and nothing is left or changed after leaving${gd2 ? "" : " \u2014 " + JSON.stringify(gd)}`);
+
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

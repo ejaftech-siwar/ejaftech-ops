@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","61-plus.js","66-places.js","95-project-names.js","67-home.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js","89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js","93-dwg-view3.js","94-dwg-show3.js","96-dwg-sim.js","97-dwg-sim-panel.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","61-plus.js","66-places.js","95-project-names.js","67-home.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js","89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js","93-dwg-view3.js","94-dwg-show3.js","96-dwg-sim.js","97-dwg-sim-panel.js","98-dwg-sim-cctv.js","99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -46,7 +46,7 @@ const exists = f => fs.existsSync(f);
 const libAt = f => f.startsWith("vendor/libredwg/") ? ["vendor/libredwg/", "Vendor/libredwg/", "vendor/", "Vendor/"].map(d => d + f.split("/").pop()).find(q => fs.existsSync(q) && fs.statSync(q).isFile()) || f : f;
 // v312: modules the page loads on first use (APP_PARTS in 01-core.js), not at startup.
 const LAZY = (() => { try{ const b = (read("01-core.js").match(/const APP_PARTS = \{[\s\S]*?\n\};/) || [""])[0];
-  return [...b.matchAll(/"(\d\d-[a-z0-9-]+\.js)"/g)].map(m => m[1]); }catch(e){ return []; } })();
+  return [...b.matchAll(/"(\d{2,3}-[a-z0-9-]+\.js)"/g)].map(m => m[1]); }catch(e){ return []; } })();
 const STARTUP = MODULES.filter(m => !LAZY.includes(m));
 
 /* ── 1. COMPLETENESS ────────────────────────────────────────────────────── */
@@ -116,9 +116,9 @@ head("4. WIRING");
   const html = read("index.html"), sw = read("sw.js");
   // v284: index.html loads the minified twins from min/; either form counts here,
   // and section 4b checks that the twins are complete and current.
-  const inIndex = [...html.matchAll(/src="(?:min\/)?(\d\d-[a-z0-9-]+\.js)"/g)].map(m => m[1]);
-  const inSw = [...sw.matchAll(/'\.\/(?:min\/)?(\d\d-[a-z0-9-]+\.js)'/g)].map(m => m[1]);
-  const idxMin = (html.match(/src="min\/\d\d-/g) || []).length, swMin = (sw.match(/'\.\/min\/\d\d-/g) || []).length;
+  const inIndex = [...html.matchAll(/src="(?:min\/)?(\d{2,3}-[a-z0-9-]+\.js)"/g)].map(m => m[1]);
+  const inSw = [...sw.matchAll(/'\.\/(?:min\/)?(\d{2,3}-[a-z0-9-]+\.js)'/g)].map(m => m[1]);
+  const idxMin = (html.match(/src="min\/\d{2,3}-/g) || []).length, swMin = (sw.match(/'\.\/min\/\d{2,3}-/g) || []).length;
   check(idxMin ? (swMin === MODULES.length && idxMin === STARTUP.length) : swMin === 0, `index.html and sw.js agree on ${idxMin ? "min/" : "source"} modules`,
         "index.html and sw.js disagree about min/ — offline launch would miss the files the page asks for",
         `index loads ${idxMin} from min/, sw precaches ${swMin} from min/`);
@@ -2582,6 +2582,16 @@ if(exists("tests/checks-v360.cjs")) await require(path.resolve("tests/checks-v36
 else bad("tests/checks-v360.cjs is missing", "the checks of v360 did not run");
 if(exists("tests/checks-v361.cjs")) await require(path.resolve("tests/checks-v361.cjs"))({vm, ctx, read, exists, check, head});
 else bad("tests/checks-v361.cjs is missing", "the checks of v361 did not run");
+if(exists("tests/checks-v362.cjs")) await require(path.resolve("tests/checks-v362.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v362.cjs is missing", "the checks of v362 did not run");
+if(exists("tests/checks-v363.cjs")) await require(path.resolve("tests/checks-v363.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v363.cjs is missing", "the checks of v363 did not run");
+if(exists("tests/checks-v364.cjs")) await require(path.resolve("tests/checks-v364.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v364.cjs is missing", "the checks of v364 did not run");
+if(exists("tests/checks-v365.cjs")) await require(path.resolve("tests/checks-v365.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v365.cjs is missing", "the checks of v365 did not run");
+if(exists("tests/checks-v366.cjs")) await require(path.resolve("tests/checks-v366.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v366.cjs is missing", "the checks of v366 did not run");
 
 /* ── VERDICT ────────────────────────────────────────────────────────────── */
 console.log(`\n${B}${"═".repeat(66)}${Z}`);

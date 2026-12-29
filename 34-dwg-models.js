@@ -355,13 +355,13 @@ function _dw3MdCrac(K, D, W, H, row){
   if(row){
     K.box(g, 0, 0, pl, D - 0.02, W, H - pl, "#2A2F36");
     [-1, 1].forEach(s => { K.box(g, s * (D / 2 - 0.004), 0, pl + 0.01, 0.012, W - 0.02, H - pl - 0.02, "#38404A"); K.slats(g, s * (D / 2 + 0.004), 0, pl + 0.05, "x", W - 0.08, H - pl - 0.12, 26, "#1B1F24", 0.008); });
-    K.box(g, D / 2 + 0.01, 0, H * 0.78, 0.008, Math.min(0.12, W * 0.4), 0.08, "#5FC3F2", {glow:1});
+    if(!K.rl) K.box(g, D / 2 + 0.01, 0, H * 0.78, 0.008, Math.min(0.12, W * 0.4), 0.08, "#5FC3F2", {glow:1});
   } else {
     K.box(g, 0, 0, pl, D - 0.02, W, H - pl, "#D9DCDF");
     const n = Math.max(2, Math.round(W / 0.85)), sw = W / n;
     for(let i = 0; i < n; i++){ const yc = -W / 2 + sw * (i + 0.5); K.box(g, D / 2 - 0.004, yc, pl + 0.01, 0.014, sw - 0.012, H - pl - 0.02, "#E2E5E8"); K.box(g, D / 2 + 0.008, yc + sw * 0.4, pl + H * 0.45, 0.01, 0.02, 0.12, "#3A3F45"); }
     const nt = Math.max(6, Math.round(W / 0.06)); for(let i = 0; i < nt; i++) K.box(g, 0, -W / 2 + W * (i + 0.5) / nt, H, D * 0.8, 0.012, 0.012, "#5E656C");
-    K.box(g, D / 2 + 0.008, -W / 2 + sw * 0.5, pl + H * 0.7, 0.008, 0.16, 0.1, "#5FC3F2", {glow:1});
+    if(!K.rl) K.box(g, D / 2 + 0.008, -W / 2 + sw * 0.5, pl + H * 0.7, 0.008, 0.16, 0.1, "#5FC3F2", {glow:1});
   }
   return g;
 }
@@ -531,7 +531,7 @@ function dw3MdItem(root, it, X, Y, mat){
       g = st === "gen" ? _dw3MdGen(K, D, W, H) : st === "tx" ? _dw3MdTx(K, D, W, H) : st === "crac" ? _dw3MdCrac(K, D, W, H, !!S.o.row)
         : st === "mh" && typeof dw3RtMh === "function" ? dw3RtMh(K, D, W, H, it)
         : st === "cyl" ? _dw3MdCyl(K, D, W, H) : st === "turn" ? _dw3MdTurn(K, D, W, H, S.o.v) : st === "bar" ? _dw3MdBar(K, D, W, H, S.o.boom)
-        : S.wall || st === "db" && S.o.wall ? _dw3MdDb(K, D, W, H) : _dw3MdCab(K, D, W, H, {dark:S.M.dark, ups:st === "ups", sw:st === "ups" ? 0.6 : 0.8});
+        : S.wall || st === "db" && S.o.wall ? _dw3MdDb(K, D, W, H) : _dw3MdCab(K, D, W, H, {dark:S.M.dark, ups:st === "ups", scr:it.k === "pw_ats", sw:st === "ups" ? 0.6 : 0.8});
       // v347: a wall board with its own size typed stays on the wall: it stood on the floor
       if(S.wall || (S.custom && S.o.wall && H <= 1.2 && D <= 0.4)){ const c = typeof DW3_WALL !== "undefined" && DW3_WALL[it.k] != null ? DW3_WALL[it.k] : 1.6; z0 = Math.max(0.3, c - H / 2); }
     } else {

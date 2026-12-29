@@ -19,6 +19,210 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v366 — 2026-12-29
+Built on v365. No new rules, no new APK. Four new modules (109 to 112), loaded with the drawing editor.
+
+### Why
+Part 6 of 6 of the simulation asked by Siwar: every system has to work like the real one, with its panel, faults and tests. With this part all 24 systems of the app are covered.
+
+### 1. Cars, roads, parking, gates
+- Cars follow the lanes of the drawn roads, curves and junctions. The side road gives way, who turns left gives way, all stop at a crossing for the person who walks, and for a person in their way.
+- Bays and carports are counted: a car leaves forwards or backs in, bays for permits and for electric cars, a wrong car there is told. A charger beside the bay sees the car.
+- Gates after the DoorKing 9100 manual: reversing, a second obstruction in a row leaves it open, limits searched again after a power cut, opening by hand, loops, beams, overload. Readers and intercoms beside a gate open it.
+- The cameras see the cars: motion, and their place in a recording.
+
+### 2. Drive-thru
+- Loops and detectors after the Reno BX manual: a high car changes a loop less, sensitivity 0 to 7, fail-safe or fail-secure, open and shorted wire, reset, steel on the loop.
+- Headsets and base station after the HME manuals: one tone, again every 4 s, the talk, batteries, greeting, dead lines. Order screen, POS, kitchen display, window, sending a car forward, clearance bar.
+- Timer after the ZOOM Nitro: lane total and each point against its goal, the last hour. The crew works by itself, or one takes its place.
+
+### 3. Lightning and earthing
+- A strike of a chosen current reaches the rod, or the bare roof beside it, by the rolling sphere of IEC 62305 in class I to IV; an ESE head counts as a plain rod unless NF C 17-102 is chosen.
+- The current is shared by the down conductors that are whole, the counter counts from 1 kA, the arrester ages, takes itself off and lets the next surge damage a device.
+- Earth pits are measured by fall of potential with the test joint open (40, 50, 60 and 62%), or by clamp. Joint closed, stakes too near, dry ground and storm give the wrong or no answer, as outside.
+- The bonding joints at the earth bar are measured. Thunderstorm with rain, flash and thunder; the flash stays off where the phone asks for less motion.
+
+### 4. Manholes, fountains, pools
+- Manhole after OSHA 1910.268: guard, cover, air at three depths (oxygen, gas, hydrogen sulphide), blower, pump, someone above, then down. The cables of the drawing that run through it are listed and drawn.
+- Fountain with three heights by the wind, level probe, refill, dry-run stop, RCD, lamps by night. Pool with filter pressure, backwash and rinse, pH and redox dosing with flow stop, start delay and lock.
+
+### 5. Also
+- Each screen of a menu board has its own page. Rain, falling water, a blower and thunder have a sound of their own.
+- Panels of things without a buzzer no longer offer to silence one.
+
+### 6. Found by trying every kind and every button (214 kinds, over 1,400 buttons in a browser)
+- The card of a switch, a recorder, a door controller and an EPO button came without its buttons until some panel had been opened once (since v360).
+- A door set placed where no door is drawn, with a reader near it, stopped the simulation of the whole floor (since v360).
+- A changeover switch without a second source stopped the power system of the floor (v365).
+- The card of a cooling unit was empty in the first moment of a walk (v364).
+- These tries are now part of the audit: each kind alone with its system, and all kinds on one floor.
+
+### Files
+New: 109-dwg-sim-cars.js, 110-dwg-sim-drive.js, 111-dwg-sim-earth.js, 112-dwg-sim-grounds.js, tests/checks-v366.cjs. Changed: 01, 12, 55, 57, 67, 74, 96, 97, 98, 99, 102, 104, 108, app.css, sw.js, build-min.js,
+audit-package.js, tests/browser-test.mjs, README.md.
+
+### Known limits
+- Trees, hedges, planters, fences, bollards and areas are only looked at: there is nothing to operate on them.
+- Lightning protection is worked out for the floor one stands on; its figures are for understanding, no design and no test report.
+- Times on the drive-thru screens run 4 times faster, water, air and chemistry faster still.
+- Not tried on a real phone yet.
+
+## v365 — 2026-12-29
+Built on v364. No new rules, no new APK. Five new modules (104 to 108), loaded with the drawing editor.
+
+### Why
+Part 5 of 6 of the simulation asked by Siwar: every system has to work like the real one, with its panel, faults and tests.
+
+### 1. Power
+- Generator after the PowerCommand and C200D6D manuals: start delay, three tries to start, speeding up, cool-down, shutdown codes (oil, water, overcrank, fuel, emergency stop), its breaker, its tank.
+- Changeover after the ASCO 300 manual: delays for engine start, transfer and return, test with and without load, bypass of a delay, by hand, jammed switch, under voltage.
+- Each breaker of a board carries the current of what is really switched on: it trips by heat or at once, the RCD by leakage. Insulation test, RCD test, thermal picture, loose terminal, surge arrester.
+  Sockets take a heater, a kettle or a broken tool; motors have an overload relay; the car charger, the transformer and the isolators work.
+
+### 2. Light
+- Each lamp lights by its switch, dimmer, two-way pair, presence sensor, photocell, circuit and scene. A room without light is dark in the picture, by day only as dark as its windows leave it.
+- New field "Switched by" for a lamp; left empty, the switch of its room is taken. Lighting control panel with scenes and a lost bus (all lamps full).
+- Emergency lights with their own battery, the self-test of EN 62034 and the lamp in its colours.
+
+### 3. Solar
+- Arrays give what the sun of the chosen time of day, the sky, tilt, heat, dust and the shade of the row before leave of them. Strings, combiner boxes with fuses, isolators.
+- Inverters stop without a grid, watch it for 60 s when it is back and come up slowly; insulation fault F24, no grid F35, too hot F64. The hybrid follows the Deye manual: selling first, zero export,
+  time of use, backup until the battery is at 20% and again from 50%. Batteries, charge controller, meter, changeover with three sources, weather station.
+
+### 4. Fibre
+- The light at every point by the sums of the PON sheet. ONTs join, lose their signal or send a dying gasp; a cut, a bend, dirt, a weak laser, an ONT that sends all the time and how the OLT finds it.
+- Power meter, OTDR with its trace from the end of the customer, the way of a fibre drawn through the building.
+
+### 5. Television
+- Level and quality at each outlet from headend, amplifiers, splitters, tap-offs and cable lengths, with the picture they give. The dish is aimed by its C/N. Loose plug, short, overdriven amplifier, rain.
+- IPTV boxes need their network, and an IGMP querier in it.
+
+### 6. Nurse call
+- After HTM 08-03 and DIN VDE 0834: call from the bed, from the WC and emergency, with their order, tones and lamps over the door; presence, reset only at the place of the call, a pulled handset calls,
+  a broken line is told within 30 s, calls nobody takes are passed on, night tone, lamp test.
+
+### 7. Also
+- The dark after a power cut now comes from the lamps that really are out, room by room; a camera there goes to night view by itself.
+- Screens on generator, changeover, hybrid inverter, charge controller, meter and nurse station; lights on batteries, ONTs and call points.
+
+### Files
+New: 104-dwg-sim-power.js, 105-dwg-sim-light.js, 106-dwg-sim-solar.js, 107-dwg-sim-signal.js, 108-dwg-sim-nurse.js, tests/checks-v365.cjs. Changed: 01, 12, 34, 54, 67, 74, 93, 97, 98, 103, app.css, sw.js,
+build-min.js, audit-package.js, tests/checks-v360.cjs, tests/checks-v362.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- What no cable of the drawing joins is taken to the nearest fitting device, and the panel says so where it matters.
+- Losses, gains and yields are typical figures for understanding, no design and no hand-over report. Hours of batteries run 60 times faster, waiting times 4 to 20 times.
+- Not tried on a real phone yet.
+
+## v364 — 2026-12-29
+Built on v363. No new rules, no new APK. Three new modules (101 to 103), loaded with the drawing editor.
+
+### Why
+Part 4 of 6 of the simulation asked by Siwar: every system has to work like the real one, with its panel, faults and tests.
+
+### 1. Burglar alarm
+- The detectors see the one who walks: infrared and dual only while one moves and only in their room, the beam when it is crossed, contacts from the doors of the walk. After the DSC PowerSeries Neo guide:
+  arming away, staying in and without entry time, exit time (started again once by going back in), entry time with the way inside, 24-hour zones, leaving zones out, troubles to be
+  acknowledged, memory, chime, three alarms of a zone and no more, five wrong codes lock the keypad, a code under threat that disarms and tells the station silently.
+- Faults: cover open, detector covered, cable cut, siren cable cut (it sounds by itself), battery, mains, line to the station. Walk test, siren test. Nobody is really called.
+
+### 2. Public address
+- Zones by room, priorities (evacuation, call, music), live microphone, chime and ready messages spoken by the phone's own voice. The fire panel starts the evacuation message by itself.
+- Standby amplifier, line test in ohms from the wattage of the speakers drawn, line cut or shorted, dead microphone.
+
+### 3. Cooling
+- Each room warms up and cools down from its area, its racks, its people and its units. Units of a data hall work as a team with one on standby, which comes in on a failure or a warm room.
+- Panel after the Liebert iCOM manuals: wanted temperature and humidity, alarms that stay until they are repaired and reset, high pressure, airflow, dirty filter, sensor, water under the unit,
+  delay after a stop, stop by the fire alarm. Floor tiles show their air; smoke from a pen shows where it goes.
+
+### 4. Water and gas leaks
+- Water spreads on the floor and stops at the walls. The sensing cable says at how many metres it is wet, measured along the drawn line from its panel (after the TraceTek manuals), and the valve shuts in 6 s.
+  The leak stays until the place is dry and somebody resets it. Gas warns at 10% and shuts the valve at 20% of the lower explosive limit.
+- Faults: cable break, jammed valve, dead sensor, supply.
+
+### 5. Monitoring of rooms and racks
+- Limits with a delay, warning and critical, messages to a first and a second person, network lost (SMS, or kept and sent late), wireless sensors with battery and gateway.
+- Outlets of the rack units switch what is plugged into them; a server with two supplies goes on until both are off.
+
+### 6. BMS
+- Controllers hold the rooms with valves and fresh air by CO2, a timetable for day and night, points by hand, trends, alarms, and the state of all other systems of the floor.
+  A lost controller leaves its valves where they stand.
+
+### 7. Also
+- "Smoke or fire" in the walk is now "Smoke, fire, water".
+- The screen of a cooling unit, the keypad and the panels on the walls show the state; valve handles turn.
+
+### Files
+New: 101-dwg-sim-ids.js, 102-dwg-sim-clim.js, 103-dwg-sim-bms.js, tests/checks-v364.cjs. Changed: 01, 12, 34, 67, 74, 96, 99, 100, app.css, sw.js, build-min.js, audit-package.js,
+tests/sim-bench.cjs, tests/browser-test.mjs, README.md.
+
+### Known limits
+- Temperatures move several times faster than in a real room, so that a failure can be watched; the figures are typical, not a design.
+- The voice of the messages is the phone's own and may be missing on some phones; the text is shown then.
+- Not tried on a real phone yet.
+
+## v363 — 2026-12-29
+Built on v362. No new rules, no new APK. Two new modules (99, 100), loaded with the drawing editor.
+
+### Why
+Part 3 of 6 of the simulation asked by Siwar: FM200 has to react to smoke or heat, and its panel has to be operated and tested like the real one.
+
+### 1. Smoke, heat and gas in the rooms
+- "Smoke or fire" in the walk starts a smouldering cable, a burning bin or an open fire before the walker. Smoke rises, spreads under the ceiling, fills the room and
+  goes through open doors; one sees less in it. The warmth under the ceiling follows Alpert's correlation.
+- Smoke and flames are seen by the cameras of v362 too.
+
+### 2. Fire alarm
+- Smoke and heat detectors (fixed 58 °C and rate of rise), call points, sounders, input modules. Panel after the Advanced MxPro 4 manual: acknowledge, silence and sound again,
+  reset, evacuate, fire drill, key for level 2, investigation time, alert tone for the other zones, disablements, walk test, tests, log.
+- Outputs: magnetic locks let go (new box "Freed by the fire alarm" at a door set, on by default), air conditioning stops, a signal is shown as sent. Nobody is called.
+- Faults: loop open once or twice, short circuit between isolators, detector taken out or dirty, sounder circuit, earth, mains, battery, line to the station.
+- Aspirating detector after the VESDA-E VES guide: alert, action, fire 1, fire 2, airflow faults, smoke test with the time from each hole.
+
+### 3. Gas suppression
+- Panel after the Sigma XT manual: one zone is the first stage (bell), both zones the second (sweep, countdown), hold starts the countdown again from the top, manual release,
+  manual only, pressure switch, no reset while the release output is on, zone tests, disablements, extract fan, faults of every circuit.
+- The gas comes out in 10 s to the concentration of the drawing, fewer cylinders than needed reach less. It puts the fire out, and an open door lets it out.
+- New field at a gas zone: "Countdown before the gas", 0 to 60 s, 30 s when nothing is set.
+- The warning sign, the relief vent, the screens and the small lights of the panels on the walls show the state.
+
+### Files
+New: 99-dwg-sim-air.js, 100-dwg-sim-fire.js, tests/sim-bench.cjs, tests/checks-v363.cjs. Changed: 01, 12, 27, 28, 46, 67, 74, 96, 97, 98, app.css, sw.js, build-min.js,
+audit-package.js (file numbers of three digits, as in checks v342, v344, v346), tests/browser-test.mjs, README.md.
+
+### Known limits
+- The limits of detectors, the growth of a fire and the loss of gas are typical values, not a design. The exact default limits of an aspirating detector are taken from memory and can be set.
+- Not tried on a real phone yet.
+
+## v362 — 2026-12-29
+Built on v361. No new rules, no new APK. One new module (98), loaded with the drawing editor.
+
+### Why
+Part 2 of 6 of the simulation asked by Siwar: every system of the app works in the 3D walk as the real one does.
+
+### 1. Cameras, recorder and screens
+- A camera's picture is drawn from its own place, height, direction and lens, with the walker, doors and cars in it; at night in infrared, in shades of grey.
+- Monitors in the rooms show the cameras of their recorder, or the ones given on the drawing (new fields "Recorder it shows" and "Cameras it shows", e.g. 1-4, 9).
+- Recorder panel: 1, 4, 9 or 16 pictures, sequence, continuous or motion recording with 5 s before and after, playback on a time line up to 8 times faster, last and
+  next motion, disks with their check, overwrite and erase, faults (disk, full, network, power) and a log.
+- Camera panel: day and night, motion detection, privacy mask, faults (covered, knocked, out of focus, infrared, cable, power). Tamper alarm after 3 s; an alarm
+  brings its camera to the whole of the screens.
+
+### 2. PTZ, number plates, barrier
+- PTZ: held arrows, zoom, presets, patrol, following a person, back to its first view after a rest; the head turns in the model too.
+- Number plates: allow and block lists, one wrong character forgiven (or not), and a reason when a plate is not read: too small, too far off, dirty, dark.
+- Barrier: a test car drives up, its plate opens the arm, the arm closes behind it and never on it. Hold open, crank without power, loop and drive faults.
+
+### Files
+New: 98-dwg-sim-cctv.js, tests/checks-v362.cjs. Changed: 01, 12, 41, 67, 74, 96, 97, app.css, sw.js, build-min.js, audit-package.js, tests/checks-v360.cjs,
+tests/browser-test.mjs, README, min/.
+
+### Known limits
+- Tried in a browser at phone size, not on a real phone yet.
+- Playback draws what happened again from the noted positions; it is not a stored film. Recording begins when the walk begins.
+- Number and size of the disks are assumed (8 TB each, by the recorder's channels): the drawing does not say.
+- One test car at a time. In a building the cameras of the floor one stands on are shown.
+
 ## v361 — 2026-12-29
 Built on v360. No new rules, no new APK, no new module.
 

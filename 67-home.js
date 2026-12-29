@@ -106,6 +106,17 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:366, L:[
+    {ic:"\u{1F697}", t:"Cars, drive-thru, lightning, manholes, fountains and pools at work in the 3D walk", d:"Let cars drive on the roads, park and pass the gates, serve a drive-thru from the speaker to the window, send a lightning strike down to the earth pits and measure them, open a manhole step by step, run a fountain and a pool.", tab:"Drawings", at:"3D view, Walk, Systems"}]},
+  {v:365, L:[
+    {ic:"\u26A1", t:"Power, light, solar, fibre, TV and nurse call at work in the 3D walk", d:"Switch the city off and hear the generator start, trip a breaker, dim a room, watch the solar inverter and its battery, find a cut fibre with an OTDR, measure a TV outlet, answer a nurse call. Every panel opens and can be tried.", tab:"Drawings", at:"3D view, Walk, Systems"}]},
+  {v:364, L:[
+    {ic:"\u{1F4A7}", t:"Alarm, cooling, leaks and BMS at work in the 3D walk", d:"Arm the burglar alarm and walk past a detector, call a zone over the speakers, stop a cooling unit and see the room warm up, pour water and watch the valve shut. The monitoring and the BMS show it all.", tab:"Drawings", at:"3D view, Walk, Smoke, fire, water"}]},
+  {v:363, L:[
+    {ic:"\u{1F525}", t:"Fire alarm and gas suppression at work in the 3D walk", d:"Start smoke or a fire anywhere: the detectors answer, the panel sounds, doors go free, both zones start the countdown and the gas puts the fire out. Each panel can be operated and tested.", tab:"Drawings", at:"3D view, Walk, Smoke or fire"}]},
+  {v:362, L:[
+    {ic:"\u{1F4F9}", t:"3D walk: the cameras show what they see", d:"Screens in the rooms, the recorder and every camera show live pictures from the drawing. The recorder has its layouts, playback, motion recording and disks, and warns when a lens is covered or a cable is out.", tab:"Drawings", at:"Open a drawing, 3D, Walk, Systems, Recorder"},
+    {ic:"\u{1F697}", t:"3D walk: turn a PTZ, let a car in by its plate", d:"Hold the arrows of a PTZ, save its views and let it follow you. Send a car to the barrier: a plate on the allow list opens it, and the arm never closes on a car.", tab:"Drawings", at:"3D, Walk, touch the camera, Open its panel"}]},
   {v:361, L:[
     {ic:"\u{1F9ED}", t:"3D walk: steady, and it goes where your thumb goes", d:"No more shaking at walls and corners, and the colours stay the same while you walk and when you stop. Dragging the picture to the right now looks to the right, like the round stick.", tab:"Drawings", at:"Open a drawing, 3D, Walk"},
     {ic:"\u{1F6AA}", t:"3D walk: every device of a door is in sight", d:"The inside reader, exit button and break glass go to a free place beside the door, also where a column stands. The card of the door says why it is locked or not, and what ends that.", tab:"Drawings", at:"3D, Walk, touch a reader"}]},

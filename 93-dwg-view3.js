@@ -18,6 +18,7 @@ const DV_TIME = {
   noon:{lb:"Noon", sun:null, env:1, hemi:1},
   sunset:{lb:"Sunset", sun:[8, 264], c:"#FF9C5B", k:0.95, sky:["#4A5C8E", "#F6AE78"], env:0.5, hemi:0.75},
   night:{lb:"Night", sun:[48, 150], c:"#9DB4E4", k:0.12, sky:["#060A14", "#1C273B"], env:0.13, hemi:0.35}};
+const DV_DARK = {morning:[0.62, 0.2], noon:[0.66, 0.2], sunset:[0.5, 0.24], night:[0.42, 0.36]};      // v365: what is left of the light from everywhere in a room whose lamps are off: with a window, without one
 const DV_SIDES = {front:"Front", back:"Back", left:"Left", right:"Right", top:"Top"};
 const DV_ZMAX = 8, DV_OUT = [-1, 5];                         // inside up to 8 times; outside from half to 32 times (powers of two)
 function _dvTan(f){ return Math.tan(f * Math.PI / 360); }
@@ -204,50 +205,65 @@ function dvLampSpots(r, P, gap){      // P: the room's outline in metres; the pl
 }
 function _dvPoly(P){ const o = []; for(let i = 0; i < P.length; i += 2) o.push([P[i], P[i + 1]]); return o; }
 function dvRoomsUp(S){
-  const V = dvS(S), W = S.walk, T = THREE; dvRoomsDown(S); if(!W || !S.scene) return; const G = V.G = new T.Group(), d = _dwWkFloor(S), X = _dwWkXf(S, d), real = !S.lite, cap = S.bl ? dwBldHt(d) - dwBldSlab(d) - 0.01 : Infinity, sp = [], lamps = [];
-  const cm = new T.MeshStandardMaterial({color:new T.Color("#F3F2EE").convertSRGBToLinear(), roughness:1, metalness:0, emissive:new T.Color("#FFF6E6"), emissiveIntensity:0, side:T.DoubleSide, shadowSide:T.DoubleSide}), lm = new T.MeshBasicMaterial({color:0xFFFFFF, toneMapped:false}), fm = new T.MeshStandardMaterial({color:0x9AA0A6, roughness:0.5}); V.cm = cm; V.lm = lm; V.real = real;
+  const V = dvS(S), W = S.walk, T = THREE; dvRoomsDown(S); if(!W || !S.scene) return; const G = V.G = new T.Group(), d = _dwWkFloor(S), X = _dwWkXf(S, d), real = !S.lite, cap = S.bl ? dwBldHt(d) - dwBldSlab(d) - 0.01 : Infinity, sp = [], lamps = [], own = typeof ltOwn === "function" ? ltOwn(S, d, X) : null;
+  const cm = new T.MeshStandardMaterial({color:new T.Color("#F3F2EE").convertSRGBToLinear(), roughness:1, metalness:0, emissive:new T.Color("#FFF6E6"), emissiveIntensity:0, side:T.DoubleSide, shadowSide:T.DoubleSide}), lm = new T.MeshBasicMaterial({color:0xFFFFFF, toneMapped:false}), fm = new T.MeshStandardMaterial({color:0x9AA0A6, roughness:0.5}); V.cm = cm; V.lm = lm; V.real = real; cm.userData.ceil = 1;
   const info = new Map([...dwRoomInfo(d).values()].filter(q => q.poly && !q.dup).map(q => [dwRoomLabel(q.r) + "|" + Math.round(q.area * 100), q]));
   W.R.forEach(r => {
     const q = info.get(r.name + "|" + Math.round(r.area * 100)) || info.get("Room|" + Math.round(r.area * 100)), rr = q && q.r || {}, P = []; for(let i = 0; i < r.poly.length; i += 2) P.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); let H = 3; try{ H = dw3pCeil(d, Number(rr.x), Number(rr.y)) || 3; }catch(e){} H = Math.min(H, cap); r.top = H; if(rr.rf) return;      // under its own roof
     const z = W.z + H - 0.012; if(!rr.cl){ const sh = new T.Shape(_dvPoly(P).map(c => new T.Vector2(c[0], c[1]))); ((q && q.holes) || []).forEach(h => { const p = []; for(let i = 0; i < h.length; i += 2) p.push(new T.Vector2(X.X(h[i]), X.Y(h[i + 1]))); sh.holes.push(new T.Path(p)); }); const m = new T.Mesh(new T.ShapeGeometry(sh), cm); m.position.z = z; m.castShadow = true; m.receiveShadow = false; m.userData.ceil = 1; G.add(m); }
-    const L = dvLampSpots(r, P, r.area > 120 ? 4.2 : 2.7), s = r.area < 5 ? 0.3 : 0.6; L.forEach(c => sp.push([c[0], c[1], z - (rr.cl ? 0.03 : 0.012), s])); dvLampSpots(r, P, 6).forEach(c => lamps.push({x:c[0], y:c[1], z:z - Math.min(1.2, H * 0.4), r, k:Math.min(1.25, Math.max(0.55, Math.sqrt(r.area / 28)))}));
+    const zl = z - Math.min(1.2, H * 0.4), kl = Math.min(1.25, Math.max(0.55, Math.sqrt(r.area / 28))), G6 = dvLampSpots(r, P, 6), O = own && own.get(r) || [];
+    if(O.length){ const w = O.reduce((a, o) => a + o.w, 0) || 1, q = kl * G6.length * Math.min(1.2, Math.max(0.35, w / (r.area * 5.5))); O.forEach(o => lamps.push({x:o.x, y:o.y, z:zl, r, k:q * o.w / w, it:o.it})); return; }      // v365: a room with fittings on the drawing has those and no others
+    const L = dvLampSpots(r, P, r.area > 120 ? 4.2 : 2.7), s = r.area < 5 ? 0.3 : 0.6; L.forEach(c => sp.push([c[0], c[1], z - (rr.cl ? 0.03 : 0.012), s, r])); G6.forEach(c => lamps.push({x:c[0], y:c[1], z:zl, r, k:kl}));
   });
-  if(sp.length){ const M = new T.Matrix4(), pl = (geo, mt, dz, k) => { const I = new T.InstancedMesh(geo, mt, sp.length); sp.forEach((c, i) => { M.makeScale(c[3] * k, c[3] * k, 1); M.setPosition(c[0], c[1], c[2] - dz); I.setMatrixAt(i, M); }); I.userData.lamp = 1; G.add(I); }; pl(new T.BoxGeometry(1.07, 1.07, 0.02), fm, 0, 1); pl(new T.PlaneGeometry(1, 1).rotateX(Math.PI), lm, 0.0125, 1); }
-  V.lamps = lamps; if(real) dvLampMap(S); if(real) dvLampMat(cm);
-  S.scene.add(G); dvDress(S); dvLampStep(S, 9);
+  if(sp.length){ const M = new T.Matrix4(), pl = (geo, mt, dz, k) => { const I = new T.InstancedMesh(geo, mt, sp.length); sp.forEach((c, i) => { M.makeScale(c[3] * k, c[3] * k, 1); M.setPosition(c[0], c[1], c[2] - dz); I.setMatrixAt(i, M); }); I.userData.lamp = 1; G.add(I); if(mt === lm) V.lmI = I; }; pl(new T.BoxGeometry(1.07, 1.07, 0.02), fm, 0, 1); pl(new T.PlaneGeometry(1, 1).rotateX(Math.PI), lm, 0.0125, 1); }
+  V.sp = sp; V.lamps = lamps; if(real) dvLampMap(S); if(real) dvLampMat(cm);
+  S.scene.add(G); dvDress(S); dvLampStep(S, 9); if(typeof ltBind === "function") ltBind(S);
 }
-function dvRoomsDown(S){ const V = dvS(S); if(!V.G) return; S.scene.remove(V.G); V.G.traverse(o => { if(o.geometry) o.geometry.dispose(); if(o.isInstancedMesh) o.dispose(); }); [V.cm, V.lm].forEach(m => m && m.dispose()); V.G = null; V.lamps = null; dvLampOff(S); }
+function dvRoomsDown(S){ const V = dvS(S); if(!V.G) return; S.scene.remove(V.G); V.G.traverse(o => { if(o.geometry) o.geometry.dispose(); if(o.isInstancedMesh) o.dispose(); }); [V.cm, V.lm].forEach(m => m && m.dispose()); V.G = null; V.lamps = V.lmI = V.sp = null; dvLampOff(S); }
 // What the lamps give at a point p of a room (metres): {s: how much, x, y, z: from where, weighted}
 function dvLampAt(L, x, y, z){ const o = {s:0, x:0, y:0, z:0}; L.forEach(l => { const a = l.x - x, b = l.y - y, c = l.z - z, d = Math.hypot(a, b, c); if(d >= 11) return; const k = l.k * Math.pow(1 - d / 11, 1.4), q = k / Math.max(d, 0.3); o.s += k; o.x += a * q; o.y += b * q; o.z += c * q; }); return o; }
 // The floor seen from above, squares of 12 cm or more: red, green, blue: from where the light comes, alpha: how much. A lamp lights its own room.
 function dvLampPic(rooms){      // rooms: [{P: outline in metres, L: its lamps}], z: 1 m above the floor
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; rooms.forEach(r => { for(let i = 0; i < r.P.length; i += 2){ x0 = Math.min(x0, r.P[i]); x1 = Math.max(x1, r.P[i]); y0 = Math.min(y0, r.P[i + 1]); y1 = Math.max(y1, r.P[i + 1]); } }); if(!isFinite(x0)) return null; x0 -= 0.5; y0 -= 0.5; x1 += 0.5; y1 += 0.5;
-  const c = Math.max(0.12, Math.max(x1 - x0, y1 - y0) / 512), w = Math.ceil((x1 - x0) / c), h = Math.ceil((y1 - y0) / c), D = new Float32Array(w * h * 4), on = new Uint8Array(w * h);
-  rooms.forEach(r => {
+  const c = Math.max(0.12, Math.max(x1 - x0, y1 - y0) / 512), w = Math.ceil((x1 - x0) / c), h = Math.ceil((y1 - y0) / c), D = new Float32Array(w * h * 4), on = new Uint8Array(w * h), id = new Int16Array(w * h).fill(-1), sr = new Int32Array(w * h).fill(-1);
+  rooms.forEach((r, ri) => {
     let a = Infinity, b = Infinity, e = -Infinity, f = -Infinity; for(let i = 0; i < r.P.length; i += 2){ a = Math.min(a, r.P[i]); e = Math.max(e, r.P[i]); b = Math.min(b, r.P[i + 1]); f = Math.max(f, r.P[i + 1]); }
-    for(let j = Math.max(0, Math.floor((b - y0) / c)); j <= Math.min(h - 1, Math.floor((f - y0) / c)); j++) for(let i = Math.max(0, Math.floor((a - x0) / c)); i <= Math.min(w - 1, Math.floor((e - x0) / c)); i++){ const x = x0 + (i + 0.5) * c, y = y0 + (j + 0.5) * c, k = j * w + i; if(on[k] || !_dwkIn(x, y, r.P)) continue; on[k] = 1; const g = dvLampAt(r.L, x, y, r.z), n = g.s || 1; D[k * 4] = g.x / n; D[k * 4 + 1] = g.y / n; D[k * 4 + 2] = g.z / n; D[k * 4 + 3] = g.s; }
+    for(let j = Math.max(0, Math.floor((b - y0) / c)); j <= Math.min(h - 1, Math.floor((f - y0) / c)); j++) for(let i = Math.max(0, Math.floor((a - x0) / c)); i <= Math.min(w - 1, Math.floor((e - x0) / c)); i++){ const x = x0 + (i + 0.5) * c, y = y0 + (j + 0.5) * c, k = j * w + i; if(on[k] || !_dwkIn(x, y, r.P)) continue; on[k] = 1; id[k] = ri; sr[k] = k; const g = dvLampAt(r.L, x, y, r.z), n = g.s || 1; D[k * 4] = g.x / n; D[k * 4 + 1] = g.y / n; D[k * 4 + 2] = g.z / n; D[k * 4 + 3] = g.s; }
   });
-  for(let n = 0; n < 3; n++){ const was = on.slice(); for(let j = 0; j < h; j++) for(let i = 0; i < w; i++){ const k = j * w + i; if(was[k]) continue; for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]){ const I = i + a, J = j + b, m = J * w + I; if(I < 0 || J < 0 || I >= w || J >= h || !was[m]) continue; for(let t = 0; t < 4; t++) D[k * 4 + t] = D[m * 4 + t]; on[k] = 1; break; } } }      // a door's own floor takes the light beside it
-  return {D, w, h, c, x0, y0};
+  for(let n = 0; n < 3; n++){ const was = on.slice(); for(let j = 0; j < h; j++) for(let i = 0; i < w; i++){ const k = j * w + i; if(was[k]) continue; for(const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]){ const I = i + a, J = j + b, m = J * w + I; if(I < 0 || J < 0 || I >= w || J >= h || !was[m]) continue; for(let t = 0; t < 4; t++) D[k * 4 + t] = D[m * 4 + t]; on[k] = 1; sr[k] = sr[m]; break; } } }      // a door's own floor takes the light beside it
+  return {D, w, h, c, x0, y0, id, sr};
 }
-let _dvLu = null; function _dvLm(){ const T = THREE; return _dvLu || (_dvLu = {dvLt:{value:null}, dvLr:{value:new T.Vector4(0, 0, 1, 1)}, dvLz:{value:new T.Vector2()}, dvLk:{value:0}}); }
+let _dvLu = null; function _dvLm(){ const T = THREE; return _dvLu || (_dvLu = {dvLt:{value:null}, dvLr:{value:new T.Vector4(0, 0, 1, 1)}, dvLz:{value:new T.Vector2()}, dvLk:{value:0}, dvLd:{value:null}, dvLb:{value:new T.Vector2(1, 1)}}); }
+// v365: dvLd holds for each square how much of its room's lamps is lit, and whether the room has a window: a room whose lamps are off
+// keeps only a part of the light from everywhere (dvLb: with a window, without one)
 const _DV_LG = `
+float dvA=1.;
 #if defined(RE_IndirectDiffuse)
 if(dvLk>0.){vec3 dvP=cameraPosition-vViewPosition*mat3(viewMatrix),dvN=normal*mat3(viewMatrix),dvG=geometryNormal*mat3(viewMatrix);vec2 dvU=(dvP.xy+dvG.xy*.2-dvLr.xy)*dvLr.zw;
-if(dvP.z>dvLz.x&&dvP.z<dvLz.y&&dvU.x>0.&&dvU.y>0.&&dvU.x<1.&&dvU.y<1.){vec4 dvT=texture2D(dvLt,dvU);irradiance+=PI*dvLk*vec3(1.,.941,.855)*dvT.a*1.45*max(.2,.25+.5*dot(dvN,dvT.rgb));}}
+if(dvP.z>dvLz.x&&dvP.z<dvLz.y&&dvU.x>0.&&dvU.y>0.&&dvU.x<1.&&dvU.y<1.){vec4 dvT=texture2D(dvLt,dvU);vec4 dvQ=texture2D(dvLd,dvU);dvA=mix(mix(dvLb.y,dvLb.x,dvQ.g),1.,dvQ.r);irradiance=irradiance*dvA+PI*dvLk*vec3(1.,.941,.855)*dvT.a*1.45*max(.2,.25+.5*dot(dvN,dvT.rgb));}}
+#endif
+`, _DV_LG2 = `
+#if defined(RE_IndirectDiffuse)
+iblIrradiance*=dvA;
+#endif
+#if defined(RE_IndirectSpecular)
+radiance*=dvA;
+#endif
+#ifdef DV_CEIL
+totalEmissiveRadiance*=dvA;
 #endif
 `;
-function _dvLmPatch(sh){ Object.assign(sh.uniforms, _dvLm()); sh.fragmentShader = "uniform highp sampler2D dvLt;uniform highp vec4 dvLr;uniform highp vec2 dvLz;uniform float dvLk;\n" + sh.fragmentShader.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>" + _DV_LG); }
+function _dvLmPatch(sh){ Object.assign(sh.uniforms, _dvLm()); sh.fragmentShader = "uniform highp sampler2D dvLt;uniform sampler2D dvLd;uniform highp vec4 dvLr;uniform highp vec2 dvLz;uniform highp vec2 dvLb;uniform float dvLk;\n" + sh.fragmentShader.replace("#include <lights_fragment_begin>", "#include <lights_fragment_begin>" + _DV_LG).replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>" + _DV_LG2); }
 function _dvLmKey(){ return "dvLamps"; }
-function dvLampMat(m){ if(!m || !m.isMeshStandardMaterial || m.onBeforeCompile === _dvLmPatch) return; m.onBeforeCompile = _dvLmPatch; m.customProgramCacheKey = _dvLmKey; m.needsUpdate = true; }
+function dvLampMat(m){ if(!m || !m.isMeshStandardMaterial || m.onBeforeCompile === _dvLmPatch) return; if(m.userData.ceil || /^Ceiling/.test(m.name || "")) m.defines = Object.assign({}, m.defines, {DV_CEIL:1}); m.onBeforeCompile = _dvLmPatch; m.customProgramCacheKey = _dvLmKey; m.needsUpdate = true; }
 function dvLampMap(S){
   const V = dvS(S), W = S.walk, T = THREE, by = new Map(), u = _dvLm(); dvLampOff(S); V.lamps.forEach(l => { if(!by.has(l.r)) by.set(l.r, []); by.get(l.r).push(l); }); const d = _dwWkFloor(S), X = _dwWkXf(S, d);
-  const B = dvLampPic([...by].map(([r, L]) => { const P = []; for(let i = 0; i < r.poly.length; i += 2) P.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); return {P, L, z:W.z + 1}; })); if(!B) return; const t = new T.DataTexture(Uint16Array.from(B.D, v => T.DataUtils.toHalfFloat(v)), B.w, B.h, T.RGBAFormat, T.HalfFloatType);      // half precision: fine steps, and every phone can blend it
+  const rs = [...by], B = dvLampPic(rs.map(([r, L]) => { const P = []; for(let i = 0; i < r.poly.length; i += 2) P.push(X.X(r.poly[i]), X.Y(r.poly[i + 1])); return {P, L, z:W.z + 1}; })); if(!B) return; B.rs = rs.map(q => q[0]); V.lB = B; const q = new Uint8Array(B.w * B.h * 4); for(let i = 0; i < q.length; i += 4) q[i] = q[i + 3] = 255; const t2 = V.ld = new T.DataTexture(q, B.w, B.h, T.RGBAFormat, T.UnsignedByteType); t2.magFilter = t2.minFilter = T.LinearFilter; t2.needsUpdate = true; u.dvLd.value = t2; const t = new T.DataTexture(Uint16Array.from(B.D, v => T.DataUtils.toHalfFloat(v)), B.w, B.h, T.RGBAFormat, T.HalfFloatType);      // half precision: fine steps, and every phone can blend it
   t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; V.lt = t; u.dvLt.value = t; u.dvLr.value.set(B.x0, B.y0, 1 / (B.w * B.c), 1 / (B.h * B.c)); u.dvLz.value.set(W.z - 0.4, W.z + Math.max(...V.lamps.map(l => l.r.top || 3)) + 0.05);
 }
-function dvLampOff(S){ const V = dvS(S); if(V.lt) V.lt.dispose(); V.lt = null; V.lk = 0; if(_dvLu){ _dvLu.dvLt.value = null; _dvLu.dvLk.value = 0; } }
+function dvLampOff(S){ const V = dvS(S); if(V.lt) V.lt.dispose(); if(V.ld) V.ld.dispose(); V.lt = V.ld = V.lB = null; V.lk = 0; if(_dvLu){ _dvLu.dvLt.value = _dvLu.dvLd.value = null; _dvLu.dvLk.value = 0; } }
 function dvLampStep(S, dt){      // the lamps by the time of day; the change from one time to another is soft
-  const V = dvS(S); if(!V.lt) return false; const to = {morning:0.16, noon:0.16, sunset:0.36, night:0.5}[V.tm] || 0.16, k = V.lk || 0; V.lk = Math.abs(to - k) > 0.004 ? k + (to - k) * Math.min(1, dt * 5) : to; _dvLm().dvLk.value = V.lk; return V.lk !== to;
+  const V = dvS(S); if(!V.lt) return false; const lb = DV_DARK[V.tm] || DV_DARK.noon; _dvLm().dvLb.value.set(lb[0], lb[1]); const to = {morning:0.16, noon:0.16, sunset:0.36, night:0.5}[V.tm] || 0.16, k = V.lk || 0; V.lk = Math.abs(to - k) > 0.004 ? k + (to - k) * Math.min(1, dt * 5) : to; _dvLm().dvLk.value = V.lk; return V.lk !== to;
 }
 const _dvEnter0 = _dwWkEnter; _dwWkEnter = function(S, place){ _dvEnter0(S, place); const W = S.walk; W.go = null; W.zm = 1; W.nm = ""; W.eh = null; dvRoomsUp(S); dvLight(S); };
 

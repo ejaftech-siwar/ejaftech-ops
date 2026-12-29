@@ -1379,13 +1379,14 @@ function _dw3sPlanter(K, S){
 }
 function _dw3sFountain(K, S){
   const g = new THREE.Group(), D = S.D / 1000, W = S.W / 1000, H = S.H / 1000, ft = S.o.ft, stone = "#D8D2C4", water = "#5FA8D3";
-  const jet = (x, y, z, h, r) => _dwsCone(K, g, x, y, z, r || 0.03, 0.01, h, "#E3F2FD", {op:0.55});
+  const tg = (k, f) => { const n0 = g.children.length; f(); g.children.slice(n0).forEach(m => { if(m && m.traverse) m.traverse(o => { o.userData.mv = k; }); }); };      // v366: the water follows its pump
+  const jet = (x, y, z, h, r) => tg(z > 1 || (!x && !y) ? "jet2" : "jet1", () => _dwsCone(K, g, x, y, z, r || 0.03, 0.01, h, "#E3F2FD", {op:0.55}));
   if(ft === "wall"){
     K.box(g, -D / 2 + 0.1, 0, 0, 0.2, W, H, stone);                                                 // the wall
     K.box(g, 0.05, 0, 0, D - 0.1, W, 0.5, stone);                                                    // the trough
     K.box(g, 0.08, 0, 0.42, D - 0.3, W - 0.2, 0.06, water, {op:0.8});
     K.box(g, -D / 2 + 0.25, 0, H * 0.6, 0.15, 0.2, 0.1, "#9E9E9E");                                  // the spout
-    _dwsBeam(K, g, -D / 2 + 0.33, H * 0.6 + 0.02, 0.1, 0.48, 0, 0.06, 0.02, "#E3F2FD");
+    tg("jetc", () => _dwsBeam(K, g, -D / 2 + 0.33, H * 0.6 + 0.02, 0.1, 0.48, 0, 0.06, 0.02, "#E3F2FD"));
     return g;
   }
   if(ft === "sq"){
@@ -1405,7 +1406,7 @@ function _dw3sFountain(K, S){
   _dwsCone(K, g, 0, 0, 0.02, R - 0.27, R - 0.27, 0.38, water, {op:0.7}, 28);
   if(ft === "tier"){
     const bowl = (z, r) => { _dwsCone(K, g, 0, 0, z, r * 0.55, r, 0.18, stone, null, 24); _dwsCone(K, g, 0, 0, z + 0.14, r * 0.92, r * 0.92, 0.04, water, {op:0.75}, 24);
-      _dwsCone(K, g, 0, 0, z - 0.25, r + 0.02, r + 0.02, 0.25, "#E3F2FD", {op:0.3}, 24); };                // the water falling off its rim
+      tg("jetc", () => _dwsCone(K, g, 0, 0, z - 0.25, r + 0.02, r + 0.02, 0.25, "#E3F2FD", {op:0.3}, 24)); };                // the water falling off its rim
     _dwsCone(K, g, 0, 0, 0, 0.35, 0.18, 1.0, stone, null, 16); bowl(1.0, R * 0.55);
     _dwsCone(K, g, 0, 0, 1.18, 0.14, 0.1, 0.55, stone, null, 16); bowl(1.7, R * 0.3);
     _dwsCone(K, g, 0, 0, 1.88, 0.08, 0.06, 0.3, stone, null, 12); K.sph(g, 0, 0, 2.25, 0.1, stone);
@@ -1472,22 +1473,23 @@ function _dw3sGate(K, S){
   const g = new THREE.Group(), W = S.W / 1000, H = S.H / 1000, gt = S.o.gt, fr = "#37474F";
   const pier = y => { K.box(g, 0, y, 0, 0.4, 0.4, H + 0.2, "#BDB5A7"); K.box(g, 0, y, H + 0.2, 0.5, 0.5, 0.06, "#A9A398"); };
   pier(-W / 2 - 0.2); pier(W / 2 + 0.2);
-  const leaf = (y0, y1, z0) => {
-    const w = y1 - y0, yc = (y0 + y1) / 2, h = H - 0.1;
+  const leaf = (y0, y1, z0, mv) => {      // v366: a leaf moves while one walks: mv says how
+    const n0 = g.children.length, w = y1 - y0, yc = (y0 + y1) / 2, h = H - 0.1;
     K.box(g, 0, yc, z0, 0.06, w, 0.06, fr); K.box(g, 0, yc, z0 + h - 0.06, 0.06, w, 0.06, fr); K.box(g, 0, yc, z0 + h / 2, 0.05, w, 0.05, fr);
     K.box(g, 0, y0 + 0.03, z0, 0.06, 0.06, h, fr); K.box(g, 0, y1 - 0.03, z0, 0.06, 0.06, h, fr);
     const nb = Math.min(80, Math.round(w / 0.12)); for(let i = 1; i < nb; i++) K.box(g, 0, y0 + i * w / nb, z0 + 0.06, 0.025, 0.025, h - 0.12, fr);
+    g.children.slice(n0).forEach(m => { if(m && m.userData) m.userData.mv = mv; });
   };
   if(gt === "slide"){
-    leaf(-W / 2, W / 2, 0.08);
+    leaf(-W / 2, W / 2, 0.08, "gsl");
     K.box(g, 0, W / 2, 0, 0.08, W * 2, 0.03, "#90A4AE");                                               // the track: the opening and the run beside it
     K.box(g, -0.35, W / 2 + 0.75, 0, 0.3, 0.35, 0.45, "#455A64");                                     // the motor
     K.box(g, 0.25, -W / 2 - 0.5, 0, 0.12, 0.12, 0.6, "#263238"); K.box(g, 0.25, W / 2 + 0.5, 0, 0.12, 0.12, 0.6, "#263238");   // photocell posts
     K.box(g, 0.25, -W / 2 - 0.5, 0.6, 0.13, 0.13, 0.04, "#E53935", {glow:1});
   } else if(gt === "swing"){
-    leaf(-W / 2, -0.01, 0.06); leaf(0.01, W / 2, 0.06);
+    leaf(-W / 2, -0.01, 0.06, "gsw-1"); leaf(0.01, W / 2, 0.06, "gsw1");
     [-1, 1].forEach(s => K.box(g, -0.25, s * (W / 2 - 0.4), 0.9, 0.5, 0.1, 0.1, "#455A64"));            // the operators
-  } else { leaf(-W / 2, W / 2, 0.05); K.box(g, 0.06, W / 2 - 0.12, H * 0.45, 0.05, 0.12, 0.04, "#B0BEC5"); }
+  } else { leaf(-W / 2, W / 2, 0.05, "gsw-1"); const m = K.box(g, 0.06, W / 2 - 0.12, H * 0.45, 0.05, 0.12, 0.04, "#B0BEC5"); if(m && m.userData) m.userData.mv = "gsw-1"; }
   return g;
 }
 // ── Car park ──
@@ -1519,7 +1521,7 @@ function _dw3sBayRow(K, g, x0, bd, front, lines, n, bw, acc, ev, ws, cars, occ, 
       const v = Math.sin((seed + b.i + 1) * 12.9898) * 43758.5453, r = v - Math.floor(v);
       if(r * 100 < occ){
         const c = _dw3sCar(K, DW_PK_CAR[Math.floor(r * 997) % DW_PK_CAR.length], r > 0.7 ? "suv" : "car");
-        c.position.set(x0 + bd / 2 + (front > 0 ? 0.2 : -0.2), (yOf(b.y0) + yOf(b.y1)) / 2, zTop); if(c.rotation) c.rotation.z = front > 0 ? 0 : Math.PI; g.add(c);
+        c.position.set(x0 + bd / 2 + (front > 0 ? 0.2 : -0.2), (yOf(b.y0) + yOf(b.y1)) / 2, zTop); if(c.rotation) c.rotation.z = front > 0 ? 0 : Math.PI; g.add(c); if(c.traverse) c.traverse(m => { if(m.userData) m.userData.mv = `pk${seed}_${b.i}`; });      // v366: it can drive off
       }
     }
   });

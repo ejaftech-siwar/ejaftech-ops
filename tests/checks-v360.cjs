@@ -38,15 +38,16 @@ await T("an STS does not transfer by hand out of phase, nor at all with an overc
 await T("five transfers in five minutes switch the automatic return off", `pan("I:st"); for(let i = 0; i < 5; i++) dsPn("xfer", ""); return X().re === false && X().hist.length === 5 || J(X());`);
 await T("after a power cut a switch starts first and its camera comes back after it", `dsCity(S); const a = _dsDead(st("Q:rk:s")) || st("Q:rk:s") === "batt"; U().chg = 0; M.dead = true; dsRun(S); const b = st("I:cam"); dsCity(S); const c = st("Q:rk:s"), e = st("I:cam"); wait(9); return a && b === "off" && c === "boot" && e === "off" && st("I:cam") === "ok" || J([a, b, c, e, st("I:cam")]);`);
 await T("a shut port takes the PoE of its camera, and the open one gives it back", `pan("Q:rk:s"); dsPn("port", "3"); const a = st("I:cam"); dsPn("port", "3"); return a === "off" && st("I:cam") === "ok" || J([a, st("I:cam"), [...F.use.keys()]]);`);
-await T("a branch breaker of a PDU takes only what hangs on it", `pan("I:pd"); const k = _dsKids(S, N["I:pd"])[0]; dsPn("bra", k.c.id); const a = st("Q:rk:s"), b = st("I:pd"); dsPn("bra", k.c.id); return a === "off" && b === "ok" && /^RK/.test(k.nm) || J([a, b, k.nm]);`);
-await T("each panel gives its lights, screen and tabs", `return ["I:up", "I:st", "I:pd", "I:ctl", "Q:rk:s"].every(id => { M.pn = {id, tab:"", q:""}; const X = dsPnOf(S, id)(); return X.nm && X.led.length > 1 && X.scr && Object.keys(X.tabs).includes("Events") && Object.values(X.tabs).every(h => typeof h === "string" && !/undefined|NaN|\\[object/.test(h + X.scr)); }) && dsPnOf(S, "I:cam") === null;`);
+await T("a branch breaker of a PDU takes only what hangs on it", `pan("I:pd"); const k = F.el.by.get("pd").cc[0]; dsPn("cb", k.key); const a = st("Q:rk:s"), b = st("I:pd"); dsPn("cb", k.key); return a === "off" && b === "ok" && st("Q:rk:s") !== "off" && k.c.loads[0].id === "rk" || J([a, b, k.nm]);`);
+await T("each panel gives its lights, screen and tabs", `return ["I:up", "I:st", "I:pd", "I:ctl", "Q:rk:s"].every(id => { M.pn = {id, tab:"", q:""}; const X = dsPnOf(S, id)(); return X.nm && X.led.length > 1 && X.scr && Object.keys(X.tabs).includes("Events") && Object.values(X.tabs).every(h => typeof h === "string" && !/undefined|NaN|\\[object/.test(h + X.scr)); }); `);
 await T("the drawing is not touched by any of it", `const a = J(d); pan("I:up"); dsPn("mains", ""); dsPn("f", "inv"); dsCity(S); pan("I:ctl"); dsPn("down", ""); dsCard(S, D1, "ok"); return J(d) === a;`);
 
 head("v360 · HOW IT IS BUILT");
 {
   const a = src("96-dwg-sim.js"), b = src("97-dwg-sim-panel.js"), core = src("01-core.js");
-  W("the two new files load with the drawing editor, last, and are on the phone for a day without a signal", /"96-dwg-sim\.js",\s*"97-dwg-sim-panel\.js"\]/.test(core) && ["96-dwg-sim", "97-dwg-sim-panel"].every(f => src("sw.js").includes(`./min/${f}.js`)));
-  W("the mark by which the part is known to be whole is the last function of its last file", /function _dwNetReady\(\)\{ return true; \}\s*$/.test(b) && !/function _dwNetReady/.test(a));
+  W("the two new files load with the drawing editor, last, and are on the phone for a day without a signal", /"96-dwg-sim\.js",\s*"97-dwg-sim-panel\.js"/.test(core) && ["96-dwg-sim", "97-dwg-sim-panel"].every(f => src("sw.js").includes(`./min/${f}.js`)));
+  const L = (/"96-dwg-sim\.js"[^\]]*\]/.exec(core) || [""])[0].match(/[\w-]+\.js/g) || [], z = src(L[L.length - 1] || "");
+  W("the mark by which the part is known to be whole is the last function of its last file", L.length > 1 && /function _dwNetReady\(\)\{ return true; \}\s*$/.test(z) && L.slice(0, -1).every(f => !/function _dwNetReady/.test(src(f))), L.join());
   W("nothing of the simulation is written to the drawing or to the database", !/fbSave|dwEdBegin|dwEdChanged|localStorage|state\.drawings/.test(a + b));
   W("the screen says that it is a simulation", /not connected to real systems/.test(a));
 }

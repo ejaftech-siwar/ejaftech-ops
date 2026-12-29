@@ -10,7 +10,7 @@ module.exports = async function({vm, ctx, read, exists, check, head}){
 const W = (title, ok, why) => check(!!ok, title + " (v344)", title + " — not so", ok ? "" : String(why || ""));
 const src = f => exists(f) ? read(f).replace(/\r\n/g, "\n") : "";
 const code = t => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");     // comments may speak of it
-const files = fs.readdirSync(".").filter(f => /^\d\d-.*\.js$|^(index|report)\.html$|^(sw|pwa-manifest|firebase-init)\.js$/.test(f)).concat(fs.readdirSync("min").map(f => path.posix.join("min", f)));
+const files = fs.readdirSync(".").filter(f => /^\d{2,3}-.*\.js$|^(index|report)\.html$|^(sw|pwa-manifest|firebase-init)\.js$/.test(f)).concat(fs.readdirSync("min").map(f => path.posix.join("min", f)));
 const rpt = src("02-report-engine.js"), qh = src("48-qhse.js"), as = src("05-assets.js"), core = src("01-core.js"), css = src("app.css"), sw = src("sw.js"), pg = src("report.html");
 const fn = (t, a) => { const i = t.indexOf(a); if(i < 0) return ""; const e = t.indexOf("\n}", i); return t.slice(i, e < 0 ? undefined : e + 2); };
 
@@ -67,7 +67,7 @@ head("v344 · LAYOUT ON A PHONE");
   W("a box to type in gives way to the button beside it, and the wide rows stay in their card", /\.card input,\.card select,\.card textarea\{min-width:0/.test(css) && /\.an-grid\{[^}]*minmax\(0,1fr\)/.test(css) && /grid-template-columns:minmax\(0,1fr\);gap:7px/.test(fn(src("03-dashboard-logs.js"), "function dashStalledPanel(")));
   // every class written on a screen has a style, is found by code, or is on this list of names that need none
   const none = new Set("dl-code-add dtl-body dw-aim dw-calc-t dw-gridlbl dw-head dw-paper emp-leave-f ev-hr ev-list ev-tpl hr-code hz-card hz-grid hz-ic hz-l hz-note hz-s hz-v hz-wrap ksub nt-from nt-hist nb-off part-wait prj-id pu-name pu-sel rte-doc rte-t sgn-t".split(" "));
-  const js = files.filter(f => /^\d\d-/.test(f)).map(src), all = js.join("\n"), known = new Set();
+  const js = files.filter(f => /^\d{2,3}-/.test(f)).map(src), all = js.join("\n"), known = new Set();
   let m; const inCss = /\.([a-zA-Z][\w-]*)/g, inJs = /\.([a-zA-Z][\w-]+)[^{}`"'\n]{0,80}\{[^}\n]*:/g;
   const cssOnly = (css + src("theme.css") + (src("index.html").match(/<style[\s\S]*?<\/style>/g) || []).join("")).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{[^{}]*\}/g, "{}");
   while((m = inCss.exec(cssOnly))) known.add(m[1]); while((m = inJs.exec(all))) known.add(m[1]);

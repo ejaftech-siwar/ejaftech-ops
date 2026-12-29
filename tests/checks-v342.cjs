@@ -12,7 +12,7 @@ module.exports = async function({vm, ctx, read, exists, check, head}){
 const T = async (title, f) => { let r; try{ r = await f(); }catch(e){ r = "ERR " + e.message; } check(r === true, title + " (v342)", title + " — not so", r === false || r === undefined ? "" : String(r).slice(0, 200)); };
 const guard = (title, f) => { try{ f(); }catch(e){ check(false, "", title + " — stopped", e.message); } };   // several checks of one subject
 const ROOT = process.cwd(), SRC = {}, src = f => SRC[f] || (SRC[f] = exists(f) ? read(f).replace(/\r\n/g, "\n") : "");
-const MODS = fs.readdirSync(ROOT).filter(f => /^\d\d-.*\.js$/.test(f));
+const MODS = fs.readdirSync(ROOT).filter(f => /^\d{2,3}-.*\.js$/.test(f));
 
 /* ── Sign-in, start, permissions ─────────────────────────────────────────── */
 head("v342 · SIGN-IN, START, PERMISSIONS");
@@ -411,7 +411,7 @@ head("v342 · ASSETS, CLIENTS, USERS, E-MAIL, SETTINGS, BACKUP");
   const fn = (f, n) => { const s = src(f), m = new RegExp("^(?:async )?function " + n.replace("$", "\\$") + "\\s*\\(", "m").exec(s); if(!m) return ""; const l = s.indexOf("\n", m.index), one = s.slice(m.index, l); if(/\}\s*(\/\/.*)?$/.test(one) && (one.match(/\{/g) || []).length === (one.match(/\}/g) || []).length) return one + "\n"; const e = s.indexOf("\n}", m.index); return s.slice(m.index, e + 2) + "\n"; };
   const ALL = MODS.map(src).join("\n");
   await T("Scheduled Reports settings are kept (no global function has a second meaning)", () => !!(
-    (() => { const files = fs.readdirSync(ROOT).filter(f => /^\d\d-.*\.js$/.test(f)), own = {}, bad = [];
+    (() => { const files = fs.readdirSync(ROOT).filter(f => /^\d{2,3}-.*\.js$/.test(f)), own = {}, bad = [];
       files.forEach(f => { for(const m of src(f).matchAll(/^(?:async )?function ([A-Za-z_$][\w$]*)\s*\(/gm)) own[m[1]] = f; });
       files.forEach(f => { for(const m of src(f).matchAll(/^window\.([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function|\()/gm)) if(own[m[1]] && own[m[1]] !== f) bad.push(m[1]); });
       return !bad.length; })()
