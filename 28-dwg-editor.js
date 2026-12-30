@@ -476,7 +476,7 @@ function dwEdRenderContent(){
   const K = 2.6;   // paper mm → screen px for stroke widths
   E.els.zones.innerHTML = V.zones ? d.zones.map(z => dwZonePrims(z, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
   E.els.cov.innerHTML = V.cov && dwUpm(d) ? _dwCovHTML(d, o) : "";
-  if(E.els.tray) E.els.tray.innerHTML = V.tray !== false && typeof dwMepTrayPrims === "function" ? (d.trays || []).map(t => `<g data-t="${_dwEsc(t.id)}">${dwMepTrayPrims(t, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
+  if(E.els.tray) E.els.tray.innerHTML = V.tray !== false && typeof dwMepTrayPrims === "function" ? (d.trays || []).filter(t => dwTrayOn(t, V)).map(t => `<g data-t="${_dwEsc(t.id)}">${dwMepTrayPrims(t, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
   E.els.cab.innerHTML = V.cab ? d.cables.filter(c => dwCabOn(c, d, V)).map(c => `<g data-c="${_dwEsc(c.id)}">${dwCablePrims(c, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") + (typeof dwBldInPrims === "function" ? dwBldInPrims(d, V, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("") : "") : "";
   // v329: ground areas, pools and parking bays lie under the walls, cables and devices
   const _under = it => { const Kd = dwKind(it.k); return !!(Kd && Kd.under); };

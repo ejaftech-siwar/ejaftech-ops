@@ -456,11 +456,12 @@ function _dw3MdRack(K, it){
   return {g, h};
 }
 // Cameras: bullet and ANPR on a wall bracket, dome, PTZ on an arm, fisheye.
+const _dwWm = g => g.children.forEach(m => { m.userData.wm = 1; });      // v375: the parts so far are its wall mount; a camera under a ceiling has none (88)
 function dw3MdCam(it, K0, col, mat){
   const K = _dw3MdKit(mat), g = new THREE.Group(), wh = "#EEEEEA", gl = "#1A222C", k = it.k;
   if(K0.cam === "ptz"){
     K.box(g, -0.36, 0, 0.02, 0.02, 0.12, 0.16, wh);                          // wall plate
-    K.box(g, -0.18, 0, 0.1, 0.36, 0.06, 0.05, wh);                           // arm
+    K.box(g, -0.18, 0, 0.1, 0.36, 0.06, 0.05, wh); _dwWm(g);                 // arm
     K.cyl(g, 0, 0, -0.1, 0.09, 0.2, wh);                                      // housing
     K.cyl(g, 0, 0, 0.09, 0.092, 0.01, col);
     K.sph(g, 0, 0, -0.1, 0.085, gl, "lo", {op:0.85});
@@ -470,14 +471,14 @@ function dw3MdCam(it, K0, col, mat){
     K.sph(g, 0, 0, -0.04, 0.035, gl, "lo");
   } else if(k === "cam_dome"){
     K.cyl(g, -0.1, 0, 0.03, 0.06, 0.02, wh, "x");
-    K.box(g, -0.05, 0, 0.01, 0.1, 0.05, 0.03, wh);
+    K.box(g, -0.05, 0, 0.01, 0.1, 0.05, 0.03, wh); _dwWm(g);
     K.cyl(g, 0, 0, -0.03, 0.07, 0.04, wh);
     K.cyl(g, 0, 0, 0.005, 0.072, 0.006, col);
     K.sph(g, 0, 0, -0.03, 0.055, gl, "lo", {op:0.8});
   } else {
     const big = k === "cam_anpr" ? 1.3 : 1, r = 0.045 * big, L = 0.26 * big;
     K.box(g, -0.2, 0, -0.06, 0.012, 0.09, 0.12, wh);                         // wall plate
-    K.rod(g, [-0.2, 0, 0], [0.75, 0, 0.66], 0.15, 0.015, wh);               // bracket
+    K.rod(g, [-0.2, 0, 0], [0.75, 0, 0.66], 0.15, 0.015, wh); _dwWm(g);     // bracket
     const h = new THREE.Group(); h.position.set(0, 0, 0.1); h.rotation.y = 0.18; g.add(h);
     K.cyl(h, 0, 0, 0, r, L, wh, "x");
     K.box(h, 0.01, 0, r * 0.9, L + 0.04, r * 2.4, 0.008, wh);              // sun shield

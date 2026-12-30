@@ -591,7 +591,11 @@ function _dwLbNameAt(t, h){
   if(!t.in) return [1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4.2, -4.2].map(k => [0, k * t.h]); const w = t.em * h / 2 + 0.4 * h, L = [t.in[0] - 1.3 * h, t.in[1] - 1.1 * h, t.in[3] - w, t.in[2] - w], S = L.map(v => Math.max(0.45 * h, v / 12)), out = [];
   for(let i = 1; i < 14; i++) [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach((v, k) => { const s = Math.min(i * S[k], L[k]); if(s > 0 && s > (i - 1) * S[k]) out.push([v[0] * s, v[1] * s]); }); return out;
 }
-// Ln (v375): the cables [x1, y1, x2, y2, …]: a number or a name goes beside them where there is room
+// Ln (v375): the cables, the conduits and the faces of the walls [x1, y1, x2, y2, …]: a number or a name goes beside them where there is room
+function dwLbLines(d, V, cab, tray, arch){
+  const L = c => (c.pts || []).length > 3, W = arch && !(V && V.arch && V.arch.walls === false) && (d.walls || []).length && d.walls.length < 1500 && typeof dwArchModel === "function" ? dwArchModel(d).recs : [];
+  return (cab ? (d.cables || []).filter(c => L(c) && dwCabOn(c, d, V)) : []).concat(tray ? (d.trays || []).filter(t => t.t === "conduit" && L(t) && dwTrayOn(t, V)) : []).map(c => c.pts).concat(W.flatMap(r => [r.L, -r.R].map(k => [r.w.a[0] + r.nrm[0] * k, r.w.a[1] + r.nrm[1] * k, r.w.b[0] + r.nrm[0] * k, r.w.b[1] + r.nrm[1] * k])));
+}
 function dwLbPlace(T, s, far, Zs, Ln){
   const N = T.length, out = new Array(N).fill(null), M = new Map(), hs = T.map(t => t.h).sort((a, b) => a - b), cell = Math.max(1e-9, (hs[N >> 1] || 1) * 5), key = (i, j) => i * 73856093 ^ j * 19349663;
   const put = (b, id) => { for(let i = Math.floor(b[0] / cell); i <= Math.floor(b[2] / cell); i++) for(let j = Math.floor(b[1] / cell); j <= Math.floor(b[3] / cell); j++){ const k = key(i, j); let a = M.get(k); if(!a){ a = []; M.set(k, a); } a.push([b, id]); } };
@@ -616,7 +620,7 @@ function dwLbFit(){
   const E = _dwE; if(!E || !E.els || !E.els.items || typeof E.els.items.querySelectorAll !== "function") return; E._lbT = 0; E._lbS = E.s;
   const els = [], T = [], rd = (g, one) => { if(g && g.querySelectorAll) g.querySelectorAll("text[data-b]").forEach(e => { const v = e.getAttribute("data-b").split("|"), n = v.map(Number); if(one && n[0] !== one) return; els.push(e); T.push({p:n[0], x:n[1], y:n[2], h:n[3], r:n[4], al:v[5], va:v[6], em:n[7] * DW_LB_EM, cx:n[8], cy:n[9], R:n[0] === 2 ? 0 : n[10] || 0, l2:n[0] === 2 ? 0 : (n[11] || 0) & 1, u:n[0] === 2 ? 0 : (n[11] || 0) & 2, mk:n[0] === 2 ? 0 : (n[11] || 0) & 4, in:n[0] === 2 && n.length > 11 ? n.slice(8, 12) : null}); }); };
   if(!E.els.items.classList.contains("dw-nolbl")) rd(E.els.items); if(E.els.under && !E.els.under.classList.contains("dw-nolbl")) rd(E.els.under); rd(E.els.arch); rd(E.els.names); rd(E.els.cab); rd(E.els.tray); rd(E.els.zones); if(T.length > 6000) return;
-  const o = dwOrigin(E.d), Ln = E.view.cab && (E.d.cables || []).length < 3000 ? (E.d.cables || []).filter(c => (c.pts || []).length > 3 && dwCabOn(c, E.d, E.view)).map(c => c.pts.map((v, i) => v - o[i % 2])) : null, R = dwLbPlace(T, E.s, (E.boost || 1) > 1.5, null, Ln);
+  const o = dwOrigin(E.d), Ln = (E.d.cables || []).length < 3000 ? dwLbLines(E.d, E.view, E.view.cab, E.view.tray !== false, true).map(p => p.map((v, i) => v - o[i % 2])) : null, R = dwLbPlace(T, E.s, (E.boost || 1) > 1.5, null, Ln);
   els.forEach((e, i) => { const t = T[i], r = R[i], was = e._lb || ""; if(!r){ if(was !== "-"){ e.setAttribute("display", "none"); e._lb = "-"; } return; }
     const k = r === t || (r.x === t.x && r.y === t.y && r.h === t.h) ? "" : [r.x, r.y, r.h, r.al, r.va].join("|"); if(k === was) return; if(was === "-") e.removeAttribute("display"); e._lb = k;
     e.setAttribute("transform", `translate(${_dwN(r.x)} ${_dwN(r.y)}) scale(1 -1)${t.r ? ` rotate(${_dwN(-t.r)})` : ""}`); e.setAttribute("font-size", _dwN(r.h)); e.setAttribute("text-anchor", r.al === "c" ? "middle" : r.al === "r" ? "end" : "start"); e.setAttribute("dominant-baseline", r.va === "m" ? "central" : r.va === "t" ? "hanging" : "auto"); if(t.l2 && e.firstElementChild) e.firstElementChild.setAttribute("dy", _dwS2Dy(r.va)); });

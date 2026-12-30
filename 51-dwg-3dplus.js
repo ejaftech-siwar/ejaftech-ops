@@ -663,17 +663,6 @@ if(typeof dwRtCableHTML === "function"){
       <div class="dw-note">${_dwEsc(note)}${L.drop ? ` Drop between levels: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.drop) : String(L.drop))} m, added to the length, with an elbow at its foot.` : ""}${L.riser ? ` Riser at the cylinder: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.riser) : String(L.riser))} m, added to the length.` : ""}</div></div>` + h;
   };
 }
-if(typeof dwRtPaletteHTML === "function"){
-  const _dw3pPal = dwRtPaletteHTML;
-  dwRtPaletteHTML = function(sys){
-    const h = _dw3pPal(sys), E = _dwE; if(!h || !E || !E.canEdit) return h;
-    const b = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
-    let add = "";
-    if(sys === "sup") add = b("↧ Drop pipe into the floor void", "dw3pTool('pipe','sup')", "red");
-    if(sys === "dc" && typeof dwCbTypesFor === "function" && dwCbTypesFor("dc", E.d).length) add = b("〰 Cable under the raised floor", "dw3pTool('cable','dc')");
-    return add ? h.replace(/<\/div>$/, add + "</div>") : h;
-  };
-}
 // A tool picked any other way draws at the ceiling.
 if(typeof window.dwSetMode === "function"){
   const _dw3pSetMode = window.dwSetMode;

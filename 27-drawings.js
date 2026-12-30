@@ -710,8 +710,8 @@ function dwCablePrims(c, d, opt){
     if(ang > 90) ang -= 180; if(ang < -90) ang += 180;
     const L = dwCableLen(c, d);
     const ty = d && d.cabTy !== false && typeof dwRtCabShort === "function" ? dwRtCabShort(c, d) : "";   // v314: the cable's type on its label
-    const nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1;      // v352
-    const s = [c.tag, nq > 1 ? `${nq} × ${ty || "cables"}` : ty, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
+    const nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1, cd = ty && c.cd && typeof dwCdSh === "function" ? " in " + dwCdSh(c.cd) : "";      // v352; cd (v375): its own conduit
+    const s = [c.tag, (nq > 1 ? `${nq} × ${ty || "cables"}` : ty) + cd, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
     const a = ang * Math.PI / 180, o = dwTxtH(d) * 0.26;      // v375: beside its line, so that the line does not run through its letters
     if(s) out.push({t:"x", s, x:mx - Math.sin(a) * o, y:my + Math.cos(a) * o, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true, lb:{p:5, L:bl, o}});      // L: the length it may slide along
   }

@@ -544,11 +544,11 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(V.blind && dwUpm(d) && sysOn("cctv") && typeof dwBlindPrims === "function") dwPaintPrims(P, dwBlindPrims(d, V.blv), xf);      // v355
   if(V.det && dwUpm(d) && sysOn("fa") && typeof dwDetCovPrims === "function") (d.items || []).forEach(it => dwPaintPrims(P, dwDetCovPrims(it, d), xf));   // v325
   if(d.lux && d.lux.on && sysOn("lit") && typeof dwLxPrims === "function") dwPaintPrims(P, dwLxPrims(d), xf);   // v371: light levels
-  if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf, held));
+  if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => { if(dwTrayOn(t, V)) dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf, held); });
   if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf, held); });
   (d.items || []).filter(it => !under(it)).forEach(paintItem);
   if(o.cab !== false && typeof dwBldInPrims === "function") dwPaintPrims(P, dwBldInPrims(d, V, {label:o.lbl !== false}), xf);      // v345: cables that come from other floors
-  if(held.length) _dwPaintHeld(P, held, xf, o.bg !== false ? bg : null, A, o.cab !== false ? (d.cables || []).filter(c => (c.pts || []).length > 3 && dwCabOn(c, d, V)).map(c => c.pts) : null);
+  if(held.length) _dwPaintHeld(P, held, xf, o.bg !== false ? bg : null, A, dwLbLines(d, V, o.cab !== false, o.cab !== false && V.tray !== false, o.arch !== false));
   if(V.notes !== false) (d.notes || []).forEach(n => dwPaintPrims(P, dwNotePrims(n, d), xf));
   // v355: faults, the differences between two revisions, and handover notes, over everything
   if(V.flt && typeof dwFaultPrims === "function") dwPaintPrims(P, dwFaultPrims(d, dwFaults(d), dwSymR(d)), xf);

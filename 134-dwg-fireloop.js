@@ -27,7 +27,7 @@
 //  cd: {m, w}: it lies in a conduit of its own.
 //
 //  Wraps dwCablePrims, dwItemPrims (27, 71, 85), dwEdChanged, dwEdRenderSel (28),
-//  dwRkItemHTML (41), dwMepCableHTML (33), dwRtPaletteHTML (47), dwCbAcc,
+//  dwRkItemHTML (41), dwMepCableHTML (33), dwCbAcc,
 //  dwCbAllChecks (45), dwGsSheetPages, dwGsPaint, dwGsMenuItems, dwGsSheets,
 //  dwGsBoq (46) and dwLegendRows (29).
 // ═══════════════════════════════════════════════════════════════════════════
@@ -384,7 +384,7 @@ function _flSpot(G, d){
   })); return G.spot = b;
 }
 const _flGap = (d, h) => Math.max(0.42 * h, 0.4 * dwSymR(d));      // from the line to the text beside it: past the arrow
-function dwFlLb(G, d){ const L = dwFlLen(G, d), c = G.legs[0].c; return [_flNm(G), _flPl(G.D.length + G.sp.length, "device"), L.ok ? dwFmtLen(L.to) + " m" : "", d.cabTy !== false && typeof dwRtCabShort === "function" ? dwRtCabShort(c, d) : ""].filter(Boolean).join(" \u00B7 "); }
+function dwFlLb(G, d){ const L = dwFlLen(G, d), c = G.legs[0].c; return [_flNm(G), _flPl(G.D.length + G.sp.length, "device"), L.ok ? dwFmtLen(L.to) + " m" : "", d.cabTy !== false && typeof dwRtCabShort === "function" ? dwRtCabShort(c, d) + (c.cd ? " in " + dwCdSh(c.cd) : "") : ""].filter(Boolean).join(" \u00B7 "); }
 // Whether the piece of a cable that ends with point b runs through a strip: from x, y along ux, uy for w, h wide on each side
 function _flIn(p, b, x, y, ux, uy, w, h){ let t0 = 0, t1 = 1; const ax = p[b - 2] - x, ay = p[b - 1] - y, dx = p[b] - p[b - 2], dy = p[b + 1] - p[b - 1]; for(const [s, v, lo, hi] of [[ax * ux + ay * uy, dx * ux + dy * uy, 0, w], [ay * ux - ax * uy, dy * ux - dx * uy, -h, h]]){ if(Math.abs(v) < 1e-9){ if(s < lo || s > hi) return false; continue; } const a = (lo - s) / v, c = (hi - s) / v; t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c)); if(t0 > t1) return false; } return true; }
 // Where the number of a device stands when nothing is in its way → [x0, y0, x1, y1]
@@ -466,15 +466,12 @@ function dwFlCableHTML(c){
 }
 window.dwFlFix = function(v){ const E = _dwE, c = _dwSelObj(); if(!E || !E.canEdit || !c) return; const q = dwFlModel(E.d).leg.get(c.id); dwEdBegin(); (q ? q.L.legs.concat(q.L.sp).map(l => l.c) : [c]).forEach(x => { if(v) x.cd = {m:v.split("|")[0], w:Number(v.split("|")[1]) || 20}; else delete x.cd; }); dwEdChanged(); dwEdPanel(); };
 const _flMc0 = dwMepCableHTML; dwMepCableHTML = function(c){ let h = ""; try{ h = dwFlCableHTML(c); }catch(e){ console.warn("loops", e); } return h + _flMc0(c); };
-// In the list of devices of the fire alarm
-const _flPal0 = dwRtPaletteHTML;
-dwRtPaletteHTML = function(sys){ const h = _flPal0(sys), E = _dwE; return sys !== "fa" || !h || !E || !E.canEdit ? h : h.replace('<div class="dw-rt-row">', `<div class="dw-rt-row"><button type="button" class="red" onclick="dwFlOpen()">\u27F2 Wire the loop</button>`); };
 
 // ── A conduit of the cable's own ────────────────────────────────────────────
 const DW_FL_RED = "#C62828";
 function dwCdLb(q){ const M = DW_RT_CMAT[q && q.m] || DW_RT_CMAT.pvc; return `${M.sh} conduit \u00D8${Number(q && q.w) || 20}`; }
-// How it looks in 3D (133): red, as fire alarm conduits are
-function dwCdOf(c){ const q = c && c.cd; if(!q || !DW_RT_CMAT[q.m]) return null; return Object.assign(dwCkSkin({mat:q.m, w:Number(q.w) || 20}), {c:DW_FL_RED, m:/^(gi|emt|imc)$/.test(q.m) ? "paint" : "plastic", nm:"Fire alarm conduit " + DW_RT_CMAT[q.m].sh}); }
+// How it looks in 3D (133): red where it is for fire
+function dwCdOf(c){ const q = c && c.cd; if(!q || !DW_RT_CMAT[q.m]) return null; const s = typeof _dw3 !== "undefined" && _dw3 && _dw3.d ? dwCbSysOf(c, _dw3.d) : c.sys || ""; return Object.assign(dwCkSkin({mat:q.m, w:Number(q.w) || 20, sys:s}), {nm:`${(DW_SYS[s] || {lb:"Cable"}).lb} conduit ${DW_RT_CMAT[q.m].sh}`}); }
 // No clips on a cable that lies in a conduit
 const _flAcc0 = dwCbAcc; dwCbAcc = function(c, d){ const A = _flAcc0(c, d); if(c && c.cd) A.rows = A.rows.filter(r => r.k !== "clip" || r.set); return A; };
 
@@ -501,11 +498,9 @@ if(typeof dwCbAllChecks === "function"){ const _flChk0 = dwCbAllChecks; dwCbAllC
 function dwFlHoles(d){ const W = _cwWalls(d); if(!W.length) return 0; let n = 0; (d.cables || []).forEach(c => { if(!c.fl || !_flC(c)) return; const p = c.pts; for(let i = 2; i < p.length; i += 2) n += _cwCross(W, [p[i - 2], p[i - 1]], [p[i], p[i + 1]]) % 4; }); return n; }
 const _flBoq0 = dwGsBoq;
 dwGsBoq = function(d, add){
-  _flBoq0(d, add); const sys = DW_SYS.fa.lb, put = (k, lb, u, q) => { if(q > 0) add(k, ["", _dwCbLbOv(d, k) || lb, _dwCbModel(d, k), sys, u, q]); }, L = (d.cables || []).filter(c => c.fl || c.cd), cd = new Map();
+  _flBoq0(d, add); const sys = DW_SYS.fa.lb, put = (k, lb, u, q) => { if(q > 0) add(k, ["", _dwCbLbOv(d, k) || lb, _dwCbModel(d, k), sys, u, q]); }, L = (d.cables || []).filter(c => c.fl);
   put("fl|iso", "Short-circuit isolator of the fire alarm loop, in the base or as a module (EN 54-17)", "No.", (d.items || []).filter(it => _flIs(it) && (it.p || {}).iso).length); if(!L.length) return; put("fl|slv", "Sleeve through a wall for a fire alarm cable, closed with fire stop on both faces", "No.", dwFlHoles(d));
-  if(L.some(c => c.fl)) put("fl|eol", "End of line device of a fire alarm circuit", "No.", dwFlModel(d).L.filter(G => G.fl && G.pn && !G.closed).length);
-  L.forEach(c => { if(!c.cd) return; const l = dwCableLen(c, d); if(!l.ok) return; const k = c.cd.m + "|" + (Number(c.cd.w) || 20), q = cd.get(k) || {m:0, s:new Set()}; q.m += l.plan + l.vert; [c.from, c.to].forEach(id => { if(_flIs((d.items || []).find(x => x.id === id))) q.s.add(id); }); cd.set(k, q); });
-  cd.forEach((q, k) => { const [m, w] = k.split("|"), M = DW_RT_CMAT[m] || DW_RT_CMAT.pvc; put("fl|cd|" + k, `Conduit \u00D8${w} mm, ${_dwPoLc(M.lb)}, red, for the fire alarm (${M.std})`, "m", Math.ceil(q.m)); put("fl|cc|" + k, `Coupler ${M.sh} \u00D8${w} mm, red (estimate)`, "No.", Math.ceil(q.m / 3)); put("fl|cs|" + k, `Saddle for conduit \u00D8${w} mm, every 1.2 m (estimate)`, "No.", Math.ceil(q.m / 1.2)); put("fl|cb|" + k, `Conduit box \u00D8${w} mm at each device, red`, "No.", q.s.size); });
+  put("fl|eol", "End of line device of a fire alarm circuit", "No.", dwFlModel(d).L.filter(G => G.fl && G.pn && !G.closed).length);
 };
 // The schedule: every loop in the order of its cable
 function dwFlRows(d){
@@ -531,6 +526,3 @@ if(typeof dwGsSheetPages === "function"){
   };
 }
 Object.assign(window, {DW_FL, dwFlIsoPrims, dwFlModel, dwFlPlan, dwFlAdd, dwFlTend, dwFlChecks, dwFlRows, dwFlLen, dwFlAdr, dwFlLb, dwFlHoles, dwCdOf, dwCdLb});
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

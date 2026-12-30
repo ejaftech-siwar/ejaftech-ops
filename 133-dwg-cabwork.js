@@ -70,7 +70,7 @@ function _ckClip(S, key, q, t, up, r, o){
 function dwCkStart(d, K, X, Y, mat, ceilOf, cut, root){
   if(typeof _dwTsSoup !== "function" || typeof dwArchModel !== "function") return null; const u = dwUpm(d) || 1, x0 = X(0), y0 = Y(0), M = dwArchModel(d), W = [];
   M.recs.forEach(r => { const c = (r.L - r.R) / 2; W.push({x:X(r.w.a[0] + r.nrm[0] * c), y:Y(r.w.a[1] + r.nrm[1] * c), dx:r.dir[0], dy:r.dir[1], T:(r.T || 0.2 * u) / u, L:Math.hypot(r.w.b[0] - r.w.a[0], r.w.b[1] - r.w.a[1]) / u, h:Number(r.w.h) > 0 ? Number(r.w.h) : 3, glass:r.ty === "glass", O:[...M.O.values()].filter(o => o.r === r).map(o => [o.s0 / u, o.s1 / u, (o.o.k === "win" ? Number(o.o.sill) || 0 : 0) + (Number(o.o.ht) || 2.1)])}); });
-  return {d, K, X, Y, mat, u, cut, ceilOf, W, root, det:K.det ? K.det() : 1, S:_dwTsSoup(), rm:new Map(), nE:new Map(), mt:new Map(), clip:[], path:new Map(), tr:new Map((d.trays || []).map(t => [t.id, t])), ix:x => (x - x0) * u, iy:y => (y - y0) * u};
+  return {d, K, X, Y, mat, u, cut, ceilOf, W, root, det:K.det ? K.det() : 1, S:_dwTsSoup(), lw:[], rm:new Map(), nE:new Map(), mt:new Map(), clip:[], path:new Map(), tr:new Map((d.trays || []).map(t => [t.id, t])), ix:x => (x - x0) * u, iy:y => (y - y0) * u};
 }
 // The ceiling over a place (metres): {h, cl: a false ceiling, no: in no room, there is nothing to fix to}
 function _ckRoom(J, x, y){ const a = J.ix(x), b = J.iy(y), r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(J.d, a, b) : null; let q = r && J.rm.get(r.id); if(!q){ q = {h:J.ceilOf(a, b), cl:!!(r && r.cl && DW_CEIL_TY[r.cl]), no:!r}; if(r) J.rm.set(r.id, q); } return q; }
@@ -87,12 +87,15 @@ function _ckBeside(J, A, B, reach, both){
   J.W.forEach(w => { if(Math.abs(w.dx * uy - w.dy * ux) > 0.05) return; const vx = w.x - A[0], vy = w.y - A[1], s = vx * -uy + vy * ux, e = Math.abs(s) - w.T / 2; if(e > reach || e < -0.03) return; const a = vx * ux + vy * uy, b = a + (w.dx * ux + w.dy * uy) * w.L; if(Math.min(Math.max(a, b), L) - Math.max(Math.min(a, b), 0) < Math.min(0.5, L * 0.5)) return; const g = s > 0 ? 1 : -1; out.push({n:[-uy * g, ux * g, 0], e, g}); });
   out.sort((a, b) => a.e - b.e); return both ? out : out[0] || null;
 }
+// How wide each lane is: a thick cable, or a conduit with the feet of its saddles, needs more room beside it than a thin cable
+function dwCkLanes(J, way){ way.forEach((w, c) => { const T = DW_CABLES[c.t] || {}; if(T.pipe) return; const q = c.cd && typeof dwCdOf === "function" ? dwCdOf(c) : null; J.lw[w.n] = Math.max(J.lw[w.n] || 0, q ? 2 * q.r + 0.028 : ((Number(c.od) > 0 ? Number(c.od) : T.od || 6) + 8) / 1000); }); }
+function _ckAtLane(J, k, st){ const W = i => Math.max(DW_CK.gap, J.lw[i] || 0); let s = 0; for(let i = k; i > 0; i -= st){ const b = Math.max(0, i - st); s += (W(i) + W(b)) / 2; } return s; }      // st 1: all to one side, 2: left and right in turn
 // Moves a line to its lane, each leg to the side that is free: the same side for every cable that lies on that line
 function _ckLane(J, P, lane){
   if(!lane || P.length < 2) return P; const G = [];
   for(let i = 1; i < P.length; i++){
     const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if(L < 1e-4) continue; let ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; const f = ux < -1e-6 || Math.abs(ux) <= 1e-6 && uy < 0 ? -1 : 1, B = _ckBeside(J, a, b, 0.3, 1), l = B.some(q => q.g * f > 0), r = B.some(q => q.g * f < 0);
-    const o = (l && !r ? -lane : r && !l ? lane : (lane % 2 ? 1 : -1) * Math.ceil(lane / 2)) * DW_CK.gap * f; G.push({a:[a[0] - uy * o, a[1] + ux * o], b:[b[0] - uy * o, b[1] + ux * o], ux, uy});
+    const o = (l && !r ? -_ckAtLane(J, lane, 1) : r && !l ? _ckAtLane(J, lane, 1) : (lane % 2 ? 1 : -1) * _ckAtLane(J, lane, 2)) * f; G.push({a:[a[0] - uy * o, a[1] + ux * o], b:[b[0] - uy * o, b[1] + ux * o], ux, uy});
   }
   if(!G.length) return P; const Q = [G[0].a];
   for(let i = 1; i < G.length; i++){ const p = G[i - 1], q = G[i], k = p.ux * q.uy - p.uy * q.ux; if(Math.abs(k) < 0.08){ Q.push(p.b, q.a); continue; } const t = ((q.a[0] - p.a[0]) * q.uy - (q.a[1] - p.a[1]) * q.ux) / k; Q.push([p.a[0] + p.ux * t, p.a[1] + p.uy * t]); }
@@ -134,7 +137,7 @@ function _ckOut(W, L){
 // ── One cable ───────────────────────────────────────────────────────────────
 // o: {c, T, w: its lay (113), p: its points, z: the height 47 gives it, E: its two ends}. Answers true when it took the cable
 function dwCkTake(J, o){
-  const c = o.c, T = o.T, r = Math.max(0.0015, (Number(c.od) > 0 ? Number(c.od) : T.od || 6) / 2000), tr = (c.tr || []).map(id => J.tr.get(id)).filter(Boolean), cd = tr.filter(t => t.t === "conduit"), typed = c.z != null && c.z !== "" && Number(c.z) !== 0;
+  const c = o.c, T = o.T, bur = Number(c.z) < 0, own = c.cd && typeof dwCdOf === "function" ? Object.assign(dwCdOf(c) || {}, {bur}) : null, r = own && own.r ? own.r : Math.max(0.0015, (Number(c.od) > 0 ? Number(c.od) : T.od || 6) / 2000), tr = (c.tr || []).map(id => J.tr.get(id)).filter(Boolean), cd = tr.filter(t => t.t === "conduit"), typed = c.z != null && c.z !== "" && Number(c.z) !== 0;
   let P = []; for(let i = 0; i < o.p.length; i += 2) P.push([J.X(o.p[i]), J.Y(o.p[i + 1])]);
   let z = o.z; const uf = c.lv === "uf", rz = c.rp ? c.rz > 0 ? c.rz : o.z : 0;      // c.rp: a piece that comes out of a tray (1: at its start, 2: at its end), at the height rz
   if(c.rp){ const far = o.E.find(Boolean); z = uf || rz < 1 && dw3pVoid(J.d, o.p[0], o.p[1]) > rz ? r + DW_CK.air : rz >= 1.8 && !typed || far && far.c ? null : rz; }
@@ -145,8 +148,8 @@ function dwCkTake(J, o){
   if(z == null && Math.min(...P.map(q => _ckZ(_ckRoom(J, q[0], q[1]), r))) > J.cut) return true;
   P = _ckLane(J, P, o.w ? o.w.n : 0); E.forEach((e, i) => { if(!e) return; const q = P[i ? P.length - 1 : 0]; if(e.c){ if(Math.hypot(q[0] - e.x, q[1] - e.y) > 0.03) i ? P.push([e.x, e.y]) : P.unshift([e.x, e.y]); } else if(e.n && e.it){ const h = dwCkEdge(e.it, J.d); if(h) e.z = Math.min((z == null ? _ckZ(_ckRoom(J, q[0], q[1]), r) : z) < h[0] ? h[0] : h[1], J.cut); } });      // to the edge of its device: the upper one, or the lower one when it comes from the floor
   P = _ckSeat(P, E, r);
-  const W = _ckWay(J, P, r, {z, rz, r0:c.rp & 1, r1:c.rp & 2, E}); if(!W) return true; const L = cd.length && _dw3.ckC && _dw3.ckC.root === J.root ? _dw3.ckC.L.filter(q => cd.some(t => t.id === q.id)) : [], own = c.cd && typeof dwCdOf === "function" ? dwCdOf(c) : null;
-  _ckOut(W, L).forEach(q => { if(own) return _ckPipe(J, q, own); _ckTube(J.S, _ckKey(J, T.c, r), _rlBend(q.Q, Math.max(0.03, r * 12), J.det > 1 ? 5 : 2), r, J.det > 1 ? 8 : 5); _ckHold(J, q, r, T.fr ? {k:"cl|#C3C8CB|Metal cable clip", w:0.009, f:0.011, step:dwCbPar(J.d, "clip") || 0.4} : {k:"cl|#E9EBEC|Cable clip", w:0.006, f:0.008, step:0.6}); _ckSleeves(J, q, r, T.fr); }); if(T.fr && !own && !L.length) [0, 1].forEach(i => _ckGland(J, W, E[i], i, r));
+  const W = _ckWay(J, P, r, {z, rz, r0:c.rp & 1, r1:c.rp & 2, E}); if(!W) return true; const L = cd.length && _dw3.ckC && _dw3.ckC.root === J.root ? _dw3.ckC.L.filter(q => cd.some(t => t.id === q.id)) : [];
+  _ckOut(W, L).forEach(q => { if(own && own.r) return _ckPipe(J, q, own); _ckTube(J.S, _ckKey(J, T.c, r), _rlBend(q.Q, Math.max(0.03, r * 12), J.det > 1 ? 5 : 2), r, J.det > 1 ? 8 : 5); if(!bur) _ckHold(J, q, r, T.fr ? {k:"cl|#C3C8CB|Metal cable clip", w:0.009, f:0.011, step:dwCbPar(J.d, "clip") || 0.4} : {k:"cl|#E9EBEC|Cable clip", w:0.006, f:0.008, step:0.6}); _ckSleeves(J, q, r, T.fr); }); if(T.fr && !own && !L.length) [0, 1].forEach(i => _ckGland(J, W, E[i], i, r));
   const k = c.id; if(!J.path.has(k)) J.path.set(k, []); J.path.get(k).push(W.Q); return true;
 }
 // Where a fire cable goes into its device: a gland, on the side of the round box or on the edge of the panel
@@ -185,7 +188,7 @@ function dwCkSkin(t){
 function _ckPipe(J, W, S){
   const key = `cd|${S.c}|${S.r}|${S.m}|${S.nm}`, R = Math.max(0.05, S.r * (S.stiff ? 7 : 5)); _ckTube(J.S, key, _rlBend(W.Q, R, J.det > 1 ? 7 : 3), S.r, J.det > 1 ? 14 : 7, 1);
   if(S.stiff && J.det > 1) for(let i = 1; i < W.Q.length; i++){ const a = W.Q[i - 1], b = W.Q[i], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), t = _ckTo(a, b), n = Math.floor((L - 0.3) / 3); for(let k = 1; k <= n; k++){ const q = _ckAt(a, t, k * L / (n + 1)); _ckTube(J.S, key, [_ckAt(q, t, -0.028), _ckAt(q, t, 0.028)], S.r + 0.0022, 14, 1); } }      // a coupler every 3 m
-  _ckHold(J, W, S.r, {k:`cl|${S.m === "galv" ? "#C3C8CB" : S.c}|Saddle`, w:0.014, f:0.013, two:1, step:1.2}); if(J.det > 1) _ckSleeves(J, W, S.r, 1);
+  if(!S.bur) _ckHold(J, W, S.r, {k:`cl|${S.m === "galv" ? "#C3C8CB" : S.c}|Saddle`, w:0.014, f:0.013, two:1, step:1.2}); if(J.det > 1) _ckSleeves(J, W, S.r, 1);
 }
 // t: a conduit of the drawing that is not in the ground
 function dwCkConduit(J, t){
