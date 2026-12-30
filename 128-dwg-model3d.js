@@ -74,6 +74,5 @@ function dwMxFinish(G){
   }catch(e){ console.warn("3d file finish", e); } return (_dwMxPc[k] = out);
 }
 Object.assign(window, {dwMxTris, dwMxFinish});
-window._dwNetReady = _dwNetReady;
-// Answers when this whole part has loaded.
-function _dwNetReady(){ return true; }
+// Answers when this file has loaded.
+function _dwModelReady(){ return true; }

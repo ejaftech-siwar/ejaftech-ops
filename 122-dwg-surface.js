@@ -60,7 +60,7 @@ DW_FX_ADD.rel = {
   }};
 // Clear coat: a thin sharp mirror over the paint of a car, stronger towards its edges
 DW_FX_ADD.coat = {
-  on:m => !!(m.isMeshStandardMaterial && m.userData && m.userData.cls === "body"),
+  on:m => !!(m.isMeshStandardMaterial && m.userData && /^body[mp]?$/.test(m.userData.cls || "")),
   go(sh){
     sh.fragmentShader = sh.fragmentShader.replace("#include <output_fragment>", `
 	#if defined( USE_ENVMAP )

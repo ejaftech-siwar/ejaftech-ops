@@ -7,21 +7,30 @@
 //  every picture of the viewer (depth, normals) sees the same body.
 // ═══════════════════════════════════════════════════════════════════════════
 const ME_COL = {
-  skin:[["light", "#E8B99A"], ["fair", "#DDA685"], ["tan", "#CF9870"], ["brown", "#9C6844"], ["dark", "#5F3D29"]],
-  hair:[["black", "#15110F"], ["darkbrown", "#2B1D16"], ["brown", "#5A3A24"], ["grey", "#7F7C78"], ["white", "#D9D6D0"]],
-  vest:[["brown", "#633C22"], ["navy", "#1D2D4F"], ["royal", "#03308B"], ["black", "#1C1E21"], ["grey", "#6C737A"], ["olive", "#555A36"], ["green", "#1F5A41"], ["beige", "#BFA47C"], ["burgundy", "#6A1F2B"], ["red", "#B3261E"], ["white", "#E9EAE8"], ["yellow", "#D8E800"], ["orange", "#FF6A13"]],
-  top:[["white", "#EDEFEE"], ["sky", "#A9C4DC"], ["navy", "#22335A"], ["black", "#1B1C1F"], ["grey", "#8C9399"], ["teal", "#0B8794"], ["red", "#A92A2A"], ["beige", "#D3C3A5"]],
-  pants:[["denim", "#33445F"], ["black", "#1E2023"], ["khaki", "#A48C66"], ["grey", "#565C63"], ["navy", "#1F2A44"], ["olive", "#4F5236"]],
-  shoe:[["brown", "#5B3A22"], ["black", "#1A1A1C"], ["tan", "#A9763F"], ["white", "#E8E8E5"]],
-  hat:[["white", "#F2F2EE"], ["yellow", "#F2C200"], ["blue", "#1F5FB8"], ["orange", "#F26A0A"], ["red", "#C62828"]]
+  skin:[["rose", "#EDB6A6"], ["light", "#E8B99A"], ["fair", "#DDA685"], ["olive", "#D6A47C"], ["tan", "#CF9870"], ["bronze", "#B67F57"], ["brown", "#9C6844"], ["deep", "#7C5036"], ["dark", "#5F3D29"]],
+  hair:[["black", "#15110F"], ["darkbrown", "#2B1D16"], ["brown", "#5A3A24"], ["light", "#8A6440"], ["blond", "#C09A5E"], ["red", "#7A3218"], ["grey", "#7F7C78"], ["white", "#D9D6D0"]],
+  vest:[["brown", "#633C22"], ["camel", "#8A5426"], ["navy", "#1D2D4F"], ["royal", "#03308B"], ["black", "#1C1E21"], ["grey", "#6C737A"], ["olive", "#555A36"], ["green", "#1F5A41"], ["beige", "#BFA47C"], ["burgundy", "#6A1F2B"], ["red", "#B3261E"], ["white", "#E9EAE8"], ["yellow", "#D8E800"], ["orange", "#FF6A13"]],
+  top:[["white", "#EDEFEE"], ["sky", "#A9C4DC"], ["navy", "#22335A"], ["black", "#1B1C1F"], ["grey", "#8C9399"], ["teal", "#0B8794"], ["green", "#3E6B4F"], ["red", "#A92A2A"], ["beige", "#D3C3A5"]],
+  pants:[["denim", "#33445F"], ["blue", "#3F5F8C"], ["black", "#1E2023"], ["khaki", "#A48C66"], ["grey", "#565C63"], ["navy", "#1F2A44"], ["olive", "#4F5236"], ["brown", "#54402F"]],
+  shoe:[["brown", "#5B3A22"], ["black", "#1A1A1C"], ["tan", "#A9763F"], ["white", "#E8E8E5"], ["navy", "#22335A"], ["grey", "#7C8086"]],
+  hat:[["white", "#F2F2EE"], ["yellow", "#F2C200"], ["blue", "#1F5FB8"], ["orange", "#F26A0A"], ["red", "#C62828"], ["green", "#2E7D4F"], ["black", "#1D1E21"]],
+  eye:[["darkbrown", "#3A2317"], ["brown", "#5E3A20"], ["brownlight", "#8A6236"], ["green", "#5C7A4A"], ["bluegreen", "#4C7C80"], ["blue", "#4E7BA8"], ["grey", "#7F8A94"]],
+  lens:[["wine", "#5A2F3C"], ["smoke", "#33373D"], ["brown", "#5A3B22"], ["green", "#33503F"], ["blue", "#2C4A72"], ["amber", "#C98A1E"]]
 };
-const ME_KIND = {vest:[["none", "None"], ["quilt", "Quilted"], ["work", "Work vest"], ["safe", "Safety, reflective"]], top:[["tee", "T-shirt"], ["polo", "Polo"], ["shirt", "Long shirt"]], pants:[["jeans", "Jeans"], ["cargo", "Cargo"]], shoe:[["boot", "Work boots"], ["sneak", "Sneakers"]], hat:[["none", "None"], ["helmet", "Safety helmet"], ["cap", "Cap"]], gl:[["none", "None"], ["clear", "Clear"], ["tint", "Tinted"]], hair:[["quiff", "Swept up"], ["short", "Short"], ["none", "Shaved"]], beard:[["full", "Full"], ["short", "Short"], ["mous", "Moustache"], ["none", "None"]]};
-const ME_DEF = {h:1.78, skin:"light", hair:"quiff", hairC:"darkbrown", beard:"full", gl:"tint", top:"tee", topC:"white", vest:"quilt", vestC:"brown", pants:"jeans", pantsC:"denim", shoe:"boot", shoeC:"brown", hat:"none", hatC:"white", logo:true, bdg:true, nm:""};
+const ME_KIND = {vest:[["none", "None"], ["quilt", "Quilted"], ["work", "Work vest"], ["safe", "Safety, reflective"], ["jacket", "Field jacket"], ["suit", "Suit and tie"]], top:[["tee", "T-shirt"], ["polo", "Polo"], ["shirt", "Long shirt"]], pants:[["jeans", "Jeans"], ["belt", "Jeans, belt"], ["chino", "Plain"], ["cargo", "Cargo"], ["bib", "Dungarees"]], shoe:[["boot", "Leather, laced"], ["sneak", "Sneakers"], ["run", "Running shoes"], ["formal", "Formal"]], hat:[["none", "None"], ["helmet", "Safety helmet"], ["cap", "Cap"], ["beanie", "Woollen hat"]],
+  gl:[["none", "None"], ["clear", "Clear"], ["tint", "Tinted"]], glS:[["rect", "Thin metal"], ["thick", "Thick black"], ["round", "Round"], ["avi", "Aviator"], ["half", "Half frame"], ["sport", "Wrap-round"]],
+  hair:[["quiff", "Swept up"], ["slick", "Combed back"], ["messy", "Tousled"], ["fringe", "Forward"], ["sweep", "Side sweep"], ["curly", "Curly"], ["short", "Short"], ["crop", "Cropped"], ["buzz", "Buzz cut"], ["long", "Long"], ["pony", "Ponytail"], ["bun", "Bun"], ["none", "Shaved"]], fade:[["none", "Full"], ["low", "Low fade"], ["mid", "Middle fade"], ["high", "High fade"]],
+  beard:[["full", "Full"], ["long", "Long"], ["short", "Short"], ["stub", "Stubble"], ["goat", "Goatee"], ["anchor", "Anchor"], ["strap", "Chin strap"], ["mous", "Moustache"], ["none", "None"]]};
+const ME_DEF = {h:1.78, skin:"light", hair:"quiff", hairC:"darkbrown", fade:"mid", beard:"full", gl:"tint", glS:"rect", glC:"wine", eye:"brown", brow:6, top:"tee", topC:"white", vest:"quilt", vestC:"brown", pants:"jeans", pantsC:"denim", shoe:"boot", shoeC:"brown", hat:"none", hatC:"white", logo:true, bdg:true, nm:"", bw:0, bm:0.15, bb:0, hv:0.5, bv:0.5, rc:0, sm:0.15, face:{}};
+const ME_NUM = {bw:[-1, 1], bm:[0, 1], bb:[0, 1], hv:[0, 1], bv:[0, 1], rc:[-1, 1], sm:[0, 1], brow:[1, 9]};
 // v: only what is known is taken
 function meCfg(q){
-  q = q || {}; const o = {}, kd = {hair:"hair", beard:"beard", gl:"gl", top:"top", vest:"vest", pants:"pants", shoe:"shoe", hat:"hat"}, cl = {skin:"skin", hairC:"hair", topC:"top", vestC:"vest", pantsC:"pants", shoeC:"shoe", hatC:"hat"};
-  Object.keys(ME_DEF).forEach(k => { const v = q[k]; o[k] = kd[k] ? ME_KIND[kd[k]].some(e => e[0] === v) ? v : ME_DEF[k] : cl[k] ? ME_COL[cl[k]].some(e => e[0] === v) ? v : ME_DEF[k] : k === "h" ? Math.max(1.5, Math.min(2, Number(v) || ME_DEF.h)) : k === "logo" || k === "bdg" ? v !== false : String(v == null ? "" : v).slice(0, 40); }); return o;
+  q = q || {}; const o = {}, cl = {skin:"skin", hairC:"hair", topC:"top", vestC:"vest", pantsC:"pants", shoeC:"shoe", hatC:"hat", eye:"eye", glC:"lens"};
+  Object.keys(ME_DEF).forEach(k => { const v = q[k], n = ME_NUM[k]; o[k] = n ? (v == null || v === "" || !isFinite(v) ? ME_DEF[k] : Math.max(n[0], Math.min(n[1], k === "brow" ? Math.round(v) : Math.round(v * 100) / 100))) : k === "face" ? _meFaceCfg(v) : ME_KIND[k] ? ME_KIND[k].some(e => e[0] === v) ? v : ME_DEF[k] : cl[k] ? ME_COL[cl[k]].some(e => e[0] === v) ? v : ME_DEF[k] : k === "h" ? Math.max(1.5, Math.min(2, Number(v) || ME_DEF.h)) : k === "logo" || k === "bdg" ? v !== false : String(v == null ? "" : v).slice(0, 40); }); return o;
 }
+function _meFaceCfg(f){ const o = {}; if(f && typeof f === "object") Object.keys(f).slice(0, 130).forEach(k => { const v = Math.round(Number(f[k]) * 100) / 100; if(/^[a-z][a-z0-9:|-]{2,40}$/.test(k) && isFinite(v) && v) o[k] = Math.max(-1, Math.min(1, v)); }); return o; }
+// What the figure of shapes below, the stand-in, can show of a look
+function _meOld(c){ const m = {hair:{slick:"quiff", messy:"quiff", fringe:"short", sweep:"quiff", curly:"quiff", crop:"short", buzz:"short", long:"quiff", pony:"quiff", bun:"quiff"}, beard:{long:"full", stub:"short", goat:"full", anchor:"mous", strap:"short"}, vest:{jacket:"work", suit:"work"}, pants:{belt:"jeans", chino:"jeans", bib:"jeans"}, shoe:{run:"sneak", formal:"boot"}, hat:{beanie:"cap"}}, o = Object.assign({}, c); Object.keys(m).forEach(k => { if(m[k][o[k]]) o[k] = m[k][o[k]]; }); return o; }
 const _meHex = (k, id) => (ME_COL[k].find(e => e[0] === id) || ME_COL[k][0])[1];
 const _meG = (x, s) => Math.exp(-x * x / (s * s));
 const _meS = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

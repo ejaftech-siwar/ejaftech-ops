@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v371';
+const CACHE = 'ejaftech-v372';
+// v372: a lifelike figure in the 3D walk with more choices, truer vehicles and more of them (129 to 131, load with the drawing editor)
 // v371: a lighter 3D view, film with motion blur, lamps and light levels, curves, smaller 3D files (120 to 128, load with the drawing editor)
 // v370: the whole app reviewed, more than 110 faults corrected; wall pictures of the 3D no longer turn black
 // v369: vehicles on the drawing, traffic at barriers and gates, driving in the 3D walk
@@ -42,6 +43,9 @@ const CACHE = 'ejaftech-v371';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
+// v372: the figure of the 3D walk (2.5 MB) comes when somebody first shows it, and stays.
+// A new models/figure.bin needs a new name here.
+const FIG_CACHE = 'girek-figure-1';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch
@@ -96,7 +100,7 @@ const SHELL = [
   './min/68-dwg-templates.js','./min/69-dwg-building.js','./min/70-dwg-stack.js','./min/71-dwg-stack-out.js',
   './min/84-dwg-outlets.js','./min/85-dwg-traysteel.js','./min/86-dwg-cords.js','./min/87-dwg-sizes.js','./min/88-dwg-onwall.js',
   './min/89-dwg-live.js','./min/90-dwg-field.js','./min/91-dwg-revs.js','./min/92-dwg-walk.js','./min/93-dwg-view3.js','./min/94-dwg-show3.js',
-  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js','./min/120-dwg-instance.js','./min/121-dwg-frame.js','./min/122-dwg-surface.js','./min/123-dwg-groom.js','./min/124-dwg-lux.js','./min/125-dwg-light.js','./min/126-dwg-spline.js','./min/127-dwg-film3d.js','./min/128-dwg-model3d.js',
+  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js','./min/120-dwg-instance.js','./min/121-dwg-frame.js','./min/122-dwg-surface.js','./min/123-dwg-groom.js','./min/124-dwg-lux.js','./min/125-dwg-light.js','./min/126-dwg-spline.js','./min/127-dwg-film3d.js','./min/128-dwg-model3d.js','./min/129-dwg-figure.js','./min/130-dwg-me-panel.js','./min/131-dwg-bodies.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
@@ -150,7 +154,7 @@ const FILES = /*files*/{
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["72d374d8182687ffb3d37415a4ffc7cf",311251],
+  "app.css":["20f70aa0c140458015a9a9fe5a0a908c",312783],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -158,7 +162,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["7907ac80b10f66c053ccb5a5db744697",354520],
+  "min/01-core.js":["c6116779ef3dd23f0c26fbade836f3ea",354582],
   "min/02-report-engine.js":["72fe10ec0c5c9c1b188d6969fe331ea2",140171],
   "min/03-dashboard-logs.js":["e8161324fdaac94ea33e7a94e08d0c10",228675],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
@@ -169,7 +173,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["0067440c8384c5ff62e1e53411eb5dc0",65745],
   "min/10-integrations.js":["bc2e4e714837009cccf2c17daf3b1bca",61156],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["2346788351423a089b462aaf7cadf409",187755],
+  "min/12-exports.js":["74ca91fd5540b4b3d5b0b349fcef5da9",187755],
   "min/13-fieldops.js":["0b99d88b0b4912c665476321db380980",53018],
   "min/14-finance.js":["4f08ea23c19e5a794d1ea7811d704faa",107615],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -188,7 +192,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["26ce3a438ccc249015d525ce12d01c13",64741],
+  "min/67-home.js":["27225083fa4dbf6c4a26be32587f6daf",65655],
   "min/28-dwg-editor.js":["3a9d1577bfa9bd0508ba82c9548dd207",127732],
   "min/29-dwg-export.js":["2ace502c5ba953bde9d23fa478e80d23",77505],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],
@@ -263,26 +267,29 @@ const FILES = /*files*/{
   "min/106-dwg-sim-solar.js":["f853b493eff42efbc013de3b33b013b7",32925],
   "min/107-dwg-sim-signal.js":["c47bd5256fb562d8467947fde2c7ab54",33245],
   "min/108-dwg-sim-nurse.js":["6d9530b43a15b98b35d8c2ffaef7c40c",13078],
-  "min/109-dwg-sim-cars.js":["47e320b2c92e81dd3df59267507d256a",36604],
+  "min/109-dwg-sim-cars.js":["87364c97ab05b6d2244bcb56625a2fff",36657],
   "min/110-dwg-sim-drive.js":["6968667497093c4be5ff9355670a0ef4",37577],
   "min/111-dwg-sim-earth.js":["4bddbde90646072df034bf9d0117d214",32934],
   "min/112-dwg-sim-grounds.js":["74c58c22e339bd0ff1b373915573a0db",31493],
   "min/113-dwg-cabway.js":["797a5296741333a08597e6143d66aef9",7546],
   "min/114-dwg-sim-zeta.js":["1e8c18e09a4741edb444192d1b8cabcf",26288],
-  "min/115-dwg-me.js":["baf91d918c090da3bda3f1932d932d79",36191],
+  "min/115-dwg-me.js":["7b70d0b90953a1d356e0291ad932ba03",38430],
   "min/116-dwg-me-walk.js":["f80a57fcfdad8017dec4c4f18f9f3d17",15675],
-  "min/117-dwg-cars.js":["2ebfd841c283d1060e4211e1c03141a0",52758],
-  "min/118-dwg-traffic.js":["653a147152ff29da9c30c0f94c23d08c",16021],
-  "min/119-dwg-drive.js":["5f03e139aaa6c3f2a95b3f2cbaeabbc6",54708],
+  "min/117-dwg-cars.js":["470afa049904fd97f3a8a79e244c0984",50114],
+  "min/118-dwg-traffic.js":["0a41e91e6417e7d9c312599db8debb41",16168],
+  "min/119-dwg-drive.js":["fc90e5980bf167c77725a34a4961f171",55909],
   "min/120-dwg-instance.js":["410dd25e8195f321f5b47c997154d68b",9386],
   "min/121-dwg-frame.js":["6ca029116988f423c441917e8cfd32a3",13882],
-  "min/122-dwg-surface.js":["41ec18558e00efffb145106f76c65569",11950],
+  "min/122-dwg-surface.js":["af43dc2921769c85547c601b34416d24",11964],
   "min/123-dwg-groom.js":["c1ff2e1845ac02d9c6c65fdac13b32d1",8576],
   "min/124-dwg-lux.js":["b75bb1b3e2519dea5800d04fc46bb0a0",14125],
   "min/125-dwg-light.js":["5764eed31dd7cea0f56894ee0e5ec587",16369],
   "min/126-dwg-spline.js":["0742235f295caa961bc09b7b060994ef",15655],
   "min/127-dwg-film3d.js":["10a60cdb919f3c4f9f907802ae330036",16255],
-  "min/128-dwg-model3d.js":["279f9adce90d1c73d29168c985356bae",7009],
+  "min/128-dwg-model3d.js":["aeb7751d40e46d38f16b5ac5a2cb2ede",6980],
+  "min/129-dwg-figure.js":["69629ac5e597a7ca2c341e7bdd2dfb15",47250],
+  "min/130-dwg-me-panel.js":["4f4ffd075d0296a9d2acf8fcc1de6a21",11638],
+  "min/131-dwg-bodies.js":["5d8ce19615bb91f0562dbd63739cfd88",43739],
   "min/48-qhse.js":["0b85d76fb9a5dd4a3e2068f9bc004094",75830],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
@@ -424,7 +431,7 @@ self.addEventListener('activate', (e) => {
       // it on every upgrade would silently break offline launch all over again.
       // v303: the DWG reader (8 MB) is kept too, under its own version, so an
       // app update does not make the next DWG download it again.
-      Promise.all(keys.filter(k => k !== CACHE && k !== 'ejaftech-sdk-mirror' && k !== DWG_CACHE)
+      Promise.all(keys.filter(k => k !== CACHE && k !== 'ejaftech-sdk-mirror' && k !== DWG_CACHE && k !== FIG_CACHE)
                       .map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
@@ -596,6 +603,22 @@ self.addEventListener('fetch', (e) => {
   // v347: other servers are left to the browser. With no signal the app's own page was
   // given as their answer, with "200 OK": an e-mail that never left read "sent ✓".
   if (!sameOrigin || e.request.method !== 'GET') return;
+  // v372: the figure, from its own cache once it is here
+  if (e.request.method === 'GET' && new URL(url).origin === self.location.origin && /\/models\/figure\.bin$/.test(new URL(url).pathname)) {
+    e.respondWith((async () => {
+      const c = await caches.open(FIG_CACHE), hit = await c.match(e.request, {ignoreSearch:true});
+      if (hit) return hit;
+      try {
+        const r = await fetch(e.request);
+        if (r && r.status === 200) await c.put(e.request, r.clone()).catch(() => {});
+        return r;
+      } catch (err) {
+        return new Response('', {status:504, statusText:'The figure is not on this device yet'});
+      }
+    })());
+    return;
+  }
+
   // CACHE-FIRST for other assets (fonts, icons)
   e.respondWith(
     caches.match(e.request).then(r =>

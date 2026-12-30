@@ -65,7 +65,7 @@ function vhStep(S, dt){
 }
 // Pictures of the cars are kept and used again: a recording shows them where they were (98)
 function _vhG(S, c){
-  if(!S.R || !S.scene || S.headless) return; const V = vhM(S); let q = V.pool.find(p => !p.on && p.kd === c.kd && p.col === c.col) || (V.pool.length > 40 && V.pool.find(p => !p.on && p.kd === c.kd)) || null; if(!q){ q = vcRig(S, c.kd, c.col); q.i = V.pool.length; V.pool.push(q); S.scene.add(q.g); } else if(c.col !== q.col){ c.col = q.col; c.D = null; vhPose(c); } q.on = 1; q.g.visible = true; c.g = q; vcRigPlate(q, c.pl || (c.pl = vcPlateNew())); _vhPut(S, c);
+  if(!S.R || !S.scene || S.headless) return; const V = vhM(S), ok = vcOpKey(c.op); let q = V.pool.find(p => !p.on && p.kd === c.kd && p.col === c.col && p.ok === ok) || (V.pool.length > 40 && !c.op && V.pool.find(p => !p.on && p.kd === c.kd && p.ok === ok)) || null; if(!q){ q = vcRig(S, c.kd, c.col, {op:c.op}); q.i = V.pool.length; V.pool.push(q); S.scene.add(q.g); } else if(c.col !== q.col){ c.col = q.col; c.D = null; vhPose(c); } q.on = 1; q.g.visible = true; c.g = q; vcRigPlate(q, c.pl || (c.pl = vcPlateNew())); _vhPut(S, c);
 }
 function _vhPut(S, c){ if(!c.g) return; vcRigPut(S, c.g, c); }
 function vhGo(S){

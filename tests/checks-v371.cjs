@@ -86,6 +86,6 @@ await T("beams are off and the tone is the one used so far until somebody choose
   W("the sun's shafts end at the wall of the room they fall into, and one who asks for beams where there are none is told", /!_dwaInPoly\(M\[0\] - sun\.x/.test(l) && /No lamp here throws a beam/.test(l));
   W("nothing may change the model while a film is made, and closing the view stops it", /A film is being made/.test(m) && /if\(S && S\.mv\) S\.mv\.stop = true/.test(m));
 }
-W("the nine new files load after the others, and the mark that the part is whole is in the last one", /"119-dwg-drive\.js",\s*"120-dwg-instance\.js"/.test(src("01-core.js")) && /function _dwNetReady/.test(src("128-dwg-model3d.js")) && !/function _dwNetReady/.test(src("119-dwg-drive.js")));
+W("the nine new files load after the others, and the mark that the part is whole is in the last file of all (v372 added three)", /"119-dwg-drive\.js",\s*"120-dwg-instance\.js"/.test(src("01-core.js")) && !["119-dwg-drive", "128-dwg-model3d"].some(f => /function _dwNetReady/.test(src(f + ".js"))) && /function _dwNetReady/.test(src((src("01-core.js").match(/"119-dwg-drive\.js"[^\]]*/)[0].match(/[\w-]+\.js/g) || []).pop())));
 if(!T3) W("the checks of shapes were left out: three.js is not installed here", true);
 };
