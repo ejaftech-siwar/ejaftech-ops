@@ -314,9 +314,9 @@ if(typeof dwCbOnNew === "function"){
   dwCbOnNew = function(c, d){
     dwPcStart(d); let w = _dwPcNew(c, d);
     // drawn along a tray with real pieces, it lies in it
-    if(c.lv !== "uf" && !(c.tr || []).length && typeof dwTsAny === "function" && dwTsAny(d) && typeof dwMepAutoTray === "function"){ dwMepAutoTray(Object.assign({}, d, {cables:[c], trays:d.trays.filter(t => dwTsOn(t, d))})); if((c.tr || []).length) w = ` It lies in ${c.tr.slice(0, 3).map(id => (d.trays.find(t => t.id === id) || {}).tag || "a tray").join(", ")}.` + w; }
+    if(!(c.tr || []).length && typeof dwTsAny === "function" && dwTsAny(d) && typeof dwMepAutoTray === "function"){ dwMepAutoTray(Object.assign({}, d, {cables:[c], trays:d.trays.filter(t => dwTsOn(t, d))})); if((c.tr || []).length) w = ` It lies in ${c.tr.slice(0, 3).map(id => (d.trays.find(t => t.id === id) || {}).tag || "a tray").join(", ")}.` + w; }
     const it = [c.from, c.to].map(id => (d.items || []).find(x => x.id === id)).find(x => x && typeof dwNtIs === "function" && dwNtIs(x) && dwNtOn(x) && x.k !== "net_cp"), f = dwCbFam(c.t); if(!it || f !== "cu" && f !== "fib") return w;
-    let lv = ""; if(!c.lv && (DW_NT[it.k] ? DW_NT[it.k].at === "floor" : it.k === "pw_fb") && typeof dw3pRfAt === "function" && dw3pRfAt(d, it.x, it.y)){ c.lv = "uf"; delete c.tr; w = w.replace(/^ It lies in [^.]*\./, ""); lv = " It runs under the raised floor."; }
+    let lv = ""; if(!c.lv && (DW_NT[it.k] ? DW_NT[it.k].at === "floor" : it.k === "pw_fb") && typeof dw3pRfAt === "function" && dw3pRfAt(d, it.x, it.y)){ c.lv = "uf"; const t = (c.tr || []).filter(id => (d.trays || []).some(q => q.id === id && q.lv === "uf")); if(t.length) c.tr = t; else { delete c.tr; w = w.replace(/^ It lies in [^.]*\./, ""); } lv = " It runs under the raised floor."; }
     const n = dwNtWired(it).filter(x => x.f === f).length - _dwNtCabs(it, d).filter(q => q !== c && dwCbFam(q.t) === f).reduce((a, q) => a + dwCbNq(q), 0); if(f === "cu" && n > 1){ c.nq = Math.min(96, n); return ` ${n} cables, one for each port.` + lv + w; } return lv + w;
   };
 }

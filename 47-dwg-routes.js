@@ -475,12 +475,13 @@ function dw3RtMh(K, D, W, H, it){
 }
 // Where a cable runs: typed in, in its tray, buried, or under the ceiling.
 function _dw3RtCabZ(c, T, trays, items, idx, ceilOf){
+  if(c.rz > 0) return c.rz;                                     // v375: on its way to a run, over the run's rail (85)
   const z = Number(c.z);
   if(c.z != null && c.z !== "" && isFinite(z) && z !== 0) return z < 0 ? 0.03 : z;
   const tr = (c.tr || []).map(id => trays[id]).find(Boolean);
   if(tr){
     idx[tr.id] = (idx[tr.id] || 0) + 1;
-    const tz = Number(tr.z) > 0 ? Number(tr.z) : Number(tr.z) < 0 ? 0.03 : 2.7;
+    const tz = Number(tr.z) < 0 ? 0.03 : dwTrayZ(tr);
     if(tr.t === "conduit") return tz;
     const h = (Number(tr.h) || (DW_TRAY[tr.t] || DW_TRAY.tray).dh || 50) / 1000;
     return tz + 0.015 + Math.min(idx[tr.id] * 0.012, h * 0.8);
@@ -510,6 +511,11 @@ function _dw3RtEndZ(it, ceilOf){
   if(typeof DW3_FLOOR !== "undefined" && DW3_FLOOR[k] != null) return DW3_FLOOR[k];
   return 1.5;
 }
+// v375: a cable that comes along the slab goes into a rack through its base; it rose through the whole rack to its top
+function _dw3RtEndAt(it, ceilOf, z){
+  const e = _dw3RtEndZ(it, ceilOf), K = dwKind(it.k); if(e == null || !K || !K.rack || dwEnZ(it)) return e;
+  const lo = typeof dw3pLift === "function" && _dw3 ? dw3pLift(it, _dw3.d) : 0; return z < lo + 0.25 ? lo + 0.12 : e;
+}
 // Cables and discharge pipes as tubes, with their drops.
 function dw3RtCables(root, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function") return;
@@ -522,14 +528,14 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
   (d.cables || []).forEach(c => {
     const T = DW_CABLES[c.t] || DW_CABLES.cat6, w = way && way.get(c), p = w ? w.P.flat() : c.pts || []; if(T.pipe ? !oP : !oC) return;
     if(p.length < 4 || segs > 6000) return;
-    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(w) z -= w.n * CW_LANE;
+    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(w) z += z < 1 ? Math.min(w.n * CW_LANE, Math.max(0, ((typeof dw3pVoid === "function" && dw3pVoid(d, p[0], p[1])) || 0.4) - 0.08 - z)) : -w.n * CW_LANE; if(c.rz > 0) c.rzAt = z;      // v375: side by side: down from the ceiling, up from the slab (under a raised floor they went into the slab)
     if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p);      // v347: under the asphalt of a site it was not to be seen
     if(z > cut) return;
     const od = Number(c.od) > 0 ? Number(c.od) : T.od || 6;
     const r = Math.max(od / 2000, T.pipe ? 0.02 : 0.018), col = T.c;                 // v317: thicker, easier to see
     // v371: one tube bent round its corners and down to its devices; a pipe keeps its straight lengths and elbows, unless it was drawn as a curve
     if((!T.pipe || c.cv) && typeof dwSpTube === "function" && dwSpTube(K, root, p, X, Y, z, r, col, [c.from, c.to].map((id, i) => {
-      const it = items[id]; if(!it || (it.k === "sup_noz" && typeof dw3GpFit === "function")) return null; const e = _dw3RtEndZ(it, ceilOf); if(e == null) return null;
+      const it = items[id]; if(!it || (it.k === "sup_noz" && typeof dw3GpFit === "function")) return null; const e = _dw3RtEndAt(it, ceilOf, z); if(e == null) return null;
       const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), n = i ? p.length : 2; return {z:Math.min(e, cut), x:X(q ? q[0] : p[n - 2]), y:Y(q ? q[1] : p[n - 1])};
     }))){ segs += p.length / 2; return; }
     for(let i = 2; i < p.length; i += 2){
@@ -543,7 +549,7 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
     [[c.from, p[0], p[1]], [c.to, p[n - 2], p[n - 1]]].forEach(e => {
       const it = items[e[0]]; if(!it) return;
       if(it.k === "sup_noz" && typeof dw3GpFit === "function") return;           // v316: the nozzle draws its own drop
-      const ez = _dw3RtEndZ(it, ceilOf); if(ez == null) return;
+      const ez = _dw3RtEndAt(it, ceilOf, z); if(ez == null) return;
       const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), x0 = X(e[1]), y0 = Y(e[2]), x1 = q ? X(q[0]) : x0, y1 = q ? Y(q[1]) : y0, lq = Math.hypot(x1 - x0, y1 - y0);      // v353: down the wall to the device, not beside it; v370: and to a box where it hangs on its pole
       if(lq > 0.03) K.rod(root, [x0, y0, z], [(x1 - x0) / lq, (y1 - y0) / lq, 0], lq, r, col);
       const dz = Math.min(ez, cut) - z; if(Math.abs(dz) < 0.05) return; if(w) K.sph(root, x1, y1, z, r, col);
@@ -559,7 +565,7 @@ function dw3RtConduit(root, X, Y, mat, ceilOf){
   (d.trays || []).forEach(t => {
     if(t.t !== "conduit" || (t.pts || []).length < 4) return;
     const p = t.pts, r = (Number(t.w) || DW_TRAY.conduit.dw) / 2000, col = dwRtCondCol(t);
-    const z = Number(t.z) > 0 ? Number(t.z) : Number(t.z) < 0 ? 0.03 + r + (typeof dwSiteGroundTop === "function" ? dwSiteGroundTop(d, p) : 0) : 2.7;      // v347
+    const z = Number(t.z) < 0 ? 0.03 + r + (typeof dwSiteGroundTop === "function" ? dwSiteGroundTop(d, p) : 0) : dwTrayZ(t);      // v347
     if(z > cut) return;
     for(let i = 2; i < p.length; i += 2){
       const ax = X(p[i - 2]), ay = Y(p[i - 1]), bx = X(p[i]), by = Y(p[i + 1]), L = Math.hypot(bx - ax, by - ay);

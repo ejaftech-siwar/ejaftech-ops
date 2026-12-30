@@ -59,7 +59,7 @@ function dwTsTh(t){
 }
 function dwTsSp(t){ const v = Number(t.sp); return v > 0 ? Math.max(0.3, Math.min(6, v)) : (DW_TRAY[t.t] || DW_TRAY.tray).sup; }
 function dwTsSk(t){ return DW_TS_SUP[t.sk] ? t.sk : (DW_TS_DEF[t.t] || {}).sk || "tr"; }
-function dwTsZ(t){ return Number(t.z) > 0 ? Number(t.z) : 2.7; }
+function dwTsZ(t){ return dwTrayZ(t); }
 
 // ── The net: runs, legs and the pieces where they meet ──────────────────────
 // Everything in metres on the plan. minHalf: half of the narrowest band the
@@ -67,7 +67,7 @@ function dwTsZ(t){ return Number(t.z) > 0 ? Number(t.z) : 2.7; }
 const _dwTsC = [];
 function _dwTsSig(d, mh){
   let a = 17, b = 91; const n = v => { const x = Math.round((Number(v) || 0) * 1e4) | 0; a = Math.imul(a ^ x, 0x01000193); b = (Math.imul(b, 31) + x) | 0; }, s = v => { const q = String(v == null ? "" : v); for(let i = 0; i < q.length; i++) n(q.charCodeAt(i) + 0.5); n(7); };
-  n(dwUpm(d)); n(mh); (d.trays || []).forEach(t => { if(!dwTsOn(t)) return; s(t.id); s(t.t); n(t.w); n(t.h); n(t.z); n(t.vert); n(t.rad); n(t.ed ? 1 : 0); (t.pts || []).forEach(n); n(9.9); });
+  n(dwUpm(d)); n(mh); (d.trays || []).forEach(t => { if(!dwTsOn(t)) return; s(t.id); s(t.t); n(t.w); n(t.h); n(dwTsZ(t)); n(t.vert); n(t.rad); n(t.ed ? 1 : 0); (t.pts || []).forEach(n); n(9.9); });
   return a + "," + b;
 }
 function dwTsNet(d, plan){
@@ -287,7 +287,7 @@ if(typeof dwMepTrayPrims === "function"){
     if(segs.length) out.push({t:"l", segs, st:col, lw:0.15});
     if(t.div && ty !== "trunk") r.legs.forEach(g => { if(g.len > 0.01) out.push({t:"p", pts:flat([[g.a[0] + g.ux * g.c0 - g.uy * r.hw * 0.3, g.a[1] + g.uy * g.c0 + g.ux * r.hw * 0.3], [g.a[0] + g.ux * (g.L - g.c1) - g.uy * r.hw * 0.3, g.a[1] + g.uy * (g.L - g.c1) + g.ux * r.hw * 0.3]]), z:false, st:col, lw:0.2}); });
     if(o.label !== false){      // beside its longest straight length, clear of the fittings and of the devices with their numbers
-      const words = [(F0.over ? "⚠ " : "") + (t.tag || ""), dwMepTraySize(t), Number(t.z) > 0 ? "@ " + dwRound(Number(t.z), 2) + " m" : "", F0.n ? Math.round(F0.pct) + "% fill" : ""].filter(Boolean).join(" · ");
+      const words = [(F0.over ? "⚠ " : "") + (t.tag || ""), dwMepTraySize(t), dwTrayAt(t), F0.n ? Math.round(F0.pct) + "% fill" : ""].filter(Boolean).join(" · ");
       const q = _dwTsSpot(r, d, words, dwTxtH(d) * 0.8, u); if(q) out.push({t:"x", s:words, x:q.x, y:q.y, h:dwTxtH(d) * 0.8, r:q.r, al:"c", va:q.va, co:col, b:true, halo:true, lb:{p:4.5, fb:q.fb, o:q.o}});
     }
     return out;
@@ -425,8 +425,16 @@ function _dwTsSup3(S, N, r, d, P){
   const sk = dwTsSk(r.t), z = r.z, u = dwUpm(d) || 1; if(sk === "no" || sk === "dw") return; const k = "sup", ch = 0.041;
   dwTsSupports(N, r).slice(0, 900).forEach(s => {
     const n = [-s.uy, s.ux], w = s.w / 2 + 0.04, at = (v, zz) => P([s.x + n[0] * v, s.y + n[1] * v], zz), ce = typeof dw3pCeil === "function" ? dw3pCeil(d, s.x * u, s.y * u) : 3, lift = typeof dw3pRfAt === "function" ? 0 : 0;
-    if(sk === "fs"){ S.bar(k, at(-w, z - 0.02), at(w, z - 0.02), ch, 0.021 * 2, null); [-1, 1].forEach(q => { S.bar(k, at(q * (w - 0.03), lift), at(q * (w - 0.03), z - 0.04), ch, ch); const b = at(q * (w - 0.03), lift + 0.003); S.bar(k, [b[0] - 0.06, b[1], b[2]], [b[0] + 0.06, b[1], b[2]], 0.12, 0.006); }); return; }
-    if(sk === "wb"){ const W = _dwTsWall(d, s.x, s.y, n, u); if(W){ const q = W.s, x = W.m; S.bar(k, at(-q * w, z - 0.021), at(q * (x - 0.004), z - 0.021), ch, ch); S.bar(k, at(q * (x - 0.004), z - 0.12), at(q * (x - 0.004), z + 0.06), 0.06, 0.008, [s.ux, s.uy, 0]); return; } }
+    if(sk === "fs"){      // a channel across, on two feet; v375: close to the slab under a raised floor the channel lies on its feet
+      const lo = z < 0.16, c2 = lo ? Math.min(ch, Math.max(0.008, z - 0.008)) : ch, f = q => at(q * (lo ? s.w / 2 + 0.005 : w - 0.03), lift + 0.003); S.bar(k, at(-w, z - c2 / 2), at(w, z - c2 / 2), ch, c2, null);
+      [-1, 1].forEach(q => { const b = f(q), h1 = z - c2; if(h1 - lift > 0.012) S.bar(k, [b[0], b[1], lift], [b[0], b[1], h1], lo ? 0.012 : ch, lo ? 0.012 : ch); const e = lo ? 0.035 : 0.06; S.bar(k, [b[0] - s.ux * e, b[1] - s.uy * e, b[2]], [b[0] + s.ux * e, b[1] + s.uy * e, b[2]], lo ? 0.05 : 0.12, 0.006); }); return;
+    }
+    if(sk === "wb"){ // v375: an arm to the wall, its plate with two anchors, and the web under the arm
+      const W = _dwTsWall(d, s.x, s.y, n, u); if(W){
+        const q = W.s, x = W.m, e = -s.w / 2 - 0.012, sd = [s.ux, s.uy, 0], hp = Math.min(0.2, Math.max(0.12, (x - e) * 0.55)), pw = x - 0.004, web = (v, zz, o) => { const p = at(q * v, zz); return [p[0] + s.ux * o, p[1] + s.uy * o, p[2]]; };
+        S.bar(k, at(q * e, z - 0.0125), at(q * pw, z - 0.0125), ch, 0.025, sd); S.bar(k, at(q * pw, z - hp), at(q * pw, z + 0.045), 0.05, 0.008, sd);
+        [-1, 1].forEach(o => { const a = web(pw, z - 0.025, o * 0.018), b = web(pw, z - hp + 0.02, o * 0.018), c = web(e + (pw - e) * 0.22, z - 0.025, o * 0.018); S.quad(k, a, b, c, c); });
+        [z + 0.028, z - hp + 0.03].forEach(v => S.bar("bolt", at(q * (pw - 0.004), v), at(q * (pw - 0.013), v), 0.017, 0.017, sd)); return; } }
     if(!(ce > z + r.h + 0.08) || ce - z > 6) return;
     if(sk === "cs"){ const q = 1; S.bar(k, at(-w, z - 0.021), at(q * w, z - 0.021), ch, ch); S.bar(k, at(q * w, z - 0.04), at(q * w, ce), ch, ch); const b = at(q * w, ce - 0.003); S.bar(k, [b[0] - 0.05, b[1], b[2]], [b[0] + 0.05, b[1], b[2]], 0.1, 0.006); return; }
     S.bar(k, at(-w - 0.02, z - 0.0125), at(w + 0.02, z - 0.0125), ch, 0.021); [-1, 1].forEach(q => { S.bar(k, at(q * w, z - 0.04), at(q * w, ce), 0.009, 0.009); S.bar(k, at(q * w, z - 0.032), at(q * w, z - 0.024), 0.017, 0.017); S.bar(k, at(q * w, z + 0.0), at(q * w, z + 0.008), 0.017, 0.017); });
@@ -470,7 +478,7 @@ function _dwTsAlong(St, sa, sb, o){
 function _dwTsLaid(d, N){
   const u = dwUpm(d), out = [];
   (d.cables || []).forEach(c => {
-    const T = DW_CABLES[c.t] || {}, L = (c.tr || []).map(id => N.by[id]).filter(Boolean), q = c.pts || []; if(!L.length || T.pipe || c.lv === "uf" || c.z != null && c.z !== "" && Number(c.z) !== 0) return; const parts = []; let t0 = 0;
+    const T = DW_CABLES[c.t] || {}, uf = c.lv === "uf", L = (c.tr || []).map(id => N.by[id]).filter(r => r && (!uf || r.t.lv === "uf")), q = c.pts || []; if(!L.length || T.pipe || c.z != null && c.z !== "" && Number(c.z) !== 0) return; const parts = []; let t0 = 0;
     for(let i = 2; i < q.length; i += 2){
       const A = [q[i - 2] / u, q[i - 1] / u], B = [q[i] / u, q[i + 1] / u], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if(l < 1e-3) continue; const ux = (B[0] - A[0]) / l, uy = (B[1] - A[1]) / l, here = [];
       L.forEach(r => { let s0 = 0; r.legs.forEach(g => { const g0 = s0; s0 += g.L; if(Math.abs(ux * g.uy - uy * g.ux) > 0.03) return; const e = Math.abs((A[0] - g.a[0]) * -g.uy + (A[1] - g.a[1]) * g.ux); if(e > r.w / 2 + 0.05) return; const a = (A[0] - g.a[0]) * g.ux + (A[1] - g.a[1]) * g.uy, f = ux * g.ux + uy * g.uy > 0 ? 1 : -1, b = a + f * l, x = Math.max(0, Math.min(g.L, a)), y = Math.max(0, Math.min(g.L, b)); if(Math.abs(y - x) < 0.12) return; here.push({r, sa:g0 + x, sb:g0 + y, ta:t0 + Math.abs(x - a), tb:t0 + Math.abs(y - a)}); }); });
@@ -484,14 +492,14 @@ const _dwTsHid = r => r.ty === "trunk" || r.ty !== "trunk" && !!r.t.lid;
 // Every cable's own line: [{col, od, P:[[x, y, z] …]}]
 function dwTsCableLines(d, N, L){
   const use = {}, St = {}, out = []; L.forEach(q => q.parts.forEach(p => { const r = p.r; if(!St[r.id]) St[r.id] = _dwTsStations(r); }));
-  const slot = (r, od) => { const o = use[r.id] || (use[r.id] = {x:0, z:0, m:0}), W = r.w - 0.02; if(o.x + od > W && o.x > 0){ o.z += o.m; o.x = 0; o.m = 0; } const at = [-W / 2 + o.x + od / 2, o.z + od / 2]; o.x += od + 0.001; o.m = Math.max(o.m, od); return o.z + od > r.h * 1.3 ? null : at; };
+  const slot = (r, od) => { const o = use[r.id] || (use[r.id] = {x:0, z:0, m:0}), W = r.w - (r.ty === "tray" ? Math.min(0.034, r.w * 0.4) : 0.02); if(o.x + od > W && o.x > 0){ o.z += o.m; o.x = 0; o.m = 0; } const at = [-W / 2 + o.x + od / 2, o.z + od / 2]; o.x += od + 0.001; o.m = Math.max(o.m, od); return o.z + od > r.h * 1.3 ? null : at; };
   const base = r => r.z + (r.ty === "ladder" ? 0.033 : r.ty === "basket" ? 0.003 : 0.001);
   L.forEach(({c, parts}) => {
     const T = DW_CABLES[c.t] || DW_CABLES.cat6, od = Math.max(0.005, (Number(c.od) > 0 ? Number(c.od) : T.od || 6) / 1000), nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1;
     for(let j = 0; j < nq && out.length < 1500; j++){
       let run = [], prev = null; const end = () => { if(run.length > 1) out.push({col:T.c, od, P:run}); run = []; };
       parts.forEach(p => {
-        const at = slot(p.r, od); if(!at || _dwTsHid(p.r)){ end(); prev = null; return; } const z = base(p.r) + at[1], P = _dwTsAlong(St[p.r.id], p.sa, p.sb, at[0]).map(q => [q[0], q[1], z]);
+        const at = slot(p.r, od); if(!at || _dwTsHid(p.r)){ end(); prev = null; return; } const z = base(p.r) + at[1]; let P = _dwTsAlong(St[p.r.id], p.sa, p.sb, at[0]).map(q => [q[0], q[1], z]); if(p.in0) P = _dwTsOver(P, p.in0, (j - (nq - 1) / 2) * (od + 0.001)); if(p.in1) P = _dwTsOver(P.reverse(), p.in1, (j - (nq - 1) / 2) * (od + 0.001)).reverse();
         if(prev && run.length > 1 && P.length > 1 && p.ta - prev.tb < 0.4){      // round the corner, where this line meets the one before
           const a = run[run.length - 2], b = run[run.length - 1], e = P[0], f = P[1], x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = f[0] - e[0], y2 = f[1] - e[1], den = x1 * y2 - y1 * x2;
           if(Math.abs(den) > 1e-6){ const k = ((e[0] - a[0]) * y2 - (e[1] - a[1]) * x2) / den, X = [a[0] + x1 * k, a[1] + y1 * k]; if(k > 0 && Math.hypot(X[0] - b[0], X[1] - b[1]) < 0.6 && Math.hypot(X[0] - e[0], X[1] - e[1]) < 0.6){ const l1 = Math.hypot(X[0] - a[0], X[1] - a[1]), l2 = Math.hypot(f[0] - X[0], f[1] - X[1]), R = Math.min(0.09, l1 * 0.45, l2 * 0.45), v1 = [(X[0] - a[0]) / l1, (X[1] - a[1]) / l1], v2 = [(f[0] - X[0]) / l2, (f[1] - X[1]) / l2]; run.pop(); [0, 0.25, 0.5, 0.75, 1].forEach(t => { const q0 = [X[0] - v1[0] * R, X[1] - v1[1] * R], q2 = [X[0] + v2[0] * R, X[1] + v2[1] * R], m = 1 - t; run.push([m * m * q0[0] + 2 * m * t * X[0] + t * t * q2[0], m * m * q0[1] + 2 * m * t * X[1] + t * t * q2[1], b[2] + (z - b[2]) * t]); }); P.shift(); } else end(); } else end();
@@ -502,6 +510,13 @@ function dwTsCableLines(d, N, L){
     }
   });
   return out;
+}
+// v375: a cable comes to a run over its rail and bends down to its place; the thick line of its way there ended in the middle of the run, through its side.
+// How far from the run's middle line its rail is, along the cable (m); 0: it comes in along the run. s: where on the run, b: the way it goes on
+function _dwTsRail(r, s, b, v){ let s0 = 0, g = null; r.legs.forEach(q => { if(s >= s0 - 1e-6 && s <= s0 + q.L + 1e-6 && (!g || b > s)) g = q; s0 += q.L; }); if(!g) return 0; const k = Math.abs(v[0] * g.uy - v[1] * g.ux); return k > 0.5 ? r.w / 2 / k : 0; }
+function _dwTsOver(P, e, x){
+  if(P.length < 2 || !(e.o.rzAt > P[0][2] + 0.01)) return P; const a = P[0], b = P[1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.min(0.16, l * 0.5), ux = (b[0] - a[0]) / l, uy = (b[1] - a[1]) / l, A = [e.E[0] + ux * x, e.E[1] + uy * x, e.o.rzAt], C = [a[0] + ux * m, a[1] + uy * m, a[2]], B = [a[0] + ux * x, a[1] + uy * x, e.o.rzAt];
+  return [0, 0.2, 0.4, 0.6, 0.8, 1].map(t => [0, 1, 2].map(i => (1 - t) * (1 - t) * A[i] + 2 * t * (1 - t) * B[i] + t * t * C[i])).concat(P.slice(1));
 }
 // A round cable along a line, into the soup
 function _dwTsTube(S, k, P, r, sd){
@@ -514,7 +529,7 @@ if(typeof dw3RtCables === "function"){
   dw3RtCables = function(root, X, Y, mat, ceilOf){
     const d = _dw3 && _dw3.d; if(!d || typeof _dw3MdKit !== "function" || !dwTsAny(d) || (_dw3.opt && _dw3.opt.cab === false)) return _dwTsCab0(root, X, Y, mat, ceilOf); let L = [], N = null; try{ N = dwTsNet(d); L = _dwTsLaid(d, N).filter(q => q.parts.every(p => p.r.z <= dw3CutH())); }catch(e){ console.warn("3d cables in tray", e); L = []; }
     if(!L.length) return _dwTsCab0(root, X, Y, mat, ceilOf);
-    const all = d.cables, by = new Map(L.map(q => [q.c, q])), u = dwUpm(d) || 1; const rest = []; all.forEach(c => { const q = by.get(c); if(!q) rest.push(c); else rest.push(..._dwTsRest(c, q, u)); });
+    const all = d.cables, by = new Map(L.map(q => [q.c, q])), u = dwUpm(d) || 1; const rest = []; all.forEach(c => { const q = by.get(c); if(!q) rest.push(c); else rest.push(..._dwTsRest(c, q, u, 1)); });
     d.cables = rest; try{ _dwTsCab0(root, X, Y, mat, ceilOf); } finally { d.cables = all; }
     try{
       const K = _dw3MdKit(mat), S = _dwTsSoup(), Z = dwTsCableLines(d, N, L), sd = Z.length > 500 ? 4 : 6, x0 = X(0), y0 = Y(0), kx = X(u) - x0, ky = Y(u) - y0; Z.forEach(q => _dwTsTube(S, q.col, q.P.map(p => [x0 + p[0] * kx, y0 + p[1] * ky, p[2]]), q.od / 2, sd)); S.build(root, K, k => K.F ? K.F(k, "plastic", "", "Cable jacket") : mat(k));
@@ -522,12 +537,16 @@ if(typeof dw3RtCables === "function"){
   };
 }
 // What of a cable is not in a tray, as pieces of the cable (its ends keep what they are joined to)
-function _dwTsRest(c, q, u){
+// over: for 3D: each piece ends at the rail of the run, a little higher than it (rz), and the run knows where (in0, in1)
+function _dwTsRest(c, q, u, over){
   const p = c.pts, gaps = []; let t = 0; q.parts.forEach(z => { gaps.push([t, z.ta]); t = Math.max(t, z.tb); }); gaps.push([t, q.len]); const out = [];
+  const way = (s, back) => { let k0 = 0, v = [1, 0]; for(let k = 2; k < p.length; k += 2){ const l = Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]) / u; if(l < 1e-6) continue; if(back ? s > k0 + 1e-6 : s >= k0 - 1e-6) v = [(p[k] - p[k - 2]) / u / l, (p[k + 1] - p[k - 1]) / u / l]; k0 += l; } return v; };
   gaps.forEach(([a, b], i) => {
-    const first = i === 0, last = i === gaps.length - 1; if(b - a < 0.02 && !(first && c.from) && !(last && c.to)) return; const P = []; let s = 0;
+    const first = i === 0, last = i === gaps.length - 1, A = over && !first && q.parts[i - 1], B = over && !last && q.parts[i], ca = A ? _dwTsRail(A.r, A.sb, A.sa, way(a)) : 0, cb = B ? _dwTsRail(B.r, B.sa, B.sb, way(b, 1)) : 0, trim = b - a > ca + cb + 0.03; if(trim){ a += ca; b -= cb; }
+    if(b - a < 0.02 && !(first && c.from) && !(last && c.to)) return; const P = []; let s = 0;
     for(let k = 2; k < p.length; k += 2){ const l = Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]) / u; if(l > 1e-6){ const x = Math.max(0, Math.min(1, (a - s) / l)), y = Math.max(0, Math.min(1, (b - s) / l)); if(b >= s - 1e-9 && a <= s + l + 1e-9 && (y > x || !P.length && k === p.length - 2)){ if(!P.length) P.push(p[k - 2] + (p[k] - p[k - 2]) * x, p[k - 1] + (p[k + 1] - p[k - 1]) * x); P.push(p[k - 2] + (p[k] - p[k - 2]) * y, p[k - 1] + (p[k + 1] - p[k - 1]) * y); } } s += l; }
-    if(P.length === 2) P.push(P[0], P[1]); if(P.length < 4) return; out.push(Object.assign({}, c, {pts:P, from:first ? c.from : "", to:last ? c.to : ""}));
+    if(P.length === 2) P.push(P[0], P[1]); if(P.length < 4) return; const o = Object.assign({}, c, {pts:P, from:first ? c.from : "", to:last ? c.to : ""}); out.push(o); if(!over || !trim) return;
+    const up = [ca && A, cb && B].filter(x => x && !_dwTsHid(x.r)).map(x => x.r.z + x.r.h + 0.022); if(up.length) o.rz = Math.max(...up); if(ca && A && !_dwTsHid(A.r)) A.in1 = {E:[P[0] / u, P[1] / u], o}; if(cb && B && !_dwTsHid(B.r)) B.in0 = {E:[P[P.length - 2] / u, P[P.length - 1] / u], o};
   });
   return out;
 }
@@ -597,7 +616,7 @@ if(typeof dwGsSheets === "function"){
 // A new run is made as the last one of its kind on the drawing, else as usual for the kind.
 function _dwTsNew(t, d){
   const D = DW_TS_DEF[t.t]; if(!D || t.rad != null) return; const L = (d.trays || []).filter(x => x !== t && x.t === t.t && x.rad != null).pop();
-  t.rad = L ? L.rad : D.rad; if(L) ["fin", "ral", "th", "rs", "sk", "sp", "fl", "lvt", "h", "m"].forEach(k => { if(L[k] != null) t[k] = L[k]; });
+  t.rad = L ? L.rad : D.rad; if(L) ["fin", "ral", "th", "rs", "sk", "sp", "fl", "lvt", "h", "m"].forEach(k => { if(L[k] != null && (k !== "sk" || !L.lv && !t.lv)) t[k] = L[k]; });
 }
 if(typeof dwMepNewTray === "function"){
   const _dwTsNewTray = dwMepNewTray;

@@ -619,14 +619,14 @@ function _dwkRuns(d){
   const u = dwUpm(d) || 1, out = [];
   (d.trays || []).forEach(t => {
     if((t.pts || []).length < 4) return;
-    const T = DW_TRAY[t.t] || DW_TRAY.tray, z = _dwkTyped(t.z), zz = z == null ? 2.7 : z;
+    const T = DW_TRAY[t.t] || DW_TRAY.tray, z = _dwkTyped(t.z), zz = z == null ? dwTrayZ(t) : z;
     const hh = (t.t === "conduit" ? (Number(t.w) || T.dw) : (Number(t.h) || T.dh)) / 1000;
-    out.push({k:"tray", o:t, id:t.id, tag:t.tag || T.lb, lb:T.lb, pts:t.pts, half:Math.max((Number(t.w) || T.dw) / 2000 * u, dwWpm(d) * 0.2), z0:zz, z1:zz + hh, typed:z != null});
+    out.push({k:"tray", o:t, id:t.id, tag:t.tag || T.lb, lb:T.lb, pts:t.pts, half:Math.max((Number(t.w) || T.dw) / 2000 * u, dwWpm(d) * 0.2), z0:zz, z1:zz + hh, typed:z != null || !!t.lv, uf:t.lv === "uf"});
   });
   (d.cables || []).forEach(c => {
     const C = DW_CABLES[c.t] || {}; if(!C.pipe || (c.pts || []).length < 4) return;
     const z = _dwkTyped(c.z), od = (Number(C.od) || 33) / 1000;
-    const zz = z == null ? 3 : z;
+    const zz = z != null ? z : c.lv === "uf" && typeof dw3pUfZ === "function" ? dw3pUfZ(d, c.pts[0], c.pts[1], true) : 3;      // v375: halfway up the floor void, where 3D has it: runs are there too now
     out.push({k:"pipe", o:c, id:c.id, tag:c.tag || C.lb, lb:C.lb, pts:c.pts, half:Math.max(od / 2 * u, dwWpm(d) * 0.15), z0:zz - od / 2, z1:zz + od / 2, typed:z != null, uf:c.lv === "uf"});
   });
   return out;
@@ -646,7 +646,7 @@ function _dwkCabZ(c, d){
   const z = _dwkTyped(c.z); if(z != null) return z;
   if(c.lv === "uf") return 0.05;
   const tr = (c.tr || []).map(id => (d.trays || []).find(t => t.id === id)).find(Boolean);
-  if(tr){ const tz = _dwkTyped(tr.z); return tz == null ? 2.7 : tz; }
+  if(tr){ const tz = _dwkTyped(tr.z); return tz == null ? dwTrayZ(tr) : tz; }
   return null;
 }
 function dwClashes(d){

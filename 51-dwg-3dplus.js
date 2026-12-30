@@ -522,8 +522,8 @@ if(typeof _dw3RtCabZ === "function"){
   const _dw3pCabZ = _dw3RtCabZ;
   _dw3RtCabZ = function(c, T, trays, items, idx, ceilOf){
     if(dw3pIsUf(c) && _dw3pTyped(c) == null && typeof _dw3 !== "undefined" && _dw3 && _dw3.d){
-      const p = c.pts || [];
-      return dw3pUfZ(_dw3.d, p[0], p[1], !!(T && T.pipe));
+      const p = c.pts || [], tr = T && T.pipe ? [] : (c.tr || []).filter(id => trays && trays[id] && trays[id].lv === "uf");      // v375: in a run on the slab it lies at that run's height
+      return tr.length ? _dw3pCabZ(Object.assign({}, c, {tr}), T, trays, items, idx, ceilOf) : dw3pUfZ(_dw3.d, p[0], p[1], !!(T && T.pipe));
     }
     return _dw3pCabZ(c, T, trays, items, idx, ceilOf);
   };

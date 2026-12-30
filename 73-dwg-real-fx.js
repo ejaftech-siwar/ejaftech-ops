@@ -333,7 +333,7 @@ dw3MepTrays = function(root, X, Y, mat){
   d.trays = cond; try{ _dwRfTrays0(root, X, Y, mat); } finally { d.trays = keep; }      // conduits and raised floors as before
   keep.forEach(t => {
     const p = t.pts || []; if(t.t === "conduit" || p.length < 4) return;
-    const T = DW_TRAY[t.t] || DW_TRAY.tray, w = (Number(t.w) || T.dw) / 1000, h = (Number(t.h) || T.dh) / 1000, z = Number(t.z) > 0 ? Number(t.z) : 2.7; if(z > cut) return;
+    const T = DW_TRAY[t.t] || DW_TRAY.tray, w = (Number(t.w) || T.dw) / 1000, h = (Number(t.h) || T.dh) / 1000, z = dwTrayZ(t); if(z > cut) return;
     const ty = DW_TRAY[t.t] ? t.t : "tray", C = ty === "trunk" ? K.F("#DDE0E0", "paint", "", "Trunking") : K.F("#AEB6BC", "galv", "", T.lb), Pf = K.F("#AEB6BC", "galv", "perf", T.lb);
     const run = (g, L, x0) => { // along +x from x0, its bottom at 0
       const xc = x0 + L / 2;
