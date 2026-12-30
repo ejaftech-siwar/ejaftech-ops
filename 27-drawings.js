@@ -2277,39 +2277,77 @@ async function dwSetMarkPhotoCap(did, iid, fid, text){
 function dwSnapUsed(fid, but){ const has = d => (d && d.revs || []).some(r => r && r.snap && r.snap.fid === fid); return (state.drawings || []).some(d => d.id !== but && has(d)) || (state.trash || []).some(t => t.origCol === "drawings" && t.origId !== but && has(t.data)); }
 
 // ── v355 · The QR code of a printed sheet ───────────────────────────────────
-// ?dwg=<drawing>&rev=<revision printed>&t=<minute of printing>. A phone's camera
-// or the app's scanner opens it: is this paper still the latest revision?
-function dwQrLink(d){ return location.origin + location.pathname + "?dwg=" + encodeURIComponent(d.id) + "&rev=" + encodeURIComponent(d.rev || "0") + "&t=" + Math.floor(Date.now() / 60000).toString(36); }
+// ?dwg=<drawing>&rev=<revision printed>&t=<minute of printing>, and &rk=<rack> on the sheet of one rack (v375). A phone's
+// camera or the app's scanner opens the drawing itself, and says at the top whether this sheet is still the latest.
+function dwQrLink(d, rk){ return location.origin + location.pathname.replace(/index\.html$/, "") + "?dwg=" + encodeURIComponent(d.id) + "&rev=" + encodeURIComponent(d.rev || "0") + "&t=" + Math.floor(Date.now() / 60000).toString(36) + (rk ? "&rk=" + encodeURIComponent(rk) : ""); }
 function dwQrRead(t){
   const s = String(t || ""), g = k => { const m = new RegExp("[?&]" + k + "=([^&#\\s]+)").exec(s); if(!m) return ""; try{ return decodeURIComponent(m[1]); }catch(e){ return m[1]; } }, id = g("dwg"); if(!id) return null;
-  const n = parseInt(g("t"), 36); return {id, rev:g("rev") || "0", at:n > 0 && n < 1e8 ? n * 60000 : 0};
+  const n = parseInt(g("t"), 36); return {id, rev:g("rev") || "0", at:n > 0 && n < 1e8 ? n * 60000 : 0, rk:g("rk")};
 }
 // {st: "gone" | "old" | "same" | "changed", d, last}
 function dwQrVerdict(q){
   const d = (state.drawings || []).find(x => x.id === q.id); if(!d) return {st:"gone"}; const last = (d.revs || [])[(d.revs || []).length - 1] || null;
   if(String(d.rev || "0") !== String(q.rev || "0")) return {st:"old", d, last}; return {st:q.at && d.updatedAt && new Date(d.updatedAt).getTime() > q.at + 60000 ? "changed" : "same", d, last};
 }
-function dwQrShow(q){
-  if(!dwCanView()) return toast("Drawings are not part of your access"); const v = dwQrVerdict(q), d = v.d, ok = v.st === "same", day = q.at ? fmtDate(new Date(q.at - new Date(q.at).getTimezoneOffset() * 60000).toISOString().slice(0, 10)) : "";
-  if(!d){ dwSheet(`${dwSheetHead("Printed sheet")}<div class="dw-body"><div class="lv-qv bad"><b>Do not work from this paper</b><span>Its drawing is not in Gir\u00eak any more. It may have been deleted.</span></div></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`); return; }
-  const E = escapeHtml, cur = d.rev || "0", r = v.last && v.last.r === cur ? v.last : null;
-  dwSheet(`${dwSheetHead("Printed sheet", [d.sheetNo, dwTitleOf(d)].filter(Boolean).join(" \u00B7 "))}<div class="dw-body"><div class="lv-qv ${ok ? "ok" : v.st === "changed" ? "mid" : "bad"}">
-    <b>${ok ? `This paper is the latest: Rev ${E(cur)}` : v.st === "changed" ? `Rev ${E(cur)} is still the latest, but the drawing was changed after this paper was printed` : `This paper is out of date`}</b>
-    <span>${v.st === "old" ? `It is Rev ${E(q.rev)}. The latest is Rev ${E(cur)}${r ? `, issued ${E(fmtDate(r.d))}${r.desc ? `: ${E(r.desc)}` : ""}` : ""}.` : v.st === "changed" ? `Changed by ${E(d.updatedBy || "")}, ${E(new Date(d.updatedAt).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"}))}. No new revision was issued for it.` : r && r.desc ? E(r.desc) : ""}</span>${day ? `<em>Printed ${E(day)}</em>` : ""}</div></div>
-    <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Close</button><button class="btn btn-primary" onclick="dwSheetClose();dwOpen(${jsArg(d.id)})">Open the drawing</button></div>`, {sticky:true});
+// v375: what the sheet is worth, in two lines for the strip: {c: its colour, b, t}
+function dwQrSays(v, q){
+  const d = v.d, cur = d.rev || "0", r = v.last && v.last.r === cur ? v.last : null, day = q.at ? "made " + fmtDate(new Date(q.at - new Date(q.at).getTimezoneOffset() * 60000).toISOString().slice(0, 10)) : "";
+  const tail = L => L.concat(q.rk && !(d.items || []).some(x => x.id === q.rk) ? ["its rack is no longer in the drawing"] : [], day).filter(Boolean).join(" \u00B7 ");
+  if(v.st === "old") return {c:"bad", b:`This sheet is out of date: it is Rev\u00A0${q.rev}`, t:tail([`Work from what is open here: Rev\u00A0${cur}${r && r.d ? `, issued ${fmtDate(r.d)}` : ""}${r && r.desc ? `, ${r.desc}` : ""}`])};
+  if(v.st === "changed") return {c:"mid", b:"The drawing was changed after this sheet was made", t:tail([`Changed ${d.updatedBy ? `by ${d.updatedBy}, ` : ""}${new Date(d.updatedAt).toLocaleString("en-GB", {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"})}. Still Rev\u00A0${cur}`])};
+  return {c:"ok", b:`This sheet is the latest: Rev\u00A0${cur}`, t:tail([d.project || "", r && r.desc])};
 }
-// Kept from the address (01) until someone is signed in and the drawings have arrived
+// The strip on top of everything: what is being waited for, then what the sheet is worth. S: {c, b, t, prj, ms}; without it the strip goes
+function dwQrStrip(S){
+  let e = document.getElementById("dwQrB"); clearTimeout(window._dwQrT); if(!S){ if(e) e.remove(); return; } if(S.ms) window._dwQrT = setTimeout(() => dwQrStrip(), S.ms);
+  if(e && e._s === S.c + S.b + (S.t || "")) return; if(!e){ e = document.createElement("div"); e.id = "dwQrB"; e.setAttribute("role", "status"); document.body.appendChild(e); }
+  const E = escapeHtml; e._s = S.c + S.b + (S.t || ""); e.className = "dw-qrb " + S.c;
+  e.innerHTML = `<i>${S.c === "ok" ? "\u2713" : S.c === "wait" ? `<span class="dw-spin"></span>` : "!"}</i><div><b>${E(S.b)}</b>${S.t ? `<span>${E(S.t)}</span>` : ""}</div>${S.prj ? `<button type="button" onclick="openProfile('project',${jsArg(S.prj)})">Project</button>` : ""}<button type="button" class="x" aria-label="Close" onclick="dwQrDrop()">\u2715</button>`;
+}
+// Closed by hand while the drawing is still on its way: it is not opened any more
+function dwQrDrop(){ const q = window._pendingDwg; if(q){ clearTimeout(q.w); window._pendingDwg = null; linkKeep("dwg"); } dwQrStrip(); }
+function dwQrNo(b, t){ dwSheet(`${dwSheetHead("Drawing code")}<div class="dw-body"><div class="lv-qv bad"><b>${escapeHtml(b)}</b><span>${escapeHtml(t)}</span></div></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`); }
+// A code has been read: from the address (01, link) or by the app's scanner (05)
+function dwQrTake(q, link){ if(window._pendingDwg) clearTimeout(window._pendingDwg.w); q.link = link ? 1 : 0; q.since = q.ask = 0; window._pendingDwg = q; linkKeep("dwg", {id:q.id, rev:q.rev, at:q.at, rk:q.rk || ""}); dwQrPending(); }
+// Until someone is signed in and the drawing has arrived. The server is asked for this one drawing by itself: a long list may
+// need a while on a phone, and only the server can say that a drawing is not there any more.
 function dwQrPending(){
-  const q = window._pendingDwg; if(!q || !state.user || !state.profile) return; if(!dwCanView()){ window._pendingDwg = null; setTimeout(() => toast("Drawings are not part of your access"), 0); return; }
-  if(!q.since) q.since = Date.now(); if(!(state.drawings || []).some(d => d.id === q.id) && !((state.drawings || []).length && Date.now() - q.since > 8000)){ if(!q.w) q.w = setTimeout(() => { q.w = 0; dwQrPending(); }, 2000); return; }
-  window._pendingDwg = null; setTimeout(() => dwQrShow(q), 0);
+  const q = window._pendingDwg; if(!q || q.go) return; clearTimeout(q.w); const again = ms => { q.w = setTimeout(dwQrPending, ms); }, rt = document.getElementById("root"), blk = rt && rt.querySelector(".login-bg");
+  if(!state.user || !state.profile || !state.initialized){ if(blk && !document.getElementById("loginForm")) dwQrStrip(); else dwQrStrip(blk ? {c:"wait", b:"Sign in to open the drawing on this sheet"} : {c:"wait", b:"Opening the drawing on this sheet\u2026"}); again(500); return; }
+  const end = () => { window._pendingDwg = null; linkKeep("dwg"); dwQrStrip(); };
+  if(!dwCanView() || q.no){ end(); dwQrNo("This drawing is not part of your access", "Ask an admin to give you Drawings: Users, then Permissions."); return; }
+  if((state.drawings || []).some(d => d.id === q.id)){ q.go = 1; dwQrOpen(q); return; }
+  if(q.gone){ end(); dwQrNo("Do not work from this sheet", "Its drawing is not in Gir\u00eak any more. It may have been deleted."); return; }
+  const now = Date.now(); if(!q.since) q.since = now;
+  if(q.got && now - q.got.t > 1500){ state.drawings = (state.drawings || []).concat(q.got.d); dwQrPending(); return; }
+  if(!q.got && now - (q.ask || 0) > 10000){ q.ask = now; _dwQrAsk(q); }
+  dwQrStrip(now - q.since > 12000 ? {c:"wait", b:"Still waiting for the drawing on this sheet", t:navigator.onLine === false ? "There is no internet connection. It opens as soon as there is one" : "The connection is slow. It opens as soon as it arrives"} : {c:"wait", b:"Opening the drawing on this sheet\u2026"}); again(700);
 }
+async function _dwQrAsk(q){
+  try{ const f = window.__fb || {}; if(!f.getDoc || !f.doc) return; const s = await f.getDoc(f.doc(f.db, "drawings", q.id)); if(s.exists()) q.got = {t:Date.now(), d:{id:s.id, ...s.data()}}; else if(!(s.metadata && s.metadata.fromCache)) q.gone = 1; }
+  catch(e){ if(/permission|insufficient/i.test(String(e && (e.code || e.message)))) q.no = 1; }
+}
+// The drawing itself, at the rack when the sheet is about one. Behind it, for a link, the drawings of its project
+async function dwQrOpen(q){
+  const v = dwQrVerdict(q), d = v.d, ed = () => typeof _dwE !== "undefined" && _dwE && _dwE.id === q.id ? _dwE : null; let ok = !!d, bad = 0;
+  if(ok && typeof needPart === "function" && !await needPart("drawings")){ q.go = 0; dwQrStrip({c:"bad", b:"The drawing tools could not be loaded", t:"Check the connection, then open the app again: the drawing opens by itself"}); clearTimeout(q.w); window._pendingDwg = null; return; }      // the link stays on the device
+  if(ok) try{
+    if(q.link && !(typeof _dwE !== "undefined" && _dwE) && getTabs().includes("Drawings")){ window._profile = null; Object.assign(window._dwF, {q:"", sys:"", st:"", project:d.project || ""}); if(state.tab === "Drawings") renderTab(); else switchTab("Drawings"); }
+    const rk = q.rk && (d.items || []).some(x => x.id === q.rk) ? q.rk : ""; await dwOpen(d.id, rk ? {focus:rk} : {}); ok = !!ed();
+    if(ok && rk && typeof dwRackOpen === "function") dwRackOpen(rk);
+  }catch(e){ console.warn("sheet code", e); ok = !!ed(); bad = 1; }
+  if(window._pendingDwg === q) window._pendingDwg = null;
+  if(!ok){ linkKeep("dwg"); dwQrStrip(bad ? {c:"bad", b:"The drawing could not be opened", t:"Open it from the Drawings list"} : null); return; }      // another drawing with unsaved work was open, and stays open
+  ed().qr = 1; linkKeep("dwg", {id:q.id, rev:q.rev, at:q.at, rk:q.rk || ""}, 600000);      // an update asked for now starts the app again: back to this drawing. Closing it forgets the link (28)
+  const S = dwQrSays(v, q); if((state.projects || []).some(p => String(p.name).trim() === String(d.project || "").trim())) S.prj = d.project; if(S.c === "ok") S.ms = 9000; dwQrStrip(S);
+}
+function dwQrShow(q){ dwQrTake(q); }
 // A notice about a handover note opens its drawing at the pin (09)
 async function dwNoteFromNotif(ref){
   const [did, iid] = String(ref || "").split("|"); if(!(state.drawings || []).some(d => d.id === did)) return toast("That drawing is not on this device, or it was deleted"); await dwOpen(did);
   for(let i = 0; i < 40 && !(typeof _dwE !== "undefined" && _dwE && _dwE.id === did && window.dwPnGo); i++) await new Promise(r => setTimeout(r, 150)); if(typeof _dwE !== "undefined" && _dwE && _dwE.id === did && window.dwPnGo) window.dwPnGo(iid);
 }
-Object.assign(window, {dwSnapUsed, dwQrLink, dwQrRead, dwQrVerdict, dwQrShow, dwQrPending, dwNoteFromNotif});
+Object.assign(window, {dwSnapUsed, dwQrLink, dwQrRead, dwQrVerdict, dwQrSays, dwQrStrip, dwQrDrop, dwQrTake, dwQrShow, dwQrPending, dwQrOpen, dwNoteFromNotif});
 
 // A drawing that leaves the Recycle Bin for good takes its files with it.
 async function dwAfterPurge(t){

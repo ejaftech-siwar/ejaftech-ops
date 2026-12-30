@@ -3919,39 +3919,42 @@ window.addEventListener('fb-ready',()=>{
   // v325: ?dev=<id> comes from a device's QR label. It is kept until the
   // person is signed in and the device list has arrived, then opens the
   // device. The address is cleaned so a refresh does not open it again.
+  // v375: it was kept in memory alone: an update, "Try again" or a new sign-in
+  // starts the page again, and then only the app opened. It is kept on the device.
   try{
-    const _dev=new URLSearchParams(location.search).get("dev");
-    if(_dev){
-      window._pendingDev={id:_dev, at:Date.now()};
-      const u=new URL(location.href); u.searchParams.delete("dev");
+    let _dev=new URLSearchParams(location.search).get("dev"), _dq=typeof dwQrRead==="function"?dwQrRead(location.search):null;
+    if(_dev||_dq){
+      linkKeep(_dev?"dwg":"dev");                           // the code read last counts
+      const u=new URL(location.href); (_dev?["dev"]:["dwg","rev","t","rk"]).forEach(k=>u.searchParams.delete(k));
       history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
-    }
-    // v355: the same for the code on a printed drawing
-    const _dq=typeof dwQrRead==="function"?dwQrRead(location.search):null;
-    if(_dq){
-      window._pendingDwg=_dq;
-      const u=new URL(location.href); ["dwg","rev","t"].forEach(k=>u.searchParams.delete(k));
-      history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
-    }
+      if(_dev) linkKeep("dev",{id:_dev});
+    } else { _dev=(linkKept("dev")||{}).id; if(!_dev) _dq=linkKept("dwg"); }
+    if(_dev) window._pendingDev={id:_dev, at:Date.now()};
+    else if(_dq) dwQrTake(_dq, 1);                          // v355: the same for the code on a printed drawing
   }catch(e){}
   watchAuth();
 });
+
+// v375: what a printed code points at, kept on this device until it has been opened. Half an hour at the most
+function linkKeep(k, v, ms){ try{ const K="girek-link-"+k; if(v) localStorage.setItem(K, JSON.stringify(Object.assign({}, v, {till:Date.now()+(ms||1800000)}))); else localStorage.removeItem(K); }catch(e){} }
+function linkKept(k){ try{ const v=JSON.parse(localStorage.getItem("girek-link-"+k)||"null"), n=Date.now(); if(v && v.id && v.till>n && v.till<n+3600000) return v; if(v) localStorage.removeItem("girek-link-"+k); }catch(e){} return null; }
+Object.assign(window,{linkKeep, linkKept});
 
 // v325: open the device a QR label pointed at, once there is someone signed in
 // and the device list has arrived. A client account is not sent to it.
 function _openPendingDev(){
   const P=window._pendingDev; if(!P) return;
   if(!state.user || !state.profile) return;              // still on the sign-in page
-  if(isClient()){ window._pendingDev=null; return; }
+  if(isClient()){ window._pendingDev=null; linkKeep("dev"); return; }
   const d=(state.devices||[]).find(x=>String(x.id)===String(P.id));
   if(d){
-    window._pendingDev=null;
+    window._pendingDev=null; linkKeep("dev");
     setTimeout(()=>{ if(typeof openProfile==="function") openProfile("device", d.id); }, 0);
     return;
   }
   if(!P.since) P.since=Date.now();
   if(Date.now()-P.since > 60000 && (state.devices||[]).length){
-    window._pendingDev=null;
+    window._pendingDev=null; linkKeep("dev");
     setTimeout(()=>toast("The device on that label is not on the register (it may have been deleted)"), 0);
   }
 }

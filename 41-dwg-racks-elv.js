@@ -211,6 +211,12 @@ function dwRkUsedPorts(M, E){
   M.links.forEach(l => { [l.a, l.b].forEach(ep => { if(ep.indexOf(pre) === 0) out.add(ep.slice(pre.length)); }); });
   return out;
 }
+// v375: what to write on a unit in an elevation, and how large: the name as typed when it fits, else its short name (PP1, SW2…).
+// A long name was written small and cut, and nobody could read it. w: the room, sz: the size wanted
+function dwRkNameOn(q, E, w, sz){
+  const nm = String(q.n || "").trim(), lb = (DW_EQ[q.t] || DW_EQ.other).lb, code = (E && E.code) || "", fit = t => t && dwTextEm(t, true) * sz * 0.8 <= w, t = fit(nm) ? nm : code || (fit(lb) ? lb : nm || lb), k = Math.max(0.7, Math.min(1, w / Math.max(0.01, dwTextEm(t, true) * sz)));
+  return [dwFitText(t, w + 0.02, sz * k, true), sz * k];
+}
 // Draw the face of one unit inside [x0..x1] × [y0..y1] (sheet units, y up).
 // Returns false when too small to read (the caller keeps the plain box).
 function dwRkFace(P, q, x0, y0, x1, y1, used, uh){

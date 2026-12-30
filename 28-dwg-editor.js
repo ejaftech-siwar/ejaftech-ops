@@ -73,6 +73,7 @@ window.dwOpen = async function(id, opt){
   if(_dwE){
     if(_dwE.id === id && !o.fresh){ if(o.focus) dwEdFocus(o.focus); return; }
     if(!await dwCloseAsk()) return;
+    if(_dwE.qr){ linkKeep("dwg"); dwQrStrip(); }      // v375
     if(_dwE.wl && typeof dwWlAway === "function") dwWlAway();      // v370: another floor, or another drawing: the walls being looked over were lost with every answer
     try{ window.removeEventListener("resize", _dwE._resize); }catch(e){}
   }
@@ -781,6 +782,7 @@ window.dwClose = async function(fromBack){
 };
 function dwEdDestroy(fromBack){
   const E = _dwE; if(!E) return;
+  if(E.qr){ linkKeep("dwg"); dwQrStrip(); }      // v375: opened from a printed code, and closed now
   if(E.wl && typeof dwWlAway === "function") dwWlAway();      // v370
   dwSheetClose();
   if(typeof dw3dClose === "function" && document.getElementById("dw3d")) dw3dClose(true);
@@ -2495,7 +2497,8 @@ function dwRackPaint(){
   const E = _dwE, it = E && E.d.items.find(x => x.id === E.rackId); if(!it) return;
   const p = it.p || {}, eq = p.eq || [], U = Number(p.u) || 42, ed = E.canEdit;
   const v = document.getElementById("dwRackV");
-  if(v) v.innerHTML = typeof dwRackSVG === "function" ? dwRackSVG(it, E.d, {w:260}) : "";
+  // v375: large enough to read; a tap on a unit goes to its line
+  if(v) v.innerHTML = typeof dwRk3Screen === "function" ? (eq.length ? `<div class="dw-note">Tap a unit to go to its line in the list below.</div>` : "") + dwRk3Screen(it, E.d, Math.max(280, Math.min(440, (v.parentNode || v).clientWidth - 12))) : dwRackSVG(it, E.d, {w:260});
   // v336: space from the rack planner (front and rear rails, U counted once)
   const bad = new Set();
   let used = eq.reduce((a, q) => a + Math.max(1, Number(q.h) || 1), 0);
@@ -2514,7 +2517,7 @@ function dwRackPaint(){
   const tools = document.getElementById("dwRkTools");
   if(tools) tools.innerHTML = typeof dwRkRackToolsHTML === "function" ? dwRkRackToolsHTML(it, ed) : "";
   const rows = document.getElementById("dwRackRows");
-  if(rows) rows.innerHTML = eq.map((q, i) => `<div class="dw-eq${bad.has(i) ? " bad" : ""}">
+  if(rows) rows.innerHTML = eq.map((q, i) => `<div class="dw-eq${bad.has(i) ? " bad" : ""}" id="dwEq${i}">
     <div class="dw-eq-a"><label>U<input type="number" min="1" max="${U}" value="${_dwEsc(q.u)}" ${ed ? `onchange="dwRackSet(${i},'u',this.value,1)"` : "disabled"}></label>
       <label title="How many U the unit itself takes, not the rack">Height (U)<input type="number" min="1" max="${U}" value="${_dwEsc(q.h || 1)}" ${ed ? `onchange="dwRackSet(${i},'h',this.value,1)"` : "disabled"}></label>
       <label>Watts<input type="number" min="0" value="${_dwEsc(q.w == null ? "" : q.w)}" ${ed ? `onchange="dwRackSet(${i},'w',this.value,1)"` : "disabled"}></label>

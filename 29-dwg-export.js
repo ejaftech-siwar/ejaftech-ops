@@ -672,7 +672,7 @@ function dwFrame(P, d, G, o){
   try{ const b = brandCfg(); if(b && b.approverName != null) app = String(b.approverName || ""); if(b && b.approverTitle != null) appT = String(b.approverTitle || ""); }catch(e){}
   // ── top: company ──
   let y = G.fy1;
-  const qr = !P.noImage && typeof dwQrMat === "function" ? dwQrMat(d) : null, bh = qr ? Math.max(22 * f, 18) : 22 * f, xb = qr ? x1 - bh + pad * 0.4 : x1;      // v355: the code stands in the head of the strip, 15 mm at the least
+  const qr = !P.noImage && typeof dwQrMat === "function" ? dwQrMat(d, o && o.rk) : null, bh = qr ? Math.max(22 * f, 18) : 22 * f, xb = qr ? x1 - bh + pad * 0.4 : x1;      // v355: the code stands in the head of the strip, 15 mm at the least
   if(qr) try{ dwQrPaint(P, qr, x1 - bh + 1.3 * f, y - bh + 1.9 * f, bh - 3.4 * f); }catch(e){ console.warn("qr", e); }
   try{ P.image({url:EJAF_LOGO_IMG, w:192, h:192}, x0 + pad, y - bh + 2.5 * f, qr ? Math.min(bh - 5 * f, 14 * f) : bh - 5 * f, qr ? Math.min(bh - 5 * f, 14 * f) : bh - 5 * f); }catch(e){}
   const tx = qr ? x0 + pad + 16 * f : x0 + pad + bh - 2 * f;
@@ -816,8 +816,10 @@ function dwComposeExtra(P, d, kind, chunk, opt){
   else if(kind === "v3d" || kind === "v3e"){ if(typeof dw3xPaint === "function") dw3xPaint(P, chunk, A, f); }
   else if(rk) rk.paint(P);
   else if(kind === "rack"){
-    const n = chunk.length, cw = (A.w - 8) / Math.max(n, 1);
-    chunk.forEach((it, i) => dwPaintRack(P, it, d, A.x + 4 + cw * i, A.y + 4, cw - 6, A.h - 18));
+    // v375: a rack with units at the rear is two views, so it gets the room of two
+    const two = it => ((it.p || {}).eq || []).some(q => q.sd === "r") ? 2 : 1, cw = (A.w - 8) / Math.max(chunk.reduce((a, it) => a + two(it), 0), 1);
+    let x = A.x + 4;
+    chunk.forEach(it => { const w = cw * two(it); dwPaintRack(P, it, d, x, A.y + 4, w - 6, A.h - 18); x += w; });
   } else {
     const n = chunk.length, cw = (A.w - 8) / Math.max(n, 2);
     chunk.forEach((it, i) => dwPaintPole(P, it, d, A.x + 4 + cw * i, A.y + 4, cw - 6, A.h - 18));
@@ -872,7 +874,7 @@ function dwPaintRack(P, it, d, x, y, w, h){
     for(let u = 1; u <= U; u++){
       const yy = ry + uh * u;
       P.style({stroke:"#C5CED8", lw:0.08}); P.path([[lx, yy, lx + rail, yy]], false);
-      if(u % step === 0 || u === 1) P.text(String(u), lx - 1.2, yy + uh / 2, {size:Math.min(2, uh * 0.7), al:"r", va:"m", color:DW_MUTE});
+      if(u % step === 0 || u === 1) P.text(String(u), lx - 0.8, yy + uh / 2, {size:Math.min(3.2, uh * 0.62 * step), bold:u % 5 === 0, al:"r", va:"m", color:u % 5 === 0 ? DW_NAVY : DW_INK});
     }
     // the other side's units: dashed outline only
     if(rear) eq.forEach(q => {
@@ -887,14 +889,15 @@ function dwPaintRack(P, it, d, x, y, w, h){
       if(u0 > U) return;
       const y0 = ry + uh * u0, y1 = ry + uh * Math.min(U + 1, u0 + hh);
       P.style({stroke:Q.c, fill:dwHexMix(Q.c, 0.78), lw:0.25}); P.path([[lx + 0.3, y0 + 0.15, lx + rail - 0.3, y0 + 0.15, lx + rail - 0.3, y1 - 0.15, lx + 0.3, y1 - 0.15]], true);
-      const sz = Math.min(2.2, (y1 - y0) * 0.55, uh * 0.75);
-      const lb = [q.n || Q.lb, hh >= 2 && q.m ? q.m : ""].filter(Boolean);
+      const sz = Math.min(3.6, (y1 - y0) * 0.6, uh * (hh > 1 ? 0.85 : 0.62));
       let RE = null;
       if(RM){ const i = (p.eq || []).indexOf(q); RE = RM.eqs[it.id + ":" + (q.id || "#" + i)]; }
       const lw = RE && typeof dwRkFace === "function" && dwRkFace(P, q, lx + rail * 0.34, y0 + 0.35, lx + rail - 0.6, y1 - 0.35, dwRkUsedPorts(RM, RE), uh) ? rail * 0.34 - 1.6 : rail - 3;
       if(lw < rail - 3) faces++;
-      P.text(dwFitText(lb[0], lw, sz, true), lx + 1.5, (y0 + y1) / 2 + (lb.length > 1 ? sz * 0.55 : 0), {size:sz, bold:true, va:"m", color:DW_INK});
-      if(lb.length > 1) P.text(dwFitText(lb[1], lw, sz * 0.85, false), lx + 1.5, (y0 + y1) / 2 - sz * 0.6, {size:sz * 0.85, va:"m", color:DW_MUTE});
+      // v375: a name that can be read; on a high unit the rest of it under that
+      const N1 = typeof dwRkNameOn === "function" ? dwRkNameOn(q, RE, lw, sz) : [dwFitText(q.n || Q.lb, lw, sz, true), sz], l2 = hh >= 2 ? q.n && N1[0] !== q.n ? q.n : q.m || (N1[0] !== Q.lb ? Q.lb : "") : "", s2 = N1[1] * 0.72;
+      P.text(N1[0], lx + 1.5, (y0 + y1) / 2 + (l2 ? N1[1] * 0.5 : 0), {size:N1[1], bold:true, va:"m", color:DW_INK});
+      if(l2) P.text(dwFitText(l2, lw, s2, false), lx + 1.5, (y0 + y1) / 2 - N1[1] * 0.62, {size:s2, va:"m", color:"#3F4C59"});
       if(q.w && lw === rail - 3) P.text(q.w + " W", lx + rail - 1.2, (y0 + y1) / 2, {size:Math.min(1.8, sz), al:"r", va:"m", color:DW_MUTE});
     });
     if(rear) P.text(side === "r" ? "REAR" : "FRONT", px + pw1 / 2 + 3, bot - 2, {size:1.9, al:"c", bold:true, color:DW_NAVY});

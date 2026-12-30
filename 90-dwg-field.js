@@ -298,9 +298,9 @@ async function dwPnReport(d, L, IM, bg){
 let _dwQrM = {k:"", v:null};
 async function dwQrReady(){ if(typeof QRCode !== "undefined") return true; try{ await Promise.race([loadLib("QRCode"), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]); }catch(e){} return typeof QRCode !== "undefined"; }
 // The squares of the code, or null: a sheet of no saved drawing, or the code's library not on this device yet
-function dwQrMat(d){
+function dwQrMat(d, rk){      // v375: rk, the rack a sheet is about
   if(!d || !d.id || typeof QRCode === "undefined" || typeof dwQrLink !== "function" || !(state.drawings || []).some(x => x.id === d.id)) return null;
-  const t = dwQrLink(d), k = d.id + "|" + (d.rev || "0"); if(_dwQrM.k === k && Date.now() - _dwQrM.at < 60000) return _dwQrM.v;
+  const t = dwQrLink(d, rk), k = d.id + "|" + (d.rev || "0") + "|" + (rk || ""); if(_dwQrM.k === k && Date.now() - _dwQrM.at < 60000) return _dwQrM.v;
   try{ const q = new QRCode(document.createElement("div"), {width:16, height:16, correctLevel:QRCode.CorrectLevel.L}); q._oDrawing = {draw(){}}; q.makeCode(t); const m = q._oQRCode, n = m.getModuleCount(), R = []; for(let r = 0; r < n; r++) for(let c = 0; c < n; c++){ if(!m.isDark(r, c)) continue; let e = c; while(e + 1 < n && m.isDark(r, e + 1)) e++; R.push([r, c, e + 1]); c = e; } _dwQrM = {k, at:Date.now(), v:{n, R, t}}; return _dwQrM.v; }catch(e){ console.warn("qr", e); return null; }
 }
 function dwQrPaint(P, Q, x, y, s){      // (x, y) is its lower left corner, s its side in mm
