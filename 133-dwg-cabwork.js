@@ -230,10 +230,12 @@ function _ckSeatUp(o, lo, x, y, mem){
 }
 // Through a slab: a sleeve closed with fire stop, seen on one of its faces. s: [its level, 1 from above | -1 from below]
 function _ckSlab(J, x, y, s, r, fr){ if(J.det < 2) return; const u = [0, 0, s[1]], c = [x, y, s[0]], R = Math.max(0.0095, r + 0.005); _ckTube(J.S, fr ? "galv" : "pvc", [_ckAt(c, u, -0.01), _ckAt(c, u, 0.03)], R, 12); _ckRing(J.S, fr ? "seal" : "mastic", _ckAt(c, u, 0.026), u, r * 0.9, R, 12); _ckRing(J.S, fr ? "seal" : "mastic", _ckAt(c, u, 0.0014), u, R, R + 0.008, 12); }
+// The way a cable has in the model that is shown, for the walk (96): its pieces, each [[x, y, z], …] in the metres of the scene; null: nothing is drawn of it. k: the floor, in a building
+function dwCkPath(S, id, k){ const B = S.bl ? (S.ckF || []).find(q => q.k === k) : null, M = S.bl ? B && B.P : S.ckP, L = M && M.get(id); return !L || !L.length ? null : B ? L.map(Q => Q.map(p => [p[0] + B.x, p[1] + B.y, p[2] + B.z])) : L; }
 if(typeof dw3RtCables === "function"){
   const _ckRt0 = dw3RtCables;
   dw3RtCables = function(root, X, Y, mat, ceilOf){
-    const S = _dw3, d = S && S.d; let L = []; if(d && d.bld && !(S.opt && S.opt.cab === false)) try{ L = dwCkXs(d, S.opt && S.opt.bl); }catch(e){ console.warn("cables between floors", e); } if(!L.length) return _ckRt0(root, X, Y, mat, ceilOf);
+    const S = _dw3, d = S && S.d; if(S) S.ckP = null; let L = []; if(d && d.bld && !(S.opt && S.opt.cab === false)) try{ L = dwCkXs(d, S.opt && S.opt.bl); }catch(e){ console.warn("cables between floors", e); } if(!L.length) return _ckRt0(root, X, Y, mat, ceilOf);
     const all = d.cables || [], was = _ckXs; _ckXs = new Map(L.map(q => [q.id, q])); d.cables = all.concat(L.filter(q => q.p).map(q => q.p)); try{ return _ckRt0(root, X, Y, mat, ceilOf); } finally { d.cables = all; _ckXs = was; }
   };
 }
@@ -321,4 +323,4 @@ if(typeof dw3MdItem === "function"){
     const K = _dw3MdKit(mat), h = DW_CK.box; L[0].position.z -= DW_CK.roof + h; K.cyl(root, X(x), Y(y), dw3pCeil(d, x, y) - DW_CK.roof - h, 0.049, h, K.F ? K.F("wht") : "#F0F0EC"); return r;
   };
 }
-Object.assign(window, {DW_CK, dwCkXs, dwCkStart, dwCkTake, dwCkConduit, dwCkEnd, dwCkSkin, dwCkMat, dwCkFace, dwCkEdge});
+Object.assign(window, {DW_CK, dwCkXs, dwCkPath, dwCkStart, dwCkTake, dwCkConduit, dwCkEnd, dwCkSkin, dwCkMat, dwCkFace, dwCkEdge});

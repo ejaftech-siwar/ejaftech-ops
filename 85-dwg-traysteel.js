@@ -497,7 +497,7 @@ function dwTsCableLines(d, N, L){
   L.forEach(({c, parts}) => {
     const T = DW_CABLES[c.t] || DW_CABLES.cat6, od = Math.max(0.005, (Number(c.od) > 0 ? Number(c.od) : T.od || 6) / 1000), nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1;
     for(let j = 0; j < nq && out.length < 1500; j++){
-      let run = [], prev = null; const end = () => { if(run.length > 1) out.push({col:T.c, od, P:run}); run = []; };
+      let run = [], prev = null; const end = () => { if(run.length > 1) out.push({col:T.c, od, P:run, c, j}); run = []; };
       parts.forEach(p => {
         const at = slot(p.r, od); if(!at || _dwTsHid(p.r)){ end(); prev = null; return; } const z = base(p.r) + at[1]; let P = _dwTsAlong(St[p.r.id], p.sa, p.sb, at[0]).map(q => [q[0], q[1], z]); if(p.in0) P = _dwTsOver(P, p.in0, (j - (nq - 1) / 2) * (od + 0.001)); if(p.in1) P = _dwTsOver(P.reverse(), p.in1, (j - (nq - 1) / 2) * (od + 0.001)).reverse();
         if(prev && run.length > 1 && P.length > 1 && p.ta - prev.tb < 0.4){      // round the corner, where this line meets the one before
@@ -532,7 +532,7 @@ if(typeof dw3RtCables === "function"){
     const all = d.cables, by = new Map(L.map(q => [q.c, q])), u = dwUpm(d) || 1; const rest = []; all.forEach(c => { const q = by.get(c); if(!q) rest.push(c); else rest.push(..._dwTsRest(c, q, u, 1)); });
     d.cables = rest; try{ _dwTsCab0(root, X, Y, mat, ceilOf); } finally { d.cables = all; }
     try{
-      const K = _dw3MdKit(mat), S = _dwTsSoup(), Z = dwTsCableLines(d, N, L), sd = Z.length > 500 ? 4 : 6, x0 = X(0), y0 = Y(0), kx = X(u) - x0, ky = Y(u) - y0; Z.forEach(q => _dwTsTube(S, q.col, q.P.map(p => [x0 + p[0] * kx, y0 + p[1] * ky, p[2]]), q.od / 2, sd)); S.build(root, K, k => K.F ? K.F(k, "plastic", "", "Cable jacket") : mat(k));
+      const K = _dw3MdKit(mat), S = _dwTsSoup(), Z = dwTsCableLines(d, N, L), sd = Z.length > 500 ? 4 : 6, x0 = X(0), y0 = Y(0), kx = X(u) - x0, ky = Y(u) - y0; const way = _dw3.ckP || (_dw3.ckP = new Map()); Z.forEach(q => { const P = q.P.map(p => [x0 + p[0] * kx, y0 + p[1] * ky, p[2]]); _dwTsTube(S, q.col, P, q.od / 2, sd); if(!q.j){ if(!way.has(q.c.id)) way.set(q.c.id, []); way.get(q.c.id).push(P); } }); S.build(root, K, k => K.F ? K.F(k, "plastic", "", "Cable jacket") : mat(k));
     }catch(e){ console.warn("3d cables in tray", e); }
   };
 }

@@ -63,11 +63,12 @@ Asked for after v374: the code on a printed drawing opened only the app and not 
 - A cable of any system can lie in a conduit of its own ("Conduit of its own"): counted with its couplers, saddles and boxes, drawn in 3D, and checked for its fill (NEC chapter 9, table 1) with the size to take.
 - A conduit belongs to its system: it is hidden with it, named in the schedule, and red for the fire alarm. MATV and IPTV have Cat6 and Cat6A. Power and lighting no longer list two cables twice.
 
-### 7. Cables and conduits in 3D as they are fixed (133, and 47, 71, 88)
+### 7. Cables and conduits in 3D as they are fixed (133, and 47, 71, 85, 88, 96)
 - A cable has its own thickness (6.5 mm and not 36), lies against the ceiling and the walls beside the others, is held by clips, goes through a wall in a sleeve closed with fire stop, and enters its device through a gland. From far away it is drawn a little wider, so that it does not get lost; the 3D files keep the true size.
 - A conduit has bends, couplers and saddles, and goes down to what it serves. A detector sits on its round box. A camera in the middle of a room hangs from the ceiling, without the arm of its wall mount.
 - Cables that come to one device go in side by side without crossing.
 - In the 3D view of a building a cable to another floor goes down on the cable ladder of the shaft, or along the wall and through the slab in a sleeve, and on to its device there. It was a pipe of 7 cm that ended in the air under the ceiling.
+- In the walk "Show its cable" lights the cable itself, along the ceiling, in its tray and down the wall, also to a device on another floor. A fire detector has "Show its loop": the whole loop from the panel and back, with its address.
 
 ### 8. Words on the plan (27, 29, 30, 31, 79)
 - Names of rooms and areas, numbers of devices and the words of cables and trays take a place where no wall, rack, tray or cable runs through them, on the sheet and on the screen. The words of a cable stand beside its line and no longer on it. On a small screen a room name is drawn smaller, or without its area, before something runs through it. A place chosen by hand stays.
@@ -77,7 +78,7 @@ Asked for after v374: the code on a printed drawing opened only the app and not 
 - On a phone the tool bars of cable, tray and conduit keep each field beside its own buttons.
 
 ### Checks
-- `tests/checks-v375.cjs`, and a browser check that opens the app from a code, lays a loop, changes the place of a tray and opens the rack. Three checks of earlier versions were changed on purpose with what they check: the scale and the pages of the rack sheet, the words of a cable beside its line, and which file loads last. The browser check of Cat7 (v353) now chooses the cable in the list of the tool, as a person does.
+- `tests/checks-v375.cjs`, and a browser check that opens the app from a code, lays a loop, shows it in the walk, changes the place of a tray and opens the rack. Three checks of earlier versions were changed on purpose with what they check: the scale and the pages of the rack sheet, the words of a cable beside its line, and which file loads last. The browser check of Cat7 (v353) now chooses the cable in the list of the tool, as a person does.
 - New for every version: no file may take the name of a function of another file without keeping it.
 
 ### Known limits

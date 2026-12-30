@@ -168,7 +168,7 @@ function _dwB3Keep(S, mk, key, dx, dy){
   S.root.children.slice().forEach(q => { if(q.isMesh && q.geometry.type === "PlaneGeometry"){ S.root.remove(q); q.geometry.dispose(); } });      // each floor's own ground stays out
   dwRlMerge(S.root, mt => _dwRlConv(mt, _dwB3Mt)); [..._dwB3Mt.keys()].forEach(q => { if(typeof q !== "string") _dwB3Mt.delete(q); });
   S.root.children.slice().forEach(q => { S.root.remove(q); if(q.isMesh && q.geometry.attributes.position){ const g = q.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } L.push(q); });
-  const M = {L, dx, dy, tris}; if(_dsRec) M.sm = _dsRec.filter(t => t.root === S.root);
+  const M = {L, dx, dy, tris, ck:S.ckP}; if(_dsRec) M.sm = _dsRec.filter(t => t.root === S.root);
   return _dwB3Put(mk, {key, M});
 }
 // How finely each floor is drawn: {k: 2 full, 1 lighter, 0 plain furniture}, and out for what
@@ -233,7 +233,7 @@ function dwBld3Build(S){
   const T = THREE, F = S.bl.F, z = dwBldLevels(F), o = S.opt, g = F.findIndex(d => (Number(d.bld.i) || 0) >= 0), G0 = g < 0 ? 0 : g, sel = o.fl == null ? -1 : F.findIndex(d => d.id === o.fl), ex = o.ex ? 3.2 : 0;
   const on = k => sel < 0 ? true : o.only ? k === sel : k <= sel, zo = k => z[k] + (k - G0) * ex;
   if(S.root){ S.scene.remove(S.root); _dw3Dispose(S.root); }
-  const root = new T.Group(); S.root = root; S.scene.add(root);
+  const root = new T.Group(); S.root = root; S.scene.add(root); S.ckF = [];
   const vis = F.filter((_, k) => on(k)), ids = vis.map(d => d.id), box = dwBldBox(F) || {x0:0, y0:0, x1:10, y1:10}, cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
   S.cx = cx; S.cy = cy; S.size = Math.max(4, box.x1 - box.x0, box.y1 - box.y0);
   const ks = F.map((_, k) => k).filter(on), zlo = Math.min(...ks.map(zo)), hi = Math.max(...ks.map(k => zo(k) + (F[k].bld.rf ? 2.8 : dwBldHt(F[k]))));
@@ -245,7 +245,7 @@ function dwBld3Build(S){
   const dets = real ? _dwB3Dets(F, ks, o, new Set(ks.filter(k => ex || !o.slab || (k === Math.max(...ks) && !(sel < 0 && roofOf(k) && !F[k].bld.rf))))) : null;
   ks.forEach(k => {
     if(real){
-      const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), det:dets[k], out:dets.out, rl:1, vis:ids}), g = new T.Group(); g.position.set(M.dx - cx, M.dy - cy, zo(k));
+      const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), det:dets[k], out:dets.out, rl:1, vis:ids}), g = new T.Group(); g.position.set(M.dx - cx, M.dy - cy, zo(k)); if(M.ck) S.ckF.push({k, P:M.ck, x:M.dx - cx, y:M.dy - cy, z:zo(k)});      // the ways of its cables (133 dwCkPath)
       M.L.forEach(q => { q.userData.nb = 1; g.add(q); }); root.add(g); verts += M.tris * 3; return;
     }
     const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), join:1, vis:ids});

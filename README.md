@@ -223,7 +223,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `131-dwg-bodies.js` (since v372) — the bodies, faces, lamps, wheels, racks and lettering of the vehicles of 117
 - `132-dwg-trayplace.js` (since v375) — where a tray, trunking or conduit is: `t.lv` is nothing (at the ceiling), `uf` (under the raised floor) or `wl` (on the wall). `dwTpPlace` puts it there, `dwTpAuto` finds the place
   of a new one. Its height is read with `dwTrayZ`, in words with `dwTrayAt` (33), never from `t.z` alone. A run that comes off another one takes its place and height (`dwTpJoin`, `dwTpLevel`).
-- `133-dwg-cabwork.js` (since v375) — cables and conduits in 3D as they are fixed: `dwCkStart`, `dwCkTake` for each cable, `dwCkConduit`, `dwCkEnd`. `dwCkXs(d, shown)` gives the cables that go from this floor of a building to another, or come from one (71). `userData.cw` of a material is the true radius; the shader draws it wider from far away,
+- `133-dwg-cabwork.js` (since v375) — cables and conduits in 3D as they are fixed: `dwCkStart`, `dwCkTake` for each cable, `dwCkConduit`, `dwCkEnd`. `dwCkXs(d, shown)` gives the cables that go from this floor of a building to another, or come from one (71). `dwCkPath(S, id, floor)` is the way a cable has in the model that is shown (96). `userData.cw` of a material is the true radius; the shader draws it wider from far away,
   what goes into a file keeps the true size
 - `134-dwg-fireloop.js` (since v375) — fire alarm loops: `dwFlPlan` lays them, `dwFlModel(d)` reads what is on the drawing, laid or drawn by hand, and everything else asks that: plan, schedule, Excel, quantities, checks.
   A cable of a loop has `fl` = {l, p, i, h}; `cd` = {m, w} is a conduit of its own, for a cable of any system
