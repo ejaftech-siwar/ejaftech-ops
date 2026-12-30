@@ -78,7 +78,7 @@ Asked for after v374: the code on a printed drawing opened only the app and not 
 - On a phone the tool bars of cable, tray and conduit keep each field beside its own buttons.
 
 ### Checks
-- `tests/checks-v375.cjs`, and a browser check that opens the app from a code, lays a loop, shows it in the walk, changes the place of a tray and opens the rack. Three checks of earlier versions were changed on purpose with what they check: the scale and the pages of the rack sheet, the words of a cable beside its line, and which file loads last. The browser check of Cat7 (v353) now chooses the cable in the list of the tool, as a person does.
+- `tests/checks-v375.cjs`, and a browser check that opens the app from a code, lays a loop, shows it in the walk, changes the place of a tray and opens the rack. Five checks of earlier versions were changed on purpose with what they check: the scale and the pages of the rack sheet, the words of a cable beside its line, which file loads last, where the discharge pipe of gas suppression is offered, and how the BOQ of a conduit is asked for. The browser check of Cat7 (v353) now chooses the cable in the list of the tool, as a person does.
 - New for every version: no file may take the name of a function of another file without keeping it.
 
 ### Known limits
