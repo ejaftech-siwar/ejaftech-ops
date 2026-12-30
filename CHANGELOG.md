@@ -59,16 +59,16 @@ Asked for after v374: the code on a printed drawing opened only the app and not 
 
 ### 6. The cables and conduits of each system (135, and 33, 45, 47)
 - "Add a device" shows, for each system, its own cables by what they are for and its own conduits by where they go. Access control: card reader, lock, contact. Gas suppression has its discharge pipe apart from its cables. Before, each system had one cable and one PVC conduit of 25 mm behind two buttons with the same words.
-- A cable drawn from a device takes the kind that device needs, or the kind it got last time.
+- A cable drawn from a device takes the kind that such a device got last in this drawing, else the kind it needs. Data points, which have no kind of their own, take the one other devices of their system got.
 - A cable of any system can lie in a conduit of its own ("Conduit of its own"): counted with its couplers, saddles and boxes, drawn in 3D, and checked for its fill (NEC chapter 9, table 1) with the size to take.
 - A conduit belongs to its system: it is hidden with it, named in the schedule, and red for the fire alarm. MATV and IPTV have Cat6 and Cat6A. Power and lighting no longer list two cables twice.
 
-### 7. Cables and conduits in 3D as they are fixed (133, and 47, 71, 85, 88, 96)
+### 7. Cables and conduits in 3D as they are fixed (133, and 47, 71, 85, 88, 96, 107)
 - A cable has its own thickness (6.5 mm and not 36), lies against the ceiling and the walls beside the others, is held by clips, goes through a wall in a sleeve closed with fire stop, and enters its device through a gland. From far away it is drawn a little wider, so that it does not get lost; the 3D files keep the true size.
 - A conduit has bends, couplers and saddles, and goes down to what it serves. A detector sits on its round box. A camera in the middle of a room hangs from the ceiling, without the arm of its wall mount.
 - Cables that come to one device go in side by side without crossing.
 - In the 3D view of a building a cable to another floor goes down on the cable ladder of the shaft, or along the wall and through the slab in a sleeve, and on to its device there. It was a pipe of 7 cm that ended in the air under the ceiling.
-- In the walk "Show its cable" lights the cable itself, along the ceiling, in its tray and down the wall, also to a device on another floor. A fire detector has "Show its loop": the whole loop from the panel and back, with its address.
+- In the walk "Show its cable" lights the cable itself, along the ceiling, in its tray and down the wall, also to a device on another floor. A fire detector has "Show its loop": the whole loop from the panel and back, with its address. "Show its way" of a TV or fibre signal follows the cables too.
 
 ### 8. Words on the plan (27, 29, 30, 31, 79)
 - Names of rooms and areas, numbers of devices and the words of cables and trays take a place where no wall, rack, tray or cable runs through them, on the sheet and on the screen. The words of a cable stand beside its line and no longer on it. On a small screen a room name is drawn smaller, or without its area, before something runs through it. A place chosen by hand stays.
