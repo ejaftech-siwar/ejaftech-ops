@@ -411,12 +411,15 @@ const _dvClose0 = window.dw3dClose; window.dw3dClose = function(fromBack){
 };
 dw3dClose = window.dw3dClose;
 
+// v373: jsArg writes a value for HTML that is read as text (&quot;). Put on a button by setAttribute it is not
+// read again, and the tap ended in an error: "Smoke, fire, water", "Drive a vehicle" and the saved views.
+const _dvAct = f => String(f).replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;/gi, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 // ── The bar: a row of groups, the open one above it ─────────────────────────
 // The files before this one write their buttons as they always did; here they are put in groups.
 const _dvBar0 = _dw3Bar; _dw3Bar = function(){
   _dvBar0(); const S = _dw3, b = document.getElementById("dw3bar"); if(!S || !S.R || !b || S.headless) return; const V = dvS(S), W = S.walk, rec = !!((W && W.mr) || V.rec), G = {}, put = (k, n) => (G[k] = G[k] || []).push(n), by = n => String(n.getAttribute("onclick") || n.getAttribute("onchange") || "");
   [...b.children].forEach(n => { if(n.classList.contains("dw3-sep")) return; const c = by(n); put(/dwWalkOn\(|dwWalkOff\(/.test(c) ? "main" : /dw3dView\(/.test(c) ? "view" : /dw3dLook\(/.test(c) ? "gone" : /dw3dOpt\('cut'\)|dw3dCutH\(/.test(c) ? "sec" : /dwWalkFloor\(|dwWalkTo\(|dwWalkTour\(|dwWalkVideo\(/.test(c) ? "go" : "show", n); });
-  (G.main || []).forEach(n => { n.textContent = W ? "\u2190 Leave" : "\u{1F6B6} Walk"; n.setAttribute("aria-label", W ? "Leave the walk" : "Walk inside"); }); const btn = (on, f, lb, o) => { const e = document.createElement("button"); e.type = "button"; if(on) e.className = "on"; e.setAttribute("onclick", f); e.innerHTML = lb; if(o && o.off) e.disabled = true; return e; }, tx = t => { const e = document.createElement("span"); e.className = "v3-t"; e.textContent = t; return e; };
+  (G.main || []).forEach(n => { n.textContent = W ? "\u2190 Leave" : "\u{1F6B6} Walk"; n.setAttribute("aria-label", W ? "Leave the walk" : "Walk inside"); }); const btn = (on, f, lb, o) => { const e = document.createElement("button"); e.type = "button"; if(on) e.className = "on"; e.setAttribute("onclick", _dvAct(f)); e.innerHTML = lb; if(o && o.off) e.disabled = true; return e; }, tx = t => { const e = document.createElement("span"); e.className = "v3-t"; e.textContent = t; return e; };
   if(W){ put("view", tx("Lens")); Object.keys(DV_LENS).forEach(k => put("view", btn(V.lens === k, `dvLens('${k}')`, DV_LENS[k][0], {off:rec}))); put("view", tx("Eyes")); Object.keys(DV_EYE).forEach(k => put("view", btn(V.eye === k, `dvEye('${k}')`, DV_EYE[k][0]))); }
   else {
     put("view", btn(V.ortho, "dvOrtho()", "Without perspective")); put("view", btn(V.spin, "dvSpin()", "\u21BB Turn"));

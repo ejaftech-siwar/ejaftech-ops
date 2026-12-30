@@ -1627,7 +1627,8 @@ function _dwToolError(e, m){
   const now = Date.now();
   if(now - _dwErrAt > 2500){
     _dwErrAt = now;
-    try{ toast("⚠ " + _dwToolName(m) + " hit a problem — your drawing is safe. Try again, or tap Select and back"); }catch(_){}
+    try{ toast(!m && typeof _dw3 !== "undefined" && _dw3 ? "⚠ The 3D view hit a problem — your drawing is safe. Try again, or leave the 3D view and come back"   // v373: it named the drawing tool behind the 3D view
+      : "⚠ " + _dwToolName(m) + " hit a problem — your drawing is safe. Try again, or tap Select and back"); }catch(_){}
   }
   [dwEdTools, dwEdModeHint, dwEdPanel].forEach(f => { try{ f(); }catch(_){} });
 }

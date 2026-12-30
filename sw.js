@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v372';
+const CACHE = 'ejaftech-v373';
+// v373: the buttons of the 3D bar that carried &quot; in their handler work again (93)
 // v372: a lifelike figure in the 3D walk with more choices, truer vehicles and more of them (129 to 131, load with the drawing editor)
 // v371: a lighter 3D view, film with motion blur, lamps and light levels, curves, smaller 3D files (120 to 128, load with the drawing editor)
 // v370: the whole app reviewed, more than 110 faults corrected; wall pictures of the 3D no longer turn black
@@ -173,7 +174,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["0067440c8384c5ff62e1e53411eb5dc0",65745],
   "min/10-integrations.js":["bc2e4e714837009cccf2c17daf3b1bca",61156],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["74ca91fd5540b4b3d5b0b349fcef5da9",187755],
+  "min/12-exports.js":["940fbbb2b9ec7b08aeebc55877199e87",187755],
   "min/13-fieldops.js":["0b99d88b0b4912c665476321db380980",53018],
   "min/14-finance.js":["4f08ea23c19e5a794d1ea7811d704faa",107615],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -192,8 +193,8 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["27225083fa4dbf6c4a26be32587f6daf",65655],
-  "min/28-dwg-editor.js":["3a9d1577bfa9bd0508ba82c9548dd207",127732],
+  "min/67-home.js":["99c1a38cbb22737b95ff5017f4a776ba",65846],
+  "min/28-dwg-editor.js":["d9ca106bf1267a60891ff3e32fbc4fbe",127871],
   "min/29-dwg-export.js":["2ace502c5ba953bde9d23fa478e80d23",77505],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],
   "min/31-dwg-build.js":["953ee69c7567561e031a8f1c6065b019",77404],
@@ -252,12 +253,12 @@ const FILES = /*files*/{
   "min/90-dwg-field.js":["887fee8afcad79b087f96da6f59b9b12",32525],
   "min/91-dwg-revs.js":["9fa7f19ff7b217c9fa7759a2f5ea6fa8",14030],
   "min/92-dwg-walk.js":["fea36916c6aec1025f1677e025a74f23",19042],
-  "min/93-dwg-view3.js":["6f35b6880d72ad1098912f2cd65dc46a",45683],
+  "min/93-dwg-view3.js":["56d7cd15f25bf0f1781d69aed3abb2e2",45830],
   "min/94-dwg-show3.js":["ae92b9371abf3dd2ddb4d466029253cb",29631],
   "min/96-dwg-sim.js":["cdb2574af2e4891b23fd81cf59ad12d6",35319],
   "min/97-dwg-sim-panel.js":["2258b6711815028ccd95dd32cd3a1dea",39697],
   "min/98-dwg-sim-cctv.js":["b59145642854310a8de23bbef9bde2e3",53533],
-  "min/99-dwg-sim-air.js":["ff17b1835b4c0cd7661120081872c370",21923],
+  "min/99-dwg-sim-air.js":["e5af46fb0d65b04047d08f51d8a9a0b1",21905],
   "min/100-dwg-sim-fire.js":["0dc35db5247b067c3876f08434af2a11",49959],
   "min/101-dwg-sim-ids.js":["46edd36857f9a37e8b63a46c198be67b",38436],
   "min/102-dwg-sim-clim.js":["4e5b2662cad655010f9bd387ac6340ea",32529],

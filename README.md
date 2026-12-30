@@ -122,6 +122,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v370.cjs` has one check for each fault corrected when the whole app was read again for v370.
   `tests/checks-v371.cjs` checks the ten techniques of v371: curves, lamps, rounded shapes, film, things kept once in the view and in the 3D files. Its checks of shapes need three.js (`npm i --no-save three@0.149.0`).
   `tests/checks-v372.cjs` checks the figure's file and its cache, "My character" and its code, and builds every kind of vehicle at every detail (needs three.js too).
+  `tests/checks-v373.cjs` checks that what the buttons of the 3D bar do is put on them as a script and not as HTML; the browser test taps them.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the

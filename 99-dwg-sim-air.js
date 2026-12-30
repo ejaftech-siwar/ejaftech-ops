@@ -37,7 +37,7 @@ const _dyDo0 = window.dsDo; dsDo = window.dsDo = function(act, x){
 const _dyBuzz0 = dsBuzz; dsBuzz = window.dsBuzz = function(S){ let k = _dyBuzz0(S); if(!k) _dyEach("buzz", y => { if(!k) k = y.buzz(S) || ""; }); return k; };
 const _dyRst0 = dsReset; dsReset = window.dsReset = function(S){ _dyEach("reset", y => y.reset(S)); _dyRst0(S); };
 const _dyFree0 = _dwWkFree; _dwWkFree = function(S){ if(S.sm) _dyEach("free", y => y.free(S)); _dyFree0(S); };
-const _dyBar0 = dvBarMore; dvBarMore = window.dvBarMore = function(S, put, btn, tx){ _dyBar0(S, put, btn, tx); const M = S.sm; if(S.walk && M && M.f) _dyEach("bar", y => y.bar(S, (act, x, t, on) => put("sim", btn(!!on, `dsDo(${jsArg(act)},${jsArg(String(x))})`.replace(/"/g, "'"), t, {off:!!S.walk.mr})))); };
+const _dyBar0 = dvBarMore; dvBarMore = window.dvBarMore = function(S, put, btn, tx){ _dyBar0(S, put, btn, tx); const M = S.sm; if(S.walk && M && M.f) _dyEach("bar", y => y.bar(S, (act, x, t, on) => put("sim", btn(!!on, `dsDo(${jsArg(act)},${jsArg(String(x))})`, t, {off:!!S.walk.mr})))); };
 // A small light of a device: the model says where it is (userData.ds = [role, number], 74), the system its colour
 const DS_LZ = {dt:[0.007, 0.007, 0.004], bc:[0.02, 0.02, 0.028]};
 _dsLed = (S, it, ds, c, a, put) => { const r = ds[3] || 0.003, L = {it, ds, r:"dy"}; L.f = now => { for(const y of DS_SY){ const q = y.led && y.led(S, it, ds, now); if(q) return q; } return _dsDead(dsSt(S, it)) ? DS_C.off : ds[2]; }; put(c[0], c[1], c[2], a, DS_LZ[ds[0]] || [0.005, r * 2, r * 2], L); };
