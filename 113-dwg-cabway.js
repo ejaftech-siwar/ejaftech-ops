@@ -53,13 +53,23 @@ function dwCwPts(c, d, o){
 }
 // Where a cable ends at a device of a wall: the point at the wall and the way the wall looks
 function _cwEnd(it, d){ if(!it || typeof dwOwEnd !== "function") return null; const q = dwOwEnd(it, d); if(!q) return null; const K = dwKind(it.k), F = K.cam ? dwOwCam(it, d) : dwOwFit(it, d), n = F && (F.n || F.W && F.W.n); return n ? [q[0], q[1], n[0], n[1]] : [q[0], q[1]]; }
+// Which way the cables of a device lie side by side: along the wall it hangs on or stands at, else along its own width (v375). null: they all go to its middle
+function _cwFan(it, W, u, e){
+  if(e) return e.length > 3 ? [-e[3], e[2]] : null; const K = dwKind(it.k); if(!K || K.rack || K.cam || K.pole || K.door || K.under || typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)) return null;
+  const x = Number(it.x) || 0, y = Number(it.y) || 0, a = (Number(it.a) || 0) * Math.PI / 180; let b = null, m = 0.5 * u; W.forEach(w => { const l = _cwDist(w, x, y) - w[6]; if(l < m){ m = l; b = w; } }); return b ? [b[4], b[5]] : [-Math.sin(a), Math.cos(a)];
+}
 // All cables of a drawing as they are laid: cable → {P: [[x, y]…], n: its lane, sq: it was given corners}
 function dwCwLay(d){
   const out = new Map(), u = dwUpm(d) || 1, W = _cwWalls(d), I = new Map((d.items || []).map(i => [i.id, i])), Tr = new Map((d.trays || []).map(t => [t.id, t])), L = new Map(), ends = new Map(), key = (a, b) => { let x = b[0] - a[0], y = b[1] - a[1]; const l = Math.hypot(x, y) || 1; x /= l; y /= l; if(x < -1e-6 || Math.abs(x) <= 1e-6 && y < 0){ x = -x; y = -y; } const s = (a[1] * x - a[0] * y) / u, p = a[0] * x + a[1] * y, q = b[0] * x + b[1] * y; return [Math.round(Math.atan2(y, x) * 57.3) % 180, Math.round(s / 0.05), Math.min(p, q), Math.max(p, q)]; };
   const on = (a, b, f) => { const k = key(a, b); if(k[3] - k[2] < 0.05 * u) return; for(let j = -1; j < 2; j++) (L.get(k[0] + "|" + (k[1] + j)) || []).forEach(q => { if(Math.min(q[1], k[3]) - Math.max(q[0], k[2]) > 0.05 * u) f(q[2]); }); }, use = (a, b) => { let y = 0; on(a, b, () => { y = 1; }); return y; };
-  const C = (d.cables || []).filter(c => !dwCwKeeps(c, d, I, Tr)); C.forEach(c => [c.from, c.to].forEach(id => { if(id && I.has(id)){ if(!ends.has(id)) ends.set(id, {n:0, i:0, e:_cwEnd(I.get(id), d)}); ends.get(id).n++; } }));
+  const C = (d.cables || []).filter(c => !dwCwKeeps(c, d, I, Tr)); C.forEach(c => [c.from, c.to].forEach((id, i) => { if(!id || !I.has(id)) return; if(!ends.has(id)) ends.set(id, {n:0, g:0.045, L:[], e:_cwEnd(I.get(id), d)}); const q = ends.get(id); q.n++; q.L.push([c, i]); if(c.cd) q.g = Math.max(q.g, (Number(c.cd.w) || 20) / 1000 + 0.028); }));
+  // v375: those that come from the left go in at the left, those from the right at the right, so that none crosses another over its device
+  ends.forEach((q, id) => {
+    const it = I.get(id); q.t = q.n > 1 ? _cwFan(it, W, u, q.e) : null; if(!q.t) return; q.o = q.e || [Number(it.x) || 0, Number(it.y) || 0]; q.at = new Map();
+    q.L.map(([c, i], k) => { const p = c.pts, n = p.length; let v = 0; for(let j = 2; j < n && !v; j += 2){ const m = i ? n - 2 - j : j, s = ((p[m] - q.o[0]) * q.t[0] + (p[m + 1] - q.o[1]) * q.t[1]) / u; if(Math.abs(s) > 0.15) v = s > 0 ? 1 : -1; } return [c, i, v, k]; }).sort((a, b) => a[2] - b[2] || (a[2] > 0 ? b[3] - a[3] : a[3] - b[3])).forEach((s, k) => { const a = q.at.get(s[0]) || []; a[s[1]] = k; q.at.set(s[0], a); });
+  });
   C.forEach(c => {
-    const E = [c.from, c.to].map(id => { const q = ends.get(id); if(!q || !q.e) return null; const e = q.e.slice(), g = Math.min(0.045, 0.3 / q.n) * u, s = (q.i++ - (q.n - 1) / 2) * g; if(e.length > 3 && q.n > 1){ e[0] -= e[3] * s; e[1] += e[2] * s; } return e; });      // side by side where several come down to one device
+    const E = [c.from, c.to].map((id, i) => { const q = ends.get(id); if(!q || !q.e && !q.t) return null; const e = (q.e || q.o).slice(); if(q.t){ const g = Math.min(q.g, (q.g > 0.045 ? 0.4 : 0.3) / q.n) * u, s = (q.at.get(c)[i] - (q.n - 1) / 2) * g; e[0] += q.t[0] * s; e[1] += q.t[1] * s; } return e; });      // side by side where several come down to one device
     const P = dwCwPts(c, d, {u, W, ends:E, use}); if(P.length < 2) return; const bad = new Set(); let n = 0; for(let i = 1; i < P.length; i++) on(P[i - 1], P[i], k => bad.add(k)); while(bad.has(n)) n++; n = Math.min(n, 7);
     for(let i = 1; i < P.length; i++){ const k = key(P[i - 1], P[i]), t = k[0] + "|" + k[1]; if(!L.has(t)) L.set(t, []); L.get(t).push([k[2], k[3], n]); } out.set(c, {P, n, ends:E, sq:P.length !== c.pts.length / 2});
   }); return out;

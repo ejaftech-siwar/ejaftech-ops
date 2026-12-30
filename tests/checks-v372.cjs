@@ -16,7 +16,7 @@ const G = (title, code) => { if(!T3) return; ctx.__t3 = T3; T(title, `const kT =
 const fig = src("129-dwg-figure.js"), pan = src("130-dwg-me-panel.js"), sw = src("sw.js");
 
 head("v372 · THE FIGURE AND ITS FILE");
-W("the three new parts load with the drawing editor, last, and are on the phone for a day without a signal", /"128-dwg-model3d\.js",\s*"129-dwg-figure\.js",\s*"130-dwg-me-panel\.js",\s*"131-dwg-bodies\.js"\]/.test(src("01-core.js")) && ["129-dwg-figure", "130-dwg-me-panel", "131-dwg-bodies"].every(f => sw.includes(`./min/${f}.js`) && exists(`min/${f}.js`)));
+W("the three new parts load with the drawing editor, after what they build on, and are on the phone for a day without a signal", /"128-dwg-model3d\.js",\s*"129-dwg-figure\.js",\s*"130-dwg-me-panel\.js",\s*"131-dwg-bodies\.js"[,\]]/.test(src("01-core.js")) && ["129-dwg-figure", "130-dwg-me-panel", "131-dwg-bodies"].every(f => sw.includes(`./min/${f}.js`) && exists(`min/${f}.js`)));
 { // The name of the cache is tied to the file: another file under the old name would never reach a phone that has the old one
   const b = require("fs").readFileSync("models/figure.bin"), h = require("crypto").createHash("md5").update(b).digest("hex"), n = (sw.match(/FIG_CACHE = '([^']+)'/) || [])[1];
   W("a new file of the figure has a new cache name", {"girek-figure-1":"b70bf419b0ec599915ba5883822fddfd"}[n] === h, `${n} · ${h}: give FIG_CACHE a new name in sw.js and write both here`);

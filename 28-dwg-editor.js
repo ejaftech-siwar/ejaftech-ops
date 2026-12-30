@@ -73,6 +73,7 @@ window.dwOpen = async function(id, opt){
   if(_dwE){
     if(_dwE.id === id && !o.fresh){ if(o.focus) dwEdFocus(o.focus); return; }
     if(!await dwCloseAsk()) return;
+    if(_dwE.qr){ linkKeep("dwg"); dwQrStrip(); }      // v375
     if(_dwE.wl && typeof dwWlAway === "function") dwWlAway();      // v370: another floor, or another drawing: the walls being looked over were lost with every answer
     try{ window.removeEventListener("resize", _dwE._resize); }catch(e){}
   }
@@ -173,7 +174,7 @@ function dwEdBuild(){
   <div class="dw-stage" id="dwStage">
     <svg id="dwSvg" xmlns="${DW_SVGNS}" class="dw-svg">
       <g id="dwV">
-        <g id="dwPaper"></g><g id="dwBg"></g><g id="dwBlw"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
+        <g id="dwPaper"></g><g id="dwBg"></g><g id="dwBlw"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwNames"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
       </g>
     </svg>
     <div class="dw-hint" id="dwHint" aria-live="polite"></div>
@@ -190,7 +191,7 @@ function dwEdBuild(){
   document.body.appendChild(el);
   const svg = el.querySelector("#dwSvg");
   E.els = {root:el, svg, v:el.querySelector("#dwV"), paper:el.querySelector("#dwPaper"), bg:el.querySelector("#dwBg"), blw:el.querySelector("#dwBlw"), arch:el.querySelector("#dwArch"), under:el.querySelector("#dwUnder"), zones:el.querySelector("#dwZones"),
-    cov:el.querySelector("#dwCov"), tray:el.querySelector("#dwTray"), cab:el.querySelector("#dwCab"), items:el.querySelector("#dwItems"), notes:el.querySelector("#dwNotes"),
+    cov:el.querySelector("#dwCov"), tray:el.querySelector("#dwTray"), cab:el.querySelector("#dwCab"), names:el.querySelector("#dwNames"), items:el.querySelector("#dwItems"), notes:el.querySelector("#dwNotes"),
     sel:el.querySelector("#dwSel"), tmp:el.querySelector("#dwTmp"), panel:el.querySelector("#dwPanel"), tools:el.querySelector("#dwTools"),
     hint:el.querySelector("#dwHint"), sbar:el.querySelector("#dwSbar"), stage:el.querySelector("#dwStage")};
   svg.addEventListener("pointerdown", _dwDown);
@@ -336,7 +337,7 @@ function _dwPrimSVG(P, o, k){
     });
     return `<path d="${dd}"${fi}${st}${P.t === "m" ? ` fill-rule="evenodd"` : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  if(P.t === "x"){ const s = _dwTextSVG(P.s, P.x - o[0], P.y - o[1], P.h, P.r || 0, P.al, P.va, P.co, P.b, P.halo || (P.lb && P.lb.p === 1)); return P.lb && typeof _dwLbData === "function" ? s.replace("<text ", `<text data-b="${_dwLbData(P, o)}" `) : s; }      // v350: lb, a text that must not lie on another
+  if(P.t === "x"){ const s = _dwTextSVG(P.s, P.x - o[0], P.y - o[1], P.h, P.r || 0, P.al, P.va, P.co, P.b, P.halo || (P.lb && P.lb.p >= 1 && P.lb.p < 3), P.s2); return P.lb && typeof _dwLbData === "function" ? s.replace("<text ", `<text data-b="${_dwLbData(P, o)}" `) : s; }      // v350: lb, a text that must not lie on another
   if(P.t === "l"){
     const q = P.segs || [];
     if(q.length < 4) return "";
@@ -346,10 +347,12 @@ function _dwPrimSVG(P, o, k){
   }
   return "";
 }
-function _dwTextSVG(s, x, y, h, r, al, va, co, b, halo){
+// s2: a second line under the first (v375); where the text stands above its point, both go up
+const _dwS2Dy = va => va === "t" ? "0" : va === "m" ? "-0.5em" : "-0.98em";
+function _dwTextSVG(s, x, y, h, r, al, va, co, b, halo, s2){
   const anc = al === "c" ? "middle" : al === "r" ? "end" : "start";
   const bl = va === "m" ? "central" : va === "t" ? "hanging" : "auto";
-  return `<text transform="translate(${_dwN(x)} ${_dwN(y)}) scale(1 -1)${r ? ` rotate(${_dwN(-r)})` : ""}" font-size="${_dwN(h)}" text-anchor="${anc}" dominant-baseline="${bl}" fill="${co || "#1A1A2E"}"${b ? ` font-weight="700"` : ""}${halo ? ` class="dw-halo"` : ""}>${_dwEsc((typeof _dwBidi === "function" ? _dwBidi : String)(s))}</text>`;
+  return `<text transform="translate(${_dwN(x)} ${_dwN(y)}) scale(1 -1)${r ? ` rotate(${_dwN(-r)})` : ""}" font-size="${_dwN(h)}" text-anchor="${anc}" dominant-baseline="${bl}" fill="${co || "#1A1A2E"}"${b ? ` font-weight="700"` : ""}${halo ? ` class="dw-halo"` : ""}>${s2 ? `<tspan x="0" dy="${_dwS2Dy(va)}">${_dwEsc((typeof _dwBidi === "function" ? _dwBidi : String)(s))}</tspan><tspan x="0" dy="1.14em" font-size="0.86em" font-weight="600">${_dwEsc(String(s2))}</tspan>` : _dwEsc((typeof _dwBidi === "function" ? _dwBidi : String)(s))}</text>`;
 }
 function dwEdRenderAll(){ dwEdRenderPaper(); dwEdRenderBg(); dwEdRenderContent(); dwEdApplyView(); }
 function dwEdRenderBg(){
@@ -473,7 +476,7 @@ function dwEdRenderContent(){
   const K = 2.6;   // paper mm → screen px for stroke widths
   E.els.zones.innerHTML = V.zones ? d.zones.map(z => dwZonePrims(z, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
   E.els.cov.innerHTML = V.cov && dwUpm(d) ? _dwCovHTML(d, o) : "";
-  if(E.els.tray) E.els.tray.innerHTML = V.tray !== false && typeof dwMepTrayPrims === "function" ? (d.trays || []).map(t => `<g data-t="${_dwEsc(t.id)}">${dwMepTrayPrims(t, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
+  if(E.els.tray) E.els.tray.innerHTML = V.tray !== false && typeof dwMepTrayPrims === "function" ? (d.trays || []).filter(t => dwTrayOn(t, V)).map(t => `<g data-t="${_dwEsc(t.id)}">${dwMepTrayPrims(t, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") : "";
   E.els.cab.innerHTML = V.cab ? d.cables.filter(c => dwCabOn(c, d, V)).map(c => `<g data-c="${_dwEsc(c.id)}">${dwCablePrims(c, d, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("")}</g>`).join("") + (typeof dwBldInPrims === "function" ? dwBldInPrims(d, V, {label:V.lbl}).map(P => _dwPrimSVG(P, o, K)).join("") : "") : "";
   // v329: ground areas, pools and parking bays lie under the walls, cables and devices
   const _under = it => { const Kd = dwKind(it.k); return !!(Kd && Kd.under); };
@@ -781,6 +784,7 @@ window.dwClose = async function(fromBack){
 };
 function dwEdDestroy(fromBack){
   const E = _dwE; if(!E) return;
+  if(E.qr){ linkKeep("dwg"); dwQrStrip(); }      // v375: opened from a printed code, and closed now
   if(E.wl && typeof dwWlAway === "function") dwWlAway();      // v370
   dwSheetClose();
   if(typeof dw3dClose === "function" && document.getElementById("dw3d")) dw3dClose(true);
@@ -2330,7 +2334,7 @@ window.dwLayersOpen = function(){
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}
       ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}${E.canEdit && d.cad && (d.cad.hd || []).length && typeof dwDvShown === "function" ? tg(!!d.cad.hv, "dwDvShown(this.checked)", "AutoCAD symbols that became devices") : ""}
-      ${E.canEdit && d.cables.length ? tg(d.cabTy !== false, "dwRtToggleCabTy()", "Cable type on cable labels") : ""}</div>
+      ${E.canEdit && d.cables.length ? tg(d.cabTy !== false, "dwRtToggleCabTy()", "Cable type on cable labels") : ""}${E.canEdit && typeof dwFlTogAdr === "function" && d.items.some(i => (i.p || {}).addr) ? tg(d.faAdr !== false, "dwFlTogAdr()", "Loop and address of fire alarm devices") : ""}</div>
     ${V.status ? `<div class="dw-legend">${DW_MARK_ORDER.map(s => `<span><i class="dw-dot" style="background:${DW_MARK[s].c}"></i>${DW_MARK[s].lb}</span>`).join("")}</div>` : ""}
     ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}${typeof dwBldLayersHTML === "function" ? dwBldLayersHTML() : ""}
     ${bgl.length && E.bg.cad && E.canEdit && typeof dwCadLayersOpen === "function" ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayersOpen()">▤ AutoCAD layers — colour, lock, rename, new</button></div>` : ""}
@@ -2495,7 +2499,8 @@ function dwRackPaint(){
   const E = _dwE, it = E && E.d.items.find(x => x.id === E.rackId); if(!it) return;
   const p = it.p || {}, eq = p.eq || [], U = Number(p.u) || 42, ed = E.canEdit;
   const v = document.getElementById("dwRackV");
-  if(v) v.innerHTML = typeof dwRackSVG === "function" ? dwRackSVG(it, E.d, {w:260}) : "";
+  // v375: large enough to read; a tap on a unit goes to its line
+  if(v) v.innerHTML = typeof dwRk3Screen === "function" ? (eq.length ? `<div class="dw-note">Tap a unit to go to its line in the list below.</div>` : "") + dwRk3Screen(it, E.d, Math.max(280, Math.min(440, (v.parentNode || v).clientWidth - 12))) : dwRackSVG(it, E.d, {w:260});
   // v336: space from the rack planner (front and rear rails, U counted once)
   const bad = new Set();
   let used = eq.reduce((a, q) => a + Math.max(1, Number(q.h) || 1), 0);
@@ -2514,7 +2519,7 @@ function dwRackPaint(){
   const tools = document.getElementById("dwRkTools");
   if(tools) tools.innerHTML = typeof dwRkRackToolsHTML === "function" ? dwRkRackToolsHTML(it, ed) : "";
   const rows = document.getElementById("dwRackRows");
-  if(rows) rows.innerHTML = eq.map((q, i) => `<div class="dw-eq${bad.has(i) ? " bad" : ""}">
+  if(rows) rows.innerHTML = eq.map((q, i) => `<div class="dw-eq${bad.has(i) ? " bad" : ""}" id="dwEq${i}">
     <div class="dw-eq-a"><label>U<input type="number" min="1" max="${U}" value="${_dwEsc(q.u)}" ${ed ? `onchange="dwRackSet(${i},'u',this.value,1)"` : "disabled"}></label>
       <label title="How many U the unit itself takes, not the rack">Height (U)<input type="number" min="1" max="${U}" value="${_dwEsc(q.h || 1)}" ${ed ? `onchange="dwRackSet(${i},'h',this.value,1)"` : "disabled"}></label>
       <label>Watts<input type="number" min="0" value="${_dwEsc(q.w == null ? "" : q.w)}" ${ed ? `onchange="dwRackSet(${i},'w',this.value,1)"` : "disabled"}></label>

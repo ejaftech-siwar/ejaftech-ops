@@ -313,7 +313,7 @@ function _dwEnFront19(P, it, d, G, ox0, oy0, s, f, side){
   for(let u = 1; u <= G.U; u++){
     const yy = Y(G.uBot + (u - 1) * 44.45);
     if(u > 1){ P.style({stroke:"#C5CED8", lw:0.06}); P.path([[X(rl), yy, X(W - rl), yy]], false); }
-    if(u % step === 0 || u === 1) P.text(String(u), X(pl) - 0.6, yy + uh / 2, {size:Math.max(0.8, Math.min(1.8 * f, uh * 0.7)), al:"r", va:"m", color:DW_MUTE});
+    if(u % step === 0 || u === 1) P.text(String(u), X(pl) - 0.6, yy + uh / 2, {size:Math.max(0.8, Math.min(2.8 * f, uh * 0.64 * step)), bold:u % 5 === 0, al:"r", va:"m", color:u % 5 === 0 ? DW_NAVY : DW_INK});
   }
   const RM = typeof dwRkModel === "function" ? dwRkModel(d) : null;
   (p.eq || []).forEach((q, i) => {
@@ -325,8 +325,8 @@ function _dwEnFront19(P, it, d, G, ox0, oy0, s, f, side){
     P.style({stroke:Q.c, fill:dwHexMix(Q.c, 0.78), lw:0.2}); P.path([[x0 + 0.1, y0 + 0.08, x1 - 0.1, y0 + 0.08, x1 - 0.1, y1 - 0.08, x0 + 0.1, y1 - 0.08]], true);
     const RE = RM ? RM.eqs[it.id + ":" + (q.id || "#" + i)] : null, rw = x1 - x0;
     const faced = RE && uh >= 1.2 && typeof dwRkFace === "function" && dwRkFace(P, q, x0 + rw * 0.36, y0 + 0.25, x1 - 0.5, y1 - 0.25, typeof dwRkUsedPorts === "function" ? dwRkUsedPorts(RM, RE) : new Set(), uh);
-    const sz = Math.max(0.7, Math.min(2 * f, (y1 - y0) * 0.5));
-    P.text(dwFitText(q.n || Q.lb, faced ? rw * 0.34 - 1 : rw - 2, sz, true), x0 + 1, (y0 + y1) / 2, {size:sz, bold:true, va:"m", color:DW_INK});
+    const sz = Math.max(0.7, Math.min(3.2 * f, (y1 - y0) * 0.6)), N1 = typeof dwRkNameOn === "function" ? dwRkNameOn(q, RE, faced ? rw * 0.34 - 1 : rw - 2, sz) : [dwFitText(q.n || Q.lb, faced ? rw * 0.34 - 1 : rw - 2, sz, true), sz];
+    P.text(N1[0], x0 + 1, (y0 + y1) / 2, {size:N1[1], bold:true, va:"m", color:DW_INK});
   });
   if(!open){ _dwEnRect(P, X(W - 20), Y(H * 0.48), 8 * s, 120 * s, {stroke:DW_INK, fill:"#8D99A6", lw:0.15}); }
 }

@@ -34,7 +34,7 @@ const MODULES = ["01-core.js","02-report-engine.js","03-dashboard-logs.js","04-r
  "10-integrations.js","11-settings.js","12-exports.js","13-fieldops.js","14-finance.js",
  "15-invoicing.js","16-advances.js","17-risks.js","18-performance.js","19-vehicles.js",
  "20-refguide.js","21-rte.js","22-pmx.js","23-recs.js","24-board.js","25-screen-reports.js","26-evaluations.js",
- "27-drawings.js","61-plus.js","66-places.js","95-project-names.js","67-home.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js","89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js","93-dwg-view3.js","94-dwg-show3.js","96-dwg-sim.js","97-dwg-sim-panel.js","98-dwg-sim-cctv.js","99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","120-dwg-instance.js","121-dwg-frame.js","122-dwg-surface.js","123-dwg-groom.js","124-dwg-lux.js","125-dwg-light.js","126-dwg-spline.js","127-dwg-film3d.js","128-dwg-model3d.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
+ "27-drawings.js","61-plus.js","66-places.js","95-project-names.js","67-home.js","28-dwg-editor.js","29-dwg-export.js","30-dwg-arch.js","31-dwg-build.js","32-dwg-threed.js","33-dwg-mep.js","34-dwg-models.js","35-dwg-cad.js","36-dwg-cad-tools.js","37-dwg-3d-export.js","38-dwg-cad-objects.js","39-dwg-cad-speed.js","40-dwg-dwgread.js","41-dwg-racks-elv.js","42-dwg-enclosures.js","43-dwg-poles.js","45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js","62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js","89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js","93-dwg-view3.js","94-dwg-show3.js","96-dwg-sim.js","97-dwg-sim-panel.js","98-dwg-sim-cctv.js","99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","120-dwg-instance.js","121-dwg-frame.js","122-dwg-surface.js","123-dwg-groom.js","124-dwg-lux.js","125-dwg-light.js","126-dwg-spline.js","127-dwg-film3d.js","128-dwg-model3d.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js","132-dwg-trayplace.js","133-dwg-cabwork.js","134-dwg-fireloop.js","135-dwg-syscable.js","44-exports-gen.js","48-qhse.js","49-qhse-pack.js"];
 const SUPPORT = ["firebase-init.js","pwa-manifest.js","sw.js","index.html","offline-check.html",
  "app.css","theme.css","manifest.json","README.md","CHANGELOG.md","build-min.js","fonts/fonts.css"];
 const SDK = ["firebase-app.js","firebase-auth.js","firebase-firestore.js"];
@@ -990,11 +990,11 @@ if(ctx && vm.runInContext("typeof dwDwgVersion === 'function' && typeof dwImport
     const rt14 = read("47-dwg-routes.js"), th14 = read("32-dwg-threed.js"), cb14 = read("45-dwg-cabling.js"), gs14 = read("46-dwg-fm200.js"), mep14 = read("33-dwg-mep.js"), dw14 = read("27-drawings.js"), core14 = read("01-core.js"), sw14 = read("sw.js"), idx14 = read("index.html");
     check(LAZY.includes("47-dwg-routes.js") && /last:"_dw(Rt|Gp|3p|Calc|Solar|Env|Site|Design|Rack3d|Tools|Replay|Stack|Net)Ready"/.test(core14) && /function _dwRtReady\(/.test(rt14) && sw14.includes("'./min/47-dwg-routes.js'") && !idx14.includes("min/47-"),
           "the routes file loads with Drawings and is kept offline (v314)", "47 is not registered with Drawings");
-    check(/\[100, 114\.3\]/.test(gs14) && /"#D32F2F"/.test(gs14) && /Discharge pipe \(red\)/.test(rt14) && /function dwRtPipe\(/.test(rt14) && /DW_KINDS\.dc_fm200\.hide = ?1/.test(rt14) && /!DW_KINDS\[k\]\.hide/.test(read("28-dwg-editor.js")),
+    check(/\[100, 114\.3\]/.test(gs14) && /"#D32F2F"/.test(gs14) && /"Discharge pipe"/.test(read("135-dwg-syscable.js")) && /function dwRtPipe\(/.test(rt14) && /DW_KINDS\.dc_fm200\.hide = ?1/.test(rt14) && /!DW_KINDS\[k\]\.hide/.test(read("28-dwg-editor.js")),
           "red discharge pipes are drawn from the cylinder and there is one gas cylinder in the palette (v314)", "the discharge pipe or the single cylinder is missing");
     check(/window\.dwRtCylMerge = function/.test(rt14) && !/forEach\([^)]*dc_fm200[^)]*\)\s*\{[^}]*\.k = "sup_cyl"/.test(rt14),
           "old data-centre cylinders are kept and change only on the user's tap (v314)", "old cylinders are changed automatically");
-    check(/dwRtCabShort/.test(dw14) && /function dwRtCabBoqLb\(/.test(rt14) && /const DW_RT_CMAT = \{/.test(rt14) && /dwRtCondBoq\(t, Q, sz, add\)/.test(mep14) && /DW_SYS\.ugr/.test(rt14),
+    check(/dwRtCabShort/.test(dw14) && /function dwRtCabBoqLb\(/.test(rt14) && /const DW_RT_CMAT = \{/.test(rt14) && /dwRtCondBoq\(t, Q, sz, add[,)]/.test(mep14) && /DW_SYS\.ugr/.test(rt14),
           "cables show their type, conduits have a material and manholes have their tab (v314)", "a v314 drawing feature is not wired in");
     check(/dw3RtItem\(root, it, col/.test(th14) && /dw3RtCables\(root/.test(th14) && /dw3RtConduit\(root/.test(th14),
           "gas devices, cables, pipes and conduits have 3D models, not dots (v314)", "the 3D view does not call the new models");
@@ -2224,21 +2224,21 @@ head("10zb. v340 · RACK IN 3D, DRAWING SET, MATERIAL REQUESTS, SITES MAP");
           {id:"c",u:30,h:2,t:"server",n:"SRV1",w:600,kg:28,dep:750},{id:"d",u:35,h:1,t:"pdu",n:"PDU",sd:"r",ports:8},{id:"e",u:42,h:2,t:"other",n:"TOO HIGH"}];
         const rk={id:"rk",k:"dc_rack",tag:"DC1.A01",x:0,y:0,p:{u:42,w:600,d:1000,eq,rt:"floor"}};
         const d={id:"x",title:"T",paper:"A3",items:[rk],plinks:[{a:"E:rk:a:3",b:"E:rk:b:5"}],cables:[],zones:[],walls:[]};
-        const U=dwRk3Units(rk,d), asp=[{v:"iso",a:0.75},{v:"front",a:0.4},{v:"rear",a:0.4}];
-        const L3=dwRk3Layout(rk,d,"A3",asp), L1=dwRk3Layout(rk,d,"A1",asp), pages=dwRk3PageList(rk,d,"A3",asp);
+        const U=dwRk3Units(rk,d);
+        const L3=dwRk3Layout(rk,d,"A3"), L1=dwRk3Layout(rk,d,"A1"), pages=dwRk3PageList(rk,d,"A3");
         const mr={lines:[{qty:12,appr:10,rec:4},{qty:300,rec:0}]};
         const big=JSON.parse(JSON.stringify(rk)); big.p.eq=Array.from({length:60},(_, i)=>({id:"z"+i,u:(i%42)+1,h:1,t:"patch",n:"P"+i}));
         return {order:U.map(r=>r.q.id).join(""), rear:U.filter(r=>r.rear).length, out:U.filter(r=>r.out).length, used:U.find(r=>r.q.id==="a").used.has("3"),
-          ports:U.map(r=>r.q.t==="switch"?r.np+"+"+r.sfp:"").join(""), N3:L3.N, N1:L1.N, rows1:L3.rows1>0, pages:pages.length, bigPages:dwRk3PageList(big,Object.assign({},d,{items:[big]}),"A4",asp).length,
+          ports:U.map(r=>r.q.t==="switch"?r.np+"+"+r.sfp:"").join(""), N3:L3.N, N1:L1.N, pages:pages.map(p=>p.k).join(), bigPages:dwRk3PageList(big,Object.assign({},d,{items:[big]}),"A4").map(p=>p.k).join(),
           mr:mrTotals(mr), x:Math.round(_mapX(44,10)), y:Math.round(_mapY(36,10)), lat:Math.round(_mapLat(_mapY(36.19,15),15)*1e4)/1e4};
       })()`, ctx);
     }catch(e){ out = {err:e.message}; }
     // top to bottom: a U42, then e (also from U42, entered later, and running out of a 42 U rack), b U40, d U35 rear, c U30–31
     check(out && !out.err && out.order === "aebdc" && out.rear === 1 && out.out === 1 && out.used === true && out.ports === "48+4",
           "the rack's units run top to bottom, rear and outside-the-rack units are marked, patched ports and SFPs are known", "the rack's unit list is wrong", JSON.stringify(out));
-    // 2057 mm high: at 1 : 10 two elevations need 120 mm + margins, more than half an A3 area (268 mm) → 1 : 20; A1 takes 1 : 5
-    check(out && out.N3 === 20 && out.N1 === 5 && out.rows1 && out.pages === 1 && out.bigPages >= 2,
-          "the elevations take the largest scale that fits (A3 1 : 20, A1 1 : 5) and a long unit list runs onto continuation sheets", "the rack sheet's layout is wrong", JSON.stringify(out));
+    // v375: one side on a sheet, its list beside it. 2057 mm high: 206 mm at 1 : 10 on an A3 (it was 1 : 20, letters too small to read), 1 : 5 on an A1
+    check(out && out.N3 === 10 && out.N1 === 5 && out.pages === "front,rear,3d" && out.bigPages === "front,3d",
+          "the elevations take the largest scale that fits (A3 1 : 10, A1 1 : 5): the front, the rear and the 3D views have a sheet each, the unit list stands beside its elevation however long it is", "the rack sheet's layout is wrong", JSON.stringify(out));
     // approved 10 + 300 = 310, 4 received → 1 %; Web Mercator at zoom 10: x = (44+180)/360·262144 = 163112, y(36°) = (0.5 − ln((1+sin36°)/(1−sin36°))/4π)·262144 ≈ 102,940
     check(out && out.mr.q === 310 && out.mr.got === 4 && out.mr.pct === 1 && out.x === 163112 && Math.abs(out.y - 102940) <= 2 && out.lat === 36.19,
           "material request totals use the approved quantity; the map's Web Mercator maths round-trips", "the request totals or the map maths are wrong", JSON.stringify(out));
@@ -2609,6 +2609,8 @@ if(exists("tests/checks-v373.cjs")) await require(path.resolve("tests/checks-v37
 else bad("tests/checks-v373.cjs is missing", "the checks of v373 did not run");
 if(exists("tests/checks-v374.cjs")) await require(path.resolve("tests/checks-v374.cjs"))({vm, ctx, read, exists, check, head});
 else bad("tests/checks-v374.cjs is missing", "the checks of v374 did not run");
+if(exists("tests/checks-v375.cjs")) await require(path.resolve("tests/checks-v375.cjs"))({vm, ctx, read, exists, check, head});
+else bad("tests/checks-v375.cjs is missing", "the checks of v375 did not run");
 
 /* ── VERDICT ────────────────────────────────────────────────────────────── */
 console.log(`\n${B}${"═".repeat(66)}${Z}`);

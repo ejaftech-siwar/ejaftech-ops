@@ -109,7 +109,8 @@ function dwArchRender(force){
   if(force || key !== E._archKey){
     E._archKey = key;
     const o = dwOrigin(d);
-    E.els.arch.innerHTML = dwHasArch(d) ? dwArchPrims(d, {view:E.view, hatch, screen:true, tb:E.archTb, dimTxt:E.s * dwTxtH(d) >= 4}).map(P => _dwPrimSVG(P, o, 2.6)).join("") : "";
+    const L = dwHasArch(d) ? dwArchPrims(d, {view:E.view, hatch, screen:true, tb:E.archTb, dimTxt:E.s * dwTxtH(d) >= 4}) : [], N = E.els.names, nm = P => !!N && P.L === "A-AREA-IDEN", svg = Q => Q.map(P => _dwPrimSVG(P, o, 2.6)).join("");
+    E.els.arch.innerHTML = svg(L.filter(P => !nm(P))); if(N) N.innerHTML = svg(L.filter(nm));      // v375: the names of the rooms lie over the cables, so that no line runs through them
     if(typeof dwLbSoon === "function") dwLbSoon(true);      // v350
   }
   const b3 = document.getElementById("dw3dBtn");

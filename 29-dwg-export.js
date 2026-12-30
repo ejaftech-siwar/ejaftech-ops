@@ -465,7 +465,8 @@ function dwPaintPrims(P, prims, xf, hold){      // hold: the numbers and tags ar
     }
     else if(p.t === "c"){ P.style({stroke:p.st || null, fill:p.fi || null, lw:p.lw || 0.25}); P.circle(xf.X(p.x), xf.Y(p.y), p.r * xf.k); }
     else if(hold && p.t === "x" && p.lb && p.h > 0 && String(p.s || "")) hold.push(p);
-    else if(p.t === "x"){ const sz = p.h * xf.k; if(sz >= 0.45) P.text(p.s, xf.X(p.x), xf.Y(p.y), {size:sz, bold:!!p.b, al:p.al, va:p.va, rot:p.r || 0, color:p.co || DW_INK, halo:!!p.halo}); }
+    else if(p.t === "x"){ const sz = p.h * xf.k; if(sz < 0.45) continue; const e = p.s2 ? sz * (p.va === "t" ? 0 : p.va === "m" ? 0.5 : 0.98) : 0;
+      P.text(p.s, xf.X(p.x), xf.Y(p.y) + e, {size:sz, bold:!!p.b, al:p.al, va:p.va, rot:p.r || 0, color:p.co || DW_INK, halo:!!p.halo}); if(p.s2) P.text(p.s2, xf.X(p.x), xf.Y(p.y) + e - 0.98 * sz, {size:sz * 0.86, bold:false, al:p.al, va:p.va, rot:0, color:p.co || DW_INK, halo:!!p.halo}); }      // v375: s2, a second line under it
   }
 }
 // The background, clipped to the drawing area by the caller.
@@ -510,18 +511,18 @@ function dwPaintBg(P, d, bg, xf, A, opt){
 }
 // v351: numbers and tags take the free places beside their symbol, as on the screen (79), so that none is printed over another. The name of
 // a room and its area stay one under the other and go a little higher or lower when a device stands there; the text of a cable or a tray
-// may slide along it, no further than it is long, or go to its other side, and is left out where nothing is free (the schedule has it).
-function _dwHeldAlt(p){
-  const q = p.lb, w = p.h * dwTextEm(p.s, !!p.b), a = (p.r || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), half = q.L > 0 ? Math.max(0, (q.L - w) / 2) : w * 2.1, fw = q.fb ? q.fb[0] : half, bk = q.fb ? q.fb[1] : half, K = [0]; [0.35, 0.7, 1.06, 1.5, 2.1, 3, 4.2, 6].forEach(k => { if(k * w <= fw) K.push(k * w); if(k * w <= bk) K.push(-k * w); }); if(fw > 0) K.push(fw); if(bk > 0) K.push(-bk);
+// may slide along it, no further than it is long, or go to its other side, where no wall and no other cable runs through it if there is such a place (v375), and is left out where nothing is free (the schedule has it).
+function _dwHeldAlt(p, em){      // em (v375): how wide the words are, as measured already
+  const q = p.lb, w = p.h * (em || dwTextEm(p.s, !!p.b)), a = (p.r || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), half = q.L > 0 ? Math.max(0, (q.L - w) / 2) : w * 2.1, fw = q.fb ? q.fb[0] : half, bk = q.fb ? q.fb[1] : half, K = [0]; [0.35, 0.7, 1.06, 1.5, 2.1, 3, 4.2, 6].forEach(k => { if(k * w <= fw) K.push(k * w); if(k * w <= bk) K.push(-k * w); }); if(fw > 0) K.push(fw); if(bk > 0) K.push(-bk);
   const dn = q.o ? Math.sign(q.o) * (2 * Math.abs(q.o) + p.h * 0.8) : p.h * 1.05, out = []; [0, -dn].forEach(e => K.forEach(k => { if(e || k) out.push([p.x + k * c - e * s, p.y + k * s + e * c]); })); return out;
 }
-function _dwPaintHeld(P, L, xf, bg, A){
-  let R = null; const T = L.map(p => { const q = p.lb, room = q.p >= 2 && q.p < 3, al = q.p >= 4.5 && p.r != null ? _dwHeldAlt(p) : null; return {p:q.p == null ? 1 : room ? (q.p > 2 ? 0.6 : 0.5) : q.p, alt:al, x:p.x, y:p.y, h:p.h, r:p.r || 0, al:p.al || "l", va:p.va || "b", em:dwTextEm(p.s, !!p.b), cx:q.R ? q.x : p.x, cy:q.R ? q.y : p.y, R:q.R || (p.r || room || q.p === 0 || q.p >= 4 ? 0 : p.h * 1.15)}; });      // a door's number has no symbol: it may step aside by its own height
+function _dwPaintHeld(P, L, xf, bg, A, Ln){
+  let R = null; const T = L.map(p => { const q = p.lb, room = q.p >= 2 && q.p < 3, al = q.p >= 4.5 && p.r != null ? _dwHeldAlt(p) : null; return {p:q.p == null ? 1 : room ? (q.p > 2 ? 0.6 : 0.5) : q.p, alt:al, x:p.x, y:p.y, h:p.h, r:p.r || 0, al:p.al || "l", va:p.va || "b", em:p.s2 ? _dwLbEm(p) : dwTextEm(p.s, !!p.b), l2:p.s2 ? 1 : 0, u:q.u, mk:q.mk, in:q.in, cx:q.R ? q.x : p.x, cy:q.R ? q.y : p.y, R:q.R || (p.r || room || q.p === 0 || q.p >= 4 ? 0 : p.h * 1.15)}; });      // a door's number has no symbol: it may step aside by its own height
   const n = T.length; if(n && n <= 6000 && typeof dwLbPlace === "function") try{
     if(bg && bg.layers && xf.IX){ const a = [xf.IX(A.x), xf.IY(A.y), xf.IX(A.x + A.w), xf.IY(A.y + A.h)], ox = bg.o ? bg.o[0] : 0, oy = bg.o ? bg.o[1] : 0; bg.layers.forEach(l => (l.texts || []).forEach(t => { const x = t.x + ox, y = t.y + oy; if(T.length - n < 4000 && t.s && t.h > 0 && x > a[0] && x < a[2] && y > a[1] && y < a[3] && t.h * xf.k > 0.9) T.push({p:0, x, y, h:t.h, r:t.r || 0, al:t.al || "l", va:t.va || "b", em:dwTextEm(t.s, false), cx:0, cy:0, R:0}); })); }
-    R = dwLbPlace(T, 1e9, false, [1, 0.84]);
+    R = dwLbPlace(T, 1e9, false, [1, 0.84], Ln);
   }catch(e){ console.warn("tags", e); R = null; }
-  L.forEach((p, i) => { const r = R && R[i]; if(R && !r && p.lb.p >= 4.5) return; dwPaintPrims(P, [r && r !== T[i] ? Object.assign({}, p, {x:r.x, y:r.y, h:r.h, al:r.al, va:r.va}) : p], xf); });
+  L.forEach((p, i) => { const r = R && R[i]; if(R && !r && p.lb.p >= 4.5) return; dwPaintPrims(P, [Object.assign({}, p, r && r !== T[i] ? {x:r.x, y:r.y, h:r.h, al:r.al, va:r.va} : null, {halo:true})], xf); });      // v375: a line that runs behind a text stops beside its letters
 }
 // Everything ELV on the plan, in drawing order.
 function dwPaintPlan(P, d, bg, xf, A, opt){
@@ -543,11 +544,11 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(V.blind && dwUpm(d) && sysOn("cctv") && typeof dwBlindPrims === "function") dwPaintPrims(P, dwBlindPrims(d, V.blv), xf);      // v355
   if(V.det && dwUpm(d) && sysOn("fa") && typeof dwDetCovPrims === "function") (d.items || []).forEach(it => dwPaintPrims(P, dwDetCovPrims(it, d), xf));   // v325
   if(d.lux && d.lux.on && sysOn("lit") && typeof dwLxPrims === "function") dwPaintPrims(P, dwLxPrims(d), xf);   // v371: light levels
-  if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf, held));
+  if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => { if(dwTrayOn(t, V)) dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf, held); });
   if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf, held); });
   (d.items || []).filter(it => !under(it)).forEach(paintItem);
   if(o.cab !== false && typeof dwBldInPrims === "function") dwPaintPrims(P, dwBldInPrims(d, V, {label:o.lbl !== false}), xf);      // v345: cables that come from other floors
-  if(held.length) _dwPaintHeld(P, held, xf, o.bg !== false ? bg : null, A);
+  if(held.length) _dwPaintHeld(P, held, xf, o.bg !== false ? bg : null, A, dwLbLines(d, V, o.cab !== false, o.cab !== false && V.tray !== false, o.arch !== false));
   if(V.notes !== false) (d.notes || []).forEach(n => dwPaintPrims(P, dwNotePrims(n, d), xf));
   // v355: faults, the differences between two revisions, and handover notes, over everything
   if(V.flt && typeof dwFaultPrims === "function") dwPaintPrims(P, dwFaultPrims(d, dwFaults(d), dwSymR(d)), xf);
@@ -672,7 +673,7 @@ function dwFrame(P, d, G, o){
   try{ const b = brandCfg(); if(b && b.approverName != null) app = String(b.approverName || ""); if(b && b.approverTitle != null) appT = String(b.approverTitle || ""); }catch(e){}
   // ── top: company ──
   let y = G.fy1;
-  const qr = !P.noImage && typeof dwQrMat === "function" ? dwQrMat(d) : null, bh = qr ? Math.max(22 * f, 18) : 22 * f, xb = qr ? x1 - bh + pad * 0.4 : x1;      // v355: the code stands in the head of the strip, 15 mm at the least
+  const qr = !P.noImage && typeof dwQrMat === "function" ? dwQrMat(d, o && o.rk) : null, bh = qr ? Math.max(22 * f, 18) : 22 * f, xb = qr ? x1 - bh + pad * 0.4 : x1;      // v355: the code stands in the head of the strip, 15 mm at the least
   if(qr) try{ dwQrPaint(P, qr, x1 - bh + 1.3 * f, y - bh + 1.9 * f, bh - 3.4 * f); }catch(e){ console.warn("qr", e); }
   try{ P.image({url:EJAF_LOGO_IMG, w:192, h:192}, x0 + pad, y - bh + 2.5 * f, qr ? Math.min(bh - 5 * f, 14 * f) : bh - 5 * f, qr ? Math.min(bh - 5 * f, 14 * f) : bh - 5 * f); }catch(e){}
   const tx = qr ? x0 + pad + 16 * f : x0 + pad + bh - 2 * f;
@@ -816,8 +817,10 @@ function dwComposeExtra(P, d, kind, chunk, opt){
   else if(kind === "v3d" || kind === "v3e"){ if(typeof dw3xPaint === "function") dw3xPaint(P, chunk, A, f); }
   else if(rk) rk.paint(P);
   else if(kind === "rack"){
-    const n = chunk.length, cw = (A.w - 8) / Math.max(n, 1);
-    chunk.forEach((it, i) => dwPaintRack(P, it, d, A.x + 4 + cw * i, A.y + 4, cw - 6, A.h - 18));
+    // v375: a rack with units at the rear is two views, so it gets the room of two
+    const two = it => ((it.p || {}).eq || []).some(q => q.sd === "r") ? 2 : 1, cw = (A.w - 8) / Math.max(chunk.reduce((a, it) => a + two(it), 0), 1);
+    let x = A.x + 4;
+    chunk.forEach(it => { const w = cw * two(it); dwPaintRack(P, it, d, x, A.y + 4, w - 6, A.h - 18); x += w; });
   } else {
     const n = chunk.length, cw = (A.w - 8) / Math.max(n, 2);
     chunk.forEach((it, i) => dwPaintPole(P, it, d, A.x + 4 + cw * i, A.y + 4, cw - 6, A.h - 18));
@@ -872,7 +875,7 @@ function dwPaintRack(P, it, d, x, y, w, h){
     for(let u = 1; u <= U; u++){
       const yy = ry + uh * u;
       P.style({stroke:"#C5CED8", lw:0.08}); P.path([[lx, yy, lx + rail, yy]], false);
-      if(u % step === 0 || u === 1) P.text(String(u), lx - 1.2, yy + uh / 2, {size:Math.min(2, uh * 0.7), al:"r", va:"m", color:DW_MUTE});
+      if(u % step === 0 || u === 1) P.text(String(u), lx - 0.8, yy + uh / 2, {size:Math.min(3.2, uh * 0.62 * step), bold:u % 5 === 0, al:"r", va:"m", color:u % 5 === 0 ? DW_NAVY : DW_INK});
     }
     // the other side's units: dashed outline only
     if(rear) eq.forEach(q => {
@@ -887,14 +890,15 @@ function dwPaintRack(P, it, d, x, y, w, h){
       if(u0 > U) return;
       const y0 = ry + uh * u0, y1 = ry + uh * Math.min(U + 1, u0 + hh);
       P.style({stroke:Q.c, fill:dwHexMix(Q.c, 0.78), lw:0.25}); P.path([[lx + 0.3, y0 + 0.15, lx + rail - 0.3, y0 + 0.15, lx + rail - 0.3, y1 - 0.15, lx + 0.3, y1 - 0.15]], true);
-      const sz = Math.min(2.2, (y1 - y0) * 0.55, uh * 0.75);
-      const lb = [q.n || Q.lb, hh >= 2 && q.m ? q.m : ""].filter(Boolean);
+      const sz = Math.min(3.6, (y1 - y0) * 0.6, uh * (hh > 1 ? 0.85 : 0.62));
       let RE = null;
       if(RM){ const i = (p.eq || []).indexOf(q); RE = RM.eqs[it.id + ":" + (q.id || "#" + i)]; }
       const lw = RE && typeof dwRkFace === "function" && dwRkFace(P, q, lx + rail * 0.34, y0 + 0.35, lx + rail - 0.6, y1 - 0.35, dwRkUsedPorts(RM, RE), uh) ? rail * 0.34 - 1.6 : rail - 3;
       if(lw < rail - 3) faces++;
-      P.text(dwFitText(lb[0], lw, sz, true), lx + 1.5, (y0 + y1) / 2 + (lb.length > 1 ? sz * 0.55 : 0), {size:sz, bold:true, va:"m", color:DW_INK});
-      if(lb.length > 1) P.text(dwFitText(lb[1], lw, sz * 0.85, false), lx + 1.5, (y0 + y1) / 2 - sz * 0.6, {size:sz * 0.85, va:"m", color:DW_MUTE});
+      // v375: a name that can be read; on a high unit the rest of it under that
+      const N1 = typeof dwRkNameOn === "function" ? dwRkNameOn(q, RE, lw, sz) : [dwFitText(q.n || Q.lb, lw, sz, true), sz], l2 = hh >= 2 ? q.n && N1[0] !== q.n ? q.n : q.m || (N1[0] !== Q.lb ? Q.lb : "") : "", s2 = N1[1] * 0.72;
+      P.text(N1[0], lx + 1.5, (y0 + y1) / 2 + (l2 ? N1[1] * 0.5 : 0), {size:N1[1], bold:true, va:"m", color:DW_INK});
+      if(l2) P.text(dwFitText(l2, lw, s2, false), lx + 1.5, (y0 + y1) / 2 - N1[1] * 0.62, {size:s2, va:"m", color:"#3F4C59"});
       if(q.w && lw === rail - 3) P.text(q.w + " W", lx + rail - 1.2, (y0 + y1) / 2, {size:Math.min(1.8, sz), al:"r", va:"m", color:DW_MUTE});
     });
     if(rear) P.text(side === "r" ? "REAR" : "FRONT", px + pw1 / 2 + 3, bot - 2, {size:1.9, al:"c", bold:true, color:DW_NAVY});
@@ -1001,7 +1005,7 @@ function _dwPrimDxf(W, P, L, lt){
   else if(P.t === "l"){ for(let i = 0; i + 3 < P.segs.length; i += 4) W.line(P.segs[i], P.segs[i + 1], P.segs[i + 2], P.segs[i + 3], L, {lt}); }
   else if(P.t === "m") P.sub.forEach(s => W.poly(s, true, L));
   else if(P.t === "c") W.circ(P.x, P.y, P.r, L);
-  else if(P.t === "x") W.text(P.s, P.x, P.y, P.h * 0.72, P.r || 0, P.al, P.va, L);
+  else if(P.t === "x"){ const e = P.s2 ? P.h * (P.va === "t" ? 0 : P.va === "m" ? 0.5 : 0.98) : 0; W.text(P.s, P.x, P.y + e, P.h * 0.72, P.r || 0, P.al, P.va, L); if(P.s2) W.text(P.s2, P.x, P.y + e - 0.98 * P.h, P.h * 0.62, 0, P.al, P.va, L); }
 }
 function dwDxfModel(d, bg, opt){
   const o = opt || {}, W = o.W || new DwDxf(), wpm = dwWpm(d);
@@ -1065,7 +1069,8 @@ function dwDxfModel(d, bg, opt){
     if(it.p && it.p.pole){ const c = dwItemCenter(it, d); x = c[0] + 1.35 * R * Math.cos(a * Math.PI / 180); y = c[1] + 1.35 * R * Math.sin(a * Math.PI / 180); }
     W.insert(name, x, y, R, a, L);
     if(typeof dwNtMarkPrim === "function"){ const m = dwNtMarkPrim(it, d, R, S.c); if(m) _dwPrimDxf(W, m, LT); }      // v352: how many ports an outlet has
-    if(it.tag && o.lbl !== false){ const LP = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br; const Q = _dwLblR(dz); W.text(it.tag, x + LP[0] * Q, y + LP[1] * Q, th * 0.72, 0, LP[2], LP[3], LT); }
+    if(it.tag && o.lbl !== false){ const LP = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br; const Q = _dwLblR(dz); _dwPrimDxf(W, {t:"x", s:it.tag, s2:typeof dwFlAdr === "function" ? dwFlAdr(it, d) : "", x:x + LP[0] * Q, y:y + LP[1] * Q, h:th, al:LP[2], va:LP[3]}, LT); }
+    if(typeof dwFlIsoPrims === "function") dwFlIsoPrims(it, d, S.c).forEach(P => _dwPrimDxf(W, P, L));      // v375: the isolator of a fire alarm loop
   });
   if(o.cab !== false && typeof dwBldInPrims === "function") dwBldInPrims(d, {}, {label:o.lbl !== false}).forEach(P => { const L = W.layer("ELV-CABLE-RISER", 8); _dwPrimDxf(W, P, L); });      // v345
   (d.notes || []).forEach(n => { const L = W.layer("ELV-TEXT", 7); dwNotePrims(n, d).forEach(P => _dwPrimDxf(W, P, L)); });

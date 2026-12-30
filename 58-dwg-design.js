@@ -344,6 +344,11 @@ function dwDgEndH(it, d){
   return rH;
 }
 function dwDgRouteH(d){ const h = Number(d && d.routeH); return h > 0 ? h : 3; }
+// v375: how high the route of a cable is at one of its ends: as the run it lies in there when that run has a place of its own, else the route height of the drawing
+function dwDgRouteAt(c, d, x, y){
+  if(c.lv === "uf") return 0; const L = (c.tr || []).map(id => (d.trays || []).find(t => t.id === id)).filter(t => t && (t.pts || []).length >= 4); if(!L.some(t => t.lv)) return dwDgRouteH(d);
+  let b = null; L.forEach(t => { const e = _dwmPolyD(x, y, t.pts); if(!b || e < b.e) b = {e, t}; }); return b.t.lv === "uf" ? 0 : b.t.lv === "wl" ? dwTrayZ(b.t) : dwDgRouteH(d);
+}
 function dwDgEndA(d){ const v = Number(d && d.endA); return v > 0 ? v : 0; }
 // v342: every cable drawn starts with 3 m of vertical runs, and that counted as "typed on
 // the cable", so the rise was never worked out. Only a length somebody typed (c.vt, or any
@@ -360,7 +365,9 @@ if(typeof dwCableLen === "function"){
       let add = 0;
       if(d.autoRise && dwDgAutoV(c) && ends.length){
         // v370: under the raised floor the route is at the floor: from there up to a rack, not down from 3 m to a floor box
-        const uf = c.lv === "uf", rH = dwDgRouteH(d), up = it => { const h = dwDgEndH(it, d); return h >= rH && !(dwKind(it.k) || {}).cam ? 0 : h; }, rise = ends.reduce((s, it) => s + (uf ? up(it) : Math.abs(rH - dwDgEndH(it, d))), 0), v0 = L.vert;
+        // v375: in a run on a wall or under the floor, from the height of that run; and between two runs at different heights
+        const uf = c.lv === "uf", rH = dwDgRouteH(d), p = c.pts || [], n = p.length, lv = [dwDgRouteAt(c, d, p[0], p[1]), dwDgRouteAt(c, d, p[n - 2], p[n - 1])], up = it => { const h = dwDgEndH(it, d); return h >= rH && !(dwKind(it.k) || {}).cam ? (uf || typeof DW3_CEIL === "undefined" || !DW3_CEIL.has(it.k) ? 0 : h) : h; };
+        const rise = ends.reduce((s, it) => { const z = lv[it.id === c.from ? 0 : 1]; return s + (z === 0 ? up(it) : Math.abs(z - dwDgEndH(it, d))); }, 0) + Math.abs(lv[0] - lv[1]), v0 = L.vert;
         L.vert = 0;
         if(rise > 0){ L.rise = Math.round(rise * 100) / 100; L.vert = L.rise; }
         if(L.vert !== v0) L.total = (L.plan + L.vert) * (1 + L.slack / 100);
@@ -381,7 +388,7 @@ if(typeof dwPropsCableHTML === "function"){
     let h = _dwDgCabP(auto ? Object.assign({}, c, {vert:null}) : c);
     try{
       const L = dwCableLen(c, _dwE.d), bits = [];
-      if(L.rise) bits.push(`vertical rise ${dwFmtLen(L.rise)} m (route ${c.lv === "uf" ? "under the raised floor" : `at ${dwRound(dwDgRouteH(_dwE.d), 2)} m`} to each device)`);
+      if(L.rise) bits.push(`vertical rise ${dwFmtLen(L.rise)} m (route ${c.lv === "uf" ? "under the raised floor" : (c.tr || []).some(id => (_dwE.d.trays || []).some(t => t.id === id && t.lv)) ? "at the height of its runs" : `at ${dwRound(dwDgRouteH(_dwE.d), 2)} m`} to each device)`);
       if(L.ends) bits.push(`end allowance ${dwFmtLen(L.ends)} m`);
       if(L.ok && bits.length) h = h.replace(`<div class="dw-note">Drag a point`, `<div class="dw-note">To order includes ${bits.join(" and ")} — set in Drawing settings.</div><div class="dw-note">Drag a point`);
     }catch(e){}

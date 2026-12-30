@@ -191,7 +191,7 @@ function dwCbTypesFor(sys, d){
   let L = DW_CB_BYSYS[sys];
   if(!L){
     const all = Object.keys(DW_CABLES);
-    if(sys === "pwr" || sys === "lit") L = ["pwr15", "pwr25"].concat(all.filter(k => DW_CABLES[k].pw));
+    if(sys === "pwr" || sys === "lit") L = [...new Set(["pwr15", "pwr25"].concat(all.filter(k => DW_CABLES[k].pw)))];      // v375: each once
     else if(sys === "ern") L = all.filter(k => DW_CABLES[k].er);
     else if(typeof dwGsCableTypes === "function") L = dwGsCableTypes(sys) || [];
     else L = [];

@@ -412,7 +412,7 @@ function dw3pRackPlace(root, it, d, X, Y, K){
   const u0 = _dw3pFreeU(rack, used, n); if(!u0) return false;
   for(let i = u0; i < u0 + n; i++) used.push(i);
   const p = rack.p || {}, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000, a = (Number(rack.a) || 0) * Math.PI / 180;
-  const D = Math.max(0.2, Math.min(dp - 0.18, 0.45)), lx = dp / 2 - 0.08 - D / 2, z = 0.1 + 0.08 + (u0 - 1) * 0.0445 + dw3pLift(rack, d);
+  const D = Math.max(0.2, Math.min(dp - 0.18, 0.45)), lx = dp / 2 - 0.08 - D / 2, z = DW3_RK_Z0 + (u0 - 1) * 0.0445 + dw3pLift(rack, d);
   const g = _dw3pRackUnit(K, it.k, D, Math.min(0.44, w - 0.12), n * 0.0445 - 0.002);
   g.position.set(X(Number(rack.x) || 0) + Math.cos(a) * lx, Y(Number(rack.y) || 0) + Math.sin(a) * lx, z);
   g.rotation.z = a;
@@ -522,8 +522,8 @@ if(typeof _dw3RtCabZ === "function"){
   const _dw3pCabZ = _dw3RtCabZ;
   _dw3RtCabZ = function(c, T, trays, items, idx, ceilOf){
     if(dw3pIsUf(c) && _dw3pTyped(c) == null && typeof _dw3 !== "undefined" && _dw3 && _dw3.d){
-      const p = c.pts || [];
-      return dw3pUfZ(_dw3.d, p[0], p[1], !!(T && T.pipe));
+      const p = c.pts || [], tr = T && T.pipe ? [] : (c.tr || []).filter(id => trays && trays[id] && trays[id].lv === "uf");      // v375: in a run on the slab it lies at that run's height
+      return tr.length ? _dw3pCabZ(Object.assign({}, c, {tr}), T, trays, items, idx, ceilOf) : dw3pUfZ(_dw3.d, p[0], p[1], !!(T && T.pipe));
     }
     return _dw3pCabZ(c, T, trays, items, idx, ceilOf);
   };
@@ -661,17 +661,6 @@ if(typeof dwRtCableHTML === "function"){
     return `<div class="dw-sec"><div class="dw-sh">Level</div><div class="dw-grid2">
       ${_dwFld("Runs", _dwSel("lv", c.lv || "", [["", "At the ceiling"], ["uf", "Under the raised floor"]], true))}</div>
       <div class="dw-note">${_dwEsc(note)}${L.drop ? ` Drop between levels: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.drop) : String(L.drop))} m, added to the length, with an elbow at its foot.` : ""}${L.riser ? ` Riser at the cylinder: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.riser) : String(L.riser))} m, added to the length.` : ""}</div></div>` + h;
-  };
-}
-if(typeof dwRtPaletteHTML === "function"){
-  const _dw3pPal = dwRtPaletteHTML;
-  dwRtPaletteHTML = function(sys){
-    const h = _dw3pPal(sys), E = _dwE; if(!h || !E || !E.canEdit) return h;
-    const b = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
-    let add = "";
-    if(sys === "sup") add = b("↧ Drop pipe into the floor void", "dw3pTool('pipe','sup')", "red");
-    if(sys === "dc" && typeof dwCbTypesFor === "function" && dwCbTypesFor("dc", E.d).length) add = b("〰 Cable under the raised floor", "dw3pTool('cable','dc')");
-    return add ? h.replace(/<\/div>$/, add + "</div>") : h;
   };
 }
 // A tool picked any other way draws at the ceiling.

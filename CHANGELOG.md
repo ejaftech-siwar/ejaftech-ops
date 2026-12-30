@@ -19,6 +19,75 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v375 — 2026-12-30
+Built on v374. No new rule, no new APK. Four new modules (132 to 135), loaded with the drawing editor.
+
+### Why
+Asked for after v374: the code on a printed drawing opened only the app and not the drawing; the writing on the units of a rack could not be read; cords and cables needed more craft; a cable tray is sometimes under the raised floor and sometimes on a wall; the cables that join fire detectors to their panel looked unprofessional; "Cable" and "Conduit" were the same two buttons in every system.
+
+### 1. The code on a printed drawing (01, 05, 27, 28, 29, 90)
+- It opens the drawing itself, with its project chosen in the list behind it, and from the sheet of a rack the elevation of that rack. The app's own scanner does the same.
+- Why only the app opened: what the code pointed at was kept in memory alone, and an update, "Try again" or a new sign-in starts the page again. It is now kept on the phone until the drawing has opened, 30 minutes at the most. The server is asked for that one drawing by itself, so a long list or a slow line does not hold it up.
+- A strip on top says what the sheet is worth: the latest, changed after the sheet was made, or out of date with the revision to work from. "Project" on it opens the project. While the drawing is on its way it says so, and says when the phone has no connection, when drawings are not part of the person's access, and when the drawing was deleted.
+- The labels of devices (`?dev=`) are kept the same way.
+- Sheets printed before v375 open their drawing too. The code of a rack's sheet opens the rack only when the sheet was made with v375 or later.
+
+### 2. Rack drawings that can be read (28, 41, 42, 59)
+- The PDF has a sheet for each thing: the elevation with its list beside it, the rear when something is there, the 3D views with the budget, the patched units from close by, and the cords port to port. On A3 the elevation is at 1:10; it was 1:20.
+- Names on the units are dark on a white plate and as large as the unit allows. A name that does not fit is written short (PP1, SW2) and in full in the list. U numbers stand on both sides, every fifth one bold.
+- On the screen a U is 20 to 30 pixels high instead of 10, and a tap on a unit goes to its line. New views in "Rack in 3D": Patching, and Patching from the left.
+
+### 3. Cords and racks in 3D and in the walk (34, 56, 59, 74, 86, 96)
+- Cords go straight from their ports into finger ducts with covers, to the side in the order of their ports, and down in round bundles through rings, held as chosen in v374.
+- Racks in the walk show names, U numbers and the real fronts of their units. U1 starts 5 cm lower, so that the door head no longer hides the highest unit.
+
+### 4. Where a cable tray runs (132, and 33, 47, 52, 58, 73, 85)
+- Every tray, ladder, basket, trunking and conduit has a place: at the ceiling, under the raised floor, or on the wall. A new one takes it from where it is drawn: over a raised floor it goes on the slab between the pedestals, along a wall it goes on brackets. The panel of the run, "Where it runs", changes it with one tap, with what lies in it and ends on it.
+- Height, supports (brackets, floor stands), plan (dashed under a floor), legend, schedule, Excel, clashes and the lengths of cables follow the place. A height typed by hand counts before it.
+- A run that comes off another one stays with it, at its height, so that they meet in a flat tee.
+- A run drawn before v375 stays where it was. Over a raised floor its panel offers "Put it under the floor".
+- In 3D a cable comes to a run over its rail and bends down into it, and a cable under a floor enters a rack through its base.
+
+### 5. The loop of a fire alarm panel (134)
+- "Wire the loop", in the list of fire alarm devices, lays one cable from the panel past every device and back: a short way round, square to the walls, along corridors, through few walls, inside the building, beside other devices. Too many devices for one loop make several.
+- Each device gets its loop and its address in the order of the cable, and an isolator every so many and at the border of a detection zone. "Keep, fill the rest" leaves typed addresses alone.
+- The plan shows the way round, "L1 A" and "L1 B" at the panel, one line of words for the whole loop, and the address under the number of each device (View has a switch for it).
+- A schedule in the order of the cable with metres and resistance, in the sheets and in Excel; isolators, end of line devices and sleeves with fire stop in the BOQ.
+- Checks, which only warn: a loop that does not come back, devices each with a cable of their own to the panel, a spur, a device on no cable, an address used twice, more than 32 devices without an isolator (EN 54-2), more loops or devices than the panel takes, and more than 2 km of cable.
+- Loops drawn by hand are read and shown the same way. A device that is moved takes its cables along, one that is deleted leaves the loop closed, and a new one goes in with "Add it to the loop".
+- A new fire alarm cable is a named fire-resistant one, standard PH30 (BS 5839-1), and no longer "fire-resistant" without its class. PH120, for an enhanced system, is one tap away. Cables drawn before keep their type.
+
+### 6. The cables and conduits of each system (135, and 33, 45, 47)
+- "Add a device" shows, for each system, its own cables by what they are for and its own conduits by where they go. Access control: card reader, lock, contact. Gas suppression has its discharge pipe apart from its cables. Before, each system had one cable and one PVC conduit of 25 mm behind two buttons with the same words.
+- A cable drawn from a device takes the kind that such a device got last in this drawing, else the kind it needs. Data points, which have no kind of their own, take the one other devices of their system got.
+- A cable of any system can lie in a conduit of its own ("Conduit of its own"): counted with its couplers, saddles and boxes, drawn in 3D, and checked for its fill (NEC chapter 9, table 1) with the size to take.
+- A conduit belongs to its system: it is hidden with it, named in the schedule, and red for the fire alarm. MATV and IPTV have Cat6 and Cat6A. Power and lighting no longer list two cables twice.
+
+### 7. Cables and conduits in 3D as they are fixed (133, and 47, 71, 85, 88, 96, 107)
+- A cable has its own thickness (6.5 mm and not 36), lies against the ceiling and the walls beside the others, is held by clips, goes through a wall in a sleeve closed with fire stop, and enters its device through a gland. From far away it is drawn a little wider, so that it does not get lost; the 3D files keep the true size.
+- A conduit has bends, couplers and saddles, and goes down to what it serves. A detector sits on its round box. A camera in the middle of a room hangs from the ceiling, without the arm of its wall mount.
+- Cables that come to one device go in side by side without crossing.
+- In the 3D view of a building a cable to another floor goes down on the cable ladder of the shaft, or along the wall and through the slab in a sleeve, and on to its device there. It was a pipe of 7 cm that ended in the air under the ceiling.
+- In the walk "Show its cable" lights the cable itself, along the ceiling, in its tray and down the wall, also to a device on another floor. The light is thick enough to be seen on a phone. A fire detector has "Show its loop": the whole loop from the panel and back, with its address. "Show its way" of a TV or fibre signal follows the cables too.
+
+### 8. Words on the plan (27, 29, 30, 31, 79)
+- Names of rooms and areas, numbers of devices and the words of cables and trays take a place where no wall, rack, tray or cable runs through them, on the sheet and on the screen. The words of a cable stand beside its line and no longer on it. On a small screen a room name goes to a corner of its room, is drawn smaller, or stands without its area, before something runs through it. A place chosen by hand stays.
+
+### Also put right
+- Outlets, switches and buttons over a raised floor count their height from the floor one stands on. They were drawn under it.
+- On a phone the tool bars of cable, tray and conduit keep each field beside its own buttons.
+
+### Checks
+- `tests/checks-v375.cjs`, and a browser check that opens the app from a code, lays a loop, shows it in the walk, changes the place of a tray and opens the rack. Five checks of earlier versions were changed on purpose with what they check: the scale and the pages of the rack sheet, the words of a cable beside its line, which file loads last, where the discharge pipe of gas suppression is offered, and how the BOQ of a conduit is asked for. The browser check of Cat7 (v353) now chooses the cable in the list of the tool, as a person does.
+- New for every version: no file may take the name of a function of another file without keeping it.
+
+### Known limits
+- A loop takes the devices of one floor. Its panel can be on another floor of the building, through a shaft. One loop past the devices of several floors is not laid by the tool.
+- How many devices and metres a loop takes is confirmed by the maker of the panel; type both on the panel.
+- In 3D a second cable that passes exactly along a line of detectors or domes touches their boxes, and a cable that crosses a conduit on the ceiling goes through it.
+- A run that turns and changes its height at one point is drawn with a plain corner, and a note says so.
+- Not tried on a real phone.
+
 ## v374 — 2026-12-30
 Built on v373. No new rule, no new APK, no new module.
 

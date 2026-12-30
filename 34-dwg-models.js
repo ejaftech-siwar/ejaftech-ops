@@ -417,6 +417,8 @@ function _dw3MdBar(K, D, W, H, boom){
   return g;
 }
 // Rack: frame, glass front door, the equipment from its elevation, two PDUs.
+// v375: where U1 of a rack begins in the 3D view, metres above its foot. At 0.18 the highest unit stood behind the head of the door
+const DW3_RK_Z0 = 0.13;
 function _dw3MdRack(K, it){
   const g = new THREE.Group(), p = it.p || {}, U = Number(p.u) || 42, h = U * 0.0445 + 0.2, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000;
   const fr = "#1F252C", base = 0.1, rt = typeof dwEnType === "function" ? dwEnType(it) : "floor", open = rt === "open2" || rt === "open4";
@@ -429,7 +431,7 @@ function _dw3MdRack(K, it){
   K.box(g, 0, 0, h - 0.04, dp, w, 0.04, fr);                                                                // roof
   K.box(g, -dp * 0.2, 0, h, dp * 0.3, w * 0.5, 0.004, "#0E1013");                                         // cable entry
   // the equipment, where the elevation puts it
-  const z0 = base + 0.08, eqD = Math.min(dp - 0.18, 0.8), ex = dp / 2 - 0.08 - eqD / 2;
+  const z0 = DW3_RK_Z0, eqD = Math.min(dp - 0.18, 0.8), ex = dp / 2 - 0.08 - eqD / 2;
   (p.eq || []).forEach(q => {
     const u0 = Math.max(1, Number(q.u) || 1), uh = Math.max(1, Number(q.h) || 1); if(u0 + uh - 1 > U) return;
     const Q = DW_EQ[q.t] || DW_EQ.other, zb = z0 + (u0 - 1) * 0.0445;
@@ -454,11 +456,12 @@ function _dw3MdRack(K, it){
   return {g, h};
 }
 // Cameras: bullet and ANPR on a wall bracket, dome, PTZ on an arm, fisheye.
+const _dwWm = g => g.children.forEach(m => { m.userData.wm = 1; });      // v375: the parts so far are its wall mount; a camera under a ceiling has none (88)
 function dw3MdCam(it, K0, col, mat){
   const K = _dw3MdKit(mat), g = new THREE.Group(), wh = "#EEEEEA", gl = "#1A222C", k = it.k;
   if(K0.cam === "ptz"){
     K.box(g, -0.36, 0, 0.02, 0.02, 0.12, 0.16, wh);                          // wall plate
-    K.box(g, -0.18, 0, 0.1, 0.36, 0.06, 0.05, wh);                           // arm
+    K.box(g, -0.18, 0, 0.1, 0.36, 0.06, 0.05, wh); _dwWm(g);                 // arm
     K.cyl(g, 0, 0, -0.1, 0.09, 0.2, wh);                                      // housing
     K.cyl(g, 0, 0, 0.09, 0.092, 0.01, col);
     K.sph(g, 0, 0, -0.1, 0.085, gl, "lo", {op:0.85});
@@ -468,14 +471,14 @@ function dw3MdCam(it, K0, col, mat){
     K.sph(g, 0, 0, -0.04, 0.035, gl, "lo");
   } else if(k === "cam_dome"){
     K.cyl(g, -0.1, 0, 0.03, 0.06, 0.02, wh, "x");
-    K.box(g, -0.05, 0, 0.01, 0.1, 0.05, 0.03, wh);
+    K.box(g, -0.05, 0, 0.01, 0.1, 0.05, 0.03, wh); _dwWm(g);
     K.cyl(g, 0, 0, -0.03, 0.07, 0.04, wh);
     K.cyl(g, 0, 0, 0.005, 0.072, 0.006, col);
     K.sph(g, 0, 0, -0.03, 0.055, gl, "lo", {op:0.8});
   } else {
     const big = k === "cam_anpr" ? 1.3 : 1, r = 0.045 * big, L = 0.26 * big;
     K.box(g, -0.2, 0, -0.06, 0.012, 0.09, 0.12, wh);                         // wall plate
-    K.rod(g, [-0.2, 0, 0], [0.75, 0, 0.66], 0.15, 0.015, wh);               // bracket
+    K.rod(g, [-0.2, 0, 0], [0.75, 0, 0.66], 0.15, 0.015, wh); _dwWm(g);     // bracket
     const h = new THREE.Group(); h.position.set(0, 0, 0.1); h.rotation.y = 0.18; g.add(h);
     K.cyl(h, 0, 0, 0, r, L, wh, "x");
     K.box(h, 0.01, 0, r * 0.9, L + 0.04, r * 2.4, 0.008, wh);              // sun shield

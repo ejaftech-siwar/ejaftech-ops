@@ -33,7 +33,7 @@ if(typeof dwCableLen === "function"){
 // The mark where a cable leaves the floor: a circle with an arrow up or down.
 function _dwBMark(x, y, R, up, col, lb, h){
   const s = up ? 1 : -1, P = [{t:"c", x, y, r:R, st:col, fi:"#FFFFFF", lw:0.3}, {t:"p", pts:[x, y + s * R * 0.72, x - R * 0.6, y - s * R * 0.42, x + R * 0.6, y - s * R * 0.42], z:true, st:col, fi:col, lw:0.15}];
-  if(lb) P.push({t:"x", s:lb, x:x + R * 1.35, y, h, r:0, al:"l", va:"m", co:col, b:true, halo:true});
+  if(lb) P.push({t:"x", s:lb, x:x + R * 1.35, y, h, r:0, al:"l", va:"m", co:col, b:true, halo:true, lb:{p:1.2, x, y, R:R * 1.1}});      // lb (v375): it makes way for the cable that leaves there
   return P;
 }
 if(typeof dwCablePrims === "function"){
@@ -148,12 +148,12 @@ function _dwB3Trim(max){ let s = 0; [..._dwB3Mem.entries()].reverse().forEach(([
 // device moved on the open floor stayed at its old place in 3D
 function _dwB3Hash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return s.length + ":" + h; }
 function _dwB3Floor(F, k, o){
-  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0) + (o.inst || ""), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols, d.trays, d.cables, d.zones, d.plinks, d.pcd, d.routeH, d.wcol, d.upm])) : "", o.dev, o.sim ? "sim" : "", o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld), (d.fx || []).filter(f => dw3FxDown(f, d)).length].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + (o.join ? 2 : 0) + rl + (o.sim ? "s" : "") + (o.inst ? "i" : "");
+  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0) + (o.inst || ""), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols, d.trays, d.cables, d.zones, d.plinks, d.pcd, d.routeH, d.wcol, d.upm])) : "", o.dev, o.sim ? "sim" : "", o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld), (d.fx || []).filter(f => dw3FxDown(f, d)).length, o.dev && typeof dwCkXs === "function" ? _dwB3Hash(JSON.stringify(dwCkXs(d, o.vis || F.map(q => q.id)))) : ""].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + (o.join ? 2 : 0) + rl + (o.sim ? "s" : "") + (o.inst ? "i" : "");
   const c = _dwB3Mem.get(mk); if(c && c.key === key){ _dwB3Mem.delete(mk); _dwB3Mem.set(mk, c); return c.M; }
   // the floor covering stays out where the slab is open
   const holes = dwBldHoles(lo, d), X = dwBldXf(d), skip = new Set(), open = d.bld.rf ? dwBldOpenFaces(d) : new Set();
   dwRoomInfo(d).forEach(q => { if(!q.poly) return; if(open.has(q.face) || holes.some(h => { const cx = (h.p[0] + h.p[4]) / 2, cy = (h.p[1] + h.p[5]) / 2; return _dwaInPoly(X.IX(cx), X.IY(cy), q.poly) && Math.abs(_dwPolyA(h.p)) > 0.25 * q.area; }) || (d.fx || []).some(f => (f.k === "ramp" && f.p && f.p.dn || f.k === "well" && lo) && _dwaInPoly(f.x, f.y, q.poly))) skip.add(q.r.id); });
-  let S; const ot = _dwRlOut; _dwRlOut = o.out || 0; try{ S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip, cpRoof:1, join:rl || o.join, inst:!!o.inst, det:o.det == null ? null : o.det, max:[Infinity, Infinity, Infinity]}); } finally { _dwRlOut = ot; }
+  let S; const ot = _dwRlOut; _dwRlOut = o.out || 0; try{ S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip, cpRoof:1, bl:o.vis || F.map(q => q.id), join:rl || o.join, inst:!!o.inst, det:o.det == null ? null : o.det, max:[Infinity, Infinity, Infinity]}); } finally { _dwRlOut = ot; }
   const u = X.u, dx = S.cx / u + X.ox, dy = S.cy / u + X.oy;
   if(rl) return _dwB3Keep(S, mk, key, dx, dy);
   const M = o.inst && S.mx ? dwMxTris(S, {tx:o.tx, kind:o.inst}) : _dw3xTris(S, {tx:o.tx});      // v371: repeated things once (128)
@@ -168,7 +168,7 @@ function _dwB3Keep(S, mk, key, dx, dy){
   S.root.children.slice().forEach(q => { if(q.isMesh && q.geometry.type === "PlaneGeometry"){ S.root.remove(q); q.geometry.dispose(); } });      // each floor's own ground stays out
   dwRlMerge(S.root, mt => _dwRlConv(mt, _dwB3Mt)); [..._dwB3Mt.keys()].forEach(q => { if(typeof q !== "string") _dwB3Mt.delete(q); });
   S.root.children.slice().forEach(q => { S.root.remove(q); if(q.isMesh && q.geometry.attributes.position){ const g = q.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } L.push(q); });
-  const M = {L, dx, dy, tris}; if(_dsRec) M.sm = _dsRec.filter(t => t.root === S.root);
+  const M = {L, dx, dy, tris, ck:S.ckP}; if(_dsRec) M.sm = _dsRec.filter(t => t.root === S.root);
   return _dwB3Put(mk, {key, M});
 }
 // How finely each floor is drawn: {k: 2 full, 1 lighter, 0 plain furniture}, and out for what
@@ -233,8 +233,8 @@ function dwBld3Build(S){
   const T = THREE, F = S.bl.F, z = dwBldLevels(F), o = S.opt, g = F.findIndex(d => (Number(d.bld.i) || 0) >= 0), G0 = g < 0 ? 0 : g, sel = o.fl == null ? -1 : F.findIndex(d => d.id === o.fl), ex = o.ex ? 3.2 : 0;
   const on = k => sel < 0 ? true : o.only ? k === sel : k <= sel, zo = k => z[k] + (k - G0) * ex;
   if(S.root){ S.scene.remove(S.root); _dw3Dispose(S.root); }
-  const root = new T.Group(); S.root = root; S.scene.add(root);
-  const vis = F.filter((_, k) => on(k)), box = dwBldBox(F) || {x0:0, y0:0, x1:10, y1:10}, cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+  const root = new T.Group(); S.root = root; S.scene.add(root); S.ckF = [];
+  const vis = F.filter((_, k) => on(k)), ids = vis.map(d => d.id), box = dwBldBox(F) || {x0:0, y0:0, x1:10, y1:10}, cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
   S.cx = cx; S.cy = cy; S.size = Math.max(4, box.x1 - box.x0, box.y1 - box.y0);
   const ks = F.map((_, k) => k).filter(on), zlo = Math.min(...ks.map(zo)), hi = Math.max(...ks.map(k => zo(k) + (F[k].bld.rf ? 2.8 : dwBldHt(F[k]))));
   S.bb = {x0:box.x0 - cx, x1:box.x1 - cx, y0:box.y0 - cy, y1:box.y1 - cy, z0:Math.min(zlo, ex ? zlo : sel < 0 ? zlo : 0), z1:hi};
@@ -245,10 +245,10 @@ function dwBld3Build(S){
   const dets = real ? _dwB3Dets(F, ks, o, new Set(ks.filter(k => ex || !o.slab || (k === Math.max(...ks) && !(sel < 0 && roofOf(k) && !F[k].bld.rf))))) : null;
   ks.forEach(k => {
     if(real){
-      const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), det:dets[k], out:dets.out, rl:1}), g = new T.Group(); g.position.set(M.dx - cx, M.dy - cy, zo(k));
+      const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), det:dets[k], out:dets.out, rl:1, vis:ids}), g = new T.Group(); g.position.set(M.dx - cx, M.dy - cy, zo(k)); if(M.ck) S.ckF.push({k, P:M.ck, x:M.dx - cx, y:M.dy - cy, z:zo(k)});      // the ways of its cables (133 dwCkPath)
       M.L.forEach(q => { q.userData.nb = 1; g.add(q); }); root.add(g); verts += M.tris * 3; return;
     }
-    const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), join:1});
+    const M = _dwB3Floor(F, k, {dev:!!o.dev, roof:roofOf(k), join:1, vis:ids});
     M.groups.forEach(q => {
       const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(q.pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(q.nrm, 3));
       const key = q.hex + "|" + q.a; let mt = mats.get(key); if(!mt) mats.set(key, mt = mat("#" + q.hex, q.a < 1 ? {transparent:true, opacity:q.a, depthWrite:false, side:T.DoubleSide} : null));
@@ -259,8 +259,8 @@ function dwBld3Build(S){
     const sm = [mat("#C9CDD1"), mat("#9BA3AC")], sr = [mat("#AEB4BB"), sm[1]]; if(real) [sm[0], sm[1], sr[0]].forEach(q => { q.userData = {rl:{m:"stone", tx:"screed"}}; });
     dwBldSlabs(F).forEach(q => { const k = Math.min(q.k, F.length - 1), e = q.k >= F.length ? zo(F.length - 1) - z[F.length - 1] : q.roof ? zo(q.k - 1) - z[q.k - 1] : zo(q.k) - z[q.k]; if(q.roof ? !on(q.k - 1) || (sel >= 0 && q.k > sel) : !on(k)) return; _dwB3SlabMesh(T, q, X, Y, q.roof || F[k].bld.rf ? sr : sm).forEach(m => { m.position.z = q.z0 + e; root.add(m); }); });
   }
-  // cables between the floors, straight up where they leave
-  if(o.dev) F.forEach((d, k) => (d.cables || []).forEach(c => { if(!c.xf) return; const j = F.findIndex(q => q.id === c.xf.d); if(j < 0 || !on(k) || !on(j)) return; const p = c.pts, x = dwBldXf(d), a = zo(k) + dwDgRouteH(d), b = zo(j) + dwDgRouteH(F[j]), l = Math.abs(b - a); if(!(l > 0.05)) return; const m = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, l, 8), mat((DW_CABLES[c.t] || DW_CABLES.cat6).c)); m.rotation.x = Math.PI / 2; m.position.set(X(x.X(p[p.length - 2])), Y(x.Y(p[p.length - 1])), (a + b) / 2); root.add(m); }));
+  // cables between the floors, straight up where they leave. v375: each floor draws them itself, down to the ceiling under it (133); here only what is between floors that are pulled apart
+  if(o.dev && ex && typeof dwCkXs === "function") F.forEach((d, k) => { if(on(k)) dwCkXs(d, ids).forEach(q => { const a = F.findIndex(f => f.id === q.lo); if(q.hi !== d.id || a < 0 || !on(a)) return; const x = dwBldXf(d), b = zo(k) + q.z, l = (k - a) * ex, m = new T.Mesh(new T.CylinderGeometry(q.r, q.r, l, 8), Object.assign(mat(q.co), {name:"Cable jacket"})); m.material.userData = Object.assign(m.material.userData || {}, {cw:q.r}); m.rotation.x = Math.PI / 2; m.position.set(X(x.X(q.x)), Y(x.Y(q.y)), b - l / 2); root.add(m); }); });
   // the ground: far below the basement a plain plane, at street level a ring round the building
   // v348: with a garden or a road drawn, the street level is where they lie, not under a gap
   const site = !ex && on(G0) ? _dwB3Out(F[G0]) : null, gz = site ? -0.02 : -0.16;

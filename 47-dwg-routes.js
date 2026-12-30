@@ -222,16 +222,16 @@ const DW_RT_CMAT = {
   flex:{lb:"Flexible steel", sh:"FLEX", c:"#8D6E63", std:"IEC 61386-23"},
   hdpe:{lb:"HDPE duct (underground)", sh:"HDPE", c:"#212121", std:"EN 61386-24, ISO 4427"}};
 function dwRtCondShort(t){ const M = DW_RT_CMAT[t && t.mat]; return M ? M.sh + " " : ""; }
-function dwRtCondCol(t){ const M = DW_RT_CMAT[t && t.mat]; return M ? M.c : DW_TRAY.conduit.c; }
+function dwRtCondCol(t){ const M = DW_RT_CMAT[t && t.mat]; return (typeof dwCdCol === "function" ? dwCdCol(t) : "") || (M ? M.c : DW_TRAY.conduit.c); }      // v375: red for fire
 function dwRtCondBoqLb(t){
   const M = DW_RT_CMAT[t.mat], w = Number(t.w) || DW_TRAY.conduit.dw;
-  return M ? `Conduit Ø${w} mm, ${_dwPoLc(M.lb)} (${M.std})` : `${DW_TRAY.conduit.lb} ${dwMepTraySize(t)} mm`;
+  return M ? `Conduit Ø${w} mm, ${_dwPoLc(M.lb)}${typeof dwCdCol === "function" && dwCdCol(t) ? ", red, for the fire alarm" : ""} (${M.std})` : `${DW_TRAY.conduit.lb} ${dwMepTraySize(t)} mm`;
 }
 // Only a conduit with a material counts these, so older drawings stay as they were.
-function dwRtCondBoq(t, Q, sz, add){
+function dwRtCondBoq(t, Q, sz, add, red){
   const M = DW_RT_CMAT[t.mat]; if(!M || !Q.ok) return;
   const w = Number(t.w) || DW_TRAY.conduit.dw, sys = "Containment";      // v347: the coupler says its material; pull boxes and draw wire add up (the same words stood on several lines)
-  if(Q.couplers) add("trc|conduit|" + sz, ["", `${t.mat === "hdpe" ? "HDPE duct push-fit coupler" : "Conduit coupler " + M.sh} Ø${w} mm (estimate)`, "", sys, "No.", Q.couplers]);
+  if(Q.couplers) add("trc|conduit|" + sz + (red ? "|red" : ""), ["", `${t.mat === "hdpe" ? "HDPE duct push-fit coupler" : "Conduit coupler " + M.sh} Ø${w} mm${red ? ", red" : ""} (estimate)`, "", sys, "No.", Q.couplers]);
   if(t.mat === "hdpe"){
     add("rtw|" + sz, ["", "Warning tape, \"Caution: cables below\", 150 mm wide", "", sys, "m", Math.ceil(Q.len)]);
     add("rtd|" + sz, ["", `Duct end seal / plug Ø${w} mm`, "", sys, "No.", 2]);
@@ -246,41 +246,33 @@ function dwRtCondHTML(t){
 }
 function dwRtCondHint(){
   const E = _dwE, cur = DW_RT_CMAT[E.condMat] ? E.condMat : "pvc";
-  return `<select aria-label="Material" onchange="_dwE.condMat=this.value;dwEdModeHint();dwEdRenderTmp()">${Object.keys(DW_RT_CMAT).map(k => `<option value="${k}" ${k === cur ? "selected" : ""}>${_dwEsc(DW_RT_CMAT[k].sh)}</option>`).join("")}</select>`;
+  return `${typeof dwScForSel === "function" ? dwScForSel() : ""}<select aria-label="Material" onchange="_dwE.condMat=this.value;dwEdModeHint();dwEdRenderTmp()">${Object.keys(DW_RT_CMAT).map(k => `<option value="${k}" ${k === cur ? "selected" : ""}>${_dwEsc(DW_RT_CMAT[k].sh)}</option>`).join("")}</select>`;
 }
 function dwRtCondNew(t){
   const E = _dwE, m = DW_RT_CMAT[E.condMat] ? E.condMat : "pvc";
-  t.mat = m; t.svc = t.svc || "elv";
+  t.mat = m; if(typeof dwScNew === "function") dwScNew(t); else t.svc = t.svc || "elv";      // v375: the system it was chosen for
   if(m === "hdpe") t.z = -0.6;                                 // buried: 0.6 m to the top of the duct
 }
 const _dwRtTrayCol = dwMepTrayColour;
-dwMepTrayColour = function(){ const E = _dwE; return E && E.trayType === "conduit" ? (DW_RT_CMAT[E.condMat] || DW_RT_CMAT.pvc).c : _dwRtTrayCol(); };
+dwMepTrayColour = function(){ const E = _dwE; return E && E.trayType === "conduit" ? dwRtCondCol({mat:DW_RT_CMAT[E.condMat] ? E.condMat : "pvc", sys:E.condSys}) : _dwRtTrayCol(); };
 
 // ── Palette: the routes of each system ──────────────────────────────────────
-function dwRtPaletteHTML(sys){
-  const E = _dwE; if(!E || !E.canEdit) return "";
-  const b = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
-  const hasCab = typeof dwCbTypesFor === "function" && dwCbTypesFor(sys, E.d).length;
-  const out = [];
-  if(hasCab) out.push(b("〰 Cable", `dwRtTool('cable',${jsArg(sys)})`));
-  out.push(b(sys === "ugr" ? "◯ HDPE duct" : "◯ Conduit", `dwRtTool(${sys === "ugr" ? "'hdpe'" : "'conduit'"},${jsArg(sys)})`));
-  if(sys === "sup") out.push(b("━ Discharge pipe (red)", "dwRtTool('pipe','sup')", "red"));   // v317: in Gas suppression only
-  return `<div class="dw-rt-row">${out.join("")}</div>`;
-}
+// v375: by what they are for (135); it was "Cable" and "Conduit" in every system
+function dwRtPaletteHTML(sys){ const E = _dwE; return E && E.canEdit && DW_SYS[sys] ? dwScPal(sys) : ""; }
 const _dwRtMepPal = dwMepPaletteHTML;
 dwMepPaletteHTML = function(sys){ return dwRtPaletteHTML(sys) + _dwRtMepPal(sys); };
 window.dwRtTool = function(kind, sys){
   const E = _dwE; if(!E || !E.canEdit) return;
   if(kind === "cable"){
     E.rtPipe = false; E.cbAll = false;
-    if(DW_SYS[sys] && dwCbTypesFor(sys, E.d).length){ E.cbSys = sys; E.cableType = _dwCbDefFor(sys, E.d); }
+    if(DW_SYS[sys] && dwCbTypesFor(sys, E.d).length){ E.cbSys = sys; E.cableType = _dwCbDefFor(sys, E.d); if((DW_CABLES[E.cableType] || {}).pipe) E.cableType = dwScCabs(sys, E.d)[0][0]; }      // v375: a cable, never a pipe
     dwSetMode("cable");
   } else if(kind === "pipe"){
     E.rtPipe = true; E.cbSys = "sup"; E.cbAll = false;
     if(!(DW_CABLES[E.cableType] || {}).pipe) E.cableType = "gp25";
     dwSetMode("cable");
   } else {
-    E.trayType = "conduit"; E.condMat = kind === "hdpe" ? "hdpe" : (DW_RT_CMAT[E.condMat] && E.condMat !== "hdpe" ? E.condMat : "pvc");
+    E.trayType = "conduit"; E.condSys = DW_SYS[sys] ? sys : ""; E.condMat = kind === "hdpe" ? "hdpe" : (DW_RT_CMAT[E.condMat] && E.condMat !== "hdpe" ? E.condMat : "pvc");
     E.traySize = kind === "hdpe" ? 110 : 25;
     dwSetMode("tray");
   }
@@ -354,7 +346,7 @@ dwGsSheets = function(d, sheet){
       return [it.tag || "", DW_KINDS[it.k].lb, Math.round(S.D), Math.round(S.W), Math.round(S.H), S.kg ? Math.round(S.kg) : "", DW_RT_COVER[o.cv].lb, o.cl, I.duct.length, I.cab.length, (it.p || {}).m || ""]; }));
   const cond = (d.trays || []).filter(t => t.t === "conduit" && t.mat);
   sheet("Conduits", "ELV conduits and ducts", ["Tag", "Material", "Diameter (mm)", "Standard", "Length (m)", "Height (m)", "Service"],
-    cond.map(t => { const M = DW_RT_CMAT[t.mat], L = dwMepTrayLen(t, d); return [t.tag || "", M.lb, Number(t.w) || DW_TRAY.conduit.dw, M.std, L.ok ? dwRound(L.total, 1) : "", t.z != null ? t.z : "", t.svc || ""]; }));
+    cond.map(t => { const M = DW_RT_CMAT[t.mat], L = dwMepTrayLen(t, d); return [t.tag || "", M.lb, Number(t.w) || DW_TRAY.conduit.dw, M.std, L.ok ? dwRound(L.total, 1) : "", t.z != null ? t.z : "", typeof dwScSvcLb === "function" ? dwScSvcLb(t) : t.svc || ""]; }));
   const pipes = (d.cables || []).filter(c => (DW_CABLES[c.t] || {}).pipe);
   sheet("Gas pipes", "Gas discharge pipe (ASME B36.10M)", ["Tag", "Size", "Schedule", "Material", "Outside Ø (mm)", "Wall (mm)", "Length (m)", "kg/m"],
     pipes.map(c => { const P = dwRtPipe(c), L = dwCableLen(c, d); return [c.tag || "", "DN" + P.dn, "Sch " + P.sch, DW_RT_PM[P.pm], P.od, P.wt, L.ok ? dwRound(L.total, 1) : "", dwRound(P.kgm, 2)]; }));
@@ -475,12 +467,13 @@ function dw3RtMh(K, D, W, H, it){
 }
 // Where a cable runs: typed in, in its tray, buried, or under the ceiling.
 function _dw3RtCabZ(c, T, trays, items, idx, ceilOf){
+  if(c.rz > 0) return c.rz;                                     // v375: on its way to a run, over the run's rail (85)
   const z = Number(c.z);
   if(c.z != null && c.z !== "" && isFinite(z) && z !== 0) return z < 0 ? 0.03 : z;
   const tr = (c.tr || []).map(id => trays[id]).find(Boolean);
   if(tr){
     idx[tr.id] = (idx[tr.id] || 0) + 1;
-    const tz = Number(tr.z) > 0 ? Number(tr.z) : Number(tr.z) < 0 ? 0.03 : 2.7;
+    const tz = Number(tr.z) < 0 ? 0.03 : dwTrayZ(tr);
     if(tr.t === "conduit") return tz;
     const h = (Number(tr.h) || (DW_TRAY[tr.t] || DW_TRAY.tray).dh || 50) / 1000;
     return tz + 0.015 + Math.min(idx[tr.id] * 0.012, h * 0.8);
@@ -510,6 +503,11 @@ function _dw3RtEndZ(it, ceilOf){
   if(typeof DW3_FLOOR !== "undefined" && DW3_FLOOR[k] != null) return DW3_FLOOR[k];
   return 1.5;
 }
+// v375: a cable that comes along the slab goes into a rack through its base; it rose through the whole rack to its top
+function _dw3RtEndAt(it, ceilOf, z){
+  const e = _dw3RtEndZ(it, ceilOf), K = dwKind(it.k); if(e == null || !K || !K.rack || dwEnZ(it)) return e;
+  const lo = typeof dw3pLift === "function" && _dw3 ? dw3pLift(it, _dw3.d) : 0; return z < lo + 0.25 ? lo + 0.12 : e;
+}
 // Cables and discharge pipes as tubes, with their drops.
 function dw3RtCables(root, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function") return;
@@ -517,19 +515,27 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
   const trays = {}, items = {}, idx = {};
   (d.trays || []).forEach(t => { trays[t.id] = t; });
   (d.items || []).forEach(it => { items[it.id] = it; });
+  const J = typeof dwCkStart === "function" ? dwCkStart(d, K, X, Y, mat, ceilOf, cut, root) : null;      // v375: cables of their own thickness, fixed to the ceiling and the walls (133); pipes are drawn here
   let segs = 0, way = null; const oC = !S.opt || S.opt.cab !== false, oP = !S.opt || S.opt.pipe !== false;      // v367: cables and pipes are shown apart
-  if(oC && typeof dwCwLay === "function") try{ way = dwCwLay(d); }catch(e){ console.warn("3d cable ways", e); }      // v367: along the walls, not across the room
+  if(oC && typeof dwCwLay === "function") try{ way = dwCwLay(d); if(J) dwCkLanes(J, way); }catch(e){ console.warn("3d cable ways", e); }      // v367: along the walls, not across the room
   (d.cables || []).forEach(c => {
     const T = DW_CABLES[c.t] || DW_CABLES.cat6, w = way && way.get(c), p = w ? w.P.flat() : c.pts || []; if(T.pipe ? !oP : !oC) return;
     if(p.length < 4 || segs > 6000) return;
-    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(w) z -= w.n * CW_LANE;
+    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(J && !T.pipe){      // v375
+      if(c.rz > 0) c.rzAt = z; if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p); if(z > cut) return; segs += p.length / 2;
+      dwCkTake(J, {c, T, w, p, z, E:[c.from, c.to].map((id, i) => {
+        const it = items[id], e = it ? _dw3RtEndAt(it, ceilOf, z) : null; if(e == null) return null; const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), n = i ? p.length : 2, h = w && w.ends && w.ends[i];
+        return {it, z:Math.min(e, cut), x:X(q ? q[0] : p[n - 2]), y:Y(q ? q[1] : p[n - 1]), n:h && h.length > 3 ? [h[2], h[3]] : dwCkFace(it, d), c:typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)};
+      })}); return;
+    }
+    if(w) z += z < 1 ? Math.min(w.n * CW_LANE, Math.max(0, ((typeof dw3pVoid === "function" && dw3pVoid(d, p[0], p[1])) || 0.4) - 0.08 - z)) : -w.n * CW_LANE; if(c.rz > 0) c.rzAt = z;      // v375: side by side: down from the ceiling, up from the slab (under a raised floor they went into the slab)
     if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p);      // v347: under the asphalt of a site it was not to be seen
     if(z > cut) return;
     const od = Number(c.od) > 0 ? Number(c.od) : T.od || 6;
     const r = Math.max(od / 2000, T.pipe ? 0.02 : 0.018), col = T.c;                 // v317: thicker, easier to see
     // v371: one tube bent round its corners and down to its devices; a pipe keeps its straight lengths and elbows, unless it was drawn as a curve
     if((!T.pipe || c.cv) && typeof dwSpTube === "function" && dwSpTube(K, root, p, X, Y, z, r, col, [c.from, c.to].map((id, i) => {
-      const it = items[id]; if(!it || (it.k === "sup_noz" && typeof dw3GpFit === "function")) return null; const e = _dw3RtEndZ(it, ceilOf); if(e == null) return null;
+      const it = items[id]; if(!it || (it.k === "sup_noz" && typeof dw3GpFit === "function")) return null; const e = _dw3RtEndAt(it, ceilOf, z); if(e == null) return null;
       const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), n = i ? p.length : 2; return {z:Math.min(e, cut), x:X(q ? q[0] : p[n - 2]), y:Y(q ? q[1] : p[n - 1])};
     }))){ segs += p.length / 2; return; }
     for(let i = 2; i < p.length; i += 2){
@@ -543,23 +549,25 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
     [[c.from, p[0], p[1]], [c.to, p[n - 2], p[n - 1]]].forEach(e => {
       const it = items[e[0]]; if(!it) return;
       if(it.k === "sup_noz" && typeof dw3GpFit === "function") return;           // v316: the nozzle draws its own drop
-      const ez = _dw3RtEndZ(it, ceilOf); if(ez == null) return;
+      const ez = _dw3RtEndAt(it, ceilOf, z); if(ez == null) return;
       const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), x0 = X(e[1]), y0 = Y(e[2]), x1 = q ? X(q[0]) : x0, y1 = q ? Y(q[1]) : y0, lq = Math.hypot(x1 - x0, y1 - y0);      // v353: down the wall to the device, not beside it; v370: and to a box where it hangs on its pole
       if(lq > 0.03) K.rod(root, [x0, y0, z], [(x1 - x0) / lq, (y1 - y0) / lq, 0], lq, r, col);
       const dz = Math.min(ez, cut) - z; if(Math.abs(dz) < 0.05) return; if(w) K.sph(root, x1, y1, z, r, col);
       K.rod(root, [x1, y1, z], [0, 0, dz > 0 ? 1 : -1], Math.abs(dz), r, col);
     });
   });
+  if(J) dwCkEnd(J);
   if(oP && typeof dw3GpFit === "function") dw3GpFit(root, X, Y, mat, ceilOf);          // v316: tees, caps, hoses
 }
 // Conduits are round: at their height (buried ones at the ground), with the drop.
 function dw3RtConduit(root, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function") return;
   const S = _dw3, d = S.d, K = _dw3MdKit(mat), cut = (typeof dw3CutH === "function" ? dw3CutH() : (S.opt && S.opt.cut ? 1.2 : Infinity));
+  const J = typeof dwCkStart === "function" ? dwCkStart(d, K, X, Y, mat, ceilOf, cut, root) : null;      // v375: with bends, couplers and saddles (133); those in the ground are drawn here
   (d.trays || []).forEach(t => {
-    if(t.t !== "conduit" || (t.pts || []).length < 4) return;
+    if(t.t !== "conduit" || (t.pts || []).length < 4) return; if(J && !(Number(t.z) < 0) && dwCkConduit(J, t)) return;
     const p = t.pts, r = (Number(t.w) || DW_TRAY.conduit.dw) / 2000, col = dwRtCondCol(t);
-    const z = Number(t.z) > 0 ? Number(t.z) : Number(t.z) < 0 ? 0.03 + r + (typeof dwSiteGroundTop === "function" ? dwSiteGroundTop(d, p) : 0) : 2.7;      // v347
+    const z = Number(t.z) < 0 ? 0.03 + r + (typeof dwSiteGroundTop === "function" ? dwSiteGroundTop(d, p) : 0) : dwTrayZ(t);      // v347
     if(z > cut) return;
     for(let i = 2; i < p.length; i += 2){
       const ax = X(p[i - 2]), ay = Y(p[i - 1]), bx = X(p[i]), by = Y(p[i + 1]), L = Math.hypot(bx - ax, by - ay);
@@ -570,7 +578,7 @@ function dw3RtConduit(root, X, Y, mat, ceilOf){
     const vt = Math.max(0, Number(t.vert) || 0), n = p.length;
     if(vt > 0 && z > 0.1) K.rod(root, [X(p[n - 2]), Y(p[n - 1]), z], [0, 0, -1], Math.min(vt, z), r, col);
   });
-  void ceilOf;
+  if(J) dwCkEnd(J);
 }
 
 // The last function of this file: APP_PARTS waits for it.

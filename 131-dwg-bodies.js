@@ -245,6 +245,3 @@ function _vbBig(K, g, D0, M, o){
 }
 const _vcCar = (K, g, D, M, o) => D.big ? _vbBig(K, g, D, M, o) : _vbCar(K, g, D, M, o);      // cars, vans, buses, cabs: 117 asks for one here
 Object.assign(window, {VC_RIM, VC_RACK, vbIs, vcTextTx});
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

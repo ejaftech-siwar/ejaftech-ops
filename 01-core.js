@@ -2656,7 +2656,7 @@ const APP_PARTS = {
       "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js",
       "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js",
       "89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js","93-dwg-view3.js","94-dwg-show3.js","96-dwg-sim.js","97-dwg-sim-panel.js","98-dwg-sim-cctv.js",
-      "99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","120-dwg-instance.js","121-dwg-frame.js","122-dwg-surface.js","123-dwg-groom.js","124-dwg-lux.js","125-dwg-light.js","126-dwg-spline.js","127-dwg-film3d.js","128-dwg-model3d.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js"]},
+      "99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","120-dwg-instance.js","121-dwg-frame.js","122-dwg-surface.js","123-dwg-groom.js","124-dwg-lux.js","125-dwg-light.js","126-dwg-spline.js","127-dwg-film3d.js","128-dwg-model3d.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js","132-dwg-trayplace.js","133-dwg-cabwork.js","134-dwg-fireloop.js","135-dwg-syscable.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -3919,39 +3919,42 @@ window.addEventListener('fb-ready',()=>{
   // v325: ?dev=<id> comes from a device's QR label. It is kept until the
   // person is signed in and the device list has arrived, then opens the
   // device. The address is cleaned so a refresh does not open it again.
+  // v375: it was kept in memory alone: an update, "Try again" or a new sign-in
+  // starts the page again, and then only the app opened. It is kept on the device.
   try{
-    const _dev=new URLSearchParams(location.search).get("dev");
-    if(_dev){
-      window._pendingDev={id:_dev, at:Date.now()};
-      const u=new URL(location.href); u.searchParams.delete("dev");
+    let _dev=new URLSearchParams(location.search).get("dev"), _dq=typeof dwQrRead==="function"?dwQrRead(location.search):null;
+    if(_dev||_dq){
+      linkKeep(_dev?"dwg":"dev");                           // the code read last counts
+      const u=new URL(location.href); (_dev?["dev"]:["dwg","rev","t","rk"]).forEach(k=>u.searchParams.delete(k));
       history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
-    }
-    // v355: the same for the code on a printed drawing
-    const _dq=typeof dwQrRead==="function"?dwQrRead(location.search):null;
-    if(_dq){
-      window._pendingDwg=_dq;
-      const u=new URL(location.href); ["dwg","rev","t"].forEach(k=>u.searchParams.delete(k));
-      history.replaceState(null,"",u.pathname+(u.search||"")+(u.hash||""));
-    }
+      if(_dev) linkKeep("dev",{id:_dev});
+    } else { _dev=(linkKept("dev")||{}).id; if(!_dev) _dq=linkKept("dwg"); }
+    if(_dev) window._pendingDev={id:_dev, at:Date.now()};
+    else if(_dq) dwQrTake(_dq, 1);                          // v355: the same for the code on a printed drawing
   }catch(e){}
   watchAuth();
 });
+
+// v375: what a printed code points at, kept on this device until it has been opened. Half an hour at the most
+function linkKeep(k, v, ms){ try{ const K="girek-link-"+k; if(v) localStorage.setItem(K, JSON.stringify(Object.assign({}, v, {till:Date.now()+(ms||1800000)}))); else localStorage.removeItem(K); }catch(e){} }
+function linkKept(k){ try{ const v=JSON.parse(localStorage.getItem("girek-link-"+k)||"null"), n=Date.now(); if(v && v.id && v.till>n && v.till<n+3600000) return v; if(v) localStorage.removeItem("girek-link-"+k); }catch(e){} return null; }
+Object.assign(window,{linkKeep, linkKept});
 
 // v325: open the device a QR label pointed at, once there is someone signed in
 // and the device list has arrived. A client account is not sent to it.
 function _openPendingDev(){
   const P=window._pendingDev; if(!P) return;
   if(!state.user || !state.profile) return;              // still on the sign-in page
-  if(isClient()){ window._pendingDev=null; return; }
+  if(isClient()){ window._pendingDev=null; linkKeep("dev"); return; }
   const d=(state.devices||[]).find(x=>String(x.id)===String(P.id));
   if(d){
-    window._pendingDev=null;
+    window._pendingDev=null; linkKeep("dev");
     setTimeout(()=>{ if(typeof openProfile==="function") openProfile("device", d.id); }, 0);
     return;
   }
   if(!P.since) P.since=Date.now();
   if(Date.now()-P.since > 60000 && (state.devices||[]).length){
-    window._pendingDev=null;
+    window._pendingDev=null; linkKeep("dev");
     setTimeout(()=>toast("The device on that label is not on the register (it may have been deleted)"), 0);
   }
 }

@@ -211,6 +211,12 @@ function dwRkUsedPorts(M, E){
   M.links.forEach(l => { [l.a, l.b].forEach(ep => { if(ep.indexOf(pre) === 0) out.add(ep.slice(pre.length)); }); });
   return out;
 }
+// v375: what to write on a unit in an elevation, and how large: the name as typed when it fits, else its short name (PP1, SW2…).
+// A long name was written small and cut, and nobody could read it. w: the room, sz: the size wanted
+function dwRkNameOn(q, E, w, sz){
+  const nm = String(q.n || "").trim(), lb = (DW_EQ[q.t] || DW_EQ.other).lb, code = (E && E.code) || "", fit = t => t && dwTextEm(t, true) * sz * 0.8 <= w, t = fit(nm) ? nm : code || (fit(lb) ? lb : nm || lb), k = Math.max(0.7, Math.min(1, w / Math.max(0.01, dwTextEm(t, true) * sz)));
+  return [dwFitText(t, w + 0.02, sz * k, true), sz * k];
+}
 // Draw the face of one unit inside [x0..x1] × [y0..y1] (sheet units, y up).
 // Returns false when too small to read (the caller keeps the plain box).
 function dwRkFace(P, q, x0, y0, x1, y1, used, uh){
@@ -1389,7 +1395,7 @@ function dwRkItemHTML(it){
   if(K.sys === "pa" && it.k !== "pa_amp"){ const h = heads(["pa_amp"], "amp", "Not set"); if(h) f.push(_dwFld("Amplifier", h)); }
   if(it.k === "nvr") f.push(_dwFld("Channels", _dwInp("p.chn", p.chn, "number", `placeholder="e.g. 32"`)));
   if(it.k === "acs_ctrl") f.push(_dwFld("Doors it takes", _dwInp("p.drs", p.drs, "number", `placeholder="e.g. 4"`)));
-  if(it.k === "fa_panel") f.push(_dwFld("Loops", _dwInp("p.lpn", p.lpn, "number")));
+  if(it.k === "fa_panel"){ f.push(_dwFld("Loops", _dwInp("p.lpn", p.lpn, "number", `placeholder="e.g. 2"`))); f.push(_dwFld("Devices on a loop", _dwInp("p.lmx", p.lmx, "number", `placeholder="e.g. 126"`))); }      // v375: the most it takes
   if(it.k === "pa_amp") f.push(_dwFld("Amplifier power (W)", _dwInp("p.apw", p.apw, "number", `placeholder="e.g. 240"`)));
   if(it.k === "net_sw"){ f.push(_dwFld("Ports", _dwInp("p.ports", p.ports, "number"))); f.push(_dwFld("PoE budget (W)", _dwInp("p.poeb", p.poeb, "number"))); }
   if(K.rack) f.push(_dwFld("Max load (kg)", _dwInp("p.maxkg", p.maxkg, "number")));
