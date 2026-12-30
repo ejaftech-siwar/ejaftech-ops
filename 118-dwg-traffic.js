@@ -14,7 +14,7 @@
 Object.keys(VC).forEach(k => { if(VH_K[k]) return; const D = vcOf(k); VH_K[k] = [D.L, D.W, D.H, D.loop, D.lb]; });
 const vcPlateNew = () => { const r = Math.random; return `${21 + Math.floor(r() * 4)} ${"ABCDEFGHJK"[Math.floor(r() * 10)]} ${10000 + Math.floor(r() * 89999)}`; };
 // What drives on a road by itself: how many of a hundred
-const VR_W = [["sedan", 25], ["suv1", 19], ["hatch", 15], ["pick", 10], ["jeep", 9], ["taxi", 8], ["van1", 6], ["pick1", 3], ["bus7", 3], ["box", 2]];
+const VR_W = [["sedan", 25], ["suv1", 19], ["hatch", 15], ["pick", 10], ["jeep", 9], ["taxi", 8], ["van1", 6], ["pick1", 3], ["cross", 9], ["estate", 6], ["ev", 5], ["mini", 6], ["lux", 3], ["mpv", 4], ["coupe", 2], ["off", 3], ["van2", 4], ["bus7", 3], ["box", 2], ["flat", 1]];
 function rdKind(){ let r = Math.random() * 100; for(const [k, w] of VR_W){ if((r -= w) < 0) return k; } return "sedan"; }
 const rdCol = kd => /^(sedan|hatch|suv1?|jeep|pick1?|car)$/.test(kd) ? DW_PK_CAR[Math.floor(Math.random() * DW_PK_CAR.length)] : vcHex("", VC[kd] ? kd : "vanh");
 
@@ -29,8 +29,8 @@ function _vrBeam(){ if(_vrBx) return _vrBx; const c = document.createElement("ca
 // o.me: one that is driven: wheels that steer, an inside, clear glass
 function vcRig(S, kd, col, o){
   o = o || {}; const T = THREE, D = vcOf(vcPick(kd, col)), lite = vcLite(S), pm = vcPlateMat(" ", lite), P = {}, g = new T.Group(), C = new Map(), one = new Map(), lv = o.me ? 3 : _dwRlDet > 0 ? 1 : 0, was = _dwRlDet, K = _dw3MdKit((c, q) => { const {glow, ...r} = q || {}; return new T.MeshLambertMaterial(Object.assign({color:new T.Color(c)}, r, glow ? {emissive:new T.Color(c), emissiveIntensity:0.5} : {})); }); g.rotation.order = "ZYX"; g.name = "vehicle";
-  try{ _dwRlDet = Math.min(2, lv); g.add(vcAny(K, D.kd, col, {lv, plate:D.own === "bike" ? null : pm, parts:P})); } finally { _dwRlDet = was; }
-  const q = {g, kd, col, D, pm, on:0, i:-1, sp:0, x:null, y:0, ax:[], wh:[], me:!!o.me, P}, lamp = /lamp|Indicator|Beacon/, cv = m => { if(m === pm) return m; if(!lamp.test(m.name || "")) return _dwRlConv(m, C); let r = one.get(m); if(!r){ r = _dwRlConv(m, new Map()); if(r === m) r = m.clone(); r.name = m.name; one.set(m, r); } return r; }, join = n => { try{ dwRlMerge(n, cv); }catch(e){ console.warn("vehicle", e); } };
+  try{ _dwRlDet = Math.min(2, lv); g.add(vcAny(K, D.kd, col, {lv, op:o.op, plate:D.own === "bike" ? null : pm, parts:P})); } finally { _dwRlDet = was; }
+  const q = {g, kd, col, ok:vcOpKey(o.op), D, pm, on:0, i:-1, sp:0, x:null, y:0, ax:[], wh:[], me:!!o.me, P}, lamp = /lamp|Indicator|Beacon/, cv = m => { if(m === pm) return m; if(!lamp.test(m.name || "")) return _dwRlConv(m, C); let r = one.get(m); if(!r){ r = _dwRlConv(m, new Map()); if(r === m) r = m.clone(); r.name = m.name; one.set(m, r); } return r; }, join = n => { try{ dwRlMerge(n, cv); }catch(e){ console.warn("vehicle", e); } };
   const W = P.wh || []; if(o.me) W.forEach(w => { w.h.userData.nb = 1; join(w.w); q.wh.push(w); }); else { const by = new Map(); W.forEach(w => { const p = w.h.parent, k = p.uuid + w.h.position.x.toFixed(3); let A = by.get(k); if(!A){ A = new T.Group(); A.position.set(w.h.position.x, 0, w.h.position.z); A.userData.nb = 1; p.add(A); by.set(k, A); } w.h.position.x = 0; w.h.position.z = 0; A.add(w.h); }); by.forEach(A => { join(A); q.ax.push(A); }); }
   if(P.wheel){ P.wheel.userData.nb = 1; join(P.wheel); } if(P.trl){ P.trl.userData.nb = 1; join(P.trl); } if(P.lean){ P.lean.userData.nb = 1; join(P.lean); } join(g);
   q.L = []; const ms = new Set(); g.traverse(m => { if(!m.isMesh) return; m.frustumCulled = !o.me; if(m.castShadow){ m.castShadow = false; q.L.push(m); } [].concat(m.material).forEach(x => ms.add(x)); }); q.ms = [...ms]; q.ms.forEach(m => { if(m.envMapIntensity != null) m.userData.ev0 = m.envMapIntensity; }); const nm = r => q.ms.filter(m => m.emissive && r.test(m.name || "")); q.tl = nm(/^Tail lamp/); q.rv = nm(/^Reverse lamp/); q.hl = nm(/^Headlamp/); q.iL = nm(/^Indicator left/); q.iR = nm(/^Indicator right/); q.b1 = nm(/^Beacon left/); q.b2 = nm(/^Beacon right/);
@@ -99,7 +99,7 @@ function vrM(S){ const M = S.sm; return M.vr || (M.vr = {it:new Map(), q:[]}); }
 function vrInit(S, F){
   const V = vhM(S), Z = vrM(S); (F.d.items || []).filter(it => dwVehIs(it) && (it.p || {}).sz !== "sym").forEach(it => {
     let c = Z.it.get(it.id); if(c && !c.away && !V.L.includes(c)) c = null; if(c){ if(c.out) vrShow(S, c, false); return; } const p = dyXY(F, it), kd = vcKd(it), a = (Number(it.a) || 0) * Math.PI / 180, z = dwSiteGroundZ(it, F.d) + 0.004;
-    c = {id:++V.n, kd, D:vcOf(kd), col:vcHex((it.p || {}).col, kd), pl:vcPlateOf(it), it, own:"it", pk:1, f:F.k, x:p[0], y:p[1], a, ta:0, z, v:0, s:0, vm:4, P:null, hold:null, stop:1, by:0, horn:0, g:null, at0:[p[0], p[1], a, 0, z]}; Z.it.set(it.id, c); V.L.push(c); if((it.p || {}).mv) vrGo(S, c);
+    c = {id:++V.n, kd, D:vcOf(kd), col:vcHex((it.p || {}).col, kd), op:vcOp(it.p), pl:vcPlateOf(it), it, own:"it", pk:1, f:F.k, x:p[0], y:p[1], a, ta:0, z, v:0, s:0, vm:4, P:null, hold:null, stop:1, by:0, horn:0, g:null, at0:[p[0], p[1], a, 0, z]}; Z.it.set(it.id, c); V.L.push(c); if((it.p || {}).mv) vrGo(S, c);
   }); vhGo(S);
 }
 // The one that the drawing shows: hidden while the vehicle is somewhere else
