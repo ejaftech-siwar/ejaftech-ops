@@ -7,7 +7,7 @@
 //  every picture of the viewer (depth, normals) sees the same body.
 // ═══════════════════════════════════════════════════════════════════════════
 const ME_COL = {
-  skin:[["light", "#E8B99A"], ["fair", "#DDA685"], ["olive", "#D6A47C"], ["tan", "#CF9870"], ["bronze", "#B67F57"], ["brown", "#9C6844"], ["deep", "#7C5036"], ["dark", "#5F3D29"]],
+  skin:[["rose", "#EDB6A6"], ["light", "#E8B99A"], ["fair", "#DDA685"], ["olive", "#D6A47C"], ["tan", "#CF9870"], ["bronze", "#B67F57"], ["brown", "#9C6844"], ["deep", "#7C5036"], ["dark", "#5F3D29"]],
   hair:[["black", "#15110F"], ["darkbrown", "#2B1D16"], ["brown", "#5A3A24"], ["light", "#8A6440"], ["blond", "#C09A5E"], ["red", "#7A3218"], ["grey", "#7F7C78"], ["white", "#D9D6D0"]],
   vest:[["brown", "#633C22"], ["camel", "#8A5426"], ["navy", "#1D2D4F"], ["royal", "#03308B"], ["black", "#1C1E21"], ["grey", "#6C737A"], ["olive", "#555A36"], ["green", "#1F5A41"], ["beige", "#BFA47C"], ["burgundy", "#6A1F2B"], ["red", "#B3261E"], ["white", "#E9EAE8"], ["yellow", "#D8E800"], ["orange", "#FF6A13"]],
   top:[["white", "#EDEFEE"], ["sky", "#A9C4DC"], ["navy", "#22335A"], ["black", "#1B1C1F"], ["grey", "#8C9399"], ["teal", "#0B8794"], ["green", "#3E6B4F"], ["red", "#A92A2A"], ["beige", "#D3C3A5"]],
@@ -22,7 +22,7 @@ const ME_KIND = {vest:[["none", "None"], ["quilt", "Quilted"], ["work", "Work ve
   hair:[["quiff", "Swept up"], ["slick", "Combed back"], ["messy", "Tousled"], ["fringe", "Forward"], ["sweep", "Side sweep"], ["curly", "Curly"], ["short", "Short"], ["crop", "Cropped"], ["buzz", "Buzz cut"], ["long", "Long"], ["pony", "Ponytail"], ["bun", "Bun"], ["none", "Shaved"]], fade:[["none", "Full"], ["low", "Low fade"], ["mid", "Middle fade"], ["high", "High fade"]],
   beard:[["full", "Full"], ["long", "Long"], ["short", "Short"], ["stub", "Stubble"], ["goat", "Goatee"], ["anchor", "Anchor"], ["strap", "Chin strap"], ["mous", "Moustache"], ["none", "None"]]};
 const ME_DEF = {h:1.78, skin:"light", hair:"quiff", hairC:"darkbrown", fade:"mid", beard:"full", gl:"tint", glS:"rect", glC:"wine", eye:"brown", brow:6, top:"tee", topC:"white", vest:"quilt", vestC:"brown", pants:"jeans", pantsC:"denim", shoe:"boot", shoeC:"brown", hat:"none", hatC:"white", logo:true, bdg:true, nm:"", bw:0, bm:0.15, bb:0, hv:0.5, bv:0.5, rc:0, sm:0.15, face:{}};
-const ME_NUM = {bw:[-1, 1], bm:[0, 1], bb:[0, 1], hv:[0, 1], bv:[0, 1], rc:[0, 1], sm:[0, 1], brow:[1, 9]};
+const ME_NUM = {bw:[-1, 1], bm:[0, 1], bb:[0, 1], hv:[0, 1], bv:[0, 1], rc:[-1, 1], sm:[0, 1], brow:[1, 9]};
 // v: only what is known is taken
 function meCfg(q){
   q = q || {}; const o = {}, cl = {skin:"skin", hairC:"hair", topC:"top", vestC:"vest", pantsC:"pants", shoeC:"shoe", hatC:"hat", eye:"eye", glC:"lens"};

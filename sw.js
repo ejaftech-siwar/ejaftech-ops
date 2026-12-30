@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v369';
+const CACHE = 'ejaftech-v370';
+// v370: a lifelike figure in the 3D walk, more choices of it, truer vehicles
 // v369: vehicles on the drawing, traffic at barriers and gates, driving in the 3D walk
 // v368: the person who walks in 3D, gas cylinders sized and filled by hand
 // v367: cables along the walls, gas pipes with their own switch, the Zeta Premier EX Pro panel
@@ -40,6 +41,9 @@ const CACHE = 'ejaftech-v369';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
+// v370: the figure of the 3D walk (2.5 MB) comes when somebody first shows it, and stays.
+// A new models/figure.bin needs a new name here.
+const FIG_CACHE = 'girek-figure-1';
 
 // Everything needed to cold-start with no network. The Firebase SDK files are
 // immutable, version-pinned URLs — caching them is what makes offline launch
@@ -94,7 +98,7 @@ const SHELL = [
   './min/68-dwg-templates.js','./min/69-dwg-building.js','./min/70-dwg-stack.js','./min/71-dwg-stack-out.js',
   './min/84-dwg-outlets.js','./min/85-dwg-traysteel.js','./min/86-dwg-cords.js','./min/87-dwg-sizes.js','./min/88-dwg-onwall.js',
   './min/89-dwg-live.js','./min/90-dwg-field.js','./min/91-dwg-revs.js','./min/92-dwg-walk.js','./min/93-dwg-view3.js','./min/94-dwg-show3.js',
-  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js',
+  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js','./min/120-dwg-figure.js','./min/121-dwg-me-panel.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
@@ -148,7 +152,7 @@ const FILES = /*files*/{
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["6148d4dc31e6112f2e6e3849bbc119f4",310805],
+  "app.css":["099d2b2f476724a67056d98067b2c06f",312328],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -156,7 +160,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["2ef816584f5c6b22ffb57cdcc07215cd",353822],
+  "min/01-core.js":["b2dd79e5f134f57acf8a354fcaa18c94",353864],
   "min/02-report-engine.js":["915e31a93c4262eb98481208b77a9fb2",138505],
   "min/03-dashboard-logs.js":["9cff58f556a4b64ad561e0420a2bb4b7",226867],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
@@ -167,7 +171,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["080e72e86546a5db265d109dd9159cd1",64741],
   "min/10-integrations.js":["efb415746133d19d3a154a4018fb4876",61010],
   "min/11-settings.js":["6f8796ab5257680ea4b81113b742ab06",72486],
-  "min/12-exports.js":["305960415c9b251cd24ca1fa0de0dca3",186619],
+  "min/12-exports.js":["f78c7a59dc5720503e5050a261b39d86",186619],
   "min/13-fieldops.js":["201aa2d14bdc51a3ec3e63dcc06021cf",52995],
   "min/14-finance.js":["8557b0d43995c86cbd7bd7bf2c0ecdfc",107482],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -267,11 +271,13 @@ const FILES = /*files*/{
   "min/112-dwg-sim-grounds.js":["74c58c22e339bd0ff1b373915573a0db",31493],
   "min/113-dwg-cabway.js":["59977ed977e11895989cd7a1b4ee0d65",7540],
   "min/114-dwg-sim-zeta.js":["376eee96262ec9cd10b248eb333effaf",26298],
-  "min/115-dwg-me.js":["baf91d918c090da3bda3f1932d932d79",36191],
+  "min/115-dwg-me.js":["436d9fedfb058ece562325505a516cbd",38410],
   "min/116-dwg-me-walk.js":["f80a57fcfdad8017dec4c4f18f9f3d17",15675],
   "min/117-dwg-cars.js":["c8d34a0b8515ae644d70b0af57a5e505",52768],
   "min/118-dwg-traffic.js":["653a147152ff29da9c30c0f94c23d08c",16021],
   "min/119-dwg-drive.js":["93905b4ce3f4feaf8c2d44f1c9889df0",54771],
+  "min/120-dwg-figure.js":["1c4408e81c7e40ba8ed53549eacefd07",46459],
+  "min/121-dwg-me-panel.js":["1f1f92a530fcfec0433f49008ee35d95",11630],
   "min/48-qhse.js":["ccdf1644f37e9a5ab4626bad4e48fc10",75026],
   "min/49-qhse-pack.js":["257d21a64c6387ea42e1de81452794b6",34483],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
@@ -413,7 +419,7 @@ self.addEventListener('activate', (e) => {
       // it on every upgrade would silently break offline launch all over again.
       // v303: the DWG reader (8 MB) is kept too, under its own version, so an
       // app update does not make the next DWG download it again.
-      Promise.all(keys.filter(k => k !== CACHE && k !== 'ejaftech-sdk-mirror' && k !== DWG_CACHE)
+      Promise.all(keys.filter(k => k !== CACHE && k !== 'ejaftech-sdk-mirror' && k !== DWG_CACHE && k !== FIG_CACHE)
                       .map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
@@ -585,6 +591,22 @@ self.addEventListener('fetch', (e) => {
   // v347: other servers are left to the browser. With no signal the app's own page was
   // given as their answer, with "200 OK": an e-mail that never left read "sent ✓".
   if (!sameOrigin || e.request.method !== 'GET') return;
+  // v370: the figure, from its own cache once it is here
+  if (e.request.method === 'GET' && new URL(url).origin === self.location.origin && /\/models\/figure\.bin$/.test(new URL(url).pathname)) {
+    e.respondWith((async () => {
+      const c = await caches.open(FIG_CACHE), hit = await c.match(e.request, {ignoreSearch:true});
+      if (hit) return hit;
+      try {
+        const r = await fetch(e.request);
+        if (r && r.status === 200) await c.put(e.request, r.clone()).catch(() => {});
+        return r;
+      } catch (err) {
+        return new Response('', {status:504, statusText:'The figure is not on this device yet'});
+      }
+    })());
+    return;
+  }
+
   // CACHE-FIRST for other assets (fonts, icons)
   e.respondWith(
     caches.match(e.request).then(r =>

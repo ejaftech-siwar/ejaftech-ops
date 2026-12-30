@@ -3589,6 +3589,22 @@ textarea.phc-ta:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(-
 .mw-h input{flex:1;padding:0!important}
 .mw-ck{display:flex;align-items:center;gap:9px;min-height:38px;font-size:13px}
 .mw-ck input{width:20px!important;height:20px;flex:0 0 20px}
+.mw-tb{display:flex;gap:6px;overflow-x:auto;position:sticky;top:-14px;z-index:2;background:var(--card);padding:10px 0 8px;scrollbar-width:none}
+.mw-tb::-webkit-scrollbar{display:none}
+.mw-tb button{font:inherit;font-size:13px;font-weight:600;flex:0 0 auto;min-height:40px;padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--text);cursor:pointer}
+.mw-tb button.on{background:var(--navy);border-color:transparent;color:#fff}
+.mw-sl{display:grid;grid-template-columns:minmax(96px,38%) 1fr 34px;align-items:center;gap:10px;min-height:42px;font-size:13px}
+.mw-sl input{padding:0!important;width:100%;min-width:0;height:36px}
+.mw-sl i{font-style:normal;text-align:end;font-variant-numeric:tabular-nums;color:var(--muted,#5F6E82)}
+.mw-d{border-bottom:1px solid var(--line)}
+.mw-d summary{min-height:46px;display:flex;align-items:center;font-size:13.5px;font-weight:600;cursor:pointer;list-style:none}
+.mw-d summary::-webkit-details-marker{display:none}
+.mw-d summary::after{content:"+";margin-inline-start:auto;font-size:20px;font-weight:400;color:var(--muted,#5F6E82)}
+.mw-d[open] summary::after{content:"\2212"}
+.mw-p{margin:0 0 10px;font-size:13px;line-height:1.5}
+.mw-ta{width:100%;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;margin-bottom:8px;resize:vertical}
+.mw-nt{position:absolute;left:8px;bottom:8px;max-width:75%;padding:6px 10px;border-radius:8px;background:rgba(20,34,60,.82);color:#fff;font-size:12px;line-height:1.35}
+.mw-nt[hidden]{display:none}
 .v3-card{position:absolute;left:10px;right:60px;bottom:10px;max-width:400px;max-height:calc(100% - 20px);overflow-y:auto;z-index:4;background:var(--card);color:var(--text);border-radius:14px;padding:12px;box-shadow:0 6px 26px rgba(0,0,0,.32);font-size:13px}
 .v3-x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
 .v3-ch{display:flex;gap:10px;align-items:center;padding-right:34px}
