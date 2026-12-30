@@ -140,10 +140,10 @@ const _scType0 = window.dwCbHintType; window.dwCbHintType = function(v){ const r
 const _scHub = it => { const K = it && dwKind(it.k); return !K || !!K.rack || !!K.pole || DW_SC_HUB.test(it.k); };
 // The usual cable of a system, never a pipe
 function dwScDef(sys, d){ const t = _dwCbDefFor(sys, d); return (DW_CABLES[t] || {}).pipe ? dwScCabs(sys, d)[0][0] : t; }
-// The cable of a device: the one its like got last on this drawing, else that of the table, else the usual one of its system
+// The cable of a device: the one its like got last on this drawing, else that of the table, else the one that got last a device of its system which is not in the table either, else the usual one of its system
 function dwScOwn(it, d){
-  if(!it) return ""; const hub = _scHub(it), t = DW_SC_KIND[it.k]; if(!hub){ const I = new Map((d.items || []).map(i => [i.id, i.k])), L = d.cables || [];
-    for(let i = L.length - 1; i >= 0; i--){ const c = L[i], T = DW_CABLES[c.t]; if(T && !T.pipe && (I.get(c.from) === it.k || I.get(c.to) === it.k)) return c.t; } }
+  if(!it) return ""; const hub = _scHub(it), t = DW_SC_KIND[it.k]; if(!hub){ const I = new Map((d.items || []).map(i => [i.id, i.k])), L = d.cables || [], s = dwKind(it.k).sys, kin = k => k && !DW_SC_KIND[k] && dwKind(k) && dwKind(k).sys === s && !_scHub({k}); let q = "";
+    for(let i = L.length - 1; i >= 0; i--){ const c = L[i], T = DW_CABLES[c.t]; if(!T || T.pipe) continue; const a = I.get(c.from), b = I.get(c.to); if(a === it.k || b === it.k) return c.t; if(!q && !t && (kin(a) || kin(b))) q = c.t; } if(q) return q; }
   return t && DW_CABLES[t] ? t : hub ? "" : dwScDef(dwKind(it.k).sys, d);
 }
 const _scStart0 = dwCbOnStart; dwCbOnStart = function(it){

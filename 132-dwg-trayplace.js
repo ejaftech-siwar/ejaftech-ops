@@ -13,7 +13,8 @@
 //  in it or ends on it goes with it. A height typed afterwards counts.
 //
 //  A new run finds its place by itself (dwTpAuto) and says which one it took,
-//  with a button for each of the others.
+//  with a button for each of the others. One that comes off another run stays
+//  with it, at its height (dwTpJoin).
 //
 //  Read by 33 (label, legend, schedule, panel, tool bar), 47 and 73 (3D), 52
 //  (clashes), 58 (lengths), 85 (pieces, supports). dwTrayZ and dwTrayAt are in 33.
@@ -125,9 +126,20 @@ function dwTpPlace(t, d, lv, o){
   if(o.z !== false){ const z = dwTpZ(t, d, lv); if(z) t.z = z; else if(was || Number(t.z) > 0) delete t.z; }
   if(u && lv && o.move !== false) dwTpLine(t, d); return t;
 }
-// Where a run that has just been drawn belongs: over a raised floor all the way, under it; along the walls for most of its way, on them; else at the ceiling
-function dwTpAuto(t, d){
-  if(!dwUpm(d) || (t.pts || []).length < 4 || t.t === "conduit") return ""; const A = dwTpAlong(t, d); if(A.len < 0.3) return ""; if(A.uf >= A.len * 0.95) return "uf";
+// The run that this one comes off, or else the one it ends on
+function dwTpJoin(t, d){
+  const u = dwUpm(d), P = u ? _dwTpPts(t, u) : []; if(P.length < 2 || t.t === "conduit") return null; let b = null;
+  (d.trays || []).forEach(o => { if(o === t || o.t === "conduit" || !DW_TRAY[o.t]) return; const m = _dwTpW(o) / 2 + 0.06; _dwTpLegs(_dwTpPts(o, u)).forEach(g => [P[0], P[P.length - 1]].forEach((p, i) => { const x = p[0] - g.a[0], y = p[1] - g.a[1], s = Math.max(0, Math.min(g.L, x * g.ux + y * g.uy)), e = Math.hypot(x - g.ux * s, y - g.uy * s); if(e <= m && (!b || i < b.i || i === b.i && e < b.e)) b = {o, i, e}; })); });
+  return b && b.o;
+}
+// Two runs that meet have their bottoms at one height, where the ceiling or the floor over this one allows it: a flat tee, not a drop that nobody drew
+function dwTpLevel(t, d, J){
+  if(!J || (t.lv === "uf") !== (J.lv === "uf")) return false; const z = dwTrayZ(J), A = dwTpAlong(t, d); if(z + _dwTpH(t) > (t.lv === "uf" ? A.fh - DW_TP_DECK : A.ce) + 0.005) return false;
+  if(Math.abs(z - dwTrayZ(t)) > 0.001){ if(t.lv || J.lv || Number(J.z) > 0) t.z = z; else delete t.z; } return true;
+}
+// Where a run that has just been drawn belongs: where the run is that it comes off; over a raised floor all the way, under it; along the walls for most of its way, on them; else at the ceiling. alone: whatever it is joined to
+function dwTpAuto(t, d, alone){
+  if(!dwUpm(d) || (t.pts || []).length < 4 || t.t === "conduit") return ""; const A = dwTpAlong(t, d); if(A.len < 0.3) return ""; const J = alone ? null : dwTpJoin(t, d); if(J && !J.lv) return ""; if(A.uf >= A.len * 0.95 && !(J && J.lv === "wl")) return "uf";
   const w = _dwTpW(t), n = dwTpWalls(t, d, A.G).reduce((s, q, i) => s + (q && q.dist <= w / 2 + 0.35 ? Math.min(A.G[i].L, q.k) : 0), 0); return n >= A.len * 0.7 ? "wl" : "";
 }
 // What does not fit in its place
@@ -171,7 +183,7 @@ function dwTpFld(t){ return t.t === "conduit" && (t.mat === "hdpe" || Number(t.z
 function dwTpHTML(t){
   const E = _dwE, d = E.d, ed = E.canEdit, u = dwUpm(d), lv = t.lv || ""; if(!u || (t.pts || []).length < 4 || t.t === "conduit" && (t.mat === "hdpe" || Number(t.z) < 0)) return ""; const A = dwTpAlong(t, d), h = _dwTpH(t), c = t.t === "conduit", z = dwTrayZ(t) - (c ? h / 2 : 0), mm = v => Math.round(v * 1000), b = (lb, fn) => `<button type="button" class="btn btn-sm btn-secondary" onclick="${fn}">${lb}</button>`, B = [], id = jsArg(t.id); let s = "";
   if(!lv){
-    if(A.uf < A.len * 0.95 || A.len < 0.3) return ""; const all = (d.trays || []).filter(q => q !== t && !q.lv && q.t !== "conduit" && dwTpAuto(q, d) === "uf").length;
+    if(A.uf < A.len * 0.95 || A.len < 0.3) return ""; const all = (d.trays || []).filter(q => q !== t && !q.lv && q.t !== "conduit" && dwTpAuto(q, d, 1) === "uf").length;
     return `<div class="dw-sec"><div class="dw-note">A raised floor of ${mm(A.fh)} mm is drawn under all of this run.</div>${ed ? `<div class="dw-acts">${b("↧ Put it under the floor", `dwTpSetOf(${id},'uf')`)}${all && !c ? b(`↧ All ${all + 1} runs over raised floors`, "dwTpAllUf()") : ""}</div>` : ""}</div>`;
   }
   const f = A.fh - DW_TP_DECK - z - h; if(lv === "uf") s = `${z < 0.03 ? "Fixed to the slab" : `On stands, ${mm(z)} mm over the slab`}${A.fh && f > 0 ? `, with ${mm(f)} mm free up to the tiles` : ""}. Broken lines on the plan.`;
@@ -189,17 +201,17 @@ function _dwTpRooms(t, d){
 // The next run: found by itself, or a place chosen on the tool bar (E.trayLv; a conduit has its own, E.condLv)
 function dwTpHint(){
   const E = _dwE, c = E.trayType === "conduit"; if(c && E.condMat === "hdpe") return ""; const cur = c ? E.condLv || "" : E.trayLv == null ? "auto" : E.trayLv, L = (c ? [] : [["auto", "Auto place"]]).concat([["", "At the ceiling"], ["uf", "Under the floor"], ["wl", "On the wall"]]);
-  return `<select aria-label="Where it runs" style="max-width:132px" onchange="dwTpTool(this.value)">${L.map(o => `<option value="${o[0]}" ${o[0] === cur ? "selected" : ""}>${o[1]}</option>`).join("")}</select>`;
+  return `<select class="sc-w" aria-label="Where it runs" onchange="dwTpTool(this.value)">${L.map(o => `<option value="${o[0]}" ${o[0] === cur ? "selected" : ""}>${o[1]}</option>`).join("")}</select>`;
 }
 window.dwTpTool = function(v){ const E = _dwE; if(!E) return; if(E.trayType === "conduit") E.condLv = v; else if(v === "auto") delete E.trayLv; else E.trayLv = v; };
-function dwTpSay(t){
+function dwTpSay(t, J){
   const E = _dwE, d = E.d, L = dwMepTrayLen(t, d), lv = t.lv || "", W = dwTpChecks(t, d), Q = typeof dwTsRun === "function" && dwTsOn(t, d) ? dwTsRun(t, d) : null, F = Q ? _dwTsFitList(Q) : [];
-  dwEdHint(`<b>${_dwEsc(t.tag)}</b> ${_dwEsc(DW_TP[lv].charAt(0).toLowerCase() + DW_TP[lv].slice(1))}${L.ok ? `, ${dwFmtLen(L.total)} m` : ""}${F.length ? `, ${_dwEsc(F[0])}${F.length > 1 ? " and more" : ""}` : ""}. ${W.length ? "⚠ " + _dwEsc(W[0]) + " " : ""}Tap to start the next run. ${Object.keys(DW_TP).filter(k => k !== lv).map(k => `<button type="button" onclick="dwTpSetOf(${jsArg(t.id)},'${k}')">${DW_TP[k]}</button>`).join("")}`, 9000);
+  dwEdHint(`<b>${_dwEsc(t.tag)}</b> ${_dwEsc(DW_TP[lv].charAt(0).toLowerCase() + DW_TP[lv].slice(1))}${J && J.tag ? `, level with ${_dwEsc(J.tag)}` : ""}${L.ok ? `, ${dwFmtLen(L.total)} m` : ""}${F.length ? `, ${_dwEsc(F[0])}${F.length > 1 ? " and more" : ""}` : ""}. ${W.length ? "⚠ " + _dwEsc(W[0]) + " " : ""}Tap to start the next run. ${Object.keys(DW_TP).filter(k => k !== lv).map(k => `<button type="button" onclick="dwTpSetOf(${jsArg(t.id)},'${k}')">${DW_TP[k]}</button>`).join("")}`, 9000);
 }
 function _dwTpOf(id){ const E = _dwE; return E && E.canEdit ? (E.d.trays || []).find(t => t.id === id) : null; }
 window.dwTpSetOf = function(id, lv){ const E = _dwE, t = _dwTpOf(id); if(!t) return; dwEdBegin(); dwTpPlace(t, E.d, lv); dwEdChanged(); if(E.sel && E.sel.id === id) dwEdPanel(); if(E.mode === "tray") dwTpSay(t); else toast(`${t.tag || "Run"}: ${DW_TP[t.lv || ""].toLowerCase()}`); };
 window.dwTpFitOf = function(id){ const E = _dwE, t = _dwTpOf(id); if(!t) return; dwEdBegin(); const m = dwTpLine(t, E.d); if(!m){ E.undo.pop(); return toast("It is in its place already"); } dwEdChanged(); dwEdPanel(); };
-window.dwTpAllUf = function(){ const E = _dwE; if(!E || !E.canEdit) return; const L = (E.d.trays || []).filter(t => !t.lv && t.t !== "conduit" && dwTpAuto(t, E.d) === "uf"); if(!L.length) return toast("No other run is over a raised floor"); dwEdBegin(); L.forEach(t => dwTpPlace(t, E.d, "uf")); dwEdChanged(); dwEdPanel(); toast(`${L.length} run${L.length === 1 ? "" : "s"} put under the raised floor`); };
+window.dwTpAllUf = function(){ const E = _dwE; if(!E || !E.canEdit) return; const L = (E.d.trays || []).filter(t => !t.lv && t.t !== "conduit" && dwTpAuto(t, E.d, 1) === "uf"); if(!L.length) return toast("No other run is over a raised floor"); dwEdBegin(); L.forEach(t => dwTpPlace(t, E.d, "uf")); dwEdChanged(); dwEdPanel(); toast(`${L.length} run${L.length === 1 ? "" : "s"} put under the raised floor`); };
 window.dwTpAddRf = function(id){
   const E = _dwE, t = _dwTpOf(id); if(!t) return; const L = _dwTpRooms(t, E.d); if(!L.length) return toast("Draw the area with Area, Raised floor"); dwEdBegin(); (E.d.zones = E.d.zones || []); L.forEach(q => E.d.zones.unshift({id:dwId("z"), t:"rf", pts:q.poly, ts:600, fh:600, lb:""}));
   if(t.lv === "uf") dwTpPlace(t, E.d, "uf"); dwEdChanged(); dwEdPanel(); toast(`Raised floor drawn in ${L.map(q => dwRoomLabel(q.r) || "the room").join(", ")}, 600 mm high`);
@@ -208,7 +220,7 @@ if(typeof dwMepNewTray === "function"){
   const _dwTpNew = dwMepNewTray;
   dwMepNewTray = function(pts){
     const E = _dwE, d = E.d, n = (d.trays || []).length, r = _dwTpNew(pts), t = (d.trays || [])[n]; if(!t || d.trays.length !== n + 1 || !dwUpm(d) || t.t === "conduit" && Number(t.z) < 0) return r;
-    const lv = t.t === "conduit" ? E.condLv || "" : E.trayLv == null ? dwTpAuto(t, d) : E.trayLv; if(lv || t.t !== "conduit" && dwTpZ(t, d, "")){ dwTpPlace(t, d, lv); dwEdChanged(); } dwTpSay(t); return r;
+    const lv = t.t === "conduit" ? E.condLv || "" : E.trayLv == null ? dwTpAuto(t, d) : E.trayLv; if(lv || t.t !== "conduit" && dwTpZ(t, d, "")){ dwTpPlace(t, d, lv); dwEdChanged(); } const J = dwTpJoin(t, d), z = t.z, on = dwTpLevel(t, d, J); if(z !== t.z) dwEdChanged(); dwTpSay(t, on && J); return r;
   };
 }
 if(typeof dwGsOnSet === "function"){
@@ -219,4 +231,4 @@ if(typeof dwGsOnSet === "function"){
     else if((f === "w" || f === "h" || f === "ed") && obj.lv === "wl") dwTpPlace(obj, d, "wl", {z:false, sup:false}); else if(f === "w" && obj.lv === "uf") dwTpPlace(obj, d, "uf", {z:obj.t === "conduit", sup:false});      // its back stays at the wall, its sides clear of the pedestals
   };
 }
-Object.assign(window, {DW_TP, dwTpPlace, dwTpAuto, dwTpFit, dwTpLine, dwTpChecks, dwTpAlong, dwTpWalls, dwTpZ, dwTpFld, dwTpHTML, dwTpHint});
+Object.assign(window, {DW_TP, dwTpPlace, dwTpAuto, dwTpJoin, dwTpLevel, dwTpFit, dwTpLine, dwTpChecks, dwTpAlong, dwTpWalls, dwTpZ, dwTpFld, dwTpHTML, dwTpHint});

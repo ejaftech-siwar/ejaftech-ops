@@ -2718,7 +2718,7 @@ svg.sh-th{flex:none}
 [data-theme="dark"] .sc-c.red b{color:#FF8A80}
 @media (hover:none){.sc-r>div{scrollbar-width:none}.sc-r>div::-webkit-scrollbar{display:none}}
 .dw-hint select.sc-w{max-width:200px}
-@media (max-width:420px){.dw-hint select.sc-w{flex:1 1 27%;max-width:none;min-width:0}.dw-hint select.sc-l{flex-basis:42%}.dw-hint:has(select.sc-w)>span{order:2}}
+@media (max-width:420px){.dw-hint select.sc-w{flex:1 1 27%;max-width:none;min-width:0}.dw-hint select.sc-l{flex-basis:42%}.dw-hint:has(select.sc-w)>span:not(.dw-num){order:2;min-width:0}}
 .dw-fill{position:relative;height:20px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:4px 0 6px}
 .dw-fill i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;opacity:.85}
 .dw-fill span{position:relative;display:block;text-align:center;font-size:11px;font-weight:700;line-height:20px;color:var(--text)}

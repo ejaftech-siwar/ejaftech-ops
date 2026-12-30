@@ -590,12 +590,12 @@ function dwMepAutoTray(d, only){
       if((c.tr || []).includes(t.id) || c.lv === "uf" && t.lv !== "uf") return;      // v375: a cable under the floor lies in no run above it
       const over = (c.tr || []).map(id => (d.trays || []).find(o => o.id === id)).filter(o => o && Math.abs(dwTrayZ(o) - dwTrayZ(t)) > 0.3), hid = (x, y) => over.some(o => _dwmPolyD(x, y, o.pts) <= _dwmHalf(o, d) + (u ? 0.05 * u : 0));      // nor in a second one over or under its own
       const tol = _dwmHalf(t, d) + Math.max(u ? 0.3 * u : 0, dwWpm(d) * 2);
-      let inside = 0;
+      let inside = 0, own = 0;      // own: where no other run of this cable is
       for(let i = 2; i < p.length; i += 2){
         const ax = p[i - 2], ay = p[i - 1], bx = p[i], by = p[i + 1], len = Math.hypot(bx - ax, by - ay);
-        for(let s = step / 2; s < len; s += step){ const k = s / len, x = ax + (bx - ax) * k, y = ay + (by - ay) * k; if(_dwmPolyD(x, y, t.pts) <= tol && !(over.length && hid(x, y))) inside += step; }
+        for(let s = step / 2; s < len; s += step){ const k = s / len, x = ax + (bx - ax) * k, y = ay + (by - ay) * k; if(_dwmPolyD(x, y, t.pts) <= tol){ inside += step; if(!over.length || !hid(x, y)) own += step; } }
       }
-      if(inside >= total * 0.25 && (!u || inside >= u)){ (c.tr = c.tr || []).push(t.id); n++; }
+      if(inside >= total * 0.25 && own >= inside * 0.5 && (!u || own >= u)){ (c.tr = c.tr || []).push(t.id); n++; }
     });
   });
   return n;
@@ -1497,7 +1497,7 @@ function dwMepTrayHint(T){
   const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
   const L = T && T.pts.length >= 4 ? dwPolyLen(T.pts) : 0;
   const sz = E.traySize || K.dw, opts = (E.trayType === "conduit" ? K.D : K.W);
-  return `<select onchange="_dwE.trayType=this.value;_dwE.traySize=0;dwEdModeHint();dwEdRenderTmp()">${Object.keys(DW_TRAY).map(k => `<option value="${k}" ${k === (E.trayType || "tray") ? "selected" : ""}>${DW_TRAY[k].lb}</option>`).join("")}</select>
+  return `<select${E.trayType === "conduit" ? "" : ` class="sc-w"`} onchange="_dwE.trayType=this.value;_dwE.traySize=0;dwEdModeHint();dwEdRenderTmp()">${Object.keys(DW_TRAY).map(k => `<option value="${k}" ${k === (E.trayType || "tray") ? "selected" : ""}>${DW_TRAY[k].lb}</option>`).join("")}</select>
     ${E.trayType === "conduit" && typeof dwRtCondHint === "function" ? dwRtCondHint() : ""}
     <select onchange="_dwE.traySize=Number(this.value)" aria-label="Size">${opts.map(v => `<option value="${v}" ${v === sz ? "selected" : ""}>${E.trayType === "conduit" ? "Ø" : ""}${v}</option>`).join("")}</select>
     ${typeof dwTpHint === "function" ? dwTpHint() : ""}

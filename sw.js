@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v374';
+const CACHE = 'ejaftech-v375';
+// v375: a sheet's code opens that drawing; rack sheets that can be read (59, 41); trays under the floor and on the wall, cables as they are fixed, fire loops, cables of each system (132 to 135, load with the drawing editor)
 // v374: patch cords laid through the cable managers and down the rails, held with Velcro tape (86); the rack sheet says what is wrong (28, 41)
 // v373: the buttons of the 3D bar that carried &quot; in their handler work again (93)
 // v372: a lifelike figure in the 3D walk with more choices, truer vehicles and more of them (129 to 131, load with the drawing editor)
@@ -156,7 +157,7 @@ const FILES = /*files*/{
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["adfa424951cb85a0a82018941743a9f2",317219],
+  "app.css":["6d910209f98fb774e21878721bd55173",317244],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -175,7 +176,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["0067440c8384c5ff62e1e53411eb5dc0",65745],
   "min/10-integrations.js":["bc2e4e714837009cccf2c17daf3b1bca",61156],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["b312fc7346a203d334dd613896e097af",187755],
+  "min/12-exports.js":["986e45ec390b4a7026703cbbf27f6735",187755],
   "min/13-fieldops.js":["0b99d88b0b4912c665476321db380980",53018],
   "min/14-finance.js":["4f08ea23c19e5a794d1ea7811d704faa",107615],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -194,13 +195,13 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["29d590240b5836dcaa348b920d76b732",66328],
+  "min/67-home.js":["0991ed4c67388c20dc31344fb39b53a0",67622],
   "min/28-dwg-editor.js":["d6580a4596b2f960ed4d186815c8db4f",128911],
   "min/29-dwg-export.js":["51544cd4f1d00caa7ac5662d2a37c4e9",78338],
   "min/30-dwg-arch.js":["839db937a674a69fc612d4c5b6361a40",43221],
   "min/31-dwg-build.js":["b8ba533042cb2f498afa2eb147bfe32e",77520],
   "min/32-dwg-threed.js":["408cd9acf04f3aff43fd9c8b0faf7d0d",30993],
-  "min/33-dwg-mep.js":["54a8e3170e04b27c575a69ee5ba5dcbc",83565],
+  "min/33-dwg-mep.js":["83c110cde8546e280945dfd4069298ea",83626],
   "min/34-dwg-models.js":["6e7f1fe0aba98b4ba9fa70e08d9457ab",23424],
   "min/35-dwg-cad.js":["fcff8a211d3fe410b64915125beec040",77475],
   "min/36-dwg-cad-tools.js":["194a130efa557f8943744f48442790d2",52492],
@@ -244,7 +245,7 @@ const FILES = /*files*/{
   "min/68-dwg-templates.js":["2a8b06689abe646fae438d8e1e94a5dc",74543],
   "min/69-dwg-building.js":["063d1f026c160b47baa41e3d86439c30",61277],
   "min/70-dwg-stack.js":["845b67a4be5ea3a25cb4460f0cfd0749",61123],
-  "min/71-dwg-stack-out.js":["472ae255872bae23732b99a9b40b4070",46848],
+  "min/71-dwg-stack-out.js":["fff5177d0fbdcfcaec960b7e21587ad8",46995],
   "min/84-dwg-outlets.js":["f1bd087bb761ad7048cb123c5acfe5fb",48698],
   "min/85-dwg-traysteel.js":["e7573c6323ec881aafe2ea6fbb01843f",52682],
   "min/86-dwg-cords.js":["60924bdc2308baa18052267cd4e5dac3",48849],
@@ -292,10 +293,10 @@ const FILES = /*files*/{
   "min/129-dwg-figure.js":["69629ac5e597a7ca2c341e7bdd2dfb15",47250],
   "min/130-dwg-me-panel.js":["4f4ffd075d0296a9d2acf8fcc1de6a21",11638],
   "min/131-dwg-bodies.js":["d5525caf8b5d14d55fbb6426437ec036",43676],
-  "min/132-dwg-trayplace.js":["0678ce87e17379c299caf4716c5a4268",17319],
-  "min/133-dwg-cabwork.js":["c0f0c9a654f083b06bc467d2a5afbd9e",21812],
-  "min/134-dwg-fireloop.js":["de52fb4531d4bb2198640cc1b257d0ff",59431],
-  "min/135-dwg-syscable.js":["66609499feeb7bf44be3f1443d906384",21037],
+  "min/132-dwg-trayplace.js":["12ae1152061c4685827013db17f4ce37",18231],
+  "min/133-dwg-cabwork.js":["5a221912c44e8663cf291ba4239f773e",27077],
+  "min/134-dwg-fireloop.js":["7ca2c54f58839031cde66a552b46fd39",59434],
+  "min/135-dwg-syscable.js":["bbe3996f23f4a989c52c4b5948d3404d",21203],
   "min/48-qhse.js":["0b85d76fb9a5dd4a3e2068f9bc004094",75830],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],

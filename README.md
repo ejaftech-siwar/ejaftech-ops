@@ -124,6 +124,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v372.cjs` checks the figure's file and its cache, "My character" and its code, and builds every kind of vehicle at every detail (needs three.js too).
   `tests/checks-v373.cjs` checks that what the buttons of the 3D bar do is put on them as a script and not as HTML; the browser test taps them.
   `tests/checks-v374.cjs` checks how patch cords are laid in a rack, what the rack sheet says about a unit marked red, and which words of the app can be marked.
+  `tests/checks-v375.cjs` checks the code of a sheet, the rack sheets, where a run of containment is, cables and conduits in 3D (needs three.js too), fire alarm loops, the cables of each system, and that texts make way for lines.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -219,7 +220,14 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `128-dwg-model3d.js` (since v371) — the 3D files: `dwMxTris` answers what 37 writes, with `inst` for things kept once or turning on a hinge
 - `129-dwg-figure.js` (since v372) — the lifelike person of the 3D walk: reads `models/figure.bin`, moves its face by what is chosen, grows hair and beard, bends it by the bones of 115
 - `130-dwg-me-panel.js` (since v372) — the window "My character" with every choice, and the private code (`mpCode`, `mpRead`)
-- `131-dwg-bodies.js` (since v372) — the bodies, faces, lamps, wheels, racks and lettering of the vehicles of 117. It is the last file and holds `_dwNetReady`
+- `131-dwg-bodies.js` (since v372) — the bodies, faces, lamps, wheels, racks and lettering of the vehicles of 117
+- `132-dwg-trayplace.js` (since v375) — where a tray, trunking or conduit is: `t.lv` is nothing (at the ceiling), `uf` (under the raised floor) or `wl` (on the wall). `dwTpPlace` puts it there, `dwTpAuto` finds the place
+  of a new one. Its height is read with `dwTrayZ`, in words with `dwTrayAt` (33), never from `t.z` alone. A run that comes off another one takes its place and height (`dwTpJoin`, `dwTpLevel`).
+- `133-dwg-cabwork.js` (since v375) — cables and conduits in 3D as they are fixed: `dwCkStart`, `dwCkTake` for each cable, `dwCkConduit`, `dwCkEnd`. `dwCkXs(d, shown)` gives the cables that go from this floor of a building to another, or come from one (71). `userData.cw` of a material is the true radius; the shader draws it wider from far away,
+  what goes into a file keeps the true size
+- `134-dwg-fireloop.js` (since v375) — fire alarm loops: `dwFlPlan` lays them, `dwFlModel(d)` reads what is on the drawing, laid or drawn by hand, and everything else asks that: plan, schedule, Excel, quantities, checks.
+  A cable of a loop has `fl` = {l, p, i, h}; `cd` = {m, w} is a conduit of its own, for a cable of any system
+- `135-dwg-syscable.js` (since v375) — the cables and conduits of each system (`DW_SC`) and the cable of each kind of device (`DW_SC_KIND`). A run of conduit has `sys`. It is the last file and holds `_dwNetReady`
 - `models/figure.bin` (since v372) — the data of the figure, made by `tools/figure/bake.py` from MakeHuman's models (CC0 1.0). A new one needs a new `FIG_CACHE` in `sw.js`
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
