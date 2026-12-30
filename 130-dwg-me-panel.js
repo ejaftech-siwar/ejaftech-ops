@@ -1,4 +1,4 @@
-// Girêk — ELV Drawings (v370) · "My character": every choice of the figure
+// Girêk — ELV Drawings (v372) · "My character": every choice of the figure
 // ═══════════════════════════════════════════════════════════════════════════
 //  The window of 116 with the choices of 120: hair, beard, face, body and
 //  clothes, each on a page of its own, some faces to start from, every measure

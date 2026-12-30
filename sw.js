@@ -98,7 +98,7 @@ const SHELL = [
   './min/68-dwg-templates.js','./min/69-dwg-building.js','./min/70-dwg-stack.js','./min/71-dwg-stack-out.js',
   './min/84-dwg-outlets.js','./min/85-dwg-traysteel.js','./min/86-dwg-cords.js','./min/87-dwg-sizes.js','./min/88-dwg-onwall.js',
   './min/89-dwg-live.js','./min/90-dwg-field.js','./min/91-dwg-revs.js','./min/92-dwg-walk.js','./min/93-dwg-view3.js','./min/94-dwg-show3.js',
-  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js','./min/120-dwg-figure.js','./min/121-dwg-me-panel.js','./min/122-dwg-bodies.js',
+  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js','./min/129-dwg-figure.js','./min/130-dwg-me-panel.js','./min/131-dwg-bodies.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
@@ -276,9 +276,9 @@ const FILES = /*files*/{
   "min/117-dwg-cars.js":["7bb4e568b5cff1c03f999ae0202602a1",50124],
   "min/118-dwg-traffic.js":["560437f65db1dae629813b91d04c596b",16168],
   "min/119-dwg-drive.js":["7f93df4c9dc01b537cb1a15a02b46c05",55909],
-  "min/120-dwg-figure.js":["a6c57ec1cd2f12af874ddb7a807245ac",46805],
-  "min/121-dwg-me-panel.js":["3ca398e1bf9ad9661eca7b5455a226b0",11638],
-  "min/122-dwg-bodies.js":["a5441ba1db00c57bec6e14863b93d62d",43734],
+  "min/129-dwg-figure.js":["a6c57ec1cd2f12af874ddb7a807245ac",46805],
+  "min/130-dwg-me-panel.js":["3ca398e1bf9ad9661eca7b5455a226b0",11638],
+  "min/131-dwg-bodies.js":["a5441ba1db00c57bec6e14863b93d62d",43734],
   "min/48-qhse.js":["ccdf1644f37e9a5ab4626bad4e48fc10",75026],
   "min/49-qhse-pack.js":["257d21a64c6387ea42e1de81452794b6",34483],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],

@@ -1,4 +1,4 @@
-// Girêk — ELV Drawings (v370) · the person who walks: a lifelike body
+// Girêk — ELV Drawings (v372) · the person who walks: a lifelike body
 // ═══════════════════════════════════════════════════════════════════════════
 //  The figure of 115 is made of shapes worked out by hand. This one is a real
 //  human mesh (MakeHuman, CC0 1.0): head, hands, clothes, shoes, hair, all in one
