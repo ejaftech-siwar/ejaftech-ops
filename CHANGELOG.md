@@ -19,6 +19,21 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v373 — 2026-12-30
+Built on v372. No new rule, no new APK, no new module. A repair, and a check of every screen by tapping its buttons.
+
+### Repaired
+- In the 3D walk, Systems: "Smoke, fire, water" and "Drive a vehicle" did nothing but show "Select hit a problem". The same was true of the button of each saved view under Present. What they do was written for HTML and put on the button as it was (`&quot;` in place of a quote). The place that makes the buttons of the bar now takes it back (`_dvAct` in 93), and 99 no longer turns quotes round by itself.
+- That message named the drawing tool behind the 3D view. In the 3D view it now says so (28).
+
+### Checked
+- A new browser check opens the groups of the 3D bar, reads every handler as a script, and taps the two buttons (`tests/browser-test.mjs`); `tests/checks-v373.cjs` checks the way back from HTML for all kinds of text.
+- Every tab of the app for the admin, HR, an employee and a client, with sample records, by tapping each kind of button in it; the tools, sheets and menus of the drawing editor, the 3D view and the walk; and each of the 224 kinds of device, in the editor and in 3D. After each tap: no error, no handler that is no script, no "undefined" on the screen. The faults found are those above.
+
+### Known limits
+- Tapped on a computer with made-up records and without the server: signing in, sending, and what depends on real records were not tried. Not tried on a real phone.
+- In the walk some buttons deep inside its sheets were not reached in the time given.
+
 ## v372 — 2026-12-30
 Built on v371. No new rule, no new APK. Three new modules (129 to 131), loaded with the drawing editor, and one new data file of 2.5 MB that is fetched when somebody first shows the person of the walk.
 

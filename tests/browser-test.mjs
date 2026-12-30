@@ -666,6 +666,27 @@ ok(true, "light and dark with every accent colour painted");
   ok(lf1, `v372: the lifelike figure comes, every page of its window fits a phone, a private code changes the look and leaves the name${lf1 ? "" : " \u2014 " + JSON.stringify(lf)}`);
   ok(lf2, `v372: a vehicle is brought with the look chosen for it and driven, and the drawing stays as it was${lf2 ? "" : " \u2014 " + JSON.stringify(lf)}`);
 
+  // v373: the buttons of the bar are really tapped. v372 opened their sheets by the function, and two of them ended in an error
+  const tb = await p8.evaluate(async () => {
+    const o = {bad:[], errs:[], n:0}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, hear = e => { o.errs.push(String(e.message || e.reason)); e.preventDefault(); };
+    window.addEventListener("error", hear); window.addEventListener("unhandledrejection", hear);
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, p) => ({id, k, x, y, a:0, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t373", title:"Sample", upm:1, units:"m", bg:null, lvl:"GF", scale:0, walls:[w("w1", [0, 0], [12, 0]), w("w2", [12, 0], [12, 8]), w("w3", [12, 8], [0, 8]), w("w4", [0, 8], [0, 0])], opens:[], rooms:[{id:"r1", x:6, y:4, nm:"Hall \"A\" & 'B'", no:"1"}], zones:[], cables:[], notes:[], cols:[], fx:[], dims:[], grids:[], trays:[], items:[it("s1", "fa_smoke", 6, 4), it("c1", "cam_dome", 10, 6), it("v1", "veh_car", 6, -5, {sz:"sedan"})]})];
+      await dwOpen("t373"); await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return {...o, err:"the 3D view did not open"}; dwWalkOn(); await wait(() => _dw3.walk, 5000); const vw = dvViewNow(_dw3, "Sample view"); vw.nm = "Sample view"; vw.id = "a\"b'c"; _dwE.d.v3 = [vw]; _dw3Bar();
+      const all = () => [...document.querySelectorAll("#dw3 button, .dw3 button, [id^=dw3] button")].filter(b => b.offsetParent), look = () => all().forEach(b => { const h = b.getAttribute("onclick"); if(!h) return; o.n++; try{ new Function("event", h); }catch(e){ o.bad.push(b.textContent.trim() + ": " + h); } });
+      for(const t of ["Rooms", "Systems", "View", "Look", "Tools", "Present"]){ const b = all().find(b => b.textContent.trim() === t); if(!b){ o.bad.push("no " + t); continue; } b.click(); await new Promise(r => setTimeout(r, 80)); look(); }
+      { const b = all().find(b => b.textContent.includes("Sample view")); if(b) b.click(); o.view = !!b; await new Promise(r => setTimeout(r, 300)); }
+      const tap = async (t, f) => { let b = all().find(b => b.textContent.includes(t)); if(!b){ all().find(b => b.textContent.trim() === "Systems").click(); await new Promise(r => setTimeout(r, 80)); b = all().find(b => b.textContent.includes(t)); } if(!b) return "no button"; b.click(); return wait(f, 4000); };
+      o.air = await tap("Smoke, fire, water", () => { const e = document.getElementById("dsPnl"); return e && /smoke/i.test(e.innerText); }); if(window.dsPnClose) dsPnClose();
+      o.dr = await tap("Drive a vehicle", () => { const e = document.querySelector("#dwSheet .dw-box"); return e && /Its look/i.test(e.innerText); });
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.removeEventListener("error", hear); window.removeEventListener("unhandledrejection", hear); try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const tb1 = !tb.err && tb.view && tb.air === true && tb.dr === true && !tb.errs.length && !tb.bad.length && tb.n > 25;
+  ok(tb1, `v373: the buttons of the 3D bar do what they say: "Smoke, fire, water" and "Drive a vehicle" open, and every handler is a whole script${tb1 ? "" : " \u2014 " + JSON.stringify(tb).slice(0, 900)}`);
+
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:373, L:[
+    {ic:"\u{1F525}", t:"Buttons of the 3D walk repaired", d:"Smoke, fire, water and Drive a vehicle open again, and so do the buttons of saved views.", tab:"Drawings", at:"3D, Walk, Systems"}]},
   {v:372, L:[
     {ic:"\u{1F9CD}", t:"A lifelike person in the 3D walk", d:"A real human figure instead of the drawn one: 13 cuts of hair, 9 beards, 100 measures of the face, build, glasses, vests, shirts and trousers. A private code takes the look to another phone.", tab:"Drawings", at:"3D, Walk, Me, My character"},
     {ic:"\u{1F699}", t:"Truer vehicles, and 13 more kinds", d:"Bodies, lamps, wheels and a cabin as today's cars have them. New: small car, coup\u00E9, estate, crossover, large and electric saloon, people carrier, off-roader, large pick-up, two vans, flat-bed lorry and concrete mixer.", tab:"Drawings", at:"Drawings, Add, Vehicles"},
