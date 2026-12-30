@@ -71,7 +71,7 @@ Asked for after v374: the code on a printed drawing opened only the app and not 
 - In the walk "Show its cable" lights the cable itself, along the ceiling, in its tray and down the wall, also to a device on another floor. A fire detector has "Show its loop": the whole loop from the panel and back, with its address. "Show its way" of a TV or fibre signal follows the cables too.
 
 ### 8. Words on the plan (27, 29, 30, 31, 79)
-- Names of rooms and areas, numbers of devices and the words of cables and trays take a place where no wall, rack, tray or cable runs through them, on the sheet and on the screen. The words of a cable stand beside its line and no longer on it. On a small screen a room name is drawn smaller, or without its area, before something runs through it. A place chosen by hand stays.
+- Names of rooms and areas, numbers of devices and the words of cables and trays take a place where no wall, rack, tray or cable runs through them, on the sheet and on the screen. The words of a cable stand beside its line and no longer on it. On a small screen a room name goes to a corner of its room, is drawn smaller, or stands without its area, before something runs through it. A place chosen by hand stays.
 
 ### Also put right
 - Outlets, switches and buttons over a raised floor count their height from the floor one stands on. They were drawn under it.
