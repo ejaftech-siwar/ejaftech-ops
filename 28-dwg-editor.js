@@ -2481,12 +2481,12 @@ window.dwRackOpen = function(id){
     <div class="dw-rack-w"><div class="dw-rack-v" id="dwRackV"></div>
     <div class="dw-rack-l"><div id="dwRackSum" class="dw-note"></div>
       <div id="dwRackRows"></div>
-      ${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRackAdd()">+ Add equipment</button>` : ""}
+      ${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRackAdd()">+ Add equipment</button><div class="dw-note">U is the lowest U the unit takes. Height is how many U it takes itself: a 24-port panel is usually 1.</div>` : ""}
       <div id="dwRkTools"></div>
       ${ed ? `
       <div class="dw-sh" style="margin-top:12px">TIA-606 rack ID</div>
       <div class="dw-2"><div><label class="dw-lbl">Room</label><input id="dwRkRoom" placeholder="DC1" maxlength="8"></div><div><label class="dw-lbl">Row + position</label><input id="dwRkPos" placeholder="A01" maxlength="6"></div></div>
-      <button type="button" class="btn btn-sm btn-secondary" onclick="dwRackTag()">Set tag to Room.RowPos</button>` : ""}
+      <div class="dw-rk-b"><button type="button" class="btn btn-sm btn-secondary" onclick="dwRackTag()">Set tag to Room.RowPos</button></div>` : ""}
     </div></div>
   </div>`, {wide:true});
   dwRackPaint();
@@ -2510,13 +2510,13 @@ function dwRackPaint(){
   }
   const pw = eq.reduce((a, q) => a + (Number(q.w) || 0), 0);
   const sum = document.getElementById("dwRackSum");
-  if(sum) sum.innerHTML = (typeof dwRkSumHTML === "function" ? dwRkSumHTML(it) : "") + `<b>${used}</b> of ${U} U used (${Math.round(used * 100 / U)}%) · <b>${pw.toLocaleString("en-GB")} W</b>${bad.size ? ` · <b style="color:var(--danger)">⚠ ${bad.size} item${bad.size === 1 ? "" : "s"} overlap, clash front to rear, or fall outside the rack</b>` : ""}`;
+  if(sum) sum.innerHTML = (typeof dwRkSumHTML === "function" ? dwRkSumHTML(it) : "") + `<b>${used}</b> of ${U} U used (${Math.round(used * 100 / U)}%) · <b>${pw.toLocaleString("en-GB")} W</b>${bad.size ? ` · <b style="color:var(--danger)">⚠ ${bad.size} item${bad.size === 1 ? "" : "s"} to put right</b>${typeof dwRkWhy === "function" ? dwRkWhy(it).map(x => `<div style="color:var(--danger)">${_dwEsc(x)}</div>`).join("") : ""}` : ""}`;
   const tools = document.getElementById("dwRkTools");
   if(tools) tools.innerHTML = typeof dwRkRackToolsHTML === "function" ? dwRkRackToolsHTML(it, ed) : "";
   const rows = document.getElementById("dwRackRows");
   if(rows) rows.innerHTML = eq.map((q, i) => `<div class="dw-eq${bad.has(i) ? " bad" : ""}">
     <div class="dw-eq-a"><label>U<input type="number" min="1" max="${U}" value="${_dwEsc(q.u)}" ${ed ? `onchange="dwRackSet(${i},'u',this.value,1)"` : "disabled"}></label>
-      <label>Height<input type="number" min="1" max="${U}" value="${_dwEsc(q.h || 1)}" ${ed ? `onchange="dwRackSet(${i},'h',this.value,1)"` : "disabled"}></label>
+      <label title="How many U the unit itself takes, not the rack">Height (U)<input type="number" min="1" max="${U}" value="${_dwEsc(q.h || 1)}" ${ed ? `onchange="dwRackSet(${i},'h',this.value,1)"` : "disabled"}></label>
       <label>Watts<input type="number" min="0" value="${_dwEsc(q.w == null ? "" : q.w)}" ${ed ? `onchange="dwRackSet(${i},'w',this.value,1)"` : "disabled"}></label>
       ${q.t === "patch" || q.t === "odf" || (typeof DW_RK_PDEF !== "undefined" && q.t in DW_RK_PDEF) ? `<label>Ports<input type="number" min="1" max="144" value="${_dwEsc(q.ports || (typeof dwRkPortsOf === "function" ? dwRkPortsOf(q) : 24))}" ${ed ? `onchange="dwRackSet(${i},'ports',this.value,1)"` : "disabled"}></label>` : ""}</div>
     <div class="dw-eq-b"><input placeholder="Name" value="${_dwEsc(q.n || "")}" ${ed ? `onchange="dwRackSet(${i},'n',this.value)"` : "disabled"}>

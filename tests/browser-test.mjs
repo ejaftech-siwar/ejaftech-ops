@@ -687,6 +687,28 @@ ok(true, "light and dark with every accent colour painted");
   const tb1 = !tb.err && tb.view && tb.air === true && tb.dr === true && !tb.errs.length && !tb.bad.length && tb.n > 25;
   ok(tb1, `v373: the buttons of the 3D bar do what they say: "Smoke, fire, water" and "Drive a vehicle" open, and every handler is a whole script${tb1 ? "" : " \u2014 " + JSON.stringify(tb).slice(0, 900)}`);
 
+  // v374: the rack sheet and the cords of the rack, in its own window and in the walk
+  const rc = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3.2, j:"c", ty:"int"}), pl = []; for(let i = 1; i <= 12; i++) pl.push({id:"a" + i, a:"E:rk:p:" + i, b:"E:rk:s:" + i, co:{}}, {id:"b" + i, a:"E:rk:p2:" + i, b:"E:rk:s2:" + i, co:{}});
+      state.drawings = [__mk({id:"t374", title:"Sample", upm:1, units:"m", bg:null, lvl:"GF", scale:150, walls:[w("w1", [0, 0], [9, 0]), w("w2", [9, 0], [9, 7]), w("w3", [9, 7], [0, 7]), w("w4", [0, 7], [0, 0])], opens:[], rooms:[], cables:[], notes:[], cols:[], dims:[], grids:[], trays:[], pcd:{}, plinks:pl,
+        items:[{id:"rk", k:"dc_rack", x:4, y:3, a:0, tag:"RK-01", p:{u:42, w:800, d:1000, rt:"floor", eq:[{id:"f", t:"odf", u:42, h:42, n:"FO", ports:24}, {id:"p", t:"patch", u:40, h:1, n:"", ports:24}, {id:"s", t:"switch", u:38, h:1, n:"", ports:24}, {id:"p2", t:"patch", u:36, h:1, n:"", ports:24}, {id:"s2", t:"switch", u:28, h:1, n:"", ports:24}]}}]})];
+      await dwOpen("t374"); dwRackOpen("rk"); await new Promise(r => setTimeout(r, 200)); const S = document.getElementById("dwSheet"), it = _dwE.d.items[0], btn = t => [...S.querySelectorAll("button")].find(b => b.textContent.includes(t)), us = e => getComputedStyle(e).userSelect;
+      o.why = /FO starts at U42 and is 42 U high/.test(S.innerText); const hs = [...S.querySelectorAll(".dw-eq label")].find(l => /Height \(U\)/.test(l.textContent)).querySelector("input"); hs.focus(); hs.value = "1"; hs.dispatchEvent(new Event("input", {bubbles:true})); hs.dispatchEvent(new Event("change", {bubbles:true})); await new Promise(r => setTimeout(r, 150)); o.h = it.p.eq[0].h; o.fixed = !/to put right/.test(S.innerText);
+      o.sel = [us(btn("Copy the rack")), us(S.querySelector(".dw-eq label")), us(S.querySelector(".dw-eq input")), us(document.getElementById("dwRackSum"))].join();
+      const bs = [...S.querySelectorAll(".dw-body button.btn")].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()); o.gap = bs.every((a, i) => bs.every((b, j) => i === j || a.bottom + 5 <= b.top || b.bottom + 5 <= a.top || a.right + 5 <= b.left || b.right + 5 <= a.left)); o.wide = S.scrollWidth <= innerWidth + 1;
+      btn("cable manager").click(); await new Promise(r => setTimeout(r, 150)); o.cm = it.p.eq.filter(q => q.t === "cm").length; const sl = [...S.querySelectorAll("select")].find(s => /Velcro/.test(s.textContent)); sl.value = "vbl"; sl.dispatchEvent(new Event("change", {bubbles:true})); o.tie = it.p.tie; dwSheetClose();
+      const names = g => { const L = []; g.traverse(m => { if(/^cord/.test(m.name)) L.push(m.name); }); return L; };
+      await dw3dOpen(); await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000); dwWalkOn(); await wait(() => _dw3.walk, 5000); await new Promise(r => setTimeout(r, 1200)); o.det = _dw3.rlDet; o.walk = 0; _dw3.root.traverse(m => { if(m.isMesh && [].concat(m.material).some(x => x && x.name === "Patch cords")) o.walk++; }); const M = dwRk3Model(it, _dwE.d, {}); o.win = names(M.g).join();
+      dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const rc1 = !rc.err && rc.why && rc.h === 1 && rc.fixed && rc.sel === "none,none,text,text" && rc.gap && rc.wide && rc.cm >= 3 && rc.tie === "vbl" && /cords_/.test(rc.win) && /cordways_1E5AA8/.test(rc.win) && (rc.walk > 0 || rc.det < 2);
+  ok(rc1, `v374: the rack sheet says what is wrong and is put right by typing, its buttons stand apart, and the cords lie in the rack with blue Velcro, in its window and in the walk${rc1 ? "" : " \u2014 " + JSON.stringify(rc).slice(0, 900)}`);
+
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;
