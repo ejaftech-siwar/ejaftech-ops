@@ -121,6 +121,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v369.cjs` checks vehicles on the drawing (117), traffic at barriers and gates (118) and driving (119), on the bench of `tests/sim-bench.cjs`
   `tests/checks-v370.cjs` has one check for each fault corrected when the whole app was read again for v370.
   `tests/checks-v371.cjs` checks the ten techniques of v371: curves, lamps, rounded shapes, film, things kept once in the view and in the 3D files. Its checks of shapes need three.js (`npm i --no-save three@0.149.0`).
+  `tests/checks-v372.cjs` checks the figure's file and its cache, "My character" and its code, and builds every kind of vehicle at every detail (needs three.js too).
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -213,7 +214,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `126-dwg-spline.js` (since v371) — curves: an object keeps its points in `cv` and the drawn line in `pts`, so everything that reads `pts` needs no change. `dwSpSync` keeps the two together
   whatever moved the line. Areas of kind `gnd` have `gs` (surface), `kb` (kerb) and `gl` (grass); `dwSpOver(d)` says which lies in or on which
 - `127-dwg-film3d.js` (since v371) — the film with motion blur, its MP4 and WebM writers, and `dwMvClock`, which lets the page's clock go by the film while the tour is filmed
-- `128-dwg-model3d.js` (since v371) — the 3D files: `dwMxTris` answers what 37 writes, with `inst` for things kept once or turning on a hinge. It is the last file and holds `_dwNetReady`
+- `128-dwg-model3d.js` (since v371) — the 3D files: `dwMxTris` answers what 37 writes, with `inst` for things kept once or turning on a hinge
+- `129-dwg-figure.js` (since v372) — the lifelike person of the 3D walk: reads `models/figure.bin`, moves its face by what is chosen, grows hair and beard, bends it by the bones of 115
+- `130-dwg-me-panel.js` (since v372) — the window "My character" with every choice, and the private code (`mpCode`, `mpRead`)
+- `131-dwg-bodies.js` (since v372) — the bodies, faces, lamps, wheels, racks and lettering of the vehicles of 117. It is the last file and holds `_dwNetReady`
+- `models/figure.bin` (since v372) — the data of the figure, made by `tools/figure/bake.py` from MakeHuman's models (CC0 1.0). A new one needs a new `FIG_CACHE` in `sw.js`
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").

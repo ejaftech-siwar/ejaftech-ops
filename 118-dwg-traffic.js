@@ -1,4 +1,4 @@
-// Girêk — ELV Drawings (v369) · vehicles that move in the walk
+// Girêk — ELV Drawings (v369, v372) · vehicles that move in the walk
 // ═══════════════════════════════════════════════════════════════════════════
 //  1. The picture of a moving vehicle: wheels that turn, brake lamps, a plate
 //     of its own, lamps in the evening, a trailer on its pin. Its shade on the

@@ -19,6 +19,39 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v372 — 2026-12-30
+Built on v371. No new rule, no new APK. Three new modules (129 to 131), loaded with the drawing editor, and one new data file of 2.5 MB that is fetched when somebody first shows the person of the walk.
+
+### Why
+On a phone the person of v368 looked unreal, and the vehicles of v369 looked plain. Asked for: a figure that looks like a real person, with more choices of hair, beard and head, and more realistic vehicles, with more choices.
+
+### 1. The person who walks (129)
+- A real human mesh in place of drawn shapes: head, eyes that blink, hands, clothes with folds, shoes. It walks, runs, presses, sits at the wheel and is seen by the drawing's cameras as before.
+- Until its file is on the phone, or when it cannot come, the figure of v368 stands in. The file is kept through later updates.
+
+### 2. My character (130)
+- Pages for hair, beard, eyes, face, body, clothes and the code. 13 cuts of hair with four kinds of sides, 9 beards with length and thickness, hairline, brows, eye colour, six frames of glasses with tints, about 100 measures of the face in groups and some ready faces, build, muscles and belly.
+- Clothes: quilted, work and safety vest, field jacket, suit; T-shirt, polo, long shirt; jeans, plain and cargo trousers, dungarees; four kinds of shoes; helmet, cap, woollen hat.
+- "Private code": copies a look as a line of text and reads it on another phone. It holds no name and no picture. A look stays on the phone, it is in no drawing and is sent nowhere. What was chosen in v368 stays.
+- The first figure has an ordinary face, nobody's.
+
+### 3. The vehicles (131, 117)
+- New bodies for cars, pick-ups, vans, buses and the cabs of lorries: one surface that runs round the corners, with even seams, lamps with their parts, grilles, bumpers, mirrors, eight patterns of wheels, and a cabin with seats and dashboard. No maker's marks.
+- 13 more kinds, 35 in all: small city car, sports coupé, estate, compact crossover, large saloon, electric saloon, people carrier, square off-roader, large pick-up, small van, passenger van, lorry with a flat bed, concrete mixer.
+- To choose, on the drawing and in "Drive a vehicle": 23 colours, finish (glossy, metallic, pearl, matt), roof colour, wheels and their colour, tint, trim, roof rack (rails, bars, box, basket, ladder), lettering and its colour. Buses and lorries: finish, roof, windows, lettering.
+- The traffic of the walk uses the new kinds.
+
+### Files
+New: 129-dwg-figure.js, 130-dwg-me-panel.js, 131-dwg-bodies.js, models/figure.bin, tools/figure/ (makes that file, not loaded by the app), tests/checks-v372.cjs.
+Changed: 01, 12, 67, 109, 115, 117, 118, 119, 122, 128, app.css, sw.js, build-min.js, audit-package.js, README.md, tests/checks-v371.cjs, tests/browser-test.mjs. `_dwNetReady` moved from 128 to 131.
+The data of the figure comes from MakeHuman's models (CC0 1.0).
+
+### Known limits
+- Not tried on a real phone. The pictures were looked at in a browser without a graphics card, so the speed on a phone is not known; "Lighter" quality draws both with less detail.
+- The figure's file needs a signal once.
+- Sizes and turning circles of the new kinds are typical ones, as those of v369.
+- Someone still on v371 sees a vehicle of a new kind as the first kind of its group, and none of the new choices.
+
 ## v371 — 2026-12-30
 Built on v370. No new rule, no new APK. Nine new modules (120 to 128), loaded with the drawing editor.
 

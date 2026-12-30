@@ -43,7 +43,7 @@ const CACHE = 'ejaftech-v372';
 // v303: the DWG reader's own cache. Change this name only when LibreDWG's files in vendor/libredwg/
 // are replaced by a new version of the reader.
 const DWG_CACHE = 'girek-libredwg-0.9.11';
-// v370: the figure of the 3D walk (2.5 MB) comes when somebody first shows it, and stays.
+// v372: the figure of the 3D walk (2.5 MB) comes when somebody first shows it, and stays.
 // A new models/figure.bin needs a new name here.
 const FIG_CACHE = 'girek-figure-1';
 
@@ -192,7 +192,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["26ce3a438ccc249015d525ce12d01c13",64741],
+  "min/67-home.js":["27225083fa4dbf6c4a26be32587f6daf",65655],
   "min/28-dwg-editor.js":["3a9d1577bfa9bd0508ba82c9548dd207",127732],
   "min/29-dwg-export.js":["2ace502c5ba953bde9d23fa478e80d23",77505],
   "min/30-dwg-arch.js":["de48f8fac5dbef4a6c45e9a168229c6a",43112],
@@ -275,9 +275,9 @@ const FILES = /*files*/{
   "min/114-dwg-sim-zeta.js":["1e8c18e09a4741edb444192d1b8cabcf",26288],
   "min/115-dwg-me.js":["7b70d0b90953a1d356e0291ad932ba03",38430],
   "min/116-dwg-me-walk.js":["f80a57fcfdad8017dec4c4f18f9f3d17",15675],
-  "min/117-dwg-cars.js":["82a808d01cd0d7f8a743209f06030322",50114],
-  "min/118-dwg-traffic.js":["560437f65db1dae629813b91d04c596b",16168],
-  "min/119-dwg-drive.js":["24a26e5ea375151d6342c056829f65bc",55909],
+  "min/117-dwg-cars.js":["470afa049904fd97f3a8a79e244c0984",50114],
+  "min/118-dwg-traffic.js":["0a41e91e6417e7d9c312599db8debb41",16168],
+  "min/119-dwg-drive.js":["fc90e5980bf167c77725a34a4961f171",55909],
   "min/120-dwg-instance.js":["410dd25e8195f321f5b47c997154d68b",9386],
   "min/121-dwg-frame.js":["6ca029116988f423c441917e8cfd32a3",13882],
   "min/122-dwg-surface.js":["af43dc2921769c85547c601b34416d24",11964],
@@ -287,9 +287,9 @@ const FILES = /*files*/{
   "min/126-dwg-spline.js":["0742235f295caa961bc09b7b060994ef",15655],
   "min/127-dwg-film3d.js":["10a60cdb919f3c4f9f907802ae330036",16255],
   "min/128-dwg-model3d.js":["aeb7751d40e46d38f16b5ac5a2cb2ede",6980],
-  "min/129-dwg-figure.js":["794b3b7276951aa64721c0477db345b8",46723],
+  "min/129-dwg-figure.js":["9516dcc970699a8fc318578685082265",46932],
   "min/130-dwg-me-panel.js":["4f4ffd075d0296a9d2acf8fcc1de6a21",11638],
-  "min/131-dwg-bodies.js":["2ed502a9889e7cb94e38fe33005e87f8",43724],
+  "min/131-dwg-bodies.js":["5d8ce19615bb91f0562dbd63739cfd88",43739],
   "min/48-qhse.js":["0b85d76fb9a5dd4a3e2068f9bc004094",75830],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
@@ -603,7 +603,7 @@ self.addEventListener('fetch', (e) => {
   // v347: other servers are left to the browser. With no signal the app's own page was
   // given as their answer, with "200 OK": an e-mail that never left read "sent ✓".
   if (!sameOrigin || e.request.method !== 'GET') return;
-  // v370: the figure, from its own cache once it is here
+  // v372: the figure, from its own cache once it is here
   if (e.request.method === 'GET' && new URL(url).origin === self.location.origin && /\/models\/figure\.bin$/.test(new URL(url).pathname)) {
     e.respondWith((async () => {
       const c = await caches.open(FIG_CACHE), hit = await c.match(e.request, {ignoreSearch:true});
