@@ -220,6 +220,3 @@ if(typeof dwGsOnSet === "function"){
   };
 }
 Object.assign(window, {DW_TP, dwTpPlace, dwTpAuto, dwTpFit, dwTpLine, dwTpChecks, dwTpAlong, dwTpWalls, dwTpZ, dwTpFld, dwTpHTML, dwTpHint});
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

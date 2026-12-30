@@ -545,7 +545,7 @@ function _dwTsRest(c, q, u, over){
     const first = i === 0, last = i === gaps.length - 1, A = over && !first && q.parts[i - 1], B = over && !last && q.parts[i], ca = A ? _dwTsRail(A.r, A.sb, A.sa, way(a)) : 0, cb = B ? _dwTsRail(B.r, B.sa, B.sb, way(b, 1)) : 0, trim = b - a > ca + cb + 0.03; if(trim){ a += ca; b -= cb; }
     if(b - a < 0.02 && !(first && c.from) && !(last && c.to)) return; const P = []; let s = 0;
     for(let k = 2; k < p.length; k += 2){ const l = Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]) / u; if(l > 1e-6){ const x = Math.max(0, Math.min(1, (a - s) / l)), y = Math.max(0, Math.min(1, (b - s) / l)); if(b >= s - 1e-9 && a <= s + l + 1e-9 && (y > x || !P.length && k === p.length - 2)){ if(!P.length) P.push(p[k - 2] + (p[k] - p[k - 2]) * x, p[k - 1] + (p[k + 1] - p[k - 1]) * x); P.push(p[k - 2] + (p[k] - p[k - 2]) * y, p[k - 1] + (p[k + 1] - p[k - 1]) * y); } } s += l; }
-    if(P.length === 2) P.push(P[0], P[1]); if(P.length < 4) return; const o = Object.assign({}, c, {pts:P, from:first ? c.from : "", to:last ? c.to : ""}); out.push(o); if(!over || !trim) return;
+    if(P.length === 2) P.push(P[0], P[1]); if(P.length < 4) return; const o = Object.assign({}, c, {pts:P, from:first ? c.from : "", to:last ? c.to : "", rp:(first ? 0 : 1) + (last ? 0 : 2)}); out.push(o); if(!over || !trim) return;
     const up = [ca && A, cb && B].filter(x => x && !_dwTsHid(x.r)).map(x => x.r.z + x.r.h + 0.022); if(up.length) o.rz = Math.max(...up); if(ca && A && !_dwTsHid(A.r)) A.in1 = {E:[P[0] / u, P[1] / u], o}; if(cb && B && !_dwTsHid(B.r)) B.in0 = {E:[P[P.length - 2] / u, P[P.length - 1] / u], o};
   });
   return out;

@@ -523,12 +523,20 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
   const trays = {}, items = {}, idx = {};
   (d.trays || []).forEach(t => { trays[t.id] = t; });
   (d.items || []).forEach(it => { items[it.id] = it; });
+  const J = typeof dwCkStart === "function" ? dwCkStart(d, K, X, Y, mat, ceilOf, cut, root) : null;      // v375: cables of their own thickness, fixed to the ceiling and the walls (133); pipes are drawn here
   let segs = 0, way = null; const oC = !S.opt || S.opt.cab !== false, oP = !S.opt || S.opt.pipe !== false;      // v367: cables and pipes are shown apart
   if(oC && typeof dwCwLay === "function") try{ way = dwCwLay(d); }catch(e){ console.warn("3d cable ways", e); }      // v367: along the walls, not across the room
   (d.cables || []).forEach(c => {
     const T = DW_CABLES[c.t] || DW_CABLES.cat6, w = way && way.get(c), p = w ? w.P.flat() : c.pts || []; if(T.pipe ? !oP : !oC) return;
     if(p.length < 4 || segs > 6000) return;
-    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(w) z += z < 1 ? Math.min(w.n * CW_LANE, Math.max(0, ((typeof dw3pVoid === "function" && dw3pVoid(d, p[0], p[1])) || 0.4) - 0.08 - z)) : -w.n * CW_LANE; if(c.rz > 0) c.rzAt = z;      // v375: side by side: down from the ceiling, up from the slab (under a raised floor they went into the slab)
+    let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(J && !T.pipe){      // v375
+      if(c.rz > 0) c.rzAt = z; if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p); if(z > cut) return; segs += p.length / 2;
+      dwCkTake(J, {c, T, w, p, z, E:[c.from, c.to].map((id, i) => {
+        const it = items[id], e = it ? _dw3RtEndAt(it, ceilOf, z) : null; if(e == null) return null; const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), n = i ? p.length : 2, h = w && w.ends && w.ends[i];
+        return {it, z:Math.min(e, cut), x:X(q ? q[0] : p[n - 2]), y:Y(q ? q[1] : p[n - 1]), n:h && h.length > 3 ? [h[2], h[3]] : dwCkFace(it, d), c:typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)};
+      })}); return;
+    }
+    if(w) z += z < 1 ? Math.min(w.n * CW_LANE, Math.max(0, ((typeof dw3pVoid === "function" && dw3pVoid(d, p[0], p[1])) || 0.4) - 0.08 - z)) : -w.n * CW_LANE; if(c.rz > 0) c.rzAt = z;      // v375: side by side: down from the ceiling, up from the slab (under a raised floor they went into the slab)
     if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p);      // v347: under the asphalt of a site it was not to be seen
     if(z > cut) return;
     const od = Number(c.od) > 0 ? Number(c.od) : T.od || 6;
@@ -556,14 +564,16 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
       K.rod(root, [x1, y1, z], [0, 0, dz > 0 ? 1 : -1], Math.abs(dz), r, col);
     });
   });
+  if(J) dwCkEnd(J);
   if(oP && typeof dw3GpFit === "function") dw3GpFit(root, X, Y, mat, ceilOf);          // v316: tees, caps, hoses
 }
 // Conduits are round: at their height (buried ones at the ground), with the drop.
 function dw3RtConduit(root, X, Y, mat, ceilOf){
   if(typeof _dw3MdKit !== "function") return;
   const S = _dw3, d = S.d, K = _dw3MdKit(mat), cut = (typeof dw3CutH === "function" ? dw3CutH() : (S.opt && S.opt.cut ? 1.2 : Infinity));
+  const J = typeof dwCkStart === "function" ? dwCkStart(d, K, X, Y, mat, ceilOf, cut, root) : null;      // v375: with bends, couplers and saddles (133); those in the ground are drawn here
   (d.trays || []).forEach(t => {
-    if(t.t !== "conduit" || (t.pts || []).length < 4) return;
+    if(t.t !== "conduit" || (t.pts || []).length < 4) return; if(J && !(Number(t.z) < 0) && dwCkConduit(J, t)) return;
     const p = t.pts, r = (Number(t.w) || DW_TRAY.conduit.dw) / 2000, col = dwRtCondCol(t);
     const z = Number(t.z) < 0 ? 0.03 + r + (typeof dwSiteGroundTop === "function" ? dwSiteGroundTop(d, p) : 0) : dwTrayZ(t);      // v347
     if(z > cut) return;
@@ -576,7 +586,7 @@ function dw3RtConduit(root, X, Y, mat, ceilOf){
     const vt = Math.max(0, Number(t.vert) || 0), n = p.length;
     if(vt > 0 && z > 0.1) K.rod(root, [X(p[n - 2]), Y(p[n - 1]), z], [0, 0, -1], Math.min(vt, z), r, col);
   });
-  void ceilOf;
+  if(J) dwCkEnd(J);
 }
 
 // The last function of this file: APP_PARTS waits for it.
