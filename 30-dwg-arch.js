@@ -927,10 +927,7 @@ function _dwaRoomTag(info, d, out, C, screen, tb){
   }
   const col = !ok && screen ? "#E65100" : C.txt, lb = {p:2};
   // v375: when something stands there it steps aside, no further than its room reaches: up, down, left, right
-  if(ok && info.poly){
-    const P = info.poly, n = P.length, L = [Infinity, Infinity, Infinity, Infinity], see = (a, b, c, e, at, on, k) => { if(a > at === b > at) return; const v = c + (e - c) * (at - a) / (b - a) - on; if(v >= 0) L[k] = Math.min(L[k], v); else L[k + 1] = Math.min(L[k + 1], -v); };
-    for(let i = 0; i < n; i += 2){ const j = (i + 2) % n; see(P[i], P[j], P[i + 1], P[j + 1], x, y, 0); see(P[i + 1], P[j + 1], P[i], P[j], y, x, 2); } if(L.every(isFinite)) lb.in = [L[0], L[1], L[3], L[2]];
-  }
+  if(ok && info.poly){ const L = dwLbIn(info.poly, x, y); if(L) lb.in = L; }
   out.push({t:"x", s:name, x, y:y + h * 0.15, h:h * 1.2, r:0, al:"c", va:"b", co:col, b:true, L:"A-AREA-IDEN", lb});
   const line2 = [r.no, ok ? dwFmtM(info.area) + " m²" : screen ? (info.dup ? "two rooms in one space" : "not closed") : ""].filter(Boolean).join(" · ");
   if(line2 && two) out.push({t:"x", s:line2, x, y:y - h * 0.15, h:h * 0.92, r:0, al:"c", va:"t", co:!ok && screen ? col : C.sub, b:false, L:"A-AREA-IDEN", lb:{p:2.5}});

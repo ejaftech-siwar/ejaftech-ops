@@ -511,9 +511,9 @@ function dwPaintBg(P, d, bg, xf, A, opt){
 }
 // v351: numbers and tags take the free places beside their symbol, as on the screen (79), so that none is printed over another. The name of
 // a room and its area stay one under the other and go a little higher or lower when a device stands there; the text of a cable or a tray
-// may slide along it, no further than it is long, or go to its other side, and is left out where nothing is free (the schedule has it).
-function _dwHeldAlt(p){
-  const q = p.lb, w = p.h * dwTextEm(p.s, !!p.b), a = (p.r || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), half = q.L > 0 ? Math.max(0, (q.L - w) / 2) : w * 2.1, fw = q.fb ? q.fb[0] : half, bk = q.fb ? q.fb[1] : half, K = [0]; [0.35, 0.7, 1.06, 1.5, 2.1, 3, 4.2, 6].forEach(k => { if(k * w <= fw) K.push(k * w); if(k * w <= bk) K.push(-k * w); }); if(fw > 0) K.push(fw); if(bk > 0) K.push(-bk);
+// may slide along it, no further than it is long, or go to its other side, where no wall and no other cable runs through it if there is such a place (v375), and is left out where nothing is free (the schedule has it).
+function _dwHeldAlt(p, em){      // em (v375): how wide the words are, as measured already
+  const q = p.lb, w = p.h * (em || dwTextEm(p.s, !!p.b)), a = (p.r || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), half = q.L > 0 ? Math.max(0, (q.L - w) / 2) : w * 2.1, fw = q.fb ? q.fb[0] : half, bk = q.fb ? q.fb[1] : half, K = [0]; [0.35, 0.7, 1.06, 1.5, 2.1, 3, 4.2, 6].forEach(k => { if(k * w <= fw) K.push(k * w); if(k * w <= bk) K.push(-k * w); }); if(fw > 0) K.push(fw); if(bk > 0) K.push(-bk);
   const dn = q.o ? Math.sign(q.o) * (2 * Math.abs(q.o) + p.h * 0.8) : p.h * 1.05, out = []; [0, -dn].forEach(e => K.forEach(k => { if(e || k) out.push([p.x + k * c - e * s, p.y + k * s + e * c]); })); return out;
 }
 function _dwPaintHeld(P, L, xf, bg, A, Ln){

@@ -717,6 +717,12 @@ function dwCablePrims(c, d, opt){
   }
   return out;
 }
+// How far a room or an area reaches from x, y: up, down, left, right (v375). A name in it may step aside that far when something stands there
+function dwLbIn(P, x, y){
+  const n = P.length, L = [Infinity, Infinity, Infinity, Infinity], see = (a, b, c, e, at, on, k) => { if(a > at === b > at) return; const v = c + (e - c) * (at - a) / (b - a) - on; if(v >= 0) L[k] = Math.min(L[k], v); else L[k + 1] = Math.min(L[k + 1], -v); };
+  for(let i = 0; i < n; i += 2){ const j = (i + 2) % n; see(P[i], P[j], P[i + 1], P[j + 1], x, y, 0); see(P[i + 1], P[j + 1], P[i], P[j], y, x, 2); }
+  return L.every(isFinite) ? [L[0], L[1], L[3], L[2]] : null;
+}
 const DW_ZONE_KIND = {
   zone:{lb:"Detection zone", c:"#C62828", fill:0.93},
   area:{lb:"Area",           c:"#455A64", fill:0.95},
@@ -732,7 +738,7 @@ function dwZonePrims(z, d){
   for(let i = 0; i < pts.length; i += 2){ cx += pts[i]; cy += pts[i + 1]; }
   cx /= pts.length / 2; cy /= pts.length / 2;
   const lb = z.lb || (z.t === "hot" ? (z.cont ? "HOT AISLE (CONTAINED)" : "HOT AISLE") : z.t === "cold" ? (z.cont ? "COLD AISLE (CONTAINED)" : "COLD AISLE") : z.t === "rf" ? "RAISED FLOOR" : "");
-  if(lb) out.push({t:"x", s:lb, x:cx, y:cy, h:dwTxtH(d) * 1.1, r:Number(z.r) || 0, al:"c", va:"m", co:Z.c, b:true, lb:{p:4}});
+  if(lb){ const q = {p:4}, L = Number(z.r) ? null : dwLbIn(pts, cx, cy); if(L) q.in = L; out.push({t:"x", s:lb, x:cx, y:cy, h:dwTxtH(d) * 1.1, r:Number(z.r) || 0, al:"c", va:"m", co:Z.c, b:true, lb:q}); }
   return out;
 }
 function dwNotePrims(n, d){
