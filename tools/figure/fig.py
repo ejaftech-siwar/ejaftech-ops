@@ -34,7 +34,7 @@ def rest(grip=0.0,curl=(14,22,14)):
         pal=np.cross(H('finger2-1.'+s)-H('wrist.'+s),H('finger5-1.'+s)-H('wrist.'+s))
         for f in range(1,6):
             for k in range(1,4):
-                b=f'finger{f}-{k}.{s}'; d=TL(b)-H(b); ax=np.cross(d,pal)*S; ax/=np.linalg.norm(ax)
+                b=f'finger{f}-{k}.{s}'; d=TL(b)-H(b); ax=-np.cross(d,pal)*S; ax/=np.linalg.norm(ax)
                 g=(curl[k-1]*(1+.12*(f-2)) if f>1 else (6,8,8)[k-1]); g2=(62,78,48)[k-1] if f>1 else (18,30,40)[k-1]; a=np.radians(g+(g2-g)*grip)
                 R[b]=lambda Rp,ax=ax,a=a:Ro.from_rotvec(Rp@ax*a).as_matrix()
         lg=H('foot.'+s)-H('upperleg01.'+s); R['upperleg01.'+s]=lambda Rp,lg=lg,S=S:align(Rp@lg,(S*.006,-1,-.012))
