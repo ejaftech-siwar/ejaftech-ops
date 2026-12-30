@@ -302,7 +302,7 @@ function dw3EnvPlace(root, it, d, X, Y, K){
         for(let i = u0; i < u0 + o.u; i++) used.push(i);
         const DD = Math.max(0.15, Math.min(dp - 0.18, D));
         const g = _dw3EnvRackUnit(K, it.k, DD, Math.min(0.44, rw - 0.12), o.u * 0.0445 - 0.002, o);
-        return _dw3EnvOnRack(root, g, rack, d, X, Y, dp / 2 - 0.08 - DD / 2, 0, 0.1 + 0.08 + (u0 - 1) * 0.0445);
+        return _dw3EnvOnRack(root, g, rack, d, X, Y, dp / 2 - 0.08 - DD / 2, 0, DW3_RK_Z0 + (u0 - 1) * 0.0445);
       }
     } else if(it.k === "env_rpdu"){                                                                // at the back, on the side
       const m = (_dw3EnvSlots.get(root) || (_dw3EnvSlots.set(root, {}), _dw3EnvSlots.get(root)));

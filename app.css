@@ -2364,7 +2364,7 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-rk3-prev img{display:block;max-width:100%;max-height:58vh;max-height:58dvh;object-fit:contain;cursor:zoom-in}
 .dw-rk3-prev.big{display:block;overflow:auto;max-height:66vh;max-height:66dvh;-webkit-overflow-scrolling:touch}
 .dw-rk3-prev.big img{max-width:none;max-height:none;width:230%;cursor:zoom-out}
-.dw-rk3-z{position:sticky;align-self:flex-end;right:8px;bottom:8px;float:right;margin:-44px 8px 8px 0;width:36px;height:36px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.92);color:#1B3A6B;font-size:20px;line-height:1;cursor:pointer}
+.dw-rk3-z{position:sticky;align-self:flex-end;right:8px;bottom:8px;float:right;margin:-44px 8px 8px 0;width:36px;height:36px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.92);color:var(--t1B3A6B,#1B3A6B);font-size:20px;line-height:1;cursor:pointer}
 .dw-rk3-prev .dw-note{margin:12px}
 .dw-rk3-btn{width:100%;margin:8px 0 2px}
 /* v340: material requests */
@@ -2578,7 +2578,7 @@ svg.sh-th{flex:none}
 .dw-rack-v .dw-rk-el{cursor:pointer}
 .dw-rack-v .dw-rk-el + .dw-rk-el{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
 .dw-rack-v .dw-note{margin:6px 4px 2px;text-align:center}
-.dw-eq.at{outline:2px solid #1565C0;outline-offset:1px;border-radius:8px;animation:dwEqAt 1.2s ease-out 1}
+.dw-eq.at{outline:2px solid var(--s1565C0,#1565C0);outline-offset:1px;border-radius:8px;animation:dwEqAt 1.2s ease-out 1}
 @keyframes dwEqAt{0%{background:rgba(21,101,192,.22)}100%{background:transparent}}
 .dw-rack-l{flex:1 1 280px;min-width:0}
 .dw-rack > select{margin-bottom:8px}

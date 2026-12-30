@@ -412,7 +412,7 @@ function dw3pRackPlace(root, it, d, X, Y, K){
   const u0 = _dw3pFreeU(rack, used, n); if(!u0) return false;
   for(let i = u0; i < u0 + n; i++) used.push(i);
   const p = rack.p || {}, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000, a = (Number(rack.a) || 0) * Math.PI / 180;
-  const D = Math.max(0.2, Math.min(dp - 0.18, 0.45)), lx = dp / 2 - 0.08 - D / 2, z = 0.1 + 0.08 + (u0 - 1) * 0.0445 + dw3pLift(rack, d);
+  const D = Math.max(0.2, Math.min(dp - 0.18, 0.45)), lx = dp / 2 - 0.08 - D / 2, z = DW3_RK_Z0 + (u0 - 1) * 0.0445 + dw3pLift(rack, d);
   const g = _dw3pRackUnit(K, it.k, D, Math.min(0.44, w - 0.12), n * 0.0445 - 0.002);
   g.position.set(X(Number(rack.x) || 0) + Math.cos(a) * lx, Y(Number(rack.y) || 0) + Math.sin(a) * lx, z);
   g.rotation.z = a;

@@ -2224,21 +2224,21 @@ head("10zb. v340 · RACK IN 3D, DRAWING SET, MATERIAL REQUESTS, SITES MAP");
           {id:"c",u:30,h:2,t:"server",n:"SRV1",w:600,kg:28,dep:750},{id:"d",u:35,h:1,t:"pdu",n:"PDU",sd:"r",ports:8},{id:"e",u:42,h:2,t:"other",n:"TOO HIGH"}];
         const rk={id:"rk",k:"dc_rack",tag:"DC1.A01",x:0,y:0,p:{u:42,w:600,d:1000,eq,rt:"floor"}};
         const d={id:"x",title:"T",paper:"A3",items:[rk],plinks:[{a:"E:rk:a:3",b:"E:rk:b:5"}],cables:[],zones:[],walls:[]};
-        const U=dwRk3Units(rk,d), asp=[{v:"iso",a:0.75},{v:"front",a:0.4},{v:"rear",a:0.4}];
-        const L3=dwRk3Layout(rk,d,"A3",asp), L1=dwRk3Layout(rk,d,"A1",asp), pages=dwRk3PageList(rk,d,"A3",asp);
+        const U=dwRk3Units(rk,d);
+        const L3=dwRk3Layout(rk,d,"A3"), L1=dwRk3Layout(rk,d,"A1"), pages=dwRk3PageList(rk,d,"A3");
         const mr={lines:[{qty:12,appr:10,rec:4},{qty:300,rec:0}]};
         const big=JSON.parse(JSON.stringify(rk)); big.p.eq=Array.from({length:60},(_, i)=>({id:"z"+i,u:(i%42)+1,h:1,t:"patch",n:"P"+i}));
         return {order:U.map(r=>r.q.id).join(""), rear:U.filter(r=>r.rear).length, out:U.filter(r=>r.out).length, used:U.find(r=>r.q.id==="a").used.has("3"),
-          ports:U.map(r=>r.q.t==="switch"?r.np+"+"+r.sfp:"").join(""), N3:L3.N, N1:L1.N, rows1:L3.rows1>0, pages:pages.length, bigPages:dwRk3PageList(big,Object.assign({},d,{items:[big]}),"A4",asp).length,
+          ports:U.map(r=>r.q.t==="switch"?r.np+"+"+r.sfp:"").join(""), N3:L3.N, N1:L1.N, pages:pages.map(p=>p.k).join(), bigPages:dwRk3PageList(big,Object.assign({},d,{items:[big]}),"A4").map(p=>p.k).join(),
           mr:mrTotals(mr), x:Math.round(_mapX(44,10)), y:Math.round(_mapY(36,10)), lat:Math.round(_mapLat(_mapY(36.19,15),15)*1e4)/1e4};
       })()`, ctx);
     }catch(e){ out = {err:e.message}; }
     // top to bottom: a U42, then e (also from U42, entered later, and running out of a 42 U rack), b U40, d U35 rear, c U30–31
     check(out && !out.err && out.order === "aebdc" && out.rear === 1 && out.out === 1 && out.used === true && out.ports === "48+4",
           "the rack's units run top to bottom, rear and outside-the-rack units are marked, patched ports and SFPs are known", "the rack's unit list is wrong", JSON.stringify(out));
-    // 2057 mm high: at 1 : 10 two elevations need 120 mm + margins, more than half an A3 area (268 mm) → 1 : 20; A1 takes 1 : 5
-    check(out && out.N3 === 20 && out.N1 === 5 && out.rows1 && out.pages === 1 && out.bigPages >= 2,
-          "the elevations take the largest scale that fits (A3 1 : 20, A1 1 : 5) and a long unit list runs onto continuation sheets", "the rack sheet's layout is wrong", JSON.stringify(out));
+    // v375: one side on a sheet, its list beside it. 2057 mm high: 206 mm at 1 : 10 on an A3 (it was 1 : 20, letters too small to read), 1 : 5 on an A1
+    check(out && out.N3 === 10 && out.N1 === 5 && out.pages === "front,rear,3d" && out.bigPages === "front,3d",
+          "the elevations take the largest scale that fits (A3 1 : 10, A1 1 : 5): the front, the rear and the 3D views have a sheet each, the unit list stands beside its elevation however long it is", "the rack sheet's layout is wrong", JSON.stringify(out));
     // approved 10 + 300 = 310, 4 received → 1 %; Web Mercator at zoom 10: x = (44+180)/360·262144 = 163112, y(36°) = (0.5 − ln((1+sin36°)/(1−sin36°))/4π)·262144 ≈ 102,940
     check(out && out.mr.q === 310 && out.mr.got === 4 && out.mr.pct === 1 && out.x === 163112 && Math.abs(out.y - 102940) <= 2 && out.lat === 36.19,
           "material request totals use the approved quantity; the map's Web Mercator maths round-trips", "the request totals or the map maths are wrong", JSON.stringify(out));

@@ -417,6 +417,8 @@ function _dw3MdBar(K, D, W, H, boom){
   return g;
 }
 // Rack: frame, glass front door, the equipment from its elevation, two PDUs.
+// v375: where U1 of a rack begins in the 3D view, metres above its foot. At 0.18 the highest unit stood behind the head of the door
+const DW3_RK_Z0 = 0.13;
 function _dw3MdRack(K, it){
   const g = new THREE.Group(), p = it.p || {}, U = Number(p.u) || 42, h = U * 0.0445 + 0.2, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000;
   const fr = "#1F252C", base = 0.1, rt = typeof dwEnType === "function" ? dwEnType(it) : "floor", open = rt === "open2" || rt === "open4";
@@ -429,7 +431,7 @@ function _dw3MdRack(K, it){
   K.box(g, 0, 0, h - 0.04, dp, w, 0.04, fr);                                                                // roof
   K.box(g, -dp * 0.2, 0, h, dp * 0.3, w * 0.5, 0.004, "#0E1013");                                         // cable entry
   // the equipment, where the elevation puts it
-  const z0 = base + 0.08, eqD = Math.min(dp - 0.18, 0.8), ex = dp / 2 - 0.08 - eqD / 2;
+  const z0 = DW3_RK_Z0, eqD = Math.min(dp - 0.18, 0.8), ex = dp / 2 - 0.08 - eqD / 2;
   (p.eq || []).forEach(q => {
     const u0 = Math.max(1, Number(q.u) || 1), uh = Math.max(1, Number(q.h) || 1); if(u0 + uh - 1 > U) return;
     const Q = DW_EQ[q.t] || DW_EQ.other, zb = z0 + (u0 - 1) * 0.0445;

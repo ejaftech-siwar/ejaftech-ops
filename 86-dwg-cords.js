@@ -373,14 +373,16 @@ function dwPcDress(C, F){
     lanes[g].w = x - xs; const pos = m => m.q.at[m.e]; if(!s) return;
     if(!l.cm) fam(L).forEach(M => [F.ye - 0.014, F.ye * 0.45].forEach((y, i) => { if(!i || M.length > 3) tie(M.filter(m => m.y < y - 0.03), s * y, 0.01, pos); }));
   });
+  // how many places p apart a honeycomb has inside w x h
+  const room = (p, w, h) => { let n = 0; const m = Math.ceil(Math.max(w, h) / p) + 1; for(let j = -m; j <= m; j++) for(let i = -2 * m; i <= 2 * m; i++) if(Math.abs((i + (j & 1) / 2) * p) <= (w - p) / 2 + 1e-9 && Math.abs(j * p * 0.866) <= (h - p) / 2 + 1e-9) n++; return n; };
   // a round bundle: n places on a honeycomb inside w x h, the nearest to its middle first, then in order from the rail outwards
   const comb = (n, p, w, h) => { let L = []; for(let k = p; k > p * 0.2; k *= 0.94){ const m = Math.ceil(Math.max(w, h) / k) + 1; L = []; for(let j = -m; j <= m; j++) for(let i = -2 * m; i <= 2 * m; i++){ const x = (i + (j & 1) / 2) * k, y = j * k * 0.866; if(Math.abs(x) <= (w - k) / 2 + 1e-9 && Math.abs(y) <= (h - k) / 2 + 1e-9) L.push([x, y]); } if(L.length >= n) break; } const q = Math.max(w, h) > 0 ? Math.max(1, Math.sqrt(n) * p / Math.max(0.001, Math.min(w, h))) : 1, ax = w > h ? q : 1, ay = h > w ? q : 1; return L.sort((a, b) => Math.hypot(a[0] / ax, a[1] / ay) - Math.hypot(b[0] / ax, b[1] / ay) || a[1] - b[1] || a[0] - b[0]).slice(0, n).sort((a, b) => a[1] - b[1] || a[0] - b[0]); };
   // down the sides
   [-1, 1].forEach(s => {
-    const L = Q.filter(q => !q.dir && q.s === s), H = F.ch; if(!L.length) return; let y = H.y0; const wide = H.y1 - H.y0, Fm = fam(L).map(M => ({M, p:pit(M), w:pit(M) * (Math.sqrt(M.length * 1.12) + 0.45)})), sum = Fm.reduce((a, f) => a + f.w, 0) + 0.003 * (Fm.length - 1), len = q => Math.abs(q.la.z - q.lb.z);
+    const L = Q.filter(q => !q.dir && q.s === s), H = F.ch; if(!L.length) return; let y = H.y0; const wide = H.y1 - H.y0, Fm = fam(L).map(M => { const p = pit(M); let w = p * (Math.sqrt(M.length * 1.12) + 0.45); while(w < 0.3 && room(p, Math.min(w, H.x1 - H.x0), w) < M.length) w *= 1.03; return {M, p, w}; }), sum = Fm.reduce((a, f) => a + f.w, 0) + 0.003 * (Fm.length - 1), len = q => Math.abs(q.la.z - q.lb.z);
     Fm.forEach(f => { const w = sum <= wide ? f.w : (wide - 0.003 * (Fm.length - 1)) * f.w / Math.max(1e-6, sum - 0.003 * (Fm.length - 1)), K = comb(f.M.length, f.p, sum <= wide ? Math.min(f.w, H.x1 - H.x0) : H.x1 - H.x0, w); f.M.sort((a, b) => len(a) - len(b) || Math.max(b.la.z, b.lb.z) - Math.max(a.la.z, a.lb.z) || a.at.a[0] - b.at.a[0]).forEach((q, i) => { const t = K[i] || [0, 0]; q.v = [(H.x0 + H.x1) / 2 + t[0], s * (y + w / 2 + t[1])]; }); y += w + 0.003; });
     const lo = Math.min(...L.map(q => Math.min(q.la.z, q.lb.z))), hi = Math.max(...L.map(q => Math.max(q.la.z, q.lb.z))), n = Math.max(1, Math.round((hi - lo) / 0.2)); if(hi - lo < 0.07) return;
-    for(let i = 0; i < n; i++){ const z = lo + (hi - lo) * (i + 0.5) / n; rings.push([s, z, Math.min(H.y1, y + 0.002)]); const z2 = z + Math.min(0.05, (hi - lo) / n * 0.3); Fm.forEach(f => { const T = f.M.filter(q => Math.min(q.la.z, q.lb.z) < z2 - 0.02 && Math.max(q.la.z, q.lb.z) > z2 + 0.02); if(T.length < 2) return; const r = Math.max(...T.map(q => q.c.r)) + 0.0009, X = T.map(q => q.v[0]), Y = T.map(q => q.v[1]); ties.push([Math.min(...X) - r, Math.max(...X) + r, Math.min(...Y) - r, Math.max(...Y) + r, z2 - 0.005, z2 + 0.005, 2, T.map(q => q.v), r]); }); }
+    for(let i = 0; i < n; i++){ const z = lo + (hi - lo) * (i + 0.5) / n; const in1 = L.filter(q => Math.min(q.la.z, q.lb.z) < z && Math.max(q.la.z, q.lb.z) > z); if(in1.length) rings.push([s, z, Math.min(H.y1, Math.max(...in1.map(q => Math.abs(q.v[1]) + q.c.r)) + 0.003)]); const z2 = z + Math.min(0.05, (hi - lo) / n * 0.3); Fm.forEach(f => { const T = f.M.filter(q => Math.min(q.la.z, q.lb.z) < z2 - 0.02 && Math.max(q.la.z, q.lb.z) > z2 + 0.02); if(T.length < 2) return; const r = Math.max(...T.map(q => q.c.r)) + 0.0009, X = T.map(q => q.v[0]), Y = T.map(q => q.v[1]); ties.push([Math.min(...X) - r, Math.max(...X) + r, Math.min(...Y) - r, Math.max(...Y) + r, z2 - 0.005, z2 + 0.005, 2, T.map(q => q.v), r]); }); }
   });
   // a fourth number is the size of the bend there: in a cable manager a cord turns inside it, so that outside it comes down straight
   const P = Q.map(q => {
@@ -499,20 +501,32 @@ function _dwPcRack(it, d, lbl){
 if(typeof _dw3MdRack === "function" && typeof _dwRdUnit === "function"){
   const _dwPcRk0 = _dw3MdRack;
   _dw3MdRack = function(K, it){
-    const R = _dwPcRk0(K, it); try{ if(K.rl && K.det() > 1) _dwPcWalk(K, R.g, it); }catch(e){ console.warn("3d cords", e); } return R;
+    const near = K.rl && K.det() > 1; K.pcf = {}; if(near){ K.pcd = 1; try{ dwRk3Units(it, _dwPcIn(it)).forEach(R => { const c = R.q.t === "odf" && R.used && R.used.col && [...R.used.col.values()][0]; if(c) K.pcf[R.i] = c; }); }catch(e){} }
+    let R; try{ R = _dwPcRk0(K, it); } finally { K.pcd = 0; }
+    if(near) [_dwPcWalk, _dwPcNames].forEach(f => { try{ f(K, R.g, it, R.h); }catch(e){ console.warn("3d cords", e); } }); return R;
   };
 }
+// The drawing the rack stands in, or the rack alone
+function _dwPcIn(it){ const S = typeof _dw3 !== "undefined" && _dw3, has = d => d && (d.items || []).some(x => x.id === it.id); return S && [S.d, S.E && S.E.d].find(has) || {items:[it], plinks:[]}; }
 function _dwPcWalk(K, g, it){
-  const S = typeof _dw3 !== "undefined" && _dw3, has = d => d && (d.items || []).some(x => x.id === it.id), d = S && [S.d, S.E && S.E.d].find(has); if(!d || !(d.plinks || []).length) return;
-  const p = it.p || {}, U = Number(p.u) || 42, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000, z0 = 0.18, iw = w - 0.12, W = iw - 0.03, fw = W - 0.03, rt = typeof dwEnType === "function" ? dwEnType(it) : "floor", open = rt === "open2" || rt === "open4", M = dwRkModel(d), units = {}, eq = {};
+  const d = _dwPcIn(it), p = it.p || {}, U = Number(p.u) || 42, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000, z0 = DW3_RK_Z0, iw = Math.min(w - 0.12, 0.48), W = iw - 0.03, rt = typeof dwEnType === "function" ? dwEnType(it) : "floor", open = rt === "open2" || rt === "open4", M = dwRkModel(d), units = {}, eq = {};
   M.eqList.filter(E => E.rack.id === it.id && E.q.sd !== "r").forEach(E => { const u0 = Math.max(1, Number(E.q.u) || 1), h = Math.max(1, Number(E.q.h) || 1), z = z0 + (u0 - 1) * 0.0445; if(u0 + h - 1 > U) return; eq[E.key] = E; units[E.key] = {z0:z, z1:z + h * 0.0445, cm:E.q.t === "cm"}; });
-  const at = X => {
-    const u = X.E && eq[X.E.key] && units[X.E.key]; if(!u) return null; const q = X.E.q, k = X.E.key, i = Math.max(0, Number(String(X.port).replace("S", "")) - 1), H = u.z1 - u.z0 - 0.002, m = u.z0 + 0.001 + H / 2;
-    if(q.t === "odf"){ const n = Math.max(1, Math.round(H / 0.0445)); return {k, y:-fw * 0.42 + i % 12 * fw * 0.076, z:u.z1 - (Math.min(n - 1, Math.floor(i / 12)) + 0.5) * (H / n) - 0.001}; }
-    if(/^S/.test(String(X.port))) return {k, y:fw * 0.4 + i % 2 * 0.016 - 0.012, z:m + (i % 4 > 1 ? -0.007 : 0.007)};
-    if(q.t !== "patch" && q.t !== "switch" && q.t !== "router") return null; const c = Math.max(1, Math.min(24, Math.ceil(dwRkPortsOf(q) / 2))), pw = fw * 0.74 / c, n = Math.floor(i / 2) % c; return {k, y:-fw * 0.44 + (n + 0.5 + Math.floor(n / 6) * 0.25) * pw, z:m + (i % 2 ? -0.0085 : 0.0085)};
-  };
-  const L = _dwPcOf(M, d, at); if(!L.length) return; const x0 = dp / 2 - 0.067, x1 = open ? x0 + 0.075 : dp / 2 - 0.02;
-  dwPcDraw(L, {tie:String(p.tie || ""), x0, x1, out:open ? 0.03 : 0.022, ye:W / 2 - 0.004, units, ch:{y0:iw / 2 - 0.012, y1:w / 2 - 0.041, x0:x0 + 0.002, x1:Math.min(x1, x0 + 0.05)}}, 5, (name, c, geo) => { const m = new THREE.Mesh(geo, K.F(c, "plastic", "", "Patch cords")); m.name = name; m.castShadow = m.receiveShadow = true; g.add(m); });
+  const at = X => { const u = X.E && eq[X.E.key] && units[X.E.key]; if(!u || !dwRkPatchable(X.E.q)) return null; const c = _dwRdAt(X.E.q, W, u.z1 - u.z0 - 0.002, 1, 2).at(X.port); return {k:X.E.key, y:c[0], z:u.z0 + 0.001 + c[1]}; };
+  const x0 = dp / 2 - 0.067, x1 = open ? x0 + 0.075 : dp / 2 - 0.02, F = {tie:String(p.tie || ""), x0, x1, out:open ? 0.03 : 0.022, ye:W / 2 - 0.004, rings:1, units, ch:{y0:w > 0.66 ? iw / 2 + 0.022 : iw / 2 - 0.012, y1:w / 2 - 0.041, x0:x0 + 0.002, x1:Math.min(x1, x0 + 0.05)}};
+  dwPcDraw(_dwPcOf(M, d, at), F, 5, (name, c, geo) => { const m = new THREE.Mesh(geo, K.F(c, "plastic", "", "Patch cords")); m.name = name; m.castShadow = m.receiveShadow = true; g.add(m); });
+}
+// v375: what is written on a rack in the walk: the name of each unit on its plate, the U numbers on the rails, the rack's own
+// tag on its top frame. A picture is kept for the next time the view is built
+const _dwPcTx = new Map();
+function _dwPcPic(k, f){
+  let q = _dwPcTx.get(k); if(q) return q; q = f(); if(!q || !q.cv || !q.cv.width) return null; if(_dwPcTx.size > 150){ const a = _dwPcTx.keys().next().value; _dwPcTx.get(a).tx.dispose(); _dwPcTx.delete(a); }
+  const t = new THREE.CanvasTexture(q.cv); t.name = "gk-rkl-" + (_dwPcPic.n = (_dwPcPic.n || 0) + 1); t.userData = {keep:1}; if(THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; q.tx = t; _dwPcTx.set(k, q); return q;
+}
+function _dwPcNames(K, g, it, h){
+  if(!THREE.CanvasTexture || typeof document === "undefined" || typeof dwRk3Plates !== "function") return; const d = _dwPcIn(it), p = it.p || {}, U = Number(p.u) || 42, w = (Number(p.w) || 600) / 1000, dp = (Number(p.d) || 1000) / 1000, z0 = DW3_RK_Z0, iw = Math.min(w - 0.12, 0.48), W = iw - 0.03, k1 = (W + 0.03) / 482.6, two = typeof dwEnType === "function" && dwEnType(it) === "open2";
+  const n = (d.items || []).filter(x => (dwKind(x.k) || {}).rack).length, px = n <= 8 ? 2.4 : n <= 30 ? 1.7 : 1.1, Rs = dwRk3Units(it, d).filter(R => !R.out && R.q.t !== "blank" && R.q.t !== "cm"), Q = Rs.length && _dwPcPic("n" + px + "|" + Rs.map(R => [R.q.t, R.h].concat(dwRk3Lines(R)).join("~")).join("|"), () => dwRk3Plates(Rs, px));
+  if(Q) Q.at.forEach(([, a, b, ph], i) => { const R = Rs[i]; if(!R) return; const s = R.rear ? -1 : 1, H = R.h * 0.0445 - 0.002, A = _dwRdAt(R.q, W, H, s, 2); _dwRdQuad(K, g, Q.tx, s * (dp / 2 - 0.0684), A.y(DW_RK3_EAR + 4 + Q.w / 2), z0 + (R.u0 - 1) * 0.0445 + 0.001 + (A.hm - ph) / 2 * A.kz, Q.w * k1, ph * A.kz, s, "Rack labels", [a, b]); });
+  for(let u = 1; u <= U; u += 14){ const m = Math.min(14, U - u + 1), t = _dwPcPic("u" + u + "|" + m, () => ({cv:dwRk3StripCanvas(u, m, 17, 2)})); if(t) (two ? [1] : [1, -1]).forEach(s => [-1, 1].forEach(e => _dwRdQuad(K, g, t.tx, s * (dp / 2 - 0.0696), e * (iw / 2 + 0.0085), z0 + (u - 1) * 0.0445, 0.017, m * 0.0445, s, "Rack labels"))); }
+  const nm = _dwRk3Name(it), t = _dwPcPic("t" + nm, () => ({cv:dwRk3TagCanvas(nm, 130, 14)})), tw = Math.min(0.28, w - 0.16); if(t) _dwRdQuad(K, g, t.tx, dp / 2 + 0.0007, 0, (h || U * 0.0445 + 0.2) - 0.018 - tw * 14 / 260, tw, tw * 14 / 130, 1, "Rack labels");
 }
 Object.assign(window, {dwPcLink, dwPcSpec, dwPcList, dwPcRows, dwPcCount, dwPcNeed, dwPcKeyLb, dwPcUser, dwPcStart});

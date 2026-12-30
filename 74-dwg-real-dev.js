@@ -233,18 +233,52 @@ const _dwRdTv = pic => (H, b, it) => { const K = H.K, W = b.y1 - b.y0, bar = it.
 DW_RD.dt_tmr = _dwRdTv("timer"); DW_RD.dt_kds = _dwRdTv("kds");
 
 // ── Racks, cabinets and boards ──────────────────────────────────────────────
-// the front of one 19-inch unit, by what it is
-function _dwRdUnit(K, g, t, fx, s, z, W, H, np, col, qi){
-  const P = (d, y, zz, w, h, c, o) => K.box(g, fx + s * d / 2, y, zz - h / 2, d, w, h, c, o), n = Math.max(1, Math.round(H / 0.0445)), w = W - 0.03, m = z + H / 2;
-  K.box(g, fx, 0, z, 0.004, W + 0.03, H, "blk", {r:0.0008}); [-1, 1].forEach(q => { for(let i = 0; i < n; i++) K.cyl(g, fx + s * 0.003, q * (W / 2 + 0.006), z + (i + 0.5) * 0.0445, 0.0035, 0.002, "steel", "x"); });
+// v375: where a port is on the front of a 19-inch unit, as in the rack's own pictures and its PDF (59, 86). y from the middle, to
+// the other side on the rear rails; z from the foot of the unit, metres. lb: the room for the name plate is kept on the left
+function _dwRdAt(q, W, H, s, lb){
+  const fw = W + 0.03, k = fw / 482.6, hm = Math.max(1, Math.round(H / 0.0445)) * 44.45 - 0.8, kz = H / hm, y = v => s * (v * k - fw / 2), x0 = typeof dwRk3X0 === "function" ? dwRk3X0(q.t, lb) : 145;
+  return {hm, kz, y, x0, at:id => { const c = dwPcFace(q, String(id), x0, 2.5, 463, hm - 2.5, 44.45, 1); return [y(c[0]), c[1] * kz]; }};
+}
+// The picture of a front. Units that are alike share one, whatever their names; null where nothing can be drawn (no canvas).
+// fc: the colour of the fibres plugged in, which the adapters of a fibre panel take
+const _dwRdFc = new Map();
+function _dwRdFace(q, n, lb, fc){
+  if(!THREE.CanvasTexture || typeof document === "undefined" || typeof dwRk3FaceCanvas !== "function") return null;
+  const k = ["gk-rk", q.t, n, dwRkPortsOf(q), dwRkSfpOf(q), lb ? 1 : 0, fc ? fc.slice(1) : ""].join("-"); let t = _dwRdFc.get(k); if(t) return t;
+  const cv = dwRk3FaceCanvas({q:{t:q.t, ports:q.ports, sfp:q.sfp}, h:n, Q:DW_EQ[q.t] || DW_EQ.other, code:"", name:"", model:"", used:fc ? {has:() => false, col:new Map([["", fc]])} : null}, lb ? 2 : false, 2.2); if(!cv || !cv.width) return null;
+  t = new THREE.CanvasTexture(cv); t.name = k; t.userData = {keep:1}; if(THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; _dwRdFc.set(k, t); return t;
+}
+// A picture w x h standing at x, its foot at z, looking to the front (s 1) or the rear (-1). v: the part of it to show, foot and top
+function _dwRdQuad(K, g, tx, x, y, z, w, h, s, nm, v){
+  const C = K.qm || (K.qm = new Map()), a = s * w / 2, [v0, v1] = v || [0, 1]; let m = C.get(tx); if(!m){ m = K.mat("#FFFFFF", {map:tx}); m.name = nm; m.userData = Object.assign(m.userData || {}, {rl:{m:"paint"}}); C.set(tx, m); }
+  const q = new THREE.Mesh(_rlBuf([0, -a, 0, 0, a, 0, 0, a, h, 0, -a, h], [s, 0, 0, s, 0, 0, s, 0, 0, s, 0, 0], [0, 1, 2, 0, 2, 3], [0, v0, 1, v0, 1, v1, 0, v1]), m); q.position.set(x, y, z); q.receiveShadow = true; g.add(q); return q;
+}
+// the front of one 19-inch unit, by what it is. q0: the unit of the rack; without it a device that stands by itself
+function _dwRdUnit(K, g, t, fx, s, z, W, H, np, col, qi, q0){
+  const P = (d, y, zz, w, h, c, o) => K.box(g, fx + s * d / 2, y, zz - h / 2, d, w, h, c, o), n = Math.max(1, Math.round(H / 0.0445)), w = W - 0.03, m = z + H / 2, q = q0 || {t, ports:np, sfp:t === "switch" ? 4 : 0}, A = _dwRdAt(q, W, H, s, q0 ? 2 : false);
   const led = (y, zz, c) => { const m = K.cyl(g, fx + s * 0.0035, y, zz, 0.0022, 0.002, c, "x", {glow:1}); if(m && qi != null) m.userData.ds = [qi, -1]; return m; };      // v360: qi, its place in the rack, so that its lights can work
-  if(t === "switch" || t === "patch" || t === "router"){ const c = Math.max(1, Math.min(24, Math.ceil((np || 24) / (H > 0.03 ? 2 : 1)))), pw = w * 0.74 / c, x0 = -w * 0.44, face = t === "patch" ? "lamg" : K.F(col || "#3A4B5C", "paint", "", "Switch"); P(0.003, 0, m, w, H - 0.005, face, {r:0.001}); if(K.det() > 1) for(let j = 0; j < 2; j++) for(let i = 0; i < c; i++){ const q = P(0.0045, x0 + (i + 0.5 + Math.floor(i / 6) * 0.25) * pw, m + (j ? 0.0085 : -0.0085), pw * 0.74, 0.0115, "blk", {r:0}); if(q && qi != null && t !== "patch") q.userData.ds = [qi, i * 2 + (j ? 0 : 1), c * 2, s]; } else { const q = P(0.0045, x0 + w * 0.39, m, w * 0.76, 0.026, "blk", {r:0}); if(q && qi != null && t !== "patch") q.userData.ds = [qi, -2, 12, s, w * 0.76]; } if(t !== "patch"){ for(let i = 0; i < 4; i++) P(0.005, w * 0.4 + (i % 2) * 0.016 - 0.012, m + (i > 1 ? 0.007 : -0.007), 0.0135, 0.01, "steel", {r:0}); led(-w * 0.47, m + 0.008, "#43D17A"); led(-w * 0.47, m - 0.008, "#4FC3F7"); } }
-  else if(t === "odf"){ P(0.003, 0, m, w, H - 0.005, "lamg", {r:0.001}); for(let r = 0; r < n; r++) for(let i = 0; i < 12; i++) P(0.008, -w * 0.42 + i * w * 0.076, z + (r + 0.5) * H / n, 0.017, 0.014, "#1E88C9", {r:0.001}); }
+  if(t === "cm"){
+    // v375: a finger duct with its cover. Close to, 86 draws it with every finger and the cords going in; from far a plain cover
+    if(!(K.pcd && s > 0)) K.box(g, fx + s * 0.021, 0, z + 0.002, 0.042, W - 0.02, H - 0.004, "blk", {r:0.003}); K.box(g, fx, 0, z, 0.004, W + 0.03, H, "blk", {r:0.0008}); return;
+  }
+  const pk = typeof dwRkPatchable === "function" && dwRkPatchable(q), ids = pk ? dwRkPortIds(q) : [], ps = ids.map(A.at), tx = t !== "pa" && _dwRdFace(q, n, !!q0, t === "odf" && K.pcf && K.pcf[qi]), pw = ps.reduce((a, c, i) => { const d = i ? Math.abs(c[0] - ps[i - 1][0]) : 0; return d > 0.004 ? Math.min(a, d) : a; }, 0.0165);
+  if(tx){
+    K.box(g, fx, 0, z, 0.004, W + 0.03, H, "blk", {r:0}); const f = _dwRdQuad(K, g, tx, fx + s * 0.0026, 0, z, W + 0.03, H, s, "Rack front"), hm = A.hm, L = (v, zz, c) => led(A.y(v), z + zz * A.kz, c || "#43D17A");
+    // the lights of the ports: where each one is, seen from the middle of the front (96)
+    if(qi != null && (t === "switch" || t === "router") && ps.length) f.userData.ds = [qi, -3, ps.length, s, ps.map(c => [c[0], c[1] - H / 2]), Math.min(0.01, pw * 0.72)];
+    if(t === "switch" || t === "router") L(A.x0 - 2.7, hm / 2); else if(t === "server" || t === "storage" || t === "nvr") L(443, hm / 2 + 5); else if(t === "ups") L(A.x0 + 71, hm / 2 + Math.min(hm - 12, 46) * 0.24); else if(t === "other") L(457, hm / 2);
+    return;
+  }
+  K.box(g, fx, 0, z, 0.004, W + 0.03, H, "blk", {r:0.0008}); [-1, 1].forEach(q => { for(let i = 0; i < n; i++) K.cyl(g, fx + s * 0.003, q * (W / 2 + 0.006), z + (i + 0.5) * 0.0445, 0.0035, 0.002, "steel", "x"); });
+  if(pk){
+    P(0.003, 0, m, w, H - 0.005, K.F(t === "patch" || t === "odf" ? "#3A424A" : col || "#3A4B5C", "paint", "", t === "patch" || t === "odf" ? "Patch panel" : "Switch"), {r:0.001});
+    ps.forEach(([y, zz], i) => { const sf = /^S/.test(ids[i]), b = P(0.0045, y, z + zz, sf ? 0.0135 : Math.min(0.0125, pw * 0.8), sf ? 0.0095 : 0.0115, t === "odf" ? "#1E88C9" : sf ? "steel" : "blk", {r:0}); if(b && qi != null && (t === "switch" || t === "router")) b.userData.ds = [qi, i, ids.length, s]; });
+    if(t === "switch" || t === "router") led(A.y(A.x0 - 2.7), m, "#43D17A");
+  }
   else if(t === "server" || t === "storage" || t === "nvr"){ P(0.012, 0, m, w, H - 0.004, K.F("#23282E", "paint", "", "Server"), {r:0.002}); const c = t === "storage" || t === "nvr" ? 4 : 8, rows = Math.max(1, Math.round(H / (t === "server" ? 0.046 : 0.032))); for(let r = 0; r < rows; r++) for(let i = 0; i < c; i++){ const y = -w * 0.42 + (i + 0.5) * w * 0.74 / c, zz = z + (r + 0.5) * H / rows; P(0.015, y, zz, w * 0.74 / c - 0.005, H / rows - 0.009, "anth", {r:0.001}); if(K.det() > 1) P(0.0175, y + w * 0.3 / c, zz, 0.004, H / rows - 0.016, "steel", {r:0}); } led(w * 0.4, m + 0.006, "#43D17A"); led(w * 0.43, m + 0.006, "#4FC3F7"); P(0.014, w * 0.42, m - 0.008, 0.03, 0.006, "blk", {r:0}); [-1, 1].forEach(q => P(0.02, q * w * 0.49, m, 0.012, H * 0.7, "steel", {r:0.002})); }
   else if(t === "ups"){ P(0.01, 0, m, w, H - 0.004, "blk", {r:0.002}); const dw = Math.min(0.09, w * 0.24); P(0.013, -w * 0.18, m, dw, Math.min(0.05, H * 0.6), K.F("#3AA0D8", "glow", "", "Display"), {r:0.001}); for(let i = 0; i < 4; i++) P(0.012, w * 0.2, z + H * (0.2 + i * 0.2), w * 0.44, H * 0.08, "anth", {r:0}); led(-w * 0.36, m, "#43D17A"); }
   else if(t === "pa"){ P(0.006, 0, m, w, H - 0.004, "anth", {r:0.002}); for(let i = 0; i < 4; i++){ K.cyl(g, fx + s * 0.013, -w * 0.32 + i * w * 0.12, m, 0.013, 0.018, "alu", "x"); } P(0.008, w * 0.26, m, w * 0.3, H * 0.4, "scr", {r:0}); for(let i = 0; i < 8; i++) P(0.0095, w * 0.15 + i * w * 0.028, m, 0.007, H * 0.24, i > 5 ? "#FF5247" : "#43D17A", {r:0}); }
   else if(t === "pdu"){ P(0.006, 0, m, w, H - 0.004, "blk", {r:0.001}); for(let i = 0; i < 8; i++) P(0.009, -w * 0.4 + i * w * 0.095, m, 0.028, 0.028, "anth", {r:0.002}); P(0.01, w * 0.42, m, 0.02, 0.016, "red", {r:0.001}); }
-  else if(t === "cm"){ for(let i = 0; i < 5; i++) K.tube(g, [[fx, (i - 2) * w * 0.21, z + 0.005], [fx + s * 0.05, (i - 2) * w * 0.21, z + 0.005], [fx + s * 0.05, (i - 2) * w * 0.21, z + H - 0.005], [fx, (i - 2) * w * 0.21, z + H - 0.005]], 0.0024, "blk", {bend:0.01, seg:5}); }
   else if(t === "shelf") P(0.004, 0, z + 0.006, w, 0.01, "blk");
   else if(t === "blank") P(0.003, 0, m, w, H - 0.004, "anth", {r:0.001});
   else { P(0.008, 0, m, w, H - 0.004, K.F(col || "#3A4048", "paint", "", "Equipment"), {r:0.002}); for(let i = 0; i < 12; i++) P(0.0095, w * 0.12 + i * w * 0.028, m, 0.005, H * 0.5, "blk", {r:0}); led(-w * 0.42, m, "#43D17A"); }
@@ -265,13 +299,15 @@ _dw3MdRack = function(K, it){
   K.box(g, 0, 0, h - 0.036, dp, w, 0.036, C, {r:0.005}); if(!open){ [-1, 1].forEach(s => { K.box(g, 0, s * (w / 2 - 0.006), base + 0.004, dp - 0.085, 0.01, h - base - 0.05, S, {r:0.003}); K.box(g, 0, s * (w / 2 - 0.0004), base + (h - base) * 0.5, dp - 0.09, 0.0016, 0.004, "blk"); [0.25, 0.78].forEach(q => K.cyl(g, dp * 0.34, s * w / 2, base + (h - base) * q, 0.009, 0.003, "steel", "y")); });
     [-1, 1].forEach(s => { K.cyl(g, dp * 0.14, s * w * 0.19, h, 0.066, 0.004, "blk", "z"); if(pv) [0.02, 0.038, 0.056].forEach(r => { const q = []; for(let i = 0; i < 18; i++){ const a = i / 18 * 6.283; q.push([dp * 0.14 + r * Math.cos(a), s * w * 0.19 + r * Math.sin(a), h + 0.006]); } K.tube(g, q, 0.0014, "steel", {closed:1, seg:4}); }); }); K.box(g, -dp * 0.24, 0, h, dp * 0.18, w * 0.5, 0.006, "blk"); }
   // rails and the equipment, where the elevation puts it
-  const z0 = base + 0.08, eqD = Math.min(dp - 0.18, 0.8), ex = dp / 2 - 0.08 - eqD / 2, rh = Math.min(U * 0.0445, h - z0 - 0.05), iw = w - 0.12; (rt === "open2" ? [dp / 2 - 0.08] : [dp / 2 - 0.08, -dp / 2 + 0.08]).forEach(x => [-1, 1].forEach(s => K.box(g, x, s * (iw / 2 + 0.008), z0, 0.02, 0.018, rh, "galv")));
-  (p.eq || []).forEach(q => { const u0 = Math.max(1, Number(q.u) || 1), uh = Math.max(1, Number(q.h) || 1); if(u0 + uh - 1 > U) return; const Q = DW_EQ[q.t] || DW_EQ.other, zb = z0 + (u0 - 1) * 0.0445, rr = q.sd === "r", qD = rr ? Math.min(eqD, (typeof dwRkDepOf === "function" ? dwRkDepOf(q) : 400) / 1000) : eqD, qx = rr ? -dp / 2 + 0.08 + qD / 2 : ex, H = uh * 0.0445 - 0.002; if(q.t !== "blank" && q.t !== "cm") K.box(g, qx, 0, zb + 0.001, qD, iw - 0.02, H, K.F("#565F68", "galv", "", "Chassis"), {r:0.002}); _dwRdUnit(K, g, q.t, rr ? -dp / 2 + 0.072 : dp / 2 - 0.072, rr ? -1 : 1, zb + 0.001, iw - 0.03, H, typeof dwRkPortsOf === "function" ? dwRkPortsOf(q) : Number(q.ports) || 24, q.t === "switch" || q.t === "router" ? "#3A5674" : Q.c, p.eq.indexOf(q)); });
+  const z0 = DW3_RK_Z0, eqD = Math.min(dp - 0.18, 0.8), ex = dp / 2 - 0.08 - eqD / 2, rh = Math.min(U * 0.0445, h - z0 - 0.05), iw = Math.min(w - 0.12, 0.48); (rt === "open2" ? [dp / 2 - 0.08] : [dp / 2 - 0.08, -dp / 2 + 0.08]).forEach(x => [-1, 1].forEach(s => K.box(g, x, s * (iw / 2 + 0.008), z0, 0.02, 0.018, rh, "galv")));
+  (p.eq || []).forEach(q => { const u0 = Math.max(1, Number(q.u) || 1), uh = Math.max(1, Number(q.h) || 1); if(u0 + uh - 1 > U) return; const Q = DW_EQ[q.t] || DW_EQ.other, zb = z0 + (u0 - 1) * 0.0445, rr = q.sd === "r", qD = rr ? Math.min(eqD, (typeof dwRkDepOf === "function" ? dwRkDepOf(q) : 400) / 1000) : eqD, qx = rr ? -dp / 2 + 0.08 + qD / 2 : ex, H = uh * 0.0445 - 0.002; if(q.t !== "blank" && q.t !== "cm") K.box(g, qx, 0, zb + 0.001, qD, iw - 0.02, H, K.F("#565F68", "galv", "", "Chassis"), {r:0.002}); _dwRdUnit(K, g, q.t, rr ? -dp / 2 + 0.072 : dp / 2 - 0.072, rr ? -1 : 1, zb + 0.001, iw - 0.03, H, typeof dwRkPortsOf === "function" ? dwRkPortsOf(q) : Number(q.ports) || 24, q.t === "switch" || q.t === "router" ? "#3A5674" : Q.c, p.eq.indexOf(q), q); });
+  // v375: a unit is 19 inches wide in any rack; beside the rails of a wider one stand the covers, from the rails to the sides
+  if(!open && w / 2 - 0.012 - iw / 2 - 0.017 > 0.02) [-1, 1].forEach(s => K.box(g, dp / 2 - 0.086, s * (w / 2 - 0.012 + iw / 2 + 0.017) / 2, base + 0.004, 0.003, w / 2 - 0.012 - iw / 2 - 0.017, h - base - 0.05, S, {r:0}));
   if(!open) [["#C62828", -1], ["#1565C0", 1]].forEach(([c, s]) => { const x = -dp / 2 + 0.08, z1 = base + 0.1, l = h - base - 0.3; K.box(g, x, s * (w / 2 - 0.045), z1, 0.045, 0.045, l, "blk"); K.box(g, x + 0.0225, s * (w / 2 - 0.045), z1 + l - 0.12, 0.003, 0.038, 0.06, c); if(pv) for(let z = z1 + 0.05; z < z1 + l - 0.16; z += 0.07) K.box(g, x + 0.023, s * (w / 2 - 0.045), z, 0.002, 0.026, 0.026, "anth"); });
   if(open) return {g, h};
   // perforated doors front and back in their frames, the swing handle with its cylinder
-  const perf = K.F("#4A535C", "paint", "perf", "Perforated door"); [1, -1].forEach(s => { const n0 = g.children.length, x = s * (dp / 2 - 0.008), z1 = base + 0.004, l = h - base - 0.046; [-1, 1].forEach(q => K.box(g, x, q * (w / 2 - 0.022), z1, 0.018, 0.042, l, C, {r:0.003})); K.box(g, x, 0, z1, 0.018, w - 0.088, 0.045, C, {r:0.002}); K.box(g, x, 0, z1 + l - 0.045, 0.018, w - 0.088, 0.045, C, {r:0.002});
-    const m = K.box(g, x, 0, z1 + 0.045, 0.004, w - 0.088, l - 0.09, perf, {r:0}); m.material = _dwRdPerf(K); m.castShadow = true; if(s > 0){ K.box(g, dp / 2 + 0.006, w / 2 - 0.03, h * 0.47, 0.014, 0.026, 0.19, "blk", {r:0.005}); K.box(g, dp / 2 + 0.016, w / 2 - 0.03, h * 0.47 + 0.04, 0.012, 0.02, 0.13, "steel", {r:0.005}); K.cyl(g, dp / 2 + 0.015, w / 2 - 0.03, h * 0.47 + 0.02, 0.007, 0.006, "steel", "x"); K.box(g, dp / 2 + 0.0025, -w * 0.28, h - 0.075, 0.002, 0.12, 0.02, "alu"); g.children.slice(n0).forEach(q => { q.userData.mv = "rkd"; }); } });
+  const perf = K.F("#4A535C", "paint", "perf", "Perforated door"); [1, -1].forEach(s => { const n0 = g.children.length, x = s * (dp / 2 - 0.008), z1 = base + 0.004, l = h - base - 0.046; [-1, 1].forEach(q => K.box(g, x, q * (w / 2 - 0.022), z1, 0.018, 0.042, l, C, {r:0.003})); K.box(g, x, 0, z1, 0.018, w - 0.088, 0.045, C, {r:0.002}); K.box(g, x, 0, z1 + l - 0.03, 0.018, w - 0.088, 0.03, C, {r:0.002});
+    const m = K.box(g, x, 0, z1 + 0.045, 0.004, w - 0.088, l - 0.075, perf, {r:0}); m.material = _dwRdPerf(K); m.castShadow = true; if(s > 0){ K.box(g, dp / 2 + 0.006, w / 2 - 0.03, h * 0.47, 0.014, 0.026, 0.19, "blk", {r:0.005}); K.box(g, dp / 2 + 0.016, w / 2 - 0.03, h * 0.47 + 0.04, 0.012, 0.02, 0.13, "steel", {r:0.005}); K.cyl(g, dp / 2 + 0.015, w / 2 - 0.03, h * 0.47 + 0.02, 0.007, 0.006, "steel", "x"); g.children.slice(n0).forEach(q => { q.userData.mv = "rkd"; }); } });
   return {g, h};
 };
 function _dwRdPerf(K){ if(K.perf) return K.perf; const m = K.mat("#59636D", {transparent:true, opacity:0.62, depthWrite:false}); m.name = "Perforated door"; m.userData = {rl:{m:"paint", tx:"perf"}}; return (K.perf = m); }

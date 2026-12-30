@@ -156,10 +156,9 @@ function dwRk3Lines(R){
   const nm = String(R.q.n || "").trim(), cd = R.code || nm || R.name, own = nm && nm !== cd;
   return [cd, own ? nm : R.model || R.Q.lb, own ? R.model || R.Q.lb : R.model ? R.Q.lb : ""];
 }
-function dwRk3FaceCanvas(R, lbl, k){
-  const t = R.q.t, plain = t === "blank" || t === "cm", Hmm = R.h * DW_RK3_U - 0.8, Wmm = DW_RK3_FACE, C = _dwRk3Canvas(Wmm, Hmm, plain ? Math.min(1.6, k || 3) : k || 3), cx = C.cx;
-  if(!cx) return C.cv;
-  const K = C.k, ear = DW_RK3_EAR, sk = _DW_RK3_SKIN[t] || _DW_RK3_SKIN.other, X = v => v * K, Y = v => (Hmm - v) * K;
+// What these pictures are drawn with, in millimetres from the left and the bottom
+function _dwRk3Pen(cx, K, Hmm){
+  const X = v => v * K, Y = v => (Hmm - v) * K;
   // f: a colour, or [top, bottom] of a shade; r: rounded corners
   const box = (a, b, c, d, r, f, st, lw) => {
     let g = f; if(Array.isArray(f)){ g = cx.createLinearGradient(0, Y(d), 0, Y(b)); g.addColorStop(0, f[0]); g.addColorStop(1, f[1]); }
@@ -172,21 +171,36 @@ function dwRk3FaceCanvas(R, lbl, k){
   const tx = (s, x, y, z, col, al, b) => { font(z, b); cx.fillStyle = col; cx.textAlign = al || "center"; cx.textBaseline = "middle"; cx.fillText(s, X(x), Y(y) + z * K * 0.05); };
   // the largest size from z down to z1 at which s fits in w, then cut
   const fit = (s, w, z, z1, b) => { font(100, b); const e = cx.measureText(s).width / K / 100 || 1, q = Math.max(z1, Math.min(z, w / e)); if(e * q > w + 0.01){ let n = s.length; while(n > 1 && cx.measureText(s.slice(0, n) + "…").width / K / 100 * q > w) n--; s = s.slice(0, n).trimEnd() + "…"; } return [s, q]; };
+  return {box, dot, line, tx, fit, cx, K, X, Y};
+}
+// The plate: the short name large, under it what the unit is, the colour of its kind on the edge. m: its middle, ph: its height
+function _dwRk3PlateOn(N, R, m, ph){
+  const {box, tx, fit, cx, K, X, Y} = N, L = dwRk3Lines(R), a = DW_RK3_EAR + 4, b = DW_RK3_X0 - 5, w = b - a - 11.5, tall = R.h > 1 && !!L[2];
+  box(a, m - ph / 2, b, m + ph / 2, 2, ["#FFFFFF", "#F3F5F7"], "rgba(0,0,0,0.5)", 0.5);
+  cx.save(); cx.beginPath(); if(cx.roundRect) cx.roundRect(X(a), Y(m + ph / 2), (b - a) * K, ph * K, 2 * K); else cx.rect(X(a), Y(m + ph / 2), (b - a) * K, ph * K); cx.clip(); box(a, m - ph / 2, a + 5.5, m + ph / 2, 0, R.Q.c); cx.restore();
+  const n1 = fit(L[0], w, R.h > 1 ? 25 : 20.5, 10, true), z2 = R.h > 1 ? 10.5 : 9.6, n2 = fit(L[1] || "", w, z2, z2 * 0.78, true);
+  tx(n1[0], a + 8.5, m + (tall ? ph * 0.23 : ph * 0.16), n1[1], "#0B0F13", "left"); tx(n2[0], a + 8.5, m - (tall ? ph * 0.1 : ph * 0.3), n2[1], "#2E3A44", "left");
+  if(tall){ const n3 = fit(L[2], w, z2 * 0.9, z2 * 0.7, false); tx(n3[0], a + 8.5, m - ph * 0.34, n3[1], "#4C5963", "left"); }
+}
+const _dwRk3PlateH = h => Math.min(h * DW_RK3_U - 6.8, h > 1 ? 62 : 37.5);
+// The plates of a rack by themselves, under one another on one picture (the walk, 86): {cv, w, at: [[unit, foot, top (parts of
+// the picture's height), its height in mm]…]}
+function dwRk3Plates(Rs, k){
+  const L = Rs.filter(R => !R.out && R.q.t !== "blank" && R.q.t !== "cm"), w = DW_RK3_X0 - DW_RK3_EAR - 9, gap = 3, H = L.reduce((a, R) => a + _dwRk3PlateH(R.h) + gap, gap); if(!L.length) return null;
+  const C = _dwRk3Canvas(w, H, k), at = []; if(!C.cx) return null; let y = H - gap; C.cx.translate(-(DW_RK3_EAR + 4) * C.k, 0); const N = _dwRk3Pen(C.cx, C.k, H);
+  L.forEach(R => { const h = _dwRk3PlateH(R.h); _dwRk3PlateOn(N, R, y - h / 2, h); at.push([R, (y - h) / H, y / H, h]); y -= h + gap; }); return {cv:C.cv, w, at};
+}
+// lbl 2: the room for the plate is kept, without the plate, and the small lights are dark (the walk has its own)
+function dwRk3FaceCanvas(R, lbl, k){
+  const t = R.q.t, plain = t === "blank" || t === "cm", Hmm = R.h * DW_RK3_U - 0.8, Wmm = DW_RK3_FACE, C = _dwRk3Canvas(Wmm, Hmm, plain ? Math.min(1.6, k || 3) : k || 3), cx = C.cx;
+  if(!cx) return C.cv;
+  const K = C.k, ear = DW_RK3_EAR, sk = _DW_RK3_SKIN[t] || _DW_RK3_SKIN.other, {box, dot, line, tx} = _dwRk3Pen(cx, K, Hmm);
   // folded sheet steel, lighter on its upper edge, and the ears with their slots and screws
   box(0, 0, Wmm, Hmm, 0, sk); line(0, Hmm - 0.4, Wmm, Hmm - 0.4, 0.9, "rgba(255,255,255,0.30)"); line(0, 0.4, Wmm, 0.4, 0.9, "rgba(0,0,0,0.45)");
   [ear, Wmm - ear].forEach(x => { line(x, 1, x, Hmm - 1, 0.35, "rgba(0,0,0,0.35)"); line(x + 0.4, 1, x + 0.4, Hmm - 1, 0.3, "rgba(255,255,255,0.12)"); });
   for(let u = 0; u < R.h; u++) if(R.h < 3 || !u || u === R.h - 1) [6.35, 38.1].forEach(z => [ear / 2 + 0.4, Wmm - ear / 2 - 0.4].forEach(x => {
     const y = u * DW_RK3_U + z; box(x - 5, y - 3.1, x + 5, y + 3.1, 3.1, "#0C0E10"); dot(x, y, 3.3, "#9AA3AB"); dot(x - 0.5, y + 0.5, 2.6, "#D3D9DE"); line(x - 1.7, y - 1.7, x + 1.7, y + 1.7, 0.75, "#3B4248"); line(x - 1.7, y + 1.7, x + 1.7, y - 1.7, 0.75, "#3B4248"); }));
-  // the plate with the name, the colour of its kind on the edge
-  const named = lbl && !plain, y1 = Hmm - 2.5, H = y1 - 2.5;
-  if(named){
-    const L = dwRk3Lines(R), ph = Math.min(Hmm - 6, R.h > 1 ? 62 : 37.5), a = ear + 4, b = DW_RK3_X0 - 5, m = Hmm / 2, w = b - a - 11.5, tall = R.h > 1 && !!L[2];
-    box(a, m - ph / 2, b, m + ph / 2, 2, ["#FFFFFF", "#F3F5F7"], "rgba(0,0,0,0.5)", 0.5);
-    cx.save(); cx.beginPath(); if(cx.roundRect) cx.roundRect(X(a), Y(m + ph / 2), (b - a) * K, ph * K, 2 * K); else cx.rect(X(a), Y(m + ph / 2), (b - a) * K, ph * K); cx.clip(); box(a, m - ph / 2, a + 5.5, m + ph / 2, 0, R.Q.c); cx.restore();
-    const n1 = fit(L[0], w, R.h > 1 ? 25 : 20.5, 10, true), z2 = R.h > 1 ? 10.5 : 9.6, n2 = fit(L[1] || "", w, z2, z2 * 0.78, true);
-    tx(n1[0], a + 8.5, m + (tall ? ph * 0.23 : ph * 0.16), n1[1], "#0B0F13", "left"); tx(n2[0], a + 8.5, m - (tall ? ph * 0.1 : ph * 0.3), n2[1], "#2E3A44", "left");
-    if(tall){ const n3 = fit(L[2], w, z2 * 0.9, z2 * 0.7, false); tx(n3[0], a + 8.5, m - ph * 0.34, n3[1], "#4C5963", "left"); }
-  }
+  const y1 = Hmm - 2.5, H = y1 - 2.5; if(lbl && lbl !== 2 && !plain) _dwRk3PlateOn(_dwRk3Pen(cx, K, Hmm), R, Hmm / 2, _dwRk3PlateH(R.h));
   const x0 = dwRk3X0(t, lbl), x1 = DW_RK3_X1, W = x1 - x0, at = id => dwPcFace(R.q, id, x0, 2.5, x1, y1, DW_RK3_U, 1), us = R.used, col = id => us && us.has(id) ? us.col && us.col.get(id) || "#43A047" : "";
   const jack = (x, y, w, h) => {
     box(x - w / 2, y - h / 2, x + w / 2, y + h / 2, 0.7, ["#DDE2E6", "#949DA4"], "rgba(0,0,0,0.55)", 0.3); const a = w * 0.39, b = h * 0.37; box(x - a, y - b, x + a, y + b, 0.3, ["#050607", "#15181B"]); box(x - a * 0.42, y - b - h * 0.07, x + a * 0.42, y - b + 0.2, 0, "#0A0C0E");
@@ -200,7 +214,7 @@ function dwRk3FaceCanvas(R, lbl, k){
       [[ids[i], -e, 0, "#F6F8F9", "#0B0F13"], [ids[j], 0, e, "#1B3A6B", "#FFFFFF"]].forEach(([s, a, b, bg, fg]) => { box(p[0] + a, y, p[0] + b, y + bh, 0.5, bg); tx(s, p[0] + (a + b) / 2, y + bh * 0.48, k, fg); const c = col(s); if(c) box(p[0] + a, dn ? y - 1.3 : y + bh, p[0] + b, dn ? y : y + bh + 1.3, 0, c); });
     });
   };
-  const led = (x, y, c, r) => { dot(x, y, (r || 1.2) * 1.7, c + "44"); dot(x, y, r || 1.2, c); };
+  const led = (x, y, c, r) => { if(lbl === 2) return dot(x, y, r || 1.2, "#1B2126"); dot(x, y, (r || 1.2) * 1.7, c + "44"); dot(x, y, r || 1.2, c); };
   // how far apart the ports are: the next one in the row, or the row below
   const ids = dwRkPatchable(R.q) ? dwRkPortIds(R.q).filter(i => !/^S/.test(i)) : [], pos = ids.map(at), dy = pos.length > 1 ? Math.min(...pos.slice(1).map((p, i) => Math.abs(p[0] - pos[i][0]) > 1 ? Math.abs(p[0] - pos[i][0]) : 99)) : 20, rows = new Set(pos.map(p => Math.round(p[1]))).size || 1, rh = H / rows;
   if(t === "patch" || t === "odf"){
@@ -652,7 +666,7 @@ function _dwRk3Table(P, C, rows, x, yTop, w, rh, z){
   _dwRk3Box(P, x, yTop - th, x + w, yTop, {stroke:null, fill:DW_NAVY}); C.forEach((c, i) => _dwRk3Fit(P, c[0], c[2] === "r" ? X[i] + c[1] * w - 1.2 * z : X[i] + 1.2 * z, yTop - th / 2, c[1] * w - 2 * z, 2.2 * z, {bold:true, va:"m", al:c[2] || "l", color:"#FFFFFF"}, 0.7));
   let y = yTop - th; rows.forEach((r, i) => {
     if(i % 2) _dwRk3Box(P, x, y - rh, x + w, y, {stroke:null, fill:"#F3F6FA"});
-    r.forEach((v, k) => { const q = v && typeof v === "object" ? v : {t:v}, al = C[k][2] || "l"; let a = X[k] + 1.2 * z, cw = C[k][1] * w - 2 * z; if(q.sw){ _dwRk3Box(P, a, y - rh / 2 - sz * 0.42, a + sz * 1.5, y - rh / 2 + sz * 0.42, {stroke:"#5C6875", fill:q.sw, lw:0.12}); a += sz * 1.9; cw -= sz * 1.9; } _dwRk3Fit(P, q.t, al === "r" ? X[k] + C[k][1] * w - 1.2 * z : a, y - rh / 2, cw, sz, {bold:!!q.b, va:"m", al, color:q.c || DW_INK}); });
+    r.forEach((v, k) => { const q = v && typeof v === "object" ? v : {t:v}, al = C[k][2] || "l"; let a = X[k] + 1.2 * z, tw = C[k][1] * w; for(let j = k + 1; al === "l" && j < C.length && (r[j] == null || r[j] === ""); j++) tw += C[j][1] * w; let cw = tw - 2 * z; if(q.sw){ _dwRk3Box(P, a, y - rh / 2 - sz * 0.42, a + sz * 1.5, y - rh / 2 + sz * 0.42, {stroke:"#5C6875", fill:q.sw, lw:0.12}); a += sz * 1.9; cw -= sz * 1.9; } _dwRk3Fit(P, q.t, al === "r" ? X[k] + C[k][1] * w - 1.2 * z : a, y - rh / 2, cw, sz, {bold:!!q.b, va:"m", al, color:q.c || DW_INK}); });
     y -= rh; P.style({stroke:"#D5DCE4", lw:0.08}); P.path([[x, y, x + w, y]], false);
   });
   P.style({stroke:DW_NAVY, lw:0.3}); P.path([[x, y, x + w, y]], false); return y;
@@ -916,5 +930,5 @@ if(typeof dwRkMenuItems === "function"){
 
 // Answers when this file has loaded.
 function _dwRack3dReady(){ return true; }
-Object.assign(window, {DW_RK3_VIEWS, DwCvPaint, dwRk3Racks, dwRk3Units, dwRk3FaceCanvas, dwRk3RailCanvas, dwRk3Model, dwRk3Make, dwRk3Pdf, dwRk3Layout,
+Object.assign(window, {DW_RK3_VIEWS, DwCvPaint, dwRk3Racks, dwRk3Units, dwRk3FaceCanvas, dwRk3Plates, dwRk3RailCanvas, dwRk3Model, dwRk3Make, dwRk3Pdf, dwRk3Layout,
   dwRk3PageList, dwRk3Elev, dwRk3Screen, dwRk3Compose, dwRk3SheetPics, dwRk3CanGL, _dwRack3dReady});
