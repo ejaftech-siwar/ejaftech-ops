@@ -348,7 +348,8 @@ dw3MepTrays = function(root, X, Y, mat){
       const g = new THREE.Group(); g.position.set(ax, ay, z); g.rotation.z = Math.atan2(by - ay, bx - ax); root.add(g);
       const e0 = i > 2 ? w / 2 : 0, e1 = i + 2 < p.length ? w / 2 : 0; run(g, Math.max(0.02, L + e1 - e0), e0);
       // trapeze hangers: a channel under the run and two rods to the ceiling
-      const ce = typeof dw3pCeil === "function" ? dw3pCeil(d, (p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2) : 0; if(ce > z + h + 0.08 && ce - z < 4 && !isFinite(cut)) for(let s = sup / 2 - acc; s < L; s += sup){ if(s < 0.05 || budget < 0) continue; budget -= 2; K.box(g, s, 0, -0.026, 0.041, w + 0.12, 0.024, "galv", {r:0}); [-1, 1].forEach(q => K.cyl(g, s, q * (w / 2 + 0.035), -0.03, 0.0045, ce - z + 0.03, "galv", "z")); }
+      const top = s => { const x = p[i - 2] + (p[i] - p[i - 2]) * s / L, y = p[i - 1] + (p[i + 1] - p[i - 1]) * s / L; return typeof dwHdTop === "function" ? dwHdTop(d, x, y, z) : typeof dw3pCeil === "function" ? dw3pCeil(d, x, y) : 0; }; if(!isFinite(cut)) for(let s = sup / 2 - acc; s < L; s += sup){ if(s < 0.05 || budget < 0) continue; const ce = top(s); if(!(ce > z + h + 0.08 && ce - z < 4)) continue;      // v376: over a false ceiling they go up to the slab
+        budget -= 2; K.box(g, s, 0, -0.026, 0.041, w + 0.12, 0.024, "galv", {r:0}); [-1, 1].forEach(q => K.cyl(g, s, q * (w / 2 + 0.035), -0.03, 0.0045, ce - z + 0.03, "galv", "z")); }
       acc = (acc + L) % sup;
     }
     const vt = Math.max(0, Number(t.vert) || 0); if(vt > 0){ const n = p.length, dx = X(p[n - 2]) - X(p[n - 4]), dy = Y(p[n - 1]) - Y(p[n - 3]), g = new THREE.Group(), q = new THREE.Group(); g.position.set(X(p[n - 2]), Y(p[n - 1]), z); g.rotation.z = Math.atan2(dy, dx); q.rotation.y = Math.PI / 2; g.add(q); root.add(g); run(q, Math.min(vt, z), 0); }

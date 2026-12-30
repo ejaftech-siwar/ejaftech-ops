@@ -242,7 +242,7 @@ function dwFlPlan(d, o){
   if(o.who && /^l:/.test(o.who) && out.loops.length === 1 && Q.n && !taken.has(Q.n)){ out.loops[0].n = Q.n; taken.add(Q.n); } out.loops.forEach(L => { if(!L.n) L.n = next(); });
   // the ends at the panel, side by side in the order in which they go off
   const t = p0.n ? [-p0.n[1], p0.n[0]] : [1, 0], ends = []; out.loops.forEach((L, i) => { const f = q => q.x * t[0] + q.y * t[1]; ends.push({i, e:0, v:f(L.R[0])}); if(!out.open) ends.push({i, e:1, v:f(L.R[L.R.length - 1]) + (L.R.length === 1 ? 1e-6 : 0)}); }); ends.sort((a, b) => a.v - b.v); const gap = Math.min(0.5, 1.8 / Math.max(1, ends.length - 1)) * g.r; ends.forEach((e, j) => { const s = (j - (ends.length - 1) / 2) * gap; e.p = [p0.x + t[0] * s, p0.y + t[1] * s]; });
-  const at = (i, e) => ends.find(q => q.i === i && q.e === e).p, base = {t:DW_CABLES[o.t] ? o.t : "fph30", sys:"fa"}; if(o.cd) base.cd = {m:o.cd.split("|")[0], w:Number(o.cd.split("|")[1]) || 20};
+  const at = (i, e) => ends.find(q => q.i === i && q.e === e).p, base = {t:DW_CABLES[o.t] ? o.t : "fph30", sys:"fa"}; if(o.cd) base.cd = {m:o.cd.split("|")[0], w:Number(o.cd.split("|")[1]) || 20}; { const q = String(o.at || "|").split("|"); if(q[0]) base.lv = q[0]; if(q[1] && q[0] !== "sl") base.dn = q[1]; }      // v376: where it goes, and down in the walls
   const T = []; out.loops.forEach((L, i) => {
     const m = L.R.length, add = (a, b, pa, pb, j) => T.push({L, j, p:!a, q:!b, a:a ? a.id : P.id, b:b ? b.id : P.id, pa, pb}), xy = q => [q.x, q.y]; add(null, L.R[0], at(i, 0), xy(L.R[0]), 0); for(let j = 1; j < m; j++) add(L.R[j - 1], L.R[j], xy(L.R[j - 1]), xy(L.R[j]), j); if(!out.open) add(L.R[m - 1], null, xy(L.R[m - 1]), at(i, 1), m);
     L.iso = _flIso(L.R.map(q => q.id), Math.max(0, Math.round(Number(o.iso)) || 0), o.zb === false ? null : zone);
@@ -259,7 +259,7 @@ function _flTag(d, pid, l, i, it){ const many = (d.items || []).filter(_flPn).le
 function _flNumber(d){ _flTick++; dwFlModel(d).L.forEach(G => { if(!G.fl || !G.pn) return; G.legs.forEach((l, i) => { const f = l.c.fl; if(!f) return; f.i = i; if(!l.c.tag || /L\d+-\d+$/.test(l.c.tag)) l.c.tag = _flTag(d, f.p, f.l, i, G.pn.it); }); }); _flTick++; }
 function _flWrite(d, R, o){
   const I = new Map(d.items.map(i => [i.id, i])); if(R.drop.size) d.cables = d.cables.filter(c => !R.drop.has(c.id));
-  R.heal.forEach(h => { const at = (id, c) => id.slice(0, 2) === "X:" || !I.has(id) ? c.pts.slice(-2) : dwItemCenter(I.get(id), d), X = id => id.slice(0, 2) === "X:", c = {id:dwId("c"), t:h.l.t, sys:"fa", from:X(h.u) ? h.v : h.u, to:X(h.u) || X(h.v) ? "" : h.v, pts:X(h.u) ? at(h.v).concat(at(h.u, h.l)) : at(h.u).concat(at(h.v, h.e))}; if(X(h.u)) c.xf = Object.assign({}, h.l.xf); if(X(h.v)) c.xf = Object.assign({}, h.e.xf); if(h.l.cd) c.cd = Object.assign({}, h.l.cd); if(h.l.fl) c.fl = Object.assign({}, h.l.fl); else c.tag = dwNextCableTag(d); d.cables.push(c); _flLay(d, c); });
+  R.heal.forEach(h => { const at = (id, c) => id.slice(0, 2) === "X:" || !I.has(id) ? c.pts.slice(-2) : dwItemCenter(I.get(id), d), X = id => id.slice(0, 2) === "X:", c = {id:dwId("c"), t:h.l.t, sys:"fa", from:X(h.u) ? h.v : h.u, to:X(h.u) || X(h.v) ? "" : h.v, pts:X(h.u) ? at(h.v).concat(at(h.u, h.l)) : at(h.u).concat(at(h.v, h.e))}; if(X(h.u)) c.xf = Object.assign({}, h.l.xf); if(X(h.v)) c.xf = Object.assign({}, h.e.xf); if(h.l.cd) c.cd = Object.assign({}, h.l.cd); if(h.l.lv) c.lv = h.l.lv; if(h.l.dn) c.dn = h.l.dn; if(h.l.fl) c.fl = Object.assign({}, h.l.fl); else c.tag = dwNextCableTag(d); d.cables.push(c); _flLay(d, c); });
   R.legs.forEach(l => { l.c.id = dwId("c"); d.cables.push(l.c); });
   const from = Math.max(1, Math.round(Number(o.from)) || 1); R.loops.forEach(L => { const used = new Set(); if(o.num === "fill") L.R.forEach(q => { const p = I.get(q.id).p || {}; if(_flNum(p.addr)) used.add(_flNum(p.addr)); }); let k = from;
     L.R.forEach(q => { const it = I.get(q.id), p = it.p = it.p || {}; if(!R.P.o) p.pnl = R.P.id; if(o.num !== "no"){ p.loop = String(L.n); if(o.num !== "fill" || !_flNum(p.addr)){ while(o.num === "fill" && used.has(k)) k++; p.addr = String(k++); } } if(L.iso.has(q.id)) p.iso = 1; else delete p.iso; }); });
@@ -269,9 +269,11 @@ function _flWrite(d, R, o){
 // What a loop of this panel takes, with a fifth kept free
 const _flCap = it => { const n = _flNum((it && it.p || {}).lmx); return n ? Math.max(2, Math.floor(n * 0.8)) : 0; };
 // ── The dialog ──────────────────────────────────────────────────────────────
+// v376: as the fire alarm is installed in this drawing (138): in its conduit, and where
+function _flUse(d){ const w = typeof dwHdDesign === "function" ? dwHdDesign(d, "fa", "fph30") : null; return {cd:w && DW_FL_CD[w.cd] != null ? w.cd : "", at:w ? `${w.lv}|${w.lv === "sl" ? "" : w.dn}` : "|"}; }
 window.dwFlOpen = function(pid, who){
   const E = _dwE; if(!E || !E.canEdit) return; const d = E.d, X = _flPanels(d); if(!X.length) return toast("Add a fire alarm panel first"); if(!(d.items || []).some(_flIs)) return toast("Add the detectors first"); if(!dwUpm(d)) return toast("Set the scale of the drawing first");
-  const s = d.flo || {}, W = _flWho(d, pid || X[0].id); window._dwFl = {pid:pid && X.some(x => x.id === pid) ? pid : X[0].id, who:who || (W.some(w => w.v === "off") && dwFlModel(d).L.some(_flShow) ? "off" : "all"), off:{}, max:s.max || _flCap((X.find(x => x.id === pid) || X[0]).it) || DW_FL.max, way:s.way || "", t:DW_CABLES[s.t] ? s.t : _dwCbDefFor("fa", d), cd:DW_FL_CD[s.cd] != null ? s.cd : "", num:(d.items || []).some(it => _flIs(it) && _flNum((it.p || {}).addr) && !dwFlModel(d).at.has(it.id)) ? "fill" : "", from:1, iso:s.iso == null ? DW_FL.iso : s.iso, zb:s.zb !== false, sh:0};
+  const s = d.flo || {}, W = _flWho(d, pid || X[0].id); window._dwFl = {pid:pid && X.some(x => x.id === pid) ? pid : X[0].id, who:who || (W.some(w => w.v === "off") && dwFlModel(d).L.some(_flShow) ? "off" : "all"), off:{}, max:s.max || _flCap((X.find(x => x.id === pid) || X[0]).it) || DW_FL.max, way:s.way || "", t:DW_CABLES[s.t] ? s.t : _dwCbDefFor("fa", d), cd:DW_FL_CD[s.cd] != null ? s.cd : _flUse(d).cd, at:s.at != null ? s.at : _flUse(d).at, num:(d.items || []).some(it => _flIs(it) && _flNum((it.p || {}).addr) && !dwFlModel(d).at.has(it.id)) ? "fill" : "", from:1, iso:s.iso == null ? DW_FL.iso : s.iso, zb:s.zb !== false, sh:0};
   _flDraw();
 };
 window.dwFlSet = function(k, v){ const S = window._dwFl; if(!S) return; if(k === "kind") S.off[v] ? delete S.off[v] : S.off[v] = 1; else S[k] = v; if(k === "pid"){ S.who = "all"; S.off = {}; } if(k === "who") S.off = {}; _flDraw(); };
@@ -285,6 +287,7 @@ function _flDraw(){
     ${kd.length > 1 ? `<div class="dw-tgs">${kd.map(k => `<label class="dw-tg"><input type="checkbox" ${S.off[k] ? "" : "checked"} onchange="dwFlSet('kind','${k}')"><span>${v((dwKind(k) || {}).lb || k)} <em>${R.kinds[k]}</em></span></label>`).join("")}</div>` : ""}
     ${add ? `<div class="dw-note">The panel has a loop already. <b>Add to the loop</b> puts ${R.D && R.D.length === 1 ? "it" : "them"} into it where the way is shortest. <b>Lay a new loop</b> gives ${R.D && R.D.length === 1 ? "it" : "them"} a loop of their own.</div>` : ""}
     <div class="dw-2">${sel("Cable", "t", dwCbTypesFor("fa", d).filter(t => dwCbFam(t) === "fr").map(t => [t, DW_CABLES[t].lb]), S.t, 1)}${sel("Fixed with", "cd", Object.keys(DW_FL_CD).map(k => [k, DW_FL_CD[k]]), S.cd)}
+      ${typeof dwHdAtL === "function" ? sel("It goes", "at", dwHdAtL(d, S.at), S.at || "|", 1) : ""}
       ${sel("Way", "way", [["", "Loop, and back"], ["one", "One way"]], S.way)}${num("Most devices on one loop", "max", 2, 250)}
       ${sel("Addresses", "num", [["", "Along the cable"], ["fill", "Keep, fill the rest"], ["no", "As they are"]], S.num)}${S.num === "no" ? "" : num("First address", "from", 1, 250)}
       ${num("Isolator every (devices)", "iso", 0, 128)}</div>
@@ -306,7 +309,7 @@ function _flMap(d, R){
 }
 window.dwFlLay = function(own){
   const S = window._dwFl, E = _dwE, a = document.activeElement; if(a && /^flF_/.test(a.id || "")) a.blur(); const R = S && S.R; if(!R || R.err || !E || !E.canEdit) return; void own; const d = E.d; dwEdBegin(); _flWrite(d, R, S);
-  d.flo = {max:Math.round(Number(S.max)) || DW_FL.max, way:S.way, t:S.t, cd:S.cd, iso:Math.max(0, Math.round(Number(S.iso)) || 0), zb:S.zb !== false}; _flTick++; dwSheetClose(); E.sel = null; E.view.cab = true; dwEdChanged(); if(E.mode !== "select") dwSetMode("select"); dwEdPanel(); const L = R.loops; if(typeof dwEdApplyView === "function") dwEdApplyView();
+  d.flo = {max:Math.round(Number(S.max)) || DW_FL.max, way:S.way, t:S.t, cd:S.cd, at:S.at, iso:Math.max(0, Math.round(Number(S.iso)) || 0), zb:S.zb !== false}; _flTick++; dwSheetClose(); E.sel = null; E.view.cab = true; dwEdChanged(); if(E.mode !== "select") dwSetMode("select"); dwEdPanel(); const L = R.loops; if(typeof dwEdApplyView === "function") dwEdApplyView();
   const wd = R.open ? "Circuit" : "Loop"; dwEdHint(L.length === 1 ? `${wd} ${L[0].n} of ${_dwEsc(R.P.it.tag || "the panel")}: ${_flPl(L[0].R.length, "device")}, ${dwFmtLen(L[0].to)} m of cable. Undo takes it back.` : `${L.length} ${wd.toLowerCase()}s, ${R.D.length} devices, ${dwFmtLen(L.reduce((s, q) => s + q.to, 0))} m of cable. Undo takes them back.`, 6500);
 };
 

@@ -559,6 +559,8 @@ function dwEdRenderSel(){
     for(let i = 0; i < p.length; i += 2) dd += (i ? "L" : "M") + _dwN(p[i] - o[0]) + " " + _dwN(p[i + 1] - o[1]);
     if(E.sel.t === "zone") dd += "Z";
     parts.push(`<path d="${dd}" fill="none" stroke="#C9A84C" stroke-width="6" stroke-opacity=".45" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`);
+  } else if(E.sel.t === "note" && obj.tn){      // v376
+    const b = dwTnBox(obj, E.d), m = dwTxtH(E.d) * 0.4; if(b) parts.push(`<rect x="${_dwN(b[0] - o[0] - m)}" y="${_dwN(b[1] - o[1] - m)}" width="${_dwN(b[2] - b[0] + 2 * m)}" height="${_dwN(b[3] - b[1] + 2 * m)}" fill="none" stroke="#C9A84C" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
   } else if(E.sel.t === "note"){
     const h = dwTxtH(E.d) * (Number(obj.sz) || 1), lines = String(obj.s || "").split("\n").length;
     parts.push(`<rect x="${_dwN(obj.x - o[0] - h * 0.3)}" y="${_dwN(obj.y - o[1] - h * 1.45 * (lines - 1) - h * 0.4)}" width="${_dwN(h * 0.62 * Math.max(...String(obj.s || "").split("\n").map(s => s.length), 2) + h * 0.6)}" height="${_dwN(h * 1.45 * lines + h * 0.2)}" fill="none" stroke="#C9A84C" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/>`);
@@ -977,6 +979,7 @@ function _dwHit(w, tolPx){
   if(best) return best;
   if(E.view.tray !== false && typeof dwMepTrayHit === "function"){ const ti = dwMepTrayHit(w, tol); if(ti) return {t:"tray", id:ti}; }
   if(E.view.notes) for(const n of d.notes){
+    if(n.tn){ const b = dwTnBox(n, d); if(b && w[0] >= b[0] - tol && w[0] <= b[2] + tol && w[1] >= b[1] - tol && w[1] <= b[3] + tol) return {t:"note", id:n.id}; continue; }      // v376: the section of a trench
     const h = dwTxtH(d) * (Number(n.sz) || 1), lines = String(n.s || "").split("\n");
     const wd = h * 0.6 * Math.max(...lines.map(s => s.length), 1);
     if(w[0] >= n.x - tol && w[0] <= n.x + wd + tol && w[1] <= n.y + h + tol && w[1] >= n.y - h * 1.45 * (lines.length - 1) - tol) return {t:"note", id:n.id};
@@ -1459,6 +1462,7 @@ window.dwFinishTmp = function(){
     const z = {id:dwId("z"), t:E.zoneType || "zone", pts:zp, lb:""};
     // v342: after the highest number in use: counting the zones gave a number twice once one had been deleted
     if(z.t === "zone") z.lb = "Z" + String(d.zones.reduce((n, x) => { const m = x.t === "zone" && /^Z(\d+)/i.exec(String(x.lb || "")); return m ? Math.max(n, Number(m[1])) : n; }, 0) + 1).padStart(2, "0");
+    if(z.t === "rf" && typeof dwAfNew === "function") dwAfNew(z);      // v376: its type and its steps
     d.zones.push(z);
     E.tmp = null; E.sel = {t:"zone", id:z.id};
     dwEdChanged();

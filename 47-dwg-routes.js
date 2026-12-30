@@ -524,7 +524,7 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
     let z = _dw3RtCabZ(c, T, trays, items, idx, ceilOf); if(J && !T.pipe){      // v375
       if(c.rz > 0) c.rzAt = z; if(z <= 0.03 && typeof dwSiteGroundTop === "function") z += dwSiteGroundTop(d, p); if(z > cut) return; segs += p.length / 2;
       dwCkTake(J, {c, T, w, p, z, E:[c.from, c.to].map((id, i) => {
-        const it = items[id], e = it ? _dw3RtEndAt(it, ceilOf, z) : null; if(e == null) return null; const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), n = i ? p.length : 2, h = w && w.ends && w.ends[i];
+        const it = items[id], e = it ? _dw3RtEndAt(it, ceilOf, z) : null; if(e == null) return null; const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) || (typeof _cwOutlet === "function" ? _cwOutlet(it, d) : null) : null), n = i ? p.length : 2, h = w && w.ends && w.ends[i];
         return {it, z:Math.min(e, cut), x:X(q ? q[0] : p[n - 2]), y:Y(q ? q[1] : p[n - 1]), n:h && h.length > 3 ? [h[2], h[3]] : dwCkFace(it, d), c:typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)};
       })}); return;
     }

@@ -2444,6 +2444,11 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-kv > div{background:var(--surface-2);border-radius:9px;padding:6px 8px;display:flex;flex-direction:column}
 .dw-kv span{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
 .dw-kv b{font-size:14px}
+.dw-af{margin:6px 0 4px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.dw-af > div{display:grid;grid-template-columns:minmax(92px,34%) 1fr;gap:8px;padding:6px 9px;border-bottom:1px solid var(--line)}
+.dw-af > div:last-child{border-bottom:none}
+.dw-af span{font-size:11px;color:var(--muted);line-height:1.45}
+.dw-af b{font-size:12px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
 .dw-row2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
 .dw-layers{max-height:34vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:4px 6px}
 .dw-lay{display:flex;align-items:center;gap:8px;min-height:36px;font-size:12.5px;border-bottom:1px solid var(--line);cursor:pointer}
@@ -3655,6 +3660,10 @@ body:has(#dwSheet) .dw-qrb{top:calc(6px + env(safe-area-inset-top,0px))}
 .v3-n{font-size:11px;color:var(--muted);margin:3px 0 8px}
 .v3-ms{position:absolute;top:12px;left:12px;z-index:3;max-width:calc(100% - 24px);padding:8px 12px;border-radius:10px;background:rgba(27,58,107,.92);color:#fff;font-size:13px;font-weight:700;pointer-events:none}
 .dw3.walk .v3-ms{top:52px;max-width:calc(100% - 156px)}
+.hd-say{position:absolute;top:10px;left:10px;right:10px;margin:0 auto;max-width:460px;z-index:3;display:flex;align-items:center;gap:8px;padding:7px 7px 7px 13px;border-radius:12px;background:rgba(27,58,107,.92);color:#fff;font-size:13px;line-height:1.35;box-shadow:0 2px 12px rgba(0,0,0,.28)}
+.hd-say span{flex:1 1 auto;min-width:0}
+.hd-say button{flex:0 0 auto;min-height:36px;min-width:36px;padding:6px 13px;border:0;border-radius:9px;background:#fff;color:#1B3A6B;font:inherit;font-weight:700;cursor:pointer}
+.hd-say .hd-x{padding:6px;background:transparent;color:#fff}
 .v3-msl{position:absolute;z-index:3;transform:translate(-50%,-50%);padding:3px 8px;border-radius:999px;background:#fff;color:#B00000;border:1.5px solid #D50000;font-size:12px;font-weight:800;pointer-events:none;white-space:nowrap}
 /* v360: the systems at work in the walk: the note and the line of what happened, the buttons in a device's card */
 .v3-si{position:absolute;top:50px;left:12px;max-width:calc(100% - 156px);display:flex;flex-direction:column;align-items:flex-start;gap:5px}

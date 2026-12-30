@@ -424,7 +424,7 @@ function dwTs3D(root, X, Y, mat, list){
 function _dwTsSup3(S, N, r, d, P){
   const sk = dwTsSk(r.t), z = r.z, u = dwUpm(d) || 1; if(sk === "no" || sk === "dw") return; const k = "sup", ch = 0.041;
   dwTsSupports(N, r).slice(0, 900).forEach(s => {
-    const n = [-s.uy, s.ux], w = s.w / 2 + 0.04, at = (v, zz) => P([s.x + n[0] * v, s.y + n[1] * v], zz), ce = typeof dw3pCeil === "function" ? dw3pCeil(d, s.x * u, s.y * u) : 3, lift = typeof dw3pRfAt === "function" ? 0 : 0;
+    const n = [-s.uy, s.ux], w = s.w / 2 + 0.04, at = (v, zz) => P([s.x + n[0] * v, s.y + n[1] * v], zz), ce = typeof dwHdTop === "function" ? dwHdTop(d, s.x * u, s.y * u, z) : typeof dw3pCeil === "function" ? dw3pCeil(d, s.x * u, s.y * u) : 3, lift = typeof dw3pRfAt === "function" ? 0 : 0;
     if(sk === "fs"){      // a channel across, on two feet; v375: close to the slab under a raised floor the channel lies on its feet
       const lo = z < 0.16, c2 = lo ? Math.min(ch, Math.max(0.008, z - 0.008)) : ch, f = q => at(q * (lo ? s.w / 2 + 0.005 : w - 0.03), lift + 0.003); S.bar(k, at(-w, z - c2 / 2), at(w, z - c2 / 2), ch, c2, null);
       [-1, 1].forEach(q => { const b = f(q), h1 = z - c2; if(h1 - lift > 0.012) S.bar(k, [b[0], b[1], lift], [b[0], b[1], h1], lo ? 0.012 : ch, lo ? 0.012 : ch); const e = lo ? 0.035 : 0.06; S.bar(k, [b[0] - s.ux * e, b[1] - s.uy * e, b[2]], [b[0] + s.ux * e, b[1] + s.uy * e, b[2]], lo ? 0.05 : 0.12, 0.006); }); return;
@@ -621,7 +621,7 @@ function _dwTsNew(t, d){
 if(typeof dwMepNewTray === "function"){
   const _dwTsNewTray = dwMepNewTray;
   dwMepNewTray = function(pts){
-    const d = _dwE.d, n0 = (d.trays || []).length, r = _dwTsNewTray(pts), t = (d.trays || [])[n0]; if(!t || (d.trays || []).length !== n0 + 1 || !dwUpm(d) || t.t === "conduit") return r;
+    const d = _dwE.d, n0 = (d.trays || []).length, r = _dwTsNewTray(pts), t = (d.trays || [])[n0]; if(!t || (d.trays || []).length !== n0 + 1 || !dwUpm(d) || t.t === "conduit" || t.t === "trench") return r;
     _dwTsNew(t, d); dwEdChanged(); const Q = dwTsRun(t, d), L = Q ? _dwTsFitList(Q) : [], L0 = dwMepTrayLen(t, d);
     dwEdHint(`${_dwEsc(t.tag)} added${L0.ok ? ` — ${dwFmtLen(L0.total)} m` : ""}${L.length ? `, ${_dwEsc(L.slice(0, 2).join(", "))}` : ""}. Tap to start the next run.`, 3500); return r;
   };
@@ -632,7 +632,7 @@ window.dwTsUse = function(on, all){
 };
 function dwTsHTML(t){
   const E = _dwE, d = E.d, ed = E.canEdit; if(t.t === "conduit" || !DW_TS_DEF[t.t]) return "";
-  if(t.rad == null) return `<div class="dw-sec"><div class="dw-sh">Fittings</div><div class="dw-note">Drawn as a plain band, with bends and tees estimated.</div>${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwTsUse(1)">Use real fittings</button>${(d.trays || []).filter(x => x.t !== "conduit" && x.rad == null).length > 1 ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwTsUse(1,1)">Use them on every run</button>` : ""}</div>` : ""}</div>`;
+  if(t.rad == null) return `<div class="dw-sec"><div class="dw-sh">Fittings</div><div class="dw-note">Drawn as a plain band, with bends and tees estimated.</div>${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwTsUse(1)">Use real fittings</button>${(d.trays || []).filter(x => DW_TS_DEF[x.t] && x.rad == null).length > 1 ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwTsUse(1,1)">Use them on every run</button>` : ""}</div>` : ""}</div>`;
   const D = DW_TS_DEF[t.t], F = dwTsFin(t), th = dwTsTh(t), g = [], rad = Number(t.rad) || 0, Q = dwTsRun(t, d), W = dwTsChecks(t, d), opt = (a, v, f) => { const o = a.map(x => [x, f(x)]); if(!a.includes(v)) o.push([v, f(v)]); return o; };
   g.push(_dwFld("Finish", _dwSel("fin", F.k, Object.keys(DW_TS_FIN).map(k => [k, `${DW_TS_FIN[k].lb} (${DW_TS_FIN[k].std})`]), true), "w"));
   if(F.k === "pc") g.push(_dwFld("Colour", _dwSel("ral", DW_TS_RAL[t.ral] ? t.ral : "7035", Object.keys(DW_TS_RAL).map(k => [k, DW_TS_RAL[k][0]]), true)));

@@ -808,7 +808,7 @@ function dwComposeExtra(P, d, kind, chunk, opt){
   const rk = kind === "rkd" && typeof dwEnPlan === "function" ? dwEnPlan(d, chunk, G) : kind === "pod" && typeof dwPoPlan === "function" ? dwPoPlan(d, chunk, G) : null;     // v309: rack and box details to scale; v310: pole details
   const title = rk ? rk.title : {sched:"Device schedule", rack:"Rack elevations", pole:"Pole details", rooms:"Room schedule", opens:"Door & window schedule", v3d:"3D views", v3e:"3D elevations"}[kind] || (mep && mep.lb) || "Schedule";
   const table = kind === "v3d" || kind === "v3e" ? false : kind === "sched" || kind === "rooms" || kind === "opens" || !!(mep && mep.table);
-  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:rk ? rk.scaleText : table ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
+  const F = dwFrame(P, dd, G, {sheet:o.sheet, scaleText:rk ? rk.scaleText : mep && mep.sc ? mep.sc : table ? "—" : "NOT TO SCALE", title:dwTitleOf(d) + " — " + title, revs:false, notes:false});
   const A = G.area;
   P.text(title.toUpperCase(), A.x + 4, A.y + A.h - 7, {size:4.2 * f, bold:true, color:DW_NAVY});
   if(kind === "sched") dwPaintScheduleRows(P, d, chunk, A, f);
@@ -1073,7 +1073,7 @@ function dwDxfModel(d, bg, opt){
     if(typeof dwFlIsoPrims === "function") dwFlIsoPrims(it, d, S.c).forEach(P => _dwPrimDxf(W, P, L));      // v375: the isolator of a fire alarm loop
   });
   if(o.cab !== false && typeof dwBldInPrims === "function") dwBldInPrims(d, {}, {label:o.lbl !== false}).forEach(P => { const L = W.layer("ELV-CABLE-RISER", 8); _dwPrimDxf(W, P, L); });      // v345
-  (d.notes || []).forEach(n => { const L = W.layer("ELV-TEXT", 7); dwNotePrims(n, d).forEach(P => _dwPrimDxf(W, P, L)); });
+  (d.notes || []).forEach(n => { const L = n.tn ? W.layer("ELV-TRENCH-DETL", 7) : W.layer("ELV-TEXT", 7); dwNotePrims(n, d).forEach(P => _dwPrimDxf(W, P, L)); });
   return o.W ? W : W.toString();
 }
 // Pole details / rack elevations as a DXF in millimetres (one sheet after another).

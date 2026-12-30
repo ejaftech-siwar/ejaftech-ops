@@ -211,7 +211,8 @@ function _dw3Build(){
   const hOf = r => Math.min(cut, Number(r.w.h) > 0 ? Number(r.w.h) : 3);
   // v349: beside every door, window and joint a hairline showed on the wall: the ends of its pieces, which stand
   // against each other inside it. What lies between two pieces is no longer drawn (a file for other programs keeps whole solids; pictures and a building's floors ask for it with opt.join).
-  const zOf = oi => { const o = oi.o, H = hOf(oi.r), win = o.k === "win", ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0; return win ? [[0, Math.min(sill, H)], [Math.min(sill + ht, H), H]] : [[Math.min(ht, H), H]]; };
+  const lfOf = oi => oi.o.k !== "win" && typeof dwAfDoorZ === "function" ? dwAfDoorZ(oi, d) : 0;      // v376: between two raised floors a door stands on them (137)
+  const zOf = oi => { const o = oi.o, H = hOf(oi.r), win = o.k === "win", ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : lfOf(oi); return win ? [[0, Math.min(sill, H)], [Math.min(sill + ht, H), H]] : sill > 0 ? [[0, Math.min(sill, H)], [Math.min(sill + ht, H), H]] : [[Math.min(ht, H), H]]; };
   const jn = S.headless && !S.opt.join ? null : new Map(), into = (p, z0, z1) => { if(!(z1 - z0 > 0.002) || !p || p.length < 6) return; for(let i = 0, n = p.length; i < n; i += 2){ const k = _dw3EdgeKey(X(p[i]), Y(p[i + 1]), X(p[(i + 2) % n]), Y(p[(i + 3) % n])); if(!jn.has(k)) jn.set(k, []); jn.get(k).push([z0, z1]); } };
   if(jn){ m.pieces.forEach(p => { if(p.r.ty !== "glass") into(p.poly, 0, hOf(p.r)); }); m.O.forEach(oi => { if(oi.r.ty !== "glass") zOf(oi).forEach(z => oi.slice.forEach(p => into(p, z[0], z[1]))); }); }
   const wj = jn ? {join:jn} : undefined;
@@ -244,12 +245,13 @@ function _dw3Build(){
   let leafMat = leafMat0("#B98A57");
   m.O.forEach(oi => {
     const o = oi.o, r = oi.r, H = hOf(r), win = o.k === "win", mats = r.ty === "glass" ? glass : [top, sideOf(r)];
-    const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0;
+    const ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : 0, lf = lfOf(oi);
     oi.slice.forEach(p => {
       if(win){ ext(p, 0, Math.min(sill, H), mats, r.ty === "glass" ? undefined : wj); ext(p, Math.min(sill + ht, H), H, mats, r.ty === "glass" ? undefined : wj); if(sill < H && !rl) ext(p, sill, Math.min(sill + ht, H), glass, {noShadow:true}); }
-      else ext(p, Math.min(ht, H), H, mats, r.ty === "glass" ? undefined : wj);
+      else { if(lf > 0) ext(p, 0, Math.min(lf, H), mats, r.ty === "glass" ? undefined : wj); ext(p, Math.min(lf + ht, H), H, mats, r.ty === "glass" ? undefined : wj); }
     });
-    if(rl && dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H, ht, sill, win)) return;
+    if(lf >= H) return; const up = lf > 0 ? root.children.length : -1, H1 = H - lf, lift = () => { if(up < 0) return; for(let i = up; i < root.children.length; i++) root.children[i].position.z += lf; if(typeof _dsRec !== "undefined" && _dsRec) _dsRec.forEach(t => { if(t.t === "roll" && t.o === o.id && !t.lf && t.root === root){ t.top += lf; t.lf = lf; } }); };
+    if(rl && dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H1, ht, sill, win)) return lift();
     if(win){
       // v328: the window's frame, in the middle of the wall
       if(sill >= H) return;
@@ -259,7 +261,7 @@ function _dw3Build(){
       return;
     }
     leafMat = leafMat0(typeof dwDoorCol === "function" ? dwDoorCol(o) : "#B98A57");   // v317: the door's own finish
-    const st = o.st || "single", sw = Number(o.sw) === -1 ? -1 : 1, vf = sw > 0 ? r.L : -r.R, lh = Math.min(ht, H);
+    const st = o.st || "single", sw = Number(o.sw) === -1 ? -1 : 1, vf = sw > 0 ? r.L : -r.R, lh = Math.min(ht, H1);
     // v320: the leaf turns on its hinge from closed (in the wall, 0°) to fully open (90°)
     const ang = (typeof dwDoorOpenAng === "function" ? dwDoorOpenAng(o, d) : 90) * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang);
     const leaf = (th, k, len) => {
@@ -278,7 +280,7 @@ function _dw3Build(){
         const P = _dwaPt(r, (a + bb) / 2, v), g = new T.Mesh(new T.BoxGeometry((bb - a) / u, 0.04, lh - 0.01), glass);
         g.position.set(X(P[0]), Y(P[1]), lh / 2); g.rotation.z = Math.atan2(r.dir[1], r.dir[0]); root.add(g);
       });
-    }
+    } lift();
   });
   // columns
   const colMat = mat("#C9CDD2"), colH0 = Math.max(3, ...m.recs.map(r => Number(r.w.h) || 3));

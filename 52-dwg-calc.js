@@ -618,10 +618,10 @@ function _dwkTyped(v){ const z = Number(v); return v != null && v !== "" && isFi
 function _dwkRuns(d){
   const u = dwUpm(d) || 1, out = [];
   (d.trays || []).forEach(t => {
-    if((t.pts || []).length < 4) return;
+    if((t.pts || []).length < 4 || t.t === "trench" || t.lv === "sl" || t.dn === "in" && t.lv === "wl") return;      // v376: in the slab or in a wall nothing meets it
     const T = DW_TRAY[t.t] || DW_TRAY.tray, z = _dwkTyped(t.z), zz = z == null ? dwTrayZ(t) : z;
     const hh = (t.t === "conduit" ? (Number(t.w) || T.dw) : (Number(t.h) || T.dh)) / 1000;
-    out.push({k:"tray", o:t, id:t.id, tag:t.tag || T.lb, lb:T.lb, pts:t.pts, half:Math.max((Number(t.w) || T.dw) / 2000 * u, dwWpm(d) * 0.2), z0:zz, z1:zz + hh, typed:z != null || !!t.lv, uf:t.lv === "uf"});
+    out.push({k:"tray", o:t, id:t.id, tag:t.tag || T.lb, lb:T.lb, pts:t.pts, half:Math.max((Number(t.w) || T.dw) / 2000 * u, dwWpm(d) * 0.2), z0:zz, z1:zz + hh, typed:z != null || t.lv === "uf" || t.lv === "wl", uf:t.lv === "uf"});
   });
   (d.cables || []).forEach(c => {
     const C = DW_CABLES[c.t] || {}; if(!C.pipe || (c.pts || []).length < 4) return;
@@ -678,7 +678,7 @@ function dwClashes(d){
   cu.forEach(D => pw.forEach(Pw => {
     const shared = (D.tr || []).filter(id => (Pw.tr || []).includes(id));
     if(shared.length){
-      const t = (d.trays || []).find(x => x.id === shared[0]);
+      const t = (d.trays || []).find(x => x.id === shared[0] && x.t !== "trench");      // v376: in a trench they lie apart (139)
       if(t && !t.div) out.push({k:"clash", x:(D.pts[0] + D.pts[2]) / 2, y:(D.pts[1] + D.pts[3]) / 2, ids:[D.id, Pw.id],
         t:`${D.tag || "Data cable"} and ${Pw.tag || "power cable"} share ${t.tag || "a run"} with no divider`,
         m:"Add a divider to the run, or put the power cable in its own run."});

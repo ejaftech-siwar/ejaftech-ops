@@ -836,7 +836,7 @@ function dwBldPaste(q, T0, src, rep, A){
     I.forEach(it => { if(!it.p || !it.p.host || on(it)) return; delete it.p.host; if(typeof dwDoorSetLinkNear === "function") dwDoorSetLinkNear(it, q); }); }
   // v347: cables and trays get a number of their own too: a floor had two cables C-GF-01 after a copy
   const own = k => { const S = new Set(L(k).map(z => z.tag)); return tg => { let o = tg; if(o && S.has(o)){ const m = /^(.*?)(\d*)$/.exec(String(o)), w = (m[2] || "001").length; let n = 1; while(S.has(m[1] + String(n).padStart(w, "0"))) n++; o = m[1] + String(n).padStart(w, "0"); } S.add(o); return o; }; }, tTag = own("trays"), cTag = own("cables");
-  T.trays.forEach(t => { mp(t.pts || []); if(L("trays").some(z => (z.pts || []).length === (t.pts || []).length && (z.pts || []).length && near(z.pts[0], z.pts[1], t.pts[0], t.pts[1]) && near(z.pts[z.pts.length - 2], z.pts[z.pts.length - 1], t.pts[t.pts.length - 2], t.pts[t.pts.length - 1]))){ added.skip++; return; } nid(t, "t"); if(t.tag) t.tag = tTag(dwBldRetag(t.tag, la, lb)); L("trays").push(t); added.n++; });
+  T.trays.forEach(t => { mp(t.pts || []); if(L("trays").some(z => (z.t === "trench") === (t.t === "trench") && (z.pts || []).length === (t.pts || []).length && (z.pts || []).length && near(z.pts[0], z.pts[1], t.pts[0], t.pts[1]) && near(z.pts[z.pts.length - 2], z.pts[z.pts.length - 1], t.pts[t.pts.length - 2], t.pts[t.pts.length - 1]))){ added.skip++; return; } nid(t, "t"); if(t.tag) t.tag = tTag(dwBldRetag(t.tag, la, lb)); L("trays").push(t); added.n++; });
   T.cables.forEach(c => { if(c.xf && c.xf.d === q.id) return;           // v347: a cable that comes to this very floor is not drawn on it a second time, going nowhere
     mp(c.pts || []); c.from = id.get(c.from) || ""; c.to = id.get(c.to) || ""; const xf = c.xf; delete c.xf; { const f = c.from, t = c.to; _dwBRelink(c, id, srcIds); c.from = f; c.to = t; }
     if(xf){ delete xf.dz; c.xf = xf; }                // a riser goes to the same place from here, its length counted again
@@ -847,7 +847,7 @@ function dwBldPaste(q, T0, src, rep, A){
     // v347: an area already there is not doubled either (copied twice, a raised floor counted twice)
     if(L("zones").some(y => { const a = y.pts || [], c = z.pts || []; return y.t === z.t && a.length === c.length && a.length && a.every((v, i) => Math.abs(v - c[i]) < eps); })){ added.skip++; return; }
     nid(z, "z"); if(z.lb) z.lb = dwBldRetag(z.lb, la, lb); L("zones").push(z); added.n++; });
-  T.notes.forEach(n => { n.x = X(n.x); n.y = Y(n.y); if(L("notes").some(z => z.s === n.s && near(z.x, z.y, n.x, n.y))){ added.skip++; return; } nid(n, "n"); L("notes").push(n); added.n++; });
+  T.notes.forEach(n => { if(n.tn){ if(!id.has(n.tn)) return; n.tn = id.get(n.tn); } n.x = X(n.x); n.y = Y(n.y); if(L("notes").some(z => z.s === n.s && near(z.x, z.y, n.x, n.y))){ added.skip++; return; } nid(n, "n"); L("notes").push(n); added.n++; });
   return added;
 }
 window.dwBldCopyGo = async function(){

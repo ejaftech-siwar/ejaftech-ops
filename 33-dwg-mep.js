@@ -479,7 +479,7 @@ const DW_TRAY_LV = {uf:0.1, wl:2.4};
 // v375: a run that belongs to one system is hidden with it
 function dwTrayOn(t, V){ return !(t && t.sys && V && V.sys && V.sys[t.sys] === false); }
 function dwTrayZ(t){ const z = Number(t && t.z); return z > 0 ? z : DW_TRAY_LV[t && t.lv] || 2.7; }
-function dwTrayAt(t){ const z = dwRound(dwTrayZ(t), 2).toFixed(2); return t.lv === "uf" ? `under floor +${z} m` : t.lv === "wl" ? `on wall +${z} m` : Number(t.z) > 0 ? "@ " + dwRound(Number(t.z), 2) + " m" : ""; }
+function dwTrayAt(t){ const z = dwRound(dwTrayZ(t), 2).toFixed(2); return t.lv === "sl" ? "in the slab" : t.lv === "uf" ? `under floor +${z} m` : t.lv === "wl" ? `${t.dn === "in" ? "in" : "on"} wall +${z} m` : Number(t.z) > 0 ? "@ " + dwRound(Number(t.z), 2) + " m" : ""; }
 function dwMepTraySize(t){ const T = DW_TRAY[t.t] || DW_TRAY.tray; return t.t === "conduit" ? (typeof dwRtCondShort === "function" ? dwRtCondShort(t) : "") + "Ø" + (Number(t.w) || T.dw) : `${Number(t.w) || T.dw} × ${Number(t.h) || T.dh}`; }
 function dwMepTrayLen(t, d){
   const u = dwUpm(d), plan = u ? dwPolyLen(t.pts || []) / u : 0, vert = Math.max(0, Number(t.vert) || 0);
@@ -579,7 +579,7 @@ function dwMepNextTrayTag(d, kind){
 // Put cables in the runs they follow: a cable belongs to a run when at least a
 // quarter of its route, and a metre or more, lies inside the run's band.
 function dwMepAutoTray(d, only){
-  const u = dwUpm(d), trays = (d.trays || []).filter(t => (t.pts || []).length >= 4 && (!only || !only.trays || only.trays.includes(t.id)));
+  const u = dwUpm(d), trays = (d.trays || []).filter(t => t.t !== "trench" && (t.pts || []).length >= 4 && (!only || !only.trays || only.trays.includes(t.id)));
   let n = 0;
   (d.cables || []).forEach(c => {
     if(only && only.cables && !only.cables.includes(c.id)) return;
@@ -588,7 +588,7 @@ function dwMepAutoTray(d, only){
     const step = Math.max(total / 400, u ? 0.25 * u : dwWpm(d));
     trays.forEach(t => {
       if((c.tr || []).includes(t.id) || c.lv === "uf" && t.lv !== "uf") return;      // v375: a cable under the floor lies in no run above it
-      const over = (c.tr || []).map(id => (d.trays || []).find(o => o.id === id)).filter(o => o && Math.abs(dwTrayZ(o) - dwTrayZ(t)) > 0.3), hid = (x, y) => over.some(o => _dwmPolyD(x, y, o.pts) <= _dwmHalf(o, d) + (u ? 0.05 * u : 0));      // nor in a second one over or under its own
+      const over = (c.tr || []).map(id => (d.trays || []).find(o => o.id === id)).filter(o => o && o.t !== "trench" && Math.abs(dwTrayZ(o) - dwTrayZ(t)) > 0.3), hid = (x, y) => over.some(o => _dwmPolyD(x, y, o.pts) <= _dwmHalf(o, d) + (u ? 0.05 * u : 0));      // nor in a second one over or under its own
       const tol = _dwmHalf(t, d) + Math.max(u ? 0.3 * u : 0, dwWpm(d) * 2);
       let inside = 0, own = 0;      // own: where no other run of this cable is
       for(let i = 2; i < p.length; i += 2){
@@ -768,10 +768,10 @@ function dwMepLoadRows(d, only){
 }
 function dwMepTrayRows(d){
   const rows = [{hd:["RUN", "TYPE", "SIZE (MM)", "LENGTH (M)", "LEVEL (M)", "SERVICE", "CABLES", "FILL", "LIMIT", "CHECK"]}];
-  (d.trays || []).slice().sort((a, b) => String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true})).forEach(t => {
+  (d.trays || []).filter(t => t.t !== "trench").sort((a, b) => String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true})).forEach(t => {      // v376: a trench has a schedule of its own (139)
     const T = DW_TRAY[t.t] || DW_TRAY.tray, F = dwMepTrayFill(t, d), L = dwMepTrayLen(t, d);
     const svc = typeof dwScSvcLb === "function" ? dwScSvcLb(t) : (DW_TRAY_SVC.find(s => s[0] === (t.svc || "")) || ["", ""])[1];
-    rows.push([t.tag || "", T.lb, dwMepTraySize(t), L.ok ? dwFmtLen(L.total) : "", Number(t.z) > 0 || t.lv ? dwRound(dwTrayZ(t), 2) : "", svc === "—" ? "" : svc,
+    rows.push([t.tag || "", T.lb, dwMepTraySize(t), L.ok ? dwFmtLen(L.total) : "", Number(t.z) > 0 || t.lv === "uf" || t.lv === "wl" ? dwRound(dwTrayZ(t), 2) : "", svc === "—" ? "" : svc,
       F.n || "", F.n ? Math.round(F.pct) + "%" : "", F.lim + "%", [F.over ? "over the fill limit" : "", F.mix ? "power and ELV without a divider" : ""].filter(Boolean).join("; ") || (F.n ? "OK" : "")]);
   });
   return {w:[0.1, 0.16, 0.09, 0.08, 0.07, 0.1, 0.06, 0.06, 0.06, 0.22], rows:rows.length > 1 ? rows : []};
@@ -1226,6 +1226,7 @@ function dwMepBoq(d, add){
   if(!dwUpm(d)) return;
   const run = {};                                // v342: whole metres of all the runs of a size together, as the legend, not each run rounded up
   (d.trays || []).forEach(t => {
+    if(t.t === "trench") return;      // v376: 139 counts it
     const T = DW_TRAY[t.t] || DW_TRAY.tray, sz = dwMepTraySize(t), Q = dwMepTrayParts(t, d), sys = "Containment", red = t.t === "conduit" && typeof dwCdCol === "function" && !!dwCdCol(t), rk = t.t + "|" + sz + (red ? "|red" : "");      // v375: a red one for the fire alarm is another article
     if(!run[rk]){ run[rk] = {len:0, row:["", t.t === "conduit" && typeof dwRtCondBoqLb === "function" ? dwRtCondBoqLb(t) : `${T.lb} ${sz} mm`, "", sys, "m", 0]}; add("tr|" + rk, run[rk].row); }
     run[rk].len += Q.len; run[rk].row[5] = dwCeilM(run[rk].len);
@@ -1237,23 +1238,24 @@ function dwMepBoq(d, add){
     if(t.t === "conduit" && typeof dwRtCondBoq === "function") dwRtCondBoq(t, Q, sz, add, red);   // v314: couplers, pull boxes, tape
   });
   const tiles = {};
-  dwMepDc(d).floors.forEach(x => { if(x.F.big) return; const k = (Number(x.z.ts) || 600) + "|" + x.F.fh; tiles[k] = tiles[k] || {full:0, cut:0, ped:0}; tiles[k].full += x.F.full; tiles[k].cut += x.F.cut; tiles[k].ped += x.F.ped; });
+  dwMepDc(d).floors.forEach(x => { if(x.F.big) return; const k = (Number(x.z.ts) || 600) + "|" + x.F.fh + (typeof dwAfKey === "function" ? dwAfKey(x.z) : ""); tiles[k] = tiles[k] || {full:0, cut:0, ped:0, z:x.z}; tiles[k].full += x.F.full; tiles[k].cut += x.F.cut; tiles[k].ped += x.F.ped; });
   Object.keys(tiles).forEach(k => { const [ts, fh] = k.split("|"), q = tiles[k];
-    add("rft|" + k, ["", `Raised floor panel ${ts} × ${ts} mm (full + cut)`, "", DW_SYS.dc.lb, "No.", q.full + q.cut]);
-    add("rfp|" + k, ["", `Raised floor pedestal for ${fh} mm floor height`, "", DW_SYS.dc.lb, "No.", q.ped]); });
+    const af = k.split("|").length > 2, md = c => (typeof _dwCbLbOv === "function" && _dwCbLbOv(d, c)) || "";      // v376: by its type (137)
+    add("rft|" + k, ["", md("rft|" + k) || (af ? dwAfLb(q.z) : `Raised floor panel ${ts} × ${ts} mm (full + cut)`), (typeof _dwCbModel === "function" && _dwCbModel(d, "rft|" + k)) || (af ? String((q.z.af || {}).mdl || "") : ""), DW_SYS.dc.lb, "No.", q.full + q.cut]);
+    add("rfp|" + k, ["", md("rfp|" + k) || (af ? dwAfPed(q.z, fh) : `Raised floor pedestal for ${fh} mm floor height`), (typeof _dwCbModel === "function" && _dwCbModel(d, "rfp|" + k)) || "", DW_SYS.dc.lb, "No.", q.ped]); });
 }
 
 // ── Legend ───────────────────────────────────────────────────────────────────
 function dwMepLegend(d, rows, o){
   if(o && o.cab === false) return;
   const seen = {};
-  (d.trays || []).forEach(t => { if(!dwTrayOn(t, o && o.view)) return; const red = t.t === "conduit" && typeof dwCdCol === "function" && !!dwCdCol(t), k = t.t + "|" + dwMepTraySize(t) + "|" + (t.lv || "") + (red ? "|red" : ""); if(!seen[k]){ seen[k] = {t:"tray", k:t.t, lv:t.lv || "", lb:`${(DW_TRAY[t.t] || DW_TRAY.tray).lb} ${dwMepTraySize(t)}${red ? ", red, fire alarm" : ""}${t.lv === "uf" ? ", under the floor" : t.lv === "wl" ? ", on the wall" : ""}`, len:0, c:t.t === "conduit" && typeof dwRtCondCol === "function" ? dwRtCondCol(t) : ""}; rows.push(seen[k]); }
+  (d.trays || []).forEach(t => { if(t.t === "trench" || !dwTrayOn(t, o && o.view)) return; const red = t.t === "conduit" && typeof dwCdCol === "function" && !!dwCdCol(t), k = t.t + "|" + dwMepTraySize(t) + "|" + dwTpKey(t) + (red ? "|red" : ""); if(!seen[k]){ seen[k] = {t:"tray", k:t.t, lv:dwTpKey(t), lb:`${(DW_TRAY[t.t] || DW_TRAY.tray).lb} ${dwMepTraySize(t)}${red ? ", red, fire alarm" : ""}${{uf:", under the floor", wl:", on the wall", wi:", in the wall", sl:", in the slab"}[dwTpKey(t)] || ""}`, len:0, c:t.t === "conduit" && typeof dwRtCondCol === "function" ? dwRtCondCol(t) : ""}; rows.push(seen[k]); }
     seen[k].len += dwMepTrayLen(t, d).total; });
   Object.values(seen).forEach(r => { r.n = dwUpm(d) ? dwCeilM(r.len) + " m" : ""; });
 }
 function dwMepLegendSym(P, r, x, cy, f){
   const T = DW_TRAY[r.k] || DW_TRAY.tray, h = 1.2 * f;
-  if(r.k === "conduit"){ P.style({stroke:r.c || T.c, lw:0.5, dash:r.lv === "uf" ? [1.6, 1.2] : [4, 1.2]}); P.path([[x, cy, x + 9 * f, cy]], false); return; }
+  if(r.k === "conduit"){ P.style({stroke:r.c || T.c, lw:0.5, dash:r.lv === "uf" ? [1.6, 1.2] : r.lv === "sl" || r.lv === "wi" ? [4, 1, 0.7, 1] : [4, 1.2]}); P.path([[x, cy, x + 9 * f, cy]], false); return; }
   P.style({stroke:T.c, fill:r.k === "ladder" ? null : dwHexMix(T.c, r.k === "trunk" ? 0.7 : r.lv === "uf" ? 0.9 : 0.82), lw:0.25, dash:r.lv === "uf" ? [1.4, 0.9] : null}); P.path([[x, cy - h, x + 9 * f, cy - h, x + 9 * f, cy + h, x, cy + h]], true);
   if(r.lv === "wl"){ P.style({stroke:T.c, lw:0.55}); P.path([[x, cy + h, x + 9 * f, cy + h]], false); }
   if(r.k === "ladder"){ P.style({stroke:T.c, lw:0.15}); for(let i = 1; i < 5; i++) P.path([[x + i * 1.8 * f, cy - h, x + i * 1.8 * f, cy + h]], false); }
@@ -1424,14 +1426,16 @@ function dwMepCableHTML(c){
 window.dwMepCabTray = function(cid, tid, add){
   const E = _dwE, c = E && E.d.cables.find(x => x.id === cid); if(!c || !E.canEdit) return;
   dwEdBegin();
-  c.tr = (c.tr || []).filter(x => x !== tid);
-  if(add) c.tr.push(tid);
-  if(!c.tr.length) delete c.tr;
+  c.tr = (c.tr || []).filter(x => x !== tid); c.nt = (c.nt || []).filter(x => x !== tid);
+  if(add){ c.tr.push(tid); if(typeof dwHdJoin === "function") try{ dwHdJoin(c, E.d, dwHdRead(E.d), true); }catch(e){ console.warn("into the run", e); } }      // v376: onto its line (138)
+  else c.nt.push(tid);      // taken out by hand it stays out
+  if(!c.tr.length) delete c.tr; if(!c.nt.length) delete c.nt;
   dwEdChanged(); dwEdPanel();
 };
 window.dwMepAutoTrayRun = function(only){
   const E = _dwE; if(!E || !E.canEdit) return;
   if(!(E.d.trays || []).length) return toast("Draw the containment first");
+  if(typeof dwHdAuto === "function") return dwHdAuto(only);      // v376: onto the line of the run (138)
   dwEdBegin();
   const n = dwMepAutoTray(E.d, only);
   if(!n){ E.undo.pop(); return toast("No cable runs along a tray it is not already in"); }
@@ -1472,12 +1476,12 @@ function dwMepTrayHTML(t){
   return `<div class="dw-ph"><span class="dw-cabsw" style="--c:${t.t === "conduit" && typeof dwRtCondCol === "function" ? dwRtCondCol(t) : T.c}"></span><div class="dw-pht"><input class="dw-tag" value="${_dwEsc(t.tag || "")}" ${ed ? `onchange="dwSetP('tag',this.value)"` : "disabled"} aria-label="Containment tag"><span>${_dwEsc(T.lb)} · ${_dwEsc(dwMepTraySize(t))}</span></div>
     <button type="button" class="dw-x sm" aria-label="Close" onclick="dwPanelClose()">✕</button></div>
   <div class="dw-pb"><div class="dw-sec"><div class="dw-grid2">
-    ${_dwFld("Type", _dwSel("t", t.t, Object.keys(DW_TRAY).map(k => [k, DW_TRAY[k].lb]), true))}
+    ${_dwFld("Type", _dwSel("t", t.t, Object.keys(DW_TRAY).filter(k => k !== "trench").map(k => [k, DW_TRAY[k].lb]), true))}
     ${t.t === "conduit" && typeof dwRtCondHTML === "function" ? dwRtCondHTML(t) : ""}
     ${_dwFld(t.t === "conduit" ? "Diameter" : "Width", _dwSel("w", cur, wOpts, true))}
     ${hOpts ? _dwFld(t.t === "trunk" ? "Depth" : "Side height", _dwSel("h", curH, hOpts, true)) : ""}
     ${typeof dwTpFld === "function" ? dwTpFld(t) : ""}
-    ${_dwFld(t.lv === "uf" ? "Height above the slab (m)" : "Height above floor (m)", _dwInp("z", t.z, "number", `placeholder="${dwTrayZ({lv:t.lv})}"`))}
+    ${_dwFld(t.lv === "uf" ? "Height above the slab (m)" : "Height above floor (m)", _dwInp("z", t.z, "number", `placeholder="${t.t === "conduit" && !/^(uf|wl)$/.test(t.lv || "") && !(Number(t.z) < 0) ? (t.lv === "sl" ? "In the slab" : "At the ceiling") : dwTrayZ({lv:t.lv})}"`))}
     ${_dwFld("Drops and risers (m)", _dwInp("vert", t.vert, "number"))}
     ${t.t === "conduit" && typeof dwScSvcFld === "function" ? dwScSvcFld(t) : _dwFld("Service", _dwSel("svc", t.svc || "", DW_TRAY_SVC, true))}</div>
     <div class="dw-tgs">${t.t !== "conduit" ? _dwChkF("div", !!t.div, "Divider (power / ELV)") : ""}${t.t !== "conduit" && t.t !== "trunk" ? _dwChkF("lid", !!t.lid, "Cover") : ""}</div>
@@ -1515,6 +1519,7 @@ function dwMepNewTray(pts){
   const t = {id:dwId("t"), t:k, w:E.traySize || K.dw, pts, tag:dwMepNextTrayTag(d, k)};
   if(k !== "conduit") t.h = K.dh;
   else if(typeof dwRtCondNew === "function") dwRtCondNew(t);   // v314: material and service
+  if(k === "trench") dwTnNew(t, d);                              // v376
   (d.trays = d.trays || []).push(t);
   E.tmp = null; dwEdChanged();
   const L = dwMepTrayLen(t, d);
