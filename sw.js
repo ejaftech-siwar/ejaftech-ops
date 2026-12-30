@@ -287,7 +287,7 @@ const FILES = /*files*/{
   "min/126-dwg-spline.js":["0742235f295caa961bc09b7b060994ef",15655],
   "min/127-dwg-film3d.js":["10a60cdb919f3c4f9f907802ae330036",16255],
   "min/128-dwg-model3d.js":["aeb7751d40e46d38f16b5ac5a2cb2ede",6980],
-  "min/129-dwg-figure.js":["9516dcc970699a8fc318578685082265",46932],
+  "min/129-dwg-figure.js":["69629ac5e597a7ca2c341e7bdd2dfb15",47250],
   "min/130-dwg-me-panel.js":["4f4ffd075d0296a9d2acf8fcc1de6a21",11638],
   "min/131-dwg-bodies.js":["5d8ce19615bb91f0562dbd63739cfd88",43739],
   "min/48-qhse.js":["0b85d76fb9a5dd4a3e2068f9bc004094",75830],

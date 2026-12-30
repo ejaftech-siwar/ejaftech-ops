@@ -47,7 +47,9 @@ Changed: 01, 12, 67, 109, 115, 117, 118, 119, 122, 128, app.css, sw.js, build-mi
 The data of the figure comes from MakeHuman's models (CC0 1.0).
 
 ### Known limits
-- Not tried on a real phone. The pictures were looked at in a browser without a graphics card, so the speed on a phone is not known; "Lighter" quality draws both with less detail.
+- Not tried on a real phone. The pictures were looked at in a browser without a graphics card, so the speed on a phone is not known. Look, Simple is the lightest way to see them.
+- Time of one picture of a road with ten vehicles on that computer, v371 → v372: from outside the same (about 187 ms), in the walk with the figure in sight 251 → 298 ms.
+- When the figure runs in a long shirt under a vest, a corner of the sleeve can show behind the armpit.
 - The figure's file needs a signal once.
 - Sizes and turning circles of the new kinds are typical ones, as those of v369.
 - Someone still on v371 sees a vehicle of a new kind as the first kind of its group, and none of the new choices.
