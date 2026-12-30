@@ -277,9 +277,9 @@ const DW3H_FIN = {
 const _dwhCv = {};
 function _dwhRnd(seed){ let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
 function _dwhCanvas(kind){
-  if(_dwhCv[kind]) return _dwhCv[kind];
+  if(dw3CvOk(_dwhCv[kind])) return _dwhCv[kind];
   const N = kind === "tile" || kind === "metal" ? 64 : 256, cv = document.createElement("canvas"); cv.width = N; cv.height = N;
-  const g = cv.getContext("2d"), R = _dwhRnd(kind.length * 7919 + kind.charCodeAt(0));
+  const g = dw3Cv(cv), R = _dwhRnd(kind.length * 7919 + kind.charCodeAt(0));
   g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, N, N);
   const F = DW3H_FIN[kind] || {w:1, h:1}, sx = N / F.w, sy = N / F.h;           // px per metre
   const Y = z => N - z * sy;                                                    // canvas y of a height (bottom up)

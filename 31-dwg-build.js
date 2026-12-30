@@ -1068,7 +1068,7 @@ function dwArchPropsHTML(obj){
       <div class="dw-grid2" style="margin-top:8px">${_dwFld("Width (m)", _dwAInp("wd", obj.wd, "number"))}${_dwFld("Height (m)", _dwAInp("ht", ht, "number"))}
       ${win ? _dwFld("Sill (m)", _dwAInp("sill", obj.sill != null ? obj.sill : 0.9, "number")) : _dwFld("Fire rating", _dwASel("fr", obj.fr || "", DW_FIRE))}</div></div>
     <div class="dw-sec"><div class="dw-sh">Position</div><div class="dw-grid2">${_dwFld("From the start corner (m)", _dwAInp("g1", dwRound(g1, 3), "number"))}${_dwFld("To the end corner (m)", _dwAInp("g2", dwRound(g2, 3), "number"))}</div>
-      ${win ? "" : `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip('hg')">⇄ Hinge side</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip('sw')">⇅ Opens the other way</button></div>`}
+      ${win || !ed ? "" : `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip('hg')">⇄ Hinge side</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwAFlip('sw')">⇅ Opens the other way</button></div>`}
       ${rooms.l || rooms.r ? `<div class="dw-note">Between: ${_dwEsc([rooms.l, rooms.r].map(r => r ? dwRoomLabel(r) : "outside").join(" / "))}</div>` : ""}</div>
     ${win ? "" : `<div class="dw-sec"><div class="dw-sh">Access control</div>${it ? `<div class="dw-asset"><div><b>${_dwEsc(it.tag || "")}</b> · door set<div class="dw-note">${_dwEsc(Object.entries(dwDoorBom(it)).map(([k, v]) => DW_KINDS[k].lb + (v > 1 ? " ×" + v : "")).join(", "))}</div></div>
         <div class="dw-asset-b"><button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsOpen()">Open</button>${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwAAcsRemove()">Remove</button>` : ""}</div></div>`
@@ -1197,7 +1197,7 @@ function dwAWallResize(w, Lw, ang){
   op.forEach(([o, x, fromB]) => { o.at = dwRound(len(x) - fromB, 4); });
 }
 window.dwAFlip = function(k){
-  const E = _dwE, o = _dwSelObj(); if(!E || !o || E.sel.t !== "open") return;
+  const E = _dwE, o = _dwSelObj(); if(!E || !o || E.sel.t !== "open" || !E.canEdit) return;      // v370: a person who may only look could turn a door round, and was then asked to save it
   dwEdBegin();
   if(k === "hg"){ if(o.hg === "b") delete o.hg; else o.hg = "b"; }
   else o.sw = Number(o.sw) === -1 ? 1 : -1;

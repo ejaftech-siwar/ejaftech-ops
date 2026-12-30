@@ -80,6 +80,7 @@ window.dw3dClose = function(fromBack){
   _dw3 = null;
   try{ window.removeEventListener("resize", S.onResize); }catch(e){}
   try{ if(S.root) _dw3Dispose(S.root); }catch(e){}
+  if(S.bl && typeof _dwB3Trim === "function") _dwB3Trim(4e7);      // v370: a closed building gives most of its memory back
   try{ if(S.R){ S.R.dispose(); S.R.forceContextLoss(); } }catch(e){}
   try{ S.ov.remove(); }catch(e){}
   if(S.pushed && !fromBack){ try{ if(history.state && history.state.dw3d){ window._dwSkipPop = true; setTimeout(() => { window._dwSkipPop = false; }, 800); history.back(); } }catch(e){} }
@@ -97,6 +98,13 @@ function _dw3Bar(){
 function dw3CutH(){ const S = _dw3; if(!S || !S.opt || !S.opt.cut) return Infinity; const h = Number(S.opt.cutH); return h > 0 ? Math.max(0.3, Math.min(4, h)) : 1.2; }
 window.dw3dCutH = function(v){ const S = _dw3; if(!S) return; const h = Number(v); if(!(h > 0)) return; S.opt.cutH = Math.round(Math.max(0.3, Math.min(4, h)) * 10) / 10; _dw3Bar(); _dw3Build(); _dw3Need(); };
 window.dw3dOpt = function(k){ const S = _dw3; if(!S) return; S.opt[k] = !S.opt[k]; _dw3Bar(); _dw3Build(); if(S.bl && (k === "ex" || k === "only")) dw3dView("fit"); _dw3Need(); };
+
+// v370: walls came out black on a phone. A picture painted once and kept (blocks, concrete, boards, floors) stood in
+// the graphics chip's memory, which Android empties when it is short or the app was in the background: what was left
+// of it was nothing, and nothing is black on a wall. These pictures now stand in ordinary memory, and one that is
+// empty all the same is painted again.
+function dw3Cv(cv){ return cv.getContext("2d", {willReadFrequently:true}); }
+function dw3CvOk(cv){ if(!cv) return false; try{ return dw3Cv(cv).getImageData(0, 0, 1, 1).data[3] > 0; }catch(e){ return true; } }
 
 // ── The model ────────────────────────────────────────────────────────────────
 function _dw3Dispose(o){
@@ -224,7 +232,8 @@ function _dw3Build(){
     for(let i = 0; i <= n; i++){ const s = t0 + span * i / n; if(!inDoor(s)) st.push(s); }
     doors.forEach(([a, b2]) => st.push(a, b2));
     st.forEach(s => { const s0 = Math.max(t0, Math.min(t1 - mw, s - mw / 2)); bar(r, s0, s0 + mw, c, 0, H, wd, frameMat); });
-    bar(r, t0, t1, c, H - 0.05, H, wd, frameMat);
+    if(H < (Number(r.w.h) > 0 ? Number(r.w.h) : 3) - 1e-6){ let a0 = t0; [...m.O.values()].filter(oi => oi.r === r && oi.o.k !== "win" && (Number(oi.o.ht) > 0 ? Number(oi.o.ht) : 2.1) > H - 0.05).map(oi => [oi.s0, oi.s1]).sort((p, q) => p[0] - q[0]).forEach(([a, b2]) => { bar(r, a0, a, c, H - 0.05, H, wd, frameMat); a0 = Math.max(a0, b2); }); bar(r, a0, t1, c, H - 0.05, H, wd, frameMat); }      // v370: with Cut on, no rail across a doorway
+    else bar(r, t0, t1, c, H - 0.05, H, wd, frameMat);
     let lo = t0;
     doors.forEach(([a, b2]) => { bar(r, lo, a, c, 0, 0.05, wd, frameMat); lo = Math.max(lo, b2); });
     bar(r, lo, t1, c, 0, 0.05, wd, frameMat);
@@ -294,9 +303,16 @@ function _dw3Build(){
   const sc = S.sun.shadow.camera; sc.left = -sz; sc.right = sz; sc.top = sz; sc.bottom = -sz; sc.near = 0.1; sc.far = sz * 4; sc.updateProjectionMatrix();
   _dw3Need();
 }
+// v370: a ramp, or a stair on the topmost floor, that goes DOWN from its floor is built from the floor it leads to: here is only its opening.
+// It climbed instead: the car ramp of a building with a basement stood a storey high in the street, and the last stair went up through the roof.
+function dw3FxDown(f, d){
+  if(!f || !f.p || !f.p.dn || !/^(ramp|stair|stairU)$/.test(f.k)) return false; if(f.k === "ramp" || !d.bld) return true;
+  if(d.bld.rf || typeof dwBldFloors !== "function") return !!d.bld.rf; const F = dwBldFloors(d.bld.id); return !F.length || F[F.length - 1].id === d.id;
+}
 // Stairs, lifts, ramps, fixtures and furniture as simple solids.
 function _dw3Fx(f, root, X, Y, mat, cut){
   const T = THREE, K = DW_FX[f.k]; if(!K) return;
+  if(dw3FxDown(f, _dw3.d)){ if(_dw3.opt && _dw3.opt.noFloor) return; f = Object.assign({}, f, {k:"void", w:Number(f.w) > 0 ? f.w : K.w, dp:Number(f.dp) > 0 ? f.dp : K.dp, p:{}}); }
   const u = dwUpm(_dw3.d) || 1, w = Number(f.w) > 0 ? Number(f.w) : K.w, dp = Number(f.dp) > 0 ? Number(f.dp) : K.dp, p = f.p || {};
   const grp = new T.Group();
   grp.position.set(X(Number(f.x)), Y(Number(f.y)), 0); grp.rotation.z = (Number(f.a) || 0) * Math.PI / 180;

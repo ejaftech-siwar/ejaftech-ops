@@ -295,6 +295,8 @@ function qhKind(k){ return QH_KINDS[k] || null; }
 function qhEsc(v){ return escapeHtml(v == null ? "" : String(v)); }
 function qhNow(){ return new Date().toISOString(); }
 function qhToday(){ try{ return today(); }catch(e){ return new Date().toISOString().slice(0, 10); } }
+// v370: this minute as a permit writes it (2026-12-28T17:00), on the company's clock
+function qhNowLocal(){ let t = "00:00"; try{ t = (typeof appNow === "function" ? appNow() : new Date()).toLocaleTimeString("en-GB", {hour:"2-digit", minute:"2-digit", timeZone:getAppTZ()}); }catch(e){} return qhToday() + "T" + t; }
 function qhId(){ return "qh" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 function qhMe(){ const p = state.profile || {}; return String(p.employeeName || p.name || p.email || "").trim(); }
 function qhMeEmp(){ const p = state.profile || {}; return String(p.employeeName || "").trim(); }
@@ -409,7 +411,8 @@ async function qhNextRef(prefix){
     const n = await bootRace(runTransaction(db, async tx => {
       const s = await tx.get(ref);
       const d = s.exists() ? s.data() : {};
-      const next = ((d.year === year) ? (d.count || 0) : 0) + 1;
+      let next = ((d.year === year) ? (d.count || 0) : 0) + 1;
+      const taken = refTaken(prefix, year); while(taken.has(next)) next++;   // v370: never a number another record carries (02)
       tx.set(ref, {count:next, year, prefix});
       return next;
     }), 8000, 0);
@@ -536,6 +539,9 @@ function qhLoadSigs(rec){
     if(window._sigOpen) delete window._sigOpen[qhSigKey(slot)];
   });
 }
+// v370: a signature is kept beside the record until it is saved. One just drawn (the client's,
+// on an open record) was lost without the question when another record was opened.
+function qhSigsNew(rec){ return ((qhKind(rec.kind) || {}).sg || []).some(([slot]) => (window._sigStore[qhSigKey(slot)] || "") !== (((rec.sigs || {})[slot] || {}).img || "")); }
 window.qhNew = function(kind){
   if(!qhCanEdit()) return toast("You do not have QHSE access");
   if(!qhKind(kind)) return toast("Choose a record type");
@@ -555,7 +561,7 @@ window.qhOpen = async function(id){
   // v347: opened from Search (Last opened) while another record was being written:
   // what had been typed was gone without a word.
   const q = window._qh;
-  if(q.view === "edit" && q.rec && JSON.stringify(q.rec) !== q.was){
+  if(q.view === "edit" && q.rec && (JSON.stringify(q.rec) !== q.was || qhSigsNew(q.rec))){
     if(!await uiConfirm(`“${q.rec.title || (qhKind(q.rec.kind) || {}).lb || "A record"}” is open and not saved.\n\nLeave it and lose what was typed?`, {title:"Not saved", okText:"Leave it", danger:true})) return void render();
     qhDropUploads(q.rec);
   }
@@ -1264,8 +1270,8 @@ async function qhExportDoc(refNo, title, periodLabel, blocks, meta){
   }
   const body = qhBlocksHTML(blocks);
   if(fmt === "excel") return downloadReportExcel(refNo, title, body, periodLabel);
-  const html = buildReportHTML(qhEsc(refNo), qhEsc(title), qhEsc(periodLabel), body, (meta && meta.project) || "");
-  docShow(docOpen(title, "Preparing the document\u2026"), html);   // v344: inside the app, no window to be blocked
+  const html = buildReportHTML(qhEsc(refNo), qhEsc(title), qhEsc(periodLabel), body, (meta && meta.project) || "", meta && meta.word);
+  docShow(docOpen(title, "Preparing the document\u2026"), typeof rptTail === "function" ? rptTail(html) : html);   // v344: inside the app, no window to be blocked. v370: rptTail, so that the closing strip is never alone on the last page (the other reports have it since v349)
 }
 function qhLogExport(refNo, reportType, meta){
   try{
@@ -1283,7 +1289,7 @@ window.qhExportRecord = async function(id){
   if(!r) return toast("Record not found");
   const K = qhKind(r.kind) || {doc:"QHSE RECORD"};
   qhLogExport(r.ref, "QHSE_RECORD", {project:r.project});
-  await qhExportDoc(r.ref || "QHSE", K.doc, qhFmtDate(r.date), qhRecordBlocks(r), {project:r.project});
+  await qhExportDoc(r.ref || "QHSE", K.doc, qhFmtDate(r.date), qhRecordBlocks(r), {project:r.project, word:"Date"});
 };
 // The list as a register: one line per record, with the fields that matter.
 window.qhExportRegister = async function(){
@@ -1293,8 +1299,11 @@ window.qhExportRegister = async function(){
   const K = qhKind(f.kind);
   const proj = f.project === "__co" ? "Company-wide / office" : (f.project || "All projects");
   const refNo = await generateRefNo("QHSE_REGISTER", {project:f.project && f.project !== "__co" ? f.project : ""});
+  // v370: a list narrowed by status, group or search was printed as the whole register
+  const group = f.only ? "Records of one item of Audit readiness" : {_qc:"Operations & QC records", _hse:"HSE records"}[f.kind];
   const blocks = [
-    {t:"kv", rows:[["Register", K ? K.lb : "QHSE / ISO records"], ["Project", proj], ["Records", String(list.length)]]},
+    {t:"kv", rows:[["Register", group || (K ? K.lb : "QHSE / ISO records")], ["Project", proj], ["Records", String(list.length)]].concat(f.only ? [] : [
+      ["Only status", {draft:"Draft", submitted:"Submitted / issued", approved:"Approved / closed"}[f.status] || ""], ["Only with", String(f.q || "").trim()]].filter(x => x[1]))},
     {t:"tbl", head:["Number", "Date", "Type", "Title", "Project", "Site", "Status", "Prepared by", "Approved by"],
       rows:list.map(r => [r.ref || "", qhFmtDate(r.date), (qhKind(r.kind) || {}).lb || r.kind, r.title || "", r.project || "Company-wide", r.site || "", qhStatusLb(r), r.byName || "", r.apprBy || ""])},
   ];
@@ -1303,12 +1312,12 @@ window.qhExportRegister = async function(){
     blocks.push({t:"tbl", head:["Instrument", "Serial", "Certificate", "Calibrated", "Due", "Status"],
       rows:list.map(r => [r.title || "", (r.f || {}).serial || "", (r.f || {}).cert || "", qhFmtDate((r.f || {}).cdate), qhFmtDate((r.f || {}).due), qhCalStatus(r).lb])});
   }
-  await qhExportDoc(refNo, (K ? K.lb : "QHSE register").toUpperCase(), proj, blocks, {project:f.project});
+  await qhExportDoc(refNo, (K ? K.lb : "QHSE register").toUpperCase(), proj, blocks, {project:f.project === "__co" ? "" : f.project, word:"For"});
 };
 
 Object.assign(window, {QH_ITEMS, QH_KINDS, QH_STATUS, QH_GROUPS, qhKind, qhRecords, qhStatusLb, qhCalStatus, qhCalLabel,
   qhFieldText, qhCellText, qhFmtDate, qhFmtDT, qhEsc, qhCanApprove, qhCheck, qhClean, qhBlank, qhPreset, qhRaScore, qhMonEval,
-  qhRecordBlocks, qhBlocksHTML, qhExportDoc, qhLogExport, qhDownload, qhSafeName, qhFiltered, qhFilePut, qhFileGet, qhFileDel,
+  qhNowLocal, qhRecordBlocks, qhBlocksHTML, qhExportDoc, qhLogExport, qhDownload, qhSafeName, qhFiltered, qhFilePut, qhFileGet, qhFileDel,
   qhDataUrlBlob, qhNextRef, subscribeQhse, renderQhse});
 
 // The part may load after sign-in has already set up the listeners.

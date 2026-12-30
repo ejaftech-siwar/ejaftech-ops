@@ -119,6 +119,8 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v367.cjs` checks v367 (cables along the walls, gas pipes with their own switch, the Zeta Premier EX Pro panel)
   `tests/checks-v368.cjs` checks v368 (the person who walks in 3D and their clothes, the size and fill of gas cylinders)
   `tests/checks-v369.cjs` checks vehicles on the drawing (117), traffic at barriers and gates (118) and driving (119), on the bench of `tests/sim-bench.cjs`
+  `tests/checks-v370.cjs` has one check for each fault corrected when the whole app was read again for v370.
+  `tests/checks-v371.cjs` checks the ten techniques of v371: curves, lamps, rounded shapes, film, things kept once in the view and in the 3D files. Its checks of shapes need three.js (`npm i --no-save three@0.149.0`).
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -200,6 +202,18 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `117-dwg-cars.js` (since v369) — Vehicles: their shapes, and vehicles on the drawing with the circle they need to turn
 - `118-dwg-traffic.js` (since v369) — Cars of every kind on the roads and in the bays, the placed ones that drive, barriers and gates on their way
 - `119-dwg-drive.js` (since v369) — Driving a vehicle in the 3D walk: through barriers, gates, bays and the drive-thru
+- `120-dwg-instance.js` (since v371) — things that repeat are kept once in the 3D view: `_dwInFind` finds them by what they are made of, `dwInLod` draws the near ones in full.
+  A thing that moves by itself gets `userData.rig` or stays out while one walks.
+- `121-dwg-frame.js` (since v371) — what a frame costs: sky light in nine numbers, cheaper shadow and fine shade, sharpness by the phone's speed. Another module adds to the
+  shader through `DW_FX_ADD` (`{on(m), key(m), go(sh, m)}`), never by its own `onBeforeCompile`. What is done only at rest goes into `DW_FR_REST`.
+- `122-dwg-surface.js` (since v371) — relief of the finishes (`DW_SF_REL`), clear coat, and `K.sub` for rounded shapes (`dwSubd`)
+- `123-dwg-groom.js` (since v371) — grass blades round the eye (`dwGmLawn`, on groups with `userData.lawn`) and trimmed hedges
+- `124-dwg-lux.js` (since v371) — `dwLgMap(d)` is the light of the drawing's lamps on the floor; plan, sheets, DXF, Excel and the night in 3D read the same map. `d.lux` = {on, ln, rm, pl}
+- `125-dwg-light.js` (since v371) — the lamps at night from outside, beams and sun shafts, tone and brightness (`dwLt()`, on the device). `dwLtApply` runs after every `dvLight` of 93
+- `126-dwg-spline.js` (since v371) — curves: an object keeps its points in `cv` and the drawn line in `pts`, so everything that reads `pts` needs no change. `dwSpSync` keeps the two together
+  whatever moved the line. Areas of kind `gnd` have `gs` (surface), `kb` (kerb) and `gl` (grass); `dwSpOver(d)` says which lies in or on which
+- `127-dwg-film3d.js` (since v371) — the film with motion blur, its MP4 and WebM writers, and `dwMvClock`, which lets the page's clock go by the film while the tour is filmed
+- `128-dwg-model3d.js` (since v371) — the 3D files: `dwMxTris` answers what 37 writes, with `inst` for things kept once or turning on a hinge. It is the last file and holds `_dwNetReady`
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.
 - Copper categories (45, since v353): `DW_CB_CAT` says class, bandwidth and what an RJ45 jack makes of a category, `DW_CB_JC` the connectors GG45 ("g") and TERA ("t").

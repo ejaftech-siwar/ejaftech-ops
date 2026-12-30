@@ -2656,7 +2656,7 @@ const APP_PARTS = {
       "45-dwg-cabling.js","46-dwg-fm200.js","47-dwg-routes.js","50-dwg-gaspipe.js","51-dwg-3dplus.js","52-dwg-calc.js","53-dwg-halls.js","54-dwg-solar.js","55-dwg-drivethru.js","56-dwg-envmon.js","57-dwg-site.js","58-dwg-design.js","59-dwg-rack3d.js","60-dwg-tools.js",
       "62-dwg-eye.js","63-dwg-onsite.js","64-dwg-whatif.js","65-dwg-replay.js","72-dwg-real.js","73-dwg-real-fx.js","74-dwg-real-dev.js","75-dwg-road.js","76-dwg-resize.js","77-dwg-bigfile.js","78-dwg-wallscan.js","79-dwg-cad-more.js","80-dwg-sheets.js","81-dwg-cad-devices.js","83-dwg-cad-floors.js","68-dwg-templates.js","69-dwg-building.js","70-dwg-stack.js","71-dwg-stack-out.js","84-dwg-outlets.js","85-dwg-traysteel.js","86-dwg-cords.js","87-dwg-sizes.js","88-dwg-onwall.js",
       "89-dwg-live.js","90-dwg-field.js","91-dwg-revs.js","92-dwg-walk.js","93-dwg-view3.js","94-dwg-show3.js","96-dwg-sim.js","97-dwg-sim-panel.js","98-dwg-sim-cctv.js",
-      "99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js"]},
+      "99-dwg-sim-air.js","100-dwg-sim-fire.js","101-dwg-sim-ids.js","102-dwg-sim-clim.js","103-dwg-sim-bms.js","104-dwg-sim-power.js","105-dwg-sim-light.js","106-dwg-sim-solar.js","107-dwg-sim-signal.js","108-dwg-sim-nurse.js","109-dwg-sim-cars.js","110-dwg-sim-drive.js","111-dwg-sim-earth.js","112-dwg-sim-grounds.js","113-dwg-cabway.js","114-dwg-sim-zeta.js","115-dwg-me.js","116-dwg-me-walk.js","117-dwg-cars.js","118-dwg-traffic.js","119-dwg-drive.js","120-dwg-instance.js","121-dwg-frame.js","122-dwg-surface.js","123-dwg-groom.js","124-dwg-lux.js","125-dwg-light.js","126-dwg-spline.js","127-dwg-film3d.js","128-dwg-model3d.js","129-dwg-figure.js","130-dwg-me-panel.js","131-dwg-bodies.js"]},
   exports:{lb:"Export", last:"_xgReady", files:["44-exports-gen.js"],
     entry:["exportExcel","exportFilteredExcel","exportFilteredPDF","exportDashboardPDF","generateSystemReport",
       "generateProgressReport","generateProjectReport","generateProjectProgressReport","generatePMReport",
@@ -4296,11 +4296,19 @@ function renderNoProfile(){
 // v338: read the profile without guessing. "missing" only when the server (or
 // its cache) answers that the document does not exist; any failure is "error"
 // and the caller keeps what it already has.
+// v370: a space after a person's name in Users (or on entries saved under it) made
+// two people of one: since v347 the entries were listed again, but their Dashboard said
+// 0:00 hours, no entry had its Edit button, no leave was listed, and new entries went
+// to the other name. Names are read without it, everywhere.
+function _nameTrim(x){
+  if(x) ["employee","employeeName"].forEach(k=>{ const v=x[k]; if(typeof v==="string" && v!==v.trim()) x[k]=v.trim(); });
+  return x;
+}
 async function _readProfileDoc(uid){
   try{
     const{db,doc,getDoc}=window.__fb;
     const snap=await getDoc(doc(db,"users",uid));
-    if(snap.exists()) return {status:"ok", profile:{uid,...snap.data()}};
+    if(snap.exists()) return {status:"ok", profile:_nameTrim({uid,...snap.data()})};
     return {status:"missing"};
   }catch(e){ console.warn("Gir\u00eak: profile check failed", e); return {status:"error"}; }
 }
@@ -4494,7 +4502,7 @@ async function loadProfile(){
     const snap=await getDoc(doc(db,"users",uid));
     if(!state.user || state.user.uid!==uid) return;      // v342: someone else is signed in by now
     if(snap.exists()){
-      state.profile={uid:state.user.uid,...snap.data()};
+      state.profile=_nameTrim({uid:state.user.uid,...snap.data()});
     } else {
       state.profile=null;
     }
@@ -4868,6 +4876,7 @@ async function subscribeData(){
     // v325: one handler for both ways a collection arrives (the plain
     // listener, or the windowed sync of the big work logs below).
     const _handle=async(items,_pending)=>{
+      if(typeof _nameTrim==="function") items.forEach(_nameTrim);   // v370
       if(col==="notifications"){ try{ _sysNotifyNew(items); }catch(e){} }
       if(col==="trash"){ try{ setTimeout(()=>{ if(typeof window._trashAutoPurge==="function") window._trashAutoPurge(); },1200); }catch(e){} }
       if(["daily","overtime","travel"].includes(col)){
@@ -5142,6 +5151,11 @@ function _fsClean(v){
   return v;
 }
 async function fbSave(col,item){
+  // v370: a settings page is saved as a whole. Before the settings had reached this phone (a new
+  // phone, a weak signal), one switch wrote the page without its holidays, rates or lists.
+  if(col==="settings" && window._loadedCols && !window._loadedCols.has("settings")){
+    window._saveFailAt=Date.now(); toast("\u26a0 Not saved: the settings have not reached this phone yet. Try again in a moment",6000); return;
+  }
   try{
     const{db,doc,setDoc}=window.__fb;
     const id=item.id||(Date.now().toString(36)+Math.random().toString(36).slice(2,6));
@@ -6819,7 +6833,9 @@ function getSLA(){
   const d=(state.settingsDocs||[]).find(x=>x.id==="sla")||{};
   return { responseHrs:Number(d.responseHrs)||24, completeHrs:Number(d.completeHrs)||72 };
 }
-const REQ_FINAL_RE=/complet|closed|done|rejected|cancel/i;
+// v370: a request list of the company's own may end in "Resolved" or "Finished": the clock of such a
+// request never stopped and the bell rang for it; and "Not completed" stopped it. As isClosedStatus() reads them.
+const REQ_FINAL_RE={test:s=>{ s=String(s==null?"":s); return /complet|closed|done|resolved|finished|rejected|cancel/i.test(s) && !OPEN_STATUS_RE.test(s); }};
 
 function computeAlerts(){
   if(!(isAdmin()||isHR())) return [];
@@ -7917,7 +7933,7 @@ function profileDevice(id){
   });
   // v342: only what covers this device's place, not every schedule of the project
   const pms=(state.pmSchedules||[]).filter(s=>typeof _pmScopeMatch==="function"
-    ? s.active!==false && _pmScopeMatch(s,{project:d.project,area:d.area,site:d.site,deviceSerial:d.serialNumber})
+    ? s.active!==false && _pmScopeMatch(s,{project:d.project,area:d.area,site:d.site,deviceSerial:d.serialNumber,system:d.system})
     : String(s.project||"").trim()===String(d.project||"").trim());
   const today=(typeof todayStr==="function")?todayStr():new Date().toISOString().slice(0,10);
   const wEnd = devWarranty(d), warrantyLeft = wEnd ? (wEnd>=today) : null;   // v342: the date typed in Assets

@@ -251,7 +251,16 @@ function _dwBldAgain(){ if(_dwB && document.getElementById("dwBld")){ if(!dwBldR
 // deleted, and a floor that Undo brought back (it stayed out of the list until the window was opened again).
 const _dwBSig = id => dwBldRaw(id).map(d => d.id + d.updatedAt).join("|");
 let _dwBoT = 0;
+// v370: a floor's place in its building is saved at once by whoever changes it. A floor open here with unsaved work kept the
+// old one and its next Save put it back: a mezzanine someone had just added stood over the 1st floor
+function _dwBFollow(){
+  const E = _dwE, cur = E && !E.saving && (state.drawings || []).find(x => x.id === E.id); if(!cur) return;
+  const b = JSON.stringify(cur.bld || null), a0 = E.d.bld || {}; if(b === JSON.stringify(E.d.bld || null)) return;
+  const put = d => { if(cur.bld && cur.bld.lb !== a0.lb) d.lvl = cur.lvl || ""; if(cur.bld) d.bld = dwClone(cur.bld); else delete d.bld; };
+  put(E.d); ["undo", "redo"].forEach(k => { E[k] = (E[k] || []).map(t => { try{ const x = JSON.parse(t); put(x); return JSON.stringify(x); }catch(e){ return t; } }); });
+}
 function dwBldOnData(){
+  _dwBFollow();
   if(!(_dwB && document.getElementById("dwBld")) && !(_dwE && dwBldOf(_dwE.d))) return;
   clearTimeout(_dwBoT);
   _dwBoT = setTimeout(() => { if(_dwB && document.getElementById("dwBld") && _dwB.sig !== _dwBSig(_dwB.id)) _dwBldAgain(); if(_dwE && dwBldOf(_dwE.d)) dwBldEdBar(); }, 300);
@@ -500,15 +509,26 @@ function _dwBCoreWalls(src, core, outer){
   function q0(q, r){ return q[0] <= 0 && q[1] >= r.len; }
   return [...S].map(([r, p]) => ({id:r.id, p})).concat([...whole].map(id => ({id, p:[]})));
 }
+// v370: a device names its switch by the switch's tag, by its unit in a rack (RACK-GF-01-SW-GF-01) or by the unit alone. In a copy
+// those names get the code of the new floor too, or its devices stay on the switches of the floor they were copied from.
+// L: the copies, tagged anew; was: id → the tag before; more: [[old, new]] of what stood there already
+function _dwBNames(L, was, a, b, more){
+  const P = [], Q = [], R = [];
+  L.forEach(it => { const t = was.get(it.id) || ""; ((it.p && it.p.eq) || []).forEach(q => { const n = q && q.n ? dwBldRetag(q.n, a, b) : ""; if(!n || n === q.n) return; P.push([`${t}-${q.n}`, `${it.tag}-${n}`]); Q.push([q.n, n]); q.n = n; }); R.push([t, it.tag]); });
+  if(typeof dwTagsMoved === "function") dwTagsMoved({items:L}, P.concat(Q, R, more || []));
+}
 function dwBldTake(src, what, lb, opt){
   const s = dwClone(src), a = dwBldLb(src), o = opt || {}, out = {walls:[], opens:[], rooms:[], cols:[], grids:[], dims:[], fx:[], items:[], cables:[], zones:[], notes:[], trays:[]};
-  ["upm", "units", "org", "bg", "bgMode", "cad", "paper", "scale", "sym", "txt", "szk", "north", "slack", "covStd", "covShow", "covTh", "cat", "cts", "wallFill", "archTone", "dimU", "wcol", "lay"].forEach(k => { if(s[k] !== undefined) out[k] = s[k]; });
+  ["upm", "units", "org", "bg", "bgMode", "cad", "paper", "scale", "sym", "txt", "szk", "north", "slack", "covStd", "covShow", "covTh", "cat", "cts", "wallFill", "archTone", "dimU", "wcol", "lay",
+    // v370: a copied floor counted its cables otherwise: its route height, end lengths, own cable types and accessories stayed behind
+    "routeH", "endA", "autoRise", "slackRef", "cbPar", "cbDet", "cbX", "catX", "pcd", "cal", "symS"].forEach(k => { if(s[k] !== undefined) out[k] = s[k]; });
+  if(what === "none" || what === "shell"){ delete out.cal; dwSymBack(out); }
   if(what === "none"){ out.bg = null; out.org = [0, 0]; if(!dwUpm(src)) out.upm = 1; return out; }
   if(what !== "all"){ out.bg = what === "arch" ? s.bg || null : null; if(what !== "arch") delete out.cad; }
   if(what === "all" || what === "arch"){
     ["walls", "opens", "rooms", "cols", "grids", "dims", "fx", "notes"].forEach(k => { out[k] = s[k] || []; });
     out.items = (s.items || []).filter(it => what === "all" || (dwKind(it.k) || {}).door);
-    if(what === "all"){ out.cables = s.cables || []; out.zones = s.zones || []; out.trays = s.trays || []; }
+    if(what === "all"){ out.cables = s.cables || []; out.zones = s.zones || []; out.trays = s.trays || []; ["plinks", "gpX", "calc", "gnotes"].forEach(k => { if(s[k] !== undefined) out[k] = s[k]; }); }      // v370: with the patching of its racks
   } else {
     // the walls on the outside, and those round every stair, lift and shaft
     const F0 = dwArchFaces(src), core = (src.fx || []).filter(f => DW_VERT[f.k]).map(f => F0.find(q => _dwaInPoly(f.x, f.y, q.poly))).filter(Boolean), M = dwArchModel(src), ou = dwBldOuter(src), u = dwUpm(src) || 1, keep = new Set(ou.keys());
@@ -527,8 +547,10 @@ function dwBldTake(src, what, lb, opt){
   }
   out.opens.forEach(q => { if(q.tag) q.tag = dwBldRetag(q.tag, a, lb); });
   out.rooms.forEach(q => { if(q.no) q.no = dwBldRoomNo(q.no, a, lb); });
-  const was = new Map(); out.items.forEach(it => { const t = it.tag; it.tag = dwBldRetag(it.tag, a, lb); was.set(t, it.tag); delete it.dev; if(it.p){ delete it.p.ip; delete it.p.mac; delete it.p.sn; _dwBRelink(it.p, new Map(), new Set((src.items || []).filter(x => !out.items.some(y => y.id === x.id)).map(x => x.id))); } });
-  out.items.forEach(it => { const p = it.p || {}; ["sw", "db"].forEach(k => { if(p[k] && was.has(p[k])) p[k] = was.get(p[k]); }); });
+  const was = new Map(); out.items.forEach(it => { was.set(it.id, it.tag); it.tag = dwBldRetag(it.tag, a, lb); delete it.dev; if(it.p){ delete it.p.ip; delete it.p.mac; delete it.p.sn; if(typeof dwNtUnlb === "function") dwNtUnlb(it.p); _dwBRelink(it.p, new Map(), new Set((src.items || []).filter(x => !out.items.some(y => y.id === x.id)).map(x => x.id))); } });
+  _dwBNames(out.items, was, a, lb);
+  if(typeof _dwrkSwaSync === "function") _dwrkSwaSync(out);
+  out.opens.forEach(q => { if(q.acs && !out.items.some(it => it.id === q.acs)) delete q.acs; });
   out.cables.forEach(c => { if(c.tag) c.tag = dwBldRetag(c.tag, a, lb); if(c.xf) delete c.xf.dz; }); out.trays.forEach(t => { if(t.tag) t.tag = dwBldRetag(t.tag, a, lb); });
   return out;
 }
@@ -730,7 +752,10 @@ const _DWB_TXT = new Set(["id", "tag", "nm", "m", "note", "z", "zone", "ip", "sw
 function _dwBRelink(o, id, src){
   Object.keys(o).forEach(k => {
     const v = o[k]; if(_DWB_TXT.has(k)) return;
-    if(typeof v === "string"){ if(id.has(v)) o[k] = id.get(v); else if(src.has(v)) delete o[k]; }
+    if(typeof v === "string"){ if(id.has(v)) o[k] = id.get(v); else if(src.has(v)) delete o[k];
+      // v370: "carport:column": the cameras of a copied floor were on no column of it, and stayed behind when its carport was moved
+      else if(k === "cpcol"){ const m = /^(.*):(\d+)$/.exec(v); if(m && id.has(m[1])) o[k] = id.get(m[1]) + ":" + m[2]; else delete o[k]; }
+      else { const m = /^([A-Z]):([^:]+)(:.*)?$/.exec(v); if(m && id.has(m[2])) o[k] = `${m[1]}:${id.get(m[2])}${m[3] || ""}`; else if(m && src.has(m[2])) delete o[k]; } }      // v370: a camera's recorder (Q:rack:unit)
     else if(Array.isArray(v)){ if(v.length && v.every(x => typeof x === "string")) o[k] = v.filter(x => id.has(x) || !src.has(x)).map(x => id.has(x) ? id.get(x) : x); else v.forEach(x => { if(x && typeof x === "object") _dwBRelink(x, id, src); }); }
     else if(v && typeof v === "object") _dwBRelink(v, id, src);
   });
@@ -755,7 +780,7 @@ function _dwBcTake(d, A){
 }
 // Puts the parts on another floor. New ids keep every link among them.
 function dwBldPaste(q, T0, src, rep, A){
-  const T = dwClone(Object.assign({}, T0, {onWall:null})), a = dwBldXf(src), b = dwBldXf(q), X = x => dwRound(b.IX(a.X(x)), 5), Y = y => dwRound(b.IY(a.Y(y)), 5), la = dwBldLb(src), lb = dwBldLb(q), eps = 0.12 * b.u, id = new Map(), added = {n:0, skip:0}, srcIds = new Set([].concat(src.items || [], src.trays || []).map(o => o.id));
+  const T = dwClone(Object.assign({}, T0, {onWall:null})), a = dwBldXf(src), b = dwBldXf(q), X = x => dwRound(b.IX(a.X(x)), 5), Y = y => dwRound(b.IY(a.Y(y)), 5), la = dwBldLb(src), lb = dwBldLb(q), eps = 0.12 * b.u, id = new Map(), added = {n:0, skip:0}, kU = b.u / a.u, rev = new Set(), acs = [], was = new Map(), had = new Set(), tagOf = [], first = !(q.cables || []).length && !(q.plinks || []).length, srcIds = new Set([].concat(src.items || [], src.trays || []).map(o => o.id));
   const L = k => { if(!Array.isArray(q[k])) q[k] = []; return q[k]; }, nid = (o, p) => { const n = dwId(p); id.set(o.id, n); o.id = n; }, near = (x1, y1, x2, y2) => Math.hypot(x1 - x2, y1 - y2) < eps;
   const mp = p => { for(let i = 0; i < p.length; i += 2){ p[i] = X(p[i]); p[i + 1] = Y(p[i + 1]); } return p; };
   if(rep){
@@ -765,35 +790,50 @@ function dwBldPaste(q, T0, src, rep, A){
     const gone = new Set((q.items || []).filter(it => P.has("s:" + dwSysOf(it))).map(it => it.id)); q.items = (q.items || []).filter(it => !gone.has(it.id));
     if(P.has("cables")){ q.cables = []; q.trays = []; } else (q.cables || []).forEach(c => { if(gone.has(c.from)) c.from = ""; if(gone.has(c.to)) c.to = ""; });
     (q.items || []).forEach(it => { if(it.p) _dwBRelink(it.p, new Map(), gone); });
+    if((q.plinks || []).length && typeof dwRkOnItemDelete === "function") gone.forEach(id => dwRkOnItemDelete(q, id));      // v370: their patching goes with them, as when they are deleted
     if(P.has("zones")){ q.zones = []; q.notes = []; }
   }
   // walls first: a wall already there takes the doors and windows that are missing
   T.walls.forEach(w => {
     const p = [X(w.a[0]), Y(w.a[1])], r = [X(w.b[0]), Y(w.b[1])], same = L("walls").find(z => (near(z.a[0], z.a[1], p[0], p[1]) && near(z.b[0], z.b[1], r[0], r[1])) || (near(z.a[0], z.a[1], r[0], r[1]) && near(z.b[0], z.b[1], p[0], p[1])));
-    if(same){ id.set(w.id, same.id); added.skip++; return; }
+    if(same){ id.set(w.id, same.id); if(!near(same.a[0], same.a[1], p[0], p[1])) rev.add(w.id); added.skip++; return; }
     nid(w, "w"); w.a = p; w.b = r; L("walls").push(w); added.n++;
   });
   if(T0.onWall){                                                        // one door or window: onto the same wall of the other floor
     const w = T0.onWall.w, z = L("walls").find(z => (near(z.a[0], z.a[1], X(w.a[0]), Y(w.a[1])) && near(z.b[0], z.b[1], X(w.b[0]), Y(w.b[1])))); if(z) id.set(w.id, z.id); else { T.opens = []; added.miss = 1; }
   }
-  T.opens.forEach(o => { const w = id.get(o.w); if(!w) return; if(L("opens").some(z => z.w === w && Math.abs((Number(z.at) || 0) - (Number(o.at) || 0)) < 0.05)) { added.skip++; return; } nid(o, "o"); o.w = w; if(o.tag) o.tag = dwBldRetag(o.tag, la, lb); L("opens").push(o); added.n++; });
+  T.opens.forEach(o => { const w = id.get(o.w); if(!w) return;
+    // v370: its place counts from the start of its wall, in the drawing's units: on a floor in other units it stood at the start of
+    // the wall, and on one whose wall was drawn from the other end it stood mirrored
+    if(o.at != null && isFinite(Number(o.at))) o.at = dwRound(Number(o.at) * kU, 5);
+    if(rev.has(o.w)){ const z = L("walls").find(x => x.id === w); if(o.at != null) o.at = dwRound(Math.hypot(z.b[0] - z.a[0], z.b[1] - z.a[1]) - Number(o.at), 5); if(o.k !== "win"){ o.sw = Number(o.sw) === -1 ? 1 : -1; if(o.hg === "b") delete o.hg; else o.hg = "b"; } }
+    const same = L("opens").find(z => z.w === w && Math.abs((Number(z.at) || 0) - (Number(o.at) || 0)) < 0.05 * b.u); if(same){ id.set(o.id, same.id); added.skip++; return; }
+    nid(o, "o"); o.w = w; if(o.acs) acs.push([o, o.acs]); delete o.acs; if(o.tag) o.tag = dwBldRetag(o.tag, la, lb); L("opens").push(o); added.n++; });
   T.rooms.forEach(r => { r.x = X(r.x); r.y = Y(r.y); if(L("rooms").some(z => near(z.x, z.y, r.x, r.y))){ added.skip++; return; } nid(r, "r"); if(r.no) r.no = dwBldRoomNo(r.no, la, lb); L("rooms").push(r); added.n++; });
   T.grids.forEach(g => { if(L("grids").some(z => z.lb === g.lb)){ added.skip++; return; } nid(g, "g"); g.a = [X(g.a[0]), Y(g.a[1])]; g.b = [X(g.b[0]), Y(g.b[1])]; L("grids").push(g); added.n++; });
   T.dims.forEach(g => { nid(g, "d"); ["a", "b"].forEach(k => { if(Array.isArray(g[k])) g[k] = [X(g[k][0]), Y(g[k][1])]; }); g.o = (Number(g.o) || 0) * b.u / a.u; if(L("dims").some(z => z.a && z.b && near(z.a[0], z.a[1], g.a[0], g.a[1]) && near(z.b[0], z.b[1], g.b[0], g.b[1]))){ added.skip++; return; } L("dims").push(g); added.n++; });
   [["cols", "c", ""], ["fx", "f", "k"], ["items", "i", "k"]].forEach(([k, p, kk]) => {
     T[k].forEach(o => {
       o.x = X(o.x); o.y = Y(o.y);
-      const same = L(k).find(z => (!kk || z[kk] === o[kk]) && near(z.x, z.y, o.x, o.y)); if(same){ id.set(o.id, same.id); o._x = 1; added.skip++; return; }
+      const same = L(k).find(z => (!kk || z[kk] === o[kk]) && near(z.x, z.y, o.x, o.y)); if(same){ if(k === "items"){ had.add(o.id); tagOf.push([o.tag, same.tag]); } id.set(o.id, same.id); o._x = 1; added.skip++; return; }
       nid(o, p); added.n++;
-      if(k === "items"){ o.tag = dwBldRetag(o.tag, la, lb); delete o.dev; if(o.p){ delete o.p.ip; delete o.p.mac; delete o.p.sn; } }
+      if(k === "items"){ was.set(o.id, o.tag); o.tag = dwBldRetag(o.tag, la, lb); delete o.dev; if(o.p){ delete o.p.ip; delete o.p.mac; delete o.p.sn; if(typeof dwNtUnlb === "function") dwNtUnlb(o.p); } }      // v370: port labels too
     });
     if(k === "items"){                                                  // links among the copied devices; the others are let go
       const tags = new Set(L("items").map(z => z.tag)), D = {items:L("items"), lvl:q.lvl};
       T.items.forEach(o => { if(o._x) return; if(o.tag && tags.has(o.tag)){ const pre = String(o.tag).replace(/\d+$/, ""), w = (/(\d+)$/.exec(String(o.tag)) || ["", "001"])[1].length; let n = 1; while(tags.has(pre + String(n).padStart(w, "0"))) n++; o.tag = pre + String(n).padStart(w, "0"); } tags.add(o.tag);
         if(o.p) _dwBRelink(o.p, id, srcIds); });
+      _dwBNames(T.items.filter(o => !o._x), was, la, lb, tagOf);
     }
     T[k].forEach(o => { if(!o._x) L(k).push(o); });
   });
+  // v370: the patching between racks and devices that were copied together comes along; what was written from it follows
+  if(Array.isArray(src.plinks)){ const ep = s => { const p = String(s).split(":"); if(!id.has(p[1]) || had.has(p[1])) return ""; p[1] = id.get(p[1]); return p.join(":"); }; src.plinks.forEach(l => { const x = ep(l.a), y = ep(l.b); if(x && y) L("plinks").push(Object.assign(dwClone(l), {id:dwId("l"), a:x, b:y})); }); if(first && src.pcd && !q.pcd && (q.plinks || []).length) q.pcd = dwClone(src.pcd); }
+  if(typeof _dwrkSwaSync === "function") _dwrkSwaSync(q);
+  // v370: a door and its access control stay together (each had the other's old id, so both let go): with the door copied too, or on
+  // the door that stands at the same place there
+  { const I = L("items"), O = L("opens"), on = it => O.some(z => z.id === it.p.host && z.acs === it.id); acs.forEach(([o, i]) => { const it = I.find(z => z.id === id.get(i)); if(it && !(it.p && it.p.host && it.p.host !== o.id && on(it))){ it.p = it.p || {}; it.p.host = o.id; o.acs = it.id; } });
+    I.forEach(it => { if(!it.p || !it.p.host || on(it)) return; delete it.p.host; if(typeof dwDoorSetLinkNear === "function") dwDoorSetLinkNear(it, q); }); }
   // v347: cables and trays get a number of their own too: a floor had two cables C-GF-01 after a copy
   const own = k => { const S = new Set(L(k).map(z => z.tag)); return tg => { let o = tg; if(o && S.has(o)){ const m = /^(.*?)(\d*)$/.exec(String(o)), w = (m[2] || "001").length; let n = 1; while(S.has(m[1] + String(n).padStart(w, "0"))) n++; o = m[1] + String(n).padStart(w, "0"); } S.add(o); return o; }; }, tTag = own("trays"), cTag = own("cables");
   T.trays.forEach(t => { mp(t.pts || []); if(L("trays").some(z => (z.pts || []).length === (t.pts || []).length && (z.pts || []).length && near(z.pts[0], z.pts[1], t.pts[0], t.pts[1]) && near(z.pts[z.pts.length - 2], z.pts[z.pts.length - 1], t.pts[t.pts.length - 2], t.pts[t.pts.length - 1]))){ added.skip++; return; } nid(t, "t"); if(t.tag) t.tag = tTag(dwBldRetag(t.tag, la, lb)); L("trays").push(t); added.n++; });
@@ -802,6 +842,7 @@ function dwBldPaste(q, T0, src, rep, A){
     if(xf){ delete xf.dz; c.xf = xf; }                // a riser goes to the same place from here, its length counted again
     if(L("cables").some(z => z.t === c.t && (z.pts || []).length === (c.pts || []).length && (z.pts || []).length && near(z.pts[0], z.pts[1], c.pts[0], c.pts[1]) && near(z.pts[z.pts.length - 2], z.pts[z.pts.length - 1], c.pts[c.pts.length - 2], c.pts[c.pts.length - 1]))){ added.skip++; return; }
     nid(c, "k"); if(c.tag) c.tag = cTag(dwBldRetag(c.tag, la, lb)); L("cables").push(c); added.n++; });
+  { const J = JSON.stringify([T.cables, T.items]); ["cbX", "catX"].forEach(k => (src[k] || []).forEach(x => { if(x && x.id && J.includes(x.id) && !L(k).some(z => z.id === x.id)) L(k).push(dwClone(x)); if(!L(k).length) delete q[k]; })); }      // v370: the drawing's own cable types and items that they use
   T.zones.forEach(z => { mp(z.pts || []);
     // v347: an area already there is not doubled either (copied twice, a raised floor counted twice)
     if(L("zones").some(y => { const a = y.pts || [], c = z.pts || []; return y.t === z.t && a.length === c.length && a.length && a.every((v, i) => Math.abs(v - c[i]) < eps); })){ added.skip++; return; }

@@ -845,13 +845,16 @@ async function updateRequestStatus(id, status){
   if(!isAdmin() && !isHR()) return toast("Not allowed");
   const r=(state.clientRequests||[]).find(x=>x.id===id);
   if(!r) return;
-  const patch={...r, id, status, statusUpdatedAt:new Date().toISOString(), statusUpdatedBy:state.profile.uid};
+  const patch={status, statusUpdatedAt:new Date().toISOString(), statusUpdatedBy:state.profile.uid};
   // SLA milestones (stamped once)
   if(!r.respondedAt && reqIsNew(r) && !reqIsNew({status})) patch.respondedAt=new Date().toISOString();
   if(REQ_FINAL_RE.test(status||"") && !r.completedAt) patch.completedAt=new Date().toISOString();
   // v342: reopened: the next completion gets its own time, not the first one's
   if(!REQ_FINAL_RE.test(status||"") && r.completedAt) patch.completedAt="";
-  if(!(await fbSave("clientRequests",patch))){ render(); return false; }   // v342: a refused move is not "✓", and its list goes back
+  // v370: only the status and its times. The whole request went back as this phone had it: changed on a phone
+  // without signal, it took away the arrival an engineer's visit had recorded meanwhile, and the SLA with it.
+  try{ const {db,doc,updateDoc}=window.__fb; await _ackWrite(updateDoc(doc(db,"clientRequests",id),patch)); }
+  catch(e){ window._saveFailAt=Date.now(); toast("Save failed: "+((e&&e.message)||e)); render(); return false; }   // v342: a refused move is not "✓", and its list goes back
   toast(`Status → ${prettyStatus(status)} ✓`);
   return true;
 }
@@ -1028,8 +1031,13 @@ function _schedGroupJobs(field, oldName, newName){
   return [{col:"settings", id:"scheduledReports", patch:{groups:g.map(x => x && x[field]===oldName ? {...x, [field]:newName} : x)}}];
 }
 function deptRenameJobs(oldName, newName){
+  // v370: a trip shared between projects of two departments is stored as "Security, Enterprise".
+  // It kept the old name in it, and was then in no report of the renamed department.
+  const shared = ["daily","overtime","travel"].flatMap(col => (state[col]||[])
+    .filter(r => r && r.id && r.dept && r.dept!==oldName && (", "+r.dept+", ").includes(", "+oldName+", "))
+    .map(r => ({col, id:r.id, patch:{dept:(", "+r.dept+", ").replace(", "+oldName+", ", () => ", "+newName+", ").slice(2,-2)}})));
   return _fieldJobs([["daily","dept"],["overtime","dept"],["travel","dept"],["projects","dept"],
-    ["users","userDept"],["nametagEmployees","dept"],["vehicles","department"]], oldName, newName).concat(_schedGroupJobs("dept", oldName, newName));
+    ["users","userDept"],["nametagEmployees","dept"],["vehicles","department"]], oldName, newName).concat(shared, _schedGroupJobs("dept", oldName, newName));
 }
 function branchRenameJobs(oldName, newName){
   return _fieldJobs([["users","branch"],["nametagEmployees","branch"],["vehicles","branch"]], oldName, newName).concat(_schedGroupJobs("branch", oldName, newName));
@@ -1088,7 +1096,8 @@ function employeeRenameImpact(oldName){
   const perms = (state.employeePermissions || []).some(x => x && (x.id === o || _empNm(x.employee) === o));
   const d = (state.settingsDocs || []).find(x => x.id === "dispatch") || {};
   const dispatch = Array.isArray(d.people) && d.people.some(x => _empNm(x) === o);
-  return {rows, total:rows.reduce((a, r) => a + r.n, 0) + (perms ? 1 : 0) + (dispatch ? 1 : 0), perms, dispatch};
+  const both = (state.users || []).some(u => _empNm(u.employeeName) === o) && !!_ntOf(o);   // v370
+  return {rows, total:rows.reduce((a, r) => a + r.n, 0) + (perms ? 1 : 0) + (dispatch ? 1 : 0) + (both ? 1 : 0), perms, dispatch, both};
 }
 // The question asked before a rename (it never says Delete: see uiConfirm).
 // mode "move" (v291): records left under a name nobody has, moved to a person.
@@ -1096,6 +1105,7 @@ function employeeRenameMessage(oldName, newName, imp, mode){
   const lines = imp.rows.map(r => `\u00b7 ${r.lb}: ${r.n}`);
   if(imp.perms) lines.push("\u00b7 Entry permissions and own schedule");
   if(imp.dispatch) lines.push("\u00b7 Place on the dispatch board");
+  if(imp.both) lines.push("\u00b7 Both their nametag and their sign-in account");
   const mine = employeeRenameImpact(newName);
   const merge = mine.total ? `\n\n"${newName}" already has records of its own; these will join them.` : "";
   if(mode === "move")
@@ -1121,6 +1131,19 @@ async function cascadeRenameEmployee(oldName, newName){
       catch(e){ failed++; console.warn("rename", j.col, j.id, e); }
     }));
   }
+  // v370: a person can have a nametag AND a sign-in account of the same name. Only the one
+  // being edited got the new name: with the nametag renamed, all their records moved away from
+  // their account and they saw none of their own entries; with the account renamed, the old
+  // name stayed in every list as a second person.
+  for(const [col, f] of [["users", "employeeName"], ["nametagEmployees", "name"]]){
+    if(col === "nametagEmployees" && _ntOf(nn)) continue;                  // the new name has a nametag already
+    for(const r of (state[col] || []).filter(x => x && x.id && _empNm(x[f]) === o)){
+      try{ await _ackWrite(updateDoc(doc(db, col, r.id), {[f]:nn, formerNames:_withFormer(r.formerNames, o)})); r[f] = nn; done++; }
+      catch(e){ failed++; console.warn("rename", col, r.id, e); }
+    }
+  }
+  if((state.globalEmployeeFilter || []).some(x => _empNm(x) === o))        // the report filter was left on a name nobody has
+    state.globalEmployeeFilter = [...new Set(state.globalEmployeeFilter.map(x => _empNm(x) === o ? nn : x))];
   // Entry permissions and the person's own schedule live in a document named
   // after them: it moves to the new name (one already there is kept).
   const pOld = (state.employeePermissions || []).find(x => x && (x.id === o || _empNm(x.employee) === o));

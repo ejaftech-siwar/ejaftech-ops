@@ -60,10 +60,10 @@ function geoFenceFor(projectName, siteLabel, inAreas){
 // up by the site's name alone, so a "Server Room" in Tower B was measured from the
 // one in Tower A, and a day at two sites read "No fence set".
 function geoFencesOf(entry){
-  const areas = placeList(entry, "area");
+  const areas = placeList(entry, "area"), ps = projectList(entry);      // v370: each project of a shared entry; "A, B" is no project, and the visit read "No fence set"
   return placeList(entry, "site").flatMap(s => {
-    const own = areas.length && !s.includes("\u203a") ? areas.map(a => geoFenceFor(entry.project, `${a} \u203a ${s}`)).filter(Boolean) : [];
-    return own.length ? own : [geoFenceFor(entry.project, s, areas)].filter(Boolean);
+    const own = areas.length && !s.includes("\u203a") ? ps.flatMap(p => areas.map(a => geoFenceFor(p, `${a} \u203a ${s}`))).filter(Boolean) : [];
+    return own.length ? own : ps.map(p => geoFenceFor(p, s, areas)).filter(Boolean);
   });
 }
 

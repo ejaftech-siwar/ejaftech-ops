@@ -119,6 +119,8 @@ function dwBldItZ(it, d, clear){
 // The body of a rack, a cabinet or a board: width, depth, height in metres.
 function _dwSkBody(it, d){
   const K = dwKind(it.k) || {}, p = it.p || {};
+  // v370: an outdoor box and a wall cabinet hang where 3D hangs them: a 500 mm box was a cabinet of 2 m on the floor in the sections and elevations
+  if(K.rack && dwEnZ(it)){ const Q = dwEnGeo(it), z = dwEnZ(it); return {w:Q.W / 1000, dp:Q.D / 1000, h:z[1] - z[0], z:z[0]}; }
   if(K.rack) return {w:(Number(p.w) || 600) / 1000, dp:(Number(p.d) || 1000) / 1000, h:Math.max(0.3, (Number(p.u) || 42) * 0.04445 + 0.12), z:Number(p.mh) > 0 ? Number(p.mh) / 1000 : 0};
   let S = null; try{ S = dwMdSize(it); }catch(e){}
   if(S && S.H && (K.panel || DW3_FLOOR[it.k] != null || S.H > 500)) return {w:(S.W || 600) / 1000, dp:(S.D || 400) / 1000, h:Math.min(6, S.H / 1000), z:Number(p.mh) > 0 ? Number(p.mh) / 1000 : 0};
@@ -583,7 +585,8 @@ function dwBldRiser(F, o){
   const sys = DW_SYS_ORDER.filter(s => !(o && o.sys && o.sys[s] === false) && F.some(d => (d.items || []).some(it => dwSysOf(it) === s && cnt(it))));
   const cells = F.map(d => { const M = {}; (d.items || []).forEach(it => { if(!cnt(it)) return; const s = dwSysOf(it), K = dwKind(it.k), c = M[s] = M[s] || {n:0, by:new Map(), hub:[]}; c.n++; c.by.set(K.lb, (c.by.get(K.lb) || 0) + 1); if(K.rack || K.panel || _DWB_HUB.test(it.k)) c.hub.push(it.tag || K.lb); }); return M; });
   const links = new Map();
-  F.forEach((d, k) => (d.cables || []).forEach(c => { if(!c.xf) return; const j = F.findIndex(q => q.id === c.xf.d); if(j < 0) return; const fr = (d.items || []).find(i => i.id === c.from), s = c.sys && DW_SYS[c.sys] ? c.sys : fr ? dwSysOf(fr) : dwCbSysOf(c, d), key = [s, Math.min(k, j), Math.max(k, j), c.t].join("|"), L = links.get(key) || {s, a:Math.min(k, j), b:Math.max(k, j), t:c.t, n:0, m:0}; L.n++; const l = dwCableLen(c, d); L.m += l.ok ? l.total : 0; links.set(key, L); }));
+  F.forEach((d, k) => (d.cables || []).forEach(c => { if(!c.xf) return; const j = F.findIndex(q => q.id === c.xf.d); if(j < 0) return; const fr = (d.items || []).find(i => i.id === c.from), s = c.sys && DW_SYS[c.sys] ? c.sys : fr ? dwSysOf(fr) : dwCbSysOf(c, d), key = [s, Math.min(k, j), Math.max(k, j), c.t].join("|"), L = links.get(key) || {s, a:Math.min(k, j), b:Math.max(k, j), t:c.t, n:0, m:0}; const l = dwCableLen(c, d), nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1; L.n += nq; L.m += l.ok ? l.total * nq : 0; links.set(key, L);      // v370: a line of several cables is that many
+  }));
   return {sys, cells, links:[...links.values()]};
 }
 function dwBldRiserPaint(P, F, A, o, f0){

@@ -495,6 +495,8 @@ function _dw3RtCabZ(c, T, trays, items, idx, ceilOf){
 function _dw3RtEndZ(it, ceilOf){
   const K = dwKind(it.k); if(!K || K.pole) return null;
   const p = it.p || {}, k = it.k;
+  // v370: at the top of a box or of a cabinet on the wall: cables to a box ended at 2 m, above it in the air, and those to a wall cabinet went through it down to 0.6 m
+  if(K.rack && dwEnZ(it)) return dwEnZ(it)[1] - 0.02;
   if(K.rack) return (Number(p.u) || 42) * 0.0445 + 0.1;
   if(/^ugr_/.test(k)) return 0.03;
   if(typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(k)) return ceilOf(Number(it.x) || 0, Number(it.y) || 0) - 0.06;
@@ -525,6 +527,11 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
     if(z > cut) return;
     const od = Number(c.od) > 0 ? Number(c.od) : T.od || 6;
     const r = Math.max(od / 2000, T.pipe ? 0.02 : 0.018), col = T.c;                 // v317: thicker, easier to see
+    // v371: one tube bent round its corners and down to its devices; a pipe keeps its straight lengths and elbows, unless it was drawn as a curve
+    if((!T.pipe || c.cv) && typeof dwSpTube === "function" && dwSpTube(K, root, p, X, Y, z, r, col, [c.from, c.to].map((id, i) => {
+      const it = items[id]; if(!it || (it.k === "sup_noz" && typeof dw3GpFit === "function")) return null; const e = _dw3RtEndZ(it, ceilOf); if(e == null) return null;
+      const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), n = i ? p.length : 2; return {z:Math.min(e, cut), x:X(q ? q[0] : p[n - 2]), y:Y(q ? q[1] : p[n - 1])};
+    }))){ segs += p.length / 2; return; }
     for(let i = 2; i < p.length; i += 2){
       const ax = X(p[i - 2]), ay = Y(p[i - 1]), bx = X(p[i]), by = Y(p[i + 1]), L = Math.hypot(bx - ax, by - ay);
       if(L < 0.005) continue;
@@ -537,7 +544,7 @@ function dw3RtCables(root, X, Y, mat, ceilOf){
       const it = items[e[0]]; if(!it) return;
       if(it.k === "sup_noz" && typeof dw3GpFit === "function") return;           // v316: the nozzle draws its own drop
       const ez = _dw3RtEndZ(it, ceilOf); if(ez == null) return;
-      const q = !w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null, x0 = X(e[1]), y0 = Y(e[2]), x1 = q ? X(q[0]) : x0, y1 = q ? Y(q[1]) : y0, lq = Math.hypot(x1 - x0, y1 - y0);      // v353: down the wall to the device, not beside it
+      const q = (typeof dwPoBoxAt === "function" && dwPoBoxAt(it, d)) || (!w && typeof dwOwEnd === "function" ? dwOwEnd(it, d) : null), x0 = X(e[1]), y0 = Y(e[2]), x1 = q ? X(q[0]) : x0, y1 = q ? Y(q[1]) : y0, lq = Math.hypot(x1 - x0, y1 - y0);      // v353: down the wall to the device, not beside it; v370: and to a box where it hangs on its pole
       if(lq > 0.03) K.rod(root, [x0, y0, z], [(x1 - x0) / lq, (y1 - y0) / lq, 0], lq, r, col);
       const dz = Math.min(ez, cut) - z; if(Math.abs(dz) < 0.05) return; if(w) K.sph(root, x1, y1, z, r, col);
       K.rod(root, [x1, y1, z], [0, 0, dz > 0 ? 1 : -1], Math.abs(dz), r, col);

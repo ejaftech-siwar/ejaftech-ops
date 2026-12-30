@@ -156,12 +156,22 @@ Object.assign(window,{saveWaContact,editWaContact,delWaContact,cancelWaContact})
 Object.defineProperty(window,'waContactForm',{get:()=>waContactForm,set:v=>waContactForm=v,configurable:true});
 
 // ── Settings updates ──
+// v370: only what was changed is written. Every switch wrote all the settings as this phone had
+// them; where they had not arrived yet (a new phone, a weak signal) those were the starting
+// ones, and the company's e-mail keys, recipients and report groups were replaced by them.
+async function _setPatch(id, all, patch){
+  const {db, doc, setDoc, getDoc} = window.__fb, ref = doc(db, "settings", id);
+  let there = (state.settingsDocs||[]).some(x => x.id===id);
+  if(!there){
+    const s = await bootRace(getDoc(ref), 5000, null);
+    if(!s){ toast("\u26a0 Not saved: the settings have not reached this phone yet. Try again on a better signal", 6000); window._saveFailAt = Date.now(); return; }
+    there = s.exists();
+  }
+  await _ackWrite(setDoc(ref, there ? patch : {...all, ...patch}, {merge:true}));   // v342: without a connection the switch gave no answer
+}
 async function waSaveSettings(patch){
   if(!isAdmin()) return;
-  const {db, doc, setDoc} = window.__fb;
-  const cur = waGetSettings();
-  const next = {...cur, ...patch};
-  await _ackWrite(setDoc(doc(db,"settings","whatsapp"), next, {merge:true}));   // v342: without a connection the switch gave no answer
+  await _setPatch("whatsapp", waGetSettings(), patch);
 }
 window.toggleWaField = async function(fid){
   const s = waGetSettings();
@@ -371,9 +381,7 @@ function canManageScheduledReports(){
 // the Scheduled Reports card said "Saved" and none was kept.
 async function schedRepSave(patch){
   if(!canManageScheduledReports()) return;
-  const {db, doc, setDoc} = window.__fb;
-  const next = {...schedGetSettings(), ...patch};
-  await _ackWrite(setDoc(doc(db,"settings","scheduledReports"), next, {merge:true}));
+  await _setPatch("scheduledReports", schedGetSettings(), patch);
 }
 
 function renderScheduledReportsCard(){
@@ -652,21 +660,22 @@ function buildScheduledSummary(group){
   };
   // Apply group filters: branch (by employee's branch) + dept (by record's dept)
   const branchOK = (r) => !g.branch || _employeeBranch(r.employee)===g.branch;
-  const deptOK   = (r) => !g.dept   || (r.dept||"")===g.dept;
-  const keep = (r) => branchOK(r) && deptOK(r);
+  // v370: a trip shared between two departments counts here for this one's share, as in the
+  // reports (deptPart); it was left out of both departments' e-mails.
+  const keep = (rows) => rows.filter(branchOK).map(r => g.dept ? (r.dept ? deptPart(r, g.dept) : null) : r).filter(Boolean);
 
   // The payroll period (25th \u2192 24th) cuts through night shifts at both ends;
   // each side of midnight is counted in the period it was worked.
-  const daily  = apprFilter(rowsInRange(state.daily||[], from, to)).filter(r=>keep(r));   // v342: the hours of the HR report, approved only where that is on
-  const ot     = rowsInRange(state.overtime||[], from, to).filter(r=>keep(r));
-  const travel = (state.travel||[]).filter(r=>inRange(r.date) && keep(r));
+  const daily  = keep(apprFilter(rowsInRange(state.daily||[], from, to)));   // v342: the hours of the HR report, approved only where that is on
+  const ot     = keep(rowsInRange(state.overtime||[], from, to));
+  const travel = keep((state.travel||[]).filter(r=>inRange(r.date)));
   // v342: a leave is kept with `from` and `to`; `fromDate` never existed on it,
   // so this line always read 0. A leave counts when any of its days is inside.
   const leaves = (state.leaves||[]).filter(r=>{ const a=r.from||r.date||"", b=r.to||a; return a && (!from||b>=from) && (!to||a<=to) && branchOK(r); });
 
   const totDailyHrs = daily.reduce((a,r)=>a+Number(r.duration||0),0);
   const totOtHrs = ot.reduce((a,r)=>a+Number(r.hours||0),0);
-  const totTravelDays = travel.reduce((a,r)=>a+Number(r.days||0),0);
+  const totTravelDays = daysNum(travel.reduce((a,r)=>a+Number(r.days||0),0));
   const totPerDiem = travel.reduce((a,r)=>a+Number(r.perDiem||0),0);
   const reports = g.reports || [];
 
@@ -994,9 +1003,7 @@ Object.defineProperty(window,'emailContactForm',{get:()=>emailContactForm,set:v=
 // ── Settings updates ──
 async function emailSaveSettings(patch){
   if(!isAdmin()) return;
-  const {db, doc, setDoc} = window.__fb;
-  const next = {...emailGetSettings(), ...patch};
-  await _ackWrite(setDoc(doc(db,"settings","email"), next, {merge:true}));
+  await _setPatch("email", emailGetSettings(), patch);
 }
 window.toggleEmailEnabled = async function(){
   const s = emailGetSettings();

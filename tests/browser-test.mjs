@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v360). Run from the package folder:
+// Girêk — browser test (v339 to v371). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -675,6 +675,29 @@ ok(true, "light and dark with every accent colour painted");
   ok(sz1, `v353: a symbol gets its own size, then its whole kind, the list of sizes fits a phone, and a point takes a size of its own${sz1 ? "" : " \u2014 " + JSON.stringify(sz)}`);
   ok(sz2, `v353: Cat7 says Class EA with RJ45 and Class F with TERA, and the jacks follow${sz2 ? "" : " \u2014 " + JSON.stringify(sz)}`);
   ok(sz3, `v353: a reader and a camera placed beside a wall hang on it in 3D${sz3 ? "" : " \u2014 " + JSON.stringify(sz)}`);
+  // v371: things kept once, lamps at night, light levels on the plan, a curved cable and a pond, the smaller GLB, and a short film from this browser's own encoder
+  const tq = await p8.evaluate(async () => {
+    const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+    try{
+      const w = (id, a, b) => ({id, a, b, t:0.2, h:3, j:"c", ty:"int"}), it = (id, k, x, y, p) => ({id, k, x, y, a:0, tag:id.toUpperCase(), p:p || {}});
+      state.drawings = [__mk({id:"t371", title:"Sample", sheetNo:"E-1", rev:"0", revs:[], upm:1, units:"m", bg:null, lvl:"GF", scale:0, paper:"A3", walls:[w("w1", [0, 0], [10, 0]), w("w2", [10, 0], [10, 8]), w("w3", [10, 8], [0, 8]), w("w4", [0, 8], [0, 0])], opens:[{id:"o1", w:"w1", at:5, k:"door", st:"single", wd:1, ht:2.1, hg:"a", sw:1}], rooms:[{id:"r1", x:5, y:4, nm:"Hall"}],
+        fx:[...Array(12)].map((_, i) => ({id:"c" + i, k:"chair", x:1.5 + i % 4 * 2.2, y:2 + Math.floor(i / 4) * 2, a:0})), notes:[], cols:[], dims:[], grids:[], trays:[], items:[it("l1", "lt_pan", 3, 4, {lm:4000}), it("l2", "lt_pan", 7, 4, {lm:4000})], cables:[{id:"k1", t:"cat6a", from:"", to:"", pts:[1, 1, 4, 3, 8, 1], tag:"C-1", vert:0}],
+        zones:[{id:"z1", t:"gnd", gs:"water", kb:true, pts:[14, 1, 19, 2, 18, 6, 14, 5], tag:"Pond"}]})];
+      await dwOpen("t371"); const d = _dwE.d; _dwE.sel = {t:"cable", id:"k1"}; dwSpToggle(true); o.curve = !!d.cables[0].cv && d.cables[0].pts.length > 20; _dwE.sel = {t:"zone", id:"z1"}; dwSpToggle(true); o.pond = !!d.zones[0].cv;
+      d.lux = {on:true}; dwEdRenderContent(); o.lux = /lx/.test(_dwE.els.svg.textContent); d.lux = null;
+      await dw3dOpen(); if(!await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000)) return Object.assign(o, {err:"the 3D view did not open"}); const S = _dw3, V = S.dv; let kept = 0; S.root.traverse(m => { if(m.isInstancedMesh && m.count >= 6) kept++; }); o.kept = kept > 0;
+      const light = () => { S.R.render(S.scene, S.cam); const c = document.createElement("canvas"); c.width = c.height = 60; c.getContext("2d").drawImage(S.R.domElement, 0, 0, 60, 60); return c.getContext("2d").getImageData(0, 0, 60, 60).data.some((v, i) => i % 4 === 0 && v > 60); }; dvTime("night"); await new Promise(r => setTimeout(r, 400)); o.night = V.tm === "night" && light(); dvTime("noon");
+      const g = await dw3xMake(d, "glb", {}); const u = new Uint8Array(await g.data.arrayBuffer()), n = new DataView(u.buffer, u.byteOffset).getUint32(12, true), j = JSON.parse(new TextDecoder().decode(u.subarray(20, 20 + n))), use = {}; (j.nodes || []).forEach(q => { if(q.mesh != null) use[q.mesh] = (use[q.mesh] || 0) + 1; }); o.glb = Object.values(use).some(q => q >= 12);
+      if(typeof VideoEncoder === "undefined") o.film = "no encoder"; else { const q = dwMvO(S); DW_MV_SHAPE.sq = [160, 160, "Square"]; q.path = "around"; q.shape = "sq"; q.secs = 1; DW_MV.fps = 10; await dwMvMake(); if(V.out){ const v = document.createElement("video"); v.muted = true; v.src = URL.createObjectURL(V.out.blob); await new Promise(r => { v.onloadeddata = v.onerror = r; setTimeout(r, 8000); }); o.film = v.videoWidth === 160 && Math.abs(v.duration - 1) < 0.3 ? "plays" : [V.out.name, V.out.blob.size, v.videoWidth, v.duration, v.error && v.error.message].join(); } else o.film = "none"; }
+      dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} try{ dwSheetClose(); }catch(e){} state.drawings = []; }
+    return o;
+  });
+  const tq1 = !tq.err && tq.kept && tq.night && tq.glb, tq2 = !tq.err && tq.curve && tq.pond && tq.lux, tq3 = !tq.err && /^(plays|no encoder)$/.test(tq.film);
+  ok(tq1, `v371: twelve chairs are kept once in 3D and in the GLB, and the lamps light the night${tq1 ? "" : " \u2014 " + JSON.stringify(tq)}`);
+  ok(tq2, `v371: a cable and a pond become curves, and the plan shows its light levels when asked${tq2 ? "" : " \u2014 " + JSON.stringify(tq)}`);
+  ok(tq3, `v371: a short film is made and plays (${tq.film})${tq3 ? "" : " \u2014 " + JSON.stringify(tq)}`);
   // a report whose last rows fill the page: the strip does not go on alone
   const tail = await p8.evaluate(async () => {
     const o = {alone:0, n:0}; try{ for(const rows of [5, 24, 25, 26, 27, 28, 29, 30]){ const h = rptTail("<html><head><style>body{margin:0;font:12px Arial}td{padding:6px;border:1px solid #ccc}.rf{height:46px;background:#1B3A6B}</style></head><body><div class='rb'><table><tbody>" + "<tr><td>a</td><td>b</td></tr>".repeat(rows) + "</tbody></table></div><div class='rf'>strip</div></body></html>");

@@ -1203,6 +1203,7 @@ window.trgSave = async function(){
   if(!fb || !fb.db) return toast("\u26A0 Saving needs the database \u2014 sign in and try again");
   // v342: only a saved GUIDE is updated. With another kind of saved report still
   // open in its own form, the guide took that report's place in the database.
+  { const e = srEditing("trg"); if(e) window._srEditId = e; }   // v370: also when another form's report was opened since
   let open = (state.savedReports || []).find(r => r.id === window._srEditId && r.kind === "trg");
   // v347: opened with pages missing (no signal), saving would have replaced the
   // whole guide by what had arrived.
@@ -1263,10 +1264,10 @@ window.trgSave = async function(){
   // v347: a guide of many pages takes a while to save; what was typed or added
   // meanwhile was emptied with the form
   if(window._trg === form0 && JSON.stringify([{...m, sections:null}, (m.sections || []).map(s => [s.sid, s.title, s.note, (s.pages || []).length])]) !== was0){
-    window._srEditId = id; window._srEditAt = savedAt; render(); window._lastWriteLocalOnly = local;
+    _srEditSet("trg", id, savedAt); render(); window._lastWriteLocalOnly = local;
     return saveToast("Reference guide saved \u2713 \u2014 what you changed since is still in the form: save again");
   }
-  if(open) window._srEditId = null;
+  _srEditSet("trg", null);   // v370: also after "Save mine as a separate report": the next new guide went over the old one
   if(typeof srClearDirty === "function") srClearDirty();
   srNewReport("trg");
   window._trg.sections = [];
@@ -1314,7 +1315,7 @@ window.trgOpen = async function(r){
     project:"", projectOther:false, site:"", siteOther:false, preparedBy:"", preparedByOther:false,
     approvedBy:"", approvedByOther:false, scope:""}, (r.state && r.state._trg) || {}, {sections});
   if(broken) window._trg._short = true;                       // v347: not to be saved over the whole one
-  window._srEditId = r.id; window._srEditAt = r.savedAt || "";
+  _srEditSet("trg", r.id, r.savedAt);
   _trgSigsSet(r.signs);
   if(typeof _srMark === "function") _srMark("trg");
   if(typeof srClearDirty === "function") srClearDirty();

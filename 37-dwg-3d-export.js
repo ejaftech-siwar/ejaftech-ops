@@ -23,6 +23,8 @@ async function _dw3xBuild(d, opt){
   if(!await needLib("THREE", "the 3D export")) return null;
   return _dw3xScene(d, opt);
 }
+// v371: while a file is made that keeps repeated things once (128), the door leaves put their hinges in here (73)
+let _dwMx = null;
 // v345: the same without waiting, for the floors of a building (three.js is loaded by then).
 function _dw3xScene(d, opt){
   const T = THREE;
@@ -32,9 +34,9 @@ function _dw3xScene(d, opt){
   S.hemi = new T.HemisphereLight(0xffffff, 0xc3cbd3, 0.92); S.scene.add(S.hemi);
   S.sun = new T.DirectionalLight(0xffffff, 0.34); S.scene.add(S.sun); S.scene.add(S.sun.target);
   const prev = _dw3;
-  _dw3 = S;
+  _dw3 = S; S.mx = _dwMx = S.opt.inst && typeof dwMxTris === "function" ? [] : null;
   // v348: how finely the parts are drawn is this scene's own, not what the last view left behind
-  try{ if(typeof dwRlFit === "function" && dwRlOk()) S.det = dwRlFit(S, _dw3Build, S.opt.det != null ? S.opt.det : dwRlDetOf(d), S.opt.max); else _dw3Build(); } finally { _dw3 = prev; }
+  try{ if(typeof dwRlFit === "function" && dwRlOk()) S.det = dwRlFit(S, _dw3Build, S.opt.det != null ? S.opt.det : dwRlDetOf(d), S.opt.max); else _dw3Build(); } finally { _dw3 = prev; _dwMx = null; }
   S.scene.fog = null;
   S.root.updateMatrixWorld(true);
   return S;
@@ -172,8 +174,8 @@ const _dw3xNm = s => String(s || "").normalize("NFKD").replace(/[^\w]+/g, "_").r
 const _dw3xLin = c => c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
 
 // glTF 2.0 binary (.glb): Y up, metres, one material per colour.
-function dw3xGlb(M, name){
-  const views = [], acc = [], mats = [], prims = [], bins = [];
+function dw3xGlb(M, name, o){
+  o = o || {}; const views = [], acc = [], mats = [], bins = [];
   let off = 0;
   const addView = (arr, tg) => {
     const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
@@ -196,7 +198,20 @@ function dw3xGlb(M, name){
     if(png && png.length){ images.push({bufferView:addRaw(png), mimeType:"image/png", name:tx.id}); textures.push({sampler:0, source:images.length - 1}); ix = textures.length - 1; }
     texIx.set(tx.id, ix); return ix;
   };
-  M.groups.forEach((G, gi) => {
+  // v371: a material once, however many parts have it; a finish with its slope and roughness, a car's paint with its clear coat
+  const matIx = new Map(), used = new Set(), finOf = new Map();
+  const matOf = (G, ti) => {
+    const key = [G.hex, G.a, G.nm, G.m || "", ti == null ? "" : ti].join("|"); if(matIx.has(key)) return matIx.get(key);
+    const pbr = {baseColorFactor:[_dw3xLin(G.c[0]), _dw3xLin(G.c[1]), _dw3xLin(G.c[2]), G.a], metallicFactor:0, roughnessFactor:0.85}, rg = _dw3xPbr(G); pbr.metallicFactor = rg[1]; pbr.roughnessFactor = rg[0];
+    const m = {name:(G.nm ? G.nm + " " : "") + "#" + G.hex.toUpperCase(), doubleSided:true, alphaMode:G.a < 1 ? "BLEND" : "OPAQUE", pbrMetallicRoughness:pbr};
+    if(ti != null){
+      pbr.baseColorTexture = {index:ti}; if(!finOf.has(ti)){ const q = M.inst && typeof dwMxFinish === "function" ? dwMxFinish(G) : null, add = (b, n) => { images.push({bufferView:addRaw(b), mimeType:"image/png", name:n}); textures.push({sampler:0, source:images.length - 1}); return textures.length - 1; }; finOf.set(ti, q ? [add(q.n, G.tex.id + "_slope"), add(q.r, G.tex.id + "_rough")] : null); }
+      const f = finOf.get(ti); if(f){ m.normalTexture = {index:f[0]}; pbr.metallicRoughnessTexture = {index:f[1]}; pbr.metallicFactor = Math.min(1, pbr.metallicFactor); pbr.roughnessFactor = Math.min(1, Math.round(pbr.roughnessFactor / 0.9 * 100) / 100); }
+    }
+    if(M.inst && G.m === "body"){ m.extensions = {KHR_materials_clearcoat:{clearcoatFactor:1, clearcoatRoughnessFactor:0.05}}; used.add("KHR_materials_clearcoat"); }
+    mats.push(m); matIx.set(key, mats.length - 1); return mats.length - 1;
+  };
+  const primsOf = groups => groups.map(G => {
     const W = _dw3xWeld(G), nv = W.n, P = new Float32Array(nv * 3), N = new Float32Array(nv * 3);
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for(let i = 0; i < nv; i++){
@@ -208,22 +223,25 @@ function dw3xGlb(M, name){
     const vp = addView(P), vn = addView(N);
     acc.push({bufferView:vp, componentType:5126, count:nv, type:"VEC3", min:mn.map(Math.fround), max:mx.map(Math.fround)});
     acc.push({bufferView:vn, componentType:5126, count:nv, type:"VEC3"});
-    const pbr = {baseColorFactor:[_dw3xLin(G.c[0]), _dw3xLin(G.c[1]), _dw3xLin(G.c[2]), G.a], metallicFactor:0, roughnessFactor:0.85}, rg = _dw3xPbr(G); pbr.metallicFactor = rg[1]; pbr.roughnessFactor = rg[0];
     const at = {POSITION:acc.length - 2, NORMAL:acc.length - 1};
     const ti = G.tex && G.uv && G.uv.length === G.pos.length / 3 * 2 ? texOf(G.tex) : null;
     if(ti != null){
       const U = new Float32Array(nv * 2);
       for(let i = 0; i < nv; i++){ U[2 * i] = G.uv[2 * W.at[i]]; U[2 * i + 1] = 1 - G.uv[2 * W.at[i] + 1]; }    // glTF reads v from the top
       acc.push({bufferView:addView(U), componentType:5126, count:nv, type:"VEC2"}); at.TEXCOORD_0 = acc.length - 1;
-      pbr.baseColorTexture = {index:ti};
     }
-    mats.push({name:(G.nm ? G.nm + " " : "") + "#" + G.hex.toUpperCase(), doubleSided:true, alphaMode:G.a < 1 ? "BLEND" : "OPAQUE", pbrMetallicRoughness:pbr});
     const I = nv > 65535 ? W.ix : new Uint16Array(W.ix); acc.push({bufferView:addView(I, 34963), componentType:nv > 65535 ? 5125 : 5123, count:I.length, type:"SCALAR"});
-    prims.push({attributes:at, indices:acc.length - 1, material:gi, mode:4});
+    return {attributes:at, indices:acc.length - 1, material:matOf(G, ti), mode:4};
   });
-  const json = {asset:{version:"2.0", generator:"Girêk Drawings"}, scene:0, scenes:[{nodes:[0]}],
-    nodes:[{mesh:0, name:String(name || "Building")}], meshes:[{name:String(name || "Building"), primitives:prims}],
-    materials:mats, accessors:acc, bufferViews:views, buffers:[{byteLength:off}]};
+  const main = String(name || "Building"), meshes = [], nodes = [], root = {name:main}; if(M.groups.length){ meshes.push({name:main, primitives:primsOf(M.groups)}); root.mesh = 0; } nodes.push(root);
+  // v371: what is repeated is one mesh with many places; what turns stands on its hinge
+  const kids = [], anim = []; (M.inst || []).forEach(q => {
+    meshes.push({name:q.nm, primitives:primsOf(q.groups)}); const mi = meshes.length - 1;
+    q.at.forEach(t => { const T = _dwMxTrs(t.m), n = {name:t.nm, mesh:mi}; if(T.p.some(v => v)) n.translation = T.p; if(Math.abs(T.q[3]) < 0.9999999) n.rotation = T.q; if(T.s.some(v => v !== 1)) n.scale = T.s; nodes.push(n); kids.push(nodes.length - 1); if(o.anim && t.rig && (t.rig.q0 || t.rig.q1)) anim.push([nodes.length - 1, [t.rig.q0, t.rig.q1, t.rig.q1, t.rig.q0].map(a => _dwMxTurn(t.m, t.rig.ax, a).q)]); });
+  }); if(kids.length) root.children = kids;
+  const json = {asset:{version:"2.0", generator:"Girêk Drawings"}, scene:0, scenes:[{nodes:[0]}], nodes, meshes, materials:mats};
+  if(anim.length){ const t = new Float32Array([0, 1.6, 3, 4.6]), ti = (acc.push({bufferView:addRaw(new Uint8Array(t.buffer)), componentType:5126, count:4, type:"SCALAR", min:[0], max:[t[3]]}), acc.length - 1); json.animations = [{name:"Doors open and close", samplers:anim.map(([, Q]) => { acc.push({bufferView:addRaw(new Uint8Array(new Float32Array(Q.flat()).buffer)), componentType:5126, count:4, type:"VEC4"}); return {input:ti, output:acc.length - 1, interpolation:"LINEAR"}; }), channels:anim.map(([n], i) => ({sampler:i, target:{node:n, path:"rotation"}}))}]; }
+  Object.assign(json, {accessors:acc, bufferViews:views, buffers:[{byteLength:off}]}); if(used.size) json.extensionsUsed = [...used];
   if(images.length){ json.images = images; json.textures = textures; json.samplers = [{magFilter:9729, minFilter:9987, wrapS:10497, wrapT:10497}]; }
   let js = new TextEncoder().encode(JSON.stringify(json));
   const jpad = (4 - js.length % 4) % 4;
@@ -278,11 +296,12 @@ function dw3xDxf(M, S){
   const g = (c, v) => { out.push(String(c)); out.push(String(v)); };
   const nf = x => { const r = Math.round(x * 1e4) / 1e4; return Object.is(r, -0) ? "0" : String(r); };
   // v328: the layer carries the material's name too, as 3D-03-WALL_STONE_WALL-CDB78F
-  const lays = M.groups.map((G, i) => ({n:("3D-" + String(i + 1).padStart(2, "0") + "-" + (G.nm ? _dw3xNm(G.nm).toUpperCase() + "-" : "") + G.hex.toUpperCase()).slice(0, 31), c:dwNearestAci("#" + G.hex)}));
+  const inst = M.inst || [], GG = M.groups.concat(...inst.map(q => q.groups)), key = G => [G.hex, G.a, G.nm, G.m || "", G.tex ? G.tex.id : ""].join("|"), layN = new Map(); GG.forEach(G => { if(!layN.has(key(G))) layN.set(key(G), layN.size); }); const uni = [...layN.keys()].map(k => GG.find(G => key(G) === k));      // v371: one layer for one material, also inside the blocks
+  const lays = uni.map((G, i) => ({n:("3D-" + String(i + 1).padStart(2, "0") + "-" + (G.nm ? _dw3xNm(G.nm).toUpperCase() + "-" : "") + G.hex.toUpperCase()).slice(0, 31), c:dwNearestAci("#" + G.hex)}));
   let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-  const ents = [];
-  M.groups.forEach((G, gi) => {
-    const L = lays[gi].n, p = G.pos, same = (a, b) => Math.abs(p[a] - p[b]) < 1e-6 && Math.abs(p[a + 1] - p[b + 1]) < 1e-6 && Math.abs(p[a + 2] - p[b + 2]) < 1e-6;
+  const wide = (x, y, z) => { if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; if(z < z0) z0 = z; if(z > z1) z1 = z; };
+  const facesOf = (groups, ents, cx, cy) => { groups.forEach(G => {
+    const L = lays[layN.get(key(G))].n, p = G.pos, same = (a, b) => Math.abs(p[a] - p[b]) < 1e-6 && Math.abs(p[a + 1] - p[b + 1]) < 1e-6 && Math.abs(p[a + 2] - p[b + 2]) < 1e-6;
     const nrm = i => { const ux = p[i + 3] - p[i], uy = p[i + 4] - p[i + 1], uz = p[i + 5] - p[i + 2], vx = p[i + 6] - p[i], vy = p[i + 7] - p[i + 1], vz = p[i + 8] - p[i + 2], a = uy * vz - uz * vy, b = uz * vx - ux * vz, c = ux * vy - uy * vx, l = Math.hypot(a, b, c) || 1; return [a / l, b / l, c / l]; };
     for(let i = 0; i + 8 < p.length; i += 9){
       const q = [];
@@ -290,16 +309,19 @@ function dw3xDxf(M, S){
       if(i + 17 < p.length){
         const j = i + 9; let fo = 0;
         for(let e = 0; e < 9 && !fo; e += 3) for(let f = 0; f < 9; f += 3){ const a = i + e, b = i + (e + 3) % 9, c = i + (e + 6) % 9; if(same(b, j + f) && same(a, j + (f + 3) % 9)){ const o = j + (f + 6) % 9; fo = [a, o, b, c]; break; } }
-        if(fo){ const a = nrm(i), b = nrm(j); if(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.9995 && fo.every((k, m) => { const l = fo[(m + 1) % 4], r = fo[(m + 2) % 4], ux = p[l] - p[k], uy = p[l + 1] - p[k + 1], uz = p[l + 2] - p[k + 2], vx = p[r] - p[l], vy = p[r + 1] - p[l + 1], vz = p[r + 2] - p[l + 2]; return (uy * vz - uz * vy) * a[0] + (uz * vx - ux * vz) * a[1] + (ux * vy - uy * vx) * a[2] > 0; })){ for(const k of fo){ const x = p[k] * u + cx, y = p[k + 1] * u + cy, z = p[k + 2] * u; q.push(x, y, z); if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; if(z < z0) z0 = z; if(z > z1) z1 = z; } ents.push(L, q); i += 9; continue; } }
+        if(fo){ const a = nrm(i), b = nrm(j); if(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] > 0.9995 && fo.every((k, m) => { const l = fo[(m + 1) % 4], r = fo[(m + 2) % 4], ux = p[l] - p[k], uy = p[l + 1] - p[k + 1], uz = p[l + 2] - p[k + 2], vx = p[r] - p[l], vy = p[r + 1] - p[l + 1], vz = p[r + 2] - p[l + 2]; return (uy * vz - uz * vy) * a[0] + (uz * vx - ux * vz) * a[1] + (ux * vy - uy * vx) * a[2] > 0; })){ for(const k of fo){ const x = p[k] * u + cx, y = p[k + 1] * u + cy, z = p[k + 2] * u; q.push(x, y, z); } ents.push(L, q); i += 9; continue; } }
       }
       for(let k = 0; k < 3; k++){
         const x = p[i + 3 * k] * u + cx, y = p[i + 3 * k + 1] * u + cy, z = p[i + 3 * k + 2] * u;
         q.push(x, y, z);
-        if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; if(z < z0) z0 = z; if(z > z1) z1 = z;
       }
       ents.push(L, q);
     }
-  });
+  }); return ents; };
+  const ents = facesOf(M.groups, [], cx, cy); for(let i = 1; i < ents.length; i += 2) for(let k = 0; k + 2 < ents[i].length; k += 3) wide(ents[i][k], ents[i][k + 1], ents[i][k + 2]);
+  // v371: repeated things as blocks, their base point where they stand (a door leaf's on its hinge)
+  const nmU = new Set(), blk = inst.map((q, i) => { let n = ("3D_" + (_dw3xNm(q.nm).toUpperCase() || "PART")).slice(0, 24), k = n, j = 1; while(nmU.has(k)) k = n + "_" + (++j); nmU.add(k); return {n:k, e:facesOf(q.groups, [], 0, 0), at:q.at}; }), pt = THREE ? new THREE.Vector3() : null;
+  blk.forEach(b => { const bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]; for(let i = 1; i < b.e.length; i += 2) b.e[i].forEach((v, k) => { const a = k % 3; if(v < bx[a]) bx[a] = v; if(v > bx[3 + a]) bx[3 + a] = v; }); b.at.forEach(t => { for(let c = 0; c < 8; c++){ pt.set(bx[c & 1 ? 3 : 0] / u, bx[c & 2 ? 4 : 1] / u, bx[c & 4 ? 5 : 2] / u).applyMatrix4(t.m); wide(pt.x * u + cx, pt.y * u + cy, pt.z * u); } }); });
   if(!isFinite(x0)){ x0 = y0 = z0 = x1 = y1 = z1 = 0; }
   g(0, "SECTION"); g(2, "HEADER");
   g(9, "$ACADVER"); g(1, "AC1009");
@@ -308,19 +330,26 @@ function dw3xDxf(M, S){
   g(0, "ENDSEC");
   g(0, "SECTION"); g(2, "TABLES");
   g(0, "TABLE"); g(2, "LTYPE"); g(70, 1); g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, 0); g(0, "ENDTAB");
-  g(0, "TABLE"); g(2, "LAYER"); g(70, lays.length + 1);
+  const plc = t => ("3D-" + (t.fl ? _dw3xNm(t.fl).toUpperCase() + "-" : "") + "BLOCKS").slice(0, 31), pl = [...new Set([].concat(...inst.map(q => q.at.map(plc))))];      // the inserts on a layer of their own, in a building one for each floor: frozen, the floor's blocks are gone
+  g(0, "TABLE"); g(2, "LAYER"); g(70, lays.length + pl.length + 1);
   g(0, "LAYER"); g(2, "0"); g(70, 0); g(62, 7); g(6, "CONTINUOUS");
-  lays.forEach(L => { g(0, "LAYER"); g(2, L.n); g(70, 0); g(62, L.c); g(6, "CONTINUOUS"); });
+  lays.concat(pl.map(n => ({n, c:7}))).forEach(L => { g(0, "LAYER"); g(2, L.n); g(70, 0); g(62, L.c); g(6, "CONTINUOUS"); });
   g(0, "ENDTAB"); g(0, "ENDSEC");
-  g(0, "SECTION"); g(2, "ENTITIES");
-  for(let i = 0; i < ents.length; i += 2){
-    const L = ents[i], q = ents[i + 1];
+  const face = (L, q) => {
     g(0, "3DFACE"); g(8, L);
     g(10, nf(q[0])); g(20, nf(q[1])); g(30, nf(q[2]));
     g(11, nf(q[3])); g(21, nf(q[4])); g(31, nf(q[5]));
     g(12, nf(q[6])); g(22, nf(q[7])); g(32, nf(q[8]));
     const l = q.length > 9 ? 9 : 6; g(13, nf(q[l])); g(23, nf(q[l + 1])); g(33, nf(q[l + 2]));
-  }
+  };
+  if(blk.length){ g(0, "SECTION"); g(2, "BLOCKS"); blk.forEach(b => { g(0, "BLOCK"); g(8, "0"); g(2, b.n); g(70, 0); g(10, 0); g(20, 0); g(30, 0); g(3, b.n); for(let i = 0; i < b.e.length; i += 2) face(b.e[i], b.e[i + 1]); g(0, "ENDBLK"); g(8, "0"); }); g(0, "ENDSEC"); }
+  g(0, "SECTION"); g(2, "ENTITIES");
+  for(let i = 0; i < ents.length; i += 2) face(ents[i], ents[i + 1]);
+  blk.forEach(b => b.at.forEach(t => {
+    // the place: turned round the upright, stretched, or seen in a mirror
+    const e = t.m.elements, sx = Math.hypot(e[0], e[1]) || 1, det = e[0] * e[5] - e[1] * e[4], sy = (Math.hypot(e[4], e[5]) || 1) * (det < 0 ? -1 : 1), a = Math.atan2(e[1], e[0]) * 180 / Math.PI;
+    g(0, "INSERT"); g(8, plc(t)); g(2, b.n); g(10, nf(e[12] * u + cx)); g(20, nf(e[13] * u + cy)); g(30, nf(e[14] * u)); if(Math.abs(sx - 1) > 1e-6 || Math.abs(sy - 1) > 1e-6 || Math.abs(e[10] - 1) > 1e-6){ g(41, String(Math.round(sx * 1e6) / 1e6)); g(42, String(Math.round(sy * 1e6) / 1e6)); g(43, String(Math.round(e[10] * 1e6) / 1e6)); } if(Math.abs(a) > 1e-5) g(50, String(Math.round(a * 1e5) / 1e5));
+  }));
   g(0, "ENDSEC"); g(0, "EOF");
   return out.join("\r\n") + "\r\n";
 }
@@ -359,7 +388,7 @@ const _dw3xDet = (d, kind) => typeof dwRlDetOf !== "function" ? null : kind === 
 // kind: "png" | "glb" | "obj" | "dxf". Returns {data, name, mime} or null.
 async function dw3xMake(d, kind, X){
   const o = X || {};
-  const S = await _dw3xBuild(d, {join:kind === "png", dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false, det:kind === "png" ? null : _dw3xDet(d, kind), max:kind === "png" ? null : DW3X_FMAX});
+  const S = await _dw3xBuild(d, {join:kind === "png", dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false, inst:kind === "glb" || kind === "dxf", det:kind === "png" ? null : _dw3xDet(d, kind), max:kind === "png" ? null : DW3X_FMAX});
   if(!S) return null;
   const base = dwFileBase(d) + " 3D";
   try{
@@ -370,10 +399,10 @@ async function dw3xMake(d, kind, X){
       if(!url) throw new Error("This device's browser does not offer WebGL, which the 3D picture needs");
       return {data:new Blob([_dwUnB64(url.split(",")[1] || "")], {type:"image/png"}), name:base + DW3X_VIEWS[vw].f + ".png", mime:"image/png"};
     }
-    const M = _dw3xTris(S, {tx:kind !== "dxf"});
-    if(!M.groups.length) throw new Error("The 3D model is empty — draw walls or place devices first");
+    const M = S.mx ? dwMxTris(S, {tx:kind !== "dxf", kind}) : _dw3xTris(S, {tx:kind !== "dxf"});      // v371: repeated things once
+    if(!M.groups.length && !(M.inst || []).length) throw new Error("The 3D model is empty — draw walls or place devices first");
     if(M.cut) toast("The model is very large — the file holds the first 1,000,000 triangles");
-    if(kind === "glb") return {data:new Blob([dw3xGlb(M, dwTitleOf(d))], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary", tris:M.verts / 3};
+    if(kind === "glb") return {data:new Blob([dw3xGlb(M, dwTitleOf(d), {anim:!!o.anim})], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary", tris:M.verts / 3};
     if(kind === "obj"){
       const nm = dwFileBase(d).replace(/[^\w\- ]+/g, "_").trim() || "model", F = dw3xObj(M, nm);
       return {data:new Blob([dw3xZip([{name:nm + ".obj", data:F.obj}, {name:nm + ".mtl", data:F.mtl}].concat(F.tex || []))], {type:"application/zip"}), name:base + " OBJ.zip", mime:"application/zip", tris:M.verts / 3};
@@ -426,9 +455,9 @@ function dw3xOpts(X){
       ${r("dxf", "3D for AutoCAD", "DXF 3D faces, same coordinates as the plan")}</div>
     ${X.k3 === "png" ? `<div class="dw-tgs">${[["iso", "Iso"], ["top", "Top"], ["front", "Front"], ["back", "Back"], ["right", "Right side"], ["left", "Left side"]].map(([v, lb]) =>
       `<label class="dw-tg"><input type="radio" name="dwK3v" ${(DW3X_VIEWS[X.v3] ? X.v3 : "iso") === v ? "checked" : ""} onchange="window._dwEx.v3='${v}'"><span>${lb}</span></label>`).join("")}${ck("dev3", "Devices")}</div>`
-    : `<div class="dw-tgs">${ck("dev3", "Devices")}</div>`}
+    : `<div class="dw-tgs">${ck("dev3", "Devices")}${X.k3 === "glb" ? `<label class="dw-tg"><input type="checkbox" ${X.anim3 ? "checked" : ""} onchange="window._dwEx.anim3=this.checked"><span>Doors open and close (animation)</span></label>` : ""}</div>`}
     <div class="dw-note">${X.k3 === "png" ? "A sharp picture of the building in 3D, as the 3D view shows it."
-      : X.k3 === "dxf" ? "Walls, doors, windows, floors, columns, fixtures and devices as 3D faces, one layer per colour, in the drawing's units. Insert it at 0,0 over the plan's DXF and use AutoCAD's 3D views or Orbit."
+      : X.k3 === "dxf" ? "Walls, doors, windows, floors, columns, fixtures and devices as 3D faces, one layer per colour, in the drawing's units. Repeated things come as blocks, a door leaf with its base point on the hinge. Insert it at 0,0 over the plan's DXF and use AutoCAD's 3D views or Orbit."
       : "Walls, doors, windows, floors, columns, fixtures and devices, in metres. Room names and camera cones stay out of the model."} Made on this device, nothing is uploaded.</div>`;
 }
 window.dw3xRun = async function(){
@@ -439,7 +468,7 @@ window.dw3xRun = async function(){
   let out = null;
   try{
     await new Promise(r => setTimeout(r, 30));
-    out = await dw3xMake(E.d, X.k3 || "png", {view:X.v3, dev:X.dev3 !== false});
+    out = await dw3xMake(E.d, X.k3 || "png", {view:X.v3, dev:X.dev3 !== false, anim:!!X.anim3});
   } catch(e){
     console.error(e);
     dwSheet(`${dwSheetHead("3D export failed")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || String(e))}</p></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);

@@ -116,7 +116,8 @@ function dwVtOf(E, X){
   // the same stair or lift on a floor that has it already: it stands the same way there
   const A = E.d.bld ? dwBldXf(E.d) : null, near = A ? F.filter(d => d.id !== E.id && dwUpm(d) && (d.fx || []).length).sort((p, q) => Math.abs((p.bld.i || 0) - (E.d.bld.i || 0)) - Math.abs((q.bld.i || 0) - (E.d.bld.i || 0))) : [];
   X.V.forEach(v => {
-    const g = _dwVtGrp(v.k), have = (E.d.fx || []).find(f => _dwVtGrp(f.k) === g && Math.hypot(f.x - v.x, f.y - v.y) < 1.1 * u); if(have){ v.had = 1; return; }
+    // v370: or one that lies in the other: read with its landing at the other end it was more than 1.1 m off, and added a second time
+    const g = _dwVtGrp(v.k), in_ = (a, b) => { const r = (Number(b.a) || 0) * Math.PI / 180, dx = (a.x - b.x) / u, dy = (a.y - b.y) / u; return Math.abs(dx * Math.cos(r) + dy * Math.sin(r)) < b.w / 2 && Math.abs(dy * Math.cos(r) - dx * Math.sin(r)) < b.dp / 2; }, have = (E.d.fx || []).find(f => _dwVtGrp(f.k) === g && (Math.hypot(f.x - v.x, f.y - v.y) < 1.1 * u || in_(f, v) || in_(v, f))); if(have){ v.had = 1; return; }
     if(A) for(const d of near){ const B = dwBldXf(d), f = (d.fx || []).find(f => f.k === v.k && Math.hypot(B.X(f.x) - A.X(v.x), B.Y(f.y) - A.Y(v.y)) < 1.1 && (v.k === "lift" || Math.abs((((Number(f.a) || 0) - v.a) % 180 + 270) % 180 - 90) < 5)); if(!f) continue; if(v.ask === "turn" || v.ask === "door"){ _dwVtRot(v, Number(f.a) || 0); v.ask = ""; } if(f.fl) v.fl = 1; else delete v.fl; break; }
   });
   (X.vo || []).forEach(q => { const v = X.V.find(v => Math.hypot(v.x - q.x, v.y - q.y) < 0.05 * u && _dwVtGrp(v.k) === q.g); if(!v) return; if(q.on != null) v.on = q.on; if(q.a) _dwVtRot(v, v.a + q.a); if(q.seen) v.seen = 1; });
@@ -275,7 +276,8 @@ function _dwFpCvOn(){
   cv.onpointerup = cv.onpointercancel = ev => { P.delete(ev.pointerId); if(_dwFP && !P.size && moved){ const q = _dwFpOn(); q.ox = dwRound(q.ox, 3); q.oy = dwRound(q.oy, 3); dwFlPanel(); } };
 }
 window.dwFlSave = async function(){
-  const X = _dwFP; if(!X) return; const L = X.F.filter(q => q.g).map(q => { const go = Math.hypot(q.ox - q.x0, q.oy - q.y0) >= 0.0005, sit = q.how === "guess" || q.how === "none" ? "ask" : q.how === "hand" ? "hand" : "ok"; return go || sit !== q.was ? {id:q.id, go, mut:d => { if(q.ox) d.bld.ox = dwRound(q.ox, 4); else delete d.bld.ox; if(q.oy) d.bld.oy = dwRound(q.oy, 4); else delete d.bld.oy; d.bld.sit = sit; }} : null; }).filter(Boolean);
+  const X = _dwFP; if(!X) return; const mv = q => Math.hypot(q.ox - q.x0, q.oy - q.y0) >= 0.0005, right = !X.F.some(mv);      // v370: "They are right" is an answer for every floor: one the app was not sure of was asked about for ever
+  const L = X.F.filter(q => q.g).map(q => { const go = mv(q), sit = q.how === "guess" || q.how === "none" ? right ? "hand" : "ask" : q.how === "hand" ? "hand" : "ok"; return go || sit !== q.was ? {id:q.id, go, mut:d => { if(q.ox) d.bld.ox = dwRound(q.ox, 4); else delete d.bld.ox; if(q.oy) d.bld.oy = dwRound(q.oy, 4); else delete d.bld.oy; d.bld.sit = sit; }} : null; }).filter(Boolean);
   const n = L.filter(q => q.go).length; dwFlClose(); if(!L.length) return toast("Every floor sits over the one below \u2713");
   const r = await dwBldPatch(L, "Moving the floors"); dwSheetClose(); if(!r.bad){ if(n) _dwBUndo(r.was, n === 1 ? "One floor moved" : `${n} floors moved`); else saveToast("Every floor sits over the one below \u2713"); } if(typeof _dwBldAgain === "function") _dwBldAgain();
 };

@@ -106,6 +106,16 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:371, L:[
+    {ic:"\u{1F3C3}", t:"A lighter 3D view", d:"Each picture takes a third to a half less work, on one floor as in a whole building. Things that repeat, like chairs, cars and trees, are kept once.", tab:"Drawings", at:"Open a drawing, then 3D"},
+    {ic:"\u{1F3AC}", t:"A film with motion blur", d:"Once round the model, down to a view, through your saved views, or the tour of the rooms. Every picture is drawn in full, so the film runs smoothly even on a slow phone.", tab:"Drawings", at:"3D, Present, Film"},
+    {ic:"\u{1F4A1}", t:"Lamps, beams and light levels", d:"At night the lamps of the drawing light the floors and yards. Beams under lamps and through windows, and lines of equal light (lux) on the plan, are there when you switch them on.", tab:"Drawings", at:"3D, Look, Night. On the plan: \u22EF, Light levels in lux"},
+    {ic:"\u3030\uFE0F", t:"Smooth curves", d:"A cable can be a curve, and a lawn, footpath or pond can have any shape, with its area and kerb in the quantities.", tab:"Drawings", at:"Pick a cable, then Curved. Area, Ground of any shape"},
+    {ic:"\u{1F4E6}", t:"Smaller 3D files", d:"The GLB and the 3D DXF hold a repeated thing once, so a building comes to about a third of its size. Doors, gates and barriers are parts of their own that turn on their hinges.", tab:"Drawings", at:"Export, 3D model"}]},
+  {v:370, L:[
+    {ic:"\u{1F9F1}", t:"Walls keep their colour in 3D", d:"Block and concrete walls could turn black after the app had been in the background. Their pictures are kept safely now and painted again when they are lost.", tab:"Drawings", at:"Open a drawing, then 3D"},
+    {ic:"\u{1F527}", t:"The whole app read again", d:"More than 110 faults corrected: hours of older entries, renamed people, maintenance rounds, invoices, client page, copies of floors, cable counts and 3D. The list is in the release notes."},
+    {ic:"\u{1F522}", t:"Figures you can add up in Excel", d:"Quantities and amounts in the Excel of a report are numbers now, no longer text. Serial and phone numbers stay as they are written.", tab:"Reports", at:"Open a report, then Excel"}]},
   {v:369, L:[
     {ic:"\u{1F699}", t:"Vehicles on the drawing", d:"22 kinds at their real size, from a bicycle to a 16.5 m lorry, with colour, number plate and the room they need to turn.", tab:"Drawings", at:"Drawings, Add, Vehicles"},
     {ic:"\u{1F6DE}", t:"Drive in the 3D walk", d:"Sit at the wheel and take a vehicle to the barrier, the plate camera, the gate, the parking, the charger or the drive-thru. Four views and a rear camera.", tab:"Drawings", at:"3D, Walk, Systems, Drive a vehicle"}]},
@@ -324,7 +334,7 @@ function galRows(){
   // v347: tsDay, not the text cut short: a photo taken on a drawing carries the moment in UTC, and one of 01:30 stood on the day before
   const put = (k, id, i, img, ps, areas, sites, date, by, text) => out.push({k, id, i, img, ps, areas, sites, date:tsDay(date), by:by || "", text:_galCut(text, 110)});
   // Work Log: what this person's list shows; a client's photos carry no name, as in their portal
-  (cl ? state.daily || [] : visibleRows(state.daily || [])).forEach(r => {
+  (cl ? apprFilter(state.daily || []) : visibleRows(state.daily || [])).forEach(r => {         // v370: as the client's own page
     const im = r.resolutionImages || []; if(!im.length) return;
     let ps = projectList(r);
     if(cl){ ps = ps.filter(p => mine.includes(p)); if(!ps.length) return; }

@@ -102,7 +102,9 @@ function _dwDvWide(V, a){ const c = Math.cos(a * Math.PI / 180), s = Math.sin(a 
 
 // ── The kinds of block, each once ────────────────────────────────────────────
 function _dwDvKinds(E, mem, area){
-  const C = E.bg.cad, u = dwUpm(E.d) || 1, W = _dwDvWalk(C.ents, C.base), G = new Map(), HD = _dwCxHidden(E.d.cad && {hd:E.d.cad.hd}), gone = r => { if(!HD) return false; const top = r.id.split(">")[0], h = HD.get(top); return HD.has(top) && (h === null || h.has(r.id)); };
+  const C = E.bg.cad, u = dwUpm(E.d) || 1, W = _dwDvWalk(C.ents, C.base), G = new Map(), HD = _dwCxHidden(E.d.cad && {hd:E.d.cad.hd}), hv = !!(E.d.cad && E.d.cad.hv);
+  // v370: shown again, a symbol whose device is no longer there (deleted) can be read again
+  const gone = r => { if(!HD) return false; const top = r.id.split(">")[0], h = HD.get(top); return HD.has(top) && (h === null || h.has(r.id)) && !(hv && !(E.d.items || []).some(i => Math.hypot(i.x - r.x, i.y - r.y) < u || (r.s && i.tag === r.s))); };
   W.forEach(r => { if(gone(r) || (area && (r.x < area[0] || r.x > area[2] || r.y < area[1] || r.y > area[3]))) return; const key = r.k0 || r.n.toUpperCase(); let g = G.get(key); if(!g) G.set(key, g = {key, nm:r.n, bn:r.bn, L:[], lay:new Map()}); g.L.push(r); g.lay.set(r.l, (g.lay.get(r.l) || 0) + 1); });
   const T = _dwDvLabels(C.ents, C.base).filter(t => !area || (t.x >= area[0] && t.x <= area[2] && t.y >= area[1] && t.y <= area[3]));
   let LO = []; try{ LO = _dwDvLoose(E.bg, u, T, area).filter(r => !gone(r)); }catch(e){ console.warn("symbols of lines", e); }      // v351
@@ -169,7 +171,7 @@ function _dwDvLoose(bg, u, T, area){
 function _dwDvOnlyLabels(G, T, u, gone){
   const D = []; G.forEach(g => { if(g.k) g.L.forEach(r => D.push(r)); }); const M = new Map();
   T.forEach(t => {
-    const tk = _dwDvTok(t.s); if(!DW_DV_TOK.test(tk) || !/\d/.test(t.s) || t.h > 0.8 * u) return; if(gone({id:t.id})) return; const at = t.tip && t.tip.length ? t.tip : null, w = 0.35 * t.h * t.s.length;
+    const tk = _dwDvTok(t.s); if(!DW_DV_TOK.test(tk) || !/\d/.test(t.s) || t.h > 0.8 * u) return; const p0 = t.tip && t.tip.length ? t.tip[0] : [t.x, t.y]; if(gone({id:t.id, x:p0[0], y:p0[1], s:t.s})) return; const at = t.tip && t.tip.length ? t.tip : null, w = 0.35 * t.h * t.s.length;
     if(D.some(r => at ? at.some(p => Math.hypot(r.x - p[0], r.y - p[1]) < 1.7 * u) : Math.hypot(Math.max(0, Math.abs(r.x - t.x) - w), r.y - t.y) < 1.1 * u + 3.2 * t.h)) return;
     const q = DW_DV_PRE.find(r => r[1].test(tk.toLowerCase())); if(!q && !/^(cam|cctv|ipc)$/i.test(tk)) return; const k = q ? (q[0] === "cam" ? "cam_bullet" : q[0]) : "cam_bullet"; let g = M.get(tk); if(!g) M.set(tk, g = {key:"~LB|" + tk, nm:"", bn:"", L:[], lay:new Map(), lb:t.l, k, tk, sure:2, sys:(dwKind(k) || {}).sys, no:0, turn:0, att:"", r:0, R:0, only:1});
     if(g.L.some(r => r.lbl.s === t.s && Math.hypot(r.x - t.x, r.y - t.y) < 0.5 * u)) return; const p = at ? at[0] : [t.x, t.y]; g.L.push({id:"~" + t.id, lbl:t, n:"", bn:"", l:t.l, M:[1, 0, 0, 1, p[0], p[1]], x:p[0], y:p[1], at:[]});
@@ -250,8 +252,8 @@ function _dwDvDirs(D, E, u, all){
     const O = L.filter(d => d.cone).map(d => deg((d.cone.a - base(d)) * mir(d))), S = _dwDvShape(g.bn, E.bg.cad.base); let own = null;
     if(O.length){ const best = O.map(a => [a, O.filter(b => { const t = Math.abs(((a - b) % 360 + 540) % 360 - 180); return t < 8; }).length]).sort((a, b) => b[1] - a[1])[0]; if(best[1] >= Math.max(1, 0.6 * O.length)) own = best[0]; }
     if(own === null && S) own = S.dir;
-    g.own = own;
-    L.forEach(d => { const K = dwKind(g.k) || {}; if(d.cone){ d.a = deg(d.cone.a + g.turn); d.ah = "cone"; if(K.cam === "fixed" && d.cone.f >= 8 && d.cone.f <= 170) d.fov = Math.round(d.cone.f); return; }
+    g.own = own;                                             // v370: a view cone says it by itself: "All look the wrong way?" turns the others only, and turned these too on the next floor
+    L.forEach(d => { const K = dwKind(g.k) || {}; if(d.cone){ d.a = deg(d.cone.a); d.ah = "cone"; if(K.cam === "fixed" && d.cone.f >= 8 && d.cone.f <= 170) d.fov = Math.round(d.cone.f); return; }
       if(own !== null){ d.a = deg(base(d) + own * mir(d) + g.turn); d.ah = "shape"; } else { d.a = deg(base(d) + g.turn); d.ah = ""; } });
   });
 }
@@ -307,8 +309,11 @@ window.dwDvOpen = function(area){
   if(area === undefined && typeof dwShOfBg === "function"){ const L = dwShOfBg(E.bg, E.d); if(L.length > 1) return _dwWlWhich(E, L, u, true); }
   dwBusy("Devices from the plan", "Looking at the blocks of the plan\u2026");
   setTimeout(() => { if(_dwE !== E || !dwDvCan(E)) return dwSheetClose(); let G = []; try{ G = _dwDvKinds(E, _dwDvStore(DW_DV_MEM), area || null); }catch(e){ console.warn("devices", e); }
-    if(!G.length){ dwSheetClose(); if(typeof dwFlSeen === "function") dwFlSeen("devices", true); return toast(area ? "No blocks are left on this drawing" : Object.keys(E.bg.cad.base.blocks || {}).length ? "No blocks are left on this plan" : "This plan holds lines only, no AutoCAD symbols. Import the file again with Objects you can edit."); } E.dv = {G, R:null, L:[], ck:null, hist:[], all:false}; dwDvList(); }, 40);
+    if(!G.length){ dwSheetClose(); if(typeof dwFlSeen === "function") dwFlSeen("devices", true); return toast(_dwDvWas(E) ? DW_DV_WAS : area ? "No blocks are left on this drawing" : Object.keys(E.bg.cad.base.blocks || {}).length ? "No blocks are left on this plan" : "This plan holds lines only, no AutoCAD symbols. Import the file again with Objects you can edit."); } E.dv = {G, R:null, L:[], ck:null, hist:[], all:false}; dwDvList(); }, 40);
 };
+// v370: symbols read before are hidden and were never offered again, not even after their devices were deleted
+const DW_DV_WAS = "The symbols of this plan that became devices are hidden. To read them again, show them in Layers & view first.";
+const _dwDvWas = E => !!(E.d.cad && !E.d.cad.hv && (E.d.cad.hd || []).length);
 // The list of the kinds: what each one is.
 let _dwDvOpts = "";
 function _dwDvSel(k){
@@ -320,7 +325,7 @@ function dwDvList(){
   const row = g => { const i = X.G.indexOf(g), q = g.k && g.sure < 2 && !g.mem; return `<div class="sh-row"><canvas class="sh-th dv-th" data-i="${i}" width="1" height="1" aria-hidden="true"></canvas><div class="sh-m"><b>${escapeHtml(g.nm)}</b><span>\u00D7${g.L.length} \u00B7 ${escapeHtml(g.lb)}</span><div class="sh-s"><select class="${q || (!g.k && g.rk === 1) ? "ask" : ""}" aria-label="What ${escapeHtml(g.nm)} is" onchange="dwDvIs(${i},this.value)">${_dwDvSel(g.k)}</select></div>${g.mem ? `<em class="ok">As you chose before</em>` : q ? `<em>A guess: check it</em>` : !g.k && g.rk === 1 ? `<em>Not recognised: choose what it is, or leave it</em>` : ""}</div></div>`; };
   dwSheet(`${dwSheetHead("Devices from the plan", dwTitleOf(E.d))}<div class="dw-body" id="dvBody">
     <p class="dw-p">Each symbol of the AutoCAD plan once. What you choose for it counts for all of its places, and is remembered for the next floor.</p>
-    ${on.length ? `<div class="sh-fl">${on.map(row).join("")}</div>` : `<div class="dw-note">No symbol on this plan reads like a camera or another device. Look through the other blocks below.</div>`}
+    ${on.length ? `<div class="sh-fl">${on.map(row).join("")}</div>` : `<div class="dw-note">No symbol on this plan reads like a camera or another device. Look through the other blocks below.</div>`}${_dwDvWas(E) ? `<div class="dw-note">${DW_DV_WAS}</div>` : ""}
     ${E.d.bld && E.d.bg.nw && !(E.d.items || []).length && typeof dwFlSeen === "function" ? `<button type="button" class="btn btn-secondary btn-sm" onclick="dwDvEnd();dwFlSeen('devices')">No devices on this floor</button>` : ""}
     ${off.length ? `<details class="sh-more" ${X.all || !on.length ? "open" : ""} ontoggle="_dwE&&_dwE.dv&&(_dwE.dv.all=this.open,_dwDvThumbs())"><summary>Other blocks: ${off.length} (doors, furniture \u2026)</summary><div class="sh-fl">${off.map(row).join("")}</div></details>` : ""}
   </div><div class="bg-verdict r${n ? 0 : 1}" id="dvSum">${_dwDvSum(X)}</div>
@@ -395,8 +400,8 @@ function dwDvPanelHTML(){
 }
 function dwDvHint(){ const X = _dwE.dv; dwEdHint(!X || X.ck ? "" : `<span>Check them over the plan. Tap a device to turn it, renumber it or leave it out.</span>`); }
 window.dwDvBackToList = function(){ const E = _dwE; if(!E || !E.dv) return; const X = E.dv; dwSetMode("select"); E.dv = X; X.R = null; X.L = []; dwDvList(); };
-const _dwDvPast = () => { const X = _dwE.dv; X.hist.push(X.L.map(q => [q.no1 || 0, q.it.a, q.it.tag, q.seen || 0])); if(X.hist.length > 60) X.hist.shift(); };
-window.dwDvUndo = function(){ const X = _dwE.dv, h = X && X.hist.pop(); if(!h) return toast("Nothing to undo"); h.forEach((v, i) => { const q = X.L[i]; q.no1 = v[0]; q.it.a = v[1]; q.it.tag = v[2]; q.seen = v[3]; }); X.ck = null; _dwDvTwin(X); dwDvShow(); };
+const _dwDvPast = () => { const X = _dwE.dv; X.hist.push(Object.assign(X.L.map(q => [q.no1 || 0, q.it.a, q.it.tag, q.seen || 0]), {turn:X.G.map(g => g.turn || 0)})); if(X.hist.length > 60) X.hist.shift(); };
+window.dwDvUndo = function(){ const X = _dwE.dv, h = X && X.hist.pop(); if(!h) return toast("Nothing to undo"); h.forEach((v, i) => { const q = X.L[i]; q.no1 = v[0]; q.it.a = v[1]; q.it.tag = v[2]; q.seen = v[3]; }); X.G.forEach((g, i) => { g.turn = h.turn[i]; }); X.ck = null; _dwDvTwin(X); dwDvShow(); };
 function _dwDvTwin(X){ const M = new Map(); (_dwE.d.items || []).forEach(it => { if(it.tag) M.set(String(it.tag).toUpperCase(), 1); }); X.L.forEach(q => { if(!q.no1) M.set(q.it.tag.toUpperCase(), (M.get(q.it.tag.toUpperCase()) || 0) + 1); }); X.L.forEach(q => { q.twin = M.get(q.it.tag.toUpperCase()) > 1 ? 1 : 0; }); }
 window.dwDvKind = function(k){ const X = _dwE.dv; _dwDvPast(); const L = X.L.filter(q => q.g.k === k), on = L.some(q => !q.no1); L.forEach(q => { q.no1 = on ? 1 : 0; }); _dwDvTwin(X); dwDvShow(); };
 window.dwDvAll = function(k){ const X = _dwE.dv; _dwDvPast(); X.L.forEach(q => { if(q.g.k !== k || q.ah === "cone") return; q.it.a = dwRound((q.it.a + 270) % 360, 1); }); X.G.forEach(g => { if(g.k === k) g.turn = ((g.turn || 0) + 270) % 360; }); dwDvShow(); };

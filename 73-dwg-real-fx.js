@@ -123,7 +123,8 @@ _dwRf.shower = function(K, g, w, dp){
 _dwRf.bath = function(K, g, w, dp){
   const hw = w / 2, hd = dp / 2, q = (z, a, b, n) => _rlSe(0, 0, z, a, b, n || 7, 36);
   K.loft(g, 0, 0, 0, "bath" + w + "," + dp, () => [q(0, hw - 0.05, hd - 0.05), q(0.05, hw - 0.04, hd - 0.04), q(0.5, hw - 0.015, hd - 0.015), q(0.53, hw, hd), q(0.55, hw, hd), q(0.556, hw - 0.012, hd - 0.012), q(0.556, hw - 0.075, hd - 0.075, 5), q(0.54, hw - 0.09, hd - 0.09, 5), q(0.3, hw - 0.14, hd - 0.115, 4.5), q(0.17, hw - 0.2, hd - 0.15, 4), q(0.14, hw - 0.3, hd - 0.2, 3.5)], "cer", {crease:0.95});
-  K.cyl(g, hw - 0.34, 0, 0.139, 0.028, 0.005, "chrome", "z"); K.cyl(g, hw - 0.125, 0, 0.42, 0.03, 0.012, "chrome", "x"); K.tube(g, [[hw - 0.045, -0.06, 0.556], [hw - 0.045, -0.06, 0.62], [hw - 0.045, 0.06, 0.62], [hw - 0.045, 0.06, 0.556]], 0.016, "chrome", {bend:0.02}); K.tube(g, [[hw - 0.045, 0, 0.62], [hw - 0.045, 0, 0.66], [hw - 0.17, 0, 0.66], [hw - 0.17, 0, 0.62]], 0.013, "chrome", {bend:0.03});
+  const e = new THREE.Group(); e.rotation.z = Math.PI; g.add(e);      // v370: the taps and the drain at the end where the plan draws them (they were at the other one)
+  K.cyl(e, hw - 0.34, 0, 0.139, 0.028, 0.005, "chrome", "z"); K.cyl(e, hw - 0.125, 0, 0.42, 0.03, 0.012, "chrome", "x"); K.tube(e, [[hw - 0.045, -0.06, 0.556], [hw - 0.045, -0.06, 0.62], [hw - 0.045, 0.06, 0.62], [hw - 0.045, 0.06, 0.556]], 0.016, "chrome", {bend:0.02}); K.tube(e, [[hw - 0.045, 0, 0.62], [hw - 0.045, 0, 0.66], [hw - 0.17, 0, 0.66], [hw - 0.17, 0, 0.62]], 0.013, "chrome", {bend:0.03});
 };
 // a run of cupboards: doors with handles, a recessed plinth
 _dwRf.unit = function(K, g, w, dp, z0, z1, o){
@@ -230,6 +231,7 @@ function _dwRfCut(root, cut){
 }
 const _dwRfFx0 = _dw3Fx;
 _dw3Fx = function(f, root, X, Y, mat, cut){
+  if(dw3FxDown(f, _dw3.d)){ if(_dw3.opt && _dw3.opt.noFloor) return; const q = DW_FX[f.k]; f = Object.assign({}, f, {k:"void", w:Number(f.w) > 0 ? f.w : q.w, dp:Number(f.dp) > 0 ? f.dp : q.dp, p:{}}); }      // v370: see 32
   const K0 = DW_FX[f.k], F = _dwRf[f.k]; if(!K0 || !F || !dwRlOk() || _dwRlDet < 1) return _dwRfFx0(f, root, X, Y, mat, cut);
   const T = THREE, K = _dw3MdKit(mat), d = _dw3.d, w = Number(f.w) > 0 ? Number(f.w) : K0.w, dp = Number(f.dp) > 0 ? Number(f.dp) : K0.dp, H = d.bld && typeof dwBldHt === "function" ? dwBldHt(d) : 3, open = !!(_dw3.opt && _dw3.opt.noFloor);
   const grp = new T.Group(); grp.position.set(X(Number(f.x)), Y(Number(f.y)), 0); grp.rotation.z = (Number(f.a) || 0) * Math.PI / 180; if(f.fl) grp.scale.x = -1;
@@ -298,6 +300,7 @@ function dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H, ht, sill, win){
     }
     if(!wood && !glazed && lh > 0.3) [-1, 1].forEach(s => K.box(g, L / 2, s * 0.021, 0.02, L - 0.06, 0.0015, 0.22, "steel", {r:0.0005}));
     if(O && O.swing && whole){ K.box(g, 0.17, yo * 0.045, ht - 0.115, 0.24, 0.05, 0.06, "alu", {r:0.007}); const e = ang > 0.3 ? 0.16 : 0.2; K.tube(g, [[0.2, yo * 0.05, ht - 0.05], [0.2 + e * 0.5, yo * (0.05 + e * 0.6 * Math.sin(ang) + 0.02), ht - 0.045], [0.06, yo * (0.05 + 0.18 * Math.sin(ang)), ht - 0.04]], 0.007, "alu", {seg:6}); }
+    if(_dwMx) _dwMx.push({g, nm:`${o.tag || "Door"} leaf${st === "double" ? k > 0 ? " A" : " B" : ""}`, a0:ang, A:q => Math.atan2(k * r.dir[1] * Math.cos(q) + r.nrm[1] * sw * Math.sin(q), k * r.dir[0] * Math.cos(q) + r.nrm[0] * sw * Math.sin(q))});      // v371: its hinge, for the files (128)
     if(_dsRec) dsTag(root, [g], {t:"leaf", o:o.id, x:g.position.x, y:g.position.y, a0:ang, len:L, A:q => Math.atan2(k * r.dir[1] * Math.cos(q) + r.nrm[1] * sw * Math.sin(q), k * r.dir[0] * Math.cos(q) + r.nrm[0] * sw * Math.sin(q))});
   };
   if(st === "single"){ const hb = o.hg === "b"; leaf(hb ? oi.s1 : oi.s0, hb ? -1 : 1, Math.max(0.1 * u, W * u - 0.04 * u), Number(o.sw) === -1 ? -1 : 1, true); }

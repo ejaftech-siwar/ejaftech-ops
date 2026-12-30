@@ -359,7 +359,8 @@ if(typeof dwCableLen === "function"){
       const ends = [c.from, c.to].map(id => (d.items || []).find(x => x.id === id)).filter(Boolean);
       let add = 0;
       if(d.autoRise && dwDgAutoV(c) && ends.length){
-        const rH = dwDgRouteH(d), rise = ends.reduce((s, it) => s + Math.abs(rH - dwDgEndH(it, d)), 0), v0 = L.vert;
+        // v370: under the raised floor the route is at the floor: from there up to a rack, not down from 3 m to a floor box
+        const uf = c.lv === "uf", rH = dwDgRouteH(d), up = it => { const h = dwDgEndH(it, d); return h >= rH && !(dwKind(it.k) || {}).cam ? 0 : h; }, rise = ends.reduce((s, it) => s + (uf ? up(it) : Math.abs(rH - dwDgEndH(it, d))), 0), v0 = L.vert;
         L.vert = 0;
         if(rise > 0){ L.rise = Math.round(rise * 100) / 100; L.vert = L.rise; }
         if(L.vert !== v0) L.total = (L.plan + L.vert) * (1 + L.slack / 100);
@@ -380,7 +381,7 @@ if(typeof dwPropsCableHTML === "function"){
     let h = _dwDgCabP(auto ? Object.assign({}, c, {vert:null}) : c);
     try{
       const L = dwCableLen(c, _dwE.d), bits = [];
-      if(L.rise) bits.push(`vertical rise ${dwFmtLen(L.rise)} m (route at ${dwRound(dwDgRouteH(_dwE.d), 2)} m to each device)`);
+      if(L.rise) bits.push(`vertical rise ${dwFmtLen(L.rise)} m (route ${c.lv === "uf" ? "under the raised floor" : `at ${dwRound(dwDgRouteH(_dwE.d), 2)} m`} to each device)`);
       if(L.ends) bits.push(`end allowance ${dwFmtLen(L.ends)} m`);
       if(L.ok && bits.length) h = h.replace(`<div class="dw-note">Drag a point`, `<div class="dw-note">To order includes ${bits.join(" and ")} — set in Drawing settings.</div><div class="dw-note">Drag a point`);
     }catch(e){}

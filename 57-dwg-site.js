@@ -866,6 +866,23 @@ if(typeof window.dwSetP === "function"){
   const _dwsSetP = window.dwSetP;
   window.dwSetP = function(f){ const E = _dwE, a = arguments; return _dwsColWith(E && E.canEdit && E.sel && E.sel.t === "item" ? E.sel.id : "", f !== "a", () => _dwsSetP.apply(this, a)); };
 }
+// v370: a size outside what is drawn and counted was taken as the nearest one without a word: 250 bays typed stood in
+// the box, 200 were drawn and ordered. Now the box says the size that is used. (A drawing that has such a size opens as before.)
+const DW_SITE_LIM = {
+  site_area:{len:[0.5, 2000], wd:[0.5, 2000], rs:[0.3, 5], ts:[1.5, 30]}, site_tree:{n:[1, 200], ts:[1, 40]}, site_hedge:{len:[0.5, 1000], pm:[1, 8]},
+  site_fence:{len:[1, 2000], h:[0.9, 6], sp:[1.5, 6]}, site_pool:{len:[1, 100], wd:[1, 60], dp:[0.2, 3]},
+  pk_bays:{n:[1, 200], bw:[2.3, 3.5], bd:[4.5, 6.5], acc:[0, 200], ev:[0, 200], occ:[0, 100]}, pk_cp:{n:[1, 100], bw:[2.3, 3.5], rd:[3, 16], ch:[2, 6], tl:[0, 15]},
+  pv_arr:{nr:[1, 6], nc:[1, 200], rw:[1, 60], gp:[0, 200], tl:[0, 60], ch:[0, 6], rp:[0.5, 60]}};
+if(typeof dwCbOnSet === "function"){
+  const _dwsOnSet = dwCbOnSet;
+  dwCbOnSet = function(f, obj, val){
+    _dwsOnSet(f, obj, val);
+    const k = String(f).slice(2), L = obj && obj.p && /^p\./.test(f) && (DW_SITE_LIM[obj.k] || {})[k], v = L ? Number(obj.p[k]) : NaN;
+    if(!L || obj.p[k] == null || obj.p[k] === "" || !isFinite(v)) return;
+    const w = Math.min(L[1], Math.max(L[0], v));
+    if(w !== v){ obj.p[k] = w; toast(`${dwRound(v, 2)} is outside what can be drawn here (${L[0]} to ${L[1]}): set to ${w}`, 5000); }
+  };
+}
 if(typeof dwCbOnItemDelete === "function"){
   const _dwsOnDelete = dwCbOnItemDelete;
   dwCbOnItemDelete = function(d, id){ _dwsOnDelete(d, id); (d.items || []).forEach(x => { if(x.p && String(x.p.cpcol || "").indexOf(id + ":") === 0) delete x.p.cpcol; }); };
@@ -1405,7 +1422,7 @@ function _dw3sFountain(K, S){
   _dwsCone(K, g, 0, 0, 0.005, R - 0.26, R - 0.26, 0.01, "#2E4A57", null, 28);
   _dwsCone(K, g, 0, 0, 0.02, R - 0.27, R - 0.27, 0.38, water, {op:0.7}, 28);
   if(ft === "tier"){
-    const bowl = (z, r) => { _dwsCone(K, g, 0, 0, z, r * 0.55, r, 0.18, stone, null, 24); _dwsCone(K, g, 0, 0, z + 0.14, r * 0.92, r * 0.92, 0.04, water, {op:0.75}, 24);
+    const bowl = (z, r) => { _dwsCone(K, g, 0, 0, z, r * 0.55, r, 0.18, stone, null, 24); _dwsCone(K, g, 0, 0, z + 0.148, r * 0.92, r * 0.92, 0.04, water, {op:0.75}, 24);
       tg("jetc", () => _dwsCone(K, g, 0, 0, z - 0.25, r + 0.02, r + 0.02, 0.25, "#E3F2FD", {op:0.3}, 24)); };                // the water falling off its rim
     _dwsCone(K, g, 0, 0, 0, 0.35, 0.18, 1.0, stone, null, 16); bowl(1.0, R * 0.55);
     _dwsCone(K, g, 0, 0, 1.18, 0.14, 0.1, 0.55, stone, null, 16); bowl(1.7, R * 0.3);

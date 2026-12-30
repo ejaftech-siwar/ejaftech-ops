@@ -92,11 +92,11 @@ function renderWorkInstructions(){
       if(!wiTaskForm) wiTaskForm = { name:"", category: wiActiveCategory, fileLink:"", fileName:"", description:"" };
       // Ensure form is for active category
       if(wiTaskForm.category !== wiActiveCategory && !wiTaskEditId){
-        wiTaskForm = { name:"", category: wiActiveCategory, fileLink:"", fileName:"", description:"" };
+        wiTaskForm = {...wiTaskForm, category: wiActiveCategory};   // v370: looking at another category emptied a half-written task; it goes with you now
       }
 
       h += `<div class="card" style="border-top:4px solid ${catColor}">
-        <div class="sec-hdr">${wiTaskEditId?"Edit":"Add"} Task in <span style="color:${catColor}">${escapeHtml(wiActiveCategory)}</span></div>
+        <div class="sec-hdr">${wiTaskEditId?"Edit":"Add"} Task in <span style="background:#fff;color:${catColor};border-radius:6px;padding:1px 7px">${escapeHtml(wiActiveCategory)}</span></div>
         <div class="form-grid">
           <div class="field full"><label>Task Name <span class="req">*</span></label>
             <input value="${escapeHtml(wiTaskForm.name||"")}" oninput="window.wiTaskForm.name=this.value" placeholder="e.g., Switch Configuration, Router Reset, Cable Replacement"></div>
@@ -552,7 +552,9 @@ async function exportBackup(){
     let total = 0;
     for(const c of cols){
       let rows = _bkRows(c);
-      if(!live.has(c)) try{ rows = await _bkRead(c); }catch(e){ console.warn("backup", c, e); missed.push(c); }
+      // v370: the app opens before every list has arrived. A backup taken then, on a weak signal,
+      // held 0 invoices and said "\u2713 Backup"; such a list is read from the server now.
+      if(!live.has(c) || !(window._loadedCols && window._loadedCols.has(c)) || (window._syncDenied||{})[c]) try{ rows = await _bkRead(c); }catch(e){ console.warn("backup", c, e); missed.push(c); }
       data[c] = rows; counts[c] = rows.length; total += rows.length;
     }
     // The pages of the Technical Reference Guides, saved beside the reports

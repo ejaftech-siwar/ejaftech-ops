@@ -98,7 +98,7 @@ head("v342 · DAILY LOG, OVERTIME, TRAVEL, LEAVES, DASHBOARD");
     return /_ackWrite\(updateDoc\(doc\(db,"daily",id\), patch\)\)[\s\S]{0,160}return false; \}/.test(read("01-core.js")) && /if\(!\(await fbSave\("daily",\{\.\.\.last, taskStatus:closer\}\)\)\) return;/.test(d);
   });
   await T("Refused request move leaves the card where it was", () => {
-    return /if\(!\(await fbSave\("clientRequests",patch\)\)\)\{ render\(\); return false; \}/.test(read("09-tasks-requests.js")) && /if\(!\(await updateRequestStatus\(c\.id, to\)\)\) return;/.test(read("24-board.js"));
+    return /_ackWrite\(updateDoc\(doc\(db,"clientRequests",id\),patch\)\)[\s\S]{0,160}return false; \}/.test(read("09-tasks-requests.js")) && /if\(!\(await updateRequestStatus\(c\.id, to\)\)\) return;/.test(read("24-board.js"));
   });
   await T("Editing an older overtime keeps its date", () => {
     const d=read("03-dashboard-logs.js");

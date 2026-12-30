@@ -321,6 +321,7 @@ window.pmxAddPhotos = async function(input, sysId){
     render();
   }catch(e){ toast("Photo error: " + (e.message || "failed")); }
 };
+_srPhotoQueue("pmxAddPhotos");   // v370: Save waits for them here too: the report was stored without the photo, and the photo was gone
 window.pmxDelPhoto = function(gi){ (window._pmxPhotos || []).splice(gi, 1); _pmxDirty(); render(); };
 window.pmxPhotoCap = function(gi, v){ phCapSet("_pmxPhotos", gi, v); };
 

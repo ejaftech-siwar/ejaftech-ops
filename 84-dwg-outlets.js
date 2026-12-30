@@ -106,6 +106,8 @@ if(typeof DW_RK_PORTED !== "undefined") ["net_fp", "net_cl", "net_dk", "net_mt",
 if(typeof DW3_CEIL !== "undefined") DW3_CEIL.add("net_cl");
 if(typeof DW3_WALL !== "undefined") DW3_WALL.net_mu = 0.6;
 if(typeof _DW_WF_OUT !== "undefined") ["net_fp", "net_cl", "net_dk", "net_mt", "net_mu", "net_cp"].forEach(k => _DW_WF_OUT.add(k));
+// v370: a power floor box with data ports is offered in the rack and patched like the others
+if(typeof dwRkNeedsPort === "function"){ const _dwNtNeeds = dwRkNeedsPort; dwRkNeedsPort = function(it){ return _dwNtNeeds(it) || !!it && it.k === "pw_fb" && dwNtOn(it); }; }
 
 // and what an AutoCAD plan calls them (81): the first words that fit count, so these come before the plain data point
 if(typeof DW_DV_RE !== "undefined") DW_DV_RE.unshift(
@@ -157,7 +159,7 @@ function dwNtRoom(it){
 function dwNtLb(it, i, P){ const L = P || dwNtPorts(it), q = L[i] || {}; return q.n ? String(q.n) : L.length > 1 || i > 0 ? `${it.tag || ""}/${i + 1}` : it.tag || ""; }
 // The wired ports: their number (from 1) and their end point in the patching.
 function dwNtWired(it){ return dwNtPorts(it).map((q, i) => ({q, i, no:i + 1, f:DW_NT_JK[q.t].f, ep:i ? `D:${it.id}:${i + 1}` : "D:" + it.id})).filter(x => x.f); }
-function dwNtEps(it){ return !dwNtOn(it) || !dwNtIs(it) ? ["D:" + it.id] : it.k === "net_cp" ? [] : dwNtWired(it).map(x => x.ep); }
+function dwNtEps(it){ return !dwNtOn(it) || !dwNtIs(it) ? (it.k === "pw_fb" ? [] : ["D:" + it.id]) : it.k === "net_cp" ? [] : dwNtWired(it).map(x => x.ep); }
 function dwNtEpFib(it, ep){ if(!dwNtIs(it) || !dwNtOn(it)) return false; const x = dwNtWired(it).find(w => w.ep === ep); return !!x && x.f === "fib"; }
 // Category and screen of its jacks: typed, else those of a cable that ends on it.
 function dwNtCat(it, d){
@@ -253,6 +255,11 @@ if(typeof dwPlaceAt === "function"){
     if(wall || f){ dwEdChanged(); dwEdHint(`<b>${_dwEsc(it.tag)}</b> placed${say} — tap again for another, or <button type="button" onclick="dwSetMode('select');dwEdPanel()">Done</button>`); }
   };
 }
+// v370: an outlet dragged along its wall or to another one sits on it as when it was placed (it stayed off the wall, turned as on the first)
+if(typeof dwCamHMoved === "function"){
+  const _dwNtMoved = dwCamHMoved;
+  dwCamHMoved = function(it, d){ _dwNtMoved(it, d); if(it && it.p && it.p.wf && DW_NT[it.k] && dwNtSeat(it, d)) _dwCabFollow(d, new Set([it.id]), it.x, it.y); };
+}
 
 // ── Heights: cable ends, building sections ──────────────────────────────────
 if(typeof _dw3RtEndZ === "function"){
@@ -302,6 +309,16 @@ function _dwNtTrim(d, it){
   const ok = new Set(dwNtEps(it)), mine = ep => ep === "D:" + it.id || String(ep).indexOf("D:" + it.id + ":") === 0, n = d.plinks.length;
   d.plinks = d.plinks.filter(l => !(mine(l.a) && !ok.has(l.a)) && !(mine(l.b) && !ok.has(l.b)));
   if(n > d.plinks.length && typeof _dwrkSwaSync === "function") _dwrkSwaSync(d);
+}
+// v370: a copy of an outlet has its own port labels, from its own number
+function dwNtUnlb(p){ if(p && Array.isArray(p.pt)) p.pt.forEach(q => { delete q.n; }); }
+// v370: Match properties (52): the faceplate goes with the ports (it stayed, "pl" is also a box's own list), how an outlet
+// sits on its wall and the labels typed for its ports stay its own, and the links of ports that went go
+function dwNtMatched(d, it, was, src){
+  if(!DW_NT[it.k] && it.k !== "pw_fb") return; const p = it.p, s = src.p || {};
+  if(DW_NT[it.k]) [["pl", s], ["wf", was]].forEach(([k, o]) => { if(o[k] == null) delete p[k]; else p[k] = o[k]; });
+  if(Array.isArray(p.pt)) p.pt.forEach((q, i) => { const n = ((was.pt || [])[i] || {}).n; if(n) q.n = n; else delete q.n; });
+  _dwNtTrim(d, it);
 }
 
 // ── What an outlet is made of ───────────────────────────────────────────────
@@ -607,7 +624,7 @@ window.dwNtPort = function(i, f, v){ _dwNtSet(it => { const p = it.p; if(!Array.
 window.dwNtDel = function(i){ _dwNtSet((it, d) => {
   const p = it.p; if(!Array.isArray(p.pt) || p.pt.length < 2) return; p.pt.splice(i, 1);
   const ep = n => n > 1 ? `D:${it.id}:${n}` : "D:" + it.id, gone = ep(i + 1);
-  if(Array.isArray(d.plinks)){ d.plinks = d.plinks.filter(l => l.a !== gone && l.b !== gone); for(let n = i + 2; n <= p.pt.length + 1; n++) d.plinks.forEach(l => { if(l.a === ep(n)) l.a = ep(n - 1); if(l.b === ep(n)) l.b = ep(n - 1); }); }
+  if(Array.isArray(d.plinks)){ d.plinks = d.plinks.filter(l => l.a !== gone && l.b !== gone); for(let n = i + 2; n <= p.pt.length + 1; n++) d.plinks.forEach(l => { if(l.a === ep(n)) l.a = ep(n - 1); if(l.b === ep(n)) l.b = ep(n - 1); }); if(typeof _dwrkSwaSync === "function") _dwrkSwaSync(d); }      // v370: the switch port written on the device follows too
 }); };
 // v353: the whole family. Cat7 and above have connectors of their own; "7" is the RJ45 jack that suits their cable
 function dwNtCatOpts(it, d){

@@ -51,7 +51,8 @@ function dwPoGeo(it){
   const wt = lat ? _dwEnN(p.wt, T.def.wt) : 0, wb = lat ? _dwEnN(p.wb, _dwPoR(ph * (lat === 3 ? 90 : 100), 50)) : 0;
   const leg = lat ? _dwEnN(p.leg, ph <= 12 ? 89 : 114) : 0;
   const lr = _dwPoNum(p.lr) == null ? 0.5 : _dwPoClamp(Number(p.lr), 0, 3);
-  const mount = wall ? "wall" : p.mount === "slab" ? "slab" : "fdn";
+  // v370: a mast on the roof stands on the slab unless told otherwise: it was drawn and ordered with a concrete foundation, J-bolts and an earth rod
+  const mount = wall ? "wall" : p.mount === "slab" || (p.mount !== "fdn" && p.onRoof) ? "slab" : "fdn";
   const ml = wall ? _dwPoClamp(_dwEnN(p.ml, T.def.ml), 0.5, ph) : 0, z0 = wall ? ph - ml : 0;
   const plate = _dwEnN(p.plate, lat ? (leg <= 89 ? 250 : 300) : Y.plate), plateT = _dwEnN(p.plateT, lat ? 20 : Y.plateT);
   const nb = [4, 6, 8].includes(Number(p.bolts)) ? Number(p.bolts) : 4, bsz = DW_PO_BOLT[p.bsz] ? p.bsz : (lat ? "M24" : Y.bsz), bd = DW_PO_BOLT[bsz];
@@ -159,7 +160,7 @@ function dwPoLoads(it, d, M0){
 function dwPoSpecRows(it, d, M0){
   const M = M0 || dwPoMounts(it, d), G = M.G, p = it.p || {}, B = _dwPoBolts(G), rows = [];
   rows.push(["Type", G.T.lb]);
-  rows.push(["Height", `${G.ph.toFixed(2)} m above N.G.L.${G.lr ? `, air terminal tip +${(G.ph + G.lr).toFixed(2)} m` : ""}`]);
+  rows.push(["Height", `${G.ph.toFixed(2)} m above ${G.mount === "slab" ? "the slab" : "N.G.L."}${G.lr ? `, air terminal tip +${(G.ph + G.lr).toFixed(2)} m` : ""}`]);
   if(G.lat) rows.push(["Tower", `${G.lat} legs Ø ${G.leg} mm, face width ${G.wt} mm at the top to ${G.wb} mm at the base, X-bracing`]);      // v342: as it is drawn
   else if(G.wall) rows.push(["Mast", `Ø ${G.dt} × ${G.t} mm, ${G.ml.toFixed(2)} m long, on 2 wall brackets, bottom at +${G.z0.toFixed(2)} m`]);
   else rows.push(["Shaft", `${G.sh === "oct" ? "Octagonal" : "Round"}, ${G.taper ? `Ø ${G.dt} mm at the top to Ø ${G.db} mm at the base${G.sh === "oct" ? " (across flats)" : ""}` : `Ø ${G.dt} mm`}, wall ${G.t} mm`]);
@@ -214,7 +215,11 @@ function dwPoBomRows(it, d, withDev, M0){
     cm.forEach(r => rows.push([r[0].charAt(0).toUpperCase() + r[0].slice(1) + " (" + r[3].filter(Boolean).join(", ") + ")", r[1], r[2]]));
   }
   M.boxes.forEach(b => { if(!b.it) rows.push([`Outdoor junction box ${b.W} × ${b.H} × ${b.D} mm, ${b.ipr || "IP66"}`, "", 1]); else if(withDev) rows.push([`Outdoor box ${b.it.tag || ""} ${b.W} × ${b.H} × ${b.D} mm${b.ipr ? ", " + b.ipr : ""}`, (b.it.p || {}).model || "", 1]); });
-  if(M.boxes.length) rows.push([`Band clamp set for box on Ø ${Math.round(G.lat ? G.leg : G.dAt(M.boxes[0].h))} mm`, "", M.boxes.length]);
+  // v370: a box drawn as a device brings its own pole kit with its band clamps (42), so the drawing's bill ordered them twice;
+  // and on a tapered pole boxes at other heights have clamps of another size (all of them had the first one's)
+  const cl = new Map();
+  M.boxes.forEach(b => { if(b.it && !withDev) return; const k = Math.round(G.lat ? G.leg : G.dAt(b.h)); cl.set(k, (cl.get(k) || 0) + 1); });
+  cl.forEach((n, k) => rows.push([`Band clamp set for box on Ø ${k} mm`, "", n]));
   if(G.door) rows.push(["Service door 400 × 100 mm with tamper-proof lock", "", 1]);
   if(G.steps) rows.push(["Removable climbing step", "", Math.max(1, Math.floor((G.ph - 2.5) / 0.4))]);
   if(G.climb) rows.push([`Climbing ladder with fall-arrest rail, ${G.ph.toFixed(1)} m`, "", 1]);
@@ -727,7 +732,9 @@ function dwPoOnSet(f, obj, val){
       if(typeof toast === "function") toast("Sizes set to the usual ones for this height — change any of them below");
       return;
     }
-    if(!dwPoIs(obj)) return;
+    // v370: the cameras of a square pole are on its head: a height typed here left them at the old one, over the
+    // top of a lower pole and halfway up a higher one, while the pole's detail sheet (28) took them along
+    if(!dwPoIs(obj)){ if(f === "p.ph" && Number(p.ph) > 0) items.forEach(x => { if(x.p && x.p.pole === obj.id) x.p.h = Number(p.ph); }); return; }
     const rng = (k, a, b, msg) => { if(f !== "p." + k || p[k] == null) return; const v = Number(p[k]); if(!(v >= a && v <= b)){ delete p[k]; if(typeof toast === "function") toast(msg || `Enter a value between ${a} and ${b}`); } };
     rng("ph", 1, 60, "Enter a height between 1 and 60 m");
     ["dt", "db", "wt", "wb", "leg", "plate", "fw", "fl", "fd", "bl", "condd", "jbw", "jbhh", "jbd"].forEach(k => rng(k, 20, 20000, "Enter a size between 20 and 20000 mm"));
@@ -830,6 +837,9 @@ window.dwPoMSet = function(id, k, v){
 function dw3PoMesh(it, d, mat){
   if(typeof THREE === "undefined" || typeof _dw3MdKit !== "function") return null;
   const K = _dw3MdKit(mat), T = THREE, g = new T.Group(), M = dwPoMounts(it, d), G = M.G;
+  // v370: a square pole with no type chosen is drawn here too (32), but it has no door and no air terminal, and its cameras
+  // sit on short round mounts: an arm of 0.6 m stuck out past each of them
+  const o0 = d && (d.items || []).find(x => x.id === it.id), sq = !!(o0 && !dwPoIs(o0)); if(sq){ G.door = false; G.lr = 0; }
   const col = G.fin && /white|9016|9010/i.test(G.fin) ? "#F2F2F0" : "#B9C0C7", zb = (G.grout + G.plateT) / 1000, pl = G.plate / 1000;
   const rodTo = (a, b, r, c) => { const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(v[0], v[1], v[2]); if(L > 0.001) K.rod(g, a, v.map(q => q / L), L, r, c); };
   if(G.lat){
@@ -848,9 +858,26 @@ function dw3PoMesh(it, d, mat){
     if(G.door) K.box(g, G.rAt(0.7) / 1000 + 0.002, 0, 0.5, 0.006, 0.1, 0.4, "#9AA3AD");
   }
   if(G.lr) K.cyl(g, 0, 0, G.ph, 0.008, G.lr, "#8A9097", "z");
-  M.cams.forEach(c => { const a = c.a * Math.PI / 180, v = [Math.cos(a), Math.sin(a), 0], rs = G.rAt(c.h) / 1000; K.rod(g, [v[0] * rs, v[1] * rs, c.h], v, Math.max(0.04, c.arm), 0.025, col); });
+  M.cams.forEach(c => { const a = c.a * Math.PI / 180, v = [Math.cos(a), Math.sin(a), 0], rs = G.rAt(c.h) / 1000; K.rod(g, [v[0] * rs, v[1] * rs, c.h], v, sq ? Math.max(0.04, 0.12 - rs) : Math.max(0.04, c.arm), 0.025, col); });
   M.boxes.filter(b => !b.it).forEach(b => { const rs = G.rAt(b.h) / 1000 + 0.06; K.box(g, rs + b.D / 2000, 0, b.h - b.H / 2000, b.D / 1000, b.W / 1000, b.H / 1000, "#C9CED4"); });
   return g;
+}
+// v370: where a box on a drawn pole hangs (drawing units): against the shaft, on the side it faces, as in the top
+// view of the pole's sheet. In 3D it stood where its symbol is on the plan, half a metre from the pole, in the air.
+function dwPoBoxAt(it, d){
+  const p = (it && it.p) || {}, P = p.onpole && d && (d.items || []).find(x => x.id === p.onpole);
+  if(!P || !_dwPoBoxOn(it, P.id)) return null;
+  const G = dwPoIs(P) ? dwPoGeo(P) : null, r = G ? G.rAt(_dwEnN(p.bh, 1.2)) : _dwEnN((P.p || {}).sec, 114) / 2, a = (Number(it.a) || 0) * Math.PI / 180;
+  const off = (r + 60 + dwEnGeo(it).D / 2) / 1000 * (dwUpm(d) || 1);
+  return [(Number(P.x) || 0) + Math.cos(a) * off, (Number(P.y) || 0) + Math.sin(a) * off];
+}
+if(typeof dw3MdItem === "function"){
+  const _dwPoMdItem = dw3MdItem;
+  dw3MdItem = function(root, it, X, Y, mat){
+    const n0 = root.children.length, r = _dwPoMdItem(root, it, X, Y, mat), q = r && it && it.p && it.p.onpole && typeof _dw3 !== "undefined" && _dw3 ? dwPoBoxAt(it, _dw3.d) : null;
+    if(q && root.children.length > n0){ const g = root.children[root.children.length - 1]; g.position.x = X(q[0]); g.position.y = Y(q[1]); }
+    return r;
+  };
 }
 // How far a camera on a v310 pole sits from the pole's axis (m), for 3D.
 function dwPoCamOff(cam, d){

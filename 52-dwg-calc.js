@@ -76,9 +76,12 @@ const DW_MATCH_KEEP = new Set(["pole", "host", "onpole", "eq", "ip", "mac", "sn"
   // v347: also one device's own: its note, its loop number (half of its address), what is mounted in a box,
   // its feed from another floor and that feeder, a rack's uplink, a mantrap's two doors. They were written over,
   // or wiped, without a word.
-  "note", "loop", "pl", "fedTag", "fcab", "up", "da"]);
+  "note", "loop", "pl", "fedTag", "fcab", "up", "da",
+  // v370: and the gas room it is set to: a nozzle given another one's settings counted in that one's room
+  "gz"]);
 // v347: "db" is the feeding board or a door, but on a pole it is the base diameter, a setting like the others
-function _dwMatchKeeps(k, kind){ return DW_MATCH_KEEP.has(k) && !(k === "db" && (dwKind(kind) || {}).pole); }
+// v370: "ch" is a recorder channel, but the lowest edge of a solar array and the clear height of a carport; "ports" of a fibre box is its size
+function _dwMatchKeeps(k, kind){ return DW_MATCH_KEEP.has(k) && !(k === "db" && (dwKind(kind) || {}).pole) && !(k === "ch" && /^(pv_arr|pk_cp)$/.test(kind)) && !(k === "ports" && /^ftth_/.test(kind)); }
 function dwMatchBtn(it){
   const d = _dwE && _dwE.d; if(!d) return "";
   const n = (d.items || []).filter(x => x.k === it.k && x.id !== it.id).length;
@@ -123,7 +126,17 @@ window.dwMatchRun = function(){
   ids.forEach(id => {
     const t = d.items.find(x => x.id === id), keep = {};
     Object.keys(t.p || {}).forEach(k => { if(_dwMatchKeeps(k, t.k)) keep[k] = t.p[k]; });
-    t.p = Object.assign(_dwMatchCopy(src), keep);
+    // v370: what hangs on it goes with its new size, as when it is typed: a carport's cameras stayed in the air
+    // where its columns had been, cameras stayed above the top of a lower pole, and boxes kept clamps of the old size
+    const L = t.k === "pk_cp" && typeof _dwsColLinks === "function" ? _dwsColLinks(d, t) : [];
+    const was = t.p || {}; t.p = Object.assign(_dwMatchCopy(src), keep);
+    if(L.length) _dwsColFollow(d, t, L, true);
+    if((dwKind(t.k) || {}).pole && typeof dwPoGeo === "function"){
+      const top = dwPoIs(t) ? dwPoGeo(t).ph : Number(t.p.ph) || 3.3;
+      d.items.forEach(x => { if(x.p && x.p.pole === t.id && (dwKind(x.k) || {}).cam && Number(x.p.h) > top) x.p.h = top; });
+      _dwPoBoxSync(t, d.items);
+    }
+    if(typeof dwNtMatched === "function") dwNtMatched(d, t, was, src);      // v370
     ["zs", "zt"].forEach(k => { if(src[k] != null) t[k] = src[k]; });      // v353: its size on the plan
   });
   window._dwMatch = null;

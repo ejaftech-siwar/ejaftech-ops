@@ -72,7 +72,7 @@ function _bdWork(){
     const age = _bdAge(w.lastDate);
     const reqId = w.entries.map(e => e.requestId).filter(Boolean).pop() || "";
     cards.push({src:"work", id:w.key, col:w.status, title:w.title, sub:w.scopeLabel,
-      project:String(w.project || "").trim(), people:w.employees, mine:w.employees.includes(me),
+      project:String(w.project || "").trim(), projects:[...new Set([].concat(...w.entries.map(projectList)))], people:w.employees, mine:w.employees.includes(me),
       hours:w.hours, visits:w.visits, date:w.lastDate, age,
       stalled:!w.closed && age !== null && age >= BD_STALL_DAYS, overdue:false, risk:false,
       moved:!!w.moved, reqId, raw:w});
@@ -111,23 +111,27 @@ function _bdTask(){
     const st = taskStatusOf(t), r = t.requestId ? rq[t.requestId] : null;
     const vs = vIdx[t.id] || [];
     const age = _bdAge(tsDay(t.startedAt || t.confirmedAt || t.createdAt));
+    // v370: idle since its last visit. A task worked on every day read "Idle 21 d", three weeks after its start
+    const seen = _bdAge(vs.reduce((a, x) => String(x.date || "") > a ? String(x.date) : a, "")), idle = seen === null || age === null ? age : Math.min(age, seen);
     const e = r ? slaEval(r) : null;
     return {src:"task", id:t.id, col:st, title:t.title || "Task",
       sub:[t.clientName, t.assignedTo ? "→ " + t.assignedTo : ""].filter(Boolean).join(" · "),
       project:r ? String(r.project || "").trim() : "", people:[t.assignedTo].filter(Boolean),
       mine:t.assignedToUid === uid, hours:_bdSum(vs), visits:vs.length,
-      date:tsDay(t.createdAt), age,
-      stalled:st !== "done" && age !== null && age >= BD_STALL_DAYS,
+      date:tsDay(t.createdAt), age, idle,
+      stalled:st !== "done" && idle !== null && idle >= BD_STALL_DAYS,
       overdue:!!(st !== "done" && e && e.open && e.level === "breached"), risk:false, moved:false, raw:t};
   });
   return {cols:TASK_FLOW.map(f => ({key:f.v, label:f.lb, closed:f.v === "done"})), cards, note:""};
 }
 
 // ── Filters ──────────────────────────────────────────────────────────────
+// v370: a job shared between projects ("A, B") is on the board of each one; it stood under a project named "A, B" only
+function _bdProjs(c){ return c.projects || [c.project].filter(Boolean); }
 function _bdPass(c, F, q){
   if(F.mine && !c.mine) return false;
   if(F.late && !(c.overdue || c.stalled)) return false;
-  if(F.project && c.project !== F.project) return false;
+  if(F.project && !_bdProjs(c).includes(F.project)) return false;
   if(F.person && !(c.people || []).includes(F.person)) return false;
   if(q && !`${c.title} ${c.sub} ${(c.people || []).join(" ")}`.toLowerCase().includes(q)) return false;
   return true;
@@ -172,7 +176,7 @@ function _bdCard(c, dnd){
     // A request card already carries the SLA chip; the flag would say it twice.
     (c.overdue && c.src !== "req") ? `<span class="bd-flag late">${c.src === "task" ? "Request past SLA" : "SLA breached"}</span>` : "",
     (!c.overdue && c.risk && c.src !== "req") ? `<span class="bd-flag risk">At risk</span>` : "",
-    c.stalled ? `<span class="bd-flag stall">Idle ${c.age} d</span>` : "",
+    c.stalled ? `<span class="bd-flag stall">Idle ${c.idle == null ? c.age : c.idle} d</span>` : "",
     c.moved ? `<span class="bd-flag moved" title="Moved on the board, not by a visit">Moved</span>` : "",
     (c.src === "work" && c.reqId) ? `<span class="bd-flag req" title="Work for a client request">\u{1F4E8} Request</span>` : "",
   ].join("");
@@ -211,7 +215,7 @@ function renderBoard(){
   const openN = shown.filter(c => !closedKey[c.col]).length;
   const lateN = shown.filter(c => !closedKey[c.col] && (c.overdue || c.stalled)).length;
   const hrs = shown.reduce((a, c) => a + (Number(c.hours) || 0), 0);
-  const projects = [...new Set(data.cards.map(c => c.project).filter(Boolean))].sort();
+  const projects = [...new Set([].concat(...data.cards.map(_bdProjs)))].sort();
   const people = [...new Set([].concat(...data.cards.map(c => c.people || [])).filter(Boolean))].sort();
   const filtered = F.mine || F.late || F.project || F.person || q;
   const showMine = isHR() || src === "task";

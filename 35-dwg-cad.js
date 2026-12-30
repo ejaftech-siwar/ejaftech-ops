@@ -178,10 +178,13 @@ function _dwCadCore(input, opt){
     var nx = neg(r);
     o.x = nx ? -x : x; o.y = y; o.h = gn(r, 40, 0); o.s = gs(r, 1, "");
     if(isAttr && o.s.indexOf("\\P") >= 0) o.s = o.s.replace(/\\P/g, " ");
-    var rot = gn(r, 50, 0); o.r = nx ? 180 - rot : rot;
-    if(al) o.al = al; if(va) o.va = va;
+    var rot = gn(r, 50, 0); o.r = rot;
     var x2 = gv(r, 11), y2 = gv(r, 21);
     if((al || va) && x2 !== null && y2 !== null){ o.ax = nx ? -parseFloat(x2) : parseFloat(x2); o.ay = parseFloat(y2); }
+    // v370: seen from behind (extrusion −1) its letters run the other way in the same box. It was turned by 180° instead
+    // and stood one text height too low: kept as a text that is read normally, left and right changed over
+    if(nx){ o.r = -rot; if(al === 0 || al === 2){ if(o.ax === undefined){ o.ax = o.x; o.ay = o.y; } o.x = o.ax; o.y = o.ay; al = 2 - al; if(!al && !va){ delete o.ax; delete o.ay; } } }
+    if(al) o.al = al; if(va) o.va = va;
     var wf = gn(r, 41, 1); if(wf !== 1 && wf > 0) o.wf = wf;
     var ob = gn(r, 51, 0); if(ob) o.ob = ob;
     var st = gv(r, 7); if(st !== null && String(st).trim()) o.st = String(st).trim();
@@ -448,7 +451,7 @@ function _dwCadCore(input, opt){
         o.x = nx5 ? -ix : ix; o.y = gn(r, 20, 0);
         o.sx = nx5 ? -sx : sx; o.sy = gn(r, 42, 1); o.r = nx5 ? -rr : rr;
         var nc = gn(r, 70, 1) | 0, nr = gn(r, 71, 1) | 0;
-        if(nc > 1 || nr > 1){ o.nc = Math.max(1, Math.min(nc, 500)); o.nr = Math.max(1, Math.min(nr, 500)); o.cs = gn(r, 44, 0); o.rs = gn(r, 45, 0); }
+        if(nc > 1 || nr > 1){ o.nc = Math.max(1, Math.min(nc, 500)); o.nr = Math.max(1, Math.min(nr, 500)); o.cs = (nx5 ? -1 : 1) * gn(r, 44, 0); o.rs = gn(r, 45, 0); }      // v370: the columns of a mirrored array run the other way too
         var at = [];
         (r.ch || []).forEach(function(a){
           if(a.t !== "ATTRIB") return;
@@ -2014,21 +2017,23 @@ function dwCadDxfInto(W, V, hid, names){
     if(o.al || o.va){ g(a, 11, N(o.ax != null ? o.ax : o.x)); g(a, 21, N(o.ay != null ? o.ay : o.y)); g(a, 31, "0.0"); }
     if(o.va) g(a, vcode, o.va);
   };
-  const bname = n => {
-    if(BN.has(n)) return BN.get(n);
+  // v370: hs, at: the parts of a block that became devices (81), and the way to it: a floor put in as one block goes out as a
+  // copy without them (they stood in the DXF twice, as AutoCAD's symbol and as the device)
+  const bname = (n, hs, at) => {
+    if(!hs && BN.has(n)) return BN.get(n);
     let s = dwDxfName(n.replace(/^\*/, "_")), i = 2;
     while(bTaken.has(s)) s = dwDxfName(n.replace(/^\*/, "_")).slice(0, 27) + "_" + (i++);
-    bTaken.add(s); BN.set(n, s);
+    bTaken.add(s); if(!hs) BN.set(n, s);
     const B = base.blocks[n], body = [];
     W.blocks.set(s, body);                               // before its contents: a block that refers to itself stops here
     if(B){
       W.bbase.set(s, [B.bx || 0, B.by || 0]);
       if(B.e.some(e => e.t === "AD")) W.bflag.set(s, 2);
-      B.e.forEach(e => one(body, e));
+      B.e.forEach((e, k) => { const key = at + ">" + k; if(!hs) one(body, e); else if(!hs.has(key)) one(body, e, e.t === "I" && [...hs].some(q => q.startsWith(key + ">")) ? hs : null, key); });
     }
     return s;
   };
-  function one(a, e){
+  function one(a, e, hs, way){
     if(e.inv) return false;      // v347: what AutoCAD hides (a dynamic block's other states) is not on the screen, and came out visible in the DXF
     switch(e.t){
       case "L": head(a, "LINE", e); g(a, 10, N(e.p[0])); g(a, 20, N(e.p[1])); g(a, 30, "0.0"); g(a, 11, N(e.p[2])); g(a, 21, N(e.p[3])); g(a, 31, "0.0"); return true;
@@ -2050,7 +2055,7 @@ function dwCadDxfInto(W, V, hid, names){
         });
         return true;
       case "I": {
-        const bn = bname(e.n), at = (e.at || []).filter(x => x.tg);
+        const bn = bname(e.n, hs, way), at = (e.at || []).filter(x => x.tg);
         head(a, "INSERT", e); if(at.length) g(a, 66, 1); g(a, 2, bn);
         g(a, 10, N(e.x)); g(a, 20, N(e.y)); g(a, 30, "0.0");
         const sx = e.sx == null ? 1 : e.sx, sy = e.sy == null ? 1 : e.sy;
@@ -2094,7 +2099,7 @@ function dwCadDxfInto(W, V, hid, names){
     const bb = dwCadTess(e, base).bb;
     // written now, so its layers, line types, styles and blocks are in the tables written before it
     const buf = [];
-    if(!one(buf, e)) continue;
+    if(!one(buf, e, (C.hd && C.hd.get(String(e.id))) || null, String(e.id))) continue;
     W.ents.push(a => { for(let i = 0; i < buf.length; i++) a.push(buf[i]); });
     if(bb){ W.grow(bb[0], bb[1]); W.grow(bb[2], bb[3]); }
   }
