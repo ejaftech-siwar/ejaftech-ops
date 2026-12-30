@@ -68,7 +68,7 @@ Asked for after v374: the code on a printed drawing opened only the app and not 
 - A conduit has bends, couplers and saddles, and goes down to what it serves. A detector sits on its round box. A camera in the middle of a room hangs from the ceiling, without the arm of its wall mount.
 - Cables that come to one device go in side by side without crossing.
 - In the 3D view of a building a cable to another floor goes down on the cable ladder of the shaft, or along the wall and through the slab in a sleeve, and on to its device there. It was a pipe of 7 cm that ended in the air under the ceiling.
-- In the walk "Show its cable" lights the cable itself, along the ceiling, in its tray and down the wall, also to a device on another floor. A fire detector has "Show its loop": the whole loop from the panel and back, with its address. "Show its way" of a TV or fibre signal follows the cables too.
+- In the walk "Show its cable" lights the cable itself, along the ceiling, in its tray and down the wall, also to a device on another floor. The light is thick enough to be seen on a phone. A fire detector has "Show its loop": the whole loop from the panel and back, with its address. "Show its way" of a TV or fibre signal follows the cables too.
 
 ### 8. Words on the plan (27, 29, 30, 31, 79)
 - Names of rooms and areas, numbers of devices and the words of cables and trays take a place where no wall, rack, tray or cable runs through them, on the sheet and on the screen. The words of a cable stand beside its line and no longer on it. On a small screen a room name goes to a corner of its room, is drawn smaller, or stands without its area, before something runs through it. A place chosen by hand stays.
