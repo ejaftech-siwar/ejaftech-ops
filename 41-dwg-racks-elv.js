@@ -948,11 +948,14 @@ function dwRkSumHTML(it){
 // The rack's own fields and actions, under the equipment list.
 function dwRkRackToolsHTML(it, ed){
   const p = it.p || {}, B = dwRkBudget(it, _dwE && _dwE.d);
-  return `${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCatAdd()">+ From the catalogue (typical figures)</button> ` : ""}<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCopyText()">📋 Copy the rack as text</button>
+  const cm = dwRkCmNeed(it, _dwE && _dwE.d);
+  return `<div class="dw-rk-b">${ed ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCatAdd()">+ From the catalogue (typical figures)</button>` : ""}<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCopyText()">📋 Copy the rack as text</button>${ed && cm.put.length ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkCmAdd()">+ ${cm.put.length} cable manager${cm.put.length === 1 ? "" : "s"} beside the patched units</button>` : ""}</div>
+    ${cm.n ? `<div class="dw-note">${cm.n} patched unit${cm.n === 1 ? " has" : "s have"} no cable manager beside ${cm.n === 1 ? "it" : "them"}${cm.n > cm.fit ? `, and ${cm.n - cm.fit === 1 ? "one has" : cm.n - cm.fit + " have"} no free U for it. Leave 1 U between the panel and its switch` : ""}. In 3D the cords then run along the edge of the unit.</div>` : ""}
+    ${typeof DW_PC_TIE !== "undefined" ? `<label class="dw-lbl">Patch cords held together by</label><select ${ed ? `onchange="dwRkTie(this.value)"` : "disabled"}>${Object.keys(DW_PC_TIE).map(k => `<option value="${k}" ${String(p.tie || "") === k ? "selected" : ""}>${DW_PC_TIE[k][0]}</option>`).join("")}</select>` : ""}
     <div class="dw-sh" style="margin-top:12px">Budget</div>
     <div class="dw-2"><div><label class="dw-lbl">Max load (kg)</label><input type="number" min="0" inputmode="decimal" value="${_dwEsc(p.maxkg == null ? "" : p.maxkg)}" ${ed ? `onchange="dwRkRackSet('maxkg',this.value)"` : "disabled"} placeholder="e.g. 800"></div>
     <div><label class="dw-lbl">Design kW</label><input type="number" min="0" step="any" inputmode="decimal" value="${_dwEsc(p.kw == null ? "" : p.kw)}" ${ed ? `onchange="dwRkRackSet('kw',this.value)"` : "disabled"}></div></div>
-    ${ed && B.S.freeF.length ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwRkBlank()">Fill ${B.S.freeFU} free U with blanking panels</button>` : ""}`;
+    ${ed && B.S.freeF.length ? `<div class="dw-rk-b"><button type="button" class="btn btn-sm btn-secondary" onclick="dwRkBlank()">Fill ${B.S.freeFU} free U with blanking panels</button></div>` : ""}`;
 }
 window.dwRkRackSet = function(k, v){
   const it = _dwrkRack(); if(!it || !_dwE.canEdit) return;
@@ -991,6 +994,30 @@ window.dwRkEqSet = function(i, k, v, num){
   else { const s = (k === "ip" ? _digitsAscii(v || "") : String(v || "")).trim(); if(s) q[k] = s; else delete q[k]; }      // v342: an address typed in Arabic digits
   dwEdChanged({noRender:true}); dwRackPaint();
 };
+// v374: patched units with no cable manager beside them, and the free U where one would serve them
+function dwRkCmNeed(it, d){
+  const p = it && it.p || {}, eq = p.eq || [], out = {n:0, fit:0, put:[]}; if(!d || !eq.length) return out;
+  const S = dwRkSpace(it), M = dwRkModel(d), on = {}, cm = {}; eq.forEach(q => { if(q.t === "cm" && !dwRkRear(q)) for(let k = 0; k < Math.max(1, Number(q.h) || 1); k++) cm[(Number(q.u) || 1) + k] = 1; });
+  M.links.forEach(l => { if(String(l.a).indexOf("E:") || String(l.b).indexOf("E:")) return; [l.a, l.b].forEach(e => { const X = dwRkEp(M, e); if(X.E && X.E.rack.id === it.id && !dwRkRear(X.E.q)) on[X.E.i] = X.E.q; }); });
+  const L = Object.values(on).map(q => { const u = Number(q.u) || 1; return [u - 1, u + Math.max(1, Number(q.h) || 1)]; }).filter(b => !b.some((u, s) => { for(let k = 0; k < 3; k++, u += s ? 1 : -1){ if(cm[u]) return true; if(u < 1 || u > S.U || S.occF[u]) return false; } return false; })), free = u => u >= 1 && u <= S.U && !S.occF[u] && !S.occR[u], cnt = {};
+  out.n = L.length; L.forEach(b => b.filter(free).forEach(u => { cnt[u] = (cnt[u] || 0) + 1; })); let left = L.slice();
+  Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a).forEach(u => { const n = left.filter(b => b.indexOf(u) >= 0).length; if(!n) return; out.put.push(u); out.fit += n; left = left.filter(b => b.indexOf(u) < 0); });
+  return out;
+}
+window.dwRkTie = function(v){ const it = _dwrkRack(); if(!it || !_dwE.canEdit || !DW_PC_TIE[v]) return; dwEdBegin(); it.p = it.p || {}; if(v) it.p.tie = v; else delete it.p.tie; dwEdChanged({noRender:true}); dwRackPaint(); };
+window.dwRkCmAdd = function(){
+  const it = _dwrkRack(); if(!it || !_dwE.canEdit) return; const c = dwRkCmNeed(it, _dwE.d), C = DW_RK_CAT.find(x => x.id === "cm1"); if(!c.put.length) return;
+  dwEdBegin(); c.put.forEach(u => it.p.eq.push(Object.assign({id:dwId("q"), u, n:"", m:"Cable manager 1U"}, C.q))); dwEdChanged({noRender:true}); dwRackPaint();
+  saveToast(`${c.put.length} cable manager${c.put.length === 1 ? "" : "s"} added ✓`);
+};
+// v374: what is wrong with each unit marked red, and what puts it right
+function dwRkWhy(it){
+  const eq = (it.p || {}).eq || [], S = dwRkSpace(it), U = S.U, nm = q => String(q.n || "").trim() || (DW_EQ[q.t] || DW_EQ.other).lb, u0 = q => Number(q.u) || 1, h = q => Math.max(1, Number(q.h) || 1), top = q => u0(q) + h(q) - 1, L = [];
+  S.out.forEach(i => { const q = eq[i], u = u0(q); if(u < 1) return L.push(`${nm(q)}: U${u} is below the rack. The lowest is U1.`); if(u > U) return L.push(`${nm(q)}: U${u} is above the rack. The highest is U${U}.`);
+    const r = U - u + 1, low = U - h(q) + 1; L.push(`${nm(q)} starts at U${u} and is ${h(q)} U high, so it goes out of the top of the rack (U${U}). Set its height to ${r === 1 ? "1" : r + " or less"}${h(q) < U / 2 && low >= 1 ? `, or its U to ${low}` : ""}.`); });
+  for(let i = 0; i < eq.length; i++) for(let j = i + 1; j < eq.length; j++){ const a = eq[i], b = eq[j], lo = Math.max(u0(a), u0(b)), hi = Math.min(top(a), top(b), U); if(hi < lo || S.out.has(i) && S.out.has(j)) continue; const at = lo === hi ? "U" + lo : `U${lo} to U${hi}`; if(dwRkRear(a) === dwRkRear(b)) L.push(`${nm(a)} and ${nm(b)} are both at ${at}. Move one of them.`); else if(S.clash.has(i) && S.clash.has(j)) L.push(`${nm(a)} and ${nm(b)}, one on the front and one on the rear rails, are too deep together at ${at}.`); }
+  return L.length > 6 ? L.slice(0, 6).concat(`and ${L.length - 6} more`) : L;
+}
 window.dwRkBlank = function(){
   const it = _dwrkRack(); if(!it || !_dwE.canEdit) return;
   const S = dwRkSpace(it); if(!S.freeF.length) return toast("No free U in this rack");

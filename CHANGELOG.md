@@ -19,6 +19,34 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v374 — 2026-12-30
+Built on v373. No new rule, no new APK, no new module.
+
+### Patch cords in 3D (86)
+- They no longer hang in loops in front of the rack. Each leaves its port with its plug and boot, goes into the cable manager beside the unit, or one with up to 2 empty U between (or along the edge of the unit where there is none), to the nearer side, down that side in one bundle beside the rail, and in again the same way. A panel and its switch that touch, or share one cable manager, are joined straight through it.
+- Fibre and copper lie in bundles of their own. The cord that comes from furthest lies at the back. With many cords the bundle grows into the room there is and stays behind the door.
+- **Velcro tape** holds the bundles: a wide strap with its end lapped over, by the ports, at the rail and every 20 cm or so down the side. Each rack has its choice in the rack sheet, "Patch cords held together by": Velcro in black, blue, red, yellow or green, nylon cable ties, or nothing. Kept in `p.tie` of the rack.
+- Rings on the rail carry the bundle, and a cable manager has real rings that stand out from it.
+- The rack in the 3D view and in the walk now shows its cords too, laid by the same code. Before, it showed none. At the lowest detail they are left out.
+
+### Rack sheet (28, 41)
+- A unit marked red is told why and what puts it right: "FO starts at U42 and is 42 U high, so it goes out of the top of the rack (U42). Set its height to 1." Two units in one place are both named, with the U they share.
+- "Height" is now "Height (U)", with a line that says it is the unit's own height and not the rack's.
+- The buttons stand apart from one another and from what is above them.
+- Patched units with no cable manager beside them are counted, and one button puts managers in the free U next to them. They are real units: they count in the lists and the BOQ. Undo takes them out.
+
+### Words that are not marked (app.css)
+- A long touch no longer marks the words of buttons, tabs, menus, field names, headings of sections and the drawing of the rack. What a record holds, tags in the head of a sheet, notes, messages, and what is typed in a field can be copied as before.
+
+### Checks
+- `tests/checks-v374.cjs`, and a browser check of the rack sheet, the rack in 3D and the walk.
+
+### Known limits
+- Rings on the rail and what holds the bundles are only drawn. They are not in the lists or the BOQ.
+- Cords between two racks, and to units on the rear rails, are counted but not drawn. At most 400 cords are drawn in one rack.
+- A cord is drawn along its way in the rack; the length to order still comes from the list, as before.
+- Not tried on a real phone.
+
 ## v373 — 2026-12-30
 Built on v372. No new rule, no new APK, no new module. A repair, and a check of every screen by tapping its buttons.
 

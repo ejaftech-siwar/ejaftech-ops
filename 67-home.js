@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:374, L:[
+    {ic:"\u{1F50C}", t:"Patch cords laid as an installer lays them", d:"Through the cable managers, down the rails and held with Velcro tape in the colour you choose, in Rack in 3D and in the walk.", tab:"Drawings", at:"A rack, Rack elevation, Patch cords held together by"},
+    {ic:"\u{1F5C4}", t:"The rack sheet says what is wrong", d:"A unit marked red is told why and what puts it right. One button puts cable managers beside the patched units.", tab:"Drawings", at:"A rack, Rack elevation"}]},
   {v:373, L:[
     {ic:"\u{1F525}", t:"Buttons of the 3D walk repaired", d:"Smoke, fire, water and Drive a vehicle open again, and so do the buttons of saved views.", tab:"Drawings", at:"3D, Walk, Systems"}]},
   {v:372, L:[
