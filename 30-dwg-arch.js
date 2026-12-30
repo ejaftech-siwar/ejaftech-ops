@@ -521,6 +521,7 @@ function dwArchFaces(d){
   const P = _dwaPlanar(m.bnd, m.tol), min = m.tol * m.tol * 50;
   const pos = P.faces.filter(f => f.area > min).sort((a, b) => a.area - b.area);
   pos.forEach(f => { f.holes = []; });
+  m._outs = P.faces.filter(f => f.area < -min).map(f => f.poly);      // v375: round each separate group of walls
   P.faces.filter(f => f.area < -min).forEach(h => {
     const x = h.poly[0], y = h.poly[1];
     const host = pos.find(f => f.comp !== h.comp && _dwaInPoly(x, y, f.poly));
@@ -924,8 +925,13 @@ function _dwaRoomTag(info, d, out, C, screen, tb){
     if(s < 0.5) return;
     h *= s; two = s > 0.85 && hh > h * 2.5;
   }
-  const col = !ok && screen ? "#E65100" : C.txt;
-  out.push({t:"x", s:name, x, y:y + h * 0.15, h:h * 1.2, r:0, al:"c", va:"b", co:col, b:true, L:"A-AREA-IDEN", lb:{p:2}});
+  const col = !ok && screen ? "#E65100" : C.txt, lb = {p:2};
+  // v375: when something stands there it steps aside, no further than its room reaches: up, down, left, right
+  if(ok && info.poly){
+    const P = info.poly, n = P.length, L = [Infinity, Infinity, Infinity, Infinity], see = (a, b, c, e, at, on, k) => { if(a > at === b > at) return; const v = c + (e - c) * (at - a) / (b - a) - on; if(v >= 0) L[k] = Math.min(L[k], v); else L[k + 1] = Math.min(L[k + 1], -v); };
+    for(let i = 0; i < n; i += 2){ const j = (i + 2) % n; see(P[i], P[j], P[i + 1], P[j + 1], x, y, 0); see(P[i + 1], P[j + 1], P[i], P[j], y, x, 2); } if(L.every(isFinite)) lb.in = [L[0], L[1], L[3], L[2]];
+  }
+  out.push({t:"x", s:name, x, y:y + h * 0.15, h:h * 1.2, r:0, al:"c", va:"b", co:col, b:true, L:"A-AREA-IDEN", lb});
   const line2 = [r.no, ok ? dwFmtM(info.area) + " m²" : screen ? (info.dup ? "two rooms in one space" : "not closed") : ""].filter(Boolean).join(" · ");
   if(line2 && two) out.push({t:"x", s:line2, x, y:y - h * 0.15, h:h * 0.92, r:0, al:"c", va:"t", co:!ok && screen ? col : C.sub, b:false, L:"A-AREA-IDEN", lb:{p:2.5}});
 }

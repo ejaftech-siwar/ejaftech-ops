@@ -33,7 +33,7 @@ if(typeof dwCableLen === "function"){
 // The mark where a cable leaves the floor: a circle with an arrow up or down.
 function _dwBMark(x, y, R, up, col, lb, h){
   const s = up ? 1 : -1, P = [{t:"c", x, y, r:R, st:col, fi:"#FFFFFF", lw:0.3}, {t:"p", pts:[x, y + s * R * 0.72, x - R * 0.6, y - s * R * 0.42, x + R * 0.6, y - s * R * 0.42], z:true, st:col, fi:col, lw:0.15}];
-  if(lb) P.push({t:"x", s:lb, x:x + R * 1.35, y, h, r:0, al:"l", va:"m", co:col, b:true, halo:true});
+  if(lb) P.push({t:"x", s:lb, x:x + R * 1.35, y, h, r:0, al:"l", va:"m", co:col, b:true, halo:true, lb:{p:1.2, x, y, R:R * 1.1}});      // lb (v375): it makes way for the cable that leaves there
   return P;
 }
 if(typeof dwCablePrims === "function"){

@@ -260,6 +260,3 @@ if(typeof dw3MdItem === "function"){
   };
 }
 Object.assign(window, {DW_CK, dwCkStart, dwCkTake, dwCkConduit, dwCkEnd, dwCkSkin, dwCkMat, dwCkFace, dwCkEdge});
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

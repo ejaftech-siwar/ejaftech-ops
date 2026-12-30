@@ -3790,3 +3790,8 @@ body:has(#dwSheet) .dw-qrb{top:calc(6px + env(safe-area-inset-top,0px))}
 button,.btn,.tab,.app-header,.sec-hdr,label,summary,select,.dw-hd .dw-ht,.dw-sh,.dw-lbl,.dw-ft,.dw-rack-v,.dw-ico,.dwx-f>span,.bottom-nav,#bottomNav,.dw-rk3-prev{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dw-hs,input,textarea,[contenteditable="true"],[contenteditable=""]{-webkit-user-select:text;user-select:text}
 .dw-rk-b{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+/* v375: the way of a fire alarm loop, before it is laid */
+.fl-map{background:var(--surface-2);border-radius:12px;padding:6px;margin-bottom:8px}
+.fl-map svg{display:block;width:100%;max-height:min(46vh,300px)}
+.dw-fl .fl-w{grid-column:1/-1}
+.dw-fl .dw-tgs{margin:8px 0 2px}

@@ -1395,7 +1395,7 @@ function dwRkItemHTML(it){
   if(K.sys === "pa" && it.k !== "pa_amp"){ const h = heads(["pa_amp"], "amp", "Not set"); if(h) f.push(_dwFld("Amplifier", h)); }
   if(it.k === "nvr") f.push(_dwFld("Channels", _dwInp("p.chn", p.chn, "number", `placeholder="e.g. 32"`)));
   if(it.k === "acs_ctrl") f.push(_dwFld("Doors it takes", _dwInp("p.drs", p.drs, "number", `placeholder="e.g. 4"`)));
-  if(it.k === "fa_panel") f.push(_dwFld("Loops", _dwInp("p.lpn", p.lpn, "number")));
+  if(it.k === "fa_panel"){ f.push(_dwFld("Loops", _dwInp("p.lpn", p.lpn, "number", `placeholder="e.g. 2"`))); f.push(_dwFld("Devices on a loop", _dwInp("p.lmx", p.lmx, "number", `placeholder="e.g. 126"`))); }      // v375: the most it takes
   if(it.k === "pa_amp") f.push(_dwFld("Amplifier power (W)", _dwInp("p.apw", p.apw, "number", `placeholder="e.g. 240"`)));
   if(it.k === "net_sw"){ f.push(_dwFld("Ports", _dwInp("p.ports", p.ports, "number"))); f.push(_dwFld("PoE budget (W)", _dwInp("p.poeb", p.poeb, "number"))); }
   if(K.rack) f.push(_dwFld("Max load (kg)", _dwInp("p.maxkg", p.maxkg, "number")));

@@ -692,7 +692,7 @@ function dwItemPrims(it, d, opt){
   }
   if(o.label !== false && it.tag){
     const L = DW_LABEL_POS[it.lp] || DW_LABEL_POS.br;
-    const Q = _dwLblR(d); out.push({t:"x", s:it.tag, x:x + L[0] * Q, y:y + L[1] * Q, h:dwTxtH(d), r:0, al:L[2], va:L[3], co:col, b:true, lb:{p:1, x, y, R:Q}});
+    const Q = _dwLblR(d); out.push({t:"x", s:it.tag, x:x + L[0] * Q, y:y + L[1] * Q, h:dwTxtH(d), r:0, al:L[2], va:L[3], co:col, b:true, lb:{p:1, x, y, R:Q, u:it.lp ? 1 : 0}});      // u: a place chosen by hand
   }
   return out;
 }
@@ -712,7 +712,8 @@ function dwCablePrims(c, d, opt){
     const ty = d && d.cabTy !== false && typeof dwRtCabShort === "function" ? dwRtCabShort(c, d) : "";   // v314: the cable's type on its label
     const nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1;      // v352
     const s = [c.tag, nq > 1 ? `${nq} × ${ty || "cables"}` : ty, L.ok ? dwFmtLen(L.total) + " m" : ""].filter(Boolean).join(" · ");
-    if(s) out.push({t:"x", s, x:mx, y:my, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true, lb:{p:5, L:bl}});      // L: the length it may slide along
+    const a = ang * Math.PI / 180, o = dwTxtH(d) * 0.26;      // v375: beside its line, so that the line does not run through its letters
+    if(s) out.push({t:"x", s, x:mx - Math.sin(a) * o, y:my + Math.cos(a) * o, h:dwTxtH(d) * 0.8, r:ang, al:"c", va:"b", co:T.c, b:false, halo:true, lb:{p:5, L:bl, o}});      // L: the length it may slide along
   }
   return out;
 }

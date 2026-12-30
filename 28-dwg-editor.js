@@ -174,7 +174,7 @@ function dwEdBuild(){
   <div class="dw-stage" id="dwStage">
     <svg id="dwSvg" xmlns="${DW_SVGNS}" class="dw-svg">
       <g id="dwV">
-        <g id="dwPaper"></g><g id="dwBg"></g><g id="dwBlw"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
+        <g id="dwPaper"></g><g id="dwBg"></g><g id="dwBlw"></g><g id="dwUnder"></g><g id="dwArch"></g><g id="dwZones"></g><g id="dwCov"></g><g id="dwTray"></g><g id="dwCab"></g><g id="dwNames"></g><g id="dwItems"></g><g id="dwNotes"></g><g id="dwSel"></g><g id="dwTmp"></g>
       </g>
     </svg>
     <div class="dw-hint" id="dwHint" aria-live="polite"></div>
@@ -191,7 +191,7 @@ function dwEdBuild(){
   document.body.appendChild(el);
   const svg = el.querySelector("#dwSvg");
   E.els = {root:el, svg, v:el.querySelector("#dwV"), paper:el.querySelector("#dwPaper"), bg:el.querySelector("#dwBg"), blw:el.querySelector("#dwBlw"), arch:el.querySelector("#dwArch"), under:el.querySelector("#dwUnder"), zones:el.querySelector("#dwZones"),
-    cov:el.querySelector("#dwCov"), tray:el.querySelector("#dwTray"), cab:el.querySelector("#dwCab"), items:el.querySelector("#dwItems"), notes:el.querySelector("#dwNotes"),
+    cov:el.querySelector("#dwCov"), tray:el.querySelector("#dwTray"), cab:el.querySelector("#dwCab"), names:el.querySelector("#dwNames"), items:el.querySelector("#dwItems"), notes:el.querySelector("#dwNotes"),
     sel:el.querySelector("#dwSel"), tmp:el.querySelector("#dwTmp"), panel:el.querySelector("#dwPanel"), tools:el.querySelector("#dwTools"),
     hint:el.querySelector("#dwHint"), sbar:el.querySelector("#dwSbar"), stage:el.querySelector("#dwStage")};
   svg.addEventListener("pointerdown", _dwDown);
@@ -337,7 +337,7 @@ function _dwPrimSVG(P, o, k){
     });
     return `<path d="${dd}"${fi}${st}${P.t === "m" ? ` fill-rule="evenodd"` : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  if(P.t === "x"){ const s = _dwTextSVG(P.s, P.x - o[0], P.y - o[1], P.h, P.r || 0, P.al, P.va, P.co, P.b, P.halo || (P.lb && P.lb.p === 1)); return P.lb && typeof _dwLbData === "function" ? s.replace("<text ", `<text data-b="${_dwLbData(P, o)}" `) : s; }      // v350: lb, a text that must not lie on another
+  if(P.t === "x"){ const s = _dwTextSVG(P.s, P.x - o[0], P.y - o[1], P.h, P.r || 0, P.al, P.va, P.co, P.b, P.halo || (P.lb && P.lb.p >= 1 && P.lb.p < 3), P.s2); return P.lb && typeof _dwLbData === "function" ? s.replace("<text ", `<text data-b="${_dwLbData(P, o)}" `) : s; }      // v350: lb, a text that must not lie on another
   if(P.t === "l"){
     const q = P.segs || [];
     if(q.length < 4) return "";
@@ -347,10 +347,12 @@ function _dwPrimSVG(P, o, k){
   }
   return "";
 }
-function _dwTextSVG(s, x, y, h, r, al, va, co, b, halo){
+// s2: a second line under the first (v375); where the text stands above its point, both go up
+const _dwS2Dy = va => va === "t" ? "0" : va === "m" ? "-0.5em" : "-0.98em";
+function _dwTextSVG(s, x, y, h, r, al, va, co, b, halo, s2){
   const anc = al === "c" ? "middle" : al === "r" ? "end" : "start";
   const bl = va === "m" ? "central" : va === "t" ? "hanging" : "auto";
-  return `<text transform="translate(${_dwN(x)} ${_dwN(y)}) scale(1 -1)${r ? ` rotate(${_dwN(-r)})` : ""}" font-size="${_dwN(h)}" text-anchor="${anc}" dominant-baseline="${bl}" fill="${co || "#1A1A2E"}"${b ? ` font-weight="700"` : ""}${halo ? ` class="dw-halo"` : ""}>${_dwEsc((typeof _dwBidi === "function" ? _dwBidi : String)(s))}</text>`;
+  return `<text transform="translate(${_dwN(x)} ${_dwN(y)}) scale(1 -1)${r ? ` rotate(${_dwN(-r)})` : ""}" font-size="${_dwN(h)}" text-anchor="${anc}" dominant-baseline="${bl}" fill="${co || "#1A1A2E"}"${b ? ` font-weight="700"` : ""}${halo ? ` class="dw-halo"` : ""}>${s2 ? `<tspan x="0" dy="${_dwS2Dy(va)}">${_dwEsc((typeof _dwBidi === "function" ? _dwBidi : String)(s))}</tspan><tspan x="0" dy="1.14em" font-size="0.86em" font-weight="600">${_dwEsc(String(s2))}</tspan>` : _dwEsc((typeof _dwBidi === "function" ? _dwBidi : String)(s))}</text>`;
 }
 function dwEdRenderAll(){ dwEdRenderPaper(); dwEdRenderBg(); dwEdRenderContent(); dwEdApplyView(); }
 function dwEdRenderBg(){
@@ -2332,7 +2334,7 @@ window.dwLayersOpen = function(){
       ${tg(V.zones, "dwToggleView('zones')", "Areas & zones", String(d.zones.length || ""))}${tg(V.notes, "dwToggleView('notes')", "Texts", String(d.notes.length || ""))}
       ${tg(V.lbl, "dwToggleView('lbl')", "Tags & labels")}${tg(V.status, "dwToggleView('status')", "Colour by progress on site")}
       ${tg(V.bg, "dwToggleView('bg')", "Background")}${E.bg && E.canEdit ? tg(d.bgMode === "color", "dwToggleBgColour()", "Plan in its own colours") : ""}${E.canEdit && d.cad && (d.cad.hd || []).length && typeof dwDvShown === "function" ? tg(!!d.cad.hv, "dwDvShown(this.checked)", "AutoCAD symbols that became devices") : ""}
-      ${E.canEdit && d.cables.length ? tg(d.cabTy !== false, "dwRtToggleCabTy()", "Cable type on cable labels") : ""}</div>
+      ${E.canEdit && d.cables.length ? tg(d.cabTy !== false, "dwRtToggleCabTy()", "Cable type on cable labels") : ""}${E.canEdit && typeof dwFlTogAdr === "function" && d.items.some(i => (i.p || {}).addr) ? tg(d.faAdr !== false, "dwFlTogAdr()", "Loop and address of fire alarm devices") : ""}</div>
     ${V.status ? `<div class="dw-legend">${DW_MARK_ORDER.map(s => `<span><i class="dw-dot" style="background:${DW_MARK[s].c}"></i>${DW_MARK[s].lb}</span>`).join("")}</div>` : ""}
     ${typeof dwArchLayersHTML === "function" ? dwArchLayersHTML() : ""}${typeof dwBldLayersHTML === "function" ? dwBldLayersHTML() : ""}
     ${bgl.length && E.bg.cad && E.canEdit && typeof dwCadLayersOpen === "function" ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwCadLayersOpen()">▤ AutoCAD layers — colour, lock, rename, new</button></div>` : ""}

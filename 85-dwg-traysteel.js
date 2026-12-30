@@ -319,7 +319,7 @@ if(typeof dwCablePrims === "function"){
     try{
       const D = Object.assign({}, d, {cables:[c]}), q = _dwTsLaid(D, dwTsNet(d))[0]; if(!q || !q.parts.length) return out; let b = null;
       _dwTsRest(c, q, u).forEach(r => { const p = r.pts; for(let i = 2; i < p.length; i += 2){ const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if(!b || l > b.l) b = {l, x:(p[i] + p[i - 2]) / 2, y:(p[i + 1] + p[i - 1]) / 2, a:Math.atan2(p[i + 1] - p[i - 1], p[i] - p[i - 2]) * 180 / Math.PI}; } });
-      if(!b || b.l < 0.7 * P.h * (typeof dwTextEm === "function" ? dwTextEm(P.s, false) : P.s.length * 0.55)) return out; if(b.a > 90.01) b.a -= 180; if(b.a < -89.99) b.a += 180; P.x = b.x; P.y = b.y; P.r = b.a; P.lb = Object.assign({}, P.lb, {L:b.l});
+      if(!b || b.l < 0.7 * P.h * (typeof dwTextEm === "function" ? dwTextEm(P.s, false) : P.s.length * 0.55)) return out; if(b.a > 90.01) b.a -= 180; if(b.a < -89.99) b.a += 180; { const q = b.a * Math.PI / 180, o = P.lb.o || 0; P.x = b.x - Math.sin(q) * o; P.y = b.y + Math.cos(q) * o; } P.r = b.a; P.lb = Object.assign({}, P.lb, {L:b.l});
     }catch(e){ console.warn("cable words", e); }
     return out;
   };
