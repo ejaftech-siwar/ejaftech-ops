@@ -285,7 +285,7 @@ async function exportFilteredExcel(){
 
     const lvData = lv.map(r=>{
       const lt = (typeof leaveTypeInfo==='function') ? leaveTypeInfo(r.type) : {label:r.type||''};
-      return [employeePlainBadge(r.employee||'', r.from), lt.label||r.type||'', r.from||'', r.to||'', (typeof computeLeaveAmount==='function' ? daysNum(computeLeaveAmount(r).days) : (r.days||0)), r.notes||''];
+      return [employeePlainBadge(r.employee||'', r.from), lt.label||r.type||'', r.from||'', r.to||'', daysNum(_leaveDaysOf(r))/* v370: the days its own total counts: an older leave of some hours stood here as a whole day */, r.notes||''];
     });
     const wsL = buildDetail('Leaves Log', ['Employee','Type','From','To','Days','Notes'], lvData, COLORS.red);
     wsL['!cols']=[{wch:26},{wch:18},{wch:12},{wch:12},{wch:8},{wch:30}];
@@ -878,7 +878,7 @@ async function exportExcel(){
     const lRows = applyReportFilters(isHR() ? state.leaves : state.leaves.filter(r=>r.employee===state.profile.employeeName), "from");
     const lvData = lRows.map(r=>{
       const lt = (typeof leaveTypeInfo==='function') ? leaveTypeInfo(r.type) : {label:r.type||''};
-      return [r.employee||'', lt.label||r.type||'', r.from||'', r.to||'', (typeof computeLeaveAmount==='function' ? daysNum(computeLeaveAmount(r).days) : (r.days||0)), r.notes||''];
+      return [r.employee||'', lt.label||r.type||'', r.from||'', r.to||'', daysNum(_leaveDaysOf(r))/* v370: the days its own total counts: an older leave of some hours stood here as a whole day */, r.notes||''];
     });
     const wsL = buildDetailSheet('Leaves Log', ['Employee','Type','From','To','Days','Notes'], lvData, '#C62828');
     wsL['!cols']=[{wch:22},{wch:18},{wch:12},{wch:12},{wch:8},{wch:30}];
@@ -1745,7 +1745,7 @@ window.generateSystemReport=async function(){
       <td><strong>${escapeHtml(s.name)}</strong></td>
       <td style="font-size:10px">${s.sup?"Supporting service":"ELV discipline"}</td>
       <td style="font-size:9px;line-height:1.5">${escapeHtml(chkGroup(s.id).standards||"")}</td>
-      <td style="text-align:center">${getSysCheckItems(s.id).length}</td></tr>`).join("")
+      <td style="text-align:center">${_srItems(s.id).length}</td></tr>`).join("")
       :`<tr><td colspan="5" style="text-align:center;font-size:11px">No sub-system selected — common infrastructure only</td></tr>`}</tbody></table>
     <div style="margin-top:5px;font-size:10px;font-style:italic;color:#555">Any ELV sub-system not listed above was <strong>not</strong> inspected and is outside the scope of this report.</div>`:""}
     ${devs.length?`<div class="ksec"><span class="kbad">${K()}</span><h3>Device Inventory &amp; Test Results (${devs.length})</h3></div>
@@ -2092,7 +2092,7 @@ function buildHandoverBody(){
         <tbody>${D.docs.map((r,i)=>`<tr>
           <td style="${TD9};text-align:center">${String(i+1).padStart(2,"0")}</td>
           <td style="${TD9};font-weight:700;color:#03308B">${_hdDash(r.refNo)}</td>
-          <td style="${TD9}">${escapeHtml((window.REF_TYPE_LABEL&&window.REF_TYPE_LABEL[r.prefix])||r.reportType||"\u2014")}</td>
+          <td style="${TD9}">${escapeHtml(REF_TYPE_LABEL[r.prefix]||REF_TYPE_LABEL[REF_PREFIX[r.reportType]]||r.reportType||"\u2014"/* v370: the client read "QHSE_RECORD" */)}</td>
           <td style="${TD9};font-size:10px">${_hdDash(r.period)}</td>
           <td style="${TD9}">${r.at?escapeHtml(fmtDate(tsDay(r.at))):"\u2014"}</td>
           <td style="${TD9};font-size:10px">${_hdDash(r.exportedByName||r.exportedBy)}</td>

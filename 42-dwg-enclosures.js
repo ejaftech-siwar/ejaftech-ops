@@ -227,7 +227,7 @@ function dwEnXlsx(racks, sheet){
   const rows = [];
   racks.filter(dwEnIsBox).forEach(it => dwEnPlate(it).devs.forEach(dv => rows.push([it.tag || "", dv.row, dwEnPlTag(it, dv), dv.C.lb, dv.q.n || "", dv.q.m || "", Math.round(dv.w), dv.q.hw != null && dv.q.hw !== "" ? Number(dv.q.hw) || 0 : dv.C.W])));
   if(rows.length) sheet("Box plates", "Mounting plates (DIN rail row 1 at the top)", ["Box", "Rail", "Tag", "Device", "Name", "Model", "Width (mm)", "Heat (W)"], rows);
-  const H = racks.map(it => { const R = dwEnHeat(it); return R ? [it.tag || "", dwEnSizeText(it), Math.round(R.Qv), R.Qs || "", R.A.toFixed(2), R.ta, R.tm, R.V || "", R.eff ? Math.round(R.eff) : "", R.res === "ok" ? "OK" : "NOT ENOUGH", R.msg] : null; }).filter(Boolean);
+  const H = racks.map(it => { const R = dwEnHeat(it); return R ? [it.tag || "", dwEnSizeText(it), Math.round(R.Qv), R.Qs || "", dwRound(R.A, 2), R.ta, R.tm, R.V || "", R.eff ? Math.round(R.eff) : "", R.res === "ok" ? "OK" : "NOT ENOUGH", R.msg] : null; }).filter(Boolean);
   if(H.length) sheet("Heat check", "Heat check (IEC TR 60890 surface; V = 3.1 × (Q − k·A·ΔT) / ΔT)", ["Rack / box", "Size", "Equipment (W)", "Sun (W)", "Surface (m²)", "Outside (°C)", "Inside max (°C)", "Airflow needed (m³/h)", "Fans give (m³/h)", "Result", "Note"], H);
 }
 
@@ -761,9 +761,15 @@ window.dwEnBoxDel = function(i){
 // ════════════════════════════════════════════════════════════════════════════
 //  3D — an outdoor box with its canopy, on a pole, a wall or a stand
 // ════════════════════════════════════════════════════════════════════════════
+// The bottom and the top (m) in 3D of a box, or of a cabinet on the wall (as 34 hangs it); null for what stands on the floor.
+function dwEnZ(it){
+  const G = dwEnGeo(it), p = it.p || {}, H = G.rt === "wall" ? (Number(p.u) || 42) * 0.0445 + 0.2 : G.H / 1000;
+  const z = G.rt === "wall" ? Math.max(0.3, _dwEnN(p.bh, 1.6) - H / 2) : G.rt !== "box" ? null : p.onpole ? Math.max(0.2, _dwEnN(p.bh, 1.2) - H / 2) : G.mount === "ground" ? 0.6 : 1.2;     // v310: on a drawn pole
+  return z == null ? null : [z, z + H];
+}
 function _dw3EnBox(K, it){
   const g = new THREE.Group(), G = dwEnGeo(it), W = G.W / 1000, H = G.H / 1000, D = G.D / 1000;
-  const onp = !!(it.p && it.p.onpole), zb = onp ? Math.max(0.2, _dwEnN(it.p.bh, 1.2) - H / 2) : G.mount === "ground" ? 0.6 : 1.2, body = "#C9CED4";     // v310: on a drawn pole
+  const onp = !!(it.p && it.p.onpole), zb = dwEnZ(it)[0], body = "#C9CED4";
   K.box(g, 0, 0, zb, D, W, H, body);
   K.box(g, D / 2 + 0.002, 0, zb + 0.02, 0.004, W - 0.04, H - 0.04, "#BCC2C9");     // door
   K.box(g, D / 2 + 0.008, W / 2 - 0.04, zb + H / 2 - 0.02, 0.012, 0.02, 0.04, "#2E3338");   // lock

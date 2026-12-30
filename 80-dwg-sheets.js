@@ -21,8 +21,10 @@ function _dwShWord(s){
 // {k, sys, sure}: k is a floor: -1, -2 … basements, 0 ground, 0.5 mezzanine, 1, 2 … upper floors, "r" roof, "o" outside,
 // "2-5" several alike, "x" no plan (a legend, a section …), "" not said. sys: the system it shows.
 const DW_SH_ORD = ["first|1st|الاول|الأول|اول|أول|یەکەم", "second|2nd|الثاني|ثاني|الثانى|دووەم", "third|3rd|الثالث|ثالث|سێیەم", "fourth|forth|4th|الرابع|رابع|چوارەم", "fifth|5th|الخامس|خامس|پێنجەم", "sixth|6th|السادس|سادس|شەشەم", "seventh|7th|السابع|سابع|حەوتەم", "eighth|8th|الثامن|ثامن|هەشتەم", "ninth|9th|التاسع|تاسع|نۆیەم", "tenth|10th|العاشر|عاشر|دەیەم"];
+// v370: past the tenth: the twelfth floor ("الثاني عشر") was laid over the second, the twenty-first over the first
+const DW_SH_TEEN = ["eleventh|یازدەیەم|یازدەهەم", "twelfth|دوازدەیەم|دوازدەهەم", "thirteenth|سێزدەیەم|سێزدەهەم", "fourteenth|چواردەیەم|چواردەهەم", "fifteenth|پازدەیەم|پازدەهەم|پانزدەیەم", "sixteenth|شازدەیەم|شازدەهەم|شانزدەیەم", "seventeenth|حەڤدەیەم|حەڤدەهەم|حەفدەیەم", "eighteenth|هەژدەیەم|هەژدەهەم", "nineteenth|نۆزدەیەم|نۆزدەهەم", "twentieth|بیستەم|العشرون|العشرين"];
 const DW_SH_SYS = [["cctv", /cctv|camera|surveillance|كاميرات|كاميرا|مراقبة|المراقبة|کامێرا/i, "CCTV"], ["acs", /\bacs\b|access\s*control|\baccess\b|door\s*control|التحكم بالدخول|تحكم بالدخول|بوابات|الدخول/i, "Access control"], ["fire", /fire|smoke|\bfas?\b|حريق|الحريق|إنذار|انذار|ئاگر/i, "Fire alarm"], ["pa", /public\s*address|\bpa\b|\bpava\b|sound|speaker|الصوت|صوتي|النداء|مكبرات/i, "Public address"],
-  ["net", /network|\bdata\b|\blan\b|telephone|\btel\b|structured|fib(re|er)|شبكة|الشبكة|بيانات|هاتف|الياف|ألياف/i, "Network"], ["intr", /intrusion|burglar|intruder/i, "Intrusion"], ["tray", /\btrays?\b|trunking|cable\s*(ladder|route|way)|containment|raceway|حوامل\s*(الكابلات|كابلات)|مسارات\s*(الكابلات|كابلات)/i, "Cable trays"], ["elv", /\belv\b|low\s*current|low\s*voltage|security|التيار الخفيف|الامن|الأمن/i, "ELV"], ["light", /lighting|\blights?\b|إنارة|انارة|الإنارة/i, "Lighting"], ["pow", /power|electrical|socket|كهرباء|كهربائي|الكهرباء|کارەبا/i, "Electrical"],
+  ["net", /network|\bdata\b(?!\s*-?\s*(?:cent(?:er|re)|hall|room)s?\b)|\blan\b|telephone|\btel\b|structured|fib(re|er)|شبكة|الشبكة|بيانات|هاتف|الياف|ألياف/i, "Network"], ["intr", /intrusion|burglar|intruder/i, "Intrusion"], ["tray", /\btrays?\b|trunking|cable\s*(ladder|route|way)|containment|raceway|حوامل\s*(الكابلات|كابلات)|مسارات\s*(الكابلات|كابلات)/i, "Cable trays"], ["elv", /\belv\b|low\s*current|low\s*voltage|security|التيار الخفيف|الامن|الأمن/i, "ELV"], ["light", /lighting|\blights?\b|إنارة|انارة|الإنارة/i, "Lighting"], ["pow", /power|electrical|socket|كهرباء|كهربائي|الكهرباء|کارەبا/i, "Electrical"],
   ["mech", /hvac|mechanical|\bducts?\b|air\s*con|ventilation|chilled|تكييف|تبريد|ميكانيك/i, "Mechanical"], ["plumb", /plumb|drain|sanitary|water\s*supply|sewage|صحية|الصحية|مياه|مجاري/i, "Plumbing"], ["struct", /structur|foundation|\bbeams?\b|\bslab|reinforc|انشائي|إنشائي|أساسات|اساسات/i, "Structural"], ["furn", /furniture|أثاث|الأثاث|اثاث/i, "Furniture"], ["arch", /architect|\barch\b|general\s*arrangement|معماري|المعماري/i, "Architectural"]];
 const DW_SH_ELV = new Set(["cctv", "acs", "fire", "pa", "net", "intr", "tray", "elv"]);
 function dwShName(s){
@@ -30,21 +32,28 @@ function dwShName(s){
   const S = " " + s.toLowerCase() + " ", has = r => r.test(S), out = {k:"", sys:"", sure:0};
   const y = DW_SH_SYS.find(q => q[1].test(S)); if(y) out.sys = y[0];
   const set = (k, sure) => { out.k = k; out.sure = sure; return out; }, num = m => m ? parseInt(m[1], 10) : null, flr = /floor|level|\bflr\b|plan|layout|طابق|الطابق|دور|الدور|مخطط|نهۆم|قات/;
-  const nth = () => { for(let i = 0; i < DW_SH_ORD.length; i++) if(new RegExp("(^|[^\\p{L}\\d])(" + DW_SH_ORD[i] + ")(?=$|[^\\p{L}\\d])", "u").test(S)) return i + 1; const m = /(?:^|\D)(\d{1,2})(?:st|nd|rd|th)\b/.exec(S); return m ? +m[1] : null; };
+  const nth = (t = S) => {
+    const E = "(?=$|[^\\p{L}\\d])", w = DW_SH_TEEN.findIndex(q => new RegExp("(^|[^\\p{L}\\d])(" + q + ")" + E, "u").test(t)); if(w >= 0) return 11 + w;
+    for(let i = 0; i < DW_SH_ORD.length; i++){ const m = new RegExp("(?:^|[^\\p{L}\\d])(?:(twenty|thirty)[\\s-]+)?(" + DW_SH_ORD[i] + (i ? "" : "|الحادي|حادي") + ")" + E + "(?:\\s*(عشر|و\\s*العشر(?:ون|ين)|و\\s*الثلاث(?:ون|ين))" + E + ")?", "u").exec(t); if(m && (m[3] || !/حادي/.test(m[2]))) return i + 1 + (m[3] ? (/ث/.test(m[3]) ? 30 : /و/.test(m[3]) ? 20 : 10) : m[1] ? (m[1] === "twenty" ? 20 : 30) : 0); }
+    const m = /(?:^|\D)(\d{1,2})(?:st|nd|rd|th)\b/.exec(t); return m ? +m[1] : null; };
   if(/legend|symbol|schedule|diagram|riser|single\s*line|\bsld\b|\bdetails?\b|elevation|\bsections?\b|cover\s*sheet|index|general\s*notes|rack\s*layout|block\s*diagram|key\s*plan|isometric|تفاصيل|مقطع|المقاطع|واجهة|الواجهات|واجهات|جدول|الجداول|رموز|الرموز|فهرس/.test(S) && !/(basement|ground|first|second|third|roof|floor)\s*(floor)?\s*plan|سرداب|أرضي|ارضي/.test(S)) return set("x", 2);
   // several floors alike: "typical floor plan (2nd to 5th)", "الطابق المتكرر 2-5"
-  const many = /(?:^|\D)(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:floor|level)?\s*(?:-|–|to|till|until|الى|إلى|حتى|تا)\s*(\d{1,2})\s*(?:st|nd|rd|th)?(?!\d)/.exec(S), typ = has(/typical|repeated|متكرر|المتكرر|المتكررة|دووبارە/);
-  if(many && (typ || /floor|level|طابق|طوابق|دور|نهۆم/.test(S))){ const a = +many[1], b = +many[2]; if(b > a && b - a < 40) return set(a + "-" + b, typ ? 3 : 2); }
+  const many = /(?:^|\D)(\d{1,2})\s*(?:st|nd|rd|th)?\s*(?:floor|level)?\s*(?:-|–|to|till|until|الى|إلى|حتى|تا)\s*(?:floor|level)?\s*(\d{1,2})\s*(?:st|nd|rd|th)?(?!\d)/.exec(S), typ = has(/typical|repeated|متكرر|المتكرر|المتكررة|دووبارە/);
+  // v370: "E-01-03 GROUND FLOOR PLAN" is the ground floor and no floors 1 to 3: a floor said beside two numbers counts, unless floors are said in the plural
+  const other = many && !typ && !/floors|levels|طوابق/.test(S) && (t => /ground|basement|roof|mezz|\bgf\b|أرضي|ارضي|سطح|سرداب|قبو|بدروم|ميزانين|زەوی|سەربان|ژێرزەمین/.test(t) || nth(t) != null)(S.replace(many[0], " "));
+  if(many && !other && (typ || /floor|level|طابق|طوابق|دور|نهۆم/.test(S))){ const a = +many[1], b = +many[2]; if(b > a && b - a < 40) return set(a + "-" + b, typ ? 3 : 2); }
   let m;
-  if((m = /\bbasement\s*(?:floor|level)?\s*(?:no\.?\s*)?-?\s*(\d)\b|\bb\s*-?\s*(\d)\b(?!\s*\.)|(\d)(?:st|nd|rd|th)\s*basement|(?:سرداب|السرداب|قبو|القبو|بدروم|البدروم)\s*-?\s*(\d)/.exec(S)) && (has(/basement|سرداب|السرداب|قبو|القبو|بدروم/) || has(flr) || s.length < 6)) return set(-parseInt(m[1] || m[2] || m[3] || m[4], 10), 3);
-  if(has(/basement|cellar|\bbsmt\b|\blower\s*ground|سرداب|قبو|بدروم|تسوية|ژێرزەمین/)){ const n = nth(); return set(n && !has(/ground/) && has(/basement|سرداب|قبو|بدروم/) && n < 5 && !/first\s*floor|second\s*floor/.test(S) ? -n : -1, 3); }
+  if((m = /\bbasement\s*(?:floor|level)?\s*(?:no\.?\s*)?-?\s*0?([1-9])\b|(?:\bb\s*-?\s*|\bb\s*-?\s*0(?=[1-9]\b.*(?:floor|level|plan|layout)))([1-9])\b(?!\s*\.)|(\d)(?:st|nd|rd|th)\s*basement|(?:سرداب|السرداب|قبو|القبو|بدروم|البدروم|ژێرزەمینی?)\s*-?\s*0?([1-9])(?!\d)/.exec(S)) && (has(/basement|سرداب|السرداب|قبو|القبو|بدروم|ژێرزەمین/) || has(flr) || s.length < 6)) return set(-parseInt(m[1] || m[2] || m[3] || m[4], 10), 3);
+  if(has(/basement|cellar|\bbsmt\b|\blower\s*ground|سرداب|قبو|بدروم|تسوية|ژێرزەمین/)){ const n = nth(); return set(n && !has(/ground/) && has(/basement|سرداب|قبو|بدروم|ژێرزەمین/) && n < 5 && !/first\s*floor|second\s*floor/.test(S) ? -n : -1, 3); }
   if(has(/roof\s*garden|\broof|roof(top)?\b|\brf\b|terrace|\bسطح|السطح|سطح|روف|سەربان/) && !has(/ground\s*floor|first\s*floor/)) return set("r", has(/roof|سطح|سەربان/) ? 3 : 2);
   if(has(/mezzanine|\bmezz\b|ميزانين|الميزانين|نيم طابق/)) return set(0.5, 3);
   if(has(/ground|\bg\s*\.?\s*f\b\.?|\bgr\.?\s*floor|\bg\.?\s*floor|أرضي|الأرضي|ارضي|الارضي|زەوی/) && !has(/underground/)) return set(0, 3);
   if(has(/outside|out\s*side|external|exterior|outdoor|site\s*(plan|layout)|\bsite\b|surround|landscap|master\s*plan|\bcompound\b|car\s*park(ing)?\s*(plan|layout)|perimeter|خارجي|الخارجي|الخارجية|خارجية|الموقع|موقع|محيط|المحيط|ساحة|الساحة|حديقة|دەرەوە/)) return set("o", has(/plan|layout|area|مخطط/) ? 3 : 2);
+  // v370: "LEVEL -1", "-2 FLOOR", "الطابق -1": under the ground (it was laid over the first floor)
+  if((m = /(?:floor|level|flr|طابق|الدور|دور|نهۆمی?|قاتی?)\s+-0?([1-9])(?![\d.,-])/.exec(S)) || (m = /(?:^|\s)-0?([1-9])\s*(?:floor|level)/.exec(S))) return set(-m[1], 2);
   const n = nth();
   if(n != null && (has(flr) || has(/\d(st|nd|rd|th)/))) return set(n, 3);
-  if((m = /(?:floor|level|flr|طابق|الطابق|الدور|دور|نهۆمی?|قاتی?)\s*(?:no\.?|رقم)?\s*[-:#]?\s*(\d{1,2})(?!\d)/.exec(S)) || (m = /(?:^|[^\d.:])(\d{1,2})\s*(?:floor|level|f\b)/.exec(S)) || (m = /\bl\s*-?\s*(\d{1,2})\b/.exec(S) && s.length < 40 ? /\bl\s*-?\s*(\d{1,2})\b/.exec(S) : null)){ const q = +m[1]; if(q < 90) return set(q, 2); }
+  if((m = /(?:floor|level|flr|طابق|الطابق|الدور|دور|نهۆمی?|قاتی?)\s*(?:no\.?|رقم)?\s*[-:#]?\s*(\d{1,2})(?!\d|[.,]\d)/.exec(S)) || (m = /(?:^|[^\d.:])(\d{1,2})\s*(?:floor|level|f\b)/.exec(S)) || (m = /\bl\s*-?\s*(\d{1,2})\b/.exec(S) && s.length < 40 ? /\bl\s*-?\s*(\d{1,2})\b/.exec(S) : null)){ const q = +m[1]; if(q < 90) return set(q, 2); }
   if(/\bff\b/.test(S)) return set(1, 1); if(/\bsf\b/.test(S)) return set(2, 1);
   if(typ) return set("t", 1);
   return out;
@@ -623,7 +632,7 @@ window.dwShHt = function(v){ const n = typeof _tpNum === "function" ? _tpNum(v) 
 window.dwShMode = function(v){ if(_dwBig) _dwBig.bd.mode = v; dwShFresh(); };
 // The floors a sheet can be given.
 function _dwShPick(B, o){
-  const K = new Set([-3, -2, -1, 0, 0.5, "r", "o", "x"]); for(let i = 1; i <= Math.max(6, ...B.fl.map(q => typeof q.k === "number" ? q.k + 2 : 0)); i++) K.add(i); B.fl.forEach(q => { if(/^\d+-\d+$/.test(String(q.k))) K.add(q.k); });
+  const K = new Set([-3, -2, -1, 0, 0.5, "r", "o", "x"]); for(let i = 1; i <= Math.max(6, ...B.fl.map(q => typeof q.k === "number" ? q.k + 2 : 0)); i++) K.add(i); B.fl.forEach(q => { if(typeof q.k === "number" || /^\d+-\d+$/.test(String(q.k))) K.add(q.k); });
   const L = [...K].sort((a, b) => (a === "x") - (b === "x") || _dwShNum(b) - _dwShNum(a));
   return `<select aria-label="Floor of drawing ${o.no}" class="${o.k === "" ? "ask" : ""}" onchange="dwShSet(${o.no - 1},this.value)">${o.k === "" ? `<option value="" selected>Choose a floor</option>` : ""}${L.map(k => `<option value="${k}" ${k === o.k ? "selected" : ""}>${dwShFloorNm(k)}</option>`).join("")}</select>`;
 }
@@ -641,7 +650,7 @@ function dwShFresh(){
     F.map(f => { const L = _dwShOf(B, f.k).sort((a, b) => (b.role === "main") - (a.role === "main") || (b.role === "over") - (a.role === "over") || a.no - b.no);
       return box(f.nm, L.map(o => _dwShRow(B, o, L.length > 1)).join("") + (f.k === "o" && F.some(q => q.k === 0) ? `<label class="dw-chk"><input type="checkbox" ${B.bd.out === "g" ? "checked" : ""} onchange="dwShOut(this.checked)"> Put it around the ground floor, in the same drawing</label>` : ""), f.k === "o" ? (B.bd.out === "g" ? "drawn with the ground floor" : "a drawing of its own beside the building") : f.over.length ? `${f.over.length + 1} drawings, one over the other` : L.length > 1 ? `${L.length - 1} left out` : ""); }).join("") +
     (X.length ? `<details class="sh-more"><summary>Left out: ${X.length} without a plan</summary>${X.map(o => _dwShRow(B, o, false)).join("")}</details>` : "");
-  const E = F.map(f => _dwShEst(B, f)), v = E.reduce((s, q) => s + q.e.v, 0), mb = E.reduce((s, q) => s + q.e.mb, 0), V = document.getElementById("bgVerdict"), go = document.getElementById("bgGo"), n = F.filter(f => f.k !== "o").length, slow = E.some(q => q.r > 1);
+  const E = F.map(f => _dwShEst(B, f)), v = E.reduce((s, q) => s + q.e.v, 0), mb = E.reduce((s, q) => s + q.e.mb, 0), V = document.getElementById("bgVerdict"), go = document.getElementById("bgGo"), n = F.filter(f => f.k !== "o").reduce((s, f) => { const m = /^(\d+)-(\d+)$/.exec(String(f.k)); return s + (m ? m[2] - m[1] + 1 : 1); }, 0), slow = E.some(q => q.r > 1);
   V.className = "bg-verdict r" + (slow ? 1 : 0); go.disabled = !F.length || !B.keep.size;
   V.textContent = !B.keep.size ? "Keep at least one layer." : !F.length ? "Give at least one drawing a floor." : `${n} floor${n === 1 ? "" : "s"}${F.some(f => f.k === "o") && B.bd.out !== "g" ? " and the outside area" : ""}, about ${_dwK(v)} points and ${_dwMB(Math.max(mb, 52429))} MB in all.${Q.length ? ` ${Q.length} drawing${Q.length === 1 ? " has" : "s have"} no floor yet.` : ""}${slow ? " The fullest floors come in lighter, so a phone can move them." : ""}`;
   const a = F.length ? F[F.length - 1].main.a : B.fl[0].a, z = document.getElementById("bgSize"); if(z){ const w = (a[2] - a[0]) / up, h = (a[3] - a[1]) / up; z.textContent = `In ${(DW_UNITS[B.unit] || DW_UNITS.mm).lb.toLowerCase()} one drawing is about ${dwFmtLen(w)} \u00D7 ${dwFmtLen(h)} m.` + (w > 3000 || h > 3000 ? " That is very large, check the units." : w < 2 && h < 2 ? " That is very small, check the units." : ""); }
@@ -827,7 +836,8 @@ async function _dwShDocs(B, M, nm, up){
   const keep = ["project", "client", "area", "site", "paper", "scale", "sym", "txt", "szk", "north", "covStd", "covTh", "slack", "slackRef"], base = {v:1, rev:"0", status:"draft", scale:-1, sym:6, txt:2.2, north:0, paper:"A1", covStd:"iec2025", covShow:DW_COV_STD.iec2025.def.slice(), covTh:1.6, slack:10}; if(cur && cur.symS){ base.sym = cur.symS[0]; base.txt = cur.symS[1]; } if(cur) keep.forEach(k => { if(cur[k] !== undefined && k !== "north" && !(cur.symS && (k === "sym" || k === "txt"))) base[k] = dwClone(cur[k]); });
   let no = free ? String(cur.sheetNo || "") : ""; if(!no) no = await dwAutoNumber(Object.assign({}, base, {id:""}));
   // the order of the floors: basements below the ground floor, a mezzanine between it and the first
-  const L = []; M.forEach(q => { const k = q.f.k, m = /^(\d+)-(\d+)$/.exec(String(k)); if(m && typeof k !== "number") for(let i = +m[1]; i <= +m[2]; i++) L.push({q, k:i}); else L.push({q, k}); });
+  const L = []; M.forEach(q => { const k = q.f.k, m = /^(\d+)-(\d+)$/.exec(String(k)); if(m && typeof k !== "number") for(let i = +m[1]; i <= +m[2]; i++){ if(!M.some(z => z.f.k === i)) L.push({q, k:i}); } else L.push({q, k}); });
+  L.sort((p, q) => _dwShNum(p.k) - _dwShNum(q.k));
   const mz = L.some(x => x.k === 0.5), top = Math.max(0, ...L.filter(x => typeof x.k === "number").map(x => x.k)) + (mz ? 1 : 0), out = [];
   const seen = new Set(); L.forEach(x => {
     if(x.k !== "o" && seen.has(x.k)) return; seen.add(x.k); const o = x.q.f.main, lb = dwShFloorLb(x.k), t = dwShFloorNm(x.k), d = Object.assign(dwClone(base), {id:dwId("dwg"), title:`${nm} \u2014 ${t}`, sheetNo:`${no}-${lb}`, lvl:lb, upm:up, units:B.unit, org:x.q.org, bg:dwClone(x.q.bg), bgMode:B.col, items:[], cables:[], zones:[], notes:[], revs:[], createdAt:now, createdBy:me, updatedAt:now, updatedBy:me});
@@ -835,10 +845,14 @@ async function _dwShDocs(B, M, nm, up){
     out.push({d, ref:o === ref && !out.some(y => y.ref)});
   });
   const first = free ? out.find(x => x.ref) || out[0] : null, rest = out.filter(x => x !== first).map(x => x.d);
-  const bad = await _dwTpSave(rest, "Saving"); if(bad) throw new Error(`${bad} of ${rest.length} drawings could not be saved. Check the connection and import the file again`);
-  B._kept = 1;
+  const bad = await _dwTpSave(rest, "Saving"), okd = rest.filter(d => { const k = d._ok; delete d._ok; return k; });
+  // v370: when one floor is refused the plan files are taken back (clear, above), so the floors that were saved go too: they stayed in the list without their plans
+  const back = async () => { for(const d of okd){ const fb = window.__fb; try{ await _ackWrite(fb.deleteDoc(fb.doc(fb.db, "drawings", d.id))); state.drawings = state.drawings.filter(x => x.id !== d.id); }catch(e){} } };
+  if(bad) await back(); if(bad) throw new Error(`${bad} of ${rest.length} drawings could not be saved. Check the connection and import the file again`);
+  if(!first) B._kept = 1;
   if(first){
-    const n = first.d, r = await dwBldPatch([{id:B.did, mut:q => { if(n.bld) q.bld = dwClone(n.bld); else delete q.bld; q.title = n.title; q.sheetNo = n.sheetNo; q.lvl = n.lvl; }}]); if(r.bad) throw new Error("the first floor could not be saved");
+    const n = first.d, r = await dwBldPatch([{id:B.did, mut:q => { if(n.bld) q.bld = dwClone(n.bld); else delete q.bld; q.title = n.title; q.sheetNo = n.sheetNo; q.lvl = n.lvl; }}]); if(r.bad){ await back(); throw new Error("The first floor could not be saved. Check the connection and import the file again"); }
+    B._kept = 1;
     await dwApplyBg(B.did, n.bg, {org:n.org, upm:up, units:B.unit, bgMode:B.col}); n.id = B.did;
   }
   return {id, nm, docs:out.map(x => x.d), first:first ? first.d.id : (out.find(x => x.ref) || out[0]).d.id, moved:!free};

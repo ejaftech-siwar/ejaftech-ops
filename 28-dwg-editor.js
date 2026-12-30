@@ -73,6 +73,7 @@ window.dwOpen = async function(id, opt){
   if(_dwE){
     if(_dwE.id === id && !o.fresh){ if(o.focus) dwEdFocus(o.focus); return; }
     if(!await dwCloseAsk()) return;
+    if(_dwE.wl && typeof dwWlAway === "function") dwWlAway();      // v370: another floor, or another drawing: the walls being looked over were lost with every answer
     try{ window.removeEventListener("resize", _dwE._resize); }catch(e){}
   }
   const d = _dwDefaults(dwClone(src)), was = _dwE;
@@ -289,7 +290,7 @@ window.dwZoomBy = function(k, cx, cy){
 function dwEdKeepView(){
   const E = _dwE; if(!E) return;
   clearTimeout(E._vt);
-  E._vt = setTimeout(() => { try{ localStorage.setItem(_dwViewKey(E.id), JSON.stringify({cov:E.view.cov, cab:E.view.cab, lbl:E.view.lbl,
+  E._vt = setTimeout(() => { try{ localStorage.setItem(_dwViewKey(E.id), JSON.stringify({cov:E.view.cov, cab:E.view.cab, tray:E.view.tray /* v370 */, lbl:E.view.lbl,
     status:E.view.status, bg:E.view.bg, zones:E.view.zones, notes:E.view.notes, det:E.view.det, clash:E.view.clash, sys:E.view.sys, lay:E.view.lay, arch:E.view.arch, tb:E.view.tb, sheet:E.view.sheet, blw:E.view.blw || "", blind:E.view.blind, blv:E.view.blv, flt:E.view.flt, pn:E.view.pn, pnAll:E.view.pnAll})); }catch(e){} }, 400);
 }
 function dwEdScaleBar(){
@@ -486,6 +487,7 @@ function dwEdRenderContent(){
   E.els.notes.innerHTML = V.notes ? d.notes.map(n => dwNotePrims(n, d).map(P => _dwPrimSVG(P, o, K)).join("")).join("") : "";
   });
   if((V.det || V.clash) && typeof dwCkRender === "function"){ try{ dwCkRender(); }catch(e){ console.warn("checks", e); } }   // v325
+  if(d.lux && d.lux.on && typeof dwLxRender === "function"){ try{ dwLxRender(); }catch(e){ console.warn("light levels", e); } }   // v371
   if(typeof dwLiveRender === "function"){ try{ dwLiveRender(); }catch(e){ console.warn("live", e); } }   // v355: blind spots, faults, handover notes, a comparison
   if(typeof dwArchRender === "function") dwArchRender();
   if(typeof dwBldRenderBelow === "function") dwBldRenderBelow();        // v345
@@ -779,6 +781,7 @@ window.dwClose = async function(fromBack){
 };
 function dwEdDestroy(fromBack){
   const E = _dwE; if(!E) return;
+  if(E.wl && typeof dwWlAway === "function") dwWlAway();      // v370
   dwSheetClose();
   if(typeof dw3dClose === "function" && document.getElementById("dw3d")) dw3dClose(true);
   try{ window.removeEventListener("resize", E._resize); }catch(e){}
@@ -1415,6 +1418,7 @@ window.dwUndoPoint = function(){
   const E = _dwE; if(!E || !E.tmp) return;
   if(typeof DW_ATMP !== "undefined" && DW_ATMP.has(E.tmp.kind)) return dwArchUndoPoint();
   E.tmp.pts.splice(-2, 2);
+  if(E.tmp.kind === "cable"){ const s = E.tmp.pts.length > 2 && _dwSnapItem(E.tmp.pts.slice(-2)); E.tmp.to = s ? s.id : ""; }      // v370: the point on a device went: the cable ends where its last point is
   if(!E.tmp.pts.length) E.tmp = null;
   dwEdRenderTmp(); dwEdModeHint();
 };
@@ -1546,6 +1550,7 @@ const DW_TOOLS = [
   {m:"layers",  ic:"layers", lb:"Layers", edit:false}];
 function dwEdTools(){
   const E = _dwE; if(!E) return;
+  if(E.wl && E.mode !== "wlrev" && typeof dwWlAway === "function") dwWlAway();      // v370: left by the menu, a list or a floor's window: put away with its answers, as by Back
   E.els.root.classList.toggle("wl-on", E.mode === "wlrev" || E.mode === "dvrev");      // v349: no tools while the walls of a plan are looked over
   if(E.tb === "cad" && typeof dwCadToolsHTML === "function"){ E.els.tools.innerHTML = dwCadToolsHTML(); dwTbFit(); return; }
   if(E.tb === "arch" && typeof dwArchToolsHTML === "function"){ E.els.tools.innerHTML = dwArchToolsHTML(); dwTbFit(); return; }
@@ -2150,6 +2155,7 @@ window.dwDupSel = function(){
   c.id = dwId("i"); c.x = it.x + R * 2.5; c.y = it.y; c.tag = dwNextTag(it.k, E.d);
   delete c.dev; if(c.p && !(dwKind(c.k) || {}).rack) delete c.p.pole; if(c.p) delete c.p.onpole;
   if(c.p) ["ip", "mac", "sn", "port", "addr"].forEach(k => { delete c.p[k]; });      // v347: an address, a switch port and a serial number belong to one device: the copy had the first one's
+  if(typeof dwNtUnlb === "function") dwNtUnlb(c.p);      // v370
   E.d.items.push(c);
   E.sel = {t:"item", id:c.id};
   dwEdChanged(); dwEdPanel();

@@ -19,6 +19,173 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v371 — 2026-12-30
+Built on v370. No new rule, no new APK. Nine new modules (120 to 128), loaded with the drawing editor.
+
+### Why
+Asked for by William on 28 December: instancing, PBR materials, splines, subdivision surface, feather groom, rigging, volumetric light, emission, motion blur and tone mapping, in the drawings and in their 3D. On the same day he said that 3D stutters on his phone, with one floor too, so speed came first and everything heavy waits until it is switched on.
+What v354 to v370 already had is used and not built twice: the walk, the night, the vehicles, the moving doors and gates, the person, the saved views.
+
+### 1. Instancing (120, 128)
+- A thing that repeats is kept once with a list of its places: chairs, cars, trees, detectors, windows, door leaves. Found by what it is made of, so nothing has to be marked. The near ones are drawn in full, the far ones lighter.
+- The GLB holds it once with its places, the 3D DXF as a block with inserts, on a layer of its own ("3D-GF-BLOCKS" for the ground floor of a building). The test building: GLB 18.5 to 6.1 MB, DXF 24.0 to 6.4 MB. Shape and place are the same, compared face by face.
+- OBJ stays as it was: the format has no places.
+- The plan's own DXF had its symbols as blocks before.
+
+### 2. PBR materials (121, 122)
+- The joints of blocks, bricks, tiles and paving, the weave of fabric and the grain of wood have depth and roughness, seen near by only. A car's paint has a clear coat. The GLB carries the same as normal, roughness and clear coat.
+- What a surface reflects of the sky is worked out from nine numbers instead of a picture read four times a point.
+
+### 3. Splines (126)
+- "Curved" in the panel of a cable or an area: a smooth line through the points, on the plan, in the DXF, in 3D and in the cable's length. Its points can be moved, added and taken out, and it is turned, mirrored and copied with its floor.
+- An area kind "Ground of any shape": grass, footpath, paving, asphalt, concrete, gravel, soil, sand or water, with a kerb if wanted. Square metres and kerb metres go into the quantities. In 3D with grass blades or moving water. A pond wholly inside a lawn is cut out of it, on the plan's square metres too; what only crosses its edge, like a path, lies on it and both are counted in full.
+- A cable in 3D is one tube bent round its corners.
+
+### 4. Subdivision surface (122, 123)
+- Pillows, sofa cushions, trimmed hedges and the person in a camera's picture are rounded by Catmull and Clark's rule from a coarse cage.
+
+### 5. Feather groom (123)
+- Grass blades round the eye on lawns, in four kinds chosen on the area (lawn, artificial turf, long lawn, meadow), leaves on hedges. At most 4,200 tufts at once. Feathers themselves have no place in a building drawing: the technique is used for blades and leaves.
+
+### 6. Rigging (128, 73)
+- In the GLB and the 3D DXF a door leaf, a rack's door, the arm of a barrier, the wing of a gate and the head of a PTZ camera are parts of their own with their origin on the hinge.
+- "Doors open and close (animation)" in the export puts the movement into the GLB. Off by default.
+- In the view itself they move in the walk since v360 to v369; that was left as it is.
+
+### 7. Volumetric light (125)
+- Under Look: "Sun shafts" by day, from the windows the sun stands before down to the floor or the first wall; "Beams under the lamps" by night, for downlights, floodlights and street lights that are on. Panels and bollards spread their light all round and have no beam: the button says so. Outside and in the walk. Off by default.
+
+### 8. Emission (124, 125)
+- Night from outside: the drawing's own lamps light floors, walls and yards, each with a soft ring. The walk had its lamps since v361.
+- "Light levels in lux" (three dots menu of a drawing with lamps): lines of equal light with their numbers, average and least of each room, on the plan, on paper, in the DXF (layer E-LITE-LUX) and in the Excel file. Off by default. An estimate from lumens, height, walls and half of the light coming back; it reads no photometric file.
+
+### 9. Motion blur (127)
+- "Film" under Present: once round, down to this view, through the saved views, or the tour of the rooms in the walk. Every picture is drawn in full, one to sixteen times while the shutter is open. MP4 where the browser can, else WebM. It takes longer than the film lasts and says how long.
+- Not in the view that one turns by hand, nor on the plan: there it would only smear what one looks for, and cost several pictures for each.
+
+### 10. Tone mapping (125)
+- "Film" (as before) or "True colours", and a brightness, under Look. Kept on the device. Printed pictures keep the look they had.
+
+### Speed
+Time of one picture on the same test computer, without a graphics card, 585 × 960 points, v370 → v371: one floor with furniture 403 → 195 ms, a yard with trees and cars 642 → 337, an open office of 200 desks 595 → 408, a building of six floors 1307 → 823, one floor of it alone 681 → 461. A phone's own figures differ; the share should be alike.
+- The fine shade in the corners is worked out in half the size with a quarter of the looks (121). What a phone was found able to do is remembered for the next opening.
+
+### Corrected on the way
+- A cut through a drawing with trees showed the trees dark blue (93).
+- The water of a fountain's bowl flickered (57).
+
+### What changes in old drawings
+Nothing in plan, sheets, quantities, Excel and DXF of 14 invented drawings, compared character by character with v370. In 3D: rounded cables, pillows, trimmed hedges, depth in the joints. In the 3D files: blocks and nodes instead of loose faces.
+
+### Files
+New: 120-dwg-instance.js, 121-dwg-frame.js, 122-dwg-surface.js, 123-dwg-groom.js, 124-dwg-lux.js, 125-dwg-light.js, 126-dwg-spline.js, 127-dwg-film3d.js, 128-dwg-model3d.js, tests/checks-v371.cjs.
+Changed: 01, 12, 28, 29, 37, 47, 57, 67, 71, 73, 93, 113, 119, app.css, audit-package.js, build-min.js, sw.js, README.md. `_dwNetReady` moved from 119 to 128.
+
+### Known limits
+- Not tried: a real phone, William's own drawings, a real browser's video encoder (the film files were made with another encoder in its place and opened clean), Blender and AutoCAD themselves. The files were read back and compared here.
+- Someone still on v370 sees a "Ground of any shape" area as a plain zone and a curved cable as a line of many points.
+- While one walks inside, things are not kept once: doors and switches move by themselves there.
+- The light levels do not take the place of a lighting design.
+
+## v370 — 2026-12-30
+Built on v369. No new rule, no new APK, no new module.
+
+### Why
+Asked for by William on 28 December, when v352 stood on GitHub: review the whole app and correct what is found. More than 110 faults were corrected. One check for nearly every one of them stands in `tests/checks-v370.cjs`; each fails on v369.
+The corrections were made on v353 and then laid on v369, so everything of v354 to v369 stays.
+Read line by line: everything added or changed from v348 to v352, and all of the records, money, reports, QHSE, requests, maintenance, backup, calculator, pole, solar, site and gas modules.
+
+### Records and people (01, 03, 06, 07, 09, 11)
+1. A space after a person's name in Users made two people of one: 0:00 hours on the Dashboard, no Edit button.
+2. Editing an old entry with typed hours and no times saved 0:00 hours. The same for old overtime, which could not be corrected.
+3. An older entry opened while the location was being found was saved in place of the new one.
+4. A second project added to a saved entry stood as Closed when the first had been closed on the Board.
+5. An entry, overtime or trip of a deleted project lost its department when it was saved again.
+6. An entry whose times cross another can be corrected again when its person, day and times stay.
+7. The automatic e-mail of an entry on several projects names each project with its own hours.
+8. A person with a nametag and an account is renamed in both. Before, they saw none of their own entries afterwards. Such a person can be edited in Nametags again.
+9. Renames wait until the older records are on the phone; entries older than 120 days kept the old name.
+10. A switch in E-mail, WhatsApp or Scheduled Reports writes only itself. Tapped before the settings had arrived, it could replace keys and recipients.
+11. A backup reads lists that have not arrived, or names them. It said it was complete without them.
+12. The Recycle Bin asks before it writes an old copy over a record in use; a restored entry takes the person's present name; purging an old copy of a drawing keeps the plan of the one in use.
+13. A trip shared by two departments follows a rename and is in both departments' e-mails.
+14. A half-written task in Work Instructions stays when another category is tapped, and the category's name can be read on its dark heading.
+
+### Money (14, 03)
+1. A lump-sum labour line counted as one hour on quotations and in the project's estimate.
+2. P&L card and month table showed 7:20 as 7:18.
+3. Open advances on the Dashboard are in Latin digits on an Arabic phone too.
+
+### Maintenance, assets, reports (04, 05, 08, 12, 22)
+1. A maintenance visit closed the round of another system of the same project.
+2. The history of a schedule was cut at 20 rounds, and Done tapped twice on one day counted as two.
+3. Importing assets made one device of all rows with N/A as serial number; an imported device kept the area, site and code of its old project; the app's own Asset Report could not be imported again.
+4. A saved system report showed its FAIL beside another item after the check list had been edited.
+5. Save waits for photos and drawing pages that are still being prepared. They went missing, or into the next report.
+6. Update could store a second copy when two report forms were open.
+7. "Load from Daily Log" for one site takes visits that covered two sites.
+8. The client's page shows the newest maintenance rounds, and with "approved entries only" it no longer shows returned and pending entries.
+
+### Documents, Excel, QHSE (02, 44, 48, 49)
+1. After Reset all sequences two records could get the same number. A number in use is passed over.
+2. A document number typed in Reports was stamped on the PDF of another screen.
+3. The Excel of a report holds figures as numbers. Serials, phones, times and codes stay text.
+4. The audit pack in Excel has every field that was filled in.
+5. The Leaves sheet adds up to its own total; the handover dossier lists a document once; a QHSE register names the filter it was made with.
+6. Invoices and quotations say "For:" at the top, QHSE records "Date:"; they said "Period:".
+7. A signature just drawn is asked about before another record opens over it.
+8. A permit that has ended is named from that minute, not from the next day.
+9. QHSE documents keep their closing strip with their last lines; the last row of a Daily Log in Arabic keeps its direction on paper.
+
+### Requests, clients, field work (09, 13, 18, 24)
+1. A request changed on a phone without a signal wiped the arrival time recorded meanwhile.
+2. "Resolved" and "Finished" stop the SLA clock; "Not completed" does not count as closed.
+3. A project's baseline set without a signal put back old areas, sites and prices.
+4. A visit shared between projects reads its fence, stands under each project on the Board and in each project's footprint. A task worked on yesterday no longer reads "Idle 30 d".
+
+### Drawings: plan, quantities, copies
+1. **Copies of a floor:** patch cords, doors with their access control, recorders, switch names, own cable types and cable settings go along; doors keep their place on floors drawn in other units; cameras stay on their carport.
+2. **Network points:** a copy no longer carries the labels typed for the first; the data ports of a power floor box can be patched; a port taken out takes its link with it; a wall outlet dragged elsewhere sits on the wall there.
+3. **Cable tray:** couplers between two runs end to end, the corner of a closed ring, a drop at the far end, finish and spacing after Undo. Containment lengths are numbers in Excel. Containment switched off stays off.
+4. **Cables:** several cables in one line count as that many between the floors, on the riser diagram and in Excel. The rise under a raised floor starts at the floor. Undo of a cable's last point.
+5. **Match properties:** outlets, carports, solar arrays, poles and gas nozzles keep what belongs to their place, and what hangs on them follows.
+6. **Poles:** the clamps of a box were ordered twice; a mast on the roof was ordered with a foundation; cameras follow the height of a square pole.
+7. **Solar calculator** takes solar carports in. **Sizes outside their limits** say so; they were cut down without a word.
+8. **Roads:** crossings and entrances stay in place when a road's length is typed; the surroundings of a building ask before they are drawn twice.
+9. **View-only people** could turn a door round.
+
+### Drawings: AutoCAD plans
+1. Floor names past the tenth, B02, LEVEL -1 and sheet numbers; mirrored texts and arrays; blocks inside other blocks.
+2. The walls being looked over are kept when the drawing is left another way than Back; "They are right" settles all floors; a gap answered on a second run stays closed; stairs are not added twice.
+3. The symbols read before are offered again only where their device is gone; Undo gives a camera's turn back.
+4. A building made from a file with one refused save leaves nothing half made.
+
+### Drawings: 3D
+1. **Black walls.** The pictures of blocks, concrete, boards and floors were kept in the graphics chip's memory. A phone empties that when it is short of memory or the app was in the background, and those walls stayed
+   black until the app was opened again. They stand in ordinary memory now, and an empty one is painted again (`dw3Cv`, `dw3CvOk` in 32), also the sky, the gas panel and the number plates of the walk.
+2. The last stair and a ramp that go down no longer climb through the roof. Boxes on poles, wall cabinets and their cables are at their height, also in the building's sections.
+3. Models sunk in the wall or in the air, turnstiles and barriers of a size of their own, bath taps, manhole chamber, the sidewalk beside an entrance, a handrail across a doorway.
+4. A closed building gives its memory back.
+
+### What changes in old drawings and records
+- Quantities: the doubled clamp line of boxes on poles goes. A mast on the roof with no fixing chosen has no foundation, J-bolts, earth rod or pit. Lines of several cables between floors count all of them. A kept solar calculation whose size was not typed takes carports in.
+- 3D and building sections: boxes, wall cabinets, square poles, stairs and ramps that go down.
+- Records: SLA of requests named Resolved, Finished or Not completed; hours of lump-sum labour lines on quotations printed again; more columns and number cells in Excel.
+- Ten invented drawings (a hospital of six floors, a data room, a car park, a pole) were compared between v369 and v370: plan, quantities and Excel are the same, 3D differs only in the stairs, ramps and square poles named above.
+- What was lost before does not come back: emptied hours and departments, cut histories, merged devices. Importing the asset file again brings the devices back.
+
+### Files
+New: tests/checks-v370.cjs. No file taken away. Modules changed: 01, 02, 03, 05, 06, 07, 08, 09, 10, 11, 12, 13, 14, 18, 20, 22, 24, 27, 28, 31, 32, 33, 35, 42, 43, 44, 47, 48, 49, 51, 52, 53, 54, 57, 58, 60, 67, 69, 70, 71, 72, 73, 74, 75, 78, 80, 81, 83, 84, 85, 93, 114, 117, sw.js, audit-package.js, tests/browser-test.mjs, tests/checks-v342.cjs, tests/checks-v366.cjs, README, min/.
+
+### Known limits
+- The black walls were seen in William's picture, not made to happen here: the cause is worked out from the code and from which walls were black.
+- What v354 to v369 added (89 to 119) was not read in this review. It was tried together with the corrections: all checks of those versions pass.
+- The older parts of the drawing editor (27 to 41, 45, 51, 55, 56, 59, 60, 62 to 65, 68) were read in full for v347. Here their changes since then were read and they were tried with random edits and invented files, not read whole again.
+- Two crews without a signal who each close a site of the same maintenance round: the last phone to connect overwrites the other. Tap the site again in Maintenance.
+- A schedule takes two areas with a site of the same name as one site.
+- Status names in Arabic or Kurdish are not recognised as closed.
+- Not tried: a real phone, a real browser in this review, paper, the DXF in AutoCAD itself, William's own data.
+
 ## v369 — 2026-12-29
 Built on v368. No new rules, no new APK. Three new modules (117, 118, 119), loaded with the drawing editor.
 

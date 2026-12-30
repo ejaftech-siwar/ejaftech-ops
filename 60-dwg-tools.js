@@ -191,7 +191,8 @@ async function mrNextNo(){
     const ref = doc(db, "reportCounters", `${year}_MR`);
     const n = await Promise.race([runTransaction(db, async tx => {
       const s = await tx.get(ref), d = s.exists() ? s.data() : {};
-      const next = ((d.year === year) ? (d.count || 0) : 0) + 1;
+      let next = ((d.year === year) ? (d.count || 0) : 0) + 1;
+      const taken = refTaken("MR", year); while(taken.has(next)) next++;   // v370: as every number a record keeps (02)
       tx.set(ref, {count:next, year, prefix:"MR"});
       return next;
     }), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000))]);

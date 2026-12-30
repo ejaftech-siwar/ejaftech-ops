@@ -189,7 +189,7 @@ function dwRdOn(x, d){
 // What stands on a road, held by its place along it while the road moves, turns or changes
 function _dwrHold(d, id){
   const H0 = (d.items || []).find(x => x.id === id); if(!H0 || (H0.k !== "rd_road" && H0.k !== "rd_curve")) return null; const L = d.items.filter(x => (x.k === "rd_zeb" || x.k === "rd_ent") && dwRdOn(x, d) === H0); if(!L.length) return null; const R = dwRdRun(H0), F = _dwrFr(H0, d);
-  return {id, len:R.len, L:L.map(x => { const f = _dwrFoot(x, d), m = R.inv(...F.back(f[0], f[1])); return {x, s:m[0], side:m[1] >= 0 ? 1 : -1}; })};
+  return {id, len:R.len, L:L.map(x => { const f = _dwrFoot(x, d), m = R.inv(...F.back(f[0], f[1])); return {x, f, s:m[0], side:m[1] >= 0 ? 1 : -1}; })};
 }
 function _dwrFollow(d, H, scale){
   if(!H) return; const h = (d.items || []).find(x => x.id === H.id); if(!h) return; const R = dwRdRun(h);
@@ -411,7 +411,7 @@ function _dw3rEnt(K, it){
   if(k > 0) L("k", [rg(x0, f, ze), rg(x0 + k, f, ze)], M.kb); const zi = ze + 0.002;
   if(E.ww > k) L("a", [rg(x0 + k, fw, zi), rg(xb, w, zw)], c); if(E.ex > 0) L("b", [rg(xb, w, E.ww > k ? zw : ze), rg(x1, w, 0.02)], c);
   // the sidewalk falls to it on both sides
-  if(E.fl > 0.05 && E.ww > k) [1, -1].forEach(s => { const a = [x0 + k, s * f], b = [xb, s * f], q = [xb, s * w], a1 = [x0 + k, s * fw], P = [], I = [], v = (p, t) => { P.push(p[0], p[1], t); return P.length / 3 - 1; }, tri = (i, j, m) => s > 0 ? I.push(i, j, m) : I.push(i, m, j); const A = v(a, zi), B = v(b, zw), C = v(q, zw), D = v(a1, zi); tri(D, A, B); tri(D, B, C); const m = new THREE.Mesh(_rlGeo(P, I, 0.5), M.wk); m.receiveShadow = true; g.add(m); });
+  if(E.fl > 0.05 && E.ww > k) [1, -1].forEach(s => { const a = [x0 + k, s * f], b = [xb, s * f], q = [xb, s * w], a1 = [x0 + k, s * fw], P = [], I = [], v = (p, t) => { P.push(p[0], p[1], t); return P.length / 3 - 1; }, tri = (i, j, m) => s > 0 ? I.push(i, m, j) : I.push(i, j, m); /* v370: facing up: they faced the ground, so a hole showed in the sidewalk beside every entrance */ const A = v(a, zi), B = v(b, zw), C = v(q, zw), D = v(a1, zi); tri(D, A, B); tri(D, B, C); const m = new THREE.Mesh(_rlGeo(P, I, 0.5), M.wk); m.receiveShadow = true; g.add(m); });
   return g;
 }
 if(typeof dw3MdItem === "function"){
@@ -475,7 +475,11 @@ function _dwrEnds(it, d){ if(!dwRdBig(it)) return null; const u = dwUpm(d) || 1,
 function _dwrEndsBack(it, d, H){ if(!H) return; const m = dwRdPorts(it, d)[H.i]; if(!m) return; it.x = dwRound(Number(it.x) + H.x - m.x, 4); it.y = dwRound(Number(it.y) + H.y - m.y, 4); }
 function _dwrWith(id, run, ends){
   const E = _dwE, d = E && E.d, it = d && (d.items || []).find(x => x.id === id); if(!it || !dwRdIs(it)) return run(); const H = _dwrHold(d, id), P = ends ? _dwrEnds(it, d) : null, r = run(); const now = d.items.find(x => x.id === id); if(!now) return r;
-  if(P) _dwrEndsBack(now, d, P); _dwrFollow(d, H, false); if(H || P) dwEdRenderContent(); return r;
+  if(P) _dwrEndsBack(now, d, P);
+  // v370: a road that is made longer or shorter goes on under its crossings and entrances, as when its end is dragged. They
+  // were held by their distance from its start, which moves too: 20 m more, and the entrance stood 10 m beside its gate.
+  if(H && now.k === "rd_road"){ const R = dwRdRun(now), F = _dwrFr(now, d); if(R.len !== H.len) H.L.forEach(q => { q.s = R.inv(...F.back(q.f[0], q.f[1]))[0]; }); }
+  _dwrFollow(d, H, false); if(H || P) dwEdRenderContent(); return r;
 }
 if(typeof _dwDragTo === "function"){
   const _dwrDragTo = _dwDragTo;
@@ -598,8 +602,12 @@ window.dwSurrOpen = function(){
     <div class="dw-note">All of it is ordinary items: move, stretch, change or delete each one afterwards. One Undo takes everything back. They show on the plan, in the BOQ and in 3D, of this floor and of the whole building.</div></div>
     <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button><button class="btn btn-primary" onclick="dwSurrGo()">Draw it</button></div>`);
 };
-window.dwSurrGo = function(){
+// v370: is some of it there already? A road under the new road's middle, or the same kind of thing about where the new one goes.
+function _dwSurrThere(d, L){ const t = 1.5 * (dwUpm(d) || 1); return L.some(q => q.k === "rd_road" ? !!dwRdHost(d, q.x, q.y, 0) : /^(site_area|site_fence|pk_bays|pk_cp)$/.test(q.k) && (d.items || []).some(x => x.k === q.k && Math.hypot(Number(x.x) - q.x, Number(x.y) - q.y) < t)); }
+window.dwSurrGo = async function(){
   const E = _dwE, a = document.activeElement; if(a && a.blur) a.blur(); if(!E || !E.canEdit) return; const L = dwSurrItems(E.d, window._dwSurr); dwSheetClose(); if(!L.length) return toast("Draw the walls of the building first, then its surroundings");
+  // v370: pressed a second time, all of it was drawn on the first ones and the quantities doubled without a word
+  if(_dwSurrThere(E.d, L) && (!await uiConfirm("A road, a car park or a garden is drawn here already. Drawn again, they lie on each other and are counted twice.\n\nTo change what is there, tap it. To start anew, delete it or undo it first.", {title:"Drawn already", okText:"Draw it again", danger:false}) || _dwE !== E || !E.canEdit)) return;
   dwEdBegin(); const d = E.d, made = []; L.forEach(q => { const it = {id:dwId("i"), k:q.k, x:q.x, y:q.y, a:q.a, tag:dwNextTag(q.k, d), p:Object.assign(dwDefaultProps(q.k), q.p)}; d.items.push(it); made.push(it); });
   made.filter(it => it.k === "rd_ent" || it.k === "rd_zeb").forEach(it => dwRdSeat(it, d, 3 * (dwUpm(d) || 1))); try{ dwLblPlace(d, made); }catch(e){ console.warn("labels", e); } E.sel = null; dwEdChanged(); dwSetMode("select"); dwEdFit(); dwEdApplyView(); dwEdKeepView(); dwEdHint(`${made.length} items drawn round the building \u2014 tap one to change it, or look at them in 3D`, 5000);
 };

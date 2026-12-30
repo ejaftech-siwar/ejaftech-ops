@@ -849,7 +849,7 @@ window.viewReportLog = async function(){
           const pfx=r.prefix||String(r.refNo||"").split("-")[0];
           return `<tr>
             <td style="font-weight:700;color:var(--t03308B,#03308B);white-space:nowrap">${escapeHtml(r.refNo||"—")}</td>
-            <td><span style="font-size:9px;background:var(--tF0F4FF,#F0F4FF);color:var(--t03308B,#03308B);padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml((window.REF_TYPE_LABEL||{})[pfx]||r.reportType||"—")}</span></td>
+            <td><span style="font-size:9px;background:var(--tF0F4FF,#F0F4FF);color:var(--t03308B,#03308B);padding:1px 8px;border-radius:8px;font-weight:700">${escapeHtml((window.REF_TYPE_LABEL||{})[pfx]||(window.REF_TYPE_LABEL||{})[(window.REF_PREFIX||{})[r.reportType]]||r.reportType||"—")}</span></td>
             <td style="font-size:11px">${escapeHtml(r.exportedByName||r.exportedBy||"—")}</td>
             <td style="font-size:11px">${escapeHtml(r.period||"—")}</td>
             <td style="font-size:11px;white-space:nowrap">${r.at?new Date(r.at).toLocaleString("en-GB",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"—"}</td>
@@ -936,7 +936,7 @@ function renderShare(){
   <div class="card" style="background:linear-gradient(135deg,var(--t1B3A6B,#1B3A6B),var(--t2E5FA3,#2E5FA3));color:white">
     <div class="card-title" style="color:var(--acc,#C9A84C)">🔒 Backup & Restore</div>
     <p style="font-size:13px;color:var(--tB8CFE8,#B8CFE8);line-height:1.6;margin-bottom:14px">
-      Download a complete backup of all your data as JSON. Keep it safe — if anything happens, you can restore it instantly.
+      Download a backup of all your records as JSON. Keep it safe — if anything happens, you can restore it instantly. The plans under the drawings, photos pinned on a drawing and files attached to QHSE records are too large for it: they stay in the database only.
     </p>
     <div style="background:rgba(255,255,255,0.1);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--tB8CFE8,#B8CFE8)">
       Current data: ${state.daily.length} daily logs · ${state.overtime.length} overtime · ${state.travel.length} travel · ${state.leaves.length} leaves · ${state.departments.length} departments · ${state.projects.length} projects · ${state.users.length} users
@@ -1039,7 +1039,7 @@ function renderRecycleBin(){
           </select> days.
           ${due?'<span style="color:#E65100;font-weight:700"> ⚠ Backup due!</span>':' <span style="color:#2E7D32;font-weight:700">✓ On schedule</span>'}
         </div>
-        <div style="font-size:10px;color:var(--muted);margin-top:4px">Downloads a full JSON snapshot of ALL data (entries, projects, assets, clients, requests, maintenance…). Keep it in Drive/OneDrive. The bell reminds you when a backup is due.</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">Downloads a full JSON snapshot of ALL data (entries, projects, assets, clients, requests, maintenance…). Keep it in Drive/OneDrive. The plans under the drawings, photos pinned on a drawing and files attached to QHSE records are too large for it: they stay in the database only. The bell reminds you when a backup is due.</div>
       </div>
       <button class="btn btn-primary" style="background:var(--acc,#C9A84C);color:var(--acc-on,#1B3A6B);font-weight:700;border:none" onclick="runFullBackup()">⬇ Backup now</button>
     </div>
@@ -1073,6 +1073,20 @@ function renderRecycleBin(){
 }
 window.restoreTrash=async function(id){
   const t=(state.trash||[]).find(x=>x.id===id); if(!t)return;
+  // v370: the record may live again (a phone that was offline saved it back, a restored backup).
+  // Restore then wrote the old copy over what was entered since, without a word.
+  let cur=null;
+  try{ const {db,doc,getDoc}=window.__fb, s=await bootRace(getDoc(doc(db,t.origCol,t.origId)),5000,null); if(s&&s.exists()) cur=s.data(); }catch(e){}
+  const flat=o=>JSON.stringify(o,(k,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort((a,b)=>a[0]<b[0]?-1:1)):v);
+  if(cur && flat(cur)!==flat(t.data) && !await uiConfirm(`This record is in the app again, and it is not the same as the copy in the bin.\n\nReplace it with the copy from ${fmtDate(tsDay(t.deletedAt))}? What was entered in it since then is lost.`,{okText:"Replace it",danger:true,title:"This record is in use"})) return;
+  // v370: somebody renamed while their entry was in the bin: it comes back under their present
+  // name. Under the old one it was in none of their hours, and they did not see it.
+  const now={}, who=[...(state.nametagEmployees||[]).map(e=>[e.name,e.formerNames]),...(state.users||[]).map(u=>[u.employeeName,u.formerNames])];
+  EMP_NAME_FIELDS.filter(f=>f.col===t.origCol).forEach(f=>{
+    const k=_nmKey((t.data||{})[f.field]); if(!k || who.some(w=>_nmKey(w[0])===k)) return;
+    const w=who.find(w=>w[0] && (Array.isArray(w[1])?w[1]:[]).some(x=>_nmKey(x)===k)); if(w) now[f.field]=String(w[0]).trim();
+  });
+  if(Object.keys(now).length) t.data={...t.data,...now};
   // v341: with no connection setDoc never answers, so the bin copy stayed and
   // nothing was said; and a refused restore must keep the bin copy.
   try{ await _ackWrite(putBack(t.origCol, t.origId, t.data)); }
@@ -1082,10 +1096,10 @@ window.restoreTrash=async function(id){
   // in the bin: it comes back under the old name and is counted nowhere, so say so.
   const d=t.data||{}, has=(l,n)=>(state[l]||[]).some(x=>String(x.name||"").trim()===n);
   const old=t.origCol==="projects" ? [] : projectList(d).filter(p=>!has("projects",p));
-  if(d.dept && !has("departments",String(d.dept).trim())) old.push(d.dept);
+  if(d.dept && !has("departments",String(d.dept).trim())) old.push(...String(d.dept).split(", ").filter(x=>!has("departments",x.trim())));   // v370: a shared trip holds two
   if(d.branch && !has("branches",String(d.branch).trim())) old.push(d.branch);
   if(old.length) toast(`⚠ Restored, but “${[...new Set(old)].join("”, “")}” is not in your lists any more (renamed or deleted since). Open the record and choose the present name.`, 10000);
-  else toast(`♻ Restored to ${t.origCol} ✓`);
+  else toast(`♻ Restored to ${t.origCol} ✓`+(Object.keys(now).length?` — now under ${[...new Set(Object.values(now))].join(", ")}`:""));
   render();
 };
 window.purgeTrashItem=async function(id){

@@ -133,6 +133,14 @@ function renderProjects(){
   return h;
 }
 
+// v370: a rename moves (or, for a project, counts) every record that carries the name. On a phone
+// new to the account the entries older than 120 days, or a whole list, can still be on their way:
+// they kept the old name, cut off from the person, the department or the project.
+function _renameHold(){
+  if(winAllLoaded() && !(window._loadedCols && SYNC_SUBS.some(s=>!window._loadedCols.has(s[0])))) return false;
+  toast("\u26a0 Not renamed: the older records are still on their way to this phone. Try again in a moment, on a good signal", 6000);
+  return true;
+}
 async function saveProj(){
   if(!isAdmin()) return toast("Admin only");
   const form=projForm, id=projEditId;   // v359: a rename takes a while; another form may be opened meanwhile
@@ -230,6 +238,7 @@ async function saveLoc(){
     if(existing && existing.name !== name) oldName = existing.name;
   }
   if(oldName && !isAdmin()) return toast("Only Admin can rename locations");
+  if(oldName && _renameHold()) return;   // v370
   if(oldName){
     const affected = state.daily.filter(r=>hasPlace(r,"location",oldName)).length
       + state.overtime.filter(r=>hasPlace(r,"location",oldName)).length
@@ -241,6 +250,8 @@ async function saveLoc(){
 
   if(oldName){
     const synced = await cascadeRenameLocation(oldName, name);
+    if(state.globalLocationFilter===oldName) state.globalLocationFilter = name;   // v370: a filter left on the old name showed empty reports
+    if(dailyLocFilter===oldName) dailyLocFilter = name;
     if(!window._cascadeFailed) toast(`✓ Renamed & synced ${synced} record(s)`);
   } else {
     saveToast("Saved ✓");
@@ -540,6 +551,7 @@ async function saveUser(){
     const _old = (state.users||[]).find(u=>u.id===userEditId) || {};
     const oldTracked = String(_old.employeeName||"").trim(), newTracked = String(trackedName||"").trim();
     let renameFrom = "";
+    if(oldTracked && newTracked && oldTracked !== newTracked && _renameHold()) return;   // v370
     if(oldTracked && newTracked && oldTracked !== newTracked && typeof employeeRenameImpact === "function"){
       const imp = employeeRenameImpact(oldTracked);
       if(imp.total > 0){
@@ -810,8 +822,11 @@ async function saveNametagEmp(){
   if(name.length < 2) return toast("Name must be at least 2 characters");
 
   // Check duplicate against both users AND nametags
+  // v370: but not against the person's own sign-in account. Whoever had a nametag first and an
+  // account later could not be edited here at all: "already exists" (no last day, type or branch).
+  const own = nametagEditId ? _nmKey(((state.nametagEmployees||[]).find(e=>e.id===nametagEditId)||{}).name) : "";
   const allNames = [
-    ...state.users.map(u=>(u.employeeName||u.name||"").toLowerCase()),
+    ...state.users.map(u=>(u.employeeName||u.name||"").toLowerCase()).filter(n=>!own || n.trim()!==own),
     ...(state.nametagEmployees||[]).filter(e=>e.id!==nametagEditId).map(e=>(e.name||"").toLowerCase()),
   ];
   if(allNames.includes(name.toLowerCase())) return toast(`"${name}" already exists`);
@@ -839,6 +854,7 @@ async function saveNametagEmp(){
     const existing = (state.nametagEmployees||[]).find(e=>e.id===nametagEditId);
     if(existing && existing.name !== name) oldName = existing.name;
   }
+  if(oldName && _renameHold()) return;   // v370
 
   try {
     // If the name changed, say what carries it and confirm (v290: everything
@@ -1309,6 +1325,7 @@ async function saveDept(){
     if(existing && existing.name !== name) oldName = existing.name;
   }
   if(oldName && !isAdmin()) return toast("Only Admin can rename departments");
+  if(oldName && _renameHold()) return;   // v370
   if(oldName){
     const affected = deptRenameJobs(oldName, name).length;   // v342: counts exactly what will move
     if(affected > 0 && !await uiConfirm(`Rename "${oldName}" → "${name}"?\n\nThis will update ${affected} record(s): work entries, the projects of this department and the people and vehicles in it.\n\nThis cannot be undone.`, {okText:"Rename", danger:false})) return;
@@ -1318,6 +1335,8 @@ async function saveDept(){
 
   if(oldName){
     const synced = await cascadeRenameDepartment(oldName, name);
+    if(state.globalTaskDeptFilter===oldName) state.globalTaskDeptFilter = name;   // v370: as for a branch
+    if(state.globalEmpDeptFilter===oldName) state.globalEmpDeptFilter = name;
     if(!window._cascadeFailed) toast(`✓ Renamed & synced ${synced} record(s)`);
   } else {
     saveToast("Saved ✓");

@@ -4,7 +4,11 @@ async function _sheetRows(file){
   const csv = /\.csv$/i.test(file.name||"");
   const wb = csv ? XLSX.read((await file.text()).replace(/^\uFEFF/, ""), {type:"string", raw:true})
                  : XLSX.read(await file.arrayBuffer(), {type:"array"});
-  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:""});
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:""});
+  // v370: the headings may stand under a title, as in the app's own Asset Report:
+  // exported, edited and imported again, its title was read as the headings.
+  const h = rows.slice(0,10).findIndex(r => r.some(c => /^(project( name)?|(ال)?مشروع|اسم المشروع)$/i.test(String(c||"").trim())));
+  return h > 0 ? rows.slice(h) : rows;
 }
 async function parseImportFile(file, deptName){
   if(!await needLib("XLSX","the spreadsheet reader")) return;
@@ -75,7 +79,7 @@ function buildImportMap(rows, ci){
       if(said || !(sName in map[pName][areaKey].sites)) map[pName][areaKey].sites[sName] = active;
     } else if(said){
       // row defines just an area (its status applies to the area)
-      map[pName][areaKey].active = active;
+      map[pName][areaKey].active = active; map[pName][areaKey].said = true;   // v370: "Active" is said, not only assumed
     }
   }
   return map;
@@ -153,7 +157,7 @@ async function mergeImport(map, deptName){
       const incoming = incomingAreas[aName];
       let area = placeFind(areas, aName);   // v343: a file with a former name finds the renamed area
       if(!area){ area = {name:aName, active:incoming.active!==false, sites:[]}; areas.push(area); }
-      else if(incoming.active===false){ area.active = false; }  // status update from file
+      else if(incoming.active===false || incoming.said){ area.active = incoming.active!==false; }  // status update from file; v370: also back to Active
       // Merge sites
       for(const sName of Object.keys(incoming.sites)){
         const sActive = incoming.sites[sName];
@@ -631,6 +635,12 @@ function toDateStr(v){
   return s;                                     // already a date string / other text
 }
 
+// v370: "N/A" or "-" in the Serial column is no serial. Every device written so
+// was taken for one and the same, and only the last of them came in.
+function _realSerial(v){
+  const s=String(v==null?"":v).trim();
+  return /^([-\u2013\u2014_.\/\\?*\s]+|0+|x{2,}|n\s*[\/.]?\s*a\.?|nil|none|null|no|no serial( number)?|not available|tbd|tba|tbc|unknown|pending|\u0644\u0627 \u064a\u0648\u062c\u062f|\u0628\u062f\u0648\u0646|\u063a\u064a\u0631 \u0645\u062a\u0648\u0641\u0631)$/i.test(s) ? "" : s;
+}
 async function processAssetImport(rows, ci){
   toast("Processing...");
   const low = v => String(v||"").trim().toLowerCase();
@@ -656,15 +666,17 @@ async function processAssetImport(rows, ci){
   const compositeKey = (proj, site, name, code, model) =>
     [proj, site, name, code, model].map(low).join("|");
   (state.devices||[]).forEach(d=>{
-    if(d.serialNumber) devBySerial[low(d.serialNumber)] = {id:d.id};
+    if(_realSerial(d.serialNumber)) devBySerial[low(d.serialNumber)] = {id:d.id, was:d};
     else {
-      devByComposite[compositeKey(d.project, d.site, d.deviceName, d.deviceCode, d.model)] = {id:d.id};
-      if(d.deviceCode) devByTag[low(d.project)+"|"+low(d.deviceCode)] = {id:d.id};
+      const ck = compositeKey(d.project, d.site, d.deviceName, d.deviceCode, d.model), e = {id:d.id, was:d};
+      devByComposite[ck] = e;
+      if(d.ipAddress) devByComposite[ck+"|"+low(d.ipAddress)] = e;   // v370: alike but for the address
+      if(d.deviceCode) devByTag[low(d.project)+"|"+low(d.deviceCode)] = {id:d.id, was:d};
     }
   });
 
   const deviceWrites = []; // {id?, data}
-  let newProjects=0, newDevices=0, updDevices=0, newSites=0, badDates=0;
+  let newProjects=0, newDevices=0, updDevices=0, newSites=0, badDates=0, twice=0;
   // A date no one can read for certain (05/02/2028) is left out and counted.
   const dateOf = v => { const d = csvNormDate(toDateStr(v)); if(!d.ok) badDates++; return d.ok ? d.value : ""; };
 
@@ -698,7 +710,7 @@ async function processAssetImport(rows, ci){
     // Device — created when Serial is present OR any device attribute is filled.
     // Devices WITHOUT a serial are matched by a composite key (Project | Site |
     // Device Name | Device Code | Model) so re-imports update them, not duplicate.
-    const serial = get("serial");
+    const serial = _realSerial(get("serial"));
     // v342: only what the row carries. A blank cell or a column the file does
     // not have used to erase the stored IP, model, vendor… of the device.
     const dData = { project: proj.name };
@@ -713,13 +725,23 @@ async function processAssetImport(rows, ci){
     if(hasDeviceData){
       const ck = compositeKey(proj.name, dData.site, dData.deviceName, dData.deviceCode, dData.model);
       const tag = low(proj.name)+"|"+low(dData.deviceCode);
-      const ex = serial ? (devBySerial[low(serial)] || (dData.deviceCode ? devByTag[tag] : null))
-                        : devByComposite[ck];
+      const cki = ck+"|"+low(dData.ipAddress);
+      let ex = serial ? (devBySerial[low(serial)] || (dData.deviceCode ? devByTag[tag] : null))
+                        : ((dData.ipAddress && devByComposite[cki]) || devByComposite[ck]);
+      // v370: two cameras of one model on a site, no serial yet, are two devices when
+      // their addresses differ: the second took the place of the first.
+      if(!serial && ex && ex.write && dData.ipAddress && ex.write.data.ipAddress && low(ex.write.data.ipAddress)!==low(dData.ipAddress)) ex = null;
+      if(serial && ex && ex.write && low(ex.write.data.serialNumber)===low(serial)) twice++;
+      // v370: a device that moved keeps no area, site or code of the place it left
+      const was = ex && ex.was, moved = was && low(was.project)!==low(proj.name);
+      if(moved) ["projectCode","area","site"].forEach(k=>{ if(!(k in dData) && was[k]) dData[k] = ""; });
+      else if(was && was.site && dData.area && !dData.site && low(was.area)!==low(dData.area)) dData.site = "";
       if(ex && ex.write){ Object.assign(ex.write.data, dData); }           // the same device twice in this file: one record
       else if(ex){ ex.write = {id:ex.id, data:dData}; deviceWrites.push(ex.write); updDevices++; }
       else {
         const w = {id:null, data:dData}; deviceWrites.push(w); newDevices++;
-        if(serial) devBySerial[low(serial)] = {id:null, write:w}; else devByComposite[ck] = {id:null, write:w};
+        const e = {id:null, write:w};
+        if(serial) devBySerial[low(serial)] = e; else { devByComposite[ck] = e; if(dData.ipAddress) devByComposite[cki] = e; }
       }
       if(serial && ex){ devBySerial[low(serial)] = ex; delete devByTag[tag]; }
     }
@@ -729,7 +751,7 @@ async function processAssetImport(rows, ci){
   if(projWrites.length===0 && newDevices===0 && updDevices===0){
     return toast("Nothing to import (no valid rows)");
   }
-  if(!await uiConfirm(`Import summary:\n\n• ${newProjects} new project(s)\n• ${newSites} new site(s)\n• ${newDevices} new device(s)\n• ${updDevices} device(s) updated${badDates?`\n\n⚠ ${badDates} date(s) can be read two ways or are not dates; they are left out. Write them as YYYY-MM-DD.`:""}\n\nProceed? (merge — nothing deleted; a blank cell keeps what is stored)`)) return;
+  if(!await uiConfirm(`Import summary:\n\n• ${newProjects} new project(s)\n• ${newSites} new site(s)\n• ${newDevices} new device(s)\n• ${updDevices} device(s) updated${twice?`\n\n⚠ ${twice} row(s) repeat a serial number of this file. A serial is one device: the last row with it counts.`:""}${badDates?`\n\n⚠ ${badDates} date(s) can be read two ways or are not dates; they are left out. Write them as YYYY-MM-DD.`:""}\n\nProceed? (merge — nothing deleted; a blank cell keeps what is stored)`)) return;
 
   toast("Importing...");
   const {db, doc, setDoc} = window.__fb;
@@ -1884,7 +1906,27 @@ function _pmScopeMatch(s,r){
   const A=_pmAreasOf(s), S=_pmSitesOf(s), rA=_pmPlaces(r,"area"), rS=_pmPlaces(r,"site");
   if(S.length && !S.some(x=>rS.includes(x))) return false;
   if(A.length && !A.some(x=>rA.includes(x))) return false;
-  return true;
+  return !(s.system && _pmSysFit(s,r)<0);
+}
+// v370: a visit whose category (or device) names one system closed the round of
+// another system of the same project, whichever was due first: the Access Control
+// visit moved the CCTV check three months on. 1: the same system, -1: another
+// one, 0: nothing is said about it (category "Maintenance", a schedule without one).
+function _pmSysFit(s,r){
+  if(s.deviceSerial) return 0;                      // the device itself has matched
+  const id=n=>{ const e=elvSubForName(n); return e?e.id:""; }, low=n=>String(n||"").trim().toLowerCase(), a=low(s.system);
+  if(!a) return 0;
+  if([r.system,r.taskCategory,r.taskSubcategory].some(n=>low(n)===a)) return 1;
+  const dev=r.deviceSerial?(state.devices||[]).find(d=>d.serialNumber===r.deviceSerial):null;
+  const k=id(s.system), v=id(r.system)||id(r.taskCategory)||id(r.taskSubcategory)||(dev?id(dev.system):"");
+  return !k||!v ? 0 : k===v ? 1 : -1;
+}
+// v370: the rounds done are the record of the maintenance (PM Report, client page).
+// Only the last 20 were kept: a weekly check lost its first rounds after five months.
+function _pmHist(list){
+  let L=list.slice(0,500);
+  while(L.length>20 && JSON.stringify(L).length>400000) L=L.slice(0,Math.floor(L.length*0.8));   // one record holds 1 MB
+  return L;
 }
 // Sessions logged since the round started (after lastDone)
 function pmOpenSessions(s){
@@ -1901,7 +1943,7 @@ window.pmOnDailySaved=function(rec,isFinal,isNew){
   try{
     const cands=(state.pmSchedules||[]).filter(s=>s.active!==false&&_pmScopeMatch(s,rec));
     if(!cands.length){ if(isFinal) setTimeout(()=>toast("⚠ No matching maintenance schedule for this scope"),400); return; }
-    const score=s=>(s.deviceSerial?8:0)+(_pmSitesOf(s).length?4:0)+(_pmAreasOf(s).length?2:0)+1;    // most specific wins
+    const score=s=>(s.deviceSerial?8:0)+(_pmSitesOf(s).length?4:0)+(_pmAreasOf(s).length?2:0)+1+(_pmSysFit(s,rec)>0?0.5:0);    // most specific wins; v370: then the one of the visit's system
     const s=cands.sort((x,y)=>score(y)-score(x)||pmNextDue(x).localeCompare(pmNextDue(y)))[0];
     if(!isFinal && s.lastDone && String(rec.date||"")<=String(s.lastDone)) return;   // v342: a crew mate's entry of a round already closed starts nothing
     let sessions=pmOpenSessions(s).length; if(sessions<1) sessions=1;   // local snapshot may lag by one
@@ -1913,7 +1955,7 @@ window.pmOnDailySaved=function(rec,isFinal,isNew){
       const d=rec.date||today(), h=s.history||[];
       if(isNew && !h.some(x=>x.date===d)){
         const by=(state.profile&&(state.profile.name||state.profile.email))||"";
-        fbSave("pmSchedules",{...s, history:[...h,{date:d,by,sessions:1}].sort((x,y)=>String(y.date).localeCompare(String(x.date))).slice(0,20)});
+        fbSave("pmSchedules",{...s, history:_pmHist([...h,{date:d,by,sessions:1}].sort((x,y)=>String(y.date).localeCompare(String(x.date))))});
       }
       if(isNew) setTimeout(()=>toast(`🛠 ${s.title}: this round was closed on ${fmtDate(s.lastDone)} — next due stays ${fmtDate(pmNextDue(s))}`),400);
       return;
@@ -1944,10 +1986,10 @@ window.pmOnDailySaved=function(rec,isFinal,isNew){
 async function _pmCloseRound(s,endDate,sessions,units){
   const by=(state.profile&&(state.profile.name||state.profile.email))||"";
   const entry={date:endDate,by,sessions,...(units&&units.length?{sites:units}:{})};
-  const history=[entry,...(s.history||[])].slice(0,20);
+  const history=_pmHist([entry,...(s.history||[])]);
   if(!(await fbSave("pmSchedules",{...s,lastDone:endDate,history,roundDone:[]}))) return;
   const scope=units&&units.length>1?` · all ${units.length} sites`:"";
-  setTimeout(()=>toast(`🏁 Round closed${scope} — ${sessions} session(s) · next due ${fmtDate(_pmAddDays(endDate,s.freqDays))}`),400);
+  setTimeout(()=>toast(`🏁 ${s.title}: round closed${scope} — ${sessions} session(s) · next due ${fmtDate(_pmAddDays(endDate,s.freqDays))}`),400);
 }
 const _pmProgBadge=(s)=>{const n=pmOpenSessions(s).length;
   let h=n?` <span style="font-size:9px;background:var(--t1B2C45,#1B2C45);color:var(--t8FB4E8,#8FB4E8);padding:1px 7px;border-radius:8px;font-weight:700;vertical-align:1px">⏳ IN PROGRESS · ${n}</span>`:"";
@@ -2259,14 +2301,17 @@ async function togglePM(id){ const s=(state.pmSchedules||[]).find(x=>x.id===id);
 async function markPMDone(id){
   const s=(state.pmSchedules||[]).find(x=>x.id===id); if(!s)return;
   const units=_pmUnitsOf(s);
-  if(units.length>1){
+  // v370: Done tapped a second time the same day (by two people, or to get the offer
+  // of a Daily Log entry again) was kept, and counted in the PM Report, as a second round.
+  const again=s.lastDone===today() && (s.history||[]).some(h=>h.date===today() && !h.initial);
+  if(units.length>1 && !again){
     const left=units.filter(x=>!_pmRoundDone(s).includes(x));
     if(left.length && !await uiConfirm(`This schedule covers ${units.length} sites and ${left.length} are not marked complete yet:\n\n• ${left.join("\n• ")}\n\nMark the WHOLE round done anyway? (renews the due date for all sites)`)) return;
   }
   const by=(state.profile&&(state.profile.name||state.profile.email))||"";
-  const history=[{date:today(),by,...(units.length>1?{sites:units}:{})},...(s.history||[])].slice(0,20);
-  if(!(await fbSave("pmSchedules",{...s,lastDone:today(),history,roundDone:[]}))) return;
-  toast(`✔ ${s.title} — done today. Next due ${fmtDate(_pmAddDays(today(),s.freqDays))}`);
+  const history=_pmHist([{date:today(),by,...(units.length>1?{sites:units}:{})},...(s.history||[])]);
+  if(!again && !(await fbSave("pmSchedules",{...s,lastDone:today(),history,roundDone:[]}))) return;
+  toast(`✔ ${s.title} — ${again?"already marked done":"done"} today. Next due ${fmtDate(_pmAddDays(today(),s.freqDays))}`);
   // Bridge to Daily Log: offer a prefilled work entry tagged with the PM code
   if(await uiConfirm("Log a Daily Log work entry for this maintenance now?")){
     // v347: an entry open for editing was filled with this one, and Update wrote it

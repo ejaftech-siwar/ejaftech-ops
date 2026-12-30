@@ -743,7 +743,7 @@ if('serviceWorker' in navigator){
      }catch(err){}
     }).catch(function(){
       // Fallback: Blob-based SW (network-first for HTML so the app always updates)
-      var swCode = "const CACHE='ejaftech-v369';"
+      var swCode = "const CACHE='ejaftech-v371';"
         + "self.addEventListener('install',e=>self.skipWaiting());"
         + "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));"
         + "self.addEventListener('fetch',e=>{"
@@ -1715,7 +1715,7 @@ window.planImportOpen = async function(input, targetArr){
     const buf = await f.arrayBuffer();
     const pdf = await lib.getDocument({data:new Uint8Array(buf)}).promise;
     if(pdf.numPages === 1){
-      await _planAdd(pdf, 1, targetArr, f.name);
+      await _srJob(() => _planAdd(pdf, 1, targetArr, f.name));
       return;
     }
     window._planPick = {doc:pdf, pages:pdf.numPages, name:f.name, target:targetArr, chosen:{1:true}};
@@ -1738,7 +1738,7 @@ window.planPickConfirm = async function(){
   if(!pages.length){ toast("Choose at least one page"); return; }
   window._planPick = null;
   render();
-  for(const n of pages){ if(!await _planAdd(P.doc, n, P.target, P.name)) break; }
+  await _srJob(async () => { for(const n of pages){ if(!await _planAdd(P.doc, n, P.target, P.name)) break; } });
 };
 
 async function _planAdd(pdf, pageNo, targetArr, fileName){
@@ -1785,7 +1785,8 @@ function planPickerHTML(){
 // The editing block that sits inside each generator.
 function planBlockHTML(targetArr){
   const arr = window[targetArr] || [];
-  return `${planPickerHTML()}
+  // v370: the pages are chosen in the form they are for: in another form they went, unseen, to the first
+  return `${window._planPick && window._planPick.target === targetArr ? planPickerHTML() : ""}
   <div style="margin-top:10px">
     <label class="btn btn-sm btn-secondary" style="cursor:pointer">\u{1F4D0} Import site plan (PDF)
       <input type="file" accept="application/pdf,.pdf" style="display:none"
@@ -1857,11 +1858,21 @@ const SR_KINDS = {
   trg:   {label:"Technical Reference Guide", state:["_trg"], photos:"_trgNoPhotos", plans:"_trgNoPlans", sigs:["trg_prep","trg_appr"]},
   pmx:   {label:"Multi-System Maintenance Report", state:["_pmx","_pmxSystems"], photos:"_pmxPhotos", plans:"_pmxPlans", sigs:["pmx_prep","pmx_appr","pmx_client"]},
 };
+SR_KINDS.tech.state.push("_srChkItems");   // v370: the check list lines as they were (see _srItems)
 // v342: the saved report open in THIS form, or "" — _srEditId is shared by every
 // form, so a PM report left open made "Update report" on the FM-200 (or any
 // other) form write over that PM report.
+// v370: and each form remembers its own. With a saved PM report and a saved FM-200
+// report both open, or a new one saved in another form, Update stored a second copy.
+window._srEdits = window._srEdits || {};     // {kind: {id, at}}; _srEditId is the one opened last
+function _srEditSet(kind, id, at){
+  if(id){ window._srEdits[kind] = {id, at:at || ""}; window._srEditId = id; window._srEditAt = at || ""; return; }
+  const was = srEditing(kind); delete window._srEdits[kind];
+  if(!was || window._srEditId === was) window._srEditId = (Object.values(window._srEdits).pop() || {}).id || null;
+}
+function _srEditGone(id){ Object.keys(window._srEdits).forEach(k => { if(window._srEdits[k].id === id) _srEditSet(k, null); }); if(window._srEditId === id) window._srEditId = null; }
 function srEditing(kind){
-  const id = window._srEditId;
+  const id = ((window._srEdits || {})[kind] || {}).id || window._srEditId;
   if(!id) return "";
   const r = (state.savedReports||[]).find(x=>x.id===id);
   return (r && r.kind === kind) ? id : "";
@@ -1947,6 +1958,7 @@ function _srSnapshot(kind){
   const k = SR_KINDS[kind]; if(!k) return null;
   const st = {};
   k.state.forEach(name=>{ try{ st[name] = JSON.parse(JSON.stringify(window[name] ?? null)); }catch(e){ st[name] = null; } });
+  if(kind === "tech") try{ st._srChkItems = {}; _srBlocks(sysTemplate(window._srTpl)).forEach(b => { st._srChkItems[b.key] = b.items.slice(); }); }catch(e){}   // v370
   return st;
 }
 
@@ -1964,7 +1976,7 @@ function _srLeaves(kind){
   const k = SR_KINDS[kind], out = new Set(), len = x => { const d = String((x && x.data) || ""); return d.length + d.slice(-16); };
   const walk = (v, p) => { if(v && typeof v === "object") Object.keys(v).forEach(x => walk(v[x], p + "." + x));
     else if(v !== null && v !== undefined && v !== "" && v !== false && v !== "Pass") out.add(p + "=" + (typeof v === "string" && v.length > 4000 ? v.length + v.slice(-40) : v)); };
-  k.state.forEach(n => { if(!["_srTpl", "_srMode", "_fmView"].includes(n)) walk(window[n], n); });
+  k.state.forEach(n => { if(!["_srTpl", "_srMode", "_fmView", "_srChkItems"].includes(n)) walk(window[n], n); });
   [k.photos, k.plans].forEach(n => (window[n] || []).forEach((x, i) => out.add(n + i + "=" + len(x) + "|" + ((x && (x.caption || x.note)) || ""))));
   (k.sigs || []).forEach(n => { const g = (window._sigStore || {})[n]; if(g) out.add(n + "=" + g.length); });
   return out;
@@ -1984,7 +1996,8 @@ window.srStartNew = async function(kind){
 // first had written. true: save over it, false: keep both, null: not now.
 async function _srClash(id){
   const cur = (state.savedReports||[]).find(x=>x.id===id);
-  if(!cur || !window._srEditAt || cur.savedAt === window._srEditAt) return true;
+  const opened = (Object.values(window._srEdits).find(e => e.id === id) || {at:window._srEditAt}).at;   // v370
+  if(!cur || !opened || cur.savedAt === opened) return true;
   const d = new Date(cur.savedAt||""), at = isNaN(d) ? "" : " at " + d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
   return uiChoose(`${cur.savedBy || "Someone else"} saved this report${at}, after you had opened it.`, [
     {label:"Save mine as a separate report", v:false, primary:true},
@@ -1993,6 +2006,12 @@ async function _srClash(id){
 Object.assign(window, {_srMark, _srTouched, _srClash});
 // v347: a photo takes a moment to prepare. Save, tapped before it was ready, stored
 // the report without it, and the photo then appeared in the next report.
+// v370: and so do the pages of a drawing: Save pressed meanwhile stored the report
+// without them, and those not drawn yet went into the next report.
+function _srJob(run){
+  const j = window._srPhotoJob, p = (j ? j.then(() => {}, () => {}).then(run) : Promise.resolve(run())).finally(() => { if(window._srPhotoJob === p) window._srPhotoJob = null; });
+  window._srPhotoJob = p; return p;
+}
 async function _srPhotosReady(){
   const j = window._srPhotoJob; if(!j) return;
   toast("Adding the photos first\u2026");
@@ -2079,10 +2098,10 @@ window.srSaveReport = async function(kind, withPhotos){
   if(!(await fbSave("savedReports", rec))) return;
   const now0 = _srLeaves(kind);
   if(now0.size !== was0.size || [...now0].some(x => !was0.has(x))){   // v347: typed on while it was saving: the form was emptied over it
-    window._srEditId = rec.id; window._srEditAt = rec.savedAt; _srWas[kind] = was0; render();
+    _srEditSet(kind, rec.id, rec.savedAt); _srWas[kind] = was0; render();
     return saveToast("Report saved \u2713 \u2014 what you added since is still in the form: save again");
   }
-  window._srEditId = null;
+  _srEditSet(kind, null);
   srClearDirty();
   srNewReport(kind);
   const left = [dropped ? `${dropped} photo${dropped>1?"s":""}${lost ? ` and ${lost > 1 ? "their comments" : "its comment"}` : ""}` : "", plansDropped ? `${plansDropped} drawing${plansDropped>1?"s":""}` : ""].filter(Boolean).join(" and ");
@@ -2112,7 +2131,7 @@ window.srNewReport = function(kind){
   window[k.photos] = [];
   if(k.plans) window[k.plans] = [];
   _srSigsPut(kind, null);                                    // v342
-  if(srEditing(kind)) window._srEditId = null;               // v342: only this form's own report
+  if(srEditing(kind)) _srEditSet(kind, null);                // v342: only this form's own report
   _srMark(kind);
   render();
   try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){ try{ window.scrollTo(0,0); }catch(_){} }
@@ -2146,7 +2165,7 @@ window.srOpenReport = async function(id){
   // print-resolution originals.
   if(k.plans) window[k.plans] = (r.plans||[]).map(p=>({data:p.data, page:p.page||1,
       name:p.name||"", caption:p.caption||"", reference:true, w:p.fullW||0, h:p.fullH||0}));
-  window._srEditId = r.id; window._srEditAt = r.savedAt || "";
+  _srEditSet(r.kind, r.id, r.savedAt);
   _srMark(r.kind);
   render();
   try{ window.scrollTo({top:0, behavior:"smooth"}); }catch(e){}
@@ -2161,14 +2180,14 @@ window.srDeleteReport = async function(id){
     if(_r && _r.kind === "trg" && typeof _trgDeleteAssets === "function"){
       if(!confirm(`Delete "${_r.title||"this guide"}" and all its pages? An admin can restore it from the Recycle Bin for 30 days.`)) return;
       if(!await fbDelete("savedReports", id)) return;          // fbDelete has said why
-      if(window._srEditId===id) window._srEditId=null;
+      _srEditGone(id);
       render(); toast("Guide deleted");
       return;
     } }
   const r = (state.savedReports||[]).find(x=>x.id===id);
   if(!r) return;
   if(!confirm(`Delete "${r.title||r.kindLabel}"? An admin can restore it from the Recycle Bin for 30 days.`)) return;
-  try{ if(!(await fbDelete("savedReports", id))) return; if(window._srEditId===id) window._srEditId=null; render(); toast("Report deleted"); }
+  try{ if(!(await fbDelete("savedReports", id))) return; _srEditGone(id); render(); toast("Report deleted"); }
   catch(e){ toast("Could not delete that report"); }
 };
 
@@ -2700,6 +2719,11 @@ window._srPlans=window._srPlans||[];
 window._srSubs=window._srSubs||[];    // selected ELV sub-system ids (integrated report)
 window._srInt=window._srInt||{};      // {"a>b": {s,r}} interface verification results
 window._srIntX=window._srIntX||[];    // custom interfaces [{d,s,r}]
+// v370: a result is kept by the number of its line. When the check list was edited
+// (Technical Classifications) after a report was saved, the report opened again with
+// its FAIL beside another item. A saved report now keeps its own lines: {key:[text]}.
+window._srChkItems=window._srChkItems||{};
+function _srItems(key){ const L=(window._srChkItems||{})[key]; return Array.isArray(L)&&L.length ? L : getSysCheckItems(key); }
 
 // ── Integrated-report helpers ──
 window.srToggleSub=function(id){
@@ -2731,10 +2755,10 @@ window.srAddInt=function(){ window._srIntX.push({d:"",s:"Pass",r:""}); render();
 window.srDelInt=function(i){ window._srIntX.splice(i,1); render(); };
 // Every checklist block the report prints: one per sub-system, then the common one
 function _srBlocks(tpl){
-  if(!tpl.multi) return [{key:tpl.id,name:tpl.name,icon:tpl.icon,color:tpl.color,items:getSysCheckItems(tpl.id)}];
+  if(!tpl.multi) return [{key:tpl.id,name:tpl.name,icon:tpl.icon,color:tpl.color,items:_srItems(tpl.id)}];
   const subs=window._srSubs.map(id=>elvSub(id)).filter(Boolean)
-    .map(s=>({key:s.id,name:s.name,icon:s.icon,color:s.color,items:getSysCheckItems(s.id)}));
-  return subs.concat([{key:tpl.id,name:"Common Infrastructure & Integration",icon:tpl.icon,color:tpl.color,items:getSysCheckItems(tpl.id)}]);
+    .map(s=>({key:s.id,name:s.name,icon:s.icon,color:s.color,items:_srItems(s.id)}));
+  return subs.concat([{key:tpl.id,name:"Common Infrastructure & Integration",icon:tpl.icon,color:tpl.color,items:_srItems(tpl.id)}]);
 }
 
 function _srChkState(tpl,i){
@@ -2760,7 +2784,7 @@ window.srSetDev=function(i,v,el){
 function srCount(key){
   const el=document.getElementById("sr_cnt_"+key);
   if(!el) return;
-  const items=getSysCheckItems(key);
+  const items=_srItems(key);
   const f=items.filter((_,i)=>_srChkState(key,i).s==="Fail").length;
   el.textContent="("+items.length+(f?" · "+f+" failed":"")+")";
 }
@@ -3149,7 +3173,7 @@ function hdCollect(){
     if(from && d<from) return false;
     if(to   && d>to)   return false;
     return true;
-  }) : [];
+  }).filter((r,i,all)=>!r.refNo || !all.some((x,j)=>j>i && x.refNo===r.refNo && x.reportType===r.reportType)) : [];   // v370: printed three times is one document (newest first: its first issue stays)
   return {m, proj, pname, client, from, to, devices, subs, pms, incidents, entries,
           requests, hours, est, byCat, byEmp, warranty, areas, sla,
           docs, docsError: trail ? (trail.error||null) : null, docsLoaded: !!trail};
@@ -3378,8 +3402,10 @@ window.prLoadFromRecords = function(kind){
   // v342: the same rows every report counts — a night shift's hours on the days
   // they were worked, this project's share of a shared entry (it was left out),
   // and only approved entries where approval is required.
+  // v370: the list offers "Area › Site"; a visit to two sites was found under neither
+  const cut=String(m.site||"").indexOf(" › "), both=r=>cut>0 && hasPlace(r,"area",m.site.slice(0,cut)) && hasPlace(r,"site",m.site.slice(cut+3));
   const rows=apprFilter(rowsInRange(state.daily||[], from, to)).filter(r=>hasProject(r,proj) &&
-    (!m.site || [r.site,r.area,[r.area,r.site].filter(Boolean).join(" › ")].includes(m.site) || hasPlace(r,"site",m.site) || hasPlace(r,"area",m.site)))
+    (!m.site || both(r) || [r.site,r.area,[r.area,r.site].filter(Boolean).join(" › ")].includes(m.site) || hasPlace(r,"site",m.site) || hasPlace(r,"area",m.site)))
     .map(r=>projectPart(r,proj));
   if(!rows.length) return toast("No work entries found for this project in that period");
   rows.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.entryNo||0)-(b.entryNo||0));
@@ -3639,7 +3665,7 @@ window.girekUpdInfoHTML = function(){
 // The build actually running, so nobody has to infer it from behaviour.
 // A single named constant, updated with every release, so the screen can state
 // the build without inferring it from a variable that lives inside a function.
-const APP_BUILD = "v369";
+const APP_BUILD = "v371";
 window.APP_BUILD = APP_BUILD;
 window.runningVersion = function(){ return APP_BUILD; };
 // v342: every saved-report form as it is before anyone types in it, for "start a new one".
@@ -3648,12 +3674,12 @@ Object.values(SR_KINDS).forEach(k => k.state.forEach(n => {
 // v324: one save at a time (see oneSaveWrap in 01-core.js)
 oneSaveWrap(["srSaveReport"]);
 // v347: photos still being prepared are waited for (see _srPhotosReady)
-["pmRptAddPhotos","srAddPhotos","prAddPhotos","fmAddPhotos","prjAddPhotos","pprAddPhotos"].forEach(n => {
+function _srPhotoQueue(n){
   const f = window[n];
-  window[n] = function(input){
-    const j = Promise.resolve(window._srPhotoJob).then(() => {}, () => {}), files = Array.from((input && input.files) || []);
+  window[n] = function(input, ...rest){
+    const files = Array.from((input && input.files) || []);
     if(input) try{ input.value = ""; }catch(e){}
-    const p = j.then(() => f({files, value:""})).finally(() => { if(window._srPhotoJob === p) window._srPhotoJob = null; });
-    window._srPhotoJob = p; return p;
+    return _srJob(() => f({files, value:""}, ...rest));
   };
-});
+}
+["pmRptAddPhotos","srAddPhotos","prAddPhotos","fmAddPhotos","prjAddPhotos","pprAddPhotos"].forEach(_srPhotoQueue);   // v370: and pmxAddPhotos, in 22

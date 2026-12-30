@@ -2090,11 +2090,24 @@ function dailyOverlaps(f, editId){
 async function _dlOverlapGate(f, editId){
   const hit = dailyOverlaps(f, editId);
   if(!hit.length) return true;
+  // v370: an edit that leaves the person, the day and the times as they were adds no
+  // hours. Two entries that crossed already could not be corrected at all by anybody
+  // but an admin: a returned one ("write more") was refused until its times were changed.
+  const was = editId ? (state.daily||[]).find(r => r.id === editId) : null;
+  if(was && ["employee","date","start","end"].every(k => (was[k]||"") === (f[k]||""))) return true;
   const lines = hit.slice(0,4).map(r => `• ${r.entryNo ? formatEntryNo(r.entryNo) + " · " : ""}${fmtDate(r.date)} ${r.start}–${r.end} · ${r.project || "—"}${isRejectedAppr(r) ? " (returned — correct that one instead)" : ""}`).join("\n");
   const msg = `${f.employee} already has work logged inside ${f.start}–${f.end} on ${fmtDate(f.date)}:\n${lines}${hit.length > 4 ? `\n…and ${hit.length - 4} more` : ""}\n\nThe same hours cannot be counted twice — change the start or end time.`;
   if(isAdmin()) return !!(await uiConfirm("Hours overlap\n\n" + msg + "\n\nSave anyway?", {okText:"Save anyway", danger:false}));
   await uiChoose(msg, [{v:"ok", label:"Change the times", primary:true}], {title:"Hours overlap"});
   return false;
+}
+// v370: a project deleted since has no department to give. Saving an old entry of it
+// again (a corrected note) emptied the department, and its hours left that
+// department's totals. The one on the record stays while the project does.
+function _deptKept(dept, f, col, id){
+  if(dept || !id) return dept;
+  const was = (state[col]||[]).find(r => r.id === id), L = projectList(f);
+  return was && was.dept && L.length && L.join("\u0001") === projectList(was).join("\u0001") && !L.some(_dlpProj) ? was.dept : "";
 }
 // v347: a start without its end (End forgotten) was saved as 0:00 hours with
 // "Saved \u2713". The person is told and decides; an edit that leaves the times as
@@ -2104,6 +2117,15 @@ async function _dlTimeGate(f, editId){
   const was = editId ? (state.daily||[]).find(r => r.id === editId) : null;
   if(was && (was.start||"") === (f.start||"") && (was.end||"") === (f.end||"")) return true;
   return !!(await uiConfirm(`The ${f.start ? "end" : "start"} time is missing\n\nThis entry would count 0:00 hours. Save it anyway?`, {okText:"Save anyway", danger:false}));
+}
+// v370: an entry kept from before the times were asked for holds typed hours and no
+// start or end. Correcting anything else on it saved 0:00 hours with "Saved \u2713".
+// Its hours stay until times are typed on it.
+function _dlHours(f){
+  const h = timeToHrs(f.start, f.end);
+  if(h || f.start || f.end || !dailyEditId) return h;
+  const was = (state.daily||[]).find(r => r.id === dailyEditId);
+  return was && !was.start && !was.end ? Number(was.duration) || 0 : 0;
 }
 Object.assign(window,{dailyOverlaps, dlLinkOptions, dlLinkApply, _dlLastEntryOf, _dlFences, _dlApplyPrefill});
 
@@ -2717,14 +2739,14 @@ function renderDailyLog(){
   if(typeof dailyForm.taskStatus === 'undefined') dailyForm.taskStatus = "";
   if(typeof dailyForm.taskCategory === 'undefined') dailyForm.taskCategory = "";
   if(typeof dailyForm.taskSubcategory === 'undefined') dailyForm.taskSubcategory = "";
-  const dur=timeToHrs(dailyForm.start,dailyForm.end);
+  const dur=_dlHours(dailyForm);
   // Say plainly that the shift runs into the next day, and how the hours land.
   // A person entering 23:00 \u2192 05:00 should not have to work out whether the
   // app understood them.
   const _ovn = (typeof isOvernight==="function") && isOvernight(dailyForm);
   const _seg = _ovn && typeof daySegments==="function"
     ? daySegments({...dailyForm, duration:dur}) : null;
-  const dept=projDeptsText(dailyForm);
+  const dept=_deptKept(projDeptsText(dailyForm), dailyForm, "daily", dailyEditId);
   const _dlCompact = _dlIsCompact();       // optional blocks fold on a phone (v277)
   // Use the UNIFIED global filters (employees/branch/staff-dept/task-dept/projects/locations)
   // plus the local "# Entry" filter which only makes sense here in the Daily Log.
@@ -3026,7 +3048,7 @@ function _dailyPieceRecords(f, gpsData, editId){
     rec.start = pc.start; rec.end = pc.end;
     rec.date = pc.dayOffset ? _dateAdd(f.date, pc.dayOffset) : f.date;
     rec.duration = +timeToHrs(pc.start, pc.end).toFixed(4);
-    rec.dept = projDept(p);
+    rec.dept = _deptKept(projDept(p), rec, "daily", editId);
     rec.partsUsed = _dlCleanParts(rec.partsUsed);
     // The "final log of this maintenance round" mark belongs to the
     // Preventive Maintenance code only, not to the other codes' parts.
@@ -3058,6 +3080,10 @@ function _dailyPieceRecords(f, gpsData, editId){
       // its creation stamp. (Its job thread is decided per project above.)
       delete rec.approval; delete rec.approvalNote;
       delete rec.createdAt; delete rec.approvedBy; delete rec.approvedAt;
+      delete rec.approvalBy; delete rec.approvalAt;
+      // v370: a project added to a saved entry is another job. It took the first
+      // one's moves on the Board with it and stood there as Closed on its first day.
+      if(prevRow && !projectList(prevRow).includes(p)) delete rec.wiMoves;
     }
     const isNewRow = !isEditRow;
     const appr = selfRev ? APPR.APPROVED
@@ -3134,7 +3160,7 @@ async function _otSaveSplit(isEdit){
     rec.splitGroup = group; rec.splitIndex = i + 1; rec.splitOf = slices.length;
     const _ok = await fbSave("overtime", {
       ...rec,
-      dept: projDept(sl.project), day: dayName(rec.date),
+      dept: _deptKept(projDept(sl.project), rec, "overtime", isEdit && otEditId), day: dayName(rec.date),
       createdBy: state.profile.uid,
       id: (isEdit && i === 0) ? otEditId : undefined,   // LAST
     });
@@ -3311,7 +3337,10 @@ async function _saveDailyRun(){
     gpsData = { gpsLat:_ag.lat, gpsLng:_ag.lng, gpsAccuracy:_ag.acc||0, gpsAt:dailyForm.arrivedAt||"", gpsSource:"arrival" };
   } else if(!dailyEditId && !isAdmin() && perms.gpsRequired){
     toast("📡 Capturing GPS location...");
-    const gps = await captureGPS();
+    const _f0 = dailyForm, gps = await captureGPS();
+    // v370: finding the position takes up to ten seconds. An older entry opened
+    // meanwhile was saved in its place, with today's position on it, as "Saved \u2713".
+    if(dailyForm !== _f0) return toast("\u26a0 NOT saved \u2014 the form was changed while the location was being found. Press Save again on the entry you want");
     if(gps.denied){
       gpsData = { gpsDenied: gps.reason || "Location denied" };
       saveToast("⚠ Location unavailable — entry saved with 'GPS denied' note");
@@ -3331,8 +3360,8 @@ async function _saveDailyRun(){
   const entryNoToSave = dailyEditId ? undefined : getNextDailyEntryNo();
   const savedRecord = {
     ...dailyForm,
-    duration:+timeToHrs(dailyForm.start,dailyForm.end).toFixed(4),
-    dept:projDept(dailyForm.project),
+    duration:+_dlHours(dailyForm).toFixed(4),   // v370
+    dept:_deptKept(projDept(dailyForm.project), dailyForm, "daily", dailyEditId),
     ...(entryNoToSave ? {entryNo: entryNoToSave} : {}),
     // Material consumption, sanitised: the spread above would persist blank
     // lines and string quantities. Each line keeps its OWN price so a later
@@ -3558,7 +3587,17 @@ async function flushTaskEmailBuffer(){
     // v332: each code has its own description now; the e-mail gives every
     // code with what was done under it, instead of only the first code's.
     const _codes = [...new Set(mine.map(e => String(e.projectCode||"").trim()).filter(Boolean))];
-    if(_codes.length > 1){
+    // v370: an entry on several projects was e-mailed as all its hours on the first
+    // one, with the first one's text; the others were not in the e-mail at all.
+    const _projs = [...new Set(mine.map(e => String(e.project||"").trim()).filter(Boolean))];
+    if(_projs.length > 1){
+      const _of = p => mine.filter(e => String(e.project||"").trim() === p);
+      combined.project = _projs.map(p => `${p} (${fmtHM(_of(p).reduce((s, e) => s + (Number(e.duration) || 0), 0))})`).join(", ");
+      combined.dept = [...new Set(mine.map(e => String(e.dept||"").trim()).filter(Boolean))].join(", ");
+      const _parts = {};
+      mine.forEach(e => { const k = [e.project, e.projectCode].map(x => String(x||"").trim()).filter(Boolean).join(" \u203A "), t = String(e.resolutionText||"").trim(); if(t && !_parts[k]) _parts[k] = t; });
+      combined.resolutionText = Object.keys(_parts).map(k => `[${k}] ${_parts[k]}`).join("\n");
+    } else if(_codes.length > 1){
       combined.projectCode = _codes.join(", ");
       const _txt = c => String((mine.find(e => String(e.projectCode||"").trim() === c && String(e.resolutionText||"").trim()) || {}).resolutionText || "").trim();
       const _all = _codes.map(_txt);
@@ -3993,7 +4032,7 @@ function renderOvertime(){
   if(!otForm){
     otForm={date:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",hours:"",start:"",end:"",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
   }
-  const dept=projDeptsText(otForm),day=dayName(otForm.date);   // v347: the departments of every project, as Travel saves them
+  const dept=_deptKept(projDeptsText(otForm), otForm, "overtime", otEditId),day=dayName(otForm.date);   // v347: the departments of every project, as Travel saves them
   const rows=applyReportFilters(visibleRows(state.overtime));
   const empOptions=allEmployees();
 
@@ -4054,8 +4093,12 @@ function renderOvertime(){
 async function saveOT(){
   if(otEditId) editRebase("overtime", otForm, otEditId);   // v342
   if(!otForm.employee||!otForm.date) return toast("Required: Employee and Date");
-  if(!otForm.start||!otForm.end) return toast("Required: Start Time and End Time");
-  const computed = timeToHrs(otForm.start, otForm.end);
+  // v370: overtime from before the times were asked for holds its hours only. Its
+  // project or note could not be corrected without inventing a start and an end.
+  const _wasOT = otEditId ? (state.overtime||[]).find(r => r.id === otEditId) : null;
+  const _hrsOnly = _wasOT && !_wasOT.start && !_wasOT.end && !otForm.start && !otForm.end ? Number(_wasOT.hours) || 0 : 0;
+  if(!_hrsOnly && (!otForm.start||!otForm.end)) return toast("Required: Start Time and End Time");
+  const computed = _hrsOnly || timeToHrs(otForm.start, otForm.end);
   if(computed <= 0) return toast("End time must be after start time");
   otForm.hours = computed.toFixed(4);
   { const _e = projectAllocError(otForm, computed, "hours"); if(_e) return toast("⚠ " + _e); }
@@ -4076,7 +4119,7 @@ async function saveOT(){
     id:otEditId||undefined,
     ..._withoutId(otForm),hours:+otForm.hours,
     ...hrCodesOut(otForm),
-    dept:projDept(otForm.project),day:dayName(otForm.date),
+    dept:_deptKept(projDept(otForm.project), otForm, "overtime", otEditId),day:dayName(otForm.date),
     createdBy:state.profile.uid,
   }))) return;   // v342: a refused write keeps the form
   }
@@ -4189,7 +4232,7 @@ function renderTravel(){
   if(!trForm){
     trForm={date:today(),dateTo:today(),dateAuto:true,employee:isEmployee()?state.profile.employeeName:"",days:"1",project:"",projectCode:"",projectCodes:{},location:"",notes:""};
   }
-  const dept=projDeptsText(trForm),pd=trForm.days?Number(trForm.days)*PER_DIEM_RATE:0;
+  const dept=_deptKept(projDeptsText(trForm), trForm, "travel", trEditId),pd=trForm.days?Number(trForm.days)*PER_DIEM_RATE:0;
   const rows=applyReportFilters(visibleRows(state.travel));
   const empOptions=allEmployees();
 
@@ -4261,7 +4304,7 @@ async function saveTr(){
     ..._withoutId(trForm),days:+trForm.days,
     ...hrCodesOut(trForm),
     dateTo: trForm.dateTo||trForm.date,
-    dept:projDeptsText(trForm),
+    dept:_deptKept(projDeptsText(trForm), trForm, "travel", trEditId),
     perDiem:+trForm.days*PER_DIEM_RATE,
     perDiemStatus: trForm.perDiemStatus||"received",
     createdBy:state.profile.uid,
@@ -5004,7 +5047,7 @@ function dashForecast(){
       const a=advOutstandingTotals();
       if(a.count)
         out.push({ic:"\u{1F4B3}", t:`${a.count} advance${a.count>1?"s":""} unaccounted for`,
-          m:`${a.usd?"$"+a.usd.toLocaleString():""}${a.usd&&a.iqd?" + ":""}${a.iqd?a.iqd.toLocaleString()+" IQD":""} still in pockets`,
+          m:`${a.usd?"$"+a.usd.toLocaleString("en-US"):""}${a.usd&&a.iqd?" + ":""}${a.iqd?a.iqd.toLocaleString("en-US")+" IQD":""} still in pockets`,
           go:"Finance", c:"#E65100"});
     }
   }catch(e){}
@@ -5136,7 +5179,7 @@ function dashHealth(){
           cash.net<0?"more out than in":"in credit",
           cash.net<0?"#C62828":"#2E7D32","Finance"):""}
       ${(adv&&adv.count)?card("\u{1F4B3}","Advances open", String(adv.count),
-          `${adv.usd?"$"+adv.usd.toLocaleString():""}${adv.usd&&adv.iqd?" + ":""}${adv.iqd?adv.iqd.toLocaleString()+" IQD":""}`,
+          `${adv.usd?"$"+adv.usd.toLocaleString("en-US"):""}${adv.usd&&adv.iqd?" + ":""}${adv.iqd?adv.iqd.toLocaleString("en-US")+" IQD":""}`,
           "#E65100","Finance"):""}
       ${live?card("\u{1F3D7}\uFE0F","Projects priced", String(live),
           losing?`<span style="color:#C62828">${losing} at a loss</span>`:"none at a loss",
@@ -5221,7 +5264,7 @@ function renderHealth(){
           "window._finView='invoices';switchTab('Finance')", "earned, never billed"):""}
       ${adv&&adv.count?tile("Advances open", String(adv.count), "#E65100",
           "window._finView='advances';switchTab('Finance')",
-          `${adv.usd?"$"+adv.usd.toLocaleString():""}${adv.usd&&adv.iqd?" + ":""}${adv.iqd?adv.iqd.toLocaleString()+" IQD":""}`):""}
+          `${adv.usd?"$"+adv.usd.toLocaleString("en-US"):""}${adv.usd&&adv.iqd?" + ":""}${adv.iqd?adv.iqd.toLocaleString("en-US")+" IQD":""}`):""}
       ${cash&&cash.retentionHeld?tile("Retention held", money(cash.retentionHeld), "#8F6E22",
           "window._finView='invoices';switchTab('Finance')", "released on completion"):""}
     </div>
@@ -5303,7 +5346,7 @@ function renderHealthCard(){
       ${tile("Net position", curFmt(cash.net,cur), cash.net<0?"#C62828":"#2E7D32",
           cash.net<0?"more going out than coming in":"in your favour")}
       ${adv.count?tile("In pockets",
-          [adv.usd?("$"+adv.usd.toLocaleString()):"", adv.iqd?(adv.iqd.toLocaleString()+" IQD"):""].filter(Boolean).join(" + ")||"\u2014",
+          [adv.usd?("$"+adv.usd.toLocaleString("en-US")):"", adv.iqd?(adv.iqd.toLocaleString("en-US")+" IQD"):""].filter(Boolean).join(" + ")||"\u2014",
           "#8F6E22", `${adv.count} advance${adv.count>1?"s":""} unsettled`):""}
       ${cash.retentionHeld?tile("Retention held", curFmt(cash.retentionHeld,cur), "#6D4C41",
           "not collectable until released"):""}

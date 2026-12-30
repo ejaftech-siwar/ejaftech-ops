@@ -39,7 +39,8 @@ function qhIssuesOf(r){
   if(r.kind === "ncr" && r.status !== "approved") out.push(f.due && f.due < td ? "Non-conformance open, action due " + t(f.due) : "Non-conformance open");
   if(r.kind === "chg" && f.dec === "pending") out.push("Change waiting for the client's decision");
   if(r.kind === "hinc" && r.status !== "approved") out.push("Incident not closed");
-  if(r.kind === "ptw" && r.status === "submitted" && f.end && f.end.slice(0, 10) < td) out.push("Permit ended " + qhFmtDT(f.end) + " but is not closed out");
+  // v370: from the minute it ends. A permit to 17:00, or to 02:00 of a night shift, was in order until midnight
+  if(r.kind === "ptw" && r.status === "submitted" && f.end && String(f.end) < (typeof qhNowLocal === "function" ? qhNowLocal() : td)) out.push("Permit ended " + qhFmtDT(f.end) + " but is not closed out");
   if(r.kind === "snag"){ const o = (rows.items || []).filter(a => a.st !== "done").length; if(o) out.push(o + " punch-list " + (o === 1 ? "item" : "items") + " open"); }
   if(late.length) out.push(late.length + " overdue " + (late.length === 1 ? "action" : "actions"));
   else if(openActs.length && r.status === "approved") out.push(openActs.length + " open " + (openActs.length === 1 ? "action" : "actions"));
@@ -295,7 +296,7 @@ async function qhPackExcel(refNo, recs, p, period){
     const list = recs.filter(r => r.kind === k);
     if(!list.length) return;
     const K = QH_KINDS[k];
-    const fields = (K.f || []).filter(F => F.t !== "area" || ["desc", "cause", "work", "scen", "why", "points"].includes(F.k));
+    const fields = K.f || [];      // v370: all of them; the correction of an NCR, the scope and steps of a method statement and the activity of a risk assessment were left out without a word
     const head = ["Number", "Date", "Project", "Site", "Title", "Status", "Prepared by", "Approved by"].concat(fields.map(F => F.lb), ["Open points"]);
     const rows = list.sort((a, b) => String(a.date || "").localeCompare(String(b.date || ""))).map(r => {
       const rec = Object.assign({f:{}}, r);

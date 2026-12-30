@@ -1572,7 +1572,7 @@ function dwSimplify(pts, tol){
     for(let i = a + 1; i < b; i++){
       const px = pts[2 * i] - ax, py = pts[2 * i + 1] - ay;
       let d2;
-      if(L2 === 0) d2 = px * px + py * py; else { const cr = px * dy - py * dx; d2 = cr * cr / L2; }
+      if(L2 === 0) d2 = px * px + py * py; else { const cr = px * dy - py * dx, t = (px * dx + py * dy) / L2; d2 = t < 0 ? px * px + py * py : t > 1 ? (px - dx) * (px - dx) + (py - dy) * (py - dy) : cr * cr / L2; }      // v370: a line that runs out and back over itself lost the part beyond its end
       if(d2 > md){ md = d2; mi = i; }
     }
     if(mi >= 0){ keep[mi] = 1; stack.push(a, mi, mi, b); }
@@ -2317,7 +2317,9 @@ async function dwAfterPurge(t){
     if(typeof trashFilesPurge === "function") await trashFilesPurge(t);      // v342: a guide's pages, a QHSE record's attachments
     if(!t || t.origCol !== "drawings" || !t.data) return;
     const d = t.data, did = t.origId;
-    if(d.bg && d.bg.fid && !dwFileInUse(d.bg.fid, did)) await dwFileDel(d.bg.fid, d.bg.parts);
+    // v370: nor when this very drawing is in use again (a phone that was offline saved it back, a
+    // restored backup): its old bin copy, purged after 30 days, took the plan of the living drawing
+    if(d.bg && d.bg.fid && !dwFileInUse(d.bg.fid)) await dwFileDel(d.bg.fid, d.bg.parts);
     if((state.drawings || []).some(x => x.id === did)) return;     // restored meanwhile
     for(const r of d.revs || []) if(r && r.snap && r.snap.fid && !dwSnapUsed(r.snap.fid, did)) await dwFileDel(r.snap.fid, r.snap.parts);      // v355: the copies kept with its revisions
     const fb = window.__fb;

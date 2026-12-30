@@ -321,6 +321,3 @@ dsSys({key:"dr", tick:drTick, init(S){ const R = drOf(S); S.sm.dro = null; S.sm.
   bar(S, b){ b("sy:dr:open", "", drOf(S) ? "\u{1F6DE} Get out of the vehicle" : "\u{1F6DE} Drive a vehicle", !!drOf(S)); }, reset(S){ if(drOf(S)) drOut(S, 1); S.sm.drf = S.sm.drn = null; }, free(S){ const M = S.sm; if(M.dr) drOut(S, 1); const e = document.getElementById("drNear"); if(e) e.remove(); }});
 const _drPush0 = dsPush; dsPush = window.dsPush = function(S){ if(!drOf(S)) _drPush0(S); };
 Object.assign(window, {drMax, drTouch, drObs, drRoom, drMove, drStep, drIn, drOut, drNew, drSpots, drSpot, drTick, drAhead, drReader, drBayCar, drSeg, drOf, drCtx});
-window._dwNetReady = _dwNetReady;
-// Answers when this whole part has loaded.
-function _dwNetReady(){ return true; }

@@ -542,6 +542,7 @@ function dwPaintPlan(P, d, bg, xf, A, opt){
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => { const K = dwKind(it.k); if(K && K.cam && sysOn("cctv") && !(it.p && it.p.nocov)) dwPaintPrims(P, dwCovPrims(it, d), xf); });
   if(V.blind && dwUpm(d) && sysOn("cctv") && typeof dwBlindPrims === "function") dwPaintPrims(P, dwBlindPrims(d, V.blv), xf);      // v355
   if(V.det && dwUpm(d) && sysOn("fa") && typeof dwDetCovPrims === "function") (d.items || []).forEach(it => dwPaintPrims(P, dwDetCovPrims(it, d), xf));   // v325
+  if(d.lux && d.lux.on && sysOn("lit") && typeof dwLxPrims === "function") dwPaintPrims(P, dwLxPrims(d), xf);   // v371: light levels
   if(o.cab !== false && V.tray !== false && typeof dwMepTrayPrims === "function") (d.trays || []).forEach(t => dwPaintPrims(P, dwMepTrayPrims(t, d, {label:o.lbl !== false}), xf, held));
   if(o.cab !== false) (d.cables || []).forEach(c => { if(dwCabOn(c, d, V)) dwPaintPrims(P, dwCablePrims(c, d, {label:o.lbl !== false}), xf, held); });
   (d.items || []).filter(it => !under(it)).forEach(paintItem);
@@ -1028,6 +1029,7 @@ function dwDxfModel(d, bg, opt){
   }
   // the building, on National CAD Standard layers (A-WALL, A-DOOR, S-GRID …)
   if(o.arch !== false && typeof dwArchDxf === "function"){ if(typeof dwArchSync === "function") dwArchSync(d); dwArchDxf(W, d, {view:o.view}); }
+  if(d.lux && d.lux.on && typeof dwLxDxf === "function") dwLxDxf(W, d);   // v371
   // zones and coverage under the devices
   (d.zones || []).forEach(z => { const Z = (z.t || "zone").toUpperCase(); const L = W.layer("ELV-AREA-" + Z, dwNearestAci((DW_ZONE_KIND[z.t] || DW_ZONE_KIND.zone).c)); dwZonePrims(z, d).forEach(P => _dwPrimDxf(W, P, L)); });
   if(o.cov !== false && dwUpm(d)) (d.items || []).forEach(it => {

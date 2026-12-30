@@ -278,6 +278,13 @@ function lineNet(l){
   const net = gross - (gross*disc/100);
   return isFinite(net) ? net : 0;
 }
+// v370: the hours of a labour line. "Installation, 1 lot" was read as one hour: the
+// quotation told the client "Labour included 1:00", and accepting it gave the project
+// an estimate of 1 hour, used up on its first day. Only a line without a unit, or in
+// hours, is hours.
+function lineHours(l){
+  return l && l.kind==="labour" && /^(|h|hrs?|hours?|m\.?h|man.?h(ou)?rs?|\u0633\u0627\u0639(\u0629|\u0647|\u0627\u062a))\.?$/i.test(String(l.unit||"").trim()) ? num(l.qty) : 0;
+}
 function quoteTotals(q){
   const lines=(q&&q.lines)||[];
   const sub = lines.reduce((s,l)=>s+lineNet(l),0);
@@ -289,13 +296,13 @@ function quoteTotals(q){
   const total= net+tax;
   const byKind={};
   LINE_KINDS.forEach(k=>byKind[k.k]=lines.filter(l=>(l.kind||"other")===k.k).reduce((s,l)=>s+lineNet(l),0));
-  const hours=lines.filter(l=>(l.kind||"")==="labour").reduce((s,l)=>s+num(l.qty),0);
+  const hours=lines.reduce((s,l)=>s+lineHours(l),0);
   return {sub:+sub.toFixed(2), discPct:dPct, disc:+disc.toFixed(2), net:+net.toFixed(2),
           taxPct:tPct, tax:+tax.toFixed(2), total:+total.toFixed(2), byKind, hours:+hours.toFixed(2),
           count:lines.length};
 }
 Object.assign(window,{QUO_STATUS, LINE_KINDS, quoteBlank, quoteEffectiveStatus,
-                      quoteValidUntil, lineNet, quoteTotals});
+                      quoteValidUntil, lineNet, lineHours, quoteTotals});
 
 // ── Editing ──
 window.quoClientPick = function(v){
@@ -558,7 +565,7 @@ window._varView = window._varView || "list";
 function varTotals(v){
   const lines=(v&&v.lines)||[];
   const total=lines.reduce((s,l)=>s+lineNet(l),0);
-  const hours=lines.filter(l=>(l.kind||"")==="labour").reduce((s,l)=>s+num(l.qty),0);
+  const hours=lines.reduce((s,l)=>s+lineHours(l),0);
   return {total:+total.toFixed(2), hours:+hours.toFixed(2), count:lines.length};
 }
 // Only APPROVED variations move the contract value. Drafts and submissions are
@@ -799,7 +806,7 @@ function projectMonthly(name, from, to){
     b.expenses = curRound(b.expenses, pcur);
     b.labour = curRound(b.labour, pcur); b.otCost = curRound(b.otCost, pcur);
     b.perDiem= curRound(b.perDiem, pcur); b.material=curRound(b.material, pcur);
-    b.hours=+b.hours.toFixed(1); b.otHours=+b.otHours.toFixed(1);
+    b.hours=+b.hours.toFixed(4); b.otHours=+b.otHours.toFixed(4);     // v370: shown as h:mm; a tenth of an hour turned 7:20 into 7:18
   });
   const tot=rows.reduce((a,b)=>({hours:a.hours+b.hours, otHours:a.otHours+b.otHours,
     labour:a.labour+b.labour, otCost:a.otCost+b.otCost, perDiem:a.perDiem+b.perDiem,
@@ -906,8 +913,8 @@ function projectFinance(name){
     base, variations:varVal, variationCount:variationsFor(n,true).length, varUnconverted,
     pendingVariations:(state.variations||[]).filter(v=>String(v.project||"").trim()===n && v.status==="submitted").length,
     revenue,
-    hours:+hours.toFixed(1), hourly, labour:curRound(labour,cur),
-    otHours:+otHours.toFixed(1), otCost:curRound(otCost,cur), otx:otMultiplier(),
+    hours:+hours.toFixed(4), hourly, labour:curRound(labour,cur),
+    otHours:+otHours.toFixed(4), otCost:curRound(otCost,cur), otx:otMultiplier(),
     claims:curRound(clm.total,cur), claimLines:clm.count, claimsUnconverted:clm.unconverted,
     expenses:exp.total, expenseCount:exp.count, expensesByCat:exp.byCat,
     expensesUnpaid:exp.unpaid, expensesUnconverted:exp.unconverted,

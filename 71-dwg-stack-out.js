@@ -42,7 +42,7 @@ if(typeof dwCablePrims === "function"){
     const out = _dwBCab(c, d, opt); if(!c || !c.xf || (c.pts || []).length < 4) return out;
     try{ const q = dwBldXfOf(c, d), p = c.pts, col = (opt && opt.color) || (DW_CABLES[c.t] || DW_CABLES.cat6).c; const n = p.length, r = dwSymR(d), G = (d.cables || []).filter(k => k.xf && k.xf.d === c.xf.d && (k.pts || []).length >= 4 && Math.hypot(k.pts[k.pts.length - 2] - p[n - 2], k.pts[k.pts.length - 1] - p[n - 1]) < r * 1.2);
       // cables that leave at one place share one mark
-      if(q && (!G.length || G[0].id === c.id)) out.push(..._dwBMark(p[n - 2], p[n - 1], r * 0.55, q.up, col, opt && opt.label === false ? "" : q.miss ? "floor deleted" : `${dwBldLb(q.o)}${G.length > 1 ? " \u00D7 " + G.length : q.it ? " \u00B7 " + (q.it.tag || "") : ""}`, dwTxtH(d) * 0.8)); }catch(e){}
+      if(q && (!G.length || G[0].id === c.id)) out.push(..._dwBMark(p[n - 2], p[n - 1], r * 0.55, q.up, col, opt && opt.label === false ? "" : q.miss ? "floor deleted" : `${dwBldLb(q.o)}${G.length > 1 ? " \u00D7 " + G.reduce((s, k) => s + dwCbNq(k), 0) : q.it ? " \u00B7 " + (q.it.tag || "") : ""}`, dwTxtH(d) * 0.8)); }catch(e){}
     return out;
   };
 }
@@ -57,12 +57,12 @@ function dwBldInPrims(d, V, opt){
   const out = []; if(!d || !d.bld) return out;
   try{
     const L = dwBldIncoming(d), r = dwSymR(d), at = [];
-    L.forEach(x => { const g = at.find(a => a.from === x.from && Math.hypot(a.x - x.q.rx, a.y - x.q.ry) < r * 1.2); if(g){ g.n++; x.g = null; } else at.push(x.g = {from:x.from, x:x.q.rx, y:x.q.ry, n:1}); });
+    L.forEach(x => { const g = at.find(a => a.from === x.from && Math.hypot(a.x - x.q.rx, a.y - x.q.ry) < r * 1.2); if(g){ g.n++; g.q += dwCbNq(x.c); x.g = null; } else at.push(x.g = {from:x.from, x:x.q.rx, y:x.q.ry, n:1, q:dwCbNq(x.c)}); });
     L.forEach(({c, from, q, g}) => {
       if(V && V.sys && V.sys[typeof dwCbSysOf === "function" ? dwCbSysOf(c, from) : "net"] === false) return;
       const T = DW_CABLES[c.t] || DW_CABLES.cat6;
       if(q.t) out.push({t:"p", pts:[q.rx, q.ry, q.t[0], q.ry, q.t[0], q.t[1]], z:false, st:T.c, lw:0.3, dash:[1.4, 0.9]});
-      if(g) out.push(..._dwBMark(q.rx, q.ry, r * 0.55, !q.up, T.c, opt && opt.label === false ? "" : `${dwBldLb(from)}${g.n > 1 ? " \u00D7 " + g.n : c.tag ? " \u00B7 " + c.tag : ""}`, dwTxtH(d) * 0.8));
+      if(g) out.push(..._dwBMark(q.rx, q.ry, r * 0.55, !q.up, T.c, opt && opt.label === false ? "" : `${dwBldLb(from)}${g.n > 1 ? " \u00D7 " + g.q : c.tag ? " \u00B7 " + c.tag : ""}`, dwTxtH(d) * 0.8));
     });
   }catch(e){ console.warn("riser", e); }
   return out;
@@ -141,22 +141,24 @@ window.dwBldRiserGo = function(){
 // One floor's model as coloured triangles in the building's metres, its own
 // floor at 0. Kept until the floor or the options change.
 const _dwB3Mem = new Map();
+// v370: at most `max` bytes of models are kept, the last ones: floor after floor, with and without devices, came to hundreds of megabytes on a phone, also after the view was closed
+function _dwB3Put(mk, v){ let b = 0; const M = v.M; (M.L || []).forEach(q => q.traverse(x => { const g = x.geometry; if(!g) return; for(const k in g.attributes) b += g.attributes[k].array.byteLength; if(g.index) b += g.index.array.byteLength; })); (M.groups || []).concat(...(M.inst || []).map(q => q.groups)).forEach(G => { b += 8 * (G.pos.length + G.nrm.length + (G.uv ? G.uv.length : 0)); }); v.by = b; _dwB3Mem.delete(mk); _dwB3Mem.set(mk, v); _dwB3Trim(8e7); return v.M; }
+function _dwB3Trim(max){ let s = 0; [..._dwB3Mem.entries()].reverse().forEach(([k, v]) => { s += v.by || 0; if(s > max) _dwB3Mem.delete(k); }); if(_dwB3Mt.size > 400) _dwB3Mt.clear(); }
 // v347: the plan itself, not its length and the count of steps back: after 60 steps (the most that are kept) a
 // device moved on the open floor stayed at its old place in 3D
 function _dwB3Hash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return s.length + ":" + h; }
 function _dwB3Floor(F, k, o){
-  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols])) : "", o.dev, o.sim ? "sim" : "", o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld)].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + (o.join ? 2 : 0) + rl + (o.sim ? "s" : "");
-  const c = _dwB3Mem.get(mk); if(c && c.key === key) return c.M;
+  const d = F[k], lo = _dwBUnder(F, dwBldLevels(F), k), rl = o.rl ? 1 : 0, key = [o.det == null ? "" : o.det + ":" + (o.out || 0) + ":" + (o.tx ? 1 : 0) + (o.inst || ""), d.id, d.updatedAt, _dwE && _dwE.id === d.id ? _dwB3Hash(JSON.stringify([d.walls, d.opens, d.items, d.fx, d.rooms, d.cols, d.trays, d.cables, d.zones, d.plinks, d.pcd, d.routeH, d.wcol, d.upm])) : "", o.dev, o.sim ? "sim" : "", o.roof, lo ? lo.id + lo.updatedAt : "", JSON.stringify(d.bld), (d.fx || []).filter(f => dw3FxDown(f, d)).length].join("|"), mk = d.id + "|" + (o.roof ? 1 : 0) + (o.dev ? 1 : 0) + (o.join ? 2 : 0) + rl + (o.sim ? "s" : "") + (o.inst ? "i" : "");
+  const c = _dwB3Mem.get(mk); if(c && c.key === key){ _dwB3Mem.delete(mk); _dwB3Mem.set(mk, c); return c.M; }
   // the floor covering stays out where the slab is open
   const holes = dwBldHoles(lo, d), X = dwBldXf(d), skip = new Set(), open = d.bld.rf ? dwBldOpenFaces(d) : new Set();
   dwRoomInfo(d).forEach(q => { if(!q.poly) return; if(open.has(q.face) || holes.some(h => { const cx = (h.p[0] + h.p[4]) / 2, cy = (h.p[1] + h.p[5]) / 2; return _dwaInPoly(X.IX(cx), X.IY(cy), q.poly) && Math.abs(_dwPolyA(h.p)) > 0.25 * q.area; }) || (d.fx || []).some(f => (f.k === "ramp" && f.p && f.p.dn || f.k === "well" && lo) && _dwaInPoly(f.x, f.y, q.poly))) skip.add(q.r.id); });
-  let S; const ot = _dwRlOut; _dwRlOut = o.out || 0; try{ S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip, cpRoof:1, join:rl || o.join, det:o.det == null ? null : o.det, max:[Infinity, Infinity, Infinity]}); } finally { _dwRlOut = ot; }
+  let S; const ot = _dwRlOut; _dwRlOut = o.out || 0; try{ S = _dw3xScene(d, {dev:o.dev, cov:false, lbl:false, cut:false, roof:o.roof, cab:o.dev, noFloor:skip, cpRoof:1, join:rl || o.join, inst:!!o.inst, det:o.det == null ? null : o.det, max:[Infinity, Infinity, Infinity]}); } finally { _dwRlOut = ot; }
   const u = X.u, dx = S.cx / u + X.ox, dy = S.cy / u + X.oy;
   if(rl) return _dwB3Keep(S, mk, key, dx, dy);
-  const M = _dw3xTris(S, {tx:o.tx});
-  M.groups.forEach(G => { for(let i = 0; i < G.pos.length; i += 3){ G.pos[i] += dx; G.pos[i + 1] += dy; } });
-  _dw3xFree(S); if(_dwB3Mem.size > 40) _dwB3Mem.clear(); _dwB3Mem.set(mk, {key, M});
-  return M;
+  const M = o.inst && S.mx ? dwMxTris(S, {tx:o.tx, kind:o.inst}) : _dw3xTris(S, {tx:o.tx});      // v371: repeated things once (128)
+  M.groups.forEach(G => { for(let i = 0; i < G.pos.length; i += 3){ G.pos[i] += dx; G.pos[i + 1] += dy; } }); (M.inst || []).forEach(q => q.at.forEach(t => { t.m.elements[12] += dx; t.m.elements[13] += dy; }));
+  _dw3xFree(S); return _dwB3Put(mk, {key, M});
 }
 // v348: the same floor for the view, with its real materials and pictures: one part per
 // material, ready for the graphics chip, the middle of the building's metres at 0.
@@ -166,7 +168,8 @@ function _dwB3Keep(S, mk, key, dx, dy){
   S.root.children.slice().forEach(q => { if(q.isMesh && q.geometry.type === "PlaneGeometry"){ S.root.remove(q); q.geometry.dispose(); } });      // each floor's own ground stays out
   dwRlMerge(S.root, mt => _dwRlConv(mt, _dwB3Mt)); [..._dwB3Mt.keys()].forEach(q => { if(typeof q !== "string") _dwB3Mt.delete(q); });
   S.root.children.slice().forEach(q => { S.root.remove(q); if(q.isMesh && q.geometry.attributes.position){ const g = q.geometry; tris += (g.index ? g.index.count : g.attributes.position.count) / 3; } L.push(q); });
-  const M = {L, dx, dy, tris}; if(_dsRec) M.sm = _dsRec.filter(t => t.root === S.root); if(_dwB3Mem.size > 40) _dwB3Mem.clear(); _dwB3Mem.set(mk, {key, M}); return M;
+  const M = {L, dx, dy, tris}; if(_dsRec) M.sm = _dsRec.filter(t => t.root === S.root);
+  return _dwB3Put(mk, {key, M});
 }
 // How finely each floor is drawn: {k: 2 full, 1 lighter, 0 plain furniture}, and out for what
 // stands round the building. About the triangles a phone turns smoothly are given away in turn: first every floor
@@ -286,11 +289,11 @@ function dwBld3Tris(F, o){
   // v348: with the real shapes and finishes when the file stays small enough for a phone, else with plainer furniture
   if(o.det == null && typeof dwRlOk === "function" && dwRlOk()){
     const L = F.reduce((a, d) => a + dwRlLoad(d), 0), lim = o.k3 === "glb" ? 2100000 : 1300000; let M = null;
-    for(let det = L <= 110 && o.k3 === "glb" ? 2 : 1; det >= 0; det--){ M = dwBld3Tris(F, Object.assign({}, o, {det, max:det ? lim - 200000 : DW3X_MAXV, tx:o.k3 !== "dxf"})); if(!M.cut && (!det || M.verts <= lim)) break; }
+    for(let det = L <= 110 && o.k3 === "glb" ? 2 : 1; det >= 0; det--){ M = dwBld3Tris(F, Object.assign({}, o, {det, max:det ? lim - 200000 : DW3X_MAXV, tx:o.k3 !== "dxf", inst:typeof dwMxTris === "function" && (o.k3 === "glb" || o.k3 === "dxf") ? o.k3 : ""})); if(!M.cut && (!det || M.verts <= lim)) break; }
     return M;
   }
-  const T = THREE, z = dwBldLevels(F), g = {groups:[], verts:0, cut:false}, id = x => x, add = (q, dz, nm) => { const pos = new Array(q.pos.length); for(let i = 0; i < pos.length; i += 3){ pos[i] = q.pos[i]; pos[i + 1] = q.pos[i + 1]; pos[i + 2] = q.pos[i + 2] + dz; } g.groups.push({hex:q.hex, c:q.c, a:q.a, nm:`${nm} ${q.nm || "Parts"}`.trim(), pos, nrm:q.nrm, uv:q.uv, tex:q.tex, m:q.m}); g.verts += pos.length / 3; };
-  F.forEach((d, k) => { if(g.verts > (o.max || DW3X_MAXV)){ g.cut = true; return; } _dwB3Floor(F, k, {dev:o.dev !== false, roof:true, det:o.det, tx:o.tx}).groups.forEach(q => add(q, z[k], dwBldLb(d))); });
+  const T = THREE, z = dwBldLevels(F), g = {groups:[], verts:0, cut:false, inst:o.inst ? [] : null}, id = x => x, add = (q, dz, nm) => { const pos = new Array(q.pos.length); for(let i = 0; i < pos.length; i += 3){ pos[i] = q.pos[i]; pos[i + 1] = q.pos[i + 1]; pos[i + 2] = q.pos[i + 2] + dz; } g.groups.push({hex:q.hex, c:q.c, a:q.a, nm:`${nm} ${q.nm || "Parts"}`.trim(), pos, nrm:q.nrm, uv:q.uv, tex:q.tex, m:q.m}); g.verts += pos.length / 3; };
+  F.forEach((d, k) => { if(g.verts > (o.max || DW3X_MAXV)){ g.cut = true; return; } const M = _dwB3Floor(F, k, {dev:o.dev !== false, roof:true, det:o.det, tx:o.tx, inst:o.inst}), nm = dwBldLb(d); M.groups.forEach(q => add(q, z[k], nm)); if(g.inst) _dwMxJoin(g, M, z[k], nm); });
   if(o.slab !== false){ const root = new T.Group(), m = new T.MeshLambertMaterial({color:new T.Color("#C9CDD1")}); m.name = "Slab"; dwBldSlabs(F).forEach(q => _dwB3SlabMesh(T, q, id, id, [m, m]).forEach(x => { x.position.z = q.z0; root.add(x); })); const M = _dw3xTris({root}); M.groups.forEach(q => add(q, 0, "")); _dw3Dispose(root); }
   return g;
 }
@@ -315,7 +318,7 @@ window.dwBldExportOpen = function(id){
   else if(X.f === "png") h = `<div class="dw-sh">Sheet</div><div class="dw-tgs col">${["all", "ceil", "sec", "elev", "riser"].map(k => rd("one", k, DW_BSH[k][0])).join("")}</div><div class="dw-2">${paper}<div><label class="dw-lbl" for="bxD">Resolution</label><select id="bxD" onchange="window._dwBx.dpi=Number(this.value)">${[100, 150, 200, 300].map(n => `<option value="${n}" ${n === X.dpi ? "selected" : ""}>${n} dpi</option>`).join("")}</select></div></div>${floors}${show}`;
   else if(X.f === "dxf") h = `<div class="dw-tgs col bl-opt">${rd("dxf", "plans", "All floors, true size", "one drawing, the plans side by side in the drawing\u2019s units, blocks and layers as in a floor\u2019s own DXF")}${rd("dxf", "sec", "Sections, true size", "in metres")}${rd("dxf", "elev", "Elevations, true size", "in metres")}${rd("dxf", "riser", "Riser of all systems", "in millimetres of paper")}${rd("dxf", "zip", "One DXF for each floor", "in a ZIP")}</div>${floors}<div class="dw-tgs">${ck("lbl", "Tags")}${ck("cov", "Camera coverage")}${ck("bg", "AutoCAD background")}</div>`;
   else if(X.f === "xlsx") h = `<div class="dw-note">One workbook for the building: the floors with levels and areas, quantities with a column for each floor, devices, cables, cables between floors, addresses, rooms, doors and windows, each line with its floor.</div>${floors}`;
-  else h = `<div class="dw-tgs col bl-opt">${rd("k3", "png", "Pictures of the building", "iso and the four sides, in a ZIP")}${rd("k3", "glb", "3D model", "GLB \u2014 Windows 3D Viewer, Blender, Android and web viewers")}${rd("k3", "obj", "3D model with colours", "OBJ + MTL in a ZIP \u2014 Blender, 3ds Max, Rhino")}${rd("k3", "dxf", "3D for AutoCAD", "DXF 3D faces in metres, the floor\u2019s code in each layer name")}</div><div class="dw-tgs">${ck("dev", "Devices")}</div>${floors}`;
+  else h = `<div class="dw-tgs col bl-opt">${rd("k3", "png", "Pictures of the building", "iso and the four sides, in a ZIP")}${rd("k3", "glb", "3D model", "GLB \u2014 Windows 3D Viewer, Blender, Android and web viewers")}${rd("k3", "obj", "3D model with colours", "OBJ + MTL in a ZIP \u2014 Blender, 3ds Max, Rhino")}${rd("k3", "dxf", "3D for AutoCAD", "DXF 3D faces in metres, the floor\u2019s code in the layer names; repeated things as blocks")}</div><div class="dw-tgs">${ck("dev", "Devices")}${typeof dwMxTris === "function" ? ck("anim3", "Doors open and close (animation in the GLB)") : ""}</div>${floors}`;
   dwSheet(`${dwSheetHead("Export the building", [F[0].bld.no, F[0].bld.nm].filter(Boolean).join(" \u00B7 "))}<div class="dw-body"><div class="dw-fmts">${FM.map(q => `<button type="button" class="${X.f === q[0] ? "on" : ""}" onclick="window._dwBx.f='${q[0]}';dwBldExportOpen(${jsArg(id)})">${q[1]}</button>`).join("")}</div>${h}</div>
     <div class="dw-ft"><button class="btn btn-secondary" onclick="dwSheetClose()">Cancel</button><button class="btn btn-primary" onclick="dwBldExportRun(${jsArg(id)})">Export ${FM.find(q => q[0] === X.f)[1]}</button></div>`, {wide:true});
 };
@@ -366,7 +369,7 @@ async function dwBldExport(F, X, say){
     if(!await needLib("THREE", "the 3D export")) return null; const L = F.filter(d => dwUpm(d) && ((d.walls || []).length || (d.items || []).length)); if(!L.length) throw new Error("Draw the walls of a floor first"); msg("Building the model\u2026"); await rest();
     if(X.k3 === "png"){ const V = ["iso", "front", "right", "back", "left"], im = await dwBld3Images(L, V, {dev:X.dev !== false}); if(!im.length) throw new Error("This device's browser does not offer WebGL, which the 3D pictures need"); return {data:new Blob([dw3xZip(im.map((q, i) => ({name:`${base} 3D${DW3X_VIEWS[V[i]].f}.png`, data:_dwUnB64(q.url.split(",")[1])})))], {type:"application/zip"}), name:base + " 3D pictures.zip", mime:"application/zip"}; }
     const M = dwBld3Tris(L, {dev:X.dev !== false, k3:X.k3}); if(M.cut) toast("The model is very large \u2014 the upper floors were left out", 6000);
-    if(X.k3 === "glb") return {data:new Blob([dw3xGlb(M, F[0].bld.nm || base)], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary"};
+    if(X.k3 === "glb") return {data:new Blob([dw3xGlb(M, F[0].bld.nm || base, {anim:!!X.anim3})], {type:"model/gltf-binary"}), name:base + ".glb", mime:"model/gltf-binary"};
     if(X.k3 === "obj"){ const nm = base.replace(/[^\w\- ]+/g, "_").trim() || "model", q = dw3xObj(M, nm); return {data:new Blob([dw3xZip([{name:nm + ".obj", data:q.obj}, {name:nm + ".mtl", data:q.mtl}].concat(q.tex || []))], {type:"application/zip"}), name:base + " OBJ.zip", mime:"application/zip"}; }
     return {data:dw3xDxf(M, {d:{upm:1}, cx:0, cy:0}), name:base + " 3D.dxf", mime:"application/dxf"};
   }
@@ -469,7 +472,7 @@ function dwBldBook(F){
   const srt = d => (d.items || []).filter(dwCountable).slice().sort((p, q) => DW_SYS_ORDER.indexOf(dwSysOf(p)) - DW_SYS_ORDER.indexOf(dwSysOf(q)) || String(p.tag || "").localeCompare(String(q.tag || ""), undefined, {numeric:true}));
   sheet("Devices", "Device schedule of every floor", ["Floor", "Tag", "System", "Type", "Model", "Room", "IP address", "VLAN", "Switch", "Port", "Loop / address", "Mount height (m)", "Asset serial", "Status on site", "Note"], each((d, l) => srt(d).map(it => { const p = it.p || {}, K = dwKind(it.k), dv = it.dev ? (state.devices || []).find(x => x.id === it.dev) : null; return [l, it.tag || "", DW_SYS[K.sys].lb, K.lb, p.m || "", rm(d, it), p.ip || "", p.vlan || "", p.sw || "", p.port || "", [p.loop, p.addr].filter(Boolean).join(" / "), K.cam && p.h != null ? Number(p.h) : "", dv ? dv.serialNumber || "" : "", DW_MARK[dwStatusOf(d.id, it.id)].lb, p.note || ""]; })));
   sheet("Cables", "Cables of every floor", ["Floor", "Tag", "Type", "From", "To", "Goes to floor", "Route (m)", "Vertical (m)", "Slack %", "To order (m)"], each((d, l) => (d.cables || []).map(c => { const L = dwCableLen(c, d), q = c.xf ? dwBldXfOf(c, d) : null; return [l, c.tag || "", (typeof dwCbNq === "function" && dwCbNq(c) > 1 ? dwCbNq(c) + " × " : "") + (DW_CABLES[c.t] || DW_CABLES.cat6).lb, tag(d, c.from), q && q.it ? q.it.tag || "" : tag(d, c.to), q && q.o ? dwBldLb(q.o) : "", L.ok ? dwRound(L.plan, 1) : "", L.ok ? dwRound(L.vert, 1) : "", dwRound(L.slack, 1), L.ok ? dwRound(L.total * (typeof dwCbNq === "function" ? dwCbNq(c) : 1), 1) : ""]; })));
-  sheet("Between floors", "Cables between floors", ["Tag", "Type", "From floor", "From", "To floor", "To", "Between floors (m)", "On the other floor (m)", "To order (m)"], each((d, l) => (d.cables || []).filter(c => c.xf).map(c => { const q = dwBldXfOf(c, d) || {}, L = dwCableLen(c, d); return [c.tag || "", (DW_CABLES[c.t] || DW_CABLES.cat6).lb, l, tag(d, c.from), q.o ? dwBldLb(q.o) : "(deleted)", q.it ? q.it.tag || "" : "", q.dz || 0, q.run || 0, L.ok ? dwRound(L.total, 1) : ""]; })));
+  sheet("Between floors", "Cables between floors", ["Tag", "Type", "From floor", "From", "To floor", "To", "Between floors (m)", "On the other floor (m)", "To order (m)"], each((d, l) => (d.cables || []).filter(c => c.xf).map(c => { const q = dwBldXfOf(c, d) || {}, L = dwCableLen(c, d), nq = typeof dwCbNq === "function" ? dwCbNq(c) : 1; return [c.tag || "", (nq > 1 ? nq + " × " : "") + (DW_CABLES[c.t] || DW_CABLES.cat6).lb, l, tag(d, c.from), q.o ? dwBldLb(q.o) : "(deleted)", q.it ? q.it.tag || "" : "", q.dz || 0, q.run || 0, L.ok ? dwRound(L.total * nq, 1) : ""]; })));      // v370: a line of several cables, as in the sheet above
   sheet("IP plan", "IP addresses of the building", ["IP address", "Floor", "Tag", "Type", "VLAN", "Switch", "Port", "Note"], (() => { const L = each((d, l) => (d.items || []).filter(it => (it.p || {}).ip).map(it => [it.p.ip, l, it.tag || "", dwKind(it.k) ? dwKind(it.k).lb : "", it.p.vlan || "", it.p.sw || "", it.p.port || "", ""])), S = new Map(); L.forEach(r => S.set(r[0], (S.get(r[0]) || 0) + 1)); L.forEach(r => { if(S.get(r[0]) > 1) r[7] = "Used twice in the building"; }); return L.sort((p, q) => String(p[0]).localeCompare(String(q[0]), undefined, {numeric:true})); })());
   sheet("Rooms", "Rooms of every floor", ["Floor", "No.", "Room", "Area (m\u00B2)", "Perimeter (m)", "Height (m)", "Doors", "ELV devices"], each((d, l) => dwRoomRows(d).map(x => [l, x.r.no || "", x.r.nm || "", x.area != null ? dwRound(x.area, 2) : "", x.perim != null ? dwRound(x.perim, 2) : "", x.h ? dwRound(x.h, 2) : "", x.doors || "", x.dev || ""])));
   sheet("Doors", "Doors of every floor", ["Floor", "Mark", "Type", "Width (mm)", "Height (mm)", "Fire rating", "Rooms", "Access control"], each((d, l) => dwOpenRows(d, "door").map(x => [l, x.tag, x.st, Math.round(x.wd * 1000), Math.round(x.ht * 1000), x.fire || "", x.rooms || "", x.acs || ""])));

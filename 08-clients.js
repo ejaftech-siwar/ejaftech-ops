@@ -55,7 +55,7 @@ function renderClients(){
           const projList = (c.projects||[]);
           // Only the client's share: an entry split between this client's
           // project and another's must not show the other's hours here.
-          const totalHrs = state.daily.filter(r=>projectList(r).some(p=>projList.includes(p)))
+          const totalHrs = apprFilter(state.daily).filter(r=>projectList(r).some(p=>projList.includes(p)))
             .reduce((s,r)=>s+projList.reduce((a,p)=>a+projectShare(r,p,"duration"),0),0);
           const estHrs = projList.reduce((s,pn)=>{
             const p = state.projects.find(x=>(x.name||"").trim()===pn);
@@ -188,7 +188,9 @@ function _clientDaily(mine, F){
   const sns = F && (F.device || F.model) ? new Set((state.devices||[]).filter(d => mine.includes(d.project)
     && (!F.device || (d.deviceName||"")===F.device) && (!F.model || (d.model||"").toLowerCase().includes(F.model.toLowerCase())))
     .flatMap(d => [d.serialNumber, "id:"+d.id]).filter(Boolean)) : null;
-  return (state.daily||[]).reduce((out, r) => {
+  // v370: with "Reports count approved entries only" on (Approvals), the client's page, PDF and Excel follow it:
+  // an entry returned to its engineer as wrong stood there with its text, and its hours in the total.
+  return (typeof apprFilter==="function" ? apprFilter(state.daily||[]) : (state.daily||[])).reduce((out, r) => {
     const ps = projectList(r).filter(p => mine.includes(p) && (!F || !F.project || p===F.project));
     if(!ps.length || !inActivePeriod(r.date)) return out;
     if(sns && !sns.has(r.deviceSerial)) return out;
@@ -605,10 +607,10 @@ function _shareToken(){
 function _shareUrl(t){ return location.origin+location.pathname+"?share="+t; }
 
 function _buildSharePayload(client){
-  const projList=client.projects||[];
+  const projList=client.projects||[], log=apprFilter(state.daily||[]);      // v370: approved entries only, where that is on
   const projects=projList.map(pn=>{
     const p=(state.projects||[]).find(x=>(x.name||"").trim()===pn)||{};
-    const entries=projectRows(state.daily||[], pn);
+    const entries=projectRows(log, pn);
     const hours=entries.reduce((s,r)=>s+projectShare(r,pn,"duration"),0);
     const est=Number(p.estimatedHours||0);
     const devices=(state.devices||[]).filter(d=>(d.project||"").trim()===pn).length;
@@ -622,7 +624,7 @@ function _buildSharePayload(client){
     // recent activity: request status changes + PM completions (titles only — no internal notes)
     const recent=[
       ...reqs.slice().sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||""))).slice(0,6).map(r=>({date:r.createdAt||"",text:"Request: "+(r.title||"—"),status:/_/.test(r.status||"")?prettyStatus(r.status):(r.status||"new")})),
-      ...(state.pmSchedules||[]).filter(s=>(s.project||"").trim()===pn).flatMap(s=>(s.history||[]).filter(x=>!x.initial).slice(-3).map(x=>({date:x.date,text:"Preventive maintenance completed — "+s.title,status:"done"})))
+      ...(state.pmSchedules||[]).filter(s=>(s.project||"").trim()===pn).flatMap(s=>(s.history||[]).filter(x=>!x.initial).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,3).map(x=>({date:x.date,text:"Preventive maintenance completed — "+s.title,status:"done"})))
     ].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6);
     // work hours per location (from daily entries)
     const locMap={};

@@ -1179,7 +1179,8 @@ function dwMepSheets(d, sheet){
   M.list.forEach(B => B.ccts.forEach(c => lr.push([B.tag, c.un ? "" : c.key, c.d, c.n, Math.round(c.w), c.ph === "3" ? "3-phase" : c.ph, dwRound(c.I, 1), c.cb, c.cab,
     c.loads.filter(() => !c.kid).map(it => it.tag || "").filter(Boolean).join(", "), [c.un ? "No circuit number yet" : c.feeder ? "Feeder" : "", c.ab ? "One of two feeds: breaker and cable for the whole load" : ""].filter(Boolean).join(". ")])));
   sheet("Load schedules", "Load schedules (breakers and cables are indicative)", ["Board", "Circuit", "Description", "Points", "Load (W)", "Phase", "Current (A)", "Breaker (A)", "Cable", "Tags", "Note"], lr);
-  const T = dwMepTrayRows(d).rows.filter(plain);
+  // v370: the length as a number: written as on the sheet it was a text, and Excel added the column up to 0
+  const T = dwMepTrayRows(d).rows.filter(plain).map(r => { const n = Number(String(r[3]).replace(/,/g, "")); return r[3] === "" || !isFinite(n) ? r : r.slice(0, 3).concat(n, r.slice(4)); });
   sheet("Containment", "Containment: runs and fill", ["Run", "Type", "Size (mm)", "Length (m)", "Level (m)", "Service", "Cables", "Fill", "Limit", "Check"].concat(T.some(r => r.length > 10) ? ["Finish", "Fittings", "Supports"] : []), T);
   const ct = [];
   (d.trays || []).forEach(t => dwMepTrayFill(t, d).cabs.forEach(c => ct.push([t.tag || "", c.tag || "", (typeof dwCbNq === "function" && dwCbNq(c) > 1 ? dwCbNq(c) + " × " : "") + (DW_CABLES[c.t] || DW_CABLES.cat6).lb, dwRound(_dwmOd(c), 1)])));

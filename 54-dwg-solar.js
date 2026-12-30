@@ -459,6 +459,8 @@ if(typeof dwArchSheets === "function"){
 // ════════════════════════════════════════════════════════════════════════════
 function dwPvCalcDefaults(d){
   const A = (d.items || []).filter(it => it.k === "pv_arr").map(dwPvLay);
+  // v370: with the modules that are the roof of a carport: a car park with 70 kWp on its carports started, and printed, at 10 kWp
+  if(typeof dwPkCp === "function") (d.items || []).forEach(it => { if(it.k === "pk_cp"){ const C = dwPkCp(it); if(C.rf === "solar") A.push(C); } });
   const kwp = A.reduce((s, L) => s + L.kwp, 0);
   const hyb = (d.items || []).some(it => it.k === "pv_hyb");
   return {kwp:dwRound(kwp, 2) || 10, mt:A.length ? A[0].mt : "n72", psh:5.5, loss:20, tmin:-5, tmax:70, vmax:hyb ? 500 : 1100, vmin:hyb ? 120 : 200,
@@ -526,7 +528,7 @@ function _dwpModTex(mt, or){
   const cv = document.createElement("canvas"), sL = 512, sW = Math.round(512 * M.W / M.L);
   const land = or === "L";
   cv.width = land ? sW : sL; cv.height = land ? sL : sW;
-  const g = cv.getContext("2d");
+  const g = dw3Cv(cv);
   const frame = M.bi ? "#C9CED3" : M.blk ? "#1B1B1B" : "#B8BEC4", back = M.poly ? "#E8ECF0" : M.blk ? "#101418" : "#F2F4F6";
   g.fillStyle = frame; g.fillRect(0, 0, cv.width, cv.height);
   const fr = 7; g.fillStyle = back; g.fillRect(fr, fr, cv.width - 2 * fr, cv.height - 2 * fr);

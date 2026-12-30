@@ -39,6 +39,8 @@ function co2Cfg(){
   Object.keys(CO2_DEFAULTS).forEach(k=>{
     out[k] = (d[k]===undefined||d[k]===null||d[k]==="") ? CO2_DEFAULTS[k] : d[k];
   });
+  // v370: the default price is in dinars. With the dollar as the main currency, $100 of fuel was a tenth of a litre.
+  if((d.litrePrice===undefined||d.litrePrice===null||d.litrePrice==="") && curBase()==="USD") out.litrePrice = 0.7;
   out.perLitre = String(out.fuelType)==="petrol" ? num(out.petrolPerLitre) : num(out.dieselPerLitre);
   return out;
 }
@@ -62,6 +64,12 @@ function baselineOf(projectName){
 }
 function hasBaseline(projectName){ return !!baselineOf(projectName); }
 
+// v370: only the baseline is written. The whole project went back as this phone had it: set on a phone without
+// signal, it put back the areas, sites and prices somebody else had changed meanwhile.
+async function _baselineWrite(id, baseline){
+  try{ const {db, doc, updateDoc} = window.__fb; await _ackWrite(updateDoc(doc(db, "projects", id), {baseline})); return true; }
+  catch(e){ window._saveFailAt = Date.now(); toast("Save failed: " + ((e && e.message) || e)); return false; }
+}
 window.baselineSet = async function(projectName){
   if(!isAdmin()) return toast("Admin only");
   const p=(state.projects||[]).find(x=>String(x.name||"").trim()===String(projectName||"").trim());
@@ -76,13 +84,13 @@ window.baselineSet = async function(projectName){
       `Replacing it resets every variance figure to zero, so past performance disappears from the record. ` +
       `A change of scope is normally handled with a variation order instead \u2014 that keeps the history.\n\nReplace it anyway?`,
       {danger:true, okText:"Replace baseline"})) return;
-  if(!(await fbSave("projects", {...p, baseline:{
+  if(!(await _baselineWrite(p.id, {
     hours, value, currency:(f?f.currency:curBase()),
     start:String(p.startDate||""), end:String(p.endDate||""),
     setAt:new Date().toISOString(),
     setBy:(state.profile&&(state.profile.name||state.profile.employeeName))||"",
     note:"",
-  }}))) return;   // v342
+  }))) return;   // v342
   saveToast("Baseline set \u2713");
 };
 window.baselineClear = async function(projectName){
@@ -90,8 +98,7 @@ window.baselineClear = async function(projectName){
   const p=(state.projects||[]).find(x=>String(x.name||"").trim()===String(projectName||"").trim());
   if(!p) return;
   if(!await uiConfirm(`Remove the baseline from ${p.name}?\n\nEarned-value figures stop being available for this project.`)) return;
-  const {baseline, ...rest}=p;
-  if(!(await fbSave("projects", {...rest, baseline:null}))) return;   // v342
+  if(!(await _baselineWrite(p.id, null))) return;   // v342
   toast("Baseline removed");
 };
 Object.assign(window,{baselineOf, hasBaseline});
@@ -230,8 +237,10 @@ function footprintFor(projectName, from, to){
   // 4) Parts replaced — electrical waste that a handover often has to declare.
   let partsReplaced=0;
   (state.daily||[]).forEach(r=>{
-    if(!matches(r.project) || !inRange(r.date)) return;
-    (r.partsUsed||[]).forEach(p=>{ partsReplaced += num(p.qty)||0; });
+    // v370: an entry shared between projects gives each its share, as in the parts cost; its parts were in no project's footprint
+    const share = projectName ? projectRatio(r, projectName) : 1;
+    if(!(share>0) || !inRange(r.date)) return;
+    (r.partsUsed||[]).forEach(p=>{ partsReplaced += (num(p.qty)||0)*share; });
   });
 
   const total=fuelCo2+travelCo2;

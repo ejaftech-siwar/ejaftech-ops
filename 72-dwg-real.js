@@ -170,9 +170,9 @@ const DW_RL_TX = {wood:0.9, fabric:0.12, conc:1.6, screed:6, granite:0.5, asphal
 const _dwRlCv = {};
 function _dwRlRnd(s){ let a = s >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function _dwRlCanvas(k){
-  if(_dwRlCv[k]) return _dwRlCv[k];
+  if(dw3CvOk(_dwRlCv[k])) return _dwRlCv[k];
   const N = /^(wood|asphalt|grass|conc|screed|granite|carpet|gravel|soil|leaf|bark)$/.test(k) ? 256 : 128, cv = document.createElement("canvas"); cv.width = cv.height = N;
-  const g = cv.getContext("2d"), R = _dwRlRnd(k.length * 131 + k.charCodeAt(0) * 17 + k.charCodeAt(k.length - 1));
+  const g = dw3Cv(cv), R = _dwRlRnd(k.length * 131 + k.charCodeAt(0) * 17 + k.charCodeAt(k.length - 1));
   const gy = (v, a) => `rgba(${v},${v},${v},${a})`, dots = (n, lo, hi, a, s) => { for(let i = 0; i < n; i++){ const v = Math.round(lo + R() * (hi - lo)), q = (s || 1) * (0.6 + R()), x = R() * N, y = R() * N; g.fillStyle = gy(v, a); for(const ox of [0, -N]) for(const oy of [0, -N]) if(x + ox + q > 0 && y + oy + q > 0) g.fillRect(x + ox, y + oy, q, q); } };
   g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, N, N);
   if(k === "wood"){          // grain runs along v; boards 1/3 wide
@@ -201,7 +201,7 @@ function _dwRlCanvas(k){
 const _dwRlTxC = {};
 function dwRlTex(k){
   if(!DW_RL_TX[k] || typeof THREE.CanvasTexture !== "function") return null;
-  if(_dwRlTxC[k]) return _dwRlTxC[k];
+  if(_dwRlTxC[k]){ const cv = _dwRlCanvas(k), t = _dwRlTxC[k]; if(t.image !== cv){ t.image = cv; t.needsUpdate = true; } return t; }
   const T = THREE, t = new T.CanvasTexture(_dwRlCanvas(k)); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; t.name = "gk-" + k; t.repeat.set(1 / DW_RL_TX[k], 1 / DW_RL_TX[k]); t.userData = {keep:1}; if(T.sRGBEncoding) t.encoding = T.sRGBEncoding;
   return (_dwRlTxC[k] = t);
 }
@@ -388,7 +388,7 @@ function dwRlEnv(R){
 }
 let _dwRlSkyC = null;
 function _dwRlSky(){
-  const T = THREE; if(!_dwRlSkyC){ const c = document.createElement("canvas"); c.width = 4; c.height = 256; const g = c.getContext("2d"), q = g.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, "#BCD3EA"); q.addColorStop(0.42, "#E2ECF4"); q.addColorStop(0.6, "#EFF2F3"); q.addColorStop(1, "#E3E6E8"); g.fillStyle = q; g.fillRect(0, 0, 4, 256); _dwRlSkyC = c; }
+  const T = THREE; if(!_dwRlSkyC){ const c = document.createElement("canvas"); c.width = 4; c.height = 256; const g = dw3Cv(c), q = g.createLinearGradient(0, 0, 0, 256); q.addColorStop(0, "#BCD3EA"); q.addColorStop(0.42, "#E2ECF4"); q.addColorStop(0.6, "#EFF2F3"); q.addColorStop(1, "#E3E6E8"); g.fillStyle = q; g.fillRect(0, 0, 4, 256); _dwRlSkyC = c; }
   const t = new T.CanvasTexture(_dwRlSkyC); if(T.sRGBEncoding) t.encoding = T.sRGBEncoding; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return t;
 }
 // The renderer's and the lights' settings; false where the view stays plain.
@@ -499,7 +499,8 @@ window.dw3dLook = function(){
   const S = _dw3; if(!S) return; const lite = !dwRlLite();
   try{ if(lite) localStorage.setItem("dw3_look", "lite"); else localStorage.removeItem("dw3_look"); }catch(e){}
   S.lite = lite; const R = S.R, T = THREE;
-  if(lite){ R.outputEncoding = T.LinearEncoding; R.toneMapping = T.NoToneMapping; S.scene.environment = null; S.scene.background = new T.Color("#E9EEF3"); S.hemi.color.set(0xffffff); S.hemi.groundColor.set(0xc3cbd3); S.hemi.intensity = 0.92; S.sun.color.set(0xffffff); S.sun.intensity = 0.34; S.sun.shadow.normalBias = 0; S.sun.shadow.bias = -0.0004; }
+  if(lite){ R.outputEncoding = T.LinearEncoding; R.toneMapping = T.NoToneMapping; S.scene.environment = null; S.scene.background = new T.Color("#E9EEF3"); S.hemi.color.set(0xffffff); S.hemi.groundColor.set(0xc3cbd3); S.hemi.intensity = 0.92; S.sun.color.set(0xffffff); S.sun.intensity = 0.34; S.sun.shadow.normalBias = 0; S.sun.shadow.bias = -0.0004;
+    if(R.shadowMap) R.shadowMap.autoUpdate = true; }      // v370: a building in the plain look kept the shadows it had when it was switched, whatever floor was shown
   _dw3Bar(); _dw3Build(); _dw3Need();
 };
 const _dwRlBar0 = _dw3Bar;

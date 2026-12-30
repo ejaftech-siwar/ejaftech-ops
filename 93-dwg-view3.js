@@ -74,7 +74,7 @@ function _dvSolid(o){ const m = Array.isArray(o.material) ? o.material[0] : o.ma
 function dvHit(S, x, y, R){
   R = R || dvRay(S, x, y); const V = dvS(S), L = []; S.root.traverse(o => { if(o.isMesh && _dvSolid(o)) L.push(o); }); if(V.G) V.G.traverse(o => { if(o.isMesh && o.userData.ceil) L.push(o); });
   const h = R.intersectObjects(L, false).find(q => !(V.pl && V.pl.distanceToPoint(q.point) < 0)); if(!h) return null;
-  const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 0, 1); return {p:h.point, n, o:h.object, d:h.distance};
+  const n = h.face ? h.face.normal.clone() : new THREE.Vector3(0, 0, 1); if(h.face){ if(h.instanceId != null && h.object.isInstancedMesh){ const M = new THREE.Matrix4(); h.object.getMatrixAt(h.instanceId, M); n.transformDirection(M); } n.transformDirection(h.object.matrixWorld); } return {p:h.point, n, o:h.object, d:h.distance};
 }
 function _dvAim(S, x, y){      // the point to zoom toward: on the model, else on the ground, else the middle
   const V = dvS(S), now = Date.now(); if(V.aim && now - V.aim.t < 500 && Math.hypot(V.aim.x - x, V.aim.y - y) < 12){ V.aim.t = now; return V.aim.p; }
@@ -268,7 +268,7 @@ function dvLampStep(S, dt){      // the lamps by the time of day; the change fro
 const _dvEnter0 = _dwWkEnter; _dwWkEnter = function(S, place){ _dvEnter0(S, place); const W = S.walk; W.go = null; W.zm = 1; W.nm = ""; W.eh = null; dvRoomsUp(S); dvLight(S); };
 
 // ── Time of day ─────────────────────────────────────────────────────────────
-const _dvSkyC = {}; function _dvSky(tm){ const T = THREE; let c = _dvSkyC[tm]; if(!c){ c = _dvSkyC[tm] = document.createElement("canvas"); c.width = 4; c.height = 256; const g = c.getContext("2d"), q = g.createLinearGradient(0, 0, 0, 256), K = DV_TIME[tm].sky; q.addColorStop(0, K[0]); q.addColorStop(0.55, K[1]); q.addColorStop(1, K[1]); g.fillStyle = q; g.fillRect(0, 0, 4, 256); } const t = new T.CanvasTexture(c); if(!dwRlLite()) t.encoding = T.sRGBEncoding; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return t; }
+const _dvSkyC = {}; function _dvSky(tm){ const T = THREE; let c = _dvSkyC[tm]; if(!c){ c = _dvSkyC[tm] = document.createElement("canvas"); c.width = 4; c.height = 256; const g = dw3Cv(c), q = g.createLinearGradient(0, 0, 0, 256), K = DV_TIME[tm].sky; q.addColorStop(0, K[0]); q.addColorStop(0.55, K[1]); q.addColorStop(1, K[1]); g.fillStyle = q; g.fillRect(0, 0, 4, 256); } const t = new T.CanvasTexture(c); if(!dwRlLite()) t.encoding = T.sRGBEncoding; t.generateMipmaps = false; t.minFilter = T.LinearFilter; return t; }
 function dvLight(S){
   if(!S || S.headless || !S.R || !S.sun) return; const V = dvS(S), T = THREE, K = DV_TIME[V.tm] || DV_TIME.noon, W = S.walk, lite = !!S.lite;
   if(!V.l0) V.l0 = {si:S.sun.intensity, sp:S.sun.position.clone(), tp:S.sun.target.position.clone(), bx:(c => [c.left, c.right, c.top, c.bottom])(S.sun.shadow.camera), sc:S.sun.color.clone(), hi:S.hemi.intensity, bg:S.scene.background, fg:S.scene.fog && S.scene.fog.color.clone()}; const L = V.l0, lin = c => lite ? new T.Color(c) : new T.Color(c).convertSRGBToLinear();
@@ -322,7 +322,8 @@ function dvCut(S){
   if(!V.capM) V.capM = new T.MeshBasicMaterial({color:S.lite ? new T.Color("#46536A") : new T.Color("#46536A").convertSRGBToLinear(), side:T.BackSide, toneMapped:false}); V.capM.clippingPlanes = [P];
   S.root.traverse(o => { if(!(o.isMesh || o.isSprite) || _dvGround(o) || o.userData.ao || o.userData.cap) return; [].concat(o.material).forEach(m => { if(!m) return; m.clippingPlanes = [P]; m.clipShadows = true; }); if(_dvSolid(o)) L.push(o); });
   // what is cut looks solid: behind each surface the inside of the part in one dark colour
-  L.forEach(o => { const m = [].concat(o.material)[0]; if(m.side !== T.FrontSide || o.geometry.type === "ShapeGeometry") return; const c = new T.Mesh(o.geometry, V.capM); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.userData.cap = 1; c.userData.nb = 1; o.parent.add(c); }); S.R.shadowMap.needsUpdate = true;
+  L.forEach(o => { const m = [].concat(o.material)[0]; if(m.side !== T.FrontSide || o.geometry.type === "ShapeGeometry" || m.alphaTest > 0 || (m.userData && m.userData.noex)) return;      // v371: not behind loose leaves, pictures on cards: every tree turned dark blue
+    let c; if(o.isInstancedMesh){ c = new T.InstancedMesh(o.geometry, V.capM, 1); c.instanceMatrix = o.instanceMatrix; c.count = o.count; c.onBeforeRender = () => { c.count = o.count; }; } else c = new T.Mesh(o.geometry, V.capM); c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.userData.cap = 1; c.userData.nb = 1; o.parent.add(c); }); S.R.shadowMap.needsUpdate = true;
 }
 function _dvUncut(S){ const V = dvS(S); if(!V.pl) return; V.pl = null; const L = []; if(S.root) S.root.traverse(o => { if(o.userData.cap) L.push(o); else if(o.material) [].concat(o.material).concat(o.userData.m0 || []).forEach(m => { if(m && m.clippingPlanes) m.clippingPlanes = null; }); }); L.forEach(o => o.parent.remove(o)); if(S.R) S.R.shadowMap.needsUpdate = true; }
 window.dvSec = function(k){

@@ -72,7 +72,9 @@ function _dwTsSig(d, mh){
 }
 function dwTsNet(d, plan){
   const u = dwUpm(d); if(!u) return {runs:[], legs:[], nodes:[], by:{}};
-  const mh = plan ? dwWpm(d) * 0.45 / u : 0, k = _dwTsSig(d, mh), hit = _dwTsC.find(q => q.k === k); if(hit) return hit.N;
+  const mh = plan ? dwWpm(d) * 0.45 / u : 0, k = _dwTsSig(d, mh), hit = _dwTsC.find(q => q.k === k);
+  // v370: a kept net holds the runs of the drawing it was made from: after undo, or in a copy, they are other objects with another finish, spacing or cover
+  if(hit){ (d.trays || []).forEach(t => { const r = hit.N.by[t.id]; if(r) r.t = t; }); return hit.N; }
   const N = _dwTsBuild(d, u, mh); _dwTsC.unshift({k, N}); if(_dwTsC.length > 8) _dwTsC.pop(); return N;
 }
 function _dwTsBuild(d, u, mh){
@@ -91,7 +93,8 @@ function _dwTsBuild(d, u, mh){
   runs.forEach(r => { for(let i = 1; i < r.p.length - 1; i++){ let n = nodes.find(q => q.ty === r.ty && Math.hypot(q.x - r.p[i][0], q.y - r.p[i][1]) < 0.05 && !r.pins.some(z => z.n === q)); if(!n) n = mk(r.p[i][0], r.p[i][1], r.ty); pin(r, r.s[i], n); } });
   const free = [];
   runs.forEach(r => [0, r.p.length - 1].forEach(i => {
-    const P = r.p[i]; let b = null; nodes.forEach(q => { if(q.ty !== r.ty || r.pins.some(z => z.n === q)) return; const e = Math.hypot(q.x - P[0], q.y - P[1]); if(e <= Math.max(r.hw, q.hw || 0, 0.05) + 0.02 && (!b || e < b.e)) b = {q, e}; });
+    const P = r.p[i], s0 = i && r.p.length > 3 && D(P, r.p[0]) < 0.05 && r.pins.find(z => !z.s); if(s0){ r.pins.push({s:r.s[i], n:s0.n}); return; }      // v370: a ring closed on its own start has a corner there too, not two open ends
+    let b = null; nodes.forEach(q => { if(q.ty !== r.ty || r.pins.some(z => z.n === q)) return; const e = Math.hypot(q.x - P[0], q.y - P[1]); if(e <= Math.max(r.hw, q.hw || 0, 0.05) + 0.02 && (!b || e < b.e)) b = {q, e}; });
     if(b){ pin(r, r.s[i], b.q); b.q.hw = Math.max(b.q.hw || 0, r.hw); return; }
     const n = mk(P[0], P[1], r.ty); n.hw = r.hw; pin(r, r.s[i], n); free.push([r, i, n]);
   }));
@@ -125,7 +128,11 @@ function _dwTsBuild(d, u, mh){
   });
   const fit = []; nodes.forEach(n => { if(!n.gone && n.arms.length) _dwTsNode(n, fit); });
   // the run's own drop at its last end (Drops and risers)
-  runs.forEach(r => { const v = Number(r.t.vert) || 0; if(!(v > 0) || !r.legs.length) return; const g = r.legs[r.legs.length - 1]; if(g.n1.arms.length > 1) return; const R = Math.min(r.rad, g.L * 0.4, v * 0.9); g.c1 = Math.max(g.c1, R); const a = g.n1.arms[0]; fit.push({ty:r.ty, kind:"riser", deg:90, dir:"out", R, dz:v, drop:1, arms:[a], own:r, x:g.b[0], y:g.b[1], z:r.z, zt:Math.max(0, r.z - v), cuts:[R]}); });
+  // v370: with that end on another run, the drop is at its first end; with both ends joined it still counts in the length (up0)
+  runs.forEach(r => {
+    const v = Number(r.t.vert) || 0; if(!(v > 0) || !r.legs.length) return; let g = r.legs[r.legs.length - 1], a = g.n1.arms[0], last = 1; if(g.n1.arms.length > 1){ g = r.legs[0]; a = g.n0.arms[0]; last = 0; if(g.n0.arms.length > 1){ r.up0 = v; return; } }
+    const R = Math.min(r.rad, g.L * 0.4, v * 0.9); _dwTsCut(a, R); const P = last ? g.b : g.a; fit.push({ty:r.ty, kind:"riser", deg:90, dir:"out", R, dz:v, drop:1, arms:[a], own:r, x:P[0], y:P[1], z:r.z, zt:Math.max(0, r.z - v), cuts:[R]});
+  });
   legs.forEach(g => { g.len = Math.max(0, g.L - g.c0 - g.c1); });
   return {runs, legs, nodes:nodes.filter(n => !n.gone), fit, by};
 }
@@ -164,7 +171,7 @@ function _dwTsPlane(n, all, fit){
   if(k === 2){
     const turn = 180 - deg(S[0], S[1]);
     if(turn < 3){
-      if(Math.abs(S[0].w - S[1].w) < 0.001 && Math.abs(S[0].h - S[1].h) < 0.001) return;             // the run goes on
+      if(Math.abs(S[0].w - S[1].w) < 0.001 && Math.abs(S[0].h - S[1].h) < 0.001){ if(S[0].g.r !== S[1].g.r) n.jo = own; return; }             // the run goes on; v370: two runs end to end still have one coupler between them
       const big = S[0].w >= S[1].w ? S[0] : S[1], sm = big === S[0] ? S[1] : S[0], L = Math.min(Math.max(0.15, Math.min(0.3, big.w - sm.w)), sm.g.L * 0.45), off = (sm.P[0] - big.P[0]) * -sm.uy + (sm.P[1] - big.P[1]) * sm.ux;
       _dwTsCut(sm, L); const e = (a, c, s) => [a.P[0] + a.ux * c - a.uy * s, a.P[1] + a.uy * c + a.ux * s];
       Object.assign(F, {kind:"red", deg:0, R:0, side:Math.abs(off) < 0.01 ? "s" : off > 0 ? "l" : "r", big, sm, cuts:S.map(a => a === sm ? L : 0)});
@@ -222,10 +229,10 @@ function _dwTsMid(F){ const A = F.pa[0], B = F.pa[1]; if(!B || A.length !== B.le
 function dwTsRun(t, d){
   const N = dwTsNet(d), r = N.by[t.id], T = DW_TRAY[t.t]; if(!r) return null;
   const fits = N.fit.filter(F => F.own === r), arms = N.fit.reduce((s, F) => s + F.arms.filter(a => a.g.r === r).length, 0);
-  let up = 0; N.fit.forEach(F => { if(F.kind !== "riser" || F.own !== r) return; up += F.dir === "pair" ? Math.max(0, F.dz * Math.SQRT2 - F.dz * 0.4) : Math.max(0, Math.abs(F.z - F.zt) - F.R); });
+  let up = r.up0 || 0; N.fit.forEach(F => { if(F.kind !== "riser" || F.own !== r) return; up += F.dir === "pair" ? Math.max(0, F.dz * Math.SQRT2 - F.dz * 0.4) : Math.max(0, Math.abs(F.z - F.zt) - F.R); });
   const flat = r.legs.reduce((s, g) => s + g.len, 0), len = flat + up, pcs = r.legs.reduce((s, g) => s + (g.len > 0.02 ? Math.ceil(dwRound(g.len / T.piece, 3)) - 1 : 0), 0);
   const lone = r.legs.length ? [r.legs[0].n0, r.legs[r.legs.length - 1].n1].filter(n => n.arms.length === 1).length : 0;
-  return {N, r, len, flat, up, fits, couplers:pcs + arms, pieces:Math.max(len > 0.01 ? 1 : 0, Math.ceil(dwRound(len / T.piece, 3))), supports:dwTsSupports(N, r).length, free:lone};
+  return {N, r, len, flat, up, fits, couplers:pcs + arms + N.nodes.filter(n => n.jo === r).length, pieces:Math.max(len > 0.01 ? 1 : 0, Math.ceil(dwRound(len / T.piece, 3))), supports:dwTsSupports(N, r).length, free:lone};
 }
 if(typeof dwMepTrayParts === "function"){
   const _dwTsParts = dwMepTrayParts;

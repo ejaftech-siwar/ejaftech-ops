@@ -821,6 +821,7 @@ function dwWlOpen(){
   const E = _dwE; if(!dwWlCan(E)) return toast(E && E.bgErr ? "The plan is not loaded" : "This needs a DWG or DXF plan under the drawing");
   const u = dwUpm(E.d); if(!(u > 0)){ dwEdHint(`<span>The walls need the plan's scale first: tap two points a known distance apart.</span><button type="button" onclick="dwSetMode('cal')">Calibrate</button>`, 7000); return; }
   if(E.tb === "cad") dwCadSwitch();
+  if(E.wl) dwWlAway();      // v370: chosen again from the menu in the middle of a review: it goes on, with its answers
   dwSheetClose();
   dwEdHint("Reading the walls of the plan…");
   setTimeout(() => { if(_dwE !== E || !dwWlCan(E)) return; _dwGuard(() => _dwWlStart(E, u), "wlrev"); }, 40);
@@ -871,31 +872,39 @@ function _dwWlRead1(E){
   if(typeof dwVtOf === "function") try{ dwVtOf(E, X); }catch(e){ console.warn("stairs", e); X.V = []; }                            // v351: stairs and lifts, between these walls
   X.M = _dwWlMake(E.d, X); X.ckl = _dwWlChecks(X);
 }
+// v370: the wall as it was read that a wall of the review stands for: "n12", or "n12g3" for a piece that closes a gap of a wall drawn before
+const _dwWlZ = w => parseInt(w.id.slice(1), 10);
 // What was read, as the walls, openings and columns of a drawing.
 function _dwWlMake(d, X){
   const u = X.u, R = X.R, I = X.In, o = X.o, P = p => [dwRound(p[0] * u + I.cx, 4), dwRound(p[1] * u + I.cy, 4)];
   const on = R.walls.map((w, z) => z).filter(z => !R.walls[z].off), out = _dwWlOut(on.map(z => R.walls[z]), R.gaps.concat(X.sk.map(q => [(q[0] - I.cx) / u, (q[1] - I.cy) / u, (q[2] - I.cx) / u, (q[3] - I.cy) / u])));
   const old = dwArchModel(d).recs, walls = [], opens = [], cols = [], id = new Map(); let had = 0;
   const isOld = (a, b, t) => { let n = 0; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L; [0.15, 0.5, 0.85].forEach(f => { const x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f; if(old.some(r => { if(Math.abs(r.dir[0] * dy - r.dir[1] * dx) > 0.05) return false; const vx = x - r.w.a[0], vy = y - r.w.a[1], s = vx * r.nrm[0] + vy * r.nrm[1], q = vx * r.dir[0] + vy * r.dir[1]; return s <= r.L + 0.02 * u && s >= -r.R - 0.02 * u && q > -0.05 * u && q < r.len + 0.05 * u; })) n++; }); return n > 1; };
+  const was = new Set(), onOld = p => old.find(r => { const vx = p[0] - r.w.a[0], vy = p[1] - r.w.a[1], s = vx * r.nrm[0] + vy * r.nrm[1], q = vx * r.dir[0] + vy * r.dir[1]; return s <= r.L + 0.02 * u && s >= -r.R - 0.02 * u && q > r.ta - 0.01 * u && q < r.tb + 0.01 * u; });
   on.forEach((z, k) => {
-    const w = R.walls[z], a = P(w.a), b = P(w.b); if(old.length && isOld(a, b, w.t)){ had++; return; }
+    const w = R.walls[z], a = P(w.a), b = P(w.b); if(old.length && isOld(a, b, w.t)){ had++; was.add(z); return; }
     const v = {id:"n" + z, a, b, ty:out[k] ? o.tyO : o.tyI, t:dwRound(w.t, 4), h:o.h, j:"c"}; id.set(z, v); walls.push(v);
   });
   R.opens.forEach((x, z) => {
-    const w = id.get(x.w); if(!w) return; if(X.noO){ const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, f = x.at * u / L, px = w.a[0] + (w.b[0] - w.a[0]) * f, py = w.a[1] + (w.b[1] - w.a[1]) * f; if(X.noO.some(q => Math.hypot(q[0] - px, q[1] - py) < 0.05 * u)) return; } const k = x.k === "win" ? "win" : "door", q = {id:"p" + z, w:w.id, at:dwRound(x.at * u, 4), k, st:x.st, wd:dwRound(x.wd, 3)};
-    if(k === "win"){ q.sill = 0.9; q.ht = Math.max(0.3, Math.min(1.2, dwRound(o.h - 1, 2))); if(q.sill + q.ht > o.h) q.sill = Math.max(0, dwRound(o.h - q.ht, 2)); } else { q.ht = Math.min(2.1, o.h); q.sw = x.sw < 0 ? -1 : 1; if(x.hg === "b") q.hg = "b"; }
+    let w = id.get(x.w), at = x.at * u;
+    // v370: a gap between two walls that are drawn already, answered now: the answer was taken and nothing was added. A piece as wide as the gap closes it
+    if(!w && was.has(x.w)){ const s = R.walls[x.w], a = P(s.a), b = P(s.b), L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, h = x.wd * u / 2, pt = q => [a[0] + (b[0] - a[0]) * (at + q) / L, a[1] + (b[1] - a[1]) * (at + q) / L], r = onOld(pt(-h - 0.05 * u));
+      if(!r || !onOld(pt(h + 0.05 * u)) || [-0.8, 0, 0.8].some(f => onOld(pt(h * f)))) return; const p = pt(-h), q = pt(h);
+      w = {id:"n" + x.w + "g" + z, a:[dwRound(p[0], 4), dwRound(p[1], 4)], b:[dwRound(q[0], 4), dwRound(q[1], 4)], ty:r.w.ty, t:dwRound(s.t, 4), h:Number(r.w.h) > 0 ? Number(r.w.h) : o.h, j:"c"}; walls.push(w); at = h; }
+    if(!w) return; if(X.noO){ const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1, f = at / L, px = w.a[0] + (w.b[0] - w.a[0]) * f, py = w.a[1] + (w.b[1] - w.a[1]) * f; if(X.noO.some(q => Math.hypot(q[0] - px, q[1] - py) < 0.05 * u)) return; } const k = x.k === "win" ? "win" : "door", q = {id:"p" + z, w:w.id, at:dwRound(at, 4), k, st:x.st, wd:dwRound(x.wd, 3)};
+    if(k === "win"){ q.sill = 0.9; q.ht = Math.max(0.3, Math.min(1.2, dwRound(w.h - 1, 2))); if(q.sill + q.ht > w.h) q.sill = Math.max(0, dwRound(w.h - q.ht, 2)); } else { q.ht = Math.min(2.1, w.h); q.sw = x.sw < 0 ? -1 : 1; if(x.hg === "b") q.hg = "b"; }
     opens.push(q);
   });
   if(o.col) R.cols.forEach((c, z) => { const p = P([c.x, c.y]); if((d.cols || []).some(q => Math.hypot(q.x - p[0], q.y - p[1]) < 0.06 * u)) return; const q = {id:"c" + z, x:p[0], y:p[1], w:dwRound(c.w, 3), dp:dwRound(c.sh === "c" ? c.w : c.dp, 3), a:dwRound(c.a || 0, 2)}; if(c.sh === "c") q.sh = "c"; cols.push(q); });
   const m = _dwaBuild(walls, opens, u);
-  return {walls, opens, cols, m, had, nOld:old.length, fx:(X.V || []).filter(v => v.on && !v.had)};
+  return {walls, opens, cols, m, had, nOld:old.length, shut:g => old.length > 0 && !!onOld(P([(g[0] + g[2]) / 2, (g[1] + g[3]) / 2])), fx:(X.V || []).filter(v => v.on && !v.had)};
 }
 // The places worth a look, the ones that matter most first.
 function _dwWlChecks(X){
   const u = X.u, I = X.In, R = X.R, W = p => [p[0] * u + I.cx, p[1] * u + I.cy], L = [];
   X.M.m.O.forEach(q => { if(!q.ok){ const p = _dwaPt(q.r, q.at, 0); if((X.okO || []).some(c => Math.hypot(c[0] - p[0], c[1] - p[1]) < 0.05 * u)) return; L.push({k:"red", q, at:p, r:Math.max(1.2, q.o.wd)}); } });
-  R.gaps.forEach(g => { if(g[4]) return; const a = W([g[0], g[1]]), b = W([g[2], g[3]]), wd = Math.hypot(b[0] - a[0], b[1] - a[1]) / u; if(wd <= 3.6) L.push({k:"gap", at:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r:wd, wd, seg:[a, b]}); });
-  X.M.walls.forEach(w => { const s = R.walls[Number(w.id.slice(1))]; if(s.q && !(X.okq || []).some(q => Math.hypot(q[0] - w.a[0], q[1] - w.a[1]) < 0.05 * u)) L.push({k:"thick", w, at:[(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], r:Math.min(5, s.L / 2 + 0.6)}); });
+  R.gaps.forEach(g => { if(g[4] || X.M.shut(g)) return; const a = W([g[0], g[1]]), b = W([g[2], g[3]]), wd = Math.hypot(b[0] - a[0], b[1] - a[1]) / u; if(wd <= 3.6) L.push({k:"gap", at:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r:wd, wd, seg:[a, b]}); });
+  X.M.walls.forEach(w => { const s = R.walls[_dwWlZ(w)]; if(s.q && !w.id.includes("g") && !(X.okq || []).some(q => Math.hypot(q[0] - w.a[0], q[1] - w.a[1]) < 0.05 * u)) L.push({k:"thick", w, at:[(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], r:Math.min(5, s.L / 2 + 0.6)}); });
   (X.V || []).forEach(v => { if(v.on && v.ask && !v.had && !v.seen) L.push({k:"vt", v, at:[v.x, v.y], r:Math.max(v.w, v.dp) / 2 + 0.8}); });
   return L;
 }
@@ -905,7 +914,7 @@ function dwWlPaint(g){
   const key = X.svg ? X.svgK === E.s ? 1 : 0 : 0; if(key && g._wl === X.svg) return;
   const o = dwOrigin(E.d), u = X.u, I = X.In, N = (x, y) => _dwN(x - o[0]) + " " + _dwN(y - o[1]), out = [], M = X.M, m = M.m, px = 1 / E.s;
   const by = {o:"", i:"", q:""}, line = (a, b) => `M${N(a[0], a[1])}L${N(b[0], b[1])}`, path = p => { let s = ""; for(let i = 0; i < p.length; i += 2) s += (i ? "L" : "M") + N(p[i], p[i + 1]); return s + "Z"; };
-  m.pieces.forEach(p => { const s = X.R.walls[Number(p.r.id.slice(1))]; by[s.q ? "q" : p.r.w.ty === X.o.tyO && X.o.tyO !== X.o.tyI ? "o" : "i"] += path(p.poly); });
+  m.pieces.forEach(p => { const s = X.R.walls[_dwWlZ(p.r)]; by[s.q ? "q" : p.r.w.ty === X.o.tyO && X.o.tyO !== X.o.tyI ? "o" : "i"] += path(p.poly); });
   ["i", "o", "q"].forEach(k => { if(by[k]) out.push(`<path d="${by[k]}" fill="${DW_WL_C[k]}" fill-opacity=".62" stroke="${DW_WL_C[k]}" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`); });
   const dd = {t:"", w:"", r:""};
   m.O.forEach(q => { // the opening itself, drawn plainly: a leaf and its swing, or the glass
@@ -947,8 +956,8 @@ function dwWlPanelHTML(){
   const chips = (L, cls) => `<div class="dw-chx ${cls || ""}">${L.join("")}</div>`, chip = (on, lb, fn, col) => `<button type="button" class="${on ? "on" : ""}" aria-pressed="${!!on}" onclick="${fn}">${col ? `<i style="background:${col}"></i>` : ""}${lb}</button>`;
   const Ls = X.L.filter((r, i) => o.walls.has(r.n) || o.cols.has(r.n) || i < 8).slice(0, 14), th = R.th.filter(t => t[1] > 0.3).slice(0, 8), sum = [nd ? pl(nd, "door") : "", nw ? pl(nw, "window") : "", M.cols.length ? pl(M.cols.length, "column") : "", M.fx.length ? dwVtSum(M.fx) : ""].filter(Boolean).join(" · ");
   const sel = (f, v) => `<select onchange="dwWlSet('${f}',this.value)">${DW_WALL_ORDER.filter(k => k !== "sep").map(k => `<option value="${k}" ${k === v ? "selected" : ""}>${DW_WALL[k].lb}</option>`).join("")}</select>`;
-  const notes = [E.d.bld && E.d.bld.rf && o.rp > 0 && o.rp < o.h && M.walls.length ? `A roof: walls round the stair, the lift and closed rooms are ${dwFmtM(o.h)} m high, the walls at the edge ${dwFmtM(o.rp)} m. With 0 they are all of one height.` : "", M.had ? `${pl(M.had, "wall")} of the plan ${M.had === 1 ? "is" : "are"} already drawn and will not be added again.` : "", R.left.length ? `${pl(R.left.length, "line")} (${Math.round(R.lost)} m) ${R.left.length === 1 ? "has" : "have"} no second face and ${R.left.length === 1 ? "is" : "are"} not used: dotted orange on the plan.` : "",
-    X.sk.length ? `${pl(X.sk.length, "wall")} left out by you: grey on the plan. Tap one to take it back.` : "", R.even ? "Stairs and hatching in these layers were left out." : "", R.gaps.filter(g => !g[4]).length && o.gap === "leave" ? `${pl(R.gaps.filter(g => !g[4]).length, "place")} where a wall is broken and no door is drawn ${R.gaps.filter(g => !g[4]).length === 1 ? "stays" : "stay"} open.` : ""].filter(Boolean);
+  const ng = R.gaps.filter(g => !g[4] && !M.shut(g)).length, notes = [E.d.bld && E.d.bld.rf && o.rp > 0 && o.rp < o.h && M.walls.length ? `A roof: walls round the stair, the lift and closed rooms are ${dwFmtM(o.h)} m high, the walls at the edge ${dwFmtM(o.rp)} m. With 0 they are all of one height.` : "", M.had ? `${pl(M.had, "wall")} of the plan ${M.had === 1 ? "is" : "are"} already drawn and will not be added again.` : "", R.left.length ? `${pl(R.left.length, "line")} (${Math.round(R.lost)} m) ${R.left.length === 1 ? "has" : "have"} no second face and ${R.left.length === 1 ? "is" : "are"} not used: dotted orange on the plan.` : "",
+    X.sk.length ? `${pl(X.sk.length, "wall")} left out by you: grey on the plan. Tap one to take it back.` : "", R.even ? "Stairs and hatching in these layers were left out." : "", ng && o.gap === "leave" ? `${pl(ng, "place")} where a wall is broken and no door is drawn ${ng === 1 ? "stays" : "stay"} open.` : ""].filter(Boolean);
   const none = !M.walls.length && !M.fx.length, keep = M.walls.length ? `Keep ${pl(M.walls.length, "wall")}` : `Keep ${dwVtSum(M.fx) || "nothing"}`;
   const head = `<div class="dw-ph"><b>${R.err ? "Too many lines to read at once" : none || !M.walls.length ? (M.had ? "These walls are already drawn" : "No walls found yet") + (M.fx.length ? `<span class="wl-sub">${dwVtSum(M.fx)}</span>` : "") : pl(M.walls.length, "wall") + (sum ? `<span class="wl-sub">${sum}</span>` : "")}</b>${X.ckl.length ? `<button type="button" class="wl-ck" onclick="dwWlCk('next')">Check ${X.ckl.length}</button>` : ""}<button type="button" class="dw-x sm" aria-label="${X.min ? "Show the choices" : "Show more of the plan"}" aria-expanded="${!X.min}" onclick="dwWlMin()">${X.min ? "▴" : "▾"}</button><button type="button" class="dw-x sm" aria-label="Close without keeping" onclick="dwWlCancel()">✕</button></div>`;
   if(X.min) return head + foot(btn("Cancel", "dwWlCancel()", "btn-secondary"), none && !M.had && E.d.bld && E.d.bg && E.d.bg.nw && typeof dwFlSeen === "function" ? btn("No walls on this floor", "dwWlCancel();dwFlSeen('walls')", "btn-secondary") : btn(none ? "Nothing to keep" : keep, "dwWlKeep()", "btn-primary", none));
@@ -999,7 +1008,7 @@ window.dwWlLayers = function(){
 window.dwWlLayerAs = function(i, v){ const X = _dwE.wl; X.said = ""; const n = X.L[i].n, o = X.o; o.walls.delete(n); o.cols.delete(n); if(v === "w") o.walls.add(n); else if(v === "c") o.cols.add(n); X.In = null; o.noT = []; _dwWlAgain(); };
 // ── a tap on the plan ──
 function _dwWlHitSk(x, y, tol){ const X = _dwE.wl, u = X.u; return X.sk.findIndex(q => { const dx = q[2] - q[0], dy = q[3] - q[1], L = Math.hypot(dx, dy) || 1, s = ((x - q[0]) * dx + (y - q[1]) * dy) / L, c = Math.abs((x - q[0]) * dy - (y - q[1]) * dx) / L; return s > -tol && s < L + tol && c < q[4] * u / 2 + tol; }); }
-function _dwWlSeg(w){ const X = _dwE.wl, s = X.R.walls[Number(w.id.slice(1))]; return [w.a[0], w.a[1], w.b[0], w.b[1], s.t]; }
+function _dwWlSeg(w){ const X = _dwE.wl, s = X.R.walls[_dwWlZ(w)]; return [w.a[0], w.a[1], w.b[0], w.b[1], s.t]; }
 function dwWlTap(g){
   const E = _dwE, X = E.wl; if(!X) return; const x = g.w[0], y = g.w[1], tol = (g.mouse ? 6 : 14) / E.s;
   const m = X.M.m; let best = null, bd = Infinity;
@@ -1008,8 +1017,9 @@ function dwWlTap(g){
   const k = _dwWlHitSk(x, y, bd <= 0 ? -1 : tol);
   if(k >= 0 && bd > 0){ _dwWlPast(); X.sk.splice(k, 1); X.said = "The wall is back"; return _dwWlAgain(); }
   if(!best || bd > tol){ X.said = ""; return dwEdModeHint(); }
-  const w = best.w, s = X.R.walls[Number(w.id.slice(1))], n = X.R.walls.filter(q => !q.off && q.cp === s.cp).length;
-  _dwWlPast(); X.sk.push(_dwWlSeg(w)); X.lastCp = X.M.walls.filter(q => q !== w && X.R.walls[Number(q.id.slice(1))].cp === s.cp).map(_dwWlSeg);
+  if(best.w.id.includes("g")){ _dwWlPast(); X.ga.push([(best.w.a[0] + best.w.b[0]) / 2, (best.w.a[1] + best.w.b[1]) / 2, "leave"]); X.said = `<span>The gap stays open</span><button type="button" onclick="dwWlBack()">Undo</button>`; return _dwWlAgain(); }      // v370
+  const w = best.w, s = X.R.walls[_dwWlZ(w)], n = X.R.walls.filter(q => !q.off && q.cp === s.cp).length;
+  _dwWlPast(); X.sk.push(_dwWlSeg(w)); X.lastCp = X.M.walls.filter(q => q !== w && X.R.walls[_dwWlZ(q)].cp === s.cp).map(_dwWlSeg);
   X.said = `<span>Left out: ${dwFmtM(s.L)} m, ${dwRound(s.t * 100, 1)} cm thick</span>${n > 1 && n <= 60 && n < 0.7 * X.M.walls.length ? `<button type="button" onclick="dwWlGroup()">And the ${n - 1} joined to it</button>` : ""}<button type="button" onclick="dwWlBack()">Undo</button>`;
   _dwWlAgain();
 }
@@ -1038,7 +1048,7 @@ function _dwWlOver(d){
   const o = dwBldAutoOff(ref, d); d.bld = Object.assign({}, d.bld); if(o.ox) d.bld.ox = o.ox; else delete d.bld.ox; if(o.oy) d.bld.oy = o.oy; else delete d.bld.oy; return ` Placed over ${dwBldLb(ref)} by ${o.by}.`;
 }
 // ── putting it away, or keeping it ──
-function dwWlAway(){ const E = _dwE, X = E && E.wl; if(!X) return; _dwWlMem = Object.assign({}, X, {In:null, bg:null, R:null, M:null, ckl:null, ck:null, svg:""}); E.wl = null; }
+function dwWlAway(){ const E = _dwE, X = E && E.wl; if(!X) return; _dwWlMem = Object.assign({}, X, {In:null, bg:null, gBg:null, G:null, V:null, R:null, M:null, ckl:null, ck:null, svg:""}); E.wl = null; }      // v370: the plan itself is not held with it
 window.dwWlCancel = function(){ if(!_dwE || !_dwE.wl) return; dwWlAway(); dwSetMode("select"); };
 window.dwWlKeep = async function(){
   const E = _dwE, X = E && E.wl; if(!X || !X.M || !(X.M.walls.length || X.M.fx.length)) return;
@@ -1055,8 +1065,10 @@ window.dwWlKeep = async function(){
   if(E.view.arch) ["walls", "opens", "cols", "stairs"].forEach(k => { if(E.view.arch[k] === false) delete E.view.arch[k]; });
   const over = _dwWlOver(E.d);
   E.wl = null; _dwWlMem = null; E.sel = null; dwSetMode("select"); dwEdChanged(); dwEdFit(); dwEdApplyView();
-  const dv = typeof _dwDvAny === "function" ? _dwDvAny(E) : 0, nx = !dv && typeof _dwDvNextBtn === "function" ? _dwDvNextBtn(E) : ""; if(!dv && typeof dwFlSeen === "function" && E.d.bld && E.d.bg && E.d.bg.nw && E.bg && E.bg.cad && !_dwDvKinds(E, null).some(g => g.k || g.rk === 1)) dwFlSeen("devices", true);      // v351: nothing on it to look at      // v350
-  dwEdHint(`<span>${n.walls.length ? `${n.walls.length} wall${n.walls.length === 1 ? "" : "s"} added${n.opens.length ? ` with ${n.opens.length} opening${n.opens.length === 1 ? "" : "s"}` : ""}${n.fx.length ? `, and ${dwVtSum(n.fx)}` : ""}` : `${dwVtSum(n.fx)} added`}${bad ? `. ${bad} in red need${bad === 1 ? "s" : ""} moving` : ""}.${_dwEsc(over)}</span>${dv ? `<button type="button" class="pri" onclick="dwDvOpen()">Now its ${dv} devices</button><button type="button" onclick="dw3dOpen()">3D</button>` : `<button type="button" class="pri" onclick="dw3dOpen()">See it in 3D</button>${nx}`}<button type="button" onclick="dwUndo()">Undo</button>`, 15000);
+  const dv = typeof _dwDvAny === "function" ? _dwDvAny(E) : 0, no = !dv && typeof dwFlSeen === "function" && E.d.bld && E.d.bg && E.d.bg.nw && E.bg && E.bg.cad && !_dwDvKinds(E, null).some(g => g.k || g.rk === 1);
+  let nx = ""; if(!dv && typeof _dwDvNextBtn === "function"){ const b = E.d.bld; if(no) E.d.bld = Object.assign({}, b, {rv:String(b.rv || "") + "d"}); try{ nx = _dwDvNextBtn(E); } finally { if(no) E.d.bld = b; } }      // v370: a floor without devices leads to the next floor: "Next: its devices" found nothing
+  if(no) dwFlSeen("devices", true);      // v351: nothing on it to look at      // v350
+  dwEdHint(`<span>${n.walls.length ? `${n.walls.length} wall${n.walls.length === 1 ? "" : "s"} added${n.opens.length ? ` with ${n.opens.length} opening${n.opens.length === 1 ? "" : "s"}` : ""}${n.fx.length ? `, and ${dwVtSum(n.fx)}` : ""}` : `${dwVtSum(n.fx)} added`}${bad ? `. ${bad} in red need${bad === 1 ? "s" : ""} moving` : ""}.${_dwEsc(over)}</span>${dv ? `<button type="button" class="pri" onclick="dwDvOpen()">Now its ${dv} devices</button><button type="button" onclick="dw3dOpen()">3D</button>` : `<button type="button" class="pri" onclick="dw3dOpen()">See it in 3D</button>${nx}`}<button type="button" onclick="dwUndo();dwEdModeHint()">Undo</button>`, 15000);
 };
 // ── after an import: the walls are offered once ──
 function dwWlOffer(did){ const E = _dwE; if(E && E.id === did && E.d.bg) E.wlAsk = E.d.bg.fid; }

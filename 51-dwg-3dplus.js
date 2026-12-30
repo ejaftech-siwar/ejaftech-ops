@@ -330,7 +330,7 @@ function dw3pModel(K, k, col){
       K.box(g, 0.01, 0, -0.3, 0.02, 0.3, 0.2, "#3A3F45"); wbox(1.0, 0.6, 0.05, "#15191E", 0.02);
       face(0.07, 0, -0.3, 0.95, 0.54, "#0E1013"); face(0.072, 0, -0.3, 0.93, 0.52, "#1E3A5F", DW3P_GLOW);
       face(0.074, -0.2, -0.2, 0.4, 0.22, "#2E5A88", DW3P_GLOW); face(0.074, 0.22, -0.38, 0.4, 0.2, "#35506E", DW3P_GLOW);
-      K.box(g, 0.072, 0.44, -0.585, 0.006, 0.012, 0.008, "#43A047", DW3P_GLOW); break;
+      K.box(g, 0.072, 0.44, -0.291, 0.006, 0.012, 0.008, "#43A047", DW3P_GLOW); break;      // v370: in the frame: 28 cm under it, it made the realistic model a desk monitor on its foot
     case "tv_sat":
       K.rod(g, [0, 0, 0], [1, 0, 0], 0.35, 0.02, "#9AA1A8"); K.cyl(g, 0.38, 0, 0, 0.32, 0.03, "#F2F2EE", "x");
       K.rod(g, [0.38, 0, -0.25], [0.8, 0, 0.6], 0.45, 0.008, "#9AA1A8"); K.box(g, 0.74, 0, 0.0, 0.06, 0.05, 0.05, "#37474F"); break;
