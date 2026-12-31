@@ -41,7 +41,8 @@ const _ftSh = (x, y, z, o) => { o[0] = 1; o[1] = x; o[2] = y; o[3] = z; o[4] = x
 function _ftBare(x, y, z){ const a = Math.abs(y); if(x < 0.06 || z < 1.585 || z > 1.7 || a > 0.066) return 0; if(fgScalp(x, y, z, 0) > -0.012) return 0; if(z > 1.627 && z < 1.669 && a > 0.01) return 0; if(z < 1.6 && a < 0.04) return 0; if(fgBeardOn("full", x, y, z) > 0.02) return 0; return 1; }
 // Where hair may be told from skin by how dark it is: 1 the beard and the sides, 2 the hair of the head, 0 elsewhere (eyes, nostrils and lips are dark too)
 function _ftHairy(x, y, z){ const a = Math.abs(y); if(z > 1.668 || (x < 0.075 && z > 1.6 && a > 0.05)) return a > 0.0765 && z < 1.657 ? 0 : 2; if(fgLip(x, a, z)) return 0; if(z < 1.499 || a > 0.0765) return 0; return z < 1.592 + 0.5 * Math.max(0, a - 0.02) && z < 1.635 ? 1 : 0; }
-const FT_SKIN = [[237, 182, 166], [232, 185, 154], [221, 166, 133], [207, 152, 112], [182, 127, 87], [156, 104, 68], [124, 80, 54], [95, 61, 41]], _ftLum = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+const FT_SKIN = [[237, 182, 166], [232, 185, 154], [221, 166, 133], [207, 152, 112], [182, 127, 87], [156, 104, 68], [124, 80, 54], [95, 61, 41]];
+const _ftLum = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
 // a colour of skin as a photo gives it, drawn towards what skin looks like in even daylight: photos are often too blue, too pink or washed out
 function ftTone(T){ const l = _ftLum(T); let a = FT_SKIN[0], b = FT_SKIN[FT_SKIN.length - 1]; for(let i = 1; i < FT_SKIN.length; i++) if(_ftLum(FT_SKIN[i]) <= l){ a = FT_SKIN[i - 1]; b = FT_SKIN[i]; break; } const la = _ftLum(a), lb = _ftLum(b), t = Math.max(0, Math.min(1, (la - l) / Math.max(1, la - lb))), c = a.map((v, e) => v + (b[e] - v) * t), k = l / _ftLum(c); return T.map((v, e) => _meL(v, c[e] * k, 0.6)); }
 // The whole. S: photos {w, h, d dots, P marks, gl glasses, m person, mb its square}; q: what 150 found; P, N the points of the head and how they look; sk: the skin of the file {w, h, d}

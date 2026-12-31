@@ -11,7 +11,8 @@
 //  · hands hang open, thumb along the side; before they were half closed
 //  · arms have hair, veins, folds of the skin; sleeves have folds and a seam
 // ═══════════════════════════════════════════════════════════════════════════
-const _frR = (a, n) => a.map((v, i) => v * n[i]), _frLen = a => Math.hypot(a[0], a[1], a[2]) || 1, _frSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const _frLen = a => Math.hypot(a[0], a[1], a[2]) || 1;
+const _frSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 
 // ── Hands ───────────────────────────────────────────────────────────────────
 // The left hand as it lies in the file: the joints of each finger from the palm to the tip, how thick it is, and how far each joint opens (radians)
@@ -43,10 +44,10 @@ function frWay(v){ const M = _fg.rest, s = v.s; if(!M || !s.mp) return v; const 
 // ── Where on the arm a point lies ───────────────────────────────────────────
 // [cosine, sine of the way round (outer side, front), how far down from the shoulder 0…1, whether it is an arm at all]
 const FR_AX = [[0.022, 0.196, 1.397], [0.014, 0.23, 1.147], [0.044, 0.244, 0.887], [0.05, 0.236, 0.775]], FR_AL = 0.628;
-function _frArm(P0, V, mv){
+function _frArm(P0, V){
   const n = V.length, o = new Float32Array(n * 4); for(let i = 0; i < n; i++){
     const j = V[i] * 3, s = P0[j + 1] < 0 ? -1 : 1, p = [P0[j], P0[j + 1] * s, P0[j + 2]]; let bd = 9, t = 0, d = null, L = 0; for(let q = 0; q < 3; q++){ const a = FR_AX[q], e = _frSub(FR_AX[q + 1], a), l = _frLen(e), v = _frSub(p, a); let h = (v[0] * e[0] + v[1] * e[1] + v[2] * e[2]) / (l * l); h = Math.max(q ? 0 : -0.5, Math.min(q === 2 ? 1.4 : 1, h)); const r = _frSub(v, e.map(x => x * h)), m = _frLen(r); if(m < bd){ bd = m; t = (L + h * l) / FR_AL; d = r; } L += l; }
-    const l = Math.hypot(d[0], d[1]) || 1; o[i * 4] = d[1] / l; o[i * 4 + 1] = d[0] / l; o[i * 4 + 2] = t; o[i * 4 + 3] = _meS(0.15, 0.175, p[1]) * _meS(1.5, 1.46, p[2]) * (mv ? 1 : 1);
+    const l = Math.hypot(d[0], d[1]) || 1; o[i * 4] = d[1] / l; o[i * 4 + 1] = d[0] / l; o[i * 4 + 2] = t; o[i * 4 + 3] = _meS(0.15, 0.175, p[1]) * _meS(1.5, 1.46, p[2]) * _meS(0.01, 0.09, t);
   } return o;
 }
 // The picture of an arm unrolled, 512 round, 1024 down. Red: lighter or darker, green: redder or paler, blue: how high
@@ -77,7 +78,7 @@ function _frSlvPic(hem){
   const c = document.createElement("canvas"); c.width = W; c.height = H; const g = dw3Cv(c), D = g.createImageData(W, H), z = v => Math.max(0, Math.min(255, Math.round(v * 255))); for(let i = 0; i < W * H; i++){ D.data[i * 4] = z(A[i]); D.data[i * 4 + 1] = 128; D.data[i * 4 + 2] = z(C[i]); D.data[i * 4 + 3] = 255; } g.putImageData(D, 0, 0); _fg.slvK = hem; return (_fg.slvPic = c);
 }
 // A sleeve lies on the shoulder and hangs loose under the arm: the file's one stands off all round
-function frSleeve(P, P0, N){ for(let i = 0; i < P.length; i += 3){ const s = P0[i + 1] < 0 ? -1 : 1, y = P0[i + 1] * s, z = P0[i + 2]; if(y < 0.165 || z < 1.15) continue; const up = N[i + 1] * s * 0.75 + N[i + 2] * 0.65, w = _meS(0.165, 0.2, y) * _meS(-0.1, 0.7, up) * (0.4 + 0.6 * _meS(1.2, 1.32, z)); if(w > 0) for(let e = 0; e < 3; e++) P[i + e] -= N[i + e] * 0.0095 * w; } }
+function frSleeve(P, P0, N, k){ for(let i = 0; i < P.length; i += 3){ const s = P0[i + 1] < 0 ? -1 : 1, y = P0[i + 1] * s, z = P0[i + 2]; if(y < 0.165 || z < 1.15) continue; const up = N[i + 1] * s * 0.75 + N[i + 2] * 0.65, w = _meS(0.165, 0.2, y) * _meS(-0.1, 0.7, up) * (0.4 + 0.6 * _meS(1.2, 1.32, z)); if(w > 0) for(let e = 0; e < 3; e++) P[i + e] -= N[i + e] * 0.0095 * k * w; } }
 
 // ── What lies close under something ─────────────────────────────────────────
 // S: pieces {P, N, V, I}; gives each a list of how much light reaches a point, 0…1. Every point is a small disc as large as its share of the faces round it
@@ -132,13 +133,14 @@ function frFloor(){
     fragmentShader:_FR_BAR + `varying vec3 vW; uniform vec4 frL; uniform vec2 frD; uniform vec3 frAt;
 void main() {
 	vec3 L = frL.xyz; float s = 1.0;
+	vec2 q = vW.xy - frAt.xy, sd = - L.xy / max( 0.15, L.z ) * 1.9; if ( length( q - sd * clamp( dot( q, sd ) / max( 1e-4, dot( sd, sd ) ), 0.0, 1.0 ) ) > 1.25 ) discard;      // nothing of the figure reaches further
 	for ( int i = 0; i < ${FR_N}; i ++ ) {
 		vec3 a = frC[ i * 2 ].xyz, ba = frC[ i * 2 + 1 ].xyz - a, oa = vW - a; float r = frC[ i * 2 ].w;
 		float bb = dot( ba, ba ), bd = dot( ba, L ), bo = dot( ba, oa ), od = dot( L, oa );
 		float h = clamp( ( bo - bd * od ) / max( 1e-5, bb - bd * bd ), 0.0, 1.0 ), t = max( 0.0, h * bd - od ), d = length( oa + t * L - h * ba ), w = frL.w * t + 0.012;
 		float c = clamp( ( r + w - d ) / ( 2.0 * w ), 0.0, 1.0 ); s *= 1.0 - c * c * ( 3.0 - 2.0 * c ) * min( 1.0, 1.25 * r / w );
 	}
-	float o = frOcc( vW, vec3( 0.0, 0.0, 1.0 ), 1.0 ), e = 1.0 - smoothstep( 0.72, 1.0, length( vW.xy - frAt.xy ) / frAt.z );
+	float o = frOcc( vW, vec3( 0.0, 0.0, 1.0 ), 1.0 ), e = 1.0 - smoothstep( 0.72, 1.0, length( vW.xy - frAt.xy ) / frAt.z ); e *= 1.0 - smoothstep( 0.9, 1.25, length( q - sd * clamp( dot( q, sd ) / max( 1e-4, dot( sd, sd ) ), 0.0, 1.0 ) ) );
 	gl_FragColor = vec4( 0.0, 0.0, 0.0, ( 1.0 - ( 1.0 - frD.x * ( 1.0 - o ) ) * ( 1.0 - frD.y * ( 1.0 - s ) ) ) * e );
 }`}); const q = new T.Mesh(new T.PlaneGeometry(1, 1), m); q.renderOrder = 1; q.onBeforeRender = () => {}; return q;
 }

@@ -11,7 +11,7 @@ const FN_URL = "models/face.bin", _fn = {H:null, L:null};
 function fnRead(buf){      // the file: "GKF2", the list of steps, the weights as 16-bit numbers
   const D = new DataView(buf); if(D.getUint32(0, false) !== 0x474B4632) throw new Error("not the networks of the face"); const n = D.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, n))), q = new Uint16Array(buf, 8 + n, (buf.byteLength - 8 - n) >> 1), W = new Float32Array(q.length);
   for(let i = 0; i < q.length; i++){ const v = q[i], e = v >> 10 & 31, m = v & 1023; W[i] = (v & 32768 ? -1 : 1) * (e ? Math.pow(2, e - 15) * (1 + m / 1024) : m * 5.960464477539063e-8); }
-  Object.values(H.net).forEach(N => Object.keys(N.c).forEach(k => { const [o, s] = N.c[k], c = s.reduce((a, b) => a * b, 1); N.c[k] = {d:o instanceof Array ? Float32Array.from(o) : W.subarray(o >> 1, (o >> 1) + c), s}; })); return H;
+  Object.values(H.net).forEach(N => Object.keys(N.c).forEach(k => { const [o, s] = N.c[k], c = s.reduce((a, b) => a * b, 1); N.c[k] = {d:Array.isArray(o) ? Float32Array.from(o) : W.subarray(o >> 1, (o >> 1) + c), s}; })); return H;
 }
 function fnLoad(){ if(_fn.H) return Promise.resolve(_fn.H); return _fn.L || (_fn.L = fetch(FN_URL).then(r => { if(!r.ok) throw new Error("the networks of the face: " + r.status); return r.arrayBuffer(); }).then(b => (_fn.H = fnRead(b))).catch(e => { _fn.L = null; throw e; })); }
 

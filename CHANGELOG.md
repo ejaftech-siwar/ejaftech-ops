@@ -19,6 +19,51 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v381 — 2027-01-01
+Built on v380. No new rule, no new APK. Five new modules, 149 to 153, loaded with the drawing editor, and one new file, `models/face.bin` (2.9 MB), fetched only when somebody makes a face from photos.
+
+### Why
+After v380 the figure of the walk still did not look like the person it stands for. A face put together with sliders comes near a person and no nearer. It is now made from the person's own photos, on their phone. The rest of what made the figure look unreal is put right with it: no light and shade on the body, no shadow on the floor, hands half closed, arms like tubes, stiff sleeves, plain boots, a stiff stand.
+
+### 1. A face from one's own photos (149, 150, 151, 153, 129)
+- **My character, My photos**: pick photos or take them. The phone finds the face, says from which side it is seen, and asks what it cannot know: whether glasses are worn, whether the picture was taken in a mirror.
+- **Make my face**: the shape of the head is found from all photos together, then skin, brows, lips, stubble and beard are laid on it as the photos show them. The light of the room is taken out of them. What no photo shows is filled in the colours of the person. Eyes, hair and beard take their colours from the photos; the cut of the hair and the length of the beard are chosen as before.
+- One photo from the front is enough to begin. With photos from both sides the profile fits too.
+- Skin as in the photos or chosen by hand; the measures of the other pages can still be moved on top of it; one tap puts the face on or takes it off.
+- **It stays on the phone.** The photos are let go when the walk is left. The face is kept in a store of its own on the phone, not in the drawing, the backup, the database or the private code, and nothing of it is sent. It can be deleted, or saved as a file to carry it to another phone.
+- A private code used while the face from photos is on changes hair, beard, glasses and clothes, and leaves the face.
+
+### 2. The figure (152, 129, 115, 116)
+- **Light and shade.** Seventeen bars that move with its bones hold back the light of the room: under the chin, between arm and body, between the legs, in every pose. Skin close under a collar or a sleeve is darker. On the floor there is the shade round its feet and its shadow from the lamps; out of doors the shadow the sun throws. The window of the character shows it too.
+- **Hands** hang open, with the thumb along the side. **Arms** have hair, veins, the folds of elbow and wrist; somebody without a beard has little hair on the arms.
+- **Clothes**: folds and a seam in short sleeves, which lie on the shoulder now instead of standing off; puckers along the seams of the quilted vest; trousers fall round the shoe instead of ending in it. **Boots** in a truer brown, with their seams and creases standing out. Finer strands of hair.
+- **Standing**: the weight rests on one leg and changes over now and then.
+- Put right: with strong changes of the face the inside of the mouth came through below the lip; arms came through the sleeves of a heavy figure; ends of long hair hung beside the arms.
+- While the figure is being fetched nothing stands in for it: the simple one looked like somebody else. It comes only when the file cannot be had.
+
+### 3. The window of the character (130)
+- Its pages stand in rows on a narrow screen, so that "Private code" is seen at once; it lay outside the screen.
+
+### Where it comes from
+- The networks that find a face, its 478 marks and the person in a photo are MediaPipe's, by Google, Apache License 2.0: face detection (short range) and face landmarks with attention from the npm package `@mediapipe/face_mesh` 0.4.1633559619, selfie segmentation from `@mediapipe/selfie_segmentation` 0.1.1675465747. Their numbers are unchanged; the app's own code runs them (149), no library is loaded. The licence is in `models/LICENSE-face.txt`.
+- The head, its shapes, the skin and the clothes are MakeHuman's (CC0 1.0), as before.
+
+### What counts otherwise than in v380
+- Nothing in drawings. The figure looks different for everybody: hands, arms, sleeves, boots, stand, light and shade. A look kept before keeps its choices, and a private code from before still works.
+
+### Checks
+- `tests/checks-v381.cjs`: a head with invented measures, drawn by the app from three sides, is found and rebuilt. Half of the points of its face lie within 2 mm of the true one; those of the plain head within 3.6 mm. Further: a picture without a face gives none, mirrored photos, the file for another phone, that nothing of the face leaves the phone, hands alike on both sides, no arm out of its sleeve in six builds and clothes.
+- The walk and the window of the character were looked at with a software chip for 3D, in nine looks, indoors and in the sun.
+- `checks-v380` asked for 148 as the last file, with the mark that the part is whole; it is 153 now, which `checks-v381` asks for.
+
+### Known limits
+- Not tried on a real phone. On a computer the face is found in some seconds a photo and made in about 8 seconds from two.
+- It is no perfect likeness. It is best from the front; nose and back of the head seen from the side are a guess until there are photos from the sides. A cap, hair over the forehead or strong light from one side make it worse. The hair is one of the cuts to choose from, not the person's own.
+- The face does not move its lips or brows; the eyelids move.
+- A photo the browser cannot open, like HEIC in some, has to be saved as JPG first.
+
+---
+
 ## v380 — 2027-01-01
 Built on v379. No new rule, no new APK. Six new modules, 143 to 148, loaded with the drawing editor.
 

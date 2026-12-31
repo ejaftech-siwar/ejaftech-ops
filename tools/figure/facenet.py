@@ -40,6 +40,6 @@ for name,fn in NETS.items():
         if op=='C:Convolution2DTransposeBias': ops.append(['up2',[ref(k) for k in i],u[0],{'s':sh}]); continue
         raise SystemExit('unknown step '+op)
     hdr['net'][name]={'i':M['i'][0],'in':T[M['i'][0]]['sh'],'o':[int(al.get(k,k)) for k in M['o']],'c':con,'ops':ops}
-hdr['mk']=json.load(open('marks.json'))      # where each of the 468 marks lies on the plain head: three points and how much of the second and third (see marks.py)
+hdr['mk']=json.load(open('marks.json'))      # where each of the 468 marks lies on the plain head: three points and how much of the second and third (README.md says how they were found)
 h=json.dumps(hdr,separators=(',',':')).encode(); h+=b' '*((-(8+len(h)))%4)
 open(OUT,'wb').write(b'GKF2'+struct.pack('<I',len(h))+h+bytes(buf)); print(len(h),len(buf))
