@@ -106,6 +106,12 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:380, L:[
+    {ic:"\u{1F3E2}", t:"A building with its data centres and power rooms", d:"Choose how many: one, two, three or more. Lay out each room: its place, size and height, walls, doors, racks, cooling, power, gas and safety. The racks, boards, UPS, batteries, trays and cables are drawn at once.", tab:"Drawings", at:"Drawings, New from a template, Data centre building"},
+    {ic:"\u{1F50C}", t:"Two power sources for every rack", d:"Name your sources, Source A and Source B or as you call them, and choose for every rack which board feeds it. Racks on one feed, or twice on the same source, are named.", tab:"Drawings", at:"A drawing, ⋯, Feeds of the racks"},
+    {ic:"\u{1F4E6}", t:"Modular data centres", d:"Huawei FusionModule 500, 800, 1000 and 2000, Vertiv, Schneider Electric, Rittal, Eaton and Delta, with the sizes and figures of their makers. Their racks are real racks: fill them and feed them.", tab:"Drawings", at:"A drawing, Network, Modular data centre"},
+    {ic:"\u2637", t:"The data of a room", d:"Architecture, structure, cooling, power, network and safety of each room in one place, on a sheet and in Excel.", tab:"Drawings", at:"A drawing, a tap on a room, Room data"},
+    {ic:"\u{1F9D4}", t:"Your character, closer to you", d:"A full swept-up cut, a dense trimmed beard, slim or rimless glasses in silver or gold, thicker brows. Hair, beard and clothes look more real.", tab:"Drawings", at:"A drawing, 3D, Walk, Me, My character"}]},
   {v:379, L:[
     {ic:"\u{1F6AA}", t:"The ramp begins at the door", d:"Tap a ramp in 3D and choose From the door: it rises from the inner edge of the door, without a level piece before it. After a landing brings the piece back.", tab:"Drawings", at:"A drawing, 3D, a tap on a ramp"}]},
   {v:378, L:[

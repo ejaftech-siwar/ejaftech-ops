@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v379';
+const CACHE = 'ejaftech-v380';
+// v380: buildings with any number of data centres and power rooms (143, 144), the two sources of every rack (145), the data of a room (146), modular data centres (147), data centres in 3D (148): all load with the drawing editor; more choices for the figure (129)
 // v379: a ramp onto a raised floor begins at the door itself or after a landing, and ends at a wall (137, 142); its name in 3D only while it is seen (93)
 // v378: ramps for equipment onto a raised floor, beside its steps, along a wall, with a turn, outside the door or by hand (142, loads with the drawing editor); what a review of the whole app found
 // v377: ramps and steps onto a raised floor made to measure, what stands on it (137), its order list (140), trenches of any width and depth (139), slots sawn in the asphalt (141). 140 and 141 load with the drawing editor
