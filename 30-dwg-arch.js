@@ -62,7 +62,8 @@ const DW_DOOR_ST = {
 const DW_WIN_ST = {
   fixed:   {lb:"Fixed",    w:1.2},
   casement:{lb:"Casement", w:1.2},
-  slide:   {lb:"Sliding",  w:1.5}};
+  slide:   {lb:"Sliding",  w:1.5},
+  cable:   {lb:"Opening for cables, sealed", w:1.2}};      // v380: a cable transit between two rooms, closed with fire stop (143)
 const DW_DOOR_W = [0.7, 0.8, 0.9, 1.0, 1.2, 1.5, 1.6, 1.8, 2.0, 2.4, 3.0];
 const DW_WIN_W = [0.6, 0.9, 1.2, 1.5, 1.8, 2.4, 3.0];
 const DW_FIRE = [["", "—"], ["30", "EI 30"], ["60", "EI 60"], ["90", "EI 90"], ["120", "EI 120"]];
@@ -742,6 +743,7 @@ function _dwaOpenPrims(oi, d, out, C, tags){
     } else {
       gl.push(...P(s0, cv), ...P(s1, cv));
       if(o.st === "casement") fr.push(...P((s0 + s1) / 2, Lf), ...P((s0 + s1) / 2, Rf));
+      if(o.st === "cable"){ const n = Math.max(2, Math.round(W / (0.15 * u))); for(let k = 0; k < n; k++) gl.push(...P(s0 + W * k / n, Rf), ...P(s0 + W * (k + 1) / n, Lf)); }      // v380
     }
     out.push({t:"l", segs:fr, st:ink, lw:0.25, L});
     out.push({t:"l", segs:gl, st:ink, lw:0.18, L});

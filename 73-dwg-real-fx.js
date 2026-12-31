@@ -251,6 +251,7 @@ function dwRfOpen(S, root, X, Y, mat, oi, o, r, u, H, ht, sill, win){
   const T = THREE, K = _dw3MdKit(mat), G = new T.Group(), c = (r.L - r.R) / 2, P = _dwaPt(r, (oi.s0 + oi.s1) / 2, c), W = (oi.s1 - oi.s0) / u, th = Math.max(0.03, (r.L + r.R) / u), hw = W / 2, sg = r.nrm[0] * -r.dir[1] + r.nrm[1] * r.dir[0] >= 0 ? 1 : -1;
   G.position.set(X(P[0]), Y(P[1]), 0); G.rotation.z = Math.atan2(r.dir[1], r.dir[0]); root.add(G);
   const gl = K.gl("#C4DCE6", 0.3), AL = K.F("#A4ABB1", "alu", "", "Aluminium frames"), D = K.det() > 1, cut = isFinite(H) ? H : 99;
+  if(win && o.st === "cable"){ if(sill < cut && typeof dwRfTransit === "function") dwRfTransit(K, G, W, Math.min(ht, cut - sill), sill, th); return true; }      // v380: a cable transit (148)
   if(win){
     const top = Math.min(sill + ht, cut); if(sill >= cut) return true;
     const h = top - sill, fd = Math.min(0.075, Math.max(0.045, th * 0.6)), fw = Math.min(0.055, W * 0.12), hh = sill + ht <= cut + 1e-6;

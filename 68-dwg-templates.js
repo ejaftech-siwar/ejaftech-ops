@@ -1149,8 +1149,8 @@ function _dwTpDraw(){
     <div class="tp-main">
       <div class="tp-form tp-a">
         <div class="tp-d">${escapeHtml(T.d)}.</div>
-        <div class="tp-lw"><div><label class="dw-lbl" for="tpi_L">Length (m) <i>*</i></label><input id="tpi_L" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(S.L)}" oninput="dwTpSet('L',this.value)"></div><span>×</span>
-          <div><label class="dw-lbl" for="tpi_W">Width (m) <i>*</i></label><input id="tpi_W" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(S.W)}" oninput="dwTpSet('W',this.value)"></div></div>
+        ${T.plan === "suite" ? spWinHTML(S) : `<div class="tp-lw"><div><label class="dw-lbl" for="tpi_L">Length (m) <i>*</i></label><input id="tpi_L" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(S.L)}" oninput="dwTpSet('L',this.value)"></div><span>×</span>
+          <div><label class="dw-lbl" for="tpi_W">Width (m) <i>*</i></label><input id="tpi_W" type="text" inputmode="decimal" autocomplete="off" value="${escapeHtml(S.W)}" oninput="dwTpSet('W',this.value)"></div></div>`}
         <div class="dw-note" id="tpWarn" style="margin-top:4px"></div>
         ${T.one ? "" : `<div class="tp-fl">${stp("nf", "Floors above ground")}${T.noB ? "" : stp("nb", "Basements")}</div>
         <div class="dw-tgs">${ck("rf", "A roof plan too")}</div>`}
@@ -1183,7 +1183,8 @@ window.dwTpType = function(k){
   const S = window._dwTp; if(!S || !DW_TPL[k]) return;
   const T = DW_TPL[k], old = DW_TPL[S.ty];
   // sizes typed by hand stay; the ones of the last kind give way to this one's
-  if(String(S.L) === String(old.L) && String(S.W) === String(old.W)){ S.L = T.L; S.W = T.W; }
+  if(String(S.L) === String(old.L) && String(S.W) === String(old.W) || old.plan === "suite"){ S.L = T.L; S.W = T.W; }
+  if(T.plan === "suite") S.L = S.W = null;      // v380: its rooms make its size
   if(S.nf === old.nf || T.one) S.nf = T.nf; S.nf = Math.min(S.nf, T.xF || 40); if(S.nb === old.nb || T.noB) S.nb = T.nb;
   ["hG", "hT", "hB", "hall", "bay", "cw", "wells", "lifts", "stairs"].forEach(q => { delete S[q]; });
   S.ty = k; S.show = null; S.area = _dwVal("dwNArea"); S.site = _dwVal("dwNSite");
@@ -1202,7 +1203,7 @@ window.dwTpTick = function(k, on){ window._dwTp[k] = !!on; _dwTpSoon(); };
 window.dwTpFloor = function(i){ window._dwTp.show = i; _dwTpShow(); };
 let _dwTpT = 0;
 function _dwTpSoon(){ clearTimeout(_dwTpT); _dwTpT = setTimeout(_dwTpShow, 160); }
-function _dwTpOpts(){ const S = window._dwTp, o = {}; ["ty", "L", "W", "nb", "nf", "rf", "hG", "hT", "hB", "hall", "bay", "cw", "wells", "lifts", "stairs", "furn", "racks", "park", "cols", "dims"].forEach(k => { if(S[k] != null) o[k] = S[k]; }); return o; }
+function _dwTpOpts(){ const S = window._dwTp, o = {}; ["ty", "L", "W", "nb", "nf", "rf", "hG", "hT", "hB", "hall", "bay", "cw", "wells", "lifts", "stairs", "furn", "racks", "park", "cols", "dims"].forEach(k => { if(S[k] != null) o[k] = S[k]; }); if(DW_TPL[S.ty].plan === "suite" && S.sp) o.sp = S.sp; return o; }
 // The drawing document of one floor, before it gets its name and number.
 function _dwTpDoc(f, o){
   return {v:1, upm:1, units:"m", org:[0, 0], bg:null, paper:"A1", scale:-1, sym:6, txt:2.2, north:0, tp:{ty:o.ty, L:o.L, W:o.W},
@@ -1211,9 +1212,10 @@ function _dwTpDoc(f, o){
 function _dwTpShow(){
   const S = window._dwTp, pic = document.getElementById("tpPic"); if(!S || !pic) return;
   const T = DW_TPL[S.ty], warn = document.getElementById("tpWarn"), go = document.getElementById("tpGo");
-  const miss = !(S.L > 0) || !(S.W > 0), o = dwTplOpts(_dwTpOpts());
+  const suite = T.plan === "suite", miss = !suite && (!(S.L > 0) || !(S.W > 0)), o = dwTplOpts(_dwTpOpts());
   const msg = [];
   if(miss) msg.push("Type the length and the width in metres.");
+  else if(suite){ if(S.L > 0 && Math.abs(o.L - S.L) > 0.005) msg.push(`The rooms come to ${o.L} m: leave the width of one of them empty and it takes what is left.`); if(S.W > 0 && Math.abs(o.W - S.W) > 0.005) msg.push(`The rooms come to ${o.W} m across.`); }
   else { if(Math.abs(o.L - S.L) > 0.005) msg.push(`Length is taken as ${o.L} m (${T.mL} to ${T.xL || 300} m).`); if(Math.abs(o.W - S.W) > 0.005) msg.push(`Width is taken as ${o.W} m (${T.mW} to ${T.xW || 200} m).`); }
   const say = () => { if(warn){ warn.textContent = msg.join(" "); warn.classList.toggle("tp-bad", !!msg.length); } }; say();
   if(go) go.disabled = miss;
@@ -1224,9 +1226,10 @@ function _dwTpShow(){
   if(miss){ pic.innerHTML = `<div class="tp-none">The plan shows here</div>`; const s = document.getElementById("tpSum"); if(s) s.textContent = ""; return; }
   try{
     const R = dwTplFloors(o, S.show), f = R.floors[0], d = _dwTpDoc(f, o); d.id = "_tp"; d.paper = "A2";
-    pic.innerHTML = dwPlanThumb(d, {w:420, h:300});
+    pic.innerHTML = dwPlanThumb(d, {w:420, h:suite && o.L > o.W * 1.8 ? 210 : 300, cab:!suite});
+    if(suite && f.i === 0) spAfter(d, o);
     const nR = f.rooms.filter(r => r.nm !== "Corridor").length, tot = o.nb + o.nf, sum = document.getElementById("tpSum");
-    if(sum) sum.textContent = `${dwFloorNm(S.show, o.nf, o.nb)} · ${nR} room${nR === 1 ? "" : "s"} · ${f.opens.filter(q => q.k === "door").length} doors · ${f.opens.filter(q => q.k === "win").length} windows${tot > 1 ? ` — ${tot} floors${o.rf ? " and the roof" : ""}` : ""}, ${o.L} × ${o.W} m`;
+    if(sum) sum.textContent = `${dwFloorNm(S.show, o.nf, o.nb)} · ${nR} room${nR === 1 ? "" : "s"} · ${f.opens.filter(q => q.k === "door").length} doors · ${f.opens.filter(q => q.k === "win" && q.st !== "cable").length} windows${suite && f.i === 0 && window._spE && window._spE.racks ? ` · ${window._spE.racks} racks${window._spE.kw ? `, ${dwRound(window._spE.kw, 1)} kW` : ""}` : ""}${tot > 1 ? ` — ${tot} floors${o.rf ? " and the roof" : ""}` : ""}, ${o.L} × ${o.W} m`;
     // v347: what was asked for and does not fit is said, not left out without a word
     if(tot > 1){
       [["stairs", "stair", "stairs", "stair"], ["lifts", "lift", "lifts", "lift"], ["wells", "well", "light wells", "light well"]].forEach(([k, q, many, one]) => {
@@ -1273,7 +1276,7 @@ function dwRoomNames(P, d, xf, O){
 window.dwTplCreate = async function(){
   if(window._dwCreating) return;
   const S = window._dwTp; if(!S) return;
-  if(!(S.L > 0) || !(S.W > 0)){ toast("Type the length and the width"); return; }
+  if(DW_TPL[S.ty].plan !== "suite" && (!(S.L > 0) || !(S.W > 0))){ toast("Type the length and the width"); return; }
   const nm = String(S.title || "").trim() || _dwTpName(DW_TPL[S.ty]);
   window._dwCreating = true;
   const go = document.getElementById("tpGo"); if(go) go.disabled = true;

@@ -70,7 +70,7 @@ const SP_K = {
   mmr: {lb:"Telecom room (MMR)", ic:"\u{1F310}", c:"#FADDE8", w:3.6, hc:3.4, cl:"tile", rf:0, wt:"int", fr:"60", d:"The lines of the providers and the main racks"},
   noc: {lb:"Control room (NOC)", ic:"\u{1F5A5}", c:"#FADDE8", w:6.0, hc:3.0, cl:"tile", rf:0, win:[1.8, 1.6, 0.9], fx:"noc"},
   gen: {lb:"Generator room",    ic:"⚙️", c:"#FFF1CC", w:6.0, hc:3.9, cl:"", rf:0, wt:"int", fr:"120", d:"One generator for each source"},
-  tx:  {lb:"Transformer room",  ic:"\u{1F50C}", c:"#FFF1CC", w:4.8, hc:3.9, cl:"", rf:0, wt:"int", fr:"120", d:"One transformer for each source"},
+  tx:  {lb:"Transformer room",  ic:"\u{1F50C}", c:"#FFF1CC", w:5.6, hc:3.9, cl:"", rf:0, wt:"int", fr:"120", d:"One transformer for each source"},
   sec: {lb:"Security room",     ic:"\u{1F6E1}", c:"#FADDE8", w:3.0, hc:3.0, cl:"tile", rf:0, win:[1.2, 1.2, 1.1], fx:"noc"},
   lob: {lb:"Entrance lobby",    ic:"\u{1F6AA}", c:"#DFF2E1", w:4.0, hc:3.4, cl:"gyp", rf:0, fx:"lob"},
   off: {lb:"Office",            ic:"\u{1FA91}", c:"#DCEBFA", w:3.6, hc:3.0, cl:"tile", rf:0, win:[1.8, 1.6, 0.9], fx:"off"},
@@ -256,11 +256,11 @@ function spRackPlan(G, S){
       };
       let nc = 0, N = run(0), need = 0; if(inrow && kw > 0 || inrow && Number(S.nc) > 0){ for(nc = 1; nc < 12; nc++){ N = run(nc); need = Number(S.nc) || Math.ceil(N * kw / cu.kw - 1e-9) + (S.n1 !== 0 ? 1 : 0); if(nc * nR >= need) break; } } else need = base(N * kw);
       if(!(N > 0)) continue; const P = {dir, nR, N, need, cu:S.cool ? cu : null, racks:[], cools:[], cold:[], hot:[], rows:[], lost:0}, XY = (a, l) => dir === "y" ? [G.R[0] + a, G.R[1] + l] : [G.R[0] + l, G.R[1] + a], box = (a0, l0, a1, l1) => { const p = XY(a0, l0), q = XY(a1, l1); return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
-      let left = inrow ? need : 0; groups.forEach((g, gi) => {
+      let left = !inrow ? 0 : Number(S.nc) > 0 ? need : nc * nR; groups.forEach((g, gi) => {
         const n = g.n; if(!n) return; const nr = Math.max(0, nc), used = n * rw + nr * cw, l0 = g.f[0] + (g.f[1] - g.f[0] - used) / 2;
         g.forEach((q, k) => {
           let l = l0, j = 0; const row = P.rows.length, mid = (q.v0 + q.v1) / 2, a = dir === "y" ? (q.s > 0 ? 0 : 180) : (q.s > 0 ? 90 : 270); P.rows.push({v0:q.v0, v1:q.v1, a:l0, b:l0 + used, s:q.s, box:box(q.v0, l0, q.v1, l0 + used)});
-          for(let i = 0; i <= n; i++){ while(j < nr && i === Math.round((j + 1) * n / (nr + 1))){ const z = XY(mid, l + cw / 2); if(left > 0){ P.cools.push({x:z[0], y:z[1], a, row}); left--; } l += cw; j++; } if(i === n) break; const b = [q.v0, l, q.v1, l + rw], z = XY(mid, l + rw / 2); if(cols.some(c => _spHit(b, c))) P.lost++; else P.racks.push({x:z[0], y:z[1], a, row, i}); l += rw; }
+          for(let i = 0; i <= n; i++){ while(j < nr && i === Math.round((j + 1) * n / (nr + 1))){ const z = XY(mid, l + cw / 2); if(left > 0){ P.cools.push({x:z[0], y:z[1], a, row}); left--; l += cw; } j++; } if(i === n) break; const b = [q.v0, l, q.v1, l + rw], z = XY(mid, l + rw / 2); if(cols.some(c => _spHit(b, c))) P.lost++; else P.racks.push({x:z[0], y:z[1], a, row, i}); l += rw; }
         });
         if(g[1]) P.cold.push(box(g[0].v1, l0, g[1].v0, l0 + used)); else P.cold.push(box(g[0].v1, l0, Math.min(B, g[0].v1 + cold), l0 + used));
         const nx = groups[gi + 1], hz = (a, b) => P.hot.push(box(Math.max(0, a), l0, Math.min(B, b), l0 + used)); if(!gi) hz(g[0].v0 - side, g[0].v0); if(g[1]) hz(g[1].v1, nx && nx.n ? nx[0].v0 : g[1].v1 + side);
@@ -280,7 +280,7 @@ function spWallPlan(G, L){
     const W = q.W / 1000, D = q.D / 1000, back = (q.back || 0) / 1000 + 0.02, fr = (q.front == null ? 1000 : q.front) / 1000, gap = q.gap == null ? 0.04 : q.gap; let hit = null;
     for(const s of q.pref){
       const ver = s === "w" || s === "e", len = ver ? G.h : G.w, dep = ver ? G.w : G.h, z = q.wall ? 0.12 : D + back; if(z + Math.min(fr, 0.8) > dep || W > len) continue; const rev = q.rev ? 1 : 0;
-      for(let t = 0.05; t + W <= len - 0.05 + 1e-6; t += 0.05){
+      const sd = q.side || 0.05; for(let t = sd; t + W <= len - sd + 1e-6; t += 0.05){
         const a = rev ? len - t - W : t, mk = (n0, n1) => s === "w" ? [G.R[0] + n0, G.R[1] + a, G.R[0] + n1, G.R[1] + a + W] : s === "e" ? [G.R[2] - n1, G.R[1] + a, G.R[2] - n0, G.R[1] + a + W] : s === "s" ? [G.R[0] + a, G.R[1] + n0, G.R[0] + a + W, G.R[1] + n1] : [G.R[0] + a, G.R[3] - n1, G.R[0] + a + W, G.R[3] - n0];
         const b = mk(0, z), body = mk(back, z), c = mk(z, z + fr); if(used.some(o => _spHit(b, o, gap)) || clr.some(o => _spHit(body, o))) continue; if(out.some(o => _spHit(c, o.b)) || c[0] < G.R[0] - 1e-6 || c[1] < G.R[1] - 1e-6 || c[2] > G.R[2] + 1e-6 || c[3] > G.R[3] + 1e-6) continue;
         hit = {q, s, b, c, x:(body[0] + body[2]) / 2, y:(body[1] + body[3]) / 2, a:{w:0, e:180, s:90, n:270}[s]}; if(q.wall){ const f = {w:[G.R[0] + 0.08, hit.y], e:[G.R[2] - 0.08, hit.y], s:[hit.x, G.R[1] + 0.08], n:[hit.x, G.R[3] - 0.08]}[s]; hit.x = f[0]; hit.y = f[1]; } break;
@@ -297,19 +297,19 @@ function spWallPlan(G, L){
 function spBuilder(d, lv){
   const u = dwUpm(d) || 1, n = {}, has = new Set((d.items || []).map(it => it.tag)), B = {d, u, lv, miss:[], info:{}, made:[]};
   B.tag = (k, own) => { const pre = (dwKind(k) || {}).pre || "X"; if(own && !has.has(own)){ has.add(own); return own; } let t; do { n[k] = (n[k] || 0) + 1; t = `${pre}-${lv}-${String(n[k]).padStart(2, "0")}`; } while(has.has(t)); has.add(t); return t; };
-  B.add = (k, x, y, a, p, tag) => { const it = {id:dwId("i"), k, x:dwRound(x * u, 4), y:dwRound(y * u, 4), a:((a || 0) % 360 + 360) % 360, tag:B.tag(k, tag), p:Object.assign(dwDefaultProps(k), p || {})}; d.items.push(it); B.made.push(it.id); return it; };
-  B.zone = (t, r, o) => { const z = Object.assign({id:dwId("z"), t, pts:(r.length === 4 ? [r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]] : r).map(v => dwRound(v * u, 4))}, o || {}); (d.zones = d.zones || []).push(z); return z; };
-  B.tray = (t, pts, w, h, o) => { const T = DW_TRAY[t], L = d.trays = d.trays || []; let i = 1, tag; const S = new Set(L.map(q => q.tag)); do { tag = `${T.pre}-${lv}-${String(i++).padStart(2, "0")}`; } while(S.has(tag)); const q = Object.assign({id:dwId("t"), t, w, h, pts:pts.map(v => dwRound(v * u, 4)), tag}, o || {}); L.push(q); return q; };
+  B.add = (k, x, y, a, p, tag) => { const it = {id:dwId("i"), k, x:dwRound(x * u, 4), y:dwRound(y * u, 4), a:((a || 0) % 360 + 360) % 360, tag:B.tag(k, tag), p:Object.assign(dwDefaultProps(k), p || {})}, z = p && p.gz && (d.zones || []).find(q => q.id === p.gz); if(z && z.fo || B.room) it.fo = z && z.fo || B.room; d.items.push(it); B.made.push(it.id); return it; };
+  B.zone = (t, r, o) => { const z = Object.assign({id:dwId("z"), t, pts:(r.length === 4 ? [r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3]] : r).map(v => dwRound(v * u, 4))}, B.room ? {fo:B.room} : null, o || {}); (d.zones = d.zones || []).push(z); return z; };
+  B.tray = (t, pts, w, h, o) => { const T = DW_TRAY[t], L = d.trays = d.trays || []; let i = 1, tag; const S = new Set(L.map(q => q.tag)); do { tag = `${T.pre}-${lv}-${String(i++).padStart(2, "0")}`; } while(S.has(tag)); const q = Object.assign({id:dwId("t"), t, w, h, pts:pts.map(v => dwRound(v * u, 4)), tag}, B.room ? {fo:B.room} : null, o || {}); L.push(q); return q; };
   return B;
 }
 // Beside a door: k places along the wall from its edge, out: on the other side of the wall
-function _spBy(q, i, left, out, th){ const s = left ? -1 : 1, t = q.W / 2 + 0.22 + i * 0.24, n = out ? -((th || 0.2) + 0.08) : 0.08; return [q.x + Math.abs(q.ny) * s * t + q.nx * n, q.y + Math.abs(q.nx) * s * t + q.ny * n]; }
+function _spBy(q, left, out, th, G){ const s = left ? -1 : 1, k = (left ? "l" : "r") + (out ? "o" : ""), N = q.n = q.n || {}, n = out ? -((th || 0.2) + 0.08) : 0.08; let i = N[k] || 0, p; do { const t = q.W / 2 + 0.22 + i++ * 0.24; p = [q.x + Math.abs(q.ny) * s * t + q.nx * n, q.y + Math.abs(q.nx) * s * t + q.ny * n]; } while(i < 24 && !out && G && G.cols.some(c => p[0] > c[0] - 0.1 && p[0] < c[2] + 0.1 && p[1] > c[1] - 0.1 && p[1] < c[3] + 0.1)); N[k] = i; return p; }
 function _spInside(G, p, m){ return p[0] > G.R[0] + m && p[0] < G.R[2] - m && p[1] > G.R[1] + m && p[1] < G.R[3] - m; }
 // Points spread evenly over a room, no farther than r from any place in it
 function _spGrid(G, r, min){ const c = r * Math.SQRT2; let a = Math.max(1, Math.ceil(G.w / c)), b = Math.max(1, Math.ceil(G.h / c)); while(a * b < (min || 1)){ if(G.w / a >= G.h / b) a++; else b++; } const O = []; for(let j = 0; j < b; j++) for(let i = 0; i < a; i++) O.push([G.R[0] + G.w * (i + 0.5) / a, G.R[1] + G.h * (j + 0.5) / b]); return O; }
 
 function spFitDc(B, G, S, X){
-  const d = B.d, r = G.r, hc = Number(S.hc) || Number(r.h) || 3, rf = Number(S.rf) || 0, no = X.no, I = {racks:[], cools:[], kw:0};
+  const d = B.d, r = G.r, hc = Number(S.hc) || Number(r.h) || 3, rf = Number(S.rf) || 0, no = X.no, I = {racks:[], cools:[], kw:0}; B.room = r.id;
   if(rf > 0){ const z = dwAfNew(B.zone("rf", G.poly.map(v => v / G.u), {ts:600, fh:rf, lb:"Raised floor, " + (r.nm || "")})); z.af = Object.assign({}, z.af, {en:DW_AF_EN[S.wy] ? S.wy : "r7", ld:0, ffl:1}); z.sp = 1; I.rf = z;
     // the ramp or the steps at its doors take their place before the racks do
     try{ G.ways = dwAfWays(z, d).filter(q => !q.hid && !q.out).flatMap(q => _afSg(q).filter(s => !s.thr).map(s => { const p = dwAfBox(s, G.u, 0, s.ld + s.run).flat(), x = p.filter((_, i) => i % 2 === 0), y = p.filter((_, i) => i % 2); return [Math.min(...x) / G.u, Math.min(...y) / G.u, Math.max(...x) / G.u, Math.max(...y) / G.u]; })); }catch(e){ console.warn("ways", e); } }
@@ -346,22 +346,28 @@ function spLights(B, G, S, P, I){
   const h = dwRound(Math.max(2.2, (Number(S.hc) || Number(G.r.h) || 3) - 0.06), 2), free = (x, y) => !(I.racks || []).some(it => Math.abs(it.x / G.u - x) < 0.35 && Math.abs(it.y / G.u - y) < 0.35);
   if(P && P.rows.length){ const L = P.cold.concat(P.hot), y = P.dir === "y"; L.forEach(b => { const l = y ? b[3] - b[1] : b[2] - b[0], n = Math.max(1, Math.round(l / 2.4)); for(let i = 0; i < n; i++){ const t = (i + 0.5) / n, x = y ? (b[0] + b[2]) / 2 : b[0] + l * t, v = y ? b[1] + l * t : (b[1] + b[3]) / 2; B.add("lt_lin", x, v, y ? 90 : 0, {h}); } }); }
   else { const a = Math.max(1, Math.round(G.w / 2.4)), b = Math.max(1, Math.round(G.h / 2.4)); for(let j = 0; j < b; j++) for(let i = 0; i < a; i++) B.add(S.cl === "tile" ? "lt_pan" : "lt_lin", G.R[0] + G.w * (i + 0.5) / a, G.R[1] + G.h * (j + 0.5) / b, 0, {h}); }
-  const q = G.doors[0]; if(q){ const p = [q.x + q.nx * 0.08, q.y + q.ny * 0.08]; B.add("lt_exit", p[0], p[1], Math.atan2(q.ny, q.nx) * 180 / Math.PI, {}); const e = [(G.R[0] + G.R[2]) / 2, (G.R[1] + G.R[3]) / 2]; if(free(e[0], e[1])) B.add("lt_em", e[0], e[1] + 0.3, 0, {h}); const s = _spBy(q, 0, 0); B.add("lt_sw1", s[0], s[1], 0, {}); }
+  const q = G.doors[0]; if(q){ const p = [q.x + q.nx * 0.08, q.y + q.ny * 0.08]; B.add("lt_exit", p[0], p[1], Math.atan2(q.ny, q.nx) * 180 / Math.PI, {}); const e = [(G.R[0] + G.R[2]) / 2, (G.R[1] + G.R[3]) / 2]; if(free(e[0], e[1])) B.add("lt_em", e[0], e[1] + 0.3, 0, {h}); const s = _spBy(q, 0, 0, 0, G); B.add("lt_sw1", s[0], s[1], 0, {}); }
 }
 // Gas: the protected room, its detectors in two zones, nozzles, the panel and what belongs at the door. Its cylinders come later, once every room has its place (spCyls)
 function spGas(B, G, S, I, X){
   const d = B.d, z = B.zone("gas", G.poly.map(v => v / G.u), {ag:S.gas, lb:G.r.nm || "Data centre", occ:false}); if(Number(S.rf) > 0) z.rf = Number(S.rf) / 1000; if(S.cl && X.hs > (Number(S.hc) || 0) + 0.05 && S.gcv) z.cv = dwRound(X.hs - S.hc, 2); I.gas = z;
   const C = dwGsCalc(z, d), pts = _spGrid(G, 7.5, G.area > 30 ? 2 : 1); pts.forEach(p => { const v = G.w >= G.h ? [0.55, 0] : [0, 0.55]; B.add("sup_det", p[0] - v[0], p[1] - v[1], 0, {zn:"A", gz:z.id}); B.add("sup_det", p[0] + v[0], p[1] + v[1], 0, {zn:"B", gz:z.id}); });
   const n = Math.max(1, C.nR); _spGrid(G, 9.75, n).slice(0, Math.max(n, 1)).forEach(p => B.add("sup_noz", p[0], p[1], 0, {gz:z.id})); for(let i = 0; i < C.nF; i++) B.add("sup_noz", G.R[0] + G.w * (i + 0.5) / C.nF, G.R[1] + 0.5, 0, {gz:z.id, h:0.15});
-  const q = G.doors[0]; if(q){ const g = {gz:z.id}, th = X.th || 0.2, put = (k, i, l, o) => { const p = _spBy(q, i, l, o, th); return B.add(k, p[0], p[1], 0, g); }; put("sup_mr", 1, 1); put("sup_abt", 2, 1); put("sup_snd", 0, 1); put("sup_pnl", 3, 1); const s = [q.x - q.nx * (th + 0.08), q.y - q.ny * (th + 0.08)]; B.add("sup_sgn", s[0], s[1], 0, g); put("sup_snd", 0, 1, 1); }
+  const q = G.doors[0]; if(q){ const g = {gz:z.id}, th = X.th || 0.2, put = (k, o) => { const p = _spBy(q, 1, o, th, G); return B.add(k, p[0], p[1], 0, g); }; put("sup_snd"); put("sup_mr"); put("sup_abt"); put("sup_pnl"); const s = [q.x - q.nx * (th + 0.08), q.y - q.ny * (th + 0.08)]; B.add("sup_sgn", s[0], s[1], 0, g); put("sup_snd", 1); }
   // the relief vent on the wall that has the most free length, high up
   const f = [["n", (G.R[0] + G.R[2]) / 2 + G.w * 0.28, G.R[3] - 0.06], ["s", (G.R[0] + G.R[2]) / 2 + G.w * 0.28, G.R[1] + 0.06], ["w", G.R[0] + 0.06, G.R[1] + G.h * 0.8], ["e", G.R[2] - 0.06, G.R[1] + G.h * 0.8]].filter(v => !G.doors.some(q => q.side === v[0]) && !(G.wins || []).some(q => q.side === v[0])); const v = f.find(v => X.out && X.out.includes(v[0])) || f[0]; if(v) B.add("sup_prv", v[1], v[2], 0, {gz:z.id});
+}
+// The discharge pipe: from the cylinders to the nozzles of the room, one after the other, along the lines of the building. Its size is what the pipe tool starts with until the maker's flow calculation gives it
+function spPipes(B, z){
+  const d = B.d, of = k => d.items.filter(it => it.k === k && (it.p || {}).gz === z.id), C = of("sup_cyl"), N = of("sup_noz"); if(!C.length || !N.length) return; const t = DW_CABLE_BY_SYS.sup; let n = 1; const S = new Set((d.cables || []).map(c => c.tag)); d.cables = d.cables || [];
+  const put = (a, b) => { const p = Math.abs(a.x - b.x) < 1e-6 || Math.abs(a.y - b.y) < 1e-6 ? [a.x, a.y, b.x, b.y] : a.k === "sup_cyl" ? [a.x, a.y, b.x, a.y, b.x, b.y] : [a.x, a.y, a.x, b.y, b.x, b.y]; let tag; do { tag = "GP-" + String(n++).padStart(2, "0"); } while(S.has(tag)); d.cables.push(Object.assign({id:dwId("c"), t, tag, from:a.id, to:b.id, pts:p.map(v => dwRound(v, 4))}, z.fo ? {fo:z.fo} : null)); };
+  C.forEach((c, i) => { if(i) put(c, C[i - 1]); }); let at = C[0]; const L = N.slice(); while(L.length){ L.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y)); const q = L.shift(); put(at, q); at = q; }
 }
 // Cameras, sensors, emergency power off, door sets
 function spSafe(B, G, S, I, P){
   const d = B.d, q = G.doors[0], h = dwRound((Number(S.hc) || Number(G.r.h) || 3) - 0.05, 2); if(S.cam){ const c = [(G.R[0] + G.R[2]) / 2, (G.R[1] + G.R[3]) / 2], L = [[G.R[0] + 0.35, G.R[1] + 0.35], [G.R[2] - 0.35, G.R[3] - 0.35]].slice(0, G.area > 20 ? 2 : 1); L.forEach(p => B.add("cam_dome", p[0], p[1], Math.atan2(c[1] - p[1], c[0] - p[0]) * 180 / Math.PI, {h})); }
   if(S.env && P){ P.cold.forEach(b => B.add("env_th", (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 0, {})); I.cools.forEach(it => { const a = it.a * Math.PI / 180; B.add("lk_spot", it.x / B.u - Math.cos(a) * 0.35, it.y / B.u - Math.sin(a) * 0.35, 0, {}); }); }
-  if(q && /^(dc|pw)$/.test(G.r.use || "")){ const p = _spBy(q, 1, 0); B.add("dc_epo", p[0], p[1], 0, {}); }
+  if(q && /^(dc|pw)$/.test(G.r.use || "")){ const p = _spBy(q, 0, 0, 0, G); B.add("dc_epo", p[0], p[1], 0, {}); }
   G.doors.forEach(q => { const o = q.o; if(!o._ac || o.acs) return; const it = B.add("acs_door", q.x, q.y, 0, {host:o.id, dname:G.r.nm || ""}); o.acs = it.id; delete o._ac; });
 }
 
@@ -369,7 +375,7 @@ function spSafe(B, G, S, I, P){
 const SP_UPSK = [10, 20, 40, 100, 200, 400];
 // need: [{s source, dcs:[{name, kw, no, id}], cool kW of cooling, kind}] for this room. Answers the boards that were made: {s: {mdb, ups:[], pdu:{no: item}, bat:[]}}
 function spFitPw(B, G, S, need, X){
-  const d = B.d, r = G.r, L = [], ver = G.h >= G.w, big = ver ? ["w", "e"] : ["s", "n"], small = ver ? ["n", "s"] : ["e", "w"], one = need.length < 2, out = {}, I = {boards:[]};
+  const d = B.d, r = G.r, L = [], ver = G.h >= G.w, big = ver ? ["w", "e"] : ["s", "n"], small = ver ? ["n", "s"] : ["e", "w"], one = need.length < 2, out = {}, I = {boards:[]}; B.room = r.id;
   const eq = (k, o, q) => { const it = {k, p:Object.assign(dwDefaultProps(k), o)}, Z = dwMdSize(it); return Object.assign({k, p:o, W:Z.W, D:Z.D, back:(Z.clr || [])[1] || 0, front:(Z.clr || [1000])[0], wall:Z.wall}, q); };
   need.forEach((n, i) => {
     const kw = n.dcs.reduce((a, q) => a + q.kw, 0), kva = kw / 0.9 / 0.8, big2 = X.solo ? null : i % 2 ? [big[1], small[1], small[0], big[0]] : [big[0], small[0], small[1], big[1]], pref = one ? [big[0], big[1], small[0], small[1]] : big2, t = X.letter(n.s), Q = {s:n.s, t, ups:[], pdu:{}, bat:[], kw};
@@ -405,16 +411,16 @@ function spFill(d, o){
   PW.forEach((q, i) => { const G = geo.get(q.id); if(!G) return; const N = spSrcOf(sp, q).map(s => (need[q.id] || {})[s] || {s, dcs:[], cool:0}); Object.values(need[q.id] || {}).forEach(n => { if(!N.includes(n)) N.push(n); });
     const I = info[q.id] = spFitPw(B, G, q, N, {src:sp.src, letter:s => letter(s) + (PW.length > 1 && PW.filter(z => z !== q && spSrcOf(sp, z).includes(s)).length ? "P" + (i + 1) + "-" : ""), db:!i, batRoom:!!batR, cyl:cylTo[q.id], hs, th:sp.ext.t, out:outs(q)}); I.boards.forEach(b => boards.push(Object.assign(b, {pw:q.id}))); });
   // rooms for batteries, cylinders, generators and transformers, and the plain ones
-  A.forEach(q => { const G = geo.get(q.id); if(!G || info[q.id]) return; const I = info[q.id] = {}, big = G.h >= G.w ? ["w", "e", "n", "s"] : ["s", "n", "w", "e"]; let L = [];
+  A.forEach(q => { const G = geo.get(q.id); if(!G || info[q.id]) return; B.room = byId[q.id].id; const I = info[q.id] = {}, big = G.h >= G.w ? ["w", "e", "n", "s"] : ["s", "n", "w", "e"]; let L = [];
     const eq = (k, p, x) => { const Z = dwMdSize({k, p}); return Object.assign({k, p, W:Z.W, D:Z.D, back:(Z.clr || [])[1] || 0, front:(Z.clr || [1000])[0], pref:big}, x); };
     if(q === batR) boards.forEach((b, j) => b.ups.forEach((U, m) => { const n = PW.find(z => z.id === b.pw); for(let k = 0; k < _spN(n && n.bat, 1, 0, 12); k++) L.push(eq("pw_batt", {sz:q.bz || "vc8"}, {pref:j % 2 ? [big[1], big[2], big[3], big[0]] : [big[0], big[2], big[3], big[1]], tag:U.tag.replace("UPS", "BAT") + "abcdefghijkl"[k], to:it => { b.bat.push([it, m]); }})); }));
     if(q.k === "gen" || q.k === "tx"){ const k = q.k === "gen" ? "pw_gen" : "pw_tx", O = DW_MODEL[k].ops; sp.src.forEach((s, j) => { const kva = boards.filter(b => b.s === j).reduce((a, b) => a + b.kw / 0.9 / 0.9 + ((need[b.pw] || {})[b.s] || {cool:0}).cool / 3 / 0.9, 0) / 0.8, op = Number(q.kva) > 0 ? O.find(z => z.kva >= q.kva) || O[O.length - 1] : O.find(z => z.kva >= kva - 1e-6) || O[O.length - 1], Z = {W:op.W, D:op.D}, along = G.h >= G.w;
-      L.push({k, p:{kva:op.kva}, W:Z.W, D:Z.D, back:600, front:800, gap:0.6, pref:along ? ["s", "n", "w", "e"] : ["w", "e", "s", "n"], tag:`${q.k === "gen" ? "GEN" : "TR"}-${lv}-${letter(j)}`, to:it => { it.p.src = s.id; boards.filter(b => b.s === j && b.mdb).forEach(b => { if(q.k === "tx") b.mdb.p.fed = it.id; else b.gen = it; }); }}); }); }
+      L.push({k, p:{kva:op.kva}, W:Z.W, D:Z.D, back:1000, front:1000, side:1, gap:1, pref:along ? ["s", "n", "w", "e"] : ["w", "e", "s", "n"], tag:`${q.k === "gen" ? "GEN" : "TR"}-${lv}-${letter(j)}`, to:it => { it.p.src = s.id; boards.filter(b => b.s === j && b.mdb).forEach(b => { if(q.k === "tx") b.mdb.p.fed = it.id; else b.gen = it; }); }}); }); }
     (cylTo[q.id] || []).forEach(c => { for(let i = 0; i < c.n; i++) L.push({k:"sup_cyl", p:{gz:c.z.id}, W:c.w, D:c.w, back:40, front:700, gap:0.06, pref:big, to:() => {}}); });
     if(L.length){ const W = spWallPlan(G, L); W.out.forEach(h => h.q.to(B.add(h.q.k, h.x, h.y, h.a, h.q.p, h.q.tag))); W.miss.forEach(z => B.miss.push([byId[q.id].nm, z.tag || (z.k === "sup_cyl" ? "a gas cylinder" : dwKind(z.k).lb)])); }
     if(q.lit) spLights(B, G, q, null, {}); G.doors.forEach(z => { const o = z.o; if(!o._ac || o.acs) return; const it = B.add("acs_door", z.x, z.y, 0, {host:o.id, dname:byId[q.id].nm}); o.acs = it.id; delete o._ac; }); });
   DC.forEach(q => { const G = geo.get(q.id), L = cylTo[q.id]; if(!G || !L) return; const G2 = spGeo(d, G.r), big = G.h >= G.w ? ["n", "s", "w", "e"] : ["w", "e", "s", "n"], W = G2 && spWallPlan(Object.assign(G2, {ways:G.ways}), L.flatMap(c => Array.from({length:c.n}, () => ({k:"sup_cyl", p:{gz:c.z.id}, W:c.w, D:c.w, back:40, front:600, gap:0.06, pref:big})))); if(W){ W.out.forEach(h => B.add("sup_cyl", h.x, h.y, h.a, h.q.p)); W.miss.forEach(() => B.miss.push([G.r.nm, "a gas cylinder"])); } });
-  spWire(d, B, {sp, DC, info, boards, geo, letter}); d.opens.forEach(q => { delete q._ac; }); if(typeof dwArchSync === "function") dwArchSync(d);
+  dwGsRooms(d).forEach(z => spPipes(B, z)); spWire(d, B, {sp, DC, info, boards, geo, letter}); d.opens.forEach(q => { delete q._ac; }); if(typeof dwArchSync === "function") dwArchSync(d);
   return {info, miss:B.miss, boards, byId};
 }
 // What of a room's spec the drawing keeps, so that it can be fitted out again
@@ -426,7 +432,7 @@ function spWire(d, B, W){
   W.DC.forEach(q => {
     const I = W.info[q.id]; if(!I) return; const F = [find(I.f1), find(I.f2)];
     // a board that stands in the data centre itself, at the end of the rows
-    F.forEach((b, i) => { if(!b || b.pdu[q.id]) return; if(q.rpp === "dc"){ const G = spGeo(d, W.geo.get(q.id).r), Z = dwMdSize({k:"dc_pdu", p:{}}), big = I.plan && I.plan.dir === "x" ? i ? ["n", "e", "w", "s"] : ["s", "w", "e", "n"] : i ? ["e", "n", "s", "w"] : ["w", "s", "n", "e"], P = G && spWallPlan(Object.assign(G, {ways:W.geo.get(q.id).ways}), [{k:"dc_pdu", W:Z.W, D:Z.D, back:0, front:700, pref:big}]); if(P && P.out[0]) b.pdu[q.id] = B.add("dc_pdu", P.out[0].x, P.out[0].y, P.out[0].a, {}, `PDU-${B.lv}-${b.t}${W.DC.indexOf(q) + 1}`); else B.miss.push([G ? G.r.nm : "", `PDU-${B.lv}-${b.t}${W.DC.indexOf(q) + 1}`]); } });
+    F.forEach((b, i) => { if(!b || b.pdu[q.id]) return; if(q.rpp === "dc"){ const G = spGeo(d, W.geo.get(q.id).r), Z = dwMdSize({k:"dc_pdu", p:{}}), big = I.plan && I.plan.dir === "x" ? i ? ["n", "e", "w", "s"] : ["s", "w", "e", "n"] : i ? ["e", "n", "s", "w"] : ["w", "s", "n", "e"], P = G && spWallPlan(Object.assign(G, {ways:W.geo.get(q.id).ways}), [{k:"dc_pdu", W:Z.W, D:Z.D, back:0, front:700, pref:big}]); B.room = G ? G.r.id : ""; if(P && P.out[0]) b.pdu[q.id] = B.add("dc_pdu", P.out[0].x, P.out[0].y, P.out[0].a, {}, `PDU-${B.lv}-${b.t}${W.DC.indexOf(q) + 1}`); else B.miss.push([G ? G.r.nm : "", `PDU-${B.lv}-${b.t}${W.DC.indexOf(q) + 1}`]); } });
     F.forEach(b => { if(!b) return; const P = b.pdu[q.id], U = b.ups.length ? b.ups[(b.k = (b.k || 0) + 1, b.k - 1) % b.ups.length] : b.mdb; if(P && U) P.p.fed = U.id; });
     const on = b => b && (b.pdu[q.id] || b.ups[0] || b.mdb) || null, a = on(F[0]), c = on(F[1]); I.racks.forEach(it => { if(a) it.p.db = a.id; if(c && c !== a) it.p.db2 = c.id; });
     I.cools.forEach((it, k) => { const m = F[1] && k % 2 ? F[1] : F[0]; if(m && m.mdb) it.p.db = m.mdb.id; });
