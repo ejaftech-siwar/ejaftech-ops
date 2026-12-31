@@ -54,7 +54,7 @@ window.fpPick = k => { const e = document.getElementById("fpF" + k); if(e && !_f
 window.fpAdd = async function(inp){
   const A = [...(inp.files || [])].slice(0, FP_MAX - _fp.L.length); if(!A.length || _fp.busy) return; _fp.say = ""; const N = A.map(f => ({id:++_fp.id, f})); _fp.L.push(...N); _fp.busy = "Looking for the face…"; _fp.at = 0; _fpDraw();
   try{ const H = await fnLoad(); await fgLoad(); let i = 0; for(const s of N){ try{ Object.assign(s, await _fpRead(s.f)); delete s.f; const m = await fnFace(H, s, _fpTick); if(!m) throw new Error("No face was found. The face has to be seen well, turned no further than half to the side."); s.P = m.P; _fpTurn(s, H); s.th = _fpThumb(s); }catch(e){ s.no = String(e && e.message || e); s.d = null; } _fpGoing("Looking for the face…", ++i / N.length); _fpDraw(); } }
-  catch(e){ console.warn("face", e); _fp.L = _fp.L.filter(s => !N.includes(s)); _fp.say = "The part that finds faces needs the internet once."; } _fp.busy = ""; _fpDraw();
+  catch(e){ console.warn("face", e); _fp.L = _fp.L.filter(s => !N.includes(s)); _fp.say = "The part that finds faces needs the internet once."; } _fp.busy = ""; _fpLeft(); _fpDraw();
 };
 window.fpSet = function(id, k){ const s = _fp.L.find(e => e.id === id); if(!s || !s.P || _fp.busy) return; s[k] = !s[k]; if(k === "mi" && _fn.H){ _fpFlip(s, _fn.H.mk); _fpTurn(s, _fn.H); } _fpDraw(); };
 window.fpOut = function(id){ if(_fp.busy) return; _fp.L = _fp.L.filter(e => e.id !== id); _fpDraw(); };
@@ -76,6 +76,7 @@ window.fpGo = async function(){
     let kept = true; try{ await _fpStore("readwrite", s => s.put(r, "me")); if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); }catch(e){ console.warn("face store", e); kept = false; } _fg.ph = await _fpOpen(r); _fg.phT = 1; const n = {ph:1, pt:1, face:{}, sm:0}; if(r.hairC) n.hairC = r.hairC; if(r.eyeC) n.eye = r.eyeC; n.skin = _fpNear("skin", r.T); if(!Q.c.ph){ n.beard = W.beard > 0.5 ? (/^(none|stub|mous|anchor|strap)$/.test(Q.c.beard) ? "trim" : Q.c.beard === "full" ? "short" : Q.c.beard) : W.beard > 0.2 ? "stub" : "none"; if(W.up != null) n.hv = Math.max(0.1, Math.min(0.9, Math.round((W.up - 14) / 45 * 20) / 20)); }
     _fp.busy = ""; const m = W.er.reduce((a, e) => Math.max(a, e[0]), 0); _fp.say = kept ? `Done in ${Math.max(1, Math.round((Date.now() - t0) / 1000))} s. The marks of the face lie within ${m.toFixed(1)} mm of the photos.` : "Done, but this phone did not let it be kept: it is gone when the app is closed."; if(_dw3 === S && S.mw === Q){ _mpSet(S, meCfg(Object.assign({}, Q.c, n))); mwNear("face"); } toast("Your face is on the figure"); }
   catch(e){ console.warn("face", e); _fp.busy = ""; _fp.say = "The face could not be made from these photos. Try others, taken from the front in daylight."; _fpDraw(); }
+  _fpLeft();
 };
 function _fpGoing2(a, t){ _fpGoing(t, a); }
 window.fpOn = function(){ const S = _dw3, Q = S && S.mw; if(!Q || !_fg.ph || _fp.busy) return; const o = _fg.ph.old || {}; _mpSet(S, meCfg(Object.assign({}, Q.c, Q.c.ph ? Object.assign({ph:0}, o) : {ph:1, face:{}, sm:0}))); mwNear("face"); };
@@ -93,8 +94,9 @@ window.fpSave = async function(){ try{ const r = await _fpStore("readonly", s =>
 window.fpLoad = async function(inp){ const f = inp.files && inp.files[0], S = _dw3, Q = S && S.mw; if(!f || !Q || _fp.busy) return; if(f.size > 2e7) return toast("This is not a face from Girêk"); const r = fpUnpack(await f.text()); await fgLoad(); let p = null; try{ p = r && await _fpOpen(r); }catch(e){} if(!p) return toast("This is not a face from Girêk"); r.old = Q.c.ph ? _fg.ph && _fg.ph.old || {} : {face:Q.c.face, skin:Q.c.skin, hairC:Q.c.hairC, eye:Q.c.eye, beard:Q.c.beard, sm:Q.c.sm}; p.old = r.old; try{ await _fpStore("readwrite", s => s.put(r, "me")); }catch(e){ console.warn("face store", e); } _fg.ph = p; _fg.phT = 1; const n = {ph:1, pt:1, face:{}, sm:0}; if(r.hairC) n.hairC = r.hairC; if(r.eyeC) n.eye = r.eyeC; _mpSet(S, meCfg(Object.assign({}, Q.c, n))); mwNear("face"); toast("Your face is on the figure"); };
 // a skin chosen by hand on another page counts, also when the face comes from photos
 const _fpPut0 = window.mwPut; window.mwPut = function(k, v){ const Q = _dw3 && _dw3.mw; if(k === "skin" && Q && Q.c.ph && Q.c.pt) Q.c = meCfg(Object.assign({}, Q.c, {pt:0})); return _fpPut0(k, v); };
-// The photos are let go with the walk
+// The photos are let go with the walk; when it is left while they are worked on, as soon as that is done
 const _fpOff0 = mwOff; mwOff = window.mwOff = function(S){ if(!_fp.busy){ _fp.L = []; _fp.say = ""; } _fpOff0(S); };
+function _fpLeft(){ if(!(_dw3 && _dw3.mw)){ _fp.L = []; _fp.say = ""; } }
 window._dwNetReady = _dwNetReady;
 // The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
 function _dwNetReady(){ return true; }

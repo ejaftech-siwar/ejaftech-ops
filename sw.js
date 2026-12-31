@@ -320,7 +320,7 @@ const FILES = /*files*/{
   "min/150-dwg-facefit.js":["bb8e88c834c96e802e3618526337041b",10626],
   "min/151-dwg-facetex.js":["a4895a77883d7da3c320608b48ec3098",16560],
   "min/152-dwg-figreal.js":["5071aa5347ed36cffcfae371d4c79c92",18355],
-  "min/153-dwg-facephoto.js":["cd42d67a45fd3f92f76f111e16d3e9bc",16896],
+  "min/153-dwg-facephoto.js":["d2adfbbf0ffc29e4c742e422c9370ae2",16971],
   "min/48-qhse.js":["1a6a90f843eef0da21c8cb7b819fe409",75883],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
