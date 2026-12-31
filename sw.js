@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v375';
+const CACHE = 'ejaftech-v376';
+// v376: a 3D walk with solid things and floors to stand on (136); raised floors with their types (137); what lies over a ceiling, in a slab or in the ground is hidden until it is asked for, cables inside their conduits (138); trenches with their section (139). They load with the drawing editor
 // v375: a sheet's code opens that drawing; rack sheets that can be read (59, 41); trays under the floor and on the wall, cables as they are fixed, fire loops, cables of each system (132 to 135, load with the drawing editor)
 // v374: patch cords laid through the cable managers and down the rails, held with Velcro tape (86); the rack sheet says what is wrong (28, 41)
 // v373: the buttons of the 3D bar that carried &quot; in their handler work again (93)
@@ -176,7 +177,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["0067440c8384c5ff62e1e53411eb5dc0",65745],
   "min/10-integrations.js":["bc2e4e714837009cccf2c17daf3b1bca",61156],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["986e45ec390b4a7026703cbbf27f6735",187755],
+  "min/12-exports.js":["d6ad98167b9faad83617f82d197cecbe",187755],
   "min/13-fieldops.js":["0b99d88b0b4912c665476321db380980",53018],
   "min/14-finance.js":["4f08ea23c19e5a794d1ea7811d704faa",107615],
   "min/15-invoicing.js":["f33a26c2cd7025a6f10c35c77e6ca0a9",39013],
@@ -195,7 +196,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["9980adb3d766b7f661249de4481a4347",67671],
+  "min/67-home.js":["1d2cdf24d39cc17d1c9bf3abb12ec5e9",68862],
   "min/28-dwg-editor.js":["9a3bb2fd9412b6320848b18019178a2f",129397],
   "min/29-dwg-export.js":["912eb1f2a5d988b5ab82968b8c763647",78385],
   "min/30-dwg-arch.js":["80e2584ed4426a4c4860457096dd64a1",43597],
@@ -300,7 +301,7 @@ const FILES = /*files*/{
   "min/136-dwg-solid.js":["9a2231877da17057d24a5f054cb300b5",27237],
   "min/137-dwg-raised.js":["a8803edf279253761259160357c070cf",40603],
   "min/138-dwg-hidden.js":["179aea3468cad2947b662f7fd0ad0c74",44186],
-  "min/139-dwg-trench.js":["b69603b4cf1a107e7ad7f455877c3c08",91116],
+  "min/139-dwg-trench.js":["d9d7115241d27835c3337e03210811bd",91335],
   "min/48-qhse.js":["0b85d76fb9a5dd4a3e2068f9bc004094",75830],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],

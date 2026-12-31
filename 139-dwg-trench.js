@@ -455,7 +455,7 @@ function dwTnDig(d, ids){
 }
 window.dwTnDigRun = function(ids){
   const E = _dwE; if(!E || !E.canEdit) return; const d = E.d; if(!dwUpm(d)) return toast("Calibrate the drawing first: a trench needs its length"); const N = dwTnDig(d, ids || null); if(!N.length) return toast(ids ? "It lies in a trench already" : dwTnModel(d).lines.length ? "All that is in the ground lies in a trench already" : "Nothing on this drawing is in the ground yet");
-  dwEdBegin(); N.forEach(t => { t.tag = dwMepNextTrayTag(d, "trench"); dwTnNew(t, d); _tnPut(d, t); }); dwEdChanged(); if(E.sel) dwEdPanel(); const M = dwTnModel(d), l = N.reduce((s, t) => s + ((M.by.get(t.id) || {}).L || 0), 0); dwEdHint(`<b>${N.length === 1 ? _dwEsc(N[0].tag) : N.length + " trenches"}</b> dug, ${dwFmtLen(l)} m. <button type="button" class="pri" onclick="dwMepSheetOpen('tnx')">Trench sections</button>`, 9000);
+  dwEdBegin(); N.forEach(t => { t.tag = dwMepNextTrayTag(d, "trench"); dwTnNew(t, d); _tnPut(d, t); }); dwEdChanged(); if(E.sel) dwEdPanel(); const M = dwTnModel(d), l = N.reduce((s, t) => s + ((M.by.get(t.id) || {}).L || 0), 0), g = N.length === 1 ? dwTnLetters(d).get(N[0].id) : null; dwEdHint(`<b>${N.length === 1 ? _dwEsc(N[0].tag) : N.length + " trenches"}</b> dug, ${dwFmtLen(l)} m. ${N.length === 1 && g ? `<button type="button" onclick="dwTnPut(${jsArg(N[0].id)})">Put section ${g.l}\u2013${g.l} on the plan</button>` : ""}<button type="button" class="pri" onclick="dwMepSheetOpen('tnx')">Trench sections</button>`, 12000);
 };
 // One trench for each surface: the first part keeps its number, the cables in it go with the parts they lie in
 function dwTnSplit(d, q, S){
@@ -582,7 +582,7 @@ const _tnHt1 = dwMepTrayHTML; dwMepTrayHTML = function(t){ const h = _tnHt1(t); 
 const _tnMs0 = dwHdMiss; dwHdMiss = function(c, d, X){ const m = _tnMs0(c, d, X); if(!m.length || !m.some(id => (d.trays || []).some(t => t.id === id && _tnIs(t)))) return m; const l = dwTnModel(d).lines.find(l => l.c && l.o.id === c.id); return l ? m.filter(id => !l.iv.some(h => h.q.t.id === id)) : m; };
 // The tool, from the list of devices
 window.dwTnTool = function(){ const E = _dwE; if(!E || !E.canEdit) return; E.trayType = "trench"; E.traySize = 0; dwSetMode("tray"); };
-window.dwTnSel = function(id){ const E = _dwE; if(!E) return; E.view.tray = true; E.sel = {t:"tray", id}; dwEdRenderContent(); dwEdRenderSel(); dwEdPanel(); };
+window.dwTnSel = function(id){ const E = _dwE; if(!E) return; if(E.mode !== "select") dwSetMode("select"); E.view.tray = true; E.sel = {t:"tray", id}; dwEdRenderContent(); dwEdRenderSel(); dwEdPanel(); };
 
 // ════════════════════════════════════════════════════════════════════════════
 //  THE TRENCH IN 3D
