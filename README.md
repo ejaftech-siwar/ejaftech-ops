@@ -126,6 +126,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v374.cjs` checks how patch cords are laid in a rack, what the rack sheet says about a unit marked red, and which words of the app can be marked.
   `tests/checks-v375.cjs` checks the code of a sheet, the rack sheets, where a run of containment is, cables and conduits in 3D (needs three.js too), fire alarm loops, the cables of each system, and that texts make way for lines.
   `tests/checks-v376.cjs` checks what stops and what carries the walker, raised floors and their types, what 3D hides and shows, that a cable lies in its conduit, how a system is installed, and trenches: depth, layers, section, quantities, digging, 3D (needs three.js too).
+  `tests/checks-v377.cjs` checks what stands on a raised floor, the ways onto it by request, that its order list is what the bill counts, trenches of any width and depth, slots in the asphalt, and that no name is declared in two files (needs three.js too).
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -235,7 +236,10 @@ Girêk — the EJAF Technology field-operations app (installable web app).
 - `138-dwg-hidden.js` (since v376) — what is seen of the installation and what lies in what. `lv` of a run or a cable: nothing (at the ceiling, over a false one), `vw` (under it, in view), `sl` (in the slab), `uf`, `wl`; `dn:"in"` comes down in the wall under plaster. `S.opt.hid`: 0 hidden, 1 shown for explaining,
   2 in its true place, for files. `dwHdWay` finds the runs a cable goes along, `dwHdLay` gives the cables as they lie in them. `d.iw` says how each system is installed, `nt` of a cable names the runs it was taken out of by hand
 - `139-dwg-trench.js` (since v376) — cables in the ground. A trench is a run of `d.trays` with `t:"trench"`; `dwTnModel(d)` reads all of them once and everything else asks that: plan, section, sheets, Excel, quantities, checks, 3D. The figures of the rules stand in `DW_TN`, `DW_TN_SU` and `DW_TN_ST`, each with where it comes from.
-  The picture of a section on the plan is a note with `tn`. It is the last file and holds `_dwNetReady`
+  The picture of a section on the plan is a note with `tn`. What is typed: `w`, `dp` (depth to the bottom) or `cv` (cover), `sx` (surface cut wider), rule `own` (none is checked)
+- `140-dwg-rforder.js` (since v377) — the way onto a raised floor by request, and what a raised floor needs. `z.af.wy` keeps the measures, handrails and material of each way (read with `dwAfWy`, 137), `z.af.ac` the accessories, `p.sit` of a device what it stands on.
+  `dwAfOrder(z, d)` is the list; the window, the sheet `rfo`, the A4 PDF, Excel and the bill all count with it
+- `141-dwg-slot.js` (since v377) — a slot sawn in the asphalt: a trench with `mk:"slot"`, with its own fit, section, quantities and checks (`dwTnSlot…`), which `139` asks for. Rules in `DW_TSL_ST`. It is the last file and holds `_dwNetReady`
 - `models/figure.bin` (since v372) — the data of the figure, made by `tools/figure/bake.py` from MakeHuman's models (CC0 1.0). A new one needs a new `FIG_CACHE` in `sw.js`
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.

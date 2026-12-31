@@ -1135,7 +1135,7 @@ function dwBoqRows(d){
   out.forEach((r, i) => { r[0] = i + 1; if(typeof r[5] === "number" && isFinite(r[5])) r[5] = Math.round(r[5] * 1000) / 1000; });
   return out;
 }
-async function dwExcel(d, fname){
+async function dwExcel(d, fname, fill){      // fill (v377): writes its own sheets instead, a file with one list
   if(typeof dwPvBind === "function") dwPvBind(d);      // v328: arrays know their drawing (automatic mounting)
   if(!await needLib("XLSX", "Excel export")) return false;
   const wb = XLSX.utils.book_new();
@@ -1157,6 +1157,7 @@ async function dwExcel(d, fname){
     XLSX.utils.book_append_sheet(wb, ws, name);
     n++;
   };
+  if(fill){ fill(sheet); if(!n){ toast("Nothing to put in a spreadsheet yet"); return false; } xlSave(wb, fname); return true; }
   const items = (d.items || []).filter(it => !dwVehIs(it)).sort((a, b) => DW_SYS_ORDER.indexOf(dwSysOf(a)) - DW_SYS_ORDER.indexOf(dwSysOf(b)) || String(a.tag || "").localeCompare(String(b.tag || ""), undefined, {numeric:true}));
   const devOf = it => it.dev ? (state.devices || []).find(x => x.id === it.dev) : null;
   const roomOf = it => { const r = typeof dwRoomOfItem === "function" ? dwRoomOfItem(it, d) : null; return r ? dwRoomLabel(r) : ""; };      // v347

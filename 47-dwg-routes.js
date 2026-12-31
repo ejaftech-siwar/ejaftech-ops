@@ -224,14 +224,14 @@ const DW_RT_CMAT = {
 function dwRtCondShort(t){ const M = DW_RT_CMAT[t && t.mat]; return M ? M.sh + " " : ""; }
 function dwRtCondCol(t){ const M = DW_RT_CMAT[t && t.mat]; return (typeof dwCdCol === "function" ? dwCdCol(t) : "") || (M ? M.c : DW_TRAY.conduit.c); }      // v375: red for fire
 function dwRtCondBoqLb(t){
-  const M = DW_RT_CMAT[t.mat], w = Number(t.w) || DW_TRAY.conduit.dw;
+  const M = DW_RT_CMAT[t.mat], w = Number(t.w) || DW_TRAY.conduit.dw; if(t.mat === "hdpe" && w < 16) return `Micro-duct \u00D8${w} mm, HDPE`;      // v377
   return M ? `Conduit Ø${w} mm, ${_dwPoLc(M.lb)}${typeof dwCdCol === "function" && dwCdCol(t) ? ", red, for the fire alarm" : ""} (${M.std})` : `${DW_TRAY.conduit.lb} ${dwMepTraySize(t)} mm`;
 }
 // Only a conduit with a material counts these, so older drawings stay as they were.
 function dwRtCondBoq(t, Q, sz, add, red){
   const M = DW_RT_CMAT[t.mat]; if(!M || !Q.ok) return;
   const w = Number(t.w) || DW_TRAY.conduit.dw, sys = "Containment";      // v347: the coupler says its material; pull boxes and draw wire add up (the same words stood on several lines)
-  if(Q.couplers) add("trc|conduit|" + sz + (red ? "|red" : ""), ["", `${t.mat === "hdpe" ? "HDPE duct push-fit coupler" : "Conduit coupler " + M.sh} Ø${w} mm${red ? ", red" : ""} (estimate)`, "", sys, "No.", Q.couplers]);
+  if(Q.couplers && !(t.mat === "hdpe" && w < 16)) add("trc|conduit|" + sz + (red ? "|red" : ""), ["", `${t.mat === "hdpe" ? "HDPE duct push-fit coupler" : "Conduit coupler " + M.sh} Ø${w} mm${red ? ", red" : ""} (estimate)`, "", sys, "No.", Q.couplers]);
   if(t.mat === "hdpe"){
     add("rtw|" + sz, ["", "Warning tape, \"Caution: cables below\", 150 mm wide", "", sys, "m", Math.ceil(Q.len)]);
     add("rtd|" + sz, ["", `Duct end seal / plug Ø${w} mm`, "", sys, "No.", 2]);

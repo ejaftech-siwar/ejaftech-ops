@@ -19,6 +19,75 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v377 — 2026-12-31
+Built on v376. No new rule, no new APK. Two new modules (140 and 141), loaded with the drawing editor.
+
+### Why
+Asked for after v376: gas cylinders looked sunken into a raised floor, and one should choose where they stand; a ramp does not always have handrails, and its measures and its material (steel or galvanized) are asked for by the project; a list of what a raised floor and its accessories need, with its ramps, so that it can be ordered; width and depth of a trench by request too, and a trench that lies inside the asphalt.
+
+### 1. What stands on a raised floor (137, 140, and 51, 74, 136)
+- A gas cylinder and a turnstile stand on the panels. In v376 they stood on the slab under them, and the floor hid their foot.
+- "Stands on", in the panel of a cylinder, a rack, a cooling unit or a UPS: the raised floor, a steel stand from the slab with its top level with the panels, or the slab, with the floor cut out round it. The gap and the size of the stand can be typed, and one tap gives the others of the same kind the same.
+- Panels, pedestals and edge trim are counted with those openings, 3D and the walk follow, and the panel says how much a cylinder presses on.
+- In 3D a cylinder at a wall is strapped to that wall, one that stands free has a frame of its own. Its strap hung on a channel in the air before.
+
+### 2. The way onto it, by request (137, 140)
+- "Change", beside each way in the panel of the floor, opens its own window: steps or a ramp, length or slope (the other follows), width, landing, risers and treads, handrails (none, both sides, left, right), material (painted steel, galvanized steel, aluminium, the floor's own panels), surface (chequer plate, open grating, ribbed rubber, the floor's covering) and raised edges. Its picture, from the side and from above, is to scale with all measures. "Same make" gives the others the handrails, the material and the surface.
+- A ramp has no handrails unless they are chosen. Steps have them from three risers on, and not on the side where a wall is.
+- A way before an open edge can be moved along it.
+- What was asked for is built as it was asked for. The drawing says when it does not fit, when hardly any floor is left at the top of a ramp, when a ramp is steeper than 8° (BICSI 002, for moving equipment) and when a riser is higher than 22 cm.
+- Measures are taken as they are meant: 100 or more in a field in metres is millimetres, a tread under 10 is metres. What nobody can build becomes the nearest that can be built. The last word counts: a length typed takes the place of the slope, and a ramp chosen from the list that of what was typed before.
+
+### 3. The order list of a raised floor (140, and 29)
+- Whole panels and panels to be cut, perforated panels, pedestals, stringers, edge trim, closing panels, each set of steps and each ramp with its measures, material, surface in m² and handrails in m, stands, and the accessories. For each floor, and for all floors together with how much is for which.
+- Accessories are chosen by hand: spare panels and pedestals in %, cable cut-outs with brushes, panel lifters, adhesive and anchors for each pedestal, earthing clamps at every so many pedestals with the conductor between them, a strip and a skirting along the walls (their length is measured on the plan). A figure nobody stated is not ordered.
+- On the screen, as a PDF on A4 with a page for the pictures of the ways, as an Excel file, or copied as a message. It is a sheet of the drawing and of its Excel file too. The bill of quantities counts the same.
+
+### 4. Trenches of any width and depth (139)
+- How it is made, its width, its depth to the bottom and what is over it are the first fields of its panel, and stand in the bar before one draws. What is typed counts, the rest follows; beside it stands what the rule gives, and "By the rule" goes back to it. Under 10 a number is taken as metres.
+- A new rule, "By the project", checks neither depth nor width.
+- Asphalt or concrete can be cut wider than the trench on each side: in the section, the quantities, the bill and 3D.
+
+### 5. A slot in the asphalt (141, and 33, 47)
+- "Slot sawn in asphalt" is the second way a trench can be made: for micro-ducts, fibre cables and loop wires, sawn into the road and filled again. Width and depth follow from what lies in it, or are typed.
+- Its section is drawn at 1:1 to 1:10. The bill has the sawing by width and depth in metres and the filling in litres. In 3D it is a dark line on the road; with "Hidden parts" it stands open.
+- Checks: wider than the rule allows, too little over what lies in it, deeper than the asphalt, a power cable in it, and a part that is not under asphalt or concrete (with one tap that part becomes a trench).
+- HDPE conduits come as micro-ducts too: 7, 10, 12 and 14 mm.
+
+### Where the figures come from
+- Slots: micro-trenching guidelines of the City of Toronto (Appendix X, 2018): 25 mm wide at the most, 55 mm over the duct, not deeper than the asphalt. UK: SROH 4th edition, 60 mm wide at the most, 100 mm of cover in a footway and 175 mm in a road, as given in the notes of HAUC UK; the specification itself was not read.
+- Handrails: ADA 405.8 asks for them on both sides of a public ramp that rises more than 150 mm. The window says so.
+- Earthing: a draft of TIA-607-B gives every 4th to 6th pedestal. No published share of spare panels and no published amount of adhesive for a pedestal was found, so these fields are empty.
+
+### What counts otherwise than in v376
+- The pipe that rises from a cylinder on a raised floor is shorter by the height of the floor.
+- A cylinder presses with its whole weight on one panel, by its foot ring; it was reckoned on four feet.
+- Ramps are no longer called "handrails on both sides" in the bill. Steps beside a wall say which side has one.
+- A perforated panel takes the place of a plain one. Both were counted.
+- Panels to be cut at a way that is let into the floor: a panel whose corners are gone and part of which stays was forgotten (71 instead of 62 at two ramps of 1 : 12 in the test room), and strips narrower than about 2 cm were counted (43 instead of 46 at two sets of steps).
+- A door with "None" beside others that have a way was counted as a ramp 0.4 m long.
+- A ramp longer than 14 m was cut short, and made steeper, although there was room.
+- A trench typed 50 to 99 mm wide counts as typed. Before, the rule's width was taken.
+- In a trench shallower than its road, the sand over the ducts comes first and the base has what is left; the warning tape is left out where there is no room for it, and the drawing says so. The section showed a negative number there.
+- Excel: the sheet "Raised floor order", and in "Trenches" three columns before "Checks" (made as, surface cut wider, filling).
+- On the plan and in the DXF a handrail is a line beside the steps. The section of a trench under asphalt or concrete shows the joint and says "sawn and made good".
+
+### Also put right
+- The words beside the section of a small trench ran over its title and over the list under it when there were many.
+- In 3D an opened trench in asphalt or concrete has a sawn edge and no longer a rim of soil.
+- A trench names a duct in it that holds more than it may, and one tap makes it the next size that does. Before, only the duct itself was red.
+
+### Checks
+- `tests/checks-v377.cjs` (65 checks), and a browser check that puts a cylinder on a stand, makes a ramp to measure, opens the order list and makes a slot in the asphalt.
+- Two expected values of `tests/checks-v376.cjs` were changed openly: the width and the cover of a trench are now set by `dwTnSet`, and the mark that the drawing part is whole stands in 141 and not in 139.
+
+### Known limits
+- Ramps, steps and stands are measures and quantities, not a structural design: their maker designs them.
+- The conductor of the earthing is counted from clamp to clamp, without the lead to the earth bar.
+- A slot lies in asphalt of 100 mm unless another thickness is typed; where the plan shows no surface, it is taken to be in asphalt.
+- Rules of other cities for slots differ (some ask for 300 mm under the road): choose "By the project" and type their figures.
+- Not tried on a real phone.
+
 ## v376 — 2026-12-31
 Built on v375. No new rule, no new APK. Four new modules (136 to 139), loaded with the drawing editor.
 

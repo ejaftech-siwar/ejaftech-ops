@@ -293,8 +293,8 @@ function dwHdJoinRun(t, d, any){
   L.forEach(c => { if(dwHdJoin(c, d, X, own).length) out.L.push(c); }); return out;
 }
 // The size that holds what is in a run, 0: it does already, or none does
-function dwHdSizeOf(t, d){ if(!dwMepTrayFill(t, d).over) return 0; const T = DW_TRAY[t.t], w = Number(t.w) || T.dw; return (T.D || T.W).find(v => v > w && !dwMepTrayFill(Object.assign({}, t, {w:v}), d).over) || 0; }
-window.dwHdSize = function(id, w){ const E = _dwE, t = E && E.canEdit && (E.d.trays || []).find(x => x.id === id); if(!t) return; dwEdBegin(); t.w = Number(w) || t.w; dwEdChanged(); if(E.sel && E.sel.id === id) dwEdPanel(); if(E.mode === "tray") dwTpSay(t); else toast(`${t.tag || "Run"}: ${dwMepTraySize(t)} mm`); };
+function dwHdSizeOf(t, d){ if(!dwMepTrayFill(t, d).over) return 0; const T = DW_TRAY[t.t], w = Number(t.w) || T.dw; return (t.t === "conduit" ? dwMepDias(t.mat) : T.D || T.W).find(v => v > w && !dwMepTrayFill(Object.assign({}, t, {w:v}), d).over) || 0; }
+window.dwHdSize = function(id, w){ const E = _dwE, t = E && E.canEdit && (E.d.trays || []).find(x => x.id === id); if(!t) return; dwEdBegin(); t.w = Number(w) || t.w; dwEdChanged(); if(E.sel) dwEdPanel(); if(E.mode === "tray") dwTpSay(t); else toast(`${t.tag || "Run"}: ${dwMepTraySize(t)} mm`); };
 const _hdKinds = {pwr:"power", elv:"low current", fire:"fire", er:"earth"};
 if(typeof dwMepNewTray === "function"){
   const _hdTray0 = dwMepNewTray; dwMepNewTray = function(pts){

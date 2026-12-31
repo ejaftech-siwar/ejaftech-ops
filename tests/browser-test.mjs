@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v376). Run from the package folder:
+// Girêk — browser test (v339 to v377). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -41,6 +41,7 @@
 //  18. (v357) in 3D: zoom, a cut, looks, a saved view, a device's card, measuring, walking to a touched place, a 360 picture.
 //  19. (v360) in the walk: a door that is shut, a card, a UPS on battery and its panel.
 //  20. (v376) a raised floor carries the walker and a rack stops one, a cable goes into its conduit, a trench and its section, and what 3D hides.
+//  21. (v377) a cylinder on a stand, a ramp made to measure, the order list of a raised floor and its PDF, a trench by request and a slot in the asphalt.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -792,6 +793,47 @@ ok(true, "light and dark with every accent colour painted");
   ok(sg3, `v376: a trench is dug for the duct in the ground with one tap, its section shows its layers and stands on the plan${sg3 ? "" : " \u2014 " + JSON.stringify(sg).slice(0, 900)}`);
   const sg4 = !sg.err && sg.view && /hidden: over a false ceiling or in the ground/.test(sg.say) && sg.shut && sg.show && sg.open === "true,true,true,true,true";
   ok(sg4, `v376: in 3D nothing stands over the tiles and the ground is whole; "Show" brings the conduits and the open trench with its tape${sg4 ? "" : " \u2014 " + JSON.stringify(sg).slice(0, 900)}`);
+
+  // v377: a cylinder on a raised floor stands on it or on a stand of its own; a ramp takes its length, its handrails and its material; what the floor needs is a list and a PDF; a trench takes its width and depth and becomes a slot in the asphalt; all of it in 3D
+  const sx = await p8.evaluate(async () => {
+    const o = {errs:[]}, hear = e => o.errs.push(String(e.message || e.reason && e.reason.message || e).slice(0, 160)), wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, nap = ms => new Promise(r => setTimeout(r, ms));
+    const keep = window.fbSave, down = window.dwDownload, was = [state.initialized, state.profile], files = []; window.fbSave = async () => true; window.addEventListener("error", hear); window.addEventListener("unhandledrejection", hear);
+    try{
+      const w = (id, a, b, t) => ({id, a, b, t:t || 0.2, h:3.2, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a:a || 0, tag:id.toUpperCase(), p:Object.assign(JSON.parse(JSON.stringify(dwDefaultProps(k) || {})), p || {})}), press = (q, re) => { const b = [...document.querySelectorAll(q)].find(x => re.test(x.innerText)); if(b) b.click(); return !!b; }, sel = (t, id) => { _dwE.sel = {t, id}; dwEdRenderSel(); dwEdPanel(); return (document.getElementById("dwPanel") || {}).innerText || ""; };
+      // the field whose handler names the part f: a value is put into it as by hand
+      const put = (box, f, v) => { const e = [...document.querySelectorAll(`${box} select, ${box} input`)].find(x => (x.getAttribute("onchange") || "").includes(`'${f}'`) || (x.getAttribute("onchange") || "").includes(`"${f}"`)); if(!e) return false; if(e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("change", {bubbles:true})); return true; }, fits = id => { const e = document.getElementById(id); return !!e && e.scrollWidth <= innerWidth + 1; };
+      state.user = Object.assign({}, state.user, {role:"admin"}); state.profile = state.profile || {role:"admin", name:"Test", active:true}; state.initialized = true;
+      state.drawings = [__mk({id:"t377", title:"Sample", rev:"0", upm:1, units:"m", bg:null, lvl:"GF", scale:200, paper:"A3", walls:[w("w1", [0, 0], [12, 0]), w("w2", [12, 0], [12, 8]), w("w3", [12, 8], [0, 8]), w("w4", [0, 8], [0, 0]), w("w5", [4, 0], [4, 8], 0.15)], opens:[{id:"d1", w:"w5", k:"door", t:4, wd:1, ht:2.1, st:"single", sw:1, tag:"D1"}],
+        rooms:[{id:"r1", x:10, y:7, nm:"Server room", no:"G1", h:3}, {id:"r2", x:1.2, y:7, nm:"Office", no:"G2", h:3}], zones:[{id:"z", t:"rf", pts:[4.075, 0.1, 11.9, 0.1, 11.9, 7.9, 4.075, 7.9], ts:600, fh:450, lb:"", af:{t:"n38", en:"steps"}}], notes:[], cols:[], dims:[], grids:[], fx:[],
+        trays:[{id:"tr", t:"trench", z:-0.06, tag:"TN-01", pts:[14, 4, 24, 4]}, {id:"du", t:"conduit", w:14, mat:"hdpe", z:-0.06, svc:"elv", tag:"DU-01", pts:[14, 4, 24, 4]}],
+        items:[it("ca", "sup_cyl", 9, 1.6), it("cb", "sup_cyl", 10, 1.6), it("rd", "site_area", 19, 4, 0, {ty:"asph", len:13, wd:5})], cables:[]})];
+      await dwOpen("t377"); if(!await wait(() => _dwE && _dwE.els && _dwE.els.svg, 9000)) return {err:"the drawing did not open"}; const d = _dwE.d, z = d.zones[0], tr = d.trays[0];
+      // what a cylinder stands on
+      o.on = /stands on the panels, 450 mm over the slab/.test(sel("item", "ca")); put("#dwPanel", "p.sit", "st"); await nap(80); o.st = d.items[0].p.sit === "st" && /A steel stand of [\d,]+ × [\d,]+ mm, 450 mm high/.test((document.getElementById("dwPanel") || {}).innerText || "") && !d.items[1].p.sit;
+      // the way onto the floor, made to measure
+      sel("zone", "z"); await nap(60); o.way = press("#dwPanel .af-w button", /Change/); await nap(60); for(const [f, v] of [["en", "r12"], ["l", "5"], ["rl", "b"], ["mt", "gs"], ["w", "1.5"]]){ if(!put("#dwSheet", f, v)) o.miss = (o.miss || "") + f; await nap(40); }
+      const ws = document.getElementById("dwSheet"); o.wy = JSON.stringify(((z.af || {}).wy || {}).d1 || 0); o.pic = !!ws.querySelector("svg") && /1 : 11\.1/.test(ws.textContent) && /galvanized/i.test(ws.textContent) && fits("dwSheet"); dwSheetClose();
+      // what has to be ordered for it, and the PDF of that
+      sel("zone", "z"); await nap(60); o.ord = press("#dwPanel button", /Order list and accessories/); await nap(60); put("#dwSheet", "sp", "5"); await nap(60); const os = (document.querySelector("#dwSheet table") || {}).innerText || ""; o.list = [/floor pedestal/, /to be cut|cut to size/i, /Ramp/, /[Ss]pare/, /[Ss]tand/].map(re => re.test(os) ? 1 : 0).join("") + (fits("dwSheet") ? "" : " wide");
+      window.dwDownload = (b, n, t) => { files.push([b, n, t]); }; if(!press("#dwSheet button", /PDF, A4/)) o.miss = (o.miss || "") + " pdf"; await wait(() => files.length, 15000); window.dwDownload = down; const fl = files[0]; if(fl){ const u = new Uint8Array(fl[0] instanceof Blob ? await fl[0].arrayBuffer() : fl[0].buffer || fl[0]), s = new TextDecoder("latin1").decode(u); o.pdf = [s.startsWith("%PDF-"), (s.match(/\/Type\s*\/Page\b(?!s)/g) || []).length, /\.pdf$/.test(fl[1])].join(); } dwSheetClose();
+      // a trench by request, and a slot in the asphalt
+      dwTnSel("tr"); await nap(60); put("#dwPanel", "w", "500"); await nap(60); put("#dwPanel", "dp", "1.2"); await nap(60); o.tn = [tr.w, tr.dp].join() + (/500 × 1,?200 mm/.test(document.getElementById("dwPanel").innerText) ? " said" : ""); if(!press("#dwPanel button", /^Slot sawn in asphalt$/)) o.miss = (o.miss || "") + " mk"; await nap(80); const pt = document.getElementById("dwPanel"); o.slot = [tr.mk, tr.w == null, tr.dp == null, /Slot in the asphalt/.test(pt.innerText), /filled with bitumen sealant/.test(pt.textContent), fits("dwPanel")].join();
+      // 3D: one cylinder on its stand, one on the panels, the ramp with its handrails, the filled slot in the road
+      dwSetMode("select"); await dw3dOpen(); o.view = await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000); await nap(300); const S = _dw3, R = Object.assign(new THREE.Raycaster(), {camera:new THREE.PerspectiveCamera()}), hit = (x, z) => { S.root.updateMatrixWorld(true); R.set(new THREE.Vector3(x - S.cx, 0.7 - S.cy, z), new THREE.Vector3(0, 1, 0)); R.near = 0; R.far = 1.3; return R.intersectObject(S.root, true).some(h => h.object.isMesh && h.object.visible); };
+      // looked at from the side, 5 cm over the panels and 20 cm over the slab: a cylinder is met over the floor alone
+      o.foot = [hit(9, 0.5), hit(10, 0.5), hit(10, 0.2), hit(11, 0.5)].join(); let sl = 0, sd = 0; S.root.traverse(m => { if(m.name === "Stand") sd++; if(m.isMesh && [].concat(m.material).some(q => q && q.name === "Filled slot")) sl++; }); o.seen = [sd, sl].join(); dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.removeEventListener("error", hear); window.removeEventListener("unhandledrejection", hear); window.fbSave = keep; window.dwDownload = down; try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; state.initialized = was[0]; state.profile = was[1]; }
+    return o;
+  });
+  const sx1 = !sx.err && !sx.errs.length && sx.on && sx.st && sx.foot === "true,true,false,false" && sx.seen === "1,1";
+  ok(sx1, `v377: a gas cylinder stands on the raised floor, or on a stand when that is chosen, and so it is in 3D${sx1 ? "" : " \u2014 " + JSON.stringify(sx).slice(0, 900)}`);
+  const sx2 = !sx.err && sx.way && sx.wy === '{"l":5,"rl":"b","mt":"gs","sf":"cq","w":1.5}' && sx.pic;
+  ok(sx2, `v377: a ramp takes the length, the width, the handrails and the material that are chosen, and its picture shows them${sx2 ? "" : " \u2014 " + JSON.stringify(sx).slice(0, 900)}`);
+  const sx3 = !sx.err && sx.ord && sx.list === "11111" && /^true,[2-9],true$/.test(sx.pdf || "");
+  ok(sx3, `v377: the order list of the raised floor has its panels, pedestals, ramp, stand and spares, on the phone and as a PDF${sx3 ? "" : " \u2014 " + JSON.stringify(sx).slice(0, 900)}`);
+  const sx4 = !sx.err && sx.tn === "500,1200 said" && sx.slot === "slot,true,true,true,true,true";
+  ok(sx4, `v377: a trench takes the width and the depth that are typed, and becomes a slot in the asphalt with a tap${sx4 ? "" : " \u2014 " + JSON.stringify(sx).slice(0, 900)}`);
 
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
