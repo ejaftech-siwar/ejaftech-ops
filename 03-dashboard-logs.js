@@ -1240,7 +1240,7 @@ function renderDashboard(){
   try{ if(isAdmin()&&typeof pmStatusCounts==="function"){ const pc=pmStatusCounts();
     if(pc.overdue+pc.soon>0) _acts.push({ic:"🛠️",t:`${pc.overdue+pc.soon} maintenance task${pc.overdue+pc.soon>1?"s":""} due`,m:pc.overdue?`${pc.overdue} overdue`:"within 7 days",go:"Maintenance",c:pc.overdue?statusColor("overdue"):"#E65100"}); } }catch(e){}
   try{ if(!isEmployee()&&typeof slaOpenRisk==="function"){ const _sr=slaOpenRisk(); const risk=_sr.breached+_sr.atRisk;
-    if(risk>0) _acts.push({ic:"⏱",t:`${risk} request${risk>1?"s":""} need attention`,m:"SLA at risk or breached",go:"Requests",c:"#C62828"}); } }catch(e){}
+    if(risk>0) _acts.push({ic:"⏱",t:`${risk} request${risk>1?"s need":" needs"} attention`,m:"SLA at risk or breached",go:"Requests",c:"#C62828"}); } }catch(e){}
   try{ const me=state.profile&&state.profile.uid;
     const myT=(state.tasks||[]).filter(t=>t.assignedToUid===me&&t.status==="pending").length;
     if(myT>0) _acts.push({ic:"📋",t:`${myT} task${myT>1?"s":""} awaiting your confirmation`,m:"Assigned to you",go:"My Tasks",c:"#2E5FA3"}); }catch(e){}
@@ -2891,7 +2891,7 @@ function renderDailyLog(){
           <input type="number" min="1" placeholder="e.g. 12" value="${dailyEntryNo}"
             onchange="window.dailyEntryNo=this.value;render()"
             style="width:64px;border:none;background:transparent;font-size:11px;padding:5px 2px;outline:none">
-          ${dailyEntryNo?`<button onclick="window.dailyEntryNo='';render()" style="border:none;background:none;cursor:pointer;color:#c62828;font-size:12px;padding:0 2px">${ICN.x}</button>`:""}
+          ${dailyEntryNo?`<button aria-label="Clear the entry number" onclick="window.dailyEntryNo='';render()" style="border:none;background:none;cursor:pointer;color:#c62828;font-size:12px;padding:0 2px">${ICN.x}</button>`:""}
         </div>
         
       </div>
@@ -2922,8 +2922,8 @@ function renderDailyLog(){
               : (r.splitGroup && r.splitOf > 1 ? `<div style="font-size:10px;color:var(--muted)">\u{1F517} ${r.splitIndex}/${r.splitOf}</div>` : "")
           }</td>
           <td>${hasRes?`<button class="btn btn-sm" style="background:#FFF8E1;border:1px solid #C9A84C;color:#7F6000;font-weight:700" onclick="viewResolution('${r.id}')" title="View resolution">📷 ${imgs.length}</button>`:'<span style="color:#bbb;font-style:italic;font-size:11px">—</span>'}</td>
-          <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editDaily('${r.id}')">${ICN.edit}</button>
-              <button class="btn btn-sm btn-danger" onclick="delDaily('${r.id}')">${ICN.del}</button>`:""}${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700;margin-left:4px" onclick="openWaShareById('${r.id}')" title="Share to WhatsApp">📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:white;border:none;font-weight:700;margin-left:4px" onclick="openEmailShareById('${r.id}')" title="Send Email">📧</button>`:""}</td>
+          <td>${canEdit?`<button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editDaily('${r.id}')">${ICN.edit}</button>
+              <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delDaily('${r.id}')">${ICN.del}</button>`:""}${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700;margin-left:4px" onclick="openWaShareById('${r.id}')" title="Share to WhatsApp">📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("daily")?`<button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:white;border:none;font-weight:700;margin-left:4px" onclick="openEmailShareById('${r.id}')" title="Send Email">📧</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
     </table></div>
     ${rows.length>50 && !window._dailyShowAll?`<div style="text-align:center;margin-top:10px"><button class="btn btn-ghost" style="background:var(--tE3F2FD,#E3F2FD);border:1px solid var(--t90CAF9,#90CAF9);color:var(--s1565C0,#1565C0);font-weight:700" onclick="window._dailyShowAll=true;render()">▲ Show all ${rows.length} entries (showing the latest 50)</button></div>`:''}
@@ -4083,8 +4083,8 @@ function renderOvertime(){
           <td>${fmtDate(r.date)}${r.start&&r.end?`<br><span style="font-size:10px;color:#888">${r.start}–${r.end}</span>`:""}</td><td style="color:#2E7D32;font-weight:700">${r.day||""}${otDayTag(r.date, r.employee)?`<br>${otDayTag(r.date, r.employee)}`:""}</td>
           <td><strong style="color:#E65100">${fmtHM(r.hours)}</strong></td>
           <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
-          <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editOT('${r.id}')">${ICN.edit}</button>
-              <button class="btn btn-sm btn-danger" onclick="delOT('${r.id}')">${ICN.del}</button>`:""}</td>
+          <td>${canEdit?`<button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editOT('${r.id}')">${ICN.edit}</button>
+              <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delOT('${r.id}')">${ICN.del}</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
     </table></div>
     ${listMoreBtn("ot", rows.length)}
@@ -4278,8 +4278,8 @@ function renderTravel(){
           <td>${escapeHtml(r.project||"—")}${recCodeTag(r)?`<br>${recCodeTag(r)}`:""}</td><td>${escapeHtml(r.location||"—")}</td>
           <td><strong style="color:#7F6000">${fmtMoney(r.perDiem)}</strong></td>
           <td><span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:12px;background:${pdRec?'#E8F5E9':'#FFEBEE'};color:${pdRec?'#2E7D32':'#C62828'}">${pdRec?'✅ Received':'❌ Not Received'}</span></td>
-          <td>${canEdit?`<button class="btn btn-sm btn-secondary" onclick="editTr('${r.id}')">${ICN.edit}</button>
-              <button class="btn btn-sm btn-danger" onclick="delTr('${r.id}')">${ICN.del}</button>`:""}</td>
+          <td>${canEdit?`<button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editTr('${r.id}')">${ICN.edit}</button>
+              <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delTr('${r.id}')">${ICN.del}</button>`:""}</td>
         </tr>`;}).join("")}</tbody>
     </table></div>
     ${listMoreBtn("tr", rows.length)}
@@ -4592,8 +4592,8 @@ function renderLeaves(){
             <td style="font-weight:700;color:${leaveTypeInfo(l.type).color}">${fmtDays(amt.days)}</td>
             <td style="font-size:11px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis">${escapeHtml(l.notes||'')}</td>
             <td>
-              <button class="btn btn-sm btn-secondary" onclick="editLeave('${l.id}')">${ICN.edit}</button>
-              ${(isHR()||l.employee===state.profile.employeeName)?`<button class="btn btn-sm btn-danger" onclick="delLeave('${l.id}')">${ICN.del}</button>`:''}
+              <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editLeave('${l.id}')">${ICN.edit}</button>
+              ${(isHR()||l.employee===state.profile.employeeName)?`<button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delLeave('${l.id}')">${ICN.del}</button>`:''}
             </td>
           </tr>`;
         }).join("")}

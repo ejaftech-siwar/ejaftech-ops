@@ -78,7 +78,7 @@ function renderClients(){
                 <div style="font-size:11px;color:var(--muted)">Total Hours</div>
                 <div style="font-size:18px;font-weight:700;color:var(--t03308B,#03308B)">${fmtHM(totalHrs)}</div>
                 ${pct!==null?`<div style="margin-top:6px">
-                  <div style="font-size:10px;color:var(--muted)">Progress: <strong style="color:${pct>=100?'#2E7D32':'var(--acc-line-s,#C9A84C)'}">${pct}%</strong></div>
+                  <div style="font-size:10px;color:var(--muted)">Progress: <strong style="color:${pct>=100?'#2E7D32':'var(--ex-gold,#8A6A14)'}">${pct}%</strong></div>
                   <div style="height:6px;background:var(--tE2E8F0,#E2E8F0);border-radius:4px;margin-top:3px;overflow:hidden">
                     <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--acc,#C9A84C),var(--t03308B,#03308B));border-radius:4px"></div>
                   </div>

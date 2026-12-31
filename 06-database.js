@@ -126,8 +126,8 @@ function renderProjects(){
       action:can&&{label:"+ Add the first project", onclick:`projNew(${JSON.stringify(d)})`},   // v330: projNew did not exist, so the button did nothing
       hint:can?"You can add areas and sites later \u2014 the name alone is enough to start.":"Only an admin can add one."}):`<div class="proj-chips">${g[d].map(p=>{const areaCount=(p.areas&&p.areas.length)?p.areas.length:((p.sites&&p.sites.length)?1:0);const pI=typeof prjIdent==="function"?prjIdent(p.name):null;return `<span class="proj-chip" style="border-left:${pI?5:3}px solid ${pI?pI.color:color}"><span style="cursor:pointer" title="Tap to edit" onclick="editProj('${p.id}')">${pI&&pI.logo?prjMark(p.name):""}${escapeHtml(p.name)}</span>${areaCount>0?`<span style="font-size:9px;background:var(--s1565C0,#1565C0);color:white;padding:1px 5px;border-radius:8px;margin-left:4px">${areaCount} 🗺️</span>`:''}
         <button class="btn btn-sm" style="padding:2px 6px;background:var(--s1565C0,#1565C0);color:white;border:none" onclick="openSitesModal('${p.id}')" title="Manage areas & sites">${ICN.pin}</button>
-        <button class="btn btn-sm btn-secondary" onclick="editProj('${p.id}')" style="padding:2px 6px">${ICN.edit}</button>
-        <button class="btn btn-sm btn-danger" onclick="delProj('${p.id}')" style="padding:2px 6px">${ICN.del}</button></span>`}).join("")}</div>`}
+        <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editProj('${p.id}')" style="padding:2px 6px">${ICN.edit}</button>
+        <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delProj('${p.id}')" style="padding:2px 6px">${ICN.del}</button></span>`}).join("")}</div>`}
     </div>`;
   }).join("")}`;
   return h;
@@ -213,8 +213,8 @@ function renderLocations(){
   <div class="card">
     <div class="card-title">Locations · ${state.locations.length}</div>
     <div class="proj-chips">${state.locations.map(l=>`<span class="proj-chip">📍 ${escapeHtml(l.name)}
-      <button class="btn btn-sm btn-secondary" onclick="editLoc('${l.id}')" style="padding:2px 6px">${ICN.edit}</button>
-      <button class="btn btn-sm btn-danger" onclick="delLoc('${l.id}')" style="padding:2px 6px">${ICN.del}</button></span>`).join("")}</div>
+      <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editLoc('${l.id}')" style="padding:2px 6px">${ICN.edit}</button>
+      <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delLoc('${l.id}')" style="padding:2px 6px">${ICN.del}</button></span>`).join("")}</div>
   </div>`;
 }
 // v342: the id of a new location or department came from its Latin letters
@@ -376,8 +376,8 @@ function renderUsers(){
           ${(u.showLastSeen!==false && u.activeSessionAt)?`<div style="font-size:10px;color:var(--s1565C0,#1565C0);margin-top:2px">🕐 Last seen: ${escapeHtml(fmtLastSeen(u.activeSessionAt))}</div>`:''}
           ${_YMD_RE.test(String(u.leftOn||""))?`<div class="emp-left-tag">\u{1F6AA} Last working day ${escapeHtml(fmtDate(u.leftOn))}${today()>u.leftOn?" \u00b7 access ended":""}</div>`:''}
         </div>
-        ${u.id!==state.profile.uid?`<button class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">${ICN.edit}</button>
-        <button class="btn btn-sm btn-danger" onclick="delUser('${u.id}')">${ICN.del}</button>`:`<button class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">${ICN.edit}</button><span style="font-size:10px;color:var(--muted);margin-left:4px">YOU</span>`}
+        ${u.id!==state.profile.uid?`<button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">${ICN.edit}</button>
+        <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delUser('${u.id}')">${ICN.del}</button>`:`<button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editUser('${u.id}')">${ICN.edit}</button><span style="font-size:10px;color:var(--muted);margin-left:4px">YOU</span>`}
         <div style="flex-basis:100%;display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid #eee;flex-wrap:wrap">
           ${isAdminUser
             ? `<span style="font-size:11px;color:#6A1B9A;font-weight:600">👑 Admin — multiple devices always allowed</span>`
@@ -1054,8 +1054,8 @@ function renderBranches(){
                 ${b.empCount} employee${b.empCount===1?'':'s'} · ${b.dailyCount} work entr${b.dailyCount===1?'y':'ies'}
               </div>
             </div>
-            <button class="btn btn-sm btn-secondary" onclick="editBranch('${b.id}')">${ICN.edit}</button>
-            <button class="btn btn-sm btn-danger" onclick="delBranch('${b.id}')">${ICN.del}</button>
+            <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editBranch('${b.id}')">${ICN.edit}</button>
+            <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delBranch('${b.id}')">${ICN.del}</button>
           </div>
         </div>
       `).join("")}
@@ -1296,8 +1296,8 @@ function renderDepartments(){
                 ${d.projCount} project${d.projCount===1?'':'s'} · ${d.dailyCount} entr${d.dailyCount===1?'y':'ies'} · ${fmtHM(d.hours)} hrs
               </div>
             </div>
-            <button class="btn btn-sm btn-secondary" onclick="editDept('${d.id}')">${ICN.edit}</button>
-            <button class="btn btn-sm btn-danger" onclick="delDept('${d.id}')">${ICN.del}</button>
+            <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editDept('${d.id}')">${ICN.edit}</button>
+            <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delDept('${d.id}')">${ICN.del}</button>
           </div>
         </div>
       `).join("")}

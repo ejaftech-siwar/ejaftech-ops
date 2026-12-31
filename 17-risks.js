@@ -383,7 +383,7 @@ function renderRisks(){
       ${r.responsePlan?`<div style="font-size:11px;line-height:1.7;margin-top:6px">
         ${resp.ic} <strong>${escapeHtml(resp.lb)}:</strong> ${escapeHtml(r.responsePlan)}</div>`:""}
       ${res!=null?`<div style="font-size:10px;color:var(--muted);margin-top:6px">
-        After the response: <strong style="color:${riskBand(res).k==="low"?"#2E7D32":riskBand(res).bg}">${res} \u00b7 ${escapeHtml(riskBand(res).lb)}</strong>
+        After the response: <strong style="color:${riskBand(res).fg==="#fff"?riskBand(res).bg:riskBand(res).fg}">${res} \u00b7 ${escapeHtml(riskBand(res).lb)}</strong>
         ${res<s?` \u2014 down from ${s}`:res===s?" \u2014 unchanged, so the plan is not working":""}</div>`:""}
       <div style="display:flex;gap:5px;margin-top:10px;flex-wrap:wrap">
         <button class="btn btn-sm btn-secondary" onclick="riskEdit('${r.id}')">\u270e Edit</button>

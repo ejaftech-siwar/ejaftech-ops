@@ -107,6 +107,9 @@ body{
 .field label{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px}
 .field label .req{color:var(--red)}
 .field input,.field select,.field textarea{padding:10px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);font-size:14px;font-family:inherit;background:var(--card);color:var(--text);width:100%;outline:none}
+/* v378: a field outside a .field had the bare look of the browser, also in the dark; where another rule names it, that one counts */
+:where(input.input,select.input,textarea.input){padding:10px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);font-size:14px;font-family:inherit;background:var(--card);color:var(--text);outline:none}
+:where(.tbl input.input,.tbl select.input,.tbl textarea.input){width:100%;min-width:72px;padding:6px 8px;font-size:13px}
 .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--navy-2);box-shadow:0 0 0 3px rgba(var(--r2E5FA3,46,95,163),0.12)}
 .field .auto{padding:10px 12px;border:1.5px solid var(--line);border-radius:var(--radius-sm);font-size:13px;font-weight:700;display:flex;align-items:center;min-height:42px}
 .auto.green{background:var(--green-bg);color:var(--green)}
@@ -290,14 +293,14 @@ body{
 [data-theme="dark"] [style*="background:#F5F8FC"],[data-theme="dark"] [style*="background:var(--tF5F8FC,"]{background:var(--bg)!important}
 [data-theme="dark"] [style*="background:#F5F7FA"],[data-theme="dark"] [style*="background:#F0F4FF"],[data-theme="dark"] [style*="background:#f0f4ff"],[data-theme="dark"] [style*="background:var(--tF5F7FA,"],[data-theme="dark"] [style*="background:var(--tF0F4FF,"]{background:var(--t1B2740,#1B2740)!important}
 [data-theme="dark"] [style*="background:#f8faff"],[data-theme="dark"] [style*="background:#F8FAFD"],[data-theme="dark"] [style*="background:var(--tF8FAFF,"],[data-theme="dark"] [style*="background:var(--tF8FAFD,"]{background:var(--t18233A,#18233A)!important}
-[data-theme="dark"] [style*="background:#F5F5F5"],[data-theme="dark"] [style*="background:#F0F0F0"]{background:var(--t202B3E,#202B3E)!important}
+[data-theme="dark"] [style*="background:#F5F5F5"],[data-theme="dark"] [style*="background:#F0F0F0"],[data-theme="dark"] [style*="background:#F1F1F1"]{background:var(--t202B3E,#202B3E)!important}
 /* tinted banners */
 [data-theme="dark"] [style*="background:#FFF8E1"],[data-theme="dark"] [style*="background:#FEF3C7"],[data-theme="dark"] [style*="background:#FFFDF5"]{background:#332C18!important}
 [data-theme="dark"] [style*="background:#E3F2FD"],[data-theme="dark"] [style*="background:var(--tE3F2FD,"]{background:var(--t1B2C45,#1B2C45)!important}
 [data-theme="dark"] [style*="background:#E8F5E9"],[data-theme="dark"] [style*="background:#f0fff4"]{background:#1D3326!important}
 [data-theme="dark"] [style*="background:#FFEBEE"]{background:#3A2226!important}
 [data-theme="dark"] [style*="background:#FFF3E0"]{background:#3A2C1C!important}
-[data-theme="dark"] [style*="background:#F3E5F5"]{background:#2E2140!important}
+[data-theme="dark"] [style*="background:#F3E5F5"],[data-theme="dark"] [style*="background:#F3E8FF"]{background:#2E2140!important}
 [data-theme="dark"] [style*="background:#ECEFF1"],[data-theme="dark"] [style*="background:var(--tECEFF1,"]{background:var(--t232C36,#232C36)!important}
 /* dark-on-light text → light equivalents */
 [data-theme="dark"] [style*="color:#1B3A6B"],[data-theme="dark"] [style*="color:var(--t1B3A6B,"]{color:var(--tBFD3F2,#BFD3F2)!important}
@@ -384,7 +387,7 @@ body{
 [data-theme="dark"] .donut-leg-item{background:var(--t18233A,#18233A)}
 [data-theme="dark"] .proj-chip{background:var(--t18233A,#18233A);color:var(--tBFD3F2,#BFD3F2)}
 [data-theme="dark"] .user-row{background:var(--card)}
-[data-theme="dark"] .badge-hr{background:var(--t1B2C45,#1B2C45)}
+[data-theme="dark"] .badge-hr{background:var(--t1B2C45,#1B2C45);color:var(--t9FC0FF,#9FC0FF)}
 [data-theme="dark"] .badge-admin{background:#3A2226}
 [data-theme="dark"] .badge-emp{background:var(--t202B3E,#202B3E)}
 [data-theme="dark"] .loader{background:var(--bg)}
@@ -548,6 +551,9 @@ body.hdr-compact .logo-mark img{width:34px;height:34px;transition:width .25s,hei
 #scanVid{width:100%;height:100%;object-fit:cover}
 .scan-frame{position:absolute;width:66%;height:38%;border:3px solid var(--acc,#C9A84C);border-radius:12px;box-shadow:0 0 0 4000px rgba(0,0,0,.35)}
 .scan-hint{padding:12px 16px;font-size:12px;color:var(--muted);text-align:center}
+/* v378: the words of the scanner get their colour from the script, so the browser writes it as rgb(…) */
+[data-theme="dark"] .scan-hint[style*="198, 40, 40"]{color:#FF8F8F!important}
+[data-theme="dark"] .scan-hint[style*="143, 110, 34"]{color:#E3C46B!important}
 .scan-ft{display:flex;gap:6px;padding:12px 14px;border-top:1px solid var(--line)}
 .scan-ft input{flex:1;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font-size:14px}
 
@@ -1373,6 +1379,7 @@ code, pre, .mono,
 [data-theme="dark"] [style*="color:#C0392B" i]{ color:var(--danger) !important }
 
 /* Ambers and browns → the dark-tuned warning ink */
+[data-theme="dark"] [style*="color:#8A4B00" i],
 [data-theme="dark"] [style*="color:#7F6000" i],
 [data-theme="dark"] [style*="color:#8F6E22" i],
 [data-theme="dark"] [style*="color:#5C4A12" i],
@@ -1393,7 +1400,11 @@ code, pre, .mono,
 [data-theme="dark"] [style*="color:#004D40" i],
 [data-theme="dark"] [style*="color:#00695C" i]{ color:var(--teal) !important }
 
+/* v378: "border-color:#2E7D32" holds "color:#2E7D32" too: a chosen state of a report had green words on green */
+[data-theme="dark"] .pmx-stb.on{ color:#fff !important }
+
 /* Purples and pinks */
+[data-theme="dark"] [style*="color:#5E35B1" i],
 [data-theme="dark"] [style*="color:#6A1B9A" i],
 [data-theme="dark"] [style*="color:#4A148C" i],
 [data-theme="dark"] [style*="color:#880E4F" i],
@@ -2095,6 +2106,7 @@ button.ev-chip{ cursor:pointer; color:var(--ink-brand); font-weight:700 }
 .field .rs-f.on select{ border-left-color:var(--a) }
 .field .rs-f select:disabled{ cursor:not-allowed; color:var(--muted); background-color:var(--surface-2) }
 .rs-board{ display:inline-block; margin-top:6px; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--b); color:#fff; white-space:nowrap }
+[data-theme="dark"] .rs-board{ color:#14202E }      /* v378: the colours of a state are light ones in the dark */
 
 /* description */
 .field textarea.rs-ta{ min-height:100px; padding:11px 12px; border:1.5px solid var(--line); border-radius:10px; font-size:14px; line-height:1.5;
@@ -2469,6 +2481,16 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .af-w b{display:block;font-size:13px;color:var(--text)}
 .af-w b::first-letter{text-transform:uppercase}
 .af-w .btn{flex:none;min-height:36px}
+.dw-chx.rp-sg{padding:6px 0 8px}
+.dw-chx.rp-sg button{flex:1 1 0;justify-content:center;min-height:42px}
+.rp-c{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.rp-c:last-of-type{border-bottom:none}
+.rp-c > .tn-pic{flex:0 0 42%;max-width:210px;padding:4px}
+.rp-c > div:last-child{flex:1 1 auto;min-width:0;font-size:12px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
+.rp-c b{display:block;font-size:13px;color:var(--text);margin-bottom:3px}
+.rp-c span{display:block;margin-bottom:3px}
+.rp-c .rp-no{color:var(--warn-ink);font-weight:600}
+.rp-c .btn{margin-top:6px;min-height:40px}
 .af-o td{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
 .af-o td span{display:block;margin-top:2px;font-size:11px;color:var(--muted);font-weight:400}
 .af-o td:last-child{width:64px;text-align:right;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
@@ -3674,6 +3696,7 @@ body:has(#dwSheet) .dw-qrb{top:calc(6px + env(safe-area-inset-top,0px))}
 .v3-x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--muted);font-size:15px;cursor:pointer}
 .v3-ch{display:flex;gap:10px;align-items:center;padding-right:34px}
 .v3-ch img{width:62px;height:62px;object-fit:cover;border-radius:10px;background:var(--line);flex:none}
+.v3-ch + .dwx-btns{margin-top:8px}
 .v3-ch b{display:block;font-size:15px;overflow-wrap:anywhere;unicode-bidi:plaintext}
 .v3-ch span{display:block;color:var(--muted);font-size:12px}
 .v3-ch .v3-st{display:flex;align-items:center;gap:6px;color:var(--text);font-weight:700;margin-top:3px}
@@ -3777,9 +3800,9 @@ body:has(#dwSheet) .dw-qrb{top:calc(6px + env(safe-area-inset-top,0px))}
 .v3-bk span{color:var(--muted)}.v3-bk em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
 .v3-bk.trip em{color:var(--red,#B00000)}.v3-bk[aria-current="true"]{border-color:var(--navy-2);box-shadow:0 0 0 1px var(--navy-2)}
 /* v366: the flash of a strike, the figure of a meter */
-.v3-fl{position:absolute;inset:0;pointer-events:none;background:#EEF3FF;opacity:0;animation:v3fl .8s ease-out}.v3-fl.in{animation-name:v3fi}
+.v3-zap{position:absolute;inset:0;pointer-events:none;background:#EEF3FF;opacity:0;animation:v3fl .8s ease-out}.v3-zap.in{animation-name:v3fi}
 @keyframes v3fl{0%{opacity:.8}18%{opacity:.25}30%{opacity:.55}100%{opacity:0}}@keyframes v3fi{0%{opacity:.26}18%{opacity:.08}30%{opacity:.18}100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.v3-fl,.v3-fl.in{animation:none}}
+@media (prefers-reduced-motion:reduce){.v3-zap,.v3-zap.in{animation:none}}
 .v3-big{font-size:25px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.5px}.v3-sm{opacity:.82}
 /* v367: the character screen and the lights of a panel */
 .zx-lc{margin:0;padding:9px 6px;border-radius:5px;background:#1546B8;color:#F2F7FF;font:700 15px/1.32 "Courier New",ui-monospace,monospace;text-align:center;white-space:pre;overflow:hidden;box-shadow:inset 0 0 14px rgba(0,0,0,.35)}
@@ -3841,3 +3864,5 @@ button,.btn,.tab,.app-header,.sec-hdr,label,summary,select,.dw-hd .dw-ht,.dw-sh,
 .fl-map svg{display:block;width:100%;max-height:min(46vh,300px)}
 .dw-fl .fl-w{grid-column:1/-1}
 .dw-fl .dw-tgs{margin:8px 0 2px}
+/* v378: a request on a phone: its status and its buttons in one row under it, not in a column of their own */
+@media (max-width:560px){.rq-act{flex-direction:row!important;flex-wrap:wrap;align-items:center!important;width:100%}.rq-act select{flex:1 1 120px}}

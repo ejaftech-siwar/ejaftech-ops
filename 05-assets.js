@@ -296,7 +296,7 @@ function renderSitesModal(){
                 <div style="font-weight:700;color:var(--t03308B,#03308B);font-size:14px;flex:1;min-width:120px">🗺️ ${escapeHtml(a.name)}${placeWasNote(a)}</div>
                 <button class="btn btn-sm btn-secondary plc-ed" onclick="renamePlace(${ai})" title="Edit the name" aria-label="${escapeHtml(`Edit the name of ${a.name}`)}">${ICN.edit}</button>
                 ${statusPill(a.active!==false, `toggleAreaStatus(${ai})`)}
-                <button class="btn btn-sm btn-danger" onclick="delArea(${ai})">${ICN.del}</button>
+                <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delArea(${ai})">${ICN.del}</button>
               </div>
               <!-- Sites list -->
               <div style="font-size:11px;font-weight:700;color:var(--t64748B,#64748B);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px">Sites</div>
@@ -1146,8 +1146,8 @@ function renderAssets(){
             <td data-l="Status">${deviceStatusBadge(d.status)}</td>
             <td class="rsp-actions">
               <button class="btn btn-sm" style="background:#1F8C86;color:#fff;border:none" title="Device timeline" onclick="openDeviceTimeline('${d.id}')">${ICN.hist}</button>
-              <button class="btn btn-sm btn-secondary" onclick="editDevice('${d.id}')">${ICN.edit}</button>
-              <button class="btn btn-sm btn-danger" onclick="delDevice('${d.id}')">${ICN.del}</button>
+              <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editDevice('${d.id}')">${ICN.edit}</button>
+              <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delDevice('${d.id}')">${ICN.del}</button>
             </td>
           </tr>`).join("")}
         </tbody>
@@ -1400,7 +1400,7 @@ window.openScanner=function(targetSetter){
   let ov=document.getElementById('scanOv');
   if(!ov){ov=document.createElement('div');ov.id='scanOv';document.body.appendChild(ov);}
   ov.innerHTML=`<div class="scan-box">
-    <div class="scan-hd"><span>\u{1F4F7} Scan barcode / QR</span><button class="al-x" onclick="closeScanner()">${ICN.x}</button></div>
+    <div class="scan-hd"><span>\u{1F4F7} Scan barcode / QR</span><button aria-label="Close" class="al-x" onclick="closeScanner()">${ICN.x}</button></div>
     <div class="scan-vidwrap"><video id="scanVid" playsinline muted autoplay></video><div class="scan-frame"></div></div>
     <div class="scan-hint" id="scanHint">Point the camera at the device barcode\u2026</div>
     <div style="display:flex;gap:6px;padding:8px 14px 0;flex-wrap:wrap">
@@ -2096,9 +2096,9 @@ function renderMaintenance(){
       <td data-l="Next due" style="font-weight:700;color:${col}">${fmtDate(pmNextDue(s))}${off?' (paused)':dl<0?` · ${Math.abs(dl)}d late`:''}</td>
       <td class="rsp-actions">
         <button class="btn btn-sm" style="background:#2E7D32;color:#fff;border:none" title="Mark done today" onclick="markPMDone('${s.id}')">${ICN.check}</button>
-        ${!isAdmin()?"":`<button class="btn btn-sm btn-secondary" onclick="editPM('${s.id}')">${ICN.edit}</button>
+        ${!isAdmin()?"":`<button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editPM('${s.id}')">${ICN.edit}</button>
         <button class="btn btn-sm" style="background:${off?'var(--t2E5FA3,#2E5FA3)':'var(--t8496AC,#8496AC)'};color:#fff;border:none" title="${off?'Resume':'Pause'}" onclick="togglePM('${s.id}')">${off?ICN.play:ICN.pause}</button>
-        <button class="btn btn-sm btn-danger" onclick="delPM('${s.id}')">${ICN.del}</button>`}
+        <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delPM('${s.id}')">${ICN.del}</button>`}
       </td></tr>`;}).join("");
   let tableBody;
   if(pmProjFilter){
@@ -2368,7 +2368,7 @@ window.openDeviceTimeline=function(id){
     ov.addEventListener('click',e=>{if(e.target===ov)ov.classList.remove('open');});}
   ov.innerHTML=`<div class="dtl-box">
     <div class="al-hd"><span>📜 ${escapeHtml(d.deviceName||d.model||"Device")} <span style="font-size:11px;color:var(--muted)">· SN:${escapeHtml(d.serialNumber||"—")}${d.model?` · ${escapeHtml(d.model)}`:""}</span></span>
-      <button class="al-x" onclick="document.getElementById('dtlOv').classList.remove('open')">${ICN.x}</button></div>
+      <button aria-label="Close" class="al-x" onclick="document.getElementById('dtlOv').classList.remove('open')">${ICN.x}</button></div>
     <div class="dtl-list">${ev.length?ev.map(e=>`<div class="dtl-it ${e.future?'fut':''}">
         <span class="dtl-dot"></span>
         <div class="dtl-body">

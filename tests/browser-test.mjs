@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v377). Run from the package folder:
+// Girêk — browser test (v339 to v378). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -42,6 +42,7 @@
 //  19. (v360) in the walk: a door that is shut, a card, a UPS on battery and its panel.
 //  20. (v376) a raised floor carries the walker and a rack stops one, a cable goes into its conduit, a trench and its section, and what 3D hides.
 //  21. (v377) a cylinder on a stand, a ramp made to measure, the order list of a raised floor and its PDF, a trench by request and a slot in the asphalt.
+//  22. (v378) a ramp beside the steps of a raised floor: found, put, ordered, tapped in 3D, taken away, and one placed by hand.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -834,6 +835,40 @@ ok(true, "light and dark with every accent colour painted");
   ok(sx3, `v377: the order list of the raised floor has its panels, pedestals, ramp, stand and spares, on the phone and as a PDF${sx3 ? "" : " \u2014 " + JSON.stringify(sx).slice(0, 900)}`);
   const sx4 = !sx.err && sx.tn === "500,1200 said" && sx.slot === "slot,true,true,true,true,true";
   ok(sx4, `v377: a trench takes the width and the depth that are typed, and becomes a slot in the asphalt with a tap${sx4 ? "" : " \u2014 " + JSON.stringify(sx).slice(0, 900)}`);
+
+  // v378: a ramp for equipment: one tap at the door puts it in place of the steps, or a place is found beside them; it is ordered and seen in 3D, a tap on it there opens it, and one can be placed by hand
+  const sy = await p8.evaluate(async () => {
+    const o = {errs:[]}, hear = e => o.errs.push(String(e.message || e.reason && e.reason.message || e).slice(0, 160)), wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, nap = ms => new Promise(r => setTimeout(r, ms));
+    const keep = window.fbSave, was = [state.initialized, state.profile]; window.fbSave = async () => true; window.addEventListener("error", hear); window.addEventListener("unhandledrejection", hear);
+    try{
+      const w = (id, a, b, t) => ({id, a, b, t:t || 0.2, h:3.2, j:"c", ty:"int"}), press = (q, re) => { const b = [...document.querySelectorAll(q)].find(x => re.test(x.innerText)); if(b) b.click(); return !!b; }, sel = (t, id) => { _dwE.sel = {t, id}; dwEdRenderSel(); dwEdPanel(); return (document.getElementById("dwPanel") || {}).innerText || ""; }, fits = id => { const e = document.getElementById(id); return !!e && e.scrollWidth <= innerWidth + 1; };
+      state.user = Object.assign({}, state.user, {role:"admin"}); state.profile = state.profile || {role:"admin", name:"Test", active:true}; state.initialized = true;
+      state.drawings = [__mk({id:"t378", title:"Sample", rev:"0", upm:1, units:"m", bg:null, lvl:"GF", scale:200, paper:"A3", walls:[w("w1", [0, 0], [12, 0]), w("w2", [12, 0], [12, 9]), w("w3", [12, 9], [0, 9]), w("w4", [0, 9], [0, 0]), w("w5", [4, 0], [4, 9], 0.15)], opens:[{id:"d1", w:"w5", k:"door", t:4.5, wd:1, ht:2.1, st:"single", sw:1, tag:"D1"}],
+        rooms:[{id:"r1", x:10, y:7, nm:"Data hall", no:"G1", h:3}, {id:"r2", x:1.2, y:7, nm:"Corridor", no:"G2", h:3}], zones:[{id:"z", t:"rf", pts:[4.075, 0.1, 11.9, 0.1, 11.9, 8.9, 4.075, 8.9], ts:600, fh:600, lb:"", af:{t:"n38", en:"steps"}}], notes:[], cols:[], dims:[], grids:[], fx:[], trays:[], items:[], cables:[]})];
+      await dwOpen("t378"); if(!await wait(() => _dwE && _dwE.els && _dwE.els.svg, 9000)) return {err:"the drawing did not open"}; const d = _dwE.d, z = d.zones[0], ways = () => dwAfWays(z, d).filter(q => !q.hid).map(q => (q.key === "d1" ? "d1" : q.fx ? "hand" : q.key) + ":" + q.k + (q.tight ? "!" : "")).join();
+      o.was = ways(); sel("zone", "z"); await nap(60); const three = "#dwPanel .rp-sg button"; o.three = [...document.querySelectorAll(three)].map(b => b.innerText).join(); o.alone = [press(three, /^Ramp$/), await nap(100), ways(), !document.getElementById("dwSheet"), dwAfWays(z, d).filter(q => !q.hid).map(q => dwRound(q.run, 2)).join()].filter(v => v != null).join(); sel("zone", "z"); await nap(60); o.again = [press(three, /^Steps$/), await nap(100), ways()].filter(v => v != null).join();
+      sel("zone", "z"); await nap(60); o.add = press("#dwPanel button", /Add a ramp/); await nap(100);
+      let s = document.getElementById("dwSheet"); o.first = [/The ramp alone/.test((s.querySelector(".rp-sg .on") || {}).innerText), /straight behind the door/.test((s.querySelector(".rp-c") || {}).innerText)].join(); o.beside = press("#dwSheet .rp-sg button", /^Beside the steps$/); await nap(100); s = document.getElementById("dwSheet"); o.win = [s.querySelectorAll(".rp-c svg").length > 1, /4\.27 m of ramp at 8\u00B0/.test(s.textContent), /Beside the steps/.test((s.querySelector(".rp-sg .on") || {}).innerText), fits("dwSheet")].join(); o.put = press("#dwSheet .rp-c button", /Put it here/); await nap(120);
+      o.now = ways(); const r = dwAfWays(z, d).find(q => q.k === "ramp"); o.deg = r ? dwRound(Math.atan(1 / r.sl) * 180 / Math.PI, 1) : 0; o.own = !!document.querySelector("#dwSheet svg") && fits("dwSheet"); dwSheetClose();
+      o.ord = [/Steps/, /Ramp/].map(re => dwAfOrderRows(d).some(x => re.test(JSON.stringify(x))) ? 1 : 0).join("");
+      // 3D: it carries at half its height, has its name, and a tap opens it
+      await dwAfSee3("z", r.key); o.view = await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up && !_dw3.dv.an, 20000); await nap(300); const S = _dw3; o.low = S.opt.cut && dw3CutH() > 1.5 && dw3CutH() < 1.7; const g = r.sg.filter(q => q.k === "ramp")[0], t = g.ld + g.run / 2, x = g.x + Math.cos(g.a) * t, y = g.y + Math.sin(g.a) * t, zm = (g.b + g.h) / 2, R = new THREE.Raycaster(new THREE.Vector3(x - S.cx, y - S.cy, 2), new THREE.Vector3(0, 0, -1)); R.camera = S.cam; S.root.updateMatrixWorld(true);
+      const hit = R.intersectObject(S.root, true).find(h => h.object.isMesh && h.object.visible); o.top = hit ? Math.abs(hit.point.z - zm) < 0.03 : "nothing"; let nm = 0; S.root.traverse(m => { if(m.isSprite && m.userData.lb && m.userData.lb.way) nm++; }); o.names = nm;
+      const v = new THREE.Vector3(x - S.cx, y - S.cy, zm).project(S.cam), b = S.cv.getBoundingClientRect(); dvTap(S, b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height); await nap(100); o.card = ((document.getElementById("dvCard") || {}).innerText || "").replace(/\s+/g, " ").slice(0, 160); dw3dClose(true);
+      // taken away again, and one placed by hand
+      sel("zone", "z"); dwAfWay("z", r.key); await nap(80); o.del = press("#dwSheet button", /^Remove$/); await nap(80); o.back = ways(); dwAfRamp("z"); await nap(80); o.hand = press("#dwSheet button", /Place it by hand/); await nap(120); const f = d.fx[0]; o.fx = !!f && f.k === "ramp" && !!(f.p && f.p.af) && _dwE.sel && _dwE.sel.id === f.id && /hand:ramp/.test(ways()); o.pan = fits("dwPanel");
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.removeEventListener("error", hear); window.removeEventListener("unhandledrejection", hear); window.fbSave = keep; try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; state.initialized = was[0]; state.profile = was[1]; }
+    return o;
+  });
+  const sy0 = !sy.err && !sy.errs.length && sy.was === "d1:steps" && sy.three === "Ramp,Steps,Both" && sy.alone === "true,d1:ramp,true,4.27" && sy.again === "true,d1:steps";
+  ok(sy0, `v378: one tap at the door puts a ramp of 8 degrees in place of the steps, and one tap brings them back${sy0 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
+  const sy1 = !sy.err && !sy.errs.length && sy.add && sy.first === "true,true" && sy.beside && sy.win === "true,true,true,true" && sy.put && sy.now === "d1:steps,x1:ramp" && sy.deg <= 8 && sy.deg > 7.9 && sy.own && sy.ord === "11";
+  ok(sy1, `v378: "Add a ramp" shows where a ramp of 8 degrees fits, puts it beside the steps, which stay, and both are ordered${sy1 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
+  const sy2 = !sy.err && sy.view && sy.top === true && sy.names === 2 && sy.low && /ramp 1 : 7\.1 4\.27 m long, 8\u00B0/.test(sy.card || "") && /Ramp Steps Both/.test(sy.card || "");
+  ok(sy2, `v378: in 3D the slope is there with its name, and a tap on it opens it${sy2 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
+  const sy3 = !sy.err && sy.del && sy.back === "d1:steps" && sy.hand && sy.fx && sy.pan;
+  ok(sy3, `v378: a ramp is taken away again, and one is placed by hand and leads onto the floor${sy3 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
 
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {

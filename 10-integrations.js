@@ -55,8 +55,8 @@ function renderWhatsApp(){
           </div>
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0">
-          <button class="btn btn-sm btn-secondary" onclick="editWaContact('${c.id}')">${ICN.edit}</button>
-          <button class="btn btn-sm btn-danger" onclick="delWaContact('${c.id}')">${ICN.del}</button>
+          <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editWaContact('${c.id}')">${ICN.edit}</button>
+          <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delWaContact('${c.id}')">${ICN.del}</button>
         </div>
       </div>`).join("")}
     </div>`}
@@ -859,8 +859,8 @@ function renderEmailTab(){
           </div>
         </div>
         <div style="display:flex;gap:5px;flex-shrink:0">
-          <button class="btn btn-sm btn-secondary" onclick="editEmailContact('${c.id}')">${ICN.edit}</button>
-          <button class="btn btn-sm btn-danger" onclick="delEmailContact('${c.id}')">${ICN.del}</button>
+          <button aria-label="Edit" class="btn btn-sm btn-secondary" onclick="editEmailContact('${c.id}')">${ICN.edit}</button>
+          <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delEmailContact('${c.id}')">${ICN.del}</button>
         </div>
       </div>`).join("")}
     </div>`}
@@ -919,7 +919,7 @@ function renderEmailTab(){
       : `<div style="display:flex;flex-direction:column;gap:6px">
           ${(s.requestRecipients||[]).map((em,idx)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:#FCE4EC;border:1px solid #F8BBD0;border-radius:8px">
             <div style="display:flex;align-items:center;gap:8px;min-width:0"><span style="font-size:16px">✉️</span><span style="font-size:12px;color:#880E4F;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(em)}</span></div>
-            <button class="btn btn-sm btn-danger" onclick="removeRequestRecipient(${idx})">${ICN.del}</button>
+            <button aria-label="Delete" class="btn btn-sm btn-danger" onclick="removeRequestRecipient(${idx})">${ICN.del}</button>
           </div>`).join("")}
         </div>`}
   </div>`;

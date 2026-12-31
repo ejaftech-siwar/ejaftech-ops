@@ -1303,7 +1303,7 @@ function renderFinance(){
   return h + `<div class="card">
     <div class="sec-hdr">Portfolio</div>
     ${!withValue.length?`<div style="font-size:11px;color:var(--muted);line-height:1.7">No project carries a contract value yet. Accept a quotation, or set the value directly in <strong>Projects \u2192 edit</strong>.</div>`
-    :`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px">
+    :`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px">
       ${[["Revenue",curFmt(rev,curBase()),"var(--t03308B,#03308B)"],["Cost",curFmt(cost,curBase()),"#6D4C41"],
          ["Margin",curFmt(marg,curBase()),marg<0?"#C62828":"#2E7D32"],
          ["Margin %",rev>0?Math.round(marg/rev*100)+"%":"\u2014",marg<0?"#C62828":"#2E7D32"]]
@@ -1689,7 +1689,7 @@ function renderExpenses(){
       <div class="field"><label>From</label><input type="date" value="${escapeHtml(F.from||"")}" onchange="expFilter('from',this.value)"></div>
       <div class="field"><label>To</label><input type="date" value="${escapeHtml(F.to||"")}" onchange="expFilter('to',this.value)"></div>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:12px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px;margin-top:12px">
       ${[["Total",curFmt(tot,cur),"var(--t03308B,#03308B)"],["Unpaid",curFmt(unpaid,cur),unpaid?"#E65100":"#2E7D32"],
          ["Entries",String(rows.length),"#546E7A"]]
         .map(([l,v,c])=>`<div style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;text-align:center">

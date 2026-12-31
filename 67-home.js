@@ -106,6 +106,10 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:378, L:[
+    {ic:"\u{1F6D2}", t:"A ramp into the data centre", d:"Ramp, Steps or Both at each door: one tap puts a sloped ramp for equipment in place of the steps. In a small room the app shows what has room, with its slope in degrees.", tab:"Drawings", at:"A raised floor, The way onto it"},
+    {ic:"\u{1F446}", t:"Ramps can be tapped in 3D", d:"Each ramp has its name and its slope there. A tap on it, or on the steps, lets you choose between them.", tab:"Drawings", at:"A drawing, 3D, a tap on a ramp or on steps"},
+    {ic:"\u270B", t:"A ramp where you want it", d:"Place it by hand, drag it and turn it. A ramp that is on the plan already can lead onto the raised floor too.", tab:"Drawings", at:"A raised floor, Add a ramp, Place it by hand"}]},
   {v:377, L:[
     {ic:"\u{1F4CB}", t:"The order list of a raised floor", d:"Panels, pedestals, steps, ramps, stands and accessories with their quantities, to know how much is needed: on the screen, as a PDF on A4, in Excel or as a message.", tab:"Drawings", at:"A raised floor, Order list and accessories"},
     {ic:"\u{1F4D0}", t:"Ramps and steps made to measure", d:"Length or slope, width, handrails or none, painted or galvanized steel: chosen for each way onto a raised floor, with its picture and its measures.", tab:"Drawings", at:"A raised floor, The way onto it, Change"},

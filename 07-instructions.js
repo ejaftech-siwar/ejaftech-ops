@@ -76,7 +76,7 @@ function renderWorkInstructions(){
       </div>
       ${canEdit ? `
         <div style="display:flex;gap:6px;font-size:11px;flex-wrap:wrap">
-          ${cats.map(c=>`<div style="display:flex;gap:4px"><button class="btn btn-sm btn-secondary" onclick="editWICategory('${c.id}')">✎ ${escapeHtml(c.name)}</button><button class="btn btn-sm btn-danger" onclick="delWICategory('${c.id}')">${ICN.del}</button></div>`).join("")}
+          ${cats.map(c=>`<div style="display:flex;gap:4px"><button class="btn btn-sm btn-secondary" onclick="editWICategory('${c.id}')">✎ ${escapeHtml(c.name)}</button><button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delWICategory('${c.id}')">${ICN.del}</button></div>`).join("")}
         </div>
       ` : ''}
     `}
@@ -956,8 +956,7 @@ Object.assign(window, {accentPickerHTML, mainPickerHTML, lookSetsHTML});
 // Appearance, notifications and offline readiness: properties of the phone
 // in your hand, not of the account, so changing them affects nobody else.
 function thisDeviceBody(){
-    const _sn = (typeof sysNotifsOn==="function") ? sysNotifsOn()
-              : (typeof Notification!=="undefined" && Notification.permission==="granted");
+    const _sn = (typeof sysNotifEnabled==="function") && sysNotifEnabled();      // v378: the switch of this device, not only the permission of the browser
     return `
     <div class="card">
       <div class="sec-hdr">\u{1F504} App version</div>

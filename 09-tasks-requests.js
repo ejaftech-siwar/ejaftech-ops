@@ -67,7 +67,7 @@ window.openNotifPanel=function(){
       <div style="display:flex;gap:6px">
         ${unreadNotifCount()?`<button onclick="markAllNotifsRead()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer">Mark all read</button>`:''}
         ${list.length?`<button onclick="clearAllNotifs()" style="background:rgba(198,40,40,0.9);color:#fff;border:none;padding:4px 10px;border-radius:8px;font-size:10px;font-weight:700;cursor:pointer">🗑 Clear all</button>`:''}
-        <button onclick="closeNotifPanel()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>
+        <button aria-label="Close" onclick="closeNotifPanel()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>
       </div>
     </div>
     <div style="overflow-y:auto">${(typeof alertsHTML==="function"?alertsHTML():"")}${items}</div>
@@ -204,7 +204,7 @@ function _renderAssignModal(){
   ov.innerHTML=`<div style="background:var(--card);border-radius:12px;max-width:420px;width:100%;max-height:85vh;overflow-y:auto;box-shadow:0 10px 40px rgba(0,0,0,0.3)">
     <div style="background:linear-gradient(135deg,var(--t03308B,#03308B),var(--t2E5FA3,#2E5FA3));color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-radius:12px 12px 0 0">
       <strong style="font-size:14px">👤 Assign Task</strong>
-      <button onclick="closeAssignModal()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>
+      <button aria-label="Close" onclick="closeAssignModal()" style="background:rgba(255,255,255,0.15);color:#fff;border:none;width:26px;height:26px;border-radius:8px;font-weight:700;cursor:pointer">${ICN.x}</button>
     </div>
     <div style="padding:14px;display:flex;flex-direction:column;gap:10px">
       ${req
@@ -691,13 +691,13 @@ function renderRequests(){
               ${taskAssignBlockHTML(r)}
               ${reqVisitLine(r, true)}
             </div>
-            <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+            <div class="rq-act" style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
               ${reqStatusBadge(r.status)} ${slaChip(r)}
               ${isAdmin()||isHR()?`<select onchange="updateRequestStatus('${r.id}',this.value)" style="padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-size:12px;font-weight:600">
                 ${(()=>{const opts=getReqStatusList();const has=opts.some(o=>o.value===r.status);const all=has?opts:[{value:r.status,label:prettyStatus(r.status)},...opts];return all.map(o=>`<option value="${escapeHtml(o.value)}" ${r.status===o.value?"selected":""}>${escapeHtml(o.label)}</option>`).join("");})()}
               </select>`:""}
-              ${isAdmin()?`<button class="btn btn-sm btn-danger" onclick="delRequest('${r.id}')">${ICN.del}</button>`:""}
-              ${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700" onclick='openWaShare(${escapeHtml(JSON.stringify({client:r.clientName,site:[r.area,r.site].filter(Boolean).join(" › "),project:r.project,date:tsDay(r.createdAt),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:white;border:none;font-weight:700" onclick='openEmailShare(${escapeHtml(JSON.stringify({client:r.clientName,site:[r.area,r.site].filter(Boolean).join(" › "),project:r.project,date:tsDay(r.createdAt),resolutionText:r.title+" — "+r.description,description:r.title+" — "+r.description}))})'>📧</button>`:""}
+              ${isAdmin()?`<button aria-label="Delete" class="btn btn-sm btn-danger" onclick="delRequest('${r.id}')">${ICN.del}</button>`:""}
+              ${canUseWhatsApp() && (waGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:#25D366;color:white;border:none;font-weight:700" onclick='openWaShare(${escapeHtml(JSON.stringify({client:r.clientName,site:[r.area,r.site].filter(Boolean).join(" › "),project:r.project,date:tsDay(r.createdAt),resolutionText:[r.title,r.description].filter(Boolean).join(" — "),description:[r.title,r.description].filter(Boolean).join(" — ")}))})'>📲</button>`:""}${canUseEmail() && (emailGetSettings().triggers||[]).includes("clientRequests")?`<button class="btn btn-sm" style="background:var(--t03308B,#03308B);color:white;border:none;font-weight:700" onclick='openEmailShare(${escapeHtml(JSON.stringify({client:r.clientName,site:[r.area,r.site].filter(Boolean).join(" › "),project:r.project,date:tsDay(r.createdAt),resolutionText:[r.title,r.description].filter(Boolean).join(" — "),description:[r.title,r.description].filter(Boolean).join(" — ")}))})'>📧</button>`:""}
             </div>
           </div>
         </div>`;

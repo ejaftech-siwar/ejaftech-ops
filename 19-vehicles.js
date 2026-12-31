@@ -481,7 +481,7 @@ function renderVehicleList(){
       <span>\u{1F527} ${sum.jobs} job${sum.jobs===1?"":"s"} recorded</span>
       ${(sum.usd||sum.iqd) ? `<span>\u{1F4B0} spent to date <strong style="color:var(--fg)">${escapeHtml(vehMoney(sum.usd, sum.iqd))}</strong></span>` : ""}
     </div>
-    <input class="input" style="margin-top:9px" placeholder="\u{1F50D} Search by name, plate, driver or model\u2026"
+    <input class="input" style="margin-top:9px;width:100%" aria-label="Search the vehicles" placeholder="\u{1F50D} Search by name, plate, driver or model\u2026"
            value="${escapeHtml(window._vehQ||"")}" oninput="vehSearch(this.value)">
     ${vehFilterPills()}
     <div id="vehListBody">${vehListBodyHTML()}</div>

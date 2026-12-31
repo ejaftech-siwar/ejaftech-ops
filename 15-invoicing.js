@@ -538,7 +538,7 @@ function renderInvoices(){
 
   <div class="card">
     <div class="sec-hdr">\u{1F4B0} Cash position</div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px">
       ${[["Receivable",curFmt(cash.receivable,cur),"#2E7D32"],
          ["Payable",curFmt(cash.payable,cur),"#C62828"],
          ["Net",curFmt(cash.net,cur),cash.net<0?"#C62828":"var(--t03308B,#03308B)"],

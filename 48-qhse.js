@@ -1172,7 +1172,7 @@ function _qhHomeHTML(){
     <button type="button" class="btn btn-secondary" style="flex:1;min-width:150px" onclick="qhGo('list','')">\u{1F4DA} All records (${recs.length})</button>
     <button type="button" class="btn btn-secondary" style="flex:1;min-width:150px" onclick="qhGo('actions')">\u{1F4CC} Open actions</button>
     <button type="button" class="btn btn-secondary" style="flex:1;min-width:150px" onclick="qhGo('pack')">\u{1F4E6} Audit pack</button>
-    ${waiting ? `<div style="flex-basis:100%;font-size:12px;color:var(--s1565C0,#1565C0)">${waiting} ${waiting === 1 ? "record waits" : "records wait"} for approval. <a href="#" onclick="qhShowWaiting();return false">Show them</a></div>` : ""}
+    ${waiting ? `<div style="flex-basis:100%;font-size:12px;color:var(--s1565C0,#1565C0)">${waiting} ${waiting === 1 ? "record waits" : "records wait"} for approval. <a href="#" style="color:var(--s1565C0,#1565C0);font-weight:700" onclick="qhShowWaiting();return false">Show them</a></div>` : ""}
   </div>
   ${group("qc")}${group("hse")}${group("gen")}`;
 }
