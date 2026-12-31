@@ -81,6 +81,11 @@ Asked for after v376: gas cylinders looked sunken into a raised floor, and one s
 - `tests/checks-v377.cjs` (65 checks), and a browser check that puts a cylinder on a stand, makes a ramp to measure, opens the order list and makes a slot in the asphalt.
 - Two expected values of `tests/checks-v376.cjs` were changed openly: the width and the cover of a trench are now set by `dwTnSet`, and the mark that the drawing part is whole stands in 141 and not in 139.
 
+### Added after the release (no change to the app)
+- `CLAUDE.md`: the working rules, read by every Claude session that opens this repository.
+- `tests/tools/`: the tools v376 and v377 were checked with (tapping through every panel and window, old drawings against an
+  earlier version, single files of checks, a script in the real app). Their drawings are invented.
+
 ### Known limits
 - Ramps, steps and stands are measures and quantities, not a structural design: their maker designs them.
 - The conductor of the earthing is counted from clamp to clamp, without the lead to the earth bar.
