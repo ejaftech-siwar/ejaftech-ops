@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v380';
+const CACHE = 'ejaftech-v381';
+// v381: the face of the figure made on the phone from the person's own photos (149 to 151, 153; its nets in models/face.bin, kept like the figure once they were needed); light and shade, hands, arms and sleeves of the figure (152). They load with the drawing editor
 // v380: buildings with any number of data centres and power rooms (143, 144), the two sources of every rack (145), the data of a room (146), modular data centres (147), data centres in 3D (148): all load with the drawing editor; more choices for the figure (129)
 // v379: a ramp onto a raised floor begins at the door itself or after a landing, and ends at a wall (137, 142); its name in 3D only while it is seen (93)
 // v378: ramps for equipment onto a raised floor, beside its steps, along a wall, with a turn, outside the door or by hand (142, loads with the drawing editor); what a review of the whole app found
@@ -108,7 +109,7 @@ const SHELL = [
   './min/68-dwg-templates.js','./min/69-dwg-building.js','./min/70-dwg-stack.js','./min/71-dwg-stack-out.js',
   './min/84-dwg-outlets.js','./min/85-dwg-traysteel.js','./min/86-dwg-cords.js','./min/87-dwg-sizes.js','./min/88-dwg-onwall.js',
   './min/89-dwg-live.js','./min/90-dwg-field.js','./min/91-dwg-revs.js','./min/92-dwg-walk.js','./min/93-dwg-view3.js','./min/94-dwg-show3.js',
-  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js','./min/120-dwg-instance.js','./min/121-dwg-frame.js','./min/122-dwg-surface.js','./min/123-dwg-groom.js','./min/124-dwg-lux.js','./min/125-dwg-light.js','./min/126-dwg-spline.js','./min/127-dwg-film3d.js','./min/128-dwg-model3d.js','./min/129-dwg-figure.js','./min/130-dwg-me-panel.js','./min/131-dwg-bodies.js','./min/132-dwg-trayplace.js', './min/133-dwg-cabwork.js','./min/134-dwg-fireloop.js','./min/135-dwg-syscable.js','./min/136-dwg-solid.js','./min/137-dwg-raised.js','./min/138-dwg-hidden.js','./min/139-dwg-trench.js','./min/140-dwg-rforder.js','./min/141-dwg-slot.js','./min/142-dwg-rframp.js','./min/143-dwg-dcsuite.js','./min/144-dwg-dcplan.js','./min/145-dwg-feeds.js','./min/146-dwg-roomdata.js','./min/147-dwg-modular.js','./min/148-dwg-dcreal.js',
+  './min/96-dwg-sim.js','./min/97-dwg-sim-panel.js','./min/98-dwg-sim-cctv.js','./min/99-dwg-sim-air.js','./min/100-dwg-sim-fire.js','./min/101-dwg-sim-ids.js','./min/102-dwg-sim-clim.js','./min/103-dwg-sim-bms.js','./min/104-dwg-sim-power.js','./min/105-dwg-sim-light.js','./min/106-dwg-sim-solar.js','./min/107-dwg-sim-signal.js','./min/108-dwg-sim-nurse.js','./min/109-dwg-sim-cars.js','./min/110-dwg-sim-drive.js','./min/111-dwg-sim-earth.js','./min/112-dwg-sim-grounds.js','./min/113-dwg-cabway.js','./min/114-dwg-sim-zeta.js','./min/115-dwg-me.js','./min/116-dwg-me-walk.js','./min/117-dwg-cars.js','./min/118-dwg-traffic.js','./min/119-dwg-drive.js','./min/120-dwg-instance.js','./min/121-dwg-frame.js','./min/122-dwg-surface.js','./min/123-dwg-groom.js','./min/124-dwg-lux.js','./min/125-dwg-light.js','./min/126-dwg-spline.js','./min/127-dwg-film3d.js','./min/128-dwg-model3d.js','./min/129-dwg-figure.js','./min/130-dwg-me-panel.js','./min/131-dwg-bodies.js','./min/132-dwg-trayplace.js', './min/133-dwg-cabwork.js','./min/134-dwg-fireloop.js','./min/135-dwg-syscable.js','./min/136-dwg-solid.js','./min/137-dwg-raised.js','./min/138-dwg-hidden.js','./min/139-dwg-trench.js','./min/140-dwg-rforder.js','./min/141-dwg-slot.js','./min/142-dwg-rframp.js','./min/143-dwg-dcsuite.js','./min/144-dwg-dcplan.js','./min/145-dwg-feeds.js','./min/146-dwg-roomdata.js','./min/147-dwg-modular.js','./min/148-dwg-dcreal.js','./min/149-dwg-facenet.js','./min/150-dwg-facefit.js','./min/151-dwg-facetex.js','./min/152-dwg-figreal.js','./min/153-dwg-facephoto.js',
   // v315: QHSE / ISO records and the audit pack (load on first use)
   './min/48-qhse.js','./min/49-qhse-pack.js',
   // v304: Girêk's own DWG worker code (small; LibreDWG itself is not here)
@@ -162,7 +163,7 @@ const FILES = /*files*/{
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["e86de04d64a8a292468954f35279d90c",327187],
+  "app.css":["0f1979e58b1d09cc54e0d6ab68d0a454",328420],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -170,7 +171,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["e35257bdd9d491171379f304bb165360",355414],
+  "min/01-core.js":["bf76bba95832e72ecc16341edc8c7d8f",355521],
   "min/02-report-engine.js":["72fe10ec0c5c9c1b188d6969fe331ea2",140171],
   "min/03-dashboard-logs.js":["89f116d1d517a3a00a2b5fab208610d5",228869],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],
@@ -181,7 +182,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["865a5c4d377094753b5e6991162ca40d",65914],
   "min/10-integrations.js":["adfb1f61225f870248be31c1278b9404",61252],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["98bfd24e344731510af00b3d77c2a865",187755],
+  "min/12-exports.js":["1b4a0c644323fac24257b82cf6183029",187755],
   "min/13-fieldops.js":["0b99d88b0b4912c665476321db380980",53018],
   "min/14-finance.js":["72cb0389956bb916454275bd3b58e5e8",107615],
   "min/15-invoicing.js":["625e63449f51e30f5a3a65d6f6ed98a2",39013],
@@ -200,7 +201,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["2ad7c58cdb51ff60d03df0e9ce725eba",72279],
+  "min/67-home.js":["334af54135be056e38f131e103f06a10",72850],
   "min/28-dwg-editor.js":["9a3bb2fd9412b6320848b18019178a2f",129397],
   "min/29-dwg-export.js":["7ab9aab7bb0ae51946ab023a91d3f26d",78483],
   "min/30-dwg-arch.js":["ac5318c4c084d1924bc872c83ecbac2a",43768],
@@ -281,8 +282,8 @@ const FILES = /*files*/{
   "min/112-dwg-sim-grounds.js":["74c58c22e339bd0ff1b373915573a0db",31493],
   "min/113-dwg-cabway.js":["e08e975e4b54be0c0df329a93b021a8e",8891],
   "min/114-dwg-sim-zeta.js":["1e8c18e09a4741edb444192d1b8cabcf",26288],
-  "min/115-dwg-me.js":["0e92026f8653b1d46f96a55c140e9a7a",38713],
-  "min/116-dwg-me-walk.js":["f80a57fcfdad8017dec4c4f18f9f3d17",15675],
+  "min/115-dwg-me.js":["98a65808a8414e1b41b72de5b529e34e",38741],
+  "min/116-dwg-me-walk.js":["0ae82437120030f8d2f5dd2511b05c90",16057],
   "min/117-dwg-cars.js":["470afa049904fd97f3a8a79e244c0984",50114],
   "min/118-dwg-traffic.js":["0a41e91e6417e7d9c312599db8debb41",16168],
   "min/119-dwg-drive.js":["fc90e5980bf167c77725a34a4961f171",55909],
@@ -295,8 +296,8 @@ const FILES = /*files*/{
   "min/126-dwg-spline.js":["39d92d9f7f5b54c876bf640f43ac76f5",16383],
   "min/127-dwg-film3d.js":["10a60cdb919f3c4f9f907802ae330036",16255],
   "min/128-dwg-model3d.js":["aeb7751d40e46d38f16b5ac5a2cb2ede",6980],
-  "min/129-dwg-figure.js":["83ca4d6cbb5da7ba5b936d6237640386",50977],
-  "min/130-dwg-me-panel.js":["6ee3ffe456842e0d8b095191f998be6a",11708],
+  "min/129-dwg-figure.js":["e9f7f6ee3fbaa2cb3ec9cf095f7856d8",56766],
+  "min/130-dwg-me-panel.js":["82381cff11f1a45158c15c065eadae65",12413],
   "min/131-dwg-bodies.js":["d5525caf8b5d14d55fbb6426437ec036",43676],
   "min/132-dwg-trayplace.js":["8217fc24d2f7e6bcba1486c860fe58db",22644],
   "min/133-dwg-cabwork.js":["50f31cd682759497c4735fdcbeb67464",30678],
@@ -314,7 +315,12 @@ const FILES = /*files*/{
   "min/145-dwg-feeds.js":["554049edbafa1d0c27ffbf76c6f06e76",17282],
   "min/146-dwg-roomdata.js":["54aa32bb8733f9611bf8b0910402faa1",15548],
   "min/147-dwg-modular.js":["56b84401e8cd6653e5e2938e09e60c07",41872],
-  "min/148-dwg-dcreal.js":["4de33503a50f1da1c0226cacdd4b91ca",13134],
+  "min/148-dwg-dcreal.js":["c349a9d27c792304a192ce270040cc58",13071],
+  "min/149-dwg-facenet.js":["765da42a709f9b60463f230ddc512e38",9613],
+  "min/150-dwg-facefit.js":["bb8e88c834c96e802e3618526337041b",10626],
+  "min/151-dwg-facetex.js":["a4895a77883d7da3c320608b48ec3098",16560],
+  "min/152-dwg-figreal.js":["5071aa5347ed36cffcfae371d4c79c92",18355],
+  "min/153-dwg-facephoto.js":["d2adfbbf0ffc29e4c742e422c9370ae2",16971],
   "min/48-qhse.js":["1a6a90f843eef0da21c8cb7b819fe409",75883],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],
@@ -629,7 +635,7 @@ self.addEventListener('fetch', (e) => {
   // given as their answer, with "200 OK": an e-mail that never left read "sent ✓".
   if (!sameOrigin || e.request.method !== 'GET') return;
   // v372: the figure, from its own cache once it is here
-  if (e.request.method === 'GET' && new URL(url).origin === self.location.origin && /\/models\/figure\.bin$/.test(new URL(url).pathname)) {
+  if (e.request.method === 'GET' && new URL(url).origin === self.location.origin && /\/models\/(figure|face)\.bin$/.test(new URL(url).pathname)) {
     e.respondWith((async () => {
       const c = await caches.open(FIG_CACHE), hit = await c.match(e.request, {ignoreSearch:true});
       if (hit) return hit;

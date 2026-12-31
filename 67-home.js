@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:381, L:[
+    {ic:"\u{1F933}", t:"Your own face on your character", d:"Pick photos of yourself or take them: the phone gives the head its shape and lays skin, brows, beard and hair on it as they are. The photos and the face stay on this phone.", tab:"Drawings", at:"A drawing, 3D, Walk, Me, My character, My photos"},
+    {ic:"\u{1F9CD}", t:"A figure that stands in the room", d:"It takes light and shade from the room, throws a shadow on the floor, stands and moves softly. Hands hang open, arms, sleeves and leather have their folds.", tab:"Drawings", at:"A drawing, 3D, Walk, Me, Whole body"}]},
   {v:380, L:[
     {ic:"\u{1F3E2}", t:"A building with its data centres and power rooms", d:"Choose how many: one, two, three or more. Lay out each room: its place, size and height, walls, doors, racks, cooling, power, gas and safety. The racks, boards, UPS, batteries, trays and cables are drawn at once.", tab:"Drawings", at:"Drawings, Ready-made plan, Building with data centres"},
     {ic:"\u{1F50C}", t:"Two power sources for every rack", d:"Name your sources, Source A and Source B or as you call them, and choose for every rack which board feeds it. Racks on one feed, or twice on the same source, are named.", tab:"Drawings", at:"A drawing, ⋯, Feeds of the racks"},

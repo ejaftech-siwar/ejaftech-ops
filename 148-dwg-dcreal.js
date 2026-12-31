@@ -123,7 +123,3 @@ function dw3DcCables(root, X, Y, mat){
 { const f0 = dw3MepTrays; dw3MepTrays = window.dw3MepTrays = function(root, X, Y, mat){ const r = f0(root, X, Y, mat); if(typeof THREE !== "undefined" && _dw3 && _dw3.d) [dw3Contain, dw3DcCables].forEach(f => { try{ f(root, X, Y, mat); }catch(e){ console.warn("3d data centre", e); } }); return r; }; }
 
 Object.assign(window, {dwRfTransit, dw3Contain, dw3DcCables});
-
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }
