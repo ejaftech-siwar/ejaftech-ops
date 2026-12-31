@@ -448,7 +448,7 @@ function dw3xOpts(X){
   if(!X.k3) X.k3 = "png";
   const r = (v, lb, note) => `<label class="dw-tg"><input type="radio" name="dwK3" ${X.k3 === v ? "checked" : ""} onchange="window._dwEx.k3='${v}';dwExportOpen()"><span>${lb}<em>${note}</em></span></label>`;
   const ck = (k, lb) => `<label class="dw-tg"><input type="checkbox" ${X[k] !== false ? "checked" : ""} onchange="window._dwEx.${k}=this.checked"><span>${lb}</span></label>`;
-  const A = typeof dwHdAny === "function" && _dwE ? dwHdAny(_dwE.d) : {}, hd = A.r || A.c || A.f ? `<label class="dw-tg"><input type="checkbox" ${X.hid3 ? "checked" : ""} onchange="window._dwEx.hid3=this.checked"><span>Hidden parts: over false ceilings, in the slab, in walls</span></label>` : "";
+  const hw = typeof dwHdWords === "function" && _dwE ? dwHdWords(_dwE.d) : "", hd = hw ? `<label class="dw-tg"><input type="checkbox" ${X.hid3 ? "checked" : ""} onchange="window._dwEx.hid3=this.checked"><span>Hidden parts: ${hw}</span></label>` : "";
   return `<div class="dw-tgs col">
       ${r("png", "Picture of the model", "PNG")}
       ${r("glb", "3D model", "GLB — Windows 3D Viewer, Blender, Android and web viewers")}

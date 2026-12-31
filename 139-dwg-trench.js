@@ -197,7 +197,8 @@ function _tnPack(L, R){
 }
 // Words beside a drawing, each as near to its place as the others let it: [{y, h}] → their middles
 function _tnSpread(L, gap){ const B = []; L.forEach(q => { let b = {n:1, h:q.h, c:q.y, L:[q]}; B.push(b); while(B.length > 1){ const a = B[B.length - 2]; b = B[B.length - 1]; if(a.c - a.h / 2 - gap >= b.c + b.h / 2) break; const h = a.h + gap + b.h, top = (a.n * (a.c + a.h / 2) + b.n * (b.c + b.h / 2 + a.h + gap)) / (a.n + b.n); B.splice(B.length - 2, 2, {n:a.n + b.n, h, c:top - h / 2, L:a.L.concat(b.L)}); } }); B.forEach(b => { let y = b.c + b.h / 2; b.L.forEach(q => { q.at = y - q.h / 2; y -= q.h + gap; }); }); return L; }
-const _tnMm = v => String(Math.round(v)), _tnM3 = v => dwRound(v, v < 10 ? 2 : 1);
+const _tnMm = v => String(Math.round(v));
+const _tnM3 = v => dwRound(v, v < 10 ? 2 : 1);
 // What one thing in the trench is, in words. sh: short
 function dwTnWhat(h, d){
   const l = h.l, o = l.o; if(l.k === "c"){ const T = DW_CABLES[o.t] || {}; return `${l.n > 1 ? l.n + " \u00D7 " : ""}${T.lb || "Cable"}, laid in the ground`; }
@@ -291,7 +292,8 @@ function dwTnNew(t, d){
 }
 // Trenches stand before the other runs, so that what lies in them is drawn over them and is found first under a tap
 function _tnPut(d, t){ const L = d.trays = (d.trays || []).filter(x => x !== t), i = L.findIndex(x => !_tnIs(x)); L.splice(i < 0 ? L.length : i, 0, t); return t; }
-const _tnQ = (t, d) => dwTnModel(d).by.get(t.id), _tnW = (t, d) => { if(_tnBusy) return dwTnHalf(t) * 2000; const V = _tnV.get(t) || d && (_tnQ(t, d) || {}).V; return V ? V.w : dwTnHalf(t) * 2000; };
+const _tnQ = (t, d) => dwTnModel(d).by.get(t.id);
+const _tnW = (t, d) => { if(_tnBusy) return dwTnHalf(t) * 2000; const V = _tnV.get(t) || d && (_tnQ(t, d) || {}).V; return V ? V.w : dwTnHalf(t) * 2000; };
 const _tnSz0 = dwMepTraySize; dwMepTraySize = function(t){ if(!_tnIs(t)) return _tnSz0(t); const V = _tnV.get(t); return V ? `${_tnMm(V.w)} \u00D7 ${_tnMm(V.dep)}` : String(Math.round(dwTnHalf(t) * 2000)); };
 const _tnFl0 = dwMepTrayFill; dwMepTrayFill = function(t, d){ if(!_tnIs(t)) return _tnFl0(t, d); const cabs = (d.cables || []).filter(c => (c.tr || []).includes(t.id)); return {cabs, n:cabs.reduce((s, c) => s + dwCbNq(c), 0), A:0, cap:0, pct:0, lim:100, over:false, mix:false, pw:false, elv:false}; };
 const _tnHf0 = _dwmHalf; _dwmHalf = function(t, d){ return _tnIs(t) ? Math.max((dwUpm(d) || 0) * _tnW(t, d) / 2000, dwWpm(d) * 0.45) : _tnHf0(t, d); };
@@ -572,7 +574,7 @@ function _tnOwn(o){
   const ds = l.c ? M.lines.filter(q => q.k !== "c" && !q.c && (l.o.tr || []).includes(q.o.id)) : [], open = q => _tnGaps(q, M.T, M, d).filter(g => g[1] - g[0] >= DW_TN.piece).reduce((v, g) => v + g[1] - g[0], 0), m = open(l), no = ds.filter(q => open(q) > 0), Q = [...new Set(l.iv.concat(ds.flatMap(q => q.iv)).map(h => h.q))], b = (lb, fn) => `<button type="button" class="btn btn-sm btn-secondary" onclick="${fn}">${lb}</button>`, all = l.c ? l.gr.reduce((v, g) => v + g.b - g.a, 0) : l.len, W = [], B = [];
   if(Q.length) W.push(`It lies in ${_tnAnd(Q.map(q => q.t.tag || "a trench"), 4)}.`); if(m > 0) W.push(Q.length || no.length ? `${dwFmtLen(m)} m of it are in the ground without a trench.` : all > l.len - 0.3 ? "It is in the ground, and no trench is drawn for it." : `${dwFmtLen(all)} m of it are in the ground, and no trench is drawn for them.`); if(no.length) W.push(`${_tnTags(no.map(q => q.o), 4) || "Its duct"} ${no.length === 1 ? "lies" : "lie"} in no trench yet.`);
   if(!W.length) return ""; if(E.canEdit && (m > 0 || no.length)) B.push(b(m > 0 && !no.length && !Q.length ? "Dig its trench" : "Dig the trenches", `dwTnDigRun([${(m > 0 ? [l] : []).concat(no).map(q => jsArg(q.o.id)).join()}])`)); Q.slice(0, 3).forEach(q => B.push(b(`\u25A4 ${_dwEsc(q.t.tag || "Trench")}`, `dwTnSel(${jsArg(q.t.id)})`)));
-  return `<div class="dw-sec hd-in"><div class="dw-note">${W.map(_dwEsc).join(" ")}</div><div class="dw-acts">${B.join("")}</div></div>`;
+  return `<div class="dw-sec"><div class="dw-note">${W.map(_dwEsc).join(" ")}</div><div class="dw-acts">${B.join("")}</div></div>`;
 }
 const _tnMc0 = dwMepCableHTML; dwMepCableHTML = function(c){ let h = _tnMc0(c); try{ if(c && !(DW_CABLES[c.t] || {}).pipe && (c.pts || []).length >= 4) h += _tnOwn(c); }catch(e){ console.warn("the trench of a cable", e); } return h; };
 const _tnHt1 = dwMepTrayHTML; dwMepTrayHTML = function(t){ const h = _tnHt1(t); if(!_tnBur(t)) return h; try{ const x = _tnOwn(t), i = x ? h.indexOf(`<div class="dw-pb">`) : -1; return i < 0 ? h : h.slice(0, i + 19) + x + h.slice(i + 19); }catch(e){ console.warn("the trench of a duct", e); return h; } };

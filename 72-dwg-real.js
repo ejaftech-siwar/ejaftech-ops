@@ -305,7 +305,7 @@ function _dwRlConv(mt, C){
     if(mt.map && T.sRGBEncoding) mt.map.encoding = T.sRGBEncoding;
     m = new T.MeshStandardMaterial({color:mt.color.clone().convertSRGBToLinear(), roughness:Q[0], metalness:Q[1], envMapIntensity:Q[2] * DW_RL_ENV, transparent:mt.transparent, opacity:mt.opacity, side:mt.side, depthWrite:mt.depthWrite, map:tx || null});
     if(cls === "glass" && op < 0.6) m.opacity = Math.min(0.9, op * 0.9);
-    if(em){ m.emissive = mt.emissive.clone().convertSRGBToLinear(); m.emissiveIntensity = mt.emissiveIntensity > 0.5 ? 1.15 : mt.emissiveIntensity * 0.35; }
+    if(em){ m.emissive = mt.emissive.clone().convertSRGBToLinear(); m.emissiveIntensity = mt.userData && mt.userData.em || (mt.emissiveIntensity > 0.5 ? 1.15 : mt.emissiveIntensity * 0.35); }
     if(mt.polygonOffset){ m.polygonOffset = true; m.polygonOffsetFactor = mt.polygonOffsetFactor; m.polygonOffsetUnits = mt.polygonOffsetUnits; }
     if(mt.alphaTest) m.alphaTest = mt.alphaTest;
     if(/^Ceiling/.test(mt.name || "")){ m.roughness = 1; m.shadowSide = T.DoubleSide; m.emissiveMap = m.map; }      // v358

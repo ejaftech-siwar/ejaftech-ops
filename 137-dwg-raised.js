@@ -147,7 +147,13 @@ const _afExtra0 = dwMepZoneExtra; dwMepZoneExtra = window.dwMepZoneExtra = funct
 };
 const _afPrims0 = dwZonePrims; dwZonePrims = window.dwZonePrims = function(z, d){
   const L = _afPrims0(z, d); if(!dwAfOk(z) || !z.af) return L; const i = L.findIndex(q => q.t === "x" && q.lb && q.lb.p === 4); if(i < 0) return L; const O = dwAfO(z), t = L[i], s = [`+${Math.round(dwAfHt(z) * 1000)} mm`, O.t ? O.T.mk ? `${O.T.mk} ${O.T.s}` : O.T.lb : "", O.cl ? `class ${O.cl}` : ""].filter(Boolean).join(", "), a = (Number(t.r) || 0) * Math.PI / 180, dy = t.h * 1.35;
+  if(!a){ L[i] = Object.assign({}, t, {s2:s}); return L; }      // the two lines are one text: they go together where there is room
   L.splice(i + 1, 0, Object.assign({}, t, {s, x:t.x + Math.sin(a) * dy, y:t.y - Math.cos(a) * dy, h:t.h * 0.78, b:false, lb:undefined})); delete L[i + 1].lb; return L;
+};
+// The name of an area keeps clear of its ramp and its steps
+const _afLn0 = dwLbLines; dwLbLines = function(d, V, cab, tray, arch){
+  const L = _afLn0(d, V, cab, tray, arch); if(V && V.zones === false) return L; const u = dwUpm(d); if(!(u > 0)) return L;
+  (d.zones || []).filter(dwAfOk).forEach(z => dwAfWays(z, d).forEach(q => { if(q.hid) return; const h = _afHole(q, u), k = [...h, h[0], h[2], h[1], h[3]]; L.push(k.flat()); })); return L;
 };
 
 // ── In 3D ───────────────────────────────────────────────────────────────────
@@ -219,7 +225,7 @@ const _afAo0 = _dwRlContact; _dwRlContact = function(S, root){
 const _afFlTx0 = dwRfFloorTx; dwRfFloorTx = window.dwRfFloorTx = function(r){ const d = _dw3 && _dw3.d; return r && d && isFinite(r.x) && dw3pRfAt(d, r.x, r.y) ? "conc" : _afFlTx0(r); };
 // Fixtures and furniture stand on it. Stairs, shafts and ramps go through it
 const _afFx0 = _dw3Fx; _dw3Fx = function(f, root, X, Y, mat, cut){
-  const n = root.children.length, v = _afFx0(f, root, X, Y, mat, cut), d = _dw3 && _dw3.d; if(!d || !(d.zones || []).length || /^(stair|stairU|ramp|shaft|void|well|balcony|lift)$/.test(f.k)) return v; const h = dwAfZ(d, Number(f.x), Number(f.y)); if(h > 0) for(let i = n; i < root.children.length; i++) root.children[i].position.z += h; return v;
+  const d = _dw3 && _dw3.d; if(!d || !(d.zones || []).length || /^(stair|stairU|ramp|shaft|void|well|balcony|lift)$/.test(f.k)) return _afFx0(f, root, X, Y, mat, cut); const n = root.children.length, v = _afFx0(f, root, X, Y, mat, cut); const h = dwAfZ(d, Number(f.x), Number(f.y)); if(h > 0) for(let i = n; i < root.children.length; i++) root.children[i].position.z += h; return v;
 };
 
 // ── What stands on it ───────────────────────────────────────────────────────

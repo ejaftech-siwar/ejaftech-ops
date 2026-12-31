@@ -3678,7 +3678,7 @@ body:has(#dwSheet) .dw-qrb{top:calc(6px + env(safe-area-inset-top,0px))}
 .dw3.walk .v3-ms{top:52px;max-width:calc(100% - 156px)}
 .hd-say{position:absolute;top:10px;left:10px;right:10px;margin:0 auto;max-width:460px;z-index:3;display:flex;align-items:center;gap:8px;padding:7px 7px 7px 13px;border-radius:12px;background:rgba(27,58,107,.92);color:#fff;font-size:13px;line-height:1.35;box-shadow:0 2px 12px rgba(0,0,0,.28)}
 .hd-say span{flex:1 1 auto;min-width:0}
-.hd-say button{flex:0 0 auto;min-height:36px;min-width:36px;padding:6px 13px;border:0;border-radius:9px;background:#fff;color:#1B3A6B;font:inherit;font-weight:700;cursor:pointer}
+.hd-say button{flex:0 0 auto;min-height:36px;min-width:36px;padding:6px 13px;border:0;border-radius:9px;background:#fff;color:var(--t1B3A6B,#1B3A6B);font:inherit;font-weight:700;cursor:pointer}
 .hd-say .hd-x{padding:6px;background:transparent;color:#fff}
 .v3-msl{position:absolute;z-index:3;transform:translate(-50%,-50%);padding:3px 8px;border-radius:999px;background:#fff;color:#B00000;border:1.5px solid #D50000;font-size:12px;font-weight:800;pointer-events:none;white-space:nowrap}
 /* v360: the systems at work in the walk: the note and the line of what happened, the buttons in a device's card */

@@ -311,6 +311,7 @@ function dwCkMat(J, key){
   if(key.slice(0, 3) === "cw|"){ const [, c, r] = key.split("|"); m = K.F ? K.F(c, "plastic", "", `Cable jacket \u00D8${dwRound(Number(r) * 2000, 1)}`) : J.mat(c, {}); m.userData = Object.assign(m.userData || {}, {cw:Number(r)}); }
   else if(key.slice(0, 3) === "cd|"){ const [, c, r, cls, nm] = key.split("|"); m = K.F ? K.F(c, cls, "", `${nm} \u00D8${dwRound(Number(r) * 2000, 1)}`) : J.mat(c, {}); m.userData = Object.assign(m.userData || {}, {cw:Number(r)}); }
   else if(key.slice(0, 3) === "cl|"){ const [, c, nm] = key.split("|"); m = f(c, "paint", nm); m.side = THREE.DoubleSide; }      // a thin strap: one sees its inside too
+  else if(key.slice(0, 3) === "ch|"){ const [, c, nm] = key.split("|"); m = f(c, "matt", nm); m.side = THREE.DoubleSide; m.emissive = new THREE.Color("#C9BBAC"); m.emissiveIntensity = 0.1; m.userData = Object.assign(m.userData || {}, {em:0.22}); }      // v376: raw masonry in the shade of a ceiling is not black
   else m = key === "galv" ? f("#AEB4B9", "galv", "Galvanised steel") : key === "screw" ? f("#7F868B", "matt", "Screw") : key === "gland" ? f("#4A5056", "plastic", "Cable gland") : key === "pvc" ? f(DW_CK.grey, "plastic", "Sleeve") : key === "seal" ? f(DW_CK.seal, "matt", "Fire stop") : key === "mastic" ? f("#E4E2DC", "matt", "Sealant") : f("#F0F0EC", "paint", "White paint");
   J.mt.set(key, m); return m;
 }

@@ -98,7 +98,7 @@ const _slAt0 = dwRlAt; dwRlAt = window.dwRlAt = function(it, f){
 };
 const _slGr = /^(stair|stairU|ramp|shaft|void|well|balcony)$/;      // these carry one, or are openings: see below
 const _slFx0 = _dw3Fx; _dw3Fx = function(f, root, X, Y, mat, cut){
-  const S = _dw3, n = root.children.length, v = _slFx0(f, root, X, Y, mat, cut); if(!slOn(S) || root !== S.root || _slGr.test(f.k)) return v;
+  const S = _dw3, on = slOn(S) && root === S.root && !_slGr.test(f.k), n = on ? root.children.length : 0, v = _slFx0(f, root, X, Y, mat, cut); if(!on) return v;
   try{ slTake(S, n, {x:X(Number(f.x)), y:Y(Number(f.y)), a:(Number(f.a) || 0) * Math.PI / 180, fl:!!f.fl, id:f.id, k:f.k}, 0, "fx|" + [f.k, f.w, f.dp, JSON.stringify(f.p || {}), S.d.bld ? dwBldHt(S.d) : 3].join("|")); }catch(e){ console.warn("solid", f.k, e); } return v;
 };
 const _slKeep0 = _dwB3Keep; _dwB3Keep = function(S){ const M = _slKeep0.apply(null, arguments); M.sl = S.sl || []; return M; };
