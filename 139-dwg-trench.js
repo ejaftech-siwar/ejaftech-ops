@@ -70,7 +70,7 @@ const _tnN = v => v == null || v === "" || !isFinite(Number(v)) || Number(v) < 0
 const _tnUp = (v, s) => Math.ceil((v - 1e-6) / s) * s;
 // Half its width as far as it is known before anything is laid in it (m)
 function dwTnHalf(t){ return (_tnN(t.w) >= 100 ? Number(t.w) : DW_TN.wmin) / 2000; }
-const _tnBur = t => !!t && !_tnIs(t) && (Number(t.z) < 0 || t.t === "conduit" && t.mat === "hdpe");
+const _tnBur = t => !!t && !_tnIs(t) && (Number(t.z) < 0 || t.t === "conduit" && t.mat === "hdpe" && !(Number(t.z) > 0));
 function dwTnRule(t){ return DW_TN_ST[t && t.st] || DW_TN_ST[""]; }
 // How deep the top of such a thing has to lie. g: "pw" | "hv" | "tc", duct: it lies in one, cl: the class of the surface
 function dwTnNeed(t, g, duct, cl){ const R = dwTnRule(t), i = Math.max(0, DW_TN_CL.indexOf(cl)); return (g === "hv" ? R.hv : g === "tc" ? R.tc || (duct && R.dc) || R.lv : duct && R.dc || R.lv)[i]; }
@@ -103,14 +103,26 @@ function _tnLines(d, X){
   X.cab.forEach(c => {
     const T = DW_CABLES[c.t] || {}; if((c.pts || []).length < 4 || c.fl || T.pipe || /^(fadss|ffig8)$/.test(c.t)) return; const own = c.cd && typeof dwCdOf === "function" ? dwCdOf(c) : null, tr = (c.tr || []).map(id => R.get(id)).filter(Boolean), z = Number(c.z), typed = c.z != null && c.z !== "" && isFinite(z) && z !== 0;
     const bur = typed ? z < 0 : !!(own && c.cd.m === "hdpe") || (tr.length ? tr.every(t => _tnIs(t) || _tnBur(t)) && _tnOut(d, c) : [c.from, c.to].some(id => /^ugr_/.test((it.get(id) || {}).k || ""))); if(!bur && !tr.some(t => _tnIs(t) || _tnBur(t))) return;
-    const P = _dwTpPts(c, u), G = leg(P), od = _dwmOd(c), n = Math.max(1, typeof dwCbNq === "function" ? dwCbNq(c) : 1), D = own && own.r ? own.r * 2000 : od; if(G.length) out.push({k:own && own.r ? "d" : "c", c, o:c, P, G, D, H:D, n:own && own.r ? 1 : n, in:own && own.r ? [c] : [], g:kind(c), own:!!(own && own.r), bur, tr, iv:[]});
-  }); return out;
+    const P = _dwTpPts(c, u), G = leg(P), od = _dwmOd(c), n = Math.max(1, typeof dwCbNq === "function" ? dwCbNq(c) : 1), D = own && own.r ? own.r * 2000 : od; if(G.length) out.push({k:own && own.r ? "d" : "c", c, o:c, P, G, D, H:D, n:own && own.r ? 1 : n, in:own && own.r ? [c] : [], g:kind(c), own:!!(own && own.r), bur, typed:typed && z > 0, tr, iv:[]});
+  }); out.forEach(l => { l.len = l.G.reduce((s, g) => s + g.L, 0); }); return out;
+}
+// The walls of a drawing in metres, as _ckCross (133) reads them
+function _tnWalls(d, u){ if(!(d.walls || []).length || typeof dwArchModel !== "function") return []; return dwArchModel(d).recs.map(r => { const c = (r.L - r.R) / 2; return {x:(r.w.a[0] + r.nrm[0] * c) / u, y:(r.w.a[1] + r.nrm[1] * c) / u, dx:r.dir[0], dy:r.dir[1], T:(r.T || 0.2 * u) / u, L:Math.hypot(r.w.b[0] - r.w.a[0], r.w.b[1] - r.w.a[1]) / u}; }); }
+// Where a cable is in the ground: [{a, b, na, nb}] in metres along it. All of it when it is laid so; else along the ducts and trenches it goes in, from one to the next, on to a device outdoors, and towards a building as far as the inner face of its first wall (na, nb: the way out of that wall)
+function _tnGround(l, X){
+  const n = l.len; if(l.bur) return [{a:0, b:n}]; const Q = l.tr.map(t => X.own.get(t.id)).filter(Boolean); if(!Q.length) return []; const I = []; _tnBeside(l, Q).map(h => [h.a, h.b]).sort((p, q) => p[0] - q[0]).forEach(([a, b]) => { const p = I[I.length - 1]; if(p && a - p.b < 0.6) p.b = Math.max(p.b, b); else I.push({a, b}); }); if(!I.length || l.typed) return I;
+  const d = X.d, u = X.u, at = s => { const g = l.G.find(g => s <= g.s0 + g.L + 1e-6) || l.G[l.G.length - 1], k = Math.max(0, Math.min(g.L, s - g.s0)); return [g.a[0] + g.ux * k, g.a[1] + g.uy * k]; }, room = s => { const p = at(Math.max(0, Math.min(n, s))); return (d.rooms || []).length ? !!dwRoomOfPt(d, p[0] * u, p[1] * u) : false; }, any = (d.rooms || []).length > 0;
+  // from s on towards e: as far as it stays outside; null: all the way
+  const go = (s, e) => { const k = e > s ? 1 : -1; if(room(s + k * 0.05)) return {s}; const G = k > 0 ? l.G : l.G.slice().reverse(); for(const g of G){ let a = k > 0 ? Math.max(s, g.s0) : Math.min(s, g.s0 + g.L), b = k > 0 ? Math.min(e, g.s0 + g.L) : Math.max(e, g.s0); if((b - a) * k < 0.02) continue; const A = at(a), B = [g.a[0] + g.ux * (b - g.s0), g.a[1] + g.uy * (b - g.s0)]; A[0] = g.a[0] + g.ux * (a - g.s0); A[1] = g.a[1] + g.uy * (a - g.s0); for(const c of _ckCross({W:X.walls}, A, B)){ const sn = Math.abs(g.ux * c.w.dy - g.uy * c.w.dx), z = a + k * (Math.abs(b - a) * c.t + (c.w.T / 2 + 0.02) / Math.max(0.2, sn)); if(any ? room(z + k * 0.08) : true){ const o = g.ux * k * -c.w.dy + g.uy * k * c.w.dx > 0 ? 1 : -1; return {s:Math.max(0, Math.min(n, z)), n:[-c.w.dy * o, c.w.dx * o]}; } } if(any) for(let m = 1, N = Math.ceil(Math.abs(b - a) / 0.1); m <= N; m++){ const z = a + (b - a) * m / N; if(room(z)) return {s:z}; } } return null; };
+  const out = [], f = go(I[0].a, 0); if(I[0].a > 0.02){ if(!f) I[0].a = 0; else { I[0].a = Math.min(I[0].a, f.s); I[0].na = f.n; } } I.forEach((z, i) => { const w = I[i + 1]; if(!w){ if(n - z.b > 0.02){ const e = go(z.b, n); if(!e) z.b = n; else { z.b = Math.max(z.b, e.s); z.nb = e.n; } } out.push(z); return; } const e = go(z.b, w.a); if(!e){ w.a = z.a; w.na = z.na; return; } z.b = Math.max(z.b, e.s); z.nb = e.n; const r = go(w.a, z.b); if(r){ w.a = Math.min(w.a, r.s); w.na = r.n; } out.push(z); }); return out;
 }
 // No point of a cable is in a room: all of it is outside
 function _tnOut(d, c){ const p = c.pts || []; if(!(d.rooms || []).length) return true; for(let i = 0; i + 1 < p.length; i += 2) if(dwRoomOfPt(d, p[i], p[i + 1])) return false; return true; }
+// A stretch of a line in a trench, only between a and b along the line
+function _tnClip(h, a, b){ a = Math.max(a, h.a); b = Math.min(b, h.b); if(b - a < 0.05) return null; const k = (h.s1 - h.s0) / ((h.b - h.a) || 1), x = (a - h.a) * k, y = (h.b - b) * k; return Object.assign({}, h, {a, b, s0:h.s0 + (h.rev ? y : x), s1:h.s1 - (h.rev ? x : y)}); }
 // Beside which trenches a line lies, and from where to where: s0, s1 along the trench, a, b along the line, off: how far to the left of the trench's middle (m)
 function _tnBeside(l, T){
-  const H = l.G.map(() => []); T.forEach(q => { const ok = l.k !== "c" && !l.c || l.bur || l.tr.some(t => t.id === q.t.id || q.duct && q.duct.has(t.id)); if(!ok) return; const r = q.half + DW_TN.reach, mine = l.c && l.tr.some(t => t.id === q.t.id);
+  const H = l.G.map(() => []); T.forEach(q => { const ok = l.k !== "c" && !l.c || l.bur || l.gr && l.gr.length || l.tr.some(t => t.id === q.t.id); if(!ok) return; const r = q.half + DW_TN.reach, mine = l.c && l.tr.some(t => t.id === q.t.id);
     l.G.forEach((s, i) => q.G.forEach(g => {
       const dt = s.ux * g.ux + s.uy * g.uy; if(Math.abs(s.ux * g.uy - s.uy * g.ux) > DW_TN.ang) return; const at = (s.a[0] - g.a[0]) * g.ux + (s.a[1] - g.a[1]) * g.uy, a = Math.max(0, Math.min(at, at + s.L * dt)), z = Math.min(g.L, Math.max(at, at + s.L * dt)); if(z - a < 0.05) return;
       const O = [a, z].map(v => { const f = (v - at) / dt; return (s.a[1] + s.uy * f - g.a[1]) * g.ux - (s.a[0] + s.ux * f - g.a[0]) * g.uy; }); if(Math.max(Math.abs(O[0]), Math.abs(O[1])) > r + (mine ? 0.3 : 0)) return; const f0 = (a - at) / dt, f1 = (z - at) / dt; H[i].push({q, off:(O[0] + O[1]) / 2, f0:Math.min(f0, f1), f1:Math.max(f0, f1), at, dt, g, mine:mine ? 0 : 1});
@@ -133,19 +145,25 @@ function dwTnModel(d, extra){
   const TR = (d.trays || []).filter(t => _tnIs(t) && (t.pts || []).length >= 4).concat(extra || []); let cab = d.cables || []; _tnBusy = true; try{ const Y = dwHdLay(d); if(Y.size) cab = cab.map(c => Y.get(c) || c); }catch(e){ console.warn("cables in the ground", e); } finally { _tnBusy = false; }      // as they lie in their runs
   M.lines = _tnLines(d, {u, cab}); const A = TR.length ? _tnAreas(d) : [];
   M.T = TR.map(t => { const P = _dwTpPts(t, u); let s = 0; const G = _dwTpLegs(P).map(g => { g.s0 = s; s += g.L; return g; }), q = {t, P, G, L:s, half:dwTnHalf(t), I:[], S:dwTnSurfs(d, G, A)}; const m = new Map(); q.S.forEach(z => m.set(z.su, (m.get(z.su) || 0) + z.b - z.a)); q.su = DW_TN_SU[t.su] ? t.su : [...m].sort((a, b) => b[1] - a[1]).map(z => z[0])[0] || "bare"; q.cl = DW_TN_SU[q.su].cl; return q; }).filter(q => q.G.length); M.T.forEach(q => M.by.set(q.t.id, q));
-  const du = M.lines.filter(l => l.k !== "c" && !l.c), rest = M.lines.filter(l => l.c); du.forEach(l => { l.iv = _tnBeside(l, M.T); l.iv.forEach(h => { (h.q.duct = h.q.duct || new Set()).add(l.o.id); }); });
+  const du = M.lines.filter(l => l.k !== "c" && !l.c), rest = M.lines.filter(l => l.c), X = {d, u, walls:rest.length ? _tnWalls(d, u) : [], own:new Map(du.map(l => [l.o.id, {t:l.o, G:l.G, half:Math.max(0.05, l.D / 2000)}]).concat(M.T.map(q => [q.t.id, q])))}; du.forEach(l => { l.iv = _tnBeside(l, M.T); }); rest.forEach(l => { l.gr = _tnGround(l, X); });
   rest.forEach(l => {      // a cable is in its duct where the two lie together; the rest of it lies in the trench by itself
-    const D = du.filter(q => (l.o.tr || []).includes(q.o.id)); l.iv = _tnBeside(l, M.T).flatMap(h => { let K = [[h.s0, h.s1, null]]; D.forEach(q => q.iv.forEach(i => { if(i.q !== h.q) return; K = K.flatMap(k => k[2] || i.s1 <= k[0] || i.s0 >= k[1] ? [k] : [[k[0], i.s0, null], [Math.max(k[0], i.s0), Math.min(k[1], i.s1), q], [i.s1, k[1], null]].filter(z => z[1] - z[0] > 0.02)); })); return K.map(k => Object.assign({}, h, {s0:k[0], s1:k[1], du:k[2], a:h.rev ? h.a + h.s1 - k[1] : h.a + k[0] - h.s0, b:h.rev ? h.b - (k[0] - h.s0) : h.b - (h.s1 - k[1])})); }).filter(h => h.du || l.bur || l.tr.some(t => t.id === h.q.t.id)).sort((a, b) => a.a - b.a);
+    const D = du.filter(q => (l.o.tr || []).includes(q.o.id)); l.iv = _tnBeside(l, M.T).flatMap(h => { let K = [[h.s0, h.s1, null]]; D.forEach(q => q.iv.forEach(i => { if(i.q !== h.q) return; K = K.flatMap(k => k[2] || i.s1 <= k[0] || i.s0 >= k[1] ? [k] : [[k[0], i.s0, null], [Math.max(k[0], i.s0), Math.min(k[1], i.s1), q], [i.s1, k[1], null]].filter(z => z[1] - z[0] > 0.02)); })); return K.map(k => Object.assign({}, h, {s0:k[0], s1:k[1], du:k[2], a:h.rev ? h.a + h.s1 - k[1] : h.a + k[0] - h.s0, b:h.rev ? h.b - (k[0] - h.s0) : h.b - (h.s1 - k[1])})); }).flatMap(h => h.du || l.bur ? [h] : l.gr.map(g => _tnClip(h, g.a, g.b)).filter(Boolean)).sort((a, b) => a.a - b.a);
     l.iv = l.iv.filter(h => h.du || h.s1 - h.s0 >= DW_TN.piece || !l.iv.some(k => k.du)); });
-  M.lines.forEach(l => l.iv.forEach(h => { if(!h.du && h.s1 - h.s0 >= Math.min(DW_TN.piece, h.q.L * 0.5)) h.q.I.push(h); })); M.T.forEach(q => { _tnCut(q); _tnV.set(q.t, q.V); }); if(!extra){ _tnMd = {d, key, M}; Promise.resolve().then(() => { _tnMd = null; }); } return M;
+  M.lines.forEach(l => l.iv.forEach(h => { if(!h.du && h.s1 - h.s0 >= Math.min(DW_TN.piece, h.q.L * 0.5)) h.q.I.push(h); })); M.T.forEach(q => { _tnCut(q); _tnV.set(q.t, q.V); }); if(!extra){ _tnApart(M, d); _tnMd = {d, key, M}; Promise.resolve().then(() => { _tnMd = null; }); } return M;
 }
 function _tnSig(d){ let h = 0; const s = JSON.stringify(d.trays || []); for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; let k = 0; (d.cables || []).forEach(c => { const p = c.pts || [], q = `${c.id}|${c.t}|${c.z}|${(c.tr || []).join()}|${p.length}|${p[0]}|${p[1]}|${p[2]}|${p[p.length - 1]}|${c.cd ? c.cd.m + c.cd.w : ""}`; for(let i = 0; i < q.length; i++) k = (k * 31 + q.charCodeAt(i)) | 0; }); return h + "|" + k + "|" + (d.items || []).length; }
 // Where the section is cut: on the stretch with most in it, or where the user put it. Then its measures
 function _tnCut(q){
   const t = q.t, E = [...new Set([0, q.L].concat(q.I.flatMap(h => [h.s0, h.s1])).map(v => dwRound(Math.max(0, Math.min(q.L, v)), 3)))].sort((a, b) => a - b), at = s => q.I.filter(h => h.s0 <= s && h.s1 >= s); let b = null;
   for(let i = 1; i < E.length; i++){ const l = E[i] - E[i - 1]; if(l < 0.05) continue; const m = (E[i] + E[i - 1]) / 2, w = at(m).reduce((s, h) => s + (h.l.D + DW_TN.gap) * h.l.n, 0) * (l < 0.6 ? 0.5 : 1); if(!b || w > b.w + 1 || Math.abs(w - b.w) <= 1 && l > b.l) b = {w, l, s:E[i - 1] + l * 0.36}; }
-  const f = _tnN(t.sa); q.sec = f != null && f <= 1 ? f * q.L : b ? b.s : q.L * 0.36; q.C = at(q.sec); if(!q.C.length && f != null && q.I.length){ q.off0 = true; q.C = b ? at(b.s) : []; } q.V = dwTnFit(q);
+  const f = _tnN(t.sa); q.sec = f != null && f <= 1 ? f * q.L : b ? b.s : q.L * 0.36; q.C = at(q.sec); if(!q.C.length && f != null && q.I.length){ q.off0 = true; q.C = b ? at(b.s) : []; } const i = E.findIndex((v, i) => i && q.sec <= v + 1e-9 && q.sec >= E[i - 1] - 1e-9); q.same = i > 0 ? [E[i - 1], E[i]] : [0, q.L]; q.V = dwTnFit(q);
 }
+// The marks of two sections that would lie on each other on the plan go apart along their trenches, each on the stretch with the same things in it. Not where the user typed the place
+function _tnApart(M, d){
+  const u = M.u, W = dwWpm(d) / u; if(!(W > 0) || M.T.length < 2) return; const done = [], mark = (q, s) => { const c = _tnAtS(q, s); return {x:c.x, y:c.y, ux:c.ux, uy:c.uy, h:q.V.w / 2000 + 8 * W}; }, over = (a, b) => { for(let i = -6; i <= 6; i++){ const x = a.x - a.uy * a.h * i / 6 - b.x, y = a.y + a.ux * a.h * i / 6 - b.y; if(Math.abs(x * b.ux + y * b.uy) < 5 * W && Math.abs(y * b.ux - x * b.uy) < b.h + 2 * W) return true; } return false; }, bad = m => done.some(z => over(m, z) || over(z, m));
+  M.T.forEach(q => { let m = mark(q, q.sec); if(_tnN(q.t.sa) == null && bad(m)) for(const f of [0.6, 0.2, 0.8, 0.5, 0.28, 0.7, 0.1, 0.9]){ const s = q.same[0] + (q.same[1] - q.same[0]) * f, n = mark(q, s); if(!bad(n)){ q.sec = s; m = n; break; } } done.push(m); });
+}
+
 // ── How it is laid out ──────────────────────────────────────────────────────
 // The rows and the blocks of what lies in a trench, and all its measures in mm: {w, cv, dep, H, bd, lo: the bed as it is dug, cs, tp, sf: the surface with its base, L: its layers, S: [{h, x: to the right of its middle, y: over the lowest bottom, D, H, i: which of n}], K: its groups, need, wn: the width it needs, over, …}
 function dwTnFit(q){
@@ -386,8 +404,8 @@ const _tnQof = (P, t) => { let s = 0; const G = _dwTpLegs(P).map(g => { g.s0 = s
 function _tnSub(G, a, b){ const P = [], at = (g, s) => [g.a[0] + g.ux * (s - g.s0), g.a[1] + g.uy * (s - g.s0)], put = q => { const l = P[P.length - 1]; if(!l || Math.hypot(l[0] - q[0], l[1] - q[1]) > 0.002) P.push(q); }; G.forEach(g => { const x = Math.max(a, g.s0), y = Math.min(b, g.s0 + g.L); if(y - x > 1e-6){ put(at(g, x)); put(at(g, y)); } }); return P; }
 // The stretches of a line that lie in no trench of T: [[a, b]] in metres along it. A cable is dug for only outside the rooms and where it is not in a duct of its own
 function _tnGaps(l, T, M, d){
-  const n = l.G.reduce((s, g) => s + g.L, 0); let K = [[0, n]]; const cut = (a, b) => { K = K.flatMap(([x, y]) => b <= x || a >= y ? [[x, y]] : [[x, a], [b, y]].filter(z => z[1] - z[0] > 0.02)); }; _tnBeside(l, T).forEach(h => cut(h.a - 0.05, h.b + 0.05));
-  if(l.c){ const D = M.lines.filter(q => q.k !== "c" && !q.c && (l.o.tr || []).includes(q.o.id)).map(q => ({t:q.o, G:q.G, half:0.05})); if(D.length) _tnBeside(l, D).forEach(h => cut(h.a - 0.05, h.b + 0.05)); if((d.rooms || []).length && K.length){ const m = Math.min(2000, Math.max(1, Math.ceil(n / 0.2))); for(let i = 0; i < m; i++){ const s = n * (i + 0.5) / m, g = l.G.find(g => s <= g.s0 + g.L + 1e-6) || l.G[l.G.length - 1], x = (g.a[0] + g.ux * (s - g.s0)) * M.u, y = (g.a[1] + g.uy * (s - g.s0)) * M.u; if(dwRoomOfPt(d, x, y)) cut(n * i / m - 1e-6, n * (i + 1) / m + 1e-6); } } }
+  const n = l.len; let K = l.c ? l.gr.map(g => [g.a, g.b]) : [[0, n]]; const cut = (a, b) => { K = K.flatMap(([x, y]) => b <= x || a >= y ? [[x, y]] : [[x, a], [b, y]].filter(z => z[1] - z[0] > 0.02)); }; _tnBeside(l, T).forEach(h => cut(h.a - 0.05, h.b + 0.05));
+  if(l.c){ const D = M.lines.filter(q => q.k !== "c" && !q.c && (l.o.tr || []).includes(q.o.id)).map(q => ({t:q.o, G:q.G, half:0.05})); if(D.length) _tnBeside(l, D).forEach(h => cut(h.a - 0.05, h.b + 0.05)); if(l.bur && (d.rooms || []).length && K.length){ const m = Math.min(2000, Math.max(1, Math.ceil(n / 0.2))); for(let i = 0; i < m; i++){ const s = n * (i + 0.5) / m, g = l.G.find(g => s <= g.s0 + g.L + 1e-6) || l.G[l.G.length - 1], x = (g.a[0] + g.ux * (s - g.s0)) * M.u, y = (g.a[1] + g.uy * (s - g.s0)) * M.u; if(dwRoomOfPt(d, x, y)) cut(n * i / m - 1e-6, n * (i + 1) / m + 1e-6); } } }
   return K;
 }
 // Where a trench is made in another way: [{a, b, su}] by the surface over it, what is shorter than 1 m goes with its neighbour. Under a road it reaches half a metre further on both sides
@@ -397,11 +415,13 @@ function _tnParts(q){
 }
 // The trenches for what lies in the ground without one, not yet in the drawing. The longest line first: what lies beside it goes with it. ids: for these runs and cables only
 function dwTnDig(d, ids){
-  const M = dwTnModel(d), u = M.u, T = M.T.slice(), N = []; if(!u) return []; const len = l => l.G.reduce((s, g) => s + g.L, 0), A = _tnAreas(d);
-  M.lines.filter(l => (l.k !== "c" && !l.c || l.bur) && (!ids || ids.includes(l.o.id))).sort((a, b) => (a.c ? 1 : 0) - (b.c ? 1 : 0) || len(b) - len(a)).forEach(l => _tnGaps(l, T, M, d).forEach(([a, b]) => { if(b - a < DW_TN.piece) return; const q = _tnQof(_tnSub(l.G, a, b)); if(q.G.length){ T.push(q); N.push(q); } }));
+  const M = dwTnModel(d), u = M.u, T = M.T.slice(), N = []; if(!u) return []; const A = _tnAreas(d), gnd = l => !l.c || l.gr.length > 0;
+  M.lines.filter(l => gnd(l) && (!ids || ids.includes(l.o.id))).sort((a, b) => (a.c ? 1 : 0) - (b.c ? 1 : 0) || b.len - a.len).forEach(l => _tnGaps(l, T, M, d).forEach(([a, b]) => {
+    if(b - a < (l.c && !l.bur ? 0.15 : DW_TN.piece)) return; const P = _tnSub(l.G, a, b); if(P.length < 2) return; if(l.c && !l.bur && b - a < 1.5){ const nr = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.6; for(const q of N){ const Z = q.P, e = Z.length - 1, n = P.length - 1, f = nr(Z[e], P[0]) ? Z.concat(P) : nr(Z[e], P[n]) ? Z.concat(P.slice().reverse()) : nr(Z[0], P[n]) ? P.concat(Z) : nr(Z[0], P[0]) ? P.slice().reverse().concat(Z) : null; if(f){ Object.assign(q, _tnQof(f.filter((p, i) => !i || Math.hypot(p[0] - f[i - 1][0], p[1] - f[i - 1][1]) > 0.1))); return; } } if(b - a < DW_TN.piece || T.some(q => nr(q.P[0], P[0]) || nr(q.P[0], P[P.length - 1]) || nr(q.P[q.P.length - 1], P[0]) || nr(q.P[q.P.length - 1], P[P.length - 1]))) return; }      // the last piece to a wall or a device belongs to the trench it comes out of
+    const q = _tnQof(P); if(q.G.length){ T.push(q); N.push(q); } }));
   const out = []; N.forEach(q => {
     // its line in the middle of what lies in it
-    let w = 0, s = 0; const B = M.lines.filter(l => l.k !== "c" && !l.c || l.bur).flatMap(l => _tnBeside(l, [q]).map(h => ({a:h.s0, b:h.s1, lo:h.off - l.D / 2000, hi:h.off + l.D / 2000}))), E = [...new Set(B.flatMap(h => [h.a, h.b]))].sort((a, b) => a - b); for(let i = 1; i < E.length; i++){ const m = (E[i] + E[i - 1]) / 2, k = E[i] - E[i - 1], I = B.filter(h => h.a <= m && h.b >= m); if(I.length){ w += k; s += k * (Math.min(...I.map(h => h.lo)) + Math.max(...I.map(h => h.hi))) / 2; } }
+    let w = 0, s = 0; const B = M.lines.filter(gnd).flatMap(l => (l.c ? _tnBeside(l, [q]).flatMap(h => l.gr.map(g => _tnClip(h, g.a, g.b)).filter(Boolean)) : _tnBeside(l, [q])).map(h => ({a:h.s0, b:h.s1, lo:h.off - l.D / 2000, hi:h.off + l.D / 2000}))), E = [...new Set(B.flatMap(h => [h.a, h.b]))].sort((a, b) => a - b); for(let i = 1; i < E.length; i++){ const m = (E[i] + E[i - 1]) / 2, k = E[i] - E[i - 1], I = B.filter(h => h.a <= m && h.b >= m); if(I.length){ w += k; s += k * (Math.min(...I.map(h => h.lo)) + Math.max(...I.map(h => h.hi))) / 2; } }
     const off = w > 0 ? s / w : 0, P = Math.abs(off) > 0.02 ? _dwTpPts({pts:_dwmOffset(q.P.flatMap(p => [p[0] * u, p[1] * u]), off * u)}, u) : q.P, r = _tnQof(P); if(!r.G.length) return; r.S = dwTnSurfs(d, r.G, A);
     _tnParts(r).forEach(z => { const p = _tnSub(r.G, z.a, z.b).flatMap(v => [dwRound(v[0] * u, 4), dwRound(v[1] * u, 4)]); if(p.length >= 4) out.push({id:dwId("t"), t:"trench", z:DW_TN.z, pts:p}); });
   }); return out;
@@ -433,7 +453,7 @@ const _tnHn0 = dwMepTrayHint; dwMepTrayHint = function(T){
     ${typeof dwAngSel === "function" ? dwAngSel() : ""}${T && T.pts.length ? btn("\u21B6 Point", "dwUndoPoint()") : ""}${T && T.pts.length >= 4 ? btn("Finish", "dwFinishTmp()", "pri") : ""}${btn(T ? "Cancel" : "Done", T ? "dwEdCancelTmp()" : "dwSetMode('select')")}`;
 };
 // How many ducts and cables are in the ground without a trench
-function _tnLoose(d){ const M = dwTnModel(d); return M.lines.filter(l => (l.k !== "c" && !l.c || l.bur) && _tnGaps(l, M.T, M, d).some(g => g[1] - g[0] >= DW_TN.piece)).length; }
+function _tnLoose(d){ const M = dwTnModel(d); return M.lines.filter(l => (!l.c || l.gr.length) && _tnGaps(l, M.T, M, d).some(g => g[1] - g[0] >= DW_TN.piece)).length; }
 const _tnDl0 = dwMepOnTrayDelete; dwMepOnTrayDelete = function(d, id){ _tnDl0(d, id); if((d.notes || []).some(n => n.tn === id)) d.notes = d.notes.filter(n => n.tn !== id); };
 // After every change: the sign of its depth for the older readers, and how large its picture is on the paper
 const _tnCh0 = dwEdChanged; dwEdChanged = function(o){ const E = _dwE; if(E && E.d && E.canEdit) try{ dwTnTend(E.d); }catch(e){ console.warn("trenches", e); } return _tnCh0(o); };
@@ -507,6 +527,144 @@ const _tnNh0 = dwPropsNoteHTML; dwPropsNoteHTML = function(n){
   <div class="dw-acts">${q ? `<button type="button" class="btn btn-sm btn-primary" onclick="dwTnOpen(${jsArg(t.id)})">\u25A4 Open the section</button><button type="button" class="btn btn-sm btn-secondary" onclick="dwTnSel(${jsArg(t.id)})">The trench and its measures</button>` : ""}${ed ? `<button type="button" class="btn btn-sm btn-danger" onclick="dwDeleteSel()">Delete</button>` : ""}</div></div>`;
 };
 window.dwTnSel = function(id){ const E = _dwE; if(!E) return; E.view.tray = true; E.sel = {t:"tray", id}; dwEdRenderContent(); dwEdRenderSel(); dwEdPanel(); };
+
+// ════════════════════════════════════════════════════════════════════════════
+//  THE TRENCH IN 3D
+// ════════════════════════════════════════════════════════════════════════════
+// The ground is whole, as on the site: one sees the cables only where they come up, at a wall or at a device. With "Hidden parts" the trenches stand open, those that are not dug on the plan yet too. What is under the ground is drawn before
+// everything else; then a sheet without a colour lies over the opening, so that the ground, which comes after it, is not drawn there
+const DW_TN_3 = {soil:["#6E5238", "soil", "soil", "Topsoil"], grav:["#B7B1A4", "stone", "gravel", "Gravel"], base:["#A9A294", "stone", "gravel", "Sub-base"], asph:["#45494D", "asphalt", "asphalt", "Asphalt"], pave:["#B58C74", "stone", "pave", "Paving blocks"], bed:["#E2CA90", "soil", "conc", "Sand bed"],
+  sand:["#E8CF92", "soil", "conc", "Sand"], conc:["#C3C7C8", "stone", "conc", "Concrete"], fill:["#A08058", "soil", "soil", "Backfill"], tile:["#A84F36", "stone", "", "Cable tile"], g0:["#93744F", "soil", "soil", "Ground"], g1:["#806443", "soil", "soil", "Ground, deeper"], g2:["#6C5438", "soil", "soil", "Ground at the bottom"], rim:["#7B6040", "soil", "soil", "Edge of the trench"]};
+function _tnAny(d){ const T = d.trays || [], C = d.cables || []; if(T.some(t => _tnIs(t) || _tnBur(t)) || C.some(c => Number(c.z) < 0 || c.cd && c.cd.m === "hdpe")) return true; const U = new Set((d.items || []).filter(i => /^ugr_/.test(i.k || "")).map(i => i.id)); return U.size > 0 && C.some(c => U.has(c.from) || U.has(c.to)); }
+// Does one see a cable go up from the ground to this device? In a pole it goes inside, in a handhole it stays below
+function _tnRises(it){ const K = it && dwKind(it.k), p = it && it.p || {}; return !!K && !K.under && !K.pole && !p.onpole && !p.pole && it.k !== "lt_pole" && !DW3_CEIL.has(it.k) && !/^(ugr_|site_|rd_|pk_)/.test(it.k); }
+// The point so far along a trench and so far to the right of its middle (m); at a corner where the two sides meet
+function _tnPt(q, s, x){
+  const G = q.G; for(let i = 1; i < G.length; i++) if(Math.abs(s - G[i].s0) < 1e-6){ const a = G[i - 1], b = G[i], mx = a.uy + b.uy, my = -(a.ux + b.ux), l = Math.hypot(mx, my); if(l < 0.3) break; const k = Math.min(2.5, l / Math.max(0.2 * l, mx * a.uy - my * a.ux)); return [b.a[0] + mx / l * x * k, b.a[1] + my / l * x * k]; }
+  const g = G.find(g => s <= g.s0 + g.L + 1e-9) || G[G.length - 1], k = s - g.s0; return [g.a[0] + g.ux * k + g.uy * x, g.a[1] + g.uy * k - g.ux * x];
+}
+// The place of a line in a trench (mm: x to the right, y over the bed): its own at the section, else that of another one which is not here, else a free one beside them
+function _tnSlot(q, l, i, h){
+  const V = q.V, D = l.D, H = l.H, hit = k => k.K.some(z => Math.min(z[1], h.s1) - Math.max(z[0], h.s0) > 0.15), e = q.tk.find(k => k.l === l && k.i === i); if(e){ e.K.push([h.s0, h.s1]); return e; }
+  const R = Math.max(0, V.w / 2 - D / 2 - 5), put = (x, y) => { const n = {l, i, x, y, D, H, g:l.g, K:[[h.s0, h.s1]]}; q.tk.push(n); return n; }, free = (x, y) => Math.abs(x) <= R && !q.tk.some(k => hit(k) && Math.abs(x - k.x) < (D + k.D) / 2 + 4 && y < k.y + k.H + 4 && k.y < y + H + 4);
+  for(const k of q.tk.slice()) if(k.g === l.g && free(k.x, k.y)) return put(k.x, k.y); const o = Math.max(-R, Math.min(R, -h.off * 1000 + i * (D + DW_TN.gap)));
+  for(const y of [0, V.H + 20]) for(let k = 0; k <= 2 * R; k += 10) for(const x of k ? [o - k, o + k] : [o]) if(free(x, y)) return put(x, y); return put(o, 0);
+}
+// The way of each line in the ground, in the metres of the scene: its place in each trench it lies in, and from one trench to the next. → Map(id → [{Q, i: which of n, g: which part in the ground}])
+function _tnWays(M, x0, y0){
+  const out = new Map(); M.T.forEach(q => { q.tk = q.V.S.filter(e => e.h).map(e => ({l:e.h.l, i:e.i, x:e.x, y:e.y, D:e.D, H:e.H, g:e.h.l.g, K:[[e.h.s0, e.h.s1]]})); });
+  const way = (l, i, a, b) => {
+    const H = l.iv.map(h => _tnClip(h, a, b)).filter(Boolean).sort((p, q) => p.a - q.a), Q = [], put = (p, z) => { const e = Q[Q.length - 1]; if(!e || Math.hypot(e[0] - p[0] - x0, e[1] - p[1] - y0, e[2] - z) > 0.01) Q.push([p[0] + x0, p[1] + y0, z]); }; let z = DW_TN.z;
+    H.forEach((h, n) => {
+      const q = h.q, V = q.V, e = h.du ? _tnSlot(q, h.du, 0, h) : _tnSlot(q, l, i, h), len = h.s1 - h.s0, t0 = n ? Math.min(0.3, len / 3) : 0, t1 = n < H.length - 1 ? Math.min(0.3, len / 3) : 0, A = h.rev ? h.s1 - t0 : h.s0 + t0, B = h.rev ? h.s0 + t1 : h.s1 - t1, v = q.G.slice(1).map(g => g.s0).filter(s => s > Math.min(A, B) + 0.02 && s < Math.max(A, B) - 0.02); if(h.rev) v.reverse();
+      const z1 = -(V.cv + V.H - e.y - e.H / 2) / 1000, f = n ? H[n - 1].b : a, w = _tnSub(l.G, f, h.a); if(!n) z = z1; if(h.a - f > (n ? 1 : 0.12)) w.slice(n ? 1 : 0, -1).forEach(p => put(p, z)); z = z1; [A, ...v, B].forEach(s => put(_tnPt(q, s, e.x / 1000), z)); });
+    const f = H.length ? H[H.length - 1].b : a; if(b - f > (H.length ? 0.12 : 0)) _tnSub(l.G, f, b).slice(H.length ? 1 : 0).forEach(p => put(p, z)); return Q;
+  };
+  M.lines.slice().sort((a, b) => (a.c ? 1 : 0) - (b.c ? 1 : 0)).forEach(l => { const L = []; (l.gr || [{a:0, b:l.len}]).forEach((g, k) => { for(let i = 0; i < Math.min(12, l.n); i++){ const Q = way(l, i, g.a, g.b); if(Q.length > 1) L.push({Q, i, g:k, l}); } }); out.set(l.o.id, L); }); return out;
+}
+// What the 3D view draws in place of the drawing: without the trenches and what lies in the ground; of a cable the parts over the ground, each with the place where it comes out of it.
+// gr: 1 its start, 2 its end comes out of the ground · gn: the way out of the wall there · gz: how deep it begins · gl: its lane · gx: moved so far aside (m)
+function _tn3(S, root, X, Y){
+  const d = S && S.d, hid = S && typeof dwHdOn === "function" ? dwHdOn(S) : 0; if(!d || d.tn3) return null; let A = S.tnA; if(A && A.src === d && A.root === root && A.hid === hid) return A.M ? A : null; A = S.tnA = {src:d, root, hid};
+  try{
+    if(!dwUpm(d) || !_tnAny(d)) return null; const M = dwTnModel(d), u = M.u; if(!M.lines.length && !M.T.length) return null; const x0 = X(0), y0 = Y(0); if(hid){ A.W = dwTnModel(d, dwTnDig(d)); A.way = _tnWays(A.W, x0, y0); }
+    const by = new Map(M.lines.filter(l => l.c && l.gr.length).map(l => [l.o.id, l])), it = new Map((d.items || []).map(i => [i.id, i])), own = new Set((d.trays || []).filter(t => _tnIs(t) || _tnBur(t)).map(t => t.id)), ln = new Map(), out = [], nth = (x, y) => { const k = Math.round(x / 0.12) + "," + Math.round(y / 0.12), n = ln.get(k) || 0; ln.set(k, n + 1); return n; };
+    (d.cables || []).forEach(c => {
+      const l = by.get(c.id); if(!l){ out.push(c); return; } const I = l.gr, n = l.len, W = (A.way && A.way.get(c.id) || []).filter(w => !w.i), zz = (i, e) => { const w = W.find(w => w.g === i); return w ? w.Q[e ? w.Q.length - 1 : 0][2] : -0.1; }, base = Object.assign({}, l.o, {tr:(l.o.tr || []).filter(id => !own.has(id))});
+      const piece = (a, b, i, j) => { const P = _tnSub(l.G, a, b); if(P.length < 2) return; const g = I[i], h = I[j], e = P[g ? 0 : P.length - 1]; out.push(Object.assign({}, base, {pts:P.flatMap(p => [p[0] * u, p[1] * u]), from:g ? "" : c.from, to:h ? "" : c.to, gr:(g ? 1 : 0) + (h ? 2 : 0), gn:[g && g.nb, h && h.na], gz:[g ? zz(i, 1) : 0, h ? zz(j, 0) : 0], gl:nth(e[0], e[1])})); };
+      let s = 0; I.forEach((g, i) => { if(g.a - s > 0.05) piece(s, g.a, i - 1, i); s = g.b; }); if(n - s > 0.05) piece(s, n, I.length - 1, -1);
+      [0, 1].forEach(e => {      // up to a device that stands outdoors
+        const g = I[e ? I.length - 1 : 0]; if(e ? n - g.b > 0.05 : g.a > 0.05) return; const q = it.get(e ? c.to : c.from); if(!_tnRises(q)) return; const E = typeof dwPoBoxAt === "function" && dwPoBoxAt(q, d) || typeof dwOwEnd === "function" && dwOwEnd(q, d) || typeof _cwOutlet === "function" && _cwOutlet(q, d), P = l.P[e ? l.P.length - 1 : 0], p = E ? [E[0], E[1]] : [P[0] * u, P[1] * u], f = dwCkFace(q, d), k = nth(p[0] / u, p[1] / u), o = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * (l.D / 1000 + 0.007), t = f ? [-f[1], f[0]] : [1, 0];
+        out.push(Object.assign({}, base, {pts:[p[0], p[1], p[0], p[1]], tr:[], lv:"", dn:"", z:0.03, from:"", to:q.id, gr:1, gn:[f, null], gz:[zz(e ? I.length - 1 : 0, e), 0], gx:k ? [t[0] * o, t[1] * o] : null}));
+      });
+    });
+    A.M = M; A.x0 = x0; A.y0 = y0; A.n = out; A.d = Object.assign({}, d, {tn3:1, cables:out, trays:(d.trays || []).filter(t => !own.has(t.id))}); return A;
+  }catch(e){ console.warn("3d trench", e); return null; }
+}
+function _tnOver(root, X, Y, f){ const S = _dw3, A = S && _tn3(S, root, X, Y); if(!A) return f(null); S.d = A.d; try{ return f(A); } finally { S.d = A.src; } }
+if(typeof dw3MepTrays === "function"){ const _tnTr0 = dw3MepTrays; dw3MepTrays = function(root, X, Y, mat){ return _tnOver(root, X, Y, () => _tnTr0(root, X, Y, mat)); }; }
+if(typeof dw3RtConduit === "function"){ const _tnCd0 = dw3RtConduit; dw3RtConduit = function(root, X, Y, mat, ceilOf){ return _tnOver(root, X, Y, () => _tnCd0(root, X, Y, mat, ceilOf)); }; }
+if(typeof dw3RtCables === "function"){
+  const _tnCb0 = dw3RtCables; dw3RtCables = function(root, X, Y, mat, ceilOf){
+    const r = _tnOver(root, X, Y, () => _tnCb0(root, X, Y, mat, ceilOf)), S = _dw3, A = S && S.tnA; if(!A || !A.M || A.root !== root || S.d !== A.src || S.opt && S.opt.cab === false) return r;
+    const way = S.ckP || (S.ckP = new Map()); A.M.lines.forEach(l => { if(!l.c || !l.gr.length) return; const Q = A.way ? (A.way.get(l.o.id) || []).filter(w => !w.i).map(w => w.Q) : l.gr.map(g => _tnSub(l.G, g.a, g.b)).filter(P => P.length > 1).map(P => P.map(p => [p[0] + A.x0, p[1] + A.y0, 0.05 + dwSiteGroundZ({x:p[0] * A.M.u, y:p[1] * A.M.u}, A.src)])); if(!way.has(l.o.id)) way.set(l.o.id, []); way.get(l.o.id).push(...Q); }); return r;      // the whole way, for the walk and the light on it
+  };
+}
+if(typeof _dw3Devices === "function"){ const _tnDv0 = _dw3Devices; _dw3Devices = function(root, X, Y, mat){ const r = _tnDv0(root, X, Y, mat); try{ _tnOpen(_dw3, root, X, Y, (c, o) => { const m = mat(c, o); m.userData.dv = 1; return m; }); }catch(e){ console.warn("3d open trench", e); } return r; }; }
+
+// ── The open trench ─────────────────────────────────────────────────────────
+// How far a trench goes on past its end to meet another one (m): to its middle, at a corner to its far side
+function _tnReach(q, e, T){
+  const g = q.G[e ? q.G.length - 1 : 0], E = e ? g.b : g.a, o = e ? [g.ux, g.uy] : [-g.ux, -g.uy]; let m = 0;
+  T.forEach(p => { if(p !== q) p.G.forEach((k, i) => { const t = Math.max(0, Math.min(k.L, (E[0] - k.a[0]) * k.ux + (E[1] - k.a[1]) * k.uy)), x = k.a[0] + k.ux * t - E[0], y = k.a[1] + k.uy * t - E[1]; if(Math.hypot(x, y) > p.hw + 0.35) return; const a = Math.max(0, x * o[0] + y * o[1]), n = Math.abs(o[0] * k.uy - o[1] * k.ux), c = i === 0 && t < 0.05 || i === p.G.length - 1 && t > k.L - 0.05; m = Math.max(m, a + (n < 0.3 ? 0.02 : c ? p.hw * n : 0)); }); }); return Math.min(m, 1.2);
+}
+// What of the line A–B lies over the openings Z [{p: four corners, z: how deep}]: [[from, to, z]], as parts of 1
+function _tnCutBy(A, B, Z){
+  const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, o = [];
+  Z.forEach(q => { let a = 0, b = 1; for(let i = 0; i < 4 && b > a; i++){ const p = q.p[i], r = q.p[(i + 1) % 4], ex = r[0] - p[0], ey = r[1] - p[1], l = Math.hypot(ex, ey); if(l < 1e-6) continue; const nx = -ey / l, ny = ex / l, f = (A[0] - p[0]) * nx + (A[1] - p[1]) * ny - 0.004, h = f + dx * nx + dy * ny; if(f < 0 && h < 0) b = -1; else if(f < 0) a = Math.max(a, f / (f - h)); else if(h < 0) b = Math.min(b, f / (f - h)); } if((b - a) * L > 0.004) o.push([a, b, q.z]); }); return o;
+}
+// A flat shape without what lies over the four corners q; both go round to the left
+function _tnMinus(P, q){
+  const ar = O => O.reduce((s, a, i) => { const b = O[(i + 1) % O.length]; return s + a[0] * b[1] - a[1] * b[0]; }, 0) / 2, out = []; let I = P;
+  for(let i = 0; i < 4 && I.length > 2; i++){ const p = q[i], r = q[(i + 1) % 4], nx = p[1] - r[1], ny = r[0] - p[0], cut = s => { const o = []; I.forEach((a, k) => { const b = I[(k + 1) % I.length], fa = ((a[0] - p[0]) * nx + (a[1] - p[1]) * ny) * s, fb = ((b[0] - p[0]) * nx + (b[1] - p[1]) * ny) * s; if(fa >= 0) o.push(a); if(fa * fb < 0){ const t = fa / (fa - fb); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }); return o; }, O = cut(-1); if(O.length > 2 && ar(O) > 1e-5) out.push(O); I = cut(1); }
+  return I.length > 2 && ar(I) > 1e-5 ? out : [P];
+}
+// The steps at the section: from the whole ground down to the sand, one layer each. {s: where it begins, dir, st: how long a step is, L: [{z: how deep its top is (mm), k: what it is, tape}]}; null: there is no room for them
+function _tnSteps(q){
+  const V = q.V, g = q.G.find(z => q.sec <= z.s0 + z.L + 1e-6) || q.G[q.G.length - 1], z = q.S.find(z => q.sec >= z.a - 1e-6 && q.sec <= z.b + 1e-6) || {a:0, b:q.L}, a = Math.max(g.s0 + (g.s0 > 0 ? q.hw * 1.3 : 0), z.a, q.in[0]), b = Math.min(g.s0 + g.L - (g !== q.G[q.G.length - 1] ? q.hw * 1.3 : 0), z.b, q.in[1]), L = []; let y = 0; V.L.forEach(l => { if(l.h > 0){ L.push({z:y, k:l.k}); y += l.h; } });
+  const ys = V.cv - V.cs; if(ys > y + 10){ L.push({z:y, k:"fill"}); const T = V.tapes.map(e => e.d).filter(v => v > y + 15 && v < ys - 10); if(T.length) L.push({z:Math.min(...T), k:"fill", tape:1}); } L.push({z:Math.max(y, ys), k:V.con ? "conc" : "sand", sand:1});
+  const f = b - q.sec, r = q.sec - a, dir = f >= L.length * 0.45 || f >= r ? 1 : -1, st = Math.min(0.6, ((dir > 0 ? f : r) - 0.08) / L.length); return st < 0.2 ? null : {s:q.sec, dir, st, L};
+}
+// The tape with its words, 960 × 150 mm of it
+const _tnTx = {};
+function _tnTapeMat(K, mat, k){
+  const [, c, ink, lb] = k.split("|"); let t = null; if(typeof document !== "undefined" && typeof THREE.CanvasTexture === "function") try{
+    if(!_tnTx[k] || typeof dw3CvOk === "function" && !dw3CvOk(_tnTx[k].image)){ const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 160; const g = typeof dw3Cv === "function" ? dw3Cv(cv) : cv.getContext("2d"); g.fillStyle = c; g.fillRect(0, 0, 1024, 160); g.fillStyle = ink; let h = 74; g.textAlign = "center"; g.textBaseline = "middle"; do { g.font = `700 ${h}px Arial, sans-serif`; h -= 2; } while(h > 20 && g.measureText(lb).width > 960); g.fillText(lb, 512, 84); g.fillRect(0, 8, 1024, 6); g.fillRect(0, 146, 1024, 6); const x = new THREE.CanvasTexture(cv); x.wrapS = THREE.RepeatWrapping; x.anisotropy = 8; x.userData = {keep:1}; if(THREE.sRGBEncoding) x.encoding = THREE.sRGBEncoding; _tnTx[k] = x; } t = _tnTx[k];
+  }catch(e){ t = null; }
+  const m = mat(t ? "#FFFFFF" : c, t ? {map:t} : {}); m.name = "Warning tape"; m.userData = Object.assign(m.userData || {}, {rl:{m:"plastic"}}); return m;
+}
+function _tnOpen(S, root, X, Y, mat){
+  const A = S && typeof _dwTsSoup === "function" ? _tn3(S, root, X, Y) : null; if(!A || !A.way) return; const d = A.src, W = A.W, u = W.u, all = A.hid === 2, K = _dw3MdKit(mat), B = _dwTsSoup(), J = {K, mat, mt:new Map()}, {x0, y0} = A, cab = !S.opt || S.opt.cab !== false, T = W.T, at = (p, z) => [p[0] + x0, p[1] + y0, z], n0 = root.children.length,
+    quad = (k, a, b, c, e) => { const f = Math.abs(a[2] - e[2]) < 1e-6 && Math.abs(a[2] - c[2]) < 1e-6, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, uv = p => f ? [p[0], p[1]] : [p[0] * x + p[1] * y, p[2]]; B.quad(k, a, b, c, e, uv(a), uv(b), uv(c), uv(e)); };      // with its picture in metres
+  // the ducts and the cables. A cable ends where the piece over the ground begins
+  W.lines.forEach(l => { if(l.c && !cab) return; (A.way.get(l.o.id) || []).forEach(w => {
+    let Q = w.Q.slice(); if(l.c){ const g = l.gr[w.g], up = (S.ckP && S.ckP.get(l.o.id) || []).filter(P => !w.l.c || P !== w.Q), z = [Q[0], Q[Q.length - 1]].map((e, i) => { let b = null; up.forEach(P => [P[0], P[P.length - 1]].forEach(p => { const v = Math.hypot(p[0] - e[0], p[1] - e[1]); if(v < 0.8 && Math.abs(p[2] - w.Q[i ? w.Q.length - 1 : 0][2]) < 0.02 && !w.Q.includes(p) && (!b || v < b.v)) b = {p, v}; })); return b; }); if(z[0]) Q.unshift(z[0].p); if(z[1]) Q.push(z[1].p);
+      [[g.a < 0.05, 0], [g.b > l.len - 0.05, 1]].forEach(([on, e]) => { if(!on || z[e]) return; const by = id => (d.items || []).find(i => i.id === id), it = by(e ? l.o.to : l.o.from), o = it && it.p || {}, po = it && (by(o.pole || o.onpole) || ((dwKind(it.k) || {}).pole || it.k === "lt_pole") && it), p = po ? [po.x / u, po.y / u] : l.P[e ? l.P.length - 1 : 0], v = Q[e ? Q.length - 1 : 0][2], L = [at(p, v)]; if(po) L.push(at(p, 0.02)); if(e) Q.push(...L); else Q.unshift(...L.reverse()); }); }
+    Q = Q.filter((p, i) => !i || Math.hypot(p[0] - Q[i - 1][0], p[1] - Q[i - 1][1], p[2] - Q[i - 1][2]) > 0.004); if(Q.length < 2) return; const r = l.D / 2000;
+    if(l.k === "b"){ for(let i = 1; i < Q.length; i++) B.bar("galv", Q[i - 1], Q[i], l.D / 1000, l.H / 1000); return; }
+    if(l.k === "d"){ const s = l.own ? Object.assign({m:"plastic", nm:"Conduit"}, dwCdOf(l.o)) : dwCkSkin(l.o); _ckTube(B, `cd|${s.c}|${s.r || r}|${s.m}|${s.nm}`, _rlBend(Q, Math.max(0.25, r * 8), 8), s.r || r, 18, 1); return; }
+    _ckTube(B, _ckKey(J, (DW_CABLES[l.o.t] || DW_CABLES.cat6).c, r), _rlBend(Q, Math.max(0.06, r * 12), 5), r, 10, 1); }); });
+  const tape = (q, e, s0, s1, z) => { const Tp = dwTnTape(q.t, e.g), w = Math.min(DW_TN.tape, q.V.w / e.n - 20) / 2000, k = `tp|${Tp.c}|${Tp.i}|${Tp.lb.replace(/\|/g, " ")}`, v = [s0, ...q.G.slice(1).map(g => g.s0).filter(s => s > s0 + 0.02 && s < s1 - 0.02), s1]; for(let i = 0; i < e.n; i++){ const x = (e.x + (i - (e.n - 1) / 2) * Math.max(w * 2000 + 60, e.k.w / e.n)) / 1000; for(let j = 1; j < v.length; j++) B.quad(k, at(_tnPt(q, v[j - 1], x + w), z), at(_tnPt(q, v[j], x + w), z), at(_tnPt(q, v[j], x - w), z), at(_tnPt(q, v[j - 1], x - w), z), [v[j - 1] / 0.96, 0], [v[j] / 0.96, 0], [v[j] / 0.96, 1], [v[j - 1] / 0.96, 1]); } };
+  const tiles = (q, s0, s1) => q.V.K.forEach(k => { if(!k.tile) return; const lo = Math.max(-q.V.w / 2 + 5, k.x - k.w / 2 - 50) / 1000, hi = Math.min(q.V.w / 2 - 5, k.x + k.w / 2 + 50) / 1000, z = -(k.top - q.V.cs) / 1000 + DW_TN.tile / 2000, n = Math.max(1, Math.round(Math.abs(s1 - s0) / 0.3)); for(let i = 0; i < n; i++){ const a = s0 + (s1 - s0) * (i + 0.02) / n, b = s0 + (s1 - s0) * (i + 0.98) / n; B.bar("tile", at(_tnPt(q, a, (lo + hi) / 2), z), at(_tnPt(q, b, (lo + hi) / 2), z), hi - lo, DW_TN.tile / 1000); } });
+  if(all){ T.forEach(q => { if(!(d.trays || []).includes(q.t)) return; q.V.tapes.forEach(e => tape(q, e, 0, q.L, -e.d / 1000)); q.G.forEach(g => tiles(q, g.s0, g.s0 + g.L)); }); }
+  else {
+    const bare = S.opt && S.opt.bl ? typeof _dwB3Out === "function" && _dwB3Out(d) ? -0.02 : -0.16 : -0.03, top = (a, b) => { let z = 0; for(let k = 0; k <= 6; k++) z = Math.max(z, dwSiteGroundZ({x:(a[0] + (b[0] - a[0]) * k / 6) * u, y:(a[1] + (b[1] - a[1]) * k / 6) * u}, d)); return z > 0 ? z : dwRoomOfPt(d, (a[0] + b[0]) / 2 * u, (a[1] + b[1]) / 2 * u) ? 0.004 : bare; }, sky = [];
+    T.forEach((q, i) => { q.no = i; q.hw = q.V.w / 2000; q.zb = (q.V.cv + q.V.H) / 1000; const E = q.I.map(h => [h.s0, h.s1]).filter(h => h[0] <= q.sec && h[1] >= q.sec); q.in = E.length ? [Math.max(...E.map(h => h[0])), Math.min(...E.map(h => h[1]))] : [0, q.L]; });
+    T.forEach(q => {
+      const inn = s => { const p = _tnPt(q, s, 0); return !!dwRoomOfPt(d, p[0] * u, p[1] * u); }, lo = -_tnReach(q, 0, T) + (inn(0) && !inn(0.4) ? 0.05 : 0), hi = q.L + _tnReach(q, 1, T) - (inn(q.L) && !inn(q.L - 0.4) ? 0.05 : 0), vs = q.G.slice(1).map(g => g.s0), k = new Set([lo, hi, ...vs]); q.S.slice(1).forEach(z => { if(z.a > lo + 0.1 && z.a < hi - 0.1 && !vs.some(v => Math.abs(v - z.a) < q.hw * 1.2)) k.add(z.a); }); q.bk = _tnSteps(q); if(q.bk) for(let i = 0; i <= q.bk.L.length; i++) k.add(q.bk.s + q.bk.dir * q.bk.st * i);
+      const s = [...k].sort((a, b) => a - b).filter((v, i, L) => !i || v - L[i - 1] > 1e-4); q.bay = []; for(let i = 1; i < s.length; i++){ const a = s[i - 1], b = s[i], m = (a + b) / 2, z = q.S.find(z => m >= z.a && m <= z.b) || q.S[m < 0 ? 0 : q.S.length - 1] || {su:q.su}, su = DW_TN_SU[q.t.su] ? q.t.su : z.su; q.bay.push({a, b, su, gt:top(_tnPt(q, a, 0), _tnPt(q, b, 0)), p:[_tnPt(q, a, q.hw), _tnPt(q, b, q.hw), _tnPt(q, b, -q.hw), _tnPt(q, a, -q.hw)], z:q.zb, kept:!!q.bk && Math.abs(m - q.bk.s - q.bk.dir * q.bk.st / 2) < 1e-3}); }
+      const P = q.bay.flatMap(v => v.p); q.bb = [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];
+    });
+    T.forEach(q => {
+      const near = T.filter(p => p !== q && p.bb[0] < q.bb[2] && p.bb[2] > q.bb[0] && p.bb[1] < q.bb[3] && p.bb[3] > q.bb[1]), Z = near.flatMap(p => p.bay), zb = -q.zb;
+      // a wall from a to b, what is open there already left out: the layers of the ground, darker further down
+      const wall = (a, b, v) => { const O = _tnCutBy(a, b, Z), L = Math.hypot(b[0] - a[0], b[1] - a[1]), cut = [...new Set([0, 1, ...O.flatMap(o => [o[0], o[1]])])].sort((p, q) => p - q), pt = t => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; for(let i = 1; i < cut.length; i++){
+        if((cut[i] - cut[i - 1]) * L < 0.012) continue; const m = (cut[i] + cut[i - 1]) / 2, z = O.reduce((s, o) => m > o[0] && m < o[1] ? Math.max(s, o[2]) : s, 0); if(z > q.zb - 0.005) continue; const p = pt(cut[i - 1]), r = pt(cut[i]), Y = v.su === q.su ? q.V.L : DW_TN_SU[v.su].L.map(l => ({k:l[0], h:l[2]})); let y = v.gt + 0.012; const band = (k, y1) => { const hi = Math.min(y, z ? -z : 9), lo = Math.max(y1, zb); if(hi - lo > 0.001) quad(k, at(p, lo), at(r, lo), at(r, hi), at(p, hi)); y = y1; };
+        let y0 = v.gt; Y.forEach(l => { if(l.h > 0) band(l.k, y0 -= l.h / 1000); }); const h = y - zb; ["g0", "g1", "g2"].forEach((k, i) => band(k, i === 2 ? zb : y - h / 3)); if(!z){ const w = 0.04 / (L || 1), nx = -(b[1] - a[1]) * w, ny = (b[0] - a[0]) * w, e = v.gt + 0.012; quad("rim", at(p, e), at(r, e), at([r[0] + nx, r[1] + ny], e), at([p[0] + nx, p[1] + ny], e)); } } };
+      q.bay.forEach((v, i) => { if(v.kept) return; wall(v.p[3], v.p[2], v); wall(v.p[1], v.p[0], v); if(!i) wall(v.p[0], v.p[3], v); if(i === q.bay.length - 1) wall(v.p[2], v.p[1], v); sky.push(v);
+        let F = [v.p]; near.forEach(p => { if(p.zb > q.zb + 0.005 || Math.abs(p.zb - q.zb) <= 0.005 && p.no < q.no) p.bay.forEach(o => { F = F.flatMap(f => _tnMinus(f, o.p)); }); }); F.forEach(f => { for(let k = 2; k < f.length; k += 2) quad(q.V.con ? "conc" : "sand", at(f[0], zb), at(f[k - 1], zb), at(f[k], zb), at(f[k + 1] || f[k], zb)); }); });
+      // the steps
+      const b = q.bk; if(!b) return; const g = (q.bay.find(v => v.kept) || {gt:0}).gt, s = i => b.s + b.dir * b.st * i, zt = i => i < b.L.length ? g - b.L[i].z / 1000 : zb, face = (k, c, hi, lo, a, e) => { if(hi - lo > 0.001) quad(k, at(_tnPt(q, c, a == null ? q.hw : a), lo), at(_tnPt(q, c, e == null ? -q.hw : e), lo), at(_tnPt(q, c, e == null ? -q.hw : e), hi), at(_tnPt(q, c, a == null ? q.hw : a), hi)); };
+      b.L.forEach((l, i) => { face(l.k, s(0), zt(i), zt(i + 1)); face(l.k, s(i + 1), zt(i), zt(i + 1)); if(!i) return; const p = [s(i), s(i + 1)].sort((x, y) => x - y), z = zt(i); quad(l.k, at(_tnPt(q, p[0], q.hw), z), at(_tnPt(q, p[1], q.hw), z), at(_tnPt(q, p[1], -q.hw), z), at(_tnPt(q, p[0], -q.hw), z));
+        if(l.tape) q.V.tapes.forEach(e => { if(Math.abs(e.d - l.z) < 2) tape(q, e, p[0], p[1], z + 0.004); }); if(l.sand) tiles(q, s(i), s(i) + (s(i + 1) - s(i)) * 0.6); });
+      const f = b.s - b.dir * 0.002; q.V.tapes.forEach(e => { const w = Math.min(DW_TN.tape, q.V.w / e.n - 20) / 2000, c = dwTnTape(q.t, e.g).c; for(let i = 0; i < e.n; i++){ const x = (e.x + (i - (e.n - 1) / 2) * Math.max(w * 2000 + 60, e.k.w / e.n)) / 1000; face(`cl|${c}|Warning tape`, f, g - e.d / 1000 + 0.005, g - e.d / 1000 - 0.005, x + w, x - w); } }); q.V.K.forEach(k => { if(k.tile) face("tile", f, -(k.top - q.V.cs - DW_TN.tile) / 1000, -(k.top - q.V.cs) / 1000, Math.min(q.V.w / 2 - 5, k.x + k.w / 2 + 50) / 1000, Math.max(-q.V.w / 2 + 5, k.x - k.w / 2 - 50) / 1000); });
+    });
+    // the sheet over the openings
+    if(sky.length){ const p = [], n = [], ix = []; sky.forEach(v => { const o = p.length / 3; v.p.forEach(c => { p.push(...at(c, v.gt + 0.003)); n.push(0, 0, 1); }); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }); const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); G.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3)); G.setIndex(ix); const m = new THREE.Mesh(G, new THREE.MeshBasicMaterial({colorWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-8, side:THREE.DoubleSide})); m.material.name = "Opening"; m.material.userData = {noex:1, lin:1}; m.userData = {nb:1, tnq:sky.map(v => v.p.map(c => [c[0] + x0, c[1] + y0]))}; m.renderOrder = -19; m.castShadow = m.receiveShadow = false; A.sky = m; }
+  }
+  B.build(root, K, k => { if(/^(cw|cd)\|/.test(k) || k === "galv") return dwCkMat(J, k); if(k.slice(0, 3) === "cl|") return dwCkMat(J, k); const D = DW_TN_3[k], m = D ? K.F ? K.F(D[0], D[1], "", D[3]) : mat(D[0]) : _tnTapeMat(K, mat, k); if(D && D[2] && K.F && !m.map) m.map = dwRlTex(D[2]); m.side = THREE.DoubleSide; return m; });
+  for(let i = n0; i < root.children.length; i++){ const o = root.children[i]; o.castShadow = false; o.receiveShadow = true; if(!all) o.renderOrder = -20; o.userData.tn3 = 1; } if(A.sky){ root.add(A.sky); A.sky = null; }
+}
 Object.assign(window, {dwTnHalf, dwTnModel, dwTnSec, dwTnBox, dwTnChecks, dwTnDig, dwTnQty, dwMepNewTray, dwMepTrayHint, dwMepTrayHTML, dwMepTrayPrims, dwMepTraySize, dwMepTrayFill, dwMepLegend, dwMepLegendSym, dwMepBoq, dwMepOnTrayDelete, dwNotePrims, dwPropsNoteHTML, dwEdChanged, dwRtCondBoq, dwGsBoq, dwGsSheetPages, dwGsPaint, dwGsEmptyNote, dwGsMenuItems, dwGsSheets});
 
 window._dwNetReady = _dwNetReady;

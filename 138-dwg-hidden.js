@@ -126,14 +126,14 @@ function dwHdChase(J, W, r){
 
 // ── The switch ──────────────────────────────────────────────────────────────
 const _hdIn = q => q && (q.lv === "sl" || q.dn === "in");
-// What of a drawing can be hidden: {r: rooms with a false ceiling, f: raised floors, c: cables and runs in the slab or in walls}
-function dwHdAny(d){ return {r:(d.rooms || []).filter(dwHdCl).length, f:(d.zones || []).filter(z => z.t === "rf" && (z.pts || []).length >= 6).length, c:(d.cables || []).filter(_hdIn).length + (d.trays || []).filter(_hdIn).length}; }
-const _hdHas = S => (S.bl ? S.bl.F : [S.d]).some(d => { const a = dwHdAny(d); return (a.r || a.c) && ((d.cables || []).length || (d.trays || []).length) || a.f; });
-// The cables and runs of the model that is shown of which a part is hidden
+// What of a drawing can be hidden: {r: rooms with a false ceiling, f: raised floors, c: cables and runs in the slab or in walls, g: something lies in the ground (139)}
+function dwHdAny(d){ return {r:(d.rooms || []).filter(dwHdCl).length, f:(d.zones || []).filter(z => z.t === "rf" && (z.pts || []).length >= 6).length, c:(d.cables || []).filter(_hdIn).length + (d.trays || []).filter(_hdIn).length, g:typeof _tnAny === "function" && _tnAny(d) ? 1 : 0}; }
+const _hdHas = S => (S.bl ? S.bl.F : [S.d]).some(d => { const a = dwHdAny(d); return (a.r || a.c) && ((d.cables || []).length || (d.trays || []).length) || a.f || a.g; });
+// The cables and runs of the model that is shown of which a part is hidden, and where: {c, r, w: [words]}
 function dwHdCount(S){
-  const C = new Set(), R = new Set(), d = S.d, M = S.hdM && S.hdM.M, over = P => M && P.some((p, i) => { if(!i) return false; const q = P[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / 0.5)); for(let k = 0; k <= n; k++){ const l = M.at(q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n); if(l > 0 && q[2] + (p[2] - q[2]) * k / n > l + 0.02) return true; } return false; });
-  (d.cables || []).forEach(c => { if(_hdIn(c) || ((S.ckP && S.ckP.get(c.id)) || []).some(over)) C.add(c.id); }); (((S.ckC || {}).L) || []).forEach(q => { if(over(q.Q)) R.add(q.id); }); const u = dwUpm(d) || 1, X = x => (x - S.cx) / u, Y = y => (y - S.cy) / u;
-  (d.trays || []).forEach(t => { if(_hdIn(t)) R.add(t.id); else if(t.t !== "conduit" && M && !R.has(t.id)){ const z = dwTrayZ(t), P = []; for(let i = 0; i + 1 < (t.pts || []).length; i += 2) P.push([X(t.pts[i]), Y(t.pts[i + 1]), z]); if(over(P)) R.add(t.id); } }); return {c:C.size, r:R.size};
+  const C = new Set(), R = new Set(), P0 = new Set(), d = S.d, M = S.hdM && S.hdM.M, into = q => { if(q.lv === "sl") P0.add("in the slab"); if(q.dn === "in") P0.add("in a wall"); return _hdIn(q); }, seen = v => { if(v) P0.add("over a false ceiling"); return v; }, over = P => M && P.some((p, i) => { if(!i) return false; const q = P[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / 0.5)); for(let k = 0; k <= n; k++){ const l = M.at(q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n); if(l > 0 && q[2] + (p[2] - q[2]) * k / n > l + 0.02) return true; } return false; });
+  (d.cables || []).forEach(c => { const a = into(c); if(seen(((S.ckP && S.ckP.get(c.id)) || []).some(over)) || a) C.add(c.id); }); (((S.ckC || {}).L) || []).forEach(q => { if(seen(over(q.Q))) R.add(q.id); }); const u = dwUpm(d) || 1, X = x => (x - S.cx) / u, Y = y => (y - S.cy) / u;
+  (d.trays || []).forEach(t => { if(into(t)) R.add(t.id); else if(t.t !== "conduit" && M && !R.has(t.id)){ const z = dwTrayZ(t), P = []; for(let i = 0; i + 1 < (t.pts || []).length; i += 2) P.push([X(t.pts[i]), Y(t.pts[i + 1]), z]); if(seen(over(P))) R.add(t.id); } }); const G = S.tnA && S.tnA.src === d && S.tnA.M; if(G) G.lines.forEach(l => { if(l.c && !l.gr.length) return; (l.c ? C : R).add(l.o.id); P0.add("in the ground"); }); return {c:C.size, r:R.size, w:["over a false ceiling", "in the slab", "in a wall", "in the ground"].filter(v => P0.has(v))};
 }
 if(typeof dvBarMore === "function"){
   const _hdBar0 = dvBarMore; dvBarMore = window.dvBarMore = function(S, put, btn, tx){
@@ -143,7 +143,7 @@ if(typeof dvBarMore === "function"){
 // Says once what is not seen, with a button that shows it
 function _hdSay(S){
   const st = S && S.ov && S.ov.querySelector(".dw3-stage"); if(!st) return; const old = document.getElementById("hdSay"); if(old) old.remove(); if(S.bl || S.walk || dwHdOn(S)) return; const n = dwHdCount(S), w = (k, a) => k ? `${k} ${a}${k === 1 ? "" : "s"}` : ""; if(!n.c && !n.r) return;
-  const e = document.createElement("div"); e.id = "hdSay"; e.className = "hd-say"; e.innerHTML = `<span>${[w(n.r, "run"), w(n.c, "cable")].filter(Boolean).join(" and ")} partly hidden: over a false ceiling, in the slab or in a wall.</span><button type="button" onclick="dw3dOpt('hid')">Show</button><button type="button" class="hd-x" aria-label="Close" onclick="this.parentNode.remove()">\u2715</button>`; st.appendChild(e); clearTimeout(S.hdT); S.hdT = setTimeout(() => { if(e.parentNode) e.remove(); }, 12000);
+  const e = document.createElement("div"); e.id = "hdSay"; e.className = "hd-say"; e.innerHTML = `<span>${[w(n.r, "run"), w(n.c, "cable")].filter(Boolean).join(" and ")} partly hidden: ${n.w.length > 1 ? n.w.slice(0, -1).join(", ") + " or " + n.w[n.w.length - 1] : n.w[0] || "in the building"}.</span><button type="button" onclick="dw3dOpt('hid')">Show</button><button type="button" class="hd-x" aria-label="Close" onclick="this.parentNode.remove()">\u2715</button>`; st.appendChild(e); clearTimeout(S.hdT); S.hdT = setTimeout(() => { if(e.parentNode) e.remove(); }, 12000);
 }
 const _hdOpen0 = window.dw3dOpen; if(typeof _hdOpen0 === "function"){ window.dw3dOpen = async function(bl){ const was = _dw3; await _hdOpen0(bl); if(_dw3 && _dw3 !== was && _dw3.root) try{ _hdSay(_dw3); }catch(e){ console.warn("hidden parts", e); } }; dw3dOpen = window.dw3dOpen; }
 const _hdOpt0 = window.dw3dOpt; if(typeof _hdOpt0 === "function"){ window.dw3dOpt = function(k){ _hdOpt0(k); const S = _dw3; if(!S || !["hid", "cab", "dev"].includes(k)) return; try{ _hdSay(S); }catch(e){ console.warn("hidden parts", e); } }; dw3dOpt = window.dw3dOpt; }

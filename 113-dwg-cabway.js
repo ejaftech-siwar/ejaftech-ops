@@ -17,7 +17,7 @@ const CW_LANE = 0.042;     // cables that share a way lie so far apart
 const _cwOut = k => /^(ugr_|site_|dt_|rd_|pk_|pole)/.test(k || "");
 // Cables that keep the way they are drawn: pipes, buried ones, those in a conduit, those of the grounds
 function dwCwKeeps(c, d, I, Tr){
-  const T = DW_CABLES[c.t] || {}; if(T.pipe || c.cv || Number(c.z) < 0 || (c.pts || []).length < 4) return true;      // v371: a cable drawn as a curve too
+  const T = DW_CABLES[c.t] || {}; if(T.pipe || c.cv || c.gr || Number(c.z) < 0 || (c.pts || []).length < 4) return true;      // v371: a cable drawn as a curve too
   if((c.tr || []).some(id => /^(conduit|trench)$/.test((Tr.get(id) || {}).t || ""))) return true;
   return [c.from, c.to].some(id => { const it = I.get(id); return it && (_cwOut(it.k) || (it.p || {}).pole); });
 }
