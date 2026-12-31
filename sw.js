@@ -306,7 +306,7 @@ const FILES = /*files*/{
   "min/139-dwg-trench.js":["a350a2b8f30f1768284b4ccc10a84313",101449],
   "min/140-dwg-rforder.js":["679073142a452fc67b9aa884b67b31a3",37674],
   "min/141-dwg-slot.js":["0b929afd57738d1a77e57bf6ecda011f",9913],
-  "min/142-dwg-rframp.js":["07fadf42de3cd5bf2f126407cad2a5c0",35673],
+  "min/142-dwg-rframp.js":["18ec53937a68807d7dab40ac0fc6b9d5",35695],
   "min/48-qhse.js":["1a6a90f843eef0da21c8cb7b819fe409",75883],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],

@@ -53,7 +53,7 @@ const atW=async()=>{await at3();if(!_dw3.walk&&!_dw3.mv){dwWalkOn();await zzz(50
 const w0=D.walls[0],x0c=Math.min(...D.walls.map(w=>w.a[0]))+15,y0c=Math.min(...D.walls.map(w=>w.a[1]))+9;
 const ensure=async()=>{if(!_dwE||!document.getElementById('dwEd')){last='reopen';state.drawings=F;await dwOpen(D.id);await zzz(400)}if(place!=='ed'&&place!=='obj')await(place==='walk'?atW():at3())};
 
-await ensure();const done=new Set(),T0=Date.now(),LIM=70000,TL=()=>Date.now()-T0<LIM;out.where=place;
+await ensure();const done=new Set(),T0=Date.now(),LIM=/^obj/.test(ARG)?200000:70000,TL=()=>Date.now()-T0<LIM;out.where=place;
 const NO=/dw3dClose|dwClose\(|dwWalkOff|dwDelete|dwEdClose|dwExit|docClose|dwBldGo\(|dwOpen\(|dwBldGoFloor/;const h=k=>{let n=0;for(const c of k)n=(n*31+c.charCodeAt(0))>>>0;return n};
 const CLOSED=/^(×|✕|Close|Cancel|← ?Back|←)$/;
 const chk=()=>{const t=document.body.innerText,m=t.match(/\[object Object\]|\bundefined\b|\bNaN\b/);if(m){const q=t.slice(Math.max(0,m.index-60),m.index+30).replace(/\s+/g,' ');if(!done.has('T'+q)){done.add('T'+q);add('TEXT',q)}}};
@@ -109,4 +109,4 @@ if(place==='obj'){   // every new panel: each of its buttons and each choice of 
     out.kinds++}
   out.of=ks.length;
 }else{const L=list().map(kind);const R=[...new Set(L)];L.forEach(k=>done.add(k));await walkIn(R.map(k=>[k]))}
-out.per={queue:Q.length,s:Math.round((Date.now()-T0)/1000)};out.handlers=okH.size;delete out.seen;return out;
+out.per={queue:Q.length,s:Math.round((Date.now()-T0)/1000),cut:!TL()};out.handlers=okH.size;delete out.seen;return out;
