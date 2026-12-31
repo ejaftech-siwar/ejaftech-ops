@@ -127,6 +127,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v375.cjs` checks the code of a sheet, the rack sheets, where a run of containment is, cables and conduits in 3D (needs three.js too), fire alarm loops, the cables of each system, and that texts make way for lines.
   `tests/checks-v376.cjs` checks what stops and what carries the walker, raised floors and their types, what 3D hides and shows, that a cable lies in its conduit, how a system is installed, and trenches: depth, layers, section, quantities, digging, 3D (needs three.js too).
   `tests/checks-v377.cjs` checks what stands on a raised floor, the ways onto it by request, that its order list is what the bill counts, trenches of any width and depth, slots in the asphalt, and that no name is declared in two files (needs three.js too).
+- `CLAUDE.md` — the rules every Claude session on this repository reads first.
+- `tests/tools/` — tools for whoever changes the app; the app does not load them. `tap-through.cjs` taps every panel and
+  window of the drawing part in Chromium and lists what went wrong, `old-drawings.cjs` reads the same drawings with an
+  earlier version and with this one and lists what differs, `checks.cjs` runs single files of checks, and
+  `run-in-app.cjs` runs a script of one's own in the app and takes pictures. How to start each is in its first lines.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the

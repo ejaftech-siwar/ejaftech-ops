@@ -1,0 +1,27 @@
+// Taps every panel and window of the drawing part in the real app and lists what went wrong:
+//   node tests/tools/tap-through.cjs              everything, 78 parts (a long run: put it in the background)
+//   node tests/tools/tap-through.cjs win obj      only these places: obj, win, ed, 3d, walk, kind
+//   node tests/tools/tap-through.cjs win:3:7      only this part
+// JOBS: how many browsers at once (2). Needs Playwright and three.js, like run-in-app.cjs.
+// "stopped at its time" means that a part had more to tap than its 70 seconds allowed: split that place into more parts below.
+const {spawn} = require("child_process"), path = require("path");
+const PARTS = {win: 7, obj: 19, "3d": 6, walk: 12, ed: 10, kind: 24}, want = process.argv.slice(2);
+const wrong = want.filter(a => !(a.split(":")[0] in PARTS)); if(wrong.length){ console.log("No such place: " + wrong.join(", ") + ". There are " + Object.keys(PARTS).join(", ")); process.exit(2); }
+const list = (want.length ? want : Object.keys(PARTS)).flatMap(a => a.includes(":") ? [a] : Array.from({length: PARTS[a]}, (_, i) => `${a}:${i}:${PARTS[a]}`));
+let next = 0, taps = 0, fields = 0, faults = 0;
+const one = () => new Promise(done => {
+  const part = list[next++]; if(!part) return done(false);
+  const p = spawn(process.execPath, [path.join(__dirname, "run-in-app.cjs"), path.join(__dirname, "tap-through.js"), part], {env: {DPR: "1", ...process.env}});
+  let t = ""; p.stdout.on("data", d => t += d); p.stderr.on("data", d => t += d);
+  const clock = setTimeout(() => { t += "\nNot finished after 4 minutes"; p.kill("SIGKILL"); }, 240000);
+  p.on("close", code => {
+    clearTimeout(clock); const line = t.split("\n").find(l => l.startsWith('{"taps"')), L = []; let note = "";
+    if(line){ const o = JSON.parse(line); taps += o.taps; fields += o.sel || 0; L.push(...o.errs, ...o.bad.map(b => "BAD HANDLER | " + b)); note = `${o.taps} taps` + (o.sel ? `, ${o.sel} fields and choices` : "") + (o.per && o.per.s >= 70 ? ", stopped at its time" : ""); }
+    if(!line || code) L.push(...new Set(t.split("\n").filter(l => /^(ERROR|FAILED|LEFT|Not finished)/.test(l) || !line && l).slice(-8)), ...(line ? [] : ["no result"]));
+    faults += L.length; console.log(`${L.length ? "✗" : "✓"} ${part}  ${note}`); L.forEach(l => console.log("    " + l)); done(true);
+  });
+});
+(async () => {
+  await Promise.all(Array.from({length: Math.max(1, +process.env.JOBS || 2)}, async () => { while(await one()); }));
+  console.log(`\n${list.length} parts, ${taps} taps, ${fields} fields and choices, ${faults} faults`); process.exit(faults ? 1 : 0);
+})();
