@@ -892,6 +892,25 @@ ok(true, "light and dark with every accent colour painted");
   const s9 = !sz9.err && !sz9.errs.length && sz9.view && sz9.ld === 0.9 && sz9.z0 === 0 && sz9.on0 === "Ramp,After a landing" && sz9.fits && sz9.tap && sz9.on1 === "Ramp,From the door" && sz9.ld1 === 0 && sz9.z1 > 0.04 && sz9.z1 < 0.09 && sz9.still && sz9.tap2 && sz9.on2 === sz9.on0 && sz9.ld2 === 0.9 && sz9.af === '{"t":"n38","en":"r7"}';
   ok(s9, `v379: a tap on a ramp in 3D lets it begin at the door itself, and after a landing again${s9 ? "" : " \u2014 " + JSON.stringify(sz9).slice(0, 900)}`);
 
+  // v380: a building with two data centres and a power room, from its window to 3D; the feeds of its racks; a module on the plan
+  const s380 = await p8.evaluate(async () => {
+    const o = {errs:[]}, hear = e => o.errs.push(String(e.message || e.reason && e.reason.message || e).slice(0, 160)), wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, nap = ms => new Promise(r => setTimeout(r, ms));
+    const keep = window.fbSave, was = [state.initialized, state.profile]; window.fbSave = async () => "server"; window.addEventListener("error", hear); window.addEventListener("unhandledrejection", hear);
+    try{
+      state.user = Object.assign({}, state.user, {role:"admin"}); state.profile = state.profile || {role:"admin", name:"Test", active:true}; state.initialized = true; state.drawings = []; const sh = () => document.getElementById("dwSheet"), fits = () => sh().scrollWidth <= innerWidth + 1 && [...sh().querySelectorAll("select,input,button")].every(e => { const r = e.getBoundingClientRect(); return !r.width || r.right <= innerWidth + 1 || !!e.closest(".dcp-row"); });
+      dwTplOpen({}); dwTpType("suite"); await nap(500); o.box = /Data centres/.test(sh().innerText) && /Power rooms/.test(sh().innerText); o.fit1 = fits(); spStep("dc", 1); await nap(400); o.three = spAll(_spE.sp).filter(r => r.k === "dc").length; spStep("dc", -1); _spE.open = Object.fromEntries(Object.keys(SP_PARTS).map(k => [k, true])); spDraw(); await nap(400); o.fit2 = fits(); dwSheetClose();
+      const sp = spNew(2, 1), D = _dwTpDocs(dwTplFloors({ty:"suite", sp}), {nm:"Sample building", no:"D-1", paper:"A2"}); D.forEach(x => { x.id = x.id || "t380"; _dwDefaults(x); delete x._ok; }); state.drawings = D; await dwOpen(D[0].id); if(!await wait(() => _dwE && _dwE.els && _dwE.els.svg, 9000)) return Object.assign(o, {err:"the drawing did not open"}); const d = _dwE.d;
+      dwFeedOpen(); const r = d.rooms.find(q => q.use === "dc"); dwFeedFold(r.id, true); await nap(200); o.feeds = /on two sources/.test(sh().innerText); o.fit3 = fits(); dwRmdOpen(r.id); await nap(150); o.data = /Cooling and air/i.test(sh().innerText); o.fit4 = fits(); dwSheetClose();
+      await dw3dOpen(); o.up = await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 60000); let n = 0; _dw3.root.traverse(e => { if(e.isMesh) n++; }); o.mesh = n > 100; dw3dClose(true);
+      dwEdBegin(); d.items.push({id:"mm", k:"dc_mod", x:0, y:-20, a:0, tag:"MDC-01", p:{mo:"hw2000d", nr:8}}); dwEdChanged(); _dwE.sel = {t:"item", id:"mm"}; dwEdPanel(); await nap(150); const p = document.getElementById("dwPanel"); o.mod = d.items.filter(i => i.mg === "mm" && i.mr === "it").length; o.src = /EDOC1100294315/.test(p.textContent); o.fit5 = p.scrollWidth <= innerWidth + 1;
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.removeEventListener("error", hear); window.removeEventListener("unhandledrejection", hear); window.fbSave = keep; try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; state.initialized = was[0]; state.profile = was[1]; }
+    return o;
+  });
+  const n380 = !s380.err && !s380.errs.length && s380.box && s380.three === 3 && s380.feeds && s380.data && s380.up && s380.mesh && s380.mod === 8 && s380.src, f380 = s380.fit1 && s380.fit2 && s380.fit3 && s380.fit4 && s380.fit5;
+  ok(n380, `v380: a building with its data centres is laid out, opens in 3D, its racks have two sources, and a module brings its racks${n380 ? "" : " \u2014 " + JSON.stringify(s380).slice(0, 900)}`);
+  ok(f380, `v380: the planner, the feeds, the data of a room and the panel of a module fit the phone${f380 ? "" : " \u2014 " + JSON.stringify(s380).slice(0, 900)}`);
+
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {
     const o = {}, wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, keep = window.fbSave; window.fbSave = async () => true;

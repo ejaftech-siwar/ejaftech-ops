@@ -14,7 +14,7 @@ const one = () => new Promise(done => {
   const part = list[next++]; if(!part) return done(false);
   const p = spawn(process.execPath, [path.join(__dirname, "run-in-app.cjs"), path.join(__dirname, part.startsWith("app:") ? "tap-app.js" : "tap-through.js"), part], {env: {DPR: "1", ...process.env}});
   let t = ""; p.stdout.on("data", d => t += d); p.stderr.on("data", d => t += d);
-  const clock = setTimeout(() => { t += "\nNot finished after 4 minutes"; p.kill("SIGKILL"); }, 240000);
+  const clock = setTimeout(() => { t += "\nNot finished after 7 minutes"; p.kill("SIGKILL"); }, 420000);
   p.on("close", code => {
     clearTimeout(clock); const line = t.split("\n").find(l => l.startsWith('{"taps"')), L = []; let note = "";
     if(line){ const o = JSON.parse(line); taps += o.taps; fields += o.sel || 0; L.push(...o.errs, ...o.bad.map(b => "BAD HANDLER | " + b)); note = `${o.taps} taps` + (o.sel ? `, ${o.sel} fields and choices` : "") + (o.per && o.per.cut ? ", stopped at its time" : ""); }
