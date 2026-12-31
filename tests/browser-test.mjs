@@ -862,7 +862,7 @@ ok(true, "light and dark with every accent colour painted");
   });
   const sy1 = !sy.err && !sy.errs.length && sy.was === "d1:steps" && sy.add && sy.win === "true,true,true,true" && sy.put && sy.now === "d1:steps,x1:ramp" && sy.deg <= 8 && sy.deg > 7.9 && sy.own && sy.ord === "11";
   ok(sy1, `v378: "Add a ramp" shows where a ramp of 8 degrees fits, puts it beside the steps, which stay, and both are ordered${sy1 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
-  const sy2 = !sy.err && sy.view && sy.top === true && sy.names === 2 && /Ramp/.test(sy.card || "") && /Add a ramp/.test(sy.card || "");
+  const sy2 = !sy.err && sy.view && sy.top === true && sy.names === 2 && /ramp 1 : 7\.1 4\.27 m long, 8\u00B0/.test(sy.card || "") && /Add a ramp/.test(sy.card || "");
   ok(sy2, `v378: in 3D the slope is there with its name, and a tap on it opens it${sy2 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
   const sy3 = !sy.err && sy.del && sy.back === "d1:steps" && sy.hand && sy.fx && sy.pan;
   ok(sy3, `v378: a ramp is taken away again, and one is placed by hand and leads onto the floor${sy3 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
