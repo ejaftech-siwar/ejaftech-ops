@@ -394,7 +394,7 @@ function spFitPw(B, G, S, need, X){
 }
 
 // ── A whole floor of a suite ────────────────────────────────────────────────
-// Fills the drawing of the ground floor: rooms carry the id of what was asked for in _sk (68). Answers what was put in, room by room, and what had no place
+// Fills the drawing of the ground floor: rooms carry the id of what was asked for in _sk, see 68. Answers what was put in, room by room, and what had no place
 function spFill(d, o){
   const sp = o.sp, A = spAll(sp), lv = d.lvl || "GF", B = spBuilder(d, lv), byId = {}, hs = (o.hG || 4.5) - (o.st || 0.25), geo = new Map(), info = {}; if(!d.items) d.items = [];
   d.rooms.forEach(r => { const q = r._sk && A.find(z => z.id === r._sk); delete r._sk; if(!q) return; r.fo = spKeep(q); byId[q.id] = r; const G = spGeo(d, r); if(G) geo.set(q.id, G); });

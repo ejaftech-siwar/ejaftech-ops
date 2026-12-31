@@ -19,6 +19,69 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v380 — 2026-12-31
+Built on v379. No new rule, no new APK. Six new modules, 143 to 148, loaded with the drawing editor.
+
+### Why
+Asked for after v379: a full review of the app; buildings whose ground floor holds one, two, three or more data centres with power rooms between them, each room laid out as one wants it, with its architecture, structure, cooling, power and network; the power of every rack from two sources with the names one gives them; modular data centres of Huawei and of other makers; a truer 3D, and a figure that can come closer to a real person.
+
+### 1. Buildings with data centres and power rooms (143, 144, 68)
+- "Ready-made plan" has **Building with data centres**: how many data centres (1 to 12) and how many power rooms (none to 12). A power room is put between two data centres; every room can be moved, copied, deleted, or put in a second row behind a corridor. Fifteen kinds of room: data centre, power, battery, gas cylinders, meet-me, control, generator, transformer, security, lobby, offices, meeting, store, toilets, other.
+- Each room has its own card: width, depth of its row, clear height, false ceiling, raised floor with ramp or steps, material of its walls, what is between it and the next room (closed wall, sealed cable opening, fixed window, door, passage), doors with their width and which way they open.
+- A data centre is filled at once: rows of racks with hot and cold aisles, closed or open, cooling in the row or at the wall, distribution units, network racks, ladders for power and for data with separate ways, lights, cameras, gas nozzles with their pipes, detectors, call points, leak detection, door access. A power room gets a main board for each source, UPS (N, N+1, 2N), batteries in cabinets or open racks, and the gas cylinders of the data centres where one wants them there.
+- What does not find a place is named, with the room it was for. Nothing is squeezed in.
+- **Fit out this room** does the same in a room that is drawn already, also in old drawings; doing it again takes out only what it put in.
+- A battery cabinet or rack is a kind of its own (`pw_batt`): cells, voltage, Ah, chemistry, the UPS it belongs to.
+
+### 2. Two sources for every rack (145)
+- The sources of a drawing have names and colours of one's own: Source A and Source B, or the name of the line and of the generator. Each main board says which one it is on.
+- **Feeds of the racks** lists all racks by room with feed 1 and feed 2, and changes one, those that are ticked, or all. It says which racks have two sources, one feed, the same source twice, or both feeds through one UPS, and what each source carries when it is the only one left.
+- The colours stand at the back of the racks on the plan, on the cords in 3D, on a sheet of its own and in Excel. "What if it fails" can switch off a whole source.
+
+### 3. The data of a room (146)
+- Architecture, structure, cooling and air, power and light, racks and network, fire and security of each room, read from the drawing. What the drawing cannot know (the load the floor may carry, finishes, temperature) is typed there; nothing is assumed for it. A sheet for each room, and Excel.
+
+### 4. Modular data centres (147)
+- **Huawei** FusionModule500, 800, 1000 (FusionDC1000A, B and C), 2000 with one and two rows, and 2000-S · **Vertiv** SmartCabinet, SmartCabinet ECO, SmartRow 2, SmartAisle · **Schneider Electric** EcoStruxure Micro Data Center 42U, Easy Modular Data Center 20 and 40 ft · **Rittal** RDC-AIO M and L · **Eaton** SmartRack · **Delta** Vari-ROW · and two of one's own size.
+- One chooses the model, how many racks, their depth and height, the cooling units, UPS and batteries, within what the maker allows. The panel shows the maker's figures and the document they come from.
+- Its racks, cooling units, UPS and batteries are things of the drawing: they take equipment and feeds, count in the bill, and go along when the module is moved, turned, copied or deleted. In the planner a data centre can be filled with a module in place of rows of racks.
+
+### 5. 3D (148, 73, 74, 72)
+- The back of a rack has its two PDUs with a stripe in the colour of their source, the power supplies of the equipment with their cords, and patch cords in tied bundles. Cables lie on the ladders and come down into the racks in the colours of their sources. Closed aisles have doors, a glass roof and lit frames. Battery cabinets, open battery racks and lithium cabinets are built with their blocks. Openings for cables in a wall are sealed.
+- Modules are built with their cabinets, glass doors, lit strips and, for containers, their shell, which can be opened to look inside.
+
+### 6. The figure (115, 129, 130)
+- New: a full swept-up cut, a dense trimmed beard that thins out towards the ears, slim angular and rimless glasses, a colour of the frame of one's own, thicker or lighter brows, a cream shirt. All of them go through the private code; codes from before look as they did, but for what is put right.
+- Put right for all: beards had hard specks at their edge and the scalp showed through short hair; black hair was grey in the light; stray strokes on a shaved face; trousers came through a T-shirt at its hem; a long shirt ended above the waistband of jeans.
+
+### 7. The review
+- The check on GitHub had left out all checks in 3D without a word, because three.js was not installed there. It is now.
+- That check also takes pictures of the new screens at the width of a phone, 402 px, and fails when something is wider ("Artifacts" of a run: screens-402), and taps through the whole app, every button and field, for each pull request and on `main`.
+
+### Where the figures come from
+- Huawei: FusionModule500 datasheet and product page · FusionModule800 datasheet (2021), product page and document EDOC1100344403 · FusionModule2000 datasheets (2023), product page and document EDOC1100294315 · FusionModule2000-S datasheets · FusionDC1000A datasheet (2023), FusionDC1000B and FusionDC1000C datasheets · NetCol5000-A025/035 manual (300 mm wide) · SmartLi, 512 V 80 Ah.
+- Vertiv: SmartCabinet SL-80594 (08/26) · SmartRow 2 SL-11533 (11/24) and submittal SR2N05020NAA1 · SmartAisle MKA4L0UKSA24 (03/25).
+- Schneider Electric: MDC42USRSI · Easy Modular Data Center All-in-One · PFMICP038F1R005B. Rittal: data centre containers 5_4294. Eaton: SmartRack BR159024EN (2024). Delta: Vari-ROW (08/2024).
+- Batteries: empty weights of Legrand's battery cabinets, 253, 333 and 385 kg. The air of a battery room, Q = 0.05 · n · I · C / 1000 with openings of 28 · Q cm²: EN 50272-2, now EN IEC 62485-2, as given in ABB's UPS battery handbook.
+- The floor loads shown beside the field (7.2 and 12 kPa, hanging 1.2 and 2.4): ANSI/BICSI 002. They are a hint, not a value the app sets.
+
+### What counts otherwise than in v379
+- A drawing whose aisles were marked as closed now shows them closed in 3D, with doors and roof; before, only the plan said so.
+- An opening for cables in a wall is a sealed frame in 3D, and no longer a hole.
+- 456 answers for old drawings (quantities, lengths, checks, Excel, printed sheets, DXF) were compared with v379, and all are the same.
+
+### Checks
+- `tests/checks-v380.cjs`. `tests/tools/tap-through.cjs` has the planner, "Fit out this room", the feeds, the data of a room, a room, a battery and three modules in its lists, and can share its work between machines (`SHARD`). `tests/tools/pictures.js` takes the pictures.
+- Two expectations changed: `checks-v377` and `checks-v378` named 142 as the last file, which holds the mark that the part is whole. They now ask for the last file, whichever it is.
+
+### Known limits
+- Not tried on a real phone; seen in Chromium at 402 px.
+- The planner lays rooms in one or two rows of a rectangular building. Any other outline is drawn by hand, and "Fit out this room" fills its rooms where they are rectangles.
+- Left out because their documents contradict themselves or were not to be had: Vertiv SmartAisle 175 kVA, Eaton's models with "-M", Schneider's 25 and 45 ft containers, Stulz. The width of Huawei's cabinet with the UPS inside is given nowhere: 600 mm are kept free and can be typed.
+- A module shows the kind and place of its cabinets, not the maker's own drawing. Before an order, the maker's drawing counts.
+- The app says how the racks are fed. Whether that meets a tier or a standard, the engineer says.
+- The likeness of the figure is a fit by eye and by hand; what no picture shows, such as the exact profile, stays to be moved with the measures of the face.
+
 ## v379 — 2026-12-31
 Built on v378. No new rule, no new APK, no new module.
 
