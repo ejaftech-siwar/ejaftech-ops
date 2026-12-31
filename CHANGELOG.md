@@ -47,7 +47,7 @@ Asked for after v375: in the 3D walk one went through a raised floor, through ra
 ### 4. A cable lies in its conduit, tray or trunking, in every system (138, and 33, 113, 133, 134, 135)
 - In 3D a cable that goes along a run lies in it: on the middle line of a conduit or a trunking, in its lane in a tray. It leaves at a box and goes on to its device in the same conduit.
 - A cable that is drawn along a run goes into it by itself. A run that is drawn along cables takes them in and offers the size that holds them. Fire alarm, power and low current keep apart unless they are put together by hand, and a cable that was taken out by hand stays out.
-- In a drawing made before v376 the panel of such a cable says "It goes along CD-01 and is not in it yet", and one tap puts it in, or all of them.
+- In a drawing made before v376 the panel of such a cable says "It goes along CD-01 and is not in it yet", and one tap puts it in, or all of them. The design checks of the drawing name it too.
 - "How the cables are run", in the menu of the drawing: for each system the conduit of its cables, where they go (over the false ceiling, under it in view, in the slab, under the raised floor, in the ground) and how they come down (on the wall, or in it under plaster). New cables and the fire alarm loop follow it; those drawn before change with the button under their system.
 - The BOQ counts the chases in the walls and the deep boxes at ceiling devices for what is cast in or plastered over.
 
