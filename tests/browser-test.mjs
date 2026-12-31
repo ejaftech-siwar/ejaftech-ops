@@ -869,6 +869,28 @@ ok(true, "light and dark with every accent colour painted");
   ok(sy2, `v378: in 3D the slope is there with its name, and a tap on it opens it${sy2 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
   const sy3 = !sy.err && sy.del && sy.back === "d1:steps" && sy.hand && sy.fx && sy.pan;
   ok(sy3, `v378: a ramp is taken away again, and one is placed by hand and leads onto the floor${sy3 ? "" : " \u2014 " + JSON.stringify(sy).slice(0, 900)}`);
+  // v379: a tap on the ramp in 3D, and it begins at the door itself; the view stays where it is
+  const sz9 = await p8.evaluate(async () => {
+    const o = {errs:[]}, hear = e => o.errs.push(String(e.message || e.reason && e.reason.message || e).slice(0, 160)), wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, nap = ms => new Promise(r => setTimeout(r, ms));
+    const keep = window.fbSave, was = [state.initialized, state.profile, localStorage.getItem("dwRpLd")]; window.fbSave = async () => true; window.addEventListener("error", hear); window.addEventListener("unhandledrejection", hear);
+    try{
+      const w = (id, a, b, t) => ({id, a, b, t:t || 0.2, h:3.2, j:"c", ty:"int"}), press = (q, re) => { const b = [...document.querySelectorAll(q)].find(x => re.test(x.innerText)); if(b) b.click(); return !!b; }; localStorage.removeItem("dwRpLd");
+      state.user = Object.assign({}, state.user, {role:"admin"}); state.profile = state.profile || {role:"admin", name:"Test", active:true}; state.initialized = true;
+      state.drawings = [__mk({id:"t379", title:"Sample", rev:"0", upm:1, units:"m", bg:null, lvl:"GF", scale:200, paper:"A3", walls:[w("w1", [0, 0], [12, 0]), w("w2", [12, 0], [12, 9]), w("w3", [12, 9], [0, 9]), w("w4", [0, 9], [0, 0]), w("w5", [4, 0], [4, 9], 0.15)], opens:[{id:"d1", w:"w5", k:"door", t:4.5, wd:1, ht:2.1, st:"single", sw:1, tag:"D1"}],
+        rooms:[{id:"r1", x:10, y:7, nm:"Data hall", no:"G1", h:3}, {id:"r2", x:1.2, y:7, nm:"Corridor", no:"G2", h:3}], zones:[{id:"z", t:"rf", pts:[4.075, 0.1, 11.9, 0.1, 11.9, 8.9, 4.075, 8.9], ts:600, fh:600, lb:"", af:{t:"n38", en:"r7"}}], notes:[], cols:[], dims:[], grids:[], fx:[], trays:[], items:[], cables:[]})];
+      await dwOpen("t379"); if(!await wait(() => _dwE && _dwE.els && _dwE.els.svg, 9000)) return {err:"the drawing did not open"}; const d = _dwE.d, z = d.zones[0], way = () => dwAfWays(z, d).find(q => q.id === "d1");
+      o.ld = dwRound(way().ld, 2); await dwAfSee3("z", "d1"); o.view = await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up && !_dw3.dv.an, 20000); await nap(300); const S = _dw3, u = dwUpm(d);
+      const at = m => { const q = way(), R = new THREE.Raycaster(new THREE.Vector3((q.x + Math.cos(q.a) * m * u) / u - S.cx, (q.y + Math.sin(q.a) * m * u) / u - S.cy, 1.8), new THREE.Vector3(0, 0, -1)); R.camera = S.cam; S.root.updateMatrixWorld(true); const h = R.intersectObject(S.root, true).find(h => h.object.isMesh && h.object.visible && !h.object.userData.ao); return h ? dwRound(h.point.z, 2) : null; };
+      const tap = m => { const q = way(), v = new THREE.Vector3((q.x + Math.cos(q.a) * m * u) / u - S.cx, (q.y + Math.sin(q.a) * m * u) / u - S.cy, m > q.ld ? (m - q.ld) / q.sl : 0).project(S.cam), b = S.cv.getBoundingClientRect(); dvTap(S, b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height); };
+      o.z0 = at(0.45); tap(3); await nap(120); const on = () => [...document.querySelectorAll("#dvCard .rp-sg .on")].map(b => b.innerText).join(); o.on0 = on(); const c = document.getElementById("dvCard"); o.fits = !!c && c.getBoundingClientRect().right <= innerWidth + 1; const cam = S.cam.position.clone();
+      o.tap = press("#dvCard button", /^From the door$/); await nap(500); o.on1 = on(); o.ld1 = way().ld; o.z1 = at(0.45); o.still = S.cam.position.distanceTo(cam) < 0.01;
+      o.tap2 = press("#dvCard button", /^After a landing$/); await nap(500); o.on2 = on(); o.ld2 = dwRound(way().ld, 2); o.af = JSON.stringify(z.af);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.removeEventListener("error", hear); window.removeEventListener("unhandledrejection", hear); window.fbSave = keep; try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; state.initialized = was[0]; state.profile = was[1]; if(was[2] == null) localStorage.removeItem("dwRpLd"); else localStorage.setItem("dwRpLd", was[2]); }
+    return o;
+  });
+  const s9 = !sz9.err && !sz9.errs.length && sz9.view && sz9.ld === 0.9 && sz9.z0 === 0 && sz9.on0 === "Ramp,After a landing" && sz9.fits && sz9.tap && sz9.on1 === "Ramp,From the door" && sz9.ld1 === 0 && sz9.z1 > 0.04 && sz9.z1 < 0.09 && sz9.still && sz9.tap2 && sz9.on2 === sz9.on0 && sz9.ld2 === 0.9 && sz9.af === '{"t":"n38","en":"r7"}';
+  ok(s9, `v379: a tap on a ramp in 3D lets it begin at the door itself, and after a landing again${s9 ? "" : " \u2014 " + JSON.stringify(sz9).slice(0, 900)}`);
 
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {

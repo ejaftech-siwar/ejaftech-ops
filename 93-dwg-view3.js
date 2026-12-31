@@ -384,7 +384,7 @@ function dvNamesFit(L){      // L: [{x, y, w, h, a, on}] in points of the screen
 }
 function dvNames(S){
   if(!S.root || S.walk) return; const H = S.cv.clientHeight || 600, W = H * S.cam.aspect, v = new THREE.Vector3(), L = [];
-  S.root.traverse(o => { const q = o.userData.lb; if(!q) return; v.copy(o.position); o.parent.localToWorld(v); v.applyMatrix4(S.cam.matrixWorldInverse); const z = -v.z; if(!(z > 0)){ o.visible = false; return; } const m = H * S.cam.projectionMatrix.elements[5] / 2 / z, h = Math.max(30, Math.min(66, q.h * m)); v.applyMatrix4(S.cam.projectionMatrix); o.scale.set(h / m * q.r, h / m, 1); L.push({o, x:v.x * W / 2, y:v.y * H / 2, w:h * q.r, h:h * 0.82, a:q.a, on:q.on}); });
+  S.root.traverse(o => { const q = o.userData.lb; if(!q) return; if(q.see && !q.see()){ o.visible = q.on = false; return; } v.copy(o.position); o.parent.localToWorld(v); v.applyMatrix4(S.cam.matrixWorldInverse); const z = -v.z; if(!(z > 0)){ o.visible = false; return; } const m = H * S.cam.projectionMatrix.elements[5] / 2 / z, h = Math.max(30, Math.min(66, q.h * m)); v.applyMatrix4(S.cam.projectionMatrix); o.scale.set(h / m * q.r, h / m, 1); L.push({o, x:v.x * W / 2, y:v.y * H / 2, w:h * q.r, h:h * 0.82, a:q.a, on:q.on}); });
   dvNamesFit(L).forEach((on, i) => { L[i].o.visible = on; L[i].o.userData.lb.on = on; });
 }
 

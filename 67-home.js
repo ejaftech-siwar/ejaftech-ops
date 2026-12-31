@@ -106,6 +106,8 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:379, L:[
+    {ic:"\u{1F6AA}", t:"The ramp begins at the door", d:"Tap a ramp in 3D and choose From the door: it rises from the inner edge of the door, without a level piece before it. After a landing brings the piece back.", tab:"Drawings", at:"A drawing, 3D, a tap on a ramp"}]},
   {v:378, L:[
     {ic:"\u{1F6D2}", t:"A ramp into the data centre", d:"Ramp, Steps or Both at each door: one tap puts a sloped ramp for equipment in place of the steps. In a small room the app shows what has room, with its slope in degrees.", tab:"Drawings", at:"A raised floor, The way onto it"},
     {ic:"\u{1F446}", t:"Ramps can be tapped in 3D", d:"Each ramp has its name and its slope there. A tap on it, or on the steps, lets you choose between them.", tab:"Drawings", at:"A drawing, 3D, a tap on a ramp or on steps"},
