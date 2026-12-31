@@ -3902,3 +3902,19 @@ button,.btn,.tab,.app-header,.sec-hdr,label,summary,select,.dw-hd .dw-ht,.dw-sh,
 .dcp-miss i{font-style:normal;font-weight:700}
 .dcp-miss em{display:block;font-style:normal;font-size:11.5px;margin-top:3px}
 .dcp-in .btn{width:100%;min-height:44px}
+/* v380: the two feeds of every rack (145) */
+.fd-sum{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.fd-c{min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:12.5px;cursor:pointer}
+.fd-c.ok b{color:var(--ok-ink,#1B6E3C)}.fd-c.mid b{color:var(--warn-ink,#8A5A00)}.fd-c.bad b{color:var(--danger)}
+.fd-c.on{border-color:var(--t2E5FA3,#2E5FA3);background:var(--info-bg)}
+.fd-s{margin-bottom:6px}
+.fd-b{padding:4px 0 10px;border-bottom:1px dashed var(--line);margin-bottom:4px}
+.fd-b .dw-acts{margin-top:8px}
+.fd-r{padding:8px 0;border-bottom:1px solid var(--line)}
+.fd-r:last-child{border-bottom:0}
+.fd-h{display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px}
+.fd-h label{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.fd-h input{width:20px;height:20px}
+.fd-h span{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.fd-h em{margin-inline-start:auto;font-style:normal;font-size:11.5px;color:var(--muted);text-align:end}
+.fd-r.bad .fd-h em{color:var(--danger);font-weight:700}.fd-r.mid .fd-h em{color:var(--warn-ink,#8A5A00);font-weight:700}

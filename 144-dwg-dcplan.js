@@ -51,7 +51,7 @@ function spCard(r){
       ${_spSel(r, "ru", "Height", [[42, "42U"], [45, "45U"], [47, "47U"], [48, "48U"], [52, "52U"]])}${_spIn(r, "kw", "Design load of a rack", "0", "kW")}
       ${_spIn(r, "rows", "Rows", "As many as fit")}${_spIn(r, "per", "Racks in a row", "As many as fit")}
       ${_spSel(r, "dir", "Rows run", [["", "The way that takes more"], ["y", "From front to back"], ["x", "Along the front"]])}${_spIn(r, "net", "Network racks in a row", "0")}
-      ${_spIn(r, "cold", "Cold aisle", 1.2, "m")}${_spIn(r, "hot", "Behind the racks", 1.0, "m")}</div>`, I && I.racks != null ? `${I.racks} racks${I.rowN > 1 ? ` in ${I.rowN} rows` : ""}${I.kw ? ` · ${dwRound(I.kw, 1)} kW` : ""}` : ""));
+      ${_spIn(r, "cold", "Cold aisle", 1.2, "m")}${_spIn(r, "hot", "Behind the racks", 1.0, "m")}</div><div class="dw-tgs">${_spCk(r, "fill", "Example servers in the racks", "for the picture, without power or weight")}</div>`, I && I.racks != null ? `${I.racks} racks${I.rowN > 1 ? ` in ${I.rowN} rows` : ""}${I.kw ? ` · ${dwRound(I.kw, 1)} kW` : ""}` : ""));
     P.push(_spPart("cl", `<div class="dw-grid2">${_spSel(r, "cool", "Cooling", [["", "None drawn"], ["row", "Between the racks (in-row)"], ["room", "Along a wall (perimeter)"]])}
       ${r.cool ? _spSel(r, "cu", "Unit", [["", "Automatic"]].concat(C.map(o => [o.id, o.lb]))) + _spIn(r, "nc", "Units", "Automatic") : ""}${_spSel(r, "cont", "Aisle containment", [["", "None"], ["cold", "Cold aisle"], ["hot", "Hot aisle"]])}</div>
       ${r.cool ? `<div class="dw-tgs">${_spCk(r, "n1", "One unit more than needed (N+1)")}</div>` : ""}`, I && I.cools ? `${I.cools} units · ${I.ck} kW` : r.cool ? "" : "none"));

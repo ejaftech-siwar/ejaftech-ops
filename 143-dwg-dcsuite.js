@@ -319,7 +319,7 @@ function spFitDc(B, G, S, X){
     P.racks.forEach(q => { k++; const L = rows[q.row], j = L.indexOf(q), net = j >= L.length - nets, p = {u:Number(S.ru) || 42, w:Number(S.rw) || 600, d:Number(S.rd) || 1200, eq:[]}; if(kw > 0) p.kw = kw; if(pd){ p.pdua = pd.kw; p.pdub = pd.kw; if(pd.ph) p.ph = "3"; }
       const it = B.add("dc_rack", q.x, q.y, q.a, p, `RK-${B.lv}-${no}${String(k).padStart(2, "0")}`); if(q.a % 180) it.lr = 1; it._row = q.row; if(net){ p.net = 1; } I.racks.push(it); });
     I.racks.forEach(it => { if((it.p || {}).net) return; const n = I.racks.filter(q => q._row === it._row && q.p.net)[0]; if(n){ it.p.up = n.tag; it.p.upc = "cat6a"; } });
-    I.racks.filter(q => q.p.net).forEach(it => { it.p.eq = spNetEq(I.racks.filter(q => q._row === it._row && !q.p.net).length); }); I.racks.forEach(it => { delete it._row; });
+    I.racks.filter(q => q.p.net).forEach(it => { it.p.eq = spNetEq(it.p.u, I.racks.filter(q => q._row === it._row && !q.p.net).length); }); if(S.fill) I.racks.forEach(it => { if(!it.p.net) it.p.eq = spFillEq(it.p.u); }); I.racks.forEach(it => { delete it._row; });
     P.cools.forEach((q, i) => I.cools.push(B.add("dc_crac", q.x, q.y, q.a, {sz:P.cu.id, kw:P.cu.kw, ph:"3"}, `AC-${B.lv}-${no}${String(i + 1).padStart(2, "0")}`)));
     P.cold.forEach((q, i) => B.zone("cold", q, Object.assign({lb:"Cold aisle"}, S.cont === "cold" ? {cont:true} : null))); P.hot.forEach(q => B.zone("hot", q, Object.assign({lb:"Hot aisle"}, S.cont === "hot" ? {cont:true} : null)));
     if(S.cool === "room" && rf > 0) P.racks.forEach(q => { const t = (Number(S.rd) || 1200) / 2000 + 0.3, a = q.a * Math.PI / 180; B.add("dc_tile", q.x + Math.cos(a) * t, q.y + Math.sin(a) * t, 0, {}); });
@@ -331,7 +331,9 @@ function spFitDc(B, G, S, X){
 // The rating of a rack's two PDUs: the smallest that carries the whole rack at 80 % when the other feed is lost. 230 V, 1-phase or 3-phase
 function spPdu(kw){ if(!(kw > 0)) return null; const L = [[3.7, 0], [7.4, 0], [11, 1], [22, 1], [43, 1]], q = L.find(z => kw <= z[0] * 0.8 + 1e-9) || L[L.length - 1]; return {kw:q[0], ph:q[1]}; }
 // The network rack of a row: a patch panel and two switches, so that each rack has a line to both
-function spNetEq(n){ const id = () => dwId("e"), p = Math.min(48, Math.max(24, Math.ceil(n * 2 / 24) * 24)), L = [["Patch panel " + p + " ports", 1, 0], ["Cable manager", 1, 0], ["Access switch 1, 48 ports", 1, 350], ["Access switch 2, 48 ports", 1, 350], ["Fibre patch panel", 1, 0]]; let u = 42; return L.map(q => ({id:id(), nm:q[0], u:q[1], at:u--, w:q[2]})); }
+function spNetEq(U, n){ const p = n * 2 > 24 ? 48 : 24, L = [["odf", 24, "Fibre to the main rack"], ["patch", p, "To the racks of this row"], ["cm", 0, ""], ["switch", 48, "Access switch 1"], ["cm", 0, ""], ["switch", 48, "Access switch 2"]]; let k = 0; return L.map((q, i) => Object.assign({id:dwId("q"), u:U - i, h:1, n:q[2], t:q[0], m:"", w:0}, q[1] ? {ports:q[1]} : null, q[0] === "switch" ? {pf:"AB"[k++]} : null)); }
+// Servers to show what a rack will look like: no power, no weight and no maker is said of them
+function spFillEq(U){ return Array.from({length:8}, (_, i) => ({id:dwId("q"), u:3 + i * 2, h:2, n:"", t:"server", m:"", w:0, pf:"AB"})).concat([{id:dwId("q"), u:U - 1, h:1, n:"", t:"patch", m:"", w:0, ports:24}]); }
 // Containment over the racks: a ladder for power over the backs, a basket for data over the fronts, both to the wall of the power room or of the door
 function spTrays(B, G, S, P, I, X){
   const top = (Number(S.rf) || 0) / 1000 + (Number(S.ru) || 42) * 0.04445 + 0.15, z = dwRound(Math.min(top + 0.35, (Number(S.hc) || 3.4) - 0.2), 2), rd = (Number(S.rd) || 1200) / 1000, y = P.dir === "y"; if(!P.rows.length) return;

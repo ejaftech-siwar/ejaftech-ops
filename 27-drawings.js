@@ -683,6 +683,7 @@ function dwItemPrims(it, d, opt){
     out.push({t:"p", pts:c4.flatMap(q => [X(q[0], q[1]), Y(q[0], q[1])]), z:true, st:col, fi:dwHexMix(col, 0.86), lw:0.3});
     // front edge, heavier, and the door swing direction
     out.push({t:"p", pts:[X(dp / 2, -w / 2), Y(dp / 2, -w / 2), X(dp / 2, w / 2), Y(dp / 2, w / 2)], z:false, st:col, lw:0.7});
+    if(d.psrc && typeof dwFeedMark === "function") dwFeedMark(it, d, out, X, Y, dp, w);      // v380: the colours of its two feeds (145)
     out.push({t:"x", s:it.tag || "", x, y, h:Math.min(w * 0.28, dwTxtH(d) * 1.1), r:it.lr ? 90 : 0, al:"c", va:"m", co:col, b:true});   // v345: lr, a rack in a row has its tag along its depth
     return out;
   } else if(typeof dwMdPrims === "function" && dwMdPrims(it, d, o, col, out)){
