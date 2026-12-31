@@ -107,10 +107,18 @@ dwMepBoq = function(d, add){
 const _dwSpXY = (p, X, Y) => { const q = []; for(let k = 0; k < p.length; k += 2){ const x = X(p[k]), y = Y(p[k + 1]), n = q.length; if(n < 2 || Math.hypot(x - q[n - 2], y - q[n - 1]) > 0.02) q.push(x, y); } return q; };
 // Where no blade grows: on what lies on the grass, and in rooms. `z` is the piece of lawn, or nothing for a lawn of 57
 const _dwSpOff = (d, V, z) => { const a = z ? V.get(z).a : Infinity, R = [...V.values()].filter(w => w.z !== z && w.a < a && dwSpGnd(w.z).k !== "grass").map(w => w.p); try{ if((d.rooms || []).length) for(const [, q] of dwRoomInfo(d)) if(q.poly && !q.dup) R.push(q.poly); }catch(e){} return R; };
+// v376: nor on what is paved over a lawn of 57: other areas, parking bays, pools, roads (their tips stood out of the asphalt)
+function _dwSpPave(d, it){
+  const R = [], me = dwSiteGroundZ(it, d); (d.items || []).forEach(x => { if(x === it || (x.p || {}).sz === "sym") return;
+    if(x.k === "site_area"){ const t = (x.p || {}).ty || "grass"; if(t === "bnd" || t === "grass" || !(dwSiteGroundZ(x, d) > me + 1e-6)) return; R.push(dwItemCorners(x, d).flat()); }
+    else if(x.k === "pk_bays" || x.k === "site_pool" || x.k === "site_fountain") R.push(dwItemCorners(x, d).flat());
+    else if(typeof dwRdBig === "function" && dwRdBig(x)){ const L = dwRdOf(x), to = _dwrFr(x, d).to; if(x.k === "rd_junc") [L.road, ...L.walks].forEach(p => R.push(p.map(to).flat())); else { const n = x.k === "rd_curve" ? 16 : 1, q = []; for(let k = 0; k <= n; k++) q.push(to(L.at(L.len * k / n, L.C.vL))); for(let k = n; k >= 0; k--) q.push(to(L.at(L.len * k / n, L.C.vR))); R.push(q.flat()); } }
+  }); return R;
+}
 const _dwSpArea0 = _dw3sArea;
 _dw3sArea = function(K, it, d){
   const g = _dwSpArea0(K, it, d), w = g && g.userData.lawn; if(!w || !d) return g; const u = dwUpm(d) || 1, r = (Number(it.a) || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), x0 = Number(it.x) || 0, y0 = Number(it.y) || 0, X = x => (x - x0) / u, Y = y => (y - y0) / u;
-  try{ w.off = _dwSpOff(d, dwSpOver(d), null).map(p => { const q = []; for(let i = 0; i < p.length; i += 2){ const x = X(p[i]), y = Y(p[i + 1]); q.push(x * c + y * s, y * c - x * s); } return q; }); }catch(e){} return g;
+  try{ w.off = _dwSpOff(d, dwSpOver(d), null).concat(_dwSpPave(d, it)).map(p => { const q = []; for(let i = 0; i < p.length; i += 2){ const x = X(p[i]), y = Y(p[i + 1]); q.push(x * c + y * s, y * c - x * s); } return q; }); }catch(e){} return g;
 };
 const _dwSpTrays0 = dw3MepTrays;
 dw3MepTrays = function(root, X, Y, mat){

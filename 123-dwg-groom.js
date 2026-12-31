@@ -67,10 +67,11 @@ function _dwGmMesh(S, n){
   const T = THREE, m = new T.InstancedMesh(_dwGmTuft().clone(), dwFxPatch(new T.MeshStandardMaterial({color:0xffffff, roughness:0.85, metalness:0, envMapIntensity:0.51, vertexColors:true})), n); m.material.name = "Grass blades"; m.material.userData = {cls:"leaf", noex:1}; m.userData = {nb:1, mg:1, gm:1}; m.receiveShadow = true; m.castShadow = false; m.frustumCulled = false; m.setColorAt(0, new T.Color(1, 1, 1)); S.root.add(m); return (S.gm = m);
 }
 function dwGmLawn(S){
-  if(!S || !S.root || !S.cam || S.lite || !dwRlOk()) return 0; const T = THREE, L = []; S.root.traverse(o => { if(o.userData && o.userData.lawn) L.push(o); }); if(!L.length) return 0; S.cam.updateMatrixWorld();
+  if(!S || !S.root || !S.cam || S.lite || !dwRlOk()) return 0; const T = THREE, L = [], H = []; S.root.traverse(o => { if(o.userData && o.userData.lawn) L.push(o); if(o.userData && o.userData.tnq) H.push(o); }); if(!L.length) return 0; S.cam.updateMatrixWorld();
   const e = S.cam.position, f = new T.Vector3(0, 0, -1).applyQuaternion(S.cam.quaternion), fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(S.cam.projectionMatrix, S.cam.matrixWorldInverse)), key = (S.walk ? ["w", e.x, e.y] : [e.x, e.y, e.z, f.x, f.y, f.z]).map(v => typeof v === "number" ? v.toFixed(2) : v).join() + L.length;      // while one walks: all round, so turning the head asks for nothing new
   if(S.gmK === key && (!S.gm || S.gm.parent === S.root)) return 0; S.gmK = key;
-  const q = S.rlQ || 1, max = Math.round(DW_GM.max * (q > 0.85 ? 1 : q > 0.6 ? 0.55 : 0.3)), Q = [], inv = new T.Matrix4(), le = new T.Vector3(), p = new T.Vector3(), sp = new T.Sphere(), col = [];
+  const q = S.rlQ || 1, max = Math.round(DW_GM.max * (q > 0.85 ? 1 : q > 0.6 ? 0.55 : 0.3)), open = H.flatMap(o => o.userData.tnq.map(q => q.flatMap(c => { const v = new T.Vector3(c[0], c[1], 0).applyMatrix4(o.matrixWorld); return [v.x, v.y]; }))), Q = [],      // v376: none over an open trench (139)
+    inv = new T.Matrix4(), le = new T.Vector3(), p = new T.Vector3(), sp = new T.Sphere(), col = [];
   L.forEach(o => {
     const w = o.userData.lawn, G = DW_GM_GRASS[w.k] || DW_GM_GRASS.lawn; inv.copy(o.matrixWorld).invert(); le.copy(e).applyMatrix4(inv); if(w.poly){ le.x -= w.cx; le.y -= w.cy; } if(le.z < w.z) return;
     const dx = Math.max(0, Math.abs(le.x) - w.L / 2), dy = Math.max(0, Math.abs(le.y) - w.W / 2); if(Math.hypot(dx, dy, le.z - w.z) > DW_GM.far * Math.max(0.6, Math.min(1.6, G[1] / 0.055 * 0.6))) return;
@@ -80,7 +81,7 @@ function dwGmLawn(S){
       const c = k / Math.sqrt(G[2]), x0 = Math.max(-w.L / 2, le.x - r1), x1 = Math.min(w.L / 2, le.x + r1), y0 = Math.max(-w.W / 2, le.y - r1), y1 = Math.min(w.W / 2, le.y + r1);
       for(let i = Math.ceil(x0 / c); i * c < x1; i++) for(let j = Math.ceil(y0 / c); j * c < y1; j++){
         const h = (Math.imul(i * 73856093 ^ j * 19349663 ^ ri * 83492791, 2654435761) >>> 0) / 4294967296, h2 = (h * 7919) % 1, x = (i + h - 0.5) * c, y = (j + h2 - 0.5) * c, d = Math.hypot(x - le.x, y - le.y, le.z - w.z); if(d < r0 || d >= r1 || Math.abs(x) > w.L / 2 - 0.02 || Math.abs(y) > w.W / 2 - 0.02) continue;
-        if(w.poly && !_dwaInPoly(x + w.cx, y + w.cy, w.poly) || w.off && w.off.some(q => _dwaInPoly(x + (w.cx || 0), y + (w.cy || 0), q))) continue; p.set(x + (w.cx || 0), y + (w.cy || 0), w.z).applyMatrix4(o.matrixWorld); sp.center.copy(p); sp.radius = c; if(!S.walk && !fr.intersectsSphere(sp)) continue;
+        if(w.poly && !_dwaInPoly(x + w.cx, y + w.cy, w.poly) || w.off && w.off.some(q => _dwaInPoly(x + (w.cx || 0), y + (w.cy || 0), q))) continue; p.set(x + (w.cx || 0), y + (w.cy || 0), w.z).applyMatrix4(o.matrixWorld); if(open.length && open.some(q => _dwaInPoly(p.x, p.y, q))) continue; sp.center.copy(p); sp.radius = c; if(!S.walk && !fr.intersectsSphere(sp)) continue;
         const st = w.n > 0 && Math.floor((x + w.L / 2) / w.L * w.n) % 2 === 0 ? 1 : 0; Q.push([d, p.x, p.y, p.z, G[1] * (0.75 + h2 * 0.55), c * 0.95, h * 6.283, cs[st], 0.86 + h * 0.3]);
       }
     });

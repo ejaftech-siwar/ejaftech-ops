@@ -210,8 +210,7 @@ function _dwCbOpts(L, cur){
 }
 function dwCbSysOf(c, d){
   if(c && c.sys && DW_SYS[c.sys]) return c.sys;
-  const it = (d.items || []).find(x => x.id === c.from) || (d.items || []).find(x => x.id === c.to);
-  if(it){ const K = dwKind(it.k); if(K && !K.rack && !K.pole) return K.sys; }
+  for(const id of [c.from, c.to]){ const it = id && (d.items || []).find(x => x.id === id), K = it && dwKind(it.k); if(K && !K.rack && !K.pole) return K.sys; }      // v376: from a rack to a device it is the device's
   const s = Object.keys(DW_CB_BYSYS).find(k => DW_CB_BYSYS[k].indexOf(c.t) >= 0);
   return s || "net";
 }

@@ -106,6 +106,12 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:376, L:[
+    {ic:"\u{1F6B6}", t:"The 3D walk is solid", d:"Racks, furniture and machines stop you, stairs, steps and ramps carry you, and a raised floor is a floor you stand on.", tab:"Drawings", at:"A drawing, 3D, Walk"},
+    {ic:"\u{1F9F1}", t:"Raised floors with their specification", d:"MERO Type 5 NB 38 and other types, with thickness, weight, load class and covering, and steps or a ramp at each door. All of it is in the schedule and the BOQ.", tab:"Drawings", at:"An area, Raised floor"},
+    {ic:"\u{1F441}", t:"Hidden parts in 3D", d:"What lies over a false ceiling, in the slab, in a wall, under a floor or in the ground is not seen, as on the site. One button shows it when you explain the work.", tab:"Drawings", at:"A drawing, 3D, Hidden parts"},
+    {ic:"\u{1F50C}", t:"Cables lie inside their conduit, tray or trunking", d:"In every system. Say once how a system is installed, and its new cables follow it.", tab:"Drawings", at:"A drawing, \u22EF, How the cables are run"},
+    {ic:"\u{1F69C}", t:"Cable trenches with their section", d:"Dug with one tap for what lies in the ground. The section shows the layers, the sand, the warning tape and the ducts, on the plan, on a sheet and in the BOQ.", tab:"Drawings", at:"A drawing, Tray, Trench"}]},
   {v:375, L:[
     {ic:"\u{1F4F7}", t:"The code on a printed drawing opens that drawing", d:"It opens the drawing and the rack it was printed from, says whether the sheet is still the latest, and its project is one tap away.", tab:"Drawings", at:"Scan the QR code of an exported sheet"},
     {ic:"\u{1F525}", t:"Wire the loop of a fire alarm", d:"One cable from the panel past every device and back, with loop, address and isolators, a schedule and checks. In 3D the cables lie on the ceiling and the walls with clips and sleeves, and in the walk a detector shows its whole loop.", tab:"Drawings", at:"A drawing, Add a device, Fire alarm, Wire the loop"},

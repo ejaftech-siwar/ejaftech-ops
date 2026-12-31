@@ -388,7 +388,7 @@ if(typeof dwPropsCableHTML === "function"){
     let h = _dwDgCabP(auto ? Object.assign({}, c, {vert:null}) : c);
     try{
       const L = dwCableLen(c, _dwE.d), bits = [];
-      if(L.rise) bits.push(`vertical rise ${dwFmtLen(L.rise)} m (route ${c.lv === "uf" ? "under the raised floor" : (c.tr || []).some(id => (_dwE.d.trays || []).some(t => t.id === id && t.lv)) ? "at the height of its runs" : `at ${dwRound(dwDgRouteH(_dwE.d), 2)} m`} to each device)`);
+      if(L.rise) bits.push(`vertical rise ${dwFmtLen(L.rise)} m (route ${c.lv === "uf" ? "under the raised floor" : (c.tr || []).some(id => (_dwE.d.trays || []).some(t => t.id === id && (t.lv || t.t === "trench"))) ? "at the height of its runs" : `at ${dwRound(dwDgRouteH(_dwE.d), 2)} m`} to each device)`);
       if(L.ends) bits.push(`end allowance ${dwFmtLen(L.ends)} m`);
       if(L.ok && bits.length) h = h.replace(`<div class="dw-note">Drag a point`, `<div class="dw-note">To order includes ${bits.join(" and ")} — set in Drawing settings.</div><div class="dw-note">Drag a point`);
     }catch(e){}

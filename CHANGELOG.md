@@ -19,6 +19,77 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v376 — 2026-12-31
+Built on v375. No new rule, no new APK. Four new modules (136 to 139), loaded with the drawing editor.
+
+### Why
+Asked for after v375: in the 3D walk one went through a raised floor, through racks and through furniture as through air; the raised floor that is usually ordered (MERO) was not in the catalogue; pipes and cables stood over the false ceiling in 3D; a cable lay beside its conduit and not in it; and cables in the ground had no trench, no section and nothing that says how they are laid.
+
+### 1. The 3D walk: what stops one and what carries one (136)
+- Racks, tables, cabinets, machines and devices on the floor stop one, and the camera behind the figure with it. One slides along them. The outline is measured on the shape that is drawn, so it holds for every kind of thing and needs no list. Under a table one does not go; between the posts of a carport one does.
+- The slab, a raised floor, pavements, stairs, steps and ramps carry one. A step of more than 30 cm is not taken, an opening in the floor is not stepped into, and past the middle of a stair one is on the next floor of the building.
+- A part that moves stops one only while it is shut: the arms of a turnstile, a boom, the doors of a mantrap. The leaf of a door that stands open is in the way as in life.
+- The tour, a touched place and "Stand in front of it" go round all of that.
+
+### 2. Raised floors (137, and 28, 32, 33, 51, 79)
+- "Compare the types" lists them side by side: MERO Type 5 NB 38 with the figures of the maker's specification sheet, MERO Type 5, Type 6 and Type 3 with the figures of their published data sheets, and four types without a maker for other suppliers. Panel, thickness, weight, load class of EN 12825 with its safety factor and deflection, reaction to fire, covering, stringers and article are fields of the area. What no sheet states is left empty, and every figure can be typed over.
+- The way onto it: steps, or a ramp of 1 : 12, 1 : 10, 1 : 8 or 8° for equipment, at each door that opens from the slab, for all doors at once or for one of them, or at the open edge where there is no door. It is on the plan, in 3D and in the BOQ, and the panels it replaces are not counted. Its words stay on it, and the number of the door stands in front of the leaf, not on the steps.
+- In 3D the panels are closed and lie joint by joint. What stands on the floor is lifted with it, and with one tick the switches and readers on its walls count their height from it.
+- Checks: a loaded rack on four feet against the class, a height or a thickness the type is not made for, no room for the ramp, something that stands in the way of it.
+- A new raised floor starts with the type chosen last on the device (at first the NB 38) and with steps at its doors. One that was drawn before keeps its counts; 3D shows plain steps at its doors, and its panel says that they are not counted until a way is chosen.
+
+### 3. What one sees in 3D, and "Hidden parts" (138, and 37, 47, 71, 73, 85, 88, 133)
+- Over a false ceiling, trays, conduits and cables lie on the underside of the slab and are not seen, as on the site: only what comes down through the tiles is. The same holds for what lies in the slab, in a wall under the plaster, under a raised floor and in the ground. The bodies of lamps, loudspeakers and cameras that are let into the tiles belong to it too.
+- "Hidden parts" in the bar of the 3D view and of the walk shows all of it for explaining: the tiles become clear, a conduit in the slab or in a wall lies in its open chase, a trench stands open. When the view opens, one line says how many runs and cables are partly hidden and where, with a button that shows them.
+- The exports of 3D have the same tick. In GLB, OBJ and DXF everything then lies in its true place, for other programs.
+- The discharge pipe of a gas system hangs in view under the ceiling as before, or is put over it with one choice; its nozzles then come down through the tiles.
+
+### 4. A cable lies in its conduit, tray or trunking, in every system (138, and 33, 113, 133, 134, 135)
+- In 3D a cable that goes along a run lies in it: on the middle line of a conduit or a trunking, in its lane in a tray. It leaves at a box and goes on to its device in the same conduit.
+- A cable that is drawn along a run goes into it by itself. A run that is drawn along cables takes them in and offers the size that holds them. Fire alarm, power and low current keep apart unless they are put together by hand, and a cable that was taken out by hand stays out.
+- In a drawing made before v376 the panel of such a cable says "It goes along CD-01 and is not in it yet", and one tap puts it in, or all of them. The design checks of the drawing name it too.
+- "How the cables are run", in the menu of the drawing: for each system the conduit of its cables, where they go (over the false ceiling, under it in view, in the slab, under the raised floor, in the ground) and how they come down (on the wall, or in it under plaster). New cables and the fire alarm loop follow it; those drawn before change with the button under their system.
+- The BOQ counts the chases in the walls and the deep boxes at ceiling devices for what is cast in or plastered over.
+
+### 5. Trenches (139, and 28, 29, 30, 33, 52, 58, 79)
+- "Trench" stands beside tray and conduit. It is drawn by hand, or dug with one tap for all ducts and cables of the drawing that lie in the ground without one.
+- Depth, width and layers follow from what lies in it, from the surface the plan shows over it (soil, grass, gravel, farm land, paving, asphalt, concrete, a floor slab), and from the rule that is chosen for it: usual practice, UK, USA or Hong Kong. Every figure can be typed.
+- **Its section** is drawn to scale: the surface with its base, the soil put back in layers of 150 mm, the warning tape with its words, the cable tiles, the sand, the ducts with the cables in them, the bed, all with dimensions and words. The dimensions add up to the depth. It stands in the panel, on the sheet "Trench sections" and, with "Put it on the plan", as a picture on the plan that follows the trench, in the PDF and the DXF too. Trenches made alike share one section (A–A).
+- Ducts lie in one or more rows, in sand or in concrete with spacers; power and low current stand 300 mm apart or over each other.
+- Schedule, Excel and BOQ: metres dug and filled back by size, sand, concrete, soil left over, warning tape by its words, tiles, and the surface that is broken out and made good.
+- Checks: not deep enough for the surface over it (with one tap the part under the road becomes a trench of its own), too narrow, a cable without a duct that is not made for the ground, tape that lies in the base of the road, and sides that have to be held.
+- In 3D the ground is whole. With "Hidden parts" the trench is open in steps, layer by layer, with the tape, the ducts and the cables, out to the pole and through the wall of the building.
+
+### Where the figures of the trenches come from
+- UK: SSEN cable laying guide (power), Openreach duct laying guide (telecom), Street Works UK volume 1 (colours). USA: NEC Table 300.5. Hong Kong: EMSD code of practice for the electricity (wiring) regulations, 2020. Trench of 300 mm at least: National Grid CA6A/7. Concrete of 75 mm round ducts: duct bank specifications of US universities and states. Colours of the tape: APWA. Paving and asphalt: standard drawings of UK highway authorities. Sides from 1.5 m: OSHA 1926.652.
+- "Usual practice" is said where no text of a standard could be read: 600 mm, 800 mm under traffic (German guides to DIN VDE 0100-520), tape 300 mm over the top, 100 mm of sand, the base under a road, topsoil, and high voltage under the rule of the USA. The sheet names the rule and where it comes from.
+- No published Iraqi specification for trenches was found. Where the client has one, type its figures.
+
+### What counts otherwise than in v375
+- No saddles for conduits in the ground, in the slab or in a wall.
+- A cable that starts at a rack counts under the system of the device it goes to. It counted under the first system that uses such a cable, which was CCTV for most data cables.
+- With the automatic rise, a cable that lies in a trench counts its way down into it and up again.
+- Two things that lie in one trench are no longer reported as a clash; two trenches that cross at the same depth are.
+- A conduit that 3D carries on from its end to the devices is not counted until "Count it" is tapped; the panel and "How the cables are run" say how many metres it is.
+
+### Also put right
+- The wall over two openings that were drawn on one spot keeps its two sides in 3D.
+- "Clips" chosen for a loop of the fire alarm is kept as said by hand, as for any other cable.
+- A fisheye camera hangs at the ceiling of its room, also where that is lower than 3 m.
+- Grass no longer grows through paving, parking bays, pools and roads that lie on a lawn.
+- A door between two raised floors stands on them. The cable of a wall outlet ends at the outlet.
+
+### Checks
+- `tests/checks-v376.cjs` (72 checks), and a browser check that chooses the raised floor, puts cables in their conduit, digs a trench and puts its section on the plan, shows the hidden parts in 3D and walks up the steps, against a rack, a table and a wall.
+
+### Known limits
+- The load class of the MERO Type 5 NB 38 is not on the sheet that was at hand: it is empty until it is chosen. That sheet says "non combustible" in its text and B2 (DIN 4102) in its table; B2 is what is entered. In what could be read, MERO publishes no load and no weight for Type 3.
+- What is lower than 25 cm does not stop one in the walk. Trays, conduits and other installation do not either.
+- A trench has one depth and one section for its whole length: where what lies in it changes, draw it as two. Its volumes are those of the ground as it lies.
+- The figures of "usual practice" and of the rules are for planning. The authority or the client's specification decides.
+- Two conduits that end at one detector are drawn with one drop. From outside a building its slabs close the view, so "Hidden parts" changes nothing there; look at a floor or walk inside.
+- Not tried on a real phone.
+
 ## v375 — 2026-12-30
 Built on v374. No new rule, no new APK. Four new modules (132 to 135), loaded with the drawing editor.
 

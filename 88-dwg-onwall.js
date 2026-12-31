@@ -83,10 +83,10 @@ function dwOwCam(it, d){
   if(it.k === "cam_dome"){ const r = typeof dwRoomOfPt === "function" ? dwRoomOfPt(d, x, y) : null; if(r && _dwOwN(r.h) > 0 && h > _dwOwN(r.h) - 0.12) return null; }      // right under the ceiling: it is on the ceiling
   const P = _dwaPt(W.r, W.t, W.v); W.x = P[0]; W.y = P[1]; W.dm = Math.max(0, (x - P[0]) * W.n[0] + (y - P[1]) * W.n[1]) / u; W.lx = ((x - P[0]) * W.r.dir[0] + (y - P[1]) * W.r.dir[1]) / u; return W;
 }
-// v375: a camera in the middle of a room hangs from its ceiling; the plate and the arm of its wall mount stood in the air behind it
+// v375: a camera in the middle of a room hangs from its ceiling; the plate and the arm of its wall mount stood in the air behind it. v376: a fisheye too: it was 3 m up, also where the ceiling is lower
 function _dwOwHang(g, it, d, X, Y, mat){
-  const p = it.p || {}, K0 = dwKind(it.k), x = _dwOwN(it.x), y = _dwOwN(it.y), M = g.children.filter(m => m.userData && m.userData.wm); if(!M.length || p.pole || p.cpcol || p.onRoof || typeof dwRoomOfPt !== "function" || typeof dw3pCeil !== "function" || !dwRoomOfPt(d, x, y)) return false;
-  const K = _dw3MdKit(mat), dome = it.k === "cam_dome", top = dome ? 0.019 : K0.cam === "ptz" ? 0.1 : 0.14, c = dw3pCeil(d, x, y) - 0.012, z0 = g.position.z, z = dome && c - z0 - top < 0.3 ? c - top : Math.min(z0, c - top - (dome ? 0 : 0.06)), h = c - z - top;
+  const p = it.p || {}, K0 = dwKind(it.k), x = _dwOwN(it.x), y = _dwOwN(it.y), fish = K0.cam === "fish", M = g.children.filter(m => m.userData && m.userData.wm); if(!M.length && !fish || p.pole || p.cpcol || p.onRoof || typeof dwRoomOfPt !== "function" || typeof dw3pCeil !== "function" || !dwRoomOfPt(d, x, y)) return false;
+  const K = _dw3MdKit(mat), dome = it.k === "cam_dome" || fish, top = fish ? 0 : dome ? 0.019 : K0.cam === "ptz" ? 0.1 : 0.14, c = dw3pCeil(d, x, y) - 0.012, z0 = g.position.z, z = dome && c - z0 - top < 0.3 ? c - top : Math.min(z0, c - top - (dome ? 0 : 0.06)), h = c - z - top;
   M.forEach(m => g.remove(m)); g.position.set(X(x), Y(y), z); if(h > 0.004){ K.cyl(g, 0, 0, top - 0.006, 0.016, h + 0.006, "#ECECE8"); K.cyl(g, 0, 0, top + h - 0.014, 0.05, 0.014, "#ECECE8"); } return true;
 }
 function dwOwCam3(root, g, it, d, X, Y, mat){

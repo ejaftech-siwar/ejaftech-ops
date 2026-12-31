@@ -1,4 +1,4 @@
-// Girêk — browser test (v339 to v371). Run from the package folder:
+// Girêk — browser test (v339 to v376). Run from the package folder:
 //   node tests/browser-test.mjs
 // Needs Playwright (npm i playwright; npx playwright install chromium) or a
 // Chromium at CHROME_PATH. GitHub Actions runs it on every push
@@ -40,6 +40,7 @@
 //  17. (v355) blind spots, a handover note, the day's work, two revisions compared, the code of a sheet and a walk inside.
 //  18. (v357) in 3D: zoom, a cut, looks, a saved view, a device's card, measuring, walking to a touched place, a 360 picture.
 //  19. (v360) in the walk: a door that is shut, a card, a UPS on battery and its panel.
+//  20. (v376) a raised floor carries the walker and a rack stops one, a cable goes into its conduit, a trench and its section, and what 3D hides.
 // Network errors to Google (Firebase) are not counted: the test has no account.
 import http from "node:http";
 import fs from "node:fs";
@@ -731,6 +732,8 @@ ok(true, "light and dark with every accent colour painted");
       // the tray under the floor, and a reader wired in a conduit of its own
       _dwE.sel = {t:"tray", id:"t"}; dwEdRenderSel(); dwEdPanel(); await nap(60); o.under = press(".dw-acts button", /Put it under the floor/); await nap(80); const tr = _dwE.d.trays[0]; o.lv = tr.lv; o.z = dwTrayZ(tr);
       dwCableFrom("ac"); const c = {id:"cr", t:_dwE.cableType, from:"ac", to:"dr", pts:[0.13, 5, 6, 5, 6, 4.12], vert:3, tag:"C-9"}; dwEdBegin(); dwCbOnNew(c, _dwE.d); c.t = dwScOwn(_dwE.d.items.find(i => i.id === "dr"), _dwE.d); dwScPut(c, "pvc|20"); _dwE.d.cables.push(c); dwSetMode("select"); dwEdChanged(); o.rdr = c.t;
+      // since v376 the loop starts in the conduit of its system: "Fixed with: Clips" takes it out, the reader's cable stays in its conduit, so that both can be seen
+      const L1 = _dwE.d.cables.filter(x => x.id !== "cr"); o.inCd = L1.length === 5 && L1.every(x => x.cd && x.cd.w === 20); _dwE.sel = {t:"cable", id:L1[0].id}; dwEdPanel(); await nap(60); const cs = [...document.querySelectorAll("#dwPanel select")].find(x => /dwFlFix/.test(x.getAttribute("onchange") || "")); if(cs){ cs.value = ""; cs.dispatchEvent(new Event("change")); } await nap(60); o.bare = !!cs && L1.every(x => !x.cd && x.nc === 1) && !!c.cd; _dwE.sel = null; dwEdPanel();
       await dw3dOpen(); o.view = await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000); await nap(500); const N = new Set(); _dw3.root.traverse(m => { if(m.isMesh) [].concat(m.material).forEach(x => x && x.name && N.add(x.name)); }); o.det = _dw3.rlDet; o.in3 = [/^Cable jacket/, /conduit PVC/, /^Saddle/, /^Fire stop/, /^Metal cable clip/, /^Cable gland/].map(re => [...N].some(n => re.test(n)) ? 1 : 0).join("");
       // in the walk a detector shows the loop it is on
       dwWalkOn(); await wait(() => _dw3 && _dw3.walk && _dw3.sm && _dw3.sm.f, 8000); dvCard("s2", 0); o.show = press("#dvCard button", /^Show its loop$/); await nap(120); const li = dvS(_dw3).X && dvS(_dw3).X.children.find(q => q.name === "sim"), zs = li ? [...li.geometry.attributes.position.array].filter((v, i) => i % 3 === 2) : []; o.lit = [zs.length > 30, Math.max(...zs) > 2.9 && Math.max(...zs) < 3.2, Math.min(...zs) < 1.7, dvS(_dw3).X.children.some(q => q.name === "sim" && q.isMesh)].join(); o.say = (document.body.innerText.match(/S2 is on loop 1, address 1\/0\d\. 4 devices on it, from FP and back/) || [""])[0]; o.hide = press("#dvCard button", /^Hide its loop$/); dvCardShut(); dwWalkOff(); await nap(60); dw3dClose(true);
@@ -743,10 +746,52 @@ ok(true, "light and dark with every accent colour painted");
   ok(nw1, `v375: the code of a rack's sheet opens the drawing at that rack and says that the sheet is the latest; the names on its units can be read and its PDF has a sheet for each thing${nw1 ? "" : " \u2014 " + JSON.stringify(nw).slice(0, 900)}`);
   const nw2 = !nw.err && nw.acs && nw.fa && nw.fit && nw.wire && nw.map && nw.lay && nw.loop && nw.adr === "1/01,1/02,1/03,1/04" && nw.words === 1 && nw.undo && nw.redo;
   ok(nw2, `v375: each system shows its own cables and conduits, and "Wire the loop" lays one cable from the panel past every device and back, with addresses; Undo takes it back${nw2 ? "" : " \u2014 " + JSON.stringify(nw).slice(0, 900)}`);
-  const nw3 = !nw.err && nw.under && nw.lv === "uf" && nw.z > 0.05 && nw.z < 0.3 && nw.rdr === "rdr" && nw.view && (nw.in3 === "111111" || nw.det < 2 && /^11/.test(nw.in3));
+  const nw3 = !nw.err && nw.under && nw.lv === "uf" && nw.z > 0.05 && nw.z < 0.3 && nw.rdr === "rdr" && nw.inCd && nw.bare && nw.view && (nw.in3 === "111111" || nw.det < 2 && /^11/.test(nw.in3));
   ok(nw3, `v375: a tray goes under the raised floor with one tap, a reader gets its own cable, and the 3D view shows cables, conduits, clips, glands and fire stop${nw3 ? "" : " \u2014 " + JSON.stringify(nw).slice(0, 900)}`);
   const nw4 = !nw.err && nw.show && nw.lit === "true,true,true,true" && !!nw.say && nw.hide;
   ok(nw4, `v375: in the walk a detector lights the whole loop it is on, along the ceiling and down to the panel${nw4 ? "" : " \u2014 " + JSON.stringify(nw).slice(0, 900)}`);
+
+  // v376: a raised floor of a chosen make carries the walker, a rack and a table stop one; a cable goes into the conduit beside it; a trench dug with one tap, its section on the plan; in 3D nothing over the tiles until it is asked for
+  const sg = await p8.evaluate(async () => {
+    const o = {errs:[]}, hear = e => o.errs.push(String(e.message || e.reason && e.reason.message || e).slice(0, 160)), wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; }, nap = ms => new Promise(r => setTimeout(r, ms));
+    const keep = window.fbSave, was = [state.initialized, state.profile]; window.fbSave = async () => true; window.addEventListener("error", hear); window.addEventListener("unhandledrejection", hear);
+    try{
+      const w = (id, a, b, t) => ({id, a, b, t:t || 0.2, h:3.2, j:"c", ty:"int"}), it = (id, k, x, y, a, p) => ({id, k, x, y, a:a || 0, tag:id.toUpperCase(), p:Object.assign(JSON.parse(JSON.stringify(dwDefaultProps(k) || {})), p || {})}), press = (q, re) => { const b = [...document.querySelectorAll(q)].find(x => re.test(x.innerText)); if(b) b.click(); return !!b; }, pick = (q, v) => { const s = [...document.querySelectorAll(q)].find(s => [...s.options].some(x => x.value === v)); if(!s) return false; s.value = v; s.dispatchEvent(new Event("change", {bubbles:true})); return true; }, sel = (t, id) => { _dwE.sel = {t, id}; dwEdRenderSel(); dwEdPanel(); return (document.getElementById("dwPanel") || {}).innerText || ""; };
+      const cb = (id, t, from, to, pts, x) => Object.assign({id, t, from, to, tag:id.toUpperCase(), pts}, x), high = () => { let n = 0; const b = new THREE.Box3(); _dw3.root.updateMatrixWorld(true); _dw3.root.traverse(m => { if(!m.isMesh || !/conduit|Cable jacket|Cable clip|Saddle/i.test([].concat(m.material)[0].name || "")) return; b.setFromObject(m); if(b.max.z > 2.83) n++; }); return n; }, names = () => { const N = new Set(); _dw3.root.traverse(m => { if(m.isMesh) [].concat(m.material).forEach(x => x && x.name && N.add(x.name)); }); return [...N]; };
+      state.user = Object.assign({}, state.user, {role:"admin"}); state.profile = state.profile || {role:"admin", name:"Test", active:true}; state.initialized = true;
+      state.drawings = [__mk({id:"t376", title:"Sample", rev:"0", upm:1, units:"m", bg:null, lvl:"GF", scale:200, paper:"A3", walls:[w("w1", [0, 0], [12, 0]), w("w2", [12, 0], [12, 8]), w("w3", [12, 8], [0, 8]), w("w4", [0, 8], [0, 0]), w("w5", [5, 0], [5, 8], 0.15)], opens:[{id:"d1", w:"w5", k:"door", t:4, wd:1, ht:2.1, st:"single", sw:1, tag:"D1"}],
+        rooms:[{id:"r1", x:8, y:7, nm:"Server room", no:"G1", h:2.8, cl:"tile"}, {id:"r2", x:2, y:7, nm:"Office", no:"G2", h:2.8, cl:"tile"}], zones:[{id:"z", t:"rf", pts:[5.075, 0.1, 11.9, 0.1, 11.9, 7.9, 5.075, 7.9], ts:600, fh:450, lb:""}], notes:[], cols:[], dims:[], grids:[], fx:[{id:"tb", k:"table", x:2.2, y:1.6, a:0, p:{}}],
+        trays:[{id:"k1", t:"conduit", w:25, mat:"pvc", sys:"sup", svc:"fire", tag:"CD-01", pts:[6, 6.6, 10, 6.6]}, {id:"du", t:"conduit", w:110, mat:"hdpe", z:-0.6, svc:"elv", tag:"DU-01", pts:[12.4, 4, 24, 4]}],
+        items:[it("rk", "dc_rack", 9, 4, 0, {u:42, w:600, d:1000, rt:"floor"}), it("gp", "sup_pnl", 5.2, 5.6), it("g1", "sup_det", 7, 6.4), it("g2", "sup_det", 10, 6.4), it("pl", "pole", 24, 4, 0, {pt:"tub", ph:4.5}), it("cm", "cam_bullet", 24, 4, 180, {h:4, pole:"pl"})],
+        cables:[cb("a1", "fph30", "gp", "g1", [5.2, 5.6, 5.2, 6.4, 7, 6.4]), cb("a2", "fph30", "g1", "g2", [7, 6.4, 10, 6.4]), cb("c1", "cat6o", "rk", "cm", [9, 4, 24, 4], {tr:["du"]})]})];
+      await dwOpen("t376"); if(!await wait(() => _dwE && _dwE.els && _dwE.els.svg, 9000)) return {err:"the drawing did not open"}; const E = _dwE, d = E.d;
+      // the raised floor and its make
+      sel("zone", "z"); await nap(60); o.type = pick("#dwPanel select", "n38"); await nap(60); const pz = (document.getElementById("dwPanel") || {}).innerText || ""; o.spec = [/38\.5 mm/, /34 kg/, /B2 \(DIN 4102\)/, /27,000 N/, /Its load class is not on that sheet/].map(re => re.test(pz) ? 1 : 0).join("");
+      // a cable beside its conduit is told so, and goes in
+      const pc = sel("cable", "a2"); o.beside = /goes along CD-01/.test(pc); o.into = press("#dwPanel button", /^All 2 cables along runs$/); await nap(60); o.tr = d.cables.slice(0, 2).map(c => (c.tr || []).join("+") + (c.cd ? "/" + c.cd.m + c.cd.w : "")).join();
+      // how the system is run
+      dwHdWays(); await nap(60); o.ways = /Gas suppression|Fire suppression|FM200/i.test((document.getElementById("dwSheet") || {}).innerText || "") && !!document.querySelector("#dwSheet select"); dwSheetClose();
+      // the trench: dug with one tap, its section on the plan and on a sheet
+      dwSetMode("tray"); E.trayType = "trench"; dwEdModeHint(); await nap(60); o.dig = press("button", /^Dig for what is in the ground/); await nap(120); const T = d.trays.filter(t => t.t === "trench"); o.tn = T.length; if(T.length) dwTnSel(T[0].id); await nap(60); const pt = (document.getElementById("dwPanel") || {}).innerText || ""; o.sec = !!document.querySelector("#dwPanel .tn-pic svg") && /Warning tape/.test(pt) && /Sand bed/.test(pt) && document.getElementById("dwPanel").scrollWidth <= innerWidth + 1;
+      o.put = press("#dwPanel button", /^Put it on the plan$/); await nap(120); o.on = (d.notes || []).some(n => n.tn === T[0].id) && /SECTION A/.test(E.els.svg.textContent); const L = dwMepSheetPages(d, "tnx", dwMepPer(d, "A3")); o.sheet = L.length;
+      // 3D: nothing over the tiles, the ground whole; with one tap all of it
+      dwSetMode("select"); await dw3dOpen(); o.view = await wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000); await nap(300); const say = document.getElementById("hdSay"); o.say = say ? say.innerText.replace(/\s+/g, " ") : ""; const n0 = names(); o.shut = high() === 0 && !n0.some(n => /Warning tape|Backfill/.test(n)); o.show = press("#hdSay button", /^Show$/); await wait(() => names().some(n => /Warning tape/.test(n)), 9000); const n1 = names(); o.open = [high() > 0, n1.some(n => /Warning tape/.test(n)), n1.some(n => /^Sand/.test(n)), n1.some(n => /HDPE/.test(n)), !document.getElementById("hdSay")].join(); dw3dOpt("hid"); await nap(200);
+      // on foot: up the steps onto the floor, and not through a rack or a table
+      dwWalkOn(); await wait(() => _dw3 && _dw3.walk && _dw3.walk.sl, 9000); const S = _dw3, W = S.walk, X = _dwWkXf(S, d), rd = S.R.render; S.R.render = () => {};      // the steps are counted, not drawn
+      const go = (x, y, tx, ty, n) => { _dwWkStop(S); W.x = X.X(x); W.y = X.Y(y); W.gx = W.gz = W.gs = null; W.a = Math.atan2(ty - y, tx - x); W.key.add("f"); for(let i = 0; i < n; i++) _dwWkStep(S, 0.05); W.key.clear(); _dw3Apply(); return [W.x * X.u + S.cx, W.y * X.u + S.cy, W.gz || 0].map(v => +v.toFixed(2)); };
+      o.up = go(3, 4, 8, 4, 160); o.tab = go(2.2, 4, 2.2, 0, 120); o.back = go(8, 2, 1, 2, 60); S.R.render = rd; dwWalkOff(); await nap(60); dw3dClose(true);
+    }catch(e){ o.err = String(e && e.stack || e).slice(0, 500); }
+    finally{ window.removeEventListener("error", hear); window.removeEventListener("unhandledrejection", hear); window.fbSave = keep; try{ dwSheetClose(); }catch(e){} try{ if(_dw3) dw3dClose(true); }catch(e){} try{ if(_dwE){ _dwE.dirty = false; dwEdDestroy(true); } }catch(e){} state.drawings = []; state.initialized = was[0]; state.profile = was[1]; }
+    return o;
+  });
+  const sg1 = !sg.err && !sg.errs.length && sg.type && sg.spec === "11111" && !!sg.up && sg.up[0] > 7 && sg.up[0] < 8.45 && sg.up[2] === 0.45 && sg.tab[1] > 2 && sg.tab[1] < 2.5 && sg.back[0] > 5.1 && sg.back[0] < 5.5;
+  ok(sg1, `v376: a raised floor takes its make and says what the maker's sheet says; on foot one goes up the steps onto it, and a rack, a table and a wall stop one${sg1 ? "" : " \u2014 " + JSON.stringify(sg).slice(0, 900)}`);
+  const sg2 = !sg.err && sg.beside && sg.into && sg.tr === "k1/pvc25,k1" && sg.ways;
+  ok(sg2, `v376: a cable beside a conduit says so and goes in with one tap, and "How the cables are run" opens for the systems of the drawing${sg2 ? "" : " \u2014 " + JSON.stringify(sg).slice(0, 900)}`);
+  const sg3 = !sg.err && sg.dig && sg.tn === 1 && sg.sec && sg.put && sg.on && sg.sheet === 1;
+  ok(sg3, `v376: a trench is dug for the duct in the ground with one tap, its section shows its layers and stands on the plan${sg3 ? "" : " \u2014 " + JSON.stringify(sg).slice(0, 900)}`);
+  const sg4 = !sg.err && sg.view && /hidden: over a false ceiling or in the ground/.test(sg.say) && sg.shut && sg.show && sg.open === "true,true,true,true,true";
+  ok(sg4, `v376: in 3D nothing stands over the tiles and the ground is whole; "Show" brings the conduits and the open trench with its tape${sg4 ? "" : " \u2014 " + JSON.stringify(sg).slice(0, 900)}`);
 
   // v353: sizes, Cat7, and devices on their wall
   const sz = await p8.evaluate(async () => {

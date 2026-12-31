@@ -651,6 +651,8 @@ function dwContentExt(d){
   (d.notes || []).forEach(n => add(Number(n.x), Number(n.y)));
   dwArchPts(d, add);
   if(!isFinite(b.minX)) return null;
+  // v376: the section of a trench is a picture so many mm wide on the paper (n.bx): with a fitted scale about as large as that scale makes it
+  const TN = (d.notes || []).filter(n => n.tn && n.bx); if(TN.length && dwUpm(d)){ const u = dwUpm(d), N = Number(d.scale) || 0, A = dwSheetArea(d.paper || "A1"), W = N > 0 ? u * N / 1000 : Math.max(Math.max(b.maxX - b.minX + 6 * u, 20 * u) / Math.max(10, A.w), Math.max(b.maxY - b.minY + 6 * u, 14 * u) / Math.max(10, A.h)) * 1.1; TN.forEach(n => { add(Number(n.x) + n.bx[0] * W, Number(n.y) + n.bx[1] * W); add(Number(n.x) + n.bx[2] * W, Number(n.y) + n.bx[3] * W); }); }
   const u = dwUpm(d) || 1, cx = (b.minX + b.maxX) / 2, cy = (b.minY + b.maxY) / 2;
   const w = Math.max(b.maxX - b.minX + 6 * u, 20 * u), h = Math.max(b.maxY - b.minY + 6 * u, 14 * u), st = 5 * u;
   const sn = v => Math.floor(v / st) * st, sx = v => Math.ceil(v / st) * st;

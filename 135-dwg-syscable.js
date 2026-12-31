@@ -122,7 +122,8 @@ function dwScPal(sys){
   q.forEach(([t, use]) => cab.push(_scBtn(`dwScTool('c',${s},${jsArg(t)})`, use, _scLine(t), dwScLb(t, d), "", `Cable for ${use || sys}: ${(DW_CABLES[t] || {}).lb}`)));
   if(sys === "dc") cab.splice(1, 0, _scBtn("dw3pTool('cable','dc')", "Under the floor", _scLine(q[0][0]), dwScLb(q[0][0], d)));
   if(cab.length){ cab.push(_scBtn(`dwScTool('c',${s},'all')`, "All cables\u2026", "", "Every kind")); rows.push(_scRow("Cable", cab)); }
-  rows.push(_scRow("Conduit", dwScCond(sys).map(([m, w, use]) => _scBtn(`dwScTool('d',${s},${jsArg(m)},${w})`, use, _scTube(m, sys), _scUp((fire ? "red " : "") + dwCdSh({m, w})), "", `Conduit, ${use}: ${fire ? "red " : ""}${dwCdSh({m, w})}`)).concat([_scBtn(`dwScTool('d',${s},'')`, "Other size\u2026", "", "And material")])));
+  const tn = typeof dwTnTool === "function" && dwScCond(sys).some(q => q[0] === "hdpe") ? [_scBtn("dwTnTool()", "Trench", `<svg class="sc-s" viewBox="0 0 26 8" aria-hidden="true"><path d="M1 .8H6V7.2H20V.8H25" fill="none" stroke="#8A6A43" stroke-width="1.4"/><path d="M7 5H19V6.6H7z" fill="#E2CA90"/><circle cx="10.5" cy="4.6" r="1.5" fill="#2B2E31"/><circle cx="15.5" cy="4.6" r="1.5" fill="#2B2E31"/><path d="M8 1.8H18" stroke="#F57C00" stroke-width="1"/></svg>`, "With its section", "", "Trench for ducts and cables in the ground")] : [];      // v376
+  rows.push(_scRow("Conduit", (sys === "ugr" ? tn : []).concat(dwScCond(sys).map(([m, w, use]) => _scBtn(`dwScTool('d',${s},${jsArg(m)},${w})`, use, _scTube(m, sys), _scUp((fire ? "red " : "") + dwCdSh({m, w})), "", `Conduit, ${use}: ${fire ? "red " : ""}${dwCdSh({m, w})}`))).concat(sys === "ugr" ? [] : tn, [_scBtn(`dwScTool('d',${s},'')`, "Other size\u2026", "", "And material")])));
   return `<div class="sc">${rows.join("")}</div>`;
 }
 window.dwScTool = function(kind, sys, a, w){
@@ -152,7 +153,8 @@ const _scStart0 = dwCbOnStart; dwCbOnStart = function(it){
   const t = dwScOwn(it, E.d); if(t) E.cableType = t; else if(pipe) E.cableType = dwScDef(K.rack || K.pole ? E.cbSys || "net" : K.sys, E.d);
 };
 // The conduit the next cable of a system goes into: as chosen, else as the last one of that system lies
-function dwScInOf(sys, d){ const q = (_dwE && _dwE.cbIn || {})[sys]; if(q != null) return q; const L = d.cables || []; for(let i = L.length - 1; i >= 0; i--){ const c = L[i]; if(!c.fl && !(DW_CABLES[c.t] || {}).pipe && dwCbSysOf(c, d) === sys) return c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : ""; } return ""; }
+function dwScInOf(sys, d){ const q = (_dwE && _dwE.cbIn || {})[sys]; if(q != null) return q; if(typeof dwHdDesign === "function") return dwHdDesign(d, sys, _dwE && _dwE.cbSys === sys ? _dwE.cableType : "").cd;      // v376: as the system is installed (138)
+  const L = d.cables || []; for(let i = L.length - 1; i >= 0; i--){ const c = L[i]; if(!c.fl && !(DW_CABLES[c.t] || {}).pipe && dwCbSysOf(c, d) === sys) return c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : ""; } return ""; }
 const _scNew0 = dwCbOnNew; dwCbOnNew = function(c, d){
   const E = _dwE, on = E && E.tmp && E.tmp.kind === "cable" && !(DW_CABLES[c.t] || {}).pipe; let say = ""; if(on){
     const at = id => (d.items || []).find(x => x.id === id), a = at(c.from), b = at(c.to), t = !E.cbHand && b && !_scHub(b) && _scHub(a) && !/^sup_noz$/.test(b.k) ? dwScOwn(b, d) : "";
@@ -163,7 +165,8 @@ const _scNew0 = dwCbOnNew; dwCbOnNew = function(c, d){
 };
 
 // ── In a conduit of its own ─────────────────────────────────────────────────
-function dwScPut(c, v){ const was = c.cd && c.cd.m === "hdpe"; if(v){ const [m, w] = String(v).split("|"); c.cd = {m, w:Number(w) || 20}; if(m === "hdpe" && (c.z == null || c.z === "")) c.z = -0.6; else if(was && m !== "hdpe" && Number(c.z) === -0.6) delete c.z; } else { delete c.cd; if(was && Number(c.z) === -0.6) delete c.z; } }
+// c.cd: the conduit; c.nc: it was said that there is none (v376), also where it leaves the conduit it lies in
+function dwScPut(c, v){ const was = c.cd && c.cd.m === "hdpe"; if(v){ delete c.nc; const [m, w] = String(v).split("|"); c.cd = {m, w:Number(w) || 20}; if(m === "hdpe" && (c.z == null || c.z === "")) c.z = -0.6; else if(was && m !== "hdpe" && Number(c.z) === -0.6) delete c.z; } else { delete c.cd; if(was && Number(c.z) === -0.6) delete c.z; } }
 function dwScOpts(sys, cur, none, short){
   const red = _scFire(sys) ? "red " : "", L = dwScCond(sys).map(([m, w, use]) => [m + "|" + w, `${red}${dwCdSh({m, w})}`, use]), has = new Set(L.map(q => q[0])), M = [], op = (v, lb) => `<option value="${v}" ${v === (cur || "") ? "selected" : ""}>${_dwEsc(lb)}</option>`;
   [["pvc", [20, 25, 32, 40, 50]], ["pvcf", [20, 25, 32]], ["gi", [20, 25, 32, 50]], ["emt", [20, 25, 32]], ["flex", [20, 25, 32]], ["hdpe", [50, 63, 110]]].forEach(([m, S]) => S.forEach(w => { const v = m + "|" + w; if(!has.has(v)) M.push([v, red + dwCdSh({m, w})]); })); if(cur && !has.has(cur) && !M.some(q => q[0] === cur)) M.unshift([cur, red + dwCdSh({m:cur.split("|")[0], w:cur.split("|")[1]})]);
@@ -178,7 +181,7 @@ const _scChk0 = dwCbChecks; dwCbChecks = function(c, d){
 };
 // The metres of a cable that are in no run: there its own conduit is
 function dwScOwnM(c, d){
-  const L = dwCableLen(c, d); if(!L.ok) return 0; const T = (c.tr || []).map(id => (d.trays || []).find(t => t.id === id)).filter(t => t && (t.pts || []).length >= 4), u = dwUpm(d), p = c.pts || []; if(!T.length) return L.plan + L.vert;
+  const L = dwCableLen(c, d); if(!L.ok) return 0; const T = (c.tr || []).map(id => (d.trays || []).find(t => t.id === id)).filter(t => t && t.t !== "trench" && (t.pts || []).length >= 4), u = dwUpm(d), p = c.pts || []; if(!T.length) return L.plan + L.vert;
   let all = 0, out = 0; for(let i = 2; i < p.length; i += 2){ const l = Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]), n = Math.max(1, Math.ceil(l / (0.1 * u))); for(let k = 0; k < n; k++){ const f = (k + 0.5) / n, x = p[i - 2] + (p[i] - p[i - 2]) * f, y = p[i - 1] + (p[i + 1] - p[i - 1]) * f; all += l / n; if(!T.some(t => _dwmPolyD(x, y, t.pts) <= _dwmHalf(t, d) + 0.1 * u)) out += l / n; } }
   return all > 0 ? L.plan * out / all + L.vert : 0;
 }
@@ -190,18 +193,18 @@ function dwScCableHTML(c){
     ${F ? `<div class="dw-note" style="margin-bottom:8px">${F.n === 1 ? "The cable fills" : F.n + " cables fill"} ${Math.round(F.pct)}% of it, the limit is ${F.lim}%.${m > 0 ? ` ${dwFmtLen(m)} m counted${(c.tr || []).length ? ", outside its run" : ""}.` : ""} For the cables of several devices in one conduit, draw the conduit: those along it go into it.</div>` : ""}
     ${ed && dif ? `<button type="button" class="btn btn-sm btn-secondary" style="margin-bottom:10px" onclick="dwScAll()">The same for the other ${same.length === 1 ? "cable" : same.length + " cables"} of ${_dwEsc(DW_SYS[sys].lb)}</button>` : ""}`;
 }
-window.dwScFix = function(v){ const E = _dwE, c = _dwSelObj(); if(!E || !E.canEdit || !c) return; dwEdBegin(); dwScPut(c, v); (E.cbIn = E.cbIn || {})[dwCbSysOf(c, E.d)] = v; dwEdChanged(); dwEdPanel(); };
+window.dwScFix = function(v){ const E = _dwE, c = _dwSelObj(); if(!E || !E.canEdit || !c) return; dwEdBegin(); dwScPut(c, v); if(!v) c.nc = 1; (E.cbIn = E.cbIn || {})[dwCbSysOf(c, E.d)] = v; dwEdChanged(); dwEdPanel(); };
 window.dwScAll = function(){
   const E = _dwE, c = _dwSelObj(); if(!E || !E.canEdit || !c) return; const d = E.d, sys = dwCbSysOf(c, d), v = c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : "", L = d.cables.filter(x => x !== c && !(DW_CABLES[x.t] || {}).pipe && !x.fl && dwCbSysOf(x, d) === sys); if(!L.length) return;
-  dwEdBegin(); L.forEach(x => dwScPut(x, v)); dwEdChanged(); dwEdPanel(); saveToast(`${L.length + 1} cables of ${DW_SYS[sys].lb}: ${v ? "in " + dwCdSh(c.cd) : "no conduit of their own"} \u2713`);
+  dwEdBegin(); L.forEach(x => { dwScPut(x, v); if(!v) x.nc = 1; }); dwEdChanged(); dwEdPanel(); saveToast(`${L.length + 1} cables of ${DW_SYS[sys].lb}: ${v ? "in " + dwCdSh(c.cd) : "no conduit of their own"} \u2713`);
 };
 const _scNq0 = dwCbNqLb; dwCbNqLb = function(c){ return _scNq0(c) + (c && c.cd ? ` in ${dwCdSh(c.cd)}` : ""); };
 // Quantities, by system
 const _scBoq0 = dwGsBoq; dwGsBoq = function(d, add){
   _scBoq0(d, add); if(!dwUpm(d)) return; const I = new Map((d.items || []).map(i => [i.id, i])), S = new Map();
-  (d.cables || []).forEach(c => { if(!c.cd || !DW_RT_CMAT[c.cd.m]) return; const m = dwScOwnM(c, d); if(!(m > 0)) return; const sys = dwCbSysOf(c, d), k = `${sys}|${c.cd.m}|${Number(c.cd.w) || 20}`, q = S.get(k) || {m:0, pb:0, s:new Set()}; q.m += m; q.pb += Math.max(0, Math.ceil(m / 30) - 1) + Math.floor(Math.max(0, (c.pts || []).length / 2 - 2) / 2); [c.from, c.to].forEach(id => { const it = I.get(id), K = it && dwKind(it.k); if(K && _scFire(K.sys) && !/_(panel|pnl|cyl)$/.test(it.k)) q.s.add(id); }); S.set(k, q); });
+  (d.cables || []).forEach(c => { if(!c.cd || !DW_RT_CMAT[c.cd.m]) return; const m = dwScOwnM(c, d); if(!(m > 0)) return; const sys = dwCbSysOf(c, d), k = `${sys}|${c.cd.m}|${Number(c.cd.w) || 20}`, q = S.get(k) || {m:0, f:0, pb:0, s:new Set()}; q.m += m; q.f += c.lv === "sl" || dwHdGr(c) ? 0 : c.dn === "in" ? Math.max(0, m - (dwCableLen(c, d).vert || 0)) : m; q.pb += Math.max(0, Math.ceil(m / 30) - 1) + Math.floor(Math.max(0, (c.pts || []).length / 2 - 2) / 2); [c.from, c.to].forEach(id => { const it = I.get(id), K = it && dwKind(it.k); if(K && _scFire(K.sys) && !/_(panel|pnl|cyl)$/.test(it.k)) q.s.add(id); }); S.set(k, q); });
   S.forEach((q, k) => { const [sys, m, w] = k.split("|"), M = DW_RT_CMAT[m], red = _scFire(sys), g = (DW_SYS[sys] || DW_SYS.net).lb, hard = !/^(flex|pvcf|hdpe)$/.test(m), put = (p, lb, u, n) => { const key = `cd|${p}|${k}`; if(n > 0) add(key, ["", _dwCbLbOv(d, key) || lb, _dwCbModel(d, key), g, u, n]); };
-    put("m", `Conduit \u00D8${w} mm, ${_dwPoLc(M.lb)}${red ? ", red" : ""} (${M.std})`, "m", Math.ceil(q.m)); if(hard) put("c", `Coupler ${M.sh} \u00D8${w} mm${red ? ", red" : ""} (estimate)`, "No.", Math.ceil(q.m / 3)); if(m !== "hdpe") put("s", `Saddle for conduit \u00D8${w} mm, every 1.2 m (estimate)`, "No.", Math.ceil(q.m / 1.2));
+    put("m", `Conduit \u00D8${w} mm, ${_dwPoLc(M.lb)}${red ? ", red" : ""} (${M.std})`, "m", Math.ceil(q.m)); if(hard) put("c", `Coupler ${M.sh} \u00D8${w} mm${red ? ", red" : ""} (estimate)`, "No.", Math.ceil(q.m / 3)); if(m !== "hdpe") put("s", `Saddle for conduit \u00D8${w} mm, every 1.2 m (estimate)`, "No.", Math.ceil(q.f / 1.2));      // v376: none in the slab and in the walls
     if(red) put("b", `Conduit box \u00D8${w} mm at each device, red`, "No.", q.s.size); else if(m !== "hdpe") put("p", `Pull box for \u00D8${w} mm (every 30 m or two bends, estimate)`, "No.", q.pb); });
 };
 
@@ -224,7 +227,3 @@ function dwScSvcFld(t){
 window.dwScSvc = function(v){ const E = _dwE, t = _dwSelObj(); if(!E || !E.canEdit || !t) return; dwEdBegin(); const s = /^s:/.test(v) ? v.slice(2) : ""; if(DW_SYS[s]){ t.sys = s; const q = DW_SC_SVC[s]; t.svc = q == null ? "elv" : q; } else { delete t.sys; t.svc = v; } if(!t.svc) delete t.svc; dwEdChanged(); dwEdPanel(); };
 
 Object.assign(window, {DW_SC, DW_SC_KIND, dwCdCol, dwCdSh, dwCdFill, dwScPal, dwScCabs, dwScCond, dwScOwn, dwScInOf, dwScOwnM, dwScPut, dwScCableHTML, dwScSvcFld, dwScForSel, dwScNew});
-
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

@@ -388,7 +388,7 @@ const _dw3xDet = (d, kind) => typeof dwRlDetOf !== "function" ? null : kind === 
 // kind: "png" | "glb" | "obj" | "dxf". Returns {data, name, mime} or null.
 async function dw3xMake(d, kind, X){
   const o = X || {};
-  const S = await _dw3xBuild(d, {join:kind === "png", dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false, inst:kind === "glb" || kind === "dxf", det:kind === "png" ? null : _dw3xDet(d, kind), max:kind === "png" ? null : DW3X_FMAX});
+  const S = await _dw3xBuild(d, {join:kind === "png", dev:o.dev !== false, cov:false, lbl:kind === "png" && o.lbl !== false && (!DW3X_VIEWS[o.view] || o.view === "iso" || o.view === "top"), cut:!!o.cut, roof:o.roof !== false, inst:kind === "glb" || kind === "dxf", det:kind === "png" ? null : _dw3xDet(d, kind), max:kind === "png" ? null : DW3X_FMAX, hid:o.hid ? kind === "png" ? 1 : 2 : 0});      // v376: hid, what lies over false ceilings, in the slab and in walls (138)
   if(!S) return null;
   const base = dwFileBase(d) + " 3D";
   try{
@@ -448,14 +448,15 @@ function dw3xOpts(X){
   if(!X.k3) X.k3 = "png";
   const r = (v, lb, note) => `<label class="dw-tg"><input type="radio" name="dwK3" ${X.k3 === v ? "checked" : ""} onchange="window._dwEx.k3='${v}';dwExportOpen()"><span>${lb}<em>${note}</em></span></label>`;
   const ck = (k, lb) => `<label class="dw-tg"><input type="checkbox" ${X[k] !== false ? "checked" : ""} onchange="window._dwEx.${k}=this.checked"><span>${lb}</span></label>`;
+  const hw = typeof dwHdWords === "function" && _dwE ? dwHdWords(_dwE.d) : "", hd = hw ? `<label class="dw-tg"><input type="checkbox" ${X.hid3 ? "checked" : ""} onchange="window._dwEx.hid3=this.checked"><span>Hidden parts: ${hw}</span></label>` : "";
   return `<div class="dw-tgs col">
       ${r("png", "Picture of the model", "PNG")}
       ${r("glb", "3D model", "GLB — Windows 3D Viewer, Blender, Android and web viewers")}
       ${r("obj", "3D model with colours", "OBJ + MTL in a ZIP — Blender, 3ds Max, Rhino")}
       ${r("dxf", "3D for AutoCAD", "DXF 3D faces, same coordinates as the plan")}</div>
     ${X.k3 === "png" ? `<div class="dw-tgs">${[["iso", "Iso"], ["top", "Top"], ["front", "Front"], ["back", "Back"], ["right", "Right side"], ["left", "Left side"]].map(([v, lb]) =>
-      `<label class="dw-tg"><input type="radio" name="dwK3v" ${(DW3X_VIEWS[X.v3] ? X.v3 : "iso") === v ? "checked" : ""} onchange="window._dwEx.v3='${v}'"><span>${lb}</span></label>`).join("")}${ck("dev3", "Devices")}</div>`
-    : `<div class="dw-tgs">${ck("dev3", "Devices")}${X.k3 === "glb" ? `<label class="dw-tg"><input type="checkbox" ${X.anim3 ? "checked" : ""} onchange="window._dwEx.anim3=this.checked"><span>Doors open and close (animation)</span></label>` : ""}</div>`}
+      `<label class="dw-tg"><input type="radio" name="dwK3v" ${(DW3X_VIEWS[X.v3] ? X.v3 : "iso") === v ? "checked" : ""} onchange="window._dwEx.v3='${v}'"><span>${lb}</span></label>`).join("")}${ck("dev3", "Devices")}${hd}</div>`
+    : `<div class="dw-tgs">${ck("dev3", "Devices")}${hd}${X.k3 === "glb" ? `<label class="dw-tg"><input type="checkbox" ${X.anim3 ? "checked" : ""} onchange="window._dwEx.anim3=this.checked"><span>Doors open and close (animation)</span></label>` : ""}</div>`}
     <div class="dw-note">${X.k3 === "png" ? "A sharp picture of the building in 3D, as the 3D view shows it."
       : X.k3 === "dxf" ? "Walls, doors, windows, floors, columns, fixtures and devices as 3D faces, one layer per colour, in the drawing's units. Repeated things come as blocks, a door leaf with its base point on the hinge. Insert it at 0,0 over the plan's DXF and use AutoCAD's 3D views or Orbit."
       : "Walls, doors, windows, floors, columns, fixtures and devices, in metres. Room names and camera cones stay out of the model."} Made on this device, nothing is uploaded.</div>`;
@@ -468,7 +469,7 @@ window.dw3xRun = async function(){
   let out = null;
   try{
     await new Promise(r => setTimeout(r, 30));
-    out = await dw3xMake(E.d, X.k3 || "png", {view:X.v3, dev:X.dev3 !== false, anim:!!X.anim3});
+    out = await dw3xMake(E.d, X.k3 || "png", {view:X.v3, dev:X.dev3 !== false, anim:!!X.anim3, hid:!!X.hid3});
   } catch(e){
     console.error(e);
     dwSheet(`${dwSheetHead("3D export failed")}<div class="dw-body"><p class="dw-p">${escapeHtml((e && e.message) || String(e))}</p></div><div class="dw-ft"><button class="btn btn-primary" onclick="dwSheetClose()">OK</button></div>`);

@@ -125,6 +125,7 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v373.cjs` checks that what the buttons of the 3D bar do is put on them as a script and not as HTML; the browser test taps them.
   `tests/checks-v374.cjs` checks how patch cords are laid in a rack, what the rack sheet says about a unit marked red, and which words of the app can be marked.
   `tests/checks-v375.cjs` checks the code of a sheet, the rack sheets, where a run of containment is, cables and conduits in 3D (needs three.js too), fire alarm loops, the cables of each system, and that texts make way for lines.
+  `tests/checks-v376.cjs` checks what stops and what carries the walker, raised floors and their types, what 3D hides and shows, that a cable lies in its conduit, how a system is installed, and trenches: depth, layers, section, quantities, digging, 3D (needs three.js too).
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
   reflections, light and shadows, drawn textures, and the shapes of the building's objects (73) and of the devices (74).
   A model is built with plain colours and its named finishes; `dwRlFinish` dresses it for the screen and the exports read the
@@ -227,7 +228,14 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   what goes into a file keeps the true size
 - `134-dwg-fireloop.js` (since v375) — fire alarm loops: `dwFlPlan` lays them, `dwFlModel(d)` reads what is on the drawing, laid or drawn by hand, and everything else asks that: plan, schedule, Excel, quantities, checks.
   A cable of a loop has `fl` = {l, p, i, h}; `cd` = {m, w} is a conduit of its own, for a cable of any system
-- `135-dwg-syscable.js` (since v375) — the cables and conduits of each system (`DW_SC`) and the cable of each kind of device (`DW_SC_KIND`). A run of conduit has `sys`. It is the last file and holds `_dwNetReady`
+- `135-dwg-syscable.js` (since v375) — the cables and conduits of each system (`DW_SC`) and the cable of each kind of device (`DW_SC_KIND`). A run of conduit has `sys`
+- `136-dwg-solid.js` (since v376) — what stops and what carries one in the 3D walk. Outlines are measured on the drawn shapes while the model is built, nothing is typed for a kind of thing. `slGround` reads what carries, `slFoot(S, x, y, z)` is the height of the foot at a point,
+  `slHits` what stands nearer than a distance. `W.B` of 92 stays the walls alone; the rest is beside it in `W.sl`. A part that moves (a turnstile, a boom, a door) says itself when it is open
+- `137-dwg-raised.js` (since v376) — raised floors: their types and figures (`DW_AF`), the way onto them (`dwAfWays`), what is counted, and the closed panels in 3D. The area keeps it in `z.af`. A figure that no data sheet states stays empty; `dwAfZ(d, x, y)` is the height of the floor under a point
+- `138-dwg-hidden.js` (since v376) — what is seen of the installation and what lies in what. `lv` of a run or a cable: nothing (at the ceiling, over a false one), `vw` (under it, in view), `sl` (in the slab), `uf`, `wl`; `dn:"in"` comes down in the wall under plaster. `S.opt.hid`: 0 hidden, 1 shown for explaining,
+  2 in its true place, for files. `dwHdWay` finds the runs a cable goes along, `dwHdLay` gives the cables as they lie in them. `d.iw` says how each system is installed, `nt` of a cable names the runs it was taken out of by hand
+- `139-dwg-trench.js` (since v376) — cables in the ground. A trench is a run of `d.trays` with `t:"trench"`; `dwTnModel(d)` reads all of them once and everything else asks that: plan, section, sheets, Excel, quantities, checks, 3D. The figures of the rules stand in `DW_TN`, `DW_TN_SU` and `DW_TN_ST`, each with where it comes from.
+  The picture of a section on the plan is a note with `tn`. It is the last file and holds `_dwNetReady`
 - `models/figure.bin` (since v372) — the data of the figure, made by `tools/figure/bake.py` from MakeHuman's models (CC0 1.0). A new one needs a new `FIG_CACHE` in `sw.js`
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.

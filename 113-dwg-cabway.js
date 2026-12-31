@@ -17,8 +17,8 @@ const CW_LANE = 0.042;     // cables that share a way lie so far apart
 const _cwOut = k => /^(ugr_|site_|dt_|rd_|pk_|pole)/.test(k || "");
 // Cables that keep the way they are drawn: pipes, buried ones, those in a conduit, those of the grounds
 function dwCwKeeps(c, d, I, Tr){
-  const T = DW_CABLES[c.t] || {}; if(T.pipe || c.cv || Number(c.z) < 0 || (c.pts || []).length < 4) return true;      // v371: a cable drawn as a curve too
-  if((c.tr || []).some(id => (Tr.get(id) || {}).t === "conduit")) return true;
+  const T = DW_CABLES[c.t] || {}; if(T.pipe || c.cv || c.gr || Number(c.z) < 0 || (c.pts || []).length < 4) return true;      // v371: a cable drawn as a curve too
+  if((c.tr || []).some(id => /^(conduit|trench)$/.test((Tr.get(id) || {}).t || ""))) return true;
   return [c.from, c.to].some(id => { const it = I.get(id); return it && (_cwOut(it.k) || (it.p || {}).pole); });
 }
 // The walls of the drawing as lines: [ax, ay, bx, by, dx, dy, half its thickness, length], in drawing units
@@ -52,7 +52,12 @@ function dwCwPts(c, d, o){
   return _cwTidy(R, 0.004 * u);
 }
 // Where a cable ends at a device of a wall: the point at the wall and the way the wall looks
-function _cwEnd(it, d){ if(!it || typeof dwOwEnd !== "function") return null; const q = dwOwEnd(it, d); if(!q) return null; const K = dwKind(it.k), F = K.cam ? dwOwCam(it, d) : dwOwFit(it, d), n = F && (F.n || F.W && F.W.n); return n ? [q[0], q[1], n[0], n[1]] : [q[0], q[1]]; }
+// v376: an outlet stays where it was drawn (84); the wall it is on: [x, y, out of the wall x, y]
+function _cwOutlet(it, d){
+  if(it.k !== "net_dp" && it.k !== "net_mu" || typeof _dwOwWall !== "function") return null; const u = dwUpm(d); if(!(u > 0)) return null;
+  const W = _dwOwWall(d, Number(it.x) || 0, Number(it.y) || 0, (Number(it.a) || 0) * Math.PI / 180, 0.12 * u, 0); if(!W) return null; const P = _dwaPt(W.r, W.t, W.v); return [P[0] + W.n[0] * 0.02 * u, P[1] + W.n[1] * 0.02 * u, W.n[0], W.n[1]];
+}
+function _cwEnd(it, d){ if(!it || typeof dwOwEnd !== "function") return null; const q = dwOwEnd(it, d); if(!q) return _cwOutlet(it, d); const K = dwKind(it.k), F = K.cam ? dwOwCam(it, d) : dwOwFit(it, d), n = F && (F.n || F.W && F.W.n); return n ? [q[0], q[1], n[0], n[1]] : [q[0], q[1]]; }
 // Which way the cables of a device lie side by side: along the wall it hangs on or stands at, else along its own width (v375). null: they all go to its middle
 function _cwFan(it, W, u, e){
   if(e) return e.length > 3 ? [-e[3], e[2]] : null; const K = dwKind(it.k); if(!K || K.rack || K.cam || K.pole || K.door || K.under || typeof DW3_CEIL !== "undefined" && DW3_CEIL.has(it.k)) return null;

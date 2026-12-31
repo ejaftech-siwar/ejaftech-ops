@@ -658,9 +658,10 @@ if(typeof dwRtCableHTML === "function"){
     const pipe = !!(DW_CABLES[c.t] || {}).pipe, L = dwCableLen(c, E.d);
     const note = dw3pIsUf(c) ? (pipe ? "Runs in the floor void, dashed on the plan. Nozzles on it face up unless set otherwise." : "Runs in the floor void, dashed on the plan.")
       : "Under the ceiling or in its tray, as drawn.";
-    return `<div class="dw-sec"><div class="dw-sh">Level</div><div class="dw-grid2">
-      ${_dwFld("Runs", _dwSel("lv", c.lv || "", [["", "At the ceiling"], ["uf", "Under the raised floor"]], true))}</div>
-      <div class="dw-note">${_dwEsc(note)}${L.drop ? ` Drop between levels: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.drop) : String(L.drop))} m, added to the length, with an elbow at its foot.` : ""}${L.riser ? ` Riser at the cylinder: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.riser) : String(L.riser))} m, added to the length.` : ""}</div></div>` + h;
+    const hd = typeof dwHdLvHTML === "function" && dwUpm(E.d) ? dwHdLvNote(c, E.d) : null;      // v376: the slab, the walls and the false ceiling (138)
+    return `<div class="dw-sec"><div class="dw-sh">Level</div>${hd ? dwHdLvHTML(c) : `<div class="dw-grid2">
+      ${_dwFld("Runs", _dwSel("lv", c.lv || "", [["", "At the ceiling"], ["uf", "Under the raised floor"]], true))}</div>`}
+      <div class="dw-note">${_dwEsc(hd && hd.length ? hd.concat(dw3pIsUf(c) ? [note] : []).join(" ") : note)}${L.drop ? ` Drop between levels: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.drop) : String(L.drop))} m, added to the length, with an elbow at its foot.` : ""}${L.riser ? ` Riser at the cylinder: ${_dwEsc(typeof dwFmtLen === "function" ? dwFmtLen(L.riser) : String(L.riser))} m, added to the length.` : ""}</div></div>` + h;
   };
 }
 // A tool picked any other way draws at the ceiling.
@@ -706,7 +707,7 @@ window.dw3pAddRf = function(zid){
   if(dw3pRfFor(z, E.d)) return toast("This room already has a raised floor");
   dwEdBegin();
   const fh = Number(z.rf) > 0 ? Math.round(Number(z.rf) * 1000) : 600;
-  const nz = {id:dwId("z"), t:"rf", pts:z.pts.slice(), ts:600, fh, lb:""};
+  const nz = {id:dwId("z"), t:"rf", pts:z.pts.slice(), ts:600, fh, lb:""}; if(typeof dwAfNew === "function") dwAfNew(nz);
   E.d.zones.push(nz);
   E.sel = {t:"zone", id:nz.id};
   dwEdChanged(); dwEdPanel();
