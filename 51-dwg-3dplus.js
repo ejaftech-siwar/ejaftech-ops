@@ -114,7 +114,8 @@ const DW3P_FLOOR = new Set(["bms_ws", "tv_head", "pw_mot", "lt_post", "er_pit", 
 // Kinds on the roof (their model starts at the ceiling).
 const DW3P_ROOF = new Set(["lp_rod", "lp_ese"]);
 // Floor-standing kinds that do not go up onto a raised floor.
-const DW3P_NOLIFT = /^(sup_cyl|dc_fm200|ugr_|acs_turn|acs_barrier|lk_spot|er_pit|lt_post|lp_)/;
+// v377: gas cylinders and turnstiles do: a cylinder stood on the slab and looked sunk into the panels round it (where it stands is chosen in 137)
+const DW3P_NOLIFT = /^(ugr_|acs_barrier|lk_spot|er_pit|lt_post|lp_)/;
 const DW3P_KINDS = new Set(["nvr", "mon", "acs_ctrl", "ids_pir", "ids_dual", "ids_mag", "ids_glass", "ids_panel", "ids_siren", "ids_beam", "ids_panic", "ids_atg",
   "fa_smoke", "fa_heat", "fa_snd", "fa_panel", "fa_mod", "fa_asd", "pa_ceil", "pa_horn", "pa_wall", "pa_amp", "pa_mic",
   "net_ap", "net_dp", "net_sw", "net_cab", "net_odf", "net_ups", "net_tel", "dc_tile", "dc_epo",
@@ -543,11 +544,13 @@ function dw3pDrops(c, d){
 }
 // v347: the riser from a cylinder up to its pipe (or down to one under the floor),
 // after the 0.45 m hose: 3D draws it and its elbow was counted, its length was not.
+// v377: the top of a cylinder on a raised floor is asked of this drawing: with the 3D view closed it would be another length
+function _dw3pOf(d, f){ const S = _dw3; if(S && S.d === d) return f(); _dw3 = Object.assign({}, S, {d}); try{ return f(); } finally { _dw3 = S; } }
 function dw3pRise(c, d){
   if(typeof dwGpNet !== "function" || !dwGpIsPipe(c)) return 0;
   return (dwGpNet(d).ends[c.id] || []).reduce((a, E) => {
     if(E.kind !== "item" || E.it.k === "sup_noz") return a;
-    const ez = _dw3RtEndZ(E.it, () => 3); if(ez == null) return a;
+    const ez = _dw3pOf(d, () => _dw3RtEndZ(E.it, () => 3)); if(ez == null) return a;
     const dz = dw3pLvZ(c, d, Number(E.it.x) || 0, Number(E.it.y) || 0) - ez;
     return a + (dz > 0 ? Math.max(0, dz - 0.45) : -dz);
   }, 0);

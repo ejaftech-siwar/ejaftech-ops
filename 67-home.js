@@ -106,6 +106,11 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:377, L:[
+    {ic:"\u{1F4CB}", t:"The order list of a raised floor", d:"Panels, pedestals, steps, ramps, stands and accessories with their quantities, to know how much is needed: on the screen, as a PDF on A4, in Excel or as a message.", tab:"Drawings", at:"A raised floor, Order list and accessories"},
+    {ic:"\u{1F4D0}", t:"Ramps and steps made to measure", d:"Length or slope, width, handrails or none, painted or galvanized steel: chosen for each way onto a raised floor, with its picture and its measures.", tab:"Drawings", at:"A raised floor, The way onto it, Change"},
+    {ic:"\u{1F6E2}", t:"Gas cylinders stand on the raised floor", d:"No longer sunk into it. Or on a steel stand, or on the slab with the floor cut out round them, as you choose.", tab:"Drawings", at:"A cylinder, On the raised floor"},
+    {ic:"\u{1F69C}", t:"Trenches of any width and depth, and slots in the asphalt", d:"Type what the project asks for: the section, the quantities and 3D follow. Micro-ducts and loop wires can lie in a slot sawn into the road.", tab:"Drawings", at:"A drawing, Tray, Trench"}]},
   {v:376, L:[
     {ic:"\u{1F6B6}", t:"The 3D walk is solid", d:"Racks, furniture and machines stop you, stairs, steps and ramps carry you, and a raised floor is a floor you stand on.", tab:"Drawings", at:"A drawing, 3D, Walk"},
     {ic:"\u{1F9F1}", t:"Raised floors with their specification", d:"MERO Type 5 NB 38 and other types, with thickness, weight, load class and covering, and steps or a ramp at each door. All of it is in the schedule and the BOQ.", tab:"Drawings", at:"An area, Raised floor"},

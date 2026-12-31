@@ -2464,6 +2464,15 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .tn-i > div{flex:1 1 auto;min-width:0}
 .tn-i em{font-style:normal;color:var(--muted);font-size:11.5px;margin-left:6px}
 .tn-i .dw-chips{margin-top:4px}
+.af-w{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px;line-height:1.4;color:var(--muted)}
+.af-w > div{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.af-w b{display:block;font-size:13px;color:var(--text)}
+.af-w b::first-letter{text-transform:uppercase}
+.af-w .btn{flex:none;min-height:36px}
+.af-o td{font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
+.af-o td span{display:block;margin-top:2px;font-size:11px;color:var(--muted);font-weight:400}
+.af-o td:last-child{width:64px;text-align:right;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.af-o .g th{padding-top:12px;color:var(--ink-brand);border-bottom:1.5px solid var(--gold,#C9A84C)}
 .tn-au{margin-left:6px;padding:3px 9px;min-height:28px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:inherit;font:inherit;font-size:11px;cursor:pointer}
 .dw-row2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
 .dw-layers{max-height:34vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:4px 6px}

@@ -476,6 +476,8 @@ const DW_TRAY_SVC = [["", "—"], ["pwr", "Power"], ["elv", "ELV / low current"]
 // v375: where a run is (t.lv, 132): at the ceiling as ever, under a raised floor or on a wall. dwTrayZ: its bottom above the slab in metres,
 // typed or the usual one of its place; every reader of a height asks here
 const DW_TRAY_LV = {uf:0.1, wl:2.4};
+// v377: the diameters of a conduit. HDPE comes as micro-ducts too (outside: 7, 10, 12, 14 mm), for a slot in the asphalt (141)
+function dwMepDias(mat){ return mat === "hdpe" ? [7, 10, 12, 14].concat(DW_TRAY.conduit.D) : DW_TRAY.conduit.D; }
 // v375: a run that belongs to one system is hidden with it
 function dwTrayOn(t, V){ return !(t && t.sys && V && V.sys && V.sys[t.sys] === false); }
 function dwTrayZ(t){ const z = Number(t && t.z); return z > 0 ? z : DW_TRAY_LV[t && t.lv] || 2.7; }
@@ -660,10 +662,10 @@ function dwMepFloor(z, d){
   const ox = z.ox != null ? Number(z.ox) : b.x0, oy = z.oy != null ? Number(z.oy) : b.y0;
   const i0 = Math.floor((b.x0 - ox) / ts), i1 = Math.ceil((b.x1 - ox) / ts), j0 = Math.floor((b.y0 - oy) / ts), j1 = Math.ceil((b.y1 - oy) / ts);
   if((i1 - i0) * (j1 - j0) > 40000) return {big:true, ts, ox, oy, b};
-  let full = 0, cut = 0, ped = 0;
+  let full = 0, cut = 0, ped = 0; const pf = dwMepPerfAt(d, p, ox, oy, ts);
   const e = ts * 0.004;                          // v342: a corner on the edge counts as inside (6 × 3 m is 50 full tiles, not 40 and 10 cut)
   for(let i = i0; i < i1; i++) for(let j = j0; j < j1; j++){
-    const x = ox + i * ts, y = oy + j * ts;
+    const x = ox + i * ts, y = oy + j * ts; if(pf.has(i + "," + j)) continue;
     const c = [_dwmIn(x + e, y + e, p), _dwmIn(x + ts - e, y + e, p), _dwmIn(x + ts - e, y + ts - e, p), _dwmIn(x + e, y + ts - e, p)], k = c.filter(Boolean).length;
     if(k === 4) full++; else if(k || _dwmIn(x + ts / 2, y + ts / 2, p)) cut++;
   }
@@ -672,6 +674,8 @@ function dwMepFloor(z, d){
   const perf = (d.items || []).filter(it => it.k === "dc_tile" && _dwmIn(Number(it.x), Number(it.y), p)).length;
   return {ts, ox, oy, b, full, cut, ped, nodes, perf, area:Math.abs(area / 2) / (u * u), fh:Number(z.fh) || 600};
 }
+// v377: the places of the grid that a perforated panel takes ("i,j"): the plain one that would lie there is not ordered as well
+function dwMepPerfAt(d, p, ox, oy, ts){ const S = new Set(); (d.items || []).forEach(it => { if(it.k === "dc_tile" && _dwmIn(Number(it.x), Number(it.y), p)) S.add(Math.floor((Number(it.x) - ox) / ts + 1e-6) + "," + Math.floor((Number(it.y) - oy) / ts + 1e-6)); }); return S; }
 // v318: where the pedestals stand. Every tile corner inside the area or on its
 // edge, and along the walls where a grid line meets them (the cut tiles there sit
 // on a pedestal at the wall too), and the area's corners. The BOQ and the 3D view
@@ -1465,7 +1469,7 @@ function dwMepZoneHTML(z){
 function dwMepTrayHTML(t){
   const E = _dwE, d = E.d, ed = E.canEdit, T = DW_TRAY[t.t] || DW_TRAY.tray;
   const F = dwMepTrayFill(t, d), Pt = dwMepTrayParts(t, d), L = dwMepTrayLen(t, d);
-  const sizes = t.t === "conduit" ? T.D.map(v => [v, "Ø" + v + " mm"]) : null;
+  const sizes = t.t === "conduit" ? dwMepDias(t.mat).map(v => [v, "Ø" + v + " mm"]) : null;
   const wOpts = t.t === "conduit" ? sizes : T.W.map(v => [v, v + " mm"]);
   const cur = Number(t.w) || T.dw;
   if(!wOpts.some(o => Number(o[0]) === cur)) wOpts.push([cur, cur + " mm"]);
@@ -1500,7 +1504,7 @@ function dwMepTrayHint(T){
   const E = _dwE, u = dwUpm(E.d), K = DW_TRAY[E.trayType || "tray"] || DW_TRAY.tray;
   const btn = (lb, fn, cls) => `<button type="button"${cls ? ` class="${cls}"` : ""} onclick="${fn}">${lb}</button>`;
   const L = T && T.pts.length >= 4 ? dwPolyLen(T.pts) : 0;
-  const sz = E.traySize || K.dw, opts = (E.trayType === "conduit" ? K.D : K.W);
+  const sz = E.traySize || K.dw, opts = (E.trayType === "conduit" ? dwMepDias(E.condMat) : K.W);
   return `<select${E.trayType === "conduit" ? "" : ` class="sc-w"`} onchange="_dwE.trayType=this.value;_dwE.traySize=0;dwEdModeHint();dwEdRenderTmp()">${Object.keys(DW_TRAY).map(k => `<option value="${k}" ${k === (E.trayType || "tray") ? "selected" : ""}>${DW_TRAY[k].lb}</option>`).join("")}</select>
     ${E.trayType === "conduit" && typeof dwRtCondHint === "function" ? dwRtCondHint() : ""}
     <select onchange="_dwE.traySize=Number(this.value)" aria-label="Size">${opts.map(v => `<option value="${v}" ${v === sz ? "selected" : ""}>${E.trayType === "conduit" ? "Ø" : ""}${v}</option>`).join("")}</select>
