@@ -46,13 +46,15 @@ function spCard(r){
   }
   if(r.k === "dc" || r.k === "mmr"){
     const C = DW_MODEL.dc_crac.ops.filter(o => !!o.row === (r.cool === "row"));
-    P.push(_spPart("rk", `<div class="dw-grid2">
+    const mod = typeof dmCard === "function" && r.mo && DM_M[r.mo], how = typeof dmCard === "function" ? dmCard(r) : "";      // 147: a modular data centre in place of single racks
+    if(mod) P.push(_spPart("rk", how, I && I.racks != null ? `${dmName(mod)} · ${I.racks} racks` : dmName(mod)));
+    else P.push(_spPart("rk", `${how}<div class="dw-grid2" style="margin-top:8px">
       ${_spSel(r, "rw", "Rack width", [[600, "600 mm"], [750, "750 mm"], [800, "800 mm"]])}${_spSel(r, "rd", "Rack depth", [[1000, "1000 mm"], [1070, "1070 mm"], [1100, "1100 mm"], [1200, "1200 mm"]])}
       ${_spSel(r, "ru", "Height", [[42, "42U"], [45, "45U"], [47, "47U"], [48, "48U"], [52, "52U"]])}${_spIn(r, "kw", "Design load of a rack", "0", "kW")}
       ${_spIn(r, "rows", "Rows", "As many as fit")}${_spIn(r, "per", "Racks in a row", "As many as fit")}
       ${_spSel(r, "dir", "Rows run", [["", "The way that takes more"], ["y", "From front to back"], ["x", "Along the front"]])}${_spIn(r, "net", "Network racks in a row", "0")}
       ${_spIn(r, "cold", "Cold aisle", 1.2, "m")}${_spIn(r, "hot", "Behind the racks", 1.0, "m")}</div><div class="dw-tgs">${_spCk(r, "fill", "Example servers in the racks", "for the picture, without power or weight")}</div>`, I && I.racks != null ? `${I.racks} racks${I.rowN > 1 ? ` in ${I.rowN} rows` : ""}${I.kw ? ` · ${dwRound(I.kw, 1)} kW` : ""}` : ""));
-    P.push(_spPart("cl", `<div class="dw-grid2">${_spSel(r, "cool", "Cooling", [["", "None drawn"], ["row", "Between the racks (in-row)"], ["room", "Along a wall (perimeter)"]])}
+    if(!mod) P.push(_spPart("cl", `<div class="dw-grid2">${_spSel(r, "cool", "Cooling", [["", "None drawn"], ["row", "Between the racks (in-row)"], ["room", "Along a wall (perimeter)"]])}
       ${r.cool ? _spSel(r, "cu", "Unit", [["", "Automatic"]].concat(C.map(o => [o.id, o.lb]))) + _spIn(r, "nc", "Units", "Automatic") : ""}${_spSel(r, "cont", "Aisle containment", [["", "None"], ["cold", "Cold aisle"], ["hot", "Hot aisle"]])}</div>
       ${r.cool ? `<div class="dw-tgs">${_spCk(r, "n1", "One unit more than needed (N+1)")}</div>` : ""}`, I && I.cools ? `${I.cools} units · ${I.ck} kW` : r.cool ? "" : "none"));
   }
@@ -104,7 +106,7 @@ function spBoxHTML(S){
     ${cur ? `<div class="dcp-card"><div class="dcp-h"><input type="text" maxlength="40" aria-label="Name of the room" value="${_spEsc(cur.nm)}" placeholder="${_spEsc(spName(sp, Object.assign(cur, {nm:cur.nm})))}" oninput="spName_(this.value)" onchange="spTyped()"><select aria-label="What it is" onchange="spKind(this.value)">${SP_K_ORDER.map(k => `<option value="${k}" ${k === cur.k ? "selected" : ""}>${SP_K[k].lb}</option>`).join("")}</select></div>
       <div class="dcp-b"><button type="button" class="btn btn-sm btn-secondary" ${at ? "" : "disabled"} onclick="spMove(-1)">← Move</button><button type="button" class="btn btn-sm btn-secondary" ${at < sp.rows[row].R.length - 1 ? "" : "disabled"} onclick="spMove(1)">Move →</button>${sp.rows.length > 1 ? `<button type="button" class="btn btn-sm btn-secondary" onclick="spOther()">${row ? "↓ Front row" : "↑ Back row"}</button>` : ""}<button type="button" class="btn btn-sm btn-secondary" onclick="spDup()">Copy</button><button type="button" class="btn btn-sm btn-danger" ${A.length > 1 ? "" : "disabled"} onclick="spDel()">Delete</button></div>
       ${spCard(cur)}</div>` : ""}
-    <div id="spMiss"></div>
+    <div id="spMiss">${spMissHTML(E.miss)}</div>
     <details class="dcp-p dcp-all" ${E.open.all ? "open" : ""} ontoggle="window._spE.open.all=this.open"><summary><b>The building</b><em id="spTot">${E.tot || ""}</em></summary>
       <div class="dw-sh">Power sources</div>${sp.src.map((z, i) => `<div class="dcp-s"><input type="color" aria-label="Colour" value="${z.c}" onchange="spSrc(${i},'c',this.value)"><input type="text" maxlength="30" aria-label="Name of the source" value="${_spEsc(z.nm)}" oninput="spSrc(${i},'nm',this.value)" onchange="spTyped()">${sp.src.length > 1 ? `<button type="button" class="dw-x sm" aria-label="Remove the source" onclick="spSrcDel(${i})">✕</button>` : ""}</div>`).join("")}
       ${sp.src.length < 6 ? `<button type="button" class="btn btn-sm btn-secondary" onclick="spSrcAdd()">+ Source</button>` : ""}
@@ -126,7 +128,10 @@ function spAfter(d, o){
   Object.keys(E.info).forEach(id => { const e = document.getElementById("spw_" + id); if(e) e.textContent = dwRound(E.info[id].w, 2) + " m"; }); const t = document.getElementById("spTot"); if(t) t.textContent = E.tot; [["spL", E.L], ["spW", E.W]].forEach(([i, v]) => { const e = document.getElementById(i); if(e) e.placeholder = v; });
   const m = document.getElementById("spMiss"), by = {}; (L && L.miss || []).forEach(([a, b]) => { (by[a] = by[a] || []).push(b); }); E.miss = by; if(m) m.innerHTML = spMissHTML(by); const c = spCur(), k = c && JSON.stringify([c.id, E.info[c.id]]); if(k !== E.key){ E.key = k; const a = document.activeElement, b = document.getElementById("spBox"); if(!(a && b && b.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName))) spDraw(); }
 }
-function spMissHTML(by){ const K = Object.keys(by || {}); return K.length ? `<div class="dcp-miss"><b>No place for</b>${K.map(k => `<div><i>${_spEsc(k)}:</i> ${_spEsc(by[k].slice(0, 6).join(", "))}${by[k].length > 6 ? ` and ${by[k].length - 6} more` : ""}</div>`).join("")}<em>Make the room larger, or ask for less in it.</em></div>` : ""; }
+function spMissHTML(by){      // what found no place, and ("!" in front) what goes past a maker's figure
+  const K = Object.keys(by || {}), part = (f, lb, end) => { const L = K.map(k => [k, by[k].filter(f)]).filter(q => q[1].length); return L.length ? `<b>${lb}</b>${L.map(([k, q]) => `<div><i>${_spEsc(k)}:</i> ${_spEsc(q.slice(0, 6).map(z => z.replace(/^!/, "")).join(", "))}${q.length > 6 ? ` and ${q.length - 6} more` : ""}</div>`).join("")}${end}` : ""; };
+  const h = part(q => q[0] !== "!", "No place for", "<em>Make the room larger, or ask for less in it.</em>") + part(q => q[0] === "!", "To check", ""); return h ? `<div class="dcp-miss">${h}</div>` : "";
+}
 
 // ── What the fields do ──────────────────────────────────────────────────────
 window.spGo = function(id){ const E = window._spE; if(!E) return; E.sel = id; spDraw(); };
@@ -140,7 +145,7 @@ window.spKind = function(k){ const E = window._spE, r = spCur(); if(!r || !SP_K[
 window.spName_ = function(v){ const r = spCur(); if(r) r.nm = String(v || "").slice(0, 40); spSoon(); };
 window.spTyped = function(){ const E = window._spE; if(E) E.key = ""; spSoon(); setTimeout(() => { const a = document.activeElement, b = document.getElementById("spBox"); if(b && !(a && b.contains(a) && /^(INPUT|SELECT)$/.test(a.tagName))) spDraw(); }, 220); };
 window.spNum = function(f, v, all){ const E = window._spE, o = all ? E.sp : spCur(); if(!o) return; const n = _tpNum(v); _spPut(o, f, String(v).trim() === "" || n == null ? null : n); spSoon(); };
-window.spPick = function(f, v, raw){ const o = spCur(); if(!o) return; _spPut(o, f, raw || v === "" ? v : isFinite(Number(v)) ? Number(v) : v); if(/^f[12]\.s$/.test(f)) _spPut(o, f.slice(0, 2) + ".p", ""); if(f === "cool") o.cu = ""; spDraw(); spSoon(); };
+window.spPick = function(f, v, raw){ const o = spCur(); if(!o) return; _spPut(o, f, raw || v === "" ? v : isFinite(Number(v)) ? Number(v) : v); if(/^f[12]\.s$/.test(f)) _spPut(o, f.slice(0, 2) + ".p", ""); if(f === "cool") o.cu = ""; if(f === "mo" && typeof dmPicked === "function") dmPicked(o); spDraw(); spSoon(); };
 window.spTick = function(f, on){ const o = spCur(); if(!o) return; _spPut(o, f, on ? 1 : 0); spDraw(); spSoon(); };
 window.spG = function(f, v, draw){ const E = window._spE; if(!E) return; _spPut(E.sp, f, v); if(draw) spDraw(); spSoon(); };
 window.spRows = function(on){ const E = window._spE, sp = E && E.sp; if(!sp) return; if(on && sp.rows.length < 2) sp.rows.push({D:null, R:[spRoom("noc"), spRoom("sto"), spRoom("wc")]}); else if(!on && sp.rows.length > 1){ sp.rows[0].R.push(...sp.rows.pop().R); } spNorm(sp); spDraw(); spSoon(); };
