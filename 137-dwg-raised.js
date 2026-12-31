@@ -132,6 +132,9 @@ function _afClip(s, h, out){ let a = 0, b = 1; const dx = s[2] - s[0], dy = s[3]
 }
 
 // ── On the plan ─────────────────────────────────────────────────────────────
+// How far the arrow of a way lies from its middle, metres, and which way round its words read
+function _afTurn(q){ let a = q.a * 180 / Math.PI; if(a > 90.5) a -= 180; if(a <= -89.5) a += 180; return a; }
+function _afArrow(q, d){ const h = dwTxtH(d) * 0.8; return (Math.cos(_afTurn(q) * Math.PI / 180 - q.a) < 0 ? -1 : 1) * Math.max(0, Math.min(q.w * 0.22, q.w / 2 - 1.5 * h / (dwUpm(d) || 1))); }
 const _afExtra0 = dwMepZoneExtra; dwMepZoneExtra = window.dwMepZoneExtra = function(z, d, out){
   const n = out.length, r = _afExtra0(z, d, out); if(z.t !== "rf" || !dwAfO(z).on) return r; const u = dwUpm(d), W = dwAfWays(z, d).filter(q => !q.hid); if(!W.length) return r;
   const H = W.filter(q => !q.out).map(q => _afHole(q, u)); for(let i = n; i < out.length; i++){ const P = out[i]; if(P.t !== "l") continue; let S = []; for(let k = 0; k < P.segs.length; k += 4) S.push(P.segs.slice(k, k + 4)); H.forEach(h => { S = S.flatMap(s => _afClip(s, h, true)); }); P.segs = S.flat(); }
@@ -140,9 +143,9 @@ const _afExtra0 = dwMepZoneExtra; dwMepZoneExtra = window.dwMepZoneExtra = funct
     S.push(...seg([0, -w], [e, -w]), ...seg([0, w], [e, w]), ...seg([e, -w], [e, w])); if(q.k === "steps") for(let i = 0; i < q.n; i++) S.push(...seg([q.ld + i * DW_AF_ST.go, -w], [q.ld + i * DW_AF_ST.go, w])); else S.push(...seg([q.ld, -w], [q.ld, w]));
     out.push({t:"l", segs:S, st:"#455A64", lw:0.2}); const a0 = q.ld > 0.4 ? Math.min(0.12, q.ld * 0.15) : q.ld - 0.1, a1 = e + (q.k === "steps" ? 0.12 : -0.15), k = Math.min(0.14, q.w * 0.12);
     // the arrow and its words lie beside the middle of the way: there is the mark of the door
-    const h = dwTxtH(d) * 0.8, o = 0.65 * h; let ang = q.a * 180 / Math.PI; if(ang > 90.5) ang -= 180; if(ang <= -89.5) ang += 180; const g = ang * Math.PI / 180, v0 = (Math.cos(g - q.a) < 0 ? -1 : 1) * Math.max(0, Math.min(q.w * 0.22, q.w / 2 - 1.5 * h / u)), P = T(q.ld > 0.4 ? q.ld * 0.5 : -0.3, v0);
+    const h = dwTxtH(d) * 0.8, o = 0.65 * h; const ang = _afTurn(q), g = ang * Math.PI / 180, v0 = _afArrow(q, d), s = q.k === "steps" ? `UP ${q.n}R` : `UP ${q.en === "r7" ? "8°" : "1:" + dwRound(q.sl, 1)}`, hw = h / u * dwTextEm(s, true) * 0.6 + 0.05, ta = q.k !== "steps" ? q.ld + q.run / 2 : q.ld > 0.4 ? Math.max(q.ld / 2, q.ld - hw + 0.04) : -0.3, P = T(ta, v0), on = [Math.max(0, e - hw - ta) * u, Math.max(0, ta - hw) * u];
     out.push({t:"l", segs:[...seg([a0, v0], [a1, v0]), ...seg([a1, v0], [a1 - k, v0 + k * 0.6]), ...seg([a1, v0], [a1 - k, v0 - k * 0.6])], st:"#455A64", lw:0.25});
-    out.push({t:"x", s:q.k === "steps" ? `UP ${q.n}R` : `UP ${q.en === "r7" ? "8°" : "1:" + dwRound(q.sl, 1)}`, x:P[0] - Math.sin(g) * o, y:P[1] + Math.cos(g) * o, h, r:Math.round(ang * 10) / 10, al:"c", va:"b", co:"#37474F", b:true, halo:true, lb:{p:4.6, L:2 * e * u, o}});
+    out.push({t:"x", s, x:P[0] - Math.sin(g) * o, y:P[1] + Math.cos(g) * o, h, r:Math.round(ang * 10) / 10, al:"c", va:"b", co:"#37474F", b:true, halo:true, lb:{p:4.6, o, fb:Math.cos(g - q.a) < 0 ? [on[1], on[0]] : on}});      // fb: along its own way, no further
   }); return r;
 };
 const _afPrims0 = dwZonePrims; dwZonePrims = window.dwZonePrims = function(z, d){
@@ -150,11 +153,20 @@ const _afPrims0 = dwZonePrims; dwZonePrims = window.dwZonePrims = function(z, d)
   if(!a){ L[i] = Object.assign({}, t, {s2:s}); return L; }      // the two lines are one text: they go together where there is room
   L.splice(i + 1, 0, Object.assign({}, t, {s, x:t.x + Math.sin(a) * dy, y:t.y - Math.cos(a) * dy, h:t.h * 0.78, b:false, lb:undefined})); delete L[i + 1].lb; return L;
 };
-// The name of an area keeps clear of its ramp and its steps
+// Numbers and names keep clear of the steps, the ramps and their arrows; a name does not stand inside one either (nm: a line that is not drawn, for names alone). The words of a way keep clear of the reader and the button beside its door
 const _afLn0 = dwLbLines; dwLbLines = function(d, V, cab, tray, arch){
   const L = _afLn0(d, V, cab, tray, arch); if(V && V.zones === false) return L; const u = dwUpm(d); if(!(u > 0)) return L;
-  (d.zones || []).filter(dwAfOk).forEach(z => dwAfWays(z, d).forEach(q => { if(q.hid) return; const h = _afHole(q, u), k = [...h, h[0], h[2], h[1], h[3]]; L.push(k.flat()); })); return L;
+  const R = dwSymR(d), S = d.szo ? (Number(d.sym) || 6) / (Number(d.szo.sym) || 6) : 1; let D = null;
+  _afPlan(d).forEach(z => dwAfWays(z, d).forEach(q => { if(q.hid) return; D = D || (d.items || []).filter(it => (dwKind(it.k) || {}).door); D.forEach(it => { const x = Number(it.x) || 0, y = Number(it.y) || 0; if(Math.hypot(x - q.x, y - q.y) > 1.2 * u) return; const g = (Number(it.a) || 0) * Math.PI / 180, c = Math.cos(g), s = Math.sin(g); dwDoorPartsAt(it, S).forEach(p => { const X = x + R * (p.x * c - p.y * s), Y = y + R * (p.x * s + p.y * c), r = R * p.s * 0.8; L.push([X - r, Y - r, X + r, Y + r, X + r, Y - r, X - r, Y + r]); }); }); const h = _afHole(q, u), e = q.ld + q.run, at = t => { const k = dwAfBox(q, u, t, t); return [...k[0], ...k[2]]; }, X = [...h[0], ...h[2], ...h[1], ...h[3]]; X.nm = 1; L.push([...h[0], ...h[1], ...h[2], ...h[3]], X); if(q.k === "steps") for(let i = 0; i < q.n; i++) L.push(at(q.ld + i * DW_AF_ST.go)); else if(q.ld > 0) L.push(at(q.ld)); const c = dwAfBox(q, u, 0, e, 2 * Math.abs(_afArrow(q, d))), v = _afArrow(q, d) < 0; L.push(v ? [...c[0], ...c[1]] : [...c[3], ...c[2]]); })); return L;
 };
+// The number of a door stands on the side where no steps and no ramp begin, clear of its leaf
+const _afOpen0 = _dwaOpenPrims; _dwaOpenPrims = function(oi, d, out, C, tags){
+  const n = out.length; _afOpen0(oi, d, out, C, tags); const t = out[out.length - 1]; if(!tags || out.length === n || oi.o.k === "win" || !t.lb || t.lb.p !== 3) return; const q = _afAtDoor(oi.o.id, d); if(!q) return;
+  const c = Math.cos(q.a), s = Math.sin(q.a), v = (t.x - q.x) * c + (t.y - q.y) * s; if(v > 0){ const st = oi.o.st || "single", W = oi.s1 - oi.s0, k = 2 * v + oi.r.T + (st === "single" ? W : st === "double" ? W / 2 : 0); t.x -= c * k; t.y -= s * k; }      // it opens to that side: in front of the leaf
+};
+function _afPlan(d){ return (d.zones || []).filter(z => dwAfOk(z) && dwAfO(z).on); }      // the raised floors whose ways the plan shows; those of older drawings have them in 3D alone
+function _afAtDoor(id, d){ if(!(dwUpm(d) > 0)) return null; for(const z of _afPlan(d)){ const q = dwAfWays(z, d).find(w => w.id === id && !w.hid && !w.out); if(q) return q; } return null; }
+if(typeof dwArchRender === "function"){ const _afArch0 = dwArchRender; dwArchRender = window.dwArchRender = function(force){ const E = _dwE, d = E && E.d, k = d ? _afPlan(d).flatMap(z => dwAfWays(z, d).filter(q => !q.hid && !q.out).map(q => q.id)).sort().join() : ""; if(E && (E._afK || "") !== k){ E._afK = k; force = true; } return _afArch0(force); }; }
 
 // ── In 3D ───────────────────────────────────────────────────────────────────
 // Two by two panels with their joints, in grey: the colour of the finish comes over it

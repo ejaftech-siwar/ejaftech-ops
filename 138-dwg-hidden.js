@@ -372,7 +372,7 @@ window.dwHdApply = function(sys){
   L.forEach(c => { const k = dwHdKind(c, sys); if(k){ dwScPut(c, k === "er" ? "" : w.cd); if(!c.cd) c.nc = 1; } if(Number(c.z) > 0){ delete c.z; z++; } if(w.lv === "gr" && !c.cd && !dwHdDuct(sys, c)) c.z = -0.6; _hdPut(c, d, `${w.lv}|${w.dn}`); }); dwEdChanged(); dwEdPanel(); saveToast(`${L.length} cable${L.length === 1 ? "" : "s"} of ${DW_SYS[sys].lb} changed \u2713${z ? `, ${z} typed height${z === 1 ? "" : "s"} cleared` : ""}`); dwHdWays();
 };
 if(typeof dwMepMenuItems === "function"){
-  const _hdMi0 = dwMepMenuItems; const _hdMd0 = dwMepMenuDo; dwMepMenuItems = function(d, ed){ const L = _hdMi0(d, ed); if((d.cables || []).length || (d.items || []).length > 1) L.unshift({v:"iw", label:"\u2B7E How the cables are run \u2014 conduit, tray, slab, wall, ground"}); return L; }; dwMepMenuDo = function(v){ if(v === "iw"){ dwHdWays(); return true; } return _hdMd0(v); };
+  const _hdMi0 = dwMepMenuItems; const _hdMd0 = dwMepMenuDo; dwMepMenuItems = function(d, ed){ const L = _hdMi0(d, ed); if((d.cables || []).length || (d.items || []).length > 1) L.unshift({v:"iw", label:"\u21E5 How the cables are run \u2014 conduit, tray, slab, wall, ground"}); return L; }; dwMepMenuDo = function(v){ if(v === "iw"){ dwHdWays(); return true; } return _hdMd0(v); };
 }
 
 // ── A gas pipe over the false ceiling ───────────────────────────────────────

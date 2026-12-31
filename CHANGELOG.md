@@ -31,9 +31,9 @@ Asked for after v375: in the 3D walk one went through a raised floor, through ra
 - A part that moves stops one only while it is shut: the arms of a turnstile, a boom, the doors of a mantrap. The leaf of a door that stands open is in the way as in life.
 - The tour, a touched place and "Stand in front of it" go round all of that.
 
-### 2. Raised floors (137, and 28, 32, 33, 51)
+### 2. Raised floors (137, and 28, 32, 33, 51, 79)
 - "Compare the types" lists them side by side: MERO Type 5 NB 38 with the figures of the maker's specification sheet, MERO Type 5, Type 6 and Type 3 with the figures of their published data sheets, and four types without a maker for other suppliers. Panel, thickness, weight, load class of EN 12825 with its safety factor and deflection, reaction to fire, covering, stringers and article are fields of the area. What no sheet states is left empty, and every figure can be typed over.
-- The way onto it: steps, or a ramp of 1 : 12, 1 : 10, 1 : 8 or 8° for equipment, at each door that opens from the slab, for all doors at once or for one of them, or at the open edge where there is no door. It is on the plan, in 3D and in the BOQ, and the panels it replaces are not counted.
+- The way onto it: steps, or a ramp of 1 : 12, 1 : 10, 1 : 8 or 8° for equipment, at each door that opens from the slab, for all doors at once or for one of them, or at the open edge where there is no door. It is on the plan, in 3D and in the BOQ, and the panels it replaces are not counted. Its words stay on it, and the number of the door stands in front of the leaf, not on the steps.
 - In 3D the panels are closed and lie joint by joint. What stands on the floor is lifted with it, and with one tick the switches and readers on its walls count their height from it.
 - Checks: a loaded rack on four feet against the class, a height or a thickness the type is not made for, no room for the ramp, something that stands in the way of it.
 - A new raised floor starts with the type chosen last on the device (at first the NB 38) and with steps at its doors. One that was drawn before keeps its counts; 3D shows plain steps at its doors, and its panel says that they are not counted until a way is chosen.
@@ -73,12 +73,14 @@ Asked for after v375: in the 3D walk one went through a raised floor, through ra
 - A conduit that 3D carries on from its end to the devices is not counted until "Count it" is tapped; the panel and "How the cables are run" say how many metres it is.
 
 ### Also put right
+- The wall over two openings that were drawn on one spot keeps its two sides in 3D.
+- "Clips" chosen for a loop of the fire alarm is kept as said by hand, as for any other cable.
 - A fisheye camera hangs at the ceiling of its room, also where that is lower than 3 m.
 - Grass no longer grows through paving, parking bays, pools and roads that lie on a lawn.
 - A door between two raised floors stands on them. The cable of a wall outlet ends at the outlet.
 
 ### Checks
-- `tests/checks-v376.cjs` (67 checks), and a browser check that chooses the raised floor, puts cables in their conduit, digs a trench and puts its section on the plan, shows the hidden parts in 3D and walks up the steps, against a rack, a table and a wall.
+- `tests/checks-v376.cjs` (70 checks), and a browser check that chooses the raised floor, puts cables in their conduit, digs a trench and puts its section on the plan, shows the hidden parts in 3D and walks up the steps, against a rack, a table and a wall.
 
 ### Known limits
 - The load class of the MERO Type 5 NB 38 is not on the sheet that was at hand: it is empty until it is chosen. That sheet says "non combustible" in its text and B2 (DIN 4102) in its table; B2 is what is entered. In what could be read, MERO publishes no load and no weight for Type 3.

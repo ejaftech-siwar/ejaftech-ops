@@ -214,7 +214,7 @@ function _dw3Build(){
   const lfOf = oi => oi.o.k !== "win" && typeof dwAfDoorZ === "function" ? dwAfDoorZ(oi, d) : 0;      // v376: between two raised floors a door stands on them (137)
   const zOf = oi => { const o = oi.o, H = hOf(oi.r), win = o.k === "win", ht = Number(o.ht) > 0 ? Number(o.ht) : win ? 1.2 : 2.1, sill = win ? (o.sill != null && Number(o.sill) >= 0 ? Number(o.sill) : 0.9) : lfOf(oi); return win ? [[0, Math.min(sill, H)], [Math.min(sill + ht, H), H]] : sill > 0 ? [[0, Math.min(sill, H)], [Math.min(sill + ht, H), H]] : [[Math.min(ht, H), H]]; };
   const jn = S.headless && !S.opt.join ? null : new Map(), into = (p, z0, z1) => { if(!(z1 - z0 > 0.002) || !p || p.length < 6) return; for(let i = 0, n = p.length; i < n; i += 2){ const k = _dw3EdgeKey(X(p[i]), Y(p[i + 1]), X(p[(i + 2) % n]), Y(p[(i + 3) % n])); if(!jn.has(k)) jn.set(k, []); jn.get(k).push([z0, z1]); } };
-  if(jn){ m.pieces.forEach(p => { if(p.r.ty !== "glass") into(p.poly, 0, hOf(p.r)); }); m.O.forEach(oi => { if(oi.r.ty !== "glass") zOf(oi).forEach(z => oi.slice.forEach(p => into(p, z[0], z[1]))); }); }
+  if(jn){ m.pieces.forEach(p => { if(p.r.ty !== "glass") into(p.poly, 0, hOf(p.r)); }); const at = new Set(); m.O.forEach(oi => { const q = oi.slice.join(";"); if(oi.r.ty === "glass" || at.has(q)) return; at.add(q); zOf(oi).forEach(z => oi.slice.forEach(p => into(p, z[0], z[1]))); }); }      // v376: two openings drawn on one spot do not press on each other: the wall over them lost its sides
   const wj = jn ? {join:jn} : undefined;
   m.pieces.forEach(p => {
     if(p.r.ty === "glass") ext(p.poly, 0, hOf(p.r), glass, {noShadow:true});
