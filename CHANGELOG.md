@@ -19,7 +19,7 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
-## v380 — 2026-12-31
+## v380 — 2027-01-01
 Built on v379. No new rule, no new APK. Six new modules, 143 to 148, loaded with the drawing editor.
 
 ### Why
@@ -57,6 +57,8 @@ Asked for after v379: a full review of the app; buildings whose ground floor hol
 ### 7. The review
 - The check on GitHub had left out all checks in 3D without a word, because three.js was not installed there. It is now.
 - That check also takes pictures of the new screens at the width of a phone, 402 px, and fails when something is wider ("Artifacts" of a run: screens-402), and taps through the whole app, every button and field, for each pull request and on `main`.
+- That tour was run over the whole app, 209 parts: the drawing editor, every panel and window, the 3D view, the walk, every kind of device, and every tab of every role. 5,337 taps and 23,951 fields and choices, 0 faults. In 3D, in the walk, in the editor and at the devices each part has 70 seconds, and there is always more to tap than that.
+- Drawings of the new buildings stay small: 24 KB with two data centres, 138 KB with twelve, of the 976 KB a drawing may have.
 
 ### Where the figures come from
 - Huawei: FusionModule500 datasheet and product page · FusionModule800 datasheet (2021), product page and document EDOC1100344403 · FusionModule2000 datasheets (2023), product page and document EDOC1100294315 · FusionModule2000-S datasheets · FusionDC1000A datasheet (2023), FusionDC1000B and FusionDC1000C datasheets · NetCol5000-A025/035 manual (300 mm wide) · SmartLi, 512 V 80 Ah.
@@ -72,15 +74,14 @@ Asked for after v379: a full review of the app; buildings whose ground floor hol
 
 ### Checks
 - `tests/checks-v380.cjs`. `tests/tools/tap-through.cjs` has the planner, "Fit out this room", the feeds, the data of a room, a room, a battery and three modules in its lists, and can share its work between machines (`SHARD`). `tests/tools/pictures.js` takes the pictures.
-- Two expectations changed: `checks-v377` and `checks-v378` named 142 as the last file, which holds the mark that the part is whole. They now ask for the last file, whichever it is.
+- Three expectations changed. The browser check of v345 counts eleven kinds of ready-made plan, not ten. `checks-v377` and `checks-v378` named 142 as the last file, which holds the mark that the part is whole. They now ask for the last file, whichever it is.
 
 ### Known limits
-- Not tried on a real phone; seen in Chromium at 402 px.
+- Not tried on a real phone. The screens were opened and measured in Chromium at 402 px on GitHub; the colours and the speed of 3D on a phone are still to be seen.
 - The planner lays rooms in one or two rows of a rectangular building. Any other outline is drawn by hand, and "Fit out this room" fills its rooms where they are rectangles.
 - Left out because their documents contradict themselves or were not to be had: Vertiv SmartAisle 175 kVA, Eaton's models with "-M", Schneider's 25 and 45 ft containers, Stulz. The width of Huawei's cabinet with the UPS inside is given nowhere: 600 mm are kept free and can be typed.
 - A module shows the kind and place of its cabinets, not the maker's own drawing. Before an order, the maker's drawing counts.
 - The app says how the racks are fed. Whether that meets a tier or a standard, the engineer says.
-- The likeness of the figure is a fit by eye and by hand; what no picture shows, such as the exact profile, stays to be moved with the measures of the face.
 
 ## v379 — 2026-12-31
 Built on v378. No new rule, no new APK, no new module.

@@ -1143,7 +1143,7 @@ function _dwTpDraw(){
   const num = (k, lb, ph) => `<div><label class="dw-lbl" for="tpi_${k}">${lb}</label><input id="tpi_${k}" type="text" inputmode="decimal" autocomplete="off" value="${S[k] == null ? "" : escapeHtml(S[k])}" placeholder="${escapeHtml(ph)}" oninput="dwTpSet('${k}',this.value)"></div>`;
   const ck = (k, lb, note) => `<label class="dw-tg"><input type="checkbox" ${S[k] !== false ? "checked" : ""} onchange="dwTpTick('${k}',this.checked)"><span>${lb}${note ? `<em>${note}</em>` : ""}</span></label>`;
   const strip = T.plan === "strip" || T.plan === "shell";
-  dwSheet(`${dwSheetHead("Ready-made plan", "Pick the building, type its length and width: it is drawn, and everything in it can be edited")}
+  dwSheet(`${dwSheetHead("Ready-made plan", "Pick the building and its size: it is drawn, and can be edited")}
   <div class="dw-body">
     <div class="tp-types" role="radiogroup" aria-label="Kind of building">${DW_TPL_ORDER.map(k => `<button type="button" role="radio" aria-checked="${k === S.ty}" class="${k === S.ty ? "on" : ""}" onclick="dwTpType('${k}')"><i aria-hidden="true">${DW_TPL[k].ic}</i><span>${escapeHtml(DW_TPL[k].lb)}</span></button>`).join("")}</div>
     <div class="tp-main">

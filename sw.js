@@ -247,7 +247,7 @@ const FILES = /*files*/{
   "min/80-dwg-sheets.js":["529a7bdf137ed412cb4c070e6b149394",88394],
   "min/81-dwg-cad-devices.js":["1a1ad59f617af42e8312c05410bc5f2e",51698],
   "min/83-dwg-cad-floors.js":["35fa35748f6c82d710f1da9c75c45b49",32009],
-  "min/68-dwg-templates.js":["ccb9a26216893ccab3e211e199088f4e",76113],
+  "min/68-dwg-templates.js":["223788b049b0be4fe0af317d83c4ca61",76082],
   "min/69-dwg-building.js":["284f4e2d94be6878d7753c5df39dd6ee",61360],
   "min/70-dwg-stack.js":["91916e833d98cc839573a40d5a47692a",61196],
   "min/71-dwg-stack-out.js":["13745b6f3c6c10e95bab8f863e465f22",47279],

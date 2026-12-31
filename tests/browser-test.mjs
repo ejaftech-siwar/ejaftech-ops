@@ -185,7 +185,7 @@ const v345 = await page.evaluate(async () => {
   }catch(e){ o.err = String(e && e.message || e); }
   return o;
 });
-ok(!v345.err && v345.types === 10, `v345: ten kinds of plan are drawn from length and width${v345.err ? " \u2014 " + v345.err : ""}${v345.bad && v345.bad.length ? " (not: " + v345.bad.join() + ")" : ""}`);
+ok(!v345.err && v345.types === 11, `v345: eleven kinds of plan are drawn from length and width (the eleventh, a building with data centres, from v380)${v345.err ? " \u2014 " + v345.err : ""}${v345.bad && v345.bad.length ? " (not: " + v345.bad.join() + ")" : ""}`);
 ok(v345.floors === "B1,GF,1F,2F,RF" && v345.pages >= 9 && v345.dxf, `v345: a building of ${v345.floors} makes a PDF set of ${v345.pages} sheets and a DXF section`);
 // v346
 const v346 = await page.evaluate(async () => {
