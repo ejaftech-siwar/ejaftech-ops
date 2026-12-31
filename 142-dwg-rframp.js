@@ -313,7 +313,3 @@ const _rpLbl0 = _dw3Labels; _dw3Labels = function(root, X, Y){
   try{ const d = (d0.zones || []).includes(z) ? d0 : Object.assign({}, d0, {zones:(d0.zones || []).concat([z])}); _rpAts(z, d).filter(p => p.at !== "edge").forEach((p, i, L) => { const q = dwAfWays(z, d).find(w => w.id === p.at && !w.ex); if(!q) return; const T = o => _rpStraight(z, d, p, o, z.af.en, L.length === 1).find(c => !c.fh && !c.in.length), c0 = _rpLd0() === 0 ? T({ld:0}) : null, c = c0 && !c0.q.short ? c0 : q.want ? T({}) : null; if(c) z.af = c.af; }); }catch(e){ console.warn("raised floor", e); } return z;
 }; }
 Object.assign(window, {dwAfAt, dwAfAtHTML, dwAfStartHTML, DW_RP_ORD, DW_RP_TO, DW_RP_TN, dwAfRampFind, dwAfRampPlan, dwAfInWay, dwAfFxZone, dwAfWantHTML, dwAfAddHTML});
-
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

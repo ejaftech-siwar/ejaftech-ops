@@ -2,6 +2,11 @@
 # Runs the package audit and opens the app in a real browser (Chromium),
 # so a broken file is caught here, before it reaches a phone.
 # Results: GitHub › the repository › Actions. A red ✗ names what failed.
+# Since v380, also:
+#   the checks in 3D (three.js is installed for them, or they are left out),
+#   pictures of the screens at the width of a phone, 402 px (at the bottom of the run, "Artifacts": screens-402),
+#   the tour that taps every button and types in every field, for a pull request, for main,
+#   by hand (Run workflow), and for a push whose message holds [tour].
 name: Girêk check
 on:
   push:
@@ -9,22 +14,75 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: girek-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  NODE_PATH: ${{ github.workspace }}/../girek-test/node_modules
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install three.js for the checks in 3D
+        run: mkdir -p ../girek-test && cd ../girek-test && npm init -y > /dev/null && npm install --no-audit --no-fund three@0.149.0
       - name: Package audit (syntax, files, versions, simulations)
         run: node audit-package.js
       - name: Install the test browser
         run: |
-          mkdir -p "$RUNNER_TEMP/girek-test" && cd "$RUNNER_TEMP/girek-test"
-          npm init -y > /dev/null
+          cd ../girek-test
           npm install --no-audit --no-fund playwright@1
           npx playwright install --with-deps chromium
       - name: Open the app in the browser
-        run: NODE_PATH="$RUNNER_TEMP/girek-test/node_modules" node tests/browser-test.mjs
+        run: node tests/browser-test.mjs
+  screens:
+    name: Screens at 402 px
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the test browser and three.js
+        run: |
+          mkdir -p ../girek-test && cd ../girek-test && npm init -y > /dev/null
+          npm install --no-audit --no-fund three@0.149.0 playwright@1
+          npx playwright install --with-deps chromium
+      - name: Take the pictures and look for what is wider than the phone
+        run: |
+          mkdir -p "$RUNNER_TEMP/screens"; export OUT="$RUNNER_TEMP/screens"; f=0
+          for p in plan 3d me; do DPR=$([ $p = 3d ] && echo 1 || echo 2) node tests/tools/run-in-app.cjs tests/tools/pictures.js $p > "$RUNNER_TEMP/$p.txt" 2>&1 & done; wait
+          for p in plan 3d me; do echo "== $p"; cat "$RUNNER_TEMP/$p.txt"; node -e 'const L=require("fs").readFileSync(process.argv[1],"utf8").split("\n").find(l=>l.startsWith("{\"shots\""));if(!L)process.exit(1);const o=JSON.parse(L);if(o.wide.length||o.errs.length)process.exit(1)' "$RUNNER_TEMP/$p.txt" || f=1; done
+          exit $f
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-402
+          path: ${{ runner.temp }}/screens
+          retention-days: 14
+  tour:
+    name: Tour ${{ matrix.part }} of 0 to 9
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[tour]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install the test browser and three.js
+        run: |
+          mkdir -p ../girek-test && cd ../girek-test && npm init -y > /dev/null
+          npm install --no-audit --no-fund three@0.149.0 playwright@1
+          npx playwright install --with-deps chromium
+      - name: Tap through the app
+        run: SHARD=${{ matrix.part }}/10 JOBS=3 node tests/tools/tap-through.cjs
