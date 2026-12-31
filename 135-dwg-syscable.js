@@ -165,7 +165,8 @@ const _scNew0 = dwCbOnNew; dwCbOnNew = function(c, d){
 };
 
 // ── In a conduit of its own ─────────────────────────────────────────────────
-function dwScPut(c, v){ const was = c.cd && c.cd.m === "hdpe"; if(v){ const [m, w] = String(v).split("|"); c.cd = {m, w:Number(w) || 20}; if(m === "hdpe" && (c.z == null || c.z === "")) c.z = -0.6; else if(was && m !== "hdpe" && Number(c.z) === -0.6) delete c.z; } else { delete c.cd; if(was && Number(c.z) === -0.6) delete c.z; } }
+// c.cd: the conduit; c.nc: it was said that there is none (v376), also where it leaves the conduit it lies in
+function dwScPut(c, v){ const was = c.cd && c.cd.m === "hdpe"; if(v){ delete c.nc; const [m, w] = String(v).split("|"); c.cd = {m, w:Number(w) || 20}; if(m === "hdpe" && (c.z == null || c.z === "")) c.z = -0.6; else if(was && m !== "hdpe" && Number(c.z) === -0.6) delete c.z; } else { delete c.cd; if(was && Number(c.z) === -0.6) delete c.z; } }
 function dwScOpts(sys, cur, none, short){
   const red = _scFire(sys) ? "red " : "", L = dwScCond(sys).map(([m, w, use]) => [m + "|" + w, `${red}${dwCdSh({m, w})}`, use]), has = new Set(L.map(q => q[0])), M = [], op = (v, lb) => `<option value="${v}" ${v === (cur || "") ? "selected" : ""}>${_dwEsc(lb)}</option>`;
   [["pvc", [20, 25, 32, 40, 50]], ["pvcf", [20, 25, 32]], ["gi", [20, 25, 32, 50]], ["emt", [20, 25, 32]], ["flex", [20, 25, 32]], ["hdpe", [50, 63, 110]]].forEach(([m, S]) => S.forEach(w => { const v = m + "|" + w; if(!has.has(v)) M.push([v, red + dwCdSh({m, w})]); })); if(cur && !has.has(cur) && !M.some(q => q[0] === cur)) M.unshift([cur, red + dwCdSh({m:cur.split("|")[0], w:cur.split("|")[1]})]);
@@ -192,10 +193,10 @@ function dwScCableHTML(c){
     ${F ? `<div class="dw-note" style="margin-bottom:8px">${F.n === 1 ? "The cable fills" : F.n + " cables fill"} ${Math.round(F.pct)}% of it, the limit is ${F.lim}%.${m > 0 ? ` ${dwFmtLen(m)} m counted${(c.tr || []).length ? ", outside its run" : ""}.` : ""} For the cables of several devices in one conduit, draw the conduit: those along it go into it.</div>` : ""}
     ${ed && dif ? `<button type="button" class="btn btn-sm btn-secondary" style="margin-bottom:10px" onclick="dwScAll()">The same for the other ${same.length === 1 ? "cable" : same.length + " cables"} of ${_dwEsc(DW_SYS[sys].lb)}</button>` : ""}`;
 }
-window.dwScFix = function(v){ const E = _dwE, c = _dwSelObj(); if(!E || !E.canEdit || !c) return; dwEdBegin(); dwScPut(c, v); (E.cbIn = E.cbIn || {})[dwCbSysOf(c, E.d)] = v; dwEdChanged(); dwEdPanel(); };
+window.dwScFix = function(v){ const E = _dwE, c = _dwSelObj(); if(!E || !E.canEdit || !c) return; dwEdBegin(); dwScPut(c, v); if(!v) c.nc = 1; (E.cbIn = E.cbIn || {})[dwCbSysOf(c, E.d)] = v; dwEdChanged(); dwEdPanel(); };
 window.dwScAll = function(){
   const E = _dwE, c = _dwSelObj(); if(!E || !E.canEdit || !c) return; const d = E.d, sys = dwCbSysOf(c, d), v = c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : "", L = d.cables.filter(x => x !== c && !(DW_CABLES[x.t] || {}).pipe && !x.fl && dwCbSysOf(x, d) === sys); if(!L.length) return;
-  dwEdBegin(); L.forEach(x => dwScPut(x, v)); dwEdChanged(); dwEdPanel(); saveToast(`${L.length + 1} cables of ${DW_SYS[sys].lb}: ${v ? "in " + dwCdSh(c.cd) : "no conduit of their own"} \u2713`);
+  dwEdBegin(); L.forEach(x => { dwScPut(x, v); if(!v) x.nc = 1; }); dwEdChanged(); dwEdPanel(); saveToast(`${L.length + 1} cables of ${DW_SYS[sys].lb}: ${v ? "in " + dwCdSh(c.cd) : "no conduit of their own"} \u2713`);
 };
 const _scNq0 = dwCbNqLb; dwCbNqLb = function(c){ return _scNq0(c) + (c && c.cd ? ` in ${dwCdSh(c.cd)}` : ""); };
 // Quantities, by system

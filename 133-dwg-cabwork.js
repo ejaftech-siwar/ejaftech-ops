@@ -93,7 +93,7 @@ function _ckBeside(J, A, B, reach, both){
   out.sort((a, b) => a.e - b.e); return both ? out : out[0] || null;
 }
 // How wide each lane is: a thick cable, or a conduit with the feet of its saddles, needs more room beside it than a thin cable
-function dwCkLanes(J, way){ way.forEach((w, c) => { const T = DW_CABLES[c.t] || {}; if(T.pipe) return; const q = c.cd && typeof dwCdOf === "function" ? dwCdOf(c) : null; J.lw[w.n] = Math.max(J.lw[w.n] || 0, q ? 2 * q.r + 0.028 : ((Number(c.od) > 0 ? Number(c.od) : T.od || 6) + 8) / 1000); }); }
+function dwCkLanes(J, way){ way.forEach((w, c) => { const T = DW_CABLES[c.t] || {}; if(T.pipe) return; const q = c.cd && typeof dwCdOf === "function" ? dwCdOf(c) : null, n = c.hdT ? c.hdL : w.n; J.lw[n] = Math.max(J.lw[n] || 0, q ? 2 * q.r + 0.028 : ((Number(c.od) > 0 ? Number(c.od) : T.od || 6) + 8) / 1000); }); }
 function _ckAtLane(J, k, st){ const W = i => Math.max(DW_CK.gap, J.lw[i] || 0); let s = 0; for(let i = k; i > 0; i -= st){ const b = Math.max(0, i - st); s += (W(i) + W(b)) / 2; } return s; }      // st 1: all to one side, 2: left and right in turn
 // Moves a line to its lane, each leg to the side that is free: the same side for every cable that lies on that line
 function _ckLane(J, P, lane){
@@ -164,7 +164,7 @@ function dwCkTake(J, o){
   const E = o.E.map(e => { if(!e) return null; const q = Object.assign({}, e); if(!q.n && !q.c && q.it && dwKind(q.it.k).rack){ const i = J.nE.get(q.it.id) || 0, s = 2 * r + 0.0015; J.nE.set(q.it.id, i + 1); q.x += (i % 6 - 2.5) * s; q.y += (Math.floor(i / 6) - 1) * s; } return q; });      // into a rack they go down as a bundle
   const xf = _ckXs && _ckXs.get(c.id), xi = xf && xf.p ? 0 : 1; if(xf && !(c.rp & xi + 1) && !(c.gr & xi + 1)) E[xi] = {it:null, x:J.X(xf.x), y:J.Y(xf.y), z:xf.z, n:xf.n, c:false, xf};      // it goes to another floor, or comes from one
   if(z == null && Math.min(...P.map(q => _ckZ(_ckRoom(J, q[0], q[1]), r, lv))) > J.cut) return true;
-  P = _ckLane(J, P, o.w ? o.w.n : c.gl || 0); if(c.gr) [0, 1].forEach(i => { const q = P[i ? P.length - 1 : 0]; if(c.gr & i + 1) E[i] = {it:null, x:q[0], y:q[1], z:c.gz[i], n:c.gn[i], c:false}; });      // v376: it comes out of the ground there (139)
+  P = _ckLane(J, P, c.hdT ? c.hdL : o.w ? o.w.n : c.gl || 0); if(c.gr) [0, 1].forEach(i => { const q = P[i ? P.length - 1 : 0]; if(c.gr & i + 1) E[i] = {it:null, x:q[0], y:q[1], z:c.gz[i], n:c.gn[i], c:false}; });      // v376: it comes out of the ground there (139)
   if(c.gx){ P = P.map(q => [q[0] + c.gx[0], q[1] + c.gx[1]]); E.forEach(e => { if(e){ e.x += c.gx[0]; e.y += c.gx[1]; } }); } E.forEach((e, i) => { if(!e) return; const q = P[i ? P.length - 1 : 0]; if(e.c){ if(Math.hypot(q[0] - e.x, q[1] - e.y) > 0.03) i ? P.push([e.x, e.y]) : P.unshift([e.x, e.y]); } else if(e.n && e.it){ const h = dwCkEdge(e.it, J.d); if(h) e.z = Math.min((z == null ? _ckZ(_ckRoom(J, q[0], q[1]), r, lv) : z) < h[0] ? h[0] : h[1], J.cut); }
     else if(e.xf) _ckMeet(P, i, e); });      // to the edge of its device: the upper one, or the lower one when it comes from the floor
   P = _ckSeat(P, E, r, dn, J);
