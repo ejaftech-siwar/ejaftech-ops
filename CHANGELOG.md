@@ -80,7 +80,7 @@ Asked for after v375: in the 3D walk one went through a raised floor, through ra
 - A door between two raised floors stands on them. The cable of a wall outlet ends at the outlet.
 
 ### Checks
-- `tests/checks-v376.cjs` (70 checks), and a browser check that chooses the raised floor, puts cables in their conduit, digs a trench and puts its section on the plan, shows the hidden parts in 3D and walks up the steps, against a rack, a table and a wall.
+- `tests/checks-v376.cjs` (72 checks), and a browser check that chooses the raised floor, puts cables in their conduit, digs a trench and puts its section on the plan, shows the hidden parts in 3D and walks up the steps, against a rack, a table and a wall.
 
 ### Known limits
 - The load class of the MERO Type 5 NB 38 is not on the sheet that was at hand: it is empty until it is chosen. That sheet says "non combustible" in its text and B2 (DIN 4102) in its table; B2 is what is entered. In what could be read, MERO publishes no load and no weight for Type 3.
