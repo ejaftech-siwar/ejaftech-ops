@@ -102,7 +102,3 @@ function _tslSeal(S, root, X, Y, mat){
 if(typeof _dw3Devices === "function"){ const _tslDv0 = _dw3Devices; _dw3Devices = function(root, X, Y, mat){ const r = _tslDv0(root, X, Y, mat); try{ _tslSeal(_dw3, root, X, Y, mat); }catch(e){ console.warn("3d slot", e); } return r; }; }
 
 Object.assign(window, {dwTnRule, dwTnSlotFill, dwTnSlotFit, dwTnSlotSec, dwTnSlotQty, dwTnSlotBoq, dwTnSlotWarn, dwTnSlotHTML});
-
-window._dwNetReady = _dwNetReady;
-// The mark that every drawing file has arrived (01-core waits for it): it stands in the last one
-function _dwNetReady(){ return true; }

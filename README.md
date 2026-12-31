@@ -127,9 +127,11 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   `tests/checks-v375.cjs` checks the code of a sheet, the rack sheets, where a run of containment is, cables and conduits in 3D (needs three.js too), fire alarm loops, the cables of each system, and that texts make way for lines.
   `tests/checks-v376.cjs` checks what stops and what carries the walker, raised floors and their types, what 3D hides and shows, that a cable lies in its conduit, how a system is installed, and trenches: depth, layers, section, quantities, digging, 3D (needs three.js too).
   `tests/checks-v377.cjs` checks what stands on a raised floor, the ways onto it by request, that its order list is what the bill counts, trenches of any width and depth, slots in the asphalt, and that no name is declared in two files (needs three.js too).
+  `tests/checks-v378.cjs` checks ramps onto a raised floor beside its steps: their shapes, places, landings, handrails and quantities, those placed by hand, their window and pictures, the walk up one (needs three.js too), and what the review of v378 put right.
 - `CLAUDE.md` — the rules every Claude session on this repository reads first.
 - `tests/tools/` — tools for whoever changes the app; the app does not load them. `tap-through.cjs` taps every panel and
-  window of the drawing part in Chromium and lists what went wrong, `old-drawings.cjs` reads the same drawings with an
+  window of the drawing part in Chromium and lists what went wrong, and with `app` every tab of every role outside it
+  (`tap-app.js`: a new tab needs its invented records there), `old-drawings.cjs` reads the same drawings with an
   earlier version and with this one and lists what differs, `checks.cjs` runs single files of checks, and
   `run-in-app.cjs` runs a script of one's own in the app and takes pictures. How to start each is in its first lines.
 - `72-dwg-real.js`, `73-dwg-real-fx.js`, `74-dwg-real-dev.js` (since v348) — how the 3D views look: materials,
@@ -244,7 +246,9 @@ Girêk — the EJAF Technology field-operations app (installable web app).
   The picture of a section on the plan is a note with `tn`. What is typed: `w`, `dp` (depth to the bottom) or `cv` (cover), `sx` (surface cut wider), rule `own` (none is checked)
 - `140-dwg-rforder.js` (since v377) — the way onto a raised floor by request, and what a raised floor needs. `z.af.wy` keeps the measures, handrails and material of each way (read with `dwAfWy`, 137), `z.af.ac` the accessories, `p.sit` of a device what it stands on.
   `dwAfOrder(z, d)` is the list; the window, the sheet `rfo`, the A4 PDF, Excel and the bill all count with it
-- `141-dwg-slot.js` (since v377) — a slot sawn in the asphalt: a trench with `mk:"slot"`, with its own fit, section, quantities and checks (`dwTnSlot…`), which `139` asks for. Rules in `DW_TSL_ST`. It is the last file and holds `_dwNetReady`
+- `141-dwg-slot.js` (since v377) — a slot sawn in the asphalt: a trench with `mk:"slot"`, with its own fit, section, quantities and checks (`dwTnSlot…`), which `139` asks for. Rules in `DW_TSL_ST`
+- `142-dwg-rframp.js` (since v378) — a ramp for equipment onto a raised floor, beside its steps: `dwAfRampFind(z, d, o)` lays every shape at every door and open edge and gives the best of each, `dwAfRampPlan` draws a place, `dwAfInWay` names what stands in its way; placing by hand, the names in 3D and the tap on them.
+  The shapes are laid in `137` (`_afPath`): `z.af.mr` keeps the further ways, `z.af.wy` their measures with `to`, `tn`, `t1`, `tl`, `ou`; `q.sg` holds the parts of a way that is not simply straight, `p.af` of a ramp or stair of the plan leads it onto the floor. It is the last file and holds `_dwNetReady`
 - `models/figure.bin` (since v372) — the data of the figure, made by `tools/figure/bake.py` from MakeHuman's models (CC0 1.0). A new one needs a new `FIG_CACHE` in `sw.js`
   and its test car. Its state is `S.sm.cc`; what happened is kept as positions (`hist`) and drawn again for playback.
   The last file of the part, whichever it is, holds `_dwNetReady` as its last function: move it on when a file is added after it.

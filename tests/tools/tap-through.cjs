@@ -1,17 +1,17 @@
-// Taps every panel and window of the drawing part in the real app and lists what went wrong:
-//   node tests/tools/tap-through.cjs              everything, 78 parts (a long run: put it in the background)
-//   node tests/tools/tap-through.cjs win obj      only these places: obj, win, ed, 3d, walk, kind
+// Taps the app through in a real browser and lists what went wrong: the drawing part, and (app) every other tab of every role:
+//   node tests/tools/tap-through.cjs              everything, 174 parts (a long run: put it in the background)
+//   node tests/tools/tap-through.cjs win obj      only these places: obj, win, ed, 3d, walk, kind, app
 //   node tests/tools/tap-through.cjs win:3:7      only this part
 // JOBS: how many browsers at once (2). Needs Playwright and three.js, like run-in-app.cjs.
 // "stopped at its time" means that a part had more to tap than its 70 seconds allowed: split that place into more parts below.
 const {spawn} = require("child_process"), path = require("path");
-const PARTS = {win: 7, obj: 19, "3d": 6, walk: 12, ed: 10, kind: 24}, want = process.argv.slice(2);
+const PARTS = {win: 11, obj: 23, "3d": 6, walk: 12, ed: 10, kind: 24, app: 88}, want = process.argv.slice(2);
 const wrong = want.filter(a => !(a.split(":")[0] in PARTS)); if(wrong.length){ console.log("No such place: " + wrong.join(", ") + ". There are " + Object.keys(PARTS).join(", ")); process.exit(2); }
 const list = (want.length ? want : Object.keys(PARTS)).flatMap(a => a.includes(":") ? [a] : Array.from({length: PARTS[a]}, (_, i) => `${a}:${i}:${PARTS[a]}`));
 let next = 0, taps = 0, fields = 0, faults = 0;
 const one = () => new Promise(done => {
   const part = list[next++]; if(!part) return done(false);
-  const p = spawn(process.execPath, [path.join(__dirname, "run-in-app.cjs"), path.join(__dirname, "tap-through.js"), part], {env: {DPR: "1", ...process.env}});
+  const p = spawn(process.execPath, [path.join(__dirname, "run-in-app.cjs"), path.join(__dirname, part.startsWith("app:") ? "tap-app.js" : "tap-through.js"), part], {env: {DPR: "1", ...process.env}});
   let t = ""; p.stdout.on("data", d => t += d); p.stderr.on("data", d => t += d);
   const clock = setTimeout(() => { t += "\nNot finished after 4 minutes"; p.kill("SIGKILL"); }, 240000);
   p.on("close", code => {

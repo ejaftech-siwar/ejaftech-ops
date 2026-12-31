@@ -861,7 +861,7 @@ function renderAdvances(){
           </div>`:`<div style="font-size:11px;color:var(--muted);margin-bottom:7px;line-height:1.6">No project yet \u2014 the advance is recorded against the employee only.</div>`}
           ${known.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
             ${known.map(p=>{ const on=chosen.some(x=>x===p);
-              return `<button type="button" onclick="advProjToggle(${jsArg(p)})" style="padding:6px 10px;border-radius:16px;border:1.5px solid ${on?"var(--t03308B,#03308B)":"var(--line)"};background:${on?"var(--t03308B,#03308B)":"var(--card)"};color:${on?"var(--acc,#C9A84C)":"var(--navy)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":"+ "}${escapeHtml(p)}</button>`;
+              return `<button type="button" onclick="advProjToggle(${jsArg(p)})" style="padding:6px 10px;border-radius:16px;border:1.5px solid ${on?"var(--t03308B,#03308B)":"var(--line)"};background:${on?"var(--t03308B,#03308B)":"var(--card)"};color:${on?"var(--acc,#C9A84C)":"var(--ink-brand)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":"+ "}${escapeHtml(p)}</button>`;
             }).join("")}
           </div>`:""}
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1414,7 +1414,7 @@ function renderExpenseClaims(){
       ${!projects.length?`<div style="font-size:11px;color:#E65100;line-height:1.7">No projects on file yet. Add them under <strong>Database \u2192 Projects</strong>.</div>`
       :`<div style="display:flex;gap:6px;flex-wrap:wrap">
         ${projects.map(p=>{ const on=scope.includes(p);
-          return `<button onclick="exrProjToggle(${jsArg(p)})" style="padding:7px 11px;border-radius:16px;border:1.5px solid ${on?"var(--t03308B,#03308B)":"var(--line)"};background:${on?"var(--t03308B,#03308B)":"var(--card)"};color:${on?"var(--acc,#C9A84C)":"var(--navy)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":""}${escapeHtml(p)}</button>`;
+          return `<button onclick="exrProjToggle(${jsArg(p)})" style="padding:7px 11px;border-radius:16px;border:1.5px solid ${on?"var(--t03308B,#03308B)":"var(--line)"};background:${on?"var(--t03308B,#03308B)":"var(--card)"};color:${on?"var(--acc,#C9A84C)":"var(--ink-brand)"};font-size:11px;font-weight:700;cursor:pointer">${on?"\u2713 ":""}${escapeHtml(p)}</button>`;
         }).join("")}
       </div>`}
       ${scope.length?`<div style="font-size:10px;color:var(--muted);margin-top:9px;line-height:1.7">

@@ -19,6 +19,67 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v378 — 2026-12-31
+Built on v377. No new rule, no new APK. One new module (142), loaded with the drawing editor.
+
+### Why
+Asked for after v377: on a raised floor only steps were to be seen, and the ramp that was wanted did not appear clearly. Steps are for people; racks, batteries and cooling units are rolled, so a sloped ramp is needed as well. And the whole application was to be gone through.
+
+The cause: a door could have steps or a ramp, never both, and a ramp could only run straight ahead. A floor 600 mm high needs 4.27 m of ramp at 8°, 6 m at 1 : 10 and 7.2 m at 1 : 12, which a room of 18 m² does not have in front of its door. The drawing then went back to steps, and said so only in a line of the panel.
+
+### 1. A ramp beside the steps (142, 137, 140)
+- "Add a ramp", in the panel of a raised floor under "The way onto it" and on the card of the steps in 3D. The app looks where a ramp fits and shows each place as a small plan to scale: slope, length, width, landing, and what stands in its way (a rack, a column, a door that could not be opened any more). "Put it here" lays it. The steps stay, unless one says otherwise.
+- The shapes: straight ahead, along the wall to the left or to the right, on the left or the right of the steps, each with a quarter or a half turn and a landing there; outside, before the door, which then stands at the height of the floor; and at an open edge of the floor.
+- Where no ramp of the asked slope fits, the window says what does: a narrower one down to 915 mm, a steeper one with its slope in degrees, or the height the floor could have at the most.
+- "Add steps" does the same for more steps.
+- By hand: a ramp or steps are laid on the plan, dragged and turned there. A ramp or a stair that was drawn already can lead onto the raised floor with one tap. In v377 it was drawn on the slab, under the panels.
+- A ramp chosen from the list for which there is no room opens that window by itself, instead of only a line of warning.
+- Each has its own measures, handrails, material and surface, as the ways of v377. Its picture is unfolded from the side, with the plan under it.
+- A ramp with a turn has handrails and raised edges on the sides that are open and none along a wall. The panels round it end at it, pedestals and edge trim follow.
+- Counted in the order list, its PDF and Excel, the bill of quantities and the schedule, each with where it lies. The landings are counted with the ramp.
+- Checks: outside the floor, through a wall, into the steps or into another ramp, less than 0.9 m free at its ends, steeper than 8°, a landing shorter than the door's leaf, a device or a column in its way.
+
+### 2. In 3D (142, 136, 70)
+- Each ramp and each set of steps has its name over it, a ramp with its slope.
+- A tap on it opens its card: "Add a ramp", "Change", "Go near". "See it in 3D", in the panel and in its window, goes to it, over the walls.
+- The walk goes up it, round its turn and over its landings; its handrails hold.
+- In the view of a whole building a ramp that was placed by hand is as high as its floor.
+
+### 3. The whole app, gone through
+Every tab was tapped as an administrator, an employee, HR and a client, with invented records, at the width of a phone, light and dark, and all of the code was read by a program that looks for names that do not exist. Put right:
+- The switch of the phone's notifications was shown as on when it had been turned off in the app (07).
+- A shared request without a description ended with "— undefined" (09).
+- The tiles of Finance and of Invoices let a large sum run over their edge (14, 15).
+- A medium residual risk was cream on white, and could not be read (17).
+- In dark mode these could not be read or only with trouble: the badges of HR and of some states, the state of a job in the daily log, chosen states in the project reports, the names of projects in a new advance, the messages of the scanner and a link in QHSE (16, 48, `app.css`). In light mode: the progress of a client's project (08).
+- Search and number fields outside a form had the plain look of the browser (`app.css`), the search of the vehicles was too narrow for its own words (19).
+- The buttons of a request lie in one row on a phone (09). "1 requests need attention" is now said rightly (03).
+- Buttons that have only a sign (edit, delete, close) have a name for screen readers (01, 03, 05, 06, 07, 09, 10).
+- In 3D the line on a device's card that says why it does not work flashed up over the picture and was gone: the lightning of the simulation used the same class (111, `app.css`).
+- A name in the simulation of the air was shared with the whole app by mistake (99).
+
+### Where the figures come from
+- BICSI 002, as given in a study guide for its DCDC examination (the standard itself was not read): ramps for equipment 8° at the most, 900 mm wide or more, landings of 1.5 m.
+- ADA 2010 Standards, 405: 1 : 12 for people, 915 mm of clear width, 760 mm of rise for one run, landings of 1525 mm and 1525 × 1525 mm at a change of direction, handrails when a ramp rises more than 150 mm.
+- Oracle, access route for its racks: inclines under 6 degrees. The window says so; it is not offered as a rule for others.
+- 1.2 m, the width a new ramp begins with, is the app's own proposal and can be typed over.
+
+### What counts otherwise than in v377
+- Nothing in a drawing of v377 as long as no ramp is added: 456 answers for old drawings were compared with v377, and all are the same. New to be seen in them: the names over the steps and ramps in 3D.
+- An older version of the app that opens a drawing of v378 shows the way of v377 at each door and leaves out the ramps that were added. It does not lose them.
+
+### Checks
+- `tests/checks-v378.cjs`, and a browser check that adds a ramp beside steps, taps it in 3D, takes it away and places one by hand.
+- `tests/tools/tap-through.cjs` taps the new windows, and `app` every tab outside the drawing part (`tap-app.js`).
+- One expected value of `tests/checks-v377.cjs` was changed openly: the mark that the drawing part is whole stands in 142 and no longer in 141.
+
+### Known limits
+- A ramp is measures and quantities, not a structural design: its maker designs it, and says what it carries.
+- The finder tries whole shapes: straight, one quarter or one half turn. A ramp with two or more landings is not laid.
+- A ramp outside before a door changes the level of the door. The drawing does not ask whether the corridor may be used for it as an escape route.
+- "What stands in its way" knows what is drawn. A rack must also be able to pass the door: its height and its width are not compared.
+- Not tried on a real phone.
+
 ## v377 — 2026-12-31
 Built on v376. No new rule, no new APK. Two new modules (140 and 141), loaded with the drawing editor.
 

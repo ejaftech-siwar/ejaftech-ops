@@ -356,7 +356,8 @@ function dwBldSecPaint(P, D, xf, o){
   if(o.dims !== false) _dwSkHeights(G, D.s0 - mg * 0.72, Z, f);
 }
 function _dwSkRamp(G, D, fl, q){
-  const f = q.f, p = f.p || {}, X = dwBldXf(fl.d), K = DW_FX.ramp, dp = Number(f.dp) > 0 ? Number(f.dp) : K.dp, a = (Number(f.a) || 0) * Math.PI / 180, U = [-Math.sin(a), Math.cos(a)], A = D.A, al = U[0] * A.dir[0] + U[1] * A.dir[1], sc = A.s(X.X(f.x), X.Y(f.y)), rise = Number(p.rise) > 0 ? Number(p.rise) : 0.5, T = 0.2;
+  const f = q.f, p = f.p || {}, X = dwBldXf(fl.d), K = DW_FX.ramp, dp = Number(f.dp) > 0 ? Number(f.dp) : K.dp, a = (Number(f.a) || 0) * Math.PI / 180, U = [-Math.sin(a), Math.cos(a)], A = D.A, al = U[0] * A.dir[0] + U[1] * A.dir[1], sc = A.s(X.X(f.x), X.Y(f.y)), rf = p.af && typeof dwAfFxZone === "function" ? dwAfFxZone(f, fl.d) : null, rise = rf ? dwAfHt(rf) : Number(p.rise) > 0 ? Number(p.rise) : 0.5, T = 0.2;      // v378: one that leads onto a raised floor rises as high as that floor
+ 
   if(p.dn) return;                                                      // drawn from the floor it leads to
   if(Math.abs(al) > 0.7){ const s0 = sc - dp / 2 * al, s1 = sc + dp / 2 * al; G.poly([s0, fl.z, s1, fl.z + rise, s1, fl.z + rise - T, s0 + (s1 - s0) * 0.06, fl.z], DSK.slab, DSK.line, 0.25); }
   else { const pl = A.pt(sc), ly = (pl[0] - X.X(f.x)) * U[0] + (pl[1] - X.Y(f.y)) * U[1], h = rise * Math.max(0, Math.min(1, (ly + dp / 2) / dp)); G.rect(q.a, q.b, fl.z + Math.max(0, h - T), fl.z + Math.max(0.03, h), DSK.slab, DSK.line, 0.25); }
