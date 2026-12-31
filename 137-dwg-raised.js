@@ -41,11 +41,11 @@ const DW_AF_ST = {rise:0.18, go:0.28, ld:0.9, side:0.1, rail:0.9};      // metre
 function _afNum(v){ const n = Number(v); return v != null && v !== "" && n > 0 ? n : null; }
 function dwAfHt(z){ return (Number(z.fh) || 600) / 1000; }
 function dwAfOk(z){ return !!z && z.t === "rf" && (z.pts || []).length >= 6; }
-// What is known of a raised floor: {T type, t key, th mm, kg a m² (about: from the panel's thickness), cl, sf, df, wl working load N, fin, st, en, on (its way in is chosen), mdl}
+// What is known of a raised floor: {T type, t key, th mm, sure: that thickness was typed or is the only one it is made in (else it only serves the 3D view), kg a m² (about: from the panel's thickness), cl, sf, df, wl working load N, fin, st, en, on (its way in is chosen), mdl}
 function dwAfO(z){
   const a = z && z.af || {}, t = DW_AF[a.t] ? a.t : "", T = DW_AF[t], th = _afNum(a.th) || (T.th ? T.th[2] : null), cl = DW_AF_CL[a.cl] ? Number(a.cl) : null, sf = Number(a.sf) === 3 ? 3 : 2, en = DW_AF_EN[a.en] ? a.en : "", dr = Object.keys(a.dr || {}).filter(k => DW_AF_EN[a.dr[k]]);
-  let kg = _afNum(a.kg), about = false; if(kg == null && T.kg && th >= T.th[0] && th <= T.th[1]){ kg = Math.round(T.kg[0] + (T.kg[1] - T.kg[0]) * (th - T.th[0]) / ((T.th[1] - T.th[0]) || 1)); about = true; }
-  return {a, t, T, th, thOwn:!!_afNum(a.th), kg, about, cl, sf, df:DW_AF_DF[a.df] ? a.df : "", wl:cl ? Math.round(DW_AF_CL[cl] / sf * 1000) : null, fin:DW_AF_FIN[a.fin] ? a.fin : "", st:!!a.st, en, dr, on:!!en && en !== "none" || dr.some(k => a.dr[k] !== "none"), mdl:String(a.mdl || "").trim()};
+  const sure = !!_afNum(a.th) || !!T.th && T.th[0] === T.th[1]; let kg = _afNum(a.kg), about = false; if(kg == null && T.kg && sure && th >= T.th[0] && th <= T.th[1]){ kg = Math.round(T.kg[0] + (T.kg[1] - T.kg[0]) * (th - T.th[0]) / ((T.th[1] - T.th[0]) || 1)); about = true; }
+  return {a, t, T, th, sure, kg, about, cl, sf, df:DW_AF_DF[a.df] ? a.df : "", wl:cl ? Math.round(DW_AF_CL[cl] / sf * 1000) : null, fin:DW_AF_FIN[a.fin] ? a.fin : "", st:!!a.st, en, dr, on:!!en && en !== "none" || dr.some(k => a.dr[k] !== "none"), mdl:String(a.mdl || "").trim()};
 }
 // The figures a new raised floor starts with: the type chosen last on this device, at first the NB 38; steps at its doors, heights counted from it
 function dwAfNew(z){ if(!z || z.af) return z; let q = {t:"n38"}; try{ q = JSON.parse(localStorage.getItem("dwAf") || "null") || q; }catch(e){} z.af = Object.assign({}, q, {en:DW_AF_EN[q.en] ? q.en : "steps", ffl:1}); if(z.af.t && !DW_AF[z.af.t]) delete z.af.t; return z; }
@@ -242,8 +242,8 @@ const _afEnd0 = _dw3RtEndZ; _dw3RtEndZ = function(it, ceilOf){ const z = _afEnd0
 
 // ── The specification ───────────────────────────────────────────────────────
 function dwAfSpec(z){
-  const O = dwAfO(z), T = O.T, L = []; if(O.t) L.push(["Type", T.lb]); if(O.t && T.co) L.push(["Core", T.co]); if(O.t || O.thOwn) L.push(["Panel", `${Number(z.ts) || 600} × ${Number(z.ts) || 600} mm${O.th && (O.t || O.thOwn) ? ", " + dwRound(O.th, 1) + " mm thick" : ""}${T.th && T.th[1] > T.th[0] ? ` (made ${T.th[0]} to ${T.th[1]} mm, without covering)` : ""}${T.pk && T.pk[0] === T.pk[1] ? `, about ${T.pk[0]} kg` : ""}`]);
-  if(O.kg) L.push(["Weight of the system", `${O.about ? "about " : ""}${dwRound(O.kg, 0)} kg/m²${O.about ? " without covering" + (T.kh ? `, at ${T.kh} mm height` : "") : ""}`]); if(O.cl) L.push(["Load (EN 12825)", `class ${O.cl}: ${DW_AF_CL[O.cl]} kN ultimate, ${dwRound(O.wl / 1000, 2)} kN working at a safety factor of ${O.sf}${O.df ? `, bends ${DW_AF_DF[O.df]} mm at most (${O.df})` : ""}`]); else if(T.pl) L.push(["Point load", `${_dwmFmt(T.pl[0])} to ${_dwmFmt(T.pl[1])} N, class 1 to ${T.cl} (EN 12825), by the panel chosen`]);
+  const O = dwAfO(z), T = O.T, L = []; if(O.t) L.push(["Type", T.lb]); if(O.t && T.co) L.push(["Core", T.co]); if(O.t || O.sure) L.push(["Panel", `${Number(z.ts) || 600} × ${Number(z.ts) || 600} mm${O.sure ? ", " + dwRound(O.th, 1) + " mm thick" : ""}${T.th && T.th[1] > T.th[0] ? ` (made ${T.th[0]} to ${T.th[1]} mm, without covering)` : ""}${T.pk && T.pk[0] === T.pk[1] ? `, about ${T.pk[0]} kg` : ""}`]);
+  if(O.kg) L.push(["Weight of the system", `${O.about ? "about " : ""}${dwRound(O.kg, 0)} kg/m²${O.about ? " without covering" + (T.kh ? `, at ${T.kh} mm height` : "") : ""}`]); else if(T.kg) L.push(["Weight of the system", `${T.kg[0]} to ${T.kg[1]} kg/m² without covering, by the thickness${T.kh ? `, at ${T.kh} mm height` : ""}`]); if(O.cl) L.push(["Load (EN 12825)", `class ${O.cl}: ${DW_AF_CL[O.cl]} kN ultimate, ${dwRound(O.wl / 1000, 2)} kN working at a safety factor of ${O.sf}${O.df ? `, bends ${DW_AF_DF[O.df]} mm at most (${O.df})` : ""}`]); else if(T.pl) L.push(["Point load", `${_dwmFmt(T.pl[0])} to ${_dwmFmt(T.pl[1])} N, class 1 to ${T.cl} (EN 12825), by the panel chosen`]);
   if(O.t && T.fi) L.push(["Reaction to fire", T.fi]); if(O.t && T.fr) L.push(["Fire resistance", T.fr]); if(O.t && T.more) L.push(...T.more); if(O.t && T.h) L.push(["Floor height", T.h[0] ? `${T.h[0]} to ${_dwmFmt(T.h[1])} mm` : `up to about ${_dwmFmt(T.h[1])} mm`]); if(O.fin) L.push(["Covering", DW_AF_FIN[O.fin][0]]); if(O.st) L.push(["Stringers", "between the pedestals"]); if(O.mdl) L.push(["Article", O.mdl]); return L;
 }
 // What stands on it on four feet, the heaviest first: [{tag, kg, n (newton a foot)}]
@@ -259,8 +259,8 @@ function dwAfChecks(z, d){
   const L = dwAfLoads(z, d), q = L[0]; if(q && O.wl && q.n > O.wl) out.push(`${q.tag}, ${_dwmFmt(q.kg)} kg on four feet: ${_dwmFmt(Math.round(q.n))} N a foot, more than the ${_dwmFmt(O.wl)} N of class ${O.cl}. Put a frame under it or choose a higher class.`); return out;
 }
 // The rows of the bill of quantities. "" for a floor whose type nobody stated: it reads as before
-function dwAfKey(z){ const O = dwAfO(z); return O.t || O.cl || O.fin || O.thOwn || O.mdl ? "|" + [O.t, O.th || "", O.cl || "", O.cl ? O.sf : "", O.df, O.fin, O.mdl].join("~") : ""; }
-function dwAfLb(z){ const O = dwAfO(z), ts = Number(z.ts) || 600; return `Raised floor panel ${ts} × ${ts} mm${O.t ? ", " + O.T.lb : ""}${O.th && (O.t || O.thOwn) ? ", " + dwRound(O.th, 1) + " mm" : ""}${O.cl ? `, EN 12825 class ${O.cl}, safety factor ${O.sf}${O.df ? ", deflection " + O.df : ""}` : ""}${O.fin ? ", " + DW_AF_FIN[O.fin][0] : ""} (full + cut)`; }
+function dwAfKey(z){ const O = dwAfO(z); return O.t || O.cl || O.fin || O.sure || O.mdl ? "|" + [O.t, O.sure ? O.th : "", O.cl || "", O.cl ? O.sf : "", O.df, O.fin, O.mdl].join("~") : ""; }
+function dwAfLb(z){ const O = dwAfO(z), ts = Number(z.ts) || 600; return `Raised floor panel ${ts} × ${ts} mm${O.t ? ", " + O.T.lb : ""}${O.sure ? ", " + dwRound(O.th, 1) + " mm" : ""}${O.cl ? `, EN 12825 class ${O.cl}, safety factor ${O.sf}${O.df ? ", deflection " + O.df : ""}` : ""}${O.fin ? ", " + DW_AF_FIN[O.fin][0] : ""} (full + cut)`; }
 function dwAfPed(z, fh){ const T = dwAfO(z).T; return `Raised floor pedestal for ${fh} mm floor height${T.ped ? `, ${T.ped}` : ""}`; }
 const _afBoq0 = dwMepBoq; dwMepBoq = window.dwMepBoq = function(d, add){
   _afBoq0(d, add); if(!dwUpm(d)) return; const S = {}, sys = DW_SYS.dc.lb, put = (k, lb, un, q) => { if(!(q > 0)) return; if(S[k]) S[k].q += q; else S[k] = {lb, un, q}; };
@@ -272,7 +272,7 @@ const _afBoq0 = dwMepBoq; dwMepBoq = window.dwMepBoq = function(d, add){
 // The ways in words: "Steps at D-01, Ramp 1 : 8 at D-02"
 function _afWords(W){ const M = new Map(); W.filter(q => !q.hid).forEach(q => { const k = q.k === "steps" ? DW_AF_EN.steps[0] : q.tight ? `Ramp 1 : ${dwRound(q.sl, 1)}` : DW_AF_EN[q.en][0]; if(!M.has(k)) M.set(k, []); if(q.tag) M.get(k).push(q.tag); }); return [...M].map(([k, v]) => k + (v.length ? " at " + [...new Set(v)].join(", ") : "")).join(", "); }
 // What a schedule and Excel say of it: [type, panel mm, class, kg/m², stringers, covering, way in, checks]
-function dwAfRow(z, d){ const O = dwAfO(z), W = O.on ? dwAfWays(z, d) : []; return [O.t ? O.T.lb : "", O.th && (O.t || O.thOwn) ? dwRound(O.th, 1) : "", O.cl ? `${O.cl}${O.df ? " " + O.df : ""}, factor ${O.sf}` : "", O.kg ? (O.about ? "≈ " : "") + dwRound(O.kg, 0) : "", O.st ? "yes" : "", O.fin ? DW_AF_FIN[O.fin][0] : "", O.on ? _afWords(W) : O.en === "none" ? "none" : "", dwAfChecks(z, d).join(" ")]; }
+function dwAfRow(z, d){ const O = dwAfO(z), W = O.on ? dwAfWays(z, d) : []; return [O.t ? O.T.lb : "", O.sure ? dwRound(O.th, 1) : "", O.cl ? `${O.cl}${O.df ? " " + O.df : ""}, factor ${O.sf}` : "", O.kg ? (O.about ? "≈ " : "") + dwRound(O.kg, 0) : "", O.st ? "yes" : "", O.fin ? DW_AF_FIN[O.fin][0] : "", O.on ? _afWords(W) : O.en === "none" ? "none" : "", dwAfChecks(z, d).join(" ")]; }
 
 const _afRows0 = dwMepDcRows; dwMepDcRows = window.dwMepDcRows = function(d){
   const R = _afRows0(d), Z = dwMepDc(d).floors.map(x => x.z).filter(z => z.af); if(!Z.length) return R; R.rows.push({sec:"Raised floor: what it is"}, {hd:["AREA", "TYPE", "PANEL MM", "CLASS", "KG/M\u00B2", "STRINGERS", "COVERING", "ARTICLE", "WAY ONTO IT, CHECK"]});
@@ -308,7 +308,7 @@ const _afZone0 = dwMepZoneHTML; dwMepZoneHTML = window.dwMepZoneHTML = function(
 };
 const _afSetP0 = window.dwSetP; window.dwSetP = function(f, v, kind, rerender){
   const o = _dwSelObj(), was = o && o.t, r = _afSetP0(f, v, kind, rerender), z = _dwSelObj(); if(!z || z.t !== "rf" || !z.pts) return r;
-  if(f === "t" && was !== "rf") dwAfNew(z); if(/^af\./.test(f)){ if(f === "af.t"){ delete z.af.th; delete z.af.kg; const T = DW_AF[z.af.t] || {}; if(T.cl && !z.af.cl) z.af.cl = 5; if(T.cl && z.af.cl > T.cl) z.af.cl = T.cl; if(T.str && dwAfHt(z) * 1000 >= T.str) z.af.st = true; if(T.mk && !z.af.fin) z.af.fin = "hpl"; } if(z.af && !Object.keys(z.af).length) delete z.af; else _afKeep(z.af || {}); if(kind === 1) dwEdPanelSoon(); } return r;
+  if(f === "t" && was !== "rf") dwAfNew(z); if(/^af\./.test(f)){ if(f === "af.t"){ delete z.af.th; delete z.af.kg; const T = DW_AF[z.af.t] || {}; if(T.cl && z.af.cl > T.cl) z.af.cl = T.cl; if(T.str && dwAfHt(z) * 1000 >= T.str) z.af.st = true; } if(z.af && !Object.keys(z.af).length) delete z.af; else _afKeep(z.af || {}); if(kind === 1) dwEdPanelSoon(); } return r;
 };
 // One door has another way than the rest: "" goes back to what the floor says
 window.dwAfDr = function(id, door, v){

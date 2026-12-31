@@ -96,6 +96,21 @@ function _hdUnder(root, X, Y, f){
 if(typeof dw3MepTrays === "function"){ const _hdTr0 = dw3MepTrays; dw3MepTrays = function(root, X, Y, mat){ return _hdUnder(root, X, Y, () => _hdTr0(root, X, Y, mat)); }; }
 if(typeof dw3RtConduit === "function"){ const _hdCd0 = dw3RtConduit; dw3RtConduit = function(root, X, Y, mat, ceilOf){ if(_dw3) _dw3.ckC = null; return _hdUnder(root, X, Y, () => _hdCd0(root, X, Y, mat, ceilOf)); }; }
 if(typeof dw3GpNoz === "function"){ const _hdNz0 = dw3GpNoz; dw3GpNoz = function(root, it, col, X, Y, mat, ceilOf){ return _hdUnder(root, X, Y, () => _hdNz0(root, it, col, X, Y, mat, ceilOf)); }; }
+// The body of what is let into the ceiling, as a lamp, a loudspeaker or a fisheye camera: what stands over the tiles belongs to the hidden parts too. The same body is cut once
+const _hdCan = new WeakMap();
+const _hdIs = it => { const K = dwKind(it.k); return !!K && (DW3_CEIL.has(it.k) || /^(lt_|net_cp)/.test(it.k)); };
+function dwHdCan(root, n0, M, z){
+  const T = THREE, I = new T.Matrix4(), off = [], go = (o, E) => {
+    o.updateMatrix(); const W = new T.Matrix4().multiplyMatrices(E, o.matrix), e = W.elements; if(o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position){
+      const g = o.geometry, k = [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10], e[14] - z].map(v => Math.round(v * 2000)).join(), b = new T.Box3().copy(g.boundingBox || (g.computeBoundingBox(), g.boundingBox)).applyMatrix4(W), one = [[b.min.x, b.min.y], [b.max.x, b.min.y], [b.max.x, b.max.y], [b.min.x, b.max.y]].every(p => Math.abs(M.at(p[0], p[1]) - z) < 1e-4);
+      if(b.max.z > z + DW_HD.in){ let C = _hdCan.get(g); if(!C) _hdCan.set(g, C = new Map()); let q = one ? C.get(k) : undefined; if(q === undefined){ q = dwHdGeo(g, W, M); if(one) C.set(k, q); } if(!q) off.push(o); else o.geometry = q; }
+    } o.children.forEach(c => go(c, W)); };
+  const L = root.children.slice(n0), b = new T.Box3(); L.forEach(o => b.expandByObject(o)); if(b.max.z > z + DW_HD.in && b.min.z < z - 0.002) L.forEach(o => go(o, I)); off.forEach(o => { if(o.children.length) o.geometry = new T.BufferGeometry(); else o.removeFromParent(); });      // what is wholly over the tiles was put there by a height of its own, and stays
+}
+if(typeof dwRlAt === "function"){ const _hdAt0 = dwRlAt; dwRlAt = window.dwRlAt = function(it, f){
+  const S = _dw3, r = S && S.root; if(!r || !S.d || dwHdOn(S) || !_hdIs(it)) return _hdAt0(it, f); const n = r.children.length, v = _hdAt0(it, f); if(r.children.length === n) return v;
+  try{ const u = dwUpm(S.d) || 1, X = x => (Number(x) - S.cx) / u, Y = y => (Number(y) - S.cy) / u, M = _hdMapOf(S, r, X, Y), z = M ? M.at(X(it.x), Y(it.y)) : 0; if(z > 0) dwHdCan(r, n, M, z); }catch(e){ console.warn("over the ceiling", it.k, e); } return v;
+}; }
 if(typeof dw3RtCables === "function"){
   const _hdCb0 = dw3RtCables; dw3RtCables = function(root, X, Y, mat, ceilOf){
     const S = _dw3, d = S && S.d; let L = null; if(d && !(S.opt && S.opt.cab === false)) try{ L = dwHdLay(d); }catch(e){ console.warn("cables in their runs", e); } const go = () => _hdUnder(root, X, Y, () => _hdCb0(root, X, Y, mat, ceilOf)); if(!L || !L.size) return go();
@@ -133,7 +148,7 @@ function dwHdWords(L){ const A = [].concat(L).filter(Boolean).map(dwHdAny); retu
 const _hdHas = S => (S.bl ? S.bl.F : [S.d]).some(d => { const a = dwHdAny(d); return (a.r || a.c) && ((d.cables || []).length || (d.trays || []).length) || a.f || a.g; });
 // The cables and runs of the model that is shown of which a part is hidden, and where: {c, r, w: [words]}
 function dwHdCount(S){
-  const C = new Set(), R = new Set(), P0 = new Set(), d = S.d, M = S.hdM && S.hdM.M, into = q => { if(q.lv === "sl") P0.add("in the slab"); if(q.dn === "in") P0.add("in a wall"); return _hdIn(q); }, seen = v => { if(v) P0.add("over a false ceiling"); return v; }, over = P => M && P.some((p, i) => { if(!i) return false; const q = P[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / 0.5)); for(let k = 0; k <= n; k++){ const l = M.at(q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n); if(l > 0 && q[2] + (p[2] - q[2]) * k / n > l + 0.02) return true; } return false; });
+  if(dwHdOn(S)) return {c:0, r:0, w:[]}; const C = new Set(), R = new Set(), P0 = new Set(), d = S.d, M = S.hdM && S.hdM.M, into = q => { if(q.lv === "sl") P0.add("in the slab"); if(q.dn === "in") P0.add("in a wall"); return _hdIn(q); }, seen = v => { if(v) P0.add("over a false ceiling"); return v; }, over = P => M && P.some((p, i) => { if(!i) return false; const q = P[i - 1], n = Math.max(1, Math.ceil(Math.hypot(p[0] - q[0], p[1] - q[1]) / 0.5)); for(let k = 0; k <= n; k++){ const l = M.at(q[0] + (p[0] - q[0]) * k / n, q[1] + (p[1] - q[1]) * k / n); if(l > 0 && q[2] + (p[2] - q[2]) * k / n > l + 0.02) return true; } return false; });
   (d.cables || []).forEach(c => { const a = into(c); if(seen(((S.ckP && S.ckP.get(c.id)) || []).some(over)) || a) C.add(c.id); }); (((S.ckC || {}).L) || []).forEach(q => { if(seen(over(q.Q))) R.add(q.id); }); const u = dwUpm(d) || 1, X = x => (x - S.cx) / u, Y = y => (y - S.cy) / u;
   (d.trays || []).forEach(t => { if(into(t)) R.add(t.id); else if(t.t !== "conduit" && M && !R.has(t.id)){ const z = dwTrayZ(t), P = []; for(let i = 0; i + 1 < (t.pts || []).length; i += 2) P.push([X(t.pts[i]), Y(t.pts[i + 1]), z]); if(seen(over(P))) R.add(t.id); } }); const G = S.tnA && S.tnA.src === d && S.tnA.M; if(G) G.lines.forEach(l => { if(l.c && !l.gr.length) return; (l.c ? C : R).add(l.o.id); P0.add("in the ground"); }); return {c:C.size, r:R.size, w:["over a false ceiling", "in the slab", "in a wall", "in the ground"].filter(v => P0.has(v))};
 }
@@ -387,4 +402,4 @@ let _hdXc = null; function _hdX(d, c){
   const k = JSON.stringify(d.trays) + "|" + d.cables.length; if(!_hdXc || _hdXc.d !== d || _hdXc.k !== k){ _hdXc = {d, k, X:dwHdRead(d)}; Promise.resolve().then(() => { _hdXc = null; }); } const X = _hdXc.X, s = dwHdSys(c, d); X.I.set(c, {s, k:dwHdKind(c, s)}); return X;
 }
 
-Object.assign(window, {DW_HD, dwHdRoom, dwHdCl, dwHdTop, dwHdOn, dwHdMap, dwHdGeo, dwHdCut, dwHdAny, dwHdWords, dwHdCount, dwHdKind, dwHdRead, dwHdTakes, dwHdWay, dwHdLay, dwHdTail, dwHdTails, dwHdJoin, dwHdLoose, dwHdMiss, dwHdUse, dwHdDesign, dwHdAtOf, dwHdAtL, dwHdJoinRun, dwHdSizeOf, dwHdSystems, dwHdLvOpts, dwHdLvHTML, dwHdLvNote, dwHdPipeOver, dwHdAuto, dwHdTakesC, dwHdGr, dwHdDuct});
+Object.assign(window, {DW_HD, dwHdRoom, dwHdCl, dwHdTop, dwHdOn, dwHdMap, dwHdGeo, dwHdCut, dwHdCan, dwHdAny, dwHdWords, dwHdCount, dwHdKind, dwHdRead, dwHdTakes, dwHdWay, dwHdLay, dwHdTail, dwHdTails, dwHdJoin, dwHdLoose, dwHdMiss, dwHdUse, dwHdDesign, dwHdAtOf, dwHdAtL, dwHdJoinRun, dwHdSizeOf, dwHdSystems, dwHdLvOpts, dwHdLvHTML, dwHdLvNote, dwHdPipeOver, dwHdAuto, dwHdTakesC, dwHdGr, dwHdDuct});

@@ -73,7 +73,7 @@ function slShape(N, I, z){
   const T = THREE, L = [], mv = {}, M = new T.Matrix4(); N.forEach(n => n.traverse(o => {
     if(!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.isSkinnedMesh || o.isInstancedMesh) return; const m = [].concat(o.material)[0], u = o.userData || {}; if(m && m.isMeshBasicMaterial && m.transparent || u.mv && _slStay.test(u.mv)) return;
     const q = slPart(o, M.multiplyMatrices(I, o.matrixWorld), z + DW_SL.z0, z + DW_SL.z1); if(!q) return; q.z -= z; q.lo -= z; const s = q.h.length < 2 ? 0 : Math.max(...q.h.map(p => Math.max(...q.h.map(r => Math.hypot(p[0] - r[0], p[1] - r[1]))))); if(s < DW_SL.thin) return; if(u.mv) (mv[u.mv] = mv[u.mv] || []).push(q); else L.push(q);
-  })); const few = q => ({h:slFew(q.h, 12), z:q.z, lo:q.lo}); return slJoin(L).map(few).concat(...Object.keys(mv).map(k => slJoin(mv[k]).map(q => Object.assign(few(q), {mv:k}))));
+  })); const few = q => ({h:slFew(q.h, 18), z:q.z, lo:q.lo}); return slJoin(L).map(few).concat(...Object.keys(mv).map(k => slJoin(mv[k]).map(q => Object.assign(few(q), {mv:k}))));
 }
 // While a model is built for the walk, or a floor of a building for the screen: a phone that draws the plain look keeps that floor for the walk (71)
 function slOn(S){ return !!(S && S.root && (S.walk || (S.headless && S.opt && S.opt.bl && S.opt.join))); }
@@ -93,7 +93,7 @@ const _slAt0 = dwRlAt; dwRlAt = window.dwRlAt = function(it, f){
     const z = slBase(it, d), E = K.rack ? dwEnGeo(it) : null; if(E && /^(floor|out19|open2|open4)$/.test(E.rt) && !/^(wall|pole|fence)$/.test(E.mount)){ const h = E.D / 2000, w = E.W / 2000; slPut(S, F, [{h:[[-h, -w], [h, -w], [h, w], [-h, w]], z:E.H / 1000, lo:0}]); return v; }
     if(it.k === "site_tree"){ const R = dwSiteTreeRow(it), r = R.tt === "cyp" ? R.cw * 0.3 : Math.max(0.1, (R.T.t || 0.3) / 2); slPut(S, F, R.off.map(o => ({h:[0, 1, 2, 3, 4, 5, 6, 7].map(i => [o + Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]), z:R.H, lo:0}))); return v; }      // the stem: one goes through under the leaves, but a cypress has them down to the ground
     if(it.k === "site_pool"){ const P = dwSitePool(it), a = P.len / 2, b = P.wd / 2; slPut(S, F, [{h:[[-a, -b], [a, -b], [a, b], [-a, b]], z:0.1, lo:0}]); return v; }      // one walks round the water
-    const L = slTake(S, n, F, z, it.k + JSON.stringify(it.p || {})); if(L.length && L.every(q => q.lo > 0.5)){ const c = Math.cos(F.a), s = Math.sin(F.a), P = [].concat(...L.map(q => q.h)), g = (a, b) => { const V = P.map(p => p[0] * a + p[1] * b); return Math.max(...V) - Math.min(...V); }; if(Math.min(g(c, s), g(-s, c)) < DW_SL.flat) S.sl.splice(S.sl.length - L.length, L.length); }      // a flat thing that hangs on a wall is passed
+    const L = slTake(S, n, F, z, it.k + JSON.stringify(it.p || {})); if(L.length && L.every(q => q.lo > 0.15)){ const c = Math.cos(F.a), s = Math.sin(F.a), P = [].concat(...L.map(q => q.h)), g = (a, b) => { const V = P.map(p => p[0] * a + p[1] * b); return Math.max(...V) - Math.min(...V); }; if(Math.min(g(c, s), g(-s, c)) < DW_SL.flat) S.sl.splice(S.sl.length - L.length, L.length); }      // a flat thing that hangs on a wall is passed
   }catch(e){ console.warn("solid", it.k, e); } return v;
 };
 const _slGr = /^(stair|stairU|ramp|shaft|void|well|balcony)$/;      // these carry one, or are openings: see below
