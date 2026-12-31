@@ -23,14 +23,17 @@ other, so this file and the repository itself are how they stay in step.
 Built on v377. No new rule, no new APK. One new module (142), loaded with the drawing editor.
 
 ### Why
-Asked for after v377: on a raised floor only steps were to be seen, and the ramp that was wanted did not appear clearly. Steps are for people; racks, batteries and cooling units are rolled, so a sloped ramp is needed as well. And the whole application was to be gone through.
+Asked for after v377: on a raised floor only steps were to be seen, and the ramp that was wanted did not appear clearly. Steps are for people; racks, batteries and cooling units are rolled, so a sloped ramp is needed as well. A data centre usually has the ramp alone: one opens the door and goes in over it. And the whole application was to be gone through.
 
 The cause: a door could have steps or a ramp, never both, and a ramp could only run straight ahead. A floor 600 mm high needs 4.27 m of ramp at 8°, 6 m at 1 : 10 and 7.2 m at 1 : 12, which a room of 18 m² does not have in front of its door. The drawing then went back to steps, and said so only in a line of the panel.
 
-### 1. A ramp beside the steps (142, 137, 140)
-- "Add a ramp", in the panel of a raised floor under "The way onto it" and on the card of the steps in 3D. The app looks where a ramp fits and shows each place as a small plan to scale: slope, length, width, landing, and what stands in its way (a rack, a column, a door that could not be opened any more). "Put it here" lays it. The steps stay, unless one says otherwise.
+### 1. A ramp, alone or beside the steps (142, 137, 140)
+- **Ramp, Steps, Both:** three buttons at each door, in the panel of a raised floor under "The way onto it" and on the card in 3D. "Ramp" lays a ramp of 8° in place of the steps, straight behind the door and as wide as it, when there is room for one. "Steps" brings the steps back.
+- Where 8° have no room behind the door, "Ramp" opens a window with two answers: a ramp as long as the room allows, with its degrees and a warning when it is steeper than 8°, and one of 8° with the height the whole floor would then have. Nothing is changed before one of them is chosen.
+- "Add a ramp" looks for every other place as well and shows each as a small plan to scale: slope, length, width, landing, and what stands in its way (a rack, a column, a door that could not be opened any more). "Put it here" lays it. At the top one chooses "The ramp alone" or "Beside the steps".
+- A new raised floor begins with a ramp and no longer with steps: of 8° where there is room, else as long as the room allows, with its warning. Steps where no ramp can be. What was chosen last for a floor is kept for the next, from v378 on.
 - The shapes: straight ahead, along the wall to the left or to the right, on the left or the right of the steps, each with a quarter or a half turn and a landing there; outside, before the door, which then stands at the height of the floor; and at an open edge of the floor.
-- Where no ramp of the asked slope fits, the window says what does: a narrower one down to 915 mm, a steeper one with its slope in degrees, or the height the floor could have at the most.
+- Where no ramp of the asked slope fits, the window says what does: a narrower one down to 915 mm, a steeper one with its slope in degrees, or the height the floor could have.
 - "Add steps" does the same for more steps.
 - By hand: a ramp or steps are laid on the plan, dragged and turned there. A ramp or a stair that was drawn already can lead onto the raised floor with one tap. In v377 it was drawn on the slab, under the panels.
 - A ramp chosen from the list for which there is no room opens that window by itself, instead of only a line of warning.
@@ -41,7 +44,8 @@ The cause: a door could have steps or a ramp, never both, and a ramp could only 
 
 ### 2. In 3D (142, 136, 70)
 - Each ramp and each set of steps has its name over it, a ramp with its slope.
-- A tap on it opens its card: "Add a ramp", "Change", "Go near". "See it in 3D", in the panel and in its window, goes to it, over the walls.
+- A tap on it opens its card: "Ramp", "Steps", "Both", "Change", "Go near".
+- "See it in 3D", in the panel and in its window, goes to it. A slope is seen as one only from the side, so the roof comes off and the walls are cut just over the handrails; "Section" puts them back.
 - The walk goes up it, round its turn and over its landings; its handrails hold.
 - In the view of a whole building a ramp that was placed by hand is as high as its floor.
 
@@ -62,20 +66,21 @@ Every tab was tapped as an administrator, an employee, HR and a client, with inv
 - BICSI 002, as given in a study guide for its DCDC examination (the standard itself was not read): ramps for equipment 8° at the most, 900 mm wide or more, landings of 1.5 m.
 - ADA 2010 Standards, 405: 1 : 12 for people, 915 mm of clear width, 760 mm of rise for one run, landings of 1525 mm and 1525 × 1525 mm at a change of direction, handrails when a ramp rises more than 150 mm.
 - Oracle, access route for its racks: inclines under 6 degrees. The window says so; it is not offered as a rule for others.
-- 1.2 m, the width a new ramp begins with, is the app's own proposal and can be typed over.
+- The app's own, and not of a standard: 1.2 m, the width a ramp beside the steps begins with; 0.6 m of floor that stay free at the top of a ramp that is as long as the room allows; and 1 : 4, steeper than which none is offered. Slope, width and length can be typed over.
 
 ### What counts otherwise than in v377
-- Nothing in a drawing of v377 as long as no ramp is added: 456 answers for old drawings were compared with v377, and all are the same. New to be seen in them: the names over the steps and ramps in 3D.
+- Nothing in a drawing of v377 as long as no ramp is added: floors that were saved with steps keep them until somebody taps "Ramp". 456 answers for old drawings were compared with v377, and all are the same. New to be seen in them: the names over the steps and ramps in 3D.
 - An older version of the app that opens a drawing of v378 shows the way of v377 at each door and leaves out the ramps that were added. It does not lose them.
 
 ### Checks
-- `tests/checks-v378.cjs`, and a browser check that adds a ramp beside steps, taps it in 3D, takes it away and places one by hand.
+- `tests/checks-v378.cjs`, and a browser check that puts a ramp in place of the steps and back, adds one beside them, taps it in 3D, takes it away and places one by hand.
 - `tests/tools/tap-through.cjs` taps the new windows, and `app` every tab outside the drawing part (`tap-app.js`).
-- One expected value of `tests/checks-v377.cjs` was changed openly: the mark that the drawing part is whole stands in 142 and no longer in 141.
+- Two expected values were changed openly. `tests/checks-v377.cjs`: the mark that the drawing part is whole stands in 142 and no longer in 141. `tests/checks-v376.cjs`: a new raised floor begins with a ramp and no longer with steps.
 
 ### Known limits
 - A ramp is measures and quantities, not a structural design: its maker designs it, and says what it carries.
 - The finder tries whole shapes: straight, one quarter or one half turn. A ramp with two or more landings is not laid.
+- A ramp straight behind the door leaves the door's own landing free first: 0.9 m, or the leaf and 0.1 m when it opens inwards. In a hall of 18 m² with a floor of 600 mm there is then room for a ramp of about 13°. Oracle's racks, for one, may not be rolled over that: a lower floor, a ramp outside or a lift is needed.
 - A ramp outside before a door changes the level of the door. The drawing does not ask whether the corridor may be used for it as an escape route.
 - "What stands in its way" knows what is drawn. A rack must also be able to pass the door: its height and its width are not compared.
 - Not tried on a real phone.
