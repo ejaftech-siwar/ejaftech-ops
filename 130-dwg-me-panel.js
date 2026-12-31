@@ -5,14 +5,14 @@
 //  of the face, and a private code that carries a look from one phone to
 //  another. The code holds no name and no picture. Nothing of all this is
 //  written in the drawing or sent anywhere: it stays on this phone.
-//  Until the file of the figure has come, the figure of shapes of 115 stands in.
+//  When the file of the figure does not come, the figure of shapes of 115 stands in.
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ── The figure is made as soon as its file is here ──────────────────────────
 const _mpMake0 = mwMake; mwMake = window.mwMake = function(S){
   const Q = S.mw; if(fgHas(meCfg(Q.c))){ Q.wt = 0; Q.wn = false; return _mpMake0(S); } const n = Q.wt = (Q.wt || 0) + 1, c = Q.c;
-  if(!Q.no) fgWant(meCfg(c)).then(() => { if(_dw3 !== S || S.mw !== Q || Q.wt !== n) return; const me = _mpMake0(S); if(!me) return; Q.wn = false; Q.still = performance.now(); mpNote(""); mwShow(S); if(S.walk){ _dw3Apply(); _dwWkGo(S); } }).catch(e => { console.warn("figure", e); if(_dw3 !== S || S.mw !== Q || Q.wt !== n) return; Q.no = true; setTimeout(() => { Q.no = false; }, 20000); const t = typeof DecompressionStream === "undefined" ? "This browser cannot show the lifelike figure. A simpler one stands in." : "The lifelike figure needs the internet once. A simpler one stands in."; mpNote(t); toast(t); });
-  mpNote("Getting the figure…"); if(Q.me && Q.me.fg && Q.me.lite === !!S.lite) return Q.me; Q.wn = true; return _mpMake0(S);
+  if(!Q.no) fgWant(meCfg(c)).then(() => { if(_dw3 !== S || S.mw !== Q || Q.wt !== n) return; const me = _mpMake0(S); if(!me) return; Q.wn = false; Q.still = performance.now(); mpNote(""); mwShow(S); if(S.walk){ _dw3Apply(); _dwWkGo(S); } }).catch(e => { console.warn("figure", e); if(_dw3 !== S || S.mw !== Q || Q.wt !== n) return; Q.no = true; setTimeout(() => { Q.no = false; }, 20000); if(Q.me) Q.me.g.visible = true; mwShow(S); const t = typeof DecompressionStream === "undefined" ? "This browser cannot show the lifelike figure. A simpler one stands in." : "The lifelike figure needs the internet once. A simpler one stands in."; mpNote(t); toast(t); });
+  mpNote("Getting the figure…"); if(Q.me && Q.me.fg && Q.me.lite === !!S.lite) return Q.me; Q.wn = true; const me = _mpMake0(S); if(me && !Q.no){ me.g.visible = false; setTimeout(() => { if(Q.me === me && !me.fg){ me.g.visible = true; if(_dw3 === S && S.walk){ mwShow(S); _dwWkGo(S); } } }, 9000); } return me;      // the simple figure is not shown for the moments until the other one is here: it looks like somebody else
 };
 function mpNote(t){ const e = document.getElementById("mwNt"); if(e){ e.textContent = t; e.hidden = !t; } }
 
@@ -71,7 +71,7 @@ window.mpOpen = function(t, on){ const S = _dw3, Q = S && S.mw; if(!Q) return; c
 function _mpSet(S, c){ const Q = S.mw; Q.c = c; mwSave(Q); mwMake(S); Q.still = performance.now(); _mpAgain(Q); mwShow(S); _dwWkGo(S); }
 window.mpFace = function(i){ const S = _dw3, Q = S && S.mw; if(Q && Q.me && MP_READY[i]) _mpSet(S, meCfg(Object.assign({}, Q.c, {face:MP_READY[i][1]}))); };
 window.mpCopy = async function(){ const S = _dw3, Q = S && S.mw; if(!Q) return; const t = mpCode(Q.c); try{ await navigator.clipboard.writeText(t); toast("Code copied"); }catch(e){ const a = document.getElementById("mpCd"); if(a){ a.value = t; a.focus(); a.select(); } toast("Copy the code from the box"); } };
-window.mpUse = function(){ const S = _dw3, Q = S && S.mw, a = document.getElementById("mpCd"); if(!Q || !Q.me || !a) return; const c = mpRead(a.value); if(!c) return toast("This is not a code of a character"); c.nm = Q.c.nm; const ph = Q.c.ph && _fg.ph; _mpSet(S, c); mwNear("face"); toast(ph ? "The look is set. The face from your photos is kept: put it on again under My photos" : "The look is set"); };
+window.mpUse = function(){ const S = _dw3, Q = S && S.mw, a = document.getElementById("mpCd"); if(!Q || !Q.me || !a) return; const c = mpRead(a.value); if(!c) return toast("This is not a code of a character"); c.nm = Q.c.nm; const ph = Q.c.ph && _fg.ph; if(ph){ ph.old = Object.assign({}, ph.old, {face:c.face, skin:c.skin, sm:c.sm}); Object.assign(c, {ph:1, pt:Q.c.pt, face:{}, sm:0}); } _mpSet(S, c); mwNear("face"); toast(ph ? "The look is set. The face stays the one from your photos" : "The look is set"); };
 const _mpPut0 = window.mwPut; window.mwPut = function(k, v){
   const S = _dw3, Q = S && S.mw; if(!Q || !Q.me) return; if(!k.startsWith("face.")) return _mpPut0(k, v); const f = Object.assign({}, Q.c.face); f[k.slice(5)] = v; Q.c = meCfg(Object.assign({}, Q.c, {face:f})); mwSave(Q); mwMake(S); Q.still = performance.now(); mwShow(S); _dwWkGo(S);
 };

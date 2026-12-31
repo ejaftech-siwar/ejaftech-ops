@@ -82,7 +82,7 @@ async function ftMake(F, mk, S, q, P, N, sk, tick){
 // The colour of the eyes: the ring of the iris, below its middle where the lid throws no shade, without the light that is mirrored in it
 function ftEyes(S, T, T0){
   const A = [[], [], []]; S.forEach(s => { if(s.gl) return; const P = s.P; [468, 473].forEach(c => { const cx = P[c * 3], cy = P[c * 3 + 1]; let r = 0; for(let i = 1; i < 5; i++) r += Math.hypot(P[(c + i) * 3] - cx, P[(c + i) * 3 + 1] - cy) / 4; if(r < 5) return; const q = [0, 0, 0], L = []; for(let a = 0; a < 40; a++) for(const f of [0.5, 0.62, 0.74]){ const t = a / 40 * Math.PI * 2, x = Math.cos(t), y = Math.sin(t); if(y < -0.25) continue; _ftTake(s, cx + x * r * f, cy + y * r * f, q); L.push([_ftLum(q), q.slice()]); } L.sort((a, b) => a[0] - b[0]); L.slice(L.length >> 3, Math.floor(L.length * 0.65)).forEach(e => e[1].forEach((v, i) => A[i].push(v))); }); });
-  if(A[0].length < 40) return null; return A.map((a, e) => { const v = a.sort((x, y) => x - y)[a.length >> 1]; return Math.max(6, Math.min(230, (v - 14) * T[e] / T0[e] * 1.06)); });
+  if(A[0].length < 40) return null; return A.map((a, e) => { const v = a.sort((x, y) => x - y)[a.length >> 1]; return Math.max(6, Math.min(230, (v - 12) * Math.pow(T[e] / T0[e], 0.4) * 1.05)); });
 }
 // How high the hair stands above the skin on top, in millimetres, from the outline of the person: null when it cannot be seen
 function ftHigh(F, S, q, P){
