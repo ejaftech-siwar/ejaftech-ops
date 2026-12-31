@@ -200,7 +200,7 @@ function spCylsRoom(B, G, d, r, S, I){
 }
 window.spRoomGo = function(){
   const w = window._spE, E = _dwE; if(!w || w.mode !== "room" || !E || !E.canEdit) return; const d = E.d, r = d.rooms.find(q => q.id === w.r.id); if(!r) return dwSheetClose(); dwEdBegin(); let R = null; try{ R = spFitRoom(d, r, w.S, w.sp.src); }catch(e){ console.error(e); } dwSheetClose(); dwEdChanged(); dwEdPanel(); if(!R) return toast("This room could not be fitted out");
-  if(R.miss.length) uiChoose(R.miss.slice(0, 12).map(q => `${q[0]}: ${q[1]}`).join("\n"), [{v:"ok", label:"OK", primary:true}], {title:"No place for all of it"}); else saveToast(`${r.nm || "The room"}: ${R.n} devices put in ✓`);
+  if(R.miss.length) uiChoose(R.miss.slice(0, 12).map(q => `${q[0]}: ${q[1].replace(/^!/, "")}`).join("\n"), [{v:"ok", label:"OK", primary:true}], {title:R.miss.some(q => q[1][0] !== "!") ? "No place for all of it" : "To check"}); else saveToast(`${r.nm || "The room"}: ${R.n} devices put in ✓`);
 };
 { const h0 = dwArchPropsHTML; dwArchPropsHTML = function(obj){ const h = h0(obj), E = _dwE; if(!E || !E.canEdit || !E.sel || E.sel.t !== "room" || !obj || !dwUpm(E.d)) return h; const b = `<div class="dw-sec dcp-in"><button type="button" class="btn btn-sm btn-primary" onclick="spRoomOpen(${jsArg(obj.id)})">${obj.fo ? "Fit it out again" : "Fit out this room"}</button><div class="dw-note">Racks, cooling, boards, UPS, batteries, gas and lights for a data centre, a power room, a telecom, battery or cylinder room.</div></div>`, i = h.lastIndexOf('<div class="dw-acts">'); return i > 0 ? h.slice(0, i) + b + h.slice(i) : h + b; }; }
 
