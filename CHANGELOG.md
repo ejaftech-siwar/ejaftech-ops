@@ -19,6 +19,43 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v379 — 2026-12-31
+Built on v378. No new rule, no new APK, no new module.
+
+### Why
+Asked for after v378 on the phone: a ramp began after a level piece of 0.9 m behind the door, and it has to be able to begin at the inner edge of the door and rise towards the data hall. That was possible in v378, but only by typing 0 as the landing in the window "Change", and nobody could know it. A second name, "Ramp 1 : 7.1", also stood over a wall with no ramp to be seen under it.
+
+### 1. From the door, or after a landing (142, 137, 140)
+- Two buttons at every ramp that lies behind its door: **From the door** and **After a landing**. They are on the card of the ramp in 3D, where the view stays as it is, in the panel of the raised floor, in the window of the ramp, and in "Add a ramp".
+- "From the door": the slope begins at the inner face of the wall. A ramp of 8° or flatter keeps its slope and moves to the door; a steeper one uses the length it wins to become flatter, up to 8°. The panels at its top are laid again and counted.
+- "After a landing" brings back the 0.9 m, or the leaf and 0.1 m where the door opens over it. Where there is no room for that any more, the app says so and changes nothing.
+- A door that opens over a ramp beginning at it would meet the slope with its leaf. The app says so, with a button that lets the door open the other way.
+- What was chosen last is what the next ramp and the next raised floor begin with on this phone, except where the door opens over the ramp.
+- "Add a ramp" in a short room says how much longer a ramp can be without the landing. In a hall of 18 m² with a floor of 600 mm: 3.65 m and 9.3° instead of 2.55 m and 13.2°.
+
+### 2. Put right
+- **A ramp or steps could run through the wall between two rooms**, when one raised floor was drawn over both: only the outline of the floor was looked at, not the wall. The wall now ends what leads onto the floor, a ramp for which there is no room is named, and "Add a ramp" offers none through a wall. A ramp along a wall or with a turn says so too.
+- A landing of 0 typed for all doors in the panel of a floor was taken for nothing typed, and 0.9 m were laid.
+- The name of a ramp or of steps in 3D stands there only while something of them can be seen: not through a wall, and not under a roof.
+- "See it in 3D" looks for a side where no rack stands in front of the ramp.
+
+### Where the figures come from
+- ADA 2010 Standards, 405.7: a level landing of 1525 mm at the foot of a ramp. For a ramp that begins at the door the window says that the level floor before the door has to be that landing.
+- 0.9 m, the landing the app lays by itself, and the other figures: as in v378 and before.
+
+### What counts otherwise than in v378
+- Only two kinds of saved drawings: one raised floor over two rooms with a way that ran through the wall between them, and a floor with 0 typed as the landing for all its doors. 456 answers for old drawings were compared with v378, and all are the same.
+
+### Checks
+- `tests/checks-v379.cjs`, and a browser check that taps a ramp in 3D and lets it begin at the door and after a landing again.
+- `tests/tools/tap-through.cjs` taps the window of a ramp that begins at a door which opens over it.
+
+### Known limits
+- Whether the floor before the door is level and 1525 mm long is not measured.
+- A ramp along the wall of its door cannot begin at the door: one turns onto it, and needs the landing for that.
+- A name in 3D is hidden by walls and the roof, not by a rack or a door leaf.
+- Not tried on a real phone.
+
 ## v378 — 2026-12-31
 Built on v377. No new rule, no new APK. One new module (142), loaded with the drawing editor.
 

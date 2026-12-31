@@ -4,7 +4,8 @@
 // alongside: theme.css, app.css, pwa-manifest.js, firebase-init.js, min/ (the
 // minified modules index.html loads, v284) and fonts/ (self-hosted, v284).
 
-const CACHE = 'ejaftech-v378';
+const CACHE = 'ejaftech-v379';
+// v379: a ramp onto a raised floor begins at the door itself or after a landing, and ends at a wall (137, 142); its name in 3D only while it is seen (93)
 // v378: ramps for equipment onto a raised floor, beside its steps, along a wall, with a turn, outside the door or by hand (142, loads with the drawing editor); what a review of the whole app found
 // v377: ramps and steps onto a raised floor made to measure, what stands on it (137), its order list (140), trenches of any width and depth (139), slots sawn in the asphalt (141). 140 and 141 load with the drawing editor
 // v376: a 3D walk with solid things and floors to stand on (136); raised floors with their types (137); what lies over a ceiling, in a slab or in the ground is hidden until it is asked for, cables inside their conduits (138); trenches with their section (139). They load with the drawing editor
@@ -160,7 +161,7 @@ const FILES = /*files*/{
   "report.html":["46801cc5f1f1131c50e24abb356ad0c3",1238],
   "manifest.json":["6f9017bcf27af3b3c234da83460ab8e0",813],
   "theme.css":["0e2fb9298c8d95e5142575042c6f5c0a",12072],
-  "app.css":["18e9a2efc7a976b5531291e12684f794",322519],
+  "app.css":["857b56e330acff31413735046160c74e",322558],
   "firebase-init.js":["398c8aed52ac8584ec1453ceb2d65433",8249],
   "pwa-manifest.js":["bca7a7461b977371127c2d2409d6be81",37972],
   "icons/girek-192.png":["705164768e00d8a265e9405424b375b5",6225],
@@ -179,7 +180,7 @@ const FILES = /*files*/{
   "min/09-tasks-requests.js":["865a5c4d377094753b5e6991162ca40d",65914],
   "min/10-integrations.js":["adfb1f61225f870248be31c1278b9404",61252],
   "min/11-settings.js":["cb5fa7cf770c7736ef437f90b1fae818",74033],
-  "min/12-exports.js":["0776aadd5beaa36747eddcd29672e710",187755],
+  "min/12-exports.js":["fbcd742f8cba90b689992cf0920a0514",187755],
   "min/13-fieldops.js":["0b99d88b0b4912c665476321db380980",53018],
   "min/14-finance.js":["72cb0389956bb916454275bd3b58e5e8",107615],
   "min/15-invoicing.js":["625e63449f51e30f5a3a65d6f6ed98a2",39013],
@@ -198,7 +199,7 @@ const FILES = /*files*/{
   "min/61-plus.js":["36a178e4315bdbd83637427dfe1ff452",32844],
   "min/66-places.js":["379a63efa76b66dc230bb889e8d24cee",16683],
   "min/95-project-names.js":["b5305e9ec8b250b068a1de47c2669791",14715],
-  "min/67-home.js":["30acbdae09a22cd9fdc58414be22420e",70612],
+  "min/67-home.js":["9e3aa66c13c445372fcf999dd15bf8cd",70880],
   "min/28-dwg-editor.js":["9a3bb2fd9412b6320848b18019178a2f",129397],
   "min/29-dwg-export.js":["7ab9aab7bb0ae51946ab023a91d3f26d",78483],
   "min/30-dwg-arch.js":["80e2584ed4426a4c4860457096dd64a1",43597],
@@ -258,7 +259,7 @@ const FILES = /*files*/{
   "min/90-dwg-field.js":["220449e7772e326441550ef5cbcd2fe4",32543],
   "min/91-dwg-revs.js":["9fa7f19ff7b217c9fa7759a2f5ea6fa8",14030],
   "min/92-dwg-walk.js":["fea36916c6aec1025f1677e025a74f23",19042],
-  "min/93-dwg-view3.js":["88ef59eda954dbf3647042d1405ec06f",45849],
+  "min/93-dwg-view3.js":["bd79f13d16e34697269160472f178d7d",45899],
   "min/94-dwg-show3.js":["ae92b9371abf3dd2ddb4d466029253cb",29631],
   "min/96-dwg-sim.js":["9f601452bb4b69cca5488bfea16b90a4",37676],
   "min/97-dwg-sim-panel.js":["2258b6711815028ccd95dd32cd3a1dea",39697],
@@ -301,12 +302,12 @@ const FILES = /*files*/{
   "min/134-dwg-fireloop.js":["278dd776276371bf66de30f89a4bb8bd",59833],
   "min/135-dwg-syscable.js":["d91be655764a39150b316a40ad5c82ed",21937],
   "min/136-dwg-solid.js":["dd05c5d8843a8905f236ecfe5cbe456e",27471],
-  "min/137-dwg-raised.js":["1a868650da9845e6192d44e0a925ceb6",70688],
+  "min/137-dwg-raised.js":["b35bfbc92ed10687062b14ebc2514b39",71711],
   "min/138-dwg-hidden.js":["a743036b93bb9b72d8253f465b3eaeee",44205],
   "min/139-dwg-trench.js":["a350a2b8f30f1768284b4ccc10a84313",101449],
-  "min/140-dwg-rforder.js":["679073142a452fc67b9aa884b67b31a3",37674],
+  "min/140-dwg-rforder.js":["3b425d8a149ce384d41760236fd628a6",37760],
   "min/141-dwg-slot.js":["0b929afd57738d1a77e57bf6ecda011f",9913],
-  "min/142-dwg-rframp.js":["0beaf841453dc1db5c6bebc927916a38",42871],
+  "min/142-dwg-rframp.js":["5c1154f59e6a938043b8e317b6e20327",47720],
   "min/48-qhse.js":["1a6a90f843eef0da21c8cb7b819fe409",75883],
   "min/49-qhse-pack.js":["31f6a6ac113f2c27d0f730e0915356fd",34437],
   "vendor/libredwg/dwg-worker.js":["32b57311c08c6a5b7659dc4bd7d83749",2167],

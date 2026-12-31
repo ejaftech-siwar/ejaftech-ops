@@ -2483,6 +2483,7 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .af-w .btn{flex:none;min-height:36px}
 .dw-chx.rp-sg{padding:6px 0 8px}
 .dw-chx.rp-sg button{flex:1 1 0;justify-content:center;min-height:42px}
+.v3-card .dw-acts{padding-bottom:10px}
 .rp-c{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
 .rp-c:last-of-type{border-bottom:none}
 .rp-c > .tn-pic{flex:0 0 42%;max-width:210px;padding:4px}
