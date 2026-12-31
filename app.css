@@ -2449,6 +2449,22 @@ body.dw-lock .fab,body.dw-lock #fabBtn{display:none!important}
 .dw-af > div:last-child{border-bottom:none}
 .dw-af span{font-size:11px;color:var(--muted);line-height:1.45}
 .dw-af b{font-size:12px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}
+/* v376: the section of a trench in its panel: the picture on white as on the paper, the list of its layers, what lies in it */
+.tn-pic{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;padding:6px 8px}
+.tn-pic svg{display:block;width:100%;height:auto}
+.tn-ls{margin:8px 0 4px;display:flex;flex-direction:column;gap:4px}
+.tn-ls > div{display:flex;align-items:flex-start;gap:6px;font-size:12px;line-height:1.4}
+.tn-ls i{flex:none;width:16px;height:11px;margin-top:3px;border-radius:3px;border:1px solid rgba(0,0,0,.28);background:var(--c)}
+.tn-ls i + i{margin-left:-10px}
+.tn-ls span{min-width:0;overflow-wrap:anywhere}
+.tn-i{display:flex;gap:9px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px;line-height:1.4}
+.tn-i:last-of-type{border-bottom:none}
+.tn-i > b{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;background:var(--surface-2);border:1px solid var(--line)}
+.tn-i > b:empty{visibility:hidden}
+.tn-i > div{flex:1 1 auto;min-width:0}
+.tn-i em{font-style:normal;color:var(--muted);font-size:11.5px;margin-left:6px}
+.tn-i .dw-chips{margin-top:4px}
+.tn-au{margin-left:6px;padding:3px 9px;min-height:28px;border:1px solid var(--line);border-radius:999px;background:var(--surface-2);color:inherit;font:inherit;font-size:11px;cursor:pointer}
 .dw-row2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 6px}
 .dw-layers{max-height:34vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:4px 6px}
 .dw-lay{display:flex;align-items:center;gap:8px;min-height:36px;font-size:12.5px;border-bottom:1px solid var(--line);cursor:pointer}

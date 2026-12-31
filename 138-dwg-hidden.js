@@ -220,24 +220,34 @@ function dwHdJoin(c, d, X, own){
 }
 const _hdTags = (d, L) => { const a = L.map(id => ((d.trays || []).find(t => t.id === id) || {}).tag || "").filter(Boolean); return a.length > 1 ? a.slice(0, -1).join(", ") + " and " + a[a.length - 1] : a[0] || "a run"; };
 // The cables that go along a run without being in it: [[cable, the runs]]
-function dwHdLoose(d, X){ if(!dwUpm(d) || !(d.trays || []).length) return []; X = X || dwHdRead(d); return (d.cables || []).map(c => { const W = c.fl ? null : dwHdWay(c, d, X), m = W ? W.tr.filter(id => !(c.tr || []).includes(id)) : []; return m.length ? [c, m] : null; }).filter(Boolean); }
+function dwHdLoose(d, X){ if(!dwUpm(d) || !(d.trays || []).length) return []; X = X || dwHdRead(d); return (d.cables || []).map(c => { const m = c.fl ? [] : dwHdMiss(c, d, X); return m.length ? [c, m] : null; }).filter(Boolean); }
+function dwHdMiss(c, d, X){ const W = dwHdWay(c, d, X); return W ? W.tr.filter(id => !(c.tr || []).includes(id)) : []; }
 
 // How a system is installed: {cd: "pvc|25" or "": the conduit of its cables, lv: where they go, dn: "in" when they come down in the wall, set: it was stated for this drawing}.
 // Stated in the panel of the ways (d.iw); else as its last cable lies; else its usual conduit at the ceiling. Data in a data centre lies in trays, an earth conductor in no conduit
 function dwHdUse(sys, t){ const k = t ? dwHdKind({t}, sys) : "x"; if(!k || k === "er" || sys === "ern" || sys === "dc" && k !== "pwr") return ""; const q = dwScCond(sys)[0]; return q ? q[0] + "|" + q[1] : ""; }
 function dwHdDesign(d, sys, t){
-  const w = (d.iw || {})[sys]; if(w) return {cd:w.cd || "", lv:w.lv || "", dn:w.dn || "", set:true}; const L = d.cables || []; for(let i = L.length - 1; i >= 0; i--){ const c = L[i]; if((DW_CABLES[c.t] || {}).pipe || dwCbSysOf(c, d) !== sys) continue; return {cd:c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : "", lv:c.lv === "uf" ? "" : c.lv || "", dn:c.dn || "", set:false}; }
-  return {cd:dwHdUse(sys, t), lv:"", dn:"", set:false};
+  const g = w => { if(!w.lv && /^hdpe/.test(w.cd)) w.lv = "gr"; return w; }, w = (d.iw || {})[sys]; if(w) return g({cd:w.cd || "", lv:w.lv || "", dn:w.dn || "", set:true}); const L = d.cables || []; for(let i = L.length - 1; i >= 0; i--){ const c = L[i]; if((DW_CABLES[c.t] || {}).pipe || dwHdGr(c) || dwCbSysOf(c, d) !== sys) continue; return {cd:c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : "", lv:c.lv === "uf" ? "" : c.lv || "", dn:c.dn || "", set:false}; }
+  return g({cd:dwHdUse(sys, t), lv:"", dn:"", set:false});
 }
+// In the ground ("gr" in the lists, never in the drawing): a height below 0, or a duct of its own for the ground and no height. One such cable does not make the next one of its system go there
+function dwHdGr(c){ return !!c && !(DW_CABLES[c.t] || {}).pipe && (Number(c.z) < 0 || !!c.cd && c.cd.m === "hdpe" && !(Number(c.z) > 0)); }
+// The duct a cable gets there: the one its system has for the ground, larger when the cable needs it; none for what is armoured and for an earth conductor
+function dwHdDuct(sys, c){
+  const T = c && DW_CABLES[c.t] || {}; if(T.sw || T.er || ((c || {}).fb || {}).con === "arm" || (T.fib || {}).con === "arm" || /SWA|armour|direct burial/i.test(T.lb || "")) return ""; const q = dwScCond(sys).find(q => q[0] === "hdpe"), S = [50, 63, 110], w = q ? q[1] : 50;
+  return "hdpe|" + (c ? [w].concat(S.filter(v => v > w)).find(v => !dwCdFill(c, v).over) || 110 : w);
+}
+// The conduit of a system where it is not in the ground
+function _hdDry(sys, t){ const u = dwHdUse(sys, t || "x"); if(!/^hdpe/.test(u)) return u; const q = dwScCond(sys).find(q => q[0] !== "hdpe"); return q ? q[0] + "|" + q[1] : "pvc|25"; }
 // Where the next cable goes: "lv|dn", as chosen on the tool bar, else as the system is installed
-function dwHdAtOf(sys, d){ const E = _dwE, q = (E && E.cbAt || {})[sys]; if(q != null) return q; const w = dwHdDesign(d, sys); return `${w.lv}|${w.lv === "sl" ? "" : w.dn}`; }
+function dwHdAtOf(sys, d){ const E = _dwE, q = (E && E.cbAt || {})[sys]; if(q != null) return q; if(/^hdpe/.test((E && E.cbIn || {})[sys] || "")) return "gr|"; const w = dwHdDesign(d, sys); return `${w.lv}|${w.lv === "sl" ? "" : w.dn}`; }
 const _hdLids = d => (d.rooms || []).some(r => dwHdCl(r) && dwHdRoom(d, r).e), _hdRf = d => (d.zones || []).some(z => z.t === "rf" && (z.pts || []).length >= 6);
 function dwHdAtL(d, cur, short){
   const v = _hdLids(d), a = short ? (v ? "Over the ceiling" : "At the ceiling") : v ? "Over the false ceiling" : "At the ceiling", L = [["|", short ? a : a + ", down on the walls"], ["|in", short ? a + ", in walls" : a + ", down in the walls"]]; if(v || /^vw/.test(cur)) L.push(["vw|", short ? "In view" : "In view under the false ceiling"]); L.push(["sl|", short ? "In slab and walls" : "In the slab and in the walls"]); if(_hdRf(d) || /^uf/.test(cur)) L.push(["uf|", short ? "Under the floor" : "Under the raised floor"]);
-  if(cur && !L.some(q => q[0] === cur)) L.push([cur, cur === "uf|in" ? "Under the floor, up in the walls" : "In view, down in the walls"]); return L;
+  if(short || /^gr/.test(cur)) L.push(["gr|", "In the ground"]); if(cur && !L.some(q => q[0] === cur)) L.push([cur, cur === "gr|in" ? "In the ground, up in the walls" : cur === "uf|in" ? "Under the floor, up in the walls" : "In view, down in the walls"]); return L;
 }
 const dwHdAts = (d, cur, short) => dwHdAtL(d, cur, short).map(([k, lb]) => `<option value="${k}" ${k === (cur || "|") ? "selected" : ""}>${_dwEsc(lb)}</option>`).join("");
-function _hdPut(c, d, at){ const [lv, dn] = String(at || "|").split("|"); if(lv) c.lv = lv; else delete c.lv; if(dn === "in" && lv !== "sl") c.dn = "in"; else delete c.dn; if(lv === "sl"){ if(Number(c.z) > 0) delete c.z; if(!c.cd && !(c.tr || []).some(id => (d.trays || []).some(t => t.id === id && t.t === "conduit"))){ const u = dwHdUse(dwCbSysOf(c, d), c.t); if(u && !/^hdpe/.test(u)) dwScPut(c, u); } } }      // nothing is cast in the slab without its conduit
+function _hdPut(c, d, at){ const [lv, dn] = String(at || "|").split("|"), gr = dwHdGr(c), sys = dwCbSysOf(c, d); if(lv === "gr"){ delete c.lv; if(!(Number(c.z) < 0)) c.z = -0.6; if(!c.cd && !gr && !(c.tr || []).some(id => (d.trays || []).some(t => t.id === id && t.t === "conduit"))) dwScPut(c, dwHdDuct(sys, c)); } else { if(gr){ if(c.cd && c.cd.m === "hdpe") dwScPut(c, dwHdKind(c, sys) ? _hdDry(sys, c.t) : ""); if(Number(c.z) < 0) delete c.z; } if(lv) c.lv = lv; else delete c.lv; } if(dn === "in" && lv !== "sl") c.dn = "in"; else delete c.dn; if(lv === "sl"){ if(Number(c.z) > 0) delete c.z; if(!c.cd && !(c.tr || []).some(id => (d.trays || []).some(t => t.id === id && t.t === "conduit"))){ const u = dwHdUse(sys, c.t); if(u) dwScPut(c, _hdDry(sys, c.t)); } } }      // nothing is cast in the slab without its conduit
 
 // ── A new cable, a new run ──────────────────────────────────────────────────
 let _hdOff = false;      // while a new cable is made it is in no run yet: that is no warning
@@ -245,7 +255,7 @@ const _hdNew0 = dwCbOnNew; dwCbOnNew = function(c, d){
   const E = _dwE; let say = ""; _hdOff = true; try{ say = _hdNew0(c, d); } finally { _hdOff = false; } if(!E || !E.tmp || E.tmp.kind !== "cable" || !dwUpm(d)) return say; let more = ""; try{
     if((DW_CABLES[c.t] || {}).pipe){ if(!c.lv && dwHdPipeOver(c, d)){ c.lv = "ov"; more = " It runs over the false ceiling."; } return say + more; } if(c.cv || c.fl) return say;
     if(!c.lv){ const at = dwHdAtOf(E.cbSys, d); if(at !== "|") _hdPut(c, d, at); } if(c.cd && !dwHdKind(c, E.cbSys)) delete c.cd;
-    const add = dwHdJoin(c, d, dwHdRead(d)); if(add.length) more = ` It runs in ${_hdTags(d, add)}.`; else if(c.cd) more = ` In ${dwCdSh(c.cd)}${c.lv === "sl" ? ", in the slab and in the walls" : c.dn === "in" ? ", down in the walls" : ""}.`;
+    const add = dwHdJoin(c, d, dwHdRead(d)); if(add.length) more = ` It runs in ${_hdTags(d, add)}.`; else if(c.cd) more = ` In ${dwCdSh(c.cd)}${dwHdGr(c) ? ", in the ground" : c.lv === "sl" ? ", in the slab and in the walls" : c.dn === "in" ? ", down in the walls" : ""}.`; else if(dwHdGr(c)) more = " In the ground.";
   }catch(e){ console.warn("into the runs", e); } return say + more;
 };
 // The cables along a new run go into it. One that is for no service takes the kind there is most of along it: power, low current and fire do not share a run
@@ -278,24 +288,24 @@ function dwHdAuto(only){
 // Its level (51 shows these fields)
 function dwHdLvOpts(c, d){
   const pipe = !!(DW_CABLES[c.t] || {}).pipe, u = dwUpm(d), v = u && c.lv !== "ov" && c.lv !== "vw" ? _dwTpLids(c, d).ch > 0 : !!c.lv, L = pipe ? [["", v ? "Under the false ceiling, in view" : "At the ceiling"]] : [["", v ? "Over the false ceiling" : "At the ceiling"]];
-  if(pipe && v) L.push(["ov", "Over the false ceiling"]); if(!pipe && v) L.push(["vw", "Under the false ceiling, in view"]); if(!pipe) L.push(["sl", "In the slab"]); L.push(["uf", "Under the raised floor"]); return L;
+  if(pipe && v) L.push(["ov", "Over the false ceiling"]); if(!pipe && v) L.push(["vw", "Under the false ceiling, in view"]); if(!pipe) L.push(["sl", "In the slab"]); L.push(["uf", "Under the raised floor"]); if(!pipe) L.push(["gr", "In the ground"]); return L;
 }
 function dwHdLvNote(c, d){
   const pipe = !!(DW_CABLES[c.t] || {}).pipe, L = _dwTpLids(c, d), z = Number(c.z), N = [], cd = (c.tr || []).map(id => (d.trays || []).find(t => t.id === id)).find(t => t && t.t === "conduit");
   if(pipe){ if(L.ch) N.push(c.lv === "ov" ? `Hung from the slab, over the false ceiling of ${dwRound(L.ch, 2)} m: hidden in 3D until Hidden parts is on.` : c.lv === "uf" ? "" : "It hangs in view, under the false ceiling."); }
-  else if(cd && !c.lv) N.push(`In ${cd.tag || "its conduit"} it goes where that goes.`);
+  else if(dwHdGr(c)) N.push(`In the ground${c.cd ? `, in ${dwCdSh(c.cd)}` : ""}: hidden in 3D until Hidden parts is on.`); else if(cd && !c.lv) N.push(`In ${cd.tag || "its conduit"} it goes where that goes.`);
   else if(c.lv === "sl") N.push("Cast in the slab before the concrete, and down to the devices in the walls, under the plaster."); else if(!c.lv && L.ch && !(z > 0)) N.push(`On the underside of the slab, over the false ceiling of ${dwRound(L.ch, 2)} m: hidden in 3D until Hidden parts is on.`);
-  if(!L.ch && L.no) N.push(`The false ceiling of ${dwRoomLabel(L.no) || "the room"} is as high as its walls, so there is no room over it. Type the height of the ceiling in the room, or make its walls higher.`);
+  if(!L.ch && L.no && !dwHdGr(c)) N.push(`The false ceiling of ${dwRoomLabel(L.no) || "the room"} is as high as its walls, so there is no room over it. Type the height of the ceiling in the room, or make its walls higher.`);
   if(z > 0 && !pipe) N.push(`Its typed height, ${dwRound(z, 2)} m, counts outside its runs${L.ch ? z > L.ch ? `: over the false ceiling of ${dwRound(L.ch, 2)} m` : `: under the false ceiling of ${dwRound(L.ch, 2)} m, in view` : ""}.`); return N.filter(Boolean);
 }
 function dwHdLvHTML(c){
-  const E = _dwE, d = E.d, pipe = !!(DW_CABLES[c.t] || {}).pipe; return `<div class="dw-grid2">${_dwFld("Runs", _dwSel("lv", c.lv || "", dwHdLvOpts(c, d), true))}${pipe || c.lv === "sl" ? "" : _dwFld(c.lv === "uf" ? "Up to the devices" : "Down to the devices", _dwSel("dn", c.dn || "", [["", "On the wall"], ["in", "In the wall, plastered"]], true))}</div>`;
+  const E = _dwE, d = E.d, pipe = !!(DW_CABLES[c.t] || {}).pipe; return `<div class="dw-grid2">${_dwFld("Runs", _dwSel("lv", dwHdGr(c) ? "gr" : c.lv || "", dwHdLvOpts(c, d), true))}${pipe || c.lv === "sl" ? "" : _dwFld(c.lv === "uf" || dwHdGr(c) ? "Up to the devices" : "Down to the devices", _dwSel("dn", c.dn || "", [["", "On the wall"], ["in", "In the wall, plastered"]], true))}</div>`;
 }
 const _hdMc0 = dwMepCableHTML; dwMepCableHTML = function(c){
   let h = _hdMc0(c); try{
     const E = _dwE, d = E.d; if(!c || (DW_CABLES[c.t] || {}).pipe || !dwUpm(d) || (c.pts || []).length < 4) return h; const N = [], B = [], b = (lb, fn) => `<button type="button" class="btn btn-sm btn-secondary" onclick="${fn}">${lb}</button>`, X = dwHdRead(d), all = c.fl ? [] : dwHdLoose(d, X), me = all.find(q => q[0] === c), usual = dwHdDesign(d, dwCbSysOf(c, d), c.t).cd || dwHdUse(dwCbSysOf(c, d), c.t);
     if(me){ N.push(`It goes along ${_hdTags(d, me[1])} and is not in ${me[1].length === 1 ? "it" : "them"} yet. 3D shows it inside.`); if(E.canEdit){ B.push(b("Put it in", "dwHdPutIn()")); if(all.length > 1) B.push(b(`All ${all.length} cables along runs`, "dwHdPutIn(1)")); } }
-    else if(!c.cd && !c.fl && usual){ const m = dwScOwnM(c, d), tr = (c.tr || []).length; if(m > 0.5){ N.push(tr ? `${dwFmtLen(m)} m of it are outside its runs, in no conduit.` : "It lies in no run and in no conduit."); if(E.canEdit) B.push(b(`Put ${tr ? "them" : "it"} in ${dwCdSh({m:usual.split("|")[0], w:usual.split("|")[1]})}`, `dwScFix(${jsArg(usual)})`)); } }
+    else if(!c.cd && !c.fl && usual && !dwHdGr(c)){ const m = dwScOwnM(c, d), tr = (c.tr || []).length; if(m > 0.5){ N.push(tr ? `${dwFmtLen(m)} m of it are outside its runs, in no conduit.` : "It lies in no run and in no conduit."); if(E.canEdit) B.push(b(`Put ${tr ? "them" : "it"} in ${dwCdSh({m:usual.split("|")[0], w:usual.split("|")[1]})}`, `dwScFix(${jsArg(usual)})`)); } }
     if(N.length) h += `<div class="dw-sec hd-in"><div class="dw-note">${N.map(_dwEsc).join(" ")}</div>${B.length ? `<div class="dw-acts">${B.join("")}</div>` : ""}</div>`;
   }catch(e){ console.warn("the runs of a cable", e); } return h;
 };
@@ -304,7 +314,8 @@ if(typeof dwGsOnSet === "function"){ const _hdSet0 = dwGsOnSet; dwGsOnSet = func
     if(G) G.L.legs.concat(G.L.sp || []).forEach(l => { const c = l.c; if(c === obj) return; _hdPut(c, d, `${obj.lv || ""}|${obj.dn || ""}`); if(obj.cd) c.cd = Object.assign({}, obj.cd); }); }; }      // a loop is one thing: all its legs go one way
 
 // ── On the tool bar ─────────────────────────────────────────────────────────
-window.dwHdWhere = function(v){ const E = _dwE; if(!E) return; (E.cbAt = E.cbAt || {})[E.cbSys] = v; dwEdModeHint(); };
+window.dwHdWhere = function(v){ const E = _dwE; if(!E) return; const s = E.cbSys, hd = /^hdpe/.test(dwScInOf(s, E.d)), gr = /^gr/.test(v); (E.cbAt = E.cbAt || {})[s] = v; if(gr !== hd) (E.cbIn = E.cbIn || {})[s] = gr ? dwHdDuct(s, {t:E.cableType}) : _hdDry(s, E.cableType); dwEdModeHint(); };
+const _hdIn0 = window.dwScIn; window.dwScIn = function(v){ const E = _dwE; if(E && E.cbAt && /^hdpe/.test(v)) delete E.cbAt[E.cbSys]; return _hdIn0(v); };      // a duct for the ground goes into the ground
 const _hdSel0 = dwCbHintSel; dwCbHintSel = function(){ const h = _hdSel0(), E = _dwE; if((DW_CABLES[E.cableType] || {}).pipe) return h; return h + `<select class="sc-w" aria-label="Where the cable goes" onchange="dwHdWhere(this.value)">${dwHdAts(E.d, dwHdAtOf(E.cbSys, E.d), 1)}</select>`; };
 
 // ── How each system is installed ────────────────────────────────────────────
@@ -313,23 +324,24 @@ function dwHdSystems(d){
   const M = new Map(), at = s => { if(!M.has(s)) M.set(s, {sys:s, L:[], n:0}); return M.get(s); }; (d.items || []).forEach(i => { const K = dwKind(i.k); if(K && DW_SYS[K.sys] && !K.door) at(K.sys).n++; }); (d.cables || []).forEach(c => { if((DW_CABLES[c.t] || {}).pipe) return; const s = dwCbSysOf(c, d); if(DW_SYS[s]) at(s).L.push(c); });
   return DW_SYS_ORDER.filter(s => M.has(s)).map(s => { const q = M.get(s); q.w = dwHdDesign(d, s); q.dif = q.L.filter(c => !_hdSame(c, d, q.w)); return q; }).filter(q => q.L.length || q.n && (DW_SC[q.sys] || {}).c);
 }
-function _hdSame(c, d, w){ const cd = c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : "", k = dwHdKind(c, dwCbSysOf(c, d)); return (cd === (k && k !== "er" ? w.cd : "") || !k) && (c.lv || "") === w.lv && (w.lv === "sl" || (c.dn || "") === w.dn); }
+function _hdSame(c, d, w){ const gr = dwHdGr(c); if(gr && w.lv !== "gr") return true; const cd = c.cd ? `${c.cd.m}|${Number(c.cd.w) || 20}` : "", k = dwHdKind(c, dwCbSysOf(c, d)); return (cd === (k && k !== "er" ? w.cd : "") || !k) && (gr ? "gr" : c.lv || "") === w.lv && (w.lv === "sl" || (c.dn || "") === w.dn); }
 window.dwHdWays = function(){
-  const E = _dwE; if(!E) return; const d = E.d, ed = E.canEdit, dis = ed ? "" : " disabled", L = dwHdSystems(d), loose = dwHdLoose(d), old = document.querySelector("#dwSheet .dw-body"), keep = old ? old.scrollTop : 0, p = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`, v = _hdLids(d), lvs = at => [["", v ? "Over the false ceiling" : "At the ceiling"]].concat(v || at === "vw" ? [["vw", "Under the false ceiling, in view"]] : [], [["sl", "In the slab"]], _hdRf(d) || at === "uf" ? [["uf", "Under the raised floor"]] : []), op = (s, k, O, at) => `<select${dis} onchange="dwHdWaySet(${s},'${k}',this.value)">${O.map(q => `<option value="${q[0]}" ${q[0] === at ? "selected" : ""}>${q[1]}</option>`).join("")}</select>`;
-  dwSheet(`${dwSheetHead("How the cables are run", d.sheetNo || dwTitleOf(d))}<div class="dw-body"><div class="dw-note">For each system: the conduit of its cables, and where they go. Every new cable follows it, and goes by itself into the tray, the trunking or the conduit that is drawn along its way. Cables drawn before change only with the button under their system.</div>
+  const E = _dwE; if(!E) return; const d = E.d, ed = E.canEdit, dis = ed ? "" : " disabled", L = dwHdSystems(d), loose = dwHdLoose(d), old = document.querySelector("#dwSheet .dw-body"), keep = old ? old.scrollTop : 0, gd = typeof _tnLoose === "function" && dwUpm(d) ? _tnLoose(d) : 0, p = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`, v = _hdLids(d), lvs = at => [["", v ? "Over the false ceiling" : "At the ceiling"]].concat(v || at === "vw" ? [["vw", "Under the false ceiling, in view"]] : [], [["sl", "In the slab"]], _hdRf(d) || at === "uf" ? [["uf", "Under the raised floor"]] : [], [["gr", "In the ground"]]), op = (s, k, O, at) => `<select${dis} onchange="dwHdWaySet(${s},'${k}',this.value)">${O.map(q => `<option value="${q[0]}" ${q[0] === at ? "selected" : ""}>${q[1]}</option>`).join("")}</select>`;
+  dwSheet(`${dwSheetHead("How the cables are run", d.sheetNo || dwTitleOf(d))}<div class="dw-body"><div class="dw-note">For each system: the conduit of its cables, and where they go. Every new cable follows it, and goes by itself into the tray, the trunking or the conduit that is drawn along its way. Cables drawn before change only with the button under their system; those in the ground stay there.</div>
     ${loose.length ? `<div class="dw-sec hd-in"><div class="dw-note">${p(loose.length, "cable")} ${loose.length === 1 ? "goes" : "go"} along a run without being in it. 3D shows ${loose.length === 1 ? "it" : "them"} inside.</div>${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwMepAutoTrayRun(null);dwHdWays()">\u229F Put ${loose.length === 1 ? "it" : "them"} into the drawing so</button></div>` : ""}</div>` : ""}
-    ${L.length ? L.map(q => { const s = jsArg(q.sys), w = q.w; return `<div class="dw-sec hd-w"><div class="dw-sh">${_dwEsc(DW_SYS[q.sys].lb)} <em>${q.L.length ? p(q.L.length, "cable") : "no cable yet"}</em></div>
-      <div class="dw-grid2">${_dwFld("Conduit", `<select${dis} onchange="dwHdWaySet(${s},'cd',this.value)">${dwScOpts(q.sys, w.cd, "None: clips, or its run")}</select>`, "w")}${_dwFld("Runs", op(s, "lv", lvs(w.lv), w.lv))}${w.lv === "sl" ? _dwFld("Down to the devices", `<select disabled><option>In the wall, plastered</option></select>`) : _dwFld(w.lv === "uf" ? "Up to the devices" : "Down to the devices", op(s, "dn", [["", "On the wall"], ["in", "In the wall, plastered"]], w.dn))}</div>
+    ${gd ? `<div class="dw-sec hd-in"><div class="dw-note">${gd === 1 ? "1 duct or cable is" : `${gd} ducts and cables are`} in the ground without a trench.</div>${ed ? `<div class="dw-acts"><button type="button" class="btn btn-sm btn-secondary" onclick="dwSheetClose();dwTnDigRun()">Dig for them</button></div>` : ""}</div>` : ""}
+    ${L.length ? L.map(q => { const s = jsArg(q.sys), w = q.w; return `<div class="dw-sec hd-w"><div class="dw-sh">${_dwEsc(DW_SYS[q.sys].lb)} <em>${q.L.length ? p(q.L.length, "cable") + (w.lv !== "gr" && q.L.some(dwHdGr) ? `, ${q.L.filter(dwHdGr).length} in the ground` : "") : "no cable yet"}</em></div>
+      <div class="dw-grid2">${_dwFld("Conduit", `<select${dis} onchange="dwHdWaySet(${s},'cd',this.value)">${dwScOpts(q.sys, w.cd, "None: clips, or its run")}</select>`, "w")}${_dwFld("Runs", op(s, "lv", lvs(w.lv), w.lv))}${w.lv === "sl" ? _dwFld("Down to the devices", `<select disabled><option>In the wall, plastered</option></select>`) : _dwFld(w.lv === "uf" || w.lv === "gr" ? "Up to the devices" : "Down to the devices", op(s, "dn", [["", "On the wall"], ["in", "In the wall, plastered"]], w.dn))}</div>
       ${ed && q.dif.length ? `<button type="button" class="btn btn-sm btn-secondary" onclick="dwHdApply(${s})">Change ${q.dif.length === q.L.length ? (q.L.length === 1 ? "its cable" : `its ${q.L.length} cables`) : `the ${p(q.dif.length, "cable")} that lie${q.dif.length === 1 ? "s" : ""} otherwise`}</button>` : ""}</div>`; }).join("") : `<div class="dw-note">No devices and no cables are drawn yet.</div>`}
   </div><div class="dw-ft"><button type="button" class="btn btn-primary" onclick="dwSheetClose()">Done</button></div>`); const b = document.querySelector("#dwSheet .dw-body"); if(b) b.scrollTop = keep;
 };
-window.dwHdWaySet = function(sys, k, v){ const E = _dwE; if(!E || !E.canEdit) return; const w = dwHdDesign(E.d, sys), n = {cd:w.cd, lv:w.lv, dn:w.dn}; n[k] = v; if(n.lv === "sl"){ n.dn = ""; if(!n.cd) n.cd = dwHdUse(sys, "x"); } dwEdBegin(); E.d.iw = Object.assign({}, E.d.iw, {[sys]:n}); if(E.cbIn) delete E.cbIn[sys]; if(E.cbAt) delete E.cbAt[sys]; dwEdChanged(); dwHdWays(); };
+window.dwHdWaySet = function(sys, k, v){ const E = _dwE; if(!E || !E.canEdit) return; const w = dwHdDesign(E.d, sys), n = {cd:w.cd, lv:w.lv, dn:w.dn}; n[k] = v; if(k === "cd" && /^hdpe/.test(v)) n.lv = "gr"; if(k === "lv" && (v === "gr") !== /^hdpe/.test(n.cd)) n.cd = v === "gr" ? dwHdDuct(sys) : _hdDry(sys); if(n.lv === "sl"){ n.dn = ""; if(!n.cd) n.cd = _hdDry(sys); } dwEdBegin(); E.d.iw = Object.assign({}, E.d.iw, {[sys]:n}); if(E.cbIn) delete E.cbIn[sys]; if(E.cbAt) delete E.cbAt[sys]; dwEdChanged(); dwHdWays(); };
 window.dwHdApply = function(sys){
   const E = _dwE; if(!E || !E.canEdit) return; const d = E.d, w = dwHdDesign(d, sys), L = (d.cables || []).filter(c => !(DW_CABLES[c.t] || {}).pipe && dwCbSysOf(c, d) === sys && !_hdSame(c, d, w)); if(!L.length) return; dwEdBegin(); if(!(d.iw || {})[sys]) d.iw = Object.assign({}, d.iw, {[sys]:{cd:w.cd, lv:w.lv, dn:w.dn}}); let z = 0;
-  L.forEach(c => { const k = dwHdKind(c, sys); if(k) dwScPut(c, k === "er" ? "" : w.cd); if(Number(c.z) > 0){ delete c.z; z++; } _hdPut(c, d, `${w.lv}|${w.dn}`); }); dwEdChanged(); dwEdPanel(); saveToast(`${L.length} cable${L.length === 1 ? "" : "s"} of ${DW_SYS[sys].lb} changed \u2713${z ? `, ${z} typed height${z === 1 ? "" : "s"} cleared` : ""}`); dwHdWays();
+  L.forEach(c => { const k = dwHdKind(c, sys); if(k) dwScPut(c, k === "er" ? "" : w.cd); if(Number(c.z) > 0){ delete c.z; z++; } if(w.lv === "gr" && !c.cd && !dwHdDuct(sys, c)) c.z = -0.6; _hdPut(c, d, `${w.lv}|${w.dn}`); }); dwEdChanged(); dwEdPanel(); saveToast(`${L.length} cable${L.length === 1 ? "" : "s"} of ${DW_SYS[sys].lb} changed \u2713${z ? `, ${z} typed height${z === 1 ? "" : "s"} cleared` : ""}`); dwHdWays();
 };
 if(typeof dwMepMenuItems === "function"){
-  const _hdMi0 = dwMepMenuItems, _hdMd0 = dwMepMenuDo; dwMepMenuItems = function(d, ed){ const L = _hdMi0(d, ed); if((d.cables || []).length || (d.items || []).length > 1) L.unshift({v:"iw", label:"\u2B7E How the cables are run \u2014 conduit, tray, slab, wall"}); return L; }; dwMepMenuDo = function(v){ if(v === "iw"){ dwHdWays(); return true; } return _hdMd0(v); };
+  const _hdMi0 = dwMepMenuItems, _hdMd0 = dwMepMenuDo; dwMepMenuItems = function(d, ed){ const L = _hdMi0(d, ed); if((d.cables || []).length || (d.items || []).length > 1) L.unshift({v:"iw", label:"\u2B7E How the cables are run \u2014 conduit, tray, slab, wall, ground"}); return L; }; dwMepMenuDo = function(v){ if(v === "iw"){ dwHdWays(); return true; } return _hdMd0(v); };
 }
 
 // ── A gas pipe over the false ceiling ───────────────────────────────────────
@@ -340,7 +352,7 @@ if(typeof dw3pLvZ === "function"){ const _hdLz0 = dw3pLvZ; dw3pLvZ = function(c,
 if(typeof _dw3RtCabZ === "function"){ const _hdRz0 = _dw3RtCabZ; _dw3RtCabZ = function(c, T, trays, items, idx, ceilOf){ const p = c && c.pts || [], z = c && c.lv === "ov" && !(Number(c.z) > 0) && _dw3 && _dw3.d ? _hdPipeZ(c, _dw3.d, p[0], p[1]) : 0; return z || _hdRz0(c, T, trays, items, idx, ceilOf); }; }
 
 // ── What it takes: chases, boxes in the slab, no saddles where nothing is seen ─
-if(typeof dwMepTrayParts === "function"){ const _hdPt0 = dwMepTrayParts; dwMepTrayParts = function(t, d){ const q = _hdPt0(t, d); if(t && (t.lv === "sl" || t.lv === "wl" && t.dn === "in")) q.supports = 0; return q; }; }
+if(typeof dwMepTrayParts === "function"){ const _hdPt0 = dwMepTrayParts; dwMepTrayParts = function(t, d){ const q = _hdPt0(t, d); if(t && (t.lv === "sl" || t.lv === "wl" && t.dn === "in" || t.t === "conduit" && Number(t.z) < 0)) q.supports = 0; return q; }; }
 if(typeof dwGsBoq === "function"){
   const _hdBoq0 = dwGsBoq; dwGsBoq = function(d, add){
     _hdBoq0(d, add); if(!dwUpm(d)) return; const C = {}, B = {}, I = new Map((d.items || []).map(i => [i.id, i])), ch = (w, m) => { if(m > 0) C[w] = (C[w] || 0) + m; };
@@ -352,11 +364,11 @@ if(typeof dwGsBoq === "function"){
 
 // ── What does not fit ───────────────────────────────────────────────────────
 const _hdChk0 = dwCbChecks; dwCbChecks = function(c, d){
-  const W = _hdChk0(c, d); if(_hdOff || !c || !d || c.fl || !dwUpm(d) || !(d.trays || []).length || (DW_CABLES[c.t] || {}).pipe) return W; try{ const w = dwHdWay(c, d, _hdX(d, c)), m = w ? w.tr.filter(id => !(c.tr || []).includes(id)) : []; if(m.length) W.push({t:`It goes along ${_hdTags(d, m)} and is not in ${m.length === 1 ? "it" : "them"}.`}); }catch(e){} return W;
+  const W = _hdChk0(c, d); if(_hdOff || !c || !d || c.fl || !dwUpm(d) || !(d.trays || []).length || (DW_CABLES[c.t] || {}).pipe) return W; try{ const m = dwHdMiss(c, d, _hdX(d, c)); if(m.length) W.push({t:`It goes along ${_hdTags(d, m)} and is not in ${m.length === 1 ? "it" : "them"}.`}); }catch(e){} return W;
 };
 // The runs, read once for all the cables that are checked in one go
 let _hdXc = null; function _hdX(d, c){
   const k = JSON.stringify(d.trays) + "|" + d.cables.length; if(!_hdXc || _hdXc.d !== d || _hdXc.k !== k){ _hdXc = {d, k, X:dwHdRead(d)}; Promise.resolve().then(() => { _hdXc = null; }); } const X = _hdXc.X, s = dwHdSys(c, d); X.I.set(c, {s, k:dwHdKind(c, s)}); return X;
 }
 
-Object.assign(window, {DW_HD, dwHdRoom, dwHdCl, dwHdTop, dwHdOn, dwHdMap, dwHdGeo, dwHdCut, dwHdAny, dwHdCount, dwHdKind, dwHdRead, dwHdTakes, dwHdWay, dwHdLay, dwHdJoin, dwHdLoose, dwHdUse, dwHdDesign, dwHdAtOf, dwHdAtL, dwHdJoinRun, dwHdSizeOf, dwHdSystems, dwHdLvOpts, dwHdLvHTML, dwHdLvNote, dwHdPipeOver, dwHdAuto, dwHdTakesC});
+Object.assign(window, {DW_HD, dwHdRoom, dwHdCl, dwHdTop, dwHdOn, dwHdMap, dwHdGeo, dwHdCut, dwHdAny, dwHdCount, dwHdKind, dwHdRead, dwHdTakes, dwHdWay, dwHdLay, dwHdJoin, dwHdLoose, dwHdMiss, dwHdUse, dwHdDesign, dwHdAtOf, dwHdAtL, dwHdJoinRun, dwHdSizeOf, dwHdSystems, dwHdLvOpts, dwHdLvHTML, dwHdLvNote, dwHdPipeOver, dwHdAuto, dwHdTakesC, dwHdGr, dwHdDuct});
