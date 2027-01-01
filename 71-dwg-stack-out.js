@@ -256,7 +256,8 @@ function dwBld3Build(S){
     });
   });
   if(o.slab){
-    const sm = [mat("#C9CDD1"), mat("#9BA3AC")], sr = [mat("#AEB4BB"), sm[1]]; if(real) [sm[0], sm[1], sr[0]].forEach(q => { q.userData = {rl:{m:"stone", tx:"screed"}}; });
+    const po = {polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:3}, sm = [mat("#C9CDD1", po), mat("#9BA3AC", po)], sr = [mat("#AEB4BB", po), sm[1]];      // v382: the edge of a slab lies in the face of the walls and flickered through it: the wall wins
+    if(real) [sm[0], sm[1], sr[0]].forEach(q => { q.userData = {rl:{m:"stone", tx:"screed"}}; });
     dwBldSlabs(F).forEach(q => { const k = Math.min(q.k, F.length - 1), e = q.k >= F.length ? zo(F.length - 1) - z[F.length - 1] : q.roof ? zo(q.k - 1) - z[q.k - 1] : zo(q.k) - z[q.k]; if(q.roof ? !on(q.k - 1) || (sel >= 0 && q.k > sel) : !on(k)) return; _dwB3SlabMesh(T, q, X, Y, q.roof || F[k].bld.rf ? sr : sm).forEach(m => { m.position.z = q.z0 + e; root.add(m); }); });
   }
   // cables between the floors, straight up where they leave. v375: each floor draws them itself, down to the ceiling under it (133); here only what is between floors that are pulled apart
