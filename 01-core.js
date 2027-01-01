@@ -1907,12 +1907,12 @@ function uiPatch(el, html){ const b = el.cloneNode(false); b.innerHTML = html; _
   const CT = "button,a,input,select,textarea,summary,label,[onclick]", isF = e => !!e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(button|submit|checkbox|radio|file|range|color)$/.test(e.type || "");
   const does = e => ["onclick", "onchange", "oninput"].map(a => e.getAttribute(a) || "").join("\u0001"), says = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) ? e.placeholder || "" : e.textContent.trim().slice(0, 80);
   const like = (a, b, w) => a.id === b.id && (a.name || "") === (b.name || "") && (a.type || "") === (b.type || "") && does(a) === does(b) && (!w || says(a) === says(b)), all = e => [...document.querySelectorAll(e.tagName)];
-  const fn = e => (/^\s*([\w$.]+)\(/.exec(e.getAttribute("onclick") || "") || [])[1] || "";
+  const fn = e => (e.getAttribute("onclick") || "").replace(/(\w:\s*)-?\d+(\.\d+)?/g, "$1#").replace(/-?\d+\.\d+/g, "#");      // what a button does, but for the measures in it
   // The same button or field in the window as it is drawn now; x, y: where the finger was
   const twin = (e, x, y) => {
     const has = !!(e.id || does(e).length > 2 || says(e)); if(!has) return null;
     let L = all(e).filter(q => like(q, e, true)); if(!L.length && does(e).length > 2) L = all(e).filter(q => like(q, e, false));
-    if(!L.length && fn(e) && says(e)){ L = all(e).filter(q => fn(q) === fn(e) && says(q) === says(e)); if(L.length !== 1) return null; }      // the same step, with a figure in it that has changed
+    if(!L.length && /#/.test(fn(e)) && says(e)){ L = all(e).filter(q => fn(q) === fn(e) && says(q) === says(e)); if(L.length !== 1) return null; }      // the same step, with a measure in it that has changed
     L = L.filter(q => !q.disabled && q.getClientRects().length); if(L.length < 2 || x == null) return L[0] || null;
     const far = q => { const r = q.getBoundingClientRect(); return Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y); }; return L.sort((a, b) => far(a) - far(b))[0];
   };
@@ -1936,14 +1936,17 @@ function uiPatch(el, html){ const b = el.cloneNode(false); b.innerHTML = html; _
     }, 0);
   }, true);
   // A window that is drawn anew a moment later takes the field that has the cursor by then. Its new one gets the cursor, and what was begun in it. Not
-  // after "Done": a field that has told its value was finished with. And nothing that was typed goes into a field that shows something else
+  // after "Done" or a tap elsewhere: that field was finished with. And nothing that was typed goes into a field that shows something else
   let F = null; const ob = typeof MutationObserver === "function" ? new MutationObserver(() => {
-    const f = F; if(!f || f.e.isConnected) return; F = null; ob.disconnect(); const n = document.activeElement; if(f.done || n && n !== document.body) return;
+    const f = F; if(!f || f.e.isConnected) return; F = null; ob.disconnect(); const n = document.activeElement; if(f.done || f.left || n && n !== document.body) return;
     const t = twin(f.e), txt = f.e.tagName !== "SELECT" && f.e.value !== f.e.defaultValue; if(!t || !isF(t) || txt && t.defaultValue !== f.e.defaultValue) return;
     into(t, true); if(txt) try{ t.select(); document.execCommand("insertText", false, f.e.value); }catch(_){}
   }) : null;
-  window.addEventListener("focusin", e => { const a = e.target; if(ob && isF(a)){ F = {e:a, done:false}; ob.observe(document.body, {childList:true, subtree:true}); } }, true);
-  window.addEventListener("focusout", e => { if(F && e.target === F.e && F.e.isConnected){ F = null; ob.disconnect(); } }, true);
+  window.addEventListener("focusin", e => { const a = e.target; if(ob && isF(a)){ F = {e:a, done:false, left:false}; ob.observe(document.body, {childList:true, subtree:true}); } }, true);
+  // The browser also says "focusout" just before it takes a field away: whether that is so shows a moment later
+  window.addEventListener("focusout", e => { const f = F; if(f && e.target === f.e) setTimeout(() => { if(F === f && f.e.isConnected && document.activeElement !== f.e){ F = null; ob.disconnect(); } }, 0); }, true);
+  window.addEventListener("pointerdown", e => { if(F && e.target !== F.e) F.left = true; }, true);
+  window.addEventListener("keydown", e => { if(F && /^(Tab|Enter|Escape)$/.test(e.key)) F.left = true; }, true);
   window.addEventListener("change", e => { if(F && e.target === F.e) F.done = true; }, true);
   // From field to field by the keyboard (Next, Tab): the field one goes to went away with the window that was drawn anew
   window.addEventListener("focusin", e => {
