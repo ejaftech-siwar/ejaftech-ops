@@ -20,7 +20,7 @@ const DW_IN = {min:4, nv:0, gain:2600, near:260000, all:760000, px:110};      //
 function _dwInFind(root, keep){
   const T = THREE, ids = new Map(), info = new Map(), cls = new Map(), e4 = v => Math.round(v * 1e4), id = s => { let n = ids.get(s); if(n === undefined) ids.set(s, n = ids.size + 1); return n; };
   const look = o => {
-    const u = o.userData || {}, I = {s:0, nv:0, nt:0, ms:new Set(), ok:o.visible && !(keep && keep.has(o)) && !u.nb && !u.rig && !u.ic && !o.isSprite && !o.isLine && !o.isPoints && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isLight};
+    const u = o.userData || {}, I = {s:0, nv:0, nt:0, ms:new Set(), ok:o.visible && !(keep && keep.has(o)) && !u.sm && !u.nb && !u.rig && !u.ic && !o.isSprite && !o.isLine && !o.isPoints && !o.isInstancedMesh && !o.isSkinnedMesh && !o.isLight};
     let k = "g";
     if(o.isMesh){
       const g = o.geometry, m = o.material, P = g && g.attributes && g.attributes.position;

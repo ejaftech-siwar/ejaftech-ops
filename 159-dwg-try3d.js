@@ -53,6 +53,12 @@ window.tvGoFloor = function(k){ const S = _dw3; if(!tvOn(S)) return; k = Number(
 // A floor below others is covered by them: the building is opened down to it
 function _tvShow(S, k){ if(!S.bl || k === S.bl.F.length - 1 && S.opt.fl == null || S.opt.fl === S.bl.F[k].id) return; S.opt.fl = S.bl.F[k].id; if(S.tvW) S.tvW.now.fl = S.opt.fl; if(S.tv && S.tv.k !== k){ tvMan(S, null); _tvAirOff(S); _tvGround(S, k); } _dw3Build(); _dw3Bar(); tvUi(S); }
 
+// The other floors stand as they were left; a door with access control that nobody has tried is shut
+function _tvOthers(S){
+  if(!S.bl || !S.sm) return; (S.pkF || []).forEach(f => { if(f.k === S.tv.k) return; const old = S.sm.F.get(f.k), d = S.bl.F[f.k]; let ac = null; (f.M.sm || []).forEach(t => { if(!t.o || !/^(leaf|slide|roll)$/.test(t.t)) return; const D = old && old.doors.get(t.o); if(D) return dsLeaf(t, D.q); if(!ac){ ac = new Set(); (d.items || []).forEach(it => { if(it.k !== "acs_door") return; try{ const h = dwDoorSetHost(it, d); if(h) ac.add(h.o.id); }catch(e){} }); } if(ac.has(t.o)) dsLeaf(t, 0); }); });
+}
+const _tvBuild0 = _dw3Build; _dw3Build = function(){ _tvBuild0(); const S = _dw3; if(tvOn(S)) try{ _tvOthers(S); }catch(e){ console.warn("sim floors", e); } };
+
 // ── The next touch is a place ───────────────────────────────────────────────
 // Answers true when it waits for one: what was asked for is done then
 function tvAsk(S, t, f){ const W = S && S.tv; if(!tvOn(S) || W.now) return false; dsPnShut(); dvCardShut(); tvListShut(); W.ask = {t, f}; tvUi(S); return true; }
