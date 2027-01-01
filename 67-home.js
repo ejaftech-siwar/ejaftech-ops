@@ -106,6 +106,13 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:382, L:[
+    {ic:"\u{1F4F7}", t:"A plan from photos of the site", d:"Take photos, or a video, name the room on each and type the measures: the app draws the rooms with their doors, windows and columns, says what is still missing and what does not agree. Photos and video stay on this phone.", tab:"Drawings", at:"Drawings, New drawing sheet, Plan from photos of the site"},
+    {ic:"\u{1F5C4}\uFE0F", t:"Racks and modular data centres on your own plan", d:"On any drawing, an imported plan too: choose the kind of rack, how many and in how many rows, or a modular data centre, and put them in the room you tap.", tab:"Drawings", at:"A drawing, Data Center"},
+    {ic:"\u25A6", t:"The ceiling of each room", d:"Gypsum board, tiles of 600 × 600 or your own size, metal, or none with trays and pipes in view. In 3D lift tiles out for a test, and see what that does to the gas.", tab:"Drawings", at:"A drawing, a tap on a room, Ceiling"},
+    {ic:"\u2195\uFE0F", t:"Heights of every room and building", d:"All rooms and buildings in one window, each with its own height. Walls follow, and the space over the ceiling is shown.", tab:"Drawings", at:"A drawing, ⋯, Heights & ceilings"},
+    {ic:"\u25B6\uFE0F", t:"Try the systems from the general view", d:"Doors, fire, gas, cameras, power and light are tried without walking: touch the door or the device, or take it from the list.", tab:"Drawings", at:"A drawing, 3D, Systems, Try the systems"},
+    {ic:"\u2728", t:"3D closer to what it is", d:"The camera moves calmly, edges do not flicker, the sky stays where it is, and colours are true in sun and lamplight.", tab:"Drawings", at:"A drawing, 3D"}]},
   {v:381, L:[
     {ic:"\u{1F933}", t:"Your own face on your character", d:"Pick photos of yourself or take them: the phone gives the head its shape and lays skin, brows, beard and hair on it as they are. The photos and the face stay on this phone.", tab:"Drawings", at:"A drawing, 3D, Walk, Me, My character, My photos"},
     {ic:"\u{1F9CD}", t:"A figure that stands in the room", d:"It takes light and shade from the room, throws a shadow on the floor, stands and moves softly. Hands hang open, arms, sleeves and leather have their folds.", tab:"Drawings", at:"A drawing, 3D, Walk, Me, Whole body"}]},

@@ -91,7 +91,7 @@ function daHTML(){
         <div class="dw-note">Tap two opposite corners of the free space inside the room. The rows are laid the way that takes more racks, with room to walk round them; columns and what stands there already stay free.</div>` : `<div class="da-l">Fronts face</div>${chips("a", _da.a, DA_FACE)}<div class="dw-note">${_da.rt === "wall" || _da.rt === "box" ? "Near a wall it is fixed to it." : "Tapped beside a rack, it stands against it with the fronts in line."}</div>`}`;
   } else if(_da.tab === "mo"){
     const Br = [...new Set(Object.values(DM_M).map(m => m.br))], L = Object.keys(DM_M).filter(k => !_da.br || DM_M[k].br === _da.br), M = DM_M[_da.mo];
-    h = `<div class="dw-chx da-sl">${chip("br", "", "All makers", !_da.br)}${Br.map(b => chip("br", b, _dwEsc(b), _da.br === b)).join("")}</div>
+    h = `<div class="dw-chx">${chip("br", "", "All makers", !_da.br)}${Br.map(b => chip("br", b, _dwEsc(b), _da.br === b)).join("")}</div>
       <div class="da-mo">${L.map(k => { const m = DM_M[k], y = dmLay({p:Object.assign({mo:k}, k === _da.mo ? _da.p : null)}); return `<button type="button" class="${_da.mo === k ? "on" : ""}" aria-pressed="${_da.mo === k}" onclick="daSet('mo','${k}')">${daModSVG(y, 88)}<span><b>${_dwEsc(m.nm)}</b><em>${_dwEsc(m.own ? "Any maker" : m.br)} · ${DM_T[m.t].toLowerCase()}</em><i>${Math.round(y.L)} × ${Math.round(y.W)} × ${y.H} mm · ${y.c.n + y.c.nn} rack${y.c.n + y.c.nn === 1 ? "" : "s"}</i></span></button>`; }).join("")}</div>`;
     if(M){ const y = dmLay({p:Object.assign({mo:_da.mo}, _da.p)}); h += `<div class="da-l">${_dwEsc(dmName(M))}</div>${M.cf ? chips("p.cf", _da.p.cf || M.cf[0].id, M.cf.map(q => [q.id, _dwEsc(q.lb)])) : ""}<div class="dw-grid2">${M.max === 1 ? "" : inp("p.nr", _da.p.nr, "Racks for IT", y.c.n)}<label class="dw-f"><span>It lies</span><select onchange="daSet('p.a',this.value)"><option value="0">Along the plan</option><option value="90" ${_da.p.a === 90 ? "selected" : ""}>Across the plan</option></select></label></div>
       <div class="dw-note">${_dwEsc(dmSum(y))}. Cooling, UPS and the rest are in its panel once it stands.</div>${y.warn.length ? `<div class="dw-note tp-bad">${y.warn.map(_dwEsc).join(". ")}.</div>` : ""}<details class="dcp-p"><summary><b>What the maker's sheet says</b><em>${_dwEsc(M.br)}</em></summary>${dmSpec(M)}</details>`; }
@@ -134,7 +134,8 @@ function daWall(d, x, y, D, reach){
 }
 let _daPre = null;
 { const f0 = dwDefaultProps; dwDefaultProps = function(k){ const p = f0(k); return _daPre && _daPre.k === k ? Object.assign(_daPre.clean ? {} : p, _daPre.p) : p; }; }
-const _daCopy = o => JSON.parse(JSON.stringify(o)), _daFresh = p => { (p.eq || []).forEach(q => { q.id = dwId("q"); }); return p; };
+const _daCopy = o => JSON.parse(JSON.stringify(o));
+const _daFresh = p => { (p.eq || []).forEach(q => { q.id = dwId("q"); }); return p; };
 { const f0 = dwPlaceAt; dwPlaceAt = function(w){
   const E = _dwE, P = E && E.place, d = E && E.d; if(!P) return f0(w);
   if(!P.da){ const sz = _da.sz[P.k], M = DW_MODEL[P.k], o = (dwKind(P.k) || {}).sys === "dc" && sz && M && M.ops.find(q => q.id === sz); if(!o) return f0(w); _daPre = {k:P.k, p:Object.assign({sz:o.id}, M.by && o[M.by] ? {[M.by]:o[M.by]} : null)}; try{ return f0(w); } finally { _daPre = null; } }

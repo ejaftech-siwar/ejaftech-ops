@@ -19,6 +19,73 @@ other, so this file and the repository itself are how they stay in step.
 
 ---
 
+## v382 — 2027-01-01
+Built on v381. No new rule, no new APK. Eight new modules, 154 to 161, loaded with the drawing editor. Nothing new is fetched from anywhere and no service is asked.
+
+### Why
+What the work on real sites asked for: plans that exist already and get their racks afterwards; sites without any plan; ceilings of several kinds or none, opened up for a test; heights that differ from room to room; systems tried without having to walk; a 3D view that is calm and looks like the place.
+
+### 1. Racks and modular data centres on any plan (154)
+- **Add, Data Center** has three pages: Racks, Modular, Cooling and power. On a drawing of one's own, on an imported PDF, picture or DWG.
+- **Racks**: the kind first (floor, wall cabinet, open frame, outdoor and so on), then width, depth, height in U, what stands in it, its load; then one rack, a row, or whole rows with their aisles in a space one marks by two corners, also where no wall is drawn.
+- A rack tapped beside another joins its row, fronts in line; a wall cabinet goes to the face of the wall.
+- **Modular**: the models of v380 by maker, with their sheets.
+
+### 2. The ceiling of each room (155)
+- None with trays and pipes in view (slab painted white, black or bare concrete), gypsum board, tiles (600 × 600, 1200 × 600, 1200 × 300, 1800 × 600 or one's own size, grid 24 or 15 mm), metal strips.
+- Tiles are laid out from the middle so that no narrow strip is left at a wall; whole and cut tiles, grid, hangers and edge are counted for the bill where one asks for it.
+- **Lift ceiling tiles** (3D and walk, Tools): tap a tile to take it out, tap its place to put it back, or all of a room, or those round what lies over them. It is for looking and testing: the drawing and its quantities stay as they are.
+- Nozzles and detectors say in which space they are: the room, over the false ceiling, under the raised floor. With tiles out the card says what the gas of the design comes to in room and ceiling void together.
+- Checks with their source: clear height, a void that needs its own detector, room to lift a tile out, room over a tray, tiles to clip near a nozzle.
+
+### 3. Heights (156)
+- **⋯, Heights & ceilings**: every building of the drawing and every room in one window; a height for one room, for those one ticks, or for a whole building. In the panel of a room too.
+- The walls follow the room. A wall that goes on past a higher room is divided where that room ends; its doors and windows stay where they are. Over a false ceiling the height up to the slab and the height of the ceiling are two figures.
+- Storeys of a building, raised floors and the height the gas is worked out with stand in the same window.
+
+### 4. A plan from photos, a video and typed measures (157, 158, 161)
+- **New drawing sheet, Plan from photos of the site**, or in a drawing **⋯**. Step 1: photos, taken or chosen, each with the name of its room and the wall it shows. Step 2: the rooms with their measures, doors, windows and columns. Step 3: the plan.
+- **Measuring on a photo.** Set the four corners of a wall (the app proposes them from the lines in the picture) and give one true length: the height of the room, the length of the wall, or a thing of known size on it, such as an A4 sheet. Doors, windows and columns are marked with two corners and get their place and size. It says how far a length may be out.
+- **The plan**: the rooms are put together by the doors between them and by their measures. Where more than one arrangement is possible, one looks through them and takes the right one. What is still to be measured and what does not agree are named, each with a button that leads there.
+- **A video beside the photos**: the app follows the turn of the camera, proposes where a new room begins, picks the sharpest picture of each wall and the doors one went through. All of it is a proposal to confirm. Lengths are never taken from the video.
+- Drawn again after a change, walls, doors and rooms keep who they are, with their tags, access control and ceilings; what one drew oneself and the devices stay.
+- Photos are kept with the drawing, smaller than they were taken. The video is not kept and never leaves the phone.
+
+### 5. The systems from the general view (159)
+- **3D, Systems, Try the systems**: doors and cards, fire, gas, cameras, power, leak, light, without walking. Touch a door or a device, or take it from the list of devices. Floors of a building are opened one by one. A person can be put in and sent about.
+
+### 6. A calm view, and its colours (160, 116, 71, 98)
+- The camera follows a finger softly instead of jumping with it; the steps between pictures are evened out; behind the figure it slides along walls. Measured with a software chip for 3D on four ways through the same room: the jolts of the camera are 4 to 17 times smaller than in v381; turning with a finger, those of the turn are 4 times smaller.
+- The edges of slabs flickered through the outside walls, because both lay in the same place. In the same views 0.25 to 0.31 % of the points flickered in v381, 0.04 to 0.05 % now; what is left are edges one point wide.
+- A sky that stays where it is, with the hour of the day, thin clouds and a glow round the sun; the ground has the colour of dry earth, and fades into the sky without a line. Bright colours keep their hue; rooms are a little brighter.
+
+### 7. A long press (01, 02, report.html)
+- Holding a finger on the app raises no menu of the browser any more, on a phone or a tablet, also over windows, reports and documents. In fields, and on words that can be marked, copy and paste stay. A mouse keeps its right click.
+
+### Where it comes from
+- Grid, hangers and amounts for a square metre: Rockfon, installation guide System T24 X (UK, 03/2023); the 126 mm to lift a tile out is from there too. Sizes and weight of tiles: Rockfon Blanka. Gypsum: British Gypsum White Book, GypCeiling MF (sections at 450 mm, hangers at 1200 mm, panel of 600 × 600).
+- Clear height 2.4 m, 3 m advised: ANSI/TIA-569-C 6.3.6.1.2. 3 m for a data centre: ANSI/BICSI 002, as RISA's directives for data centres (Rwanda) give the same words.
+- Detectors in voids of 800 mm and more: BS 5839-1:2025 as in Apollo's pocket guide. 300 mm over a tray: City of Houston 27 05 28 and Toronto Metropolitan University 27 05 36.
+- Tiles round nozzles: Tyco Sapphire manual 1.5.3, THORN FM-200 manual, FST "Sealing of Rooms" (1.2 m). Spaces open to each other: NFPA 2001 (2004) 5.3.4. The amount of gas is the equation of v380 and before with the larger volume.
+- Width to height of a marked four-sided shape from one photo: Z. Zhang and L. He, "Whiteboard scanning and image enhancement", MSR-TR-2003-39. Sheets A4 and A3: ISO 216. "35 mm" lens figures: diagonal 43.27 mm.
+- **Not read at the source**: the clear height in ANSI/TIA-942 itself, the clause of TIA-569 on room over trays, and annex C of NFPA 2001 on tiles in the door fan test. The app does not quote them. It checks the points named here and no others: a drawing without a remark is not proof that it meets a standard.
+
+### What counts otherwise than in v381
+- Nothing in drawings that exist: their ceilings, heights and quantities are as before until one changes them. Tiles and grid are counted only where one asks for it.
+- All 3D pictures look different: sky, ground and the brightness of colours, also in pictures saved from the 3D view.
+
+### Checks
+- `tests/checks-v382.cjs`, all with invented rooms, photos and videos that are worked out from figures. `browser-test` plays a video made in the page through the window and holds a finger on the app.
+- `tap-through` opens the new windows: heights, Data Center in Add, the plan from photos.
+- `checks-v381` asked for 153 as the last file with the mark that the part is whole; it is 161 now, which `checks-v382` asks for.
+
+### Known limits
+- Not tried on a real phone, with real photos or with a real video. The corners and the turn of the camera were tried on drawn rooms; real rooms are darker, fuller and less tidy, and more will have to be put right by hand.
+- A wall is measured well only when its four corners, or a thing of known size on it, can be seen. Racks in front of a corner hide it.
+- The video gives no lengths. Where somebody turns fast, walks past a plain wall or films in the dark, the turn is lost: pictures are still proposed, without their wall. Videos in HEVC, 10-bit or Dolby Vision open only where the browser can play them; otherwise the app says so and what to set in the camera.
+- The plan from photos puts rooms at right angles; a room with slanted walls is typed wall by wall and drawn with right angles too.
+- How fast gas mixes and how long it stays with tiles out is not worked out.
+
 ## v381 — 2027-01-01
 Built on v380. No new rule, no new APK. Five new modules, 149 to 153, loaded with the drawing editor, and one new file, `models/face.bin` (2.9 MB), fetched only when somebody makes a face from photos.
 
