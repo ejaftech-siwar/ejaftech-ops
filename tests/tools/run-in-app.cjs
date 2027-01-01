@@ -5,6 +5,10 @@
 //   __mk({...})    a drawing with everything a drawing needs; it(id, kind, x, y, angle, props) a device; wl(id, a, b) a wall
 //   open3({...})   opens a drawing in 3D            wait(f, ms)   waits until f() is true
 //   shot(name, selector)   a picture of the screen  save(name, dataUrl)   a picture of a canvas      say(...)   prints
+//   finger(x, y)   a real tap of a finger           keys(text) press(key)   a real keyboard
+//   typeThenTap(root, open, name, max)   what a phone does: a value is typed into a field, and the next field or button is tapped while the
+//                  keyboard is still there. → {n: how many were tried, lost: [those whose second tap did nothing]}. Many windows are drawn
+//                  again when a value changes, which may take the button away from under the finger
 // Nothing leaves the computer: every address but the app itself and three.js is refused, and nothing is saved.
 // W, H, DPR: the screen (402, 874, 2). APP: the folder of the app (this one). OUT: the folder for pictures.
 const fs = require("fs"), path = require("path"), http = require("http"), os = require("os"), pw = require("playwright");
@@ -32,6 +36,7 @@ server.listen(0, "127.0.0.1", async () => {
     const file = n => { fs.mkdirSync(OUT, {recursive: true}); return path.join(OUT, path.basename(String(n)) + ".png"); };
     await p.exposeFunction("shot", async (n, sel) => { await (sel ? p.locator(sel) : p).screenshot({path: file(n)}); return file(n); });
     await p.exposeFunction("save", (n, u) => { fs.writeFileSync(file(n), Buffer.from(u.split(",")[1], "base64")); return file(n); });
+    await p.exposeFunction("finger", (x, y) => p.touchscreen.tap(x, y)); await p.exposeFunction("keys", t => p.keyboard.type(String(t))); await p.exposeFunction("press", k => p.keyboard.press(k));
     await p.exposeFunction("say", (...a) => console.log(...a)); await p.exposeFunction("lastTap", a => { lastTap = a; });
     await p.goto(`http://localhost:${server.address().port}/index.html`); await p.waitForSelector("#loginEmail", {timeout: 30000}).catch(() => {});
     await p.evaluate(async () => {
@@ -40,6 +45,15 @@ server.listen(0, "127.0.0.1", async () => {
       window.__mk = x => _dwDefaults(Object.assign({id: "t", title: "Test", no: "D1", project: "P", paper: "A3", upm: 1, sym: 6, txt: 2.2, org: [0, 0], items: [], walls: [], cables: [], zones: [], notes: [], rooms: [], opens: [], cols: [], fx: [], grids: [], dims: [], trays: [], revs: [], units: "m", lvl: "GF"}, x));
       window.it = (id, k, x, y, a, p) => ({id, k, x, y, a: a || 0, tag: id.toUpperCase(), p: p || {}}); window.wl = (id, a, b) => ({id, a, b, t: .2, h: 3, j: "c", ty: "int"});
       window.wait = async (f, ms) => { const t = Date.now(); while(!f()){ if(Date.now() - t > ms) return false; await new Promise(r => setTimeout(r, 60)); } return true; };
+      const zz = ms => new Promise(r => setTimeout(r, ms)), seen = e => e.isConnected && e.offsetParent !== null && !e.disabled && getComputedStyle(e).visibility !== "hidden", isF = e => e.tagName === "INPUT" && /^(text|number|search|tel|url|email)$/.test(e.type) && !e.readOnly;
+      const sgn = e => e ? [e.tagName, e.getAttribute("onclick") || e.getAttribute("onchange") || e.getAttribute("oninput") || "", e.id, e.name || "", isF(e) ? e.placeholder : ""].join("|") : "", hit = e => { const r = e.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 60), y = r.top + r.height / 2; if(!(r.width > 4 && r.height > 4) || x < 1 || y < 1 || x > innerWidth - 1 || y > innerHeight - 1) return null; const t = document.elementFromPoint(x, y); return t && (e === t || e.contains(t)) ? [x, y] : null; };
+      window.typeThenTap = async (root, open, name, max, no) => {
+        const o = {n:0, lost:[], out:0}, set = () => { const R = root(); return R ? [...R.querySelectorAll("input,button,select,[onclick]")].filter(e => seen(e) && !(no && no.test((e.getAttribute("onclick") || "") + " " + e.textContent.slice(0, 40)))) : []; }; await open(); await zz(90); const L0 = set(), F0 = [...new Set(L0.filter(e => isF(e) && e.hasAttribute("onchange")).map(sgn))], st = Math.max(1, Math.ceil(F0.length / (max || 5)));
+        for(const f of F0.filter((_, i) => i % st === 0)) for(const kind of ["field", "button"]){
+          await open(); await zz(90); const L = set(), i = L.findIndex(e => sgn(e) === f), t0 = i < 0 ? null : L.slice(i + 1).find(e => kind === "field" ? isF(e) : e.tagName !== "SELECT" && e.tagName !== "INPUT"); if(!t0) continue; const q = L[i], want = sgn(t0); q.scrollIntoView({block:"center"}); await zz(30); let at = hit(q); if(!at || !hit(t0)){ o.out++; continue; }
+          await finger(...at); await zz(40); if(document.activeElement !== q){ o.out++; continue; } q.select(); const v = parseFloat(q.value); await keys(isFinite(v) ? String(Math.round((v * 1.02 + 0.01) * 100) / 100) : q.type === "number" || /decimal|numeric/.test(q.inputMode) ? "3" : "Hall 7"); at = hit(t0); if(!at){ o.out++; continue; }
+          let got = ""; const hear = e => { const c = e.target.closest && e.target.closest("button,[onclick]"); if(c && !got) got = sgn(c); }; addEventListener("click", hear, true); await finger(...at); await zz(110); removeEventListener("click", hear, true); o.n++; const ok = kind === "field" ? sgn(document.activeElement) === want : got === want; if(!ok) o.lost.push(`${name}: ${f.slice(0, 90)} then ${kind} ${want.slice(0, 90)}`);
+        } return o; };
       window.open3 = async d => { state.drawings = [__mk(d)]; await dwOpen(state.drawings[0].id); await dw3dOpen(); return wait(() => _dw3 && _dw3.root && _dw3.dv && _dw3.dv.up, 20000); };
     });
     const src = "const ARG=" + JSON.stringify(process.argv[3] || "") + ";\n" + fs.readFileSync(process.argv[2], "utf8");

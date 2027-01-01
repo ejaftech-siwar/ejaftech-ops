@@ -1,6 +1,6 @@
 // Taps through all of the app outside the drawing editor: every tab of every role, with invented records in every list.
 // It runs inside the page; start it with   node tests/tools/tap-through.cjs app        (see there)
-// ARG = app:part:of. On each tab: each kind of button, what it opens and the buttons in there, every choice of every
+// ARG = app:part:of, or apt:part:of: a value typed in the fields of each tab, then a finger on the next field or button, of which none may be lost. On each tab: each kind of button, what it opens and the buttons in there, every choice of every
 // list, and right and wrong figures in every field that is on the screen.
 // What it reports: errors and promises that failed, handlers that are no valid script ("bad"), "undefined", "NaN" or
 // "[object Object]" on the screen, a tab that is empty, and one that is wider than the phone.
@@ -63,6 +63,7 @@ const fields=async p=>{const L=()=>[...document.querySelectorAll('select,input,t
 const todo=[];for(const r of ['admin','employee','hr','client']){cur=[r,'Dashboard'];await home();getTabs().filter(t=>t!=='Drawings').forEach(t=>todo.push([r,t]))}
 out.of=todo.length;out.done=[];
 for(let i=0;i<todo.length;i++){if(of&&i%of!=part)continue;cur=todo[i];const nm=cur.join(' ');last=nm;await home();await zzz(350);chk();const main=document.getElementById('content')||document.body;for(let k=0;k<40&&main.innerText.trim().length<20;k++)await zzz(200);if(main.innerText.trim().length<20)add('PANEL','empty');
+  if(/^apt/.test(ARG)){const r=await typeThenTap(()=>document.getElementById('content')||document.body,home,nm,5,NO);out.taps+=r.n;out.cov=(out.cov||0)+r.out;r.lost.forEach(t=>add('LOST',t));out.done.push(nm);continue}
   await fields(nm);await home();const Q=[...new Set(btns().map(kind))].map(k=>[k]);const seen=new Set(Q.map(q=>q[0]));
   while(Q.length&&TL()){const path=Q.shift();await home();let ok=true,p=nm;for(const k of path.slice(0,-1)){const b=btns().find(b=>kind(b)===k);if(!b){ok=false;break}p+=' > '+b.textContent.trim().slice(0,16);await click(b,nm)}if(!ok)continue;const b=btns().find(b=>kind(b)===path[path.length-1]);if(!b)continue;const was=new Set(btns().map(kind));out.taps++;await click(b,p);await fields(p+' > '+lbl(b));
     if(path.length<3)for(const c of btns()){const k=kind(c);if(!seen.has(k)&&!was.has(k)){seen.add(k);Q.push([...path,k])}}}
