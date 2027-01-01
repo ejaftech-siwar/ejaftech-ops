@@ -8,7 +8,13 @@
 //  map, light) and follows a touched floor is in 93-dwg-view3.js.
 // ════════════════════════════════════════════════════════════════════════════
 const DW_WK = {eye:1.6, r:0.22, v:1.5, fov:68};
-function _dwWkFloor(S){ if(!S.bl) return S.d; const F = S.bl.F; return F[Math.max(0, Math.min(F.length - 1, S.walk ? S.walk.k : 0))]; }
+// v382: the systems (96 to 112) are tried by the walker, and from the general view too (159). Then S.tv stands in for the walker:
+// it has a floor, its walls and rooms, and a place only when a person was put in
+function dsW(S){ return S.walk || S.tv || null; }
+// From where one sees and hears: the walker's eyes, or outside the point one looks at. How far a place is from there, as it seems: seen from afar everything is near
+function dsEar(S){ const W = S.walk; return W ? {x:W.x, y:W.y} : S.tgt ? {x:S.tgt.x, y:S.tgt.y} : {x:0, y:0}; }
+function dyEar(S, x, y){ const e = dsEar(S), d = Math.hypot(x - e.x, y - e.y); return S.walk ? d : d / Math.max(1, (S.rad || 12) / 12); }
+function _dwWkFloor(S){ if(!S.bl) return S.d; const F = S.bl.F, W = dsW(S); return F[Math.max(0, Math.min(F.length - 1, W ? W.k : 0))]; }
 // Metres of the scene for a point of the drawing, and back
 function _dwWkXf(S, d){
   if(S.bl){ const X = dwBldXf(d); return {X:x => X.X(x) - S.cx, Y:y => X.Y(y) - S.cy, u:X.u}; }
@@ -82,7 +88,7 @@ function _dwWkEnter(S, place){      // the floor the walker stands on
 }
 // The longest view from a point, so the walk does not start with a wall in the face
 function _dwWkLook(B, x, y){ let best = 0, bd = -1; for(let i = 0; i < 24; i++){ const a = i * Math.PI / 12, c = Math.cos(a), s = Math.sin(a); let t = 0.3; while(t < 25 && dwWkFree(B, x + c * t, y + s * t, 0.05)) t += 0.3; if(t > bd){ bd = t; best = a; } } return best; }
-function _dwWkGrid(S){ const W = S.walk; if(!W.G){ const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity}; W.B.seg.forEach(s => { b.x0 = Math.min(b.x0, s[0], s[2]); b.x1 = Math.max(b.x1, s[0], s[2]); b.y0 = Math.min(b.y0, s[1], s[3]); b.y1 = Math.max(b.y1, s[1], s[3]); }); W.G = dwWkGrid(W.B, isFinite(b.x0) ? b : S.bb); } return W.G; }
+function _dwWkGrid(S){ const W = dsW(S); if(!W.G){ const b = {x0:Infinity, y0:Infinity, x1:-Infinity, y1:-Infinity}; W.B.seg.forEach(s => { b.x0 = Math.min(b.x0, s[0], s[2]); b.x1 = Math.max(b.x1, s[0], s[2]); b.y0 = Math.min(b.y0, s[1], s[3]); b.y1 = Math.max(b.y1, s[1], s[3]); }); W.G = dwWkGrid(W.B, isFinite(b.x0) ? b : S.bb); } return W.G; }
 // v369: roads, bays, gates and vehicles are a place to walk too, without any wall
 function _dwWkCan(S){ return (S.bl ? S.bl.F : [S.d]).some(d => (d.walls || []).some(w => w.ty !== "sep") || (d.items || []).some(it => /^(rd_|pk_|dt_lane|site_|veh_|acs_barrier)/.test(it.k))); }
 function dwWalkOn(){
@@ -177,4 +183,4 @@ _dw3Bar = function(){
 // v357: the ceilings and their lamps are in 93-dwg-view3.js
 const _dwWkClose0 = window.dw3dClose; window.dw3dClose = function(fromBack){ const S = _dw3; if(S && S.walk) _dwWkFree(S); return _dwWkClose0(fromBack); };
 
-Object.assign(window, {dwWkSolid, dwWkFree, dwWkMove, dwWkGrid, dwWkTour, dwWkFilm, dwWkAt, dwWalkOn});
+Object.assign(window, {dsW, dsEar, dyEar, dwWkSolid, dwWkFree, dwWkMove, dwWkGrid, dwWkTour, dwWkFilm, dwWkAt, dwWalkOn});

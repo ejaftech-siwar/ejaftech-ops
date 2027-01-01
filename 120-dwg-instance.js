@@ -142,4 +142,4 @@ function _dwInStack(root){
   return n;
 }
 const _dwInFin0 = dwRlFinish;
-dwRlFinish = function(S, R, o){ const was = S && S.rl === S.root; _dwInFin0(S, R, o); if(S && S.bl && S.R && !S.lite && !was && S.root && !S.walk) try{ _dwInStack(S.root); S.root.updateMatrixWorld(true); }catch(e){ console.warn("3d floors", e); } };
+dwRlFinish = function(S, R, o){ const was = S && S.rl === S.root; _dwInFin0(S, R, o); if(S && S.bl && S.R && !S.lite && !was && S.root && !dsW(S)) try{ _dwInStack(S.root); S.root.updateMatrixWorld(true); }catch(e){ console.warn("3d floors", e); } };

@@ -141,7 +141,7 @@ function dvWalkPath(S, P, a1, p1, secs){
 }
 function _dvAlong(g, s){ let i = 1; while(i < g.L.length - 1 && g.L[i] < s) i++; const a = g.P[i - 1], b = g.P[i] || a, l = (g.L[i] || 0) - g.L[i - 1], t = l > 0 ? Math.max(0, Math.min(1, (s - g.L[i - 1]) / l)) : 1; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
 // The way to a point through the doors, or null. The end is the nearest place where a person fits.
-function dvWay(S, x, y){ const W = S.walk, T = dwWkTour(_dwWkGrid(S), [{x, y, name:"", area:0}], [W.x, W.y]); return T.legs.length ? [[W.x, W.y]].concat(T.legs[0].path.slice(1)) : null; }
+function dvWay(S, x, y){ const W = dsW(S), T = dwWkTour(_dwWkGrid(S), [{x, y, name:"", area:0}], [W.x, W.y]); return T.legs.length ? [[W.x, W.y]].concat(T.legs[0].path.slice(1)) : null; }
 function dvGoTo(S, x, y, a1, p1, secs){ const P = dvWay(S, x, y); if(!P) return null; if(P.length < 2) P.push(P[0].slice()); return dvWalkPath(S, P, a1, p1, secs); }
 // v361: on a phone too slow even without the fine shade the picture gets a little coarser, once, and stays so for the walk
 function dvSharp(S, dt){
@@ -428,7 +428,7 @@ const _dvBar0 = _dw3Bar; _dw3Bar = function(){
   }
   Object.keys(DV_LOOK).forEach(k => { if(k === "lite" && !dwRlOk()) return; put("look", btn(V.look === k, `dvLook('${k}')`, DV_LOOK[k], {off:rec})); }); put("look", tx("Light")); Object.keys(DV_TIME).forEach(k => put("look", btn(V.tm === k, `dvTime('${k}')`, DV_TIME[k].lb)));
   if(typeof dvBarMore === "function") dvBarMore(S, put, btn, tx);
-  const T = W ? [["go", "Rooms"], ["me", "Me"], ["sim", "Systems"], ["view", "View"], ["look", "Look"], ["tool", "Tools"], ["pres", "Present"]] : [["view", "View"], ["show", "Show"], ["look", "Look"], ["sec", "Section"], ["tool", "Tools"], ["pres", "Present"]], open = V.tab && G[V.tab] ? V.tab : "";
+  const T = W ? [["go", "Rooms"], ["me", "Me"], ["sim", "Systems"], ["view", "View"], ["look", "Look"], ["tool", "Tools"], ["pres", "Present"]] : [["sim", "Systems"], ["view", "View"], ["show", "Show"], ["look", "Look"], ["sec", "Section"], ["tool", "Tools"], ["pres", "Present"]], open = V.tab && G[V.tab] ? V.tab : "";
   b.textContent = ""; b.classList.add("v3-bar"); const pan = document.createElement("div"), tabs = document.createElement("div"); pan.className = "v3-pan"; tabs.className = "v3-tabs"; if(open) G[open].forEach(n => pan.appendChild(n)); (G.main || []).forEach(n => tabs.appendChild(n));
   T.forEach(([k, lb]) => { if(!G[k] || (S.sm && S.sm.dr && (k === "go" || k === "pres"))) return; const e = btn(open === k, `dvTab('${k}')`, lb); e.setAttribute("aria-expanded", open === k ? "true" : "false"); tabs.appendChild(e); }); if(open) b.appendChild(pan); b.appendChild(tabs); if(V.barH !== b.offsetHeight){ V.barH = b.offsetHeight; if(V.up) _dw3Size(); }
 };
