@@ -1937,10 +1937,11 @@ function uiPatch(el, html){ const b = el.cloneNode(false); b.innerHTML = html; _
   }, true);
   // A window that is drawn anew a moment later takes the field that has the cursor by then. Its new one gets the cursor, and what was begun in it. Not
   // after "Done" or a tap elsewhere: that field was finished with. And nothing that was typed goes into a field that shows something else
-  let F = null; const ob = typeof MutationObserver === "function" ? new MutationObserver(() => {
+  let F = null, back = 0; const ob = typeof MutationObserver === "function" ? new MutationObserver(() => {
     const f = F; if(!f || f.e.isConnected) return; F = null; ob.disconnect(); const n = document.activeElement; if(f.done || f.left || n && n !== document.body) return;
-    const t = twin(f.e), txt = f.e.tagName !== "SELECT" && f.e.value !== f.e.defaultValue; if(!t || !isF(t) || txt && t.defaultValue !== f.e.defaultValue) return;
-    into(t, true); if(txt) try{ t.select(); document.execCommand("insertText", false, f.e.value); }catch(_){}
+    const t = twin(f.e); if(!t || !isF(t)) return; const has = t.value === f.e.value, txt = !has && f.e.tagName !== "SELECT" && f.e.value !== f.e.defaultValue;
+    if(txt && (t.defaultValue !== f.e.defaultValue || Date.now() - back < 600)) return;      // a window that forgets each letter as it is typed must not go round in circles
+    into(t, true); try{ if(txt){ back = Date.now(); t.select(); document.execCommand("insertText", false, f.e.value); } else if(has && t.tagName !== "SELECT") t.setSelectionRange(f.e.selectionStart, f.e.selectionEnd); }catch(_){}
   }) : null;
   window.addEventListener("focusin", e => { const a = e.target; if(ob && isF(a)){ F = {e:a, done:false, left:false}; ob.observe(document.body, {childList:true, subtree:true}); } }, true);
   // The browser also says "focusout" just before it takes a field away: whether that is so shows a moment later

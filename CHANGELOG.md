@@ -27,7 +27,7 @@ The first try of v382 on a phone: in "Plan from photos" the names and the measur
 
 ### 1. The tap after typing (01)
 - **What happened.** On a phone a field reports its value when the next thing is tapped, in the middle of that tap. Many windows draw themselves anew when a value changes: the button under the finger was replaced by another one, and the tap was lost. The same way the next field lost the cursor and the keyboard closed.
-- **How far it went.** A real browser with a real finger now types a value in each field of every window and taps the next field or button (see Checks). In v382, 223 of 349 such taps did nothing: in the plan from photos, heights, room data, feeds of the racks, ramps and steps of a raised floor, its order list, the panel of a device, a tray, a room, and the hours of overtime in Finance.
+- **How far it went.** A real browser with a real finger now types a value in each field of every window and taps the next field or button (see Checks). In v382, 223 of 349 such taps did nothing: in the plan from photos, heights, room data, feeds of the racks, ramps and steps of a raised floor, its order list, the panel of a device, a tray, a room, and the factors of overtime in Finance. In v383 none of 465 is lost, the key for the next field counted in.
 - **Now** the button or the field is found again in the window as it stands after the change, and gets the tap. A window that is drawn anew a moment later gives the cursor back to the field that had it, with what was begun in it. After "Done" the keyboard goes away as before. A button that deletes, removes or clears is never tapped for somebody: it waits for a tap of its own.
 - The plan from photos does it from the ground up: it is not drawn while a finger is down, and only what is different is changed, so the cursor, the keyboard, an open list and the place on the page stay (`uiHeld`, `uiPatch`).
 
@@ -46,7 +46,7 @@ The first try of v382 on a phone: in "Plan from photos" the names and the measur
 ### Checks
 - `tests/checks-v383.cjs`, 17 checks. **The audit did not run `tests/checks-v382.cjs`** (it had to be started by hand, and passed then); it does now, and a check makes sure that no file of checks is left out again.
 - `tests/browser-test.mjs`: from three photos to the drawing with real fingers and a real keyboard, in Arabic too.
-- `tests/tools/tap-through.cjs`, places `tap` (windows), `tob` (panels) and `apt` (the other tabs): a value is typed, then a real finger on the next field and on the next button, and the key for the next field. They run in the tour on GitHub. The line in `tap-through.js` that had kept the saving of files out of the tour since v382 is put right.
+- `tests/tools/tap-through.cjs`, places `tap` (windows), `tob` (panels) and `apt` (the other tabs): a value is typed, then a real finger on the next field and on the next button, and the key for the next field. They run in the tour on GitHub, for every window of the lists there. The line in `tap-through.js` that had kept the saving of files out of the tour since v382 is put right.
 
 ### Known limits
 - Not tried on a real phone yet, and not with photos of a real site. The keyboard of a phone is not part of the test: there its window gets shorter while one types.
