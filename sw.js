@@ -173,7 +173,7 @@ const FILES = /*files*/{
   "icons/girek-maskable-192.png":["70cd74852412e7a7805ad85f80fb04af",5796],
   "icons/girek-maskable-512.png":["06108b15c882c3b84dcdd535950c1859",17448],
   "icons/girek-180.png":["0b5bb3b2bf995f2999e01f56250e9302",6501],
-  "min/01-core.js":["efe518dc9f0afc85118dbc43789a1b83",364032],
+  "min/01-core.js":["c05770e242a5f9fdf34c953ba5ad52ba",364188],
   "min/02-report-engine.js":["9c8edcf6a76598f8077a7712fcc7b99a",140184],
   "min/03-dashboard-logs.js":["89f116d1d517a3a00a2b5fab208610d5",228869],
   "min/04-reports.js":["5409ebaf8be78cfa958495fda3628684",64622],

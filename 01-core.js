@@ -1937,18 +1937,21 @@ function uiPatch(el, html){ const b = el.cloneNode(false); b.innerHTML = html; _
   }, true);
   // A window that is drawn anew a moment later takes the field that has the cursor by then. Its new one gets the cursor, and what was begun in it. Not
   // after "Done" or a tap elsewhere: that field was finished with. And nothing that was typed goes into a field that shows something else
+  const end = (t, e) => { try{ if(e.selectionStart == null) throw 0; t.setSelectionRange(e.selectionStart, e.selectionEnd); }catch(_){ const v = t.value; t.value = ""; t.value = v; } };      // the cursor where it was; a field for a number does not say where: behind the last figure
   let F = null, back = 0; const ob = typeof MutationObserver === "function" ? new MutationObserver(() => {
     const f = F; if(!f || f.e.isConnected) return; F = null; ob.disconnect(); const n = document.activeElement; if(f.done || f.left || n && n !== document.body) return;
     const t = twin(f.e); if(!t || !isF(t)) return; const has = t.value === f.e.value, txt = !has && f.e.tagName !== "SELECT" && f.e.value !== f.e.defaultValue;
     if(txt && (t.defaultValue !== f.e.defaultValue || Date.now() - back < 600)) return;      // a window that forgets each letter as it is typed must not go round in circles
-    into(t, true); try{ if(txt){ back = Date.now(); t.select(); document.execCommand("insertText", false, f.e.value); } else if(has && t.tagName !== "SELECT") t.setSelectionRange(f.e.selectionStart, f.e.selectionEnd); }catch(_){}
+    into(t, true); try{ if(txt){ back = Date.now(); t.select(); document.execCommand("insertText", false, f.e.value); } else if(has && t.tagName !== "SELECT") end(t, f.e); }catch(_){}
   }) : null;
   window.addEventListener("focusin", e => { const a = e.target; if(ob && isF(a)){ F = {e:a, done:false, left:false}; ob.observe(document.body, {childList:true, subtree:true}); } }, true);
   // The browser also says "focusout" just before it takes a field away: whether that is so shows a moment later
   window.addEventListener("focusout", e => { const f = F; if(f && e.target === f.e) setTimeout(() => { if(F === f && f.e.isConnected && document.activeElement !== f.e){ F = null; ob.disconnect(); } }, 0); }, true);
   window.addEventListener("pointerdown", e => { if(F && e.target !== F.e) F.left = true; }, true);
   window.addEventListener("keydown", e => { if(F && /^(Tab|Enter|Escape)$/.test(e.key)) F.left = true; }, true);
-  window.addEventListener("change", e => { if(F && e.target === F.e) F.done = true; }, true);
+  // A field with something typed in it also says "change" at the moment it is taken away. That is no "Done": the script that takes it away is still
+  // running then, so what is asked here comes after it, and the field is gone. After a real "Done" it comes at once, and the field is still there
+  window.addEventListener("change", e => { const f = F; if(f && e.target === f.e) Promise.resolve().then(() => { if(f.e.isConnected) f.done = true; }); }, true);
   // From field to field by the keyboard (Next, Tab): the field one goes to went away with the window that was drawn anew
   window.addEventListener("focusin", e => {
     const a = e.target; if(!isF(a) || a._uiNext) return; a._uiNext = true;
