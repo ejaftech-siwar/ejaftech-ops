@@ -28,7 +28,7 @@ function dwLayOpen(id, title, sub, o){
       <div class="dw-tt"><div class="dw-t1">${_dwEsc(title)}</div><div class="dw-t2" id="dwxSub">${_dwEsc(sub || "")}</div></div>${opt.act || ""}</div>
     <div class="dwx-in"><div class="dwx-stage" id="dwxStage">${opt.stage || ""}</div><div class="dwx-ctl" id="dwxCtl"></div></div>`;
   document.body.appendChild(ov);
-  const L = _dwLay = {id, ov, stage:ov.querySelector("#dwxStage"), ctl:ov.querySelector("#dwxCtl"), onClose:opt.onClose || null, onSize:opt.onSize || null, pushed:false};
+  const L = _dwLay = {id, ov, stage:ov.querySelector("#dwxStage"), ctl:ov.querySelector("#dwxCtl"), onClose:opt.onClose || null, onSize:opt.onSize || null, onKey:opt.onKey || null, pushed:false};
   try{ if(kept) history.replaceState({dwx:id}, ""); else history.pushState({dwx:id}, ""); L.pushed = true; }catch(e){}
   return L;
 }
@@ -48,8 +48,10 @@ function dwLayPop(){
   dwLayClose(true); return true;
 }
 // A key typed here never reaches the drawing under it; Escape closes the layer.
+// v383: a layer with keys of its own (onKey) is asked first; true: it has taken this one.
 window.addEventListener("keydown", e => {
   if(!_dwLay) return;
+  if(_dwLay.onKey && !document.querySelector(".ui-dlg-wrap") && !document.getElementById("dwSheet") && _dwLay.onKey(e)){ e.preventDefault(); e.stopPropagation(); return; }
   if(e.key === "Escape" && !document.querySelector(".ui-dlg-wrap")){ e.preventDefault(); e.stopPropagation(); if(document.getElementById("dwSheet")) dwSheetClose(); else dwLayClose(); }
   else if(!document.querySelector(".ui-dlg-wrap")) e.stopPropagation();
 }, true);

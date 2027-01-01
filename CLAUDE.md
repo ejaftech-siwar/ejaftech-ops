@@ -29,4 +29,5 @@ Girêk is a web app in plain JavaScript (no framework). This repository is publi
 - All modules share one global scope: a `const` or `let` name may stand in one file only.
 - `build-min.js` does not check the syntax: run `node --check` on the file first.
 - In `onclick="..."` only functions that are global can be called.
+- On a phone a field reports its value in the middle of the tap on the next button. A window that draws itself anew at that moment uses `uiHeld` and `uiPatch` (`01-core.js`, example: `svAgain` in `158`), and no button that somebody may use is switched off without a word.
 - A new kind of panel or window has to be added to the lists in `tests/tools/tap-through.js`, or it is not tapped.

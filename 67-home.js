@@ -106,6 +106,9 @@ function homeGo(tab, find){
 //  card to bring into view; `at` says where to tap inside a drawing.
 // ═══════════════════════════════════════════════════════════════════════════
 const HOME_NEWS = [
+  {v:383, L:[
+    {ic:"\u{1F446}", t:"Every tap answers after typing", d:"A name or a measure is typed, and the next button or field takes the first tap: in the plan from photos, heights, room data, ramps, feeds, the panel of a device and every other window.", tab:"Drawings", at:"Every window with fields"},
+    {ic:"\u{1F4D0}", t:"Plan from photos, filled in faster", d:"Tap the name of the room instead of typing it. Width, length and height of each room are typed right over its photos, and the plan asks for what is still missing. Where a photo shows no whole wall, the app says so.", tab:"Drawings", at:"Drawings, New drawing sheet, Plan from photos of the site"}]},
   {v:382, L:[
     {ic:"\u{1F4F7}", t:"A plan from photos of the site", d:"Take photos, or a video, name the room on each and type the measures: the app draws the rooms with their doors, windows and columns, says what is still missing and what does not agree. Photos and video stay on this phone.", tab:"Drawings", at:"Drawings, New drawing sheet, Plan from photos of the site"},
     {ic:"\u{1F5C4}\uFE0F", t:"Racks and modular data centres on your own plan", d:"On any drawing, an imported plan too: choose the kind of rack, how many and in how many rows, or a modular data centre, and put them in the room you tap.", tab:"Drawings", at:"A drawing, Data Center"},
