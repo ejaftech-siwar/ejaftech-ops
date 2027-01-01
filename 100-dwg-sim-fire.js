@@ -165,7 +165,9 @@ function _gsSay(S, G, t, c, q){ dsLog(S, "gs:" + G.key, `${G.pn}: ${t}`, c); if(
 function gsCdn(G){ return G.s.cdn == null ? dwGsCdn(G.z) : G.s.cdn; }
 function gsBar(G){ return G.s.empty ? 0 : G.s.f.low ? 14 : 25; }      // the gauge of a 25 bar cylinder at 20 °C
 function gsHave(c){ return c.W > 0 ? `, ${dwRound(c.kgT, 1)} kg in ${c.set.length} cylinder${c.set.length === 1 ? "" : "s"}, enough for ${dwRound(c.cs, 1)}%` : ""; }      // v368: what is filled, not what is worked out
-function gsTarget(G){ const c = G.c, k = c.W > 0 && c.cs > 0 ? c.cs / c.C : 1; return c.C * 1.03 * k * (G.s.f.low ? 0.5 : 1); }
+// v382: with tiles lifted out (155) the gas of a room whose ceiling void is not protected spreads into both
+function gsOpen(S, G){ let e = null; try{ e = typeof ceGas === "function" && ceGas(S.sm.f.d, G.z); }catch(x){} return e && !e.prot && e.c > 0 ? e : null; }
+function gsTarget(G, S){ const c = G.c, k = c.W > 0 && c.cs > 0 ? c.cs / c.C : 1, e = S && gsOpen(S, G); return (e ? e.c : c.C * k) * 1.03 * (G.s.f.low ? 0.5 : 1); }
 function _gsVent(S, G, on){ G.prv.forEach(it => { const L = _dsParts(S, it, /^vent/); if(L.length && !!G.vo !== on) dsAnim(S, 0.7, q => L.forEach(t => dsPart(t, 0.95 * (on ? q : 1 - q)))); }); G.vo = on; }
 function faGasTick(S, dt){
   const F = S.sm.f, now = Date.now(), W = dsW(S); F.gs.forEach(G => {
@@ -176,7 +178,7 @@ function faGasTick(S, dt){
       if(s.st === 2 && !G.dead){ const hold = s.held && !s.f.hold; if(hold){ s.left = gsCdn(G); s.was = true; } else { if(s.was){ s.was = false; _gsSay(S, G, `hold let go, the countdown starts again from ${s.left} s`, "warn"); } s.left -= dt; if(s.left <= 0) gsFire(S, G); } }
       if(s.relT > 0){ s.relT = Math.max(0, s.relT - dt); if(!s.relT) _gsSay(S, G, "the release output is off, a reset is possible", "", true); }
     }
-    if(s.q > 0){ const T = gsTarget(G), v = Math.min(s.q, dt); s.q -= v; G.r.g = Math.min(Math.max(T, G.r.g), G.r.g + T * v / 10); G.r.fog = Math.min(0.86, G.r.fog + v * 0.35); G.r.t = Math.max(8, G.r.t - v * 0.9); fxGo(S); if(s.q <= 0){ s.empty = true; _gsVent(S, G, false); _gsSay(S, G, `the cylinder is empty, ${G.r.g.toFixed(1)}% of gas in the room`, "warn"); } }
+    if(s.q > 0){ const T = gsTarget(G, S), v = Math.min(s.q, dt); s.q -= v; G.r.g = Math.min(Math.max(T, G.r.g), G.r.g + T * v / 10); G.r.fog = Math.min(0.86, G.r.fog + v * 0.35); G.r.t = Math.max(8, G.r.t - v * 0.9); fxGo(S); if(s.q <= 0){ s.empty = true; _gsVent(S, G, false); _gsSay(S, G, `the cylinder is empty, ${G.r.g.toFixed(1)}% of gas in the room${gsOpen(S, G) ? `. Tiles are out of the ceiling, so it filled the space over it too: the design is ${Number(G.c.C).toFixed(1)}%` : ""}`, "warn"); } }
     if(s.st > 1 && daRoomAt(S, W.x, W.y) === G.r && !s.inside){ s.inside = true; setTimeout(() => { if(_dsLive(S, S.sm)) dsSay(S, s.st > 2 ? "You stand in the gas. In the real room: out at once, and nobody goes in" : "You are in the room before the gas comes. In the real room: leave now and shut the door", "bad"); }, 2600); } if(s.st < 2) s.inside = false;
     const need = Math.min(G.c.A.dc || G.c.C, G.c.C) * 0.9; daM_src(S).forEach(q => { if(q.r === G.r && !q.out){ q.gt = G.r.g >= need ? (q.gt || 0) + dt : 0; if(q.gt > 3) daOut(S, q, 2); } });
     s.fault = G.zx ? !G.dead && zxAl(S, G).some(a => a[1] === "warn") : gsAl(S, G).some(a => a[1] === "warn" && !/disabled|test|only|held/i.test(a[0])); (F.fa ? F.fa.p : []).forEach(P => { if(s.fault && !G.dead) P.s.pre.set("g" + G.key, `${G.pn}: fault`); else if(G.dead) P.s.pre.set("g" + G.key, `${G.pn}: no power`); else P.s.pre.delete("g" + G.key); });
